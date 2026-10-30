@@ -13,6 +13,8 @@ Remotes.NAMES = table.freeze({
 	"RequestEquipWeapon",
 	-- (aim: unit Vector3) Attack with the equipped weapon toward `aim`. The server finds the hits.
 	"RequestAttack",
+	-- (aim: unit Vector3) Use the equipped weapon's special toward `aim`. The server finds the target and hits.
+	"RequestSpecial",
 } :: { string })
 
 -- Waits for a remote the server created.

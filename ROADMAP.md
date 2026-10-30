@@ -26,7 +26,7 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 - [x] 0.1.6.0 Waves and sizes: wave definitions in Config, Zipper and Brute, win after N waves, end screen, return to lobby (via wrapper)
 - [x] 0.1.7.0 Fake physics: server-side knockback/launch arcs, return to path, Tumble Pit kills, size-based knockback resistance
 - [x] 0.1.8.0 Weapon framework: equip, lobby pick (carried in teleport data) and build-phase swap, server-validated hits, player HP, enemies attack players, respawn, third-person and aim camera
-- [ ] 0.1.9.0 Weapons: Foam Blaster and Bonk Hammer, with their specials
+- [x] 0.1.9.0 Weapons: Foam Blaster and Bonk Hammer, with their specials
 - [ ] 🎮 Checkpoint: fight waves with both weapons to a win or loss
 - [ ] 0.1.10.0 Status engine: data-driven elements, statuses, stacks, durations, status combos, status visuals
 - [ ] 0.1.11.0 Surfaces: floor-cell surfaces, ticking, fading, surface combos, efficient replication and visuals

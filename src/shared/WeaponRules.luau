@@ -7,9 +7,19 @@ local Types = require(script.Parent.Types)
 local WeaponRules = {}
 
 -- Player: Weapon (Types.WeaponId), set by the server in both places.
+-- Match only: SpecialTarget (Vector3) = where the last special lands or centers, then SpecialAt (number) =
+-- server time it started (nil after a weapon swap). Its next use is ready at SpecialAt + the special's cooldown.
 WeaponRules.ATTR = table.freeze({
 	Weapon = "Weapon",
+	SpecialTarget = "SpecialTarget",
+	SpecialAt = "SpecialAt",
 })
+
+-- A grenade's arc peaks this share of its throw distance above the straight line, at least GRENADE_MIN_ARC.
+WeaponRules.GRENADE_ARC = 0.25
+WeaponRules.GRENADE_MIN_ARC = 2
+-- Shortest grenade flight, in seconds.
+WeaponRules.GRENADE_MIN_FLIGHT = 0.25
 
 -- Height above the root part that attacks start from (about the shoulders).
 WeaponRules.AIM_HEIGHT = 1.5
@@ -32,6 +42,22 @@ end
 
 -- The weapon a party member picked in the lobby, or the default.
 function WeaponRules.pick(weapons: { [string]: Types.WeaponId }?, userId: number): Types.WeaponId
+	-- True when a body of `radius` centered at `point` touches the blast sphere (`center`, `blastRadius`).
+	function WeaponRules.inBlast(center: Vector3, point: Vector3, radius: number, blastRadius: number): boolean
+		return (point - center).Magnitude <= blastRadius + radius
+	end
+
+	-- Seconds a grenade thrown at `speed` takes from `from` to `to`.
+	function WeaponRules.flightTime(from: Vector3, to: Vector3, speed: number): number
+		return math.max(WeaponRules.GRENADE_MIN_FLIGHT, (to - from).Magnitude / speed)
+	end
+
+	-- Where a grenade thrown from `from` to `to` is, `alpha` (0..1) of the way through its flight.
+	function WeaponRules.arcPoint(from: Vector3, to: Vector3, alpha: number): Vector3
+		local height = math.max(WeaponRules.GRENADE_MIN_ARC, (to - from).Magnitude * WeaponRules.GRENADE_ARC)
+		return from:Lerp(to, alpha) + Vector3.new(0, 4 * height * alpha * (1 - alpha), 0)
+	end
+
 	return WeaponRules.toWeapon(if weapons then weapons[tostring(userId)] else nil) or Config.DEFAULT_WEAPON
 end
 
@@ -89,6 +115,22 @@ function WeaponRules.knockVelocity(from: Vector3, to: Vector3, aim: Vector3, kno
 	end
 	local flatAway = if away.Magnitude > 1e-3 then away.Unit else Vector3.zero
 	return flatAway * knockback + Vector3.new(0, lift, 0)
+end
+
+-- True when a body of `radius` centered at `point` touches the blast sphere (`center`, `blastRadius`).
+function WeaponRules.inBlast(center: Vector3, point: Vector3, radius: number, blastRadius: number): boolean
+	return (point - center).Magnitude <= blastRadius + radius
+end
+
+-- Seconds a grenade thrown at `speed` takes from `from` to `to`.
+function WeaponRules.flightTime(from: Vector3, to: Vector3, speed: number): number
+	return math.max(WeaponRules.GRENADE_MIN_FLIGHT, (to - from).Magnitude / speed)
+end
+
+-- Where a grenade thrown from `from` to `to` is, `alpha` (0..1) of the way through its flight.
+function WeaponRules.arcPoint(from: Vector3, to: Vector3, alpha: number): Vector3
+	local height = math.max(WeaponRules.GRENADE_MIN_ARC, (to - from).Magnitude * WeaponRules.GRENADE_ARC)
+	return from:Lerp(to, alpha) + Vector3.new(0, 4 * height * alpha * (1 - alpha), 0)
 end
 
 return WeaponRules

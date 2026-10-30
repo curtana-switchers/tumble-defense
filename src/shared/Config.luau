@@ -11,6 +11,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestEquipWeapon = { perSecond = 2, burst = 4 },
 	-- Above the fastest weapon's rate; the weapon cooldown is checked separately.
 	RequestAttack = { perSecond = 15, burst = 15 },
+	RequestSpecial = { perSecond = 2, burst = 4 },
 } :: { [string]: Types.RateLimit }
 
 -- Maps. Every GridSurface's X and Z size must be a multiple of the cell size.
@@ -71,7 +72,7 @@ Config.PLAYER_MAX_HP = 100
 -- Seconds from a player going down to their respawn.
 Config.PLAYER_RESPAWN_TIME = 5
 
--- Weapons. Basic attacks only; specials arrive with 0.1.9.
+-- Weapons. Each has a basic attack and a special (Types.WeaponSpecial).
 Config.WEAPONS = {
 	FoamBlaster = {
 		displayName = "Foam Blaster",
@@ -86,6 +87,17 @@ Config.WEAPONS = {
 		lift = 0,
 		automatic = true,
 		color = Color3.fromRGB(255, 140, 40),
+		special = {
+			displayName = "Foam Burst",
+			kind = "Grenade",
+			cooldown = 8,
+			damage = 30,
+			radius = 10,
+			range = 60,
+			speed = 70,
+			knockback = 50,
+			lift = 35,
+		},
 	},
 	BonkHammer = {
 		displayName = "Bonk Hammer",
@@ -100,6 +112,17 @@ Config.WEAPONS = {
 		lift = 30,
 		automatic = false,
 		color = Color3.fromRGB(230, 70, 90),
+		special = {
+			displayName = "Ground Pound",
+			kind = "Pound",
+			cooldown = 10,
+			damage = 25,
+			radius = 14,
+			range = 0,
+			speed = 0,
+			knockback = 30,
+			lift = 70,
+		},
 	},
 } :: { [string]: Types.WeaponStats }
 Config.DEFAULT_WEAPON = "FoamBlaster"

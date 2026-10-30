@@ -1,8 +1,9 @@
 --!strict
 -- Attack input and local feedback for the equipped weapon, plus the HP bar and respawn countdown.
--- Left mouse attacks (held for automatic weapons) toward the mouse, or the crosshair while aiming. The
--- client only sends the aim direction (RequestAttack); WeaponService finds the hits. Tracers and swing
--- flashes are this client's own guess at the result.
+-- Left mouse attacks (held for automatic weapons) toward the mouse, or the crosshair while aiming; E uses the
+-- special the same way. The client only sends the aim direction (RequestAttack, RequestSpecial);
+-- WeaponService finds the hits. Tracers and swing flashes are this client's own guess at the result.
+-- Specials are shown for every player from the server's WeaponRules.ATTR.SpecialAt/SpecialTarget.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -17,6 +18,10 @@ local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local FONT = Enum.Font.FredokaOne
 local FLASH_TIME = 0.12
+local BLAST_TIME = 0.35
+local SPECIAL_KEY = Enum.KeyCode.E
+-- How long a sent special blocks resending while the server's answer is on its way, in seconds.
+local SPECIAL_PENDING = 0.5
 
 local WeaponController = {}
 
@@ -36,8 +41,7 @@ local function makeLabel(parent: Instance, text: string): TextLabel
 	return label
 end
 
--- A neon part that fades out, then goes away.
-local function flash(size: Vector3, cframe: CFrame, color: Color3, shape: Enum.PartType)
+local function makeEffect(size: Vector3, cframe: CFrame, color: Color3, shape: Enum.PartType): Part
 	local part = Instance.new("Part")
 	part.Anchored = true
 	part.CanCollide = false
@@ -50,15 +54,83 @@ local function flash(size: Vector3, cframe: CFrame, color: Color3, shape: Enum.P
 	part.Color = color
 	part.Transparency = 0.3
 	part.Parent = effects
+	return part
+end
+
+-- A neon part that fades out over `duration` seconds (default FLASH_TIME), then goes away. With `grow`, it
+-- starts at `grow` times its size and swells to full size as it fades.
+local function flash(
+	size: Vector3,
+	cframe: CFrame,
+	color: Color3,
+	shape: Enum.PartType,
+	duration: number?,
+	grow: number?
+)
+	local part = makeEffect(size, cframe, color, shape)
+	local time = duration or FLASH_TIME
 	local started = os.clock()
 	local connection
 	connection = RunService.RenderStepped:Connect(function()
-		local alpha = (os.clock() - started) / FLASH_TIME
+		local alpha = (os.clock() - started) / time
 		if alpha >= 1 then
 			connection:Disconnect()
 			part:Destroy()
 		else
 			part.Transparency = 0.3 + 0.7 * alpha
+			if grow then
+				part.Size = size * (grow + (1 - grow) * math.min(1, alpha * 2))
+				part.CFrame = cframe
+			end
+		end
+	end)
+end
+
+-- A burst the size of a special's blast: a sphere for a grenade, a flat ring on the ground for a pound.
+local function blastFlash(special: Types.WeaponSpecial, center: Vector3, color: Color3)
+	local across = special.radius * 2
+	if special.kind == "Grenade" then
+		flash(Vector3.one * across, CFrame.new(center), color, Enum.PartType.Ball, BLAST_TIME, 0.3)
+	else
+		flash(
+			Vector3.new(0.4, across, across),
+			CFrame.new(center - Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+			color,
+			Enum.PartType.Cylinder,
+			BLAST_TIME,
+			0.2
+		)
+	end
+end
+
+-- Shows a player's special from its attributes: a grenade flying to its target then bursting, or a pound.
+local function showSpecial(player: Player)
+	local at = player:GetAttribute(WeaponRules.ATTR.SpecialAt)
+	local target = player:GetAttribute(WeaponRules.ATTR.SpecialTarget)
+	local weapon = WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
+	if typeof(at) ~= "number" or typeof(target) ~= "Vector3" or not weapon then
+		return
+	end
+	local stats = Config.WEAPONS[weapon]
+	local special = stats.special
+	if special.kind ~= "Grenade" then
+		blastFlash(special, target, stats.color)
+		return
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local from = if root and root:IsA("BasePart") then WeaponRules.aimOrigin(root.Position) else target
+	local flight = WeaponRules.flightTime(from, target, special.speed)
+	local ball = makeEffect(Vector3.one * 1.5, CFrame.new(from), stats.color, Enum.PartType.Ball)
+	ball.Transparency = 0
+	local connection
+	connection = RunService.RenderStepped:Connect(function()
+		local alpha = (workspace:GetServerTimeNow() - at) / flight
+		if alpha >= 1 then
+			connection:Disconnect()
+			ball:Destroy()
+			blastFlash(special, target, stats.color)
+		else
+			ball.CFrame = CFrame.new(WeaponRules.arcPoint(from, target, math.max(0, alpha)))
 		end
 	end)
 end
@@ -91,6 +163,7 @@ end
 function WeaponController.start()
 	local player = Players.LocalPlayer
 	local requestAttack = Remotes.get("RequestAttack")
+	local requestSpecial = Remotes.get("RequestSpecial")
 	-- The weapon lives in the hand; there is no backpack to switch it.
 	pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.Backpack, false)
 	effects.Parent = workspace
@@ -130,16 +203,27 @@ function WeaponController.start()
 	local barLabel = makeLabel(bar, "")
 	barLabel.ZIndex = 2
 
+	local specialBar = bar:Clone()
+	specialBar.Position = UDim2.new(0.5, 0, 1, -60)
+	specialBar.Size = UDim2.fromOffset(220, 24)
+	specialBar.Parent = gui
+	local specialFill = specialBar:FindFirstChildOfClass("Frame") :: Frame
+	local specialLabel = specialBar:FindFirstChildOfClass("TextLabel") :: TextLabel
+
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local held = false
 	local pressed = false
+	local specialPressed = false
 	local nextAttackAt = 0
+	local specialPendingUntil = 0
 	local diedAt: number? = nil
 
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 and not processed then
 			held, pressed = true, true
+		elseif input.KeyCode == SPECIAL_KEY and not processed then
+			specialPressed = true
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
@@ -160,28 +244,46 @@ function WeaponController.start()
 		task.spawn(onCharacter, player.Character)
 	end
 
-	local function fire(character: Model, root: BasePart, stats: Types.WeaponStats)
+	local function onPlayer(other: Player)
+		other:GetAttributeChangedSignal(WeaponRules.ATTR.SpecialAt):Connect(function()
+			showSpecial(other)
+		end)
+	end
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, other in Players:GetPlayers() do
+		onPlayer(other)
+	end
+
+	-- The unit aim from the shoulders toward the mouse (or crosshair), level when `level`, and the point aimed
+	-- at. Turns the character to face it unless the aim camera already does.
+	local function takeAim(character: Model, root: BasePart, range: number, level: boolean): (Vector3, Vector3)
 		local camera = workspace.CurrentCamera
 		local screen = if CameraController.isAiming()
 			then camera.ViewportSize / 2
 			else UserInputService:GetMouseLocation()
 		local ray = camera:ViewportPointToRay(screen.X, screen.Y)
 		local origin = WeaponRules.aimOrigin(root.Position)
-		local target = aimPoint(ray, character, stats.range + (camera.CFrame.Position - origin).Magnitude)
+		local target = aimPoint(ray, character, range + (camera.CFrame.Position - origin).Magnitude)
 		local aim = target - origin
-		if stats.kind == "Melee" then
+		if level then
 			aim = Vector3.new(aim.X, 0, aim.Z)
 		end
 		if aim.Magnitude < 1e-3 then
 			aim = root.CFrame.LookVector
 		end
 		aim = aim.Unit
-		requestAttack:FireServer(aim)
-
 		local flat = Vector3.new(aim.X, 0, aim.Z)
 		if not CameraController.isAiming() and flat.Magnitude > 1e-3 then
 			root.CFrame = CFrame.lookAt(root.Position, root.Position + flat)
 		end
+		return aim, target
+	end
+
+	local function fire(character: Model, root: BasePart, stats: Types.WeaponStats)
+		local aim, target = takeAim(character, root, stats.range, stats.kind == "Melee")
+		requestAttack:FireServer(aim)
+		local origin = WeaponRules.aimOrigin(root.Position)
+		local flat = Vector3.new(aim.X, 0, aim.Z)
 		if stats.kind == "Ranged" then
 			local length = math.min((target - origin).Magnitude, stats.range)
 			local start = origin + aim * 1.5
@@ -203,6 +305,19 @@ function WeaponController.start()
 		end
 	end
 
+	-- Seconds until the special is ready again (0 = ready), from the server's SpecialAt.
+	local function specialWait(special: Types.WeaponSpecial): number
+		local at = player:GetAttribute(WeaponRules.ATTR.SpecialAt)
+		if typeof(at) ~= "number" then
+			return 0
+		end
+		return math.max(0, at + special.cooldown - workspace:GetServerTimeNow())
+	end
+
+	player:GetAttributeChangedSignal(WeaponRules.ATTR.SpecialAt):Connect(function()
+		specialPendingUntil = 0
+	end)
+
 	RunService.RenderStepped:Connect(function()
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -221,6 +336,23 @@ function WeaponController.start()
 			local left = if diedAt then Config.PLAYER_RESPAWN_TIME - (os.clock() - diedAt) else 0
 			barLabel.Text = `Respawning in {math.max(0, math.ceil(left))}`
 		end
+
+		specialBar.Visible = stats ~= nil
+		if stats then
+			local wait = specialWait(stats.special)
+			specialFill.Size = UDim2.fromScale(1 - math.clamp(wait / stats.special.cooldown, 0, 1), 1)
+			specialFill.BackgroundColor3 = if wait > 0 then Color3.fromRGB(120, 120, 140) else stats.color
+			specialLabel.Text = if wait > 0
+				then `{stats.special.displayName} {math.ceil(wait)}`
+				else `[{SPECIAL_KEY.Name}] {stats.special.displayName}`
+			local wantsSpecial = specialPressed and alive and wait <= 0 and os.clock() >= specialPendingUntil
+			if wantsSpecial and character and root and root:IsA("BasePart") then
+				specialPendingUntil = os.clock() + SPECIAL_PENDING
+				local aim = takeAim(character, root, stats.special.range, stats.special.kind == "Pound")
+				requestSpecial:FireServer(aim)
+			end
+		end
+		specialPressed = false
 
 		local wantsAttack = pressed or (held and stats ~= nil and stats.automatic)
 		pressed = false

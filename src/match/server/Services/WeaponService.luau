@@ -2,7 +2,8 @@
 -- Each match player's weapon: the equipped id (WeaponRules.ATTR.Weapon), a held Tool rebuilt on every spawn,
 -- and attacks. An attack arrives as an aim direction only. The server checks the cooldown, starts from the
 -- character's shoulders and finds the hits itself, against enemy positions rewound by half the player's
--- ping so it matches what they saw.
+-- ping so it matches what they saw. Specials work the same way; WeaponRules.ATTR.SpecialAt/SpecialTarget
+-- tell every client where to show them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -18,6 +19,8 @@ type Holder = {
 	weapon: Types.WeaponId,
 	-- The earliest server time the next attack may start (less Config.ATTACK_SLACK).
 	nextAttackAt: number,
+	-- The earliest server time the next special may start (less Config.ATTACK_SLACK).
+	nextSpecialAt: number,
 	connection: RBXScriptConnection,
 }
 
@@ -45,7 +48,7 @@ local function makePart(name: string, size: Vector3, color: Color3, parent: Inst
 	return part
 end
 
--- A chunky placeholder: a hammer for melee, a blaster for ranged. Weapon art comes with 0.1.9.
+-- A chunky placeholder: a hammer for melee, a blaster for ranged. Real art comes with M5.
 local function buildTool(stats: Types.WeaponStats): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = TOOL_NAME
@@ -95,7 +98,9 @@ function WeaponService.equip(player: Player, weapon: Types.WeaponId)
 	end
 	holder.weapon = weapon
 	holder.nextAttackAt = 0
+	holder.nextSpecialAt = 0
 	player:SetAttribute(WeaponRules.ATTR.Weapon, weapon)
+	player:SetAttribute(WeaponRules.ATTR.SpecialAt, nil)
 	if player.Character then
 		task.spawn(arm, player, player.Character)
 	end
@@ -108,6 +113,7 @@ function WeaponService.add(player: Player, weapon: Types.WeaponId)
 	holders[player] = {
 		weapon = weapon,
 		nextAttackAt = 0,
+		nextSpecialAt = 0,
 		connection = player.CharacterAdded:Connect(function(character)
 			arm(player, character)
 		end),
@@ -190,6 +196,79 @@ local function attack(player: Player, aim: Vector3)
 	end
 end
 
+-- Damages and launches every enemy (at server time `time`) that touches the blast sphere around `center`.
+-- `aim` is the launch direction for enemies right at the center.
+local function blast(special: Types.WeaponSpecial, center: Vector3, aim: Vector3, time: number)
+	for _, body in EnemyService.bodies(time) do
+		local point = body.position + Vector3.new(0, body.radius, 0)
+		if WeaponRules.inBlast(center, point, body.radius, special.radius) then
+			local defeated = EnemyService.damage(body.instance, special.damage)
+			if not defeated then
+				local velocity = WeaponRules.knockVelocity(center, body.position, aim, special.knockback, special.lift)
+				EnemyService.knock(body.instance, velocity)
+			end
+		end
+	end
+end
+
+-- Where a grenade thrown from `origin` toward `aim` lands: the first enemy or solid part along the aim,
+-- else the floor below the end of its range.
+local function grenadeTarget(
+	special: Types.WeaponSpecial,
+	character: Model,
+	origin: Vector3,
+	aim: Vector3,
+	time: number
+): Vector3
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	params.RespectCanCollide = true
+	local wall = workspace:Raycast(origin, aim * special.range, params)
+	local nearest = if wall then wall.Distance else special.range
+	for _, body in EnemyService.bodies(time) do
+		local distance = WeaponRules.raySphere(origin, aim, body.position + Vector3.new(0, body.radius, 0), body.radius)
+		if distance and distance < nearest then
+			nearest = distance
+		end
+	end
+	local target = origin + aim * nearest
+	if nearest < special.range then
+		return target
+	end
+	local floor = workspace:Raycast(target, Vector3.new(0, -200, 0), params)
+	return if floor then floor.Position else target
+end
+
+local function useSpecial(player: Player, aim: Vector3)
+	local holder = holders[player]
+	local _, root = PlayerService.getAlive(player)
+	if not holder or not root or not player.Character then
+		return
+	end
+	local special = Config.WEAPONS[holder.weapon].special
+	local time = now()
+	if time < holder.nextSpecialAt - Config.ATTACK_SLACK then
+		return
+	end
+	holder.nextSpecialAt = math.max(holder.nextSpecialAt, time) + special.cooldown
+
+	local origin = WeaponRules.aimOrigin(root.Position)
+	local target = origin
+	if special.kind == "Grenade" then
+		local seenAt = time - math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
+		target = grenadeTarget(special, player.Character, origin, aim, seenAt)
+		task.delay(WeaponRules.flightTime(origin, target, special.speed), function()
+			blast(special, target, aim, now())
+		end)
+	else
+		target = root.Position
+		blast(special, target, aim, time)
+	end
+	player:SetAttribute(WeaponRules.ATTR.SpecialTarget, target)
+	player:SetAttribute(WeaponRules.ATTR.SpecialAt, time)
+end
+
 -- `canSwap` says whether a player may change weapons right now. Call once.
 function WeaponService.start(canSwap: (player: Player) -> boolean)
 	RemoteService.listen("RequestEquipWeapon", { Validate.oneOf(WeaponRules.IDS) }, function(player, weapon)
@@ -200,6 +279,9 @@ function WeaponService.start(canSwap: (player: Player) -> boolean)
 	end)
 	RemoteService.listen("RequestAttack", { Validate.unitVector3() }, function(player, aim)
 		attack(player, aim :: Vector3)
+	end)
+	RemoteService.listen("RequestSpecial", { Validate.unitVector3() }, function(player, aim)
+		useSpecial(player, aim :: Vector3)
 	end)
 end
 

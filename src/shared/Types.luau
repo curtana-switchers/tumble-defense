@@ -50,6 +50,24 @@ export type WeaponId = string
 -- the aim ray, up to `range` studs. Ranged weapons get the aim camera.
 export type WeaponKind = "Melee" | "Ranged"
 
+-- Grenade: thrown along the aim, it lands on the first thing the aim ray meets (or the floor below the end
+-- of `range`) after a short arc and hits every enemy within `radius` studs there. Pound: hits every enemy
+-- within `radius` studs of the player at once. Hits launch away from the center like basic hits.
+export type SpecialKind = "Grenade" | "Pound"
+
+-- A weapon's special. `speed` = grenade flight speed in studs per second (unused by Pound).
+export type WeaponSpecial = {
+	displayName: string,
+	kind: SpecialKind,
+	cooldown: number,
+	damage: number,
+	radius: number,
+	range: number,
+	speed: number,
+	knockback: number,
+	lift: number,
+}
+
 -- `order` sorts the picker. `cooldown` = seconds between attacks; `automatic` repeats while the button is held.
 -- Each hit launches the enemy away from the player at `knockback` studs per second, plus `lift` upward
 -- (both 0 = no knock).
@@ -66,6 +84,7 @@ export type WeaponStats = {
 	lift: number,
 	automatic: boolean,
 	color: Color3,
+	special: WeaponSpecial,
 }
 
 -- `count` enemies of `kind`, the first `delay` seconds into the wave (default 0), then one every `interval` seconds.
