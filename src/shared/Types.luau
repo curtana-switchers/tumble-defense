@@ -20,11 +20,20 @@ export type MatchMode = "Survival"
 
 export type MatchResult = "Won" | "Lost"
 
--- Zipper and Brute arrive in 0.1.6.
-export type EnemyKind = "Bumbler"
+-- Small, medium and large. See DESIGN.md, Enemies.
+export type EnemyKind = "Zipper" | "Bumbler" | "Brute"
 
 -- `speed` in studs per second, `size` = body diameter in studs.
 export type EnemyStats = { maxHp: number, speed: number, coreDamage: number, size: number, color: Color3 }
+
+-- `count` enemies of `kind`, the first `delay` seconds into the wave (default 0), then one every `interval` seconds.
+export type WaveGroup = { kind: EnemyKind, count: number, interval: number, delay: number? }
+
+-- One combat phase. Its groups spawn side by side.
+export type Wave = { WaveGroup }
+
+-- One enemy due `at` seconds after the combat phase starts. See WaveRules.
+export type WaveSpawn = { at: number, kind: EnemyKind }
 
 -- A walkable polyline. `starts[i]` = distance along the path at `points[i]`. See EnemyRules.
 export type EnemyPath = { points: { Vector3 }, starts: { number }, length: number }

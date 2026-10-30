@@ -1,6 +1,7 @@
 --!strict
 -- Runs this server's one match for a party in an arena: build and combat phases with timers and ready-up,
--- the Core's HP, and the enemies each combat phase sends (EnemyService). The Core falling loses the match.
+-- the Core's HP, and the waves each combat phase sends (EnemyService). Clearing the last wave wins; the Core
+-- falling loses. Either way the end screen shows, then everyone goes back to the lobby.
 -- The match starts when the first party member arrives; others join as they arrive.
 -- State reaches clients as attributes (MatchRules.ATTR); intents arrive through RemoteService.
 local Players = game:GetService("Players")
@@ -15,6 +16,7 @@ local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Teleport = require(ServerScriptService.Common.Teleport)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
+local WaveRules = require(ReplicatedStorage.Shared.WaveRules)
 
 local ATTR = MatchRules.ATTR
 
@@ -24,11 +26,13 @@ type Match = {
 	players: { Player },
 	phase: Types.MatchPhase,
 	phaseEndsAt: number,
+	waves: { Types.Wave },
 	wave: number,
 	coreHp: number,
-	-- Enemies this combat phase still has to spawn, and when the next one appears.
-	toSpawn: number,
-	nextSpawnAt: number,
+	-- This combat phase's spawns, the next one to spawn, and when the phase started.
+	spawns: { Types.WaveSpawn },
+	nextSpawn: number,
+	combatStartedAt: number,
 	connections: { [Player]: RBXScriptConnection },
 }
 
@@ -89,9 +93,10 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 			player:SetAttribute(ATTR.Ready, false)
 		end
 	elseif phase == "Combat" then
-		match.toSpawn = Config.PLACEHOLDER_WAVE.count * match.wave
-		match.nextSpawnAt = now()
-		state:SetAttribute(ATTR.EnemiesLeft, match.toSpawn)
+		match.spawns = WaveRules.schedule(match.waves[match.wave])
+		match.nextSpawn = 1
+		match.combatStartedAt = now()
+		state:SetAttribute(ATTR.EnemiesLeft, #match.spawns)
 	end
 	state:SetAttribute(ATTR.Phase, phase)
 	state:SetAttribute(ATTR.PhaseEndsAt, match.phaseEndsAt)
@@ -99,7 +104,8 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 	refreshCounts()
 end
 
--- Ends the match and sends its players back to the lobby. `result` is nil when everyone left.
+-- Ends the match. With a result, players see the end screen for Config.END_SCREEN_DURATION and then go
+-- back to the lobby. `result` is nil when everyone left.
 function MatchService.endMatch(result: Types.MatchResult?)
 	if match.phase == "Ended" then
 		return
@@ -107,18 +113,25 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	print(`[MatchService] match ended: {result or "abandoned"} on wave {match.wave}`)
 	state:SetAttribute(ATTR.Result, result)
 	EnemyService.clear()
-	for _, connection in match.connections do
-		connection:Disconnect()
-	end
-	table.clear(match.connections)
 	for _, player in match.players do
-		player:SetAttribute(ATTR.InMatch, nil)
 		player:SetAttribute(ATTR.Ready, nil)
 	end
-	setPhase("Ended", 0)
-	if #match.players > 0 then
-		Teleport.toLobby(match.players)
+	setPhase("Ended", if result then Config.END_SCREEN_DURATION else 0)
+	if not result then
+		return
 	end
+	task.delay(Config.END_SCREEN_DURATION, function()
+		for _, connection in match.connections do
+			connection:Disconnect()
+		end
+		table.clear(match.connections)
+		for _, player in match.players do
+			player:SetAttribute(ATTR.InMatch, nil)
+		end
+		if #match.players > 0 then
+			Teleport.toLobby(match.players)
+		end
+	end)
 end
 
 local function addPlayer(player: Player)
@@ -182,37 +195,45 @@ local function step()
 			setPhase("Combat", 0)
 		end
 	elseif match.phase == "Combat" then
-		local wave = Config.PLACEHOLDER_WAVE
-		while match.toSpawn > 0 and time >= match.nextSpawnAt do
-			EnemyService.spawn(wave.kind)
-			match.toSpawn -= 1
-			match.nextSpawnAt += wave.interval
+		local spawns = match.spawns
+		while match.nextSpawn <= #spawns and time >= match.combatStartedAt + spawns[match.nextSpawn].at do
+			EnemyService.spawn(spawns[match.nextSpawn].kind)
+			match.nextSpawn += 1
 		end
-		local left = match.toSpawn + EnemyService.count()
+		local left = #spawns - match.nextSpawn + 1 + EnemyService.count()
 		state:SetAttribute(ATTR.EnemiesLeft, left)
 		if left == 0 then
-			setPhase("Build", Config.BUILD_PHASE_DURATION)
+			if match.wave >= #match.waves then
+				MatchService.endMatch("Won")
+			else
+				setPhase("Build", Config.BUILD_PHASE_DURATION)
+			end
 		end
 	end
 end
 
 -- Loads the setup's arena and runs its match. Call once.
 function MatchService.start(setup: Types.MatchSetup)
+	local waves = Config.SURVIVAL_WAVES[setup.map]
+	assert(waves and #waves > 0, `No Survival waves for map {setup.map}`)
 	match = {
 		setup = setup,
 		arena = MapService.loadArena(setup.map, Config.ARENA_ORIGIN),
 		players = {},
 		phase = "Idle",
 		phaseEndsAt = 0,
+		waves = waves,
 		wave = 0,
 		coreHp = Config.CORE_MAX_HP,
-		toSpawn = 0,
-		nextSpawnAt = 0,
+		spawns = {},
+		nextSpawn = 1,
+		combatStartedAt = 0,
 		connections = {},
 	}
 	setPhase("Idle", 0)
 	state:SetAttribute(ATTR.CoreHp, match.coreHp)
 	state:SetAttribute(ATTR.CoreMaxHp, Config.CORE_MAX_HP)
+	state:SetAttribute(ATTR.WaveCount, #waves)
 	state:SetAttribute(ATTR.EnemiesLeft, 0)
 	EnemyService.start(MapService.getPath(match.arena), onReachedCore)
 	state.Parent = ReplicatedStorage

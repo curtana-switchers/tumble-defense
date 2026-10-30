@@ -1,6 +1,6 @@
 --!strict
 -- Phase HUD for players in a match: phase, wave, timer or enemies left, ready count, Core HP and the Ready button.
--- Reads the attributes MatchService sets (MatchRules.ATTR).
+-- Hidden once the match ends (EndScreen takes over). Reads the attributes MatchService sets (MatchRules.ATTR).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -68,16 +68,17 @@ function MatchHud.start()
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	RunService.Heartbeat:Connect(function()
-		gui.Enabled = player:GetAttribute(ATTR.InMatch) == true
+		local phase = state:GetAttribute(ATTR.Phase)
+		gui.Enabled = player:GetAttribute(ATTR.InMatch) == true and phase ~= "Ended"
 		if not gui.Enabled then
 			return
 		end
-		local phase = state:GetAttribute(ATTR.Phase)
 		local wave = state:GetAttribute(ATTR.Wave) :: number? or 0
+		local waveCount = state:GetAttribute(ATTR.WaveCount) :: number? or 0
 		local endsAt = state:GetAttribute(ATTR.PhaseEndsAt) :: number? or 0
 		local isBuild = phase == "Build"
 
-		phaseLabel.Text = `{if isBuild then "BUILD" else "COMBAT"} · Wave {wave}`
+		phaseLabel.Text = `{if isBuild then "BUILD" else "COMBAT"} · Wave {wave}/{waveCount}`
 		local core = `Core {state:GetAttribute(ATTR.CoreHp) or 0}/{state:GetAttribute(ATTR.CoreMaxHp) or 0}`
 		if isBuild then
 			timerLabel.Text = MatchRules.formatTime(MatchRules.secondsLeft(endsAt, workspace:GetServerTimeNow()))

@@ -6,7 +6,7 @@ MatchRules.STATE_FOLDER = "MatchState"
 
 -- Where each attribute lives:
 -- Match place:
---   ReplicatedStorage.MatchState: Phase, PhaseEndsAt, Wave, PlayerCount, ReadyCount,
+--   ReplicatedStorage.MatchState: Phase, PhaseEndsAt, Wave, WaveCount (waves to win), PlayerCount, ReadyCount,
 --     CoreHp, CoreMaxHp, EnemiesLeft (to spawn + alive), Result (Types.MatchResult, set when the match ends)
 --   Player: InMatch, Ready
 -- Lobby place:
@@ -16,6 +16,7 @@ MatchRules.ATTR = table.freeze({
 	Phase = "Phase",
 	PhaseEndsAt = "PhaseEndsAt",
 	Wave = "Wave",
+	WaveCount = "WaveCount",
 	PlayerCount = "PlayerCount",
 	ReadyCount = "ReadyCount",
 	CoreHp = "CoreHp",
