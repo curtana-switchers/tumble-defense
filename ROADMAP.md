@@ -17,33 +17,45 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 ## M0: Setup
 - [x] 0.0.1.0 Toolchain, Rojo, Studio MCP, project skeleton, instruction files
 
-## M1: Vertical slice (Survival, one map, no saving)
+## M1: Vertical slice (Survival, all systems, part of the content, no saving)
 - [ ] 0.1.1.0 Foundations: component binder, remote setup and validation helpers, Types and Config modules
 - [ ] 0.1.2.0 Map blockout: lobby with Survival pad, Toy Workshop arena (path, spawn, Core, Tumble Pit, floor/wall/ceiling grid surfaces), decide how map files live in the repo
 - [ ] 0.1.3.0 Match service: Survival pad queue (1–6), match start/reset, build/combat phase state machine, timers, ready-up, phase HUD
-- [ ] 0.1.4.0 Enemies and Core: enemy component, spawning, pathing to Core, Core HP, lose on Core destroyed, Bumbler
-- [ ] 0.1.5.0 Waves: wave definitions in Config, Zipper and Brute, Tumble Pit kills, win after N waves, end screen, back to lobby
-- [ ] 0.1.6.0 Player combat: Foam Blaster (server-validated hits), third-person and aim camera, player HP, enemies attack players, respawn
-- [ ] 🎮 Checkpoint: shoot waves of enemies to win or lose
-- [ ] 0.1.7.0 Economy and placement: per-player wallet, split kill rewards, grid snapping on floor/wall/ceiling, place and sell in build phase, placement preview, build menu UI
-- [ ] 0.1.8.0 Damage defenses: Dart Wall, Bonker, Goo Puddle
-- [ ] 0.1.9.0 Physics and blocking defenses: Spring Pad launch (tumble), Barricade, defense HP, enemies attack and destroy defenses
-- [ ] 0.1.10.0 Upgrades: 3 tiers per defense, upgrade/sell UI, refunds
-- [ ] 0.1.11.0 Surrender vote, full HUD pass (Core HP, wave, currency, timer), match flow polish
+- [ ] 0.1.4.0 Enemies and Core: server-driven kinematic enemy movement with client interpolation, path following, Core HP, lose on Core destroyed, Bumbler
+- [ ] 0.1.5.0 Waves and sizes: wave definitions in Config, Zipper and Brute, win after N waves, end screen, back to lobby
+- [ ] 0.1.6.0 Fake physics: server-side knockback/launch arcs, return to path, Tumble Pit kills, size-based knockback resistance
+- [ ] 0.1.7.0 Weapon framework: equip, lobby pick and build-phase swap, server-validated hits, player HP, enemies attack players, respawn, third-person and aim camera
+- [ ] 0.1.8.0 Weapons: Foam Blaster and Bonk Hammer, with their specials
+- [ ] 🎮 Checkpoint: fight waves with both weapons to a win or loss
+- [ ] 0.1.9.0 Status engine: data-driven elements, statuses, stacks, durations, status combos, status visuals
+- [ ] 0.1.10.0 Surfaces: floor-cell surfaces, ticking, fading, surface combos, efficient replication and visuals
+- [ ] 0.1.11.0 Economy and placement: per-player wallet, split kill rewards, grid snapping on floor/wall/ceiling, place and sell in build phase, placement preview, build menu UI
+- [ ] 0.1.12.0 Trap/tower framework and physics traps: triggers, cooldowns, targeting, defense HP, Spring Pad, Wall Puncher, Bonker
+- [ ] 0.1.13.0 Element defenses: Sprinkler, Zapper Coil, Magma Dropper
+- [ ] 🎮 Checkpoint: build defenses and try combos
+- [ ] 0.1.14.0 Armored modifier: armor pieces, Heavy bonus, Shock-only statuses, client-side debris
+- [ ] 0.1.15.0 Enchanted modifier: aura framework, Swift and Jamming, Brutes and Jammers attack defenses, defense destruction
+- [ ] 0.1.16.0 Upgrades: 3 tiers per defense, upgrade/sell UI, refunds
+- [ ] 0.1.17.0 Surrender vote, full HUD pass (Core HP, wave, currency, timer), match flow polish
 - [ ] 🤖 AI code review of M1
 - [ ] 🎮 User playtest of M1, then tag
 
-## M2: Persistence (to be planned)
-DataStore profiles, per-item XP from damage and kills, XP spending on stat levels, leveling UI, applying levels in matches.
+## M2: Content (to be planned)
+The other 6 defenses (Flame Vent, Goo Spitter, Dart Wall, Frost Blower, Oil Dripper, Petrify Lantern), the other 4 weapons with specials (Zap Gloves, Frost Spear, Splash Launcher, Ember Bow), the Mending/Warding/Gloom auras, and the remaining statuses, surfaces and combos.
 - [ ] 🤖 AI code review of M2
 - [ ] 🎮 User playtest of M2, then tag
 
-## M3: Challenge mode (to be planned)
-Balanced team queue (1v1 to 6v6), uneven-teams vote with handicap, mirrored arenas, synced phases, endless scaling waves, sending enemies, team surrender, last team standing.
+## M3: Persistence (to be planned)
+DataStore profiles, per-item XP from damage and kills, XP spending on stat levels, leveling UI, applying levels in matches.
 - [ ] 🤖 AI code review of M3
 - [ ] 🎮 User playtest of M3, then tag
 
-## M4: Basic release (to be planned)
-Mobile and gamepad controls, art and audio pass, effects, tutorial hints, balance, performance.
+## M4: Challenge mode (to be planned)
+Balanced team queue (1v1 to 6v6), uneven-teams vote with handicap, mirrored arenas, synced phases, endless scaling waves, sending enemies, team surrender, last team standing.
 - [ ] 🤖 AI code review of M4
 - [ ] 🎮 User playtest of M4, then tag
+
+## M5: Basic release (to be planned)
+Mobile and gamepad controls, art and audio pass, effects, tutorial hints, balance, performance.
+- [ ] 🤖 AI code review of M5
+- [ ] 🎮 User playtest of M5, then tag

@@ -1,13 +1,13 @@
 # Design
 
-An original trap-and-tower defense game. It takes inspiration from the action-trap genre (Orcs Must Die), hero-plus-towers co-op (Dungeon Defenders) and upgrade tiers (Bloons TD), but uses its own characters, maps and names. It is kid-friendly: no gore and no scary themes, and defeated enemies poof into confetti and coins.
+An original trap-and-tower defense game. It takes inspiration from the action-trap genre (Orcs Must Die), co-op defense (Dungeon Defenders) and upgrade tiers (Bloons TD), but uses its own characters, maps and names. It is kid-friendly: no gore and no scary themes, and defeated enemies poof into confetti and coins.
 
 ## Pitch
-Build silly physics traps, then grab a foam blaster and help them knock waves of clumsy critters away from your Core. The fun is in combos: a spring pad bounces enemies into a wall puncher that bonks them into a pit.
+Build silly traps and towers, grab a weapon, and knock waves of clumsy critters away from your Core. The fun is in combos: a Sprinkler soaks enemies, a Zapper electrocutes the whole wet group, and a Spring Pad launches whoever survives into a pit.
 
 ## Core loop
-1. **Build phase** (timed, or skipped early when everyone is ready): place, upgrade and sell defenses on the grid.
-2. **Combat phase**: enemies spawn and walk to the Core. Defenses and players fight them. Kills pay currency.
+1. **Build phase** (timed, or skipped early when everyone is ready): place, upgrade and sell defenses on the grid, and swap weapons.
+2. **Combat phase**: enemies spawn and walk a fixed path to the Core. Defenses and players fight them. Kills pay currency.
 3. The phase ends when the wave is cleared. Repeat with harder waves.
 4. When the match ends, every defense and weapon you used banks its XP for permanent leveling.
 
@@ -17,8 +17,8 @@ Build silly physics traps, then grab a foam blaster and help them knock waves of
 - **Challenge**: two teams in mirrored arenas side by side, with phases synced across both teams. Teams of 1v1 up to 6v6.
   - The queue only starts a balanced match. If the teams would be uneven, the players vote on whether to accept them. The smaller team then gets a handicap bonus (extra starting currency and Core HP, set in Config).
   - In the build phase a team can spend currency to **send** extra enemies into the other team's next wave.
-- Players have HP. Enemies attack players who are nearby. A downed player respawns after a short delay.
-- Target devices: PC first. Mobile and gamepad controls arrive in M4.
+- Each player equips one weapon (see Weapons). Players have HP, enemies attack nearby players, and a downed player respawns after a short delay.
+- Target devices: PC first. Mobile and gamepad controls arrive later.
 
 ## Win / lose
 - **Lose**: the Core's HP reaches 0, or a **surrender** vote passes (any player starts it, more than half must agree, 30 s to vote).
@@ -33,32 +33,140 @@ Build silly physics traps, then grab a foam blaster and help them knock waves of
   - Each defense and weapon earns its own **XP** from use (the damage and kills it gets).
   - Spend an item's XP to **level up** its stats (damage, cooldown, range and so on), up to a cap.
 
+## Physics is faked
+Nothing important uses replicated Roblox physics.
+- Knockback, launches, tumbling and sliding are computed on the server as arcs and curves, and clients interpolate them smoothly.
+- Debris such as broken armor and confetti is spawned only on each client, with nothing replicated.
+
+This keeps multiplayer fast and the server authoritative.
+
+## Defenses: traps and towers
+- **Trap:** fires when an enemy enters its trigger zone, then waits out a cooldown.
+- **Tower:** has a range, picks a target (first, strongest or closest) and attacks it.
+- **Placement:** defenses snap to a grid on floors, walls and ceilings. Each defense fits one kind of surface.
+- **No path changes:** nothing blocks or reroutes enemies. Physics hits knock enemies off their path, and they walk back onto it afterward.
+- **Defense HP:** defenses have HP. Large enemies and enemies with the Jamming aura attack defenses within reach.
+
+| Defense | Surface | Kind | Element | Notes |
+|---|---|---|---|---|
+| Spring Pad | floor | trap | Heavy | **Physics:** launches enemies up and back |
+| Flame Vent | floor | trap | Fire | Fire burst that applies Burning |
+| Sprinkler | floor | tower | Water | Sprays enemies (Wet) and leaves Puddles |
+| Goo Spitter | floor | tower | Goo | Lobs goo that leaves Goo patches |
+| Wall Puncher | wall | trap | Heavy | **Physics:** a boxing glove that knocks enemies sideways |
+| Dart Wall | wall | trap | Physical | Volley of foam darts for damage |
+| Frost Blower | wall | trap | Ice | Cone of cold that builds Chill |
+| Zapper Coil | wall | tower | Shock | Shocks one enemy, chaining to Wet ones |
+| Bonker | ceiling | trap | Heavy | **Physics:** a mallet slam that hits an area and knocks enemies down |
+| Magma Dropper | ceiling | trap | Fire | Drops lava that leaves Lava spots |
+| Oil Dripper | ceiling | trap | Oil | Leaves Oil Slicks |
+| Petrify Lantern | ceiling | tower | Earth | Beam that builds Petrify |
+
+## Elements, statuses, surfaces and combos
+Everything here is a data table in Config, so new entries are easy to add.
+
+**Elements:** Physical, Heavy (physics hits), Water, Fire, Ice, Shock, Earth, Goo, Oil.
+
+**Statuses:**
+
+| Status | Effect |
+|---|---|
+| Wet | Harmless alone, but sets up combos and puts out Burning |
+| Burning | Damage over time |
+| Chilled | Slowed; enough stacks turn it into Frozen (can't move or attack) |
+| Shocked | Short stun plus a little damage |
+| Petrified | Can't move; takes reduced damage, except from Heavy hits |
+| Slimed | Slowed |
+| Oiled | Knocked back further, and catches fire easily |
+
+**Surfaces** sit on floor grid cells. Any enemy standing on one gets that status every tick, and each surface fades over time.
+
+| Surface | Applies |
+|---|---|
+| Puddle | Wet |
+| Lava | Burning |
+| Ice Patch | Chilled, and makes enemies slide |
+| Goo | Slimed |
+| Oil Slick | Oiled |
+| Charged Puddle | Shocked |
+| Steam | A light burn plus Wet |
+
+**Status combos** (the enemy's status + the element that hits it):
+
+| Combo | Result |
+|---|---|
+| Wet + Shock | **Electrocuted**: long stun that chains to nearby Wet enemies |
+| Wet + Ice | Frozen instantly |
+| Oiled + Fire | **Blazing**: heavy burn that spreads to neighbors |
+| Frozen + Heavy | **Shatter**: big burst of damage and knocks off one armor piece |
+| Frozen + Fire | **Thaw Burst**: burst of damage, and the enemy becomes Wet |
+| Petrified + Heavy | **Crumble**: big burst of damage |
+
+**Surface combos** (the surface + the element that hits it):
+
+| Combo | Result |
+|---|---|
+| Puddle + Ice | Ice Patch |
+| Puddle + Shock | Charged Puddle |
+| Puddle + Lava | Steam |
+| Ice Patch + Fire | Puddle |
+| Oil Slick + Fire | **Blaze**: spreads along connected Oil cells, so a chain reaction |
+
+## Enemies
+**Sizes:**
+
+| Size | Enemy | HP | Speed | Knockback | Core damage | Other |
+|---|---|---|---|---|---|---|
+| Small | Zipper | low | fast | flies far | 1 | |
+| Medium | Bumbler | medium | normal | normal | 2 | |
+| Large | Brute | high | slow | barely moves | 5 | Needs more stacks to Freeze or Petrify; attacks defenses within reach |
+
+**Armored** (a modifier any size can have):
+- The enemy has pieces (a helmet, a shield, a chestplate), each with its own HP. Damage goes to the armor first.
+- Heavy hits do double damage to armor.
+- Pieces that break off tumble away (client-side effect).
+- While armored, the enemy only takes status effects from Shock (it conducts through the metal).
+
+**Enchanted** (a modifier any size can have): the enemy glows and has one aura. Auras are defined in Config, and this is the main way to add difficulty later.
+
+| Aura | Effect |
+|---|---|
+| Swift | Nearby enemies move faster |
+| Mending | Heals nearby enemies |
+| Warding | Nearby enemies resist status effects |
+| Jamming | Nearby defenses' cooldowns get longer; these enemies also attack defenses |
+| Gloom | Nearby players move slower and deal less damage |
+
+**Map hazard:** a Tumble Pit defeats any enemy that falls in.
+
+## Weapons
+- You equip one weapon. You pick it in the lobby and can swap it in any build phase.
+- Each weapon has a basic attack and one special on a cooldown, and its element sets your role in combos.
+
+| Weapon | Type | Element | Basic attack | Special |
+|---|---|---|---|---|
+| Bonk Hammer | melee | Heavy | Slow swings with big knockback | Ground Pound: launches every enemy around you |
+| Zap Gloves | melee | Shock | Fast combos that chain between Wet enemies | Thunderclap: a Shock cone in front of you |
+| Frost Spear | melee | Ice | Long reach that hits enemies in a line; builds Chill | Glacier Thrust: dash forward, leaving Chill along the way |
+| Foam Blaster | ranged | Physical | Steady automatic fire, good single-target damage | Foam Burst: a grenade that hits an area with knockback |
+| Splash Launcher | ranged | Water | Lobbed water balloons that make Puddles | Big Splash: one huge balloon that leaves a wide Puddle |
+| Ember Bow | ranged | Fire | Hold to charge for long range; a full charge goes through enemies and applies Burning | Ember Rain: arrows rain over an area and apply Burning |
+
 ## Look and feel
 - Bright, chunky, toy-like low-poly in a standard Roblox style. Saturated colors, bouncy animations, confetti hits.
-- Third-person camera with an over-the-shoulder aim mode for the blaster.
+- Third-person camera with an over-the-shoulder aim mode for ranged weapons.
 - Playful mood: wobbly enemies, springy traps, cheerful music.
-- Theme: a toy-workshop fortress defended against mischievous critters.
-
-## Content (basic version)
-- **Defenses**, each placed on one kind of grid surface (floors, walls or ceilings):
-
-  | Defense | Surface | Role |
-  |---|---|---|
-  | Spring Pad | floor | launches enemies (the tumble physics) |
-  | Goo Puddle | floor | slows enemies |
-  | Barricade | floor | blocks the path; enemies attack it |
-  | Dart Wall | wall | shoots foam darts for damage |
-  | Bonker | ceiling | drops a mallet for area damage |
-
-- **Weapon**: Foam Blaster (ranged).
-- **Enemies**:
-  - Bumbler: basic.
-  - Zipper: fast and fragile.
-  - Brute: slow and tough; smashes defenses.
-- **Map**: one arena (the Toy Workshop) with Tumble Pits, where any enemy that falls in is defeated.
+- Theme: a toy-workshop fortress defended against mischievous critters. One map to start: the Toy Workshop.
 
 ## Vertical slice (M1)
-Survival on one map, solo or co-op. It covers the lobby pad, build and combat phases, waves, the Core, the blaster, all 5 defenses on the floor/wall/ceiling grid, currency, upgrades, selling, win/lose, surrender, and a basic HUD. It has no saved data and no Challenge mode.
+Survival on one map, solo or co-op. It has every system but only part of the content:
+- **Systems:** the lobby, build and combat phases, waves, the Core, statuses, surfaces and combos, traps and towers, Armored and Enchanted enemies, currency, upgrades, selling, surrender, and the HUD.
+- **Defenses:** Spring Pad, Sprinkler, Wall Puncher, Zapper Coil, Bonker, Magma Dropper.
+- **Weapons:** Bonk Hammer and Foam Blaster.
+- **Enemies:** all 3 sizes.
+- **Auras:** Swift and Jamming.
+
+It has no saved data and no Challenge mode.
 
 ## Out of scope (for now)
-More maps, weapons, enemies and defenses. Trap loadouts. Cosmetics. Monetization. Leaderboards (such as the longest Challenge run). Flying enemies. Boss waves.
+More maps. Defenses that block or redirect enemies. Trap loadouts. Cosmetics. Monetization. Leaderboards. Flying enemies. Boss waves.
