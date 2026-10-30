@@ -235,7 +235,8 @@ function MatchService.start(setup: Types.MatchSetup)
 	state:SetAttribute(ATTR.CoreMaxHp, Config.CORE_MAX_HP)
 	state:SetAttribute(ATTR.WaveCount, #waves)
 	state:SetAttribute(ATTR.EnemiesLeft, 0)
-	EnemyService.start(MapService.getPath(match.arena), onReachedCore)
+	local min, max = MapService.getBounds(match.arena)
+	EnemyService.start(MapService.getPath(match.arena), MapService.getPits(match.arena), min, max, onReachedCore)
 	state.Parent = ReplicatedStorage
 
 	RemoteService.listen("RequestSetReady", { Validate.boolean() }, function(player, ready)

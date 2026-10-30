@@ -24,7 +24,15 @@ export type MatchResult = "Won" | "Lost"
 export type EnemyKind = "Zipper" | "Bumbler" | "Brute"
 
 -- `speed` in studs per second, `size` = body diameter in studs.
-export type EnemyStats = { maxHp: number, speed: number, coreDamage: number, size: number, color: Color3 }
+-- `knockback` scales every launch: above 1 flies further, below 1 resists.
+export type EnemyStats = {
+	maxHp: number,
+	speed: number,
+	coreDamage: number,
+	size: number,
+	knockback: number,
+	color: Color3,
+}
 
 -- `count` enemies of `kind`, the first `delay` seconds into the wave (default 0), then one every `interval` seconds.
 export type WaveGroup = { kind: EnemyKind, count: number, interval: number, delay: number? }
@@ -37,6 +45,42 @@ export type WaveSpawn = { at: number, kind: EnemyKind }
 
 -- A walkable polyline. `starts[i]` = distance along the path at `points[i]`. See EnemyRules.
 export type EnemyPath = { points: { Vector3 }, starts: { number }, length: number }
+
+-- A Tumble Pit volume. Enemies whose center drops over its footprint fall in and are defeated.
+export type Pit = { cframe: CFrame, size: Vector3 }
+
+-- Everything enemy motion needs to know about the arena. `min`/`max` bound the floor (X and Z only);
+-- the floor is flat at the path's height. See EnemyRules.
+export type EnemyField = { path: EnemyPath, pits: { Pit }, min: Vector3, max: Vector3 }
+
+-- A launch: from `origin` (ground position, may be in the air) with `velocity` at server time `at`.
+-- `rejoinMax` = the furthest path distance the enemy may walk back onto, so knocks never move it forward.
+export type Knock = { origin: Vector3, velocity: Vector3, at: number, rejoinMax: number }
+
+-- Air: flying. Slide: skidding to a stop. Return: walking back to the path. Fall: dropping into a pit.
+export type KnockPhase = "Air" | "Slide" | "Return" | "Fall" | "Walk"
+
+-- A knock worked out end to end. Times are server times. After `endsAt` the enemy walks from
+-- `rejoinDistance`, or is defeated if `pitted`. See EnemyRules.plan.
+export type KnockPlan = {
+	knock: Knock,
+	radius: number,
+	speed: number,
+	landAt: number,
+	slideStart: Vector3,
+	slideVelocity: Vector3,
+	returnAt: number,
+	returnStart: Vector3,
+	rejoinPoint: Vector3,
+	rejoinDistance: number,
+	-- Set when the enemy falls into a pit: where and when it starts dropping, and the pit it drops into.
+	fallAt: number?,
+	fallStart: Vector3?,
+	fallVelocity: Vector3?,
+	pit: Pit?,
+	pitted: boolean,
+	endsAt: number,
+}
 
 -- What a match place runs. The lobby sends it as teleport data. `party` lists the user IDs allowed in;
 -- nil lets anyone in (a test match started straight in the match place).

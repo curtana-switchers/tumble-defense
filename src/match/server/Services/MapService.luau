@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Types = require(ReplicatedStorage.Shared.Types)
 
 local maps = ServerStorage:WaitForChild("Maps")
 
@@ -44,6 +45,30 @@ function MapService.getPath(map: Instance): { Vector3 }
 		end
 	end
 	return path
+end
+
+-- The floor's X/Z extent: the box around every upward-facing GridSurface.
+function MapService.getBounds(map: Instance): (Vector3, Vector3)
+	local min, max = Vector3.one * math.huge, Vector3.one * -math.huge
+	for _, surface in MapService.getTagged(map, "GridSurface") do
+		if surface.CFrame.UpVector.Y > 0.9 then
+			local half = surface.Size / 2
+			for _, corner in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, 1) } do
+				local point = surface.CFrame:PointToWorldSpace(half * corner)
+				min, max = min:Min(point), max:Max(point)
+			end
+		end
+	end
+	return min, max
+end
+
+-- Every TumblePit volume.
+function MapService.getPits(map: Instance): { Types.Pit }
+	local pits = {}
+	for _, part in MapService.getTagged(map, "TumblePit") do
+		table.insert(pits, { cframe = part.CFrame, size = part.Size })
+	end
+	return pits
 end
 
 -- Lists everything wrong with an arena's markers. Empty means valid.

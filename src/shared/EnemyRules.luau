@@ -1,7 +1,9 @@
 --!strict
 -- Pure enemy movement rules plus the names EnemyService uses for clients. Testable through MCP.
 -- Enemies have no server parts: each is a tagged Folder in ReplicatedStorage.Enemies whose attributes
--- describe its motion. Server and clients both compute positions from those with `distanceAt` and `sample`.
+-- describe its motion. Server and clients both compute positions from those with `distanceAt` and `sample`,
+-- or `plan` and `planAt` while knocked.
+local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
 
 local EnemyRules = {}
@@ -10,7 +12,10 @@ EnemyRules.FOLDER = "Enemies"
 EnemyRules.TAG = "Enemy"
 
 -- Each enemy Folder: Kind, Distance (path distance at StartedAt), StartedAt (server time), Speed, Hp, MaxHp.
--- The Enemies folder holds the path as Waypoint1..WaypointN (Vector3, on the ground).
+-- While knocked it also has KnockOrigin, KnockVelocity, KnockAt and KnockRejoinMax (see Types.Knock);
+-- the walk attributes take over again once the knock plan ends.
+-- The Enemies folder holds the path as Waypoint1..WaypointN (Vector3, on the ground), the floor bounds as
+-- BoundsMin/BoundsMax and the pits as Pit1..PitN (CFrame) with PitSize1..PitSizeN.
 EnemyRules.ATTR = table.freeze({
 	Kind = "Kind",
 	Distance = "Distance",
@@ -18,10 +23,27 @@ EnemyRules.ATTR = table.freeze({
 	Speed = "Speed",
 	Hp = "Hp",
 	MaxHp = "MaxHp",
+	KnockOrigin = "KnockOrigin",
+	KnockVelocity = "KnockVelocity",
+	KnockAt = "KnockAt",
+	KnockRejoinMax = "KnockRejoinMax",
+	BoundsMin = "BoundsMin",
+	BoundsMax = "BoundsMax",
 })
+
+-- Spins per second while tumbling through the air.
+local TUMBLE_SPINS = 1.5
 
 function EnemyRules.waypointAttr(index: number): string
 	return `Waypoint{index}`
+end
+
+function EnemyRules.pitAttr(index: number): string
+	return `Pit{index}`
+end
+
+function EnemyRules.pitSizeAttr(index: number): string
+	return `PitSize{index}`
 end
 
 -- Precomputes the distance along the path at each point.
@@ -61,6 +83,259 @@ function EnemyRules.sample(path: Types.EnemyPath, distance: number): (Vector3, V
 	local alpha = if segment > 0 then (d - starts[i]) / segment else 0
 	local direction = if segment > 0 then (b - a).Unit else Vector3.new(0, 0, -1)
 	return a:Lerp(b, alpha), direction
+end
+
+-- Rebuilds the field from the Enemies folder's attributes (`folder:GetAttributes()`).
+function EnemyRules.readField(attributes: { [string]: unknown }): Types.EnemyField
+	local points = {}
+	while typeof(attributes[EnemyRules.waypointAttr(#points + 1)]) == "Vector3" do
+		table.insert(points, attributes[EnemyRules.waypointAttr(#points + 1)] :: Vector3)
+	end
+	local pits = {}
+	while true do
+		local cframe = attributes[EnemyRules.pitAttr(#pits + 1)]
+		local size = attributes[EnemyRules.pitSizeAttr(#pits + 1)]
+		if typeof(cframe) ~= "CFrame" or typeof(size) ~= "Vector3" then
+			break
+		end
+		table.insert(pits, { cframe = cframe, size = size })
+	end
+	local min, max = attributes[EnemyRules.ATTR.BoundsMin], attributes[EnemyRules.ATTR.BoundsMax]
+	return {
+		path = EnemyRules.newPath(points),
+		pits = pits,
+		min = if typeof(min) == "Vector3" then min else Vector3.one * -math.huge,
+		max = if typeof(max) == "Vector3" then max else Vector3.one * math.huge,
+	}
+end
+
+-- An enemy's current knock from its attributes (`instance:GetAttributes()`), or nil while it walks.
+function EnemyRules.readKnock(attributes: { [string]: unknown }): Types.Knock?
+	local ATTR = EnemyRules.ATTR
+	local origin, velocity = attributes[ATTR.KnockOrigin], attributes[ATTR.KnockVelocity]
+	local at, rejoinMax = attributes[ATTR.KnockAt], attributes[ATTR.KnockRejoinMax]
+	if
+		typeof(origin) ~= "Vector3"
+		or typeof(velocity) ~= "Vector3"
+		or typeof(at) ~= "number"
+		or typeof(rejoinMax) ~= "number"
+	then
+		return nil
+	end
+	return { origin = origin, velocity = velocity, at = at, rejoinMax = rejoinMax }
+end
+
+-- The path distance of the path point closest to `point` (ignoring height), searching only up to `maxDistance`.
+function EnemyRules.closestDistance(path: Types.EnemyPath, point: Vector3, maxDistance: number): number
+	local points, starts = path.points, path.starts
+	local best, bestDistance = math.huge, 0
+	for i = 1, #points - 1 do
+		local start = starts[i]
+		if start > maxDistance then
+			break
+		end
+		local a, b = points[i], points[i + 1]
+		local segment = starts[i + 1] - start
+		local alpha = 0
+		if segment > 0 then
+			alpha = math.clamp((point - a):Dot(b - a) / (segment * segment), 0, 1)
+			alpha = math.min(alpha, (maxDistance - start) / segment)
+		end
+		local offset = point - a:Lerp(b, alpha)
+		local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude
+		if gap < best then
+			best, bestDistance = gap, start + alpha * segment
+		end
+	end
+	return bestDistance
+end
+
+-- The floor is flat at the path's height.
+function EnemyRules.groundY(field: Types.EnemyField): number
+	return field.path.points[1].Y
+end
+
+-- Keeps a center `radius` inside the floor bounds.
+function EnemyRules.clampBounds(field: Types.EnemyField, point: Vector3, radius: number): Vector3
+	local function axis(value: number, low: number, high: number): number
+		low, high = low + radius, high - radius
+		return if low > high then (low + high) / 2 else math.clamp(value, low, high)
+	end
+	return Vector3.new(axis(point.X, field.min.X, field.max.X), point.Y, axis(point.Z, field.min.Z, field.max.Z))
+end
+
+local function insidePit(pit: Types.Pit, point: Vector3): boolean
+	local l = pit.cframe:PointToObjectSpace(point)
+	return math.abs(l.X) <= pit.size.X / 2 and math.abs(l.Z) <= pit.size.Z / 2
+end
+
+local function clampPit(pit: Types.Pit, point: Vector3): Vector3
+	local l = pit.cframe:PointToObjectSpace(point)
+	local hx, hz = pit.size.X / 2, pit.size.Z / 2
+	return pit.cframe:PointToWorldSpace(Vector3.new(math.clamp(l.X, -hx, hx), l.Y, math.clamp(l.Z, -hz, hz)))
+end
+
+local function pitBottom(pit: Types.Pit): number
+	return pit.cframe.Position.Y - pit.size.Y / 2
+end
+
+-- The pit whose footprint holds `point`, if any.
+function EnemyRules.pitAt(field: Types.EnemyField, point: Vector3): Types.Pit?
+	for _, pit in field.pits do
+		if insidePit(pit, point) then
+			return pit
+		end
+	end
+	return nil
+end
+
+-- The first pit the ground segment a -> b enters, and how far along it (0..1) that happens.
+local function pitEntry(field: Types.EnemyField, a: Vector3, b: Vector3): (Types.Pit?, number)
+	local first: Types.Pit?, firstAlpha = nil, math.huge
+	for _, pit in field.pits do
+		local la, lb = pit.cframe:PointToObjectSpace(a), pit.cframe:PointToObjectSpace(b)
+		local low, high = 0, 1
+		for _, axis in { { la.X, lb.X, pit.size.X / 2 }, { la.Z, lb.Z, pit.size.Z / 2 } } do
+			local from, delta, half = axis[1], axis[2] - axis[1], axis[3]
+			if math.abs(delta) < 1e-6 then
+				if math.abs(from) > half then
+					low, high = 1, 0
+				end
+			else
+				local t1, t2 = (-half - from) / delta, (half - from) / delta
+				low, high = math.max(low, math.min(t1, t2)), math.min(high, math.max(t1, t2))
+			end
+		end
+		if low <= high and low < firstAlpha then
+			first, firstAlpha = pit, low
+		end
+	end
+	return first, firstAlpha
+end
+
+local function ballistic(origin: Vector3, velocity: Vector3, t: number): Vector3
+	return origin + velocity * t - Vector3.new(0, Config.KNOCK_GRAVITY * t * t / 2, 0)
+end
+
+-- Time to fall `height` studs when starting with vertical speed `vy`.
+local function dropTime(vy: number, height: number): number
+	local g = Config.KNOCK_GRAVITY
+	return (vy + math.sqrt(math.max(0, vy * vy + 2 * g * math.max(0, height)))) / g
+end
+
+local function flat(vector: Vector3): Vector3
+	return Vector3.new(vector.X, 0, vector.Z)
+end
+
+-- Works out a whole knock: fly, land, skid, then walk back to the path, or drop into a pit on the way.
+-- Server and clients both run this, so one set of attributes describes the whole motion. The skid's pit
+-- check ignores the floor bounds.
+function EnemyRules.plan(field: Types.EnemyField, knock: Types.Knock, speed: number, radius: number): Types.KnockPlan
+	local ground = EnemyRules.groundY(field)
+	local velocity = knock.velocity
+	local airTime = dropTime(velocity.Y, knock.origin.Y - ground)
+	local landAt = knock.at + airTime
+	local landing = EnemyRules.clampBounds(field, ballistic(knock.origin, velocity, airTime), radius)
+	landing = Vector3.new(landing.X, ground, landing.Z)
+	local landVelocity = velocity - Vector3.new(0, Config.KNOCK_GRAVITY * airTime, 0)
+
+	local plan: Types.KnockPlan = {
+		knock = knock,
+		radius = radius,
+		speed = speed,
+		landAt = landAt,
+		slideStart = landing,
+		slideVelocity = Vector3.zero,
+		returnAt = landAt,
+		returnStart = landing,
+		rejoinPoint = landing,
+		rejoinDistance = 0,
+		pitted = false,
+		endsAt = landAt,
+	}
+	local function fall(pit: Types.Pit, at: number, start: Vector3, fallVelocity: Vector3)
+		plan.pit, plan.fallAt, plan.fallStart, plan.fallVelocity = pit, at, start, fallVelocity
+		plan.pitted = true
+		plan.returnAt = at
+		plan.endsAt = at + dropTime(fallVelocity.Y, ground - pitBottom(pit))
+	end
+
+	local landedPit = EnemyRules.pitAt(field, landing)
+	if landedPit then
+		fall(landedPit, landAt, landing, landVelocity)
+		return plan
+	end
+
+	local skid = flat(landVelocity) * Config.KNOCK_SLIDE_KEEP
+	local skidSpeed = skid.Magnitude
+	local friction = Config.KNOCK_FRICTION
+	plan.slideVelocity = skid
+	local slideEnd = landing
+	if skidSpeed > 1e-3 then
+		local direction = skid / skidSpeed
+		local length = skidSpeed * skidSpeed / (2 * friction)
+		slideEnd = landing + direction * length
+		local pit, alpha = pitEntry(field, landing, slideEnd)
+		if pit then
+			local d = alpha * length
+			local t = (skidSpeed - math.sqrt(math.max(0, skidSpeed * skidSpeed - 2 * friction * d))) / friction
+			fall(pit, landAt + t, landing + direction * d, direction * (skidSpeed - friction * t))
+			return plan
+		end
+		slideEnd = EnemyRules.clampBounds(field, slideEnd, radius)
+	end
+	plan.returnAt = landAt + skidSpeed / friction
+	plan.returnStart = slideEnd
+	plan.rejoinDistance = EnemyRules.closestDistance(field.path, slideEnd, knock.rejoinMax)
+	plan.rejoinPoint = EnemyRules.sample(field.path, plan.rejoinDistance)
+	local gap = flat(plan.rejoinPoint - slideEnd).Magnitude
+	plan.endsAt = plan.returnAt + if speed > 0 then gap / speed else 0
+	return plan
+end
+
+-- Where a knocked enemy is at `now` (ground position, may be in the air), the way it faces, its phase, and
+-- its tumble angle in radians (spin around the axis across its flight).
+function EnemyRules.planAt(
+	field: Types.EnemyField,
+	plan: Types.KnockPlan,
+	now: number
+): (Vector3, Vector3, Types.KnockPhase, number)
+	local knock = plan.knock
+	local flight = flat(knock.velocity)
+	local facing = if flight.Magnitude > 1e-3 then flight.Unit else Vector3.new(0, 0, -1)
+
+	local fallAt, fallStart, fallVelocity, pit = plan.fallAt, plan.fallStart, plan.fallVelocity, plan.pit
+	if fallAt and fallStart and fallVelocity and pit and now >= fallAt then
+		local t = math.min(now, plan.endsAt) - fallAt
+		local spin = (now - knock.at) * TUMBLE_SPINS * 2 * math.pi
+		return clampPit(pit, ballistic(fallStart, fallVelocity, t)), facing, "Fall", spin
+	end
+	if now < plan.landAt then
+		local t = math.max(0, now - knock.at)
+		local airTime = plan.landAt - knock.at
+		-- Whole turns only, so it lands upright.
+		local turns = math.max(1, math.floor(airTime * TUMBLE_SPINS + 0.5))
+		local point = EnemyRules.clampBounds(field, ballistic(knock.origin, knock.velocity, t), plan.radius)
+		return point, facing, "Air", 2 * math.pi * turns * t / airTime
+	end
+	if now < plan.returnAt then
+		local skidSpeed = plan.slideVelocity.Magnitude
+		local t = math.min(now - plan.landAt, skidSpeed / Config.KNOCK_FRICTION)
+		local direction = if skidSpeed > 1e-3 then plan.slideVelocity / skidSpeed else facing
+		local travelled = skidSpeed * t - Config.KNOCK_FRICTION * t * t / 2
+		return EnemyRules.clampBounds(field, plan.slideStart + direction * travelled, plan.radius), facing, "Slide", 0
+	end
+	if now < plan.endsAt then
+		local alpha = (now - plan.returnAt) / (plan.endsAt - plan.returnAt)
+		local toward = flat(plan.rejoinPoint - plan.returnStart)
+		return plan.returnStart:Lerp(plan.rejoinPoint, alpha),
+			if toward.Magnitude > 1e-3 then toward.Unit else facing,
+			"Return",
+			0
+	end
+	local distance = math.min(plan.rejoinDistance + plan.speed * (now - plan.endsAt), field.path.length)
+	local point, direction = EnemyRules.sample(field.path, distance)
+	return point, direction, "Walk", 0
 end
 
 return EnemyRules

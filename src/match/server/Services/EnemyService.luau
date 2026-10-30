@@ -1,9 +1,11 @@
 --!strict
--- Owns every enemy: spawns them, moves them along the arena path and reports the ones that reach the Core.
--- Movement is kinematic. Each enemy's motion is set once as attributes (EnemyRules.ATTR) and clients
--- interpolate it; the server only rewrites them when the motion changes.
+-- Owns every enemy: spawns them, moves them along the arena path, knocks them around and reports the ones
+-- that reach the Core. Movement is kinematic. Each enemy's motion is set once as attributes (EnemyRules.ATTR)
+-- and clients interpolate it; the server only rewrites them when the motion changes (spawn, knock, rejoin).
+-- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
@@ -17,6 +19,8 @@ type Enemy = {
 	speed: number,
 	startedAt: number,
 	hp: number,
+	-- Set while knocked; walking resumes when it ends.
+	plan: Types.KnockPlan?,
 }
 
 local EnemyService = {}
@@ -25,7 +29,7 @@ local folder = Instance.new("Folder")
 folder.Name = EnemyRules.FOLDER
 
 local enemies: { [Folder]: Enemy } = {}
-local path: Types.EnemyPath
+local field: Types.EnemyField
 local nextId = 0
 
 local function now(): number
@@ -35,6 +39,16 @@ end
 local function remove(instance: Folder)
 	enemies[instance] = nil
 	instance:Destroy()
+end
+
+local function walk(instance: Folder, enemy: Enemy, distance: number, startedAt: number)
+	enemy.plan = nil
+	enemy.distance, enemy.startedAt = distance, startedAt
+	instance:SetAttribute(ATTR.Distance, distance)
+	instance:SetAttribute(ATTR.StartedAt, startedAt)
+	for _, name in { ATTR.KnockOrigin, ATTR.KnockVelocity, ATTR.KnockAt, ATTR.KnockRejoinMax } do
+		instance:SetAttribute(name, nil)
+	end
 end
 
 -- Spawns one enemy at the start of the path.
@@ -71,15 +85,49 @@ function EnemyService.damage(instance: Folder, amount: number): boolean
 	return false
 end
 
+-- Where an enemy is at `time` (ground position, may be in the air) and its path distance to rejoin at.
+local function locate(enemy: Enemy, time: number): (Vector3, number)
+	local plan = enemy.plan
+	if plan then
+		local position = EnemyRules.planAt(field, plan, time)
+		return position, plan.knock.rejoinMax
+	end
+	local distance = EnemyRules.distanceAt(field.path, enemy.distance, enemy.speed, enemy.startedAt, time)
+	local position = EnemyRules.sample(field.path, distance)
+	return position, distance
+end
+
 -- Where an enemy is right now, or nil if it is gone.
 function EnemyService.getPosition(instance: Folder): Vector3?
 	local enemy = enemies[instance]
 	if not enemy then
 		return nil
 	end
-	local position =
-		EnemyRules.sample(path, EnemyRules.distanceAt(path, enemy.distance, enemy.speed, enemy.startedAt, now()))
+	local position = locate(enemy, now())
 	return position
+end
+
+-- Launches an enemy from where it is with `velocity` (studs per second), scaled by its size's knockback.
+-- It flies, skids, then walks back to the path, never further along than it was. Returns false if the
+-- enemy is gone or already falling into a pit.
+function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
+	local enemy = enemies[instance]
+	if not enemy or (enemy.plan and enemy.plan.pitted) or velocity.Magnitude ~= velocity.Magnitude then
+		return false
+	end
+	local scaled = velocity * enemy.stats.knockback
+	if scaled.Magnitude > Config.KNOCK_MAX_SPEED then
+		scaled = scaled.Unit * Config.KNOCK_MAX_SPEED
+	end
+	local time = now()
+	local origin, rejoinMax = locate(enemy, time)
+	local knock: Types.Knock = { origin = origin, velocity = scaled, at = time, rejoinMax = rejoinMax }
+	enemy.plan = EnemyRules.plan(field, knock, enemy.speed, enemy.stats.size / 2)
+	instance:SetAttribute(ATTR.KnockOrigin, knock.origin)
+	instance:SetAttribute(ATTR.KnockVelocity, knock.velocity)
+	instance:SetAttribute(ATTR.KnockRejoinMax, knock.rejoinMax)
+	instance:SetAttribute(ATTR.KnockAt, knock.at)
+	return true
 end
 
 function EnemyService.count(): number
@@ -96,24 +144,60 @@ function EnemyService.clear()
 	end
 end
 
--- Uses `points` (ground positions, spawn first, Core last) as the path. `onReachedCore` gets the Core
--- damage of each enemy that walks to the end; that enemy is removed. Call once.
-function EnemyService.start(points: { Vector3 }, onReachedCore: (damage: number) -> ())
-	path = EnemyRules.newPath(points)
+-- Uses `points` (ground positions, spawn first, Core last) as the path, `pits` as Tumble Pits and
+-- `min`/`max` as the floor bounds. `onReachedCore` gets the Core damage of each enemy that walks to the
+-- end; that enemy is removed. Call once.
+function EnemyService.start(
+	points: { Vector3 },
+	pits: { Types.Pit },
+	min: Vector3,
+	max: Vector3,
+	onReachedCore: (damage: number) -> ()
+)
+	field = { path = EnemyRules.newPath(points), pits = pits, min = min, max = max }
 	for i, point in points do
 		folder:SetAttribute(EnemyRules.waypointAttr(i), point)
 	end
+	for i, pit in pits do
+		folder:SetAttribute(EnemyRules.pitAttr(i), pit.cframe)
+		folder:SetAttribute(EnemyRules.pitSizeAttr(i), pit.size)
+	end
+	folder:SetAttribute(ATTR.BoundsMin, min)
+	folder:SetAttribute(ATTR.BoundsMax, max)
 	folder.Parent = ReplicatedStorage
 
 	RunService.Heartbeat:Connect(function()
 		local time = now()
 		for instance, enemy in enemies do
-			if EnemyRules.distanceAt(path, enemy.distance, enemy.speed, enemy.startedAt, time) >= path.length then
+			local plan = enemy.plan
+			if plan and time >= plan.endsAt then
+				if plan.pitted then
+					remove(instance)
+					continue
+				end
+				walk(instance, enemy, plan.rejoinDistance, plan.endsAt)
+			end
+			if
+				not enemy.plan
+				and EnemyRules.distanceAt(field.path, enemy.distance, enemy.speed, enemy.startedAt, time)
+					>= field.path.length
+			then
 				remove(instance)
 				onReachedCore(enemy.stats.coreDamage)
 			end
 		end
 	end)
+
+	if RunService:IsStudio() then
+		local debugKnock = Instance.new("BindableEvent")
+		debugKnock.Name = "DebugKnockEnemy"
+		debugKnock.Event:Connect(function(instance: unknown, velocity: unknown)
+			if typeof(instance) == "Instance" and instance:IsA("Folder") and typeof(velocity) == "Vector3" then
+				EnemyService.knock(instance, velocity)
+			end
+		end)
+		debugKnock.Parent = ServerStorage
+	end
 end
 
 return EnemyService

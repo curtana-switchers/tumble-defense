@@ -1,5 +1,5 @@
 --!strict
--- Draws one enemy and moves it every frame from its motion attributes (EnemyRules.ATTR).
+-- Draws one enemy and moves it every frame from its motion attributes (EnemyRules.ATTR), tumbling while knocked.
 -- The visual is local to this client; the server only has the tagged Folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -17,18 +17,6 @@ local BOB_SPEED = 0.6 -- bobs per stud walked
 local visuals = Instance.new("Folder")
 visuals.Name = "EnemyVisuals"
 visuals.Parent = workspace
-
-local function readPath(folder: Instance): Types.EnemyPath
-	local points = {}
-	while true do
-		local point = folder:GetAttribute(EnemyRules.waypointAttr(#points + 1))
-		if typeof(point) ~= "Vector3" then
-			break
-		end
-		table.insert(points, point)
-	end
-	return EnemyRules.newPath(points)
-end
 
 local function makePart(model: Model, name: string, shape: Enum.PartType, size: number, color: Color3): Part
 	local part = Instance.new("Part")
@@ -77,24 +65,57 @@ return function(instance: Instance): Types.Cleanup
 		return function() end
 	end
 
-	local path = readPath(folder)
+	local field = EnemyRules.readField(folder:GetAttributes())
 	local model, body = build(instance.Name, stats)
 	local radius = stats.size / 2
 	local facing: Vector3? = nil
+	local walked = 0
+	local last: Vector3? = nil
+	local plan: Types.KnockPlan? = nil
+	local planAt: number? = nil
 
 	local connection = RunService.RenderStepped:Connect(function(dt)
-		local distance = EnemyRules.distanceAt(
-			path,
-			instance:GetAttribute(ATTR.Distance) :: number? or 0,
-			instance:GetAttribute(ATTR.Speed) :: number? or 0,
-			instance:GetAttribute(ATTR.StartedAt) :: number? or 0,
-			workspace:GetServerTimeNow()
-		)
-		local position, direction = EnemyRules.sample(path, distance)
-		facing = if facing then facing:Lerp(direction, 1 - math.exp(-TURN_RATE * dt)).Unit else direction
-		local bob = math.abs(math.sin(distance * BOB_SPEED * math.pi)) * BOB_HEIGHT
+		local time = workspace:GetServerTimeNow()
+		local attributes = instance:GetAttributes()
+		local knock = EnemyRules.readKnock(attributes)
+		if not knock then
+			plan, planAt = nil, nil
+		elseif knock.at ~= planAt then
+			local speed = attributes[ATTR.Speed]
+			plan = EnemyRules.plan(field, knock, if typeof(speed) == "number" then speed else 0, radius)
+			planAt = knock.at
+		end
+
+		local position, direction, phase, spin
+		if plan then
+			position, direction, phase, spin = EnemyRules.planAt(field, plan, time)
+		else
+			local distance = EnemyRules.distanceAt(
+				field.path,
+				attributes[ATTR.Distance] :: number? or 0,
+				attributes[ATTR.Speed] :: number? or 0,
+				attributes[ATTR.StartedAt] :: number? or 0,
+				time
+			)
+			position, direction = EnemyRules.sample(field.path, distance)
+			phase, spin = "Walk", 0
+		end
+		if phase == "Walk" or phase == "Return" then
+			walked += if last then (position - last).Magnitude else 0
+			facing = if facing then facing:Lerp(direction, 1 - math.exp(-TURN_RATE * dt)).Unit else direction
+		end
+		last = position
+		local look = facing or direction
+		local bob = if phase == "Walk" or phase == "Return"
+			then math.abs(math.sin(walked * BOB_SPEED * math.pi)) * BOB_HEIGHT
+			else 0
 		local center = position + Vector3.new(0, radius + bob, 0)
-		body.CFrame = CFrame.lookAt(center, center + (facing :: Vector3))
+		local tumble = CFrame.identity
+		if spin ~= 0 then
+			-- Flip forward along the flight, around the axis across it.
+			tumble = CFrame.fromAxisAngle(Vector3.new(-direction.Z, 0, direction.X).Unit, -spin)
+		end
+		body.CFrame = CFrame.new(center) * tumble * CFrame.lookAt(Vector3.zero, look)
 	end)
 	model.Parent = visuals
 

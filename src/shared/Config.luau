@@ -28,10 +28,26 @@ Config.END_SCREEN_DURATION = 10
 -- Core and enemies.
 Config.CORE_MAX_HP = 20
 Config.ENEMIES = {
-	Zipper = { maxHp = 40, speed = 18, coreDamage = 1, size = 2.5, color = Color3.fromRGB(90, 200, 240) },
-	Bumbler = { maxHp = 100, speed = 10, coreDamage = 2, size = 4, color = Color3.fromRGB(240, 150, 60) },
-	Brute = { maxHp = 400, speed = 6, coreDamage = 5, size = 7, color = Color3.fromRGB(150, 80, 200) },
+	Zipper = {
+		maxHp = 40,
+		speed = 18,
+		coreDamage = 1,
+		size = 2.5,
+		knockback = 1.6,
+		color = Color3.fromRGB(90, 200, 240),
+	},
+	Bumbler = { maxHp = 100, speed = 10, coreDamage = 2, size = 4, knockback = 1, color = Color3.fromRGB(240, 150, 60) },
+	Brute = { maxHp = 400, speed = 6, coreDamage = 5, size = 7, knockback = 0.25, color = Color3.fromRGB(150, 80, 200) },
 } :: { [Types.EnemyKind]: Types.EnemyStats }
+
+-- Fake physics (EnemyRules.plan). Studs and seconds.
+Config.KNOCK_GRAVITY = 120
+-- Share of horizontal speed an enemy keeps as a skid when it lands.
+Config.KNOCK_SLIDE_KEEP = 0.5
+-- How fast a skid slows down, in studs per second per second.
+Config.KNOCK_FRICTION = 60
+-- Launch speed cap, after knockback scaling.
+Config.KNOCK_MAX_SPEED = 160
 
 -- Survival waves per map. Clearing the last one wins.
 Config.SURVIVAL_WAVES = {
