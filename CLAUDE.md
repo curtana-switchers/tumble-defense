@@ -13,12 +13,13 @@ Roblox game. Code rules: [ROBLOX.md](ROBLOX.md). Concept: [DESIGN.md](DESIGN.md)
 - Project-level config only: no global/user config, no skills.
 
 ## Commands
-- Check: `powershell -ExecutionPolicy Bypass -File scripts/check.ps1` (types, lint, format).
+- Check: `powershell -ExecutionPolicy Bypass -File scripts/check.ps1` (types per place, lint, format).
 - Format: `stylua src`
-- Sync: `rojo serve` in the background; the user clicks Connect in Studio's Rojo plugin.
-- Rebuild place: `rojo build -o TumbleDefense.rbxl`. Overwrites Studio-only state, so check STUDIO_STATE.md first.
+- Sync: `rojo serve lobby.project.json` (port 34872) and/or `rojo serve match.project.json` (port 34873) in the background; the user clicks Connect in that place's Rojo plugin.
+- Rebuild places: `rojo build lobby.project.json -o Lobby.rbxl`, `rojo build match.project.json -o Match.rbxl`. Overwrites Studio-only state, so check STUDIO_STATE.md first.
 
 ## Studio MCP
-- Target the studio named `TumbleDefense.rbxl` (`list_roblox_studios`).
+- Target the studio named `Match.rbxl` or `Lobby.rbxl` (`list_roblox_studios`). Most tests run in the match place.
+- `execute_luau` gets fresh copies of modules, so it cannot reach a running service's state; read attributes or fire remotes instead.
 - Edit scripts as files only; Rojo syncs them. Use MCP to read the tree/output, run playtests, and make Studio-only changes (record them).
 - Always stop a playtest you started.

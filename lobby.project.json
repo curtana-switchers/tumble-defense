@@ -1,0 +1,20 @@
+{
+  "name": "TumbleDefenseLobby",
+  "servePort": 34872,
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "$path": "src/lobby/server",
+      "Common": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": { "$path": "src/lobby/client" }
+    },
+    "Workspace": {
+      "Lobby": { "$path": "maps/Lobby.rbxmx" }
+    }
+  }
+}

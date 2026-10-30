@@ -1,11 +1,15 @@
 {
-  "name": "TumbleDefense",
+  "name": "TumbleDefenseMatch",
+  "servePort": 34873,
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
       "Shared": { "$path": "src/shared" }
     },
-    "ServerScriptService": { "$path": "src/server" },
+    "ServerScriptService": {
+      "$path": "src/match/server",
+      "Common": { "$path": "src/server" }
+    },
     "ServerStorage": {
       "Maps": {
         "$className": "Folder",
@@ -13,10 +17,7 @@
       }
     },
     "StarterPlayer": {
-      "StarterPlayerScripts": { "$path": "src/client" }
-    },
-    "Workspace": {
-      "Lobby": { "$path": "maps/Lobby.rbxmx" }
+      "StarterPlayerScripts": { "$path": "src/match/client" }
     }
   }
 }

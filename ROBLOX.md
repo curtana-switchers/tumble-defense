@@ -28,18 +28,25 @@
 - The binder, remote setup and validation helpers are built once (see ROADMAP.md) and reused everywhere.
 
 ## Folder layout
+Two places, one repo: `lobby.project.json` and `match.project.json` (see DESIGN.md, Players).
 ```
-src/server/   -> ServerScriptService      Main.server.luau, Components/, Services/
-src/client/   -> StarterPlayerScripts     Main.client.luau, Components/, Controllers/
-src/shared/   -> ReplicatedStorage.Shared Types, Config, Remotes, pure logic, Version
+src/shared/        -> ReplicatedStorage.Shared    both places: Types, Config, Remotes, pure logic, Version
+src/server/        -> ServerScriptService.Common  both places, server-only: RemoteService, Teleport
+src/lobby/server/  -> ServerScriptService         lobby Main.server.luau, Components/, Services/
+src/lobby/client/  -> StarterPlayerScripts        lobby Main.client.luau, Components/, Controllers/
+src/match/server/  -> ServerScriptService         match Main.server.luau, Components/, Services/
+src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Components/, Controllers/
 ```
-- Exactly one `Main` script per side. Everything else is a ModuleScript (`.luau`).
+- Exactly one `Main` script per side per place. Everything else is a ModuleScript (`.luau`).
+- Code used by only one place lives in that place's folder. Server modules for both go in `src/server`.
+- Every teleport goes through `Common.Teleport`. In Studio it only logs.
+- The match place started without teleport data (Studio Play) runs a test match open to everyone.
 - Tunable numbers (costs, damage, cooldowns) go in `src/shared/Config.luau`, never inline.
 - Server-only data never goes in `shared`, because clients can read it.
 
 ## Maps
-- Each map is a model file in `maps/` (`.rbxmx`). Arenas sync to `ServerStorage.Maps` and `MapService` clones them into `Workspace.Arenas`. The lobby syncs straight to `Workspace.Lobby`.
-- Edit maps in Studio, save the place, then `rojo syncback --input TumbleDefense.rbxl` writes them back to `maps/`. Review the diff before committing.
+- Each map is a model file in `maps/` (`.rbxmx`). Arenas sync to the match place's `ServerStorage.Maps` and `MapService` clones them into `Workspace.Arenas`. The lobby syncs straight to the lobby place's `Workspace.Lobby`.
+- Edit maps in Studio, save the place, then `rojo syncback <place>.project.json --input <Place>.rbxl` writes them back to `maps/`. Review the diff before committing.
 - Code finds map spots by tag, never by name. Markers are invisible, non-colliding parts.
 
 | Tag | On | Meaning |

@@ -13,7 +13,13 @@ export type Checker = (value: unknown) -> boolean
 -- Token bucket: refills `perSecond` tokens per second, holds at most `burst`.
 export type RateLimit = { perSecond: number, burst: number }
 
--- Idle = no match running. See MatchService.
-export type MatchPhase = "Idle" | "Build" | "Combat"
+-- Idle = waiting for the first player, Ended = players are being sent back to the lobby. See MatchService.
+export type MatchPhase = "Idle" | "Build" | "Combat" | "Ended"
+
+export type MatchMode = "Survival"
+
+-- What a match place runs. The lobby sends it as teleport data. `party` lists the user IDs allowed in;
+-- nil lets anyone in (a test match started straight in the match place).
+export type MatchSetup = { mode: MatchMode, map: string, party: { number }? }
 
 return {}

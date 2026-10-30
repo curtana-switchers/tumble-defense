@@ -5,9 +5,11 @@ local MatchRules = {}
 MatchRules.STATE_FOLDER = "MatchState"
 
 -- Where each attribute lives:
---   ReplicatedStorage.MatchState: Phase, PhaseEndsAt, Wave, PlayerCount, ReadyCount, WaitingCount
+-- Match place:
+--   ReplicatedStorage.MatchState: Phase, PhaseEndsAt, Wave, PlayerCount, ReadyCount
 --   Player: InMatch, Ready
---   QueuePad: QueueCount, QueueEndsAt, Busy
+-- Lobby place:
+--   QueuePad: QueueCount, QueueEndsAt
 -- Times are workspace:GetServerTimeNow() values; 0 means no timer.
 MatchRules.ATTR = table.freeze({
 	Phase = "Phase",
@@ -15,17 +17,20 @@ MatchRules.ATTR = table.freeze({
 	Wave = "Wave",
 	PlayerCount = "PlayerCount",
 	ReadyCount = "ReadyCount",
-	WaitingCount = "WaitingCount",
 	InMatch = "InMatch",
 	Ready = "Ready",
 	QueueCount = "QueueCount",
 	QueueEndsAt = "QueueEndsAt",
-	Busy = "Busy",
 })
 
 -- The build phase ends early when there is at least one player and all of them are ready.
 function MatchRules.allReady(readyCount: number, playerCount: number): boolean
 	return playerCount > 0 and readyCount >= playerCount
+end
+
+-- A nil party lets anyone in (a test match).
+function MatchRules.isInParty(party: { number }?, userId: number): boolean
+	return party == nil or table.find(party, userId) ~= nil
 end
 
 -- True when `position` is over the pad's top face and at most `height` studs above it.

@@ -13,7 +13,7 @@ Config.REMOTE_RATE_LIMITS = {
 -- Maps. Every GridSurface's X and Z size must be a multiple of the cell size.
 Config.GRID_CELL_SIZE = 4
 Config.SURVIVAL_MAP = "ToyWorkshop"
-Config.ARENA_ORIGIN = CFrame.new(0, 0, 200)
+Config.ARENA_ORIGIN = CFrame.new()
 
 -- Match flow. Times are in seconds.
 Config.MATCH_TICK = 0.1
@@ -22,7 +22,7 @@ Config.QUEUE_COUNTDOWN = 10
 -- How far above the pad's top a player's root part still counts as on the pad.
 Config.QUEUE_PAD_HEIGHT = 8
 Config.BUILD_PHASE_DURATION = 45
--- Combat ends on a timer until waves (0.1.4/0.1.5) end it when the wave is cleared.
+-- Combat ends on a timer until waves (0.1.6) end it when the wave is cleared.
 Config.COMBAT_PHASE_PLACEHOLDER = 15
 
 return Config
