@@ -1,0 +1,50 @@
+# Roblox Rules
+
+## Typing
+- Every script starts with `--!strict`. No `--!nocheck` or `--!nonstrict`.
+- Type all function parameters and returns, and any table that crosses a module boundary. Shared types live in `src/shared/Types.luau`.
+- Avoid `any`. If it's unavoidable, narrow it immediately with `typeof` checks.
+- `check.ps1` must print CHECK OK before a task counts as done.
+
+## Server authority
+- The server owns all game state: health, currency, inventory, waves, positions that matter, timers.
+- Clients send intents only ("I want to place X here"), never results ("I now have 500 gold").
+- Every remote handler validates, in this order, and silently drops anything that fails:
+  1. **Type**: each argument is the expected type (`typeof`), including inside tables. Reject NaN and inf.
+  2. **Range**: numbers are within bounds, strings have a sane length, instances exist and are where they should be.
+  3. **Cooldown**: a per-player rate limit for each remote.
+  4. **Permission**: this player may do this right now (owns it, can afford it, is in the right state, is close enough).
+- Use RemoteEvents for intents. Avoid RemoteFunctions from server to client.
+- Never trust client-reported positions, times, damage or hits; recompute on the server.
+- The client only does presentation: UI, effects, input, prediction that the server corrects.
+
+## Composition
+- Behavior lives in small component modules bound to CollectionService tags, not in large scripts.
+- Tag name = component module name, in PascalCase (a `Turret` tag binds `Components/Turret.luau`).
+- A component gets its instance on tag add and returns a cleanup function that runs on tag remove or destroy. No global state inside components.
+- Systems with no instance (rounds, economy) are Services: one module each, started by `Main`.
+- Prefer several small components on one instance over one component that does everything.
+- The binder, remote setup and validation helpers are built once (see ROADMAP.md) and reused everywhere.
+
+## Folder layout
+```
+src/server/   -> ServerScriptService      Main.server.luau, Components/, Services/
+src/client/   -> StarterPlayerScripts     Main.client.luau, Components/, Controllers/
+src/shared/   -> ReplicatedStorage.Shared Types, Config, Remotes, pure logic, Version
+```
+- Exactly one `Main` script per side. Everything else is a ModuleScript (`.luau`).
+- Tunable numbers (costs, damage, cooldowns) go in `src/shared/Config.luau`, never inline.
+- Server-only data never goes in `shared`, because clients can read it.
+
+## Naming
+- Modules, components, services, types: PascalCase. Locals and functions: camelCase. Constants: UPPER_SNAKE.
+- Remotes are named for the intent as a verb: `RequestPlaceTower`, not `TowerPlaced`.
+- Studio instances that code looks up: PascalCase. Look them up once, at the top of the module.
+
+## Testing
+- Automated (Claude): `check.ps1`, plus an MCP playtest whose output shows no errors or warnings from our code.
+- Pure logic (math, rules, validation) lives in plain shared modules with no Instance access, so it can be tested through MCP `execute_luau`.
+- For each remote, test the rejection cases (bad type, out of range, spam, no permission) through MCP before calling it done.
+
+## Needs the user's playtest 🎮
+Game feel, controls, camera, visuals, UI readability, difficulty and balance, fun, multiplayer behavior (Studio test server with 2+ players), and mobile/gamepad input.

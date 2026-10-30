@@ -1,0 +1,13 @@
+# Place files are build output, not source
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+
+# Generated
+sourcemap.json
+.luau-lsp/
+roblox.yml
+
+# Personal Claude Code settings
+.claude/settings.local.json
