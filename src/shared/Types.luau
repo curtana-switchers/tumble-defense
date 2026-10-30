@@ -18,6 +18,17 @@ export type MatchPhase = "Idle" | "Build" | "Combat" | "Ended"
 
 export type MatchMode = "Survival"
 
+export type MatchResult = "Won" | "Lost"
+
+-- Zipper and Brute arrive in 0.1.6.
+export type EnemyKind = "Bumbler"
+
+-- `speed` in studs per second, `size` = body diameter in studs.
+export type EnemyStats = { maxHp: number, speed: number, coreDamage: number, size: number, color: Color3 }
+
+-- A walkable polyline. `starts[i]` = distance along the path at `points[i]`. See EnemyRules.
+export type EnemyPath = { points: { Vector3 }, starts: { number }, length: number }
+
 -- What a match place runs. The lobby sends it as teleport data. `party` lists the user IDs allowed in;
 -- nil lets anyone in (a test match started straight in the match place).
 export type MatchSetup = { mode: MatchMode, map: string, party: { number }? }

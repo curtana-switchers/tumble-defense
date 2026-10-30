@@ -22,7 +22,7 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 - [x] 0.1.2.0 Map blockout: lobby with Survival pad, Toy Workshop arena (path, spawn, Core, Tumble Pit, floor/wall/ceiling grid surfaces), decide how map files live in the repo
 - [x] 0.1.3.0 Match service: Survival pad queue (1–6), match start/reset, build/combat phase state machine, timers, ready-up, phase HUD
 - [x] 0.1.4.0 Place split: lobby and match places in one repo (two Rojo project files, shared code), MatchService takes a party and an arena, match place self-starts a test match without teleport data, lobby queue hands off through a `Teleport` wrapper (logs only in Studio), update STUDIO_STATE/ROBLOX/CLAUDE docs
-- [ ] 0.1.5.0 Enemies and Core: server-driven kinematic enemy movement with client interpolation, path following, Core HP, lose on Core destroyed, Bumbler
+- [x] 0.1.5.0 Enemies and Core: server-driven kinematic enemy movement with client interpolation, path following, Core HP, lose on Core destroyed, Bumbler
 - [ ] 0.1.6.0 Waves and sizes: wave definitions in Config, Zipper and Brute, win after N waves, end screen, return to lobby (via wrapper)
 - [ ] 0.1.7.0 Fake physics: server-side knockback/launch arcs, return to path, Tumble Pit kills, size-based knockback resistance
 - [ ] 0.1.8.0 Weapon framework: equip, lobby pick (carried in teleport data) and build-phase swap, server-validated hits, player HP, enemies attack players, respawn, third-person and aim camera

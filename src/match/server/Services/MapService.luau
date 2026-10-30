@@ -27,15 +27,21 @@ function MapService.getTagged(map: Instance, tag: string): { BasePart }
 	return result
 end
 
--- The enemy path as world positions, sorted by each PathWaypoint's Order attribute.
+-- The enemy path as ground positions (marker bottoms): the EnemySpawn, then each PathWaypoint by Order.
 function MapService.getPath(map: Instance): { Vector3 }
+	local function ground(marker: BasePart): Vector3
+		return marker.Position - Vector3.new(0, marker.Size.Y / 2, 0)
+	end
 	local waypoints = MapService.getTagged(map, "PathWaypoint")
 	table.sort(waypoints, function(a, b)
 		return (a:GetAttribute("Order") :: number) < (b:GetAttribute("Order") :: number)
 	end)
-	local path = {}
-	for i, waypoint in waypoints do
-		path[i] = waypoint.Position
+	local path = { ground(MapService.getTagged(map, "EnemySpawn")[1]) }
+	for _, waypoint in waypoints do
+		local point = ground(waypoint)
+		if (point - path[#path]).Magnitude > 0.01 then
+			table.insert(path, point)
+		end
 	end
 	return path
 end

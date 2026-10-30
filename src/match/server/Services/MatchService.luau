@@ -1,5 +1,6 @@
 --!strict
--- Runs this server's one match for a party in an arena: build and combat phases with timers and ready-up.
+-- Runs this server's one match for a party in an arena: build and combat phases with timers and ready-up,
+-- the Core's HP, and the enemies each combat phase sends (EnemyService). The Core falling loses the match.
 -- The match starts when the first party member arrives; others join as they arrive.
 -- State reaches clients as attributes (MatchRules.ATTR); intents arrive through RemoteService.
 local Players = game:GetService("Players")
@@ -7,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local EnemyService = require(script.Parent.EnemyService)
 local MapService = require(script.Parent.MapService)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
@@ -23,6 +25,10 @@ type Match = {
 	phase: Types.MatchPhase,
 	phaseEndsAt: number,
 	wave: number,
+	coreHp: number,
+	-- Enemies this combat phase still has to spawn, and when the next one appears.
+	toSpawn: number,
+	nextSpawnAt: number,
 	connections: { [Player]: RBXScriptConnection },
 }
 
@@ -82,6 +88,10 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		for _, player in match.players do
 			player:SetAttribute(ATTR.Ready, false)
 		end
+	elseif phase == "Combat" then
+		match.toSpawn = Config.PLACEHOLDER_WAVE.count * match.wave
+		match.nextSpawnAt = now()
+		state:SetAttribute(ATTR.EnemiesLeft, match.toSpawn)
 	end
 	state:SetAttribute(ATTR.Phase, phase)
 	state:SetAttribute(ATTR.PhaseEndsAt, match.phaseEndsAt)
@@ -89,11 +99,14 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 	refreshCounts()
 end
 
--- Ends the match and sends its players back to the lobby. Waves (0.1.6) call this on a win or loss.
-function MatchService.endMatch()
+-- Ends the match and sends its players back to the lobby. `result` is nil when everyone left.
+function MatchService.endMatch(result: Types.MatchResult?)
 	if match.phase == "Ended" then
 		return
 	end
+	print(`[MatchService] match ended: {result or "abandoned"} on wave {match.wave}`)
+	state:SetAttribute(ATTR.Result, result)
+	EnemyService.clear()
 	for _, connection in match.connections do
 		connection:Disconnect()
 	end
@@ -150,15 +163,36 @@ local function removePlayer(player: Player)
 	end
 end
 
+local function onReachedCore(damage: number)
+	if match.phase ~= "Combat" then
+		return
+	end
+	match.coreHp = math.max(0, match.coreHp - damage)
+	state:SetAttribute(ATTR.CoreHp, match.coreHp)
+	if match.coreHp == 0 then
+		MatchService.endMatch("Lost")
+	end
+end
+
 local function step()
 	local time = now()
 	if match.phase == "Build" then
 		local ready = state:GetAttribute(ATTR.ReadyCount) :: number
 		if time >= match.phaseEndsAt or MatchRules.allReady(ready, #match.players) then
-			setPhase("Combat", Config.COMBAT_PHASE_PLACEHOLDER)
+			setPhase("Combat", 0)
 		end
-	elseif match.phase == "Combat" and time >= match.phaseEndsAt then
-		setPhase("Build", Config.BUILD_PHASE_DURATION)
+	elseif match.phase == "Combat" then
+		local wave = Config.PLACEHOLDER_WAVE
+		while match.toSpawn > 0 and time >= match.nextSpawnAt do
+			EnemyService.spawn(wave.kind)
+			match.toSpawn -= 1
+			match.nextSpawnAt += wave.interval
+		end
+		local left = match.toSpawn + EnemyService.count()
+		state:SetAttribute(ATTR.EnemiesLeft, left)
+		if left == 0 then
+			setPhase("Build", Config.BUILD_PHASE_DURATION)
+		end
 	end
 end
 
@@ -171,9 +205,16 @@ function MatchService.start(setup: Types.MatchSetup)
 		phase = "Idle",
 		phaseEndsAt = 0,
 		wave = 0,
+		coreHp = Config.CORE_MAX_HP,
+		toSpawn = 0,
+		nextSpawnAt = 0,
 		connections = {},
 	}
 	setPhase("Idle", 0)
+	state:SetAttribute(ATTR.CoreHp, match.coreHp)
+	state:SetAttribute(ATTR.CoreMaxHp, Config.CORE_MAX_HP)
+	state:SetAttribute(ATTR.EnemiesLeft, 0)
+	EnemyService.start(MapService.getPath(match.arena), onReachedCore)
 	state.Parent = ReplicatedStorage
 
 	RemoteService.listen("RequestSetReady", { Validate.boolean() }, function(player, ready)

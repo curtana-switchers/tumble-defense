@@ -22,7 +22,13 @@ Config.QUEUE_COUNTDOWN = 10
 -- How far above the pad's top a player's root part still counts as on the pad.
 Config.QUEUE_PAD_HEIGHT = 8
 Config.BUILD_PHASE_DURATION = 45
--- Combat ends on a timer until waves (0.1.6) end it when the wave is cleared.
-Config.COMBAT_PHASE_PLACEHOLDER = 15
+
+-- Core and enemies.
+Config.CORE_MAX_HP = 20
+Config.ENEMIES = {
+	Bumbler = { maxHp = 100, speed = 10, coreDamage = 2, size = 4, color = Color3.fromRGB(240, 150, 60) },
+} :: { [Types.EnemyKind]: Types.EnemyStats }
+-- Until waves (0.1.6): combat wave N spawns N * count of `kind`, one every `interval` seconds.
+Config.PLACEHOLDER_WAVE = { kind = "Bumbler" :: Types.EnemyKind, count = 3, interval = 1.5 }
 
 return Config

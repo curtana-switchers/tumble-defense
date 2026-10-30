@@ -1,5 +1,5 @@
 --!strict
--- Phase HUD for players in a match: phase, wave, timer, ready count and the Ready button.
+-- Phase HUD for players in a match: phase, wave, timer or enemies left, ready count, Core HP and the Ready button.
 -- Reads the attributes MatchService sets (MatchRules.ATTR).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -78,11 +78,15 @@ function MatchHud.start()
 		local isBuild = phase == "Build"
 
 		phaseLabel.Text = `{if isBuild then "BUILD" else "COMBAT"} · Wave {wave}`
-		timerLabel.Text = MatchRules.formatTime(MatchRules.secondsLeft(endsAt, workspace:GetServerTimeNow()))
-
-		infoLabel.Text = if isBuild
-			then `Ready {state:GetAttribute(ATTR.ReadyCount) or 0}/{state:GetAttribute(ATTR.PlayerCount) or 0}`
-			else "Defend the Core!"
+		local core = `Core {state:GetAttribute(ATTR.CoreHp) or 0}/{state:GetAttribute(ATTR.CoreMaxHp) or 0}`
+		if isBuild then
+			timerLabel.Text = MatchRules.formatTime(MatchRules.secondsLeft(endsAt, workspace:GetServerTimeNow()))
+			infoLabel.Text =
+				`Ready {state:GetAttribute(ATTR.ReadyCount) or 0}/{state:GetAttribute(ATTR.PlayerCount) or 0} · {core}`
+		else
+			timerLabel.Text = `{state:GetAttribute(ATTR.EnemiesLeft) or 0} enemies left`
+			infoLabel.Text = core
+		end
 
 		local ready = player:GetAttribute(ATTR.Ready) == true
 		readyButton.Visible = isBuild
