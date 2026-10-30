@@ -12,7 +12,8 @@ Build silly traps and towers, grab a weapon, and knock waves of clumsy critters 
 4. When the match ends, every defense and weapon you used banks its XP for permanent leveling.
 
 ## Players
-- One place. Each server has a lobby with mode pads, and the match runs in that same server. 12 players max.
+- Two places in one game. The **lobby place** has mode pads; a full queue teleports its party to a reserved server of the **match place**, which runs exactly one match and sends everyone back to the lobby when it ends. Up to 12 players per match.
+- Started directly (Studio Play, no teleport data), the match place runs a test match with whoever is in the server.
 - **Survival**: solo or co-op, 1–6 players, all on one team.
 - **Challenge**: two teams in mirrored arenas side by side, with phases synced across both teams. Teams of 1v1 up to 6v6.
   - The queue only starts a balanced match. If the teams would be uneven, the players vote on whether to accept them. The smaller team then gets a handicap bonus (extra starting currency and Core HP, set in Config).
