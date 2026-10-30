@@ -36,6 +36,21 @@ src/shared/   -> ReplicatedStorage.Shared Types, Config, Remotes, pure logic, Ve
 - Tunable numbers (costs, damage, cooldowns) go in `src/shared/Config.luau`, never inline.
 - Server-only data never goes in `shared`, because clients can read it.
 
+## Maps
+- Each map is a model file in `maps/` (`.rbxmx`). Arenas sync to `ServerStorage.Maps` and `MapService` clones them into `Workspace.Arenas`. The lobby syncs straight to `Workspace.Lobby`.
+- Edit maps in Studio, save the place, then `rojo syncback --input TumbleDefense.rbxl` writes them back to `maps/`. Review the diff before committing.
+- Code finds map spots by tag, never by name. Markers are invisible, non-colliding parts.
+
+| Tag | On | Meaning |
+|---|---|---|
+| `PathWaypoint` | marker | Enemy path point; `Order` attribute (number) sets the sequence, last one at the Core |
+| `EnemySpawn` | marker | Where enemies appear |
+| `Core` | part | The Core (exactly one per arena) |
+| `TumblePit` | marker volume | Enemies inside it are defeated |
+| `PlayerSpawn` | marker | Where players appear in the arena |
+| `GridSurface` | part | Placeable grid. Defenses mount on its +Y face; X and Z sizes are multiples of `Config.GRID_CELL_SIZE`. Floor/wall/ceiling = UpVector points up/sideways/down |
+| `QueuePad` | lobby part | Match queue pad; `Mode` attribute (`"Survival"`) |
+
 ## Naming
 - Modules, components, services, types: PascalCase. Locals and functions: camelCase. Constants: UPPER_SNAKE.
 - Remotes are named for the intent as a verb: `RequestPlaceTower`, not `TowerPlaced`.

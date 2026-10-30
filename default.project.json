@@ -6,19 +6,17 @@
       "Shared": { "$path": "src/shared" }
     },
     "ServerScriptService": { "$path": "src/server" },
+    "ServerStorage": {
+      "Maps": {
+        "$className": "Folder",
+        "ToyWorkshop": { "$path": "maps/ToyWorkshop.rbxmx" }
+      }
+    },
     "StarterPlayer": {
       "StarterPlayerScripts": { "$path": "src/client" }
     },
     "Workspace": {
-      "Baseplate": {
-        "$className": "Part",
-        "$properties": {
-          "Anchored": true,
-          "Size": [512, 20, 512],
-          "Position": [0, -10, 0],
-          "Color": [0.388, 0.373, 0.384]
-        }
-      }
+      "Lobby": { "$path": "maps/Lobby.rbxmx" }
     }
   }
 }
