@@ -1,5 +1,6 @@
 --!strict
 -- Draws one enemy and moves it every frame from its motion attributes (EnemyRules.ATTR), tumbling while knocked.
+-- It flashes white when hurt and lunges forward when it attacks.
 -- The visual is local to this client; the server only has the tagged Folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,6 +14,10 @@ local ATTR = EnemyRules.ATTR
 local TURN_RATE = 10
 local BOB_HEIGHT = 0.4
 local BOB_SPEED = 0.6 -- bobs per stud walked
+local HURT_TIME = 0.15
+local LUNGE_TIME = 0.25
+-- Lunge distance, as a share of the body size.
+local LUNGE_REACH = 0.4
 
 local visuals = Instance.new("Folder")
 visuals.Name = "EnemyVisuals"
@@ -73,6 +78,8 @@ return function(instance: Instance): Types.Cleanup
 	local last: Vector3? = nil
 	local plan: Types.KnockPlan? = nil
 	local planAt: number? = nil
+	local hp = instance:GetAttribute(ATTR.Hp)
+	local hurtAt = -math.huge
 
 	local connection = RunService.RenderStepped:Connect(function(dt)
 		local time = workspace:GetServerTimeNow()
@@ -115,7 +122,20 @@ return function(instance: Instance): Types.Cleanup
 			-- Flip forward along the flight, around the axis across it.
 			tumble = CFrame.fromAxisAngle(Vector3.new(-direction.Z, 0, direction.X).Unit, -spin)
 		end
+		local attackAt = attributes[ATTR.AttackAt]
+		local sinceAttack = if typeof(attackAt) == "number" then time - attackAt else math.huge
+		if sinceAttack >= 0 and sinceAttack < LUNGE_TIME then
+			center += look * math.sin(sinceAttack / LUNGE_TIME * math.pi) * stats.size * LUNGE_REACH
+		end
 		body.CFrame = CFrame.new(center) * tumble * CFrame.lookAt(Vector3.zero, look)
+
+		local newHp = attributes[ATTR.Hp]
+		if typeof(newHp) == "number" and typeof(hp) == "number" and newHp < hp then
+			hurtAt = os.clock()
+		end
+		hp = newHp
+		local hurt = math.clamp(1 - (os.clock() - hurtAt) / HURT_TIME, 0, 1)
+		body.Color = stats.color:Lerp(Color3.new(1, 1, 1), hurt)
 	end)
 	model.Parent = visuals
 

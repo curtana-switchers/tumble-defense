@@ -25,12 +25,46 @@ export type EnemyKind = "Zipper" | "Bumbler" | "Brute"
 
 -- `speed` in studs per second, `size` = body diameter in studs.
 -- `knockback` scales every launch: above 1 flies further, below 1 resists.
+-- Walking enemies hit the nearest player within `attackReach` studs of their body for `attackDamage`,
+-- at most once every `attackCooldown` seconds.
 export type EnemyStats = {
 	maxHp: number,
 	speed: number,
 	coreDamage: number,
 	size: number,
 	knockback: number,
+	attackDamage: number,
+	attackReach: number,
+	attackCooldown: number,
+	color: Color3,
+}
+
+-- See DESIGN.md, Elements.
+export type Element = "Physical" | "Heavy" | "Water" | "Fire" | "Ice" | "Shock" | "Earth" | "Goo" | "Oil"
+
+-- A key of Config.WEAPONS ("FoamBlaster", "BonkHammer"). Plain string: the checker widens singleton keys,
+-- so check unknown values with WeaponRules.toWeapon.
+export type WeaponId = string
+
+-- Melee hits every enemy within `range` studs and `arc` degrees of the aim. Ranged hits the first enemy along
+-- the aim ray, up to `range` studs. Ranged weapons get the aim camera.
+export type WeaponKind = "Melee" | "Ranged"
+
+-- `order` sorts the picker. `cooldown` = seconds between attacks; `automatic` repeats while the button is held.
+-- Each hit launches the enemy away from the player at `knockback` studs per second, plus `lift` upward
+-- (both 0 = no knock).
+export type WeaponStats = {
+	displayName: string,
+	order: number,
+	kind: WeaponKind,
+	element: Element,
+	damage: number,
+	cooldown: number,
+	range: number,
+	arc: number,
+	knockback: number,
+	lift: number,
+	automatic: boolean,
 	color: Color3,
 }
 
@@ -83,7 +117,9 @@ export type KnockPlan = {
 }
 
 -- What a match place runs. The lobby sends it as teleport data. `party` lists the user IDs allowed in;
--- nil lets anyone in (a test match started straight in the match place).
-export type MatchSetup = { mode: MatchMode, map: string, party: { number }? }
+-- nil lets anyone in (a test match started straight in the match place). `weapons` maps
+-- tostring(userId) to the weapon picked in the lobby (string keys survive teleport data); missing entries
+-- get Config.DEFAULT_WEAPON.
+export type MatchSetup = { mode: MatchMode, map: string, party: { number }?, weapons: { [string]: WeaponId }? }
 
 return {}

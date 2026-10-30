@@ -76,6 +76,14 @@ function Validate.vector3(maxMagnitude: number): Checker
 	end
 end
 
+-- A direction: a Vector3 with finite components and a length within 1% of 1.
+function Validate.unitVector3(): Checker
+	local inner = Validate.vector3(1.01)
+	return function(value)
+		return inner(value) and (value :: Vector3).Magnitude >= 0.99
+	end
+end
+
 -- An instance of `className` (or a subclass), optionally inside `ancestor`.
 function Validate.instance(className: string, ancestor: Instance?): Checker
 	return function(value)

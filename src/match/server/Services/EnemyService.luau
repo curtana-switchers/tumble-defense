@@ -1,6 +1,6 @@
 --!strict
 -- Owns every enemy: spawns them, moves them along the arena path, knocks them around and reports the ones
--- that reach the Core. Movement is kinematic. Each enemy's motion is set once as attributes (EnemyRules.ATTR)
+-- that reach the Core. Walking enemies also hit nearby players (PlayerService). Movement is kinematic. Each enemy's motion is set once as attributes (EnemyRules.ATTR)
 -- and clients interpolate it; the server only rewrites them when the motion changes (spawn, knock, rejoin).
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +9,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
+local PlayerService = require(script.Parent.PlayerService)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local ATTR = EnemyRules.ATTR
@@ -21,7 +22,14 @@ type Enemy = {
 	hp: number,
 	-- Set while knocked; walking resumes when it ends.
 	plan: Types.KnockPlan?,
+	nextAttackAt: number,
 }
+
+-- An enemy's body at some moment: `position` is its ground point, `radius` its body radius.
+export type EnemyBody = { instance: Folder, position: Vector3, radius: number }
+
+-- A player's root counts as in reach up to this far above the top of an enemy's body.
+local ATTACK_HEIGHT = 4
 
 local EnemyService = {}
 
@@ -55,7 +63,14 @@ end
 function EnemyService.spawn(kind: Types.EnemyKind): Folder
 	local stats = Config.ENEMIES[kind]
 	nextId += 1
-	local enemy: Enemy = { stats = stats, distance = 0, speed = stats.speed, startedAt = now(), hp = stats.maxHp }
+	local enemy: Enemy = {
+		stats = stats,
+		distance = 0,
+		speed = stats.speed,
+		startedAt = now(),
+		hp = stats.maxHp,
+		nextAttackAt = 0,
+	}
 	local instance = Instance.new("Folder")
 	instance.Name = `{kind}{nextId}`
 	instance:SetAttribute(ATTR.Kind, kind)
@@ -105,6 +120,39 @@ function EnemyService.getPosition(instance: Folder): Vector3?
 	end
 	local position = locate(enemy, now())
 	return position
+end
+
+-- Every enemy's body at server time `time` (now, or slightly earlier to match what a lagging player saw).
+function EnemyService.bodies(time: number): { EnemyBody }
+	local result = {}
+	for instance, enemy in enemies do
+		local position = locate(enemy, time)
+		table.insert(result, { instance = instance, position = position, radius = enemy.stats.size / 2 })
+	end
+	return result
+end
+
+-- A walking enemy hits the nearest living player in reach, once its cooldown is up.
+local function attackPlayers(instance: Folder, enemy: Enemy, time: number, targets: { PlayerService.Target })
+	if enemy.plan or time < enemy.nextAttackAt then
+		return
+	end
+	local stats = enemy.stats
+	local position = locate(enemy, time)
+	local radius = stats.size / 2
+	local nearest: Player?, nearestGap = nil, math.huge
+	for _, target in targets do
+		local offset = target.position - position
+		local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - radius
+		if gap <= stats.attackReach and offset.Y <= stats.size + ATTACK_HEIGHT and gap < nearestGap then
+			nearest, nearestGap = target.player, gap
+		end
+	end
+	if nearest then
+		enemy.nextAttackAt = time + stats.attackCooldown
+		instance:SetAttribute(ATTR.AttackAt, time)
+		PlayerService.damage(nearest, stats.attackDamage)
+	end
 end
 
 -- Launches an enemy from where it is with `velocity` (studs per second), scaled by its size's knockback.
@@ -168,6 +216,7 @@ function EnemyService.start(
 
 	RunService.Heartbeat:Connect(function()
 		local time = now()
+		local targets = PlayerService.targets()
 		for instance, enemy in enemies do
 			local plan = enemy.plan
 			if plan and time >= plan.endsAt then
@@ -184,7 +233,9 @@ function EnemyService.start(
 			then
 				remove(instance)
 				onReachedCore(enemy.stats.coreDamage)
+				continue
 			end
+			attackPlayers(instance, enemy, time, targets)
 		end
 	end)
 

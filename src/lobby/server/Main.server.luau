@@ -1,11 +1,16 @@
 --!strict
 -- Lobby place: mode pads hand parties off to the match place.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 
 local Binder = require(ReplicatedStorage.Shared.Binder)
+local LoadoutService = require(script.Parent.Services.LoadoutService)
 local QueueService = require(script.Parent.Services.QueueService)
+local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Version = require(ReplicatedStorage.Shared.Version)
 
+RemoteService.start()
+LoadoutService.start()
 QueueService.start()
 
 local components = script.Parent:FindFirstChild("Components")

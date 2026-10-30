@@ -19,7 +19,15 @@ end
 -- Sends a party to a new match place server. Returns true when the teleport started.
 function Teleport.toMatch(players: { Player }, setup: Types.MatchSetup): boolean
 	if RunService:IsStudio() then
-		print(`[Teleport] Studio: would send {names(players)} to a {setup.mode} match on {setup.map}`)
+		local weapons = {}
+		for _, player in players do
+			local weapon = setup.weapons and setup.weapons[tostring(player.UserId)]
+			table.insert(weapons, `{player.Name}: {weapon or "default"}`)
+		end
+		print(
+			`[Teleport] Studio: would send {names(players)} to a {setup.mode} match on {setup.map}`
+				.. ` ({table.concat(weapons, ", ")})`
+		)
 		return false
 	end
 	warn("[Teleport] live teleport is not set up yet (0.1.19)")

@@ -5,15 +5,29 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 -- Siblings may still be copying into PlayerScripts when Main starts.
 script.Parent:WaitForChild("Controllers"):WaitForChild("MatchHud")
 script.Parent.Controllers:WaitForChild("EndScreen")
+script.Parent.Controllers:WaitForChild("CameraController")
+script.Parent.Controllers:WaitForChild("WeaponController")
 script.Parent:WaitForChild("Components"):WaitForChild("Enemy")
 
 local Binder = require(ReplicatedStorage.Shared.Binder)
+local CameraController = require(script.Parent.Controllers.CameraController)
 local EndScreen = require(script.Parent.Controllers.EndScreen)
 local MatchHud = require(script.Parent.Controllers.MatchHud)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Version = require(ReplicatedStorage.Shared.Version)
+local WeaponController = require(script.Parent.Controllers.WeaponController)
+local WeaponPicker = require(ReplicatedStorage.Shared.WeaponPicker)
+
+local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 
 MatchHud.start()
 EndScreen.start()
+CameraController.start()
+WeaponController.start()
+WeaponPicker.start(function()
+	return Players.LocalPlayer:GetAttribute(MatchRules.ATTR.InMatch) == true
+		and state:GetAttribute(MatchRules.ATTR.Phase) == "Build"
+end, "Swap any build phase")
 Binder.bindFolder(script.Parent.Components)
 
 print(`[Client] Hello {Players.LocalPlayer.Name}, match version {Version}`)

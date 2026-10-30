@@ -30,7 +30,7 @@
 ## Folder layout
 Two places, one repo: `lobby.project.json` and `match.project.json` (see DESIGN.md, Players).
 ```
-src/shared/        -> ReplicatedStorage.Shared    both places: Types, Config, Remotes, pure logic, Version
+src/shared/        -> ReplicatedStorage.Shared    both places: Types, Config, Remotes, pure logic, Version, client UI both use
 src/server/        -> ServerScriptService.Common  both places, server-only: RemoteService, Teleport
 src/lobby/server/  -> ServerScriptService         lobby Main.server.luau, Components/, Services/
 src/lobby/client/  -> StarterPlayerScripts        lobby Main.client.luau, Components/, Controllers/

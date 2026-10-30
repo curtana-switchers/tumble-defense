@@ -1,0 +1,94 @@
+--!strict
+-- Pure weapon rules plus the attribute names WeaponService sets for clients. Testable through MCP.
+-- The server finds every hit itself from the player's aim direction; clients never report hits.
+local Config = require(script.Parent.Config)
+local Types = require(script.Parent.Types)
+
+local WeaponRules = {}
+
+-- Player: Weapon (Types.WeaponId), set by the server in both places.
+WeaponRules.ATTR = table.freeze({
+	Weapon = "Weapon",
+})
+
+-- Height above the root part that attacks start from (about the shoulders).
+WeaponRules.AIM_HEIGHT = 1.5
+
+-- Every weapon id, in picker order.
+local ids: { Types.WeaponId } = {}
+for id in Config.WEAPONS do
+	table.insert(ids, id)
+end
+table.sort(ids, function(a, b)
+	return Config.WEAPONS[a].order < Config.WEAPONS[b].order
+end)
+WeaponRules.IDS = table.freeze(ids)
+assert(Config.WEAPONS[Config.DEFAULT_WEAPON], "Config.DEFAULT_WEAPON is not a weapon")
+
+-- `value` as a weapon id, or nil if it is not one.
+function WeaponRules.toWeapon(value: unknown): Types.WeaponId?
+	return if typeof(value) == "string" and Config.WEAPONS[value] ~= nil then value else nil
+end
+
+-- The weapon a party member picked in the lobby, or the default.
+function WeaponRules.pick(weapons: { [string]: Types.WeaponId }?, userId: number): Types.WeaponId
+	return WeaponRules.toWeapon(if weapons then weapons[tostring(userId)] else nil) or Config.DEFAULT_WEAPON
+end
+
+function WeaponRules.aimOrigin(rootPosition: Vector3): Vector3
+	return rootPosition + Vector3.new(0, WeaponRules.AIM_HEIGHT, 0)
+end
+
+-- How far along a ray (unit `direction`) it first touches a sphere, or nil if it misses or the sphere is
+-- behind. A ray starting inside the sphere hits at 0.
+function WeaponRules.raySphere(origin: Vector3, direction: Vector3, center: Vector3, radius: number): number?
+	local offset = center - origin
+	local along = offset:Dot(direction)
+	local closest = offset.Magnitude ^ 2 - along * along
+	if closest > radius * radius then
+		return nil
+	end
+	local entry = along - math.sqrt(radius * radius - closest)
+	if entry < 0 then
+		return if offset.Magnitude <= radius then 0 else nil
+	end
+	return entry
+end
+
+-- True when a body of `radius` at `point` is within `range` studs of `origin` and inside the `arc`
+-- (degrees, centered on `aim`). Both ignore height.
+function WeaponRules.inArc(
+	origin: Vector3,
+	aim: Vector3,
+	point: Vector3,
+	radius: number,
+	range: number,
+	arc: number
+): boolean
+	local offset = Vector3.new(point.X - origin.X, 0, point.Z - origin.Z)
+	local distance = offset.Magnitude
+	if distance > range + radius then
+		return false
+	end
+	local flatAim = Vector3.new(aim.X, 0, aim.Z)
+	if distance < 1e-3 or flatAim.Magnitude < 1e-3 then
+		return true
+	end
+	-- A body touching the arc's edge counts, so widen the half angle by the body's angular size.
+	local slack = math.asin(math.min(1, radius / distance))
+	local angle = math.acos(math.clamp(offset.Unit:Dot(flatAim.Unit), -1, 1))
+	return angle <= math.rad(arc) / 2 + slack
+end
+
+-- Launch velocity for a hit: away from `from` across the ground at `knockback`, plus `lift` upward.
+-- Falls back to `aim` when the enemy is right on top of the player.
+function WeaponRules.knockVelocity(from: Vector3, to: Vector3, aim: Vector3, knockback: number, lift: number): Vector3
+	local away = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
+	if away.Magnitude < 1e-3 then
+		away = Vector3.new(aim.X, 0, aim.Z)
+	end
+	local flatAway = if away.Magnitude > 1e-3 then away.Unit else Vector3.zero
+	return flatAway * knockback + Vector3.new(0, lift, 0)
+end
+
+return WeaponRules

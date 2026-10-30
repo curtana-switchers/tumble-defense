@@ -9,6 +9,10 @@ Remotes.FOLDER_NAME = "Remotes"
 -- Client intents are verbs (`RequestPlaceTower`). Add each new remote here.
 Remotes.NAMES = table.freeze({
 	"RequestSetReady",
+	-- (weaponId) Lobby: any time. Match: build phase only.
+	"RequestEquipWeapon",
+	-- (aim: unit Vector3) Attack with the equipped weapon toward `aim`. The server finds the hits.
+	"RequestAttack",
 } :: { string })
 
 -- Waits for a remote the server created.

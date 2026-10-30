@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local LoadoutService = require(script.Parent.LoadoutService)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Teleport = require(ServerScriptService.Common.Teleport)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -50,11 +51,13 @@ end
 
 local function handOff(party: { Player })
 	local userIds = {}
+	local weapons: { [string]: Types.WeaponId } = {}
 	for i, player in party do
 		userIds[i] = player.UserId
+		weapons[tostring(player.UserId)] = LoadoutService.getWeapon(player)
 		handedOff[player] = true
 	end
-	local setup: Types.MatchSetup = { mode = "Survival", map = Config.SURVIVAL_MAP, party = userIds }
+	local setup: Types.MatchSetup = { mode = "Survival", map = Config.SURVIVAL_MAP, party = userIds, weapons = weapons }
 	Teleport.toMatch(party, setup)
 end
 

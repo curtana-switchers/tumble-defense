@@ -2,7 +2,8 @@
 -- Runs this server's one match for a party in an arena: build and combat phases with timers and ready-up,
 -- the Core's HP, and the waves each combat phase sends (EnemyService). Clearing the last wave wins; the Core
 -- falling loses. Either way the end screen shows, then everyone goes back to the lobby.
--- The match starts when the first party member arrives; others join as they arrive.
+-- The match starts when the first party member arrives; others join as they arrive. Characters and HP are
+-- PlayerService's, weapons WeaponService's (swapped only in the build phase).
 -- State reaches clients as attributes (MatchRules.ATTR); intents arrive through RemoteService.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,11 +13,14 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyService = require(script.Parent.EnemyService)
 local MapService = require(script.Parent.MapService)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Teleport = require(ServerScriptService.Common.Teleport)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local WaveRules = require(ReplicatedStorage.Shared.WaveRules)
+local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
+local WeaponService = require(script.Parent.WeaponService)
 
 local ATTR = MatchRules.ATTR
 
@@ -33,7 +37,6 @@ type Match = {
 	spawns: { Types.WaveSpawn },
 	nextSpawn: number,
 	combatStartedAt: number,
-	connections: { [Player]: RBXScriptConnection },
 }
 
 local MatchService = {}
@@ -45,32 +48,6 @@ local match: Match
 
 local function now(): number
 	return workspace:GetServerTimeNow()
-end
-
--- Moves a match player's character onto the arena's PlayerSpawn markers, spread out in rows of 3.
-local function placeInArena(player: Player)
-	local character = player.Character
-	local index = table.find(match.players, player)
-	if not character or not index then
-		return
-	end
-	local spawns = MapService.getTagged(match.arena, "PlayerSpawn")
-	local spawn = spawns[(index - 1) % #spawns + 1]
-	local slot = index - 1
-	character:PivotTo(spawn.CFrame * CFrame.new((slot % 3 - 1) * 4, 3, slot // 3 * 4))
-end
-
--- Roblox moves a new character to a SpawnLocation after CharacterAdded, so wait until it is in the
--- workspace and one frame more before placing it.
-local function placeCharacter(player: Player, character: Model)
-	character:WaitForChild("HumanoidRootPart")
-	while not character:IsDescendantOf(workspace) do
-		character.AncestryChanged:Wait()
-	end
-	task.wait()
-	if player.Character == character then
-		placeInArena(player)
-	end
 end
 
 local function refreshCounts()
@@ -89,6 +66,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 	match.phaseEndsAt = if duration > 0 then now() + duration else 0
 	if phase == "Build" then
 		match.wave += 1
+		PlayerService.healAll()
 		for _, player in match.players do
 			player:SetAttribute(ATTR.Ready, false)
 		end
@@ -121,10 +99,7 @@ function MatchService.endMatch(result: Types.MatchResult?)
 		return
 	end
 	task.delay(Config.END_SCREEN_DURATION, function()
-		for _, connection in match.connections do
-			connection:Disconnect()
-		end
-		table.clear(match.connections)
+		PlayerService.removeAll()
 		for _, player in match.players do
 			player:SetAttribute(ATTR.InMatch, nil)
 		end
@@ -144,12 +119,8 @@ local function addPlayer(player: Player)
 	end
 	table.insert(match.players, player)
 	player:SetAttribute(ATTR.InMatch, true)
-	match.connections[player] = player.CharacterAdded:Connect(function(character)
-		placeCharacter(player, character)
-	end)
-	if player.Character then
-		task.spawn(placeCharacter, player, player.Character)
-	end
+	PlayerService.add(player)
+	WeaponService.add(player, WeaponRules.pick(match.setup.weapons, player.UserId))
 	if match.phase == "Idle" then
 		setPhase("Build", Config.BUILD_PHASE_DURATION)
 	else
@@ -164,11 +135,8 @@ local function removePlayer(player: Player)
 		return
 	end
 	table.remove(match.players, index)
-	local connection = match.connections[player]
-	if connection then
-		connection:Disconnect()
-		match.connections[player] = nil
-	end
+	PlayerService.remove(player)
+	WeaponService.remove(player)
 	if #match.players == 0 then
 		MatchService.endMatch()
 	else
@@ -228,7 +196,6 @@ function MatchService.start(setup: Types.MatchSetup)
 		spawns = {},
 		nextSpawn = 1,
 		combatStartedAt = 0,
-		connections = {},
 	}
 	setPhase("Idle", 0)
 	state:SetAttribute(ATTR.CoreHp, match.coreHp)
@@ -236,6 +203,10 @@ function MatchService.start(setup: Types.MatchSetup)
 	state:SetAttribute(ATTR.WaveCount, #waves)
 	state:SetAttribute(ATTR.EnemiesLeft, 0)
 	local min, max = MapService.getBounds(match.arena)
+	PlayerService.start(match.arena)
+	WeaponService.start(function(player)
+		return match.phase == "Build" and table.find(match.players, player) ~= nil
+	end)
 	EnemyService.start(MapService.getPath(match.arena), MapService.getPits(match.arena), min, max, onReachedCore)
 	state.Parent = ReplicatedStorage
 

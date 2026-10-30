@@ -13,7 +13,7 @@ EnemyRules.TAG = "Enemy"
 
 -- Each enemy Folder: Kind, Distance (path distance at StartedAt), StartedAt (server time), Speed, Hp, MaxHp.
 -- While knocked it also has KnockOrigin, KnockVelocity, KnockAt and KnockRejoinMax (see Types.Knock);
--- the walk attributes take over again once the knock plan ends.
+-- the walk attributes take over again once the knock plan ends. AttackAt = server time of its latest attack.
 -- The Enemies folder holds the path as Waypoint1..WaypointN (Vector3, on the ground), the floor bounds as
 -- BoundsMin/BoundsMax and the pits as Pit1..PitN (CFrame) with PitSize1..PitSizeN.
 EnemyRules.ATTR = table.freeze({
@@ -27,6 +27,7 @@ EnemyRules.ATTR = table.freeze({
 	KnockVelocity = "KnockVelocity",
 	KnockAt = "KnockAt",
 	KnockRejoinMax = "KnockRejoinMax",
+	AttackAt = "AttackAt",
 	BoundsMin = "BoundsMin",
 	BoundsMax = "BoundsMax",
 })

@@ -8,6 +8,9 @@ local Config = {}
 Config.REMOTE_RATE_LIMIT_DEFAULT = { perSecond = 5, burst = 10 } :: Types.RateLimit
 Config.REMOTE_RATE_LIMITS = {
 	RequestSetReady = { perSecond = 2, burst = 4 },
+	RequestEquipWeapon = { perSecond = 2, burst = 4 },
+	-- Above the fastest weapon's rate; the weapon cooldown is checked separately.
+	RequestAttack = { perSecond = 15, burst = 15 },
 } :: { [string]: Types.RateLimit }
 
 -- Maps. Every GridSurface's X and Z size must be a multiple of the cell size.
@@ -34,11 +37,85 @@ Config.ENEMIES = {
 		coreDamage = 1,
 		size = 2.5,
 		knockback = 1.6,
+		attackDamage = 5,
+		attackReach = 2,
+		attackCooldown = 1,
 		color = Color3.fromRGB(90, 200, 240),
 	},
-	Bumbler = { maxHp = 100, speed = 10, coreDamage = 2, size = 4, knockback = 1, color = Color3.fromRGB(240, 150, 60) },
-	Brute = { maxHp = 400, speed = 6, coreDamage = 5, size = 7, knockback = 0.25, color = Color3.fromRGB(150, 80, 200) },
+	Bumbler = {
+		maxHp = 100,
+		speed = 10,
+		coreDamage = 2,
+		size = 4,
+		knockback = 1,
+		attackDamage = 10,
+		attackReach = 2.5,
+		attackCooldown = 1.5,
+		color = Color3.fromRGB(240, 150, 60),
+	},
+	Brute = {
+		maxHp = 400,
+		speed = 6,
+		coreDamage = 5,
+		size = 7,
+		knockback = 0.25,
+		attackDamage = 30,
+		attackReach = 3.5,
+		attackCooldown = 2.5,
+		color = Color3.fromRGB(150, 80, 200),
+	},
 } :: { [Types.EnemyKind]: Types.EnemyStats }
+
+-- Players.
+Config.PLAYER_MAX_HP = 100
+-- Seconds from a player going down to their respawn.
+Config.PLAYER_RESPAWN_TIME = 5
+
+-- Weapons. Basic attacks only; specials arrive with 0.1.9.
+Config.WEAPONS = {
+	FoamBlaster = {
+		displayName = "Foam Blaster",
+		order = 1,
+		kind = "Ranged",
+		element = "Physical",
+		damage = 10,
+		cooldown = 0.15,
+		range = 120,
+		arc = 0,
+		knockback = 0,
+		lift = 0,
+		automatic = true,
+		color = Color3.fromRGB(255, 140, 40),
+	},
+	BonkHammer = {
+		displayName = "Bonk Hammer",
+		order = 2,
+		kind = "Melee",
+		element = "Heavy",
+		damage = 35,
+		cooldown = 0.9,
+		range = 8,
+		arc = 120,
+		knockback = 45,
+		lift = 30,
+		automatic = false,
+		color = Color3.fromRGB(230, 70, 90),
+	},
+} :: { [string]: Types.WeaponStats }
+Config.DEFAULT_WEAPON = "FoamBlaster"
+
+-- How far back the server rewinds enemies to match what a lagging player saw, at most.
+Config.HIT_REWIND_MAX = 0.2
+-- How early an attack may arrive and still count, for network jitter. It never raises the attack rate.
+Config.ATTACK_SLACK = 0.05
+
+-- Camera. Studs and degrees.
+Config.CAMERA_SHOULDER = Vector3.new(2, 0.5, 0)
+Config.CAMERA_AIM_SHOULDER = Vector3.new(2.5, 0.75, -4)
+Config.CAMERA_FOV = 70
+Config.CAMERA_AIM_FOV = 50
+Config.CAMERA_MIN_ZOOM = 8
+Config.CAMERA_MAX_ZOOM = 24
 
 -- Fake physics (EnemyRules.plan). Studs and seconds.
 Config.KNOCK_GRAVITY = 120

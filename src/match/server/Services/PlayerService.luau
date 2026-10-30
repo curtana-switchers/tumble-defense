@@ -1,0 +1,139 @@
+--!strict
+-- Match players' characters: puts each new character on the arena's PlayerSpawn markers, owns player HP
+-- (the Humanoid's, Config.PLAYER_MAX_HP, with no natural regen) and respawns downed players after
+-- Config.PLAYER_RESPAWN_TIME. MatchService adds and removes players.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local MapService = require(script.Parent.MapService)
+
+-- A living match player and where their root part is.
+export type Target = { player: Player, position: Vector3 }
+
+local PlayerService = {}
+
+local arena: Model
+local players: { Player } = {}
+local connections: { [Player]: RBXScriptConnection } = {}
+
+-- The Humanoid and root part of a match player's living character, or nil.
+function PlayerService.getAlive(player: Player): (Humanoid?, BasePart?)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if
+		not table.find(players, player)
+		or not humanoid
+		or humanoid.Health <= 0
+		or not root
+		or not root:IsA("BasePart")
+	then
+		return nil, nil
+	end
+	return humanoid, root
+end
+
+-- Every living match player.
+function PlayerService.targets(): { Target }
+	local result = {}
+	for _, player in players do
+		local _, root = PlayerService.getAlive(player)
+		if root then
+			table.insert(result, { player = player, position = root.Position })
+		end
+	end
+	return result
+end
+
+-- Lowers a living player's HP. A spawn ForceField blocks it.
+function PlayerService.damage(player: Player, amount: number)
+	local humanoid = PlayerService.getAlive(player)
+	if humanoid and amount > 0 then
+		humanoid:TakeDamage(amount)
+	end
+end
+
+-- Fills every living player's HP.
+function PlayerService.healAll()
+	for _, player in players do
+		local humanoid = PlayerService.getAlive(player)
+		if humanoid then
+			humanoid.Health = humanoid.MaxHealth
+		end
+	end
+end
+
+-- Moves a match player's character onto the arena's PlayerSpawn markers, spread out in rows of 3.
+local function placeInArena(player: Player)
+	local character = player.Character
+	local index = table.find(players, player)
+	if not character or not index then
+		return
+	end
+	local spawns = MapService.getTagged(arena, "PlayerSpawn")
+	local spawn = spawns[(index - 1) % #spawns + 1]
+	local slot = index - 1
+	character:PivotTo(spawn.CFrame * CFrame.new((slot % 3 - 1) * 4, 3, slot // 3 * 4))
+end
+
+-- Roblox moves a new character to a SpawnLocation after CharacterAdded, so wait until it is in the
+-- workspace and one frame more before placing it.
+local function setUpCharacter(player: Player, character: Model)
+	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+	character:WaitForChild("HumanoidRootPart")
+	humanoid.MaxHealth = Config.PLAYER_MAX_HP
+	humanoid.Health = Config.PLAYER_MAX_HP
+	-- Roblox's default regen script; HP only refills between waves.
+	local regen = character:WaitForChild("Health", 5)
+	if regen then
+		regen:Destroy()
+	end
+	while not character:IsDescendantOf(workspace) do
+		character.AncestryChanged:Wait()
+	end
+	task.wait()
+	if player.Character == character then
+		placeInArena(player)
+	end
+end
+
+function PlayerService.add(player: Player)
+	if table.find(players, player) then
+		return
+	end
+	table.insert(players, player)
+	connections[player] = player.CharacterAdded:Connect(function(character)
+		setUpCharacter(player, character)
+	end)
+	if player.Character then
+		task.spawn(setUpCharacter, player, player.Character)
+	end
+end
+
+function PlayerService.remove(player: Player)
+	local index = table.find(players, player)
+	if index then
+		table.remove(players, index)
+	end
+	local connection = connections[player]
+	if connection then
+		connection:Disconnect()
+		connections[player] = nil
+	end
+end
+
+-- Lets go of every player, such as when they head back to the lobby.
+function PlayerService.removeAll()
+	for _, player in table.clone(players) do
+		PlayerService.remove(player)
+	end
+end
+
+-- Uses `matchArena`'s PlayerSpawn markers. Call once.
+function PlayerService.start(matchArena: Model)
+	arena = matchArena
+	Players.RespawnTime = Config.PLAYER_RESPAWN_TIME
+end
+
+return PlayerService
