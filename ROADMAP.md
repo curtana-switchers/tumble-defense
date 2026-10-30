@@ -18,7 +18,7 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 - [x] 0.0.1.0 Toolchain, Rojo, Studio MCP, project skeleton, instruction files
 
 ## M1: Vertical slice (Survival, all systems, part of the content, no saving)
-- [ ] 0.1.1.0 Foundations: component binder, remote setup and validation helpers, Types and Config modules
+- [x] 0.1.1.0 Foundations: component binder, remote setup and validation helpers, Types and Config modules
 - [ ] 0.1.2.0 Map blockout: lobby with Survival pad, Toy Workshop arena (path, spawn, Core, Tumble Pit, floor/wall/ceiling grid surfaces), decide how map files live in the repo
 - [ ] 0.1.3.0 Match service: Survival pad queue (1–6), match start/reset, build/combat phase state machine, timers, ready-up, phase HUD
 - [ ] 0.1.4.0 Enemies and Core: server-driven kinematic enemy movement with client interpolation, path following, Core HP, lose on Core destroyed, Bumbler
