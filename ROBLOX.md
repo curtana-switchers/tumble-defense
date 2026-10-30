@@ -15,6 +15,7 @@
   3. **Cooldown**: a per-player rate limit for each remote.
   4. **Permission**: this player may do this right now (owns it, can afford it, is in the right state, is close enough).
 - Use RemoteEvents for intents. Avoid RemoteFunctions from server to client.
+- State reaches clients as server-set attributes, with names in a shared module (e.g. `MatchRules.ATTR`). No state remotes.
 - Never trust client-reported positions, times, damage or hits; recompute on the server.
 - The client only does presentation: UI, effects, input, prediction that the server corrects.
 

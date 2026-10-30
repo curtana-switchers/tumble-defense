@@ -89,8 +89,6 @@ function MapService.start()
 			warn(`[MapService] {map.Name}: {problem}`)
 		end
 	end
-	-- Shown at startup until MatchService (0.1.3) loads arenas per match.
-	MapService.loadArena(Config.SURVIVAL_MAP, Config.ARENA_ORIGIN)
 end
 
 return MapService

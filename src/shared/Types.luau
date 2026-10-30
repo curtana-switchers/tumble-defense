@@ -13,4 +13,7 @@ export type Checker = (value: unknown) -> boolean
 -- Token bucket: refills `perSecond` tokens per second, holds at most `burst`.
 export type RateLimit = { perSecond: number, burst: number }
 
+-- Idle = no match running. See MatchService.
+export type MatchPhase = "Idle" | "Build" | "Combat"
+
 return {}

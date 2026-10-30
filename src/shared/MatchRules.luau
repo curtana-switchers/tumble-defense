@@ -1,0 +1,67 @@
+--!strict
+-- Pure match rules plus the attribute names MatchService sets for clients. Testable through MCP.
+local MatchRules = {}
+
+MatchRules.STATE_FOLDER = "MatchState"
+
+-- Where each attribute lives:
+--   ReplicatedStorage.MatchState: Phase, PhaseEndsAt, Wave, PlayerCount, ReadyCount, WaitingCount
+--   Player: InMatch, Ready
+--   QueuePad: QueueCount, QueueEndsAt, Busy
+-- Times are workspace:GetServerTimeNow() values; 0 means no timer.
+MatchRules.ATTR = table.freeze({
+	Phase = "Phase",
+	PhaseEndsAt = "PhaseEndsAt",
+	Wave = "Wave",
+	PlayerCount = "PlayerCount",
+	ReadyCount = "ReadyCount",
+	WaitingCount = "WaitingCount",
+	InMatch = "InMatch",
+	Ready = "Ready",
+	QueueCount = "QueueCount",
+	QueueEndsAt = "QueueEndsAt",
+	Busy = "Busy",
+})
+
+-- The build phase ends early when there is at least one player and all of them are ready.
+function MatchRules.allReady(readyCount: number, playerCount: number): boolean
+	return playerCount > 0 and readyCount >= playerCount
+end
+
+-- True when `position` is over the pad's top face and at most `height` studs above it.
+function MatchRules.isOnPad(padCFrame: CFrame, padSize: Vector3, position: Vector3, height: number): boolean
+	local offset = padCFrame:PointToObjectSpace(position)
+	local top = padSize.Y / 2
+	return math.abs(offset.X) <= padSize.X / 2
+		and math.abs(offset.Z) <= padSize.Z / 2
+		and offset.Y >= top
+		and offset.Y <= top + height
+end
+
+-- Keeps queued entries that are still on the pad, in order, then appends newcomers.
+function MatchRules.updateQueue<T>(queue: { T }, onPad: { T }): { T }
+	local result = {}
+	for _, entry in queue do
+		if table.find(onPad, entry) then
+			table.insert(result, entry)
+		end
+	end
+	for _, entry in onPad do
+		if not table.find(result, entry) then
+			table.insert(result, entry)
+		end
+	end
+	return result
+end
+
+-- Whole seconds until `endsAt`, never negative.
+function MatchRules.secondsLeft(endsAt: number, now: number): number
+	return math.max(0, math.ceil(endsAt - now))
+end
+
+-- 65 -> "1:05"
+function MatchRules.formatTime(seconds: number): string
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
+end
+
+return MatchRules

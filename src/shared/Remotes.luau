@@ -7,7 +7,9 @@ local Remotes = {}
 Remotes.FOLDER_NAME = "Remotes"
 
 -- Client intents are verbs (`RequestPlaceTower`). Add each new remote here.
-Remotes.NAMES = table.freeze({} :: { string })
+Remotes.NAMES = table.freeze({
+	"RequestSetReady",
+} :: { string })
 
 -- Waits for a remote the server created.
 function Remotes.get(name: string): RemoteEvent
