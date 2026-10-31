@@ -38,6 +38,8 @@ export type EnemyStats = {
 	attackReach: number,
 	attackCooldown: number,
 	buildUp: number,
+	-- Coins a kill pays, split equally between the players in the match.
+	reward: number,
 	color: Color3,
 }
 
@@ -122,6 +124,35 @@ export type SurfaceCombo = {
 
 -- An upward GridSurface: its CFrame and size. Cells are Config.GRID_CELL_SIZE squares on its top face.
 export type Floor = { cframe: CFrame, size: Vector3 }
+
+-- Which way a GridSurface's +Y face points: up, sideways or down. See BuildRules.
+export type GridSurface = "Floor" | "Wall" | "Ceiling"
+
+-- Any GridSurface: its CFrame, size and kind. Defenses snap to Config.GRID_CELL_SIZE cells on its +Y face.
+export type Grid = { cframe: CFrame, size: Vector3, surface: GridSurface }
+
+-- A key of Config.DEFENSES ("SpringPad"). Plain string, like WeaponId.
+export type DefenseId = string
+
+-- See DESIGN.md, Defenses. A trap fires on enemies in its trigger zone; a tower picks a target in range.
+export type DefenseKind = "Trap" | "Tower"
+
+-- `order` sorts the build menu. A defense mounts on one kind of `surface` and covers `size` x `size` cells;
+-- `height` = how far it stands off the surface, in studs. Placing it costs `cost` coins.
+export type DefenseStats = {
+	displayName: string,
+	order: number,
+	surface: GridSurface,
+	kind: DefenseKind,
+	element: Element,
+	cost: number,
+	size: number,
+	height: number,
+	color: Color3,
+}
+
+-- Why a placement fails (nil = it fits). See BuildRules.canPlace.
+export type PlaceProblem = "WrongSurface" | "Blocked" | "TooFar" | "TooPoor"
 
 -- A floor cell: the index of its floor and its column and row on that floor (0-based).
 export type Cell = { floor: number, x: number, z: number }

@@ -3,13 +3,16 @@
 -- the Core's HP, and the waves each combat phase sends (EnemyService). Clearing the last wave wins; the Core
 -- falling loses. Either way the end screen shows, then everyone goes back to the lobby.
 -- The match starts when the first party member arrives; others join as they arrive. Characters and HP are
--- PlayerService's, weapons WeaponService's (swapped only in the build phase).
+-- PlayerService's, weapons WeaponService's (swapped only in the build phase). Wallets are EconomyService's (kills
+-- pay everyone a share) and defenses DefenseService's (placed and sold only in the build phase).
 -- State reaches clients as attributes (MatchRules.ATTR); intents arrive through RemoteService.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local DefenseService = require(script.Parent.DefenseService)
+local EconomyService = require(script.Parent.EconomyService)
 local EnemyService = require(script.Parent.EnemyService)
 local MapService = require(script.Parent.MapService)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
@@ -97,6 +100,7 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	state:SetAttribute(ATTR.Result, result)
 	EnemyService.clear()
 	SurfaceService.clear()
+	DefenseService.clear()
 	for _, player in match.players do
 		player:SetAttribute(ATTR.Ready, nil)
 	end
@@ -126,6 +130,7 @@ local function addPlayer(player: Player)
 	table.insert(match.players, player)
 	player:SetAttribute(ATTR.InMatch, true)
 	PlayerService.add(player)
+	EconomyService.add(player)
 	WeaponService.add(player, WeaponRules.pick(match.setup.weapons, player.UserId))
 	if match.phase == "Idle" then
 		setPhase("Build", 0)
@@ -142,6 +147,7 @@ local function removePlayer(player: Player)
 	end
 	table.remove(match.players, index)
 	PlayerService.remove(player)
+	EconomyService.remove(player)
 	WeaponService.remove(player)
 	if #match.players == 0 then
 		MatchService.endMatch()
@@ -211,12 +217,17 @@ function MatchService.start(setup: Types.MatchSetup)
 	state:SetAttribute(ATTR.EnemiesLeft, 0)
 	local min, max = MapService.getBounds(match.arena)
 	PlayerService.start(match.arena)
-	WeaponService.start(function(player)
+	local function canBuild(player: Player): boolean
 		return match.phase == "Build" and table.find(match.players, player) ~= nil
-	end)
+	end
+	WeaponService.start(canBuild)
 	local routes, pickRoute = MapService.getRoutes(match.arena)
 	EnemyService.start(routes, pickRoute, MapService.getPits(match.arena), min, max, onReachedCore)
+	EnemyService.onDefeated(function(kind)
+		EconomyService.payKill(kind, match.players)
+	end)
 	SurfaceService.start(MapService.getFloors(match.arena))
+	DefenseService.start(MapService.getGrids(match.arena), canBuild)
 	state.Parent = ReplicatedStorage
 
 	RemoteService.listen("RequestSetReady", { Validate.boolean() }, function(player, ready)

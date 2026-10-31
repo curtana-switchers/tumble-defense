@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local PathGraph = require(ReplicatedStorage.Shared.PathGraph)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -90,6 +91,15 @@ function MapService.getFloors(map: Instance): { Types.Floor }
 		end
 	end
 	return floors
+end
+
+-- Every GridSurface (floor, wall and ceiling), as the grids defenses snap to.
+function MapService.getGrids(map: Instance): { Types.Grid }
+	local grids = {}
+	for _, surface in MapService.getTagged(map, "GridSurface") do
+		table.insert(grids, BuildRules.newGrid(surface.CFrame, surface.Size))
+	end
+	return grids
 end
 
 -- Every TumblePit volume.

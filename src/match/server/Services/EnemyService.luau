@@ -4,7 +4,8 @@
 -- and clients interpolate it; the server only rewrites them when the motion changes (spawn, knock, rejoin).
 -- Hits go through `hit`, which runs the status engine (StatusRules): statuses change speed, attacks, damage
 -- and knockback, and burn on a tick. Each hit is also passed to the `onHit` listener (SurfaceService hits the cell
--- under the enemy), and surfaces add statuses through `applyStatus`.
+-- under the enemy), and surfaces add statuses through `applyStatus`. Defeats go to the `onDefeated` listener
+-- (kill rewards).
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy and
 -- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one, for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +21,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local ATTR = EnemyRules.ATTR
 
 type Enemy = {
+	kind: Types.EnemyKind,
 	stats: Types.EnemyStats,
 	-- The route it walks (one of field.routes).
 	path: Types.EnemyPath,
@@ -52,6 +54,7 @@ local nextRoute: () -> number
 local nextId = 0
 local nextStatusTick = 0
 local hitListener: ((position: Vector3, element: Types.Element) -> ())?
+local defeatListener: ((kind: Types.EnemyKind) -> ())?
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -80,6 +83,7 @@ function EnemyService.spawn(kind: Types.EnemyKind): Folder
 	local route = nextRoute()
 	nextId += 1
 	local enemy: Enemy = {
+		kind = kind,
 		stats = stats,
 		path = field.routes[route],
 		distance = 0,
@@ -117,6 +121,9 @@ function EnemyService.damage(instance: Folder, amount: number, element: Types.El
 	if enemy.hp == 0 then
 		enemies[instance] = nil
 		task.delay(DEFEAT_LINGER, instance.Destroy, instance)
+		if defeatListener then
+			defeatListener(enemy.kind)
+		end
 		return true
 	end
 	return false
@@ -221,6 +228,11 @@ end
 -- Calls `listener` with the ground position and element of every hit.
 function EnemyService.onHit(listener: (position: Vector3, element: Types.Element) -> ())
 	hitListener = listener
+end
+
+-- Sets the one listener told the kind of each enemy defeated (by damage or a Tumble Pit, not the Core).
+function EnemyService.onDefeated(listener: (kind: Types.EnemyKind) -> ())
+	defeatListener = listener
 end
 
 -- Adds one stack of `status` to an enemy, as from a surface it stands on.
@@ -367,6 +379,9 @@ function EnemyService.start(
 			if plan and time >= plan.endsAt then
 				if plan.pitted then
 					remove(instance)
+					if defeatListener then
+						defeatListener(enemy.kind)
+					end
 					continue
 				end
 				walk(instance, enemy, plan.rejoinDistance, plan.endsAt)

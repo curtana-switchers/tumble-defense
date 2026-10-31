@@ -1,7 +1,7 @@
 --!strict
 -- Attack input and local feedback for the equipped weapon, plus the HP bar and respawn countdown (hidden
 -- once the match ends).
--- Left mouse attacks (held for automatic weapons) toward the mouse, or the crosshair while aiming; E uses the
+-- Left mouse attacks (held for automatic weapons, not while placing a defense) toward the mouse, or the crosshair while aiming; E uses the
 -- special the same way. The client only sends the aim direction (RequestAttack, RequestSpecial);
 -- WeaponService finds the hits. Tracers (from the barrel), swing flashes and camera recoil are this client's
 -- own guess at the result.
@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
+local BuildController = require(script.Parent.BuildController)
 local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Parent.Effects)
@@ -255,7 +256,11 @@ function WeaponController.start()
 	local diedAt: number? = nil
 
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 and not processed then
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			and not processed
+			and not BuildController.isPlacing()
+		then
 			held, pressed = true, true
 		elseif input.KeyCode == SPECIAL_KEY and not processed then
 			specialPressed = true

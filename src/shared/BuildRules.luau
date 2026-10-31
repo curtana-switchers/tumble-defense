@@ -1,0 +1,195 @@
+--!strict
+-- Pure build-phase rules: placement grids, footprints and snapping, what may be placed where, kill shares and
+-- sell refunds. Testable through MCP.
+-- DefenseService sets ReplicatedStorage[FOLDER]'s attributes gridAttr(i)/gridSizeAttr(i) once per GridSurface,
+-- and puts each placed defense in Workspace[DEFENSES_FOLDER] as a Model with the defense ATTR below.
+-- EconomyService sets each player's ATTR.Coins.
+local Config = require(script.Parent.Config)
+local Types = require(script.Parent.Types)
+
+local BuildRules = {}
+
+BuildRules.FOLDER = "Build"
+BuildRules.DEFENSES_FOLDER = "Defenses"
+
+-- Player: Coins (number).
+-- Defense Model: Defense (DefenseId), Owner (UserId), Grid (index), X, Z (first cell), Rotation (quarter turns),
+--   Spent (coins put into it, refunded in part on sale).
+BuildRules.ATTR = table.freeze({
+	Coins = "Coins",
+	Defense = "Defense",
+	Owner = "Owner",
+	Grid = "Grid",
+	X = "X",
+	Z = "Z",
+	Rotation = "Rotation",
+	Spent = "Spent",
+})
+
+-- Upper bounds for remote arguments.
+BuildRules.MAX_GRIDS = 128
+BuildRules.MAX_CELLS = 1024
+
+-- How far above a grid's +Y face a point still counts as on it (path strips sit just above floors).
+local FACE_REACH = 0.6
+-- Gap left around a defense inside its footprint, in studs.
+local MARGIN = 0.2
+
+-- Every defense id, in build menu order.
+local ids: { Types.DefenseId } = {}
+for id in Config.DEFENSES do
+	table.insert(ids, id)
+end
+table.sort(ids, function(a, b)
+	return Config.DEFENSES[a].order < Config.DEFENSES[b].order
+end)
+BuildRules.IDS = table.freeze(ids)
+
+function BuildRules.gridAttr(index: number): string
+	return `Grid{index}`
+end
+
+function BuildRules.gridSizeAttr(index: number): string
+	return `GridSize{index}`
+end
+
+-- Floor, wall or ceiling, from which way the +Y face points.
+function BuildRules.surfaceOf(cframe: CFrame): Types.GridSurface
+	local up = cframe.UpVector.Y
+	return if up > 0.9 then "Floor" elseif up < -0.9 then "Ceiling" else "Wall"
+end
+
+function BuildRules.newGrid(cframe: CFrame, size: Vector3): Types.Grid
+	return { cframe = cframe, size = size, surface = BuildRules.surfaceOf(cframe) }
+end
+
+-- Columns (along X) and rows (along Z) of cells on a grid.
+function BuildRules.cellCount(grid: Types.Grid): (number, number)
+	local cell = Config.GRID_CELL_SIZE
+	return math.floor(grid.size.X / cell + 0.5), math.floor(grid.size.Z / cell + 0.5)
+end
+
+-- The grid whose +Y face `position` lies on (a raycast hit), or nil.
+function BuildRules.gridAt(grids: { Types.Grid }, position: Vector3): number?
+	for index, grid in grids do
+		local localPos = grid.cframe:PointToObjectSpace(position)
+		local height = localPos.Y - grid.size.Y / 2
+		if
+			height >= -0.05
+			and height <= FACE_REACH
+			and math.abs(localPos.X) <= grid.size.X / 2 + 0.05
+			and math.abs(localPos.Z) <= grid.size.Z / 2 + 0.05
+		then
+			return index
+		end
+	end
+	return nil
+end
+
+-- The first cell (lowest column and row) of the `size` x `size` footprint centered nearest `position`,
+-- kept inside the grid. Nil when the footprint is bigger than the grid.
+function BuildRules.snap(grid: Types.Grid, position: Vector3, size: number): (number?, number?)
+	local columns, rows = BuildRules.cellCount(grid)
+	if size > columns or size > rows then
+		return nil, nil
+	end
+	local cell = Config.GRID_CELL_SIZE
+	local localPos = grid.cframe:PointToObjectSpace(position)
+	local x = math.floor((localPos.X + grid.size.X / 2) / cell - size / 2 + 0.5)
+	local z = math.floor((localPos.Z + grid.size.Z / 2) / cell - size / 2 + 0.5)
+	return math.clamp(x, 0, columns - size), math.clamp(z, 0, rows - size)
+end
+
+-- True when the footprint starting at (x, z) lies fully on the grid.
+function BuildRules.fits(grid: Types.Grid, x: number, z: number, size: number): boolean
+	local columns, rows = BuildRules.cellCount(grid)
+	return x >= 0 and z >= 0 and x + size <= columns and z + size <= rows
+end
+
+-- A key per cell of the footprint, for occupancy.
+function BuildRules.cellKeys(gridIndex: number, x: number, z: number, size: number): { string }
+	local keys = {}
+	for dx = 0, size - 1 do
+		for dz = 0, size - 1 do
+			table.insert(keys, `{gridIndex}_{x + dx}_{z + dz}`)
+		end
+	end
+	return keys
+end
+
+-- Where a defense sits: the middle of its footprint on the grid face, turned `rotation` quarter turns about
+-- the face's normal. +Y points away from the surface.
+function BuildRules.footprintCFrame(grid: Types.Grid, x: number, z: number, size: number, rotation: number): CFrame
+	local cell = Config.GRID_CELL_SIZE
+	return grid.cframe
+		* CFrame.new(
+			-grid.size.X / 2 + (x + size / 2) * cell,
+			grid.size.Y / 2,
+			-grid.size.Z / 2 + (z + size / 2) * cell
+		)
+		* CFrame.Angles(0, rotation * math.pi / 2, 0)
+end
+
+-- The defense's body: its CFrame (centered, standing off the face) and size.
+function BuildRules.bodyOf(
+	grid: Types.Grid,
+	defense: Types.DefenseStats,
+	x: number,
+	z: number,
+	rotation: number
+): (CFrame, Vector3)
+	local width = defense.size * Config.GRID_CELL_SIZE - MARGIN * 2
+	local cframe = BuildRules.footprintCFrame(grid, x, z, defense.size, rotation) * CFrame.new(0, defense.height / 2, 0)
+	return cframe, Vector3.new(width, defense.height, width)
+end
+
+-- Why `defense` can't go at (x, z) on grid `gridIndex`, or nil when it can. `occupied` holds cellKeys of
+-- placed defenses; `from` = the builder's position (nil skips the range check).
+function BuildRules.canPlace(
+	grids: { Types.Grid },
+	occupied: { [string]: unknown },
+	defense: Types.DefenseStats,
+	gridIndex: number,
+	x: number,
+	z: number,
+	coins: number,
+	from: Vector3?
+): Types.PlaceProblem?
+	local grid = grids[gridIndex]
+	if not grid or grid.surface ~= defense.surface then
+		return "WrongSurface"
+	end
+	if not BuildRules.fits(grid, x, z, defense.size) then
+		return "Blocked"
+	end
+	for _, key in BuildRules.cellKeys(gridIndex, x, z, defense.size) do
+		if occupied[key] ~= nil then
+			return "Blocked"
+		end
+	end
+	if from then
+		local center = BuildRules.footprintCFrame(grid, x, z, defense.size, 0).Position
+		if (center - from).Magnitude > Config.BUILD_RANGE then
+			return "TooFar"
+		end
+	end
+	if coins < defense.cost then
+		return "TooPoor"
+	end
+	return nil
+end
+
+-- Each player's share of a kill's `reward` among `playerCount` players: rounded, at least 1.
+function BuildRules.share(reward: number, playerCount: number): number
+	if playerCount <= 0 or reward <= 0 then
+		return 0
+	end
+	return math.max(1, math.floor(reward / playerCount + 0.5))
+end
+
+-- Coins back for selling a defense that `spent` coins went into.
+function BuildRules.refund(spent: number): number
+	return math.floor(spent * Config.SELL_REFUND)
+end
+
+return BuildRules

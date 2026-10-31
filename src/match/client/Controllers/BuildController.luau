@@ -1,0 +1,320 @@
+--!strict
+-- The coin counter (whole match) and, in the build phase, the build menu and placement.
+-- Pick a defense (button or number key) and a see-through preview snaps to the grid under the mouse: green
+-- where it fits, red with the reason where not. Left mouse places (RequestPlaceDefense), R turns it, Q or the
+-- same key again puts it away. With nothing picked, pointing at a defense you may sell highlights it and X
+-- sells it (RequestSellDefense). The server checks everything again (BuildRules.canPlace).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
+local CameraController = require(script.Parent.CameraController)
+local Config = require(ReplicatedStorage.Shared.Config)
+local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Types = require(ReplicatedStorage.Shared.Types)
+
+local ATTR = BuildRules.ATTR
+local FONT = Enum.Font.FredokaOne
+local BUTTON_HEIGHT = 38
+local IDLE_COLOR = Color3.fromRGB(60, 60, 80)
+local POOR_COLOR = Color3.fromRGB(45, 45, 55)
+local FITS_COLOR = Color3.fromRGB(90, 230, 110)
+local BLOCKED_COLOR = Color3.fromRGB(240, 70, 70)
+local PREVIEW_TRANSPARENCY = 0.45
+-- How far the mouse ray looks for a grid, in studs.
+local RAY_LENGTH = 300
+local ROTATE_KEY = Enum.KeyCode.R
+local CANCEL_KEY = Enum.KeyCode.Q
+local SELL_KEY = Enum.KeyCode.X
+local NUMBER_KEYS = {
+	Enum.KeyCode.One,
+	Enum.KeyCode.Two,
+	Enum.KeyCode.Three,
+	Enum.KeyCode.Four,
+	Enum.KeyCode.Five,
+	Enum.KeyCode.Six,
+	Enum.KeyCode.Seven,
+	Enum.KeyCode.Eight,
+	Enum.KeyCode.Nine,
+}
+
+local PROBLEM_TEXT: { [string]: string } = {
+	WrongSurface = "Goes on a %s",
+	Blocked = "Space taken",
+	TooFar = "Too far away",
+	TooPoor = "Not enough coins",
+}
+
+local BuildController = {}
+
+local selected: Types.DefenseId? = nil
+
+-- True while a defense is picked for placing (left mouse places instead of attacking).
+function BuildController.isPlacing(): boolean
+	return selected ~= nil
+end
+
+local function makeLabel(parent: Instance, text: string, y: number, height: number): TextLabel
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Position = UDim2.fromOffset(8, y)
+	label.Size = UDim2.new(1, -16, 0, height)
+	label.Font = FONT
+	label.TextScaled = true
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.5
+	label.Text = text
+	label.Parent = parent
+	return label
+end
+
+local function readGrids(state: Instance): { Types.Grid }
+	local grids = {}
+	while true do
+		local index = #grids + 1
+		local cframe = state:GetAttribute(BuildRules.gridAttr(index))
+		local size = state:GetAttribute(BuildRules.gridSizeAttr(index))
+		if typeof(cframe) ~= "CFrame" or typeof(size) ~= "Vector3" then
+			return grids
+		end
+		table.insert(grids, BuildRules.newGrid(cframe, size))
+	end
+end
+
+function BuildController.start()
+	local player = Players.LocalPlayer
+	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
+	local grids = readGrids(ReplicatedStorage:WaitForChild(BuildRules.FOLDER))
+	local defenses = workspace:WaitForChild(BuildRules.DEFENSES_FOLDER)
+	local placeDefense = Remotes.get("RequestPlaceDefense")
+	local sellDefense = Remotes.get("RequestSellDefense")
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "BuildMenu"
+	gui.ResetOnSpawn = false
+	gui.Enabled = false
+
+	local coinsPanel = Instance.new("Frame")
+	coinsPanel.AnchorPoint = Vector2.new(1, 0)
+	coinsPanel.Position = UDim2.new(1, -16, 0, 12)
+	coinsPanel.Size = UDim2.fromOffset(170, 44)
+	coinsPanel.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
+	coinsPanel.BackgroundTransparency = 0.3
+	coinsPanel.Parent = gui
+	Instance.new("UICorner").Parent = coinsPanel
+	local coinsLabel = makeLabel(coinsPanel, "", 6, 32)
+	coinsLabel.TextColor3 = Color3.fromRGB(255, 220, 90)
+
+	local panel = Instance.new("Frame")
+	panel.AnchorPoint = Vector2.new(1, 0.5)
+	panel.Position = UDim2.new(1, -16, 0.5, 0)
+	panel.Size = UDim2.fromOffset(230, 82 + #BuildRules.IDS * (BUTTON_HEIGHT + 6))
+	panel.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
+	panel.BackgroundTransparency = 0.3
+	panel.Parent = gui
+	Instance.new("UICorner").Parent = panel
+	makeLabel(panel, "BUILD", 6, 26)
+	local hintLabel = makeLabel(panel, "", panel.Size.Y.Offset - 42, 34)
+	hintLabel.TextWrapped = true
+
+	local function choose(id: Types.DefenseId?)
+		selected = if id == selected then nil else id
+	end
+
+	local buttons: { [Types.DefenseId]: TextButton } = {}
+	for i, id in BuildRules.IDS do
+		local stats = Config.DEFENSES[id]
+		local button = Instance.new("TextButton")
+		button.Name = id
+		button.Position = UDim2.fromOffset(8, 36 + (i - 1) * (BUTTON_HEIGHT + 6))
+		button.Size = UDim2.new(1, -16, 0, BUTTON_HEIGHT)
+		button.Font = FONT
+		button.TextScaled = true
+		button.TextColor3 = Color3.new(1, 1, 1)
+		button.Text = `{i}  {stats.displayName} · {stats.cost}`
+		button.Parent = panel
+		Instance.new("UICorner").Parent = button
+		local padding = Instance.new("UIPadding")
+		padding.PaddingLeft = UDim.new(0, 6)
+		padding.PaddingRight = UDim.new(0, 6)
+		padding.PaddingTop = UDim.new(0, 6)
+		padding.PaddingBottom = UDim.new(0, 6)
+		padding.Parent = button
+		button.Activated:Connect(function()
+			choose(id)
+		end)
+		buttons[id] = button
+	end
+
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	local highlight = Instance.new("Highlight")
+	highlight.FillTransparency = 1
+	highlight.OutlineColor = Color3.fromRGB(255, 220, 90)
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+
+	local rotation = 0
+	local preview: Model? = nil
+	local previewId: Types.DefenseId? = nil
+	-- Where the preview sits and whether it fits, for the next click.
+	local target: { grid: number, x: number, z: number, fits: boolean }? = nil
+	local hovered: Model? = nil
+
+	local function clearPreview()
+		if preview then
+			preview:Destroy()
+		end
+		preview, previewId, target = nil, nil, nil
+	end
+
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed or not gui.Enabled or state:GetAttribute(MatchRules.ATTR.Phase) ~= "Build" then
+			return
+		end
+		local number = table.find(NUMBER_KEYS, input.KeyCode)
+		if number and BuildRules.IDS[number] then
+			choose(BuildRules.IDS[number])
+		elseif input.KeyCode == CANCEL_KEY then
+			selected = nil
+		elseif input.KeyCode == ROTATE_KEY then
+			rotation = (rotation + 1) % 4
+		elseif input.KeyCode == SELL_KEY and hovered then
+			sellDefense:FireServer(hovered)
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 and selected and target and target.fits then
+			placeDefense:FireServer(selected, target.grid, target.x, target.z, rotation)
+		end
+	end)
+
+	-- The defense under the mouse that this player may sell, or nil.
+	local function sellableAt(ray: Ray): Model?
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { defenses }
+		local result = workspace:Raycast(ray.Origin, ray.Direction.Unit * RAY_LENGTH, params)
+		local model = result and result.Instance:FindFirstAncestorOfClass("Model")
+		if not model or model.Parent ~= defenses then
+			return nil
+		end
+		local owner = model:GetAttribute(ATTR.Owner)
+		if owner ~= player.UserId and typeof(owner) == "number" and Players:GetPlayerByUserId(owner) then
+			return nil
+		end
+		return model
+	end
+
+	-- Updates the preview for `id` under the mouse ray; returns the hint to show.
+	local function updatePreview(id: Types.DefenseId, ray: Ray, character: Model?, root: BasePart?): string
+		local stats = Config.DEFENSES[id]
+		if previewId ~= id then
+			clearPreview()
+		end
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		local ignore: { Instance } = { defenses }
+		if character then
+			table.insert(ignore, character)
+		end
+		if preview then
+			table.insert(ignore, preview)
+		end
+		params.FilterDescendantsInstances = ignore
+		params.RespectCanCollide = true
+		local result = workspace:Raycast(ray.Origin, ray.Direction.Unit * RAY_LENGTH, params)
+		local gridIndex = result and BuildRules.gridAt(grids, result.Position)
+		local grid = gridIndex and grids[gridIndex]
+		local x, z
+		if result and grid then
+			x, z = BuildRules.snap(grid, result.Position, stats.size)
+		end
+		if not gridIndex or not grid or not x or not z then
+			if preview then
+				preview.Parent = nil
+			end
+			target = nil
+			return `Aim at a {string.lower(stats.surface)}`
+		end
+
+		local occupied: { [string]: boolean } = {}
+		for _, defense in defenses:GetChildren() do
+			local placed = Config.DEFENSES[defense:GetAttribute(ATTR.Defense) :: string]
+			local index, px, pz =
+				defense:GetAttribute(ATTR.Grid), defense:GetAttribute(ATTR.X), defense:GetAttribute(ATTR.Z)
+			if placed and typeof(index) == "number" and typeof(px) == "number" and typeof(pz) == "number" then
+				for _, key in BuildRules.cellKeys(index, px, pz, placed.size) do
+					occupied[key] = true
+				end
+			end
+		end
+		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
+		local problem = BuildRules.canPlace(grids, occupied, stats, gridIndex, x, z, coins, root and root.Position)
+		target = { grid = gridIndex, x = x, z = z, fits = problem == nil }
+
+		local cframe, size = BuildRules.bodyOf(grid, stats, x, z, rotation)
+		if not preview then
+			preview = DefenseModel.build(stats, cframe, size)
+			previewId = id
+		end
+		local model = preview :: Model
+		model:PivotTo(cframe)
+		DefenseModel.tint(model, if problem then BLOCKED_COLOR else FITS_COLOR, PREVIEW_TRANSPARENCY)
+		model.Parent = workspace
+		if problem then
+			return string.format(PROBLEM_TEXT[problem], string.lower(stats.surface))
+		end
+		return "Click to place · R turn · Q cancel"
+	end
+
+	RunService.RenderStepped:Connect(function()
+		local inMatch = player:GetAttribute(MatchRules.ATTR.InMatch) == true
+		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
+		gui.Enabled = inMatch and phase ~= "Ended"
+		local building = gui.Enabled and phase == "Build"
+		panel.Visible = building
+		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
+		coinsLabel.Text = `Coins {coins}`
+		if not building then
+			selected = nil
+		end
+
+		local camera = workspace.CurrentCamera
+		local screen = if CameraController.isMouseLocked()
+			then camera.ViewportSize / 2
+			else UserInputService:GetMouseLocation()
+		local ray = camera:ViewportPointToRay(screen.X, screen.Y)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+
+		hovered = nil
+		local hint = `Pick a defense (1-{#BuildRules.IDS})`
+		if selected then
+			hint = updatePreview(selected, ray, character, if root and root:IsA("BasePart") then root else nil)
+		else
+			clearPreview()
+			if building then
+				hovered = sellableAt(ray)
+				if hovered then
+					local spent = hovered:GetAttribute(ATTR.Spent) :: number? or 0
+					hint = `X: sell for {BuildRules.refund(spent)}`
+				end
+			end
+		end
+		highlight.Adornee = hovered
+		highlight.Parent = if hovered then hovered else nil
+		hintLabel.Text = hint
+
+		for id, button in buttons do
+			local affordable = coins >= Config.DEFENSES[id].cost
+			button.BackgroundColor3 = if id == selected
+				then Config.DEFENSES[id].color
+				elseif affordable then IDLE_COLOR
+				else POOR_COLOR
+			button.TextTransparency = if affordable then 0 else 0.5
+		end
+	end)
+end
+
+return BuildController

@@ -12,6 +12,8 @@ Config.REMOTE_RATE_LIMITS = {
 	-- Above the fastest weapon's rate; the weapon cooldown is checked separately.
 	RequestAttack = { perSecond = 15, burst = 15 },
 	RequestSpecial = { perSecond = 2, burst = 4 },
+	RequestPlaceDefense = { perSecond = 4, burst = 6 },
+	RequestSellDefense = { perSecond = 4, burst = 6 },
 } :: { [string]: Types.RateLimit }
 
 -- Maps. Every GridSurface's X and Z size must be a multiple of the cell size.
@@ -43,6 +45,7 @@ Config.ENEMIES = {
 		attackReach = 2,
 		attackCooldown = 1,
 		buildUp = 1,
+		reward = 8,
 		color = Color3.fromRGB(90, 200, 240),
 	},
 	Bumbler = {
@@ -55,6 +58,7 @@ Config.ENEMIES = {
 		attackReach = 2.5,
 		attackCooldown = 1.5,
 		buildUp = 1,
+		reward = 15,
 		color = Color3.fromRGB(240, 150, 60),
 	},
 	Brute = {
@@ -67,9 +71,86 @@ Config.ENEMIES = {
 		attackReach = 3.5,
 		attackCooldown = 2.5,
 		buildUp = 2,
+		reward = 60,
 		color = Color3.fromRGB(150, 80, 200),
 	},
 } :: { [Types.EnemyKind]: Types.EnemyStats }
+
+-- Economy and placement (BuildRules). Each player starts with START_COINS; kills pay Config.ENEMIES[kind].reward,
+-- split equally. Selling refunds SELL_REFUND of what was spent. Defenses are placed within BUILD_RANGE studs.
+Config.START_COINS = 400
+Config.SELL_REFUND = 0.75
+Config.BUILD_RANGE = 60
+
+-- Defenses (behavior arrives in 0.1.13). Footprints are `size` x `size` cells.
+Config.DEFENSES = {
+	SpringPad = {
+		displayName = "Spring Pad",
+		order = 1,
+		surface = "Floor",
+		kind = "Trap",
+		element = "Heavy",
+		cost = 100,
+		size = 2,
+		height = 0.6,
+		color = Color3.fromRGB(90, 200, 120),
+	},
+	Sprinkler = {
+		displayName = "Sprinkler",
+		order = 2,
+		surface = "Floor",
+		kind = "Tower",
+		element = "Water",
+		cost = 150,
+		size = 1,
+		height = 3,
+		color = Color3.fromRGB(80, 170, 255),
+	},
+	WallPuncher = {
+		displayName = "Wall Puncher",
+		order = 3,
+		surface = "Wall",
+		kind = "Trap",
+		element = "Heavy",
+		cost = 125,
+		size = 2,
+		height = 1.5,
+		color = Color3.fromRGB(230, 70, 90),
+	},
+	ZapperCoil = {
+		displayName = "Zapper Coil",
+		order = 4,
+		surface = "Wall",
+		kind = "Tower",
+		element = "Shock",
+		cost = 200,
+		size = 1,
+		height = 2.5,
+		color = Color3.fromRGB(255, 220, 60),
+	},
+	Bonker = {
+		displayName = "Bonker",
+		order = 5,
+		surface = "Ceiling",
+		kind = "Trap",
+		element = "Heavy",
+		cost = 175,
+		size = 2,
+		height = 2,
+		color = Color3.fromRGB(240, 150, 60),
+	},
+	MagmaDropper = {
+		displayName = "Magma Dropper",
+		order = 6,
+		surface = "Ceiling",
+		kind = "Trap",
+		element = "Fire",
+		cost = 175,
+		size = 1,
+		height = 2,
+		color = Color3.fromRGB(255, 90, 30),
+	},
+} :: { [Types.DefenseId]: Types.DefenseStats }
 
 -- Players.
 Config.PLAYER_MAX_HP = 100

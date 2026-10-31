@@ -15,6 +15,11 @@ Remotes.NAMES = table.freeze({
 	"RequestAttack",
 	-- (aim: unit Vector3) Use the equipped weapon's special toward `aim`. The server finds the target and hits.
 	"RequestSpecial",
+	-- (defenseId, grid, x, z, rotation) Build phase: place a defense with its footprint's first cell at (x, z) on
+	-- grid `grid` (BuildRules), turned `rotation` quarter turns.
+	"RequestPlaceDefense",
+	-- (defense: Model in the Defenses folder) Build phase: sell your defense for a refund.
+	"RequestSellDefense",
 } :: { string })
 
 -- Waits for a remote the server created.
