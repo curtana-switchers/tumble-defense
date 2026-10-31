@@ -236,6 +236,22 @@ export type DefenseStats = {
 	chainNeeds: StatusId?,
 	leaves: SurfaceKind?,
 	leavesRadius: number?,
+	-- Exactly UpgradeRules.MAX_TIER, in order.
+	upgrades: { DefenseTier },
+}
+
+-- One upgrade of a defense (UpgradeRules): what it costs and the stats it changes. The rest carry over.
+export type DefenseTier = {
+	cost: number,
+	damage: number?,
+	cooldown: number?,
+	reach: number?,
+	maxHp: number?,
+	knockback: number?,
+	lift: number?,
+	splash: number?,
+	chain: number?,
+	leavesRadius: number?,
 }
 
 -- A placed defense's body (BuildRules.bodyOf), for enemies that attack defenses.

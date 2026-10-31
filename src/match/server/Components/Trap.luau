@@ -2,7 +2,8 @@
 -- A trap fires once any enemy touches its zone (DefenseRules), then waits out its cooldown. Its hit lands after
 -- the windup on every enemy in the zone by then (DefenseService.strike), and leaves its surface under the zone. FiredAt tells clients to animate it.
 -- It re-arms after Config.JUGGLE_REARM of its cooldown for an enemy another defense is juggling, so enemies can
--- bounce back and forth between traps. A Jamming aura lengthens its cooldown.
+-- bounce back and forth between traps. A Jamming aura lengthens its cooldown. An upgrade (Tier) reloads its stats
+-- and zone.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -12,6 +13,7 @@ local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local DefenseService = require(script.Parent.Parent.Services.DefenseService)
 local EnemyService = require(script.Parent.Parent.Services.EnemyService)
 local Types = require(ReplicatedStorage.Shared.Types)
+local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 
 local ATTR = BuildRules.ATTR
 
@@ -26,12 +28,19 @@ local function inZone(zone: Types.Zone, time: number): { EnemyService.EnemyBody 
 end
 
 return function(instance: Instance): Types.Cleanup
-	local stats = Config.DEFENSES[instance:GetAttribute(ATTR.Defense) :: string]
-	local zone = DefenseRules.readZone(instance:GetAttributes())
-	if not instance:IsA("Model") or not instance.PrimaryPart or not stats or not zone then
+	local id = instance:GetAttribute(ATTR.Defense) :: string
+	local foundStats = UpgradeRules.stats(id, UpgradeRules.tier(instance:GetAttribute(ATTR.Tier)))
+	local foundZone = DefenseRules.readZone(instance:GetAttributes())
+	if not instance:IsA("Model") or not instance.PrimaryPart or not foundStats or not foundZone then
 		warn(`[Trap] {instance:GetFullName()} is not a placed defense`)
 		return function() end
 	end
+	-- Its tier's stats and zone, reloaded on an upgrade.
+	local stats: Types.DefenseStats, zone: Types.Zone = foundStats, foundZone
+	local upgraded = instance:GetAttributeChangedSignal(ATTR.Tier):Connect(function()
+		stats = UpgradeRules.stats(id, UpgradeRules.tier(instance:GetAttribute(ATTR.Tier))) or stats
+		zone = DefenseRules.readZone(instance:GetAttributes()) or zone
+	end)
 	local trap = instance
 	local body = instance.PrimaryPart.CFrame
 	local alive = true
@@ -76,5 +85,6 @@ return function(instance: Instance): Types.Cleanup
 	return function()
 		alive = false
 		connection:Disconnect()
+		upgraded:Disconnect()
 	end
 end

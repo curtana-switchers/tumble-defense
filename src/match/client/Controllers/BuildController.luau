@@ -4,9 +4,12 @@
 -- where it fits, yellow where its reach misses every enemy lane (still placeable), red with the reason where
 -- not; the cells enemies walk over are tinted meanwhile, and the defense's zone (DefenseRules.zone) shows in the
 -- same color. A wall trap whose zone stays above the enemies counts as missing too. Left mouse places (RequestPlaceDefense), R turns it, Q or the
--- same key again puts it away. With nothing picked, pointing at a defense you may sell highlights it and X
--- sells it (RequestSellDefense); its zone shows meanwhile. Sounds: a clunk when one of this player's defenses
--- appears, coins on selling, a buzz on clicking where it won't fit. The server checks everything again (BuildRules.canPlace).
+-- same key again puts it away. With nothing picked, pointing at a defense you may manage highlights it, shows
+-- its zone and a card beside the menu (tier, HP, what the next tier changes and costs): U or the card's button
+-- upgrades it (RequestUpgradeDefense), X or the card's button sells it (RequestSellDefense). The card keeps its
+-- defense while the mouse is over it. Sounds: a clunk when one of this player's defenses appears, coins on
+-- selling, a buzz on clicking where it won't fit or upgrading what can't be. The server checks everything again (BuildRules.canPlace).
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -22,12 +25,17 @@ local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
+local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 
 local ATTR = BuildRules.ATTR
 local FONT = Enum.Font.FredokaOne
 local BUTTON_HEIGHT = 38
 local IDLE_COLOR = Color3.fromRGB(60, 60, 80)
 local POOR_COLOR = Color3.fromRGB(45, 45, 55)
+local UPGRADE_COLOR = Color3.fromRGB(70, 150, 90)
+local SELL_COLOR = Color3.fromRGB(150, 110, 50)
+local CARD_WIDTH = 240
+local CARD_TEXT_SIZE = 16
 local FITS_COLOR = Color3.fromRGB(90, 230, 110)
 local MISSES_COLOR = Color3.fromRGB(250, 200, 60)
 local LANE_COLOR = Color3.fromRGB(255, 240, 150)
@@ -40,6 +48,7 @@ local RAY_LENGTH = 300
 local ROTATE_KEY = Enum.KeyCode.R
 local CANCEL_KEY = Enum.KeyCode.Q
 local SELL_KEY = Enum.KeyCode.X
+local UPGRADE_KEY = Enum.KeyCode.U
 local NUMBER_KEYS = {
 	Enum.KeyCode.One,
 	Enum.KeyCode.Two,
@@ -80,6 +89,24 @@ local function makeLabel(parent: Instance, text: string, y: number, height: numb
 	label.Text = text
 	label.Parent = parent
 	return label
+end
+
+local function makeButton(parent: Instance, y: number, height: number): TextButton
+	local button = Instance.new("TextButton")
+	button.Position = UDim2.fromOffset(8, y)
+	button.Size = UDim2.new(1, -16, 0, height)
+	button.Font = FONT
+	button.TextScaled = true
+	button.TextColor3 = Color3.new(1, 1, 1)
+	button.Parent = parent
+	Instance.new("UICorner").Parent = button
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 6)
+	padding.PaddingRight = UDim.new(0, 6)
+	padding.PaddingTop = UDim.new(0, 6)
+	padding.PaddingBottom = UDim.new(0, 6)
+	padding.Parent = button
+	return button
 end
 
 local function readGrids(state: Instance): { Types.Grid }
@@ -124,6 +151,7 @@ function BuildController.start()
 	end
 	local placeDefense = Remotes.get("RequestPlaceDefense")
 	local sellDefense = Remotes.get("RequestSellDefense")
+	local upgradeDefense = Remotes.get("RequestUpgradeDefense")
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "BuildMenu"
@@ -160,26 +188,43 @@ function BuildController.start()
 	local buttons: { [Types.DefenseId]: TextButton } = {}
 	for i, id in BuildRules.IDS do
 		local stats = Config.DEFENSES[id]
-		local button = Instance.new("TextButton")
+		local button = makeButton(panel, 36 + (i - 1) * (BUTTON_HEIGHT + 6), BUTTON_HEIGHT)
 		button.Name = id
-		button.Position = UDim2.fromOffset(8, 36 + (i - 1) * (BUTTON_HEIGHT + 6))
-		button.Size = UDim2.new(1, -16, 0, BUTTON_HEIGHT)
-		button.Font = FONT
-		button.TextScaled = true
-		button.TextColor3 = Color3.new(1, 1, 1)
 		button.Text = `{i}  {stats.displayName} · {stats.cost}`
-		button.Parent = panel
-		Instance.new("UICorner").Parent = button
-		local padding = Instance.new("UIPadding")
-		padding.PaddingLeft = UDim.new(0, 6)
-		padding.PaddingRight = UDim.new(0, 6)
-		padding.PaddingTop = UDim.new(0, 6)
-		padding.PaddingBottom = UDim.new(0, 6)
-		padding.Parent = button
 		button.Activated:Connect(function()
 			choose(id)
 		end)
 		buttons[id] = button
+	end
+
+	-- The managed defense's card, left of the build menu.
+	local card = Instance.new("Frame")
+	card.AnchorPoint = Vector2.new(1, 0.5)
+	card.Position = UDim2.new(1, -16 - panel.Size.X.Offset - 10, 0.5, 0)
+	card.Size = UDim2.fromOffset(CARD_WIDTH, 214)
+	card.BackgroundColor3 = panel.BackgroundColor3
+	card.BackgroundTransparency = panel.BackgroundTransparency
+	card.Visible = false
+	card.Parent = gui
+	Instance.new("UICorner").Parent = card
+	local cardTitle = makeLabel(card, "", 6, 26)
+	local cardHp = makeLabel(card, "", 34, 18)
+	local cardNext = makeLabel(card, "", 58, 72)
+	cardNext.TextScaled = false
+	cardNext.TextSize = CARD_TEXT_SIZE
+	cardNext.TextXAlignment = Enum.TextXAlignment.Left
+	cardNext.TextYAlignment = Enum.TextYAlignment.Top
+	local upgradeButton = makeButton(card, 134, BUTTON_HEIGHT - 4)
+	local sellButton = makeButton(card, 174, BUTTON_HEIGHT - 4)
+	sellButton.BackgroundColor3 = SELL_COLOR
+	-- True when the free mouse is over the shown card.
+	local function overCard(): boolean
+		if not card.Visible or CameraController.isMouseLocked() then
+			return false
+		end
+		local mouse = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+		local offset = mouse - card.AbsolutePosition
+		return offset.X >= 0 and offset.Y >= 0 and offset.X <= card.AbsoluteSize.X and offset.Y <= card.AbsoluteSize.Y
 	end
 
 	gui.Parent = player:WaitForChild("PlayerGui")
@@ -212,6 +257,59 @@ function BuildController.start()
 		preview, previewId, target = nil, nil, nil
 	end
 
+	local function sell()
+		if hovered then
+			sellDefense:FireServer(hovered)
+			Sounds.play("SellDefense")
+		end
+	end
+
+	local function upgrade()
+		local defense = hovered
+		if not defense then
+			return
+		end
+		local tier = UpgradeRules.tier(defense:GetAttribute(ATTR.Tier))
+		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
+		if UpgradeRules.problem(defense:GetAttribute(ATTR.Defense) :: string, tier, coins) then
+			Sounds.play("PlaceDenied")
+		else
+			upgradeDefense:FireServer(defense)
+		end
+	end
+	upgradeButton.Activated:Connect(upgrade)
+	sellButton.Activated:Connect(sell)
+
+	-- Fills the card for `defense` with this player's `coins`.
+	local function showCard(defense: Model, coins: number)
+		local id = defense:GetAttribute(ATTR.Defense) :: string
+		local tier = UpgradeRules.tier(defense:GetAttribute(ATTR.Tier))
+		local stats = UpgradeRules.stats(id, tier)
+		if not stats then
+			return
+		end
+		cardTitle.Text = `{stats.displayName} · Tier {tier}/{UpgradeRules.MAX_TIER}`
+		local hp, maxHp =
+			defense:GetAttribute(ATTR.Hp) :: number? or 0, defense:GetAttribute(ATTR.MaxHp) :: number? or 0
+		cardHp.Text = `HP {math.ceil(hp)}/{maxHp}`
+		local nextTier = UpgradeRules.nextTier(id, tier)
+		if nextTier then
+			local lines = { `Tier {tier + 1}:` }
+			for _, change in UpgradeRules.changes(id, tier) do
+				table.insert(lines, string.format("  %s %g → %g", change.label, change.from, change.to))
+			end
+			cardNext.Text = table.concat(lines, "\n")
+			upgradeButton.Text = `U  Upgrade · {nextTier.cost}`
+		else
+			cardNext.Text = "Fully upgraded"
+			upgradeButton.Text = "Max tier"
+		end
+		local able = UpgradeRules.problem(id, tier, coins) == nil
+		upgradeButton.BackgroundColor3 = if able then UPGRADE_COLOR else POOR_COLOR
+		upgradeButton.TextTransparency = if able then 0 else 0.5
+		sellButton.Text = `X  Sell · {BuildRules.refund(defense:GetAttribute(ATTR.Spent) :: number? or 0)}`
+	end
+
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed or not gui.Enabled or state:GetAttribute(MatchRules.ATTR.Phase) ~= "Build" then
 			return
@@ -223,9 +321,10 @@ function BuildController.start()
 			selected = nil
 		elseif input.KeyCode == ROTATE_KEY then
 			rotation = (rotation + 1) % 4
-		elseif input.KeyCode == SELL_KEY and hovered then
-			sellDefense:FireServer(hovered)
-			Sounds.play("SellDefense")
+		elseif input.KeyCode == SELL_KEY then
+			sell()
+		elseif input.KeyCode == UPGRADE_KEY then
+			upgrade()
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 and selected and target then
 			if target.fits then
 				placeDefense:FireServer(selected, target.grid, target.x, target.z, rotation)
@@ -350,6 +449,8 @@ function BuildController.start()
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 
+		-- While the mouse is over the card, it keeps its defense.
+		local kept = if overCard() and hovered and hovered.Parent == defenses then hovered else nil
 		hovered = nil
 		local zoneShown = false
 		laneTiles.Parent = if selected then workspace else nil
@@ -360,10 +461,10 @@ function BuildController.start()
 		else
 			clearPreview()
 			if building then
-				hovered = sellableAt(ray)
+				hovered = kept or sellableAt(ray)
 				if hovered then
-					local spent = hovered:GetAttribute(ATTR.Spent) :: number? or 0
-					hint = `X: sell for {BuildRules.refund(spent)}`
+					hint = "U upgrade · X sell"
+					showCard(hovered, coins)
 					local zone = DefenseRules.readZone(hovered:GetAttributes())
 					if zone then
 						DefenseModel.placeZone(zonePart, zone, HOVER_ZONE_COLOR)
@@ -373,6 +474,7 @@ function BuildController.start()
 			end
 		end
 		showZone(zoneShown)
+		card.Visible = hovered ~= nil
 		if highlight.Adornee ~= hovered then
 			highlight.Adornee = hovered
 			highlight.Parent = hovered

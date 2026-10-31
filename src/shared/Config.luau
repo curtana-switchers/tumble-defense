@@ -14,6 +14,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestSpecial = { perSecond = 2, burst = 4 },
 	RequestPlaceDefense = { perSecond = 4, burst = 6 },
 	RequestSellDefense = { perSecond = 4, burst = 6 },
+	RequestUpgradeDefense = { perSecond = 4, burst = 6 },
 } :: { [string]: Types.RateLimit }
 
 -- Maps. Every GridSurface's X and Z size must be a multiple of the cell size.
@@ -112,7 +113,8 @@ Config.SELL_REFUND = 0.75
 Config.BUILD_RANGE = 60
 
 -- Defenses (Types.DefenseStats, DefenseRules). Footprints are `size` x `size` cells; `reach` = how far their
--- effect reaches sideways from the footprint's middle, in studs.
+-- effect reaches sideways from the footprint's middle, in studs. `upgrades` = tiers I-III (UpgradeRules): each
+-- one's cost and the stats it changes.
 Config.DEFENSES = {
 	SpringPad = {
 		displayName = "Spring Pad",
@@ -134,6 +136,11 @@ Config.DEFENSES = {
 		push = "Facing",
 		sound = "SpringBoing",
 		shot = "Striker",
+		upgrades = {
+			{ cost = 75, damage = 15, cooldown = 2.6 },
+			{ cost = 125, knockback = 38, lift = 60, maxHp = 260 },
+			{ cost = 200, damage = 25, cooldown = 2, reach = 5 },
+		},
 	},
 	Sprinkler = {
 		displayName = "Sprinkler",
@@ -159,6 +166,11 @@ Config.DEFENSES = {
 		splash = 3,
 		leaves = "Puddle",
 		leavesRadius = 0,
+		upgrades = {
+			{ cost = 100, damage = 6 },
+			{ cost = 150, splash = 4.5, cooldown = 1 },
+			{ cost = 225, damage = 9, reach = 20, leavesRadius = 4 },
+		},
 	},
 	WallPuncher = {
 		displayName = "Wall Puncher",
@@ -180,6 +192,11 @@ Config.DEFENSES = {
 		push = "Outward",
 		sound = "GlovePunch",
 		shot = "Striker",
+		upgrades = {
+			{ cost = 90, damage = 35 },
+			{ cost = 140, knockback = 75, cooldown = 2.1 },
+			{ cost = 210, damage = 50, reach = 13, maxHp = 280 },
+		},
 	},
 	ZapperCoil = {
 		displayName = "Zapper Coil",
@@ -204,6 +221,11 @@ Config.DEFENSES = {
 		shot = "Bolt",
 		chain = 8,
 		chainNeeds = "Wet",
+		upgrades = {
+			{ cost = 125, damage = 16 },
+			{ cost = 175, chain = 11, cooldown = 1.25 },
+			{ cost = 275, damage = 22, reach = 24 },
+		},
 	},
 	Bonker = {
 		displayName = "Bonker",
@@ -226,6 +248,11 @@ Config.DEFENSES = {
 		status = "Dazed",
 		sound = "BonkerThunk",
 		shot = "Striker",
+		upgrades = {
+			{ cost = 110, damage = 55 },
+			{ cost = 160, reach = 8, maxHp = 320 },
+			{ cost = 250, damage = 75, cooldown = 3.2 },
+		},
 	},
 	MagmaDropper = {
 		displayName = "Magma Dropper",
@@ -249,6 +276,11 @@ Config.DEFENSES = {
 		shot = "Drop",
 		leaves = "Lava",
 		leavesRadius = 4,
+		upgrades = {
+			{ cost = 110, damage = 20 },
+			{ cost = 160, leavesRadius = 6, cooldown = 2.5 },
+			{ cost = 250, damage = 28, reach = 4 },
+		},
 	},
 } :: { [Types.DefenseId]: Types.DefenseStats }
 
@@ -356,6 +388,8 @@ Config.SOUNDS = {
 	MagmaGlob = { id = "129181690098399", volume = 0.6, pitch = 1 },
 	PlaceDefense = { id = "98953938446299", volume = 0.6, pitch = 1 },
 	SellDefense = { id = "117629454577820", volume = 0.6, pitch = 1 },
+	-- Placeholder: PlaceDefense pitched up.
+	UpgradeDefense = { id = "98953938446299", volume = 0.7, pitch = 1.4 },
 	PlaceDenied = { id = "77367358303931", volume = 0.5, pitch = 1 },
 	-- Placeholders reusing other sounds until their own files are made.
 	DefenseHit = { id = "104998784598864", volume = 0.5, pitch = 1.3 },

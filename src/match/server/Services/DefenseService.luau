@@ -1,6 +1,7 @@
 --!strict
--- Placing and selling defenses on the arena's grids (BuildRules), in the build phase only. Placing spends
--- coins (EconomyService); selling refunds part of what was spent, to the owner or, once they left, anyone.
+-- Placing, upgrading and selling defenses on the arena's grids (BuildRules), in the build phase only. Placing
+-- and upgrading (UpgradeRules: Tier, MaxHp and Zone change) spend coins (EconomyService); selling refunds part
+-- of all that was spent. Upgrades and sales are for the owner or, once they left, anyone.
 -- Grids reach clients as ReplicatedStorage[BuildRules.FOLDER] attributes; placed defenses are Models in
 -- Workspace[BuildRules.DEFENSES_FOLDER] with BuildRules.ATTR, tagged DefenseRules.TAG and their kind, which
 -- binds their behavior (Components/Trap, Components/Tower; hits go through `strike`, surfaces left behind through
@@ -24,6 +25,7 @@ local EnemyService = require(script.Parent.EnemyService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local SurfaceService = require(script.Parent.SurfaceService)
 local Types = require(ReplicatedStorage.Shared.Types)
+local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 
 local ATTR = BuildRules.ATTR
@@ -92,6 +94,7 @@ function DefenseService.place(
 	defense:SetAttribute(ATTR.Z, z)
 	defense:SetAttribute(ATTR.Rotation, rotation)
 	defense:SetAttribute(ATTR.Spent, stats.cost)
+	defense:SetAttribute(ATTR.Tier, 0)
 	defense:SetAttribute(ATTR.Hp, stats.maxHp)
 	defense:SetAttribute(ATTR.MaxHp, stats.maxHp)
 	defense:SetAttribute(ATTR.Zone, zone.cframe)
@@ -182,13 +185,47 @@ function DefenseService.leave(stats: Types.DefenseStats, position: Vector3)
 	end
 end
 
--- Sells `defense` for `player` (its owner, or anyone once the owner left). True when sold.
-function DefenseService.sell(player: Player, defense: Model): boolean
-	if not placed[defense] then
+-- True when `player` may upgrade or sell `defense`: it stands and is theirs, or its owner left.
+local function mayManage(player: Player, defense: Model): boolean
+	local owner = defense:GetAttribute(ATTR.Owner)
+	return placed[defense] ~= nil and (owner == player.UserId or not Players:GetPlayerByUserId(owner :: number))
+end
+
+-- Buys `defense`'s next tier for `player`. Its HP rises by as much as its max HP does, and its zone follows its
+-- new reach. True when upgraded.
+function DefenseService.upgrade(player: Player, defense: Model): boolean
+	if not mayManage(player, defense) then
 		return false
 	end
-	local owner = defense:GetAttribute(ATTR.Owner)
-	if owner ~= player.UserId and Players:GetPlayerByUserId(owner :: number) then
+	local id = defense:GetAttribute(ATTR.Defense) :: string
+	local tier = UpgradeRules.tier(defense:GetAttribute(ATTR.Tier))
+	local nextTier = UpgradeRules.nextTier(id, tier)
+	local stats = UpgradeRules.stats(id, tier + 1)
+	if not nextTier or not stats or not EconomyService.spend(player, nextTier.cost) then
+		return false
+	end
+	local hp, maxHp = defense:GetAttribute(ATTR.Hp) :: number, defense:GetAttribute(ATTR.MaxHp) :: number
+	local zone = DefenseRules.zone(
+		grids[defense:GetAttribute(ATTR.Grid) :: number],
+		stats,
+		defense:GetAttribute(ATTR.X) :: number,
+		defense:GetAttribute(ATTR.Z) :: number,
+		defense:GetAttribute(ATTR.Rotation) :: number,
+		groundY
+	)
+	defense:SetAttribute(ATTR.Spent, (defense:GetAttribute(ATTR.Spent) :: number) + nextTier.cost)
+	defense:SetAttribute(ATTR.MaxHp, stats.maxHp)
+	defense:SetAttribute(ATTR.Hp, math.clamp(hp + stats.maxHp - maxHp, 1, stats.maxHp))
+	defense:SetAttribute(ATTR.Zone, zone.cframe)
+	defense:SetAttribute(ATTR.ZoneSize, zone.size)
+	-- Last: Trap, Tower and clients reload stats and zone when it changes.
+	defense:SetAttribute(ATTR.Tier, tier + 1)
+	return true
+end
+
+-- Sells `defense` for `player` (its owner, or anyone once the owner left). True when sold.
+function DefenseService.sell(player: Player, defense: Model): boolean
+	if not mayManage(player, defense) then
 		return false
 	end
 	EconomyService.give(player, BuildRules.refund(defense:GetAttribute(ATTR.Spent) :: number))
@@ -247,6 +284,12 @@ function DefenseService.start(arenaGrids: { Types.Grid }, floorY: number, canBui
 				z :: number,
 				rotation :: number
 			)
+		end
+	end)
+
+	RemoteService.listen("RequestUpgradeDefense", { Validate.instance("Model", folder) }, function(player, defense)
+		if canBuild(player) then
+			DefenseService.upgrade(player, defense :: Model)
 		end
 	end)
 

@@ -20,6 +20,8 @@ Remotes.NAMES = table.freeze({
 	"RequestPlaceDefense",
 	-- (defense: Model in the Defenses folder) Build phase: sell your defense for a refund.
 	"RequestSellDefense",
+	-- (defense: Model in the Defenses folder) Build phase: buy your defense's next tier (UpgradeRules).
+	"RequestUpgradeDefense",
 } :: { string })
 
 -- Waits for a remote the server created.

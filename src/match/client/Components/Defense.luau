@@ -6,7 +6,8 @@
 -- along its Chain (Zapper Coil). Each plays its sound and bursts in its element's color where the hit lands,
 -- timed to land with the windup. An HP bar shows above it once it is damaged; hits burst and clank, and at 0 HP
 -- it breaks into flying chunks. Static sparks crackle off it while a Jamming aura is over it (Jam). Local to
--- this client.
+-- this client. Gold pips on its back edge show its upgrade tier (Tier); an upgrade sparkles and chimes, and a
+-- Striker's reach follows its new zone.
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -19,6 +20,7 @@ local Effects = require(script.Parent.Parent.Effects)
 local Scatter = require(script.Parent.Parent.Scatter)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
+local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local ATTR = BuildRules.ATTR
@@ -44,6 +46,9 @@ local JAM_SPARKS = 20 -- per second
 local BREAK_OUT = 18
 local BREAK_UP = 25
 local BREAK_LIFE = 1.5
+local PIP_COLOR = Color3.fromRGB(255, 210, 70)
+local PIP_SIZE = 0.3
+local PIP_GAP = 0.55
 
 local function makePart(name: string, size: Vector3, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -146,10 +151,11 @@ end
 return function(instance: Instance): Types.Cleanup
 	local stats = Config.DEFENSES[instance:GetAttribute(ATTR.Defense) :: string]
 	local body = instance:WaitForChild("Body", 5)
-	local zone = DefenseRules.readZone(instance:GetAttributes())
-	if not stats or not body or not body:IsA("BasePart") or not zone then
+	local foundZone = DefenseRules.readZone(instance:GetAttributes())
+	if not stats or not body or not body:IsA("BasePart") or not foundZone then
 		return function() end
 	end
+	local zone: Types.Zone = foundZone
 	local bodyPart = body
 	local element = Config.ELEMENT_COLORS[stats.element]
 	local connections: { RBXScriptConnection } = {}
@@ -166,11 +172,14 @@ return function(instance: Instance): Types.Cleanup
 			instance
 		)
 		rest = bodyPart.CFrame * CFrame.new(0, (size.Y + STRIKER_THICKNESS) / 2, 0)
-		local reach = math.max(MIN_STRIKE, zone.size.Y - size.Y - STRIKER_THICKNESS)
-		strike = rest * CFrame.new(0, reach, 0)
 		plate.CFrame = rest
 		striker = plate
 	end
+	local function aimStriker()
+		local reach = math.max(MIN_STRIKE, zone.size.Y - bodyPart.Size.Y - STRIKER_THICKNESS)
+		strike = rest * CFrame.new(0, reach, 0)
+	end
+	aimStriker()
 
 	local flight = math.max(stats.windup, MIN_FLIGHT)
 
@@ -298,7 +307,33 @@ return function(instance: Instance): Types.Cleanup
 	end
 	showJam()
 
+	-- One pip per tier in a row along the back edge of the outer face (the arrow points the other way).
+	local pips = Instance.new("Folder")
+	pips.Name = "Pips"
+	pips.Parent = instance
+	local shownTier = UpgradeRules.tier(instance:GetAttribute(ATTR.Tier))
+	local function showTier()
+		local tier = UpgradeRules.tier(instance:GetAttribute(ATTR.Tier))
+		pips:ClearAllChildren()
+		local size = bodyPart.Size
+		for i = 1, tier do
+			local pip = makePart("Pip", Vector3.one * PIP_SIZE, PIP_COLOR, pips)
+			pip.Material = Enum.Material.Neon
+			local x = (i - (tier + 1) / 2) * PIP_GAP
+			pip.CFrame = bodyPart.CFrame * CFrame.new(x, size.Y / 2 + PIP_SIZE / 2, size.Z * 0.46)
+		end
+		zone = DefenseRules.readZone(instance:GetAttributes()) or zone
+		aimStriker()
+		if tier > shownTier then
+			Effects.burst(bodyPart.Position, PIP_COLOR, 16, 16, 0.5)
+			Sounds.play("UpgradeDefense", bodyPart.Position)
+		end
+		shownTier = tier
+	end
+	showTier()
+
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.FiredAt):Connect(fire))
+	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Tier):Connect(showTier))
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Hp):Connect(showHp))
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Jam):Connect(showJam))
 
@@ -311,5 +346,6 @@ return function(instance: Instance): Types.Cleanup
 		end
 		hpGui:Destroy()
 		jamAttachment:Destroy()
+		pips:Destroy()
 	end
 end

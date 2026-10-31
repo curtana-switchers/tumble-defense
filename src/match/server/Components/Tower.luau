@@ -3,7 +3,8 @@
 -- mode), fires, then waits out its cooldown. With `chain`, the shot jumps on from the target to nearby enemies
 -- that have `chainNeeds` (DefenseRules.chain), worked out as it fires. After the windup it hits the target, the
 -- chained enemies and any within `splash` of the target (DefenseService.strike), and leaves its surface under
--- the target. Target and Chain, then FiredAt, tell clients what it shot. A Jamming aura lengthens its cooldown.
+-- the target. Target and Chain, then FiredAt, tell clients what it shot. A Jamming aura lengthens its cooldown. An
+-- upgrade (Tier) reloads its stats and zone.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -13,6 +14,7 @@ local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local DefenseService = require(script.Parent.Parent.Services.DefenseService)
 local EnemyService = require(script.Parent.Parent.Services.EnemyService)
 local Types = require(ReplicatedStorage.Shared.Types)
+local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 
 local ATTR = BuildRules.ATTR
 
@@ -25,12 +27,19 @@ local function center(enemy: EnemyService.EnemyBody): Vector3
 end
 
 return function(instance: Instance): Types.Cleanup
-	local stats = Config.DEFENSES[instance:GetAttribute(ATTR.Defense) :: string]
-	local zone = DefenseRules.readZone(instance:GetAttributes())
-	if not instance:IsA("Model") or not instance.PrimaryPart or not stats or not zone then
+	local id = instance:GetAttribute(ATTR.Defense) :: string
+	local foundStats = UpgradeRules.stats(id, UpgradeRules.tier(instance:GetAttribute(ATTR.Tier)))
+	local foundZone = DefenseRules.readZone(instance:GetAttributes())
+	if not instance:IsA("Model") or not instance.PrimaryPart or not foundStats or not foundZone then
 		warn(`[Tower] {instance:GetFullName()} is not a placed defense`)
 		return function() end
 	end
+	-- Its tier's stats and zone, reloaded on an upgrade.
+	local stats: Types.DefenseStats, zone: Types.Zone = foundStats, foundZone
+	local upgraded = instance:GetAttributeChangedSignal(ATTR.Tier):Connect(function()
+		stats = UpgradeRules.stats(id, UpgradeRules.tier(instance:GetAttribute(ATTR.Tier))) or stats
+		zone = DefenseRules.readZone(instance:GetAttributes()) or zone
+	end)
 	local tower = instance
 	local body = instance.PrimaryPart.CFrame
 	local mode: Types.TargetMode = stats.target or "First"
@@ -126,5 +135,6 @@ return function(instance: Instance): Types.Cleanup
 	return function()
 		alive = false
 		connection:Disconnect()
+		upgraded:Disconnect()
 	end
 end

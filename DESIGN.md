@@ -29,7 +29,7 @@ Build silly traps and towers, grab a weapon, and knock waves of clumsy goblins, 
 ## Progression
 - **In a match** (resets every game):
   - **Currency**: each player has their own wallet, and every kill pays all teammates an equal share. Spend it to place defenses.
-  - **Upgrades**: spend currency to raise a defense through 3 tiers. An upgrade lasts until that defense is sold or destroyed. Selling refunds part of what you spent.
+  - **Upgrades**: spend currency to raise a defense through 3 tiers. An upgrade lasts until that defense is sold or destroyed. Selling refunds part of what you spent. In the build phase, pointing at a defense shows a card with its tier and what the next tier changes; U upgrades, X sells. Each defense's tiers (cost and changed stats) are in `Config.DEFENSES[id].upgrades`.
 - **Saved between games** (DataStore):
   - Each defense and weapon earns its own **XP** from use (the damage and kills it gets).
   - Spend an item's XP to **level up** its stats (damage, cooldown, range and so on), up to a cap.

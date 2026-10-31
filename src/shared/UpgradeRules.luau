@@ -1,0 +1,150 @@
+--!strict
+-- Pure upgrade rules: a defense is placed at tier 0 and upgrades through Config.DEFENSES[id].upgrades (MAX_TIER
+-- of them). Each tier costs its `cost` and changes only the stats it lists; the rest carry over from the tier
+-- below. Placed defenses carry their tier as BuildRules.ATTR.Tier. Testable through MCP.
+local Config = require(script.Parent.Config)
+local Types = require(script.Parent.Types)
+
+local UpgradeRules = {}
+
+UpgradeRules.MAX_TIER = 3
+
+-- Why an upgrade fails (nil = it can go ahead).
+export type UpgradeProblem = "MaxTier" | "TooPoor"
+
+-- One line of what an upgrade changes: the stat's name and its value before and after.
+export type Change = { label: string, from: number, to: number }
+
+-- The stats an upgrade card lists, in order. Missing optional stats count as 0.
+local SHOWN: { { label: string, get: (stats: Types.DefenseStats) -> number } } = {
+	{
+		label = "Damage",
+		get = function(s)
+			return s.damage
+		end,
+	},
+	{
+		label = "Cooldown",
+		get = function(s)
+			return s.cooldown
+		end,
+	},
+	{
+		label = "Reach",
+		get = function(s)
+			return s.reach
+		end,
+	},
+	{
+		label = "Max HP",
+		get = function(s)
+			return s.maxHp
+		end,
+	},
+	{
+		label = "Knockback",
+		get = function(s)
+			return s.knockback
+		end,
+	},
+	{
+		label = "Lift",
+		get = function(s)
+			return s.lift
+		end,
+	},
+	{
+		label = "Splash",
+		get = function(s)
+			return s.splash or 0
+		end,
+	},
+	{
+		label = "Chain",
+		get = function(s)
+			return s.chain or 0
+		end,
+	},
+	{
+		label = "Spill",
+		get = function(s)
+			return s.leavesRadius or 0
+		end,
+	},
+}
+
+local function apply(stats: Types.DefenseStats, tier: Types.DefenseTier)
+	stats.damage = tier.damage or stats.damage
+	stats.cooldown = tier.cooldown or stats.cooldown
+	stats.reach = tier.reach or stats.reach
+	stats.maxHp = tier.maxHp or stats.maxHp
+	stats.knockback = tier.knockback or stats.knockback
+	stats.lift = tier.lift or stats.lift
+	stats.splash = tier.splash or stats.splash
+	stats.chain = tier.chain or stats.chain
+	stats.leavesRadius = tier.leavesRadius or stats.leavesRadius
+end
+
+-- Built once per defense: its stats at each tier, 0 to MAX_TIER.
+local cache: { [Types.DefenseId]: { Types.DefenseStats } } = {}
+for id, base in Config.DEFENSES do
+	assert(#base.upgrades == UpgradeRules.MAX_TIER, `{id} needs {UpgradeRules.MAX_TIER} upgrades`)
+	local tiers = { table.freeze(table.clone(base)) }
+	for _, tier in base.upgrades do
+		local stats = table.clone(tiers[#tiers])
+		apply(stats, tier)
+		table.insert(tiers, table.freeze(stats))
+	end
+	cache[id] = tiers
+end
+
+-- A tier attribute's value as a whole tier from 0 to MAX_TIER (anything else counts as 0).
+function UpgradeRules.tier(value: unknown): number
+	if typeof(value) ~= "number" or value ~= value then
+		return 0
+	end
+	return math.clamp(math.floor(value), 0, UpgradeRules.MAX_TIER)
+end
+
+-- Defense `id`'s stats at `tier`, or nil for an unknown id. Frozen; shared by every caller.
+function UpgradeRules.stats(id: Types.DefenseId, tier: number): Types.DefenseStats?
+	local tiers = cache[id]
+	return tiers and tiers[UpgradeRules.tier(tier) + 1]
+end
+
+-- The upgrade that takes defense `id` past `tier`, or nil at MAX_TIER (or for an unknown id).
+function UpgradeRules.nextTier(id: Types.DefenseId, tier: number): Types.DefenseTier?
+	local stats = Config.DEFENSES[id]
+	return stats and stats.upgrades[tier + 1]
+end
+
+-- Why defense `id` at `tier` can't upgrade with `coins`, or nil when it can.
+function UpgradeRules.problem(id: Types.DefenseId, tier: number, coins: number): UpgradeProblem?
+	local nextTier = UpgradeRules.nextTier(id, tier)
+	if not nextTier then
+		return "MaxTier"
+	end
+	if coins < nextTier.cost then
+		return "TooPoor"
+	end
+	return nil
+end
+
+-- What upgrading defense `id` past `tier` changes, in SHOWN order. Empty at MAX_TIER.
+function UpgradeRules.changes(id: Types.DefenseId, tier: number): { Change }
+	local list = {}
+	local before, after =
+		UpgradeRules.stats(id, tier), UpgradeRules.nextTier(id, tier) and UpgradeRules.stats(id, tier + 1)
+	if not before or not after then
+		return list
+	end
+	for _, shown in SHOWN do
+		local from, to = shown.get(before), shown.get(after)
+		if from ~= to then
+			table.insert(list, { label = shown.label, from = from, to = to })
+		end
+	end
+	return list
+end
+
+return UpgradeRules

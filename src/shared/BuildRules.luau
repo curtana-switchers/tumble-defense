@@ -15,7 +15,7 @@ BuildRules.DEFENSES_FOLDER = "Defenses"
 
 -- Player: Coins (number).
 -- Defense Model: Defense (DefenseId), Owner (UserId), Grid (index), X, Z (first cell), Rotation (quarter turns),
---   Spent (coins put into it, refunded in part on sale), Hp, MaxHp, Zone/ZoneSize/ZoneRound (its
+--   Spent (coins put into it, upgrades included, refunded in part on sale), Tier (UpgradeRules, 0 when placed), Hp, MaxHp, Zone/ZoneSize/ZoneRound (its
 --   Types.Zone, see DefenseRules), FiredAt (server time it last fired), Target (towers: where that shot's
 --   target was, set just before FiredAt), Chain (towers: the jumps that shot made, DefenseRules.encodeChain),
 --   Jam (cooldown multiplier from a Jamming aura, nil when none).
@@ -28,6 +28,7 @@ BuildRules.ATTR = table.freeze({
 	Z = "Z",
 	Rotation = "Rotation",
 	Spent = "Spent",
+	Tier = "Tier",
 	Hp = "Hp",
 	MaxHp = "MaxHp",
 	Zone = "Zone",
