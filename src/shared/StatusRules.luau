@@ -23,7 +23,8 @@ end
 
 -- Adds `stacks` of `status` and restarts its duration. A status that `becomes` another turns into it once full
 -- (it waits at full while that would be a stun the enemy is immune to). If a `blockedBy` status is there, those
--- end instead. Stuns do nothing during stun immunity.
+-- end instead. Stuns do nothing during stun immunity or while the enemy already has that stun, and a run of
+-- overlapping stuns ends Config.STUN_CHAIN_MAX after it began (then immunity starts).
 function StatusRules.apply(
 	state: Types.StatusState,
 	status: Types.StatusId,
@@ -32,8 +33,22 @@ function StatusRules.apply(
 	buildUp: number
 )
 	local stats = Config.STATUSES[status]
-	if not stats or immune(state, status) then
+	if not stats or immune(state, status) or (stats.stun and state[status]) then
 		return
+	end
+	local since: number? = nil
+	if stats.stun then
+		local start = now
+		for other, entry in state do
+			local began = entry.since
+			if Config.STATUSES[other].stun and began then
+				start = math.min(start, began)
+			end
+		end
+		if now >= start + Config.STUN_CHAIN_MAX then
+			return
+		end
+		since = start
 	end
 	if stats.blockedBy then
 		local blocked = false
@@ -60,7 +75,10 @@ function StatusRules.apply(
 		StatusRules.apply(state, stats.becomes, 1, now, buildUp)
 		return
 	end
-	state[status] = { stacks = total, cap = limit, expires = now + stats.duration }
+	local expires = if since
+		then math.min(now + stats.duration, since + Config.STUN_CHAIN_MAX)
+		else now + stats.duration
+	state[status] = { stacks = total, cap = limit, expires = expires, since = since }
 end
 
 -- Ends the statuses that have run out; when the last stun ends, stun immunity starts. Returns true if any did.

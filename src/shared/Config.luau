@@ -494,6 +494,8 @@ Config.STATUSES = {
 
 -- The status that starts when an enemy's last stun ends; stuns do nothing while it lasts.
 Config.STUN_IMMUNITY = "Steady"
+-- Back-to-back stuns end this many seconds after the first began, so overlapping stuns can't lock an enemy.
+Config.STUN_CHAIN_MAX = 4
 
 -- The status each element's hits add, one stack per hit. Physical and Heavy add none.
 Config.ELEMENT_STATUS = {

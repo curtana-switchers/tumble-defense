@@ -2,7 +2,8 @@
 -- Builds an enemy's cartoony model from Parts: a Goblin, Orc or Ogre, sized to its `size` and facing -Z.
 -- Every part is welded to an invisible anchored Root at the body's center; moving Root moves the whole model.
 -- Each weld belongs to a bone (head, an arm, a leg, the weapon) that EnemyAnimator turns around its pivot.
--- Root holds the mount points (Attachments named in MOUNTS) that armor attaches to.
+-- The mount points (Attachments named in MOUNTS) that armor attaches to sit on the animated parts: Head on the
+-- Head part, Chest and Front on the torso, so armor welded to them follows every pose.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -128,12 +129,18 @@ local function newBuilder(look: Look, radius: number): Builder
 		end
 	end
 
+	-- Call after the parts. The first part built is the torso.
 	function builder.mounts(head, chest, front)
+		local torso = look.joints[1]
+		local headPart = look.model:FindFirstChild("Head") :: BasePart
+		local body = torso.weld.Part1 :: BasePart
+		local holders = { headPart, body, body }
 		for i, at in { head, chest, front } do
+			local holder = holders[i]
 			local attachment = Instance.new("Attachment")
 			attachment.Name = EnemyLook.MOUNTS[i]
-			attachment.Position = at * radius
-			attachment.Parent = look.root
+			attachment.CFrame = CFrame.new(holder.CFrame:PointToObjectSpace(at * radius))
+			attachment.Parent = holder
 		end
 	end
 

@@ -96,8 +96,9 @@ export type StatusCombo = {
 	spreadNeeds: StatusId?,
 }
 
--- One enemy's statuses: stacks held, the stacks that fill it, and the server time it ends.
-export type StatusState = { [StatusId]: { stacks: number, cap: number, expires: number } }
+-- One enemy's statuses: stacks held, the stacks that fill it, and the server time it ends. Stuns also keep
+-- `since`, when the unbroken run of stuns they belong to began (Config.STUN_CHAIN_MAX).
+export type StatusState = { [StatusId]: { stacks: number, cap: number, expires: number, since: number? } }
 
 -- A key of Config.SURFACES ("Puddle", "OilSlick"). Plain string, like StatusId.
 export type SurfaceKind = string
