@@ -20,6 +20,6 @@ _Terrain, lighting, imported meshes, packages, game settings and the like. List 
 
 | Item | Value | How to redo |
 |---|---|---|
-| Sound effect assets | 16 audio assets on Roblox, ids in `Config.SOUNDS`; `ZapCrackle.wav` still waiting for import | `python scripts/gen_sounds.py`, bulk-import `assets/sounds/` in Asset Manager, drag into Workspace, read the SoundIds, delete the Sounds |
+| Sound effect assets | 17 audio assets on Roblox, ids in `Config.SOUNDS` | `python scripts/gen_sounds.py`, bulk-import `assets/sounds/` in Asset Manager, drag into Workspace, read the SoundIds, delete the Sounds |
 
 Maps are files in `maps/` (see ROBLOX.md, Maps). After a project file adds a new service (e.g. ServerStorage), reconnect the Rojo plugin; it cannot add services mid-session.

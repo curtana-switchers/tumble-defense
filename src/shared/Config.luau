@@ -306,7 +306,7 @@ Config.WEAPONS = {
 Config.DEFAULT_WEAPON = "FoamBlaster"
 
 -- Sound effects (Sounds.play). Our own, made by scripts/gen_sounds.py into assets/sounds/ and uploaded;
--- "" = silent. Frequent sounds sit quieter. ZapCrackle borrows BlasterShot's id until it is imported.
+-- "" = silent. Frequent sounds sit quieter.
 Config.SOUNDS = {
 	BlasterShot = { id = "136608060616332", volume = 0.4, pitch = 1 },
 	HammerSwing = { id = "115856850294499", volume = 0.5, pitch = 1 },
@@ -320,7 +320,7 @@ Config.SOUNDS = {
 	GlovePunch = { id = "104789367343768", volume = 0.7, pitch = 1 },
 	BonkerThunk = { id = "104998784598864", volume = 0.8, pitch = 1 },
 	SprinklerSplash = { id = "125644738034888", volume = 0.4, pitch = 1 },
-	ZapCrackle = { id = "136608060616332", volume = 0.5, pitch = 1 },
+	ZapCrackle = { id = "107689883603961", volume = 0.5, pitch = 1 },
 	MagmaGlob = { id = "129181690098399", volume = 0.6, pitch = 1 },
 	PlaceDefense = { id = "98953938446299", volume = 0.6, pitch = 1 },
 	SellDefense = { id = "117629454577820", volume = 0.6, pitch = 1 },
