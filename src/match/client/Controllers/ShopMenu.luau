@@ -6,7 +6,7 @@
 -- RequestRobuxReroll where ShopRules.ATTR.PaidRandom allows it) with the reroll's odds under it. It frees the cursor
 -- (CameraController.setMenuOpen) and closes on its Close button, when the build phase ends, the player walks
 -- Config.SHOP_RANGE studs from the stall or dies, the loadout menu (B) opens or a defense is picked for placing.
--- The server checks everything again.
+-- The server checks everything again. Listeners (onEvent) hear what happens at the menu, for the stall's shopkeeper.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -38,9 +38,23 @@ local WARN_TIME = 1.5
 
 local ShopMenu = {}
 
+-- Opened; a buy or reroll sent; a buy or reroll refused for lack of coins.
+export type ShopEvent = "Open" | "Buy" | "Reroll" | "Refused"
+type Listener = (at: BasePart, event: ShopEvent) -> ()
+
 local gui: ScreenGui? = nil
 -- The stall marker the menu was opened at.
 local stall: BasePart? = nil
+local listeners: { Listener } = {}
+
+local function emit(event: ShopEvent)
+	local at = stall
+	if at then
+		for _, listener in listeners do
+			listener(at, event)
+		end
+	end
+end
 
 local function makeLabel(parent: Instance, text: string, y: number, height: number): TextLabel
 	local label = Instance.new("TextLabel")
@@ -89,6 +103,17 @@ local function describe(id: string): string
 	return `{weapon.displayName}\nWeapon · {weapon.kind}{pool}\nBuy {weapon.price}`
 end
 
+-- Calls `listener` with the stall marker and each ShopEvent there; returns a function that stops it.
+function ShopMenu.onEvent(listener: Listener): () -> ()
+	table.insert(listeners, listener)
+	return function()
+		local index = table.find(listeners, listener)
+		if index then
+			table.remove(listeners, index)
+		end
+	end
+end
+
 function ShopMenu.isOpen(): boolean
 	return gui ~= nil and gui.Enabled
 end
@@ -110,6 +135,7 @@ function ShopMenu.open(at: BasePart)
 	LoadoutMenu.setOpen(false)
 	gui.Enabled = true
 	CameraController.setMenuOpen("Shop", true)
+	emit("Open")
 end
 
 -- Builds the menu, closed. Call once, after BuildController.start has begun.
@@ -178,12 +204,17 @@ function ShopMenu.start()
 			end
 			local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
 			local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
-			if ShopRules.buyProblem(id, slots, weapon, slot or 1, coins) then
+			local problem = ShopRules.buyProblem(id, slots, weapon, slot or 1, coins)
+			if problem then
 				Sounds.play("PlaceDenied")
+				if problem == "TooPoor" then
+					emit("Refused")
+				end
 				return
 			end
 			buyOffer:FireServer(index, slot or 1)
 			Sounds.play("ShopBuy")
+			emit("Buy")
 			picked = nil
 		end)
 		offerButtons[index] = button
@@ -218,9 +249,13 @@ function ShopMenu.start()
 		end
 		if not cost or coins < cost then
 			Sounds.play("PlaceDenied")
+			if cost then
+				emit("Refused")
+			end
 			return
 		end
 		reroll:FireServer()
+		emit("Reroll")
 	end)
 
 	screen.Parent = player:WaitForChild("PlayerGui")

@@ -3,12 +3,17 @@
 -- players; its size is the stall's). A metal roller shutter covers the counter: it rolls up when a build phase
 -- starts and slams down when it ends, with a clang and a couple of bounces. While it is open, the prompt (E)
 -- opens the shop (ShopMenu); it hides while the menu is open. Reads Phase from MatchState (MatchRules.ATTR).
+-- A gnome Shopkeeper tinkers behind the counter and reacts to the local player's shop events; he ducks while the
+-- shutter is down and, like enemies, is posed only on screen (less often far away). Walls and the counter stand on
+-- the floor rather than in it, so no faces are coplanar.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local ShopMenu = require(script.Parent.Parent.Controllers.ShopMenu)
+local Shopkeeper = require(script.Parent.Parent.Shopkeeper)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -19,7 +24,9 @@ local AWNING_COLORS = { Color3.fromRGB(220, 60, 60), Color3.fromRGB(245, 240, 23
 local SIGN_TEXT_COLOR = Color3.fromRGB(255, 220, 90)
 local AWNING_STRIPES = 6
 local AWNING_TILT = math.rad(20)
--- Studs: the wall height, the counter's top, the shutter's thickness and its height rolled up.
+-- Studs: the floor's thickness, the wall height, the counter's top, the shutter's thickness and its height rolled
+-- up.
+local FLOOR = 0.4
 local WALL_HEIGHT = 9
 local COUNTER_TOP = 3.7
 local SHUTTER_THICKNESS = 0.25
@@ -32,6 +39,15 @@ local BOUNCE_TIME = 0.22
 -- Share of the opening the first bounce lifts it.
 local BOUNCE_HEIGHT = 0.12
 local BOUNCE_SHRINK = 0.5
+-- Where the shopkeeper's gizmo stands on the counter (studs from the stall's center line, + toward the back
+-- edge), how open the shutter is before he stands up, and his size for view checks.
+local KEEPER_X = -0.6
+local KEEPER_Z = 1.4
+local KEEPER_UP = 0.6
+local KEEPER_RADIUS = 2.5
+
+local REACTIONS: { [ShopMenu.ShopEvent]: Shopkeeper.Reaction } =
+	{ Open = "Wave", Buy = "Cheer", Reroll = "Shrug", Refused = "Shake" }
 
 local function makePart(
 	parent: Instance,
@@ -71,6 +87,18 @@ local function slamOpenness(from: number, t: number): (number, boolean)
 	return 0, true
 end
 
+-- True when a body of `radius` around `center` may be in view (the same test as Components/Enemy).
+local function inView(camera: Camera, center: Vector3, radius: number): boolean
+	local point = camera:WorldToViewportPoint(center)
+	if point.Z < -radius * 2 then
+		return false
+	end
+	local size = camera.ViewportSize
+	local scale = size.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2) * math.max(point.Z, 1))
+	local margin = radius * 2 * scale
+	return point.X > -margin and point.X < size.X + margin and point.Y > -margin and point.Y < size.Y + margin
+end
+
 return function(instance: Instance): Types.Cleanup
 	if not instance:IsA("BasePart") then
 		warn(`[ShopStall] {instance:GetFullName()} is not a part`)
@@ -88,16 +116,16 @@ return function(instance: Instance): Types.Cleanup
 	makePart(
 		model,
 		"Floor",
-		Vector3.new(width, 0.4, depth),
-		base * CFrame.new(0, 0.2, 0),
+		Vector3.new(width, FLOOR, depth),
+		base * CFrame.new(0, FLOOR / 2, 0),
 		DARK_WOOD_COLOR,
 		Enum.Material.WoodPlanks
 	)
 	local counter = makePart(
 		model,
 		"Counter",
-		Vector3.new(width - 2, COUNTER_TOP - 0.3, 1.6),
-		base * CFrame.new(0, (COUNTER_TOP - 0.3) / 2, front + 0.8),
+		Vector3.new(width - 2, COUNTER_TOP - 0.3 - FLOOR, 1.6),
+		base * CFrame.new(0, (COUNTER_TOP - 0.3 + FLOOR) / 2, front + 0.8),
 		WOOD_COLOR,
 		Enum.Material.WoodPlanks
 	)
@@ -113,8 +141,8 @@ return function(instance: Instance): Types.Cleanup
 		makePart(
 			model,
 			"Side",
-			Vector3.new(1, WALL_HEIGHT, depth),
-			base * CFrame.new(side * (width / 2 - 0.5), WALL_HEIGHT / 2, 0),
+			Vector3.new(1, WALL_HEIGHT - FLOOR, depth),
+			base * CFrame.new(side * (width / 2 - 0.5), (WALL_HEIGHT + FLOOR) / 2, 0),
 			DARK_WOOD_COLOR,
 			Enum.Material.Wood
 		)
@@ -122,8 +150,8 @@ return function(instance: Instance): Types.Cleanup
 	makePart(
 		model,
 		"Back",
-		Vector3.new(width - 2, WALL_HEIGHT, 0.6),
-		base * CFrame.new(0, WALL_HEIGHT / 2, depth / 2 - 0.3),
+		Vector3.new(width - 2, WALL_HEIGHT - FLOOR, 0.6),
+		base * CFrame.new(0, (WALL_HEIGHT + FLOOR) / 2, depth / 2 - 0.3),
 		WOOD_COLOR,
 		Enum.Material.WoodPlanks
 	)
@@ -135,14 +163,15 @@ return function(instance: Instance): Types.Cleanup
 		DARK_WOOD_COLOR,
 		Enum.Material.Wood
 	)
-	local stripe = (width + 1) / AWNING_STRIPES
+	-- A little narrower than the roof, so its ends aren't flush with the roof's.
+	local stripe = (width + 0.9) / AWNING_STRIPES
 	for index = 1, AWNING_STRIPES do
 		makePart(
 			model,
 			"Awning",
 			Vector3.new(stripe, 0.25, 2.6),
 			base
-				* CFrame.new(-(width + 1) / 2 + (index - 0.5) * stripe, WALL_HEIGHT - 0.2, front - 1)
+				* CFrame.new(-(width + 0.9) / 2 + (index - 0.5) * stripe, WALL_HEIGHT - 0.2, front - 1)
 				* CFrame.Angles(-AWNING_TILT, 0, 0),
 			AWNING_COLORS[(index - 1) % #AWNING_COLORS + 1],
 			Enum.Material.Fabric
@@ -165,10 +194,16 @@ return function(instance: Instance): Types.Cleanup
 		DARK_WOOD_COLOR,
 		Enum.Material.Wood
 	)
+	-- PixelsPerStud only applies in that sizing mode; the default stretches a fixed 800x600 canvas over the face.
 	local signGui = Instance.new("SurfaceGui")
 	signGui.Face = Enum.NormalId.Front
+	signGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	signGui.PixelsPerStud = 40
 	signGui.Parent = sign
+	local signPadding = Instance.new("UIPadding")
+	signPadding.PaddingTop = UDim.new(0.12, 0)
+	signPadding.PaddingBottom = UDim.new(0.08, 0)
+	signPadding.Parent = signGui
 	local signText = Instance.new("TextLabel")
 	signText.BackgroundTransparency = 1
 	signText.Size = UDim2.fromScale(1, 1)
@@ -207,6 +242,15 @@ return function(instance: Instance): Types.Cleanup
 	shutter.CanQuery = false
 	shutter.CanTouch = false
 	model.Parent = marker
+	local keeper =
+		Shopkeeper.new(model, base * CFrame.new(KEEPER_X, COUNTER_TOP, front + KEEPER_Z), COUNTER_TOP - FLOOR)
+	local reacted = ShopMenu.onEvent(function(at, event)
+		if at == marker then
+			keeper.react(REACTIONS[event])
+		end
+	end)
+	-- Seconds of shopkeeper animation not yet posed.
+	local pending = 0
 
 	-- 0 = shut, 1 = rolled up.
 	local function setOpenness(openness: number)
@@ -253,10 +297,23 @@ return function(instance: Instance): Types.Cleanup
 		ShopMenu.open(marker)
 	end)
 
-	local heartbeat = RunService.Heartbeat:Connect(function()
+	local heartbeat = RunService.Heartbeat:Connect(function(dt)
 		local usable = isOpenPhase() and player:GetAttribute(MatchRules.ATTR.InMatch) == true and not ShopMenu.isOpen()
 		if prompt.Enabled ~= usable then
 			prompt.Enabled = usable
+		end
+
+		local camera = workspace.CurrentCamera
+		local center = keeper.center()
+		pending += dt
+		if not inView(camera, center, KEEPER_RADIUS) then
+			pending = 0
+		elseif
+			pending >= Config.ENEMY_FAR_ANIM_INTERVAL
+			or (center - camera.CFrame.Position).Magnitude < Config.ENEMY_FAR_ANIM_DISTANCE
+		then
+			keeper.step(pending, isOpenPhase() and openness >= KEEPER_UP)
+			pending = 0
 		end
 
 		if not moving then
@@ -284,6 +341,7 @@ return function(instance: Instance): Types.Cleanup
 	return function()
 		phaseChanged:Disconnect()
 		triggered:Disconnect()
+		reacted()
 		heartbeat:Disconnect()
 		prompt:Destroy()
 		model:Destroy()
