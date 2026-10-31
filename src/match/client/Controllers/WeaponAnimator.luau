@@ -3,7 +3,8 @@
 -- Melee: the right arm rests low, slams overhead on each attack and both arms pound for the special.
 -- Ranged: the arm kicks up on each shot and the left arm throws for the grenade special.
 -- Attack moments come from WeaponRules.ATTR.AttackAt/SpecialAt; the user's own attacks start at once via
--- `attacked`. Poses are keyframes of joint angles in degrees, eased between.
+-- `attacked`. Poses are keyframes of joint angles in degrees, eased between. Each swing, pound and throw
+-- lands at its weapon's `windup`, when the server applies the hit.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -20,37 +21,54 @@ local MELEE_REST: Pose = { right = Vector3.new(15, 0, 10), elbow = 20, lean = 0 
 local MELEE_RAISED: Pose = { right = Vector3.new(165, 0, 5), elbow = 40, lean = -10 }
 local MELEE_SLAM: Pose = { right = Vector3.new(35, 0, 0), elbow = 0, lean = 25 }
 
-local SWING: { Key } = {
-	{ at = 0, pose = MELEE_REST },
-	{ at = 0.05, pose = MELEE_RAISED },
-	{ at = 0.11, pose = MELEE_SLAM },
-	{ at = 0.4, pose = MELEE_REST },
-}
+local POUND_REST: Pose = { right = MELEE_REST.right, elbow = 20, left = Vector3.zero, lean = 0 }
+local POUND_RAISED: Pose = { right = Vector3.new(175, 0, 0), elbow = 10, left = Vector3.new(175, 0, 0), lean = -15 }
+local POUND_SLAM: Pose = { right = Vector3.new(40, 0, 0), elbow = 0, left = Vector3.new(40, 0, 0), lean = 30 }
 
--- When the pound lands, in seconds after it starts. WeaponController shows the blast then.
-local POUND_LANDS = 0.16
-local POUND: { Key } = {
-	{ at = 0, pose = { right = MELEE_REST.right, elbow = 20, left = Vector3.new(0, 0, 0), lean = 0 } },
-	{ at = 0.09, pose = { right = Vector3.new(175, 0, 0), elbow = 10, left = Vector3.new(175, 0, 0), lean = -15 } },
-	{ at = POUND_LANDS, pose = { right = Vector3.new(40, 0, 0), elbow = 0, left = Vector3.new(40, 0, 0), lean = 30 } },
-	{ at = 0.4, pose = { right = Vector3.new(40, 0, 0), elbow = 0, left = Vector3.new(40, 0, 0), lean = 30 } },
-	{ at = 0.75, pose = { right = MELEE_REST.right, elbow = 20, left = Vector3.new(0, 0, 0), lean = 0 } },
-}
+local THROW_REST: Pose = { left = Vector3.zero, lean = 0 }
+local THROW_BACK: Pose = { left = Vector3.new(160, 0, -25), lean = -10 }
+local THROW_RELEASE: Pose = { left = Vector3.new(70, 0, 0), lean = 12 }
 
-local THROW: { Key } = {
-	{ at = 0, pose = { left = Vector3.new(0, 0, 0), lean = 0 } },
-	{ at = 0.06, pose = { left = Vector3.new(160, 0, -25), lean = -10 } },
-	{ at = 0.14, pose = { left = Vector3.new(70, 0, 0), lean = 12 } },
-	{ at = 0.45, pose = { left = Vector3.new(0, 0, 0), lean = 0 } },
-}
+-- Seconds each motion takes to settle back after it lands.
+local SWING_RECOVER = 0.45
+local POUND_HOLD = 0.25
+local POUND_RECOVER = 0.4
+local THROW_RECOVER = 0.3
+
+-- Raises over most of the windup, then comes down fast to land at `windup`.
+local function swing(windup: number): { Key }
+	return {
+		{ at = 0, pose = MELEE_REST },
+		{ at = windup * 0.6, pose = MELEE_RAISED },
+		{ at = windup, pose = MELEE_SLAM },
+		{ at = windup + SWING_RECOVER, pose = MELEE_REST },
+	}
+end
+
+local function pound(windup: number): { Key }
+	return {
+		{ at = 0, pose = POUND_REST },
+		{ at = windup * 0.6, pose = POUND_RAISED },
+		{ at = windup, pose = POUND_SLAM },
+		{ at = windup + POUND_HOLD, pose = POUND_SLAM },
+		{ at = windup + POUND_HOLD + POUND_RECOVER, pose = POUND_REST },
+	}
+end
+
+local function throw(windup: number): { Key }
+	return {
+		{ at = 0, pose = THROW_REST },
+		{ at = windup * 0.5, pose = THROW_BACK },
+		{ at = windup, pose = THROW_RELEASE },
+		{ at = windup + THROW_RECOVER, pose = THROW_REST },
+	}
+end
 
 -- Ranged recoil: the arm kicks up this many degrees and settles over RECOIL_TIME seconds.
 local RECOIL_ANGLE = 10
 local RECOIL_TIME = 0.12
 
 local WeaponAnimator = {}
-
-WeaponAnimator.POUND_LANDS = POUND_LANDS
 
 local localAttackAt = -math.huge
 
@@ -127,9 +145,11 @@ local function animate(player: Player, now: number)
 
 	local pose: Pose?
 	if stats.kind == "Melee" then
-		pose = sample(POUND, sinceSpecial) or sample(SWING, sinceAttack) or MELEE_REST
+		pose = sample(pound(stats.special.windup), sinceSpecial)
+			or sample(swing(stats.windup), sinceAttack)
+			or MELEE_REST
 	else
-		pose = sample(THROW, sinceSpecial)
+		pose = sample(throw(stats.special.windup), sinceSpecial)
 	end
 
 	local right = motor(character, "RightUpperArm", "RightShoulder")

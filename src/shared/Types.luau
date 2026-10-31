@@ -68,6 +68,8 @@ export type WeaponSpecial = {
 	lift: number,
 	-- Camera shake for the user, in degrees.
 	shake: number,
+	-- Seconds from use to effect (the throw or slam animation); 0 = at once.
+	windup: number,
 }
 
 -- `order` sorts the picker. `cooldown` = seconds between attacks; `automatic` repeats while the button is held.
@@ -88,6 +90,8 @@ export type WeaponStats = {
 	color: Color3,
 	-- Camera kick per attack for the attacker, in degrees.
 	recoil: number,
+	-- Seconds from attack to hit (the swing animation); 0 = at once.
+	windup: number,
 	special: WeaponSpecial,
 }
 

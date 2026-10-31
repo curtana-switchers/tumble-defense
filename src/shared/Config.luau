@@ -90,6 +90,7 @@ Config.WEAPONS = {
 		automatic = true,
 		color = Color3.fromRGB(255, 140, 40),
 		recoil = 0.5,
+		windup = 0,
 		special = {
 			displayName = "Foam Burst",
 			kind = "Grenade",
@@ -101,6 +102,7 @@ Config.WEAPONS = {
 			knockback = 50,
 			lift = 35,
 			shake = 1.5,
+			windup = 0.12,
 		},
 	},
 	BonkHammer = {
@@ -114,9 +116,10 @@ Config.WEAPONS = {
 		arc = 120,
 		knockback = 35,
 		lift = 30,
-		automatic = false,
+		automatic = true,
 		color = Color3.fromRGB(230, 70, 90),
 		recoil = 1.5,
+		windup = 0.25,
 		special = {
 			displayName = "Ground Pound",
 			kind = "Pound",
@@ -128,6 +131,7 @@ Config.WEAPONS = {
 			knockback = 30,
 			lift = 70,
 			shake = 4,
+			windup = 0.3,
 		},
 	},
 } :: { [string]: Types.WeaponStats }

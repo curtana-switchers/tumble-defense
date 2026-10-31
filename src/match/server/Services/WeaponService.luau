@@ -60,7 +60,8 @@ local function buildTool(stats: Types.WeaponStats): Tool
 	if stats.kind == "Melee" then
 		handle.Size = Vector3.new(0.4, 0.4, 3.2)
 		head = makePart("Head", Vector3.new(1.6, 1.6, 2.4), stats.color, tool)
-		head.CFrame = handle.CFrame * CFrame.new(0, 0, 1.6) * CFrame.Angles(0, math.pi / 2, 0)
+		-- Long way across the handle, in the swing plane, so a face leads the slam.
+		head.CFrame = handle.CFrame * CFrame.new(0, 0, 1.6) * CFrame.Angles(math.pi / 2, 0, 0)
 		-- Held at the bottom of the handle, which points 60 degrees forward of the arm (down-forward with the
 		-- arm hanging), so WeaponAnimator's swing ends head-down in front.
 		tool.Grip = CFrame.new(0, 0, -1) * CFrame.fromOrientation(math.rad(-60), math.rad(180), 0)
@@ -187,14 +188,27 @@ local function attack(player: Player, aim: Vector3)
 	holder.nextAttackAt = math.max(holder.nextAttackAt, time) + stats.cooldown
 	player:SetAttribute(WeaponRules.ATTR.AttackAt, time)
 
-	local origin = WeaponRules.aimOrigin(root.Position)
-	local seenAt = time - math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
-	for _, body in findHits(stats, player.Character, origin, aim, seenAt) do
-		local defeated = EnemyService.damage(body.instance, stats.damage, stats.element)
-		if not defeated and (stats.knockback > 0 or stats.lift > 0) then
-			local velocity = WeaponRules.knockVelocity(origin, body.position, aim, stats.knockback, stats.lift)
-			EnemyService.knock(body.instance, velocity)
+	-- After the windup (the swing), from where the player is then.
+	local function strike()
+		local _, liveRoot = PlayerService.getAlive(player)
+		local character = player.Character
+		if not liveRoot or not character then
+			return
 		end
+		local origin = WeaponRules.aimOrigin(liveRoot.Position)
+		local seenAt = now() - math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
+		for _, body in findHits(stats, character, origin, aim, seenAt) do
+			local defeated = EnemyService.damage(body.instance, stats.damage, stats.element)
+			if not defeated and (stats.knockback > 0 or stats.lift > 0) then
+				local velocity = WeaponRules.knockVelocity(origin, body.position, aim, stats.knockback, stats.lift)
+				EnemyService.knock(body.instance, velocity)
+			end
+		end
+	end
+	if stats.windup > 0 then
+		task.delay(stats.windup, strike)
+	else
+		strike()
 	end
 end
 
@@ -261,12 +275,16 @@ local function useSpecial(player: Player, aim: Vector3)
 	if special.kind == "Grenade" then
 		local seenAt = time - math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
 		target = grenadeTarget(special, player.Character, origin, aim, seenAt)
-		task.delay(WeaponRules.flightTime(origin, target, special.speed), function()
+		task.delay(special.windup + WeaponRules.flightTime(origin, target, special.speed), function()
 			blast(special, stats.element, target, aim, now())
 		end)
 	else
 		target = root.Position
-		blast(special, stats.element, target, aim, time)
+		task.delay(special.windup, function()
+			if PlayerService.getAlive(player) then
+				blast(special, stats.element, target, aim, now())
+			end
+		end)
 	end
 	player:SetAttribute(WeaponRules.ATTR.SpecialTarget, target)
 	player:SetAttribute(WeaponRules.ATTR.SpecialAt, time)

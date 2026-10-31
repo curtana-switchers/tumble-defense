@@ -133,8 +133,8 @@ local function showSpecial(player: Player)
 	local special = stats.special
 	local shake = if player == Players.LocalPlayer then special.shake else 0
 	if special.kind ~= "Grenade" then
-		-- Shown when the pound animation lands; the server already applied it.
-		task.delay(WeaponAnimator.POUND_LANDS, function()
+		-- Shown when the pound lands, with the server's blast.
+		task.delay(special.windup, function()
 			blastFlash(special, target, stats.color)
 			CameraController.kick(shake)
 		end)
@@ -144,13 +144,18 @@ local function showSpecial(player: Player)
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local from = if root and root:IsA("BasePart") then WeaponRules.aimOrigin(root.Position) else target
 	from = if character then muzzle(character, (target - from).Unit) or from else from
-	CameraController.kick(shake * 0.3)
 	local flight = WeaponRules.flightTime(from, target, special.speed)
 	local ball = makeEffect(Vector3.one * 1.5, CFrame.new(from), stats.color, Enum.PartType.Ball)
-	ball.Transparency = 0
+	local thrown = false
 	local connection
 	connection = RunService.RenderStepped:Connect(function()
-		local alpha = (workspace:GetServerTimeNow() - at) / flight
+		-- Hidden until the throw releases it at the end of the windup.
+		local alpha = (workspace:GetServerTimeNow() - at - special.windup) / flight
+		ball.Transparency = if alpha < 0 then 1 else 0
+		if alpha >= 0 and not thrown then
+			thrown = true
+			CameraController.kick(shake * 0.3)
+		end
 		if alpha >= 1 then
 			connection:Disconnect()
 			ball:Destroy()
@@ -307,9 +312,9 @@ function WeaponController.start()
 		requestAttack:FireServer(aim)
 		local origin = WeaponRules.aimOrigin(root.Position)
 		local flat = Vector3.new(aim.X, 0, aim.Z)
-		CameraController.kick(stats.recoil)
 		WeaponAnimator.attacked()
 		if stats.kind == "Ranged" then
+			CameraController.kick(stats.recoil)
 			local start = muzzle(character, aim) or origin + aim * 1.5
 			local length = math.min((target - start).Magnitude, stats.range)
 			aim = (target - start).Unit
@@ -321,14 +326,18 @@ function WeaponController.start()
 				Enum.PartType.Block
 			)
 		else
-			-- A flat disc where the swing lands, one range across.
-			local center = Vector3.new(origin.X, root.Position.Y - 2.5, origin.Z) + flat.Unit * stats.range / 2
-			flash(
-				Vector3.new(0.2, stats.range, stats.range),
-				CFrame.new(center) * CFrame.Angles(0, 0, math.pi / 2),
-				stats.color,
-				Enum.PartType.Cylinder
-			)
+			-- When the swing lands: a kick and a flat disc where it hits, one range across.
+			task.delay(stats.windup, function()
+				CameraController.kick(stats.recoil)
+				local at = root.Position
+				local center = Vector3.new(at.X, at.Y - 2.5, at.Z) + flat.Unit * stats.range / 2
+				flash(
+					Vector3.new(0.2, stats.range, stats.range),
+					CFrame.new(center) * CFrame.Angles(0, 0, math.pi / 2),
+					stats.color,
+					Enum.PartType.Cylinder
+				)
+			end)
 		end
 	end
 
