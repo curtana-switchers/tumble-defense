@@ -58,6 +58,8 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 | `TumblePit` | marker volume | Enemies inside it are defeated |
 | `PlayerSpawn` | marker | Where players appear in the arena |
 | `GridSurface` | part | Placeable grid. Defenses mount on its +Y face; X and Z sizes are multiples of `Config.GRID_CELL_SIZE`. Floor/wall/ceiling = UpVector points up/sideways/down |
+| `NoBuild` | marker volume | Grid cells whose middle lies inside it can't be built on (BuildRules.block) |
+| `ShopStall` | marker volume | A shop stall, built by the client inside it with its front (-Z) toward players; also tag it `NoBuild` |
 | `QueuePad` | lobby part | Match queue pad; `Mode` attribute (`"Survival"`) |
 | `LoadoutStall` | lobby part | Opens the loadout menu (E prompt, client-made) |
 

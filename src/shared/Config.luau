@@ -17,6 +17,8 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestSellDefense = { perSecond = 4, burst = 6 },
 	RequestUpgradeDefense = { perSecond = 4, burst = 6 },
 	RequestSurrender = { perSecond = 2, burst = 4 },
+	RequestBuyOffer = { perSecond = 3, burst = 5 },
+	RequestRerollShop = { perSecond = 2, burst = 3 },
 } :: { [string]: Types.RateLimit }
 
 -- Maps. Every GridSurface's X and Z size must be a multiple of the cell size.
@@ -131,12 +133,14 @@ Config.BUILD_RANGE = 60
 
 -- Defenses (Types.DefenseStats, DefenseRules). Footprints are `size` x `size` cells; `reach` = how far their
 -- effect reaches sideways from the footprint's middle, in studs. `upgrades` = tiers I-III (UpgradeRules): each
--- one's cost and the stats it changes. `starter` = in the starter pool (LoadoutRules), else shop-only.
+-- one's cost and the stats it changes. `starter` = in the starter pool (LoadoutRules), else shop-only. `price` =
+-- coins to buy it in the shop (ShopRules), apart from `cost` to place it.
 Config.DEFENSES = {
 	SpringPad = {
 		displayName = "Spring Pad",
 		order = 1,
 		starter = true,
+		price = 120,
 		surface = "Floor",
 		kind = "Trap",
 		element = "Heavy",
@@ -164,6 +168,7 @@ Config.DEFENSES = {
 		displayName = "Sprinkler",
 		order = 2,
 		starter = true,
+		price = 150,
 		surface = "Floor",
 		kind = "Tower",
 		element = "Water",
@@ -195,6 +200,7 @@ Config.DEFENSES = {
 		displayName = "Wall Puncher",
 		order = 3,
 		starter = true,
+		price = 130,
 		surface = "Wall",
 		kind = "Trap",
 		element = "Heavy",
@@ -222,6 +228,7 @@ Config.DEFENSES = {
 		displayName = "Zapper Coil",
 		order = 4,
 		starter = false,
+		price = 250,
 		surface = "Wall",
 		kind = "Tower",
 		element = "Shock",
@@ -252,6 +259,7 @@ Config.DEFENSES = {
 		displayName = "Bonker",
 		order = 5,
 		starter = true,
+		price = 160,
 		surface = "Ceiling",
 		kind = "Trap",
 		element = "Heavy",
@@ -280,6 +288,7 @@ Config.DEFENSES = {
 		displayName = "Magma Dropper",
 		order = 6,
 		starter = false,
+		price = 250,
 		surface = "Ceiling",
 		kind = "Trap",
 		element = "Fire",
@@ -351,12 +360,13 @@ Config.MOVE_SNAP_TIME = 0.75
 -- Seconds from a player going down to their respawn.
 Config.PLAYER_RESPAWN_TIME = 5
 
--- Weapons. Each has a basic attack and a special (Types.WeaponSpecial). `starter` as for defenses.
+-- Weapons. Each has a basic attack and a special (Types.WeaponSpecial). `starter` and `price` as for defenses.
 Config.WEAPONS = {
 	FoamBlaster = {
 		displayName = "Foam Blaster",
 		order = 1,
 		starter = true,
+		price = 200,
 		kind = "Ranged",
 		element = "Physical",
 		damage = 10,
@@ -387,6 +397,7 @@ Config.WEAPONS = {
 		displayName = "Bonk Hammer",
 		order = 2,
 		starter = true,
+		price = 200,
 		kind = "Melee",
 		element = "Heavy",
 		damage = 45,
@@ -418,15 +429,22 @@ Config.DEFAULT_WEAPON = "FoamBlaster"
 
 -- Loadouts (LoadoutRules): a weapon and LOADOUT_SLOTS trap slots, the first STARTER_TRAPS of them free picks from
 -- the starter pool. DEFAULT_TRAPS fill them when no picks came from the lobby; a test match (no party) gets
--- TEST_TRAPS so every defense can be tried.
+-- TEST_TRAPS, which leaves slots free so the shop can fill them.
 Config.LOADOUT_SLOTS = 6
 Config.STARTER_TRAPS = 3
 Config.DEFAULT_TRAPS = table.freeze({ "SpringPad", "WallPuncher", "Bonker" })
-Config.TEST_TRAPS = table.freeze({ "SpringPad", "Sprinkler", "WallPuncher", "ZapperCoil", "Bonker", "MagmaDropper" })
+Config.TEST_TRAPS = table.freeze({ "SpringPad", "WallPuncher", "Bonker", "Sprinkler" })
 -- Coins for each weapon or starter trap swap in the loadout menu (B) once wave 1 has started.
 Config.LOADOUT_SWAP_COST = 75
 -- How far (studs) a lobby player may walk from a loadout stall before its menu closes.
 Config.LOADOUT_STALL_RANGE = 14
+
+-- The shop (ShopRules): a stall on the map, open in the build phase. Each build phase every player gets
+-- SHOP_OFFERS random items they don't have and one reroll for SHOP_REROLL_COST coins. Buying needs the player's
+-- trusted position within SHOP_RANGE studs of the stall marker's middle (the menu closes past it too).
+Config.SHOP_OFFERS = 3
+Config.SHOP_REROLL_COST = 50
+Config.SHOP_RANGE = 14
 
 -- Sound effects (Sounds.play). Our own, made by scripts/gen_sounds.py into assets/sounds/ and uploaded;
 -- "" = silent. Frequent sounds sit quieter.
@@ -459,6 +477,10 @@ Config.SOUNDS = {
 	-- Placeholders: phase banners.
 	WaveStart = { id = "73669412232106", volume = 0.6, pitch = 0.8 },
 	WaveCleared = { id = "98953938446299", volume = 0.6, pitch = 1.2 },
+	-- Placeholders: the shop stall's shutter and buying.
+	ShutterLift = { id = "117629454577820", volume = 0.5, pitch = 0.6 },
+	ShutterClang = { id = "70986592231160", volume = 0.9, pitch = 0.7 },
+	ShopBuy = { id = "117629454577820", volume = 0.7, pitch = 1.2 },
 } :: { [string]: Types.SoundEffect }
 
 -- Damage number colors.

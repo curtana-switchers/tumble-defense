@@ -111,6 +111,24 @@ function MapService.getPits(map: Instance): { Types.Pit }
 	return pits
 end
 
+-- Every NoBuild marker's box: grid cells inside one can't be built on (BuildRules.block).
+function MapService.getNoBuild(map: Instance): { Types.Box }
+	local boxes = {}
+	for _, marker in MapService.getTagged(map, "NoBuild") do
+		table.insert(boxes, { cframe = marker.CFrame, size = marker.Size })
+	end
+	return boxes
+end
+
+-- The middle of every ShopStall marker.
+function MapService.getShops(map: Instance): { Vector3 }
+	local shops = {}
+	for _, marker in MapService.getTagged(map, "ShopStall") do
+		table.insert(shops, marker.Position)
+	end
+	return shops
+end
+
 -- Lists everything wrong with an arena's markers. Empty means valid.
 function MapService.validate(map: Instance): { string }
 	local problems = {}

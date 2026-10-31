@@ -1,7 +1,8 @@
 --!strict
 -- Third-person camera over the right shoulder. The living character always faces where the camera looks.
 -- In the build and combat phases the mouse locks to the crosshair at screen center, unless left Ctrl has freed it
--- (a toggle; Alt opens the Windows menu and beeps) or a menu is open (`setMenuOpen`, BuildController's B menu).
+-- (a toggle; Alt opens the Windows menu and beeps) or a menu is open (`setMenuOpen`: BuildController's B menu,
+-- ShopMenu).
 -- Holding right mouse with a ranged weapon aims: the camera pulls in and the mouse locks even then.
 -- Roblox's camera still does orbit, zoom and wall pop-in; this shifts its result each frame, plus any kick
 -- (recoil and shake) that `kick` adds.
@@ -32,6 +33,8 @@ local aiming = false
 local locked = false
 local freed = false
 local menuOpen = false
+-- Names of the open menus; the cursor is free while any is open.
+local openMenus: { [string]: true } = {}
 -- True while alive in the build or combat phase, when the cursor locks unless freed.
 local lockable = false
 -- Current kick in degrees: up and sideways.
@@ -58,9 +61,14 @@ function CameraController.cursorHint(): string?
 	return if freed then "[Ctrl] Lock cursor" else "[Ctrl] Free cursor"
 end
 
--- Frees the cursor while `open` is true, for clicking a menu.
-function CameraController.setMenuOpen(open: boolean)
-	menuOpen = open
+-- Frees the cursor while menu `name` is open, for clicking it.
+function CameraController.setMenuOpen(name: string, open: boolean)
+	if open then
+		openMenus[name] = true
+	else
+		openMenus[name] = nil
+	end
+	menuOpen = next(openMenus) ~= nil
 end
 
 -- Kicks the camera up by about `degrees` (with a random sideways part); it settles back on its own.

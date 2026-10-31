@@ -241,16 +241,27 @@ function DefenseService.clear()
 	folder:ClearAllChildren()
 end
 
--- Uses `arenaGrids` for placement over a floor at `floorY` (EnemyRules.groundY). `canBuild(player)` says whether
--- that player may build right now (build phase, in the match). Call once.
-function DefenseService.start(arenaGrids: { Types.Grid }, floorY: number, canBuild: (player: Player) -> boolean)
+-- Uses `arenaGrids` for placement, except cells inside the `noBuild` boxes, over a floor at `floorY`
+-- (EnemyRules.groundY). `canBuild(player)` says whether that player may build right now (build phase, in the
+-- match). Call once.
+function DefenseService.start(
+	arenaGrids: { Types.Grid },
+	noBuild: { Types.Box },
+	floorY: number,
+	canBuild: (player: Player) -> boolean
+)
 	grids = arenaGrids
 	groundY = floorY
+	BuildRules.block(grids, noBuild)
 	local state = Instance.new("Folder")
 	state.Name = BuildRules.FOLDER
 	for index, grid in grids do
 		state:SetAttribute(BuildRules.gridAttr(index), grid.cframe)
 		state:SetAttribute(BuildRules.gridSizeAttr(index), grid.size)
+	end
+	for index, box in noBuild do
+		state:SetAttribute(BuildRules.noBuildAttr(index), box.cframe)
+		state:SetAttribute(BuildRules.noBuildSizeAttr(index), box.size)
 	end
 	state.Parent = ReplicatedStorage
 	folder.Parent = workspace

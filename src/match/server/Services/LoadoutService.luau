@@ -3,7 +3,7 @@
 -- attributes (LoadoutRules.slotAttr) for the build menu. Only traps in a player's slots can be placed
 -- (DefenseService.place); defenses already placed stay put when a slot changes. In the build phase the loadout
 -- menu (B) swaps the weapon (RequestEquipWeapon) or a starter trap (RequestSetStarterTrap) for
--- LoadoutRules.swapCost coins: free until wave 1 starts.
+-- LoadoutRules.swapCost coins: free until wave 1 starts. The shop (ShopService) fills or replaces slots (`setTrap`).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -49,6 +49,22 @@ end
 function LoadoutService.hasTrap(player: Player, id: Types.DefenseId): boolean
 	local own = slots[player]
 	return own ~= nil and LoadoutRules.slotOf(own, id) ~= nil
+end
+
+-- A copy of `player`'s slots (slot index -> defense id), or nil when they have no loadout.
+function LoadoutService.slotsOf(player: Player): { [number]: Types.DefenseId }?
+	local own = slots[player]
+	return own and table.clone(own)
+end
+
+-- Puts `id` in `player`'s slot `index`, replacing what was there. The caller checks it is allowed.
+function LoadoutService.setTrap(player: Player, index: number, id: Types.DefenseId)
+	local own = slots[player]
+	if own then
+		local new = table.clone(own)
+		new[index] = id
+		setSlots(player, new)
+	end
 end
 
 -- `canSwap` says whether a player may change their loadout right now; `getWave` is the match's wave number

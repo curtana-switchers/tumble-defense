@@ -172,7 +172,11 @@ export type Floor = { cframe: CFrame, size: Vector3 }
 export type GridSurface = "Floor" | "Wall" | "Ceiling"
 
 -- Any GridSurface: its CFrame, size and kind. Defenses snap to Config.GRID_CELL_SIZE cells on its +Y face.
-export type Grid = { cframe: CFrame, size: Vector3, surface: GridSurface }
+-- `blocked` = cells nothing may be placed on ("x_z" keys, BuildRules.block), from NoBuild markers.
+export type Grid = { cframe: CFrame, size: Vector3, surface: GridSurface, blocked: { [string]: true }? }
+
+-- A box volume in the world, such as a NoBuild marker.
+export type Box = { cframe: CFrame, size: Vector3 }
 
 -- A key of Config.DEFENSES ("SpringPad"). Plain string, like WeaponId.
 export type DefenseId = string
@@ -212,6 +216,8 @@ export type DefenseStats = {
 	displayName: string,
 	order: number,
 	starter: boolean,
+	-- Coins to buy it in the shop (ShopRules).
+	price: number,
 	surface: GridSurface,
 	kind: DefenseKind,
 	element: Element,
@@ -304,6 +310,8 @@ export type WeaponStats = {
 	displayName: string,
 	order: number,
 	starter: boolean,
+	-- Coins to buy it in the shop (ShopRules).
+	price: number,
 	kind: WeaponKind,
 	element: Element,
 	damage: number,

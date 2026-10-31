@@ -1,8 +1,8 @@
 --!strict
 -- Pure build-phase rules: placement grids, footprints and snapping, what may be placed where, kill shares and
 -- sell refunds. Testable through MCP.
--- DefenseService sets ReplicatedStorage[FOLDER]'s attributes gridAttr(i)/gridSizeAttr(i) once per GridSurface,
--- and puts each placed defense in Workspace[DEFENSES_FOLDER] as a Model with the defense ATTR below.
+-- DefenseService sets ReplicatedStorage[FOLDER]'s attributes gridAttr(i)/gridSizeAttr(i) once per GridSurface and
+-- noBuildAttr(i)/noBuildSizeAttr(i) once per NoBuild marker (cells inside one are blocked, `block`), and puts each placed defense in Workspace[DEFENSES_FOLDER] as a Model with the defense ATTR below.
 -- EconomyService sets each player's ATTR.Coins.
 local Config = require(script.Parent.Config)
 local EnemyRules = require(script.Parent.EnemyRules)
@@ -65,6 +65,14 @@ end
 
 function BuildRules.gridSizeAttr(index: number): string
 	return `GridSize{index}`
+end
+
+function BuildRules.noBuildAttr(index: number): string
+	return `NoBuild{index}`
+end
+
+function BuildRules.noBuildSizeAttr(index: number): string
+	return `NoBuildSize{index}`
 end
 
 -- Floor, wall or ceiling, from which way the +Y face points.
@@ -131,6 +139,30 @@ function BuildRules.cellKeys(gridIndex: number, x: number, z: number, size: numb
 	return keys
 end
 
+-- Blocks every grid cell whose middle (on the face) lies inside one of `boxes` (Types.Grid.blocked).
+function BuildRules.block(grids: { Types.Grid }, boxes: { Types.Box })
+	for _, grid in grids do
+		local columns, rows = BuildRules.cellCount(grid)
+		for x = 0, columns - 1 do
+			for z = 0, rows - 1 do
+				local point = BuildRules.footprintCFrame(grid, x, z, 1, 0).Position
+				for _, box in boxes do
+					local offset = box.cframe:PointToObjectSpace(point)
+					if
+						math.abs(offset.X) <= box.size.X / 2
+						and math.abs(offset.Y) <= box.size.Y / 2
+						and math.abs(offset.Z) <= box.size.Z / 2
+					then
+						grid.blocked = grid.blocked or {}
+						(grid.blocked :: { [string]: true })[`{x}_{z}`] = true
+						break
+					end
+				end
+			end
+		end
+	end
+end
+
 -- Where a defense sits: the middle of its footprint on the grid face, turned `rotation` quarter turns about
 -- the face's normal. +Y points away from the surface.
 function BuildRules.footprintCFrame(grid: Types.Grid, x: number, z: number, size: number, rotation: number): CFrame
@@ -158,7 +190,7 @@ function BuildRules.bodyOf(
 end
 
 -- Why `defense` can't go at (x, z) on grid `gridIndex`, or nil when it can. `occupied` holds cellKeys of
--- placed defenses; `from` = the builder's position (nil skips the range check).
+-- placed defenses (the grid's blocked cells count too); `from` = the builder's position (nil skips the range check).
 function BuildRules.canPlace(
 	grids: { Types.Grid },
 	occupied: { [string]: unknown },
@@ -179,6 +211,15 @@ function BuildRules.canPlace(
 	for _, key in BuildRules.cellKeys(gridIndex, x, z, defense.size) do
 		if occupied[key] ~= nil then
 			return "Blocked"
+		end
+	end
+	if grid.blocked then
+		for dx = 0, defense.size - 1 do
+			for dz = 0, defense.size - 1 do
+				if grid.blocked[`{x + dx}_{z + dz}`] then
+					return "Blocked"
+				end
+			end
 		end
 	end
 	if from then

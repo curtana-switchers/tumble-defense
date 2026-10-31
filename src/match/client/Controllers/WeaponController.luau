@@ -2,11 +2,12 @@
 -- Attack input and local feedback for the equipped weapon, plus the HP bar, respawn countdown and the
 -- cursor key hint (CameraController.cursorHint), all hidden once the match ends.
 -- Left mouse attacks (held for automatic weapons, not while placing a defense) where the character faces,
--- pitched toward the crosshair; E uses the special the same way. The client only sends the aim direction (RequestAttack, RequestSpecial);
+-- pitched toward the crosshair; E uses the special the same way (unless a prompt on E shows, like the shop's). The client only sends the aim direction (RequestAttack, RequestSpecial);
 -- WeaponService finds the hits. Tracers (from the barrel), swing flashes and camera recoil are this client's
 -- own guess at the result.
 -- Specials are shown for every player from the server's WeaponRules.ATTR.SpecialAt/SpecialTarget.
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
@@ -263,6 +264,17 @@ function WeaponController.start()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
+	-- Shown prompts on the special key (the shop stall's): the key is theirs while one shows.
+	local keyPrompts: { [ProximityPrompt]: true } = {}
+	ProximityPromptService.PromptShown:Connect(function(prompt)
+		if prompt.KeyboardKeyCode == SPECIAL_KEY then
+			keyPrompts[prompt] = true
+		end
+	end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt)
+		keyPrompts[prompt] = nil
+	end)
+
 	local held = false
 	local pressed = false
 	local specialPressed = false
@@ -277,7 +289,7 @@ function WeaponController.start()
 			and not BuildController.isPlacing()
 		then
 			held, pressed = true, true
-		elseif input.KeyCode == SPECIAL_KEY and not processed then
+		elseif input.KeyCode == SPECIAL_KEY and not processed and next(keyPrompts) == nil then
 			specialPressed = true
 		end
 	end)

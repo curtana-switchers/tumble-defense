@@ -27,6 +27,11 @@ Remotes.NAMES = table.freeze({
 	"RequestUpgradeDefense",
 	-- (yes) Build or combat phase: vote in the running surrender vote, or start one with yes = true.
 	"RequestSurrender",
+	-- (offer, slot) Build phase, at a shop stall: buy shop offer `offer` (ShopRules.buyProblem). A trap goes into
+	-- slot `slot`, which must be empty unless every slot is full; a weapon replaces the player's.
+	"RequestBuyOffer",
+	-- () Build phase, at a shop stall: new offers for ShopRules.rerollCost coins.
+	"RequestRerollShop",
 } :: { string })
 
 -- Waits for a remote the server created.

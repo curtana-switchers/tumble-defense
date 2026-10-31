@@ -4,7 +4,8 @@
 -- falling or a passed surrender vote (MatchRules.surrenderOutcome) loses. Either way the end screen shows, then everyone goes back to the lobby.
 -- The match starts when the first party member arrives; others join as they arrive, and until then (or
 -- Config.PARTY_JOIN_TIMEOUT) they count toward ready-up and surrender votes. Characters and HP are
--- PlayerService's, loadouts LoadoutService's (swapped only in the build phase). Wallets are EconomyService's (kills
+-- PlayerService's, loadouts LoadoutService's (swapped only in the build phase), shops ShopService's (restocked
+-- each build phase). Wallets are EconomyService's (kills
 -- pay everyone a share) and defenses DefenseService's (placed and sold only in the build phase; they fight
 -- on their own).
 -- State reaches clients as attributes (MatchRules.ATTR); intents arrive through RemoteService.
@@ -22,6 +23,7 @@ local MapService = require(script.Parent.MapService)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
+local ShopService = require(script.Parent.ShopService)
 local SurfaceService = require(script.Parent.SurfaceService)
 local SurvivalWaves = require(script.Parent.Parent.SurvivalWaves)
 local Teleport = require(ServerScriptService.Common.Teleport)
@@ -101,6 +103,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		PlayerService.healAll()
 		for _, player in match.players do
 			player:SetAttribute(ATTR.Ready, false)
+			ShopService.restock(player)
 		end
 	elseif phase == "Combat" then
 		match.spawns = WaveRules.schedule(match.waves[match.wave])
@@ -205,9 +208,13 @@ local function addPlayer(player: Player)
 		WeaponRules.pick(own.weapons, player.UserId),
 		LoadoutRules.startingTraps(own, player.UserId)
 	)
+	ShopService.add(player)
 	if match.phase == "Idle" then
 		setPhase("Build", 0)
 	else
+		if match.phase == "Build" then
+			ShopService.restock(player)
+		end
 		player:SetAttribute(ATTR.Ready, false)
 		refreshCounts()
 		refreshVote()
@@ -223,6 +230,7 @@ local function removePlayer(player: Player)
 	player:SetAttribute(ATTR.SurrenderVote, nil)
 	PlayerService.remove(player)
 	EconomyService.remove(player)
+	ShopService.remove(player)
 	LoadoutService.remove(player)
 	if #match.players == 0 then
 		MatchService.endMatch()
@@ -323,6 +331,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	LoadoutService.start(canBuild, function()
 		return match.wave
 	end)
+	ShopService.start(canBuild, MapService.getShops(match.arena))
 	local routes, pickRoute = MapService.getRoutes(match.arena)
 	EnemyService.start(routes, pickRoute, MapService.getPits(match.arena), min, max, onReachedCore)
 	EnemyService.onDefeated(function(kind, armored)
@@ -332,7 +341,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		EconomyService.payShared(coins, match.players)
 	end)
 	SurfaceService.start(MapService.getFloors(match.arena))
-	DefenseService.start(MapService.getGrids(match.arena), routes[1][1].Y, canBuild)
+	DefenseService.start(MapService.getGrids(match.arena), MapService.getNoBuild(match.arena), routes[1][1].Y, canBuild)
 	state.Parent = ReplicatedStorage
 
 	RemoteService.listen("RequestSetReady", { Validate.boolean() }, function(player, ready)

@@ -2,7 +2,7 @@
 -- In the build phase, the build menu and placement (the coin counter is MatchHud's). Aiming always uses the
 -- crosshair at screen center. B opens the loadout menu (LoadoutMenu: weapon and starter traps, LoadoutRules.swapCost)
 -- and frees the cursor (CameraController.setMenuOpen) so it, the build menu and the card can be clicked; B again,
--- its Close button, picking a defense or leaving the build phase closes it.
+-- its Close button, picking a defense, leaving the build phase or another menu closing it (ShopMenu) closes it.
 -- The menu lists the loadout's trap slots (LoadoutRules.slotAttr). Pick a defense (button or number key) and a
 -- see-through preview snaps to the grid under the crosshair: green
 -- where it fits, yellow where its reach misses every enemy lane (still placeable), red with the reason where
@@ -113,6 +113,7 @@ local function makeButton(parent: Instance, y: number, height: number): TextButt
 	return button
 end
 
+-- The grids DefenseService published, with their NoBuild cells blocked.
 local function readGrids(state: Instance): { Types.Grid }
 	local grids = {}
 	while true do
@@ -120,10 +121,22 @@ local function readGrids(state: Instance): { Types.Grid }
 		local cframe = state:GetAttribute(BuildRules.gridAttr(index))
 		local size = state:GetAttribute(BuildRules.gridSizeAttr(index))
 		if typeof(cframe) ~= "CFrame" or typeof(size) ~= "Vector3" then
-			return grids
+			break
 		end
 		table.insert(grids, BuildRules.newGrid(cframe, size))
 	end
+	local boxes: { Types.Box } = {}
+	while true do
+		local index = #boxes + 1
+		local cframe = state:GetAttribute(BuildRules.noBuildAttr(index))
+		local size = state:GetAttribute(BuildRules.noBuildSizeAttr(index))
+		if typeof(cframe) ~= "CFrame" or typeof(size) ~= "Vector3" then
+			break
+		end
+		table.insert(boxes, { cframe = cframe, size = size })
+	end
+	BuildRules.block(grids, boxes)
+	return grids
 end
 
 function BuildController.start()
@@ -177,7 +190,7 @@ function BuildController.start()
 	local menuOpen = false
 	local function setMenu(open: boolean)
 		menuOpen = open
-		CameraController.setMenuOpen(open)
+		CameraController.setMenuOpen("Loadout", open)
 		LoadoutMenu.setOpen(open)
 	end
 	LoadoutMenu.start({
@@ -465,6 +478,9 @@ function BuildController.start()
 			if menuOpen then
 				setMenu(false)
 			end
+		end
+		if menuOpen and not LoadoutMenu.isOpen() then
+			setMenu(false)
 		end
 
 		local camera = workspace.CurrentCamera
