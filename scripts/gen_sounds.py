@@ -205,6 +205,106 @@ def core_hit(rng):
     return clip(mix((tones, 0.35), (thump, 1.0)), 1.4)
 
 
+def spring_boing(rng):
+    # Spring Pad: twangy wobbling boing that rises then sags.
+    n = length(0.55)
+    out, phase = [], 0.0
+    for i in range(n):
+        t = i / RATE
+        f = 180 + 260 * (1 - math.exp(-t * 30)) - 90 * t + 40 * math.sin(2 * math.pi * 14 * t) * math.exp(-t * 4)
+        phase += 2 * math.pi * f / RATE
+        out.append(math.sin(phase) + 0.3 * math.sin(2 * phase))
+    thump = mul(sweep(length(0.08), 160, 60, 2), env(length(0.08), 0.001, 3))
+    return mix((mul(out, env(n, 0.003, 1.8)), 0.8), (thump, 0.7))
+
+
+def glove_punch(rng):
+    # Wall Puncher: quick whoosh into a padded smack.
+    whoosh_n = length(0.09)
+    whoosh = mul(bandpass(noise(whoosh_n, rng), ramp(whoosh_n, 600, 2200), 2.5), swell(whoosh_n, 0.8))
+    n = length(0.22)
+    smack = mul(lowpass(noise(n, rng), ramp(n, 2500, 400, 0.5)), env(n, 0.001, 4))
+    body = mul(sweep(n, 200, 80, 2), env(n, 0.001, 4))
+    return clip(mix((whoosh, 0.5), (at(smack, 0.08), 1.2), (at(body, 0.08), 0.9)), 1.6)
+
+
+def bonker_thunk(rng):
+    # Bonker: big wooden mallet knock, hollow and low, with a short rattle.
+    n = length(0.5)
+    wood = mul(mix((sweep(n, 260, 180, 3), 1.0), (sweep(n, 610, 420, 3), 0.4), (sweep(n, 990, 700, 3), 0.15)), env(n, 0.001, 4))
+    thud = mul(sweep(n, 90, 40, 2), env(n, 0.001, 3))
+    rattle = mul(bandpass(noise(n, rng), 1800, 3.0), env(n, 0.001, 8))
+    return clip(mix((wood, 0.8), (thud, 1.0), (rattle, 0.3)), 1.5)
+
+
+def sprinkler_splash(rng):
+    # Sprinkler: hiss of spray, then a scatter of droplet plinks.
+    n = length(0.5)
+    spray = mul(bandpass(noise(n, rng), ramp(n, 4000, 2500), 1.2), swell(n, 0.25))
+    parts = [(spray, 0.6)]
+    for _ in range(10):
+        start = rng.uniform(0.15, 0.4)
+        m = length(0.03)
+        f = rng.uniform(1200, 2600)
+        drop = mul(sweep(m, f, f * 0.6, 1), env(m, 0.001, 3))
+        parts.append((at(drop, start), rng.uniform(0.2, 0.4)))
+    return mix(*parts)
+
+
+def zap_crackle(rng):
+    # Zapper Coil: buzzing electric snap with crackles.
+    n = length(0.3)
+    buzz = mul(lowpass(sweep(n, 120, 90, 1, "square"), 3000), env(n, 0.001, 2))
+    crackle = []
+    for i in range(n):
+        crackle.append(rng.uniform(-1, 1) if rng.random() < 0.08 else 0.0)
+    crackle = mul(highpass(crackle, 1500), env(n, 0.001, 1.5))
+    snap = mul(highpass(noise(length(0.015), rng), 3000), env(length(0.015), 0.0005, 2))
+    return clip(mix((buzz, 0.5), (crackle, 1.2), (snap, 0.8)), 1.5)
+
+
+def magma_glob(rng):
+    # Magma Dropper: thick glob drop then a sizzle.
+    n = length(0.15)
+    glob = mul(sweep(n, 240, 70, 1.5), env(n, 0.002, 2.5))
+    m = length(0.6)
+    sizzle = mul(highpass(noise(m, rng), 3500), env(m, 0.02, 1.4))
+    bubble = []
+    for _ in range(6):
+        k = length(0.04)
+        f = rng.uniform(150, 350)
+        bubble.append((at(mul(sweep(k, f, f * 1.5, 1), env(k, 0.002, 2)), rng.uniform(0.1, 0.4)), 0.3))
+    return mix((glob, 1.0), (at(sizzle, 0.08), 0.35), *bubble)
+
+
+def place_defense(rng):
+    # Build: solid toy-block clunk with a little click on top.
+    n = length(0.18)
+    clunk = mul(mix((sweep(n, 330, 260, 2), 1.0), (sweep(n, 660, 520, 2), 0.3)), env(n, 0.001, 4))
+    click = mul(highpass(noise(length(0.01), rng), 2500), env(length(0.01), 0.0005, 2))
+    return mix((clunk, 0.9), (click, 0.5))
+
+
+def sell_defense(rng):
+    # Sell: two bright coin dings.
+    parts = []
+    for start, f in ((0.0, 1320), (0.07, 1760)):
+        n = length(0.3)
+        ding = mul(mix((sweep(n, f, f, 1), 1.0), (sweep(n, f * 2.7, f * 2.7, 1), 0.25)), env(n, 0.001, 3))
+        parts.append((at(ding, start), 0.6))
+    return mix(*parts)
+
+
+def place_denied(rng):
+    # Can't place: soft low double buzz.
+    parts = []
+    for start in (0.0, 0.11):
+        n = length(0.08)
+        buzz = mul(lowpass(sweep(n, 150, 140, 1, "square"), 900), env(n, 0.005, 1.5))
+        parts.append((at(buzz, start), 0.6))
+    return mix(*parts)
+
+
 SOUNDS = {
     "BlasterShot": blaster_shot,
     "HammerSwing": hammer_swing,
@@ -214,6 +314,15 @@ SOUNDS = {
     "EnemyHit": enemy_hit,
     "EnemyPop": enemy_pop,
     "CoreHit": core_hit,
+    "SpringBoing": spring_boing,
+    "GlovePunch": glove_punch,
+    "BonkerThunk": bonker_thunk,
+    "SprinklerSplash": sprinkler_splash,
+    "ZapCrackle": zap_crackle,
+    "MagmaGlob": magma_glob,
+    "PlaceDefense": place_defense,
+    "SellDefense": sell_defense,
+    "PlaceDenied": place_denied,
 }
 
 if __name__ == "__main__":

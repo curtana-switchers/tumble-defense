@@ -5,7 +5,8 @@
 -- not; the cells enemies walk over are tinted meanwhile, and the defense's zone (DefenseRules.zone) shows in the
 -- same color. A wall trap whose zone stays above the enemies counts as missing too. Left mouse places (RequestPlaceDefense), R turns it, Q or the
 -- same key again puts it away. With nothing picked, pointing at a defense you may sell highlights it and X
--- sells it (RequestSellDefense); its zone shows meanwhile. The server checks everything again (BuildRules.canPlace).
+-- sells it (RequestSellDefense); its zone shows meanwhile. Sounds: a clunk when one of this player's defenses
+-- appears, coins on selling, a buzz on clicking where it won't fit. The server checks everything again (BuildRules.canPlace).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -19,6 +20,7 @@ local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Sounds = require(script.Parent.Parent.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local ATTR = BuildRules.ATTR
@@ -215,8 +217,19 @@ function BuildController.start()
 			rotation = (rotation + 1) % 4
 		elseif input.KeyCode == SELL_KEY and hovered then
 			sellDefense:FireServer(hovered)
-		elseif input.UserInputType == Enum.UserInputType.MouseButton1 and selected and target and target.fits then
-			placeDefense:FireServer(selected, target.grid, target.x, target.z, rotation)
+			Sounds.play("SellDefense")
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 and selected and target then
+			if target.fits then
+				placeDefense:FireServer(selected, target.grid, target.x, target.z, rotation)
+			else
+				Sounds.play("PlaceDenied")
+			end
+		end
+	end)
+
+	defenses.ChildAdded:Connect(function(defense)
+		if defense:GetAttribute(ATTR.Owner) == player.UserId and defense:IsA("Model") and defense.PrimaryPart then
+			Sounds.play("PlaceDefense", defense.PrimaryPart.Position)
 		end
 	end)
 

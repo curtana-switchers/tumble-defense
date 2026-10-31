@@ -103,7 +103,7 @@ Config.DEFENSES = {
 		knockback = 30,
 		lift = 70,
 		push = "Facing",
-		sound = "FoamBurst",
+		sound = "SpringBoing",
 		shot = "Striker",
 	},
 	Sprinkler = {
@@ -125,7 +125,7 @@ Config.DEFENSES = {
 		lift = 0,
 		push = "None",
 		target = "First",
-		sound = "BlasterShot",
+		sound = "SprinklerSplash",
 		shot = "Lob",
 		splash = 3,
 		leaves = "Puddle",
@@ -149,7 +149,7 @@ Config.DEFENSES = {
 		knockback = 60,
 		lift = 20,
 		push = "Outward",
-		sound = "HammerSlam",
+		sound = "GlovePunch",
 		shot = "Striker",
 	},
 	ZapperCoil = {
@@ -171,7 +171,7 @@ Config.DEFENSES = {
 		lift = 0,
 		push = "None",
 		target = "Strongest",
-		sound = "BlasterShot",
+		sound = "ZapCrackle",
 		shot = "Bolt",
 		chain = 8,
 		chainNeeds = "Wet",
@@ -195,7 +195,7 @@ Config.DEFENSES = {
 		lift = 8,
 		push = "Radial",
 		status = "Dazed",
-		sound = "GroundPound",
+		sound = "BonkerThunk",
 		shot = "Striker",
 	},
 	MagmaDropper = {
@@ -216,7 +216,7 @@ Config.DEFENSES = {
 		knockback = 0,
 		lift = 0,
 		push = "None",
-		sound = "HammerSwing",
+		sound = "MagmaGlob",
 		shot = "Drop",
 		leaves = "Lava",
 		leavesRadius = 4,
@@ -306,7 +306,7 @@ Config.WEAPONS = {
 Config.DEFAULT_WEAPON = "FoamBlaster"
 
 -- Sound effects (Sounds.play). Our own, made by scripts/gen_sounds.py into assets/sounds/ and uploaded;
--- "" = silent. Frequent sounds sit quieter.
+-- "" = silent. Frequent sounds sit quieter. Defense sounds borrow a weapon sound's id until theirs are imported.
 Config.SOUNDS = {
 	BlasterShot = { id = "136608060616332", volume = 0.4, pitch = 1 },
 	HammerSwing = { id = "115856850294499", volume = 0.5, pitch = 1 },
@@ -316,6 +316,15 @@ Config.SOUNDS = {
 	EnemyHit = { id = "85807721571832", volume = 0.4, pitch = 1 },
 	EnemyPop = { id = "109194899593753", volume = 0.6, pitch = 1 },
 	CoreHit = { id = "100963425303025", volume = 0.8, pitch = 1 },
+	SpringBoing = { id = "132689871790288", volume = 0.7, pitch = 1 },
+	GlovePunch = { id = "70986592231160", volume = 0.7, pitch = 1 },
+	BonkerThunk = { id = "73669412232106", volume = 0.8, pitch = 1 },
+	SprinklerSplash = { id = "136608060616332", volume = 0.4, pitch = 1 },
+	ZapCrackle = { id = "136608060616332", volume = 0.5, pitch = 1 },
+	MagmaGlob = { id = "115856850294499", volume = 0.6, pitch = 1 },
+	PlaceDefense = { id = "", volume = 0.6, pitch = 1 },
+	SellDefense = { id = "", volume = 0.6, pitch = 1 },
+	PlaceDenied = { id = "", volume = 0.5, pitch = 1 },
 } :: { [string]: Types.SoundEffect }
 
 -- Damage number colors.
