@@ -511,7 +511,7 @@ Config.STATUS_COMBOS = {
 	},
 	{ displayName = "Flash Freeze", status = "Wet", element = "Ice", damage = 0, apply = "Frozen" },
 	{ displayName = "Blazing", status = "Oiled", element = "Fire", damage = 0, apply = "Blazing", spread = 8 },
-	-- Also knocks off one armor piece (Armored, 0.1.15).
+	-- Also knocks off one armor piece (Armored, 0.1.16).
 	{ displayName = "Shatter", status = "Frozen", element = "Heavy", damage = 80 },
 	{ displayName = "Thaw Burst", status = "Frozen", element = "Fire", damage = 50, apply = "Wet" },
 	{ displayName = "Crumble", status = "Petrified", element = "Heavy", damage = 100 },

@@ -3,7 +3,7 @@
 An original trap-and-tower defense game. It takes inspiration from the action-trap genre (Orcs Must Die), co-op defense (Dungeon Defenders) and upgrade tiers (Bloons TD), but uses its own characters, maps and names. It is kid-friendly: no gore and no scary themes, and defeated enemies poof into confetti and coins.
 
 ## Pitch
-Build silly traps and towers, grab a weapon, and knock waves of clumsy critters away from your Core. The fun is in combos: a Sprinkler soaks enemies, a Zapper electrocutes the whole wet group, and a Spring Pad launches whoever survives into a pit.
+Build silly traps and towers, grab a weapon, and knock waves of clumsy goblins, orcs and ogres away from your Core. The fun is in combos: a Sprinkler soaks enemies, a Zapper electrocutes the whole wet group, and a Spring Pad launches whoever survives into a pit.
 
 ## Core loop
 1. **Build phase** (no timer until someone readies up; then a short countdown, skipped when everyone is ready): place, upgrade and sell defenses on the grid, and swap weapons.
@@ -129,15 +129,15 @@ A new surface replaces the old one on a cell unless they combo. Every element hi
 
 | Size | Enemy | HP | Speed | Knockback | Core damage | Other |
 |---|---|---|---|---|---|---|
-| Small | Zipper | low | fast | flies far | 1 | |
-| Medium | Bumbler | medium | normal | normal | 2 | |
-| Large | Brute | high | slow | barely moves | 5 | Needs more stacks to Freeze or Petrify; attacks defenses within reach |
+| Small | Goblin | low | fast | flies far | 1 | |
+| Medium | Orc | medium | normal | normal | 2 | |
+| Large | Ogre | high | slow | barely moves | 5 | Needs more stacks to Freeze or Petrify; attacks defenses within reach |
 
 **Armored** (a modifier any size can have):
 - The enemy has pieces (a helmet, a shield, a chestplate), each with its own HP. Damage goes to the armor first.
 - Heavy hits do double damage to armor.
 - Pieces that break off tumble away (client-side effect).
-- While armored, the enemy only takes status effects from Shock (it conducts through the metal).
+- While armored, the enemy only takes status effects from Shock (it conducts through the metal) and Ice (it frosts over the metal), so Frozen + Heavy (Shatter) can knock off a piece.
 
 **Enchanted** (a modifier any size can have): the enemy glows and has one aura. Auras are defined in Config, and this is the main way to add difficulty later.
 
@@ -168,10 +168,10 @@ A new surface replaces the old one on a cell unless they combo. Every element hi
 | Ember Bow | ranged | Fire | Hold to charge for long range; a full charge goes through enemies and applies Burning | Ember Rain: arrows rain over an area and apply Burning |
 
 ## Look and feel
-- Bright, chunky, toy-like low-poly in a standard Roblox style. Saturated colors, bouncy animations, confetti hits.
+- Bright, chunky, cartoony low-poly in a standard Roblox style, kid-friendly classic fantasy. Saturated colors, bouncy animations, confetti hits.
 - Third-person camera with an over-the-shoulder aim mode for ranged weapons.
 - Playful mood: wobbly enemies, springy traps, cheerful music.
-- Theme: a toy-workshop fortress defended against mischievous critters. One map to start: the Toy Workshop.
+- Theme: a cartoony fantasy keep run by gnome-style tinkerers (which is why the defenses are gadgets), defended against goblins, orcs and ogres. Each size has its own silhouette. One map to start: Tinker's Keep.
 
 ## Vertical slice (M1)
 Survival on one map, solo or co-op. It has every system but only part of the content:
