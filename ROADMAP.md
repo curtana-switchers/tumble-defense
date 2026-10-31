@@ -46,7 +46,7 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 - [x] 0.1.14.3 ZapCrackle sound id
 - [x] 0.1.14.4 Playtest fixes: coins panel clear of the player list, zone previews inset (no z-fighting), no flicker on hovering a defense, 2s stun immunity (Steady) after a stun
 - [x] 0.1.14.5 Juggle: chained hits from different defenses mid-knock add damage and shared coins, "Juggle xN!" pop-up, traps re-arm early for juggled enemies, Spring Pad lift 70 → 50
-- [ ] 🎮 Checkpoint: build defenses and try combos
+- [x] 🎮 Checkpoint: build defenses and try combos
 - [ ] 0.1.15.0 Armored modifier: armor pieces, Heavy bonus, Shock-only statuses, client-side debris
 - [ ] 0.1.16.0 Enchanted modifier: aura framework, Swift and Jamming, Brutes and Jammers attack defenses, defense destruction
 - [ ] 0.1.17.0 Upgrades: 3 tiers per defense, upgrade/sell UI, refunds
