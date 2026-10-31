@@ -59,6 +59,10 @@ local function refreshCounts()
 	end
 	state:SetAttribute(ATTR.ReadyCount, ready)
 	state:SetAttribute(ATTR.PlayerCount, #match.players)
+	if match.phase == "Build" then
+		match.phaseEndsAt = MatchRules.buildEndsAt(match.phaseEndsAt, ready, now(), Config.BUILD_READY_COUNTDOWN)
+		state:SetAttribute(ATTR.PhaseEndsAt, match.phaseEndsAt)
+	end
 end
 
 local function setPhase(phase: Types.MatchPhase, duration: number)
@@ -122,7 +126,7 @@ local function addPlayer(player: Player)
 	PlayerService.add(player)
 	WeaponService.add(player, WeaponRules.pick(match.setup.weapons, player.UserId))
 	if match.phase == "Idle" then
-		setPhase("Build", Config.BUILD_PHASE_DURATION)
+		setPhase("Build", 0)
 	else
 		player:SetAttribute(ATTR.Ready, false)
 		refreshCounts()
@@ -159,7 +163,8 @@ local function step()
 	local time = now()
 	if match.phase == "Build" then
 		local ready = state:GetAttribute(ATTR.ReadyCount) :: number
-		if time >= match.phaseEndsAt or MatchRules.allReady(ready, #match.players) then
+		local countedDown = match.phaseEndsAt > 0 and time >= match.phaseEndsAt
+		if countedDown or MatchRules.allReady(ready, #match.players) then
 			setPhase("Combat", 0)
 		end
 	elseif match.phase == "Combat" then
@@ -174,7 +179,7 @@ local function step()
 			if match.wave >= #match.waves then
 				MatchService.endMatch("Won")
 			else
-				setPhase("Build", Config.BUILD_PHASE_DURATION)
+				setPhase("Build", 0)
 			end
 		end
 	end

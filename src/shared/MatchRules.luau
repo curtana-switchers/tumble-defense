@@ -34,6 +34,15 @@ function MatchRules.allReady(readyCount: number, playerCount: number): boolean
 	return playerCount > 0 and readyCount >= playerCount
 end
 
+-- When the build phase ends (0 = no timer): no timer while nobody is ready, a `countdown` from the first
+-- ready-up, and the running timer kept while anyone stays ready.
+function MatchRules.buildEndsAt(endsAt: number, readyCount: number, now: number, countdown: number): number
+	if readyCount == 0 then
+		return 0
+	end
+	return if endsAt > 0 then endsAt else now + countdown
+end
+
 -- A nil party lets anyone in (a test match).
 function MatchRules.isInParty(party: { number }?, userId: number): boolean
 	return party == nil or table.find(party, userId) ~= nil

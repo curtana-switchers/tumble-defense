@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Parent.Effects)
+local Sounds = require(script.Parent.Parent.Sounds)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -95,6 +96,7 @@ end
 local function blastFlash(special: Types.WeaponSpecial, center: Vector3, color: Color3)
 	local across = special.radius * 2
 	Effects.burst(center, color, 40, special.radius * 4, 1.2)
+	Sounds.play(if special.kind == "Grenade" then "FoamBurst" else "GroundPound", center)
 	if special.kind == "Grenade" then
 		flash(Vector3.one * across, CFrame.new(center), color, Enum.PartType.Ball, BLAST_TIME, 0.3)
 	else
@@ -319,6 +321,7 @@ function WeaponController.start()
 			local length = math.min((target - start).Magnitude, stats.range)
 			aim = (target - start).Unit
 			Effects.burst(start, stats.color, 3, 10, 0.4)
+			Sounds.play("BlasterShot", start)
 			flash(
 				Vector3.new(0.25, 0.25, length),
 				CFrame.lookAt(start, start + aim) * CFrame.new(0, 0, -length / 2),
@@ -326,10 +329,12 @@ function WeaponController.start()
 				Enum.PartType.Block
 			)
 		else
-			-- When the swing lands: a kick and a flat disc where it hits, one range across.
+			-- When the swing lands: a kick, a thud and a flat disc where it hits, one range across.
+			Sounds.play("HammerSwing", root.Position)
 			task.delay(stats.windup, function()
 				CameraController.kick(stats.recoil)
 				local at = root.Position
+				Sounds.play("HammerSlam", at + flat.Unit * stats.range / 2)
 				local center = Vector3.new(at.X, at.Y - 2.5, at.Z) + flat.Unit * stats.range / 2
 				flash(
 					Vector3.new(0.2, stats.range, stats.range),

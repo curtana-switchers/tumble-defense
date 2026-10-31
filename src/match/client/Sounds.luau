@@ -1,0 +1,49 @@
+--!strict
+-- Plays the named sound effects from Config.SOUNDS, at a point in the world or (without one) flat in the
+-- ears. A sound with no id is silent, so placeholders can be filled in later.
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
+-- Each play varies its pitch by up to this share, so repeats don't sound identical.
+local PITCH_VARIANCE = 0.06
+local MAX_LENGTH = 4 -- seconds before a played sound is cleaned up
+
+local Sounds = {}
+
+local folder = Instance.new("Folder")
+folder.Name = "Sounds"
+folder.Parent = workspace
+
+function Sounds.play(name: string, position: Vector3?)
+	local entry = Config.SOUNDS[name]
+	if not entry or entry.id == "" then
+		return
+	end
+	local sound = Instance.new("Sound")
+	sound.SoundId = `rbxassetid://{entry.id}`
+	sound.Volume = entry.volume
+	sound.PlaybackSpeed = entry.pitch * (1 + (math.random() * 2 - 1) * PITCH_VARIANCE)
+	local holder: Instance = SoundService
+	if position then
+		local part = Instance.new("Part")
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Transparency = 1
+		part.Size = Vector3.one * 0.2
+		part.Position = position
+		part.Parent = folder
+		holder = part
+		Debris:AddItem(part, MAX_LENGTH)
+	else
+		Debris:AddItem(sound, MAX_LENGTH)
+	end
+	sound.Parent = holder
+	sound:Play()
+end
+
+return Sounds

@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local Sounds = require(script.Parent.Parent.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local ATTR = MatchRules.ATTR
@@ -36,6 +37,7 @@ return function(instance: Instance): Types.Cleanup
 		local hp = state:GetAttribute(ATTR.CoreHp)
 		if typeof(hp) == "number" and typeof(lastHp) == "number" and hp < lastHp then
 			hitAt = os.clock()
+			Sounds.play("CoreHit", core.Position)
 		end
 		lastHp = hp
 	end)

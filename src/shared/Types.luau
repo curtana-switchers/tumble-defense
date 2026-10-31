@@ -72,6 +72,9 @@ export type WeaponSpecial = {
 	windup: number,
 }
 
+-- A sound effect: Roblox audio asset id ("" = silent for now), volume and base pitch (PlaybackSpeed).
+export type SoundEffect = { id: string, volume: number, pitch: number }
+
 -- `order` sorts the picker. `cooldown` = seconds between attacks; `automatic` repeats while the button is held.
 -- Each hit launches the enemy away from the player at `knockback` studs per second, plus `lift` upward
 -- (both 0 = no knock).

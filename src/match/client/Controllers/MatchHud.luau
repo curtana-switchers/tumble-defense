@@ -81,7 +81,9 @@ function MatchHud.start()
 		phaseLabel.Text = `{if isBuild then "BUILD" else "COMBAT"} · Wave {wave}/{waveCount}`
 		local core = `Core {state:GetAttribute(ATTR.CoreHp) or 0}/{state:GetAttribute(ATTR.CoreMaxHp) or 0}`
 		if isBuild then
-			timerLabel.Text = MatchRules.formatTime(MatchRules.secondsLeft(endsAt, workspace:GetServerTimeNow()))
+			timerLabel.Text = if endsAt > 0
+				then MatchRules.formatTime(MatchRules.secondsLeft(endsAt, workspace:GetServerTimeNow()))
+				else "Ready up!"
 			infoLabel.Text =
 				`Ready {state:GetAttribute(ATTR.ReadyCount) or 0}/{state:GetAttribute(ATTR.PlayerCount) or 0} · {core}`
 		else

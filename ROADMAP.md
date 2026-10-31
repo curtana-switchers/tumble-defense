@@ -31,6 +31,8 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 - [x] 0.1.9.2 Juice: damage numbers, hit/blast particles, barrel tracers, recoil and shake, map z-fighting
 - [x] 0.1.9.3 Weapon animations (code-driven, seen by all players), character faces the camera with combat mouse lock, pit kills players
 - [x] 0.1.9.4 Weapon windups (hits land with the swing, pound and throw), slower hammer swing, hold to swing, upright hammer head
+- [x] 0.1.9.5 Pit closed on all sides, ready-up countdown for the build phase, placeholder sound effects
+- [ ] 0.1.9.6 Lane split: the path forks mid-way into two lanes that enemies take in turn, merging before the final stretch
 - [ ] 🎮 Checkpoint: fight waves with both weapons to a win or loss
 - [ ] 0.1.10.0 Status engine: data-driven elements, statuses, stacks, durations, status combos, status visuals
 - [ ] 0.1.11.0 Surfaces: floor-cell surfaces, ticking, fading, surface combos, efficient replication and visuals

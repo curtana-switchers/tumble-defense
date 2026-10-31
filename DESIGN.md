@@ -6,7 +6,7 @@ An original trap-and-tower defense game. It takes inspiration from the action-tr
 Build silly traps and towers, grab a weapon, and knock waves of clumsy critters away from your Core. The fun is in combos: a Sprinkler soaks enemies, a Zapper electrocutes the whole wet group, and a Spring Pad launches whoever survives into a pit.
 
 ## Core loop
-1. **Build phase** (timed, or skipped early when everyone is ready): place, upgrade and sell defenses on the grid, and swap weapons.
+1. **Build phase** (no timer until someone readies up; then a short countdown, skipped when everyone is ready): place, upgrade and sell defenses on the grid, and swap weapons.
 2. **Combat phase**: enemies spawn and walk a fixed path to the Core. Defenses and players fight them. Kills pay currency.
 3. The phase ends when the wave is cleared. Repeat with harder waves.
 4. When the match ends, every defense and weapon you used banks its XP for permanent leveling.

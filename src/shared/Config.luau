@@ -25,7 +25,8 @@ Config.SURVIVAL_MAX_PLAYERS = 6
 Config.QUEUE_COUNTDOWN = 10
 -- How far above the pad's top a player's root part still counts as on the pad.
 Config.QUEUE_PAD_HEIGHT = 8
-Config.BUILD_PHASE_DURATION = 45
+-- The build phase waits for a ready player, then counts down this long (or ends once everyone is ready).
+Config.BUILD_READY_COUNTDOWN = 10
 -- How long the end screen shows before players go back to the lobby.
 Config.END_SCREEN_DURATION = 10
 
@@ -136,6 +137,19 @@ Config.WEAPONS = {
 	},
 } :: { [string]: Types.WeaponStats }
 Config.DEFAULT_WEAPON = "FoamBlaster"
+
+-- Sound effects (Sounds.play). Placeholders from Roblox's licensed Pro Sound Effects library; "" = not
+-- picked yet. Replace in the M5 audio pass.
+Config.SOUNDS = {
+	BlasterShot = { id = "", volume = 0.4, pitch = 1 },
+	HammerSwing = { id = "9120972321", volume = 0.6, pitch = 1.1 },
+	HammerSlam = { id = "9113484868", volume = 0.7, pitch = 1 },
+	FoamBurst = { id = "9119668978", volume = 0.9, pitch = 0.6 },
+	GroundPound = { id = "9113484868", volume = 1, pitch = 0.6 },
+	EnemyHit = { id = "", volume = 0.4, pitch = 1 },
+	EnemyPop = { id = "9119668978", volume = 0.7, pitch = 1.2 },
+	CoreHit = { id = "", volume = 0.8, pitch = 1 },
+} :: { [string]: Types.SoundEffect }
 
 -- Damage number colors.
 Config.ELEMENT_COLORS = {

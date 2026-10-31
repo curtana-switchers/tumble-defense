@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Parent.Effects)
+local Sounds = require(script.Parent.Parent.Sounds)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -147,10 +148,12 @@ return function(instance: Instance): Types.Cleanup
 			if newHp <= 0 then
 				defeated = true
 				Effects.burst(center, stats.color, 24, 35, radius * 0.5)
+				Sounds.play("EnemyPop", center)
 				connection:Disconnect()
 				model:Destroy()
 				return
 			end
+			Sounds.play("EnemyHit", center)
 		end
 		hp = newHp
 		local hurt = math.clamp(1 - (os.clock() - hurtAt) / HURT_TIME, 0, 1)
