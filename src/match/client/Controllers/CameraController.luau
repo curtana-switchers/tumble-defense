@@ -3,7 +3,8 @@
 -- In the build and combat phases the mouse locks to the crosshair at screen center, unless left Ctrl has freed it
 -- (a toggle; Alt opens the Windows menu and beeps) or a menu is open (`setMenuOpen`: BuildController's B menu,
 -- ShopMenu).
--- Holding right mouse with a ranged weapon aims: the camera pulls in and the mouse locks even then.
+-- Holding right mouse with a ranged weapon aims: the camera pulls in and the mouse locks even then. On touch
+-- screens the Aim button (TouchControls, combat phase) toggles it instead; touch has no cursor to free.
 -- Roblox's camera still does orbit, zoom and wall pop-in; this shifts its result each frame, plus any kick
 -- (recoil and shake) that `kick` adds.
 local Players = game:GetService("Players")
@@ -13,7 +14,9 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local TouchControls = require(script.Parent.TouchControls)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Ui = require(ReplicatedStorage.Shared.Ui)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 -- Higher eases into and out of aim faster.
@@ -88,6 +91,12 @@ function CameraController.start()
 	player.CameraMinZoomDistance = Config.CAMERA_MIN_ZOOM
 	player.CameraMaxZoomDistance = Config.CAMERA_MAX_ZOOM
 	local blend = 0
+	local aimButton = TouchControls.add("Aim", "Second")
+	aimButton.Text = "AIM"
+	local touchAim = false
+	aimButton.Activated:Connect(function()
+		touchAim = not touchAim
+	end)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if input.KeyCode == FREE_KEY and not processed then
@@ -103,11 +112,12 @@ function CameraController.start()
 		local stats = weaponStats(player)
 		local alive = humanoid ~= nil and humanoid.Health > 0 and root ~= nil and root:IsA("BasePart")
 		local wasLocked = locked
-		aiming = alive
-			and stats ~= nil
-			and stats.kind == "Ranged"
-			and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
 		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
+		local canAim = alive and stats ~= nil and stats.kind == "Ranged"
+		aimButton.Visible = canAim and phase == "Combat"
+		touchAim = touchAim and aimButton.Visible and Ui.touchOnly()
+		Ui.highlight(aimButton, touchAim)
+		aiming = canAim and (touchAim or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2))
 		lockable = alive and (phase == "Build" or phase == "Combat")
 		locked = alive and (aiming or (lockable and not freed and not menuOpen))
 

@@ -4,7 +4,8 @@
 -- `scaled`: one UIScale for all, from the safe area's size against REFERENCE, so the same pixel layout fits a
 -- phone and a 1080p screen. Inside a panel, keep laying things out in pixels.
 -- Key hints ([F], [B] ...) only show with a keyboard (`key`, `hint`); `onLayout` runs a function now and
--- whenever that changes, so touch-only screens can keep their bottom corners free for touch controls.
+-- whenever that changes, so touch screens can keep their bottom corners free for touch controls. A device with
+-- both touch and a keyboard switches with the last input it got.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -62,7 +63,15 @@ local layoutListeners: { LayoutListener } = {}
 local scale = 1
 local probe: ScreenGui? = nil
 local measured = Vector2.zero
-local touchOnly = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+
+-- Touch without a keyboard, or touch that was the last input on a device with both.
+local function isTouchOnly(): boolean
+	if not UserInputService.TouchEnabled then
+		return false
+	end
+	return not UserInputService.KeyboardEnabled or UserInputService:GetLastInputType() == Enum.UserInputType.Touch
+end
+local touchOnly = isTouchOnly()
 
 local function rescale()
 	local size = if probe then probe.AbsoluteSize else Vector2.zero
@@ -93,7 +102,7 @@ local function watchSize()
 end
 
 local function relayout()
-	local now = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local now = isTouchOnly()
 	if now == touchOnly then
 		return
 	end
@@ -104,6 +113,7 @@ local function relayout()
 end
 UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(relayout)
 UserInputService:GetPropertyChangedSignal("KeyboardEnabled"):Connect(relayout)
+UserInputService.LastInputTypeChanged:Connect(relayout)
 
 local function addCorner(parent: Instance, radius: UDim)
 	local corner = Instance.new("UICorner")
@@ -128,7 +138,8 @@ local function addShade(parent: Instance, bottom: number)
 	gradient.Parent = parent
 end
 
--- True on touch screens without a keyboard: no key hints, bottom corners kept for touch controls.
+-- True on touch screens without a keyboard (or last touched): no key hints, bottom corners kept for touch
+-- controls.
 function Ui.touchOnly(): boolean
 	return touchOnly
 end

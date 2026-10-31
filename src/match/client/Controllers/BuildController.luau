@@ -13,6 +13,9 @@
 -- upgrades it (RequestUpgradeDefense), X or the card's button sells it (RequestSellDefense). The camera stays
 -- still while the menu is open, so the card keeps its defense while the cursor moves to it. Sounds: a clunk when one of this player's defenses appears, coins on
 -- selling, a buzz on clicking where it won't fit or upgrading what can't be. The server checks everything again (BuildRules.canPlace).
+-- On touch screens (TouchControls) a tap on the world aims instead of the crosshair until it's cleared: the
+-- preview moves to the tapped cell (Place, Turn and Cancel buttons), or a tapped defense gets its card (tapping
+-- off it goes back to the crosshair). A Loadout button stands in for B.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -29,6 +32,7 @@ local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(script.Parent.Parent.Sounds)
+local TouchControls = require(script.Parent.TouchControls)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
@@ -165,10 +169,20 @@ function BuildController.start()
 		end,
 	})
 
+	-- The ray of the last tap on the world (touch screens), aimed along instead of the crosshair while set.
+	local tapRay: Ray? = nil
+	TouchControls.onTap(function(position)
+		if gui.Enabled and state:GetAttribute(MatchRules.ATTR.Phase) == "Build" then
+			tapRay = workspace.CurrentCamera:ScreenPointToRay(position.X, position.Y)
+		end
+	end)
+
 	local function choose(id: Types.DefenseId?)
 		selected = if id == selected then nil else id
 		if selected then
 			setMenu(false)
+		else
+			tapRay = nil
 		end
 	end
 
@@ -289,6 +303,36 @@ function BuildController.start()
 	upgradeButton.Activated:Connect(upgrade)
 	sellButton.Activated:Connect(sell)
 
+	local function place()
+		if not selected or not target then
+			return
+		end
+		if target.fits then
+			placeDefense:FireServer(selected, target.grid, target.x, target.z, rotation)
+		else
+			Sounds.play("PlaceDenied")
+		end
+	end
+	local function turn()
+		rotation = (rotation + 1) % 4
+	end
+
+	local placeButton = TouchControls.add("Place", "Main")
+	placeButton.Text = "PLACE"
+	placeButton.Activated:Connect(place)
+	local turnButton = TouchControls.add("Turn", "Second")
+	turnButton.Text = "TURN"
+	turnButton.Activated:Connect(turn)
+	local cancelButton = TouchControls.add("Cancel", "UpperSecond")
+	cancelButton.Text = "CANCEL"
+	cancelButton.Activated:Connect(function()
+		choose(nil)
+	end)
+	local loadoutButton = TouchControls.add("Loadout", "Second")
+	loadoutButton.Activated:Connect(function()
+		setMenu(not menuOpen)
+	end)
+
 	-- Fills the card for `defense` with this player's `coins`.
 	local function showCard(defense: Model, coins: number)
 		local id = defense:GetAttribute(ATTR.Defense) :: string
@@ -329,19 +373,15 @@ function BuildController.start()
 		elseif input.KeyCode == MENU_KEY then
 			setMenu(not menuOpen)
 		elseif input.KeyCode == CANCEL_KEY then
-			selected = nil
+			choose(nil)
 		elseif input.KeyCode == ROTATE_KEY then
-			rotation = (rotation + 1) % 4
+			turn()
 		elseif input.KeyCode == SELL_KEY then
 			sell()
 		elseif input.KeyCode == UPGRADE_KEY then
 			upgrade()
-		elseif input.UserInputType == Enum.UserInputType.MouseButton1 and selected and target then
-			if target.fits then
-				placeDefense:FireServer(selected, target.grid, target.x, target.z, rotation)
-			else
-				Sounds.play("PlaceDenied")
-			end
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
+			place()
 		end
 	end)
 
@@ -398,7 +438,7 @@ function BuildController.start()
 			end
 			target = nil
 			showZone(false)
-			return `Aim at a {string.lower(stats.surface)}`
+			return `{if Ui.touchOnly() then "Tap" else "Aim at"} a {string.lower(stats.surface)}`
 		end
 
 		local occupied: { [string]: boolean } = {}
@@ -435,6 +475,9 @@ function BuildController.start()
 		if problem then
 			return string.format(PROBLEM_TEXT[problem], string.lower(stats.surface))
 		end
+		if Ui.touchOnly() then
+			return if reaches then "Tap a spot, then Place" else "Won't reach the path · place anyway"
+		end
 		return if reaches
 			then "Click to place · [R] turn · [Q] cancel"
 			else "Won't reach the path · click to place anyway"
@@ -449,6 +492,7 @@ function BuildController.start()
 		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
 		if not building or (selected and not LoadoutRules.slotOf(slots, selected)) then
 			selected = nil
+			tapRay = nil
 			if menuOpen then
 				setMenu(false)
 			end
@@ -457,8 +501,11 @@ function BuildController.start()
 			setMenu(false)
 		end
 
+		if tapRay and (not Ui.touchOnly() or (not selected and not sellableAt(tapRay))) then
+			tapRay = nil
+		end
 		local camera = workspace.CurrentCamera
-		local ray = camera:ViewportPointToRay(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
+		local ray = tapRay or camera:ViewportPointToRay(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 
@@ -493,6 +540,12 @@ function BuildController.start()
 			highlight.Parent = hovered
 		end
 		hintLabel.Text = Ui.hint(hint)
+		placeButton.Visible = building and selected ~= nil
+		turnButton.Visible = placeButton.Visible
+		cancelButton.Visible = placeButton.Visible
+		Ui.paint(placeButton, if target and target.fits then COLOR.Good else COLOR.Off, target ~= nil and target.fits)
+		loadoutButton.Visible = building and not selected
+		loadoutButton.Text = if menuOpen then "CLOSE" else "LOADOUT"
 
 		for index, button in buttons do
 			local id = slots[index]

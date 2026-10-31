@@ -1,0 +1,189 @@
+--!strict
+-- Round touch buttons in the bottom right corner, shown only on touch screens (Ui.touchOnly), laid out around
+-- Roblox's own jump button (movement stays Roblox's thumbstick and jump, the camera its drag):
+--   UpperSecond  .           UpperJump
+--   Second       Main  (jump)
+-- Each controller adds its own buttons to a slot (`add`) and shows, labels and handles them; buttons sharing a
+-- slot are never visible at once (Main: Attack or Place; Second: Loadout, Turn or Aim; UpperSecond: Ready or
+-- Cancel; UpperJump: Special). A pad (`addPad`) is a button that doesn't take the touch: holding it reports
+-- `held`, and the same finger still turns the camera. `onTap` reports taps on the world (not on buttons).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Ui = require(ReplicatedStorage.Shared.Ui)
+
+local COLOR = Ui.COLOR
+-- Sizes on a phone (Roblox's 70-pixel jump button) in screen pixels; up to MAX_GROW times that on bigger screens.
+local MAIN_SIZE = 80
+local SMALL_SIZE = 64
+local GAP = 8
+local JUMP_SIZE = 70
+local MAX_GROW = 1.25
+-- Where Roblox puts its jump button on a phone, from the bottom right, if it can't be found.
+local JUMP_FROM_CORNER = Vector2.new(95, 90)
+-- Keeps the buttons' bottoms this far inside the safe area.
+local BOTTOM_PAD = 4
+
+export type Slot = "Main" | "Second" | "UpperSecond" | "UpperJump"
+export type Pad = {
+	label: TextLabel,
+	-- A finger is on it.
+	held: boolean,
+	-- It was touched since the owner last cleared this.
+	pressed: boolean,
+}
+
+local TouchControls = {}
+
+local gui: ScreenGui? = nil
+local items: { { object: GuiObject, slot: Slot } } = {}
+local pads: { Pad } = {}
+local padTouches: { [InputObject]: Pad } = {}
+local tapListeners: { (Vector2) -> () } = {}
+
+local function inside(object: GuiObject, position: Vector2): boolean
+	local radius = object.AbsoluteSize.X / 2
+	return object.Visible and (position - object.AbsolutePosition - object.AbsoluteSize / 2).Magnitude <= radius
+end
+
+local function releasePads()
+	for _, pad in pads do
+		pad.held = false
+		Ui.highlight(pad.label, false)
+	end
+	table.clear(padTouches)
+end
+
+-- Places every item in its slot, next to the jump button (or where Roblox would put it).
+local function layout(screen: ScreenGui)
+	local origin, size = screen.AbsolutePosition, screen.AbsoluteSize
+	local touchGui = Players.LocalPlayer.PlayerGui:FindFirstChild("TouchGui")
+	local frame = touchGui and touchGui:FindFirstChild("TouchControlFrame")
+	local jump = frame and frame:FindFirstChild("JumpButton")
+	local jumpAt, jumpSize = size - JUMP_FROM_CORNER, JUMP_SIZE
+	if jump and jump:IsA("GuiObject") and jump.AbsoluteSize.X > 0 then
+		jumpAt, jumpSize = jump.AbsolutePosition - origin, jump.AbsoluteSize.X
+	end
+	local grow = math.clamp(jumpSize / JUMP_SIZE, 1, MAX_GROW)
+	local main, small, gap = MAIN_SIZE * grow, SMALL_SIZE * grow, GAP * grow
+	local bottom = math.min(jumpAt.Y + jumpSize, size.Y - BOTTOM_PAD)
+	local mainX = jumpAt.X - gap - main / 2
+	local secondX = mainX - main / 2 - gap - small / 2
+	local centers: { [Slot]: Vector2 } = {
+		Main = Vector2.new(mainX, bottom - main / 2),
+		Second = Vector2.new(secondX, bottom - small / 2),
+		UpperSecond = Vector2.new(secondX, bottom - small - gap - small / 2),
+		UpperJump = Vector2.new(jumpAt.X + jumpSize / 2, jumpAt.Y - gap - small / 2),
+	}
+	for _, item in items do
+		local across = if item.slot == "Main" then main else small
+		local center = centers[item.slot]
+		item.object.Position = UDim2.fromOffset(center.X, center.Y)
+		item.object.Size = UDim2.fromOffset(across, across)
+	end
+end
+
+local function screen(): ScreenGui
+	if gui then
+		return gui
+	end
+	local made = Ui.screen("TouchControls")
+	gui = made
+	Ui.onLayout(function(touch)
+		made.Enabled = touch
+		if not touch then
+			releasePads()
+		end
+	end)
+	RunService.RenderStepped:Connect(function()
+		if made.Enabled then
+			layout(made)
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.Touch or not made.Enabled then
+			return
+		end
+		local position = Vector2.new(input.Position.X, input.Position.Y)
+		for _, pad in pads do
+			if inside(pad.label, position) then
+				padTouches[input] = pad
+				pad.held, pad.pressed = true, true
+				Ui.highlight(pad.label, true)
+			end
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		local pad = padTouches[input]
+		if pad then
+			padTouches[input] = nil
+			pad.held = false
+			Ui.highlight(pad.label, false)
+		end
+	end)
+	UserInputService.TouchTap:Connect(function(positions, processed)
+		local position = positions[1]
+		if processed or not made.Enabled or not position then
+			return
+		end
+		local at = Vector2.new(position.X, position.Y)
+		for _, pad in pads do
+			if inside(pad.label, at) then
+				return
+			end
+		end
+		for _, listener in tapListeners do
+			task.spawn(listener, at)
+		end
+	end)
+	made.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	return made
+end
+
+local function round(object: GuiObject, slot: Slot)
+	object.AnchorPoint = Vector2.new(0.5, 0.5)
+	object.Visible = false
+	local corner = object:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = object
+	table.insert(items, { object = object, slot = slot })
+end
+
+-- A round button in `slot`, hidden until its owner shows it.
+function TouchControls.add(name: string, slot: Slot): TextButton
+	local button = Ui.button(screen(), name)
+	round(button, slot)
+	return button
+end
+
+-- A round pad in `slot` that reports a held finger without taking the touch from the camera.
+function TouchControls.addPad(name: string, slot: Slot): Pad
+	local label = Ui.label(screen(), name)
+	label.BackgroundColor3 = COLOR.WoodLight
+	label.BackgroundTransparency = 0
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = COLOR.BrassDark
+	stroke.Thickness = 2
+	stroke.Parent = label
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0.18, 0)
+	padding.PaddingRight = UDim.new(0.18, 0)
+	padding.PaddingTop = UDim.new(0.3, 0)
+	padding.PaddingBottom = UDim.new(0.3, 0)
+	padding.Parent = label
+	round(label, slot)
+	local pad: Pad = { label = label, held = false, pressed = false }
+	table.insert(pads, pad)
+	return pad
+end
+
+-- Calls `listener` with the screen position (as InputObject.Position) of each tap on the world.
+function TouchControls.onTap(listener: (Vector2) -> ())
+	screen()
+	table.insert(tapListeners, listener)
+end
+
+return TouchControls

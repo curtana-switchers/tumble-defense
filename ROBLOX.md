@@ -49,6 +49,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 ## UI
 - Build every screen with `Shared.Ui`: `Ui.screen` (safe area), `Ui.scaled` on each top-level panel, its panel/menu/button/bar factories and `Ui.COLOR`. Lay out in pixels inside a panel; anchor top-level panels to screen edges with `Ui.MARGIN`.
 - Key hints go through `Ui.key`/`Ui.hint` (hidden without a keyboard). On touch-only screens (`Ui.onLayout`) keep the bottom corners free for touch controls.
+- Every keyboard or mouse action also needs a touch way in: a menu button, or in the match a button from `TouchControls` (`add`/`addPad` in a slot, owner sets text and visibility) calling the same function as the key.
 
 ## Maps
 - Each map is a model file in `maps/` (`.rbxmx`). Arenas sync to the match place's `ServerStorage.Maps` and `MapService` clones them into `Workspace.Arenas`. The lobby syncs straight to the lobby place's `Workspace.Lobby`.

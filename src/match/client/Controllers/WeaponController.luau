@@ -2,7 +2,9 @@
 -- Attack input and local feedback for the equipped weapon, plus the HP bar, respawn countdown and the
 -- cursor key hint (CameraController.cursorHint), all hidden once the match ends.
 -- Left mouse attacks (held for automatic weapons, not while placing a defense) where the character faces,
--- pitched toward the crosshair; E uses the special the same way (unless a prompt on E shows, like the shop's). The client only sends the aim direction (RequestAttack, RequestSpecial);
+-- pitched toward the crosshair; E uses the special the same way (unless a prompt on E shows, like the shop's).
+-- On touch screens the Attack pad and Special button (TouchControls) do the same; dragging on the pad turns the
+-- camera. The client only sends the aim direction (RequestAttack, RequestSpecial);
 -- WeaponService finds the hits. Tracers (from the barrel), swing flashes and camera recoil are this client's
 -- own guess at the result.
 -- Specials are shown for every player from the server's WeaponRules.ATTR.SpecialAt/SpecialTarget.
@@ -19,6 +21,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Parent.Effects)
 local EnemyLook = require(script.Parent.Parent.EnemyLook)
 local Sounds = require(script.Parent.Parent.Sounds)
+local TouchControls = require(script.Parent.TouchControls)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -248,6 +251,10 @@ function WeaponController.start()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
+	local attackPad = TouchControls.addPad("Attack", "Main")
+	attackPad.label.Text = "ATTACK"
+	local specialButton = TouchControls.add("Special", "UpperJump")
+
 	-- Shown prompts on the special key (the shop stall's): the key is theirs while one shows.
 	local keyPrompts: { [ProximityPrompt]: true } = {}
 	ProximityPromptService.PromptShown:Connect(function(prompt)
@@ -281,6 +288,9 @@ function WeaponController.start()
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			held = false
 		end
+	end)
+	specialButton.Activated:Connect(function()
+		specialPressed = true
 	end)
 
 	local function onCharacter(character: Model)
@@ -382,6 +392,9 @@ function WeaponController.start()
 		local weapon = WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
 		local stats = if weapon then Config.WEAPONS[weapon] else nil
 		local alive = character ~= nil and humanoid ~= nil and humanoid.Health > 0
+		local fighting = phase == "Build" or phase == "Combat"
+		attackPad.label.Visible = fighting and not BuildController.isPlacing()
+		specialButton.Visible = phase == "Combat" and stats ~= nil
 		-- Attacks and placing both aim at screen center, so show it whenever alive.
 		crosshair.Visible = CameraController.isMouseLocked() or alive
 		local hint = CameraController.cursorHint()
@@ -406,6 +419,8 @@ function WeaponController.start()
 			specialLabel.Text = if wait > 0
 				then `{stats.special.displayName} {math.ceil(wait)}`
 				else `{Ui.key(SPECIAL_KEY.Name)}{stats.special.displayName}`
+			specialButton.Text = if wait > 0 then tostring(math.ceil(wait)) else string.upper(stats.special.displayName)
+			Ui.paint(specialButton, if wait > 0 then COLOR.Off else stats.color, wait <= 0)
 			local wantsSpecial = specialPressed and alive and wait <= 0 and os.clock() >= specialPendingUntil
 			if wantsSpecial and character and root and root:IsA("BasePart") then
 				specialPendingUntil = os.clock() + SPECIAL_PENDING
@@ -415,8 +430,11 @@ function WeaponController.start()
 		end
 		specialPressed = false
 
-		local wantsAttack = pressed or (held and stats ~= nil and stats.automatic)
-		pressed = false
+		local padUsable = attackPad.label.Visible
+		local wantsAttack = pressed
+			or (attackPad.pressed and padUsable)
+			or ((held or (attackPad.held and padUsable)) and stats ~= nil and stats.automatic)
+		pressed, attackPad.pressed = false, false
 		if
 			wantsAttack
 			and alive

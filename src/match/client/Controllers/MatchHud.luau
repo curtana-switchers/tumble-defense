@@ -5,16 +5,19 @@
 -- Bottom right (top left on touch screens): Surrender (key P), which needs a second press within
 -- CONFIRM_TIME to start a vote (RequestSurrender). While a vote runs, a panel in its place shows the tally and
 -- time left with Yes/No buttons (keys Y and N). Each button shows its key with a keyboard, since the mouse is usually locked.
+-- On touch screens a big Ready button joins the touch controls too (TouchControls, not while placing).
 -- Hidden once the match ends (EndScreen takes over). Reads the attributes MatchService sets (MatchRules.ATTR).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local BuildController = require(script.Parent.BuildController)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(script.Parent.Parent.Sounds)
+local TouchControls = require(script.Parent.TouchControls)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local ATTR = MatchRules.ATTR
@@ -128,6 +131,8 @@ function MatchHud.start()
 		surrender:FireServer(yes)
 	end
 	readyButton.Activated:Connect(toggleReady)
+	local touchReady = TouchControls.add("Ready", "UpperSecond")
+	touchReady.Activated:Connect(toggleReady)
 	surrenderButton.Activated:Connect(pressSurrender)
 	yesButton.Activated:Connect(function()
 		castVote(true)
@@ -205,6 +210,7 @@ function MatchHud.start()
 	RunService.Heartbeat:Connect(function()
 		local phase = state:GetAttribute(ATTR.Phase)
 		gui.Enabled = player:GetAttribute(ATTR.InMatch) == true and (phase == "Build" or phase == "Combat")
+		touchReady.Visible = gui.Enabled and phase == "Build" and not BuildController.isPlacing()
 		if not gui.Enabled then
 			return
 		end
@@ -246,6 +252,8 @@ function MatchHud.start()
 		readyButton.Text =
 			`{Ui.key(READY_KEY.Name)}{readyWord} {number(state, ATTR.ReadyCount)}/{number(state, ATTR.PlayerCount)}`
 		Ui.paint(readyButton, if ready then COLOR.Bad else COLOR.Good)
+		touchReady.Text = readyWord
+		Ui.paint(touchReady, if ready then COLOR.Bad else COLOR.Good)
 
 		local fade = math.clamp((clock - bannerAt) / BANNER_TIME, 0, 1) ^ 3
 		banner.Visible = fade < 1
