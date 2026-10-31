@@ -113,9 +113,10 @@ export type EnemyPath = { points: { Vector3 }, starts: { number }, length: numbe
 -- A Tumble Pit volume. Enemies whose center drops over its footprint fall in and are defeated.
 export type Pit = { cframe: CFrame, size: Vector3 }
 
--- Everything enemy motion needs to know about the arena. `min`/`max` bound the floor (X and Z only);
--- the floor is flat at the path's height. See EnemyRules.
-export type EnemyField = { path: EnemyPath, pits: { Pit }, min: Vector3, max: Vector3 }
+-- Everything enemy motion needs to know about the arena. `routes` are every way from the spawn to the Core
+-- (see PathGraph); each enemy walks one. `min`/`max` bound the floor (X and Z only); the floor is flat at
+-- the path's height. See EnemyRules.
+export type EnemyField = { routes: { EnemyPath }, pits: { Pit }, min: Vector3, max: Vector3 }
 
 -- A launch: from `origin` (ground position, may be in the air) with `velocity` at server time `at`.
 -- `rejoinMax` = the furthest path distance the enemy may walk back onto, so knocks never move it forward.
@@ -128,6 +129,8 @@ export type KnockPhase = "Air" | "Slide" | "Return" | "Fall" | "Walk"
 -- `rejoinDistance`, or is defeated if `pitted`. See EnemyRules.plan.
 export type KnockPlan = {
 	knock: Knock,
+	-- The enemy's route, which it walks back onto.
+	path: EnemyPath,
 	radius: number,
 	speed: number,
 	landAt: number,

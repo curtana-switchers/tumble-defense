@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local PathGraph = require(ReplicatedStorage.Shared.PathGraph)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local maps = ServerStorage:WaitForChild("Maps")
@@ -28,23 +29,41 @@ function MapService.getTagged(map: Instance, tag: string): { BasePart }
 	return result
 end
 
--- The enemy path as ground positions (marker bottoms): the EnemySpawn, then each PathWaypoint by Order.
-function MapService.getPath(map: Instance): { Vector3 }
-	local function ground(marker: BasePart): Vector3
-		return marker.Position - Vector3.new(0, marker.Size.Y / 2, 0)
-	end
-	local waypoints = MapService.getTagged(map, "PathWaypoint")
-	table.sort(waypoints, function(a, b)
-		return (a:GetAttribute("Order") :: number) < (b:GetAttribute("Order") :: number)
-	end)
-	local path = { ground(MapService.getTagged(map, "EnemySpawn")[1]) }
-	for _, waypoint in waypoints do
-		local point = ground(waypoint)
-		if (point - path[#path]).Magnitude > 0.01 then
-			table.insert(path, point)
+local function ground(marker: BasePart): Vector3
+	return marker.Position - Vector3.new(0, marker.Size.Y / 2, 0)
+end
+
+-- The PathWaypoint markers as a PathGraph (Id and Next attributes, ground positions), and its problems.
+local function readGraph(map: Instance): (PathGraph.Graph, { string })
+	local nodes = {}
+	for _, waypoint in MapService.getTagged(map, "PathWaypoint") do
+		local id = waypoint:GetAttribute("Id")
+		if typeof(id) == "string" and id ~= "" then
+			table.insert(
+				nodes,
+				{ id = id, position = ground(waypoint), next = PathGraph.parseNext(waypoint:GetAttribute("Next")) }
+			)
 		end
 	end
-	return path
+	return PathGraph.build(nodes)
+end
+
+-- Every enemy route as ground positions (the EnemySpawn, then the route's waypoints), and a function that
+-- picks the next enemy's route index (PathGraph.chooser). Only for a valid map.
+function MapService.getRoutes(map: Instance): ({ { Vector3 } }, () -> number)
+	local graph = readGraph(map)
+	local spawn = ground(MapService.getTagged(map, "EnemySpawn")[1])
+	local routes = {}
+	for _, route in PathGraph.routes(graph) do
+		local points = { spawn }
+		for _, point in PathGraph.points(graph, route) do
+			if (point - points[#points]).Magnitude > 0.01 then
+				table.insert(points, point)
+			end
+		end
+		table.insert(routes, points)
+	end
+	return routes, PathGraph.chooser(graph)
 end
 
 -- The floor's X/Z extent: the box around every upward-facing GridSurface.
@@ -83,16 +102,15 @@ function MapService.validate(map: Instance): { string }
 		table.insert(problems, "more than one Core")
 	end
 
-	local orders: { [number]: boolean } = {}
 	for _, waypoint in MapService.getTagged(map, "PathWaypoint") do
-		local order = waypoint:GetAttribute("Order")
-		if typeof(order) ~= "number" then
-			table.insert(problems, `{waypoint.Name} has no numeric Order`)
-		elseif orders[order] then
-			table.insert(problems, `duplicate waypoint Order {order}`)
-		else
-			orders[order] = true
+		local id = waypoint:GetAttribute("Id")
+		if typeof(id) ~= "string" or id == "" then
+			table.insert(problems, `{waypoint.Name} has no Id`)
 		end
+	end
+	local _, graphProblems = readGraph(map)
+	for _, problem in graphProblems do
+		table.insert(problems, problem)
 	end
 
 	local cell = Config.GRID_CELL_SIZE

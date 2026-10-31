@@ -52,7 +52,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 
 | Tag | On | Meaning |
 |---|---|---|
-| `PathWaypoint` | marker | Enemy path point; `Order` attribute (number) sets the sequence, last one at the Core |
+| `PathWaypoint` | marker | Enemy path node: `Id` (string) and `Next` (comma-separated Ids it leads to; several = a fork, none = the end at the Core). One start, one end, no loops; enemies take each fork's branches in turn (PathGraph) |
 | `EnemySpawn` | marker | Where enemies appear |
 | `Core` | part | The Core (exactly one per arena) |
 | `TumblePit` | marker volume | Enemies inside it are defeated |

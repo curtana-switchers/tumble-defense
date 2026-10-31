@@ -76,6 +76,7 @@ return function(instance: Instance): Types.Cleanup
 	end
 
 	local field = EnemyRules.readField(folder:GetAttributes())
+	local path = EnemyRules.route(field, instance:GetAttribute(ATTR.Route))
 	local model, body = build(instance.Name, stats)
 	local radius = stats.size / 2
 	local facing: Vector3? = nil
@@ -97,7 +98,7 @@ return function(instance: Instance): Types.Cleanup
 			plan, planAt = nil, nil
 		elseif knock.at ~= planAt then
 			local speed = attributes[ATTR.Speed]
-			plan = EnemyRules.plan(field, knock, if typeof(speed) == "number" then speed else 0, radius)
+			plan = EnemyRules.plan(field, path, knock, if typeof(speed) == "number" then speed else 0, radius)
 			planAt = knock.at
 		end
 
@@ -106,13 +107,13 @@ return function(instance: Instance): Types.Cleanup
 			position, direction, phase, spin = EnemyRules.planAt(field, plan, time)
 		else
 			local distance = EnemyRules.distanceAt(
-				field.path,
+				path,
 				attributes[ATTR.Distance] :: number? or 0,
 				attributes[ATTR.Speed] :: number? or 0,
 				attributes[ATTR.StartedAt] :: number? or 0,
 				time
 			)
-			position, direction = EnemyRules.sample(field.path, distance)
+			position, direction = EnemyRules.sample(path, distance)
 			phase, spin = "Walk", 0
 		end
 		if phase == "Walk" or phase == "Return" then

@@ -1,5 +1,5 @@
 --!strict
--- Owns every enemy: spawns them, moves them along the arena path, knocks them around and reports the ones
+-- Owns every enemy: spawns them, moves each along its route (forks taken in turn), knocks them around and reports the ones
 -- that reach the Core. Walking enemies also hit nearby players (PlayerService). Movement is kinematic. Each enemy's motion is set once as attributes (EnemyRules.ATTR)
 -- and clients interpolate it; the server only rewrites them when the motion changes (spawn, knock, rejoin).
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy for tests.
@@ -16,6 +16,8 @@ local ATTR = EnemyRules.ATTR
 
 type Enemy = {
 	stats: Types.EnemyStats,
+	-- The route it walks (one of field.routes).
+	path: Types.EnemyPath,
 	distance: number,
 	speed: number,
 	startedAt: number,
@@ -40,6 +42,7 @@ folder.Name = EnemyRules.FOLDER
 
 local enemies: { [Folder]: Enemy } = {}
 local field: Types.EnemyField
+local nextRoute: () -> number
 local nextId = 0
 
 local function now(): number
@@ -61,12 +64,14 @@ local function walk(instance: Folder, enemy: Enemy, distance: number, startedAt:
 	end
 end
 
--- Spawns one enemy at the start of the path.
+-- Spawns one enemy at the start of the next route in turn.
 function EnemyService.spawn(kind: Types.EnemyKind): Folder
 	local stats = Config.ENEMIES[kind]
+	local route = nextRoute()
 	nextId += 1
 	local enemy: Enemy = {
 		stats = stats,
+		path = field.routes[route],
 		distance = 0,
 		speed = stats.speed,
 		startedAt = now(),
@@ -76,6 +81,7 @@ function EnemyService.spawn(kind: Types.EnemyKind): Folder
 	local instance = Instance.new("Folder")
 	instance.Name = `{kind}{nextId}`
 	instance:SetAttribute(ATTR.Kind, kind)
+	instance:SetAttribute(ATTR.Route, route)
 	instance:SetAttribute(ATTR.Distance, enemy.distance)
 	instance:SetAttribute(ATTR.StartedAt, enemy.startedAt)
 	instance:SetAttribute(ATTR.Speed, enemy.speed)
@@ -112,8 +118,8 @@ local function locate(enemy: Enemy, time: number): (Vector3, number)
 		local position = EnemyRules.planAt(field, plan, time)
 		return position, plan.knock.rejoinMax
 	end
-	local distance = EnemyRules.distanceAt(field.path, enemy.distance, enemy.speed, enemy.startedAt, time)
-	local position = EnemyRules.sample(field.path, distance)
+	local distance = EnemyRules.distanceAt(enemy.path, enemy.distance, enemy.speed, enemy.startedAt, time)
+	local position = EnemyRules.sample(enemy.path, distance)
 	return position, distance
 end
 
@@ -175,7 +181,7 @@ function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
 	local time = now()
 	local origin, rejoinMax = locate(enemy, time)
 	local knock: Types.Knock = { origin = origin, velocity = scaled, at = time, rejoinMax = rejoinMax }
-	enemy.plan = EnemyRules.plan(field, knock, enemy.speed, enemy.stats.size / 2)
+	enemy.plan = EnemyRules.plan(field, enemy.path, knock, enemy.speed, enemy.stats.size / 2)
 	instance:SetAttribute(ATTR.KnockOrigin, knock.origin)
 	instance:SetAttribute(ATTR.KnockVelocity, knock.velocity)
 	instance:SetAttribute(ATTR.KnockRejoinMax, knock.rejoinMax)
@@ -197,20 +203,26 @@ function EnemyService.clear()
 	end
 end
 
--- Uses `points` (ground positions, spawn first, Core last) as the path, `pits` as Tumble Pits and
--- `min`/`max` as the floor bounds. `onReachedCore` gets the Core damage of each enemy that walks to the
--- end; that enemy is removed. Call once.
+-- Uses `routes` (each as ground positions, spawn first, Core last) for enemies to walk, `pickRoute` to pick
+-- each new enemy's route index, `pits` as Tumble Pits and `min`/`max` as the floor bounds. `onReachedCore`
+-- gets the Core damage of each enemy that walks to the end; that enemy is removed. Call once.
 function EnemyService.start(
-	points: { Vector3 },
+	routes: { { Vector3 } },
+	pickRoute: () -> number,
 	pits: { Types.Pit },
 	min: Vector3,
 	max: Vector3,
 	onReachedCore: (damage: number) -> ()
 )
-	field = { path = EnemyRules.newPath(points), pits = pits, min = min, max = max }
-	for i, point in points do
-		folder:SetAttribute(EnemyRules.waypointAttr(i), point)
+	local paths = {}
+	for r, points in routes do
+		table.insert(paths, EnemyRules.newPath(points))
+		for i, point in points do
+			folder:SetAttribute(EnemyRules.waypointAttr(r, i), point)
+		end
 	end
+	field = { routes = paths, pits = pits, min = min, max = max }
+	nextRoute = pickRoute
 	for i, pit in pits do
 		folder:SetAttribute(EnemyRules.pitAttr(i), pit.cframe)
 		folder:SetAttribute(EnemyRules.pitSizeAttr(i), pit.size)
@@ -233,8 +245,8 @@ function EnemyService.start(
 			end
 			if
 				not enemy.plan
-				and EnemyRules.distanceAt(field.path, enemy.distance, enemy.speed, enemy.startedAt, time)
-					>= field.path.length
+				and EnemyRules.distanceAt(enemy.path, enemy.distance, enemy.speed, enemy.startedAt, time)
+					>= enemy.path.length
 			then
 				remove(instance)
 				onReachedCore(enemy.stats.coreDamage)

@@ -212,7 +212,8 @@ function MatchService.start(setup: Types.MatchSetup)
 	WeaponService.start(function(player)
 		return match.phase == "Build" and table.find(match.players, player) ~= nil
 	end)
-	EnemyService.start(MapService.getPath(match.arena), MapService.getPits(match.arena), min, max, onReachedCore)
+	local routes, pickRoute = MapService.getRoutes(match.arena)
+	EnemyService.start(routes, pickRoute, MapService.getPits(match.arena), min, max, onReachedCore)
 	state.Parent = ReplicatedStorage
 
 	RemoteService.listen("RequestSetReady", { Validate.boolean() }, function(player, ready)

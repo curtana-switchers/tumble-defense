@@ -11,13 +11,15 @@ local EnemyRules = {}
 EnemyRules.FOLDER = "Enemies"
 EnemyRules.TAG = "Enemy"
 
--- Each enemy Folder: Kind, Distance (path distance at StartedAt), StartedAt (server time), Speed, Hp, MaxHp.
+-- Each enemy Folder: Kind, Route (index into the field's routes), Distance (route distance at StartedAt),
+-- StartedAt (server time), Speed, Hp, MaxHp.
 -- While knocked it also has KnockOrigin, KnockVelocity, KnockAt and KnockRejoinMax (see Types.Knock);
 -- the walk attributes take over again once the knock plan ends. AttackAt = server time of its latest attack.
--- The Enemies folder holds the path as Waypoint1..WaypointN (Vector3, on the ground), the floor bounds as
+-- The Enemies folder holds each route r as Route<r>Waypoint1..N (Vector3, on the ground), the floor bounds as
 -- BoundsMin/BoundsMax and the pits as Pit1..PitN (CFrame) with PitSize1..PitSizeN.
 EnemyRules.ATTR = table.freeze({
 	Kind = "Kind",
+	Route = "Route",
 	Distance = "Distance",
 	StartedAt = "StartedAt",
 	Speed = "Speed",
@@ -37,8 +39,8 @@ EnemyRules.ATTR = table.freeze({
 -- Spins per second while tumbling through the air.
 local TUMBLE_SPINS = 1.5
 
-function EnemyRules.waypointAttr(index: number): string
-	return `Waypoint{index}`
+function EnemyRules.waypointAttr(route: number, index: number): string
+	return `Route{route}Waypoint{index}`
 end
 
 function EnemyRules.pitAttr(index: number): string
@@ -90,9 +92,14 @@ end
 
 -- Rebuilds the field from the Enemies folder's attributes (`folder:GetAttributes()`).
 function EnemyRules.readField(attributes: { [string]: unknown }): Types.EnemyField
-	local points = {}
-	while typeof(attributes[EnemyRules.waypointAttr(#points + 1)]) == "Vector3" do
-		table.insert(points, attributes[EnemyRules.waypointAttr(#points + 1)] :: Vector3)
+	local routes = {}
+	while typeof(attributes[EnemyRules.waypointAttr(#routes + 1, 1)]) == "Vector3" do
+		local r = #routes + 1
+		local points = {}
+		while typeof(attributes[EnemyRules.waypointAttr(r, #points + 1)]) == "Vector3" do
+			table.insert(points, attributes[EnemyRules.waypointAttr(r, #points + 1)] :: Vector3)
+		end
+		table.insert(routes, EnemyRules.newPath(points))
 	end
 	local pits = {}
 	while true do
@@ -105,11 +112,16 @@ function EnemyRules.readField(attributes: { [string]: unknown }): Types.EnemyFie
 	end
 	local min, max = attributes[EnemyRules.ATTR.BoundsMin], attributes[EnemyRules.ATTR.BoundsMax]
 	return {
-		path = EnemyRules.newPath(points),
+		routes = routes,
 		pits = pits,
 		min = if typeof(min) == "Vector3" then min else Vector3.one * -math.huge,
 		max = if typeof(max) == "Vector3" then max else Vector3.one * math.huge,
 	}
+end
+
+-- The route an enemy walks, from its Route attribute (the first route if it has none).
+function EnemyRules.route(field: Types.EnemyField, route: unknown): Types.EnemyPath
+	return if typeof(route) == "number" and field.routes[route] then field.routes[route] else field.routes[1]
 end
 
 -- An enemy's current knock from its attributes (`instance:GetAttributes()`), or nil while it walks.
@@ -155,7 +167,7 @@ end
 
 -- The floor is flat at the path's height.
 function EnemyRules.groundY(field: Types.EnemyField): number
-	return field.path.points[1].Y
+	return field.routes[1].points[1].Y
 end
 
 -- Keeps a center `radius` inside the floor bounds.
@@ -230,10 +242,16 @@ local function flat(vector: Vector3): Vector3
 	return Vector3.new(vector.X, 0, vector.Z)
 end
 
--- Works out a whole knock: fly, land, skid, then walk back to the path, or drop into a pit on the way.
--- Server and clients both run this, so one set of attributes describes the whole motion. The skid's pit
--- check ignores the floor bounds.
-function EnemyRules.plan(field: Types.EnemyField, knock: Types.Knock, speed: number, radius: number): Types.KnockPlan
+-- Works out a whole knock: fly, land, skid, then walk back to `path` (the enemy's route), or drop into a pit
+-- on the way. Server and clients both run this, so one set of attributes describes the whole motion. The
+-- skid's pit check ignores the floor bounds.
+function EnemyRules.plan(
+	field: Types.EnemyField,
+	path: Types.EnemyPath,
+	knock: Types.Knock,
+	speed: number,
+	radius: number
+): Types.KnockPlan
 	local ground = EnemyRules.groundY(field)
 	local velocity = knock.velocity
 	local airTime = dropTime(velocity.Y, knock.origin.Y - ground)
@@ -244,6 +262,7 @@ function EnemyRules.plan(field: Types.EnemyField, knock: Types.Knock, speed: num
 
 	local plan: Types.KnockPlan = {
 		knock = knock,
+		path = path,
 		radius = radius,
 		speed = speed,
 		landAt = landAt,
@@ -289,8 +308,8 @@ function EnemyRules.plan(field: Types.EnemyField, knock: Types.Knock, speed: num
 	end
 	plan.returnAt = landAt + skidSpeed / friction
 	plan.returnStart = slideEnd
-	plan.rejoinDistance = EnemyRules.closestDistance(field.path, slideEnd, knock.rejoinMax)
-	plan.rejoinPoint = EnemyRules.sample(field.path, plan.rejoinDistance)
+	plan.rejoinDistance = EnemyRules.closestDistance(path, slideEnd, knock.rejoinMax)
+	plan.rejoinPoint = EnemyRules.sample(path, plan.rejoinDistance)
 	local gap = flat(plan.rejoinPoint - slideEnd).Magnitude
 	plan.endsAt = plan.returnAt + if speed > 0 then gap / speed else 0
 	return plan
@@ -336,8 +355,8 @@ function EnemyRules.planAt(
 			"Return",
 			0
 	end
-	local distance = math.min(plan.rejoinDistance + plan.speed * (now - plan.endsAt), field.path.length)
-	local point, direction = EnemyRules.sample(field.path, distance)
+	local distance = math.min(plan.rejoinDistance + plan.speed * (now - plan.endsAt), plan.path.length)
+	local point, direction = EnemyRules.sample(plan.path, distance)
 	return point, direction, "Walk", 0
 end
 
