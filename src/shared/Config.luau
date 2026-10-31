@@ -21,6 +21,8 @@ Config.REMOTE_RATE_LIMITS = {
 -- Maps. Every GridSurface's X and Z size must be a multiple of the cell size.
 Config.GRID_CELL_SIZE = 4
 Config.SURVIVAL_MAP = "TinkersKeep"
+-- Every map a Survival match can be on. Each needs its waves in the match place's SurvivalWaves.
+Config.SURVIVAL_MAPS = table.freeze({ "TinkersKeep" })
 Config.ARENA_ORIGIN = CFrame.new()
 
 -- Place ids of the published game (Studio: Asset Manager > Places > right-click > Copy ID).
@@ -762,38 +764,5 @@ Config.JUGGLE_DAMAGE = 0.25
 Config.JUGGLE_COINS = 3
 Config.JUGGLE_MAX = 5
 Config.JUGGLE_REARM = 0.5
-
--- Survival waves per map. Clearing the last one wins.
-Config.SURVIVAL_WAVES = {
-	TinkersKeep = {
-		{ { kind = "Orc", count = 4, interval = 1.5 } },
-		{
-			{ kind = "Goblin", count = 6, interval = 0.8 },
-			{ kind = "Orc", count = 4, interval = 1.5, delay = 3 },
-		},
-		{
-			{ kind = "Orc", count = 6, interval = 1.2 },
-			{ kind = "Goblin", count = 6, interval = 0.8, delay = 4 },
-			{ kind = "Orc", count = 2, interval = 2, delay = 6, armor = { "Helmet" } },
-			{ kind = "Ogre", count = 1, interval = 0, delay = 8 },
-		},
-		{
-			{ kind = "Goblin", count = 10, interval = 0.6 },
-			{ kind = "Orc", count = 6, interval = 1 },
-			{ kind = "Orc", count = 3, interval = 2, delay = 4, armor = { "Shield", "Helmet" } },
-			{ kind = "Ogre", count = 2, interval = 5, delay = 6, armor = { "Helmet" } },
-			{ kind = "Orc", count = 1, interval = 0, delay = 3, aura = "Swift" },
-			{ kind = "Orc", count = 1, interval = 0, delay = 8, aura = "Jamming" },
-		},
-		{
-			{ kind = "Ogre", count = 3, interval = 4, armor = { "Helmet", "Chestplate" } },
-			{ kind = "Orc", count = 10, interval = 0.8, delay = 2 },
-			{ kind = "Goblin", count = 6, interval = 0.5, delay = 6 },
-			{ kind = "Goblin", count = 6, interval = 0.8, delay = 9, armor = { "Shield", "Helmet", "Chestplate" } },
-			{ kind = "Ogre", count = 1, interval = 0, delay = 1, aura = "Swift" },
-			{ kind = "Orc", count = 2, interval = 5, delay = 4, armor = { "Helmet" }, aura = "Jamming" },
-		},
-	},
-} :: { [string]: { Types.Wave } }
 
 return Config

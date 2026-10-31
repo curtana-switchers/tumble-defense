@@ -19,7 +19,7 @@ local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 local ATTR = BuildRules.ATTR
 
 local function candidate(enemy: EnemyService.EnemyBody): DefenseRules.Candidate
-	return { position = enemy.position, radius = enemy.radius, progress = enemy.progress, hp = enemy.hp }
+	return { position = enemy.position, radius = enemy.radius, left = enemy.left, hp = enemy.hp }
 end
 
 local function center(enemy: EnemyService.EnemyBody): Vector3

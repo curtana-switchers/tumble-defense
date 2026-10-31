@@ -1,5 +1,5 @@
 --!strict
--- Pure wave rules: turns a wave definition (Config.SURVIVAL_WAVES) into a spawn timeline. Testable through MCP.
+-- Pure wave rules: turns a wave definition (the match place's SurvivalWaves) into a spawn timeline. Testable through MCP.
 local Types = require(script.Parent.Types)
 
 local WaveRules = {}

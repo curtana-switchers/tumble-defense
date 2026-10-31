@@ -173,6 +173,25 @@ function EnemyRules.lanePath(path: Types.EnemyPath, offset: number): Types.Enemy
 	return EnemyRules.newPath(shifted)
 end
 
+-- How far an enemy `distance` along `lane` (`route` shifted by lanePath, so the same corners) still has to go
+-- along `route` to its end. Lanes differ in length at corners and routes at forks, so this, not the lane
+-- distance, says which enemy is closer to the Core.
+function EnemyRules.leftToEnd(route: Types.EnemyPath, lane: Types.EnemyPath, distance: number): number
+	local starts = lane.starts
+	if #starts < 2 or #route.starts ~= #starts then
+		return math.max(route.length - distance, 0)
+	end
+	local d = math.clamp(distance, 0, lane.length)
+	local i = 1
+	while i < #starts - 1 and starts[i + 1] <= d do
+		i += 1
+	end
+	local segment = starts[i + 1] - starts[i]
+	local alpha = if segment > 0 then (d - starts[i]) / segment else 0
+	local along = route.starts[i] + alpha * (route.starts[i + 1] - route.starts[i])
+	return math.max(route.length - along, 0)
+end
+
 -- The widest lane offset (either side) for an enemy of body `size`: Config.ENEMY_LANE_OFFSET, less whatever
 -- would push its body past Config.ENEMY_LANE_HALF_WIDTH.
 function EnemyRules.maxLane(size: number): number

@@ -21,6 +21,7 @@ local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local SurfaceService = require(script.Parent.SurfaceService)
+local SurvivalWaves = require(script.Parent.Parent.SurvivalWaves)
 local Teleport = require(ServerScriptService.Common.Teleport)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
@@ -275,7 +276,7 @@ end
 -- setup they arrived with (their weapon, and only if its party lists them); without it, with `setup`.
 function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Types.MatchSetup?)?)
 	arrivalSetup = ownSetup
-	local waves = Config.SURVIVAL_WAVES[setup.map]
+	local waves = SurvivalWaves[setup.map]
 	assert(waves and #waves > 0, `No Survival waves for map {setup.map}`)
 	match = {
 		setup = setup,

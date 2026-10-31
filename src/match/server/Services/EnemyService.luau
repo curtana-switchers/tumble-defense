@@ -31,7 +31,8 @@ local ATTR = EnemyRules.ATTR
 type Enemy = {
 	kind: Types.EnemyKind,
 	stats: Types.EnemyStats,
-	-- The route it walks (one of field.routes).
+	-- Its route (one of field.routes) and the lane of it that it walks.
+	route: Types.EnemyPath,
 	path: Types.EnemyPath,
 	distance: number,
 	speed: number,
@@ -53,9 +54,9 @@ type Enemy = {
 	juggledBy: Instance?,
 }
 
--- An enemy's body at some moment: `position` is its ground point, `radius` its body radius, `progress` how far
--- along its route it is (where it rejoins, while knocked) and `hp` its HP.
-export type EnemyBody = { instance: Folder, position: Vector3, radius: number, progress: number, hp: number }
+-- An enemy's body at some moment: `position` is its ground point, `radius` its body radius, `left` its route
+-- distance to the Core (from where it rejoins, while knocked; EnemyRules.leftToEnd) and `hp` its HP.
+export type EnemyBody = { instance: Folder, position: Vector3, radius: number, left: number, hp: number }
 
 -- A player's root counts as in reach up to this far above the top of an enemy's body.
 local ATTACK_HEIGHT = 4
@@ -123,6 +124,7 @@ function EnemyService.spawn(kind: Types.EnemyKind, armor: { Types.ArmorId }?, au
 	local enemy: Enemy = {
 		kind = kind,
 		stats = stats,
+		route = field.routes[route],
 		path = EnemyRules.lanePath(field.routes[route], lane),
 		distance = 0,
 		speed = stats.speed,
@@ -422,12 +424,12 @@ end
 function EnemyService.bodies(time: number): { EnemyBody }
 	local result = {}
 	for instance, enemy in enemies do
-		local position, progress = locate(enemy, time)
+		local position, distance = locate(enemy, time)
 		table.insert(result, {
 			instance = instance,
 			position = position,
 			radius = enemy.stats.size / 2,
-			progress = progress,
+			left = EnemyRules.leftToEnd(enemy.route, enemy.path, distance),
 			hp = enemy.hp,
 		})
 	end

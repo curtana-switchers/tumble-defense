@@ -10,8 +10,8 @@ local DefenseRules = {}
 
 DefenseRules.TAG = "Defense"
 
--- An enemy a defense could hit: its ground position, body radius, path progress and HP.
-export type Candidate = { position: Vector3, radius: number, progress: number, hp: number }
+-- An enemy a defense could hit: its ground position, body radius, route distance left to the Core and HP.
+export type Candidate = { position: Vector3, radius: number, left: number, hp: number }
 
 -- The smallest enemy's height: a zone must come down this close to the floor to hit anything.
 local lowest = math.huge
@@ -137,7 +137,7 @@ function DefenseRules.pickTarget(candidates: { Candidate }, mode: Types.TargetMo
 		local score = if mode == "Strongest"
 			then candidate.hp
 			elseif mode == "Closest" then -flat(candidate.position - from).Magnitude
-			else candidate.progress
+			else -candidate.left
 		if score > bestScore then
 			best, bestScore = i, score
 		end

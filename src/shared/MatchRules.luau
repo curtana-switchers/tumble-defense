@@ -89,7 +89,7 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 	end
 	local raw =
 		data :: { mode: Types.MatchMode, map: string, party: { number }, weapons: { [string]: Types.WeaponId }? }
-	if Config.SURVIVAL_WAVES[raw.map] == nil or #raw.party == 0 then
+	if table.find(Config.SURVIVAL_MAPS, raw.map) == nil or #raw.party == 0 then
 		return nil
 	end
 	return {
