@@ -87,11 +87,14 @@ Everything here is a data table in Config, so new entries are easy to add.
 |---|---|
 | Puddle | Wet |
 | Lava | Burning |
-| Ice Patch | Chilled, and makes enemies slide |
+| Ice Patch | Chilled, and Slippery (knocks send it further) |
 | Goo | Slimed |
 | Oil Slick | Oiled |
 | Charged Puddle | Shocked |
-| Steam | A light burn plus Wet |
+| Steam | A light burn (Scalded, which Wet doesn't put out) plus Wet |
+| Blaze | Blazing (burning oil, from the Blaze combo) |
+
+A new surface replaces the old one on a cell unless they combo. Every element hit on an enemy also hits the cell under it.
 
 **Status combos** (the enemy's status + the element that hits it):
 
@@ -111,7 +114,7 @@ Everything here is a data table in Config, so new entries are easy to add.
 | Puddle + Ice | Ice Patch |
 | Puddle + Shock | Charged Puddle |
 | Puddle + Lava | Steam |
-| Ice Patch + Fire | Puddle |
+| Ice Patch + Fire (or Lava) | Puddle |
 | Oil Slick + Fire | **Blaze**: spreads along connected Oil cells, so a chain reaction |
 
 ## Enemies

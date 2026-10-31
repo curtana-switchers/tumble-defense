@@ -91,6 +91,41 @@ export type StatusCombo = {
 -- One enemy's statuses: stacks held, the stacks that fill it, and the server time it ends.
 export type StatusState = { [StatusId]: { stacks: number, cap: number, expires: number } }
 
+-- A key of Config.SURFACES ("Puddle", "OilSlick"). Plain string, like StatusId.
+export type SurfaceKind = string
+
+-- A floor-cell surface. See DESIGN.md, Surfaces, and SurfaceRules. Enemies standing on it get a stack of
+-- each of `statuses` every Config.SURFACE_TICK; it lasts `duration` seconds and fades out over the last
+-- Config.SURFACE_FADE.
+export type SurfaceStats = {
+	displayName: string,
+	statuses: { StatusId },
+	duration: number,
+	color: Color3,
+	material: Enum.Material,
+	transparency: number,
+	-- Particles per second rising from it (0 = none).
+	particles: number,
+}
+
+-- A cell with `surface` that is hit by `element` (or gets `placed` put on it) turns into `becomes`.
+-- With `spread`, the change carries on to connected cells of the same surface, one step at a time.
+-- `displayName` pops over the cell when set.
+export type SurfaceCombo = {
+	surface: SurfaceKind,
+	element: Element?,
+	placed: SurfaceKind?,
+	becomes: SurfaceKind,
+	spread: boolean?,
+	displayName: string?,
+}
+
+-- An upward GridSurface: its CFrame and size. Cells are Config.GRID_CELL_SIZE squares on its top face.
+export type Floor = { cframe: CFrame, size: Vector3 }
+
+-- A floor cell: the index of its floor and its column and row on that floor (0-based).
+export type Cell = { floor: number, x: number, z: number }
+
 -- A key of Config.WEAPONS ("FoamBlaster", "BonkHammer"). Plain string: the checker widens singleton keys,
 -- so check unknown values with WeaponRules.toWeapon.
 export type WeaponId = string

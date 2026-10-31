@@ -273,6 +273,24 @@ Config.STATUSES = {
 		stacks = 1,
 		removes = { "Burning", "Blazing" },
 	},
+	-- Steam's light burn, which Wet does not put out.
+	Scalded = {
+		displayName = "Scalded",
+		order = 12,
+		color = Color3.fromRGB(230, 230, 230),
+		duration = 2,
+		stacks = 1,
+		burn = 4,
+	},
+	-- From Ice Patches: knocks send it further, as it slides.
+	Slippery = {
+		displayName = "Slippery",
+		order = 13,
+		color = Color3.fromRGB(200, 245, 255),
+		duration = 1.5,
+		stacks = 1,
+		knockback = 1.4,
+	},
 } :: { [Types.StatusId]: Types.StatusStats }
 
 -- The status each element's hits add, one stack per hit. Physical and Heavy add none.
@@ -307,6 +325,103 @@ Config.STATUS_COMBOS = {
 
 -- Seconds between status ticks (expiry and burn damage).
 Config.STATUS_TICK = 0.5
+
+-- Floor-cell surfaces (SurfaceRules). Durations in seconds.
+Config.SURFACES = {
+	Puddle = {
+		displayName = "Puddle",
+		statuses = { "Wet" },
+		duration = 15,
+		color = Color3.fromRGB(80, 170, 255),
+		material = Enum.Material.Glass,
+		transparency = 0.35,
+		particles = 0,
+	},
+	Lava = {
+		displayName = "Lava",
+		statuses = { "Burning" },
+		duration = 8,
+		color = Color3.fromRGB(255, 90, 30),
+		material = Enum.Material.Neon,
+		transparency = 0.1,
+		particles = 3,
+	},
+	IcePatch = {
+		displayName = "Ice Patch",
+		statuses = { "Chilled", "Slippery" },
+		duration = 12,
+		color = Color3.fromRGB(190, 240, 255),
+		material = Enum.Material.Ice,
+		transparency = 0.15,
+		particles = 0,
+	},
+	Goo = {
+		displayName = "Goo",
+		statuses = { "Slimed" },
+		duration = 12,
+		color = Color3.fromRGB(130, 230, 90),
+		material = Enum.Material.SmoothPlastic,
+		transparency = 0.1,
+		particles = 0,
+	},
+	OilSlick = {
+		displayName = "Oil Slick",
+		statuses = { "Oiled" },
+		duration = 20,
+		color = Color3.fromRGB(60, 45, 80),
+		material = Enum.Material.Glass,
+		transparency = 0.1,
+		particles = 0,
+	},
+	ChargedPuddle = {
+		displayName = "Charged Puddle",
+		statuses = { "Shocked" },
+		duration = 5,
+		color = Color3.fromRGB(255, 240, 80),
+		material = Enum.Material.Neon,
+		transparency = 0.3,
+		particles = 4,
+	},
+	Steam = {
+		displayName = "Steam",
+		statuses = { "Scalded", "Wet" },
+		duration = 5,
+		color = Color3.fromRGB(235, 235, 235),
+		material = Enum.Material.SmoothPlastic,
+		transparency = 0.5,
+		particles = 6,
+	},
+	-- Burning oil, from Blaze.
+	Blaze = {
+		displayName = "Blaze",
+		statuses = { "Blazing" },
+		duration = 4,
+		color = Color3.fromRGB(255, 60, 20),
+		material = Enum.Material.Neon,
+		transparency = 0,
+		particles = 8,
+	},
+} :: { [Types.SurfaceKind]: Types.SurfaceStats }
+
+-- Surface combos, checked in order; the first match changes the cell.
+Config.SURFACE_COMBOS = {
+	{ surface = "Puddle", element = "Ice", becomes = "IcePatch" },
+	{ surface = "Puddle", element = "Shock", becomes = "ChargedPuddle" },
+	{ surface = "Puddle", placed = "Lava", becomes = "Steam" },
+	{ surface = "Lava", placed = "Puddle", becomes = "Steam" },
+	{ surface = "IcePatch", element = "Fire", becomes = "Puddle" },
+	{ surface = "IcePatch", placed = "Lava", becomes = "Puddle" },
+	{ surface = "OilSlick", element = "Fire", becomes = "Blaze", spread = true, displayName = "Blaze" },
+} :: { Types.SurfaceCombo }
+
+-- Seconds between surface ticks (statuses for enemies on them, and expiry).
+Config.SURFACE_TICK = 1
+-- Seconds a surface fades out over before it ends.
+Config.SURFACE_FADE = 2
+-- An enemy counts as on a cell up to this far above its top (higher = in the air).
+Config.SURFACE_REACH = 1.5
+-- Seconds between each step of a spreading combo (Blaze).
+Config.SURFACE_SPREAD_DELAY = 0.12
 
 -- How far back the server rewinds enemies to match what a lagging player saw, at most.
 Config.HIT_REWIND_MAX = 0.2

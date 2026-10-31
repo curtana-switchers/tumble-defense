@@ -3,7 +3,8 @@
 -- that reach the Core. Walking enemies also hit nearby players (PlayerService). Movement is kinematic. Each enemy's motion is set once as attributes (EnemyRules.ATTR)
 -- and clients interpolate it; the server only rewrites them when the motion changes (spawn, knock, rejoin).
 -- Hits go through `hit`, which runs the status engine (StatusRules): statuses change speed, attacks, damage
--- and knockback, and burn on a tick.
+-- and knockback, and burn on a tick. Each hit is also passed to the `onHit` listener (SurfaceService hits the cell
+-- under the enemy), and surfaces add statuses through `applyStatus`.
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy and
 -- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one, for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -50,6 +51,7 @@ local field: Types.EnemyField
 local nextRoute: () -> number
 local nextId = 0
 local nextStatusTick = 0
+local hitListener: ((position: Vector3, element: Types.Element) -> ())?
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -210,7 +212,26 @@ function EnemyService.hit(instance: Folder, amount: number, element: Types.Eleme
 		end
 	end
 	refresh(instance, enemy, time)
+	if hitListener then
+		hitListener((locate(enemy, time)), element)
+	end
 	return EnemyService.damage(instance, total, element)
+end
+
+-- Calls `listener` with the ground position and element of every hit.
+function EnemyService.onHit(listener: (position: Vector3, element: Types.Element) -> ())
+	hitListener = listener
+end
+
+-- Adds one stack of `status` to an enemy, as from a surface it stands on.
+function EnemyService.applyStatus(instance: Folder, status: Types.StatusId)
+	local enemy = enemies[instance]
+	if not enemy then
+		return
+	end
+	local time = now()
+	StatusRules.apply(enemy.statuses, status, 1, time, enemy.stats.buildUp)
+	refresh(instance, enemy, time)
 end
 
 -- Ends expired statuses and deals burn damage. Runs every Config.STATUS_TICK.

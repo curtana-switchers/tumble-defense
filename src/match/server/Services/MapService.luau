@@ -81,6 +81,17 @@ function MapService.getBounds(map: Instance): (Vector3, Vector3)
 	return min, max
 end
 
+-- Every upward-facing GridSurface, as the floors surfaces sit on.
+function MapService.getFloors(map: Instance): { Types.Floor }
+	local floors = {}
+	for _, surface in MapService.getTagged(map, "GridSurface") do
+		if surface.CFrame.UpVector.Y > 0.9 then
+			table.insert(floors, { cframe = surface.CFrame, size = surface.Size })
+		end
+	end
+	return floors
+end
+
 -- Every TumblePit volume.
 function MapService.getPits(map: Instance): { Types.Pit }
 	local pits = {}

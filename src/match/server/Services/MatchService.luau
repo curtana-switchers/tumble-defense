@@ -15,6 +15,7 @@ local MapService = require(script.Parent.MapService)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
+local SurfaceService = require(script.Parent.SurfaceService)
 local Teleport = require(ServerScriptService.Common.Teleport)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
@@ -95,6 +96,7 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	print(`[MatchService] match ended: {result or "abandoned"} on wave {match.wave}`)
 	state:SetAttribute(ATTR.Result, result)
 	EnemyService.clear()
+	SurfaceService.clear()
 	for _, player in match.players do
 		player:SetAttribute(ATTR.Ready, nil)
 	end
@@ -214,6 +216,7 @@ function MatchService.start(setup: Types.MatchSetup)
 	end)
 	local routes, pickRoute = MapService.getRoutes(match.arena)
 	EnemyService.start(routes, pickRoute, MapService.getPits(match.arena), min, max, onReachedCore)
+	SurfaceService.start(MapService.getFloors(match.arena))
 	state.Parent = ReplicatedStorage
 
 	RemoteService.listen("RequestSetReady", { Validate.boolean() }, function(player, ready)

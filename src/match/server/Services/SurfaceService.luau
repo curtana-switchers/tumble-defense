@@ -1,0 +1,182 @@
+--!strict
+-- Owns floor-cell surfaces (SurfaceRules): places them, ends them when they run out, gives enemies standing on
+-- them their statuses every Config.SURFACE_TICK, and runs surface combos when an element hits a cell or a
+-- surface is put on another. Every enemy hit (EnemyService.onHit) also hits the cell under that enemy.
+-- Cells replicate as one attribute each, set only when they change (see SurfaceRules).
+-- In Studio, ServerStorage.DebugPlaceSurface (BindableEvent: position, radius, kind) places a surface and
+-- ServerStorage.DebugHitSurface (position, radius, element) hits cells, for tests.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local EnemyService = require(script.Parent.EnemyService)
+local SurfaceRules = require(ReplicatedStorage.Shared.SurfaceRules)
+local Types = require(ReplicatedStorage.Shared.Types)
+
+type Slot = { cell: Types.Cell, kind: Types.SurfaceKind, expires: number }
+
+local SurfaceService = {}
+
+local folder = Instance.new("Folder")
+folder.Name = SurfaceRules.FOLDER
+
+local floors: { Types.Floor } = {}
+local slots: { [string]: Slot } = {}
+local nextTick = 0
+-- Bumped by clear, so spreads still under way stop.
+local generation = 0
+
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+
+local function set(cell: Types.Cell, kind: Types.SurfaceKind?, time: number)
+	local key = SurfaceRules.key(cell)
+	if kind then
+		local expires = time + Config.SURFACES[kind].duration
+		slots[key] = { cell = cell, kind = kind, expires = expires }
+		folder:SetAttribute(SurfaceRules.attr(cell), SurfaceRules.encode(kind, expires))
+	else
+		slots[key] = nil
+		folder:SetAttribute(SurfaceRules.attr(cell), nil)
+	end
+end
+
+-- Turns `cell` into `combo.becomes`; a spreading combo carries on to connected cells of the same surface.
+local function runCombo(cell: Types.Cell, combo: Types.SurfaceCombo, time: number)
+	set(cell, combo.becomes, time)
+	if not combo.spread then
+		return
+	end
+	local started = generation
+	local frontier = { cell }
+	task.spawn(function()
+		while #frontier > 0 do
+			task.wait(Config.SURFACE_SPREAD_DELAY)
+			if generation ~= started then
+				return
+			end
+			local nextFrontier = {}
+			for _, from in frontier do
+				for _, neighbor in SurfaceRules.neighbors(floors, from) do
+					local slot = slots[SurfaceRules.key(neighbor)]
+					if slot and slot.kind == combo.surface then
+						set(neighbor, combo.becomes, now())
+						table.insert(nextFrontier, neighbor)
+					end
+				end
+			end
+			frontier = nextFrontier
+		end
+	end)
+end
+
+-- Puts `kind` on every cell within `radius` studs of `position`. A cell that already has a surface runs a
+-- matching combo (Config.SURFACE_COMBOS, `placed`) instead, or else gets the new surface.
+function SurfaceService.place(position: Vector3, radius: number, kind: Types.SurfaceKind)
+	if not Config.SURFACES[kind] then
+		return
+	end
+	local time = now()
+	for _, cell in SurfaceRules.cellsNear(floors, position, radius) do
+		local slot = slots[SurfaceRules.key(cell)]
+		local combo = if slot then SurfaceRules.combo(slot.kind, nil, kind) else nil
+		if combo then
+			runCombo(cell, combo, time)
+		else
+			set(cell, kind, time)
+		end
+	end
+end
+
+-- Hits every cell within `radius` studs of `position` with `element`, running matching surface combos.
+function SurfaceService.hit(position: Vector3, radius: number, element: Types.Element)
+	local time = now()
+	for _, cell in SurfaceRules.cellsNear(floors, position, radius) do
+		local slot = slots[SurfaceRules.key(cell)]
+		local combo = if slot then SurfaceRules.combo(slot.kind, element, nil) else nil
+		if combo then
+			runCombo(cell, combo, time)
+		end
+	end
+end
+
+-- The surface on the cell under `position`, if any.
+function SurfaceService.getAt(position: Vector3): Types.SurfaceKind?
+	local cell = SurfaceRules.cellAt(floors, position)
+	local slot = if cell then slots[SurfaceRules.key(cell)] else nil
+	return if slot then slot.kind else nil
+end
+
+function SurfaceService.clear()
+	generation += 1
+	for _, slot in slots do
+		set(slot.cell, nil, 0)
+	end
+end
+
+-- Ends run-out surfaces and gives each enemy on a surface its statuses.
+local function tick(time: number)
+	for _, slot in slots do
+		if time >= slot.expires then
+			set(slot.cell, nil, time)
+		end
+	end
+	for _, body in EnemyService.bodies(time) do
+		local cell = SurfaceRules.cellAt(floors, body.position)
+		local slot = if cell then slots[SurfaceRules.key(cell)] else nil
+		if slot then
+			for _, status in Config.SURFACES[slot.kind].statuses do
+				EnemyService.applyStatus(body.instance, status)
+			end
+		end
+	end
+end
+
+-- Uses `arenaFloors` (every upward GridSurface) as the cell grid. Call once, after EnemyService.start.
+function SurfaceService.start(arenaFloors: { Types.Floor })
+	floors = arenaFloors
+	for i, floor in floors do
+		folder:SetAttribute(SurfaceRules.floorAttr(i), floor.cframe)
+		folder:SetAttribute(SurfaceRules.floorSizeAttr(i), floor.size)
+	end
+	folder.Parent = ReplicatedStorage
+
+	EnemyService.onHit(function(position, element)
+		SurfaceService.hit(position, 0, element)
+	end)
+	RunService.Heartbeat:Connect(function()
+		local time = now()
+		if time >= nextTick then
+			nextTick = time + Config.SURFACE_TICK
+			tick(time)
+		end
+	end)
+
+	if RunService:IsStudio() then
+		local debugPlace = Instance.new("BindableEvent")
+		debugPlace.Name = "DebugPlaceSurface"
+		debugPlace.Event:Connect(function(position: unknown, radius: unknown, kind: unknown)
+			if typeof(position) == "Vector3" and typeof(radius) == "number" and typeof(kind) == "string" then
+				SurfaceService.place(position, radius, kind)
+			end
+		end)
+		debugPlace.Parent = ServerStorage
+		local debugHit = Instance.new("BindableEvent")
+		debugHit.Name = "DebugHitSurface"
+		debugHit.Event:Connect(function(position: unknown, radius: unknown, element: unknown)
+			if
+				typeof(position) == "Vector3"
+				and typeof(radius) == "number"
+				and typeof(element) == "string"
+				and (Config.ELEMENT_COLORS :: any)[element]
+			then
+				SurfaceService.hit(position, radius, element :: Types.Element)
+			end
+		end)
+		debugHit.Parent = ServerStorage
+	end
+end
+
+return SurfaceService
