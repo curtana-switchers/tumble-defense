@@ -1,5 +1,6 @@
 --!strict
--- Placing, upgrading and selling defenses on the arena's grids (BuildRules), in the build phase only. Placing
+-- Placing, upgrading and selling defenses on the arena's grids (BuildRules), in the build phase only. Only traps in
+-- the player's loadout can be placed (LoadoutService). Placing
 -- and upgrading (UpgradeRules: Tier, MaxHp and Zone change) spend coins (EconomyService); selling refunds part
 -- of all that was spent. Upgrades and sales are for the owner or, once they left, anyone.
 -- Grids reach clients as ReplicatedStorage[BuildRules.FOLDER] attributes; placed defenses are Models in
@@ -22,6 +23,7 @@ local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EconomyService = require(script.Parent.EconomyService)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.EnemyService)
+local LoadoutService = require(script.Parent.LoadoutService)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local SurfaceService = require(script.Parent.SurfaceService)
@@ -56,7 +58,7 @@ local function cellsOf(defense: Model): { string }
 	)
 end
 
--- Places `id` for `player` if it fits and they can pay. Returns the new defense, or nil.
+-- Places `id` for `player` if it is in their loadout, fits and they can pay. Returns the new defense, or nil.
 function DefenseService.place(
 	player: Player,
 	id: Types.DefenseId,
@@ -67,7 +69,7 @@ function DefenseService.place(
 ): Model?
 	local stats = Config.DEFENSES[id]
 	local position = PlayerService.position(player)
-	if not stats or not position then
+	if not stats or not position or not LoadoutService.hasTrap(player, id) then
 		return nil
 	end
 	local problem = BuildRules.canPlace(grids, occupied, stats, gridIndex, x, z, EconomyService.get(player), position)

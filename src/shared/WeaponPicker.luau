@@ -1,10 +1,11 @@
 --!strict
--- Client only, used by both places: a weapon picker panel. Clicking a weapon asks the server to equip it
+-- Client only, used by both places: a picker panel for the starter weapons. Clicking a weapon asks the server to equip it
 -- (RequestEquipWeapon); the highlight follows the server's WeaponRules.ATTR.Weapon.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Config = require(script.Parent.Config)
+local LoadoutRules = require(script.Parent.LoadoutRules)
 local Remotes = require(script.Parent.Remotes)
 local Types = require(script.Parent.Types)
 local WeaponRules = require(script.Parent.WeaponRules)
@@ -28,7 +29,7 @@ function WeaponPicker.start(isVisible: () -> boolean, hint: string)
 	local panel = Instance.new("Frame")
 	panel.AnchorPoint = Vector2.new(0, 1)
 	panel.Position = UDim2.new(0, 16, 1, -16)
-	panel.Size = UDim2.fromOffset(200, 64 + #WeaponRules.IDS * (BUTTON_HEIGHT + 6))
+	panel.Size = UDim2.fromOffset(200, 64 + #LoadoutRules.STARTER_WEAPONS * (BUTTON_HEIGHT + 6))
 	panel.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
 	panel.BackgroundTransparency = 0.3
 	panel.Parent = gui
@@ -49,7 +50,7 @@ function WeaponPicker.start(isVisible: () -> boolean, hint: string)
 	label(hint, 34, 18)
 
 	local buttons: { [Types.WeaponId]: TextButton } = {}
-	for i, weapon in WeaponRules.IDS do
+	for i, weapon in LoadoutRules.STARTER_WEAPONS do
 		local stats = Config.WEAPONS[weapon]
 		local button = Instance.new("TextButton")
 		button.Name = weapon

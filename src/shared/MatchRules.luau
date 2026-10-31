@@ -1,9 +1,9 @@
 --!strict
 -- Pure match rules plus the attribute names MatchService sets for clients. Testable through MCP.
 local Config = require(script.Parent.Config)
+local LoadoutRules = require(script.Parent.LoadoutRules)
 local Types = require(script.Parent.Types)
 local Validate = require(script.Parent.Validate)
-local WeaponRules = require(script.Parent.WeaponRules)
 
 local MatchRules = {}
 
@@ -77,26 +77,50 @@ local isSetup = Validate.struct({
 	map = Validate.string(64),
 	party = Validate.array(Validate.integer(1, 2 ^ 53), Config.SURVIVAL_MAX_PLAYERS),
 	weapons = Validate.optional(
-		Validate.map(Validate.string(20), Validate.oneOf(WeaponRules.IDS), Config.SURVIVAL_MAX_PLAYERS)
+		Validate.map(Validate.string(20), Validate.oneOf(LoadoutRules.STARTER_WEAPONS), Config.SURVIVAL_MAX_PLAYERS)
+	),
+	traps = Validate.optional(
+		Validate.map(
+			Validate.string(20),
+			Validate.array(Validate.oneOf(LoadoutRules.STARTER_TRAPS), Config.STARTER_TRAPS),
+			Config.SURVIVAL_MAX_PLAYERS
+		)
 	),
 })
 
 -- Teleport data that arrived with a player, as a fresh MatchSetup, or nil unless it is one the lobby could
--- have sent: a known mode and map, a party of 1 to SURVIVAL_MAX_PLAYERS user ids, and known weapons.
+-- have sent: a known mode and map, a party of 1 to SURVIVAL_MAX_PLAYERS user ids, starter weapons, and up to
+-- Config.STARTER_TRAPS different starter traps each.
 function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 	if not isSetup(data) then
 		return nil
 	end
-	local raw =
-		data :: { mode: Types.MatchMode, map: string, party: { number }, weapons: { [string]: Types.WeaponId }? }
+	local raw = data :: {
+		mode: Types.MatchMode,
+		map: string,
+		party: { number },
+		weapons: { [string]: Types.WeaponId }?,
+		traps: { [string]: { Types.DefenseId } }?,
+	}
 	if table.find(Config.SURVIVAL_MAPS, raw.map) == nil or #raw.party == 0 then
 		return nil
+	end
+	local traps: { [string]: { Types.DefenseId } }? = nil
+	if raw.traps then
+		traps = {}
+		for userId, picks in raw.traps do
+			if not LoadoutRules.isUnique(picks) then
+				return nil
+			end
+			(traps :: { [string]: { Types.DefenseId } })[userId] = table.clone(picks)
+		end
 	end
 	return {
 		mode = raw.mode,
 		map = raw.map,
 		party = table.clone(raw.party),
 		weapons = raw.weapons and table.clone(raw.weapons),
+		traps = traps,
 	}
 end
 

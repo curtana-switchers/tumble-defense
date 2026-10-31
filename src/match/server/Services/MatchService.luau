@@ -4,7 +4,7 @@
 -- falling or a passed surrender vote (MatchRules.surrenderOutcome) loses. Either way the end screen shows, then everyone goes back to the lobby.
 -- The match starts when the first party member arrives; others join as they arrive, and until then (or
 -- Config.PARTY_JOIN_TIMEOUT) they count toward ready-up and surrender votes. Characters and HP are
--- PlayerService's, weapons WeaponService's (swapped only in the build phase). Wallets are EconomyService's (kills
+-- PlayerService's, loadouts LoadoutService's (weapons swapped only in the build phase). Wallets are EconomyService's (kills
 -- pay everyone a share) and defenses DefenseService's (placed and sold only in the build phase; they fight
 -- on their own).
 -- State reaches clients as attributes (MatchRules.ATTR); intents arrive through RemoteService.
@@ -16,6 +16,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
 local EnemyService = require(script.Parent.EnemyService)
+local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
+local LoadoutService = require(script.Parent.LoadoutService)
 local MapService = require(script.Parent.MapService)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PlayerService = require(script.Parent.PlayerService)
@@ -198,7 +200,11 @@ local function addPlayer(player: Player)
 	player:SetAttribute(ATTR.InMatch, true)
 	PlayerService.add(player)
 	EconomyService.add(player)
-	WeaponService.add(player, WeaponRules.pick(own.weapons, player.UserId))
+	LoadoutService.add(
+		player,
+		WeaponRules.pick(own.weapons, player.UserId),
+		LoadoutRules.startingTraps(own, player.UserId)
+	)
 	if match.phase == "Idle" then
 		setPhase("Build", 0)
 	else
@@ -217,7 +223,7 @@ local function removePlayer(player: Player)
 	player:SetAttribute(ATTR.SurrenderVote, nil)
 	PlayerService.remove(player)
 	EconomyService.remove(player)
-	WeaponService.remove(player)
+	LoadoutService.remove(player)
 	if #match.players == 0 then
 		MatchService.endMatch()
 	else
@@ -273,7 +279,7 @@ local function step()
 end
 
 -- Loads the setup's arena and runs its match. Call once. With `ownSetup`, each player joins with the
--- setup they arrived with (their weapon, and only if its party lists them); without it, with `setup`.
+-- setup they arrived with (their weapon and starter traps, and only if its party lists them); without it, with `setup`.
 function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Types.MatchSetup?)?)
 	arrivalSetup = ownSetup
 	local waves = SurvivalWaves[setup.map]

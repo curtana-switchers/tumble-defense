@@ -1,10 +1,13 @@
 --!strict
--- The weapon each lobby player picks (WeaponRules.ATTR.Weapon). QueueService sends it to the match.
+-- The loadout each lobby player picks: a starter weapon (WeaponRules.ATTR.Weapon) and starter traps in the
+-- first Config.STARTER_TRAPS slots (LoadoutRules.slotAttr; Config.DEFAULT_TRAPS until a pick menu exists).
+-- QueueService sends both to the match.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
@@ -16,18 +19,38 @@ function LoadoutService.getWeapon(player: Player): Types.WeaponId
 	return WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon)) or Config.DEFAULT_WEAPON
 end
 
+-- The starter traps in `player`'s slots, in slot order.
+function LoadoutService.getTraps(player: Player): { Types.DefenseId }
+	local slots = LoadoutRules.readSlots(player:GetAttributes())
+	local traps = {}
+	for index = 1, Config.STARTER_TRAPS do
+		local id = slots[index]
+		if id and table.find(LoadoutRules.STARTER_TRAPS, id) and not table.find(traps, id) then
+			table.insert(traps, id)
+		end
+	end
+	return traps
+end
+
 function LoadoutService.start()
 	local function onPlayerAdded(player: Player)
 		player:SetAttribute(WeaponRules.ATTR.Weapon, Config.DEFAULT_WEAPON)
+		for index = 1, Config.STARTER_TRAPS do
+			player:SetAttribute(LoadoutRules.slotAttr(index), Config.DEFAULT_TRAPS[index])
+		end
 	end
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)
 	end
 
-	RemoteService.listen("RequestEquipWeapon", { Validate.oneOf(WeaponRules.IDS) }, function(player, weapon)
-		player:SetAttribute(WeaponRules.ATTR.Weapon, weapon)
-	end)
+	RemoteService.listen(
+		"RequestEquipWeapon",
+		{ Validate.oneOf(LoadoutRules.STARTER_WEAPONS) },
+		function(player, weapon)
+			player:SetAttribute(WeaponRules.ATTR.Weapon, weapon)
+		end
+	)
 end
 
 return LoadoutService

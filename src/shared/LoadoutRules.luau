@@ -1,0 +1,90 @@
+--!strict
+-- Pure loadout rules plus the attribute names LoadoutService sets for clients. Testable through MCP.
+-- A loadout is a weapon (WeaponRules.ATTR.Weapon) and Config.LOADOUT_SLOTS trap slots, which keys 1-6 place.
+-- The weapon and the first Config.STARTER_TRAPS slots are free picks from the starter pool; the rest fill in the run.
+local BuildRules = require(script.Parent.BuildRules)
+local Config = require(script.Parent.Config)
+local Types = require(script.Parent.Types)
+local WeaponRules = require(script.Parent.WeaponRules)
+
+local LoadoutRules = {}
+
+-- Player: Slot1 to Slot<LOADOUT_SLOTS> (Types.DefenseId, nil = empty), set by the server in both places (the
+-- lobby fills only the starter slots).
+function LoadoutRules.slotAttr(index: number): string
+	return `Slot{index}`
+end
+
+-- The starter pool, in menu order.
+local starterTraps: { Types.DefenseId } = {}
+for _, id in BuildRules.IDS do
+	if Config.DEFENSES[id].starter then
+		table.insert(starterTraps, id)
+	end
+end
+local starterWeapons: { Types.WeaponId } = {}
+for _, id in WeaponRules.IDS do
+	if Config.WEAPONS[id].starter then
+		table.insert(starterWeapons, id)
+	end
+end
+LoadoutRules.STARTER_TRAPS = table.freeze(starterTraps)
+LoadoutRules.STARTER_WEAPONS = table.freeze(starterWeapons)
+
+-- True when no id appears twice.
+function LoadoutRules.isUnique(ids: { string }): boolean
+	local seen = {}
+	for _, id in ids do
+		if seen[id] then
+			return false
+		end
+		seen[id] = true
+	end
+	return true
+end
+
+assert(Config.WEAPONS[Config.DEFAULT_WEAPON].starter, "Config.DEFAULT_WEAPON is not a starter weapon")
+assert(#Config.DEFAULT_TRAPS <= Config.STARTER_TRAPS, "Config.DEFAULT_TRAPS has too many traps")
+assert(LoadoutRules.isUnique(Config.DEFAULT_TRAPS), "Config.DEFAULT_TRAPS repeats a trap")
+for _, id in Config.DEFAULT_TRAPS do
+	assert(table.find(starterTraps, id), `Config.DEFAULT_TRAPS: {id} is not a starter trap`)
+end
+assert(#Config.TEST_TRAPS <= Config.LOADOUT_SLOTS, "Config.TEST_TRAPS has too many traps")
+assert(LoadoutRules.isUnique(Config.TEST_TRAPS), "Config.TEST_TRAPS repeats a trap")
+for _, id in Config.TEST_TRAPS do
+	assert(Config.DEFENSES[id], `Config.TEST_TRAPS: {id} is not a defense`)
+end
+
+-- The traps a player starts a match with, in slot order: TEST_TRAPS in a test match (no party), else the
+-- starter picks they brought from the lobby, or DEFAULT_TRAPS without any.
+function LoadoutRules.startingTraps(setup: Types.MatchSetup, userId: number): { Types.DefenseId }
+	if setup.party == nil then
+		return table.clone(Config.TEST_TRAPS)
+	end
+	local picks = setup.traps and setup.traps[tostring(userId)]
+	return table.clone(picks or Config.DEFAULT_TRAPS)
+end
+
+-- The slots in a player's attributes: slot index -> defense id, empty slots missing.
+function LoadoutRules.readSlots(attributes: { [string]: unknown }): { [number]: Types.DefenseId }
+	local slots = {}
+	for index = 1, Config.LOADOUT_SLOTS do
+		local id = attributes[LoadoutRules.slotAttr(index)]
+		if typeof(id) == "string" and Config.DEFENSES[id] then
+			slots[index] = id
+		end
+	end
+	return slots
+end
+
+-- The slot holding `id`, or nil.
+function LoadoutRules.slotOf(slots: { [number]: Types.DefenseId }, id: Types.DefenseId): number?
+	for index = 1, Config.LOADOUT_SLOTS do
+		if slots[index] == id then
+			return index
+		end
+	end
+	return nil
+end
+
+return LoadoutRules

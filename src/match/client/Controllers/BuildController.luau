@@ -2,7 +2,8 @@
 -- In the build phase, the build menu and placement (the coin counter is MatchHud's). Aiming always uses the
 -- crosshair at screen center. B opens the menu: it frees the cursor (CameraController.setMenuOpen) so the build
 -- menu, the weapon picker and the card can be clicked; picking a defense or leaving the build phase closes it.
--- Pick a defense (button or number key) and a see-through preview snaps to the grid under the crosshair: green
+-- The menu lists the loadout's trap slots (LoadoutRules.slotAttr). Pick a defense (button or number key) and a
+-- see-through preview snaps to the grid under the crosshair: green
 -- where it fits, yellow where its reach misses every enemy lane (still placeable), red with the reason where
 -- not; the cells enemies walk over are tinted meanwhile, and the defense's zone (DefenseRules.zone) shows in the
 -- same color. A wall trap whose zone stays above the enemies counts as missing too. Left mouse places (RequestPlaceDefense), R turns it, Q or the
@@ -22,6 +23,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
+local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -58,10 +60,8 @@ local NUMBER_KEYS = {
 	Enum.KeyCode.Four,
 	Enum.KeyCode.Five,
 	Enum.KeyCode.Six,
-	Enum.KeyCode.Seven,
-	Enum.KeyCode.Eight,
-	Enum.KeyCode.Nine,
 }
+assert(#NUMBER_KEYS >= Config.LOADOUT_SLOTS, "BuildController needs a number key per loadout slot")
 
 local PROBLEM_TEXT: { [string]: string } = {
 	WrongSurface = "Goes on a %s",
@@ -163,7 +163,7 @@ function BuildController.start()
 	local panel = Instance.new("Frame")
 	panel.AnchorPoint = Vector2.new(1, 0.5)
 	panel.Position = UDim2.new(1, -16, 0.5, 0)
-	panel.Size = UDim2.fromOffset(230, 82 + #BuildRules.IDS * (BUTTON_HEIGHT + 6))
+	panel.Size = UDim2.fromOffset(230, 82 + Config.LOADOUT_SLOTS * (BUTTON_HEIGHT + 6))
 	panel.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
 	panel.BackgroundTransparency = 0.3
 	panel.Parent = gui
@@ -185,16 +185,28 @@ function BuildController.start()
 		end
 	end
 
-	local buttons: { [Types.DefenseId]: TextButton } = {}
-	for i, id in BuildRules.IDS do
-		local stats = Config.DEFENSES[id]
-		local button = makeButton(panel, 36 + (i - 1) * (BUTTON_HEIGHT + 6), BUTTON_HEIGHT)
-		button.Name = id
-		button.Text = `[{i}] {stats.displayName} · {stats.cost}`
+	-- The loadout's slots, kept in step with the player's slot attributes.
+	local slots = LoadoutRules.readSlots(player:GetAttributes())
+	local slotAttrs: { [string]: true } = {}
+	for index = 1, Config.LOADOUT_SLOTS do
+		slotAttrs[LoadoutRules.slotAttr(index)] = true
+	end
+	player.AttributeChanged:Connect(function(name)
+		if slotAttrs[name] then
+			slots = LoadoutRules.readSlots(player:GetAttributes())
+		end
+	end)
+
+	local buttons: { TextButton } = {}
+	for index = 1, Config.LOADOUT_SLOTS do
+		local button = makeButton(panel, 36 + (index - 1) * (BUTTON_HEIGHT + 6), BUTTON_HEIGHT)
+		button.Name = `Slot{index}`
 		button.Activated:Connect(function()
-			choose(id)
+			if slots[index] then
+				choose(slots[index])
+			end
 		end)
-		buttons[id] = button
+		buttons[index] = button
 	end
 
 	-- The managed defense's card, left of the build menu.
@@ -311,8 +323,8 @@ function BuildController.start()
 			return
 		end
 		local number = table.find(NUMBER_KEYS, input.KeyCode)
-		if number and BuildRules.IDS[number] then
-			choose(BuildRules.IDS[number])
+		if number and slots[number] then
+			choose(slots[number])
 		elseif input.KeyCode == MENU_KEY then
 			setMenu(not menuOpen)
 		elseif input.KeyCode == CANCEL_KEY then
@@ -434,7 +446,7 @@ function BuildController.start()
 		local building = gui.Enabled and phase == "Build"
 		panel.Visible = building
 		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
-		if not building then
+		if not building or (selected and not LoadoutRules.slotOf(slots, selected)) then
 			selected = nil
 			if menuOpen then
 				setMenu(false)
@@ -449,7 +461,7 @@ function BuildController.start()
 		hovered = nil
 		local zoneShown = false
 		laneTiles.Parent = if selected then workspace else nil
-		local hint = `Pick a defense [1-{#BuildRules.IDS}]`
+		local hint = `Pick a defense [1-{Config.LOADOUT_SLOTS}]`
 		if selected then
 			hint = updatePreview(selected, ray, character, if root and root:IsA("BasePart") then root else nil)
 			zoneShown = zonePart.Parent ~= nil
@@ -478,10 +490,13 @@ function BuildController.start()
 		end
 		hintLabel.Text = hint
 
-		for id, button in buttons do
-			local affordable = coins >= Config.DEFENSES[id].cost
-			button.BackgroundColor3 = if id == selected
-				then Config.DEFENSES[id].color
+		for index, button in buttons do
+			local id = slots[index]
+			local stats = id and Config.DEFENSES[id]
+			local affordable = stats ~= nil and coins >= stats.cost
+			button.Text = if stats then `[{index}] {stats.displayName} · {stats.cost}` else `[{index}] Empty`
+			button.BackgroundColor3 = if stats and id == selected
+				then stats.color
 				elseif affordable then IDLE_COLOR
 				else POOR_COLOR
 			button.TextTransparency = if affordable then 0 else 0.5

@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local EnemyService = require(script.Parent.EnemyService)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
@@ -291,14 +292,18 @@ local function useSpecial(player: Player, aim: Vector3)
 	player:SetAttribute(WeaponRules.ATTR.SpecialAt, time)
 end
 
--- `canSwap` says whether a player may change weapons right now. Call once.
+-- `canSwap` says whether a player may change weapons right now (to a starter weapon). Call once.
 function WeaponService.start(canSwap: (player: Player) -> boolean)
-	RemoteService.listen("RequestEquipWeapon", { Validate.oneOf(WeaponRules.IDS) }, function(player, weapon)
-		local id = WeaponRules.toWeapon(weapon)
-		if id and holders[player] and canSwap(player) then
-			WeaponService.equip(player, id)
+	RemoteService.listen(
+		"RequestEquipWeapon",
+		{ Validate.oneOf(LoadoutRules.STARTER_WEAPONS) },
+		function(player, weapon)
+			local id = WeaponRules.toWeapon(weapon)
+			if id and holders[player] and canSwap(player) then
+				WeaponService.equip(player, id)
+			end
 		end
-	end)
+	)
 	RemoteService.listen("RequestAttack", { Validate.unitVector3() }, function(player, aim)
 		attack(player, aim :: Vector3)
 	end)

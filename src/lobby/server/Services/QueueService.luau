@@ -57,13 +57,16 @@ end
 local function handOff(party: { Player })
 	local userIds = {}
 	local weapons: { [string]: Types.WeaponId } = {}
+	local traps: { [string]: { Types.DefenseId } } = {}
 	for i, player in party do
 		userIds[i] = player.UserId
 		weapons[tostring(player.UserId)] = LoadoutService.getWeapon(player)
+		traps[tostring(player.UserId)] = LoadoutService.getTraps(player)
 		handedOff[player] = true
 		teleporting[player] = true
 	end
-	local setup: Types.MatchSetup = { mode = "Survival", map = Config.SURVIVAL_MAP, party = userIds, weapons = weapons }
+	local setup: Types.MatchSetup =
+		{ mode = "Survival", map = Config.SURVIVAL_MAP, party = userIds, weapons = weapons, traps = traps }
 	task.spawn(function()
 		if not Teleport.toMatch(party, setup) then
 			for _, player in party do

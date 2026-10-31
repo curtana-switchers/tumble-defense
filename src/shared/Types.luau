@@ -211,6 +211,7 @@ export type Zone = { cframe: CFrame, size: Vector3, round: boolean }
 export type DefenseStats = {
 	displayName: string,
 	order: number,
+	starter: boolean,
 	surface: GridSurface,
 	kind: DefenseKind,
 	element: Element,
@@ -302,6 +303,7 @@ export type SoundEffect = { id: string, volume: number, pitch: number }
 export type WeaponStats = {
 	displayName: string,
 	order: number,
+	starter: boolean,
 	kind: WeaponKind,
 	element: Element,
 	damage: number,
@@ -382,7 +384,13 @@ export type KnockPlan = {
 -- What a match place runs. The lobby sends it as teleport data. `party` lists the user IDs allowed in;
 -- nil lets anyone in (a test match started straight in the match place). `weapons` maps
 -- tostring(userId) to the weapon picked in the lobby (string keys survive teleport data); missing entries
--- get Config.DEFAULT_WEAPON.
-export type MatchSetup = { mode: MatchMode, map: string, party: { number }?, weapons: { [string]: WeaponId }? }
+-- get Config.DEFAULT_WEAPON. `traps` maps it the same way to the starter traps picked there (LoadoutRules.pickTraps).
+export type MatchSetup = {
+	mode: MatchMode,
+	map: string,
+	party: { number }?,
+	weapons: { [string]: WeaponId }?,
+	traps: { [string]: { DefenseId } }?,
+}
 
 return {}

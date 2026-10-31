@@ -130,11 +130,12 @@ Config.BUILD_RANGE = 60
 
 -- Defenses (Types.DefenseStats, DefenseRules). Footprints are `size` x `size` cells; `reach` = how far their
 -- effect reaches sideways from the footprint's middle, in studs. `upgrades` = tiers I-III (UpgradeRules): each
--- one's cost and the stats it changes.
+-- one's cost and the stats it changes. `starter` = in the starter pool (LoadoutRules), else shop-only.
 Config.DEFENSES = {
 	SpringPad = {
 		displayName = "Spring Pad",
 		order = 1,
+		starter = true,
 		surface = "Floor",
 		kind = "Trap",
 		element = "Heavy",
@@ -161,6 +162,7 @@ Config.DEFENSES = {
 	Sprinkler = {
 		displayName = "Sprinkler",
 		order = 2,
+		starter = true,
 		surface = "Floor",
 		kind = "Tower",
 		element = "Water",
@@ -191,6 +193,7 @@ Config.DEFENSES = {
 	WallPuncher = {
 		displayName = "Wall Puncher",
 		order = 3,
+		starter = true,
 		surface = "Wall",
 		kind = "Trap",
 		element = "Heavy",
@@ -217,6 +220,7 @@ Config.DEFENSES = {
 	ZapperCoil = {
 		displayName = "Zapper Coil",
 		order = 4,
+		starter = false,
 		surface = "Wall",
 		kind = "Tower",
 		element = "Shock",
@@ -246,6 +250,7 @@ Config.DEFENSES = {
 	Bonker = {
 		displayName = "Bonker",
 		order = 5,
+		starter = true,
 		surface = "Ceiling",
 		kind = "Trap",
 		element = "Heavy",
@@ -273,6 +278,7 @@ Config.DEFENSES = {
 	MagmaDropper = {
 		displayName = "Magma Dropper",
 		order = 6,
+		starter = false,
 		surface = "Ceiling",
 		kind = "Trap",
 		element = "Fire",
@@ -344,11 +350,12 @@ Config.MOVE_SNAP_TIME = 0.75
 -- Seconds from a player going down to their respawn.
 Config.PLAYER_RESPAWN_TIME = 5
 
--- Weapons. Each has a basic attack and a special (Types.WeaponSpecial).
+-- Weapons. Each has a basic attack and a special (Types.WeaponSpecial). `starter` as for defenses.
 Config.WEAPONS = {
 	FoamBlaster = {
 		displayName = "Foam Blaster",
 		order = 1,
+		starter = true,
 		kind = "Ranged",
 		element = "Physical",
 		damage = 10,
@@ -378,6 +385,7 @@ Config.WEAPONS = {
 	BonkHammer = {
 		displayName = "Bonk Hammer",
 		order = 2,
+		starter = true,
 		kind = "Melee",
 		element = "Heavy",
 		damage = 45,
@@ -406,6 +414,14 @@ Config.WEAPONS = {
 	},
 } :: { [string]: Types.WeaponStats }
 Config.DEFAULT_WEAPON = "FoamBlaster"
+
+-- Loadouts (LoadoutRules): a weapon and LOADOUT_SLOTS trap slots, the first STARTER_TRAPS of them free picks from
+-- the starter pool. DEFAULT_TRAPS fill them when no picks came from the lobby; a test match (no party) gets
+-- TEST_TRAPS so every defense can be tried.
+Config.LOADOUT_SLOTS = 6
+Config.STARTER_TRAPS = 3
+Config.DEFAULT_TRAPS = table.freeze({ "SpringPad", "WallPuncher", "Bonker" })
+Config.TEST_TRAPS = table.freeze({ "SpringPad", "Sprinkler", "WallPuncher", "ZapperCoil", "Bonker", "MagmaDropper" })
 
 -- Sound effects (Sounds.play). Our own, made by scripts/gen_sounds.py into assets/sounds/ and uploaded;
 -- "" = silent. Frequent sounds sit quieter.
