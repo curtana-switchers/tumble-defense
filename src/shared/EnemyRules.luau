@@ -14,7 +14,7 @@ EnemyRules.TAG = "Enemy"
 -- Each enemy Folder: Kind, Route (index into the field's routes), Lane (studs sideways from the route, see
 -- lanePath; its distances are along that lane), Distance (route distance at StartedAt),
 -- StartedAt (server time), Speed, Hp, MaxHp.
--- While knocked it also has KnockOrigin, KnockVelocity, KnockAt and KnockRejoinMax (see Types.Knock);
+-- While knocked it also has KnockOrigin, KnockVelocity, KnockAt, KnockRejoinMax and KnockSpeed (see Types.Knock);
 -- the walk attributes take over again once the knock plan ends. AttackAt = server time of its latest attack.
 -- Combo/ComboAt = the latest status combo's displayName and server time. Juggle/JuggleAt = the latest Juggle
 -- count of 2 or more and its server time. Aura = its AuraId (Enchanted), set at spawn. Statuses: StatusRules.attr. Armor pieces: ArmorRules.attr.
@@ -35,6 +35,7 @@ EnemyRules.ATTR = table.freeze({
 	KnockVelocity = "KnockVelocity",
 	KnockAt = "KnockAt",
 	KnockRejoinMax = "KnockRejoinMax",
+	KnockSpeed = "KnockSpeed",
 	AttackAt = "AttackAt",
 	Combo = "Combo",
 	ComboAt = "ComboAt",
@@ -205,15 +206,17 @@ function EnemyRules.readKnock(attributes: { [string]: unknown }): Types.Knock?
 	local ATTR = EnemyRules.ATTR
 	local origin, velocity = attributes[ATTR.KnockOrigin], attributes[ATTR.KnockVelocity]
 	local at, rejoinMax = attributes[ATTR.KnockAt], attributes[ATTR.KnockRejoinMax]
+	local speed = attributes[ATTR.KnockSpeed]
 	if
 		typeof(origin) ~= "Vector3"
 		or typeof(velocity) ~= "Vector3"
 		or typeof(at) ~= "number"
 		or typeof(rejoinMax) ~= "number"
+		or typeof(speed) ~= "number"
 	then
 		return nil
 	end
-	return { origin = origin, velocity = velocity, at = at, rejoinMax = rejoinMax }
+	return { origin = origin, velocity = velocity, at = at, rejoinMax = rejoinMax, speed = speed }
 end
 
 -- The path distance of the path point closest to `point` (ignoring height), searching only up to `maxDistance`.
@@ -315,15 +318,15 @@ local function dropTime(vy: number, height: number): number
 end
 
 -- Works out a whole knock: fly, land, skid, then walk back to `path` (the enemy's route), or drop into a pit
--- on the way. Server and clients both run this, so one set of attributes describes the whole motion. The
--- skid's pit check ignores the floor bounds.
+-- on the way (landing, skidding or walking back). Server and clients both run this, so one set of attributes
+-- describes the whole motion. The skid's pit check ignores the floor bounds.
 function EnemyRules.plan(
 	field: Types.EnemyField,
 	path: Types.EnemyPath,
 	knock: Types.Knock,
-	speed: number,
 	radius: number
 ): Types.KnockPlan
+	local speed = knock.speed
 	local ground = EnemyRules.groundY(field)
 	local velocity = knock.velocity
 	local airTime = dropTime(velocity.Y, knock.origin.Y - ground)
@@ -382,8 +385,18 @@ function EnemyRules.plan(
 	plan.returnStart = slideEnd
 	plan.rejoinDistance = EnemyRules.closestDistance(path, slideEnd, knock.rejoinMax)
 	plan.rejoinPoint = EnemyRules.sample(path, plan.rejoinDistance)
-	local gap = flat(plan.rejoinPoint - slideEnd).Magnitude
+	local toward = flat(plan.rejoinPoint - slideEnd)
+	local gap = toward.Magnitude
 	plan.endsAt = plan.returnAt + if speed > 0 then gap / speed else 0
+	local pit, alpha = pitEntry(field, slideEnd, plan.rejoinPoint)
+	if pit and gap > 1e-3 and speed > 0 then
+		-- Walks into it on the way back: the Return phase runs until then.
+		local at = plan.returnAt + alpha * gap / speed
+		plan.pit, plan.fallAt, plan.fallStart, plan.fallVelocity =
+			pit, at, slideEnd + toward * alpha, toward.Unit * speed
+		plan.pitted = true
+		plan.endsAt = at + dropTime(0, ground - pitBottom(pit))
+	end
 	return plan
 end
 
@@ -420,8 +433,9 @@ function EnemyRules.planAt(
 		return EnemyRules.clampBounds(field, plan.slideStart + direction * travelled, plan.radius), facing, "Slide", 0
 	end
 	if now < plan.endsAt then
-		local alpha = (now - plan.returnAt) / (plan.endsAt - plan.returnAt)
 		local toward = flat(plan.rejoinPoint - plan.returnStart)
+		local gap = toward.Magnitude
+		local alpha = if gap > 1e-3 then math.min(1, plan.speed * (now - plan.returnAt) / gap) else 1
 		return plan.returnStart:Lerp(plan.rejoinPoint, alpha),
 			if toward.Magnitude > 1e-3 then toward.Unit else facing,
 			"Return",

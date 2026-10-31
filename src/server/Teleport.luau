@@ -75,6 +75,17 @@ local function onInitFailed(player: Player, result: Enum.TeleportResult, message
 	end
 end
 
+-- The players still in this server; anyone who left during a yield would fail the whole batch.
+local function present(players: { Player }): { Player }
+	local result = {}
+	for _, player in players do
+		if player.Parent == Players then
+			table.insert(result, player)
+		end
+	end
+	return result
+end
+
 local function send(label: string, placeId: number, players: { Player }, options: TeleportOptions?): boolean
 	if not listening then
 		listening = true
@@ -83,14 +94,18 @@ local function send(label: string, placeId: number, players: { Player }, options
 			pending[player] = nil
 		end)
 	end
-	for _, player in players do
+	for _, player in present(players) do
 		pending[player] = { placeId = placeId, options = options, attempts = 1 }
 	end
 	local ok = retry(label, function()
-		return TeleportService:TeleportAsync(placeId, players, options)
+		local still = present(players)
+		if #still > 0 then
+			TeleportService:TeleportAsync(placeId, still, options)
+		end
+		return true
 	end)
 	if not ok then
-		for _, player in players do
+		for _, player in present(players) do
 			fail(player)
 		end
 	end

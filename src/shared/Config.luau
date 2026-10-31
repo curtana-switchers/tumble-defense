@@ -38,6 +38,9 @@ Config.QUEUE_COUNTDOWN = 10
 Config.QUEUE_PAD_HEIGHT = 8
 -- The build phase waits for a ready player, then counts down this long (or ends once everyone is ready).
 Config.BUILD_READY_COUNTDOWN = 10
+-- Party members still teleporting in count toward ready-up and surrender votes (as not ready, not voted)
+-- until they arrive or this long after the match server started.
+Config.PARTY_JOIN_TIMEOUT = 30
 -- How long the end screen shows before players go back to the lobby.
 Config.END_SCREEN_DURATION = 10
 -- A surrender vote stays open this long; after one fails, a new one can start this long after it ended.

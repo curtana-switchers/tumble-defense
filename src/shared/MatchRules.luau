@@ -11,7 +11,8 @@ MatchRules.STATE_FOLDER = "MatchState"
 
 -- Where each attribute lives:
 -- Match place:
---   ReplicatedStorage.MatchState: Phase, PhaseEndsAt, Wave, WaveCount (waves to win), PlayerCount, ReadyCount,
+--   ReplicatedStorage.MatchState: Phase, PhaseEndsAt, Wave, WaveCount (waves to win), PlayerCount (incl. party
+--     members still arriving, Config.PARTY_JOIN_TIMEOUT), ReadyCount,
 --     CoreHp, CoreMaxHp, EnemiesLeft (to spawn + alive), Result (Types.MatchResult, set when the match ends),
 --     SurrenderEndsAt (the running vote's end), SurrenderYes, SurrenderNo, SurrenderReadyAt (when a new vote may start)
 --   Player: InMatch, Ready, SurrenderVote (true/false in the running vote, nil = not voted)

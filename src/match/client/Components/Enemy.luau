@@ -239,8 +239,7 @@ return function(instance: Instance): Types.Cleanup
 		if not knock then
 			plan, planAt = nil, nil
 		elseif knock.at ~= planAt then
-			local speed = attributes[ATTR.Speed]
-			plan = EnemyRules.plan(field, path, knock, if typeof(speed) == "number" then speed else 0, radius)
+			plan = EnemyRules.plan(field, path, knock, radius)
 			planAt = knock.at
 		end
 

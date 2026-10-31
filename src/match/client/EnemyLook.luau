@@ -44,6 +44,8 @@ local POP_LIFE = 2
 
 -- Head = top of the head (helmets), Chest = front of the torso (breastplates), Front = held out in front (shields).
 EnemyLook.MOUNTS = { "Head", "Chest", "Front" }
+-- Attribute on the built model: its body radius in studs (the Root part is only a tiny pivot).
+EnemyLook.RADIUS_ATTR = "Radius"
 
 local EYE = Color3.new(1, 1, 1)
 local PUPIL = Color3.fromRGB(25, 25, 30)
@@ -303,6 +305,7 @@ function EnemyLook.build(name: string, kind: Types.EnemyKind, stats: Types.Enemy
 	root.CanTouch = false
 	root.Parent = model
 	model.PrimaryPart = root
+	model:SetAttribute(EnemyLook.RADIUS_ATTR, stats.size / 2)
 	local look: Look = { model = model, root = root, tinted = {}, joints = {}, pivots = NO_PIVOTS, mounts = {} }
 	BUILDERS[kind](newBuilder(look, stats.size / 2), stats.color)
 	return look

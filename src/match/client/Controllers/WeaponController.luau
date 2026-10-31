@@ -16,6 +16,7 @@ local BuildController = require(script.Parent.BuildController)
 local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Parent.Effects)
+local EnemyLook = require(script.Parent.Parent.EnemyLook)
 local Sounds = require(script.Parent.Parent.Sounds)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -184,8 +185,9 @@ local function aimPoint(ray: Ray, character: Model, range: number): Vector3
 	if visuals then
 		for _, model in visuals:GetChildren() do
 			local body = if model:IsA("Model") then model.PrimaryPart else nil
-			if body then
-				local distance = WeaponRules.raySphere(ray.Origin, direction, body.Position, body.Size.X / 2)
+			local radius = model:GetAttribute(EnemyLook.RADIUS_ATTR)
+			if body and typeof(radius) == "number" then
+				local distance = WeaponRules.raySphere(ray.Origin, direction, body.Position, radius)
 				if distance and distance < nearest then
 					nearest = distance
 				end

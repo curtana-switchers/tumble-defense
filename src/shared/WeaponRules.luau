@@ -44,22 +44,6 @@ end
 
 -- The weapon a party member picked in the lobby, or the default.
 function WeaponRules.pick(weapons: { [string]: Types.WeaponId }?, userId: number): Types.WeaponId
-	-- True when a body of `radius` centered at `point` touches the blast sphere (`center`, `blastRadius`).
-	function WeaponRules.inBlast(center: Vector3, point: Vector3, radius: number, blastRadius: number): boolean
-		return (point - center).Magnitude <= blastRadius + radius
-	end
-
-	-- Seconds a grenade thrown at `speed` takes from `from` to `to`.
-	function WeaponRules.flightTime(from: Vector3, to: Vector3, speed: number): number
-		return math.max(WeaponRules.GRENADE_MIN_FLIGHT, (to - from).Magnitude / speed)
-	end
-
-	-- Where a grenade thrown from `from` to `to` is, `alpha` (0..1) of the way through its flight.
-	function WeaponRules.arcPoint(from: Vector3, to: Vector3, alpha: number): Vector3
-		local height = math.max(WeaponRules.GRENADE_MIN_ARC, (to - from).Magnitude * WeaponRules.GRENADE_ARC)
-		return from:Lerp(to, alpha) + Vector3.new(0, 4 * height * alpha * (1 - alpha), 0)
-	end
-
 	return WeaponRules.toWeapon(if weapons then weapons[tostring(userId)] else nil) or Config.DEFAULT_WEAPON
 end
 

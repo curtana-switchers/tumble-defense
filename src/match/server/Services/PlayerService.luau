@@ -86,8 +86,10 @@ end
 -- Roblox moves a new character to a SpawnLocation after CharacterAdded, so wait until it is in the
 -- workspace and one frame more before placing it.
 local function setUpCharacter(player: Player, character: Model)
-	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
-	character:WaitForChild("HumanoidRootPart")
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if not humanoid or not humanoid:IsA("Humanoid") or not character:WaitForChild("HumanoidRootPart", 10) then
+		return
+	end
 	humanoid.MaxHealth = Config.PLAYER_MAX_HP
 	humanoid.Health = Config.PLAYER_MAX_HP
 	humanoid.WalkSpeed = Config.PLAYER_WALK_SPEED
@@ -96,8 +98,12 @@ local function setUpCharacter(player: Player, character: Model)
 	if regen then
 		regen:Destroy()
 	end
+	-- Polled: a character destroyed before it got there never changes ancestry again.
 	while not character:IsDescendantOf(workspace) do
-		character.AncestryChanged:Wait()
+		if player.Character ~= character or player.Parent == nil then
+			return
+		end
+		task.wait()
 	end
 	task.wait()
 	if player.Character == character then

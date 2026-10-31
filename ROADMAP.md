@@ -60,7 +60,7 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 - [x] 0.1.20.0 Live teleport: user publishes both places to one game; reserved servers, server-validated teleport data, return to lobby, teleport failure retries
 - [x] 0.1.20.1 Place ids of the published experience in `Config.PLACE_IDS`
 - [x] 🎮 Checkpoint: queue in the published lobby, play a match, return to lobby
-- [ ] 🤖 AI code review of M1
+- [x] 🤖 0.1.21.0 AI code review of M1, fixes: stunned enemies walk back after a knock (no snap), walking back across a pit drops them in, combos that end a stun start stun immunity, party members still teleporting in count for ready-up and surrender, a failing match tick no longer stops the match, teleports skip players who left, no double queue during a live teleport, recoil settles back instead of drifting the aim, hover highlight survives selling, crosshair hits enemy bodies, bounded character-setup waits
 - [ ] 🎮 User playtest of M1, then tag
 
 ## M2: Content (to be planned)

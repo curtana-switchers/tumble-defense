@@ -98,6 +98,17 @@ function StatusRules.expire(state: Types.StatusState, now: number): boolean
 	return changed
 end
 
+-- Ends `status` early (a combo used it up). Ending the last stun starts stun immunity, as in `expire`.
+function StatusRules.remove(state: Types.StatusState, status: Types.StatusId, now: number)
+	if not state[status] then
+		return
+	end
+	state[status] = nil
+	if Config.STATUSES[status].stun and not StatusRules.stunned(state) then
+		StatusRules.apply(state, Config.STUN_IMMUNITY, 1, now, 1)
+	end
+end
+
 -- Move speed multiplier: 0 while stunned.
 function StatusRules.speed(state: Types.StatusState): number
 	local speed = 1

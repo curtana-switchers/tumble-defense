@@ -29,6 +29,9 @@ local aiming = false
 local locked = false
 -- Current kick in degrees: up and sideways.
 local kickPitch, kickYaw = 0, 0
+-- The kick already in the camera: Roblox's camera starts each frame from the last one's look, so only the
+-- change is applied, and the aim drifts back as the kick settles.
+local appliedPitch, appliedYaw = 0, 0
 
 -- True while the player is holding aim with a ranged weapon and is alive.
 function CameraController.isAiming(): boolean
@@ -83,7 +86,8 @@ function CameraController.start()
 		local settle = math.exp(-KICK_SETTLE * dt)
 		kickPitch *= settle
 		kickYaw *= settle
-		camera.CFrame *= CFrame.Angles(math.rad(kickPitch), math.rad(kickYaw), 0)
+		camera.CFrame *= CFrame.Angles(math.rad(kickPitch - appliedPitch), math.rad(kickYaw - appliedYaw), 0)
+		appliedPitch, appliedYaw = kickPitch, kickYaw
 
 		if humanoid then
 			humanoid.AutoRotate = not alive

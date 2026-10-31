@@ -1,7 +1,8 @@
 --!strict
 -- Survival queue on the lobby pad. When the countdown ends, the party goes to Teleport.toMatch.
 -- Handed-off players are skipped until they step off the pad, so a teleport that does not happen
--- (always, in Studio) cannot requeue them in a loop. A live teleport that fails for good lets them queue again.
+-- (always, in Studio) cannot requeue them in a loop. While a live teleport is underway they stay skipped even
+-- off the pad; one that fails for good lets them queue again.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +23,8 @@ local pad: BasePart
 local queue: { Player } = {}
 local queueEndsAt = 0
 local handedOff: { [Player]: true } = {}
+-- Handed-off players whose live teleport started and has not failed.
+local teleporting: { [Player]: true } = {}
 
 -- The root part of a living character, or nil.
 local function getRoot(player: Player): BasePart?
@@ -41,7 +44,9 @@ local function eligibleOnPad(): { Player }
 		local root = getRoot(player)
 		local onPad = root ~= nil and MatchRules.isOnPad(pad.CFrame, pad.Size, root.Position, Config.QUEUE_PAD_HEIGHT)
 		if not onPad then
-			handedOff[player] = nil
+			if not teleporting[player] then
+				handedOff[player] = nil
+			end
 		elseif not handedOff[player] then
 			table.insert(result, player)
 		end
@@ -56,9 +61,16 @@ local function handOff(party: { Player })
 		userIds[i] = player.UserId
 		weapons[tostring(player.UserId)] = LoadoutService.getWeapon(player)
 		handedOff[player] = true
+		teleporting[player] = true
 	end
 	local setup: Types.MatchSetup = { mode = "Survival", map = Config.SURVIVAL_MAP, party = userIds, weapons = weapons }
-	task.spawn(Teleport.toMatch, party, setup)
+	task.spawn(function()
+		if not Teleport.toMatch(party, setup) then
+			for _, player in party do
+				teleporting[player] = nil
+			end
+		end
+	end)
 end
 
 local function step()
@@ -92,9 +104,11 @@ function QueueService.start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		handedOff[player] = nil
+		teleporting[player] = nil
 	end)
 	Teleport.onFailed(function(player)
 		handedOff[player] = nil
+		teleporting[player] = nil
 	end)
 
 	task.spawn(function()

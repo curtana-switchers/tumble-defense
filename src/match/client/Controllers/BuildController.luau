@@ -218,11 +218,16 @@ function BuildController.start()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local highlight = Instance.new("Highlight")
-	highlight.FillTransparency = 1
-	highlight.OutlineColor = Color3.fromRGB(255, 220, 90)
-	-- Occluded flickers against the see-through zone part around the defense.
-	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	-- Lives under the hovered defense, so it goes when that defense is sold or destroyed: made anew per hover.
+	local function newHighlight(): Highlight
+		local made = Instance.new("Highlight")
+		made.FillTransparency = 1
+		made.OutlineColor = Color3.fromRGB(255, 220, 90)
+		-- Occluded flickers against the see-through zone part around the defense.
+		made.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		return made
+	end
+	local highlight = newHighlight()
 
 	local rotation = 0
 	local preview: Model? = nil
@@ -464,6 +469,8 @@ function BuildController.start()
 		showZone(zoneShown)
 		card.Visible = hovered ~= nil
 		if highlight.Adornee ~= hovered then
+			highlight:Destroy()
+			highlight = newHighlight()
 			highlight.Adornee = hovered
 			highlight.Parent = hovered
 		end

@@ -104,7 +104,7 @@ local function walk(instance: Folder, enemy: Enemy, distance: number, startedAt:
 	instance:SetAttribute(ATTR.Distance, distance)
 	instance:SetAttribute(ATTR.StartedAt, startedAt)
 	instance:SetAttribute(ATTR.Speed, enemy.speed)
-	for _, name in { ATTR.KnockOrigin, ATTR.KnockVelocity, ATTR.KnockAt, ATTR.KnockRejoinMax } do
+	for _, name in { ATTR.KnockOrigin, ATTR.KnockVelocity, ATTR.KnockAt, ATTR.KnockRejoinMax, ATTR.KnockSpeed } do
 		instance:SetAttribute(name, nil)
 	end
 end
@@ -275,7 +275,7 @@ function EnemyService.hit(instance: Folder, amount: number, element: Types.Eleme
 	local total = amount * StatusRules.damageTaken(statuses, element)
 	local combo = StatusRules.combo(statuses, element)
 	if combo then
-		statuses[combo.status] = nil
+		StatusRules.remove(statuses, combo.status, time)
 		if combo.apply then
 			addStatus(enemy, combo.apply, 1, time)
 		end
@@ -491,8 +491,11 @@ function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
 	end
 	local time = now()
 	local origin, rejoinMax = locate(enemy, time)
-	local knock: Types.Knock = { origin = origin, velocity = scaled, at = time, rejoinMax = rejoinMax }
-	enemy.plan = EnemyRules.plan(field, enemy.path, knock, enemy.speed, enemy.stats.size / 2)
+	-- A stunned enemy (speed 0) still walks back, at its unstunned speed, rather than snapping to the path.
+	local speed = if enemy.speed > 0 then enemy.speed else enemy.stats.speed * enemy.auraSpeed
+	local knock: Types.Knock = { origin = origin, velocity = scaled, at = time, rejoinMax = rejoinMax, speed = speed }
+	enemy.plan = EnemyRules.plan(field, enemy.path, knock, enemy.stats.size / 2)
+	instance:SetAttribute(ATTR.KnockSpeed, knock.speed)
 	instance:SetAttribute(ATTR.KnockOrigin, knock.origin)
 	instance:SetAttribute(ATTR.KnockVelocity, knock.velocity)
 	instance:SetAttribute(ATTR.KnockRejoinMax, knock.rejoinMax)

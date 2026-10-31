@@ -349,7 +349,8 @@ export type EnemyField = { routes: { EnemyPath }, pits: { Pit }, min: Vector3, m
 
 -- A launch: from `origin` (ground position, may be in the air) with `velocity` at server time `at`.
 -- `rejoinMax` = the furthest path distance the enemy may walk back onto, so knocks never move it forward.
-export type Knock = { origin: Vector3, velocity: Vector3, at: number, rejoinMax: number }
+-- `speed`: how fast it walks back to the path.
+export type Knock = { origin: Vector3, velocity: Vector3, at: number, rejoinMax: number, speed: number }
 
 -- Air: flying. Slide: skidding to a stop. Return: walking back to the path. Fall: dropping into a pit.
 export type KnockPhase = "Air" | "Slide" | "Return" | "Fall" | "Walk"

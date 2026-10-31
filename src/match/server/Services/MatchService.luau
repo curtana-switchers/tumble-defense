@@ -2,7 +2,8 @@
 -- Runs this server's one match for a party in an arena: build and combat phases with timers and ready-up,
 -- the Core's HP, and the waves each combat phase sends (EnemyService). Clearing the last wave wins; the Core
 -- falling or a passed surrender vote (MatchRules.surrenderOutcome) loses. Either way the end screen shows, then everyone goes back to the lobby.
--- The match starts when the first party member arrives; others join as they arrive. Characters and HP are
+-- The match starts when the first party member arrives; others join as they arrive, and until then (or
+-- Config.PARTY_JOIN_TIMEOUT) they count toward ready-up and surrender votes. Characters and HP are
 -- PlayerService's, weapons WeaponService's (swapped only in the build phase). Wallets are EconomyService's (kills
 -- pay everyone a share) and defenses DefenseService's (placed and sold only in the build phase; they fight
 -- on their own).
@@ -45,6 +46,9 @@ type Match = {
 	-- The running surrender vote's end (0 = none) and when the next one may start.
 	surrenderEndsAt: number,
 	surrenderReadyAt: number,
+	-- UserIds of party members not here yet, counted as players until `awaitUntil` (0 = no longer).
+	awaiting: { [number]: true },
+	awaitUntil: number,
 }
 
 local MatchService = {}
@@ -60,6 +64,17 @@ local function now(): number
 	return workspace:GetServerTimeNow()
 end
 
+-- Players in the match, plus party members still on their way.
+local function headcount(): number
+	local count = #match.players
+	if match.awaitUntil > 0 then
+		for _ in match.awaiting do
+			count += 1
+		end
+	end
+	return count
+end
+
 local function refreshCounts()
 	local ready = 0
 	for _, player in match.players do
@@ -68,7 +83,7 @@ local function refreshCounts()
 		end
 	end
 	state:SetAttribute(ATTR.ReadyCount, ready)
-	state:SetAttribute(ATTR.PlayerCount, #match.players)
+	state:SetAttribute(ATTR.PlayerCount, headcount())
 	if match.phase == "Build" then
 		match.phaseEndsAt = MatchRules.buildEndsAt(match.phaseEndsAt, ready, now(), Config.BUILD_READY_COUNTDOWN)
 		state:SetAttribute(ATTR.PhaseEndsAt, match.phaseEndsAt)
@@ -161,7 +176,7 @@ local function refreshVote()
 	end
 	state:SetAttribute(ATTR.SurrenderYes, yes)
 	state:SetAttribute(ATTR.SurrenderNo, no)
-	local outcome = MatchRules.surrenderOutcome(yes, no, #match.players)
+	local outcome = MatchRules.surrenderOutcome(yes, no, headcount())
 	if outcome then
 		closeVote(outcome == "Passed")
 	end
@@ -178,6 +193,7 @@ local function addPlayer(player: Player)
 		return
 	end
 	table.insert(match.players, player)
+	match.awaiting[player.UserId] = nil
 	player:SetAttribute(ATTR.InMatch, true)
 	PlayerService.add(player)
 	EconomyService.add(player)
@@ -222,13 +238,18 @@ end
 
 local function step()
 	local time = now()
+	if match.awaitUntil > 0 and time >= match.awaitUntil then
+		match.awaitUntil = 0
+		refreshCounts()
+		refreshVote()
+	end
 	if match.surrenderEndsAt > 0 and time >= match.surrenderEndsAt then
 		closeVote(false)
 	end
 	if match.phase == "Build" then
 		local ready = state:GetAttribute(ATTR.ReadyCount) :: number
 		local countedDown = match.phaseEndsAt > 0 and time >= match.phaseEndsAt
-		if countedDown or MatchRules.allReady(ready, #match.players) then
+		if countedDown or MatchRules.allReady(ready, headcount()) then
 			setPhase("Combat", 0)
 		end
 	elseif match.phase == "Combat" then
@@ -270,7 +291,16 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		combatStartedAt = 0,
 		surrenderEndsAt = 0,
 		surrenderReadyAt = 0,
+		awaiting = {},
+		awaitUntil = 0,
 	}
+	-- Only a reserved server has a real party on its way; a test match is open to whoever is here.
+	if ownSetup and setup.party then
+		for _, userId in setup.party do
+			match.awaiting[userId] = true
+		end
+		match.awaitUntil = now() + Config.PARTY_JOIN_TIMEOUT
+	end
 	setPhase("Idle", 0)
 	setVote(0)
 	state:SetAttribute(ATTR.CoreHp, match.coreHp)
@@ -327,7 +357,10 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 
 	task.spawn(function()
 		while true do
-			step()
+			-- One bad tick must not stop the match for good.
+			xpcall(step, function(message)
+				warn(`[MatchService] step failed: {message}`, debug.traceback())
+			end)
 			task.wait(Config.MATCH_TICK)
 		end
 	end)
