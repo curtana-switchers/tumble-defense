@@ -2,7 +2,8 @@
 -- The shop menu, centered on screen, opened from a shop stall's prompt (Components/ShopStall). Top: this build
 -- phase's offers (ShopRules.readOffers); clicking one buys it (RequestBuyOffer). Below: the loadout's trap slots
 -- (a bought trap goes into the first empty one; with all full, click the slot to replace first), the weapon (a
--- bought one replaces it) and the reroll button (RequestRerollShop). It frees the cursor
+-- bought one replaces it) and the reroll button (RequestRerollShop; after the gold reroll, a Robux one through
+-- RequestRobuxReroll where ShopRules.ATTR.PaidRandom allows it) with the reroll's odds under it. It frees the cursor
 -- (CameraController.setMenuOpen) and closes on its Close button, when the build phase ends, the player walks
 -- Config.SHOP_RANGE studs from the stall or dies, the loadout menu (B) opens or a defense is picked for placing.
 -- The server checks everything again.
@@ -30,6 +31,7 @@ local DONE_COLOR = Color3.fromRGB(45, 45, 55)
 local PANEL_COLOR = Color3.fromRGB(30, 30, 45)
 local COIN_COLOR = Color3.fromRGB(255, 220, 90)
 local REROLL_COLOR = Color3.fromRGB(90, 110, 170)
+local ROBUX_COLOR = Color3.fromRGB(60, 150, 90)
 local WARN_COLOR = Color3.fromRGB(255, 140, 110)
 -- Seconds the slot hint stays red after a buy that needed a slot picked.
 local WARN_TIME = 1.5
@@ -116,6 +118,7 @@ function ShopMenu.start()
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	local buyOffer = Remotes.get("RequestBuyOffer")
 	local reroll = Remotes.get("RequestRerollShop")
+	local robuxReroll = Remotes.get("RequestRobuxReroll")
 
 	local screen = Instance.new("ScreenGui")
 	screen.Name = "ShopMenu"
@@ -126,7 +129,7 @@ function ShopMenu.start()
 	local panel = Instance.new("Frame")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromOffset(WIDTH, 336)
+	panel.Size = UDim2.fromOffset(WIDTH, 372)
 	panel.BackgroundColor3 = PANEL_COLOR
 	panel.BackgroundTransparency = 0.15
 	panel.Parent = screen
@@ -137,6 +140,10 @@ function ShopMenu.start()
 	coinsLabel.TextColor3 = COIN_COLOR
 	local slotsLabel = makeLabel(panel, "", 186, 20)
 	local weaponLabel = makeLabel(panel, "", 258, 18)
+	local oddsLabel = makeLabel(panel, "", 330, 34)
+	oddsLabel.TextScaled = false
+	oddsLabel.TextSize = 14
+	oddsLabel.TextWrapped = true
 
 	local close = Instance.new("TextButton")
 	close.AnchorPoint = Vector2.new(1, 0)
@@ -205,6 +212,10 @@ function ShopMenu.start()
 		local rerolls = player:GetAttribute(ShopRules.ATTR.Rerolls) :: number? or 0
 		local cost = ShopRules.rerollCost(rerolls)
 		local coins = player:GetAttribute(BuildRules.ATTR.Coins) :: number? or 0
+		if not cost and player:GetAttribute(ShopRules.ATTR.PaidRandom) == true then
+			robuxReroll:FireServer()
+			return
+		end
 		if not cost or coins < cost then
 			Sounds.play("PlaceDenied")
 			return
@@ -281,10 +292,32 @@ function ShopMenu.start()
 			else "WEAPON · none"
 
 		local cost = ShopRules.rerollCost(attributes[ShopRules.ATTR.Rerolls] :: number? or 0)
-		rerollButton.Text = if cost then `Reroll offers · {cost}` else "No rerolls left this wave"
-		local canReroll = cost ~= nil and coins >= cost
-		rerollButton.BackgroundColor3 = if canReroll then REROLL_COLOR else DONE_COLOR
+		local robux = cost == nil and attributes[ShopRules.ATTR.PaidRandom] == true
+		rerollButton.Text = if cost
+			then `Reroll offers · {cost}`
+			elseif robux then `Reroll offers · R$ {Config.PRODUCTS.ShopReroll.robux}`
+			else "No rerolls left this wave"
+		local canReroll = robux or (cost ~= nil and coins >= cost)
+		rerollButton.BackgroundColor3 = if robux then ROBUX_COLOR elseif canReroll then REROLL_COLOR else DONE_COLOR
 		rerollButton.TextTransparency = if canReroll then 0 else 0.5
+
+		-- The odds of what a reroll brings, shown before buying one (required for the Robux reroll).
+		local odds = {}
+		if cost or robux then
+			local current = {}
+			for _, id in offers do
+				table.insert(current, id)
+			end
+			for _, entry in ShopRules.rerollOdds(ShopRules.owned(slots, weapon), current, Config.SHOP_OFFERS) do
+				if entry.chance > 0 then
+					table.insert(odds, `{ShopRules.displayName(entry.id)} {math.floor(entry.chance * 100 + 0.5)}%`)
+				end
+			end
+		end
+		oddsLabel.Text = if not (cost or robux)
+			then ""
+			elseif #odds > 0 then `Reroll odds, each item: {table.concat(odds, " · ")}`
+			else "Reroll odds: nothing left to offer"
 	end)
 end
 

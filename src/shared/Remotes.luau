@@ -32,6 +32,9 @@ Remotes.NAMES = table.freeze({
 	"RequestBuyOffer",
 	-- () Build phase, at a shop stall: new offers for ShopRules.rerollCost coins.
 	"RequestRerollShop",
+	-- () Build phase, at a shop stall, after the gold reroll, where paid random items are allowed: prompt the
+	-- ShopReroll Robux product; its receipt rerolls the offers.
+	"RequestRobuxReroll",
 } :: { string })
 
 -- Waits for a remote the server created.

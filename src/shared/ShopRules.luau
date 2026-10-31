@@ -3,6 +3,8 @@
 -- The shop sells every trap and weapon (both pools). Each build phase a player gets Config.SHOP_OFFERS random
 -- items they don't have and may reroll them once for Config.SHOP_REROLL_COST coins. A bought trap goes into an
 -- empty slot, or with every slot full replaces the one the player picks; a bought weapon replaces theirs.
+-- After the gold reroll, more cost Robux (Config.PRODUCTS.ShopReroll): a paid random item, so its odds are shown
+-- (rerollOdds) and it is only offered where PolicyService allows paid random items.
 -- Defense and weapon ids never clash, so an offer is just the id.
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
@@ -14,9 +16,10 @@ export type BuyProblem = "Sold" | "Owned" | "BadSlot" | "TooPoor"
 local ShopRules = {}
 
 -- Player: ShopOffer1 to ShopOffer<SHOP_OFFERS> (a DefenseId or WeaponId, nil = bought or none), ShopRerolls
--- (rerolls used this build phase).
+-- (rerolls used this build phase), ShopPaidRandom (true = this player may buy the Robux reroll).
 ShopRules.ATTR = table.freeze({
 	Rerolls = "ShopRerolls",
+	PaidRandom = "ShopPaidRandom",
 })
 
 function ShopRules.offerAttr(index: number): string
@@ -59,15 +62,21 @@ function ShopRules.owned(slots: { [number]: Types.DefenseId }, weapon: Types.Wea
 	return owned
 end
 
--- Up to `count` different items from the pool that aren't in `owned`, in random order. Items in `avoid` (the
--- offers being rerolled) only fill in when there aren't enough others.
-function ShopRules.roll(owned: { string }, avoid: { string }, count: number, random: Random): { string }
+-- The items a roll can pick from: not owned, split into fresh ones and ones in `avoid`.
+local function candidates(owned: { string }, avoid: { string }): ({ string }, { string })
 	local fresh, avoided = {}, {}
 	for _, id in pool do
 		if not table.find(owned, id) then
 			table.insert(if table.find(avoid, id) then avoided else fresh, id)
 		end
 	end
+	return fresh, avoided
+end
+
+-- Up to `count` different items from the pool that aren't in `owned`, in random order. Items in `avoid` (the
+-- offers being rerolled) only fill in when there aren't enough others.
+function ShopRules.roll(owned: { string }, avoid: { string }, count: number, random: Random): { string }
+	local fresh, avoided = candidates(owned, avoid)
 	random:Shuffle(fresh)
 	random:Shuffle(avoided)
 	local offers = {}
@@ -128,6 +137,29 @@ end
 -- Coins the next reroll costs after `rerolls` this build phase, or nil when no more gold rerolls are left.
 function ShopRules.rerollCost(rerolls: number): number?
 	return if rerolls < 1 then Config.SHOP_REROLL_COST else nil
+end
+
+-- True when the gold reroll is used up, so the next one costs Robux.
+function ShopRules.robuxRerollNext(rerolls: number): boolean
+	return ShopRules.rerollCost(rerolls) == nil
+end
+
+-- Each item `roll(owned, avoid, count)` can pick, in pool order, with its chance (0 to 1) to be among the new
+-- offers. Fresh items share the offers evenly; avoided ones only fill what fresh ones can't.
+function ShopRules.rerollOdds(owned: { string }, avoid: { string }, count: number): { { id: string, chance: number } }
+	local fresh, avoided = candidates(owned, avoid)
+	local freshChance = if #fresh > 0 then math.min(1, count / #fresh) else 0
+	local left = math.max(0, count - #fresh)
+	local avoidedChance = if #avoided > 0 then math.min(1, left / #avoided) else 0
+	local odds = {}
+	for _, id in pool do
+		if table.find(fresh, id) then
+			table.insert(odds, { id = id, chance = freshChance })
+		elseif table.find(avoided, id) then
+			table.insert(odds, { id = id, chance = avoidedChance })
+		end
+	end
+	return odds
 end
 
 -- The offers in a player's attributes: offer index -> id, bought or missing ones left out.

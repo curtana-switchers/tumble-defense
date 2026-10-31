@@ -303,6 +303,9 @@ export type WeaponSpecial = {
 -- A sound effect: Roblox audio asset id ("" = silent for now), volume and base pitch (PlaybackSpeed).
 export type SoundEffect = { id: string, volume: number, pitch: number }
 
+-- A Robux developer product (Marketplace): its id (0 = not created yet), price in Robux and shown name.
+export type Product = { id: number, robux: number, name: string }
+
 -- `order` sorts the picker. `cooldown` = seconds between attacks; `automatic` repeats while the button is held.
 -- Each hit launches the enemy away from the player at `knockback` studs per second, plus `lift` upward
 -- (both 0 = no knock).

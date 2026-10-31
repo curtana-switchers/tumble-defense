@@ -19,6 +19,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestSurrender = { perSecond = 2, burst = 4 },
 	RequestBuyOffer = { perSecond = 3, burst = 5 },
 	RequestRerollShop = { perSecond = 2, burst = 3 },
+	RequestRobuxReroll = { perSecond = 1, burst = 2 },
 } :: { [string]: Types.RateLimit }
 
 -- Maps. Every GridSurface's X and Z size must be a multiple of the cell size.
@@ -445,6 +446,14 @@ Config.LOADOUT_STALL_RANGE = 14
 Config.SHOP_OFFERS = 3
 Config.SHOP_REROLL_COST = 50
 Config.SHOP_RANGE = 14
+
+-- Robux developer products (Marketplace). Placeholders until the user creates them: id 0 = not created yet
+-- (faked as bought in Studio, refused live). ShopReroll: more rerolls after the gold one, a paid random item
+-- (odds shown, hidden where PolicyService restricts them). BuyIn: the defeat buy-in.
+Config.PRODUCTS = table.freeze({
+	ShopReroll = { id = 0, robux = 25, name = "Shop Reroll" },
+	BuyIn = { id = 0, robux = 99, name = "Second Chance" },
+} :: { [string]: Types.Product })
 
 -- Sound effects (Sounds.play). Our own, made by scripts/gen_sounds.py into assets/sounds/ and uploaded;
 -- "" = silent. Frequent sounds sit quieter.

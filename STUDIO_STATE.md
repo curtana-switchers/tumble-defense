@@ -21,6 +21,7 @@ _Terrain, lighting, imported meshes, packages, game settings and the like. List 
 | Item | Value | How to redo |
 |---|---|---|
 | Sound effect assets | 17 audio assets on Roblox, ids in `Config.SOUNDS` | `python scripts/gen_sounds.py`, bulk-import `assets/sounds/` in Asset Manager, drag into Workspace, read the SoundIds, delete the Sounds |
+| Developer products | None created yet: `Config.PRODUCTS` ids are 0 (placeholders, faked in Studio, refused live) | Creator Dashboard → the experience → Monetization → Developer Products; put each id in `Config.PRODUCTS` (M5) |
 | Lighting technology | Voxel in both places (Compatibility is being retired) | Both project files set `Lighting.Technology`, so `rojo build` gets it, but scripts, MCP and maybe Rojo serve cannot write it: in an open place accept Studio's "Migrate to Voxel" prompt (or Lighting → Technology in Properties), save, re-publish |
 
 Maps are files in `maps/` (see ROBLOX.md, Maps). Rojo does not delete a map that was renamed or removed from the project; delete the old copy in Studio (the pre-0.1.15.0 `ServerStorage.Maps.ToyWorkshop` was deleted from Match on 2026-10-31; the published Match keeps it until re-published). After a project file adds a new service (e.g. ServerStorage), reconnect the Rojo plugin; it cannot add services mid-session.
