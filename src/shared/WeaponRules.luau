@@ -10,9 +10,11 @@ local WeaponRules = {}
 -- Match only: SpecialTarget (Vector3) = where the last special lands or centers, then SpecialAt (number) =
 -- server time it started (nil after a weapon swap). Its next use is ready at SpecialAt + the special's cooldown.
 -- AttackAt (number) = server time of the last accepted basic attack, for other players' swing animations.
+-- AimPitch (number) = degrees up (negative down) of the last attack or special, for other players' arms.
 WeaponRules.ATTR = table.freeze({
 	Weapon = "Weapon",
 	AttackAt = "AttackAt",
+	AimPitch = "AimPitch",
 	SpecialTarget = "SpecialTarget",
 	SpecialAt = "SpecialAt",
 })
@@ -49,6 +51,28 @@ end
 
 function WeaponRules.aimOrigin(rootPosition: Vector3): Vector3
 	return rootPosition + Vector3.new(0, WeaponRules.AIM_HEIGHT, 0)
+end
+
+-- The unit aim for an attack by a character facing `facing`, at a point `toTarget` away: pitched toward it
+-- (at most Config.AIM_MAX_PITCH), turned toward it at most Config.AIM_MAX_YAW from the facing.
+function WeaponRules.forwardAim(facing: Vector3, toTarget: Vector3): Vector3
+	local front = Vector3.new(facing.X, 0, facing.Z)
+	front = if front.Magnitude > 1e-3 then front.Unit else Vector3.zAxis
+	local across = Vector3.new(toTarget.X, 0, toTarget.Z)
+	local heading = front
+	if across.Magnitude > 1e-3 then
+		local yaw = math.atan2(front:Cross(across.Unit).Y, front:Dot(across.Unit))
+		local turn = math.clamp(yaw, -math.rad(Config.AIM_MAX_YAW), math.rad(Config.AIM_MAX_YAW))
+		heading = CFrame.fromAxisAngle(Vector3.yAxis, turn):VectorToWorldSpace(front)
+	end
+	local limit = math.rad(Config.AIM_MAX_PITCH)
+	local pitch = math.clamp(math.atan2(toTarget.Y, across.Magnitude), -limit, limit)
+	return heading * math.cos(pitch) + Vector3.yAxis * math.sin(pitch)
+end
+
+-- Degrees a unit aim points up (negative down).
+function WeaponRules.pitch(aim: Vector3): number
+	return math.deg(math.asin(math.clamp(aim.Y, -1, 1)))
 end
 
 -- How far along a ray (unit `direction`) it first touches a sphere, or nil if it misses or the sphere is

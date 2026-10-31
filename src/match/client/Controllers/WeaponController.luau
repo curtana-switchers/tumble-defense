@@ -1,8 +1,8 @@
 --!strict
 -- Attack input and local feedback for the equipped weapon, plus the HP bar and respawn countdown (hidden
 -- once the match ends).
--- Left mouse attacks (held for automatic weapons, not while placing a defense) toward the mouse, or the crosshair while aiming; E uses the
--- special the same way. The client only sends the aim direction (RequestAttack, RequestSpecial);
+-- Left mouse attacks (held for automatic weapons, not while placing a defense) where the character faces,
+-- pitched toward the crosshair; E uses the special the same way. The client only sends the aim direction (RequestAttack, RequestSpecial);
 -- WeaponService finds the hits. Tracers (from the barrel), swing flashes and camera recoil are this client's
 -- own guess at the result.
 -- Specials are shown for every player from the server's WeaponRules.ATTR.SpecialAt/SpecialTarget.
@@ -296,24 +296,21 @@ function WeaponController.start()
 		onPlayer(other)
 	end
 
-	-- The unit aim from the shoulders toward the mouse (or the crosshair while the mouse is locked), level
-	-- when `level`, and the point aimed at. CameraController keeps the character facing the camera.
+	-- The unit aim from the shoulders, forward and pitched toward what is under the crosshair
+	-- (WeaponRules.forwardAim), level when `level`, and the first thing that aim meets within `range`.
+	-- CameraController keeps the character facing the camera.
 	local function takeAim(character: Model, root: BasePart, range: number, level: boolean): (Vector3, Vector3)
 		local camera = workspace.CurrentCamera
-		local screen = if CameraController.isMouseLocked()
-			then camera.ViewportSize / 2
-			else UserInputService:GetMouseLocation()
-		local ray = camera:ViewportPointToRay(screen.X, screen.Y)
+		local center = camera.ViewportSize / 2
+		local ray = camera:ViewportPointToRay(center.X, center.Y)
 		local origin = WeaponRules.aimOrigin(root.Position)
 		local target = aimPoint(ray, character, range + (camera.CFrame.Position - origin).Magnitude)
-		local aim = target - origin
+		local aim = WeaponRules.forwardAim(root.CFrame.LookVector, target - origin)
 		if level then
-			aim = Vector3.new(aim.X, 0, aim.Z)
+			local flat = Vector3.new(aim.X, 0, aim.Z)
+			aim = if flat.Magnitude > 1e-3 then flat.Unit else root.CFrame.LookVector
 		end
-		if aim.Magnitude < 1e-3 then
-			aim = root.CFrame.LookVector
-		end
-		return aim.Unit, target
+		return aim, aimPoint(Ray.new(origin, aim), character, range)
 	end
 
 	local function fire(character: Model, root: BasePart, stats: Types.WeaponStats)
@@ -374,7 +371,8 @@ function WeaponController.start()
 		local weapon = WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
 		local stats = if weapon then Config.WEAPONS[weapon] else nil
 		local alive = character ~= nil and humanoid ~= nil and humanoid.Health > 0
-		crosshair.Visible = CameraController.isMouseLocked()
+		-- Attacks always aim at screen center, so show it whenever the mouse isn't placing a defense.
+		crosshair.Visible = CameraController.isMouseLocked() or (alive and not BuildController.isPlacing())
 
 		if humanoid and alive then
 			fill.Size = UDim2.fromScale(math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1), 1)

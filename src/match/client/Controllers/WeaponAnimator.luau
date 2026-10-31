@@ -1,7 +1,8 @@
 --!strict
 -- Code-driven weapon animations for every player's character, layered on Roblox's own animations each frame.
 -- Melee: the right arm rests low, slams overhead on each attack and both arms pound for the special.
--- Ranged: the arm kicks up on each shot and the left arm throws for the grenade special.
+-- Ranged: the right arm pitches with the aim (the user's own camera; other players' AimPitch, held for
+-- AIM_HOLD seconds after a shot), kicks up on each shot, and the left arm throws for the grenade special.
 -- Attack moments come from WeaponRules.ATTR.AttackAt/SpecialAt; the user's own attacks start at once via
 -- `attacked`. Poses are keyframes of joint angles in degrees, eased between. Each swing, pound and throw
 -- lands at its weapon's `windup`, when the server applies the hit.
@@ -67,10 +68,16 @@ end
 -- Ranged recoil: the arm kicks up this many degrees and settles over RECOIL_TIME seconds.
 local RECOIL_ANGLE = 10
 local RECOIL_TIME = 0.12
+-- Seconds another player's arm keeps their last shot's pitch before lowering back to level.
+local AIM_HOLD = 1.5
+-- Higher turns the arm to a new pitch faster.
+local AIM_EASE = 15
 
 local WeaponAnimator = {}
 
 local localAttackAt = -math.huge
+-- Each player's current arm pitch in degrees, eased toward their aim.
+local pitches: { [Player]: number } = {}
 
 -- Starts the user's own attack animation now, before the server confirms it.
 function WeaponAnimator.attacked()
@@ -130,7 +137,17 @@ local function age(at: unknown, now: number): number
 	return if typeof(at) == "number" then now - at else math.huge
 end
 
-local function animate(player: Player, now: number)
+-- Degrees a player's right arm should pitch: the user's own camera, or another player's last shot.
+local function aimPitch(player: Player, sinceAttack: number, sinceSpecial: number): number
+	if player == Players.LocalPlayer then
+		return WeaponRules.pitch(workspace.CurrentCamera.CFrame.LookVector)
+	end
+	local pitch = player:GetAttribute(WeaponRules.ATTR.AimPitch)
+	local recent = math.min(sinceAttack, sinceSpecial) < AIM_HOLD
+	return if recent and typeof(pitch) == "number" then pitch else 0
+end
+
+local function animate(player: Player, now: number, dt: number)
 	local character = player.Character
 	local weapon = WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
 	if not character or not weapon then
@@ -170,19 +187,25 @@ local function animate(player: Player, now: number)
 			waist.Transform *= CFrame.Angles(math.rad(-pose.lean), 0, 0)
 		end
 	end
-	if stats.kind == "Ranged" and right and sinceAttack < RECOIL_TIME then
-		local kick = RECOIL_ANGLE * (1 - sinceAttack / RECOIL_TIME)
-		right.Transform *= CFrame.Angles(math.rad(kick), 0, 0)
+	if stats.kind == "Ranged" and right then
+		local current = pitches[player] or 0
+		current += (aimPitch(player, sinceAttack, sinceSpecial) - current) * (1 - math.exp(-AIM_EASE * dt))
+		pitches[player] = current
+		local kick = if sinceAttack < RECOIL_TIME then RECOIL_ANGLE * (1 - sinceAttack / RECOIL_TIME) else 0
+		right.Transform *= CFrame.Angles(math.rad(current + kick), 0, 0)
 	end
 end
 
 function WeaponAnimator.start()
 	-- Stepped runs after Roblox's Animator sets each joint's Transform, so these poses go on top.
-	RunService.Stepped:Connect(function()
+	RunService.Stepped:Connect(function(_, dt)
 		local now = workspace:GetServerTimeNow()
 		for _, player in Players:GetPlayers() do
-			animate(player, now)
+			animate(player, now, dt)
 		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		pitches[player] = nil
 	end)
 end
 

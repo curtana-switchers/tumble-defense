@@ -752,6 +752,10 @@ Config.CAMERA_FOV = 70
 Config.CAMERA_AIM_FOV = 50
 Config.CAMERA_MIN_ZOOM = 8
 Config.CAMERA_MAX_ZOOM = 24
+-- Attacks go where the character faces, turning at most this many degrees toward the crosshair so far
+-- shots still land on it (the camera sits beside the character), and pitching at most AIM_MAX_PITCH.
+Config.AIM_MAX_YAW = 10
+Config.AIM_MAX_PITCH = 80
 
 -- Fake physics (EnemyRules.plan). Studs and seconds.
 Config.KNOCK_GRAVITY = 120

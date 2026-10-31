@@ -185,6 +185,7 @@ local function attack(player: Player, aim: Vector3)
 	end
 	-- Counted from the schedule, not the arrival, so early packets never raise the rate.
 	holder.nextAttackAt = math.max(holder.nextAttackAt, time) + stats.cooldown
+	player:SetAttribute(WeaponRules.ATTR.AimPitch, WeaponRules.pitch(aim))
 	player:SetAttribute(WeaponRules.ATTR.AttackAt, time)
 
 	-- After the windup (the swing), from where the player is then.
@@ -285,6 +286,7 @@ local function useSpecial(player: Player, aim: Vector3)
 			end
 		end)
 	end
+	player:SetAttribute(WeaponRules.ATTR.AimPitch, WeaponRules.pitch(aim))
 	player:SetAttribute(WeaponRules.ATTR.SpecialTarget, target)
 	player:SetAttribute(WeaponRules.ATTR.SpecialAt, time)
 end

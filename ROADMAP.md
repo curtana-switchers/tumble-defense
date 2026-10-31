@@ -66,6 +66,7 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 - [x] 🎮 Checkpoint: move, jump and fight normally (ideally with a 2-player test server or simulated lag) and report any snap-backs (published places, 3 waves under clumsy lag, no snap-backs)
 - [x] 0.1.24.0 Review leftovers: "First" tower targeting compares route distance left to the Core (`EnemyRules.leftToEnd` maps a lane distance onto its center route, so lanes at corners and fork branches compare fairly); Survival waves moved to server-only `src/match/server/SurvivalWaves.luau`, and `MatchRules.parseSetup` checks the shared `Config.SURVIVAL_MAPS`
 - [x] 0.1.25.0 Performance pass: client enemies mirror attributes into a table (cached attribute names), skip posing off-screen enemies and pose far ones every `ENEMY_FAR_ANIM_INTERVAL` (spring sub-stepped); Core writes only while animating; server defenses share `EnemyService.snapshot()` (bodies built once per frame), enemy attacks check every `ENEMY_ATTACK_TICK` with target lists built lazily, and `DefenseService.bodies` is cached
+- [x] 0.1.25.1 Playtest fix: attacks go where the character faces (turning at most `AIM_MAX_YAW` 10° toward the crosshair, which the shoulder camera sits beside), pitched toward it; the crosshair always aims (no more free-mouse shots); the blaster arm pitches with the aim (the user's camera, other players' `AimPitch` after a shot)
 - [ ] 🎮 User playtest of M1, then tag
 
 ## M2: Content (to be planned)
