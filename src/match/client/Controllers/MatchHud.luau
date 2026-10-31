@@ -2,8 +2,9 @@
 -- Match HUD for players in a match. Top middle: wave and phase, the build countdown or enemies left, and a Core
 -- HP bar that flashes on hits; beside it the coin counter with a "+N" pop on gains; below it the Ready button
 -- (with the ready count) in the build phase. A banner announces each wave and each cleared wave.
--- Bottom left: Surrender, which needs a second click within CONFIRM_TIME to start a vote (RequestSurrender).
--- While a vote runs, a panel shows the tally and time left with Yes/No buttons.
+-- Bottom right (the weapon picker has bottom left): Surrender, which needs a second click within CONFIRM_TIME to
+-- start a vote (RequestSurrender). While a vote runs, a panel in its place shows the tally and time left with
+-- Yes/No buttons.
 -- Hidden once the match ends (EndScreen takes over). Reads the attributes MatchService sets (MatchRules.ATTR).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -129,13 +130,13 @@ function MatchHud.start()
 	local bannerSub = makeLabel(banner, "Sub", 72, 32)
 
 	local surrenderButton = makeButton(gui, "Surrender")
-	surrenderButton.AnchorPoint = Vector2.new(0, 1)
-	surrenderButton.Position = UDim2.new(0, 16, 1, -16)
+	surrenderButton.AnchorPoint = Vector2.new(1, 1)
+	surrenderButton.Position = UDim2.new(1, -16, 1, -16)
 	surrenderButton.Size = UDim2.fromOffset(170, 36)
 
 	local votePanel = makePanel(gui, "SurrenderVote")
-	votePanel.AnchorPoint = Vector2.new(0, 0.5)
-	votePanel.Position = UDim2.new(0, 16, 0.5, 0)
+	votePanel.AnchorPoint = Vector2.new(1, 1)
+	votePanel.Position = UDim2.new(1, -16, 1, -16)
 	votePanel.Size = UDim2.fromOffset(240, 124)
 	makeLabel(votePanel, "Title", 6, 30).Text = "SURRENDER?"
 	local voteLabel = makeLabel(votePanel, "Tally", 38, 24)

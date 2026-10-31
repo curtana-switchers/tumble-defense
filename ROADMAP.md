@@ -56,6 +56,7 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 - [x] 0.1.17.0 Enchanted modifier: aura framework, Swift and Jamming, Ogres and Jammers attack defenses, defense destruction
 - [x] 0.1.18.0 Upgrades: 3 tiers per defense, upgrade/sell UI, refunds
 - [x] 0.1.19.0 Surrender vote, full HUD pass (Core HP, wave, currency, timer), match flow polish
+- [x] 0.1.19.1 Surrender button and vote panel move to the bottom right, clear of the weapon picker
 - [ ] 0.1.20.0 Live teleport: user publishes both places to one game; reserved servers, server-validated teleport data, return to lobby, teleport failure retries
 - [ ] 🎮 Checkpoint: queue in the published lobby, play a match, return to lobby
 - [ ] 🤖 AI code review of M1
