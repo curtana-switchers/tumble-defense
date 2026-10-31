@@ -21,7 +21,7 @@ export type MatchMode = "Survival"
 export type MatchResult = "Won" | "Lost"
 
 -- Small, medium and large. See DESIGN.md, Enemies.
-export type EnemyKind = "Zipper" | "Bumbler" | "Brute"
+export type EnemyKind = "Goblin" | "Orc" | "Ogre"
 
 -- `speed` in studs per second, `size` = body diameter in studs.
 -- `knockback` scales every launch: above 1 flies further, below 1 resists.

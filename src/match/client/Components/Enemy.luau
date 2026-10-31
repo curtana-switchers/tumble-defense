@@ -3,12 +3,13 @@
 -- It flashes white when hurt (with a damage number colored by HitElement and a burst), lunges forward when it
 -- attacks, pops at 0 HP and poofs when it goes another way (a pit or the Core). Its statuses tint it, change its
 -- material, give off particles and show as labels above it; combos pop their name.
--- The visual is local to this client; the server only has the tagged Folder.
+-- The model comes from EnemyLook. The visual is local to this client; the server only has the tagged Folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Parent.Effects)
+local EnemyLook = require(script.Parent.Parent.EnemyLook)
 local Sounds = require(script.Parent.Parent.Sounds)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
@@ -59,44 +60,6 @@ end
 local visuals = Instance.new("Folder")
 visuals.Name = "EnemyVisuals"
 visuals.Parent = workspace
-
-local function makePart(model: Model, name: string, shape: Enum.PartType, size: number, color: Color3): Part
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Shape = shape
-	part.Size = Vector3.one * size
-	part.Color = color
-	part.Material = Enum.Material.SmoothPlastic
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.Parent = model
-	return part
-end
-
--- A round body with two googly eyes on its -Z (front) face. Only the body is anchored; the rest is welded.
-local function build(name: string, stats: Types.EnemyStats): (Model, Part)
-	local model = Instance.new("Model")
-	model.Name = name
-	local radius = stats.size / 2
-	local body = makePart(model, "Body", Enum.PartType.Ball, stats.size, stats.color)
-	body.Anchored = true
-	model.PrimaryPart = body
-	for _, side in { -1, 1 } do
-		local eyeOffset = CFrame.new(side * radius * 0.35, radius * 0.3, -radius * 0.8)
-		local eye = makePart(model, "Eye", Enum.PartType.Ball, radius * 0.5, Color3.new(1, 1, 1))
-		eye.CFrame = eyeOffset
-		local pupil = makePart(model, "Pupil", Enum.PartType.Ball, radius * 0.22, Color3.new(0.1, 0.1, 0.1))
-		pupil.CFrame = eyeOffset * CFrame.new(0, 0, -radius * 0.18)
-		for _, part in { eye, pupil } do
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = body
-			weld.Part1 = part
-			weld.Parent = part
-		end
-	end
-	return model, body
-end
 
 -- Labels above the body and a particle emitter in it, both empty until it has statuses.
 local function buildStatusLook(body: Part, radius: number): (BillboardGui, ParticleEmitter)
@@ -164,7 +127,8 @@ return function(instance: Instance): Types.Cleanup
 
 	local field = EnemyRules.readField(folder:GetAttributes())
 	local path = EnemyRules.route(field, instance:GetAttribute(ATTR.Route), instance:GetAttribute(ATTR.Lane))
-	local model, body = build(instance.Name, stats)
+	local enemyLook = EnemyLook.build(instance.Name, kind :: Types.EnemyKind, stats)
+	local model, body = enemyLook.model, enemyLook.root
 	local radius = stats.size / 2
 	local facing: Vector3? = nil
 	local walked = 0
@@ -176,7 +140,16 @@ return function(instance: Instance): Types.Cleanup
 	local defeated = false
 	local lastCenter: Vector3? = nil
 	local tags, emitter = buildStatusLook(body, radius)
-	local baseColor = stats.color
+	local tint: Color3? = nil
+	local wasHurt = false
+
+	-- Colors every tinted part: its own color, leaning toward the top status, flashing white while hurt.
+	local function paint(hurt: number)
+		for _, entry in enemyLook.tinted do
+			local color = if tint then entry.color:Lerp(tint, STATUS_TINT) else entry.color
+			entry.part.Color = color:Lerp(Color3.new(1, 1, 1), hurt)
+		end
+	end
 
 	local function showStatuses()
 		local shown = readStatuses(instance:GetAttributes())
@@ -189,8 +162,12 @@ return function(instance: Instance): Types.Cleanup
 			statusTag(entry, i).Parent = tags
 		end
 		local top = shown[1]
-		baseColor = if top then stats.color:Lerp(top.stats.color, STATUS_TINT) else stats.color
-		body.Material = if top and top.stats.material then top.stats.material else Enum.Material.SmoothPlastic
+		tint = if top then top.stats.color else nil
+		local material = if top and top.stats.material then top.stats.material else Enum.Material.SmoothPlastic
+		for _, entry in enemyLook.tinted do
+			entry.part.Material = material
+		end
+		paint(0)
 		emitter.Enabled = top ~= nil
 		if top then
 			emitter.Color = ColorSequence.new(top.stats.color)
@@ -281,7 +258,10 @@ return function(instance: Instance): Types.Cleanup
 		end
 		hp = newHp
 		local hurt = math.clamp(1 - (os.clock() - hurtAt) / HURT_TIME, 0, 1)
-		body.Color = baseColor:Lerp(Color3.new(1, 1, 1), hurt)
+		if hurt > 0 or wasHurt then
+			paint(hurt)
+			wasHurt = hurt > 0
+		end
 	end)
 	model.Parent = visuals
 

@@ -18,7 +18,7 @@ Config.REMOTE_RATE_LIMITS = {
 
 -- Maps. Every GridSurface's X and Z size must be a multiple of the cell size.
 Config.GRID_CELL_SIZE = 4
-Config.SURVIVAL_MAP = "ToyWorkshop"
+Config.SURVIVAL_MAP = "TinkersKeep"
 Config.ARENA_ORIGIN = CFrame.new()
 
 -- Match flow. Times are in seconds.
@@ -35,7 +35,7 @@ Config.END_SCREEN_DURATION = 10
 -- Core and enemies.
 Config.CORE_MAX_HP = 20
 Config.ENEMIES = {
-	Zipper = {
+	Goblin = {
 		maxHp = 40,
 		speed = 18,
 		coreDamage = 1,
@@ -46,9 +46,9 @@ Config.ENEMIES = {
 		attackCooldown = 1,
 		buildUp = 1,
 		reward = 8,
-		color = Color3.fromRGB(90, 200, 240),
+		color = Color3.fromRGB(140, 205, 70),
 	},
-	Bumbler = {
+	Orc = {
 		maxHp = 100,
 		speed = 10,
 		coreDamage = 2,
@@ -59,9 +59,9 @@ Config.ENEMIES = {
 		attackCooldown = 1.5,
 		buildUp = 1,
 		reward = 15,
-		color = Color3.fromRGB(240, 150, 60),
+		color = Color3.fromRGB(80, 150, 135),
 	},
-	Brute = {
+	Ogre = {
 		maxHp = 300,
 		speed = 6,
 		coreDamage = 5,
@@ -72,7 +72,7 @@ Config.ENEMIES = {
 		attackCooldown = 2.5,
 		buildUp = 2,
 		reward = 60,
-		color = Color3.fromRGB(150, 80, 200),
+		color = Color3.fromRGB(175, 125, 200),
 	},
 } :: { [Types.EnemyKind]: Types.EnemyStats }
 
@@ -186,7 +186,7 @@ Config.DEFENSES = {
 		size = 2,
 		height = 2,
 		reach = 6,
-		color = Color3.fromRGB(240, 150, 60),
+		color = Color3.fromRGB(80, 150, 135),
 		maxHp = 250,
 		cooldown = 4,
 		windup = 0.35,
@@ -237,7 +237,7 @@ Config.ENEMY_LANE_HALF_WIDTH = 6
 
 -- Players.
 Config.PLAYER_MAX_HP = 100
--- Above the fastest enemy's speed, so melee players can catch Zippers.
+-- Above the fastest enemy's speed, so melee players can catch Goblins.
 Config.PLAYER_WALK_SPEED = 20
 -- Seconds from a player going down to their respawn.
 Config.PLAYER_RESPAWN_TIME = 5
@@ -650,26 +650,26 @@ Config.JUGGLE_REARM = 0.5
 
 -- Survival waves per map. Clearing the last one wins.
 Config.SURVIVAL_WAVES = {
-	ToyWorkshop = {
-		{ { kind = "Bumbler", count = 4, interval = 1.5 } },
+	TinkersKeep = {
+		{ { kind = "Orc", count = 4, interval = 1.5 } },
 		{
-			{ kind = "Zipper", count = 6, interval = 0.8 },
-			{ kind = "Bumbler", count = 4, interval = 1.5, delay = 3 },
+			{ kind = "Goblin", count = 6, interval = 0.8 },
+			{ kind = "Orc", count = 4, interval = 1.5, delay = 3 },
 		},
 		{
-			{ kind = "Bumbler", count = 6, interval = 1.2 },
-			{ kind = "Zipper", count = 6, interval = 0.8, delay = 4 },
-			{ kind = "Brute", count = 1, interval = 0, delay = 8 },
+			{ kind = "Orc", count = 6, interval = 1.2 },
+			{ kind = "Goblin", count = 6, interval = 0.8, delay = 4 },
+			{ kind = "Ogre", count = 1, interval = 0, delay = 8 },
 		},
 		{
-			{ kind = "Zipper", count = 10, interval = 0.6 },
-			{ kind = "Bumbler", count = 8, interval = 1 },
-			{ kind = "Brute", count = 2, interval = 5, delay = 6 },
+			{ kind = "Goblin", count = 10, interval = 0.6 },
+			{ kind = "Orc", count = 8, interval = 1 },
+			{ kind = "Ogre", count = 2, interval = 5, delay = 6 },
 		},
 		{
-			{ kind = "Brute", count = 3, interval = 4 },
-			{ kind = "Bumbler", count = 10, interval = 0.8, delay = 2 },
-			{ kind = "Zipper", count = 12, interval = 0.5, delay = 6 },
+			{ kind = "Ogre", count = 3, interval = 4 },
+			{ kind = "Orc", count = 10, interval = 0.8, delay = 2 },
+			{ kind = "Goblin", count = 12, interval = 0.5, delay = 6 },
 		},
 	},
 } :: { [string]: { Types.Wave } }

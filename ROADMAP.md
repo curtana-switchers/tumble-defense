@@ -47,7 +47,7 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 - [x] 0.1.14.4 Playtest fixes: coins panel clear of the player list, zone previews inset (no z-fighting), no flicker on hovering a defense, 2s stun immunity (Steady) after a stun
 - [x] 0.1.14.5 Juggle: chained hits from different defenses mid-knock add damage and shared coins, "Juggle xN!" pop-up, traps re-arm early for juggled enemies, Spring Pad lift 70 → 50
 - [x] 🎮 Checkpoint: build defenses and try combos
-- [ ] 0.1.15.0 Fantasy theme and enemy looks: rename Zipper/Bumbler/Brute to Goblin/Orc/Ogre and the Toy Workshop map to Tinker's Keep; a distinct cartoony model per size built from Parts in code, with named mount points (Head, Front, Chest) for armor; tumbling, hurt flash, status look and lunge keep working
+- [x] 0.1.15.0 Fantasy theme and enemy looks: rename Zipper/Bumbler/Brute to Goblin/Orc/Ogre and the Toy Workshop map to Tinker's Keep; a distinct cartoony model per size built from Parts in code, with named mount points (Head, Front, Chest) for armor; tumbling, hurt flash, status look and lunge keep working
 - [ ] 🎮 Checkpoint: judge the new enemy looks
 - [ ] 0.1.16.0 Armored modifier: armor pieces on the mount points, Heavy bonus, Shock- and Ice-only statuses, Shatter knocks off a piece, client-side debris
 - [ ] 0.1.17.0 Enchanted modifier: aura framework, Swift and Jamming, Ogres and Jammers attack defenses, defense destruction

@@ -1,7 +1,7 @@
 <roblox version="4">
   <Item class="Model" referent="0">
     <Properties>
-      <string name="Name">ToyWorkshop</string>
+      <string name="Name">TinkersKeep</string>
       <bool name="NeedsPivotMigration">false</bool>
     </Properties>
     <Item class="Folder" referent="1">

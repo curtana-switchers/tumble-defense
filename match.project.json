@@ -13,7 +13,7 @@
     "ServerStorage": {
       "Maps": {
         "$className": "Folder",
-        "ToyWorkshop": { "$path": "maps/ToyWorkshop.rbxmx" }
+        "TinkersKeep": { "$path": "maps/TinkersKeep.rbxmx" }
       }
     },
     "StarterPlayer": {
