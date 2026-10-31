@@ -26,7 +26,8 @@ export type EnemyKind = "Zipper" | "Bumbler" | "Brute"
 -- `speed` in studs per second, `size` = body diameter in studs.
 -- `knockback` scales every launch: above 1 flies further, below 1 resists.
 -- Walking enemies hit the nearest player within `attackReach` studs of their body for `attackDamage`,
--- at most once every `attackCooldown` seconds.
+-- at most once every `attackCooldown` seconds. `buildUp` scales the stacks a status needs to turn into
+-- another (Chilled to Frozen); above 1 takes longer.
 export type EnemyStats = {
 	maxHp: number,
 	speed: number,
@@ -36,11 +37,59 @@ export type EnemyStats = {
 	attackDamage: number,
 	attackReach: number,
 	attackCooldown: number,
+	buildUp: number,
 	color: Color3,
 }
 
 -- See DESIGN.md, Elements.
 export type Element = "Physical" | "Heavy" | "Water" | "Fire" | "Ice" | "Shock" | "Earth" | "Goo" | "Oil"
+
+-- A key of Config.STATUSES ("Wet", "Chilled"). Plain string, like WeaponId.
+export type StatusId = string
+
+-- What a status does while an enemy has it. See DESIGN.md, Statuses, and StatusRules.
+-- `order` = which look wins on the enemy (lowest first). Applying it again adds a stack, up to `stacks`, and
+-- restarts `duration` seconds. A status that `becomes` another turns into it on reaching `stacks` (times the
+-- enemy's buildUp). Every optional effect is off when nil.
+export type StatusStats = {
+	displayName: string,
+	order: number,
+	color: Color3,
+	duration: number,
+	stacks: number,
+	-- Move speed multiplier when full; partial stacks slow partway.
+	speed: number?,
+	-- Can't move or attack.
+	stun: boolean?,
+	-- Fire damage per second.
+	burn: number?,
+	-- Damage taken multiplier, except from `damageTakenExcept`.
+	damageTaken: number?,
+	damageTakenExcept: Element?,
+	knockback: number?,
+	becomes: StatusId?,
+	-- Statuses it ends when applied.
+	removes: { StatusId }?,
+	-- Statuses that stop it: applying it ends them instead (Fire dries off Wet).
+	blockedBy: { StatusId }?,
+	material: Enum.Material?,
+}
+
+-- An enemy with `status` hit by `element`: the status ends, the hit deals `damage` extra and adds `apply`.
+-- With `spread`, enemies within that many studs also get `apply`; with `spreadNeeds`, only ones that have that
+-- status (which ends), and it chains on from each of them.
+export type StatusCombo = {
+	displayName: string,
+	status: StatusId,
+	element: Element,
+	damage: number,
+	apply: StatusId?,
+	spread: number?,
+	spreadNeeds: StatusId?,
+}
+
+-- One enemy's statuses: stacks held, the stacks that fill it, and the server time it ends.
+export type StatusState = { [StatusId]: { stacks: number, cap: number, expires: number } }
 
 -- A key of Config.WEAPONS ("FoamBlaster", "BonkHammer"). Plain string: the checker widens singleton keys,
 -- so check unknown values with WeaponRules.toWeapon.

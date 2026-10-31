@@ -198,7 +198,7 @@ local function attack(player: Player, aim: Vector3)
 		local origin = WeaponRules.aimOrigin(liveRoot.Position)
 		local seenAt = now() - math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
 		for _, body in findHits(stats, character, origin, aim, seenAt) do
-			local defeated = EnemyService.damage(body.instance, stats.damage, stats.element)
+			local defeated = EnemyService.hit(body.instance, stats.damage, stats.element)
 			if not defeated and (stats.knockback > 0 or stats.lift > 0) then
 				local velocity = WeaponRules.knockVelocity(origin, body.position, aim, stats.knockback, stats.lift)
 				EnemyService.knock(body.instance, velocity)
@@ -218,7 +218,7 @@ local function blast(special: Types.WeaponSpecial, element: Types.Element, cente
 	for _, body in EnemyService.bodies(time) do
 		local point = body.position + Vector3.new(0, body.radius, 0)
 		if WeaponRules.inBlast(center, point, body.radius, special.radius) then
-			local defeated = EnemyService.damage(body.instance, special.damage, element)
+			local defeated = EnemyService.hit(body.instance, special.damage, element)
 			if not defeated then
 				local velocity = WeaponRules.knockVelocity(center, body.position, aim, special.knockback, special.lift)
 				EnemyService.knock(body.instance, velocity)

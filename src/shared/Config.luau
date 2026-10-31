@@ -42,6 +42,7 @@ Config.ENEMIES = {
 		attackDamage = 5,
 		attackReach = 2,
 		attackCooldown = 1,
+		buildUp = 1,
 		color = Color3.fromRGB(90, 200, 240),
 	},
 	Bumbler = {
@@ -53,6 +54,7 @@ Config.ENEMIES = {
 		attackDamage = 10,
 		attackReach = 2.5,
 		attackCooldown = 1.5,
+		buildUp = 1,
 		color = Color3.fromRGB(240, 150, 60),
 	},
 	Brute = {
@@ -64,6 +66,7 @@ Config.ENEMIES = {
 		attackDamage = 30,
 		attackReach = 3.5,
 		attackCooldown = 2.5,
+		buildUp = 2,
 		color = Color3.fromRGB(150, 80, 200),
 	},
 } :: { [Types.EnemyKind]: Types.EnemyStats }
@@ -163,6 +166,147 @@ Config.ELEMENT_COLORS = {
 	Goo = Color3.fromRGB(130, 230, 90),
 	Oil = Color3.fromRGB(110, 90, 140),
 } :: { [Types.Element]: Color3 }
+
+-- Statuses (StatusRules). Durations in seconds, burns in damage per second.
+Config.STATUSES = {
+	Frozen = {
+		displayName = "Frozen",
+		order = 1,
+		color = Color3.fromRGB(150, 220, 255),
+		duration = 3,
+		stacks = 1,
+		stun = true,
+		removes = { "Chilled", "Burning", "Blazing" },
+		material = Enum.Material.Ice,
+	},
+	Petrified = {
+		displayName = "Petrified",
+		order = 2,
+		color = Color3.fromRGB(140, 130, 120),
+		duration = 4,
+		stacks = 1,
+		stun = true,
+		damageTaken = 0.5,
+		damageTakenExcept = "Heavy",
+		removes = { "Stiff" },
+		material = Enum.Material.Slate,
+	},
+	Electrocuted = {
+		displayName = "Electrocuted",
+		order = 3,
+		color = Color3.fromRGB(255, 255, 150),
+		duration = 3,
+		stacks = 1,
+		stun = true,
+		removes = { "Shocked" },
+		material = Enum.Material.Neon,
+	},
+	Blazing = {
+		displayName = "Blazing",
+		order = 4,
+		color = Color3.fromRGB(255, 60, 20),
+		duration = 4,
+		stacks = 1,
+		burn = 25,
+		removes = { "Burning", "Chilled" },
+		blockedBy = { "Wet" },
+	},
+	Burning = {
+		displayName = "Burning",
+		order = 5,
+		color = Color3.fromRGB(255, 120, 40),
+		duration = 4,
+		stacks = 1,
+		burn = 8,
+		removes = { "Chilled" },
+		blockedBy = { "Wet" },
+	},
+	Shocked = {
+		displayName = "Shocked",
+		order = 6,
+		color = Color3.fromRGB(255, 240, 80),
+		duration = 0.6,
+		stacks = 1,
+		stun = true,
+	},
+	Chilled = {
+		displayName = "Chilled",
+		order = 7,
+		color = Color3.fromRGB(170, 235, 255),
+		duration = 4,
+		stacks = 4,
+		speed = 0.5,
+		becomes = "Frozen",
+		removes = { "Burning" },
+	},
+	-- Builds Petrify, like Chilled builds Frozen.
+	Stiff = {
+		displayName = "Stiff",
+		order = 8,
+		color = Color3.fromRGB(170, 130, 80),
+		duration = 4,
+		stacks = 4,
+		speed = 0.6,
+		becomes = "Petrified",
+	},
+	Oiled = {
+		displayName = "Oiled",
+		order = 9,
+		color = Color3.fromRGB(110, 90, 140),
+		duration = 8,
+		stacks = 1,
+		knockback = 1.5,
+	},
+	Slimed = {
+		displayName = "Slimed",
+		order = 10,
+		color = Color3.fromRGB(130, 230, 90),
+		duration = 4,
+		stacks = 1,
+		speed = 0.6,
+	},
+	Wet = {
+		displayName = "Wet",
+		order = 11,
+		color = Color3.fromRGB(80, 170, 255),
+		duration = 6,
+		stacks = 1,
+		removes = { "Burning", "Blazing" },
+	},
+} :: { [Types.StatusId]: Types.StatusStats }
+
+-- The status each element's hits add, one stack per hit. Physical and Heavy add none.
+Config.ELEMENT_STATUS = {
+	Water = "Wet",
+	Fire = "Burning",
+	Ice = "Chilled",
+	Shock = "Shocked",
+	Earth = "Stiff",
+	Goo = "Slimed",
+	Oil = "Oiled",
+} :: { [Types.Element]: Types.StatusId }
+
+-- Status combos, checked in order; the first match replaces the hit's own status.
+Config.STATUS_COMBOS = {
+	{
+		displayName = "Electrocuted",
+		status = "Wet",
+		element = "Shock",
+		damage = 10,
+		apply = "Electrocuted",
+		spread = 10,
+		spreadNeeds = "Wet",
+	},
+	{ displayName = "Flash Freeze", status = "Wet", element = "Ice", damage = 0, apply = "Frozen" },
+	{ displayName = "Blazing", status = "Oiled", element = "Fire", damage = 0, apply = "Blazing", spread = 8 },
+	-- Also knocks off one armor piece (Armored, 0.1.15).
+	{ displayName = "Shatter", status = "Frozen", element = "Heavy", damage = 80 },
+	{ displayName = "Thaw Burst", status = "Frozen", element = "Fire", damage = 50, apply = "Wet" },
+	{ displayName = "Crumble", status = "Petrified", element = "Heavy", damage = 100 },
+} :: { Types.StatusCombo }
+
+-- Seconds between status ticks (expiry and burn damage).
+Config.STATUS_TICK = 0.5
 
 -- How far back the server rewinds enemies to match what a lagging player saw, at most.
 Config.HIT_REWIND_MAX = 0.2

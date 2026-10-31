@@ -2,7 +2,10 @@
 -- Owns every enemy: spawns them, moves each along its route (forks taken in turn), knocks them around and reports the ones
 -- that reach the Core. Walking enemies also hit nearby players (PlayerService). Movement is kinematic. Each enemy's motion is set once as attributes (EnemyRules.ATTR)
 -- and clients interpolate it; the server only rewrites them when the motion changes (spawn, knock, rejoin).
--- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy for tests.
+-- Hits go through `hit`, which runs the status engine (StatusRules): statuses change speed, attacks, damage
+-- and knockback, and burn on a tick.
+-- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy and
+-- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one, for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -10,6 +13,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local PlayerService = require(script.Parent.PlayerService)
+local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local ATTR = EnemyRules.ATTR
@@ -25,6 +29,7 @@ type Enemy = {
 	-- Set while knocked; walking resumes when it ends.
 	plan: Types.KnockPlan?,
 	nextAttackAt: number,
+	statuses: Types.StatusState,
 }
 
 -- An enemy's body at some moment: `position` is its ground point, `radius` its body radius.
@@ -44,6 +49,7 @@ local enemies: { [Folder]: Enemy } = {}
 local field: Types.EnemyField
 local nextRoute: () -> number
 local nextId = 0
+local nextStatusTick = 0
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -57,8 +63,10 @@ end
 local function walk(instance: Folder, enemy: Enemy, distance: number, startedAt: number)
 	enemy.plan = nil
 	enemy.distance, enemy.startedAt = distance, startedAt
+	enemy.speed = enemy.stats.speed * StatusRules.speed(enemy.statuses)
 	instance:SetAttribute(ATTR.Distance, distance)
 	instance:SetAttribute(ATTR.StartedAt, startedAt)
+	instance:SetAttribute(ATTR.Speed, enemy.speed)
 	for _, name in { ATTR.KnockOrigin, ATTR.KnockVelocity, ATTR.KnockAt, ATTR.KnockRejoinMax } do
 		instance:SetAttribute(name, nil)
 	end
@@ -77,6 +85,7 @@ function EnemyService.spawn(kind: Types.EnemyKind): Folder
 		startedAt = now(),
 		hp = stats.maxHp,
 		nextAttackAt = 0,
+		statuses = {},
 	}
 	local instance = Instance.new("Folder")
 	instance.Name = `{kind}{nextId}`
@@ -123,6 +132,100 @@ local function locate(enemy: Enemy, time: number): (Vector3, number)
 	return position, distance
 end
 
+-- Mirrors an enemy's statuses to its attributes and restarts its walk if they changed its speed. A knocked
+-- enemy picks up its new speed when it rejoins the path.
+local function refresh(instance: Folder, enemy: Enemy, time: number)
+	for status in Config.STATUSES do
+		local entry = enemy.statuses[status]
+		instance:SetAttribute(StatusRules.attr(status), if entry then entry.stacks else nil)
+	end
+	if not enemy.plan and enemy.stats.speed * StatusRules.speed(enemy.statuses) ~= enemy.speed then
+		local distance = EnemyRules.distanceAt(enemy.path, enemy.distance, enemy.speed, enemy.startedAt, time)
+		walk(instance, enemy, distance, time)
+	end
+end
+
+-- Adds `combo.apply` to the enemies near `source` (see Types.StatusCombo), chaining through ones that had
+-- `combo.spreadNeeds`.
+local function spread(source: Folder, combo: Types.StatusCombo, time: number)
+	local radius, apply, needs = combo.spread, combo.apply, combo.spreadNeeds
+	if not radius or not apply then
+		return
+	end
+	local positions: { [Folder]: Vector3 } = {}
+	for instance, enemy in enemies do
+		positions[instance] = locate(enemy, time)
+	end
+	local reached = { [source] = true }
+	local queue = { source }
+	while #queue > 0 do
+		local from = table.remove(queue) :: Folder
+		local fromEnemy = enemies[from]
+		if not fromEnemy then
+			continue
+		end
+		for instance, position in positions do
+			local enemy = enemies[instance]
+			local offset = position - positions[from]
+			local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - (enemy.stats.size + fromEnemy.stats.size) / 2
+			if reached[instance] or gap > radius or (needs and not enemy.statuses[needs]) then
+				continue
+			end
+			reached[instance] = true
+			if needs then
+				enemy.statuses[needs] = nil
+				table.insert(queue, instance)
+			end
+			StatusRules.apply(enemy.statuses, apply, 1, time, enemy.stats.buildUp)
+			refresh(instance, enemy, time)
+		end
+	end
+end
+
+-- Hits an enemy with `amount` of `element` damage, after its statuses' damage multipliers. Sets off the first
+-- matching combo (Config.STATUS_COMBOS) or else adds a stack of the element's status. Returns true when this
+-- hit defeated it.
+function EnemyService.hit(instance: Folder, amount: number, element: Types.Element): boolean
+	local enemy = enemies[instance]
+	if not enemy then
+		return false
+	end
+	local time = now()
+	local statuses = enemy.statuses
+	local total = amount * StatusRules.damageTaken(statuses, element)
+	local combo = StatusRules.combo(statuses, element)
+	if combo then
+		statuses[combo.status] = nil
+		if combo.apply then
+			StatusRules.apply(statuses, combo.apply, 1, time, enemy.stats.buildUp)
+		end
+		total += combo.damage
+		instance:SetAttribute(ATTR.Combo, combo.displayName)
+		instance:SetAttribute(ATTR.ComboAt, time)
+		spread(instance, combo, time)
+	else
+		local status = Config.ELEMENT_STATUS[element]
+		if status then
+			StatusRules.apply(statuses, status, 1, time, enemy.stats.buildUp)
+		end
+	end
+	refresh(instance, enemy, time)
+	return EnemyService.damage(instance, total, element)
+end
+
+-- Ends expired statuses and deals burn damage. Runs every Config.STATUS_TICK.
+local function tickStatuses(time: number)
+	for instance, enemy in enemies do
+		if StatusRules.expire(enemy.statuses, time) then
+			refresh(instance, enemy, time)
+		end
+		local burn = StatusRules.burn(enemy.statuses)
+		if burn > 0 then
+			EnemyService.damage(instance, burn * Config.STATUS_TICK, "Fire")
+		end
+	end
+end
+
 -- Where an enemy is right now, or nil if it is gone.
 function EnemyService.getPosition(instance: Folder): Vector3?
 	local enemy = enemies[instance]
@@ -145,7 +248,7 @@ end
 
 -- A walking enemy hits the nearest living player in reach, once its cooldown is up.
 local function attackPlayers(instance: Folder, enemy: Enemy, time: number, targets: { PlayerService.Target })
-	if enemy.plan or time < enemy.nextAttackAt then
+	if enemy.plan or time < enemy.nextAttackAt or StatusRules.stunned(enemy.statuses) then
 		return
 	end
 	local stats = enemy.stats
@@ -174,7 +277,7 @@ function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
 	if not enemy or (enemy.plan and enemy.plan.pitted) or velocity.Magnitude ~= velocity.Magnitude then
 		return false
 	end
-	local scaled = velocity * enemy.stats.knockback
+	local scaled = velocity * enemy.stats.knockback * StatusRules.knockback(enemy.statuses)
 	if scaled.Magnitude > Config.KNOCK_MAX_SPEED then
 		scaled = scaled.Unit * Config.KNOCK_MAX_SPEED
 	end
@@ -233,6 +336,10 @@ function EnemyService.start(
 
 	RunService.Heartbeat:Connect(function()
 		local time = now()
+		if time >= nextStatusTick then
+			nextStatusTick = time + Config.STATUS_TICK
+			tickStatuses(time)
+		end
 		local targets = PlayerService.targets()
 		for instance, enemy in enemies do
 			local plan = enemy.plan
@@ -265,6 +372,20 @@ function EnemyService.start(
 			end
 		end)
 		debugKnock.Parent = ServerStorage
+		local debugHit = Instance.new("BindableEvent")
+		debugHit.Name = "DebugHitEnemy"
+		debugHit.Event:Connect(function(instance: unknown, amount: unknown, element: unknown)
+			if
+				typeof(instance) == "Instance"
+				and instance:IsA("Folder")
+				and typeof(amount) == "number"
+				and typeof(element) == "string"
+				and (Config.ELEMENT_COLORS :: any)[element]
+			then
+				EnemyService.hit(instance, amount, element :: Types.Element)
+			end
+		end)
+		debugHit.Parent = ServerStorage
 	end
 end
 

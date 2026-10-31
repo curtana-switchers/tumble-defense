@@ -1,7 +1,8 @@
 --!strict
 -- Draws one enemy and moves it every frame from its motion attributes (EnemyRules.ATTR), tumbling while knocked.
 -- It flashes white when hurt (with a damage number colored by HitElement and a burst), lunges forward when it
--- attacks, pops at 0 HP and poofs when it goes another way (a pit or the Core).
+-- attacks, pops at 0 HP and poofs when it goes another way (a pit or the Core). Its statuses tint it, change its
+-- material, give off particles and show as labels above it; combos pop their name.
 -- The visual is local to this client; the server only has the tagged Folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,6 +11,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Parent.Effects)
 local Sounds = require(script.Parent.Parent.Sounds)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
+local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local ATTR = EnemyRules.ATTR
@@ -23,6 +25,35 @@ local LUNGE_TIME = 0.25
 local LUNGE_REACH = 0.4
 -- Hits of at least this much damage get a big number.
 local BIG_HIT = 30
+-- How far the body color leans toward its strongest status's color.
+local STATUS_TINT = 0.6
+local STATUS_PARTICLES = 8 -- per second
+
+type Shown = { stats: Types.StatusStats, stacks: number }
+
+-- The statuses in `attributes`, strongest look first.
+local function readStatuses(attributes: { [string]: unknown }): { Shown }
+	local shown = {}
+	for status, stats in Config.STATUSES do
+		local stacks = attributes[StatusRules.attr(status)]
+		if typeof(stacks) == "number" then
+			table.insert(shown, { stats = stats, stacks = stacks })
+		end
+	end
+	table.sort(shown, function(a, b)
+		return a.stats.order < b.stats.order
+	end)
+	return shown
+end
+
+local function comboColor(name: unknown): Color3
+	for _, combo in Config.STATUS_COMBOS do
+		if combo.displayName == name then
+			return Config.ELEMENT_COLORS[combo.element]
+		end
+	end
+	return Color3.new(1, 1, 1)
+end
 
 local visuals = Instance.new("Folder")
 visuals.Name = "EnemyVisuals"
@@ -66,6 +97,61 @@ local function build(name: string, stats: Types.EnemyStats): (Model, Part)
 	return model, body
 end
 
+-- Labels above the body and a particle emitter in it, both empty until it has statuses.
+local function buildStatusLook(body: Part, radius: number): (BillboardGui, ParticleEmitter)
+	local tags = Instance.new("BillboardGui")
+	tags.Name = "Statuses"
+	tags.Adornee = body
+	tags.Size = UDim2.fromOffset(240, 20)
+	tags.StudsOffsetWorldSpace = Vector3.new(0, radius + 1.5, 0)
+	tags.LightInfluence = 0
+	tags.MaxDistance = 150
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 4)
+	layout.Parent = tags
+	tags.Parent = body
+
+	local attachment = Instance.new("Attachment")
+	attachment.Parent = body
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Enabled = false
+	emitter.Rate = STATUS_PARTICLES
+	emitter.LightEmission = 0.5
+	emitter.Lifetime = NumberRange.new(0.5, 0.8)
+	emitter.Speed = NumberRange.new(2, 4)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Acceleration = Vector3.new(0, 4, 0)
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, radius * 0.3),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Parent = attachment
+	return tags, emitter
+end
+
+local function statusTag(entry: Shown, index: number): TextLabel
+	local tag = Instance.new("TextLabel")
+	tag.LayoutOrder = index
+	tag.AutomaticSize = Enum.AutomaticSize.X
+	tag.Size = UDim2.fromScale(0, 1)
+	tag.BackgroundColor3 = entry.stats.color
+	tag.TextColor3 = Color3.fromRGB(30, 30, 40)
+	tag.Font = Enum.Font.FredokaOne
+	tag.TextSize = 14
+	tag.Text = if entry.stacks > 1 then `{entry.stats.displayName} x{entry.stacks}` else entry.stats.displayName
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = tag
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 6)
+	padding.PaddingRight = UDim.new(0, 6)
+	padding.Parent = tag
+	return tag
+end
+
 return function(instance: Instance): Types.Cleanup
 	local kind = instance:GetAttribute(ATTR.Kind)
 	local stats = if typeof(kind) == "string" then (Config.ENEMIES :: any)[kind] :: Types.EnemyStats? else nil
@@ -88,6 +174,38 @@ return function(instance: Instance): Types.Cleanup
 	local hurtAt = -math.huge
 	local defeated = false
 	local lastCenter: Vector3? = nil
+	local tags, emitter = buildStatusLook(body, radius)
+	local baseColor = stats.color
+
+	local function showStatuses()
+		local shown = readStatuses(instance:GetAttributes())
+		for _, child in tags:GetChildren() do
+			if child:IsA("TextLabel") then
+				child:Destroy()
+			end
+		end
+		for i, entry in shown do
+			statusTag(entry, i).Parent = tags
+		end
+		local top = shown[1]
+		baseColor = if top then stats.color:Lerp(top.stats.color, STATUS_TINT) else stats.color
+		body.Material = if top and top.stats.material then top.stats.material else Enum.Material.SmoothPlastic
+		emitter.Enabled = top ~= nil
+		if top then
+			emitter.Color = ColorSequence.new(top.stats.color)
+		end
+	end
+	showStatuses()
+	local attributeChanged = instance.AttributeChanged:Connect(function(name)
+		if string.sub(name, 1, 6) == "Status" then
+			showStatuses()
+		elseif name == ATTR.ComboAt and lastCenter then
+			local combo = instance:GetAttribute(ATTR.Combo)
+			local color = comboColor(combo)
+			Effects.popText(lastCenter + Vector3.new(0, radius * 2, 0), `{combo}!`, color, true)
+			Effects.burst(lastCenter, color, 30, 40, radius * 0.5)
+		end
+	end)
 
 	local connection
 	connection = RunService.RenderStepped:Connect(function(dt)
@@ -148,6 +266,7 @@ return function(instance: Instance): Types.Cleanup
 			Effects.burst(center, stats.color, 6, 20, 0.6)
 			if newHp <= 0 then
 				defeated = true
+				attributeChanged:Disconnect()
 				Effects.burst(center, stats.color, 24, 35, radius * 0.5)
 				Sounds.play("EnemyPop", center)
 				connection:Disconnect()
@@ -158,12 +277,13 @@ return function(instance: Instance): Types.Cleanup
 		end
 		hp = newHp
 		local hurt = math.clamp(1 - (os.clock() - hurtAt) / HURT_TIME, 0, 1)
-		body.Color = stats.color:Lerp(Color3.new(1, 1, 1), hurt)
+		body.Color = baseColor:Lerp(Color3.new(1, 1, 1), hurt)
 	end)
 	model.Parent = visuals
 
 	return function()
 		connection:Disconnect()
+		attributeChanged:Disconnect()
 		model:Destroy()
 		if not defeated and lastCenter then
 			Effects.burst(lastCenter, stats.color, 16, 25, radius * 0.4)

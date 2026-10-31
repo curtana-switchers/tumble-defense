@@ -1,5 +1,5 @@
 --!strict
--- Local "juice": floating damage numbers and particle bursts. Everything here is cosmetic and cleans itself up.
+-- Local "juice": floating damage numbers and combo names and particle bursts. Everything here is cosmetic and cleans itself up.
 local Debris = game:GetService("Debris")
 local RunService = game:GetService("RunService")
 
@@ -32,8 +32,8 @@ local function anchor(position: Vector3): Part
 	return part
 end
 
--- A number that pops up at `position`, drifts up and fades. `big` for heavy hits.
-function Effects.damageNumber(position: Vector3, amount: number, color: Color3, big: boolean)
+-- Text that pops up at `position`, drifts up and fades. `big` for heavy hits and combos.
+function Effects.popText(position: Vector3, text: string, color: Color3, big: boolean)
 	local part = anchor(position)
 	local height = if big then BIG_NUMBER_SIZE else NUMBER_SIZE
 	local gui = Instance.new("BillboardGui")
@@ -48,12 +48,16 @@ function Effects.damageNumber(position: Vector3, amount: number, color: Color3, 
 	label.TextScaled = true
 	label.TextColor3 = color
 	label.TextStrokeTransparency = 0.2
-	label.Text = tostring(math.round(amount))
+	label.Text = text
 	label.Parent = gui
 	gui.Parent = part
 	local drift = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5)
 	table.insert(numbers, { gui = gui, label = label, started = os.clock(), drift = drift })
 	Debris:AddItem(part, NUMBER_TIME + 0.1)
+end
+
+function Effects.damageNumber(position: Vector3, amount: number, color: Color3, big: boolean)
+	Effects.popText(position, tostring(math.round(amount)), color, big)
 end
 
 -- `count` particles flying out of `position` at up to `speed` studs per second.

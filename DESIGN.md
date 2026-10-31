@@ -72,10 +72,11 @@ Everything here is a data table in Config, so new entries are easy to add.
 
 | Status | Effect |
 |---|---|
-| Wet | Harmless alone, but sets up combos and puts out Burning |
+| Wet | Harmless alone, but sets up combos and puts out Burning (Fire hits dry it off instead of burning) |
 | Burning | Damage over time |
 | Chilled | Slowed; enough stacks turn it into Frozen (can't move or attack) |
 | Shocked | Short stun plus a little damage |
+| Stiff | Slowed; enough stacks turn it into Petrified |
 | Petrified | Can't move; takes reduced damage, except from Heavy hits |
 | Slimed | Slowed |
 | Oiled | Knocked back further, and catches fire easily |
@@ -97,7 +98,7 @@ Everything here is a data table in Config, so new entries are easy to add.
 | Combo | Result |
 |---|---|
 | Wet + Shock | **Electrocuted**: long stun that chains to nearby Wet enemies |
-| Wet + Ice | Frozen instantly |
+| Wet + Ice | **Flash Freeze**: Frozen instantly |
 | Oiled + Fire | **Blazing**: heavy burn that spreads to neighbors |
 | Frozen + Heavy | **Shatter**: big burst of damage and knocks off one armor piece |
 | Frozen + Fire | **Thaw Burst**: burst of damage, and the enemy becomes Wet |

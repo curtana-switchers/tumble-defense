@@ -15,6 +15,7 @@ EnemyRules.TAG = "Enemy"
 -- StartedAt (server time), Speed, Hp, MaxHp.
 -- While knocked it also has KnockOrigin, KnockVelocity, KnockAt and KnockRejoinMax (see Types.Knock);
 -- the walk attributes take over again once the knock plan ends. AttackAt = server time of its latest attack.
+-- Combo/ComboAt = the latest status combo's displayName and server time. Statuses: StatusRules.attr.
 -- The Enemies folder holds each route r as Route<r>Waypoint1..N (Vector3, on the ground), the floor bounds as
 -- BoundsMin/BoundsMax and the pits as Pit1..PitN (CFrame) with PitSize1..PitSizeN.
 EnemyRules.ATTR = table.freeze({
@@ -32,6 +33,8 @@ EnemyRules.ATTR = table.freeze({
 	KnockAt = "KnockAt",
 	KnockRejoinMax = "KnockRejoinMax",
 	AttackAt = "AttackAt",
+	Combo = "Combo",
+	ComboAt = "ComboAt",
 	BoundsMin = "BoundsMin",
 	BoundsMax = "BoundsMax",
 })
