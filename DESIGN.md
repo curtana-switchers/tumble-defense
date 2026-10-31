@@ -6,8 +6,8 @@ An original trap-and-tower defense game. It takes inspiration from the action-tr
 Build silly traps and towers, grab a weapon, and knock waves of clumsy goblins, orcs and ogres away from your Core. The fun is in combos: a Sprinkler soaks enemies, a Zapper electrocutes the whole wet group, and a Spring Pad launches whoever survives into a pit.
 
 ## Core loop
-1. **Build phase** (no timer until someone readies up; then a short countdown, skipped when everyone is ready): place, upgrade and sell defenses on the grid, shop for new traps and weapons, and change your loadout (see Loadout and shop).
-2. **Combat phase**: enemies spawn and walk a fixed path to the Core. Defenses and players fight them. Kills pay currency.
+1. **Build phase** (no timer until someone readies up; then a short countdown, skipped when everyone is ready): place defenses on the grid, upgrade and sell them, shop for new traps and weapons, and change your loadout (see Loadout and shop).
+2. **Combat phase**: enemies spawn and walk a fixed path to the Core. Defenses and players fight them. Kills pay currency. Players can still upgrade and sell defenses (2026-10-31 playtest), but not place new ones.
 3. The phase ends when the wave is cleared. Repeat with harder waves.
 4. When the match ends, every defense and weapon you used banks its XP for permanent leveling.
 
@@ -30,7 +30,7 @@ Build silly traps and towers, grab a weapon, and knock waves of clumsy goblins, 
 ## Progression
 - **In a match** (resets every game):
   - **Currency**: each player has their own wallet, and every kill pays all teammates an equal share. Spend it to place defenses.
-  - **Upgrades**: spend currency to raise a defense through 3 tiers. An upgrade lasts until that defense is sold or destroyed. Selling refunds part of what you spent. In the build phase, pointing at a defense shows a card with its tier and what the next tier changes; U upgrades, X sells. Each defense's tiers (cost and changed stats) are in `Config.DEFENSES[id].upgrades`.
+  - **Upgrades**: spend currency to raise a defense through 3 tiers. An upgrade lasts until that defense is sold. Selling refunds part of what you spent. In either phase, pointing at a defense shows a card with its tier and what the next tier changes; U upgrades, X sells. Each defense's tiers (cost and changed stats) are in `Config.DEFENSES[id].upgrades`.
 - **Saved between games** (DataStore):
   - Each defense and weapon earns its own **XP** from use (the damage and kills it gets).
   - Spend an item's XP to **level up** its stats (damage, cooldown, range and so on), up to a cap.
@@ -73,7 +73,7 @@ This keeps multiplayer fast and the server authoritative.
 - **Lanes:** each enemy walks its own lane, up to one tile (`Config.ENEMY_LANE_OFFSET`) to either side of the path, so crowds spread out. While placing, the cells enemies walk over are tinted, and a defense whose reach misses every lane previews yellow with a warning (still placeable). The map stays roomy; defenses near the path pay off.
 - **Zones:** each defense has an effect zone, shown while placing and when pointing at a placed one. Floor traps cover the ground around them, ceiling traps the floor below, wall traps a column straight out of the wall; a tower's range is a circle around it. A wall trap mounted above the enemies previews yellow too.
 - **Facing:** R turns a defense; its arrow matters for the Spring Pad, which launches along it (aim it at the pit).
-- **Defense HP:** defenses have HP and are destroyed at 0. Large enemies and enemies with the Jamming aura attack defenses within reach.
+- **No defense HP** (2026-10-31 playtest: players like to leave defenses running): defenses are never destroyed. Large enemies and enemies with the Jamming aura smash defenses within reach, which leaves them **Dazed**: switched off for a few seconds, with a visible effect, then working again.
 
 | Defense | Surface | Kind | Element | Notes |
 |---|---|---|---|---|
@@ -155,7 +155,7 @@ A new surface replaces the old one on a cell unless they combo. Every element hi
 |---|---|---|---|---|---|---|
 | Small | Goblin | low | fast | flies far | 1 | |
 | Medium | Orc | medium | normal | normal | 2 | |
-| Large | Ogre | high | slow | barely moves | 5 | Needs more stacks to Freeze or Petrify; attacks defenses within reach |
+| Large | Ogre | high | slow | barely moves | 5 | Needs more stacks to Freeze or Petrify; Dazes defenses within reach |
 
 **Armored** (a modifier any size can have):
 - The enemy has pieces (a helmet, a shield, a chestplate), each with its own HP. Damage goes to the armor first.
@@ -166,14 +166,14 @@ A new surface replaces the old one on a cell unless they combo. Every element hi
 **Enchanted** (a modifier any size can have): the enemy glows and has one aura. Auras are defined in Config, and this is the main way to add difficulty later.
 - An aura reaches a radius around the enemy (itself included), marked by a ring on the ground. Overlapping auras don't stack; the strongest wins.
 - Show auras off mostly with particles in the aura's color: each aura has its own signature particles (Swift: wind wisps; Jamming: crackling static) on top of shared twinkles, edge motes and a pulsing glow.
-- Enemies that attack defenses (Ogres, Jamming carriers) hit them while walking past, like they hit players. A defense at 0 HP breaks apart.
+- Enemies that attack defenses (Ogres, Jamming carriers) hit them while walking past, like they hit players, and the defense is Dazed.
 
 | Aura | Effect |
 |---|---|
 | Swift | Nearby enemies move faster |
 | Mending | Heals nearby enemies |
 | Warding | Nearby enemies resist status effects |
-| Jamming | Nearby defenses' cooldowns get longer; these enemies also attack defenses |
+| Jamming | Nearby defenses' cooldowns get longer; these enemies also Daze defenses |
 | Gloom | Nearby players move slower and deal less damage |
 
 **Boss:** one boss, designed with the user in M2. When it falls, every player gets a drop: a shop-only trap or weapon. A notification tells them, and the drop waits in their shop (see Loadout and shop); nothing to pick up in the world or deal with mid-combat.
