@@ -1,8 +1,9 @@
 --!strict
 -- Draws one enemy and moves it every frame from its motion attributes (EnemyRules.ATTR), tumbling while knocked.
 -- It flashes white when hurt (with a damage number colored by HitElement and a burst), lunges forward when it
--- attacks, pops at 0 HP and poofs when it goes another way (a pit or the Core). Its statuses tint it, change its
--- material, give off particles and show as labels above it; combos pop their name.
+-- attacks, bursts into flying parts at 0 HP (EnemyLook.pop) and poofs when it goes another way (a pit or the
+-- Core). Its statuses tint it, change its material, give off particles and show as labels above it; combos pop
+-- their name.
 -- The model comes from EnemyLook and EnemyAnimator poses it (walk, hit recoil, attack swings, status poses).
 -- Armored enemies wear their pieces (ArmorLook); damage to armor flashes and clanks, and a piece that breaks or
 -- is knocked off flies away as local debris, as do the ones left when it pops.
@@ -288,10 +289,10 @@ return function(instance: Instance): Types.Cleanup
 					ArmorLook.fling(enemyLook, piece, center, push)
 				end
 				attributeChanged:Disconnect()
-				Effects.burst(center, stats.color, 24, 35, radius * 0.5)
+				Effects.burst(center, stats.color, 12, 35, radius * 0.4)
 				Sounds.play("EnemyPop", center)
 				connection:Disconnect()
-				model:Destroy()
+				EnemyLook.pop(enemyLook, center, push)
 				return
 			end
 			Sounds.play(if newHp < hp then "EnemyHit" else "ArmorClank", center)

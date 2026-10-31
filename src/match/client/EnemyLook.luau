@@ -6,6 +6,7 @@
 -- Head part, Chest and Front on the torso, so armor welded to them follows every pose.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Scatter = require(script.Parent.Scatter)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 -- `material` = its own material when no status overrides it (default SmoothPlastic).
@@ -35,6 +36,11 @@ export type Look = {
 }
 
 local EnemyLook = {}
+
+-- Popping: each bone flies off as one chunk (Scatter), this fast sideways and up, for this many seconds.
+local POP_OUT = 22
+local POP_UP = 30
+local POP_LIFE = 2
 
 -- Head = top of the head (helmets), Chest = front of the torso (breastplates), Front = held out in front (shields).
 EnemyLook.MOUNTS = { "Head", "Chest", "Front" }
@@ -300,6 +306,37 @@ function EnemyLook.build(name: string, kind: Types.EnemyKind, stats: Types.Enemy
 	local look: Look = { model = model, root = root, tinted = {}, joints = {}, pivots = NO_PIVOTS, mounts = {} }
 	BUILDERS[kind](newBuilder(look, stats.size / 2), stats.color)
 	return look
+end
+
+-- Breaks the model apart where it stands: each bone (head, each arm and leg, the weapon, the body) flies away
+-- from `center`, plus `push`, as one chunk welded to its biggest part. Anything else welded to a part (armor)
+-- goes with it. The model is destroyed.
+function EnemyLook.pop(look: Look, center: Vector3, push: Vector3)
+	local groups: { [Bone]: { BasePart } } = {}
+	for _, joint in look.joints do
+		local part = joint.weld.Part1
+		if part then
+			local group = groups[joint.bone] or {}
+			groups[joint.bone] = group
+			table.insert(group, part)
+			joint.weld:Destroy()
+		end
+	end
+	for bone, parts in groups do
+		table.sort(parts, function(a, b)
+			return a.Size.Magnitude > b.Size.Magnitude
+		end)
+		local main = parts[1]
+		for i = 2, #parts do
+			local weld = Instance.new("Weld")
+			weld.Part0 = main
+			weld.Part1 = parts[i]
+			weld.C0 = main.CFrame:ToObjectSpace(parts[i].CFrame)
+			weld.Parent = parts[i]
+		end
+		Scatter.fling(bone, parts, center, push, POP_OUT, POP_UP, POP_LIFE)
+	end
+	look.model:Destroy()
 end
 
 return EnemyLook

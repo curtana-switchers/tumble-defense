@@ -1,13 +1,12 @@
 --!strict
 -- Builds an Armored enemy's pieces from Parts on its EnemyLook mount points (Config.ARMOR[piece].mount), sized
--- to the part each mount sits on, and flings a piece off as client-side debris when it breaks.
+-- to the part each mount sits on, and flings a piece off as client-side debris (Scatter) when it breaks.
 -- A piece's parts are welded to its main part, which is welded to the mount's part, so it follows the animations.
-local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyLook = require(script.Parent.EnemyLook)
+local Scatter = require(script.Parent.Scatter)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 -- `parts` = every part of the piece, main first; `mount` = the weld holding it on the enemy.
@@ -15,16 +14,10 @@ export type Piece = { id: Types.ArmorId, parts: { Part }, mount: Weld }
 
 local TRIM = Color3.fromRGB(230, 190, 70)
 local DEBRIS_LIFE = 3 -- seconds before a broken piece is gone
-local DEBRIS_FADE = 0.6 -- seconds of fading at the end
 local FLING_OUT = 18 -- studs per second away from the body
 local FLING_UP = 28
-local FLING_SPIN = 12 -- radians per second, at most
 
 local ArmorLook = {}
-
-local debrisFolder = Instance.new("Folder")
-debrisFolder.Name = "ArmorDebris"
-debrisFolder.Parent = workspace
 
 local SIDEWAYS = CFrame.Angles(0, math.pi / 2, 0) -- turns a Cylinder's X axis to face -Z
 local VERTICAL = CFrame.Angles(0, 0, math.pi / 2) -- turns a Cylinder's X axis upright
@@ -164,39 +157,20 @@ function ArmorLook.build(look: EnemyLook.Look, pieces: { Types.ArmorId }): { Pie
 	return built
 end
 
--- Knocks `piece` off its enemy: it flies away from `center` (plus `push`), spins, bounces on the floor and fades.
--- Its parts leave `look.tinted`.
+-- Knocks `piece` off its enemy as debris (Scatter), flying away from `center` plus `push`. Its parts leave
+-- `look.tinted`.
 function ArmorLook.fling(look: EnemyLook.Look, piece: Piece, center: Vector3, push: Vector3)
-	local main = piece.parts[1]
 	for i = #look.tinted, 1, -1 do
 		if table.find(piece.parts, look.tinted[i].part) then
 			table.remove(look.tinted, i)
 		end
 	end
 	piece.mount:Destroy()
-	local offset = main.Position - center
-	local out = Vector3.new(offset.X, 0, offset.Z)
-	out = if out.Magnitude > 0.01 then out.Unit else Vector3.new(math.random() - 0.5, 0, math.random() - 0.5).Unit
-	local model = Instance.new("Model")
-	model.Name = piece.id
+	local parts: { BasePart } = {}
 	for _, part in piece.parts do
-		part.Massless = part ~= main
-		part.Parent = model
+		table.insert(parts, part)
 	end
-	main.CanCollide = true
-	model.Parent = debrisFolder
-	main.AssemblyLinearVelocity = out * FLING_OUT + Vector3.new(0, FLING_UP, 0) + push
-	main.AssemblyAngularVelocity = Vector3.new(math.random() * 2 - 1, math.random() * 2 - 1, math.random() * 2 - 1)
-		* FLING_SPIN
-	local fade = TweenInfo.new(DEBRIS_FADE)
-	task.delay(DEBRIS_LIFE - DEBRIS_FADE, function()
-		for _, part in piece.parts do
-			if part.Parent then
-				TweenService:Create(part, fade, { Transparency = 1 }):Play()
-			end
-		end
-	end)
-	Debris:AddItem(model, DEBRIS_LIFE)
+	Scatter.fling(piece.id, parts, center, push, FLING_OUT, FLING_UP, DEBRIS_LIFE)
 end
 
 return ArmorLook
