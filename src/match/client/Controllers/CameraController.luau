@@ -64,7 +64,7 @@ function CameraController.cursorHint(): string?
 	return if freed then "[Ctrl] Lock cursor" else "[Ctrl] Free cursor"
 end
 
--- Frees the cursor while menu `name` is open, for clicking it.
+-- Frees the cursor while menu `name` is open, for clicking it, and hides the touch controls.
 function CameraController.setMenuOpen(name: string, open: boolean)
 	if open then
 		openMenus[name] = true
@@ -72,6 +72,7 @@ function CameraController.setMenuOpen(name: string, open: boolean)
 		openMenus[name] = nil
 	end
 	menuOpen = next(openMenus) ~= nil
+	TouchControls.setHidden(menuOpen)
 end
 
 -- Kicks the camera up by about `degrees` (with a random sideways part); it settles back on its own.

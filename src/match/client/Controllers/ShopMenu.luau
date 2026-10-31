@@ -6,6 +6,7 @@
 -- RequestRobuxReroll where ShopRules.ATTR.PaidRandom allows it) with the reroll's odds under it. It frees the cursor
 -- (CameraController.setMenuOpen) and closes on its Close button, when the build phase ends, the player walks
 -- Config.SHOP_RANGE studs from the stall or dies, the loadout menu (B) opens or a defense is picked for placing.
+-- On touch screens it's wider, with fingertip-tall buttons and a round X to close.
 -- The server checks everything again. Listeners (onEvent) hear what happens at the menu, for the stall's shopkeeper.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,6 +27,7 @@ local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local COLOR = Ui.COLOR
 local WIDTH = 560
+local TOUCH_WIDTH = 640
 -- Seconds the slot hint stays red after a buy that needed a slot picked.
 local WARN_TIME = 1.5
 
@@ -110,23 +112,18 @@ function ShopMenu.start()
 	local panel = Ui.menu(screen, "Shop", "SHOP")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromOffset(WIDTH, 372)
 	Ui.scaled(panel)
 
 	local coinsLabel = Ui.line(panel, "Coins", 40, 18)
 	coinsLabel.TextColor3 = COLOR.Coin
 	local slotsLabel = Ui.line(panel, "Slots", 186, 20)
-	local weaponLabel = Ui.line(panel, "Weapon", 258, 18)
-	local oddsLabel = Ui.line(panel, "Odds", 330, 34)
+	local weaponLabel = Ui.line(panel, "Weapon", 0, 18)
+	local oddsLabel = Ui.line(panel, "Odds", 0, 34)
 	oddsLabel.TextScaled = false
 	oddsLabel.TextSize = 14
 	oddsLabel.TextWrapped = true
 
-	local close = Ui.button(panel, "Close", "Close")
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -Ui.PAD, 0, Ui.PAD)
-	close.Size = UDim2.fromOffset(110, 30)
-	Ui.paint(close, COLOR.Bad)
+	local close = Ui.closeButton(panel)
 	close.Activated:Connect(ShopMenu.close)
 
 	-- The full slot a bought trap replaces, picked by clicking it while every slot is full.
@@ -135,7 +132,7 @@ function ShopMenu.start()
 
 	local offerButtons: { TextButton } = {}
 	for index = 1, Config.SHOP_OFFERS do
-		local button = Ui.rowButton(panel, `Offer{index}`, WIDTH, index, Config.SHOP_OFFERS, 66, 110)
+		local button = Ui.button(panel, `Offer{index}`)
 		button.Activated:Connect(function()
 			local attributes = player:GetAttributes()
 			local id = ShopRules.readOffers(attributes)[index]
@@ -166,7 +163,7 @@ function ShopMenu.start()
 
 	local slotButtons: { TextButton } = {}
 	for index = 1, Config.LOADOUT_SLOTS do
-		local button = Ui.rowButton(panel, `Slot{index}`, WIDTH, index, Config.LOADOUT_SLOTS, 210, 40)
+		local button = Ui.button(panel, `Slot{index}`)
 		button.Activated:Connect(function()
 			if not ShopRules.emptySlot(LoadoutRules.readSlots(player:GetAttributes())) then
 				picked = if picked == index then nil else index
@@ -175,7 +172,7 @@ function ShopMenu.start()
 		slotButtons[index] = button
 	end
 
-	local rerollButton = Ui.rowButton(panel, "Reroll", WIDTH, 1, 1, 284, 40)
+	local rerollButton = Ui.button(panel, "Reroll")
 	rerollButton.Activated:Connect(function()
 		local rerolls = player:GetAttribute(ShopRules.ATTR.Rerolls) :: number? or 0
 		local cost = ShopRules.rerollCost(rerolls)
@@ -193,6 +190,23 @@ function ShopMenu.start()
 		end
 		reroll:FireServer()
 		emit("Reroll")
+	end)
+
+	Ui.onLayout(function(touch)
+		local width = if touch then TOUCH_WIDTH else WIDTH
+		local height = Ui.tap(40)
+		for index, button in offerButtons do
+			Ui.placeInRow(button, width, index, Config.SHOP_OFFERS, 66, 110)
+		end
+		for index, button in slotButtons do
+			Ui.placeInRow(button, width, index, Config.LOADOUT_SLOTS, 210, height)
+		end
+		local weaponY = 210 + height + 8
+		weaponLabel.Position = UDim2.fromOffset(Ui.PAD, weaponY)
+		Ui.placeInRow(rerollButton, width, 1, 1, weaponY + 26, height)
+		local oddsY = weaponY + 26 + height + 6
+		oddsLabel.Position = UDim2.fromOffset(Ui.PAD, oddsY)
+		panel.Size = UDim2.fromOffset(width, oddsY + 34 + Ui.PAD)
 	end)
 
 	screen.Parent = player:WaitForChild("PlayerGui")

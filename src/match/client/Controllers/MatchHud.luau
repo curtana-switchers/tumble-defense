@@ -5,7 +5,8 @@
 -- Bottom right (top left on touch screens): Surrender (key P), which needs a second press within
 -- CONFIRM_TIME to start a vote (RequestSurrender). While a vote runs, a panel in its place shows the tally and
 -- time left with Yes/No buttons (keys Y and N). Each button shows its key with a keyboard, since the mouse is usually locked.
--- On touch screens a big Ready button joins the touch controls too (TouchControls, not while placing).
+-- On touch screens the Ready button is the big one in the touch controls instead (TouchControls, with the ready
+-- count, not while placing), Surrender is fingertip-tall and the vote panel is a row with big Yes/No buttons.
 -- Hidden once the match ends (EndScreen takes over). Reads the attributes MatchService sets (MatchRules.ATTR).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,6 +31,9 @@ local READY_KEY = Enum.KeyCode.F
 local SURRENDER_KEY = Enum.KeyCode.P
 local YES_KEY = Enum.KeyCode.Y
 local NO_KEY = Enum.KeyCode.N
+-- The vote panel on touch screens: its width and the width of its text, in panel pixels.
+local TOUCH_VOTE_WIDTH = 420
+local TOUCH_VOTE_TEXT = 190
 
 local MatchHud = {}
 
@@ -87,23 +91,42 @@ function MatchHud.start()
 	bannerSub.Size = UDim2.new(1, 0, 0, 32)
 
 	local surrenderButton = Ui.button(gui, "Surrender")
-	surrenderButton.Size = UDim2.fromOffset(170, 36)
 	Ui.scaled(surrenderButton)
 
 	local votePanel = Ui.panel(gui, "SurrenderVote")
-	votePanel.Size = UDim2.fromOffset(240, 124)
 	Ui.scaled(votePanel)
-	Ui.line(votePanel, "Title", 6, 30, "SURRENDER?")
+	local voteTitle = Ui.line(votePanel, "Title", 6, 30, "SURRENDER?")
 	local voteLabel = Ui.line(votePanel, "Tally", 38, 24)
 	local yesButton = Ui.button(votePanel, "Yes")
-	yesButton.Position = UDim2.fromOffset(10, 72)
-	yesButton.Size = UDim2.new(0.5, -15, 0, 40)
 	local noButton = Ui.button(votePanel, "No")
-	noButton.Position = UDim2.new(0.5, 5, 0, 72)
-	noButton.Size = UDim2.new(0.5, -15, 0, 40)
 
 	-- Bottom right; top left on touch screens, whose bottom corners are for touch controls.
 	Ui.onLayout(function(touch)
+		surrenderButton.Size = UDim2.fromOffset(170, Ui.tap(36))
+		if touch then
+			-- Title and tally on the left, Yes and No beside them.
+			votePanel.Size = UDim2.fromOffset(TOUCH_VOTE_WIDTH, Ui.TAP + 2 * Ui.PAD)
+			voteTitle.Size = UDim2.fromOffset(TOUCH_VOTE_TEXT, 40)
+			voteTitle.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
+			voteLabel.Size = UDim2.fromOffset(TOUCH_VOTE_TEXT, 30)
+			voteLabel.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD + 44)
+			local each = (TOUCH_VOTE_WIDTH - TOUCH_VOTE_TEXT - 3 * Ui.PAD - Ui.GAP) / 2
+			local x = TOUCH_VOTE_TEXT + 2 * Ui.PAD
+			yesButton.Position = UDim2.fromOffset(x, Ui.PAD)
+			noButton.Position = UDim2.fromOffset(x + each + Ui.GAP, Ui.PAD)
+			yesButton.Size = UDim2.fromOffset(each, Ui.TAP)
+			noButton.Size = yesButton.Size
+		else
+			votePanel.Size = UDim2.fromOffset(240, 124)
+			voteTitle.Size = UDim2.new(1, -2 * Ui.PAD, 0, 30)
+			voteTitle.Position = UDim2.fromOffset(Ui.PAD, 6)
+			voteLabel.Size = UDim2.new(1, -2 * Ui.PAD, 0, 24)
+			voteLabel.Position = UDim2.fromOffset(Ui.PAD, 38)
+			yesButton.Position = UDim2.fromOffset(10, 72)
+			yesButton.Size = UDim2.new(0.5, -15, 0, 40)
+			noButton.Position = UDim2.new(0.5, 5, 0, 72)
+			noButton.Size = UDim2.new(0.5, -15, 0, 40)
+		end
 		for _, corner in { surrenderButton, votePanel } :: { GuiObject } do
 			corner.AnchorPoint = if touch then Vector2.zero else Vector2.one
 			corner.Position = if touch
@@ -247,12 +270,12 @@ function MatchHud.start()
 		popLabel.TextStrokeTransparency = 0.35 + 0.65 * pop
 
 		local ready = player:GetAttribute(ATTR.Ready) == true
-		readyButton.Visible = isBuild
+		readyButton.Visible = isBuild and not Ui.touchOnly()
 		local readyWord = if ready then "UNREADY" else "READY"
 		readyButton.Text =
 			`{Ui.key(READY_KEY.Name)}{readyWord} {number(state, ATTR.ReadyCount)}/{number(state, ATTR.PlayerCount)}`
 		Ui.paint(readyButton, if ready then COLOR.Bad else COLOR.Good)
-		touchReady.Text = readyWord
+		touchReady.Text = `{readyWord}\n{number(state, ATTR.ReadyCount)}/{number(state, ATTR.PlayerCount)}`
 		Ui.paint(touchReady, if ready then COLOR.Bad else COLOR.Good)
 
 		local fade = math.clamp((clock - bannerAt) / BANNER_TIME, 0, 1) ^ 3

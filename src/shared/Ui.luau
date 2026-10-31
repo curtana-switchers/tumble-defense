@@ -5,7 +5,10 @@
 -- phone and a 1080p screen. Inside a panel, keep laying things out in pixels.
 -- Key hints ([F], [B] ...) only show with a keyboard (`key`, `hint`); `onLayout` runs a function now and
 -- whenever that changes, so touch screens can keep their bottom corners free for touch controls. A device with
--- both touch and a keyboard switches with the last input it got.
+-- both touch and a keyboard switches with the last input it got. On touch screens every button is at least
+-- `TAP` panel pixels tall (`tap`), about a fingertip on screen even at the smallest scale.
+-- Studio tests can force the touch layout and the scale with the LocalPlayer's UiTouchTest (boolean) and
+-- UiScaleTest (number) attributes.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -55,6 +58,14 @@ local OFF_TEXT = 0.45
 local REFERENCE = Vector2.new(1280, 720)
 local MIN_SCALE = 0.55
 local MAX_SCALE = 1.25
+-- The smallest a touch target should be on screen, in screen pixels.
+local TOUCH_TARGET = 44
+local TOUCH_TEST = "UiTouchTest"
+local SCALE_TEST = "UiScaleTest"
+local testing = RunService:IsStudio()
+
+-- Smallest button height on touch screens, in panel pixels: TOUCH_TARGET on screen at the smallest scale.
+Ui.TAP = math.ceil(TOUCH_TARGET / MIN_SCALE)
 
 type LayoutListener = (touch: boolean) -> ()
 
@@ -62,10 +73,19 @@ local scales: { [UIScale]: true } = {}
 local layoutListeners: { LayoutListener } = {}
 local scale = 1
 local probe: ScreenGui? = nil
-local measured = Vector2.zero
+
+-- A Studio test override from the LocalPlayer's attribute `name`, or nil.
+local function test(name: string): unknown
+	local player = Players.LocalPlayer
+	return if testing and player then player:GetAttribute(name) else nil
+end
 
 -- Touch without a keyboard, or touch that was the last input on a device with both.
 local function isTouchOnly(): boolean
+	local forced = test(TOUCH_TEST)
+	if typeof(forced) == "boolean" then
+		return forced
+	end
 	if not UserInputService.TouchEnabled then
 		return false
 	end
@@ -75,12 +95,18 @@ local touchOnly = isTouchOnly()
 
 local function rescale()
 	local size = if probe then probe.AbsoluteSize else Vector2.zero
-	if size == measured or size.X <= 0 or size.Y <= 0 then
+	if size.X <= 0 or size.Y <= 0 then
 		return
 	end
-	measured = size
 	local fit = math.min(size.X / REFERENCE.X, size.Y / REFERENCE.Y)
-	scale = math.clamp(math.round(fit * 100) / 100, MIN_SCALE, MAX_SCALE)
+	local forced = test(SCALE_TEST)
+	local now = if typeof(forced) == "number"
+		then forced
+		else math.clamp(math.round(fit * 100) / 100, MIN_SCALE, MAX_SCALE)
+	if now == scale then
+		return
+	end
+	scale = now
 	for uiScale in scales do
 		uiScale.Scale = scale
 	end
@@ -114,6 +140,9 @@ end
 UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(relayout)
 UserInputService:GetPropertyChangedSignal("KeyboardEnabled"):Connect(relayout)
 UserInputService.LastInputTypeChanged:Connect(relayout)
+if testing and Players.LocalPlayer then
+	Players.LocalPlayer:GetAttributeChangedSignal(TOUCH_TEST):Connect(relayout)
+end
 
 local function addCorner(parent: Instance, radius: UDim)
 	local corner = Instance.new("UICorner")
@@ -148,6 +177,11 @@ end
 function Ui.onLayout(listener: LayoutListener)
 	table.insert(layoutListeners, listener)
 	listener(touchOnly)
+end
+
+-- `height` for a button, raised to TAP on touch screens.
+function Ui.tap(height: number): number
+	return if touchOnly then math.max(height, Ui.TAP) else height
 end
 
 -- "[F] " for key `name`, or "" without a keyboard.
@@ -211,6 +245,8 @@ end
 -- (sticking out 17 pixels above it).
 function Ui.menu(parent: Instance, name: string, title: string): Frame
 	local panel = Ui.panel(parent, name)
+	-- Takes clicks and taps on its background, so they don't reach the world or buttons under it.
+	panel.Active = true
 	for _, corner in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
 		local rivet = Instance.new("Frame")
 		rivet.Name = "Rivet"
@@ -292,6 +328,23 @@ function Ui.button(parent: Instance, name: string, text: string?): TextButton
 	return button
 end
 
+-- A menu's Close button (with key `key` shown with a keyboard): a small button in `menu`'s top right corner, or
+-- on touch screens a round X a fingertip across, over the corner.
+function Ui.closeButton(menu: Instance, key: string?): TextButton
+	local close = Ui.button(menu, "Close")
+	Ui.paint(close, COLOR.Bad)
+	local corner = close:FindFirstChildOfClass("UICorner") :: UICorner
+	Ui.onLayout(function(touch)
+		close.AnchorPoint = if touch then Vector2.new(0.5, 0.5) else Vector2.new(1, 0)
+		close.Position = if touch then UDim2.new(1, -Ui.TAP / 2, 0, 20) else UDim2.new(1, -Ui.PAD, 0, Ui.PAD)
+		close.Size = if touch then UDim2.fromOffset(Ui.TAP, Ui.TAP) else UDim2.fromOffset(110, 30)
+		close.ZIndex = if touch then 4 else 1
+		corner.CornerRadius = if touch then UDim.new(0.5, 0) else BUTTON_RADIUS
+		close.Text = if touch then "X" elseif key then `{Ui.key(key)}Close` else "Close"
+	end)
+	return close
+end
+
 -- A button in a row of `count` across `parent` (`width` pixels wide), at `column` (1-based).
 function Ui.rowButton(
 	parent: Instance,
@@ -302,11 +355,16 @@ function Ui.rowButton(
 	y: number,
 	height: number
 ): TextButton
-	local each = (width - 2 * Ui.PAD - (count - 1) * Ui.GAP) / count
 	local button = Ui.button(parent, name)
-	button.Position = UDim2.fromOffset(Ui.PAD + (column - 1) * (each + Ui.GAP), y)
-	button.Size = UDim2.fromOffset(each, height)
+	Ui.placeInRow(button, width, column, count, y, height)
 	return button
+end
+
+-- Places `object` as in `rowButton`.
+function Ui.placeInRow(object: GuiObject, width: number, column: number, count: number, y: number, height: number)
+	local each = (width - 2 * Ui.PAD - (count - 1) * Ui.GAP) / count
+	object.Position = UDim2.fromOffset(Ui.PAD + (column - 1) * (each + Ui.GAP), y)
+	object.Size = UDim2.fromOffset(each, height)
 end
 
 -- Colours `button` (default WoodLight); a button that can't be used gets faded text.

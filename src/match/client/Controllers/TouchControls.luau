@@ -4,9 +4,10 @@
 --   UpperSecond  .           UpperJump
 --   Second       Main  (jump)
 -- Each controller adds its own buttons to a slot (`add`) and shows, labels and handles them; buttons sharing a
--- slot are never visible at once (Main: Attack or Place; Second: Loadout, Turn or Aim; UpperSecond: Ready or
--- Cancel; UpperJump: Special). A pad (`addPad`) is a button that doesn't take the touch: holding it reports
--- `held`, and the same finger still turns the camera. `onTap` reports taps on the world (not on buttons).
+-- slot are never visible at once (Main: Attack or Place; Second: Loadout, Sell, Turn or Aim; UpperSecond: Ready
+-- or Cancel; UpperJump: Special or Upgrade). A pad (`addPad`) is a button that doesn't take the touch: holding it reports
+-- `held`, and the same finger still turns the camera. `onTap` reports taps on the world (not on buttons). All of
+-- them hide while a menu is open (`setHidden`); menus have their own Close button.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -42,6 +43,8 @@ local items: { { object: GuiObject, slot: Slot } } = {}
 local pads: { Pad } = {}
 local padTouches: { [InputObject]: Pad } = {}
 local tapListeners: { (Vector2) -> () } = {}
+local touchLayout = false
+local hidden = false
 
 local function inside(object: GuiObject, position: Vector2): boolean
 	local radius = object.AbsoluteSize.X / 2
@@ -92,10 +95,8 @@ local function screen(): ScreenGui
 	local made = Ui.screen("TouchControls")
 	gui = made
 	Ui.onLayout(function(touch)
-		made.Enabled = touch
-		if not touch then
-			releasePads()
-		end
+		touchLayout = touch
+		TouchControls.setHidden(hidden)
 	end)
 	RunService.RenderStepped:Connect(function()
 		if made.Enabled then
@@ -149,6 +150,19 @@ local function round(object: GuiObject, slot: Slot)
 	corner.CornerRadius = UDim.new(0.5, 0)
 	corner.Parent = object
 	table.insert(items, { object = object, slot = slot })
+end
+
+-- Hides every touch control (while a menu covers the screen) or shows them again on touch screens.
+function TouchControls.setHidden(hide: boolean)
+	hidden = hide
+	local made = gui
+	if not made then
+		return
+	end
+	made.Enabled = touchLayout and not hide
+	if not made.Enabled then
+		releasePads()
+	end
 end
 
 -- A round button in `slot`, hidden until its owner shows it.

@@ -1,7 +1,7 @@
 --!strict
 -- Shows the match result (win, loss or surrender), the wave it ended on, and the countdown back to the lobby.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
--- or decline ([N]), the declines so far and the offer's timer. Reads the attributes MatchService sets (MatchRules.ATTR).
+-- or decline ([N]), the declines so far and the offer's timer; fingertip-tall buttons on touch screens. Reads the attributes MatchService sets (MatchRules.ATTR).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -42,12 +42,18 @@ function EndScreen.start()
 	local offerLabel = Ui.line(panel, "Offer", 140, 28)
 	local buyButton = Ui.button(panel, "Buy")
 	buyButton.Position = UDim2.fromOffset(20, 186)
-	buyButton.Size = UDim2.fromOffset(236, 40)
 	Ui.paint(buyButton, COLOR.Robux)
 	local declineButton = Ui.button(panel, "Decline")
 	declineButton.Position = UDim2.fromOffset(268, 186)
-	declineButton.Size = UDim2.fromOffset(132, 40)
-	local statusLabel = Ui.line(panel, "Status", 234, 24)
+	local statusLabel = Ui.line(panel, "Status", 0, 24)
+	local offerHeight = OFFER_HEIGHT
+	Ui.onLayout(function()
+		local height = Ui.tap(40)
+		buyButton.Size = UDim2.fromOffset(236, height)
+		declineButton.Size = UDim2.fromOffset(132, height)
+		statusLabel.Position = UDim2.fromOffset(Ui.PAD, 186 + height + 8)
+		offerHeight = OFFER_HEIGHT + height - 40
+	end)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -88,7 +94,7 @@ function EndScreen.start()
 		local wave = state:GetAttribute(ATTR.Wave) :: number? or 0
 		local endsAt = state:GetAttribute(ATTR.PhaseEndsAt) :: number? or 0
 		local left = MatchRules.secondsLeft(endsAt, workspace:GetServerTimeNow())
-		panel.Size = UDim2.fromOffset(WIDTH, if offer then OFFER_HEIGHT else RESULT_HEIGHT)
+		panel.Size = UDim2.fromOffset(WIDTH, if offer then offerHeight else RESULT_HEIGHT)
 		returnLabel.Visible = not offer
 		offerLabel.Visible = offer
 		buyButton.Visible = offer

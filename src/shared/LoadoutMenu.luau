@@ -3,7 +3,8 @@
 -- equips it (RequestEquipWeapon). Below: the starter trap slots (click one to pick it) over a grid of the starter
 -- pool; clicking a trap puts it in the picked slot (RequestSetStarterTrap; one already in another starter slot
 -- trades places). Highlights follow the server's attributes. The place opens and closes it (`setOpen`) and says
--- what a change costs (`Options.swapCost`); the server checks everything again.
+-- what a change costs (`Options.swapCost`); the server checks everything again. On touch screens it's wider,
+-- with fingertip-tall buttons and a round X to close.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -28,6 +29,7 @@ export type Options = {
 
 local COLOR = Ui.COLOR
 local WIDTH = 560
+local TOUCH_WIDTH = 640
 local TRAP_COLUMNS = 3
 local TRAP_HEIGHT = 56
 
@@ -45,28 +47,22 @@ function LoadoutMenu.start(options: Options)
 	screen.Enabled = false
 
 	local trapRows = math.ceil(#LoadoutRules.STARTER_TRAPS / TRAP_COLUMNS)
-	local gridY = 222
 	local panel = Ui.menu(screen, "Loadout", "LOADOUT")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromOffset(WIDTH, gridY + trapRows * (TRAP_HEIGHT + Ui.GAP) + Ui.PAD)
 	Ui.scaled(panel)
 
 	local costLabel = Ui.line(panel, "Cost", 40, 18)
 	Ui.line(panel, "WeaponTitle", 66, 20, "WEAPON")
-	Ui.line(panel, "TrapsTitle", 146, 20, "STARTER TRAPS · pick a slot, then a trap")
+	local trapsTitle = Ui.line(panel, "TrapsTitle", 0, 20, "STARTER TRAPS · pick a slot, then a trap")
 
-	local close = Ui.button(panel, "Close")
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -Ui.PAD, 0, Ui.PAD)
-	close.Size = UDim2.fromOffset(110, 30)
-	Ui.paint(close, COLOR.Bad)
+	local close = Ui.closeButton(panel, options.closeKey)
 	close.Activated:Connect(options.onClose)
 
 	local weaponButtons: { [Types.WeaponId]: TextButton } = {}
-	for i, id in LoadoutRules.STARTER_WEAPONS do
+	for _, id in LoadoutRules.STARTER_WEAPONS do
 		local stats = Config.WEAPONS[id]
-		local button = Ui.rowButton(panel, id, WIDTH, i, #LoadoutRules.STARTER_WEAPONS, 90, 44)
+		local button = Ui.button(panel, id)
 		button.Text = `{stats.displayName}\n{stats.kind}`
 		button.Activated:Connect(function()
 			equip:FireServer(id)
@@ -77,7 +73,7 @@ function LoadoutMenu.start(options: Options)
 	local picked = 1
 	local slotButtons: { TextButton } = {}
 	for index = 1, Config.STARTER_TRAPS do
-		local button = Ui.rowButton(panel, `Slot{index}`, WIDTH, index, Config.STARTER_TRAPS, 170, 40)
+		local button = Ui.button(panel, `Slot{index}`)
 		button.Activated:Connect(function()
 			picked = index
 		end)
@@ -85,15 +81,34 @@ function LoadoutMenu.start(options: Options)
 	end
 
 	local trapButtons: { [Types.DefenseId]: TextButton } = {}
-	for i, id in LoadoutRules.STARTER_TRAPS do
-		local column, row = (i - 1) % TRAP_COLUMNS + 1, (i - 1) // TRAP_COLUMNS
-		local y = gridY + row * (TRAP_HEIGHT + Ui.GAP)
-		local button = Ui.rowButton(panel, id, WIDTH, column, TRAP_COLUMNS, y, TRAP_HEIGHT)
+	for _, id in LoadoutRules.STARTER_TRAPS do
+		local button = Ui.button(panel, id)
 		button.Activated:Connect(function()
 			setTrap:FireServer(picked, id)
 		end)
 		trapButtons[id] = button
 	end
+
+	Ui.onLayout(function(touch)
+		local width = if touch then TOUCH_WIDTH else WIDTH
+		local weaponHeight, slotHeight, trapHeight = Ui.tap(44), Ui.tap(40), Ui.tap(TRAP_HEIGHT)
+		for i, id in LoadoutRules.STARTER_WEAPONS do
+			Ui.placeInRow(weaponButtons[id], width, i, #LoadoutRules.STARTER_WEAPONS, 90, weaponHeight)
+		end
+		local trapsY = 90 + weaponHeight + 12
+		trapsTitle.Position = UDim2.fromOffset(Ui.PAD, trapsY)
+		local slotY = trapsY + 24
+		for index, button in slotButtons do
+			Ui.placeInRow(button, width, index, Config.STARTER_TRAPS, slotY, slotHeight)
+		end
+		local gridY = slotY + slotHeight + 12
+		for i, id in LoadoutRules.STARTER_TRAPS do
+			local column, row = (i - 1) % TRAP_COLUMNS + 1, (i - 1) // TRAP_COLUMNS
+			local y = gridY + row * (trapHeight + Ui.GAP)
+			Ui.placeInRow(trapButtons[id], width, column, TRAP_COLUMNS, y, trapHeight)
+		end
+		panel.Size = UDim2.fromOffset(width, gridY + trapRows * (trapHeight + Ui.GAP) + Ui.PAD)
+	end)
 
 	screen.Parent = player:WaitForChild("PlayerGui")
 	gui = screen
@@ -107,7 +122,6 @@ function LoadoutMenu.start(options: Options)
 		local affordable = cost <= coins
 		costLabel.Text = if cost == 0 then options.freeHint else `Each swap costs {cost} coins (you have {coins})`
 		costLabel.TextColor3 = if cost == 0 then COLOR.Cream else COLOR.Coin
-		close.Text = if options.closeKey then `{Ui.key(options.closeKey)}Close` else "Close"
 
 		local weapon = player:GetAttribute(WeaponRules.ATTR.Weapon)
 		for id, button in weaponButtons do

@@ -48,7 +48,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 
 ## UI
 - Build every screen with `Shared.Ui`: `Ui.screen` (safe area), `Ui.scaled` on each top-level panel, its panel/menu/button/bar factories and `Ui.COLOR`. Lay out in pixels inside a panel; anchor top-level panels to screen edges with `Ui.MARGIN`.
-- Key hints go through `Ui.key`/`Ui.hint` (hidden without a keyboard). On touch-only screens (`Ui.onLayout`) keep the bottom corners free for touch controls.
+- Key hints go through `Ui.key`/`Ui.hint` (hidden without a keyboard). On touch-only screens (`Ui.onLayout`) keep the bottom corners free for touch controls, make every button at least `Ui.TAP` tall (`Ui.tap(height)`: 44 px on screen at the smallest scale) and close menus with `Ui.closeButton`. Studio tests can force the touch layout and scale with the LocalPlayer's `UiTouchTest`/`UiScaleTest` attributes.
 - Every keyboard or mouse action also needs a touch way in: a menu button, or in the match a button from `TouchControls` (`add`/`addPad` in a slot, owner sets text and visibility) calling the same function as the key.
 
 ## Maps
