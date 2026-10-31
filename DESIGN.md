@@ -48,6 +48,7 @@ Each run is a little roguelike: you start small and pick up more on the way.
 - **The shop** is a stall on the map, fronted by a metal shutter. The shutter lifts when a build phase starts and slams down (with a clang and a bounce) when combat starts. Walk up and press E to open it.
   - Each build phase, every player sees their own **3 random offers**: traps or weapons they don't have, from both pools, priced in gold.
   - One **gold reroll** per build phase, then further rerolls cost Robux.
+  - **Drops** (from the boss) show in their own spot in the shop, apart from the 3 offers. They are free: take one like a purchase, or cash it in for gold. A drop waits there until you do.
   - A bought trap goes into an empty slot. With all 6 slots full it replaces one you choose. Defenses already placed from the replaced trap stay on the map (they can still be upgraded and sold). A bought weapon replaces your current one.
 - Placing, upgrading and selling defenses work as before; the shop is only where you get items.
 
@@ -175,7 +176,7 @@ A new surface replaces the old one on a cell unless they combo. Every element hi
 | Jamming | Nearby defenses' cooldowns get longer; these enemies also attack defenses |
 | Gloom | Nearby players move slower and deal less damage |
 
-**Boss:** one boss, designed with the user in M2. When it falls, every player gets a drop card with a shop-only trap or weapon: take it into an empty slot, replace a slot (as in the shop), or cash it in for gold.
+**Boss:** one boss, designed with the user in M2. When it falls, every player gets a drop: a shop-only trap or weapon. A notification tells them, and the drop waits in their shop (see Loadout and shop); nothing to pick up in the world or deal with mid-combat.
 
 **Map hazard:** a Tumble Pit defeats any enemy that falls in.
 

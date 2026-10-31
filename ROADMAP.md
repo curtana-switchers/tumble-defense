@@ -81,7 +81,7 @@ Roguelike loadouts, the shop, Robux placeholders and the defeat buy-in (DESIGN: 
 - [ ] 🎮 Checkpoint: pick a loadout in the lobby, buy and reroll in the shop, lose and buy back in (2 clients for the buy-in timers)
 - [ ] 0.2.6.0 Defenses: Flame Vent, Dart Wall, Frost Blower, with 3 upgrade tiers each
 - [ ] 0.2.7.0 Defenses: Goo Spitter, Oil Dripper, Petrify Lantern, with 3 upgrade tiers each
-- [ ] 0.2.7.1 Sound files for the new defenses (`gen_sounds.py`); ids after import
+- [ ] 0.2.7.1 Sound files for the new defenses (`gen_sounds.py`), plus own files for the sounds still reusing others in `Config.SOUNDS` (ArmorClank, ArmorBreak, UpgradeDefense, DefenseHit, DefenseBreak, WaveStart, WaveCleared) and any added by 0.2.1-0.2.7 (shutter, shop, buy-in); ids after import
 - [ ] 🎮 Checkpoint: the new defenses and the Ice, Goo, Oil and Earth combos
 - [ ] 0.2.8.0 Zap Gloves: fast combo chaining between Wet enemies, Thunderclap cone; decide the melee balance note (DESIGN: Weapons)
 - [ ] 0.2.9.0 Frost Spear: line hit that builds Chill, Glacier Thrust dash (must pass MoveRules)
@@ -90,7 +90,7 @@ Roguelike loadouts, the shop, Robux placeholders and the defeat buy-in (DESIGN: 
 - [ ] 0.2.11.1 Sound files for the new weapons; ids after import
 - [ ] 🎮 Checkpoint: all 6 weapons
 - [ ] 0.2.12.0 Auras: Mending, Warding, Gloom (Gloom slows players and cuts their damage)
-- [ ] 0.2.13.0 Boss design with the user (look, attacks, which wave), then the boss and its drop card (take, replace a slot or cash in)
+- [ ] 0.2.13.0 Boss design with the user (look, attacks, which wave), then the boss and its drop (a notification, then a free item in each player's shop apart from the 3 offers: take it or cash it in)
 - [ ] 0.2.14.0 Waves and balance: new auras and the boss in Survival waves, pool split, shop and swap prices
 - [ ] 🤖 AI code review of M2
 - [ ] 🎮 User playtest of M2, then tag
