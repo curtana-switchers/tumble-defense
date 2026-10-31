@@ -61,6 +61,9 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 - [x] 0.1.20.1 Place ids of the published experience in `Config.PLACE_IDS`
 - [x] 🎮 Checkpoint: queue in the published lobby, play a match, return to lobby
 - [x] 🤖 0.1.21.0 AI code review of M1, fixes: stunned enemies walk back after a knock (no snap), walking back across a pit drops them in, combos that end a stun start stun immunity, party members still teleporting in count for ready-up and surrender, a failing match tick no longer stops the match, teleports skip players who left, no double queue during a live teleport, recoil settles back instead of drifting the aim, hover highlight survives selling, crosshair hits enemy bodies, bounded character-setup waits
+- [ ] 0.1.22.0 Server movement checks: weapon range, ray origins, special centers and `BUILD_RANGE` use a server-trusted player position instead of the client-owned HumanoidRootPart (stops teleport/speed exploits); approach to be decided at the start of the task
+- [ ] 0.1.23.0 Review leftovers: "First" tower targeting compares route progress, not per-lane distance (lanes differ at corners and forks); wave lists move to server-only data (`Config.SURVIVAL_WAVES` is readable by clients; `MatchRules.parseSetup` still needs a shared list of map names)
+- [ ] 0.1.24.0 Performance pass: client enemies cache attribute names and skip or slow animation for far/off-screen enemies, Core writes only while animating; server takes one enemy `bodies` snapshot per tick for all traps/towers and stops rebuilding defense/target lists every Heartbeat
 - [ ] 🎮 User playtest of M1, then tag
 
 ## M2: Content (to be planned)
