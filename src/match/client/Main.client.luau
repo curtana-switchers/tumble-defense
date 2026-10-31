@@ -8,6 +8,7 @@ script.Parent.Controllers:WaitForChild("EndScreen")
 script.Parent.Controllers:WaitForChild("CameraController")
 script.Parent.Controllers:WaitForChild("WeaponController")
 script.Parent:WaitForChild("Components"):WaitForChild("Enemy")
+script.Parent.Components:WaitForChild("Core")
 
 local Binder = require(ReplicatedStorage.Shared.Binder)
 local CameraController = require(script.Parent.Controllers.CameraController)

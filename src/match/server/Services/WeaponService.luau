@@ -61,8 +61,8 @@ local function buildTool(stats: Types.WeaponStats): Tool
 		handle.Size = Vector3.new(0.4, 0.4, 3.2)
 		head = makePart("Head", Vector3.new(1.6, 1.6, 2.4), stats.color, tool)
 		head.CFrame = handle.CFrame * CFrame.new(0, 0, 1.6) * CFrame.Angles(0, math.pi / 2, 0)
-		-- Held at the bottom of the handle, head up.
-		tool.Grip = CFrame.new(0, 0, -1) * CFrame.Angles(math.pi / 2, 0, 0)
+		-- Held at the bottom of the handle, head low and out to the right so it stays clear of the shoulder camera.
+		tool.Grip = CFrame.new(0, 0, -1) * CFrame.Angles(math.rad(-30), math.rad(-30), 0)
 	else
 		head = makePart("Barrel", Vector3.new(0.9, 0.9, 2.6), stats.color, tool)
 		head.CFrame = handle.CFrame * CFrame.new(0, 0.6, -0.6)

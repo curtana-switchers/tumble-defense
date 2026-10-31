@@ -55,7 +55,7 @@ Config.ENEMIES = {
 		color = Color3.fromRGB(240, 150, 60),
 	},
 	Brute = {
-		maxHp = 400,
+		maxHp = 300,
 		speed = 6,
 		coreDamage = 5,
 		size = 7,
@@ -69,6 +69,8 @@ Config.ENEMIES = {
 
 -- Players.
 Config.PLAYER_MAX_HP = 100
+-- Above the fastest enemy's speed, so melee players can catch Zippers.
+Config.PLAYER_WALK_SPEED = 20
 -- Seconds from a player going down to their respawn.
 Config.PLAYER_RESPAWN_TIME = 5
 
@@ -104,11 +106,11 @@ Config.WEAPONS = {
 		order = 2,
 		kind = "Melee",
 		element = "Heavy",
-		damage = 35,
-		cooldown = 0.9,
+		damage = 45,
+		cooldown = 0.8,
 		range = 8,
 		arc = 120,
-		knockback = 45,
+		knockback = 35,
 		lift = 30,
 		automatic = false,
 		color = Color3.fromRGB(230, 70, 90),

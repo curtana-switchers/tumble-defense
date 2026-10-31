@@ -1,6 +1,6 @@
 --!strict
 -- Match players' characters: puts each new character on the arena's PlayerSpawn markers, owns player HP
--- (the Humanoid's, Config.PLAYER_MAX_HP, with no natural regen) and respawns downed players after
+-- (the Humanoid's, Config.PLAYER_MAX_HP, with no natural regen), sets walk speed and respawns downed players after
 -- Config.PLAYER_RESPAWN_TIME. MatchService adds and removes players.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -84,6 +84,7 @@ local function setUpCharacter(player: Player, character: Model)
 	character:WaitForChild("HumanoidRootPart")
 	humanoid.MaxHealth = Config.PLAYER_MAX_HP
 	humanoid.Health = Config.PLAYER_MAX_HP
+	humanoid.WalkSpeed = Config.PLAYER_WALK_SPEED
 	-- Roblox's default regen script; HP only refills between waves.
 	local regen = character:WaitForChild("Health", 5)
 	if regen then

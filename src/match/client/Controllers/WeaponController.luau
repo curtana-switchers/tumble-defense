@@ -1,5 +1,6 @@
 --!strict
--- Attack input and local feedback for the equipped weapon, plus the HP bar and respawn countdown.
+-- Attack input and local feedback for the equipped weapon, plus the HP bar and respawn countdown (hidden
+-- once the match ends).
 -- Left mouse attacks (held for automatic weapons) toward the mouse, or the crosshair while aiming; E uses the
 -- special the same way. The client only sends the aim direction (RequestAttack, RequestSpecial);
 -- WeaponService finds the hits. Tracers and swing flashes are this client's own guess at the result.
@@ -12,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
@@ -164,6 +166,7 @@ function WeaponController.start()
 	local player = Players.LocalPlayer
 	local requestAttack = Remotes.get("RequestAttack")
 	local requestSpecial = Remotes.get("RequestSpecial")
+	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	-- The weapon lives in the hand; there is no backpack to switch it.
 	pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.Backpack, false)
 	effects.Parent = workspace
@@ -319,6 +322,7 @@ function WeaponController.start()
 	end)
 
 	RunService.RenderStepped:Connect(function()
+		gui.Enabled = state:GetAttribute(MatchRules.ATTR.Phase) ~= "Ended"
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")
