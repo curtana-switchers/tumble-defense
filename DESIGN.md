@@ -84,6 +84,8 @@ Everything here is a data table in Config, so new entries are easy to add.
 | Slimed | Slowed |
 | Oiled | Knocked back further, and catches fire easily |
 
+When an enemy's last stun ends it is **Steady** for 2s: new stuns (Frozen, Petrified, Electrocuted, Shocked, Dazed) do nothing, so stuns can't chain forever. Combo damage still lands.
+
 **Surfaces** sit on floor grid cells. Any enemy standing on one gets that status every tick, and each surface fades over time.
 
 | Surface | Applies |

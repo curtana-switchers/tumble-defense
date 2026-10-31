@@ -36,7 +36,7 @@ local function readStatuses(attributes: { [string]: unknown }): { Shown }
 	local shown = {}
 	for status, stats in Config.STATUSES do
 		local stacks = attributes[StatusRules.attr(status)]
-		if typeof(stacks) == "number" then
+		if typeof(stacks) == "number" and not stats.hidden then
 			table.insert(shown, { stats = stats, stacks = stacks })
 		end
 	end

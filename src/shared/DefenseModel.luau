@@ -64,17 +64,20 @@ function DefenseModel.zonePart(): Part
 	return part
 end
 
--- Moves and shapes a zonePart to show `zone`, in `color`.
+-- Moves and shapes a zonePart to show `zone`, in `color`. Drawn ZONE_INSET smaller on every side, so its faces
+-- don't z-fight the floor, wall or ceiling it starts from.
+local ZONE_INSET = 0.08
 function DefenseModel.placeZone(part: Part, zone: Types.Zone, color: Color3)
+	local size = zone.size - Vector3.one * (ZONE_INSET * 2)
 	part.Color = color
 	if zone.round then
 		-- Cylinders stand along their X axis.
 		part.Shape = Enum.PartType.Cylinder
-		part.Size = Vector3.new(zone.size.Y, zone.size.X, zone.size.Z)
+		part.Size = Vector3.new(size.Y, size.X, size.Z)
 		part.CFrame = zone.cframe * CFrame.Angles(0, 0, math.pi / 2)
 	else
 		part.Shape = Enum.PartType.Block
-		part.Size = zone.size
+		part.Size = size
 		part.CFrame = zone.cframe
 	end
 end

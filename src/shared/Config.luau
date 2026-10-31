@@ -473,7 +473,19 @@ Config.STATUSES = {
 		stacks = 1,
 		stun = true,
 	},
+	-- Stun immunity (Config.STUN_IMMUNITY), so stuns can't chain forever. Not drawn.
+	Steady = {
+		displayName = "Steady",
+		order = 15,
+		color = Color3.new(1, 1, 1),
+		duration = 2,
+		stacks = 1,
+		hidden = true,
+	},
 } :: { [Types.StatusId]: Types.StatusStats }
+
+-- The status that starts when an enemy's last stun ends; stuns do nothing while it lasts.
+Config.STUN_IMMUNITY = "Steady"
 
 -- The status each element's hits add, one stack per hit. Physical and Heavy add none.
 Config.ELEMENT_STATUS = {

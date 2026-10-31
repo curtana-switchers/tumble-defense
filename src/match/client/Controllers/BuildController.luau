@@ -130,9 +130,9 @@ function BuildController.start()
 	gui.ResetOnSpawn = false
 	gui.Enabled = false
 
+	-- Beside MatchHud's top-middle panel, clear of the player list in the top right.
 	local coinsPanel = Instance.new("Frame")
-	coinsPanel.AnchorPoint = Vector2.new(1, 0)
-	coinsPanel.Position = UDim2.new(1, -16, 0, 12)
+	coinsPanel.Position = UDim2.new(0.5, 172, 0, 12)
 	coinsPanel.Size = UDim2.fromOffset(170, 44)
 	coinsPanel.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
 	coinsPanel.BackgroundTransparency = 0.3
@@ -187,7 +187,8 @@ function BuildController.start()
 	local highlight = Instance.new("Highlight")
 	highlight.FillTransparency = 1
 	highlight.OutlineColor = Color3.fromRGB(255, 220, 90)
-	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	-- Occluded flickers against the see-through zone part around the defense.
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 
 	local rotation = 0
 	local preview: Model? = nil
@@ -196,12 +197,19 @@ function BuildController.start()
 	local target: { grid: number, x: number, z: number, fits: boolean }? = nil
 	local hovered: Model? = nil
 
+	-- Shows or hides the zone part, touching Parent only on a change (re-adding it every frame flickers).
+	local function showZone(shown: boolean)
+		local parent = if shown then workspace else nil
+		if zonePart.Parent ~= parent then
+			zonePart.Parent = parent
+		end
+	end
+
 	local function clearPreview()
 		if preview then
 			preview:Destroy()
 		end
 		preview, previewId, target = nil, nil, nil
-		zonePart.Parent = nil
 	end
 
 	UserInputService.InputBegan:Connect(function(input, processed)
@@ -279,7 +287,7 @@ function BuildController.start()
 				preview.Parent = nil
 			end
 			target = nil
-			zonePart.Parent = nil
+			showZone(false)
 			return `Aim at a {string.lower(stats.surface)}`
 		end
 
@@ -313,7 +321,7 @@ function BuildController.start()
 		DefenseModel.tint(model, color, PREVIEW_TRANSPARENCY)
 		model.Parent = workspace
 		DefenseModel.placeZone(zonePart, zone, color)
-		zonePart.Parent = workspace
+		showZone(true)
 		if problem then
 			return string.format(PROBLEM_TEXT[problem], string.lower(stats.surface))
 		end
@@ -343,10 +351,12 @@ function BuildController.start()
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 
 		hovered = nil
+		local zoneShown = false
 		laneTiles.Parent = if selected then workspace else nil
 		local hint = `Pick a defense (1-{#BuildRules.IDS})`
 		if selected then
 			hint = updatePreview(selected, ray, character, if root and root:IsA("BasePart") then root else nil)
+			zoneShown = zonePart.Parent ~= nil
 		else
 			clearPreview()
 			if building then
@@ -357,13 +367,16 @@ function BuildController.start()
 					local zone = DefenseRules.readZone(hovered:GetAttributes())
 					if zone then
 						DefenseModel.placeZone(zonePart, zone, HOVER_ZONE_COLOR)
-						zonePart.Parent = workspace
+						zoneShown = true
 					end
 				end
 			end
 		end
-		highlight.Adornee = hovered
-		highlight.Parent = if hovered then hovered else nil
+		showZone(zoneShown)
+		if highlight.Adornee ~= hovered then
+			highlight.Adornee = hovered
+			highlight.Parent = hovered
+		end
 		hintLabel.Text = hint
 
 		for id, button in buttons do

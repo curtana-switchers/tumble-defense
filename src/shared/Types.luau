@@ -63,6 +63,8 @@ export type StatusStats = {
 	speed: number?,
 	-- Can't move or attack.
 	stun: boolean?,
+	-- Not drawn on the enemy.
+	hidden: boolean?,
 	-- Fire damage per second.
 	burn: number?,
 	-- Damage taken multiplier, except from `damageTakenExcept`.

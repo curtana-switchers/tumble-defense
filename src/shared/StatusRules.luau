@@ -16,8 +16,14 @@ local function cap(stats: Types.StatusStats, buildUp: number): number
 	return if stats.becomes then math.max(1, math.round(stats.stacks * buildUp)) else stats.stacks
 end
 
--- Adds `stacks` of `status` and restarts its duration. A status that `becomes` another turns into it once full.
--- If a `blockedBy` status is there, those end instead.
+-- True while `status` is a stun and the enemy shrugs stuns off (Config.STUN_IMMUNITY after its last stun ended).
+local function immune(state: Types.StatusState, status: Types.StatusId): boolean
+	return Config.STATUSES[status].stun == true and state[Config.STUN_IMMUNITY] ~= nil
+end
+
+-- Adds `stacks` of `status` and restarts its duration. A status that `becomes` another turns into it once full
+-- (it waits at full while that would be a stun the enemy is immune to). If a `blockedBy` status is there, those
+-- end instead. Stuns do nothing during stun immunity.
 function StatusRules.apply(
 	state: Types.StatusState,
 	status: Types.StatusId,
@@ -26,7 +32,7 @@ function StatusRules.apply(
 	buildUp: number
 )
 	local stats = Config.STATUSES[status]
-	if not stats then
+	if not stats or immune(state, status) then
 		return
 	end
 	if stats.blockedBy then
@@ -49,7 +55,7 @@ function StatusRules.apply(
 	local limit = cap(stats, buildUp)
 	local entry = state[status]
 	local total = math.min((if entry then entry.stacks else 0) + stacks, limit)
-	if stats.becomes and total >= limit then
+	if stats.becomes and total >= limit and not immune(state, stats.becomes) then
 		state[status] = nil
 		StatusRules.apply(state, stats.becomes, 1, now, buildUp)
 		return
@@ -57,14 +63,19 @@ function StatusRules.apply(
 	state[status] = { stacks = total, cap = limit, expires = now + stats.duration }
 end
 
--- Ends the statuses that have run out. Returns true if any did.
+-- Ends the statuses that have run out; when the last stun ends, stun immunity starts. Returns true if any did.
 function StatusRules.expire(state: Types.StatusState, now: number): boolean
 	local changed = false
+	local stunEnded = false
 	for status, entry in state do
 		if now >= entry.expires then
 			state[status] = nil
 			changed = true
+			stunEnded = stunEnded or Config.STATUSES[status].stun == true
 		end
+	end
+	if stunEnded and not StatusRules.stunned(state) then
+		StatusRules.apply(state, Config.STUN_IMMUNITY, 1, now, 1)
 	end
 	return changed
 end
