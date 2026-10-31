@@ -2,12 +2,14 @@
 -- Match players' characters: puts each new character on the arena's PlayerSpawn markers, owns player HP
 -- (the Humanoid's, Config.PLAYER_MAX_HP, with no natural regen), sets walk speed and respawns downed players after
 -- Config.PLAYER_RESPAWN_TIME. A player whose root part drops into a Tumble Pit volume goes down at once.
--- Gameplay reads each player's server-trusted position (`position`, MoveRules), not their client-owned root part.
+-- Gameplay reads each player's server-trusted position (`position`, MoveRules), not their client-owned root part;
+-- a character that strays too far from it for too long is snapped back to it.
 -- MatchService adds and removes players.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local MapService = require(script.Parent.MapService)
 local MoveRules = require(ReplicatedStorage.Shared.MoveRules)
@@ -26,7 +28,7 @@ local pits: { Types.Pit } = {}
 local players: { Player } = {}
 local connections: { [Player]: RBXScriptConnection } = {}
 -- Each player's trusted position, for the character it was set on. Set when the server places a character.
-local trusted: { [Player]: { character: Model, position: Vector3 } } = {}
+local trusted: { [Player]: { character: Model, shadow: MoveRules.Shadow } } = {}
 
 -- The Humanoid and root part of a match player's living character, or nil.
 function PlayerService.getAlive(player: Player): (Humanoid?, BasePart?)
@@ -49,7 +51,7 @@ end
 function PlayerService.position(player: Player): Vector3?
 	local entry = trusted[player]
 	if entry and entry.character == player.Character and PlayerService.getAlive(player) then
-		return entry.position
+		return entry.shadow.position
 	end
 	return nil
 end
@@ -95,7 +97,7 @@ local function placeInArena(player: Player)
 	local spawn = spawns[(index - 1) % #spawns + 1]
 	local slot = index - 1
 	character:PivotTo(spawn.CFrame * CFrame.new((slot % 3 - 1) * 4, 3, slot // 3 * 4))
-	trusted[player] = { character = character, position = character:GetPivot().Position }
+	trusted[player] = { character = character, shadow = MoveRules.new(character:GetPivot().Position) }
 end
 
 -- Roblox moves a new character to a SpawnLocation after CharacterAdded, so wait until it is in the
@@ -178,12 +180,24 @@ function PlayerService.start(matchArena: Model)
 	arena = matchArena
 	pits = MapService.getPits(matchArena)
 	Players.RespawnTime = Config.PLAYER_RESPAWN_TIME
+	-- Trusted positions collide with the arena and placed defenses.
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.RespectCanCollide = true
+	local function cast(origin: Vector3, direction: Vector3): Vector3?
+		local result = workspace:Raycast(origin, direction, params)
+		return result and result.Position
+	end
 	RunService.Heartbeat:Connect(function(dt)
+		local defenses = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)
+		params.FilterDescendantsInstances = if defenses then { arena, defenses } else { arena }
 		for player, entry in trusted do
 			local humanoid, root = PlayerService.getAlive(player)
 			if humanoid and root and entry.character == player.Character then
-				local speed = humanoid.WalkSpeed * Config.MOVE_SPEED_SLACK
-				entry.position = MoveRules.follow(entry.position, root.Position, dt, speed, Config.MOVE_RISE_SPEED)
+				if MoveRules.step(entry.shadow, root.Position, dt, humanoid.WalkSpeed, cast) then
+					root.AssemblyLinearVelocity = Vector3.zero
+					entry.character:PivotTo(root.CFrame.Rotation + entry.shadow.position)
+				end
 			end
 		end
 	end)

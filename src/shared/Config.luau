@@ -315,9 +315,24 @@ Config.PLAYER_MAX_HP = 100
 -- Above the fastest enemy's speed, so melee players can catch Goblins.
 Config.PLAYER_WALK_SPEED = 20
 -- The server-trusted position (MoveRules) follows a player's root part at up to MOVE_SPEED_SLACK times their
--- walk speed sideways and MOVE_RISE_SPEED studs/s upward (a jump starts near 53), so packet bursts catch up.
-Config.MOVE_SPEED_SLACK = 1.5
+-- walk speed sideways, plus a catch-up budget of up to MOVE_BURST_TIME seconds of walk speed saved from slower
+-- movement (packet bursts after lag), and MOVE_RISE_SPEED studs/s upward (a jump starts near 53).
+Config.MOVE_SPEED_SLACK = 1.1
+Config.MOVE_BURST_TIME = 1
 Config.MOVE_RISE_SPEED = 60
+-- Solid walls stop it MOVE_WALL_GAP studs short, unless they are low enough to jump: MOVE_HOP_HEIGHT studs
+-- over the root part (a jump peaks near 7). It rises no higher than MOVE_FLOOR_DISTANCE + MOVE_HOP_HEIGHT over
+-- the last floor it stood on.
+Config.MOVE_WALL_GAP = 1
+Config.MOVE_HOP_HEIGHT = 8
+-- With no floor within MOVE_FLOOR_DISTANCE studs below it (the root part stands about 3 up) for MOVE_AIR_TIME
+-- seconds (a jump lasts about 0.55), it stops rising and sinks at MOVE_FALL_SPEED studs/s.
+Config.MOVE_FLOOR_DISTANCE = 4.5
+Config.MOVE_AIR_TIME = 1.5
+Config.MOVE_FALL_SPEED = 40
+-- A root part that stays over MOVE_SNAP_DISTANCE studs from it for MOVE_SNAP_TIME seconds is snapped back to it.
+Config.MOVE_SNAP_DISTANCE = 8
+Config.MOVE_SNAP_TIME = 0.75
 -- Seconds from a player going down to their respawn.
 Config.PLAYER_RESPAWN_TIME = 5
 
