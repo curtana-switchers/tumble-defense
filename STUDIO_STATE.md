@@ -22,4 +22,4 @@ _Terrain, lighting, imported meshes, packages, game settings and the like. List 
 |---|---|---|
 | Sound effect assets | 17 audio assets on Roblox, ids in `Config.SOUNDS` | `python scripts/gen_sounds.py`, bulk-import `assets/sounds/` in Asset Manager, drag into Workspace, read the SoundIds, delete the Sounds |
 
-Maps are files in `maps/` (see ROBLOX.md, Maps). After a project file adds a new service (e.g. ServerStorage), reconnect the Rojo plugin; it cannot add services mid-session.
+Maps are files in `maps/` (see ROBLOX.md, Maps). Rojo does not delete a map that was renamed or removed from the project; delete the old copy in Studio (the pre-0.1.15.0 `ServerStorage.Maps.ToyWorkshop` was deleted from Match on 2026-10-31; the published Match keeps it until re-published). After a project file adds a new service (e.g. ServerStorage), reconnect the Rojo plugin; it cannot add services mid-session.
