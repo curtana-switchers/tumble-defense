@@ -6,7 +6,7 @@ An original trap-and-tower defense game. It takes inspiration from the action-tr
 Build silly traps and towers, grab a weapon, and knock waves of clumsy goblins, orcs and ogres away from your Core. The fun is in combos: a Sprinkler soaks enemies, a Zapper electrocutes the whole wet group, and a Spring Pad launches whoever survives into a pit.
 
 ## Core loop
-1. **Build phase** (no timer until someone readies up; then a short countdown, skipped when everyone is ready): place, upgrade and sell defenses on the grid, and swap weapons.
+1. **Build phase** (no timer until someone readies up; then a short countdown, skipped when everyone is ready): place, upgrade and sell defenses on the grid, shop for new traps and weapons, and change your loadout (see Loadout and shop).
 2. **Combat phase**: enemies spawn and walk a fixed path to the Core. Defenses and players fight them. Kills pay currency.
 3. The phase ends when the wave is cleared. Repeat with harder waves.
 4. When the match ends, every defense and weapon you used banks its XP for permanent leveling.
@@ -23,6 +23,7 @@ Build silly traps and towers, grab a weapon, and knock waves of clumsy goblins, 
 
 ## Win / lose
 - **Lose**: the Core's HP reaches 0, or a **surrender** vote passes (any player starts it, more than half must agree, 30 s to vote).
+- **Buy-in** (once per match, Survival): when the Core falls, the end screen offers a Robux second chance instead of its countdown. One purchase saves the whole team: the Core goes back to its HP from the start of that wave, the enemies are cleared, and the wave restarts after a fresh build phase (defenses, upgrades and gold stay as they are). If every player declines, a 3 s countdown ends the match. Once someone declines while others are still deciding, a 15 s timer starts. Opening Roblox's purchase prompt (which is the confirmation step) adds 5 s to that timer, once. A surrender vote skips the offer.
 - **Survival win**: clear all N waves (N is set per map in Config).
 - **Challenge**: waves never end and keep getting harder. The last team standing wins: the other team's Core falls first or that team surrenders.
 
@@ -33,6 +34,28 @@ Build silly traps and towers, grab a weapon, and knock waves of clumsy goblins, 
 - **Saved between games** (DataStore):
   - Each defense and weapon earns its own **XP** from use (the damage and kills it gets).
   - Spend an item's XP to **level up** its stats (damage, cooldown, range and so on), up to a cap.
+  - **Permanent unlocks**: shop-only items can be unlocked for good, which adds them to your starter pool. A lobby shop sells these.
+
+## Loadout and shop
+Each run is a little roguelike: you start small and pick up more on the way.
+- **Loadout:** one weapon and up to 6 traps. Keys 1-6 place them.
+- **Free starter picks:** your weapon and 3 traps, chosen from the **starter pool**. You pick them at a loadout stall in the lobby (carried in teleport data) or in the match before wave 1 starts; until then changes are free.
+- **Slots 4-6** fill during the run: from the shop, or from the boss drop (see Enemies).
+- **After wave 1** you can still swap your weapon or a starter trap with B (the loadout menu), but it costs gold (`Config`).
+- **Pools:** every trap and weapon is either a starter item or shop-only. Proposal, tune in playtest:
+  - Starter traps: Spring Pad, Wall Puncher, Bonker, Sprinkler, Flame Vent, Dart Wall. Shop-only traps: Zapper Coil, Magma Dropper, Frost Blower, Goo Spitter, Oil Dripper, Petrify Lantern.
+  - Starter weapons: Foam Blaster, Bonk Hammer, Splash Launcher. Shop-only weapons: Zap Gloves, Frost Spear, Ember Bow.
+- **The shop** is a stall on the map, fronted by a metal shutter. The shutter lifts when a build phase starts and slams down (with a clang and a bounce) when combat starts. Walk up and press E to open it.
+  - Each build phase, every player sees their own **3 random offers**: traps or weapons they don't have, from both pools, priced in gold.
+  - One **gold reroll** per build phase, then further rerolls cost Robux.
+  - A bought trap goes into an empty slot. With all 6 slots full it replaces one you choose. Defenses already placed from the replaced trap stay on the map (they can still be upgraded and sold). A bought weapon replaces your current one.
+- Placing, upgrading and selling defenses work as before; the shop is only where you get items.
+
+## Monetization (placeholders)
+- Robux products live in `Config.PRODUCTS` (ids, prices and names are placeholders until the user sets them up) behind a `Marketplace` wrapper, like `Teleport`. Studio test purchases are free.
+- Robux only buys known things, except the shop reroll.
+- The Robux reroll is a **paid random item** under Roblox rules: the shop shows its odds before purchase, and it is hidden for players whose `PolicyService` info says paid random items are restricted.
+- Current products: the defeat buy-in and the shop reroll. Ideas for later: restoring Core HP during a run, permanent unlocks in the lobby shop.
 
 ## Physics is faked
 Nothing important uses replicated Roblox physics.
@@ -152,10 +175,12 @@ A new surface replaces the old one on a cell unless they combo. Every element hi
 | Jamming | Nearby defenses' cooldowns get longer; these enemies also attack defenses |
 | Gloom | Nearby players move slower and deal less damage |
 
+**Boss:** one boss, designed with the user in M2. When it falls, every player gets a drop card with a shop-only trap or weapon: take it into an empty slot, replace a slot (as in the shop), or cash it in for gold.
+
 **Map hazard:** a Tumble Pit defeats any enemy that falls in.
 
 ## Weapons
-- You equip one weapon. You pick it in the lobby and can swap it in any build phase.
+- You equip one weapon, as part of your loadout (see Loadout and shop).
 - Each weapon has a basic attack and one special on a cooldown, and its element sets your role in combos.
 - Balance note (M1 playtest): melee carries more risk than ranged, which fights from a safe distance. Melee should earn that back (e.g. damage taken reduced while holding a melee weapon, or more reward per hit). Revisit with defenses and upgrades.
 - To consider (M1 playtest): ranged shots should fly straight forward from the character, not angle toward the cursor.
@@ -187,4 +212,4 @@ Survival on one map, solo or co-op. It has every system but only part of the con
 It has no saved data and no Challenge mode.
 
 ## Out of scope (for now)
-More maps. Defenses that block or redirect enemies. Trap loadouts. Cosmetics. Monetization. Leaderboards. Flying enemies. Boss waves.
+More maps. Defenses that block or redirect enemies. Cosmetics. Real Robux pricing (placeholders until the user sets it up). Leaderboards. Flying enemies. More than one boss.

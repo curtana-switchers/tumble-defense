@@ -71,14 +71,32 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 - [x] 0.1.25.3 Cursor key hint above the special bar: "[Ctrl] Free cursor" / "[Ctrl] Lock cursor" (CameraController.cursorHint), hidden while dead, aiming or in the B menu
 - [x] 🎮 User playtest of M1, then tag (solo in the published game, 2 clients in Studio)
 
-## M2: Content (to be planned)
-- Loadout menu (from the M1 playtest): B opens a grid menu to pick the active weapon and fill the defense loadout slots (today B only frees the cursor for the side panels)
-The other 6 defenses (Flame Vent, Goo Spitter, Dart Wall, Frost Blower, Oil Dripper, Petrify Lantern), the other 4 weapons with specials (Zap Gloves, Frost Spear, Splash Launcher, Ember Bow), the Mending/Warding/Gloom auras, and the remaining statuses, surfaces and combos.
+## M2: Runs, shop and content
+Roguelike loadouts, the shop, Robux placeholders and the defeat buy-in (DESIGN: Loadout and shop, Monetization, Win / lose), then the rest of the content. All statuses, surfaces and combos already exist in Config; the new defenses and weapons are their first sources of Ice, Goo, Oil and Earth, so each task checks the combos it unlocks.
+- [ ] 0.2.1.0 Loadout model: starter/shop-only pools in Config, match LoadoutService (weapon + 6 trap slots, 3 starters), keys 1-6 show only the loadout, server placement checks it, teleport data carries the starter picks (validated), test matches get a default loadout
+- [ ] 0.2.2.0 Loadout menu (B): grid of the starter pool to pick the weapon and starter traps, free before wave 1 and costing gold after, replaces the side weapon picker; the same menu at a loadout stall in the lobby
+- [ ] 0.2.3.0 Shop stall on Tinker's Keep: model, metal shutter that lifts in the build phase and slams down for combat (clang, bounce), E opens the shop UI; 3 random offers per player per build phase, gold prices, one gold reroll, buying into an empty slot or replacing one, weapons replace the current one
+- [ ] 0.2.4.0 Robux placeholders: `Marketplace` server wrapper (like `Teleport`), `Config.PRODUCTS` with placeholder ids and prices, receipt handling with in-match grants; Robux reroll after the gold one, odds shown, hidden where `PolicyService` restricts paid random items
+- [ ] 0.2.5.0 Defeat buy-in: end-screen offer, one purchase saves everyone, 15 s timer after a decline, 3 s when all decline, +5 s once when the purchase prompt opens; retry the wave (Core HP from wave start, enemies and the wave cleared, fresh build phase), once per match
+- [ ] 🎮 Checkpoint: pick a loadout in the lobby, buy and reroll in the shop, lose and buy back in (2 clients for the buy-in timers)
+- [ ] 0.2.6.0 Defenses: Flame Vent, Dart Wall, Frost Blower, with 3 upgrade tiers each
+- [ ] 0.2.7.0 Defenses: Goo Spitter, Oil Dripper, Petrify Lantern, with 3 upgrade tiers each
+- [ ] 0.2.7.1 Sound files for the new defenses (`gen_sounds.py`); ids after import
+- [ ] 🎮 Checkpoint: the new defenses and the Ice, Goo, Oil and Earth combos
+- [ ] 0.2.8.0 Zap Gloves: fast combo chaining between Wet enemies, Thunderclap cone; decide the melee balance note (DESIGN: Weapons)
+- [ ] 0.2.9.0 Frost Spear: line hit that builds Chill, Glacier Thrust dash (must pass MoveRules)
+- [ ] 0.2.10.0 Splash Launcher: lobbed balloons that leave Puddles, Big Splash
+- [ ] 0.2.11.0 Ember Bow: hold to charge, piercing full charge, Ember Rain
+- [ ] 0.2.11.1 Sound files for the new weapons; ids after import
+- [ ] 🎮 Checkpoint: all 6 weapons
+- [ ] 0.2.12.0 Auras: Mending, Warding, Gloom (Gloom slows players and cuts their damage)
+- [ ] 0.2.13.0 Boss design with the user (look, attacks, which wave), then the boss and its drop card (take, replace a slot or cash in)
+- [ ] 0.2.14.0 Waves and balance: new auras and the boss in Survival waves, pool split, shop and swap prices
 - [ ] 🤖 AI code review of M2
 - [ ] 🎮 User playtest of M2, then tag
 
 ## M3: Persistence (to be planned)
-DataStore profiles, per-item XP from damage and kills, XP spending on stat levels, leveling UI, applying levels in matches.
+DataStore profiles, per-item XP from damage and kills, XP spending on stat levels, leveling UI, applying levels in matches. Permanent unlocks of shop-only items and the lobby shop that sells them.
 - [ ] 🤖 AI code review of M3
 - [ ] 🎮 User playtest of M3, then tag
 
@@ -88,6 +106,6 @@ Balanced team queue (1v1 to 6v6), uneven-teams vote with handicap, mirrored aren
 - [ ] 🎮 User playtest of M4, then tag
 
 ## M5: Basic release (to be planned)
-Mobile and gamepad controls (the HUD and menus also need a phone-sized layout: found in the 0.1.19 playtest), art and audio pass, effects, tutorial hints, balance, performance.
+Mobile and gamepad controls (the HUD and menus also need a phone-sized layout: found in the 0.1.19 playtest), art and audio pass, effects, tutorial hints, balance, performance. Real Robux products and prices (set up by the user).
 - [ ] 🤖 AI code review of M5
 - [ ] 🎮 User playtest of M5, then tag
