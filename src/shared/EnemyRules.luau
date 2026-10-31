@@ -17,7 +17,7 @@ EnemyRules.TAG = "Enemy"
 -- While knocked it also has KnockOrigin, KnockVelocity, KnockAt and KnockRejoinMax (see Types.Knock);
 -- the walk attributes take over again once the knock plan ends. AttackAt = server time of its latest attack.
 -- Combo/ComboAt = the latest status combo's displayName and server time. Juggle/JuggleAt = the latest Juggle
--- count of 2 or more and its server time. Statuses: StatusRules.attr. Armor pieces: ArmorRules.attr.
+-- count of 2 or more and its server time. Aura = its AuraId (Enchanted), set at spawn. Statuses: StatusRules.attr. Armor pieces: ArmorRules.attr.
 -- The Enemies folder holds each route r as Route<r>Waypoint1..N (Vector3, on the ground), the floor bounds as
 -- BoundsMin/BoundsMax and the pits as Pit1..PitN (CFrame) with PitSize1..PitSizeN.
 EnemyRules.ATTR = table.freeze({
@@ -40,6 +40,7 @@ EnemyRules.ATTR = table.freeze({
 	ComboAt = "ComboAt",
 	Juggle = "Juggle",
 	JuggleAt = "JuggleAt",
+	Aura = "Aura",
 	BoundsMin = "BoundsMin",
 	BoundsMax = "BoundsMax",
 })

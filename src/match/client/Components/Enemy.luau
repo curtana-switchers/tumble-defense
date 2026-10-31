@@ -7,12 +7,15 @@
 -- The model comes from EnemyLook and EnemyAnimator poses it (walk, hit recoil, attack swings, status poses).
 -- Armored enemies wear their pieces (ArmorLook); damage to armor flashes and clanks, and a piece that breaks or
 -- is knocked off flies away as local debris, as do the ones left when it pops.
+-- Enchanted enemies show their aura (AuraLook: particles, glow and a ground ring as far as it reaches) and its
+-- name first among the labels.
 -- The visual is local to this client; the server only has the tagged Folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local ArmorLook = require(script.Parent.Parent.ArmorLook)
 local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
+local AuraLook = require(script.Parent.Parent.AuraLook)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Parent.Effects)
 local EnemyAnimator = require(script.Parent.Parent.EnemyAnimator)
@@ -105,16 +108,16 @@ local function buildStatusLook(body: Part, radius: number): (BillboardGui, Parti
 	return tags, emitter
 end
 
-local function statusTag(entry: Shown, index: number): TextLabel
+local function makeTag(text: string, color: Color3, index: number): TextLabel
 	local tag = Instance.new("TextLabel")
 	tag.LayoutOrder = index
 	tag.AutomaticSize = Enum.AutomaticSize.X
 	tag.Size = UDim2.fromScale(0, 1)
-	tag.BackgroundColor3 = entry.stats.color
+	tag.BackgroundColor3 = color
 	tag.TextColor3 = Color3.fromRGB(30, 30, 40)
 	tag.Font = Enum.Font.FredokaOne
 	tag.TextSize = 14
-	tag.Text = if entry.stacks > 1 then `{entry.stats.displayName} x{entry.stacks}` else entry.stats.displayName
+	tag.Text = text
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.5, 0)
 	corner.Parent = tag
@@ -123,6 +126,11 @@ local function statusTag(entry: Shown, index: number): TextLabel
 	padding.PaddingRight = UDim.new(0, 6)
 	padding.Parent = tag
 	return tag
+end
+
+local function statusTag(entry: Shown, index: number): TextLabel
+	local text = if entry.stacks > 1 then `{entry.stats.displayName} x{entry.stacks}` else entry.stats.displayName
+	return makeTag(text, entry.stats.color, index)
 end
 
 return function(instance: Instance): Types.Cleanup
@@ -170,6 +178,10 @@ return function(instance: Instance): Types.Cleanup
 	local tags, emitter = buildStatusLook(body, radius)
 	local tint: Color3? = nil
 	local wasHurt = false
+	local auraId = instance:GetAttribute(ATTR.Aura)
+	local aura = if typeof(auraId) == "string" then Config.AURAS[auraId] else nil
+	local auraLook = if aura then AuraLook.build(body, radius, aura, model) else nil
+	local groundY = path.points[1].Y
 
 	-- Colors every tinted part: its own color, leaning toward the top status, flashing white while hurt.
 	local function paint(hurt: number)
@@ -185,6 +197,9 @@ return function(instance: Instance): Types.Cleanup
 			if child:IsA("TextLabel") then
 				child:Destroy()
 			end
+		end
+		if aura then
+			makeTag(aura.displayName, aura.color, 0).Parent = tags
 		end
 		for i, entry in shown do
 			statusTag(entry, i).Parent = tags
@@ -264,6 +279,9 @@ return function(instance: Instance): Types.Cleanup
 		end
 		body.CFrame = CFrame.new(center) * tumble * CFrame.lookAt(Vector3.zero, look)
 		lastCenter = center
+		if auraLook then
+			AuraLook.step(auraLook, Vector3.new(position.X, groundY, position.Z), time)
+		end
 
 		local newHp = attributes[ATTR.Hp]
 		local newArmorHp = armorLeft(attributes)
@@ -285,6 +303,9 @@ return function(instance: Instance): Types.Cleanup
 			Effects.burst(center, if newHp < hp then stats.color else ARMOR_COLOR, 6, 20, 0.6)
 			if newHp <= 0 then
 				defeated = true
+				if auraLook then
+					AuraLook.pop(auraLook, center, radius)
+				end
 				for _, piece in pieces do
 					ArmorLook.fling(enemyLook, piece, center, push)
 				end

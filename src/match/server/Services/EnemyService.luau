@@ -7,15 +7,20 @@
 -- under the enemy), and surfaces add statuses through `applyStatus`. Defeats go to the `onDefeated` listener
 -- (kill rewards). Armored enemies (ArmorRules) soak damage with their pieces first and only take some statuses;
 -- Shatter knocks a piece off. Defense hits also track the enemy's Juggle (`juggle`), with bonus coins via `onJuggle`.
+-- Enchanted enemies carry an aura (AuraRules): every Config.AURA_TICK the carriers are listed, auras speed up
+-- enemies in them, and `cooldownAt` tells DefenseService how much they jam a spot. Ogres and some auras' carriers
+-- also hit defenses in reach (the `setDefenses` list and damage function).
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy and
 -- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one and ServerStorage.DebugSpawnEnemy (kind,
--- comma-separated armor pieces) spawns one, for tests.
+-- comma-separated armor pieces, aura or "") spawns one, for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
+local AuraRules = require(ReplicatedStorage.Shared.AuraRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local PlayerService = require(script.Parent.PlayerService)
 local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
@@ -35,6 +40,10 @@ type Enemy = {
 	armor: Types.ArmorState,
 	-- How many pieces it spawned with (kill reward).
 	armored: number,
+	aura: Types.AuraId?,
+	-- Speed multiplier from the auras it stands in (AuraRules.speed).
+	auraSpeed: number,
+	attacksDefenses: boolean,
 	-- Set while knocked; walking resumes when it ends.
 	plan: Types.KnockPlan?,
 	nextAttackAt: number,
@@ -63,6 +72,13 @@ local field: Types.EnemyField
 local nextRoute: () -> number
 local nextId = 0
 local nextStatusTick = 0
+local nextAuraTick = 0
+-- The Enchanted enemies as of the last aura tick.
+local carriers: { AuraRules.Carrier } = {}
+local defenseList: () -> { Types.DefenseBody } = function()
+	return {}
+end
+local defenseDamage: (defense: Model, amount: number) -> () = function(_defense: Model, _amount: number) end
 local hitListener: ((position: Vector3, element: Types.Element) -> ())?
 local defeatListener: ((kind: Types.EnemyKind, armored: number) -> ())?
 local juggleListener: ((coins: number) -> ())?
@@ -76,10 +92,15 @@ local function remove(instance: Folder)
 	instance:Destroy()
 end
 
+-- Walking speed after statuses and auras.
+local function speedOf(enemy: Enemy): number
+	return enemy.stats.speed * StatusRules.speed(enemy.statuses) * enemy.auraSpeed
+end
+
 local function walk(instance: Folder, enemy: Enemy, distance: number, startedAt: number)
 	enemy.plan = nil
 	enemy.distance, enemy.startedAt = distance, startedAt
-	enemy.speed = enemy.stats.speed * StatusRules.speed(enemy.statuses)
+	enemy.speed = speedOf(enemy)
 	instance:SetAttribute(ATTR.Distance, distance)
 	instance:SetAttribute(ATTR.StartedAt, startedAt)
 	instance:SetAttribute(ATTR.Speed, enemy.speed)
@@ -89,9 +110,12 @@ local function walk(instance: Folder, enemy: Enemy, distance: number, startedAt:
 end
 
 -- Spawns one enemy at the start of the next route in turn, on a random lane (EnemyRules.maxLane), wearing
--- the `armor` pieces if any.
-function EnemyService.spawn(kind: Types.EnemyKind, armor: { Types.ArmorId }?): Folder
+-- the `armor` pieces and carrying the `aura` if any.
+function EnemyService.spawn(kind: Types.EnemyKind, armor: { Types.ArmorId }?, aura: Types.AuraId?): Folder
 	local stats = Config.ENEMIES[kind]
+	if aura and not Config.AURAS[aura] then
+		aura = nil
+	end
 	local armorState = ArmorRules.new(armor, stats.maxHp)
 	local route = nextRoute()
 	local lane = math.floor((math.random() * 2 - 1) * EnemyRules.maxLane(stats.size) * 100 + 0.5) / 100
@@ -106,6 +130,9 @@ function EnemyService.spawn(kind: Types.EnemyKind, armor: { Types.ArmorId }?): F
 		hp = stats.maxHp,
 		armor = armorState,
 		armored = #armorState,
+		aura = aura,
+		auraSpeed = 1,
+		attacksDefenses = AuraRules.attacksDefenses(stats, aura),
 		nextAttackAt = 0,
 		statuses = {},
 		juggle = 0,
@@ -120,6 +147,7 @@ function EnemyService.spawn(kind: Types.EnemyKind, armor: { Types.ArmorId }?): F
 	instance:SetAttribute(ATTR.Speed, enemy.speed)
 	instance:SetAttribute(ATTR.Hp, enemy.hp)
 	instance:SetAttribute(ATTR.MaxHp, stats.maxHp)
+	instance:SetAttribute(ATTR.Aura, aura)
 	for _, piece in armorState do
 		instance:SetAttribute(ArmorRules.attr(piece.id), piece.hp)
 	end
@@ -184,14 +212,14 @@ local function addStatus(enemy: Enemy, status: Types.StatusId, stacks: number, t
 	end
 end
 
--- Mirrors an enemy's statuses to its attributes and restarts its walk if they changed its speed. A knocked
--- enemy picks up its new speed when it rejoins the path.
+-- Mirrors an enemy's statuses to its attributes and restarts its walk if they (or auras) changed its speed. A
+-- knocked enemy picks up its new speed when it rejoins the path.
 local function refresh(instance: Folder, enemy: Enemy, time: number)
 	for status in Config.STATUSES do
 		local entry = enemy.statuses[status]
 		instance:SetAttribute(StatusRules.attr(status), if entry then entry.stacks else nil)
 	end
-	if not enemy.plan and enemy.stats.speed * StatusRules.speed(enemy.statuses) ~= enemy.speed then
+	if not enemy.plan and speedOf(enemy) ~= enemy.speed then
 		local distance = EnemyRules.distanceAt(enemy.path, enemy.distance, enemy.speed, enemy.startedAt, time)
 		walk(instance, enemy, distance, time)
 	end
@@ -350,6 +378,36 @@ local function tickStatuses(time: number)
 	end
 end
 
+-- Lists the Enchanted enemies and gives every enemy its aura speed. Runs every Config.AURA_TICK.
+local function tickAuras(time: number)
+	table.clear(carriers)
+	local positions: { [Folder]: Vector3 } = {}
+	for instance, enemy in enemies do
+		local position = locate(enemy, time)
+		positions[instance] = position
+		if enemy.aura then
+			table.insert(carriers, { aura = enemy.aura, position = position })
+		end
+	end
+	for instance, enemy in enemies do
+		local auraSpeed = AuraRules.speed(carriers, positions[instance])
+		if auraSpeed ~= enemy.auraSpeed then
+			enemy.auraSpeed = auraSpeed
+			refresh(instance, enemy, time)
+		end
+	end
+end
+
+-- The cooldown multiplier the auras put on a defense at `position` (1 when none reach it).
+function EnemyService.cooldownAt(position: Vector3): number
+	return AuraRules.cooldown(carriers, position)
+end
+
+-- Sets where enemies that attack defenses find them (`list`) and how they hurt them (`damage`).
+function EnemyService.setDefenses(list: () -> { Types.DefenseBody }, damage: (defense: Model, amount: number) -> ())
+	defenseList, defenseDamage = list, damage
+end
+
 -- Where an enemy is right now, or nil if it is gone.
 function EnemyService.getPosition(instance: Folder): Vector3?
 	local enemy = enemies[instance]
@@ -376,15 +434,22 @@ function EnemyService.bodies(time: number): { EnemyBody }
 	return result
 end
 
--- A walking enemy hits the nearest living player in reach, once its cooldown is up.
-local function attackPlayers(instance: Folder, enemy: Enemy, time: number, targets: { PlayerService.Target })
+-- A walking enemy hits the nearest living player in reach (or defense, if it attacks defenses), once its
+-- cooldown is up.
+local function attack(
+	instance: Folder,
+	enemy: Enemy,
+	time: number,
+	targets: { PlayerService.Target },
+	defenses: { Types.DefenseBody }
+)
 	if enemy.plan or time < enemy.nextAttackAt or StatusRules.stunned(enemy.statuses) then
 		return
 	end
 	local stats = enemy.stats
 	local position = locate(enemy, time)
 	local radius = stats.size / 2
-	local nearest: Player?, nearestGap = nil, math.huge
+	local nearest: Player?, nearestDefense: Model?, nearestGap = nil, nil, math.huge
 	for _, target in targets do
 		local offset = target.position - position
 		local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - radius
@@ -392,10 +457,23 @@ local function attackPlayers(instance: Folder, enemy: Enemy, time: number, targe
 			nearest, nearestGap = target.player, gap
 		end
 	end
-	if nearest then
+	if enemy.attacksDefenses then
+		for _, defense in defenses do
+			local distance, height = DefenseRules.bodyGap(defense.cframe, defense.size, position, stats.size)
+			local gap = distance - radius
+			if gap <= stats.attackReach and height <= stats.size + ATTACK_HEIGHT and gap < nearestGap then
+				nearest, nearestDefense, nearestGap = nil, defense.instance, gap
+			end
+		end
+	end
+	if nearest or nearestDefense then
 		enemy.nextAttackAt = time + stats.attackCooldown
 		instance:SetAttribute(ATTR.AttackAt, time)
-		PlayerService.damage(nearest, stats.attackDamage)
+		if nearest then
+			PlayerService.damage(nearest, stats.attackDamage)
+		elseif nearestDefense then
+			defenseDamage(nearestDefense, stats.attackDamage)
+		end
 	end
 end
 
@@ -434,6 +512,7 @@ function EnemyService.clear()
 	for instance in enemies do
 		remove(instance)
 	end
+	table.clear(carriers)
 end
 
 -- Uses `routes` (each as ground positions, spawn first, Core last) for enemies to walk, `pickRoute` to pick
@@ -470,7 +549,12 @@ function EnemyService.start(
 			nextStatusTick = time + Config.STATUS_TICK
 			tickStatuses(time)
 		end
+		if time >= nextAuraTick then
+			nextAuraTick = time + Config.AURA_TICK
+			tickAuras(time)
+		end
 		local targets = PlayerService.targets()
+		local defenses = defenseList()
 		for instance, enemy in enemies do
 			local plan = enemy.plan
 			if plan and time >= plan.endsAt then
@@ -492,7 +576,7 @@ function EnemyService.start(
 				onReachedCore(enemy.stats.coreDamage)
 				continue
 			end
-			attackPlayers(instance, enemy, time, targets)
+			attack(instance, enemy, time, targets, defenses)
 		end
 	end)
 
@@ -521,10 +605,10 @@ function EnemyService.start(
 		debugHit.Parent = ServerStorage
 		local debugSpawn = Instance.new("BindableEvent")
 		debugSpawn.Name = "DebugSpawnEnemy"
-		debugSpawn.Event:Connect(function(kind: unknown, armor: unknown)
+		debugSpawn.Event:Connect(function(kind: unknown, armor: unknown, aura: unknown)
 			if typeof(kind) == "string" and (Config.ENEMIES :: any)[kind] and typeof(armor) == "string" then
 				local pieces = string.split(armor, ",")
-				EnemyService.spawn(kind :: Types.EnemyKind, pieces)
+				EnemyService.spawn(kind :: Types.EnemyKind, pieces, if typeof(aura) == "string" then aura else nil)
 			end
 		end)
 		debugSpawn.Parent = ServerStorage

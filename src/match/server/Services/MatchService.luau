@@ -179,7 +179,8 @@ local function step()
 	elseif match.phase == "Combat" then
 		local spawns = match.spawns
 		while match.nextSpawn <= #spawns and time >= match.combatStartedAt + spawns[match.nextSpawn].at do
-			EnemyService.spawn(spawns[match.nextSpawn].kind, spawns[match.nextSpawn].armor)
+			local due = spawns[match.nextSpawn]
+			EnemyService.spawn(due.kind, due.armor, due.aura)
 			match.nextSpawn += 1
 		end
 		local left = #spawns - match.nextSpawn + 1 + EnemyService.count()

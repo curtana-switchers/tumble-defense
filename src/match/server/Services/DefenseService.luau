@@ -4,8 +4,9 @@
 -- Grids reach clients as ReplicatedStorage[BuildRules.FOLDER] attributes; placed defenses are Models in
 -- Workspace[BuildRules.DEFENSES_FOLDER] with BuildRules.ATTR, tagged DefenseRules.TAG and their kind, which
 -- binds their behavior (Components/Trap, Components/Tower; hits go through `strike`, surfaces left behind through
--- `leave`). Defenses have HP and are
--- destroyed at 0 (`damage`).
+-- `leave`). Defenses have HP and are destroyed at 0 (`damage`); enemies that attack defenses find them through
+-- `bodies` (EnemyService.setDefenses). Every Config.AURA_TICK each defense's Jam attribute is set from the
+-- Jamming auras over it (EnemyService.cooldownAt), which lengthens its cooldowns (`cooldown`).
 -- In Studio, ServerStorage.DebugDamageDefense (BindableEvent: defense Model, amount) damages one, for tests.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -36,6 +37,10 @@ local grids: { Types.Grid } = {}
 local groundY = 0
 -- Cell key -> the defense covering it.
 local occupied: { [string]: Model } = {}
+-- Every standing defense's body.
+local placed: { [Model]: Types.DefenseBody } = {}
+-- Seconds a destroyed defense's instance stays, so clients see its last hit (Hp 0) and break it apart.
+local DESTROY_LINGER = 0.2
 
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
@@ -95,6 +100,7 @@ function DefenseService.place(
 	for _, key in cellsOf(defense) do
 		occupied[key] = defense
 	end
+	placed[defense] = { instance = defense, cframe = cframe, size = size }
 	defense:AddTag(DefenseRules.TAG)
 	defense:AddTag(stats.kind)
 	defense.Parent = folder
@@ -106,22 +112,44 @@ local function remove(defense: Model)
 	for _, key in cellsOf(defense) do
 		occupied[key] = nil
 	end
+	placed[defense] = nil
 	defense:Destroy()
 end
 
--- Lowers a defense's HP; at 0 it is destroyed. True when this damage destroyed it.
+-- Lowers a defense's HP; at 0 it is destroyed. True when this damage destroyed it. A destroyed defense stops
+-- working at once (its kind tag goes) but its instance stays DESTROY_LINGER seconds for clients.
 function DefenseService.damage(defense: Model, amount: number): boolean
 	local hp = defense:GetAttribute(ATTR.Hp)
-	if defense.Parent ~= folder or typeof(hp) ~= "number" or amount <= 0 then
+	if not placed[defense] or typeof(hp) ~= "number" or amount <= 0 then
 		return false
 	end
 	hp = math.max(0, hp - amount)
 	defense:SetAttribute(ATTR.Hp, hp)
 	if hp == 0 then
-		remove(defense)
+		for _, key in cellsOf(defense) do
+			occupied[key] = nil
+		end
+		placed[defense] = nil
+		defense:RemoveTag(Config.DEFENSES[defense:GetAttribute(ATTR.Defense) :: string].kind)
+		task.delay(DESTROY_LINGER, defense.Destroy, defense)
 		return true
 	end
 	return false
+end
+
+-- Every standing defense's body.
+function DefenseService.bodies(): { Types.DefenseBody }
+	local list = {}
+	for _, body in placed do
+		table.insert(list, body)
+	end
+	return list
+end
+
+-- `stats.cooldown` for `defense` right now, lengthened by any Jamming aura over it.
+function DefenseService.cooldown(defense: Model, stats: Types.DefenseStats): number
+	local jam = defense:GetAttribute(ATTR.Jam)
+	return stats.cooldown * (if typeof(jam) == "number" then jam else 1)
 end
 
 -- One hit from `defense` on an enemy: `stats.damage` of its element (raised by its Juggle, EnemyRules.juggleBonus),
@@ -156,7 +184,7 @@ end
 
 -- Sells `defense` for `player` (its owner, or anyone once the owner left). True when sold.
 function DefenseService.sell(player: Player, defense: Model): boolean
-	if defense.Parent ~= folder then
+	if not placed[defense] then
 		return false
 	end
 	local owner = defense:GetAttribute(ATTR.Owner)
@@ -171,6 +199,7 @@ end
 -- Removes every defense (the match ended).
 function DefenseService.clear()
 	table.clear(occupied)
+	table.clear(placed)
 	folder:ClearAllChildren()
 end
 
@@ -187,6 +216,20 @@ function DefenseService.start(arenaGrids: { Types.Grid }, floorY: number, canBui
 	end
 	state.Parent = ReplicatedStorage
 	folder.Parent = workspace
+	EnemyService.setDefenses(DefenseService.bodies, DefenseService.damage)
+
+	local nextJamTick = 0
+	RunService.Heartbeat:Connect(function()
+		local time = workspace:GetServerTimeNow()
+		if time < nextJamTick then
+			return
+		end
+		nextJamTick = time + Config.AURA_TICK
+		for defense, body in placed do
+			local jam = EnemyService.cooldownAt(body.cframe.Position)
+			defense:SetAttribute(ATTR.Jam, if jam > 1 then jam else nil)
+		end
+	end)
 
 	RemoteService.listen("RequestPlaceDefense", {
 		Validate.oneOf(BuildRules.IDS),

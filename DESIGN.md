@@ -140,6 +140,9 @@ A new surface replaces the old one on a cell unless they combo. Every element hi
 - While armored, the enemy only takes status effects from Shock (it conducts through the metal) and Ice (it frosts over the metal), so Frozen + Heavy (Shatter) can knock off a piece.
 
 **Enchanted** (a modifier any size can have): the enemy glows and has one aura. Auras are defined in Config, and this is the main way to add difficulty later.
+- An aura reaches a radius around the enemy (itself included), marked by a ring on the ground. Overlapping auras don't stack; the strongest wins.
+- Show auras off mostly with particles in the aura's color: each aura has its own signature particles (Swift: wind wisps; Jamming: crackling static) on top of shared twinkles, edge motes and a pulsing glow.
+- Enemies that attack defenses (Ogres, Jamming carriers) hit them while walking past, like they hit players. A defense at 0 HP breaks apart.
 
 | Aura | Effect |
 |---|---|

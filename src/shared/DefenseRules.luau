@@ -79,6 +79,22 @@ function DefenseRules.contains(zone: Types.Zone, position: Vector3, radius: numb
 	return DefenseRules.touches(zone, position + Vector3.new(0, radius, 0), radius)
 end
 
+-- How far a defense body (`cframe`, `size`) is from an enemy at ground `position` whose body is `height` tall:
+-- the ground distance from the enemy's middle to the body's nearest point, and that point's height above its feet.
+function DefenseRules.bodyGap(cframe: CFrame, size: Vector3, position: Vector3, height: number): (number, number)
+	local probe = cframe:PointToObjectSpace(position + Vector3.new(0, height / 2, 0))
+	local half = size / 2
+	local nearest = cframe:PointToWorldSpace(
+		Vector3.new(
+			math.clamp(probe.X, -half.X, half.X),
+			math.clamp(probe.Y, -half.Y, half.Y),
+			math.clamp(probe.Z, -half.Z, half.Z)
+		)
+	)
+	local offset = nearest - position
+	return flat(offset).Magnitude, offset.Y
+end
+
 -- True when the zone comes low enough to touch the smallest enemy on a floor at `groundY`.
 function DefenseRules.reachesGround(zone: Types.Zone, groundY: number): boolean
 	local cframe, half = zone.cframe, zone.size / 2

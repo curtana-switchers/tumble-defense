@@ -73,6 +73,7 @@ Config.ENEMIES = {
 		buildUp = 2,
 		reward = 60,
 		color = Color3.fromRGB(175, 125, 200),
+		attacksDefenses = true,
 	},
 } :: { [Types.EnemyKind]: Types.EnemyStats }
 
@@ -88,6 +89,21 @@ Config.ARMOR_HEAVY = 2
 Config.ARMOR_STATUSES = { "Shocked", "Electrocuted", "Chilled", "Frozen", "Steady" } :: { Types.StatusId }
 -- Coins a kill pays on top of the enemy's reward, per piece it spawned with.
 Config.ARMOR_REWARD = 0.25
+
+-- Enchanted (AuraRules): auras an enemy can carry. Enemies attack defenses for their attackDamage, like players.
+Config.AURAS = {
+	Swift = { displayName = "Swift", color = Color3.fromRGB(110, 255, 190), look = "Gust", radius = 12, speed = 1.4 },
+	Jamming = {
+		displayName = "Jamming",
+		color = Color3.fromRGB(190, 90, 255),
+		look = "Static",
+		radius = 14,
+		cooldown = 2,
+		attacksDefenses = true,
+	},
+} :: { [Types.AuraId]: Types.AuraStats }
+-- Seconds between aura updates (who is in which aura).
+Config.AURA_TICK = 0.25
 
 -- Economy and placement (BuildRules). Each player starts with START_COINS; kills pay Config.ENEMIES[kind].reward,
 -- split equally. Selling refunds SELL_REFUND of what was spent. Defenses are placed within BUILD_RANGE studs.
@@ -341,6 +357,9 @@ Config.SOUNDS = {
 	PlaceDefense = { id = "98953938446299", volume = 0.6, pitch = 1 },
 	SellDefense = { id = "117629454577820", volume = 0.6, pitch = 1 },
 	PlaceDenied = { id = "77367358303931", volume = 0.5, pitch = 1 },
+	-- Placeholders reusing other sounds until their own files are made.
+	DefenseHit = { id = "104998784598864", volume = 0.5, pitch = 1.3 },
+	DefenseBreak = { id = "70986592231160", volume = 0.8, pitch = 0.8 },
 } :: { [string]: Types.SoundEffect }
 
 -- Damage number colors.
@@ -693,12 +712,16 @@ Config.SURVIVAL_WAVES = {
 			{ kind = "Orc", count = 6, interval = 1 },
 			{ kind = "Orc", count = 3, interval = 2, delay = 4, armor = { "Shield", "Helmet" } },
 			{ kind = "Ogre", count = 2, interval = 5, delay = 6, armor = { "Helmet" } },
+			{ kind = "Orc", count = 1, interval = 0, delay = 3, aura = "Swift" },
+			{ kind = "Orc", count = 1, interval = 0, delay = 8, aura = "Jamming" },
 		},
 		{
 			{ kind = "Ogre", count = 3, interval = 4, armor = { "Helmet", "Chestplate" } },
 			{ kind = "Orc", count = 10, interval = 0.8, delay = 2 },
 			{ kind = "Goblin", count = 6, interval = 0.5, delay = 6 },
 			{ kind = "Goblin", count = 6, interval = 0.8, delay = 9, armor = { "Shield", "Helmet", "Chestplate" } },
+			{ kind = "Ogre", count = 1, interval = 0, delay = 1, aura = "Swift" },
+			{ kind = "Orc", count = 2, interval = 5, delay = 4, armor = { "Helmet" }, aura = "Jamming" },
 		},
 	},
 } :: { [string]: { Types.Wave } }

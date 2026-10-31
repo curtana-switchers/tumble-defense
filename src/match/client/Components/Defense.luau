@@ -4,7 +4,9 @@
 -- out, the Bonker's mallet drops to the floor). Drop: a blob falls to the floor (Magma Dropper). Beam: a
 -- straight beam to its Target. Lob: droplets arc to the Target (Sprinkler). Bolt: a zigzag to the Target and on
 -- along its Chain (Zapper Coil). Each plays its sound and bursts in its element's color where the hit lands,
--- timed to land with the windup. An HP bar shows above it once it is damaged. Local to this client.
+-- timed to land with the windup. An HP bar shows above it once it is damaged; hits burst and clank, and at 0 HP
+-- it breaks into flying chunks. Static sparks crackle off it while a Jamming aura is over it (Jam). Local to
+-- this client.
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,6 +16,7 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local Effects = require(script.Parent.Parent.Effects)
+local Scatter = require(script.Parent.Parent.Scatter)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
@@ -34,6 +37,13 @@ local DROPLET_GAP = 0.04
 local MIN_FLIGHT = 0.15
 local BOLT_SEGMENTS = 6
 local BOLT_JITTER = 0.8 -- studs
+-- Matches the Jamming aura's color (Config.AURAS).
+local JAM_COLOR = Config.AURAS.Jamming.color
+local JAM_SPARKS = 20 -- per second
+-- Breaking apart: chunks fly this fast sideways and up, for this many seconds.
+local BREAK_OUT = 18
+local BREAK_UP = 25
+local BREAK_LIFE = 1.5
 
 local function makePart(name: string, size: Vector3, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -102,6 +112,35 @@ local function buildHpBar(body: BasePart): (BillboardGui, Frame)
 	fill.Parent = back
 	gui.Parent = body
 	return gui, fill
+end
+
+-- Static sparks crackling off a jammed defense's body (`size`), off until enabled.
+local function buildJamSparks(attachment: Attachment, size: Vector3): ParticleEmitter
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Enabled = false
+	sparks.Color = ColorSequence.new(JAM_COLOR)
+	sparks.LightEmission = 1
+	sparks.Rate = JAM_SPARKS
+	sparks.Lifetime = NumberRange.new(0.15, 0.3)
+	sparks.Speed = NumberRange.new(4, 8)
+	sparks.SpreadAngle = Vector2.new(180, 180)
+	sparks.Shape = Enum.ParticleEmitterShape.Box
+	sparks.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	sparks.Size = NumberSequence.new(math.min(size.X, size.Z) * 0.08)
+	sparks.Parent = attachment
+	return sparks
+end
+
+-- A destroyed defense: local copies of its parts fly apart (Scatter) while the server removes the real ones.
+local function breakApart(model: Instance, center: Vector3)
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			local chunk = part:Clone()
+			chunk:ClearAllChildren()
+			Scatter.fling("DefenseChunk", { chunk }, center, Vector3.zero, BREAK_OUT, BREAK_UP, BREAK_LIFE)
+			part.Transparency = 1
+		end
+	end
 end
 
 return function(instance: Instance): Types.Cleanup
@@ -230,18 +269,38 @@ return function(instance: Instance): Types.Cleanup
 	end
 
 	local hpGui, hpFill = buildHpBar(bodyPart)
+	local lastHp = instance:GetAttribute(ATTR.Hp)
 	local function showHp()
 		local hp, maxHp = instance:GetAttribute(ATTR.Hp), instance:GetAttribute(ATTR.MaxHp)
 		if typeof(hp) ~= "number" or typeof(maxHp) ~= "number" or maxHp <= 0 then
 			return
 		end
-		hpGui.Enabled = hp < maxHp
+		hpGui.Enabled = hp < maxHp and hp > 0
 		hpFill.Size = UDim2.fromScale(hp / maxHp, 1)
+		if typeof(lastHp) == "number" and hp < lastHp then
+			Effects.burst(bodyPart.Position, stats.color, 8, 18, 0.5)
+			if hp > 0 then
+				Sounds.play("DefenseHit", bodyPart.Position)
+			else
+				breakApart(instance, bodyPart.Position)
+				Sounds.play("DefenseBreak", bodyPart.Position)
+			end
+		end
+		lastHp = hp
 	end
 	showHp()
 
+	local jamAttachment = Instance.new("Attachment")
+	jamAttachment.Parent = bodyPart
+	local jamSparks = buildJamSparks(jamAttachment, bodyPart.Size)
+	local function showJam()
+		jamSparks.Enabled = typeof(instance:GetAttribute(ATTR.Jam)) == "number"
+	end
+	showJam()
+
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.FiredAt):Connect(fire))
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Hp):Connect(showHp))
+	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Jam):Connect(showJam))
 
 	return function()
 		for _, connection in connections do
@@ -251,5 +310,6 @@ return function(instance: Instance): Types.Cleanup
 			striker:Destroy()
 		end
 		hpGui:Destroy()
+		jamAttachment:Destroy()
 	end
 end

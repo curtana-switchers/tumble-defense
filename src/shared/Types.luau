@@ -41,6 +41,30 @@ export type EnemyStats = {
 	-- Coins a kill pays, split equally between the players in the match.
 	reward: number,
 	color: Color3,
+	-- Also hits defenses in reach, not just players.
+	attacksDefenses: boolean?,
+}
+
+-- A key of Config.AURAS ("Swift", "Jamming"), the aura of an Enchanted enemy. Plain string, like StatusId.
+export type AuraId = string
+
+-- An aura's signature particles (AuraLook): wisps streaming upward, or crackling sparks.
+export type AuraLook = "Gust" | "Static"
+
+-- An Enchanted enemy's aura (AuraRules). It reaches `radius` studs along the ground from the enemy's middle, the
+-- enemy itself included, and glows `color`. Every optional effect is off when nil; where auras overlap, the
+-- strongest of each effect wins (they don't stack).
+export type AuraStats = {
+	displayName: string,
+	color: Color3,
+	look: AuraLook,
+	radius: number,
+	-- Move speed multiplier for enemies in it.
+	speed: number?,
+	-- Cooldown multiplier for defenses in it.
+	cooldown: number?,
+	-- The enemy carrying it also hits defenses in reach.
+	attacksDefenses: boolean?,
 }
 
 -- A key of Config.ARMOR ("Helmet", "Shield"), an armor piece of an Armored enemy. Plain string, like StatusId.
@@ -214,6 +238,9 @@ export type DefenseStats = {
 	leavesRadius: number?,
 }
 
+-- A placed defense's body (BuildRules.bodyOf), for enemies that attack defenses.
+export type DefenseBody = { instance: Model, cframe: CFrame, size: Vector3 }
+
 -- Why a placement fails (nil = it fits). See BuildRules.canPlace.
 export type PlaceProblem = "WrongSurface" | "Blocked" | "TooFar" | "TooPoor"
 
@@ -277,14 +304,21 @@ export type WeaponStats = {
 }
 
 -- `count` enemies of `kind`, the first `delay` seconds into the wave (default 0), then one every `interval` seconds.
--- `armor` = the pieces each one wears (Armored), if any.
-export type WaveGroup = { kind: EnemyKind, count: number, interval: number, delay: number?, armor: { ArmorId }? }
+-- `armor` = the pieces each one wears (Armored), if any; `aura` = its aura (Enchanted), if any.
+export type WaveGroup = {
+	kind: EnemyKind,
+	count: number,
+	interval: number,
+	delay: number?,
+	armor: { ArmorId }?,
+	aura: AuraId?,
+}
 
 -- One combat phase. Its groups spawn side by side.
 export type Wave = { WaveGroup }
 
 -- One enemy due `at` seconds after the combat phase starts. See WaveRules.
-export type WaveSpawn = { at: number, kind: EnemyKind, armor: { ArmorId }? }
+export type WaveSpawn = { at: number, kind: EnemyKind, armor: { ArmorId }?, aura: AuraId? }
 
 -- A walkable polyline. `starts[i]` = distance along the path at `points[i]`. See EnemyRules.
 export type EnemyPath = { points: { Vector3 }, starts: { number }, length: number }

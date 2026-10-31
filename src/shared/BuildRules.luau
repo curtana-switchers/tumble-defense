@@ -17,7 +17,8 @@ BuildRules.DEFENSES_FOLDER = "Defenses"
 -- Defense Model: Defense (DefenseId), Owner (UserId), Grid (index), X, Z (first cell), Rotation (quarter turns),
 --   Spent (coins put into it, refunded in part on sale), Hp, MaxHp, Zone/ZoneSize/ZoneRound (its
 --   Types.Zone, see DefenseRules), FiredAt (server time it last fired), Target (towers: where that shot's
---   target was, set just before FiredAt), Chain (towers: the jumps that shot made, DefenseRules.encodeChain).
+--   target was, set just before FiredAt), Chain (towers: the jumps that shot made, DefenseRules.encodeChain),
+--   Jam (cooldown multiplier from a Jamming aura, nil when none).
 BuildRules.ATTR = table.freeze({
 	Coins = "Coins",
 	Defense = "Defense",
@@ -35,6 +36,7 @@ BuildRules.ATTR = table.freeze({
 	FiredAt = "FiredAt",
 	Target = "Target",
 	Chain = "Chain",
+	Jam = "Jam",
 })
 
 -- Upper bounds for remote arguments.

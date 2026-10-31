@@ -3,7 +3,7 @@
 -- mode), fires, then waits out its cooldown. With `chain`, the shot jumps on from the target to nearby enemies
 -- that have `chainNeeds` (DefenseRules.chain), worked out as it fires. After the windup it hits the target, the
 -- chained enemies and any within `splash` of the target (DefenseService.strike), and leaves its surface under
--- the target. Target and Chain, then FiredAt, tell clients what it shot.
+-- the target. Target and Chain, then FiredAt, tell clients what it shot. A Jamming aura lengthens its cooldown.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -112,7 +112,7 @@ return function(instance: Instance): Types.Cleanup
 		end
 		local target = inRange[pick]
 		local hits, jumps = chainFrom(bodies, target)
-		readyAt = time + stats.cooldown
+		readyAt = time + DefenseService.cooldown(tower, stats)
 		tower:SetAttribute(ATTR.Target, center(target))
 		tower:SetAttribute(ATTR.Chain, DefenseRules.encodeChain(jumps))
 		tower:SetAttribute(ATTR.FiredAt, time)
