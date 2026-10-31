@@ -69,7 +69,7 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 - [x] 0.1.25.1 Playtest fix: attacks go where the character faces (turning at most `AIM_MAX_YAW` 10° toward the crosshair, which the shoulder camera sits beside), pitched toward it; the crosshair always aims (no more free-mouse shots); the blaster arm pitches with the aim (the user's camera, other players' `AimPitch` after a shot)
 - [x] 0.1.25.2 Playtest fix: the mouse stays locked to the crosshair in the build phase too (placing and the defense card aim at screen center); left Ctrl toggles a free cursor (Alt beeped); B opens the build menu and weapon picker with a free cursor, closing on a pick; every HUD button shows its key: [F] Ready, [P] Surrender (press twice), [Y]/[N] vote, [1-9] defenses, [U]/[X] card
 - [x] 0.1.25.3 Cursor key hint above the special bar: "[Ctrl] Free cursor" / "[Ctrl] Lock cursor" (CameraController.cursorHint), hidden while dead, aiming or in the B menu
-- [ ] 🎮 User playtest of M1, then tag
+- [x] 🎮 User playtest of M1, then tag (solo in the published game, 2 clients in Studio)
 
 ## M2: Content (to be planned)
 - Loadout menu (from the M1 playtest): B opens a grid menu to pick the active weapon and fill the defense loadout slots (today B only frees the cursor for the side panels)
