@@ -14,7 +14,8 @@ export type Checker = (value: unknown) -> boolean
 export type RateLimit = { perSecond: number, burst: number }
 
 -- Idle = waiting for the first player, Ended = players are being sent back to the lobby. See MatchService.
-export type MatchPhase = "Idle" | "Build" | "Combat" | "Ended"
+-- BuyIn: the Core fell and the defeat buy-in is on offer.
+export type MatchPhase = "Idle" | "Build" | "Combat" | "BuyIn" | "Ended"
 
 export type MatchMode = "Survival"
 

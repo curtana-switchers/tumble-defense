@@ -14,8 +14,9 @@ MatchRules.STATE_FOLDER = "MatchState"
 --   ReplicatedStorage.MatchState: Phase, PhaseEndsAt, Wave, WaveCount (waves to win), PlayerCount (incl. party
 --     members still arriving, Config.PARTY_JOIN_TIMEOUT), ReadyCount,
 --     CoreHp, CoreMaxHp, EnemiesLeft (to spawn + alive), Result (Types.MatchResult, set when the match ends),
---     SurrenderEndsAt (the running vote's end), SurrenderYes, SurrenderNo, SurrenderReadyAt (when a new vote may start)
---   Player: InMatch, Ready, SurrenderVote (true/false in the running vote, nil = not voted)
+--     SurrenderEndsAt (the running vote's end), SurrenderYes, SurrenderNo, SurrenderReadyAt (when a new vote may start),
+--     BuyInDeclines (players who declined the running buy-in offer), BuyInBy (display name of who bought it)
+--   Player: InMatch, Ready, SurrenderVote (true/false in the running vote, nil = not voted), BuyInDeclined
 -- Lobby place:
 --   QueuePad: QueueCount, QueueEndsAt
 -- Times are workspace:GetServerTimeNow() values; 0 means no timer.
@@ -37,6 +38,9 @@ MatchRules.ATTR = table.freeze({
 	SurrenderNo = "SurrenderNo",
 	SurrenderReadyAt = "SurrenderReadyAt",
 	SurrenderVote = "SurrenderVote",
+	BuyInDeclines = "BuyInDeclines",
+	BuyInBy = "BuyInBy",
+	BuyInDeclined = "BuyInDeclined",
 	QueueCount = "QueueCount",
 	QueueEndsAt = "QueueEndsAt",
 })
@@ -70,6 +74,24 @@ function MatchRules.surrenderOutcome(yes: number, no: number, playerCount: numbe
 		return "Failed"
 	end
 	return nil
+end
+
+-- When the buy-in offer closes after its declines went from `before` to `declines` of `playerCount` players:
+-- within Config.BUY_IN_ALL_DECLINED_TIME once everyone has declined, Config.BUY_IN_DECLINE_TIME from the
+-- first decline, otherwise (and never later than) `endsAt`.
+function MatchRules.buyInEndsAt(
+	endsAt: number,
+	before: number,
+	declines: number,
+	playerCount: number,
+	now: number
+): number
+	if playerCount > 0 and declines >= playerCount then
+		return math.min(endsAt, now + Config.BUY_IN_ALL_DECLINED_TIME)
+	elseif before == 0 and declines > 0 then
+		return math.min(endsAt, now + Config.BUY_IN_DECLINE_TIME)
+	end
+	return endsAt
 end
 
 local isSetup = Validate.struct({

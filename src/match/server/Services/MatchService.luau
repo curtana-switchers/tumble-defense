@@ -2,6 +2,9 @@
 -- Runs this server's one match for a party in an arena: build and combat phases with timers and ready-up,
 -- the Core's HP, and the waves each combat phase sends (EnemyService). Clearing the last wave wins; the Core
 -- falling or a passed surrender vote (MatchRules.surrenderOutcome) loses. Either way the end screen shows, then everyone goes back to the lobby.
+-- The first time the Core falls, the wave is cleared and the team gets the defeat buy-in offer instead (phase
+-- BuyIn, MatchRules.buyInEndsAt): one Config.PRODUCTS.BuyIn purchase (Marketplace) puts the Core back to its HP
+-- at the wave's start and retries the wave after a fresh build phase; the offer running out loses.
 -- The match starts when the first party member arrives; others join as they arrive, and until then (or
 -- Config.PARTY_JOIN_TIMEOUT) they count toward ready-up and surrender votes. Characters and HP are
 -- PlayerService's, loadouts LoadoutService's (swapped only in the build phase), shops ShopService's (restocked
@@ -20,6 +23,7 @@ local EnemyService = require(script.Parent.EnemyService)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local LoadoutService = require(script.Parent.LoadoutService)
 local MapService = require(script.Parent.MapService)
+local Marketplace = require(ServerScriptService.Common.Marketplace)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
@@ -44,6 +48,11 @@ type Match = {
 	waves: { Types.Wave },
 	wave: number,
 	coreHp: number,
+	-- The Core's HP when this wave's combat phase started.
+	waveStartHp: number,
+	-- Whether the buy-in was offered (once per match) and whether a purchase prompt has extended the offer.
+	buyInOffered: boolean,
+	buyInExtended: boolean,
 	-- This combat phase's spawns, the next one to spawn, and when the phase started.
 	spawns: { Types.WaveSpawn },
 	nextSpawn: number,
@@ -92,12 +101,26 @@ local function refreshCounts()
 	if match.phase == "Build" then
 		match.phaseEndsAt = MatchRules.buildEndsAt(match.phaseEndsAt, ready, now(), Config.BUILD_READY_COUNTDOWN)
 		state:SetAttribute(ATTR.PhaseEndsAt, match.phaseEndsAt)
+	elseif match.phase == "BuyIn" then
+		local declines = 0
+		for _, player in match.players do
+			if player:GetAttribute(ATTR.BuyInDeclined) == true then
+				declines += 1
+			end
+		end
+		local before = state:GetAttribute(ATTR.BuyInDeclines) :: number? or 0
+		state:SetAttribute(ATTR.BuyInDeclines, declines)
+		match.phaseEndsAt = MatchRules.buyInEndsAt(match.phaseEndsAt, before, declines, #match.players, now())
+		state:SetAttribute(ATTR.PhaseEndsAt, match.phaseEndsAt)
 	end
 end
 
 local function setPhase(phase: Types.MatchPhase, duration: number)
 	match.phase = phase
 	match.phaseEndsAt = if duration > 0 then now() + duration else 0
+	for _, player in match.players do
+		player:SetAttribute(ATTR.BuyInDeclined, nil)
+	end
 	if phase == "Build" then
 		match.wave += 1
 		PlayerService.healAll()
@@ -109,6 +132,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		match.spawns = WaveRules.schedule(match.waves[match.wave])
 		match.nextSpawn = 1
 		match.combatStartedAt = now()
+		match.waveStartHp = match.coreHp
 		state:SetAttribute(ATTR.EnemiesLeft, #match.spawns)
 	end
 	state:SetAttribute(ATTR.Phase, phase)
@@ -246,9 +270,36 @@ local function onReachedCore(damage: number)
 	end
 	match.coreHp = math.max(0, match.coreHp - damage)
 	state:SetAttribute(ATTR.CoreHp, match.coreHp)
-	if match.coreHp == 0 then
-		MatchService.endMatch("Lost")
+	if match.coreHp > 0 then
+		return
 	end
+	if match.buyInOffered then
+		MatchService.endMatch("Lost")
+		return
+	end
+	print(`[MatchService] the Core fell on wave {match.wave}; offering the buy-in`)
+	match.buyInOffered = true
+	EnemyService.clear()
+	SurfaceService.clear()
+	setVote(0)
+	state:SetAttribute(ATTR.BuyInBy, nil)
+	state:SetAttribute(ATTR.BuyInDeclines, 0)
+	state:SetAttribute(ATTR.EnemiesLeft, 0)
+	setPhase("BuyIn", Config.BUY_IN_MAX_TIME)
+end
+
+-- A BuyIn purchase by `player`: back to the wave's start with a fresh build phase. False once the offer is gone.
+local function buyIn(player: Player): boolean
+	if match.phase ~= "BuyIn" or not table.find(match.players, player) then
+		return false
+	end
+	print(`[MatchService] {player.Name} bought the buy-in; retrying wave {match.wave}`)
+	match.coreHp = match.waveStartHp
+	state:SetAttribute(ATTR.CoreHp, match.coreHp)
+	state:SetAttribute(ATTR.BuyInBy, player.DisplayName)
+	match.wave -= 1
+	setPhase("Build", 0)
+	return true
 end
 
 local function step()
@@ -283,6 +334,8 @@ local function step()
 				setPhase("Build", 0)
 			end
 		end
+	elseif match.phase == "BuyIn" and time >= match.phaseEndsAt then
+		MatchService.endMatch("Lost")
 	end
 end
 
@@ -301,6 +354,9 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		waves = waves,
 		wave = 0,
 		coreHp = Config.CORE_MAX_HP,
+		waveStartHp = Config.CORE_MAX_HP,
+		buyInOffered = false,
+		buyInExtended = false,
 		spawns = {},
 		nextSpawn = 1,
 		combatStartedAt = 0,
@@ -367,6 +423,25 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		player:SetAttribute(ATTR.SurrenderVote, yes :: boolean)
 		refreshVote()
 	end)
+
+	RemoteService.listen("RequestBuyIn", { Validate.boolean() }, function(player, buy)
+		if match.phase ~= "BuyIn" or not table.find(match.players, player) then
+			return
+		end
+		if buy == true then
+			player:SetAttribute(ATTR.BuyInDeclined, nil)
+			-- Opening the purchase prompt buys its decider a little time, once per match.
+			if Marketplace.prompt(player, "BuyIn") and not match.buyInExtended then
+				match.buyInExtended = true
+				match.phaseEndsAt += Config.BUY_IN_PROMPT_BONUS
+				state:SetAttribute(ATTR.PhaseEndsAt, match.phaseEndsAt)
+			end
+		else
+			player:SetAttribute(ATTR.BuyInDeclined, true)
+		end
+		refreshCounts()
+	end)
+	Marketplace.onPurchase("BuyIn", buyIn)
 
 	Players.PlayerAdded:Connect(addPlayer)
 	Players.PlayerRemoving:Connect(removePlayer)

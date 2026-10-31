@@ -198,6 +198,7 @@ function MatchHud.start()
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local flashAt, popAt, bannerAt = -math.huge, -math.huge, -math.huge
+	local lastPhase = state:GetAttribute(ATTR.Phase)
 	local lastCore = number(state, ATTR.CoreHp)
 	local lastCoins = number(player, BuildRules.ATTR.Coins)
 	local gained = 0
@@ -220,7 +221,17 @@ function MatchHud.start()
 	state:GetAttributeChangedSignal(ATTR.Phase):Connect(function()
 		local phase = state:GetAttribute(ATTR.Phase)
 		local wave, waveCount = number(state, ATTR.Wave), number(state, ATTR.WaveCount)
-		if phase == "Combat" then
+		local wasBuyIn = lastPhase == "BuyIn"
+		lastPhase = phase
+		if phase == "Build" and wasBuyIn then
+			local by = state:GetAttribute(ATTR.BuyInBy)
+			banner.Text = "SECOND CHANCE"
+			banner.TextColor3 = BUILD_COLOR
+			bannerSub.Text = if typeof(by) == "string"
+				then `{by} saved the team · Rebuild for wave {wave}`
+				else `Rebuild for wave {wave}`
+			Sounds.play("WaveCleared")
+		elseif phase == "Combat" then
 			banner.Text = `WAVE {wave}`
 			banner.TextColor3 = COMBAT_COLOR
 			bannerSub.Text = if wave >= waveCount then "Final wave!" else ""

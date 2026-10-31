@@ -389,7 +389,8 @@ function WeaponController.start()
 	end)
 
 	RunService.RenderStepped:Connect(function()
-		gui.Enabled = state:GetAttribute(MatchRules.ATTR.Phase) ~= "Ended"
+		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
+		gui.Enabled = phase ~= "Ended" and phase ~= "BuyIn"
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")

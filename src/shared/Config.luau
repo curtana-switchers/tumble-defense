@@ -52,6 +52,13 @@ Config.END_SCREEN_DURATION = 10
 -- A surrender vote stays open this long; after one fails, a new one can start this long after it ended.
 Config.SURRENDER_VOTE_TIME = 30
 Config.SURRENDER_COOLDOWN = 60
+-- Defeat buy-in offer (once per match, MatchRules.buyInEndsAt): open at most BUY_IN_MAX_TIME, cut to
+-- BUY_IN_DECLINE_TIME by the first decline and to BUY_IN_ALL_DECLINED_TIME once everyone declined; the first
+-- purchase prompt adds BUY_IN_PROMPT_BONUS once.
+Config.BUY_IN_MAX_TIME = 60
+Config.BUY_IN_DECLINE_TIME = 15
+Config.BUY_IN_ALL_DECLINED_TIME = 3
+Config.BUY_IN_PROMPT_BONUS = 5
 
 -- Core and enemies.
 Config.CORE_MAX_HP = 20

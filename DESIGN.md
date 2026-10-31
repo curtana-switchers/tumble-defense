@@ -23,7 +23,7 @@ Build silly traps and towers, grab a weapon, and knock waves of clumsy goblins, 
 
 ## Win / lose
 - **Lose**: the Core's HP reaches 0, or a **surrender** vote passes (any player starts it, more than half must agree, 30 s to vote).
-- **Buy-in** (once per match, Survival): when the Core falls, the end screen offers a Robux second chance instead of its countdown. One purchase saves the whole team: the Core goes back to its HP from the start of that wave, the enemies are cleared, and the wave restarts after a fresh build phase (defenses, upgrades and gold stay as they are). If every player declines, a 3 s countdown ends the match. Once someone declines while others are still deciding, a 15 s timer starts. Opening Roblox's purchase prompt (which is the confirmation step) adds 5 s to that timer, once. A surrender vote skips the offer.
+- **Buy-in** (once per match, Survival): when the Core falls, the end screen offers a Robux second chance instead of its countdown. One purchase saves the whole team: the Core goes back to its HP from the start of that wave, the enemies are cleared, and the wave restarts after a fresh build phase (defenses, upgrades and gold stay as they are). If every player declines, a 3 s countdown ends the match. Once someone declines while others are still deciding, a 15 s timer starts. Opening Roblox's purchase prompt (which is the confirmation step) adds 5 s to that timer, once. The offer closes after 60 s at most, so nobody waits on an idle player. A surrender vote skips the offer.
 - **Survival win**: clear all N waves (N is set per map in Config).
 - **Challenge**: waves never end and keep getting harder. The last team standing wins: the other team's Core falls first or that team surrenders.
 

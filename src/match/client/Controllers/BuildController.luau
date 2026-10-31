@@ -469,7 +469,7 @@ function BuildController.start()
 	RunService.RenderStepped:Connect(function()
 		local inMatch = player:GetAttribute(MatchRules.ATTR.InMatch) == true
 		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
-		gui.Enabled = inMatch and phase ~= "Ended"
+		gui.Enabled = inMatch and phase ~= "Ended" and phase ~= "BuyIn"
 		local building = gui.Enabled and phase == "Build"
 		panel.Visible = building
 		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
