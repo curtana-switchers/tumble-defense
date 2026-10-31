@@ -26,6 +26,7 @@
 - Systems with no instance (rounds, economy) are Services: one module each, started by `Main`.
 - Prefer several small components on one instance over one component that does everything.
 - The binder, remote setup and validation helpers are built once (see ROADMAP.md) and reused everywhere.
+- Character joints may be `Motor6D` or `AnimationConstraint` (newer avatars); code that poses a rig handles both. Set `Transform` in `RunService.Stepped` to layer over Roblox's animations.
 
 ## Folder layout
 Two places, one repo: `lobby.project.json` and `match.project.json` (see DESIGN.md, Players).

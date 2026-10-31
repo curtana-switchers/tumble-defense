@@ -18,6 +18,7 @@ local Effects = require(script.Parent.Parent.Effects)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WeaponAnimator = require(script.Parent.WeaponAnimator)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local FONT = Enum.Font.FredokaOne
@@ -132,8 +133,11 @@ local function showSpecial(player: Player)
 	local special = stats.special
 	local shake = if player == Players.LocalPlayer then special.shake else 0
 	if special.kind ~= "Grenade" then
-		blastFlash(special, target, stats.color)
-		CameraController.kick(shake)
+		-- Shown when the pound animation lands; the server already applied it.
+		task.delay(WeaponAnimator.POUND_LANDS, function()
+			blastFlash(special, target, stats.color)
+			CameraController.kick(shake)
+		end)
 		return
 	end
 	local character = player.Character
@@ -278,11 +282,11 @@ function WeaponController.start()
 		onPlayer(other)
 	end
 
-	-- The unit aim from the shoulders toward the mouse (or crosshair), level when `level`, and the point aimed
-	-- at. Turns the character to face it unless the aim camera already does.
+	-- The unit aim from the shoulders toward the mouse (or the crosshair while the mouse is locked), level
+	-- when `level`, and the point aimed at. CameraController keeps the character facing the camera.
 	local function takeAim(character: Model, root: BasePart, range: number, level: boolean): (Vector3, Vector3)
 		local camera = workspace.CurrentCamera
-		local screen = if CameraController.isAiming()
+		local screen = if CameraController.isMouseLocked()
 			then camera.ViewportSize / 2
 			else UserInputService:GetMouseLocation()
 		local ray = camera:ViewportPointToRay(screen.X, screen.Y)
@@ -295,12 +299,7 @@ function WeaponController.start()
 		if aim.Magnitude < 1e-3 then
 			aim = root.CFrame.LookVector
 		end
-		aim = aim.Unit
-		local flat = Vector3.new(aim.X, 0, aim.Z)
-		if not CameraController.isAiming() and flat.Magnitude > 1e-3 then
-			root.CFrame = CFrame.lookAt(root.Position, root.Position + flat)
-		end
-		return aim, target
+		return aim.Unit, target
 	end
 
 	local function fire(character: Model, root: BasePart, stats: Types.WeaponStats)
@@ -309,6 +308,7 @@ function WeaponController.start()
 		local origin = WeaponRules.aimOrigin(root.Position)
 		local flat = Vector3.new(aim.X, 0, aim.Z)
 		CameraController.kick(stats.recoil)
+		WeaponAnimator.attacked()
 		if stats.kind == "Ranged" then
 			local start = muzzle(character, aim) or origin + aim * 1.5
 			local length = math.min((target - start).Magnitude, stats.range)
@@ -353,7 +353,7 @@ function WeaponController.start()
 		local weapon = WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
 		local stats = if weapon then Config.WEAPONS[weapon] else nil
 		local alive = character ~= nil and humanoid ~= nil and humanoid.Health > 0
-		crosshair.Visible = CameraController.isAiming()
+		crosshair.Visible = CameraController.isMouseLocked()
 
 		if humanoid and alive then
 			fill.Size = UDim2.fromScale(math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1), 1)

@@ -29,7 +29,7 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 - [x] 0.1.9.0 Weapons: Foam Blaster and Bonk Hammer, with their specials
 - [x] 0.1.9.1 Playtest fixes: hammer and Brute tuning, walk speed, hammer grip, Core damage visual
 - [x] 0.1.9.2 Juice: damage numbers, hit/blast particles, barrel tracers, recoil and shake, map z-fighting
-- [ ] 0.1.9.3 Weapon animations: hammer rest pose and swing, blaster recoil, heavier special poses, seen by all players
+- [x] 0.1.9.3 Weapon animations (code-driven, seen by all players), character faces the camera with combat mouse lock, pit kills players
 - [ ] 🎮 Checkpoint: fight waves with both weapons to a win or loss
 - [ ] 0.1.10.0 Status engine: data-driven elements, statuses, stacks, durations, status combos, status visuals
 - [ ] 0.1.11.0 Surfaces: floor-cell surfaces, ticking, fading, surface combos, efficient replication and visuals
@@ -62,6 +62,6 @@ Balanced team queue (1v1 to 6v6), uneven-teams vote with handicap, mirrored aren
 - [ ] 🎮 User playtest of M4, then tag
 
 ## M5: Basic release (to be planned)
-Mobile and gamepad controls, art and audio pass (incl. strafe animations), effects, tutorial hints, balance, performance.
+Mobile and gamepad controls, art and audio pass, effects, tutorial hints, balance, performance.
 - [ ] 🤖 AI code review of M5
 - [ ] 🎮 User playtest of M5, then tag

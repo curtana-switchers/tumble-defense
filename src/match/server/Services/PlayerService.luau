@@ -1,12 +1,17 @@
 --!strict
 -- Match players' characters: puts each new character on the arena's PlayerSpawn markers, owns player HP
 -- (the Humanoid's, Config.PLAYER_MAX_HP, with no natural regen), sets walk speed and respawns downed players after
--- Config.PLAYER_RESPAWN_TIME. MatchService adds and removes players.
+-- Config.PLAYER_RESPAWN_TIME. A player whose root part drops into a Tumble Pit volume goes down at once.
+-- MatchService adds and removes players.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local MapService = require(script.Parent.MapService)
+local Types = require(ReplicatedStorage.Shared.Types)
+
+-- Seconds between pit checks.
+local PIT_CHECK_INTERVAL = 0.1
 
 -- A living match player and where their root part is.
 export type Target = { player: Player, position: Vector3 }
@@ -14,6 +19,7 @@ export type Target = { player: Player, position: Vector3 }
 local PlayerService = {}
 
 local arena: Model
+local pits: { Types.Pit } = {}
 local players: { Player } = {}
 local connections: { [Player]: RBXScriptConnection } = {}
 
@@ -131,10 +137,36 @@ function PlayerService.removeAll()
 	end
 end
 
--- Uses `matchArena`'s PlayerSpawn markers. Call once.
+local function inPit(position: Vector3): boolean
+	for _, pit in pits do
+		local offset = pit.cframe:PointToObjectSpace(position)
+		if
+			math.abs(offset.X) <= pit.size.X / 2
+			and math.abs(offset.Y) <= pit.size.Y / 2
+			and math.abs(offset.Z) <= pit.size.Z / 2
+		then
+			return true
+		end
+	end
+	return false
+end
+
+-- Uses `matchArena`'s PlayerSpawn markers and Tumble Pits. Call once.
 function PlayerService.start(matchArena: Model)
 	arena = matchArena
+	pits = MapService.getPits(matchArena)
 	Players.RespawnTime = Config.PLAYER_RESPAWN_TIME
+	task.spawn(function()
+		while true do
+			task.wait(PIT_CHECK_INTERVAL)
+			for _, player in players do
+				local humanoid, root = PlayerService.getAlive(player)
+				if humanoid and root and inPit(root.Position) then
+					humanoid.Health = 0
+				end
+			end
+		end
+	end)
 end
 
 return PlayerService

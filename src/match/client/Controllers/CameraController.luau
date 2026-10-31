@@ -1,6 +1,7 @@
 --!strict
--- Third-person camera over the right shoulder. Holding right mouse with a ranged weapon aims: the camera
--- pulls in, the mouse locks to the crosshair at screen center and the character turns with the camera.
+-- Third-person camera over the right shoulder. The living character always faces where the camera looks.
+-- In combat the mouse locks to the crosshair at screen center (holding Alt frees it); in the build phase it
+-- stays free for menus. Holding right mouse with a ranged weapon aims: the camera pulls in and locks too.
 -- Roblox's camera still does orbit, zoom and wall pop-in; this shifts its result each frame, plus any kick
 -- (recoil and shake) that `kick` adds.
 local Players = game:GetService("Players")
@@ -9,6 +10,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
@@ -24,12 +26,18 @@ local KICK_MAX = 8
 local CameraController = {}
 
 local aiming = false
+local locked = false
 -- Current kick in degrees: up and sideways.
 local kickPitch, kickYaw = 0, 0
 
 -- True while the player is holding aim with a ranged weapon and is alive.
 function CameraController.isAiming(): boolean
 	return aiming
+end
+
+-- True while the mouse is locked to the crosshair at screen center.
+function CameraController.isMouseLocked(): boolean
+	return locked
 end
 
 -- Kicks the camera up by about `degrees` (with a random sideways part); it settles back on its own.
@@ -45,6 +53,7 @@ end
 
 function CameraController.start()
 	local player = Players.LocalPlayer
+	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	player.CameraMinZoomDistance = Config.CAMERA_MIN_ZOOM
 	player.CameraMaxZoomDistance = Config.CAMERA_MAX_ZOOM
 	local blend = 0
@@ -56,11 +65,14 @@ function CameraController.start()
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local stats = weaponStats(player)
 		local alive = humanoid ~= nil and humanoid.Health > 0 and root ~= nil and root:IsA("BasePart")
-		local wasAiming = aiming
+		local wasLocked = locked
 		aiming = alive
 			and stats ~= nil
 			and stats.kind == "Ranged"
 			and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+		locked = alive
+			and (aiming or state:GetAttribute(MatchRules.ATTR.Phase) == "Combat")
+			and not UserInputService:IsKeyDown(Enum.KeyCode.LeftAlt)
 
 		blend += ((if aiming then 1 else 0) - blend) * (1 - math.exp(-EASE_RATE * dt))
 		camera.FieldOfView = Config.CAMERA_FOV + (Config.CAMERA_AIM_FOV - Config.CAMERA_FOV) * blend
@@ -74,16 +86,18 @@ function CameraController.start()
 		camera.CFrame *= CFrame.Angles(math.rad(kickPitch), math.rad(kickYaw), 0)
 
 		if humanoid then
-			humanoid.AutoRotate = not aiming
+			humanoid.AutoRotate = not alive
 		end
-		if aiming and root and root:IsA("BasePart") then
-			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+		if alive and root and root:IsA("BasePart") then
 			local look = camera.CFrame.LookVector
 			local flat = Vector3.new(look.X, 0, look.Z)
 			if flat.Magnitude > 1e-3 then
 				root.CFrame = CFrame.lookAt(root.Position, root.Position + flat)
 			end
-		elseif wasAiming then
+		end
+		if locked then
+			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+		elseif wasLocked then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		end
 	end)

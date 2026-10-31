@@ -8,6 +8,7 @@ script.Parent:WaitForChild("Controllers"):WaitForChild("MatchHud")
 script.Parent.Controllers:WaitForChild("EndScreen")
 script.Parent.Controllers:WaitForChild("CameraController")
 script.Parent.Controllers:WaitForChild("WeaponController")
+script.Parent.Controllers:WaitForChild("WeaponAnimator")
 script.Parent:WaitForChild("Components"):WaitForChild("Enemy")
 script.Parent.Components:WaitForChild("Core")
 
@@ -17,6 +18,7 @@ local EndScreen = require(script.Parent.Controllers.EndScreen)
 local MatchHud = require(script.Parent.Controllers.MatchHud)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Version = require(ReplicatedStorage.Shared.Version)
+local WeaponAnimator = require(script.Parent.Controllers.WeaponAnimator)
 local WeaponController = require(script.Parent.Controllers.WeaponController)
 local WeaponPicker = require(ReplicatedStorage.Shared.WeaponPicker)
 
@@ -26,6 +28,7 @@ MatchHud.start()
 EndScreen.start()
 CameraController.start()
 WeaponController.start()
+WeaponAnimator.start()
 WeaponPicker.start(function()
 	return Players.LocalPlayer:GetAttribute(MatchRules.ATTR.InMatch) == true
 		and state:GetAttribute(MatchRules.ATTR.Phase) == "Build"

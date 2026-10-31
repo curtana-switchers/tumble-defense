@@ -9,8 +9,10 @@ local WeaponRules = {}
 -- Player: Weapon (Types.WeaponId), set by the server in both places.
 -- Match only: SpecialTarget (Vector3) = where the last special lands or centers, then SpecialAt (number) =
 -- server time it started (nil after a weapon swap). Its next use is ready at SpecialAt + the special's cooldown.
+-- AttackAt (number) = server time of the last accepted basic attack, for other players' swing animations.
 WeaponRules.ATTR = table.freeze({
 	Weapon = "Weapon",
+	AttackAt = "AttackAt",
 	SpecialTarget = "SpecialTarget",
 	SpecialAt = "SpecialAt",
 })

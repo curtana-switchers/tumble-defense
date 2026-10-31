@@ -61,8 +61,9 @@ local function buildTool(stats: Types.WeaponStats): Tool
 		handle.Size = Vector3.new(0.4, 0.4, 3.2)
 		head = makePart("Head", Vector3.new(1.6, 1.6, 2.4), stats.color, tool)
 		head.CFrame = handle.CFrame * CFrame.new(0, 0, 1.6) * CFrame.Angles(0, math.pi / 2, 0)
-		-- Held at the bottom of the handle, head low and out to the right so it stays clear of the shoulder camera.
-		tool.Grip = CFrame.new(0, 0, -1) * CFrame.Angles(math.rad(-30), math.rad(-30), 0)
+		-- Held at the bottom of the handle, which points 60 degrees forward of the arm (down-forward with the
+		-- arm hanging), so WeaponAnimator's swing ends head-down in front.
+		tool.Grip = CFrame.new(0, 0, -1) * CFrame.fromOrientation(math.rad(-60), math.rad(180), 0)
 	else
 		head = makePart("Barrel", Vector3.new(0.9, 0.9, 2.6), stats.color, tool)
 		head.CFrame = handle.CFrame * CFrame.new(0, 0.6, -0.6)
@@ -184,6 +185,7 @@ local function attack(player: Player, aim: Vector3)
 	end
 	-- Counted from the schedule, not the arrival, so early packets never raise the rate.
 	holder.nextAttackAt = math.max(holder.nextAttackAt, time) + stats.cooldown
+	player:SetAttribute(WeaponRules.ATTR.AttackAt, time)
 
 	local origin = WeaponRules.aimOrigin(root.Position)
 	local seenAt = time - math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
