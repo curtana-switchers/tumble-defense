@@ -4,20 +4,93 @@
   "tree": {
     "$className": "DataModel",
     "Lighting": {
-      "$properties": { "Technology": "Voxel" }
+      "$properties": {
+        "Technology": "Future",
+        "LightingStyle": "Soft",
+        "PrioritizeLightingQuality": false,
+        "ClockTime": 15.8,
+        "GeographicLatitude": 35,
+        "Brightness": 2.6,
+        "ExposureCompensation": 0.1,
+        "Ambient": [0.47, 0.42, 0.37],
+        "OutdoorAmbient": [0.58, 0.52, 0.46],
+        "ColorShift_Top": [1, 0.86, 0.68],
+        "ColorShift_Bottom": [0, 0, 0],
+        "EnvironmentDiffuseScale": 0.4,
+        "EnvironmentSpecularScale": 0.5,
+        "GlobalShadows": true,
+        "ShadowSoftness": 0.25
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.28,
+          "Offset": 0.2,
+          "Color": [0.86, 0.75, 0.65],
+          "Decay": [0.45, 0.4, 0.5],
+          "Glare": 0.15,
+          "Haze": 1.2
+        }
+      },
+      "Sky": {
+        "$className": "Sky",
+        "$properties": {
+          "SunAngularSize": 14,
+          "MoonAngularSize": 9,
+          "StarCount": 1500
+        }
+      },
+      "Bloom": {
+        "$className": "BloomEffect",
+        "$properties": {
+          "Intensity": 0.7,
+          "Size": 28,
+          "Threshold": 1.4
+        }
+      },
+      "ColorCorrection": {
+        "$className": "ColorCorrectionEffect",
+        "$properties": {
+          "Brightness": 0.02,
+          "Contrast": 0.1,
+          "Saturation": 0.12,
+          "TintColor": [1, 0.97, 0.93]
+        }
+      },
+      "ColorGrading": {
+        "$className": "ColorGradingEffect",
+        "$properties": {
+          "TonemapperPreset": "Retro"
+        }
+      },
+      "SunRays": {
+        "$className": "SunRaysEffect",
+        "$properties": {
+          "Intensity": 0.04,
+          "Spread": 0.6
+        }
+      }
     },
     "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" }
+      "Shared": {
+        "$path": "src/shared"
+      }
     },
     "ServerScriptService": {
       "$path": "src/lobby/server",
-      "Common": { "$path": "src/server" }
+      "Common": {
+        "$path": "src/server"
+      }
     },
     "StarterPlayer": {
-      "StarterPlayerScripts": { "$path": "src/lobby/client" }
+      "StarterPlayerScripts": {
+        "$path": "src/lobby/client"
+      }
     },
     "Workspace": {
-      "Lobby": { "$path": "maps/Lobby.rbxmx" }
+      "Lobby": {
+        "$path": "maps/Lobby.rbxmx"
+      }
     }
   }
 }
