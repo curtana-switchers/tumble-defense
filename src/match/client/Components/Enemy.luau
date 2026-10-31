@@ -1,11 +1,13 @@
 --!strict
 -- Draws one enemy and moves it every frame from its motion attributes (EnemyRules.ATTR), tumbling while knocked.
--- It flashes white when hurt and lunges forward when it attacks.
+-- It flashes white when hurt (with a damage number colored by HitElement and a burst), lunges forward when it
+-- attacks, pops at 0 HP and poofs when it goes another way (a pit or the Core).
 -- The visual is local to this client; the server only has the tagged Folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Effects = require(script.Parent.Parent.Effects)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -18,6 +20,8 @@ local HURT_TIME = 0.15
 local LUNGE_TIME = 0.25
 -- Lunge distance, as a share of the body size.
 local LUNGE_REACH = 0.4
+-- Hits of at least this much damage get a big number.
+local BIG_HIT = 30
 
 local visuals = Instance.new("Folder")
 visuals.Name = "EnemyVisuals"
@@ -80,8 +84,11 @@ return function(instance: Instance): Types.Cleanup
 	local planAt: number? = nil
 	local hp = instance:GetAttribute(ATTR.Hp)
 	local hurtAt = -math.huge
+	local defeated = false
+	local lastCenter: Vector3? = nil
 
-	local connection = RunService.RenderStepped:Connect(function(dt)
+	local connection
+	connection = RunService.RenderStepped:Connect(function(dt)
 		local time = workspace:GetServerTimeNow()
 		local attributes = instance:GetAttributes()
 		local knock = EnemyRules.readKnock(attributes)
@@ -128,10 +135,22 @@ return function(instance: Instance): Types.Cleanup
 			center += look * math.sin(sinceAttack / LUNGE_TIME * math.pi) * stats.size * LUNGE_REACH
 		end
 		body.CFrame = CFrame.new(center) * tumble * CFrame.lookAt(Vector3.zero, look)
+		lastCenter = center
 
 		local newHp = attributes[ATTR.Hp]
 		if typeof(newHp) == "number" and typeof(hp) == "number" and newHp < hp then
 			hurtAt = os.clock()
+			local lost = hp - newHp
+			local color = (Config.ELEMENT_COLORS :: any)[attributes[ATTR.HitElement]] or Color3.new(1, 1, 1)
+			Effects.damageNumber(center + Vector3.new(0, radius, 0), lost, color, lost >= BIG_HIT)
+			Effects.burst(center, stats.color, 6, 20, 0.6)
+			if newHp <= 0 then
+				defeated = true
+				Effects.burst(center, stats.color, 24, 35, radius * 0.5)
+				connection:Disconnect()
+				model:Destroy()
+				return
+			end
 		end
 		hp = newHp
 		local hurt = math.clamp(1 - (os.clock() - hurtAt) / HURT_TIME, 0, 1)
@@ -142,5 +161,8 @@ return function(instance: Instance): Types.Cleanup
 	return function()
 		connection:Disconnect()
 		model:Destroy()
+		if not defeated and lastCenter then
+			Effects.burst(lastCenter, stats.color, 16, 25, radius * 0.4)
+		end
 	end
 end

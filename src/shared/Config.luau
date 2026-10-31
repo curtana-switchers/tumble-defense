@@ -89,6 +89,7 @@ Config.WEAPONS = {
 		lift = 0,
 		automatic = true,
 		color = Color3.fromRGB(255, 140, 40),
+		recoil = 0.5,
 		special = {
 			displayName = "Foam Burst",
 			kind = "Grenade",
@@ -99,6 +100,7 @@ Config.WEAPONS = {
 			speed = 70,
 			knockback = 50,
 			lift = 35,
+			shake = 1.5,
 		},
 	},
 	BonkHammer = {
@@ -114,6 +116,7 @@ Config.WEAPONS = {
 		lift = 30,
 		automatic = false,
 		color = Color3.fromRGB(230, 70, 90),
+		recoil = 1.5,
 		special = {
 			displayName = "Ground Pound",
 			kind = "Pound",
@@ -124,10 +127,24 @@ Config.WEAPONS = {
 			speed = 0,
 			knockback = 30,
 			lift = 70,
+			shake = 4,
 		},
 	},
 } :: { [string]: Types.WeaponStats }
 Config.DEFAULT_WEAPON = "FoamBlaster"
+
+-- Damage number colors.
+Config.ELEMENT_COLORS = {
+	Physical = Color3.fromRGB(255, 255, 255),
+	Heavy = Color3.fromRGB(255, 170, 60),
+	Water = Color3.fromRGB(80, 170, 255),
+	Fire = Color3.fromRGB(255, 90, 40),
+	Ice = Color3.fromRGB(170, 235, 255),
+	Shock = Color3.fromRGB(255, 240, 80),
+	Earth = Color3.fromRGB(170, 130, 80),
+	Goo = Color3.fromRGB(130, 230, 90),
+	Oil = Color3.fromRGB(110, 90, 140),
+} :: { [Types.Element]: Color3 }
 
 -- How far back the server rewinds enemies to match what a lagging player saw, at most.
 Config.HIT_REWIND_MAX = 0.2

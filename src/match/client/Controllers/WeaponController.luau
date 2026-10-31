@@ -3,7 +3,8 @@
 -- once the match ends).
 -- Left mouse attacks (held for automatic weapons) toward the mouse, or the crosshair while aiming; E uses the
 -- special the same way. The client only sends the aim direction (RequestAttack, RequestSpecial);
--- WeaponService finds the hits. Tracers and swing flashes are this client's own guess at the result.
+-- WeaponService finds the hits. Tracers (from the barrel), swing flashes and camera recoil are this client's
+-- own guess at the result.
 -- Specials are shown for every player from the server's WeaponRules.ATTR.SpecialAt/SpecialTarget.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Effects = require(script.Parent.Parent.Effects)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -91,6 +93,7 @@ end
 -- A burst the size of a special's blast: a sphere for a grenade, a flat ring on the ground for a pound.
 local function blastFlash(special: Types.WeaponSpecial, center: Vector3, color: Color3)
 	local across = special.radius * 2
+	Effects.burst(center, color, 40, special.radius * 4, 1.2)
 	if special.kind == "Grenade" then
 		flash(Vector3.one * across, CFrame.new(center), color, Enum.PartType.Ball, BLAST_TIME, 0.3)
 	else
@@ -105,7 +108,19 @@ local function blastFlash(special: Types.WeaponSpecial, center: Vector3, color: 
 	end
 end
 
+-- The end of a character's blaster barrel nearest along `aim`, or nil without one.
+local function muzzle(character: Model, aim: Vector3): Vector3?
+	local tool = character:FindFirstChildOfClass("Tool")
+	local barrel = tool and tool:FindFirstChild("Barrel")
+	if not barrel or not barrel:IsA("BasePart") then
+		return nil
+	end
+	local half = barrel.CFrame.LookVector * barrel.Size.Z / 2
+	return if half:Dot(aim) >= 0 then barrel.Position + half else barrel.Position - half
+end
+
 -- Shows a player's special from its attributes: a grenade flying to its target then bursting, or a pound.
+-- The user's own special shakes their camera.
 local function showSpecial(player: Player)
 	local at = player:GetAttribute(WeaponRules.ATTR.SpecialAt)
 	local target = player:GetAttribute(WeaponRules.ATTR.SpecialTarget)
@@ -115,12 +130,17 @@ local function showSpecial(player: Player)
 	end
 	local stats = Config.WEAPONS[weapon]
 	local special = stats.special
+	local shake = if player == Players.LocalPlayer then special.shake else 0
 	if special.kind ~= "Grenade" then
 		blastFlash(special, target, stats.color)
+		CameraController.kick(shake)
 		return
 	end
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local from = if root and root:IsA("BasePart") then WeaponRules.aimOrigin(root.Position) else target
+	from = if character then muzzle(character, (target - from).Unit) or from else from
+	CameraController.kick(shake * 0.3)
 	local flight = WeaponRules.flightTime(from, target, special.speed)
 	local ball = makeEffect(Vector3.one * 1.5, CFrame.new(from), stats.color, Enum.PartType.Ball)
 	ball.Transparency = 0
@@ -131,6 +151,7 @@ local function showSpecial(player: Player)
 			connection:Disconnect()
 			ball:Destroy()
 			blastFlash(special, target, stats.color)
+			CameraController.kick(shake)
 		else
 			ball.CFrame = CFrame.new(WeaponRules.arcPoint(from, target, math.max(0, alpha)))
 		end
@@ -287,9 +308,12 @@ function WeaponController.start()
 		requestAttack:FireServer(aim)
 		local origin = WeaponRules.aimOrigin(root.Position)
 		local flat = Vector3.new(aim.X, 0, aim.Z)
+		CameraController.kick(stats.recoil)
 		if stats.kind == "Ranged" then
-			local length = math.min((target - origin).Magnitude, stats.range)
-			local start = origin + aim * 1.5
+			local start = muzzle(character, aim) or origin + aim * 1.5
+			local length = math.min((target - start).Magnitude, stats.range)
+			aim = (target - start).Unit
+			Effects.burst(start, stats.color, 3, 10, 0.4)
 			flash(
 				Vector3.new(0.25, 0.25, length),
 				CFrame.lookAt(start, start + aim) * CFrame.new(0, 0, -length / 2),

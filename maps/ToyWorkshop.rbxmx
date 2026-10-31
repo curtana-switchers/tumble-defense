@@ -1027,7 +1027,7 @@
           <Vector3 name="size">
             <X>8</X>
             <Y>0.1</Y>
-            <Z>44</Z>
+            <Z>28</Z>
           </Vector3>
           <token name="TopSurface">0</token>
           <float name="Transparency">0</float>
@@ -1093,7 +1093,7 @@
           <Vector3 name="size">
             <X>8</X>
             <Y>0.1</Y>
-            <Z>44</Z>
+            <Z>28</Z>
           </Vector3>
           <token name="TopSurface">0</token>
           <float name="Transparency">0</float>
@@ -1385,7 +1385,7 @@
           <token name="BottomSurface">0</token>
           <CoordinateFrame name="CFrame">
             <X>43</X>
-            <Y>-20</Y>
+            <Y>-21</Y>
             <Z>-20</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -1402,7 +1402,7 @@
           <token name="Material">272</token>
           <Vector3 name="size">
             <X>2</X>
-            <Y>40</Y>
+            <Y>38</Y>
             <Z>40</Z>
           </Vector3>
           <token name="TopSurface">0</token>
@@ -1416,7 +1416,7 @@
           <token name="BottomSurface">0</token>
           <CoordinateFrame name="CFrame">
             <X>52</X>
-            <Y>-20</Y>
+            <Y>-21</Y>
             <Z>-41</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -1433,7 +1433,7 @@
           <token name="Material">272</token>
           <Vector3 name="size">
             <X>16</X>
-            <Y>40</Y>
+            <Y>38</Y>
             <Z>2</Z>
           </Vector3>
           <token name="TopSurface">0</token>
@@ -1447,7 +1447,7 @@
           <token name="BottomSurface">0</token>
           <CoordinateFrame name="CFrame">
             <X>52</X>
-            <Y>-20</Y>
+            <Y>-21</Y>
             <Z>1</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -1464,7 +1464,7 @@
           <token name="Material">272</token>
           <Vector3 name="size">
             <X>16</X>
-            <Y>40</Y>
+            <Y>38</Y>
             <Z>2</Z>
           </Vector3>
           <token name="TopSurface">0</token>

@@ -188,7 +188,7 @@ local function attack(player: Player, aim: Vector3)
 	local origin = WeaponRules.aimOrigin(root.Position)
 	local seenAt = time - math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
 	for _, body in findHits(stats, player.Character, origin, aim, seenAt) do
-		local defeated = EnemyService.damage(body.instance, stats.damage)
+		local defeated = EnemyService.damage(body.instance, stats.damage, stats.element)
 		if not defeated and (stats.knockback > 0 or stats.lift > 0) then
 			local velocity = WeaponRules.knockVelocity(origin, body.position, aim, stats.knockback, stats.lift)
 			EnemyService.knock(body.instance, velocity)
@@ -196,13 +196,13 @@ local function attack(player: Player, aim: Vector3)
 	end
 end
 
--- Damages and launches every enemy (at server time `time`) that touches the blast sphere around `center`.
--- `aim` is the launch direction for enemies right at the center.
-local function blast(special: Types.WeaponSpecial, center: Vector3, aim: Vector3, time: number)
+-- Damages (as `element`) and launches every enemy (at server time `time`) that touches the blast sphere
+-- around `center`. `aim` is the launch direction for enemies right at the center.
+local function blast(special: Types.WeaponSpecial, element: Types.Element, center: Vector3, aim: Vector3, time: number)
 	for _, body in EnemyService.bodies(time) do
 		local point = body.position + Vector3.new(0, body.radius, 0)
 		if WeaponRules.inBlast(center, point, body.radius, special.radius) then
-			local defeated = EnemyService.damage(body.instance, special.damage)
+			local defeated = EnemyService.damage(body.instance, special.damage, element)
 			if not defeated then
 				local velocity = WeaponRules.knockVelocity(center, body.position, aim, special.knockback, special.lift)
 				EnemyService.knock(body.instance, velocity)
@@ -246,7 +246,8 @@ local function useSpecial(player: Player, aim: Vector3)
 	if not holder or not root or not player.Character then
 		return
 	end
-	local special = Config.WEAPONS[holder.weapon].special
+	local stats = Config.WEAPONS[holder.weapon]
+	local special = stats.special
 	local time = now()
 	if time < holder.nextSpecialAt - Config.ATTACK_SLACK then
 		return
@@ -259,11 +260,11 @@ local function useSpecial(player: Player, aim: Vector3)
 		local seenAt = time - math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
 		target = grenadeTarget(special, player.Character, origin, aim, seenAt)
 		task.delay(WeaponRules.flightTime(origin, target, special.speed), function()
-			blast(special, target, aim, now())
+			blast(special, stats.element, target, aim, now())
 		end)
 	else
 		target = root.Position
-		blast(special, target, aim, time)
+		blast(special, stats.element, target, aim, time)
 	end
 	player:SetAttribute(WeaponRules.ATTR.SpecialTarget, target)
 	player:SetAttribute(WeaponRules.ATTR.SpecialAt, time)

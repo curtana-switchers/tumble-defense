@@ -66,6 +66,8 @@ export type WeaponSpecial = {
 	speed: number,
 	knockback: number,
 	lift: number,
+	-- Camera shake for the user, in degrees.
+	shake: number,
 }
 
 -- `order` sorts the picker. `cooldown` = seconds between attacks; `automatic` repeats while the button is held.
@@ -84,6 +86,8 @@ export type WeaponStats = {
 	lift: number,
 	automatic: boolean,
 	color: Color3,
+	-- Camera kick per attack for the attacker, in degrees.
+	recoil: number,
 	special: WeaponSpecial,
 }
 

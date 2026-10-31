@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- Siblings may still be copying into PlayerScripts when Main starts.
+script.Parent:WaitForChild("Effects")
 script.Parent:WaitForChild("Controllers"):WaitForChild("MatchHud")
 script.Parent.Controllers:WaitForChild("EndScreen")
 script.Parent.Controllers:WaitForChild("CameraController")

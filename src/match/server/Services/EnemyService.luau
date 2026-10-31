@@ -30,6 +30,8 @@ export type EnemyBody = { instance: Folder, position: Vector3, radius: number }
 
 -- A player's root counts as in reach up to this far above the top of an enemy's body.
 local ATTACK_HEIGHT = 4
+-- Seconds a defeated enemy's instance stays, so its final Hp replicates before it goes.
+local DEFEAT_LINGER = 0.2
 
 local EnemyService = {}
 
@@ -85,16 +87,19 @@ function EnemyService.spawn(kind: Types.EnemyKind): Folder
 	return instance
 end
 
--- Lowers an enemy's HP and removes it at 0. Returns true when this damage defeated it.
-function EnemyService.damage(instance: Folder, amount: number): boolean
+-- Lowers an enemy's HP by `element` damage and removes it at 0. Returns true when this damage defeated it.
+-- A defeated enemy's instance stays DEFEAT_LINGER seconds so clients see its last hit (Hp 0).
+function EnemyService.damage(instance: Folder, amount: number, element: Types.Element): boolean
 	local enemy = enemies[instance]
 	if not enemy or amount <= 0 then
 		return false
 	end
 	enemy.hp = math.max(0, enemy.hp - amount)
+	instance:SetAttribute(ATTR.HitElement, element)
 	instance:SetAttribute(ATTR.Hp, enemy.hp)
 	if enemy.hp == 0 then
-		remove(instance)
+		enemies[instance] = nil
+		task.delay(DEFEAT_LINGER, instance.Destroy, instance)
 		return true
 	end
 	return false
