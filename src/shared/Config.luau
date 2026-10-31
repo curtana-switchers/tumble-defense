@@ -314,6 +314,10 @@ Config.ENEMY_LANE_HALF_WIDTH = 6
 Config.PLAYER_MAX_HP = 100
 -- Above the fastest enemy's speed, so melee players can catch Goblins.
 Config.PLAYER_WALK_SPEED = 20
+-- The server-trusted position (MoveRules) follows a player's root part at up to MOVE_SPEED_SLACK times their
+-- walk speed sideways and MOVE_RISE_SPEED studs/s upward (a jump starts near 53), so packet bursts catch up.
+Config.MOVE_SPEED_SLACK = 1.5
+Config.MOVE_RISE_SPEED = 60
 -- Seconds from a player going down to their respawn.
 Config.PLAYER_RESPAWN_TIME = 5
 

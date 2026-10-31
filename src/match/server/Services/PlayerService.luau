@@ -2,18 +2,21 @@
 -- Match players' characters: puts each new character on the arena's PlayerSpawn markers, owns player HP
 -- (the Humanoid's, Config.PLAYER_MAX_HP, with no natural regen), sets walk speed and respawns downed players after
 -- Config.PLAYER_RESPAWN_TIME. A player whose root part drops into a Tumble Pit volume goes down at once.
+-- Gameplay reads each player's server-trusted position (`position`, MoveRules), not their client-owned root part.
 -- MatchService adds and removes players.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local MapService = require(script.Parent.MapService)
+local MoveRules = require(ReplicatedStorage.Shared.MoveRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 -- Seconds between pit checks.
 local PIT_CHECK_INTERVAL = 0.1
 
--- A living match player and where their root part is.
+-- A living match player and their trusted position.
 export type Target = { player: Player, position: Vector3 }
 
 local PlayerService = {}
@@ -22,6 +25,8 @@ local arena: Model
 local pits: { Types.Pit } = {}
 local players: { Player } = {}
 local connections: { [Player]: RBXScriptConnection } = {}
+-- Each player's trusted position, for the character it was set on. Set when the server places a character.
+local trusted: { [Player]: { character: Model, position: Vector3 } } = {}
 
 -- The Humanoid and root part of a match player's living character, or nil.
 function PlayerService.getAlive(player: Player): (Humanoid?, BasePart?)
@@ -40,13 +45,22 @@ function PlayerService.getAlive(player: Player): (Humanoid?, BasePart?)
 	return humanoid, root
 end
 
+-- Where a living match player is, as far as the server trusts, or nil.
+function PlayerService.position(player: Player): Vector3?
+	local entry = trusted[player]
+	if entry and entry.character == player.Character and PlayerService.getAlive(player) then
+		return entry.position
+	end
+	return nil
+end
+
 -- Every living match player.
 function PlayerService.targets(): { Target }
 	local result = {}
 	for _, player in players do
-		local _, root = PlayerService.getAlive(player)
-		if root then
-			table.insert(result, { player = player, position = root.Position })
+		local position = PlayerService.position(player)
+		if position then
+			table.insert(result, { player = player, position = position })
 		end
 	end
 	return result
@@ -81,6 +95,7 @@ local function placeInArena(player: Player)
 	local spawn = spawns[(index - 1) % #spawns + 1]
 	local slot = index - 1
 	character:PivotTo(spawn.CFrame * CFrame.new((slot % 3 - 1) * 4, 3, slot // 3 * 4))
+	trusted[player] = { character = character, position = character:GetPivot().Position }
 end
 
 -- Roblox moves a new character to a SpawnLocation after CharacterAdded, so wait until it is in the
@@ -134,6 +149,7 @@ function PlayerService.remove(player: Player)
 		connection:Disconnect()
 		connections[player] = nil
 	end
+	trusted[player] = nil
 end
 
 -- Lets go of every player, such as when they head back to the lobby.
@@ -162,6 +178,15 @@ function PlayerService.start(matchArena: Model)
 	arena = matchArena
 	pits = MapService.getPits(matchArena)
 	Players.RespawnTime = Config.PLAYER_RESPAWN_TIME
+	RunService.Heartbeat:Connect(function(dt)
+		for player, entry in trusted do
+			local humanoid, root = PlayerService.getAlive(player)
+			if humanoid and root and entry.character == player.Character then
+				local speed = humanoid.WalkSpeed * Config.MOVE_SPEED_SLACK
+				entry.position = MoveRules.follow(entry.position, root.Position, dt, speed, Config.MOVE_RISE_SPEED)
+			end
+		end
+	end)
 	task.spawn(function()
 		while true do
 			task.wait(PIT_CHECK_INTERVAL)

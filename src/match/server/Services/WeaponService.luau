@@ -175,8 +175,7 @@ end
 
 local function attack(player: Player, aim: Vector3)
 	local holder = holders[player]
-	local _, root = PlayerService.getAlive(player)
-	if not holder or not root or not player.Character then
+	if not holder or not PlayerService.position(player) or not player.Character then
 		return
 	end
 	local stats = Config.WEAPONS[holder.weapon]
@@ -190,12 +189,12 @@ local function attack(player: Player, aim: Vector3)
 
 	-- After the windup (the swing), from where the player is then.
 	local function strike()
-		local _, liveRoot = PlayerService.getAlive(player)
+		local position = PlayerService.position(player)
 		local character = player.Character
-		if not liveRoot or not character then
+		if not position or not character then
 			return
 		end
-		local origin = WeaponRules.aimOrigin(liveRoot.Position)
+		local origin = WeaponRules.aimOrigin(position)
 		local seenAt = now() - math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
 		for _, body in findHits(stats, character, origin, aim, seenAt) do
 			local defeated = EnemyService.hit(body.instance, stats.damage, stats.element)
@@ -258,8 +257,8 @@ end
 
 local function useSpecial(player: Player, aim: Vector3)
 	local holder = holders[player]
-	local _, root = PlayerService.getAlive(player)
-	if not holder or not root or not player.Character then
+	local position = PlayerService.position(player)
+	if not holder or not position or not player.Character then
 		return
 	end
 	local stats = Config.WEAPONS[holder.weapon]
@@ -270,7 +269,7 @@ local function useSpecial(player: Player, aim: Vector3)
 	end
 	holder.nextSpecialAt = math.max(holder.nextSpecialAt, time) + special.cooldown
 
-	local origin = WeaponRules.aimOrigin(root.Position)
+	local origin = WeaponRules.aimOrigin(position)
 	local target = origin
 	if special.kind == "Grenade" then
 		local seenAt = time - math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
@@ -279,7 +278,7 @@ local function useSpecial(player: Player, aim: Vector3)
 			blast(special, stats.element, target, aim, now())
 		end)
 	else
-		target = root.Position
+		target = position
 		task.delay(special.windup, function()
 			if PlayerService.getAlive(player) then
 				blast(special, stats.element, target, aim, now())

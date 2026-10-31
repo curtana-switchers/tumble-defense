@@ -22,6 +22,7 @@ local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EconomyService = require(script.Parent.EconomyService)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.EnemyService)
+local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local SurfaceService = require(script.Parent.SurfaceService)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -44,16 +45,6 @@ local placed: { [Model]: Types.DefenseBody } = {}
 -- Seconds a destroyed defense's instance stays, so clients see its last hit (Hp 0) and break it apart.
 local DESTROY_LINGER = 0.2
 
-local function rootOf(player: Player): BasePart?
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then
-		return root
-	end
-	return nil
-end
-
 local function cellsOf(defense: Model): { string }
 	local stats = Config.DEFENSES[defense:GetAttribute(ATTR.Defense) :: string]
 	return BuildRules.cellKeys(
@@ -74,12 +65,11 @@ function DefenseService.place(
 	rotation: number
 ): Model?
 	local stats = Config.DEFENSES[id]
-	local root = rootOf(player)
-	if not stats or not root then
+	local position = PlayerService.position(player)
+	if not stats or not position then
 		return nil
 	end
-	local problem =
-		BuildRules.canPlace(grids, occupied, stats, gridIndex, x, z, EconomyService.get(player), root.Position)
+	local problem = BuildRules.canPlace(grids, occupied, stats, gridIndex, x, z, EconomyService.get(player), position)
 	if problem or not EconomyService.spend(player, stats.cost) then
 		return nil
 	end
