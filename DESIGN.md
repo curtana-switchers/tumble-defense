@@ -51,6 +51,7 @@ Each run is a little roguelike: you start small and pick up more on the way.
   - **Drops** (from the boss) show in their own spot in the shop, apart from the 3 offers. They are free: take one like a purchase, or cash it in for gold. A drop waits there until you do.
   - A bought trap goes into an empty slot. With all 6 slots full it replaces one you choose. Defenses already placed from the replaced trap stay on the map (they can still be upgraded and sold). A bought weapon replaces your current one.
 - Placing, upgrading and selling defenses work as before; the shop is only where you get items.
+- **Menus:** the loadout menu and the shop look alike: the items to choose from over a "Your loadout" bar (weapon, then slots 1-6 numbered as their keys, starter and shop slots marked). Tap an item and it flies into its slot. A refused action shows a toast with the reason.
 
 ## Monetization (placeholders)
 - Robux products live in `Config.PRODUCTS` (ids, prices and names are placeholders until the user sets them up) behind a `Marketplace` wrapper, like `Teleport`. Studio test purchases are free.

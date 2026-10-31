@@ -1,15 +1,17 @@
 --!strict
--- Client only, used by both places: the loadout menu, centered on screen. Top: the starter weapons; clicking one
--- equips it (RequestEquipWeapon). Below: the starter trap slots (click one to pick it) over a grid of the starter
--- pool; clicking a trap puts it in the picked slot (RequestSetStarterTrap; one already in another starter slot
--- trades places). Highlights follow the server's attributes. The place opens and closes it (`setOpen`) and says
--- what a change costs (`Options.swapCost`); the server checks everything again. On touch screens it's wider,
--- with fingertip-tall buttons and a round X to close.
+-- Client only, used by both places: the loadout menu, centered on screen. The starter weapons, then the starter
+-- traps, over the loadout bar (LoadoutBar). Tapping a weapon equips it (RequestEquipWeapon); tapping a trap puts
+-- it in the first empty starter slot (RequestSetStarterTrap), and with none empty the starter slots wiggle until
+-- one is tapped to replace. Tapping a starter slot first picks where the next trap goes (one already in another
+-- starter slot trades places). Each item flies into its slot. Refusals show a toast (Ui.toast) with the reason.
+-- The place opens and closes it (`setOpen`) and says what a change costs (`Options.swapCost`); the server checks
+-- everything again. On touch screens it's wider, with fingertip-tall buttons and a round X to close.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
+local LoadoutBar = require(script.Parent.LoadoutBar)
 local LoadoutRules = require(script.Parent.LoadoutRules)
 local Remotes = require(script.Parent.Remotes)
 local Types = require(script.Parent.Types)
@@ -25,13 +27,15 @@ export type Options = {
 	closeKey: string?,
 	-- The Close button was clicked.
 	onClose: () -> (),
+	-- A tap was refused (a toast says why), for a sound.
+	onDenied: (() -> ())?,
 }
 
 local COLOR = Ui.COLOR
 local WIDTH = 560
 local TOUCH_WIDTH = 640
-local TRAP_COLUMNS = 3
-local TRAP_HEIGHT = 56
+local COLUMNS = 3
+local ITEM_HEIGHT = 58
 
 local LoadoutMenu = {}
 
@@ -46,68 +50,140 @@ function LoadoutMenu.start(options: Options)
 	local screen = Ui.screen("LoadoutMenu", 5)
 	screen.Enabled = false
 
-	local trapRows = math.ceil(#LoadoutRules.STARTER_TRAPS / TRAP_COLUMNS)
+	local trapRows = math.ceil(#LoadoutRules.STARTER_TRAPS / COLUMNS)
 	local panel = Ui.menu(screen, "Loadout", "LOADOUT")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	Ui.scaled(panel)
 
 	local costLabel = Ui.line(panel, "Cost", 40, 18)
-	Ui.line(panel, "WeaponTitle", 66, 20, "WEAPON")
-	local trapsTitle = Ui.line(panel, "TrapsTitle", 0, 20, "STARTER TRAPS · pick a slot, then a trap")
+	local weaponTitle = Ui.line(panel, "WeaponTitle", 0, 16, "WEAPON")
+	local trapsTitle = Ui.line(panel, "TrapsTitle", 0, 16, `STARTER TRAPS · for slots 1-{Config.STARTER_TRAPS}`)
+	for _, title in { weaponTitle, trapsTitle } do
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.TextColor3 = COLOR.Brass
+	end
 
 	local close = Ui.closeButton(panel, options.closeKey)
 	close.Activated:Connect(options.onClose)
 
-	local weaponButtons: { [Types.WeaponId]: TextButton } = {}
+	-- A trap waiting for a starter slot to be tapped (all were full), and a starter slot tapped first.
+	local pending: Types.DefenseId? = nil
+	local picked: number? = nil
+
+	local function deny(text: string)
+		Ui.toast(text)
+		if options.onDenied then
+			options.onDenied()
+		end
+	end
+	local function coins(): number
+		return player:GetAttribute(BuildRules.ATTR.Coins) :: number? or 0
+	end
+	local function tooPoor(cost: number): boolean
+		if cost > coins() then
+			deny(`Not enough coins · need {cost}`)
+			return true
+		end
+		return false
+	end
+
+	local trapItems: { [Types.DefenseId]: LoadoutBar.Item } = {}
+	local bar: LoadoutBar.Bar
+
+	-- Puts trap `id` in starter slot `index`, flying in from `from`.
+	local function put(index: number, id: Types.DefenseId, from: GuiObject)
+		pending, picked = nil, nil
+		local new, changed = LoadoutRules.setStarterTrap(LoadoutRules.readSlots(player:GetAttributes()), index, id)
+		if not new or (changed and tooPoor(options.swapCost())) then
+			return
+		end
+		setTrap:FireServer(index, id)
+		bar.fly(from, id, index)
+	end
+
+	bar = LoadoutBar.new(panel, function(slot)
+		if slot == LoadoutBar.WEAPON then
+			deny("Tap a weapon above to swap it")
+		elseif slot > Config.STARTER_TRAPS then
+			deny(`Slots {Config.STARTER_TRAPS + 1}-{Config.LOADOUT_SLOTS} fill at the shop`)
+		elseif pending then
+			put(slot, pending, trapItems[pending].button)
+		else
+			picked = if picked == slot then nil else slot
+		end
+	end)
+
+	local weaponItems: { [Types.WeaponId]: LoadoutBar.Item } = {}
 	for _, id in LoadoutRules.STARTER_WEAPONS do
-		local stats = Config.WEAPONS[id]
-		local button = Ui.button(panel, id)
-		button.Text = `{stats.displayName}\n{stats.kind}`
-		button.Activated:Connect(function()
-			equip:FireServer(id)
+		local item = LoadoutBar.item(panel, id)
+		item.button.Activated:Connect(function()
+			pending, picked = nil, nil
+			if player:GetAttribute(WeaponRules.ATTR.Weapon) == id then
+				deny("Already your weapon")
+			elseif not tooPoor(options.swapCost()) then
+				equip:FireServer(id)
+				bar.fly(item.button, id, LoadoutBar.WEAPON)
+			end
 		end)
-		weaponButtons[id] = button
+		weaponItems[id] = item
 	end
 
-	local picked = 1
-	local slotButtons: { TextButton } = {}
-	for index = 1, Config.STARTER_TRAPS do
-		local button = Ui.button(panel, `Slot{index}`)
-		button.Activated:Connect(function()
-			picked = index
-		end)
-		slotButtons[index] = button
-	end
-
-	local trapButtons: { [Types.DefenseId]: TextButton } = {}
 	for _, id in LoadoutRules.STARTER_TRAPS do
-		local button = Ui.button(panel, id)
-		button.Activated:Connect(function()
-			setTrap:FireServer(picked, id)
+		local item = LoadoutBar.item(panel, id)
+		item.button.Activated:Connect(function()
+			local slots = LoadoutRules.readSlots(player:GetAttributes())
+			local slot = LoadoutRules.slotOf(slots, id)
+			local name = Config.DEFENSES[id].displayName
+			if slot and slot > Config.STARTER_TRAPS then
+				pending, picked = nil, nil
+				deny(`{name} is in shop slot {slot}`)
+			elseif picked then
+				put(picked, id, item.button)
+			elseif pending == id then
+				pending = nil
+			elseif slot then
+				deny(`{name} is in slot {slot} · tap a slot first to move it`)
+			elseif not tooPoor(options.swapCost()) then
+				local empty = nil
+				for index = 1, Config.STARTER_TRAPS do
+					if not slots[index] then
+						empty = index
+						break
+					end
+				end
+				if empty then
+					put(empty, id, item.button)
+				else
+					pending = id
+				end
+			end
 		end)
-		trapButtons[id] = button
+		trapItems[id] = item
 	end
 
 	Ui.onLayout(function(touch)
 		local width = if touch then TOUCH_WIDTH else WIDTH
-		local weaponHeight, slotHeight, trapHeight = Ui.tap(44), Ui.tap(40), Ui.tap(TRAP_HEIGHT)
+		local height = Ui.tap(ITEM_HEIGHT)
+		-- The round X sits over the corner on touch screens, so the lines start higher.
+		local y = if touch then 30 else 40
+		costLabel.Position = UDim2.fromOffset(Ui.PAD, y)
+		y += 22
+		weaponTitle.Position = UDim2.fromOffset(Ui.PAD, y)
+		y += 18
 		for i, id in LoadoutRules.STARTER_WEAPONS do
-			Ui.placeInRow(weaponButtons[id], width, i, #LoadoutRules.STARTER_WEAPONS, 90, weaponHeight)
+			Ui.placeInRow(weaponItems[id].button, width, i, #LoadoutRules.STARTER_WEAPONS, y, height)
 		end
-		local trapsY = 90 + weaponHeight + 12
-		trapsTitle.Position = UDim2.fromOffset(Ui.PAD, trapsY)
-		local slotY = trapsY + 24
-		for index, button in slotButtons do
-			Ui.placeInRow(button, width, index, Config.STARTER_TRAPS, slotY, slotHeight)
-		end
-		local gridY = slotY + slotHeight + 12
+		y += height + 8
+		trapsTitle.Position = UDim2.fromOffset(Ui.PAD, y)
+		y += 18
 		for i, id in LoadoutRules.STARTER_TRAPS do
-			local column, row = (i - 1) % TRAP_COLUMNS + 1, (i - 1) // TRAP_COLUMNS
-			local y = gridY + row * (trapHeight + Ui.GAP)
-			Ui.placeInRow(trapButtons[id], width, column, TRAP_COLUMNS, y, trapHeight)
+			local column, row = (i - 1) % COLUMNS + 1, (i - 1) // COLUMNS
+			Ui.placeInRow(trapItems[id].button, width, column, COLUMNS, y + row * (height + Ui.GAP), height)
 		end
-		panel.Size = UDim2.fromOffset(width, gridY + trapRows * (trapHeight + Ui.GAP) + Ui.PAD)
+		y += trapRows * (height + Ui.GAP) + 4
+		y += bar.layout(width, y)
+		panel.Size = UDim2.fromOffset(width, y + Ui.PAD)
 	end)
 
 	screen.Parent = player:WaitForChild("PlayerGui")
@@ -115,39 +191,54 @@ function LoadoutMenu.start(options: Options)
 
 	RunService.Heartbeat:Connect(function()
 		if not screen.Enabled then
+			pending, picked = nil, nil
 			return
 		end
 		local cost = options.swapCost()
-		local coins = player:GetAttribute(BuildRules.ATTR.Coins) :: number? or 0
-		local affordable = cost <= coins
-		costLabel.Text = if cost == 0 then options.freeHint else `Each swap costs {cost} coins (you have {coins})`
+		local have = coins()
+		local affordable = cost <= have
+		costLabel.Text = if cost == 0 then options.freeHint else `Each swap costs {cost} coins (you have {have})`
 		costLabel.TextColor3 = if cost == 0 then COLOR.Cream else COLOR.Coin
 
-		local weapon = player:GetAttribute(WeaponRules.ATTR.Weapon)
-		for id, button in weaponButtons do
+		local attributes = player:GetAttributes()
+		local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
+		for id, item in weaponItems do
 			local held = id == weapon
-			Ui.paint(button, if held then Config.WEAPONS[id].color else nil, held or affordable)
+			item.set(id, if held then "Your weapon" else Config.WEAPONS[id].kind, nil, held or affordable, held)
 		end
 
-		local slots = LoadoutRules.readSlots(player:GetAttributes())
-		for index, button in slotButtons do
-			local id = slots[index]
-			button.Text = `{index} · {if id then Config.DEFENSES[id].displayName else "Empty"}`
-			Ui.paint(button, if id then Config.DEFENSES[id].color else nil)
-			Ui.highlight(button, index == picked)
-		end
-		for id, button in trapButtons do
+		local slots = LoadoutRules.readSlots(attributes)
+		for id, item in trapItems do
 			local stats = Config.DEFENSES[id]
 			local slot = LoadoutRules.slotOf(slots, id)
 			local starter = slot ~= nil and slot <= Config.STARTER_TRAPS
 			-- In a slot past the starter ones, so it can't be picked again.
 			local taken = slot ~= nil and not starter
-			button.Text = if slot
-				then `{stats.displayName}\nIn slot {slot}`
-				else `{stats.displayName}\n{stats.surface} · {stats.cost}`
-			local color = if starter then stats.color elseif taken then COLOR.Off else nil
-			Ui.paint(button, color, starter or (affordable and not taken))
+			local sub = if slot then `In slot {slot}` else `{stats.surface} trap`
+			item.set(id, sub, nil, starter or (affordable and not taken), starter or pending == id)
 		end
+
+		local wiggle: { [number]: boolean } = {}
+		local locked: { [number]: boolean } = {}
+		for index = 1, Config.LOADOUT_SLOTS do
+			wiggle[index] = pending ~= nil and index <= Config.STARTER_TRAPS
+			locked[index] = index > Config.STARTER_TRAPS
+		end
+		local range = `1-{Config.STARTER_TRAPS}`
+		bar.update({
+			weapon = weapon,
+			slots = slots,
+			status = if pending
+				then `Pick a slot ({range}) for {Config.DEFENSES[pending].displayName}`
+				elseif picked then `Now tap a trap for slot {picked}`
+				else "Tap an item to add it · tap a slot first to choose where",
+			warn = pending ~= nil,
+			starterNote = if cost == 0 then "starter · free picks" else `starter · swap {cost}`,
+			shopNote = "filled at the shop",
+			wiggle = wiggle,
+			picked = picked,
+			locked = locked,
+		})
 	end)
 end
 

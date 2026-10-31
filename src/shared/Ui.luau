@@ -8,9 +8,10 @@
 -- both touch and a keyboard switches with the last input it got. On touch screens every button is at least
 -- `TAP` panel pixels tall (`tap`), about a fingertip on screen even at the smallest scale.
 -- Studio tests can force the touch layout and the scale with the LocalPlayer's UiTouchTest (boolean) and
--- UiScaleTest (number) attributes.
+-- UiScaleTest (number) attributes. `toast` says why an action was refused.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Ui = {}
@@ -63,6 +64,11 @@ local TOUCH_TARGET = 44
 local TOUCH_TEST = "UiTouchTest"
 local SCALE_TEST = "UiScaleTest"
 local testing = RunService:IsStudio()
+-- The toast: seconds it stays up, then fades; its screen is over every menu.
+local TOAST_TIME = 2
+local TOAST_FADE = 0.3
+local TOAST_ORDER = 20
+local TOAST_HEIGHT = 40
 
 -- Smallest button height on touch screens, in panel pixels: TOUCH_TARGET on screen at the smallest scale.
 Ui.TAP = math.ceil(TOUCH_TARGET / MIN_SCALE)
@@ -449,6 +455,65 @@ function Ui.gem(parent: Instance, x: UDim, y: UDim, size: number): Frame
 	addShade(gem, 0.6)
 	gem.Parent = parent
 	return gem
+end
+
+local toastLabel: TextLabel? = nil
+-- Counts toasts, so an old one's fade-out leaves a newer one alone.
+local toasts = 0
+
+-- Shows `text` (why an action was refused: "Not enough coins · need 90") in a red pill at the top of the screen
+-- for a moment, over every menu, with a little shake; a new one replaces it.
+function Ui.toast(text: string)
+	local label = toastLabel
+	if not label then
+		local gui = Ui.screen("Toast", TOAST_ORDER)
+		local made = Ui.label(gui, "Toast")
+		made.AnchorPoint = Vector2.new(0.5, 0)
+		made.Position = UDim2.new(0.5, 0, 0, Ui.MARGIN)
+		made.Size = UDim2.fromOffset(0, TOAST_HEIGHT)
+		made.AutomaticSize = Enum.AutomaticSize.X
+		made.TextScaled = false
+		made.TextSize = 24
+		made.BackgroundColor3 = COLOR.Bad
+		made.Visible = false
+		addCorner(made, UDim.new(0.5, 0))
+		addStroke(made, COLOR.Brass, BUTTON_BORDER)
+		local padding = Instance.new("UIPadding")
+		padding.PaddingLeft = UDim.new(0, 18)
+		padding.PaddingRight = UDim.new(0, 18)
+		padding.Parent = made
+		Ui.scaled(made)
+		gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+		toastLabel = made
+		label = made
+	end
+	local shown = label :: TextLabel
+	local stroke = shown:FindFirstChildOfClass("UIStroke") :: UIStroke
+	toasts += 1
+	local mine = toasts
+	shown.Text = text
+	shown.Visible = true
+	shown.BackgroundTransparency = 0
+	shown.TextTransparency = 0
+	shown.TextStrokeTransparency = TEXT_OUTLINE
+	stroke.Transparency = 0
+	shown.Rotation = 4
+	TweenService:Create(shown, TweenInfo.new(0.4, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
+	task.delay(TOAST_TIME, function()
+		if toasts ~= mine then
+			return
+		end
+		local fade = TweenInfo.new(TOAST_FADE)
+		TweenService
+			:Create(shown, fade, { BackgroundTransparency = 1, TextTransparency = 1, TextStrokeTransparency = 1 })
+			:Play()
+		TweenService:Create(stroke, fade, { Transparency = 1 }):Play()
+		task.delay(TOAST_FADE, function()
+			if toasts == mine then
+				shown.Visible = false
+			end
+		end)
+	end)
 end
 
 return Ui

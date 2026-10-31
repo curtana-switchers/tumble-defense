@@ -75,6 +75,11 @@ function CameraController.setMenuOpen(name: string, open: boolean)
 	TouchControls.setHidden(menuOpen)
 end
 
+-- True while menu `name` is open.
+function CameraController.isMenuOpen(name: string): boolean
+	return openMenus[name] == true
+end
+
 -- Kicks the camera up by about `degrees` (with a random sideways part); it settles back on its own.
 function CameraController.kick(degrees: number)
 	kickPitch = math.min(kickPitch + degrees, KICK_MAX)

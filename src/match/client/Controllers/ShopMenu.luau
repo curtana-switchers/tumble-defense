@@ -1,21 +1,23 @@
 --!strict
 -- The shop menu, centered on screen, opened from a shop stall's prompt (Components/ShopStall). Top: this build
--- phase's offers (ShopRules.readOffers); clicking one buys it (RequestBuyOffer). Below: the loadout's trap slots
--- (a bought trap goes into the first empty one; with all full, click the slot to replace first), the weapon (a
--- bought one replaces it) and the reroll button (RequestRerollShop; after the gold reroll, a Robux one through
--- RequestRobuxReroll where ShopRules.ATTR.PaidRandom allows it) with the reroll's odds under it. It frees the cursor
--- (CameraController.setMenuOpen) and closes on its Close button, when the build phase ends, the player walks
--- Config.SHOP_RANGE studs from the stall or dies, the loadout menu (B) opens or a defense is picked for placing.
--- On touch screens it's wider, with fingertip-tall buttons and a round X to close.
+-- phase's offers (ShopRules.readOffers), then the reroll button (RequestRerollShop; after the gold reroll, a Robux
+-- one through RequestRobuxReroll where ShopRules.ATTR.PaidRandom allows it) with the reroll's odds under it, over
+-- the loadout bar (LoadoutBar). Tapping an offer buys it (RequestBuyOffer) and it flies into its slot: a weapon
+-- replaces the current one, a trap goes into the first empty slot, and with all full the slots wiggle until one
+-- is tapped to replace (or a slot tapped first, an empty one too, is where it goes). Refusals show a toast
+-- (Ui.toast) with the reason. It frees the cursor (CameraController.setMenuOpen) and closes on its Close button,
+-- when the build phase ends, the player walks Config.SHOP_RANGE studs from the stall or dies, or the loadout menu
+-- (B) opens. While it's open the build menu doesn't start placing (BuildController). On touch screens it's wider,
+-- with fingertip-tall buttons and a round X to close.
 -- The server checks everything again. Listeners (onEvent) hear what happens at the menu, for the stall's shopkeeper.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local BuildController = require(script.Parent.BuildController)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
+local LoadoutBar = require(ReplicatedStorage.Shared.LoadoutBar)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
@@ -28,8 +30,8 @@ local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 local COLOR = Ui.COLOR
 local WIDTH = 560
 local TOUCH_WIDTH = 640
--- Seconds the slot hint stays red after a buy that needed a slot picked.
-local WARN_TIME = 1.5
+local OFFER_HEIGHT = 84
+local REROLL_HEIGHT = 36
 
 local ShopMenu = {}
 
@@ -51,16 +53,16 @@ local function emit(event: ShopEvent)
 	end
 end
 
--- What an offer card says about `id`.
-local function describe(id: string): string
+-- The lines under an offer's name: what it is, and its price.
+local function describe(id: string): (string, string)
 	local defense = Config.DEFENSES[id]
 	if defense then
 		local pool = if defense.starter then "" else " · Shop only"
-		return `{defense.displayName}\nTrap · {defense.surface}{pool}\nPlace {defense.cost} · Buy {defense.price}`
+		return `Trap · {defense.surface}{pool}`, `Buy {defense.price} · place {defense.cost}`
 	end
 	local weapon = Config.WEAPONS[id]
 	local pool = if weapon.starter then "" else " · Shop only"
-	return `{weapon.displayName}\nWeapon · {weapon.kind}{pool}\nBuy {weapon.price}`
+	return `Weapon · {weapon.kind}{pool}`, `Buy {weapon.price} · replaces yours`
 end
 
 -- Calls `listener` with the stall marker and each ShopEvent there; returns a function that stops it.
@@ -98,7 +100,7 @@ function ShopMenu.open(at: BasePart)
 	emit("Open")
 end
 
--- Builds the menu, closed. Call once, after BuildController.start has begun.
+-- Builds the menu, closed. Call once.
 function ShopMenu.start()
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
@@ -116,9 +118,7 @@ function ShopMenu.start()
 
 	local coinsLabel = Ui.line(panel, "Coins", 40, 18)
 	coinsLabel.TextColor3 = COLOR.Coin
-	local slotsLabel = Ui.line(panel, "Slots", 186, 20)
-	local weaponLabel = Ui.line(panel, "Weapon", 0, 18)
-	local oddsLabel = Ui.line(panel, "Odds", 0, 34)
+	local oddsLabel = Ui.line(panel, "Odds", 0, 30)
 	oddsLabel.TextScaled = false
 	oddsLabel.TextSize = 14
 	oddsLabel.TextWrapped = true
@@ -126,50 +126,85 @@ function ShopMenu.start()
 	local close = Ui.closeButton(panel)
 	close.Activated:Connect(ShopMenu.close)
 
-	-- The full slot a bought trap replaces, picked by clicking it while every slot is full.
+	-- The offer waiting for a slot to be tapped (all were full), and a slot tapped first.
+	local pending: { index: number, id: string }? = nil
 	local picked: number? = nil
-	local warnUntil = 0
 
-	local offerButtons: { TextButton } = {}
-	for index = 1, Config.SHOP_OFFERS do
-		local button = Ui.button(panel, `Offer{index}`)
-		button.Activated:Connect(function()
-			local attributes = player:GetAttributes()
-			local id = ShopRules.readOffers(attributes)[index]
-			local slots = LoadoutRules.readSlots(attributes)
-			local slot = ShopRules.emptySlot(slots) or picked
-			if id and not slot and not ShopRules.isWeapon(id) then
-				warnUntil = os.clock() + WARN_TIME
-				Sounds.play("PlaceDenied")
-				return
-			end
-			local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
-			local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
-			local problem = ShopRules.buyProblem(id, slots, weapon, slot or 1, coins)
-			if problem then
-				Sounds.play("PlaceDenied")
-				if problem == "TooPoor" then
-					emit("Refused")
-				end
-				return
-			end
-			buyOffer:FireServer(index, slot or 1)
-			Sounds.play("ShopBuy")
-			emit("Buy")
-			picked = nil
-		end)
-		offerButtons[index] = button
+	local function deny(text: string)
+		Ui.toast(text)
+		Sounds.play("PlaceDenied")
 	end
 
-	local slotButtons: { TextButton } = {}
-	for index = 1, Config.LOADOUT_SLOTS do
-		local button = Ui.button(panel, `Slot{index}`)
-		button.Activated:Connect(function()
-			if not ShopRules.emptySlot(LoadoutRules.readSlots(player:GetAttributes())) then
-				picked = if picked == index then nil else index
+	local offerItems: { LoadoutBar.Item } = {}
+	local bar: LoadoutBar.Bar
+
+	-- Buys offer `index` (item `id`) into trap slot `slot` (ignored for a weapon), or says why not.
+	local function buy(index: number, id: string, slot: number)
+		pending, picked = nil, nil
+		local attributes = player:GetAttributes()
+		local slots = LoadoutRules.readSlots(attributes)
+		local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
+		local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
+		local problem = ShopRules.buyProblem(id, slots, weapon, slot, coins)
+		if problem == "TooPoor" then
+			deny(`Not enough coins · need {ShopRules.price(id)}`)
+			emit("Refused")
+		elseif problem == "BadSlot" then
+			deny("Fill your empty slots first")
+		elseif problem then
+			deny(if problem == "Owned" then "You already have it" else "Already bought")
+		else
+			buyOffer:FireServer(index, slot)
+			Sounds.play("ShopBuy")
+			emit("Buy")
+			bar.fly(offerItems[index].button, id, if ShopRules.isWeapon(id) then LoadoutBar.WEAPON else slot)
+		end
+	end
+
+	bar = LoadoutBar.new(panel, function(slot)
+		if slot == LoadoutBar.WEAPON then
+			deny("A bought weapon replaces this one")
+			return
+		end
+		local slots = LoadoutRules.readSlots(player:GetAttributes())
+		if pending then
+			buy(pending.index, pending.id, slot)
+		elseif ShopRules.emptySlot(slots) and slots[slot] then
+			deny("Fill your empty slots first")
+		else
+			picked = if picked == slot then nil else slot
+		end
+	end)
+
+	for index = 1, Config.SHOP_OFFERS do
+		local item = LoadoutBar.item(panel, `Offer{index}`)
+		item.button.Activated:Connect(function()
+			local attributes = player:GetAttributes()
+			local id = ShopRules.readOffers(attributes)[index]
+			if not id then
+				deny("Already bought")
+				return
+			end
+			if pending and pending.index == index then
+				pending = nil
+				return
+			end
+			local slots = LoadoutRules.readSlots(attributes)
+			local slot = picked or ShopRules.emptySlot(slots)
+			if slot or ShopRules.isWeapon(id) then
+				buy(index, id, slot or 1)
+				return
+			end
+			-- All slots full: refuse now if it can't be bought into any of them, else wait for a slot tap.
+			local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
+			local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
+			if ShopRules.buyProblem(id, slots, weapon, 1, coins) then
+				buy(index, id, 1)
+			else
+				pending = { index = index, id = id }
 			end
 		end)
-		slotButtons[index] = button
+		offerItems[index] = item
 	end
 
 	local rerollButton = Ui.button(panel, "Reroll")
@@ -181,32 +216,35 @@ function ShopMenu.start()
 			robuxReroll:FireServer()
 			return
 		end
-		if not cost or coins < cost then
-			Sounds.play("PlaceDenied")
-			if cost then
-				emit("Refused")
-			end
-			return
+		if not cost then
+			deny("No rerolls left this wave")
+		elseif coins < cost then
+			deny(`Not enough coins · need {cost}`)
+			emit("Refused")
+		else
+			pending = nil
+			reroll:FireServer()
+			emit("Reroll")
 		end
-		reroll:FireServer()
-		emit("Reroll")
 	end)
 
 	Ui.onLayout(function(touch)
 		local width = if touch then TOUCH_WIDTH else WIDTH
-		local height = Ui.tap(40)
-		for index, button in offerButtons do
-			Ui.placeInRow(button, width, index, Config.SHOP_OFFERS, 66, 110)
+		-- The round X sits over the corner on touch screens, so the lines start higher.
+		local y = if touch then 30 else 40
+		coinsLabel.Position = UDim2.fromOffset(Ui.PAD, y)
+		y += 24
+		for index, item in offerItems do
+			Ui.placeInRow(item.button, width, index, Config.SHOP_OFFERS, y, OFFER_HEIGHT)
 		end
-		for index, button in slotButtons do
-			Ui.placeInRow(button, width, index, Config.LOADOUT_SLOTS, 210, height)
-		end
-		local weaponY = 210 + height + 8
-		weaponLabel.Position = UDim2.fromOffset(Ui.PAD, weaponY)
-		Ui.placeInRow(rerollButton, width, 1, 1, weaponY + 26, height)
-		local oddsY = weaponY + 26 + height + 6
-		oddsLabel.Position = UDim2.fromOffset(Ui.PAD, oddsY)
-		panel.Size = UDim2.fromOffset(width, oddsY + 34 + Ui.PAD)
+		y += OFFER_HEIGHT + 8
+		local rerollHeight = Ui.tap(REROLL_HEIGHT)
+		Ui.placeInRow(rerollButton, width, 1, 1, y, rerollHeight)
+		y += rerollHeight + 4
+		oddsLabel.Position = UDim2.fromOffset(Ui.PAD, y)
+		y += 34
+		y += bar.layout(width, y)
+		panel.Size = UDim2.fromOffset(width, y + Ui.PAD)
 	end)
 
 	screen.Parent = player:WaitForChild("PlayerGui")
@@ -214,7 +252,7 @@ function ShopMenu.start()
 
 	RunService.Heartbeat:Connect(function()
 		if not screen.Enabled then
-			picked = nil
+			pending, picked = nil, nil
 			return
 		end
 		local character = player.Character
@@ -225,10 +263,13 @@ function ShopMenu.start()
 			and root:IsA("BasePart")
 			and (root.Position - stall.Position).Magnitude <= Config.SHOP_RANGE
 		local alive = humanoid ~= nil and humanoid.Health > 0
-		local building = state:GetAttribute(MatchRules.ATTR.Phase) == "Build"
-			and player:GetAttribute(MatchRules.ATTR.InMatch) == true
-		if not near or not alive or not building or LoadoutMenu.isOpen() or BuildController.isPlacing() then
+		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
+		local building = phase == "Build" and player:GetAttribute(MatchRules.ATTR.InMatch) == true
+		if not near or not alive or not building or LoadoutMenu.isOpen() then
 			ShopMenu.close()
+			if phase == "Combat" and alive then
+				Ui.toast("Shop closed · the wave started")
+			end
 			return
 		end
 
@@ -238,40 +279,57 @@ function ShopMenu.start()
 		local slots = LoadoutRules.readSlots(attributes)
 		local offers = ShopRules.readOffers(attributes)
 		local empty = ShopRules.emptySlot(slots)
-		if empty then
+		if picked and empty and slots[picked] then
 			picked = nil
+		end
+		if pending and (offers[pending.index] ~= pending.id or empty) then
+			pending = nil
 		end
 		coinsLabel.Text = `You have {coins} coins`
 
-		for index, button in offerButtons do
+		for index, item in offerItems do
 			local id = offers[index]
 			if not id then
-				button.Text = "Sold"
-				Ui.paint(button, COLOR.Off, false)
+				item.set("", "Bought", nil, false, false)
 				continue
 			end
-			local problem = ShopRules.buyProblem(id, slots, weapon, empty or picked or 1, coins)
-			local stats = Config.DEFENSES[id] or Config.WEAPONS[id]
-			button.Text = if problem == "Owned" then `{stats.displayName}\nOwned` else describe(id)
-			local usable = problem ~= "Owned" and problem ~= "TooPoor"
-			Ui.paint(button, if usable then stats.color else COLOR.Off, usable)
+			local problem = ShopRules.buyProblem(id, slots, weapon, picked or empty or 1, coins)
+			local owned = problem == "Owned"
+			local what, price = describe(id)
+			local usable = not owned and problem ~= "TooPoor"
+			item.set(
+				id,
+				if owned then "You have it" else what,
+				price,
+				usable,
+				pending ~= nil and pending.index == index
+			)
 		end
 
-		local warning = os.clock() < warnUntil
-		slotsLabel.Text = if empty
-			then "YOUR TRAPS · a bought trap goes in the first empty slot"
-			elseif picked then `YOUR TRAPS · a bought trap replaces slot {picked}`
-			else "YOUR TRAPS · all full: click one to replace"
-		slotsLabel.TextColor3 = if warning and not picked then COLOR.Warn else COLOR.Cream
-		for index, button in slotButtons do
-			local id = slots[index]
-			button.Text = `{index} · {if id then Config.DEFENSES[id].displayName else "Empty"}`
-			Ui.paint(button, if id then Config.DEFENSES[id].color else nil)
-			Ui.highlight(button, index == picked or index == empty)
+		local wiggle: { [number]: boolean } = {}
+		for index = 1, Config.LOADOUT_SLOTS do
+			wiggle[index] = pending ~= nil
 		end
-		weaponLabel.Text = if weapon
-			then `WEAPON · {Config.WEAPONS[weapon].displayName} (a bought weapon replaces it)`
-			else "WEAPON · none"
+		local status, warn = "Tap an item to add it to your loadout", false
+		if pending then
+			status, warn = `Pick a slot to replace with {ShopRules.displayName(pending.id)}`, true
+		elseif picked then
+			status = if slots[picked]
+				then `A bought trap replaces slot {picked}`
+				else `A bought trap goes in slot {picked}`
+		elseif not empty then
+			status = "All slots full · a bought trap replaces one you pick"
+		end
+		bar.update({
+			weapon = weapon,
+			slots = slots,
+			status = status,
+			warn = warn,
+			starterNote = "starter · swap with B",
+			shopNote = "from the shop",
+			wiggle = wiggle,
+			picked = picked,
+		})
 
 		local cost = ShopRules.rerollCost(attributes[ShopRules.ATTR.Rerolls] :: number? or 0)
 		local robux = cost == nil and attributes[ShopRules.ATTR.PaidRandom] == true

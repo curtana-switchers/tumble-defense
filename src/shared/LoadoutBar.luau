@@ -1,0 +1,376 @@
+--!strict
+-- Client only, used by both places: what the loadout menu and the shop share. `new` makes the "Your loadout" bar
+-- along a menu's bottom: the weapon slot (W) and trap slots 1-6 (numbered as their keys, each with its item's
+-- icon and name), grouped as starter slots (1 to Config.STARTER_TRAPS) and shop slots, with a note under each
+-- group and a status pill over the bar saying what a tap does. The menu passes the state each frame (`update`):
+-- slots that wiggle while the player has to pick one, a picked slot (rimmed), slots that can't change there
+-- (faded). `fly` sends an item's icon from its button into a slot. `item` makes the item buttons above the bar.
+-- An icon is a tile in the item's colour with its initials; a trap's thick dark edge shows its surface (bottom
+-- floor, left wall, top ceiling) and weapons are round.
+local TweenService = game:GetService("TweenService")
+
+local Config = require(script.Parent.Config)
+local Ui = require(script.Parent.Ui)
+
+local COLOR = Ui.COLOR
+-- The weapon slot's index in `update`, `fly` and `onSlot`.
+local WEAPON = 0
+-- The weapon slot is this much wider than a trap slot and the slot groups have this much more gap between them,
+-- except on touch screens, where every slot needs the room to be a fingertip wide.
+local WEAPON_WIDTH = 1.4
+local GROUP_GAP = 10
+local TOUCH_GROUP_GAP = 4
+local SLOT_HEIGHT = 72
+local STATUS_HEIGHT = 26
+local HEADER_HEIGHT = 18
+local NOTE_HEIGHT = 15
+local NAME_HEIGHT = 15
+-- Largest icon on an item button; the surface edge's thickness, in icon pixels.
+local ITEM_ICON = 48
+local EDGE = 5
+local FLY_TIME = 0.35
+-- A slot's icon grows by POP_SCALE as an item lands in it, shrinking back over POP_TIME seconds.
+local POP_TIME = 0.25
+local POP_SCALE = 0.35
+local WIGGLE_DEGREES = 5
+local WIGGLE_SPEED = 18
+
+export type State = {
+	weapon: string?,
+	slots: { [number]: string },
+	-- The status pill's text, red with `warn`.
+	status: string,
+	warn: boolean,
+	-- The notes under the starter and shop slot groups.
+	starterNote: string,
+	shopNote: string,
+	-- Slots to pick from now (they wiggle), the picked slot, slots that can't change here.
+	wiggle: { [number]: boolean }?,
+	picked: number?,
+	locked: { [number]: boolean }?,
+}
+
+export type Bar = {
+	-- Lays the status pill and bar out across a menu `width` pixels wide, from `y` down; returns their height.
+	layout: (width: number, y: number) -> number,
+	update: (state: State) -> (),
+	-- Flies item `id`'s icon from `from` (a button in the same menu) into slot `slot`.
+	fly: (from: GuiObject, id: string, slot: number) -> (),
+}
+
+export type Item = {
+	button: TextButton,
+	-- Shows item `id` with its name, a line under it and an optional third one (a price, in coin colour);
+	-- usable or faded, rimmed (picked, held) or not.
+	set: (id: string, sub: string, extra: string?, usable: boolean, rimmed: boolean) -> (),
+}
+
+local LoadoutBar = {}
+LoadoutBar.WEAPON = WEAPON
+
+local function statsOf(id: string?): { displayName: string, color: Color3 }?
+	if not id then
+		return nil
+	end
+	return Config.DEFENSES[id] or Config.WEAPONS[id]
+end
+
+-- "SP" for Spring Pad, "Bo" for Bonker.
+local function initials(name: string): string
+	local words = string.split(name, " ")
+	if #words > 1 then
+		return string.upper(string.sub(words[1], 1, 1) .. string.sub(words[2], 1, 1))
+	end
+	return string.sub(name, 1, 1) .. string.lower(string.sub(name, 2, 2))
+end
+
+-- Shows item `id` (a trap or weapon) on `icon` (made by `icon`), or an empty slot's "+" for nil.
+function LoadoutBar.paintIcon(icon: Frame, id: string?)
+	local defense = id and Config.DEFENSES[id]
+	local stats = statsOf(id)
+	local edge = icon:FindFirstChild("Edge") :: Frame
+	local text = icon:FindFirstChild("Initials") :: TextLabel
+	local stroke = icon:FindFirstChildOfClass("UIStroke") :: UIStroke
+	local corner = icon:FindFirstChildOfClass("UICorner") :: UICorner
+	icon.BackgroundTransparency = if stats then 0 else 1
+	icon.BackgroundColor3 = if stats then stats.color else COLOR.Off
+	stroke.Color = if stats then COLOR.Ink else COLOR.BrassDark
+	text.Text = if stats then initials(stats.displayName) else "+"
+	text.TextColor3 = if stats then COLOR.Ink else COLOR.BrassDark
+	corner.CornerRadius = if stats and not defense then UDim.new(0.5, 0) else UDim.new(0.2, 0)
+	edge.Visible = defense ~= nil
+	if defense then
+		local floor = defense.surface == "Floor"
+		edge.AnchorPoint = if floor then Vector2.new(0, 1) else Vector2.zero
+		edge.Position = UDim2.fromScale(0, if floor then 1 else 0)
+		edge.Size = if defense.surface == "Wall" then UDim2.new(0, EDGE, 1, 0) else UDim2.new(1, 0, 0, EDGE)
+	end
+end
+
+-- An item's icon in `parent`, sized by the caller.
+function LoadoutBar.icon(parent: Instance, id: string?): Frame
+	local icon = Instance.new("Frame")
+	icon.Name = "Icon"
+	icon.BorderSizePixel = 0
+	local corner = Instance.new("UICorner")
+	corner.Parent = icon
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2
+	stroke.Parent = icon
+	local edge = Instance.new("Frame")
+	edge.Name = "Edge"
+	edge.BorderSizePixel = 0
+	edge.BackgroundColor3 = COLOR.Ink
+	edge.BackgroundTransparency = 0.25
+	local edgeCorner = Instance.new("UICorner")
+	edgeCorner.CornerRadius = UDim.new(0, 3)
+	edgeCorner.Parent = edge
+	edge.Parent = icon
+	local text = Ui.label(icon, "Initials")
+	text.AnchorPoint = Vector2.new(0.5, 0.5)
+	text.Position = UDim2.fromScale(0.5, 0.5)
+	text.Size = UDim2.fromScale(0.62, 0.5)
+	text.TextStrokeTransparency = 1
+	LoadoutBar.paintIcon(icon, id)
+	icon.Parent = parent
+	return icon
+end
+
+-- An item button in `parent` (place and size it yourself, at least ITEM_ICON + 10 tall for a full-size icon):
+-- the icon on its left, then the item's name and one or two lines.
+function LoadoutBar.item(parent: Instance, name: string): Item
+	local button = Ui.button(parent, name)
+	local icon = LoadoutBar.icon(button)
+	icon.AnchorPoint = Vector2.new(0, 0.5)
+	icon.Position = UDim2.fromScale(0, 0.5)
+	icon.Size = UDim2.fromScale(1, 1)
+	icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	local cap = Instance.new("UISizeConstraint")
+	cap.MaxSize = Vector2.new(ITEM_ICON, ITEM_ICON)
+	cap.Parent = icon
+	local textX = ITEM_ICON + Ui.GAP
+	local function line(lineName: string): TextLabel
+		local label = Ui.label(button, lineName)
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		return label
+	end
+	local title, sub, extra = line("ItemName"), line("Sub"), line("Extra")
+	extra.TextColor3 = COLOR.Coin
+	local shown: string? = nil
+
+	local function set(id: string, subText: string, extraText: string?, usable: boolean, rimmed: boolean)
+		if shown ~= id then
+			shown = id
+			LoadoutBar.paintIcon(icon, id)
+		end
+		local stats = statsOf(id)
+		title.Text = if stats then stats.displayName else id
+		sub.Text = subText
+		extra.Text = extraText or ""
+		extra.Visible = extraText ~= nil
+		local rows = if extraText then 3 else 2
+		for row, label in { title, sub, extra } do
+			label.Position = UDim2.new(0, textX, (row - 1) / rows, 0)
+			label.Size = UDim2.new(1, -textX, 1 / rows, -2)
+		end
+		Ui.paint(button, if usable or rimmed then nil else COLOR.Off)
+		for _, label in { title, sub, extra } do
+			label.TextTransparency = if usable or rimmed then 0 else 0.45
+		end
+		Ui.highlight(button, rimmed)
+	end
+
+	return { button = button, set = set }
+end
+
+-- The bar at the bottom of `panel` (a scaled menu); `onSlot(slot)` hears taps on a slot (WEAPON for the weapon).
+function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
+	local status = Ui.label(panel, "LoadoutStatus")
+	status.BackgroundTransparency = 0
+	local statusCorner = Instance.new("UICorner")
+	statusCorner.CornerRadius = UDim.new(0, 8)
+	statusCorner.Parent = status
+	local statusPadding = Instance.new("UIPadding")
+	statusPadding.PaddingTop = UDim.new(0, 3)
+	statusPadding.PaddingBottom = UDim.new(0, 3)
+	statusPadding.Parent = status
+
+	local frame = Instance.new("Frame")
+	frame.Name = "LoadoutBar"
+	frame.BackgroundColor3 = COLOR.WoodDark
+	frame.BorderSizePixel = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = frame
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = COLOR.Brass
+	stroke.Thickness = 2
+	stroke.Parent = frame
+	frame.Parent = panel
+
+	local header = Ui.label(frame, "Header", "YOUR LOADOUT")
+	header.TextXAlignment = Enum.TextXAlignment.Left
+	header.TextColor3 = COLOR.Brass
+	local keys = Ui.label(frame, "Keys", `keys 1-{Config.LOADOUT_SLOTS} place traps`)
+	keys.TextXAlignment = Enum.TextXAlignment.Right
+	keys.TextColor3 = COLOR.Brass
+
+	local function note(name: string, text: string): TextLabel
+		local label = Ui.label(frame, name, text)
+		label.TextColor3 = COLOR.Brass
+		local rule = Instance.new("Frame")
+		rule.Name = "Rule"
+		rule.BorderSizePixel = 0
+		rule.BackgroundColor3 = COLOR.BrassDark
+		rule.Size = UDim2.new(1, 0, 0, 1)
+		rule.Parent = label
+		return label
+	end
+	local weaponNote = note("WeaponNote", "weapon")
+	local starterNote = note("StarterNote", "")
+	local shopNote = note("ShopNote", "")
+
+	local buttons: { [number]: TextButton } = {}
+	local icons: { [number]: Frame } = {}
+	local names: { [number]: TextLabel } = {}
+	local pops: { [number]: UIScale } = {}
+	local popUntil: { [number]: number } = {}
+	local shownIds: { [number]: string | false } = {}
+	for slot = WEAPON, Config.LOADOUT_SLOTS do
+		local button = Ui.button(frame, if slot == WEAPON then "SlotW" else `Slot{slot}`)
+		button.Activated:Connect(function()
+			onSlot(slot)
+		end)
+		local number = Ui.label(button, "Number", if slot == WEAPON then "W" else tostring(slot))
+		number.BackgroundTransparency = 0
+		number.BackgroundColor3 = COLOR.Brass
+		number.TextColor3 = COLOR.Ink
+		number.TextStrokeTransparency = 1
+		number.Position = UDim2.fromOffset(-3, -2)
+		number.Size = UDim2.fromOffset(18, 16)
+		number.ZIndex = 2
+		local numberCorner = Instance.new("UICorner")
+		numberCorner.CornerRadius = UDim.new(0, 4)
+		numberCorner.Parent = number
+		local icon = LoadoutBar.icon(button)
+		icon.AnchorPoint = Vector2.new(0.5, 0)
+		local pop = Instance.new("UIScale")
+		pop.Parent = icon
+		local nameLabel = Ui.label(button, "ItemName")
+		nameLabel.AnchorPoint = Vector2.new(0, 1)
+		nameLabel.Position = UDim2.fromScale(0, 1)
+		nameLabel.Size = UDim2.new(1, 0, 0, NAME_HEIGHT)
+		buttons[slot], icons[slot], names[slot], pops[slot] = button, icon, nameLabel, pop
+		shownIds[slot] = false
+	end
+
+	local function layout(width: number, y: number): number
+		local slotHeight = Ui.tap(SLOT_HEIGHT)
+		status.Position = UDim2.fromOffset(Ui.PAD, y)
+		status.Size = UDim2.new(1, -2 * Ui.PAD, 0, STATUS_HEIGHT)
+		local touch = Ui.touchOnly()
+		local weaponWidth = if touch then 1 else WEAPON_WIDTH
+		local groupGap = if touch then TOUCH_GROUP_GAP else GROUP_GAP
+		local frameWidth = width - 2 * Ui.PAD
+		local inner = frameWidth - 2 * Ui.PAD
+		local each = (inner - Config.LOADOUT_SLOTS * Ui.GAP - 2 * groupGap) / (weaponWidth + Config.LOADOUT_SLOTS)
+		local slotY = Ui.PAD / 2 + HEADER_HEIGHT + 2
+		header.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD / 2)
+		header.Size = UDim2.new(0.5, -Ui.PAD, 0, HEADER_HEIGHT)
+		keys.Position = UDim2.new(0.5, 0, 0, Ui.PAD / 2)
+		keys.Size = UDim2.new(0.5, -Ui.PAD, 0, HEADER_HEIGHT)
+		keys.Visible = not touch
+		-- Icon above the name, as big as fits.
+		local iconSize = math.min(each - 12, slotHeight - NAME_HEIGHT - 14)
+		local x = Ui.PAD
+		local spans: { { number } } = {}
+		for slot = WEAPON, Config.LOADOUT_SLOTS do
+			local slotWidth = if slot == WEAPON then each * weaponWidth else each
+			local button = buttons[slot]
+			button.Position = UDim2.fromOffset(x, slotY)
+			button.Size = UDim2.fromOffset(slotWidth, slotHeight)
+			icons[slot].Position = UDim2.new(0.5, 0, 0, 1)
+			icons[slot].Size = UDim2.fromOffset(iconSize, iconSize)
+			local group = if slot == WEAPON then 1 elseif slot <= Config.STARTER_TRAPS then 2 else 3
+			local span = spans[group] or { x, x }
+			span[2] = x + slotWidth
+			spans[group] = span
+			x += slotWidth + Ui.GAP + (if slot == WEAPON or slot == Config.STARTER_TRAPS then groupGap else 0)
+		end
+		local noteY = slotY + slotHeight + 3
+		for group, label in { weaponNote, starterNote, shopNote } do
+			local span = spans[group]
+			label.Position = UDim2.fromOffset(span[1], noteY)
+			label.Size = UDim2.fromOffset(span[2] - span[1], NOTE_HEIGHT)
+		end
+		local frameHeight = noteY + NOTE_HEIGHT + Ui.PAD / 2
+		local frameY = y + STATUS_HEIGHT + Ui.GAP
+		frame.Position = UDim2.fromOffset(Ui.PAD, frameY)
+		frame.Size = UDim2.fromOffset(frameWidth, frameHeight)
+		return frameY + frameHeight - y
+	end
+
+	local function update(state: State)
+		status.Text = state.status
+		status.BackgroundColor3 = if state.warn then COLOR.Bad else COLOR.Brass
+		status.TextColor3 = if state.warn then COLOR.Cream else COLOR.Ink
+		status.TextStrokeTransparency = if state.warn then 0.35 else 1
+		starterNote.Text = state.starterNote
+		shopNote.Text = state.shopNote
+		local now = os.clock()
+		for slot, button in buttons do
+			local id = if slot == WEAPON then state.weapon else state.slots[slot]
+			if shownIds[slot] ~= (id or false) then
+				shownIds[slot] = id or false
+				LoadoutBar.paintIcon(icons[slot], id)
+			end
+			local stats = statsOf(id)
+			names[slot].Text = if stats then stats.displayName else "Empty"
+			local locked = state.locked ~= nil and state.locked[slot] == true
+			local color = if not stats or locked
+				then COLOR.Off
+				elseif slot > Config.STARTER_TRAPS then COLOR.Wood
+				else nil
+			Ui.paint(button, color, not locked)
+			names[slot].TextTransparency = if locked then 0.45 else 0
+			local wiggling = state.wiggle ~= nil and state.wiggle[slot] == true
+			button.Rotation = if wiggling then math.sin(now * WIGGLE_SPEED + slot) * WIGGLE_DEGREES else 0
+			Ui.highlight(button, wiggling or state.picked == slot)
+			local left = math.max(0, (popUntil[slot] or 0) - now) / POP_TIME
+			pops[slot].Scale = 1 + POP_SCALE * left
+		end
+	end
+
+	local function fly(from: GuiObject, id: string, slot: number)
+		local target = icons[slot]
+		if not target then
+			return
+		end
+		local scale = if panel.Size.X.Offset > 0 then panel.AbsoluteSize.X / panel.Size.X.Offset else 1
+		local origin = panel.AbsolutePosition
+		local function middle(object: GuiObject): Vector2
+			return (object.AbsolutePosition + object.AbsoluteSize / 2 - origin) / scale
+		end
+		local start, finish, size = middle(from), middle(target), target.AbsoluteSize / scale
+		local ghost = LoadoutBar.icon(panel, id)
+		ghost.Name = "FlyingIcon"
+		ghost.AnchorPoint = Vector2.new(0.5, 0.5)
+		ghost.Position = UDim2.fromOffset(start.X, start.Y)
+		ghost.Size = UDim2.fromOffset(ITEM_ICON, ITEM_ICON)
+		ghost.ZIndex = 10
+		local tween = TweenService:Create(
+			ghost,
+			TweenInfo.new(FLY_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ Position = UDim2.fromOffset(finish.X, finish.Y), Size = UDim2.fromOffset(size.X, size.Y) }
+		)
+		tween.Completed:Connect(function()
+			ghost:Destroy()
+			popUntil[slot] = os.clock() + POP_TIME
+		end)
+		tween:Play()
+	end
+
+	return { layout = layout, update = update, fly = fly }
+end
+
+return LoadoutBar

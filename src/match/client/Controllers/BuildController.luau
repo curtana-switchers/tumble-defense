@@ -2,7 +2,8 @@
 -- In the build phase, the build menu and placement (the coin counter is MatchHud's). Aiming always uses the
 -- crosshair at screen center. B opens the loadout menu (LoadoutMenu: weapon and starter traps, LoadoutRules.swapCost)
 -- and frees the cursor (CameraController.setMenuOpen) so it, the build menu and the card can be clicked; B again,
--- its Close button, picking a defense, leaving the build phase or another menu closing it (ShopMenu) closes it.
+-- its Close button, leaving the build phase or another menu closing it (ShopMenu) closes it. While it or the shop
+-- is open, number keys and slot buttons don't pick a defense: a toast (Ui.toast) says to close it first.
 -- The menu lists the loadout's trap slots (LoadoutRules.slotAttr). Pick a defense (button or number key) and a
 -- see-through preview snaps to the grid under the crosshair: green
 -- where it fits, yellow where its reach misses every enemy lane (still placeable), red with the reason where
@@ -12,7 +13,8 @@
 -- its zone and a card beside the menu (tier, HP, what the next tier changes and costs): U or the card's button
 -- upgrades it (RequestUpgradeDefense), X or the card's button sells it (RequestSellDefense). The camera stays
 -- still while the menu is open, so the card keeps its defense while the cursor moves to it. Sounds: a clunk when one of this player's defenses appears, coins on
--- selling, a buzz on clicking where it won't fit or upgrading what can't be. The server checks everything again (BuildRules.canPlace).
+-- selling, a buzz and a toast with the reason on clicking where it won't fit or upgrading what can't be. The server
+-- checks everything again (BuildRules.canPlace).
 -- On touch screens (TouchControls) a tap on the world aims instead of the crosshair until it's cleared: the
 -- preview moves to the tapped cell (Place, Turn and Cancel buttons), or a tapped defense gets its card (tapping
 -- off it goes back to the crosshair). A Loadout button stands in for B. The touch layout has fingertip-sized
@@ -176,6 +178,9 @@ function BuildController.start()
 		onClose = function()
 			setMenu(false)
 		end,
+		onDenied = function()
+			Sounds.play("PlaceDenied")
+		end,
 	})
 
 	-- The ray of the last tap on the world (touch screens), aimed along instead of the crosshair while set.
@@ -185,6 +190,16 @@ function BuildController.start()
 			tapRay = workspace.CurrentCamera:ScreenPointToRay(position.X, position.Y)
 		end
 	end)
+
+	-- Picking a defense waits until the loadout menu or the shop is closed; true (with a toast) while one is open.
+	local function menuBlocks(): boolean
+		local menu = if CameraController.isMenuOpen("Shop") then "shop" elseif menuOpen then "loadout" else nil
+		if menu then
+			Ui.toast(`Close the {menu} to place traps`)
+			Sounds.play("PlaceDenied")
+		end
+		return menu ~= nil
+	end
 
 	local function choose(id: Types.DefenseId?)
 		selected = if id == selected then nil else id
@@ -211,7 +226,7 @@ function BuildController.start()
 	for index = 1, Config.LOADOUT_SLOTS do
 		local button = Ui.button(panel, `Slot{index}`)
 		button.Activated:Connect(function()
-			if slots[index] then
+			if slots[index] and not menuBlocks() then
 				choose(slots[index])
 			end
 		end)
@@ -292,8 +307,8 @@ function BuildController.start()
 	local rotation = 0
 	local preview: Model? = nil
 	local previewId: Types.DefenseId? = nil
-	-- Where the preview sits and whether it fits, for the next click.
-	local target: { grid: number, x: number, z: number, fits: boolean }? = nil
+	-- Where the preview is, for the next click; `problem` says why it can't be placed there (nil when it fits).
+	local target: { grid: number, x: number, z: number, problem: string? }? = nil
 	local hovered: Model? = nil
 
 	-- Shows or hides the zone part, touching Parent only on a change (re-adding it every frame flickers).
@@ -325,7 +340,15 @@ function BuildController.start()
 		end
 		local tier = UpgradeRules.tier(defense:GetAttribute(ATTR.Tier))
 		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
-		if UpgradeRules.problem(defense:GetAttribute(ATTR.Defense) :: string, tier, coins) then
+		local id = defense:GetAttribute(ATTR.Defense) :: string
+		local problem = UpgradeRules.problem(id, tier, coins)
+		if problem then
+			local nextTier = UpgradeRules.nextTier(id, tier)
+			Ui.toast(
+				if problem == "TooPoor" and nextTier
+					then `Not enough coins · need {nextTier.cost}`
+					else "Already at max tier"
+			)
 			Sounds.play("PlaceDenied")
 		else
 			upgradeDefense:FireServer(defense)
@@ -338,10 +361,11 @@ function BuildController.start()
 		if not selected or not target then
 			return
 		end
-		if target.fits then
-			placeDefense:FireServer(selected, target.grid, target.x, target.z, rotation)
-		else
+		if target.problem then
+			Ui.toast(target.problem)
 			Sounds.play("PlaceDenied")
+		else
+			placeDefense:FireServer(selected, target.grid, target.x, target.z, rotation)
 		end
 	end
 	local function turn()
@@ -409,7 +433,9 @@ function BuildController.start()
 		end
 		local number = table.find(NUMBER_KEYS, input.KeyCode)
 		if number and slots[number] then
-			choose(slots[number])
+			if not menuBlocks() then
+				choose(slots[number])
+			end
 		elseif input.KeyCode == MENU_KEY then
 			setMenu(not menuOpen)
 		elseif input.KeyCode == CANCEL_KEY then
@@ -494,7 +520,8 @@ function BuildController.start()
 		end
 		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
 		local problem = BuildRules.canPlace(grids, occupied, stats, gridIndex, x, z, coins, root and root.Position)
-		target = { grid = gridIndex, x = x, z = z, fits = problem == nil }
+		local problemText = problem and string.format(PROBLEM_TEXT[problem], string.lower(stats.surface))
+		target = { grid = gridIndex, x = x, z = z, problem = problemText }
 		local center = BuildRules.footprintCFrame(grid, x, z, stats.size, 0).Position
 		local zone = DefenseRules.zone(grid, stats, x, z, rotation, groundY)
 		local reaches = BuildRules.reachesLane(routes, center, stats.reach)
@@ -512,8 +539,8 @@ function BuildController.start()
 		model.Parent = workspace
 		DefenseModel.placeZone(zonePart, zone, color)
 		showZone(true)
-		if problem then
-			return string.format(PROBLEM_TEXT[problem], string.lower(stats.surface))
+		if problemText then
+			return problemText
 		end
 		if Ui.touchOnly() then
 			return if reaches then "Tap a spot, then Place" else "Won't reach the path · place anyway"
@@ -583,7 +610,8 @@ function BuildController.start()
 		placeButton.Visible = building and selected ~= nil
 		turnButton.Visible = placeButton.Visible
 		cancelButton.Visible = placeButton.Visible
-		Ui.paint(placeButton, if target and target.fits then COLOR.Good else COLOR.Off, target ~= nil and target.fits)
+		local fits = target ~= nil and target.problem == nil
+		Ui.paint(placeButton, if fits then COLOR.Good else COLOR.Off, fits)
 		touchUpgrade.Visible = hovered ~= nil
 		touchSell.Visible = hovered ~= nil
 		loadoutButton.Visible = building and not selected and not hovered
