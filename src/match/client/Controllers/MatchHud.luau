@@ -2,9 +2,9 @@
 -- Match HUD for players in a match. Top middle: wave and phase, the build countdown or enemies left, and a Core
 -- HP bar that flashes on hits; beside it the coin counter with a "+N" pop on gains; below it the Ready button
 -- (with the ready count, key F) in the build phase. A banner announces each wave and each cleared wave.
--- Bottom right: Surrender (key P), which needs a second press within
+-- Bottom right (top left on touch screens): Surrender (key P), which needs a second press within
 -- CONFIRM_TIME to start a vote (RequestSurrender). While a vote runs, a panel in its place shows the tally and
--- time left with Yes/No buttons (keys Y and N). Each button shows its key, since the mouse is usually locked.
+-- time left with Yes/No buttons (keys Y and N). Each button shows its key with a keyboard, since the mouse is usually locked.
 -- Hidden once the match ends (EndScreen takes over). Reads the attributes MatchService sets (MatchRules.ATTR).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,18 +15,10 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(script.Parent.Parent.Sounds)
+local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local ATTR = MatchRules.ATTR
-local FONT = Enum.Font.FredokaOne
-local PANEL_COLOR = Color3.fromRGB(30, 30, 45)
-local BUILD_COLOR = Color3.fromRGB(120, 200, 255)
-local COMBAT_COLOR = Color3.fromRGB(255, 150, 70)
-local COIN_COLOR = Color3.fromRGB(255, 220, 90)
-local CORE_FULL_COLOR = Color3.fromRGB(110, 220, 120)
-local CORE_LOW_COLOR = Color3.fromRGB(240, 70, 70)
-local YES_COLOR = Color3.fromRGB(150, 70, 70)
-local NO_COLOR = Color3.fromRGB(70, 110, 160)
-local IDLE_COLOR = Color3.fromRGB(60, 60, 80)
+local COLOR = Ui.COLOR
 local FLASH_TIME = 0.3
 local POP_TIME = 1
 local BANNER_TIME = 2.5
@@ -37,46 +29,6 @@ local YES_KEY = Enum.KeyCode.Y
 local NO_KEY = Enum.KeyCode.N
 
 local MatchHud = {}
-
-local function makeLabel(parent: Instance, name: string, y: number, height: number): TextLabel
-	local label = Instance.new("TextLabel")
-	label.Name = name
-	label.BackgroundTransparency = 1
-	label.Position = UDim2.fromOffset(0, y)
-	label.Size = UDim2.new(1, 0, 0, height)
-	label.Font = FONT
-	label.TextScaled = true
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.5
-	label.Text = ""
-	label.Parent = parent
-	return label
-end
-
-local function makePanel(parent: Instance, name: string): Frame
-	local panel = Instance.new("Frame")
-	panel.Name = name
-	panel.BackgroundColor3 = PANEL_COLOR
-	panel.BackgroundTransparency = 0.3
-	panel.Parent = parent
-	Instance.new("UICorner").Parent = panel
-	return panel
-end
-
-local function makeButton(parent: Instance, name: string): TextButton
-	local button = Instance.new("TextButton")
-	button.Name = name
-	button.Font = FONT
-	button.TextScaled = true
-	button.TextColor3 = Color3.new(1, 1, 1)
-	button.Parent = parent
-	Instance.new("UICorner").Parent = button
-	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0, 5)
-	padding.PaddingBottom = UDim.new(0, 5)
-	padding.Parent = button
-	return button
-end
 
 local function number(instance: Instance, name: string): number
 	local value = instance:GetAttribute(name)
@@ -89,70 +41,73 @@ function MatchHud.start()
 	local setReady = Remotes.get("RequestSetReady")
 	local surrender = Remotes.get("RequestSurrender")
 
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "MatchHud"
-	gui.ResetOnSpawn = false
+	local gui = Ui.screen("MatchHud")
 	gui.Enabled = false
 
-	local panel = makePanel(gui, "Status")
+	local panel = Ui.panel(gui, "Status")
 	panel.AnchorPoint = Vector2.new(0.5, 0)
-	panel.Position = UDim2.new(0.5, 0, 0, 12)
+	panel.Position = UDim2.new(0.5, 0, 0, Ui.MARGIN)
 	panel.Size = UDim2.fromOffset(320, 108)
-	local phaseLabel = makeLabel(panel, "Phase", 6, 24)
-	local timerLabel = makeLabel(panel, "Timer", 32, 34)
+	Ui.scaled(panel)
+	local phaseLabel = Ui.line(panel, "Phase", 6, 24)
+	local timerLabel = Ui.line(panel, "Timer", 32, 34)
 
-	local coreBar = Instance.new("Frame")
-	coreBar.Name = "CoreBar"
-	coreBar.Position = UDim2.fromOffset(12, 72)
-	coreBar.Size = UDim2.new(1, -24, 0, 26)
-	coreBar.BackgroundColor3 = Color3.fromRGB(15, 15, 25)
-	coreBar.Parent = panel
-	Instance.new("UICorner").Parent = coreBar
-	local coreFill = Instance.new("Frame")
-	coreFill.Size = UDim2.fromScale(1, 1)
-	coreFill.Parent = coreBar
-	Instance.new("UICorner").Parent = coreFill
-	local coreLabel = makeLabel(coreBar, "Core", 2, 22)
-	coreLabel.ZIndex = 2
+	Ui.gem(panel, UDim.new(0, 24), UDim.new(0, 85), 26)
+	local coreBar, coreFill, coreLabel = Ui.bar(panel, "CoreBar")
+	coreBar.Position = UDim2.fromOffset(42, 72)
+	coreBar.Size = UDim2.new(1, -54, 0, 26)
 
 	-- Beside the status panel, clear of the player list in the top right.
-	local coinsPanel = makePanel(gui, "Coins")
-	coinsPanel.Position = UDim2.new(0.5, 168, 0, 12)
-	coinsPanel.Size = UDim2.fromOffset(150, 44)
-	local coinsLabel = makeLabel(coinsPanel, "Amount", 6, 32)
-	coinsLabel.TextColor3 = COIN_COLOR
-	local popLabel = makeLabel(coinsPanel, "Gain", 48, 24)
-	popLabel.TextColor3 = COIN_COLOR
+	local coinsPanel = Ui.panel(panel, "Coins")
+	coinsPanel.Position = UDim2.new(1, 8, 0, 0)
+	coinsPanel.Size = UDim2.fromOffset(140, 44)
+	Ui.coin(coinsPanel, UDim.new(0, 24), UDim.new(0.5, 0), 26)
+	local coinsLabel = Ui.label(coinsPanel, "Amount")
+	coinsLabel.Position = UDim2.fromOffset(42, 6)
+	coinsLabel.Size = UDim2.new(1, -50, 0, 32)
+	coinsLabel.TextColor3 = COLOR.Coin
+	local popLabel = Ui.line(coinsPanel, "Gain", 48, 24)
+	popLabel.TextColor3 = COLOR.Coin
 
-	local readyButton = makeButton(panel, "Ready")
+	local readyButton = Ui.button(panel, "Ready")
 	readyButton.AnchorPoint = Vector2.new(0.5, 0)
 	readyButton.Position = UDim2.new(0.5, 0, 1, 8)
 	readyButton.Size = UDim2.fromOffset(180, 40)
 
-	local banner = makeLabel(gui, "Banner", 0, 70)
-	banner.AnchorPoint = Vector2.new(0, 0.5)
-	banner.Position = UDim2.fromScale(0, 0.3)
-	local bannerSub = makeLabel(banner, "Sub", 72, 32)
+	local banner = Ui.label(gui, "Banner")
+	banner.AnchorPoint = Vector2.new(0.5, 0.5)
+	banner.Position = UDim2.fromScale(0.5, 0.3)
+	banner.Size = UDim2.new(1, 0, 0, 70)
+	Ui.scaled(banner)
+	local bannerSub = Ui.label(banner, "Sub")
+	bannerSub.Position = UDim2.fromOffset(0, 72)
+	bannerSub.Size = UDim2.new(1, 0, 0, 32)
 
-	local surrenderButton = makeButton(gui, "Surrender")
-	surrenderButton.AnchorPoint = Vector2.new(1, 1)
-	surrenderButton.Position = UDim2.new(1, -16, 1, -16)
+	local surrenderButton = Ui.button(gui, "Surrender")
 	surrenderButton.Size = UDim2.fromOffset(170, 36)
+	Ui.scaled(surrenderButton)
 
-	local votePanel = makePanel(gui, "SurrenderVote")
-	votePanel.AnchorPoint = Vector2.new(1, 1)
-	votePanel.Position = UDim2.new(1, -16, 1, -16)
+	local votePanel = Ui.panel(gui, "SurrenderVote")
 	votePanel.Size = UDim2.fromOffset(240, 124)
-	makeLabel(votePanel, "Title", 6, 30).Text = "SURRENDER?"
-	local voteLabel = makeLabel(votePanel, "Tally", 38, 24)
-	local yesButton = makeButton(votePanel, "Yes")
+	Ui.scaled(votePanel)
+	Ui.line(votePanel, "Title", 6, 30, "SURRENDER?")
+	local voteLabel = Ui.line(votePanel, "Tally", 38, 24)
+	local yesButton = Ui.button(votePanel, "Yes")
 	yesButton.Position = UDim2.fromOffset(10, 72)
 	yesButton.Size = UDim2.new(0.5, -15, 0, 40)
-	yesButton.Text = "[Y] YES"
-	local noButton = makeButton(votePanel, "No")
+	local noButton = Ui.button(votePanel, "No")
 	noButton.Position = UDim2.new(0.5, 5, 0, 72)
 	noButton.Size = UDim2.new(0.5, -15, 0, 40)
-	noButton.Text = "[N] NO"
+
+	-- Bottom right; top left on touch screens, whose bottom corners are for touch controls.
+	Ui.onLayout(function(touch)
+		for _, corner in { surrenderButton, votePanel } :: { GuiObject } do
+			corner.AnchorPoint = if touch then Vector2.zero else Vector2.one
+			corner.Position = if touch
+				then UDim2.fromOffset(Ui.MARGIN, Ui.MARGIN)
+				else UDim2.new(1, -Ui.MARGIN, 1, -Ui.MARGIN)
+		end
+	end)
 
 	local confirmUntil = 0
 	local function toggleReady()
@@ -226,19 +181,19 @@ function MatchHud.start()
 		if phase == "Build" and wasBuyIn then
 			local by = state:GetAttribute(ATTR.BuyInBy)
 			banner.Text = "SECOND CHANCE"
-			banner.TextColor3 = BUILD_COLOR
+			banner.TextColor3 = COLOR.Build
 			bannerSub.Text = if typeof(by) == "string"
 				then `{by} saved the team · Rebuild for wave {wave}`
 				else `Rebuild for wave {wave}`
 			Sounds.play("WaveCleared")
 		elseif phase == "Combat" then
 			banner.Text = `WAVE {wave}`
-			banner.TextColor3 = COMBAT_COLOR
+			banner.TextColor3 = COLOR.Combat
 			bannerSub.Text = if wave >= waveCount then "Final wave!" else ""
 			Sounds.play("WaveStart")
 		elseif phase == "Build" and wave > 1 then
 			banner.Text = `WAVE {wave - 1} CLEARED`
-			banner.TextColor3 = BUILD_COLOR
+			banner.TextColor3 = COLOR.Build
 			bannerSub.Text = "Build phase"
 			Sounds.play("WaveCleared")
 		else
@@ -260,7 +215,7 @@ function MatchHud.start()
 		local isBuild = phase == "Build"
 
 		phaseLabel.Text = `WAVE {wave}/{waveCount} · {if isBuild then "BUILD" else "COMBAT"}`
-		phaseLabel.TextColor3 = if isBuild then BUILD_COLOR else COMBAT_COLOR
+		phaseLabel.TextColor3 = if isBuild then COLOR.Build else COLOR.Combat
 		if isBuild then
 			timerLabel.Text = if endsAt > 0
 				then MatchRules.formatTime(MatchRules.secondsLeft(endsAt, time))
@@ -275,28 +230,29 @@ function MatchHud.start()
 		local flash = 1 - math.clamp((clock - flashAt) / FLASH_TIME, 0, 1)
 		coreFill.Size = UDim2.fromScale(share, 1)
 		coreFill.Visible = share > 0
-		coreFill.BackgroundColor3 = CORE_LOW_COLOR:Lerp(CORE_FULL_COLOR, share):Lerp(Color3.new(1, 1, 1), flash)
+		coreFill.BackgroundColor3 = COLOR.Low:Lerp(COLOR.Health, share):Lerp(Color3.new(1, 1, 1), flash)
 		coreLabel.Text = `CORE {math.ceil(hp)}/{maxHp}`
 
-		coinsLabel.Text = `Coins {number(player, BuildRules.ATTR.Coins)}`
+		coinsLabel.Text = tostring(number(player, BuildRules.ATTR.Coins))
 		local pop = math.clamp((clock - popAt) / POP_TIME, 0, 1)
 		popLabel.Visible = pop < 1
 		popLabel.Text = `+{gained}`
 		popLabel.TextTransparency = pop
-		popLabel.TextStrokeTransparency = 0.5 + pop / 2
+		popLabel.TextStrokeTransparency = 0.35 + 0.65 * pop
 
 		local ready = player:GetAttribute(ATTR.Ready) == true
 		readyButton.Visible = isBuild
 		local readyWord = if ready then "UNREADY" else "READY"
-		readyButton.Text = `[F] {readyWord} {number(state, ATTR.ReadyCount)}/{number(state, ATTR.PlayerCount)}`
-		readyButton.BackgroundColor3 = if ready then Color3.fromRGB(150, 70, 70) else Color3.fromRGB(70, 160, 90)
+		readyButton.Text =
+			`{Ui.key(READY_KEY.Name)}{readyWord} {number(state, ATTR.ReadyCount)}/{number(state, ATTR.PlayerCount)}`
+		Ui.paint(readyButton, if ready then COLOR.Bad else COLOR.Good)
 
 		local fade = math.clamp((clock - bannerAt) / BANNER_TIME, 0, 1) ^ 3
 		banner.Visible = fade < 1
 		banner.TextTransparency = fade
-		banner.TextStrokeTransparency = 0.5 + fade / 2
+		banner.TextStrokeTransparency = 0.35 + 0.65 * fade
 		bannerSub.TextTransparency = fade
-		bannerSub.TextStrokeTransparency = 0.5 + fade / 2
+		bannerSub.TextStrokeTransparency = 0.35 + 0.65 * fade
 
 		local voteEndsAt = number(state, ATTR.SurrenderEndsAt)
 		local voting = voteEndsAt > 0
@@ -307,19 +263,21 @@ function MatchHud.start()
 			voteLabel.Text = `Yes {number(state, ATTR.SurrenderYes)}/{MatchRules.surrenderNeeded(
 				number(state, ATTR.PlayerCount)
 			)} · No {number(state, ATTR.SurrenderNo)} · {MatchRules.secondsLeft(voteEndsAt, time)}s`
-			yesButton.BackgroundColor3 = if vote == true then YES_COLOR else IDLE_COLOR
-			noButton.BackgroundColor3 = if vote == false then NO_COLOR else IDLE_COLOR
+			yesButton.Text = `{Ui.key(YES_KEY.Name)}YES`
+			noButton.Text = `{Ui.key(NO_KEY.Name)}NO`
+			Ui.paint(yesButton, if vote == true then COLOR.Bad else nil)
+			Ui.paint(noButton, if vote == false then COLOR.Blue else nil)
 			confirmUntil = 0
 		else
 			local wait = MatchRules.secondsLeft(number(state, ATTR.SurrenderReadyAt), time)
 			local confirming = clock < confirmUntil
+			local key = Ui.key(SURRENDER_KEY.Name)
 			surrenderButton.Text = if wait > 0
-				then `[P] Surrender {MatchRules.formatTime(wait)}`
-				elseif confirming then "[P] again to confirm"
-				else "[P] Surrender"
-			surrenderButton.BackgroundColor3 = if confirming then YES_COLOR else IDLE_COLOR
+				then `{key}Surrender {MatchRules.formatTime(wait)}`
+				elseif confirming then `{key}Again to confirm`
+				else `{key}Surrender`
+			Ui.paint(surrenderButton, if confirming then COLOR.Bad else nil, wait == 0)
 			surrenderButton.AutoButtonColor = wait == 0
-			surrenderButton.TextTransparency = if wait > 0 then 0.5 else 0
 		end
 	end)
 end

@@ -22,10 +22,11 @@ local Sounds = require(script.Parent.Parent.Sounds)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Ui = require(ReplicatedStorage.Shared.Ui)
 local WeaponAnimator = require(script.Parent.WeaponAnimator)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
-local FONT = Enum.Font.FredokaOne
+local COLOR = Ui.COLOR
 local FLASH_TIME = 0.12
 local BLAST_TIME = 0.35
 local SPECIAL_KEY = Enum.KeyCode.E
@@ -36,19 +37,6 @@ local WeaponController = {}
 
 local effects = Instance.new("Folder")
 effects.Name = "WeaponEffects"
-
-local function makeLabel(parent: Instance, text: string): TextLabel
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.Font = FONT
-	label.TextScaled = true
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.5
-	label.Text = text
-	label.Parent = parent
-	return label
-end
 
 local function makeEffect(size: Vector3, cframe: CFrame, color: Color3, shape: Enum.PartType): Part
 	local part = Instance.new("Part")
@@ -207,60 +195,56 @@ function WeaponController.start()
 	pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.Backpack, false)
 	effects.Parent = workspace
 
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "WeaponHud"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
-
+	-- The crosshair sits at the true middle of the screen, where the aim ray goes, so not in the safe area.
+	local crosshairGui = Instance.new("ScreenGui")
+	crosshairGui.Name = "Crosshair"
+	crosshairGui.ResetOnSpawn = false
+	crosshairGui.ScreenInsets = Enum.ScreenInsets.None
 	local crosshair = Instance.new("Frame")
 	crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
 	crosshair.Position = UDim2.fromScale(0.5, 0.5)
 	crosshair.Size = UDim2.fromOffset(8, 8)
-	crosshair.BackgroundColor3 = Color3.new(1, 1, 1)
+	crosshair.BackgroundColor3 = COLOR.Cream
 	crosshair.Visible = false
-	crosshair.Parent = gui
+	crosshair.Parent = crosshairGui
 	local crosshairCorner = Instance.new("UICorner")
 	crosshairCorner.CornerRadius = UDim.new(1, 0)
 	crosshairCorner.Parent = crosshair
 	local crosshairStroke = Instance.new("UIStroke")
+	crosshairStroke.Color = COLOR.Ink
 	crosshairStroke.Thickness = 1.5
 	crosshairStroke.Parent = crosshair
+	crosshairGui.Parent = player:WaitForChild("PlayerGui")
 
-	local bar = Instance.new("Frame")
+	-- Bottom middle, between the corners touch controls use: HP bar, special bar above it, cursor hint on top.
+	local gui = Ui.screen("WeaponHud")
+	local bars = Instance.new("Frame")
+	bars.Name = "Bars"
+	bars.AnchorPoint = Vector2.new(0.5, 1)
+	bars.Position = UDim2.new(0.5, 0, 1, -Ui.MARGIN)
+	bars.Size = UDim2.fromOffset(280, 86)
+	bars.BackgroundTransparency = 1
+	bars.Parent = gui
+	Ui.scaled(bars)
+	local bar, fill, barLabel = Ui.bar(bars, "Health")
 	bar.AnchorPoint = Vector2.new(0.5, 1)
-	bar.Position = UDim2.new(0.5, 0, 1, -24)
+	bar.Position = UDim2.fromScale(0.5, 1)
 	bar.Size = UDim2.fromOffset(280, 30)
-	bar.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
-	bar.BackgroundTransparency = 0.3
-	bar.Parent = gui
-	Instance.new("UICorner").Parent = bar
-	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(1, 1)
-	fill.BackgroundColor3 = Color3.fromRGB(110, 220, 120)
-	fill.Parent = bar
-	Instance.new("UICorner").Parent = fill
-	local barLabel = makeLabel(bar, "")
-	barLabel.ZIndex = 2
+	fill.BackgroundColor3 = COLOR.Health
 
-	local specialBar = bar:Clone()
-	specialBar.Position = UDim2.new(0.5, 0, 1, -60)
+	local specialBar, specialFill, specialLabel = Ui.bar(bars, "Special")
+	specialBar.AnchorPoint = Vector2.new(0.5, 1)
+	specialBar.Position = UDim2.new(0.5, 0, 1, -36)
 	specialBar.Size = UDim2.fromOffset(220, 24)
-	specialBar.Parent = gui
-	local specialFill = specialBar:FindFirstChildOfClass("Frame") :: Frame
-	local specialLabel = specialBar:FindFirstChildOfClass("TextLabel") :: TextLabel
 
 	-- Above the special bar: how to free or relock the cursor.
-	local cursorHint = Instance.new("TextLabel")
+	local cursorHint = Ui.label(bars, "CursorHint")
 	cursorHint.AnchorPoint = Vector2.new(0.5, 1)
-	cursorHint.Position = UDim2.new(0.5, 0, 1, -90)
+	cursorHint.Position = UDim2.new(0.5, 0, 1, -66)
 	cursorHint.Size = UDim2.fromOffset(220, 20)
-	cursorHint.BackgroundTransparency = 1
-	cursorHint.Font = FONT
+	cursorHint.TextScaled = false
 	cursorHint.TextSize = 16
-	cursorHint.TextColor3 = Color3.new(1, 1, 1)
 	cursorHint.TextTransparency = 0.2
-	cursorHint.TextStrokeTransparency = 0.5
-	cursorHint.Parent = gui
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -391,6 +375,7 @@ function WeaponController.start()
 	RunService.RenderStepped:Connect(function()
 		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
 		gui.Enabled = phase ~= "Ended" and phase ~= "BuyIn"
+		crosshairGui.Enabled = gui.Enabled
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -400,7 +385,7 @@ function WeaponController.start()
 		-- Attacks and placing both aim at screen center, so show it whenever alive.
 		crosshair.Visible = CameraController.isMouseLocked() or alive
 		local hint = CameraController.cursorHint()
-		cursorHint.Visible = hint ~= nil
+		cursorHint.Visible = hint ~= nil and not Ui.touchOnly()
 		cursorHint.Text = hint or ""
 
 		if humanoid and alive then
@@ -417,10 +402,10 @@ function WeaponController.start()
 		if stats then
 			local wait = specialWait(stats.special)
 			specialFill.Size = UDim2.fromScale(1 - math.clamp(wait / stats.special.cooldown, 0, 1), 1)
-			specialFill.BackgroundColor3 = if wait > 0 then Color3.fromRGB(120, 120, 140) else stats.color
+			specialFill.BackgroundColor3 = if wait > 0 then COLOR.BrassDark else stats.color
 			specialLabel.Text = if wait > 0
 				then `{stats.special.displayName} {math.ceil(wait)}`
-				else `[{SPECIAL_KEY.Name}] {stats.special.displayName}`
+				else `{Ui.key(SPECIAL_KEY.Name)}{stats.special.displayName}`
 			local wantsSpecial = specialPressed and alive and wait <= 0 and os.clock() >= specialPendingUntil
 			if wantsSpecial and character and root and root:IsA("BasePart") then
 				specialPendingUntil = os.clock() + SPECIAL_PENDING

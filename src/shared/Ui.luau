@@ -1,0 +1,385 @@
+--!strict
+-- Client only, used by both places: the one UI look (Tinker's Keep: dark wood framed in brass, cream text) and
+-- its responsive layout. Every screen is made with `screen` (inside the safe area) and every top-level panel is
+-- `scaled`: one UIScale for all, from the safe area's size against REFERENCE, so the same pixel layout fits a
+-- phone and a 1080p screen. Inside a panel, keep laying things out in pixels.
+-- Key hints ([F], [B] ...) only show with a keyboard (`key`, `hint`); `onLayout` runs a function now and
+-- whenever that changes, so touch-only screens can keep their bottom corners free for touch controls.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Ui = {}
+
+Ui.FONT = Enum.Font.FredokaOne
+Ui.COLOR = table.freeze({
+	Wood = Color3.fromRGB(74, 47, 30),
+	WoodLight = Color3.fromRGB(112, 74, 47),
+	WoodDark = Color3.fromRGB(36, 23, 14),
+	-- Buttons that can't be used right now (too poor, sold, taken).
+	Off = Color3.fromRGB(56, 39, 27),
+	Brass = Color3.fromRGB(206, 156, 66),
+	BrassDark = Color3.fromRGB(128, 90, 36),
+	Cream = Color3.fromRGB(248, 235, 206),
+	-- Text on brass, and every text outline.
+	Ink = Color3.fromRGB(40, 25, 13),
+	Coin = Color3.fromRGB(255, 214, 80),
+	Build = Color3.fromRGB(130, 205, 255),
+	Combat = Color3.fromRGB(255, 150, 70),
+	Good = Color3.fromRGB(86, 148, 58),
+	Bad = Color3.fromRGB(168, 64, 50),
+	Blue = Color3.fromRGB(64, 108, 150),
+	Sell = Color3.fromRGB(176, 120, 44),
+	Robux = Color3.fromRGB(52, 140, 84),
+	Warn = Color3.fromRGB(255, 140, 110),
+	Health = Color3.fromRGB(125, 210, 95),
+	Low = Color3.fromRGB(235, 70, 60),
+	Core = Color3.fromRGB(90, 225, 245),
+})
+-- Gap between a top-level panel and the safe area's edge, in screen pixels.
+Ui.MARGIN = 12
+-- Inner padding of panels and gap between buttons, in panel pixels.
+Ui.PAD = 8
+Ui.GAP = 6
+
+local COLOR = Ui.COLOR
+local RADIUS = UDim.new(0, 12)
+local BUTTON_RADIUS = UDim.new(0, 8)
+local BORDER = 3
+local BUTTON_BORDER = 2
+local TEXT_OUTLINE = 0.35
+-- How faded the text of a button that can't be used is.
+local OFF_TEXT = 0.45
+-- The safe-area size the panels were laid out for, and how far they may shrink or grow from it.
+local REFERENCE = Vector2.new(1280, 720)
+local MIN_SCALE = 0.55
+local MAX_SCALE = 1.25
+
+type LayoutListener = (touch: boolean) -> ()
+
+local scales: { [UIScale]: true } = {}
+local layoutListeners: { LayoutListener } = {}
+local scale = 1
+local probe: ScreenGui? = nil
+local measured = Vector2.zero
+local touchOnly = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+
+local function rescale()
+	local size = if probe then probe.AbsoluteSize else Vector2.zero
+	if size == measured or size.X <= 0 or size.Y <= 0 then
+		return
+	end
+	measured = size
+	local fit = math.min(size.X / REFERENCE.X, size.Y / REFERENCE.Y)
+	scale = math.clamp(math.round(fit * 100) / 100, MIN_SCALE, MAX_SCALE)
+	for uiScale in scales do
+		uiScale.Scale = scale
+	end
+end
+
+-- An empty screen in the safe area, measured every frame to set the scale (its AbsoluteSize signal doesn't fire
+-- reliably, and it reads 800x600 until the first layout); made with the first scaled panel.
+local function watchSize()
+	if probe then
+		return
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "UiProbe"
+	gui.ResetOnSpawn = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	probe = gui
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	RunService.RenderStepped:Connect(rescale)
+end
+
+local function relayout()
+	local now = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	if now == touchOnly then
+		return
+	end
+	touchOnly = now
+	for _, listener in layoutListeners do
+		task.spawn(listener, touchOnly)
+	end
+end
+UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(relayout)
+UserInputService:GetPropertyChangedSignal("KeyboardEnabled"):Connect(relayout)
+
+local function addCorner(parent: Instance, radius: UDim)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = radius
+	corner.Parent = parent
+end
+
+local function addStroke(parent: Instance, color: Color3, thickness: number): UIStroke
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = color
+	stroke.Thickness = thickness
+	stroke.Parent = parent
+	return stroke
+end
+
+-- Lit from above: the bottom of the background a little darker.
+local function addShade(parent: Instance, bottom: number)
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation = 90
+	gradient.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(bottom, bottom, bottom))
+	gradient.Parent = parent
+end
+
+-- True on touch screens without a keyboard: no key hints, bottom corners kept for touch controls.
+function Ui.touchOnly(): boolean
+	return touchOnly
+end
+
+-- Calls `listener` now and whenever `touchOnly` changes.
+function Ui.onLayout(listener: LayoutListener)
+	table.insert(layoutListeners, listener)
+	listener(touchOnly)
+end
+
+-- "[F] " for key `name`, or "" without a keyboard.
+function Ui.key(name: string): string
+	return if touchOnly then "" else `[{name}] `
+end
+
+-- `text` made of parts split by " · "; without a keyboard, the parts that start with a [key] are left out.
+function Ui.hint(text: string): string
+	if not touchOnly then
+		return text
+	end
+	local kept = {}
+	for _, part in string.split(text, " · ") do
+		if string.sub(part, 1, 1) ~= "[" then
+			table.insert(kept, part)
+		end
+	end
+	return table.concat(kept, " · ")
+end
+
+-- A screen inside the safe area (clear of the top bar and notches).
+function Ui.screen(name: string, displayOrder: number?): ScreenGui
+	local gui = Instance.new("ScreenGui")
+	gui.Name = name
+	gui.ResetOnSpawn = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = displayOrder or 0
+	return gui
+end
+
+-- Makes `object` (a top-level panel) grow and shrink with the screen, around its AnchorPoint.
+function Ui.scaled(object: GuiObject): UIScale
+	local uiScale = Instance.new("UIScale")
+	scales[uiScale] = true
+	uiScale.Destroying:Connect(function()
+		scales[uiScale] = nil
+	end)
+	watchSize()
+	uiScale.Scale = scale
+	uiScale.Parent = object
+	return uiScale
+end
+
+-- A dark wood panel framed in brass.
+function Ui.panel(parent: Instance, name: string): Frame
+	local panel = Instance.new("Frame")
+	panel.Name = name
+	panel.BackgroundColor3 = COLOR.Wood
+	panel.BackgroundTransparency = 0.05
+	panel.BorderSizePixel = 0
+	addCorner(panel, RADIUS)
+	addStroke(panel, COLOR.Brass, BORDER)
+	addShade(panel, 0.8)
+	panel.Parent = parent
+	return panel
+end
+
+-- A big menu: a panel with brass rivets in its corners and `title` on a brass plaque across its top edge
+-- (sticking out 17 pixels above it).
+function Ui.menu(parent: Instance, name: string, title: string): Frame
+	local panel = Ui.panel(parent, name)
+	for _, corner in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
+		local rivet = Instance.new("Frame")
+		rivet.Name = "Rivet"
+		rivet.AnchorPoint = corner
+		rivet.Position = UDim2.new(corner.X, if corner.X == 0 then 6 else -6, corner.Y, if corner.Y == 0 then 6 else -6)
+		rivet.Size = UDim2.fromOffset(7, 7)
+		rivet.BackgroundColor3 = COLOR.Brass
+		rivet.ZIndex = 0
+		rivet.Parent = panel
+		addCorner(rivet, UDim.new(1, 0))
+	end
+	local plaque = Instance.new("TextLabel")
+	plaque.Name = "Title"
+	plaque.AnchorPoint = Vector2.new(0.5, 0.5)
+	plaque.Position = UDim2.fromScale(0.5, 0)
+	plaque.Size = UDim2.fromOffset(170, 34)
+	plaque.BackgroundColor3 = COLOR.Brass
+	plaque.Font = Ui.FONT
+	plaque.TextScaled = true
+	plaque.TextColor3 = COLOR.Ink
+	plaque.Text = title
+	plaque.ZIndex = 3
+	plaque.Parent = panel
+	addCorner(plaque, BUTTON_RADIUS)
+	addStroke(plaque, COLOR.BrassDark, BUTTON_BORDER)
+	addShade(plaque, 0.75)
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0, 4)
+	padding.PaddingBottom = UDim.new(0, 4)
+	padding.Parent = plaque
+	return panel
+end
+
+-- Cream text with a dark outline, scaled to fit its box. Place and size it yourself.
+function Ui.label(parent: Instance, name: string, text: string?): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.BackgroundTransparency = 1
+	label.Font = Ui.FONT
+	label.TextScaled = true
+	label.TextColor3 = COLOR.Cream
+	label.TextStrokeColor3 = COLOR.Ink
+	label.TextStrokeTransparency = TEXT_OUTLINE
+	label.Text = text or ""
+	label.Parent = parent
+	return label
+end
+
+-- A label across `parent` (inset by PAD each side), `y` pixels down and `height` tall.
+function Ui.line(parent: Instance, name: string, y: number, height: number, text: string?): TextLabel
+	local label = Ui.label(parent, name, text)
+	label.Position = UDim2.fromOffset(Ui.PAD, y)
+	label.Size = UDim2.new(1, -2 * Ui.PAD, 0, height)
+	return label
+end
+
+-- A chunky wood button with a brass rim. Place and size it yourself; colour it with `paint`.
+function Ui.button(parent: Instance, name: string, text: string?): TextButton
+	local button = Instance.new("TextButton")
+	button.Name = name
+	button.BackgroundColor3 = COLOR.WoodLight
+	button.BorderSizePixel = 0
+	button.Font = Ui.FONT
+	button.TextScaled = true
+	button.TextColor3 = COLOR.Cream
+	button.TextStrokeColor3 = COLOR.Ink
+	button.TextStrokeTransparency = TEXT_OUTLINE
+	button.Text = text or ""
+	addCorner(button, BUTTON_RADIUS)
+	addStroke(button, COLOR.BrassDark, BUTTON_BORDER)
+	addShade(button, 0.78)
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 6)
+	padding.PaddingRight = UDim.new(0, 6)
+	padding.PaddingTop = UDim.new(0, 5)
+	padding.PaddingBottom = UDim.new(0, 5)
+	padding.Parent = button
+	button.Parent = parent
+	return button
+end
+
+-- A button in a row of `count` across `parent` (`width` pixels wide), at `column` (1-based).
+function Ui.rowButton(
+	parent: Instance,
+	name: string,
+	width: number,
+	column: number,
+	count: number,
+	y: number,
+	height: number
+): TextButton
+	local each = (width - 2 * Ui.PAD - (count - 1) * Ui.GAP) / count
+	local button = Ui.button(parent, name)
+	button.Position = UDim2.fromOffset(Ui.PAD + (column - 1) * (each + Ui.GAP), y)
+	button.Size = UDim2.fromOffset(each, height)
+	return button
+end
+
+-- Colours `button` (default WoodLight); a button that can't be used gets faded text.
+function Ui.paint(button: GuiButton, color: Color3?, usable: boolean?)
+	button.BackgroundColor3 = color or COLOR.WoodLight
+	local faded = if usable == false then OFF_TEXT else 0
+	if button:IsA("TextButton") then
+		button.TextTransparency = faded
+		button.TextStrokeTransparency = TEXT_OUTLINE + (1 - TEXT_OUTLINE) * faded
+	end
+end
+
+-- Rims `button` in bright cream (picked) or back in brass.
+function Ui.highlight(button: GuiObject, on: boolean)
+	local stroke = button:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Color = if on then COLOR.Cream else COLOR.BrassDark
+		stroke.Thickness = if on then BORDER else BUTTON_BORDER
+	end
+end
+
+-- A meter: a dark trough rimmed in brass, its fill (size it by X scale) and a label over both.
+function Ui.bar(parent: Instance, name: string): (Frame, Frame, TextLabel)
+	local trough = Instance.new("Frame")
+	trough.Name = name
+	trough.BackgroundColor3 = COLOR.WoodDark
+	trough.BorderSizePixel = 0
+	addCorner(trough, BUTTON_RADIUS)
+	addStroke(trough, COLOR.Brass, BUTTON_BORDER)
+	trough.Parent = parent
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BorderSizePixel = 0
+	fill.BackgroundColor3 = COLOR.Health
+	addCorner(fill, BUTTON_RADIUS)
+	addShade(fill, 0.7)
+	fill.Parent = trough
+	local label = Ui.label(trough, "Label")
+	label.Size = UDim2.fromScale(1, 1)
+	label.ZIndex = 2
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0, 3)
+	padding.PaddingBottom = UDim.new(0, 3)
+	padding.Parent = label
+	return trough, fill, label
+end
+
+-- A gold coin `size` pixels across, its middle at (`x`, `y`) of `parent`.
+function Ui.coin(parent: Instance, x: UDim, y: UDim, size: number): Frame
+	local coin = Instance.new("Frame")
+	coin.Name = "CoinIcon"
+	coin.AnchorPoint = Vector2.new(0.5, 0.5)
+	coin.Position = UDim2.new(x, y)
+	coin.Size = UDim2.fromOffset(size, size)
+	coin.BackgroundColor3 = COLOR.Coin
+	addCorner(coin, UDim.new(1, 0))
+	addStroke(coin, COLOR.BrassDark, 2)
+	local inner = Instance.new("Frame")
+	inner.AnchorPoint = Vector2.new(0.5, 0.5)
+	inner.Position = UDim2.fromScale(0.5, 0.5)
+	inner.Size = UDim2.fromScale(0.55, 0.55)
+	inner.BackgroundTransparency = 1
+	addCorner(inner, UDim.new(1, 0))
+	addStroke(inner, COLOR.BrassDark, 1.5)
+	inner.Parent = coin
+	coin.Parent = parent
+	return coin
+end
+
+-- A cyan crystal (the Core) `size` pixels across, its middle at (`x`, `y`) of `parent`.
+function Ui.gem(parent: Instance, x: UDim, y: UDim, size: number): Frame
+	local gem = Instance.new("Frame")
+	gem.Name = "CoreIcon"
+	gem.AnchorPoint = Vector2.new(0.5, 0.5)
+	gem.Position = UDim2.new(x, y)
+	gem.Size = UDim2.fromOffset(size * 0.72, size * 0.72)
+	gem.Rotation = 45
+	gem.BackgroundColor3 = COLOR.Core
+	addCorner(gem, UDim.new(0, 2))
+	addStroke(gem, COLOR.Ink, 2)
+	addShade(gem, 0.6)
+	gem.Parent = parent
+	return gem
+end
+
+return Ui

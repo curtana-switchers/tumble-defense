@@ -10,82 +10,44 @@ local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local ATTR = MatchRules.ATTR
-local FONT = Enum.Font.FredokaOne
-local WON_COLOR = Color3.fromRGB(110, 220, 120)
-local LOST_COLOR = Color3.fromRGB(240, 90, 90)
-local BUY_COLOR = Color3.fromRGB(70, 160, 90)
-local DECLINE_COLOR = Color3.fromRGB(150, 70, 70)
-local IDLE_COLOR = Color3.fromRGB(60, 60, 80)
+local COLOR = Ui.COLOR
 local BUY_KEY = Enum.KeyCode.Y
 local DECLINE_KEY = Enum.KeyCode.N
+local WIDTH = 420
 local RESULT_HEIGHT = 200
 local OFFER_HEIGHT = 270
 
 local EndScreen = {}
-
-local function makeLabel(parent: Instance, name: string, y: number, height: number): TextLabel
-	local label = Instance.new("TextLabel")
-	label.Name = name
-	label.BackgroundTransparency = 1
-	label.Position = UDim2.fromOffset(0, y)
-	label.Size = UDim2.new(1, 0, 0, height)
-	label.Font = FONT
-	label.TextScaled = true
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.5
-	label.Text = ""
-	label.Parent = parent
-	return label
-end
-
-local function makeButton(parent: Instance, name: string, x: number, width: number): TextButton
-	local button = Instance.new("TextButton")
-	button.Name = name
-	button.Position = UDim2.fromOffset(x, 186)
-	button.Size = UDim2.fromOffset(width, 40)
-	button.Font = FONT
-	button.TextScaled = true
-	button.TextColor3 = Color3.new(1, 1, 1)
-	button.Parent = parent
-	Instance.new("UICorner").Parent = button
-	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0, 6)
-	padding.PaddingBottom = UDim.new(0, 6)
-	padding.Parent = button
-	return button
-end
 
 function EndScreen.start()
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	local buyIn = Remotes.get("RequestBuyIn")
 
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "EndScreen"
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 10
+	local gui = Ui.screen("EndScreen", 10)
 	gui.Enabled = false
 
-	local panel = Instance.new("Frame")
+	local panel = Ui.panel(gui, "Result")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.45)
-	panel.Size = UDim2.fromOffset(420, RESULT_HEIGHT)
-	panel.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
-	panel.BackgroundTransparency = 0.2
-	panel.Parent = gui
-	Instance.new("UICorner").Parent = panel
+	panel.Size = UDim2.fromOffset(WIDTH, RESULT_HEIGHT)
+	Ui.scaled(panel)
 
-	local titleLabel = makeLabel(panel, "Title", 16, 72)
-	local detailLabel = makeLabel(panel, "Detail", 98, 32)
-	local returnLabel = makeLabel(panel, "Return", 148, 26)
-	local offerLabel = makeLabel(panel, "Offer", 140, 28)
-	local buyButton = makeButton(panel, "Buy", 20, 236)
-	local declineButton = makeButton(panel, "Decline", 268, 132)
-	local statusLabel = makeLabel(panel, "Status", 234, 24)
-	buyButton.BackgroundColor3 = BUY_COLOR
-	buyButton.Text = `[Y] Second Chance · {Config.PRODUCTS.BuyIn.robux} Robux`
+	local titleLabel = Ui.line(panel, "Title", 16, 72)
+	local detailLabel = Ui.line(panel, "Detail", 98, 32)
+	local returnLabel = Ui.line(panel, "Return", 148, 26)
+	local offerLabel = Ui.line(panel, "Offer", 140, 28)
+	local buyButton = Ui.button(panel, "Buy")
+	buyButton.Position = UDim2.fromOffset(20, 186)
+	buyButton.Size = UDim2.fromOffset(236, 40)
+	Ui.paint(buyButton, COLOR.Robux)
+	local declineButton = Ui.button(panel, "Decline")
+	declineButton.Position = UDim2.fromOffset(268, 186)
+	declineButton.Size = UDim2.fromOffset(132, 40)
+	local statusLabel = Ui.line(panel, "Status", 234, 24)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -126,7 +88,7 @@ function EndScreen.start()
 		local wave = state:GetAttribute(ATTR.Wave) :: number? or 0
 		local endsAt = state:GetAttribute(ATTR.PhaseEndsAt) :: number? or 0
 		local left = MatchRules.secondsLeft(endsAt, workspace:GetServerTimeNow())
-		panel.Size = UDim2.fromOffset(420, if offer then OFFER_HEIGHT else RESULT_HEIGHT)
+		panel.Size = UDim2.fromOffset(WIDTH, if offer then OFFER_HEIGHT else RESULT_HEIGHT)
 		returnLabel.Visible = not offer
 		offerLabel.Visible = offer
 		buyButton.Visible = offer
@@ -134,12 +96,13 @@ function EndScreen.start()
 		statusLabel.Visible = offer
 		if offer then
 			titleLabel.Text = "THE CORE FELL"
-			titleLabel.TextColor3 = LOST_COLOR
+			titleLabel.TextColor3 = COLOR.Low
 			detailLabel.Text = `Retry wave {wave} from its start?`
 			offerLabel.Text = "One purchase saves the whole team"
 			local declined = player:GetAttribute(ATTR.BuyInDeclined) == true
-			declineButton.Text = if declined then "Declined" else "[N] Decline"
-			declineButton.BackgroundColor3 = if declined then IDLE_COLOR else DECLINE_COLOR
+			buyButton.Text = `{Ui.key(BUY_KEY.Name)}Second Chance · {Config.PRODUCTS.BuyIn.robux} Robux`
+			declineButton.Text = if declined then "Declined" else `{Ui.key(DECLINE_KEY.Name)}Decline`
+			Ui.paint(declineButton, if declined then COLOR.Off else COLOR.Bad, not declined)
 			local players = 0
 			for _, other in Players:GetPlayers() do
 				if other:GetAttribute(ATTR.InMatch) == true then
@@ -151,7 +114,7 @@ function EndScreen.start()
 			return
 		end
 		titleLabel.Text = if won then "VICTORY!" elseif result == "Lost" then "DEFEAT" else "SURRENDERED"
-		titleLabel.TextColor3 = if won then WON_COLOR else LOST_COLOR
+		titleLabel.TextColor3 = if won then COLOR.Health else COLOR.Low
 		detailLabel.Text = if won
 			then `All {wave} waves cleared`
 			elseif result == "Lost" then `The Core fell on wave {wave}`

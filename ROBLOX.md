@@ -46,6 +46,10 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 - Tunable numbers (costs, damage, cooldowns) go in `src/shared/Config.luau`, never inline.
 - Server-only data never goes in `shared`, because clients can read it.
 
+## UI
+- Build every screen with `Shared.Ui`: `Ui.screen` (safe area), `Ui.scaled` on each top-level panel, its panel/menu/button/bar factories and `Ui.COLOR`. Lay out in pixels inside a panel; anchor top-level panels to screen edges with `Ui.MARGIN`.
+- Key hints go through `Ui.key`/`Ui.hint` (hidden without a keyboard). On touch-only screens (`Ui.onLayout`) keep the bottom corners free for touch controls.
+
 ## Maps
 - Each map is a model file in `maps/` (`.rbxmx`). Arenas sync to the match place's `ServerStorage.Maps` and `MapService` clones them into `Workspace.Arenas`. The lobby syncs straight to the lobby place's `Workspace.Lobby`.
 - Edit maps in Studio, save the place, then `rojo syncback <place>.project.json --input <Place>.rbxl` writes them back to `maps/`. Review the diff before committing.

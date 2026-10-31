@@ -14,7 +14,6 @@ LoadoutMenu.start({
 		return 0
 	end,
 	freeHint = "Free · taken into your next match",
-	closeText = "Close",
 	onClose = function()
 		LoadoutMenu.setOpen(false)
 	end,

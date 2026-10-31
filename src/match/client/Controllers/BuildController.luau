@@ -30,15 +30,15 @@ local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Ui = require(ReplicatedStorage.Shared.Ui)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 
 local ATTR = BuildRules.ATTR
-local FONT = Enum.Font.FredokaOne
+local COLOR = Ui.COLOR
 local BUTTON_HEIGHT = 38
-local IDLE_COLOR = Color3.fromRGB(60, 60, 80)
-local POOR_COLOR = Color3.fromRGB(45, 45, 55)
-local UPGRADE_COLOR = Color3.fromRGB(70, 150, 90)
-local SELL_COLOR = Color3.fromRGB(150, 110, 50)
+-- Slot buttons on touch screens, shorter so the menu stays clear of the bottom right corner.
+local TOUCH_SLOT_HEIGHT = 28
+local PANEL_WIDTH = 230
 local CARD_WIDTH = 240
 local CARD_TEXT_SIZE = 16
 local FITS_COLOR = Color3.fromRGB(90, 230, 110)
@@ -47,7 +47,7 @@ local LANE_COLOR = Color3.fromRGB(255, 240, 150)
 local LANE_TRANSPARENCY = 0.75
 local BLOCKED_COLOR = Color3.fromRGB(240, 70, 70)
 local PREVIEW_TRANSPARENCY = 0.45
-local HOVER_ZONE_COLOR = Color3.fromRGB(255, 220, 90)
+local HOVER_ZONE_COLOR = COLOR.Coin
 -- How far the aim ray looks for a grid, in studs.
 local RAY_LENGTH = 300
 local MENU_KEY = Enum.KeyCode.B
@@ -79,38 +79,6 @@ local selected: Types.DefenseId? = nil
 -- True while a defense is picked for placing (left mouse places instead of attacking).
 function BuildController.isPlacing(): boolean
 	return selected ~= nil
-end
-
-local function makeLabel(parent: Instance, text: string, y: number, height: number): TextLabel
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Position = UDim2.fromOffset(8, y)
-	label.Size = UDim2.new(1, -16, 0, height)
-	label.Font = FONT
-	label.TextScaled = true
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.5
-	label.Text = text
-	label.Parent = parent
-	return label
-end
-
-local function makeButton(parent: Instance, y: number, height: number): TextButton
-	local button = Instance.new("TextButton")
-	button.Position = UDim2.fromOffset(8, y)
-	button.Size = UDim2.new(1, -16, 0, height)
-	button.Font = FONT
-	button.TextScaled = true
-	button.TextColor3 = Color3.new(1, 1, 1)
-	button.Parent = parent
-	Instance.new("UICorner").Parent = button
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 6)
-	padding.PaddingRight = UDim.new(0, 6)
-	padding.PaddingTop = UDim.new(0, 6)
-	padding.PaddingBottom = UDim.new(0, 6)
-	padding.Parent = button
-	return button
 end
 
 -- The grids DefenseService published, with their NoBuild cells blocked.
@@ -170,21 +138,13 @@ function BuildController.start()
 	local sellDefense = Remotes.get("RequestSellDefense")
 	local upgradeDefense = Remotes.get("RequestUpgradeDefense")
 
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "BuildMenu"
-	gui.ResetOnSpawn = false
+	local gui = Ui.screen("BuildMenu")
 	gui.Enabled = false
 
-	local panel = Instance.new("Frame")
-	panel.AnchorPoint = Vector2.new(1, 0.5)
-	panel.Position = UDim2.new(1, -16, 0.5, 0)
-	panel.Size = UDim2.fromOffset(230, 82 + Config.LOADOUT_SLOTS * (BUTTON_HEIGHT + 6))
-	panel.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
-	panel.BackgroundTransparency = 0.3
-	panel.Parent = gui
-	Instance.new("UICorner").Parent = panel
-	makeLabel(panel, "BUILD · [B] loadout", 6, 26)
-	local hintLabel = makeLabel(panel, "", panel.Size.Y.Offset - 42, 34)
+	local panel = Ui.panel(gui, "Build")
+	Ui.scaled(panel)
+	local titleLabel = Ui.line(panel, "Title", 6, 26)
+	local hintLabel = Ui.line(panel, "Hint", 0, 34)
 	hintLabel.TextWrapped = true
 
 	local menuOpen = false
@@ -199,7 +159,7 @@ function BuildController.start()
 			return LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
 		end,
 		freeHint = "Free until wave 1 starts",
-		closeText = "[B] Close",
+		closeKey = MENU_KEY.Name,
 		onClose = function()
 			setMenu(false)
 		end,
@@ -226,8 +186,7 @@ function BuildController.start()
 
 	local buttons: { TextButton } = {}
 	for index = 1, Config.LOADOUT_SLOTS do
-		local button = makeButton(panel, 36 + (index - 1) * (BUTTON_HEIGHT + 6), BUTTON_HEIGHT)
-		button.Name = `Slot{index}`
+		local button = Ui.button(panel, `Slot{index}`)
 		button.Activated:Connect(function()
 			if slots[index] then
 				choose(slots[index])
@@ -236,26 +195,41 @@ function BuildController.start()
 		buttons[index] = button
 	end
 
-	-- The managed defense's card, left of the build menu.
-	local card = Instance.new("Frame")
-	card.AnchorPoint = Vector2.new(1, 0.5)
-	card.Position = UDim2.new(1, -16 - panel.Size.X.Offset - 10, 0.5, 0)
+	-- Right middle; top right with shorter slots on touch screens, whose bottom corners are for touch controls.
+	Ui.onLayout(function(touch)
+		local slotHeight = if touch then TOUCH_SLOT_HEIGHT else BUTTON_HEIGHT
+		local height = 82 + Config.LOADOUT_SLOTS * (slotHeight + Ui.GAP)
+		panel.Size = UDim2.fromOffset(PANEL_WIDTH, height)
+		panel.AnchorPoint = Vector2.new(1, if touch then 0 else 0.5)
+		panel.Position = if touch then UDim2.new(1, -Ui.MARGIN, 0, Ui.MARGIN) else UDim2.new(1, -Ui.MARGIN, 0.5, 0)
+		titleLabel.Text = Ui.hint(`BUILD · [{MENU_KEY.Name}] loadout`)
+		hintLabel.Position = UDim2.fromOffset(Ui.PAD, height - 42)
+		for index, button in buttons do
+			button.Position = UDim2.fromOffset(Ui.PAD, 36 + (index - 1) * (slotHeight + Ui.GAP))
+			button.Size = UDim2.new(1, -2 * Ui.PAD, 0, slotHeight)
+		end
+	end)
+
+	-- The managed defense's card, left of the build menu's top.
+	local card = Ui.panel(panel, "Card")
+	card.AnchorPoint = Vector2.new(1, 0)
+	card.Position = UDim2.fromOffset(-10, 0)
 	card.Size = UDim2.fromOffset(CARD_WIDTH, 214)
-	card.BackgroundColor3 = panel.BackgroundColor3
-	card.BackgroundTransparency = panel.BackgroundTransparency
 	card.Visible = false
-	card.Parent = gui
-	Instance.new("UICorner").Parent = card
-	local cardTitle = makeLabel(card, "", 6, 26)
-	local cardHp = makeLabel(card, "", 34, 18)
-	local cardNext = makeLabel(card, "", 58, 72)
+	local cardTitle = Ui.line(card, "Title", 6, 26)
+	local cardHp = Ui.line(card, "Hp", 34, 18)
+	local cardNext = Ui.line(card, "Next", 58, 72)
 	cardNext.TextScaled = false
 	cardNext.TextSize = CARD_TEXT_SIZE
 	cardNext.TextXAlignment = Enum.TextXAlignment.Left
 	cardNext.TextYAlignment = Enum.TextYAlignment.Top
-	local upgradeButton = makeButton(card, 134, BUTTON_HEIGHT - 4)
-	local sellButton = makeButton(card, 174, BUTTON_HEIGHT - 4)
-	sellButton.BackgroundColor3 = SELL_COLOR
+	local upgradeButton = Ui.button(card, "Upgrade")
+	upgradeButton.Position = UDim2.fromOffset(Ui.PAD, 134)
+	upgradeButton.Size = UDim2.new(1, -2 * Ui.PAD, 0, BUTTON_HEIGHT - 4)
+	local sellButton = Ui.button(card, "Sell")
+	sellButton.Position = UDim2.fromOffset(Ui.PAD, 174)
+	sellButton.Size = UDim2.new(1, -2 * Ui.PAD, 0, BUTTON_HEIGHT - 4)
+	Ui.paint(sellButton, COLOR.Sell)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -263,7 +237,7 @@ function BuildController.start()
 	local function newHighlight(): Highlight
 		local made = Instance.new("Highlight")
 		made.FillTransparency = 1
-		made.OutlineColor = Color3.fromRGB(255, 220, 90)
+		made.OutlineColor = COLOR.Coin
 		-- Occluded flickers against the see-through zone part around the defense.
 		made.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 		return made
@@ -334,15 +308,15 @@ function BuildController.start()
 				table.insert(lines, string.format("  %s %g → %g", change.label, change.from, change.to))
 			end
 			cardNext.Text = table.concat(lines, "\n")
-			upgradeButton.Text = `[U] Upgrade · {nextTier.cost}`
+			upgradeButton.Text = `{Ui.key(UPGRADE_KEY.Name)}Upgrade · {nextTier.cost}`
 		else
 			cardNext.Text = "Fully upgraded"
 			upgradeButton.Text = "Max tier"
 		end
 		local able = UpgradeRules.problem(id, tier, coins) == nil
-		upgradeButton.BackgroundColor3 = if able then UPGRADE_COLOR else POOR_COLOR
-		upgradeButton.TextTransparency = if able then 0 else 0.5
-		sellButton.Text = `[X] Sell · {BuildRules.refund(defense:GetAttribute(ATTR.Spent) :: number? or 0)}`
+		Ui.paint(upgradeButton, if able then COLOR.Good else COLOR.Off, able)
+		local refund = BuildRules.refund(defense:GetAttribute(ATTR.Spent) :: number? or 0)
+		sellButton.Text = `{Ui.key(SELL_KEY.Name)}Sell · {refund}`
 	end
 
 	UserInputService.InputBegan:Connect(function(input, processed)
@@ -491,7 +465,7 @@ function BuildController.start()
 		hovered = nil
 		local zoneShown = false
 		laneTiles.Parent = if selected then workspace else nil
-		local hint = `Pick a defense [1-{Config.LOADOUT_SLOTS}]`
+		local hint = `Pick a defense · [1-{Config.LOADOUT_SLOTS}]`
 		if selected then
 			hint = updatePreview(selected, ray, character, if root and root:IsA("BasePart") then root else nil)
 			zoneShown = zonePart.Parent ~= nil
@@ -518,18 +492,16 @@ function BuildController.start()
 			highlight.Adornee = hovered
 			highlight.Parent = hovered
 		end
-		hintLabel.Text = hint
+		hintLabel.Text = Ui.hint(hint)
 
 		for index, button in buttons do
 			local id = slots[index]
 			local stats = id and Config.DEFENSES[id]
 			local affordable = stats ~= nil and coins >= stats.cost
-			button.Text = if stats then `[{index}] {stats.displayName} · {stats.cost}` else `[{index}] Empty`
-			button.BackgroundColor3 = if stats and id == selected
-				then stats.color
-				elseif affordable then IDLE_COLOR
-				else POOR_COLOR
-			button.TextTransparency = if affordable then 0 else 0.5
+			local key = Ui.key(tostring(index))
+			button.Text = if stats then `{key}{stats.displayName} · {stats.cost}` else `{key}Empty`
+			local color = if stats and id == selected then stats.color elseif affordable then nil else COLOR.Off
+			Ui.paint(button, color, affordable)
 		end
 	end)
 end

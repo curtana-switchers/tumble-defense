@@ -21,18 +21,11 @@ local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local Sounds = require(script.Parent.Parent.Sounds)
+local Ui = require(ReplicatedStorage.Shared.Ui)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
-local FONT = Enum.Font.FredokaOne
+local COLOR = Ui.COLOR
 local WIDTH = 560
-local GAP = 6
-local IDLE_COLOR = Color3.fromRGB(60, 60, 80)
-local DONE_COLOR = Color3.fromRGB(45, 45, 55)
-local PANEL_COLOR = Color3.fromRGB(30, 30, 45)
-local COIN_COLOR = Color3.fromRGB(255, 220, 90)
-local REROLL_COLOR = Color3.fromRGB(90, 110, 170)
-local ROBUX_COLOR = Color3.fromRGB(60, 150, 90)
-local WARN_COLOR = Color3.fromRGB(255, 140, 110)
 -- Seconds the slot hint stays red after a buy that needed a slot picked.
 local WARN_TIME = 1.5
 
@@ -54,41 +47,6 @@ local function emit(event: ShopEvent)
 			listener(at, event)
 		end
 	end
-end
-
-local function makeLabel(parent: Instance, text: string, y: number, height: number): TextLabel
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Position = UDim2.fromOffset(8, y)
-	label.Size = UDim2.new(1, -16, 0, height)
-	label.Font = FONT
-	label.TextScaled = true
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.5
-	label.Text = text
-	label.Parent = parent
-	return label
-end
-
--- A button in a row of `count` across the panel, at `column` (1-based).
-local function makeButton(parent: Instance, column: number, count: number, y: number, height: number): TextButton
-	local width = (WIDTH - 16 - (count - 1) * GAP) / count
-	local button = Instance.new("TextButton")
-	button.Position = UDim2.fromOffset(8 + (column - 1) * (width + GAP), y)
-	button.Size = UDim2.fromOffset(width, height)
-	button.Font = FONT
-	button.TextScaled = true
-	button.TextColor3 = Color3.new(1, 1, 1)
-	button.BackgroundColor3 = IDLE_COLOR
-	button.Parent = parent
-	Instance.new("UICorner").Parent = button
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 6)
-	padding.PaddingRight = UDim.new(0, 6)
-	padding.PaddingTop = UDim.new(0, 4)
-	padding.PaddingBottom = UDim.new(0, 4)
-	padding.Parent = button
-	return button
 end
 
 -- What an offer card says about `id`.
@@ -146,42 +104,29 @@ function ShopMenu.start()
 	local reroll = Remotes.get("RequestRerollShop")
 	local robuxReroll = Remotes.get("RequestRobuxReroll")
 
-	local screen = Instance.new("ScreenGui")
-	screen.Name = "ShopMenu"
-	screen.ResetOnSpawn = false
+	local screen = Ui.screen("ShopMenu", 5)
 	screen.Enabled = false
-	screen.DisplayOrder = 5
 
-	local panel = Instance.new("Frame")
+	local panel = Ui.menu(screen, "Shop", "SHOP")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.fromOffset(WIDTH, 372)
-	panel.BackgroundColor3 = PANEL_COLOR
-	panel.BackgroundTransparency = 0.15
-	panel.Parent = screen
-	Instance.new("UICorner").Parent = panel
+	Ui.scaled(panel)
 
-	makeLabel(panel, "SHOP", 8, 30)
-	local coinsLabel = makeLabel(panel, "", 40, 18)
-	coinsLabel.TextColor3 = COIN_COLOR
-	local slotsLabel = makeLabel(panel, "", 186, 20)
-	local weaponLabel = makeLabel(panel, "", 258, 18)
-	local oddsLabel = makeLabel(panel, "", 330, 34)
+	local coinsLabel = Ui.line(panel, "Coins", 40, 18)
+	coinsLabel.TextColor3 = COLOR.Coin
+	local slotsLabel = Ui.line(panel, "Slots", 186, 20)
+	local weaponLabel = Ui.line(panel, "Weapon", 258, 18)
+	local oddsLabel = Ui.line(panel, "Odds", 330, 34)
 	oddsLabel.TextScaled = false
 	oddsLabel.TextSize = 14
 	oddsLabel.TextWrapped = true
 
-	local close = Instance.new("TextButton")
+	local close = Ui.button(panel, "Close", "Close")
 	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -8, 0, 8)
+	close.Position = UDim2.new(1, -Ui.PAD, 0, Ui.PAD)
 	close.Size = UDim2.fromOffset(110, 30)
-	close.Font = FONT
-	close.TextScaled = true
-	close.TextColor3 = Color3.new(1, 1, 1)
-	close.BackgroundColor3 = Color3.fromRGB(150, 70, 70)
-	close.Text = "Close"
-	close.Parent = panel
-	Instance.new("UICorner").Parent = close
+	Ui.paint(close, COLOR.Bad)
 	close.Activated:Connect(ShopMenu.close)
 
 	-- The full slot a bought trap replaces, picked by clicking it while every slot is full.
@@ -190,8 +135,7 @@ function ShopMenu.start()
 
 	local offerButtons: { TextButton } = {}
 	for index = 1, Config.SHOP_OFFERS do
-		local button = makeButton(panel, index, Config.SHOP_OFFERS, 66, 110)
-		button.Name = `Offer{index}`
+		local button = Ui.rowButton(panel, `Offer{index}`, WIDTH, index, Config.SHOP_OFFERS, 66, 110)
 		button.Activated:Connect(function()
 			local attributes = player:GetAttributes()
 			local id = ShopRules.readOffers(attributes)[index]
@@ -222,13 +166,7 @@ function ShopMenu.start()
 
 	local slotButtons: { TextButton } = {}
 	for index = 1, Config.LOADOUT_SLOTS do
-		local button = makeButton(panel, index, Config.LOADOUT_SLOTS, 210, 40)
-		button.Name = `Slot{index}`
-		local stroke = Instance.new("UIStroke")
-		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		stroke.Color = Color3.new(1, 1, 1)
-		stroke.Thickness = 3
-		stroke.Parent = button
+		local button = Ui.rowButton(panel, `Slot{index}`, WIDTH, index, Config.LOADOUT_SLOTS, 210, 40)
 		button.Activated:Connect(function()
 			if not ShopRules.emptySlot(LoadoutRules.readSlots(player:GetAttributes())) then
 				picked = if picked == index then nil else index
@@ -237,8 +175,7 @@ function ShopMenu.start()
 		slotButtons[index] = button
 	end
 
-	local rerollButton = makeButton(panel, 1, 1, 284, 40)
-	rerollButton.Name = "Reroll"
+	local rerollButton = Ui.rowButton(panel, "Reroll", WIDTH, 1, 1, 284, 40)
 	rerollButton.Activated:Connect(function()
 		local rerolls = player:GetAttribute(ShopRules.ATTR.Rerolls) :: number? or 0
 		local cost = ShopRules.rerollCost(rerolls)
@@ -296,15 +233,14 @@ function ShopMenu.start()
 			local id = offers[index]
 			if not id then
 				button.Text = "Sold"
-				button.BackgroundColor3 = DONE_COLOR
-				button.TextTransparency = 0.5
+				Ui.paint(button, COLOR.Off, false)
 				continue
 			end
 			local problem = ShopRules.buyProblem(id, slots, weapon, empty or picked or 1, coins)
 			local stats = Config.DEFENSES[id] or Config.WEAPONS[id]
 			button.Text = if problem == "Owned" then `{stats.displayName}\nOwned` else describe(id)
-			button.BackgroundColor3 = if problem == "Owned" or problem == "TooPoor" then DONE_COLOR else stats.color
-			button.TextTransparency = if problem == "Owned" or problem == "TooPoor" then 0.5 else 0
+			local usable = problem ~= "Owned" and problem ~= "TooPoor"
+			Ui.paint(button, if usable then stats.color else COLOR.Off, usable)
 		end
 
 		local warning = os.clock() < warnUntil
@@ -312,15 +248,12 @@ function ShopMenu.start()
 			then "YOUR TRAPS · a bought trap goes in the first empty slot"
 			elseif picked then `YOUR TRAPS · a bought trap replaces slot {picked}`
 			else "YOUR TRAPS · all full: click one to replace"
-		slotsLabel.TextColor3 = if warning and not picked then WARN_COLOR else Color3.new(1, 1, 1)
+		slotsLabel.TextColor3 = if warning and not picked then COLOR.Warn else COLOR.Cream
 		for index, button in slotButtons do
 			local id = slots[index]
-			button.Text = if id then `[{index}] {Config.DEFENSES[id].displayName}` else `[{index}] Empty`
-			button.BackgroundColor3 = if id then Config.DEFENSES[id].color else IDLE_COLOR
-			local stroke = button:FindFirstChildOfClass("UIStroke")
-			if stroke then
-				stroke.Enabled = index == picked or (index == empty)
-			end
+			button.Text = `{index} · {if id then Config.DEFENSES[id].displayName else "Empty"}`
+			Ui.paint(button, if id then Config.DEFENSES[id].color else nil)
+			Ui.highlight(button, index == picked or index == empty)
 		end
 		weaponLabel.Text = if weapon
 			then `WEAPON · {Config.WEAPONS[weapon].displayName} (a bought weapon replaces it)`
@@ -333,8 +266,7 @@ function ShopMenu.start()
 			elseif robux then `Reroll offers · R$ {Config.PRODUCTS.ShopReroll.robux}`
 			else "No rerolls left this wave"
 		local canReroll = robux or (cost ~= nil and coins >= cost)
-		rerollButton.BackgroundColor3 = if robux then ROBUX_COLOR elseif canReroll then REROLL_COLOR else DONE_COLOR
-		rerollButton.TextTransparency = if canReroll then 0 else 0.5
+		Ui.paint(rerollButton, if robux then COLOR.Robux elseif canReroll then COLOR.Blue else COLOR.Off, canReroll)
 
 		-- The odds of what a reroll brings, shown before buying one (required for the Robux reroll).
 		local odds = {}

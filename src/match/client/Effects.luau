@@ -1,9 +1,11 @@
 --!strict
 -- Local "juice": floating damage numbers and combo names and particle bursts. Everything here is cosmetic and cleans itself up.
 local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local FONT = Enum.Font.FredokaOne
+local Ui = require(ReplicatedStorage.Shared.Ui)
+
 local NUMBER_TIME = 0.8
 local NUMBER_RISE = 3 -- studs over NUMBER_TIME
 local NUMBER_SIZE = 36 -- pixels tall
@@ -44,9 +46,10 @@ function Effects.popText(position: Vector3, text: string, color: Color3, big: bo
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
-	label.Font = FONT
+	label.Font = Ui.FONT
 	label.TextScaled = true
 	label.TextColor3 = color
+	label.TextStrokeColor3 = Ui.COLOR.Ink
 	label.TextStrokeTransparency = 0.2
 	label.Text = text
 	label.Parent = gui
