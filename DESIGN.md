@@ -47,11 +47,13 @@ This keeps multiplayer fast and the server authoritative.
 - **Placement:** defenses snap to a grid on floors, walls and ceilings. Each defense fits one kind of surface.
 - **No path changes:** nothing blocks or reroutes enemies. Physics hits knock enemies off their path, and they walk back onto it afterward.
 - **Lanes:** each enemy walks its own lane, up to one tile (`Config.ENEMY_LANE_OFFSET`) to either side of the path, so crowds spread out. While placing, the cells enemies walk over are tinted, and a defense whose reach misses every lane previews yellow with a warning (still placeable). The map stays roomy; defenses near the path pay off.
-- **Defense HP:** defenses have HP. Large enemies and enemies with the Jamming aura attack defenses within reach.
+- **Zones:** each defense has an effect zone, shown while placing and when pointing at a placed one. Floor traps cover the ground around them, ceiling traps the floor below, wall traps a column straight out of the wall; a tower's range is a circle around it. A wall trap mounted above the enemies previews yellow too.
+- **Facing:** R turns a defense; its arrow matters for the Spring Pad, which launches along it (aim it at the pit).
+- **Defense HP:** defenses have HP and are destroyed at 0. Large enemies and enemies with the Jamming aura attack defenses within reach.
 
 | Defense | Surface | Kind | Element | Notes |
 |---|---|---|---|---|
-| Spring Pad | floor | trap | Heavy | **Physics:** launches enemies up and back |
+| Spring Pad | floor | trap | Heavy | **Physics:** launches enemies up and along its arrow |
 | Flame Vent | floor | trap | Fire | Fire burst that applies Burning |
 | Sprinkler | floor | tower | Water | Sprays enemies (Wet) and leaves Puddles |
 | Goo Spitter | floor | tower | Goo | Lobs goo that leaves Goo patches |
@@ -59,7 +61,7 @@ This keeps multiplayer fast and the server authoritative.
 | Dart Wall | wall | trap | Physical | Volley of foam darts for damage |
 | Frost Blower | wall | trap | Ice | Cone of cold that builds Chill |
 | Zapper Coil | wall | tower | Shock | Shocks one enemy, chaining to Wet ones |
-| Bonker | ceiling | trap | Heavy | **Physics:** a mallet slam that hits an area and knocks enemies down |
+| Bonker | ceiling | trap | Heavy | **Physics:** a mallet slam that hits an area and knocks enemies down (Dazed: a short stun) |
 | Magma Dropper | ceiling | trap | Fire | Drops lava that leaves Lava spots |
 | Oil Dripper | ceiling | trap | Oil | Leaves Oil Slicks |
 | Petrify Lantern | ceiling | tower | Earth | Beam that builds Petrify |

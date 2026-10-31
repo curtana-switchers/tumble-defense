@@ -2,9 +2,10 @@
 -- The coin counter (whole match) and, in the build phase, the build menu and placement.
 -- Pick a defense (button or number key) and a see-through preview snaps to the grid under the mouse: green
 -- where it fits, yellow where its reach misses every enemy lane (still placeable), red with the reason where
--- not; the cells enemies walk over are tinted meanwhile. Left mouse places (RequestPlaceDefense), R turns it, Q or the
+-- not; the cells enemies walk over are tinted meanwhile, and the defense's zone (DefenseRules.zone) shows in the
+-- same color. A wall trap whose zone stays above the enemies counts as missing too. Left mouse places (RequestPlaceDefense), R turns it, Q or the
 -- same key again puts it away. With nothing picked, pointing at a defense you may sell highlights it and X
--- sells it (RequestSellDefense). The server checks everything again (BuildRules.canPlace).
+-- sells it (RequestSellDefense); its zone shows meanwhile. The server checks everything again (BuildRules.canPlace).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,6 +15,7 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
+local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -30,6 +32,7 @@ local LANE_COLOR = Color3.fromRGB(255, 240, 150)
 local LANE_TRANSPARENCY = 0.75
 local BLOCKED_COLOR = Color3.fromRGB(240, 70, 70)
 local PREVIEW_TRANSPARENCY = 0.45
+local HOVER_ZONE_COLOR = Color3.fromRGB(255, 220, 90)
 -- How far the mouse ray looks for a grid, in studs.
 local RAY_LENGTH = 300
 local ROTATE_KEY = Enum.KeyCode.R
@@ -95,7 +98,10 @@ function BuildController.start()
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	local grids = readGrids(ReplicatedStorage:WaitForChild(BuildRules.FOLDER))
 	local defenses = workspace:WaitForChild(BuildRules.DEFENSES_FOLDER)
-	local routes = EnemyRules.readField(ReplicatedStorage:WaitForChild(EnemyRules.FOLDER):GetAttributes()).routes
+	local field = EnemyRules.readField(ReplicatedStorage:WaitForChild(EnemyRules.FOLDER):GetAttributes())
+	local routes = field.routes
+	local groundY = EnemyRules.groundY(field)
+	local zonePart = DefenseModel.zonePart()
 
 	-- One flat tile per lane cell, shown while placing.
 	local laneTiles = Instance.new("Folder")
@@ -193,6 +199,7 @@ function BuildController.start()
 			preview:Destroy()
 		end
 		preview, previewId, target = nil, nil, nil
+		zonePart.Parent = nil
 	end
 
 	UserInputService.InputBegan:Connect(function(input, processed)
@@ -259,6 +266,7 @@ function BuildController.start()
 				preview.Parent = nil
 			end
 			target = nil
+			zonePart.Parent = nil
 			return `Aim at a {string.lower(stats.surface)}`
 		end
 
@@ -277,7 +285,9 @@ function BuildController.start()
 		local problem = BuildRules.canPlace(grids, occupied, stats, gridIndex, x, z, coins, root and root.Position)
 		target = { grid = gridIndex, x = x, z = z, fits = problem == nil }
 		local center = BuildRules.footprintCFrame(grid, x, z, stats.size, 0).Position
+		local zone = DefenseRules.zone(grid, stats, x, z, rotation, groundY)
 		local reaches = BuildRules.reachesLane(routes, center, stats.reach)
+			and DefenseRules.reachesGround(zone, groundY)
 
 		local cframe, size = BuildRules.bodyOf(grid, stats, x, z, rotation)
 		if not preview then
@@ -289,6 +299,8 @@ function BuildController.start()
 		local color = if problem then BLOCKED_COLOR elseif reaches then FITS_COLOR else MISSES_COLOR
 		DefenseModel.tint(model, color, PREVIEW_TRANSPARENCY)
 		model.Parent = workspace
+		DefenseModel.placeZone(zonePart, zone, color)
+		zonePart.Parent = workspace
 		if problem then
 			return string.format(PROBLEM_TEXT[problem], string.lower(stats.surface))
 		end
@@ -329,6 +341,11 @@ function BuildController.start()
 				if hovered then
 					local spent = hovered:GetAttribute(ATTR.Spent) :: number? or 0
 					hint = `X: sell for {BuildRules.refund(spent)}`
+					local zone = DefenseRules.readZone(hovered:GetAttributes())
+					if zone then
+						DefenseModel.placeZone(zonePart, zone, HOVER_ZONE_COLOR)
+						zonePart.Parent = workspace
+					end
 				end
 			end
 		end

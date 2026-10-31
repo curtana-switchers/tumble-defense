@@ -2,15 +2,22 @@
 -- Placing and selling defenses on the arena's grids (BuildRules), in the build phase only. Placing spends
 -- coins (EconomyService); selling refunds part of what was spent, to the owner or, once they left, anyone.
 -- Grids reach clients as ReplicatedStorage[BuildRules.FOLDER] attributes; placed defenses are Models in
--- Workspace[BuildRules.DEFENSES_FOLDER] with BuildRules.ATTR. Behavior arrives in 0.1.13.
+-- Workspace[BuildRules.DEFENSES_FOLDER] with BuildRules.ATTR, tagged DefenseRules.TAG and their kind, which
+-- binds their behavior (Components/Trap, Components/Tower; hits go through `strike`). Defenses have HP and are
+-- destroyed at 0 (`damage`).
+-- In Studio, ServerStorage.DebugDamageDefense (BindableEvent: defense Model, amount) damages one, for tests.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
+local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EconomyService = require(script.Parent.EconomyService)
+local EnemyService = require(script.Parent.EnemyService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
@@ -23,6 +30,7 @@ local folder = Instance.new("Folder")
 folder.Name = BuildRules.DEFENSES_FOLDER
 
 local grids: { Types.Grid } = {}
+local groundY = 0
 -- Cell key -> the defense covering it.
 local occupied: { [string]: Model } = {}
 
@@ -65,7 +73,9 @@ function DefenseService.place(
 	if problem or not EconomyService.spend(player, stats.cost) then
 		return nil
 	end
-	local cframe, size = BuildRules.bodyOf(grids[gridIndex], stats, x, z, rotation)
+	local grid = grids[gridIndex]
+	local cframe, size = BuildRules.bodyOf(grid, stats, x, z, rotation)
+	local zone = DefenseRules.zone(grid, stats, x, z, rotation, groundY)
 	local defense = DefenseModel.build(stats, cframe, size)
 	defense:SetAttribute(ATTR.Defense, id)
 	defense:SetAttribute(ATTR.Owner, player.UserId)
@@ -74,11 +84,56 @@ function DefenseService.place(
 	defense:SetAttribute(ATTR.Z, z)
 	defense:SetAttribute(ATTR.Rotation, rotation)
 	defense:SetAttribute(ATTR.Spent, stats.cost)
+	defense:SetAttribute(ATTR.Hp, stats.maxHp)
+	defense:SetAttribute(ATTR.MaxHp, stats.maxHp)
+	defense:SetAttribute(ATTR.Zone, zone.cframe)
+	defense:SetAttribute(ATTR.ZoneSize, zone.size)
+	defense:SetAttribute(ATTR.ZoneRound, zone.round)
 	for _, key in cellsOf(defense) do
 		occupied[key] = defense
 	end
+	defense:AddTag(DefenseRules.TAG)
+	defense:AddTag(stats.kind)
 	defense.Parent = folder
 	return defense
+end
+
+-- Frees a defense's cells and destroys it.
+local function remove(defense: Model)
+	for _, key in cellsOf(defense) do
+		occupied[key] = nil
+	end
+	defense:Destroy()
+end
+
+-- Lowers a defense's HP; at 0 it is destroyed. True when this damage destroyed it.
+function DefenseService.damage(defense: Model, amount: number): boolean
+	local hp = defense:GetAttribute(ATTR.Hp)
+	if defense.Parent ~= folder or typeof(hp) ~= "number" or amount <= 0 then
+		return false
+	end
+	hp = math.max(0, hp - amount)
+	defense:SetAttribute(ATTR.Hp, hp)
+	if hp == 0 then
+		remove(defense)
+		return true
+	end
+	return false
+end
+
+-- One defense hit on an enemy: `stats.damage` of its element, a stack of `stats.status`, then a launch
+-- (DefenseRules.pushVelocity) from a defense whose body has `body` and whose zone is `zone`.
+function DefenseService.strike(stats: Types.DefenseStats, body: CFrame, zone: Types.Zone, enemy: EnemyService.EnemyBody)
+	if EnemyService.hit(enemy.instance, stats.damage, stats.element) then
+		return
+	end
+	if stats.status then
+		EnemyService.applyStatus(enemy.instance, stats.status)
+	end
+	local velocity = DefenseRules.pushVelocity(stats, body, zone, enemy.position)
+	if velocity.Magnitude > 0 then
+		EnemyService.knock(enemy.instance, velocity)
+	end
 end
 
 -- Sells `defense` for `player` (its owner, or anyone once the owner left). True when sold.
@@ -90,11 +145,8 @@ function DefenseService.sell(player: Player, defense: Model): boolean
 	if owner ~= player.UserId and Players:GetPlayerByUserId(owner :: number) then
 		return false
 	end
-	for _, key in cellsOf(defense) do
-		occupied[key] = nil
-	end
 	EconomyService.give(player, BuildRules.refund(defense:GetAttribute(ATTR.Spent) :: number))
-	defense:Destroy()
+	remove(defense)
 	return true
 end
 
@@ -104,10 +156,11 @@ function DefenseService.clear()
 	folder:ClearAllChildren()
 end
 
--- Uses `arenaGrids` for placement. `canBuild(player)` says whether that player may build right now (build
--- phase, in the match). Call once.
-function DefenseService.start(arenaGrids: { Types.Grid }, canBuild: (player: Player) -> boolean)
+-- Uses `arenaGrids` for placement over a floor at `floorY` (EnemyRules.groundY). `canBuild(player)` says whether
+-- that player may build right now (build phase, in the match). Call once.
+function DefenseService.start(arenaGrids: { Types.Grid }, floorY: number, canBuild: (player: Player) -> boolean)
 	grids = arenaGrids
+	groundY = floorY
 	local state = Instance.new("Folder")
 	state.Name = BuildRules.FOLDER
 	for index, grid in grids do
@@ -141,6 +194,17 @@ function DefenseService.start(arenaGrids: { Types.Grid }, canBuild: (player: Pla
 			DefenseService.sell(player, defense :: Model)
 		end
 	end)
+
+	if RunService:IsStudio() then
+		local debugDamage = Instance.new("BindableEvent")
+		debugDamage.Name = "DebugDamageDefense"
+		debugDamage.Event:Connect(function(defense: unknown, amount: unknown)
+			if typeof(defense) == "Instance" and defense:IsA("Model") and typeof(amount) == "number" then
+				DefenseService.damage(defense, amount)
+			end
+		end)
+		debugDamage.Parent = ServerStorage
+	end
 end
 
 return DefenseService

@@ -137,9 +137,25 @@ export type DefenseId = string
 -- See DESIGN.md, Defenses. A trap fires on enemies in its trigger zone; a tower picks a target in range.
 export type DefenseKind = "Trap" | "Tower"
 
+-- Which enemy in range a tower attacks: the one furthest along the path, the one with the most HP, or the
+-- nearest.
+export type TargetMode = "First" | "Strongest" | "Closest"
+
+-- Which way a defense's hit launches enemies: along its arrow, straight out of its surface, away from its
+-- zone's middle, or not at all.
+export type PushMode = "Facing" | "Outward" | "Radial" | "None"
+
+-- Where a defense's effect lands. A box (`size` along `cframe`'s axes, centered on it), or with `round` a
+-- cylinder standing along `cframe`'s Y axis, `size.X` across and `size.Y` tall. See DefenseRules.zone.
+export type Zone = { cframe: CFrame, size: Vector3, round: boolean }
+
 -- `order` sorts the build menu. A defense mounts on one kind of `surface` and covers `size` x `size` cells;
 -- `height` = how far it stands off the surface and `reach` = how far its effect reaches sideways (ignoring
 -- height) from the footprint's middle, in studs. Placing it costs `cost` coins.
+-- A trap fires once an enemy touches its zone; a tower once one is in range, at the `target` it picks. Either
+-- then waits `cooldown` seconds. Its hit lands `windup` seconds after firing (the animation), on every enemy
+-- in the zone (traps) or on the target (towers): `damage` of its element, a stack of `status` if set, and a
+-- launch at `knockback` studs per second the `push` way plus `lift` upward. It plays `sound` (Config.SOUNDS).
 export type DefenseStats = {
 	displayName: string,
 	order: number,
@@ -151,6 +167,17 @@ export type DefenseStats = {
 	height: number,
 	reach: number,
 	color: Color3,
+	maxHp: number,
+	cooldown: number,
+	windup: number,
+	damage: number,
+	knockback: number,
+	lift: number,
+	push: PushMode,
+	status: StatusId?,
+	-- Towers only; "First" when nil.
+	target: TargetMode?,
+	sound: string,
 }
 
 -- Why a placement fails (nil = it fits). See BuildRules.canPlace.

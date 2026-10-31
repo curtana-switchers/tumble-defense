@@ -82,8 +82,9 @@ Config.START_COINS = 400
 Config.SELL_REFUND = 0.75
 Config.BUILD_RANGE = 60
 
--- Defenses (behavior arrives in 0.1.13). Footprints are `size` x `size` cells; `reach` = how far their effect
--- reaches sideways from the footprint's middle, in studs.
+-- Defenses (Types.DefenseStats, DefenseRules). Footprints are `size` x `size` cells; `reach` = how far their
+-- effect reaches sideways from the footprint's middle, in studs. Sprinkler, Zapper Coil and Magma Dropper only
+-- deal plain element hits until 0.1.14.
 Config.DEFENSES = {
 	SpringPad = {
 		displayName = "Spring Pad",
@@ -96,6 +97,14 @@ Config.DEFENSES = {
 		height = 0.6,
 		reach = 4,
 		color = Color3.fromRGB(90, 200, 120),
+		maxHp = 200,
+		cooldown = 3,
+		windup = 0.1,
+		damage = 10,
+		knockback = 30,
+		lift = 70,
+		push = "Facing",
+		sound = "FoamBurst",
 	},
 	Sprinkler = {
 		displayName = "Sprinkler",
@@ -108,6 +117,15 @@ Config.DEFENSES = {
 		height = 3,
 		reach = 16,
 		color = Color3.fromRGB(80, 170, 255),
+		maxHp = 150,
+		cooldown = 1,
+		windup = 0,
+		damage = 4,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		target = "First",
+		sound = "BlasterShot",
 	},
 	WallPuncher = {
 		displayName = "Wall Puncher",
@@ -120,6 +138,14 @@ Config.DEFENSES = {
 		height = 1.5,
 		reach = 10,
 		color = Color3.fromRGB(230, 70, 90),
+		maxHp = 200,
+		cooldown = 2.5,
+		windup = 0.15,
+		damage = 25,
+		knockback = 60,
+		lift = 20,
+		push = "Outward",
+		sound = "HammerSlam",
 	},
 	ZapperCoil = {
 		displayName = "Zapper Coil",
@@ -132,6 +158,15 @@ Config.DEFENSES = {
 		height = 2.5,
 		reach = 20,
 		color = Color3.fromRGB(255, 220, 60),
+		maxHp = 150,
+		cooldown = 1.5,
+		windup = 0,
+		damage = 12,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		target = "Strongest",
+		sound = "BlasterShot",
 	},
 	Bonker = {
 		displayName = "Bonker",
@@ -144,6 +179,15 @@ Config.DEFENSES = {
 		height = 2,
 		reach = 6,
 		color = Color3.fromRGB(240, 150, 60),
+		maxHp = 250,
+		cooldown = 4,
+		windup = 0.35,
+		damage = 40,
+		knockback = 12,
+		lift = 8,
+		push = "Radial",
+		status = "Dazed",
+		sound = "GroundPound",
 	},
 	MagmaDropper = {
 		displayName = "Magma Dropper",
@@ -156,8 +200,23 @@ Config.DEFENSES = {
 		height = 2,
 		reach = 3,
 		color = Color3.fromRGB(255, 90, 30),
+		maxHp = 150,
+		cooldown = 3,
+		windup = 0.4,
+		damage = 15,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		sound = "HammerSwing",
 	},
 } :: { [Types.DefenseId]: Types.DefenseStats }
+
+-- Trap zones (DefenseRules.zone): a floor trap's zone reaches this far up, so enemies flying over don't set it
+-- off. A tower's range reaches this far above it.
+Config.TRAP_FLOOR_ZONE_HEIGHT = 2
+Config.TOWER_ZONE_HEADROOM = 8
+-- Seconds between a defense's checks for enemies in its zone.
+Config.DEFENSE_TICK = 0.1
 
 -- Studs an enemy's lane may sit to either side of its route, so crowds spread across the path. Bigger enemies
 -- get less, so their bodies stay within ENEMY_LANE_HALF_WIDTH of the route (maps keep that much clear).
@@ -383,6 +442,15 @@ Config.STATUSES = {
 		duration = 1.5,
 		stacks = 1,
 		knockback = 1.4,
+	},
+	-- From a Bonker slam.
+	Dazed = {
+		displayName = "Dazed",
+		order = 14,
+		color = Color3.fromRGB(255, 230, 140),
+		duration = 1.2,
+		stacks = 1,
+		stun = true,
 	},
 } :: { [Types.StatusId]: Types.StatusStats }
 

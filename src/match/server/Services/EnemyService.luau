@@ -35,8 +35,9 @@ type Enemy = {
 	statuses: Types.StatusState,
 }
 
--- An enemy's body at some moment: `position` is its ground point, `radius` its body radius.
-export type EnemyBody = { instance: Folder, position: Vector3, radius: number }
+-- An enemy's body at some moment: `position` is its ground point, `radius` its body radius, `progress` how far
+-- along its route it is (where it rejoins, while knocked) and `hp` its HP.
+export type EnemyBody = { instance: Folder, position: Vector3, radius: number, progress: number, hp: number }
 
 -- A player's root counts as in reach up to this far above the top of an enemy's body.
 local ATTACK_HEIGHT = 4
@@ -275,8 +276,14 @@ end
 function EnemyService.bodies(time: number): { EnemyBody }
 	local result = {}
 	for instance, enemy in enemies do
-		local position = locate(enemy, time)
-		table.insert(result, { instance = instance, position = position, radius = enemy.stats.size / 2 })
+		local position, progress = locate(enemy, time)
+		table.insert(result, {
+			instance = instance,
+			position = position,
+			radius = enemy.stats.size / 2,
+			progress = progress,
+			hp = enemy.hp,
+		})
 	end
 	return result
 end

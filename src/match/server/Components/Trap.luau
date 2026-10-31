@@ -1,0 +1,63 @@
+--!strict
+-- A trap fires once any enemy touches its zone (DefenseRules), then waits out its cooldown. Its hit lands after
+-- the windup on every enemy in the zone by then (DefenseService.strike). FiredAt tells clients to animate it.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
+local Config = require(ReplicatedStorage.Shared.Config)
+local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
+local DefenseService = require(script.Parent.Parent.Services.DefenseService)
+local EnemyService = require(script.Parent.Parent.Services.EnemyService)
+local Types = require(ReplicatedStorage.Shared.Types)
+
+local ATTR = BuildRules.ATTR
+
+local function inZone(zone: Types.Zone, time: number): { EnemyService.EnemyBody }
+	local found = {}
+	for _, body in EnemyService.bodies(time) do
+		if DefenseRules.contains(zone, body.position, body.radius) then
+			table.insert(found, body)
+		end
+	end
+	return found
+end
+
+return function(instance: Instance): Types.Cleanup
+	local stats = Config.DEFENSES[instance:GetAttribute(ATTR.Defense) :: string]
+	local zone = DefenseRules.readZone(instance:GetAttributes())
+	if not instance:IsA("Model") or not instance.PrimaryPart or not stats or not zone then
+		warn(`[Trap] {instance:GetFullName()} is not a placed defense`)
+		return function() end
+	end
+	local trap = instance
+	local body = instance.PrimaryPart.CFrame
+	local alive = true
+	local nextCheck, readyAt = 0, 0
+
+	local connection = RunService.Heartbeat:Connect(function()
+		local time = workspace:GetServerTimeNow()
+		if time < nextCheck or time < readyAt then
+			return
+		end
+		nextCheck = time + Config.DEFENSE_TICK
+		if #inZone(zone, time) == 0 then
+			return
+		end
+		readyAt = time + stats.cooldown
+		trap:SetAttribute(ATTR.FiredAt, time)
+		task.delay(stats.windup, function()
+			if not alive then
+				return
+			end
+			for _, enemy in inZone(zone, workspace:GetServerTimeNow()) do
+				DefenseService.strike(stats, body, zone, enemy)
+			end
+		end)
+	end)
+
+	return function()
+		alive = false
+		connection:Disconnect()
+	end
+end

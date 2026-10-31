@@ -14,6 +14,7 @@ script.Parent.Controllers:WaitForChild("SurfaceView")
 script.Parent.Controllers:WaitForChild("BuildController")
 script.Parent:WaitForChild("Components"):WaitForChild("Enemy")
 script.Parent.Components:WaitForChild("Core")
+script.Parent.Components:WaitForChild("Defense")
 
 local Binder = require(ReplicatedStorage.Shared.Binder)
 local BuildController = require(script.Parent.Controllers.BuildController)

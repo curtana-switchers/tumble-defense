@@ -4,7 +4,8 @@
 -- falling loses. Either way the end screen shows, then everyone goes back to the lobby.
 -- The match starts when the first party member arrives; others join as they arrive. Characters and HP are
 -- PlayerService's, weapons WeaponService's (swapped only in the build phase). Wallets are EconomyService's (kills
--- pay everyone a share) and defenses DefenseService's (placed and sold only in the build phase).
+-- pay everyone a share) and defenses DefenseService's (placed and sold only in the build phase; they fight
+-- on their own).
 -- State reaches clients as attributes (MatchRules.ATTR); intents arrive through RemoteService.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -227,7 +228,7 @@ function MatchService.start(setup: Types.MatchSetup)
 		EconomyService.payKill(kind, match.players)
 	end)
 	SurfaceService.start(MapService.getFloors(match.arena))
-	DefenseService.start(MapService.getGrids(match.arena), canBuild)
+	DefenseService.start(MapService.getGrids(match.arena), routes[1][1].Y, canBuild)
 	state.Parent = ReplicatedStorage
 
 	RemoteService.listen("RequestSetReady", { Validate.boolean() }, function(player, ready)
