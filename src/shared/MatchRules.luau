@@ -1,5 +1,10 @@
 --!strict
 -- Pure match rules plus the attribute names MatchService sets for clients. Testable through MCP.
+local Config = require(script.Parent.Config)
+local Types = require(script.Parent.Types)
+local Validate = require(script.Parent.Validate)
+local WeaponRules = require(script.Parent.WeaponRules)
+
 local MatchRules = {}
 
 MatchRules.STATE_FOLDER = "MatchState"
@@ -64,6 +69,34 @@ function MatchRules.surrenderOutcome(yes: number, no: number, playerCount: numbe
 		return "Failed"
 	end
 	return nil
+end
+
+local isSetup = Validate.struct({
+	mode = Validate.oneOf({ "Survival" }),
+	map = Validate.string(64),
+	party = Validate.array(Validate.integer(1, 2 ^ 53), Config.SURVIVAL_MAX_PLAYERS),
+	weapons = Validate.optional(
+		Validate.map(Validate.string(20), Validate.oneOf(WeaponRules.IDS), Config.SURVIVAL_MAX_PLAYERS)
+	),
+})
+
+-- Teleport data that arrived with a player, as a fresh MatchSetup, or nil unless it is one the lobby could
+-- have sent: a known mode and map, a party of 1 to SURVIVAL_MAX_PLAYERS user ids, and known weapons.
+function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
+	if not isSetup(data) then
+		return nil
+	end
+	local raw =
+		data :: { mode: Types.MatchMode, map: string, party: { number }, weapons: { [string]: Types.WeaponId }? }
+	if Config.SURVIVAL_WAVES[raw.map] == nil or #raw.party == 0 then
+		return nil
+	end
+	return {
+		mode = raw.mode,
+		map = raw.map,
+		party = table.clone(raw.party),
+		weapons = raw.weapons and table.clone(raw.weapons),
+	}
 end
 
 -- A nil party lets anyone in (a test match).

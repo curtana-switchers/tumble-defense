@@ -1,6 +1,11 @@
 --!strict
 -- Match place: runs exactly one match, then sends everyone back to the lobby.
+-- A live server the lobby reserved takes its setup from the first arrival's teleport data, and each player
+-- joins with their own (Teleport.arrivalSetup). Any other live server sends whoever lands there to the lobby.
+-- Started in Studio, it runs a test match open to everyone.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Binder = require(ReplicatedStorage.Shared.Binder)
@@ -8,16 +13,39 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local MapService = require(script.Parent.Services.MapService)
 local MatchService = require(script.Parent.Services.MatchService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
+local Teleport = require(ServerScriptService.Common.Teleport)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Version = require(ReplicatedStorage.Shared.Version)
 
--- No teleport data yet: every server runs a test match open to whoever joins.
--- Live teleport (0.1.19) reads the lobby's MatchSetup from the first arrival's teleport data.
+-- A player who can't get back to the lobby has nowhere to go on this server.
+Teleport.onFailed(function(player)
+	player:Kick("Couldn't get back to the lobby. Please rejoin Tumble Defense.")
+end)
+
+if not RunService:IsStudio() and not Teleport.isReservedMatch() then
+	print(`[Server] Tumble Defense match {Version}: not a reserved server, sending players to the lobby`)
+	local function bounce(player: Player)
+		Teleport.toLobby({ player })
+	end
+	Players.PlayerAdded:Connect(bounce)
+	for _, player in Players:GetPlayers() do
+		task.spawn(bounce, player)
+	end
+	return
+end
+
 local setup: Types.MatchSetup = { mode = "Survival", map = Config.SURVIVAL_MAP, party = nil }
+local ownSetup: ((Player) -> Types.MatchSetup?)? = nil
+if Teleport.isReservedMatch() then
+	local first = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+	-- Bad data from the first arrival keeps the default setup; MatchService then turns that player away.
+	setup = Teleport.arrivalSetup(first) or setup
+	ownSetup = Teleport.arrivalSetup
+end
 
 RemoteService.start()
 MapService.start()
-MatchService.start(setup)
+MatchService.start(setup, ownSetup)
 
 local components = script.Parent:FindFirstChild("Components")
 if components then

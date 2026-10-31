@@ -1,12 +1,25 @@
 --!strict
--- Every teleport between the lobby and match places goes through here.
--- Studio cannot teleport, so there it only logs. Live teleports (reserved servers, retries) come with 0.1.19.
+-- Every teleport between the lobby and match places goes through here. Studio cannot teleport, so there it
+-- only logs. Live, a party goes to a fresh reserved match server with its MatchSetup as teleport data, and
+-- players go back to a public lobby server. A failed call, or a teleport that fails for one player on the
+-- way (TeleportInitFailed), is retried up to Config.TELEPORT_ATTEMPTS times; after that, onFailed hears it.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 
+type Pending = { placeId: number, options: TeleportOptions?, attempts: number }
+
 local Teleport = {}
+
+-- Players whose teleport is underway, with what to retry it with.
+local pending: { [Player]: Pending } = {}
+local failedCallbacks: { (Player) -> () } = {}
+local listening = false
 
 local function names(players: { Player }): string
 	local list = {}
@@ -16,7 +29,106 @@ local function names(players: { Player }): string
 	return table.concat(list, ", ")
 end
 
--- Sends a party to a new match place server. Returns true when the teleport started.
+local function fail(player: Player)
+	pending[player] = nil
+	for _, callback in failedCallbacks do
+		task.spawn(callback, player)
+	end
+end
+
+-- Calls `fn` until it succeeds or runs out of attempts. Returns whether it succeeded and its result.
+local function retry<T>(label: string, fn: () -> T): (boolean, T?)
+	for attempt = 1, Config.TELEPORT_ATTEMPTS do
+		local ok, result = pcall(fn)
+		if ok then
+			return true, result
+		end
+		warn(`[Teleport] {label} failed (attempt {attempt}): {result}`)
+		if attempt < Config.TELEPORT_ATTEMPTS then
+			task.wait(Config.TELEPORT_RETRY_DELAY * attempt)
+		end
+	end
+	return false, nil
+end
+
+local function onInitFailed(player: Player, result: Enum.TeleportResult, message: string)
+	local entry = pending[player]
+	-- IsTeleporting: an earlier call for this player is still going, so this one changes nothing.
+	if not entry or result == Enum.TeleportResult.IsTeleporting then
+		return
+	end
+	warn(`[Teleport] {player.Name}: {result.Name} ({message})`)
+	if entry.attempts >= Config.TELEPORT_ATTEMPTS or result == Enum.TeleportResult.GameEnded then
+		fail(player)
+		return
+	end
+	task.wait(Config.TELEPORT_RETRY_DELAY * entry.attempts)
+	entry.attempts += 1
+	if player.Parent ~= Players or pending[player] ~= entry then
+		return
+	end
+	local ok = pcall(function()
+		TeleportService:TeleportAsync(entry.placeId, { player }, entry.options)
+	end)
+	if not ok then
+		onInitFailed(player, Enum.TeleportResult.Failure, "TeleportAsync errored")
+	end
+end
+
+local function send(label: string, placeId: number, players: { Player }, options: TeleportOptions?): boolean
+	if not listening then
+		listening = true
+		TeleportService.TeleportInitFailed:Connect(onInitFailed)
+		Players.PlayerRemoving:Connect(function(player)
+			pending[player] = nil
+		end)
+	end
+	for _, player in players do
+		pending[player] = { placeId = placeId, options = options, attempts = 1 }
+	end
+	local ok = retry(label, function()
+		return TeleportService:TeleportAsync(placeId, players, options)
+	end)
+	if not ok then
+		for _, player in players do
+			fail(player)
+		end
+	end
+	return ok
+end
+
+local function unpublished(players: { Player }): boolean
+	if Config.PLACE_IDS.Lobby ~= 0 and Config.PLACE_IDS.Match ~= 0 then
+		return false
+	end
+	warn("[Teleport] Config.PLACE_IDS is not filled in")
+	for _, player in players do
+		fail(player)
+	end
+	return true
+end
+
+-- Calls `callback` for each player whose live teleport failed for good. Retrying is up to the caller.
+function Teleport.onFailed(callback: (Player) -> ())
+	table.insert(failedCallbacks, callback)
+end
+
+-- True on a live server (not Studio) that the lobby reserved for a match.
+function Teleport.isReservedMatch(): boolean
+	return not RunService:IsStudio() and game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0
+end
+
+-- The MatchSetup a player arrived with, or nil unless they came from the lobby place with valid data.
+-- Teleport data passes through the client, so only the player's own entries in it are trusted.
+function Teleport.arrivalSetup(player: Player): Types.MatchSetup?
+	local join = player:GetJoinData()
+	if join.SourcePlaceId ~= Config.PLACE_IDS.Lobby then
+		return nil
+	end
+	return MatchRules.parseSetup(join.TeleportData)
+end
+
+-- Sends a party to a new reserved match server. Yields. Returns true when the teleport started.
 function Teleport.toMatch(players: { Player }, setup: Types.MatchSetup): boolean
 	if RunService:IsStudio() then
 		local weapons = {}
@@ -30,18 +142,36 @@ function Teleport.toMatch(players: { Player }, setup: Types.MatchSetup): boolean
 		)
 		return false
 	end
-	warn("[Teleport] live teleport is not set up yet (0.1.19)")
-	return false
+	if unpublished(players) then
+		return false
+	end
+	local reserved, code = retry("ReserveServer", function()
+		return (TeleportService:ReserveServer(Config.PLACE_IDS.Match))
+	end)
+	if not reserved or not code then
+		for _, player in players do
+			fail(player)
+		end
+		return false
+	end
+	local options = Instance.new("TeleportOptions")
+	options.ReservedServerAccessCode = code
+	options:SetTeleportData(setup)
+	print(`[Teleport] sending {names(players)} to a {setup.mode} match on {setup.map}`)
+	return send("TeleportAsync to match", Config.PLACE_IDS.Match, players, options)
 end
 
--- Sends players back to the lobby place. Returns true when the teleport started.
+-- Sends players back to the lobby place. Yields. Returns true when the teleport started.
 function Teleport.toLobby(players: { Player }): boolean
 	if RunService:IsStudio() then
 		print(`[Teleport] Studio: would send {names(players)} back to the lobby`)
 		return false
 	end
-	warn("[Teleport] live teleport is not set up yet (0.1.19)")
-	return false
+	if unpublished(players) then
+		return false
+	end
+	print(`[Teleport] sending {names(players)} back to the lobby`)
+	return send("TeleportAsync to lobby", Config.PLACE_IDS.Lobby, players, nil)
 end
 
 return Teleport

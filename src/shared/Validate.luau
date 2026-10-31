@@ -145,6 +145,24 @@ function Validate.struct(fields: { [string]: Checker }): Checker
 	end
 end
 
+-- A table of at most `maxCount` entries whose keys and values the checkers accept.
+function Validate.map(keyChecker: Checker, valueChecker: Checker, maxCount: number): Checker
+	return function(value)
+		local map = asPlainTable(value)
+		if not map then
+			return false
+		end
+		local count = 0
+		for key, item in map do
+			count += 1
+			if count > maxCount or not keyChecker(key) or not valueChecker(item) then
+				return false
+			end
+		end
+		return true
+	end
+end
+
 -- Checks remote arguments against one checker each. More arguments than checkers is rejected.
 function Validate.args(checkers: { Checker }, ...: unknown): boolean
 	if select("#", ...) > #checkers then

@@ -1,7 +1,7 @@
 --!strict
 -- Survival queue on the lobby pad. When the countdown ends, the party goes to Teleport.toMatch.
 -- Handed-off players are skipped until they step off the pad, so a teleport that does not happen
--- (always, in Studio) cannot requeue them in a loop.
+-- (always, in Studio) cannot requeue them in a loop. A live teleport that fails for good lets them queue again.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -58,7 +58,7 @@ local function handOff(party: { Player })
 		handedOff[player] = true
 	end
 	local setup: Types.MatchSetup = { mode = "Survival", map = Config.SURVIVAL_MAP, party = userIds, weapons = weapons }
-	Teleport.toMatch(party, setup)
+	task.spawn(Teleport.toMatch, party, setup)
 end
 
 local function step()
@@ -91,6 +91,9 @@ function QueueService.start()
 	assert(pad, "[QueueService] no QueuePad with Mode Survival in the lobby")
 
 	Players.PlayerRemoving:Connect(function(player)
+		handedOff[player] = nil
+	end)
+	Teleport.onFailed(function(player)
 		handedOff[player] = nil
 	end)
 

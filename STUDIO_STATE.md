@@ -13,7 +13,7 @@ Things that live only in Studio or on Roblox's servers, not in files. Update thi
 |---|---|---|
 | Lobby place | `Lobby.rbxl` (local, git-ignored) | `rojo build lobby.project.json -o Lobby.rbxl` |
 | Match place | `Match.rbxl` (local, git-ignored) | `rojo build match.project.json -o Match.rbxl` |
-| Published to Roblox | No | — |
+| Published to Roblox | No; both places go in one game, ids in `Config.PLACE_IDS` | Publish Lobby.rbxl as the start place, add Match.rbxl as a second place (Game Settings > Places), put both place ids in `Config.PLACE_IDS` |
 
 ## Studio-authored content
 _Terrain, lighting, imported meshes, packages, game settings and the like. List each item with where it lives and how to recreate it._

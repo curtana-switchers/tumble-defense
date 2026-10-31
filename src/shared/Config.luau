@@ -23,6 +23,13 @@ Config.GRID_CELL_SIZE = 4
 Config.SURVIVAL_MAP = "TinkersKeep"
 Config.ARENA_ORIGIN = CFrame.new()
 
+-- Place ids of the published game (Studio: File > Game Settings > Places). 0 = not published yet.
+Config.PLACE_IDS = table.freeze({ Lobby = 0, Match = 0 })
+-- A teleport that fails (reserving a server, starting it, or for one player on the way) is tried this many
+-- times in all, waiting TELEPORT_RETRY_DELAY seconds times the attempt number in between.
+Config.TELEPORT_ATTEMPTS = 3
+Config.TELEPORT_RETRY_DELAY = 2
+
 -- Match flow. Times are in seconds.
 Config.MATCH_TICK = 0.1
 Config.SURVIVAL_MAX_PLAYERS = 6

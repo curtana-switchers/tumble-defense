@@ -53,6 +53,8 @@ local state = Instance.new("Folder")
 state.Name = MatchRules.STATE_FOLDER
 
 local match: Match
+-- The setup each arriving player brought (Teleport.arrivalSetup), or nil to use the match's setup for all.
+local arrivalSetup: ((Player) -> Types.MatchSetup?)?
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -129,7 +131,7 @@ function MatchService.endMatch(result: Types.MatchResult?)
 			player:SetAttribute(ATTR.InMatch, nil)
 		end
 		if #match.players > 0 then
-			Teleport.toLobby(match.players)
+			Teleport.toLobby(table.clone(match.players))
 		end
 	end)
 end
@@ -166,18 +168,20 @@ local function refreshVote()
 end
 
 local function addPlayer(player: Player)
-	if match.phase == "Ended" or table.find(match.players, player) then
+	if table.find(match.players, player) then
 		return
 	end
-	if not MatchRules.isInParty(match.setup.party, player.UserId) then
-		warn(`[MatchService] {player.Name} is not in this match's party`)
+	local own = if arrivalSetup then arrivalSetup(player) else match.setup
+	if match.phase == "Ended" or not own or not MatchRules.isInParty(own.party, player.UserId) then
+		warn(`[MatchService] {player.Name} can't join this match; sending them to the lobby`)
+		task.spawn(Teleport.toLobby, { player })
 		return
 	end
 	table.insert(match.players, player)
 	player:SetAttribute(ATTR.InMatch, true)
 	PlayerService.add(player)
 	EconomyService.add(player)
-	WeaponService.add(player, WeaponRules.pick(match.setup.weapons, player.UserId))
+	WeaponService.add(player, WeaponRules.pick(own.weapons, player.UserId))
 	if match.phase == "Idle" then
 		setPhase("Build", 0)
 	else
@@ -246,8 +250,10 @@ local function step()
 	end
 end
 
--- Loads the setup's arena and runs its match. Call once.
-function MatchService.start(setup: Types.MatchSetup)
+-- Loads the setup's arena and runs its match. Call once. With `ownSetup`, each player joins with the
+-- setup they arrived with (their weapon, and only if its party lists them); without it, with `setup`.
+function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Types.MatchSetup?)?)
+	arrivalSetup = ownSetup
 	local waves = Config.SURVIVAL_WAVES[setup.map]
 	assert(waves and #waves > 0, `No Survival waves for map {setup.map}`)
 	match = {
