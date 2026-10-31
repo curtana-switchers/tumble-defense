@@ -13,7 +13,7 @@ Things that live only in Studio or on Roblox's servers, not in files. Update thi
 |---|---|---|
 | Lobby place | `Lobby.rbxl` (local, git-ignored) | `rojo build lobby.project.json -o Lobby.rbxl` |
 | Match place | `Match.rbxl` (local, git-ignored) | `rojo build match.project.json -o Match.rbxl` |
-| Published to Roblox | Yes, one private experience: Lobby (start place) 121236392765023, Match 113892069936240 (`Config.PLACE_IDS`) | Publish Lobby.rbxl as the start place, add Match.rbxl as a second place, put both ids in `Config.PLACE_IDS`. Re-publish both places after code changes for live tests |
+| Published to Roblox | Yes, one private experience: Lobby (start place) 121236392765023, Match 113892069936240 (`Config.PLACE_IDS`) | Publish Lobby.rbxl as the start place, add Match.rbxl as a second place, put both ids in `Config.PLACE_IDS`. Re-publish both places after code changes for live tests. In each place's window, Rojo must connect to its own port (Lobby 34872, Match 34873): the wrong one syncs the other place's code in |
 
 ## Studio-authored content
 _Terrain, lighting, imported meshes, packages, game settings and the like. List each item with where it lives and how to recreate it._
