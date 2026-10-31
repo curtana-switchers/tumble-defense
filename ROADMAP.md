@@ -38,7 +38,8 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 - [x] 0.1.10.0 Status engine: data-driven elements, statuses, stacks, durations, status combos, status visuals
 - [x] 0.1.11.0 Surfaces: floor-cell surfaces, ticking, fading, surface combos, efficient replication and visuals
 - [x] 0.1.12.0 Economy and placement: per-player wallet, split kill rewards, grid snapping on floor/wall/ceiling, place and sell in build phase, placement preview, build menu UI
-- [ ] 0.1.13.0 Trap/tower framework and physics traps: triggers, cooldowns, targeting, defense HP, Spring Pad, Wall Puncher, Bonker
+- [x] 0.1.12.1 Lanes: enemies walk a random lane up to a tile off the path, lane cells tinted while placing, yellow preview for defenses that can't reach a lane (per-defense `reach`)
+- [ ] 0.1.13.0 Trap/tower framework and physics traps: triggers, cooldowns, targeting, defense HP, effect-zone previews while placing (from `reach`), Spring Pad, Wall Puncher, Bonker
 - [ ] 0.1.14.0 Element defenses: Sprinkler, Zapper Coil, Magma Dropper
 - [ ] 🎮 Checkpoint: build defenses and try combos
 - [ ] 0.1.15.0 Armored modifier: armor pieces, Heavy bonus, Shock-only statuses, client-side debris

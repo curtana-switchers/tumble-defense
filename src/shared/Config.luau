@@ -82,7 +82,8 @@ Config.START_COINS = 400
 Config.SELL_REFUND = 0.75
 Config.BUILD_RANGE = 60
 
--- Defenses (behavior arrives in 0.1.13). Footprints are `size` x `size` cells.
+-- Defenses (behavior arrives in 0.1.13). Footprints are `size` x `size` cells; `reach` = how far their effect
+-- reaches sideways from the footprint's middle, in studs.
 Config.DEFENSES = {
 	SpringPad = {
 		displayName = "Spring Pad",
@@ -93,6 +94,7 @@ Config.DEFENSES = {
 		cost = 100,
 		size = 2,
 		height = 0.6,
+		reach = 4,
 		color = Color3.fromRGB(90, 200, 120),
 	},
 	Sprinkler = {
@@ -104,6 +106,7 @@ Config.DEFENSES = {
 		cost = 150,
 		size = 1,
 		height = 3,
+		reach = 16,
 		color = Color3.fromRGB(80, 170, 255),
 	},
 	WallPuncher = {
@@ -115,6 +118,7 @@ Config.DEFENSES = {
 		cost = 125,
 		size = 2,
 		height = 1.5,
+		reach = 10,
 		color = Color3.fromRGB(230, 70, 90),
 	},
 	ZapperCoil = {
@@ -126,6 +130,7 @@ Config.DEFENSES = {
 		cost = 200,
 		size = 1,
 		height = 2.5,
+		reach = 20,
 		color = Color3.fromRGB(255, 220, 60),
 	},
 	Bonker = {
@@ -137,6 +142,7 @@ Config.DEFENSES = {
 		cost = 175,
 		size = 2,
 		height = 2,
+		reach = 6,
 		color = Color3.fromRGB(240, 150, 60),
 	},
 	MagmaDropper = {
@@ -148,9 +154,15 @@ Config.DEFENSES = {
 		cost = 175,
 		size = 1,
 		height = 2,
+		reach = 3,
 		color = Color3.fromRGB(255, 90, 30),
 	},
 } :: { [Types.DefenseId]: Types.DefenseStats }
+
+-- Studs an enemy's lane may sit to either side of its route, so crowds spread across the path. Bigger enemies
+-- get less, so their bodies stay within ENEMY_LANE_HALF_WIDTH of the route (maps keep that much clear).
+Config.ENEMY_LANE_OFFSET = 4
+Config.ENEMY_LANE_HALF_WIDTH = 6
 
 -- Players.
 Config.PLAYER_MAX_HP = 100

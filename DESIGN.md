@@ -46,6 +46,7 @@ This keeps multiplayer fast and the server authoritative.
 - **Tower:** has a range, picks a target (first, strongest or closest) and attacks it.
 - **Placement:** defenses snap to a grid on floors, walls and ceilings. Each defense fits one kind of surface.
 - **No path changes:** nothing blocks or reroutes enemies. Physics hits knock enemies off their path, and they walk back onto it afterward.
+- **Lanes:** each enemy walks its own lane, up to one tile (`Config.ENEMY_LANE_OFFSET`) to either side of the path, so crowds spread out. While placing, the cells enemies walk over are tinted, and a defense whose reach misses every lane previews yellow with a warning (still placeable). The map stays roomy; defenses near the path pay off.
 - **Defense HP:** defenses have HP. Large enemies and enemies with the Jamming aura attack defenses within reach.
 
 | Defense | Surface | Kind | Element | Notes |

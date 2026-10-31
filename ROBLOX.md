@@ -52,7 +52,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 
 | Tag | On | Meaning |
 |---|---|---|
-| `PathWaypoint` | marker | Enemy path node: `Id` (string) and `Next` (comma-separated Ids it leads to; several = a fork, none = the end at the Core). One start, one end, no loops; enemies take each fork's branches in turn (PathGraph) |
+| `PathWaypoint` | marker | Enemy path node: `Id` (string) and `Next` (comma-separated Ids it leads to; several = a fork, none = the end at the Core). One start, one end, no loops; enemies take each fork's branches in turn (PathGraph). Keep `Config.ENEMY_LANE_HALF_WIDTH` studs clear of walls on both sides: enemies walk lanes beside the path |
 | `EnemySpawn` | marker | Where enemies appear |
 | `Core` | part | The Core (exactly one per arena) |
 | `TumblePit` | marker volume | Enemies inside it are defeated |

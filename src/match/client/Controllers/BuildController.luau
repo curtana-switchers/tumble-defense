@@ -1,7 +1,8 @@
 --!strict
 -- The coin counter (whole match) and, in the build phase, the build menu and placement.
 -- Pick a defense (button or number key) and a see-through preview snaps to the grid under the mouse: green
--- where it fits, red with the reason where not. Left mouse places (RequestPlaceDefense), R turns it, Q or the
+-- where it fits, yellow where its reach misses every enemy lane (still placeable), red with the reason where
+-- not; the cells enemies walk over are tinted meanwhile. Left mouse places (RequestPlaceDefense), R turns it, Q or the
 -- same key again puts it away. With nothing picked, pointing at a defense you may sell highlights it and X
 -- sells it (RequestSellDefense). The server checks everything again (BuildRules.canPlace).
 local Players = game:GetService("Players")
@@ -13,6 +14,7 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
+local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -23,6 +25,9 @@ local BUTTON_HEIGHT = 38
 local IDLE_COLOR = Color3.fromRGB(60, 60, 80)
 local POOR_COLOR = Color3.fromRGB(45, 45, 55)
 local FITS_COLOR = Color3.fromRGB(90, 230, 110)
+local MISSES_COLOR = Color3.fromRGB(250, 200, 60)
+local LANE_COLOR = Color3.fromRGB(255, 240, 150)
+local LANE_TRANSPARENCY = 0.75
 local BLOCKED_COLOR = Color3.fromRGB(240, 70, 70)
 local PREVIEW_TRANSPARENCY = 0.45
 -- How far the mouse ray looks for a grid, in studs.
@@ -90,6 +95,25 @@ function BuildController.start()
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	local grids = readGrids(ReplicatedStorage:WaitForChild(BuildRules.FOLDER))
 	local defenses = workspace:WaitForChild(BuildRules.DEFENSES_FOLDER)
+	local routes = EnemyRules.readField(ReplicatedStorage:WaitForChild(EnemyRules.FOLDER):GetAttributes()).routes
+
+	-- One flat tile per lane cell, shown while placing.
+	local laneTiles = Instance.new("Folder")
+	laneTiles.Name = "LaneTiles"
+	for _, cframe in BuildRules.laneCells(grids, routes) do
+		local tile = Instance.new("Part")
+		tile.Anchored = true
+		tile.CanCollide = false
+		tile.CanQuery = false
+		tile.CanTouch = false
+		tile.CastShadow = false
+		tile.Material = Enum.Material.SmoothPlastic
+		tile.Color = LANE_COLOR
+		tile.Transparency = LANE_TRANSPARENCY
+		tile.Size = Vector3.new(Config.GRID_CELL_SIZE - 0.3, 0.05, Config.GRID_CELL_SIZE - 0.3)
+		tile.CFrame = cframe * CFrame.new(0, 0.14, 0)
+		tile.Parent = laneTiles
+	end
 	local placeDefense = Remotes.get("RequestPlaceDefense")
 	local sellDefense = Remotes.get("RequestSellDefense")
 
@@ -252,6 +276,8 @@ function BuildController.start()
 		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
 		local problem = BuildRules.canPlace(grids, occupied, stats, gridIndex, x, z, coins, root and root.Position)
 		target = { grid = gridIndex, x = x, z = z, fits = problem == nil }
+		local center = BuildRules.footprintCFrame(grid, x, z, stats.size, 0).Position
+		local reaches = BuildRules.reachesLane(routes, center, stats.reach)
 
 		local cframe, size = BuildRules.bodyOf(grid, stats, x, z, rotation)
 		if not preview then
@@ -260,12 +286,15 @@ function BuildController.start()
 		end
 		local model = preview :: Model
 		model:PivotTo(cframe)
-		DefenseModel.tint(model, if problem then BLOCKED_COLOR else FITS_COLOR, PREVIEW_TRANSPARENCY)
+		local color = if problem then BLOCKED_COLOR elseif reaches then FITS_COLOR else MISSES_COLOR
+		DefenseModel.tint(model, color, PREVIEW_TRANSPARENCY)
 		model.Parent = workspace
 		if problem then
 			return string.format(PROBLEM_TEXT[problem], string.lower(stats.surface))
 		end
-		return "Click to place · R turn · Q cancel"
+		return if reaches
+			then "Click to place · R turn · Q cancel"
+			else "Won't reach the path · click to place anyway"
 	end
 
 	RunService.RenderStepped:Connect(function()
@@ -289,6 +318,7 @@ function BuildController.start()
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 
 		hovered = nil
+		laneTiles.Parent = if selected then workspace else nil
 		local hint = `Pick a defense (1-{#BuildRules.IDS})`
 		if selected then
 			hint = updatePreview(selected, ray, character, if root and root:IsA("BasePart") then root else nil)

@@ -77,15 +77,16 @@ local function walk(instance: Folder, enemy: Enemy, distance: number, startedAt:
 	end
 end
 
--- Spawns one enemy at the start of the next route in turn.
+-- Spawns one enemy at the start of the next route in turn, on a random lane (EnemyRules.maxLane).
 function EnemyService.spawn(kind: Types.EnemyKind): Folder
 	local stats = Config.ENEMIES[kind]
 	local route = nextRoute()
+	local lane = math.floor((math.random() * 2 - 1) * EnemyRules.maxLane(stats.size) * 100 + 0.5) / 100
 	nextId += 1
 	local enemy: Enemy = {
 		kind = kind,
 		stats = stats,
-		path = field.routes[route],
+		path = EnemyRules.lanePath(field.routes[route], lane),
 		distance = 0,
 		speed = stats.speed,
 		startedAt = now(),
@@ -97,6 +98,7 @@ function EnemyService.spawn(kind: Types.EnemyKind): Folder
 	instance.Name = `{kind}{nextId}`
 	instance:SetAttribute(ATTR.Kind, kind)
 	instance:SetAttribute(ATTR.Route, route)
+	instance:SetAttribute(ATTR.Lane, lane)
 	instance:SetAttribute(ATTR.Distance, enemy.distance)
 	instance:SetAttribute(ATTR.StartedAt, enemy.startedAt)
 	instance:SetAttribute(ATTR.Speed, enemy.speed)

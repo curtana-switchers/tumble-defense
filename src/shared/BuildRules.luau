@@ -5,6 +5,7 @@
 -- and puts each placed defense in Workspace[DEFENSES_FOLDER] as a Model with the defense ATTR below.
 -- EconomyService sets each player's ATTR.Coins.
 local Config = require(script.Parent.Config)
+local EnemyRules = require(script.Parent.EnemyRules)
 local Types = require(script.Parent.Types)
 
 local BuildRules = {}
@@ -177,6 +178,42 @@ function BuildRules.canPlace(
 		return "TooPoor"
 	end
 	return nil
+end
+
+-- True when a defense at `center` with `reach` can touch some enemy lane (any route, widened by
+-- Config.ENEMY_LANE_OFFSET). Out of reach is allowed, only warned about.
+function BuildRules.reachesLane(routes: { Types.EnemyPath }, center: Vector3, reach: number): boolean
+	for _, route in routes do
+		if EnemyRules.gap(route, center) <= reach + Config.ENEMY_LANE_OFFSET then
+			return true
+		end
+	end
+	return false
+end
+
+-- Every floor cell enemies can walk over: its center lies within the lane offset plus half a cell of a route.
+-- Returned as each cell's top-center CFrame.
+function BuildRules.laneCells(grids: { Types.Grid }, routes: { Types.EnemyPath }): { CFrame }
+	local cells = {}
+	local half = Config.GRID_CELL_SIZE / 2
+	for _, grid in grids do
+		if grid.surface ~= "Floor" then
+			continue
+		end
+		local columns, rows = BuildRules.cellCount(grid)
+		for x = 0, columns - 1 do
+			for z = 0, rows - 1 do
+				local cframe = BuildRules.footprintCFrame(grid, x, z, 1, 0)
+				for _, route in routes do
+					if EnemyRules.gap(route, cframe.Position) <= Config.ENEMY_LANE_OFFSET + half then
+						table.insert(cells, cframe)
+						break
+					end
+				end
+			end
+		end
+	end
+	return cells
 end
 
 -- Each player's share of a kill's `reward` among `playerCount` players: rounded, at least 1.

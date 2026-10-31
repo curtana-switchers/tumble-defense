@@ -162,7 +162,7 @@ return function(instance: Instance): Types.Cleanup
 	end
 
 	local field = EnemyRules.readField(folder:GetAttributes())
-	local path = EnemyRules.route(field, instance:GetAttribute(ATTR.Route))
+	local path = EnemyRules.route(field, instance:GetAttribute(ATTR.Route), instance:GetAttribute(ATTR.Lane))
 	local model, body = build(instance.Name, stats)
 	local radius = stats.size / 2
 	local facing: Vector3? = nil

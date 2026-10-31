@@ -138,7 +138,8 @@ export type DefenseId = string
 export type DefenseKind = "Trap" | "Tower"
 
 -- `order` sorts the build menu. A defense mounts on one kind of `surface` and covers `size` x `size` cells;
--- `height` = how far it stands off the surface, in studs. Placing it costs `cost` coins.
+-- `height` = how far it stands off the surface and `reach` = how far its effect reaches sideways (ignoring
+-- height) from the footprint's middle, in studs. Placing it costs `cost` coins.
 export type DefenseStats = {
 	displayName: string,
 	order: number,
@@ -148,6 +149,7 @@ export type DefenseStats = {
 	cost: number,
 	size: number,
 	height: number,
+	reach: number,
 	color: Color3,
 }
 

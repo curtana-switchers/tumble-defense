@@ -11,7 +11,8 @@ local EnemyRules = {}
 EnemyRules.FOLDER = "Enemies"
 EnemyRules.TAG = "Enemy"
 
--- Each enemy Folder: Kind, Route (index into the field's routes), Distance (route distance at StartedAt),
+-- Each enemy Folder: Kind, Route (index into the field's routes), Lane (studs sideways from the route, see
+-- lanePath; its distances are along that lane), Distance (route distance at StartedAt),
 -- StartedAt (server time), Speed, Hp, MaxHp.
 -- While knocked it also has KnockOrigin, KnockVelocity, KnockAt and KnockRejoinMax (see Types.Knock);
 -- the walk attributes take over again once the knock plan ends. AttackAt = server time of its latest attack.
@@ -21,6 +22,7 @@ EnemyRules.TAG = "Enemy"
 EnemyRules.ATTR = table.freeze({
 	Kind = "Kind",
 	Route = "Route",
+	Lane = "Lane",
 	Distance = "Distance",
 	StartedAt = "StartedAt",
 	Speed = "Speed",
@@ -122,9 +124,61 @@ function EnemyRules.readField(attributes: { [string]: unknown }): Types.EnemyFie
 	}
 end
 
--- The route an enemy walks, from its Route attribute (the first route if it has none).
-function EnemyRules.route(field: Types.EnemyField, route: unknown): Types.EnemyPath
-	return if typeof(route) == "number" and field.routes[route] then field.routes[route] else field.routes[1]
+local function flat(vector: Vector3): Vector3
+	return Vector3.new(vector.X, 0, vector.Z)
+end
+
+-- `path` shifted `offset` studs sideways (the sign picks the side), keeping each corner's miter so the lane
+-- stays parallel. Enemies walk their own lane, so a crowd spreads across the path instead of walking single file.
+function EnemyRules.lanePath(path: Types.EnemyPath, offset: number): Types.EnemyPath
+	local points = path.points
+	if offset == 0 or #points < 2 then
+		return path
+	end
+	local function right(a: Vector3, b: Vector3): Vector3?
+		local direction = flat(b - a)
+		return if direction.Magnitude > 1e-6 then direction.Unit:Cross(Vector3.yAxis) else nil
+	end
+	local shifted = {}
+	for i, point in points do
+		local before = if i > 1 then right(points[i - 1], point) else nil
+		local after = if i < #points then right(point, points[i + 1]) else nil
+		local normal = before or after or Vector3.zero
+		if before and after and (before + after).Magnitude > 1e-3 then
+			local miter = (before + after).Unit
+			normal = miter / math.max(miter:Dot(before), 0.5)
+		end
+		shifted[i] = point + normal * offset
+	end
+	return EnemyRules.newPath(shifted)
+end
+
+-- The widest lane offset (either side) for an enemy of body `size`: Config.ENEMY_LANE_OFFSET, less whatever
+-- would push its body past Config.ENEMY_LANE_HALF_WIDTH.
+function EnemyRules.maxLane(size: number): number
+	return math.clamp(Config.ENEMY_LANE_HALF_WIDTH - size / 2, 0, Config.ENEMY_LANE_OFFSET)
+end
+
+-- The path an enemy walks, from its Route and Lane attributes (the first route and no offset if missing).
+function EnemyRules.route(field: Types.EnemyField, route: unknown, lane: unknown): Types.EnemyPath
+	local path = if typeof(route) == "number" and field.routes[route] then field.routes[route] else field.routes[1]
+	return if typeof(lane) == "number" then EnemyRules.lanePath(path, lane) else path
+end
+
+-- How far `point` is from the path, ignoring height.
+function EnemyRules.gap(path: Types.EnemyPath, point: Vector3): number
+	local points = path.points
+	local best = flat(point - points[1]).Magnitude
+	for i = 1, #points - 1 do
+		local a, b = flat(points[i]), flat(points[i + 1])
+		local segment = b - a
+		local p = flat(point)
+		local alpha = if segment.Magnitude > 1e-6
+			then math.clamp((p - a):Dot(segment) / segment:Dot(segment), 0, 1)
+			else 0
+		best = math.min(best, (p - a:Lerp(b, alpha)).Magnitude)
+	end
+	return best
 end
 
 -- An enemy's current knock from its attributes (`instance:GetAttributes()`), or nil while it walks.
@@ -239,10 +293,6 @@ end
 local function dropTime(vy: number, height: number): number
 	local g = Config.KNOCK_GRAVITY
 	return (vy + math.sqrt(math.max(0, vy * vy + 2 * g * math.max(0, height)))) / g
-end
-
-local function flat(vector: Vector3): Vector3
-	return Vector3.new(vector.X, 0, vector.Z)
 end
 
 -- Works out a whole knock: fly, land, skid, then walk back to `path` (the enemy's route), or drop into a pit
