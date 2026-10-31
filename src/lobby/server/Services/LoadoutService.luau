@@ -1,7 +1,7 @@
 --!strict
--- The loadout each lobby player picks: a starter weapon (WeaponRules.ATTR.Weapon) and starter traps in the
--- first Config.STARTER_TRAPS slots (LoadoutRules.slotAttr; Config.DEFAULT_TRAPS until a pick menu exists).
--- QueueService sends both to the match.
+-- The loadout each lobby player picks at a loadout stall (LoadoutMenu): a starter weapon (WeaponRules.ATTR.Weapon)
+-- and starter traps in the first Config.STARTER_TRAPS slots (LoadoutRules.slotAttr; Config.DEFAULT_TRAPS to begin
+-- with). Changes are free. QueueService sends both to the match.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -49,6 +49,19 @@ function LoadoutService.start()
 		{ Validate.oneOf(LoadoutRules.STARTER_WEAPONS) },
 		function(player, weapon)
 			player:SetAttribute(WeaponRules.ATTR.Weapon, weapon)
+		end
+	)
+	RemoteService.listen(
+		"RequestSetStarterTrap",
+		{ Validate.integer(1, Config.STARTER_TRAPS), Validate.oneOf(LoadoutRules.STARTER_TRAPS) },
+		function(player, index, id)
+			local slots = LoadoutRules.readSlots(player:GetAttributes())
+			local new = LoadoutRules.setStarterTrap(slots, index :: number, id :: Types.DefenseId)
+			if new then
+				for slot = 1, Config.STARTER_TRAPS do
+					player:SetAttribute(LoadoutRules.slotAttr(slot), new[slot])
+				end
+			end
 		end
 	)
 end

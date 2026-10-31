@@ -266,5 +266,174 @@
         </Item>
       </Item>
     </Item>
+    <Item class="Part" referent="10">
+      <Properties>
+        <string name="Name">LoadoutStall</string>
+        <bool name="Anchored">true</bool>
+        <token name="BottomSurface">0</token>
+        <CoordinateFrame name="CFrame">
+          <X>-22</X>
+          <Y>1.5</Y>
+          <Z>16</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <bool name="CanCollide">true</bool>
+        <Color3uint8 name="Color3uint8">9199415</Color3uint8>
+        <token name="Material">512</token>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>3</Y>
+          <Z>10</Z>
+        </Vector3>
+        <BinaryString name="Tags">TG9hZG91dFN0YWxs</BinaryString>
+        <token name="TopSurface">0</token>
+        <float name="Transparency">0</float>
+      </Properties>
+    <Item class="Part" referent="11">
+      <Properties>
+        <string name="Name">PostLeft</string>
+        <bool name="Anchored">true</bool>
+        <token name="BottomSurface">0</token>
+        <CoordinateFrame name="CFrame">
+          <X>-23.5</X>
+          <Y>4</Y>
+          <Z>11.5</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <bool name="CanCollide">true</bool>
+        <Color3uint8 name="Color3uint8">7228205</Color3uint8>
+        <token name="Material">512</token>
+        <Vector3 name="size">
+          <X>0.6</X>
+          <Y>8</Y>
+          <Z>0.6</Z>
+        </Vector3>
+        <token name="TopSurface">0</token>
+        <float name="Transparency">0</float>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="12">
+      <Properties>
+        <string name="Name">PostRight</string>
+        <bool name="Anchored">true</bool>
+        <token name="BottomSurface">0</token>
+        <CoordinateFrame name="CFrame">
+          <X>-23.5</X>
+          <Y>4</Y>
+          <Z>20.5</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <bool name="CanCollide">true</bool>
+        <Color3uint8 name="Color3uint8">7228205</Color3uint8>
+        <token name="Material">512</token>
+        <Vector3 name="size">
+          <X>0.6</X>
+          <Y>8</Y>
+          <Z>0.6</Z>
+        </Vector3>
+        <token name="TopSurface">0</token>
+        <float name="Transparency">0</float>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="13">
+      <Properties>
+        <string name="Name">Awning</string>
+        <bool name="Anchored">true</bool>
+        <token name="BottomSurface">0</token>
+        <CoordinateFrame name="CFrame">
+          <X>-22.5</X>
+          <Y>8.3</Y>
+          <Z>16</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <bool name="CanCollide">true</bool>
+        <Color3uint8 name="Color3uint8">13125180</Color3uint8>
+        <token name="Material">272</token>
+        <Vector3 name="size">
+          <X>5</X>
+          <Y>0.6</Y>
+          <Z>11</Z>
+        </Vector3>
+        <token name="TopSurface">0</token>
+        <float name="Transparency">0</float>
+      </Properties>
+    </Item>
+    <Item class="BillboardGui" referent="14">
+      <Properties>
+        <string name="Name">Label</string>
+        <bool name="AlwaysOnTop">true</bool>
+        <UDim2 name="Size">
+          <XS>0</XS>
+          <XO>240</XO>
+          <YS>0</YS>
+          <YO>60</YO>
+        </UDim2>
+        <Vector3 name="StudsOffset">
+          <X>0</X>
+          <Y>8.5</Y>
+          <Z>0</Z>
+        </Vector3>
+      </Properties>
+      <Item class="TextLabel" referent="15">
+        <Properties>
+          <string name="Name">Text</string>
+          <float name="BackgroundTransparency">1</float>
+          <Font name="FontFace">
+            <Family>
+              <url>rbxasset://fonts/families/FredokaOne.json</url>
+            </Family>
+            <Weight>400</Weight>
+            <Style>Normal</Style>
+          </Font>
+          <UDim2 name="Size">
+            <XS>1</XS>
+            <XO>0</XO>
+            <YS>1</YS>
+            <YO>0</YO>
+          </UDim2>
+          <string name="Text">LOADOUT</string>
+          <Color3 name="TextColor3">
+            <R>1</R>
+            <G>1</G>
+            <B>1</B>
+          </Color3>
+          <bool name="TextScaled">true</bool>
+          <float name="TextStrokeTransparency">0</float>
+        </Properties>
+      </Item>
+    </Item>
+    </Item>
   </Item>
 </roblox>

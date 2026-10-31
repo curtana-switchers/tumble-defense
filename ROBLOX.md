@@ -59,6 +59,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 | `PlayerSpawn` | marker | Where players appear in the arena |
 | `GridSurface` | part | Placeable grid. Defenses mount on its +Y face; X and Z sizes are multiples of `Config.GRID_CELL_SIZE`. Floor/wall/ceiling = UpVector points up/sideways/down |
 | `QueuePad` | lobby part | Match queue pad; `Mode` attribute (`"Survival"`) |
+| `LoadoutStall` | lobby part | Opens the loadout menu (E prompt, client-made) |
 
 ## Naming
 - Modules, components, services, types: PascalCase. Locals and functions: camelCase. Constants: UPPER_SNAKE.

@@ -1,7 +1,8 @@
 --!strict
 -- In the build phase, the build menu and placement (the coin counter is MatchHud's). Aiming always uses the
--- crosshair at screen center. B opens the menu: it frees the cursor (CameraController.setMenuOpen) so the build
--- menu, the weapon picker and the card can be clicked; picking a defense or leaving the build phase closes it.
+-- crosshair at screen center. B opens the loadout menu (LoadoutMenu: weapon and starter traps, LoadoutRules.swapCost)
+-- and frees the cursor (CameraController.setMenuOpen) so it, the build menu and the card can be clicked; B again,
+-- its Close button, picking a defense or leaving the build phase closes it.
 -- The menu lists the loadout's trap slots (LoadoutRules.slotAttr). Pick a defense (button or number key) and a
 -- see-through preview snaps to the grid under the crosshair: green
 -- where it fits, yellow where its reach misses every enemy lane (still placeable), red with the reason where
@@ -23,6 +24,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
+local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -168,7 +170,7 @@ function BuildController.start()
 	panel.BackgroundTransparency = 0.3
 	panel.Parent = gui
 	Instance.new("UICorner").Parent = panel
-	makeLabel(panel, "BUILD · [B] menu", 6, 26)
+	makeLabel(panel, "BUILD · [B] loadout", 6, 26)
 	local hintLabel = makeLabel(panel, "", panel.Size.Y.Offset - 42, 34)
 	hintLabel.TextWrapped = true
 
@@ -176,7 +178,19 @@ function BuildController.start()
 	local function setMenu(open: boolean)
 		menuOpen = open
 		CameraController.setMenuOpen(open)
+		LoadoutMenu.setOpen(open)
 	end
+	LoadoutMenu.start({
+		swapCost = function()
+			local wave = state:GetAttribute(MatchRules.ATTR.Wave)
+			return LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
+		end,
+		freeHint = "Free until wave 1 starts",
+		closeText = "[B] Close",
+		onClose = function()
+			setMenu(false)
+		end,
+	})
 
 	local function choose(id: Types.DefenseId?)
 		selected = if id == selected then nil else id

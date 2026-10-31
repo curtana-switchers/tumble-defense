@@ -9,6 +9,7 @@ Config.REMOTE_RATE_LIMIT_DEFAULT = { perSecond = 5, burst = 10 } :: Types.RateLi
 Config.REMOTE_RATE_LIMITS = {
 	RequestSetReady = { perSecond = 2, burst = 4 },
 	RequestEquipWeapon = { perSecond = 2, burst = 4 },
+	RequestSetStarterTrap = { perSecond = 3, burst = 5 },
 	-- Above the fastest weapon's rate; the weapon cooldown is checked separately.
 	RequestAttack = { perSecond = 15, burst = 15 },
 	RequestSpecial = { perSecond = 2, burst = 4 },
@@ -422,6 +423,10 @@ Config.LOADOUT_SLOTS = 6
 Config.STARTER_TRAPS = 3
 Config.DEFAULT_TRAPS = table.freeze({ "SpringPad", "WallPuncher", "Bonker" })
 Config.TEST_TRAPS = table.freeze({ "SpringPad", "Sprinkler", "WallPuncher", "ZapperCoil", "Bonker", "MagmaDropper" })
+-- Coins for each weapon or starter trap swap in the loadout menu (B) once wave 1 has started.
+Config.LOADOUT_SWAP_COST = 75
+-- How far (studs) a lobby player may walk from a loadout stall before its menu closes.
+Config.LOADOUT_STALL_RANGE = 14
 
 -- Sound effects (Sounds.play). Our own, made by scripts/gen_sounds.py into assets/sounds/ and uploaded;
 -- "" = silent. Frequent sounds sit quieter.

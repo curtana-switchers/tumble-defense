@@ -87,4 +87,33 @@ function LoadoutRules.slotOf(slots: { [number]: Types.DefenseId }, id: Types.Def
 	return nil
 end
 
+-- What changing the weapon or a starter trap costs in match wave `wave` (MatchRules.ATTR.Wave): free until
+-- wave 1 starts (its build phase is wave 1), Config.LOADOUT_SWAP_COST after. The lobby passes nil (always free).
+function LoadoutRules.swapCost(wave: number?): number
+	return if wave == nil or wave <= 1 then 0 else Config.LOADOUT_SWAP_COST
+end
+
+-- `slots` with starter trap `id` put in starter slot `index`, or nil when that's no change or not allowed (not a
+-- starter slot or trap, or `id` already fills a slot past the starter ones). A trap already in another starter
+-- slot trades places with this slot's. `changed` is false for such a trade (the same traps, so free).
+function LoadoutRules.setStarterTrap(
+	slots: { [number]: Types.DefenseId },
+	index: number,
+	id: Types.DefenseId
+): ({ [number]: Types.DefenseId }?, boolean)
+	if index < 1 or index > Config.STARTER_TRAPS or index % 1 ~= 0 or not table.find(starterTraps, id) then
+		return nil, false
+	end
+	local from = LoadoutRules.slotOf(slots, id)
+	if from == index or (from and from > Config.STARTER_TRAPS) then
+		return nil, false
+	end
+	local new = table.clone(slots)
+	if from then
+		new[from] = slots[index]
+	end
+	new[index] = id
+	return new, from == nil
+end
+
 return LoadoutRules

@@ -21,14 +21,10 @@ local BuildController = require(script.Parent.Controllers.BuildController)
 local CameraController = require(script.Parent.Controllers.CameraController)
 local EndScreen = require(script.Parent.Controllers.EndScreen)
 local MatchHud = require(script.Parent.Controllers.MatchHud)
-local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local SurfaceView = require(script.Parent.Controllers.SurfaceView)
 local Version = require(ReplicatedStorage.Shared.Version)
 local WeaponAnimator = require(script.Parent.Controllers.WeaponAnimator)
 local WeaponController = require(script.Parent.Controllers.WeaponController)
-local WeaponPicker = require(ReplicatedStorage.Shared.WeaponPicker)
-
-local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 
 MatchHud.start()
 EndScreen.start()
@@ -37,10 +33,6 @@ WeaponController.start()
 WeaponAnimator.start()
 task.spawn(SurfaceView.start)
 task.spawn(BuildController.start)
-WeaponPicker.start(function()
-	return Players.LocalPlayer:GetAttribute(MatchRules.ATTR.InMatch) == true
-		and state:GetAttribute(MatchRules.ATTR.Phase) == "Build"
-end, "[B] menu to swap")
 Binder.bindFolder(script.Parent.Components)
 
 print(`[Client] Hello {Players.LocalPlayer.Name}, match version {Version}`)

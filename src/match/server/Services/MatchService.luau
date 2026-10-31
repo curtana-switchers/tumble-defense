@@ -4,7 +4,7 @@
 -- falling or a passed surrender vote (MatchRules.surrenderOutcome) loses. Either way the end screen shows, then everyone goes back to the lobby.
 -- The match starts when the first party member arrives; others join as they arrive, and until then (or
 -- Config.PARTY_JOIN_TIMEOUT) they count toward ready-up and surrender votes. Characters and HP are
--- PlayerService's, loadouts LoadoutService's (weapons swapped only in the build phase). Wallets are EconomyService's (kills
+-- PlayerService's, loadouts LoadoutService's (swapped only in the build phase). Wallets are EconomyService's (kills
 -- pay everyone a share) and defenses DefenseService's (placed and sold only in the build phase; they fight
 -- on their own).
 -- State reaches clients as attributes (MatchRules.ATTR); intents arrive through RemoteService.
@@ -319,7 +319,10 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	local function canBuild(player: Player): boolean
 		return match.phase == "Build" and table.find(match.players, player) ~= nil
 	end
-	WeaponService.start(canBuild)
+	WeaponService.start()
+	LoadoutService.start(canBuild, function()
+		return match.wave
+	end)
 	local routes, pickRoute = MapService.getRoutes(match.arena)
 	EnemyService.start(routes, pickRoute, MapService.getPits(match.arena), min, max, onReachedCore)
 	EnemyService.onDefeated(function(kind, armored)

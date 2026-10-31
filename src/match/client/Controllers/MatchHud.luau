@@ -2,7 +2,7 @@
 -- Match HUD for players in a match. Top middle: wave and phase, the build countdown or enemies left, and a Core
 -- HP bar that flashes on hits; beside it the coin counter with a "+N" pop on gains; below it the Ready button
 -- (with the ready count, key F) in the build phase. A banner announces each wave and each cleared wave.
--- Bottom right (the weapon picker has bottom left): Surrender (key P), which needs a second press within
+-- Bottom right: Surrender (key P), which needs a second press within
 -- CONFIRM_TIME to start a vote (RequestSurrender). While a vote runs, a panel in its place shows the tally and
 -- time left with Yes/No buttons (keys Y and N). Each button shows its key, since the mouse is usually locked.
 -- Hidden once the match ends (EndScreen takes over). Reads the attributes MatchService sets (MatchRules.ATTR).
