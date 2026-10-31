@@ -32,6 +32,8 @@ local aiming = false
 local locked = false
 local freed = false
 local menuOpen = false
+-- True while alive in the build or combat phase, when the cursor locks unless freed.
+local lockable = false
 -- Current kick in degrees: up and sideways.
 local kickPitch, kickYaw = 0, 0
 -- The kick already in the camera: Roblox's camera starts each frame from the last one's look, so only the
@@ -46,6 +48,14 @@ end
 -- True while the mouse is locked to the crosshair at screen center.
 function CameraController.isMouseLocked(): boolean
 	return locked
+end
+
+-- The key hint for freeing or relocking the cursor, or nil when Ctrl has nothing to toggle.
+function CameraController.cursorHint(): string?
+	if not lockable or menuOpen or aiming then
+		return nil
+	end
+	return if freed then "[Ctrl] Lock cursor" else "[Ctrl] Free cursor"
 end
 
 -- Frees the cursor while `open` is true, for clicking a menu.
@@ -90,7 +100,8 @@ function CameraController.start()
 			and stats.kind == "Ranged"
 			and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
 		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
-		locked = alive and (aiming or ((phase == "Build" or phase == "Combat") and not freed and not menuOpen))
+		lockable = alive and (phase == "Build" or phase == "Combat")
+		locked = alive and (aiming or (lockable and not freed and not menuOpen))
 
 		blend += ((if aiming then 1 else 0) - blend) * (1 - math.exp(-EASE_RATE * dt))
 		camera.FieldOfView = Config.CAMERA_FOV + (Config.CAMERA_AIM_FOV - Config.CAMERA_FOV) * blend

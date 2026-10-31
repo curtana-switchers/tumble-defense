@@ -1,6 +1,6 @@
 --!strict
--- Attack input and local feedback for the equipped weapon, plus the HP bar and respawn countdown (hidden
--- once the match ends).
+-- Attack input and local feedback for the equipped weapon, plus the HP bar, respawn countdown and the
+-- cursor key hint (CameraController.cursorHint), all hidden once the match ends.
 -- Left mouse attacks (held for automatic weapons, not while placing a defense) where the character faces,
 -- pitched toward the crosshair; E uses the special the same way. The client only sends the aim direction (RequestAttack, RequestSpecial);
 -- WeaponService finds the hits. Tracers (from the barrel), swing flashes and camera recoil are this client's
@@ -248,6 +248,19 @@ function WeaponController.start()
 	local specialFill = specialBar:FindFirstChildOfClass("Frame") :: Frame
 	local specialLabel = specialBar:FindFirstChildOfClass("TextLabel") :: TextLabel
 
+	-- Above the special bar: how to free or relock the cursor.
+	local cursorHint = Instance.new("TextLabel")
+	cursorHint.AnchorPoint = Vector2.new(0.5, 1)
+	cursorHint.Position = UDim2.new(0.5, 0, 1, -90)
+	cursorHint.Size = UDim2.fromOffset(220, 20)
+	cursorHint.BackgroundTransparency = 1
+	cursorHint.Font = FONT
+	cursorHint.TextSize = 16
+	cursorHint.TextColor3 = Color3.new(1, 1, 1)
+	cursorHint.TextTransparency = 0.2
+	cursorHint.TextStrokeTransparency = 0.5
+	cursorHint.Parent = gui
+
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local held = false
@@ -373,6 +386,9 @@ function WeaponController.start()
 		local alive = character ~= nil and humanoid ~= nil and humanoid.Health > 0
 		-- Attacks and placing both aim at screen center, so show it whenever alive.
 		crosshair.Visible = CameraController.isMouseLocked() or alive
+		local hint = CameraController.cursorHint()
+		cursorHint.Visible = hint ~= nil
+		cursorHint.Text = hint or ""
 
 		if humanoid and alive then
 			fill.Size = UDim2.fromScale(math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1), 1)
