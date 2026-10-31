@@ -49,7 +49,7 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 - [x] 🎮 Checkpoint: build defenses and try combos
 - [x] 0.1.15.0 Fantasy theme and enemy looks: rename Zipper/Bumbler/Brute to Goblin/Orc/Ogre and the Toy Workshop map to Tinker's Keep; a distinct cartoony model per size built from Parts in code, with named mount points (Head, Front, Chest) for armor; tumbling, hurt flash, status look and lunge keep working
 - [x] 🎮 Checkpoint: judge the new enemy looks
-- [ ] 0.1.15.1 Enemy animations (client-side, procedural on the body parts): subtle hit reaction (recoil/squash by hit direction), attack wind-up and swing (Ogre club, Orc/Goblin swipe) synced to the lunge, status idles (Shock jitter, Ice slowed/stiff, Steady/stun wobble), walk bob per size
+- [x] 0.1.15.1 Enemy animations (client-side, procedural on the body parts): subtle hit reaction (recoil/squash by hit direction), attack wind-up and swing (Ogre club, Orc/Goblin swipe) synced to the lunge, status idles (Shock jitter, Ice slowed/stiff, Steady/stun wobble), walk bob per size
 - [ ] 0.1.16.0 Armored modifier: armor pieces on the mount points, Heavy bonus, Shock- and Ice-only statuses, Shatter knocks off a piece, client-side debris
 - [ ] 0.1.17.0 Enchanted modifier: aura framework, Swift and Jamming, Ogres and Jammers attack defenses, defense destruction
 - [ ] 0.1.18.0 Upgrades: 3 tiers per defense, upgrade/sell UI, refunds

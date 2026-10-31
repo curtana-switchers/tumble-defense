@@ -3,12 +3,14 @@
 -- It flashes white when hurt (with a damage number colored by HitElement and a burst), lunges forward when it
 -- attacks, pops at 0 HP and poofs when it goes another way (a pit or the Core). Its statuses tint it, change its
 -- material, give off particles and show as labels above it; combos pop their name.
--- The model comes from EnemyLook. The visual is local to this client; the server only has the tagged Folder.
+-- The model comes from EnemyLook and EnemyAnimator poses it (walk, hit recoil, attack swings, status poses).
+-- The visual is local to this client; the server only has the tagged Folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Parent.Effects)
+local EnemyAnimator = require(script.Parent.Parent.EnemyAnimator)
 local EnemyLook = require(script.Parent.Parent.EnemyLook)
 local Sounds = require(script.Parent.Parent.Sounds)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
@@ -18,14 +20,15 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local ATTR = EnemyRules.ATTR
 -- Higher turns faster toward the direction of travel.
 local TURN_RATE = 10
-local BOB_HEIGHT = 0.4
-local BOB_SPEED = 0.6 -- bobs per stud walked
 local HURT_TIME = 0.15
 local LUNGE_TIME = 0.25
 -- Lunge distance, as a share of the body size.
 local LUNGE_REACH = 0.4
 -- Hits of at least this much damage get a big number.
 local BIG_HIT = 30
+-- Hit recoil strength per share of max HP lost, and its floor.
+local RECOIL_PER_HP = 4
+local RECOIL_MIN = 0.3
 -- How far the body color leans toward its strongest status's color.
 local STATUS_TINT = 0.6
 local STATUS_PARTICLES = 8 -- per second
@@ -129,6 +132,8 @@ return function(instance: Instance): Types.Cleanup
 	local path = EnemyRules.route(field, instance:GetAttribute(ATTR.Route), instance:GetAttribute(ATTR.Lane))
 	local enemyLook = EnemyLook.build(instance.Name, kind :: Types.EnemyKind, stats)
 	local model, body = enemyLook.model, enemyLook.root
+	local animator = EnemyAnimator.new(enemyLook, kind :: Types.EnemyKind, stats)
+	local knockSeen: number? = nil
 	local radius = stats.size / 2
 	local facing: Vector3? = nil
 	local walked = 0
@@ -215,16 +220,15 @@ return function(instance: Instance): Types.Cleanup
 			position, direction = EnemyRules.sample(path, distance)
 			phase, spin = "Walk", 0
 		end
-		if phase == "Walk" or phase == "Return" then
-			walked += if last then (position - last).Magnitude else 0
+		local walking = phase == "Walk" or phase == "Return"
+		local step = if last then (position - last).Magnitude else 0
+		if walking then
+			walked += step
 			facing = if facing then facing:Lerp(direction, 1 - math.exp(-TURN_RATE * dt)).Unit else direction
 		end
 		last = position
 		local look = facing or direction
-		local bob = if phase == "Walk" or phase == "Return"
-			then math.abs(math.sin(walked * BOB_SPEED * math.pi)) * BOB_HEIGHT
-			else 0
-		local center = position + Vector3.new(0, radius + bob, 0)
+		local center = position + Vector3.new(0, radius, 0)
 		local tumble = CFrame.identity
 		if spin ~= 0 then
 			-- Flip forward along the flight, around the axis across it.
@@ -255,8 +259,24 @@ return function(instance: Instance): Types.Cleanup
 				return
 			end
 			Sounds.play("EnemyHit", center)
+			-- Recoils along a fresh knock, else away from the camera.
+			local push = center - workspace.CurrentCamera.CFrame.Position
+			if knock and knock.at ~= knockSeen and knock.velocity.Magnitude > 0 then
+				push = knock.velocity
+			end
+			local maxHp = attributes[ATTR.MaxHp]
+			local share = if typeof(maxHp) == "number" and maxHp > 0 then lost / maxHp else 0
+			animator.hit(body.CFrame:VectorToObjectSpace(push), math.clamp(share * RECOIL_PER_HP, RECOIL_MIN, 1))
 		end
+		knockSeen = if knock then knock.at else nil
 		hp = newHp
+		animator.step(dt, {
+			walked = walked,
+			moving = walking and step > dt * 0.5,
+			knocked = not walking,
+			attributes = attributes,
+			time = time,
+		})
 		local hurt = math.clamp(1 - (os.clock() - hurtAt) / HURT_TIME, 0, 1)
 		if hurt > 0 or wasHurt then
 			paint(hurt)

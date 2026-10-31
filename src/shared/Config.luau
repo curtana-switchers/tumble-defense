@@ -351,6 +351,7 @@ Config.STATUSES = {
 		stun = true,
 		removes = { "Chilled", "Burning", "Blazing" },
 		material = Enum.Material.Ice,
+		pose = "Frozen",
 	},
 	Petrified = {
 		displayName = "Petrified",
@@ -363,6 +364,7 @@ Config.STATUSES = {
 		damageTakenExcept = "Heavy",
 		removes = { "Stiff" },
 		material = Enum.Material.Slate,
+		pose = "Frozen",
 	},
 	Electrocuted = {
 		displayName = "Electrocuted",
@@ -373,6 +375,7 @@ Config.STATUSES = {
 		stun = true,
 		removes = { "Shocked" },
 		material = Enum.Material.Neon,
+		pose = "Jitter",
 	},
 	Blazing = {
 		displayName = "Blazing",
@@ -401,6 +404,7 @@ Config.STATUSES = {
 		duration = 0.6,
 		stacks = 1,
 		stun = true,
+		pose = "Jitter",
 	},
 	Chilled = {
 		displayName = "Chilled",
@@ -411,6 +415,7 @@ Config.STATUSES = {
 		speed = 0.5,
 		becomes = "Frozen",
 		removes = { "Burning" },
+		pose = "Slowed",
 	},
 	-- Builds Petrify, like Chilled builds Frozen.
 	Stiff = {
@@ -421,6 +426,7 @@ Config.STATUSES = {
 		stacks = 4,
 		speed = 0.6,
 		becomes = "Petrified",
+		pose = "Slowed",
 	},
 	Oiled = {
 		displayName = "Oiled",
@@ -472,6 +478,7 @@ Config.STATUSES = {
 		duration = 1.2,
 		stacks = 1,
 		stun = true,
+		pose = "Wobble",
 	},
 	-- Stun immunity (Config.STUN_IMMUNITY), so stuns can't chain forever. Not drawn.
 	Steady = {
@@ -481,6 +488,7 @@ Config.STATUSES = {
 		duration = 2,
 		stacks = 1,
 		hidden = true,
+		pose = "Recover",
 	},
 } :: { [Types.StatusId]: Types.StatusStats }
 

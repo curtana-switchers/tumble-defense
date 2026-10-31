@@ -48,6 +48,8 @@ export type Element = "Physical" | "Heavy" | "Water" | "Fire" | "Ice" | "Shock" 
 
 -- A key of Config.STATUSES ("Wet", "Chilled"). Plain string, like WeaponId.
 export type StatusId = string
+-- Frozen = holds still, Jitter = shakes, Slowed = small stiff moves, Wobble = dizzy sway, Recover = faint sway.
+export type StatusPose = "Frozen" | "Jitter" | "Slowed" | "Wobble" | "Recover"
 
 -- What a status does while an enemy has it. See DESIGN.md, Statuses, and StatusRules.
 -- `order` = which look wins on the enemy (lowest first). Applying it again adds a stack, up to `stacks`, and
@@ -77,6 +79,8 @@ export type StatusStats = {
 	-- Statuses that stop it: applying it ends them instead (Fire dries off Wet).
 	blockedBy: { StatusId }?,
 	material: Enum.Material?,
+	-- How the enemy's body moves while it has it (EnemyAnimator).
+	pose: StatusPose?,
 }
 
 -- An enemy with `status` hit by `element`: the status ends, the hit deals `damage` extra and adds `apply`.

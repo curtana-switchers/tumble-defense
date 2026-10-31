@@ -1,0 +1,242 @@
+--!strict
+-- Poses an EnemyLook model every frame by turning its bones around their pivots (Weld C0s, Root space).
+-- Walk: legs and arms swing, the body bobs and rolls, by size. Hit: the body tilts away and squashes, then
+-- springs back. Attack: a wind-up before the expected next attack and a swing at the lunge (Ogre club smash,
+-- Orc/Goblin swipe with alternating hands). Knocked: arms flail. Statuses pick a pose (StatusStats.pose).
+-- Presentation only; the server never sees any of it.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local EnemyLook = require(script.Parent.EnemyLook)
+local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
+local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
+local Types = require(ReplicatedStorage.Shared.Types)
+
+-- `stride` = studs per step, `bob` = studs of bounce per step, `sway` = side roll, `leg`/`arm` = swing (radians).
+type Style = { stride: number, bob: number, sway: number, leg: number, arm: number, smash: boolean }
+
+local STYLES: { [Types.EnemyKind]: Style } = {
+	Goblin = { stride = 1.4, bob = 0.3, sway = 0.08, leg = 0.8, arm = 0.7, smash = false },
+	Orc = { stride = 2.2, bob = 0.3, sway = 0.1, leg = 0.6, arm = 0.45, smash = false },
+	Ogre = { stride = 3.5, bob = 0.35, sway = 0.14, leg = 0.45, arm = 0.25, smash = true },
+}
+
+-- One attack pose: arm turn (X forward, Y across, Z out to the side, for the +X arm), weapon wrist turn, body
+-- twist (Y) and forward lean (X).
+type Swing = { arm: Vector3, wrist: number, twist: number, lean: number }
+
+local REST: Swing = { arm = Vector3.zero, wrist = 0, twist = 0, lean = 0 }
+local SMASH_WIND: Swing = { arm = Vector3.new(2.5, 0, 0.2), wrist = 0.4, twist = -0.15, lean = -0.15 }
+local SMASH_HIT: Swing = { arm = Vector3.new(0.5, 0, 0), wrist = -2, twist = 0.1, lean = 0.3 }
+local SWIPE_WIND: Swing = { arm = Vector3.new(-0.3, 0, 1.4), wrist = 0, twist = -0.3, lean = -0.05 }
+local SWIPE_HIT: Swing = { arm = Vector3.new(1.4, 0.8, 0), wrist = 0, twist = 0.4, lean = 0.15 }
+
+-- Attack timeline (seconds from AttackAt): reach the wind-up, swing, hold, recover. The swing lands at the
+-- lunge's peak (Enemy LUNGE_TIME / 2).
+local WIND_TIME = 0.05
+local SWING_TIME = 0.08
+local HOLD_TIME = 0.08
+local RECOVER_TIME = 0.3
+-- How early before the expected next attack the wind-up starts, and how late it gives up.
+local PREWIND = 0.35
+local PREWIND_LATE = 0.25
+
+-- Hit spring: tilt (radians per unit) and squash (share of height) per unit of strength.
+local HIT_TILT = 0.35
+local HIT_SQUASH = 0.25
+local SPRING = 180
+local DAMPING = 14
+-- Higher eases the gait in and out faster.
+local GAIT_RATE = 8
+local BREATHE = 0.025
+local JITTER = 0.06 -- studs per stud of radius
+local WOBBLE = 0.18 -- radians
+local RECOVER_WOBBLE = 0.06
+local SLOWED = 0.5 -- swing size and anim speed while slowed
+local MAX_DT = 0.05 -- keeps the spring steady through frame hitches
+
+local function lerpSwing(a: Swing, b: Swing, t: number): Swing
+	return {
+		arm = a.arm:Lerp(b.arm, t),
+		wrist = a.wrist + (b.wrist - a.wrist) * t,
+		twist = a.twist + (b.twist - a.twist) * t,
+		lean = a.lean + (b.lean - a.lean) * t,
+	}
+end
+
+local function easeOut(t: number): number
+	return 1 - (1 - t) ^ 2
+end
+
+local function smooth(t: number): number
+	return t * t * (3 - 2 * t)
+end
+
+-- Turns around `pivot` by `rotation`.
+local function around(pivot: Vector3, rotation: CFrame): CFrame
+	return CFrame.new(pivot) * rotation * CFrame.new(-pivot)
+end
+
+local function armTurn(euler: Vector3, side: number): CFrame
+	return CFrame.Angles(euler.X, euler.Y * side, euler.Z * side)
+end
+
+export type State = {
+	-- Studs walked so far, and whether it moved this frame.
+	walked: number,
+	moving: boolean,
+	-- In the air or sliding from a knock.
+	knocked: boolean,
+	attributes: { [string]: unknown },
+	time: number,
+}
+
+export type Animator = {
+	-- A hit pushing the body along `direction` (Root space), `strength` 0..1.
+	hit: (direction: Vector3, strength: number) -> (),
+	step: (dt: number, state: State) -> (),
+}
+
+local EnemyAnimator = {}
+
+function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: Types.EnemyStats): Animator
+	local style = STYLES[kind]
+	local radius = stats.size / 2
+	local pivots = look.pivots
+	local gait = 0
+	local clock = 0
+	-- Hit spring: x/z = tilt toward, y = squash.
+	local spring = Vector3.zero
+	local springVelocity = Vector3.zero
+	local attackAt: number? = nil
+	local windFrom = 0
+	local swings = 0
+
+	local animator = {} :: Animator
+
+	function animator.hit(direction, strength)
+		local flat = Vector3.new(direction.X, 0, direction.Z)
+		local push = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, 1)
+		springVelocity += (push * HIT_TILT + Vector3.new(0, HIT_SQUASH, 0)) * strength * 12
+	end
+
+	function animator.step(dt, state)
+		local poses: { [string]: boolean } = {}
+		for status, statusStats in Config.STATUSES do
+			if statusStats.pose and typeof(state.attributes[StatusRules.attr(status)]) == "number" then
+				poses[statusStats.pose] = true
+			end
+		end
+		if poses.Frozen then
+			return -- holds whatever pose it had
+		end
+		dt = math.min(dt, MAX_DT)
+		local slowed = if poses.Slowed then SLOWED else 1
+		clock += dt * slowed
+
+		gait += ((if state.moving then 1 else 0) - gait) * (1 - math.exp(-GAIT_RATE * dt))
+		springVelocity += (-spring * SPRING - springVelocity * DAMPING) * dt
+		spring += springVelocity * dt
+
+		-- Walk cycle: one step per stride; legs and arms swing opposite, body bobs per step and rolls side to side.
+		local cycle = state.walked / style.stride * math.pi
+		local swingSize = gait * slowed
+		local legSwing = math.sin(cycle) * style.leg * swingSize
+		local armSwing = math.sin(cycle) * style.arm * swingSize
+		local bob = math.abs(math.sin(cycle)) * style.bob * gait
+		local roll = math.sin(cycle) * style.sway * swingSize
+		local breathe = 1 + math.sin(clock * 2.5) * BREATHE * (1 - gait)
+
+		-- Attack.
+		local newAttackAt = state.attributes[EnemyRules.ATTR.AttackAt]
+		local swing = REST
+		local swingSide = 1
+		if typeof(newAttackAt) == "number" then
+			if newAttackAt ~= attackAt then
+				swings += 1
+				attackAt = newAttackAt
+			end
+			swingSide = if style.smash or swings % 2 == 1 then 1 else -1
+			local wind = if style.smash then SMASH_WIND else SWIPE_WIND
+			local strike = if style.smash then SMASH_HIT else SWIPE_HIT
+			local age = state.time - newAttackAt
+			if age < WIND_TIME then
+				swing = lerpSwing(REST, wind, windFrom + (1 - windFrom) * age / WIND_TIME)
+			elseif age < WIND_TIME + SWING_TIME then
+				swing = lerpSwing(wind, strike, easeOut((age - WIND_TIME) / SWING_TIME))
+			elseif age < WIND_TIME + SWING_TIME + HOLD_TIME then
+				swing = strike
+			elseif age < WIND_TIME + SWING_TIME + HOLD_TIME + RECOVER_TIME then
+				swing = lerpSwing(strike, REST, smooth((age - WIND_TIME - SWING_TIME - HOLD_TIME) / RECOVER_TIME))
+			else
+				-- Winds up toward the next attack when one is due (it attacks every `attackCooldown` while in reach).
+				local untilNext = newAttackAt + stats.attackCooldown - state.time
+				local prewind = 0
+				if untilNext < PREWIND and untilNext > -PREWIND_LATE and not state.knocked and not poses.Wobble then
+					prewind = smooth(math.clamp(1 - untilNext / PREWIND, 0, 1))
+				end
+				windFrom = prewind
+				swingSide = if style.smash or (swings + 1) % 2 == 1 then 1 else -1
+				swing = lerpSwing(REST, wind, prewind)
+			end
+		end
+
+		-- Body: around the feet. Roll, lean from the swing, hit tilt, then status sways.
+		local tilt = Vector3.new(spring.X, 0, spring.Z)
+		local bodyTurn = CFrame.Angles(swing.lean, swing.twist * swingSide, roll)
+		if tilt.Magnitude > 1e-4 then
+			bodyTurn = CFrame.fromAxisAngle(Vector3.new(tilt.Z, 0, -tilt.X).Unit, tilt.Magnitude) * bodyTurn
+		end
+		local headTurn = CFrame.Angles(-legSwing * 0.1, 0, -roll * 0.5)
+		local offset = Vector3.new(0, bob, 0)
+		if poses.Wobble or poses.Recover then
+			local amount = if poses.Wobble then WOBBLE else RECOVER_WOBBLE
+			local angle = clock * 4
+			bodyTurn = CFrame.Angles(math.sin(angle) * amount, 0, math.cos(angle) * amount) * bodyTurn
+			headTurn = CFrame.Angles(math.sin(angle * 1.3) * amount * 1.5, 0, math.cos(angle * 1.3) * amount * 2)
+				* headTurn
+		end
+		local armOut = 0
+		if poses.Jitter then
+			offset += Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * radius * JITTER * 2
+			headTurn = CFrame.Angles((math.random() - 0.5) * 0.3, 0, (math.random() - 0.5) * 0.3) * headTurn
+			armOut = 0.9 + (math.random() - 0.5) * 0.4
+		end
+		local flail = if state.knocked then math.sin(clock * 20) * 0.4 else 0
+		if state.knocked then
+			armOut = math.max(armOut, 1.6)
+		end
+		-- Squash keeps the volume: shorter and wider.
+		local squash = math.clamp(spring.Y, -0.3, 0.4)
+		local scale = Vector3.new(1 + squash * 0.5, (1 - squash) * breathe, 1 + squash * 0.5)
+
+		local feet = pivots.Body
+		local body = CFrame.new(offset) * around(feet, bodyTurn)
+		local bones: { [string]: CFrame } = {
+			Body = CFrame.identity,
+			Head = around(pivots.Head, headTurn),
+			LegL = around(pivots.LegL, CFrame.Angles(legSwing, 0, 0)),
+			LegR = around(pivots.LegR, CFrame.Angles(-legSwing, 0, 0)),
+		}
+		for _, side in { -1, 1 } do
+			local euler = Vector3.new((armSwing + flail) * side, 0, armOut)
+			if side == swingSide then
+				euler += swing.arm
+			end
+			bones[if side == 1 then "ArmR" else "ArmL"] =
+				around(if side == 1 then pivots.ArmR else pivots.ArmL, armTurn(euler, side))
+		end
+		-- Only the Ogre holds a weapon, in its +X hand, and only smashes swing the wrist.
+		bones.Weapon = bones.ArmR * around(pivots.Weapon, CFrame.Angles(swing.wrist, 0, 0))
+
+		for _, joint in look.joints do
+			local frame = body * bones[joint.bone] * joint.base
+			local position = feet + (frame.Position - feet) * scale
+			joint.weld.C0 = CFrame.new(position) * frame.Rotation
+		end
+	end
+
+	return animator
+end
+
+return EnemyAnimator

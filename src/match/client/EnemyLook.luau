@@ -1,14 +1,34 @@
 --!strict
 -- Builds an enemy's cartoony model from Parts: a Goblin, Orc or Ogre, sized to its `size` and facing -Z.
 -- Every part is welded to an invisible anchored Root at the body's center; moving Root moves the whole model.
+-- Each weld belongs to a bone (head, an arm, a leg, the weapon) that EnemyAnimator turns around its pivot.
 -- Root holds the mount points (Attachments named in MOUNTS) that armor attaches to.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Types = require(ReplicatedStorage.Shared.Types)
 
 export type Tinted = { part: Part, color: Color3 }
+export type Bone = "Body" | "Head" | "ArmL" | "ArmR" | "LegL" | "LegR" | "Weapon"
+export type Pivots = {
+	Body: Vector3,
+	Head: Vector3,
+	ArmL: Vector3,
+	ArmR: Vector3,
+	LegL: Vector3,
+	LegR: Vector3,
+	Weapon: Vector3,
+}
+-- `base` = the part's rest frame in Root space.
+export type Joint = { weld: Weld, base: CFrame, bone: Bone }
 -- `tinted` = the parts that take the hurt flash and status looks (all but eyes and teeth), with their own colors.
-export type Look = { model: Model, root: Part, tinted: { Tinted } }
+-- `pivots` = where each bone turns, in Root space (the Weapon turns around the hand that holds it).
+export type Look = {
+	model: Model,
+	root: Part,
+	tinted: { Tinted },
+	joints: { Joint },
+	pivots: Pivots,
+}
 
 local EnemyLook = {}
 
@@ -24,11 +44,43 @@ local WOOD = Color3.fromRGB(140, 95, 55)
 
 local VERTICAL = CFrame.Angles(0, 0, math.pi / 2) -- turns a Cylinder's X axis upright
 
+local NO_PIVOTS: Pivots = {
+	Body = Vector3.zero,
+	Head = Vector3.zero,
+	ArmL = Vector3.zero,
+	ArmR = Vector3.zero,
+	LegL = Vector3.zero,
+	LegR = Vector3.zero,
+	Weapon = Vector3.zero,
+}
+
+-- Part names that move with a bone other than Body; arms and legs pick a side by X.
+local BONE_OF: { [string]: string } = {
+	Head = "Head",
+	Eye = "Head",
+	Pupil = "Head",
+	Ear = "Head",
+	Nose = "Head",
+	Mouth = "Head",
+	Brow = "Head",
+	Tusk = "Head",
+	Topknot = "Head",
+	Jaw = "Head",
+	Tooth = "Head",
+	Hand = "Arm",
+	Fist = "Arm",
+	Leg = "Leg",
+	Club = "Weapon",
+	ClubHead = "Weapon",
+}
+
 type Builder = {
 	part: (name: string, shape: Enum.PartType, size: Vector3, at: CFrame, color: Color3) -> (),
 	ball: (name: string, diameter: number, at: Vector3, color: Color3) -> (),
 	eyes: (at: Vector3, apart: number, size: number) -> (),
 	mounts: (head: Vector3, chest: Vector3, front: Vector3) -> (),
+	-- Shoulder and hip are on the +X side and mirrored; `weapon` = the hand holding a weapon, if any.
+	pivots: (neck: Vector3, shoulder: Vector3, hip: Vector3, weapon: Vector3?) -> (),
 }
 
 -- Positions and sizes passed to the builder are in units of the body radius.
@@ -40,17 +92,23 @@ local function newBuilder(look: Look, radius: number): Builder
 		part.Name = name
 		part.Shape = shape
 		part.Size = size * radius
-		part.CFrame = CFrame.new(at.Position * radius) * at.Rotation
+		local base = CFrame.new(at.Position * radius) * at.Rotation
+		part.CFrame = base
 		part.Color = color
 		part.Material = Enum.Material.SmoothPlastic
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CanTouch = false
 		part.Massless = true
-		local weld = Instance.new("WeldConstraint")
+		local weld = Instance.new("Weld")
 		weld.Part0 = look.root
 		weld.Part1 = part
+		weld.C0 = base
 		weld.Parent = part
+		local group = BONE_OF[name] or "Body"
+		local side = if at.Position.X > 0 then "R" else "L"
+		local bone = if group == "Arm" or group == "Leg" then group .. side else group
+		table.insert(look.joints, { weld = weld, base = base, bone = bone :: Bone })
 		part.Parent = look.model
 		if color ~= EYE and color ~= PUPIL and color ~= TOOTH then
 			table.insert(look.tinted, { part = part, color = color })
@@ -77,6 +135,19 @@ local function newBuilder(look: Look, radius: number): Builder
 			attachment.Position = at * radius
 			attachment.Parent = look.root
 		end
+	end
+
+	function builder.pivots(neck, shoulder, hip, weapon)
+		local mirror = Vector3.new(-1, 1, 1)
+		look.pivots = {
+			Body = Vector3.new(0, -radius, 0),
+			Head = neck * radius,
+			ArmR = shoulder * radius,
+			ArmL = shoulder * mirror * radius,
+			LegR = hip * radius,
+			LegL = hip * mirror * radius,
+			Weapon = (weapon or Vector3.zero) * radius,
+		}
 	end
 
 	return builder
@@ -123,6 +194,7 @@ local BUILDERS: { [Types.EnemyKind]: (b: Builder, skin: Color3) -> () } = {
 		b.part("Mouth", Enum.PartType.Block, Vector3.new(0.3, 0.05, 0.05), CFrame.new(0, 0.12, -0.5), HAIR)
 		b.eyes(Vector3.new(0, 0.52, -0.47), 0.2, 0.3)
 		b.mounts(Vector3.new(0, 0.9, -0.05), Vector3.new(0, -0.35, -0.47), Vector3.new(0, -0.35, -0.8))
+		b.pivots(Vector3.new(0, -0.05, -0.05), Vector3.new(0.4, -0.25, 0), Vector3.new(0.22, -0.68, 0))
 	end,
 
 	-- Medium: broad and chunky, tusks, angry brows and a topknot.
@@ -160,6 +232,7 @@ local BUILDERS: { [Types.EnemyKind]: (b: Builder, skin: Color3) -> () } = {
 		b.ball("Topknot", 0.25, Vector3.new(0, 0.9, -0.15), HAIR)
 		b.eyes(Vector3.new(0, 0.58, -0.5), 0.15, 0.2)
 		b.mounts(Vector3.new(0, 0.88, -0.2), Vector3.new(0, -0.15, -0.62), Vector3.new(0, -0.2, -0.95))
+		b.pivots(Vector3.new(0, 0.2, -0.15), Vector3.new(0.62, 0.05, 0), Vector3.new(0.28, -0.7, 0))
 	end,
 
 	-- Large: huge belly, tiny head with an underbite, big fists and a club.
@@ -195,6 +268,7 @@ local BUILDERS: { [Types.EnemyKind]: (b: Builder, skin: Color3) -> () } = {
 		b.part("Club", Enum.PartType.Cylinder, Vector3.new(1.1, 0.24, 0.24), along(fist, up, 1.1), WOOD)
 		b.ball("ClubHead", 0.42, fist + up * 1.05, WOOD)
 		b.mounts(Vector3.new(0, 0.85, -0.25), Vector3.new(0, -0.1, -0.68), Vector3.new(0, -0.2, -1))
+		b.pivots(Vector3.new(0, 0.3, -0.2), Vector3.new(0.7, 0.15, 0), Vector3.new(0.3, -0.78, 0), fist)
 	end,
 }
 
@@ -204,6 +278,7 @@ function EnemyLook.build(name: string, kind: Types.EnemyKind, stats: Types.Enemy
 	local root = Instance.new("Part")
 	root.Name = "Root"
 	root.Size = Vector3.one * 0.2
+	root.CFrame = CFrame.identity
 	root.Transparency = 1
 	root.Anchored = true
 	root.CanCollide = false
@@ -211,7 +286,7 @@ function EnemyLook.build(name: string, kind: Types.EnemyKind, stats: Types.Enemy
 	root.CanTouch = false
 	root.Parent = model
 	model.PrimaryPart = root
-	local look: Look = { model = model, root = root, tinted = {} }
+	local look: Look = { model = model, root = root, tinted = {}, joints = {}, pivots = NO_PIVOTS }
 	BUILDERS[kind](newBuilder(look, stats.size / 2), stats.color)
 	return look
 end
