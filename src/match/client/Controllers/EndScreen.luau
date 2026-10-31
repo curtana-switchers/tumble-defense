@@ -1,5 +1,5 @@
 --!strict
--- Shows the match result (win or loss), the wave it ended on, and the countdown back to the lobby.
+-- Shows the match result (win, loss or surrender), the wave it ended on, and the countdown back to the lobby.
 -- Reads the attributes MatchService sets (MatchRules.ATTR).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -58,15 +58,18 @@ function EndScreen.start()
 		local result = state:GetAttribute(ATTR.Result)
 		gui.Enabled = player:GetAttribute(ATTR.InMatch) == true
 			and state:GetAttribute(ATTR.Phase) == "Ended"
-			and (result == "Won" or result == "Lost")
+			and (result == "Won" or result == "Lost" or result == "Surrendered")
 		if not gui.Enabled then
 			return
 		end
 		local won = result == "Won"
 		local wave = state:GetAttribute(ATTR.Wave) :: number? or 0
-		titleLabel.Text = if won then "VICTORY!" else "DEFEAT"
+		titleLabel.Text = if won then "VICTORY!" elseif result == "Lost" then "DEFEAT" else "SURRENDERED"
 		titleLabel.TextColor3 = if won then WON_COLOR else LOST_COLOR
-		detailLabel.Text = if won then `All {wave} waves cleared` else `The Core fell on wave {wave}`
+		detailLabel.Text = if won
+			then `All {wave} waves cleared`
+			elseif result == "Lost" then `The Core fell on wave {wave}`
+			else `The team gave up on wave {wave}`
 		local endsAt = state:GetAttribute(ATTR.PhaseEndsAt) :: number? or 0
 		returnLabel.Text = `Back to the lobby in {MatchRules.secondsLeft(endsAt, workspace:GetServerTimeNow())}`
 	end)

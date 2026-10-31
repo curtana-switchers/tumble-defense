@@ -1,5 +1,5 @@
 --!strict
--- The coin counter (whole match) and, in the build phase, the build menu and placement.
+-- In the build phase, the build menu and placement (the coin counter is MatchHud's).
 -- Pick a defense (button or number key) and a see-through preview snaps to the grid under the mouse: green
 -- where it fits, yellow where its reach misses every enemy lane (still placeable), red with the reason where
 -- not; the cells enemies walk over are tinted meanwhile, and the defense's zone (DefenseRules.zone) shows in the
@@ -157,17 +157,6 @@ function BuildController.start()
 	gui.Name = "BuildMenu"
 	gui.ResetOnSpawn = false
 	gui.Enabled = false
-
-	-- Beside MatchHud's top-middle panel, clear of the player list in the top right.
-	local coinsPanel = Instance.new("Frame")
-	coinsPanel.Position = UDim2.new(0.5, 172, 0, 12)
-	coinsPanel.Size = UDim2.fromOffset(170, 44)
-	coinsPanel.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
-	coinsPanel.BackgroundTransparency = 0.3
-	coinsPanel.Parent = gui
-	Instance.new("UICorner").Parent = coinsPanel
-	local coinsLabel = makeLabel(coinsPanel, "", 6, 32)
-	coinsLabel.TextColor3 = Color3.fromRGB(255, 220, 90)
 
 	local panel = Instance.new("Frame")
 	panel.AnchorPoint = Vector2.new(1, 0.5)
@@ -436,7 +425,6 @@ function BuildController.start()
 		local building = gui.Enabled and phase == "Build"
 		panel.Visible = building
 		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
-		coinsLabel.Text = `Coins {coins}`
 		if not building then
 			selected = nil
 		end

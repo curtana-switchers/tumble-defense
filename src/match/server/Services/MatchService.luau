@@ -1,7 +1,7 @@
 --!strict
 -- Runs this server's one match for a party in an arena: build and combat phases with timers and ready-up,
 -- the Core's HP, and the waves each combat phase sends (EnemyService). Clearing the last wave wins; the Core
--- falling loses. Either way the end screen shows, then everyone goes back to the lobby.
+-- falling or a passed surrender vote (MatchRules.surrenderOutcome) loses. Either way the end screen shows, then everyone goes back to the lobby.
 -- The match starts when the first party member arrives; others join as they arrive. Characters and HP are
 -- PlayerService's, weapons WeaponService's (swapped only in the build phase). Wallets are EconomyService's (kills
 -- pay everyone a share) and defenses DefenseService's (placed and sold only in the build phase; they fight
@@ -42,6 +42,9 @@ type Match = {
 	spawns: { Types.WaveSpawn },
 	nextSpawn: number,
 	combatStartedAt: number,
+	-- The running surrender vote's end (0 = none) and when the next one may start.
+	surrenderEndsAt: number,
+	surrenderReadyAt: number,
 }
 
 local MatchService = {}
@@ -91,6 +94,16 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 	refreshCounts()
 end
 
+-- Opens (endsAt > 0) or closes the surrender vote, clearing every vote.
+local function setVote(endsAt: number)
+	match.surrenderEndsAt = endsAt
+	state:SetAttribute(ATTR.SurrenderEndsAt, endsAt)
+	state:SetAttribute(ATTR.SurrenderReadyAt, match.surrenderReadyAt)
+	for _, player in match.players do
+		player:SetAttribute(ATTR.SurrenderVote, nil)
+	end
+end
+
 -- Ends the match. With a result, players see the end screen for Config.END_SCREEN_DURATION and then go
 -- back to the lobby. `result` is nil when everyone left.
 function MatchService.endMatch(result: Types.MatchResult?)
@@ -105,6 +118,7 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	for _, player in match.players do
 		player:SetAttribute(ATTR.Ready, nil)
 	end
+	setVote(0)
 	setPhase("Ended", if result then Config.END_SCREEN_DURATION else 0)
 	if not result then
 		return
@@ -118,6 +132,37 @@ function MatchService.endMatch(result: Types.MatchResult?)
 			Teleport.toLobby(match.players)
 		end
 	end)
+end
+
+local function closeVote(passed: boolean)
+	print(`[MatchService] surrender vote {if passed then "passed" else "failed"}`)
+	match.surrenderReadyAt = now() + Config.SURRENDER_COOLDOWN
+	setVote(0)
+	if passed then
+		MatchService.endMatch("Surrendered")
+	end
+end
+
+-- Recounts the running vote and closes it once it is decided.
+local function refreshVote()
+	if match.surrenderEndsAt == 0 then
+		return
+	end
+	local yes, no = 0, 0
+	for _, player in match.players do
+		local vote = player:GetAttribute(ATTR.SurrenderVote)
+		if vote == true then
+			yes += 1
+		elseif vote == false then
+			no += 1
+		end
+	end
+	state:SetAttribute(ATTR.SurrenderYes, yes)
+	state:SetAttribute(ATTR.SurrenderNo, no)
+	local outcome = MatchRules.surrenderOutcome(yes, no, #match.players)
+	if outcome then
+		closeVote(outcome == "Passed")
+	end
 end
 
 local function addPlayer(player: Player)
@@ -138,6 +183,7 @@ local function addPlayer(player: Player)
 	else
 		player:SetAttribute(ATTR.Ready, false)
 		refreshCounts()
+		refreshVote()
 	end
 end
 
@@ -147,6 +193,7 @@ local function removePlayer(player: Player)
 		return
 	end
 	table.remove(match.players, index)
+	player:SetAttribute(ATTR.SurrenderVote, nil)
 	PlayerService.remove(player)
 	EconomyService.remove(player)
 	WeaponService.remove(player)
@@ -154,6 +201,7 @@ local function removePlayer(player: Player)
 		MatchService.endMatch()
 	else
 		refreshCounts()
+		refreshVote()
 	end
 end
 
@@ -170,6 +218,9 @@ end
 
 local function step()
 	local time = now()
+	if match.surrenderEndsAt > 0 and time >= match.surrenderEndsAt then
+		closeVote(false)
+	end
 	if match.phase == "Build" then
 		local ready = state:GetAttribute(ATTR.ReadyCount) :: number
 		local countedDown = match.phaseEndsAt > 0 and time >= match.phaseEndsAt
@@ -211,8 +262,11 @@ function MatchService.start(setup: Types.MatchSetup)
 		spawns = {},
 		nextSpawn = 1,
 		combatStartedAt = 0,
+		surrenderEndsAt = 0,
+		surrenderReadyAt = 0,
 	}
 	setPhase("Idle", 0)
+	setVote(0)
 	state:SetAttribute(ATTR.CoreHp, match.coreHp)
 	state:SetAttribute(ATTR.CoreMaxHp, Config.CORE_MAX_HP)
 	state:SetAttribute(ATTR.WaveCount, #waves)
@@ -241,6 +295,22 @@ function MatchService.start(setup: Types.MatchSetup)
 		end
 		player:SetAttribute(ATTR.Ready, ready :: boolean)
 		refreshCounts()
+	end)
+
+	RemoteService.listen("RequestSurrender", { Validate.boolean() }, function(player, yes)
+		local playing = match.phase == "Build" or match.phase == "Combat"
+		if not playing or not table.find(match.players, player) then
+			return
+		end
+		if match.surrenderEndsAt == 0 then
+			if yes ~= true or now() < match.surrenderReadyAt then
+				return
+			end
+			print(`[MatchService] {player.Name} started a surrender vote`)
+			setVote(now() + Config.SURRENDER_VOTE_TIME)
+		end
+		player:SetAttribute(ATTR.SurrenderVote, yes :: boolean)
+		refreshVote()
 	end)
 
 	Players.PlayerAdded:Connect(addPlayer)

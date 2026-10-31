@@ -7,8 +7,9 @@ MatchRules.STATE_FOLDER = "MatchState"
 -- Where each attribute lives:
 -- Match place:
 --   ReplicatedStorage.MatchState: Phase, PhaseEndsAt, Wave, WaveCount (waves to win), PlayerCount, ReadyCount,
---     CoreHp, CoreMaxHp, EnemiesLeft (to spawn + alive), Result (Types.MatchResult, set when the match ends)
---   Player: InMatch, Ready
+--     CoreHp, CoreMaxHp, EnemiesLeft (to spawn + alive), Result (Types.MatchResult, set when the match ends),
+--     SurrenderEndsAt (the running vote's end), SurrenderYes, SurrenderNo, SurrenderReadyAt (when a new vote may start)
+--   Player: InMatch, Ready, SurrenderVote (true/false in the running vote, nil = not voted)
 -- Lobby place:
 --   QueuePad: QueueCount, QueueEndsAt
 -- Times are workspace:GetServerTimeNow() values; 0 means no timer.
@@ -25,6 +26,11 @@ MatchRules.ATTR = table.freeze({
 	Result = "Result",
 	InMatch = "InMatch",
 	Ready = "Ready",
+	SurrenderEndsAt = "SurrenderEndsAt",
+	SurrenderYes = "SurrenderYes",
+	SurrenderNo = "SurrenderNo",
+	SurrenderReadyAt = "SurrenderReadyAt",
+	SurrenderVote = "SurrenderVote",
 	QueueCount = "QueueCount",
 	QueueEndsAt = "QueueEndsAt",
 })
@@ -41,6 +47,23 @@ function MatchRules.buildEndsAt(endsAt: number, readyCount: number, now: number,
 		return 0
 	end
 	return if endsAt > 0 then endsAt else now + countdown
+end
+
+-- Yes votes a surrender needs: more than half the players.
+function MatchRules.surrenderNeeded(playerCount: number): number
+	return playerCount // 2 + 1
+end
+
+-- A surrender vote passes once more than half the players say yes and fails once that can no longer happen.
+-- Nil while it is still open.
+function MatchRules.surrenderOutcome(yes: number, no: number, playerCount: number): ("Passed" | "Failed")?
+	local needed = MatchRules.surrenderNeeded(playerCount)
+	if yes >= needed then
+		return "Passed"
+	elseif playerCount - no < needed then
+		return "Failed"
+	end
+	return nil
 end
 
 -- A nil party lets anyone in (a test match).

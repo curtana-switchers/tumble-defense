@@ -15,6 +15,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestPlaceDefense = { perSecond = 4, burst = 6 },
 	RequestSellDefense = { perSecond = 4, burst = 6 },
 	RequestUpgradeDefense = { perSecond = 4, burst = 6 },
+	RequestSurrender = { perSecond = 2, burst = 4 },
 } :: { [string]: Types.RateLimit }
 
 -- Maps. Every GridSurface's X and Z size must be a multiple of the cell size.
@@ -32,6 +33,9 @@ Config.QUEUE_PAD_HEIGHT = 8
 Config.BUILD_READY_COUNTDOWN = 10
 -- How long the end screen shows before players go back to the lobby.
 Config.END_SCREEN_DURATION = 10
+-- A surrender vote stays open this long; after one fails, a new one can start this long after it ended.
+Config.SURRENDER_VOTE_TIME = 30
+Config.SURRENDER_COOLDOWN = 60
 
 -- Core and enemies.
 Config.CORE_MAX_HP = 20
@@ -394,6 +398,9 @@ Config.SOUNDS = {
 	-- Placeholders reusing other sounds until their own files are made.
 	DefenseHit = { id = "104998784598864", volume = 0.5, pitch = 1.3 },
 	DefenseBreak = { id = "70986592231160", volume = 0.8, pitch = 0.8 },
+	-- Placeholders: phase banners.
+	WaveStart = { id = "73669412232106", volume = 0.6, pitch = 0.8 },
+	WaveCleared = { id = "98953938446299", volume = 0.6, pitch = 1.2 },
 } :: { [string]: Types.SoundEffect }
 
 -- Damage number colors.

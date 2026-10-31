@@ -18,7 +18,7 @@ export type MatchPhase = "Idle" | "Build" | "Combat" | "Ended"
 
 export type MatchMode = "Survival"
 
-export type MatchResult = "Won" | "Lost"
+export type MatchResult = "Won" | "Lost" | "Surrendered"
 
 -- Small, medium and large. See DESIGN.md, Enemies.
 export type EnemyKind = "Goblin" | "Orc" | "Ogre"
