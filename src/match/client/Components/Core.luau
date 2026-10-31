@@ -1,7 +1,8 @@
 --!strict
--- Shows the Core's HP on the Core itself: it darkens toward DAMAGED_COLOR as HP drops and flashes white and
--- swells on each hit. Reads CoreHp/CoreMaxHp from MatchState (MatchRules.ATTR). It only writes to the part while
--- a hit plays or after HP changes. Local to this client.
+-- Shows the Core as a glowing crystal: stood on a corner, it floats above its pedestal, slowly spins and bobs,
+-- and lights the area around it. It also shows the Core's HP: it darkens toward DAMAGED_COLOR as HP drops and
+-- flashes white, swells and flares its light on each hit. Reads CoreHp/CoreMaxHp from MatchState
+-- (MatchRules.ATTR). Local to this client; the server's part stays where the map puts it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -14,6 +15,16 @@ local DAMAGED_COLOR = Color3.fromRGB(70, 20, 20)
 local HIT_TIME = 0.3
 -- How much bigger the Core gets at the start of a hit.
 local HIT_SWELL = 0.15
+local SPIN_SPEED = math.rad(25) -- per second, around the vertical
+local BOB_HEIGHT = 0.6
+local BOB_PERIOD = 3.5
+-- Gap between the crystal's lowest corner and the part's resting bottom at the low point of the bob.
+local FLOAT_GAP = 0.6
+-- Turns the cube so one body diagonal points straight up.
+local TILT = CFrame.Angles(0, 0, math.atan(1 / math.sqrt(2))) * CFrame.Angles(-math.pi / 4, 0, 0)
+local LIGHT_RANGE = 18
+local LIGHT_BRIGHTNESS = 1.5
+local HIT_BRIGHTNESS = 5
 
 return function(instance: Instance): Types.Cleanup
 	if not instance:IsA("BasePart") then
@@ -23,10 +34,15 @@ return function(instance: Instance): Types.Cleanup
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	local fullColor = core.Color
 	local fullSize = core.Size
+	local fullCFrame = core.CFrame
+	local restY = fullCFrame.Position.Y - fullSize.Y / 2
 	local lastHp = state:GetAttribute(ATTR.CoreHp)
 	local hitAt = -math.huge
-	-- False until the part shows the current HP with no hit playing.
-	local settled = false
+
+	local light = Instance.new("PointLight")
+	light.Range = LIGHT_RANGE
+	light.Shadows = false
+	light.Parent = core
 
 	local function healthColor(): Color3
 		local hp, maxHp = state:GetAttribute(ATTR.CoreHp), state:GetAttribute(ATTR.CoreMaxHp)
@@ -43,26 +59,30 @@ return function(instance: Instance): Types.Cleanup
 			Sounds.play("CoreHit", core.Position)
 		end
 		lastHp = hp
-		settled = false
-	end)
-	local maxHpChanged = state:GetAttributeChangedSignal(ATTR.CoreMaxHp):Connect(function()
-		settled = false
 	end)
 	local render = RunService.RenderStepped:Connect(function()
-		if settled then
-			return
-		end
-		local alpha = math.clamp((os.clock() - hitAt) / HIT_TIME, 0, 1)
-		core.Color = Color3.new(1, 1, 1):Lerp(healthColor(), alpha)
-		core.Size = fullSize * (1 + HIT_SWELL * (1 - alpha))
-		settled = alpha >= 1
+		local now = os.clock()
+		local hit = 1 - math.clamp((now - hitAt) / HIT_TIME, 0, 1)
+		local color = healthColor():Lerp(Color3.new(1, 1, 1), hit)
+		local size = fullSize * (1 + HIT_SWELL * hit)
+		-- Half the body diagonal: how far the lowest corner hangs below the centre.
+		local hang = size.Magnitude / 2
+		local bob = BOB_HEIGHT * (1 + math.sin(now * 2 * math.pi / BOB_PERIOD)) / 2
+		core.Color = color
+		core.Size = size
+		core.CFrame = CFrame.new(fullCFrame.Position.X, restY + FLOAT_GAP + hang + bob, fullCFrame.Position.Z)
+			* CFrame.Angles(0, now * SPIN_SPEED, 0)
+			* TILT
+		light.Color = color
+		light.Brightness = LIGHT_BRIGHTNESS + (HIT_BRIGHTNESS - LIGHT_BRIGHTNESS) * hit
 	end)
 
 	return function()
 		hpChanged:Disconnect()
-		maxHpChanged:Disconnect()
 		render:Disconnect()
+		light:Destroy()
 		core.Color = fullColor
 		core.Size = fullSize
+		core.CFrame = fullCFrame
 	end
 end

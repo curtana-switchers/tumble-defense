@@ -28,8 +28,8 @@
             <R22>1</R22>
           </CoordinateFrame>
           <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">13409899</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">6583880</Color3uint8>
+          <token name="Material">1280</token>
           <Vector3 name="size">
             <X>104</X>
             <Y>2</Y>
@@ -60,8 +60,8 @@
             <R22>1</R22>
           </CoordinateFrame>
           <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">13409899</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">6583880</Color3uint8>
+          <token name="Material">1280</token>
           <Vector3 name="size">
             <X>16</X>
             <Y>2</Y>
@@ -92,8 +92,8 @@
             <R22>1</R22>
           </CoordinateFrame>
           <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">13409899</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">6583880</Color3uint8>
+          <token name="Material">1280</token>
           <Vector3 name="size">
             <X>16</X>
             <Y>2</Y>
@@ -129,8 +129,8 @@
             <R22>0</R22>
           </CoordinateFrame>
           <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">5868774</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">9868955</Color3uint8>
+          <token name="Material">848</token>
           <Vector3 name="size">
             <X>120</X>
             <Y>2</Y>
@@ -161,8 +161,8 @@
             <R22>0</R22>
           </CoordinateFrame>
           <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">5868774</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">9868955</Color3uint8>
+          <token name="Material">848</token>
           <Vector3 name="size">
             <X>120</X>
             <Y>2</Y>
@@ -193,8 +193,8 @@
             <R22>0</R22>
           </CoordinateFrame>
           <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">5868774</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">9868955</Color3uint8>
+          <token name="Material">848</token>
           <Vector3 name="size">
             <X>96</X>
             <Y>2</Y>
@@ -225,8 +225,8 @@
             <R22>0</R22>
           </CoordinateFrame>
           <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">5868774</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">9868955</Color3uint8>
+          <token name="Material">848</token>
           <Vector3 name="size">
             <X>96</X>
             <Y>2</Y>
@@ -257,8 +257,8 @@
             <R22>0</R22>
           </CoordinateFrame>
           <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">5868774</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">9868955</Color3uint8>
+          <token name="Material">848</token>
           <Vector3 name="size">
             <X>88</X>
             <Y>2</Y>
@@ -289,8 +289,8 @@
             <R22>0</R22>
           </CoordinateFrame>
           <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">5868774</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">9868955</Color3uint8>
+          <token name="Material">848</token>
           <Vector3 name="size">
             <X>88</X>
             <Y>2</Y>
@@ -321,8 +321,8 @@
             <R22>0</R22>
           </CoordinateFrame>
           <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">5868774</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">9868955</Color3uint8>
+          <token name="Material">848</token>
           <Vector3 name="size">
             <X>88</X>
             <Y>2</Y>
@@ -353,8 +353,8 @@
             <R22>0</R22>
           </CoordinateFrame>
           <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">5868774</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">9868955</Color3uint8>
+          <token name="Material">848</token>
           <Vector3 name="size">
             <X>88</X>
             <Y>2</Y>
@@ -385,8 +385,8 @@
             <R22>1</R22>
           </CoordinateFrame>
           <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">5868774</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">9868955</Color3uint8>
+          <token name="Material">848</token>
           <Vector3 name="size">
             <X>2</X>
             <Y>16</Y>
@@ -416,8 +416,8 @@
             <R22>1</R22>
           </CoordinateFrame>
           <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">5868774</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">9868955</Color3uint8>
+          <token name="Material">848</token>
           <Vector3 name="size">
             <X>2</X>
             <Y>16</Y>
@@ -447,8 +447,8 @@
             <R22>1</R22>
           </CoordinateFrame>
           <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">5868774</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">9868955</Color3uint8>
+          <token name="Material">848</token>
           <Vector3 name="size">
             <X>2</X>
             <Y>16</Y>
@@ -478,8 +478,8 @@
             <R22>1</R22>
           </CoordinateFrame>
           <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">5868774</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">9868955</Color3uint8>
+          <token name="Material">848</token>
           <Vector3 name="size">
             <X>2</X>
             <Y>16</Y>
@@ -514,8 +514,8 @@
             <R22>-1</R22>
           </CoordinateFrame>
           <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">15093069</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">11157552</Color3uint8>
+          <token name="Material">848</token>
           <Vector3 name="size">
             <X>24</X>
             <Y>2</Y>
@@ -546,8 +546,8 @@
             <R22>-1</R22>
           </CoordinateFrame>
           <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">15093069</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">11157552</Color3uint8>
+          <token name="Material">848</token>
           <Vector3 name="size">
             <X>24</X>
             <Y>2</Y>
@@ -578,8 +578,8 @@
             <R22>-1</R22>
           </CoordinateFrame>
           <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">15093069</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">11157552</Color3uint8>
+          <token name="Material">848</token>
           <Vector3 name="size">
             <X>24</X>
             <Y>2</Y>
@@ -989,8 +989,8 @@
           <bool name="CanCollide">false</bool>
           <bool name="CanQuery">false</bool>
           <bool name="CanTouch">false</bool>
-          <Color3uint8 name="Color3uint8">16439641</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">8682608</Color3uint8>
+          <token name="Material">880</token>
           <Vector3 name="size">
             <X>100</X>
             <Y>0.1</Y>
@@ -1022,8 +1022,8 @@
           <bool name="CanCollide">false</bool>
           <bool name="CanQuery">false</bool>
           <bool name="CanTouch">false</bool>
-          <Color3uint8 name="Color3uint8">16439641</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">8682608</Color3uint8>
+          <token name="Material">880</token>
           <Vector3 name="size">
             <X>8</X>
             <Y>0.1</Y>
@@ -1055,8 +1055,8 @@
           <bool name="CanCollide">false</bool>
           <bool name="CanQuery">false</bool>
           <bool name="CanTouch">false</bool>
-          <Color3uint8 name="Color3uint8">16439641</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">8682608</Color3uint8>
+          <token name="Material">880</token>
           <Vector3 name="size">
             <X>64</X>
             <Y>0.1</Y>
@@ -1088,8 +1088,8 @@
           <bool name="CanCollide">false</bool>
           <bool name="CanQuery">false</bool>
           <bool name="CanTouch">false</bool>
-          <Color3uint8 name="Color3uint8">16439641</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">8682608</Color3uint8>
+          <token name="Material">880</token>
           <Vector3 name="size">
             <X>64</X>
             <Y>0.1</Y>
@@ -1121,8 +1121,8 @@
           <bool name="CanCollide">false</bool>
           <bool name="CanQuery">false</bool>
           <bool name="CanTouch">false</bool>
-          <Color3uint8 name="Color3uint8">16439641</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">8682608</Color3uint8>
+          <token name="Material">880</token>
           <Vector3 name="size">
             <X>8</X>
             <Y>0.1</Y>
@@ -1154,8 +1154,8 @@
           <bool name="CanCollide">false</bool>
           <bool name="CanQuery">false</bool>
           <bool name="CanTouch">false</bool>
-          <Color3uint8 name="Color3uint8">16439641</Color3uint8>
-          <token name="Material">272</token>
+          <Color3uint8 name="Color3uint8">8682608</Color3uint8>
+          <token name="Material">880</token>
           <Vector3 name="size">
             <X>92</X>
             <Y>0.1</Y>
@@ -1665,9 +1665,9 @@
         <Color3uint8 name="Color3uint8">10901990</Color3uint8>
         <token name="Material">288</token>
         <Vector3 name="size">
-          <X>8</X>
+          <X>7.8</X>
           <Y>0.2</Y>
-          <Z>8</Z>
+          <Z>7.8</Z>
         </Vector3>
         <token name="TopSurface">0</token>
         <float name="Transparency">0</float>
@@ -1727,8 +1727,8 @@
           <R22>1</R22>
         </CoordinateFrame>
         <bool name="CanCollide">true</bool>
-        <Color3uint8 name="Color3uint8">9197888</Color3uint8>
-        <token name="Material">272</token>
+        <Color3uint8 name="Color3uint8">7368822</Color3uint8>
+        <token name="Material">800</token>
         <Vector3 name="size">
           <X>10</X>
           <Y>2</Y>
@@ -1745,7 +1745,7 @@
         <token name="BottomSurface">0</token>
         <CoordinateFrame name="CFrame">
           <X>54</X>
-          <Y>6</Y>
+          <Y>5</Y>
           <Z>36</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -1757,14 +1757,14 @@
           <R21>0</R21>
           <R22>1</R22>
         </CoordinateFrame>
-        <bool name="CanCollide">true</bool>
-        <Color3uint8 name="Color3uint8">16767283</Color3uint8>
+        <bool name="CanCollide">false</bool>
+        <Color3uint8 name="Color3uint8">5953535</Color3uint8>
         <token name="Material">288</token>
         <token name="shape">0</token>
         <Vector3 name="size">
-          <X>8</X>
-          <Y>8</Y>
-          <Z>8</Z>
+          <X>6</X>
+          <Y>6</Y>
+          <Z>6</Z>
         </Vector3>
         <BinaryString name="Tags">Q29yZQ==</BinaryString>
         <token name="TopSurface">0</token>
