@@ -18,6 +18,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EconomyService = require(script.Parent.EconomyService)
+local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.EnemyService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local SurfaceService = require(script.Parent.SurfaceService)
@@ -123,10 +124,18 @@ function DefenseService.damage(defense: Model, amount: number): boolean
 	return false
 end
 
--- One defense hit on an enemy: `stats.damage` of its element, a stack of `stats.status`, then a launch
--- (DefenseRules.pushVelocity) from a defense whose body has `body` and whose zone is `zone`.
-function DefenseService.strike(stats: Types.DefenseStats, body: CFrame, zone: Types.Zone, enemy: EnemyService.EnemyBody)
-	if EnemyService.hit(enemy.instance, stats.damage, stats.element) then
+-- One hit from `defense` on an enemy: `stats.damage` of its element (raised by its Juggle, EnemyRules.juggleBonus),
+-- a stack of `stats.status`, then a launch (DefenseRules.pushVelocity) from a defense whose body has `body` and
+-- whose zone is `zone`.
+function DefenseService.strike(
+	defense: Model,
+	stats: Types.DefenseStats,
+	body: CFrame,
+	zone: Types.Zone,
+	enemy: EnemyService.EnemyBody
+)
+	local multiplier = EnemyRules.juggleBonus(EnemyService.juggle(enemy.instance, defense))
+	if EnemyService.hit(enemy.instance, stats.damage * multiplier, stats.element) then
 		return
 	end
 	if stats.status then

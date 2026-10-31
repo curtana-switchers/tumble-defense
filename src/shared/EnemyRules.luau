@@ -16,7 +16,8 @@ EnemyRules.TAG = "Enemy"
 -- StartedAt (server time), Speed, Hp, MaxHp.
 -- While knocked it also has KnockOrigin, KnockVelocity, KnockAt and KnockRejoinMax (see Types.Knock);
 -- the walk attributes take over again once the knock plan ends. AttackAt = server time of its latest attack.
--- Combo/ComboAt = the latest status combo's displayName and server time. Statuses: StatusRules.attr.
+-- Combo/ComboAt = the latest status combo's displayName and server time. Juggle/JuggleAt = the latest Juggle
+-- count of 2 or more and its server time. Statuses: StatusRules.attr.
 -- The Enemies folder holds each route r as Route<r>Waypoint1..N (Vector3, on the ground), the floor bounds as
 -- BoundsMin/BoundsMax and the pits as Pit1..PitN (CFrame) with PitSize1..PitSizeN.
 EnemyRules.ATTR = table.freeze({
@@ -37,9 +38,26 @@ EnemyRules.ATTR = table.freeze({
 	AttackAt = "AttackAt",
 	Combo = "Combo",
 	ComboAt = "ComboAt",
+	Juggle = "Juggle",
+	JuggleAt = "JuggleAt",
 	BoundsMin = "BoundsMin",
 	BoundsMax = "BoundsMax",
 })
+
+-- The Juggle count after `defense` hits an enemy whose last defense hit was `count` from `last`. `knocked` =
+-- it is still flying or skidding. A different defense than last time adds one; anything else starts over at 1.
+function EnemyRules.juggleCount(count: number, last: Instance?, defense: Instance, knocked: boolean): number
+	if knocked and last ~= nil and last ~= defense then
+		return count + 1
+	end
+	return 1
+end
+
+-- Damage multiplier and bonus coins for a hit at Juggle `count`.
+function EnemyRules.juggleBonus(count: number): (number, number)
+	local steps = math.clamp(count, 1, Config.JUGGLE_MAX) - 1
+	return 1 + Config.JUGGLE_DAMAGE * steps, Config.JUGGLE_COINS * steps
+end
 
 -- Spins per second while tumbling through the air.
 local TUMBLE_SPINS = 1.5

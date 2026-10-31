@@ -28,6 +28,7 @@ local BIG_HIT = 30
 -- How far the body color leans toward its strongest status's color.
 local STATUS_TINT = 0.6
 local STATUS_PARTICLES = 8 -- per second
+local JUGGLE_COLOR = Color3.fromRGB(255, 120, 220)
 
 type Shown = { stats: Types.StatusStats, stacks: number }
 
@@ -204,6 +205,9 @@ return function(instance: Instance): Types.Cleanup
 			local color = comboColor(combo)
 			Effects.popText(lastCenter + Vector3.new(0, radius * 2, 0), `{combo}!`, color, true)
 			Effects.burst(lastCenter, color, 30, 40, radius * 0.5)
+		elseif name == ATTR.JuggleAt and lastCenter then
+			local count = instance:GetAttribute(ATTR.Juggle)
+			Effects.popText(lastCenter + Vector3.new(0, radius * 2.6, 0), `Juggle x{count}!`, JUGGLE_COLOR, true)
 		end
 	end)
 

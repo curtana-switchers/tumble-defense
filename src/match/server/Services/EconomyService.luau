@@ -47,12 +47,17 @@ function EconomyService.spend(player: Player, coins: number): boolean
 	return true
 end
 
--- Pays every player in `players` their share of a `kind` kill.
-function EconomyService.payKill(kind: Types.EnemyKind, players: { Player })
-	local share = BuildRules.share(Config.ENEMIES[kind].reward, #players)
+-- Pays every player in `players` their share of `coins`.
+function EconomyService.payShared(coins: number, players: { Player })
+	local share = BuildRules.share(coins, #players)
 	for _, player in players do
 		EconomyService.give(player, share)
 	end
+end
+
+-- Pays every player in `players` their share of a `kind` kill.
+function EconomyService.payKill(kind: Types.EnemyKind, players: { Player })
+	EconomyService.payShared(Config.ENEMIES[kind].reward, players)
 end
 
 return EconomyService

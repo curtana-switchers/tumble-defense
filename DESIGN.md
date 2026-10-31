@@ -66,6 +66,8 @@ This keeps multiplayer fast and the server authoritative.
 | Oil Dripper | ceiling | trap | Oil | Leaves Oil Slicks |
 | Petrify Lantern | ceiling | tower | Earth | Beam that builds Petrify |
 
+**Juggle:** hits from *different* defenses while an enemy is still flying or skidding from a knock build a Juggle count ("Juggle x3!"). Each step adds +25% damage and pays a few shared coins (capped at x5). A trap re-arms at half its cooldown for an enemy another defense is juggling, so enemies can be bounced back and forth between traps.
+
 ## Elements, statuses, surfaces and combos
 Everything here is a data table in Config, so new entries are easy to add.
 

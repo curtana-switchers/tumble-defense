@@ -73,7 +73,7 @@ return function(instance: Instance): Types.Cleanup
 				struck[enemy.instance] = true
 				enemy.position = position
 				targetPosition = targetPosition or position
-				DefenseService.strike(stats, body, zone, enemy)
+				DefenseService.strike(tower, stats, body, zone, enemy)
 			end
 		end
 		local splash = stats.splash
@@ -84,7 +84,7 @@ return function(instance: Instance): Types.Cleanup
 				local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - enemy.radius
 				if not struck[enemy.instance] and gap <= splash then
 					struck[enemy.instance] = true
-					DefenseService.strike(stats, body, zone, enemy)
+					DefenseService.strike(tower, stats, body, zone, enemy)
 				end
 			end
 		end

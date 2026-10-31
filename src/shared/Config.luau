@@ -101,7 +101,7 @@ Config.DEFENSES = {
 		windup = 0.1,
 		damage = 10,
 		knockback = 30,
-		lift = 70,
+		lift = 50,
 		push = "Facing",
 		sound = "SpringBoing",
 		shot = "Striker",
@@ -638,6 +638,15 @@ Config.KNOCK_SLIDE_KEEP = 0.5
 Config.KNOCK_FRICTION = 60
 -- Launch speed cap, after knockback scaling.
 Config.KNOCK_MAX_SPEED = 160
+
+-- Juggle (EnemyRules.juggleCount): hits from different defenses while an enemy is still flying or skidding.
+-- Each step past the first adds JUGGLE_DAMAGE of the hit's damage and pays JUGGLE_COINS, split like kill
+-- rewards; both stop growing at JUGGLE_MAX. A trap re-arms after JUGGLE_REARM of its cooldown when an enemy
+-- another defense hit mid-juggle comes into its zone.
+Config.JUGGLE_DAMAGE = 0.25
+Config.JUGGLE_COINS = 3
+Config.JUGGLE_MAX = 5
+Config.JUGGLE_REARM = 0.5
 
 -- Survival waves per map. Clearing the last one wins.
 Config.SURVIVAL_WAVES = {

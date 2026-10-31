@@ -5,7 +5,7 @@
 -- Hits go through `hit`, which runs the status engine (StatusRules): statuses change speed, attacks, damage
 -- and knockback, and burn on a tick. Each hit is also passed to the `onHit` listener (SurfaceService hits the cell
 -- under the enemy), and surfaces add statuses through `applyStatus`. Defeats go to the `onDefeated` listener
--- (kill rewards).
+-- (kill rewards). Defense hits also track the enemy's Juggle (`juggle`), with bonus coins via `onJuggle`.
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy and
 -- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one, for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,6 +33,9 @@ type Enemy = {
 	plan: Types.KnockPlan?,
 	nextAttackAt: number,
 	statuses: Types.StatusState,
+	-- Juggle count and the defense that hit it last (EnemyRules.juggleCount).
+	juggle: number,
+	juggledBy: Instance?,
 }
 
 -- An enemy's body at some moment: `position` is its ground point, `radius` its body radius, `progress` how far
@@ -56,6 +59,7 @@ local nextId = 0
 local nextStatusTick = 0
 local hitListener: ((position: Vector3, element: Types.Element) -> ())?
 local defeatListener: ((kind: Types.EnemyKind) -> ())?
+local juggleListener: ((coins: number) -> ())?
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -94,6 +98,7 @@ function EnemyService.spawn(kind: Types.EnemyKind): Folder
 		hp = stats.maxHp,
 		nextAttackAt = 0,
 		statuses = {},
+		juggle = 0,
 	}
 	local instance = Instance.new("Folder")
 	instance.Name = `{kind}{nextId}`
@@ -236,6 +241,44 @@ end
 -- Sets the one listener told the kind of each enemy defeated (by damage or a Tumble Pit, not the Core).
 function EnemyService.onDefeated(listener: (kind: Types.EnemyKind) -> ())
 	defeatListener = listener
+end
+
+-- True while a knock still has the enemy flying or skidding.
+local function knocked(enemy: Enemy, time: number): boolean
+	local plan = enemy.plan
+	return plan ~= nil and not plan.pitted and time < plan.returnAt
+end
+
+-- Records a hit from `defense` and returns the enemy's Juggle count (EnemyRules.juggleCount). From 2 up it tells
+-- clients (Juggle/JuggleAt) and pays the step's bonus coins to the `onJuggle` listener.
+function EnemyService.juggle(instance: Folder, defense: Instance): number
+	local enemy = enemies[instance]
+	if not enemy then
+		return 1
+	end
+	local time = now()
+	enemy.juggle = EnemyRules.juggleCount(enemy.juggle, enemy.juggledBy, defense, knocked(enemy, time))
+	enemy.juggledBy = defense
+	if enemy.juggle >= 2 then
+		instance:SetAttribute(ATTR.Juggle, enemy.juggle)
+		instance:SetAttribute(ATTR.JuggleAt, time)
+		local _, coins = EnemyRules.juggleBonus(enemy.juggle)
+		if juggleListener and coins > 0 then
+			juggleListener(coins)
+		end
+	end
+	return enemy.juggle
+end
+
+-- True when an enemy is mid-juggle from a defense other than `defense` (it may re-arm early, Config.JUGGLE_REARM).
+function EnemyService.juggledByOther(instance: Folder, defense: Instance): boolean
+	local enemy = enemies[instance]
+	return enemy ~= nil and enemy.juggledBy ~= nil and enemy.juggledBy ~= defense and knocked(enemy, now())
+end
+
+-- Sets the one listener given the bonus coins of each Juggle step.
+function EnemyService.onJuggle(listener: (coins: number) -> ())
+	juggleListener = listener
 end
 
 -- Adds one stack of `status` to an enemy, as from a surface it stands on.

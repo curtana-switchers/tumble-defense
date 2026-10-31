@@ -1,6 +1,8 @@
 --!strict
 -- A trap fires once any enemy touches its zone (DefenseRules), then waits out its cooldown. Its hit lands after
 -- the windup on every enemy in the zone by then (DefenseService.strike), and leaves its surface under the zone. FiredAt tells clients to animate it.
+-- It re-arms after Config.JUGGLE_REARM of its cooldown for an enemy another defense is juggling, so enemies can
+-- bounce back and forth between traps.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -33,25 +35,36 @@ return function(instance: Instance): Types.Cleanup
 	local trap = instance
 	local body = instance.PrimaryPart.CFrame
 	local alive = true
-	local nextCheck, readyAt = 0, 0
+	local nextCheck, readyAt, firedAt = 0, 0, -math.huge
+
+	-- True when an enemy in `found` is mid-juggle from another defense.
+	local function juggling(found: { EnemyService.EnemyBody }): boolean
+		for _, enemy in found do
+			if EnemyService.juggledByOther(enemy.instance, trap) then
+				return true
+			end
+		end
+		return false
+	end
 
 	local connection = RunService.Heartbeat:Connect(function()
 		local time = workspace:GetServerTimeNow()
-		if time < nextCheck or time < readyAt then
+		if time < nextCheck or time < firedAt + stats.cooldown * Config.JUGGLE_REARM then
 			return
 		end
 		nextCheck = time + Config.DEFENSE_TICK
-		if #inZone(zone, time) == 0 then
+		local found = inZone(zone, time)
+		if #found == 0 or (time < readyAt and not juggling(found)) then
 			return
 		end
-		readyAt = time + stats.cooldown
+		readyAt, firedAt = time + stats.cooldown, time
 		trap:SetAttribute(ATTR.FiredAt, time)
 		task.delay(stats.windup, function()
 			if not alive then
 				return
 			end
 			for _, enemy in inZone(zone, workspace:GetServerTimeNow()) do
-				DefenseService.strike(stats, body, zone, enemy)
+				DefenseService.strike(trap, stats, body, zone, enemy)
 			end
 			DefenseService.leave(stats, zone.cframe.Position)
 		end)
