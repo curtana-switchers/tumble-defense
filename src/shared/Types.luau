@@ -145,6 +145,11 @@ export type TargetMode = "First" | "Strongest" | "Closest"
 -- zone's middle, or not at all.
 export type PushMode = "Facing" | "Outward" | "Radial" | "None"
 
+-- How a defense looks when it fires (the client's Defense component): a plate pushed out of its face across
+-- the zone, a blob dropped to the floor, a straight beam, droplets lobbed at the target, or a zigzag bolt
+-- that jumps along its chain.
+export type ShotStyle = "Striker" | "Drop" | "Beam" | "Lob" | "Bolt"
+
 -- Where a defense's effect lands. A box (`size` along `cframe`'s axes, centered on it), or with `round` a
 -- cylinder standing along `cframe`'s Y axis, `size.X` across and `size.Y` tall. See DefenseRules.zone.
 export type Zone = { cframe: CFrame, size: Vector3, round: boolean }
@@ -156,6 +161,10 @@ export type Zone = { cframe: CFrame, size: Vector3, round: boolean }
 -- then waits `cooldown` seconds. Its hit lands `windup` seconds after firing (the animation), on every enemy
 -- in the zone (traps) or on the target (towers): `damage` of its element, a stack of `status` if set, and a
 -- launch at `knockback` studs per second the `push` way plus `lift` upward. It plays `sound` (Config.SOUNDS).
+-- Optional extras: a tower's hit also lands on every enemy within `splash` studs of its target, and jumps on
+-- to enemies within `chain` studs (that have `chainNeeds`), one hop at a time. Each hit leaves the surface
+-- `leaves` on the floor cells within `leavesRadius` studs (traps: under the zone's middle; towers: under the
+-- target).
 export type DefenseStats = {
 	displayName: string,
 	order: number,
@@ -178,6 +187,12 @@ export type DefenseStats = {
 	-- Towers only; "First" when nil.
 	target: TargetMode?,
 	sound: string,
+	shot: ShotStyle,
+	splash: number?,
+	chain: number?,
+	chainNeeds: StatusId?,
+	leaves: SurfaceKind?,
+	leavesRadius: number?,
 }
 
 -- Why a placement fails (nil = it fits). See BuildRules.canPlace.

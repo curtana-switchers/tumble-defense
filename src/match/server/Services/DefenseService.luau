@@ -3,7 +3,8 @@
 -- coins (EconomyService); selling refunds part of what was spent, to the owner or, once they left, anyone.
 -- Grids reach clients as ReplicatedStorage[BuildRules.FOLDER] attributes; placed defenses are Models in
 -- Workspace[BuildRules.DEFENSES_FOLDER] with BuildRules.ATTR, tagged DefenseRules.TAG and their kind, which
--- binds their behavior (Components/Trap, Components/Tower; hits go through `strike`). Defenses have HP and are
+-- binds their behavior (Components/Trap, Components/Tower; hits go through `strike`, surfaces left behind through
+-- `leave`). Defenses have HP and are
 -- destroyed at 0 (`damage`).
 -- In Studio, ServerStorage.DebugDamageDefense (BindableEvent: defense Model, amount) damages one, for tests.
 local Players = game:GetService("Players")
@@ -19,6 +20,7 @@ local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EconomyService = require(script.Parent.EconomyService)
 local EnemyService = require(script.Parent.EnemyService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
+local SurfaceService = require(script.Parent.SurfaceService)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 
@@ -133,6 +135,13 @@ function DefenseService.strike(stats: Types.DefenseStats, body: CFrame, zone: Ty
 	local velocity = DefenseRules.pushVelocity(stats, body, zone, enemy.position)
 	if velocity.Magnitude > 0 then
 		EnemyService.knock(enemy.instance, velocity)
+	end
+end
+
+-- Leaves `stats.leaves` (if any) on the floor cells within `stats.leavesRadius` of the floor under `position`.
+function DefenseService.leave(stats: Types.DefenseStats, position: Vector3)
+	if stats.leaves then
+		SurfaceService.place(Vector3.new(position.X, groundY, position.Z), stats.leavesRadius or 0, stats.leaves)
 	end
 end
 

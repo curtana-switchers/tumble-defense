@@ -1,10 +1,13 @@
 --!strict
--- Animates one placed defense when it fires (BuildRules.ATTR FiredAt). A trap pushes a striker plate out of its
--- face, across its zone and back: the Spring Pad's top hops, the Wall Puncher's glove shoots out, the Bonker's
--- mallet drops to the floor. A tower draws a beam to its Target. Each plays its sound and bursts in its
--- element's color where the hit lands. An HP bar shows above it once it is damaged. Local to this client.
+-- Animates one placed defense when it fires (BuildRules.ATTR FiredAt), by its `shot` style. Striker: a plate
+-- pushed out of its face, across its zone and back (the Spring Pad's top hops, the Wall Puncher's glove shoots
+-- out, the Bonker's mallet drops to the floor). Drop: a blob falls to the floor (Magma Dropper). Beam: a
+-- straight beam to its Target. Lob: droplets arc to the Target (Sprinkler). Bolt: a zigzag to the Target and on
+-- along its Chain (Zapper Coil). Each plays its sound and bursts in its element's color where the hit lands,
+-- timed to land with the windup. An HP bar shows above it once it is damaged. Local to this client.
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
@@ -13,6 +16,7 @@ local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local Effects = require(script.Parent.Parent.Effects)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local ATTR = BuildRules.ATTR
 local STRIKER_THICKNESS = 0.4
@@ -22,6 +26,14 @@ local BACK_TIME = 0.35
 local BEAM_TIME = 0.12
 local BEAM_WIDTH = 0.3
 local HP_COLOR = Color3.fromRGB(90, 230, 110)
+local DROP_SIZE = 1.4
+local DROPLETS = 5
+local DROPLET_SIZE = 0.5
+-- Seconds between droplets leaving; each takes the windup to arrive.
+local DROPLET_GAP = 0.04
+local MIN_FLIGHT = 0.15
+local BOLT_SEGMENTS = 6
+local BOLT_JITTER = 0.8 -- studs
 
 local function makePart(name: string, size: Vector3, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -35,6 +47,38 @@ local function makePart(name: string, size: Vector3, color: Color3, parent: Inst
 	part.Material = Enum.Material.SmoothPlastic
 	part.Parent = parent
 	return part
+end
+
+-- Calls `step(alpha)` every frame for `duration` seconds (alpha 0 to 1), then `done`.
+local function animate(duration: number, step: (alpha: number) -> (), done: () -> ())
+	local started = os.clock()
+	local connection: RBXScriptConnection
+	connection = RunService.RenderStepped:Connect(function()
+		local alpha = math.min(1, (os.clock() - started) / duration)
+		step(alpha)
+		if alpha >= 1 then
+			connection:Disconnect()
+			done()
+		end
+	end)
+end
+
+-- A neon zigzag from `from` to `to` that vanishes after BEAM_TIME.
+local function bolt(from: Vector3, to: Vector3, color: Color3)
+	local points = { from }
+	for i = 1, BOLT_SEGMENTS - 1 do
+		local jitter = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2 * BOLT_JITTER
+		table.insert(points, from:Lerp(to, i / BOLT_SEGMENTS) + jitter)
+	end
+	table.insert(points, to)
+	for i = 1, #points - 1 do
+		local a, b = points[i], points[i + 1]
+		local length = (b - a).Magnitude
+		local segment = makePart("Bolt", Vector3.new(BEAM_WIDTH, BEAM_WIDTH, length), color, workspace)
+		segment.Material = Enum.Material.Neon
+		segment.CFrame = CFrame.lookAt(a, b) * CFrame.new(0, 0, -length / 2)
+		Debris:AddItem(segment, BEAM_TIME)
+	end
 end
 
 local function buildHpBar(body: BasePart): (BillboardGui, Frame)
@@ -71,10 +115,10 @@ return function(instance: Instance): Types.Cleanup
 	local element = Config.ELEMENT_COLORS[stats.element]
 	local connections: { RBXScriptConnection } = {}
 
-	-- Traps: a plate resting on the body's outer face.
+	-- Striker: a plate resting on the body's outer face.
 	local striker: Part? = nil
 	local rest, strike = CFrame.identity, CFrame.identity
-	if stats.kind == "Trap" then
+	if stats.shot == "Striker" then
 		local size = bodyPart.Size
 		local plate = makePart(
 			"Striker",
@@ -89,8 +133,53 @@ return function(instance: Instance): Types.Cleanup
 		striker = plate
 	end
 
+	local flight = math.max(stats.windup, MIN_FLIGHT)
+
+	-- A blob from the body's outer face down across the zone to the floor.
+	local function drop()
+		local face = bodyPart.CFrame * CFrame.new(0, bodyPart.Size.Y / 2, 0)
+		local fall = math.max(MIN_STRIKE, zone.size.Y - bodyPart.Size.Y)
+		local land = face * CFrame.new(0, fall, 0)
+		local blob = makePart("Drop", Vector3.one * DROP_SIZE, element, workspace)
+		blob.Shape = Enum.PartType.Ball
+		blob.Material = Enum.Material.Neon
+		blob.CFrame = face
+		animate(flight, function(alpha)
+			blob.CFrame = face:Lerp(land, alpha * alpha)
+		end, function()
+			blob:Destroy()
+			Effects.burst(land.Position, element, 16, 18, 0.7)
+		end)
+	end
+
+	-- Droplets arcing from the top of the body to `target`, one after another.
+	local function lob(target: Vector3)
+		local from = bodyPart.Position + Vector3.new(0, bodyPart.Size.Y / 2, 0)
+		for i = 1, DROPLETS do
+			task.delay((i - 1) * DROPLET_GAP, function()
+				local droplet = makePart("Droplet", Vector3.one * DROPLET_SIZE, element, workspace)
+				droplet.Shape = Enum.PartType.Ball
+				droplet.Material = Enum.Material.Glass
+				droplet.Transparency = 0.2
+				local spread = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5) * 1.5
+				animate(flight, function(alpha)
+					droplet.Position = WeaponRules.arcPoint(from, target + spread, alpha)
+				end, function()
+					droplet:Destroy()
+					if i == 1 then
+						Effects.burst(target, element, 10, 12, 0.5)
+					end
+				end)
+			end)
+		end
+	end
+
 	local function fire()
 		Sounds.play(stats.sound, bodyPart.Position)
+		if stats.shot == "Drop" then
+			drop()
+			return
+		end
 		local plate = striker
 		if plate then
 			local out = math.max(stats.windup, MIN_OUT_TIME)
@@ -113,16 +202,29 @@ return function(instance: Instance): Types.Cleanup
 		if typeof(target) ~= "Vector3" then
 			return
 		end
+		if stats.shot == "Lob" then
+			lob(target)
+			return
+		end
+		local chain = DefenseRules.decodeChain(instance:GetAttribute(ATTR.Chain))
 		task.delay(stats.windup, function()
 			if not instance.Parent then
 				return
 			end
 			local from = bodyPart.Position
-			local length = (target - from).Magnitude
-			local beam = makePart("Beam", Vector3.new(BEAM_WIDTH, BEAM_WIDTH, length), element, workspace)
-			beam.Material = Enum.Material.Neon
-			beam.CFrame = CFrame.lookAt(from, target) * CFrame.new(0, 0, -length / 2)
-			Debris:AddItem(beam, BEAM_TIME)
+			if stats.shot == "Bolt" then
+				bolt(from, target, element)
+				for _, jump in chain do
+					bolt(jump[1], jump[2], element)
+					Effects.burst(jump[2], element, 6, 12, 0.4)
+				end
+			else
+				local length = (target - from).Magnitude
+				local beam = makePart("Beam", Vector3.new(BEAM_WIDTH, BEAM_WIDTH, length), element, workspace)
+				beam.Material = Enum.Material.Neon
+				beam.CFrame = CFrame.lookAt(from, target) * CFrame.new(0, 0, -length / 2)
+				Debris:AddItem(beam, BEAM_TIME)
+			end
 			Effects.burst(target, element, 8, 14, 0.5)
 		end)
 	end

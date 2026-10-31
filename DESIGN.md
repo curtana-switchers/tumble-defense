@@ -55,12 +55,12 @@ This keeps multiplayer fast and the server authoritative.
 |---|---|---|---|---|
 | Spring Pad | floor | trap | Heavy | **Physics:** launches enemies up and along its arrow |
 | Flame Vent | floor | trap | Fire | Fire burst that applies Burning |
-| Sprinkler | floor | tower | Water | Sprays enemies (Wet) and leaves Puddles |
+| Sprinkler | floor | tower | Water | Sprays its target and those beside it (Wet) and leaves Puddles |
 | Goo Spitter | floor | tower | Goo | Lobs goo that leaves Goo patches |
 | Wall Puncher | wall | trap | Heavy | **Physics:** a boxing glove that knocks enemies sideways |
 | Dart Wall | wall | trap | Physical | Volley of foam darts for damage |
 | Frost Blower | wall | trap | Ice | Cone of cold that builds Chill |
-| Zapper Coil | wall | tower | Shock | Shocks one enemy, chaining to Wet ones |
+| Zapper Coil | wall | tower | Shock | Shocks the strongest enemy, chaining on to nearby Wet ones |
 | Bonker | ceiling | trap | Heavy | **Physics:** a mallet slam that hits an area and knocks enemies down (Dazed: a short stun) |
 | Magma Dropper | ceiling | trap | Fire | Drops lava that leaves Lava spots |
 | Oil Dripper | ceiling | trap | Oil | Leaves Oil Slicks |

@@ -129,6 +129,72 @@ function DefenseRules.pickTarget(candidates: { Candidate }, mode: Types.TargetMo
 	return best
 end
 
+-- The hops a chain makes from candidate `start`: each eligible candidate whose body gap (ignoring height) to an
+-- already reached one is at most `range`, nearest hops first. Returns {to, from} index pairs in the order reached.
+function DefenseRules.chain(
+	candidates: { Candidate },
+	start: number,
+	range: number,
+	eligible: { boolean }
+): { { number } }
+	local hops = {}
+	local reached = { [start] = true }
+	local frontier = { start }
+	while #frontier > 0 do
+		local nextFrontier = {}
+		for _, from in frontier do
+			local a = candidates[from]
+			local found = {}
+			for i, b in candidates do
+				local gap = flat(b.position - a.position).Magnitude - a.radius - b.radius
+				if not reached[i] and eligible[i] and gap <= range then
+					table.insert(found, { i, gap })
+				end
+			end
+			table.sort(found, function(x, y)
+				return x[2] < y[2]
+			end)
+			for _, entry in found do
+				local i = entry[1]
+				if not reached[i] then
+					reached[i] = true
+					table.insert(hops, { i, from })
+					table.insert(nextFrontier, i)
+				end
+			end
+		end
+		frontier = nextFrontier
+	end
+	return hops
+end
+
+-- A chain's jumps (from, to point pairs) as one string attribute, and back. Bad input decodes to no jumps.
+function DefenseRules.encodeChain(jumps: { { Vector3 } }): string
+	local parts = {}
+	for _, jump in jumps do
+		local a, b = jump[1], jump[2]
+		table.insert(parts, string.format("%.1f,%.1f,%.1f,%.1f,%.1f,%.1f", a.X, a.Y, a.Z, b.X, b.Y, b.Z))
+	end
+	return table.concat(parts, ";")
+end
+
+function DefenseRules.decodeChain(value: unknown): { { Vector3 } }
+	local jumps = {}
+	if typeof(value) ~= "string" then
+		return jumps
+	end
+	for part in string.gmatch(value, "[^;]+") do
+		local n = {}
+		for number in string.gmatch(part, "[^,]+") do
+			table.insert(n, tonumber(number))
+		end
+		if #n == 6 then
+			table.insert(jumps, { Vector3.new(n[1], n[2], n[3]), Vector3.new(n[4], n[5], n[6]) })
+		end
+	end
+	return jumps
+end
+
 -- A placed defense's zone from its attributes (`model:GetAttributes()`), or nil if they are missing.
 function DefenseRules.readZone(attributes: { [string]: unknown }): Types.Zone?
 	local ATTR = BuildRules.ATTR

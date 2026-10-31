@@ -1,7 +1,9 @@
 --!strict
 -- A tower picks a target among the enemies in range (its zone, DefenseRules.pickTarget with its `target`
--- mode), fires, then waits out its cooldown. Its hit lands on that target after the windup
--- (DefenseService.strike). Target then FiredAt tell clients where it shot.
+-- mode), fires, then waits out its cooldown. With `chain`, the shot jumps on from the target to nearby enemies
+-- that have `chainNeeds` (DefenseRules.chain), worked out as it fires. After the windup it hits the target, the
+-- chained enemies and any within `splash` of the target (DefenseService.strike), and leaves its surface under
+-- the target. Target and Chain, then FiredAt, tell clients what it shot.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -13,6 +15,14 @@ local EnemyService = require(script.Parent.Parent.Services.EnemyService)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local ATTR = BuildRules.ATTR
+
+local function candidate(enemy: EnemyService.EnemyBody): DefenseRules.Candidate
+	return { position = enemy.position, radius = enemy.radius, progress = enemy.progress, hp = enemy.hp }
+end
+
+local function center(enemy: EnemyService.EnemyBody): Vector3
+	return enemy.position + Vector3.new(0, enemy.radius, 0)
+end
 
 return function(instance: Instance): Types.Cleanup
 	local stats = Config.DEFENSES[instance:GetAttribute(ATTR.Defense) :: string]
@@ -27,23 +37,73 @@ return function(instance: Instance): Types.Cleanup
 	local alive = true
 	local nextCheck, readyAt = 0, 0
 
+	-- The target first, then every enemy its chain jumps to, with the jumps for clients.
+	local function chainFrom(bodies: { EnemyService.EnemyBody }, target: EnemyService.EnemyBody)
+		local hits, jumps = { target }, {}
+		local range = stats.chain
+		if not range then
+			return hits, jumps
+		end
+		local candidates, eligible, start = {}, {}, 1
+		for i, enemy in bodies do
+			candidates[i] = candidate(enemy)
+			eligible[i] = stats.chainNeeds == nil or EnemyService.hasStatus(enemy.instance, stats.chainNeeds)
+			if enemy.instance == target.instance then
+				start = i
+			end
+		end
+		for _, hop in DefenseRules.chain(candidates, start, range, eligible) do
+			table.insert(hits, bodies[hop[1]])
+			table.insert(jumps, { center(bodies[hop[2]]), center(bodies[hop[1]]) })
+		end
+		return hits, jumps
+	end
+
+	-- Hits `hits` where they are now, plus anyone within `splash` of the first; leaves the surface under it.
+	local function land(hits: { EnemyService.EnemyBody })
+		if not alive then
+			return
+		end
+		local time = workspace:GetServerTimeNow()
+		local struck: { [Folder]: boolean } = {}
+		local targetPosition: Vector3? = nil
+		for _, enemy in hits do
+			local position = EnemyService.getPosition(enemy.instance)
+			if position and not struck[enemy.instance] then
+				struck[enemy.instance] = true
+				enemy.position = position
+				targetPosition = targetPosition or position
+				DefenseService.strike(stats, body, zone, enemy)
+			end
+		end
+		local splash = stats.splash
+		local first = targetPosition or hits[1].position
+		if splash then
+			for _, enemy in EnemyService.bodies(time) do
+				local offset = enemy.position - first
+				local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - enemy.radius
+				if not struck[enemy.instance] and gap <= splash then
+					struck[enemy.instance] = true
+					DefenseService.strike(stats, body, zone, enemy)
+				end
+			end
+		end
+		DefenseService.leave(stats, first)
+	end
+
 	local connection = RunService.Heartbeat:Connect(function()
 		local time = workspace:GetServerTimeNow()
 		if time < nextCheck or time < readyAt then
 			return
 		end
 		nextCheck = time + Config.DEFENSE_TICK
+		local bodies = EnemyService.bodies(time)
 		local inRange: { EnemyService.EnemyBody } = {}
 		local candidates: { DefenseRules.Candidate } = {}
-		for _, enemy in EnemyService.bodies(time) do
+		for _, enemy in bodies do
 			if DefenseRules.contains(zone, enemy.position, enemy.radius) then
 				table.insert(inRange, enemy)
-				table.insert(candidates, {
-					position = enemy.position,
-					radius = enemy.radius,
-					progress = enemy.progress,
-					hp = enemy.hp,
-				})
+				table.insert(candidates, candidate(enemy))
 			end
 		end
 		local pick = DefenseRules.pickTarget(candidates, mode, body.Position)
@@ -51,20 +111,15 @@ return function(instance: Instance): Types.Cleanup
 			return
 		end
 		local target = inRange[pick]
+		local hits, jumps = chainFrom(bodies, target)
 		readyAt = time + stats.cooldown
-		tower:SetAttribute(ATTR.Target, target.position + Vector3.new(0, target.radius, 0))
+		tower:SetAttribute(ATTR.Target, center(target))
+		tower:SetAttribute(ATTR.Chain, DefenseRules.encodeChain(jumps))
 		tower:SetAttribute(ATTR.FiredAt, time)
-		local function land()
-			local position = EnemyService.getPosition(target.instance)
-			if alive and position then
-				target.position = position
-				DefenseService.strike(stats, body, zone, target)
-			end
-		end
 		if stats.windup > 0 then
-			task.delay(stats.windup, land)
+			task.delay(stats.windup, land, hits)
 		else
-			land()
+			land(hits)
 		end
 	end)
 

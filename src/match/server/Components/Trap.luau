@@ -1,6 +1,6 @@
 --!strict
 -- A trap fires once any enemy touches its zone (DefenseRules), then waits out its cooldown. Its hit lands after
--- the windup on every enemy in the zone by then (DefenseService.strike). FiredAt tells clients to animate it.
+-- the windup on every enemy in the zone by then (DefenseService.strike), and leaves its surface under the zone. FiredAt tells clients to animate it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -53,6 +53,7 @@ return function(instance: Instance): Types.Cleanup
 			for _, enemy in inZone(zone, workspace:GetServerTimeNow()) do
 				DefenseService.strike(stats, body, zone, enemy)
 			end
+			DefenseService.leave(stats, zone.cframe.Position)
 		end)
 	end)
 

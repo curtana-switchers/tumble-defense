@@ -249,6 +249,12 @@ function EnemyService.applyStatus(instance: Folder, status: Types.StatusId)
 	refresh(instance, enemy, time)
 end
 
+-- True when an enemy has `status` right now.
+function EnemyService.hasStatus(instance: Folder, status: Types.StatusId): boolean
+	local enemy = enemies[instance]
+	return enemy ~= nil and enemy.statuses[status] ~= nil
+end
+
 -- Ends expired statuses and deals burn damage. Runs every Config.STATUS_TICK.
 local function tickStatuses(time: number)
 	for instance, enemy in enemies do

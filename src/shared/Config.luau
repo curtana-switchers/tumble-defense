@@ -83,8 +83,7 @@ Config.SELL_REFUND = 0.75
 Config.BUILD_RANGE = 60
 
 -- Defenses (Types.DefenseStats, DefenseRules). Footprints are `size` x `size` cells; `reach` = how far their
--- effect reaches sideways from the footprint's middle, in studs. Sprinkler, Zapper Coil and Magma Dropper only
--- deal plain element hits until 0.1.14.
+-- effect reaches sideways from the footprint's middle, in studs.
 Config.DEFENSES = {
 	SpringPad = {
 		displayName = "Spring Pad",
@@ -105,6 +104,7 @@ Config.DEFENSES = {
 		lift = 70,
 		push = "Facing",
 		sound = "FoamBurst",
+		shot = "Striker",
 	},
 	Sprinkler = {
 		displayName = "Sprinkler",
@@ -118,14 +118,18 @@ Config.DEFENSES = {
 		reach = 16,
 		color = Color3.fromRGB(80, 170, 255),
 		maxHp = 150,
-		cooldown = 1,
-		windup = 0,
+		cooldown = 1.2,
+		windup = 0.35,
 		damage = 4,
 		knockback = 0,
 		lift = 0,
 		push = "None",
 		target = "First",
 		sound = "BlasterShot",
+		shot = "Lob",
+		splash = 3,
+		leaves = "Puddle",
+		leavesRadius = 0,
 	},
 	WallPuncher = {
 		displayName = "Wall Puncher",
@@ -146,6 +150,7 @@ Config.DEFENSES = {
 		lift = 20,
 		push = "Outward",
 		sound = "HammerSlam",
+		shot = "Striker",
 	},
 	ZapperCoil = {
 		displayName = "Zapper Coil",
@@ -167,6 +172,9 @@ Config.DEFENSES = {
 		push = "None",
 		target = "Strongest",
 		sound = "BlasterShot",
+		shot = "Bolt",
+		chain = 8,
+		chainNeeds = "Wet",
 	},
 	Bonker = {
 		displayName = "Bonker",
@@ -188,6 +196,7 @@ Config.DEFENSES = {
 		push = "Radial",
 		status = "Dazed",
 		sound = "GroundPound",
+		shot = "Striker",
 	},
 	MagmaDropper = {
 		displayName = "Magma Dropper",
@@ -208,6 +217,9 @@ Config.DEFENSES = {
 		lift = 0,
 		push = "None",
 		sound = "HammerSwing",
+		shot = "Drop",
+		leaves = "Lava",
+		leavesRadius = 4,
 	},
 } :: { [Types.DefenseId]: Types.DefenseStats }
 
