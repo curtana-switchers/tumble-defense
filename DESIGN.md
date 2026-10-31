@@ -143,6 +143,7 @@ Everything here is a data table in Config, so new entries are easy to add.
 ## Weapons
 - You equip one weapon. You pick it in the lobby and can swap it in any build phase.
 - Each weapon has a basic attack and one special on a cooldown, and its element sets your role in combos.
+- Balance note (M1 playtest): melee carries more risk than ranged, which fights from a safe distance. Melee should earn that back (e.g. damage taken reduced while holding a melee weapon, or more reward per hit). Revisit with defenses and upgrades.
 
 | Weapon | Type | Element | Basic attack | Special |
 |---|---|---|---|---|
