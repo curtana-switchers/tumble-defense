@@ -18,4 +18,8 @@ Things that live only in Studio or on Roblox's servers, not in files. Update thi
 ## Studio-authored content
 _Terrain, lighting, imported meshes, packages, game settings and the like. List each item with where it lives and how to recreate it._
 
-None yet. Maps are files in `maps/` (see ROBLOX.md, Maps). After a project file adds a new service (e.g. ServerStorage), reconnect the Rojo plugin; it cannot add services mid-session.
+| Item | Value | How to redo |
+|---|---|---|
+| Sound effect assets | 8 audio assets on Roblox, ids in `Config.SOUNDS` | `python scripts/gen_sounds.py`, bulk-import `assets/sounds/` in Asset Manager, drag into Workspace, read the SoundIds, delete the Sounds |
+
+Maps are files in `maps/` (see ROBLOX.md, Maps). After a project file adds a new service (e.g. ServerStorage), reconnect the Rojo plugin; it cannot add services mid-session.

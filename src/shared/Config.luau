@@ -138,17 +138,17 @@ Config.WEAPONS = {
 } :: { [string]: Types.WeaponStats }
 Config.DEFAULT_WEAPON = "FoamBlaster"
 
--- Sound effects (Sounds.play). Placeholders from Roblox's licensed Pro Sound Effects library; "" = not
--- picked yet. Replace in the M5 audio pass.
+-- Sound effects (Sounds.play). Our own, made by scripts/gen_sounds.py into assets/sounds/ and uploaded;
+-- "" = silent. Frequent sounds sit quieter.
 Config.SOUNDS = {
-	BlasterShot = { id = "", volume = 0.4, pitch = 1 },
-	HammerSwing = { id = "9120972321", volume = 0.6, pitch = 1.1 },
-	HammerSlam = { id = "9113484868", volume = 0.7, pitch = 1 },
-	FoamBurst = { id = "9119668978", volume = 0.9, pitch = 0.6 },
-	GroundPound = { id = "9113484868", volume = 1, pitch = 0.6 },
-	EnemyHit = { id = "", volume = 0.4, pitch = 1 },
-	EnemyPop = { id = "9119668978", volume = 0.7, pitch = 1.2 },
-	CoreHit = { id = "", volume = 0.8, pitch = 1 },
+	BlasterShot = { id = "136608060616332", volume = 0.4, pitch = 1 },
+	HammerSwing = { id = "115856850294499", volume = 0.5, pitch = 1 },
+	HammerSlam = { id = "70986592231160", volume = 0.7, pitch = 1 },
+	FoamBurst = { id = "132689871790288", volume = 0.8, pitch = 1 },
+	GroundPound = { id = "73669412232106", volume = 1, pitch = 1 },
+	EnemyHit = { id = "85807721571832", volume = 0.4, pitch = 1 },
+	EnemyPop = { id = "109194899593753", volume = 0.6, pitch = 1 },
+	CoreHit = { id = "100963425303025", volume = 0.8, pitch = 1 },
 } :: { [string]: Types.SoundEffect }
 
 -- Damage number colors.
