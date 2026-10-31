@@ -8,7 +8,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Types = require(ReplicatedStorage.Shared.Types)
 
-export type Tinted = { part: Part, color: Color3 }
+-- `material` = its own material when no status overrides it (default SmoothPlastic).
+export type Tinted = { part: Part, color: Color3, material: Enum.Material? }
 export type Bone = "Body" | "Head" | "ArmL" | "ArmR" | "LegL" | "LegR" | "Weapon"
 export type Pivots = {
 	Body: Vector3,
@@ -29,6 +30,8 @@ export type Look = {
 	tinted: { Tinted },
 	joints: { Joint },
 	pivots: Pivots,
+	-- The mount points by name (EnemyLook.MOUNTS).
+	mounts: { [string]: Attachment },
 }
 
 local EnemyLook = {}
@@ -141,6 +144,7 @@ local function newBuilder(look: Look, radius: number): Builder
 			attachment.Name = EnemyLook.MOUNTS[i]
 			attachment.CFrame = CFrame.new(holder.CFrame:PointToObjectSpace(at * radius))
 			attachment.Parent = holder
+			look.mounts[attachment.Name] = attachment
 		end
 	end
 
@@ -293,7 +297,7 @@ function EnemyLook.build(name: string, kind: Types.EnemyKind, stats: Types.Enemy
 	root.CanTouch = false
 	root.Parent = model
 	model.PrimaryPart = root
-	local look: Look = { model = model, root = root, tinted = {}, joints = {}, pivots = NO_PIVOTS }
+	local look: Look = { model = model, root = root, tinted = {}, joints = {}, pivots = NO_PIVOTS, mounts = {} }
 	BUILDERS[kind](newBuilder(look, stats.size / 2), stats.color)
 	return look
 end

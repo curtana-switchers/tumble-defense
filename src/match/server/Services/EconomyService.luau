@@ -3,6 +3,7 @@
 -- with Config.START_COINS; every kill pays all players in the match an equal share (BuildRules.share).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -55,9 +56,9 @@ function EconomyService.payShared(coins: number, players: { Player })
 	end
 end
 
--- Pays every player in `players` their share of a `kind` kill.
-function EconomyService.payKill(kind: Types.EnemyKind, players: { Player })
-	EconomyService.payShared(Config.ENEMIES[kind].reward, players)
+-- Pays every player in `players` their share of a `kind` kill that spawned with `armored` armor pieces.
+function EconomyService.payKill(kind: Types.EnemyKind, armored: number, players: { Player })
+	EconomyService.payShared(ArmorRules.reward(Config.ENEMIES[kind].reward, armored), players)
 end
 
 return EconomyService

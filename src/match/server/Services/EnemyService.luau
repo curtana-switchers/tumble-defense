@@ -5,13 +5,16 @@
 -- Hits go through `hit`, which runs the status engine (StatusRules): statuses change speed, attacks, damage
 -- and knockback, and burn on a tick. Each hit is also passed to the `onHit` listener (SurfaceService hits the cell
 -- under the enemy), and surfaces add statuses through `applyStatus`. Defeats go to the `onDefeated` listener
--- (kill rewards). Defense hits also track the enemy's Juggle (`juggle`), with bonus coins via `onJuggle`.
+-- (kill rewards). Armored enemies (ArmorRules) soak damage with their pieces first and only take some statuses;
+-- Shatter knocks a piece off. Defense hits also track the enemy's Juggle (`juggle`), with bonus coins via `onJuggle`.
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy and
--- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one, for tests.
+-- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one and ServerStorage.DebugSpawnEnemy (kind,
+-- comma-separated armor pieces) spawns one, for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
+local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local PlayerService = require(script.Parent.PlayerService)
@@ -29,6 +32,9 @@ type Enemy = {
 	speed: number,
 	startedAt: number,
 	hp: number,
+	armor: Types.ArmorState,
+	-- How many pieces it spawned with (kill reward).
+	armored: number,
 	-- Set while knocked; walking resumes when it ends.
 	plan: Types.KnockPlan?,
 	nextAttackAt: number,
@@ -58,7 +64,7 @@ local nextRoute: () -> number
 local nextId = 0
 local nextStatusTick = 0
 local hitListener: ((position: Vector3, element: Types.Element) -> ())?
-local defeatListener: ((kind: Types.EnemyKind) -> ())?
+local defeatListener: ((kind: Types.EnemyKind, armored: number) -> ())?
 local juggleListener: ((coins: number) -> ())?
 
 local function now(): number
@@ -82,9 +88,11 @@ local function walk(instance: Folder, enemy: Enemy, distance: number, startedAt:
 	end
 end
 
--- Spawns one enemy at the start of the next route in turn, on a random lane (EnemyRules.maxLane).
-function EnemyService.spawn(kind: Types.EnemyKind): Folder
+-- Spawns one enemy at the start of the next route in turn, on a random lane (EnemyRules.maxLane), wearing
+-- the `armor` pieces if any.
+function EnemyService.spawn(kind: Types.EnemyKind, armor: { Types.ArmorId }?): Folder
 	local stats = Config.ENEMIES[kind]
+	local armorState = ArmorRules.new(armor, stats.maxHp)
 	local route = nextRoute()
 	local lane = math.floor((math.random() * 2 - 1) * EnemyRules.maxLane(stats.size) * 100 + 0.5) / 100
 	nextId += 1
@@ -96,6 +104,8 @@ function EnemyService.spawn(kind: Types.EnemyKind): Folder
 		speed = stats.speed,
 		startedAt = now(),
 		hp = stats.maxHp,
+		armor = armorState,
+		armored = #armorState,
 		nextAttackAt = 0,
 		statuses = {},
 		juggle = 0,
@@ -110,27 +120,45 @@ function EnemyService.spawn(kind: Types.EnemyKind): Folder
 	instance:SetAttribute(ATTR.Speed, enemy.speed)
 	instance:SetAttribute(ATTR.Hp, enemy.hp)
 	instance:SetAttribute(ATTR.MaxHp, stats.maxHp)
+	for _, piece in armorState do
+		instance:SetAttribute(ArmorRules.attr(piece.id), piece.hp)
+	end
 	instance:AddTag(EnemyRules.TAG)
 	instance.Parent = folder
 	enemies[instance] = enemy
 	return instance
 end
 
--- Lowers an enemy's HP by `element` damage and removes it at 0. Returns true when this damage defeated it.
--- A defeated enemy's instance stays DEFEAT_LINGER seconds so clients see its last hit (Hp 0).
+-- Mirrors an enemy's armor pieces to their attributes (nil once a piece is gone).
+local function showArmor(instance: Folder, enemy: Enemy)
+	local left = {}
+	for _, piece in enemy.armor do
+		left[piece.id] = piece.hp
+	end
+	for id in Config.ARMOR do
+		instance:SetAttribute(ArmorRules.attr(id), left[id])
+	end
+end
+
+-- Deals `element` damage to an enemy's armor, then its HP, and removes it at 0. Returns true when this damage
+-- defeated it. A defeated enemy's instance stays DEFEAT_LINGER seconds so clients see its last hit (Hp 0).
 function EnemyService.damage(instance: Folder, amount: number, element: Types.Element): boolean
 	local enemy = enemies[instance]
 	if not enemy or amount <= 0 then
 		return false
 	end
-	enemy.hp = math.max(0, enemy.hp - amount)
 	instance:SetAttribute(ATTR.HitElement, element)
+	if #enemy.armor > 0 then
+		amount = ArmorRules.absorb(enemy.armor, amount, element)
+		showArmor(instance, enemy)
+	end
+	enemy.hp = math.max(0, enemy.hp - amount)
 	instance:SetAttribute(ATTR.Hp, enemy.hp)
 	if enemy.hp == 0 then
 		enemies[instance] = nil
 		task.delay(DEFEAT_LINGER, instance.Destroy, instance)
 		if defeatListener then
-			defeatListener(enemy.kind)
+			defeatListener(enemy.kind, enemy.armored)
 		end
 		return true
 	end
@@ -147,6 +175,13 @@ local function locate(enemy: Enemy, time: number): (Vector3, number)
 	local distance = EnemyRules.distanceAt(enemy.path, enemy.distance, enemy.speed, enemy.startedAt, time)
 	local position = EnemyRules.sample(enemy.path, distance)
 	return position, distance
+end
+
+-- Adds `stacks` of `status` unless the enemy's armor keeps it out (ArmorRules.allows).
+local function addStatus(enemy: Enemy, status: Types.StatusId, stacks: number, time: number)
+	if ArmorRules.allows(enemy.armor, status) then
+		StatusRules.apply(enemy.statuses, status, stacks, time, enemy.stats.buildUp)
+	end
 end
 
 -- Mirrors an enemy's statuses to its attributes and restarts its walk if they changed its speed. A knocked
@@ -193,15 +228,15 @@ local function spread(source: Folder, combo: Types.StatusCombo, time: number)
 				enemy.statuses[needs] = nil
 				table.insert(queue, instance)
 			end
-			StatusRules.apply(enemy.statuses, apply, 1, time, enemy.stats.buildUp)
+			addStatus(enemy, apply, 1, time)
 			refresh(instance, enemy, time)
 		end
 	end
 end
 
 -- Hits an enemy with `amount` of `element` damage, after its statuses' damage multipliers. Sets off the first
--- matching combo (Config.STATUS_COMBOS) or else adds a stack of the element's status. Returns true when this
--- hit defeated it.
+-- matching combo (Config.STATUS_COMBOS) or else adds a stack of the element's status. A `knocksArmor` combo
+-- (Shatter) also knocks off the outermost armor piece. Returns true when this hit defeated it.
 function EnemyService.hit(instance: Folder, amount: number, element: Types.Element): boolean
 	local enemy = enemies[instance]
 	if not enemy then
@@ -214,7 +249,10 @@ function EnemyService.hit(instance: Folder, amount: number, element: Types.Eleme
 	if combo then
 		statuses[combo.status] = nil
 		if combo.apply then
-			StatusRules.apply(statuses, combo.apply, 1, time, enemy.stats.buildUp)
+			addStatus(enemy, combo.apply, 1, time)
+		end
+		if combo.knocksArmor and ArmorRules.knockOff(enemy.armor) then
+			showArmor(instance, enemy)
 		end
 		total += combo.damage
 		instance:SetAttribute(ATTR.Combo, combo.displayName)
@@ -223,7 +261,7 @@ function EnemyService.hit(instance: Folder, amount: number, element: Types.Eleme
 	else
 		local status = Config.ELEMENT_STATUS[element]
 		if status then
-			StatusRules.apply(statuses, status, 1, time, enemy.stats.buildUp)
+			addStatus(enemy, status, 1, time)
 		end
 	end
 	refresh(instance, enemy, time)
@@ -238,8 +276,9 @@ function EnemyService.onHit(listener: (position: Vector3, element: Types.Element
 	hitListener = listener
 end
 
--- Sets the one listener told the kind of each enemy defeated (by damage or a Tumble Pit, not the Core).
-function EnemyService.onDefeated(listener: (kind: Types.EnemyKind) -> ())
+-- Sets the one listener told the kind of each enemy defeated (by damage or a Tumble Pit, not the Core) and how
+-- many armor pieces it spawned with.
+function EnemyService.onDefeated(listener: (kind: Types.EnemyKind, armored: number) -> ())
 	defeatListener = listener
 end
 
@@ -288,7 +327,7 @@ function EnemyService.applyStatus(instance: Folder, status: Types.StatusId)
 		return
 	end
 	local time = now()
-	StatusRules.apply(enemy.statuses, status, 1, time, enemy.stats.buildUp)
+	addStatus(enemy, status, 1, time)
 	refresh(instance, enemy, time)
 end
 
@@ -438,7 +477,7 @@ function EnemyService.start(
 				if plan.pitted then
 					remove(instance)
 					if defeatListener then
-						defeatListener(enemy.kind)
+						defeatListener(enemy.kind, enemy.armored)
 					end
 					continue
 				end
@@ -480,6 +519,15 @@ function EnemyService.start(
 			end
 		end)
 		debugHit.Parent = ServerStorage
+		local debugSpawn = Instance.new("BindableEvent")
+		debugSpawn.Name = "DebugSpawnEnemy"
+		debugSpawn.Event:Connect(function(kind: unknown, armor: unknown)
+			if typeof(kind) == "string" and (Config.ENEMIES :: any)[kind] and typeof(armor) == "string" then
+				local pieces = string.split(armor, ",")
+				EnemyService.spawn(kind :: Types.EnemyKind, pieces)
+			end
+		end)
+		debugSpawn.Parent = ServerStorage
 	end
 end
 

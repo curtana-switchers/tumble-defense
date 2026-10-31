@@ -9,7 +9,10 @@ function WaveRules.schedule(wave: Types.Wave): { Types.WaveSpawn }
 	local spawns: { Types.WaveSpawn } = {}
 	for _, group in wave do
 		for i = 0, group.count - 1 do
-			table.insert(spawns, { at = (group.delay or 0) + i * group.interval, kind = group.kind })
+			table.insert(
+				spawns,
+				{ at = (group.delay or 0) + i * group.interval, kind = group.kind, armor = group.armor }
+			)
 		end
 	end
 	-- table.sort is not stable, so break ties on the original index.

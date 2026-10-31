@@ -136,7 +136,7 @@ A new surface replaces the old one on a cell unless they combo. Every element hi
 **Armored** (a modifier any size can have):
 - The enemy has pieces (a helmet, a shield, a chestplate), each with its own HP. Damage goes to the armor first.
 - Heavy hits do double damage to armor.
-- Pieces that break off tumble away (client-side effect).
+- Pieces that break off tumble away (client-side effect). Armored kills pay a bit more per piece (`Config.ARMOR_REWARD`).
 - While armored, the enemy only takes status effects from Shock (it conducts through the metal) and Ice (it frosts over the metal), so Frozen + Heavy (Shatter) can knock off a piece.
 
 **Enchanted** (a modifier any size can have): the enemy glows and has one aura. Auras are defined in Config, and this is the main way to add difficulty later.

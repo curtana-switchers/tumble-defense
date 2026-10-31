@@ -51,7 +51,7 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 - [x] 🎮 Checkpoint: judge the new enemy looks
 - [x] 0.1.15.1 Enemy animations (client-side, procedural on the body parts): subtle hit reaction (recoil/squash by hit direction), attack wind-up and swing (Ogre club, Orc/Goblin swipe) synced to the lunge, status idles (Shock jitter, Ice slowed/stiff, Steady/stun wobble), walk bob per size
 - [x] 0.1.15.2 Fixes: no stun lock (a stun it already has doesn't restart; overlapping stuns end `STUN_CHAIN_MAX` after the first); armor mount points sit on the Head and torso parts so armor follows the animations
-- [ ] 0.1.16.0 Armored modifier: armor pieces on the mount points, Heavy bonus, Shock- and Ice-only statuses, Shatter knocks off a piece, client-side debris
+- [x] 0.1.16.0 Armored modifier: armor pieces on the mount points, Heavy bonus, Shock- and Ice-only statuses, Shatter knocks off a piece, client-side debris
 - [ ] 0.1.17.0 Enchanted modifier: aura framework, Swift and Jamming, Ogres and Jammers attack defenses, defense destruction
 - [ ] 0.1.18.0 Upgrades: 3 tiers per defense, upgrade/sell UI, refunds
 - [ ] 0.1.19.0 Surrender vote, full HUD pass (Core HP, wave, currency, timer), match flow polish

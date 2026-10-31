@@ -43,6 +43,16 @@ export type EnemyStats = {
 	color: Color3,
 }
 
+-- A key of Config.ARMOR ("Helmet", "Shield"), an armor piece of an Armored enemy. Plain string, like StatusId.
+export type ArmorId = string
+
+-- `mount` = the EnemyLook mount point it sits on, `hpShare` = its HP as a share of the enemy's max HP,
+-- `color` its metal color. Damage goes to the pieces in `order` (lowest first).
+export type ArmorStats = { mount: string, hpShare: number, order: number, color: Color3 }
+
+-- An enemy's pieces left and their HP, outermost first.
+export type ArmorState = { { id: ArmorId, hp: number } }
+
 -- See DESIGN.md, Elements.
 export type Element = "Physical" | "Heavy" | "Water" | "Fire" | "Ice" | "Shock" | "Earth" | "Goo" | "Oil"
 
@@ -94,6 +104,8 @@ export type StatusCombo = {
 	apply: StatusId?,
 	spread: number?,
 	spreadNeeds: StatusId?,
+	-- Also knocks off the enemy's outermost armor piece (Shatter).
+	knocksArmor: boolean?,
 }
 
 -- One enemy's statuses: stacks held, the stacks that fill it, and the server time it ends. Stuns also keep
@@ -265,13 +277,14 @@ export type WeaponStats = {
 }
 
 -- `count` enemies of `kind`, the first `delay` seconds into the wave (default 0), then one every `interval` seconds.
-export type WaveGroup = { kind: EnemyKind, count: number, interval: number, delay: number? }
+-- `armor` = the pieces each one wears (Armored), if any.
+export type WaveGroup = { kind: EnemyKind, count: number, interval: number, delay: number?, armor: { ArmorId }? }
 
 -- One combat phase. Its groups spawn side by side.
 export type Wave = { WaveGroup }
 
 -- One enemy due `at` seconds after the combat phase starts. See WaveRules.
-export type WaveSpawn = { at: number, kind: EnemyKind }
+export type WaveSpawn = { at: number, kind: EnemyKind, armor: { ArmorId }? }
 
 -- A walkable polyline. `starts[i]` = distance along the path at `points[i]`. See EnemyRules.
 export type EnemyPath = { points: { Vector3 }, starts: { number }, length: number }

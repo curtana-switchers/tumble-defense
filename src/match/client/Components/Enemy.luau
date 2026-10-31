@@ -4,10 +4,14 @@
 -- attacks, pops at 0 HP and poofs when it goes another way (a pit or the Core). Its statuses tint it, change its
 -- material, give off particles and show as labels above it; combos pop their name.
 -- The model comes from EnemyLook and EnemyAnimator poses it (walk, hit recoil, attack swings, status poses).
+-- Armored enemies wear their pieces (ArmorLook); damage to armor flashes and clanks, and a piece that breaks or
+-- is knocked off flies away as local debris, as do the ones left when it pops.
 -- The visual is local to this client; the server only has the tagged Folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local ArmorLook = require(script.Parent.Parent.ArmorLook)
+local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Parent.Effects)
 local EnemyAnimator = require(script.Parent.Parent.EnemyAnimator)
@@ -33,6 +37,7 @@ local RECOIL_MIN = 0.3
 local STATUS_TINT = 0.6
 local STATUS_PARTICLES = 8 -- per second
 local JUGGLE_COLOR = Color3.fromRGB(255, 120, 220)
+local ARMOR_COLOR = Color3.fromRGB(200, 205, 215)
 
 type Shown = { stats: Types.StatusStats, stacks: number }
 
@@ -133,6 +138,23 @@ return function(instance: Instance): Types.Cleanup
 	local enemyLook = EnemyLook.build(instance.Name, kind :: Types.EnemyKind, stats)
 	local model, body = enemyLook.model, enemyLook.root
 	local animator = EnemyAnimator.new(enemyLook, kind :: Types.EnemyKind, stats)
+	local worn = {}
+	for id in Config.ARMOR do
+		if typeof(instance:GetAttribute(ArmorRules.attr(id))) == "number" then
+			table.insert(worn, id)
+		end
+	end
+	local pieces = ArmorLook.build(enemyLook, worn)
+	-- HP left in the pieces still worn.
+	local function armorLeft(attributes: { [string]: unknown }): number
+		local total = 0
+		for _, piece in pieces do
+			local left = attributes[ArmorRules.attr(piece.id)]
+			total += if typeof(left) == "number" then left else 0
+		end
+		return total
+	end
+	local armorHp = armorLeft(instance:GetAttributes())
 	local knockSeen: number? = nil
 	local radius = stats.size / 2
 	local facing: Vector3? = nil
@@ -168,9 +190,9 @@ return function(instance: Instance): Types.Cleanup
 		end
 		local top = shown[1]
 		tint = if top then top.stats.color else nil
-		local material = if top and top.stats.material then top.stats.material else Enum.Material.SmoothPlastic
+		local material = if top then top.stats.material else nil
 		for _, entry in enemyLook.tinted do
-			entry.part.Material = material
+			entry.part.Material = material or entry.material or Enum.Material.SmoothPlastic
 		end
 		paint(0)
 		emitter.Enabled = top ~= nil
@@ -243,14 +265,28 @@ return function(instance: Instance): Types.Cleanup
 		lastCenter = center
 
 		local newHp = attributes[ATTR.Hp]
-		if typeof(newHp) == "number" and typeof(hp) == "number" and newHp < hp then
+		local newArmorHp = armorLeft(attributes)
+		local push = if knock and knock.at ~= knockSeen then knock.velocity * 0.3 else Vector3.zero
+		for i = #pieces, 1, -1 do
+			local piece = pieces[i]
+			if attributes[ArmorRules.attr(piece.id)] == nil then
+				table.remove(pieces, i)
+				ArmorLook.fling(enemyLook, piece, center, push)
+				Effects.burst(piece.parts[1].Position, ARMOR_COLOR, 14, 25, 0.5)
+				Sounds.play("ArmorBreak", center)
+			end
+		end
+		if typeof(newHp) == "number" and typeof(hp) == "number" and newHp + newArmorHp < hp + armorHp then
 			hurtAt = os.clock()
-			local lost = hp - newHp
+			local lost = hp + armorHp - newHp - newArmorHp
 			local color = (Config.ELEMENT_COLORS :: any)[attributes[ATTR.HitElement]] or Color3.new(1, 1, 1)
 			Effects.damageNumber(center + Vector3.new(0, radius, 0), lost, color, lost >= BIG_HIT)
-			Effects.burst(center, stats.color, 6, 20, 0.6)
+			Effects.burst(center, if newHp < hp then stats.color else ARMOR_COLOR, 6, 20, 0.6)
 			if newHp <= 0 then
 				defeated = true
+				for _, piece in pieces do
+					ArmorLook.fling(enemyLook, piece, center, push)
+				end
 				attributeChanged:Disconnect()
 				Effects.burst(center, stats.color, 24, 35, radius * 0.5)
 				Sounds.play("EnemyPop", center)
@@ -258,18 +294,19 @@ return function(instance: Instance): Types.Cleanup
 				model:Destroy()
 				return
 			end
-			Sounds.play("EnemyHit", center)
+			Sounds.play(if newHp < hp then "EnemyHit" else "ArmorClank", center)
 			-- Recoils along a fresh knock, else away from the camera.
-			local push = center - workspace.CurrentCamera.CFrame.Position
+			local recoil = center - workspace.CurrentCamera.CFrame.Position
 			if knock and knock.at ~= knockSeen and knock.velocity.Magnitude > 0 then
-				push = knock.velocity
+				recoil = knock.velocity
 			end
 			local maxHp = attributes[ATTR.MaxHp]
 			local share = if typeof(maxHp) == "number" and maxHp > 0 then lost / maxHp else 0
-			animator.hit(body.CFrame:VectorToObjectSpace(push), math.clamp(share * RECOIL_PER_HP, RECOIL_MIN, 1))
+			animator.hit(body.CFrame:VectorToObjectSpace(recoil), math.clamp(share * RECOIL_PER_HP, RECOIL_MIN, 1))
 		end
 		knockSeen = if knock then knock.at else nil
 		hp = newHp
+		armorHp = newArmorHp
 		animator.step(dt, {
 			walked = walked,
 			moving = walking and step > dt * 0.5,

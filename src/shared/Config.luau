@@ -76,6 +76,19 @@ Config.ENEMIES = {
 	},
 } :: { [Types.EnemyKind]: Types.EnemyStats }
 
+-- Armored (ArmorRules): pieces an enemy can wear. Damage goes to the pieces first, outermost (lowest `order`)
+-- first, and carries over into the next piece and then HP. Heavy hits do ARMOR_HEAVY times damage to armor.
+-- While any piece is left the enemy only takes ARMOR_STATUSES (Shock and Ice get through the metal).
+Config.ARMOR = {
+	Shield = { mount = "Front", hpShare = 0.4, order = 1, color = Color3.fromRGB(150, 110, 70) },
+	Helmet = { mount = "Head", hpShare = 0.3, order = 2, color = Color3.fromRGB(175, 180, 190) },
+	Chestplate = { mount = "Chest", hpShare = 0.5, order = 3, color = Color3.fromRGB(150, 155, 165) },
+} :: { [Types.ArmorId]: Types.ArmorStats }
+Config.ARMOR_HEAVY = 2
+Config.ARMOR_STATUSES = { "Shocked", "Electrocuted", "Chilled", "Frozen", "Steady" } :: { Types.StatusId }
+-- Coins a kill pays on top of the enemy's reward, per piece it spawned with.
+Config.ARMOR_REWARD = 0.25
+
 -- Economy and placement (BuildRules). Each player starts with START_COINS; kills pay Config.ENEMIES[kind].reward,
 -- split equally. Selling refunds SELL_REFUND of what was spent. Defenses are placed within BUILD_RANGE studs.
 Config.START_COINS = 400
@@ -314,6 +327,9 @@ Config.SOUNDS = {
 	FoamBurst = { id = "132689871790288", volume = 0.8, pitch = 1 },
 	GroundPound = { id = "73669412232106", volume = 1, pitch = 1 },
 	EnemyHit = { id = "85807721571832", volume = 0.4, pitch = 1 },
+	-- Placeholders reusing other sounds until their own files are made.
+	ArmorClank = { id = "104998784598864", volume = 0.5, pitch = 1.8 },
+	ArmorBreak = { id = "70986592231160", volume = 0.7, pitch = 1.5 },
 	EnemyPop = { id = "109194899593753", volume = 0.6, pitch = 1 },
 	CoreHit = { id = "100963425303025", volume = 0.8, pitch = 1 },
 	SpringBoing = { id = "112438839633054", volume = 0.7, pitch = 1 },
@@ -521,8 +537,8 @@ Config.STATUS_COMBOS = {
 	},
 	{ displayName = "Flash Freeze", status = "Wet", element = "Ice", damage = 0, apply = "Frozen" },
 	{ displayName = "Blazing", status = "Oiled", element = "Fire", damage = 0, apply = "Blazing", spread = 8 },
-	-- Also knocks off one armor piece (Armored, 0.1.16).
-	{ displayName = "Shatter", status = "Frozen", element = "Heavy", damage = 80 },
+	-- Also knocks off the outermost armor piece (ArmorRules.knockOff).
+	{ displayName = "Shatter", status = "Frozen", element = "Heavy", damage = 80, knocksArmor = true },
 	{ displayName = "Thaw Burst", status = "Frozen", element = "Fire", damage = 50, apply = "Wet" },
 	{ displayName = "Crumble", status = "Petrified", element = "Heavy", damage = 100 },
 } :: { Types.StatusCombo }
@@ -669,17 +685,20 @@ Config.SURVIVAL_WAVES = {
 		{
 			{ kind = "Orc", count = 6, interval = 1.2 },
 			{ kind = "Goblin", count = 6, interval = 0.8, delay = 4 },
+			{ kind = "Orc", count = 2, interval = 2, delay = 6, armor = { "Helmet" } },
 			{ kind = "Ogre", count = 1, interval = 0, delay = 8 },
 		},
 		{
 			{ kind = "Goblin", count = 10, interval = 0.6 },
-			{ kind = "Orc", count = 8, interval = 1 },
-			{ kind = "Ogre", count = 2, interval = 5, delay = 6 },
+			{ kind = "Orc", count = 6, interval = 1 },
+			{ kind = "Orc", count = 3, interval = 2, delay = 4, armor = { "Shield", "Helmet" } },
+			{ kind = "Ogre", count = 2, interval = 5, delay = 6, armor = { "Helmet" } },
 		},
 		{
-			{ kind = "Ogre", count = 3, interval = 4 },
+			{ kind = "Ogre", count = 3, interval = 4, armor = { "Helmet", "Chestplate" } },
 			{ kind = "Orc", count = 10, interval = 0.8, delay = 2 },
-			{ kind = "Goblin", count = 12, interval = 0.5, delay = 6 },
+			{ kind = "Goblin", count = 6, interval = 0.5, delay = 6 },
+			{ kind = "Goblin", count = 6, interval = 0.8, delay = 9, armor = { "Shield", "Helmet", "Chestplate" } },
 		},
 	},
 } :: { [string]: { Types.Wave } }

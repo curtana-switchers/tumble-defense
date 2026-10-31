@@ -179,7 +179,7 @@ local function step()
 	elseif match.phase == "Combat" then
 		local spawns = match.spawns
 		while match.nextSpawn <= #spawns and time >= match.combatStartedAt + spawns[match.nextSpawn].at do
-			EnemyService.spawn(spawns[match.nextSpawn].kind)
+			EnemyService.spawn(spawns[match.nextSpawn].kind, spawns[match.nextSpawn].armor)
 			match.nextSpawn += 1
 		end
 		local left = #spawns - match.nextSpawn + 1 + EnemyService.count()
@@ -224,8 +224,8 @@ function MatchService.start(setup: Types.MatchSetup)
 	WeaponService.start(canBuild)
 	local routes, pickRoute = MapService.getRoutes(match.arena)
 	EnemyService.start(routes, pickRoute, MapService.getPits(match.arena), min, max, onReachedCore)
-	EnemyService.onDefeated(function(kind)
-		EconomyService.payKill(kind, match.players)
+	EnemyService.onDefeated(function(kind, armored)
+		EconomyService.payKill(kind, armored, match.players)
 	end)
 	EnemyService.onJuggle(function(coins)
 		EconomyService.payShared(coins, match.players)
