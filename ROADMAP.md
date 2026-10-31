@@ -42,6 +42,7 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 - [x] 0.1.13.0 Trap/tower framework and physics traps: triggers, cooldowns, targeting, defense HP, effect-zone previews while placing (from `reach`), Spring Pad, Wall Puncher, Bonker
 - [x] 0.1.14.0 Element defenses: Sprinkler, Zapper Coil, Magma Dropper
 - [x] 0.1.14.1 Defense and build sound files (`gen_sounds.py`), wired into Config; ids filled after import
+- [x] 0.1.14.2 Sound ids for 8 of them (ZapCrackle still to import)
 - [ ] 🎮 Checkpoint: build defenses and try combos
 - [ ] 0.1.15.0 Armored modifier: armor pieces, Heavy bonus, Shock-only statuses, client-side debris
 - [ ] 0.1.16.0 Enchanted modifier: aura framework, Swift and Jamming, Brutes and Jammers attack defenses, defense destruction
