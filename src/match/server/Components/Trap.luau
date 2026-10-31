@@ -17,9 +17,9 @@ local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 
 local ATTR = BuildRules.ATTR
 
-local function inZone(zone: Types.Zone, time: number): { EnemyService.EnemyBody }
+local function inZone(zone: Types.Zone): { EnemyService.EnemyBody }
 	local found = {}
-	for _, body in EnemyService.bodies(time) do
+	for _, body in EnemyService.snapshot() do
 		if DefenseRules.contains(zone, body.position, body.radius) then
 			table.insert(found, body)
 		end
@@ -64,7 +64,7 @@ return function(instance: Instance): Types.Cleanup
 			return
 		end
 		nextCheck = time + Config.DEFENSE_TICK
-		local found = inZone(zone, time)
+		local found = inZone(zone)
 		if #found == 0 or (time < readyAt and not juggling(found)) then
 			return
 		end
@@ -75,7 +75,7 @@ return function(instance: Instance): Types.Cleanup
 			if not alive then
 				return
 			end
-			for _, enemy in inZone(zone, workspace:GetServerTimeNow()) do
+			for _, enemy in inZone(zone) do
 				DefenseService.strike(trap, stats, body, zone, enemy)
 			end
 			DefenseService.leave(stats, zone.cframe.Position)

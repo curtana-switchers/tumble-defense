@@ -9,6 +9,8 @@
 -- is knocked off flies away as local debris, as do the ones left when it pops.
 -- Enchanted enemies show their aura (AuraLook: particles, glow and a ground ring as far as it reaches) and its
 -- name first among the labels.
+-- Attributes are mirrored into a table on change rather than read every frame. Enemies off-screen aren't posed,
+-- and far ones are posed less often (Config.ENEMY_FAR_ANIM_DISTANCE).
 -- The visual is local to this client; the server only has the tagged Folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -45,11 +47,20 @@ local ARMOR_COLOR = Color3.fromRGB(200, 205, 215)
 
 type Shown = { stats: Types.StatusStats, stacks: number }
 
+local ARMOR_ATTRS: { [string]: string } = {}
+for id in Config.ARMOR do
+	ARMOR_ATTRS[id] = ArmorRules.attr(id)
+end
+local STATUS_ATTRS: { [string]: string } = {}
+for status in Config.STATUSES do
+	STATUS_ATTRS[status] = StatusRules.attr(status)
+end
+
 -- The statuses in `attributes`, strongest look first.
 local function readStatuses(attributes: { [string]: unknown }): { Shown }
 	local shown = {}
 	for status, stats in Config.STATUSES do
-		local stacks = attributes[StatusRules.attr(status)]
+		local stacks = attributes[STATUS_ATTRS[status]]
 		if typeof(stacks) == "number" and not stats.hidden then
 			table.insert(shown, { stats = stats, stacks = stacks })
 		end
@@ -67,6 +78,18 @@ local function comboColor(name: unknown): Color3
 		end
 	end
 	return Color3.new(1, 1, 1)
+end
+
+-- True when a body of `radius` around `center` may be in view (with room for swinging limbs).
+local function inView(camera: Camera, center: Vector3, radius: number): boolean
+	local point = camera:WorldToViewportPoint(center)
+	if point.Z < -radius * 2 then
+		return false
+	end
+	local size = camera.ViewportSize
+	local scale = size.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2) * math.max(point.Z, 1))
+	local margin = radius * 2 * scale
+	return point.X > -margin and point.X < size.X + margin and point.Y > -margin and point.Y < size.Y + margin
 end
 
 local visuals = Instance.new("Folder")
@@ -147,23 +170,25 @@ return function(instance: Instance): Types.Cleanup
 	local enemyLook = EnemyLook.build(instance.Name, kind :: Types.EnemyKind, stats)
 	local model, body = enemyLook.model, enemyLook.root
 	local animator = EnemyAnimator.new(enemyLook, kind :: Types.EnemyKind, stats)
+	-- Mirrors the instance's attributes (kept by AttributeChanged).
+	local attributes = instance:GetAttributes()
 	local worn = {}
 	for id in Config.ARMOR do
-		if typeof(instance:GetAttribute(ArmorRules.attr(id))) == "number" then
+		if typeof(attributes[ARMOR_ATTRS[id]]) == "number" then
 			table.insert(worn, id)
 		end
 	end
 	local pieces = ArmorLook.build(enemyLook, worn)
 	-- HP left in the pieces still worn.
-	local function armorLeft(attributes: { [string]: unknown }): number
+	local function armorLeft(): number
 		local total = 0
 		for _, piece in pieces do
-			local left = attributes[ArmorRules.attr(piece.id)]
+			local left = attributes[ARMOR_ATTRS[piece.id]]
 			total += if typeof(left) == "number" then left else 0
 		end
 		return total
 	end
-	local armorHp = armorLeft(instance:GetAttributes())
+	local armorHp = armorLeft()
 	local knockSeen: number? = nil
 	local radius = stats.size / 2
 	local facing: Vector3? = nil
@@ -171,17 +196,19 @@ return function(instance: Instance): Types.Cleanup
 	local last: Vector3? = nil
 	local plan: Types.KnockPlan? = nil
 	local planAt: number? = nil
-	local hp = instance:GetAttribute(ATTR.Hp)
+	local hp = attributes[ATTR.Hp]
 	local hurtAt = -math.huge
 	local defeated = false
 	local lastCenter: Vector3? = nil
 	local tags, emitter = buildStatusLook(body, radius)
 	local tint: Color3? = nil
 	local wasHurt = false
-	local auraId = instance:GetAttribute(ATTR.Aura)
+	local auraId = attributes[ATTR.Aura]
 	local aura = if typeof(auraId) == "string" then Config.AURAS[auraId] else nil
 	local auraLook = if aura then AuraLook.build(body, radius, aura, model) else nil
 	local groundY = path.points[1].Y
+	-- Seconds of animation not yet posed (far enemies pose in bigger steps).
+	local pending = 0
 
 	-- Colors every tinted part: its own color, leaning toward the top status, flashing white while hurt.
 	local function paint(hurt: number)
@@ -192,7 +219,7 @@ return function(instance: Instance): Types.Cleanup
 	end
 
 	local function showStatuses()
-		local shown = readStatuses(instance:GetAttributes())
+		local shown = readStatuses(attributes)
 		for _, child in tags:GetChildren() do
 			if child:IsA("TextLabel") then
 				child:Destroy()
@@ -218,15 +245,16 @@ return function(instance: Instance): Types.Cleanup
 	end
 	showStatuses()
 	local attributeChanged = instance.AttributeChanged:Connect(function(name)
+		attributes[name] = instance:GetAttribute(name)
 		if string.sub(name, 1, 6) == "Status" then
 			showStatuses()
 		elseif name == ATTR.ComboAt and lastCenter then
-			local combo = instance:GetAttribute(ATTR.Combo)
+			local combo = attributes[ATTR.Combo]
 			local color = comboColor(combo)
 			Effects.popText(lastCenter + Vector3.new(0, radius * 2, 0), `{combo}!`, color, true)
 			Effects.burst(lastCenter, color, 30, 40, radius * 0.5)
 		elseif name == ATTR.JuggleAt and lastCenter then
-			local count = instance:GetAttribute(ATTR.Juggle)
+			local count = attributes[ATTR.Juggle]
 			Effects.popText(lastCenter + Vector3.new(0, radius * 2.6, 0), `Juggle x{count}!`, JUGGLE_COLOR, true)
 		end
 	end)
@@ -234,7 +262,6 @@ return function(instance: Instance): Types.Cleanup
 	local connection
 	connection = RunService.RenderStepped:Connect(function(dt)
 		local time = workspace:GetServerTimeNow()
-		local attributes = instance:GetAttributes()
 		local knock = EnemyRules.readKnock(attributes)
 		if not knock then
 			plan, planAt = nil, nil
@@ -277,17 +304,18 @@ return function(instance: Instance): Types.Cleanup
 			center += look * math.sin(sinceAttack / LUNGE_TIME * math.pi) * stats.size * LUNGE_REACH
 		end
 		body.CFrame = CFrame.new(center) * tumble * CFrame.lookAt(Vector3.zero, look)
+		local camera = workspace.CurrentCamera
 		lastCenter = center
 		if auraLook then
 			AuraLook.step(auraLook, Vector3.new(position.X, groundY, position.Z), time)
 		end
 
 		local newHp = attributes[ATTR.Hp]
-		local newArmorHp = armorLeft(attributes)
+		local newArmorHp = armorLeft()
 		local push = if knock and knock.at ~= knockSeen then knock.velocity * 0.3 else Vector3.zero
 		for i = #pieces, 1, -1 do
 			local piece = pieces[i]
-			if attributes[ArmorRules.attr(piece.id)] == nil then
+			if attributes[ARMOR_ATTRS[piece.id]] == nil then
 				table.remove(pieces, i)
 				ArmorLook.fling(enemyLook, piece, center, push)
 				Effects.burst(piece.parts[1].Position, ARMOR_COLOR, 14, 25, 0.5)
@@ -317,7 +345,7 @@ return function(instance: Instance): Types.Cleanup
 			end
 			Sounds.play(if newHp < hp then "EnemyHit" else "ArmorClank", center)
 			-- Recoils along a fresh knock, else away from the camera.
-			local recoil = center - workspace.CurrentCamera.CFrame.Position
+			local recoil = center - camera.CFrame.Position
 			if knock and knock.at ~= knockSeen and knock.velocity.Magnitude > 0 then
 				recoil = knock.velocity
 			end
@@ -328,13 +356,22 @@ return function(instance: Instance): Types.Cleanup
 		knockSeen = if knock then knock.at else nil
 		hp = newHp
 		armorHp = newArmorHp
-		animator.step(dt, {
-			walked = walked,
-			moving = walking and step > dt * 0.5,
-			knocked = not walking,
-			attributes = attributes,
-			time = time,
-		})
+		pending += dt
+		if not inView(camera, center, radius) then
+			pending = 0
+		elseif
+			pending >= Config.ENEMY_FAR_ANIM_INTERVAL
+			or (center - camera.CFrame.Position).Magnitude < Config.ENEMY_FAR_ANIM_DISTANCE
+		then
+			animator.step(pending, {
+				walked = walked,
+				moving = walking and step > dt * 0.5,
+				knocked = not walking,
+				attributes = attributes,
+				time = time,
+			})
+			pending = 0
+		end
 		local hurt = math.clamp(1 - (os.clock() - hurtAt) / HURT_TIME, 0, 1)
 		if hurt > 0 or wasHurt then
 			paint(hurt)

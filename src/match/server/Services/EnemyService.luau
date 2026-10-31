@@ -9,7 +9,8 @@
 -- Shatter knocks a piece off. Defense hits also track the enemy's Juggle (`juggle`), with bonus coins via `onJuggle`.
 -- Enchanted enemies carry an aura (AuraRules): every Config.AURA_TICK the carriers are listed, auras speed up
 -- enemies in them, and `cooldownAt` tells DefenseService how much they jam a spot. Ogres and some auras' carriers
--- also hit defenses in reach (the `setDefenses` list and damage function).
+-- also hit defenses in reach (the `setDefenses` list and damage function), checked every Config.ENEMY_ATTACK_TICK.
+-- Defenses read `snapshot`, every enemy's body built once per frame.
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy and
 -- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one and ServerStorage.DebugSpawnEnemy (kind,
 -- comma-separated armor pieces, aura or "") spawns one, for tests.
@@ -74,6 +75,9 @@ local nextRoute: () -> number
 local nextId = 0
 local nextStatusTick = 0
 local nextAuraTick = 0
+local nextAttackTick = 0
+-- This frame's bodies (`snapshot`), built on first use; cleared each frame and when an enemy comes or goes.
+local frameBodies: { EnemyBody }? = nil
 -- The Enchanted enemies as of the last aura tick.
 local carriers: { AuraRules.Carrier } = {}
 local defenseList: () -> { Types.DefenseBody } = function()
@@ -90,6 +94,7 @@ end
 
 local function remove(instance: Folder)
 	enemies[instance] = nil
+	frameBodies = nil
 	instance:Destroy()
 end
 
@@ -156,6 +161,7 @@ function EnemyService.spawn(kind: Types.EnemyKind, armor: { Types.ArmorId }?, au
 	instance:AddTag(EnemyRules.TAG)
 	instance.Parent = folder
 	enemies[instance] = enemy
+	frameBodies = nil
 	return instance
 end
 
@@ -186,6 +192,7 @@ function EnemyService.damage(instance: Folder, amount: number, element: Types.El
 	instance:SetAttribute(ATTR.Hp, enemy.hp)
 	if enemy.hp == 0 then
 		enemies[instance] = nil
+		frameBodies = nil
 		task.delay(DEFEAT_LINGER, instance.Destroy, instance)
 		if defeatListener then
 			defeatListener(enemy.kind, enemy.armored)
@@ -436,8 +443,20 @@ function EnemyService.bodies(time: number): { EnemyBody }
 	return result
 end
 
--- A walking enemy hits the nearest living player in reach (or defense, if it attacks defenses), once its
--- cooldown is up.
+-- Every enemy's body this frame, shared by every caller until the frame ends or an enemy comes or goes. Read
+-- only: copy a body before changing it.
+function EnemyService.snapshot(): { EnemyBody }
+	local bodies = frameBodies or EnemyService.bodies(now())
+	frameBodies = bodies
+	return bodies
+end
+
+-- True when an enemy may attack at `time`: walking, its cooldown up and not stunned.
+local function mayAttack(enemy: Enemy, time: number): boolean
+	return not enemy.plan and time >= enemy.nextAttackAt and not StatusRules.stunned(enemy.statuses)
+end
+
+-- A walking enemy that may attack hits the nearest living player in reach (or defense, if it attacks defenses).
 local function attack(
 	instance: Folder,
 	enemy: Enemy,
@@ -445,9 +464,6 @@ local function attack(
 	targets: { PlayerService.Target },
 	defenses: { Types.DefenseBody }
 )
-	if enemy.plan or time < enemy.nextAttackAt or StatusRules.stunned(enemy.statuses) then
-		return
-	end
 	local stats = enemy.stats
 	local position = locate(enemy, time)
 	local radius = stats.size / 2
@@ -518,6 +534,7 @@ function EnemyService.clear()
 		remove(instance)
 	end
 	table.clear(carriers)
+	frameBodies = nil
 end
 
 -- Uses `routes` (each as ground positions, spawn first, Core last) for enemies to walk, `pickRoute` to pick
@@ -548,6 +565,9 @@ function EnemyService.start(
 	folder:SetAttribute(ATTR.BoundsMax, max)
 	folder.Parent = ReplicatedStorage
 
+	RunService.Stepped:Connect(function()
+		frameBodies = nil
+	end)
 	RunService.Heartbeat:Connect(function()
 		local time = now()
 		if time >= nextStatusTick then
@@ -558,8 +578,12 @@ function EnemyService.start(
 			nextAuraTick = time + Config.AURA_TICK
 			tickAuras(time)
 		end
-		local targets = PlayerService.targets()
-		local defenses = defenseList()
+		local attackTick = time >= nextAttackTick
+		if attackTick then
+			nextAttackTick = time + Config.ENEMY_ATTACK_TICK
+		end
+		-- Built the first time an enemy may attack this tick.
+		local targets: { PlayerService.Target }?, defenses: { Types.DefenseBody }? = nil, nil
 		for instance, enemy in enemies do
 			local plan = enemy.plan
 			if plan and time >= plan.endsAt then
@@ -581,7 +605,11 @@ function EnemyService.start(
 				onReachedCore(enemy.stats.coreDamage)
 				continue
 			end
-			attack(instance, enemy, time, targets, defenses)
+			if attackTick and mayAttack(enemy, time) then
+				targets = targets or PlayerService.targets()
+				defenses = defenses or defenseList()
+				attack(instance, enemy, time, targets :: { PlayerService.Target }, defenses :: { Types.DefenseBody })
+			end
 		end
 	end)
 

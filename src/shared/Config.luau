@@ -306,6 +306,12 @@ Config.TRAP_FLOOR_ZONE_HEIGHT = 2
 Config.TOWER_ZONE_HEADROOM = 8
 -- Seconds between a defense's checks for enemies in its zone.
 Config.DEFENSE_TICK = 0.1
+-- Seconds between the server's checks for players and defenses in reach of walking enemies.
+Config.ENEMY_ATTACK_TICK = 0.1
+-- Clients pose enemies further than this (studs from the camera) only every ENEMY_FAR_ANIM_INTERVAL seconds,
+-- and don't pose off-screen ones.
+Config.ENEMY_FAR_ANIM_DISTANCE = 120
+Config.ENEMY_FAR_ANIM_INTERVAL = 0.1
 
 -- Studs an enemy's lane may sit to either side of its route, so crowds spread across the path. Bigger enemies
 -- get less, so their bodies stay within ENEMY_LANE_HALF_WIDTH of the route (maps keep that much clear).

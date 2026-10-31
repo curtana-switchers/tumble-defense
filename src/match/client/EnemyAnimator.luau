@@ -53,7 +53,16 @@ local JITTER = 0.06 -- studs per stud of radius
 local WOBBLE = 0.18 -- radians
 local RECOVER_WOBBLE = 0.06
 local SLOWED = 0.5 -- swing size and anim speed while slowed
-local MAX_DT = 0.05 -- keeps the spring steady through frame hitches
+local MAX_DT = 0.05 -- spring sub-step, keeps it steady through frame hitches and slow (far) steps
+local MAX_STEP = 0.25 -- longest step the gait and clock take at once
+
+-- Each status attribute with the pose it gives (StatusStats.pose).
+local POSE_ATTRS: { { attr: string, pose: Types.StatusPose } } = {}
+for status, statusStats in Config.STATUSES do
+	if statusStats.pose then
+		table.insert(POSE_ATTRS, { attr = StatusRules.attr(status), pose = statusStats.pose })
+	end
+end
 
 local function lerpSwing(a: Swing, b: Swing, t: number): Swing
 	return {
@@ -122,21 +131,26 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 
 	function animator.step(dt, state)
 		local poses: { [string]: boolean } = {}
-		for status, statusStats in Config.STATUSES do
-			if statusStats.pose and typeof(state.attributes[StatusRules.attr(status)]) == "number" then
-				poses[statusStats.pose] = true
+		for _, entry in POSE_ATTRS do
+			if typeof(state.attributes[entry.attr]) == "number" then
+				poses[entry.pose] = true
 			end
 		end
 		if poses.Frozen then
 			return -- holds whatever pose it had
 		end
-		dt = math.min(dt, MAX_DT)
+		dt = math.min(dt, MAX_STEP)
 		local slowed = if poses.Slowed then SLOWED else 1
 		clock += dt * slowed
 
 		gait += ((if state.moving then 1 else 0) - gait) * (1 - math.exp(-GAIT_RATE * dt))
-		springVelocity += (-spring * SPRING - springVelocity * DAMPING) * dt
-		spring += springVelocity * dt
+		local left = dt
+		while left > 0 do
+			local sub = math.min(left, MAX_DT)
+			springVelocity += (-spring * SPRING - springVelocity * DAMPING) * sub
+			spring += springVelocity * sub
+			left -= sub
+		end
 
 		-- Walk cycle: one step per stride; legs and arms swing opposite, body bobs per step and rolls side to side.
 		local cycle = state.walked / style.stride * math.pi

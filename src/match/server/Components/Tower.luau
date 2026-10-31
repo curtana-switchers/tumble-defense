@@ -73,13 +73,13 @@ return function(instance: Instance): Types.Cleanup
 		if not alive then
 			return
 		end
-		local time = workspace:GetServerTimeNow()
 		local struck: { [Folder]: boolean } = {}
 		local targetPosition: Vector3? = nil
 		for _, enemy in hits do
 			local position = EnemyService.getPosition(enemy.instance)
 			if position and not struck[enemy.instance] then
 				struck[enemy.instance] = true
+				enemy = table.clone(enemy)
 				enemy.position = position
 				targetPosition = targetPosition or position
 				DefenseService.strike(tower, stats, body, zone, enemy)
@@ -88,7 +88,7 @@ return function(instance: Instance): Types.Cleanup
 		local splash = stats.splash
 		local first = targetPosition or hits[1].position
 		if splash then
-			for _, enemy in EnemyService.bodies(time) do
+			for _, enemy in EnemyService.snapshot() do
 				local offset = enemy.position - first
 				local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - enemy.radius
 				if not struck[enemy.instance] and gap <= splash then
@@ -106,7 +106,7 @@ return function(instance: Instance): Types.Cleanup
 			return
 		end
 		nextCheck = time + Config.DEFENSE_TICK
-		local bodies = EnemyService.bodies(time)
+		local bodies = EnemyService.snapshot()
 		local inRange: { EnemyService.EnemyBody } = {}
 		local candidates: { DefenseRules.Candidate } = {}
 		for _, enemy in bodies do

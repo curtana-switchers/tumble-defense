@@ -40,8 +40,9 @@ local grids: { Types.Grid } = {}
 local groundY = 0
 -- Cell key -> the defense covering it.
 local occupied: { [string]: Model } = {}
--- Every standing defense's body.
+-- Every standing defense's body, and the same as a list (built on use, cleared when `placed` changes).
 local placed: { [Model]: Types.DefenseBody } = {}
+local placedList: { Types.DefenseBody }? = nil
 -- Seconds a destroyed defense's instance stays, so clients see its last hit (Hp 0) and break it apart.
 local DESTROY_LINGER = 0.2
 
@@ -94,6 +95,7 @@ function DefenseService.place(
 		occupied[key] = defense
 	end
 	placed[defense] = { instance = defense, cframe = cframe, size = size }
+	placedList = nil
 	defense:AddTag(DefenseRules.TAG)
 	defense:AddTag(stats.kind)
 	defense.Parent = folder
@@ -106,6 +108,7 @@ local function remove(defense: Model)
 		occupied[key] = nil
 	end
 	placed[defense] = nil
+	placedList = nil
 	defense:Destroy()
 end
 
@@ -123,6 +126,7 @@ function DefenseService.damage(defense: Model, amount: number): boolean
 			occupied[key] = nil
 		end
 		placed[defense] = nil
+		placedList = nil
 		defense:RemoveTag(Config.DEFENSES[defense:GetAttribute(ATTR.Defense) :: string].kind)
 		task.delay(DESTROY_LINGER, defense.Destroy, defense)
 		return true
@@ -130,12 +134,16 @@ function DefenseService.damage(defense: Model, amount: number): boolean
 	return false
 end
 
--- Every standing defense's body.
+-- Every standing defense's body. Shared, read only.
 function DefenseService.bodies(): { Types.DefenseBody }
+	if placedList then
+		return placedList
+	end
 	local list = {}
 	for _, body in placed do
 		table.insert(list, body)
 	end
+	placedList = list
 	return list
 end
 
@@ -227,6 +235,7 @@ end
 function DefenseService.clear()
 	table.clear(occupied)
 	table.clear(placed)
+	placedList = nil
 	folder:ClearAllChildren()
 end
 
