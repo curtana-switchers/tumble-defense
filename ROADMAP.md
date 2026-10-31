@@ -78,6 +78,6 @@ Balanced team queue (1v1 to 6v6), uneven-teams vote with handicap, mirrored aren
 - [ ] 🎮 User playtest of M4, then tag
 
 ## M5: Basic release (to be planned)
-Mobile and gamepad controls, art and audio pass, effects, tutorial hints, balance, performance.
+Mobile and gamepad controls (the HUD and menus also need a phone-sized layout: found in the 0.1.19 playtest), art and audio pass, effects, tutorial hints, balance, performance.
 - [ ] 🤖 AI code review of M5
 - [ ] 🎮 User playtest of M5, then tag
