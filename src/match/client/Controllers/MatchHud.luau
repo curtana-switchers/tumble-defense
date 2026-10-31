@@ -1,14 +1,15 @@
 --!strict
 -- Match HUD for players in a match. Top middle: wave and phase, the build countdown or enemies left, and a Core
 -- HP bar that flashes on hits; beside it the coin counter with a "+N" pop on gains; below it the Ready button
--- (with the ready count) in the build phase. A banner announces each wave and each cleared wave.
--- Bottom right (the weapon picker has bottom left): Surrender, which needs a second click within CONFIRM_TIME to
--- start a vote (RequestSurrender). While a vote runs, a panel in its place shows the tally and time left with
--- Yes/No buttons.
+-- (with the ready count, key F) in the build phase. A banner announces each wave and each cleared wave.
+-- Bottom right (the weapon picker has bottom left): Surrender (key P), which needs a second press within
+-- CONFIRM_TIME to start a vote (RequestSurrender). While a vote runs, a panel in its place shows the tally and
+-- time left with Yes/No buttons (keys Y and N). Each button shows its key, since the mouse is usually locked.
 -- Hidden once the match ends (EndScreen takes over). Reads the attributes MatchService sets (MatchRules.ATTR).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
@@ -30,6 +31,10 @@ local FLASH_TIME = 0.3
 local POP_TIME = 1
 local BANNER_TIME = 2.5
 local CONFIRM_TIME = 3
+local READY_KEY = Enum.KeyCode.F
+local SURRENDER_KEY = Enum.KeyCode.P
+local YES_KEY = Enum.KeyCode.Y
+local NO_KEY = Enum.KeyCode.N
 
 local MatchHud = {}
 
@@ -143,17 +148,17 @@ function MatchHud.start()
 	local yesButton = makeButton(votePanel, "Yes")
 	yesButton.Position = UDim2.fromOffset(10, 72)
 	yesButton.Size = UDim2.new(0.5, -15, 0, 40)
-	yesButton.Text = "YES"
+	yesButton.Text = "[Y] YES"
 	local noButton = makeButton(votePanel, "No")
 	noButton.Position = UDim2.new(0.5, 5, 0, 72)
 	noButton.Size = UDim2.new(0.5, -15, 0, 40)
-	noButton.Text = "NO"
+	noButton.Text = "[N] NO"
 
 	local confirmUntil = 0
-	readyButton.Activated:Connect(function()
+	local function toggleReady()
 		setReady:FireServer(player:GetAttribute(ATTR.Ready) ~= true)
-	end)
-	surrenderButton.Activated:Connect(function()
+	end
+	local function pressSurrender()
 		if workspace:GetServerTimeNow() < number(state, ATTR.SurrenderReadyAt) then
 			return
 		end
@@ -163,12 +168,31 @@ function MatchHud.start()
 		else
 			confirmUntil = os.clock() + CONFIRM_TIME
 		end
-	end)
+	end
+	local function castVote(yes: boolean)
+		surrender:FireServer(yes)
+	end
+	readyButton.Activated:Connect(toggleReady)
+	surrenderButton.Activated:Connect(pressSurrender)
 	yesButton.Activated:Connect(function()
-		surrender:FireServer(true)
+		castVote(true)
 	end)
 	noButton.Activated:Connect(function()
-		surrender:FireServer(false)
+		castVote(false)
+	end)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed or not gui.Enabled then
+			return
+		end
+		if input.KeyCode == READY_KEY and readyButton.Visible then
+			toggleReady()
+		elseif input.KeyCode == SURRENDER_KEY and surrenderButton.Visible then
+			pressSurrender()
+		elseif input.KeyCode == YES_KEY and votePanel.Visible then
+			castVote(true)
+		elseif input.KeyCode == NO_KEY and votePanel.Visible then
+			castVote(false)
+		end
 	end)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
@@ -252,8 +276,8 @@ function MatchHud.start()
 
 		local ready = player:GetAttribute(ATTR.Ready) == true
 		readyButton.Visible = isBuild
-		readyButton.Text =
-			`{if ready then "UNREADY" else "READY"} {number(state, ATTR.ReadyCount)}/{number(state, ATTR.PlayerCount)}`
+		local readyWord = if ready then "UNREADY" else "READY"
+		readyButton.Text = `[F] {readyWord} {number(state, ATTR.ReadyCount)}/{number(state, ATTR.PlayerCount)}`
 		readyButton.BackgroundColor3 = if ready then Color3.fromRGB(150, 70, 70) else Color3.fromRGB(70, 160, 90)
 
 		local fade = math.clamp((clock - bannerAt) / BANNER_TIME, 0, 1) ^ 3
@@ -279,9 +303,9 @@ function MatchHud.start()
 			local wait = MatchRules.secondsLeft(number(state, ATTR.SurrenderReadyAt), time)
 			local confirming = clock < confirmUntil
 			surrenderButton.Text = if wait > 0
-				then `Surrender {MatchRules.formatTime(wait)}`
-				elseif confirming then "Click to confirm"
-				else "Surrender"
+				then `[P] Surrender {MatchRules.formatTime(wait)}`
+				elseif confirming then "[P] again to confirm"
+				else "[P] Surrender"
 			surrenderButton.BackgroundColor3 = if confirming then YES_COLOR else IDLE_COLOR
 			surrenderButton.AutoButtonColor = wait == 0
 			surrenderButton.TextTransparency = if wait > 0 then 0.5 else 0

@@ -371,8 +371,8 @@ function WeaponController.start()
 		local weapon = WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
 		local stats = if weapon then Config.WEAPONS[weapon] else nil
 		local alive = character ~= nil and humanoid ~= nil and humanoid.Health > 0
-		-- Attacks always aim at screen center, so show it whenever the mouse isn't placing a defense.
-		crosshair.Visible = CameraController.isMouseLocked() or (alive and not BuildController.isPlacing())
+		-- Attacks and placing both aim at screen center, so show it whenever alive.
+		crosshair.Visible = CameraController.isMouseLocked() or alive
 
 		if humanoid and alive then
 			fill.Size = UDim2.fromScale(math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1), 1)

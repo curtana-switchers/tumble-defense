@@ -1,15 +1,16 @@
 --!strict
--- In the build phase, the build menu and placement (the coin counter is MatchHud's).
--- Pick a defense (button or number key) and a see-through preview snaps to the grid under the mouse: green
+-- In the build phase, the build menu and placement (the coin counter is MatchHud's). Aiming always uses the
+-- crosshair at screen center. B opens the menu: it frees the cursor (CameraController.setMenuOpen) so the build
+-- menu, the weapon picker and the card can be clicked; picking a defense or leaving the build phase closes it.
+-- Pick a defense (button or number key) and a see-through preview snaps to the grid under the crosshair: green
 -- where it fits, yellow where its reach misses every enemy lane (still placeable), red with the reason where
 -- not; the cells enemies walk over are tinted meanwhile, and the defense's zone (DefenseRules.zone) shows in the
 -- same color. A wall trap whose zone stays above the enemies counts as missing too. Left mouse places (RequestPlaceDefense), R turns it, Q or the
--- same key again puts it away. With nothing picked, pointing at a defense you may manage highlights it, shows
+-- same key again puts it away. With nothing picked, aiming at a defense you may manage highlights it, shows
 -- its zone and a card beside the menu (tier, HP, what the next tier changes and costs): U or the card's button
--- upgrades it (RequestUpgradeDefense), X or the card's button sells it (RequestSellDefense). The card keeps its
--- defense while the mouse is over it. Sounds: a clunk when one of this player's defenses appears, coins on
+-- upgrades it (RequestUpgradeDefense), X or the card's button sells it (RequestSellDefense). The camera stays
+-- still while the menu is open, so the card keeps its defense while the cursor moves to it. Sounds: a clunk when one of this player's defenses appears, coins on
 -- selling, a buzz on clicking where it won't fit or upgrading what can't be. The server checks everything again (BuildRules.canPlace).
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -43,8 +44,9 @@ local LANE_TRANSPARENCY = 0.75
 local BLOCKED_COLOR = Color3.fromRGB(240, 70, 70)
 local PREVIEW_TRANSPARENCY = 0.45
 local HOVER_ZONE_COLOR = Color3.fromRGB(255, 220, 90)
--- How far the mouse ray looks for a grid, in studs.
+-- How far the aim ray looks for a grid, in studs.
 local RAY_LENGTH = 300
+local MENU_KEY = Enum.KeyCode.B
 local ROTATE_KEY = Enum.KeyCode.R
 local CANCEL_KEY = Enum.KeyCode.Q
 local SELL_KEY = Enum.KeyCode.X
@@ -166,12 +168,21 @@ function BuildController.start()
 	panel.BackgroundTransparency = 0.3
 	panel.Parent = gui
 	Instance.new("UICorner").Parent = panel
-	makeLabel(panel, "BUILD", 6, 26)
+	makeLabel(panel, "BUILD · [B] menu", 6, 26)
 	local hintLabel = makeLabel(panel, "", panel.Size.Y.Offset - 42, 34)
 	hintLabel.TextWrapped = true
 
+	local menuOpen = false
+	local function setMenu(open: boolean)
+		menuOpen = open
+		CameraController.setMenuOpen(open)
+	end
+
 	local function choose(id: Types.DefenseId?)
 		selected = if id == selected then nil else id
+		if selected then
+			setMenu(false)
+		end
 	end
 
 	local buttons: { [Types.DefenseId]: TextButton } = {}
@@ -179,7 +190,7 @@ function BuildController.start()
 		local stats = Config.DEFENSES[id]
 		local button = makeButton(panel, 36 + (i - 1) * (BUTTON_HEIGHT + 6), BUTTON_HEIGHT)
 		button.Name = id
-		button.Text = `{i}  {stats.displayName} · {stats.cost}`
+		button.Text = `[{i}] {stats.displayName} · {stats.cost}`
 		button.Activated:Connect(function()
 			choose(id)
 		end)
@@ -206,15 +217,6 @@ function BuildController.start()
 	local upgradeButton = makeButton(card, 134, BUTTON_HEIGHT - 4)
 	local sellButton = makeButton(card, 174, BUTTON_HEIGHT - 4)
 	sellButton.BackgroundColor3 = SELL_COLOR
-	-- True when the free mouse is over the shown card.
-	local function overCard(): boolean
-		if not card.Visible or CameraController.isMouseLocked() then
-			return false
-		end
-		local mouse = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
-		local offset = mouse - card.AbsolutePosition
-		return offset.X >= 0 and offset.Y >= 0 and offset.X <= card.AbsoluteSize.X and offset.Y <= card.AbsoluteSize.Y
-	end
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -293,7 +295,7 @@ function BuildController.start()
 				table.insert(lines, string.format("  %s %g → %g", change.label, change.from, change.to))
 			end
 			cardNext.Text = table.concat(lines, "\n")
-			upgradeButton.Text = `U  Upgrade · {nextTier.cost}`
+			upgradeButton.Text = `[U] Upgrade · {nextTier.cost}`
 		else
 			cardNext.Text = "Fully upgraded"
 			upgradeButton.Text = "Max tier"
@@ -301,7 +303,7 @@ function BuildController.start()
 		local able = UpgradeRules.problem(id, tier, coins) == nil
 		upgradeButton.BackgroundColor3 = if able then UPGRADE_COLOR else POOR_COLOR
 		upgradeButton.TextTransparency = if able then 0 else 0.5
-		sellButton.Text = `X  Sell · {BuildRules.refund(defense:GetAttribute(ATTR.Spent) :: number? or 0)}`
+		sellButton.Text = `[X] Sell · {BuildRules.refund(defense:GetAttribute(ATTR.Spent) :: number? or 0)}`
 	end
 
 	UserInputService.InputBegan:Connect(function(input, processed)
@@ -311,6 +313,8 @@ function BuildController.start()
 		local number = table.find(NUMBER_KEYS, input.KeyCode)
 		if number and BuildRules.IDS[number] then
 			choose(BuildRules.IDS[number])
+		elseif input.KeyCode == MENU_KEY then
+			setMenu(not menuOpen)
 		elseif input.KeyCode == CANCEL_KEY then
 			selected = nil
 		elseif input.KeyCode == ROTATE_KEY then
@@ -334,7 +338,7 @@ function BuildController.start()
 		end
 	end)
 
-	-- The defense under the mouse that this player may sell, or nil.
+	-- The defense under the crosshair that this player may sell, or nil.
 	local function sellableAt(ray: Ray): Model?
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Include
@@ -351,7 +355,7 @@ function BuildController.start()
 		return model
 	end
 
-	-- Updates the preview for `id` under the mouse ray; returns the hint to show.
+	-- Updates the preview for `id` under the aim ray; returns the hint to show.
 	local function updatePreview(id: Types.DefenseId, ray: Ray, character: Model?, root: BasePart?): string
 		local stats = Config.DEFENSES[id]
 		if previewId ~= id then
@@ -419,7 +423,7 @@ function BuildController.start()
 			return string.format(PROBLEM_TEXT[problem], string.lower(stats.surface))
 		end
 		return if reaches
-			then "Click to place · R turn · Q cancel"
+			then "Click to place · [R] turn · [Q] cancel"
 			else "Won't reach the path · click to place anyway"
 	end
 
@@ -432,31 +436,29 @@ function BuildController.start()
 		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
 		if not building then
 			selected = nil
+			if menuOpen then
+				setMenu(false)
+			end
 		end
 
 		local camera = workspace.CurrentCamera
-		local screen = if CameraController.isMouseLocked()
-			then camera.ViewportSize / 2
-			else UserInputService:GetMouseLocation()
-		local ray = camera:ViewportPointToRay(screen.X, screen.Y)
+		local ray = camera:ViewportPointToRay(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 
-		-- While the mouse is over the card, it keeps its defense.
-		local kept = if overCard() and hovered and hovered.Parent == defenses then hovered else nil
 		hovered = nil
 		local zoneShown = false
 		laneTiles.Parent = if selected then workspace else nil
-		local hint = `Pick a defense (1-{#BuildRules.IDS})`
+		local hint = `Pick a defense [1-{#BuildRules.IDS}]`
 		if selected then
 			hint = updatePreview(selected, ray, character, if root and root:IsA("BasePart") then root else nil)
 			zoneShown = zonePart.Parent ~= nil
 		else
 			clearPreview()
 			if building then
-				hovered = kept or sellableAt(ray)
+				hovered = sellableAt(ray)
 				if hovered then
-					hint = "U upgrade · X sell"
+					hint = "[U] upgrade · [X] sell"
 					showCard(hovered, coins)
 					local zone = DefenseRules.readZone(hovered:GetAttributes())
 					if zone then

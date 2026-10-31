@@ -1,7 +1,8 @@
 --!strict
 -- Third-person camera over the right shoulder. The living character always faces where the camera looks.
--- In combat the mouse locks to the crosshair at screen center (holding Alt frees it); in the build phase it
--- stays free for menus. Holding right mouse with a ranged weapon aims: the camera pulls in and locks too.
+-- In the build and combat phases the mouse locks to the crosshair at screen center, unless left Ctrl has freed it
+-- (a toggle; Alt opens the Windows menu and beeps) or a menu is open (`setMenuOpen`, BuildController's B menu).
+-- Holding right mouse with a ranged weapon aims: the camera pulls in and the mouse locks even then.
 -- Roblox's camera still does orbit, zoom and wall pop-in; this shifts its result each frame, plus any kick
 -- (recoil and shake) that `kick` adds.
 local Players = game:GetService("Players")
@@ -22,11 +23,15 @@ local KICK_SETTLE = 12
 local KICK_SIDEWAYS = 0.4
 -- The most kick that can pile up, in degrees.
 local KICK_MAX = 8
+-- Toggles the free cursor.
+local FREE_KEY = Enum.KeyCode.LeftControl
 
 local CameraController = {}
 
 local aiming = false
 local locked = false
+local freed = false
+local menuOpen = false
 -- Current kick in degrees: up and sideways.
 local kickPitch, kickYaw = 0, 0
 -- The kick already in the camera: Roblox's camera starts each frame from the last one's look, so only the
@@ -41,6 +46,11 @@ end
 -- True while the mouse is locked to the crosshair at screen center.
 function CameraController.isMouseLocked(): boolean
 	return locked
+end
+
+-- Frees the cursor while `open` is true, for clicking a menu.
+function CameraController.setMenuOpen(open: boolean)
+	menuOpen = open
 end
 
 -- Kicks the camera up by about `degrees` (with a random sideways part); it settles back on its own.
@@ -61,6 +71,12 @@ function CameraController.start()
 	player.CameraMaxZoomDistance = Config.CAMERA_MAX_ZOOM
 	local blend = 0
 
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if input.KeyCode == FREE_KEY and not processed then
+			freed = not freed
+		end
+	end)
+
 	RunService:BindToRenderStep("ShoulderCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 		local camera = workspace.CurrentCamera
 		local character = player.Character
@@ -73,9 +89,8 @@ function CameraController.start()
 			and stats ~= nil
 			and stats.kind == "Ranged"
 			and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
-		locked = alive
-			and (aiming or state:GetAttribute(MatchRules.ATTR.Phase) == "Combat")
-			and not UserInputService:IsKeyDown(Enum.KeyCode.LeftAlt)
+		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
+		locked = alive and (aiming or ((phase == "Build" or phase == "Combat") and not freed and not menuOpen))
 
 		blend += ((if aiming then 1 else 0) - blend) * (1 - math.exp(-EASE_RATE * dt))
 		camera.FieldOfView = Config.CAMERA_FOV + (Config.CAMERA_AIM_FOV - Config.CAMERA_FOV) * blend

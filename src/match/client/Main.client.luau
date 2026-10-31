@@ -40,7 +40,7 @@ task.spawn(BuildController.start)
 WeaponPicker.start(function()
 	return Players.LocalPlayer:GetAttribute(MatchRules.ATTR.InMatch) == true
 		and state:GetAttribute(MatchRules.ATTR.Phase) == "Build"
-end, "Swap any build phase")
+end, "[B] menu to swap")
 Binder.bindFolder(script.Parent.Components)
 
 print(`[Client] Hello {Players.LocalPlayer.Name}, match version {Version}`)
