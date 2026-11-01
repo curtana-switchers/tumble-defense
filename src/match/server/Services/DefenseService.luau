@@ -6,10 +6,13 @@
 -- Grids reach clients as ReplicatedStorage[BuildRules.FOLDER] attributes; placed defenses are Models in
 -- Workspace[BuildRules.DEFENSES_FOLDER] with BuildRules.ATTR, tagged DefenseRules.TAG and their kind, which
 -- binds their behavior (Components/Trap, Components/Tower; hits go through `strike`, surfaces left behind through
--- `leave`). Defenses have no HP: enemies that attack defenses find them through `bodies` and Daze the one they
--- hit (`daze`, EnemyService.setDefenses), which switches it off for Config.DEFENSE_DAZE_TIME (`dazed`). Every Config.AURA_TICK each defense's Jam attribute is set from the
--- Jamming auras over it (EnemyService.cooldownAt), which lengthens its cooldowns (`cooldown`).
--- In Studio, ServerStorage.DebugDazeDefense (BindableEvent: defense Model) Dazes one, for tests.
+-- `leave`). Every change to a defense's cooldown or power is a defense modifier by source (`modify`,
+-- ModifierRules), read through `cooldown`, `off` and `strike`. Defenses have no HP: enemies that attack defenses
+-- find them through `bodies` and Daze the one they hit (`daze`, EnemyService.setDefenses), a "Dazed" modifier that
+-- switches it off for Config.DEFENSE_DAZE_TIME (DazedUntil for clients). Every Config.AURA_TICK the Jamming auras
+-- over each defense (EnemyService.cooldownAt) set its "Jamming" cooldown modifier (Jam for clients).
+-- In Studio, ServerStorage.DebugDazeDefense (BindableEvent: defense Model) Dazes one and
+-- ServerStorage.DebugModifyDefense (defense, source, cooldown, power, seconds) adds a modifier, for tests.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -24,6 +27,7 @@ local EconomyService = require(script.Parent.EconomyService)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.EnemyService)
 local LoadoutService = require(script.Parent.LoadoutService)
+local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local SurfaceService = require(script.Parent.SurfaceService)
@@ -45,6 +49,8 @@ local occupied: { [string]: Model } = {}
 -- Every standing defense's body, and the same as a list (built on use, cleared when `placed` changes).
 local placed: { [Model]: Types.DefenseBody } = {}
 local placedList: { Types.DefenseBody }? = nil
+-- Each standing defense's modifiers by source.
+local modifiers: { [Model]: { [string]: ModifierRules.DefenseModifier } } = {}
 
 local function cellsOf(defense: Model): { string }
 	local stats = Config.DEFENSES[defense:GetAttribute(ATTR.Defense) :: string]
@@ -97,6 +103,7 @@ function DefenseService.place(
 	end
 	placed[defense] = { instance = defense, cframe = cframe, size = size }
 	placedList = nil
+	modifiers[defense] = {}
 	defense:AddTag(DefenseRules.TAG)
 	defense:AddTag(stats.kind)
 	defense.Parent = folder
@@ -110,20 +117,33 @@ local function remove(defense: Model)
 	end
 	placed[defense] = nil
 	placedList = nil
+	modifiers[defense] = nil
 	defense:Destroy()
+end
+
+-- Sets `source`'s modifier on a standing defense, replacing that source's previous one (nil removes it).
+function DefenseService.modify(defense: Model, source: string, modifier: ModifierRules.DefenseModifier?)
+	local list = modifiers[defense]
+	if list and modifier then
+		list[source] = modifier
+	elseif list then
+		list[source] = nil
+	end
 end
 
 -- Dazes a standing defense: it doesn't fire for Config.DEFENSE_DAZE_TIME from now (a new Daze restarts it).
 function DefenseService.daze(defense: Model)
 	if placed[defense] then
-		defense:SetAttribute(ATTR.DazedUntil, workspace:GetServerTimeNow() + Config.DEFENSE_DAZE_TIME)
+		local untilTime = workspace:GetServerTimeNow() + Config.DEFENSE_DAZE_TIME
+		DefenseService.modify(defense, "Dazed", { off = true, untilTime = untilTime })
+		defense:SetAttribute(ATTR.DazedUntil, untilTime)
 	end
 end
 
--- True while `defense` is Dazed at server time `time`.
-function DefenseService.dazed(defense: Model, time: number): boolean
-	local untilTime = defense:GetAttribute(ATTR.DazedUntil)
-	return typeof(untilTime) == "number" and time < untilTime
+-- True while a modifier switches `defense` off at server time `time` (Dazed).
+function DefenseService.off(defense: Model, time: number): boolean
+	local _, _, off = ModifierRules.defense(modifiers[defense] or {}, time)
+	return off
 end
 
 -- Every standing defense's body. Shared, read only.
@@ -139,13 +159,14 @@ function DefenseService.bodies(): { Types.DefenseBody }
 	return list
 end
 
--- `stats.cooldown` for `defense` right now, lengthened by any Jamming aura over it.
+-- `stats.cooldown` for `defense` right now, times its modifiers' cooldown multipliers (Jamming lengthens it).
 function DefenseService.cooldown(defense: Model, stats: Types.DefenseStats): number
-	local jam = defense:GetAttribute(ATTR.Jam)
-	return stats.cooldown * (if typeof(jam) == "number" then jam else 1)
+	local cooldown = ModifierRules.defense(modifiers[defense] or {}, workspace:GetServerTimeNow())
+	return stats.cooldown * cooldown
 end
 
--- One hit from `defense` on an enemy: `stats.damage` of its element (raised by its Juggle, EnemyRules.juggleBonus),
+-- One hit from `defense` on an enemy: `stats.damage` of its element (times its modifiers' power and raised by its
+-- Juggle, EnemyRules.juggleBonus),
 -- a stack of `stats.status`, then a launch (DefenseRules.pushVelocity) from a defense whose body has `body` and
 -- whose zone is `zone`.
 function DefenseService.strike(
@@ -155,7 +176,8 @@ function DefenseService.strike(
 	zone: Types.Zone,
 	enemy: EnemyService.EnemyBody
 )
-	local multiplier = EnemyRules.juggleBonus(EnemyService.juggle(enemy.instance, defense))
+	local _, power = ModifierRules.defense(modifiers[defense] or {}, workspace:GetServerTimeNow())
+	local multiplier = power * EnemyRules.juggleBonus(EnemyService.juggle(enemy.instance, defense))
 	if EnemyService.hit(enemy.instance, stats.damage * multiplier, stats.element) then
 		return
 	end
@@ -236,6 +258,7 @@ end
 function DefenseService.clear()
 	table.clear(occupied)
 	table.clear(placed)
+	table.clear(modifiers)
 	placedList = nil
 	folder:ClearAllChildren()
 end
@@ -277,6 +300,7 @@ function DefenseService.start(
 		nextJamTick = time + Config.AURA_TICK
 		for defense, body in placed do
 			local jam = EnemyService.cooldownAt(body.cframe.Position)
+			DefenseService.modify(defense, "Jamming", if jam > 1 then { cooldown = jam } else nil)
 			defense:SetAttribute(ATTR.Jam, if jam > 1 then jam else nil)
 		end
 	end)
@@ -332,6 +356,28 @@ function DefenseService.start(
 			end
 		end)
 		debugDaze.Parent = ServerStorage
+
+		local debugModify = Instance.new("BindableEvent")
+		debugModify.Name = "DebugModifyDefense"
+		debugModify.Event:Connect(
+			function(defense: unknown, source: unknown, cooldown: unknown, power: unknown, seconds: unknown)
+				if
+					typeof(defense) == "Instance"
+					and defense:IsA("Model")
+					and typeof(source) == "string"
+					and (cooldown == nil or typeof(cooldown) == "number")
+					and (power == nil or typeof(power) == "number")
+					and (seconds == nil or typeof(seconds) == "number")
+				then
+					DefenseService.modify(defense, source, {
+						cooldown = cooldown :: number?,
+						power = power :: number?,
+						untilTime = if seconds then workspace:GetServerTimeNow() + seconds :: number else nil,
+					})
+				end
+			end
+		)
+		debugModify.Parent = ServerStorage
 	end
 end
 

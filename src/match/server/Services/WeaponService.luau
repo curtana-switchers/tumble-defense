@@ -2,11 +2,12 @@
 -- Each match player's weapon: the equipped id (WeaponRules.ATTR.Weapon), a held Tool rebuilt on every spawn,
 -- and attacks. An attack arrives as an aim direction only. The server checks the cooldown, starts from the
 -- character's shoulders and finds the hits itself, against enemy positions rewound by half the player's
--- ping so it matches what they saw. Specials work the same way; WeaponRules.ATTR.SpecialAt/SpecialTarget
+-- ping so it matches what they saw. Damage is raised by the player's Damage buff (BuffService). Specials work the same way; WeaponRules.ATTR.SpecialAt/SpecialTarget
 -- tell every client where to show them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local BuffService = require(script.Parent.BuffService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyService = require(script.Parent.EnemyService)
 local PlayerService = require(script.Parent.PlayerService)
@@ -203,8 +204,9 @@ local function attack(player: Player, aim: Vector3)
 		end
 		local origin = WeaponRules.aimOrigin(position)
 		local seenAt = now() - math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
+		local damage = stats.damage * BuffService.get(player, "Damage")
 		for _, body in findHits(stats, character, origin, aim, seenAt) do
-			local defeated = EnemyService.hit(body.instance, stats.damage, stats.element)
+			local defeated = EnemyService.hit(body.instance, damage, stats.element)
 			if not defeated and (stats.knockback > 0 or stats.lift > 0) then
 				local velocity = WeaponRules.knockVelocity(origin, body.position, aim, stats.knockback, stats.lift)
 				EnemyService.knock(body.instance, velocity)
@@ -218,13 +220,20 @@ local function attack(player: Player, aim: Vector3)
 	end
 end
 
--- Damages (as `element`) and launches every enemy (at server time `time`) that touches the blast sphere
--- around `center`. `aim` is the launch direction for enemies right at the center.
-local function blast(special: Types.WeaponSpecial, element: Types.Element, center: Vector3, aim: Vector3, time: number)
+-- Damages (as `element`, times the player's Damage buff `scale`) and launches every enemy (at server time
+-- `time`) that touches the blast sphere around `center`. `aim` is the launch direction for enemies right at the center.
+local function blast(
+	special: Types.WeaponSpecial,
+	element: Types.Element,
+	scale: number,
+	center: Vector3,
+	aim: Vector3,
+	time: number
+)
 	for _, body in EnemyService.bodies(time) do
 		local point = body.position + Vector3.new(0, body.radius, 0)
 		if WeaponRules.inBlast(center, point, body.radius, special.radius) then
-			local defeated = EnemyService.hit(body.instance, special.damage, element)
+			local defeated = EnemyService.hit(body.instance, special.damage * scale, element)
 			if not defeated then
 				local velocity = WeaponRules.knockVelocity(center, body.position, aim, special.knockback, special.lift)
 				EnemyService.knock(body.instance, velocity)
@@ -282,13 +291,13 @@ local function useSpecial(player: Player, aim: Vector3)
 		local seenAt = time - math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
 		target = grenadeTarget(special, player.Character, origin, aim, seenAt)
 		task.delay(special.windup + WeaponRules.flightTime(origin, target, special.speed), function()
-			blast(special, stats.element, target, aim, now())
+			blast(special, stats.element, BuffService.get(player, "Damage"), target, aim, now())
 		end)
 	else
 		target = position
 		task.delay(special.windup, function()
 			if PlayerService.getAlive(player) then
-				blast(special, stats.element, target, aim, now())
+				blast(special, stats.element, BuffService.get(player, "Damage"), target, aim, now())
 			end
 		end)
 	end

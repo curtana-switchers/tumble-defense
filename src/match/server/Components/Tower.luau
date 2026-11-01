@@ -3,8 +3,8 @@
 -- mode), fires, then waits out its cooldown. With `chain`, the shot jumps on from the target to nearby enemies
 -- that have `chainNeeds` (DefenseRules.chain), worked out as it fires. After the windup it hits the target, the
 -- chained enemies and any within `splash` of the target (DefenseService.strike), and leaves its surface under
--- the target. Target and Chain, then FiredAt, tell clients what it shot. A Jamming aura lengthens its cooldown; while
--- Dazed it doesn't fire. An upgrade (Tier) reloads its stats and zone.
+-- the target. Target and Chain, then FiredAt, tell clients what it shot. Its modifiers (DefenseService) scale its
+-- cooldown (Jamming) and power; while one switches it off (Dazed) it doesn't fire. An upgrade (Tier) reloads its stats and zone.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -102,7 +102,7 @@ return function(instance: Instance): Types.Cleanup
 
 	local connection = RunService.Heartbeat:Connect(function()
 		local time = workspace:GetServerTimeNow()
-		if time < nextCheck or time < readyAt or DefenseService.dazed(tower, time) then
+		if time < nextCheck or time < readyAt or DefenseService.off(tower, time) then
 			return
 		end
 		nextCheck = time + Config.DEFENSE_TICK

@@ -30,7 +30,7 @@ A run is a sequence of **rounds**; each round is a **build phase** then a **comb
 - **Survival** ✓: 1 team, 1–6 players.
 - **Versus**: two teams (1v1 up to 6v6) side by side on mirrored maps, phases synced: effectively two Survival runs. In the build phase a team can spend coins to **send** extra enemies into the other's next wave. The queue only starts balanced matches; uneven teams vote, and the smaller team gets a handicap (extra coins and Core HP).
 - Players have HP ✓, enemies attack nearby players, a downed player respawns after a short delay.
-- **Player buffs:** every change to a player's speed, damage or resistance (Cheer Banner, Gloom, Speed Boots…) goes through one buff system; buffs of the same kind don't stack (the strongest wins). The server's movement check uses the buffed speed.
+- **Player buffs:** every change to a player's speed, damage or resistance (Cheer Banner, Gloom, Speed Boots…) goes through one buff system ✓; buffs of the same kind don't stack (the strongest wins). The server's movement check uses the buffed speed.
 
 ## Win / lose
 - **Lose**: the Core's HP reaches 0, or a **surrender** vote passes ✓. The run ends, unless the team takes a **Second Chance** ✓ (see Monetization).
@@ -106,7 +106,7 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 - **Pathing:** enemies pathfind over the floor grid from their spawn to the Core. Barricades reroute them; placement never seals every path. Physics hits knock enemies off their route, and they walk back afterward ✓.
 - **No durability:** defenses are never destroyed ✓. Large enemies and Jamming carriers **Daze** them (off for a few seconds, visible effect) ✓. Only things meant to be attacked have HP: the Barricade, the Decoy Dummy, summons and checkpoints.
 - **Identity rule:** each family keeps its identity (Kinetic always moves enemies, Ricochet always bounces, Mechanical always feels like a contraption). Specializations extend it, never erase it.
-- **Defense modifiers:** every change to a defense's cooldown or power (Jamming, Dazed, Wind-Up Key, Overclock, threads) goes through one modifier layer.
+- **Defense modifiers:** every change to a defense's cooldown or power (Jamming, Dazed, Wind-Up Key, Overclock, threads) goes through one modifier layer ✓.
 - **Juggle** ✓: hits from different defenses while an enemy is still flying or skidding build a Juggle count (+25% damage and a few coins per step, capped at x5); a trap re-arms at half cooldown for a juggled enemy.
 
 | Family | Form | Mount | Kind | Effect |

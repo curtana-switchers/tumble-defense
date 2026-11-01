@@ -346,6 +346,8 @@ Config.ENEMY_LANE_HALF_WIDTH = 6
 Config.PLAYER_MAX_HP = 100
 -- Above the fastest enemy's speed, so melee players can catch Goblins.
 Config.PLAYER_WALK_SPEED = 20
+-- Player buffs (ModifierRules): a Resistance buff takes off at most this share of incoming damage.
+Config.BUFF_MAX_RESISTANCE = 0.8
 -- The server-trusted position (MoveRules) follows a player's root part at up to MOVE_SPEED_SLACK times their
 -- walk speed sideways, plus a catch-up budget of up to MOVE_BURST_TIME seconds of walk speed saved from slower
 -- movement (packet bursts after lag), and MOVE_RISE_SPEED studs/s upward (a jump starts near 53).

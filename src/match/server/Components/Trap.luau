@@ -2,8 +2,8 @@
 -- A trap fires once any enemy touches its zone (DefenseRules), then waits out its cooldown. Its hit lands after
 -- the windup on every enemy in the zone by then (DefenseService.strike), and leaves its surface under the zone. FiredAt tells clients to animate it.
 -- It re-arms after Config.JUGGLE_REARM of its cooldown for an enemy another defense is juggling, so enemies can
--- bounce back and forth between traps. A Jamming aura lengthens its cooldown; while Dazed it doesn't fire. An
--- upgrade (Tier) reloads its stats and zone.
+-- bounce back and forth between traps. Its modifiers (DefenseService) scale its cooldown (Jamming) and power; while
+-- one switches it off (Dazed) it doesn't fire. An upgrade (Tier) reloads its stats and zone.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -60,7 +60,7 @@ return function(instance: Instance): Types.Cleanup
 
 	local connection = RunService.Heartbeat:Connect(function()
 		local time = workspace:GetServerTimeNow()
-		if time < nextCheck or time < firedAt + cooldown * Config.JUGGLE_REARM or DefenseService.dazed(trap, time) then
+		if time < nextCheck or time < firedAt + cooldown * Config.JUGGLE_REARM or DefenseService.off(trap, time) then
 			return
 		end
 		nextCheck = time + Config.DEFENSE_TICK

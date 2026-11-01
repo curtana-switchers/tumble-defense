@@ -1,6 +1,7 @@
 --!strict
 -- Match players' characters: puts each new character on the arena's PlayerSpawn markers, owns player HP
--- (the Humanoid's, Config.PLAYER_MAX_HP, with no natural regen), sets walk speed and respawns downed players after
+-- (the Humanoid's, Config.PLAYER_MAX_HP, with no natural regen; Resistance buffs lower damage taken), sets walk
+-- speed (Config.PLAYER_WALK_SPEED times the Speed buff, BuffService) and respawns downed players after
 -- Config.PLAYER_RESPAWN_TIME. A player whose root part drops into a Tumble Pit volume goes down at once.
 -- Gameplay reads each player's server-trusted position (`position`, MoveRules), not their client-owned root part;
 -- a character that strays too far from it for too long is snapped back to it.
@@ -9,6 +10,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local BuffService = require(script.Parent.BuffService)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local MapService = require(script.Parent.MapService)
@@ -68,11 +70,11 @@ function PlayerService.targets(): { Target }
 	return result
 end
 
--- Lowers a living player's HP. A spawn ForceField blocks it.
+-- Lowers a living player's HP by `amount`, less their Resistance buff. A spawn ForceField blocks it.
 function PlayerService.damage(player: Player, amount: number)
 	local humanoid = PlayerService.getAlive(player)
 	if humanoid and amount > 0 then
-		humanoid:TakeDamage(amount)
+		humanoid:TakeDamage(amount * (1 - BuffService.get(player, "Resistance")))
 	end
 end
 
@@ -152,6 +154,7 @@ function PlayerService.remove(player: Player)
 		connections[player] = nil
 	end
 	trusted[player] = nil
+	BuffService.clear(player)
 end
 
 -- Lets go of every player, such as when they head back to the lobby.
@@ -194,7 +197,11 @@ function PlayerService.start(matchArena: Model)
 		for player, entry in trusted do
 			local humanoid, root = PlayerService.getAlive(player)
 			if humanoid and root and entry.character == player.Character then
-				if MoveRules.step(entry.shadow, root.Position, dt, humanoid.WalkSpeed, cast) then
+				local speed = Config.PLAYER_WALK_SPEED * BuffService.get(player, "Speed")
+				if humanoid.WalkSpeed ~= speed then
+					humanoid.WalkSpeed = speed
+				end
+				if MoveRules.step(entry.shadow, root.Position, dt, speed, cast) then
 					root.AssemblyLinearVelocity = Vector3.zero
 					entry.character:PivotTo(root.CFrame.Rotation + entry.shadow.position)
 				end
