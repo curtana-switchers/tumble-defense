@@ -226,12 +226,14 @@ end
 
 -- Uses `arenaGrids` for placement, except cells inside the `noBuild` boxes, over a floor at `floorY`
 -- (EnemyRules.groundY). `canBuild(player)` says whether that player may build right now (build phase, in the
--- match). Call once.
+-- match), `canManage(player)` whether they may upgrade and sell (build or combat phase); outside the build phase
+-- only defenses in reach (BuildRules.inReach). Call once.
 function DefenseService.start(
 	arenaGrids: { Types.Grid },
 	noBuild: { Types.Box },
 	floorY: number,
-	canBuild: (player: Player) -> boolean
+	canBuild: (player: Player) -> boolean,
+	canManage: (player: Player) -> boolean
 )
 	grids = arenaGrids
 	groundY = floorY
@@ -282,14 +284,25 @@ function DefenseService.start(
 		end
 	end)
 
+	local function mayReach(player: Player, defense: Model): boolean
+		if not canManage(player) then
+			return false
+		elseif canBuild(player) then
+			return true
+		end
+		local position = PlayerService.position(player)
+		local body = placed[defense]
+		return position ~= nil and body ~= nil and BuildRules.inReach(body.cframe.Position, position)
+	end
+
 	RemoteService.listen("RequestUpgradeDefense", { Validate.instance("Model", folder) }, function(player, defense)
-		if canBuild(player) then
+		if mayReach(player, defense :: Model) then
 			DefenseService.upgrade(player, defense :: Model)
 		end
 	end)
 
 	RemoteService.listen("RequestSellDefense", { Validate.instance("Model", folder) }, function(player, defense)
-		if canBuild(player) then
+		if mayReach(player, defense :: Model) then
 			DefenseService.sell(player, defense :: Model)
 		end
 	end)

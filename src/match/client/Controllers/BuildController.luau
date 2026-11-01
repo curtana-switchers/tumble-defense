@@ -12,14 +12,18 @@
 -- same key again puts it away. With nothing picked, aiming at a defense you may manage highlights it, shows
 -- its zone and a card beside the menu (tier, HP, what the next tier changes and costs): U or the card's button
 -- upgrades it (RequestUpgradeDefense), X or the card's button sells it (RequestSellDefense). The camera stays
--- still while the menu is open, so the card keeps its defense while the cursor moves to it. Sounds: a clunk when one of this player's defenses appears, coins on
+-- still while the menu is open, so the card keeps its defense while the cursor moves to it. The card works in
+-- combat too, where placing doesn't: only for defenses in reach (BuildRules.inReach), not while aiming or for
+-- Config.MANAGE_ATTACK_PAUSE after an attack (WeaponController calls `noteAttack`), and at the build menu's spot
+-- (which is hidden). Sounds: a clunk when one of this player's defenses appears, coins on
 -- selling, a buzz and a toast with the reason on clicking where it won't fit or upgrading what can't be. The server
 -- checks everything again (BuildRules.canPlace).
 -- On touch screens (TouchControls) a tap on the world aims instead of the crosshair until it's cleared: the
 -- preview moves to the tapped cell (Place, Turn and Cancel buttons), or a tapped defense gets its card (tapping
--- off it goes back to the crosshair). A Loadout button stands in for B. The touch layout has fingertip-sized
+-- off it goes back to the crosshair; in combat only a tap shows a card, and an attack clears it). A Loadout button stands in for B. The touch layout has fingertip-sized
 -- slots in a grid at the top right under their hint, and the card at the top left under Surrender with its
--- Upgrade and Sell in the touch controls (Sell where Loadout was). Roblox's player list, which opens over that
+-- Upgrade and Sell in the touch controls (Sell where Loadout was; in combat over the Aim button, and Special hides
+-- while the card shows: `isManaging`). Roblox's player list, which opens over that
 -- corner, is off while the touch layout is on.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -90,10 +94,22 @@ local PROBLEM_TEXT: { [string]: string } = {
 local BuildController = {}
 
 local selected: Types.DefenseId? = nil
+local managing = false
+local attackedAt = -math.huge
 
 -- True while a defense is picked for placing (left mouse places instead of attacking).
 function BuildController.isPlacing(): boolean
 	return selected ~= nil
+end
+
+-- True while the card of a defense shows (its Upgrade and Sell touch buttons too).
+function BuildController.isManaging(): boolean
+	return managing
+end
+
+-- This player just attacked or used their special: the card stays away for a moment in combat.
+function BuildController.noteAttack()
+	attackedAt = os.clock()
 end
 
 -- The grids DefenseService published, with their NoBuild cells blocked.
@@ -186,7 +202,8 @@ function BuildController.start()
 	-- The ray of the last tap on the world (touch screens), aimed along instead of the crosshair while set.
 	local tapRay: Ray? = nil
 	TouchControls.onTap(function(position)
-		if gui.Enabled and state:GetAttribute(MatchRules.ATTR.Phase) == "Build" then
+		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
+		if gui.Enabled and (phase == "Build" or phase == "Combat") then
 			tapRay = workspace.CurrentCamera:ScreenPointToRay(position.X, position.Y)
 		end
 	end)
@@ -233,15 +250,14 @@ function BuildController.start()
 		buttons[index] = button
 	end
 
-	-- The managed defense's card, left of the build menu's top; on touch screens in `cardSpot` at the top left.
+	-- The managed defense's card in `cardSpot`, which covers the build menu: left of its top in the build phase,
+	-- in its place in combat. On touch screens `cardSpot` is at the top left.
 	local cardSpot = Instance.new("Frame")
 	cardSpot.Name = "CardSpot"
 	cardSpot.BackgroundTransparency = 1
-	cardSpot.Position = UDim2.fromOffset(Ui.MARGIN, Ui.MARGIN)
-	cardSpot.Size = UDim2.fromOffset(CARD_WIDTH, TOUCH_CARD_Y + TOUCH_CARD_HEIGHT)
 	cardSpot.Parent = gui
 	Ui.scaled(cardSpot)
-	local card = Ui.panel(panel, "Card")
+	local card = Ui.panel(cardSpot, "Card")
 	card.Visible = false
 	local cardTitle = Ui.line(card, "Title", 6, 26)
 	local cardState = Ui.line(card, "State", 34, 18)
@@ -283,7 +299,9 @@ function BuildController.start()
 			button.Size = UDim2.fromOffset(each, slotHeight)
 		end
 
-		card.Parent = if touch then cardSpot else panel
+		cardSpot.AnchorPoint = if touch then Vector2.zero else panel.AnchorPoint
+		cardSpot.Position = if touch then UDim2.fromOffset(Ui.MARGIN, Ui.MARGIN) else panel.Position
+		cardSpot.Size = if touch then UDim2.fromOffset(CARD_WIDTH, TOUCH_CARD_Y + TOUCH_CARD_HEIGHT) else panel.Size
 		card.AnchorPoint = if touch then Vector2.zero else Vector2.new(1, 0)
 		card.Position = if touch then UDim2.fromOffset(0, TOUCH_CARD_Y) else UDim2.fromOffset(-10, 0)
 		card.Size = UDim2.fromOffset(CARD_WIDTH, if touch then TOUCH_CARD_HEIGHT else CARD_HEIGHT)
@@ -427,7 +445,15 @@ function BuildController.start()
 	end
 
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or not gui.Enabled or state:GetAttribute(MatchRules.ATTR.Phase) ~= "Build" then
+		if processed or not gui.Enabled then
+			return
+		elseif input.KeyCode == SELL_KEY then
+			sell()
+			return
+		elseif input.KeyCode == UPGRADE_KEY then
+			upgrade()
+			return
+		elseif state:GetAttribute(MatchRules.ATTR.Phase) ~= "Build" then
 			return
 		end
 		local number = table.find(NUMBER_KEYS, input.KeyCode)
@@ -441,10 +467,6 @@ function BuildController.start()
 			choose(nil)
 		elseif input.KeyCode == ROTATE_KEY then
 			turn()
-		elseif input.KeyCode == SELL_KEY then
-			sell()
-		elseif input.KeyCode == UPGRADE_KEY then
-			upgrade()
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			place()
 		end
@@ -554,14 +576,22 @@ function BuildController.start()
 		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
 		gui.Enabled = inMatch and phase ~= "Ended" and phase ~= "BuyIn"
 		local building = gui.Enabled and phase == "Build"
+		local combat = gui.Enabled and phase == "Combat"
 		panel.Visible = building
 		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
 		if not building or (selected and not LoadoutRules.slotOf(slots, selected)) then
+			if selected or not combat then
+				tapRay = nil
+			end
 			selected = nil
-			tapRay = nil
 			if menuOpen then
 				setMenu(false)
 			end
+		end
+		-- In combat: never right after an attack or while aiming, and on touch screens only for a tap.
+		local fighting = CameraController.isAiming() or os.clock() - attackedAt < Config.MANAGE_ATTACK_PAUSE
+		if combat and fighting then
+			tapRay = nil
 		end
 		if menuOpen and not LoadoutMenu.isOpen() then
 			setMenu(false)
@@ -584,8 +614,17 @@ function BuildController.start()
 			zoneShown = zonePart.Parent ~= nil
 		else
 			clearPreview()
-			if building then
+			if building or (combat and not fighting and (tapRay ~= nil or not Ui.touchOnly())) then
 				hovered = sellableAt(ray)
+				local position = if root and root:IsA("BasePart") then root.Position else nil
+				if
+					hovered
+					and combat
+					and not (position and BuildRules.inReach(hovered:GetPivot().Position, position))
+				then
+					hovered = nil
+					tapRay = nil
+				end
 				if hovered then
 					hint = "[U] upgrade · [X] sell"
 					showCard(hovered, coins)
@@ -598,7 +637,11 @@ function BuildController.start()
 			end
 		end
 		showZone(zoneShown)
-		card.Visible = hovered ~= nil
+		managing = hovered ~= nil
+		card.Visible = managing
+		if not Ui.touchOnly() then
+			card.Position = if building then UDim2.fromOffset(-10, 0) else UDim2.fromScale(1, 0)
+		end
 		if highlight.Adornee ~= hovered then
 			highlight:Destroy()
 			highlight = newHighlight()
@@ -611,8 +654,9 @@ function BuildController.start()
 		cancelButton.Visible = placeButton.Visible
 		local fits = target ~= nil and target.problem == nil
 		Ui.paint(placeButton, if fits then COLOR.Good else COLOR.Off, fits)
-		touchUpgrade.Visible = hovered ~= nil
-		touchSell.Visible = hovered ~= nil
+		touchUpgrade.Visible = managing
+		touchSell.Visible = managing
+		TouchControls.setSlot(touchSell, if building then "Second" else "UpperSecond")
 		loadoutButton.Visible = building and not selected and not hovered
 		loadoutButton.Text = if menuOpen then "CLOSE" else "LOADOUT"
 

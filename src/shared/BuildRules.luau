@@ -189,6 +189,11 @@ function BuildRules.bodyOf(
 	return cframe, Vector3.new(width, defense.height, width)
 end
 
+-- True when a player at `from` may build at, or manage a defense at, `center` (Config.BUILD_RANGE).
+function BuildRules.inReach(center: Vector3, from: Vector3): boolean
+	return (center - from).Magnitude <= Config.BUILD_RANGE
+end
+
 -- Why `defense` can't go at (x, z) on grid `gridIndex`, or nil when it can. `occupied` holds cellKeys of
 -- placed defenses (the grid's blocked cells count too); `from` = the builder's position (nil skips the range check).
 function BuildRules.canPlace(
@@ -222,11 +227,8 @@ function BuildRules.canPlace(
 			end
 		end
 	end
-	if from then
-		local center = BuildRules.footprintCFrame(grid, x, z, defense.size, 0).Position
-		if (center - from).Magnitude > Config.BUILD_RANGE then
-			return "TooFar"
-		end
+	if from and not BuildRules.inReach(BuildRules.footprintCFrame(grid, x, z, defense.size, 0).Position, from) then
+		return "TooFar"
 	end
 	if coins < defense.cost then
 		return "TooPoor"

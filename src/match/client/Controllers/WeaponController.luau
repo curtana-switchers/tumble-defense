@@ -394,7 +394,7 @@ function WeaponController.start()
 		local alive = character ~= nil and humanoid ~= nil and humanoid.Health > 0
 		local fighting = phase == "Build" or phase == "Combat"
 		attackPad.label.Visible = fighting and not BuildController.isPlacing()
-		specialButton.Visible = phase == "Combat" and stats ~= nil
+		specialButton.Visible = phase == "Combat" and stats ~= nil and not BuildController.isManaging()
 		-- Attacks and placing both aim at screen center, so show it whenever alive.
 		crosshair.Visible = CameraController.isMouseLocked() or alive
 		local hint = CameraController.cursorHint()
@@ -424,6 +424,7 @@ function WeaponController.start()
 			local wantsSpecial = specialPressed and alive and wait <= 0 and os.clock() >= specialPendingUntil
 			if wantsSpecial and character and root and root:IsA("BasePart") then
 				specialPendingUntil = os.clock() + SPECIAL_PENDING
+				BuildController.noteAttack()
 				local aim = takeAim(character, root, stats.special.range, stats.special.kind == "Pound")
 				requestSpecial:FireServer(aim)
 			end
@@ -445,6 +446,7 @@ function WeaponController.start()
 			and os.clock() >= nextAttackAt
 		then
 			nextAttackAt = os.clock() + stats.cooldown
+			BuildController.noteAttack()
 			fire(character, root, stats)
 		end
 	end)

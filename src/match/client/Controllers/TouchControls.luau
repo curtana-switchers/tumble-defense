@@ -4,8 +4,8 @@
 --   UpperSecond  .           UpperJump
 --   Second       Main  (jump)
 -- Each controller adds its own buttons to a slot (`add`) and shows, labels and handles them; buttons sharing a
--- slot are never visible at once (Main: Attack or Place; Second: Loadout, Sell, Turn or Aim; UpperSecond: Ready
--- or Cancel; UpperJump: Special or Upgrade). A pad (`addPad`) is a button that doesn't take the touch: holding it reports
+-- slot are never visible at once (Main: Attack or Place; Second: Loadout, Sell, Turn or Aim; UpperSecond: Ready,
+-- Cancel or Sell in combat; UpperJump: Special or Upgrade). A button can move to another slot (`setSlot`). A pad (`addPad`) is a button that doesn't take the touch: holding it reports
 -- `held`, and the same finger still turns the camera. `onTap` reports taps on the world (not on buttons). All of
 -- them hide while a menu is open (`setHidden`); menus have their own Close button.
 local Players = game:GetService("Players")
@@ -170,6 +170,15 @@ function TouchControls.add(name: string, slot: Slot): TextButton
 	local button = Ui.button(screen(), name)
 	round(button, slot)
 	return button
+end
+
+-- Moves `object` (from `add` or `addPad`) to `slot`.
+function TouchControls.setSlot(object: GuiObject, slot: Slot)
+	for _, item in items do
+		if item.object == object then
+			item.slot = slot
+		end
+	end
 end
 
 -- A round pad in `slot` that reports a held finger without taking the touch from the camera.

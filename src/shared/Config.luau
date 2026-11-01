@@ -134,10 +134,13 @@ Config.AURAS = {
 Config.AURA_TICK = 0.25
 
 -- Economy and placement (BuildRules). Each player starts with START_COINS; kills pay Config.ENEMIES[kind].reward,
--- split equally. Selling refunds SELL_REFUND of what was spent. Defenses are placed within BUILD_RANGE studs.
+-- split equally. Selling refunds SELL_REFUND of what was spent. Defenses are placed within BUILD_RANGE studs, and
+-- upgraded and sold within it in combat (any distance in the build phase). In combat the defense card waits
+-- MANAGE_ATTACK_PAUSE seconds after this player's last attack or special.
 Config.START_COINS = 400
 Config.SELL_REFUND = 0.75
 Config.BUILD_RANGE = 60
+Config.MANAGE_ATTACK_PAUSE = 1
 
 -- Defenses (Types.DefenseStats, DefenseRules). Footprints are `size` x `size` cells; `reach` = how far their
 -- effect reaches sideways from the footprint's middle, in studs. `upgrades` = tiers I-III (UpgradeRules): each

@@ -383,6 +383,9 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	local function canBuild(player: Player): boolean
 		return match.phase == "Build" and table.find(match.players, player) ~= nil
 	end
+	local function canManage(player: Player): boolean
+		return (match.phase == "Build" or match.phase == "Combat") and table.find(match.players, player) ~= nil
+	end
 	WeaponService.start()
 	LoadoutService.start(canBuild, function()
 		return match.wave
@@ -397,7 +400,13 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		EconomyService.payShared(coins, match.players)
 	end)
 	SurfaceService.start(MapService.getFloors(match.arena))
-	DefenseService.start(MapService.getGrids(match.arena), MapService.getNoBuild(match.arena), routes[1][1].Y, canBuild)
+	DefenseService.start(
+		MapService.getGrids(match.arena),
+		MapService.getNoBuild(match.arena),
+		routes[1][1].Y,
+		canBuild,
+		canManage
+	)
 	state.Parent = ReplicatedStorage
 
 	RemoteService.listen("RequestSetReady", { Validate.boolean() }, function(player, ready)
