@@ -10,7 +10,9 @@
 -- Shatter knocks a piece off. Defense hits also track the enemy's Juggle (`juggle`), with bonus coins via `onJuggle`.
 -- Enchanted enemies carry an aura (AuraRules): every Config.AURA_TICK the carriers are listed, auras speed up
 -- enemies in them, and `cooldownAt` tells DefenseService how much they jam a spot; Hushed carriers' auras
--- are off. Ogres and some auras' carriers also hit defenses in reach (the `setDefenses` list and hit function, which Dazes them), checked every Config.ENEMY_ATTACK_TICK.
+-- are off. Ogres and some auras' carriers also hit defenses in reach (the `setDefenses` list and hit function, which Dazes them
+-- or damages ones with HP), checked every Config.ENEMY_ATTACK_TICK. A walking enemy that walks into a wall (a standing
+-- Barricade on its lane, the `setDefenses` walls) stops and attacks it until it is gone, then walks on.
 -- Defenses read `snapshot`, every enemy's body built once per frame.
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy and
 -- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one, ServerStorage.DebugStatusEnemy (enemy
@@ -56,6 +58,8 @@ type Enemy = {
 	-- Juggle count and the defense that hit it last (EnemyRules.juggleCount).
 	juggle: number,
 	juggledBy: Instance?,
+	-- The wall it stopped at, while it stands.
+	blocker: Model?,
 }
 
 -- An enemy's body at some moment: `position` is its ground point, `radius` its body radius, `left` its route
@@ -97,7 +101,10 @@ local carriers: { AuraRules.Carrier } = {}
 local defenseList: () -> { Types.DefenseBody } = function()
 	return {}
 end
-local defenseHit: (defense: Model) -> () = function(_defense: Model) end
+local wallList: () -> { Types.DefenseBody } = function()
+	return {}
+end
+local defenseHit: (defense: Model, damage: number) -> () = function(_defense: Model, _damage: number) end
 local hitListener: ((position: Vector3, element: Types.Element) -> ())?
 local defeatListener: DefeatListener?
 local juggleListener: ((coins: number) -> ())?
@@ -124,8 +131,11 @@ local function defeated(instance: Folder, enemy: Enemy)
 	end
 end
 
--- Walking speed after statuses and auras.
+-- Walking speed after statuses and auras; 0 while a wall stops it.
 local function speedOf(enemy: Enemy): number
+	if enemy.blocker then
+		return 0
+	end
 	return enemy.stats.speed * StatusRules.speed(enemy.statuses) * enemy.auraSpeed
 end
 
@@ -455,9 +465,14 @@ function EnemyService.cooldownAt(position: Vector3): number
 	return AuraRules.cooldown(carriers, position)
 end
 
--- Sets where enemies that attack defenses find them (`list`) and what a hit does to one (`hit`: Dazes it).
-function EnemyService.setDefenses(list: () -> { Types.DefenseBody }, hit: (defense: Model) -> ())
-	defenseList, defenseHit = list, hit
+-- Sets where enemies that attack defenses find them (`list`), the standing walls that stop walking enemies
+-- (`walls`) and what an attack of `damage` does to a defense (`hit`).
+function EnemyService.setDefenses(
+	list: () -> { Types.DefenseBody },
+	walls: () -> { Types.DefenseBody },
+	hit: (defense: Model, damage: number) -> ()
+)
+	defenseList, wallList, defenseHit = list, walls, hit
 end
 
 -- Where an enemy is right now, or nil if it is gone.
@@ -500,7 +515,8 @@ local function mayAttack(enemy: Enemy, time: number): boolean
 	return not enemy.plan and time >= enemy.nextAttackAt and not StatusRules.stunned(enemy.statuses)
 end
 
--- A walking enemy that may attack hits the nearest living player in reach (or defense, if it attacks defenses).
+-- A walking enemy that may attack hits the wall stopping it, else the nearest living player in reach (or defense,
+-- if it attacks defenses).
 local function attack(
 	instance: Folder,
 	enemy: Enemy,
@@ -509,6 +525,13 @@ local function attack(
 	defenses: { Types.DefenseBody }
 )
 	local stats = enemy.stats
+	local damage = stats.attackDamage * StatusRules.damageDealt(enemy.statuses)
+	if enemy.blocker then
+		enemy.nextAttackAt = time + stats.attackCooldown
+		instance:SetAttribute(ATTR.AttackAt, time)
+		defenseHit(enemy.blocker, damage)
+		return
+	end
 	local position = locate(enemy, time)
 	local radius = stats.size / 2
 	local nearest: Player?, nearestDefense: Model?, nearestGap = nil, nil, math.huge
@@ -533,9 +556,9 @@ local function attack(
 		enemy.nextAttackAt = time + stats.attackCooldown
 		instance:SetAttribute(ATTR.AttackAt, time)
 		if nearest then
-			PlayerService.damage(nearest, stats.attackDamage * StatusRules.damageDealt(enemy.statuses))
+			PlayerService.damage(nearest, damage)
 		elseif nearestDefense then
-			defenseHit(nearestDefense)
+			defenseHit(nearestDefense, damage)
 		end
 	end
 end
@@ -560,7 +583,8 @@ function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
 		scaled = scaled.Unit * Config.KNOCK_MAX_SPEED
 	end
 	local origin, rejoinMax = locate(enemy, time)
-	-- A stunned enemy (speed 0) still walks back, at its unstunned speed, rather than snapping to the path.
+	enemy.blocker = nil
+	-- A stunned or stopped enemy (speed 0) still walks back, at its unstunned speed, rather than snapping to the path.
 	local speed = if enemy.speed > 0 then enemy.speed else enemy.stats.speed * enemy.auraSpeed
 	local knock: Types.Knock = { origin = origin, velocity = scaled, at = time, rejoinMax = rejoinMax, speed = speed }
 	enemy.plan = EnemyRules.plan(field, enemy.path, knock, enemy.stats.size / 2)
@@ -617,6 +641,34 @@ function EnemyService.setRoutes(routes: { FlowField.Route })
 	folder:SetAttribute(ATTR.RoutesVersion, routesVersion)
 end
 
+-- Stops a walking enemy at the first of `walls` on its lane just ahead, or lets it walk on once its wall is gone
+-- (not in `standing`).
+local function checkWall(
+	instance: Folder,
+	enemy: Enemy,
+	time: number,
+	walls: { Types.DefenseBody },
+	standing: { [Model]: true }
+)
+	if enemy.blocker then
+		if not standing[enemy.blocker] then
+			enemy.blocker = nil
+			refresh(instance, enemy, time)
+		end
+		return
+	end
+	if #walls == 0 then
+		return
+	end
+	local distance = EnemyRules.distanceAt(enemy.path, enemy.distance, enemy.speed, enemy.startedAt, time)
+	local ahead = enemy.speed * Config.ENEMY_ATTACK_TICK + Config.WALL_LOOKAHEAD
+	local wall = EnemyRules.blockedBy(enemy.path, distance, enemy.stats.size / 2, ahead, walls)
+	if wall then
+		enemy.blocker = wall.instance
+		refresh(instance, enemy, time)
+	end
+end
+
 -- Uses `pits` as Tumble Pits and `min`/`max` as the floor bounds; routes come from `setRoutes`, before the
 -- first spawn. `onReachedCore` gets the Core damage of each enemy that walks to the end; that enemy is
 -- removed. Call once.
@@ -649,6 +701,12 @@ function EnemyService.start(pits: { Types.Pit }, min: Vector3, max: Vector3, onR
 		end
 		-- Built the first time an enemy may attack this tick.
 		local targets: { PlayerService.Target }?, defenses: { Types.DefenseBody }? = nil, nil
+		-- The standing walls, read once per attack tick.
+		local walls: { Types.DefenseBody } = if attackTick then wallList() else {}
+		local standing: { [Model]: true } = {}
+		for _, wall in walls do
+			standing[wall.instance] = true
+		end
 		for instance, enemy in enemies do
 			local plan = enemy.plan
 			if plan and time >= plan.endsAt then
@@ -667,6 +725,9 @@ function EnemyService.start(pits: { Types.Pit }, min: Vector3, max: Vector3, onR
 				remove(instance)
 				onReachedCore(enemy.stats.coreDamage)
 				continue
+			end
+			if attackTick and not enemy.plan then
+				checkWall(instance, enemy, time, walls, standing)
 			end
 			if attackTick and mayAttack(enemy, time) then
 				targets = targets or PlayerService.targets()

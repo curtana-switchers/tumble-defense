@@ -18,6 +18,12 @@ export type Change = { label: string, from: number, to: number }
 -- The stats an upgrade card lists, in order. Missing optional stats count as 0.
 local SHOWN: { { label: string, get: (stats: Types.DefenseStats) -> number } } = {
 	{
+		label = "HP",
+		get = function(s)
+			return s.hp or 0
+		end,
+	},
+	{
 		label = "Damage",
 		get = function(s)
 			return s.damage
@@ -76,6 +82,7 @@ local function apply(stats: Types.DefenseStats, tier: Types.DefenseTier)
 	stats.splash = tier.splash or stats.splash
 	stats.chain = tier.chain or stats.chain
 	stats.leavesRadius = tier.leavesRadius or stats.leavesRadius
+	stats.hp = tier.hp or stats.hp
 end
 
 -- Built once per defense: its stats at each tier, 0 to MAX_TIER.

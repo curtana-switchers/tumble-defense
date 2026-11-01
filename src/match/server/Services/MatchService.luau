@@ -142,6 +142,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 	if phase == "Build" then
 		match.wave += 1
 		PlayerService.healAll()
+		DefenseService.restore()
 		for _, player in match.players do
 			player:SetAttribute(ATTR.Ready, false)
 			ShopService.restock(player)

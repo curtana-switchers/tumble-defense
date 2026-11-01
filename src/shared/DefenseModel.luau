@@ -28,6 +28,28 @@ function DefenseModel.build(stats: Types.DefenseStats, cframe: CFrame, size: Vec
 	body.CFrame = cframe
 	body.Color = stats.color
 	body.Material = Enum.Material.SmoothPlastic
+	model.PrimaryPart = body
+	if stats.kind == "Block" then
+		-- A fence across its X axis: a post at each end and planks between, inside the see-through body.
+		body.Transparency = 1
+		for _, side in { -1, 1 } do
+			local post = makePart("Post", model)
+			post.Size = Vector3.new(0.6, size.Y, 0.6)
+			post.CFrame = cframe * CFrame.new(side * (size.X / 2 - 0.3), 0, 0)
+			post.Color = stats.color:Lerp(Color3.new(0, 0, 0), 0.3)
+			post.Material = Enum.Material.Wood
+		end
+		for k = 1, 3 do
+			local plank = makePart("Plank", model)
+			plank.Size = Vector3.new(size.X - 0.2, size.Y / 5, 0.35)
+			plank.CFrame = cframe
+				* CFrame.new(0, -size.Y / 2 + k * size.Y / 4, if k % 2 == 0 then 0.15 else -0.15)
+				* CFrame.Angles(0, 0, if k == 2 then 0.06 else -0.04)
+			plank.Color = stats.color
+			plank.Material = Enum.Material.WoodPlanks
+		end
+		return model
+	end
 	-- Two wedges laid on their sides, mirrored, make a triangle whose point is at -Z.
 	local halfWidth, length = size.X * 0.2, size.Z * 0.5
 	for _, side in { -1, 1 } do

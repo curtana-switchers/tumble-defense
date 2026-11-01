@@ -4,12 +4,17 @@
 -- and frees the cursor (CameraController.setMenuOpen) so it, the build menu and the card can be clicked; B again,
 -- its Close button, leaving the build phase or another menu closing it (ShopMenu) closes it. While it or the shop
 -- is open, number keys and slot buttons don't pick a defense: a toast (Ui.toast) says to close it first.
--- The menu lists the loadout's trap slots (LoadoutRules.slotAttr). Pick a defense (button or number key) and a
+-- The menu lists the loadout's trap slots (LoadoutRules.slotAttr), then the defenses always in it (the Barricade, key
+-- G). Pick a defense (button or key) and a
 -- see-through preview snaps to the grid under the crosshair: green
 -- where it fits, yellow where its reach misses every enemy lane (still placeable), red with the reason where
 -- not; the cells enemies walk over are tinted meanwhile, and the defense's zone (DefenseRules.zone) shows in the
--- same color. A wall trap whose zone stays above the enemies counts as missing too. Left mouse places (RequestPlaceDefense), R turns it, Q or the
--- same key again puts it away. With nothing picked, aiming at a defense you may manage highlights it, shows
+-- same color. A wall trap whose zone stays above the enemies counts as missing too. Left mouse places (RequestPlaceDefense), R turns it
+-- (Shift+R back), Q or the same key again puts it away. A `line` defense (Barricade) can be dragged: hold left mouse
+-- and aim along a row, column or diagonal (BuildRules.line), release to place them all (RequestPlaceLine). While a
+-- blocking defense is picked, the routes enemies would take with it placed show as white lines over the floor
+-- (FlowField over the server's walk grid, FlowField.decode), red cubes mark Barricades they would smash through,
+-- and spots that would seal every route are refused. With nothing picked, aiming at a defense you may manage highlights it, shows
 -- its zone and a card beside the menu (tier, HP, what the next tier changes and costs): U or the card's button
 -- upgrades it (RequestUpgradeDefense), X or the card's button sells it (RequestSellDefense). The camera stays
 -- still while the menu is open, so the card keeps its defense while the cursor moves to it. The card works in
@@ -19,7 +24,8 @@
 -- selling, a buzz and a toast with the reason on clicking where it won't fit or upgrading what can't be. The server
 -- checks everything again (BuildRules.canPlace).
 -- On touch screens (TouchControls) a tap on the world aims instead of the crosshair until it's cleared: the
--- preview moves to the tapped cell (Place, Turn and Cancel buttons), or a tapped defense gets its card (tapping
+-- preview moves to the tapped cell (Place, Turn and Cancel buttons; Line starts a line at it for a `line` defense,
+-- then taps pick its end), or a tapped defense gets its card (tapping
 -- off it goes back to the crosshair; in combat only a tap shows a card, and an attack clears it). A Loadout button stands in for B. The touch layout has fingertip-sized
 -- slots in a grid at the top right under their hint, and the card at the top left under Surrender with its
 -- Upgrade and Sell in the touch controls (Sell where Loadout was; in combat over the Aim button; `isManaging`). Roblox's player list, which opens over that
@@ -33,6 +39,7 @@ local UserInputService = game:GetService("UserInputService")
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
+local FlowField = require(ReplicatedStorage.Shared.FlowField)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
@@ -64,6 +71,9 @@ local MISSES_COLOR = Color3.fromRGB(250, 200, 60)
 local LANE_COLOR = Color3.fromRGB(255, 240, 150)
 local LANE_TRANSPARENCY = 0.75
 local BLOCKED_COLOR = Color3.fromRGB(240, 70, 70)
+local ROUTE_COLOR = Color3.fromRGB(255, 255, 255)
+local ROUTE_WIDTH = 0.35
+local BREAK_COLOR = Color3.fromRGB(255, 60, 60)
 local PREVIEW_TRANSPARENCY = 0.45
 local HOVER_ZONE_COLOR = COLOR.Coin
 -- How far the aim ray looks for a grid, in studs.
@@ -73,6 +83,8 @@ local ROTATE_KEY = Enum.KeyCode.R
 local CANCEL_KEY = Enum.KeyCode.Q
 local SELL_KEY = Enum.KeyCode.X
 local UPGRADE_KEY = Enum.KeyCode.U
+-- One per defense that is always in the loadout, in menu order.
+local ALWAYS_KEYS = { Enum.KeyCode.G }
 local NUMBER_KEYS = {
 	Enum.KeyCode.One,
 	Enum.KeyCode.Two,
@@ -82,6 +94,13 @@ local NUMBER_KEYS = {
 	Enum.KeyCode.Six,
 }
 assert(#NUMBER_KEYS >= Config.LOADOUT_SLOTS, "BuildController needs a number key per loadout slot")
+local ALWAYS: { Types.DefenseId } = {}
+for _, id in BuildRules.IDS do
+	if Config.DEFENSES[id].always then
+		table.insert(ALWAYS, id)
+	end
+end
+assert(#ALWAYS <= #ALWAYS_KEYS, "BuildController needs a key per defense that is always in the loadout")
 
 local PROBLEM_TEXT: { [string]: string } = {
 	WrongSurface = "Goes on a %s",
@@ -148,6 +167,8 @@ function BuildController.start()
 	local routes = field.routes
 	local groundY = EnemyRules.groundY(field)
 	local zonePart = DefenseModel.zonePart()
+	local walkGrid, walkSpawns, walkGoals =
+		FlowField.decode(ReplicatedStorage:WaitForChild(FlowField.FOLDER):GetAttributes())
 
 	-- One flat tile per lane cell, shown while placing; rebuilt when the routes change.
 	local laneTiles = Instance.new("Folder")
@@ -176,6 +197,7 @@ function BuildController.start()
 		buildLaneTiles()
 	end)
 	local placeDefense = Remotes.get("RequestPlaceDefense")
+	local placeLine = Remotes.get("RequestPlaceLine")
 	local sellDefense = Remotes.get("RequestSellDefense")
 	local upgradeDefense = Remotes.get("RequestUpgradeDefense")
 
@@ -249,12 +271,17 @@ function BuildController.start()
 		end
 	end)
 
+	-- Button `index`'s defense: a slot's, then the ones always in the loadout.
+	local function entry(index: number): Types.DefenseId?
+		return if index <= Config.LOADOUT_SLOTS then slots[index] else ALWAYS[index - Config.LOADOUT_SLOTS]
+	end
 	local buttons: { TextButton } = {}
-	for index = 1, Config.LOADOUT_SLOTS do
+	for index = 1, Config.LOADOUT_SLOTS + #ALWAYS do
 		local button = Ui.button(panel, `Slot{index}`)
 		button.Activated:Connect(function()
-			if slots[index] and not menuBlocks() then
-				choose(slots[index])
+			local id = entry(index)
+			if id and not menuBlocks() then
+				choose(id)
 			end
 		end)
 		buttons[index] = button
@@ -292,10 +319,10 @@ function BuildController.start()
 		local columns = if touch then TOUCH_COLUMNS else 1
 		local slotHeight = Ui.tap(BUTTON_HEIGHT)
 		local each = (width - 2 * Ui.PAD - (columns - 1) * Ui.GAP) / columns
-		local rows = math.ceil(Config.LOADOUT_SLOTS / columns)
+		local rows = math.ceil(#buttons / columns)
 		local height = if touch
 			then 36 + rows * (slotHeight + Ui.GAP) - Ui.GAP + Ui.PAD
-			else 82 + Config.LOADOUT_SLOTS * (slotHeight + Ui.GAP)
+			else 82 + #buttons * (slotHeight + Ui.GAP)
 		panel.Size = UDim2.fromOffset(width, height)
 		panel.AnchorPoint = Vector2.new(1, if touch then 0 else 0.5)
 		panel.Position = if touch then UDim2.new(1, -Ui.MARGIN, 0, Ui.MARGIN) else UDim2.new(1, -Ui.MARGIN, 0.5, 0)
@@ -333,11 +360,109 @@ function BuildController.start()
 	local highlight = newHighlight()
 
 	local rotation = 0
-	local preview: Model? = nil
+	-- One preview model per piece (more while dragging a line), of `previewId`.
+	local previews: { Model } = {}
 	local previewId: Types.DefenseId? = nil
-	-- Where the preview is, for the next click; `problem` says why it can't be placed there (nil when it fits).
-	local target: { grid: number, x: number, z: number, problem: string? }? = nil
+	-- Where the preview is, for the next click: the cell aimed at and, while making a line, its start (`from`);
+	-- `problem` says why nothing can be placed there (nil when some piece fits).
+	local target: { grid: number, x: number, z: number, from: { number }?, problem: string? }? = nil
+	-- The start of a line being made: held left mouse, or the touch Line button.
+	local lineStart: { grid: number, x: number, z: number }? = nil
+	local dragging = false
 	local hovered: Model? = nil
+
+	-- The routes enemies would take with the previewed pieces placed, drawn over the floor; rebuilt only when the
+	-- pieces or the routes change.
+	local routeLines = Instance.new("Folder")
+	routeLines.Name = "RoutePreview"
+	local routeKey = ""
+	local routeSeals = false
+	local routeBreaks = false
+	local function routePart(size: Vector3, cframe: CFrame, color: Color3): Part
+		local part = Instance.new("Part")
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Material = Enum.Material.Neon
+		part.Color = color
+		part.Size = size
+		part.CFrame = cframe
+		part.Parent = routeLines
+		return part
+	end
+	-- Every standing blocking defense's walk cells: closed ones, and breakable ones with their cost.
+	local function blockedCells(): ({ [number]: true }, { [number]: number })
+		local closed: { [number]: true }, breakable: { [number]: number } = {}, {}
+		for _, defense in defenses:GetChildren() do
+			local placed = Config.DEFENSES[defense:GetAttribute(ATTR.Defense) :: string]
+			if not placed or not placed.blocks or defense:GetAttribute(ATTR.Broken) == true then
+				continue
+			end
+			for _, i in FlowField.decodeCells(defense:GetAttribute(ATTR.Cells)) do
+				if placed.hp then
+					breakable[i] = Config.BARRICADE_ROUTE_COST
+				else
+					closed[i] = true
+				end
+			end
+		end
+		return closed, breakable
+	end
+	-- Recomputes the preview routes for blocking `stats` covering `cells` (walk cells) if they changed. Returns
+	-- whether they would seal every route and whether some route would smash through a Barricade.
+	local function previewRoutes(stats: Types.DefenseStats, cells: { number }): (boolean, boolean)
+		if not walkGrid then
+			return false, false
+		end
+		local grid = walkGrid
+		local key = `{enemyFolder:GetAttribute(EnemyRules.ATTR.RoutesVersion)}:{FlowField.encodeCells(cells)}`
+		if key == routeKey then
+			return routeSeals, routeBreaks
+		end
+		routeKey = key
+		routeLines:ClearAllChildren()
+		local closed, breakable = blockedCells()
+		local all = table.clone(closed)
+		for i in breakable do
+			all[i] = true
+		end
+		routeSeals = FlowField.seals(grid, walkSpawns, walkGoals, all, cells)
+		routeBreaks = false
+		if routeSeals then
+			return routeSeals, routeBreaks
+		end
+		for _, i in cells do
+			if stats.hp then
+				breakable[i] = Config.BARRICADE_ROUTE_COST
+			else
+				closed[i] = true
+			end
+		end
+		local y = groundY + 0.3
+		local newRoutes: { FlowField.Route } = FlowField.routes(grid, walkSpawns, walkGoals, closed, breakable) or {}
+		for _, route in newRoutes do
+			for k = 2, #route.points do
+				local a, b = route.points[k - 1], route.points[k]
+				a, b = Vector3.new(a.X, y, a.Z), Vector3.new(b.X, y, b.Z)
+				local length = (b - a).Magnitude
+				if length > 0 then
+					routePart(
+						Vector3.new(ROUTE_WIDTH, 0.1, length),
+						CFrame.lookAt(a, b) * CFrame.new(0, 0, -length / 2),
+						ROUTE_COLOR
+					)
+				end
+			end
+			for _, i in route.breaks do
+				routeBreaks = true
+				local center = FlowField.center(grid, i)
+				routePart(Vector3.one * 1.2, CFrame.new(center.X, groundY + stats.height + 1, center.Z), BREAK_COLOR)
+			end
+		end
+		return routeSeals, routeBreaks
+	end
 
 	-- Shows or hides the zone part, touching Parent only on a change (re-adding it every frame flickers).
 	local function showZone(shown: boolean)
@@ -348,10 +473,12 @@ function BuildController.start()
 	end
 
 	local function clearPreview()
-		if preview then
-			preview:Destroy()
+		for _, model in previews do
+			model:Destroy()
 		end
-		preview, previewId, target = nil, nil, nil
+		table.clear(previews)
+		previewId, target = nil, nil
+		routeLines.Parent = nil
 	end
 
 	local function sell()
@@ -386,18 +513,30 @@ function BuildController.start()
 	sellButton.Activated:Connect(sell)
 
 	local function place()
+		local from = target and target.from
+		lineStart = nil
 		if not selected or not target then
 			return
 		end
 		if target.problem then
 			Ui.toast(target.problem)
 			Sounds.play("PlaceDenied")
+		elseif from and (from[1] ~= target.x or from[2] ~= target.z) then
+			placeLine:FireServer(selected, target.grid, from[1], from[2], target.x, target.z)
 		else
 			placeDefense:FireServer(selected, target.grid, target.x, target.z, rotation)
 		end
 	end
-	local function turn()
-		rotation = (rotation + 1) % 4
+	local function turn(by: number)
+		rotation = (rotation + by) % 4
+	end
+	-- Starts a line at the aimed cell (or drops the one started).
+	local function startLine()
+		if lineStart then
+			lineStart = nil
+		elseif selected and Config.DEFENSES[selected].line and target then
+			lineStart = { grid = target.grid, x = target.x, z = target.z }
+		end
 	end
 
 	local placeButton = TouchControls.add("Place", "Main")
@@ -405,7 +544,11 @@ function BuildController.start()
 	placeButton.Activated:Connect(place)
 	local turnButton = TouchControls.add("Turn", "Second")
 	turnButton.Text = "TURN"
-	turnButton.Activated:Connect(turn)
+	turnButton.Activated:Connect(function()
+		turn(1)
+	end)
+	local lineButton = TouchControls.add("Line", "UpperJump")
+	lineButton.Activated:Connect(startLine)
 	local cancelButton = TouchControls.add("Cancel", "UpperSecond")
 	cancelButton.Text = "CANCEL"
 	cancelButton.Activated:Connect(function()
@@ -467,17 +610,33 @@ function BuildController.start()
 			return
 		end
 		local number = table.find(NUMBER_KEYS, input.KeyCode)
-		if number and slots[number] then
+		local always = table.find(ALWAYS_KEYS, input.KeyCode)
+		local picked = if number then slots[number] elseif always then ALWAYS[always] else nil
+		if picked then
 			if not menuBlocks() then
-				choose(slots[number])
+				choose(picked)
 			end
 		elseif input.KeyCode == MENU_KEY then
 			setMenu(not menuOpen)
 		elseif input.KeyCode == CANCEL_KEY then
 			choose(nil)
 		elseif input.KeyCode == ROTATE_KEY then
-			turn()
+			local shift = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+				or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
+			turn(if shift then -1 else 1)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
+			if selected and Config.DEFENSES[selected].line and target then
+				-- Placed on release, as a line if the aim moved.
+				dragging = true
+				lineStart = { grid = target.grid, x = target.x, z = target.z }
+			else
+				place()
+			end
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 and dragging then
+			dragging = false
 			place()
 		end
 	end)
@@ -508,17 +667,14 @@ function BuildController.start()
 	-- Updates the preview for `id` under the aim ray; returns the hint to show.
 	local function updatePreview(id: Types.DefenseId, ray: Ray, character: Model?, root: BasePart?): string
 		local stats = Config.DEFENSES[id]
-		if previewId ~= id then
-			clearPreview()
-		end
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Exclude
 		local ignore: { Instance } = { defenses }
 		if character then
 			table.insert(ignore, character)
 		end
-		if preview then
-			table.insert(ignore, preview)
+		for _, model in previews do
+			table.insert(ignore, model)
 		end
 		params.FilterDescendantsInstances = ignore
 		params.RespectCanCollide = true
@@ -530,12 +686,17 @@ function BuildController.start()
 			x, z = BuildRules.snap(grid, result.Position, stats.size)
 		end
 		if not gridIndex or not grid or not x or not z then
-			if preview then
-				preview.Parent = nil
+			for _, model in previews do
+				model.Parent = nil
 			end
+			routeLines.Parent = nil
 			target = nil
 			showZone(false)
 			return `{if Ui.touchOnly() then "Tap" else "Aim at"} a {BuildRules.surfaceText(stats)}`
+		end
+		local start = lineStart
+		if start and (start.grid ~= gridIndex or not stats.line) then
+			start = nil
 		end
 
 		local occupied: { [string]: boolean } = {}
@@ -550,31 +711,108 @@ function BuildController.start()
 			end
 		end
 		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
-		local problem = BuildRules.canPlace(grids, occupied, stats, gridIndex, x, z, coins, root and root.Position)
+		local pieces, turns = { { x, z } }, rotation
+		if start then
+			pieces, turns = BuildRules.line(start.x, start.z, x, z, Config.LINE_MAX)
+		end
+		-- Each piece's problem, paying for the ones before it that fit; the blocking ones' walk cells.
+		local problems: { [number]: Types.PlaceProblem } = {}
+		local walkCells: { number } = {}
+		local fitting: number, firstProblem: Types.PlaceProblem? = 0, nil
+		for k, piece in pieces do
+			local problem: Types.PlaceProblem? = BuildRules.canPlace(
+				grids,
+				occupied,
+				stats,
+				gridIndex,
+				piece[1],
+				piece[2],
+				coins - fitting * stats.cost,
+				root and root.Position
+			)
+			if problem then
+				problems[k] = problem
+				firstProblem = firstProblem or problem
+				continue
+			end
+			fitting += 1
+			for _, key in BuildRules.cellKeys(gridIndex, piece[1], piece[2], stats.size) do
+				occupied[key] = true
+			end
+			if stats.blocks and walkGrid then
+				local cframe, size = BuildRules.bodyOf(grid, stats, piece[1], piece[2], turns)
+				for _, i in FlowField.cellsIn(walkGrid, { cframe = cframe, size = size }) do
+					table.insert(walkCells, i)
+				end
+			end
+		end
+		local seals, breaks = false, false
+		if stats.blocks and #walkCells > 0 then
+			seals, breaks = previewRoutes(stats, walkCells)
+			routeLines.Parent = if seals then nil else workspace
+		else
+			routeLines.Parent = nil
+		end
+		if seals then
+			fitting = 0
+			firstProblem = "Seals"
+			for k in pieces do
+				problems[k] = problems[k] or "Seals" :: Types.PlaceProblem
+			end
+		end
+		local problem = if fitting > 0 then nil else firstProblem
 		local problemText = problem and string.format(PROBLEM_TEXT[problem], BuildRules.surfaceText(stats))
-		target = { grid = gridIndex, x = x, z = z, problem = problemText }
+		target = {
+			grid = gridIndex,
+			x = x,
+			z = z,
+			from = if start then { start.x, start.z } else nil,
+			problem = problemText,
+		}
 		local center = BuildRules.footprintCFrame(grid, x, z, stats.size, 0).Position
-		local zone = DefenseRules.zone(grid, stats, x, z, rotation, groundY)
-		local reaches = BuildRules.reachesLane(routes, center, stats.reach)
-			and DefenseRules.reachesGround(zone, groundY)
+		local zone = DefenseRules.zone(grid, stats, x, z, turns, groundY)
+		local reaches = stats.kind == "Block"
+			or BuildRules.reachesLane(routes, center, stats.reach) and DefenseRules.reachesGround(zone, groundY)
 
-		local cframe, size = BuildRules.bodyOf(grid, stats, x, z, rotation)
-		if not preview then
-			preview = DefenseModel.build(stats, cframe, size)
+		if previewId ~= id then
+			clearPreview()
 			previewId = id
 		end
-		local model = preview :: Model
-		model:PivotTo(cframe)
-		local color = if problem then BLOCKED_COLOR elseif reaches then FITS_COLOR else MISSES_COLOR
-		DefenseModel.tint(model, color, PREVIEW_TRANSPARENCY)
-		model.Parent = workspace
-		DefenseModel.placeZone(zonePart, zone, color)
-		showZone(true)
+		for k, piece in pieces do
+			local cframe, size = BuildRules.bodyOf(grid, stats, piece[1], piece[2], turns)
+			local model = previews[k]
+			if not model then
+				model = DefenseModel.build(stats, cframe, size)
+				previews[k] = model
+			end
+			model:PivotTo(cframe)
+			local color = if problems[k] then BLOCKED_COLOR elseif reaches then FITS_COLOR else MISSES_COLOR
+			DefenseModel.tint(model, color, PREVIEW_TRANSPARENCY)
+			model.Parent = workspace
+		end
+		for k = #pieces + 1, #previews do
+			previews[k].Parent = nil
+		end
+		if stats.kind == "Block" then
+			showZone(false)
+		else
+			local color = if problem then BLOCKED_COLOR elseif reaches then FITS_COLOR else MISSES_COLOR
+			DefenseModel.placeZone(zonePart, zone, color)
+			showZone(true)
+		end
 		if problemText then
 			return problemText
 		end
-		if Ui.touchOnly() then
+		local warning = if breaks then "Enemies will smash through · " else ""
+		if #pieces > 1 then
+			return `{warning}Line of {fitting} · {fitting * stats.cost} coins`
+		elseif Ui.touchOnly() then
+			if stats.line then
+				return `{warning}Tap a spot, then Place or Line`
+			end
 			return if reaches then "Tap a spot, then Place" else "Won't reach the path · place anyway"
+		elseif stats.line then
+			return `{warning}Click to place · drag for a line · [R] turn`
 		end
 		return if reaches
 			then "Click to place · [R] turn · [Q] cancel"
@@ -589,7 +827,10 @@ function BuildController.start()
 		local combat = gui.Enabled and phase == "Combat"
 		panel.Visible = building
 		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
-		if not building or (selected and not LoadoutRules.slotOf(slots, selected)) then
+		if
+			not building
+			or (selected and not LoadoutRules.slotOf(slots, selected) and not Config.DEFENSES[selected].always)
+		then
 			if selected or not combat then
 				tapRay = nil
 			end
@@ -615,6 +856,9 @@ function BuildController.start()
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 
+		if not selected then
+			lineStart, dragging = nil, false
+		end
 		hovered = nil
 		local zoneShown = false
 		laneTiles.Parent = if selected then workspace else nil
@@ -662,6 +906,9 @@ function BuildController.start()
 		placeButton.Visible = building and selected ~= nil
 		turnButton.Visible = placeButton.Visible
 		cancelButton.Visible = placeButton.Visible
+		lineButton.Visible = placeButton.Visible and Config.DEFENSES[selected :: string].line == true
+		lineButton.Text = if lineStart then "LINE\nOFF" else "LINE"
+		Ui.paint(lineButton, if lineStart then COLOR.Good else nil)
 		local fits = target ~= nil and target.problem == nil
 		Ui.paint(placeButton, if fits then COLOR.Good else COLOR.Off, fits)
 		touchUpgrade.Visible = managing
@@ -671,10 +918,14 @@ function BuildController.start()
 		loadoutButton.Text = if menuOpen then "CLOSE" else "LOADOUT"
 
 		for index, button in buttons do
-			local id = slots[index]
+			local id = entry(index)
 			local stats = id and Config.DEFENSES[id]
 			local affordable = stats ~= nil and coins >= stats.cost
-			local key = Ui.key(tostring(index))
+			local key = Ui.key(
+				if index <= Config.LOADOUT_SLOTS
+					then tostring(index)
+					else ALWAYS_KEYS[index - Config.LOADOUT_SLOTS].Name
+			)
 			local split = if Ui.touchOnly() then "\n" else " · "
 			button.Text = if stats then `{key}{stats.displayName}{split}{stats.cost}` else `{key}Empty`
 			local color = if stats and id == selected then stats.color elseif affordable then nil else COLOR.Off

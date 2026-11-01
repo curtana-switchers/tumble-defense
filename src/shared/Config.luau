@@ -13,6 +13,7 @@ Config.REMOTE_RATE_LIMITS = {
 	-- Above the fastest weapon's rate; the weapon cooldown is checked separately.
 	RequestAttack = { perSecond = 15, burst = 15 },
 	RequestPlaceDefense = { perSecond = 4, burst = 6 },
+	RequestPlaceLine = { perSecond = 2, burst = 4 },
 	RequestSellDefense = { perSecond = 4, burst = 6 },
 	RequestUpgradeDefense = { perSecond = 4, burst = 6 },
 	RequestSurrender = { perSecond = 2, burst = 4 },
@@ -148,6 +149,39 @@ Config.MANAGE_ATTACK_PAUSE = 1
 -- one's cost and the stats it changes. `starter` = in the starter pool (LoadoutRules), else shop-only. `price` =
 -- coins to buy it in the shop (ShopRules), apart from `cost` to place it.
 Config.DEFENSES = {
+	-- Always in the loadout (no slot). Blocks and reroutes enemies; ones that walk into it smash it.
+	Barricade = {
+		displayName = "Barricade",
+		order = 0,
+		starter = false,
+		always = true,
+		price = 0,
+		family = "Barricade",
+		surfaces = { "Floor" },
+		kind = "Block",
+		element = "Physical",
+		cost = 20,
+		size = 1,
+		height = 4,
+		reach = 0,
+		color = Color3.fromRGB(160, 110, 60),
+		cooldown = 0,
+		windup = 0,
+		damage = 0,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		sound = "PlaceDefense",
+		shot = "Striker",
+		blocks = true,
+		hp = 200,
+		line = true,
+		upgrades = {
+			{ cost = 15, hp = 300 },
+			{ cost = 25, hp = 450 },
+			{ cost = 40, hp = 650 },
+		},
+	},
 	SpringPad = {
 		displayName = "Spring Pad",
 		order = 1,
@@ -331,9 +365,19 @@ Config.DEFENSES = {
 -- off. A tower's range reaches this far above it.
 Config.TRAP_FLOOR_ZONE_HEIGHT = 2
 Config.TOWER_ZONE_HEADROOM = 8
--- Defenses have no HP: an enemy that attacks defenses (Ogres, Jamming carriers) Dazes the one it hits, switching it
--- off for this many seconds (a new hit restarts it).
+-- Defenses without `hp` can't be damaged: an enemy that attacks defenses (Ogres, Jamming carriers) Dazes the one it
+-- hits, switching it off for this many seconds (a new hit restarts it).
 Config.DEFENSE_DAZE_TIME = 4
+-- Ones with `hp` (Barricade) take the attack's damage instead and fall over at 0. When a build phase starts, fallen
+-- ones stand back up and every one below DEFENSE_RESTORE of its max HP is raised to it.
+Config.DEFENSE_RESTORE = 0.5
+-- Route cost (FlowField, in plain cells walked) of going through one cell of a standing Barricade instead of
+-- around it: a detour costing more than this goes through, and the enemies on it smash their way past.
+Config.BARRICADE_ROUTE_COST = 60
+-- Most copies one drag places (RequestPlaceLine).
+Config.LINE_MAX = 12
+-- A walking enemy stops at a wall on its lane when one is this many studs past where it will be at its next check.
+Config.WALL_LOOKAHEAD = 0.5
 -- Seconds between a defense's checks for enemies in its zone.
 Config.DEFENSE_TICK = 0.1
 -- Seconds between the server's checks for players and defenses in reach of walking enemies.

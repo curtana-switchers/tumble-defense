@@ -19,7 +19,8 @@ BuildRules.DEFENSES_FOLDER = "Defenses"
 --   Types.Zone, see DefenseRules), FiredAt (server time it last fired), Target (towers: where that shot's
 --   target was, set just before FiredAt), Chain (towers: the jumps that shot made, DefenseRules.encodeChain),
 --   Jam (cooldown multiplier from a Jamming aura, nil when none), DazedUntil (server time its Daze ends; it
---   doesn't fire before then).
+--   doesn't fire before then). Ones with `hp`: Hp, MaxHp, Broken (true while fallen). Blocking ones: Cells (the
+--   walk-grid cells it stands in, FlowField.encodeCells).
 BuildRules.ATTR = table.freeze({
 	Coins = "Coins",
 	Defense = "Defense",
@@ -38,6 +39,10 @@ BuildRules.ATTR = table.freeze({
 	Chain = "Chain",
 	Jam = "Jam",
 	DazedUntil = "DazedUntil",
+	Hp = "Hp",
+	MaxHp = "MaxHp",
+	Broken = "Broken",
+	Cells = "Cells",
 })
 
 -- Upper bounds for remote arguments.
@@ -287,6 +292,24 @@ function BuildRules.share(reward: number, playerCount: number): number
 		return 0
 	end
 	return math.max(1, math.floor(reward / playerCount + 0.5))
+end
+
+-- The cells of a line dragged from (x1, z1) toward (x2, z2), snapped to a row, a column or a diagonal and at most
+-- `max` long, first cell first, and the quarter turns that face each piece along it.
+function BuildRules.line(x1: number, z1: number, x2: number, z2: number, max: number): ({ { number } }, number)
+	local dx, dz = x2 - x1, z2 - z1
+	if math.abs(dx) >= 2 * math.abs(dz) then
+		dz = 0
+	elseif math.abs(dz) >= 2 * math.abs(dx) then
+		dx = 0
+	end
+	local length = math.min(math.max(math.abs(dx), math.abs(dz)), max - 1)
+	local sx, sz = math.sign(dx), math.sign(dz)
+	local cells = {}
+	for k = 0, math.max(length, 0) do
+		table.insert(cells, { x1 + sx * k, z1 + sz * k })
+	end
+	return cells, if sx == 0 and sz ~= 0 then 1 else 0
 end
 
 -- Coins back for selling a defense that `spent` coins went into.

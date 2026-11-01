@@ -1,6 +1,7 @@
 --!strict
 -- Placing, upgrading and selling defenses on the arena's grids (BuildRules), in the build phase only. Only traps in
--- the player's loadout can be placed (LoadoutService). Placing
+-- the player's loadout, and ones that are `always` there (Barricade), can be placed (LoadoutService); `line` ones also
+-- as a whole line (RequestPlaceLine, BuildRules.line). Placing
 -- and upgrading (UpgradeRules: Tier and Zone change) spend coins (EconomyService); selling refunds part
 -- of all that was spent. Upgrades and sales are for the owner or, once they left, anyone. Blocking defenses
 -- (`blocks`) reroute enemies (RouteService) and are refused where they would seal every route.
@@ -9,9 +10,11 @@
 -- binds their behavior (Components/Trap, Components/Tower; hits go through `strike`, surfaces left behind through
 -- `leave`). A defense's Specs (its owner's Specializations for its form, PerkService) change its stats in
 -- the components (PerkRules.specialize). Every change to a defense's cooldown or power is a defense modifier by source (`modify`,
--- ModifierRules), read through `cooldown`, `off` and `strike`. Defenses have no HP: enemies that attack defenses
--- find them through `bodies` and Daze the one they hit (`daze`, EnemyService.setDefenses), a "Dazed" modifier that
--- switches it off for Config.DEFENSE_DAZE_TIME (DazedUntil for clients). Every Config.AURA_TICK the Jamming auras
+-- ModifierRules), read through `cooldown`, `off` and `strike`. Enemies that attack defenses find them through `bodies`
+-- (EnemyService.setDefenses) and `attacked` handles the hit: one without `hp` is Dazed (`daze`), a "Dazed" modifier
+-- that switches it off for Config.DEFENSE_DAZE_TIME (DazedUntil for clients); one with `hp` (Barricade) takes the
+-- damage and at 0 falls over (Broken): no body, no route block, until `restore` stands it back up when a build phase
+-- starts (Config.DEFENSE_RESTORE). Breakable blocking ones that stand are `walls`, which stop walking enemies. Every Config.AURA_TICK the Jamming auras
 -- over each defense (EnemyService.cooldownAt) set its "Jamming" cooldown modifier (Jam for clients).
 -- In Studio, ServerStorage.DebugDazeDefense (BindableEvent: defense Model) Dazes one and
 -- ServerStorage.DebugModifyDefense (defense, source, cooldown, power, seconds) adds a modifier, for tests.
@@ -28,6 +31,7 @@ local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EconomyService = require(script.Parent.EconomyService)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.EnemyService)
+local FlowField = require(ReplicatedStorage.Shared.FlowField)
 local LoadoutService = require(script.Parent.LoadoutService)
 local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
@@ -56,6 +60,24 @@ local placed: { [Model]: Types.DefenseBody } = {}
 local placedList: { Types.DefenseBody }? = nil
 -- Each standing defense's modifiers by source.
 local modifiers: { [Model]: { [string]: ModifierRules.DefenseModifier } } = {}
+-- Defenses with `hp` that have fallen over, and the standing breakable blocking ones as a list (built on use,
+-- cleared when either changes).
+local broken: { [Model]: true } = {}
+local wallList: { Types.DefenseBody }? = nil
+
+local function statsOf(defense: Model): Types.DefenseStats?
+	return UpgradeRules.stats(
+		defense:GetAttribute(ATTR.Defense) :: string,
+		UpgradeRules.tier(defense:GetAttribute(ATTR.Tier))
+	)
+end
+
+-- Blocks enemy routes with a blocking defense's cells: closed, or breakable when it has HP.
+local function block(defense: Model, stats: Types.DefenseStats)
+	local cells = FlowField.decodeCells(defense:GetAttribute(ATTR.Cells))
+	RouteService.block(defense, cells, if stats.hp then Config.BARRICADE_ROUTE_COST else nil)
+	wallList = nil
+end
 
 local function cellsOf(defense: Model): { string }
 	local stats = Config.DEFENSES[defense:GetAttribute(ATTR.Defense) :: string]
@@ -78,13 +100,17 @@ function DefenseService.place(
 ): Model?
 	local stats = Config.DEFENSES[id]
 	local position = PlayerService.position(player)
-	if not stats or not position or not LoadoutService.hasTrap(player, id) then
+	if not stats or not position or not (stats.always or LoadoutService.hasTrap(player, id)) then
 		return nil
 	end
 	local problem = BuildRules.canPlace(grids, occupied, stats, gridIndex, x, z, EconomyService.get(player), position)
 	local grid = grids[gridIndex]
+	if problem or not grid then
+		return nil
+	end
 	local cframe, size = BuildRules.bodyOf(grid, stats, x, z, rotation)
-	if not problem and stats.blocks and RouteService.seals({ cframe = cframe, size = size }) then
+	local cells = if stats.blocks then RouteService.cellsIn({ cframe = cframe, size = size }) else {}
+	if stats.blocks and RouteService.seals(cells) then
 		problem = "Seals"
 	end
 	if
@@ -107,6 +133,13 @@ function DefenseService.place(
 	defense:SetAttribute(ATTR.Zone, zone.cframe)
 	defense:SetAttribute(ATTR.ZoneSize, zone.size)
 	defense:SetAttribute(ATTR.ZoneRound, zone.round)
+	if stats.hp then
+		defense:SetAttribute(ATTR.Hp, stats.hp)
+		defense:SetAttribute(ATTR.MaxHp, stats.hp)
+	end
+	if stats.blocks then
+		defense:SetAttribute(ATTR.Cells, FlowField.encodeCells(cells))
+	end
 	for _, key in cellsOf(defense) do
 		occupied[key] = defense
 	end
@@ -117,9 +150,36 @@ function DefenseService.place(
 	defense:AddTag(stats.kind)
 	defense.Parent = folder
 	if stats.blocks then
-		RouteService.block(defense, { cframe = cframe, size = size })
+		block(defense, stats)
 	end
 	return defense
+end
+
+-- Places a line of `id` (a `line` defense) from (x1, z1) toward (x2, z2) for `player` (BuildRules.line), skipping
+-- cells where it doesn't fit and stopping once they can't pay. Returns how many were placed.
+function DefenseService.placeLine(
+	player: Player,
+	id: Types.DefenseId,
+	gridIndex: number,
+	x1: number,
+	z1: number,
+	x2: number,
+	z2: number
+): number
+	local stats = Config.DEFENSES[id]
+	if not stats or not stats.line or stats.size ~= 1 then
+		return 0
+	end
+	local cells, rotation = BuildRules.line(x1, z1, x2, z2, Config.LINE_MAX)
+	local count = 0
+	for _, cell in cells do
+		if EconomyService.get(player) < stats.cost then
+			break
+		elseif DefenseService.place(player, id, gridIndex, cell[1], cell[2], rotation) then
+			count += 1
+		end
+	end
+	return count
 end
 
 -- Frees a defense's cells and destroys it.
@@ -130,6 +190,8 @@ local function remove(defense: Model)
 	placed[defense] = nil
 	placedList = nil
 	modifiers[defense] = nil
+	broken[defense] = nil
+	wallList = nil
 	RouteService.unblock(defense)
 	defense:Destroy()
 end
@@ -159,17 +221,78 @@ function DefenseService.off(defense: Model, time: number): boolean
 	return off
 end
 
--- Every standing defense's body. Shared, read only.
+-- Every standing defense's body (not fallen ones). Shared, read only.
 function DefenseService.bodies(): { Types.DefenseBody }
 	if placedList then
 		return placedList
 	end
 	local list = {}
-	for _, body in placed do
-		table.insert(list, body)
+	for defense, body in placed do
+		if not broken[defense] then
+			table.insert(list, body)
+		end
 	end
 	placedList = list
 	return list
+end
+
+-- Every standing breakable blocking defense's body (Barricades). Shared, read only.
+function DefenseService.walls(): { Types.DefenseBody }
+	if wallList then
+		return wallList
+	end
+	local list = {}
+	for defense, body in placed do
+		local stats = statsOf(defense)
+		if stats and stats.blocks and stats.hp and not broken[defense] then
+			table.insert(list, body)
+		end
+	end
+	wallList = list
+	return list
+end
+
+-- An enemy's attack on a standing defense: `damage` off one with HP (falling over at 0), else a Daze.
+function DefenseService.attacked(defense: Model, damage: number)
+	local stats = statsOf(defense)
+	if not placed[defense] or broken[defense] or not stats then
+		return
+	elseif not stats.hp then
+		DefenseService.daze(defense)
+		return
+	end
+	local hp = math.max(0, (defense:GetAttribute(ATTR.Hp) :: number? or stats.hp) - damage)
+	defense:SetAttribute(ATTR.Hp, hp)
+	if hp <= 0 then
+		broken[defense] = true
+		placedList, wallList = nil, nil
+		defense:SetAttribute(ATTR.Broken, true)
+		RouteService.unblock(defense)
+	end
+end
+
+-- A build phase starts: fallen defenses stand back up (unless that would now seal every route) and every one with
+-- HP below Config.DEFENSE_RESTORE of its max is raised to it.
+function DefenseService.restore()
+	for defense in placed do
+		local stats = statsOf(defense)
+		if not stats or not stats.hp then
+			continue
+		end
+		if broken[defense] then
+			if stats.blocks and RouteService.seals(FlowField.decodeCells(defense:GetAttribute(ATTR.Cells))) then
+				continue
+			end
+			broken[defense] = nil
+			placedList, wallList = nil, nil
+			defense:SetAttribute(ATTR.Broken, nil)
+			if stats.blocks then
+				block(defense, stats)
+			end
+		end
+		local floor = math.ceil(stats.hp * Config.DEFENSE_RESTORE)
+		defense:SetAttribute(ATTR.Hp, math.max(defense:GetAttribute(ATTR.Hp) :: number? or 0, floor))
+	end
 end
 
 -- `stats.cooldown` for `defense` right now, times its modifiers' cooldown multipliers (Jamming lengthens it).
@@ -246,6 +369,13 @@ function DefenseService.upgrade(player: Player, defense: Model): boolean
 		groundY
 	)
 	defense:SetAttribute(ATTR.Spent, (defense:GetAttribute(ATTR.Spent) :: number) + nextTier.cost)
+	local before = UpgradeRules.stats(id, tier)
+	if stats.hp and before and before.hp then
+		defense:SetAttribute(ATTR.MaxHp, stats.hp)
+		if not broken[defense] then
+			defense:SetAttribute(ATTR.Hp, (defense:GetAttribute(ATTR.Hp) :: number) + stats.hp - before.hp)
+		end
+	end
 	defense:SetAttribute(ATTR.Zone, zone.cframe)
 	defense:SetAttribute(ATTR.ZoneSize, zone.size)
 	-- Last: Trap, Tower and clients reload stats and zone when it changes.
@@ -272,7 +402,8 @@ function DefenseService.clear()
 	table.clear(occupied)
 	table.clear(placed)
 	table.clear(modifiers)
-	placedList = nil
+	table.clear(broken)
+	placedList, wallList = nil, nil
 	folder:ClearAllChildren()
 	RouteService.clear()
 end
@@ -303,7 +434,7 @@ function DefenseService.start(
 	end
 	state.Parent = ReplicatedStorage
 	folder.Parent = workspace
-	EnemyService.setDefenses(DefenseService.bodies, DefenseService.daze)
+	EnemyService.setDefenses(DefenseService.bodies, DefenseService.walls, DefenseService.attacked)
 	-- A new Specialization reaches every one of the player's defenses of that form (PerkRules.ATTR.Specs).
 	PerkService.onSpecs(function(player, form)
 		local specs = PerkService.specs(player, form)
@@ -343,6 +474,27 @@ function DefenseService.start(
 				x :: number,
 				z :: number,
 				rotation :: number
+			)
+		end
+	end)
+
+	RemoteService.listen("RequestPlaceLine", {
+		Validate.oneOf(BuildRules.IDS),
+		Validate.integer(1, BuildRules.MAX_GRIDS),
+		Validate.integer(0, BuildRules.MAX_CELLS),
+		Validate.integer(0, BuildRules.MAX_CELLS),
+		Validate.integer(0, BuildRules.MAX_CELLS),
+		Validate.integer(0, BuildRules.MAX_CELLS),
+	}, function(player, id, gridIndex, x1, z1, x2, z2)
+		if canBuild(player) then
+			DefenseService.placeLine(
+				player,
+				id :: string,
+				gridIndex :: number,
+				x1 :: number,
+				z1 :: number,
+				x2 :: number,
+				z2 :: number
 			)
 		end
 	end)

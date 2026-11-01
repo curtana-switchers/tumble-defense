@@ -26,8 +26,13 @@ function ShopRules.offerAttr(index: number): string
 	return `ShopOffer{index}`
 end
 
--- Every item, traps first, in menu order.
-local pool: { string } = table.clone(BuildRules.IDS)
+-- Every item, traps first, in menu order (not the ones always in the loadout).
+local pool: { string } = {}
+for _, id in BuildRules.IDS do
+	if not Config.DEFENSES[id].always then
+		table.insert(pool, id)
+	end
+end
 for _, id in WeaponRules.IDS do
 	assert(Config.DEFENSES[id] == nil, `Weapon id {id} is also a defense id`)
 	table.insert(pool, id)

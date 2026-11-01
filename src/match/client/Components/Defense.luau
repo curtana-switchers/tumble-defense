@@ -7,7 +7,8 @@
 -- timed to land with the windup. While Dazed (DazedUntil) it goes dim and stars circle over its outer face; the
 -- hit that Dazes it bursts and thunks. Static sparks crackle off it while a Jamming aura is over it (Jam). Local
 -- to this client. Gold pips on its back edge show its upgrade tier (Tier); an upgrade sparkles and chimes, and a
--- Striker's reach follows its new zone.
+-- Striker's reach follows its new zone. One with HP (Barricade) shows an HP bar over it while hurt, throws
+-- splinters and thunks on each hit, and lies tipped over and faded while Broken.
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -48,6 +49,13 @@ local DAZE_DIM = 0.55
 local PIP_COLOR = Color3.fromRGB(255, 210, 70)
 local PIP_SIZE = 0.3
 local PIP_GAP = 0.55
+local HP_BAR_SIZE = UDim2.fromOffset(60, 8)
+local HP_COLOR = Color3.fromRGB(110, 220, 90)
+local HP_LOW_COLOR = Color3.fromRGB(240, 90, 60)
+local BROKEN_TRANSPARENCY = 0.55
+-- How far a broken one tips over (radians) and how long that takes.
+local BROKEN_TILT = 1.35
+local BROKEN_TIME = 0.35
 
 local function makePart(name: string, size: Vector3, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -127,7 +135,7 @@ return function(instance: Instance): Types.Cleanup
 	-- Striker: a plate resting on the body's outer face.
 	local striker: Part? = nil
 	local rest, strike = CFrame.identity, CFrame.identity
-	if stats.shot == "Striker" then
+	if stats.shot == "Striker" and stats.kind ~= "Block" then
 		local size = bodyPart.Size
 		local plate = makePart(
 			"Striker",
@@ -334,6 +342,70 @@ return function(instance: Instance): Types.Cleanup
 	end
 	showTier()
 
+	-- HP: a bar over it while hurt, a burst on each hit, and tipped over while Broken.
+	local hpBar: BillboardGui? = nil
+	if stats.hp and instance:IsA("Model") then
+		local model = instance
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "HpBar"
+		gui.Size = HP_BAR_SIZE
+		gui.StudsOffsetWorldSpace = Vector3.new(0, bodyPart.Size.Y / 2 + 1.2, 0)
+		gui.AlwaysOnTop = true
+		gui.MaxDistance = 80
+		gui.Adornee = bodyPart
+		local back = Instance.new("Frame")
+		back.Size = UDim2.fromScale(1, 1)
+		back.BackgroundColor3 = Color3.new(0, 0, 0)
+		back.BackgroundTransparency = 0.4
+		back.BorderSizePixel = 0
+		back.Parent = gui
+		local fill = Instance.new("Frame")
+		fill.BorderSizePixel = 0
+		fill.Parent = back
+		gui.Parent = instance
+		hpBar = gui
+		local standing = model:GetPivot()
+		local shownHp = instance:GetAttribute(ATTR.Hp) :: number? or 0
+		local wasBroken = false
+		local function showHp()
+			local hp = instance:GetAttribute(ATTR.Hp) :: number? or 0
+			local maxHp = math.max(instance:GetAttribute(ATTR.MaxHp) :: number? or 1, 1)
+			local isBroken = instance:GetAttribute(ATTR.Broken) == true
+			gui.Enabled = hp < maxHp and not isBroken
+			fill.Size = UDim2.fromScale(math.clamp(hp / maxHp, 0, 1), 1)
+			fill.BackgroundColor3 = HP_LOW_COLOR:Lerp(HP_COLOR, hp / maxHp)
+			if hp < shownHp then
+				Effects.burst(bodyPart.Position, stats.color, 6, 12, 0.4)
+				Sounds.play("BonkerThunk", bodyPart.Position)
+			end
+			shownHp = hp
+			if isBroken ~= wasBroken then
+				wasBroken = isBroken
+				local from = model:GetPivot()
+				local to = if isBroken
+					then standing * CFrame.new(0, -bodyPart.Size.Y / 2 + 0.4, 0) * CFrame.Angles(BROKEN_TILT, 0, 0)
+					else standing
+				animate(BROKEN_TIME, function(alpha)
+					if model.Parent then
+						model:PivotTo(from:Lerp(to, alpha))
+					end
+				end, function() end)
+				for _, part in model:GetDescendants() do
+					if part:IsA("BasePart") and part ~= bodyPart and part.Name ~= "Pip" then
+						part.Transparency = if isBroken then BROKEN_TRANSPARENCY else 0
+					end
+				end
+				if isBroken then
+					Effects.burst(bodyPart.Position, stats.color, 20, 18, 0.7)
+				end
+			end
+		end
+		showHp()
+		table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Hp):Connect(showHp))
+		table.insert(connections, instance:GetAttributeChangedSignal(ATTR.MaxHp):Connect(showHp))
+		table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Broken):Connect(showHp))
+	end
+
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.FiredAt):Connect(fire))
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Tier):Connect(showTier))
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.DazedUntil):Connect(showDaze))
@@ -349,5 +421,8 @@ return function(instance: Instance): Types.Cleanup
 		endDaze()
 		jamAttachment:Destroy()
 		pips:Destroy()
+		if hpBar then
+			hpBar:Destroy()
+		end
 	end
 end

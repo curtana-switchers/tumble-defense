@@ -122,6 +122,44 @@ function EnemyRules.sample(path: Types.EnemyPath, distance: number): (Vector3, V
 	return a:Lerp(b, alpha), direction
 end
 
+-- Studs between samples when looking ahead for walls (`blockedBy`).
+local BLOCK_STEP = 0.5
+
+-- The first of `walls` an enemy of body `radius` at `distance` on `path` walks into within `ahead` studs: a point
+-- of the path ahead brings its body over the wall's footprint. Nil when none does.
+function EnemyRules.blockedBy(
+	path: Types.EnemyPath,
+	distance: number,
+	radius: number,
+	ahead: number,
+	walls: { Types.DefenseBody }
+): Types.DefenseBody?
+	local here = EnemyRules.sample(path, distance)
+	local near = {}
+	for _, wall in walls do
+		local offset = wall.cframe.Position - here
+		local half = wall.size / 2
+		if Vector3.new(offset.X, 0, offset.Z).Magnitude <= ahead + radius + math.max(half.X, half.Z) * 1.5 then
+			table.insert(near, wall)
+		end
+	end
+	if #near == 0 then
+		return nil
+	end
+	local steps = math.max(math.ceil(ahead / BLOCK_STEP), 1)
+	for k = 1, steps do
+		local point = EnemyRules.sample(path, math.min(distance + ahead * k / steps, path.length))
+		for _, wall in near do
+			local inWall = wall.cframe:PointToObjectSpace(point)
+			local half = wall.size / 2
+			if math.abs(inWall.X) < half.X + radius and math.abs(inWall.Z) < half.Z + radius then
+				return wall
+			end
+		end
+	end
+	return nil
+end
+
 -- Rebuilds the field from the Enemies folder's attributes (`folder:GetAttributes()`).
 function EnemyRules.readField(attributes: { [string]: unknown }): Types.EnemyField
 	local routes = {}

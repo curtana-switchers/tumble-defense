@@ -102,8 +102,8 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 
 ## Defenses
 - **Trap:** fires when an enemy enters its trigger zone, then waits out a cooldown ✓. **Tower:** has a range, picks a target and attacks it ✓.
-- **Placement** ✓: snaps to a grid on floors (F), walls (W) and ceilings (C); each form fits listed surfaces. Facing (R) sets force direction (Spring Pad, Wall Puncher, Flame Spout…). Zones and lane tints show while placing.
-- **Pathing** ✓: enemies pathfind over the floor grid from their spawn to the Core (flow field, keeping to the middle of corridors); each spawn has 2 alternate routes taken in turn, so lanes stay in use. Barricades reroute them; placement never seals every path. Physics hits knock enemies off their route, and they walk back afterward ✓.
+- **Placement** ✓: snaps to a grid on floors (F), walls (W) and ceilings (C); each form fits listed surfaces. Facing (R) sets force direction (Spring Pad, Wall Puncher, Flame Spout…). Barricades drag into lines; a blocking placement previews the new routes ✓. Zones and lane tints show while placing.
+- **Pathing** ✓: enemies pathfind over the floor grid from their spawn to the Core (flow field, keeping to the middle of corridors); each spawn has 2 alternate routes taken in turn, so lanes stay in use. Barricades reroute them ✓; placement never seals every path ✓. Physics hits knock enemies off their route, and they walk back afterward ✓.
 - **No durability:** defenses are never destroyed ✓. Large enemies and Jamming carriers **Daze** them (off for a few seconds, visible effect) ✓. Only things meant to be attacked have HP: the Barricade, the Decoy Dummy, summons and checkpoints.
 - **Identity rule:** each family keeps its identity (Kinetic always moves enemies, Ricochet always bounces, Mechanical always feels like a contraption). Specializations extend it, never erase it.
 - **Defense modifiers:** every change to a defense's cooldown or power (Jamming, Dazed, Wind-Up Key, Overclock, threads) goes through one modifier layer ✓.
@@ -111,7 +111,7 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 
 | Family | Form | Mount | Kind | Effect |
 |:-|:-|:-|:-|:-|
-| Barricade | Barricade | F | block | Blocks and reroutes enemies; has HP; enemies attack it when blocked |
+| Barricade | Barricade ✓ | F | block | Blocks and reroutes enemies; has HP; a detour that costs more than breaking through goes through it, and enemies smash it; a broken one stands back up at half HP next build phase (so do other HP defenses) |
 | Kinetic | Spring Pad ✓ | F | trap | Launches up and along its arrow; light enemies fly far, heavy ones only lifted |
 | | Wall Puncher ✓ | W | trap | Boxing glove pushes enemies sideways along its facing |
 | | Bonker ✓ | C | trap | Mallet slam: area damage + Staggered |

@@ -8,11 +8,16 @@
 -- of those before it where it can (Config.ROUTE_ALT_COST), so a map's lanes stay in use. Each route is
 -- smoothed into a few straight lines and carries its free half-width at every point (EnemyRules.lanePath
 -- narrows lanes there). A route that can't reach a goal means the placement sealed it (`seals`).
--- Testable through MCP.
+-- Breakable cells (Barricades) count as solid for clearance and smoothing, but a route may still go through
+-- one at its extra cost when every way around costs more; the route lists those cells (`breaks`).
+-- RouteService publishes the walk grid as attributes of ReplicatedStorage[FOLDER] (`encode`/`decode`) so
+-- clients can preview routes. Testable through MCP.
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
 
 local FlowField = {}
+
+FlowField.FOLDER = "Walk"
 
 -- Cells are numbered column + (row - 1) * columns; column 1 / row 1 is the cell at `min` (lowest X / Z).
 export type Grid = {
@@ -202,13 +207,14 @@ local function weight(clearance: number): number
 end
 
 -- True when the step from (column, row) by `step` is allowed: the target is walkable and a diagonal doesn't
--- squeeze past a corner.
+-- squeeze past a corner (of anything closed or `breakable`).
 local function canStep(
 	grid: Grid,
 	walkable: (number) -> boolean,
 	column: number,
 	row: number,
-	step: { number }
+	step: { number },
+	breakable: { [number]: number }?
 ): number?
 	local n = index(grid, column + step[1], row + step[2])
 	if not n or not walkable(n) then
@@ -216,27 +222,44 @@ local function canStep(
 	end
 	if step[1] ~= 0 and step[2] ~= 0 then
 		local a, b = index(grid, column + step[1], row), index(grid, column, row + step[2])
-		if not a or not b or not walkable(a) or not walkable(b) then
+		if not a or not b or not walkable(a) or not walkable(b) or (breakable and (breakable[a] or breakable[b])) then
 			return nil
 		end
 	end
 	return n
 end
 
+-- `closed` and every `breakable` cell together (what clearance counts as solid), or nil when both are empty.
+local function solids(closed: { [number]: true }?, breakable: { [number]: number }?): { [number]: true }?
+	if not breakable or not next(breakable) then
+		return if closed and next(closed) then closed else nil
+	end
+	local all = if closed then table.clone(closed) else {}
+	for i in breakable do
+		all[i] = true
+	end
+	return all
+end
+
 -- The flow field: every reachable cell's cost to the nearest of `goals`, avoiding `closed` cells, with
--- `extra` cost added per cell (alternate routes). Unreachable cells are missing.
+-- `extra` cost added per cell (alternate routes) and each `breakable` cell's cost on top. Unreachable cells are
+-- missing.
 function FlowField.distances(
 	grid: Grid,
 	goals: { number },
 	closed: { [number]: true }?,
-	extra: { [number]: number }?
+	extra: { [number]: number }?,
+	breakable: { [number]: number }?
 ): { [number]: number }
-	local clearance = if closed and next(closed) then clearances(grid, closed) else grid.clearance
+	local solid = solids(closed, breakable)
+	local clearance = if solid then clearances(grid, solid) else grid.clearance
 	local function walkable(i: number): boolean
 		return grid.open[i] == true and not (closed and closed[i])
 	end
 	local function cost(i: number): number
-		return weight(clearance[i] or 1) + (if extra then extra[i] or 0 else 0)
+		return weight(clearance[i] or 1)
+			+ (if extra then extra[i] or 0 else 0)
+			+ (if breakable then breakable[i] or 0 else 0)
 	end
 	local distance: { [number]: number } = {}
 	-- Binary min-heap of { cost, cell }.
@@ -290,7 +313,7 @@ function FlowField.distances(
 		end
 		local column, row = coords(grid, i)
 		for _, step in NEIGHBORS do
-			local n = canStep(grid, walkable, column, row, step)
+			local n = canStep(grid, walkable, column, row, step, breakable)
 			if n then
 				local length = if step[1] ~= 0 and step[2] ~= 0 then SQRT2 else 1
 				local alt = d + length * (cost(i) + cost(n)) / 2
@@ -305,7 +328,12 @@ function FlowField.distances(
 end
 
 -- The cells from `start` down the field to a goal (cost 0), or nil when `start` can't reach one.
-local function descend(grid: Grid, distance: { [number]: number }, start: number): { number }?
+local function descend(
+	grid: Grid,
+	distance: { [number]: number },
+	start: number,
+	breakable: { [number]: number }?
+): { number }?
 	if not distance[start] then
 		return nil
 	end
@@ -318,7 +346,7 @@ local function descend(grid: Grid, distance: { [number]: number }, start: number
 		local column, row = coords(grid, current)
 		local best, bestDistance = nil, distance[current]
 		for _, step in NEIGHBORS do
-			local n = canStep(grid, walkable, column, row, step)
+			local n = canStep(grid, walkable, column, row, step, breakable)
 			if n and distance[n] < bestDistance then
 				best, bestDistance = n, distance[n]
 			end
@@ -339,19 +367,26 @@ end
 
 -- `cells` smoothed into straight lines from `from`: each line runs as far as it can without leaving open cells
 -- or coming closer to anything solid than the cells it skips. Extra points go where the free width changes,
--- so lanes narrow into gaps. Returns the points and their half-widths.
+-- so lanes narrow into gaps. `solid` cells count as closed, except the ones `cells` goes through (broken through,
+-- at the narrowest width). Returns the points and their half-widths.
 local function smooth(
 	grid: Grid,
 	clearance: { [number]: number },
-	closed: { [number]: true }?,
+	solid: { [number]: true }?,
 	from: Vector3,
 	cells: { number }
 ): ({ Vector3 }, { number })
 	local step = grid.cell / 4
+	local onRoute: { [number]: true } = {}
+	for _, i in cells do
+		onRoute[i] = true
+	end
 	local function clearAt(point: Vector3): number
 		local i = FlowField.cellAt(grid, point)
-		if not i or not grid.open[i] or (closed and closed[i]) then
+		if not i or not grid.open[i] then
 			return 0
+		elseif solid and solid[i] then
+			return if onRoute[i] then 1 else 0
 		end
 		return clearance[i] or 1
 	end
@@ -413,18 +448,27 @@ local function smooth(
 	return result, widths
 end
 
--- A route as ground points with their free half-widths, and the index of the spawn it starts at.
-export type Route = { points: { Vector3 }, widths: { number }, spawn: number }
+-- A route as ground points with their free half-widths, the index of the spawn it starts at and the breakable
+-- cells it goes through.
+export type Route = { points: { Vector3 }, widths: { number }, spawn: number, breaks: { number } }
 
 -- Every spawn's routes to the goals, `Config.ROUTES_PER_SPAWN` each (fewer when an alternate would repeat one),
--- spawns in order; nil when some spawn can't reach a goal. `closed` = extra closed cells (blocking defenses).
-function FlowField.routes(grid: Grid, spawns: { Vector3 }, goals: { number }, closed: { [number]: true }?): { Route }?
-	local clearance = if closed and next(closed) then clearances(grid, closed) else grid.clearance
-	local base = FlowField.distances(grid, goals, closed, nil)
+-- spawns in order; nil when some spawn can't reach a goal. `closed` = extra closed cells (unbreakable blocking
+-- defenses), `breakable` = cells that cost that much more to go through (Barricades).
+function FlowField.routes(
+	grid: Grid,
+	spawns: { Vector3 },
+	goals: { number },
+	closed: { [number]: true }?,
+	breakable: { [number]: number }?
+): { Route }?
+	local solid = solids(closed, breakable)
+	local clearance = if solid then clearances(grid, solid) else grid.clearance
+	local base = FlowField.distances(grid, goals, closed, nil, breakable)
 	local result = {}
 	for s, spawn in spawns do
 		local start = FlowField.cellAt(grid, spawn)
-		local cells = start and descend(grid, base, start)
+		local cells = start and descend(grid, base, start, breakable)
 		if not cells then
 			return nil
 		end
@@ -432,14 +476,20 @@ function FlowField.routes(grid: Grid, spawns: { Vector3 }, goals: { number }, cl
 		local extra: { [number]: number } = {}
 		for r = 1, Config.ROUTES_PER_SPAWN do
 			if r > 1 then
-				local distance = FlowField.distances(grid, goals, closed, extra)
-				cells = descend(grid, distance, start :: number) :: { number }
+				local distance = FlowField.distances(grid, goals, closed, extra, breakable)
+				cells = descend(grid, distance, start :: number, breakable) :: { number }
 			end
 			local key = table.concat(cells, ",")
 			if not seen[key] then
 				seen[key] = true
-				local points, widths = smooth(grid, clearance, closed, spawn, cells)
-				table.insert(result, { points = points, widths = widths, spawn = s })
+				local points, widths = smooth(grid, clearance, solid, spawn, cells)
+				local breaks = {}
+				for _, i in cells do
+					if breakable and breakable[i] then
+						table.insert(breaks, i)
+					end
+				end
+				table.insert(result, { points = points, widths = widths, spawn = s, breaks = breaks })
 			end
 			-- The next route avoids these cells and their neighbours.
 			for _, i in cells do
@@ -477,6 +527,72 @@ function FlowField.seals(
 		end
 	end
 	return false
+end
+
+-- Cell indices as an attribute string ("12,13,14"), and back (bad entries skipped).
+function FlowField.encodeCells(cells: { number }): string
+	return table.concat(cells, ",")
+end
+
+function FlowField.decodeCells(value: unknown): { number }
+	local cells = {}
+	if typeof(value) == "string" then
+		for _, part in string.split(value, ",") do
+			local i = tonumber(part)
+			if i then
+				table.insert(cells, i)
+			end
+		end
+	end
+	return cells
+end
+
+-- The walk grid, its spawns and goals as attributes (Open: one "1" or "0" per cell).
+function FlowField.encode(grid: Grid, spawns: { Vector3 }, goals: { number }): { [string]: any }
+	local open = table.create(grid.columns * grid.rows, "0")
+	for i in grid.open do
+		open[i] = "1"
+	end
+	local attributes: { [string]: any } = {
+		Min = grid.min,
+		Cell = grid.cell,
+		Columns = grid.columns,
+		Rows = grid.rows,
+		Open = table.concat(open),
+		Goals = FlowField.encodeCells(goals),
+	}
+	for s, spawn in spawns do
+		attributes[`Spawn{s}`] = spawn
+	end
+	return attributes
+end
+
+-- `encode`'s attributes back as the grid, spawns and goals; a nil grid until they are all there.
+function FlowField.decode(attributes: { [string]: unknown }): (Grid?, { Vector3 }, { number })
+	local min, cell, columns, rows, open =
+		attributes.Min, attributes.Cell, attributes.Columns, attributes.Rows, attributes.Open
+	if
+		typeof(min) ~= "Vector3"
+		or typeof(cell) ~= "number"
+		or typeof(columns) ~= "number"
+		or typeof(rows) ~= "number"
+		or typeof(open) ~= "string"
+		or #open ~= columns * rows
+	then
+		return nil, {}, {}
+	end
+	local grid: Grid = { min = min, cell = cell, columns = columns, rows = rows, open = {}, clearance = {} }
+	for i = 1, #open do
+		if string.sub(open, i, i) == "1" then
+			grid.open[i] = true
+		end
+	end
+	grid.clearance = clearances(grid, nil)
+	local spawns = {}
+	while typeof(attributes[`Spawn{#spawns + 1}`]) == "Vector3" do
+		table.insert(spawns, attributes[`Spawn{#spawns + 1}`] :: Vector3)
+	end
+	return grid, spawns, FlowField.decodeCells(attributes.Goals)
 end
 
 return FlowField

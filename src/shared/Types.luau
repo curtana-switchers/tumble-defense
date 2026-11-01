@@ -205,8 +205,9 @@ export type Box = { cframe: CFrame, size: Vector3 }
 -- A key of Config.DEFENSES ("SpringPad"). Plain string, like WeaponId.
 export type DefenseId = string
 
--- See DESIGN.md, Defenses. A trap fires on enemies in its trigger zone; a tower picks a target in range.
-export type DefenseKind = "Trap" | "Tower"
+-- See DESIGN.md, Defenses. A trap fires on enemies in its trigger zone; a tower picks a target in range; a
+-- block only stands in the way (Barricade).
+export type DefenseKind = "Trap" | "Tower" | "Block"
 
 -- Which enemy in range a tower attacks: the one furthest along the path, the one with the most HP, or the
 -- nearest.
@@ -284,8 +285,15 @@ export type DefenseStats = {
 	leaves: SurfaceKind?,
 	leavesRadius: number?,
 	-- Floor defenses only: enemies can't walk through it and route around it (FlowField); it may not seal
-	-- every route.
+	-- every route. One with `hp` can be broken: routes may go through it at Config.BARRICADE_ROUTE_COST per
+	-- cell, and enemies that walk into it stop and attack it until it falls (DefenseService).
 	blocks: boolean?,
+	-- Max HP; nil = it can't be damaged (attacks Daze it instead).
+	hp: number?,
+	-- In every loadout without a slot (Barricade): never a starter pick or a shop offer.
+	always: boolean?,
+	-- May be placed as a line of copies in one go (dragging, RequestPlaceLine).
+	line: boolean?,
 	-- Exactly UpgradeRules.MAX_TIER, in order.
 	upgrades: { DefenseTier },
 }
@@ -301,6 +309,7 @@ export type DefenseTier = {
 	splash: number?,
 	chain: number?,
 	leavesRadius: number?,
+	hp: number?,
 }
 
 -- A placed defense's body (BuildRules.bodyOf), for enemies that attack defenses.
