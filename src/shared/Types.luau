@@ -79,12 +79,24 @@ export type ArmorStats = { mount: string, hpShare: number, order: number, color:
 export type ArmorState = { { id: ArmorId, hp: number } }
 
 -- See DESIGN.md, Elements.
-export type Element = "Physical" | "Heavy" | "Water" | "Fire" | "Ice" | "Shock" | "Earth" | "Goo" | "Oil"
+export type Element = "Physical" | "Heavy" | "Water" | "Fire" | "Ice" | "Shock" | "Goo" | "Rust" | "Magic"
 
 -- A key of Config.STATUSES ("Wet", "Chilled"). Plain string, like WeaponId.
 export type StatusId = string
--- Frozen = holds still, Jitter = shakes, Slowed = small stiff moves, Wobble = dizzy sway, Recover = faint sway.
-export type StatusPose = "Frozen" | "Jitter" | "Slowed" | "Wobble" | "Recover"
+-- Frozen = holds still, Jitter = shakes, Slowed = small stiff moves, Wobble = dizzy sway, Struggle = tugs at
+-- its feet.
+export type StatusPose = "Frozen" | "Jitter" | "Slowed" | "Wobble" | "Struggle"
+
+-- Crowd control that builds short-term resistance to itself (StatusRules.resist). See DESIGN.md, Crowd-control
+-- diminishing returns. Knockback = sideways part of a knock, Launch = upward part.
+export type CcKind = "Frozen" | "Shocked" | "Rooted" | "Staggered" | "Knockback" | "Launch"
+
+-- Each time it lands, an effect gains `step` resistance (0-1), which wears off at `decay` per second. It lands
+-- at (1 - resistance) strength: shorter for statuses, weaker for knocks; not at all at full resistance.
+export type CcStats = { step: number, decay: number }
+
+-- One enemy's resistance to each crowd-control effect: its level when it last landed, and when.
+export type CcState = { [CcKind]: { level: number, at: number } }
 
 -- What a status does while an enemy has it. See DESIGN.md, Statuses, and StatusRules.
 -- `order` = which look wins on the enemy (lowest first). Applying it again adds a stack, up to `stacks`, and
@@ -100,13 +112,25 @@ export type StatusStats = {
 	speed: number?,
 	-- Can't move or attack.
 	stun: boolean?,
-	-- Not drawn on the enemy.
-	hidden: boolean?,
-	-- Fire damage per second.
-	burn: number?,
-	-- Damage taken multiplier, except from `damageTakenExcept`.
+	-- Can't move, can still attack.
+	root: boolean?,
+	-- Restarts the enemy's attack when it lands (Staggered).
+	interrupts: boolean?,
+	-- Switches the enemy's aura off (Hushed).
+	hushes: boolean?,
+	-- Crowd control: lands shorter as the enemy builds resistance (Config.CC).
+	cc: CcKind?,
+	-- Damage per second of `dotElement`.
+	dot: number?,
+	dotElement: Element?,
+	-- Damage taken multiplier when full (partial stacks scale it), only from `damageTakenFrom` when set.
+	-- All statuses together raise damage taken by at most Config.DAMAGE_TAKEN_MAX.
 	damageTaken: number?,
-	damageTakenExcept: Element?,
+	damageTakenFrom: { Element }?,
+	-- Multiplier on the damage its armor pieces take (Rusted).
+	armorDamage: number?,
+	-- Multiplier on the damage its attacks deal (Weakened).
+	damageDealt: number?,
 	knockback: number?,
 	becomes: StatusId?,
 	-- Statuses it ends when applied.
@@ -133,11 +157,10 @@ export type StatusCombo = {
 	knocksArmor: boolean?,
 }
 
--- One enemy's statuses: stacks held, the stacks that fill it, and the server time it ends. Stuns also keep
--- `since`, when the unbroken run of stuns they belong to began (Config.STUN_CHAIN_MAX).
-export type StatusState = { [StatusId]: { stacks: number, cap: number, expires: number, since: number? } }
+-- One enemy's statuses: stacks held, the stacks that fill it, and the server time it ends.
+export type StatusState = { [StatusId]: { stacks: number, cap: number, expires: number } }
 
--- A key of Config.SURFACES ("Puddle", "OilSlick"). Plain string, like StatusId.
+-- A key of Config.SURFACES ("Puddle", "IcePatch"). Plain string, like StatusId.
 export type SurfaceKind = string
 
 -- A floor-cell surface. See DESIGN.md, Surfaces, and SurfaceRules. Enemies standing on it get a stack of
@@ -198,15 +221,27 @@ export type BuffKind = "Speed" | "Damage" | "Resistance"
 export type PushMode = "Facing" | "Outward" | "Radial" | "None"
 
 -- How a defense looks when it fires (the client's Defense component): a plate pushed out of its face across
--- the zone, a blob dropped to the floor, a straight beam, droplets lobbed at the target, or a zigzag bolt
+-- the zone, a blob dropped to the floor, a straight beam, droplets raining across the zone, or a zigzag bolt
 -- that jumps along its chain.
-export type ShotStyle = "Striker" | "Drop" | "Beam" | "Lob" | "Bolt"
+export type ShotStyle = "Striker" | "Drop" | "Beam" | "Shower" | "Bolt"
+
+-- See DESIGN.md, Defenses: each family keeps its identity.
+export type DefenseFamily =
+	"Barricade"
+	| "Kinetic"
+	| "Sentry"
+	| "Ricochet"
+	| "Elemental"
+	| "Rune"
+	| "Mechanical"
+	| "Support"
+	| "Summoning"
 
 -- Where a defense's effect lands. A box (`size` along `cframe`'s axes, centered on it), or with `round` a
 -- cylinder standing along `cframe`'s Y axis, `size.X` across and `size.Y` tall. See DefenseRules.zone.
 export type Zone = { cframe: CFrame, size: Vector3, round: boolean }
 
--- `order` sorts the build menu. A defense mounts on one kind of `surface` and covers `size` x `size` cells;
+-- `order` sorts the build menu. A defense mounts on any of its `surfaces` and covers `size` x `size` cells;
 -- `height` = how far it stands off the surface and `reach` = how far its effect reaches sideways (ignoring
 -- height) from the footprint's middle, in studs. Placing it costs `cost` coins.
 -- A trap fires once an enemy touches its zone; a tower once one is in range, at the `target` it picks. Either
@@ -223,7 +258,8 @@ export type DefenseStats = {
 	starter: boolean,
 	-- Coins to buy it in the shop (ShopRules).
 	price: number,
-	surface: GridSurface,
+	family: DefenseFamily,
+	surfaces: { GridSurface },
 	kind: DefenseKind,
 	element: Element,
 	cost: number,

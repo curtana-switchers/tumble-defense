@@ -2,13 +2,20 @@
 -- How an Enchanted enemy shows off its aura, mostly with particles, all in the aura's color: twinkling stars
 -- around the body, the aura's own signature (Gust: wisps streaming upward; Static: crackling sparks), motes
 -- rising from the edge of the ground ring that marks how far the aura reaches, and a pulsing glow. It bursts in
--- its color when the enemy pops. Local to this client; the Enemy component builds and moves it.
+-- its color when the enemy pops, and all of it switches off while the enemy is Hushed. Local to this client; the Enemy component builds and moves it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Effects = require(script.Parent.Effects)
 local Types = require(ReplicatedStorage.Shared.Types)
 
-export type Look = { aura: Types.AuraStats, ring: Part, field: Part, light: PointLight }
+export type Look = {
+	aura: Types.AuraStats,
+	ring: Part,
+	field: Part,
+	light: PointLight,
+	attachment: Attachment,
+	hushed: boolean,
+}
 
 local AuraLook = {}
 
@@ -129,7 +136,7 @@ function AuraLook.build(body: Part, radius: number, aura: Types.AuraStats, paren
 		NumberSequenceKeypoint.new(1, 0),
 	})
 
-	return { aura = aura, ring = ring, field = field, light = light }
+	return { aura = aura, ring = ring, field = field, light = light, attachment = attachment, hushed = false }
 end
 
 -- Keeps the ring and edge motes on the floor at `ground` (under the enemy, even while it flies) and pulses the glow.
@@ -138,6 +145,23 @@ function AuraLook.step(look: Look, ground: Vector3, time: number)
 	look.ring.CFrame = base * CFrame.Angles(0, 0, math.pi / 2)
 	look.field.CFrame = base
 	look.light.Brightness = GLOW + math.sin(time * GLOW_RATE) * GLOW_PULSE
+end
+
+-- Switches the whole look off while `hushed` (Hushed), back on after.
+function AuraLook.hush(look: Look, hushed: boolean)
+	if look.hushed == hushed then
+		return
+	end
+	look.hushed = hushed
+	look.light.Enabled = not hushed
+	look.ring.Transparency = if hushed then 1 else RING_TRANSPARENCY
+	for _, holder: Instance in { look.attachment, look.field } :: { Instance } do
+		for _, particles in holder:GetChildren() do
+			if particles:IsA("ParticleEmitter") then
+				particles.Enabled = not hushed
+			end
+		end
+	end
 end
 
 -- The enemy popped: a burst in the aura's color, and the ring goes.

@@ -106,15 +106,16 @@ Config.ENEMIES = {
 } :: { [Types.EnemyKind]: Types.EnemyStats }
 
 -- Armored (ArmorRules): pieces an enemy can wear. Damage goes to the pieces first, outermost (lowest `order`)
--- first, and carries over into the next piece and then HP. Heavy hits do ARMOR_HEAVY times damage to armor.
--- While any piece is left the enemy only takes ARMOR_STATUSES (Shock and Ice get through the metal).
+-- first, and carries over into the next piece and then HP. Heavy hits do ARMOR_HEAVY times damage to armor
+-- (Rusted doubles it again). While any piece is left the enemy only takes ARMOR_STATUSES (Shock and Ice get
+-- through the metal, and rust eats it).
 Config.ARMOR = {
 	Shield = { mount = "Front", hpShare = 0.4, order = 1, color = Color3.fromRGB(150, 110, 70) },
 	Helmet = { mount = "Head", hpShare = 0.3, order = 2, color = Color3.fromRGB(175, 180, 190) },
 	Chestplate = { mount = "Chest", hpShare = 0.5, order = 3, color = Color3.fromRGB(150, 155, 165) },
 } :: { [Types.ArmorId]: Types.ArmorStats }
 Config.ARMOR_HEAVY = 2
-Config.ARMOR_STATUSES = { "Shocked", "Electrocuted", "Chilled", "Frozen", "Steady" } :: { Types.StatusId }
+Config.ARMOR_STATUSES = { "Shocked", "Electrocuted", "Chilled", "Frozen", "Rusted" } :: { Types.StatusId }
 -- Coins a kill pays on top of the enemy's reward, per piece it spawned with.
 Config.ARMOR_REWARD = 0.25
 
@@ -152,7 +153,8 @@ Config.DEFENSES = {
 		order = 1,
 		starter = true,
 		price = 120,
-		surface = "Floor",
+		family = "Kinetic",
+		surfaces = { "Floor" },
 		kind = "Trap",
 		element = "Heavy",
 		cost = 100,
@@ -174,35 +176,35 @@ Config.DEFENSES = {
 			{ cost = 200, damage = 25, cooldown = 2, reach = 5 },
 		},
 	},
+	-- Rains on the area under it.
 	Sprinkler = {
 		displayName = "Sprinkler",
 		order = 2,
 		starter = true,
 		price = 150,
-		surface = "Floor",
-		kind = "Tower",
+		family = "Elemental",
+		surfaces = { "Ceiling" },
+		kind = "Trap",
 		element = "Water",
 		cost = 150,
 		size = 1,
-		height = 3,
-		reach = 16,
+		height = 1.5,
+		reach = 5,
 		color = Color3.fromRGB(80, 170, 255),
-		cooldown = 1.2,
+		cooldown = 2.5,
 		windup = 0.35,
 		damage = 4,
 		knockback = 0,
 		lift = 0,
 		push = "None",
-		target = "First",
 		sound = "SprinklerSplash",
-		shot = "Lob",
-		splash = 3,
+		shot = "Shower",
 		leaves = "Puddle",
-		leavesRadius = 0,
+		leavesRadius = 4,
 		upgrades = {
 			{ cost = 100, damage = 6 },
-			{ cost = 150, splash = 4.5, cooldown = 1 },
-			{ cost = 225, damage = 9, reach = 20, leavesRadius = 4 },
+			{ cost = 150, reach = 6, leavesRadius = 5, cooldown = 2.1 },
+			{ cost = 225, damage = 9, leavesRadius = 6, cooldown = 1.8 },
 		},
 	},
 	WallPuncher = {
@@ -210,7 +212,8 @@ Config.DEFENSES = {
 		order = 3,
 		starter = true,
 		price = 130,
-		surface = "Wall",
+		family = "Kinetic",
+		surfaces = { "Wall" },
 		kind = "Trap",
 		element = "Heavy",
 		cost = 125,
@@ -237,7 +240,8 @@ Config.DEFENSES = {
 		order = 4,
 		starter = false,
 		price = 250,
-		surface = "Wall",
+		family = "Sentry",
+		surfaces = { "Floor", "Wall" },
 		kind = "Tower",
 		element = "Shock",
 		cost = 200,
@@ -267,7 +271,8 @@ Config.DEFENSES = {
 		order = 5,
 		starter = true,
 		price = 160,
-		surface = "Ceiling",
+		family = "Kinetic",
+		surfaces = { "Ceiling" },
 		kind = "Trap",
 		element = "Heavy",
 		cost = 175,
@@ -281,7 +286,7 @@ Config.DEFENSES = {
 		knockback = 12,
 		lift = 8,
 		push = "Radial",
-		status = "Dazed",
+		status = "Staggered",
 		sound = "BonkerThunk",
 		shot = "Striker",
 		upgrades = {
@@ -295,7 +300,8 @@ Config.DEFENSES = {
 		order = 6,
 		starter = false,
 		price = 250,
-		surface = "Ceiling",
+		family = "Elemental",
+		surfaces = { "Ceiling" },
 		kind = "Trap",
 		element = "Fire",
 		cost = 175,
@@ -531,12 +537,12 @@ Config.ELEMENT_COLORS = {
 	Fire = Color3.fromRGB(255, 90, 40),
 	Ice = Color3.fromRGB(170, 235, 255),
 	Shock = Color3.fromRGB(255, 240, 80),
-	Earth = Color3.fromRGB(170, 130, 80),
 	Goo = Color3.fromRGB(130, 230, 90),
-	Oil = Color3.fromRGB(110, 90, 140),
+	Rust = Color3.fromRGB(200, 110, 50),
+	Magic = Color3.fromRGB(220, 120, 255),
 } :: { [Types.Element]: Color3 }
 
--- Statuses (StatusRules). Durations in seconds, burns in damage per second.
+-- Statuses (StatusRules). Durations in seconds, damage over time in damage per second.
 Config.STATUSES = {
 	Frozen = {
 		displayName = "Frozen",
@@ -545,62 +551,64 @@ Config.STATUSES = {
 		duration = 3,
 		stacks = 1,
 		stun = true,
-		removes = { "Chilled", "Burning", "Blazing" },
+		cc = "Frozen",
+		removes = { "Chilled", "Burning" },
 		material = Enum.Material.Ice,
-		pose = "Frozen",
-	},
-	Petrified = {
-		displayName = "Petrified",
-		order = 2,
-		color = Color3.fromRGB(140, 130, 120),
-		duration = 4,
-		stacks = 1,
-		stun = true,
-		damageTaken = 0.5,
-		damageTakenExcept = "Heavy",
-		removes = { "Stiff" },
-		material = Enum.Material.Slate,
 		pose = "Frozen",
 	},
 	Electrocuted = {
 		displayName = "Electrocuted",
-		order = 3,
+		order = 2,
 		color = Color3.fromRGB(255, 255, 150),
 		duration = 3,
 		stacks = 1,
 		stun = true,
+		cc = "Shocked",
 		removes = { "Shocked" },
 		material = Enum.Material.Neon,
 		pose = "Jitter",
 	},
-	Blazing = {
-		displayName = "Blazing",
-		order = 4,
-		color = Color3.fromRGB(255, 60, 20),
-		duration = 4,
-		stacks = 1,
-		burn = 25,
-		removes = { "Burning", "Chilled" },
-		blockedBy = { "Wet" },
-	},
-	Burning = {
-		displayName = "Burning",
-		order = 5,
-		color = Color3.fromRGB(255, 120, 40),
-		duration = 4,
-		stacks = 1,
-		burn = 8,
-		removes = { "Chilled" },
-		blockedBy = { "Wet" },
-	},
 	Shocked = {
 		displayName = "Shocked",
-		order = 6,
+		order = 3,
 		color = Color3.fromRGB(255, 240, 80),
 		duration = 0.6,
 		stacks = 1,
 		stun = true,
+		cc = "Shocked",
 		pose = "Jitter",
+	},
+	Rooted = {
+		displayName = "Rooted",
+		order = 4,
+		color = Color3.fromRGB(120, 160, 60),
+		duration = 2.5,
+		stacks = 1,
+		root = true,
+		cc = "Rooted",
+		pose = "Struggle",
+	},
+	-- Interrupts the enemy's attack; not a stun, it keeps walking.
+	Staggered = {
+		displayName = "Staggered",
+		order = 5,
+		color = Color3.fromRGB(255, 230, 140),
+		duration = 1.2,
+		stacks = 1,
+		interrupts = true,
+		cc = "Staggered",
+		pose = "Wobble",
+	},
+	Burning = {
+		displayName = "Burning",
+		order = 6,
+		color = Color3.fromRGB(255, 120, 40),
+		duration = 4,
+		stacks = 1,
+		dot = 8,
+		dotElement = "Fire",
+		removes = { "Chilled" },
+		blockedBy = { "Wet" },
 	},
 	Chilled = {
 		displayName = "Chilled",
@@ -613,95 +621,112 @@ Config.STATUSES = {
 		removes = { "Burning" },
 		pose = "Slowed",
 	},
-	-- Builds Petrify, like Chilled builds Frozen.
-	Stiff = {
-		displayName = "Stiff",
+	Slowed = {
+		displayName = "Slowed",
 		order = 8,
-		color = Color3.fromRGB(170, 130, 80),
-		duration = 4,
-		stacks = 4,
+		color = Color3.fromRGB(130, 230, 90),
+		duration = 3,
+		stacks = 1,
 		speed = 0.6,
-		becomes = "Petrified",
 		pose = "Slowed",
 	},
-	Oiled = {
-		displayName = "Oiled",
+	-- Stacks; its armor takes more damage and Physical and Heavy hits hurt it more.
+	Rusted = {
+		displayName = "Rusted",
 		order = 9,
-		color = Color3.fromRGB(110, 90, 140),
-		duration = 8,
-		stacks = 1,
-		knockback = 1.5,
+		color = Color3.fromRGB(200, 110, 50),
+		duration = 6,
+		stacks = 5,
+		damageTaken = 1.25,
+		damageTakenFrom = { "Physical", "Heavy" } :: { Types.Element },
+		armorDamage = 2,
+		material = Enum.Material.CorrodedMetal,
 	},
-	Slimed = {
-		displayName = "Slimed",
+	Exposed = {
+		displayName = "Exposed",
 		order = 10,
-		color = Color3.fromRGB(130, 230, 90),
+		color = Color3.fromRGB(255, 80, 120),
+		duration = 5,
+		stacks = 1,
+		damageTaken = 1.3,
+	},
+	Weakened = {
+		displayName = "Weakened",
+		order = 11,
+		color = Color3.fromRGB(150, 140, 180),
+		duration = 5,
+		stacks = 1,
+		damageDealt = 0.6,
+	},
+	-- No aura while it lasts.
+	Hushed = {
+		displayName = "Hushed",
+		order = 12,
+		color = Color3.fromRGB(200, 220, 255),
+		duration = 5,
+		stacks = 1,
+		hushes = true,
+	},
+	Bruised = {
+		displayName = "Bruised",
+		order = 13,
+		color = Color3.fromRGB(120, 90, 200),
 		duration = 4,
 		stacks = 1,
-		speed = 0.6,
+		dot = 6,
+		dotElement = "Physical",
 	},
 	Wet = {
 		displayName = "Wet",
-		order = 11,
+		order = 14,
 		color = Color3.fromRGB(80, 170, 255),
 		duration = 6,
 		stacks = 1,
-		removes = { "Burning", "Blazing" },
+		removes = { "Burning" },
 	},
 	-- Steam's light burn, which Wet does not put out.
 	Scalded = {
 		displayName = "Scalded",
-		order = 12,
+		order = 15,
 		color = Color3.fromRGB(230, 230, 230),
 		duration = 2,
 		stacks = 1,
-		burn = 4,
+		dot = 4,
+		dotElement = "Fire",
 	},
 	-- From Ice Patches: knocks send it further, as it slides.
 	Slippery = {
 		displayName = "Slippery",
-		order = 13,
+		order = 16,
 		color = Color3.fromRGB(200, 245, 255),
 		duration = 1.5,
 		stacks = 1,
 		knockback = 1.4,
 	},
-	-- From a Bonker slam.
-	Dazed = {
-		displayName = "Dazed",
-		order = 14,
-		color = Color3.fromRGB(255, 230, 140),
-		duration = 1.2,
-		stacks = 1,
-		stun = true,
-		pose = "Wobble",
-	},
-	-- Stun immunity (Config.STUN_IMMUNITY), so stuns can't chain forever. Not drawn.
-	Steady = {
-		displayName = "Steady",
-		order = 15,
-		color = Color3.new(1, 1, 1),
-		duration = 2,
-		stacks = 1,
-		hidden = true,
-		pose = "Recover",
-	},
 } :: { [Types.StatusId]: Types.StatusStats }
 
--- The status that starts when an enemy's last stun ends; stuns do nothing while it lasts.
-Config.STUN_IMMUNITY = "Steady"
--- Back-to-back stuns end this many seconds after the first began, so overlapping stuns can't lock an enemy.
-Config.STUN_CHAIN_MAX = 4
+-- All statuses together multiply the damage an enemy takes by at most this much.
+Config.DAMAGE_TAKEN_MAX = 1.6
 
--- The status each element's hits add, one stack per hit. Physical and Heavy add none.
+-- Crowd-control diminishing returns (StatusRules.resist): from any source, each effect builds short-term
+-- resistance to itself. Heavy enemies also resist knocks through their `knockback`.
+Config.CC = {
+	Frozen = { step = 0.5, decay = 0.1 },
+	Shocked = { step = 0.3, decay = 0.1 },
+	Rooted = { step = 0.5, decay = 0.1 },
+	Staggered = { step = 0.3, decay = 0.15 },
+	Knockback = { step = 0.2, decay = 0.4 },
+	Launch = { step = 0.25, decay = 0.4 },
+} :: { [Types.CcKind]: Types.CcStats }
+
+-- The status each element's hits add, one stack per hit. Physical, Heavy and Magic add none.
 Config.ELEMENT_STATUS = {
 	Water = "Wet",
 	Fire = "Burning",
 	Ice = "Chilled",
 	Shock = "Shocked",
-	Earth = "Stiff",
-	Goo = "Slimed",
-	Oil = "Oiled",
+	Goo = "Slowed",
+	Rust = "Rusted",
 } :: { [Types.Element]: Types.StatusId }
 
 -- Status combos, checked in order; the first match replaces the hit's own status.
@@ -716,14 +741,12 @@ Config.STATUS_COMBOS = {
 		spreadNeeds = "Wet",
 	},
 	{ displayName = "Flash Freeze", status = "Wet", element = "Ice", damage = 0, apply = "Frozen" },
-	{ displayName = "Blazing", status = "Oiled", element = "Fire", damage = 0, apply = "Blazing", spread = 8 },
 	-- Also knocks off the outermost armor piece (ArmorRules.knockOff).
 	{ displayName = "Shatter", status = "Frozen", element = "Heavy", damage = 80, knocksArmor = true },
 	{ displayName = "Thaw Burst", status = "Frozen", element = "Fire", damage = 50, apply = "Wet" },
-	{ displayName = "Crumble", status = "Petrified", element = "Heavy", damage = 100 },
 } :: { Types.StatusCombo }
 
--- Seconds between status ticks (expiry and burn damage).
+-- Seconds between status ticks (expiry and damage over time).
 Config.STATUS_TICK = 0.5
 
 -- Floor-cell surfaces (SurfaceRules). Durations in seconds.
@@ -757,19 +780,10 @@ Config.SURFACES = {
 	},
 	Goo = {
 		displayName = "Goo",
-		statuses = { "Slimed" },
+		statuses = { "Slowed" },
 		duration = 12,
 		color = Color3.fromRGB(130, 230, 90),
 		material = Enum.Material.SmoothPlastic,
-		transparency = 0.1,
-		particles = 0,
-	},
-	OilSlick = {
-		displayName = "Oil Slick",
-		statuses = { "Oiled" },
-		duration = 20,
-		color = Color3.fromRGB(60, 45, 80),
-		material = Enum.Material.Glass,
 		transparency = 0.1,
 		particles = 0,
 	},
@@ -791,16 +805,6 @@ Config.SURFACES = {
 		transparency = 0.5,
 		particles = 6,
 	},
-	-- Burning oil, from Blaze.
-	Blaze = {
-		displayName = "Blaze",
-		statuses = { "Blazing" },
-		duration = 4,
-		color = Color3.fromRGB(255, 60, 20),
-		material = Enum.Material.Neon,
-		transparency = 0,
-		particles = 8,
-	},
 } :: { [Types.SurfaceKind]: Types.SurfaceStats }
 
 -- Surface combos, checked in order; the first match changes the cell.
@@ -811,7 +815,6 @@ Config.SURFACE_COMBOS = {
 	{ surface = "Lava", placed = "Puddle", becomes = "Steam" },
 	{ surface = "IcePatch", element = "Fire", becomes = "Puddle" },
 	{ surface = "IcePatch", placed = "Lava", becomes = "Puddle" },
-	{ surface = "OilSlick", element = "Fire", becomes = "Blaze", spread = true, displayName = "Blaze" },
 } :: { Types.SurfaceCombo }
 
 -- Seconds between surface ticks (statuses for enemies on them, and expiry).
@@ -820,7 +823,7 @@ Config.SURFACE_TICK = 1
 Config.SURFACE_FADE = 2
 -- An enemy counts as on a cell up to this far above its top (higher = in the air).
 Config.SURFACE_REACH = 1.5
--- Seconds between each step of a spreading combo (Blaze).
+-- Seconds between each step of a spreading combo.
 Config.SURFACE_SPREAD_DELAY = 0.12
 
 -- How far back the server rewinds enemies to match what a lagging player saw, at most.

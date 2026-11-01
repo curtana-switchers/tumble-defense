@@ -100,10 +100,12 @@ function LoadoutBar.paintIcon(icon: Frame, id: string?)
 	corner.CornerRadius = if stats and not defense then UDim.new(0.5, 0) else UDim.new(0.2, 0)
 	edge.Visible = defense ~= nil
 	if defense then
-		local floor = defense.surface == "Floor"
+		-- Its first surface: floor = bottom edge, wall = left edge, ceiling = top edge.
+		local surface = defense.surfaces[1]
+		local floor = surface == "Floor"
 		edge.AnchorPoint = if floor then Vector2.new(0, 1) else Vector2.zero
 		edge.Position = UDim2.fromScale(0, if floor then 1 else 0)
-		edge.Size = if defense.surface == "Wall" then UDim2.new(0, EDGE, 1, 0) else UDim2.new(1, 0, 0, EDGE)
+		edge.Size = if surface == "Wall" then UDim2.new(0, EDGE, 1, 0) else UDim2.new(1, 0, 0, EDGE)
 	end
 end
 

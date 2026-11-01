@@ -59,7 +59,8 @@ local function describe(id: string): (string, string)
 	local defense = Config.DEFENSES[id]
 	if defense then
 		local pool = if defense.starter then "" else " · Shop only"
-		return `Trap · {defense.surface}{pool}`, `Buy {defense.price} · place {defense.cost}`
+		return `{defense.family} · {table.concat(defense.surfaces, "/")}{pool}`,
+			`Buy {defense.price} · place {defense.cost}`
 	end
 	local weapon = Config.WEAPONS[id]
 	local pool = if weapon.starter then "" else " · Shop only"

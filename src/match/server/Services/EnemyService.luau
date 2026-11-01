@@ -3,17 +3,19 @@
 -- that reach the Core. Walking enemies also hit nearby players (PlayerService). Movement is kinematic. Each enemy's motion is set once as attributes (EnemyRules.ATTR)
 -- and clients interpolate it; the server only rewrites them when the motion changes (spawn, knock, rejoin).
 -- Hits go through `hit`, which runs the status engine (StatusRules): statuses change speed, attacks, damage
--- and knockback, and burn on a tick. Each hit is also passed to the `onHit` listener (SurfaceService hits the cell
+-- and knockback, and deal damage over time on a tick. Crowd control (stuns, roots, Staggered, knocks) builds
+-- short-term resistance per effect (StatusRules.resist). Each hit is also passed to the `onHit` listener (SurfaceService hits the cell
 -- under the enemy), and surfaces add statuses through `applyStatus`. Defeats go to the `onDefeated` listener
 -- (kill rewards). Armored enemies (ArmorRules) soak damage with their pieces first and only take some statuses;
 -- Shatter knocks a piece off. Defense hits also track the enemy's Juggle (`juggle`), with bonus coins via `onJuggle`.
 -- Enchanted enemies carry an aura (AuraRules): every Config.AURA_TICK the carriers are listed, auras speed up
--- enemies in them, and `cooldownAt` tells DefenseService how much they jam a spot. Ogres and some auras' carriers
--- also hit defenses in reach (the `setDefenses` list and hit function, which Dazes them), checked every Config.ENEMY_ATTACK_TICK.
+-- enemies in them, and `cooldownAt` tells DefenseService how much they jam a spot; Hushed carriers' auras
+-- are off. Ogres and some auras' carriers also hit defenses in reach (the `setDefenses` list and hit function, which Dazes them), checked every Config.ENEMY_ATTACK_TICK.
 -- Defenses read `snapshot`, every enemy's body built once per frame.
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy and
--- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one and ServerStorage.DebugSpawnEnemy (kind,
--- comma-separated armor pieces, aura or "") spawns one, for tests.
+-- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one, ServerStorage.DebugStatusEnemy (enemy
+-- Folder, status) adds a stack of a status and ServerStorage.DebugSpawnEnemy (kind, comma-separated armor pieces,
+-- aura or "") spawns one, for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -45,11 +47,11 @@ type Enemy = {
 	aura: Types.AuraId?,
 	-- Speed multiplier from the auras it stands in (AuraRules.speed).
 	auraSpeed: number,
-	attacksDefenses: boolean,
 	-- Set while knocked; walking resumes when it ends.
 	plan: Types.KnockPlan?,
 	nextAttackAt: number,
 	statuses: Types.StatusState,
+	cc: Types.CcState,
 	-- Juggle count and the defense that hit it last (EnemyRules.juggleCount).
 	juggle: number,
 	juggledBy: Instance?,
@@ -139,9 +141,9 @@ function EnemyService.spawn(kind: Types.EnemyKind, armor: { Types.ArmorId }?, au
 		armored = #armorState,
 		aura = aura,
 		auraSpeed = 1,
-		attacksDefenses = AuraRules.attacksDefenses(stats, aura),
 		nextAttackAt = 0,
 		statuses = {},
+		cc = {},
 		juggle = 0,
 	}
 	local instance = Instance.new("Folder")
@@ -185,7 +187,7 @@ function EnemyService.damage(instance: Folder, amount: number, element: Types.El
 	end
 	instance:SetAttribute(ATTR.HitElement, element)
 	if #enemy.armor > 0 then
-		amount = ArmorRules.absorb(enemy.armor, amount, element)
+		amount = ArmorRules.absorb(enemy.armor, amount, element, StatusRules.armorDamage(enemy.statuses))
 		showArmor(instance, enemy)
 	end
 	enemy.hp = math.max(0, enemy.hp - amount)
@@ -214,10 +216,15 @@ local function locate(enemy: Enemy, time: number): (Vector3, number)
 	return position, distance
 end
 
--- Adds `stacks` of `status` unless the enemy's armor keeps it out (ArmorRules.allows).
+-- Adds `stacks` of `status` unless the enemy's armor keeps it out (ArmorRules.allows). One that `interrupts`
+-- restarts the enemy's attack.
 local function addStatus(enemy: Enemy, status: Types.StatusId, stacks: number, time: number)
-	if ArmorRules.allows(enemy.armor, status) then
-		StatusRules.apply(enemy.statuses, status, stacks, time, enemy.stats.buildUp)
+	if
+		ArmorRules.allows(enemy.armor, status)
+		and StatusRules.apply(enemy.statuses, enemy.cc, status, stacks, time, enemy.stats.buildUp)
+		and Config.STATUSES[status].interrupts
+	then
+		enemy.nextAttackAt = math.max(enemy.nextAttackAt, time + enemy.stats.attackCooldown)
 	end
 end
 
@@ -284,7 +291,7 @@ function EnemyService.hit(instance: Folder, amount: number, element: Types.Eleme
 	local total = amount * StatusRules.damageTaken(statuses, element)
 	local combo = StatusRules.combo(statuses, element)
 	if combo then
-		StatusRules.remove(statuses, combo.status, time)
+		statuses[combo.status] = nil
 		if combo.apply then
 			addStatus(enemy, combo.apply, 1, time)
 		end
@@ -374,27 +381,28 @@ function EnemyService.hasStatus(instance: Folder, status: Types.StatusId): boole
 	return enemy ~= nil and enemy.statuses[status] ~= nil
 end
 
--- Ends expired statuses and deals burn damage. Runs every Config.STATUS_TICK.
+-- Ends expired statuses and deals damage over time. Runs every Config.STATUS_TICK.
 local function tickStatuses(time: number)
 	for instance, enemy in enemies do
 		if StatusRules.expire(enemy.statuses, time) then
 			refresh(instance, enemy, time)
 		end
-		local burn = StatusRules.burn(enemy.statuses)
-		if burn > 0 then
-			EnemyService.damage(instance, burn * Config.STATUS_TICK, "Fire")
+		for element, perSecond in StatusRules.dot(enemy.statuses) do
+			if EnemyService.damage(instance, perSecond * Config.STATUS_TICK, element :: Types.Element) then
+				break
+			end
 		end
 	end
 end
 
--- Lists the Enchanted enemies and gives every enemy its aura speed. Runs every Config.AURA_TICK.
+-- Lists the Enchanted enemies (not Hushed ones) and gives every enemy its aura speed. Runs every Config.AURA_TICK.
 local function tickAuras(time: number)
 	table.clear(carriers)
 	local positions: { [Folder]: Vector3 } = {}
 	for instance, enemy in enemies do
 		local position = locate(enemy, time)
 		positions[instance] = position
-		if enemy.aura then
+		if enemy.aura and not StatusRules.hushed(enemy.statuses) then
 			table.insert(carriers, { aura = enemy.aura, position = position })
 		end
 	end
@@ -475,7 +483,8 @@ local function attack(
 			nearest, nearestGap = target.player, gap
 		end
 	end
-	if enemy.attacksDefenses then
+	local aura = if StatusRules.hushed(enemy.statuses) then nil else enemy.aura
+	if AuraRules.attacksDefenses(stats, aura) then
 		for _, defense in defenses do
 			local distance, height = DefenseRules.bodyGap(defense.cframe, defense.size, position, stats.size)
 			local gap = distance - radius
@@ -488,14 +497,15 @@ local function attack(
 		enemy.nextAttackAt = time + stats.attackCooldown
 		instance:SetAttribute(ATTR.AttackAt, time)
 		if nearest then
-			PlayerService.damage(nearest, stats.attackDamage)
+			PlayerService.damage(nearest, stats.attackDamage * StatusRules.damageDealt(enemy.statuses))
 		elseif nearestDefense then
 			defenseHit(nearestDefense)
 		end
 	end
 end
 
--- Launches an enemy from where it is with `velocity` (studs per second), scaled by its size's knockback.
+-- Launches an enemy from where it is with `velocity` (studs per second), scaled by its size's knockback and its
+-- resistance to knocks (the sideways part Knockback, the upward part Launch; StatusRules.resist).
 -- It flies, skids, then walks back to the path, never further along than it was. Returns false if the
 -- enemy is gone or already falling into a pit.
 function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
@@ -503,11 +513,16 @@ function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
 	if not enemy or (enemy.plan and enemy.plan.pitted) or velocity.Magnitude ~= velocity.Magnitude then
 		return false
 	end
-	local scaled = velocity * enemy.stats.knockback * StatusRules.knockback(enemy.statuses)
+	local time = now()
+	local sideways = Vector3.new(velocity.X, 0, velocity.Z)
+	if sideways.Magnitude > 0 then
+		sideways *= StatusRules.resist(enemy.cc, "Knockback", time)
+	end
+	local up = if velocity.Y > 0 then velocity.Y * StatusRules.resist(enemy.cc, "Launch", time) else velocity.Y
+	local scaled = (sideways + Vector3.new(0, up, 0)) * enemy.stats.knockback * StatusRules.knockback(enemy.statuses)
 	if scaled.Magnitude > Config.KNOCK_MAX_SPEED then
 		scaled = scaled.Unit * Config.KNOCK_MAX_SPEED
 	end
-	local time = now()
 	local origin, rejoinMax = locate(enemy, time)
 	-- A stunned enemy (speed 0) still walks back, at its unstunned speed, rather than snapping to the path.
 	local speed = if enemy.speed > 0 then enemy.speed else enemy.stats.speed * enemy.auraSpeed
@@ -636,6 +651,19 @@ function EnemyService.start(
 			end
 		end)
 		debugHit.Parent = ServerStorage
+		local debugStatus = Instance.new("BindableEvent")
+		debugStatus.Name = "DebugStatusEnemy"
+		debugStatus.Event:Connect(function(instance: unknown, status: unknown)
+			if
+				typeof(instance) == "Instance"
+				and instance:IsA("Folder")
+				and typeof(status) == "string"
+				and Config.STATUSES[status]
+			then
+				EnemyService.applyStatus(instance, status)
+			end
+		end)
+		debugStatus.Parent = ServerStorage
 		local debugSpawn = Instance.new("BindableEvent")
 		debugSpawn.Name = "DebugSpawnEnemy"
 		debugSpawn.Event:Connect(function(kind: unknown, armor: unknown, aura: unknown)

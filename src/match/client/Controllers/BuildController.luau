@@ -525,7 +525,7 @@ function BuildController.start()
 			end
 			target = nil
 			showZone(false)
-			return `{if Ui.touchOnly() then "Tap" else "Aim at"} a {string.lower(stats.surface)}`
+			return `{if Ui.touchOnly() then "Tap" else "Aim at"} a {BuildRules.surfaceText(stats)}`
 		end
 
 		local occupied: { [string]: boolean } = {}
@@ -541,7 +541,7 @@ function BuildController.start()
 		end
 		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
 		local problem = BuildRules.canPlace(grids, occupied, stats, gridIndex, x, z, coins, root and root.Position)
-		local problemText = problem and string.format(PROBLEM_TEXT[problem], string.lower(stats.surface))
+		local problemText = problem and string.format(PROBLEM_TEXT[problem], BuildRules.surfaceText(stats))
 		target = { grid = gridIndex, x = x, z = z, problem = problemText }
 		local center = BuildRules.footprintCFrame(grid, x, z, stats.size, 0).Position
 		local zone = DefenseRules.zone(grid, stats, x, z, rotation, groundY)

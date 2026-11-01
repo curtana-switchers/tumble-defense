@@ -1,7 +1,7 @@
 --!strict
 -- Draws floor-cell surfaces from ReplicatedStorage.Surfaces' attributes (SurfaceRules): one thin tile per cell,
 -- colored and textured by its surface, with rising particles for some. Tiles fade in, fade out as they run out
--- and burst when a combo changes them; named combos (Blaze) pop their name.
+-- and burst when a combo changes them; named combos pop their name.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -14,7 +14,7 @@ local TILE_INSET = 0.2 -- studs left bare at each tile edge
 local TILE_HEIGHT = 0.1
 local TILE_LIFT = 0.03 -- above the floor, so tiles never z-fight it
 local FADE_IN = 0.2
--- At most one combo name pop per this many seconds, so a Blaze chain shows its name once.
+-- At most one combo name pop per this many seconds, so a spreading combo shows its name once.
 local COMBO_POP_GAP = 1
 
 type Tile = { part: Part, emitter: ParticleEmitter, kind: Types.SurfaceKind, expires: number, shownAt: number }

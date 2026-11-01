@@ -1,7 +1,7 @@
 --!strict
--- Pure status rules: stacks, durations, combos and what statuses do to an enemy. Testable through MCP.
--- EnemyService keeps one Types.StatusState per enemy and mirrors each status's stacks to the attribute
--- `attr(status)` (nil = none) for clients.
+-- Pure status rules: stacks, durations, combos, crowd-control resistance and what statuses do to an enemy.
+-- Testable through MCP. EnemyService keeps one Types.StatusState and one Types.CcState per enemy and mirrors each
+-- status's stacks to the attribute `attr(status)` (nil = none) for clients.
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
 
@@ -16,39 +16,47 @@ local function cap(stats: Types.StatusStats, buildUp: number): number
 	return if stats.becomes then math.max(1, math.round(stats.stacks * buildUp)) else stats.stacks
 end
 
--- True while `status` is a stun and the enemy shrugs stuns off (Config.STUN_IMMUNITY after its last stun ended).
-local function immune(state: Types.StatusState, status: Types.StatusId): boolean
-	return Config.STATUSES[status].stun == true and state[Config.STUN_IMMUNITY] ~= nil
+-- How much an enemy resists `kind` at `now` (0 = not at all, 1 = fully).
+function StatusRules.resistance(cc: Types.CcState, kind: Types.CcKind, now: number): number
+	local entry = cc[kind]
+	if not entry then
+		return 0
+	end
+	return math.clamp(entry.level - (now - entry.at) * Config.CC[kind].decay, 0, 1)
 end
 
--- Adds `stacks` of `status` and restarts its duration. A status that `becomes` another turns into it once full
--- (it waits at full while that would be a stun the enemy is immune to). If a `blockedBy` status is there, those
--- end instead. Stuns do nothing during stun immunity or while the enemy already has that stun, and a run of
--- overlapping stuns ends Config.STUN_CHAIN_MAX after it began (then immunity starts).
+-- `kind` lands on the enemy: returns the strength it lands at (1 - resistance, 0 = shrugged off) and, when it
+-- lands, raises the resistance by Config.CC[kind].step.
+function StatusRules.resist(cc: Types.CcState, kind: Types.CcKind, now: number): number
+	local resistance = StatusRules.resistance(cc, kind, now)
+	if resistance >= 1 then
+		return 0
+	end
+	cc[kind] = { level = math.min(1, resistance + Config.CC[kind].step), at = now }
+	return 1 - resistance
+end
+
+-- True while the enemy fully resists `status` (crowd control only).
+local function immune(cc: Types.CcState, status: Types.StatusId, now: number): boolean
+	local kind = Config.STATUSES[status].cc
+	return kind ~= nil and StatusRules.resistance(cc, kind :: Types.CcKind, now) >= 1
+end
+
+-- Adds `stacks` of `status` and restarts its duration. Returns true if it landed. A status that `becomes`
+-- another turns into it once full (it waits at full while the enemy fully resists that one). If a `blockedBy`
+-- status is there, those end instead. Crowd control lands shorter as the enemy builds resistance to it
+-- (`resist`), and a stun does nothing while the enemy already has it.
 function StatusRules.apply(
 	state: Types.StatusState,
+	cc: Types.CcState,
 	status: Types.StatusId,
 	stacks: number,
 	now: number,
 	buildUp: number
-)
+): boolean
 	local stats = Config.STATUSES[status]
-	if not stats or immune(state, status) or (stats.stun and state[status]) then
-		return
-	end
-	local since: number? = nil
-	if stats.stun then
-		local start = now
-		for other, entry in state do
-			local began = entry.since
-			if Config.STATUSES[other].stun and began then
-				start = math.min(start, began)
-			end
-		end
-		if now >= start + Config.STUN_CHAIN_MAX then
-			return
-		end
-		since = start
+	if not stats or (stats.stun and state[status]) or immune(cc, status, now) then
+		return false
 	end
 	if stats.blockedBy then
 		local blocked = false
@@ -59,65 +67,52 @@ function StatusRules.apply(
 			end
 		end
 		if blocked then
-			return
-		end
-	end
-	if stats.removes then
-		for _, other in stats.removes do
-			state[other] = nil
+			return false
 		end
 	end
 	local limit = cap(stats, buildUp)
 	local entry = state[status]
 	local total = math.min((if entry then entry.stacks else 0) + stacks, limit)
-	if stats.becomes and total >= limit and not immune(state, stats.becomes) then
+	if stats.becomes and total >= limit and not immune(cc, stats.becomes, now) then
 		state[status] = nil
-		StatusRules.apply(state, stats.becomes, 1, now, buildUp)
-		return
+		return StatusRules.apply(state, cc, stats.becomes, 1, now, buildUp)
 	end
-	local expires = if since
-		then math.min(now + stats.duration, since + Config.STUN_CHAIN_MAX)
-		else now + stats.duration
-	state[status] = { stacks = total, cap = limit, expires = expires, since = since }
+	local strength = if stats.cc then StatusRules.resist(cc, stats.cc, now) else 1
+	if stats.removes then
+		for _, other in stats.removes do
+			state[other] = nil
+		end
+	end
+	state[status] = { stacks = total, cap = limit, expires = now + stats.duration * strength }
+	return true
 end
 
--- Ends the statuses that have run out; when the last stun ends, stun immunity starts. Returns true if any did.
+-- Ends the statuses that have run out. Returns true if any did.
 function StatusRules.expire(state: Types.StatusState, now: number): boolean
 	local changed = false
-	local stunEnded = false
 	for status, entry in state do
 		if now >= entry.expires then
 			state[status] = nil
 			changed = true
-			stunEnded = stunEnded or Config.STATUSES[status].stun == true
 		end
-	end
-	if stunEnded and not StatusRules.stunned(state) then
-		StatusRules.apply(state, Config.STUN_IMMUNITY, 1, now, 1)
 	end
 	return changed
 end
 
--- Ends `status` early (a combo used it up). Ending the last stun starts stun immunity, as in `expire`.
-function StatusRules.remove(state: Types.StatusState, status: Types.StatusId, now: number)
-	if not state[status] then
-		return
-	end
-	state[status] = nil
-	if Config.STATUSES[status].stun and not StatusRules.stunned(state) then
-		StatusRules.apply(state, Config.STUN_IMMUNITY, 1, now, 1)
-	end
+-- The share of the way to a full status's effect that its stacks reach.
+local function fill(entry: { stacks: number, cap: number }): number
+	return entry.stacks / entry.cap
 end
 
--- Move speed multiplier: 0 while stunned.
+-- Move speed multiplier: 0 while stunned or rooted.
 function StatusRules.speed(state: Types.StatusState): number
 	local speed = 1
 	for status, entry in state do
 		local stats = Config.STATUSES[status]
-		if stats.stun then
+		if stats.stun or stats.root then
 			return 0
 		elseif stats.speed then
-			speed *= 1 - (1 - stats.speed) * entry.stacks / entry.cap
+			speed *= 1 - (1 - stats.speed) * fill(entry)
 		end
 	end
 	return speed
@@ -133,14 +128,43 @@ function StatusRules.stunned(state: Types.StatusState): boolean
 	return false
 end
 
--- Damage multiplier for a hit of `element`.
+-- Its aura is off.
+function StatusRules.hushed(state: Types.StatusState): boolean
+	for status in state do
+		if Config.STATUSES[status].hushes then
+			return true
+		end
+	end
+	return false
+end
+
+-- Damage multiplier for a hit of `element`, at most Config.DAMAGE_TAKEN_MAX.
 function StatusRules.damageTaken(state: Types.StatusState, element: Types.Element): number
 	local multiplier = 1
-	for status in state do
+	for status, entry in state do
 		local stats = Config.STATUSES[status]
-		if stats.damageTaken and stats.damageTakenExcept ~= element then
-			multiplier *= stats.damageTaken
+		local from = stats.damageTakenFrom
+		if stats.damageTaken and (not from or table.find(from, element)) then
+			multiplier *= 1 + (stats.damageTaken - 1) * fill(entry)
 		end
+	end
+	return math.min(multiplier, Config.DAMAGE_TAKEN_MAX)
+end
+
+-- Multiplier on the damage its armor pieces take.
+function StatusRules.armorDamage(state: Types.StatusState): number
+	local multiplier = 1
+	for status in state do
+		multiplier *= Config.STATUSES[status].armorDamage or 1
+	end
+	return multiplier
+end
+
+-- Multiplier on the damage its attacks deal.
+function StatusRules.damageDealt(state: Types.StatusState): number
+	local multiplier = 1
+	for status in state do
+		multiplier *= Config.STATUSES[status].damageDealt or 1
 	end
 	return multiplier
 end
@@ -153,11 +177,15 @@ function StatusRules.knockback(state: Types.StatusState): number
 	return multiplier
 end
 
--- Fire damage per second from every burn.
-function StatusRules.burn(state: Types.StatusState): number
-	local total = 0
+-- Damage per second from every damage-over-time status, by element.
+function StatusRules.dot(state: Types.StatusState): { [Types.Element]: number }
+	local total: { [Types.Element]: number } = {}
 	for status in state do
-		total += Config.STATUSES[status].burn or 0
+		local stats = Config.STATUSES[status]
+		if stats.dot then
+			local element: Types.Element = stats.dotElement or "Physical"
+			total[element] = (total[element] or 0) + stats.dot
+		end
 	end
 	return total
 end

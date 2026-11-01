@@ -2,7 +2,7 @@
 -- Animates one placed defense when it fires (BuildRules.ATTR FiredAt), by its `shot` style. Striker: a plate
 -- pushed out of its face, across its zone and back (the Spring Pad's top hops, the Wall Puncher's glove shoots
 -- out, the Bonker's mallet drops to the floor). Drop: a blob falls to the floor (Magma Dropper). Beam: a
--- straight beam to its Target. Lob: droplets arc to the Target (Sprinkler). Bolt: a zigzag to the Target and on
+-- straight beam to its Target. Shower: droplets rain across its zone (Sprinkler). Bolt: a zigzag to the Target and on
 -- along its Chain (Zapper Coil). Each plays its sound and bursts in its element's color where the hit lands,
 -- timed to land with the windup. While Dazed (DazedUntil) it goes dim and stars circle over its outer face; the
 -- hit that Dazes it bursts and thunks. Static sparks crackle off it while a Jamming aura is over it (Jam). Local
@@ -20,7 +20,6 @@ local Effects = require(script.Parent.Parent.Effects)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
-local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local ATTR = BuildRules.ATTR
 local STRIKER_THICKNESS = 0.4
@@ -30,10 +29,10 @@ local BACK_TIME = 0.35
 local BEAM_TIME = 0.12
 local BEAM_WIDTH = 0.3
 local DROP_SIZE = 1.4
-local DROPLETS = 5
-local DROPLET_SIZE = 0.5
+local DROPLETS = 14
+local DROPLET_SIZE = 0.4
 -- Seconds between droplets leaving; each takes the windup to arrive.
-local DROPLET_GAP = 0.04
+local DROPLET_GAP = 0.02
 local MIN_FLIGHT = 0.15
 local BOLT_SEGMENTS = 6
 local BOLT_JITTER = 0.8 -- studs
@@ -165,23 +164,26 @@ return function(instance: Instance): Types.Cleanup
 		end)
 	end
 
-	-- Droplets arcing from the top of the body to `target`, one after another.
-	local function lob(target: Vector3)
-		local from = bodyPart.Position + Vector3.new(0, bodyPart.Size.Y / 2, 0)
+	-- Droplets falling from the body's outer face to random spots across the zone, one after another.
+	local function shower()
+		local face = bodyPart.CFrame * CFrame.new(0, bodyPart.Size.Y / 2, 0)
+		local fall = math.max(MIN_STRIKE, zone.size.Y - bodyPart.Size.Y)
+		local half = zone.size.X / 2
 		for i = 1, DROPLETS do
 			task.delay((i - 1) * DROPLET_GAP, function()
 				local droplet = makePart("Droplet", Vector3.one * DROPLET_SIZE, element, workspace)
 				droplet.Shape = Enum.PartType.Ball
 				droplet.Material = Enum.Material.Glass
 				droplet.Transparency = 0.2
-				local spread = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5) * 1.5
+				local spot = Vector3.new((math.random() * 2 - 1) * half, 0, (math.random() * 2 - 1) * half)
+				local from = face * CFrame.new(spot * 0.3)
+				local land = face * CFrame.new(spot + Vector3.new(0, fall, 0))
+				droplet.CFrame = from
 				animate(flight, function(alpha)
-					droplet.Position = WeaponRules.arcPoint(from, target + spread, alpha)
+					droplet.CFrame = from:Lerp(land, alpha * alpha)
 				end, function()
 					droplet:Destroy()
-					if i == 1 then
-						Effects.burst(target, element, 10, 12, 0.5)
-					end
+					Effects.burst(land.Position, element, 3, 8, 0.3)
 				end)
 			end)
 		end
@@ -191,6 +193,9 @@ return function(instance: Instance): Types.Cleanup
 		Sounds.play(stats.sound, bodyPart.Position)
 		if stats.shot == "Drop" then
 			drop()
+			return
+		elseif stats.shot == "Shower" then
+			shower()
 			return
 		end
 		local plate = striker
@@ -213,10 +218,6 @@ return function(instance: Instance): Types.Cleanup
 		end
 		local target = instance:GetAttribute(ATTR.Target)
 		if typeof(target) ~= "Vector3" then
-			return
-		end
-		if stats.shot == "Lob" then
-			lob(target)
 			return
 		end
 		local chain = DefenseRules.decodeChain(instance:GetAttribute(ATTR.Chain))

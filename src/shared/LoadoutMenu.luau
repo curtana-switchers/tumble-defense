@@ -214,7 +214,7 @@ function LoadoutMenu.start(options: Options)
 			local starter = slot ~= nil and slot <= Config.STARTER_TRAPS
 			-- In a slot past the starter ones, so it can't be picked again.
 			local taken = slot ~= nil and not starter
-			local sub = if slot then `In slot {slot}` else `{stats.surface} trap`
+			local sub = if slot then `In slot {slot}` else `{stats.family} · {table.concat(stats.surfaces, "/")}`
 			item.set(id, sub, nil, starter or (affordable and not taken), starter or pending == id)
 		end
 

@@ -51,7 +51,8 @@ local GAIT_RATE = 8
 local BREATHE = 0.025
 local JITTER = 0.06 -- studs per stud of radius
 local WOBBLE = 0.18 -- radians
-local RECOVER_WOBBLE = 0.06
+local STRUGGLE = 0.3 -- radians of twist while tugging at its feet
+local STRUGGLE_RATE = 9 -- radians per second
 local SLOWED = 0.5 -- swing size and anim speed while slowed
 local MAX_DT = 0.05 -- spring sub-step, keeps it steady through frame hitches and slow (far) steps
 local MAX_STEP = 0.25 -- longest step the gait and clock take at once
@@ -203,14 +204,18 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 		end
 		local headTurn = CFrame.Angles(-legSwing * 0.1, 0, -roll * 0.5)
 		local offset = Vector3.new(0, bob, 0)
-		if poses.Wobble or poses.Recover then
-			local amount = if poses.Wobble then WOBBLE else RECOVER_WOBBLE
+		if poses.Wobble then
 			local angle = clock * 4
-			bodyTurn = CFrame.Angles(math.sin(angle) * amount, 0, math.cos(angle) * amount) * bodyTurn
-			headTurn = CFrame.Angles(math.sin(angle * 1.3) * amount * 1.5, 0, math.cos(angle * 1.3) * amount * 2)
+			bodyTurn = CFrame.Angles(math.sin(angle) * WOBBLE, 0, math.cos(angle) * WOBBLE) * bodyTurn
+			headTurn = CFrame.Angles(math.sin(angle * 1.3) * WOBBLE * 1.5, 0, math.cos(angle * 1.3) * WOBBLE * 2)
 				* headTurn
 		end
 		local armOut = 0
+		if poses.Struggle then
+			local tug = math.sin(clock * STRUGGLE_RATE)
+			bodyTurn = CFrame.Angles(0.15, tug * STRUGGLE, 0) * bodyTurn
+			armOut = 0.5 + math.abs(tug) * 0.4
+		end
 		if poses.Jitter then
 			offset += Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * radius * JITTER * 2
 			headTurn = CFrame.Angles((math.random() - 0.5) * 0.3, 0, (math.random() - 0.5) * 0.3) * headTurn

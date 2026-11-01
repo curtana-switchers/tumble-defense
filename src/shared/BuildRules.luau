@@ -194,6 +194,15 @@ function BuildRules.inReach(center: Vector3, from: Vector3): boolean
 	return (center - from).Magnitude <= Config.BUILD_RANGE
 end
 
+-- The surfaces `defense` mounts on, in lower case: "floor", "floor or wall".
+function BuildRules.surfaceText(defense: Types.DefenseStats): string
+	local names = {}
+	for _, surface in defense.surfaces do
+		table.insert(names, string.lower(surface))
+	end
+	return table.concat(names, " or ")
+end
+
 -- Why `defense` can't go at (x, z) on grid `gridIndex`, or nil when it can. `occupied` holds cellKeys of
 -- placed defenses (the grid's blocked cells count too); `from` = the builder's position (nil skips the range check).
 function BuildRules.canPlace(
@@ -207,7 +216,7 @@ function BuildRules.canPlace(
 	from: Vector3?
 ): Types.PlaceProblem?
 	local grid = grids[gridIndex]
-	if not grid or grid.surface ~= defense.surface then
+	if not grid or not table.find(defense.surfaces, grid.surface) then
 		return "WrongSurface"
 	end
 	if not BuildRules.fits(grid, x, z, defense.size) then

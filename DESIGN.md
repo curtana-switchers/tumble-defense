@@ -161,14 +161,14 @@ Everything here is a data table in Config ✓.
 | Chilled ✓ | Slower moving and attacking; stacks into Frozen | Frost Blower, Icicle Tiles, Frost thread |
 | Frozen ✓ | Full stop at max Chill | Chill build-up, Flash Freeze |
 | Shocked ✓ | Short stun plus a little damage | Zapper Coil, Charged Puddle |
-| Slowed | Slower moving | Goo Patch, Grabby Claw, Grapple Gun (replaces Slimed) |
-| Rooted | Can't move, can still act | Bramble Bed, Mouse Trap |
-| Staggered | Interrupts its current action (not a stun) | Bonker, Grabby Claw, Mouse Trap (heavy), blunt weapons, Concussive thread (replaces enemy Dazed) |
-| Rusted | Armor pieces take more damage, physical resistance down (capped) | Rust Sprayer, Rust thread, Foam Blaster |
-| Exposed | Takes more damage from everything (capped) | Jinx Sigil, Jinxer, Jinx thread, Twin Pokers, Jinx Book |
-| Weakened | Deals less damage | Jinx Sigil, Jinx thread |
-| Hushed | No auras or special abilities; interrupts casts | Jinx Sigil, Jinxer |
-| Bruised | Physical damage over time | Foam Sword, Bruiser thread |
+| Slowed ✓ | Slower moving | Goo Patch, Grabby Claw, Grapple Gun (replaces Slimed) |
+| Rooted ✓ | Can't move, can still act | Bramble Bed, Mouse Trap |
+| Staggered ✓ | Interrupts its current action (not a stun) | Bonker, Grabby Claw, Mouse Trap (heavy), blunt weapons, Concussive thread (replaces enemy Dazed) |
+| Rusted ✓ | Armor pieces take more damage, physical resistance down (capped) | Rust Sprayer, Rust thread, Foam Blaster |
+| Exposed ✓ | Takes more damage from everything (capped) | Jinx Sigil, Jinxer, Jinx thread, Twin Pokers, Jinx Book |
+| Weakened ✓ | Deals less damage | Jinx Sigil, Jinx thread |
+| Hushed ✓ | No auras or special abilities; interrupts casts | Jinx Sigil, Jinxer |
+| Bruised ✓ | Physical damage over time | Foam Sword, Bruiser thread |
 
 Dropped: Stiff, Petrified, Oiled, Slimed (no sources left).
 
@@ -176,7 +176,7 @@ Dropped: Stiff, Petrified, Oiled, Slimed (no sources left).
 
 **Displacement** (not statuses, but crowd control): knockback, launch, pull.
 
-**Crowd-control diminishing returns** (replaces Steady): Frozen, Shocked, Rooted, Staggered, knockback, launch and pull from any source build short-term resistance to that effect. Heavy enemies resist displacement; bosses heavily resist all of it.
+**Crowd-control diminishing returns** ✓ (replaces Steady): Frozen, Shocked, Rooted, Staggered, knockback, launch and pull from any source build short-term resistance to that effect. Heavy enemies resist displacement; bosses heavily resist all of it.
 
 **Surfaces** ✓ sit on floor cells; an enemy standing on one gets its status every tick, and it fades over time. A new surface replaces the old one unless they combo; every element hit on an enemy also hits its cell.
 

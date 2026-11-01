@@ -34,9 +34,15 @@ function ArmorRules.new(pieces: { Types.ArmorId }?, maxHp: number): Types.ArmorS
 end
 
 -- Takes `amount` of `element` damage off the pieces, outermost first (Heavy does Config.ARMOR_HEAVY times as
--- much to armor). Returns the damage left over for HP and the pieces it broke, in order.
-function ArmorRules.absorb(state: Types.ArmorState, amount: number, element: Types.Element): (number, { Types.ArmorId })
-	local scale = if element == "Heavy" then Config.ARMOR_HEAVY else 1
+-- much to armor, and `multiplier` scales it further, from Rusted). Returns the damage left over for HP and the
+-- pieces it broke, in order.
+function ArmorRules.absorb(
+	state: Types.ArmorState,
+	amount: number,
+	element: Types.Element,
+	multiplier: number?
+): (number, { Types.ArmorId })
+	local scale = (if element == "Heavy" then Config.ARMOR_HEAVY else 1) * (multiplier or 1)
 	local broken = {}
 	while amount > 0 and #state > 0 do
 		local piece = state[1]

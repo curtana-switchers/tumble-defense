@@ -8,7 +8,7 @@
 -- Armored enemies wear their pieces (ArmorLook); damage to armor flashes and clanks, and a piece that breaks or
 -- is knocked off flies away as local debris, as do the ones left when it pops.
 -- Enchanted enemies show their aura (AuraLook: particles, glow and a ground ring as far as it reaches) and its
--- name first among the labels.
+-- name first among the labels; while Hushed the aura's look switches off and its name fades.
 -- Attributes are mirrored into a table on change rather than read every frame. Enemies off-screen aren't posed,
 -- and far ones are posed less often (Config.ENEMY_FAR_ANIM_DISTANCE).
 -- The visual is local to this client; the server only has the tagged Folder.
@@ -42,6 +42,8 @@ local RECOIL_MIN = 0.3
 -- How far the body color leans toward its strongest status's color.
 local STATUS_TINT = 0.6
 local STATUS_PARTICLES = 8 -- per second
+-- How faded a Hushed enemy's aura name is.
+local HUSHED_FADE = 0.6
 local JUGGLE_COLOR = Color3.fromRGB(255, 120, 220)
 local ARMOR_COLOR = Color3.fromRGB(200, 205, 215)
 
@@ -61,7 +63,7 @@ local function readStatuses(attributes: { [string]: unknown }): { Shown }
 	local shown = {}
 	for status, stats in Config.STATUSES do
 		local stacks = attributes[STATUS_ATTRS[status]]
-		if typeof(stacks) == "number" and not stats.hidden then
+		if typeof(stacks) == "number" then
 			table.insert(shown, { stats = stats, stacks = stacks })
 		end
 	end
@@ -225,8 +227,17 @@ return function(instance: Instance): Types.Cleanup
 				child:Destroy()
 			end
 		end
+		local hushed = false
+		for _, entry in shown do
+			hushed = hushed or entry.stats.hushes == true
+		end
 		if aura then
-			makeTag(aura.displayName, aura.color, 0).Parent = tags
+			local tag = makeTag(aura.displayName, aura.color, 0)
+			tag.TextTransparency = if hushed then HUSHED_FADE else 0
+			tag.Parent = tags
+		end
+		if auraLook then
+			AuraLook.hush(auraLook, hushed)
 		end
 		for i, entry in shown do
 			statusTag(entry, i).Parent = tags
