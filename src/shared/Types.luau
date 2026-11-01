@@ -42,7 +42,7 @@ export type EnemyStats = {
 	-- Coins a kill pays, split equally between the players in the match.
 	reward: number,
 	color: Color3,
-	-- Also hits defenses in reach, not just players.
+	-- Also hits defenses in reach (Dazing them), not just players.
 	attacksDefenses: boolean?,
 }
 
@@ -64,7 +64,7 @@ export type AuraStats = {
 	speed: number?,
 	-- Cooldown multiplier for defenses in it.
 	cooldown: number?,
-	-- The enemy carrying it also hits defenses in reach.
+	-- The enemy carrying it also hits defenses in reach (Dazing them).
 	attacksDefenses: boolean?,
 }
 
@@ -227,7 +227,6 @@ export type DefenseStats = {
 	height: number,
 	reach: number,
 	color: Color3,
-	maxHp: number,
 	cooldown: number,
 	windup: number,
 	damage: number,
@@ -254,7 +253,6 @@ export type DefenseTier = {
 	damage: number?,
 	cooldown: number?,
 	reach: number?,
-	maxHp: number?,
 	knockback: number?,
 	lift: number?,
 	splash: number?,

@@ -244,7 +244,7 @@ function BuildController.start()
 	local card = Ui.panel(panel, "Card")
 	card.Visible = false
 	local cardTitle = Ui.line(card, "Title", 6, 26)
-	local cardHp = Ui.line(card, "Hp", 34, 18)
+	local cardState = Ui.line(card, "State", 34, 18)
 	local cardNext = Ui.line(card, "Next", 58, 72)
 	cardNext.TextScaled = false
 	cardNext.TextSize = CARD_TEXT_SIZE
@@ -293,7 +293,7 @@ function BuildController.start()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- Lives under the hovered defense, so it goes when that defense is sold or destroyed: made anew per hover.
+	-- Lives under the hovered defense, so it goes when that defense is sold: made anew per hover.
 	local function newHighlight(): Highlight
 		local made = Instance.new("Highlight")
 		made.FillTransparency = 1
@@ -402,9 +402,8 @@ function BuildController.start()
 			return
 		end
 		cardTitle.Text = `{stats.displayName} · Tier {tier}/{UpgradeRules.MAX_TIER}`
-		local hp, maxHp =
-			defense:GetAttribute(ATTR.Hp) :: number? or 0, defense:GetAttribute(ATTR.MaxHp) :: number? or 0
-		cardHp.Text = `HP {math.ceil(hp)}/{maxHp}`
+		local dazedFor = (defense:GetAttribute(ATTR.DazedUntil) :: number? or 0) - workspace:GetServerTimeNow()
+		cardState.Text = if dazedFor > 0 then `Dazed · {math.ceil(dazedFor)}s` else "Working"
 		local nextTier = UpgradeRules.nextTier(id, tier)
 		if nextTier then
 			local lines = { `Tier {tier + 1}:` }

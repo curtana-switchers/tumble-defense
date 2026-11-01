@@ -9,7 +9,7 @@
 -- Shatter knocks a piece off. Defense hits also track the enemy's Juggle (`juggle`), with bonus coins via `onJuggle`.
 -- Enchanted enemies carry an aura (AuraRules): every Config.AURA_TICK the carriers are listed, auras speed up
 -- enemies in them, and `cooldownAt` tells DefenseService how much they jam a spot. Ogres and some auras' carriers
--- also hit defenses in reach (the `setDefenses` list and damage function), checked every Config.ENEMY_ATTACK_TICK.
+-- also hit defenses in reach (the `setDefenses` list and hit function, which Dazes them), checked every Config.ENEMY_ATTACK_TICK.
 -- Defenses read `snapshot`, every enemy's body built once per frame.
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy and
 -- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one and ServerStorage.DebugSpawnEnemy (kind,
@@ -83,7 +83,7 @@ local carriers: { AuraRules.Carrier } = {}
 local defenseList: () -> { Types.DefenseBody } = function()
 	return {}
 end
-local defenseDamage: (defense: Model, amount: number) -> () = function(_defense: Model, _amount: number) end
+local defenseHit: (defense: Model) -> () = function(_defense: Model) end
 local hitListener: ((position: Vector3, element: Types.Element) -> ())?
 local defeatListener: ((kind: Types.EnemyKind, armored: number) -> ())?
 local juggleListener: ((coins: number) -> ())?
@@ -412,9 +412,9 @@ function EnemyService.cooldownAt(position: Vector3): number
 	return AuraRules.cooldown(carriers, position)
 end
 
--- Sets where enemies that attack defenses find them (`list`) and how they hurt them (`damage`).
-function EnemyService.setDefenses(list: () -> { Types.DefenseBody }, damage: (defense: Model, amount: number) -> ())
-	defenseList, defenseDamage = list, damage
+-- Sets where enemies that attack defenses find them (`list`) and what a hit does to one (`hit`: Dazes it).
+function EnemyService.setDefenses(list: () -> { Types.DefenseBody }, hit: (defense: Model) -> ())
+	defenseList, defenseHit = list, hit
 end
 
 -- Where an enemy is right now, or nil if it is gone.
@@ -490,7 +490,7 @@ local function attack(
 		if nearest then
 			PlayerService.damage(nearest, stats.attackDamage)
 		elseif nearestDefense then
-			defenseDamage(nearestDefense, stats.attackDamage)
+			defenseHit(nearestDefense)
 		end
 	end
 end

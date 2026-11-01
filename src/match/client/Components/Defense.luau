@@ -4,9 +4,9 @@
 -- out, the Bonker's mallet drops to the floor). Drop: a blob falls to the floor (Magma Dropper). Beam: a
 -- straight beam to its Target. Lob: droplets arc to the Target (Sprinkler). Bolt: a zigzag to the Target and on
 -- along its Chain (Zapper Coil). Each plays its sound and bursts in its element's color where the hit lands,
--- timed to land with the windup. An HP bar shows above it once it is damaged; hits burst and clank, and at 0 HP
--- it breaks into flying chunks. Static sparks crackle off it while a Jamming aura is over it (Jam). Local to
--- this client. Gold pips on its back edge show its upgrade tier (Tier); an upgrade sparkles and chimes, and a
+-- timed to land with the windup. While Dazed (DazedUntil) it goes dim and stars circle over its outer face; the
+-- hit that Dazes it bursts and thunks. Static sparks crackle off it while a Jamming aura is over it (Jam). Local
+-- to this client. Gold pips on its back edge show its upgrade tier (Tier); an upgrade sparkles and chimes, and a
 -- Striker's reach follows its new zone.
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,7 +17,6 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local Effects = require(script.Parent.Parent.Effects)
-local Scatter = require(script.Parent.Parent.Scatter)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
@@ -30,7 +29,6 @@ local MIN_OUT_TIME = 0.06
 local BACK_TIME = 0.35
 local BEAM_TIME = 0.12
 local BEAM_WIDTH = 0.3
-local HP_COLOR = Color3.fromRGB(90, 230, 110)
 local DROP_SIZE = 1.4
 local DROPLETS = 5
 local DROPLET_SIZE = 0.5
@@ -42,10 +40,12 @@ local BOLT_JITTER = 0.8 -- studs
 -- Matches the Jamming aura's color (Config.AURAS).
 local JAM_COLOR = Config.AURAS.Jamming.color
 local JAM_SPARKS = 20 -- per second
--- Breaking apart: chunks fly this fast sideways and up, for this many seconds.
-local BREAK_OUT = 18
-local BREAK_UP = 25
-local BREAK_LIFE = 1.5
+local DAZE_COLOR = Color3.fromRGB(255, 230, 90)
+local DAZE_STARS = 3
+local DAZE_STAR_SIZE = 0.45
+local DAZE_SPIN = 5 -- radians per second
+-- How much darker a Dazed defense looks (its Highlight's fill transparency).
+local DAZE_DIM = 0.55
 local PIP_COLOR = Color3.fromRGB(255, 210, 70)
 local PIP_SIZE = 0.3
 local PIP_GAP = 0.55
@@ -96,29 +96,6 @@ local function bolt(from: Vector3, to: Vector3, color: Color3)
 	end
 end
 
-local function buildHpBar(body: BasePart): (BillboardGui, Frame)
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "Hp"
-	gui.Adornee = body
-	gui.Size = UDim2.fromOffset(60, 8)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, body.Size.Y / 2 + 2, 0)
-	gui.LightInfluence = 0
-	gui.MaxDistance = 120
-	gui.Enabled = false
-	local back = Instance.new("Frame")
-	back.Size = UDim2.fromScale(1, 1)
-	back.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
-	back.BorderSizePixel = 0
-	back.Parent = gui
-	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(1, 1)
-	fill.BackgroundColor3 = HP_COLOR
-	fill.BorderSizePixel = 0
-	fill.Parent = back
-	gui.Parent = body
-	return gui, fill
-end
-
 -- Static sparks crackling off a jammed defense's body (`size`), off until enabled.
 local function buildJamSparks(attachment: Attachment, size: Vector3): ParticleEmitter
 	local sparks = Instance.new("ParticleEmitter")
@@ -134,18 +111,6 @@ local function buildJamSparks(attachment: Attachment, size: Vector3): ParticleEm
 	sparks.Size = NumberSequence.new(math.min(size.X, size.Z) * 0.08)
 	sparks.Parent = attachment
 	return sparks
-end
-
--- A destroyed defense: local copies of its parts fly apart (Scatter) while the server removes the real ones.
-local function breakApart(model: Instance, center: Vector3)
-	for _, part in model:GetChildren() do
-		if part:IsA("BasePart") then
-			local chunk = part:Clone()
-			chunk:ClearAllChildren()
-			Scatter.fling("DefenseChunk", { chunk }, center, Vector3.zero, BREAK_OUT, BREAK_UP, BREAK_LIFE)
-			part.Transparency = 1
-		end
-	end
 end
 
 return function(instance: Instance): Types.Cleanup
@@ -277,27 +242,63 @@ return function(instance: Instance): Types.Cleanup
 		end)
 	end
 
-	local hpGui, hpFill = buildHpBar(bodyPart)
-	local lastHp = instance:GetAttribute(ATTR.Hp)
-	local function showHp()
-		local hp, maxHp = instance:GetAttribute(ATTR.Hp), instance:GetAttribute(ATTR.MaxHp)
-		if typeof(hp) ~= "number" or typeof(maxHp) ~= "number" or maxHp <= 0 then
+	-- Dazed: a dim Highlight and stars circling over the outer face, until DazedUntil passes.
+	local dazeFolder: Folder? = nil
+	local dazeSpin: RBXScriptConnection? = nil
+	local function endDaze()
+		if dazeSpin then
+			dazeSpin:Disconnect()
+			dazeSpin = nil
+		end
+		if dazeFolder then
+			dazeFolder:Destroy()
+			dazeFolder = nil
+		end
+	end
+	local function showDaze()
+		local untilTime = instance:GetAttribute(ATTR.DazedUntil)
+		if typeof(untilTime) ~= "number" or workspace:GetServerTimeNow() >= untilTime then
 			return
 		end
-		hpGui.Enabled = hp < maxHp and hp > 0
-		hpFill.Size = UDim2.fromScale(hp / maxHp, 1)
-		if typeof(lastHp) == "number" and hp < lastHp then
-			Effects.burst(bodyPart.Position, stats.color, 8, 18, 0.5)
-			if hp > 0 then
-				Sounds.play("DefenseHit", bodyPart.Position)
-			else
-				breakApart(instance, bodyPart.Position)
-				Sounds.play("DefenseBreak", bodyPart.Position)
-			end
+		Effects.burst(bodyPart.Position, DAZE_COLOR, 10, 16, 0.5)
+		Sounds.play("DefenseDazed", bodyPart.Position)
+		if dazeFolder then
+			return
 		end
-		lastHp = hp
+		local made = Instance.new("Folder")
+		made.Name = "Daze"
+		local dim = Instance.new("Highlight")
+		dim.FillColor = Color3.new(0, 0, 0)
+		dim.FillTransparency = DAZE_DIM
+		dim.OutlineTransparency = 1
+		dim.Adornee = instance
+		dim.Parent = made
+		local stars = {}
+		for i = 1, DAZE_STARS do
+			local star = makePart("Star", Vector3.one * DAZE_STAR_SIZE, DAZE_COLOR, made)
+			star.Shape = Enum.PartType.Ball
+			star.Material = Enum.Material.Neon
+			stars[i] = star
+		end
+		made.Parent = instance
+		dazeFolder = made
+		local size = bodyPart.Size
+		local center = bodyPart.CFrame * CFrame.new(0, size.Y / 2 + 1, 0)
+		local radius = math.min(size.X, size.Z) * 0.35 + 0.4
+		dazeSpin = RunService.RenderStepped:Connect(function()
+			local current = instance:GetAttribute(ATTR.DazedUntil)
+			if typeof(current) ~= "number" or workspace:GetServerTimeNow() >= current then
+				endDaze()
+				return
+			end
+			local turn = os.clock() * DAZE_SPIN
+			for i, star in stars do
+				local angle = turn + (i - 1) * 2 * math.pi / DAZE_STARS
+				star.CFrame = center * CFrame.Angles(0, angle, 0) * CFrame.new(radius, 0.2 * math.sin(angle * 2), 0)
+			end
+		end)
 	end
-	showHp()
+	showDaze()
 
 	local jamAttachment = Instance.new("Attachment")
 	jamAttachment.Parent = bodyPart
@@ -334,7 +335,7 @@ return function(instance: Instance): Types.Cleanup
 
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.FiredAt):Connect(fire))
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Tier):Connect(showTier))
-	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Hp):Connect(showHp))
+	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.DazedUntil):Connect(showDaze))
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Jam):Connect(showJam))
 
 	return function()
@@ -344,7 +345,7 @@ return function(instance: Instance): Types.Cleanup
 		if striker then
 			striker:Destroy()
 		end
-		hpGui:Destroy()
+		endDaze()
 		jamAttachment:Destroy()
 		pips:Destroy()
 	end

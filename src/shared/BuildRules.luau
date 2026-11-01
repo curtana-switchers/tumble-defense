@@ -15,10 +15,11 @@ BuildRules.DEFENSES_FOLDER = "Defenses"
 
 -- Player: Coins (number).
 -- Defense Model: Defense (DefenseId), Owner (UserId), Grid (index), X, Z (first cell), Rotation (quarter turns),
---   Spent (coins put into it, upgrades included, refunded in part on sale), Tier (UpgradeRules, 0 when placed), Hp, MaxHp, Zone/ZoneSize/ZoneRound (its
+--   Spent (coins put into it, upgrades included, refunded in part on sale), Tier (UpgradeRules, 0 when placed), Zone/ZoneSize/ZoneRound (its
 --   Types.Zone, see DefenseRules), FiredAt (server time it last fired), Target (towers: where that shot's
 --   target was, set just before FiredAt), Chain (towers: the jumps that shot made, DefenseRules.encodeChain),
---   Jam (cooldown multiplier from a Jamming aura, nil when none).
+--   Jam (cooldown multiplier from a Jamming aura, nil when none), DazedUntil (server time its Daze ends; it
+--   doesn't fire before then).
 BuildRules.ATTR = table.freeze({
 	Coins = "Coins",
 	Defense = "Defense",
@@ -29,8 +30,6 @@ BuildRules.ATTR = table.freeze({
 	Rotation = "Rotation",
 	Spent = "Spent",
 	Tier = "Tier",
-	Hp = "Hp",
-	MaxHp = "MaxHp",
 	Zone = "Zone",
 	ZoneSize = "ZoneSize",
 	ZoneRound = "ZoneRound",
@@ -38,6 +37,7 @@ BuildRules.ATTR = table.freeze({
 	Target = "Target",
 	Chain = "Chain",
 	Jam = "Jam",
+	DazedUntil = "DazedUntil",
 })
 
 -- Upper bounds for remote arguments.

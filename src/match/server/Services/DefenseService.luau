@@ -1,15 +1,15 @@
 --!strict
 -- Placing, upgrading and selling defenses on the arena's grids (BuildRules), in the build phase only. Only traps in
 -- the player's loadout can be placed (LoadoutService). Placing
--- and upgrading (UpgradeRules: Tier, MaxHp and Zone change) spend coins (EconomyService); selling refunds part
+-- and upgrading (UpgradeRules: Tier and Zone change) spend coins (EconomyService); selling refunds part
 -- of all that was spent. Upgrades and sales are for the owner or, once they left, anyone.
 -- Grids reach clients as ReplicatedStorage[BuildRules.FOLDER] attributes; placed defenses are Models in
 -- Workspace[BuildRules.DEFENSES_FOLDER] with BuildRules.ATTR, tagged DefenseRules.TAG and their kind, which
 -- binds their behavior (Components/Trap, Components/Tower; hits go through `strike`, surfaces left behind through
--- `leave`). Defenses have HP and are destroyed at 0 (`damage`); enemies that attack defenses find them through
--- `bodies` (EnemyService.setDefenses). Every Config.AURA_TICK each defense's Jam attribute is set from the
+-- `leave`). Defenses have no HP: enemies that attack defenses find them through `bodies` and Daze the one they
+-- hit (`daze`, EnemyService.setDefenses), which switches it off for Config.DEFENSE_DAZE_TIME (`dazed`). Every Config.AURA_TICK each defense's Jam attribute is set from the
 -- Jamming auras over it (EnemyService.cooldownAt), which lengthens its cooldowns (`cooldown`).
--- In Studio, ServerStorage.DebugDamageDefense (BindableEvent: defense Model, amount) damages one, for tests.
+-- In Studio, ServerStorage.DebugDazeDefense (BindableEvent: defense Model) Dazes one, for tests.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -45,8 +45,6 @@ local occupied: { [string]: Model } = {}
 -- Every standing defense's body, and the same as a list (built on use, cleared when `placed` changes).
 local placed: { [Model]: Types.DefenseBody } = {}
 local placedList: { Types.DefenseBody }? = nil
--- Seconds a destroyed defense's instance stays, so clients see its last hit (Hp 0) and break it apart.
-local DESTROY_LINGER = 0.2
 
 local function cellsOf(defense: Model): { string }
 	local stats = Config.DEFENSES[defense:GetAttribute(ATTR.Defense) :: string]
@@ -88,8 +86,6 @@ function DefenseService.place(
 	defense:SetAttribute(ATTR.Rotation, rotation)
 	defense:SetAttribute(ATTR.Spent, stats.cost)
 	defense:SetAttribute(ATTR.Tier, 0)
-	defense:SetAttribute(ATTR.Hp, stats.maxHp)
-	defense:SetAttribute(ATTR.MaxHp, stats.maxHp)
 	defense:SetAttribute(ATTR.Zone, zone.cframe)
 	defense:SetAttribute(ATTR.ZoneSize, zone.size)
 	defense:SetAttribute(ATTR.ZoneRound, zone.round)
@@ -114,26 +110,17 @@ local function remove(defense: Model)
 	defense:Destroy()
 end
 
--- Lowers a defense's HP; at 0 it is destroyed. True when this damage destroyed it. A destroyed defense stops
--- working at once (its kind tag goes) but its instance stays DESTROY_LINGER seconds for clients.
-function DefenseService.damage(defense: Model, amount: number): boolean
-	local hp = defense:GetAttribute(ATTR.Hp)
-	if not placed[defense] or typeof(hp) ~= "number" or amount <= 0 then
-		return false
+-- Dazes a standing defense: it doesn't fire for Config.DEFENSE_DAZE_TIME from now (a new Daze restarts it).
+function DefenseService.daze(defense: Model)
+	if placed[defense] then
+		defense:SetAttribute(ATTR.DazedUntil, workspace:GetServerTimeNow() + Config.DEFENSE_DAZE_TIME)
 	end
-	hp = math.max(0, hp - amount)
-	defense:SetAttribute(ATTR.Hp, hp)
-	if hp == 0 then
-		for _, key in cellsOf(defense) do
-			occupied[key] = nil
-		end
-		placed[defense] = nil
-		placedList = nil
-		defense:RemoveTag(Config.DEFENSES[defense:GetAttribute(ATTR.Defense) :: string].kind)
-		task.delay(DESTROY_LINGER, defense.Destroy, defense)
-		return true
-	end
-	return false
+end
+
+-- True while `defense` is Dazed at server time `time`.
+function DefenseService.dazed(defense: Model, time: number): boolean
+	local untilTime = defense:GetAttribute(ATTR.DazedUntil)
+	return typeof(untilTime) == "number" and time < untilTime
 end
 
 -- Every standing defense's body. Shared, read only.
@@ -191,8 +178,7 @@ local function mayManage(player: Player, defense: Model): boolean
 	return placed[defense] ~= nil and (owner == player.UserId or not Players:GetPlayerByUserId(owner :: number))
 end
 
--- Buys `defense`'s next tier for `player`. Its HP rises by as much as its max HP does, and its zone follows its
--- new reach. True when upgraded.
+-- Buys `defense`'s next tier for `player`. Its zone follows its new reach. True when upgraded.
 function DefenseService.upgrade(player: Player, defense: Model): boolean
 	if not mayManage(player, defense) then
 		return false
@@ -204,7 +190,6 @@ function DefenseService.upgrade(player: Player, defense: Model): boolean
 	if not nextTier or not stats or not EconomyService.spend(player, nextTier.cost) then
 		return false
 	end
-	local hp, maxHp = defense:GetAttribute(ATTR.Hp) :: number, defense:GetAttribute(ATTR.MaxHp) :: number
 	local zone = DefenseRules.zone(
 		grids[defense:GetAttribute(ATTR.Grid) :: number],
 		stats,
@@ -214,8 +199,6 @@ function DefenseService.upgrade(player: Player, defense: Model): boolean
 		groundY
 	)
 	defense:SetAttribute(ATTR.Spent, (defense:GetAttribute(ATTR.Spent) :: number) + nextTier.cost)
-	defense:SetAttribute(ATTR.MaxHp, stats.maxHp)
-	defense:SetAttribute(ATTR.Hp, math.clamp(hp + stats.maxHp - maxHp, 1, stats.maxHp))
 	defense:SetAttribute(ATTR.Zone, zone.cframe)
 	defense:SetAttribute(ATTR.ZoneSize, zone.size)
 	-- Last: Trap, Tower and clients reload stats and zone when it changes.
@@ -265,7 +248,7 @@ function DefenseService.start(
 	end
 	state.Parent = ReplicatedStorage
 	folder.Parent = workspace
-	EnemyService.setDefenses(DefenseService.bodies, DefenseService.damage)
+	EnemyService.setDefenses(DefenseService.bodies, DefenseService.daze)
 
 	local nextJamTick = 0
 	RunService.Heartbeat:Connect(function()
@@ -312,14 +295,14 @@ function DefenseService.start(
 	end)
 
 	if RunService:IsStudio() then
-		local debugDamage = Instance.new("BindableEvent")
-		debugDamage.Name = "DebugDamageDefense"
-		debugDamage.Event:Connect(function(defense: unknown, amount: unknown)
-			if typeof(defense) == "Instance" and defense:IsA("Model") and typeof(amount) == "number" then
-				DefenseService.damage(defense, amount)
+		local debugDaze = Instance.new("BindableEvent")
+		debugDaze.Name = "DebugDazeDefense"
+		debugDaze.Event:Connect(function(defense: unknown)
+			if typeof(defense) == "Instance" and defense:IsA("Model") then
+				DefenseService.daze(defense)
 			end
 		end)
-		debugDamage.Parent = ServerStorage
+		debugDaze.Parent = ServerStorage
 	end
 end
 

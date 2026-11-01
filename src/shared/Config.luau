@@ -118,7 +118,7 @@ Config.ARMOR_STATUSES = { "Shocked", "Electrocuted", "Chilled", "Frozen", "Stead
 -- Coins a kill pays on top of the enemy's reward, per piece it spawned with.
 Config.ARMOR_REWARD = 0.25
 
--- Enchanted (AuraRules): auras an enemy can carry. Enemies attack defenses for their attackDamage, like players.
+-- Enchanted (AuraRules): auras an enemy can carry. Enemies that attack defenses Daze them (DEFENSE_DAZE_TIME).
 Config.AURAS = {
 	Swift = { displayName = "Swift", color = Color3.fromRGB(110, 255, 190), look = "Gust", radius = 12, speed = 1.4 },
 	Jamming = {
@@ -157,7 +157,6 @@ Config.DEFENSES = {
 		height = 0.6,
 		reach = 4,
 		color = Color3.fromRGB(90, 200, 120),
-		maxHp = 200,
 		cooldown = 3,
 		windup = 0.1,
 		damage = 10,
@@ -168,7 +167,7 @@ Config.DEFENSES = {
 		shot = "Striker",
 		upgrades = {
 			{ cost = 75, damage = 15, cooldown = 2.6 },
-			{ cost = 125, knockback = 38, lift = 60, maxHp = 260 },
+			{ cost = 125, knockback = 38, lift = 60, cooldown = 2.3 },
 			{ cost = 200, damage = 25, cooldown = 2, reach = 5 },
 		},
 	},
@@ -185,7 +184,6 @@ Config.DEFENSES = {
 		height = 3,
 		reach = 16,
 		color = Color3.fromRGB(80, 170, 255),
-		maxHp = 150,
 		cooldown = 1.2,
 		windup = 0.35,
 		damage = 4,
@@ -217,7 +215,6 @@ Config.DEFENSES = {
 		height = 1.5,
 		reach = 10,
 		color = Color3.fromRGB(230, 70, 90),
-		maxHp = 200,
 		cooldown = 2.5,
 		windup = 0.15,
 		damage = 25,
@@ -229,7 +226,7 @@ Config.DEFENSES = {
 		upgrades = {
 			{ cost = 90, damage = 35 },
 			{ cost = 140, knockback = 75, cooldown = 2.1 },
-			{ cost = 210, damage = 50, reach = 13, maxHp = 280 },
+			{ cost = 210, damage = 50, reach = 13, cooldown = 1.8 },
 		},
 	},
 	ZapperCoil = {
@@ -245,7 +242,6 @@ Config.DEFENSES = {
 		height = 2.5,
 		reach = 20,
 		color = Color3.fromRGB(255, 220, 60),
-		maxHp = 150,
 		cooldown = 1.5,
 		windup = 0,
 		damage = 12,
@@ -276,7 +272,6 @@ Config.DEFENSES = {
 		height = 2,
 		reach = 6,
 		color = Color3.fromRGB(80, 150, 135),
-		maxHp = 250,
 		cooldown = 4,
 		windup = 0.35,
 		damage = 40,
@@ -288,7 +283,7 @@ Config.DEFENSES = {
 		shot = "Striker",
 		upgrades = {
 			{ cost = 110, damage = 55 },
-			{ cost = 160, reach = 8, maxHp = 320 },
+			{ cost = 160, reach = 8, cooldown = 3.6 },
 			{ cost = 250, damage = 75, cooldown = 3.2 },
 		},
 	},
@@ -305,7 +300,6 @@ Config.DEFENSES = {
 		height = 2,
 		reach = 3,
 		color = Color3.fromRGB(255, 90, 30),
-		maxHp = 150,
 		cooldown = 3,
 		windup = 0.4,
 		damage = 15,
@@ -328,6 +322,9 @@ Config.DEFENSES = {
 -- off. A tower's range reaches this far above it.
 Config.TRAP_FLOOR_ZONE_HEIGHT = 2
 Config.TOWER_ZONE_HEADROOM = 8
+-- Defenses have no HP: an enemy that attacks defenses (Ogres, Jamming carriers) Dazes the one it hits, switching it
+-- off for this many seconds (a new hit restarts it).
+Config.DEFENSE_DAZE_TIME = 4
 -- Seconds between a defense's checks for enemies in its zone.
 Config.DEFENSE_TICK = 0.1
 -- Seconds between the server's checks for players and defenses in reach of walking enemies.
@@ -487,9 +484,8 @@ Config.SOUNDS = {
 	-- Placeholder: PlaceDefense pitched up.
 	UpgradeDefense = { id = "98953938446299", volume = 0.7, pitch = 1.4 },
 	PlaceDenied = { id = "77367358303931", volume = 0.5, pitch = 1 },
-	-- Placeholders reusing other sounds until their own files are made.
-	DefenseHit = { id = "104998784598864", volume = 0.5, pitch = 1.3 },
-	DefenseBreak = { id = "70986592231160", volume = 0.8, pitch = 0.8 },
+	-- Placeholder reusing another sound until its own file is made.
+	DefenseDazed = { id = "104998784598864", volume = 0.6, pitch = 0.7 },
 	-- Placeholders: phase banners.
 	WaveStart = { id = "73669412232106", volume = 0.6, pitch = 0.8 },
 	WaveCleared = { id = "98953938446299", volume = 0.6, pitch = 1.2 },

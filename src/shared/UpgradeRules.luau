@@ -36,12 +36,6 @@ local SHOWN: { { label: string, get: (stats: Types.DefenseStats) -> number } } =
 		end,
 	},
 	{
-		label = "Max HP",
-		get = function(s)
-			return s.maxHp
-		end,
-	},
-	{
 		label = "Knockback",
 		get = function(s)
 			return s.knockback
@@ -77,7 +71,6 @@ local function apply(stats: Types.DefenseStats, tier: Types.DefenseTier)
 	stats.damage = tier.damage or stats.damage
 	stats.cooldown = tier.cooldown or stats.cooldown
 	stats.reach = tier.reach or stats.reach
-	stats.maxHp = tier.maxHp or stats.maxHp
 	stats.knockback = tier.knockback or stats.knockback
 	stats.lift = tier.lift or stats.lift
 	stats.splash = tier.splash or stats.splash
