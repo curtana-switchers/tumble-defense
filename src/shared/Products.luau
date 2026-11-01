@@ -1,0 +1,65 @@
+--!strict
+-- Prices of Config.PRODUCTS and Config.PASSES, read from Roblox (Managed Pricing sets them, and regional
+-- pricing means each player sees their own, so clients read their own). Lookups start on first use and
+-- are cached; until one lands (or for a placeholder id 0) there is no price. Also names the player
+-- attributes Marketplace sets for owned passes.
+local MarketplaceService = game:GetService("MarketplaceService")
+
+local Config = require(script.Parent.Config)
+local Types = require(script.Parent.Types)
+
+export type Kind = "Product" | "Pass"
+
+local Products = {}
+
+-- id -> price in Robux, false while looking it up or waiting to retry.
+local prices: { [number]: number | false } = {}
+
+local function lookup(id: number, infoType: Enum.InfoType)
+	prices[id] = false
+	task.spawn(function()
+		local ok, info = pcall(MarketplaceService.GetProductInfoAsync, MarketplaceService, id, infoType)
+		local price = if ok and typeof(info) == "table" then info.PriceInRobux else nil
+		if typeof(price) == "number" then
+			prices[id] = price
+			return
+		end
+		warn(`[Products] price lookup for {id} failed: {if ok then "no price" else info}`)
+		task.delay(Config.PRICE_RETRY_TIME, function()
+			prices[id] = nil
+		end)
+	end)
+end
+
+local function entry(kind: Kind, key: string): Types.Product
+	local item = if kind == "Product" then Config.PRODUCTS[key] else Config.PASSES[key]
+	assert(item, `Unknown {kind} {key}`)
+	return item
+end
+
+-- The Robux price of `key`, or nil while unknown. Never yields.
+function Products.price(kind: Kind, key: string): number?
+	local id = entry(kind, key).id
+	if id == 0 then
+		return nil
+	end
+	local price = prices[id]
+	if price == nil then
+		lookup(id, if kind == "Product" then Enum.InfoType.Product else Enum.InfoType.GamePass)
+		return nil
+	end
+	return if typeof(price) == "number" then price else nil
+end
+
+-- The price for buttons: "R$ 25", or "Robux" while unknown.
+function Products.priceText(kind: Kind, key: string): string
+	local price = Products.price(kind, key)
+	return if price then `R$ {price}` else "Robux"
+end
+
+-- The player attribute that is true while they own pass `key`.
+function Products.passAttr(key: string): string
+	return `Pass{key}`
+end
+
+return Products

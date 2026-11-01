@@ -71,7 +71,10 @@ function DefenseService.place(
 		return nil
 	end
 	local problem = BuildRules.canPlace(grids, occupied, stats, gridIndex, x, z, EconomyService.get(player), position)
-	if problem or not EconomyService.spend(player, stats.cost) then
+	if
+		problem
+		or not EconomyService.spend(player, stats.cost, Enum.AnalyticsEconomyTransactionType.Gameplay, `Place:{id}`)
+	then
 		return nil
 	end
 	local grid = grids[gridIndex]
@@ -187,7 +190,16 @@ function DefenseService.upgrade(player: Player, defense: Model): boolean
 	local tier = UpgradeRules.tier(defense:GetAttribute(ATTR.Tier))
 	local nextTier = UpgradeRules.nextTier(id, tier)
 	local stats = UpgradeRules.stats(id, tier + 1)
-	if not nextTier or not stats or not EconomyService.spend(player, nextTier.cost) then
+	if
+		not nextTier
+		or not stats
+		or not EconomyService.spend(
+			player,
+			nextTier.cost,
+			Enum.AnalyticsEconomyTransactionType.Gameplay,
+			`Upgrade:{id}:{tier + 1}`
+		)
+	then
 		return false
 	end
 	local zone = DefenseRules.zone(
@@ -211,7 +223,11 @@ function DefenseService.sell(player: Player, defense: Model): boolean
 	if not mayManage(player, defense) then
 		return false
 	end
-	EconomyService.give(player, BuildRules.refund(defense:GetAttribute(ATTR.Spent) :: number))
+	EconomyService.give(
+		player,
+		BuildRules.refund(defense:GetAttribute(ATTR.Spent) :: number),
+		`Sell:{defense:GetAttribute(ATTR.Defense)}`
+	)
 	remove(defense)
 	return true
 end

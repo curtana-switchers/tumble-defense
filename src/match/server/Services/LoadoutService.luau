@@ -71,9 +71,10 @@ end
 -- (MatchRules.ATTR.Wave). Call once.
 function LoadoutService.start(canSwap: (player: Player) -> boolean, getWave: () -> number)
 	-- Pays this swap's cost; false when the player can't.
-	local function pay(player: Player): boolean
+	local function pay(player: Player, id: string): boolean
 		local cost = LoadoutRules.swapCost(getWave())
-		return cost == 0 or EconomyService.spend(player, cost)
+		return cost == 0
+			or EconomyService.spend(player, cost, Enum.AnalyticsEconomyTransactionType.Gameplay, `Swap:{id}`)
 	end
 
 	RemoteService.listen(
@@ -84,7 +85,7 @@ function LoadoutService.start(canSwap: (player: Player) -> boolean, getWave: () 
 			if not id or not slots[player] or not canSwap(player) or WeaponService.weaponOf(player) == id then
 				return
 			end
-			if pay(player) then
+			if pay(player, id) then
 				WeaponService.equip(player, id)
 			end
 		end
@@ -98,7 +99,7 @@ function LoadoutService.start(canSwap: (player: Player) -> boolean, getWave: () 
 				return
 			end
 			local new, changed = LoadoutRules.setStarterTrap(own, index :: number, id :: Types.DefenseId)
-			if new and (not changed or pay(player)) then
+			if new and (not changed or pay(player, id :: string)) then
 				setSlots(player, new)
 			end
 		end

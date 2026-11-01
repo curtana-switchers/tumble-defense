@@ -1,20 +1,32 @@
 --!strict
--- Every Robux purchase goes through here, like teleports through Teleport. Products are Config.PRODUCTS; the
--- server prompts them (`prompt`) after checking the player may buy, and the one ProcessReceipt callback hands
--- each receipt to the product's `onPurchase` handler, which grants it in this match. A product whose id is
--- still a placeholder (0) is faked as bought in Studio and refused live. Receipts this server granted are
--- remembered so a repeated one isn't granted twice; anything not granted (player gone, no handler) is left
--- for Roblox to retry. Saving receipts comes with persistence (M3).
+-- Every Robux purchase goes through here, like teleports through Teleport. Prices are Roblox's (Products).
+-- Developer products are Config.PRODUCTS: the server prompts them (`prompt`) after checking the player may
+-- buy, and the one ProcessReceipt callback hands each receipt to the product's `onPurchase` handler, which
+-- grants it in this match. Rewarded ads (AdService) pay out the same way, through a receipt from the
+-- AdReward channel. Receipts this server granted are remembered so a repeated one isn't granted twice;
+-- anything not granted (player gone, no handler) is left for Roblox to retry. Saving receipts comes with
+-- persistence.
+-- Game passes are Config.PASSES: `start` looks up what each player owns (cached, shown as their
+-- Products.passAttr attributes), `promptPass` sells one and `onPass` handlers run when it's bought here.
+-- A placeholder id (0) is faked as bought in Studio and refused live; a placeholder pass is owned only
+-- after a faked purchase.
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Analytics = require(script.Parent.Analytics)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Products = require(ReplicatedStorage.Shared.Products)
+local Types = require(ReplicatedStorage.Shared.Types)
 
+-- How a product was paid for: Robux, or watching a rewarded ad.
+export type Source = "Robux" | "Ad"
 -- Grants one purchase of a product to `player`. Returns false when it can't be granted right now.
-export type Handler = (player: Player) -> boolean
+export type Handler = (player: Player, source: Source) -> boolean
+-- Runs when `player` buys a pass on this server (after it shows as owned).
+export type PassHandler = (player: Player) -> ()
 
 -- Seconds a faked Studio purchase takes, standing in for the purchase prompt.
 local FAKE_PROMPT_TIME = 0.5
@@ -22,29 +34,36 @@ local FAKE_PROMPT_TIME = 0.5
 local Marketplace = {}
 
 local handlers: { [string]: Handler } = {}
+local passHandlers: { [string]: { PassHandler } } = {}
 local granted: { [string]: true } = {}
 -- Player -> whether paid random items are allowed for them (PolicyService), once looked up.
 local paidRandom: { [Player]: boolean } = {}
+-- Player -> pass key -> owned, once looked up.
+local passes: { [Player]: { [string]: boolean } } = {}
 local listening = false
 
-local function keyOf(productId: number): string?
-	for key, product in Config.PRODUCTS do
-		if product.id == productId and product.id ~= 0 then
+local function keyOf(list: { [string]: Types.Product }, id: number): string?
+	for key, item in list do
+		if item.id == id and item.id ~= 0 then
 			return key
 		end
 	end
 	return nil
 end
 
-local function grant(player: Player, key: string): boolean
+local function grant(player: Player, key: string, source: Source): boolean
 	local handler = handlers[key]
 	if not handler then
 		return false
 	end
-	local ok, result = pcall(handler, player)
+	local ok, result = pcall(handler, player, source)
 	if not ok then
 		warn(`[Marketplace] granting {key} to {player.Name} failed: {result}`)
 		return false
+	end
+	if result == true then
+		print(`[Marketplace] granted {key} to {player.Name} ({source})`)
+		Analytics.event(player, "ProductGranted", 1, { key, source })
 	end
 	return result == true
 end
@@ -55,12 +74,14 @@ local function processReceipt(receipt: { [string]: any }): Enum.ProductPurchaseD
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
-	local key = keyOf(receipt.ProductId)
-	if not player or not key or not grant(player, key) then
+	local key = keyOf(Config.PRODUCTS, receipt.ProductId)
+	local source: Source = if receipt.ProductPurchaseChannel == Enum.ProductPurchaseChannel.AdReward
+		then "Ad"
+		else "Robux"
+	if not player or not key or not grant(player, key, source) then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	granted[purchaseId] = true
-	print(`[Marketplace] granted {key} to {player.Name}`)
 	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
 
@@ -74,31 +95,110 @@ function Marketplace.onPurchase(key: string, handler: Handler)
 	end
 end
 
-Players.PlayerRemoving:Connect(function(player)
-	paidRandom[player] = nil
-end)
-
 -- Shows `player` the purchase prompt for product `key`; the grant comes later through its handler. Returns
 -- false when it can't be shown (placeholder id on a live server, or the prompt failed).
 function Marketplace.prompt(player: Player, key: string): boolean
 	local product = Config.PRODUCTS[key]
 	assert(product, `Unknown product {key}`)
+	Analytics.event(player, "ProductPrompted", 1, { key })
 	if product.id == 0 then
 		if not RunService:IsStudio() then
 			warn(`[Marketplace] product {key} has no id yet (Config.PRODUCTS)`)
 			return false
 		end
-		print(`[Marketplace] Studio: faking a purchase of {key} ({product.robux} Robux) by {player.Name}`)
-		task.delay(FAKE_PROMPT_TIME, function()
-			if player.Parent == Players and grant(player, key) then
-				print(`[Marketplace] granted {key} to {player.Name}`)
-			end
-		end)
+		print(`[Marketplace] Studio: faking a purchase of {key} by {player.Name}`)
+		Marketplace.fakeGrant(player, key, "Robux")
 		return true
 	end
 	local ok, problem = pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, player, product.id)
 	if not ok then
 		warn(`[Marketplace] prompting {key} for {player.Name} failed: {problem}`)
+	end
+	return ok
+end
+
+-- Studio only: grants product `key` to `player` shortly, as if a receipt had come in from `source`.
+function Marketplace.fakeGrant(player: Player, key: string, source: Source)
+	assert(RunService:IsStudio(), "fakeGrant is Studio-only")
+	task.delay(FAKE_PROMPT_TIME, function()
+		if player.Parent == Players then
+			grant(player, key, source)
+		end
+	end)
+end
+
+local function setOwned(player: Player, key: string)
+	local owned = passes[player]
+	if not owned or owned[key] then
+		return
+	end
+	owned[key] = true
+	player:SetAttribute(Products.passAttr(key), true)
+	local list = passHandlers[key]
+	if list then
+		for _, handler in list do
+			task.spawn(handler, player)
+		end
+	end
+end
+
+local function lookUpPasses(player: Player)
+	local owned = {}
+	passes[player] = owned
+	for key, pass in Config.PASSES do
+		if pass.id == 0 then
+			continue
+		end
+		task.spawn(function()
+			local ok, has = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, pass.id)
+			if not ok then
+				warn(`[Marketplace] pass lookup {key} for {player.Name} failed: {has}`)
+			elseif has == true and passes[player] == owned then
+				owned[key] = true
+				player:SetAttribute(Products.passAttr(key), true)
+			end
+		end)
+	end
+end
+
+-- Whether `player` owns pass `key`, as far as this server knows (false until the lookup lands).
+function Marketplace.ownsPass(player: Player, key: string): boolean
+	assert(Config.PASSES[key], `Unknown pass {key}`)
+	local owned = passes[player]
+	return owned ~= nil and owned[key] == true
+end
+
+-- Runs `handler` whenever a player buys pass `key` on this server.
+function Marketplace.onPass(key: string, handler: PassHandler)
+	assert(Config.PASSES[key], `Unknown pass {key}`)
+	passHandlers[key] = passHandlers[key] or {}
+	table.insert(passHandlers[key], handler)
+end
+
+-- Shows `player` the purchase prompt for pass `key` unless they own it. False when it can't be shown.
+function Marketplace.promptPass(player: Player, key: string): boolean
+	local pass = Config.PASSES[key]
+	assert(pass, `Unknown pass {key}`)
+	if Marketplace.ownsPass(player, key) then
+		return false
+	end
+	Analytics.event(player, "PassPrompted", 1, { key })
+	if pass.id == 0 then
+		if not RunService:IsStudio() then
+			warn(`[Marketplace] pass {key} has no id yet (Config.PASSES)`)
+			return false
+		end
+		print(`[Marketplace] Studio: faking a purchase of pass {key} by {player.Name}`)
+		task.delay(FAKE_PROMPT_TIME, function()
+			if player.Parent == Players then
+				setOwned(player, key)
+			end
+		end)
+		return true
+	end
+	local ok, problem = pcall(MarketplaceService.PromptGamePassPurchase, MarketplaceService, player, pass.id)
+	if not ok then
+		warn(`[Marketplace] prompting pass {key} for {player.Name} failed: {problem}`)
 	end
 	return ok
 end
@@ -119,6 +219,26 @@ function Marketplace.paidRandomAllowed(player: Player): boolean
 		paidRandom[player] = allowed
 	end
 	return allowed
+end
+
+-- Looks up every player's passes and follows pass purchases. Call once per place, from Main.
+function Marketplace.start()
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+		local key = keyOf(Config.PASSES, passId)
+		if purchased and key and player:IsA("Player") then
+			print(`[Marketplace] {player.Name} bought pass {key}`)
+			Analytics.event(player, "PassBought", 1, { key })
+			setOwned(player, key)
+		end
+	end)
+	Players.PlayerAdded:Connect(lookUpPasses)
+	for _, player in Players:GetPlayers() do
+		lookUpPasses(player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		paidRandom[player] = nil
+		passes[player] = nil
+	end)
 end
 
 return Marketplace

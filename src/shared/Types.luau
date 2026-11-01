@@ -302,8 +302,15 @@ export type WeaponSpecial = {
 -- A sound effect: Roblox audio asset id ("" = silent for now), volume and base pitch (PlaybackSpeed).
 export type SoundEffect = { id: string, volume: number, pitch: number }
 
--- A Robux developer product (Marketplace): its id (0 = not created yet), price in Robux and shown name.
-export type Product = { id: number, robux: number, name: string }
+-- A Robux developer product or game pass (Marketplace): its id (0 = not created yet) and shown name. The
+-- price comes from Roblox (Products).
+export type Product = { id: number, name: string }
+
+-- How long a contextual offer shows and how soon it may show again (Offers), in seconds.
+export type OfferTiming = { duration: number, cooldown: number }
+
+-- One player's contextual offers (OfferRules): the one showing and until when, and when each last showed.
+export type OfferState = { current: string?, endsAt: number, shownAt: { [string]: number } }
 
 -- `order` sorts the picker. `cooldown` = seconds between attacks; `automatic` repeats while the button is held.
 -- Each hit launches the enemy away from the player at `knockback` studs per second, plus `lift` upward

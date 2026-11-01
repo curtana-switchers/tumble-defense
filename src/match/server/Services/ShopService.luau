@@ -123,7 +123,16 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 				slot :: number,
 				EconomyService.get(player)
 			)
-			if problem or not id or not EconomyService.spend(player, ShopRules.price(id)) then
+			if
+				problem
+				or not id
+				or not EconomyService.spend(
+					player,
+					ShopRules.price(id),
+					Enum.AnalyticsEconomyTransactionType.Shop,
+					`Shop:{id}`
+				)
+			then
 				return
 			end
 			shop.offers[offer :: number] = nil
@@ -139,7 +148,12 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 	RemoteService.listen("RequestRerollShop", {}, function(player)
 		local shop = shops[player]
 		local cost = shop and ShopRules.rerollCost(shop.rerolls)
-		if not shop or not cost or not atStall(player) or not EconomyService.spend(player, cost) then
+		if
+			not shop
+			or not cost
+			or not atStall(player)
+			or not EconomyService.spend(player, cost, Enum.AnalyticsEconomyTransactionType.Shop, "ShopReroll")
+		then
 			return
 		end
 		reroll(player, shop)

@@ -454,13 +454,36 @@ Config.SHOP_OFFERS = 3
 Config.SHOP_REROLL_COST = 50
 Config.SHOP_RANGE = 14
 
--- Robux developer products (Marketplace). Placeholders until the user creates them: id 0 = not created yet
--- (faked as bought in Studio, refused live). ShopReroll: more rerolls after the gold one, a paid random item
--- (odds shown, hidden where PolicyService restricts them). BuyIn: the defeat buy-in.
+-- Robux developer products and game passes (Marketplace): ids only, since Managed Pricing sets the prices
+-- (Products reads them). id 0 = not created yet: faked as bought in Studio, refused live. ShopReroll: more
+-- rerolls after the coin one, a paid random item (odds shown, hidden where PolicyService restricts them).
+-- BuyIn: Second Chance, the defeat buy-in.
 Config.PRODUCTS = table.freeze({
-	ShopReroll = { id = 0, robux = 25, name = "Shop Reroll" },
-	BuyIn = { id = 0, robux = 99, name = "Second Chance" },
+	ShopReroll = { id = 0, name = "Shop Reroll" },
+	BuyIn = { id = 0, name = "Second Chance" },
 } :: { [string]: Types.Product })
+-- Passes from DESIGN (Monetization); none grants anything yet.
+Config.PASSES = table.freeze({
+	Vip = { id = 0, name = "VIP" },
+	DoubleXp = { id = 0, name = "Double XP" },
+	LoadoutPresets = { id = 0, name = "Loadout Presets" },
+	ExtraStarterPick = { id = 0, name = "Extra Starter Pick" },
+} :: { [string]: Types.Product })
+-- Seconds before a failed price lookup (Products) is tried again.
+Config.PRICE_RETRY_TIME = 30
+
+-- Contextual offers (Offers, OfferRules): one per player at a time, shown for `duration` seconds and then not
+-- again for `cooldown` seconds. Products not listed use OFFER_DEFAULT.
+Config.OFFER_DEFAULT = { duration = 12, cooldown = 180 } :: Types.OfferTiming
+Config.OFFERS = table.freeze({} :: { [string]: Types.OfferTiming })
+
+-- Rewarded video ads (AdService, AdAvailability): seconds between the client's availability checks, and
+-- between two ads for one player.
+Config.AD_CHECK_INTERVAL = 30
+Config.AD_COOLDOWN = 60
+
+-- Analytics prints each event in Studio when this is true (nothing is sent from Studio either way).
+Config.ANALYTICS_STUDIO_LOG = false
 
 -- Sound effects (Sounds.play). Our own, made by scripts/gen_sounds.py into assets/sounds/ and uploaded;
 -- "" = silent. Frequent sounds sit quieter.

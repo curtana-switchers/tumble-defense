@@ -7,8 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local Config = require(ReplicatedStorage.Shared.Config)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
@@ -106,7 +106,7 @@ function EndScreen.start()
 			detailLabel.Text = `Retry wave {wave} from its start?`
 			offerLabel.Text = "One purchase saves the whole team"
 			local declined = player:GetAttribute(ATTR.BuyInDeclined) == true
-			buyButton.Text = `{Ui.key(BUY_KEY.Name)}Second Chance · {Config.PRODUCTS.BuyIn.robux} Robux`
+			buyButton.Text = `{Ui.key(BUY_KEY.Name)}Second Chance · {Products.priceText("Product", "BuyIn")}`
 			declineButton.Text = if declined then "Declined" else `{Ui.key(DECLINE_KEY.Name)}Decline`
 			Ui.paint(declineButton, if declined then COLOR.Off else COLOR.Bad, not declined)
 			local players = 0

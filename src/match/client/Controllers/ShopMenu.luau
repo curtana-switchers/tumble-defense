@@ -21,6 +21,7 @@ local LoadoutBar = require(ReplicatedStorage.Shared.LoadoutBar)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -335,7 +336,7 @@ function ShopMenu.start()
 		local robux = cost == nil and attributes[ShopRules.ATTR.PaidRandom] == true
 		rerollButton.Text = if cost
 			then `Reroll offers · {cost}`
-			elseif robux then `Reroll offers · R$ {Config.PRODUCTS.ShopReroll.robux}`
+			elseif robux then `Reroll offers · {Products.priceText("Product", "ShopReroll")}`
 			else "No rerolls left this wave"
 		local canReroll = robux or (cost ~= nil and coins >= cost)
 		Ui.paint(rerollButton, if robux then COLOR.Robux elseif canReroll then COLOR.Blue else COLOR.Off, canReroll)

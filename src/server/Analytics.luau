@@ -1,0 +1,106 @@
+--!strict
+-- Every AnalyticsService event goes through here: economy events (coins), funnel steps (a run's waves) and
+-- custom events (offers, purchases, quits). Calls never yield or throw, and skip players who left. Studio
+-- sends nothing; with Config.ANALYTICS_STUDIO_LOG it prints each event instead.
+local AnalyticsService = game:GetService("AnalyticsService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
+-- Up to 3 custom field values, sent as CustomField01-03 (each a short label, e.g. a product key).
+export type Fields = { string }
+
+local FIELD_KEYS = {
+	Enum.AnalyticsCustomFieldKeys.CustomField01.Name,
+	Enum.AnalyticsCustomFieldKeys.CustomField02.Name,
+	Enum.AnalyticsCustomFieldKeys.CustomField03.Name,
+}
+local STUDIO = RunService:IsStudio()
+
+local Analytics = {}
+
+local function customFields(fields: Fields?): { [string]: string }?
+	if not fields then
+		return nil
+	end
+	local out = {}
+	for index, value in fields do
+		local key = FIELD_KEYS[index]
+		if key then
+			out[key] = value
+		end
+	end
+	return out
+end
+
+local function send(player: Player, label: string, method: (...any) -> ...any, ...: any)
+	if player.Parent ~= Players then
+		return
+	end
+	if STUDIO then
+		if Config.ANALYTICS_STUDIO_LOG then
+			print(`[Analytics] {player.Name} {label}`)
+		end
+		return
+	end
+	local ok, problem = pcall(method, AnalyticsService, player, ...)
+	if not ok then
+		warn(`[Analytics] {label} failed: {problem}`)
+	end
+end
+
+-- Coins in (Source) or out (Sink): `amount` of them, the wallet after, the kind of transaction and what
+-- they were for (`sku`, e.g. "Place:SpringPad").
+function Analytics.coins(
+	player: Player,
+	flow: Enum.AnalyticsEconomyFlowType,
+	amount: number,
+	balance: number,
+	transaction: Enum.AnalyticsEconomyTransactionType,
+	sku: string
+)
+	if amount <= 0 then
+		return
+	end
+	send(
+		player,
+		`coins {flow.Name} {amount} ({transaction.Name} {sku}) -> {balance}`,
+		AnalyticsService.LogEconomyEvent,
+		flow,
+		"Coins",
+		amount,
+		balance,
+		transaction.Name,
+		sku
+	)
+end
+
+-- Step `step` (1 = the first) of funnel `funnel`; `session` groups one go through it (e.g. one run).
+function Analytics.funnel(player: Player, funnel: string, session: string, step: number, stepName: string)
+	send(
+		player,
+		`funnel {funnel} {step} {stepName}`,
+		AnalyticsService.LogFunnelStepEvent,
+		funnel,
+		session,
+		step,
+		stepName
+	)
+end
+
+-- Custom event `name` with a value (default 1) and up to 3 labels.
+function Analytics.event(player: Player, name: string, value: number?, fields: Fields?)
+	local shown = if fields then ` [{table.concat(fields, ", ")}]` else ""
+	send(
+		player,
+		`event {name} {value or 1}{shown}`,
+		AnalyticsService.LogCustomEvent,
+		name,
+		value or 1,
+		customFields(fields)
+	)
+end
+
+return Analytics

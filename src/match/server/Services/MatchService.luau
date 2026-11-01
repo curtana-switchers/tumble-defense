@@ -12,10 +12,14 @@
 -- pay everyone a share) and defenses DefenseService's (placed and sold only in the build phase; they fight
 -- on their own).
 -- State reaches clients as attributes (MatchRules.ATTR); intents arrive through RemoteService.
+-- Analytics: each player's run is a "Run" funnel (1 = joined, then one step per wave reached), plus
+-- RunEnded, Quit and the Second Chance offer's events.
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Analytics = require(ServerScriptService.Common.Analytics)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
@@ -71,6 +75,8 @@ local state = Instance.new("Folder")
 state.Name = MatchRules.STATE_FOLDER
 
 local match: Match
+-- Groups this match's funnel steps (one match per server).
+local session = HttpService:GenerateGUID(false)
 -- The setup each arriving player brought (Teleport.arrivalSetup), or nil to use the match's setup for all.
 local arrivalSetup: ((Player) -> Types.MatchSetup?)?
 
@@ -121,6 +127,9 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 	for _, player in match.players do
 		player:SetAttribute(ATTR.BuyInDeclined, nil)
 	end
+	if phase == "Build" or phase == "Ended" then
+		EconomyService.flush()
+	end
 	if phase == "Build" then
 		match.wave += 1
 		PlayerService.healAll()
@@ -134,6 +143,9 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		match.combatStartedAt = now()
 		match.waveStartHp = match.coreHp
 		state:SetAttribute(ATTR.EnemiesLeft, #match.spawns)
+		for _, player in match.players do
+			Analytics.funnel(player, "Run", session, match.wave + 1, `Wave {match.wave}`)
+		end
 	end
 	state:SetAttribute(ATTR.Phase, phase)
 	state:SetAttribute(ATTR.PhaseEndsAt, match.phaseEndsAt)
@@ -158,6 +170,9 @@ function MatchService.endMatch(result: Types.MatchResult?)
 		return
 	end
 	print(`[MatchService] match ended: {result or "abandoned"} on wave {match.wave}`)
+	for _, player in match.players do
+		Analytics.event(player, "RunEnded", match.wave, { (result or "Abandoned") :: string })
+	end
 	state:SetAttribute(ATTR.Result, result)
 	EnemyService.clear()
 	SurfaceService.clear()
@@ -225,6 +240,7 @@ local function addPlayer(player: Player)
 	table.insert(match.players, player)
 	match.awaiting[player.UserId] = nil
 	player:SetAttribute(ATTR.InMatch, true)
+	Analytics.funnel(player, "Run", session, 1, "Joined")
 	PlayerService.add(player)
 	EconomyService.add(player)
 	LoadoutService.add(
@@ -251,6 +267,9 @@ local function removePlayer(player: Player)
 		return
 	end
 	table.remove(match.players, index)
+	if match.phase ~= "Ended" then
+		Analytics.event(player, "Quit", match.wave, { match.phase :: string })
+	end
 	player:SetAttribute(ATTR.SurrenderVote, nil)
 	PlayerService.remove(player)
 	EconomyService.remove(player)
@@ -279,6 +298,9 @@ local function onReachedCore(damage: number)
 	end
 	print(`[MatchService] the Core fell on wave {match.wave}; offering the buy-in`)
 	match.buyInOffered = true
+	for _, player in match.players do
+		Analytics.event(player, "SecondChanceOffered", match.wave)
+	end
 	EnemyService.clear()
 	SurfaceService.clear()
 	setVote(0)
@@ -397,7 +419,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		EconomyService.payKill(kind, armored, match.players)
 	end)
 	EnemyService.onJuggle(function(coins)
-		EconomyService.payShared(coins, match.players)
+		EconomyService.payShared(coins, match.players, "Juggle")
 	end)
 	SurfaceService.start(MapService.getFloors(match.arena))
 	DefenseService.start(
@@ -447,6 +469,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 			end
 		else
 			player:SetAttribute(ATTR.BuyInDeclined, true)
+			Analytics.event(player, "SecondChanceDeclined", match.wave)
 		end
 		refreshCounts()
 	end)

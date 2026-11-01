@@ -1,29 +1,51 @@
 --!strict
 -- Each player's wallet for this match, shown to clients as the player's BuildRules.ATTR.Coins. Players start
 -- with Config.START_COINS; every kill pays all players in the match an equal share (BuildRules.share).
+-- Every coin in and out is an Analytics economy event. Kill and Juggle shares come too often to log one by
+-- one, so they add up per player and go out on `flush` (each wave's end) or before that player's next spend.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 
+local Analytics = require(ServerScriptService.Common.Analytics)
 local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local ATTR = BuildRules.ATTR
+local SOURCE = Enum.AnalyticsEconomyFlowType.Source
+local SINK = Enum.AnalyticsEconomyFlowType.Sink
+local GAMEPLAY = Enum.AnalyticsEconomyTransactionType.Gameplay
 
 local EconomyService = {}
 
 local wallets: { [Player]: number } = {}
+-- Player -> sku -> shared coins not logged yet.
+local pending: { [Player]: { [string]: number } } = {}
 
 local function set(player: Player, coins: number)
 	wallets[player] = coins
 	player:SetAttribute(ATTR.Coins, coins)
 end
 
+local function flushPlayer(player: Player)
+	local owed = pending[player]
+	if not owed then
+		return
+	end
+	pending[player] = nil
+	for sku, coins in owed do
+		Analytics.coins(player, SOURCE, coins, wallets[player] or 0, GAMEPLAY, sku)
+	end
+end
+
 function EconomyService.add(player: Player)
 	set(player, Config.START_COINS)
+	Analytics.coins(player, SOURCE, Config.START_COINS, Config.START_COINS, GAMEPLAY, "StartCoins")
 end
 
 function EconomyService.remove(player: Player)
+	flushPlayer(player)
 	wallets[player] = nil
 	player:SetAttribute(ATTR.Coins, nil)
 end
@@ -32,33 +54,58 @@ function EconomyService.get(player: Player): number
 	return wallets[player] or 0
 end
 
-function EconomyService.give(player: Player, coins: number)
+-- Gives `player` `coins` for `sku` (what paid them, e.g. "Sell").
+function EconomyService.give(player: Player, coins: number, sku: string)
 	if wallets[player] and coins > 0 then
 		set(player, wallets[player] + coins)
+		Analytics.coins(player, SOURCE, coins, wallets[player], GAMEPLAY, sku)
 	end
 end
 
--- Takes `coins` from the player's wallet. False (and nothing taken) when they can't afford it.
-function EconomyService.spend(player: Player, coins: number): boolean
+-- Takes `coins` from the player's wallet for `sku` (what was bought, e.g. "Place:SpringPad"). False (and
+-- nothing taken) when they can't afford it.
+function EconomyService.spend(
+	player: Player,
+	coins: number,
+	transaction: Enum.AnalyticsEconomyTransactionType,
+	sku: string
+): boolean
 	local wallet = wallets[player]
 	if not wallet or coins < 0 or wallet < coins then
 		return false
 	end
+	flushPlayer(player)
 	set(player, wallet - coins)
+	Analytics.coins(player, SINK, coins, wallet - coins, transaction, sku)
 	return true
 end
 
--- Pays every player in `players` their share of `coins`.
-function EconomyService.payShared(coins: number, players: { Player })
+-- Pays every player in `players` their share of `coins` for `sku` ("Kills", "Juggle"), logged on `flush`.
+function EconomyService.payShared(coins: number, players: { Player }, sku: string)
 	local share = BuildRules.share(coins, #players)
+	if share <= 0 then
+		return
+	end
 	for _, player in players do
-		EconomyService.give(player, share)
+		if wallets[player] then
+			set(player, wallets[player] + share)
+			local owed = pending[player] or {}
+			pending[player] = owed
+			owed[sku] = (owed[sku] or 0) + share
+		end
 	end
 end
 
 -- Pays every player in `players` their share of a `kind` kill that spawned with `armored` armor pieces.
 function EconomyService.payKill(kind: Types.EnemyKind, armored: number, players: { Player })
-	EconomyService.payShared(ArmorRules.reward(Config.ENEMIES[kind].reward, armored), players)
+	EconomyService.payShared(ArmorRules.reward(Config.ENEMIES[kind].reward, armored), players, "Kills")
+end
+
+-- Logs every player's shared coins not logged yet.
+function EconomyService.flush()
+	for player in pending do
+		flushPlayer(player)
+	end
 end
 
 return EconomyService

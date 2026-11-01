@@ -32,7 +32,7 @@
 Two places, one repo: `lobby.project.json` and `match.project.json` (see DESIGN.md, Players).
 ```
 src/shared/        -> ReplicatedStorage.Shared    both places: Types, Config, Remotes, pure logic, Version, client UI both use
-src/server/        -> ServerScriptService.Common  both places, server-only: RemoteService, Teleport, Marketplace
+src/server/        -> ServerScriptService.Common  both places, server-only: RemoteService, Teleport, Marketplace, AdService, Offers, Analytics
 src/lobby/server/  -> ServerScriptService         lobby Main.server.luau, Components/, Services/
 src/lobby/client/  -> StarterPlayerScripts        lobby Main.client.luau, Components/, Controllers/
 src/match/server/  -> ServerScriptService         match Main.server.luau, Components/, Services/
@@ -41,7 +41,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 - Exactly one `Main` script per side per place. Everything else is a ModuleScript (`.luau`).
 - Code used by only one place lives in that place's folder. Server modules for both go in `src/server`.
 - Every teleport goes through `Common.Teleport`. In Studio it only logs.
-- Every Robux purchase goes through `Common.Marketplace`: the server prompts after its own checks and grants in the product's `onPurchase` handler. Placeholder products (id 0) are faked as bought in Studio.
+- Every Robux purchase goes through `Common.Marketplace`: the server prompts after its own checks and grants in the product's `onPurchase` handler (rewarded ads pay out through it too, `AdService`); passes through `promptPass`/`onPass`. Config holds ids only: prices come from Roblox (`Shared.Products`), never hard-coded. Placeholder ids (0) are faked as bought in Studio. Contextual offers go through `Common.Offers`; every new system logs its events through `Common.Analytics`.
 - The match place started without teleport data (Studio Play) runs a test match open to everyone.
 - Tunable numbers (costs, damage, cooldowns) go in `src/shared/Config.luau`, never inline.
 - Server-only data never goes in `shared`, because clients can read it.

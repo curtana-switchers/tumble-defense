@@ -5,11 +5,13 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Binder = require(ReplicatedStorage.Shared.Binder)
 local LoadoutService = require(script.Parent.Services.LoadoutService)
+local Marketplace = require(ServerScriptService.Common.Marketplace)
 local QueueService = require(script.Parent.Services.QueueService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Version = require(ReplicatedStorage.Shared.Version)
 
 RemoteService.start()
+Marketplace.start()
 LoadoutService.start()
 QueueService.start()
 
