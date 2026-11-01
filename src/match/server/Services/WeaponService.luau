@@ -4,12 +4,16 @@
 -- the form's strikes on time: from the character's shoulders where it is then, finding the hits itself (its
 -- framework's hit shape) against enemy positions rewound by half the player's ping so it matches what they
 -- saw. Damage is raised by the player's Damage buff (BuffService); a strike's status goes on every enemy it hits.
+-- The player's weapon threads (PerkService, PerkRules) change the attack's numbers, add statuses to every
+-- strike, an Infusion's element hit to the last one, bonus damage per enemy, and Livewire's arc.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local BuffService = require(script.Parent.BuffService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyService = require(script.Parent.EnemyService)
+local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
+local PerkService = require(script.Parent.PerkService)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -23,6 +27,8 @@ type Holder = {
 	-- The last attack's chain step and server time (WeaponRules.chainStep).
 	step: number?,
 	attackedAt: number,
+	-- When Livewire may arc again.
+	arcReadyAt: number,
 	connection: RBXScriptConnection,
 }
 
@@ -127,6 +133,7 @@ function WeaponService.add(player: Player, weapon: Types.WeaponId)
 		weapon = weapon,
 		nextAttackAt = 0,
 		attackedAt = 0,
+		arcReadyAt = 0,
 		connection = player.CharacterAdded:Connect(function(character)
 			arm(player, character)
 		end),
@@ -197,7 +204,11 @@ local function attack(player: Player, aim: Vector3)
 		return
 	end
 	local chainStep = WeaponRules.chainStep(holder.step, time - holder.attackedAt, stats.interval)
-	local link = WeaponRules.link(stats, chainStep)
+	local threads = PerkService.threads(player, weapon)
+	local link = PerkRules.weaponLink(WeaponRules.link(stats, chainStep), threads)
+	local statuses = PerkRules.strikeStatuses(threads)
+	local infusion = PerkRules.infusion(threads)
+	local arcs = PerkRules.arcs(threads)
 	holder.step, holder.attackedAt = chainStep, time
 	-- Counted from the schedule, not the arrival, so early packets never raise the rate.
 	holder.nextAttackAt = math.max(holder.nextAttackAt, time) + link.interval
@@ -205,8 +216,26 @@ local function attack(player: Player, aim: Vector3)
 	player:SetAttribute(WeaponRules.ATTR.AttackStep, chainStep)
 	player:SetAttribute(WeaponRules.ATTR.AttackAt, time)
 
+	-- Livewire: part of a hit on an enemy that had `arcs.needs` jumps to the nearest other enemy in reach.
+	local function arc(from: EnemyService.EnemyBody, damage: number, at: number)
+		if not arcs or at < holder.arcReadyAt then
+			return
+		end
+		local nearest: EnemyService.EnemyBody?, nearestDistance = nil, arcs.radius
+		for _, body in EnemyService.bodies(at) do
+			local distance = (body.position - from.position).Magnitude - body.radius - from.radius
+			if body.instance ~= from.instance and distance <= nearestDistance then
+				nearest, nearestDistance = body, distance
+			end
+		end
+		if nearest then
+			holder.arcReadyAt = at + arcs.cooldown
+			EnemyService.hit(nearest.instance, damage * arcs.share, arcs.element)
+		end
+	end
+
 	-- From where the player is when it lands; a swap or going down since then cancels it.
-	local function strike(step: Types.WeaponStrike)
+	local function strike(step: Types.WeaponStrike, last: boolean)
 		local position = PlayerService.position(player)
 		local character = player.Character
 		if not position or not character or holders[player] ~= holder or holder.weapon ~= weapon then
@@ -216,23 +245,40 @@ local function attack(player: Player, aim: Vector3)
 		local seenAt = now() - math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
 		local damage = link.damage * BuffService.get(player, "Damage")
 		for _, body in findHits(stats, link, character, origin, aim, seenAt) do
-			if EnemyService.hit(body.instance, damage, stats.element) then
+			local instance = body.instance
+			local function has(status: Types.StatusId): boolean
+				return EnemyService.hasStatus(instance, status)
+			end
+			local wet = arcs ~= nil and has(arcs.needs)
+			local target = { hpShare = body.hp / body.maxHp, has = has, knocked = EnemyService.isKnocked(instance) }
+			local dealt = damage * PerkRules.hitBonus(threads, target)
+			if EnemyService.hit(instance, dealt, stats.element) then
 				continue
 			end
+			if wet then
+				arc(body, dealt, now())
+			end
 			if step.status then
-				EnemyService.applyStatus(body.instance, step.status)
+				EnemyService.applyStatus(instance, step.status)
+			end
+			for _, status in statuses do
+				EnemyService.applyStatus(instance, status)
+			end
+			if infusion and last and EnemyService.hit(instance, 0, infusion :: Types.Element) then
+				continue
 			end
 			if link.knockback > 0 or link.lift > 0 then
 				local velocity = WeaponRules.knockVelocity(origin, body.position, aim, link.knockback, link.lift)
-				EnemyService.knock(body.instance, velocity)
+				EnemyService.knock(instance, velocity)
 			end
 		end
 	end
-	for _, step in link.strikes do
+	for i, step in link.strikes do
+		local last = i == #link.strikes
 		if step.at > 0 then
-			task.delay(step.at, strike, step)
+			task.delay(step.at, strike, step, last)
 		else
-			strike(step)
+			strike(step, last)
 		end
 	end
 end

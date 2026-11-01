@@ -14,8 +14,8 @@ export type Checker = (value: unknown) -> boolean
 export type RateLimit = { perSecond: number, burst: number }
 
 -- Idle = waiting for the first player, Ended = players are being sent back to the lobby. See MatchService.
--- BuyIn: the Core fell and the defeat buy-in is on offer.
-export type MatchPhase = "Idle" | "Build" | "Combat" | "BuyIn" | "Ended"
+-- BuyIn: the Core fell and the defeat buy-in is on offer. Perk: a won round's perk card pick (PerkService).
+export type MatchPhase = "Idle" | "Build" | "Combat" | "Perk" | "BuyIn" | "Ended"
 
 export type MatchMode = "Survival"
 
@@ -470,5 +470,75 @@ export type MatchSetup = {
 	weapons: { [string]: WeaponId }?,
 	traps: { [string]: { DefenseId } }?,
 }
+
+-- A key of Config.PERKS ("Cleave", "HairTrigger"). Plain string, like WeaponId.
+export type PerkId = string
+
+-- Which slot a perk takes (DESIGN: Threads and perk cards). A weapon holds 1 Technique and 1 Infusion or
+-- Synergy; a trap form holds 2 Specializations; Boons belong to the player and Dares to the team.
+export type PerkKind = "Technique" | "Infusion" | "Synergy" | "Specialization" | "Boon" | "Dare"
+
+-- What a weapon thread's bonus damage needs from the enemy it hits (PerkRules.hitBonus): HP at most
+-- `threshold` of its max (LowHp), any of `statuses`, or flying or skidding from a knock (Knocked).
+export type PerkBonus = {
+	against: "LowHp" | "Status" | "Knocked",
+	value: number,
+	threshold: number?,
+	statuses: { StatusId }?,
+}
+
+-- Livewire: hitting an enemy with `needs` arcs `share` of the hit as `element` damage to the nearest other
+-- enemy within `radius` studs, at most once every `cooldown` seconds per player.
+export type PerkArc = { needs: StatusId, share: number, radius: number, cooldown: number, element: Element }
+
+-- One perk card (Config.PERKS, PerkRules). `text` and `tradeoff` are its card lines.
+-- What it fits: weapon threads list `frameworks` (nil = every weapon); Specializations list `families` and
+-- optionally narrow them to `forms`. Effects (nil = none):
+-- Weapon threads: `damage` and `interval` multiply, `arc` adds degrees to Arc weapons, `knockback` multiplies then
+-- `knockbackAdd` and `lift` add, `status` adds a stack with every strike, `element` makes the attack's last strike
+-- also hit with that element (one stack of its status, can set off reactions), `bonus` and `arcs` as above.
+-- Specializations: `damage` and `cooldown` multiply, `knockback` multiplies knockback and lift, `status` replaces
+-- the hit's status, `leavesRadius` and `chain` add studs.
+-- Boons: `buff` (permanent, BuffService) or `coins` once.
+-- Dares (whole team): enemies without armor get `armor` with chance `armorChance`, ones without an aura one of
+-- `auras` with chance `auraChance`; killing an armored (Ironclad) or enchanted (Glowing) enemy pays `coins`
+-- (shared like kill coins) and adds `score`.
+export type PerkStats = {
+	displayName: string,
+	order: number,
+	kind: PerkKind,
+	text: string,
+	tradeoff: string?,
+	frameworks: { WeaponFramework }?,
+	families: { DefenseFamily }?,
+	forms: { DefenseId }?,
+	damage: number?,
+	interval: number?,
+	cooldown: number?,
+	arc: number?,
+	knockback: number?,
+	knockbackAdd: number?,
+	lift: number?,
+	status: StatusId?,
+	element: Element?,
+	bonus: PerkBonus?,
+	arcs: PerkArc?,
+	leavesRadius: number?,
+	chain: number?,
+	buff: { kind: BuffKind, value: number }?,
+	coins: number?,
+	armor: { ArmorId }?,
+	armorChance: number?,
+	auras: { AuraId }?,
+	auraChance: number?,
+	score: number?,
+}
+
+-- A perk card on offer: the perk and, for a Specialization, the trap form it goes on.
+export type PerkCard = { perk: PerkId, form: DefenseId? }
+
+-- One player's perks for the run (PerkRules): weapon threads (kept across weapon swaps, dormant when the
+-- weapon doesn't fit them), Specializations per trap form, and Boons.
+export type PerkSet = { threads: { PerkId }, specs: { [DefenseId]: { PerkId } }, boons: { PerkId } }
 
 return {}

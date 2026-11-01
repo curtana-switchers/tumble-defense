@@ -12,6 +12,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local DefenseService = require(script.Parent.Parent.Services.DefenseService)
 local EnemyService = require(script.Parent.Parent.Services.EnemyService)
+local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 
@@ -29,17 +30,25 @@ end
 
 return function(instance: Instance): Types.Cleanup
 	local id = instance:GetAttribute(ATTR.Defense) :: string
-	local foundStats = UpgradeRules.stats(id, UpgradeRules.tier(instance:GetAttribute(ATTR.Tier)))
+	-- Its tier's stats with its owner's Specializations (PerkRules.specialize).
+	local function load(): Types.DefenseStats?
+		local base = UpgradeRules.stats(id, UpgradeRules.tier(instance:GetAttribute(ATTR.Tier)))
+		return base and PerkRules.specialize(base, PerkRules.decodeIds(instance:GetAttribute(PerkRules.ATTR.Specs)))
+	end
+	local foundStats = load()
 	local foundZone = DefenseRules.readZone(instance:GetAttributes())
 	if not instance:IsA("Model") or not instance.PrimaryPart or not foundStats or not foundZone then
 		warn(`[Trap] {instance:GetFullName()} is not a placed defense`)
 		return function() end
 	end
-	-- Its tier's stats and zone, reloaded on an upgrade.
+	-- Its stats and zone, reloaded on an upgrade or a new Specialization.
 	local stats: Types.DefenseStats, zone: Types.Zone = foundStats, foundZone
 	local upgraded = instance:GetAttributeChangedSignal(ATTR.Tier):Connect(function()
-		stats = UpgradeRules.stats(id, UpgradeRules.tier(instance:GetAttribute(ATTR.Tier))) or stats
+		stats = load() or stats
 		zone = DefenseRules.readZone(instance:GetAttributes()) or zone
+	end)
+	local specialized = instance:GetAttributeChangedSignal(PerkRules.ATTR.Specs):Connect(function()
+		stats = load() or stats
 	end)
 	local trap = instance
 	local body = instance.PrimaryPart.CFrame
@@ -86,5 +95,6 @@ return function(instance: Instance): Types.Cleanup
 		alive = false
 		connection:Disconnect()
 		upgraded:Disconnect()
+		specialized:Disconnect()
 	end
 end

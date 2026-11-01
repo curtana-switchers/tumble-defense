@@ -5,6 +5,9 @@
 -- The first time the Core falls, the wave is cleared and the team gets the defeat buy-in offer instead (phase
 -- BuyIn, MatchRules.buyInEndsAt): one Config.PRODUCTS.BuyIn purchase (Marketplace) puts the Core back to its HP
 -- at the wave's start and retries the wave after a fresh build phase; the offer running out loses.
+-- Each won round but the last opens the Perk phase: every player picks a perk card (PerkService) before the
+-- next build phase, which starts once all have picked or after Config.PERK_PICK_TIME. The team's Dares add
+-- armor and auras to spawns and pay for their kills.
 -- The match starts when the first party member arrives; others join as they arrive, and until then (or
 -- Config.PARTY_JOIN_TIMEOUT) they count toward ready-up and surrender votes. Characters and HP are
 -- PlayerService's, loadouts LoadoutService's (swapped only in the build phase), shops ShopService's (restocked
@@ -30,6 +33,8 @@ local LoadoutService = require(script.Parent.LoadoutService)
 local MapService = require(script.Parent.MapService)
 local Marketplace = require(ServerScriptService.Common.Marketplace)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
+local PerkService = require(script.Parent.PerkService)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local ShopService = require(script.Parent.ShopService)
@@ -252,6 +257,7 @@ local function addPlayer(player: Player)
 		LoadoutRules.startingTraps(own, player.UserId)
 	)
 	ShopService.add(player)
+	PerkService.add(player)
 	if match.phase == "Idle" then
 		setPhase("Build", 0)
 	else
@@ -278,6 +284,7 @@ local function removePlayer(player: Player)
 	EconomyService.remove(player)
 	ShopService.remove(player)
 	LoadoutService.remove(player)
+	PerkService.remove(player)
 	if #match.players == 0 then
 		MatchService.endMatch()
 	else
@@ -347,7 +354,7 @@ local function step()
 		local spawns = match.spawns
 		while match.nextSpawn <= #spawns and time >= match.combatStartedAt + spawns[match.nextSpawn].at do
 			local due = spawns[match.nextSpawn]
-			EnemyService.spawn(due.kind, due.armor, due.aura)
+			EnemyService.spawn(due.kind, PerkService.dareSpawn(due.armor, due.aura))
 			match.nextSpawn += 1
 		end
 		local left = #spawns - match.nextSpawn + 1 + EnemyService.count()
@@ -356,8 +363,16 @@ local function step()
 			if match.wave >= #match.waves then
 				MatchService.endMatch("Won")
 			else
-				setPhase("Build", 0)
+				setPhase("Perk", Config.PERK_PICK_TIME)
+				PerkService.deal(match.players)
 			end
+		end
+	elseif match.phase == "Perk" then
+		local picked = PerkService.pickedCount(match.players)
+		state:SetAttribute(PerkRules.ATTR.PerkPicks, picked)
+		if picked >= #match.players or time >= match.phaseEndsAt then
+			PerkService.finish(match.players)
+			setPhase("Build", 0)
 		end
 	elseif match.phase == "BuyIn" and time >= match.phaseEndsAt then
 		MatchService.endMatch("Lost")
@@ -414,15 +429,31 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		return (match.phase == "Build" or match.phase == "Combat") and table.find(match.players, player) ~= nil
 	end
 	WeaponService.start()
+	PerkService.start(state, function(player)
+		local slots: { [number]: Types.DefenseId } = LoadoutService.slotsOf(player) or {}
+		local traps = {}
+		for _, id in slots do
+			table.insert(traps, id)
+		end
+		return WeaponService.weaponOf(player), traps
+	end, function()
+		return match.wave
+	end, function(player)
+		return match.phase == "Perk" and table.find(match.players, player) ~= nil
+	end)
 	LoadoutService.start(canBuild, function()
 		return match.wave
 	end)
 	ShopService.start(canBuild, MapService.getShops(match.arena))
 	local routes, pickRoute = MapService.getRoutes(match.arena)
 	EnemyService.start(routes, pickRoute, MapService.getPits(match.arena), min, max, onReachedCore)
-	EnemyService.onDefeated(function(kind, armored, multiplier)
+	EnemyService.onDefeated(function(kind, armored, multiplier, enchanted)
 		EconomyService.payKill(kind, armored, multiplier, match.players)
-		match.score += EnemyRules.killScore(multiplier)
+		local dareCoins, dareScore = PerkService.dareReward(armored > 0, enchanted)
+		if dareCoins > 0 then
+			EconomyService.payShared(dareCoins, match.players, "Dare")
+		end
+		match.score += EnemyRules.killScore(multiplier) + dareScore
 		state:SetAttribute(ATTR.Score, match.score)
 	end)
 	EnemyService.onJuggle(function(coins)

@@ -6,7 +6,8 @@
 -- Grids reach clients as ReplicatedStorage[BuildRules.FOLDER] attributes; placed defenses are Models in
 -- Workspace[BuildRules.DEFENSES_FOLDER] with BuildRules.ATTR, tagged DefenseRules.TAG and their kind, which
 -- binds their behavior (Components/Trap, Components/Tower; hits go through `strike`, surfaces left behind through
--- `leave`). Every change to a defense's cooldown or power is a defense modifier by source (`modify`,
+-- `leave`). A defense's Specs (its owner's Specializations for its form, PerkService) change its stats in
+-- the components (PerkRules.specialize). Every change to a defense's cooldown or power is a defense modifier by source (`modify`,
 -- ModifierRules), read through `cooldown`, `off` and `strike`. Defenses have no HP: enemies that attack defenses
 -- find them through `bodies` and Daze the one they hit (`daze`, EnemyService.setDefenses), a "Dazed" modifier that
 -- switches it off for Config.DEFENSE_DAZE_TIME (DazedUntil for clients). Every Config.AURA_TICK the Jamming auras
@@ -28,6 +29,8 @@ local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.EnemyService)
 local LoadoutService = require(script.Parent.LoadoutService)
 local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
+local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
+local PerkService = require(script.Parent.PerkService)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local SurfaceService = require(script.Parent.SurfaceService)
@@ -95,6 +98,7 @@ function DefenseService.place(
 	defense:SetAttribute(ATTR.Rotation, rotation)
 	defense:SetAttribute(ATTR.Spent, stats.cost)
 	defense:SetAttribute(ATTR.Tier, 0)
+	defense:SetAttribute(PerkRules.ATTR.Specs, PerkService.specs(player, id))
 	defense:SetAttribute(ATTR.Zone, zone.cframe)
 	defense:SetAttribute(ATTR.ZoneSize, zone.size)
 	defense:SetAttribute(ATTR.ZoneRound, zone.round)
@@ -290,6 +294,15 @@ function DefenseService.start(
 	state.Parent = ReplicatedStorage
 	folder.Parent = workspace
 	EnemyService.setDefenses(DefenseService.bodies, DefenseService.daze)
+	-- A new Specialization reaches every one of the player's defenses of that form (PerkRules.ATTR.Specs).
+	PerkService.onSpecs(function(player, form)
+		local specs = PerkService.specs(player, form)
+		for defense in placed do
+			if defense:GetAttribute(ATTR.Owner) == player.UserId and defense:GetAttribute(ATTR.Defense) == form then
+				defense:SetAttribute(PerkRules.ATTR.Specs, specs)
+			end
+		end
+	end)
 
 	local nextJamTick = 0
 	RunService.Heartbeat:Connect(function()

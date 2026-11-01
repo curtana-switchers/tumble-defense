@@ -20,7 +20,7 @@ PC, mobile (✓, required) and gamepad. Every input and menu (combat, aiming, pl
 A run is a sequence of **rounds**; each round is a **build phase** then a **combat phase**.
 1. **Build phase** (no timer until someone readies up; then a short countdown, skipped when everyone is ready) ✓: place, upgrade and sell defenses, shop, change your loadout.
 2. **Combat phase** ✓: the shop closes, a wave attacks. Players can still upgrade and sell defenses within `BUILD_RANGE`, but not place new ones.
-3. **Won round**: each player picks 1 of 3 **perk cards** (see Threads and perk cards). Picks last until the run ends.
+3. **Won round** ✓: each player picks 1 of 3 **perk cards** (see Threads and perk cards) in a short Perk phase before the next build phase (a random one when time runs out). Picks last until the run ends.
 4. Difficulty ramps each round. Players scale with perks, threads, upgrades and the shop.
 - For now a run is one map. Later a run is several maps in sequence (arrives with the second map).
 - **Difficulty tiers** (later): selectable challenge levels, each with leaderboards (score, damage, kills, time).
@@ -248,9 +248,14 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 ## Threads and perk cards
 - **Perk cards:** after each won round, each player picks 1 of 3 from a pool of trap threads, weapon threads, run boons and **Dares**. A Dare makes the run harder for a reward (bonus coins or score), e.g. **Ironclad** (more Armored enemies) or **Glowing** (more Enchanted enemies). Everything lasts until the run ends.
 - Data-driven: a new thread is a Config entry, not a new system. Each thread lists compatible families or forms; incompatible ones never appear for that player's loadout. No duplicate thread on one item.
-- Slots: a trap form takes up to 2 **Specializations**; a weapon takes 1 **Technique** + 1 **Infusion or Synergy**.
+- Slots ✓: a trap form takes up to 2 **Specializations**; a weapon takes 1 **Technique** + 1 **Infusion or Synergy**. Weapon threads belong to the player: after a weapon swap, ones the new weapon can't use go dormant (still holding their slot).
+- Dares ✓ are team-wide: one player's pick changes everyone's waves and pays the team; once taken it leaves every pool.
+- Run boons ✓: Spring Step (speed), Thick Skin (resistance), Piggy Bank (coins once).
 
 **Trap Specializations** (more per family as data):
+- Kinetic ✓: **Hair Trigger** (shorter cooldown, less damage), **Heavyweight** (launches harder, longer cooldown), **Dizzying** (hits Stagger, less damage; not the Bonker).
+- Elemental ✓: **Wide Spill** (wider surface, longer cooldown), **Quick Drip** (shorter cooldown, smaller surface).
+- Zapper Coil ✓: **Long Arc** (chains further, less damage), **Overcharge** (more damage, longer cooldown).
 - Barricade: **Fortified** (+HP and resistance, +cost), **Thorny** (attackers take damage, −HP), **Funnel** (enemies strongly path around it; no defense).
 - Sentry: **Skyhunter** (prefers flying, better vertical aim, weaker vs ground), **Boss Hunter** (prefers elites), **Mage Hunter** (prefers casters and ranged), **Piercing** (+1 pierce, less damage).
 - Ricochet: **Magnet Core** (impacts pull enemies together; less damage, fewer bounces), **Split Shot** (splits into fragments after its last bounce; less main damage).

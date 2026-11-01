@@ -19,6 +19,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestBuyOffer = { perSecond = 3, burst = 5 },
 	RequestRerollShop = { perSecond = 2, burst = 3 },
 	RequestRobuxReroll = { perSecond = 1, burst = 2 },
+	RequestPickPerk = { perSecond = 2, burst = 3 },
 } :: { [string]: Types.RateLimit }
 
 -- Maps. Every GridSurface's X and Z size must be a multiple of the cell size.
@@ -880,5 +881,219 @@ Config.JUGGLE_REARM = 0.5
 -- Each kill scores KILL_SCORE times its multiplier, rounded.
 Config.COMBO_MULTIPLIER = { 1, 1, 1.5, 2, 2.5, 3 }
 Config.KILL_SCORE = 10
+
+-- Perk cards (PerkRules, PerkService; DESIGN: Threads and perk cards). After each won round but the last, every
+-- player picks 1 of PERK_CARDS cards within PERK_PICK_TIME seconds (then a random one of theirs is taken).
+-- A weapon holds 1 Technique and 1 Infusion or Synergy, a trap form PERK_SPECS_PER_FORM Specializations.
+-- Fields: Types.PerkStats.
+Config.PERK_CARDS = 3
+Config.PERK_PICK_TIME = 25
+Config.PERK_SPECS_PER_FORM = 2
+Config.PERKS = {
+	-- Weapon Techniques.
+	Cleave = {
+		displayName = "Cleave",
+		order = 1,
+		kind = "Technique",
+		text = "Swings reach 40° wider",
+		tradeoff = "-15% damage",
+		frameworks = { "Blunt", "Unarmed" } :: { Types.WeaponFramework },
+		arc = 40,
+		damage = 0.85,
+	},
+	RapidTempo = {
+		displayName = "Rapid Tempo",
+		order = 2,
+		kind = "Technique",
+		text = "Attacks 25% faster",
+		tradeoff = "-15% damage per attack",
+		interval = 0.8,
+		damage = 0.85,
+	},
+	Concussive = {
+		displayName = "Concussive",
+		order = 3,
+		kind = "Technique",
+		text = "Hits knock harder and Stagger",
+		tradeoff = "-15% damage",
+		knockback = 1.5,
+		knockbackAdd = 15,
+		lift = 10,
+		status = "Staggered",
+		damage = 0.85,
+	},
+	Finisher = {
+		displayName = "Finisher",
+		order = 4,
+		kind = "Technique",
+		text = "+60% damage to enemies under 35% HP",
+		tradeoff = "Nothing extra on healthy ones",
+		bonus = { against = "LowHp", value = 1.6, threshold = 0.35 },
+	},
+	-- Weapon Infusions.
+	Cinder = {
+		displayName = "Cinder",
+		order = 5,
+		kind = "Infusion",
+		text = "Each attack ends with a Fire hit: Burning",
+		element = "Fire",
+	},
+	Frost = {
+		displayName = "Frost",
+		order = 6,
+		kind = "Infusion",
+		text = "Each attack ends with an Ice hit: Chilled, then Frozen",
+		element = "Ice",
+	},
+	Storm = {
+		displayName = "Storm",
+		order = 7,
+		kind = "Infusion",
+		text = "Each attack ends with a Shock hit; Wet enemies get Electrocuted",
+		element = "Shock",
+	},
+	-- Weapon Synergies.
+	Shatterpoint = {
+		displayName = "Shatterpoint",
+		order = 8,
+		kind = "Synergy",
+		text = "+40% damage to Chilled or Frozen enemies",
+		tradeoff = "Pairs with Frost Blower or Frost",
+		bonus = { against = "Status", value = 1.4, statuses = { "Chilled", "Frozen" } :: { Types.StatusId } },
+	},
+	Livewire = {
+		displayName = "Livewire",
+		order = 9,
+		kind = "Synergy",
+		text = "Hitting a Wet enemy arcs half the hit to one nearby",
+		tradeoff = "Once a second",
+		arcs = { needs = "Wet", share = 0.5, radius = 12, cooldown = 1, element = "Shock" },
+	},
+	Pinball = {
+		displayName = "Pinball",
+		order = 10,
+		kind = "Synergy",
+		text = "+40% damage to enemies flying or skidding",
+		tradeoff = "Pairs with Kinetic traps",
+		bonus = { against = "Knocked", value = 1.4 },
+	},
+	-- Trap Specializations.
+	HairTrigger = {
+		displayName = "Hair Trigger",
+		order = 11,
+		kind = "Specialization",
+		text = "Cooldown 25% shorter",
+		tradeoff = "-20% damage",
+		families = { "Kinetic" } :: { Types.DefenseFamily },
+		cooldown = 0.75,
+		damage = 0.8,
+	},
+	Heavyweight = {
+		displayName = "Heavyweight",
+		order = 12,
+		kind = "Specialization",
+		text = "Launches 35% harder",
+		tradeoff = "Cooldown 15% longer",
+		families = { "Kinetic" } :: { Types.DefenseFamily },
+		knockback = 1.35,
+		cooldown = 1.15,
+	},
+	Dizzying = {
+		displayName = "Dizzying",
+		order = 13,
+		kind = "Specialization",
+		text = "Hits Stagger",
+		tradeoff = "-15% damage",
+		families = { "Kinetic" } :: { Types.DefenseFamily },
+		forms = { "SpringPad", "WallPuncher" },
+		status = "Staggered",
+		damage = 0.85,
+	},
+	WideSpill = {
+		displayName = "Wide Spill",
+		order = 14,
+		kind = "Specialization",
+		text = "Leaves its surface 2 studs wider",
+		tradeoff = "Cooldown 15% longer",
+		families = { "Elemental" } :: { Types.DefenseFamily },
+		leavesRadius = 2,
+		cooldown = 1.15,
+	},
+	QuickDrip = {
+		displayName = "Quick Drip",
+		order = 15,
+		kind = "Specialization",
+		text = "Cooldown 25% shorter",
+		tradeoff = "Surface 1 stud smaller",
+		families = { "Elemental" } :: { Types.DefenseFamily },
+		cooldown = 0.75,
+		leavesRadius = -1,
+	},
+	LongArc = {
+		displayName = "Long Arc",
+		order = 16,
+		kind = "Specialization",
+		text = "Chains 4 studs further",
+		tradeoff = "-15% damage",
+		families = { "Sentry" } :: { Types.DefenseFamily },
+		chain = 4,
+		damage = 0.85,
+	},
+	Overcharge = {
+		displayName = "Overcharge",
+		order = 17,
+		kind = "Specialization",
+		text = "+40% damage",
+		tradeoff = "Cooldown 25% longer",
+		families = { "Sentry" } :: { Types.DefenseFamily },
+		damage = 1.4,
+		cooldown = 1.25,
+	},
+	-- Run boons.
+	SpringStep = {
+		displayName = "Spring Step",
+		order = 18,
+		kind = "Boon",
+		text = "Move 15% faster",
+		buff = { kind = "Speed", value = 1.15 },
+	},
+	ThickSkin = {
+		displayName = "Thick Skin",
+		order = 19,
+		kind = "Boon",
+		text = "Take 15% less damage",
+		buff = { kind = "Resistance", value = 0.15 },
+	},
+	PiggyBank = {
+		displayName = "Piggy Bank",
+		order = 20,
+		kind = "Boon",
+		text = "+150 coins now",
+		coins = 150,
+	},
+	-- Dares.
+	Ironclad = {
+		displayName = "Ironclad",
+		order = 21,
+		kind = "Dare",
+		text = "More enemies wear armor",
+		tradeoff = "+8 coins and +10 score per armored kill",
+		armor = { "Helmet" },
+		armorChance = 0.35,
+		coins = 8,
+		score = 10,
+	},
+	Glowing = {
+		displayName = "Glowing",
+		order = 22,
+		kind = "Dare",
+		text = "More enemies carry an aura",
+		tradeoff = "+10 coins and +15 score per enchanted kill",
+		auras = { "Swift", "Jamming" },
+		auraChance = 0.2,
+		coins = 10,
+		score = 15,
+	},
+} :: { [Types.PerkId]: Types.PerkStats }
 
 return Config

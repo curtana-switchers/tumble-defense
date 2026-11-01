@@ -23,6 +23,7 @@ local TouchControls = require(script.Parent.TouchControls)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
+local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local WeaponAnimator = require(script.Parent.WeaponAnimator)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
@@ -213,13 +214,14 @@ function WeaponController.start()
 	end
 
 	-- Returns seconds until the next attack may start.
-	local function fire(character: Model, root: BasePart, stats: Types.WeaponStats): number
+	local function fire(character: Model, root: BasePart, weapon: Types.WeaponId, stats: Types.WeaponStats): number
 		local ray = WeaponRules.aims(stats)
 		local aim, target = takeAim(character, root, stats.range, not ray)
 		requestAttack:FireServer(aim)
 		local origin = WeaponRules.aimOrigin(root.Position)
 		local flat = Vector3.new(aim.X, 0, aim.Z)
-		local link = WeaponRules.link(stats, WeaponAnimator.attacked(stats.interval))
+		local threads = PerkRules.activeThreads(PerkRules.decodeSet(player:GetAttribute(PerkRules.ATTR.Perks)), weapon)
+		local link = PerkRules.weaponLink(WeaponRules.link(stats, WeaponAnimator.attacked(stats.interval)), threads)
 		if stats.startSound then
 			Sounds.play(stats.startSound, root.Position)
 		end
@@ -300,9 +302,9 @@ function WeaponController.start()
 			-- Used now, or too early to count.
 			tappedAt = nil
 		end
-		if wantsAttack and alive and stats and character and root and root:IsA("BasePart") then
+		if wantsAttack and alive and weapon and stats and character and root and root:IsA("BasePart") then
 			BuildController.noteAttack()
-			nextAttackAt = clock + fire(character, root, stats)
+			nextAttackAt = clock + fire(character, root, weapon, stats)
 		end
 	end)
 end

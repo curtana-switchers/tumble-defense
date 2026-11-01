@@ -36,6 +36,8 @@ Remotes.NAMES = table.freeze({
 	-- () Build phase, at a shop stall, after the gold reroll, where paid random items are allowed: prompt the
 	-- ShopReroll Robux product; its receipt rerolls the offers.
 	"RequestRobuxReroll",
+	-- (card) Perk phase: take card `card` (1 to Config.PERK_CARDS) of the ones dealt to you (PerkService).
+	"RequestPickPerk",
 } :: { string })
 
 -- Waits for a remote the server created.

@@ -59,7 +59,14 @@ type Enemy = {
 
 -- An enemy's body at some moment: `position` is its ground point, `radius` its body radius, `left` its route
 -- distance to the Core (from where it rejoins, while knocked; EnemyRules.leftToEnd) and `hp` its HP.
-export type EnemyBody = { instance: Folder, position: Vector3, radius: number, left: number, hp: number }
+export type EnemyBody = {
+	instance: Folder,
+	position: Vector3,
+	radius: number,
+	left: number,
+	hp: number,
+	maxHp: number,
+}
 
 -- A player's root counts as in reach up to this far above the top of an enemy's body.
 local ATTACK_HEIGHT = 4
@@ -87,7 +94,7 @@ local defenseList: () -> { Types.DefenseBody } = function()
 end
 local defenseHit: (defense: Model) -> () = function(_defense: Model) end
 local hitListener: ((position: Vector3, element: Types.Element) -> ())?
-local defeatListener: ((kind: Types.EnemyKind, armored: number, multiplier: number) -> ())?
+local defeatListener: DefeatListener?
 local juggleListener: ((coins: number) -> ())?
 
 local function now(): number
@@ -108,7 +115,7 @@ local function defeated(instance: Folder, enemy: Enemy)
 		instance:SetAttribute(ATTR.Multiplier, multiplier)
 	end
 	if defeatListener then
-		defeatListener(enemy.kind, enemy.armored, multiplier)
+		defeatListener(enemy.kind, enemy.armored, multiplier, enemy.aura ~= nil)
 	end
 end
 
@@ -333,7 +340,10 @@ end
 
 -- Sets the one listener told the kind of each enemy defeated (by damage or a Tumble Pit, not the Core) and how
 -- many armor pieces it spawned with, and its Combo Multiplier.
-function EnemyService.onDefeated(listener: (kind: Types.EnemyKind, armored: number, multiplier: number) -> ())
+-- Whether it carried an aura (`enchanted`) goes along too.
+export type DefeatListener = (kind: Types.EnemyKind, armored: number, multiplier: number, enchanted: boolean) -> ()
+
+function EnemyService.onDefeated(listener: DefeatListener)
 	defeatListener = listener
 end
 
@@ -341,6 +351,12 @@ end
 local function knocked(enemy: Enemy, time: number): boolean
 	local plan = enemy.plan
 	return plan ~= nil and not plan.pitted and time < plan.returnAt
+end
+
+-- True while a knock has the enemy flying or skidding.
+function EnemyService.isKnocked(instance: Folder): boolean
+	local enemy = enemies[instance]
+	return enemy ~= nil and knocked(enemy, now())
 end
 
 -- Records a hit from `defense` and returns the enemy's Juggle count (EnemyRules.juggleCount). From 2 up it tells
@@ -457,6 +473,7 @@ function EnemyService.bodies(time: number): { EnemyBody }
 			radius = enemy.stats.size / 2,
 			left = EnemyRules.leftToEnd(enemy.route, enemy.path, distance),
 			hp = enemy.hp,
+			maxHp = enemy.stats.maxHp,
 		})
 	end
 	return result
