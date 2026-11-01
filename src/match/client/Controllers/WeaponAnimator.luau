@@ -214,16 +214,17 @@ local function animate(player: Player, now: number, dt: number)
 		else player:GetAttribute(WeaponRules.ATTR.AttackAt)
 	local sinceAttack = age(attackAt, now)
 	local motion = WeaponRules.framework(stats).motion
-	local windup = stats.strikes[1].at
+	local stepValue = if player == Players.LocalPlayer
+		then localStep
+		else player:GetAttribute(WeaponRules.ATTR.AttackStep)
+	local step: number = if typeof(stepValue) == "number" then stepValue else 1
+	local windup = WeaponRules.link(stats, step).strikes[1].at
 
 	local pose: Pose?
 	if motion == "Overhead" then
 		pose = sample(swing(windup), sinceAttack) or MELEE_REST
 	elseif motion == "Punch" then
-		local step = if player == Players.LocalPlayer
-			then localStep
-			else player:GetAttribute(WeaponRules.ATTR.AttackStep)
-		local index = if typeof(step) == "number" then (step - 1) % #PUNCHES + 1 else 1
+		local index = (step - 1) % #PUNCHES + 1
 		pose = sample(punch(PUNCHES[index], windup), sinceAttack) or GUARD
 	end
 

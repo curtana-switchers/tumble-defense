@@ -196,14 +196,14 @@ local function attack(player: Player, aim: Vector3)
 	if time < holder.nextAttackAt - Config.ATTACK_SLACK then
 		return
 	end
-	-- Counted from the schedule, not the arrival, so early packets never raise the rate.
-	holder.nextAttackAt = math.max(holder.nextAttackAt, time) + stats.interval
 	local chainStep = WeaponRules.chainStep(holder.step, time - holder.attackedAt, stats.interval)
+	local link = WeaponRules.link(stats, chainStep)
 	holder.step, holder.attackedAt = chainStep, time
+	-- Counted from the schedule, not the arrival, so early packets never raise the rate.
+	holder.nextAttackAt = math.max(holder.nextAttackAt, time) + link.interval
 	player:SetAttribute(WeaponRules.ATTR.AimPitch, WeaponRules.pitch(aim))
 	player:SetAttribute(WeaponRules.ATTR.AttackStep, chainStep)
 	player:SetAttribute(WeaponRules.ATTR.AttackAt, time)
-	local link = WeaponRules.link(stats, chainStep)
 
 	-- From where the player is when it lands; a swap or going down since then cancels it.
 	local function strike(step: Types.WeaponStrike)
@@ -228,7 +228,7 @@ local function attack(player: Player, aim: Vector3)
 			end
 		end
 	end
-	for _, step in stats.strikes do
+	for _, step in link.strikes do
 		if step.at > 0 then
 			task.delay(step.at, strike, step)
 		else

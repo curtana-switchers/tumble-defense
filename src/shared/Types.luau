@@ -348,11 +348,28 @@ export type OfferState = { current: string?, endsAt: number, shownAt: { [string]
 -- adds one stack to each enemy it hits.
 export type WeaponStrike = { at: number, status: StatusId? }
 
--- One attack's reach and force (WeaponRules.link): the form's numbers, or a chain step's where it sets them.
-export type WeaponLink = { damage: number, range: number, arc: number, knockback: number, lift: number }
+-- One attack's timing, reach and force (WeaponRules.link): the form's numbers, or a chain step's where it sets
+-- them. `interval` = seconds until the next attack may start.
+export type WeaponLink = {
+	interval: number,
+	strikes: { WeaponStrike },
+	damage: number,
+	range: number,
+	arc: number,
+	knockback: number,
+	lift: number,
+}
 
 -- A step of a chained form (`chain`): the numbers it changes for that attack (nil keeps the form's).
-export type WeaponChainStep = { damage: number?, range: number?, arc: number?, knockback: number?, lift: number? }
+export type WeaponChainStep = {
+	interval: number?,
+	strikes: { WeaponStrike }?,
+	damage: number?,
+	range: number?,
+	arc: number?,
+	knockback: number?,
+	lift: number?,
+}
 
 -- A weapon form: its framework plus its own numbers. `order` sorts the picker. An attack (one tap, repeated
 -- while held) runs every strike in `strikes`; the next may start `interval` seconds after it. Each hit launches

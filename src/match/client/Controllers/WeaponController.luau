@@ -212,7 +212,8 @@ function WeaponController.start()
 		return aim, aimPoint(Ray.new(origin, aim), character, range)
 	end
 
-	local function fire(character: Model, root: BasePart, stats: Types.WeaponStats)
+	-- Returns seconds until the next attack may start.
+	local function fire(character: Model, root: BasePart, stats: Types.WeaponStats): number
 		local ray = WeaponRules.aims(stats)
 		local aim, target = takeAim(character, root, stats.range, not ray)
 		requestAttack:FireServer(aim)
@@ -249,13 +250,14 @@ function WeaponController.start()
 				)
 			end
 		end
-		for _, step in stats.strikes do
+		for _, step in link.strikes do
 			if step.at > 0 then
 				task.delay(step.at, strike)
 			else
 				strike()
 			end
 		end
+		return link.interval
 	end
 
 	RunService.RenderStepped:Connect(function()
@@ -299,9 +301,8 @@ function WeaponController.start()
 			tappedAt = nil
 		end
 		if wantsAttack and alive and stats and character and root and root:IsA("BasePart") then
-			nextAttackAt = clock + stats.interval
 			BuildController.noteAttack()
-			fire(character, root, stats)
+			nextAttackAt = clock + fire(character, root, stats)
 		end
 	end)
 end

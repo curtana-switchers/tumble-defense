@@ -432,14 +432,18 @@ Config.WEAPONS = {
 		framework = "Unarmed",
 		element = "Physical",
 		damage = 12,
-		interval = 0.4,
+		interval = 0.55,
 		range = 5,
 		arc = 90,
 		knockback = 30,
 		lift = 15,
-		strikes = { { at = 0.1 } },
-		-- Jab, hook, then a low sweep kick that knocks harder and wider.
-		chain = { {}, {}, { knockback = 55, lift = 25, arc = 160, range = 6 } },
+		strikes = { { at = 0.2 } },
+		-- Jab, hook, then a slower low sweep kick that knocks harder and wider.
+		chain = {
+			{},
+			{},
+			{ interval = 0.8, strikes = { { at = 0.35 } }, knockback = 55, lift = 25, arc = 160, range = 6 },
+		},
 		color = Color3.fromRGB(255, 205, 160),
 		recoil = 1,
 		startSound = "PunchSwing",

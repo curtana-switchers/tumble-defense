@@ -32,11 +32,18 @@ WeaponRules.IDS = table.freeze(ids)
 assert(Config.WEAPONS[Config.DEFAULT_WEAPON], "Config.DEFAULT_WEAPON is not a weapon")
 for id, stats in Config.WEAPONS do
 	assert(Config.WEAPON_FRAMEWORKS[stats.framework], `{id}: unknown framework {stats.framework}`)
-	assert(#stats.strikes > 0, `{id}: no strikes`)
-	for i, strike in stats.strikes do
-		local before = if i > 1 then stats.strikes[i - 1].at else 0
-		assert(strike.at >= before and strike.at <= stats.interval, `{id}: strikes out of order or past the interval`)
-		assert(strike.status == nil or Config.STATUSES[strike.status], `{id}: unknown status`)
+	local function check(strikes: { Types.WeaponStrike }, interval: number)
+		assert(#strikes > 0, `{id}: no strikes`)
+		for i, strike in strikes do
+			local before = if i > 1 then strikes[i - 1].at else 0
+			assert(strike.at >= before and strike.at <= interval, `{id}: strikes out of order or past the interval`)
+			assert(strike.status == nil or Config.STATUSES[strike.status], `{id}: unknown status`)
+		end
+	end
+	check(stats.strikes, stats.interval)
+	local chain: { Types.WeaponChainStep } = stats.chain or {}
+	for _, link in chain do
+		check(link.strikes or stats.strikes, link.interval or stats.interval)
 	end
 	assert(Config.SOUNDS[stats.strikeSound], `{id}: unknown strikeSound`)
 	assert(stats.startSound == nil or Config.SOUNDS[stats.startSound], `{id}: unknown startSound`)
@@ -68,11 +75,13 @@ function WeaponRules.chainStep(step: number?, since: number, interval: number): 
 	return if step and since <= interval + Config.CHAIN_RESET then step + 1 else 1
 end
 
--- The reach and force of an attack at chain `step` (1 when not chaining).
+-- The timing, reach and force of an attack at chain `step` (1 when not chaining).
 function WeaponRules.link(stats: Types.WeaponStats, step: number): Types.WeaponLink
 	local chain = stats.chain
 	local link: Types.WeaponChainStep = if chain then chain[(step - 1) % #chain + 1] else {}
 	return {
+		interval = link.interval or stats.interval,
+		strikes = link.strikes or stats.strikes,
 		damage = link.damage or stats.damage,
 		range = link.range or stats.range,
 		arc = link.arc or stats.arc,
