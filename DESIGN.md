@@ -30,6 +30,7 @@ A run is a sequence of **rounds**; each round is a **build phase** then a **comb
 - **Survival** ✓: 1 team, 1–6 players.
 - **Versus**: two teams (1v1 up to 6v6) side by side on mirrored maps, phases synced: effectively two Survival runs. In the build phase a team can spend coins to **send** extra enemies into the other's next wave. The queue only starts balanced matches; uneven teams vote, and the smaller team gets a handicap (extra coins and Core HP).
 - Players have HP ✓, enemies attack nearby players, a downed player respawns after a short delay.
+- **Player buffs:** every change to a player's speed, damage or resistance (Cheer Banner, Gloom, Speed Boots…) goes through one buff system; buffs of the same kind don't stack (the strongest wins). The server's movement check uses the buffed speed.
 
 ## Win / lose
 - **Lose**: the Core's HP reaches 0, or a **surrender** vote passes ✓. The run ends, unless the team takes a **Second Chance** ✓ (see Monetization).
@@ -63,7 +64,7 @@ Follows Roblox's recommended approach (2026-11-01 review). Built in before publi
 | Perk reroll / 4th card | The perk pick | Reroll the 3 cards, or see a 4th | — |
 | Overclock | Before a boss wave, or the Core is low | All the team's defenses fire faster for one wave | — |
 | Speed Boots | Lobby or build phase | Faster walking for one run | — |
-| Keep It | End screen | Permanently unlock a shop-preview form you used | Unlock it normally |
+| Keep It | End screen | Permanently unlock a shop-preview form you used | Unlock it with Cogs |
 | XP Boost / Party XP Boost | End screen, while XP banks | 2x form XP for 30 min; the Party version for everyone in the server | Ad doubles one run's XP |
 
 **Rewarded video ads** (`AdService`): free Second Chance once per run, double one run's XP, a free shop reroll. Roblox only serves them to experiences with a large daily audience and to users 13+, so ad offers stay hidden until eligible.
@@ -74,15 +75,27 @@ Follows Roblox's recommended approach (2026-11-01 review). Built in before publi
 - **Loadout Presets**: save several loadouts, switch in one tap.
 - **Extra Starter Pick**: 4 free starter traps instead of 3.
 
+**Season pass:** each season has a free track and a paid track of rewards (cosmetics, titles, Cogs), filled with season XP from runs and daily goals. The first season starts at release.
+
 **Cosmetics** (lobby shop, as passes or products): confetti effects (the poof on defeat), trap and weapon skins, emotes, Core skins. **Titles** over heads: free ones earned from achievements, plus exclusive pass titles.
 
 **Pricing:** Managed Pricing (price optimization + regional pricing) on every pass and product, so prices are never hard-coded: the game reads them with `GetProductInfoAsync`, and `Config.PRODUCTS` / `Config.PASSES` hold ids only. Everything goes through the `Marketplace` wrapper ✓; Studio test purchases are free.
 
+**Analytics:** `AnalyticsService` economy events (coins, Cogs, Robux spent and earned) and funnel events (first run, rounds reached, offers seen and bought, where players quit), to tune prices and spot drop-off. Every new system and product logs its events.
+
 **Process:** before any product or pass is built, the user reviews exactly how it's offered and how it works.
 
 ## Saved progression (DataStore)
-- Every weapon form, trap form and Unarmed earns its own XP (damage and kills) and levels up its stats, up to a cap.
-- Shop-only forms can be unlocked for good (method open).
+- **Profiles:** one per player, session-locked so two servers never write it at once, shared by the lobby and match places, with a schema version for migrations. Permanent purchases are saved before Roblox is told they're granted.
+- **Form XP:** every weapon form, trap form and Unarmed earns XP from what it contributes: damage, kills, statuses applied, crowd control landed, plus a flat amount for each equipped form per round won (so support forms level too). Forms level up automatically, raising their stats up to a cap.
+- **Mastery stars:** XP past the cap earns stars per form, shown on its icon; stars unlock that form's skins.
+- **Account level:** every run earns account XP; each level pays out a reward track (Cogs, titles, cosmetics).
+- **Cogs:** a saved currency earned from runs, the reward track, achievements and daily goals, spent in the lobby's unlock viewer to unlock forms for good. Separate from in-run coins.
+- **Achievements and titles:** data-driven achievements give free titles; one equipped title shows over your head. Pass titles are exclusive.
+- **Daily goals and streak:** a few small daily goals and a login streak pay Cogs and XP.
+- **Cosmetics inventory:** owned and equipped cosmetics per player, equipped in the lobby.
+- XP boosts multiply both form and account XP.
+- **Fair to new players:** a run stays winnable for an unlevelled player; difficulty tiers are where levelled players find their challenge.
 
 ## Physics is faked ✓
 Nothing important uses replicated Roblox physics. Knockback, launches, tumbling and sliding are server-computed arcs that clients interpolate; debris and confetti are client-only. This keeps multiplayer fast and the server authoritative.
@@ -93,6 +106,7 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 - **Pathing:** enemies pathfind over the floor grid from their spawn to the Core. Barricades reroute them; placement never seals every path. Physics hits knock enemies off their route, and they walk back afterward ✓.
 - **No durability:** defenses are never destroyed ✓. Large enemies and Jamming carriers **Daze** them (off for a few seconds, visible effect) ✓. Only things meant to be attacked have HP: the Barricade, the Decoy Dummy, summons and checkpoints.
 - **Identity rule:** each family keeps its identity (Kinetic always moves enemies, Ricochet always bounces, Mechanical always feels like a contraption). Specializations extend it, never erase it.
+- **Defense modifiers:** every change to a defense's cooldown or power (Jamming, Dazed, Wind-Up Key, Overclock, threads) goes through one modifier layer.
 - **Juggle** ✓: hits from different defenses while an enemy is still flying or skidding build a Juggle count (+25% damage and a few coins per step, capped at x5); a trap re-arms at half cooldown for a juggled enemy.
 
 | Family | Form | Mount | Kind | Effect |
@@ -303,7 +317,7 @@ Original layouts and assets. Every map: pits, walls, ceilings, floors, corridors
 4. **Night Market**: a lantern-lit town with dense overhead decorations (good for ceiling traps), 3 spawns, 3 paths, 1 Core, alleys as player shortcuts.
 
 ## Lobby
-A decorated social hub: queue pads (Survival ✓, Versus), group forming, loadout stall ✓, unlock viewer, cosmetics shop, VIP lounge, optional minigames.
+A decorated social hub: queue pads (Survival ✓, Versus), group forming, loadout stall ✓, unlock viewer, cosmetics shop and equip spot, achievements and daily goals board, VIP lounge, optional minigames.
 
 ## Look and feel
 - Bright, chunky, cartoony low-poly in a standard Roblox style, kid-friendly classic fantasy. Saturated colors, bouncy animations, confetti hits.
@@ -321,6 +335,7 @@ A decorated social hub: queue pads (Survival ✓, Versus), group forming, loadou
 
 ## Open
 - Enemy roster for Flying, Elite, Caster, Ranged and the boss; how Flying enemies treat Barricades and floor traps.
-- Rounds per map, maps per run, how forms get unlocked.
+- Rounds per map, maps per run.
+- Data layer: a library such as ProfileStore or our own (decided in its task).
 - Versus: a run with perks, or a single match.
 - All numbers (costs, cooldowns, caps, diminishing-returns timings).

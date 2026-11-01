@@ -91,15 +91,17 @@ Roguelike loadouts and the shop, then the core systems of the 2026-11-01 design 
 - [x] 0.2.5.10 Upgrade and sell in combat: the defense card (point at a defense, U/X, tap on touch) works in both phases; placing stays build-phase only; keep it out of the way while fighting (e.g. only within `BUILD_RANGE` and not while attacking or aiming). Done: in combat the card shows for defenses within `BUILD_RANGE` (`BuildRules.inReach`, also checked by the server from the trusted position; any distance in the build phase), not while aiming or for `Config.MANAGE_ATTACK_PAUSE` 1 s after an attack or special, at the build menu's spot; on touch only after a tap on a defense (an attack clears it), Upgrade over Special (hidden meanwhile) and Sell in the free UpperSecond slot (`TouchControls.setSlot`). MCP-tested on desktop: U upgrades and the card shows mid-wave, hides 1 s after a special, server refuses at 76 studs and sells at 41; touch layout not tested
 - [x] 🧭 Design and plan review with the user (2026-11-01, no version bump): DESIGN.md rewritten to the merged vision (pathfinding and the Barricade, rounds and perk cards, Combo Multiplier, weapon frameworks without specials, the new roster with playful names, no Robux power; reactions, surfaces, Juggle, Armored and Enchanted kept); open tasks rewritten
 - [x] 🧭 Monetization and checkpoint review (2026-11-01): Roblox's tourist/local approach replaces "no pay-to-win" (DESIGN: Monetization); Second Chance and the Robux reroll stay; the loadout/shop/Dazed/mid-wave checkpoint merges into the core rework checkpoint
-- [ ] 0.2.6.0 Monetization groundwork (no new products): prices read with `GetProductInfoAsync` instead of `robux` in `Config.PRODUCTS` (ids only, so Managed Pricing works); game passes in `Marketplace` (`Config.PASSES`, ownership check and cache, prompt, purchase-finished grant, faked in Studio); rewarded-ad wrapper (`AdService`, an offer hidden while ineligible); contextual offer helper (one offer at a time, cooldown per offer, never blocks play)
-- [ ] 0.2.7.0 Status merge: add Slowed (the Goo surface now applies it), Rooted, Staggered, Rusted, Exposed, Weakened, Hushed and Bruised with visuals; enemy Dazed becomes Staggered (Bonker); remove Stiff, Petrified, Oiled, Slimed, Oil Slick, Blaze and Crumble; per-effect crowd-control diminishing returns replace Steady (heavy enemies resist displacement); Rusted doubles armor damage, Hushed switches auras off; `family` per defense; Sprinkler becomes a ceiling area trap, Zapper Coil also fits floors
-- [ ] 0.2.8.0 Weapon frameworks: weapon config split into framework + form data (DESIGN: Weapons); remove specials (Ground Pound, Foam Burst), the special bar and the Special key/touch button; tap/hold/release input; Bonk Hammer as Blunt (Staggered), Foam Blaster as a Crossbow burst (light Rusted), Unarmed as a form
-- [ ] 0.2.9.0 Combo Multiplier and score: on a kill, the number of distinct statuses raises its coins and score (curve in Config); "Combo xN" pop-up beside Juggle; score on the HUD and end screen
-- [ ] 0.2.10.0 Rounds and perk cards: thread data model (compatible families/forms, 2 Specializations per trap form, weapon Technique + Infusion or Synergy, no duplicates, applied to stats and hits); after each won round every player picks 1 of 3 (touch-friendly; the build phase waits for picks or a timer); first set: Cleave, Rapid Tempo, Concussive, Finisher, Cinder, Frost, Storm, Shatterpoint, Livewire, Pinball, Specializations for built families, the Ironclad and Glowing Dares, a few run boons; mock up the card menu for the user first
-- [ ] 0.2.11.0 Grid pathfinding: pick the approach with the user (flow field over floor cells recommended); enemies route from spawns to the Core over walkable cells, recomputed when placements change; lanes, walking back after a knock, "First" targeting and lane tints follow the routes; placement refused if it would seal every route; replaces `PathGraph` routing
-- [ ] 0.2.12.0 Barricade: always available (no slot), costs coins, has HP, enemies hit Barricades in their way; placement QoL (snapping, drag to place a line, quick turn, preview of the new route before placing, touch too); selling refunds part
-- [ ] 0.2.13.0 Tourist products I (the user reviews exactly how each is offered and works first): Coin Pouch and Team Pouch (on "not enough coins" in the build phase), Quick Revive (when downed), perk reroll / 4th card (at the perk pick), Speed Boots (for a run); Second Chance gets its free ad path
-- [ ] 0.2.13.1 Sound files for the Barricade, perk cards, Combo pop-up, new statuses and offers (`gen_sounds.py`); ids after import
+- [x] 🧭 Progression review (2026-11-01): saved progression rebuilt around the products (contribution XP, auto-levels, mastery stars, account level and reward track, Cogs, achievements and titles, daily goals, cosmetics inventory, season pass), plus player buffs, defense modifiers and analytics (DESIGN: Saved progression, Monetization)
+- [ ] 0.2.6.0 Monetization groundwork (no new products): prices read with `GetProductInfoAsync` instead of `robux` in `Config.PRODUCTS` (ids only, so Managed Pricing works); game passes in `Marketplace` (`Config.PASSES`, ownership check and cache, prompt, purchase-finished grant, faked in Studio); rewarded-ad wrapper (`AdService`, an offer hidden while ineligible); contextual offer helper (one offer at a time, cooldown per offer, never blocks play); `Analytics` wrapper over `AnalyticsService` (economy and funnel events) logging coins, Second Chance, rerolls, rounds reached and quits
+- [ ] 0.2.7.0 Modifier layers: player buffs (speed, damage, resistance; same kind doesn't stack, strongest wins; `MoveRules` uses the buffed walk speed) and defense modifiers (cooldown and power multipliers); Jamming and Dazed move onto the defense layer
+- [ ] 0.2.8.0 Status merge: add Slowed (the Goo surface now applies it), Rooted, Staggered, Rusted, Exposed, Weakened, Hushed and Bruised with visuals; enemy Dazed becomes Staggered (Bonker); remove Stiff, Petrified, Oiled, Slimed, Oil Slick, Blaze and Crumble; per-effect crowd-control diminishing returns replace Steady (heavy enemies resist displacement); Rusted doubles armor damage, Hushed switches auras off; `family` per defense; Sprinkler becomes a ceiling area trap, Zapper Coil also fits floors
+- [ ] 0.2.9.0 Weapon frameworks: weapon config split into framework + form data (DESIGN: Weapons); remove specials (Ground Pound, Foam Burst), the special bar and the Special key/touch button; tap/hold/release input; Bonk Hammer as Blunt (Staggered), Foam Blaster as a Crossbow burst (light Rusted), Unarmed as a form
+- [ ] 0.2.10.0 Combo Multiplier and score: on a kill, the number of distinct statuses raises its coins and score (curve in Config); "Combo xN" pop-up beside Juggle; score on the HUD and end screen
+- [ ] 0.2.11.0 Rounds and perk cards: thread data model (compatible families/forms, 2 Specializations per trap form, weapon Technique + Infusion or Synergy, no duplicates, applied through the modifier layers and hits); after each won round every player picks 1 of 3 (touch-friendly; the build phase waits for picks or a timer); first set: Cleave, Rapid Tempo, Concussive, Finisher, Cinder, Frost, Storm, Shatterpoint, Livewire, Pinball, Specializations for built families, the Ironclad and Glowing Dares, a few run boons; mock up the card menu for the user first
+- [ ] 0.2.12.0 Grid pathfinding: pick the approach with the user (flow field over floor cells recommended); enemies route from spawns to the Core over walkable cells, recomputed when placements change; lanes, walking back after a knock, "First" targeting and lane tints follow the routes; placement refused if it would seal every route; replaces `PathGraph` routing
+- [ ] 0.2.13.0 Barricade: always available (no slot), costs coins, has HP, enemies hit Barricades in their way; placement QoL (snapping, drag to place a line, quick turn, preview of the new route before placing, touch too); selling refunds part
+- [ ] 0.2.14.0 Tourist products I (the user reviews exactly how each is offered and works first): Coin Pouch and Team Pouch (on "not enough coins" in the build phase), Quick Revive (when downed), perk reroll / 4th card (at the perk pick), Speed Boots (a player buff for a run); Second Chance gets its free ad path
+- [ ] 0.2.14.1 Sound files for the Barricade, perk cards, Combo pop-up, new statuses and offers (`gen_sounds.py`); ids after import
 - [ ] 🎮 Checkpoint: build a killbox with Barricades, pick perk cards, chase Combo Multipliers, fight without specials, try the offers (phone too); a new player understands the loadout and shop menus, Dazed defenses, upgrading and selling mid-wave
 - [ ] 🤖 AI code review of M2
 - [ ] 🎮 User playtest of M2, then tag
@@ -113,16 +115,34 @@ First set of the new roster (DESIGN: Defenses, Weapons), each trap with 3 upgrad
 - [ ] 0.3.5.0 Threads for the new forms: Specializations, the rest of the Techniques and Synergies that have sources, more Dares
 - [ ] 0.3.5.1 Sound files for the new forms; ids after import
 - [ ] 🎮 Checkpoint: the new traps, weapons, threads and their reactions
-- [ ] 0.3.6.0 Auras: Mending, Warding, Gloom (Gloom slows players and cuts their damage)
+- [ ] 0.3.6.0 Auras: Mending, Warding, Gloom (a player debuff through the buff system)
 - [ ] 0.3.7.0 Enemy tags: Ranged and Caster enemies, the Elite modifier
 - [ ] 0.3.8.0 Boss design with the user (look, attacks, which round), then the boss
-- [ ] 0.3.8.1 Overclock (the user reviews it first): team-wide faster defenses for one wave, offered before a boss wave or when the Core is low
+- [ ] 0.3.8.1 Overclock (the user reviews it first): team-wide defense modifier for one wave, offered before a boss wave or when the Core is low
 - [ ] 0.3.9.0 Rounds and balance: rounds per run, pools and starter split, shop and swap prices, Dare rewards; ceiling cells grew (roofs in 0.2.5.2, Sprinkler on ceilings), so check ceiling traps aren't too strong; 2026-10-31 playtest: not enough gold to try things and too easy
 - [ ] 🤖 AI code review of M3
 - [ ] 🎮 User playtest of M3, then tag
 
-## M4: Persistence, passes and cosmetics (to be planned)
-DataStore profiles, per-form XP from damage and kills (Unarmed too), XP spending on stat levels, leveling UI, levels applied in matches. Unlocking forms (method open), the lobby unlock viewer, one-time shop previews of locked forms. Monetization that needs saved data (DESIGN: Monetization; the user reviews each one first): Keep It, XP Boost and Party XP Boost, double-XP ad reward; passes VIP (lobby lounge, title, chat tag, VIP confetti, run-start coins), Double XP, Loadout Presets, Extra Starter Pick; titles (earned and pass), lobby cosmetics shop with confetti effects, trap and weapon skins, emotes and Core skins.
+## M4: Saved progression
+Profiles first, then the progression systems, then the lobby they live in, then everything sold on top of them (DESIGN: Saved progression, Monetization). Every monetization task starts with the user reviewing how it's offered and how it works.
+- [ ] 0.4.1.0 Data layer: pick the library with the user (ProfileStore or our own); session-locked profiles with a schema version and migrations, saved on leave, teleport and shutdown, handed between lobby and match; permanent purchases saved before `PurchaseGranted` (durable receipts); a Studio-safe mode that doesn't touch live data
+- [ ] 0.4.2.0 Form XP and levels: contribution XP (damage, kills, statuses applied, crowd control landed, a flat amount per round won for each equipped form, Unarmed too), automatic levels raising stats up to a cap, levels applied in matches, XP banked on the end screen
+- [ ] 0.4.3.0 Mastery stars: XP past the cap earns stars per form, shown on its icon (skin unlocks hook in with cosmetics)
+- [ ] 0.4.4.0 Account level and reward track: account XP per run, a level-up moment, the track's rewards (Cogs, titles, cosmetics as placeholders until 0.4.8)
+- [ ] 0.4.5.0 Cogs and unlocks: Cogs from runs and the track, lobby unlock viewer with unlock prices, unlocked forms join the starter pool, one-time shop previews of locked forms
+- [ ] 0.4.6.0 Achievements and titles: data-driven achievements, free titles, one equipped title over your head
+- [ ] 0.4.7.0 Daily goals and streak: a few daily goals and a login streak paying Cogs and XP
+- [ ] 0.4.7.1 Balance: an unlevelled player can still win a run; level curve, Cog prices, daily payouts
+- [ ] 🎮 Checkpoint: level forms and your account, earn Cogs and unlock a form, earn a title, do daily goals
+- [ ] 0.4.8.0 Cosmetics inventory: owned and equipped cosmetics in the profile; hooks for confetti effects (`Scatter`/`Effects`), trap and weapon skins (palettes and variants in `DefenseModel` and weapon models), Core skins; mastery stars unlock form skins; first free items from the reward track
+- [ ] 0.4.9.0 Basic lobby hub: layout with spots for the unlock viewer, cosmetics shop and equip spot, achievements and daily goals board, and the VIP lounge (full decoration in M7)
+- [ ] 0.4.10.0 Game passes (user reviews first): VIP (lounge, gold title and chat tag, VIP confetti, run-start coins), Double XP, Loadout Presets, Extra Starter Pick
+- [ ] 0.4.11.0 Tourist products II (user reviews first): Keep It, XP Boost and Party XP Boost, double-XP ad reward
+- [ ] 0.4.12.0 Cosmetics shop (user reviews first): confetti effects, trap and weapon skins, Core skins
+- [ ] 0.4.12.1 Emotes: animation assets (made and uploaded with the user), emote wheel (touch too), sold in the cosmetics shop
+- [ ] 0.4.13.0 Season pass (user reviews first): season XP, free and paid tracks, season timing in Config (first season at release)
+- [ ] 0.4.13.1 Sound files for level-ups, unlocks, achievements and the lobby; ids after import
+- [ ] 🎮 Checkpoint: passes, cosmetics, emotes, season pass and the lobby hub
 - [ ] 🤖 AI code review of M4
 - [ ] 🎮 User playtest of M4, then tag
 
@@ -137,6 +157,6 @@ Balanced team queue (1v1 to 6v6), uneven-teams vote with handicap, mirrored maps
 - [ ] 🎮 User playtest of M6, then tag
 
 ## M7: Basic release (to be planned)
-Gamepad controls, the lobby hub (decoration, group forming, minigames), real Robux products and Managed Pricing (set up by the user), more cosmetics, leaderboards, art and audio pass, effects, tutorial hints, balance, performance.
+Gamepad controls, the full lobby hub (decoration, group forming, minigames), real Robux products and Managed Pricing (set up by the user), more cosmetics, leaderboards, the first season, art and audio pass, effects, tutorial hints, balance, performance.
 - [ ] 🤖 AI code review of M7
 - [ ] 🎮 User playtest of M7, then tag
