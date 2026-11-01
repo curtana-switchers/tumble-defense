@@ -423,7 +423,7 @@ Config.WEAPONS = {
 		startSound = "HammerSwing",
 		strikeSound = "HammerSlam",
 	},
-	-- Weak, quick punches with a big knock, for fun.
+	-- Weak, quick punches and a sweep kick with a big knock, for fun.
 	Unarmed = {
 		displayName = "Unarmed",
 		order = 3,
@@ -438,6 +438,8 @@ Config.WEAPONS = {
 		knockback = 30,
 		lift = 15,
 		strikes = { { at = 0.1 } },
+		-- Jab, hook, then a low sweep kick that knocks harder and wider.
+		chain = { {}, {}, { knockback = 55, lift = 25, arc = 160, range = 6 } },
 		color = Color3.fromRGB(255, 205, 160),
 		recoil = 1,
 		startSound = "PunchSwing",

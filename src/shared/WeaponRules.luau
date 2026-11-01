@@ -68,6 +68,19 @@ function WeaponRules.chainStep(step: number?, since: number, interval: number): 
 	return if step and since <= interval + Config.CHAIN_RESET then step + 1 else 1
 end
 
+-- The reach and force of an attack at chain `step` (1 when not chaining).
+function WeaponRules.link(stats: Types.WeaponStats, step: number): Types.WeaponLink
+	local chain = stats.chain
+	local link: Types.WeaponChainStep = if chain then chain[(step - 1) % #chain + 1] else {}
+	return {
+		damage = link.damage or stats.damage,
+		range = link.range or stats.range,
+		arc = link.arc or stats.arc,
+		knockback = link.knockback or stats.knockback,
+		lift = link.lift or stats.lift,
+	}
+end
+
 -- `value` as a weapon id, or nil if it is not one.
 function WeaponRules.toWeapon(value: unknown): Types.WeaponId?
 	return if typeof(value) == "string" and Config.WEAPONS[value] ~= nil then value else nil

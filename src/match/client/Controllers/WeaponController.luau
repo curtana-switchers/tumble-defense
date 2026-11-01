@@ -218,7 +218,7 @@ function WeaponController.start()
 		requestAttack:FireServer(aim)
 		local origin = WeaponRules.aimOrigin(root.Position)
 		local flat = Vector3.new(aim.X, 0, aim.Z)
-		WeaponAnimator.attacked(stats.interval)
+		local link = WeaponRules.link(stats, WeaponAnimator.attacked(stats.interval))
 		if stats.startSound then
 			Sounds.play(stats.startSound, root.Position)
 		end
@@ -239,10 +239,10 @@ function WeaponController.start()
 				)
 			else
 				local at = root.Position
-				local center = Vector3.new(at.X, at.Y - 2.5, at.Z) + flat.Unit * stats.range / 2
-				Sounds.play(stats.strikeSound, at + flat.Unit * stats.range / 2)
+				local center = Vector3.new(at.X, at.Y - 2.5, at.Z) + flat.Unit * link.range / 2
+				Sounds.play(stats.strikeSound, at + flat.Unit * link.range / 2)
 				flash(
-					Vector3.new(0.2, stats.range, stats.range),
+					Vector3.new(0.2, link.range, link.range),
 					CFrame.new(center) * CFrame.Angles(0, 0, math.pi / 2),
 					stats.color,
 					Enum.PartType.Cylinder

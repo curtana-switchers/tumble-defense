@@ -3,8 +3,8 @@
 -- by the framework's motion. Overhead: the right arm rests low and slams overhead on each attack. Shoot: the
 -- right arm pitches with the aim (the user's own camera; other players' AimPitch, held for AIM_HOLD seconds
 -- after a shot) and kicks up on each strike of a burst. Punch: a boxer's guard with both fists by the chin, and
--- each attack in the chain (WeaponRules.ATTR.AttackStep) is the next of a left jab, a right hook and a right
--- front kick. Attack moments come from WeaponRules.ATTR.AttackAt; the user's own attacks start at once via
+-- each attack in the chain (WeaponRules.ATTR.AttackStep) is the next of a left jab, a right hook and a low
+-- right sweep kick that spins the body around the left foot. Attack moments come from WeaponRules.ATTR.AttackAt; the user's own attacks start at once via
 -- `attacked`. Poses are keyframes of joint angles in degrees, eased between. Each swing, punch and kick lands
 -- at the form's first strike, when the server applies the hit.
 local Players = game:GetService("Players")
@@ -16,8 +16,10 @@ local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 -- Joint angles. Shoulders: x raises the arm forward, y turns a raised arm inward (right) or outward (left), z
 -- swings it out to the side (right). Elbows: bend the forearm forward. Lean: tips the upper body forward
--- (negative leans back); twist turns it to the left (negative brings the left shoulder forward). Hip: raises the
--- right leg forward; knee: bends it (negative). Nil leaves that joint to Roblox.
+-- (negative leans back); twist turns it to the left (negative brings the left shoulder forward). Hip: x raises
+-- the right leg forward, z swings it out; knee: bends it (negative). The left leg's hip, knee and ankle bend the
+-- same way. Spin turns the whole body to the left around the left foot, `drop` studs lower (a crouch on the
+-- left leg). Nil leaves that joint to Roblox.
 type Pose = {
 	right: Vector3?,
 	elbow: number?,
@@ -25,8 +27,13 @@ type Pose = {
 	leftElbow: number?,
 	lean: number?,
 	twist: number?,
-	hip: number?,
+	hip: Vector3?,
 	knee: number?,
+	leftHip: number?,
+	leftKnee: number?,
+	leftAnkle: number?,
+	spin: number?,
+	drop: number?,
 }
 type Key = { at: number, pose: Pose }
 
@@ -38,9 +45,10 @@ local MELEE_SLAM: Pose = { right = Vector3.new(35, 0, 0), elbow = 0, lean = 25 }
 local GUARD_RIGHT = Vector3.new(50, 30, -45)
 local GUARD_LEFT = Vector3.new(50, -30, 45)
 local GUARD: Pose = { right = GUARD_RIGHT, elbow = 105, left = GUARD_LEFT, leftElbow = 105, lean = 5, twist = 0 }
--- The guard with the right leg set down, so a kick blends from and back to standing.
+-- The guard standing square, so a kick blends from and back to standing.
 local GUARD_STANCE: Pose = table.clone(GUARD)
-GUARD_STANCE.hip, GUARD_STANCE.knee = 0, 0
+GUARD_STANCE.hip, GUARD_STANCE.knee, GUARD_STANCE.spin, GUARD_STANCE.drop = Vector3.zero, 0, 0, 0
+GUARD_STANCE.leftHip, GUARD_STANCE.leftKnee, GUARD_STANCE.leftAnkle = 0, 0, 0
 
 local JAB_SET: Pose = table.clone(GUARD)
 JAB_SET.twist = 8
@@ -52,10 +60,15 @@ HOOK_SET.right, HOOK_SET.elbow, HOOK_SET.twist = Vector3.new(0, 15, 30), 120, -1
 local HOOK: Pose = table.clone(GUARD)
 HOOK.right, HOOK.elbow, HOOK.lean, HOOK.twist = Vector3.new(30, 70, 60), 60, 8, 25
 
-local KICK_SET: Pose = table.clone(GUARD_STANCE)
-KICK_SET.hip, KICK_SET.knee, KICK_SET.lean = 90, -90, -5
-local KICK: Pose = table.clone(GUARD_STANCE)
-KICK.hip, KICK.knee, KICK.lean = 85, -5, -12
+-- Wound up turned right, then swept around the left foot with the right leg out low.
+local SWEEP_SET: Pose = table.clone(GUARD_STANCE)
+SWEEP_SET.hip, SWEEP_SET.spin, SWEEP_SET.drop = Vector3.new(-15, 0, 25), -30, 0.15
+SWEEP_SET.leftHip, SWEEP_SET.leftKnee, SWEEP_SET.leftAnkle = 15, -30, 15
+local SWEEP: Pose = table.clone(GUARD_STANCE)
+SWEEP.hip, SWEEP.knee, SWEEP.spin, SWEEP.drop, SWEEP.lean = Vector3.new(10, 0, 40), -5, 70, 0.25, 10
+SWEEP.leftHip, SWEEP.leftKnee, SWEEP.leftAnkle = 30, -60, 30
+-- The left foot's offset from the root joint, which the spin turns around.
+local PIVOT = CFrame.new(-0.5, 0, 0)
 
 -- The punch chain, in order: the set-up pose, where it lands, the pose it starts from and returns to, and the
 -- seconds it takes to get back.
@@ -63,8 +76,12 @@ type Move = { set: Pose, land: Pose, rest: Pose, recover: number }
 local PUNCHES: { Move } = {
 	{ set = JAB_SET, land = JAB, rest = GUARD, recover = 0.2 },
 	{ set = HOOK_SET, land = HOOK, rest = GUARD, recover = 0.25 },
-	{ set = KICK_SET, land = KICK, rest = GUARD_STANCE, recover = 0.3 },
+	{ set = SWEEP_SET, land = SWEEP, rest = GUARD_STANCE, recover = 0.35 },
 }
+for id, stats in Config.WEAPONS do
+	local motion = Config.WEAPON_FRAMEWORKS[stats.framework].motion
+	assert(motion ~= "Punch" or (stats.chain and #stats.chain == #PUNCHES), `{id}: needs a chain of {#PUNCHES}`)
+end
 
 -- Seconds each motion takes to settle back after it lands.
 local SWING_RECOVER = 0.45
@@ -106,10 +123,11 @@ local pitches: { [Player]: number } = {}
 
 -- Starts the user's own attack animation now, before the server confirms it, as the next in its chain for a
 -- weapon attacking every `interval` seconds.
-function WeaponAnimator.attacked(interval: number)
+function WeaponAnimator.attacked(interval: number): number
 	local now = workspace:GetServerTimeNow()
-	localStep = WeaponRules.chainStep(localStep, now - localAttackAt, interval)
-	localAttackAt = now
+	local step = WeaponRules.chainStep(localStep, now - localAttackAt, interval)
+	localStep, localAttackAt = step, now
+	return step
 end
 
 local function ease(alpha: number): number
@@ -130,8 +148,13 @@ local function mix(a: Pose, b: Pose, alpha: number): Pose
 		leftElbow = number(a.leftElbow, b.leftElbow),
 		lean = number(a.lean, b.lean),
 		twist = number(a.twist, b.twist),
-		hip = number(a.hip, b.hip),
+		hip = vector(a.hip, b.hip),
 		knee = number(a.knee, b.knee),
+		leftHip = number(a.leftHip, b.leftHip),
+		leftKnee = number(a.leftKnee, b.leftKnee),
+		leftAnkle = number(a.leftAnkle, b.leftAnkle),
+		spin = number(a.spin, b.spin),
+		drop = number(a.drop, b.drop),
 	}
 end
 
@@ -211,6 +234,10 @@ local function animate(player: Player, now: number, dt: number)
 	local waist = motor(character, "UpperTorso", "Waist")
 	local hip = motor(character, "RightUpperLeg", "RightHip")
 	local knee = motor(character, "RightLowerLeg", "RightKnee")
+	local leftHip = motor(character, "LeftUpperLeg", "LeftHip")
+	local leftKnee = motor(character, "LeftLowerLeg", "LeftKnee")
+	local leftAnkle = motor(character, "LeftFoot", "LeftAnkle")
+	local rootJoint = motor(character, "LowerTorso", "Root")
 	if pose then
 		if right and pose.right then
 			right.Transform = angles(pose.right)
@@ -228,7 +255,20 @@ local function animate(player: Player, now: number, dt: number)
 			waist.Transform *= CFrame.Angles(math.rad(-pose.lean), math.rad(pose.twist or 0), 0)
 		end
 		if hip and pose.hip then
-			hip.Transform = CFrame.Angles(math.rad(pose.hip), 0, 0)
+			hip.Transform = angles(pose.hip)
+		end
+		if leftHip and pose.leftHip then
+			leftHip.Transform = CFrame.Angles(math.rad(pose.leftHip), 0, 0)
+		end
+		if leftKnee and pose.leftKnee then
+			leftKnee.Transform = CFrame.Angles(math.rad(pose.leftKnee), 0, 0)
+		end
+		if leftAnkle and pose.leftAnkle then
+			leftAnkle.Transform = CFrame.Angles(math.rad(pose.leftAnkle), 0, 0)
+		end
+		if rootJoint and pose.spin then
+			local turn = CFrame.Angles(0, math.rad(pose.spin), 0)
+			rootJoint.Transform = CFrame.new(0, -(pose.drop or 0), 0) * PIVOT * turn * PIVOT:Inverse()
 		end
 		if knee and pose.knee then
 			knee.Transform = CFrame.Angles(math.rad(pose.knee), 0, 0)
