@@ -96,9 +96,11 @@ function EconomyService.payShared(coins: number, players: { Player }, sku: strin
 	end
 end
 
--- Pays every player in `players` their share of a `kind` kill that spawned with `armored` armor pieces.
-function EconomyService.payKill(kind: Types.EnemyKind, armored: number, players: { Player })
-	EconomyService.payShared(ArmorRules.reward(Config.ENEMIES[kind].reward, armored), players, "Kills")
+-- Pays every player in `players` their share of a `kind` kill that spawned with `armored` armor pieces, raised
+-- by its Combo Multiplier.
+function EconomyService.payKill(kind: Types.EnemyKind, armored: number, multiplier: number, players: { Player })
+	local reward = ArmorRules.reward(Config.ENEMIES[kind].reward, armored)
+	EconomyService.payShared(math.round(reward * multiplier), players, "Kills")
 end
 
 -- Logs every player's shared coins not logged yet.

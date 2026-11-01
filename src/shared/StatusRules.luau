@@ -160,6 +160,15 @@ function StatusRules.armorDamage(state: Types.StatusState): number
 	return multiplier
 end
 
+-- How many different statuses it has (the Combo Multiplier counts them).
+function StatusRules.distinct(state: Types.StatusState): number
+	local count = 0
+	for _ in state do
+		count += 1
+	end
+	return count
+end
+
 -- Multiplier on the damage its attacks deal.
 function StatusRules.damageDealt(state: Types.StatusState): number
 	local multiplier = 1

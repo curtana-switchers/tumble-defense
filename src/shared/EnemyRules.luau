@@ -17,7 +17,8 @@ EnemyRules.TAG = "Enemy"
 -- While knocked it also has KnockOrigin, KnockVelocity, KnockAt, KnockRejoinMax and KnockSpeed (see Types.Knock);
 -- the walk attributes take over again once the knock plan ends. AttackAt = server time of its latest attack.
 -- Combo/ComboAt = the latest status combo's displayName and server time. Juggle/JuggleAt = the latest Juggle
--- count of 2 or more and its server time. Aura = its AuraId (Enchanted), set at spawn. Statuses: StatusRules.attr. Armor pieces: ArmorRules.attr.
+-- count of 2 or more and its server time. Multiplier = its Combo Multiplier, set when it dies with one
+-- above 1 (EnemyRules.comboMultiplier). Aura = its AuraId (Enchanted), set at spawn. Statuses: StatusRules.attr. Armor pieces: ArmorRules.attr.
 -- The Enemies folder holds each route r as Route<r>Waypoint1..N (Vector3, on the ground), the floor bounds as
 -- BoundsMin/BoundsMax and the pits as Pit1..PitN (CFrame) with PitSize1..PitSizeN.
 EnemyRules.ATTR = table.freeze({
@@ -41,6 +42,7 @@ EnemyRules.ATTR = table.freeze({
 	ComboAt = "ComboAt",
 	Juggle = "Juggle",
 	JuggleAt = "JuggleAt",
+	Multiplier = "Multiplier",
 	Aura = "Aura",
 	BoundsMin = "BoundsMin",
 	BoundsMax = "BoundsMax",
@@ -463,6 +465,17 @@ function EnemyRules.planAt(
 	local distance = math.min(plan.rejoinDistance + plan.speed * (now - plan.endsAt), plan.path.length)
 	local point, direction = EnemyRules.sample(plan.path, distance)
 	return point, direction, "Walk", 0
+end
+
+-- The Combo Multiplier of a kill with `count` distinct statuses (Config.COMBO_MULTIPLIER).
+function EnemyRules.comboMultiplier(count: number): number
+	local curve = Config.COMBO_MULTIPLIER
+	return curve[math.clamp(count + 1, 1, #curve)]
+end
+
+-- The score a kill with Combo Multiplier `multiplier` adds.
+function EnemyRules.killScore(multiplier: number): number
+	return math.round(Config.KILL_SCORE * multiplier)
 end
 
 return EnemyRules

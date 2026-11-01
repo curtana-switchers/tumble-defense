@@ -3,7 +3,7 @@
 -- It flashes white when hurt (with a damage number colored by HitElement and a burst), lunges forward when it
 -- attacks, bursts into flying parts at 0 HP (EnemyLook.pop) and poofs when it goes another way (a pit or the
 -- Core). Its statuses tint it, change its material, give off particles and show as labels above it; combos pop
--- their name.
+-- their name, Juggles their count and a kill with a Combo Multiplier "Combo xN".
 -- The model comes from EnemyLook and EnemyAnimator poses it (walk, hit recoil, attack swings, status poses).
 -- Armored enemies wear their pieces (ArmorLook); damage to armor flashes and clanks, and a piece that breaks or
 -- is knocked off flies away as local debris, as do the ones left when it pops.
@@ -45,6 +45,7 @@ local STATUS_PARTICLES = 8 -- per second
 -- How faded a Hushed enemy's aura name is.
 local HUSHED_FADE = 0.6
 local JUGGLE_COLOR = Color3.fromRGB(255, 120, 220)
+local MULTIPLIER_COLOR = Color3.fromRGB(255, 214, 80)
 local ARMOR_COLOR = Color3.fromRGB(200, 205, 215)
 
 type Shown = { stats: Types.StatusStats, stacks: number }
@@ -267,6 +268,14 @@ return function(instance: Instance): Types.Cleanup
 		elseif name == ATTR.JuggleAt and lastCenter then
 			local count = attributes[ATTR.Juggle]
 			Effects.popText(lastCenter + Vector3.new(0, radius * 2.6, 0), `Juggle x{count}!`, JUGGLE_COLOR, true)
+		elseif name == ATTR.Multiplier and lastCenter then
+			local multiplier = string.format("%g", attributes[ATTR.Multiplier] :: number? or 1)
+			Effects.popText(
+				lastCenter + Vector3.new(0, radius * 3.2, 0),
+				`Combo x{multiplier}!`,
+				MULTIPLIER_COLOR,
+				true
+			)
 		end
 	end)
 

@@ -13,7 +13,7 @@ MatchRules.STATE_FOLDER = "MatchState"
 -- Match place:
 --   ReplicatedStorage.MatchState: Phase, PhaseEndsAt, Wave, WaveCount (waves to win), PlayerCount (incl. party
 --     members still arriving, Config.PARTY_JOIN_TIMEOUT), ReadyCount,
---     CoreHp, CoreMaxHp, EnemiesLeft (to spawn + alive), Result (Types.MatchResult, set when the match ends),
+--     CoreHp, CoreMaxHp, EnemiesLeft (to spawn + alive), Score (the team's, EnemyRules.killScore), Result (Types.MatchResult, set when the match ends),
 --     SurrenderEndsAt (the running vote's end), SurrenderYes, SurrenderNo, SurrenderReadyAt (when a new vote may start),
 --     BuyInDeclines (players who declined the running buy-in offer), BuyInBy (display name of who bought it)
 --   Player: InMatch, Ready, SurrenderVote (true/false in the running vote, nil = not voted), BuyInDeclined
@@ -30,6 +30,7 @@ MatchRules.ATTR = table.freeze({
 	CoreHp = "CoreHp",
 	CoreMaxHp = "CoreMaxHp",
 	EnemiesLeft = "EnemiesLeft",
+	Score = "Score",
 	Result = "Result",
 	InMatch = "InMatch",
 	Ready = "Ready",

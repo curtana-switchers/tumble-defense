@@ -6,7 +6,7 @@
 -- and knockback, and deal damage over time on a tick. Crowd control (stuns, roots, Staggered, knocks) builds
 -- short-term resistance per effect (StatusRules.resist). Each hit is also passed to the `onHit` listener (SurfaceService hits the cell
 -- under the enemy), and surfaces add statuses through `applyStatus`. Defeats go to the `onDefeated` listener
--- (kill rewards). Armored enemies (ArmorRules) soak damage with their pieces first and only take some statuses;
+-- (kill rewards) with their Combo Multiplier (EnemyRules.comboMultiplier, from the distinct statuses at death). Armored enemies (ArmorRules) soak damage with their pieces first and only take some statuses;
 -- Shatter knocks a piece off. Defense hits also track the enemy's Juggle (`juggle`), with bonus coins via `onJuggle`.
 -- Enchanted enemies carry an aura (AuraRules): every Config.AURA_TICK the carriers are listed, auras speed up
 -- enemies in them, and `cooldownAt` tells DefenseService how much they jam a spot; Hushed carriers' auras
@@ -87,7 +87,7 @@ local defenseList: () -> { Types.DefenseBody } = function()
 end
 local defenseHit: (defense: Model) -> () = function(_defense: Model) end
 local hitListener: ((position: Vector3, element: Types.Element) -> ())?
-local defeatListener: ((kind: Types.EnemyKind, armored: number) -> ())?
+local defeatListener: ((kind: Types.EnemyKind, armored: number, multiplier: number) -> ())?
 local juggleListener: ((coins: number) -> ())?
 
 local function now(): number
@@ -98,6 +98,18 @@ local function remove(instance: Folder)
 	enemies[instance] = nil
 	frameBodies = nil
 	instance:Destroy()
+end
+
+-- Tells clients a defeated enemy's Combo Multiplier when above 1 (before its instance goes) and passes the
+-- defeat to the listener.
+local function defeated(instance: Folder, enemy: Enemy)
+	local multiplier = EnemyRules.comboMultiplier(StatusRules.distinct(enemy.statuses))
+	if multiplier > 1 then
+		instance:SetAttribute(ATTR.Multiplier, multiplier)
+	end
+	if defeatListener then
+		defeatListener(enemy.kind, enemy.armored, multiplier)
+	end
 end
 
 -- Walking speed after statuses and auras.
@@ -191,16 +203,15 @@ function EnemyService.damage(instance: Folder, amount: number, element: Types.El
 		showArmor(instance, enemy)
 	end
 	enemy.hp = math.max(0, enemy.hp - amount)
-	instance:SetAttribute(ATTR.Hp, enemy.hp)
 	if enemy.hp == 0 then
 		enemies[instance] = nil
 		frameBodies = nil
+		defeated(instance, enemy)
+		instance:SetAttribute(ATTR.Hp, 0)
 		task.delay(DEFEAT_LINGER, instance.Destroy, instance)
-		if defeatListener then
-			defeatListener(enemy.kind, enemy.armored)
-		end
 		return true
 	end
+	instance:SetAttribute(ATTR.Hp, enemy.hp)
 	return false
 end
 
@@ -321,8 +332,8 @@ function EnemyService.onHit(listener: (position: Vector3, element: Types.Element
 end
 
 -- Sets the one listener told the kind of each enemy defeated (by damage or a Tumble Pit, not the Core) and how
--- many armor pieces it spawned with.
-function EnemyService.onDefeated(listener: (kind: Types.EnemyKind, armored: number) -> ())
+-- many armor pieces it spawned with, and its Combo Multiplier.
+function EnemyService.onDefeated(listener: (kind: Types.EnemyKind, armored: number, multiplier: number) -> ())
 	defeatListener = listener
 end
 
@@ -603,10 +614,8 @@ function EnemyService.start(
 			local plan = enemy.plan
 			if plan and time >= plan.endsAt then
 				if plan.pitted then
+					defeated(instance, enemy)
 					remove(instance)
-					if defeatListener then
-						defeatListener(enemy.kind, enemy.armored)
-					end
 					continue
 				end
 				walk(instance, enemy, plan.rejoinDistance, plan.endsAt)

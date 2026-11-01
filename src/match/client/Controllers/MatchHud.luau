@@ -1,6 +1,7 @@
 --!strict
 -- Match HUD for players in a match. Top middle: wave and phase, the build countdown or enemies left, and a Core
--- HP bar that flashes on hits; beside it the coin counter with a "+N" pop on gains; below it the Ready button
+-- HP bar that flashes on hits; beside it the coin counter with a "+N" pop on gains and the team's score under it;
+-- below it the Ready button
 -- (with the ready count, key F) in the build phase. A banner announces each wave and each cleared wave.
 -- Bottom right (top left on touch screens): Surrender (key P), which needs a second press within
 -- CONFIRM_TIME to start a vote (RequestSurrender). While a vote runs, a panel in its place shows the tally and
@@ -75,6 +76,11 @@ function MatchHud.start()
 	coinsLabel.TextColor3 = COLOR.Coin
 	local popLabel = Ui.line(coinsPanel, "Gain", 48, 24)
 	popLabel.TextColor3 = COLOR.Coin
+
+	local scorePanel = Ui.panel(panel, "Score")
+	scorePanel.Position = UDim2.new(1, 8, 0, 76)
+	scorePanel.Size = UDim2.fromOffset(140, 36)
+	local scoreLabel = Ui.line(scorePanel, "Amount", 4, 28)
 
 	local readyButton = Ui.button(panel, "Ready")
 	readyButton.AnchorPoint = Vector2.new(0.5, 0)
@@ -263,6 +269,7 @@ function MatchHud.start()
 		coreLabel.Text = `CORE {math.ceil(hp)}/{maxHp}`
 
 		coinsLabel.Text = tostring(number(player, BuildRules.ATTR.Coins))
+		scoreLabel.Text = `SCORE {number(state, ATTR.Score)}`
 		local pop = math.clamp((clock - popAt) / POP_TIME, 0, 1)
 		popLabel.Visible = pop < 1
 		popLabel.Text = `+{gained}`

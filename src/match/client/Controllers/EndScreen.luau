@@ -1,5 +1,6 @@
 --!strict
--- Shows the match result (win, loss or surrender), the wave it ended on, and the countdown back to the lobby.
+-- Shows the match result (win, loss or surrender), the wave it ended on, the team's score and the countdown back
+-- to the lobby.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
 -- or decline ([N]), the declines so far and the offer's timer; fingertip-tall buttons on touch screens. Reads the attributes MatchService sets (MatchRules.ATTR).
 local Players = game:GetService("Players")
@@ -17,7 +18,7 @@ local COLOR = Ui.COLOR
 local BUY_KEY = Enum.KeyCode.Y
 local DECLINE_KEY = Enum.KeyCode.N
 local WIDTH = 420
-local RESULT_HEIGHT = 200
+local RESULT_HEIGHT = 230
 local OFFER_HEIGHT = 270
 
 local EndScreen = {}
@@ -38,7 +39,9 @@ function EndScreen.start()
 
 	local titleLabel = Ui.line(panel, "Title", 16, 72)
 	local detailLabel = Ui.line(panel, "Detail", 98, 32)
-	local returnLabel = Ui.line(panel, "Return", 148, 26)
+	local scoreLabel = Ui.line(panel, "Score", 136, 30)
+	scoreLabel.TextColor3 = COLOR.Coin
+	local returnLabel = Ui.line(panel, "Return", 178, 26)
 	local offerLabel = Ui.line(panel, "Offer", 140, 28)
 	local buyButton = Ui.button(panel, "Buy")
 	buyButton.Position = UDim2.fromOffset(20, 186)
@@ -96,6 +99,7 @@ function EndScreen.start()
 		local left = MatchRules.secondsLeft(endsAt, workspace:GetServerTimeNow())
 		panel.Size = UDim2.fromOffset(WIDTH, if offer then offerHeight else RESULT_HEIGHT)
 		returnLabel.Visible = not offer
+		scoreLabel.Visible = not offer
 		offerLabel.Visible = offer
 		buyButton.Visible = offer
 		declineButton.Visible = offer
@@ -125,6 +129,7 @@ function EndScreen.start()
 			then `All {wave} waves cleared`
 			elseif result == "Lost" then `The Core fell on wave {wave}`
 			else `The team gave up on wave {wave}`
+		scoreLabel.Text = `Score {state:GetAttribute(ATTR.Score) or 0}`
 		returnLabel.Text = `Back to the lobby in {left}`
 	end)
 end

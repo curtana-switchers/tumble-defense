@@ -875,4 +875,10 @@ Config.JUGGLE_COINS = 3
 Config.JUGGLE_MAX = 5
 Config.JUGGLE_REARM = 0.5
 
+-- Combo Multiplier (EnemyRules.comboMultiplier): a kill's coins and score are multiplied by the entry for the
+-- number of distinct statuses on the enemy when it died (first entry = none, the last one from there up).
+-- Each kill scores KILL_SCORE times its multiplier, rounded.
+Config.COMBO_MULTIPLIER = { 1, 1, 1.5, 2, 2.5, 3 }
+Config.KILL_SCORE = 10
+
 return Config

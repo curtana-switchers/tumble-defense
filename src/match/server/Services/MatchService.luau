@@ -23,6 +23,7 @@ local Analytics = require(ServerScriptService.Common.Analytics)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
+local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.EnemyService)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local LoadoutService = require(script.Parent.LoadoutService)
@@ -51,6 +52,8 @@ type Match = {
 	phaseEndsAt: number,
 	waves: { Types.Wave },
 	wave: number,
+	-- The team's score: each kill adds EnemyRules.killScore.
+	score: number,
 	coreHp: number,
 	-- The Core's HP when this wave's combat phase started.
 	waveStartHp: number,
@@ -375,6 +378,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		phaseEndsAt = 0,
 		waves = waves,
 		wave = 0,
+		score = 0,
 		coreHp = Config.CORE_MAX_HP,
 		waveStartHp = Config.CORE_MAX_HP,
 		buyInOffered = false,
@@ -398,6 +402,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	setVote(0)
 	state:SetAttribute(ATTR.CoreHp, match.coreHp)
 	state:SetAttribute(ATTR.CoreMaxHp, Config.CORE_MAX_HP)
+	state:SetAttribute(ATTR.Score, 0)
 	state:SetAttribute(ATTR.WaveCount, #waves)
 	state:SetAttribute(ATTR.EnemiesLeft, 0)
 	local min, max = MapService.getBounds(match.arena)
@@ -415,8 +420,10 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	ShopService.start(canBuild, MapService.getShops(match.arena))
 	local routes, pickRoute = MapService.getRoutes(match.arena)
 	EnemyService.start(routes, pickRoute, MapService.getPits(match.arena), min, max, onReachedCore)
-	EnemyService.onDefeated(function(kind, armored)
-		EconomyService.payKill(kind, armored, match.players)
+	EnemyService.onDefeated(function(kind, armored, multiplier)
+		EconomyService.payKill(kind, armored, multiplier, match.players)
+		match.score += EnemyRules.killScore(multiplier)
+		state:SetAttribute(ATTR.Score, match.score)
 	end)
 	EnemyService.onJuggle(function(coins)
 		EconomyService.payShared(coins, match.players, "Juggle")
