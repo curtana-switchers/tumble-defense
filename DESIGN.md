@@ -11,7 +11,7 @@ Build silly gadgets, grab a weapon, and knock waves of clumsy goblins, orcs and 
 1. **Killbox**: Barricades reroute enemies into corridors lined with floor, wall and ceiling traps that work together.
 2. **Combos**: element reactions (Wet + Shock…), Juggle, and the **Combo Multiplier**: each distinct status on an enemy when it dies raises the coins and score it pays. Clever builds beat trap spam.
 3. **Active play**: players fight, aim and reposition alongside their traps. No passive watching.
-4. **Roguelike runs** with saved progression between games. Not pay-to-win (see Monetization).
+4. **Roguelike runs** with saved progression between games.
 
 ## Platforms
 PC, mobile (✓, required) and gamepad. Every input and menu (combat, aiming, placing and turning traps, shop, perk picks) must be fully playable on touch.
@@ -32,15 +32,15 @@ A run is a sequence of **rounds**; each round is a **build phase** then a **comb
 - Players have HP ✓, enemies attack nearby players, a downed player respawns after a short delay.
 
 ## Win / lose
-- **Lose**: the Core's HP reaches 0, or a **surrender** vote passes ✓. The run ends: no paid retry.
+- **Lose**: the Core's HP reaches 0, or a **surrender** vote passes ✓. The run ends, unless the team takes a **Second Chance** ✓ (see Monetization).
 - **Survival win**: clear every round (N per map, in Config).
 - **Versus**: waves never end and keep getting harder; the last team standing wins.
 
 ## Loadout and shop
 - **Loadout:** 1 weapon form (or **Unarmed**) + up to 6 trap forms ✓. Keys 1-6 place them. The **Barricade** is always available and uses no slot. At most 1 Support form per loadout.
-- **Starter picks** ✓: your weapon and 3 traps from the starter pool, picked at the lobby's loadout stall or in the match before wave 1 (free until then; after that a swap costs coins, build phase only).
+- **Starter picks** ✓: your weapon and 3 traps (4 with the Extra Starter Pick pass) from the starter pool, picked at the lobby's loadout stall or in the match before wave 1 (free until then; after that a swap costs coins, build phase only).
 - **Slots 4-6** fill during the run from the shop.
-- **Shop** ✓: a stall on the map; its shutter lifts in the build phase and slams down for combat. Each build phase every player sees 3 random offers (forms they don't have), priced in coins, with one coin reroll. Sometimes an offer is a form the player hasn't unlocked: a one-time preview for this run. A bought trap fills an empty slot or replaces a chosen one (placed defenses stay); a bought weapon replaces the current one.
+- **Shop** ✓: a stall on the map; its shutter lifts in the build phase and slams down for combat. Each build phase every player sees 3 random offers (forms they don't have), priced in coins, with one coin reroll, then Robux rerolls ✓. Sometimes an offer is a form the player hasn't unlocked: a one-time preview for this run. A bought trap fills an empty slot or replaces a chosen one (placed defenses stay); a bought weapon replaces the current one.
 - **Menus** ✓: loadout and shop share a "Your loadout" bar; refused actions show a toast with the reason.
 
 ## Economy
@@ -50,8 +50,35 @@ A run is a sequence of **rounds**; each round is a **build phase** then a **comb
 - **Score** (new): kills × Combo Multiplier, shown on the HUD and end screen; feeds leaderboards later.
 
 ## Monetization
-- Robux buys cosmetics and non-power convenience only: skins for weapons, traps and players, emotes, lobby effects, extra loadout presets. Nothing that affects combat, progression speed or survival. No paid retries, no Robux rerolls, shop items never sold for Robux.
-- Products live in `Config.PRODUCTS` behind the `Marketplace` wrapper ✓. All monetization gets the user's review before publishing.
+Follows Roblox's recommended approach (2026-11-01 review). Built in before publishing. Once published, nothing that was free goes behind a paywall, and free players are never punished: every run stays winnable without paying, and offers never block play. Group boosts that help the whole team are preferred.
+
+**Tourists** (occasional players): developer products offered in context, one offer at a time with a cooldown.
+
+| Product | Offered when | Effect | Free path |
+|:-|:-|:-|:-|
+| Second Chance ✓ | The Core falls | Retry the wave from its start HP after a fresh build phase (once per run, saves the whole team) | Rewarded ad, once ads qualify |
+| Shop reroll ✓ | Shop, after the coin reroll | New offers; a paid random item, so odds are shown and it hides where `PolicyService` restricts it | The coin reroll |
+| Coin Pouch / Team Pouch | "Not enough coins" in the build phase | Coins scaled to the round; the Team Pouch gives every teammate coins | Kills |
+| Quick Revive | You're downed | Respawn now | Wait out the timer; ad |
+| Perk reroll / 4th card | The perk pick | Reroll the 3 cards, or see a 4th | — |
+| Overclock | Before a boss wave, or the Core is low | All the team's defenses fire faster for one wave | — |
+| Speed Boots | Lobby or build phase | Faster walking for one run | — |
+| Keep It | End screen | Permanently unlock a shop-preview form you used | Unlock it normally |
+| XP Boost / Party XP Boost | End screen, while XP banks | 2x form XP for 30 min; the Party version for everyone in the server | Ad doubles one run's XP |
+
+**Rewarded video ads** (`AdService`): free Second Chance once per run, double one run's XP, a free shop reroll. Roblox only serves them to experiences with a large daily audience and to users 13+, so ad offers stay hidden until eligible.
+
+**Locals** (regulars): game passes for permanent convenience and status.
+- **VIP**: VIP lounge in the lobby, gold title and chat tag, VIP confetti, a small run-start coin bonus.
+- **Double XP**: permanent 2x form XP.
+- **Loadout Presets**: save several loadouts, switch in one tap.
+- **Extra Starter Pick**: 4 free starter traps instead of 3.
+
+**Cosmetics** (lobby shop, as passes or products): confetti effects (the poof on defeat), trap and weapon skins, emotes, Core skins. **Titles** over heads: free ones earned from achievements, plus exclusive pass titles.
+
+**Pricing:** Managed Pricing (price optimization + regional pricing) on every pass and product, so prices are never hard-coded: the game reads them with `GetProductInfoAsync`, and `Config.PRODUCTS` / `Config.PASSES` hold ids only. Everything goes through the `Marketplace` wrapper ✓; Studio test purchases are free.
+
+**Process:** before any product or pass is built, the user reviews exactly how it's offered and how it works.
 
 ## Saved progression (DataStore)
 - Every weapon form, trap form and Unarmed earns its own XP (damage and kills) and levels up its stats, up to a cap.
@@ -276,7 +303,7 @@ Original layouts and assets. Every map: pits, walls, ceilings, floors, corridors
 4. **Night Market**: a lantern-lit town with dense overhead decorations (good for ceiling traps), 3 spawns, 3 paths, 1 Core, alleys as player shortcuts.
 
 ## Lobby
-A decorated social hub: queue pads (Survival ✓, Versus), group forming, loadout stall ✓, unlock viewer, cosmetics shop, optional minigames.
+A decorated social hub: queue pads (Survival ✓, Versus), group forming, loadout stall ✓, unlock viewer, cosmetics shop, VIP lounge, optional minigames.
 
 ## Look and feel
 - Bright, chunky, cartoony low-poly in a standard Roblox style, kid-friendly classic fantasy. Saturated colors, bouncy animations, confetti hits.
