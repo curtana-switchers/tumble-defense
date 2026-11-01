@@ -22,8 +22,7 @@
 -- preview moves to the tapped cell (Place, Turn and Cancel buttons), or a tapped defense gets its card (tapping
 -- off it goes back to the crosshair; in combat only a tap shows a card, and an attack clears it). A Loadout button stands in for B. The touch layout has fingertip-sized
 -- slots in a grid at the top right under their hint, and the card at the top left under Surrender with its
--- Upgrade and Sell in the touch controls (Sell where Loadout was; in combat over the Aim button, and Special hides
--- while the card shows: `isManaging`). Roblox's player list, which opens over that
+-- Upgrade and Sell in the touch controls (Sell where Loadout was; in combat over the Aim button; `isManaging`). Roblox's player list, which opens over that
 -- corner, is off while the touch layout is on.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -107,7 +106,7 @@ function BuildController.isManaging(): boolean
 	return managing
 end
 
--- This player just attacked or used their special: the card stays away for a moment in combat.
+-- This player just attacked: the card stays away for a moment in combat.
 function BuildController.noteAttack()
 	attackedAt = os.clock()
 end

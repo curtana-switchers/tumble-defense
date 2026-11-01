@@ -119,7 +119,7 @@ function CameraController.start()
 		local alive = humanoid ~= nil and humanoid.Health > 0 and root ~= nil and root:IsA("BasePart")
 		local wasLocked = locked
 		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
-		local canAim = alive and stats ~= nil and stats.kind == "Ranged"
+		local canAim = alive and stats ~= nil and WeaponRules.aims(stats)
 		aimButton.Visible = canAim and phase == "Combat"
 		touchAim = touchAim and aimButton.Visible and Ui.touchOnly()
 		Ui.highlight(aimButton, touchAim)

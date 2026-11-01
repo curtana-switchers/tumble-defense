@@ -7,23 +7,13 @@ local Types = require(script.Parent.Types)
 local WeaponRules = {}
 
 -- Player: Weapon (Types.WeaponId), set by the server in both places.
--- Match only: SpecialTarget (Vector3) = where the last special lands or centers, then SpecialAt (number) =
--- server time it started (nil after a weapon swap). Its next use is ready at SpecialAt + the special's cooldown.
--- AttackAt (number) = server time of the last accepted basic attack, for other players' swing animations.
--- AimPitch (number) = degrees up (negative down) of the last attack or special, for other players' arms.
+-- Match only: AttackAt (number) = server time of the last accepted attack, for other players' animations.
+-- AimPitch (number) = degrees up (negative down) of the last attack, for other players' arms.
 WeaponRules.ATTR = table.freeze({
 	Weapon = "Weapon",
 	AttackAt = "AttackAt",
 	AimPitch = "AimPitch",
-	SpecialTarget = "SpecialTarget",
-	SpecialAt = "SpecialAt",
 })
-
--- A grenade's arc peaks this share of its throw distance above the straight line, at least GRENADE_MIN_ARC.
-WeaponRules.GRENADE_ARC = 0.25
-WeaponRules.GRENADE_MIN_ARC = 2
--- Shortest grenade flight, in seconds.
-WeaponRules.GRENADE_MIN_FLIGHT = 0.25
 
 -- Height above the root part that attacks start from (about the shoulders).
 WeaponRules.AIM_HEIGHT = 1.5
@@ -38,6 +28,37 @@ table.sort(ids, function(a, b)
 end)
 WeaponRules.IDS = table.freeze(ids)
 assert(Config.WEAPONS[Config.DEFAULT_WEAPON], "Config.DEFAULT_WEAPON is not a weapon")
+for id, stats in Config.WEAPONS do
+	assert(Config.WEAPON_FRAMEWORKS[stats.framework], `{id}: unknown framework {stats.framework}`)
+	assert(#stats.strikes > 0, `{id}: no strikes`)
+	for i, strike in stats.strikes do
+		local before = if i > 1 then stats.strikes[i - 1].at else 0
+		assert(strike.at >= before and strike.at <= stats.interval, `{id}: strikes out of order or past the interval`)
+		assert(strike.status == nil or Config.STATUSES[strike.status], `{id}: unknown status`)
+	end
+	assert(Config.SOUNDS[stats.strikeSound], `{id}: unknown strikeSound`)
+	assert(stats.startSound == nil or Config.SOUNDS[stats.startSound], `{id}: unknown startSound`)
+end
+
+-- The framework a weapon form is built on.
+function WeaponRules.framework(stats: Types.WeaponStats): Types.FrameworkStats
+	return Config.WEAPON_FRAMEWORKS[stats.framework]
+end
+
+-- True when the weapon shoots along the aim ray (and gets the aim camera).
+function WeaponRules.aims(stats: Types.WeaponStats): boolean
+	return WeaponRules.framework(stats).hit == "Ray"
+end
+
+-- Whether to start an attack at `now` (any clock): the next is ready at `readyAt` and the button is held, or
+-- was tapped at `tappedAt` no more than Config.ATTACK_BUFFER before. Release stops new attacks; one under
+-- way still finishes its strikes.
+function WeaponRules.wantsAttack(held: boolean, tappedAt: number?, now: number, readyAt: number): boolean
+	if now < readyAt then
+		return false
+	end
+	return held or (tappedAt ~= nil and readyAt - tappedAt <= Config.ATTACK_BUFFER)
+end
 
 -- `value` as a weapon id, or nil if it is not one.
 function WeaponRules.toWeapon(value: unknown): Types.WeaponId?
@@ -125,22 +146,6 @@ function WeaponRules.knockVelocity(from: Vector3, to: Vector3, aim: Vector3, kno
 	end
 	local flatAway = if away.Magnitude > 1e-3 then away.Unit else Vector3.zero
 	return flatAway * knockback + Vector3.new(0, lift, 0)
-end
-
--- True when a body of `radius` centered at `point` touches the blast sphere (`center`, `blastRadius`).
-function WeaponRules.inBlast(center: Vector3, point: Vector3, radius: number, blastRadius: number): boolean
-	return (point - center).Magnitude <= blastRadius + radius
-end
-
--- Seconds a grenade thrown at `speed` takes from `from` to `to`.
-function WeaponRules.flightTime(from: Vector3, to: Vector3, speed: number): number
-	return math.max(WeaponRules.GRENADE_MIN_FLIGHT, (to - from).Magnitude / speed)
-end
-
--- Where a grenade thrown from `from` to `to` is, `alpha` (0..1) of the way through its flight.
-function WeaponRules.arcPoint(from: Vector3, to: Vector3, alpha: number): Vector3
-	local height = math.max(WeaponRules.GRENADE_MIN_ARC, (to - from).Magnitude * WeaponRules.GRENADE_ARC)
-	return from:Lerp(to, alpha) + Vector3.new(0, 4 * height * alpha * (1 - alpha), 0)
 end
 
 return WeaponRules

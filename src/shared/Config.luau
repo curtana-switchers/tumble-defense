@@ -12,7 +12,6 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestSetStarterTrap = { perSecond = 3, burst = 5 },
 	-- Above the fastest weapon's rate; the weapon cooldown is checked separately.
 	RequestAttack = { perSecond = 15, burst = 15 },
-	RequestSpecial = { perSecond = 2, burst = 4 },
 	RequestPlaceDefense = { perSecond = 4, burst = 6 },
 	RequestSellDefense = { perSecond = 4, burst = 6 },
 	RequestUpgradeDefense = { perSecond = 4, burst = 6 },
@@ -137,7 +136,7 @@ Config.AURA_TICK = 0.25
 -- Economy and placement (BuildRules). Each player starts with START_COINS; kills pay Config.ENEMIES[kind].reward,
 -- split equally. Selling refunds SELL_REFUND of what was spent. Defenses are placed within BUILD_RANGE studs, and
 -- upgraded and sold within it in combat (any distance in the build phase). In combat the defense card waits
--- MANAGE_ATTACK_PAUSE seconds after this player's last attack or special.
+-- MANAGE_ATTACK_PAUSE seconds after this player's last attack.
 Config.START_COINS = 400
 Config.SELL_REFUND = 0.75
 Config.BUILD_RANGE = 60
@@ -376,69 +375,73 @@ Config.MOVE_SNAP_TIME = 0.75
 -- Seconds from a player going down to their respawn.
 Config.PLAYER_RESPAWN_TIME = 5
 
--- Weapons. Each has a basic attack and a special (Types.WeaponSpecial). `starter` and `price` as for defenses.
+-- Weapon frameworks (DESIGN: Weapons): the systems their forms share. More arrive with their forms.
+Config.WEAPON_FRAMEWORKS = {
+	Blunt = { displayName = "Blunt", hit = "Arc", model = "Hammer", motion = "Overhead" },
+	Crossbow = { displayName = "Crossbow", hit = "Ray", model = "Blaster", motion = "Shoot" },
+	Unarmed = { displayName = "Unarmed", hit = "Arc", model = "Fists", motion = "Punch" },
+} :: { [Types.WeaponFramework]: Types.FrameworkStats }
+
+-- Weapon forms (Types.WeaponStats, WeaponRules). `starter` and `price` as for defenses.
 Config.WEAPONS = {
+	-- A 3-shot burst; the last shot of each burst adds a stack of Rusted.
 	FoamBlaster = {
 		displayName = "Foam Blaster",
 		order = 1,
 		starter = true,
 		price = 200,
-		kind = "Ranged",
+		framework = "Crossbow",
 		element = "Physical",
 		damage = 10,
-		cooldown = 0.15,
+		interval = 0.45,
 		range = 120,
 		arc = 0,
 		knockback = 0,
 		lift = 0,
-		automatic = true,
+		strikes = { { at = 0 }, { at = 0.08 }, { at = 0.16, status = "Rusted" } },
 		color = Color3.fromRGB(255, 140, 40),
 		recoil = 0.5,
-		windup = 0,
-		special = {
-			displayName = "Foam Burst",
-			kind = "Grenade",
-			cooldown = 8,
-			damage = 30,
-			radius = 10,
-			range = 60,
-			speed = 70,
-			knockback = 50,
-			lift = 35,
-			shake = 1.5,
-			windup = 0.12,
-		},
+		strikeSound = "BlasterShot",
 	},
+	-- Medium overhead swings that Stagger.
 	BonkHammer = {
 		displayName = "Bonk Hammer",
 		order = 2,
 		starter = true,
 		price = 200,
-		kind = "Melee",
+		framework = "Blunt",
 		element = "Heavy",
 		damage = 45,
-		cooldown = 0.8,
+		interval = 0.8,
 		range = 8,
 		arc = 120,
 		knockback = 35,
 		lift = 30,
-		automatic = true,
+		strikes = { { at = 0.25, status = "Staggered" } },
 		color = Color3.fromRGB(230, 70, 90),
 		recoil = 1.5,
-		windup = 0.25,
-		special = {
-			displayName = "Ground Pound",
-			kind = "Pound",
-			cooldown = 10,
-			damage = 25,
-			radius = 14,
-			range = 0,
-			speed = 0,
-			knockback = 30,
-			lift = 70,
-			shake = 4,
-			windup = 0.3,
-		},
+		startSound = "HammerSwing",
+		strikeSound = "HammerSlam",
+	},
+	-- Weak, quick punches with a big knock, for fun.
+	Unarmed = {
+		displayName = "Unarmed",
+		order = 3,
+		starter = true,
+		price = 50,
+		framework = "Unarmed",
+		element = "Physical",
+		damage = 12,
+		interval = 0.4,
+		range = 5,
+		arc = 90,
+		knockback = 30,
+		lift = 15,
+		strikes = { { at = 0.1 } },
+		color = Color3.fromRGB(255, 205, 160),
+		recoil = 1,
+		startSound = "PunchSwing",
+		strikeSound = "Punch",
 	},
 } :: { [string]: Types.WeaponStats }
 Config.DEFAULT_WEAPON = "FoamBlaster"
@@ -499,8 +502,9 @@ Config.SOUNDS = {
 	BlasterShot = { id = "136608060616332", volume = 0.4, pitch = 1 },
 	HammerSwing = { id = "115856850294499", volume = 0.5, pitch = 1 },
 	HammerSlam = { id = "70986592231160", volume = 0.7, pitch = 1 },
-	FoamBurst = { id = "132689871790288", volume = 0.8, pitch = 1 },
-	GroundPound = { id = "73669412232106", volume = 1, pitch = 1 },
+	-- Placeholders: HammerSwing and GlovePunch pitched up, loud on purpose.
+	PunchSwing = { id = "115856850294499", volume = 0.5, pitch = 1.6 },
+	Punch = { id = "104789367343768", volume = 0.9, pitch = 1.3 },
 	EnemyHit = { id = "85807721571832", volume = 0.4, pitch = 1 },
 	-- Placeholders reusing other sounds until their own files are made.
 	ArmorClank = { id = "104998784598864", volume = 0.5, pitch = 1.8 },
@@ -830,6 +834,8 @@ Config.SURFACE_SPREAD_DELAY = 0.12
 Config.HIT_REWIND_MAX = 0.2
 -- How early an attack may arrive and still count, for network jitter. It never raises the attack rate.
 Config.ATTACK_SLACK = 0.05
+-- A tap this many seconds before the next attack is ready still attacks once it is (WeaponRules.wantsAttack).
+Config.ATTACK_BUFFER = 0.25
 
 -- Camera. Studs and degrees.
 Config.CAMERA_SHOULDER = Vector3.new(2, 0.5, 0)

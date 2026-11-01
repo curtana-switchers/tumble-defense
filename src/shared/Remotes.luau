@@ -14,10 +14,8 @@ Remotes.NAMES = table.freeze({
 	-- (slot, defenseId) Put a starter trap in starter slot `slot` (LoadoutRules.setStarterTrap). Lobby: any time.
 	-- Match: build phase only, LoadoutRules.swapCost coins unless it only trades two starter slots.
 	"RequestSetStarterTrap",
-	-- (aim: unit Vector3) Attack with the equipped weapon toward `aim`. The server finds the hits.
+	-- (aim: unit Vector3) Attack with the equipped weapon toward `aim` (all its strikes). The server finds the hits.
 	"RequestAttack",
-	-- (aim: unit Vector3) Use the equipped weapon's special toward `aim`. The server finds the target and hits.
-	"RequestSpecial",
 	-- (defenseId, grid, x, z, rotation) Build phase: place a defense with its footprint's first cell at (x, z) on
 	-- grid `grid` (BuildRules), turned `rotation` quarter turns.
 	"RequestPlaceDefense",

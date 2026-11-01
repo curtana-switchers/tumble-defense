@@ -1,15 +1,13 @@
 --!strict
 -- Attack input and local feedback for the equipped weapon, plus the HP bar, respawn countdown and the
 -- cursor key hint (CameraController.cursorHint), all hidden once the match ends.
--- Left mouse attacks (held for automatic weapons, not while placing a defense) where the character faces,
--- pitched toward the crosshair; E uses the special the same way (unless a prompt on E shows, like the shop's).
--- On touch screens the Attack pad and Special button (TouchControls) do the same; dragging on the pad turns the
--- camera. The client only sends the aim direction (RequestAttack, RequestSpecial);
--- WeaponService finds the hits. Tracers (from the barrel), swing flashes and camera recoil are this client's
--- own guess at the result.
--- Specials are shown for every player from the server's WeaponRules.ATTR.SpecialAt/SpecialTarget.
+-- Left mouse attacks (not while placing a defense) where the character faces, pitched toward the crosshair:
+-- a tap is one attack (buffered if the last one isn't done), holding repeats at the form's interval, releasing
+-- starts no new one (WeaponRules.wantsAttack). On touch screens the Attack pad does the same; dragging on it
+-- turns the camera. The client only sends the aim direction (RequestAttack); WeaponService runs the strikes
+-- and finds the hits. Tracers (from the barrel), swing flashes, sounds and camera recoil per strike are this
+-- client's own guess at the result.
 local Players = game:GetService("Players")
-local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
@@ -31,10 +29,6 @@ local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local COLOR = Ui.COLOR
 local FLASH_TIME = 0.12
-local BLAST_TIME = 0.35
-local SPECIAL_KEY = Enum.KeyCode.E
--- How long a sent special blocks resending while the server's answer is on its way, in seconds.
-local SPECIAL_PENDING = 0.5
 
 local WeaponController = {}
 
@@ -57,52 +51,20 @@ local function makeEffect(size: Vector3, cframe: CFrame, color: Color3, shape: E
 	return part
 end
 
--- A neon part that fades out over `duration` seconds (default FLASH_TIME), then goes away. With `grow`, it
--- starts at `grow` times its size and swells to full size as it fades.
-local function flash(
-	size: Vector3,
-	cframe: CFrame,
-	color: Color3,
-	shape: Enum.PartType,
-	duration: number?,
-	grow: number?
-)
+-- A neon part that fades out over FLASH_TIME seconds, then goes away.
+local function flash(size: Vector3, cframe: CFrame, color: Color3, shape: Enum.PartType)
 	local part = makeEffect(size, cframe, color, shape)
-	local time = duration or FLASH_TIME
 	local started = os.clock()
 	local connection
 	connection = RunService.RenderStepped:Connect(function()
-		local alpha = (os.clock() - started) / time
+		local alpha = (os.clock() - started) / FLASH_TIME
 		if alpha >= 1 then
 			connection:Disconnect()
 			part:Destroy()
 		else
 			part.Transparency = 0.3 + 0.7 * alpha
-			if grow then
-				part.Size = size * (grow + (1 - grow) * math.min(1, alpha * 2))
-				part.CFrame = cframe
-			end
 		end
 	end)
-end
-
--- A burst the size of a special's blast: a sphere for a grenade, a flat ring on the ground for a pound.
-local function blastFlash(special: Types.WeaponSpecial, center: Vector3, color: Color3)
-	local across = special.radius * 2
-	Effects.burst(center, color, 40, special.radius * 4, 1.2)
-	Sounds.play(if special.kind == "Grenade" then "FoamBurst" else "GroundPound", center)
-	if special.kind == "Grenade" then
-		flash(Vector3.one * across, CFrame.new(center), color, Enum.PartType.Ball, BLAST_TIME, 0.3)
-	else
-		flash(
-			Vector3.new(0.4, across, across),
-			CFrame.new(center - Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, 0, math.pi / 2),
-			color,
-			Enum.PartType.Cylinder,
-			BLAST_TIME,
-			0.2
-		)
-	end
 end
 
 -- The end of a character's blaster barrel nearest along `aim`, or nil without one.
@@ -114,53 +76,6 @@ local function muzzle(character: Model, aim: Vector3): Vector3?
 	end
 	local half = barrel.CFrame.LookVector * barrel.Size.Z / 2
 	return if half:Dot(aim) >= 0 then barrel.Position + half else barrel.Position - half
-end
-
--- Shows a player's special from its attributes: a grenade flying to its target then bursting, or a pound.
--- The user's own special shakes their camera.
-local function showSpecial(player: Player)
-	local at = player:GetAttribute(WeaponRules.ATTR.SpecialAt)
-	local target = player:GetAttribute(WeaponRules.ATTR.SpecialTarget)
-	local weapon = WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
-	if typeof(at) ~= "number" or typeof(target) ~= "Vector3" or not weapon then
-		return
-	end
-	local stats = Config.WEAPONS[weapon]
-	local special = stats.special
-	local shake = if player == Players.LocalPlayer then special.shake else 0
-	if special.kind ~= "Grenade" then
-		-- Shown when the pound lands, with the server's blast.
-		task.delay(special.windup, function()
-			blastFlash(special, target, stats.color)
-			CameraController.kick(shake)
-		end)
-		return
-	end
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local from = if root and root:IsA("BasePart") then WeaponRules.aimOrigin(root.Position) else target
-	from = if character then muzzle(character, (target - from).Unit) or from else from
-	local flight = WeaponRules.flightTime(from, target, special.speed)
-	local ball = makeEffect(Vector3.one * 1.5, CFrame.new(from), stats.color, Enum.PartType.Ball)
-	local thrown = false
-	local connection
-	connection = RunService.RenderStepped:Connect(function()
-		-- Hidden until the throw releases it at the end of the windup.
-		local alpha = (workspace:GetServerTimeNow() - at - special.windup) / flight
-		ball.Transparency = if alpha < 0 then 1 else 0
-		if alpha >= 0 and not thrown then
-			thrown = true
-			CameraController.kick(shake * 0.3)
-		end
-		if alpha >= 1 then
-			connection:Disconnect()
-			ball:Destroy()
-			blastFlash(special, target, stats.color)
-			CameraController.kick(shake)
-		else
-			ball.CFrame = CFrame.new(WeaponRules.arcPoint(from, target, math.max(0, alpha)))
-		end
-	end)
 end
 
 -- Where a screen ray first meets an enemy or the arena, up to `range` studs from the camera.
@@ -192,7 +107,6 @@ end
 function WeaponController.start()
 	local player = Players.LocalPlayer
 	local requestAttack = Remotes.get("RequestAttack")
-	local requestSpecial = Remotes.get("RequestSpecial")
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	-- The weapon lives in the hand; there is no backpack to switch it.
 	pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.Backpack, false)
@@ -219,13 +133,13 @@ function WeaponController.start()
 	crosshairStroke.Parent = crosshair
 	crosshairGui.Parent = player:WaitForChild("PlayerGui")
 
-	-- Bottom middle, between the corners touch controls use: HP bar, special bar above it, cursor hint on top.
+	-- Bottom middle, between the corners touch controls use: HP bar, cursor hint above it.
 	local gui = Ui.screen("WeaponHud")
 	local bars = Instance.new("Frame")
 	bars.Name = "Bars"
 	bars.AnchorPoint = Vector2.new(0.5, 1)
 	bars.Position = UDim2.new(0.5, 0, 1, -Ui.MARGIN)
-	bars.Size = UDim2.fromOffset(280, 86)
+	bars.Size = UDim2.fromOffset(280, 56)
 	bars.BackgroundTransparency = 1
 	bars.Parent = gui
 	Ui.scaled(bars)
@@ -235,15 +149,10 @@ function WeaponController.start()
 	bar.Size = UDim2.fromOffset(280, 30)
 	fill.BackgroundColor3 = COLOR.Health
 
-	local specialBar, specialFill, specialLabel = Ui.bar(bars, "Special")
-	specialBar.AnchorPoint = Vector2.new(0.5, 1)
-	specialBar.Position = UDim2.new(0.5, 0, 1, -36)
-	specialBar.Size = UDim2.fromOffset(220, 24)
-
-	-- Above the special bar: how to free or relock the cursor.
+	-- Above the HP bar: how to free or relock the cursor.
 	local cursorHint = Ui.label(bars, "CursorHint")
 	cursorHint.AnchorPoint = Vector2.new(0.5, 1)
-	cursorHint.Position = UDim2.new(0.5, 0, 1, -66)
+	cursorHint.Position = UDim2.new(0.5, 0, 1, -36)
 	cursorHint.Size = UDim2.fromOffset(220, 20)
 	cursorHint.TextScaled = false
 	cursorHint.TextSize = 16
@@ -253,24 +162,10 @@ function WeaponController.start()
 
 	local attackPad = TouchControls.addPad("Attack", "Main")
 	attackPad.label.Text = "ATTACK"
-	local specialButton = TouchControls.add("Special", "UpperJump")
-
-	-- Shown prompts on the special key (the shop stall's): the key is theirs while one shows.
-	local keyPrompts: { [ProximityPrompt]: true } = {}
-	ProximityPromptService.PromptShown:Connect(function(prompt)
-		if prompt.KeyboardKeyCode == SPECIAL_KEY then
-			keyPrompts[prompt] = true
-		end
-	end)
-	ProximityPromptService.PromptHidden:Connect(function(prompt)
-		keyPrompts[prompt] = nil
-	end)
 
 	local held = false
-	local pressed = false
-	local specialPressed = false
+	local tappedAt: number? = nil
 	local nextAttackAt = 0
-	local specialPendingUntil = 0
 	local diedAt: number? = nil
 
 	UserInputService.InputBegan:Connect(function(input, processed)
@@ -279,18 +174,13 @@ function WeaponController.start()
 			and not processed
 			and not BuildController.isPlacing()
 		then
-			held, pressed = true, true
-		elseif input.KeyCode == SPECIAL_KEY and not processed and next(keyPrompts) == nil then
-			specialPressed = true
+			held, tappedAt = true, os.clock()
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			held = false
 		end
-	end)
-	specialButton.Activated:Connect(function()
-		specialPressed = true
 	end)
 
 	local function onCharacter(character: Model)
@@ -303,16 +193,6 @@ function WeaponController.start()
 	player.CharacterAdded:Connect(onCharacter)
 	if player.Character then
 		task.spawn(onCharacter, player.Character)
-	end
-
-	local function onPlayer(other: Player)
-		other:GetAttributeChangedSignal(WeaponRules.ATTR.SpecialAt):Connect(function()
-			showSpecial(other)
-		end)
-	end
-	Players.PlayerAdded:Connect(onPlayer)
-	for _, other in Players:GetPlayers() do
-		onPlayer(other)
 	end
 
 	-- The unit aim from the shoulders, forward and pitched toward what is under the crosshair
@@ -333,54 +213,50 @@ function WeaponController.start()
 	end
 
 	local function fire(character: Model, root: BasePart, stats: Types.WeaponStats)
-		local aim, target = takeAim(character, root, stats.range, stats.kind == "Melee")
+		local ray = WeaponRules.aims(stats)
+		local aim, target = takeAim(character, root, stats.range, not ray)
 		requestAttack:FireServer(aim)
 		local origin = WeaponRules.aimOrigin(root.Position)
 		local flat = Vector3.new(aim.X, 0, aim.Z)
 		WeaponAnimator.attacked()
-		if stats.kind == "Ranged" then
+		if stats.startSound then
+			Sounds.play(stats.startSound, root.Position)
+		end
+		-- Each strike as it lands: a tracer from the barrel, or a kick and a flat disc one range across.
+		local function strike()
 			CameraController.kick(stats.recoil)
-			local start = muzzle(character, aim) or origin + aim * 1.5
-			local length = math.min((target - start).Magnitude, stats.range)
-			aim = (target - start).Unit
-			Effects.burst(start, stats.color, 3, 10, 0.4)
-			Sounds.play("BlasterShot", start)
-			flash(
-				Vector3.new(0.25, 0.25, length),
-				CFrame.lookAt(start, start + aim) * CFrame.new(0, 0, -length / 2),
-				stats.color,
-				Enum.PartType.Block
-			)
-		else
-			-- When the swing lands: a kick, a thud and a flat disc where it hits, one range across.
-			Sounds.play("HammerSwing", root.Position)
-			task.delay(stats.windup, function()
-				CameraController.kick(stats.recoil)
+			if ray then
+				local start = muzzle(character, aim) or origin + aim * 1.5
+				local length = math.min((target - start).Magnitude, stats.range)
+				local direction = (target - start).Unit
+				Effects.burst(start, stats.color, 3, 10, 0.4)
+				Sounds.play(stats.strikeSound, start)
+				flash(
+					Vector3.new(0.25, 0.25, length),
+					CFrame.lookAt(start, start + direction) * CFrame.new(0, 0, -length / 2),
+					stats.color,
+					Enum.PartType.Block
+				)
+			else
 				local at = root.Position
-				Sounds.play("HammerSlam", at + flat.Unit * stats.range / 2)
 				local center = Vector3.new(at.X, at.Y - 2.5, at.Z) + flat.Unit * stats.range / 2
+				Sounds.play(stats.strikeSound, at + flat.Unit * stats.range / 2)
 				flash(
 					Vector3.new(0.2, stats.range, stats.range),
 					CFrame.new(center) * CFrame.Angles(0, 0, math.pi / 2),
 					stats.color,
 					Enum.PartType.Cylinder
 				)
-			end)
+			end
+		end
+		for _, step in stats.strikes do
+			if step.at > 0 then
+				task.delay(step.at, strike)
+			else
+				strike()
+			end
 		end
 	end
-
-	-- Seconds until the special is ready again (0 = ready), from the server's SpecialAt.
-	local function specialWait(special: Types.WeaponSpecial): number
-		local at = player:GetAttribute(WeaponRules.ATTR.SpecialAt)
-		if typeof(at) ~= "number" then
-			return 0
-		end
-		return math.max(0, at + special.cooldown - workspace:GetServerTimeNow())
-	end
-
-	player:GetAttributeChangedSignal(WeaponRules.ATTR.SpecialAt):Connect(function()
-		specialPendingUntil = 0
-	end)
 
 	RunService.RenderStepped:Connect(function()
 		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
@@ -394,7 +270,6 @@ function WeaponController.start()
 		local alive = character ~= nil and humanoid ~= nil and humanoid.Health > 0
 		local fighting = phase == "Build" or phase == "Combat"
 		attackPad.label.Visible = fighting and not BuildController.isPlacing()
-		specialButton.Visible = phase == "Combat" and stats ~= nil and not BuildController.isManaging()
 		-- Attacks and placing both aim at screen center, so show it whenever alive.
 		crosshair.Visible = CameraController.isMouseLocked() or alive
 		local hint = CameraController.cursorHint()
@@ -411,41 +286,20 @@ function WeaponController.start()
 			barLabel.Text = `Respawning in {math.max(0, math.ceil(left))}`
 		end
 
-		specialBar.Visible = stats ~= nil
-		if stats then
-			local wait = specialWait(stats.special)
-			specialFill.Size = UDim2.fromScale(1 - math.clamp(wait / stats.special.cooldown, 0, 1), 1)
-			specialFill.BackgroundColor3 = if wait > 0 then COLOR.BrassDark else stats.color
-			specialLabel.Text = if wait > 0
-				then `{stats.special.displayName} {math.ceil(wait)}`
-				else `{Ui.key(SPECIAL_KEY.Name)}{stats.special.displayName}`
-			specialButton.Text = if wait > 0 then tostring(math.ceil(wait)) else string.upper(stats.special.displayName)
-			Ui.paint(specialButton, if wait > 0 then COLOR.Off else stats.color, wait <= 0)
-			local wantsSpecial = specialPressed and alive and wait <= 0 and os.clock() >= specialPendingUntil
-			if wantsSpecial and character and root and root:IsA("BasePart") then
-				specialPendingUntil = os.clock() + SPECIAL_PENDING
-				BuildController.noteAttack()
-				local aim = takeAim(character, root, stats.special.range, stats.special.kind == "Pound")
-				requestSpecial:FireServer(aim)
-			end
-		end
-		specialPressed = false
-
 		local padUsable = attackPad.label.Visible
-		local wantsAttack = pressed
-			or (attackPad.pressed and padUsable)
-			or ((held or (attackPad.held and padUsable)) and stats ~= nil and stats.automatic)
-		pressed, attackPad.pressed = false, false
-		if
-			wantsAttack
-			and alive
-			and stats
-			and character
-			and root
-			and root:IsA("BasePart")
-			and os.clock() >= nextAttackAt
-		then
-			nextAttackAt = os.clock() + stats.cooldown
+		if attackPad.pressed and padUsable then
+			tappedAt = os.clock()
+		end
+		attackPad.pressed = false
+		local clock = os.clock()
+		local wantsAttack =
+			WeaponRules.wantsAttack(held or (attackPad.held and padUsable), tappedAt, clock, nextAttackAt)
+		if clock >= nextAttackAt then
+			-- Used now, or too early to count.
+			tappedAt = nil
+		end
+		if wantsAttack and alive and stats and character and root and root:IsA("BasePart") then
+			nextAttackAt = clock + stats.interval
 			BuildController.noteAttack()
 			fire(character, root, stats)
 		end

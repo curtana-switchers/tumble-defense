@@ -206,8 +206,8 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 
 ## Weapons
 - One weapon form per loadout. **No specials and no charge attacks**: depth comes from threads. Wind-up and recovery are fine for weight.
-- Input: tap = 1 attack; hold = repeat at the attack interval; release = no new attacks, the current one finishes; aim sets direction. Combo weapons cycle their chain while held; a burst is one cycle; the Boomerang throws again when it returns; Confetti Bombs never reload; the Sunbeam Staff pulses while held.
-- Built on 7 shared **frameworks**; each form is a data config (model and animations, attack sequence, speed, damage and element, reach or projectile, area, status build-up, knockback/stagger, compatible threads).
+- Input ✓: tap = 1 attack; hold = repeat at the attack interval; release = no new attacks, the current one finishes; aim sets direction. Combo weapons cycle their chain while held; a burst is one cycle; the Boomerang throws again when it returns; Confetti Bombs never reload; the Sunbeam Staff pulses while held.
+- Built on 7 shared **frameworks** ✓ (Blunt and Crossbow so far); each form is a data config (model and animations, attack sequence, speed, damage and element, reach or projectile, area, status build-up, knockback/stagger, compatible threads).
 - Third-person camera with an over-the-shoulder aim mode ✓. To consider: ranged shots fly straight from the character; camera shake as a setting on mobile.
 
 | Framework | Shared systems |
@@ -241,7 +241,7 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 | | Jinx Book | Slow semi-homing runes, low damage | Applies Exposed |
 | Thrown | Boomerang | Out and back, can hit twice | Narrow corridors, groups |
 | | Confetti Bombs | Auto-lobbed short-fuse bombs, area | Knockback into hazards |
-| — | Unarmed | Weak punches, knockback, loud satisfying sounds | For fun; levels like any form |
+| — | Unarmed ✓ | Weak punches, knockback, loud satisfying sounds | For fun; levels like any form |
 
 Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (their elements come from Infusion threads).
 

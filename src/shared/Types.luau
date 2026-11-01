@@ -313,30 +313,22 @@ export type Cell = { floor: number, x: number, z: number }
 -- so check unknown values with WeaponRules.toWeapon.
 export type WeaponId = string
 
--- Melee hits every enemy within `range` studs and `arc` degrees of the aim. Ranged hits the first enemy along
--- the aim ray, up to `range` studs. Ranged weapons get the aim camera.
-export type WeaponKind = "Melee" | "Ranged"
+-- The shared system a weapon form is built on (Config.WEAPON_FRAMEWORKS; DESIGN: Weapons).
+export type WeaponFramework = "Blade" | "Polearm" | "Blunt" | "Bow" | "Crossbow" | "Wand" | "Thrown" | "Unarmed"
 
--- Grenade: thrown along the aim, it lands on the first thing the aim ray meets (or the floor below the end
--- of `range`) after a short arc and hits every enemy within `radius` studs there. Pound: hits every enemy
--- within `radius` studs of the player at once. Hits launch away from the center like basic hits.
-export type SpecialKind = "Grenade" | "Pound"
+-- How a framework finds its hits. Arc: every enemy within `range` studs and `arc` degrees of the level aim.
+-- Ray: the first enemy along the aim ray, up to `range` studs; these frameworks get the aim camera.
+export type WeaponHitShape = "Arc" | "Ray"
 
--- A weapon's special. `speed` = grenade flight speed in studs per second (unused by Pound).
-export type WeaponSpecial = {
+-- What the hand holds (WeaponService) and how the arms move (WeaponAnimator).
+export type WeaponModel = "Hammer" | "Blaster" | "Fists"
+export type WeaponMotion = "Overhead" | "Shoot" | "Punch"
+
+export type FrameworkStats = {
 	displayName: string,
-	kind: SpecialKind,
-	cooldown: number,
-	damage: number,
-	radius: number,
-	range: number,
-	speed: number,
-	knockback: number,
-	lift: number,
-	-- Camera shake for the user, in degrees.
-	shake: number,
-	-- Seconds from use to effect (the throw or slam animation); 0 = at once.
-	windup: number,
+	hit: WeaponHitShape,
+	model: WeaponModel,
+	motion: WeaponMotion,
 }
 
 -- A sound effect: Roblox audio asset id ("" = silent for now), volume and base pitch (PlaybackSpeed).
@@ -352,30 +344,34 @@ export type OfferTiming = { duration: number, cooldown: number }
 -- One player's contextual offers (OfferRules): the one showing and until when, and when each last showed.
 export type OfferState = { current: string?, endsAt: number, shownAt: { [string]: number } }
 
--- `order` sorts the picker. `cooldown` = seconds between attacks; `automatic` repeats while the button is held.
--- Each hit launches the enemy away from the player at `knockback` studs per second, plus `lift` upward
--- (both 0 = no knock).
+-- One hit of an attack, `at` seconds after it starts (the swing's windup or a burst's later shots). `status`
+-- adds one stack to each enemy it hits.
+export type WeaponStrike = { at: number, status: StatusId? }
+
+-- A weapon form: its framework plus its own numbers. `order` sorts the picker. An attack (one tap, repeated
+-- while held) runs every strike in `strikes`; the next may start `interval` seconds after it. Each hit launches
+-- the enemy away from the player at `knockback` studs per second, plus `lift` upward (both 0 = no knock).
 export type WeaponStats = {
 	displayName: string,
 	order: number,
 	starter: boolean,
 	-- Coins to buy it in the shop (ShopRules).
 	price: number,
-	kind: WeaponKind,
+	framework: WeaponFramework,
 	element: Element,
 	damage: number,
-	cooldown: number,
+	interval: number,
 	range: number,
 	arc: number,
 	knockback: number,
 	lift: number,
-	automatic: boolean,
+	strikes: { WeaponStrike },
 	color: Color3,
-	-- Camera kick per attack for the attacker, in degrees.
+	-- Camera kick per strike for the attacker, in degrees.
 	recoil: number,
-	-- Seconds from attack to hit (the swing animation); 0 = at once.
-	windup: number,
-	special: WeaponSpecial,
+	-- Config.SOUNDS keys: as the attack starts (nil = none) and with each strike.
+	startSound: string?,
+	strikeSound: string,
 }
 
 -- `count` enemies of `kind`, the first `delay` seconds into the wave (default 0), then one every `interval` seconds.

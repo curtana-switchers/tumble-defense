@@ -64,7 +64,7 @@ local function describe(id: string): (string, string)
 	end
 	local weapon = Config.WEAPONS[id]
 	local pool = if weapon.starter then "" else " · Shop only"
-	return `Weapon · {weapon.kind}{pool}`, `Buy {weapon.price} · replaces yours`
+	return `Weapon · {WeaponRules.framework(weapon).displayName}{pool}`, `Buy {weapon.price} · replaces yours`
 end
 
 -- Calls `listener` with the stall marker and each ShopEvent there; returns a function that stops it.

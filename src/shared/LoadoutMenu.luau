@@ -204,7 +204,13 @@ function LoadoutMenu.start(options: Options)
 		local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
 		for id, item in weaponItems do
 			local held = id == weapon
-			item.set(id, if held then "Your weapon" else Config.WEAPONS[id].kind, nil, held or affordable, held)
+			item.set(
+				id,
+				if held then "Your weapon" else WeaponRules.framework(Config.WEAPONS[id]).displayName,
+				nil,
+				held or affordable,
+				held
+			)
 		end
 
 		local slots = LoadoutRules.readSlots(attributes)

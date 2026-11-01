@@ -1,9 +1,9 @@
 --!strict
 -- Each match player's weapon: the equipped id (WeaponRules.ATTR.Weapon), a held Tool rebuilt on every spawn,
--- and attacks. An attack arrives as an aim direction only. The server checks the cooldown, starts from the
--- character's shoulders and finds the hits itself, against enemy positions rewound by half the player's
--- ping so it matches what they saw. Damage is raised by the player's Damage buff (BuffService). Specials work the same way; WeaponRules.ATTR.SpecialAt/SpecialTarget
--- tell every client where to show them.
+-- and attacks. An attack arrives as an aim direction only. The server checks the interval, then runs each of
+-- the form's strikes on time: from the character's shoulders where it is then, finding the hits itself (its
+-- framework's hit shape) against enemy positions rewound by half the player's ping so it matches what they
+-- saw. Damage is raised by the player's Damage buff (BuffService); a strike's status goes on every enemy it hits.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -20,8 +20,6 @@ type Holder = {
 	weapon: Types.WeaponId,
 	-- The earliest server time the next attack may start (less Config.ATTACK_SLACK).
 	nextAttackAt: number,
-	-- The earliest server time the next special may start (less Config.ATTACK_SLACK).
-	nextSpecialAt: number,
 	connection: RBXScriptConnection,
 }
 
@@ -49,16 +47,20 @@ local function makePart(name: string, size: Vector3, color: Color3, parent: Inst
 	return part
 end
 
--- A chunky placeholder: a hammer for melee, a blaster for ranged. Real art comes with M5.
+-- A chunky placeholder for the framework's model: a hammer, a blaster, or nothing for fists. Real art comes with M5.
 local function buildTool(stats: Types.WeaponStats): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = TOOL_NAME
 	tool.CanBeDropped = false
 	tool.ManualActivationOnly = true
-	tool.RequiresHandle = true
+	local model = WeaponRules.framework(stats).model
+	tool.RequiresHandle = model ~= "Fists"
+	if model == "Fists" then
+		return tool
+	end
 	local handle = makePart("Handle", Vector3.new(0.4, 0.4, 1.2), Color3.fromRGB(90, 70, 60), tool)
 	local head
-	if stats.kind == "Melee" then
+	if model == "Hammer" then
 		handle.Size = Vector3.new(0.4, 0.4, 3.2)
 		head = makePart("Head", Vector3.new(1.6, 1.6, 2.4), stats.color, tool)
 		-- Long way across the handle, in the swing plane, so a face leads the slam.
@@ -107,9 +109,7 @@ function WeaponService.equip(player: Player, weapon: Types.WeaponId)
 	end
 	holder.weapon = weapon
 	holder.nextAttackAt = 0
-	holder.nextSpecialAt = 0
 	player:SetAttribute(WeaponRules.ATTR.Weapon, weapon)
-	player:SetAttribute(WeaponRules.ATTR.SpecialAt, nil)
 	if player.Character then
 		task.spawn(arm, player, player.Character)
 	end
@@ -122,7 +122,6 @@ function WeaponService.add(player: Player, weapon: Types.WeaponId)
 	holders[player] = {
 		weapon = weapon,
 		nextAttackAt = 0,
-		nextSpecialAt = 0,
 		connection = player.CharacterAdded:Connect(function(character)
 			arm(player, character)
 		end),
@@ -151,7 +150,7 @@ local function findHits(
 ): { EnemyService.EnemyBody }
 	local bodies = EnemyService.bodies(time)
 	local hits = {}
-	if stats.kind == "Melee" then
+	if WeaponRules.framework(stats).hit == "Arc" then
 		for _, body in bodies do
 			local center = body.position + Vector3.new(0, body.radius, 0)
 			local inReach = math.abs(center.Y - origin.Y) <= stats.range + body.radius
@@ -161,7 +160,7 @@ local function findHits(
 		end
 		return hits
 	end
-	-- Ranged: the nearest enemy along the aim, stopped by the arena's solid parts.
+	-- Ray: the nearest enemy along the aim, stopped by the arena's solid parts.
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
@@ -185,134 +184,53 @@ local function attack(player: Player, aim: Vector3)
 	if not holder or not PlayerService.position(player) or not player.Character then
 		return
 	end
-	local stats = Config.WEAPONS[holder.weapon]
+	local weapon = holder.weapon
+	local stats = Config.WEAPONS[weapon]
 	local time = now()
 	if time < holder.nextAttackAt - Config.ATTACK_SLACK then
 		return
 	end
 	-- Counted from the schedule, not the arrival, so early packets never raise the rate.
-	holder.nextAttackAt = math.max(holder.nextAttackAt, time) + stats.cooldown
+	holder.nextAttackAt = math.max(holder.nextAttackAt, time) + stats.interval
 	player:SetAttribute(WeaponRules.ATTR.AimPitch, WeaponRules.pitch(aim))
 	player:SetAttribute(WeaponRules.ATTR.AttackAt, time)
 
-	-- After the windup (the swing), from where the player is then.
-	local function strike()
+	-- From where the player is when it lands; a swap or going down since then cancels it.
+	local function strike(step: Types.WeaponStrike)
 		local position = PlayerService.position(player)
 		local character = player.Character
-		if not position or not character then
+		if not position or not character or holders[player] ~= holder or holder.weapon ~= weapon then
 			return
 		end
 		local origin = WeaponRules.aimOrigin(position)
 		local seenAt = now() - math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
 		local damage = stats.damage * BuffService.get(player, "Damage")
 		for _, body in findHits(stats, character, origin, aim, seenAt) do
-			local defeated = EnemyService.hit(body.instance, damage, stats.element)
-			if not defeated and (stats.knockback > 0 or stats.lift > 0) then
+			if EnemyService.hit(body.instance, damage, stats.element) then
+				continue
+			end
+			if step.status then
+				EnemyService.applyStatus(body.instance, step.status)
+			end
+			if stats.knockback > 0 or stats.lift > 0 then
 				local velocity = WeaponRules.knockVelocity(origin, body.position, aim, stats.knockback, stats.lift)
 				EnemyService.knock(body.instance, velocity)
 			end
 		end
 	end
-	if stats.windup > 0 then
-		task.delay(stats.windup, strike)
-	else
-		strike()
-	end
-end
-
--- Damages (as `element`, times the player's Damage buff `scale`) and launches every enemy (at server time
--- `time`) that touches the blast sphere around `center`. `aim` is the launch direction for enemies right at the center.
-local function blast(
-	special: Types.WeaponSpecial,
-	element: Types.Element,
-	scale: number,
-	center: Vector3,
-	aim: Vector3,
-	time: number
-)
-	for _, body in EnemyService.bodies(time) do
-		local point = body.position + Vector3.new(0, body.radius, 0)
-		if WeaponRules.inBlast(center, point, body.radius, special.radius) then
-			local defeated = EnemyService.hit(body.instance, special.damage * scale, element)
-			if not defeated then
-				local velocity = WeaponRules.knockVelocity(center, body.position, aim, special.knockback, special.lift)
-				EnemyService.knock(body.instance, velocity)
-			end
+	for _, step in stats.strikes do
+		if step.at > 0 then
+			task.delay(step.at, strike, step)
+		else
+			strike(step)
 		end
 	end
-end
-
--- Where a grenade thrown from `origin` toward `aim` lands: the first enemy or solid part along the aim,
--- else the floor below the end of its range.
-local function grenadeTarget(
-	special: Types.WeaponSpecial,
-	character: Model,
-	origin: Vector3,
-	aim: Vector3,
-	time: number
-): Vector3
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { character }
-	params.RespectCanCollide = true
-	local wall = workspace:Raycast(origin, aim * special.range, params)
-	local nearest = if wall then wall.Distance else special.range
-	for _, body in EnemyService.bodies(time) do
-		local distance = WeaponRules.raySphere(origin, aim, body.position + Vector3.new(0, body.radius, 0), body.radius)
-		if distance and distance < nearest then
-			nearest = distance
-		end
-	end
-	local target = origin + aim * nearest
-	if nearest < special.range then
-		return target
-	end
-	local floor = workspace:Raycast(target, Vector3.new(0, -200, 0), params)
-	return if floor then floor.Position else target
-end
-
-local function useSpecial(player: Player, aim: Vector3)
-	local holder = holders[player]
-	local position = PlayerService.position(player)
-	if not holder or not position or not player.Character then
-		return
-	end
-	local stats = Config.WEAPONS[holder.weapon]
-	local special = stats.special
-	local time = now()
-	if time < holder.nextSpecialAt - Config.ATTACK_SLACK then
-		return
-	end
-	holder.nextSpecialAt = math.max(holder.nextSpecialAt, time) + special.cooldown
-
-	local origin = WeaponRules.aimOrigin(position)
-	local target = origin
-	if special.kind == "Grenade" then
-		local seenAt = time - math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
-		target = grenadeTarget(special, player.Character, origin, aim, seenAt)
-		task.delay(special.windup + WeaponRules.flightTime(origin, target, special.speed), function()
-			blast(special, stats.element, BuffService.get(player, "Damage"), target, aim, now())
-		end)
-	else
-		target = position
-		task.delay(special.windup, function()
-			if PlayerService.getAlive(player) then
-				blast(special, stats.element, BuffService.get(player, "Damage"), target, aim, now())
-			end
-		end)
-	end
-	player:SetAttribute(WeaponRules.ATTR.AimPitch, WeaponRules.pitch(aim))
-	player:SetAttribute(WeaponRules.ATTR.SpecialTarget, target)
-	player:SetAttribute(WeaponRules.ATTR.SpecialAt, time)
 end
 
 -- Call once. Weapon swaps arrive through LoadoutService.
 function WeaponService.start()
 	RemoteService.listen("RequestAttack", { Validate.unitVector3() }, function(player, aim)
 		attack(player, aim :: Vector3)
-	end)
-	RemoteService.listen("RequestSpecial", { Validate.unitVector3() }, function(player, aim)
-		useSpecial(player, aim :: Vector3)
 	end)
 end
 

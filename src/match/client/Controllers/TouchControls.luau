@@ -5,7 +5,7 @@
 --   Second       Main  (jump)
 -- Each controller adds its own buttons to a slot (`add`) and shows, labels and handles them; buttons sharing a
 -- slot are never visible at once (Main: Attack or Place; Second: Loadout, Sell, Turn or Aim; UpperSecond: Ready,
--- Cancel or Sell in combat; UpperJump: Special or Upgrade). A button can move to another slot (`setSlot`). A pad (`addPad`) is a button that doesn't take the touch: holding it reports
+-- Cancel or Sell in combat; UpperJump: Upgrade). A button can move to another slot (`setSlot`). A pad (`addPad`) is a button that doesn't take the touch: holding it reports
 -- `held`, and the same finger still turns the camera. `onTap` reports taps on the world (not on buttons). All of
 -- them hide while a menu is open (`setHidden`); menus have their own Close button.
 local Players = game:GetService("Players")

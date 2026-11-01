@@ -1,11 +1,11 @@
 --!strict
--- Code-driven weapon animations for every player's character, layered on Roblox's own animations each frame.
--- Melee: the right arm rests low, slams overhead on each attack and both arms pound for the special.
--- Ranged: the right arm pitches with the aim (the user's own camera; other players' AimPitch, held for
--- AIM_HOLD seconds after a shot), kicks up on each shot, and the left arm throws for the grenade special.
--- Attack moments come from WeaponRules.ATTR.AttackAt/SpecialAt; the user's own attacks start at once via
--- `attacked`. Poses are keyframes of joint angles in degrees, eased between. Each swing, pound and throw
--- lands at its weapon's `windup`, when the server applies the hit.
+-- Code-driven weapon animations for every player's character, layered on Roblox's own animations each frame,
+-- by the framework's motion. Overhead: the right arm rests low and slams overhead on each attack. Shoot: the
+-- right arm pitches with the aim (the user's own camera; other players' AimPitch, held for AIM_HOLD seconds
+-- after a shot) and kicks up on each strike of a burst. Punch: both fists up in a guard, the right one jabs.
+-- Attack moments come from WeaponRules.ATTR.AttackAt; the user's own attacks start at once via `attacked`.
+-- Poses are keyframes of joint angles in degrees, eased between. Each swing and jab lands at the form's first
+-- strike, when the server applies the hit.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -22,19 +22,13 @@ local MELEE_REST: Pose = { right = Vector3.new(15, 0, 10), elbow = 20, lean = 0 
 local MELEE_RAISED: Pose = { right = Vector3.new(165, 0, 5), elbow = 40, lean = -10 }
 local MELEE_SLAM: Pose = { right = Vector3.new(35, 0, 0), elbow = 0, lean = 25 }
 
-local POUND_REST: Pose = { right = MELEE_REST.right, elbow = 20, left = Vector3.zero, lean = 0 }
-local POUND_RAISED: Pose = { right = Vector3.new(175, 0, 0), elbow = 10, left = Vector3.new(175, 0, 0), lean = -15 }
-local POUND_SLAM: Pose = { right = Vector3.new(40, 0, 0), elbow = 0, left = Vector3.new(40, 0, 0), lean = 30 }
-
-local THROW_REST: Pose = { left = Vector3.zero, lean = 0 }
-local THROW_BACK: Pose = { left = Vector3.new(160, 0, -25), lean = -10 }
-local THROW_RELEASE: Pose = { left = Vector3.new(70, 0, 0), lean = 12 }
+local GUARD: Pose = { right = Vector3.new(70, 0, 15), elbow = 110, left = Vector3.new(70, 0, -15), lean = 0 }
+local CHAMBER: Pose = { right = Vector3.new(60, 0, 25), elbow = 130, left = GUARD.left, lean = -5 }
+local JAB: Pose = { right = Vector3.new(90, 0, 0), elbow = 0, left = Vector3.new(55, 0, -20), lean = 15 }
 
 -- Seconds each motion takes to settle back after it lands.
 local SWING_RECOVER = 0.45
-local POUND_HOLD = 0.25
-local POUND_RECOVER = 0.4
-local THROW_RECOVER = 0.3
+local JAB_RECOVER = 0.2
 
 -- Raises over most of the windup, then comes down fast to land at `windup`.
 local function swing(windup: number): { Key }
@@ -46,26 +40,17 @@ local function swing(windup: number): { Key }
 	}
 end
 
-local function pound(windup: number): { Key }
+-- Pulls back over most of the windup, then snaps out to land at `windup`.
+local function jab(windup: number): { Key }
 	return {
-		{ at = 0, pose = POUND_REST },
-		{ at = windup * 0.6, pose = POUND_RAISED },
-		{ at = windup, pose = POUND_SLAM },
-		{ at = windup + POUND_HOLD, pose = POUND_SLAM },
-		{ at = windup + POUND_HOLD + POUND_RECOVER, pose = POUND_REST },
+		{ at = 0, pose = GUARD },
+		{ at = windup * 0.6, pose = CHAMBER },
+		{ at = windup, pose = JAB },
+		{ at = windup + JAB_RECOVER, pose = GUARD },
 	}
 end
 
-local function throw(windup: number): { Key }
-	return {
-		{ at = 0, pose = THROW_REST },
-		{ at = windup * 0.5, pose = THROW_BACK },
-		{ at = windup, pose = THROW_RELEASE },
-		{ at = windup + THROW_RECOVER, pose = THROW_REST },
-	}
-end
-
--- Ranged recoil: the arm kicks up this many degrees and settles over RECOIL_TIME seconds.
+-- Shoot recoil: the arm kicks up this many degrees and settles over RECOIL_TIME seconds.
 local RECOIL_ANGLE = 10
 local RECOIL_TIME = 0.12
 -- Seconds another player's arm keeps their last shot's pitch before lowering back to level.
@@ -138,12 +123,12 @@ local function age(at: unknown, now: number): number
 end
 
 -- Degrees a player's right arm should pitch: the user's own camera, or another player's last shot.
-local function aimPitch(player: Player, sinceAttack: number, sinceSpecial: number): number
+local function aimPitch(player: Player, sinceAttack: number): number
 	if player == Players.LocalPlayer then
 		return WeaponRules.pitch(workspace.CurrentCamera.CFrame.LookVector)
 	end
 	local pitch = player:GetAttribute(WeaponRules.ATTR.AimPitch)
-	local recent = math.min(sinceAttack, sinceSpecial) < AIM_HOLD
+	local recent = sinceAttack < AIM_HOLD
 	return if recent and typeof(pitch) == "number" then pitch else 0
 end
 
@@ -158,15 +143,14 @@ local function animate(player: Player, now: number, dt: number)
 		then localAttackAt
 		else player:GetAttribute(WeaponRules.ATTR.AttackAt)
 	local sinceAttack = age(attackAt, now)
-	local sinceSpecial = age(player:GetAttribute(WeaponRules.ATTR.SpecialAt), now)
+	local motion = WeaponRules.framework(stats).motion
+	local windup = stats.strikes[1].at
 
 	local pose: Pose?
-	if stats.kind == "Melee" then
-		pose = sample(pound(stats.special.windup), sinceSpecial)
-			or sample(swing(stats.windup), sinceAttack)
-			or MELEE_REST
-	else
-		pose = sample(throw(stats.special.windup), sinceSpecial)
+	if motion == "Overhead" then
+		pose = sample(swing(windup), sinceAttack) or MELEE_REST
+	elseif motion == "Punch" then
+		pose = sample(jab(windup), sinceAttack) or GUARD
 	end
 
 	local right = motor(character, "RightUpperArm", "RightShoulder")
@@ -187,11 +171,17 @@ local function animate(player: Player, now: number, dt: number)
 			waist.Transform *= CFrame.Angles(math.rad(-pose.lean), 0, 0)
 		end
 	end
-	if stats.kind == "Ranged" and right then
+	if motion == "Shoot" and right then
 		local current = pitches[player] or 0
-		current += (aimPitch(player, sinceAttack, sinceSpecial) - current) * (1 - math.exp(-AIM_EASE * dt))
+		current += (aimPitch(player, sinceAttack) - current) * (1 - math.exp(-AIM_EASE * dt))
 		pitches[player] = current
-		local kick = if sinceAttack < RECOIL_TIME then RECOIL_ANGLE * (1 - sinceAttack / RECOIL_TIME) else 0
+		local kick = 0
+		for _, strike in stats.strikes do
+			local since = sinceAttack - strike.at
+			if since >= 0 and since < RECOIL_TIME then
+				kick = math.max(kick, RECOIL_ANGLE * (1 - since / RECOIL_TIME))
+			end
+		end
 		right.Transform *= CFrame.Angles(math.rad(current + kick), 0, 0)
 	end
 end
