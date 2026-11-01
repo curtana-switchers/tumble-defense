@@ -54,12 +54,22 @@ function EconomyService.get(player: Player): number
 	return wallets[player] or 0
 end
 
--- Gives `player` `coins` for `sku` (what paid them, e.g. "Sell").
-function EconomyService.give(player: Player, coins: number, sku: string)
-	if wallets[player] and coins > 0 then
-		set(player, wallets[player] + coins)
-		Analytics.coins(player, SOURCE, coins, wallets[player], GAMEPLAY, sku)
+-- Gives `player` `coins` for `sku` (what paid them, e.g. "Sell"), a Gameplay transaction unless `transaction`
+-- says otherwise (IAP for products). False when they have no wallet.
+function EconomyService.give(
+	player: Player,
+	coins: number,
+	sku: string,
+	transaction: Enum.AnalyticsEconomyTransactionType?
+): boolean
+	if not wallets[player] then
+		return false
 	end
+	if coins > 0 then
+		set(player, wallets[player] + coins)
+		Analytics.coins(player, SOURCE, coins, wallets[player], transaction or GAMEPLAY, sku)
+	end
+	return true
 end
 
 -- Takes `coins` from the player's wallet for `sku` (what was bought, e.g. "Place:SpringPad"). False (and

@@ -14,13 +14,16 @@ type PerkCard = Types.PerkCard
 type PerkStats = Types.PerkStats
 
 -- Player: Perks (`encodeSet`), PerkOffers (the dealt cards, `encodeCards`; nil = none), PerkPicked (true once
---   they took one this round).
+--   they took one this round), PerkRerolled / PerkExtra (true once they bought a PerkReroll / PerkCard this
+--   round).
 -- MatchState: Dares (the team's, comma-separated PerkIds), PerkPicks (players who picked this round).
 -- Defense Model: Specs (its owner's Specializations for its form, comma-separated PerkIds).
 PerkRules.ATTR = table.freeze({
 	Perks = "Perks",
 	PerkOffers = "PerkOffers",
 	PerkPicked = "PerkPicked",
+	PerkRerolled = "PerkRerolled",
+	PerkExtra = "PerkExtra",
 	Dares = "Dares",
 	PerkPicks = "PerkPicks",
 	Specs = "Specs",
@@ -124,16 +127,17 @@ function PerkRules.fits(
 	return true
 end
 
--- Up to Config.PERK_CARDS cards for `set`, each a different perk that `fits`: perks are drawn evenly, then a
--- Specialization's trap form among the ones it fits. Perks in `skip` are left out (Dares already dealt to a
--- teammate this round).
+-- Up to `count` (default Config.PERK_CARDS) cards for `set`, each a different perk that `fits`: perks are drawn
+-- evenly, then a Specialization's trap form among the ones it fits. Perks in `skip` are left out (Dares already
+-- dealt to a teammate this round, cards already in hand).
 function PerkRules.roll(
 	set: PerkSet,
 	dares: { Types.PerkId },
 	weapon: Types.WeaponId,
 	traps: { Types.DefenseId },
 	random: Random,
-	skip: { Types.PerkId }?
+	skip: { Types.PerkId }?,
+	count: number?
 ): { PerkCard }
 	local options: { { PerkCard } } = {}
 	for _, perk in ids do
@@ -156,7 +160,7 @@ function PerkRules.roll(
 		end
 	end
 	local hand = {}
-	while #hand < Config.PERK_CARDS and #options > 0 do
+	while #hand < (count or Config.PERK_CARDS) and #options > 0 do
 		local cards = table.remove(options, random:NextInteger(1, #options)) :: { PerkCard }
 		table.insert(hand, cards[random:NextInteger(1, #cards)])
 	end

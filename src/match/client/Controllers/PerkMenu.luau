@@ -3,6 +3,8 @@
 -- its kind, what it goes on, its effect and tradeoff and the slot it takes. Click or tap a card, or press 1-3
 -- (RequestPickPerk). After the pick it shows the chosen card and waits for teammates. A timer bar shows how
 -- long is left (a random card is taken then) and how many have picked; the bottom line lists the player's perks.
+-- Where paid random items are allowed (ShopRules.ATTR.PaidRandom), a row under the timer sells a Perk Reroll and
+-- a 4th card (RequestPerkProduct, once each per pick) with their odds; a 4th card widens the panel.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,7 +13,9 @@ local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
+local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
@@ -19,11 +23,17 @@ local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 local ATTR = MatchRules.ATTR
 local PERK = PerkRules.ATTR
 local COLOR = Ui.COLOR
-local KEYS = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three }
+local KEYS = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four }
+local MAX_CARDS = Config.PERK_CARDS + 1
+assert(#KEYS >= MAX_CARDS, "PerkMenu needs a key per card")
+-- Panel width with 3 cards; each card past that adds CARD_WIDTH.
 local WIDTH = 660
+local CARD_WIDTH = 200
 local CARDS_Y = 56
 local CARD_HEIGHT = 250
-local HEIGHT = 384
+local PRODUCTS_Y = CARDS_Y + CARD_HEIGHT + 44
+local PRODUCTS_HEIGHT = 34
+local HEIGHT = 432
 
 local KIND_COLOR: { [Types.PerkKind]: Color3 } = {
 	Technique = COLOR.Blue,
@@ -55,9 +65,13 @@ local function cardLine(card: Instance, name: string, y: number, height: number)
 	return label
 end
 
+-- The panel's width for `count` cards.
+local function widthFor(count: number): number
+	return WIDTH + math.max(0, count - Config.PERK_CARDS) * CARD_WIDTH
+end
+
 local function makeCard(panel: Frame, index: number): CardView
 	local button = Ui.button(panel, `Card{index}`)
-	Ui.placeInRow(button, WIDTH, index, Config.PERK_CARDS, CARDS_Y, CARD_HEIGHT)
 	button.Text = ""
 	button.BackgroundColor3 = COLOR.Wood
 	local padding = button:FindFirstChildOfClass("UIPadding")
@@ -163,6 +177,7 @@ function PerkMenu.start()
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	local pickPerk = Remotes.get("RequestPickPerk")
+	local perkProduct = Remotes.get("RequestPerkProduct")
 
 	local gui = Ui.screen("PerkMenu", 8)
 	gui.Enabled = false
@@ -174,8 +189,22 @@ function PerkMenu.start()
 	local title = Ui.line(panel, "Round", 22, 26)
 	title.TextColor3 = COLOR.Coin
 	local cards: { CardView } = {}
-	for index = 1, Config.PERK_CARDS do
+	for index = 1, MAX_CARDS do
 		table.insert(cards, makeCard(panel, index))
+	end
+	-- Lays the panel out for `count` cards.
+	local laidOut = 0
+	local rerollButton: TextButton, extraButton: TextButton, odds: TextLabel
+	local function layout(count: number)
+		laidOut = count
+		local width = widthFor(count)
+		panel.Size = UDim2.fromOffset(width, HEIGHT)
+		for index, view in cards do
+			Ui.placeInRow(view.button, width, index, count, CARDS_Y, CARD_HEIGHT)
+		end
+		Ui.placeInRow(rerollButton, width, 1, 3, PRODUCTS_Y, PRODUCTS_HEIGHT)
+		Ui.placeInRow(odds, width, 2, 3, PRODUCTS_Y, PRODUCTS_HEIGHT)
+		Ui.placeInRow(extraButton, width, 3, 3, PRODUCTS_Y, PRODUCTS_HEIGHT)
 	end
 	local waiting = Ui.line(panel, "Waiting", CARDS_Y + CARD_HEIGHT / 2 - 20, 40)
 	local trough, fill, timerLabel = Ui.bar(panel, "Timer")
@@ -184,6 +213,15 @@ function PerkMenu.start()
 	fill.BackgroundColor3 = COLOR.Coin
 	local owned = Ui.line(panel, "Owned", HEIGHT - 36, 22)
 	owned.TextColor3 = COLOR.Cream
+	rerollButton = Ui.button(panel, "Reroll")
+	extraButton = Ui.button(panel, "Extra")
+	for _, button in { rerollButton, extraButton } do
+		Ui.paint(button, COLOR.Robux)
+	end
+	odds = Ui.label(panel, "Odds", "Random: every perk that fits is equally likely")
+	odds.TextWrapped = true
+	odds.TextTransparency = 0.25
+	layout(Config.PERK_CARDS)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -211,6 +249,12 @@ function PerkMenu.start()
 			choose(index)
 		end)
 	end
+	rerollButton.Activated:Connect(function()
+		perkProduct:FireServer("PerkReroll")
+	end)
+	extraButton.Activated:Connect(function()
+		perkProduct:FireServer("PerkCard")
+	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		local index = table.find(KEYS, input.KeyCode)
 		if not processed and index then
@@ -238,6 +282,16 @@ function PerkMenu.start()
 		title.Text = `Round {wave} cleared! Pick a perk for the rest of the run`
 		local current = #dealt > 0 and dealtWave == wave
 		local hasCards = current and (chosen ~= nil or not picked)
+		local count = math.max(#dealt, Config.PERK_CARDS)
+		if count ~= laidOut then
+			layout(count)
+		end
+		local buying = hasCards and not chosen and not picked and player:GetAttribute(ShopRules.ATTR.PaidRandom) == true
+		rerollButton.Visible = buying and player:GetAttribute(PERK.PerkRerolled) ~= true
+		extraButton.Visible = buying and player:GetAttribute(PERK.PerkExtra) ~= true and #dealt <= Config.PERK_CARDS
+		odds.Visible = rerollButton.Visible or extraButton.Visible
+		rerollButton.Text = `Reroll · {Products.priceText("Product", "PerkReroll")}`
+		extraButton.Text = `4th card · {Products.priceText("Product", "PerkCard")}`
 		for index, view in cards do
 			local card = dealt[index]
 			view.button.Visible = hasCards and card ~= nil

@@ -351,7 +351,7 @@ export type SoundEffect = { id: string, volume: number, pitch: number }
 export type Product = { id: number, name: string }
 
 -- How long a contextual offer shows and how soon it may show again (Offers), in seconds.
-export type OfferTiming = { duration: number, cooldown: number }
+export type OfferTiming = { duration: number, cooldown: number, products: { string }? }
 
 -- One player's contextual offers (OfferRules): the one showing and until when, and when each last showed.
 export type OfferState = { current: string?, endsAt: number, shownAt: { [string]: number } }

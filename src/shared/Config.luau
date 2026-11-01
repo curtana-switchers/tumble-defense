@@ -527,11 +527,22 @@ Config.SHOP_RANGE = 14
 -- Robux developer products and game passes (Marketplace): ids only, since Managed Pricing sets the prices
 -- (Products reads them). id 0 = not created yet: faked as bought in Studio, refused live. ShopReroll: more
 -- rerolls after the coin one, a paid random item (odds shown, hidden where PolicyService restricts them).
--- BuyIn: Second Chance, the defeat buy-in.
+-- BuyIn: Second Chance, the defeat buy-in. CoinPouch / TeamPouch: COIN_POUCH coins for the buyer / every player
+-- (OfferService). PerkReroll / PerkCard: new perk cards / a 4th one at the pick, paid random items like
+-- ShopReroll (PerkService). SpeedBoots: SPEED_BOOTS walk speed for the run (OfferService).
 Config.PRODUCTS = table.freeze({
 	ShopReroll = { id = 0, name = "Shop Reroll" },
 	BuyIn = { id = 0, name = "Second Chance" },
+	CoinPouch = { id = 0, name = "Coin Pouch" },
+	TeamPouch = { id = 0, name = "Team Pouch" },
+	PerkReroll = { id = 0, name = "Perk Reroll" },
+	PerkCard = { id = 0, name = "4th Perk Card" },
+	SpeedBoots = { id = 0, name = "Speed Boots" },
 } :: { [string]: Types.Product })
+-- Coins a Coin Pouch (or each player's Team Pouch share) pays: base + perWave times the match's wave.
+Config.COIN_POUCH = table.freeze({ base = 100, perWave = 50 })
+-- Speed Boots: the Speed buff (BuffService) they give for the rest of the run.
+Config.SPEED_BOOTS = 1.2
 -- Passes from DESIGN (Monetization); none grants anything yet.
 Config.PASSES = table.freeze({
 	Vip = { id = 0, name = "VIP" },
@@ -543,9 +554,13 @@ Config.PASSES = table.freeze({
 Config.PRICE_RETRY_TIME = 30
 
 -- Contextual offers (Offers, OfferRules): one per player at a time, shown for `duration` seconds and then not
--- again for `cooldown` seconds. Products not listed use OFFER_DEFAULT.
+-- again for `cooldown` seconds; taking one prompts one of its `products` (default: the offer's own key).
+-- Products not listed use OFFER_DEFAULT.
 Config.OFFER_DEFAULT = { duration = 12, cooldown = 180 } :: Types.OfferTiming
-Config.OFFERS = table.freeze({} :: { [string]: Types.OfferTiming })
+Config.OFFERS = table.freeze({
+	CoinPouch = { duration = 12, cooldown = 180, products = { "CoinPouch", "TeamPouch" } },
+	SpeedBoots = { duration = 15, cooldown = 300 },
+} :: { [string]: Types.OfferTiming })
 
 -- Rewarded video ads (AdService, AdAvailability): seconds between the client's availability checks, and
 -- between two ads for one player.
@@ -940,6 +955,9 @@ Config.KILL_SCORE = 10
 -- Fields: Types.PerkStats.
 Config.PERK_CARDS = 3
 Config.PERK_PICK_TIME = 25
+-- Seconds a PerkReroll or PerkCard purchase prompt adds to the pick (once per product per pick), up to
+-- PERK_PICK_TIME left.
+Config.PERK_PROMPT_BONUS = 10
 Config.PERK_SPECS_PER_FORM = 2
 Config.PERKS = {
 	-- Weapon Techniques.

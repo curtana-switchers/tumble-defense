@@ -6,7 +6,8 @@
 -- BuyIn, MatchRules.buyInEndsAt): one Config.PRODUCTS.BuyIn purchase (Marketplace) puts the Core back to its HP
 -- at the wave's start and retries the wave after a fresh build phase; the offer running out loses.
 -- Each won round but the last opens the Perk phase: every player picks a perk card (PerkService) before the
--- next build phase, which starts once all have picked or after Config.PERK_PICK_TIME. The team's Dares add
+-- next build phase, which starts once all have picked or after Config.PERK_PICK_TIME (a perk product's
+-- purchase prompt adds some). Contextual Robux offers are OfferService's. The team's Dares add
 -- armor and auras to spawns and pay for their kills.
 -- The match starts when the first party member arrives; others join as they arrive, and until then (or
 -- Config.PARTY_JOIN_TIMEOUT) they count toward ready-up and surrender votes. Characters and HP are
@@ -33,6 +34,7 @@ local LoadoutService = require(script.Parent.LoadoutService)
 local MapService = require(script.Parent.MapService)
 local Marketplace = require(ServerScriptService.Common.Marketplace)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local OfferService = require(script.Parent.OfferService)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PerkService = require(script.Parent.PerkService)
 local PlayerService = require(script.Parent.PlayerService)
@@ -147,6 +149,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 			player:SetAttribute(ATTR.Ready, false)
 			ShopService.restock(player)
 		end
+		OfferService.onBuild(match.players, match.wave)
 	elseif phase == "Combat" then
 		match.spawns = WaveRules.schedule(match.waves[match.wave])
 		match.nextSpawn = 1
@@ -287,6 +290,7 @@ local function removePlayer(player: Player)
 	ShopService.remove(player)
 	LoadoutService.remove(player)
 	PerkService.remove(player)
+	OfferService.remove(player)
 	if #match.players == 0 then
 		MatchService.endMatch()
 	else
@@ -442,7 +446,23 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		return match.wave
 	end, function(player)
 		return match.phase == "Perk" and table.find(match.players, player) ~= nil
+	end, function(seconds)
+		if match.phase == "Perk" then
+			match.phaseEndsAt = math.min(match.phaseEndsAt + seconds, now() + Config.PERK_PICK_TIME)
+			state:SetAttribute(ATTR.PhaseEndsAt, match.phaseEndsAt)
+		end
 	end)
+	OfferService.start({
+		players = function()
+			return match.players
+		end,
+		phase = function()
+			return match.phase
+		end,
+		wave = function()
+			return match.wave
+		end,
+	})
 	LoadoutService.start(canBuild, function()
 		return match.wave
 	end)

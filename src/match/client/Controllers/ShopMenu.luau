@@ -24,6 +24,7 @@ local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
+local OfferCard = require(script.Parent.OfferCard)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
@@ -98,6 +99,7 @@ function ShopMenu.open(at: BasePart)
 	stall = at
 	LoadoutMenu.setOpen(false)
 	gui.Enabled = true
+	OfferCard.report("ShopOpened")
 	CameraController.setMenuOpen("Shop", true)
 	emit("Open")
 end
@@ -151,6 +153,7 @@ function ShopMenu.start()
 		if problem == "TooPoor" then
 			deny(`Not enough coins · need {ShopRules.price(id)}`)
 			emit("Refused")
+			OfferCard.report("ShortCoins")
 		elseif problem == "BadSlot" then
 			deny("Fill your empty slots first")
 		elseif problem then
@@ -223,6 +226,7 @@ function ShopMenu.start()
 		elseif coins < cost then
 			deny(`Not enough coins · need {cost}`)
 			emit("Refused")
+			OfferCard.report("ShortCoins")
 		else
 			pending = nil
 			reroll:FireServer()

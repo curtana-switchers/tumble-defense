@@ -6,8 +6,13 @@ local Types = require(script.Parent.Types)
 
 local OfferRules = {}
 
--- Player attributes (set by Offers): the product key showing, and the server time it hides.
-OfferRules.ATTR = table.freeze({ Offer = "Offer", OfferEndsAt = "OfferEndsAt" })
+-- Player attributes: the offer key showing and the server time it hides (Offers), and SpeedBoots (true while
+-- wearing them, OfferService).
+OfferRules.ATTR = table.freeze({ Offer = "Offer", OfferEndsAt = "OfferEndsAt", SpeedBoots = "SpeedBoots" })
+
+-- Moments a match client reports (RequestOfferMoment) -> the offer they may show: an action refused for coins
+-- in the build phase, and opening the shop.
+OfferRules.MOMENTS = table.freeze({ ShortCoins = "CoinPouch", ShopOpened = "SpeedBoots" })
 
 function OfferRules.new(): Types.OfferState
 	return { current = nil, endsAt = 0, shownAt = {} }
@@ -15,6 +20,17 @@ end
 
 function OfferRules.timing(key: string): Types.OfferTiming
 	return Config.OFFERS[key] or Config.OFFER_DEFAULT
+end
+
+-- The products taking offer `key` may prompt.
+function OfferRules.products(key: string): { string }
+	local timing = Config.OFFERS[key]
+	return if timing and timing.products then timing.products else { key }
+end
+
+-- Coins a Coin Pouch pays (each player, for a Team Pouch) in wave `wave`.
+function OfferRules.pouchCoins(wave: number): number
+	return Config.COIN_POUCH.base + Config.COIN_POUCH.perWave * math.max(wave, 1)
 end
 
 -- The offer showing at `now`, if any.

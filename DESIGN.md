@@ -57,17 +57,18 @@ Follows Roblox's recommended approach (2026-11-01 review). Built in before publi
 
 | Product | Offered when | Effect | Free path |
 |:-|:-|:-|:-|
-| Second Chance ✓ | The Core falls | Retry the wave from its start HP after a fresh build phase (once per run, saves the whole team) | Rewarded ad, once ads qualify |
+| Second Chance ✓ | The Core falls | Retry the wave from its start HP after a fresh build phase (once per run, saves the whole team) | — |
 | Shop reroll ✓ | Shop, after the coin reroll | New offers; a paid random item, so odds are shown and it hides where `PolicyService` restricts it | The coin reroll |
-| Coin Pouch / Team Pouch | "Not enough coins" in the build phase | Coins scaled to the round; the Team Pouch gives every teammate coins | Kills |
-| Quick Revive | You're downed | Respawn now | Wait out the timer; ad |
-| Perk reroll / 4th card | The perk pick | Reroll the 3 cards, or see a 4th | — |
+| Coin Pouch / Team Pouch ✓ | "Not enough coins" in the build phase | 100 + 50 per wave coins; the Team Pouch gives that to every teammate | Kills |
+| Perk reroll / 4th card ✓ | The perk pick | Reroll the cards, or see a 4th (once each per pick, +10 s to the pick; odds shown, hidden where `PolicyService` restricts paid random items) | — |
 | Overclock | Before a boss wave, or the Core is low | All the team's defenses fire faster for one wave | — |
-| Speed Boots | Lobby or build phase | Faster walking for one run | — |
+| Speed Boots ✓ | First build phase, opening the shop | 20% faster walking for the run; Spring Step isn't dealt while wearing them | — |
 | Keep It | End screen | Permanently unlock a shop-preview form you used | Unlock it with Cogs |
 | XP Boost / Party XP Boost | End screen, while XP banks | 2x form XP for 30 min; the Party version for everyone in the server | Ad doubles one run's XP |
 
-**Rewarded video ads** (`AdService`): free Second Chance once per run, double one run's XP, a free shop reroll. Roblox only serves them to experiences with a large daily audience and to users 13+, so ad offers stay hidden until eligible.
+**Rewarded video ads** (`AdService`): to be rethought, likely in the lobby rather than during a match (2026-11-01). Roblox only serves them to experiences with a large daily audience and to users 13+, so ad offers stay hidden until eligible.
+
+**Quick Revive** (respawn now when downed) is on hold: a 5 s respawn leaves it little value. Maybe a game pass later.
 
 **Locals** (regulars): game passes for permanent convenience and status.
 - **VIP**: VIP lounge in the lobby, gold title and chat tag, VIP confetti, a small run-start coin bonus.

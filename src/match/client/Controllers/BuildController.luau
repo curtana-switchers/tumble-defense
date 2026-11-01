@@ -47,6 +47,7 @@ local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local OfferCard = require(script.Parent.OfferCard)
 local Sounds = require(script.Parent.Parent.Sounds)
 local TouchControls = require(script.Parent.TouchControls)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -228,6 +229,9 @@ function BuildController.start()
 		end,
 		onDenied = function()
 			Sounds.play("PlaceDenied")
+		end,
+		onTooPoor = function()
+			OfferCard.report("ShortCoins")
 		end,
 	})
 
@@ -505,6 +509,9 @@ function BuildController.start()
 					else "Already at max tier"
 			)
 			Sounds.play("PlaceDenied")
+			if problem == "TooPoor" and state:GetAttribute(MatchRules.ATTR.Phase) == "Build" then
+				OfferCard.report("ShortCoins")
+			end
 		else
 			upgradeDefense:FireServer(defense)
 		end
@@ -521,6 +528,9 @@ function BuildController.start()
 		if target.problem then
 			Ui.toast(target.problem)
 			Sounds.play("PlaceDenied")
+			if target.problem == PROBLEM_TEXT.TooPoor then
+				OfferCard.report("ShortCoins")
+			end
 		elseif from and (from[1] ~= target.x or from[2] ~= target.z) then
 			placeLine:FireServer(selected, target.grid, from[1], from[2], target.x, target.z)
 		else

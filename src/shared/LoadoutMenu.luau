@@ -29,6 +29,8 @@ export type Options = {
 	onClose: () -> (),
 	-- A tap was refused (a toast says why), for a sound.
 	onDenied: (() -> ())?,
+	-- A change was refused for coins.
+	onTooPoor: (() -> ())?,
 }
 
 local COLOR = Ui.COLOR
@@ -83,6 +85,9 @@ function LoadoutMenu.start(options: Options)
 	local function tooPoor(cost: number): boolean
 		if cost > coins() then
 			deny(`Not enough coins · need {cost}`)
+			if options.onTooPoor then
+				options.onTooPoor()
+			end
 			return true
 		end
 		return false
