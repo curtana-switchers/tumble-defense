@@ -71,8 +71,8 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 - [x] 0.1.25.3 Cursor key hint above the special bar: "[Ctrl] Free cursor" / "[Ctrl] Lock cursor" (CameraController.cursorHint), hidden while dead, aiming or in the B menu
 - [x] 🎮 User playtest of M1, then tag (solo in the published game, 2 clients in Studio)
 
-## M2: Runs, shop and content
-Roguelike loadouts, the shop, Robux placeholders and the defeat buy-in (DESIGN: Loadout and shop, Monetization, Win / lose), then the rest of the content. All statuses, surfaces and combos already exist in Config; the new defenses and weapons are their first sources of Ice, Goo, Oil and Earth, so each task checks the combos it unlocks.
+## M2: Runs, shop and core rework
+Roguelike loadouts and the shop, then the core systems of the 2026-11-01 design review on Tinker's Keep (DESIGN: Run structure, Monetization, Weapons, Threads and perk cards, Elements and statuses, Defenses), so later content is built on the final systems.
 - [x] 0.2.1.0 Loadout model: `starter` flag per defense/weapon (LoadoutRules pools), match LoadoutService (weapon + 6 trap slots as `Slot1-6` player attributes), keys 1-6 show only the loadout, server placement checks it, teleport data carries the starter picks (`traps`, validated: starter only, max 3, no repeats; lobby sends `Config.DEFAULT_TRAPS` until 0.2.2), test matches get `Config.TEST_TRAPS` (all 6 defenses)
 - [x] 0.2.2.0 Loadout menu (B, shared `LoadoutMenu`): starter weapons on top, the 3 starter slots over a grid of the starter traps (pick a slot, then a trap; a trap in another starter slot trades places for free), `RequestSetStarterTrap`; free until wave 1 starts, then `Config.LOADOUT_SWAP_COST` coins per swap (build phase only, LoadoutService); replaces the side weapon picker; the same menu at a `LoadoutStall` in the lobby (E prompt, closes when you walk away)
 - [x] 0.2.3.0 Shop stall on Tinker's Keep (`ShopStall` + `NoBuild` marker; client-built stall, roller shutter rolls up for the build phase and slams down with a clang and bounces, E prompt opens `ShopMenu`); ShopService: `Config.SHOP_OFFERS` random offers per player per build phase (both pools, not owned), per-item `price`, one `SHOP_REROLL_COST` reroll, a trap goes into an empty slot or, with all full, the picked one, a weapon replaces the current one (`RequestBuyOffer`, `RequestRerollShop`, at a stall only); test matches start with 4 traps so the shop can fill slots
@@ -89,35 +89,52 @@ Roguelike loadouts, the shop, Robux placeholders and the defeat buy-in (DESIGN: 
 - [x] 0.2.5.8 Loadout and shop redesign: a new player didn't see that they were filling slots. Both menus share a pinned "Your loadout" bar (weapon slot + slots 1-6 matching the keys, numbered, with icons) under the items to choose from (starter pool / the 3 offers); tap an item and it flies into the first empty slot, with none empty the slots wiggle with "Pick a slot to replace"; mock it up for the user first. Shared "denied" toast (`Ui`) with the reason for refused actions (not enough gold, can't build here, shop closed…). While the shop or loadout menu is open, 1-6 and the build menu don't start placing (the shop closed when a friend pressed one) and show the toast instead. Done: `LoadoutBar` (shared) makes the bar (W + 1-6, starter and shop groups with notes, status pill over it, wiggle, picked rim, faded locked slots, fly-in with a pop) and the item buttons; icons are colour tiles with initials, a thick edge for the surface (floor bottom, wall left, ceiling top), round for weapons (no art yet). Tapping a slot first picks where the next item goes. `Ui.toast` (red pill top center, over menus) for shop/loadout refusals, place problems, upgrade problems, "Close the shop/loadout to place traps" and "Shop closed · the wave started". Same remotes. On touch the weapon slot is as wide as the others so every slot is 44x44 px at scale 0.55; both menus fit a 296 px tall phone safe area. MCP-tested in both places; the paid swap after wave 1 only on the client (Wave faked locally, the server's swap pricing is unchanged); buying with all slots full needed locally faked full slots (only 6 traps exist, so a real full loadout leaves nothing to buy)
 - [x] 0.2.5.9 Dazed instead of defense HP: no defense HP or destruction; Ogre and Jamming hits Daze a defense (off for a few seconds, visible effect, `Config`), the 12 `maxHp` upgrade lines get another stat, DefenseHit/DefenseBreak sounds become a daze sound; DESIGN already updated
 - [x] 0.2.5.10 Upgrade and sell in combat: the defense card (point at a defense, U/X, tap on touch) works in both phases; placing stays build-phase only; keep it out of the way while fighting (e.g. only within `BUILD_RANGE` and not while attacking or aiming). Done: in combat the card shows for defenses within `BUILD_RANGE` (`BuildRules.inReach`, also checked by the server from the trusted position; any distance in the build phase), not while aiming or for `Config.MANAGE_ATTACK_PAUSE` 1 s after an attack or special, at the build menu's spot; on touch only after a tap on a defense (an attack clears it), Upgrade over Special (hidden meanwhile) and Sell in the free UpperSecond slot (`TouchControls.setSlot`). MCP-tested on desktop: U upgrades and the card shows mid-wave, hides 1 s after a special, server refuses at 76 studs and sells at 41; touch layout not tested
-- [ ] 🧭 Design and plan review with the user (no version bump): step back from DESIGN.md and the rest of this roadmap; the user says what to keep, change, cut or add, Claude gives options with a recommendation for open questions; then update DESIGN.md and rewrite the open tasks below (renumber, reorder, drop or merge, checkpoints included)
+- [x] 🧭 Design and plan review with the user (2026-11-01, no version bump): DESIGN.md rewritten to the merged vision (pathfinding and the Barricade, rounds and perk cards, Combo Multiplier, weapon frameworks without specials, the new roster with playful names, no Robux power; reactions, surfaces, Juggle, Armored and Enchanted kept); open tasks rewritten
 - [ ] 🎮 Checkpoint: a new player understands the loadout and shop menus, Dazed defenses, upgrading and selling mid-wave
-- [ ] 0.2.6.0 Defenses: Flame Vent, Dart Wall, Frost Blower, with 3 upgrade tiers each
-- [ ] 0.2.7.0 Defenses: Goo Spitter, Oil Dripper, Petrify Lantern, with 3 upgrade tiers each
-- [ ] 0.2.7.1 Sound files for the new defenses (`gen_sounds.py`), plus own files for the sounds still reusing others in `Config.SOUNDS` (ArmorClank, ArmorBreak, UpgradeDefense, DefenseDazed, WaveStart, WaveCleared) and any added by 0.2.1-0.2.7 (shutter, shop, buy-in); ids after import
-- [ ] 🎮 Checkpoint: the new defenses and the Ice, Goo, Oil and Earth combos
-- [ ] 0.2.8.0 Zap Gloves: fast combo chaining between Wet enemies, Thunderclap cone; decide the melee balance note (DESIGN: Weapons)
-- [ ] 0.2.9.0 Frost Spear: line hit that builds Chill, Glacier Thrust dash (must pass MoveRules)
-- [ ] 0.2.10.0 Splash Launcher: lobbed balloons that leave Puddles, Big Splash
-- [ ] 0.2.11.0 Ember Bow: hold to charge, piercing full charge, Ember Rain
-- [ ] 0.2.11.1 Sound files for the new weapons; ids after import
-- [ ] 🎮 Checkpoint: all 6 weapons
-- [ ] 0.2.12.0 Auras: Mending, Warding, Gloom (Gloom slows players and cuts their damage)
-- [ ] 0.2.13.0 Boss design with the user (look, attacks, which wave), then the boss and its drop (a notification, then a free item in each player's shop apart from the 3 offers: take it or cash it in)
-- [ ] 0.2.14.0 Waves and balance: new auras and the boss in Survival waves, pool split, shop and swap prices; Tinker's Keep ceilings grew in 0.2.5.2 (roofs span each corridor: 42 + 48 + 42 = 132 ceiling cells, was 72), so check ceiling defenses aren't too strong; 2026-10-31 playtest: not enough gold to try things and too easy
+- [ ] 0.2.6.0 No Robux power: remove the defeat buy-in (`BuyIn` phase, `RequestBuyIn`, end-screen offer, "SECOND CHANCE") and the Robux reroll (`RequestRobuxReroll`, `ShopPaidRandom`, odds line); a Core fall ends the run; `Config.PRODUCTS` empty until cosmetics; the `Marketplace` wrapper stays
+- [ ] 0.2.7.0 Status merge: add Slowed (the Goo surface now applies it), Rooted, Staggered, Rusted, Exposed, Weakened, Hushed and Bruised with visuals; enemy Dazed becomes Staggered (Bonker); remove Stiff, Petrified, Oiled, Slimed, Oil Slick, Blaze and Crumble; per-effect crowd-control diminishing returns replace Steady (heavy enemies resist displacement); Rusted doubles armor damage, Hushed switches auras off; `family` per defense; Sprinkler becomes a ceiling area trap, Zapper Coil also fits floors
+- [ ] 0.2.8.0 Weapon frameworks: weapon config split into framework + form data (DESIGN: Weapons); remove specials (Ground Pound, Foam Burst), the special bar and the Special key/touch button; tap/hold/release input; Bonk Hammer as Blunt (Staggered), Foam Blaster as a Crossbow burst (light Rusted), Unarmed as a form
+- [ ] 0.2.9.0 Combo Multiplier and score: on a kill, the number of distinct statuses raises its coins and score (curve in Config); "Combo xN" pop-up beside Juggle; score on the HUD and end screen
+- [ ] 0.2.10.0 Rounds and perk cards: thread data model (compatible families/forms, 2 Specializations per trap form, weapon Technique + Infusion or Synergy, no duplicates, applied to stats and hits); after each won round every player picks 1 of 3 (touch-friendly; the build phase waits for picks or a timer); first set: Cleave, Rapid Tempo, Concussive, Finisher, Cinder, Frost, Storm, Shatterpoint, Livewire, Pinball, Specializations for built families, the Ironclad and Glowing Dares, a few run boons; mock up the card menu for the user first
+- [ ] 0.2.11.0 Grid pathfinding: pick the approach with the user (flow field over floor cells recommended); enemies route from spawns to the Core over walkable cells, recomputed when placements change; lanes, walking back after a knock, "First" targeting and lane tints follow the routes; placement refused if it would seal every route; replaces `PathGraph` routing
+- [ ] 0.2.12.0 Barricade: always available (no slot), costs coins, has HP, enemies hit Barricades in their way; placement QoL (snapping, drag to place a line, quick turn, preview of the new route before placing, touch too); selling refunds part
+- [ ] 0.2.12.1 Sound files for the Barricade, perk cards, Combo pop-up and new statuses (`gen_sounds.py`); ids after import
+- [ ] 🎮 Checkpoint: build a killbox with Barricades, pick perk cards, chase Combo Multipliers, fight without specials (phone too)
 - [ ] 🤖 AI code review of M2
 - [ ] 🎮 User playtest of M2, then tag
 
-## M3: Persistence (to be planned)
-DataStore profiles, per-item XP from damage and kills, XP spending on stat levels, leveling UI, applying levels in matches. Permanent unlocks of shop-only items and the lobby shop that sells them.
+## M3: Content I
+First set of the new roster (DESIGN: Defenses, Weapons), each trap with 3 upgrade tiers and its threads, then enemies and balance.
+- [ ] 0.3.1.0 Rune traps: Goo Patch, Hot Coals, Mouse Trap, Snap Tiles
+- [ ] 0.3.2.0 Elemental and Kinetic traps: Frost Blower, Flame Spout, Rust Sprayer, Grabby Claw
+- [ ] 0.3.3.0 Sentry and Mechanical: Dart Popper, Cork Ballista, Wrecking Ball
+- [ ] 0.3.4.0 Weapons: Foam Sword, Sparkle Wand, Suction Longbow (Marked), Boomerang
+- [ ] 0.3.5.0 Threads for the new forms: Specializations, the rest of the Techniques and Synergies that have sources, more Dares
+- [ ] 0.3.5.1 Sound files for the new forms; ids after import
+- [ ] 🎮 Checkpoint: the new traps, weapons, threads and their reactions
+- [ ] 0.3.6.0 Auras: Mending, Warding, Gloom (Gloom slows players and cuts their damage)
+- [ ] 0.3.7.0 Enemy tags: Ranged and Caster enemies, the Elite modifier
+- [ ] 0.3.8.0 Boss design with the user (look, attacks, which round), then the boss
+- [ ] 0.3.9.0 Rounds and balance: rounds per run, pools and starter split, shop and swap prices, Dare rewards; ceiling cells grew (roofs in 0.2.5.2, Sprinkler on ceilings), so check ceiling traps aren't too strong; 2026-10-31 playtest: not enough gold to try things and too easy
 - [ ] 🤖 AI code review of M3
 - [ ] 🎮 User playtest of M3, then tag
 
-## M4: Challenge mode (to be planned)
-Balanced team queue (1v1 to 6v6), uneven-teams vote with handicap, mirrored arenas, synced phases, endless scaling waves, sending enemies, team surrender, last team standing.
+## M4: Persistence (to be planned)
+DataStore profiles, per-form XP from damage and kills (Unarmed too), XP spending on stat levels, leveling UI, levels applied in matches. Unlocking forms (method open), the lobby unlock viewer, one-time shop previews of locked forms.
 - [ ] 🤖 AI code review of M4
 - [ ] 🎮 User playtest of M4, then tag
 
-## M5: Basic release (to be planned)
-Gamepad controls (mobile moved to 0.2.5.4-0.2.5.5), art and audio pass, effects, tutorial hints, balance, performance. Real Robux products and prices (set up by the user).
+## M5: Maps and runs (to be planned)
+Checkpoints, Castle Keep, Cathedral Gardens, Night Market, multi-map runs, Flying enemies (and their rule for Barricades and floor traps), difficulty tiers, the rest of the roster (Ricochet, Support, Summoning and the remaining forms).
 - [ ] 🤖 AI code review of M5
 - [ ] 🎮 User playtest of M5, then tag
+
+## M6: Versus (to be planned)
+Balanced team queue (1v1 to 6v6), uneven-teams vote with handicap, mirrored maps, synced phases, endless scaling waves, sending enemies, team surrender, last team standing.
+- [ ] 🤖 AI code review of M6
+- [ ] 🎮 User playtest of M6, then tag
+
+## M7: Basic release (to be planned)
+Gamepad controls, the lobby hub (decoration, group forming, minigames), cosmetics shop with real Robux products (set up and reviewed by the user), leaderboards, art and audio pass, effects, tutorial hints, balance, performance.
+- [ ] 🤖 AI code review of M7
+- [ ] 🎮 User playtest of M7, then tag

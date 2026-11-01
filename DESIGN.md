@@ -1,217 +1,299 @@
 # Design
 
-An original trap-and-tower defense game. It takes inspiration from the action-trap genre (Orcs Must Die), co-op defense (Dungeon Defenders) and upgrade tiers (Bloons TD), but uses its own characters, maps and names. It is kid-friendly: no gore and no scary themes, and defeated enemies poof into confetti and coins.
+An original action trap-and-tower defense game. It takes inspiration from the action-trap genre (Orcs Must Die), co-op defense (Dungeon Defenders) and upgrade tiers (Bloons TD), but uses its own characters, maps and names. It is kid-friendly: no gore and no scary themes, and defeated enemies poof into confetti and coins.
+
+Target vision from the 2026-11-01 design review. ✓ = built. Names of unbuilt items are proposals; the user can rename them.
 
 ## Pitch
-Build silly traps and towers, grab a weapon, and knock waves of clumsy goblins, orcs and ogres away from your Core. The fun is in combos: a Sprinkler soaks enemies, a Zapper electrocutes the whole wet group, and a Spring Pad launches whoever survives into a pit.
+Build silly gadgets, grab a weapon, and knock waves of clumsy goblins, orcs and ogres away from your Core. Barricades funnel them into a killbox; a Sprinkler soaks them, a Zapper electrocutes the wet group, and a Spring Pad launches whoever survives into a pit.
 
-## Core loop
-1. **Build phase** (no timer until someone readies up; then a short countdown, skipped when everyone is ready): place defenses on the grid, upgrade and sell them, shop for new traps and weapons, and change your loadout (see Loadout and shop).
-2. **Combat phase**: enemies spawn and walk a fixed path to the Core. Defenses and players fight them. Kills pay currency. Players can still upgrade and sell defenses (2026-10-31 playtest), but not place new ones.
-3. The phase ends when the wave is cleared. Repeat with harder waves.
-4. When the match ends, every defense and weapon you used banks its XP for permanent leveling.
+## Pillars
+1. **Killbox**: Barricades reroute enemies into corridors lined with floor, wall and ceiling traps that work together.
+2. **Combos**: element reactions (Wet + Shock…), Juggle, and the **Combo Multiplier**: each distinct status on an enemy when it dies raises the coins and score it pays. Clever builds beat trap spam.
+3. **Active play**: players fight, aim and reposition alongside their traps. No passive watching.
+4. **Roguelike runs** with saved progression between games. Not pay-to-win (see Monetization).
 
-## Players
-- Two places in one game. The **lobby place** has mode pads; a full queue teleports its party to a reserved server of the **match place**, which runs exactly one match and sends everyone back to the lobby when it ends. Up to 12 players per match.
-- Started directly (Studio Play, no teleport data), the match place runs a test match with whoever is in the server.
-- **Survival**: solo or co-op, 1–6 players, all on one team.
-- **Challenge**: two teams in mirrored arenas side by side, with phases synced across both teams. Teams of 1v1 up to 6v6.
-  - The queue only starts a balanced match. If the teams would be uneven, the players vote on whether to accept them. The smaller team then gets a handicap bonus (extra starting currency and Core HP, set in Config).
-  - In the build phase a team can spend currency to **send** extra enemies into the other team's next wave.
-- Each player equips one weapon (see Weapons). Players have HP, enemies attack nearby players, and a downed player respawns after a short delay.
-- Target devices: PC first. Mobile and gamepad controls arrive later.
+## Platforms
+PC, mobile (✓, required) and gamepad. Every input and menu (combat, aiming, placing and turning traps, shop, perk picks) must be fully playable on touch.
+
+## Run structure
+A run is a sequence of **rounds**; each round is a **build phase** then a **combat phase**.
+1. **Build phase** (no timer until someone readies up; then a short countdown, skipped when everyone is ready) ✓: place, upgrade and sell defenses, shop, change your loadout.
+2. **Combat phase** ✓: the shop closes, a wave attacks. Players can still upgrade and sell defenses within `BUILD_RANGE`, but not place new ones.
+3. **Won round**: each player picks 1 of 3 **perk cards** (see Threads and perk cards). Picks last until the run ends.
+4. Difficulty ramps each round. Players scale with perks, threads, upgrades and the shop.
+- For now a run is one map. Later a run is several maps in sequence (arrives with the second map).
+- **Difficulty tiers** (later): selectable challenge levels, each with leaderboards (score, damage, kills, time).
+
+## Players and modes
+- Two places in one game ✓. The **lobby place** has mode pads; a full queue teleports its party to a reserved server of the **match place**, which runs one match and sends everyone back when it ends. Started directly (Studio Play), the match place runs a test match.
+- **Survival** ✓: 1 team, 1–6 players.
+- **Versus**: two teams (1v1 up to 6v6) side by side on mirrored maps, phases synced: effectively two Survival runs. In the build phase a team can spend coins to **send** extra enemies into the other's next wave. The queue only starts balanced matches; uneven teams vote, and the smaller team gets a handicap (extra coins and Core HP).
+- Players have HP ✓, enemies attack nearby players, a downed player respawns after a short delay.
 
 ## Win / lose
-- **Lose**: the Core's HP reaches 0, or a **surrender** vote passes (any player starts it, more than half must agree, 30 s to vote).
-- **Buy-in** (once per match, Survival): when the Core falls, the end screen offers a Robux second chance instead of its countdown. One purchase saves the whole team: the Core goes back to its HP from the start of that wave, the enemies are cleared, and the wave restarts after a fresh build phase (defenses, upgrades and gold stay as they are). If every player declines, a 3 s countdown ends the match. Once someone declines while others are still deciding, a 15 s timer starts. Opening Roblox's purchase prompt (which is the confirmation step) adds 5 s to that timer, once. The offer closes after 60 s at most, so nobody waits on an idle player. A surrender vote skips the offer.
-- **Survival win**: clear all N waves (N is set per map in Config).
-- **Challenge**: waves never end and keep getting harder. The last team standing wins: the other team's Core falls first or that team surrenders.
-
-## Progression
-- **In a match** (resets every game):
-  - **Currency**: each player has their own wallet, and every kill pays all teammates an equal share. Spend it to place defenses.
-  - **Upgrades**: spend currency to raise a defense through 3 tiers. An upgrade lasts until that defense is sold. Selling refunds part of what you spent. In either phase, pointing at a defense shows a card with its tier and what the next tier changes; U upgrades, X sells. Each defense's tiers (cost and changed stats) are in `Config.DEFENSES[id].upgrades`.
-- **Saved between games** (DataStore):
-  - Each defense and weapon earns its own **XP** from use (the damage and kills it gets).
-  - Spend an item's XP to **level up** its stats (damage, cooldown, range and so on), up to a cap.
-  - **Permanent unlocks**: shop-only items can be unlocked for good, which adds them to your starter pool. A lobby shop sells these.
+- **Lose**: the Core's HP reaches 0, or a **surrender** vote passes ✓. The run ends: no paid retry.
+- **Survival win**: clear every round (N per map, in Config).
+- **Versus**: waves never end and keep getting harder; the last team standing wins.
 
 ## Loadout and shop
-Each run is a little roguelike: you start small and pick up more on the way.
-- **Loadout:** one weapon and up to 6 traps. Keys 1-6 place them.
-- **Free starter picks:** your weapon and 3 traps, chosen from the **starter pool**. You pick them at a loadout stall in the lobby (carried in teleport data) or in the match before wave 1 starts; until then changes are free.
-- **Slots 4-6** fill during the run: from the shop, or from the boss drop (see Enemies).
-- **After wave 1** you can still swap your weapon or a starter trap with B (the loadout menu), but it costs gold (`Config`).
-- **Pools:** every trap and weapon is either a starter item or shop-only. Proposal, tune in playtest:
-  - Starter traps: Spring Pad, Wall Puncher, Bonker, Sprinkler, Flame Vent, Dart Wall. Shop-only traps: Zapper Coil, Magma Dropper, Frost Blower, Goo Spitter, Oil Dripper, Petrify Lantern.
-  - Starter weapons: Foam Blaster, Bonk Hammer, Splash Launcher. Shop-only weapons: Zap Gloves, Frost Spear, Ember Bow.
-- **The shop** is a stall on the map, fronted by a metal shutter. The shutter lifts when a build phase starts and slams down (with a clang and a bounce) when combat starts. Walk up and press E to open it.
-  - Each build phase, every player sees their own **3 random offers**: traps or weapons they don't have, from both pools, priced in gold.
-  - One **gold reroll** per build phase, then further rerolls cost Robux.
-  - **Drops** (from the boss) show in their own spot in the shop, apart from the 3 offers. They are free: take one like a purchase, or cash it in for gold. A drop waits there until you do.
-  - A bought trap goes into an empty slot. With all 6 slots full it replaces one you choose. Defenses already placed from the replaced trap stay on the map (they can still be upgraded and sold). A bought weapon replaces your current one.
-- Placing, upgrading and selling defenses work as before; the shop is only where you get items.
-- **Menus:** the loadout menu and the shop look alike: the items to choose from over a "Your loadout" bar (weapon, then slots 1-6 numbered as their keys, starter and shop slots marked). Tap an item and it flies into its slot. A refused action shows a toast with the reason.
+- **Loadout:** 1 weapon form (or **Unarmed**) + up to 6 trap forms ✓. Keys 1-6 place them. The **Barricade** is always available and uses no slot. At most 1 Support form per loadout.
+- **Starter picks** ✓: your weapon and 3 traps from the starter pool, picked at the lobby's loadout stall or in the match before wave 1 (free until then; after that a swap costs coins, build phase only).
+- **Slots 4-6** fill during the run from the shop.
+- **Shop** ✓: a stall on the map; its shutter lifts in the build phase and slams down for combat. Each build phase every player sees 3 random offers (forms they don't have), priced in coins, with one coin reroll. Sometimes an offer is a form the player hasn't unlocked: a one-time preview for this run. A bought trap fills an empty slot or replaces a chosen one (placed defenses stay); a bought weapon replaces the current one.
+- **Menus** ✓: loadout and shop share a "Your loadout" bar; refused actions show a toast with the reason.
 
-## Monetization (placeholders)
-- Robux products live in `Config.PRODUCTS` (ids, prices and names are placeholders until the user sets them up) behind a `Marketplace` wrapper, like `Teleport`. Studio test purchases are free.
-- Robux only buys known things, except the shop reroll.
-- The Robux reroll is a **paid random item** under Roblox rules: the shop shows its odds before purchase, and it is hidden for players whose `PolicyService` info says paid random items are restricted.
-- Current products: the defeat buy-in and the shop reroll. Ideas for later: restoring Core HP during a run, permanent unlocks in the lobby shop.
+## Economy
+- Coins: each player has a wallet, every kill pays all teammates an equal share ✓, raised by the Combo Multiplier, Juggle and Bounty. Spent on placing, upgrades and the shop.
+- No unlimited passive income, no % global income boosts, no endless kill refunds.
+- **Upgrades** ✓: 3 tiers per defense, lasting until it is sold; selling refunds part. Pointing at a defense shows a card; U upgrades, X sells.
+- **Score** (new): kills × Combo Multiplier, shown on the HUD and end screen; feeds leaderboards later.
 
-## Physics is faked
-Nothing important uses replicated Roblox physics.
-- Knockback, launches, tumbling and sliding are computed on the server as arcs and curves, and clients interpolate them smoothly.
-- Debris such as broken armor and confetti is spawned only on each client, with nothing replicated.
+## Monetization
+- Robux buys cosmetics and non-power convenience only: skins for weapons, traps and players, emotes, lobby effects, extra loadout presets. Nothing that affects combat, progression speed or survival. No paid retries, no Robux rerolls, shop items never sold for Robux.
+- Products live in `Config.PRODUCTS` behind the `Marketplace` wrapper ✓. All monetization gets the user's review before publishing.
 
-This keeps multiplayer fast and the server authoritative.
+## Saved progression (DataStore)
+- Every weapon form, trap form and Unarmed earns its own XP (damage and kills) and levels up its stats, up to a cap.
+- Shop-only forms can be unlocked for good (method open).
 
-## Defenses: traps and towers
-- **Trap:** fires when an enemy enters its trigger zone, then waits out a cooldown.
-- **Tower:** has a range, picks a target (first, strongest or closest) and attacks it.
-- **Placement:** defenses snap to a grid on floors, walls and ceilings. Each defense fits one kind of surface.
-- **No path changes:** nothing blocks or reroutes enemies. Physics hits knock enemies off their path, and they walk back onto it afterward.
-- **Lanes:** each enemy walks its own lane, up to one tile (`Config.ENEMY_LANE_OFFSET`) to either side of the path, so crowds spread out. While placing, the cells enemies walk over are tinted, and a defense whose reach misses every lane previews yellow with a warning (still placeable). The map stays roomy; defenses near the path pay off.
-- **Zones:** each defense has an effect zone, shown while placing and when pointing at a placed one. Floor traps cover the ground around them, ceiling traps the floor below, wall traps a column straight out of the wall; a tower's range is a circle around it. A wall trap mounted above the enemies previews yellow too.
-- **Facing:** R turns a defense; its arrow matters for the Spring Pad, which launches along it (aim it at the pit).
-- **No defense HP** (2026-10-31 playtest: players like to leave defenses running): defenses are never destroyed. Large enemies and enemies with the Jamming aura smash defenses within reach, which leaves them **Dazed**: switched off for a few seconds, with a visible effect, then working again.
+## Physics is faked ✓
+Nothing important uses replicated Roblox physics. Knockback, launches, tumbling and sliding are server-computed arcs that clients interpolate; debris and confetti are client-only. This keeps multiplayer fast and the server authoritative.
 
-| Defense | Surface | Kind | Element | Notes |
-|---|---|---|---|---|
-| Spring Pad | floor | trap | Heavy | **Physics:** launches enemies up and along its arrow |
-| Flame Vent | floor | trap | Fire | Fire burst that applies Burning |
-| Sprinkler | floor | tower | Water | Sprays its target and those beside it (Wet) and leaves Puddles |
-| Goo Spitter | floor | tower | Goo | Lobs goo that leaves Goo patches |
-| Wall Puncher | wall | trap | Heavy | **Physics:** a boxing glove that knocks enemies sideways |
-| Dart Wall | wall | trap | Physical | Volley of foam darts for damage |
-| Frost Blower | wall | trap | Ice | Cone of cold that builds Chill |
-| Zapper Coil | wall | tower | Shock | Shocks the strongest enemy, chaining on to nearby Wet ones |
-| Bonker | ceiling | trap | Heavy | **Physics:** a mallet slam that hits an area and knocks enemies down (Dazed: a short stun) |
-| Magma Dropper | ceiling | trap | Fire | Drops lava that leaves Lava spots |
-| Oil Dripper | ceiling | trap | Oil | Leaves Oil Slicks |
-| Petrify Lantern | ceiling | tower | Earth | Beam that builds Petrify |
+## Defenses
+- **Trap:** fires when an enemy enters its trigger zone, then waits out a cooldown ✓. **Tower:** has a range, picks a target and attacks it ✓.
+- **Placement** ✓: snaps to a grid on floors (F), walls (W) and ceilings (C); each form fits listed surfaces. Facing (R) sets force direction (Spring Pad, Wall Puncher, Flame Spout…). Zones and lane tints show while placing.
+- **Pathing:** enemies pathfind over the floor grid from their spawn to the Core. Barricades reroute them; placement never seals every path. Physics hits knock enemies off their route, and they walk back afterward ✓.
+- **No durability:** defenses are never destroyed ✓. Large enemies and Jamming carriers **Daze** them (off for a few seconds, visible effect) ✓. Only things meant to be attacked have HP: the Barricade, the Decoy Dummy, summons and checkpoints.
+- **Identity rule:** each family keeps its identity (Kinetic always moves enemies, Ricochet always bounces, Mechanical always feels like a contraption). Specializations extend it, never erase it.
+- **Juggle** ✓: hits from different defenses while an enemy is still flying or skidding build a Juggle count (+25% damage and a few coins per step, capped at x5); a trap re-arms at half cooldown for a juggled enemy.
 
-**Juggle:** hits from *different* defenses while an enemy is still flying or skidding from a knock build a Juggle count ("Juggle x3!"). Each step adds +25% damage and pays a few shared coins (capped at x5). A trap re-arms at half its cooldown for an enemy another defense is juggling, so enemies can be bounced back and forth between traps.
+| Family | Form | Mount | Kind | Effect |
+|:-|:-|:-|:-|:-|
+| Barricade | Barricade | F | block | Blocks and reroutes enemies; has HP; enemies attack it when blocked |
+| Kinetic | Spring Pad ✓ | F | trap | Launches up and along its arrow; light enemies fly far, heavy ones only lifted |
+| | Wall Puncher ✓ | W | trap | Boxing glove pushes enemies sideways along its facing |
+| | Bonker ✓ | C | trap | Mallet slam: area damage + Staggered |
+| | Grabby Claw | W | trap | Grabs a large enemy: Slowed + Staggered; weak vs small ones |
+| Sentry | Dart Popper | F/W | tower | Rapid volleys of foam darts vs groups; low damage per hit |
+| | Cork Ballista | F/W | tower | Slow, accurate, armor-piercing cork bolts |
+| | Zapper Coil ✓ | F/W | tower | Shocks the strongest enemy, chaining to nearby enemies (more when Wet) |
+| | Sunbeam Lens | F/W | tower | Focused beam vs large single targets |
+| Ricochet | Bowling Cannon | W | tower | Bouncing bowling balls, impact damage |
+| | Sparkle Bouncer | W | tower | Faster magic bolts, more bounces, less damage per hit |
+| Elemental | Flame Spout | W | trap | Fire cone: Burning |
+| | Magma Dropper ✓ | C | trap | Drops lava that leaves Lava spots |
+| | Rust Sprayer | W/C | trap | Rusty mist: Rusted |
+| | Frost Blower | C | trap | Freezing air: Chilled → Frozen |
+| | Sprinkler ✓ | C | trap | Soaks an area: Wet, leaves Puddles (was a floor tower) |
+| Rune | Snap Tiles | F | trap | Pop up on pass: burst damage |
+| | Hot Coals | F | trap | Burning patch (Lava surface) |
+| | Goo Patch | F | trap | Sticky patch: Slowed (Goo surface) |
+| | Icicle Tiles | F | trap | Ice spikes on entry: damage + Chilled |
+| | Mouse Trap | F | trap | Roots 1 enemy; heavy ones only Staggered |
+| | Bramble Bed | F | trap | Spreading brambles: area Rooted |
+| | Jinx Sigil | F/W/C | trap | Jinx effect set by its Inscription (see threads) |
+| | Magnet Plate | F | trap | Pulls enemies to its center; low damage, no slow |
+| Mechanical | Spin Brushes | W | trap | Car-wash brushes: sustained contact damage |
+| | Wrecking Ball | C | trap | Swings across the lane on an interval |
+| | Frisbee Launcher | W | trap | Disc flies through enemies and comes back (can hit twice) |
+| Support | Healing Flower | F | aura | Heals players over time in its radius; no revive; doesn't stack |
+| | Cheer Banner | F | aura | Move speed and/or damage resistance; doesn't stack |
+| | Bounty Board | F | aura | Tags a few enemies per wave with Bounty: bonus coins on kill (elites more), capped per wave |
+| | Wind-Up Key | F | aura | Small cooldown cut for nearby traps; diminishing stacking; not on itself or other Keys |
+| Summoning | Gnome Hut | F | gate | Periodic gnome helpers per **Contract** (picked at placement); long cooldown, team cap, limited HP and lifespan; can't block or hold bosses for good |
+| | Decoy Dummy | F | gate | Draws melee and ranged attention; limited HP, ~no damage; can't taunt bosses for good |
 
-## Elements, statuses, surfaces and combos
-Everything here is a data table in Config, so new entries are easy to add.
+Contracts: **Brawlers** (2 weak melee gnomes, distract and delay), **Slingshot** (1 fixed ranged gnome, reliable damage, fragile), **Jinxer** (1 caster, periodic Exposed or Hushed, little damage).
 
-**Elements:** Physical, Heavy (physics hits), Water, Fire, Ice, Shock, Earth, Goo, Oil.
+Dropped from the old plan: Dart Wall (→ Dart Popper), Flame Vent (→ Flame Spout), Goo Spitter (→ Goo Patch), Oil Dripper, Petrify Lantern.
 
-**Statuses:**
+## Elements, statuses, surfaces and reactions
+Everything here is a data table in Config ✓.
 
-| Status | Effect |
-|---|---|
-| Wet | Harmless alone, but sets up combos and puts out Burning (Fire hits dry it off instead of burning) |
-| Burning | Damage over time |
-| Chilled | Slowed; enough stacks turn it into Frozen (can't move or attack) |
-| Shocked | Short stun plus a little damage |
-| Stiff | Slowed; enough stacks turn it into Petrified |
-| Petrified | Can't move; takes reduced damage, except from Heavy hits |
-| Slimed | Slowed |
-| Oiled | Knocked back further, and catches fire easily |
+**Elements:** Physical, Heavy (physics hits), Water, Fire, Ice, Shock, Goo, Rust, Magic (more as forms need them).
 
-When an enemy's last stun ends it is **Steady** for 2s: new stuns (Frozen, Petrified, Electrocuted, Shocked, Dazed) do nothing, so stuns can't chain forever. A stun it already has doesn't restart, and overlapping stuns end 4s after the first began. Combo damage still lands.
+| Status | Effect | Sources |
+|:-|:-|:-|
+| Wet ✓ | Harmless alone; sets up reactions, puts out Burning, Zapper chains +1 | Sprinkler, Puddle |
+| Burning ✓ | Fire damage over time | Flame Spout, Magma Dropper, Hot Coals, Cinder thread |
+| Chilled ✓ | Slower moving and attacking; stacks into Frozen | Frost Blower, Icicle Tiles, Frost thread |
+| Frozen ✓ | Full stop at max Chill | Chill build-up, Flash Freeze |
+| Shocked ✓ | Short stun plus a little damage | Zapper Coil, Charged Puddle |
+| Slowed | Slower moving | Goo Patch, Grabby Claw, Grapple Gun (replaces Slimed) |
+| Rooted | Can't move, can still act | Bramble Bed, Mouse Trap |
+| Staggered | Interrupts its current action (not a stun) | Bonker, Grabby Claw, Mouse Trap (heavy), blunt weapons, Concussive thread (replaces enemy Dazed) |
+| Rusted | Armor pieces take more damage, physical resistance down (capped) | Rust Sprayer, Rust thread, Foam Blaster |
+| Exposed | Takes more damage from everything (capped) | Jinx Sigil, Jinxer, Jinx thread, Twin Pokers, Jinx Book |
+| Weakened | Deals less damage | Jinx Sigil, Jinx thread |
+| Hushed | No auras or special abilities; interrupts casts | Jinx Sigil, Jinxer |
+| Bruised | Physical damage over time | Foam Sword, Bruiser thread |
 
-**Surfaces** sit on floor grid cells. Any enemy standing on one gets that status every tick, and each surface fades over time.
+Dropped: Stiff, Petrified, Oiled, Slimed (no sources left).
+
+**Tags** (not statuses, not counted by the Combo Multiplier): **Marked** (sentries prefer it; Suction Longbow, Killbox Mark), **Bounty** (Bounty Board), **Jinxed** (has Exposed or Weakened from a Jinx source).
+
+**Displacement** (not statuses, but crowd control): knockback, launch, pull.
+
+**Crowd-control diminishing returns** (replaces Steady): Frozen, Shocked, Rooted, Staggered, knockback, launch and pull from any source build short-term resistance to that effect. Heavy enemies resist displacement; bosses heavily resist all of it.
+
+**Surfaces** ✓ sit on floor cells; an enemy standing on one gets its status every tick, and it fades over time. A new surface replaces the old one unless they combo; every element hit on an enemy also hits its cell.
 
 | Surface | Applies |
-|---|---|
-| Puddle | Wet |
-| Lava | Burning |
-| Ice Patch | Chilled, and Slippery (knocks send it further) |
-| Goo | Slimed |
-| Oil Slick | Oiled |
-| Charged Puddle | Shocked |
-| Steam | A light burn (Scalded, which Wet doesn't put out) plus Wet |
-| Blaze | Blazing (burning oil, from the Blaze combo) |
+|:-|:-|
+| Puddle ✓ | Wet |
+| Lava ✓ | Burning |
+| Ice Patch ✓ | Chilled, and slippery (knocks send it further) |
+| Goo ✓ | Slowed |
+| Charged Puddle ✓ | Shocked |
+| Steam ✓ | A light burn (Scalded, which Wet doesn't put out) plus Wet |
 
-A new surface replaces the old one on a cell unless they combo. Every element hit on an enemy also hits the cell under it.
+**Reactions** (status + element that hits it) ✓, their own bonus on top of the Combo Multiplier:
 
-**Status combos** (the enemy's status + the element that hits it):
-
-| Combo | Result |
-|---|---|
+| Reaction | Result |
+|:-|:-|
 | Wet + Shock | **Electrocuted**: long stun that chains to nearby Wet enemies |
 | Wet + Ice | **Flash Freeze**: Frozen instantly |
-| Oiled + Fire | **Blazing**: heavy burn that spreads to neighbors |
-| Frozen + Heavy | **Shatter**: big burst of damage and knocks off one armor piece |
-| Frozen + Fire | **Thaw Burst**: burst of damage, and the enemy becomes Wet |
-| Petrified + Heavy | **Crumble**: big burst of damage |
+| Frozen + Heavy | **Shatter**: big burst of damage, knocks off one armor piece |
+| Frozen + Fire | **Thaw Burst**: burst of damage, the enemy becomes Wet |
 
-**Surface combos** (the surface + the element that hits it):
+**Surface combos** ✓: Puddle + Ice → Ice Patch, Puddle + Shock → Charged Puddle, Puddle + Lava → Steam, Ice Patch + Fire (or Lava) → Puddle.
 
-| Combo | Result |
-|---|---|
-| Puddle + Ice | Ice Patch |
-| Puddle + Shock | Charged Puddle |
-| Puddle + Lava | Steam |
-| Ice Patch + Fire (or Lava) | Puddle |
-| Oil Slick + Fire | **Blaze**: spreads along connected Oil cells, so a chain reaction |
+Dropped: Oil Slick, Blaze and Crumble.
 
-## Enemies
-**Sizes:**
-
-| Size | Enemy | HP | Speed | Knockback | Core damage | Other |
-|---|---|---|---|---|---|---|
-| Small | Goblin | low | fast | flies far | 1 | |
-| Medium | Orc | medium | normal | normal | 2 | |
-| Large | Ogre | high | slow | barely moves | 5 | Needs more stacks to Freeze or Petrify; Dazes defenses within reach |
-
-**Armored** (a modifier any size can have):
-- The enemy has pieces (a helmet, a shield, a chestplate), each with its own HP. Damage goes to the armor first.
-- Heavy hits do double damage to armor.
-- Pieces that break off tumble away (client-side effect). Armored kills pay a bit more per piece (`Config.ARMOR_REWARD`).
-- While armored, the enemy only takes status effects from Shock (it conducts through the metal) and Ice (it frosts over the metal), so Frozen + Heavy (Shatter) can knock off a piece.
-
-**Enchanted** (a modifier any size can have): the enemy glows and has one aura. Auras are defined in Config, and this is the main way to add difficulty later.
-- An aura reaches a radius around the enemy (itself included), marked by a ring on the ground. Overlapping auras don't stack; the strongest wins.
-- Show auras off mostly with particles in the aura's color: each aura has its own signature particles (Swift: wind wisps; Jamming: crackling static) on top of shared twinkles, edge motes and a pulsing glow.
-- Enemies that attack defenses (Ogres, Jamming carriers) hit them while walking past, like they hit players, and the defense is Dazed.
-
-| Aura | Effect |
-|---|---|
-| Swift | Nearby enemies move faster |
-| Mending | Heals nearby enemies |
-| Warding | Nearby enemies resist status effects |
-| Jamming | Nearby defenses' cooldowns get longer; these enemies also Daze defenses |
-| Gloom | Nearby players move slower and deal less damage |
-
-**Boss:** one boss, designed with the user in M2. When it falls, every player gets a drop: a shop-only trap or weapon. A notification tells them, and the drop waits in their shop (see Loadout and shop); nothing to pick up in the world or deal with mid-combat.
-
-**Map hazard:** a Tumble Pit defeats any enemy that falls in.
+Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 
 ## Weapons
-- You equip one weapon, as part of your loadout (see Loadout and shop).
-- Each weapon has a basic attack and one special on a cooldown, and its element sets your role in combos.
-- Balance note (M1 playtest): melee carries more risk than ranged, which fights from a safe distance. Melee should earn that back (e.g. damage taken reduced while holding a melee weapon, or more reward per hit). Revisit with defenses and upgrades.
-- To consider (M1 playtest): ranged shots should fly straight forward from the character, not angle toward the cursor.
-- To consider (M1 playtest): camera recoil and shake may feel bad on mobile. Maybe drop camera movement, or make it a setting, and keep feedback on the weapon and the screen instead. Decide in the M5 mobile controls pass at the latest.
+- One weapon form per loadout. **No specials and no charge attacks**: depth comes from threads. Wind-up and recovery are fine for weight.
+- Input: tap = 1 attack; hold = repeat at the attack interval; release = no new attacks, the current one finishes; aim sets direction. Combo weapons cycle their chain while held; a burst is one cycle; the Boomerang throws again when it returns; Confetti Bombs never reload; the Sunbeam Staff pulses while held.
+- Built on 7 shared **frameworks**; each form is a data config (model and animations, attack sequence, speed, damage and element, reach or projectile, area, status build-up, knockback/stagger, compatible threads).
+- Third-person camera with an over-the-shoulder aim mode ✓. To consider: ranged shots fly straight from the character; camera shake as a setting on mobile.
 
-| Weapon | Type | Element | Basic attack | Special |
-|---|---|---|---|---|
-| Bonk Hammer | melee | Heavy | Slow swings with big knockback | Ground Pound: launches every enemy around you |
-| Zap Gloves | melee | Shock | Fast combos that chain between Wet enemies | Thunderclap: a Shock cone in front of you |
-| Frost Spear | melee | Ice | Long reach that hits enemies in a line; builds Chill | Glacier Thrust: dash forward, leaving Chill along the way |
-| Foam Blaster | ranged | Physical | Steady automatic fire, good single-target damage | Foam Burst: a grenade that hits an area with knockback |
-| Splash Launcher | ranged | Water | Lobbed water balloons that make Puddles | Big Splash: one huge balloon that leaves a wide Puddle |
-| Ember Bow | ranged | Fire | Hold to charge for long range; a full charge goes through enemies and applies Burning | Ember Rain: arrows rain over an area and apply Burning |
+| Framework | Shared systems |
+|:-|:-|
+| Blade | Melee hitboxes, attack chains, cleave |
+| Polearm | Directional thrusts, sweeps, reach |
+| Blunt | Impact, stagger, knockback |
+| Bow | Projectiles, speed, accuracy |
+| Crossbow | Bursts, penetration, reload timing |
+| Wand | Magic projectiles, homing, beams, status build-up |
+| Thrown | Throw arcs, returning projectiles, explosions |
+
+| Framework | Form | Behavior | Niche |
+|:-|:-|:-|:-|
+| Blade | Foam Sword | 3-hit chain, balanced | Light Bruised (pairs with Rooted) |
+| | Giant Foam Sword | Slow wide cleaves | Knocks enemies into hazards |
+| | Twin Pokers | Very fast, short range, low damage per hit | Stacks Exposed |
+| Polearm | Poke Spear | Fast thrusts, long reach, pierces a line | Pushes light enemies back |
+| | Mop Halberd | Slow wide sweeps, cut + impact | Sweeps groups into hazards |
+| Blunt | Bonk Hammer ✓ | Medium swings, reliable Stagger, knockback | Strong vs Rusted |
+| | Mega Mallet | Slow overhead, high single-target and armor damage | Elite killer |
+| | Sock Flail | Delayed-impact sweeps, wider than the hammer | Knocks groups into hazards |
+| Bow | Suction Longbow | Accurate, moderate rate, long range | Applies Marked |
+| | Quick Bow | Fast light arrows, low damage | Fast status application |
+| | Spread Bow | Fan of arrows, strong close/mid, poor long | Vs groups pulled by Magnet Plate |
+| Crossbow | Foam Blaster ✓ | Short burst per cycle | Light Rusted |
+| | Cork Popper | 1 high-penetration bolt, slow reload | Vs Rusted targets |
+| | Grapple Gun | Tether: Slowed and pulls light enemies; heavy ones resist | Pulls into floor traps |
+| Wand | Sparkle Wand | Rapid small bolts, very responsive | Easy status setup |
+| | Sunbeam Staff | Pulse stream while held, long range | Bonus vs debuffed enemies (capped) |
+| | Jinx Book | Slow semi-homing runes, low damage | Applies Exposed |
+| Thrown | Boomerang | Out and back, can hit twice | Narrow corridors, groups |
+| | Confetti Bombs | Auto-lobbed short-fuse bombs, area | Knockback into hazards |
+| — | Unarmed | Weak punches, knockback, loud satisfying sounds | For fun; levels like any form |
+
+Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (their elements come from Infusion threads).
+
+## Threads and perk cards
+- **Perk cards:** after each won round, each player picks 1 of 3 from a pool of trap threads, weapon threads, run boons and **Dares**. A Dare makes the run harder for a reward (bonus coins or score), e.g. **Ironclad** (more Armored enemies) or **Glowing** (more Enchanted enemies). Everything lasts until the run ends.
+- Data-driven: a new thread is a Config entry, not a new system. Each thread lists compatible families or forms; incompatible ones never appear for that player's loadout. No duplicate thread on one item.
+- Slots: a trap form takes up to 2 **Specializations**; a weapon takes 1 **Technique** + 1 **Infusion or Synergy**.
+
+**Trap Specializations** (more per family as data):
+- Barricade: **Fortified** (+HP and resistance, +cost), **Thorny** (attackers take damage, −HP), **Funnel** (enemies strongly path around it; no defense).
+- Sentry: **Skyhunter** (prefers flying, better vertical aim, weaker vs ground), **Boss Hunter** (prefers elites), **Mage Hunter** (prefers casters and ranged), **Piercing** (+1 pierce, less damage).
+- Ricochet: **Magnet Core** (impacts pull enemies together; less damage, fewer bounces), **Split Shot** (splits into fragments after its last bounce; less main damage).
+- Jinx Sigil Inscriptions (Jinx Sigil only): **Wobble** (Weakened), **Expose** (Exposed), **Hush** (Hushed).
+
+**Weapon Techniques:**
+
+| Thread | Effect | Tradeoff |
+|:-|:-|:-|
+| Cleave | Wider arc or spread | Less single-target damage |
+| Penetration | Hits pass through more enemies | Falloff per hit |
+| Concussive | More knockback and Staggered | Less damage |
+| Finisher | Bonus damage below an HP threshold | None vs healthy enemies |
+| Spellbreaker | Hits interrupt casts | Shared internal cooldown |
+| Rapid Tempo | Faster attacks | Less damage per attack |
+| Weak Point | Bonus on weak points | Less damage elsewhere |
+| Heavy Impact | Bonus vs large enemies | Less vs small |
+| Bruiser | Applies Bruised | Less immediate damage |
+| Ricochet | Projectiles bounce to a nearby enemy | Falloff per bounce |
+
+**Weapon Infusions** (milder than traps: weapons build statuses up, traps apply them strongly over areas): **Cinder** (Burning), **Frost** (Chilled → Frozen), **Storm** (Shock; reacts with Wet), **Rust** (stacking Rusted, capped), **Jinx** (Exposed or Weakened).
+
+**Weapon Synergies** (each works without its matching trap if the condition is met another way):
+
+| Thread | Effect | Pairs with |
+|:-|:-|:-|
+| Shatterpoint | Bonus vs Chilled/Frozen | Frost Blower, Frost |
+| Livewire | Hitting a Wet enemy arcs to 1 nearby (internal cooldown) | Sprinkler, Storm |
+| Rust Buster | Bonus vs Rusted | Rust Sprayer + Cork Popper / Mega Mallet |
+| Snare Hunter | Bonus vs Rooted | Bramble Bed, Mouse Trap + melee |
+| Jinx Collector | Killing a Jinxed enemy passes a weaker jinx to 1 nearby | Jinx Sigil + Jinx Book |
+| Pinball | Bonus impact damage on launched or knocked enemies | Kinetic + blunt |
+| Killbox Mark | Hits apply Marked; the next trap hit on it consumes it for a small bonus | Any damage trap |
+| Finisher's Momentum | A kill near an active trap gives brief attack speed | Any trap build |
+
+## Enemies
+| Size | Enemy | HP | Speed | Knockback | Core damage | Other |
+|:-|:-|:-|:-|:-|:-|:-|
+| Light | Goblin ✓ | low | fast | flies far | 1 | |
+| Medium | Orc ✓ | medium | normal | normal | 2 | |
+| Heavy | Ogre ✓ | high | slow | barely moves | 5 | Needs more stacks to Freeze; Dazes defenses within reach |
+
+**Armored** ✓ (modifier, any size): armor pieces with their own HP take damage first; Heavy hits and Rusted double their damage; broken pieces tumble away and pay a bit more. While armored, only Shock and Ice statuses get through.
+
+**Enchanted** ✓ (modifier, any size): glows and carries one aura in a radius (overlapping auras don't stack; strongest wins), each with signature particles. Hushed switches the aura off.
+
+| Aura | Effect |
+|:-|:-|
+| Swift ✓ | Nearby enemies move faster |
+| Jamming ✓ | Nearby defenses' cooldowns get longer; carriers Daze defenses |
+| Mending | Heals nearby enemies |
+| Warding | Nearby enemies resist statuses |
+| Gloom | Nearby players move slower and deal less damage |
+
+Dares raise how often Armored and Enchanted enemies appear. Planned tags: **Flying**, **Elite**, **Caster**, **Ranged**, **Boss** (a boss designed with the user).
+
+**Map hazard:** a Tumble Pit defeats any enemy that falls in ✓.
+
+## Maps
+Original layouts and assets. Every map: pits, walls, ceilings, floors, corridors, stairs or ramps, high ledges, player-only paths, ≥2 enemy paths, and **checkpoints** (attackable sub-objectives enemies must destroy before moving on toward the Core). Each map has a Survival layout and a mirrored Versus layout.
+1. **Tinker's Keep** ✓ (current): forked corridor, archway shortcuts, one Core.
+2. **Castle Keep**: castle interior, 2 lanes, 2 spawns, 1 Core, checkpoints per lane, jump-puzzle shortcuts for players.
+3. **Cathedral Gardens**: 4 spawns (2 indoor, 2 outdoor); the indoor sub-paths merge into an indoor main path and the outdoor ones into an outdoor main path on the way up to the 2nd floor; the two never merge. Big open areas, a balcony, the Core on the 2nd floor.
+4. **Night Market**: a lantern-lit town with dense overhead decorations (good for ceiling traps), 3 spawns, 3 paths, 1 Core, alleys as player shortcuts.
+
+## Lobby
+A decorated social hub: queue pads (Survival ✓, Versus), group forming, loadout stall ✓, unlock viewer, cosmetics shop, optional minigames.
 
 ## Look and feel
 - Bright, chunky, cartoony low-poly in a standard Roblox style, kid-friendly classic fantasy. Saturated colors, bouncy animations, confetti hits.
-- Third-person camera with an over-the-shoulder aim mode for ranged weapons.
+- Theme: fantasy keeps run by gnome-style tinkerers (which is why the defenses are gadgets), defended against goblins, orcs and ogres.
 - Playful mood: wobbly enemies, springy traps, cheerful music.
-- Theme: a cartoony fantasy keep run by gnome-style tinkerers (which is why the defenses are gadgets), defended against goblins, orcs and ogres. Each size has its own silhouette. One map to start: Tinker's Keep.
 
-## Vertical slice (M1)
-Survival on one map, solo or co-op. It has every system but only part of the content:
-- **Systems:** the lobby, build and combat phases, waves, the Core, statuses, surfaces and combos, traps and towers, Armored and Enchanted enemies, currency, upgrades, selling, surrender, and the HUD.
-- **Defenses:** Spring Pad, Sprinkler, Wall Puncher, Zapper Coil, Bonker, Magma Dropper.
-- **Weapons:** Bonk Hammer and Foam Blaster.
-- **Enemies:** all 3 sizes.
-- **Auras:** Swift and Jamming.
+## Design rules
+1. Damage ≠ utility: slow or heavy weapons don't automatically do the most damage; stagger, armor damage and debuffs are their value.
+2. Ranged pays for range: melee gets better damage efficiency or stronger crowd control.
+3. No mandatory combos: traps enhance weapons, never complete them. Any weapon with unrelated traps must be viable.
+4. Weapon threads change what the weapon does to enemies, not trap power (Killbox Mark is the small, consumed exception).
+5. Healing, income, player-wide buffs and summons live in Support and Summoning forms, not weapons.
+6. Buffs of the same kind don't stack their strongest effects.
+7. Crowd-control diminishing returns apply to every source.
 
-It has no saved data and no Challenge mode.
-
-## Out of scope (for now)
-More maps. Defenses that block or redirect enemies. Cosmetics. Real Robux pricing (placeholders until the user sets it up). Leaderboards. Flying enemies. More than one boss.
+## Open
+- Enemy roster for Flying, Elite, Caster, Ranged and the boss; how Flying enemies treat Barricades and floor traps.
+- Rounds per map, maps per run, how forms get unlocked.
+- Versus: a run with perks, or a single match.
+- All numbers (costs, cooldowns, caps, diminishing-returns timings).
