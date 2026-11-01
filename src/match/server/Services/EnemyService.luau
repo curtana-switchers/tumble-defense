@@ -1,5 +1,5 @@
 --!strict
--- Owns every enemy: spawns them, moves each along its route (forks taken in turn), knocks them around and reports the ones
+-- Owns every enemy: spawns them, moves each along its route (spawns and their routes taken in turn, `setRoutes`), knocks them around and reports the ones
 -- that reach the Core. Walking enemies also hit nearby players (PlayerService). Movement is kinematic. Each enemy's motion is set once as attributes (EnemyRules.ATTR)
 -- and clients interpolate it; the server only rewrites them when the motion changes (spawn, knock, rejoin).
 -- Hits go through `hit`, which runs the status engine (StatusRules): statuses change speed, attacks, damage
@@ -25,6 +25,7 @@ local AuraRules = require(ReplicatedStorage.Shared.AuraRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
+local FlowField = require(ReplicatedStorage.Shared.FlowField)
 local PlayerService = require(script.Parent.PlayerService)
 local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -79,8 +80,12 @@ local folder = Instance.new("Folder")
 folder.Name = EnemyRules.FOLDER
 
 local enemies: { [Folder]: Enemy } = {}
-local field: Types.EnemyField
-local nextRoute: () -> number
+local field: Types.EnemyField = { routes = {}, pits = {}, min = Vector3.zero, max = Vector3.zero }
+-- The current routes' indices in field.routes, by spawn, and the next turn of each.
+local current: { { number } } = {}
+local spawnTurn = 0
+local routeTurns: { number } = {}
+local routesVersion = 0
 local nextId = 0
 local nextStatusTick = 0
 local nextAuraTick = 0
@@ -144,7 +149,10 @@ function EnemyService.spawn(kind: Types.EnemyKind, armor: { Types.ArmorId }?, au
 		aura = nil
 	end
 	local armorState = ArmorRules.new(armor, stats.maxHp)
-	local route = nextRoute()
+	spawnTurn = spawnTurn % #current + 1
+	local choices = current[spawnTurn]
+	routeTurns[spawnTurn] = (routeTurns[spawnTurn] or 0) % #choices + 1
+	local route = choices[routeTurns[spawnTurn]]
 	local lane = math.floor((math.random() * 2 - 1) * EnemyRules.maxLane(stats.size) * 100 + 0.5) / 100
 	nextId += 1
 	local enemy: Enemy = {
@@ -580,26 +588,40 @@ function EnemyService.clear()
 	frameBodies = nil
 end
 
--- Uses `routes` (each as ground positions, spawn first, Core last) for enemies to walk, `pickRoute` to pick
--- each new enemy's route index, `pits` as Tumble Pits and `min`/`max` as the floor bounds. `onReachedCore`
--- gets the Core damage of each enemy that walks to the end; that enemy is removed. Call once.
-function EnemyService.start(
-	routes: { { Vector3 } },
-	pickRoute: () -> number,
-	pits: { Types.Pit },
-	min: Vector3,
-	max: Vector3,
-	onReachedCore: (damage: number) -> ()
-)
-	local paths = {}
-	for r, points in routes do
-		table.insert(paths, EnemyRules.newPath(points))
-		for i, point in points do
-			folder:SetAttribute(EnemyRules.waypointAttr(r, i), point)
+-- Sets the routes new enemies walk (FlowField.routes: spawn first, Core last). Walking enemies keep theirs:
+-- while any are out, the new routes go after the old ones in field.routes so their indices still hold; with
+-- none out, they replace them.
+function EnemyService.setRoutes(routes: { FlowField.Route })
+	if next(enemies) == nil then
+		for name in folder:GetAttributes() do
+			if string.match(name, "^Route%d") then
+				folder:SetAttribute(name, nil)
+			end
 		end
+		field.routes = {}
 	end
-	field = { routes = paths, pits = pits, min = min, max = max }
-	nextRoute = pickRoute
+	table.clear(current)
+	for _, route in routes do
+		local r = #field.routes + 1
+		field.routes[r] = EnemyRules.newPath(route.points, route.widths)
+		for i, point in route.points do
+			folder:SetAttribute(EnemyRules.waypointAttr(r, i), point)
+			folder:SetAttribute(EnemyRules.widthAttr(r, i), route.widths[i])
+		end
+		current[route.spawn] = current[route.spawn] or {}
+		table.insert(current[route.spawn], r)
+	end
+	spawnTurn = 0
+	table.clear(routeTurns)
+	routesVersion += 1
+	folder:SetAttribute(ATTR.RoutesVersion, routesVersion)
+end
+
+-- Uses `pits` as Tumble Pits and `min`/`max` as the floor bounds; routes come from `setRoutes`, before the
+-- first spawn. `onReachedCore` gets the Core damage of each enemy that walks to the end; that enemy is
+-- removed. Call once.
+function EnemyService.start(pits: { Types.Pit }, min: Vector3, max: Vector3, onReachedCore: (damage: number) -> ())
+	field.pits, field.min, field.max = pits, min, max
 	for i, pit in pits do
 		folder:SetAttribute(EnemyRules.pitAttr(i), pit.cframe)
 		folder:SetAttribute(EnemyRules.pitSizeAttr(i), pit.size)

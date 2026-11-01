@@ -348,6 +348,14 @@ Config.ENEMY_FAR_ANIM_INTERVAL = 0.1
 Config.ENEMY_LANE_OFFSET = 4
 Config.ENEMY_LANE_HALF_WIDTH = 6
 
+-- Enemy pathfinding (FlowField). A walk-grid cell closer than ROUTE_CLEARANCE cells to anything solid costs
+-- ROUTE_WALL_COST more per missing cell, so routes keep to the middle of corridors. Each spawn gets
+-- ROUTES_PER_SPAWN routes, taken in turn; each next one pays ROUTE_ALT_COST more on the cells of those before it.
+Config.ROUTE_CLEARANCE = 3
+Config.ROUTE_WALL_COST = 2
+Config.ROUTE_ALT_COST = 1.5
+Config.ROUTES_PER_SPAWN = 2
+
 -- Players.
 Config.PLAYER_MAX_HP = 100
 -- Above the fastest enemy's speed, so melee players can catch Goblins.

@@ -55,11 +55,11 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 - Each map is a model file in `maps/` (`.rbxmx`). Arenas sync to the match place's `ServerStorage.Maps` and `MapService` clones them into `Workspace.Arenas`. The lobby syncs straight to the lobby place's `Workspace.Lobby`.
 - Edit maps in Studio, save the place, then `rojo syncback <place>.project.json --input <Place>.rbxl` writes them back to `maps/`. Review the diff before committing.
 - Code finds map spots by tag, never by name. Markers are invisible, non-colliding parts.
+- Enemies pathfind over the floor GridSurfaces (FlowField, 4-stud cells, cell-aligned floors): every colliding part that isn't a floor or a marker and rises more than 1 stud into the 6 studs above the floor closes the cells it overlaps, and so does a `ShopStall`. Player-only gaps (archways) must be closed that way too, e.g. by their jambs. Routes end at the open cells nearest the `Core`.
 
 | Tag | On | Meaning |
 |---|---|---|
-| `PathWaypoint` | marker | Enemy path node: `Id` (string) and `Next` (comma-separated Ids it leads to; several = a fork, none = the end at the Core). One start, one end, no loops; enemies take each fork's branches in turn (PathGraph). Keep `Config.ENEMY_LANE_HALF_WIDTH` studs clear of walls on both sides: enemies walk lanes beside the path |
-| `EnemySpawn` | marker | Where enemies appear |
+| `EnemySpawn` | marker | Where enemies appear (one or more; taken in turn by name) |
 | `Core` | part | The Core (exactly one per arena) |
 | `TumblePit` | marker volume | Enemies inside it are defeated |
 | `PlayerSpawn` | marker | Where players appear in the arena |

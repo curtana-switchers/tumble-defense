@@ -6,12 +6,14 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
-local PathGraph = require(ReplicatedStorage.Shared.PathGraph)
+local FlowField = require(ReplicatedStorage.Shared.FlowField)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local maps = ServerStorage:WaitForChild("Maps")
 
-local REQUIRED_TAGS = { "EnemySpawn", "PathWaypoint", "Core", "TumblePit", "PlayerSpawn", "GridSurface" }
+local REQUIRED_TAGS = { "EnemySpawn", "Core", "TumblePit", "PlayerSpawn", "GridSurface" }
+-- Marker tags whose parts enemies walk through (they mark places, they aren't solid).
+local MARKER_TAGS = { "EnemySpawn", "PlayerSpawn", "TumblePit", "NoBuild" }
 
 local MapService = {}
 
@@ -34,37 +36,52 @@ local function ground(marker: BasePart): Vector3
 	return marker.Position - Vector3.new(0, marker.Size.Y / 2, 0)
 end
 
--- The PathWaypoint markers as a PathGraph (Id and Next attributes, ground positions), and its problems.
-local function readGraph(map: Instance): (PathGraph.Graph, { string })
-	local nodes = {}
-	for _, waypoint in MapService.getTagged(map, "PathWaypoint") do
-		local id = waypoint:GetAttribute("Id")
-		if typeof(id) == "string" and id ~= "" then
-			table.insert(
-				nodes,
-				{ id = id, position = ground(waypoint), next = PathGraph.parseNext(waypoint:GetAttribute("Next")) }
-			)
-		end
+-- The ground point of every EnemySpawn, by name so their order holds.
+function MapService.getSpawns(map: Instance): { Vector3 }
+	local markers = MapService.getTagged(map, "EnemySpawn")
+	table.sort(markers, function(a, b)
+		return a.Name < b.Name
+	end)
+	local spawns = {}
+	for _, marker in markers do
+		table.insert(spawns, ground(marker))
 	end
-	return PathGraph.build(nodes)
+	return spawns
 end
 
--- Every enemy route as ground positions (the EnemySpawn, then the route's waypoints), and a function that
--- picks the next enemy's route index (PathGraph.chooser). Only for a valid map.
-function MapService.getRoutes(map: Instance): ({ { Vector3 } }, () -> number)
-	local graph = readGraph(map)
-	local spawn = ground(MapService.getTagged(map, "EnemySpawn")[1])
-	local routes = {}
-	for _, route in PathGraph.routes(graph) do
-		local points = { spawn }
-		for _, point in PathGraph.points(graph, route) do
-			if (point - points[#points]).Magnitude > 0.01 then
-				table.insert(points, point)
+-- The Core marker's position.
+function MapService.getCore(map: Instance): Vector3
+	return MapService.getTagged(map, "Core")[1].Position
+end
+
+-- Every solid part's box that enemies must walk around: collidable parts that aren't floors or markers, and
+-- every ShopStall (built by clients).
+function MapService.getSolids(map: Instance): { Types.Box }
+	local boxes = {}
+	for _, part in map:GetDescendants() do
+		if not part:IsA("BasePart") then
+			continue
+		end
+		local solid = part.CanCollide
+		if part:HasTag("GridSurface") and part.CFrame.UpVector.Y > 0.9 then
+			solid = false
+		end
+		for _, tag in MARKER_TAGS do
+			if part:HasTag(tag) then
+				solid = false
 			end
 		end
-		table.insert(routes, points)
+		if solid or part:HasTag("ShopStall") then
+			table.insert(boxes, { cframe = part.CFrame, size = part.Size })
+		end
 	end
-	return routes, PathGraph.chooser(graph)
+	return boxes
+end
+
+-- The arena's walk grid, spawns and goal cells (FlowField).
+function MapService.getWalk(map: Instance): (FlowField.Grid, { Vector3 }, { number })
+	local grid = FlowField.newGrid(MapService.getFloors(map), MapService.getSolids(map))
+	return grid, MapService.getSpawns(map), FlowField.goals(grid, MapService.getCore(map))
 end
 
 -- The floor's X/Z extent: the box around every upward-facing GridSurface.
@@ -141,15 +158,11 @@ function MapService.validate(map: Instance): { string }
 		table.insert(problems, "more than one Core")
 	end
 
-	for _, waypoint in MapService.getTagged(map, "PathWaypoint") do
-		local id = waypoint:GetAttribute("Id")
-		if typeof(id) ~= "string" or id == "" then
-			table.insert(problems, `{waypoint.Name} has no Id`)
+	if #problems == 0 then
+		local grid, spawns, goals = MapService.getWalk(map)
+		if not FlowField.routes(grid, spawns, goals, nil) then
+			table.insert(problems, "an EnemySpawn has no way to the Core")
 		end
-	end
-	local _, graphProblems = readGraph(map)
-	for _, problem in graphProblems do
-		table.insert(problems, problem)
 	end
 
 	local cell = Config.GRID_CELL_SIZE

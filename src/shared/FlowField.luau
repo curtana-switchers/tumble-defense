@@ -1,0 +1,482 @@
+--!strict
+-- Pure enemy pathfinding over the floor (DESIGN: Defenses, Pathing). The floor is a walk grid of
+-- Config.GRID_CELL_SIZE cells: a cell is open when it lies on a floor and nothing solid stands in it (walls,
+-- trim, the Core, a blocking defense). `distances` is a flow field: each open cell's cost to the nearest goal
+-- cell (beside the Core), walking 8 ways without cutting corners. Cells near anything solid cost more
+-- (Config.ROUTE_WALL_COST up to Config.ROUTE_CLEARANCE cells away), so routes keep to the middle of corridors.
+-- `routes` reads each spawn's routes off the field: the first is the cheapest, each next one avoids the cells
+-- of those before it where it can (Config.ROUTE_ALT_COST), so a map's lanes stay in use. Each route is
+-- smoothed into a few straight lines and carries its free half-width at every point (EnemyRules.lanePath
+-- narrows lanes there). A route that can't reach a goal means the placement sealed it (`seals`).
+-- Testable through MCP.
+local Config = require(script.Parent.Config)
+local Types = require(script.Parent.Types)
+
+local FlowField = {}
+
+-- Cells are numbered column + (row - 1) * columns; column 1 / row 1 is the cell at `min` (lowest X / Z).
+export type Grid = {
+	min: Vector3,
+	cell: number,
+	columns: number,
+	rows: number,
+	open: { [number]: true },
+	-- Cells to the nearest closed cell (Chebyshev): 1 = beside a wall. Open cells only.
+	clearance: { [number]: number },
+}
+
+-- The extra cells a goal ring reaches past the cell nearest the Core.
+local GOAL_SLACK = 0.75
+-- The band above the floor that must be clear for enemies to walk a cell: anything lower is stepped over.
+local STEP_HEIGHT = 1
+local WALK_HEIGHT = 6
+-- Overlap (studs) below which a solid only touches a cell's edge.
+local TOUCH = 0.05
+local SQRT2 = math.sqrt(2)
+local NEIGHBORS = {
+	{ 1, 0 },
+	{ -1, 0 },
+	{ 0, 1 },
+	{ 0, -1 },
+	{ 1, 1 },
+	{ 1, -1 },
+	{ -1, 1 },
+	{ -1, -1 },
+}
+
+local function index(grid: Grid, column: number, row: number): number?
+	if column < 1 or row < 1 or column > grid.columns or row > grid.rows then
+		return nil
+	end
+	return column + (row - 1) * grid.columns
+end
+
+local function coords(grid: Grid, i: number): (number, number)
+	return (i - 1) % grid.columns + 1, (i - 1) // grid.columns + 1
+end
+
+-- The ground point in the middle of cell `i`.
+function FlowField.center(grid: Grid, i: number): Vector3
+	local column, row = coords(grid, i)
+	return grid.min + Vector3.new((column - 0.5) * grid.cell, 0, (row - 0.5) * grid.cell)
+end
+
+-- The cell under `point` (any height), or nil off the grid.
+function FlowField.cellAt(grid: Grid, point: Vector3): number?
+	local offset = point - grid.min
+	return index(grid, math.floor(offset.X / grid.cell) + 1, math.floor(offset.Z / grid.cell) + 1)
+end
+
+-- A box's world-space bounds.
+local function bounds(box: Types.Box): (Vector3, Vector3)
+	local half = box.size / 2
+	local min, max = Vector3.one * math.huge, Vector3.one * -math.huge
+	for _, x in { -1, 1 } do
+		for _, y in { -1, 1 } do
+			for _, z in { -1, 1 } do
+				local corner = box.cframe:PointToWorldSpace(half * Vector3.new(x, y, z))
+				min, max = min:Min(corner), max:Max(corner)
+			end
+		end
+	end
+	return min, max
+end
+
+-- Every cell a solid `box` stands in: it overlaps the cell (more than touching an edge) and rises into the walk
+-- band above the floor.
+function FlowField.cellsIn(grid: Grid, box: Types.Box): { number }
+	local low, high = bounds(box)
+	local cells = {}
+	local floorY = grid.min.Y
+	if high.Y <= floorY + STEP_HEIGHT or low.Y >= floorY + WALK_HEIGHT then
+		return cells
+	end
+	local first = Vector3.new(low.X + TOUCH, 0, low.Z + TOUCH) - grid.min
+	local last = Vector3.new(high.X - TOUCH, 0, high.Z - TOUCH) - grid.min
+	local cell = grid.cell
+	for column = math.max(math.floor(first.X / cell) + 1, 1), math.min(math.floor(last.X / cell) + 1, grid.columns) do
+		for row = math.max(math.floor(first.Z / cell) + 1, 1), math.min(math.floor(last.Z / cell) + 1, grid.rows) do
+			table.insert(cells, column + (row - 1) * grid.columns)
+		end
+	end
+	return cells
+end
+
+-- Each open cell's clearance: a breadth-first spread from every closed cell and the grid's edge.
+local function clearances(grid: Grid, closed: { [number]: true }?): { [number]: number }
+	local clearance: { [number]: number } = {}
+	local frontier = {}
+	for i in grid.open do
+		if closed and closed[i] then
+			continue
+		end
+		local column, row = coords(grid, i)
+		for _, step in NEIGHBORS do
+			local n = index(grid, column + step[1], row + step[2])
+			if not n or not grid.open[n] or (closed and closed[n]) then
+				clearance[i] = 1
+				table.insert(frontier, i)
+				break
+			end
+		end
+	end
+	local level = 1
+	while #frontier > 0 do
+		local nextFrontier = {}
+		level += 1
+		for _, i in frontier do
+			local column, row = coords(grid, i)
+			for _, step in NEIGHBORS do
+				local n = index(grid, column + step[1], row + step[2])
+				if n and grid.open[n] and not clearance[n] and not (closed and closed[n]) then
+					clearance[n] = level
+					table.insert(nextFrontier, n)
+				end
+			end
+		end
+		frontier = nextFrontier
+	end
+	return clearance
+end
+
+-- The walk grid over the `floors` (upward faces, cell-aligned with each other), with every cell a `solids`
+-- box stands in closed.
+function FlowField.newGrid(floors: { Types.Floor }, solids: { Types.Box }): Grid
+	local cell = Config.GRID_CELL_SIZE
+	local min, max = Vector3.one * math.huge, Vector3.one * -math.huge
+	for _, floor in floors do
+		local low, high = bounds({ cframe = floor.cframe, size = floor.size })
+		min, max = min:Min(low), max:Max(high)
+	end
+	local columns = math.max(math.floor((max.X - min.X) / cell + 0.5), 0)
+	local rows = math.max(math.floor((max.Z - min.Z) / cell + 0.5), 0)
+	local grid: Grid = {
+		min = Vector3.new(min.X, max.Y, min.Z),
+		cell = cell,
+		columns = columns,
+		rows = rows,
+		open = {},
+		clearance = {},
+	}
+	for _, floor in floors do
+		local low, high = bounds({ cframe = floor.cframe, size = floor.size })
+		for i = 1, columns * rows do
+			local center = FlowField.center(grid, i)
+			if center.X > low.X and center.X < high.X and center.Z > low.Z and center.Z < high.Z then
+				grid.open[i] = true
+			end
+		end
+	end
+	for _, box in solids do
+		for _, i in FlowField.cellsIn(grid, box) do
+			grid.open[i] = nil
+		end
+	end
+	grid.clearance = clearances(grid, nil)
+	return grid
+end
+
+-- The open cells beside the Core at `core`: every one within GOAL_SLACK cells of the nearest.
+function FlowField.goals(grid: Grid, core: Vector3): { number }
+	local function gap(i: number): number
+		local offset = FlowField.center(grid, i) - core
+		return Vector3.new(offset.X, 0, offset.Z).Magnitude
+	end
+	local nearest = math.huge
+	for i in grid.open do
+		nearest = math.min(nearest, gap(i))
+	end
+	local goals = {}
+	for i in grid.open do
+		if gap(i) <= nearest + GOAL_SLACK * grid.cell then
+			table.insert(goals, i)
+		end
+	end
+	table.sort(goals)
+	return goals
+end
+
+-- How much more a cell costs to walk through for being near something solid.
+local function weight(clearance: number): number
+	return 1 + Config.ROUTE_WALL_COST * math.max(Config.ROUTE_CLEARANCE - clearance, 0)
+end
+
+-- True when the step from (column, row) by `step` is allowed: the target is walkable and a diagonal doesn't
+-- squeeze past a corner.
+local function canStep(
+	grid: Grid,
+	walkable: (number) -> boolean,
+	column: number,
+	row: number,
+	step: { number }
+): number?
+	local n = index(grid, column + step[1], row + step[2])
+	if not n or not walkable(n) then
+		return nil
+	end
+	if step[1] ~= 0 and step[2] ~= 0 then
+		local a, b = index(grid, column + step[1], row), index(grid, column, row + step[2])
+		if not a or not b or not walkable(a) or not walkable(b) then
+			return nil
+		end
+	end
+	return n
+end
+
+-- The flow field: every reachable cell's cost to the nearest of `goals`, avoiding `closed` cells, with
+-- `extra` cost added per cell (alternate routes). Unreachable cells are missing.
+function FlowField.distances(
+	grid: Grid,
+	goals: { number },
+	closed: { [number]: true }?,
+	extra: { [number]: number }?
+): { [number]: number }
+	local clearance = if closed and next(closed) then clearances(grid, closed) else grid.clearance
+	local function walkable(i: number): boolean
+		return grid.open[i] == true and not (closed and closed[i])
+	end
+	local function cost(i: number): number
+		return weight(clearance[i] or 1) + (if extra then extra[i] or 0 else 0)
+	end
+	local distance: { [number]: number } = {}
+	-- Binary min-heap of { cost, cell }.
+	local heap: { { number } } = {}
+	local function push(d: number, i: number)
+		table.insert(heap, { d, i })
+		local k = #heap
+		while k > 1 do
+			local parent = k // 2
+			if heap[parent][1] <= heap[k][1] then
+				break
+			end
+			heap[parent], heap[k] = heap[k], heap[parent]
+			k = parent
+		end
+	end
+	local function pop(): { number }
+		local top = heap[1]
+		local last = table.remove(heap) :: { number }
+		if #heap > 0 then
+			heap[1] = last
+			local k = 1
+			while true do
+				local left, right, smallest = k * 2, k * 2 + 1, k
+				if left <= #heap and heap[left][1] < heap[smallest][1] then
+					smallest = left
+				end
+				if right <= #heap and heap[right][1] < heap[smallest][1] then
+					smallest = right
+				end
+				if smallest == k then
+					break
+				end
+				heap[smallest], heap[k] = heap[k], heap[smallest]
+				k = smallest
+			end
+		end
+		return top
+	end
+	for _, goal in goals do
+		if walkable(goal) then
+			distance[goal] = 0
+			push(0, goal)
+		end
+	end
+	while #heap > 0 do
+		local entry = pop()
+		local d, i = entry[1], entry[2]
+		if d > distance[i] then
+			continue
+		end
+		local column, row = coords(grid, i)
+		for _, step in NEIGHBORS do
+			local n = canStep(grid, walkable, column, row, step)
+			if n then
+				local length = if step[1] ~= 0 and step[2] ~= 0 then SQRT2 else 1
+				local alt = d + length * (cost(i) + cost(n)) / 2
+				if alt < (distance[n] or math.huge) then
+					distance[n] = alt
+					push(alt, n)
+				end
+			end
+		end
+	end
+	return distance
+end
+
+-- The cells from `start` down the field to a goal (cost 0), or nil when `start` can't reach one.
+local function descend(grid: Grid, distance: { [number]: number }, start: number): { number }?
+	if not distance[start] then
+		return nil
+	end
+	local function walkable(i: number): boolean
+		return distance[i] ~= nil
+	end
+	local cells = { start }
+	local current = start
+	while distance[current] > 0 do
+		local column, row = coords(grid, current)
+		local best, bestDistance = nil, distance[current]
+		for _, step in NEIGHBORS do
+			local n = canStep(grid, walkable, column, row, step)
+			if n and distance[n] < bestDistance then
+				best, bestDistance = n, distance[n]
+			end
+		end
+		if not best then
+			break
+		end
+		current = best
+		table.insert(cells, current)
+	end
+	return cells
+end
+
+-- A cell's free half-width in studs, up to Config.ENEMY_LANE_HALF_WIDTH.
+local function halfWidth(grid: Grid, clearance: number): number
+	return math.min(clearance * grid.cell - grid.cell / 2, Config.ENEMY_LANE_HALF_WIDTH)
+end
+
+-- `cells` smoothed into straight lines from `from`: each line runs as far as it can without leaving open cells
+-- or coming closer to anything solid than the cells it skips. Extra points go where the free width changes,
+-- so lanes narrow into gaps. Returns the points and their half-widths.
+local function smooth(
+	grid: Grid,
+	clearance: { [number]: number },
+	closed: { [number]: true }?,
+	from: Vector3,
+	cells: { number }
+): ({ Vector3 }, { number })
+	local step = grid.cell / 4
+	local function clearAt(point: Vector3): number
+		local i = FlowField.cellAt(grid, point)
+		if not i or not grid.open[i] or (closed and closed[i]) then
+			return 0
+		end
+		return clearance[i] or 1
+	end
+	-- Samples along a to b (inclusive), calling `visit` with each sample, its clearance and its fraction of the way.
+	local function along(a: Vector3, b: Vector3, visit: (Vector3, number, number) -> boolean): boolean
+		local count = math.max(math.ceil((b - a).Magnitude / step), 1)
+		for k = 0, count do
+			local point = a:Lerp(b, k / count)
+			if not visit(point, clearAt(point), k / count) then
+				return false
+			end
+		end
+		return true
+	end
+	local points = { from }
+	for k = 2, #cells do
+		points[k] = FlowField.center(grid, cells[k])
+	end
+	-- How close to something solid a line may come at fraction t of the way from cell a to cell b: as close as
+	-- the cells it skips there, up to Config.ROUTE_CLEARANCE.
+	local function needed(a: number, b: number, t: number): number
+		local c = clearAt(points[math.clamp(math.floor(a + (b - a) * t + 0.5), a, b)])
+		return math.max(math.min(c, Config.ROUTE_CLEARANCE), 1)
+	end
+	local kept = { from }
+	local i = 1
+	while i < #points do
+		local j = i + 1
+		while j < #points do
+			local ok = along(points[i], points[j + 1], function(_, c, t)
+				return c >= needed(i, j + 1, t)
+			end)
+			if not ok then
+				break
+			end
+			j += 1
+		end
+		table.insert(kept, points[j])
+		i = j
+	end
+
+	-- Half-widths, with a point added wherever the width changes along a line.
+	local result, widths = { kept[1] }, { halfWidth(grid, clearAt(kept[1])) }
+	for k = 2, #kept do
+		local a, b = kept[k - 1], kept[k]
+		local current = widths[#widths]
+		along(a, b, function(point, c)
+			local width = halfWidth(grid, math.max(c, 1))
+			if width ~= current and point ~= a and point ~= b then
+				table.insert(result, point)
+				table.insert(widths, math.min(width, current))
+				current = width
+			end
+			return true
+		end)
+		table.insert(result, b)
+		table.insert(widths, halfWidth(grid, math.max(clearAt(b), 1)))
+	end
+	return result, widths
+end
+
+-- A route as ground points with their free half-widths, and the index of the spawn it starts at.
+export type Route = { points: { Vector3 }, widths: { number }, spawn: number }
+
+-- Every spawn's routes to the goals, `Config.ROUTES_PER_SPAWN` each (fewer when an alternate would repeat one),
+-- spawns in order; nil when some spawn can't reach a goal. `closed` = extra closed cells (blocking defenses).
+function FlowField.routes(grid: Grid, spawns: { Vector3 }, goals: { number }, closed: { [number]: true }?): { Route }?
+	local clearance = if closed and next(closed) then clearances(grid, closed) else grid.clearance
+	local base = FlowField.distances(grid, goals, closed, nil)
+	local result = {}
+	for s, spawn in spawns do
+		local start = FlowField.cellAt(grid, spawn)
+		local cells = start and descend(grid, base, start)
+		if not cells then
+			return nil
+		end
+		local seen: { [string]: true } = {}
+		local extra: { [number]: number } = {}
+		for r = 1, Config.ROUTES_PER_SPAWN do
+			if r > 1 then
+				local distance = FlowField.distances(grid, goals, closed, extra)
+				cells = descend(grid, distance, start :: number) :: { number }
+			end
+			local key = table.concat(cells, ",")
+			if not seen[key] then
+				seen[key] = true
+				local points, widths = smooth(grid, clearance, closed, spawn, cells)
+				table.insert(result, { points = points, widths = widths, spawn = s })
+			end
+			-- The next route avoids these cells and their neighbours.
+			for _, i in cells do
+				local column, row = coords(grid, i)
+				extra[i] = Config.ROUTE_ALT_COST
+				for _, step in NEIGHBORS do
+					local n = index(grid, column + step[1], row + step[2])
+					if n then
+						extra[n] = math.max(extra[n] or 0, Config.ROUTE_ALT_COST / 2)
+					end
+				end
+			end
+		end
+	end
+	return result
+end
+
+-- True when closing `cells` (on top of `closed`) would leave some spawn without a way to a goal.
+function FlowField.seals(
+	grid: Grid,
+	spawns: { Vector3 },
+	goals: { number },
+	closed: { [number]: true },
+	cells: { number }
+): boolean
+	local test = table.clone(closed)
+	for _, i in cells do
+		test[i] = true
+	end
+	local distance = FlowField.distances(grid, goals, test, nil)
+	for _, spawn in spawns do
+		local start = FlowField.cellAt(grid, spawn)
+		if not start or not distance[start] then
+			return true
+		end
+	end
+	return false
+end
+
+return FlowField

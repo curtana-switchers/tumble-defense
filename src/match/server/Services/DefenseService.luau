@@ -2,7 +2,8 @@
 -- Placing, upgrading and selling defenses on the arena's grids (BuildRules), in the build phase only. Only traps in
 -- the player's loadout can be placed (LoadoutService). Placing
 -- and upgrading (UpgradeRules: Tier and Zone change) spend coins (EconomyService); selling refunds part
--- of all that was spent. Upgrades and sales are for the owner or, once they left, anyone.
+-- of all that was spent. Upgrades and sales are for the owner or, once they left, anyone. Blocking defenses
+-- (`blocks`) reroute enemies (RouteService) and are refused where they would seal every route.
 -- Grids reach clients as ReplicatedStorage[BuildRules.FOLDER] attributes; placed defenses are Models in
 -- Workspace[BuildRules.DEFENSES_FOLDER] with BuildRules.ATTR, tagged DefenseRules.TAG and their kind, which
 -- binds their behavior (Components/Trap, Components/Tower; hits go through `strike`, surfaces left behind through
@@ -33,6 +34,7 @@ local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PerkService = require(script.Parent.PerkService)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
+local RouteService = require(script.Parent.RouteService)
 local SurfaceService = require(script.Parent.SurfaceService)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
@@ -80,14 +82,17 @@ function DefenseService.place(
 		return nil
 	end
 	local problem = BuildRules.canPlace(grids, occupied, stats, gridIndex, x, z, EconomyService.get(player), position)
+	local grid = grids[gridIndex]
+	local cframe, size = BuildRules.bodyOf(grid, stats, x, z, rotation)
+	if not problem and stats.blocks and RouteService.seals({ cframe = cframe, size = size }) then
+		problem = "Seals"
+	end
 	if
 		problem
 		or not EconomyService.spend(player, stats.cost, Enum.AnalyticsEconomyTransactionType.Gameplay, `Place:{id}`)
 	then
 		return nil
 	end
-	local grid = grids[gridIndex]
-	local cframe, size = BuildRules.bodyOf(grid, stats, x, z, rotation)
 	local zone = DefenseRules.zone(grid, stats, x, z, rotation, groundY)
 	local defense = DefenseModel.build(stats, cframe, size)
 	defense:SetAttribute(ATTR.Defense, id)
@@ -111,6 +116,9 @@ function DefenseService.place(
 	defense:AddTag(DefenseRules.TAG)
 	defense:AddTag(stats.kind)
 	defense.Parent = folder
+	if stats.blocks then
+		RouteService.block(defense, { cframe = cframe, size = size })
+	end
 	return defense
 end
 
@@ -122,6 +130,7 @@ local function remove(defense: Model)
 	placed[defense] = nil
 	placedList = nil
 	modifiers[defense] = nil
+	RouteService.unblock(defense)
 	defense:Destroy()
 end
 
@@ -265,6 +274,7 @@ function DefenseService.clear()
 	table.clear(modifiers)
 	placedList = nil
 	folder:ClearAllChildren()
+	RouteService.clear()
 end
 
 -- Uses `arenaGrids` for placement, except cells inside the `noBuild` boxes, over a floor at `floorY`

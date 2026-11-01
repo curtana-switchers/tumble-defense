@@ -88,6 +88,7 @@ local PROBLEM_TEXT: { [string]: string } = {
 	Blocked = "Space taken",
 	TooFar = "Too far away",
 	TooPoor = "Not enough coins",
+	Seals = "Would block every path",
 }
 
 local BuildController = {}
@@ -142,28 +143,38 @@ function BuildController.start()
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	local grids = readGrids(ReplicatedStorage:WaitForChild(BuildRules.FOLDER))
 	local defenses = workspace:WaitForChild(BuildRules.DEFENSES_FOLDER)
-	local field = EnemyRules.readField(ReplicatedStorage:WaitForChild(EnemyRules.FOLDER):GetAttributes())
+	local enemyFolder = ReplicatedStorage:WaitForChild(EnemyRules.FOLDER)
+	local field = EnemyRules.readField(enemyFolder:GetAttributes())
 	local routes = field.routes
 	local groundY = EnemyRules.groundY(field)
 	local zonePart = DefenseModel.zonePart()
 
-	-- One flat tile per lane cell, shown while placing.
+	-- One flat tile per lane cell, shown while placing; rebuilt when the routes change.
 	local laneTiles = Instance.new("Folder")
 	laneTiles.Name = "LaneTiles"
-	for _, cframe in BuildRules.laneCells(grids, routes) do
-		local tile = Instance.new("Part")
-		tile.Anchored = true
-		tile.CanCollide = false
-		tile.CanQuery = false
-		tile.CanTouch = false
-		tile.CastShadow = false
-		tile.Material = Enum.Material.SmoothPlastic
-		tile.Color = LANE_COLOR
-		tile.Transparency = LANE_TRANSPARENCY
-		tile.Size = Vector3.new(Config.GRID_CELL_SIZE - 0.3, 0.05, Config.GRID_CELL_SIZE - 0.3)
-		tile.CFrame = cframe * CFrame.new(0, 0.14, 0)
-		tile.Parent = laneTiles
+	local function buildLaneTiles()
+		laneTiles:ClearAllChildren()
+		for _, cframe in BuildRules.laneCells(grids, routes) do
+			local tile = Instance.new("Part")
+			tile.Anchored = true
+			tile.CanCollide = false
+			tile.CanQuery = false
+			tile.CanTouch = false
+			tile.CastShadow = false
+			tile.Material = Enum.Material.SmoothPlastic
+			tile.Color = LANE_COLOR
+			tile.Transparency = LANE_TRANSPARENCY
+			tile.Size = Vector3.new(Config.GRID_CELL_SIZE - 0.3, 0.05, Config.GRID_CELL_SIZE - 0.3)
+			tile.CFrame = cframe * CFrame.new(0, 0.14, 0)
+			tile.Parent = laneTiles
+		end
 	end
+	buildLaneTiles()
+	-- The server sets every route's attributes before bumping RoutesVersion.
+	enemyFolder:GetAttributeChangedSignal(EnemyRules.ATTR.RoutesVersion):Connect(function()
+		routes = EnemyRules.readField(enemyFolder:GetAttributes()).routes
+		buildLaneTiles()
+	end)
 	local placeDefense = Remotes.get("RequestPlaceDefense")
 	local sellDefense = Remotes.get("RequestSellDefense")
 	local upgradeDefense = Remotes.get("RequestUpgradeDefense")

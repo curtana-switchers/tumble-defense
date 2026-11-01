@@ -19,8 +19,8 @@ EnemyRules.TAG = "Enemy"
 -- Combo/ComboAt = the latest status combo's displayName and server time. Juggle/JuggleAt = the latest Juggle
 -- count of 2 or more and its server time. Multiplier = its Combo Multiplier, set when it dies with one
 -- above 1 (EnemyRules.comboMultiplier). Aura = its AuraId (Enchanted), set at spawn. Statuses: StatusRules.attr. Armor pieces: ArmorRules.attr.
--- The Enemies folder holds each route r as Route<r>Waypoint1..N (Vector3, on the ground), the floor bounds as
--- BoundsMin/BoundsMax and the pits as Pit1..PitN (CFrame) with PitSize1..PitSizeN.
+-- The Enemies folder holds each route r as Route<r>Waypoint1..N (Vector3, on the ground) with Route<r>Width1..N
+-- (free half-widths, FlowField), RoutesVersion (counts route changes), the floor bounds as BoundsMin/BoundsMax and the pits as Pit1..PitN (CFrame) with PitSize1..PitSizeN.
 EnemyRules.ATTR = table.freeze({
 	Kind = "Kind",
 	Route = "Route",
@@ -46,6 +46,7 @@ EnemyRules.ATTR = table.freeze({
 	Aura = "Aura",
 	BoundsMin = "BoundsMin",
 	BoundsMax = "BoundsMax",
+	RoutesVersion = "RoutesVersion",
 })
 
 -- The Juggle count after `defense` hits an enemy whose last defense hit was `count` from `last`. `knocked` =
@@ -70,6 +71,10 @@ function EnemyRules.waypointAttr(route: number, index: number): string
 	return `Route{route}Waypoint{index}`
 end
 
+function EnemyRules.widthAttr(route: number, index: number): string
+	return `Route{route}Width{index}`
+end
+
 function EnemyRules.pitAttr(index: number): string
 	return `Pit{index}`
 end
@@ -78,14 +83,14 @@ function EnemyRules.pitSizeAttr(index: number): string
 	return `PitSize{index}`
 end
 
--- Precomputes the distance along the path at each point.
-function EnemyRules.newPath(points: { Vector3 }): Types.EnemyPath
+-- Precomputes the distance along the path at each point. `widths` = each point's free half-width, if known.
+function EnemyRules.newPath(points: { Vector3 }, widths: { number }?): Types.EnemyPath
 	assert(#points > 0, "a path needs at least one point")
 	local starts = { 0 }
 	for i = 2, #points do
 		starts[i] = starts[i - 1] + (points[i] - points[i - 1]).Magnitude
 	end
-	return { points = points, starts = starts, length = starts[#starts] }
+	return { points = points, starts = starts, length = starts[#starts], widths = widths }
 end
 
 -- How far along the path an enemy is at `now`, never past the end.
@@ -122,11 +127,14 @@ function EnemyRules.readField(attributes: { [string]: unknown }): Types.EnemyFie
 	local routes = {}
 	while typeof(attributes[EnemyRules.waypointAttr(#routes + 1, 1)]) == "Vector3" do
 		local r = #routes + 1
-		local points = {}
+		local points, widths = {}, {}
 		while typeof(attributes[EnemyRules.waypointAttr(r, #points + 1)]) == "Vector3" do
-			table.insert(points, attributes[EnemyRules.waypointAttr(r, #points + 1)] :: Vector3)
+			local i = #points + 1
+			table.insert(points, attributes[EnemyRules.waypointAttr(r, i)] :: Vector3)
+			local width = attributes[EnemyRules.widthAttr(r, i)]
+			widths[i] = if typeof(width) == "number" then width else Config.ENEMY_LANE_HALF_WIDTH
 		end
-		table.insert(routes, EnemyRules.newPath(points))
+		table.insert(routes, EnemyRules.newPath(points, widths))
 	end
 	local pits = {}
 	while true do
@@ -152,6 +160,8 @@ end
 
 -- `path` shifted `offset` studs sideways (the sign picks the side), keeping each corner's miter so the lane
 -- stays parallel. Enemies walk their own lane, so a crowd spreads across the path instead of walking single file.
+-- Where the path's free half-width is under Config.ENEMY_LANE_HALF_WIDTH the offset shrinks with it, so
+-- lanes squeeze through gaps.
 function EnemyRules.lanePath(path: Types.EnemyPath, offset: number): Types.EnemyPath
 	local points = path.points
 	if offset == 0 or #points < 2 then
@@ -170,9 +180,11 @@ function EnemyRules.lanePath(path: Types.EnemyPath, offset: number): Types.Enemy
 			local miter = (before + after).Unit
 			normal = miter / math.max(miter:Dot(before), 0.5)
 		end
-		shifted[i] = point + normal * offset
+		local width = if path.widths then path.widths[i] else nil
+		local scale = if width then math.clamp(width / Config.ENEMY_LANE_HALF_WIDTH, 0, 1) else 1
+		shifted[i] = point + normal * offset * scale
 	end
-	return EnemyRules.newPath(shifted)
+	return EnemyRules.newPath(shifted, path.widths)
 end
 
 -- How far an enemy `distance` along `lane` (`route` shifted by lanePath, so the same corners) still has to go

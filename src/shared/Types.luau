@@ -283,6 +283,9 @@ export type DefenseStats = {
 	chainNeeds: StatusId?,
 	leaves: SurfaceKind?,
 	leavesRadius: number?,
+	-- Floor defenses only: enemies can't walk through it and route around it (FlowField); it may not seal
+	-- every route.
+	blocks: boolean?,
 	-- Exactly UpgradeRules.MAX_TIER, in order.
 	upgrades: { DefenseTier },
 }
@@ -304,7 +307,7 @@ export type DefenseTier = {
 export type DefenseBody = { instance: Model, cframe: CFrame, size: Vector3 }
 
 -- Why a placement fails (nil = it fits). See BuildRules.canPlace.
-export type PlaceProblem = "WrongSurface" | "Blocked" | "TooFar" | "TooPoor"
+export type PlaceProblem = "WrongSurface" | "Blocked" | "TooFar" | "TooPoor" | "Seals"
 
 -- A floor cell: the index of its floor and its column and row on that floor (0-based).
 export type Cell = { floor: number, x: number, z: number }
@@ -416,14 +419,15 @@ export type Wave = { WaveGroup }
 -- One enemy due `at` seconds after the combat phase starts. See WaveRules.
 export type WaveSpawn = { at: number, kind: EnemyKind, armor: { ArmorId }?, aura: AuraId? }
 
--- A walkable polyline. `starts[i]` = distance along the path at `points[i]`. See EnemyRules.
-export type EnemyPath = { points: { Vector3 }, starts: { number }, length: number }
+-- A walkable polyline. `starts[i]` = distance along the path at `points[i]`; `widths[i]` = the free half-width
+-- there (FlowField; lanes narrow where it is under Config.ENEMY_LANE_HALF_WIDTH). See EnemyRules.
+export type EnemyPath = { points: { Vector3 }, starts: { number }, length: number, widths: { number }? }
 
 -- A Tumble Pit volume. Enemies whose center drops over its footprint fall in and are defeated.
 export type Pit = { cframe: CFrame, size: Vector3 }
 
--- Everything enemy motion needs to know about the arena. `routes` are every way from the spawn to the Core
--- (see PathGraph); each enemy walks one. `min`/`max` bound the floor (X and Z only); the floor is flat at
+-- Everything enemy motion needs to know about the arena. `routes` are the ways from the spawns to the Core
+-- (see FlowField); each enemy walks one. `min`/`max` bound the floor (X and Z only); the floor is flat at
 -- the path's height. See EnemyRules.
 export type EnemyField = { routes: { EnemyPath }, pits: { Pit }, min: Vector3, max: Vector3 }
 

@@ -36,6 +36,7 @@ local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PerkService = require(script.Parent.PerkService)
 local PlayerService = require(script.Parent.PlayerService)
+local RouteService = require(script.Parent.RouteService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local ShopService = require(script.Parent.ShopService)
 local SurfaceService = require(script.Parent.SurfaceService)
@@ -445,8 +446,8 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		return match.wave
 	end)
 	ShopService.start(canBuild, MapService.getShops(match.arena))
-	local routes, pickRoute = MapService.getRoutes(match.arena)
-	EnemyService.start(routes, pickRoute, MapService.getPits(match.arena), min, max, onReachedCore)
+	EnemyService.start(MapService.getPits(match.arena), min, max, onReachedCore)
+	RouteService.start(match.arena)
 	EnemyService.onDefeated(function(kind, armored, multiplier, enchanted)
 		EconomyService.payKill(kind, armored, multiplier, match.players)
 		local dareCoins, dareScore = PerkService.dareReward(armored > 0, enchanted)
@@ -463,7 +464,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	DefenseService.start(
 		MapService.getGrids(match.arena),
 		MapService.getNoBuild(match.arena),
-		routes[1][1].Y,
+		RouteService.groundY(),
 		canBuild,
 		canManage
 	)
