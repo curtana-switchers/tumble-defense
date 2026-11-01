@@ -836,6 +836,8 @@ Config.HIT_REWIND_MAX = 0.2
 Config.ATTACK_SLACK = 0.05
 -- A tap this many seconds before the next attack is ready still attacks once it is (WeaponRules.wantsAttack).
 Config.ATTACK_BUFFER = 0.25
+-- Attacks chain (jab, hook, kick) while each starts within this many seconds after the last one's interval.
+Config.CHAIN_RESET = 0.5
 
 -- Camera. Studs and degrees.
 Config.CAMERA_SHOULDER = Vector3.new(2, 0.5, 0)

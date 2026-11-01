@@ -20,6 +20,9 @@ type Holder = {
 	weapon: Types.WeaponId,
 	-- The earliest server time the next attack may start (less Config.ATTACK_SLACK).
 	nextAttackAt: number,
+	-- The last attack's chain step and server time (WeaponRules.chainStep).
+	step: number?,
+	attackedAt: number,
 	connection: RBXScriptConnection,
 }
 
@@ -109,6 +112,7 @@ function WeaponService.equip(player: Player, weapon: Types.WeaponId)
 	end
 	holder.weapon = weapon
 	holder.nextAttackAt = 0
+	holder.step = nil
 	player:SetAttribute(WeaponRules.ATTR.Weapon, weapon)
 	if player.Character then
 		task.spawn(arm, player, player.Character)
@@ -122,6 +126,7 @@ function WeaponService.add(player: Player, weapon: Types.WeaponId)
 	holders[player] = {
 		weapon = weapon,
 		nextAttackAt = 0,
+		attackedAt = 0,
 		connection = player.CharacterAdded:Connect(function(character)
 			arm(player, character)
 		end),
@@ -192,7 +197,10 @@ local function attack(player: Player, aim: Vector3)
 	end
 	-- Counted from the schedule, not the arrival, so early packets never raise the rate.
 	holder.nextAttackAt = math.max(holder.nextAttackAt, time) + stats.interval
+	holder.step = WeaponRules.chainStep(holder.step, time - holder.attackedAt, stats.interval)
+	holder.attackedAt = time
 	player:SetAttribute(WeaponRules.ATTR.AimPitch, WeaponRules.pitch(aim))
+	player:SetAttribute(WeaponRules.ATTR.AttackStep, holder.step)
 	player:SetAttribute(WeaponRules.ATTR.AttackAt, time)
 
 	-- From where the player is when it lands; a swap or going down since then cancels it.

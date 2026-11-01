@@ -2,10 +2,11 @@
 -- Code-driven weapon animations for every player's character, layered on Roblox's own animations each frame,
 -- by the framework's motion. Overhead: the right arm rests low and slams overhead on each attack. Shoot: the
 -- right arm pitches with the aim (the user's own camera; other players' AimPitch, held for AIM_HOLD seconds
--- after a shot) and kicks up on each strike of a burst. Punch: both fists up in a guard, the right one jabs.
--- Attack moments come from WeaponRules.ATTR.AttackAt; the user's own attacks start at once via `attacked`.
--- Poses are keyframes of joint angles in degrees, eased between. Each swing and jab lands at the form's first
--- strike, when the server applies the hit.
+-- after a shot) and kicks up on each strike of a burst. Punch: a boxer's guard with both fists by the chin, and
+-- each attack in the chain (WeaponRules.ATTR.AttackStep) is the next of a left jab, a right hook and a right
+-- front kick. Attack moments come from WeaponRules.ATTR.AttackAt; the user's own attacks start at once via
+-- `attacked`. Poses are keyframes of joint angles in degrees, eased between. Each swing, punch and kick lands
+-- at the form's first strike, when the server applies the hit.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,22 +14,60 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
--- Joint angles. Shoulders: x raises the arm forward, z swings it out to the side. Elbow: bends the forearm
--- forward. Lean: tips the upper body forward (negative leans back). Nil leaves that joint to Roblox.
-type Pose = { right: Vector3?, elbow: number?, left: Vector3?, lean: number? }
+-- Joint angles. Shoulders: x raises the arm forward, y turns a raised arm inward (right) or outward (left), z
+-- swings it out to the side (right). Elbows: bend the forearm forward. Lean: tips the upper body forward
+-- (negative leans back); twist turns it to the left (negative brings the left shoulder forward). Hip: raises the
+-- right leg forward; knee: bends it (negative). Nil leaves that joint to Roblox.
+type Pose = {
+	right: Vector3?,
+	elbow: number?,
+	left: Vector3?,
+	leftElbow: number?,
+	lean: number?,
+	twist: number?,
+	hip: number?,
+	knee: number?,
+}
 type Key = { at: number, pose: Pose }
 
 local MELEE_REST: Pose = { right = Vector3.new(15, 0, 10), elbow = 20, lean = 0 }
 local MELEE_RAISED: Pose = { right = Vector3.new(165, 0, 5), elbow = 40, lean = -10 }
 local MELEE_SLAM: Pose = { right = Vector3.new(35, 0, 0), elbow = 0, lean = 25 }
 
-local GUARD: Pose = { right = Vector3.new(70, 0, 15), elbow = 110, left = Vector3.new(70, 0, -15), lean = 0 }
-local CHAMBER: Pose = { right = Vector3.new(60, 0, 25), elbow = 130, left = GUARD.left, lean = -5 }
-local JAB: Pose = { right = Vector3.new(90, 0, 0), elbow = 0, left = Vector3.new(55, 0, -20), lean = 15 }
+-- Fists by the chin, elbows tucked in front of the ribs.
+local GUARD_RIGHT = Vector3.new(50, 30, -45)
+local GUARD_LEFT = Vector3.new(50, -30, 45)
+local GUARD: Pose = { right = GUARD_RIGHT, elbow = 105, left = GUARD_LEFT, leftElbow = 105, lean = 5, twist = 0 }
+-- The guard with the right leg set down, so a kick blends from and back to standing.
+local GUARD_STANCE: Pose = table.clone(GUARD)
+GUARD_STANCE.hip, GUARD_STANCE.knee = 0, 0
+
+local JAB_SET: Pose = table.clone(GUARD)
+JAB_SET.twist = 8
+local JAB: Pose = table.clone(GUARD)
+JAB.left, JAB.leftElbow, JAB.lean, JAB.twist = Vector3.new(90, -10, 0), 0, 8, -25
+
+local HOOK_SET: Pose = table.clone(GUARD)
+HOOK_SET.right, HOOK_SET.elbow, HOOK_SET.twist = Vector3.new(0, 15, 30), 120, -10
+local HOOK: Pose = table.clone(GUARD)
+HOOK.right, HOOK.elbow, HOOK.lean, HOOK.twist = Vector3.new(30, 70, 60), 60, 8, 25
+
+local KICK_SET: Pose = table.clone(GUARD_STANCE)
+KICK_SET.hip, KICK_SET.knee, KICK_SET.lean = 90, -90, -5
+local KICK: Pose = table.clone(GUARD_STANCE)
+KICK.hip, KICK.knee, KICK.lean = 85, -5, -12
+
+-- The punch chain, in order: the set-up pose, where it lands, the pose it starts from and returns to, and the
+-- seconds it takes to get back.
+type Move = { set: Pose, land: Pose, rest: Pose, recover: number }
+local PUNCHES: { Move } = {
+	{ set = JAB_SET, land = JAB, rest = GUARD, recover = 0.2 },
+	{ set = HOOK_SET, land = HOOK, rest = GUARD, recover = 0.25 },
+	{ set = KICK_SET, land = KICK, rest = GUARD_STANCE, recover = 0.3 },
+}
 
 -- Seconds each motion takes to settle back after it lands.
 local SWING_RECOVER = 0.45
-local JAB_RECOVER = 0.2
 
 -- Raises over most of the windup, then comes down fast to land at `windup`.
 local function swing(windup: number): { Key }
@@ -40,13 +79,13 @@ local function swing(windup: number): { Key }
 	}
 end
 
--- Pulls back over most of the windup, then snaps out to land at `windup`.
-local function jab(windup: number): { Key }
+-- Sets up over most of the windup, then snaps out to land at `windup`.
+local function punch(move: Move, windup: number): { Key }
 	return {
-		{ at = 0, pose = GUARD },
-		{ at = windup * 0.6, pose = CHAMBER },
-		{ at = windup, pose = JAB },
-		{ at = windup + JAB_RECOVER, pose = GUARD },
+		{ at = 0, pose = move.rest },
+		{ at = windup * 0.6, pose = move.set },
+		{ at = windup, pose = move.land },
+		{ at = windup + move.recover, pose = move.rest },
 	}
 end
 
@@ -61,12 +100,16 @@ local AIM_EASE = 15
 local WeaponAnimator = {}
 
 local localAttackAt = -math.huge
+local localStep: number? = nil
 -- Each player's current arm pitch in degrees, eased toward their aim.
 local pitches: { [Player]: number } = {}
 
--- Starts the user's own attack animation now, before the server confirms it.
-function WeaponAnimator.attacked()
-	localAttackAt = workspace:GetServerTimeNow()
+-- Starts the user's own attack animation now, before the server confirms it, as the next in its chain for a
+-- weapon attacking every `interval` seconds.
+function WeaponAnimator.attacked(interval: number)
+	local now = workspace:GetServerTimeNow()
+	localStep = WeaponRules.chainStep(localStep, now - localAttackAt, interval)
+	localAttackAt = now
 end
 
 local function ease(alpha: number): number
@@ -84,7 +127,11 @@ local function mix(a: Pose, b: Pose, alpha: number): Pose
 		right = vector(a.right, b.right),
 		elbow = number(a.elbow, b.elbow),
 		left = vector(a.left, b.left),
+		leftElbow = number(a.leftElbow, b.leftElbow),
 		lean = number(a.lean, b.lean),
+		twist = number(a.twist, b.twist),
+		hip = number(a.hip, b.hip),
+		knee = number(a.knee, b.knee),
 	}
 end
 
@@ -150,13 +197,20 @@ local function animate(player: Player, now: number, dt: number)
 	if motion == "Overhead" then
 		pose = sample(swing(windup), sinceAttack) or MELEE_REST
 	elseif motion == "Punch" then
-		pose = sample(jab(windup), sinceAttack) or GUARD
+		local step = if player == Players.LocalPlayer
+			then localStep
+			else player:GetAttribute(WeaponRules.ATTR.AttackStep)
+		local index = if typeof(step) == "number" then (step - 1) % #PUNCHES + 1 else 1
+		pose = sample(punch(PUNCHES[index], windup), sinceAttack) or GUARD
 	end
 
 	local right = motor(character, "RightUpperArm", "RightShoulder")
 	local elbow = motor(character, "RightLowerArm", "RightElbow")
 	local left = motor(character, "LeftUpperArm", "LeftShoulder")
+	local leftElbow = motor(character, "LeftLowerArm", "LeftElbow")
 	local waist = motor(character, "UpperTorso", "Waist")
+	local hip = motor(character, "RightUpperLeg", "RightHip")
+	local knee = motor(character, "RightLowerLeg", "RightKnee")
 	if pose then
 		if right and pose.right then
 			right.Transform = angles(pose.right)
@@ -167,8 +221,17 @@ local function animate(player: Player, now: number, dt: number)
 		if left and pose.left then
 			left.Transform = angles(pose.left)
 		end
+		if leftElbow and pose.leftElbow then
+			leftElbow.Transform = CFrame.Angles(math.rad(pose.leftElbow), 0, 0)
+		end
 		if waist and pose.lean then
-			waist.Transform *= CFrame.Angles(math.rad(-pose.lean), 0, 0)
+			waist.Transform *= CFrame.Angles(math.rad(-pose.lean), math.rad(pose.twist or 0), 0)
+		end
+		if hip and pose.hip then
+			hip.Transform = CFrame.Angles(math.rad(pose.hip), 0, 0)
+		end
+		if knee and pose.knee then
+			knee.Transform = CFrame.Angles(math.rad(pose.knee), 0, 0)
 		end
 	end
 	if motion == "Shoot" and right then

@@ -218,7 +218,7 @@ function WeaponController.start()
 		requestAttack:FireServer(aim)
 		local origin = WeaponRules.aimOrigin(root.Position)
 		local flat = Vector3.new(aim.X, 0, aim.Z)
-		WeaponAnimator.attacked()
+		WeaponAnimator.attacked(stats.interval)
 		if stats.startSound then
 			Sounds.play(stats.startSound, root.Position)
 		end

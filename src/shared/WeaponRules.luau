@@ -9,10 +9,12 @@ local WeaponRules = {}
 -- Player: Weapon (Types.WeaponId), set by the server in both places.
 -- Match only: AttackAt (number) = server time of the last accepted attack, for other players' animations.
 -- AimPitch (number) = degrees up (negative down) of the last attack, for other players' arms.
+-- AttackStep (number) = the last attack's place in its chain (1, 2, 3...; `chainStep`), for their animations.
 WeaponRules.ATTR = table.freeze({
 	Weapon = "Weapon",
 	AttackAt = "AttackAt",
 	AimPitch = "AimPitch",
+	AttackStep = "AttackStep",
 })
 
 -- Height above the root part that attacks start from (about the shoulders).
@@ -58,6 +60,12 @@ function WeaponRules.wantsAttack(held: boolean, tappedAt: number?, now: number, 
 		return false
 	end
 	return held or (tappedAt ~= nil and readyAt - tappedAt <= Config.ATTACK_BUFFER)
+end
+
+-- The chain step of an attack `since` seconds after the one at `step` (nil = none yet): the next one, or 1
+-- when the chain lapsed (Config.CHAIN_RESET past the weapon's `interval`).
+function WeaponRules.chainStep(step: number?, since: number, interval: number): number
+	return if step and since <= interval + Config.CHAIN_RESET then step + 1 else 1
 end
 
 -- `value` as a weapon id, or nil if it is not one.
