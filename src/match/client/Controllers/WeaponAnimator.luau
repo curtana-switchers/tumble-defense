@@ -159,11 +159,12 @@ local PIVOT = CFrame.new(-0.5, 0, 0)
 
 -- Sword out in front. The swipes hold it flat at chest height, the hand tipped back so the blade trails the arm
 -- by 30 degrees, and sweep it level across the front with the body wound around it and the free arm thrown
--- back, carrying on past (shoulder angles solved for arm and blade directions).
+-- back, carrying on past (shoulder and elbow angles solved on an R15 rig for the blade's height, flatness and
+-- heading).
 local SWORD_REST: Pose = { right = Vector3.new(40, 0, 15), elbow = 30, lean = 0, twist = 0 }
 local SWIPE_RIGHT: Pose = {
-	right = Vector3.new(-177, -25, 101),
-	elbow = 0,
+	right = Vector3.new(-179, -36, 86),
+	elbow = 12,
 	wrist = -60,
 	left = Vector3.new(60, 0, 25),
 	leftElbow = 40,
@@ -171,8 +172,8 @@ local SWIPE_RIGHT: Pose = {
 	twist = -45,
 }
 local SWIPE_LEFT: Pose = {
-	right = Vector3.new(-10, -75, -90),
-	elbow = 0,
+	right = Vector3.new(19, -53, -84),
+	elbow = 20,
 	wrist = -60,
 	left = Vector3.new(-30, 0, -50),
 	leftElbow = 15,
@@ -180,15 +181,17 @@ local SWIPE_LEFT: Pose = {
 	twist = 45,
 }
 local SWIPE_LEFT_THROUGH: Pose = table.clone(SWIPE_LEFT)
-SWIPE_LEFT_THROUGH.right, SWIPE_LEFT_THROUGH.lean, SWIPE_LEFT_THROUGH.twist = Vector3.new(-5, -60, -85), 15, 55
+SWIPE_LEFT_THROUGH.right, SWIPE_LEFT_THROUGH.elbow = Vector3.new(16, -33, -84), 23
+SWIPE_LEFT_THROUGH.lean, SWIPE_LEFT_THROUGH.twist = 15, 55
 -- The backhand winds up across to the left with the blade trailing the other way.
 local BACKHAND_SET: Pose = table.clone(SWIPE_LEFT)
-BACKHAND_SET.right, BACKHAND_SET.lean = Vector3.new(-175, 54, -104), 0
+BACKHAND_SET.right, BACKHAND_SET.elbow, BACKHAND_SET.lean = Vector3.new(176, 76, -100), 23, 0
 local BACKHAND: Pose = table.clone(SWIPE_RIGHT)
-BACKHAND.right, BACKHAND.left, BACKHAND.leftElbow = Vector3.new(-8, 70, 87), Vector3.new(45, 0, 30), 30
+BACKHAND.right, BACKHAND.elbow = Vector3.new(17, 42, 60), 24
+BACKHAND.left, BACKHAND.leftElbow = Vector3.new(45, 0, 30), 30
 BACKHAND.lean, BACKHAND.twist = 12, -50
 local BACKHAND_THROUGH: Pose = table.clone(BACKHAND)
-BACKHAND_THROUGH.right, BACKHAND_THROUGH.lean, BACKHAND_THROUGH.twist = Vector3.new(-5, 60, 85), 15, -60
+BACKHAND_THROUGH.right, BACKHAND_THROUGH.lean, BACKHAND_THROUGH.twist = Vector3.new(17, 31, 57), 15, -60
 -- The chop reuses the hard bonk's hop and squash, a little deeper.
 local CHOP_SLAM: Pose = crouch(table.clone(HAMMER_SLAM), 40)
 CHOP_SLAM.lean = 45
