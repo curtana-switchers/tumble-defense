@@ -293,6 +293,12 @@ export type DefenseStats = {
 	volley: number?,
 	-- Its hits skip armor and go straight to HP (Ballista).
 	piercesArmor: boolean?,
+	-- Towers only: each shot goes on through this many enemies behind the one it hits (DefenseRules.pierce).
+	pierce: number?,
+	-- One more status every hit gives, on top of `status` or `largeStatuses` (Barbed).
+	extraStatus: StatusId?,
+	-- More stacks of each status a hit gives, element ones too (Potent).
+	stacks: number?,
 	sound: string,
 	-- Played when it is placed; Config.SOUNDS.PlaceDefense when nil.
 	placeSound: string?,
@@ -541,30 +547,49 @@ export type PerkId = string
 export type PerkKind = "Technique" | "Infusion" | "Synergy" | "Specialization" | "Boon" | "Dare"
 
 -- What a weapon thread's bonus damage needs from the enemy it hits (PerkRules.hitBonus): HP at most
--- `threshold` of its max (LowHp), any of `statuses`, or flying or skidding from a knock (Knocked).
+-- `threshold` of its max (LowHp), any of `statuses`, flying or skidding from a knock (Knocked), or being a large
+-- enemy (Large, Config.LARGE_ENEMY_SIZE). Hits that don't qualify are multiplied by `otherwise` (default 1).
 export type PerkBonus = {
-	against: "LowHp" | "Status" | "Knocked",
+	against: "LowHp" | "Status" | "Knocked" | "Large",
 	value: number,
 	threshold: number?,
 	statuses: { StatusId }?,
+	otherwise: number?,
 }
 
--- Livewire: hitting an enemy with `needs` arcs `share` of the hit as `element` damage to the nearest other
--- enemy within `radius` studs, at most once every `cooldown` seconds per player.
-export type PerkArc = { needs: StatusId, share: number, radius: number, cooldown: number, element: Element }
+-- Livewire and Ricochet: hitting an enemy (one with `needs`, if set) arcs `share` of the hit as `element` damage
+-- (the weapon's when nil) to the nearest other enemy within `radius` studs, at most once every `cooldown` seconds
+-- per player.
+export type PerkArc = { needs: StatusId?, share: number, radius: number, cooldown: number, element: Element? }
+
+-- Killbox Mark: weapon hits Mark the enemy for `seconds`; the next defense hit on it while that lasts deals
+-- `bonus` times its damage and uses it up (EnemyService.primeKillbox).
+export type PerkKillbox = { seconds: number, bonus: number }
+
+-- Finisher's Momentum: a weapon kill within `radius` studs of a working trap makes attacks take `interval` times
+-- as long for `seconds`.
+export type PerkMomentum = { radius: number, interval: number, seconds: number }
+
+-- What the team's Dares do to one spawn (PerkRules.dareSpawn): its speed and max HP multipliers.
+export type DareBoost = { speed: number, hp: number }
 
 -- One perk card (Config.PERKS, PerkRules). `text` and `tradeoff` are its card lines.
 -- What it fits: weapon threads list `frameworks` (nil = every weapon); Specializations list `families` and
 -- optionally narrow them to `forms`. Effects (nil = none):
 -- Weapon threads: `damage` and `interval` multiply, `arc` adds degrees to Arc weapons, `knockback` multiplies then
 -- `knockbackAdd` and `lift` add, `status` adds a stack with every strike, `element` makes the attack's last strike
--- also hit with that element (one stack of its status, can set off reactions), `bonus` and `arcs` as above.
--- Specializations: `damage` and `cooldown` multiply, `knockback` multiplies knockback and lift, `status` replaces
--- the hit's status, `leavesRadius` and `chain` add studs.
+-- also hit with that element (one stack of its status, can set off reactions), `bonus`, `arcs`, `killbox` and
+-- `momentum` as above; `pierce` (Ray weapons) lets a shot go on through that many more enemies, each taking
+-- `pierceFalloff` times the one before.
+-- Specializations: `damage`, `cooldown`, `reach` and `hp` multiply, `knockback` multiplies knockback and lift,
+-- `status` replaces the hit's status, `extraStatus` adds one more on every hit, `stacks` adds that many more
+-- stacks of each status the hit gives, `leavesRadius`, `chain` and `pierce` add.
 -- Boons: `buff` (permanent, BuffService) or `coins` once.
 -- Dares (whole team): enemies without armor get `armor` with chance `armorChance`, ones without an aura one of
--- `auras` with chance `auraChance`; killing an armored (Ironclad) or enchanted (Glowing) enemy pays `coins`
--- (shared like kill coins) and adds `score`.
+-- `auras` with chance `auraChance`; every enemy moves `speed` times as fast and has `hp` times its HP, and each
+-- spawn brings another copy with chance `extraChance`. Killing an armored (Ironclad) or enchanted (Glowing)
+-- enemy, or any enemy for a Dare without `armor` or `auras`, pays `coins` (shared like kill coins) and adds
+-- `score`; `waveCoins` are paid to everyone for each wave cleared.
 export type PerkStats = {
 	displayName: string,
 	order: number,
@@ -587,12 +612,23 @@ export type PerkStats = {
 	arcs: PerkArc?,
 	leavesRadius: number?,
 	chain: number?,
+	reach: number?,
+	hp: number?,
+	extraStatus: StatusId?,
+	stacks: number?,
+	pierce: number?,
+	pierceFalloff: number?,
+	killbox: PerkKillbox?,
+	momentum: PerkMomentum?,
 	buff: { kind: BuffKind, value: number }?,
 	coins: number?,
 	armor: { ArmorId }?,
 	armorChance: number?,
 	auras: { AuraId }?,
 	auraChance: number?,
+	speed: number?,
+	extraChance: number?,
+	waveCoins: number?,
 	score: number?,
 }
 

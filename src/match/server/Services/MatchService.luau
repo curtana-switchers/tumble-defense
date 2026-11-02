@@ -410,12 +410,20 @@ local function step()
 		local spawns = match.spawns
 		while match.nextSpawn <= #spawns and time >= match.combatStartedAt + spawns[match.nextSpawn].at do
 			local due = spawns[match.nextSpawn]
-			EnemyService.spawn(due.kind, PerkService.dareSpawn(due.armor, due.aura))
+			for _ = 0, PerkService.dareExtra() do
+				EnemyService.spawn(due.kind, PerkService.dareSpawn(due.armor, due.aura))
+			end
 			match.nextSpawn += 1
 		end
 		local left = #spawns - match.nextSpawn + 1 + EnemyService.count()
 		state:SetAttribute(ATTR.EnemiesLeft, left)
 		if left == 0 then
+			local waveCoins = PerkService.dareWaveCoins()
+			if waveCoins > 0 then
+				for _, player in match.players do
+					EconomyService.give(player, waveCoins, "DareWave")
+				end
+			end
 			if match.wave >= #match.waves then
 				MatchService.endMatch("Won")
 			else

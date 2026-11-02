@@ -202,6 +202,34 @@ function DefenseRules.pickTargets(
 	return picked
 end
 
+-- The candidates a shot from `from` at candidate `target` goes on through (`pierce`): up to `count` whose bodies
+-- (ignoring height) lie on the line past the target, at most Config.PIERCE_REACH studs further, nearest first.
+function DefenseRules.pierce(candidates: { Candidate }, target: number, from: Vector3, count: number): { number }
+	local start = candidates[target].position
+	local line = Vector3.new(start.X - from.X, 0, start.Z - from.Z)
+	if count <= 0 or line.Magnitude < 1e-3 then
+		return {}
+	end
+	line = line.Unit
+	local found: { { index: number, ahead: number } } = {}
+	for i, candidate in candidates do
+		local offset = Vector3.new(candidate.position.X - start.X, 0, candidate.position.Z - start.Z)
+		local ahead = offset:Dot(line)
+		local side = (offset - line * ahead).Magnitude
+		if i ~= target and ahead > 0 and ahead <= Config.PIERCE_REACH and side <= candidate.radius + 1 then
+			table.insert(found, { index = i, ahead = ahead })
+		end
+	end
+	table.sort(found, function(a, b)
+		return a.ahead < b.ahead
+	end)
+	local picked = {}
+	for i = 1, math.min(count, #found) do
+		table.insert(picked, found[i].index)
+	end
+	return picked
+end
+
 -- The hops a chain makes from candidate `start`: each eligible candidate whose body gap (ignoring height) to an
 -- already reached one is at most `range`, nearest hops first. Returns {to, from} index pairs in the order reached.
 function DefenseRules.chain(

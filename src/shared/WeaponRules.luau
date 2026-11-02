@@ -11,12 +11,14 @@ local WeaponRules = {}
 -- AimPitch (number) = degrees up (negative down) of the last attack, for other players' arms.
 -- AttackStep (number) = the last attack's place in its chain (1, 2, 3...; `chainStep`), for their animations.
 -- Aim (Vector3) = the last attack's unit aim, for drawing their thrown weapons.
+-- MomentumUntil (number) = server time Finisher's Momentum ends, so the client attacks as fast as the server allows.
 WeaponRules.ATTR = table.freeze({
 	Aim = "Aim",
 	Weapon = "Weapon",
 	AttackAt = "AttackAt",
 	AimPitch = "AimPitch",
 	AttackStep = "AttackStep",
+	MomentumUntil = "MomentumUntil",
 })
 
 -- Height above the root part that attacks start from (about the shoulders).

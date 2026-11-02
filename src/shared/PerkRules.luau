@@ -2,8 +2,9 @@
 -- Pure perk card rules plus the attribute names PerkService sets for clients. Testable through MCP.
 -- A player's perks are a Types.PerkSet; cards are dealt from the perks that fit their loadout and still have a
 -- free slot (`fits`, `roll`), and taken with `take`. Weapon threads change an attack through `weaponLink`,
--- `strikeStatuses`, `infusion` and `hitBonus`; Specializations change a trap's stats through `specialize`; Dares
--- change spawns through `dareSpawn` and pay through `dareReward`.
+-- `strikeStatuses`, `infusion`, `hitBonus`, `arcs`, `pierce`, `killbox` and `momentum`; Specializations change a
+-- trap's stats through `specialize`; Dares change spawns through `dareSpawn` and `dareExtra` and pay through
+-- `dareReward` and `dareWaveCoins`.
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
 
@@ -34,6 +35,7 @@ local ids: { Types.PerkId } = {}
 for id, stats in Config.PERKS do
 	table.insert(ids, id)
 	assert(stats.status == nil or Config.STATUSES[stats.status], `{id}: unknown status`)
+	assert(stats.extraStatus == nil or Config.STATUSES[stats.extraStatus], `{id}: unknown extraStatus`)
 	assert(stats.families == nil or stats.kind == "Specialization", `{id}: families on a non-Specialization`)
 	local function check(list: { string }?, known: (string) -> boolean, what: string)
 		for _, name in list or {} :: { string } do
@@ -53,7 +55,7 @@ for id, stats in Config.PERKS do
 		return Config.STATUSES[name] ~= nil
 	end
 	check(stats.bonus and stats.bonus.statuses, isStatus, "status")
-	check(stats.arcs and { stats.arcs.needs }, isStatus, "status")
+	check(stats.arcs and stats.arcs.needs and { stats.arcs.needs }, isStatus, "status")
 end
 table.sort(ids, function(a, b)
 	return Config.PERKS[a].order < Config.PERKS[b].order
@@ -285,12 +287,16 @@ function PerkRules.activeThreads(set: PerkSet, weapon: Types.WeaponId): { PerkSt
 end
 
 -- An attack's numbers after `threads`: damage and interval multiplied, Arc weapons (`arc` > 0) wider,
--- knockback multiplied then raised, lift raised. Strike times stay.
-function PerkRules.weaponLink(link: Types.WeaponLink, threads: { PerkStats }): Types.WeaponLink
+-- knockback multiplied then raised, lift raised. Strike times stay. While `moving` (Finisher's Momentum is on),
+-- its thread shortens the interval too.
+function PerkRules.weaponLink(link: Types.WeaponLink, threads: { PerkStats }, moving: boolean?): Types.WeaponLink
 	local result = table.clone(link)
 	for _, thread in threads do
 		result.damage *= thread.damage or 1
 		result.interval *= thread.interval or 1
+		if moving and thread.momentum then
+			result.interval *= thread.momentum.interval
+		end
 		if result.arc > 0 then
 			result.arc += thread.arc or 0
 		end
@@ -321,9 +327,9 @@ function PerkRules.infusion(threads: { PerkStats }): Types.Element?
 	return nil
 end
 
--- What a thread's bonus checks on the enemy hit: its HP share, its statuses and whether a knock has it flying
--- or skidding.
-export type HitTarget = { hpShare: number, has: (Types.StatusId) -> boolean, knocked: boolean }
+-- What a thread's bonus checks on the enemy hit: its HP share, its statuses, whether a knock has it flying
+-- or skidding and whether it is large (DefenseRules.isLarge).
+export type HitTarget = { hpShare: number, has: (Types.StatusId) -> boolean, knocked: boolean, large: boolean }
 
 -- The damage multiplier `threads` give a hit on `target`.
 function PerkRules.hitBonus(threads: { PerkStats }, target: HitTarget): number
@@ -338,31 +344,66 @@ function PerkRules.hitBonus(threads: { PerkStats }, target: HitTarget): number
 			applies = target.hpShare <= (bonus.threshold or 0)
 		elseif bonus.against == "Knocked" then
 			applies = target.knocked
+		elseif bonus.against == "Large" then
+			applies = target.large
 		else
 			local statuses: { Types.StatusId } = bonus.statuses or {}
 			for _, status in statuses do
 				applies = applies or target.has(status)
 			end
 		end
-		if applies then
-			multiplier *= bonus.value
-		end
+		multiplier *= if applies then bonus.value else bonus.otherwise or 1
 	end
 	return multiplier
 end
 
--- The first thread in `threads` that arcs (Livewire), if any.
-function PerkRules.arcs(threads: { PerkStats }): Types.PerkArc?
+-- Every arc `threads` have (Livewire, Ricochet).
+function PerkRules.arcs(threads: { PerkStats }): { Types.PerkArc }
+	local list = {}
 	for _, thread in threads do
 		if thread.arcs then
-			return thread.arcs
+			table.insert(list, thread.arcs)
+		end
+	end
+	return list
+end
+
+-- How many more enemies a Ray weapon's shot goes through with `threads` (Penetration), and the damage share
+-- each one takes of the one before.
+function PerkRules.pierce(threads: { PerkStats }): (number, number)
+	local count, falloff = 0, 1
+	for _, thread in threads do
+		if thread.pierce then
+			count += thread.pierce
+			falloff *= thread.pierceFalloff or 1
+		end
+	end
+	return count, falloff
+end
+
+-- The first Killbox Mark in `threads`, if any.
+function PerkRules.killbox(threads: { PerkStats }): Types.PerkKillbox?
+	for _, thread in threads do
+		if thread.killbox then
+			return thread.killbox
 		end
 	end
 	return nil
 end
 
--- A trap's stats after its Specializations `specs`: damage and cooldown multiplied, knockback and lift
--- multiplied, its status replaced, surface radius and chain reach raised (never below 0). A copy.
+-- The first Finisher's Momentum in `threads`, if any.
+function PerkRules.momentum(threads: { PerkStats }): Types.PerkMomentum?
+	for _, thread in threads do
+		if thread.momentum then
+			return thread.momentum
+		end
+	end
+	return nil
+end
+
+-- A trap's stats after its Specializations `specs`: damage, cooldown, reach and HP multiplied, knockback and
+-- lift multiplied, its status replaced, an extra status and stacks added, surface radius, chain reach and pierce
+-- raised (never below 0). A copy.
 function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }): Types.DefenseStats
 	if #specs == 0 then
 		return stats
@@ -377,7 +418,18 @@ function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }
 		result.cooldown *= spec.cooldown or 1
 		result.knockback *= spec.knockback or 1
 		result.lift *= spec.knockback or 1
+		result.reach *= spec.reach or 1
+		if result.hp and spec.hp then
+			result.hp = math.max(1, math.floor(result.hp * spec.hp + 0.5))
+		end
 		result.status = spec.status or result.status
+		result.extraStatus = spec.extraStatus or result.extraStatus
+		if spec.stacks then
+			result.stacks = (result.stacks or 0) + spec.stacks
+		end
+		if spec.pierce then
+			result.pierce = (result.pierce or 0) + spec.pierce
+		end
 		if result.leavesRadius and spec.leavesRadius then
 			result.leavesRadius = math.max(0, result.leavesRadius + spec.leavesRadius)
 		end
@@ -388,16 +440,19 @@ function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }
 	return result
 end
 
--- The armor and aura a spawn gets under the team's `dares`: each Dare may add its armor to an unarmored enemy
--- or one of its auras to an enemy without one.
+-- The armor, aura and boost a spawn gets under the team's `dares`: each Dare may add its armor to an unarmored
+-- enemy or one of its auras to an enemy without one, and multiplies its speed and HP.
 function PerkRules.dareSpawn(
 	dares: { Types.PerkId },
 	armor: { Types.ArmorId }?,
 	aura: Types.AuraId?,
 	random: Random
-): ({ Types.ArmorId }?, Types.AuraId?)
+): ({ Types.ArmorId }?, Types.AuraId?, Types.DareBoost)
+	local boost = { speed = 1, hp = 1 }
 	for _, perk in dares do
 		local dare = Config.PERKS[perk]
+		boost.speed *= dare.speed or 1
+		boost.hp *= dare.hp or 1
 		if dare.armor and armor == nil and random:NextNumber() < (dare.armorChance or 0) then
 			armor = table.clone(dare.armor)
 		end
@@ -406,15 +461,37 @@ function PerkRules.dareSpawn(
 			aura = auras[random:NextInteger(1, #auras)]
 		end
 	end
-	return armor, aura
+	return armor, aura, boost
+end
+
+-- How many more copies of a spawn the team's `dares` bring (Horde): one per Dare that rolls its `extraChance`.
+function PerkRules.dareExtra(dares: { Types.PerkId }, random: Random): number
+	local extra = 0
+	for _, perk in dares do
+		if random:NextNumber() < (Config.PERKS[perk].extraChance or 0) then
+			extra += 1
+		end
+	end
+	return extra
+end
+
+-- The coins the team's `dares` pay each player for a cleared wave.
+function PerkRules.dareWaveCoins(dares: { Types.PerkId }): number
+	local coins = 0
+	for _, perk in dares do
+		coins += Config.PERKS[perk].waveCoins or 0
+	end
+	return coins
 end
 
 -- The coins and score the team's `dares` pay for a kill of an enemy that spawned `armored` and/or `enchanted`.
+-- A Dare without `armor` or `auras` pays for every kill.
 function PerkRules.dareReward(dares: { Types.PerkId }, armored: boolean, enchanted: boolean): (number, number)
 	local coins, score = 0, 0
 	for _, perk in dares do
 		local dare = Config.PERKS[perk]
-		if (dare.armor and armored) or (dare.auras and enchanted) then
+		local every = dare.armor == nil and dare.auras == nil
+		if every or (dare.armor and armored) or (dare.auras and enchanted) then
 			coins += dare.coins or 0
 			score += dare.score or 0
 		end

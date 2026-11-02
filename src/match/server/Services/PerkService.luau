@@ -11,8 +11,12 @@
 -- Config.PERK_PROMPT_BONUS to the pick.
 -- Clients read the Perks, PerkOffers, PerkPicked, PerkRerolled and PerkExtra player attributes and MatchState's
 -- Dares (PerkRules.ATTR).
+-- In Studio, ServerStorage.DebugGivePerk (BindableEvent: player, card text as PerkRules.encodeCard) gives a
+-- player a card that fits, outside the Perk phase too, for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Analytics = require(ServerScriptService.Common.Analytics)
 local BuffService = require(script.Parent.BuffService)
@@ -230,9 +234,22 @@ function PerkService.onSpecs(listener: (player: Player, form: Types.DefenseId) -
 	specsListener = listener
 end
 
--- The armor and aura a spawn gets under the team's Dares (PerkRules.dareSpawn).
-function PerkService.dareSpawn(armor: { Types.ArmorId }?, aura: Types.AuraId?): ({ Types.ArmorId }?, Types.AuraId?)
+-- The armor, aura and boost a spawn gets under the team's Dares (PerkRules.dareSpawn).
+function PerkService.dareSpawn(
+	armor: { Types.ArmorId }?,
+	aura: Types.AuraId?
+): ({ Types.ArmorId }?, Types.AuraId?, Types.DareBoost)
 	return PerkRules.dareSpawn(dares, armor, aura, random)
+end
+
+-- How many more copies of a spawn the team's Dares bring (PerkRules.dareExtra).
+function PerkService.dareExtra(): number
+	return PerkRules.dareExtra(dares, random)
+end
+
+-- The coins the team's Dares pay each player for a cleared wave (PerkRules.dareWaveCoins).
+function PerkService.dareWaveCoins(): number
+	return PerkRules.dareWaveCoins(dares)
 end
 
 -- The coins and score the team's Dares pay for a kill (PerkRules.dareReward).
@@ -301,6 +318,24 @@ function PerkService.start(
 		show(player, holder)
 		return true
 	end)
+
+	if RunService:IsStudio() then
+		local debugGive = Instance.new("BindableEvent")
+		debugGive.Name = "DebugGivePerk"
+		debugGive.Event:Connect(function(player: unknown, text: unknown)
+			if typeof(player) ~= "Instance" or not player:IsA("Player") or typeof(text) ~= "string" then
+				return
+			end
+			local holder, card = holders[player], PerkRules.decodeCard(text)
+			if holder and card then
+				local picked = holder.picked
+				take(player, holder, card)
+				holder.picked = picked
+				show(player, holder)
+			end
+		end)
+		debugGive.Parent = ServerStorage
+	end
 end
 
 return PerkService

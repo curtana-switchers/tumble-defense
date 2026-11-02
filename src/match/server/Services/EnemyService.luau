@@ -15,7 +15,8 @@
 -- `setDefenses` walls) only redirect enemies: one is attacked only by an enemy whose route breaks through it
 -- (FlowField route `breaks`), which stops on reaching it and attacks it until it is gone, then walks on.
 -- Defenses read `snapshot`, every enemy's body built once per frame. `mark` tags an enemy Marked for a while
--- (not a status: no Combo Multiplier), which bodies carry so towers shoot it first.
+-- (not a status: no Combo Multiplier), which bodies carry so towers shoot it first. `primeKillbox` (Killbox Mark)
+-- also Marks it and readies a damage bonus that the next defense hit uses up (`takeKillbox`).
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy and
 -- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one, ServerStorage.DebugStatusEnemy (enemy
 -- Folder, status) adds a stack of a status and ServerStorage.DebugSpawnEnemy (kind, comma-separated armor pieces,
@@ -67,6 +68,9 @@ type Enemy = {
 	blocker: Model?,
 	-- Server time its Marked tag ends (0 = never marked).
 	markedUntil: number,
+	-- Killbox Mark: the bonus the next defense hit gets, until when.
+	killboxBonus: number,
+	killboxUntil: number,
 }
 
 -- An enemy's body at some moment: `position` is its ground point, `radius` its body radius, `left` its route
@@ -170,9 +174,20 @@ local function walk(instance: Folder, enemy: Enemy, distance: number, startedAt:
 end
 
 -- Spawns one enemy at the start of the next route in turn, on a random lane (EnemyRules.maxLane), wearing
--- the `armor` pieces and carrying the `aura` if any.
-function EnemyService.spawn(kind: Types.EnemyKind, armor: { Types.ArmorId }?, aura: Types.AuraId?): Folder
+-- the `armor` pieces and carrying the `aura` if any, its speed and max HP multiplied by `boost` (Dares).
+function EnemyService.spawn(
+	kind: Types.EnemyKind,
+	armor: { Types.ArmorId }?,
+	aura: Types.AuraId?,
+	boost: Types.DareBoost?
+): Folder
 	local stats = Config.ENEMIES[kind]
+	if boost and (boost.speed ~= 1 or boost.hp ~= 1) then
+		local boosted = table.clone(stats)
+		boosted.speed *= boost.speed
+		boosted.maxHp = math.floor(boosted.maxHp * boost.hp + 0.5)
+		stats = boosted
+	end
 	if aura and not Config.AURAS[aura] then
 		aura = nil
 	end
@@ -202,6 +217,8 @@ function EnemyService.spawn(kind: Types.EnemyKind, armor: { Types.ArmorId }?, au
 		cc = {},
 		juggle = 0,
 		markedUntil = 0,
+		killboxBonus = 1,
+		killboxUntil = 0,
 	}
 	local instance = Instance.new("Folder")
 	instance.Name = `{kind}{nextId}`
@@ -456,6 +473,27 @@ function EnemyService.mark(instance: Folder, seconds: number)
 	end
 	enemy.markedUntil = math.max(enemy.markedUntil, now() + seconds)
 	instance:SetAttribute(ATTR.Marked, true)
+end
+
+-- Marks an enemy for `seconds` and readies `bonus` for the next defense hit on it in that time (Killbox Mark).
+function EnemyService.primeKillbox(instance: Folder, seconds: number, bonus: number)
+	local enemy = enemies[instance]
+	if not enemy then
+		return
+	end
+	EnemyService.mark(instance, seconds)
+	enemy.killboxUntil = now() + seconds
+	enemy.killboxBonus = bonus
+end
+
+-- The damage multiplier a defense hit on an enemy gets from its Killbox Mark (1 = none), using it up.
+function EnemyService.takeKillbox(instance: Folder): number
+	local enemy = enemies[instance]
+	if not enemy or now() >= enemy.killboxUntil then
+		return 1
+	end
+	enemy.killboxUntil = 0
+	return enemy.killboxBonus
 end
 
 -- Ends expired statuses and Marks and deals damage over time. Runs every Config.STATUS_TICK.

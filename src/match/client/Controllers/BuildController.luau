@@ -48,6 +48,7 @@ local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local OfferCard = require(script.Parent.OfferCard)
+local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local Sounds = require(script.Parent.Parent.Sounds)
 local TouchControls = require(script.Parent.TouchControls)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -815,9 +816,12 @@ function BuildController.start()
 			problem = problemText,
 		}
 		local center = BuildRules.footprintCFrame(grid, x, z, stats.size, 0).Position
-		local zone = DefenseRules.zone(grid, stats, x, z, turns, groundY)
+		-- With the player's Specializations for it, as the server places it (reach).
+		local specs = PerkRules.decodeSet(player:GetAttribute(PerkRules.ATTR.Perks)).specs[id] or {}
+		local fitted = PerkRules.specialize(stats, specs)
+		local zone = DefenseRules.zone(grid, fitted, x, z, turns, groundY)
 		local reaches = stats.kind == "Block"
-			or BuildRules.reachesLane(routes, center, stats.reach) and DefenseRules.reachesGround(zone, groundY)
+			or BuildRules.reachesLane(routes, center, fitted.reach) and DefenseRules.reachesGround(zone, groundY)
 
 		if previewId ~= id then
 			clearPreview()

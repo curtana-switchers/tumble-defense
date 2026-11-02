@@ -8,7 +8,9 @@
 -- enemy its first one hit (WeaponRules.track). Damage is raised by the player's Damage buff (BuffService); a
 -- strike's status goes on every enemy it hits.
 -- The player's weapon threads (PerkService, PerkRules) change the attack's numbers, add statuses to every
--- strike, an Infusion's element hit to the last one, bonus damage per enemy, and Livewire's arc. A Thrown
+-- strike, an Infusion's element hit to the last one, bonus damage per enemy, Livewire's and Ricochet's arcs,
+-- Penetration (a Ray shot goes on through more enemies), Killbox Mark (EnemyService.primeKillbox) and Finisher's
+-- Momentum (a kill near a working trap, `setNearTrap`, speeds attacks up; MomentumUntil). A Thrown
 -- weapon's strike flies out and back (WeaponRules.flight), checked every frame, hitting each enemy it meets
 -- once per leg; the player's Aim attribute lets every client draw it. Weapons with `marks` Mark what they hit.
 -- In Studio, ServerStorage.DebugEquipWeapon (BindableEvent: player, weapon id) equips any weapon, for tests, and a
@@ -23,6 +25,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local BuffService = require(script.Parent.BuffService)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EnemyService = require(script.Parent.EnemyService)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PerkService = require(script.Parent.PerkService)
@@ -39,8 +42,10 @@ type Holder = {
 	-- The last attack's chain step and server time (WeaponRules.chainStep).
 	step: number?,
 	attackedAt: number,
-	-- When Livewire may arc again.
-	arcReadyAt: number,
+	-- When each arc (PerkRules.arcs) may arc again.
+	arcReadyAt: { [Types.PerkArc]: number },
+	-- Server time Finisher's Momentum ends.
+	momentumUntil: number,
 	connection: RBXScriptConnection,
 }
 
@@ -49,6 +54,15 @@ local TOOL_NAME = "Weapon"
 local WeaponService = {}
 
 local holders: { [Player]: Holder } = {}
+-- True when a working trap is within some studs of a position (DefenseService.nearTrap, set at start).
+local nearTrap: (position: Vector3, radius: number) -> boolean = function(_position, _radius)
+	return false
+end
+
+-- Sets how Finisher's Momentum finds working traps (DefenseService.nearTrap).
+function WeaponService.setNearTrap(check: (position: Vector3, radius: number) -> boolean)
+	nearTrap = check
+end
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -180,7 +194,8 @@ function WeaponService.add(player: Player, weapon: Types.WeaponId)
 		weapon = weapon,
 		nextAttackAt = 0,
 		attackedAt = 0,
-		arcReadyAt = 0,
+		arcReadyAt = {},
+		momentumUntil = 0,
 		connection = player.CharacterAdded:Connect(function(character)
 			arm(player, character)
 		end),
@@ -218,14 +233,16 @@ local function arenaParams(character: Model): RaycastParams
 	return params
 end
 
--- The enemies a weapon hits when swung or fired from `origin` toward `aim` at server time `time`.
+-- The enemies a weapon hits when swung or fired from `origin` toward `aim` at server time `time`. A Ray shot hits
+-- the nearest enemy along the aim and `pierce` more behind it, nearest first.
 local function findHits(
 	stats: Types.WeaponStats,
 	link: Types.WeaponLink,
 	character: Model,
 	origin: Vector3,
 	aim: Vector3,
-	time: number
+	time: number,
+	pierce: number
 ): { EnemyService.EnemyBody }
 	local bodies = EnemyService.bodies(time)
 	local hits = {}
@@ -240,33 +257,37 @@ local function findHits(
 		end
 		return hits
 	end
-	-- Ray: the nearest enemy along the aim, stopped by the arena's solid parts.
+	-- Ray: the nearest enemies along the aim, stopped by the arena's solid parts.
 	local wall = workspace:Raycast(origin, aim * link.range, arenaParams(character))
-	local nearest: EnemyService.EnemyBody?, nearestDistance = nil, if wall then wall.Distance else link.range
+	local reach = if wall then wall.Distance else link.range
+	local along: { { body: EnemyService.EnemyBody, distance: number } } = {}
 	local width = stats.width or 0
 	local player = Players:GetPlayerFromCharacter(character)
 	local debug = RunService:IsStudio() and player ~= nil and player:GetAttribute("DebugHits") == true
 	if debug then
 		print(
-			`[DebugHits] origin {origin} aim {aim} wall {if wall then wall.Instance:GetFullName() else "-"} at {nearestDistance}`
+			`[DebugHits] origin {origin} aim {aim} wall {if wall then wall.Instance:GetFullName() else "-"} at {reach}`
 		)
 	end
 	for _, body in bodies do
 		local center = body.position + Vector3.new(0, body.radius, 0)
 		local distance = WeaponRules.raySphere(origin, aim, center, body.radius + width)
 		if debug then
-			local along = (center - origin):Dot(aim)
-			local off = (center - origin - aim * along).Magnitude
+			local ahead = (center - origin):Dot(aim)
+			local off = (center - origin - aim * ahead).Magnitude
 			print(
-				`[DebugHits]   {body.instance.Name} center {center} along {along} off {off} reach {body.radius + width}`
+				`[DebugHits]   {body.instance.Name} center {center} along {ahead} off {off} reach {body.radius + width}`
 			)
 		end
-		if distance and distance <= nearestDistance then
-			nearest, nearestDistance = body, distance
+		if distance and distance <= reach then
+			table.insert(along, { body = body, distance = distance })
 		end
 	end
-	if nearest then
-		table.insert(hits, nearest)
+	table.sort(along, function(a, b)
+		return a.distance < b.distance
+	end)
+	for i = 1, math.min(#along, 1 + pierce) do
+		table.insert(hits, along[i].body)
 	end
 	return hits
 end
@@ -294,10 +315,13 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 	end
 	local chainStep = WeaponRules.chainStep(holder.step, time - holder.attackedAt, stats.interval)
 	local threads = PerkService.threads(player, weapon)
-	local link = PerkRules.weaponLink(WeaponRules.link(stats, chainStep), threads)
+	local link = PerkRules.weaponLink(WeaponRules.link(stats, chainStep), threads, time < holder.momentumUntil)
 	local statuses = PerkRules.strikeStatuses(threads)
 	local infusion = PerkRules.infusion(threads)
 	local arcs = PerkRules.arcs(threads)
+	local pierce, pierceFalloff = PerkRules.pierce(threads)
+	local killbox = PerkRules.killbox(threads)
+	local momentum = PerkRules.momentum(threads)
 	holder.step, holder.attackedAt = chainStep, time
 	-- Counted from the schedule, not the arrival, so early packets never raise the rate.
 	holder.nextAttackAt = math.max(holder.nextAttackAt, time) + link.interval
@@ -306,12 +330,12 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 	player:SetAttribute(WeaponRules.ATTR.AttackStep, chainStep)
 	player:SetAttribute(WeaponRules.ATTR.AttackAt, time)
 
-	-- Livewire: part of a hit on an enemy that had `arcs.needs` jumps to the nearest other enemy in reach.
-	local function arc(from: EnemyService.EnemyBody, damage: number, at: number)
-		if not arcs or at < holder.arcReadyAt then
+	-- Livewire and Ricochet: part of a hit jumps to the nearest other enemy in reach.
+	local function arc(chosen: Types.PerkArc, from: EnemyService.EnemyBody, damage: number, at: number)
+		if at < (holder.arcReadyAt[chosen] or 0) then
 			return
 		end
-		local nearest: EnemyService.EnemyBody?, nearestDistance = nil, arcs.radius
+		local nearest: EnemyService.EnemyBody?, nearestDistance = nil, chosen.radius
 		for _, body in EnemyService.bodies(at) do
 			local distance = (body.position - from.position).Magnitude - body.radius - from.radius
 			if body.instance ~= from.instance and distance <= nearestDistance then
@@ -319,8 +343,8 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			end
 		end
 		if nearest then
-			holder.arcReadyAt = at + arcs.cooldown
-			EnemyService.hit(nearest.instance, damage * arcs.share, arcs.element)
+			holder.arcReadyAt[chosen] = at + chosen.cooldown
+			EnemyService.hit(nearest.instance, damage * chosen.share, chosen.element or stats.element)
 		end
 	end
 
@@ -331,25 +355,48 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		return math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
 	end
 
-	-- One enemy hit by a strike, knocked away from `from`.
-	local function land(body: EnemyService.EnemyBody, step: Types.WeaponStrike, last: boolean, from: Vector3)
+	-- One enemy hit by a strike, knocked away from `from`, taking `share` of the damage (Penetration).
+	local function land(
+		body: EnemyService.EnemyBody,
+		step: Types.WeaponStrike,
+		last: boolean,
+		from: Vector3,
+		share: number?
+	)
 		local instance = body.instance
-		local damage = link.damage * BuffService.get(player, "Damage")
+		local damage = link.damage * BuffService.get(player, "Damage") * (share or 1)
 		local function has(status: Types.StatusId): boolean
 			return EnemyService.hasStatus(instance, status)
 		end
-		local wet = arcs ~= nil and has(arcs.needs)
-		local target = { hpShare = body.hp / body.maxHp, has = has, knocked = EnemyService.isKnocked(instance) }
+		local arcing = {}
+		for _, chosen in arcs do
+			if chosen.needs == nil or has(chosen.needs) then
+				table.insert(arcing, chosen)
+			end
+		end
+		local target = {
+			hpShare = body.hp / body.maxHp,
+			has = has,
+			knocked = EnemyService.isKnocked(instance),
+			large = DefenseRules.isLarge(body.radius),
+		}
 		local dealt = damage * PerkRules.hitBonus(threads, target)
 		local killed = EnemyService.hit(instance, dealt, stats.element)
-		if wet then
-			arc(body, dealt, now())
+		for _, chosen in arcing do
+			arc(chosen, body, dealt, now())
 		end
 		if killed then
+			if momentum and nearTrap(body.position, momentum.radius) then
+				holder.momentumUntil = now() + momentum.seconds
+				player:SetAttribute(WeaponRules.ATTR.MomentumUntil, holder.momentumUntil)
+			end
 			return
 		end
 		if stats.marks then
 			EnemyService.mark(instance, stats.marks)
+		end
+		if killbox then
+			EnemyService.primeKillbox(instance, killbox.seconds, killbox.bonus)
 		end
 		if step.status then
 			EnemyService.applyStatus(instance, step.status)
@@ -434,9 +481,9 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 				end
 			end
 		end
-		for _, body in findHits(stats, link, character, origin, strikeAim, seen) do
+		for i, body in findHits(stats, link, character, origin, strikeAim, seen, pierce) do
 			tracked = tracked or body.instance
-			land(body, step, last, origin)
+			land(body, step, last, origin, pierceFalloff ^ (i - 1))
 		end
 	end
 	for i, step in link.strikes do

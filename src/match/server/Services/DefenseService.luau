@@ -10,7 +10,8 @@
 -- binds their behavior (Components/Trap, Components/Tower; a Block with `damage` is also a Trap, pricking enemies
 -- that touch it; hits go through `strike`, surfaces left behind through
 -- `leave`). A defense's Specs (its owner's Specializations for its form, PerkService) change its stats in
--- the components (PerkRules.specialize). Every change to a defense's cooldown or power is a defense modifier by source (`modify`,
+-- the components (PerkRules.specialize) and here, its zone and max HP too. `nearTrap` finds working traps
+-- (Finisher's Momentum). Every change to a defense's cooldown or power is a defense modifier by source (`modify`,
 -- ModifierRules), read through `cooldown`, `off` and `strike`. Enemies that attack defenses find them through `targets` (never blocking ones)
 -- (EnemyService.setDefenses) and `attacked` handles the hit: one without `hp` is Dazed (`daze`), a "Dazed" modifier
 -- that switches it off for Config.DEFENSE_DAZE_TIME (DazedUntil for clients); one with `hp` (Thorn Hedge) takes the
@@ -45,6 +46,7 @@ local SurfaceService = require(script.Parent.SurfaceService)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 local Validate = require(ReplicatedStorage.Shared.Validate)
+local WeaponService = require(script.Parent.WeaponService)
 
 local ATTR = BuildRules.ATTR
 
@@ -69,11 +71,35 @@ local modifiers: { [Model]: { [string]: ModifierRules.DefenseModifier } } = {}
 local broken: { [Model]: true } = {}
 local wallList: { Types.DefenseBody }? = nil
 
-local function statsOf(defense: Model): Types.DefenseStats?
-	return UpgradeRules.stats(
+-- Its stats at `tier` (default its own) with its Specs (`specs`, default its own).
+local function statsOf(defense: Model, tier: number?, specs: unknown?): Types.DefenseStats?
+	local stats = UpgradeRules.stats(
 		defense:GetAttribute(ATTR.Defense) :: string,
-		UpgradeRules.tier(defense:GetAttribute(ATTR.Tier))
+		tier or UpgradeRules.tier(defense:GetAttribute(ATTR.Tier))
 	)
+	local ids = PerkRules.decodeIds(if specs ~= nil then specs else defense:GetAttribute(PerkRules.ATTR.Specs))
+	return stats and PerkRules.specialize(stats, ids)
+end
+
+-- Sets its zone for `stats` (reach) and moves its max HP to `stats.hp` from `before`, keeping the HP it lost.
+local function refit(defense: Model, stats: Types.DefenseStats, before: Types.DefenseStats?)
+	local zone = DefenseRules.zone(
+		grids[defense:GetAttribute(ATTR.Grid) :: number],
+		stats,
+		defense:GetAttribute(ATTR.X) :: number,
+		defense:GetAttribute(ATTR.Z) :: number,
+		defense:GetAttribute(ATTR.Rotation) :: number,
+		groundY
+	)
+	defense:SetAttribute(ATTR.Zone, zone.cframe)
+	defense:SetAttribute(ATTR.ZoneSize, zone.size)
+	if stats.hp and before and before.hp then
+		defense:SetAttribute(ATTR.MaxHp, stats.hp)
+		if not broken[defense] then
+			local hp = (defense:GetAttribute(ATTR.Hp) :: number) + stats.hp - before.hp
+			defense:SetAttribute(ATTR.Hp, math.max(1, hp))
+		end
+	end
 end
 
 -- Blocks enemy routes with a blocking defense's cells: closed, or breakable when it has HP.
@@ -102,7 +128,9 @@ function DefenseService.place(
 	z: number,
 	rotation: number
 ): Model?
-	local stats = Config.DEFENSES[id]
+	local specs = PerkService.specs(player, id)
+	local base = Config.DEFENSES[id]
+	local stats = base and PerkRules.specialize(base, PerkRules.decodeIds(specs))
 	local position = PlayerService.position(player)
 	if not stats or not position or not (stats.always or LoadoutService.hasTrap(player, id)) then
 		return nil
@@ -140,7 +168,7 @@ function DefenseService.place(
 	defense:SetAttribute(ATTR.Rotation, rotation)
 	defense:SetAttribute(ATTR.Spent, stats.cost)
 	defense:SetAttribute(ATTR.Tier, 0)
-	defense:SetAttribute(PerkRules.ATTR.Specs, PerkService.specs(player, id))
+	defense:SetAttribute(PerkRules.ATTR.Specs, specs)
 	defense:SetAttribute(ATTR.Zone, zone.cframe)
 	defense:SetAttribute(ATTR.ZoneSize, zone.size)
 	defense:SetAttribute(ATTR.ZoneRound, zone.round)
@@ -331,11 +359,12 @@ function DefenseService.cooldown(defense: Model, stats: Types.DefenseStats): num
 	return stats.cooldown * cooldown
 end
 
--- One hit from `defense` on an enemy: `stats.damage` of its element (times its modifiers' power and raised by its
--- Juggle, EnemyRules.juggleBonus; `stats.smallDamage` of it on smaller than large enemies; past armor with
--- `stats.piercesArmor`), a stack of
--- `stats.status` (of each of `stats.largeStatuses` on large enemies), then a launch (DefenseRules.pushVelocity)
--- from a defense whose body has `body` and whose zone is `zone`.
+-- One hit from `defense` on an enemy: `stats.damage` of its element (times its modifiers' power, its Killbox Mark
+-- (used up) and raised by its Juggle, EnemyRules.juggleBonus; `stats.smallDamage` of it on smaller than large
+-- enemies; past armor with `stats.piercesArmor`), a stack of
+-- `stats.status` (of each of `stats.largeStatuses` on large enemies) and of `stats.extraStatus`, `stats.stacks`
+-- more of each (the element's status too), then a launch (DefenseRules.pushVelocity) from a defense whose body
+-- has `body` and whose zone is `zone`.
 function DefenseService.strike(
 	defense: Model,
 	stats: Types.DefenseStats,
@@ -349,20 +378,50 @@ function DefenseService.strike(
 	if not large then
 		multiplier *= stats.smallDamage or 1
 	end
+	if stats.damage > 0 then
+		multiplier *= EnemyService.takeKillbox(enemy.instance)
+	end
 	if EnemyService.hit(enemy.instance, stats.damage * multiplier, stats.element, stats.piercesArmor) then
 		return
 	end
-	local statuses: { Types.StatusId } = if large and stats.largeStatuses
-		then stats.largeStatuses
-		elseif stats.status then { stats.status }
-		else {}
+	local statuses: { Types.StatusId } = table.clone(
+		if large and stats.largeStatuses then stats.largeStatuses elseif stats.status then { stats.status } else {}
+	)
+	if stats.extraStatus then
+		table.insert(statuses, stats.extraStatus)
+	end
 	for _, status in statuses do
 		EnemyService.applyStatus(enemy.instance, status)
+	end
+	local extra = stats.stacks or 0
+	if extra > 0 then
+		local elementStatus = Config.ELEMENT_STATUS[stats.element]
+		if elementStatus then
+			table.insert(statuses, elementStatus)
+		end
+		for _, status in statuses do
+			for _ = 1, extra do
+				EnemyService.applyStatus(enemy.instance, status)
+			end
+		end
 	end
 	local velocity = DefenseRules.pushVelocity(stats, body, zone, enemy.position)
 	if velocity.Magnitude > 0 then
 		EnemyService.knock(enemy.instance, velocity)
 	end
+end
+
+-- True when a standing trap that is on (not Dazed or Broken) has its body within `radius` studs of `position`.
+function DefenseService.nearTrap(position: Vector3, radius: number): boolean
+	local time = workspace:GetServerTimeNow()
+	for defense, body in placed do
+		local flat = body.cframe.Position - position
+		local near = Vector3.new(flat.X, 0, flat.Z).Magnitude <= radius + math.max(body.size.X, body.size.Z) / 2
+		if near and defense:HasTag("Trap") and not DefenseService.off(defense, time) then
+			return true
+		end
+	end
+	return false
 end
 
 -- Leaves `stats.leaves` (if any) on the floor cells within `stats.leavesRadius` of the floor under `position`.
@@ -386,7 +445,7 @@ function DefenseService.upgrade(player: Player, defense: Model): boolean
 	local id = defense:GetAttribute(ATTR.Defense) :: string
 	local tier = UpgradeRules.tier(defense:GetAttribute(ATTR.Tier))
 	local nextTier = UpgradeRules.nextTier(id, tier)
-	local stats = UpgradeRules.stats(id, tier + 1)
+	local stats = statsOf(defense, tier + 1)
 	if
 		not nextTier
 		or not stats
@@ -399,24 +458,8 @@ function DefenseService.upgrade(player: Player, defense: Model): boolean
 	then
 		return false
 	end
-	local zone = DefenseRules.zone(
-		grids[defense:GetAttribute(ATTR.Grid) :: number],
-		stats,
-		defense:GetAttribute(ATTR.X) :: number,
-		defense:GetAttribute(ATTR.Z) :: number,
-		defense:GetAttribute(ATTR.Rotation) :: number,
-		groundY
-	)
 	defense:SetAttribute(ATTR.Spent, (defense:GetAttribute(ATTR.Spent) :: number) + nextTier.cost)
-	local before = UpgradeRules.stats(id, tier)
-	if stats.hp and before and before.hp then
-		defense:SetAttribute(ATTR.MaxHp, stats.hp)
-		if not broken[defense] then
-			defense:SetAttribute(ATTR.Hp, (defense:GetAttribute(ATTR.Hp) :: number) + stats.hp - before.hp)
-		end
-	end
-	defense:SetAttribute(ATTR.Zone, zone.cframe)
-	defense:SetAttribute(ATTR.ZoneSize, zone.size)
+	refit(defense, stats, statsOf(defense, tier))
 	-- Last: Trap, Tower and clients reload stats and zone when it changes.
 	defense:SetAttribute(ATTR.Tier, tier + 1)
 	return true
@@ -474,11 +517,17 @@ function DefenseService.start(
 	state.Parent = ReplicatedStorage
 	folder.Parent = workspace
 	EnemyService.setDefenses(DefenseService.targets, DefenseService.walls, DefenseService.attacked)
+	WeaponService.setNearTrap(DefenseService.nearTrap)
 	-- A new Specialization reaches every one of the player's defenses of that form (PerkRules.ATTR.Specs).
+	-- Its zone and max HP follow first, so Trap and Tower reload both on the Specs change.
 	PerkService.onSpecs(function(player, form)
 		local specs = PerkService.specs(player, form)
 		for defense in placed do
 			if defense:GetAttribute(ATTR.Owner) == player.UserId and defense:GetAttribute(ATTR.Defense) == form then
+				local stats = statsOf(defense, nil, specs)
+				if stats then
+					refit(defense, stats, statsOf(defense))
+				end
 				defense:SetAttribute(PerkRules.ATTR.Specs, specs)
 			end
 		end

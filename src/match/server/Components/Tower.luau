@@ -2,7 +2,9 @@
 -- A tower picks a target among the enemies in range (its zone, DefenseRules.pickTarget with its `target`
 -- mode, Marked enemies first), fires, then waits out its cooldown. With `chain`, the shot jumps on from the target to nearby enemies
 -- that have `chainNeeds` (DefenseRules.chain), worked out as it fires. With `volley` it also shoots the next
--- enemies in range by its mode, up to `volley` in all (Chain carries a line from the tower to each). After the
+-- enemies in range by its mode, up to `volley` in all (Chain carries a line from the tower to each). With
+-- `pierce`, each shot goes on through that many enemies behind the one it hits (DefenseRules.pierce; Chain
+-- carries a line on to each). After the
 -- windup it hits the target, the chained or volleyed enemies and any within `splash` of the target
 -- (DefenseService.strike), and leaves its surface under the target. Target and Chain, then FiredAt, tell clients
 -- what it shot. Its modifiers (DefenseService) scale its
@@ -50,6 +52,7 @@ return function(instance: Instance): Types.Cleanup
 	end)
 	local specialized = instance:GetAttributeChangedSignal(PerkRules.ATTR.Specs):Connect(function()
 		stats = load() or stats
+		zone = DefenseRules.readZone(instance:GetAttributes()) or zone
 	end)
 	local tower = instance
 	local body = instance.PrimaryPart.CFrame
@@ -137,6 +140,20 @@ return function(instance: Instance): Types.Cleanup
 			local enemy = inRange[picks[i]]
 			table.insert(hits, enemy)
 			table.insert(jumps, { body.Position, center(enemy) })
+		end
+		if (stats.pierce or 0) > 0 then
+			local all, index = {}, {}
+			for i, enemy in bodies do
+				all[i] = candidate(enemy)
+				index[enemy.instance] = i
+			end
+			for _, pick in picks do
+				local shot = inRange[pick]
+				for _, behind in DefenseRules.pierce(all, index[shot.instance], body.Position, stats.pierce or 0) do
+					table.insert(hits, bodies[behind])
+					table.insert(jumps, { center(shot), center(bodies[behind]) })
+				end
+			end
 		end
 		readyAt = time + DefenseService.cooldown(tower, stats)
 		tower:SetAttribute(ATTR.Target, center(target))

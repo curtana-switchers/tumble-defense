@@ -252,17 +252,19 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (their elements come from Infusion threads).
 
 ## Threads and perk cards
-- **Perk cards:** after each won round, each player picks 1 of 3 from a pool of trap threads, weapon threads, run boons and **Dares**. A Dare makes the run harder for a reward (bonus coins or score), e.g. **Ironclad** (more Armored enemies) or **Glowing** (more Enchanted enemies). Everything lasts until the run ends.
+- **Perk cards:** after each won round, each player picks 1 of 3 from a pool of trap threads, weapon threads, run boons and **Dares**. A Dare makes the run harder for a reward (bonus coins or score): **Ironclad** ✓ (more Armored enemies), **Glowing** ✓ (more Enchanted enemies), **Horde** ✓ (more enemies, coins per wave cleared), **Hasty** ✓ (faster enemies), **Thick Hide** ✓ (tougher enemies). Everything lasts until the run ends.
 - Data-driven: a new thread is a Config entry, not a new system. Each thread lists compatible families or forms; incompatible ones never appear for that player's loadout. No duplicate thread on one item.
 - Slots ✓: a trap form takes up to 2 **Specializations**; a weapon takes 1 **Technique** + 1 **Infusion or Synergy**. Weapon threads belong to the player: after a weapon swap, ones the new weapon can't use go dormant (still holding their slot).
 - Dares ✓ are team-wide: one player's pick changes everyone's waves and pays the team; once taken it leaves every pool.
 - Run boons ✓: Spring Step (speed), Thick Skin (resistance), Coin Purse (coins once).
 
 **Trap Specializations** (more per family as data):
-- Kinetic ✓: **Hair Trigger** (shorter cooldown, less damage), **Heavyweight** (launches harder, longer cooldown), **Dizzying** (hits Stagger, less damage; not the Stone Crusher).
-- Elemental ✓: **Wide Spill** (wider surface, longer cooldown), **Quick Drip** (shorter cooldown, smaller surface).
-- Lightning Spire ✓: **Long Arc** (chains further, less damage), **Overcharge** (more damage, longer cooldown).
-- Sentry: **Skyhunter** (prefers flying, better vertical aim, weaker vs ground), **Boss Hunter** (prefers elites), **Mage Hunter** (prefers casters and ranged), **Piercing** (+1 pierce, less damage).
+- Kinetic ✓: **Hair Trigger** (shorter cooldown, less damage; also Rune and Mechanical), **Heavyweight** (launches harder, longer cooldown; also the Swinging Log), **Dizzying** (hits Stagger, less damage; not the Stone Crusher).
+- Elemental ✓: **Wide Spill** (wider surface, longer cooldown), **Quick Drip** (shorter cooldown, smaller surface), both also on Hot Coals and Tar Pit; sprayers: **Long Nozzle** ✓ (reaches further, longer cooldown), **Potent** ✓ (2 stacks per hit, shorter reach).
+- Rune ✓: **Barbed** (Spike Tiles, Snare: hits also Bruise, less damage).
+- Thorn Hedge ✓: **Ironbark** (more HP, weaker thorns), **Briar** (stronger thorns, less HP).
+- Lightning Spire ✓: **Long Arc** (chains further, less damage), **Overcharge** (more damage, longer cooldown; any Sentry).
+- Sentry: **Piercing** ✓ (Arrow Tower, Ballista: shots go through 1 more enemy, less damage), **Eagle Eye** ✓ (longer range, longer cooldown), **Skyhunter** (prefers flying, better vertical aim, weaker vs ground), **Boss Hunter** (prefers elites), **Mage Hunter** (prefers casters and ranged).
 - Ricochet: **Magnet Core** (impacts pull enemies together; less damage, fewer bounces), **Split Shot** (splits into fragments after its last bounce; less main damage).
 - Jinx Sigil Inscriptions (Jinx Sigil only): **Wobble** (Weakened), **Expose** (Exposed), **Hush** (Hushed).
 
@@ -270,16 +272,16 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 
 | Thread | Effect | Tradeoff |
 |:-|:-|:-|
-| Cleave | Wider arc or spread | Less single-target damage |
-| Penetration | Hits pass through more enemies | Falloff per hit |
-| Concussive | More knockback and Staggered | Less damage |
-| Finisher | Bonus damage below an HP threshold | None vs healthy enemies |
+| Cleave ✓ | Wider arc or spread | Less single-target damage |
+| Penetration ✓ | Hits pass through more enemies | Falloff per hit |
+| Concussive ✓ | More knockback and Staggered | Less damage |
+| Finisher ✓ | Bonus damage below an HP threshold | None vs healthy enemies |
 | Spellbreaker | Hits interrupt casts | Shared internal cooldown |
-| Rapid Tempo | Faster attacks | Less damage per attack |
+| Rapid Tempo ✓ | Faster attacks | Less damage per attack |
 | Weak Point | Bonus on weak points | Less damage elsewhere |
-| Heavy Impact | Bonus vs large enemies | Less vs small |
-| Bruiser | Applies Bruised | Less immediate damage |
-| Ricochet | Projectiles bounce to a nearby enemy | Falloff per bounce |
+| Heavy Impact ✓ | Bonus vs large enemies | Less vs small |
+| Bruiser ✓ | Applies Bruised | Less immediate damage |
+| Ricochet ✓ | Projectiles bounce to a nearby enemy | Falloff per bounce |
 
 **Weapon Infusions** (milder than traps: weapons build statuses up, traps apply them strongly over areas): **Cinder** (Burning), **Frost** (Chilled → Frozen), **Storm** (Shock; reacts with Wet), **Rust** (stacking Rusted, capped), **Jinx** (Exposed or Weakened).
 
@@ -287,14 +289,14 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 
 | Thread | Effect | Pairs with |
 |:-|:-|:-|
-| Shatterpoint | Bonus vs Chilled/Frozen | Frost Gargoyle, Frost |
-| Livewire | Hitting a Wet enemy arcs to 1 nearby (internal cooldown) | Rain Cloud, Storm |
-| Rust Buster | Bonus vs Rusted | Rust Gargoyle + Arbalest / Maul |
-| Snare Hunter | Bonus vs Rooted | Bramble Bed, Snare + melee |
+| Shatterpoint ✓ | Bonus vs Chilled/Frozen | Frost Gargoyle, Frost |
+| Livewire ✓ | Hitting a Wet enemy arcs to 1 nearby (internal cooldown) | Rain Cloud, Storm |
+| Rust Buster ✓ | Bonus vs Rusted | Rust Gargoyle + Arbalest / Maul |
+| Snare Hunter ✓ | Bonus vs Rooted | Bramble Bed, Snare + melee |
 | Jinx Collector | Killing a Jinxed enemy passes a weaker jinx to 1 nearby | Jinx Sigil + Jinx Book |
-| Pinball | Bonus impact damage on launched or knocked enemies | Kinetic + blunt |
-| Killbox Mark | Hits apply Marked; the next trap hit on it consumes it for a small bonus | Any damage trap |
-| Finisher's Momentum | A kill near an active trap gives brief attack speed | Any trap build |
+| Pinball ✓ | Bonus impact damage on launched or knocked enemies | Kinetic + blunt |
+| Killbox Mark ✓ | Hits apply Marked; the next defense hit on it consumes it for a small bonus | Any damage trap |
+| Finisher's Momentum ✓ | A kill near an active trap gives brief attack speed | Any trap build |
 
 ## Enemies
 | Size | Enemy | HP | Speed | Knockback | Core damage | Other |
@@ -316,6 +318,8 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 | Gloom | Nearby players move slower and deal less damage |
 
 Dares raise how often Armored and Enchanted enemies appear. Planned tags: **Flying**, **Elite**, **Caster**, **Ranged**, **Boss** (a boss designed with the user).
+
+**Weak points** (planned, 2026-11-02): every enemy kind has its own weak spots on named body parts; weapon hits on one deal bonus damage. Spots, visuals and the bonus are designed with the user.
 
 **Map hazard:** a Tumble Pit defeats any enemy that falls in ✓.
 
@@ -345,7 +349,7 @@ A decorated social hub: queue pads (Survival ✓, Versus), group forming, loadou
 7. Crowd-control diminishing returns apply to every source.
 
 ## Open
-- Enemy roster for Flying, Elite, Caster, Ranged and the boss; how Flying enemies treat Barricades and floor traps.
+- Enemy roster for Flying, Elite, Caster, Ranged and the boss; weak spots per enemy; how Flying enemies treat Barricades and floor traps.
 - Rounds per map, maps per run.
 - Data layer: a library such as ProfileStore or our own (decided in its task).
 - Versus: a run with perks, or a single match.

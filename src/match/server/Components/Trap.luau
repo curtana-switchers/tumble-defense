@@ -72,6 +72,7 @@ return function(instance: Instance): Types.Cleanup
 	end)
 	local specialized = instance:GetAttributeChangedSignal(PerkRules.ATTR.Specs):Connect(function()
 		stats = load() or stats
+		zone = DefenseRules.readZone(instance:GetAttributes()) or zone
 	end)
 	local trap = instance
 	local body = instance.PrimaryPart.CFrame

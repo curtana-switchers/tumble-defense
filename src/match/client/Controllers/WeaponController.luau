@@ -365,7 +365,10 @@ function WeaponController.start()
 	local function fire(character: Model, root: BasePart, weapon: Types.WeaponId, stats: Types.WeaponStats): number
 		local ray = WeaponRules.aims(stats)
 		local threads = PerkRules.activeThreads(PerkRules.decodeSet(player:GetAttribute(PerkRules.ATTR.Perks)), weapon)
-		local link = PerkRules.weaponLink(WeaponRules.link(stats, WeaponAnimator.attacked(stats.interval)), threads)
+		local momentumUntil = player:GetAttribute(WeaponRules.ATTR.MomentumUntil)
+		local moving = typeof(momentumUntil) == "number" and workspace:GetServerTimeNow() < momentumUntil
+		local link =
+			PerkRules.weaponLink(WeaponRules.link(stats, WeaponAnimator.attacked(stats.interval)), threads, moving)
 		local reach = if ray then link.range else link.range + Config.MELEE_REACH_FORGIVE
 		local aim, target, picked = takeAim(character, root, stats.range, reach, not ray)
 		local origin = WeaponRules.aimOrigin(root.Position)
