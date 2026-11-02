@@ -1372,12 +1372,61 @@ function DefenseModel.build(
 	return model
 end
 
+-- Placement previews of a defense that pushes the way it faces (`push` "Facing"): a flat arrow floating
+-- FACING_ARROW_GAP studs past the model's farthest part out from the surface (below a hanging log), pointing the
+-- way it faces. Call after the model is built. Its parts are
+-- "FacingArrow" (shaft) and "FacingArrowHead" (two wedges, kept a hair apart so no faces meet).
+local FACING_ARROW_GAP = 1.5
+local FACING_ARROW = { shaft = 2.4, shaftWidth = 0.7, head = 1.6, headWidth = 2.4, thick = 0.2, seam = 0.02 }
+-- How see-through `tint` leaves the arrow, so it stands out from the preview.
+local FACING_ARROW_TRANSPARENCY = 0.1
+
+function DefenseModel.addFacingArrow(model: Model, cframe: CFrame, size: Vector3)
+	local a = FACING_ARROW
+	local total = a.shaft + a.head
+	local out = cframe.UpVector
+	local farthest = size.Y / 2
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			local half = part.Size / 2
+			local reach = math.abs(part.CFrame.RightVector:Dot(out)) * half.X
+				+ math.abs(part.CFrame.UpVector:Dot(out)) * half.Y
+				+ math.abs(part.CFrame.LookVector:Dot(out)) * half.Z
+			farthest = math.max(farthest, (part.Position - cframe.Position):Dot(out) + reach)
+		end
+	end
+	-- Centered over the body, -Z forward; the head's back edge at z = total / 2 - a.head.
+	local frame = cframe * CFrame.new(0, farthest + FACING_ARROW_GAP, 0)
+	local headBack = total / 2 - a.head
+	local shaft = makePart("FacingArrow", model)
+	shaft.Material = Enum.Material.Neon
+	shaft.Size = Vector3.new(a.shaftWidth, a.thick, a.shaft)
+	shaft.CFrame = frame * CFrame.new(0, 0, headBack + a.seam + a.shaft / 2)
+	for _, side in { 1, -1 } do
+		local wedge = Instance.new("WedgePart")
+		wedge.Name = "FacingArrowHead"
+		wedge.Anchored = true
+		wedge.CanCollide = false
+		wedge.CanTouch = false
+		wedge.Material = Enum.Material.Neon
+		-- The wedge's Y (its tall edge) turned to lie sideways; its point is forward on the center line.
+		wedge.Size = Vector3.new(a.thick, a.headWidth / 2, a.head)
+		wedge.CFrame = frame
+			* CFrame.new(side * (a.headWidth / 4 + a.seam / 2), 0, headBack - a.head / 2)
+			* CFrame.Angles(0, 0, -side * math.pi / 2)
+		wedge.Parent = model
+	end
+end
+
 -- Tints every part of a preview model and makes it see-through.
 function DefenseModel.tint(model: Model, color: Color3, transparency: number)
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Color = color
-			part.Transparency = if part == model.PrimaryPart then 1 else transparency
+			part.Transparency = if part == model.PrimaryPart
+				then 1
+				elseif string.find(part.Name, "^FacingArrow") then FACING_ARROW_TRANSPARENCY
+				else transparency
 			part.CanQuery = false
 			part.CanCollide = false
 		elseif part:IsA("Light") then

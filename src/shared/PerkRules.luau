@@ -381,6 +381,15 @@ function PerkRules.pierce(threads: { PerkStats }): (number, number)
 	return count, falloff
 end
 
+-- Extra bounces `threads` give a Thrown weapon.
+function PerkRules.bounces(threads: { PerkStats }): number
+	local count = 0
+	for _, thread in threads do
+		count += thread.bounces or 0
+	end
+	return count
+end
+
 -- The first Killbox Mark in `threads`, if any.
 function PerkRules.killbox(threads: { PerkStats }): Types.PerkKillbox?
 	for _, thread in threads do

@@ -117,7 +117,8 @@ function LoadoutMenu.start(options: Options)
 	-- Puts trap `id` in starter slot `index`, flying in from `from`.
 	local function put(index: number, id: Types.DefenseId, from: GuiObject)
 		pending, picked = nil, nil
-		local new, changed = LoadoutRules.setStarterTrap(LoadoutRules.readSlots(player:GetAttributes()), index, id)
+		local new, changed =
+			LoadoutRules.setStarterTrap(LoadoutRules.readSlots(player:GetAttributes()), index, id, options.sandbox)
 		if not new or (changed and tooPoor(options.swapCost())) then
 			return
 		end

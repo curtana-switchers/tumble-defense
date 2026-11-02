@@ -11,8 +11,9 @@
 -- strike, an Infusion's element hit to the last one, bonus damage per enemy, Livewire's and Ricochet's arcs,
 -- Penetration (a Ray shot goes on through more enemies), Killbox Mark (EnemyService.primeKillbox) and Finisher's
 -- Momentum (a kill near a working trap, `setNearTrap`, speeds attacks up; MomentumUntil). A Thrown
--- weapon's strike flies out and back (WeaponRules.flight), checked every frame, hitting each enemy it meets
--- once per leg; the player's Aim attribute lets every client draw it. A Missile weapon's strike is a homing bolt
+-- weapon's strike flies out, bounces from enemy to enemy and comes back (WeaponRules.boomerangStep), run every
+-- frame; an attack that arrives while it is out waits for it (up to THROWN_QUEUE seconds) instead of being
+-- dropped. The player's Aim attribute lets every client draw it. A Missile weapon's strike is a homing bolt
 -- run every frame (`cast`); clients draw their own copy from the same aim. An Arrow weapon's strike is an arrow
 -- lofted onto what the aim points at, run every frame (`loose`), drawn the same way. Weapons with `marks` Mark
 -- what they hit.
@@ -50,6 +51,9 @@ type Holder = {
 	arcReadyAt: { [Types.PerkArc]: number },
 	-- Server time Finisher's Momentum ends.
 	momentumUntil: number,
+	-- A thrown weapon is out, and the attack that came in meanwhile (aim, origin, when).
+	thrownOut: boolean,
+	queued: { aim: Vector3, origin: Vector3, at: number }?,
 	connection: RBXScriptConnection,
 }
 
@@ -69,6 +73,10 @@ end
 local function now(): number
 	return workspace:GetServerTimeNow()
 end
+
+-- Seconds an attack sent while a thrown weapon is still out waits for it to come back (the thrower's client
+-- sees its own copy land a little sooner or later).
+local THROWN_QUEUE = 0.4
 
 -- Gives a character its holder's weapon in hand, replacing any it had.
 local function arm(player: Player, character: Model)
@@ -101,6 +109,7 @@ function WeaponService.equip(player: Player, weapon: Types.WeaponId)
 	holder.weapon = weapon
 	holder.nextAttackAt = 0
 	holder.step = nil
+	holder.thrownOut, holder.queued = false, nil
 	player:SetAttribute(WeaponRules.ATTR.Weapon, weapon)
 	if player.Character then
 		task.spawn(arm, player, player.Character)
@@ -117,6 +126,7 @@ function WeaponService.add(player: Player, weapon: Types.WeaponId)
 		attackedAt = 0,
 		arcReadyAt = {},
 		momentumUntil = 0,
+		thrownOut = false,
 		connection = player.CharacterAdded:Connect(function(character)
 			arm(player, character)
 		end),
@@ -215,6 +225,10 @@ end
 
 local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 	local holder = holders[player]
+	if holder and holder.thrownOut then
+		holder.queued = { aim = sentAim, origin = sentOrigin, at = now() }
+		return
+	end
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local trusted = PlayerService.position(player)
 	if not holder or not trusted or not root or not root:IsA("BasePart") then
@@ -334,41 +348,79 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		end
 	end
 
-	-- Out to `range` (or just short of a wall) and back to the player, hitting each enemy once per leg. Ends
-	-- early on a swap or once the player is down.
+	-- Out, bouncing and back (WeaponRules.boomerangStep). Ends early on a swap or once the player is down; once
+	-- it's back, an attack that waited for it goes.
 	local function throw(step: Types.WeaponStrike, origin: Vector3, character: Model)
-		local flight = stats.flight or 0
-		local wall = workspace:Raycast(origin, aim * link.range, arenaParams(character))
-		local far = if wall then origin + aim * math.max(0, wall.Distance - 1) else origin + aim * link.range
-		local width = stats.width or 0
-		local startedAt = now()
-		local position = origin
-		local hitOut: { [Folder]: true } = {}
-		local hitBack: { [Folder]: true } = {}
+		local params = arenaParams(character)
+		local flight = {
+			speed = stats.speed or 0,
+			range = link.range,
+			width = stats.width or 0,
+			bounces = (stats.bounces or 0) + PerkRules.bounces(threads),
+			reach = stats.bounceReach or 0,
+		}
+		local function wall(from: Vector3, move: Vector3): Vector3?
+			local result = workspace:Raycast(from, move, params)
+			return result and result.Position
+		end
+		local function clear(from: Vector3, to: Vector3): boolean
+			local result = workspace:Raycast(from, to - from, params)
+			return result == nil or result.Distance >= (to - from).Magnitude - 1
+		end
+		local boomerang = WeaponRules.newBoomerang(origin, aim)
+		local lastAt = now()
+		local debug = RunService:IsStudio() and player:GetAttribute("DebugHits") == true
+		holder.thrownOut, holder.queued = true, nil
 		local connection
+		local function finish()
+			connection:Disconnect()
+			if holders[player] ~= holder or holder.weapon ~= weapon or not holder.thrownOut then
+				return
+			end
+			holder.thrownOut = false
+			local queued = holder.queued
+			holder.queued = nil
+			if queued and now() - queued.at <= THROWN_QUEUE then
+				task.spawn(attack, player, queued.aim, queued.origin)
+			end
+		end
 		connection = RunService.Heartbeat:Connect(function()
 			local current = now()
 			local at = PlayerService.position(player)
 			if not at or not stillHeld() then
-				connection:Disconnect()
+				finish()
 				return
 			end
-			local before = position
-			local back
-			position, back = WeaponRules.flight(origin, far, WeaponRules.aimOrigin(at), current - startedAt, flight)
-			local heading = position - before
-			-- Knocked along the flight.
-			local from = position - (if heading.Magnitude > 1e-3 then heading.Unit else aim)
-			local hit = if back then hitBack else hitOut
+			local bodies: { WeaponRules.BoomerangBody }, byKey: { [unknown]: EnemyService.EnemyBody } = {}, {}
 			for _, body in EnemyService.bodies(current - lag()) do
 				local center = body.position + Vector3.new(0, body.radius, 0)
-				if not hit[body.instance] and (center - position).Magnitude <= body.radius + width then
-					hit[body.instance] = true
-					land(body, step, true, from)
-				end
+				table.insert(bodies, { key = body.instance, center = center, radius = body.radius })
+				byKey[body.instance] = body
 			end
-			if current - startedAt >= flight then
-				connection:Disconnect()
+			local before = boomerang.position
+			local hits, caught = WeaponRules.boomerangStep(
+				boomerang,
+				current - lastAt,
+				flight,
+				bodies,
+				WeaponRules.aimOrigin(at),
+				wall,
+				clear
+			)
+			lastAt = current
+			for _, hit in hits do
+				if debug then
+					print(
+						`[DebugHits] boomerang hit {byKey[hit.key].instance.Name} ({boomerang.hits} of {flight.bounces + 1})`
+					)
+				end
+				land(byKey[hit.key], step, true, before)
+			end
+			if caught then
+				if debug then
+					print(`[DebugHits] boomerang caught after {boomerang.time} s, {boomerang.hits} hits`)
+				end
+				finish()
 			end
 		end)
 	end

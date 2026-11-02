@@ -7,7 +7,8 @@
 -- the shop puts away the defense being placed.
 -- The menu lists the loadout's trap slots (LoadoutRules.slotAttr), then the defenses always in it (the Barricade, key
 -- G). Pick a defense (button or key) and a
--- see-through preview snaps to the grid under the crosshair: green
+-- see-through preview (with an arrow over it for a defense that pushes the way it faces) snaps to the grid
+-- under the crosshair: green
 -- where it fits, yellow where its reach misses every enemy lane (still placeable), red with the reason where
 -- not; the cells enemies walk over are tinted meanwhile, and the defense's zone (DefenseRules.zone) shows in the
 -- same color. A wall trap whose zone stays above the enemies counts as missing too. Left mouse places (RequestPlaceDefense), R turns it
@@ -837,8 +838,12 @@ function BuildController.start()
 			local cframe, size = BuildRules.bodyOf(grid, stats, piece[1], piece[2], turns)
 			local model = previews[k]
 			if not model then
-				model = DefenseModel.build(id, stats, cframe, size, zone)
-				previews[k] = model
+				local built = DefenseModel.build(id, stats, cframe, size, zone)
+				if stats.push == "Facing" then
+					DefenseModel.addFacingArrow(built, cframe, size)
+				end
+				model = built
+				previews[k] = built
 			end
 			model:PivotTo(cframe)
 			local color = if problems[k] then BLOCKED_COLOR elseif reaches then FITS_COLOR else MISSES_COLOR

@@ -986,7 +986,7 @@ Config.WEAPONS = {
 		recoil = 1.2,
 		strikeSound = "BowTwang",
 	},
-	-- Flies out and back, hitting everything on its way both ways; thrown again once it is back.
+	-- Flies out, bounces from enemy to enemy, then back; thrown again once it is back. No knockback.
 	Boomerang = {
 		displayName = "Boomerang",
 		order = 7,
@@ -995,13 +995,15 @@ Config.WEAPONS = {
 		framework = "Thrown",
 		element = "Physical",
 		damage = 22,
-		interval = 1,
+		interval = 0.6,
 		range = 30,
 		width = 2,
-		flight = 0.8,
+		speed = 60,
+		bounces = 3,
+		bounceReach = 15,
 		arc = 0,
-		knockback = 15,
-		lift = 8,
+		knockback = 0,
+		lift = 0,
 		strikes = { { at = 0.15 } },
 		color = Color3.fromRGB(250, 200, 60),
 		recoil = 0.6,
@@ -1607,6 +1609,16 @@ Config.PERKS = {
 		tradeoff = "The bounce only deals damage",
 		frameworks = { "Bow", "Crossbow", "Wand" } :: { Types.WeaponFramework },
 		arcs = { share = 0.6, radius = 10, cooldown = 0 },
+	},
+	Rebound = {
+		displayName = "Rebound",
+		order = 8.5,
+		kind = "Technique",
+		text = "Bounces to 2 more enemies",
+		tradeoff = "-15% damage",
+		frameworks = { "Thrown" } :: { Types.WeaponFramework },
+		bounces = 2,
+		damage = 0.85,
 	},
 	-- Weapon Infusions.
 	Cinder = {

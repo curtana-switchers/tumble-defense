@@ -358,8 +358,9 @@ export type WeaponFramework = "Blade" | "Polearm" | "Blunt" | "Bow" | "Crossbow"
 
 -- How a framework finds its hits. Arc: every enemy within `range` studs and `arc` degrees of the level aim.
 -- Ray: the first enemy along the aim ray (within `width` studs of it), up to `range` studs. Thrown: flies out
--- along the aim up to `range` studs (or a wall) and back to the thrower over `flight` seconds, hitting each
--- enemy within `width` of it once on the way out and once on the way back (WeaponRules.flight). Missile: a
+-- along the aim at `speed` up to `range` studs (or a wall); the first enemy within `width` of it is hit, and it
+-- bounces on to the nearest enemy in sight within `bounceReach` studs it hasn't hit, `bounces` times, then flies
+-- back to the thrower (WeaponRules.boomerangStep), who throws again once it's back. Missile: a
 -- homing bolt at `speed` studs per second that locks onto the enemy nearest the aim, flies off at a random angle
 -- and curves onto it (WeaponRules.missileHeading), hitting the first enemy within `width` of it, up to `range`
 -- studs of flight or a wall. Arrow: an arrow at `speed` studs per second, lofted so it comes down on what the aim
@@ -441,10 +442,11 @@ export type WeaponStats = {
 	chain: { WeaponChainStep }?,
 	-- Ray, Thrown, Missile and Arrow: studs beside the ray or the flying weapon a body may be and still be hit (default 0).
 	width: number?,
-	-- Thrown: seconds out and back, from its strike (at most the interval after it).
-	flight: number?,
-	-- Missile and Arrow: studs per second it flies.
+	-- Missile, Arrow and Thrown: studs per second it flies.
 	speed: number?,
+	-- Thrown: times it bounces on to another enemy after the first hit, and how far (studs) it looks for one.
+	bounces: number?,
+	bounceReach: number?,
 	-- Seconds each hit Marks the enemy (a tag towers prefer; EnemyService.mark), nil = none.
 	marks: number?,
 	color: Color3,
@@ -588,7 +590,7 @@ export type DareBoost = { speed: number, hp: number }
 -- `knockbackAdd` and `lift` add, `status` adds a stack with every strike, `element` makes the attack's last strike
 -- also hit with that element (one stack of its status, can set off reactions), `bonus`, `arcs`, `killbox` and
 -- `momentum` as above; `pierce` (Ray weapons) lets a shot go on through that many more enemies, each taking
--- `pierceFalloff` times the one before.
+-- `pierceFalloff` times the one before; `bounces` (Thrown weapons) adds that many bounces.
 -- Specializations: `damage`, `cooldown`, `reach` and `hp` multiply, `knockback` multiplies knockback and lift,
 -- `status` replaces the hit's status, `extraStatus` adds one more on every hit, `stacks` adds that many more
 -- stacks of each status the hit gives, `leavesRadius`, `chain` and `pierce` add.
@@ -626,6 +628,7 @@ export type PerkStats = {
 	stacks: number?,
 	pierce: number?,
 	pierceFalloff: number?,
+	bounces: number?,
 	killbox: PerkKillbox?,
 	momentum: PerkMomentum?,
 	buff: { kind: BuffKind, value: number }?,

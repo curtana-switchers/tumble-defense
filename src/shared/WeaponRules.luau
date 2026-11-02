@@ -53,13 +53,11 @@ for id, stats in Config.WEAPONS do
 	assert(stats.startSound == nil or Config.SOUNDS[stats.startSound], `{id}: unknown startSound`)
 	assert(stats.hitSound == nil or Config.SOUNDS[stats.hitSound], `{id}: unknown hitSound`)
 	if Config.WEAPON_FRAMEWORKS[stats.framework].hit == "Thrown" then
-		local flight = stats.flight
-		assert(flight and flight > 0, `{id}: a Thrown weapon needs a flight`)
 		assert(#stats.strikes == 1 and stats.chain == nil, `{id}: a Thrown weapon throws once per attack`)
-		assert(stats.strikes[1].at + flight <= stats.interval, `{id}: back after the next throw`)
+		assert(stats.bounces and stats.bounceReach, `{id}: a Thrown weapon needs bounces and a bounceReach`)
 	end
 	local hit = Config.WEAPON_FRAMEWORKS[stats.framework].hit
-	if hit == "Missile" or hit == "Arrow" then
+	if hit == "Missile" or hit == "Arrow" or hit == "Thrown" then
 		local speed = stats.speed
 		assert(speed and speed > 0, `{id}: a {hit} weapon needs a speed`)
 	end
@@ -273,22 +271,133 @@ function WeaponRules.inArc(
 	return angle <= math.rad(arc) / 2 + slack
 end
 
--- Studs a thrown weapon swings out to the right of a straight line, at the middle of each leg.
-WeaponRules.FLIGHT_CURVE = 1.5
+-- Thrown weapons (boomerangStep): how much faster than `speed` one flies home, how near (studs) the thrower's
+-- shoulders it is caught, and the most seconds a throw lasts (it is caught wherever it is then).
+WeaponRules.THROWN_HOME_SPEED = 1.3
+WeaponRules.THROWN_CATCH = 2
+WeaponRules.THROWN_MAX_TIME = 4
 
--- Where a thrown weapon is `t` seconds into a flight of `flight` seconds from `origin` out to `far` and back to
--- `home` (the thrower's shoulders now), and whether it is on its way back. It slows into the turn and speeds up
--- coming home, curving out to the right a little each way.
-function WeaponRules.flight(origin: Vector3, far: Vector3, home: Vector3, t: number, flight: number): (Vector3, boolean)
-	local u = math.clamp(t / flight, 0, 1)
-	local back = u > 0.5
-	local from, to = if back then far else origin, if back then home else far
-	local alpha = if back then ((u - 0.5) * 2) ^ 2 else 1 - (1 - u * 2) ^ 2
-	local line = to - from
-	local across = Vector3.new(-line.Z, 0, line.X)
-	local side = if across.Magnitude > 1e-3 then across.Unit * WeaponRules.FLIGHT_CURVE else Vector3.zero
-	-- Out leg curves right of the throw, the way back right of its own heading: one loop.
-	return from:Lerp(to, alpha) + side * math.sin(math.pi * alpha), back
+-- A flying thrown weapon, as WeaponRules.newBoomerang starts it. `target` is the enemy key it is bouncing to.
+export type Boomerang = {
+	position: Vector3,
+	aim: Vector3,
+	travelled: number,
+	time: number,
+	home: boolean,
+	target: unknown?,
+	hits: number,
+	hit: { [unknown]: true },
+}
+-- An enemy as boomerangStep sees it: any key the caller knows it by, its middle and radius.
+export type BoomerangBody = { key: unknown, center: Vector3, radius: number }
+
+function WeaponRules.newBoomerang(origin: Vector3, aim: Vector3): Boomerang
+	return { position = origin, aim = aim, travelled = 0, time = 0, home = false, target = nil, hits = 0, hit = {} }
+end
+
+-- The nearest body `boomerang` hasn't hit within `reach` studs of `from` (gap between surfaces) that `clear`
+-- says it can fly straight to, or nil.
+local function nextBounce(
+	boomerang: Boomerang,
+	from: Vector3,
+	reach: number,
+	bodies: { BoomerangBody },
+	clear: (from: Vector3, to: Vector3) -> boolean
+): BoomerangBody?
+	local best, bestGap = nil, reach
+	for _, body in bodies do
+		local gap = (body.center - from).Magnitude - body.radius
+		if not boomerang.hit[body.key] and gap <= bestGap and clear(from, body.center) then
+			best, bestGap = body, gap
+		end
+	end
+	return best
+end
+
+-- Moves `boomerang` on by `dt` seconds and returns the bodies it hit this step and whether it was caught. Out
+-- along its aim up to `range` studs (`wall` gives where a move first meets the arena, or nil), it hits the first
+-- body within `width` of it, then bounces at `speed` onto the nearest unhit body in sight within `reach`
+-- (`clear`), chasing it as it moves, up to `bounces` times; once out of range, blocked, out of bounces or of
+-- targets it flies home to `home` (the thrower's shoulders now), through walls, hitting nothing.
+function WeaponRules.boomerangStep(
+	boomerang: Boomerang,
+	dt: number,
+	stats: { speed: number, range: number, width: number, bounces: number, reach: number },
+	bodies: { BoomerangBody },
+	home: Vector3,
+	wall: (from: Vector3, move: Vector3) -> Vector3?,
+	clear: (from: Vector3, to: Vector3) -> boolean
+): ({ BoomerangBody }, boolean)
+	boomerang.time += dt
+	local before = boomerang.position
+	if boomerang.home or boomerang.time >= WeaponRules.THROWN_MAX_TIME then
+		boomerang.home = true
+		local offset = home - before
+		local move = stats.speed * WeaponRules.THROWN_HOME_SPEED * dt
+		if
+			offset.Magnitude <= math.max(move, WeaponRules.THROWN_CATCH)
+			or boomerang.time >= 2 * WeaponRules.THROWN_MAX_TIME
+		then
+			boomerang.position = home
+			return {}, true
+		end
+		boomerang.position = before + offset.Unit * move
+		return {}, false
+	end
+
+	local heading = boomerang.aim
+	if boomerang.target ~= nil then
+		local chased: BoomerangBody? = nil
+		for _, body in bodies do
+			if body.key == boomerang.target then
+				chased = body
+			end
+		end
+		-- Gone (killed by someone else): the nearest other in reach, else home.
+		chased = chased or nextBounce(boomerang, before, stats.reach, bodies, clear)
+		if not chased then
+			boomerang.home = true
+			return {}, false
+		end
+		boomerang.target = chased.key
+		local offset = chased.center - before
+		if offset.Magnitude > 1e-3 then
+			heading = offset.Unit
+		end
+	end
+	local length = stats.speed * dt
+	-- Turns home on the step that reaches `range` (positions are float32, so `travelled` may never quite get there).
+	local spent = false
+	if boomerang.target == nil and length >= stats.range - boomerang.travelled then
+		length, spent = math.max(0, stats.range - boomerang.travelled), true
+	end
+	local move = heading * length
+	local blocked = wall(before, move)
+	local position = blocked or before + move
+	boomerang.position = position
+	boomerang.travelled += (position - before).Magnitude
+
+	local hits = {}
+	for _, body in bodies do
+		if
+			not boomerang.hit[body.key]
+			and WeaponRules.segmentDistance(before, position, body.center) <= body.radius + stats.width
+		then
+			boomerang.hit[body.key] = true
+			boomerang.hits += 1
+			table.insert(hits, body)
+			local bounce = if boomerang.hits <= stats.bounces
+				then nextBounce(boomerang, body.center, stats.reach, bodies, clear)
+				else nil
+			boomerang.target = bounce and bounce.key
+			boomerang.home = bounce == nil
+			return hits, false
+		end
+	end
+	if blocked or (boomerang.target == nil and spent) then
+		boomerang.home = true
+	end
+	return hits, false
 end
 
 -- Magic missiles: seconds a missile takes to curve from its launch onto its target, the degrees each side of the

@@ -8,7 +8,8 @@
 -- turns the camera. The client only sends the aim direction and where it attacked from (RequestAttack);
 -- WeaponService runs the strikes and finds the hits. Tracers (from the muzzle), swing flashes, sounds and camera recoil per strike are this
 -- client's own guess at the result. Thrown weapons, magic missiles and arrows fly for every player (from their Aim
--- attribute), a thrown one's held copy hidden meanwhile, with a hit sound at each enemy it passes. In Studio, the LocalPlayer's DebugHits attribute
+-- attribute), a thrown one's held copy hidden meanwhile (no new throw until it's back), with a hit sound at each
+-- enemy it hits. In Studio, the LocalPlayer's DebugHits attribute
 -- prints what each attack aimed at.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -137,10 +138,13 @@ local function aimPoint(ray: Ray, character: Model, range: number): Vector3
 	return ray.Origin + direction * nearest
 end
 
--- A thrown weapon flying from `character`'s shoulders along `aim` and back (WeaponRules.flight, as the server
--- runs it), spinning, with its held copy hidden until it is back. Plays `hitSound` at each enemy it passes,
--- once a leg.
-local function flyThrown(character: Model, stats: Types.WeaponStats, aim: Vector3)
+-- Characters whose thrown weapon is out; the LocalPlayer throws again only once theirs is back.
+local thrownOut: { [Model]: true } = {}
+
+-- A thrown weapon flying from `character`'s shoulders along `aim`, bouncing `bounces` times and back
+-- (WeaponRules.boomerangStep, as the server runs it), spinning, with its held copy hidden until it is back.
+-- Plays `hitSound` at each enemy it hits.
+local function flyThrown(character: Model, stats: Types.WeaponStats, aim: Vector3, bounces: number)
 	local root = character:FindFirstChild("HumanoidRootPart")
 	local tool = character:FindFirstChildOfClass("Tool")
 	local held = tool and tool:FindFirstChild("Boomerang")
@@ -148,10 +152,22 @@ local function flyThrown(character: Model, stats: Types.WeaponStats, aim: Vector
 		return
 	end
 	local origin = WeaponRules.aimOrigin(root.Position)
-	local wall = workspace:Raycast(origin, aim * stats.range, arenaParams(character))
-	local far = if wall then origin + aim * math.max(0, wall.Distance - 1) else origin + aim * stats.range
-	local flight = stats.flight or 0
-	local width = stats.width or 0
+	local params = arenaParams(character)
+	local flight = {
+		speed = stats.speed or 0,
+		range = stats.range,
+		width = stats.width or 0,
+		bounces = (stats.bounces or 0) + bounces,
+		reach = stats.bounceReach or 0,
+	}
+	local function wall(from: Vector3, move: Vector3): Vector3?
+		local result = workspace:Raycast(from, move, params)
+		return result and result.Position
+	end
+	local function clear(from: Vector3, to: Vector3): boolean
+		local result = workspace:Raycast(from, to - from, params)
+		return result == nil or result.Distance >= (to - from).Magnitude - 1
+	end
 	-- A copy of the held one, laid flat; the original parts hide only on this client.
 	local flying = Instance.new("Model")
 	local hidden: { [BasePart]: number } = {}
@@ -169,27 +185,29 @@ local function flyThrown(character: Model, stats: Types.WeaponStats, aim: Vector
 	end
 	flying.PrimaryPart = flying:FindFirstChild(held.Name) :: BasePart?
 	flying.Parent = effects
-	local heard: { [boolean]: { [Instance]: true } } = { [false] = {}, [true] = {} }
-	local started = os.clock()
+	thrownOut[character] = true
+	local boomerang = WeaponRules.newBoomerang(origin, aim)
 	local connection
-	connection = RunService.RenderStepped:Connect(function()
-		local t = os.clock() - started
-		local home = if root.Parent then WeaponRules.aimOrigin(root.Position) else origin
-		local position, back = WeaponRules.flight(origin, far, home, t, flight)
-		local turn = CFrame.Angles(0, -t * THROWN_SPIN * math.pi * 2, 0)
+	connection = RunService.RenderStepped:Connect(function(dt)
+		local bodies = {}
+		for _, body in enemyBodies() do
+			table.insert(bodies, { key = body.model, center = body.part.Position, radius = body.radius })
+		end
+		local home = if root.Parent then WeaponRules.aimOrigin(root.Position) else boomerang.position
+		local hits, caught = WeaponRules.boomerangStep(boomerang, dt, flight, bodies, home, wall, clear)
+		local position = boomerang.position
+		local turn = CFrame.Angles(0, -boomerang.time * THROWN_SPIN * math.pi * 2, 0)
 		-- Laid flat (the main part's own axes level), spinning.
 		flying:PivotTo(CFrame.new(position) * turn)
-		for _, body in enemyBodies() do
-			if not heard[back][body.model] and (body.part.Position - position).Magnitude <= body.radius + width then
-				heard[back][body.model] = true
-				if stats.hitSound then
-					Sounds.play(stats.hitSound, position)
-				end
-				Effects.burst(position, stats.color, 6, 15, 0.4)
+		for _ in hits do
+			if stats.hitSound then
+				Sounds.play(stats.hitSound, position)
 			end
+			Effects.burst(position, stats.color, 6, 15, 0.4)
 		end
-		if t >= flight then
+		if caught or not character.Parent then
 			connection:Disconnect()
+			thrownOut[character] = nil
 			flying:Destroy()
 			for part, transparency in hidden do
 				part.Transparency = transparency
@@ -455,6 +473,11 @@ local function pierceOf(player: Player, weapon: Types.WeaponId): number
 	return (PerkRules.pierce(threads))
 end
 
+local function bouncesOf(player: Player, weapon: Types.WeaponId): number
+	local threads = PerkRules.activeThreads(PerkRules.decodeSet(player:GetAttribute(PerkRules.ATTR.Perks)), weapon)
+	return PerkRules.bounces(threads)
+end
+
 function WeaponController.start()
 	local player = Players.LocalPlayer
 	local requestAttack = Remotes.get("RequestAttack")
@@ -526,7 +549,7 @@ function WeaponController.start()
 				task.delay(stats.strikes[1].at, function()
 					local character = other.Character
 					if character and hit == "Thrown" then
-						flyThrown(character, stats, aim)
+						flyThrown(character, stats, aim, bouncesOf(other, weapon))
 					elseif character and hit == "Missile" then
 						flyMissile(character, stats, aim, pierceOf(other, weapon))
 					elseif character then
@@ -650,7 +673,7 @@ function WeaponController.start()
 			local hit = WeaponRules.framework(stats).hit
 			if hit == "Thrown" then
 				Sounds.play(stats.strikeSound, origin)
-				flyThrown(character, stats, aim)
+				flyThrown(character, stats, aim, PerkRules.bounces(threads))
 			elseif hit == "Missile" then
 				Sounds.play(stats.strikeSound, origin)
 				flyMissile(character, stats, aim, (PerkRules.pierce(threads)))
@@ -741,7 +764,8 @@ function WeaponController.start()
 			-- Used now, or too early to count.
 			tappedAt = nil
 		end
-		if wantsAttack and alive and weapon and stats and character and root and root:IsA("BasePart") then
+		local ready = not (character and thrownOut[character])
+		if wantsAttack and ready and alive and weapon and stats and character and root and root:IsA("BasePart") then
 			BuildController.noteAttack()
 			nextAttackAt = clock + fire(character, root, weapon, stats)
 		end

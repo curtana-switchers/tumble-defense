@@ -245,7 +245,7 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 | Wand | Spark Wand ✓ | Quick homing magic missiles, very forgiving | Easy status setup |
 | | Sunbeam Staff | Pulse stream while held, long range | Bonus vs debuffed enemies (capped) |
 | | Jinx Book | Slow semi-homing runes, low damage | Applies Exposed |
-| Thrown | Boomerang ✓ | Out and back, can hit twice | Narrow corridors, groups |
+| Thrown | Boomerang ✓ | Bounces between nearby enemies (3 bounces, 15 studs), no knockback, then back | Groups |
 | | Alchemist's Bombs | Auto-lobbed short-fuse bombs, area | Knockback into hazards |
 | — | Unarmed ✓ | Weak punches, knockback, loud satisfying sounds | For fun; levels like any form |
 
@@ -282,6 +282,7 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 | Heavy Impact ✓ | Bonus vs large enemies | Less vs small |
 | Bruiser ✓ | Applies Bruised | Less immediate damage |
 | Ricochet ✓ | Projectiles bounce to a nearby enemy | Falloff per bounce |
+| Rebound ✓ | Thrown weapons bounce to 2 more enemies | Less damage |
 
 **Weapon Infusions** (milder than traps: weapons build statuses up, traps apply them strongly over areas): **Cinder** (Burning), **Frost** (Chilled → Frozen), **Storm** (Shock; reacts with Wet), **Rust** (stacking Rusted, capped), **Jinx** (Exposed or Weakened).
 
