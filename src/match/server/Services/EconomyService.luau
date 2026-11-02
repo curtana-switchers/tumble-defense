@@ -39,7 +39,12 @@ local function flushPlayer(player: Player)
 	end
 end
 
-function EconomyService.add(player: Player)
+-- Opens `player`'s wallet with Config.START_COINS, or with `coins` they had before (rejoining).
+function EconomyService.add(player: Player, coins: number?)
+	if coins then
+		set(player, coins)
+		return
+	end
 	set(player, Config.START_COINS)
 	Analytics.coins(player, SOURCE, Config.START_COINS, Config.START_COINS, GAMEPLAY, "StartCoins")
 end

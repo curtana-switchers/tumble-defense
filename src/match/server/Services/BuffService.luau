@@ -71,6 +71,27 @@ function BuffService.get(player: Player, kind: Types.BuffKind): number
 	return ModifierRules.buff(buffs[player] or {}, kind, workspace:GetServerTimeNow())
 end
 
+-- A copy of `player`'s buffs by source.
+function BuffService.buffsOf(player: Player): { [string]: ModifierRules.Buff }
+	return table.clone(buffs[player] or {})
+end
+
+-- Gives `player` back `list` (from `buffsOf`), each for the time it has left.
+function BuffService.restore(player: Player, list: { [string]: ModifierRules.Buff })
+	local time = workspace:GetServerTimeNow()
+	for source, buff in list do
+		if buff.untilTime > time then
+			BuffService.add(
+				player,
+				source,
+				buff.kind,
+				buff.value,
+				if buff.untilTime < math.huge then buff.untilTime - time else nil
+			)
+		end
+	end
+end
+
 -- Drops every buff `player` has.
 function BuffService.clear(player: Player)
 	if buffs[player] then

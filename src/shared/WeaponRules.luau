@@ -105,15 +105,16 @@ function WeaponRules.aimOrigin(rootPosition: Vector3): Vector3
 end
 
 -- The unit aim for an attack by a character facing `facing`, at a point `toTarget` away: pitched toward it
--- (at most Config.AIM_MAX_PITCH), turned toward it at most Config.AIM_MAX_YAW from the facing.
-function WeaponRules.forwardAim(facing: Vector3, toTarget: Vector3): Vector3
+-- (at most Config.AIM_MAX_PITCH), turned toward it at most `maxYaw` degrees (default Config.AIM_MAX_YAW) from the facing.
+function WeaponRules.forwardAim(facing: Vector3, toTarget: Vector3, maxYaw: number?): Vector3
 	local front = Vector3.new(facing.X, 0, facing.Z)
 	front = if front.Magnitude > 1e-3 then front.Unit else Vector3.zAxis
 	local across = Vector3.new(toTarget.X, 0, toTarget.Z)
 	local heading = front
 	if across.Magnitude > 1e-3 then
 		local yaw = math.atan2(front:Cross(across.Unit).Y, front:Dot(across.Unit))
-		local turn = math.clamp(yaw, -math.rad(Config.AIM_MAX_YAW), math.rad(Config.AIM_MAX_YAW))
+		local limit = math.rad(maxYaw or Config.AIM_MAX_YAW)
+		local turn = math.clamp(yaw, -limit, limit)
 		heading = CFrame.fromAxisAngle(Vector3.yAxis, turn):VectorToWorldSpace(front)
 	end
 	local limit = math.rad(Config.AIM_MAX_PITCH)

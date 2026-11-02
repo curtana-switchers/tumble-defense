@@ -27,8 +27,8 @@ local function setSlots(player: Player, own: { [number]: Types.DefenseId })
 	end
 end
 
--- Gives `player` `weapon` and `traps` in their first slots, the rest empty.
-function LoadoutService.add(player: Player, weapon: Types.WeaponId, traps: { Types.DefenseId })
+-- Gives `player` `weapon` and `traps` in their slots (slot index -> defense id), the rest empty.
+function LoadoutService.add(player: Player, weapon: Types.WeaponId, traps: { [number]: Types.DefenseId })
 	if slots[player] then
 		return
 	end

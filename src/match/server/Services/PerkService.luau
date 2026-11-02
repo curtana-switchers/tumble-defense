@@ -61,19 +61,26 @@ local function show(player: Player, holder: Holder)
 	player:SetAttribute(ATTR.PerkExtra, if holder.extra then true else nil)
 end
 
-function PerkService.add(player: Player)
+-- Gives `player` no perks yet, or `set`, the ones they had before (rejoining).
+function PerkService.add(player: Player, set: Types.PerkSet?)
 	if holders[player] then
 		return
 	end
 	-- Joining mid-pick: no cards this round, so they count as picked (`deal` and `finish` reset it).
 	local holder =
-		{ set = PerkRules.newSet(), offers = {}, picked = true, rerolled = false, extra = false, prompted = {} }
+		{ set = set or PerkRules.newSet(), offers = {}, picked = true, rerolled = false, extra = false, prompted = {} }
 	holders[player] = holder
 	show(player, holder)
 end
 
 function PerkService.remove(player: Player)
 	holders[player] = nil
+end
+
+-- `player`'s perks for the run, or nil when they have none.
+function PerkService.setOf(player: Player): Types.PerkSet?
+	local holder = holders[player]
+	return holder and holder.set
 end
 
 -- Takes `card` for `player` if it still fits, applying it. False when it doesn't.

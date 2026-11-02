@@ -200,11 +200,15 @@ local function findHits(
 	return hits
 end
 
-local function attack(player: Player, aim: Vector3)
+local function attack(player: Player, sentAim: Vector3)
 	local holder = holders[player]
-	if not holder or not PlayerService.position(player) or not player.Character then
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not holder or not PlayerService.position(player) or not root or not root:IsA("BasePart") then
 		return
 	end
+	-- Held to the facing, as the client aims (WeaponRules.forwardAim), so nobody shoots behind themselves.
+	local facing = root.CFrame.LookVector
+	local aim = WeaponRules.forwardAim(facing, sentAim, Config.AIM_MAX_YAW + Config.AIM_SERVER_YAW_SLACK)
 	local weapon = holder.weapon
 	local stats = Config.WEAPONS[weapon]
 	local time = now()

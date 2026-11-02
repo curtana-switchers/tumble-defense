@@ -10,7 +10,8 @@
 -- purchase prompt adds some). Contextual Robux offers are OfferService's. The team's Dares add
 -- armor and auras to spawns and pay for their kills.
 -- The match starts when the first party member arrives; others join as they arrive, and until then (or
--- Config.PARTY_JOIN_TIMEOUT) they count toward ready-up and surrender votes. Characters and HP are
+-- Config.PARTY_JOIN_TIMEOUT) they count toward ready-up and surrender votes. A player who leaves mid-match
+-- and comes back picks up their run (coins, loadout, perks, buffs, Speed Boots; kept by UserId). Characters and HP are
 -- PlayerService's, loadouts LoadoutService's (swapped only in the build phase), shops ShopService's (restocked
 -- each build phase). Wallets are EconomyService's (kills
 -- pay everyone a share) and defenses DefenseService's (placed and sold only in the build phase; they fight
@@ -24,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Analytics = require(ServerScriptService.Common.Analytics)
+local BuffService = require(script.Parent.BuffService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
@@ -34,6 +36,7 @@ local LoadoutService = require(script.Parent.LoadoutService)
 local MapService = require(script.Parent.MapService)
 local Marketplace = require(ServerScriptService.Common.Marketplace)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local OfferService = require(script.Parent.OfferService)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PerkService = require(script.Parent.PerkService)
@@ -51,6 +54,16 @@ local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 local WeaponService = require(script.Parent.WeaponService)
 
 local ATTR = MatchRules.ATTR
+
+-- What a player who left mid-match had, to pick back up if they return.
+type Run = {
+	coins: number,
+	weapon: Types.WeaponId,
+	slots: { [number]: Types.DefenseId },
+	perks: Types.PerkSet,
+	buffs: { [string]: ModifierRules.Buff },
+	boots: boolean,
+}
 
 type Match = {
 	setup: Types.MatchSetup,
@@ -90,6 +103,8 @@ local match: Match
 local session = HttpService:GenerateGUID(false)
 -- The setup each arriving player brought (Teleport.arrivalSetup), or nil to use the match's setup for all.
 local arrivalSetup: ((Player) -> Types.MatchSetup?)?
+-- Runs of players who left mid-match, by UserId.
+local runs: { [number]: Run } = {}
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -240,29 +255,59 @@ local function refreshVote()
 	end
 end
 
+-- `player`'s run so far, or nil when they have no loadout.
+local function saveRun(player: Player): Run?
+	local weapon, slots, perks =
+		WeaponService.weaponOf(player), LoadoutService.slotsOf(player), PerkService.setOf(player)
+	if not weapon or not slots or not perks then
+		return nil
+	end
+	return {
+		coins = EconomyService.get(player),
+		weapon = weapon,
+		slots = slots,
+		perks = perks,
+		buffs = BuffService.buffsOf(player),
+		boots = OfferService.wearsBoots(player),
+	}
+end
+
 local function addPlayer(player: Player)
 	if table.find(match.players, player) then
 		return
 	end
-	local own = if arrivalSetup then arrivalSetup(player) else match.setup
-	if match.phase == "Ended" or not own or not MatchRules.isInParty(own.party, player.UserId) then
+	-- Someone coming back was let in before, whatever teleport data (if any) they bring now.
+	local run = runs[player.UserId]
+	local own = if run then match.setup elseif arrivalSetup then arrivalSetup(player) else match.setup
+	local allowed = run ~= nil or (own ~= nil and MatchRules.isInParty(own.party, player.UserId))
+	if match.phase == "Ended" or not own or not allowed then
 		warn(`[MatchService] {player.Name} can't join this match; sending them to the lobby`)
 		task.spawn(Teleport.toLobby, { player })
 		return
 	end
+	runs[player.UserId] = nil
 	table.insert(match.players, player)
 	match.awaiting[player.UserId] = nil
 	player:SetAttribute(ATTR.InMatch, true)
-	Analytics.funnel(player, "Run", session, 1, "Joined")
+	if run then
+		print(`[MatchService] {player.Name} rejoined on wave {match.wave}`)
+		Analytics.event(player, "Rejoined", match.wave)
+	else
+		Analytics.funnel(player, "Run", session, 1, "Joined")
+	end
 	PlayerService.add(player)
-	EconomyService.add(player)
+	EconomyService.add(player, run and run.coins)
 	LoadoutService.add(
 		player,
-		WeaponRules.pick(own.weapons, player.UserId),
-		LoadoutRules.startingTraps(own, player.UserId)
+		if run then run.weapon else WeaponRules.pick(own.weapons, player.UserId),
+		if run then run.slots else LoadoutRules.startingTraps(own, player.UserId)
 	)
 	ShopService.add(player)
-	PerkService.add(player)
+	PerkService.add(player, run and run.perks)
+	if run then
+		BuffService.restore(player, run.buffs)
+		OfferService.add(player, run.boots)
+	end
 	if match.phase == "Idle" then
 		setPhase("Build", 0)
 	else
@@ -283,6 +328,10 @@ local function removePlayer(player: Player)
 	table.remove(match.players, index)
 	if match.phase ~= "Ended" then
 		Analytics.event(player, "Quit", match.wave, { match.phase :: string })
+		local run = saveRun(player)
+		if run then
+			runs[player.UserId] = run
+		end
 	end
 	player:SetAttribute(ATTR.SurrenderVote, nil)
 	PlayerService.remove(player)

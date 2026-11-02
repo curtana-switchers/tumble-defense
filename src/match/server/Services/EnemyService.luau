@@ -98,6 +98,8 @@ local current: { { number } } = {}
 local spawnTurn = 0
 local routeTurns: { number } = {}
 local routesVersion = 0
+-- The routes new enemies get (the last `setRoutes`), set again once no enemy is out to drop old ones.
+local latestRoutes: { FlowField.Route } = {}
 local nextId = 0
 local nextStatusTick = 0
 local nextAuraTick = 0
@@ -125,6 +127,10 @@ local function remove(instance: Folder)
 	enemies[instance] = nil
 	frameBodies = nil
 	instance:Destroy()
+	-- The last enemy out: routes kept only for walkers go, and the current ones renumber from 1.
+	if next(enemies) == nil and #field.routes > #latestRoutes and #latestRoutes > 0 then
+		EnemyService.setRoutes(latestRoutes)
+	end
 end
 
 -- Tells clients a defeated enemy's Combo Multiplier when above 1 (before its instance goes) and passes the
@@ -622,22 +628,38 @@ function EnemyService.clear()
 	frameBodies = nil
 end
 
--- Sets the routes new enemies walk (FlowField.routes: spawn first, Core last). Walking enemies keep theirs:
--- while any are out, the new routes go after the old ones in field.routes so their indices still hold; with
--- none out, they replace them.
-function EnemyService.setRoutes(routes: { FlowField.Route })
-	if next(enemies) == nil then
-		for name in folder:GetAttributes() do
-			if string.match(name, "^Route%d") then
-				folder:SetAttribute(name, nil)
-			end
+-- Removes route `r`'s waypoint and width attributes.
+local function clearRoute(r: number)
+	for name in folder:GetAttributes() do
+		local index = string.match(name, "^Route(%d+)%a")
+		if index and tonumber(index) == r then
+			folder:SetAttribute(name, nil)
 		end
-		field.routes = {}
-		table.clear(routeBreaks)
+	end
+end
+
+-- Sets the routes new enemies walk (FlowField.routes: spawn first, Core last). Walking enemies keep theirs, so
+-- their indices in field.routes still hold: the new routes take the indices no enemy walks, then go after the
+-- rest, and unused ones at the end are dropped.
+function EnemyService.setRoutes(routes: { FlowField.Route })
+	latestRoutes = routes
+	local held: { [number]: true } = {}
+	for instance in enemies do
+		local r = instance:GetAttribute(ATTR.Route)
+		if typeof(r) == "number" then
+			held[r] = true
+		end
+	end
+	local free = {}
+	for r = 1, #field.routes do
+		if not held[r] then
+			table.insert(free, r)
+		end
 	end
 	table.clear(current)
 	for _, route in routes do
-		local r = #field.routes + 1
+		local r = table.remove(free, 1) or #field.routes + 1
+		clearRoute(r)
 		field.routes[r] = EnemyRules.newPath(route.points, route.widths)
 		routeBreaks[r] = {}
 		for _, i in route.breaks do
@@ -649,6 +671,12 @@ function EnemyService.setRoutes(routes: { FlowField.Route })
 		end
 		current[route.spawn] = current[route.spawn] or {}
 		table.insert(current[route.spawn], r)
+	end
+	while #free > 0 and free[#free] == #field.routes do
+		local r = table.remove(free) :: number
+		clearRoute(r)
+		field.routes[r] = nil
+		routeBreaks[r] = nil
 	end
 	spawnTurn = 0
 	table.clear(routeTurns)

@@ -32,13 +32,15 @@ local OfferService = {}
 
 local match: Match
 
+-- In the match while it still runs: after the end, receipts aren't granted, so Roblox keeps them.
 local function inMatch(player: Player): boolean
-	return table.find(match.players(), player) ~= nil
+	return match.phase() ~= "Ended" and table.find(match.players(), player) ~= nil
 end
 
 local function wearsBoots(player: Player): boolean
 	return player:GetAttribute(OfferRules.ATTR.SpeedBoots) == true
 end
+OfferService.wearsBoots = wearsBoots
 
 -- Whether offer `key` suits `player` right now.
 local function suits(player: Player, key: string): boolean
@@ -64,6 +66,11 @@ function OfferService.onBuild(players: { Player }, wave: number)
 			showIfSuits(player, "SpeedBoots")
 		end
 	end
+end
+
+-- Back in the match (rejoining) with Speed Boots bought before; their buff comes back through BuffService.
+function OfferService.add(player: Player, boots: boolean)
+	player:SetAttribute(OfferRules.ATTR.SpeedBoots, if boots then true else nil)
 end
 
 function OfferService.remove(player: Player)

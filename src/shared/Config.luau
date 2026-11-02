@@ -938,6 +938,8 @@ Config.CAMERA_MAX_ZOOM = 24
 -- shots still land on it (the camera sits beside the character), and pitching at most AIM_MAX_PITCH.
 Config.AIM_MAX_YAW = 10
 Config.AIM_MAX_PITCH = 80
+-- The server allows this many degrees more yaw, since the facing it sees lags the client's by its ping.
+Config.AIM_SERVER_YAW_SLACK = 45
 
 -- Fake physics (EnemyRules.plan). Studs and seconds.
 Config.KNOCK_GRAVITY = 120

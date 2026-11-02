@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 -- Joint angles. Shoulders: x raises the arm forward, y turns a raised arm inward (right) or outward (left), z
@@ -120,6 +121,8 @@ local localAttackAt = -math.huge
 local localStep: number? = nil
 -- Each player's current arm pitch in degrees, eased toward their aim.
 local pitches: { [Player]: number } = {}
+-- Each weapon's Overhead or Punch keys by chain step, built on first use so idle frames allocate nothing.
+local motionKeys: { [Types.WeaponId]: { [number]: { Key } } } = {}
 
 -- Starts the user's own attack animation now, before the server confirms it, as the next in its chain for a
 -- weapon attacking every `interval` seconds.
@@ -218,14 +221,21 @@ local function animate(player: Player, now: number, dt: number)
 		then localStep
 		else player:GetAttribute(WeaponRules.ATTR.AttackStep)
 	local step: number = if typeof(stepValue) == "number" then stepValue else 1
-	local windup = WeaponRules.link(stats, step).strikes[1].at
 
 	local pose: Pose?
-	if motion == "Overhead" then
-		pose = sample(swing(windup), sinceAttack) or MELEE_REST
-	elseif motion == "Punch" then
-		local index = (step - 1) % #PUNCHES + 1
-		pose = sample(punch(PUNCHES[index], windup), sinceAttack) or GUARD
+	if motion == "Overhead" or motion == "Punch" then
+		local byStep = motionKeys[weapon]
+		if not byStep then
+			byStep = {}
+			motionKeys[weapon] = byStep
+		end
+		local keys = byStep[step]
+		if not keys then
+			local windup = WeaponRules.link(stats, step).strikes[1].at
+			keys = if motion == "Overhead" then swing(windup) else punch(PUNCHES[(step - 1) % #PUNCHES + 1], windup)
+			byStep[step] = keys
+		end
+		pose = sample(keys, sinceAttack) or if motion == "Overhead" then MELEE_REST else GUARD
 	end
 
 	local right = motor(character, "RightUpperArm", "RightShoulder")
