@@ -64,8 +64,8 @@ local TOUCH_COLUMNS = 3
 local CARD_WIDTH = 240
 local CARD_HEIGHT = 214
 -- Without its buttons, on touch screens; there it sits below MatchHud's touch vote panel (Ui.TAP + 2 PAD tall).
-local TOUCH_CARD_HEIGHT = 134
 local TOUCH_CARD_Y = Ui.TAP + 2 * Ui.PAD + Ui.GAP
+local TOUCH_CARD_HEIGHT = Ui.TOUCH_TOP_LEFT - TOUCH_CARD_Y
 local CARD_TEXT_SIZE = 16
 local FITS_COLOR = Color3.fromRGB(90, 230, 110)
 local MISSES_COLOR = Color3.fromRGB(250, 200, 60)
@@ -342,7 +342,7 @@ function BuildController.start()
 
 		cardSpot.AnchorPoint = if touch then Vector2.zero else panel.AnchorPoint
 		cardSpot.Position = if touch then UDim2.fromOffset(Ui.MARGIN, Ui.MARGIN) else panel.Position
-		cardSpot.Size = if touch then UDim2.fromOffset(CARD_WIDTH, TOUCH_CARD_Y + TOUCH_CARD_HEIGHT) else panel.Size
+		cardSpot.Size = if touch then UDim2.fromOffset(CARD_WIDTH, Ui.TOUCH_TOP_LEFT) else panel.Size
 		card.AnchorPoint = if touch then Vector2.zero else Vector2.new(1, 0)
 		card.Position = if touch then UDim2.fromOffset(0, TOUCH_CARD_Y) else UDim2.fromOffset(-10, 0)
 		card.Size = UDim2.fromOffset(CARD_WIDTH, if touch then TOUCH_CARD_HEIGHT else CARD_HEIGHT)

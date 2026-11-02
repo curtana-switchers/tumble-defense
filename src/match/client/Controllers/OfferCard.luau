@@ -1,5 +1,5 @@
 --!strict
--- The contextual offer card (Offers): a small panel on the right edge while the player's Offer attribute shows
+-- The contextual offer card (Offers): a small panel on the left edge while the player's Offer attribute shows
 -- one, with a button per product (RequestTakeOffer), a bar running down to OfferEndsAt and an X that hides it.
 -- It never takes the cursor or blocks play. Other controllers report the moments an offer may show at
 -- (`report`, RequestOfferMoment); the server decides.
@@ -77,10 +77,15 @@ function OfferCard.start()
 
 	local gui = Ui.screen("OfferCard", 6)
 	gui.Enabled = false
-	local panel = Ui.panel(gui, "Offer")
-	panel.AnchorPoint = Vector2.new(1, 0.5)
-	panel.Position = UDim2.new(1, -Ui.MARGIN, 0.4, 0)
-	Ui.scaled(panel)
+	-- On the left edge, clear of every menu: the build menu and defense card are on the right, the HUD top centre,
+	-- the shop and loadout centred (leaving the left edge free at any scale). Left middle; on touch screens below
+	-- the top-left stack (Ui.TOUCH_TOP_LEFT), above the thumbstick. `spot` is scaled, so the gap below it is too.
+	local spot = Instance.new("Frame")
+	spot.Name = "Spot"
+	spot.BackgroundTransparency = 1
+	spot.Parent = gui
+	Ui.scaled(spot)
+	local panel = Ui.panel(spot, "Offer")
 	local title = Ui.line(panel, "Title", Ui.PAD, 26)
 	title.TextColor3 = COLOR.Coin
 	local text = Ui.line(panel, "Text", Ui.PAD + 28, 34)
@@ -129,6 +134,11 @@ function OfferCard.start()
 	Ui.onLayout(function(touch)
 		local size = if touch then Ui.TAP else 26
 		close.Size = UDim2.fromOffset(size, size)
+		spot.AnchorPoint = Vector2.new(0, if touch then 0 else 0.5)
+		spot.Position = if touch then UDim2.fromOffset(Ui.MARGIN, Ui.MARGIN) else UDim2.new(0, Ui.MARGIN, 0.5, 0)
+		spot.Size = UDim2.fromOffset(WIDTH, if touch then Ui.TOUCH_TOP_LEFT else 0)
+		panel.AnchorPoint = Vector2.new(0, if touch then 0 else 0.5)
+		panel.Position = if touch then UDim2.new(0, 0, 1, Ui.GAP) else UDim2.fromScale(0, 0.5)
 		if shown then
 			layout(shown)
 		end

@@ -72,6 +72,9 @@ local TOAST_HEIGHT = 40
 
 -- Smallest button height on touch screens, in panel pixels: TOUCH_TARGET on screen at the smallest scale.
 Ui.TAP = math.ceil(TOUCH_TARGET / MIN_SCALE)
+-- On touch screens, how far down from the top margin the top-left stack (the match vote panel, then the managed
+-- defense's card) reaches, in panel pixels; panels on the left edge go below it.
+Ui.TOUCH_TOP_LEFT = Ui.TAP + 3 * Ui.PAD + Ui.GAP + 126
 
 type LayoutListener = (touch: boolean) -> ()
 
