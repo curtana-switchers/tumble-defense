@@ -3,7 +3,7 @@
 -- HP bar that flashes on hits; beside it the coin counter with a "+N" pop on gains and the team's score under it,
 -- which turns gold with a "COMBO xN +score" line under it on Combo Multiplier kills (the first one of a match also
 -- shows a hint under the panel); below it the Ready button
--- (with the ready count, key F) in the build phase. A banner announces each wave and each cleared wave.
+-- (with the ready count, key F) in the build phase; the shop opens below this stack (`bottom`). A banner announces each wave and each cleared wave.
 -- Bottom right (top left on touch screens): Surrender (key P), which needs a second press within
 -- CONFIRM_TIME to start a vote (RequestSurrender). While a vote runs, a panel in its place shows the tally and
 -- time left with Yes/No buttons (keys Y and N). Each button shows its key with a keyboard, since the mouse is usually locked.
@@ -47,6 +47,20 @@ local MatchHud = {}
 
 local comboAt, comboBest, comboScore, comboSoundAt = -math.huge, 1, 0, -math.huge
 local hintAt: number? = nil
+-- The top-middle stack: the status panel (coins and score beside it), the Ready button under it.
+local topStack: { GuiObject } = {}
+
+-- The screen y in pixels where the top-middle stack ends, for menus to open below it (ShopMenu); 0 while hidden.
+function MatchHud.bottom(): number
+	local bottom = 0
+	for _, object in topStack do
+		local gui = object:FindFirstAncestorWhichIsA("ScreenGui")
+		if object.Visible and gui and gui.Enabled then
+			bottom = math.max(bottom, object.AbsolutePosition.Y + object.AbsoluteSize.Y)
+		end
+	end
+	return bottom
+end
 
 -- A kill with Combo Multiplier `multiplier` (from the Enemy component).
 function MatchHud.comboMultiplier(multiplier: number)
@@ -122,6 +136,7 @@ function MatchHud.start()
 	readyButton.AnchorPoint = Vector2.new(0.5, 0)
 	readyButton.Position = UDim2.new(0.5, 0, 1, 8)
 	readyButton.Size = UDim2.fromOffset(180, 40)
+	topStack = { panel, scorePanel, readyButton }
 
 	local banner = Ui.label(gui, "Banner")
 	banner.AnchorPoint = Vector2.new(0.5, 0.5)

@@ -1,5 +1,6 @@
 --!strict
--- The shop menu, centered on screen, opened from a shop stall's prompt (Components/ShopStall). Top: this build
+-- The shop menu, centered under the match HUD's top stack (it leaves the wave info, coins, score and Ready button
+-- in view), opened from a shop stall's prompt (Components/ShopStall). Top: this build
 -- phase's offers (ShopRules.readOffers), then the reroll button (RequestRerollShop; after the gold reroll, a Robux
 -- one through RequestRobuxReroll where ShopRules.ATTR.PaidRandom allows it) with the reroll's odds under it, over
 -- the loadout bar (LoadoutBar). Tapping an offer buys it (RequestBuyOffer) and it flies into its slot: a weapon
@@ -7,7 +8,8 @@
 -- is tapped to replace (or a slot tapped first, an empty one too, is where it goes). Refusals show a toast
 -- (Ui.toast) with the reason. It frees the cursor (CameraController.setMenuOpen) and closes on its Close button,
 -- when the build phase ends, the player walks Config.SHOP_RANGE studs from the stall or dies, or the loadout menu
--- (B) opens. While it's open the build menu doesn't start placing (BuildController). On touch screens it's wider,
+-- (B) opens. While it's open there's no placing (BuildController puts the picked defense away) and no attacking
+-- (WeaponController). On touch screens it's wider,
 -- with fingertip-tall buttons and a round X to close.
 -- The server checks everything again. Listeners (onEvent) hear what happens at the menu, for the stall's shopkeeper.
 local Players = game:GetService("Players")
@@ -20,6 +22,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local LoadoutBar = require(ReplicatedStorage.Shared.LoadoutBar)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
+local MatchHud = require(script.Parent.MatchHud)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -34,6 +37,8 @@ local WIDTH = 560
 local TOUCH_WIDTH = 640
 local OFFER_HEIGHT = 84
 local REROLL_HEIGHT = 36
+-- How far the title plaque sticks out above the panel (Ui.menu).
+local PLAQUE = 17
 
 local ShopMenu = {}
 
@@ -42,6 +47,8 @@ export type ShopEvent = "Open" | "Buy" | "Reroll" | "Refused"
 type Listener = (at: BasePart, event: ShopEvent) -> ()
 
 local gui: ScreenGui? = nil
+-- Moves the panel to its spot (set by start).
+local placePanel: () -> () = function() end
 -- The stall marker the menu was opened at.
 local stall: BasePart? = nil
 local listeners: { Listener } = {}
@@ -99,6 +106,7 @@ function ShopMenu.open(at: BasePart)
 	stall = at
 	LoadoutMenu.setOpen(false)
 	gui.Enabled = true
+	placePanel()
 	OfferCard.report("ShopOpened")
 	CameraController.setMenuOpen("Shop", true)
 	emit("Open")
@@ -116,9 +124,22 @@ function ShopMenu.start()
 	screen.Enabled = false
 
 	local panel = Ui.menu(screen, "Shop", "SHOP")
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
-	Ui.scaled(panel)
+	panel.AnchorPoint = Vector2.new(0.5, 0)
+	panel.Position = UDim2.fromScale(0.5, 0)
+	local panelScale = Ui.scaled(panel)
+
+	-- Centered in the space under the HUD's top stack (MatchHud.bottom), clear of its wave info, coins, score and
+	-- Ready button; it only covers them when the screen is too short to fit both.
+	local function place()
+		local s = panelScale.Scale
+		local height = screen.AbsoluteSize.Y
+		local top = math.max(MatchHud.bottom() - screen.AbsolutePosition.Y, 0) + (PLAQUE + Ui.MARGIN) * s
+		local room = height - Ui.MARGIN * s - top
+		local y = top + math.max(room - panel.AbsoluteSize.Y, 0) / 2
+		y = math.max(math.min(y, height - Ui.MARGIN * s - panel.AbsoluteSize.Y), (PLAQUE + Ui.MARGIN) * s)
+		panel.Position = UDim2.new(0.5, 0, 0, math.floor(y))
+	end
+	placePanel = place
 
 	local coinsLabel = Ui.line(panel, "Coins", 40, 18)
 	coinsLabel.TextColor3 = COLOR.Coin
@@ -297,6 +318,7 @@ function ShopMenu.start()
 			pending = nil
 		end
 		coinsLabel.Text = `You have {coins} coins`
+		place()
 
 		for index, item in offerItems do
 			local id = offers[index]

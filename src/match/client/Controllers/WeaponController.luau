@@ -1,7 +1,7 @@
 --!strict
 -- Attack input and local feedback for the equipped weapon, plus the HP bar, respawn countdown and the
 -- cursor key hint (CameraController.cursorHint), all hidden once the match ends.
--- Left mouse attacks (not while placing a defense) where the character faces, pitched toward the crosshair and
+-- Left mouse attacks (not while placing a defense or in the shop) where the character faces, pitched toward the crosshair and
 -- turned toward the enemy nearest it by aim assist (WeaponRules.assist, more on touch screens):
 -- a tap is one attack (buffered if the last one isn't done), holding repeats at the form's interval, releasing
 -- starts no new one (WeaponRules.wantsAttack). On touch screens the Attack pad does the same; dragging on it
@@ -289,6 +289,7 @@ function WeaponController.start()
 			input.UserInputType == Enum.UserInputType.MouseButton1
 			and not processed
 			and not BuildController.isPlacing()
+			and not CameraController.isMenuOpen("Shop")
 		then
 			held, tappedAt = true, os.clock()
 		end
@@ -433,7 +434,11 @@ function WeaponController.start()
 		local stats = if weapon then Config.WEAPONS[weapon] else nil
 		local alive = character ~= nil and humanoid ~= nil and humanoid.Health > 0
 		local fighting = phase == "Build" or phase == "Combat"
-		attackPad.label.Visible = fighting and not BuildController.isPlacing()
+		local shopping = CameraController.isMenuOpen("Shop")
+		if shopping then
+			held, tappedAt = false, nil
+		end
+		attackPad.label.Visible = fighting and not BuildController.isPlacing() and not shopping
 		-- Attacks and placing both aim at screen center, so show it whenever alive.
 		crosshair.Visible = CameraController.isMouseLocked() or alive
 		local hint = CameraController.cursorHint()

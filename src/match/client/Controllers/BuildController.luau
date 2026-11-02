@@ -3,7 +3,8 @@
 -- crosshair at screen center. B opens the loadout menu (LoadoutMenu: weapon and starter traps, LoadoutRules.swapCost)
 -- and frees the cursor (CameraController.setMenuOpen) so it, the build menu and the card can be clicked; B again,
 -- its Close button, leaving the build phase or another menu closing it (ShopMenu) closes it. While it or the shop
--- is open, number keys and slot buttons don't pick a defense: a toast (Ui.toast) says to close it first.
+-- is open, number keys and slot buttons don't pick a defense: a toast (Ui.toast) says to close it first. Opening
+-- the shop puts away the defense being placed.
 -- The menu lists the loadout's trap slots (LoadoutRules.slotAttr), then the defenses always in it (the Barricade, key
 -- G). Pick a defense (button or key) and a
 -- see-through preview snaps to the grid under the crosshair: green
@@ -887,6 +888,11 @@ function BuildController.start()
 			if menuOpen then
 				setMenu(false)
 			end
+		end
+		-- The shop puts the picked defense away: no placing while it's open.
+		if selected and CameraController.isMenuOpen("Shop") then
+			choose(nil)
+			dragging, lineStart = false, nil
 		end
 		-- In combat: never right after an attack or while aiming, and on touch screens only for a tap.
 		local fighting = CameraController.isAiming() or os.clock() - attackedAt < Config.MANAGE_ATTACK_PAUSE
