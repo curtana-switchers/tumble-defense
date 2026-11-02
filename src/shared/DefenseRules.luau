@@ -10,8 +10,9 @@ local DefenseRules = {}
 
 DefenseRules.TAG = "Defense"
 
--- An enemy a defense could hit: its ground position, body radius, route distance left to the Core and HP.
-export type Candidate = { position: Vector3, radius: number, left: number, hp: number }
+-- An enemy a defense could hit: its ground position, body radius, route distance left to the Core and HP, and
+-- whether it is Marked (towers pick Marked ones first).
+export type Candidate = { position: Vector3, radius: number, left: number, hp: number, marked: boolean? }
 
 -- The smallest enemy's height: a zone must come down this close to the floor to hit anything.
 local lowest = math.huge
@@ -160,17 +161,18 @@ function DefenseRules.nearest(
 	return order
 end
 
--- The index of the candidate a tower at `from` attacks with `mode`, or nil when there are none. Ties go to the
--- earlier candidate.
+-- The index of the candidate a tower at `from` attacks with `mode`, or nil when there are none. Marked
+-- candidates come first, then the best by `mode`. Ties go to the earlier candidate.
 function DefenseRules.pickTarget(candidates: { Candidate }, mode: Types.TargetMode, from: Vector3): number?
-	local best: number?, bestScore = nil, -math.huge
+	local best: number?, bestMarked, bestScore = nil, false, -math.huge
 	for i, candidate in candidates do
+		local marked = candidate.marked == true
 		local score = if mode == "Strongest"
 			then candidate.hp
 			elseif mode == "Closest" then -flat(candidate.position - from).Magnitude
 			else -candidate.left
-		if score > bestScore then
-			best, bestScore = i, score
+		if (marked and not bestMarked) or (marked == bestMarked and score > bestScore) then
+			best, bestMarked, bestScore = i, marked, score
 		end
 	end
 	return best

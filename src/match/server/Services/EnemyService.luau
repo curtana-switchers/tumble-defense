@@ -14,7 +14,8 @@
 -- or damages ones with HP; never blocking ones), checked every Config.ENEMY_ATTACK_TICK. Walls (Barricades, the
 -- `setDefenses` walls) only redirect enemies: one is attacked only by an enemy whose route breaks through it
 -- (FlowField route `breaks`), which stops on reaching it and attacks it until it is gone, then walks on.
--- Defenses read `snapshot`, every enemy's body built once per frame.
+-- Defenses read `snapshot`, every enemy's body built once per frame. `mark` tags an enemy Marked for a while
+-- (not a status: no Combo Multiplier), which bodies carry so towers shoot it first.
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy and
 -- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one, ServerStorage.DebugStatusEnemy (enemy
 -- Folder, status) adds a stack of a status and ServerStorage.DebugSpawnEnemy (kind, comma-separated armor pieces,
@@ -64,6 +65,8 @@ type Enemy = {
 	juggledBy: Instance?,
 	-- The wall it stopped at, while it stands.
 	blocker: Model?,
+	-- Server time its Marked tag ends (0 = never marked).
+	markedUntil: number,
 }
 
 -- An enemy's body at some moment: `position` is its ground point, `radius` its body radius, `left` its route
@@ -75,6 +78,7 @@ export type EnemyBody = {
 	left: number,
 	hp: number,
 	maxHp: number,
+	marked: boolean,
 }
 
 -- A player's root counts as in reach up to this far above the top of an enemy's body.
@@ -197,6 +201,7 @@ function EnemyService.spawn(kind: Types.EnemyKind, armor: { Types.ArmorId }?, au
 		statuses = {},
 		cc = {},
 		juggle = 0,
+		markedUntil = 0,
 	}
 	local instance = Instance.new("Folder")
 	instance.Name = `{kind}{nextId}`
@@ -443,9 +448,23 @@ function EnemyService.hasStatus(instance: Folder, status: Types.StatusId): boole
 	return entry ~= nil and now() < entry.expires
 end
 
--- Ends expired statuses and deals damage over time. Runs every Config.STATUS_TICK.
+-- Marks an enemy for `seconds` (from now, or longer if it already was).
+function EnemyService.mark(instance: Folder, seconds: number)
+	local enemy = enemies[instance]
+	if not enemy then
+		return
+	end
+	enemy.markedUntil = math.max(enemy.markedUntil, now() + seconds)
+	instance:SetAttribute(ATTR.Marked, true)
+end
+
+-- Ends expired statuses and Marks and deals damage over time. Runs every Config.STATUS_TICK.
 local function tickStatuses(time: number)
 	for instance, enemy in enemies do
+		if enemy.markedUntil > 0 and time >= enemy.markedUntil then
+			enemy.markedUntil = 0
+			instance:SetAttribute(ATTR.Marked, nil)
+		end
 		if StatusRules.expire(enemy.statuses, time) then
 			refresh(instance, enemy, time)
 		end
@@ -514,6 +533,7 @@ function EnemyService.bodies(time: number): { EnemyBody }
 			left = EnemyRules.leftToEnd(enemy.route, enemy.path, distance),
 			hp = enemy.hp,
 			maxHp = enemy.stats.maxHp,
+			marked = time < enemy.markedUntil,
 		})
 	end
 	return result

@@ -10,7 +10,9 @@ local WeaponRules = {}
 -- Match only: AttackAt (number) = server time of the last accepted attack, for other players' animations.
 -- AimPitch (number) = degrees up (negative down) of the last attack, for other players' arms.
 -- AttackStep (number) = the last attack's place in its chain (1, 2, 3...; `chainStep`), for their animations.
+-- Aim (Vector3) = the last attack's unit aim, for drawing their thrown weapons.
 WeaponRules.ATTR = table.freeze({
+	Aim = "Aim",
 	Weapon = "Weapon",
 	AttackAt = "AttackAt",
 	AimPitch = "AimPitch",
@@ -47,6 +49,13 @@ for id, stats in Config.WEAPONS do
 	end
 	assert(Config.SOUNDS[stats.strikeSound], `{id}: unknown strikeSound`)
 	assert(stats.startSound == nil or Config.SOUNDS[stats.startSound], `{id}: unknown startSound`)
+	assert(stats.hitSound == nil or Config.SOUNDS[stats.hitSound], `{id}: unknown hitSound`)
+	if Config.WEAPON_FRAMEWORKS[stats.framework].hit == "Thrown" then
+		local flight = stats.flight
+		assert(flight and flight > 0, `{id}: a Thrown weapon needs a flight`)
+		assert(#stats.strikes == 1 and stats.chain == nil, `{id}: a Thrown weapon throws once per attack`)
+		assert(stats.strikes[1].at + flight <= stats.interval, `{id}: back after the next throw`)
+	end
 end
 
 -- The framework a weapon form is built on.
@@ -54,9 +63,9 @@ function WeaponRules.framework(stats: Types.WeaponStats): Types.FrameworkStats
 	return Config.WEAPON_FRAMEWORKS[stats.framework]
 end
 
--- True when the weapon shoots along the aim ray (and gets the aim camera).
+-- True when the weapon shoots or throws along the aim (and gets the aim camera).
 function WeaponRules.aims(stats: Types.WeaponStats): boolean
-	return WeaponRules.framework(stats).hit == "Ray"
+	return WeaponRules.framework(stats).hit ~= "Arc"
 end
 
 -- Whether to start an attack at `now` (any clock): the next is ready at `readyAt` and the button is held, or
@@ -166,6 +175,24 @@ function WeaponRules.inArc(
 	local slack = math.asin(math.min(1, radius / distance))
 	local angle = math.acos(math.clamp(offset.Unit:Dot(flatAim.Unit), -1, 1))
 	return angle <= math.rad(arc) / 2 + slack
+end
+
+-- Studs a thrown weapon swings out to the right of a straight line, at the middle of each leg.
+WeaponRules.FLIGHT_CURVE = 1.5
+
+-- Where a thrown weapon is `t` seconds into a flight of `flight` seconds from `origin` out to `far` and back to
+-- `home` (the thrower's shoulders now), and whether it is on its way back. It slows into the turn and speeds up
+-- coming home, curving out to the right a little each way.
+function WeaponRules.flight(origin: Vector3, far: Vector3, home: Vector3, t: number, flight: number): (Vector3, boolean)
+	local u = math.clamp(t / flight, 0, 1)
+	local back = u > 0.5
+	local from, to = if back then far else origin, if back then home else far
+	local alpha = if back then ((u - 0.5) * 2) ^ 2 else 1 - (1 - u * 2) ^ 2
+	local line = to - from
+	local across = Vector3.new(-line.Z, 0, line.X)
+	local side = if across.Magnitude > 1e-3 then across.Unit * WeaponRules.FLIGHT_CURVE else Vector3.zero
+	-- Out leg curves right of the throw, the way back right of its own heading: one loop.
+	return from:Lerp(to, alpha) + side * math.sin(math.pi * alpha), back
 end
 
 -- Launch velocity for a hit: away from `from` across the ground at `knockback`, plus `lift` upward.

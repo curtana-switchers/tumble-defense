@@ -47,6 +47,8 @@ local STATUS_PARTICLES = 8 -- per second
 -- How faded a Hushed enemy's aura name is.
 local HUSHED_FADE = 0.6
 local JUGGLE_COLOR = Color3.fromRGB(255, 120, 220)
+-- The Marked tag (towers shoot it first), shown before the statuses.
+local MARKED_COLOR = Color3.fromRGB(255, 80, 70)
 local MULTIPLIER_COLOR = Color3.fromRGB(255, 214, 80)
 local ARMOR_COLOR = Color3.fromRGB(200, 205, 215)
 -- A status's sound plays at most this often across all enemies, so a splash doesn't stack a dozen.
@@ -246,6 +248,9 @@ return function(instance: Instance): Types.Cleanup
 		if auraLook then
 			AuraLook.hush(auraLook, hushed)
 		end
+		if attributes[ATTR.Marked] then
+			makeTag("◎ Marked", MARKED_COLOR, -1).Parent = tags
+		end
 		for i, entry in shown do
 			statusTag(entry, i).Parent = tags
 		end
@@ -265,7 +270,9 @@ return function(instance: Instance): Types.Cleanup
 	local attributeChanged = instance.AttributeChanged:Connect(function(name)
 		local before = attributes[name]
 		attributes[name] = instance:GetAttribute(name)
-		if string.sub(name, 1, 6) == "Status" then
+		if name == ATTR.Marked then
+			showStatuses()
+		elseif string.sub(name, 1, 6) == "Status" then
 			showStatuses()
 			local status = STATUS_OF[name]
 			local sound = if status then Config.STATUSES[status].sound else nil

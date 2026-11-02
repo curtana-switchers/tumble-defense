@@ -44,6 +44,8 @@ EnemyRules.ATTR = table.freeze({
 	JuggleAt = "JuggleAt",
 	Multiplier = "Multiplier",
 	Aura = "Aura",
+	-- True while Marked (EnemyService.mark).
+	Marked = "Marked",
 	BoundsMin = "BoundsMin",
 	BoundsMax = "BoundsMax",
 	RoutesVersion = "RoutesVersion",

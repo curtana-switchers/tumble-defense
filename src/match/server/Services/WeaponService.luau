@@ -5,10 +5,15 @@
 -- framework's hit shape) against enemy positions rewound by half the player's ping so it matches what they
 -- saw. Damage is raised by the player's Damage buff (BuffService); a strike's status goes on every enemy it hits.
 -- The player's weapon threads (PerkService, PerkRules) change the attack's numbers, add statuses to every
--- strike, an Infusion's element hit to the last one, bonus damage per enemy, and Livewire's arc.
+-- strike, an Infusion's element hit to the last one, bonus damage per enemy, and Livewire's arc. A Thrown
+-- weapon's strike flies out and back (WeaponRules.flight), checked every frame, hitting each enemy it meets
+-- once per leg; the player's Aim attribute lets every client draw it. Weapons with `marks` Mark what they hit.
+-- In Studio, ServerStorage.DebugEquipWeapon (BindableEvent: player, weapon id) equips any weapon, for tests.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local BuffService = require(script.Parent.BuffService)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
@@ -58,7 +63,15 @@ local function makePart(name: string, size: Vector3, color: Color3, parent: Inst
 	return part
 end
 
--- A chunky placeholder for the framework's model: a hammer, a blaster, or nothing for fists. Real art comes with M5.
+local function weldTo(handle: Part, part: Part)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = handle
+	weld.Part1 = part
+	weld.Parent = handle
+end
+
+-- A chunky placeholder for the framework's model: a hammer, a blaster, a sword, a wand, a bow, a boomerang, or
+-- nothing for fists. Ray weapons' "Muzzle" part is where tracers start. Real models come in 0.3.5.
 local function buildTool(stats: Types.WeaponStats): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = TOOL_NAME
@@ -71,7 +84,37 @@ local function buildTool(stats: Types.WeaponStats): Tool
 	end
 	local handle = makePart("Handle", Vector3.new(0.4, 0.4, 1.2), Color3.fromRGB(90, 70, 60), tool)
 	local head
-	if model == "Hammer" then
+	if model == "Sword" then
+		-- Blade up out of the fist, with a crossguard; the slash poses swing it.
+		head = makePart("Blade", Vector3.new(0.35, 0.9, 4), stats.color, tool)
+		head.CFrame = handle.CFrame * CFrame.new(0, 0, -2.55)
+		local guard = makePart("Guard", Vector3.new(0.5, 1.6, 0.3), Color3.fromRGB(250, 220, 90), tool)
+		guard.CFrame = handle.CFrame * CFrame.new(0, 0, -0.65)
+		weldTo(handle, guard)
+		tool.Grip = CFrame.new(0, 0, 0.3) * CFrame.Angles(math.rad(-90), 0, 0)
+	elseif model == "Wand" then
+		handle.Size = Vector3.new(0.25, 0.25, 2)
+		handle.Color = Color3.fromRGB(250, 245, 255)
+		head = makePart("Muzzle", Vector3.new(0.7, 0.7, 0.7), stats.color, tool)
+		head.Shape = Enum.PartType.Ball
+		head.Material = Enum.Material.Neon
+		head.CFrame = handle.CFrame * CFrame.new(0, 0, -1.2)
+	elseif model == "Bow" then
+		-- Held upright in the fist, string toward the player.
+		head = makePart("Muzzle", Vector3.new(0.3, 4.6, 0.3), stats.color, tool)
+		head.CFrame = handle.CFrame * CFrame.new(0, 0, -0.3)
+		local bowString = makePart("String", Vector3.new(0.05, 4.4, 0.05), Color3.fromRGB(245, 245, 235), tool)
+		bowString.CFrame = head.CFrame * CFrame.new(0, 0, 0.6)
+		weldTo(handle, bowString)
+		handle.Transparency = 1
+	elseif model == "Boomerang" then
+		handle.Transparency = 1
+		head = makePart("Boomerang", Vector3.new(2.4, 0.25, 0.6), stats.color, tool)
+		head.CFrame = handle.CFrame * CFrame.new(0.9, 0, 0)
+		local arm = makePart("Arm", Vector3.new(0.6, 0.25, 2.4), stats.color, tool)
+		arm.CFrame = head.CFrame * CFrame.new(-0.9, 0, -0.9)
+		weldTo(handle, arm)
+	elseif model == "Hammer" then
 		handle.Size = Vector3.new(0.4, 0.4, 3.2)
 		head = makePart("Head", Vector3.new(1.6, 1.6, 2.4), stats.color, tool)
 		-- Long way across the handle, in the swing plane, so a face leads the slam.
@@ -80,13 +123,10 @@ local function buildTool(stats: Types.WeaponStats): Tool
 		-- arm hanging), so WeaponAnimator's swing ends head-down in front.
 		tool.Grip = CFrame.new(0, 0, -1) * CFrame.fromOrientation(math.rad(-60), math.rad(180), 0)
 	else
-		head = makePart("Barrel", Vector3.new(0.9, 0.9, 2.6), stats.color, tool)
+		head = makePart("Muzzle", Vector3.new(0.9, 0.9, 2.6), stats.color, tool)
 		head.CFrame = handle.CFrame * CFrame.new(0, 0.6, -0.6)
 	end
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = handle
-	weld.Part1 = head
-	weld.Parent = handle
+	weldTo(handle, head)
 	return tool
 end
 
@@ -154,6 +194,25 @@ function WeaponService.remove(player: Player)
 	end
 end
 
+-- Raycasts that only the arena stops: players (the shooter and teammates) and defenses (solid Barricades) don't.
+local function arenaParams(character: Model): RaycastParams
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore: { Instance } = { character }
+	local defenses = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)
+	if defenses then
+		table.insert(ignore, defenses)
+	end
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(ignore, other.Character)
+		end
+	end
+	params.FilterDescendantsInstances = ignore
+	params.RespectCanCollide = true
+	return params
+end
+
 -- The enemies a weapon hits when swung or fired from `origin` toward `aim` at server time `time`.
 local function findHits(
 	stats: Types.WeaponStats,
@@ -176,25 +235,12 @@ local function findHits(
 		return hits
 	end
 	-- Ray: the nearest enemy along the aim, stopped by the arena's solid parts.
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	-- Players (the shooter and teammates) and defenses (solid Barricades) don't stop shots.
-	local ignore: { Instance } = { character }
-	local defenses = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)
-	if defenses then
-		table.insert(ignore, defenses)
-	end
-	for _, other in Players:GetPlayers() do
-		if other.Character then
-			table.insert(ignore, other.Character)
-		end
-	end
-	params.FilterDescendantsInstances = ignore
-	params.RespectCanCollide = true
-	local wall = workspace:Raycast(origin, aim * link.range, params)
+	local wall = workspace:Raycast(origin, aim * link.range, arenaParams(character))
 	local nearest: EnemyService.EnemyBody?, nearestDistance = nil, if wall then wall.Distance else link.range
+	local width = stats.width or 0
 	for _, body in bodies do
-		local distance = WeaponRules.raySphere(origin, aim, body.position + Vector3.new(0, body.radius, 0), body.radius)
+		local center = body.position + Vector3.new(0, body.radius, 0)
+		local distance = WeaponRules.raySphere(origin, aim, center, body.radius + width)
 		if distance and distance <= nearestDistance then
 			nearest, nearestDistance = body, distance
 		end
@@ -230,6 +276,7 @@ local function attack(player: Player, sentAim: Vector3)
 	-- Counted from the schedule, not the arrival, so early packets never raise the rate.
 	holder.nextAttackAt = math.max(holder.nextAttackAt, time) + link.interval
 	player:SetAttribute(WeaponRules.ATTR.AimPitch, WeaponRules.pitch(aim))
+	player:SetAttribute(WeaponRules.ATTR.Aim, aim)
 	player:SetAttribute(WeaponRules.ATTR.AttackStep, chainStep)
 	player:SetAttribute(WeaponRules.ATTR.AttackAt, time)
 
@@ -251,44 +298,101 @@ local function attack(player: Player, sentAim: Vector3)
 		end
 	end
 
+	local function stillHeld(): boolean
+		return holders[player] == holder and holder.weapon == weapon
+	end
+	local function lag(): number
+		return math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
+	end
+
+	-- One enemy hit by a strike, knocked away from `from`.
+	local function land(body: EnemyService.EnemyBody, step: Types.WeaponStrike, last: boolean, from: Vector3)
+		local instance = body.instance
+		local damage = link.damage * BuffService.get(player, "Damage")
+		local function has(status: Types.StatusId): boolean
+			return EnemyService.hasStatus(instance, status)
+		end
+		local wet = arcs ~= nil and has(arcs.needs)
+		local target = { hpShare = body.hp / body.maxHp, has = has, knocked = EnemyService.isKnocked(instance) }
+		local dealt = damage * PerkRules.hitBonus(threads, target)
+		local killed = EnemyService.hit(instance, dealt, stats.element)
+		if wet then
+			arc(body, dealt, now())
+		end
+		if killed then
+			return
+		end
+		if stats.marks then
+			EnemyService.mark(instance, stats.marks)
+		end
+		if step.status then
+			EnemyService.applyStatus(instance, step.status)
+		end
+		for _, status in statuses do
+			EnemyService.applyStatus(instance, status)
+		end
+		if infusion and last and EnemyService.hit(instance, 0, infusion :: Types.Element) then
+			return
+		end
+		if link.knockback > 0 or link.lift > 0 then
+			local velocity = WeaponRules.knockVelocity(from, body.position, aim, link.knockback, link.lift)
+			EnemyService.knock(instance, velocity)
+		end
+	end
+
+	-- Out to `range` (or just short of a wall) and back to the player, hitting each enemy once per leg. Ends
+	-- early on a swap or once the player is down.
+	local function throw(step: Types.WeaponStrike, origin: Vector3, character: Model)
+		local flight = stats.flight or 0
+		local wall = workspace:Raycast(origin, aim * link.range, arenaParams(character))
+		local far = if wall then origin + aim * math.max(0, wall.Distance - 1) else origin + aim * link.range
+		local width = stats.width or 0
+		local startedAt = now()
+		local position = origin
+		local hitOut: { [Folder]: true } = {}
+		local hitBack: { [Folder]: true } = {}
+		local connection
+		connection = RunService.Heartbeat:Connect(function()
+			local current = now()
+			local at = PlayerService.position(player)
+			if not at or not stillHeld() then
+				connection:Disconnect()
+				return
+			end
+			local before = position
+			local back
+			position, back = WeaponRules.flight(origin, far, WeaponRules.aimOrigin(at), current - startedAt, flight)
+			local heading = position - before
+			-- Knocked along the flight.
+			local from = position - (if heading.Magnitude > 1e-3 then heading.Unit else aim)
+			local hit = if back then hitBack else hitOut
+			for _, body in EnemyService.bodies(current - lag()) do
+				local center = body.position + Vector3.new(0, body.radius, 0)
+				if not hit[body.instance] and (center - position).Magnitude <= body.radius + width then
+					hit[body.instance] = true
+					land(body, step, true, from)
+				end
+			end
+			if current - startedAt >= flight then
+				connection:Disconnect()
+			end
+		end)
+	end
+
 	-- From where the player is when it lands; a swap or going down since then cancels it.
 	local function strike(step: Types.WeaponStrike, last: boolean)
 		local position = PlayerService.position(player)
 		local character = player.Character
-		if not position or not character or holders[player] ~= holder or holder.weapon ~= weapon then
+		if not position or not character or not stillHeld() then
 			return
 		end
 		local origin = WeaponRules.aimOrigin(position)
-		local seenAt = now() - math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
-		local damage = link.damage * BuffService.get(player, "Damage")
-		for _, body in findHits(stats, link, character, origin, aim, seenAt) do
-			local instance = body.instance
-			local function has(status: Types.StatusId): boolean
-				return EnemyService.hasStatus(instance, status)
-			end
-			local wet = arcs ~= nil and has(arcs.needs)
-			local target = { hpShare = body.hp / body.maxHp, has = has, knocked = EnemyService.isKnocked(instance) }
-			local dealt = damage * PerkRules.hitBonus(threads, target)
-			local killed = EnemyService.hit(instance, dealt, stats.element)
-			if wet then
-				arc(body, dealt, now())
-			end
-			if killed then
-				continue
-			end
-			if step.status then
-				EnemyService.applyStatus(instance, step.status)
-			end
-			for _, status in statuses do
-				EnemyService.applyStatus(instance, status)
-			end
-			if infusion and last and EnemyService.hit(instance, 0, infusion :: Types.Element) then
-				continue
-			end
-			if link.knockback > 0 or link.lift > 0 then
-				local velocity = WeaponRules.knockVelocity(origin, body.position, aim, link.knockback, link.lift)
-				EnemyService.knock(instance, velocity)
-			end
+		if WeaponRules.framework(stats).hit == "Thrown" then
+			throw(step, origin, character)
+			return
+		end
+		for _, body in findHits(stats, link, character, origin, aim, now() - lag()) do
+			land(body, step, last, origin)
 		end
 	end
 	for i, step in link.strikes do
@@ -306,6 +410,17 @@ function WeaponService.start()
 	RemoteService.listen("RequestAttack", { Validate.unitVector3() }, function(player, aim)
 		attack(player, aim :: Vector3)
 	end)
+	if RunService:IsStudio() then
+		local debugEquip = Instance.new("BindableEvent")
+		debugEquip.Name = "DebugEquipWeapon"
+		debugEquip.Event:Connect(function(player: unknown, weapon: unknown)
+			local id = WeaponRules.toWeapon(weapon)
+			if typeof(player) == "Instance" and player:IsA("Player") and id then
+				WeaponService.equip(player, id)
+			end
+		end)
+		debugEquip.Parent = ServerStorage
+	end
 end
 
 return WeaponService

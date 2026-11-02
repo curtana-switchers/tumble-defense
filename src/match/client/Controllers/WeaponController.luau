@@ -5,8 +5,9 @@
 -- a tap is one attack (buffered if the last one isn't done), holding repeats at the form's interval, releasing
 -- starts no new one (WeaponRules.wantsAttack). On touch screens the Attack pad does the same; dragging on it
 -- turns the camera. The client only sends the aim direction (RequestAttack); WeaponService runs the strikes
--- and finds the hits. Tracers (from the barrel), swing flashes, sounds and camera recoil per strike are this
--- client's own guess at the result.
+-- and finds the hits. Tracers (from the muzzle), swing flashes, sounds and camera recoil per strike are this
+-- client's own guess at the result. Thrown weapons fly for every player (from their Aim attribute), the held
+-- one hidden meanwhile, with a hit sound at each enemy they pass.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -31,6 +32,8 @@ local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local COLOR = Ui.COLOR
 local FLASH_TIME = 0.12
+-- Turns per second of a flying thrown weapon.
+local THROWN_SPIN = 4
 
 local WeaponController = {}
 
@@ -69,47 +72,126 @@ local function flash(size: Vector3, cframe: CFrame, color: Color3, shape: Enum.P
 	end)
 end
 
--- The end of a character's blaster barrel nearest along `aim`, or nil without one.
+-- The end of a character's weapon muzzle nearest along `aim`, or nil without one.
 local function muzzle(character: Model, aim: Vector3): Vector3?
 	local tool = character:FindFirstChildOfClass("Tool")
-	local barrel = tool and tool:FindFirstChild("Barrel")
-	if not barrel or not barrel:IsA("BasePart") then
+	local part = tool and tool:FindFirstChild("Muzzle")
+	if not part or not part:IsA("BasePart") then
 		return nil
 	end
-	local half = barrel.CFrame.LookVector * barrel.Size.Z / 2
-	return if half:Dot(aim) >= 0 then barrel.Position + half else barrel.Position - half
+	local half = part.CFrame.LookVector * part.Size.Z / 2
+	return if half:Dot(aim) >= 0 then part.Position + half else part.Position - half
 end
 
--- Where a screen ray first meets an enemy or the arena, up to `range` studs from the camera.
-local function aimPoint(ray: Ray, character: Model, range: number): Vector3
+-- Raycasts that only the arena stops: shots and throws pass players and solid Barricades (WeaponService too).
+local function arenaParams(character: Model): RaycastParams
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	-- Shots pass solid Barricades (WeaponService too).
 	local ignore: { Instance } = { character, effects }
 	local defenses = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)
 	if defenses then
 		table.insert(ignore, defenses)
 	end
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(ignore, other.Character)
+		end
+	end
 	params.FilterDescendantsInstances = ignore
 	params.RespectCanCollide = true
-	local direction = ray.Direction.Unit
-	local result = workspace:Raycast(ray.Origin, direction * range, params)
-	local nearest = if result then result.Distance else range
-	-- Enemy visuals ignore queries, so test their bodies directly.
+	return params
+end
+
+-- Each enemy visual's body part and radius.
+local function enemyBodies(): { { part: BasePart, radius: number, model: Instance } }
+	local result = {}
 	local visuals = workspace:FindFirstChild("EnemyVisuals")
 	if visuals then
 		for _, model in visuals:GetChildren() do
 			local body = if model:IsA("Model") then model.PrimaryPart else nil
 			local radius = model:GetAttribute(EnemyLook.RADIUS_ATTR)
 			if body and typeof(radius) == "number" then
-				local distance = WeaponRules.raySphere(ray.Origin, direction, body.Position, radius)
-				if distance and distance < nearest then
-					nearest = distance
-				end
+				table.insert(result, { part = body, radius = radius, model = model })
 			end
 		end
 	end
+	return result
+end
+
+-- Where a screen ray first meets an enemy or the arena, up to `range` studs from the camera.
+local function aimPoint(ray: Ray, character: Model, range: number): Vector3
+	local direction = ray.Direction.Unit
+	local result = workspace:Raycast(ray.Origin, direction * range, arenaParams(character))
+	local nearest = if result then result.Distance else range
+	-- Enemy visuals ignore queries, so test their bodies directly.
+	for _, body in enemyBodies() do
+		local distance = WeaponRules.raySphere(ray.Origin, direction, body.part.Position, body.radius)
+		if distance and distance < nearest then
+			nearest = distance
+		end
+	end
 	return ray.Origin + direction * nearest
+end
+
+-- A thrown weapon flying from `character`'s shoulders along `aim` and back (WeaponRules.flight, as the server
+-- runs it), spinning, with its held copy hidden until it is back. Plays `hitSound` at each enemy it passes,
+-- once a leg.
+local function flyThrown(character: Model, stats: Types.WeaponStats, aim: Vector3)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local tool = character:FindFirstChildOfClass("Tool")
+	local held = tool and tool:FindFirstChild("Boomerang")
+	if not root or not root:IsA("BasePart") or not tool or not held then
+		return
+	end
+	local origin = WeaponRules.aimOrigin(root.Position)
+	local wall = workspace:Raycast(origin, aim * stats.range, arenaParams(character))
+	local far = if wall then origin + aim * math.max(0, wall.Distance - 1) else origin + aim * stats.range
+	local flight = stats.flight or 0
+	local width = stats.width or 0
+	-- A copy of the held one, laid flat; the original parts hide only on this client.
+	local flying = Instance.new("Model")
+	local hidden: { [BasePart]: number } = {}
+	for _, part in tool:GetDescendants() do
+		if part:IsA("BasePart") then
+			hidden[part] = part.Transparency
+			if part.Transparency < 1 then
+				local copy = part:Clone()
+				copy:ClearAllChildren()
+				copy.Anchored = true
+				copy.Parent = flying
+			end
+			part.Transparency = 1
+		end
+	end
+	flying.PrimaryPart = flying:FindFirstChild(held.Name) :: BasePart?
+	flying.Parent = effects
+	local heard: { [boolean]: { [Instance]: true } } = { [false] = {}, [true] = {} }
+	local started = os.clock()
+	local connection
+	connection = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - started
+		local home = if root.Parent then WeaponRules.aimOrigin(root.Position) else origin
+		local position, back = WeaponRules.flight(origin, far, home, t, flight)
+		local turn = CFrame.Angles(0, -t * THROWN_SPIN * math.pi * 2, 0)
+		-- Laid flat (the main part's own axes level), spinning.
+		flying:PivotTo(CFrame.new(position) * turn)
+		for _, body in enemyBodies() do
+			if not heard[back][body.model] and (body.part.Position - position).Magnitude <= body.radius + width then
+				heard[back][body.model] = true
+				if stats.hitSound then
+					Sounds.play(stats.hitSound, position)
+				end
+				Effects.burst(position, stats.color, 6, 15, 0.4)
+			end
+		end
+		if t >= flight then
+			connection:Disconnect()
+			flying:Destroy()
+			for part, transparency in hidden do
+				part.Transparency = transparency
+			end
+		end
+	end)
 end
 
 function WeaponController.start()
@@ -167,6 +249,30 @@ function WeaponController.start()
 	cursorHint.TextTransparency = 0.2
 
 	gui.Parent = player:WaitForChild("PlayerGui")
+
+	-- Other players' thrown weapons, from the aim of each attack.
+	local function watch(other: Player)
+		if other == player then
+			return
+		end
+		other:GetAttributeChangedSignal(WeaponRules.ATTR.AttackAt):Connect(function()
+			local weapon = WeaponRules.toWeapon(other:GetAttribute(WeaponRules.ATTR.Weapon))
+			local stats = if weapon then Config.WEAPONS[weapon] else nil
+			local aim = other:GetAttribute(WeaponRules.ATTR.Aim)
+			if stats and WeaponRules.framework(stats).hit == "Thrown" and typeof(aim) == "Vector3" then
+				task.delay(stats.strikes[1].at, function()
+					local character = other.Character
+					if character then
+						flyThrown(character, stats, aim)
+					end
+				end)
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, other in Players:GetPlayers() do
+		watch(other)
+	end
 
 	local attackPad = TouchControls.addPad("Attack", "Main")
 	attackPad.label.Text = "ATTACK"
@@ -232,10 +338,13 @@ function WeaponController.start()
 		if stats.startSound then
 			Sounds.play(stats.startSound, root.Position)
 		end
-		-- Each strike as it lands: a tracer from the barrel, or a kick and a flat disc one range across.
+		-- Each strike as it lands: a throw, a tracer from the muzzle, or a kick and a flat disc one range across.
 		local function strike()
 			CameraController.kick(stats.recoil)
-			if ray then
+			if WeaponRules.framework(stats).hit == "Thrown" then
+				Sounds.play(stats.strikeSound, origin)
+				flyThrown(character, stats, aim)
+			elseif ray then
 				local start = muzzle(character, aim) or origin + aim * 1.5
 				local length = math.min((target - start).Magnitude, stats.range)
 				local direction = (target - start).Unit

@@ -1,6 +1,8 @@
 --!strict
 -- Code-driven weapon animations for every player's character, layered on Roblox's own animations each frame,
--- by the framework's motion. Overhead: the right arm rests low and slams overhead on each attack. Shoot: the
+-- by the framework's motion. Overhead: the right arm rests low and slams overhead on each attack. Slash: the
+-- sword sweeps right to left, back left to right, then chops overhead (one per chain step). Throw: the arm
+-- cocks back over the shoulder and whips forward. Shoot: the
 -- right arm pitches with the aim (the user's own camera; other players' AimPitch, held for AIM_HOLD seconds
 -- after a shot) and kicks up on each strike of a burst. Punch: a boxer's guard with both fists by the chin, and
 -- each attack in the chain (WeaponRules.ATTR.AttackStep) is the next of a left jab, a right hook and a low
@@ -71,34 +73,41 @@ SWEEP.leftHip, SWEEP.leftKnee, SWEEP.leftAnkle = 30, -60, 30
 -- The left foot's offset from the root joint, which the spin turns around.
 local PIVOT = CFrame.new(-0.5, 0, 0)
 
--- The punch chain, in order: the set-up pose, where it lands, the pose it starts from and returns to, and the
--- seconds it takes to get back.
+-- Sword out in front; slashes wind up with the arm out to one side and sweep across to the other.
+local SWORD_REST: Pose = { right = Vector3.new(40, 0, 15), elbow = 30, lean = 0, twist = 0 }
+local SLASH_RIGHT: Pose = { right = Vector3.new(90, 0, 70), elbow = 15, lean = 5, twist = -25 }
+local SLASH_LEFT: Pose = { right = Vector3.new(90, 70, -15), elbow = 15, lean = 10, twist = 30 }
+
+local THROW_REST: Pose = { right = Vector3.new(15, 0, 10), elbow = 20, lean = 0, twist = 0 }
+local THROW_COCKED: Pose = { right = Vector3.new(160, 0, 15), elbow = 100, lean = -10, twist = -20 }
+local THROW_RELEASE: Pose = { right = Vector3.new(80, 0, 0), elbow = 0, lean = 15, twist = 15 }
+
+-- One attack: the set-up pose, where it lands, the pose it starts from and returns to, and the seconds it takes
+-- to get back.
 type Move = { set: Pose, land: Pose, rest: Pose, recover: number }
-local PUNCHES: { Move } = {
-	{ set = JAB_SET, land = JAB, rest = GUARD, recover = 0.2 },
-	{ set = HOOK_SET, land = HOOK, rest = GUARD, recover = 0.25 },
-	{ set = SWEEP_SET, land = SWEEP, rest = GUARD_STANCE, recover = 0.35 },
+-- Each motion's moves, one per chain step in turn; idle holds the first one's rest.
+local MOVES: { [string]: { Move } } = {
+	Overhead = { { set = MELEE_RAISED, land = MELEE_SLAM, rest = MELEE_REST, recover = 0.45 } },
+	Punch = {
+		{ set = JAB_SET, land = JAB, rest = GUARD, recover = 0.2 },
+		{ set = HOOK_SET, land = HOOK, rest = GUARD, recover = 0.25 },
+		{ set = SWEEP_SET, land = SWEEP, rest = GUARD_STANCE, recover = 0.35 },
+	},
+	Slash = {
+		{ set = SLASH_RIGHT, land = SLASH_LEFT, rest = SWORD_REST, recover = 0.25 },
+		{ set = SLASH_LEFT, land = SLASH_RIGHT, rest = SWORD_REST, recover = 0.25 },
+		{ set = MELEE_RAISED, land = MELEE_SLAM, rest = SWORD_REST, recover = 0.4 },
+	},
+	Throw = { { set = THROW_COCKED, land = THROW_RELEASE, rest = THROW_REST, recover = 0.3 } },
 }
 for id, stats in Config.WEAPONS do
-	local motion = Config.WEAPON_FRAMEWORKS[stats.framework].motion
-	assert(motion ~= "Punch" or (stats.chain and #stats.chain == #PUNCHES), `{id}: needs a chain of {#PUNCHES}`)
-end
-
--- Seconds each motion takes to settle back after it lands.
-local SWING_RECOVER = 0.45
-
--- Raises over most of the windup, then comes down fast to land at `windup`.
-local function swing(windup: number): { Key }
-	return {
-		{ at = 0, pose = MELEE_REST },
-		{ at = windup * 0.6, pose = MELEE_RAISED },
-		{ at = windup, pose = MELEE_SLAM },
-		{ at = windup + SWING_RECOVER, pose = MELEE_REST },
-	}
+	local moves = MOVES[Config.WEAPON_FRAMEWORKS[stats.framework].motion]
+	local steps = if stats.chain then #stats.chain else 1
+	assert(moves == nil or #moves == 1 or #moves == steps, `{id}: needs a chain of {moves and #moves}`)
 end
 
 -- Sets up over most of the windup, then snaps out to land at `windup`.
-local function punch(move: Move, windup: number): { Key }
+local function keysOf(move: Move, windup: number): { Key }
 	return {
 		{ at = 0, pose = move.rest },
 		{ at = windup * 0.6, pose = move.set },
@@ -121,7 +130,7 @@ local localAttackAt = -math.huge
 local localStep: number? = nil
 -- Each player's current arm pitch in degrees, eased toward their aim.
 local pitches: { [Player]: number } = {}
--- Each weapon's Overhead or Punch keys by chain step, built on first use so idle frames allocate nothing.
+-- Each weapon's move keys by chain step, built on first use so idle frames allocate nothing.
 local motionKeys: { [Types.WeaponId]: { [number]: { Key } } } = {}
 
 -- Starts the user's own attack animation now, before the server confirms it, as the next in its chain for a
@@ -223,7 +232,8 @@ local function animate(player: Player, now: number, dt: number)
 	local step: number = if typeof(stepValue) == "number" then stepValue else 1
 
 	local pose: Pose?
-	if motion == "Overhead" or motion == "Punch" then
+	local moves = MOVES[motion]
+	if moves then
 		local byStep = motionKeys[weapon]
 		if not byStep then
 			byStep = {}
@@ -232,10 +242,10 @@ local function animate(player: Player, now: number, dt: number)
 		local keys = byStep[step]
 		if not keys then
 			local windup = WeaponRules.link(stats, step).strikes[1].at
-			keys = if motion == "Overhead" then swing(windup) else punch(PUNCHES[(step - 1) % #PUNCHES + 1], windup)
+			keys = keysOf(moves[(step - 1) % #moves + 1], windup)
 			byStep[step] = keys
 		end
-		pose = sample(keys, sinceAttack) or if motion == "Overhead" then MELEE_REST else GUARD
+		pose = sample(keys, sinceAttack) or moves[1].rest
 	end
 
 	local right = motor(character, "RightUpperArm", "RightShoulder")

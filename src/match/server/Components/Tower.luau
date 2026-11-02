@@ -1,6 +1,6 @@
 --!strict
 -- A tower picks a target among the enemies in range (its zone, DefenseRules.pickTarget with its `target`
--- mode), fires, then waits out its cooldown. With `chain`, the shot jumps on from the target to nearby enemies
+-- mode, Marked enemies first), fires, then waits out its cooldown. With `chain`, the shot jumps on from the target to nearby enemies
 -- that have `chainNeeds` (DefenseRules.chain), worked out as it fires. With `volley` it also shoots the next
 -- enemies in range by its mode, up to `volley` in all (Chain carries a line from the tower to each). After the
 -- windup it hits the target, the chained or volleyed enemies and any within `splash` of the target
@@ -22,7 +22,7 @@ local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 local ATTR = BuildRules.ATTR
 
 local function candidate(enemy: EnemyService.EnemyBody): DefenseRules.Candidate
-	return { position = enemy.position, radius = enemy.radius, left = enemy.left, hp = enemy.hp }
+	return { position = enemy.position, radius = enemy.radius, left = enemy.left, hp = enemy.hp, marked = enemy.marked }
 end
 
 local function center(enemy: EnemyService.EnemyBody): Vector3

@@ -178,7 +178,7 @@ Everything here is a data table in Config ✓.
 
 Dropped: Stiff, Petrified, Oiled, Slimed (no sources left).
 
-**Tags** (not statuses, not counted by the Combo Multiplier): **Marked** (sentries prefer it; Suction Longbow, Killbox Mark), **Bounty** (Bounty Board), **Jinxed** (has Exposed or Weakened from a Jinx source).
+**Tags** (not statuses, not counted by the Combo Multiplier): **Marked** ✓ (sentries prefer it; Suction Longbow, Killbox Mark), **Bounty** (Bounty Board), **Jinxed** (has Exposed or Weakened from a Jinx source).
 
 **Displacement** (not statuses, but crowd control): knockback, launch, pull.
 
@@ -213,7 +213,7 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 ## Weapons
 - One weapon form per loadout. **No specials and no charge attacks**: depth comes from threads. Wind-up and recovery are fine for weight.
 - Input ✓: tap = 1 attack; hold = repeat at the attack interval; release = no new attacks, the current one finishes; aim sets direction. Combo weapons cycle their chain while held; a burst is one cycle; the Boomerang throws again when it returns; Confetti Bombs never reload; the Sunbeam Staff pulses while held.
-- Built on 7 shared **frameworks** ✓ (Blunt and Crossbow so far); each form is a data config (model and animations, attack sequence, speed, damage and element, reach or projectile, area, status build-up, knockback/stagger, compatible threads).
+- Built on 7 shared **frameworks** ✓ (Blade, Blunt, Bow, Crossbow, Wand, Thrown so far); each form is a data config (model and animations, attack sequence, speed, damage and element, reach or projectile, area, status build-up, knockback/stagger, compatible threads).
 - Third-person camera with an over-the-shoulder aim mode ✓. To consider: ranged shots fly straight from the character; camera shake as a setting on mobile.
 
 | Framework | Shared systems |
@@ -228,7 +228,7 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 
 | Framework | Form | Behavior | Niche |
 |:-|:-|:-|:-|
-| Blade | Foam Sword | 3-hit chain, balanced | Light Bruised (pairs with Rooted) |
+| Blade | Foam Sword ✓ | 3-hit chain, balanced | Light Bruised (pairs with Rooted) |
 | | Giant Foam Sword | Slow wide cleaves | Knocks enemies into hazards |
 | | Twin Pokers | Very fast, short range, low damage per hit | Stacks Exposed |
 | Polearm | Poke Spear | Fast thrusts, long reach, pierces a line | Pushes light enemies back |
@@ -236,16 +236,16 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 | Blunt | Bonk Hammer ✓ | Medium swings, reliable Stagger, knockback | Strong vs Rusted |
 | | Mega Mallet | Slow overhead, high single-target and armor damage | Elite killer |
 | | Sock Flail | Delayed-impact sweeps, wider than the hammer | Knocks groups into hazards |
-| Bow | Suction Longbow | Accurate, moderate rate, long range | Applies Marked |
+| Bow | Suction Longbow ✓ | Accurate, moderate rate, long range | Applies Marked |
 | | Quick Bow | Fast light arrows, low damage | Fast status application |
 | | Spread Bow | Fan of arrows, strong close/mid, poor long | Vs groups pulled by Magnet Plate |
 | Crossbow | Foam Blaster ✓ | Short burst per cycle | Light Rusted |
 | | Cork Popper | 1 high-penetration bolt, slow reload | Vs Rusted targets |
 | | Grapple Gun | Tether: Slowed and pulls light enemies; heavy ones resist | Pulls into floor traps |
-| Wand | Sparkle Wand | Rapid small bolts, very responsive | Easy status setup |
+| Wand | Sparkle Wand ✓ | Rapid small bolts, very responsive | Easy status setup |
 | | Sunbeam Staff | Pulse stream while held, long range | Bonus vs debuffed enemies (capped) |
 | | Jinx Book | Slow semi-homing runes, low damage | Applies Exposed |
-| Thrown | Boomerang | Out and back, can hit twice | Narrow corridors, groups |
+| Thrown | Boomerang ✓ | Out and back, can hit twice | Narrow corridors, groups |
 | | Confetti Bombs | Auto-lobbed short-fuse bombs, area | Knockback into hazards |
 | — | Unarmed ✓ | Weak punches, knockback, loud satisfying sounds | For fun; levels like any form |
 
