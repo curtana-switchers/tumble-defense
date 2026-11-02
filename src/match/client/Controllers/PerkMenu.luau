@@ -1,7 +1,8 @@
 --!strict
 -- The perk card pick (phase Perk): the cards PerkService dealt this player (PerkOffers), side by side, each with
 -- its kind, what it goes on, its effect and tradeoff and the slot it takes. Click or tap a card, or press 1-3
--- (RequestPickPerk). After the pick it shows the chosen card and waits for teammates. A timer bar shows how
+-- (RequestPickPerk). After the pick it shows the chosen card, "Waiting for other players" and who is still
+-- picking (their PerkPicked attribute). A timer bar shows how
 -- long is left (a random card is taken then) and how many have picked; the bottom line lists the player's perks.
 -- Where paid random items are allowed (ShopRules.ATTR.PaidRandom), a row under the timer sells a Perk Reroll and
 -- a 4th card (RequestPerkProduct, once each per pick) with their odds; a 4th card widens the panel.
@@ -223,6 +224,10 @@ function PerkMenu.start()
 	odds = Ui.label(panel, "Odds", "Random: every perk that fits is equally likely")
 	odds.TextWrapped = true
 	odds.TextTransparency = 0.25
+	-- After the pick, in the products row: the teammates still picking.
+	local stillPicking = Ui.line(panel, "StillPicking", PRODUCTS_Y, PRODUCTS_HEIGHT)
+	stillPicking.TextWrapped = true
+	stillPicking.TextColor3 = COLOR.Coin
 	layout(Config.PERK_CARDS)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
@@ -283,8 +288,13 @@ function PerkMenu.start()
 		local weapon = WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
 		local picked = player:GetAttribute(PERK.PerkPicked) == true
 		local wave = state:GetAttribute(ATTR.Wave) :: number? or 0
-		title.Text = `Round {wave} cleared! Pick a perk for the rest of the run`
 		local current = #dealt > 0 and dealtWave == wave
+		local done = picked or chosen ~= nil
+		local chosenCard = if chosen and current then dealt[chosen] else nil
+		title.Text = if chosenCard
+			then `You picked {Config.PERKS[chosenCard.perk].displayName}! Waiting for other players`
+			elseif done then "Waiting for other players"
+			else `Round {wave} cleared! Pick a perk for the rest of the run`
 		local hasCards = current and (chosen ~= nil or not picked)
 		local count = math.max(#dealt, Config.PERK_CARDS)
 		if count ~= laidOut then
@@ -322,7 +332,22 @@ function PerkMenu.start()
 			view.button.AutoButtonColor = chosen == nil
 		end
 		waiting.Visible = not hasCards
-		waiting.Text = if current then "Waiting for teammates..." else "Nothing left to pick this round"
+		waiting.Text = if current then "Waiting for other players..." else "Nothing left to pick this round"
+		local names = {}
+		if done then
+			for _, other in Players:GetPlayers() do
+				if
+					other ~= player
+					and other:GetAttribute(ATTR.InMatch) == true
+					and other:GetAttribute(PERK.PerkPicked) ~= true
+				then
+					table.insert(names, other.DisplayName)
+				end
+			end
+			table.sort(names)
+		end
+		stillPicking.Visible = #names > 0
+		stillPicking.Text = `Still picking: {table.concat(names, ", ")}`
 		local endsAt = state:GetAttribute(ATTR.PhaseEndsAt) :: number? or 0
 		local left = math.max(0, endsAt - workspace:GetServerTimeNow())
 		fill.Size = UDim2.fromScale(math.clamp(left / Config.PERK_PICK_TIME, 0, 1), 1)
