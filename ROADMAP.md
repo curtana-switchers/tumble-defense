@@ -145,6 +145,7 @@ First set of the new roster (DESIGN: Defenses, Weapons), each trap with 3 upgrad
 - [x] 0.3.4.12 Light aim assist (user playtest 2026-11-02): `AIM_ASSIST_MOUSE` 15° at 6 studs to 2° at 40 (was 25°/4°), `AIM_ASSIST_TOUCH` 25° to 5° (was 40°/8°)
 - [x] 0.3.4.13 Design consideration with the user (topic: toy-themed names). The toy names were left over from the Toy Workshop concept; 0.1.15.0 renamed only enemies and the map. Decided: fantasy RPG names for every trap, tower, weapon and boon (DESIGN.md: Look and feel, Names), gnome tinkerers stay
 - [x] 0.3.4.14 Fantasy rename in code: every `displayName`, UI text, comment and doc (ROBLOX.md, STUDIO_STATE.md, open ROADMAP tasks) to the DESIGN.md names; ids and file names too where cheap (no saved data yet); DebugHits and tests still pass
+- [x] 0.3.4.15 Survival is 10 waves (user 2026-11-02, was 5): Tinker's Keep waves 6-10 keep the ramp (28 to 54 enemies, more armour and auras, a big final wave); balance pass 0.3.9
 - [ ] 0.3.5.0 Threads for the new forms: Specializations, the rest of the Techniques and Synergies that have sources, more Dares
 - [ ] 0.3.5.1 Sound files for the new forms; ids after import
 - [ ] 0.3.5.2 Trap and weapon models, style sample: the Iron Claw and one weapon built from Parts in code (enemy style, 0.1.15.0), with named moving parts the fire animation drives instead of the generic Striker plate; then 🎮 the user approves the style
