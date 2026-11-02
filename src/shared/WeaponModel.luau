@@ -2,8 +2,9 @@
 -- A weapon's held Tool, built from Parts by its framework's model. Built on the server; clients pose a model's
 -- moving parts locally (WeaponAnimator). Ray weapons' "Muzzle" part is where tracers start. In the Handle's
 -- space the weapon points along -Z with +Y up. Every part hangs off the Handle on a Weld (`attach`); the Repeater
--- Crossbow's moving parts (LimbL/LimbR, StringL/StringR, Lever and LeverGrip) are posed by `poseCrossbow`. No two
--- parts share a face plane where they overlap.
+-- Crossbow's moving parts (LimbL/LimbR, StringL/StringR, Lever and LeverGrip) are posed by `poseCrossbow`, the
+-- bow's (LimbTop/LimbBottom, their nocks, StringTop/StringBottom and the nocked arrow) by `poseBow`. No two parts
+-- share a face plane where they overlap.
 local Types = require(script.Parent.Types)
 local WeaponRules = require(script.Parent.WeaponRules)
 
@@ -18,6 +19,7 @@ local BRASS = Color3.fromRGB(230, 190, 70)
 local STRING = Color3.fromRGB(245, 245, 235)
 local LEATHER = Color3.fromRGB(70, 45, 30)
 local PALE_WOOD = Color3.fromRGB(220, 200, 170)
+local STEEL = Color3.fromRGB(190, 195, 200)
 local ALONG_Z = CFrame.Angles(0, math.pi / 2, 0) -- turns a Cylinder's X axis along the Handle's Z
 local ALONG_Y = CFrame.Angles(0, 0, math.pi / 2) -- and along its Y
 
@@ -31,6 +33,17 @@ local STRING_WIDTH = 0.06
 local LEVER_HINGE = Vector3.new(0.33, 0.85, -1.55)
 local LEVER_LENGTH = 1.6
 local LEVER_LIFT = math.rad(55)
+
+-- Bow: each limb's hinge (the top one; the bottom mirrors), length, sweep back toward the string and how much
+-- further a full draw bends it; how far a full draw pulls the string back; the arrow's length; and the yaw of the
+-- bow in the hand, so the arm angled in before the chest holds it pointing straight ahead.
+local BOW_HINGE = Vector3.new(0, 0.7, -0.3)
+local BOW_LIMB = 1.8
+local BOW_SWEEP = 0.25
+local BOW_BEND = 0.2
+local BOW_DRAW = 1.1
+local ARROW_LENGTH = 2.8
+local BOW_GRIP_YAW = math.rad(30)
 
 local function darken(color: Color3, amount: number): Color3
 	return color:Lerp(Color3.new(0, 0, 0), amount)
@@ -108,6 +121,48 @@ function WeaponModel.poseCrossbow(tool: Tool, draw: number)
 	local lever = CFrame.new(LEVER_HINGE) * CFrame.Angles(-LEVER_LIFT * math.sin(math.pi * draw), 0, 0)
 	place(tool, "Lever", lever * CFrame.new(0, 0, LEVER_LENGTH / 2))
 	place(tool, "LeverGrip", lever * CFrame.new(-0.36, 0, LEVER_LENGTH))
+end
+
+-- A bow limb's tip with `bend` radians of extra sweep, `side` 1 for the top limb and -1 for the bottom.
+local function bowHinge(side: number, bend: number): CFrame
+	return CFrame.new(0, side * BOW_HINGE.Y, BOW_HINGE.Z) * CFrame.Angles(side * (BOW_SWEEP + bend), 0, 0)
+end
+
+-- Where a bow's string is pulled to, in the Handle's space, at `pull` (0 = at rest, 1 = fully drawn).
+function WeaponModel.bowNock(pull: number): Vector3
+	local rest = (bowHinge(1, 0) * CFrame.new(0, BOW_LIMB, 0)).Position.Z
+	return Vector3.new(0, 0, rest + BOW_DRAW * pull)
+end
+
+-- Poses a bow Tool: the string pulled back `pull` of a full draw (the limbs bending with it), the arrow on it
+-- when `nocked`.
+function WeaponModel.poseBow(tool: Tool, pull: number, nocked: boolean)
+	local nock = WeaponModel.bowNock(pull)
+	for _, side in { 1, -1 } do
+		local hinge = bowHinge(side, BOW_BEND * pull)
+		local name = if side > 0 then "Top" else "Bottom"
+		place(tool, `Limb{name}`, hinge * CFrame.new(0, side * BOW_LIMB / 2, 0))
+		local tip = (hinge * CFrame.new(0, side * BOW_LIMB, 0)).Position
+		place(tool, `Nock{name}`, CFrame.new(tip))
+		local length = (nock - tip).Magnitude
+		place(
+			tool,
+			`String{name}`,
+			CFrame.lookAt(tip, nock) * CFrame.new(0, 0, -length / 2),
+			Vector3.new(STRING_WIDTH, STRING_WIDTH, length)
+		)
+	end
+	local arrow = CFrame.new(nock)
+	place(tool, "Arrow", arrow * CFrame.new(0, 0, -ARROW_LENGTH / 2))
+	place(tool, "ArrowHead", arrow * CFrame.new(0, 0, -ARROW_LENGTH - 0.1) * CFrame.Angles(0, 0, math.pi / 4))
+	place(tool, "FletchA", arrow * CFrame.new(0, 0, -0.35))
+	place(tool, "FletchB", arrow * CFrame.new(0, 0, -0.35))
+	for _, name in { "Arrow", "ArrowHead", "FletchA", "FletchB" } do
+		local part = tool:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			part.Transparency = if nocked then 0 else 1
+		end
+	end
 end
 
 -- A wooden stock under the arm with a magazine of bolts on top, a brass nose (the Muzzle), a bow across the
@@ -219,29 +274,23 @@ local function buildWand(tool: Tool, handle: Part, stats: Types.WeaponStats)
 end
 
 -- Held upright in the fist, string toward the player: a dark riser (the Muzzle) with a leather grip, limbs swept
--- back toward the player with brass nocks, and a string between their tips.
-local function buildBow(handle: Part, stats: Types.WeaponStats)
+-- back toward the player with brass nocks, a string from each tip to where it is drawn, and an arrow on it with a
+-- steel head and fletching in the bow's color. Posed fully drawn.
+local function buildBow(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	handle.Transparency = 1
 	attach(handle, "Muzzle", Vector3.new(0.32, 1.4, 0.36), DARK_WOOD, CFrame.new(0, 0, -0.3), Enum.Material.Wood)
 	attach(handle, "Wrap", Vector3.new(0.38, 0.6, 0.42), LEATHER, CFrame.new(0, 0, -0.3), Enum.Material.Fabric)
-	local limb, sweep = 1.8, 0.25
-	local tipZ = -0.3
-	for _, side in { 1, -1 } do
-		local hinge = CFrame.new(0, side * 0.7, -0.3) * CFrame.Angles(side * sweep, 0, 0)
-		attach(
-			handle,
-			"Limb",
-			Vector3.new(0.24, limb, 0.24),
-			stats.color,
-			hinge * CFrame.new(0, side * limb / 2, 0),
-			Enum.Material.Wood
-		)
-		local tip = hinge * CFrame.new(0, side * limb, 0)
-		attach(handle, "Nock", Vector3.one * 0.22, BRASS, tip, Enum.Material.Metal, Enum.PartType.Ball)
-		tipZ = tip.Position.Z
+	for _, name in { "Top", "Bottom" } do
+		attach(handle, `Limb{name}`, Vector3.new(0.24, BOW_LIMB, 0.24), stats.color, CFrame.new(), Enum.Material.Wood)
+		attach(handle, `Nock{name}`, Vector3.one * 0.22, BRASS, CFrame.new(), Enum.Material.Metal, Enum.PartType.Ball)
+		attach(handle, `String{name}`, Vector3.one * STRING_WIDTH, STRING, CFrame.new())
 	end
-	local span = 2 * (0.7 + limb * math.cos(sweep))
-	attach(handle, "String", Vector3.new(0.05, span, 0.05), STRING, CFrame.new(0, 0, tipZ))
+	attach(handle, "Arrow", Vector3.new(0.1, 0.1, ARROW_LENGTH), WOOD, CFrame.new(), Enum.Material.Wood)
+	attach(handle, "ArrowHead", Vector3.new(0.2, 0.2, 0.45), STEEL, CFrame.new(), Enum.Material.Metal)
+	attach(handle, "FletchA", Vector3.new(0.03, 0.3, 0.5), stats.color, CFrame.new(), Enum.Material.Fabric)
+	attach(handle, "FletchB", Vector3.new(0.3, 0.03, 0.46), stats.color, CFrame.new(), Enum.Material.Fabric)
+	WeaponModel.poseBow(tool, 1, true)
+	tool.Grip = CFrame.Angles(0, BOW_GRIP_YAW, 0)
 end
 
 -- A flat V with rounded tips and painted stripes. Its "Boomerang" part is what flies (WeaponController).
@@ -342,7 +391,7 @@ function WeaponModel.build(stats: Types.WeaponStats): Tool
 	elseif model == "Wand" then
 		buildWand(tool, handle, stats)
 	elseif model == "Bow" then
-		buildBow(handle, stats)
+		buildBow(tool, handle, stats)
 	elseif model == "Boomerang" then
 		buildBoomerang(handle, stats)
 	else

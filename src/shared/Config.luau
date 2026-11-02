@@ -824,7 +824,7 @@ Config.PLAYER_RESPAWN_TIME = 5
 Config.WEAPON_FRAMEWORKS = {
 	Blade = { displayName = "Blade", hit = "Arc", model = "Sword", motion = "Slash" },
 	Blunt = { displayName = "Blunt", hit = "Arc", model = "Hammer", motion = "Overhead" },
-	Bow = { displayName = "Bow", hit = "Ray", model = "Bow", motion = "Shoot" },
+	Bow = { displayName = "Bow", hit = "Arrow", model = "Bow", motion = "Draw" },
 	Crossbow = { displayName = "Crossbow", hit = "Ray", model = "Crossbow", motion = "Shoot" },
 	Wand = { displayName = "Wand", hit = "Missile", model = "Wand", motion = "Cast" },
 	Thrown = { displayName = "Thrown", hit = "Thrown", model = "Boomerang", motion = "Throw" },
@@ -963,7 +963,7 @@ Config.WEAPONS = {
 		recoil = 0.2,
 		strikeSound = "WandZap",
 	},
-	-- Slow, accurate, long shots that Mark: towers shoot Marked enemies first.
+	-- Slow, accurate, long arcing shots that Mark: towers shoot Marked enemies first.
 	Longbow = {
 		displayName = "Longbow",
 		order = 6,
@@ -974,6 +974,7 @@ Config.WEAPONS = {
 		damage = 40,
 		interval = 0.85,
 		range = 180,
+		speed = 150,
 		arc = 0,
 		knockback = 8,
 		lift = 0,

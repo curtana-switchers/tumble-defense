@@ -368,7 +368,7 @@ function PerkRules.arcs(threads: { PerkStats }): { Types.PerkArc }
 	return list
 end
 
--- How many more enemies a Ray or Missile weapon's shot goes through with `threads` (Penetration), and the damage share
+-- How many more enemies a Ray, Missile or Arrow weapon's shot goes through with `threads` (Penetration), and the damage share
 -- each one takes of the one before.
 function PerkRules.pierce(threads: { PerkStats }): (number, number)
 	local count, falloff = 0, 1

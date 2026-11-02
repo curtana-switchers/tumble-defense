@@ -13,7 +13,9 @@
 -- Momentum (a kill near a working trap, `setNearTrap`, speeds attacks up; MomentumUntil). A Thrown
 -- weapon's strike flies out and back (WeaponRules.flight), checked every frame, hitting each enemy it meets
 -- once per leg; the player's Aim attribute lets every client draw it. A Missile weapon's strike is a homing bolt
--- run every frame (`cast`); clients draw their own copy from the same aim. Weapons with `marks` Mark what they hit.
+-- run every frame (`cast`); clients draw their own copy from the same aim. An Arrow weapon's strike is an arrow
+-- lofted onto what the aim points at, run every frame (`loose`), drawn the same way. Weapons with `marks` Mark
+-- what they hit.
 -- In Studio, ServerStorage.DebugEquipWeapon (BindableEvent: player, weapon id) equips any weapon, for tests, and a
 -- player with the DebugHits attribute (set on the server) gets every ray strike printed: origin, aim, wall and
 -- how far each enemy is from the shot.
@@ -477,6 +479,75 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		end)
 	end
 
+	-- An arrow lofted to come down on the first enemy along the aim (its middle, not its edge, so the falling arrow
+	-- doesn't just graze it; else the wall, or `range` out), straight for
+	-- ARROW_STRAIGHT studs and then falling (WeaponRules.arrowAt), hitting the first enemy it touches (and `pierce`
+	-- more) until a wall or the floor, or ARROW_OVERFLY studs past `range`.
+	local function loose(step: Types.WeaponStrike, origin: Vector3, character: Model)
+		local speed = stats.speed or 0
+		local width = stats.width or 0
+		local params = arenaParams(character)
+		local wall = workspace:Raycast(origin, aim * link.range, params)
+		local reach = if wall then wall.Distance else link.range
+		local point = origin + aim * reach
+		for _, body in EnemyService.bodies(now() - lag()) do
+			local center = body.position + Vector3.new(0, body.radius, 0)
+			local distance = WeaponRules.raySphere(origin, aim, center, body.radius + width)
+			if distance and distance < reach then
+				reach = distance
+				point = origin + aim * math.max(distance, (center - origin):Dot(aim))
+			end
+		end
+		local heading = WeaponRules.arrowLoft(origin, point, speed, aim)
+		local debug = RunService:IsStudio() and player:GetAttribute("DebugHits") == true
+		if debug then
+			print(`[DebugHits] arrow from {origin} aim {aim}: point {point} ({reach} studs out), heading {heading}`)
+		end
+		local position = origin
+		local travelled = 0
+		local startedAt = now()
+		local hit: { [Folder]: true } = {}
+		local hits = 0
+		local connection
+		connection = RunService.Heartbeat:Connect(function()
+			local current = now()
+			if holders[player] ~= holder then
+				connection:Disconnect()
+				return
+			end
+			local before = position
+			local after = WeaponRules.arrowAt(origin, heading, speed, current - startedAt)
+			local blocked = workspace:Raycast(before, after - before, params)
+			position = if blocked then blocked.Position else after
+			travelled += (position - before).Magnitude
+			for _, body in EnemyService.bodies(current - lag()) do
+				local center = body.position + Vector3.new(0, body.radius, 0)
+				if
+					not hit[body.instance]
+					and WeaponRules.segmentDistance(before, position, center) <= body.radius + width
+				then
+					hit[body.instance] = true
+					if debug then
+						print(`[DebugHits] arrow hit {body.instance.Name} after {travelled} studs`)
+					end
+					land(body, step, true, before, pierceFalloff ^ hits)
+					hits += 1
+					if hits > pierce then
+						connection:Disconnect()
+						return
+					end
+				end
+			end
+			if blocked or travelled >= link.range + WeaponRules.ARROW_OVERFLY then
+				connection:Disconnect()
+				if debug then
+					local why = if blocked then `wall {blocked.Instance:GetFullName()}` else "range"
+					print(`[DebugHits] arrow ended at {position} after {travelled} studs: {why}`)
+				end
+			end
+		end)
+	end
+
 	-- The enemy a burst's first hit landed on; later shots follow it (WeaponRules.track).
 	local tracked: Folder? = nil
 
@@ -497,6 +568,9 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			return
 		elseif hit == "Missile" then
 			cast(step, origin, character)
+			return
+		elseif hit == "Arrow" then
+			loose(step, origin, character)
 			return
 		end
 		local seen = now() - lag()

@@ -14,7 +14,10 @@
 -- the short way round (so keep each step under 180 degrees), and a joint one pose leaves to Roblox fades in and
 -- out of the others. Each swing, punch and kick lands at the form's first strike, when the server applies the
 -- hit. A crossbow's own parts move too (WeaponModel.poseCrossbow): each shot snaps the string forward, and the
--- lever pumps it back to cocked before the next one. While the player moves, the legs and the root's hops,
+-- lever pumps it back to cocked before the next one. Draw: the bow held out in the right hand before the chest,
+-- pitched with the aim like Shoot; the left hand holds the string drawn back with an arrow on it (solved each frame
+-- to reach it, `reachTo`), lets go at each shot, reaches forward for the string, nocks a new arrow and draws again
+-- before the next (WeaponModel.poseBow). While the player moves, the legs and the root's hops,
 -- lunges and spins fade back to Roblox's walk; standing still keeps the full-body moves.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -291,6 +294,17 @@ local AIM_EASE = 15
 local CAST_PITCH_SHARE = 0.5
 -- Share of the time until the next shot (or the next attack) a crossbow takes to cock again.
 local RECOCK_SHARE = 0.85
+-- Draw: the bow arm (straight, angled in before the chest), the share of the time until the next shot after which
+-- the draw hand is back at the string and has drawn it fully, where the hand flies after letting go (in the bow's
+-- space) and which way the drawing elbow points (in the torso's space: out to the left, a little down and back).
+local BOW_ARM = Vector3.new(90, 0, -30)
+local BOW_LET_GO = 0.15
+local BOW_REACHED = 0.45
+local BOW_DRAWN = 0.9
+local BOW_FOLLOW = Vector3.new(-0.3, 0.1, 0.5)
+local BOW_ELBOW = Vector3.new(-1, -0.4, 0.5)
+-- Degrees the drawing elbow bends at most.
+local ELBOW_MAX = 150
 -- Studs per second of ground speed above which a player counts as moving, and how fast the legs fade between
 -- the pose and the walk (higher is faster).
 local MOVING_SPEED = 2
@@ -302,7 +316,7 @@ local localAttackAt = -math.huge
 local localStep: number? = nil
 -- Each player's current arm pitch in degrees, eased toward their aim.
 local pitches: { [Player]: number } = {}
--- Each player's crossbow draw last posed (1 = cocked), so a cocked one isn't posed every frame.
+-- Each player's crossbow or bow draw last posed (1 = cocked or drawn), so a ready one isn't posed every frame.
 local draws: { [Player]: number } = {}
 -- Each player's legs' share left to Roblox's walk (1 while moving), eased so they don't snap.
 local walking: { [Player]: number } = {}
@@ -435,6 +449,115 @@ local function drawOf(link: Types.WeaponLink, since: number): number
 	return draw
 end
 
+-- A joint's offsets on each side: Part1 = Part0 * c0 * Transform * c1:Inverse().
+local function offsets(joint: any): (CFrame, CFrame)
+	if joint:IsA("Motor6D") then
+		return joint.C0, joint.C1
+	end
+	local a0, a1 = joint.Attachment0, joint.Attachment1
+	return if a0 then a0.CFrame else CFrame.identity, if a1 then a1.CFrame else CFrame.identity
+end
+
+-- The rotation turning unit `from` onto unit `to`.
+local function turnOnto(from: Vector3, to: Vector3): CFrame
+	local axis = from:Cross(to)
+	if axis.Magnitude < 1e-6 then
+		return CFrame.identity
+	end
+	return CFrame.fromAxisAngle(axis.Unit, math.acos(math.clamp(from:Dot(to), -1, 1)))
+end
+
+-- Poses `character`'s left arm so its grip reaches `target` (in the UpperTorso's space, or as near as the arm
+-- reaches), the elbow bent just enough and turned toward BOW_ELBOW. Leaves a rig lacking a joint alone.
+local function reachTo(character: Model, target: Vector3)
+	local shoulder = motor(character, "LeftUpperArm", "LeftShoulder")
+	local elbow = motor(character, "LeftLowerArm", "LeftElbow")
+	local wrist = motor(character, "LeftHand", "LeftWrist")
+	local hand = character:FindFirstChild("LeftHand")
+	local grip = hand and hand:FindFirstChild("LeftGripAttachment")
+	if not shoulder or not elbow or not wrist or not grip or not grip:IsA("Attachment") then
+		return
+	end
+	local s0, s1 = offsets(shoulder)
+	local e0, e1 = offsets(elbow)
+	local w0, w1 = offsets(wrist)
+	-- In the shoulder's own (turning) frame: the elbow, and the grip once the elbow bends `degrees`.
+	local toElbow = s1:Inverse() * e0
+	local toGrip = (e1:Inverse() * w0 * w1:Inverse() * grip.CFrame).Position
+	local function gripAt(degrees: number): Vector3
+		return toElbow * CFrame.Angles(math.rad(degrees), 0, 0) * toGrip
+	end
+	local goal = s0:PointToObjectSpace(target)
+	local want = goal.Magnitude
+	local lo, hi = 0, ELBOW_MAX
+	if gripAt(lo).Magnitude <= want then
+		hi = lo
+	elseif gripAt(hi).Magnitude < want then
+		-- Bending shortens the arm: halve the range toward the bend that reaches.
+		for _ = 1, 12 do
+			local mid = (lo + hi) / 2
+			if gripAt(mid).Magnitude > want then
+				lo = mid
+			else
+				hi = mid
+			end
+		end
+	end
+	local reach = gripAt(hi)
+	local onto = goal.Unit
+	local turn = turnOnto(reach.Unit, onto)
+	-- Roll about the shoulder-to-hand line so the elbow points as near BOW_ELBOW as it can.
+	local elbowAt = turn * toElbow.Position
+	local across = elbowAt - onto * elbowAt:Dot(onto)
+	local pole = BOW_ELBOW - onto * BOW_ELBOW:Dot(onto)
+	local roll = math.atan2(onto:Dot(across:Cross(pole)), across:Dot(pole))
+	shoulder.Transform = CFrame.fromAxisAngle(onto, roll) * turn
+	elbow.Transform = CFrame.Angles(math.rad(hi), 0, 0)
+	wrist.Transform = CFrame.identity
+end
+
+-- The bow held out pitched `pitch` degrees and its string drawn `since` seconds after a shot of `link` (math.huge
+-- = long ago: fully drawn), the left hand on the string or reaching for it.
+local function drawBow(player: Player, tool: Tool, link: Types.WeaponLink, since: number, pitch: number)
+	local character = player.Character :: Model
+	local shoulder = motor(character, "RightUpperArm", "RightShoulder")
+	local elbow = motor(character, "RightLowerArm", "RightElbow")
+	local wrist = motor(character, "RightHand", "RightWrist")
+	local hand = character:FindFirstChild("RightHand")
+	local grip = hand and hand:FindFirstChild("RightGrip")
+	if not shoulder or not elbow or not wrist or not grip or not grip:IsA("Weld") then
+		return
+	end
+	local arm = CFrame.Angles(math.rad(pitch), 0, 0) * angles(BOW_ARM)
+	shoulder.Transform, elbow.Transform, wrist.Transform = arm, CFrame.identity, CFrame.identity
+	-- The bow (the Handle) in the UpperTorso's space, through the arm just posed.
+	local s0, s1 = offsets(shoulder)
+	local e0, e1 = offsets(elbow)
+	local w0, w1 = offsets(wrist)
+	local bow = s0 * arm * s1:Inverse() * e0 * e1:Inverse() * w0 * w1:Inverse() * grip.C0 * grip.C1:Inverse()
+
+	local first = link.strikes[1]
+	local cycle = math.max((link.interval - first.at) * BOW_DRAWN, 0.05)
+	local phase = if since < first.at then 1 else math.clamp((since - first.at) / cycle, 0, 1)
+	local rest, drawn = WeaponModel.bowNock(0), WeaponModel.bowNock(1)
+	local pull, held, nocked = 0, drawn, false
+	if phase < BOW_LET_GO then
+		held = drawn:Lerp(drawn + BOW_FOLLOW, ease(phase / BOW_LET_GO, "out"))
+	elseif phase < BOW_REACHED then
+		held = (drawn + BOW_FOLLOW):Lerp(rest, ease((phase - BOW_LET_GO) / (BOW_REACHED - BOW_LET_GO)))
+	else
+		pull = ease((phase - BOW_REACHED) / (1 - BOW_REACHED))
+		held, nocked = rest:Lerp(drawn, pull), true
+	end
+	-- Fully drawn and nocked is posed once.
+	local posed = if nocked then pull else -1
+	if posed < 1 or draws[player] ~= 1 then
+		WeaponModel.poseBow(tool, pull, nocked)
+		draws[player] = posed
+	end
+	reachTo(character, bow * held)
+end
+
 local function animate(player: Player, now: number, dt: number)
 	local character = player.Character
 	local weapon = WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
@@ -505,11 +628,16 @@ local function animate(player: Player, now: number, dt: number)
 		end
 	end
 	local right = motor(character, "RightUpperArm", "RightShoulder")
-	if (motion == "Shoot" or motion == "Cast") and right then
+	if (motion == "Shoot" or motion == "Cast" or motion == "Draw") and right then
 		local current = pitches[player] or 0
 		current += (aimPitch(player, sinceAttack) - current) * (1 - math.exp(-AIM_EASE * dt))
 		pitches[player] = current
-		if motion == "Cast" then
+		if motion == "Draw" then
+			if tool and tool:IsA("Tool") then
+				drawBow(player, tool, WeaponRules.link(stats, step), sinceAttack, current)
+			end
+			return
+		elseif motion == "Cast" then
 			right.Transform *= CFrame.Angles(math.rad(current * CAST_PITCH_SHARE), 0, 0)
 			return
 		end

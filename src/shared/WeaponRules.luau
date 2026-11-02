@@ -58,9 +58,10 @@ for id, stats in Config.WEAPONS do
 		assert(#stats.strikes == 1 and stats.chain == nil, `{id}: a Thrown weapon throws once per attack`)
 		assert(stats.strikes[1].at + flight <= stats.interval, `{id}: back after the next throw`)
 	end
-	if Config.WEAPON_FRAMEWORKS[stats.framework].hit == "Missile" then
+	local hit = Config.WEAPON_FRAMEWORKS[stats.framework].hit
+	if hit == "Missile" or hit == "Arrow" then
 		local speed = stats.speed
-		assert(speed and speed > 0, `{id}: a Missile weapon needs a speed`)
+		assert(speed and speed > 0, `{id}: a {hit} weapon needs a speed`)
 	end
 end
 
@@ -363,6 +364,39 @@ function WeaponRules.segmentDistance(a: Vector3, b: Vector3, point: Vector3): nu
 	local length = line:Dot(line)
 	local along = if length > 1e-6 then math.clamp((point - a):Dot(line) / length, 0, 1) else 0
 	return (a + line * along - point).Magnitude
+end
+
+-- Arrows: studs flown straight before falling, the fall's acceleration (studs/s^2), and studs past `range` an
+-- arrow still flies (a shot at a point `range` away arcs a little longer than that).
+WeaponRules.ARROW_STRAIGHT = 5
+WeaponRules.ARROW_GRAVITY = 40
+WeaponRules.ARROW_OVERFLY = 20
+
+-- Studs an arrow has fallen below its straight line `t` seconds after leaving at `speed`.
+local function arrowDrop(speed: number, t: number): number
+	local falling = math.max(0, t - WeaponRules.ARROW_STRAIGHT / speed)
+	return WeaponRules.ARROW_GRAVITY / 2 * falling * falling
+end
+
+-- Where an arrow shot from `origin` along unit `heading` at `speed` is `t` seconds later, and its velocity.
+function WeaponRules.arrowAt(origin: Vector3, heading: Vector3, speed: number, t: number): (Vector3, Vector3)
+	local falling = math.max(0, t - WeaponRules.ARROW_STRAIGHT / speed)
+	local position = origin + heading * speed * t - Vector3.yAxis * arrowDrop(speed, t)
+	return position, heading * speed - Vector3.yAxis * WeaponRules.ARROW_GRAVITY * falling
+end
+
+-- The unit heading that makes an arrow from `origin` at `speed` come down on `point`: aimed above it by however
+-- far the arrow falls on the way. `aim` when the point is right at the origin.
+function WeaponRules.arrowLoft(origin: Vector3, point: Vector3, speed: number, aim: Vector3): Vector3
+	local offset = point - origin
+	if offset.Magnitude < 1e-3 then
+		return aim
+	end
+	local aimed = offset
+	for _ = 1, 4 do
+		aimed = offset + Vector3.yAxis * arrowDrop(speed, aimed.Magnitude / speed)
+	end
+	return aimed.Unit
 end
 
 -- Launch velocity for a hit: away from `from` across the ground at `knockback`, plus `lift` upward.
