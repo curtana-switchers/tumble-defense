@@ -260,11 +260,19 @@ function PerkMenu.start()
 			choose(index)
 		end)
 	end
+	local function buy(product: string)
+		local problem = Products.unavailable("Product", product)
+		if problem then
+			Ui.toast(problem)
+		else
+			perkProduct:FireServer(product)
+		end
+	end
 	rerollButton.Activated:Connect(function()
-		perkProduct:FireServer("PerkReroll")
+		buy("PerkReroll")
 	end)
 	extraButton.Activated:Connect(function()
-		perkProduct:FireServer("PerkCard")
+		buy("PerkCard")
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		local index = table.find(KEYS, input.KeyCode)

@@ -116,6 +116,11 @@ function OfferCard.start()
 				local made = Ui.button(panel, product)
 				Ui.paint(made, COLOR.Robux)
 				made.Activated:Connect(function()
+					local problem = Products.unavailable("Product", product)
+					if problem then
+						Ui.toast(problem)
+						return
+					end
 					hidden = shownEndsAt
 					takeOffer:FireServer(product)
 				end)

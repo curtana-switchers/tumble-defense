@@ -64,7 +64,10 @@ function EndScreen.start()
 		return gui.Enabled and state:GetAttribute(ATTR.Phase) == "BuyIn"
 	end
 	local function choose(buy: boolean)
-		if offering() then
+		local problem = if buy then Products.unavailable("Product", "BuyIn") else nil
+		if problem then
+			Ui.toast(problem)
+		elseif offering() then
 			buyIn:FireServer(buy)
 		end
 	end

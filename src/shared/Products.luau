@@ -4,6 +4,7 @@
 -- are cached; until one lands (or for a placeholder id 0) there is no price. Also names the player
 -- attributes Marketplace sets for owned passes.
 local MarketplaceService = game:GetService("MarketplaceService")
+local RunService = game:GetService("RunService")
 
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
@@ -55,6 +56,12 @@ end
 function Products.priceText(kind: Kind, key: string): string
 	local price = Products.price(kind, key)
 	return if price then `R$ {price}` else "Robux"
+end
+
+-- Why `key` can't be bought here ("Not for sale yet": a placeholder id 0 on a live server, which Marketplace
+-- refuses), or nil when it can. Studio fakes placeholder purchases, so there they're for sale.
+function Products.unavailable(kind: Kind, key: string): string?
+	return if entry(kind, key).id == 0 and not RunService:IsStudio() then "Not for sale yet" else nil
 end
 
 -- The player attribute set to the server time of their last granted product or pass (Marketplace).

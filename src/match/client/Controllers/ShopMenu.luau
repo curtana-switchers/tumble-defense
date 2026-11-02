@@ -218,7 +218,12 @@ function ShopMenu.start()
 		local cost = ShopRules.rerollCost(rerolls)
 		local coins = player:GetAttribute(BuildRules.ATTR.Coins) :: number? or 0
 		if not cost and player:GetAttribute(ShopRules.ATTR.PaidRandom) == true then
-			robuxReroll:FireServer()
+			local problem = Products.unavailable("Product", "ShopReroll")
+			if problem then
+				deny(problem)
+			else
+				robuxReroll:FireServer()
+			end
 			return
 		end
 		if not cost then
