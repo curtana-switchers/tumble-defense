@@ -3,7 +3,7 @@
 -- pushed out of its face, across its zone and back (the Spring Pad's top hops, the Wall Puncher's glove shoots
 -- out, the Bonker's mallet drops to the floor). Drop: a blob falls to the floor (Magma Dropper). Beam: a
 -- straight beam to its Target. Shower: droplets rain across its zone (Sprinkler). Bolt: a zigzag to the Target and on
--- along its Chain (Zapper Coil). Each plays its sound and bursts in its element's color where the hit lands,
+-- along its Chain (Zapper Coil). Flare: puffs burst up across its zone (Goo Patch, Hot Coals). Each plays its sound and bursts in its element's color where the hit lands,
 -- timed to land with the windup. While Dazed (DazedUntil) it goes dim and stars circle over its outer face; the
 -- hit that Dazes it bursts and thunks. Static sparks crackle off it while a Jamming aura is over it (Jam). Local
 -- to this client. Gold pips on its back edge show its upgrade tier (Tier); an upgrade sparkles and chimes, and a
@@ -35,6 +35,8 @@ local DROPLET_SIZE = 0.4
 -- Seconds between droplets leaving; each takes the windup to arrive.
 local DROPLET_GAP = 0.02
 local MIN_FLIGHT = 0.15
+local FLARE_PUFFS = 6
+local FLARE_LIFT = 0.3 -- studs over the zone's floor
 local BOLT_SEGMENTS = 6
 local BOLT_JITTER = 0.8 -- studs
 -- Matches the Jamming aura's color (Config.AURAS).
@@ -197,6 +199,25 @@ return function(instance: Instance): Types.Cleanup
 		end
 	end
 
+	-- Puffs bursting up from random spots across the zone's floor once the windup is over.
+	local function flare()
+		task.delay(stats.windup, function()
+			if not instance.Parent then
+				return
+			end
+			local half = zone.size / 2
+			for _ = 1, FLARE_PUFFS do
+				local spot = zone.cframe
+					* CFrame.new(
+						(math.random() * 2 - 1) * half.X,
+						-half.Y + FLARE_LIFT,
+						(math.random() * 2 - 1) * half.Z
+					)
+				Effects.burst(spot.Position, element, 6, 10, 0.5)
+			end
+		end)
+	end
+
 	local function fire()
 		Sounds.play(stats.sound, bodyPart.Position)
 		if stats.shot == "Drop" then
@@ -204,6 +225,9 @@ return function(instance: Instance): Types.Cleanup
 			return
 		elseif stats.shot == "Shower" then
 			shower()
+			return
+		elseif stats.shot == "Flare" then
+			flare()
 			return
 		end
 		local plate = striker

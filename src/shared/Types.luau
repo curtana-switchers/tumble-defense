@@ -224,9 +224,9 @@ export type BuffKind = "Speed" | "Damage" | "Resistance"
 export type PushMode = "Facing" | "Outward" | "Radial" | "None"
 
 -- How a defense looks when it fires (the client's Defense component): a plate pushed out of its face across
--- the zone, a blob dropped to the floor, a straight beam, droplets raining across the zone, or a zigzag bolt
--- that jumps along its chain.
-export type ShotStyle = "Striker" | "Drop" | "Beam" | "Shower" | "Bolt"
+-- the zone, a blob dropped to the floor, a straight beam, droplets raining across the zone, a zigzag bolt
+-- that jumps along its chain, or puffs bursting up across the zone (patches on the floor).
+export type ShotStyle = "Striker" | "Drop" | "Beam" | "Shower" | "Bolt" | "Flare"
 
 -- See DESIGN.md, Defenses: each family keeps its identity.
 export type DefenseFamily =
@@ -277,6 +277,10 @@ export type DefenseStats = {
 	lift: number,
 	push: PushMode,
 	status: StatusId?,
+	-- Large enemies (Config.LARGE_ENEMY_SIZE) get this instead of `status` (Mouse Trap: Staggered, not Rooted).
+	largeStatus: StatusId?,
+	-- Traps only: hits at most this many enemies, those nearest the zone's middle; all of them when nil.
+	targets: number?,
 	-- Towers only; "First" when nil.
 	target: TargetMode?,
 	sound: string,

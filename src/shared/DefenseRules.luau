@@ -129,6 +129,22 @@ function DefenseRules.pushVelocity(
 	return direction * defense.knockback + Vector3.new(0, defense.lift, 0)
 end
 
+-- The indices of the (at most) `count` ground `positions` nearest `center` across the ground, nearest first.
+function DefenseRules.nearest(positions: { Vector3 }, center: Vector3, count: number): { number }
+	local order = {}
+	for i in positions do
+		table.insert(order, i)
+	end
+	table.sort(order, function(a, b)
+		local gapA, gapB = flat(positions[a] - center).Magnitude, flat(positions[b] - center).Magnitude
+		return if gapA == gapB then a < b else gapA < gapB
+	end)
+	for i = #order, count + 1, -1 do
+		order[i] = nil
+	end
+	return order
+end
+
 -- The index of the candidate a tower at `from` attacks with `mode`, or nil when there are none. Ties go to the
 -- earlier candidate.
 function DefenseRules.pickTarget(candidates: { Candidate }, mode: Types.TargetMode, from: Vector3): number?

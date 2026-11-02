@@ -331,7 +331,7 @@ end
 
 -- One hit from `defense` on an enemy: `stats.damage` of its element (times its modifiers' power and raised by its
 -- Juggle, EnemyRules.juggleBonus),
--- a stack of `stats.status`, then a launch (DefenseRules.pushVelocity) from a defense whose body has `body` and
+-- a stack of `stats.status` (`stats.largeStatus` on large enemies), then a launch (DefenseRules.pushVelocity) from a defense whose body has `body` and
 -- whose zone is `zone`.
 function DefenseService.strike(
 	defense: Model,
@@ -345,8 +345,11 @@ function DefenseService.strike(
 	if EnemyService.hit(enemy.instance, stats.damage * multiplier, stats.element) then
 		return
 	end
-	if stats.status then
-		EnemyService.applyStatus(enemy.instance, stats.status)
+	local status = if stats.largeStatus and enemy.radius * 2 >= Config.LARGE_ENEMY_SIZE
+		then stats.largeStatus
+		else stats.status
+	if status then
+		EnemyService.applyStatus(enemy.instance, status)
 	end
 	local velocity = DefenseRules.pushVelocity(stats, body, zone, enemy.position)
 	if velocity.Magnitude > 0 then

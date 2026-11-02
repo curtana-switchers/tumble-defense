@@ -124,7 +124,7 @@ First set of the new roster (DESIGN: Defenses, Weapons), each trap with 3 upgrad
 - [x] 0.3.0.4 Playtest fix: placing a Barricade on a player shoved them through walls; now refused ("A player is in the way") while any player's body is inside it, standing on top is fine (`BuildRules.holdsPlayer`, server on trusted positions, preview on root parts)
 - [x] 0.3.0.5 Map paths are decoration only: remove the old cobblestone strip on Tinker's Keep (it follows the pre-0.2.12 waypoints, not the routes) and lay decorative paths instead, clearly not a route hint (`maps/TinkersKeep.rbxmx`)
 - [x] 0.3.0.6 Playtest fix: flagstones no longer overlap each other or map parts (no z-fighting; stones sit slightly sunk into the floor); a loose, gappy stepping-stone trail now vaguely leads spawn to Core
-- [ ] 0.3.1.0 Rune traps: Goo Patch, Hot Coals, Mouse Trap, Snap Tiles
+- [x] 0.3.1.0 Rune traps: Goo Patch, Hot Coals, Mouse Trap, Snap Tiles (floor tiles; Snap Tiles drag into lines; Goo Patch and Hot Coals leave Goo/Lava with a new Flare shot; Mouse Trap hits only the nearest enemy (`targets`) and Staggers large ones instead of Rooting (`largeStatus`, `Config.LARGE_ENEMY_SIZE`); stand-in sounds until 0.3.5.1; test matches start with the four plus the Spring Pad)
 - [ ] 0.3.2.0 Elemental and Kinetic traps: Frost Blower, Flame Spout, Rust Sprayer, Grabby Claw
 - [ ] 0.3.3.0 Sentry and Mechanical: Dart Popper, Cork Ballista, Wrecking Ball
 - [ ] 0.3.3.1 Thorn Hedge (design with the user first: name, damage or slow, HP): a slotted floor wall enemies stop at and attack (unlike the Barricade, which only redirects)

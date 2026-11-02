@@ -133,11 +133,11 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | | Rust Sprayer | W/C | trap | Rusty mist: Rusted |
 | | Frost Blower | C | trap | Freezing air: Chilled → Frozen |
 | | Sprinkler ✓ | C | trap | Soaks an area: Wet, leaves Puddles (was a floor tower) |
-| Rune | Snap Tiles | F | trap | Pop up on pass: burst damage |
-| | Hot Coals | F | trap | Burning patch (Lava surface) |
-| | Goo Patch | F | trap | Sticky patch: Slowed (Goo surface) |
+| Rune | Snap Tiles ✓ | F | trap | Pop up on pass: burst damage |
+| | Hot Coals ✓ | F | trap | Burning patch (Lava surface) |
+| | Goo Patch ✓ | F | trap | Sticky patch: Slowed (Goo surface) |
 | | Icicle Tiles | F | trap | Ice spikes on entry: damage + Chilled |
-| | Mouse Trap | F | trap | Roots 1 enemy; heavy ones only Staggered |
+| | Mouse Trap ✓ | F | trap | Roots 1 enemy; heavy ones only Staggered |
 | | Bramble Bed | F | trap | Spreading brambles: area Rooted |
 | | Jinx Sigil | F/W/C | trap | Jinx effect set by its Inscription (see threads) |
 | | Magnet Plate | F | trap | Pulls enemies to its center; low damage, no slow |

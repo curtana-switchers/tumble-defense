@@ -110,6 +110,8 @@ Config.ENEMIES = {
 		attacksDefenses = true,
 	},
 } :: { [Types.EnemyKind]: Types.EnemyStats }
+-- Enemies at least this wide (studs) count as large: defenses with a `largeStatus` give them that instead.
+Config.LARGE_ENEMY_SIZE = 6
 
 -- Armored (ArmorRules): pieces an enemy can wear. Damage goes to the pieces first, outermost (lowest `order`)
 -- first, and carries over into the next piece and then HP. Heavy hits do ARMOR_HEAVY times damage to armor
@@ -360,6 +362,130 @@ Config.DEFENSES = {
 			{ cost = 250, damage = 28, reach = 4 },
 		},
 	},
+	-- Spikes snap up out of the tile under whoever walks over it. Cheap, and placed in lines (dragging).
+	SnapTiles = {
+		displayName = "Snap Tiles",
+		order = 7,
+		starter = true,
+		price = 110,
+		family = "Rune",
+		surfaces = { "Floor" },
+		kind = "Trap",
+		element = "Physical",
+		cost = 60,
+		size = 1,
+		height = 0.4,
+		reach = 2,
+		color = Color3.fromRGB(150, 140, 200),
+		cooldown = 1.5,
+		windup = 0.05,
+		damage = 22,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		sound = "SnapTilesPop",
+		shot = "Striker",
+		line = true,
+		upgrades = {
+			{ cost = 50, damage = 30 },
+			{ cost = 80, cooldown = 1.2 },
+			{ cost = 130, damage = 42 },
+		},
+	},
+	-- Spills sticky goo over the patch around it whenever an enemy steps on it.
+	GooPatch = {
+		displayName = "Goo Patch",
+		order = 8,
+		starter = true,
+		price = 120,
+		family = "Rune",
+		surfaces = { "Floor" },
+		kind = "Trap",
+		element = "Goo",
+		cost = 90,
+		size = 2,
+		height = 0.3,
+		reach = 4,
+		color = Color3.fromRGB(110, 200, 80),
+		cooldown = 3,
+		windup = 0.15,
+		damage = 2,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		sound = "GooSquelch",
+		shot = "Flare",
+		leaves = "Goo",
+		leavesRadius = 4,
+		upgrades = {
+			{ cost = 70, leavesRadius = 5 },
+			{ cost = 110, cooldown = 2.5, reach = 5 },
+			{ cost = 170, damage = 4, leavesRadius = 6 },
+		},
+	},
+	-- Flares up and leaves Lava around it whenever an enemy steps on it.
+	HotCoals = {
+		displayName = "Hot Coals",
+		order = 9,
+		starter = false,
+		price = 200,
+		family = "Rune",
+		surfaces = { "Floor" },
+		kind = "Trap",
+		element = "Fire",
+		cost = 140,
+		size = 2,
+		height = 0.3,
+		reach = 4,
+		color = Color3.fromRGB(150, 50, 30),
+		cooldown = 3,
+		windup = 0.2,
+		damage = 8,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		sound = "CoalsFlare",
+		shot = "Flare",
+		leaves = "Lava",
+		leavesRadius = 4,
+		upgrades = {
+			{ cost = 100, damage = 12 },
+			{ cost = 150, leavesRadius = 6, cooldown = 2.5 },
+			{ cost = 225, damage = 18, reach = 5 },
+		},
+	},
+	-- Snaps shut on the one enemy nearest its middle and Roots it; large ones only Stagger.
+	MouseTrap = {
+		displayName = "Mouse Trap",
+		order = 10,
+		starter = false,
+		price = 180,
+		family = "Rune",
+		surfaces = { "Floor" },
+		kind = "Trap",
+		element = "Physical",
+		cost = 120,
+		size = 1,
+		height = 0.4,
+		reach = 2,
+		color = Color3.fromRGB(190, 150, 90),
+		cooldown = 5,
+		windup = 0.1,
+		damage = 25,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		status = "Rooted",
+		largeStatus = "Staggered",
+		targets = 1,
+		sound = "MouseTrapSnap",
+		shot = "Striker",
+		upgrades = {
+			{ cost = 80, damage = 35 },
+			{ cost = 120, cooldown = 4 },
+			{ cost = 190, damage = 50, reach = 3 },
+		},
+	},
 } :: { [Types.DefenseId]: Types.DefenseStats }
 
 -- Trap zones (DefenseRules.zone): a floor trap's zone reaches this far up, so enemies flying over don't set it
@@ -526,7 +652,7 @@ Config.DEFAULT_WEAPON = "FoamBlaster"
 Config.LOADOUT_SLOTS = 6
 Config.STARTER_TRAPS = 3
 Config.DEFAULT_TRAPS = table.freeze({ "SpringPad", "WallPuncher", "Bonker" })
-Config.TEST_TRAPS = table.freeze({ "SpringPad", "WallPuncher", "Bonker", "Sprinkler" })
+Config.TEST_TRAPS = table.freeze({ "SnapTiles", "GooPatch", "HotCoals", "MouseTrap", "SpringPad" })
 -- Coins for each weapon or starter trap swap in the loadout menu (B) once wave 1 has started.
 Config.LOADOUT_SWAP_COST = 75
 -- How far (studs) a lobby player may walk from a loadout stall before its menu closes.
@@ -604,6 +730,11 @@ Config.SOUNDS = {
 	SprinklerSplash = { id = "125644738034888", volume = 0.4, pitch = 1 },
 	ZapCrackle = { id = "107689883603961", volume = 0.5, pitch = 1 },
 	MagmaGlob = { id = "129181690098399", volume = 0.6, pitch = 1 },
+	-- Rune traps: stand-ins until their own sounds are imported (0.3.5.1).
+	SnapTilesPop = { id = "104789367343768", volume = 0.5, pitch = 1.5 },
+	GooSquelch = { id = "77812710200477", volume = 0.5, pitch = 0.8 },
+	CoalsFlare = { id = "129181690098399", volume = 0.5, pitch = 1.3 },
+	MouseTrapSnap = { id = "104998784598864", volume = 0.6, pitch = 1.6 },
 	PlaceDefense = { id = "98953938446299", volume = 0.6, pitch = 1 },
 	SellDefense = { id = "117629454577820", volume = 0.6, pitch = 1 },
 	UpgradeDefense = { id = "93901473406128", volume = 0.7, pitch = 1 },

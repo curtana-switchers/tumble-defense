@@ -1,6 +1,7 @@
 --!strict
 -- A trap fires once any enemy touches its zone (DefenseRules), then waits out its cooldown. Its hit lands after
--- the windup on every enemy in the zone by then (DefenseService.strike), and leaves its surface under the zone. FiredAt tells clients to animate it.
+-- the windup on every enemy in the zone by then (or its `targets` nearest the middle; DefenseService.strike), and
+-- leaves its surface under the zone. FiredAt tells clients to animate it.
 -- It re-arms after Config.JUGGLE_REARM of its cooldown for an enemy another defense is juggling, so enemies can
 -- bounce back and forth between traps. Its modifiers (DefenseService) scale its cooldown (Jamming) and power; while
 -- one switches it off (Dazed) it doesn't fire. An upgrade (Tier) reloads its stats and zone.
@@ -26,6 +27,23 @@ local function inZone(zone: Types.Zone): { EnemyService.EnemyBody }
 		end
 	end
 	return found
+end
+
+-- The enemies in `zone` a hit lands on: all of them, or the `targets` nearest its middle.
+local function struck(zone: Types.Zone, targets: number?): { EnemyService.EnemyBody }
+	local found = inZone(zone)
+	if not targets or #found <= targets then
+		return found
+	end
+	local positions = {}
+	for i, enemy in found do
+		positions[i] = enemy.position
+	end
+	local picked = {}
+	for _, i in DefenseRules.nearest(positions, zone.cframe.Position, targets) do
+		table.insert(picked, found[i])
+	end
+	return picked
 end
 
 return function(instance: Instance): Types.Cleanup
@@ -85,7 +103,7 @@ return function(instance: Instance): Types.Cleanup
 			if not alive or DefenseService.off(trap, workspace:GetServerTimeNow()) then
 				return
 			end
-			for _, enemy in inZone(zone) do
+			for _, enemy in struck(zone, stats.targets) do
 				DefenseService.strike(trap, stats, body, zone, enemy)
 			end
 			DefenseService.leave(stats, zone.cframe.Position)
