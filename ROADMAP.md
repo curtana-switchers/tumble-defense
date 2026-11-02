@@ -151,6 +151,10 @@ First set of the new roster (DESIGN: Defenses, Weapons), each trap with 3 upgrad
 - [x] 0.3.5.2 Trap and weapon models, style sample: the Iron Claw and one weapon built from Parts in code (enemy style, 0.1.15.0), with named moving parts the fire animation drives instead of the generic Striker plate; then 🎮 the user approves the style. Style approved by the user 2026-11-02. Done: the Iron Claw (`shot` "Claw", DefenseModel: riveted plate, brass-collared housing, telescoping Arm, Head and three hooked jaws; `poseClaw` shoots it out open, snaps shut, yanks back) and the Repeater Crossbow (new shared WeaponModel: stock, magazine, brass nose, limbs and strings that snap per shot, a pump lever that recocks; WeaponAnimator drives them)
 - [x] 0.3.5.3 Trap and weapon models, the rest: every trap and weapon in the approved style, placement previews use the same models (`DefenseModel`), no z-fighting, ready for skins (0.4.8.0). Done: a Part model per defense keyed by its look (the id; skins swap it), built in the body's top frame with an invisible Body: Spring Pad (pad on coil springs), Spike Tiles, Snare (rope loop that lifts and tightens), Tar Pit, Hot Coals, Rain Cloud, Stone Crusher (banded stone on chains), Lava Cauldron, Battering Ram (horned ram on a beam), Frost/Rust Gargoyle and Dragon Head (one head builder, jaw drops open, spray leaves the Mouth), Swinging Log (spiked log on two ropes fitted to the zone), Lightning Spire (bolts from its orb), Arrow Tower and Ballista (crossbow turns to the target, string snaps and recocks). The fire animations pose the models' own parts (`poseStrike`, `poseSwing`, `poseMouth`, `poseAim`) instead of the old Striker plate and rope ball; previews get the zone so the log hangs right. Weapons: Short Sword, Spark Wand, Longbow, Boomerang and War Hammer in the Crossbow's style, all parts on Welds. Checked in an Edit gallery mounted on floors, walls and ceilings from several camera angles (no flicker) and live: all 19 fired in a playtest with no errors. Weapons not checked held in a playtest
 - [x] 0.3.5.4 Short Sword guard z-fought the handle (user 2026-11-02): both were 0.4 wide where they overlap; the guard is 0.5 now. Same audit of every weapon: the Spark Wand's and War Hammer's leather wraps were narrower than their square handles' corners, now wider (0.4, 0.55)
+- [ ] 0.3.5.5 Shop focus (user 2026-11-02): no attacking or placing while the shop menu is open; the shop hides the wave info, gold, score and ready prompts behind it
+- [ ] 0.3.5.6 Legs stay free (user 2026-11-02): attack animations leave the legs (and hops, lunges, spins) to Roblox's walk while the player is moving; standing still keeps the full-body moves
+- [ ] 0.3.5.7 Spark Wand as a magic missile (user 2026-11-02; agree the server rules first: homing range, can it miss, speed): held upright and flicked forward on each cast, a whimsical spell; fires a slowish missile off at a random angle that, within ~0.5 s, curves sharply onto its target (homing); server-run projectile instead of hitscan
+- [ ] 0.3.5.8 Longbow two-handed (user 2026-11-02): held in both hands, the string drawn back for each shot; arrows fly straight for the first ~5 studs, then arc (server-run projectile instead of hitscan)
 - [ ] 🎮 Checkpoint: the new traps, weapons, threads and their reactions
 - [ ] 0.3.6.0 Auras: Mending, Warding, Gloom (a player debuff through the buff system)
 - [ ] 0.3.7.0 Enemy tags: Ranged and Caster enemies, the Elite modifier
@@ -159,7 +163,10 @@ First set of the new roster (DESIGN: Defenses, Weapons), each trap with 3 upgrad
 - [ ] 0.3.7.3 Threads for the new tags: Spellbreaker (Caster), Mage Hunter (Caster, Ranged), Boss Hunter (Elite, Boss) and any Dares for them (e.g. more Elites)
 - [ ] 0.3.8.0 Boss design with the user (look, attacks, which round), then the boss
 - [ ] 0.3.8.1 Overclock (the user reviews it first): team-wide defense modifier for one wave, offered before a boss wave or when the Core is low
+- [ ] 0.3.8.2 Player HP regen (user 2026-11-02; agree the rate first: the suggested 10% per second refills in 10 s, so maybe only out of combat or after a few seconds unhurt): slow regen in Config, a hook for products to speed it up (0.4.11.0)
 - [ ] 0.3.9.0 Rounds and balance: rounds per run, pools and starter split, shop and swap prices, Dare rewards; ceiling cells grew (roofs in 0.2.5.2, Rain Cloud on ceilings), so check ceiling traps aren't too strong; 2026-10-31 playtest: not enough gold to try things and too easy
+- [ ] 0.3.10.0 UI text pass (user 2026-11-02): one text size per role in every interface (shop, loadout, perk menu, HUD) so it doesn't change with string length, e.g. the loadout's trap names; icons where they shorten text (design the icon set with the user)
+- [ ] 0.3.10.1 Active perks view (user 2026-11-02): see every perk you hold (Specializations, Techniques, Synergies, Dares) at any time, from the HUD (touch too)
 - [ ] 🤖 AI code review of M3
 - [ ] 🎮 User playtest of M3, then tag
 
@@ -176,9 +183,9 @@ Profiles first, then the progression systems, then the lobby they live in, then 
 - [ ] 🎮 Checkpoint: level forms and your account, earn Cogs and unlock a form, earn a title, do daily goals
 - [ ] 0.4.8.0 Cosmetics inventory: owned and equipped cosmetics in the profile; hooks for confetti effects (`Scatter`/`Effects`), trap and weapon skins (palettes and variants in `DefenseModel` and weapon models), Core skins; mastery stars unlock form skins; first free items from the reward track
 - [ ] 0.4.9.0 Basic lobby hub: layout with spots for the unlock viewer, cosmetics shop and equip spot, achievements and daily goals board, and the VIP lounge (full decoration in M7)
-- [ ] 0.4.9.1 Lobby training area (playtest 2026-11-01): a training dummy for weapons and a trap test area to place and try traps on dummy enemies
+- [ ] 0.4.9.1 Lobby training area (playtest 2026-11-01): a training dummy for weapons and a trap test area to place and try traps on dummy enemies; maybe built as a flying island (user 2026-11-02)
 - [ ] 0.4.10.0 Game passes (user reviews first): VIP (lounge, gold title and chat tag, VIP confetti, run-start coins), Double XP, Loadout Presets, Extra Starter Pick
-- [ ] 0.4.11.0 Tourist products II (user reviews first): Keep It, XP Boost and Party XP Boost, double-XP ad reward
+- [ ] 0.4.11.0 Tourist products II (user reviews first): Keep It, XP Boost and Party XP Boost, double-XP ad reward, faster HP regen (0.3.8.2)
 - [ ] 0.4.12.0 Cosmetics shop (user reviews first): confetti effects, trap and weapon skins, Core skins
 - [ ] 0.4.12.1 Emotes: animation assets (made and uploaded with the user), emote wheel (touch too), sold in the cosmetics shop
 - [ ] 0.4.13.0 Season pass (user reviews first): season XP, free and paid tracks, season timing in Config (first season at release)
@@ -198,6 +205,6 @@ Balanced team queue (1v1 to 6v6), uneven-teams vote with handicap, mirrored maps
 - [ ] 🎮 User playtest of M6, then tag
 
 ## M7: Basic release (to be planned)
-Gamepad controls, the full lobby hub (decoration, group forming, minigames), real Robux products and Managed Pricing (set up by the user), more cosmetics, leaderboards, the first season, art and audio pass, effects, tutorial hints, balance, performance.
+Gamepad controls, the full lobby hub (decoration, group forming, minigames), real Robux products and Managed Pricing (set up by the user), more cosmetics, leaderboards, the first season, art and audio pass, effects, tutorial hints (user 2026-11-02: game tips on screen for certain situations outside the combat phase), balance, performance.
 - [ ] 🤖 AI code review of M7
 - [ ] 🎮 User playtest of M7, then tag
