@@ -717,7 +717,7 @@ Config.DEFENSES = {
 		color = Color3.fromRGB(60, 120, 50),
 		cooldown = 1,
 		windup = 0,
-		damage = 6,
+		damage = 3,
 		knockback = 0,
 		lift = 0,
 		push = "None",
@@ -730,8 +730,8 @@ Config.DEFENSES = {
 		line = true,
 		upgrades = {
 			{ cost = 40, hp = 400 },
-			{ cost = 60, damage = 10 },
-			{ cost = 90, hp = 600, damage = 14 },
+			{ cost = 60, damage = 5 },
+			{ cost = 90, hp = 600, damage = 7 },
 		},
 	},
 } :: { [Types.DefenseId]: Types.DefenseStats }
