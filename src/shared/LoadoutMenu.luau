@@ -5,7 +5,8 @@
 -- one is tapped to replace. Tapping a starter slot first picks where the next trap goes (one already in another
 -- starter slot trades places). Each item flies into its slot. Refusals show a toast (Ui.toast) with the reason.
 -- The place opens and closes it (`setOpen`) and says what a change costs (`Options.swapCost`); the server checks
--- everything again. On touch screens it's wider, with fingertip-tall buttons and a round X to close.
+-- everything again. On touch screens it's wider, with fingertip-tall buttons and a round X to close. In the Studio
+-- sandbox (`Options.sandbox`) it's wider still and offers every weapon and trap for every slot (LoadoutRules.pool).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -23,6 +24,8 @@ export type Options = {
 	swapCost: () -> number,
 	-- The line under the title while changes are free.
 	freeHint: string,
+	-- The Studio sandbox (MatchRules.ATTR.Sandbox): every weapon and trap, every slot.
+	sandbox: boolean?,
 	-- The key that also closes it, shown on the Close button with a keyboard; nil for none.
 	closeKey: string?,
 	-- The Close button was clicked.
@@ -37,6 +40,11 @@ local COLOR = Ui.COLOR
 local WIDTH = 560
 local TOUCH_WIDTH = 640
 local COLUMNS = 3
+-- The sandbox's wider panel and trap grid, and the most weapons in one row.
+local SANDBOX_WIDTH = 760
+local SANDBOX_TOUCH_WIDTH = 820
+local SANDBOX_COLUMNS = 4
+local WEAPON_COLUMNS = 5
 local ITEM_HEIGHT = 58
 
 local LoadoutMenu = {}
@@ -52,7 +60,11 @@ function LoadoutMenu.start(options: Options)
 	local screen = Ui.screen("LoadoutMenu", 5)
 	screen.Enabled = false
 
-	local trapRows = math.ceil(#LoadoutRules.STARTER_TRAPS / COLUMNS)
+	local weapons, traps, limit = LoadoutRules.pool(options.sandbox)
+	local columns = if options.sandbox then SANDBOX_COLUMNS else COLUMNS
+	local trapRows = math.ceil(#traps / columns)
+	local weaponColumns = if #weapons <= WEAPON_COLUMNS then #weapons else math.ceil(#weapons / 2)
+	local weaponRows = math.ceil(#weapons / weaponColumns)
 	local panel = Ui.menu(screen, "Loadout", "LOADOUT")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
@@ -60,7 +72,13 @@ function LoadoutMenu.start(options: Options)
 
 	local costLabel = Ui.line(panel, "Cost", 40, 18)
 	local weaponTitle = Ui.line(panel, "WeaponTitle", 0, 16, "WEAPON")
-	local trapsTitle = Ui.line(panel, "TrapsTitle", 0, 16, `STARTER TRAPS · for slots 1-{Config.STARTER_TRAPS}`)
+	local trapsTitle = Ui.line(
+		panel,
+		"TrapsTitle",
+		0,
+		16,
+		if options.sandbox then "ALL TRAPS · Studio sandbox, any slot" else `STARTER TRAPS · for slots 1-{limit}`
+	)
 	for _, title in { weaponTitle, trapsTitle } do
 		title.TextXAlignment = Enum.TextXAlignment.Left
 		title.TextColor3 = COLOR.Brass
@@ -110,7 +128,7 @@ function LoadoutMenu.start(options: Options)
 	bar = LoadoutBar.new(panel, function(slot)
 		if slot == LoadoutBar.WEAPON then
 			deny("Tap a weapon above to swap it")
-		elseif slot > Config.STARTER_TRAPS then
+		elseif slot > limit then
 			deny(`Slots {Config.STARTER_TRAPS + 1}-{Config.LOADOUT_SLOTS} fill at the shop`)
 		elseif pending then
 			put(slot, pending, trapItems[pending].button)
@@ -120,7 +138,7 @@ function LoadoutMenu.start(options: Options)
 	end)
 
 	local weaponItems: { [Types.WeaponId]: LoadoutBar.Item } = {}
-	for _, id in LoadoutRules.STARTER_WEAPONS do
+	for _, id in weapons do
 		local item = LoadoutBar.item(panel, id)
 		item.button.Activated:Connect(function()
 			pending, picked = nil, nil
@@ -134,13 +152,13 @@ function LoadoutMenu.start(options: Options)
 		weaponItems[id] = item
 	end
 
-	for _, id in LoadoutRules.STARTER_TRAPS do
+	for _, id in traps do
 		local item = LoadoutBar.item(panel, id)
 		item.button.Activated:Connect(function()
 			local slots = LoadoutRules.readSlots(player:GetAttributes())
 			local slot = LoadoutRules.slotOf(slots, id)
 			local name = Config.DEFENSES[id].displayName
-			if slot and slot > Config.STARTER_TRAPS then
+			if slot and slot > limit then
 				pending, picked = nil, nil
 				deny(`{name} is in shop slot {slot}`)
 			elseif picked then
@@ -151,7 +169,7 @@ function LoadoutMenu.start(options: Options)
 				deny(`{name} is in slot {slot} · tap a slot first to move it`)
 			elseif not tooPoor(options.swapCost()) then
 				local empty = nil
-				for index = 1, Config.STARTER_TRAPS do
+				for index = 1, limit do
 					if not slots[index] then
 						empty = index
 						break
@@ -168,7 +186,10 @@ function LoadoutMenu.start(options: Options)
 	end
 
 	Ui.onLayout(function(touch)
-		local width = if touch then TOUCH_WIDTH else WIDTH
+		local width = if options.sandbox
+			then (if touch then SANDBOX_TOUCH_WIDTH else SANDBOX_WIDTH)
+			elseif touch then TOUCH_WIDTH
+			else WIDTH
 		local height = Ui.tap(ITEM_HEIGHT)
 		-- The round X sits over the corner on touch screens, so the lines start higher.
 		local y = if touch then 30 else 40
@@ -176,15 +197,16 @@ function LoadoutMenu.start(options: Options)
 		y += 22
 		weaponTitle.Position = UDim2.fromOffset(Ui.PAD, y)
 		y += 18
-		for i, id in LoadoutRules.STARTER_WEAPONS do
-			Ui.placeInRow(weaponItems[id].button, width, i, #LoadoutRules.STARTER_WEAPONS, y, height)
+		for i, id in weapons do
+			local column, row = (i - 1) % weaponColumns + 1, (i - 1) // weaponColumns
+			Ui.placeInRow(weaponItems[id].button, width, column, weaponColumns, y + row * (height + Ui.GAP), height)
 		end
-		y += height + 8
+		y += weaponRows * (height + Ui.GAP) - Ui.GAP + 8
 		trapsTitle.Position = UDim2.fromOffset(Ui.PAD, y)
 		y += 18
-		for i, id in LoadoutRules.STARTER_TRAPS do
-			local column, row = (i - 1) % COLUMNS + 1, (i - 1) // COLUMNS
-			Ui.placeInRow(trapItems[id].button, width, column, COLUMNS, y + row * (height + Ui.GAP), height)
+		for i, id in traps do
+			local column, row = (i - 1) % columns + 1, (i - 1) // columns
+			Ui.placeInRow(trapItems[id].button, width, column, columns, y + row * (height + Ui.GAP), height)
 		end
 		y += trapRows * (height + Ui.GAP) + 4
 		y += bar.layout(width, y)
@@ -222,7 +244,7 @@ function LoadoutMenu.start(options: Options)
 		for id, item in trapItems do
 			local stats = Config.DEFENSES[id]
 			local slot = LoadoutRules.slotOf(slots, id)
-			local starter = slot ~= nil and slot <= Config.STARTER_TRAPS
+			local starter = slot ~= nil and slot <= limit
 			-- In a slot past the starter ones, so it can't be picked again.
 			local taken = slot ~= nil and not starter
 			local sub = if slot then `In slot {slot}` else `{stats.family} · {table.concat(stats.surfaces, "/")}`
@@ -232,10 +254,10 @@ function LoadoutMenu.start(options: Options)
 		local wiggle: { [number]: boolean } = {}
 		local locked: { [number]: boolean } = {}
 		for index = 1, Config.LOADOUT_SLOTS do
-			wiggle[index] = pending ~= nil and index <= Config.STARTER_TRAPS
-			locked[index] = index > Config.STARTER_TRAPS
+			wiggle[index] = pending ~= nil and index <= limit
+			locked[index] = index > limit
 		end
-		local range = `1-{Config.STARTER_TRAPS}`
+		local range = `1-{limit}`
 		bar.update({
 			weapon = weapon,
 			slots = slots,
@@ -245,7 +267,7 @@ function LoadoutMenu.start(options: Options)
 				else "Tap an item to add it · tap a slot first to choose where",
 			warn = pending ~= nil,
 			starterNote = if cost == 0 then "starter · free picks" else `starter · swap {cost}`,
-			shopNote = "filled at the shop",
+			shopNote = if options.sandbox then "sandbox · free picks" else "filled at the shop",
 			wiggle = wiggle,
 			picked = picked,
 			locked = locked,

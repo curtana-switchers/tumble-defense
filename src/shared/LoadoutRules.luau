@@ -31,6 +31,25 @@ end
 LoadoutRules.STARTER_TRAPS = table.freeze(starterTraps)
 LoadoutRules.STARTER_WEAPONS = table.freeze(starterWeapons)
 
+-- The Studio sandbox (a test match in Studio, MatchRules.ATTR.Sandbox): every weapon, and every trap not always in
+-- the loadout, for any slot, swaps free.
+local sandboxTraps: { Types.DefenseId } = {}
+for _, id in BuildRules.IDS do
+	if not Config.DEFENSES[id].always then
+		table.insert(sandboxTraps, id)
+	end
+end
+LoadoutRules.SANDBOX_TRAPS = table.freeze(sandboxTraps)
+LoadoutRules.SANDBOX_WEAPONS = WeaponRules.IDS
+
+-- The weapons and traps the loadout menu offers, and how many slots (from 1) it fills.
+function LoadoutRules.pool(sandbox: boolean?): ({ Types.WeaponId }, { Types.DefenseId }, number)
+	if sandbox then
+		return LoadoutRules.SANDBOX_WEAPONS, LoadoutRules.SANDBOX_TRAPS, Config.LOADOUT_SLOTS
+	end
+	return LoadoutRules.STARTER_WEAPONS, LoadoutRules.STARTER_TRAPS, Config.STARTER_TRAPS
+end
+
 -- True when no id appears twice.
 function LoadoutRules.isUnique(ids: { string }): boolean
 	local seen = {}
@@ -95,17 +114,20 @@ end
 
 -- `slots` with starter trap `id` put in starter slot `index`, or nil when that's no change or not allowed (not a
 -- starter slot or trap, or `id` already fills a slot past the starter ones). A trap already in another starter
--- slot trades places with this slot's. `changed` is false for such a trade (the same traps, so free).
+-- slot trades places with this slot's. `changed` is false for such a trade (the same traps, so free). With
+-- `sandbox`, every slot and every trap of LoadoutRules.pool counts as a starter one.
 function LoadoutRules.setStarterTrap(
 	slots: { [number]: Types.DefenseId },
 	index: number,
-	id: Types.DefenseId
+	id: Types.DefenseId,
+	sandbox: boolean?
 ): ({ [number]: Types.DefenseId }?, boolean)
-	if index < 1 or index > Config.STARTER_TRAPS or index % 1 ~= 0 or not table.find(starterTraps, id) then
+	local _, traps, limit = LoadoutRules.pool(sandbox)
+	if index < 1 or index > limit or index % 1 ~= 0 or not table.find(traps, id) then
 		return nil, false
 	end
 	local from = LoadoutRules.slotOf(slots, id)
-	if from == index or (from and from > Config.STARTER_TRAPS) then
+	if from == index or (from and from > limit) then
 		return nil, false
 	end
 	local new = table.clone(slots)

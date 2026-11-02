@@ -220,12 +220,17 @@ function BuildController.start()
 		CameraController.setMenuOpen("Loadout", open)
 		LoadoutMenu.setOpen(open)
 	end
+	-- Set before the state folder replicates.
+	local sandbox = state:GetAttribute(MatchRules.ATTR.Sandbox) == true
 	LoadoutMenu.start({
 		swapCost = function()
 			local wave = state:GetAttribute(MatchRules.ATTR.Wave)
-			return LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
+			return if sandbox then 0 else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
 		end,
-		freeHint = "Free until wave 1 starts",
+		freeHint = if sandbox
+			then "Studio sandbox · every swap free in the build phase"
+			else "Free until wave 1 starts",
+		sandbox = sandbox,
 		closeKey = MENU_KEY.Name,
 		onClose = function()
 			setMenu(false)

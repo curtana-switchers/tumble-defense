@@ -147,6 +147,8 @@ Config.AURA_TICK = 0.25
 -- upgraded and sold within it in combat (any distance in the build phase). In combat the defense card waits
 -- MANAGE_ATTACK_PAUSE seconds after this player's last attack.
 Config.START_COINS = 700
+-- Starting coins in the Studio sandbox (MatchRules.ATTR.Sandbox), enough to buy and upgrade anything.
+Config.SANDBOX_COINS = 100000
 Config.SELL_REFUND = 0.75
 Config.BUILD_RANGE = 60
 Config.MANAGE_ATTACK_PAUSE = 1

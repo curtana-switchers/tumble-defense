@@ -3,7 +3,8 @@
 -- attributes (LoadoutRules.slotAttr) for the build menu. Only traps in a player's slots can be placed
 -- (DefenseService.place); defenses already placed stay put when a slot changes. In the build phase the loadout
 -- menu (B) swaps the weapon (RequestEquipWeapon) or a starter trap (RequestSetStarterTrap) for
--- LoadoutRules.swapCost coins: free until wave 1 starts. The shop (ShopService) fills or replaces slots (`setTrap`).
+-- LoadoutRules.swapCost coins: free until wave 1 starts. In the Studio sandbox any weapon or trap goes in any slot
+-- for free (LoadoutRules.pool). The shop (ShopService) fills or replaces slots (`setTrap`).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -68,37 +69,35 @@ function LoadoutService.setTrap(player: Player, index: number, id: Types.Defense
 end
 
 -- `canSwap` says whether a player may change their loadout right now; `getWave` is the match's wave number
--- (MatchRules.ATTR.Wave). Call once.
-function LoadoutService.start(canSwap: (player: Player) -> boolean, getWave: () -> number)
+-- (MatchRules.ATTR.Wave); `sandbox` is MatchRules.ATTR.Sandbox. Call once.
+function LoadoutService.start(canSwap: (player: Player) -> boolean, getWave: () -> number, sandbox: boolean)
+	local weapons, traps, limit = LoadoutRules.pool(sandbox)
+
 	-- Pays this swap's cost; false when the player can't.
 	local function pay(player: Player, id: string): boolean
-		local cost = LoadoutRules.swapCost(getWave())
+		local cost = if sandbox then 0 else LoadoutRules.swapCost(getWave())
 		return cost == 0
 			or EconomyService.spend(player, cost, Enum.AnalyticsEconomyTransactionType.Gameplay, `Swap:{id}`)
 	end
 
-	RemoteService.listen(
-		"RequestEquipWeapon",
-		{ Validate.oneOf(LoadoutRules.STARTER_WEAPONS) },
-		function(player, weapon)
-			local id = WeaponRules.toWeapon(weapon)
-			if not id or not slots[player] or not canSwap(player) or WeaponService.weaponOf(player) == id then
-				return
-			end
-			if pay(player, id) then
-				WeaponService.equip(player, id)
-			end
+	RemoteService.listen("RequestEquipWeapon", { Validate.oneOf(weapons) }, function(player, weapon)
+		local id = WeaponRules.toWeapon(weapon)
+		if not id or not slots[player] or not canSwap(player) or WeaponService.weaponOf(player) == id then
+			return
 		end
-	)
+		if pay(player, id) then
+			WeaponService.equip(player, id)
+		end
+	end)
 	RemoteService.listen(
 		"RequestSetStarterTrap",
-		{ Validate.integer(1, Config.STARTER_TRAPS), Validate.oneOf(LoadoutRules.STARTER_TRAPS) },
+		{ Validate.integer(1, limit), Validate.oneOf(traps) },
 		function(player, index, id)
 			local own = slots[player]
 			if not own or not canSwap(player) then
 				return
 			end
-			local new, changed = LoadoutRules.setStarterTrap(own, index :: number, id :: Types.DefenseId)
+			local new, changed = LoadoutRules.setStarterTrap(own, index :: number, id :: Types.DefenseId, sandbox)
 			if new and (not changed or pay(player, id :: string)) then
 				setSlots(player, new)
 			end

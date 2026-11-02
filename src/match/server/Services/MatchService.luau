@@ -22,6 +22,7 @@
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Analytics = require(ServerScriptService.Common.Analytics)
@@ -103,6 +104,8 @@ local match: Match
 local session = HttpService:GenerateGUID(false)
 -- The setup each arriving player brought (Teleport.arrivalSetup), or nil to use the match's setup for all.
 local arrivalSetup: ((Player) -> Types.MatchSetup?)?
+-- A test match in Studio (MatchRules.ATTR.Sandbox): any loadout, swaps free, Config.SANDBOX_COINS.
+local sandbox = false
 -- Runs of players who left mid-match, by UserId.
 local runs: { [number]: Run } = {}
 
@@ -296,7 +299,7 @@ local function addPlayer(player: Player)
 		Analytics.funnel(player, "Run", session, 1, "Joined")
 	end
 	PlayerService.add(player)
-	EconomyService.add(player, run and run.coins)
+	EconomyService.add(player, if run then run.coins elseif sandbox then Config.SANDBOX_COINS else nil)
 	LoadoutService.add(
 		player,
 		if run then run.weapon else WeaponRules.pick(own.weapons, player.UserId),
@@ -447,6 +450,7 @@ end
 -- setup they arrived with (their weapon and starter traps, and only if its party lists them); without it, with `setup`.
 function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Types.MatchSetup?)?)
 	arrivalSetup = ownSetup
+	sandbox = RunService:IsStudio() and setup.party == nil
 	local waves = SurvivalWaves[setup.map]
 	assert(waves and #waves > 0, `No Survival waves for map {setup.map}`)
 	match = {
@@ -483,6 +487,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	state:SetAttribute(ATTR.CoreMaxHp, Config.CORE_MAX_HP)
 	state:SetAttribute(ATTR.Score, 0)
 	state:SetAttribute(ATTR.WaveCount, #waves)
+	state:SetAttribute(ATTR.Sandbox, sandbox)
 	state:SetAttribute(ATTR.EnemiesLeft, 0)
 	local min, max = MapService.getBounds(match.arena)
 	PlayerService.start(match.arena)
@@ -523,7 +528,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	})
 	LoadoutService.start(canBuild, function()
 		return match.wave
-	end)
+	end, sandbox)
 	ShopService.start(canBuild, MapService.getShops(match.arena))
 	EnemyService.start(MapService.getPits(match.arena), min, max, onReachedCore)
 	RouteService.start(match.arena)
