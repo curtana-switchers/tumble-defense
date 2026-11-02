@@ -273,7 +273,7 @@ end
 
 -- Thrown weapons (boomerangStep): how much faster than `speed` one flies home, how near (studs) the thrower's
 -- shoulders it is caught, and the most seconds a throw lasts (it is caught wherever it is then).
-WeaponRules.THROWN_HOME_SPEED = 1.3
+WeaponRules.THROWN_HOME_SPEED = 2
 WeaponRules.THROWN_CATCH = 2
 WeaponRules.THROWN_MAX_TIME = 4
 
