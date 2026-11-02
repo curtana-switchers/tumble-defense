@@ -215,11 +215,11 @@ local THROW_COCKED: Pose = { right = Vector3.new(160, 0, 15), elbow = 100, lean 
 local THROW_RELEASE: Pose = { right = Vector3.new(80, 0, 0), elbow = 0, lean = 15, twist = 15 }
 
 -- The wand held upright before the chest (forearm level), tipped back on the set-up and flicked forward past
--- level at the release.
+-- level at the release. The wand stands square to the hand, so a negative wrist tips it forward here.
 local CAST_REST: Pose = { right = Vector3.new(50, 0, 10), elbow = 40, wrist = 0, lean = 0, twist = 0 }
-local CAST_SET: Pose = { right = Vector3.new(60, 0, 10), elbow = 55, wrist = -35, lean = -3, twist = 0 }
-local CAST_FLICK: Pose = { right = Vector3.new(75, 0, 5), elbow = 15, wrist = 45, lean = 5, twist = 5 }
-local CAST_OVER: Pose = { right = Vector3.new(72, 0, 5), elbow = 18, wrist = 60, lean = 6, twist = 5 }
+local CAST_SET: Pose = { right = Vector3.new(60, 0, 10), elbow = 55, wrist = 30, lean = -3, twist = 0 }
+local CAST_FLICK: Pose = { right = Vector3.new(75, 0, 5), elbow = 15, wrist = -60, lean = 5, twist = 5 }
+local CAST_OVER: Pose = { right = Vector3.new(72, 0, 5), elbow = 18, wrist = -70, lean = 6, twist = 5 }
 
 -- One attack: an optional anticipation, the set-up pose, where it lands, an optional follow-through past it, the
 -- pose it starts from and returns to, and the seconds it takes to get back.
