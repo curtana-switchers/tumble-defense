@@ -164,7 +164,7 @@ local function buildSword(tool: Tool, handle: Part, stats: Types.WeaponStats)
 			Enum.PartType.Ball
 		)
 	end
-	attach(handle, "Guard", Vector3.new(0.4, 1.8, 0.3), BRASS, CFrame.new(0, 0, -0.5), Enum.Material.Metal)
+	attach(handle, "Guard", Vector3.new(0.5, 1.8, 0.3), BRASS, CFrame.new(0, 0, -0.5), Enum.Material.Metal)
 	attach(handle, "Pommel", Vector3.one * 0.5, BRASS, CFrame.new(0, 0, 0.7), Enum.Material.Metal, Enum.PartType.Ball)
 	tool.Grip = CFrame.new(0, 0, 0.3) * CFrame.Angles(math.rad(-90), 0, 0)
 end
@@ -178,7 +178,7 @@ local function buildWand(handle: Part, stats: Types.WeaponStats)
 	attach(
 		handle,
 		"Wrap",
-		Vector3.new(0.6, 0.32, 0.32),
+		Vector3.new(0.6, 0.4, 0.4),
 		LEATHER,
 		CFrame.new(0, 0, 0.35) * ALONG_Z,
 		Enum.Material.Fabric,
@@ -280,7 +280,7 @@ local function buildHammer(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	attach(
 		handle,
 		"Wrap",
-		Vector3.new(1, 0.45, 0.45),
+		Vector3.new(1, 0.55, 0.55),
 		LEATHER,
 		CFrame.new(0, 0, -1) * ALONG_Z,
 		Enum.Material.Fabric,
