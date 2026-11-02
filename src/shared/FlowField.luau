@@ -365,10 +365,49 @@ local function halfWidth(grid: Grid, clearance: number): number
 	return math.min(clearance * grid.cell - grid.cell / 2, Config.ENEMY_LANE_HALF_WIDTH)
 end
 
--- `cells` smoothed into straight lines from `from`: each line runs as far as it can without leaving open cells
--- or coming closer to anything solid than the cells it skips. Extra points go where the free width changes,
--- so lanes narrow into gaps. `solid` cells count as closed, except the ones `cells` goes through (broken through,
--- at the narrowest width). Returns the points and their half-widths.
+-- Ground distance from segment a -> b to the box from `low` to `high` (0 when it crosses it).
+local function segmentBoxGap(a: Vector3, b: Vector3, low: Vector3, high: Vector3): number
+	local function pointBox(p: Vector3): number
+		local dx = math.max(low.X - p.X, 0, p.X - high.X)
+		local dz = math.max(low.Z - p.Z, 0, p.Z - high.Z)
+		return math.sqrt(dx * dx + dz * dz)
+	end
+	local delta = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+	local length2 = delta:Dot(delta)
+	local function pointSegment(p: Vector3): number
+		local t = if length2 > 0 then math.clamp(Vector3.new(p.X - a.X, 0, p.Z - a.Z):Dot(delta) / length2, 0, 1) else 0
+		local closest = a + delta * t
+		return Vector3.new(p.X - closest.X, 0, p.Z - closest.Z).Magnitude
+	end
+	-- Crossing: the slab test on both axes.
+	local enter, leave = 0, 1
+	for _, axis in { "X", "Z" } do
+		local from, step = (a :: any)[axis] :: number, (delta :: any)[axis] :: number
+		local lo, hi = (low :: any)[axis] :: number, (high :: any)[axis] :: number
+		if math.abs(step) < 1e-9 then
+			if from < lo or from > hi then
+				enter = math.huge
+			end
+		else
+			local t1, t2 = (lo - from) / step, (hi - from) / step
+			enter, leave = math.max(enter, math.min(t1, t2)), math.min(leave, math.max(t1, t2))
+		end
+	end
+	if enter <= leave then
+		return 0
+	end
+	local best = math.min(pointBox(a), pointBox(b))
+	for _, corner in { low, high, Vector3.new(low.X, 0, high.Z), Vector3.new(high.X, 0, low.Z) } do
+		best = math.min(best, pointSegment(corner))
+	end
+	return best
+end
+
+-- `cells` smoothed into straight lines from `from`: each line runs as far as it can without leaving open cells,
+-- coming within half a cell of anything solid, or closer than the cells it skips. Extra points go where the free
+-- width changes, so lanes narrow into gaps; no point's width is more than its lines' true distance to anything
+-- solid, so lanes (inside their width) never cut a corner. `solid` cells count as closed, except the ones `cells`
+-- goes through (broken through, at the narrowest width). Returns the points and their half-widths.
 local function smooth(
 	grid: Grid,
 	clearance: { [number]: number },
@@ -389,6 +428,22 @@ local function smooth(
 			return if onRoute[i] then 1 else 0
 		end
 		return clearance[i] or 1
+	end
+	-- Ground distance from line a -> b to the nearest closed cell (off the grid counts), up to `limit`.
+	local function gapTo(a: Vector3, b: Vector3, limit: number): number
+		local cell = grid.cell
+		local low, high = a:Min(b) - grid.min - Vector3.one * limit, a:Max(b) - grid.min + Vector3.one * limit
+		local best = limit
+		for row = math.floor(low.Z / cell) + 1, math.floor(high.Z / cell) + 1 do
+			for column = math.floor(low.X / cell) + 1, math.floor(high.X / cell) + 1 do
+				local i = index(grid, column, row)
+				if not i or not grid.open[i] or (solid and solid[i] and not onRoute[i]) then
+					local corner = grid.min + Vector3.new((column - 1) * cell, 0, (row - 1) * cell)
+					best = math.min(best, segmentBoxGap(a, b, corner, corner + Vector3.new(cell, 0, cell)))
+				end
+			end
+		end
+		return best
 	end
 	-- Samples along a to b (inclusive), calling `visit` with each sample, its clearance and its fraction of the way.
 	local function along(a: Vector3, b: Vector3, visit: (Vector3, number, number) -> boolean): boolean
@@ -418,7 +473,7 @@ local function smooth(
 		while j < #points do
 			local ok = along(points[i], points[j + 1], function(_, c, t)
 				return c >= needed(i, j + 1, t)
-			end)
+			end) and gapTo(points[i], points[j + 1], grid.cell / 2) >= grid.cell / 2 - 1e-6
 			if not ok then
 				break
 			end
@@ -444,6 +499,11 @@ local function smooth(
 		end)
 		table.insert(result, b)
 		table.insert(widths, halfWidth(grid, math.max(clearAt(b), 1)))
+	end
+	for k = 1, #result - 1 do
+		local gap = gapTo(result[k], result[k + 1], Config.ENEMY_LANE_HALF_WIDTH)
+		widths[k] = math.min(widths[k], gap)
+		widths[k + 1] = math.min(widths[k + 1], gap)
 	end
 	return result, widths
 end

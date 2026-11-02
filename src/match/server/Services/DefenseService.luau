@@ -20,7 +20,8 @@
 -- Breakable blocking ones that stand are `walls`, which stop walking enemies. Every Config.AURA_TICK the Jamming auras
 -- over each defense (EnemyService.cooldownAt) set its "Jamming" cooldown modifier (Jam for clients).
 -- In Studio, ServerStorage.DebugDazeDefense (BindableEvent: defense Model) Dazes one and
--- ServerStorage.DebugModifyDefense (defense, source, cooldown, power, seconds) adds a modifier, for tests.
+-- ServerStorage.DebugModifyDefense (defense, source, cooldown, power, seconds) adds a modifier and
+-- ServerStorage.DebugPlaceDefense (player, id, grid, x, z, rotation) places one anywhere it fits, free, for tests.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -120,22 +121,33 @@ local function cellsOf(defense: Model): { string }
 end
 
 -- Places `id` for `player` if it is in their loadout, fits and they can pay. Returns the new defense, or nil.
+-- `free` (Studio tests only) skips the loadout, reach and cost.
 function DefenseService.place(
 	player: Player,
 	id: Types.DefenseId,
 	gridIndex: number,
 	x: number,
 	z: number,
-	rotation: number
+	rotation: number,
+	free: boolean?
 ): Model?
 	local specs = PerkService.specs(player, id)
 	local base = Config.DEFENSES[id]
 	local stats = base and PerkRules.specialize(base, PerkRules.decodeIds(specs))
 	local position = PlayerService.position(player)
-	if not stats or not position or not (stats.always or LoadoutService.hasTrap(player, id)) then
+	if not stats or not position or not (free or stats.always or LoadoutService.hasTrap(player, id)) then
 		return nil
 	end
-	local problem = BuildRules.canPlace(grids, occupied, stats, gridIndex, x, z, EconomyService.get(player), position)
+	local problem = BuildRules.canPlace(
+		grids,
+		occupied,
+		stats,
+		gridIndex,
+		x,
+		z,
+		if free then math.huge else EconomyService.get(player),
+		if free then nil else position
+	)
 	local grid = grids[gridIndex]
 	if problem or not grid then
 		return nil
@@ -154,7 +166,10 @@ function DefenseService.place(
 	end
 	if
 		problem
-		or not EconomyService.spend(player, stats.cost, Enum.AnalyticsEconomyTransactionType.Gameplay, `Place:{id}`)
+		or not (
+			free
+			or EconomyService.spend(player, stats.cost, Enum.AnalyticsEconomyTransactionType.Gameplay, `Place:{id}`)
+		)
 	then
 		return nil
 	end
@@ -641,6 +656,33 @@ function DefenseService.start(
 			end
 		)
 		debugModify.Parent = ServerStorage
+
+		local debugPlace = Instance.new("BindableEvent")
+		debugPlace.Name = "DebugPlaceDefense"
+		debugPlace.Event:Connect(
+			function(player: unknown, id: unknown, gridIndex: unknown, x: unknown, z: unknown, rotation: unknown)
+				if
+					typeof(player) == "Instance"
+					and player:IsA("Player")
+					and typeof(id) == "string"
+					and Config.DEFENSES[id]
+					and typeof(gridIndex) == "number"
+					and typeof(x) == "number"
+					and typeof(z) == "number"
+				then
+					DefenseService.place(
+						player,
+						id,
+						gridIndex,
+						x,
+						z,
+						if typeof(rotation) == "number" then rotation else 0,
+						true
+					)
+				end
+			end
+		)
+		debugPlace.Parent = ServerStorage
 	end
 end
 
