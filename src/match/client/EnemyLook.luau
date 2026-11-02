@@ -110,6 +110,9 @@ local BONE_OF: { [string]: string } = {
 	String = "Weapon",
 	Arrow = "Arm",
 	ArrowTip = "Arm",
+	Staff = "Weapon",
+	Orb = "Weapon",
+	Horn = "Head",
 }
 
 -- A cylinder from `from` along `direction` (unit), `length` long; returns its center frame.
@@ -128,6 +131,8 @@ type Builder = {
 	-- A bow held upright in the +X hand at `handR`, with a nocked arrow in the -X hand at `handL`; the bow is
 	-- raised to `aimR` and drawn from `nock` back to `drawn` (EnemyLook.BowParts).
 	bow: (handR: Vector3, handL: Vector3, aimR: Vector3, drawn: Vector3) -> (),
+	-- Makes the last part built glow (Neon, kept through status looks) with sparkles of its color.
+	glow: () -> (),
 }
 
 -- Positions and sizes passed to the builder are in units of the body radius.
@@ -204,6 +209,30 @@ local function newBuilder(look: Look, radius: number): Builder
 		}
 	end
 
+	function builder.glow()
+		local part = look.joints[#look.joints].weld.Part1 :: BasePart
+		part.Material = Enum.Material.Neon
+		for _, entry in look.tinted do
+			if entry.part == part then
+				entry.material = Enum.Material.Neon
+			end
+		end
+		local attachment = Instance.new("Attachment")
+		attachment.Parent = part
+		local sparkles = Instance.new("ParticleEmitter")
+		sparkles.Color = ColorSequence.new(part.Color)
+		sparkles.LightEmission = 1
+		sparkles.Rate = 10
+		sparkles.Lifetime = NumberRange.new(0.4, 0.8)
+		sparkles.Speed = NumberRange.new(1, 2.5)
+		sparkles.SpreadAngle = Vector2.new(180, 180)
+		sparkles.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, part.Size.X * 0.35),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		sparkles.Parent = attachment
+	end
+
 	function builder.bow(handR, handL, aimR, drawn)
 		local limb = 0.62
 		local back = 0.2
@@ -275,7 +304,8 @@ local function ear(side: number, at: Vector3, tilt: number): CFrame
 		* CFrame.fromMatrix(Vector3.zero, Vector3.new(0, 0, side), Vector3.yAxis)
 end
 
-local BUILDERS: { [Types.EnemyKind]: (b: Builder, skin: Color3) -> () } = {
+-- `accent` = the enemy's own accent color, if any (a Caster's school).
+local BUILDERS: { [Types.EnemyKind]: (b: Builder, skin: Color3, accent: Color3?) -> () } = {
 	-- Small: big head, long pointy ears, little body in a tunic.
 	Goblin = function(b, skin)
 		local cloth = Color3.fromRGB(150, 85, 50)
@@ -363,6 +393,58 @@ local BUILDERS: { [Types.EnemyKind]: (b: Builder, skin: Color3) -> () } = {
 		b.pivots(Vector3.new(0, -0.05, -0.05), Vector3.new(0.4, -0.25, 0), Vector3.new(0.22, -0.68, 0), handR)
 	end,
 
+	-- Medium Caster: an Orc in a hooded robe of its school's color, holding a staff topped with a glowing orb.
+	OrcShaman = function(b, skin, accent)
+		local robe = accent or Color3.fromRGB(150, 150, 160)
+		local trim = Color3.fromRGB(60, 45, 35)
+		local handR = Vector3.new(0.72, -0.3, -0.25)
+		b.ball("Torso", 1.25, Vector3.new(0, -0.25, 0), robe)
+		b.part("Skirt", Enum.PartType.Cylinder, Vector3.new(0.5, 1.3, 1.3), CFrame.new(0, -0.7, 0) * VERTICAL, robe)
+		b.part("Belt", Enum.PartType.Cylinder, Vector3.new(0.12, 1.32, 1.32), CFrame.new(0, -0.42, 0) * VERTICAL, trim)
+		for _, side in { -1, 1 } do
+			b.part(
+				"Leg",
+				Enum.PartType.Cylinder,
+				Vector3.new(0.3, 0.3, 0.3),
+				CFrame.new(side * 0.28, -0.85, 0) * VERTICAL,
+				trim
+			)
+			b.ball("Shoulder", 0.46, Vector3.new(side * 0.62, 0.05, 0), robe)
+			b.ball("Hand", 0.36, if side > 0 then handR else Vector3.new(-0.72, -0.4, -0.2), skin)
+			b.part(
+				"Tusk",
+				Enum.PartType.Wedge,
+				Vector3.new(0.07, 0.18, 0.08),
+				CFrame.new(side * 0.13, 0.32, -0.52),
+				TOOTH
+			)
+			b.part(
+				"Brow",
+				Enum.PartType.Block,
+				Vector3.new(0.22, 0.05, 0.06),
+				CFrame.new(side * 0.15, 0.7, -0.5) * CFrame.Angles(0, 0, side * 0.35),
+				HAIR
+			)
+			-- Little bone horns poking out of the hood.
+			b.part(
+				"Horn",
+				Enum.PartType.Wedge,
+				Vector3.new(0.08, 0.3, 0.16),
+				CFrame.new(side * 0.28, 1.0, 0) * CFrame.Angles(0, 0, -side * 0.4),
+				TOOTH
+			)
+		end
+		b.ball("Head", 0.75, Vector3.new(0, 0.5, -0.2), skin)
+		b.ball("Hood", 0.86, Vector3.new(0, 0.6, -0.04), robe)
+		b.eyes(Vector3.new(0, 0.58, -0.5), 0.15, 0.2)
+		local up = Vector3.yAxis
+		b.part("Staff", Enum.PartType.Cylinder, Vector3.new(2.1, 0.12, 0.12), along(handR - up * 0.7, up, 2.1), WOOD)
+		b.ball("Orb", 0.36, handR + up * 1.55, robe)
+		b.glow()
+		b.mounts(Vector3.new(0, 1.0, -0.1), Vector3.new(0, -0.15, -0.62), Vector3.new(0, -0.2, -0.95))
+		b.pivots(Vector3.new(0, 0.2, -0.15), Vector3.new(0.62, 0.05, 0), Vector3.new(0.28, -0.7, 0), handR)
+	end,
+
 	-- Medium: broad and chunky, tusks, angry brows and a topknot.
 	Orc = function(b, skin)
 		local cloth = Color3.fromRGB(95, 65, 45)
@@ -439,7 +521,8 @@ local BUILDERS: { [Types.EnemyKind]: (b: Builder, skin: Color3) -> () } = {
 	end,
 }
 
-function EnemyLook.build(name: string, kind: Types.EnemyKind, stats: Types.EnemyStats): Look
+-- `accent` colors a Caster's robe and staff orb by its school.
+function EnemyLook.build(name: string, kind: Types.EnemyKind, stats: Types.EnemyStats, accent: Color3?): Look
 	local model = Instance.new("Model")
 	model.Name = name
 	local root = Instance.new("Part")
@@ -455,7 +538,7 @@ function EnemyLook.build(name: string, kind: Types.EnemyKind, stats: Types.Enemy
 	model.PrimaryPart = root
 	model:SetAttribute(EnemyLook.RADIUS_ATTR, stats.size / 2)
 	local look: Look = { model = model, root = root, tinted = {}, joints = {}, pivots = NO_PIVOTS, mounts = {} }
-	BUILDERS[kind](newBuilder(look, stats.size / 2), stats.color)
+	BUILDERS[kind](newBuilder(look, stats.size / 2), stats.color, accent)
 	return look
 end
 

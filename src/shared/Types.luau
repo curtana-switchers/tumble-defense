@@ -22,7 +22,7 @@ export type MatchMode = "Survival"
 export type MatchResult = "Won" | "Lost" | "Surrendered"
 
 -- Small, medium and large. See DESIGN.md, Enemies.
-export type EnemyKind = "Goblin" | "Orc" | "Ogre" | "GoblinArcher"
+export type EnemyKind = "Goblin" | "Orc" | "Ogre" | "GoblinArcher" | "OrcShaman"
 
 -- `speed` in studs per second, `size` = body diameter in studs.
 -- `knockback` scales every launch: above 1 flies further, below 1 resists.
@@ -46,6 +46,36 @@ export type EnemyStats = {
 	attacksDefenses: boolean?,
 	-- Ranged: shoots players with a bow instead of hitting them (it still hits walls it stops at).
 	bow: EnemyBow?,
+	-- Caster: each one rolls one of these schools at spawn and casts it instead of hitting players.
+	spells: { SpellId }?,
+}
+
+-- A Caster's school (Config.SPELLS): Hex Dazes a trap, Ward shields enemies, Curse fires a bolt at a player.
+export type SpellId = "Hex" | "Ward" | "Curse"
+
+-- A Caster's spell (EnemyService). With a target in `range` studs (Hex: a non-blocking defense not already
+-- Dazed; Ward: another enemy without a shield within `radius`; Curse: a living player in sight) it stops and
+-- casts for `cast` seconds, then releases it and walks on, casting again `cooldown` seconds after. Hex sends a
+-- bolt at `boltSpeed` that Dazes the defense when it lands. Ward gives every enemy within `radius` (itself too)
+-- a shield of `shield` times its max HP for `shieldTime` seconds, taking damage before armor and HP. Curse
+-- looses a bolt like an arrow (`boltSpeed`, `boltRadius`, `reach`): the player hit takes `damage` and is
+-- slowed to `slow` and weakened to `weaken` (BuffService) for `curseTime` seconds. Hushed casters can't cast.
+export type SpellStats = {
+	displayName: string,
+	color: Color3,
+	range: number,
+	cast: number,
+	cooldown: number,
+	boltSpeed: number?,
+	boltRadius: number?,
+	reach: number?,
+	radius: number?,
+	shield: number?,
+	shieldTime: number?,
+	damage: number?,
+	slow: number?,
+	weaken: number?,
+	curseTime: number?,
 }
 
 -- A Ranged enemy's bow (EnemyService): with a living player in sight within `range` studs of its middle, it

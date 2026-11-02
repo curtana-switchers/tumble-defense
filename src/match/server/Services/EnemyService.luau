@@ -18,13 +18,16 @@
 -- Ranged enemies (EnemyBow) don't hit players: in sight and range of one they stop and draw (DrawAt, AimAt),
 -- then loose an arrow (ShotAt/ShotFrom/ShotDirection) that flies straight, run here every frame, until it hits
 -- a player, a wall or its reach. A knock, stun or interrupting status cuts the draw short.
+-- Casters (Config.SPELLS) cast the same way, by school: Hex sends a bolt that Dazes a trap (`setDefenses` daze),
+-- Ward shields enemies near it (Shield/ShieldMax: soaks damage before armor and HP), Curse looses a bolt like
+-- an arrow that also slows and weakens the player it hits (BuffService). Hushed casters can't cast.
 -- Defenses read `snapshot`, every enemy's body built once per frame. `mark` tags an enemy Marked for a while
 -- (not a status: no Combo Multiplier), which bodies carry so towers shoot it first. `primeKillbox` (Killbox Mark)
 -- also Marks it and readies a damage bonus that the next defense hit uses up (`takeKillbox`).
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy and
 -- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one, ServerStorage.DebugStatusEnemy (enemy
 -- Folder, status) adds a stack of a status and ServerStorage.DebugSpawnEnemy (kind, comma-separated armor pieces,
--- aura or "") spawns one, for tests.
+-- aura or "", a Caster's SpellId) spawns one, for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -78,11 +81,18 @@ type Enemy = {
 	-- Killbox Mark: the bonus the next defense hit gets, until when.
 	killboxBonus: number,
 	killboxUntil: number,
-	-- Ranged: the player it is drawing on, since when; `cut` = an interrupting status will end the draw.
-	drawing: { at: number, target: Player, cut: boolean? }?,
+	-- Ranged and Casters: what it is drawing or casting on (a Player, a defense Model, nil for a Ward), since
+	-- when; `cut` = an interrupting status will end it.
+	drawing: { at: number, target: Instance?, cut: boolean? }?,
+	-- Caster: its school.
+	spell: Types.SpellId?,
+	-- Ward shield HP left and when it runs out.
+	shield: number,
+	shieldUntil: number,
 }
 
--- A Ranged enemy's arrow in flight: it is at `from + direction * speed * (time - at)`, up to `reach` studs.
+-- A Ranged enemy's arrow or a Curse bolt in flight: it is at `from + direction * speed * (time - at)`, up to
+-- `reach` studs. A Curse bolt also debuffs the player it hits (`curse`).
 type Arrow = {
 	from: Vector3,
 	direction: Vector3,
@@ -91,6 +101,7 @@ type Arrow = {
 	reach: number,
 	damage: number,
 	radius: number,
+	curse: Types.SpellStats?,
 }
 
 -- An enemy's body at some moment: `position` is its ground point, `radius` its body radius, `left` its route
@@ -143,6 +154,7 @@ local wallList: () -> { Types.DefenseBody } = function()
 	return {}
 end
 local defenseHit: (defense: Model, damage: number) -> () = function(_defense: Model, _damage: number) end
+local defenseDaze: (defense: Model) -> () = function(_defense: Model) end
 local hitListener: ((position: Vector3, element: Types.Element) -> ())?
 local defeatListener: DefeatListener?
 local juggleListener: ((coins: number) -> ())?
@@ -199,12 +211,14 @@ local function walk(instance: Folder, enemy: Enemy, distance: number, startedAt:
 end
 
 -- Spawns one enemy at the start of the next route in turn, on a random lane (EnemyRules.maxLane), wearing
--- the `armor` pieces and carrying the `aura` if any, its speed and max HP multiplied by `boost` (Dares).
+-- the `armor` pieces and carrying the `aura` if any, its speed and max HP multiplied by `boost` (Dares). A
+-- Caster casts `spell` if it is one of its schools, else one rolled at random.
 function EnemyService.spawn(
 	kind: Types.EnemyKind,
 	armor: { Types.ArmorId }?,
 	aura: Types.AuraId?,
-	boost: Types.DareBoost?
+	boost: Types.DareBoost?,
+	spell: Types.SpellId?
 ): Folder
 	local stats = Config.ENEMIES[kind]
 	if boost and (boost.speed ~= 1 or boost.hp ~= 1) then
@@ -217,6 +231,12 @@ function EnemyService.spawn(
 		aura = nil
 	end
 	local armorState = ArmorRules.new(armor, stats.maxHp)
+	local schools = stats.spells
+	if schools and not (spell and table.find(schools, spell)) then
+		spell = schools[math.random(#schools)]
+	elseif not schools then
+		spell = nil
+	end
 	spawnTurn = spawnTurn % #current + 1
 	local choices = current[spawnTurn]
 	routeTurns[spawnTurn] = (routeTurns[spawnTurn] or 0) % #choices + 1
@@ -245,6 +265,9 @@ function EnemyService.spawn(
 		markedUntil = 0,
 		killboxBonus = 1,
 		killboxUntil = 0,
+		spell = spell,
+		shield = 0,
+		shieldUntil = 0,
 	}
 	local instance = Instance.new("Folder")
 	instance.Name = `{kind}{nextId}`
@@ -257,6 +280,7 @@ function EnemyService.spawn(
 	instance:SetAttribute(ATTR.Hp, enemy.hp)
 	instance:SetAttribute(ATTR.MaxHp, stats.maxHp)
 	instance:SetAttribute(ATTR.Aura, aura)
+	instance:SetAttribute(ATTR.School, spell)
 	for _, piece in armorState do
 		instance:SetAttribute(ArmorRules.attr(piece.id), piece.hp)
 	end
@@ -278,14 +302,32 @@ local function showArmor(instance: Folder, enemy: Enemy)
 	end
 end
 
--- Deals `element` damage to an enemy's armor (skipped with `piercesArmor`), then its HP, and removes it at 0. Returns true when this damage
--- defeated it. A defeated enemy's instance stays DEFEAT_LINGER seconds so clients see its last hit (Hp 0).
+-- Sets an enemy's Ward shield HP (0 = none) and mirrors it.
+local function setShield(instance: Folder, enemy: Enemy, amount: number)
+	enemy.shield = amount
+	instance:SetAttribute(ATTR.Shield, if amount > 0 then amount else nil)
+	if amount <= 0 then
+		instance:SetAttribute(ATTR.ShieldMax, nil)
+	end
+end
+
+-- Deals `element` damage to an enemy's Ward shield, then its armor (skipped with `piercesArmor`), then its HP,
+-- and removes it at 0. Returns true when this damage defeated it. A defeated enemy's instance stays
+-- DEFEAT_LINGER seconds so clients see its last hit (Hp 0).
 function EnemyService.damage(instance: Folder, amount: number, element: Types.Element, piercesArmor: boolean?): boolean
 	local enemy = enemies[instance]
 	if not enemy or amount <= 0 then
 		return false
 	end
 	instance:SetAttribute(ATTR.HitElement, element)
+	if enemy.shield > 0 then
+		local soaked = math.min(enemy.shield, amount)
+		setShield(instance, enemy, enemy.shield - soaked)
+		amount -= soaked
+		if amount <= 0 then
+			return false
+		end
+	end
 	if #enemy.armor > 0 and not piercesArmor then
 		amount = ArmorRules.absorb(enemy.armor, amount, element, StatusRules.armorDamage(enemy.statuses))
 		showArmor(instance, enemy)
@@ -525,12 +567,15 @@ function EnemyService.takeKillbox(instance: Folder): number
 	return enemy.killboxBonus
 end
 
--- Ends expired statuses and Marks and deals damage over time. Runs every Config.STATUS_TICK.
+-- Ends expired statuses, Marks and Ward shields and deals damage over time. Runs every Config.STATUS_TICK.
 local function tickStatuses(time: number)
 	for instance, enemy in enemies do
 		if enemy.markedUntil > 0 and time >= enemy.markedUntil then
 			enemy.markedUntil = 0
 			instance:SetAttribute(ATTR.Marked, nil)
+		end
+		if enemy.shield > 0 and time >= enemy.shieldUntil then
+			setShield(instance, enemy, 0)
 		end
 		if StatusRules.expire(enemy.statuses, time) then
 			refresh(instance, enemy, time)
@@ -591,14 +636,15 @@ function EnemyService.cooldownAt(position: Vector3): number
 	return AuraRules.cooldown(carriers, position)
 end
 
--- Sets where enemies that attack defenses find them (`list`), the standing walls that stop walking enemies
--- (`walls`) and what an attack of `damage` does to a defense (`hit`).
+-- Sets where enemies that attack defenses (and Hex casters) find them (`list`), the standing walls that stop
+-- walking enemies (`walls`), what an attack of `damage` does to a defense (`hit`) and what a Hex does (`daze`).
 function EnemyService.setDefenses(
 	list: () -> { Types.DefenseBody },
 	walls: () -> { Types.DefenseBody },
-	hit: (defense: Model, damage: number) -> ()
+	hit: (defense: Model, damage: number) -> (),
+	daze: (defense: Model) -> ()
 )
-	defenseList, wallList, defenseHit = list, walls, hit
+	defenseList, wallList, defenseHit, defenseDaze = list, walls, hit, daze
 end
 
 -- Where an enemy is right now, or nil if it is gone.
@@ -717,7 +763,8 @@ local function shoot(
 	local drawing = enemy.drawing
 	local from = EnemyRules.bowPoint((locate(enemy, time)), enemy.stats.size)
 	if drawing then
-		local target = PlayerService.position(drawing.target)
+		local player = drawing.target
+		local target = if player and player:IsA("Player") then PlayerService.position(player) else nil
 		if drawing.cut or enemy.plan or StatusRules.stunned(enemy.statuses) or not target then
 			cancelDraw(instance, enemy, time)
 			return
@@ -758,10 +805,142 @@ local function shoot(
 	if not nearest then
 		return
 	end
-	enemy.drawing = { at = time, target = nearest.player }
+	enemy.drawing = { at = time, target = nearest.player :: Instance }
 	enemy.nextAttackAt = time + bow.draw + bow.cooldown
 	instance:SetAttribute(ATTR.DrawAt, time)
 	instance:SetAttribute(ATTR.AimAt, nearest.position)
+	refresh(instance, enemy, time)
+end
+
+-- Gives every enemy within a Ward's radius of `position` (the caster too) a shield of the Ward's share of its
+-- max HP for the Ward's time, keeping a bigger one it already has.
+local function ward(spell: Types.SpellStats, position: Vector3, time: number)
+	local radius, share = spell.radius or 0, spell.shield or 0
+	for instance, enemy in enemies do
+		local offset = locate(enemy, time) - position
+		if Vector3.new(offset.X, 0, offset.Z).Magnitude <= radius + enemy.stats.size / 2 then
+			local amount = enemy.stats.maxHp * share
+			setShield(instance, enemy, math.max(enemy.shield, amount))
+			instance:SetAttribute(ATTR.ShieldMax, math.max(enemy.shield, amount))
+			enemy.shieldUntil = time + (spell.shieldTime or 0)
+			instance:SetAttribute(ATTR.ShieldUntil, enemy.shieldUntil)
+		end
+	end
+end
+
+-- A Caster's turn, like a Ranged enemy's: while casting it keeps aiming and releases the spell once the cast is
+-- done (or gives up if knocked, stunned, interrupted, Hushed or its target is gone); else, with its cooldown up,
+-- it starts casting when its school has a target (SpellStats). Releasing sets ShotAt, and ShotFrom/ShotDirection
+-- for the bolts (Hex, Curse).
+local function cast(
+	instance: Folder,
+	enemy: Enemy,
+	school: Types.SpellId,
+	time: number,
+	targets: { PlayerService.Target },
+	defenses: { Types.DefenseBody }
+)
+	local spell = Config.SPELLS[school]
+	local drawing = enemy.drawing
+	local position = locate(enemy, time)
+	local from = EnemyRules.bowPoint(position, enemy.stats.size)
+	local hushed = StatusRules.hushed(enemy.statuses)
+	if drawing then
+		local target = drawing.target
+		local goal: Vector3? = position
+		if target and target:IsA("Player") then
+			goal = PlayerService.position(target)
+		elseif target and target:IsA("Model") then
+			goal = if target.Parent then target:GetPivot().Position else nil
+		end
+		if drawing.cut or enemy.plan or StatusRules.stunned(enemy.statuses) or hushed or not goal then
+			cancelDraw(instance, enemy, time)
+			return
+		end
+		if target then
+			instance:SetAttribute(ATTR.AimAt, goal)
+		end
+		if time < drawing.at + spell.cast then
+			return
+		end
+		enemy.drawing = nil
+		local offset = goal - from
+		if school == "Ward" or offset.Magnitude < 1e-3 then
+			instance:SetAttribute(ATTR.ShotFrom, nil)
+			instance:SetAttribute(ATTR.ShotDirection, nil)
+			if school == "Ward" then
+				ward(spell, position, time)
+			end
+		else
+			instance:SetAttribute(ATTR.ShotFrom, from)
+			instance:SetAttribute(ATTR.ShotDirection, offset.Unit)
+			if school == "Curse" then
+				table.insert(arrows, {
+					from = from,
+					direction = offset.Unit,
+					speed = spell.boltSpeed or 1,
+					at = time,
+					reach = spell.reach or 0,
+					damage = (spell.damage or 0) * StatusRules.damageDealt(enemy.statuses),
+					radius = spell.boltRadius or 0,
+					curse = spell,
+				})
+			elseif target and target:IsA("Model") then
+				local defense = target
+				task.delay(offset.Magnitude / (spell.boltSpeed or 1), function()
+					if defense.Parent then
+						defenseDaze(defense)
+					end
+				end)
+			end
+		end
+		instance:SetAttribute(ATTR.ShotAt, time)
+		refresh(instance, enemy, time)
+		return
+	end
+	if enemy.plan or time < enemy.nextAttackAt or StatusRules.stunned(enemy.statuses) or hushed then
+		return
+	end
+	local chosen: Instance?, aim: Vector3? = nil, nil
+	if school == "Curse" then
+		local nearestGap = spell.range
+		for _, target in targets do
+			local gap = (target.position - from).Magnitude
+			if gap <= nearestGap and inSight(from, target.position) then
+				chosen, aim, nearestGap = target.player, target.position, gap
+			end
+		end
+	elseif school == "Hex" then
+		local nearestGap = spell.range
+		for _, defense in defenses do
+			local dazedUntil = defense.instance:GetAttribute(BuildRules.ATTR.DazedUntil)
+			local gap = (defense.cframe.Position - from).Magnitude
+			if gap <= nearestGap and not (typeof(dazedUntil) == "number" and dazedUntil > time) then
+				chosen, aim, nearestGap = defense.instance, defense.cframe.Position, gap
+			end
+		end
+	else
+		-- A Ward waits for another enemy without a shield to be close.
+		local radius = spell.radius or 0
+		for other, ally in enemies do
+			local offset = locate(ally, time) - position
+			if
+				other ~= instance
+				and ally.shield <= 0
+				and Vector3.new(offset.X, 0, offset.Z).Magnitude <= radius + ally.stats.size / 2
+			then
+				aim = position
+				break
+			end
+		end
+	end
+	if not aim then
+		return
+	end
+	enemy.drawing = { at = time, target = chosen }
+	enemy.nextAttackAt = time + spell.cast + spell.cooldown
+	instance:SetAttribute(ATTR.DrawAt, time)
+	instance:SetAttribute(ATTR.AimAt, if chosen then aim else nil)
 	refresh(instance, enemy, time)
 end
 
@@ -791,6 +970,11 @@ local function stepArrows(time: number, previous: number)
 		end
 		if hit then
 			PlayerService.damage(hit, arrow.damage)
+			local curse = arrow.curse
+			if curse then
+				BuffService.add(hit, "Curse:Speed", "Speed", curse.slow or 1, curse.curseTime)
+				BuffService.add(hit, "Curse:Damage", "Damage", curse.weaken or 1, curse.curseTime)
+			end
 		end
 		if hit or wall or after >= arrow.reach then
 			table.remove(arrows, i)
@@ -1060,6 +1244,17 @@ function EnemyService.start(
 			if attackTick and bow and not enemy.blocker then
 				targets = targets or PlayerService.targets()
 				shoot(instance, enemy, bow, time, targets :: { PlayerService.Target })
+			elseif attackTick and enemy.spell and not enemy.blocker then
+				targets = targets or PlayerService.targets()
+				defenseBodies = defenseBodies or defenseList()
+				cast(
+					instance,
+					enemy,
+					enemy.spell,
+					time,
+					targets :: { PlayerService.Target },
+					defenseBodies :: { Types.DefenseBody }
+				)
 			elseif attackTick then
 				cancelDraw(instance, enemy, time)
 				if mayAttack(enemy, time) then
@@ -1115,10 +1310,16 @@ function EnemyService.start(
 		debugStatus.Parent = ServerStorage
 		local debugSpawn = Instance.new("BindableEvent")
 		debugSpawn.Name = "DebugSpawnEnemy"
-		debugSpawn.Event:Connect(function(kind: unknown, armor: unknown, aura: unknown)
+		debugSpawn.Event:Connect(function(kind: unknown, armor: unknown, aura: unknown, spell: unknown)
 			if typeof(kind) == "string" and (Config.ENEMIES :: any)[kind] and typeof(armor) == "string" then
 				local pieces = string.split(armor, ",")
-				EnemyService.spawn(kind :: Types.EnemyKind, pieces, if typeof(aura) == "string" then aura else nil)
+				EnemyService.spawn(
+					kind :: Types.EnemyKind,
+					pieces,
+					if typeof(aura) == "string" and aura ~= "" then aura else nil,
+					nil,
+					if typeof(spell) == "string" then spell :: Types.SpellId else nil
+				)
 			end
 		end)
 		debugSpawn.Parent = ServerStorage

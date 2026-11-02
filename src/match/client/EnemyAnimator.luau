@@ -20,6 +20,7 @@ local STYLES: { [Types.EnemyKind]: Style } = {
 	Orc = { stride = 2.2, bob = 0.3, sway = 0.1, leg = 0.6, arm = 0.45, smash = false },
 	Ogre = { stride = 3.5, bob = 0.35, sway = 0.14, leg = 0.45, arm = 0.25, smash = true },
 	GoblinArcher = { stride = 1.4, bob = 0.3, sway = 0.08, leg = 0.8, arm = 0.5, smash = false },
+	OrcShaman = { stride = 2, bob = 0.25, sway = 0.1, leg = 0.5, arm = 0.3, smash = false },
 }
 
 -- Ranged draw (EnemyBow): the bow comes up over the first RAISE_SHARE of the draw while the string hand nocks,
@@ -39,6 +40,16 @@ local SMASH_WIND: Swing = { arm = Vector3.new(2.5, 0, 0.2), wrist = 0.11, twist 
 local SMASH_HIT: Swing = { arm = Vector3.new(0.5, 0, 0), wrist = -2.31, twist = 0.1, lean = 0.3 }
 local SWIPE_WIND: Swing = { arm = Vector3.new(-0.3, 0, 1.4), wrist = 0, twist = -0.3, lean = -0.05 }
 local SWIPE_HIT: Swing = { arm = Vector3.new(1.4, 0.8, 0), wrist = 0, twist = 0.4, lean = 0.15 }
+-- Caster: staff raised overhead and upright, then pointed forward at the release; the free hand held out.
+-- The raise takes the first CAST_RAISE_SHARE of the cast; after the release the thrust takes CAST_THRUST seconds,
+-- holds until CAST_HOLD, then lowers over CAST_LOWER.
+local CAST_RAISED: Swing = { arm = Vector3.new(2.5, 0, 0.15), wrist = -2.5, twist = 0, lean = 0 }
+local CAST_POINT: Swing = { arm = Vector3.new(1.4, 0, 0), wrist = -2.4, twist = 0, lean = 0 }
+local CAST_OFFHAND = Vector3.new(1.2, 0, 0.4)
+local CAST_RAISE_SHARE = 0.4
+local CAST_THRUST = 0.1
+local CAST_HOLD = 0.3
+local CAST_LOWER = 0.35
 
 -- Attack timeline (seconds from AttackAt): reach the wind-up, swing, hold, recover. The swing lands at the
 -- lunge's peak (Enemy LUNGE_TIME / 2).
@@ -131,6 +142,7 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 	local windFrom = 0
 	local swings = 0
 	local bow, bowParts = stats.bow, look.bow
+	local caster = stats.spells ~= nil
 	local nocked = false
 
 	local animator = {} :: Animator
@@ -248,11 +260,45 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 			LegL = around(pivots.LegL, CFrame.Angles(legSwing, 0, 0)),
 			LegR = around(pivots.LegR, CFrame.Angles(-legSwing, 0, 0)),
 		}
+		-- Caster: the staff goes up overhead (held upright by the wrist) with the other hand out while casting,
+		-- thrusts forward on release, holds, then comes back down.
+		local castR, castL, castWrist = Vector3.zero, Vector3.zero, 0
+		if caster then
+			local drawAt = state.attributes[EnemyRules.ATTR.DrawAt]
+			local shotAt = state.attributes[EnemyRules.ATTR.ShotAt]
+			local school = state.attributes[EnemyRules.ATTR.School]
+			local spell = if typeof(school) == "string"
+				then (Config.SPELLS :: any)[school] :: Types.SpellStats?
+				else nil
+			if spell and typeof(drawAt) == "number" and not (typeof(shotAt) == "number" and shotAt >= drawAt) then
+				local t = (state.time - drawAt) / spell.cast
+				local raise = smooth(math.clamp(t / CAST_RAISE_SHARE, 0, 1))
+				local shake = math.sin(clock * 40) * 0.08 * math.clamp((t - CAST_RAISE_SHARE) * 3, 0, 1)
+				castR = CAST_RAISED.arm * raise + Vector3.new(shake, 0, 0)
+				castL = CAST_OFFHAND * raise
+				castWrist = CAST_RAISED.wrist * raise - shake
+			elseif typeof(shotAt) == "number" then
+				local since = state.time - shotAt
+				local pose: Swing
+				if since < CAST_THRUST then
+					pose = lerpSwing(CAST_RAISED, CAST_POINT, easeOut(since / CAST_THRUST))
+				else
+					pose = lerpSwing(
+						CAST_POINT,
+						REST,
+						smooth(math.clamp((since - CAST_THRUST - CAST_HOLD) / CAST_LOWER, 0, 1))
+					)
+				end
+				castR, castWrist = pose.arm, pose.wrist
+				castL = CAST_OFFHAND * (1 - smooth(math.clamp((since - CAST_HOLD) / CAST_LOWER, 0, 1)))
+			end
+		end
 		for _, side in { -1, 1 } do
 			local euler = Vector3.new((armSwing + flail) * side, 0, armOut)
 			if side == swingSide then
 				euler += swing.arm
 			end
+			euler += if side == 1 then castR else castL
 			bones[if side == 1 then "ArmR" else "ArmL"] =
 				around(if side == 1 then pivots.ArmR else pivots.ArmL, armTurn(euler, side))
 		end
@@ -277,7 +323,7 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 			end
 		end
 		-- The Ogre's club and the Archer's bow are in the +X hand; only smashes swing the wrist.
-		bones.Weapon = bones.ArmR * around(pivots.Weapon, CFrame.Angles(swing.wrist, 0, 0))
+		bones.Weapon = bones.ArmR * around(pivots.Weapon, CFrame.Angles(swing.wrist + castWrist, 0, 0))
 
 		for _, joint in look.joints do
 			local frame = body * bones[joint.bone] * joint.base

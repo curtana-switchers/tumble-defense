@@ -46,8 +46,15 @@ EnemyRules.ATTR = table.freeze({
 	Aura = "Aura",
 	-- True while Marked (EnemyService.mark).
 	Marked = "Marked",
-	-- Ranged (EnemyBow): DrawAt = server time it started drawing (nil once a draw is cut short), AimAt = where
-	-- it aims (the target's position, kept up while drawing), ShotAt/ShotFrom/ShotDirection = its latest arrow.
+	-- Ranged (EnemyBow) and Casters (SpellStats): DrawAt = server time it started drawing or casting (nil once
+	-- cut short), AimAt = where it aims (the target's position, kept up meanwhile), ShotAt = when it last
+	-- released, ShotFrom/ShotDirection = where its latest arrow or bolt set off (nil for a Ward).
+	-- School = a Caster's SpellId, set at spawn. Shield/ShieldMax = a Ward shield's HP left and full size,
+	-- ShieldUntil = the server time it runs out.
+	School = "School",
+	Shield = "Shield",
+	ShieldMax = "ShieldMax",
+	ShieldUntil = "ShieldUntil",
 	DrawAt = "DrawAt",
 	AimAt = "AimAt",
 	ShotAt = "ShotAt",

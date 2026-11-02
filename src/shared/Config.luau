@@ -132,9 +132,60 @@ Config.ENEMIES = {
 			reach = 45,
 		},
 	},
+	-- Caster: a robed Orc with a staff; each rolls a school (SPELLS) shown by its robe colour.
+	OrcShaman = {
+		maxHp = 90,
+		speed = 9,
+		coreDamage = 2,
+		size = 3.8,
+		knockback = 1,
+		attackDamage = 6,
+		attackReach = 2.5,
+		attackCooldown = 1.5,
+		buildUp = 1,
+		reward = 30,
+		color = Color3.fromRGB(80, 150, 135),
+		spells = { "Hex", "Ward", "Curse" },
+	},
 } :: { [Types.EnemyKind]: Types.EnemyStats }
 -- Enemies at least this wide (studs) count as large: defenses with `largeStatuses` give them those instead.
 Config.LARGE_ENEMY_SIZE = 6
+
+-- Caster schools (Types.SpellStats). Hex's Daze lasts DEFENSE_DAZE_TIME.
+Config.SPELLS = {
+	Hex = {
+		displayName = "Hexer",
+		color = Color3.fromRGB(165, 85, 235),
+		range = 28,
+		cast = 0.9,
+		cooldown = 5,
+		boltSpeed = 40,
+	},
+	Ward = {
+		displayName = "Warder",
+		color = Color3.fromRGB(80, 175, 255),
+		range = 12,
+		cast = 0.9,
+		cooldown = 7,
+		radius = 12,
+		shield = 0.3,
+		shieldTime = 6,
+	},
+	Curse = {
+		displayName = "Curser",
+		color = Color3.fromRGB(235, 60, 160),
+		range = 26,
+		cast = 0.9,
+		cooldown = 4,
+		boltSpeed = 22,
+		boltRadius = 1.8,
+		reach = 40,
+		damage = 4,
+		slow = 0.7,
+		weaken = 0.8,
+		curseTime = 4,
+	},
+} :: { [Types.SpellId]: Types.SpellStats }
 
 -- Armored (ArmorRules): pieces an enemy can wear. Damage goes to the pieces first, outermost (lowest `order`)
 -- first, and carries over into the next piece and then HP. Heavy hits do ARMOR_HEAVY times damage to armor
@@ -1167,6 +1218,9 @@ Config.SOUNDS = {
 	-- Goblin Archer arrows (stand-ins: the Longbow's twang, lower; a Barricade knock where one lands).
 	ArcherLoose = { id = "90381682846702", volume = 0.45, pitch = 0.8 },
 	ArrowThunk = { id = "76379580176167", volume = 0.35, pitch = 1.4 },
+	-- Orc Shaman spells (stand-ins: the Spark Wand zap, lower; a Rune pop where a bolt lands).
+	ShamanCast = { id = "131769328240982", volume = 0.45, pitch = 0.7 },
+	SpellLand = { id = "121506798540086", volume = 0.4, pitch = 0.8 },
 	BoomerangThrow = { id = "126113097588570", volume = 0.5, pitch = 1 },
 	BoomerangWhirr = { id = "108798518589868", volume = 0.3, pitch = 1 },
 	BoomerangHit = { id = "124943164372567", volume = 0.5, pitch = 1 },

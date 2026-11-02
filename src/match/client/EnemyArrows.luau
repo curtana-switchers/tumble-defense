@@ -1,7 +1,8 @@
 --!strict
--- Draws Ranged enemies' arrows (EnemyBow): each flies straight from where it was loosed at the bow's arrow speed,
--- along the same line the server runs it on, until it meets a wall (it sticks there a moment, with a thunk), a
--- player's character (a red puff) or its reach. Presentation only; the server decides hits.
+-- Draws Ranged enemies' arrows (EnemyBow) and Casters' bolts (SpellStats): each flies straight from where it was
+-- loosed, along the same line the server runs it on, until it meets a wall (an arrow sticks there a moment, with
+-- a thunk; a bolt bursts), a player's character (a puff) or its reach (a bolt bursts there too). Presentation
+-- only; the server decides hits.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -17,10 +18,16 @@ local WOOD = Color3.fromRGB(140, 95, 55)
 local IRON = Color3.fromRGB(150, 155, 165)
 local FLETCH = Color3.fromRGB(215, 70, 60)
 local HIT_COLOR = Color3.fromRGB(230, 60, 50)
+-- A bolt's glow diameter.
+local BOLT_SIZE = 1.1
 -- Seconds an arrow stays stuck in a wall.
 local STUCK_TIME = 1.5
 
-type Flying = { model: Model, from: Vector3, direction: Vector3, at: number, bow: Types.EnemyBow, travelled: number }
+-- How a shot flies: studs per second, how far, how close it passes a character to stop there (0 = never), and
+-- a glowing bolt's color (nil = an arrow).
+export type Shot = { speed: number, reach: number, radius: number, color: Color3? }
+
+type Flying = { model: Model, from: Vector3, direction: Vector3, at: number, shot: Shot, travelled: number }
 
 local EnemyArrows = {}
 
@@ -51,6 +58,25 @@ local function piece(model: Model, size: Vector3, offset: number, color: Color3,
 	return part
 end
 
+-- A glowing bolt: a bright core in a halo of its color.
+local function buildBolt(color: Color3): Model
+	local model = Instance.new("Model")
+	model.Name = "Bolt"
+	local core = piece(model, Vector3.one * BOLT_SIZE * 0.55, 0, Color3.new(1, 1, 1), Enum.PartType.Ball)
+	core.Material = Enum.Material.Neon
+	local halo = piece(model, Vector3.one * BOLT_SIZE, 0, color, Enum.PartType.Ball)
+	halo.Material = Enum.Material.Neon
+	halo.Transparency = 0.4
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = 8
+	light.Brightness = 2
+	light.Parent = core
+	model.WorldPivot = CFrame.identity
+	model.Parent = folder
+	return model
+end
+
 local function build(): Model
 	local model = Instance.new("Model")
 	model.Name = "Arrow"
@@ -76,12 +102,17 @@ local function roots(): { BasePart }
 	return list
 end
 
--- Shows an arrow loosed at server time `at` from `from` along `direction` (unit) by a bow.
-function EnemyArrows.fire(from: Vector3, direction: Vector3, at: number, bow: Types.EnemyBow)
-	local model = build()
+-- Shows a shot loosed at server time `at` from `from` along `direction` (unit).
+function EnemyArrows.fire(from: Vector3, direction: Vector3, at: number, shot: Shot)
+	local color = shot.color
+	local model = if color then buildBolt(color) else build()
 	model:PivotTo(CFrame.lookAt(from, from + direction))
-	table.insert(flying, { model = model, from = from, direction = direction, at = at, bow = bow, travelled = 0 })
-	Sounds.play("ArcherLoose", from)
+	table.insert(flying, { model = model, from = from, direction = direction, at = at, shot = shot, travelled = 0 })
+end
+
+-- The flight of a bow's arrows.
+function EnemyArrows.arrow(bow: Types.EnemyBow): Shot
+	return { speed = bow.arrowSpeed, reach = bow.reach, radius = bow.arrowRadius }
 end
 
 RunService.RenderStepped:Connect(function()
@@ -97,7 +128,7 @@ RunService.RenderStepped:Connect(function()
 	params.FilterDescendantsInstances = ignore
 	for i = #flying, 1, -1 do
 		local arrow = flying[i]
-		local after = math.min(arrow.bow.reach, math.max(0, (time - arrow.at) * arrow.bow.arrowSpeed))
+		local after = math.min(arrow.shot.reach, math.max(0, (time - arrow.at) * arrow.shot.speed))
 		local a = arrow.from + arrow.direction * arrow.travelled
 		local b = arrow.from + arrow.direction * after
 		arrow.travelled = after
@@ -107,7 +138,7 @@ RunService.RenderStepped:Connect(function()
 		end
 		local struck = false
 		for _, root in bodies do
-			if EnemyRules.segmentGap(a, b, root.Position) <= arrow.bow.arrowRadius then
+			if arrow.shot.radius > 0 and EnemyRules.segmentGap(a, b, root.Position) <= arrow.shot.radius then
 				struck = true
 				b = root.Position
 				break
@@ -115,7 +146,13 @@ RunService.RenderStepped:Connect(function()
 		end
 		-- The tip leads: the model's middle sits half a length behind it.
 		arrow.model:PivotTo(CFrame.lookAt(b, b + arrow.direction) * CFrame.new(0, 0, LENGTH / 2))
-		if struck then
+		local color = arrow.shot.color
+		if color and (struck or wall or after >= arrow.shot.reach) then
+			table.remove(flying, i)
+			Effects.burst(b, color, 16, 20, 0.5)
+			Sounds.play("SpellLand", b)
+			arrow.model:Destroy()
+		elseif struck then
 			table.remove(flying, i)
 			Effects.burst(b, HIT_COLOR, 10, 18, 0.4)
 			arrow.model:Destroy()
@@ -123,7 +160,7 @@ RunService.RenderStepped:Connect(function()
 			table.remove(flying, i)
 			Sounds.play("ArrowThunk", b)
 			task.delay(STUCK_TIME, arrow.model.Destroy, arrow.model)
-		elseif after >= arrow.bow.reach then
+		elseif after >= arrow.shot.reach then
 			table.remove(flying, i)
 			arrow.model:Destroy()
 		end

@@ -516,7 +516,7 @@ function DefenseService.start(
 	end
 	state.Parent = ReplicatedStorage
 	folder.Parent = workspace
-	EnemyService.setDefenses(DefenseService.targets, DefenseService.walls, DefenseService.attacked)
+	EnemyService.setDefenses(DefenseService.targets, DefenseService.walls, DefenseService.attacked, DefenseService.daze)
 	WeaponService.setNearTrap(DefenseService.nearTrap)
 	-- A new Specialization reaches every one of the player's defenses of that form (PerkRules.ATTR.Specs).
 	-- Its zone and max HP follow first, so Trap and Tower reload both on the Specs change.

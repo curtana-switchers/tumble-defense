@@ -69,6 +69,12 @@ local AIM_LINE_WIDTH = 0.12
 local AIM_LINE_FADE = 0.95
 local AIM_LINE_SOLID = 0.35
 local SHOT_LATE = 0.5
+-- A Ward shield: a ForceField bubble this much wider than the body, more see-through as it wears down. A shield
+-- gone within SHIELD_EXPIRY_SLACK seconds of its end ran out (no hit shown).
+local SHIELD_SIZE = 1.35
+local SHIELD_SOLID = 0.2
+local SHIELD_FADED = 0.75
+local SHIELD_EXPIRY_SLACK = 0.3
 
 type Shown = { stats: Types.StatusStats, stacks: number }
 
@@ -196,7 +202,9 @@ return function(instance: Instance): Types.Cleanup
 	local walk = ReplicatedStorage:FindFirstChild(FlowField.FOLDER)
 	field.walls = if walk then EnemyRules.readWalls(walk:GetAttributes()) else nil
 	local path = EnemyRules.route(field, instance:GetAttribute(ATTR.Route), instance:GetAttribute(ATTR.Lane))
-	local enemyLook = EnemyLook.build(instance.Name, kind :: Types.EnemyKind, stats)
+	local schoolId = instance:GetAttribute(ATTR.School)
+	local spell = if typeof(schoolId) == "string" then (Config.SPELLS :: any)[schoolId] :: Types.SpellStats? else nil
+	local enemyLook = EnemyLook.build(instance.Name, kind :: Types.EnemyKind, stats, spell and spell.color)
 	local model, body = enemyLook.model, enemyLook.root
 	local animator = EnemyAnimator.new(enemyLook, kind :: Types.EnemyKind, stats)
 	-- Mirrors the instance's attributes (kept by AttributeChanged).
@@ -217,6 +225,8 @@ return function(instance: Instance): Types.Cleanup
 		end
 		return total
 	end
+	local shieldHp = 0
+	local bubble: Part? = nil
 	local armorHp = armorLeft()
 	local knockSeen: number? = nil
 	local radius = stats.size / 2
@@ -240,9 +250,10 @@ return function(instance: Instance): Types.Cleanup
 	local groundY = path.points[1].Y
 	-- Seconds of animation not yet posed (far enemies pose in bigger steps).
 	local pending = 0
-	-- Ranged: the telegraph line from its bow to what it aims at, hidden unless drawing.
+	-- Ranged and bolt Casters: the telegraph line from its bow or staff to what it aims at, hidden unless drawing.
 	local aimLine: Part? = nil
-	if stats.bow then
+	local windUp = if stats.bow then stats.bow.draw elseif spell then spell.cast else 0
+	if stats.bow or (spell and spell.boltSpeed) then
 		local line = Instance.new("Part")
 		line.Name = "AimLine"
 		line.Anchored = true
@@ -251,7 +262,7 @@ return function(instance: Instance): Types.Cleanup
 		line.CanTouch = false
 		line.CastShadow = false
 		line.Material = Enum.Material.Neon
-		line.Color = AIM_LINE_COLOR
+		line.Color = if spell then spell.color else AIM_LINE_COLOR
 		line.Transparency = 1
 		line.Size = Vector3.one * AIM_LINE_WIDTH
 		line.Parent = model
@@ -279,6 +290,11 @@ return function(instance: Instance): Types.Cleanup
 		end
 		if aura then
 			local tag = makeTag(aura.displayName, aura.color, 0)
+			tag.TextTransparency = if hushed then HUSHED_FADE else 0
+			tag.Parent = tags
+		end
+		if spell then
+			local tag = makeTag(spell.displayName, spell.color, -2)
 			tag.TextTransparency = if hushed then HUSHED_FADE else 0
 			tag.Parent = tags
 		end
@@ -316,16 +332,34 @@ return function(instance: Instance): Types.Cleanup
 			if sound and before == nil and attributes[name] ~= nil and lastCenter then
 				Sounds.playSpaced(sound, STATUS_SOUND_GAP, lastCenter)
 			end
-		elseif name == ATTR.ShotAt and stats.bow then
+		elseif name == ATTR.ShotAt and (stats.bow or spell) then
 			local at, from, direction =
 				attributes[ATTR.ShotAt], attributes[ATTR.ShotFrom], attributes[ATTR.ShotDirection]
-			if
-				typeof(at) == "number"
-				and typeof(from) == "Vector3"
-				and typeof(direction) == "Vector3"
-				and workspace:GetServerTimeNow() - at < SHOT_LATE
-			then
-				EnemyArrows.fire(from, direction, at, stats.bow)
+			if typeof(at) ~= "number" or workspace:GetServerTimeNow() - at >= SHOT_LATE then
+				return
+			end
+			local bow = stats.bow
+			if typeof(from) == "Vector3" and typeof(direction) == "Vector3" then
+				if bow then
+					EnemyArrows.fire(from, direction, at, EnemyArrows.arrow(bow))
+					Sounds.play("ArcherLoose", from)
+				elseif spell then
+					-- A Hex bolt flies only as far as the trap it aims at; a Curse bolt stops at players.
+					local aimAt = attributes[ATTR.AimAt]
+					local reach = spell.reach
+						or if typeof(aimAt) == "Vector3" then (aimAt - from).Magnitude else spell.range
+					EnemyArrows.fire(from, direction, at, {
+						speed = spell.boltSpeed or 1,
+						reach = reach,
+						radius = spell.boltRadius or 0,
+						color = spell.color,
+					})
+					Sounds.play("ShamanCast", from)
+				end
+			elseif spell and lastCenter then
+				-- A Ward: a burst of its color around the caster.
+				Effects.burst(lastCenter, spell.color, 30, 25, radius * 0.5)
+				Sounds.play("ShamanCast", lastCenter)
 			end
 		elseif name == ATTR.ComboAt and lastCenter then
 			local combo = attributes[ATTR.Combo]
@@ -398,10 +432,9 @@ return function(instance: Instance): Types.Cleanup
 			facing = if facing then facing:Lerp(heading, 1 - math.exp(-TURN_RATE * dt)).Unit else heading
 		end
 		if aimLine then
-			local bow = stats.bow :: Types.EnemyBow
 			if walking and drawing and typeof(aimAt) == "Vector3" then
 				local from = EnemyRules.bowPoint(position, stats.size)
-				local progress = math.clamp((time - (drawAt :: number)) / bow.draw, 0, 1)
+				local progress = math.clamp((time - (drawAt :: number)) / windUp, 0, 1)
 				aimLine.Transparency = AIM_LINE_FADE + (AIM_LINE_SOLID - AIM_LINE_FADE) * progress
 				aimLine.Size = Vector3.new(AIM_LINE_WIDTH, AIM_LINE_WIDTH, (aimAt - from).Magnitude)
 				aimLine.CFrame = CFrame.lookAt((from + aimAt) / 2, aimAt)
@@ -437,7 +470,43 @@ return function(instance: Instance): Types.Cleanup
 		end
 
 		local newHp = attributes[ATTR.Hp]
-		local newArmorHp = armorLeft()
+		-- A Ward shield counts with the armor (a hit on it flashes and clanks), unless it just ran out.
+		local shieldAttr, shieldUntil = attributes[ATTR.Shield], attributes[ATTR.ShieldUntil]
+		local newShield = if typeof(shieldAttr) == "number" then shieldAttr else 0
+		if
+			newShield == 0
+			and shieldHp > 0
+			and typeof(shieldUntil) == "number"
+			and time >= shieldUntil - SHIELD_EXPIRY_SLACK
+		then
+			armorHp -= shieldHp
+		end
+		shieldHp = newShield
+		local newArmorHp = armorLeft() + newShield
+		local shieldMax = attributes[ATTR.ShieldMax]
+		if newShield > 0 and typeof(shieldMax) == "number" and shieldMax > 0 then
+			if not bubble then
+				local ball = Instance.new("Part")
+				ball.Name = "WardShield"
+				ball.Shape = Enum.PartType.Ball
+				ball.Anchored = true
+				ball.CanCollide = false
+				ball.CanQuery = false
+				ball.CanTouch = false
+				ball.CastShadow = false
+				ball.Material = Enum.Material.ForceField
+				ball.Color = Config.SPELLS["Ward" :: Types.SpellId].color
+				ball.Size = Vector3.one * stats.size * SHIELD_SIZE
+				ball.Parent = model
+				bubble = ball
+			end
+			local shown = bubble :: Part
+			shown.CFrame = CFrame.new(center)
+			shown.Transparency = SHIELD_FADED + (SHIELD_SOLID - SHIELD_FADED) * math.clamp(newShield / shieldMax, 0, 1)
+		elseif bubble then
+			bubble:Destroy()
+			bubble = nil
+		end
 		local push = if knock and knock.at ~= knockSeen then knock.velocity * 0.3 else Vector3.zero
 		for i = #pieces, 1, -1 do
 			local piece = pieces[i]
