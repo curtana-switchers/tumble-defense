@@ -601,7 +601,7 @@ Config.DEFENSES = {
 		targets = 1,
 		prefersLarge = true,
 		sound = "ClawClamp",
-		shot = "Striker",
+		shot = "Claw",
 		upgrades = {
 			{ cost = 120, damage = 65 },
 			{ cost = 170, reach = 10, cooldown = 3.5 },

@@ -1,5 +1,5 @@
 --!strict
--- Each match player's weapon: the equipped id (WeaponRules.ATTR.Weapon), a held Tool rebuilt on every spawn,
+-- Each match player's weapon: the equipped id (WeaponRules.ATTR.Weapon), a held Tool (WeaponModel) rebuilt on every spawn,
 -- and attacks. An attack arrives as an aim direction and where the client attacked from. The server checks the
 -- interval, then runs each of the form's strikes on time: from the character's trusted shoulders where they are
 -- then, moved by the client's lead when that is close and in sight (WeaponRules.originOffset; the trusted
@@ -33,6 +33,7 @@ local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
+local WeaponModel = require(ReplicatedStorage.Shared.WeaponModel)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 type Holder = {
@@ -48,8 +49,6 @@ type Holder = {
 	momentumUntil: number,
 	connection: RBXScriptConnection,
 }
-
-local TOOL_NAME = "Weapon"
 
 local WeaponService = {}
 
@@ -68,100 +67,19 @@ local function now(): number
 	return workspace:GetServerTimeNow()
 end
 
-local function makePart(name: string, size: Vector3, color: Color3, parent: Instance): Part
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Size = size
-	part.Color = color
-	part.Material = Enum.Material.SmoothPlastic
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.Massless = true
-	part.Parent = parent
-	return part
-end
-
-local function weldTo(handle: Part, part: Part)
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = handle
-	weld.Part1 = part
-	weld.Parent = handle
-end
-
--- A chunky placeholder for the framework's model: a hammer, a crossbow, a sword, a wand, a bow, a boomerang, or
--- nothing for fists. Ray weapons' "Muzzle" part is where tracers start. Real models come in 0.3.5.
-local function buildTool(stats: Types.WeaponStats): Tool
-	local tool = Instance.new("Tool")
-	tool.Name = TOOL_NAME
-	tool.CanBeDropped = false
-	tool.ManualActivationOnly = true
-	local model = WeaponRules.framework(stats).model
-	tool.RequiresHandle = model ~= "Fists"
-	if model == "Fists" then
-		return tool
-	end
-	local handle = makePart("Handle", Vector3.new(0.4, 0.4, 1.2), Color3.fromRGB(90, 70, 60), tool)
-	local head
-	if model == "Sword" then
-		-- Blade up out of the fist, with a crossguard; the slash poses swing it.
-		head = makePart("Blade", Vector3.new(0.35, 0.9, 4), stats.color, tool)
-		head.CFrame = handle.CFrame * CFrame.new(0, 0, -2.55)
-		local guard = makePart("Guard", Vector3.new(0.5, 1.6, 0.3), Color3.fromRGB(250, 220, 90), tool)
-		guard.CFrame = handle.CFrame * CFrame.new(0, 0, -0.65)
-		weldTo(handle, guard)
-		tool.Grip = CFrame.new(0, 0, 0.3) * CFrame.Angles(math.rad(-90), 0, 0)
-	elseif model == "Wand" then
-		handle.Size = Vector3.new(0.25, 0.25, 2)
-		handle.Color = Color3.fromRGB(250, 245, 255)
-		head = makePart("Muzzle", Vector3.new(0.7, 0.7, 0.7), stats.color, tool)
-		head.Shape = Enum.PartType.Ball
-		head.Material = Enum.Material.Neon
-		head.CFrame = handle.CFrame * CFrame.new(0, 0, -1.2)
-	elseif model == "Bow" then
-		-- Held upright in the fist, string toward the player.
-		head = makePart("Muzzle", Vector3.new(0.3, 4.6, 0.3), stats.color, tool)
-		head.CFrame = handle.CFrame * CFrame.new(0, 0, -0.3)
-		local bowString = makePart("String", Vector3.new(0.05, 4.4, 0.05), Color3.fromRGB(245, 245, 235), tool)
-		bowString.CFrame = head.CFrame * CFrame.new(0, 0, 0.6)
-		weldTo(handle, bowString)
-		handle.Transparency = 1
-	elseif model == "Boomerang" then
-		handle.Transparency = 1
-		head = makePart("Boomerang", Vector3.new(2.4, 0.25, 0.6), stats.color, tool)
-		head.CFrame = handle.CFrame * CFrame.new(0.9, 0, 0)
-		local arm = makePart("Arm", Vector3.new(0.6, 0.25, 2.4), stats.color, tool)
-		arm.CFrame = head.CFrame * CFrame.new(-0.9, 0, -0.9)
-		weldTo(handle, arm)
-	elseif model == "Hammer" then
-		handle.Size = Vector3.new(0.4, 0.4, 3.2)
-		head = makePart("Head", Vector3.new(1.6, 1.6, 2.4), stats.color, tool)
-		-- Long way across the handle, in the swing plane, so a face leads the slam.
-		head.CFrame = handle.CFrame * CFrame.new(0, 0, 1.6) * CFrame.Angles(math.pi / 2, 0, 0)
-		-- Held at the bottom of the handle, which points 60 degrees forward of the arm (down-forward with the
-		-- arm hanging), so WeaponAnimator's swing ends head-down in front.
-		tool.Grip = CFrame.new(0, 0, -1) * CFrame.fromOrientation(math.rad(-60), math.rad(180), 0)
-	else
-		head = makePart("Muzzle", Vector3.new(0.9, 0.9, 2.6), stats.color, tool)
-		head.CFrame = handle.CFrame * CFrame.new(0, 0.6, -0.6)
-	end
-	weldTo(handle, head)
-	return tool
-end
-
 -- Gives a character its holder's weapon in hand, replacing any it had.
 local function arm(player: Player, character: Model)
 	local holder = holders[player]
 	if not holder then
 		return
 	end
-	local old = character:FindFirstChild(TOOL_NAME)
+	local old = character:FindFirstChild(WeaponModel.TOOL_NAME)
 	if old then
 		old:Destroy()
 	end
 	character:WaitForChild("Humanoid")
 	if player.Character == character and holders[player] == holder then
-		buildTool(Config.WEAPONS[holder.weapon]).Parent = character
+		WeaponModel.build(Config.WEAPONS[holder.weapon]).Parent = character
 	end
 end
 

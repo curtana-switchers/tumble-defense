@@ -8,6 +8,29 @@ local Types = require(script.Parent.Types)
 
 local DefenseModel = {}
 
+local VERTICAL = CFrame.Angles(0, 0, math.pi / 2) -- turns a Cylinder's X axis along the body's Y
+local BRASS = Color3.fromRGB(230, 190, 70)
+
+-- Iron Claw (shot "Claw"), out from the body's top face: the housing's length and diameter, the Head knuckle's
+-- diameter and how far it rests past the housing, then each jaw and its hooked tip, their bend, and how far each
+-- jaw tilts out when open and when shut.
+local CLAW_HOUSING = Vector3.new(0.8, 2.4, 2.4)
+local CLAW_HEAD = 1.2
+local CLAW_HEAD_REST = 0.3
+local CLAW_HINGE = Vector3.new(0, 0.15, 0.45) -- each jaw's hinge from the Head: up and out
+local CLAW_JAW = Vector3.new(0.35, 1.1, 0.4)
+local CLAW_TIP = Vector3.new(0.3, 0.7, 0.35)
+local CLAW_BEND = math.rad(45)
+local CLAW_OPEN = math.rad(35)
+local CLAW_SHUT = math.rad(5)
+local CLAW_JAWS = 3
+local CLAW_HEAD_Y = CLAW_HOUSING.X + CLAW_HEAD_REST -- over the body's top face, at rest
+-- Studs from the body's top face to the shut jaws' tips at rest, so the fire animation reaches the zone's end.
+DefenseModel.CLAW_LENGTH = CLAW_HEAD_Y
+	+ CLAW_HINGE.Y
+	+ CLAW_JAW.Y * math.cos(CLAW_SHUT)
+	+ CLAW_TIP.Y * math.cos(CLAW_SHUT - CLAW_BEND)
+
 local function makePart(name: string, parent: Instance?): Part
 	local part = Instance.new("Part")
 	part.Name = name
@@ -18,6 +41,84 @@ local function makePart(name: string, parent: Instance?): Part
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Parent = parent
 	return part
+end
+
+-- Poses an Iron Claw's moving parts: its Head pushed `extend` studs past rest, the jaws `grip` of the way shut
+-- (0 = open). Moves them locally from the Body's current frame; the Arm stretches from inside the housing.
+function DefenseModel.poseClaw(model: Model, extend: number, grip: number)
+	local body = model.PrimaryPart
+	local arm, head = model:FindFirstChild("Arm"), model:FindFirstChild("Head")
+	if not body or not arm or not head or not arm:IsA("BasePart") or not head:IsA("BasePart") then
+		return
+	end
+	local top = body.CFrame * CFrame.new(0, body.Size.Y / 2, 0)
+	local headY = CLAW_HEAD_Y + extend
+	local armBase = CLAW_HOUSING.X / 2
+	arm.Size = Vector3.new(0.6, headY - armBase, 0.6)
+	arm.CFrame = top * CFrame.new(0, (armBase + headY) / 2, 0)
+	head.CFrame = top * CFrame.new(0, headY, 0)
+	local tilt = CLAW_OPEN + (CLAW_SHUT - CLAW_OPEN) * grip
+	for k = 1, CLAW_JAWS do
+		local jaw, tip = model:FindFirstChild(`Jaw{k}`), model:FindFirstChild(`Tip{k}`)
+		if jaw and tip and jaw:IsA("BasePart") and tip:IsA("BasePart") then
+			-- Each jaw's hinge faces out along -Z, turned a third of the way round per jaw; tilting out is about X.
+			local hinge = head.CFrame
+				* CFrame.Angles(0, k * 2 * math.pi / CLAW_JAWS, 0)
+				* CFrame.new(0, CLAW_HINGE.Y, -CLAW_HINGE.Z)
+				* CFrame.Angles(-tilt, 0, 0)
+			jaw.CFrame = hinge * CFrame.new(0, CLAW_JAW.Y / 2, 0)
+			tip.CFrame = hinge
+				* CFrame.new(0, CLAW_JAW.Y - CLAW_TIP.Z / 2, 0)
+				* CFrame.Angles(CLAW_BEND, 0, 0)
+				* CFrame.new(0, CLAW_TIP.Y / 2, 0)
+		end
+	end
+end
+
+-- An Iron Claw: a dark iron plate on the wall with brass rivets, a housing with a brass collar, and the moving
+-- Arm, Head and jaws (poseClaw), resting open. The plate fills the body, so tier pips sit on it.
+local function buildClaw(model: Model, stats: Types.DefenseStats, cframe: CFrame, size: Vector3)
+	local iron = stats.color:Lerp(Color3.new(0, 0, 0), 0.35)
+	local steel = stats.color:Lerp(Color3.new(1, 1, 1), 0.25)
+	local plate = makePart("Plate", model)
+	plate.Size = Vector3.new(size.X - 0.3, size.Y, size.Z - 0.3)
+	plate.CFrame = cframe
+	plate.Color = iron
+	plate.Material = Enum.Material.SmoothPlastic
+	local top = cframe * CFrame.new(0, size.Y / 2, 0)
+	local corner = size.X / 2 - 0.9
+	for _, at in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
+		local rivet = makePart("Rivet", model)
+		rivet.Shape = Enum.PartType.Ball
+		rivet.Size = Vector3.one * 0.6
+		rivet.CFrame = top * CFrame.new(at * corner)
+		rivet.Color = BRASS
+	end
+	local housing = makePart("Housing", model)
+	housing.Shape = Enum.PartType.Cylinder
+	housing.Size = CLAW_HOUSING
+	housing.CFrame = top * CFrame.new(0, CLAW_HOUSING.X / 2 - 0.05, 0) * VERTICAL
+	housing.Color = stats.color
+	local collar = makePart("Collar", model)
+	collar.Shape = Enum.PartType.Cylinder
+	collar.Size = Vector3.new(0.3, CLAW_HOUSING.Y + 0.3, CLAW_HOUSING.Z + 0.3)
+	collar.CFrame = top * CFrame.new(0, CLAW_HOUSING.X - 0.12, 0) * VERTICAL
+	collar.Color = BRASS
+	local arm = makePart("Arm", model)
+	arm.Color = steel
+	local head = makePart("Head", model)
+	head.Shape = Enum.PartType.Ball
+	head.Size = Vector3.one * CLAW_HEAD
+	head.Color = iron
+	for k = 1, CLAW_JAWS do
+		local jaw = makePart(`Jaw{k}`, model)
+		jaw.Size = CLAW_JAW
+		jaw.Color = steel
+		local tip = makePart(`Tip{k}`, model)
+		tip.Size = CLAW_TIP
+		tip.Color = BRASS
+	end
+	DefenseModel.poseClaw(model, 0, 0)
 end
 
 -- A model of `stats` whose body has `cframe` and `size` (BuildRules.bodyOf). Its PrimaryPart is "Body".
@@ -104,6 +205,10 @@ function DefenseModel.build(stats: Types.DefenseStats, cframe: CFrame, size: Vec
 			brace.Color = dark
 			brace.Material = Enum.Material.Wood
 		end
+		return model
+	elseif stats.shot == "Claw" then
+		body.Transparency = 1
+		buildClaw(model, stats, cframe, size)
 		return model
 	end
 	-- Two wedges laid on their sides, mirrored, make a triangle whose point is at -Z.

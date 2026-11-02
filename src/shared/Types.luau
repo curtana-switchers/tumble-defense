@@ -227,8 +227,9 @@ export type PushMode = "Facing" | "Outward" | "Radial" | "None"
 -- the zone, a blob dropped to the floor, a straight beam, droplets raining across the zone, a zigzag bolt
 -- that jumps along its chain, puffs bursting up across the zone (patches on the floor), puffs streaming out
 -- of its face and spreading across the zone (sprays and breath), arrows flying to its target and the rest of its
--- volley, or a ball on a rope swinging across the zone along its facing.
-export type ShotStyle = "Striker" | "Drop" | "Beam" | "Shower" | "Bolt" | "Flare" | "Spray" | "Arrow" | "Swing"
+-- volley, a ball on a rope swinging across the zone along its facing, or a claw shooting out across the zone,
+-- snapping shut and yanking back (its own model, DefenseModel).
+export type ShotStyle = "Striker" | "Drop" | "Beam" | "Shower" | "Bolt" | "Flare" | "Spray" | "Arrow" | "Swing" | "Claw"
 
 -- See DESIGN.md, Defenses: each family keeps its identity.
 export type DefenseFamily =

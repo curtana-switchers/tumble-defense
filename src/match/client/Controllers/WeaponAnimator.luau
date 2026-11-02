@@ -12,13 +12,15 @@
 -- attacks start at once via `attacked`. Poses are keyframes of joint angles in degrees; joints turn between them
 -- the short way round (so keep each step under 180 degrees), and a joint one pose leaves to Roblox fades in and
 -- out of the others. Each swing, punch and kick lands at the form's first strike, when the server applies the
--- hit.
+-- hit. A crossbow's own parts move too (WeaponModel.poseCrossbow): each shot snaps the string forward, and the
+-- lever pumps it back to cocked before the next one.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WeaponModel = require(ReplicatedStorage.Shared.WeaponModel)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 -- Joint angles. Shoulders: x raises the arm forward, z swings it out to the side (right; negative for the
@@ -265,6 +267,8 @@ local RECOIL_TIME = 0.12
 local AIM_HOLD = 1.5
 -- Higher turns the arm to a new pitch faster.
 local AIM_EASE = 15
+-- Share of the time until the next shot (or the next attack) a crossbow takes to cock again.
+local RECOCK_SHARE = 0.85
 
 local WeaponAnimator = {}
 
@@ -272,6 +276,8 @@ local localAttackAt = -math.huge
 local localStep: number? = nil
 -- Each player's current arm pitch in degrees, eased toward their aim.
 local pitches: { [Player]: number } = {}
+-- Each player's crossbow draw last posed (1 = cocked), so a cocked one isn't posed every frame.
+local draws: { [Player]: number } = {}
 -- Each weapon's move keys by chain step, built on first use, and each motion's idle pose, so idle frames
 -- allocate nothing.
 local motionKeys: { [Types.WeaponId]: { [number]: { Key } } } = {}
@@ -388,6 +394,19 @@ local function aimPitch(player: Player, sinceAttack: number): number
 	return if recent and typeof(pitch) == "number" then pitch else 0
 end
 
+-- How cocked a crossbow is `since` seconds into an attack of `link`: 0 at each shot, back to 1 before the next.
+local function drawOf(link: Types.WeaponLink, since: number): number
+	local draw = 1
+	for i, strike in link.strikes do
+		local after = since - strike.at
+		if after >= 0 then
+			local nextAt = if link.strikes[i + 1] then link.strikes[i + 1].at else link.interval
+			draw = math.clamp(after / math.max((nextAt - strike.at) * RECOCK_SHARE, 0.01), 0, 1)
+		end
+	end
+	return draw
+end
+
 local function animate(player: Player, now: number, dt: number)
 	local character = player.Character
 	local weapon = WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
@@ -441,6 +460,15 @@ local function animate(player: Player, now: number, dt: number)
 			waist.Transform *= CFrame.Angles(math.rad(-sampled.lean), math.rad(sampled.twist), 0)
 		end
 	end
+	local model = WeaponRules.framework(stats).model
+	local tool = character:FindFirstChild(WeaponModel.TOOL_NAME)
+	if model == "Crossbow" and tool and tool:IsA("Tool") then
+		local draw = drawOf(WeaponRules.link(stats, step), sinceAttack)
+		if draw < 1 or draws[player] ~= 1 then
+			WeaponModel.poseCrossbow(tool, draw)
+			draws[player] = draw
+		end
+	end
 	local right = motor(character, "RightUpperArm", "RightShoulder")
 	if motion == "Shoot" and right then
 		local current = pitches[player] or 0
@@ -467,6 +495,7 @@ function WeaponAnimator.start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		pitches[player] = nil
+		draws[player] = nil
 	end)
 end
 

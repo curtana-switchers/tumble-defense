@@ -7,6 +7,8 @@
 -- stream out of its face, spreading across the zone (Dragon Head, Rust Gargoyle, Frost Gargoyle). Arrow: arrows fly to
 -- its Target and the end of each Chain line (Arrow Tower's volley, Ballista). Swing: a ball hanging on a rope
 -- from its outer face, resting swung back against its arrow, swings through the zone and back (Swinging Log).
+-- Claw: the model's own Arm shoots out across the zone with its jaws open, they snap shut, and it yanks back and
+-- opens again (Iron Claw, DefenseModel.poseClaw).
 -- Each plays its sound and bursts in its element's color where the hit lands,
 -- timed to land with the windup. While Dazed (DazedUntil) it goes dim and stars circle over its outer face; the
 -- hit that Dazes it bursts and thunks. Static sparks crackle off it while a Jamming aura is over it (Jam). Local
@@ -20,6 +22,7 @@ local TweenService = game:GetService("TweenService")
 
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local Effects = require(script.Parent.Parent.Effects)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -52,6 +55,8 @@ local BALL_SHARE = 0.6 -- of the body's width
 local BALL_CLEARANCE = 0.3 -- studs between the ball's bottom and the floor
 local SWING_MAX_ANGLE = 1.1 -- radians from straight down
 local SWING_BACK_TIME = 0.9
+local CLAW_SHUT_TIME = 0.06
+local CLAW_OPEN_TIME = 0.25
 local BOLT_SEGMENTS = 6
 local BOLT_JITTER = 0.8 -- studs
 -- Matches the Jamming aura's color (Config.AURAS).
@@ -209,6 +214,14 @@ return function(instance: Instance): Types.Cleanup
 	end
 	aimSwing()
 
+	-- Claw: shot out until the shut jaws' tips reach the zone's end.
+	local clawModel: Model? = if stats.shot == "Claw" and instance:IsA("Model") then instance else nil
+	local clawReach = MIN_STRIKE
+	local function aimClaw()
+		clawReach = math.max(MIN_STRIKE, zone.size.Y - bodyPart.Size.Y - DefenseModel.CLAW_LENGTH)
+	end
+	aimClaw()
+
 	local flight = math.max(stats.windup, MIN_FLIGHT)
 
 	-- A blob from the body's outer face down across the zone to the floor.
@@ -328,6 +341,37 @@ return function(instance: Instance): Types.Cleanup
 		end)
 	end
 
+	-- Out open, speeding up, to land as the windup ends; snaps shut, yanks back fast and opens.
+	local clawing = false
+	local function claw()
+		local model = clawModel
+		if not model or clawing then
+			return
+		end
+		clawing = true
+		animate(flight, function(alpha)
+			DefenseModel.poseClaw(model, clawReach * alpha * alpha, 0)
+		end, function()
+			animate(CLAW_SHUT_TIME, function(alpha)
+				DefenseModel.poseClaw(model, clawReach, alpha)
+			end, function()
+				local head = model:FindFirstChild("Head")
+				if head and head:IsA("BasePart") then
+					Effects.burst(head.Position, element, 12, 20, 0.6)
+				end
+				animate(BACK_TIME, function(alpha)
+					DefenseModel.poseClaw(model, clawReach * (1 - alpha) * (1 - alpha), 1)
+				end, function()
+					animate(CLAW_OPEN_TIME, function(alpha)
+						DefenseModel.poseClaw(model, 0, 1 - alpha)
+					end, function()
+						clawing = false
+					end)
+				end)
+			end)
+		end)
+	end
+
 	-- An arrow from the body to each of `targets`, landing as the windup ends.
 	local function arrows(targets: { Vector3 })
 		local from = bodyPart.Position
@@ -370,6 +414,9 @@ return function(instance: Instance): Types.Cleanup
 			return
 		elseif stats.shot == "Swing" then
 			swing()
+			return
+		elseif stats.shot == "Claw" then
+			claw()
 			return
 		end
 		local plate = striker
@@ -508,6 +555,7 @@ return function(instance: Instance): Types.Cleanup
 		end
 		zone = DefenseRules.readZone(instance:GetAttributes()) or zone
 		aimStriker()
+		aimClaw()
 		if not swinging then
 			aimSwing()
 		end
