@@ -208,7 +208,7 @@ export type Box = { cframe: CFrame, size: Vector3 }
 export type DefenseId = string
 
 -- See DESIGN.md, Defenses. A trap fires on enemies in its trigger zone; a tower picks a target in range; a
--- block only stands in the way (Barricade).
+-- block only stands in the way (Barricade, Thorn Hedge).
 export type DefenseKind = "Trap" | "Tower" | "Block"
 
 -- Which enemy in range a tower attacks: the one furthest along the path, the one with the most HP, or the
@@ -303,8 +303,9 @@ export type DefenseStats = {
 	leaves: SurfaceKind?,
 	leavesRadius: number?,
 	-- Floor defenses only: enemies can't walk through it and route around it (FlowField); it may not seal
-	-- every route. One with `hp` can be broken: routes may go through it at Config.BARRICADE_ROUTE_COST per
-	-- cell, and enemies that walk into it stop and attack it until it falls (DefenseService).
+	-- every route. One with `hp` can be broken: routes may go through it at Config.HEDGE_ROUTE_COST per
+	-- cell (always when there is no way around, so it may seal), and enemies that walk into it stop and attack
+	-- it until it falls (DefenseService); each of their hits takes its `damage` and `status` back (thorns).
 	blocks: boolean?,
 	-- Max HP; nil = it can't be damaged (attacks Daze it instead).
 	hp: number?,

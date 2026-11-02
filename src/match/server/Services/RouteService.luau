@@ -1,8 +1,9 @@
 --!strict
 -- Enemy routes for the arena (FlowField): the walk grid from the map, the cells blocking defenses close, and
 -- the routes from every spawn to the Core, handed to EnemyService whenever a blocking defense comes or goes.
--- A breakable one (Barricade) only makes its cells cost more, so routes may go through it. DefenseService asks
--- `seals` before placing one, so some way to the Core always stays open without breaking anything. The walk grid
+-- A breakable one (Thorn Hedge) only makes its cells cost more, so routes may go through it. DefenseService asks
+-- `seals` before placing a closed one (Barricade), so some way to the Core always stays open, if only through
+-- breakable ones. The walk grid
 -- reaches clients as ReplicatedStorage[FlowField.FOLDER] attributes (FlowField.encode), for route previews.
 -- In Studio, ServerStorage.DebugBreakCost (BindableEvent: cost) sets every breakable blocker's cost, for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -77,12 +78,9 @@ function RouteService.cellsIn(box: Types.Box): { number }
 	return FlowField.cellsIn(grid, box)
 end
 
--- True when solid `cells` would leave some spawn without a way to the Core that breaks nothing.
+-- True when closed `cells` would leave some spawn without a way to the Core (breakable cells count as open).
 function RouteService.seals(cells: { number }): boolean
-	local closed, breakable = blocked()
-	for i in breakable do
-		closed[i] = true
-	end
+	local closed = blocked()
 	return FlowField.seals(grid, spawns, goals, closed, cells)
 end
 

@@ -698,6 +698,41 @@ Config.DEFENSES = {
 			{ cost = 260, damage = 75, reach = 6 },
 		},
 	},
+	-- A wall meant to be attacked: it may close a path, and enemies smash through it when every way around is
+	-- more than HEDGE_ROUTE_COST cells longer. Each hit on it pricks the attacker back (`damage`, Slowed).
+	ThornHedge = {
+		displayName = "Thorn Hedge",
+		order = 18,
+		starter = true,
+		price = 100,
+		family = "Barricade",
+		surfaces = { "Floor" },
+		kind = "Block",
+		element = "Physical",
+		cost = 40,
+		size = 1,
+		height = 4,
+		reach = 0,
+		color = Color3.fromRGB(60, 120, 50),
+		cooldown = 0,
+		windup = 0,
+		damage = 6,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		status = "Slowed",
+		sound = "PlaceDefense",
+		placeSound = "BarricadePlace",
+		shot = "Striker",
+		blocks = true,
+		hp = 250,
+		line = true,
+		upgrades = {
+			{ cost = 40, hp = 400 },
+			{ cost = 60, damage = 10 },
+			{ cost = 90, hp = 600, damage = 14 },
+		},
+	},
 } :: { [Types.DefenseId]: Types.DefenseStats }
 
 -- Trap zones (DefenseRules.zone): a floor trap's zone reaches this far up, so enemies flying over don't set it
@@ -707,12 +742,13 @@ Config.TOWER_ZONE_HEADROOM = 8
 -- Defenses without `hp` can't be damaged: an enemy that attacks defenses (Ogres, Jamming carriers) Dazes the one it
 -- hits, switching it off for this many seconds (a new hit restarts it).
 Config.DEFENSE_DAZE_TIME = 4
--- Ones with `hp` (none yet; the Thorn Hedge) take the attack's damage instead and fall over at 0. When a build phase starts, fallen
+-- Ones with `hp` (the Thorn Hedge) take the attack's damage instead and fall over at 0. When a build phase starts, fallen
 -- ones stand back up and every one below DEFENSE_RESTORE of its max HP is raised to it.
 Config.DEFENSE_RESTORE = 0.5
--- Route cost (FlowField, in plain cells walked) of going through one cell of a standing Barricade instead of
--- around it: a detour costing more than this goes through, and the enemies on it smash their way past.
-Config.BARRICADE_ROUTE_COST = 60
+-- Route cost (FlowField, in plain cells walked) of going through one cell of a standing breakable wall (Thorn
+-- Hedge) instead of around it: a detour costing more than this goes through, and the enemies on it smash their
+-- way past. With no way around, routes always go through.
+Config.HEDGE_ROUTE_COST = 30
 -- Most copies one drag places (RequestPlaceLine).
 Config.LINE_MAX = 12
 -- A walking enemy stops at a wall on its lane when one is this many studs past where it will be at its next check.
@@ -864,7 +900,7 @@ Config.DEFAULT_WEAPON = "FoamBlaster"
 Config.LOADOUT_SLOTS = 6
 Config.STARTER_TRAPS = 3
 Config.DEFAULT_TRAPS = table.freeze({ "SpringPad", "WallPuncher", "Bonker" })
-Config.TEST_TRAPS = table.freeze({ "DartPopper", "CorkBallista", "WreckingBall", "Bonker", "WallPuncher", "Sprinkler" })
+Config.TEST_TRAPS = table.freeze({ "ThornHedge", "DartPopper", "Bonker", "WallPuncher", "Sprinkler" })
 -- Coins for each weapon or starter trap swap in the loadout menu (B) once wave 1 has started.
 Config.LOADOUT_SWAP_COST = 75
 -- How far (studs) a lobby player may walk from a loadout stall before its menu closes.

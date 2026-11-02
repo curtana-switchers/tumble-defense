@@ -407,7 +407,7 @@ function BuildController.start()
 			end
 			for _, i in FlowField.decodeCells(defense:GetAttribute(ATTR.Cells)) do
 				if placed.hp then
-					breakable[i] = Config.BARRICADE_ROUTE_COST
+					breakable[i] = Config.HEDGE_ROUTE_COST
 				else
 					closed[i] = true
 				end
@@ -416,7 +416,8 @@ function BuildController.start()
 		return closed, breakable
 	end
 	-- Recomputes the preview routes for blocking `stats` covering `cells` (walk cells) if they changed. Returns
-	-- whether they would seal every route and whether some route would smash through a Barricade.
+	-- whether they would seal every route (only closed ones can) and whether some route would smash through a
+	-- breakable one (Thorn Hedge).
 	local function previewRoutes(stats: Types.DefenseStats, cells: { number }): (boolean, boolean)
 		if not walkGrid then
 			return false, false
@@ -429,18 +430,14 @@ function BuildController.start()
 		routeKey = key
 		routeLines:ClearAllChildren()
 		local closed, breakable = blockedCells()
-		local all = table.clone(closed)
-		for i in breakable do
-			all[i] = true
-		end
-		routeSeals = FlowField.seals(grid, walkSpawns, walkGoals, all, cells)
+		routeSeals = not stats.hp and FlowField.seals(grid, walkSpawns, walkGoals, closed, cells)
 		routeBreaks = false
 		if routeSeals then
 			return routeSeals, routeBreaks
 		end
 		for _, i in cells do
 			if stats.hp then
-				breakable[i] = Config.BARRICADE_ROUTE_COST
+				breakable[i] = Config.HEDGE_ROUTE_COST
 			else
 				closed[i] = true
 			end

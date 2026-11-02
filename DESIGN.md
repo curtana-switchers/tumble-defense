@@ -117,7 +117,7 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | Family | Form | Mount | Kind | Effect |
 |:-|:-|:-|:-|:-|
 | Barricade | Barricade ✓ | F | block | Blocks and reroutes enemies; never targeted: enemies always take an open way, however long, and a placement that would seal every path is refused; no upgrades; HP like every defense (Durability), broken at 0 |
-| | Thorn Hedge (working name) | F | block | Takes a slot; a wall meant to be attacked: enemies that reach it stop and hit it, and it hurts or slows them; design with the user |
+| | Thorn Hedge ✓ | F | block | Takes a slot, drags into lines; a wall meant to be attacked: unlike the Barricade it may close a path, and enemies smash through it when every way around is much longer; each hit on it pricks the attacker back (damage + Slowed); HP, upgrades raise HP and thorns |
 | Kinetic | Spring Pad ✓ | F | trap | Launches up and along its arrow; light enemies fly far, heavy ones only lifted |
 | | Wall Puncher ✓ | W | trap | Boxing glove pushes enemies sideways along its facing |
 | | Bonker ✓ | C | trap | Mallet slam: area damage + Staggered |

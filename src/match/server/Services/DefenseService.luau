@@ -4,7 +4,7 @@
 -- as a whole line (RequestPlaceLine, BuildRules.line). Placing
 -- and upgrading (UpgradeRules: Tier and Zone change) spend coins (EconomyService); selling refunds part
 -- of all that was spent. Upgrades and sales are for the owner or, once they left, anyone. Blocking defenses
--- (`blocks`) reroute enemies (RouteService) and are refused where they would seal every route.
+-- (`blocks`) reroute enemies (RouteService); closed ones (no `hp`) are refused where they would seal every route.
 -- Grids reach clients as ReplicatedStorage[BuildRules.FOLDER] attributes; placed defenses are Models in
 -- Workspace[BuildRules.DEFENSES_FOLDER] with BuildRules.ATTR, tagged DefenseRules.TAG and their kind, which
 -- binds their behavior (Components/Trap, Components/Tower; hits go through `strike`, surfaces left behind through
@@ -12,9 +12,10 @@
 -- the components (PerkRules.specialize). Every change to a defense's cooldown or power is a defense modifier by source (`modify`,
 -- ModifierRules), read through `cooldown`, `off` and `strike`. Enemies that attack defenses find them through `targets` (never blocking ones)
 -- (EnemyService.setDefenses) and `attacked` handles the hit: one without `hp` is Dazed (`daze`), a "Dazed" modifier
--- that switches it off for Config.DEFENSE_DAZE_TIME (DazedUntil for clients); one with `hp` (none yet) takes the
--- damage and at 0 falls over (Broken): no body, no route block, until `restore` stands it back up when a build phase
--- starts (Config.DEFENSE_RESTORE). Breakable blocking ones that stand are `walls`, which stop walking enemies. Every Config.AURA_TICK the Jamming auras
+-- that switches it off for Config.DEFENSE_DAZE_TIME (DazedUntil for clients); one with `hp` (Thorn Hedge) takes the
+-- damage, strikes the attacker back with its own `damage` and `status` (thorns), and at 0 falls over (Broken): no
+-- body, no route block, until `restore` stands it back up when a build phase starts (Config.DEFENSE_RESTORE).
+-- Breakable blocking ones that stand are `walls`, which stop walking enemies. Every Config.AURA_TICK the Jamming auras
 -- over each defense (EnemyService.cooldownAt) set its "Jamming" cooldown modifier (Jam for clients).
 -- In Studio, ServerStorage.DebugDazeDefense (BindableEvent: defense Model) Dazes one and
 -- ServerStorage.DebugModifyDefense (defense, source, cooldown, power, seconds) adds a modifier, for tests.
@@ -77,7 +78,7 @@ end
 -- Blocks enemy routes with a blocking defense's cells: closed, or breakable when it has HP.
 local function block(defense: Model, stats: Types.DefenseStats)
 	local cells = FlowField.decodeCells(defense:GetAttribute(ATTR.Cells))
-	RouteService.block(defense, cells, if stats.hp then Config.BARRICADE_ROUTE_COST else nil)
+	RouteService.block(defense, cells, if stats.hp then Config.HEDGE_ROUTE_COST else nil)
 	wallList = nil
 end
 
@@ -112,7 +113,7 @@ function DefenseService.place(
 	end
 	local cframe, size = BuildRules.bodyOf(grid, stats, x, z, rotation)
 	local cells = if stats.blocks then RouteService.cellsIn({ cframe = cframe, size = size }) else {}
-	if stats.blocks and RouteService.seals(cells) then
+	if stats.blocks and not stats.hp and RouteService.seals(cells) then
 		problem = "Seals"
 	end
 	local roots = {}
@@ -264,7 +265,7 @@ function DefenseService.targets(): { Types.DefenseBody }
 	return list
 end
 
--- Every standing breakable blocking defense's body (none now; HP blockers like the Thorn Hedge). Shared, read only.
+-- Every standing breakable blocking defense's body (HP blockers: the Thorn Hedge). Shared, read only.
 function DefenseService.walls(): { Types.DefenseBody }
 	if wallList then
 		return wallList
@@ -280,14 +281,20 @@ function DefenseService.walls(): { Types.DefenseBody }
 	return list
 end
 
--- An enemy's attack on a standing defense: `damage` off one with HP (falling over at 0), else a Daze.
-function DefenseService.attacked(defense: Model, damage: number)
+-- `attacker`'s attack on a standing defense: `damage` off one with HP (falling over at 0), which strikes the
+-- attacker back with its `damage` if any (thorns), else a Daze.
+function DefenseService.attacked(defense: Model, damage: number, attacker: EnemyService.EnemyBody)
 	local stats = statsOf(defense)
-	if not placed[defense] or broken[defense] or not stats then
+	local body = placed[defense]
+	if not body or broken[defense] or not stats then
 		return
 	elseif not stats.hp then
 		DefenseService.daze(defense)
 		return
+	end
+	if stats.damage > 0 then
+		local zone = { cframe = body.cframe, size = body.size, round = false }
+		DefenseService.strike(defense, stats, body.cframe, zone, attacker)
 	end
 	local hp = math.max(0, (defense:GetAttribute(ATTR.Hp) :: number? or stats.hp) - damage)
 	defense:SetAttribute(ATTR.Hp, hp)
@@ -299,7 +306,7 @@ function DefenseService.attacked(defense: Model, damage: number)
 	end
 end
 
--- A build phase starts: fallen defenses stand back up (unless that would now seal every route) and every one with
+-- A build phase starts: fallen defenses stand back up (breakable, so they never seal a route) and every one with
 -- HP below Config.DEFENSE_RESTORE of its max is raised to it.
 function DefenseService.restore()
 	for defense in placed do
@@ -308,9 +315,6 @@ function DefenseService.restore()
 			continue
 		end
 		if broken[defense] then
-			if stats.blocks and RouteService.seals(FlowField.decodeCells(defense:GetAttribute(ATTR.Cells))) then
-				continue
-			end
 			broken[defense] = nil
 			placedList, targetList, wallList = nil, nil, nil
 			defense:SetAttribute(ATTR.Broken, nil)
