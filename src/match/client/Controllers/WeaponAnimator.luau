@@ -13,7 +13,8 @@
 -- the short way round (so keep each step under 180 degrees), and a joint one pose leaves to Roblox fades in and
 -- out of the others. Each swing, punch and kick lands at the form's first strike, when the server applies the
 -- hit. A crossbow's own parts move too (WeaponModel.poseCrossbow): each shot snaps the string forward, and the
--- lever pumps it back to cocked before the next one.
+-- lever pumps it back to cocked before the next one. While the player moves, the legs and the root's hops,
+-- lunges and spins fade back to Roblox's walk; standing still keeps the full-body moves.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -69,6 +70,16 @@ local JOINTS: { [string]: { part: string, name: string } } = {
 	leftKnee = { part = "LeftLowerLeg", name = "LeftKnee" },
 	leftAnkle = { part = "LeftFoot", name = "LeftAnkle" },
 	root = { part = "LowerTorso", name = "Root" },
+}
+-- Joints a moving player leaves to Roblox's walk.
+local LEG_JOINTS: { [string]: true } = {
+	hip = true,
+	knee = true,
+	ankle = true,
+	leftHip = true,
+	leftKnee = true,
+	leftAnkle = true,
+	root = true,
 }
 
 -- Both legs bent `degrees` at the hip and ankle and twice that at the knee, the body lowered to keep the feet
@@ -269,6 +280,10 @@ local AIM_HOLD = 1.5
 local AIM_EASE = 15
 -- Share of the time until the next shot (or the next attack) a crossbow takes to cock again.
 local RECOCK_SHARE = 0.85
+-- Studs per second of ground speed above which a player counts as moving, and how fast the legs fade between
+-- the pose and the walk (higher is faster).
+local MOVING_SPEED = 2
+local LEGS_EASE = 12
 
 local WeaponAnimator = {}
 
@@ -278,6 +293,8 @@ local localStep: number? = nil
 local pitches: { [Player]: number } = {}
 -- Each player's crossbow draw last posed (1 = cocked), so a cocked one isn't posed every frame.
 local draws: { [Player]: number } = {}
+-- Each player's legs' share left to Roblox's walk (1 while moving), eased so they don't snap.
+local walking: { [Player]: number } = {}
 -- Each weapon's move keys by chain step, built on first use, and each motion's idle pose, so idle frames
 -- allocate nothing.
 local motionKeys: { [Types.WeaponId]: { [number]: { Key } } } = {}
@@ -445,12 +462,19 @@ local function animate(player: Player, now: number, dt: number)
 		end
 	end
 
+	local rootPart = character:FindFirstChild("HumanoidRootPart")
+	local velocity = if rootPart and rootPart:IsA("BasePart") then rootPart.AssemblyLinearVelocity else Vector3.zero
+	local moving = if Vector3.new(velocity.X, 0, velocity.Z).Magnitude > MOVING_SPEED then 1 else 0
+	local walk = walking[player] or moving
+	walk += (moving - walk) * (1 - math.exp(-LEGS_EASE * dt))
+	walking[player] = walk
+
 	if sampled then
-		-- Each joint `weight` of the way from Roblox's animation to the pose.
+		-- Each joint `weight` of the way from Roblox's animation to the pose; a moving player's legs less so.
 		for name, target in sampled.joints do
 			local where = JOINTS[name]
 			local joint = motor(character, where.part, where.name)
-			local weight = sampled.weight[name]
+			local weight = sampled.weight[name] * (if LEG_JOINTS[name] then 1 - walk else 1)
 			if joint and weight > 0 then
 				joint.Transform = if weight >= 1 then target else joint.Transform:Lerp(target, weight)
 			end
@@ -496,6 +520,7 @@ function WeaponAnimator.start()
 	Players.PlayerRemoving:Connect(function(player)
 		pitches[player] = nil
 		draws[player] = nil
+		walking[player] = nil
 	end)
 end
 
