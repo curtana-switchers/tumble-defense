@@ -142,8 +142,10 @@ end
 
 -- Aim assist: of `targets` (body centers and radii), the index of the one nearest the line from `origin` toward
 -- `wanted` (what the crosshair is on) by angle, if one lies inside its WeaponRules.assistAngle cone, within
--- `reach` studs (plus its radius) and at most Config.AIM_ASSIST_MAX_YAW from `facing`. A body the line already
--- touches counts as 0 degrees off. With `level` (melee) only the angle across the ground counts.
+-- `reach` studs (plus its radius) and with some of its body at most Config.AIM_ASSIST_MAX_YAW from `facing`.
+-- A body the line already touches, or touching the player's, counts as 0 degrees off. With `level` (melee), or
+-- for a body within Config.AIM_ASSIST_NEAR studs across the ground, only the angle across the ground counts: up
+-- close the drop from the shoulders to a short enemy is geometry, not aim.
 function WeaponRules.assist(
 	origin: Vector3,
 	facing: Vector3,
@@ -153,29 +155,40 @@ function WeaponRules.assist(
 	touch: boolean,
 	level: boolean
 ): number?
-	local function flatten(v: Vector3): Vector3
-		return if level then Vector3.new(v.X, 0, v.Z) else v
-	end
-	local line = flatten(wanted - origin)
+	local line = wanted - origin
 	local front = Vector3.new(facing.X, 0, facing.Z)
 	if line.Magnitude < 1e-3 or front.Magnitude < 1e-3 then
 		return nil
 	end
+	local flatLine = Vector3.new(line.X, 0, line.Z)
+	flatLine = if flatLine.Magnitude > 1e-3 then flatLine else front
 	local maxYaw = math.rad(Config.AIM_ASSIST_MAX_YAW)
+	local function angleBetween(a: Vector3, b: Vector3): number
+		return math.acos(math.clamp(a.Unit:Dot(b.Unit), -1, 1))
+	end
+	-- Half the angle a body of `radius` covers seen from `distance` away (all of it from inside).
+	local function slackOf(radius: number, distance: number): number
+		return if distance > radius then math.asin(radius / distance) else math.pi
+	end
 	local best: number?, bestScore, bestDistance = nil, math.huge, math.huge
 	for i, target in targets do
-		local offset = flatten(target.center - origin)
+		local full = target.center - origin
+		local across = Vector3.new(full.X, 0, full.Z)
+		local flat = level or across.Magnitude <= Config.AIM_ASSIST_NEAR
+		local offset = if flat then across else full
 		local distance = offset.Magnitude
-		local across = Vector3.new(offset.X, 0, offset.Z)
-		if distance > reach + target.radius or across.Magnitude < 1e-3 then
+		if distance > reach + target.radius then
 			continue
 		end
-		if math.acos(math.clamp(across.Unit:Dot(front.Unit), -1, 1)) > maxYaw then
+		-- The aim turns at most maxYaw, so some of the body must lie within it.
+		local bearing = if across.Magnitude > 1e-3 then angleBetween(across, front) else 0
+		if bearing - slackOf(target.radius, across.Magnitude) > maxYaw then
 			continue
 		end
-		local slack = if distance > target.radius then math.asin(target.radius / distance) else math.pi
-		local angle = math.acos(math.clamp(offset.Unit:Dot(line.Unit), -1, 1))
-		local off = math.max(0, angle - slack)
+		local angle = if distance > 1e-3 then angleBetween(offset, if flat then flatLine else line) else 0
+		-- A body touching the player's is always on target.
+		local touching = across.Magnitude <= target.radius + Config.PLAYER_BODY_RADIUS
+		local off = if touching then 0 else math.max(0, angle - slackOf(target.radius, distance))
 		local allowed = math.rad(WeaponRules.assistAngle(distance, touch))
 		-- How far off as a share of its own cone; ties (several on the line) go to the nearest.
 		local score = off / allowed
