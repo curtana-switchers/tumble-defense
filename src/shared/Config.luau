@@ -401,6 +401,14 @@ Config.ROUTE_WALL_COST = 2
 Config.ROUTE_ALT_COST = 1.5
 Config.ROUTES_PER_SPAWN = 2
 
+-- Route ghosts (client, build phase): see-through Goblins walking each route from its spawn to the Core, one
+-- every ROUTE_GHOST_SPACING studs, at ROUTE_GHOST_SPEED, fading in and out over ROUTE_GHOST_FADE studs at the ends.
+Config.ROUTE_GHOST_SPEED = 12
+Config.ROUTE_GHOST_SPACING = 40
+Config.ROUTE_GHOST_FADE = 4
+Config.ROUTE_GHOST_TRANSPARENCY = 0.65
+Config.ROUTE_GHOST_COLOR = Color3.fromRGB(190, 225, 255)
+
 -- Players.
 Config.PLAYER_MAX_HP = 100
 -- Above the fastest enemy's speed, so melee players can catch Goblins.
