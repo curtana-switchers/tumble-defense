@@ -199,6 +199,20 @@ function WeaponRules.assist(
 	return best
 end
 
+-- A later shot of a burst aimed `aim` from `origin`, following the enemy of `radius` at `center` it locked onto:
+-- the unit direction to it, or nil once it is more than Config.AIM_TRACK_MAX degrees off the burst's aim and
+-- not touching the player's body.
+function WeaponRules.track(origin: Vector3, aim: Vector3, center: Vector3, radius: number): Vector3?
+	local offset = center - origin
+	if offset.Magnitude < 1e-3 then
+		return nil
+	end
+	local across = Vector3.new(offset.X, 0, offset.Z).Magnitude
+	local touching = across <= radius + Config.PLAYER_BODY_RADIUS
+	local angle = math.acos(math.clamp(offset.Unit:Dot(aim), -1, 1))
+	return if touching or angle <= math.rad(Config.AIM_TRACK_MAX) then offset.Unit else nil
+end
+
 -- Degrees a unit aim points up (negative down).
 function WeaponRules.pitch(aim: Vector3): number
 	return math.deg(math.asin(math.clamp(aim.Y, -1, 1)))

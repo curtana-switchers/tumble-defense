@@ -3,12 +3,14 @@
 -- and attacks. An attack arrives as an aim direction only. The server checks the interval, then runs each of
 -- the form's strikes on time: from the character's shoulders where it is then, finding the hits itself (its
 -- framework's hit shape) against enemy positions rewound by half the player's ping so it matches what they
--- saw. Damage is raised by the player's Damage buff (BuffService); a strike's status goes on every enemy it hits.
+-- saw. A burst's later shots follow the enemy its first one hit (WeaponRules.track). Damage is raised by the player's Damage buff (BuffService); a strike's status goes on every enemy it hits.
 -- The player's weapon threads (PerkService, PerkRules) change the attack's numbers, add statuses to every
 -- strike, an Infusion's element hit to the last one, bonus damage per enemy, and Livewire's arc. A Thrown
 -- weapon's strike flies out and back (WeaponRules.flight), checked every frame, hitting each enemy it meets
 -- once per leg; the player's Aim attribute lets every client draw it. Weapons with `marks` Mark what they hit.
--- In Studio, ServerStorage.DebugEquipWeapon (BindableEvent: player, weapon id) equips any weapon, for tests.
+-- In Studio, ServerStorage.DebugEquipWeapon (BindableEvent: player, weapon id) equips any weapon, for tests, and a
+-- player with the DebugHits attribute (set on the server) gets every ray strike printed: origin, aim, wall and
+-- how far each enemy is from the shot.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -239,9 +241,23 @@ local function findHits(
 	local wall = workspace:Raycast(origin, aim * link.range, arenaParams(character))
 	local nearest: EnemyService.EnemyBody?, nearestDistance = nil, if wall then wall.Distance else link.range
 	local width = stats.width or 0
+	local player = Players:GetPlayerFromCharacter(character)
+	local debug = RunService:IsStudio() and player ~= nil and player:GetAttribute("DebugHits") == true
+	if debug then
+		print(
+			`[DebugHits] origin {origin} aim {aim} wall {if wall then wall.Instance:GetFullName() else "-"} at {nearestDistance}`
+		)
+	end
 	for _, body in bodies do
 		local center = body.position + Vector3.new(0, body.radius, 0)
 		local distance = WeaponRules.raySphere(origin, aim, center, body.radius + width)
+		if debug then
+			local along = (center - origin):Dot(aim)
+			local off = (center - origin - aim * along).Magnitude
+			print(
+				`[DebugHits]   {body.instance.Name} center {center} along {along} off {off} reach {body.radius + width}`
+			)
+		end
 		if distance and distance <= nearestDistance then
 			nearest, nearestDistance = body, distance
 		end
@@ -382,6 +398,9 @@ local function attack(player: Player, sentAim: Vector3)
 		end)
 	end
 
+	-- The enemy a burst's first hit landed on; later shots follow it (WeaponRules.track).
+	local tracked: Folder? = nil
+
 	-- From where the player is when it lands; a swap or going down since then cancels it.
 	local function strike(step: Types.WeaponStrike, last: boolean)
 		local position = PlayerService.position(player)
@@ -390,11 +409,23 @@ local function attack(player: Player, sentAim: Vector3)
 			return
 		end
 		local origin = WeaponRules.aimOrigin(position)
-		if WeaponRules.framework(stats).hit == "Thrown" then
+		local hit = WeaponRules.framework(stats).hit
+		if hit == "Thrown" then
 			throw(step, origin, character)
 			return
 		end
-		for _, body in findHits(stats, link, character, origin, aim, now() - lag()) do
+		local seen = now() - lag()
+		local strikeAim = aim
+		if hit == "Ray" and tracked then
+			for _, body in EnemyService.bodies(seen) do
+				if body.instance == tracked then
+					local center = body.position + Vector3.new(0, body.radius, 0)
+					strikeAim = WeaponRules.track(origin, aim, center, body.radius) or aim
+				end
+			end
+		end
+		for _, body in findHits(stats, link, character, origin, strikeAim, seen) do
+			tracked = tracked or body.instance
 			land(body, step, last, origin)
 		end
 	end

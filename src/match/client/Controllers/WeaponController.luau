@@ -312,27 +312,28 @@ function WeaponController.start()
 
 	-- The unit aim from the shoulders, forward and pitched toward what is under the crosshair
 	-- (WeaponRules.forwardAim), level when `level`, and the first thing that aim meets within `range`. Aim assist
-	-- turns it toward the enemy in sight nearest the crosshair line within `reach` (WeaponRules.assist).
-	-- CameraController keeps the character facing the camera.
+	-- turns it toward the enemy in sight nearest the crosshair line within `reach` (WeaponRules.assist), returned
+	-- third. CameraController keeps the character facing the camera.
 	local function takeAim(
 		character: Model,
 		root: BasePart,
 		range: number,
 		reach: number,
 		level: boolean
-	): (Vector3, Vector3)
+	): (Vector3, Vector3, { part: BasePart, radius: number }?)
 		local camera = workspace.CurrentCamera
 		local center = camera.ViewportSize / 2
 		local ray = camera:ViewportPointToRay(center.X, center.Y)
 		local origin = WeaponRules.aimOrigin(root.Position)
 		local target = aimPoint(ray, character, range + (camera.CFrame.Position - origin).Magnitude)
 		local params = arenaParams(character)
-		local targets = {}
+		local targets, parts = {}, {}
 		for _, body in enemyBodies() do
 			local offset = body.part.Position - origin
 			local wall = workspace:Raycast(origin, offset, params)
 			if not wall or wall.Distance >= offset.Magnitude - body.radius then
 				table.insert(targets, { center = body.part.Position, radius = body.radius })
+				table.insert(parts, body.part)
 			end
 		end
 		local facing = root.CFrame.LookVector
@@ -344,7 +345,8 @@ function WeaponController.start()
 			local flat = Vector3.new(aim.X, 0, aim.Z)
 			aim = if flat.Magnitude > 1e-3 then flat.Unit else facing
 		end
-		return aim, aimPoint(Ray.new(origin, aim), character, range)
+		local picked = if pick then { part = parts[pick], radius = targets[pick].radius } else nil
+		return aim, aimPoint(Ray.new(origin, aim), character, range), picked
 	end
 
 	-- Returns seconds until the next attack may start.
@@ -353,7 +355,7 @@ function WeaponController.start()
 		local threads = PerkRules.activeThreads(PerkRules.decodeSet(player:GetAttribute(PerkRules.ATTR.Perks)), weapon)
 		local link = PerkRules.weaponLink(WeaponRules.link(stats, WeaponAnimator.attacked(stats.interval)), threads)
 		local reach = if ray then link.range else link.range + Config.MELEE_REACH_FORGIVE
-		local aim, target = takeAim(character, root, stats.range, reach, not ray)
+		local aim, target, picked = takeAim(character, root, stats.range, reach, not ray)
 		requestAttack:FireServer(aim)
 		local origin = WeaponRules.aimOrigin(root.Position)
 		local flat = Vector3.new(aim.X, 0, aim.Z)
@@ -367,9 +369,14 @@ function WeaponController.start()
 				Sounds.play(stats.strikeSound, origin)
 				flyThrown(character, stats, aim)
 			elseif ray then
+				-- A burst follows the enemy aim assist picked, as the server does (WeaponRules.track).
+				local follow = if picked and picked.part.Parent
+					then WeaponRules.track(origin, aim, picked.part.Position, picked.radius)
+					else nil
+				local shotTarget = if follow then aimPoint(Ray.new(origin, follow), character, stats.range) else target
 				local start = muzzle(character, aim) or origin + aim * 1.5
-				local length = math.min((target - start).Magnitude, stats.range)
-				local direction = (target - start).Unit
+				local length = math.min((shotTarget - start).Magnitude, stats.range)
+				local direction = (shotTarget - start).Unit
 				Effects.burst(start, stats.color, 3, 10, 0.4)
 				Sounds.play(stats.strikeSound, start)
 				flash(

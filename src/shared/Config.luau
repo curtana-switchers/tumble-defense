@@ -1461,8 +1461,12 @@ Config.CAMERA_MAX_ZOOM = 24
 -- shots still land on it (the camera sits beside the character), and pitching at most AIM_MAX_PITCH.
 Config.AIM_MAX_YAW = 10
 Config.AIM_MAX_PITCH = 80
--- The server allows this many degrees more yaw, since the facing it sees lags the client's by its ping.
-Config.AIM_SERVER_YAW_SLACK = 45
+-- The server allows this many degrees more yaw, since the facing it sees lags the client's (ping plus
+-- replication, so a quick camera flick can be far ahead of it).
+Config.AIM_SERVER_YAW_SLACK = 90
+-- A burst's later shots follow the enemy its first shot hit while it stays within this many degrees of the
+-- burst's aim (WeaponRules.track), so a fast enemy up close can't slip out of the line between shots.
+Config.AIM_TRACK_MAX = 30
 -- Aim assist (WeaponRules.assist, client-side; the server still checks every hit): an attack turns toward the
 -- enemy nearest the crosshair line within a cone of `near` degrees each side at AIM_ASSIST_NEAR studs or
 -- closer, narrowing to `far` at AIM_ASSIST_FAR, wider on touch screens. At most AIM_ASSIST_MAX_YAW from facing.
