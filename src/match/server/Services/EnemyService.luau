@@ -101,6 +101,8 @@ type Enemy = {
 	boost: Types.DareBoost?,
 	-- Elite: its trait.
 	trait: Types.EliteTrait?,
+	-- Its hunter tags (EnemyRules.tags), shared read-only with its bodies.
+	tags: { [Types.EnemyTag]: true },
 	-- Enrage: set in.
 	enraged: boolean,
 	-- Rebound: a knock is under way (it charges when it ends), and when the charge ends (0 = none).
@@ -128,7 +130,8 @@ type Arrow = {
 }
 
 -- An enemy's body at some moment: `position` is its ground point, `radius` its body radius, `left` its route
--- distance to the Core (from where it rejoins, while knocked; EnemyRules.leftToEnd) and `hp` its HP.
+-- distance to the Core (from where it rejoins, while knocked; EnemyRules.leftToEnd) and `hp` its HP; `tags` are
+-- its hunter tags (read only).
 export type EnemyBody = {
 	instance: Folder,
 	position: Vector3,
@@ -137,6 +140,7 @@ export type EnemyBody = {
 	hp: number,
 	maxHp: number,
 	marked: boolean,
+	tags: { [Types.EnemyTag]: true },
 }
 
 -- A player's root counts as in reach up to this far above the top of an enemy's body.
@@ -209,7 +213,7 @@ local function defeated(instance: Folder, enemy: Enemy)
 		instance:SetAttribute(ATTR.Multiplier, multiplier)
 	end
 	if defeatListener then
-		defeatListener(enemy.stats.reward, enemy.armored, multiplier, enemy.aura ~= nil)
+		defeatListener(enemy.stats.reward, enemy.armored, multiplier, enemy.aura ~= nil, enemy.trait ~= nil)
 	end
 end
 
@@ -325,6 +329,7 @@ local function create(
 		hurtAt = -math.huge,
 		regenCap = 1,
 		regen = false,
+		tags = EnemyRules.tags(stats),
 	}
 	local instance = Instance.new("Folder")
 	instance.Name = `{kind}{nextId}`
@@ -389,6 +394,7 @@ function EnemyService.spawn(
 			trait = EnemyRules.TRAITS[math.random(#EnemyRules.TRAITS)]
 		end
 		enemy.trait = trait
+		enemy.tags["Elite" :: Types.EnemyTag] = true
 		instance:SetAttribute(ATTR.Elite, true)
 		instance:SetAttribute(ATTR.Trait, trait)
 	end
@@ -612,7 +618,13 @@ end
 -- Sets the one listener told the kind of each enemy defeated (by damage or a Tumble Pit, not the Core) and how
 -- many armor pieces it spawned with, and its Combo Multiplier.
 -- Whether it carried an aura (`enchanted`) goes along too.
-export type DefeatListener = (reward: number, armored: number, multiplier: number, enchanted: boolean) -> ()
+export type DefeatListener = (
+	reward: number,
+	armored: number,
+	multiplier: number,
+	enchanted: boolean,
+	elite: boolean
+) -> ()
 
 function EnemyService.onDefeated(listener: DefeatListener)
 	defeatListener = listener
@@ -841,6 +853,7 @@ function EnemyService.bodies(time: number): { EnemyBody }
 			hp = enemy.hp,
 			maxHp = enemy.stats.maxHp,
 			marked = time < enemy.markedUntil,
+			tags = enemy.tags,
 		})
 	end
 	return result
@@ -916,6 +929,19 @@ local function cancelDraw(instance: Folder, enemy: Enemy, time: number)
 		instance:SetAttribute(ATTR.DrawAt, nil)
 		refresh(instance, enemy, time)
 	end
+end
+
+-- Spellbreaker: cuts short the bow draw or cast `instance` is in (as a knock would), with a pop for clients.
+-- True when there was one to cut.
+function EnemyService.interrupt(instance: Folder): boolean
+	local enemy = enemies[instance]
+	local drawing = enemy and enemy.drawing
+	if not drawing or drawing.cut then
+		return false
+	end
+	drawing.cut = true
+	instance:SetAttribute(ATTR.InterruptAt, now())
+	return true
 end
 
 -- True when nothing solid stands between `from` and `to`.

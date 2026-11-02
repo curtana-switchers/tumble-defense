@@ -384,6 +384,8 @@ export type DefenseStats = {
 	extraStatus: StatusId?,
 	-- More stacks of each status a hit gives, element ones too (Potent).
 	stacks: number?,
+	-- Towers only: the enemies it shoots first, and its damage to them and others (Mage Hunter, Boss Hunter).
+	prey: { PerkPrey }?,
 	sound: string,
 	-- Played when it is placed; Config.SOUNDS.PlaceDefense when nil.
 	placeSound: string?,
@@ -643,6 +645,17 @@ export type PerkId = string
 
 -- Which slot a perk takes (DESIGN: Threads and perk cards). A weapon holds 1 Technique and 1 Infusion or
 -- Synergy; a trap form holds 2 Specializations; Boons belong to the player and Dares to the team.
+-- What a hunter Specialization looks for (Types.EnemyTag; EnemyRules.tags).
+export type EnemyTag = "Caster" | "Ranged" | "Elite" | "Boss"
+
+-- Mage Hunter and Boss Hunter: the tower shoots enemies with any of `tags` first (before Marked ones), dealing
+-- them `damage` times its damage and others `otherwise` times.
+export type PerkPrey = { tags: { EnemyTag }, damage: number, otherwise: number }
+
+-- Spellbreaker: a weapon hit on an enemy drawing a bow or casting cuts it short, at most once every `cooldown`
+-- seconds per player.
+export type PerkSpellbreak = { cooldown: number }
+
 export type PerkKind = "Technique" | "Infusion" | "Synergy" | "Specialization" | "Boon" | "Dare"
 
 -- What a weapon thread's bonus damage needs from the enemy it hits (PerkRules.hitBonus): HP at most
@@ -681,18 +694,20 @@ export type DareBoost = { speed: number, hp: number }
 -- optionally narrow them to `forms`. Effects (nil = none):
 -- Weapon threads: `damage` and `interval` multiply, `arc` adds degrees to Arc weapons, `knockback` multiplies then
 -- `knockbackAdd` and `lift` add, `status` adds a stack with every strike, `element` makes the attack's last strike
--- also hit with that element (one stack of its status, can set off reactions), `bonus`, `arcs`, `killbox` and
--- `momentum` as above; `pierce` (Ray weapons) lets a shot go on through that many more enemies, each taking
+-- also hit with that element (one stack of its status, can set off reactions), `bonus`, `arcs`, `killbox`,
+-- `momentum` and `spellbreak` as above; `pierce` (Ray weapons) lets a shot go on through that many more enemies, each taking
 -- `pierceFalloff` times the one before; `bounces` (Thrown weapons) adds that many bounces.
 -- Specializations: `damage`, `cooldown`, `reach` and `hp` multiply, `knockback` multiplies knockback and lift,
 -- `status` replaces the hit's status, `extraStatus` adds one more on every hit, `stacks` adds that many more
--- stacks of each status the hit gives, `leavesRadius`, `chain` and `pierce` add.
+-- stacks of each status the hit gives, `leavesRadius`, `chain` and `pierce` add, `prey` (towers) is added to
+-- the tower's list.
 -- Boons: `buff` (permanent, BuffService) or `coins` once.
 -- Dares (whole team): enemies without armor get `armor` with chance `armorChance`, ones without an aura one of
--- `auras` with chance `auraChance`; every enemy moves `speed` times as fast and has `hp` times its HP, and each
--- spawn brings another copy with chance `extraChance`. Killing an armored (Ironclad) or enchanted (Glowing)
--- enemy, or any enemy for a Dare without `armor` or `auras`, pays `coins` (shared like kill coins) and adds
--- `score`; `waveCoins` are paid to everyone for each wave cleared.
+-- `auras` with chance `auraChance`, ones that aren't Elites become Elites with chance `eliteChance`; every
+-- enemy moves `speed` times as fast and has `hp` times its HP, and each spawn brings another copy with chance
+-- `extraChance`. Killing an armored (Ironclad), enchanted (Glowing) or Elite (Crowned) enemy, or any enemy for
+-- a Dare without `armor`, `auras` or `eliteChance`, pays `coins` (shared like kill coins) and adds `score`;
+-- `waveCoins` are paid to everyone for each wave cleared.
 export type PerkStats = {
 	displayName: string,
 	order: number,
@@ -725,12 +740,15 @@ export type PerkStats = {
 	bounces: number?,
 	killbox: PerkKillbox?,
 	momentum: PerkMomentum?,
+	spellbreak: PerkSpellbreak?,
+	prey: PerkPrey?,
 	buff: { kind: BuffKind, value: number }?,
 	coins: number?,
 	armor: { ArmorId }?,
 	armorChance: number?,
 	auras: { AuraId }?,
 	auraChance: number?,
+	eliteChance: number?,
 	speed: number?,
 	extraChance: number?,
 	waveCoins: number?,

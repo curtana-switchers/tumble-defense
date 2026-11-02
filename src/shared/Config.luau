@@ -1797,6 +1797,14 @@ Config.PERKS = {
 		bounces = 2,
 		damage = 0.85,
 	},
+	Spellbreaker = {
+		displayName = "Spellbreaker",
+		order = 8.7,
+		kind = "Technique",
+		text = "Hits cut casts and bow draws short",
+		tradeoff = "Once every 3 s",
+		spellbreak = { cooldown = 3 },
+	},
 	-- Weapon Infusions.
 	Cinder = {
 		displayName = "Cinder",
@@ -2005,6 +2013,24 @@ Config.PERKS = {
 		reach = 1.25,
 		cooldown = 1.15,
 	},
+	MageHunter = {
+		displayName = "Mage Hunter",
+		order = 30.1,
+		kind = "Specialization",
+		text = "Shoots Casters and Ranged enemies first, +30% damage to them",
+		tradeoff = "-10% damage to others",
+		families = { "Sentry" } :: { Types.DefenseFamily },
+		prey = { tags = { "Caster", "Ranged" } :: { Types.EnemyTag }, damage = 1.3, otherwise = 0.9 },
+	},
+	BossHunter = {
+		displayName = "Boss Hunter",
+		order = 30.2,
+		kind = "Specialization",
+		text = "Shoots Elites and bosses first, +30% damage to them",
+		tradeoff = "-10% damage to others",
+		families = { "Sentry" } :: { Types.DefenseFamily },
+		prey = { tags = { "Elite", "Boss" } :: { Types.EnemyTag }, damage = 1.3, otherwise = 0.9 },
+	},
 	Ironbark = {
 		displayName = "Ironbark",
 		order = 31,
@@ -2100,6 +2126,16 @@ Config.PERKS = {
 		hp = 1.25,
 		coins = 6,
 		score = 10,
+	},
+	Crowned = {
+		displayName = "Crowned",
+		order = 41,
+		kind = "Dare",
+		text = "More enemies are Elites",
+		tradeoff = "+15 coins and +20 score per Elite kill",
+		eliteChance = 0.06,
+		coins = 15,
+		score = 20,
 	},
 } :: { [Types.PerkId]: Types.PerkStats }
 

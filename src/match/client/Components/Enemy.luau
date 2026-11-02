@@ -55,6 +55,8 @@ local STATUS_PARTICLES = 8 -- per second
 -- How faded a Hushed enemy's aura name is.
 local HUSHED_FADE = 0.6
 local JUGGLE_COLOR = Color3.fromRGB(255, 120, 220)
+-- Spellbreaker's "Interrupted!" pop.
+local INTERRUPT_COLOR = Color3.fromRGB(150, 210, 255)
 local CRIT_COLOR = Color3.fromRGB(255, 214, 60)
 -- The Marked tag (towers shoot it first), shown before the statuses.
 local MARKED_COLOR = Color3.fromRGB(255, 80, 70)
@@ -394,6 +396,9 @@ return function(instance: Instance): Types.Cleanup
 		elseif name == ATTR.Enraged and attributes[name] and lastCenter and trait then
 			Effects.popText(lastCenter + Vector3.new(0, radius * 2, 0), "Enraged!", trait.color, true)
 			Effects.burst(lastCenter, trait.color, 30, 30, radius * 0.5)
+		elseif name == ATTR.InterruptAt and lastCenter then
+			Effects.popText(lastCenter + Vector3.new(0, radius * 2, 0), "Interrupted!", INTERRUPT_COLOR, true)
+			Effects.burst(lastCenter, INTERRUPT_COLOR, 24, 30, radius * 0.5)
 		elseif name == ATTR.DrainAt and lastCenter and trait then
 			Effects.burst(lastCenter, trait.color, 14, 15, radius * 0.4)
 		elseif name == ATTR.Multiplier and lastCenter then

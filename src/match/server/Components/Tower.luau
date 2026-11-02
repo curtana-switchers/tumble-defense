@@ -1,6 +1,6 @@
 --!strict
 -- A tower picks a target among the enemies in range (its zone, DefenseRules.pickTarget with its `target`
--- mode, Marked enemies first), fires, then waits out its cooldown. With `chain`, the shot jumps on from the target to nearby enemies
+-- mode, its prey (Mage Hunter, Boss Hunter) then Marked enemies first), fires, then waits out its cooldown. With `chain`, the shot jumps on from the target to nearby enemies
 -- that have `chainNeeds` (DefenseRules.chain), worked out as it fires. With `volley` it also shoots the next
 -- enemies in range by its mode, up to `volley` in all (Chain carries a line from the tower to each). With
 -- `pierce`, each shot goes on through that many enemies behind the one it hits (DefenseRules.pierce; Chain
@@ -23,8 +23,15 @@ local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 
 local ATTR = BuildRules.ATTR
 
-local function candidate(enemy: EnemyService.EnemyBody): DefenseRules.Candidate
-	return { position = enemy.position, radius = enemy.radius, left = enemy.left, hp = enemy.hp, marked = enemy.marked }
+local function candidate(enemy: EnemyService.EnemyBody, prey: { Types.PerkPrey }?): DefenseRules.Candidate
+	return {
+		position = enemy.position,
+		radius = enemy.radius,
+		left = enemy.left,
+		hp = enemy.hp,
+		marked = enemy.marked,
+		prey = PerkRules.isPrey(prey, enemy.tags),
+	}
 end
 
 local function center(enemy: EnemyService.EnemyBody): Vector3
@@ -127,7 +134,7 @@ return function(instance: Instance): Types.Cleanup
 		for _, enemy in bodies do
 			if DefenseRules.contains(zone, enemy.position, enemy.radius) then
 				table.insert(inRange, enemy)
-				table.insert(candidates, candidate(enemy))
+				table.insert(candidates, candidate(enemy, stats.prey))
 			end
 		end
 		local picks = DefenseRules.pickTargets(candidates, mode, body.Position, stats.volley or 1)

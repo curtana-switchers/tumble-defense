@@ -252,7 +252,7 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (their elements come from Infusion threads).
 
 ## Threads and perk cards
-- **Perk cards:** after each won round, each player picks 1 of 3 from a pool of trap threads, weapon threads, run boons and **Dares**. A Dare makes the run harder for a reward (bonus coins or score): **Ironclad** ✓ (more Armored enemies), **Glowing** ✓ (more Enchanted enemies), **Horde** ✓ (more enemies, coins per wave cleared), **Hasty** ✓ (faster enemies), **Thick Hide** ✓ (tougher enemies). Everything lasts until the run ends.
+- **Perk cards:** after each won round, each player picks 1 of 3 from a pool of trap threads, weapon threads, run boons and **Dares**. A Dare makes the run harder for a reward (bonus coins or score): **Ironclad** ✓ (more Armored enemies), **Glowing** ✓ (more Enchanted enemies), **Horde** ✓ (more enemies, coins per wave cleared), **Hasty** ✓ (faster enemies), **Thick Hide** ✓ (tougher enemies), **Crowned** ✓ (more Elites). Everything lasts until the run ends.
 - Data-driven: a new thread is a Config entry, not a new system. Each thread lists compatible families or forms; incompatible ones never appear for that player's loadout. No duplicate thread on one item.
 - Slots ✓: a trap form takes up to 2 **Specializations**; a weapon takes 1 **Technique** + 1 **Infusion or Synergy**. Weapon threads belong to the player: after a weapon swap, ones the new weapon can't use go dormant (still holding their slot).
 - Dares ✓ are team-wide: one player's pick changes everyone's waves and pays the team; once taken it leaves every pool.
@@ -264,7 +264,7 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 - Rune ✓: **Barbed** (Spike Tiles, Snare: hits also Bruise, less damage).
 - Thorn Hedge ✓: **Ironbark** (more HP, weaker thorns), **Briar** (stronger thorns, less HP).
 - Lightning Spire ✓: **Long Arc** (chains further, less damage), **Overcharge** (more damage, longer cooldown; any Sentry).
-- Sentry: **Piercing** ✓ (Arrow Tower, Ballista: shots go through 1 more enemy, less damage), **Eagle Eye** ✓ (longer range, longer cooldown), **Skyhunter** (prefers flying, better vertical aim, weaker vs ground), **Boss Hunter** (prefers elites), **Mage Hunter** (prefers casters and ranged).
+- Sentry: **Piercing** ✓ (Arrow Tower, Ballista: shots go through 1 more enemy, less damage), **Eagle Eye** ✓ (longer range, longer cooldown), **Skyhunter** (prefers flying, better vertical aim, weaker vs ground), **Boss Hunter** ✓ (shoots Elites and bosses first, +30% damage to them, -10% to others), **Mage Hunter** ✓ (the same for Casters and Ranged).
 - Ricochet: **Magnet Core** (impacts pull enemies together; less damage, fewer bounces), **Split Shot** (splits into fragments after its last bounce; less main damage).
 - Jinx Sigil Inscriptions (Jinx Sigil only): **Wobble** (Weakened), **Expose** (Exposed), **Hush** (Hushed).
 
@@ -276,7 +276,7 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 | Penetration ✓ | Hits pass through more enemies | Falloff per hit |
 | Concussive ✓ | More knockback and Staggered | Less damage |
 | Finisher ✓ | Bonus damage below an HP threshold | None vs healthy enemies |
-| Spellbreaker | Hits interrupt casts | Shared internal cooldown |
+| Spellbreaker ✓ | Hits cut casts and bow draws short | Once every 3 s per player |
 | Rapid Tempo ✓ | Faster attacks | Less damage per attack |
 | Precision ✓ | +20% crit chance, crits deal 2x | Less damage on other hits |
 | Heavy Impact ✓ | Bonus vs large enemies | Less vs small |

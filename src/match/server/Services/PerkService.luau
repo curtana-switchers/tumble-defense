@@ -234,12 +234,13 @@ function PerkService.onSpecs(listener: (player: Player, form: Types.DefenseId) -
 	specsListener = listener
 end
 
--- The armor, aura and boost a spawn gets under the team's Dares (PerkRules.dareSpawn).
+-- The armor, aura, Elite flag and boost a spawn gets under the team's Dares (PerkRules.dareSpawn).
 function PerkService.dareSpawn(
 	armor: { Types.ArmorId }?,
-	aura: Types.AuraId?
-): ({ Types.ArmorId }?, Types.AuraId?, Types.DareBoost)
-	return PerkRules.dareSpawn(dares, armor, aura, random)
+	aura: Types.AuraId?,
+	elite: boolean?
+): ({ Types.ArmorId }?, Types.AuraId?, boolean?, Types.DareBoost)
+	return PerkRules.dareSpawn(dares, armor, aura, elite, random)
 end
 
 -- How many more copies of a spawn the team's Dares bring (PerkRules.dareExtra).
@@ -253,8 +254,8 @@ function PerkService.dareWaveCoins(): number
 end
 
 -- The coins and score the team's Dares pay for a kill (PerkRules.dareReward).
-function PerkService.dareReward(armored: boolean, enchanted: boolean): (number, number)
-	return PerkRules.dareReward(dares, armored, enchanted)
+function PerkService.dareReward(armored: boolean, enchanted: boolean, elite: boolean): (number, number)
+	return PerkRules.dareReward(dares, armored, enchanted, elite)
 end
 
 -- Call once. `matchState` = MatchState (for Dares); `canPick` = the Perk phase is on and the player is in it;

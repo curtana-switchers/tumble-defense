@@ -2,8 +2,8 @@
 -- Pure perk card rules plus the attribute names PerkService sets for clients. Testable through MCP.
 -- A player's perks are a Types.PerkSet; cards are dealt from the perks that fit their loadout and still have a
 -- free slot (`fits`, `roll`), and taken with `take`. Weapon threads change an attack through `weaponLink`,
--- `strikeStatuses`, `infusion`, `hitBonus`, `arcs`, `pierce`, `killbox` and `momentum`; Specializations change a
--- trap's stats through `specialize`; Dares change spawns through `dareSpawn` and `dareExtra` and pay through
+-- `strikeStatuses`, `infusion`, `hitBonus`, `arcs`, `pierce`, `killbox`, `momentum` and `spellbreak`;
+-- Specializations change a trap's stats through `specialize` (a hunter's `prey`: `isPrey`, `preyDamage`); Dares change spawns through `dareSpawn` and `dareExtra` and pay through
 -- `dareReward` and `dareWaveCoins`.
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
@@ -412,6 +412,16 @@ function PerkRules.bounces(threads: { PerkStats }): number
 	return count
 end
 
+-- The first Spellbreaker in `threads`, if any.
+function PerkRules.spellbreak(threads: { PerkStats }): Types.PerkSpellbreak?
+	for _, thread in threads do
+		if thread.spellbreak then
+			return thread.spellbreak
+		end
+	end
+	return nil
+end
+
 -- The first Killbox Mark in `threads`, if any.
 function PerkRules.killbox(threads: { PerkStats }): Types.PerkKillbox?
 	for _, thread in threads do
@@ -467,18 +477,51 @@ function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }
 		if result.chain and spec.chain then
 			result.chain = math.max(0, result.chain + spec.chain)
 		end
+		if spec.prey then
+			local prey = table.clone(result.prey or {})
+			table.insert(prey, spec.prey)
+			result.prey = prey
+		end
 	end
 	return result
 end
 
--- The armor, aura and boost a spawn gets under the team's `dares`: each Dare may add its armor to an unarmored
--- enemy or one of its auras to an enemy without one, and multiplies its speed and HP.
+-- True when an enemy with `tags` (EnemyRules.tags) is prey for any of a tower's `prey` (Mage Hunter, Boss Hunter).
+function PerkRules.isPrey(prey: { Types.PerkPrey }?, tags: { [Types.EnemyTag]: true }): boolean
+	for _, entry in prey or {} :: { Types.PerkPrey } do
+		for _, tag: Types.EnemyTag in entry.tags do
+			if tags[tag] then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- The damage multiplier a tower's `prey` gives a hit on an enemy with `tags`: each entry's `damage` if the
+-- enemy has one of its tags, else its `otherwise`.
+function PerkRules.preyDamage(prey: { Types.PerkPrey }?, tags: { [Types.EnemyTag]: true }): number
+	local multiplier = 1
+	for _, entry in prey or {} :: { Types.PerkPrey } do
+		local found = false
+		for _, tag: Types.EnemyTag in entry.tags do
+			found = found or tags[tag] == true
+		end
+		multiplier *= if found then entry.damage else entry.otherwise
+	end
+	return multiplier
+end
+
+-- The armor, aura, Elite flag and boost a spawn gets under the team's `dares`: each Dare may add its armor to an
+-- unarmored enemy, one of its auras to an enemy without one or make an Elite of one that isn't, and multiplies
+-- its speed and HP.
 function PerkRules.dareSpawn(
 	dares: { Types.PerkId },
 	armor: { Types.ArmorId }?,
 	aura: Types.AuraId?,
+	elite: boolean?,
 	random: Random
-): ({ Types.ArmorId }?, Types.AuraId?, Types.DareBoost)
+): ({ Types.ArmorId }?, Types.AuraId?, boolean?, Types.DareBoost)
 	local boost = { speed = 1, hp = 1 }
 	for _, perk in dares do
 		local dare = Config.PERKS[perk]
@@ -491,8 +534,11 @@ function PerkRules.dareSpawn(
 		if auras and #auras > 0 and aura == nil and random:NextNumber() < (dare.auraChance or 0) then
 			aura = auras[random:NextInteger(1, #auras)]
 		end
+		if dare.eliteChance and not elite and random:NextNumber() < dare.eliteChance then
+			elite = true
+		end
 	end
-	return armor, aura, boost
+	return armor, aura, elite, boost
 end
 
 -- How many more copies of a spawn the team's `dares` bring (Horde): one per Dare that rolls its `extraChance`.
@@ -515,14 +561,19 @@ function PerkRules.dareWaveCoins(dares: { Types.PerkId }): number
 	return coins
 end
 
--- The coins and score the team's `dares` pay for a kill of an enemy that spawned `armored` and/or `enchanted`.
--- A Dare without `armor` or `auras` pays for every kill.
-function PerkRules.dareReward(dares: { Types.PerkId }, armored: boolean, enchanted: boolean): (number, number)
+-- The coins and score the team's `dares` pay for a kill of an enemy that spawned `armored`, `enchanted` and/or
+-- `elite`. A Dare without `armor`, `auras` or `eliteChance` pays for every kill.
+function PerkRules.dareReward(
+	dares: { Types.PerkId },
+	armored: boolean,
+	enchanted: boolean,
+	elite: boolean
+): (number, number)
 	local coins, score = 0, 0
 	for _, perk in dares do
 		local dare = Config.PERKS[perk]
-		local every = dare.armor == nil and dare.auras == nil
-		if every or (dare.armor and armored) or (dare.auras and enchanted) then
+		local every = dare.armor == nil and dare.auras == nil and dare.eliteChance == nil
+		if every or (dare.armor and armored) or (dare.auras and enchanted) or (dare.eliteChance and elite) then
 			coins += dare.coins or 0
 			score += dare.score or 0
 		end

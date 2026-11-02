@@ -9,11 +9,11 @@
 -- strike's status goes on every enemy it hits.
 -- The player's weapon threads (PerkService, PerkRules) change the attack's numbers, add statuses to every
 -- strike, an Infusion's element hit to the last one, bonus damage per enemy, Livewire's and Ricochet's arcs,
--- Penetration (a Ray shot goes on through more enemies), Killbox Mark (EnemyService.primeKillbox) and Finisher's
--- Momentum (a kill near a working trap, `setNearTrap`, speeds attacks up; MomentumUntil). A Thrown
--- weapon's strike flies out, bounces from enemy to enemy and comes back (WeaponRules.boomerangStep), run every
--- frame; an attack that arrives while it is out waits for it (up to THROWN_QUEUE seconds) instead of being
--- dropped. The player's Aim attribute lets every client draw it. A Missile weapon's strike is a homing bolt
+-- Penetration (a Ray shot goes on through more enemies), Killbox Mark (EnemyService.primeKillbox), Spellbreaker
+-- (EnemyService.interrupt, once per its cooldown) and Finisher's Momentum (a kill near a working trap,
+-- `setNearTrap`, speeds attacks up; MomentumUntil). A Thrown weapon's strike flies out, bounces from enemy to
+-- enemy and comes back (WeaponRules.boomerangStep), run every frame; an attack that arrives while it is out
+-- waits for it (up to THROWN_QUEUE seconds) instead of being dropped. The player's Aim attribute lets every client draw it. A Missile weapon's strike is a homing bolt
 -- run every frame (`cast`); clients draw their own copy from the same aim. An Arrow weapon's strike is an arrow
 -- lofted onto what the aim points at, run every frame (`loose`), drawn the same way. Weapons with `marks` Mark
 -- what they hit.
@@ -51,6 +51,8 @@ type Holder = {
 	arcReadyAt: { [Types.PerkArc]: number },
 	-- Server time Finisher's Momentum ends.
 	momentumUntil: number,
+	-- Server time Spellbreaker may cut a cast short again.
+	spellbreakAt: number,
 	-- A thrown weapon is out, and the attack that came in meanwhile (aim, origin, when).
 	thrownOut: boolean,
 	queued: { aim: Vector3, origin: Vector3, at: number }?,
@@ -128,6 +130,7 @@ function WeaponService.add(player: Player, weapon: Types.WeaponId)
 		attackedAt = 0,
 		arcReadyAt = {},
 		momentumUntil = 0,
+		spellbreakAt = 0,
 		thrownOut = false,
 		connection = player.CharacterAdded:Connect(function(character)
 			arm(player, character)
@@ -259,6 +262,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 	local pierce, pierceFalloff = PerkRules.pierce(threads)
 	local killbox = PerkRules.killbox(threads)
 	local momentum = PerkRules.momentum(threads)
+	local spellbreak = PerkRules.spellbreak(threads)
 	holder.step, holder.attackedAt = chainStep, time
 	-- Counted from the schedule, not the arrival, so early packets never raise the rate.
 	holder.nextAttackAt = math.max(holder.nextAttackAt, time) + link.interval
@@ -343,6 +347,9 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		end
 		if killbox then
 			EnemyService.primeKillbox(instance, killbox.seconds, killbox.bonus)
+		end
+		if spellbreak and now() >= holder.spellbreakAt and EnemyService.interrupt(instance) then
+			holder.spellbreakAt = now() + spellbreak.cooldown
 		end
 		if step.status then
 			EnemyService.applyStatus(instance, step.status)

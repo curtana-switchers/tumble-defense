@@ -460,6 +460,7 @@ function DefenseService.strike(
 	if not large then
 		multiplier *= stats.smallDamage or 1
 	end
+	multiplier *= PerkRules.preyDamage(stats.prey, enemy.tags)
 	if stats.damage > 0 then
 		multiplier *= EnemyService.takeKillbox(enemy.instance)
 	end

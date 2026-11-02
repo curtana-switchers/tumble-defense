@@ -68,6 +68,8 @@ EnemyRules.ATTR = table.freeze({
 	ShieldMax = "ShieldMax",
 	ShieldUntil = "ShieldUntil",
 	DrawAt = "DrawAt",
+	-- Server time a Spellbreaker hit last cut its draw or cast short.
+	InterruptAt = "InterruptAt",
 	AimAt = "AimAt",
 	ShotAt = "ShotAt",
 	ShotFrom = "ShotFrom",
@@ -294,6 +296,22 @@ function EnemyRules.leftToEnd(route: Types.EnemyPath, lane: Types.EnemyPath, dis
 	local alpha = if segment > 0 then (d - starts[i]) / segment else 0
 	local along = route.starts[i] + alpha * (route.starts[i + 1] - route.starts[i])
 	return math.max(route.length - along, 0)
+end
+
+-- The hunter tags (Types.EnemyTag) an enemy with `stats` has: Caster with spells, Ranged with a bow, Elite when
+-- `elite`. Bosses get Boss with the boss (0.3.8.0).
+function EnemyRules.tags(stats: Types.EnemyStats, elite: boolean?): { [Types.EnemyTag]: true }
+	local tags: { [Types.EnemyTag]: true } = {}
+	if stats.spells then
+		tags["Caster" :: Types.EnemyTag] = true
+	end
+	if stats.bow then
+		tags["Ranged" :: Types.EnemyTag] = true
+	end
+	if elite then
+		tags["Elite" :: Types.EnemyTag] = true
+	end
+	return tags
 end
 
 -- `stats` as an Elite's (Config.ELITE): bigger, more HP, reward and Core damage, and crowd-control resistance.

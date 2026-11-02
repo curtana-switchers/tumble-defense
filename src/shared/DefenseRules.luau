@@ -10,9 +10,16 @@ local DefenseRules = {}
 
 DefenseRules.TAG = "Defense"
 
--- An enemy a defense could hit: its ground position, body radius, route distance left to the Core and HP, and
--- whether it is Marked (towers pick Marked ones first).
-export type Candidate = { position: Vector3, radius: number, left: number, hp: number, marked: boolean? }
+-- An enemy a defense could hit: its ground position, body radius, route distance left to the Core and HP,
+-- whether it is the tower's prey (Mage Hunter, Boss Hunter; picked first) and whether it is Marked (picked next).
+export type Candidate = {
+	position: Vector3,
+	radius: number,
+	left: number,
+	hp: number,
+	marked: boolean?,
+	prey: boolean?,
+}
 
 -- The smallest enemy's height: a zone must come down this close to the floor to hit anything.
 local lowest = math.huge
@@ -161,18 +168,18 @@ function DefenseRules.nearest(
 	return order
 end
 
--- The index of the candidate a tower at `from` attacks with `mode`, or nil when there are none. Marked
--- candidates come first, then the best by `mode`. Ties go to the earlier candidate.
+-- The index of the candidate a tower at `from` attacks with `mode`, or nil when there are none. Prey come
+-- first, then Marked candidates, then the best by `mode`. Ties go to the earlier candidate.
 function DefenseRules.pickTarget(candidates: { Candidate }, mode: Types.TargetMode, from: Vector3): number?
-	local best: number?, bestMarked, bestScore = nil, false, -math.huge
+	local best: number?, bestRank, bestScore = nil, -1, -math.huge
 	for i, candidate in candidates do
-		local marked = candidate.marked == true
+		local rank = (if candidate.prey then 2 else 0) + (if candidate.marked then 1 else 0)
 		local score = if mode == "Strongest"
 			then candidate.hp
 			elseif mode == "Closest" then -flat(candidate.position - from).Magnitude
 			else -candidate.left
-		if (marked and not bestMarked) or (marked == bestMarked and score > bestScore) then
-			best, bestMarked, bestScore = i, marked, score
+		if rank > bestRank or (rank == bestRank and score > bestScore) then
+			best, bestRank, bestScore = i, rank, score
 		end
 	end
 	return best
