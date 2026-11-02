@@ -128,7 +128,7 @@ First set of the new roster (DESIGN: Defenses, Weapons), each trap with 3 upgrad
 - [ ] 🎮 Checkpoint: the new traps, weapons, threads and their reactions
 - [ ] 0.3.6.0 Auras: Mending, Warding, Gloom (a player debuff through the buff system)
 - [ ] 0.3.7.0 Enemy tags: Ranged and Caster enemies, the Elite modifier
-- [ ] 0.3.7.1 Durability and repair (DESIGN: Defenses) with the first explosion source (e.g. a bomb-carrying enemy; design with the user): HP on every defense, collateral explosion damage, recover to 50% at the build phase if alive, broken at 0 until repaired, Repair on the defense card, sell refund minus repair cost; reuses the dormant HP/broken code
+- [ ] 0.3.7.1 Durability and repair (DESIGN: Defenses) with the first explosion source (e.g. a bomb-carrying enemy; design with the user): HP on every defense, collateral explosion damage, recover to 50% at the build phase if alive, broken at 0 until repaired, Repair on the defense card (takes time, ~1 s per 10%), sell refund minus repair cost; reuses the dormant HP/broken code
 - [ ] 0.3.8.0 Boss design with the user (look, attacks, which round), then the boss
 - [ ] 0.3.8.1 Overclock (the user reviews it first): team-wide defense modifier for one wave, offered before a boss wave or when the Core is low
 - [ ] 0.3.9.0 Rounds and balance: rounds per run, pools and starter split, shop and swap prices, Dare rewards; ceiling cells grew (roofs in 0.2.5.2, Sprinkler on ceilings), so check ceiling traps aren't too strong; 2026-10-31 playtest: not enough gold to try things and too easy
