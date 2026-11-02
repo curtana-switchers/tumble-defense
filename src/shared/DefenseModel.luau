@@ -1354,7 +1354,7 @@ function DefenseModel.build(
 	local top = cframe * CFrame.new(0, size.Y / 2, 0)
 	if stats.kind == "Block" then
 		body.CanCollide = true
-		if stats.hp then
+		if stats.smashable then
 			buildHedge(model, stats, cframe, size)
 		else
 			buildCrate(model, stats, cframe, size)

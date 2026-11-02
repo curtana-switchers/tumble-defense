@@ -74,7 +74,26 @@ EnemyRules.ATTR = table.freeze({
 	BoundsMin = "BoundsMin",
 	BoundsMax = "BoundsMax",
 	RoutesVersion = "RoutesVersion",
+	-- On each dropped keg in Workspace[KEGS_FOLDER] (tagged KEG_TAG): KegFrom = where it fell from (the Keg
+	-- Goblin's ground point when it died, maybe in the air), KegAt = where it lands and blows, KegBlowAt = the
+	-- server time it blows, KegRadius = its blast radius (Types.EnemyKeg).
+	KegFrom = "KegFrom",
+	KegAt = "KegAt",
+	KegBlowAt = "KegBlowAt",
+	KegRadius = "KegRadius",
 })
+
+EnemyRules.KEGS_FOLDER = "Kegs"
+EnemyRules.KEG_TAG = "Keg"
+
+-- How much of an explosion's full effect reaches `gap` studs from its center: 1 there, falling linearly to `edge`
+-- at `radius`, 0 beyond it.
+function EnemyRules.blastShare(gap: number, radius: number, edge: number): number
+	if gap > radius or radius <= 0 then
+		return 0
+	end
+	return 1 - (1 - edge) * math.max(gap, 0) / radius
+end
 
 -- The Juggle count after `defense` hits an enemy whose last defense hit was `count` from `last`. `knocked` =
 -- it is still flying or skidding. A different defense than last time adds one; anything else starts over at 1.

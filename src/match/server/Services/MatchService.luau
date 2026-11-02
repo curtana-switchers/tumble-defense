@@ -163,6 +163,15 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		match.wave += 1
 		PlayerService.healAll()
 		DefenseService.restore()
+		-- Warns the team of kegs coming (counted before Dares' extra copies).
+		local kegs = 0
+		local coming: Types.Wave = match.waves[match.wave] or {}
+		for _, group in coming do
+			if Config.ENEMIES[group.kind].keg then
+				kegs += group.count
+			end
+		end
+		state:SetAttribute(ATTR.KegsNext, if kegs > 0 then kegs else nil)
 		for _, player in match.players do
 			player:SetAttribute(ATTR.Ready, false)
 			ShopService.restock(player)

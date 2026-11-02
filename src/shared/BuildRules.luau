@@ -1,6 +1,6 @@
 --!strict
 -- Pure build-phase rules: placement grids, footprints and snapping, what may be placed where, kill shares and
--- sell refunds. Testable through MCP.
+-- sell refunds and repairs. Testable through MCP.
 -- DefenseService sets ReplicatedStorage[FOLDER]'s attributes gridAttr(i)/gridSizeAttr(i) once per GridSurface and
 -- noBuildAttr(i)/noBuildSizeAttr(i) once per NoBuild marker (cells inside one are blocked, `block`), and puts each placed defense in Workspace[DEFENSES_FOLDER] as a Model with the defense ATTR below.
 -- EconomyService sets each player's ATTR.Coins.
@@ -20,7 +20,8 @@ BuildRules.DEFENSES_FOLDER = "Defenses"
 --   Types.Zone, see DefenseRules), FiredAt (server time it last fired), Target (towers: where that shot's
 --   target was, set just before FiredAt), Chain (towers: the jumps that shot made, DefenseRules.encodeChain),
 --   Jam (cooldown multiplier from a Jamming aura, nil when none), DazedUntil (server time its Daze ends; it
---   doesn't fire before then). Ones with `hp`: Hp, MaxHp, Broken (true while fallen). Blocking ones: Cells (the
+--   doesn't fire before then), Hp, MaxHp, Broken (true at 0 HP until repaired), RepairStart/RepairEnd (server
+--   times of the repair under way, nil when none). Blocking ones: Cells (the
 --   walk-grid cells it stands in, FlowField.encodeCells).
 BuildRules.ATTR = table.freeze({
 	Coins = "Coins",
@@ -43,6 +44,8 @@ BuildRules.ATTR = table.freeze({
 	Hp = "Hp",
 	MaxHp = "MaxHp",
 	Broken = "Broken",
+	RepairStart = "RepairStart",
+	RepairEnd = "RepairEnd",
 	Cells = "Cells",
 })
 
@@ -334,9 +337,26 @@ function BuildRules.line(x1: number, z1: number, x2: number, z2: number, max: nu
 	return cells, if sx == 0 and sz ~= 0 then 1 else 0
 end
 
--- Coins back for selling a defense that `spent` coins went into.
-function BuildRules.refund(spent: number): number
-	return math.floor(spent * Config.SELL_REFUND)
+-- The share of its max HP a defense with `hp` of `maxHp` is missing, 0 to 1.
+local function missing(hp: number, maxHp: number): number
+	return if maxHp > 0 then math.clamp(1 - hp / maxHp, 0, 1) else 0
+end
+
+-- Coins to repair a defense that `spent` coins went into from `hp` to its `maxHp` (0 when whole).
+function BuildRules.repairCost(spent: number, hp: number, maxHp: number): number
+	return math.ceil(missing(hp, maxHp) * spent * Config.REPAIR_RATE)
+end
+
+-- Seconds that repair takes.
+function BuildRules.repairTime(hp: number, maxHp: number): number
+	return missing(hp, maxHp) * Config.REPAIR_TIME
+end
+
+-- Coins back for selling a defense that `spent` coins went into, at `hp` of `maxHp` (whole when left out): the
+-- usual share minus its repair cost, never below Config.SELL_MIN_REFUND of `spent`.
+function BuildRules.refund(spent: number, hp: number?, maxHp: number?): number
+	local repair = if hp and maxHp then BuildRules.repairCost(spent, hp, maxHp) else 0
+	return math.max(math.floor(spent * Config.SELL_REFUND) - repair, math.floor(spent * Config.SELL_MIN_REFUND))
 end
 
 -- The walk cells of every standing blocking defense (Barricades, Thorn Hedges) among `defenses` (each placed

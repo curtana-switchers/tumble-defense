@@ -22,7 +22,7 @@ export type MatchMode = "Survival"
 export type MatchResult = "Won" | "Lost" | "Surrendered"
 
 -- Small, medium and large. See DESIGN.md, Enemies.
-export type EnemyKind = "Goblin" | "Orc" | "Ogre" | "GoblinArcher" | "OrcShaman"
+export type EnemyKind = "Goblin" | "Orc" | "Ogre" | "GoblinArcher" | "OrcShaman" | "KegGoblin"
 
 -- `speed` in studs per second, `size` = body diameter in studs.
 -- `knockback` scales every launch: above 1 flies further, below 1 resists.
@@ -48,8 +48,24 @@ export type EnemyStats = {
 	bow: EnemyBow?,
 	-- Caster: each one rolls one of these schools at spawn and casts it instead of hitting players.
 	spells: { SpellId }?,
+	-- Carries a powder keg that blows up where it dies (EnemyService).
+	keg: EnemyKeg?,
 	-- Share of every crowd control it shrugs off for good (Elites), on top of the short-term resistance.
 	ccResist: number?,
+}
+
+-- A Keg Goblin's keg: on its death it lands, fizzes `fuse` seconds, then blows up within `radius` studs.
+-- Defenses there lose `defenseDamage` HP, players take `playerDamage` and enemies `enemyDamage` (Fire), each
+-- falling off to `edge` of it at the rim; enemies are also knocked outward at `knock` studs/s with `lift` up.
+export type EnemyKeg = {
+	fuse: number,
+	radius: number,
+	defenseDamage: number,
+	playerDamage: number,
+	enemyDamage: number,
+	edge: number,
+	knock: number,
+	lift: number,
 }
 
 -- The trait each Elite rolls at spawn (Config.ELITE_TRAITS).
@@ -394,13 +410,15 @@ export type DefenseStats = {
 	leaves: SurfaceKind?,
 	leavesRadius: number?,
 	-- Floor defenses only: enemies can't walk through it and route around it (FlowField); it may not seal
-	-- every route. One with `hp` can be broken: routes may go through it at Config.HEDGE_ROUTE_COST per
+	-- every route. A `smashable` one can be smashed: routes may go through it at Config.HEDGE_ROUTE_COST per
 	-- cell (always when there is no way around, so it may seal), and enemies that walk into it stop and attack
 	-- it until it falls (DefenseService). One with `damage` is also a trap whose zone (`reach`) hugs its body: it
 	-- hits every enemy touching it each `cooldown` (thorns).
 	blocks: boolean?,
-	-- Max HP; nil = it can't be damaged (attacks Daze it instead).
+	-- Max HP (Durability). Unset in Config: UpgradeRules fills it from Config.DEFENSE_HP for its tier.
 	hp: number?,
+	-- Enemies attack it with their hits (Thorn Hedge); others are only Dazed by attacks (DefenseService).
+	smashable: boolean?,
 	-- In every loadout without a slot (Barricade): never a starter pick or a shop offer.
 	always: boolean?,
 	-- May be placed as a line of copies in one go (dragging, RequestPlaceLine).

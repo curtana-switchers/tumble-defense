@@ -28,6 +28,9 @@ Remotes.NAMES = table.freeze({
 	"RequestSellDefense",
 	-- (defense: Model in the Defenses folder) Build phase: buy your defense's next tier (UpgradeRules).
 	"RequestUpgradeDefense",
+	-- (defense: Model in the Defenses folder) Build or combat phase (in reach): repair your damaged or broken
+	-- defense (DefenseRules.repairCost, paid up front; it takes DefenseRules.repairTime).
+	"RequestRepairDefense",
 	-- (yes) Build or combat phase: vote in the running surrender vote, or start one with yes = true.
 	"RequestSurrender",
 	-- (buy) While the buy-in is on offer: buy = true prompts the BuyIn Robux product (its receipt saves the

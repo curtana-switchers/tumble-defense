@@ -92,17 +92,23 @@ local function apply(stats: Types.DefenseStats, tier: Types.DefenseTier)
 	stats.hp = tier.hp or stats.hp
 end
 
--- Built once per defense: its stats at each tier, 0 to MAX_TIER.
+-- Built once per defense: its stats at each tier, 0 to MAX_TIER. One without its own `hp` gets Config.DEFENSE_HP,
+-- raised by Config.DEFENSE_HP_TIER of it per tier.
 local cache: { [Types.DefenseId]: { Types.DefenseStats } } = {}
 for id, base in Config.DEFENSES do
 	assert(
 		#base.upgrades == UpgradeRules.MAX_TIER or #base.upgrades == 0,
 		`{id} needs {UpgradeRules.MAX_TIER} upgrades or none`
 	)
-	local tiers = { table.freeze(table.clone(base)) }
-	for _, tier in base.upgrades do
+	local first = table.clone(base)
+	first.hp = base.hp or Config.DEFENSE_HP
+	local tiers = { table.freeze(first) }
+	for index, tier in base.upgrades do
 		local stats = table.clone(tiers[#tiers])
 		apply(stats, tier)
+		if not base.hp then
+			stats.hp = math.floor(Config.DEFENSE_HP * (1 + Config.DEFENSE_HP_TIER * index) + 0.5)
+		end
 		table.insert(tiers, table.freeze(stats))
 	end
 	cache[id] = tiers

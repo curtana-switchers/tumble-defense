@@ -16,6 +16,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestPlaceLine = { perSecond = 2, burst = 4 },
 	RequestSellDefense = { perSecond = 4, burst = 6 },
 	RequestUpgradeDefense = { perSecond = 4, burst = 6 },
+	RequestRepairDefense = { perSecond = 4, burst = 6 },
 	RequestSurrender = { perSecond = 2, burst = 4 },
 	RequestBuyOffer = { perSecond = 3, burst = 5 },
 	RequestRerollShop = { perSecond = 2, burst = 3 },
@@ -146,6 +147,30 @@ Config.ENEMIES = {
 		reward = 30,
 		color = Color3.fromRGB(80, 150, 135),
 		spells = { "Hex", "Ward", "Curse" },
+	},
+	-- Carries a powder keg that blows up where it dies, hurting defenses, players and enemies around it.
+	KegGoblin = {
+		maxHp = 50,
+		speed = 15,
+		coreDamage = 1,
+		size = 2.6,
+		knockback = 1.5,
+		attackDamage = 5,
+		attackReach = 2,
+		attackCooldown = 1,
+		buildUp = 1,
+		reward = 20,
+		color = Color3.fromRGB(150, 190, 75),
+		keg = {
+			fuse = 1.5,
+			radius = 8,
+			defenseDamage = 60,
+			playerDamage = 25,
+			enemyDamage = 40,
+			edge = 0.5,
+			knock = 45,
+			lift = 25,
+		},
 	},
 } :: { [Types.EnemyKind]: Types.EnemyStats }
 -- Enemies at least this wide (studs) count as large: defenses with `largeStatuses` give them those instead.
@@ -290,7 +315,7 @@ Config.MANAGE_ATTACK_PAUSE = 1
 -- one's cost and the stats it changes. `starter` = in the starter pool (LoadoutRules), else shop-only. `price` =
 -- coins to buy it in the shop (ShopRules), apart from `cost` to place it. A defense with no `upgrades` never upgrades.
 Config.DEFENSES = {
-	-- Always in the loadout (no slot). Blocks and reroutes enemies; never attacked (no HP, no upgrades).
+	-- Always in the loadout (no slot). Blocks and reroutes enemies; never attacked (no upgrades).
 	Barricade = {
 		displayName = "Barricade",
 		order = 0,
@@ -860,6 +885,7 @@ Config.DEFENSES = {
 		placeSound = "BarricadePlace",
 		shot = "Striker",
 		blocks = true,
+		smashable = true,
 		hp = 250,
 		line = true,
 		upgrades = {
@@ -876,12 +902,21 @@ Config.TRAP_FLOOR_ZONE_HEIGHT = 2
 Config.TOWER_ZONE_HEADROOM = 8
 -- Studs past its target a piercing tower shot (Piercing) goes on, hitting enemies on that line.
 Config.PIERCE_REACH = 10
--- Defenses without `hp` can't be damaged: an enemy that attacks defenses (Ogres, Jamming carriers) Dazes the one it
--- hits, switching it off for this many seconds (a new hit restarts it).
+-- An enemy that attacks defenses (Ogres, Jamming carriers) Dazes the one it hits, switching it off for this many
+-- seconds (a new hit restarts it); `smashable` ones (the Thorn Hedge) take the attack's damage instead.
 Config.DEFENSE_DAZE_TIME = 4
--- Ones with `hp` (the Thorn Hedge) take the attack's damage instead and fall over at 0. When a build phase starts, fallen
--- ones stand back up and every one below DEFENSE_RESTORE of its max HP is raised to it.
+-- Durability: every defense without its own `hp` has DEFENSE_HP, DEFENSE_HP_TIER more of it per upgrade tier.
+-- At 0 it is Broken (off, no route block) until repaired. When a build phase starts, every standing one below
+-- DEFENSE_RESTORE of its max HP is raised to it.
+Config.DEFENSE_HP = 100
+Config.DEFENSE_HP_TIER = 0.5
 Config.DEFENSE_RESTORE = 0.5
+-- Repair (DefenseRules.repairCost/repairTime): costs the missing HP share times the coins spent on it times
+-- REPAIR_RATE, and a full repair (from Broken) takes REPAIR_TIME seconds. Selling refunds SELL_REFUND of the coins
+-- spent minus that repair cost, never below SELL_MIN_REFUND of them.
+Config.REPAIR_RATE = 0.5
+Config.REPAIR_TIME = 10
+Config.SELL_MIN_REFUND = 0.1
 -- Route cost (FlowField, in plain cells walked) of going through one cell of a standing breakable wall (Thorn
 -- Hedge) instead of around it: a detour costing more than this goes through, and the enemies on it smash their
 -- way past. With no way around, routes always go through.
@@ -1279,6 +1314,12 @@ Config.SOUNDS = {
 	BarricadeHit = { id = "76379580176167", volume = 0.6, pitch = 1 },
 	BarricadeBreak = { id = "101174923832082", volume = 0.8, pitch = 1 },
 	BarricadeRestore = { id = "100482662506308", volume = 0.5, pitch = 1 },
+	-- Repair (stand-ins: the upgrade chime, lower, on starting; the restore sound on finishing).
+	RepairStart = { id = "93901473406128", volume = 0.5, pitch = 0.8 },
+	RepairDone = { id = "100482662506308", volume = 0.6, pitch = 1.1 },
+	-- Keg Goblin's keg (stand-ins: the Rust hiss for the fuse, a deep slam for the blast).
+	KegFizz = { id = "114506586028517", volume = 0.5, pitch = 1.4 },
+	KegBlast = { id = "116448031856969", volume = 1, pitch = 0.45 },
 	PerkDeal = { id = "112354439730834", volume = 0.6, pitch = 1 },
 	PerkPick = { id = "104418602121798", volume = 0.6, pitch = 1 },
 	ComboMultiplier = { id = "100039314718080", volume = 0.6, pitch = 1 },

@@ -15,8 +15,9 @@
 -- timed to land with the windup. While Dazed (DazedUntil) it goes dim and stars circle over its outer face; the
 -- hit that Dazes it bursts and thunks. Static sparks crackle off it while a Jamming aura is over it (Jam). Local
 -- to this client. Gold pips on its back edge show its upgrade tier (Tier); an upgrade sparkles and chimes, and a
--- Striker's reach follows its new zone. One with HP (Barricade) shows an HP bar over it while hurt, throws
--- splinters and thunks on each hit, and lies tipped over and faded while Broken.
+-- Striker's reach follows its new zone. Every one shows an HP bar over it while hurt (Durability) and throws
+-- splinters and thunks on each hit; while Broken it is faded, smokes and is tagged BROKEN (a Block also lies
+-- tipped over), and while repairing (RepairEnd) the bar turns blue under a REPAIRING tag.
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -28,6 +29,7 @@ local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local Effects = require(script.Parent.Parent.Effects)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Ui = require(ReplicatedStorage.Shared.Ui)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 
 local ATTR = BuildRules.ATTR
@@ -76,6 +78,11 @@ local BROKEN_TRANSPARENCY = 0.55
 -- How far a broken one tips over (radians) and how long that takes.
 local BROKEN_TILT = 1.35
 local BROKEN_TIME = 0.35
+-- The BROKEN/REPAIRING tag over the HP bar, in pixels.
+local HP_TAG_HEIGHT = 14
+local REPAIR_COLOR = Color3.fromRGB(90, 190, 255)
+local SMOKE_COLOR = Color3.fromRGB(70, 70, 70)
+local SMOKE_RATE = 6 -- per second, while Broken
 
 local function makePart(name: string, size: Vector3, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -553,19 +560,29 @@ return function(instance: Instance): Types.Cleanup
 	end
 	showTier()
 
-	-- HP: a bar over it while hurt, a burst on each hit, and tipped over while Broken.
+	-- HP: a bar over it while hurt or repairing, a burst on each hit, a tag while Broken or repairing; while
+	-- Broken it is faded and smokes, and a Block lies tipped over.
 	local hpBar: BillboardGui? = nil
-	if stats.hp and instance:IsA("Model") then
+	local smoke: ParticleEmitter? = nil
+	if instance:IsA("Model") then
 		local model = instance
 		local gui = Instance.new("BillboardGui")
 		gui.Name = "HpBar"
-		gui.Size = HP_BAR_SIZE
-		gui.StudsOffsetWorldSpace = Vector3.new(0, bodyPart.Size.Y / 2 + 1.2, 0)
+		gui.Size = UDim2.new(HP_BAR_SIZE.X, UDim.new(0, HP_BAR_SIZE.Y.Offset + HP_TAG_HEIGHT))
+		gui.StudsOffsetWorldSpace = Vector3.new(0, bodyPart.Size.Y / 2 + 1.4, 0)
 		gui.AlwaysOnTop = true
 		gui.MaxDistance = 80
 		gui.Adornee = bodyPart
+		local tag = Instance.new("TextLabel")
+		tag.BackgroundTransparency = 1
+		tag.Size = UDim2.new(1, 0, 0, HP_TAG_HEIGHT)
+		tag.Font = Ui.FONT
+		tag.TextScaled = true
+		tag.TextStrokeTransparency = 0.3
+		tag.Parent = gui
 		local back = Instance.new("Frame")
-		back.Size = UDim2.fromScale(1, 1)
+		back.Position = UDim2.fromOffset(0, HP_TAG_HEIGHT)
+		back.Size = UDim2.new(1, 0, 0, HP_BAR_SIZE.Y.Offset)
 		back.BackgroundColor3 = Color3.new(0, 0, 0)
 		back.BackgroundTransparency = 0.4
 		back.BorderSizePixel = 0
@@ -575,7 +592,22 @@ return function(instance: Instance): Types.Cleanup
 		fill.Parent = back
 		gui.Parent = instance
 		hpBar = gui
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Color = ColorSequence.new(SMOKE_COLOR)
+		emitter.LightInfluence = 1
+		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1.6) })
+		emitter.Transparency =
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 1) })
+		emitter.Lifetime = NumberRange.new(1, 1.6)
+		emitter.Speed = NumberRange.new(1.5, 3)
+		emitter.SpreadAngle = Vector2.new(25, 25)
+		emitter.Rate = 0
+		emitter.Parent = bodyPart
+		smoke = emitter
+		local tips = stats.kind == "Block"
 		local standing = model:GetPivot()
+		-- Each part's own transparency, to fade from and back to.
+		local clear: { [BasePart]: number } = {}
 		local shownHp = instance:GetAttribute(ATTR.Hp) :: number? or 0
 		local wasBroken = false
 		-- No sounds for the state it already had when it streamed in.
@@ -584,9 +616,14 @@ return function(instance: Instance): Types.Cleanup
 			local hp = instance:GetAttribute(ATTR.Hp) :: number? or 0
 			local maxHp = math.max(instance:GetAttribute(ATTR.MaxHp) :: number? or 1, 1)
 			local isBroken = instance:GetAttribute(ATTR.Broken) == true
-			gui.Enabled = hp < maxHp and not isBroken
+			local repairing = instance:GetAttribute(ATTR.RepairEnd) ~= nil
+			gui.Enabled = (hp < maxHp and not isBroken) or repairing or isBroken
+			back.Visible = hp < maxHp and (repairing or not isBroken)
+			tag.Visible = isBroken or repairing
+			tag.Text = if repairing then "REPAIRING" else "BROKEN"
+			tag.TextColor3 = if repairing then REPAIR_COLOR else HP_LOW_COLOR
 			fill.Size = UDim2.fromScale(math.clamp(hp / maxHp, 0, 1), 1)
-			fill.BackgroundColor3 = HP_LOW_COLOR:Lerp(HP_COLOR, hp / maxHp)
+			fill.BackgroundColor3 = if repairing then REPAIR_COLOR else HP_LOW_COLOR:Lerp(HP_COLOR, hp / maxHp)
 			if hp < shownHp then
 				Effects.burst(bodyPart.Position, stats.color, 6, 12, 0.4)
 				Sounds.play("BarricadeHit", bodyPart.Position)
@@ -594,33 +631,48 @@ return function(instance: Instance): Types.Cleanup
 			shownHp = hp
 			if isBroken ~= wasBroken then
 				wasBroken = isBroken
-				local from = model:GetPivot()
-				local to = if isBroken
-					then standing * CFrame.new(0, -bodyPart.Size.Y / 2 + 0.4, 0) * CFrame.Angles(BROKEN_TILT, 0, 0)
-					else standing
-				animate(BROKEN_TIME, function(alpha)
-					if model.Parent then
-						model:PivotTo(from:Lerp(to, alpha))
-					end
-				end, function() end)
+				emitter.Rate = if isBroken then SMOKE_RATE else 0
+				if tips then
+					local from = model:GetPivot()
+					local to = if isBroken
+						then standing * CFrame.new(0, -bodyPart.Size.Y / 2 + 0.4, 0) * CFrame.Angles(BROKEN_TILT, 0, 0)
+						else standing
+					animate(BROKEN_TIME, function(alpha)
+						if model.Parent then
+							model:PivotTo(from:Lerp(to, alpha))
+						end
+					end, function() end)
+				end
 				for _, part in model:GetDescendants() do
 					if part:IsA("BasePart") and part ~= bodyPart and part.Name ~= "Pip" then
-						part.Transparency = if isBroken then BROKEN_TRANSPARENCY else 0
+						if clear[part] == nil then
+							clear[part] = part.Transparency
+						end
+						part.Transparency = if isBroken then math.max(clear[part], BROKEN_TRANSPARENCY) else clear[part]
 					end
 				end
 				if isBroken then
 					Effects.burst(bodyPart.Position, stats.color, 20, 18, 0.7)
 				end
 				if shownOnce then
-					Sounds.play(if isBroken then "BarricadeBreak" else "BarricadeRestore", bodyPart.Position)
+					Sounds.play(if isBroken then "BarricadeBreak" else "RepairDone", bodyPart.Position)
 				end
 			end
 			shownOnce = true
+		end
+		local function showRepair()
+			if instance:GetAttribute(ATTR.RepairEnd) ~= nil then
+				Effects.burst(bodyPart.Position, REPAIR_COLOR, 10, 10, 0.4)
+			elseif shownOnce and not wasBroken then
+				Sounds.play("RepairDone", bodyPart.Position)
+			end
+			showHp()
 		end
 		showHp()
 		table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Hp):Connect(showHp))
 		table.insert(connections, instance:GetAttributeChangedSignal(ATTR.MaxHp):Connect(showHp))
 		table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Broken):Connect(showHp))
+		table.insert(connections, instance:GetAttributeChangedSignal(ATTR.RepairEnd):Connect(showRepair))
 	end
 
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.FiredAt):Connect(fire))
@@ -637,6 +689,9 @@ return function(instance: Instance): Types.Cleanup
 		pips:Destroy()
 		if hpBar then
 			hpBar:Destroy()
+		end
+		if smoke then
+			smoke:Destroy()
 		end
 	end
 end

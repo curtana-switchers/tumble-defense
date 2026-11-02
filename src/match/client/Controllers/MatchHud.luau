@@ -3,7 +3,8 @@
 -- HP bar that flashes on hits; beside it the coin counter with a "+N" pop on gains and the team's score under it,
 -- which turns gold with a "COMBO xN +score" line under it on Combo Multiplier kills (the first one of a match also
 -- shows a hint under the panel); below it the Ready button
--- (with the ready count, key F) in the build phase; the shop opens below this stack (`bottom`). A banner announces each wave and each cleared wave.
+-- (with the ready count, key F) in the build phase, and under it a warning when the coming wave sends Keg Goblins
+-- (KegsNext); the shop opens below this stack (`bottom`). A banner announces each wave and each cleared wave.
 -- Bottom right (top left on touch screens): Surrender (key P), which needs a second press within
 -- CONFIRM_TIME to start a vote (RequestSurrender). While a vote runs, a panel in its place shows the tally and
 -- time left with Yes/No buttons (keys Y and N). Each button shows its key with a keyboard, since the mouse is usually locked.
@@ -35,6 +36,7 @@ local CONFIRM_TIME = 3
 local COMBO_TIME = 2
 local COMBO_SOUND_GAP = 0.15
 local HINT_TIME = 6
+local KEG_COLOR = Color3.fromRGB(255, 120, 60)
 local READY_KEY = Enum.KeyCode.F
 local SURRENDER_KEY = Enum.KeyCode.P
 local YES_KEY = Enum.KeyCode.Y
@@ -136,7 +138,13 @@ function MatchHud.start()
 	readyButton.AnchorPoint = Vector2.new(0.5, 0)
 	readyButton.Position = UDim2.new(0.5, 0, 1, 8)
 	readyButton.Size = UDim2.fromOffset(180, 40)
-	topStack = { panel, scorePanel, readyButton }
+	-- In the build phase before a wave with kegs (KegsNext), under the Ready button.
+	local kegWarning = Ui.label(panel, "KegWarning")
+	kegWarning.AnchorPoint = Vector2.new(0.5, 0)
+	kegWarning.Position = UDim2.new(0.5, 0, 1, 54)
+	kegWarning.Size = UDim2.fromOffset(420, 26)
+	kegWarning.TextColor3 = KEG_COLOR
+	topStack = { panel, scorePanel, readyButton, kegWarning }
 
 	local banner = Ui.label(gui, "Banner")
 	banner.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -279,7 +287,9 @@ function MatchHud.start()
 		elseif phase == "Build" and wave > 1 then
 			banner.Text = `WAVE {wave - 1} CLEARED`
 			banner.TextColor3 = COLOR.Build
-			bannerSub.Text = "Build phase"
+			bannerSub.Text = if state:GetAttribute(ATTR.KegsNext)
+				then "Build phase · Keg Goblins next!"
+				else "Build phase"
 			Sounds.play("WaveCleared")
 		else
 			return
@@ -338,6 +348,12 @@ function MatchHud.start()
 		popLabel.Text = `+{gained}`
 		popLabel.TextTransparency = pop
 		popLabel.TextStrokeTransparency = 0.35 + 0.65 * pop
+
+		local kegs = number(state, ATTR.KegsNext)
+		kegWarning.Visible = isBuild and kegs > 0
+		kegWarning.Text =
+			`{kegs} Keg {if kegs == 1 then "Goblin" else "Goblins"} next wave · their kegs blow up where they fall`
+		kegWarning.TextTransparency = 0.25 * (1 - math.abs(math.sin(clock * 3)))
 
 		local ready = player:GetAttribute(ATTR.Ready) == true
 		readyButton.Visible = isBuild and not Ui.touchOnly()

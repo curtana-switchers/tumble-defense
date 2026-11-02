@@ -17,8 +17,10 @@
 -- blocking defense is picked, the routes enemies would take with it placed show as white lines over the floor
 -- (FlowField over the server's walk grid, FlowField.decode), red cubes mark Barricades they would smash through,
 -- and spots that would seal every route are refused. With nothing picked, aiming at a defense you may manage highlights it, shows
--- its zone and a card beside the menu (tier, HP, what the next tier changes and costs): U or the card's button
--- upgrades it (RequestUpgradeDefense), X or the card's button sells it (RequestSellDefense). The camera stays
+-- its zone and a card beside the menu (tier, HP and state, what the next tier changes and costs): U or the card's
+-- button upgrades it (RequestUpgradeDefense; not while Broken), H or the card's button repairs it when damaged
+-- (RequestRepairDefense, BuildRules.repairCost), X or the card's button sells it (RequestSellDefense, less its
+-- repair cost). The camera stays
 -- still while the menu is open, so the card keeps its defense while the cursor moves to it. The card works in
 -- combat too, where placing doesn't: only for defenses in reach (BuildRules.inReach), not while aiming or for
 -- Config.MANAGE_ATTACK_PAUSE after an attack (WeaponController calls `noteAttack`), and at the build menu's spot
@@ -30,7 +32,8 @@
 -- then taps pick its end), or a tapped defense gets its card (tapping
 -- off it goes back to the crosshair; in combat only a tap shows a card, and an attack clears it). A Loadout button stands in for B. The touch layout has fingertip-sized
 -- slots in a grid at the top right under their hint, and the card at the top left under Surrender with its
--- Upgrade and Sell in the touch controls (Sell where Loadout was; in combat over the Aim button; `isManaging`). Roblox's player list, which opens over that
+-- Upgrade and Sell in the touch controls (Sell where Loadout was; in combat over the Aim button; Upgrade turns into
+-- Repair while it is damaged; `isManaging`). Roblox's player list, which opens over that
 -- corner, is off while the touch layout is on.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -65,7 +68,7 @@ local PANEL_WIDTH = 230
 local TOUCH_PANEL_WIDTH = 300
 local TOUCH_COLUMNS = 3
 local CARD_WIDTH = 240
-local CARD_HEIGHT = 214
+local CARD_HEIGHT = 254
 -- Without its buttons, on touch screens; there it sits below MatchHud's touch vote panel (Ui.TAP + 2 PAD tall).
 local TOUCH_CARD_Y = Ui.TAP + 2 * Ui.PAD + Ui.GAP
 local TOUCH_CARD_HEIGHT = Ui.TOUCH_TOP_LEFT - TOUCH_CARD_Y
@@ -87,6 +90,7 @@ local ROTATE_KEY = Enum.KeyCode.R
 local CANCEL_KEY = Enum.KeyCode.Q
 local SELL_KEY = Enum.KeyCode.X
 local UPGRADE_KEY = Enum.KeyCode.U
+local REPAIR_KEY = Enum.KeyCode.H
 -- One per defense that is always in the loadout, in menu order.
 local ALWAYS_KEYS = { Enum.KeyCode.G }
 local NUMBER_KEYS = {
@@ -204,6 +208,7 @@ function BuildController.start()
 	local placeDefense = Remotes.get("RequestPlaceDefense")
 	local placeLine = Remotes.get("RequestPlaceLine")
 	local sellDefense = Remotes.get("RequestSellDefense")
+	local repairDefense = Remotes.get("RequestRepairDefense")
 	local upgradeDefense = Remotes.get("RequestUpgradeDefense")
 
 	local gui = Ui.screen("BuildMenu")
@@ -319,8 +324,11 @@ function BuildController.start()
 	local upgradeButton = Ui.button(card, "Upgrade")
 	upgradeButton.Position = UDim2.fromOffset(Ui.PAD, 134)
 	upgradeButton.Size = UDim2.new(1, -2 * Ui.PAD, 0, BUTTON_HEIGHT - 4)
+	local repairButton = Ui.button(card, "Repair")
+	repairButton.Position = UDim2.fromOffset(Ui.PAD, 174)
+	repairButton.Size = UDim2.new(1, -2 * Ui.PAD, 0, BUTTON_HEIGHT - 4)
 	local sellButton = Ui.button(card, "Sell")
-	sellButton.Position = UDim2.fromOffset(Ui.PAD, 174)
+	sellButton.Position = UDim2.fromOffset(Ui.PAD, 214)
 	sellButton.Size = UDim2.new(1, -2 * Ui.PAD, 0, BUTTON_HEIGHT - 4)
 	Ui.paint(sellButton, COLOR.Sell)
 
@@ -356,6 +364,7 @@ function BuildController.start()
 		card.Position = if touch then UDim2.fromOffset(0, TOUCH_CARD_Y) else UDim2.fromOffset(-10, 0)
 		card.Size = UDim2.fromOffset(CARD_WIDTH, if touch then TOUCH_CARD_HEIGHT else CARD_HEIGHT)
 		upgradeButton.Visible = not touch
+		repairButton.Visible = not touch
 		sellButton.Visible = not touch
 	end)
 
@@ -414,7 +423,7 @@ function BuildController.start()
 				continue
 			end
 			for _, i in FlowField.decodeCells(defense:GetAttribute(ATTR.Cells)) do
-				if placed.hp then
+				if placed.smashable then
 					breakable[i] = Config.HEDGE_ROUTE_COST
 				else
 					closed[i] = true
@@ -438,13 +447,13 @@ function BuildController.start()
 		routeKey = key
 		routeLines:ClearAllChildren()
 		local closed, breakable = blockedCells()
-		routeSeals = not stats.hp and FlowField.seals(grid, walkSpawns, walkGoals, closed, cells)
+		routeSeals = not stats.smashable and FlowField.seals(grid, walkSpawns, walkGoals, closed, cells)
 		routeBreaks = false
 		if routeSeals then
 			return routeSeals, routeBreaks
 		end
 		for _, i in cells do
-			if stats.hp then
+			if stats.smashable then
 				breakable[i] = Config.HEDGE_ROUTE_COST
 			else
 				closed[i] = true
@@ -498,9 +507,46 @@ function BuildController.start()
 		end
 	end
 
+	-- A defense's HP and max HP, the coins a repair would cost and whether one is under way.
+	local function condition(defense: Model): (number, number, number, boolean)
+		local hp = defense:GetAttribute(ATTR.Hp) :: number? or 0
+		local maxHp = defense:GetAttribute(ATTR.MaxHp) :: number? or 0
+		local cost = BuildRules.repairCost(defense:GetAttribute(ATTR.Spent) :: number? or 0, hp, maxHp)
+		return hp, maxHp, cost, defense:GetAttribute(ATTR.RepairEnd) ~= nil
+	end
+
+	local function repair()
+		local defense = hovered
+		if not defense then
+			return
+		end
+		local hp, maxHp, cost, repairing = condition(defense)
+		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
+		local problem = if repairing
+			then "Already repairing"
+			elseif hp >= maxHp then "Not damaged"
+			elseif coins < cost then `Not enough coins · need {cost}`
+			else nil
+		if problem then
+			Ui.toast(problem)
+			Sounds.play("PlaceDenied")
+			if coins < cost and state:GetAttribute(MatchRules.ATTR.Phase) == "Build" then
+				OfferCard.report("ShortCoins")
+			end
+		else
+			repairDefense:FireServer(defense)
+			Sounds.play("RepairStart")
+		end
+	end
+
 	local function upgrade()
 		local defense = hovered
 		if not defense then
+			return
+		end
+		if defense:GetAttribute(ATTR.Broken) == true then
+			Ui.toast("Broken · repair it first")
+			Sounds.play("PlaceDenied")
 			return
 		end
 		local tier = UpgradeRules.tier(defense:GetAttribute(ATTR.Tier))
@@ -523,7 +569,16 @@ function BuildController.start()
 		end
 	end
 	upgradeButton.Activated:Connect(upgrade)
+	repairButton.Activated:Connect(repair)
 	sellButton.Activated:Connect(sell)
+	-- The touch Upgrade button repairs instead while the defense is damaged and not already repairing.
+	local function needsRepair(defense: Model?): boolean
+		if not defense then
+			return false
+		end
+		local hp, maxHp, _, repairing = condition(defense)
+		return hp < maxHp and not repairing
+	end
 
 	local function place()
 		local from = target and target.from
@@ -575,7 +630,13 @@ function BuildController.start()
 		setMenu(not menuOpen)
 	end)
 	local touchUpgrade = TouchControls.add("Upgrade", "UpperJump")
-	touchUpgrade.Activated:Connect(upgrade)
+	touchUpgrade.Activated:Connect(function()
+		if needsRepair(hovered) then
+			repair()
+		else
+			upgrade()
+		end
+	end)
 	local touchSell = TouchControls.add("Sell", "Second")
 	touchSell.Activated:Connect(sell)
 	Ui.paint(touchSell, COLOR.Sell)
@@ -592,8 +653,18 @@ function BuildController.start()
 		cardTitle.Text = if upgradable
 			then `{stats.displayName} · Tier {tier}/{UpgradeRules.MAX_TIER}`
 			else stats.displayName
-		local dazedFor = (defense:GetAttribute(ATTR.DazedUntil) :: number? or 0) - workspace:GetServerTimeNow()
-		cardState.Text = if dazedFor > 0 then `Dazed · {math.ceil(dazedFor)}s` else "Working"
+		local time = workspace:GetServerTimeNow()
+		local hp, maxHp, repairCost, repairing = condition(defense)
+		local broken = defense:GetAttribute(ATTR.Broken) == true
+		local dazedFor = (defense:GetAttribute(ATTR.DazedUntil) :: number? or 0) - time
+		local repairFor = math.max((defense:GetAttribute(ATTR.RepairEnd) :: number? or 0) - time, 0)
+		local status = if repairing
+			then `Repairing · {math.ceil(repairFor)}s`
+			elseif broken then "BROKEN"
+			elseif dazedFor > 0 then `Dazed · {math.ceil(dazedFor)}s`
+			else "Working"
+		cardState.Text = `HP {math.ceil(hp)}/{maxHp} · {status}`
+		cardState.TextColor3 = if broken then COLOR.Bad else COLOR.Cream
 		local nextTier = UpgradeRules.nextTier(id, tier)
 		if nextTier then
 			local lines = { `Tier {tier + 1}:` }
@@ -608,10 +679,21 @@ function BuildController.start()
 			upgradeButton.Text = if upgradable then "Max tier" else "No upgrades"
 			touchUpgrade.Text = if upgradable then "MAX" else "—"
 		end
-		local able = UpgradeRules.problem(id, tier, coins) == nil
+		local able = UpgradeRules.problem(id, tier, coins) == nil and not broken
 		Ui.paint(upgradeButton, if able then COLOR.Good else COLOR.Off, able)
 		Ui.paint(touchUpgrade, if able then COLOR.Good else COLOR.Off, able)
-		local refund = BuildRules.refund(defense:GetAttribute(ATTR.Spent) :: number? or 0)
+		local mayRepair = hp < maxHp and not repairing
+		repairButton.Text = if repairing
+			then "Repairing…"
+			elseif mayRepair then `{Ui.key(REPAIR_KEY.Name)}Repair · {repairCost}`
+			else "Repair · not damaged"
+		local affordable = mayRepair and coins >= repairCost
+		Ui.paint(repairButton, if affordable then COLOR.Good else COLOR.Off, affordable)
+		if mayRepair then
+			touchUpgrade.Text = `REPAIR\n{repairCost}`
+			Ui.paint(touchUpgrade, if affordable then COLOR.Good else COLOR.Off, affordable)
+		end
+		local refund = BuildRules.refund(defense:GetAttribute(ATTR.Spent) :: number? or 0, hp, maxHp)
 		sellButton.Text = `{Ui.key(SELL_KEY.Name)}Sell · {refund}`
 		touchSell.Text = `SELL\n{refund}`
 	end
@@ -624,6 +706,9 @@ function BuildController.start()
 			return
 		elseif input.KeyCode == UPGRADE_KEY then
 			upgrade()
+			return
+		elseif input.KeyCode == REPAIR_KEY then
+			repair()
 			return
 		elseif state:GetAttribute(MatchRules.ATTR.Phase) ~= "Build" then
 			return
@@ -947,7 +1032,7 @@ function BuildController.start()
 					tapRay = nil
 				end
 				if hovered then
-					hint = "[U] upgrade · [X] sell"
+					hint = "[U] upgrade · [H] repair · [X] sell"
 					showCard(hovered, coins)
 					local zone = DefenseRules.readZone(hovered:GetAttributes())
 					if zone then
