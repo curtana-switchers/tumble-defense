@@ -116,12 +116,20 @@ Config.LARGE_ENEMY_SIZE = 6
 -- Armored (ArmorRules): pieces an enemy can wear. Damage goes to the pieces first, outermost (lowest `order`)
 -- first, and carries over into the next piece and then HP. Heavy hits do ARMOR_HEAVY times damage to armor
 -- (Rusted doubles it again). While any piece is left the enemy only takes ARMOR_STATUSES (Shock and Ice get
--- through the metal, and rust eats it).
+-- through the metal, and rust eats it). Each piece worn also takes `knockResist` off every knock; at
+-- ARMOR_KNOCK_STUN or more in all the enemy doesn't fly at all, it's Staggered in place like a large one.
 Config.ARMOR = {
-	Shield = { mount = "Front", hpShare = 0.4, order = 1, color = Color3.fromRGB(150, 110, 70) },
-	Helmet = { mount = "Head", hpShare = 0.3, order = 2, color = Color3.fromRGB(175, 180, 190) },
-	Chestplate = { mount = "Chest", hpShare = 0.5, order = 3, color = Color3.fromRGB(150, 155, 165) },
+	Shield = { mount = "Front", hpShare = 0.4, order = 1, color = Color3.fromRGB(150, 110, 70), knockResist = 0.25 },
+	Helmet = { mount = "Head", hpShare = 0.3, order = 2, color = Color3.fromRGB(175, 180, 190), knockResist = 0.15 },
+	Chestplate = {
+		mount = "Chest",
+		hpShare = 0.5,
+		order = 3,
+		color = Color3.fromRGB(150, 155, 165),
+		knockResist = 0.35,
+	},
 } :: { [Types.ArmorId]: Types.ArmorStats }
+Config.ARMOR_KNOCK_STUN = 0.6
 Config.ARMOR_HEAVY = 2
 Config.ARMOR_STATUSES = { "Shocked", "Electrocuted", "Chilled", "Frozen", "Rusted" } :: { Types.StatusId }
 -- Coins a kill pays on top of the enemy's reward, per piece it spawned with.

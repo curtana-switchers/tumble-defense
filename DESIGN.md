@@ -306,7 +306,7 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 | Medium | Orc ✓ | medium | normal | normal | 2 | |
 | Heavy | Ogre ✓ | high | slow | barely moves | 5 | Needs more stacks to Freeze; Dazes defenses within reach |
 
-**Armored** ✓ (modifier, any size): armor pieces with their own HP take damage first; Heavy hits and Rusted double their damage; broken pieces tumble away and pay a bit more. While armored, only Shock and Ice statuses get through.
+**Armored** ✓ (modifier, any size): armor pieces with their own HP take damage first; Heavy hits and Rusted double their damage; broken pieces tumble away and pay a bit more. While armored, only Shock and Ice statuses get through. Each piece also resists knocks (Shield 25%, Helmet 15%, Chestplate 35%); at 60% or more a knock only Staggers it in place, so stripping armor brings back the tumbling.
 
 **Enchanted** ✓ (modifier, any size): glows and carries one aura in a radius (overlapping auras don't stack; strongest wins), each with signature particles. Hushed switches the aura off.
 

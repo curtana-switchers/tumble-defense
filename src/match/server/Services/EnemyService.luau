@@ -289,11 +289,11 @@ local function locate(enemy: Enemy, time: number): (Vector3, number)
 	return position, distance
 end
 
--- Adds `stacks` of `status` unless the enemy's armor keeps it out (ArmorRules.allows). One that `interrupts`
--- restarts the enemy's attack.
-local function addStatus(enemy: Enemy, status: Types.StatusId, stacks: number, time: number)
+-- Adds `stacks` of `status` unless the enemy's armor keeps it out (ArmorRules.allows; not with `throughArmor`).
+-- One that `interrupts` restarts the enemy's attack.
+local function addStatus(enemy: Enemy, status: Types.StatusId, stacks: number, time: number, throughArmor: boolean?)
 	if
-		ArmorRules.allows(enemy.armor, status)
+		(throughArmor or ArmorRules.allows(enemy.armor, status))
 		and StatusRules.apply(enemy.statuses, enemy.cc, status, stacks, time, enemy.stats.buildUp)
 		and Config.STATUSES[status].interrupts
 	then
@@ -649,8 +649,9 @@ local function blockedCells(): { [number]: true }
 	return BuildRules.blockedCells(list)
 end
 
--- Launches an enemy from where it is with `velocity` (studs per second), scaled by its size's knockback and its
--- resistance to knocks (the sideways part Knockback, the upward part Launch; StatusRules.resist).
+-- Launches an enemy from where it is with `velocity` (studs per second), scaled by its size's knockback, its
+-- armor (ArmorRules.knockResist) and its resistance to knocks (the sideways part Knockback, the upward part
+-- Launch; StatusRules.resist). Armor that stops knocks (ArmorRules.stopsKnocks) Staggers it in place instead.
 -- It flies, skids, then walks back to the path, never further along than it was. Returns false if the
 -- enemy is gone or already falling into a pit.
 function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
@@ -659,12 +660,20 @@ function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
 		return false
 	end
 	local time = now()
+	if ArmorRules.stopsKnocks(enemy.armor) then
+		addStatus(enemy, "Staggered", 1, time, true)
+		refresh(instance, enemy, time)
+		return true
+	end
 	local sideways = Vector3.new(velocity.X, 0, velocity.Z)
 	if sideways.Magnitude > 0 then
 		sideways *= StatusRules.resist(enemy.cc, "Knockback", time)
 	end
 	local up = if velocity.Y > 0 then velocity.Y * StatusRules.resist(enemy.cc, "Launch", time) else velocity.Y
-	local scaled = (sideways + Vector3.new(0, up, 0)) * enemy.stats.knockback * StatusRules.knockback(enemy.statuses)
+	local scaled = (sideways + Vector3.new(0, up, 0))
+		* enemy.stats.knockback
+		* StatusRules.knockback(enemy.statuses)
+		* (1 - ArmorRules.knockResist(enemy.armor))
 	if scaled.Magnitude > Config.KNOCK_MAX_SPEED then
 		scaled = scaled.Unit * Config.KNOCK_MAX_SPEED
 	end

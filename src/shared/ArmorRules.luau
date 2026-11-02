@@ -69,6 +69,20 @@ function ArmorRules.allows(state: Types.ArmorState, status: Types.StatusId): boo
 	return #state == 0 or allowed[status] == true
 end
 
+-- Share of a knock the pieces left in `state` take off (their `knockResist`, at most 1).
+function ArmorRules.knockResist(state: Types.ArmorState): number
+	local total = 0
+	for _, piece in state do
+		total += Config.ARMOR[piece.id].knockResist
+	end
+	return math.min(1, total)
+end
+
+-- True when the pieces left in `state` stop knocks outright (Config.ARMOR_KNOCK_STUN): Staggered instead.
+function ArmorRules.stopsKnocks(state: Types.ArmorState): boolean
+	return ArmorRules.knockResist(state) >= Config.ARMOR_KNOCK_STUN
+end
+
 -- What a kill pays: `reward` plus Config.ARMOR_REWARD of it per piece the enemy spawned with.
 function ArmorRules.reward(reward: number, pieces: number): number
 	return math.round(reward * (1 + Config.ARMOR_REWARD * pieces))

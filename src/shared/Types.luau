@@ -73,7 +73,8 @@ export type ArmorId = string
 
 -- `mount` = the EnemyLook mount point it sits on, `hpShare` = its HP as a share of the enemy's max HP,
 -- `color` its metal color. Damage goes to the pieces in `order` (lowest first).
-export type ArmorStats = { mount: string, hpShare: number, order: number, color: Color3 }
+-- `knockResist`: share of every knock it takes off while worn (ArmorRules.knockResist).
+export type ArmorStats = { mount: string, hpShare: number, order: number, color: Color3, knockResist: number }
 
 -- An enemy's pieces left and their HP, outermost first.
 export type ArmorState = { { id: ArmorId, hp: number } }
