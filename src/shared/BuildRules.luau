@@ -6,6 +6,7 @@
 -- EconomyService sets each player's ATTR.Coins.
 local Config = require(script.Parent.Config)
 local EnemyRules = require(script.Parent.EnemyRules)
+local FlowField = require(script.Parent.FlowField)
 local Types = require(script.Parent.Types)
 
 local BuildRules = {}
@@ -336,6 +337,23 @@ end
 -- Coins back for selling a defense that `spent` coins went into.
 function BuildRules.refund(spent: number): number
 	return math.floor(spent * Config.SELL_REFUND)
+end
+
+-- The walk cells of every standing blocking defense (Barricades, Thorn Hedges) among `defenses` (each placed
+-- defense's attributes), which knocked enemies bounce off (EnemyField.blocked). Server and clients both read
+-- Workspace[DEFENSES_FOLDER], so they agree.
+function BuildRules.blockedCells(defenses: { { [string]: unknown } }): { [number]: true }
+	local cells: { [number]: true } = {}
+	for _, attributes in defenses do
+		local id = attributes[BuildRules.ATTR.Defense]
+		local stats = if typeof(id) == "string" then Config.DEFENSES[id] else nil
+		if stats and stats.blocks and attributes[BuildRules.ATTR.Broken] ~= true then
+			for _, i in FlowField.decodeCells(attributes[BuildRules.ATTR.Cells]) do
+				cells[i] = true
+			end
+		end
+	end
+	return cells
 end
 
 return BuildRules

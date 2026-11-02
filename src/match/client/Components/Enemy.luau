@@ -18,6 +18,7 @@ local RunService = game:GetService("RunService")
 
 local ArmorLook = require(script.Parent.Parent.ArmorLook)
 local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
+local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local AuraLook = require(script.Parent.Parent.AuraLook)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Parent.Effects)
@@ -315,6 +316,13 @@ return function(instance: Instance): Types.Cleanup
 		if not knock then
 			plan, planAt = nil, nil
 		elseif knock.at ~= planAt then
+			local defenses = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)
+			local list = {}
+			local children: { Instance } = if defenses then defenses:GetChildren() else {}
+			for _, defense in children do
+				table.insert(list, defense:GetAttributes())
+			end
+			field.blocked = BuildRules.blockedCells(list)
 			local newPlan = EnemyRules.plan(field, path, knock, radius)
 			plan, planAt = newPlan, knock.at
 			bounces, bounced = EnemyRules.bounces(newPlan), 0

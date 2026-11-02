@@ -600,6 +600,17 @@ local function attack(
 	end
 end
 
+-- The cells of the standing blocking defenses, for knocks to bounce off (BuildRules.blockedCells).
+local function blockedCells(): { [number]: true }
+	local defenses = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)
+	local list = {}
+	local children: { Instance } = if defenses then defenses:GetChildren() else {}
+	for _, defense in children do
+		table.insert(list, defense:GetAttributes())
+	end
+	return BuildRules.blockedCells(list)
+end
+
 -- Launches an enemy from where it is with `velocity` (studs per second), scaled by its size's knockback and its
 -- resistance to knocks (the sideways part Knockback, the upward part Launch; StatusRules.resist).
 -- It flies, skids, then walks back to the path, never further along than it was. Returns false if the
@@ -624,6 +635,7 @@ function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
 	-- A stunned or stopped enemy (speed 0) still walks back, at its unstunned speed, rather than snapping to the path.
 	local speed = if enemy.speed > 0 then enemy.speed else enemy.stats.speed * enemy.auraSpeed
 	local knock: Types.Knock = { origin = origin, velocity = scaled, at = time, rejoinMax = rejoinMax, speed = speed }
+	field.blocked = blockedCells()
 	enemy.plan = EnemyRules.plan(field, enemy.path, knock, enemy.stats.size / 2)
 	instance:SetAttribute(ATTR.KnockSpeed, knock.speed)
 	instance:SetAttribute(ATTR.KnockOrigin, knock.origin)

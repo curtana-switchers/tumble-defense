@@ -430,13 +430,17 @@ local function cellCenter(walls: Types.WalkGrid, column: number, row: number): V
 	return walls.min + Vector3.new((column - 0.5) * walls.cell, 0, (row - 0.5) * walls.cell)
 end
 
--- True when a knocked body can't be in the cell at (column, row): off the grid, or closed and not over a pit
--- (enemies still fly and skid into pits, whose floor may be missing).
+-- True when a knocked body can't be in the cell at (column, row): off the grid, under a blocking defense, or
+-- closed and not over a pit (enemies still fly and skid into pits, whose floor may be missing).
 local function solidCell(field: Types.EnemyField, walls: Types.WalkGrid, column: number, row: number): boolean
 	if column < 1 or row < 1 or column > walls.columns or row > walls.rows then
 		return true
 	end
-	if walls.open[column + (row - 1) * walls.columns] then
+	local i = column + (row - 1) * walls.columns
+	if field.blocked and field.blocked[i] then
+		return true
+	end
+	if walls.open[i] then
 		return false
 	end
 	return EnemyRules.pitAt(field, cellCenter(walls, column, row)) == nil

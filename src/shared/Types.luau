@@ -470,8 +470,16 @@ export type Pit = { cframe: CFrame, size: Vector3 }
 -- Everything enemy motion needs to know about the arena. `routes` are the ways from the spawns to the Core
 -- (see FlowField); each enemy walks one. `min`/`max` bound the floor (X and Z only); the floor is flat at
 -- the path's height. `walls` = the walk grid (FlowField.Grid has these fields too): knocked enemies bounce off
--- its closed cells and its edge. See EnemyRules.
-export type EnemyField = { routes: { EnemyPath }, pits: { Pit }, min: Vector3, max: Vector3, walls: WalkGrid? }
+-- its closed cells, its edge and the `blocked` cells (standing blocking defenses, BuildRules.blockedCells, set
+-- just before each plan). See EnemyRules.
+export type EnemyField = {
+	routes: { EnemyPath },
+	pits: { Pit },
+	min: Vector3,
+	max: Vector3,
+	walls: WalkGrid?,
+	blocked: { [number]: true }?,
+}
 
 -- A walk grid's cells (FlowField): numbered column + (row - 1) * columns from the cell at `min`.
 export type WalkGrid = { min: Vector3, cell: number, columns: number, rows: number, open: { [number]: true } }
