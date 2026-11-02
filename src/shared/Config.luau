@@ -1464,6 +1464,12 @@ Config.AIM_MAX_PITCH = 80
 -- The server allows this many degrees more yaw, since the facing it sees lags the client's (ping plus
 -- replication, so a quick camera flick can be far ahead of it).
 Config.AIM_SERVER_YAW_SLACK = 90
+-- An attack starts where the attacker's client says it did (the server's trusted position runs behind a moving
+-- player, so its shots would start a few studs back and miss enemies beside them), when that is at most
+-- ATTACK_ORIGIN_TIME seconds of the player's walking plus ATTACK_ORIGIN_SLACK studs from the trusted position
+-- and no wall is in between (WeaponRules.originOffset).
+Config.ATTACK_ORIGIN_TIME = 0.35
+Config.ATTACK_ORIGIN_SLACK = 1.5
 -- A burst's later shots follow the enemy its first shot hit while it stays within this many degrees of the
 -- burst's aim (WeaponRules.track), so a fast enemy up close can't slip out of the line between shots.
 Config.AIM_TRACK_MAX = 30

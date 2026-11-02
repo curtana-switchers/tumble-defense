@@ -199,6 +199,13 @@ function WeaponRules.assist(
 	return best
 end
 
+-- How far an attack's start is moved from the trusted shoulders `trusted` to `claimed`, where the client says it
+-- attacked from: all the way when at most `maxGap` studs, else not at all.
+function WeaponRules.originOffset(trusted: Vector3, claimed: Vector3, maxGap: number): Vector3
+	local offset = claimed - trusted
+	return if offset.Magnitude <= maxGap then offset else Vector3.zero
+end
+
 -- A later shot of a burst aimed `aim` from `origin`, following the enemy of `radius` at `center` it locked onto:
 -- the unit direction to it, or nil once it is more than Config.AIM_TRACK_MAX degrees off the burst's aim and
 -- not touching the player's body.

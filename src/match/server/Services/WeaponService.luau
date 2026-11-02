@@ -1,9 +1,12 @@
 --!strict
 -- Each match player's weapon: the equipped id (WeaponRules.ATTR.Weapon), a held Tool rebuilt on every spawn,
--- and attacks. An attack arrives as an aim direction only. The server checks the interval, then runs each of
--- the form's strikes on time: from the character's shoulders where it is then, finding the hits itself (its
--- framework's hit shape) against enemy positions rewound by half the player's ping so it matches what they
--- saw. A burst's later shots follow the enemy its first one hit (WeaponRules.track). Damage is raised by the player's Damage buff (BuffService); a strike's status goes on every enemy it hits.
+-- and attacks. An attack arrives as an aim direction and where the client attacked from. The server checks the
+-- interval, then runs each of the form's strikes on time: from the character's trusted shoulders where they are
+-- then, moved by the client's lead when that is close and in sight (WeaponRules.originOffset; the trusted
+-- position runs behind a moving player), finding the hits itself (its framework's hit shape) against enemy
+-- positions rewound by half the player's ping so it matches what they saw. A burst's later shots follow the
+-- enemy its first one hit (WeaponRules.track). Damage is raised by the player's Damage buff (BuffService); a
+-- strike's status goes on every enemy it hits.
 -- The player's weapon threads (PerkService, PerkRules) change the attack's numbers, add statuses to every
 -- strike, an Infusion's element hit to the last one, bonus damage per enemy, and Livewire's arc. A Thrown
 -- weapon's strike flies out and back (WeaponRules.flight), checked every frame, hitting each enemy it meets
@@ -268,12 +271,16 @@ local function findHits(
 	return hits
 end
 
-local function attack(player: Player, sentAim: Vector3)
+local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 	local holder = holders[player]
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if not holder or not PlayerService.position(player) or not root or not root:IsA("BasePart") then
+	local trusted = PlayerService.position(player)
+	if not holder or not trusted or not root or not root:IsA("BasePart") then
 		return
 	end
+	local maxGap = Config.PLAYER_WALK_SPEED * BuffService.get(player, "Speed") * Config.ATTACK_ORIGIN_TIME
+		+ Config.ATTACK_ORIGIN_SLACK
+	local originOffset = WeaponRules.originOffset(WeaponRules.aimOrigin(trusted), sentOrigin, maxGap)
 	-- Held to the facing, as the client aims (WeaponRules.forwardAim, turned further by aim assist), so nobody
 	-- shoots behind themselves.
 	local facing = root.CFrame.LookVector
@@ -409,6 +416,9 @@ local function attack(player: Player, sentAim: Vector3)
 			return
 		end
 		local origin = WeaponRules.aimOrigin(position)
+		if not workspace:Raycast(origin, originOffset, arenaParams(character)) then
+			origin += originOffset
+		end
 		local hit = WeaponRules.framework(stats).hit
 		if hit == "Thrown" then
 			throw(step, origin, character)
@@ -441,9 +451,13 @@ end
 
 -- Call once. Weapon swaps arrive through LoadoutService.
 function WeaponService.start()
-	RemoteService.listen("RequestAttack", { Validate.unitVector3() }, function(player, aim)
-		attack(player, aim :: Vector3)
-	end)
+	RemoteService.listen(
+		"RequestAttack",
+		{ Validate.unitVector3(), Validate.vector3(1e5) },
+		function(player, aim, origin)
+			attack(player, aim :: Vector3, origin :: Vector3)
+		end
+	)
 	if RunService:IsStudio() then
 		local debugEquip = Instance.new("BindableEvent")
 		debugEquip.Name = "DebugEquipWeapon"

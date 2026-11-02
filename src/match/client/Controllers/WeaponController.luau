@@ -5,10 +5,11 @@
 -- turned toward the enemy nearest it by aim assist (WeaponRules.assist, more on touch screens):
 -- a tap is one attack (buffered if the last one isn't done), holding repeats at the form's interval, releasing
 -- starts no new one (WeaponRules.wantsAttack). On touch screens the Attack pad does the same; dragging on it
--- turns the camera. The client only sends the aim direction (RequestAttack); WeaponService runs the strikes
--- and finds the hits. Tracers (from the muzzle), swing flashes, sounds and camera recoil per strike are this
+-- turns the camera. The client only sends the aim direction and where it attacked from (RequestAttack);
+-- WeaponService runs the strikes and finds the hits. Tracers (from the muzzle), swing flashes, sounds and camera recoil per strike are this
 -- client's own guess at the result. Thrown weapons fly for every player (from their Aim attribute), the held
--- one hidden meanwhile, with a hit sound at each enemy they pass.
+-- one hidden meanwhile, with a hit sound at each enemy they pass. In Studio, the LocalPlayer's DebugHits attribute
+-- prints what each attack aimed at.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -346,6 +347,17 @@ function WeaponController.start()
 			aim = if flat.Magnitude > 1e-3 then flat.Unit else facing
 		end
 		local picked = if pick then { part = parts[pick], radius = targets[pick].radius } else nil
+		if RunService:IsStudio() and player:GetAttribute("DebugHits") == true then
+			local seen = {}
+			for _, body in enemyBodies() do
+				table.insert(seen, `{body.model.Name} {body.part.Position}`)
+			end
+			print(
+				`[DebugAim] origin {origin} facing {facing} crosshair on {target} in sight {#targets}/{#seen}`,
+				`pick {if picked then picked.part.Parent and picked.part.Parent.Name else "-"} aim {aim}`,
+				table.concat(seen, "; ")
+			)
+		end
 		return aim, aimPoint(Ray.new(origin, aim), character, range), picked
 	end
 
@@ -356,8 +368,8 @@ function WeaponController.start()
 		local link = PerkRules.weaponLink(WeaponRules.link(stats, WeaponAnimator.attacked(stats.interval)), threads)
 		local reach = if ray then link.range else link.range + Config.MELEE_REACH_FORGIVE
 		local aim, target, picked = takeAim(character, root, stats.range, reach, not ray)
-		requestAttack:FireServer(aim)
 		local origin = WeaponRules.aimOrigin(root.Position)
+		requestAttack:FireServer(aim, origin)
 		local flat = Vector3.new(aim.X, 0, aim.Z)
 		if stats.startSound then
 			Sounds.play(stats.startSound, root.Position)
