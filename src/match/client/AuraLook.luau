@@ -1,6 +1,7 @@
 --!strict
 -- How an Enchanted enemy shows off its aura, mostly with particles, all in the aura's color: twinkling stars
--- around the body, the aura's own signature (Gust: wisps streaming upward; Static: crackling sparks), motes
+-- around the body, the aura's own signature (Gust: wisps streaming upward; Static: crackling sparks; Mend: slow
+-- rising motes; Ward: a shimmering shell; Gloom: dark smoke sinking), motes
 -- rising from the edge of the ground ring that marks how far the aura reaches, and a pulsing glow. It bursts in
 -- its color when the enemy pops, and all of it switches off while the enemy is Hushed. Local to this client; the Enemy component builds and moves it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -86,6 +87,55 @@ local function signature(attachment: Attachment, radius: number, aura: Types.Aur
 		sparks.Squash = NumberSequence.new(-2)
 		sparks.Size = NumberSequence.new(radius * 0.18)
 		sparks.Rotation = NumberRange.new(0, 360)
+	elseif aura.look == "Mend" then
+		local motes = emitter(attachment, aura.color, SPARKLE)
+		motes.Rate = 5 * radius
+		motes.Lifetime = NumberRange.new(1.2, 1.8)
+		motes.Speed = NumberRange.new(2, 4)
+		motes.EmissionDirection = Enum.NormalId.Top
+		motes.SpreadAngle = Vector2.new(60, 60)
+		motes.Acceleration = Vector3.new(0, 2, 0)
+		motes.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.4, radius * 0.35),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+	elseif aura.look == "Ward" then
+		-- Slow sparkles that stay with the body, a shimmering shell around it.
+		local shell = emitter(attachment, aura.color, SPARKLE)
+		shell.Rate = 10 * radius
+		shell.Lifetime = NumberRange.new(0.6, 1)
+		shell.Speed = NumberRange.new(radius * 2, radius * 2.4)
+		shell.Drag = 8
+		shell.SpreadAngle = Vector2.new(180, 180)
+		shell.LockedToPart = true
+		shell.RotSpeed = NumberRange.new(-90, 90)
+		shell.Size = NumberSequence.new(radius * 0.22)
+		shell.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.3, 0.2),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+	elseif aura.look == "Gloom" then
+		-- Dark smoke that doesn't glow, sinking and spreading.
+		local smoke = emitter(attachment, aura.color, SMOKE)
+		smoke.Color = ColorSequence.new(aura.color, Color3.new(0.05, 0.04, 0.08))
+		smoke.LightEmission = 0
+		smoke.Rate = 6 * radius
+		smoke.Lifetime = NumberRange.new(1, 1.6)
+		smoke.Speed = NumberRange.new(1, 3)
+		smoke.EmissionDirection = Enum.NormalId.Bottom
+		smoke.SpreadAngle = Vector2.new(70, 70)
+		smoke.RotSpeed = NumberRange.new(-40, 40)
+		smoke.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, radius * 0.4),
+			NumberSequenceKeypoint.new(1, radius * 1.2),
+		})
+		smoke.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.25, 0.4),
+			NumberSequenceKeypoint.new(1, 1),
+		})
 	end
 end
 

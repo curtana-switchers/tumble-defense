@@ -1,7 +1,7 @@
 --!strict
 -- Pure Enchanted rules: what the auras around a spot do to it, and which enemies attack defenses. Testable
--- through MCP. EnemyService lists the aura carriers every Config.AURA_TICK and asks these for each enemy (speed)
--- and DefenseService for each defense (cooldown).
+-- through MCP. EnemyService lists the aura carriers every Config.AURA_TICK and asks these for each enemy (speed,
+-- heal, ward) and player (Gloom), and DefenseService for each defense (cooldown).
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
 
@@ -10,14 +10,25 @@ local AuraRules = {}
 -- An Enchanted enemy right now: its aura and ground position.
 export type Carrier = { aura: Types.AuraId, position: Vector3 }
 
--- The biggest multiplier `pick` gives among the auras of `carriers` that reach `position` (1 when none do).
-local function strongest(carriers: { Carrier }, position: Vector3, pick: (Types.AuraStats) -> number?): number
-	local best = 1
+-- The strongest value `pick` gives among the auras of `carriers` that reach `position` (`neutral` when none
+-- do): the biggest, or the smallest when `lower` (a debuff).
+local function strongest(
+	carriers: { Carrier },
+	position: Vector3,
+	pick: (Types.AuraStats) -> number?,
+	neutral: number?,
+	lower: boolean?
+): number
+	local best = neutral or 1
 	for _, carrier in carriers do
 		local stats = Config.AURAS[carrier.aura]
 		local value = stats and pick(stats)
 		local offset = position - carrier.position
-		if value and value > best and Vector3.new(offset.X, 0, offset.Z).Magnitude <= stats.radius then
+		if
+			value
+			and (if lower then value < best else value > best)
+			and Vector3.new(offset.X, 0, offset.Z).Magnitude <= stats.radius
+		then
 			best = value
 		end
 	end
@@ -36,6 +47,31 @@ function AuraRules.cooldown(carriers: { Carrier }, position: Vector3): number
 	return strongest(carriers, position, function(stats)
 		return stats.cooldown
 	end)
+end
+
+-- Share of its max HP per second healed for an enemy at `position` (Mending; 0 when none).
+function AuraRules.heal(carriers: { Carrier }, position: Vector3): number
+	return strongest(carriers, position, function(stats)
+		return stats.heal
+	end, 0)
+end
+
+-- Share cut off the duration of statuses landing on an enemy at `position` (Warding; 0 when none).
+function AuraRules.ward(carriers: { Carrier }, position: Vector3): number
+	return strongest(carriers, position, function(stats)
+		return stats.ward
+	end, 0)
+end
+
+-- Move speed and damage multipliers for a player at `position` (Gloom; 1 when none).
+function AuraRules.gloom(carriers: { Carrier }, position: Vector3): (number, number)
+	local speed = strongest(carriers, position, function(stats)
+		return stats.playerSpeed
+	end, 1, true)
+	local damage = strongest(carriers, position, function(stats)
+		return stats.playerDamage
+	end, 1, true)
+	return speed, damage
 end
 
 -- True when an enemy of `stats` carrying `aura` (if any) hits defenses as well as players.

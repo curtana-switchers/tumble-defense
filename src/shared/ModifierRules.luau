@@ -2,7 +2,8 @@
 -- Pure modifier layers, testable through MCP. Every change to a player's speed, damage or resistance is a buff
 -- (BuffService) and every change to a defense's cooldown or power is a defense modifier (DefenseService). Both
 -- are kept per source (a string such as "Jamming" or "SpeedBoots"): the same source replaces its own entry.
--- Buffs of the same kind don't stack: the strongest wins. Defense modifiers from different sources multiply,
+-- Buffs of the same kind don't stack: the strongest wins. Debuffs (a value below neutral, such as Gloom) don't
+-- stack either: the strongest buff and the strongest debuff of a kind both apply. Defense modifiers from different sources multiply,
 -- and any one that switches the defense off (Dazed) does.
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
@@ -31,15 +32,21 @@ local function neutral(kind: BuffKind): number
 	return if kind == "Resistance" then 0 else 1
 end
 
--- The strongest active `kind` among `buffs` at server time `time` (neutral when none beats it).
+-- The active `kind` among `buffs` at server time `time`: the strongest buff with the strongest debuff (neutral
+-- when there are neither).
 function ModifierRules.buff(buffs: { [string]: Buff }, kind: BuffKind, time: number): number
-	local best = neutral(kind)
+	local base = neutral(kind)
+	local best, worst = base, base
 	for _, buff in buffs do
-		if buff.kind == kind and time < buff.untilTime and buff.value > best then
-			best = buff.value
+		if buff.kind == kind and time < buff.untilTime then
+			best = math.max(best, buff.value)
+			worst = math.min(worst, buff.value)
 		end
 	end
-	return if kind == "Resistance" then math.min(best, Config.BUFF_MAX_RESISTANCE) else best
+	if kind == "Resistance" then
+		return math.min(best, Config.BUFF_MAX_RESISTANCE) + worst
+	end
+	return best * worst
 end
 
 -- Removes the buffs that have run out by `time`. True when any did.

@@ -46,11 +46,12 @@ export type EnemyStats = {
 	attacksDefenses: boolean?,
 }
 
--- A key of Config.AURAS ("Swift", "Jamming"), the aura of an Enchanted enemy. Plain string, like StatusId.
+-- A key of Config.AURAS ("Swift", "Mending"), the aura of an Enchanted enemy. Plain string, like StatusId.
 export type AuraId = string
 
--- An aura's signature particles (AuraLook): wisps streaming upward, or crackling sparks.
-export type AuraLook = "Gust" | "Static"
+-- An aura's signature particles (AuraLook): wisps streaming upward, crackling sparks, slow rising motes, a
+-- shimmering shell, or dark smoke sinking.
+export type AuraLook = "Gust" | "Static" | "Mend" | "Ward" | "Gloom"
 
 -- An Enchanted enemy's aura (AuraRules). It reaches `radius` studs along the ground from the enemy's middle, the
 -- enemy itself included, and glows `color`. Every optional effect is off when nil; where auras overlap, the
@@ -66,6 +67,13 @@ export type AuraStats = {
 	cooldown: number?,
 	-- The enemy carrying it also hits defenses in reach (Dazing them).
 	attacksDefenses: boolean?,
+	-- Share of their max HP per second enemies in it heal.
+	heal: number?,
+	-- Share cut off the duration of statuses landing on enemies in it.
+	ward: number?,
+	-- Move speed and damage multipliers (below 1) for players in it, as debuffs (BuffService).
+	playerSpeed: number?,
+	playerDamage: number?,
 }
 
 -- A key of Config.ARMOR ("Helmet", "Shield"), an armor piece of an Armored enemy. Plain string, like StatusId.

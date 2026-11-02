@@ -38,6 +38,7 @@ return {
 			{ kind = "Goblin", count = 14, interval = 0.5 },
 			{ kind = "Orc", count = 8, interval = 1, delay = 3, armor = { "Helmet" } },
 			{ kind = "Goblin", count = 4, interval = 1.5, delay = 5, aura = "Swift" },
+			{ kind = "Orc", count = 1, interval = 0, delay = 6, aura = "Mending" },
 			{ kind = "Ogre", count = 2, interval = 4, delay = 8, armor = { "Shield", "Helmet" } },
 		},
 		{
@@ -46,6 +47,7 @@ return {
 			{ kind = "Goblin", count = 10, interval = 0.5, delay = 7, armor = { "Helmet" } },
 			{ kind = "Orc", count = 2, interval = 4, delay = 5, aura = "Jamming" },
 			{ kind = "Ogre", count = 1, interval = 0, delay = 10, aura = "Swift" },
+			{ kind = "Orc", count = 1, interval = 0, delay = 8, aura = "Warding" },
 		},
 		{
 			{ kind = "Goblin", count = 12, interval = 0.4, armor = { "Shield", "Helmet" } },
@@ -53,6 +55,7 @@ return {
 			{ kind = "Ogre", count = 4, interval = 3, delay = 6, armor = { "Helmet" } },
 			{ kind = "Orc", count = 3, interval = 3, delay = 3, aura = "Swift" },
 			{ kind = "Ogre", count = 1, interval = 0, delay = 9, armor = { "Helmet" }, aura = "Jamming" },
+			{ kind = "Orc", count = 1, interval = 0, delay = 6, aura = "Gloom" },
 		},
 		{
 			{ kind = "Ogre", count = 5, interval = 2.5, armor = { "Shield", "Helmet", "Chestplate" } },
@@ -60,6 +63,8 @@ return {
 			{ kind = "Goblin", count = 16, interval = 0.35, delay = 5 },
 			{ kind = "Goblin", count = 4, interval = 2, delay = 6, aura = "Swift" },
 			{ kind = "Orc", count = 3, interval = 4, delay = 4, armor = { "Helmet" }, aura = "Jamming" },
+			{ kind = "Ogre", count = 1, interval = 0, delay = 8, aura = "Mending" },
+			{ kind = "Orc", count = 1, interval = 0, delay = 10, aura = "Warding" },
 		},
 		{
 			{ kind = "Goblin", count = 20, interval = 0.3, armor = { "Helmet" } },
@@ -68,6 +73,8 @@ return {
 			{ kind = "Ogre", count = 2, interval = 6, delay = 3, aura = "Swift" },
 			{ kind = "Orc", count = 4, interval = 3, delay = 4, armor = { "Helmet" }, aura = "Jamming" },
 			{ kind = "Goblin", count = 6, interval = 1, delay = 12, aura = "Swift" },
+			{ kind = "Orc", count = 2, interval = 6, delay = 6, aura = "Gloom" },
+			{ kind = "Ogre", count = 1, interval = 0, delay = 9, armor = { "Helmet" }, aura = "Warding" },
 		},
 	},
 } :: { [string]: { Types.Wave } }

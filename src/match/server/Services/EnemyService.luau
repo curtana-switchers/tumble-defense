@@ -8,8 +8,9 @@
 -- under the enemy), and surfaces add statuses through `applyStatus`. Defeats go to the `onDefeated` listener
 -- (kill rewards) with their Combo Multiplier (EnemyRules.comboMultiplier, from the distinct statuses at death). Armored enemies (ArmorRules) soak damage with their pieces first and only take some statuses;
 -- Shatter knocks a piece off. Defense hits also track the enemy's Juggle (`juggle`), with bonus coins via `onJuggle`.
--- Enchanted enemies carry an aura (AuraRules): every Config.AURA_TICK the carriers are listed, auras speed up
--- enemies in them, and `cooldownAt` tells DefenseService how much they jam a spot; Hushed carriers' auras
+-- Enchanted enemies carry an aura (AuraRules): every Config.AURA_TICK the carriers are listed, auras speed up,
+-- heal (Mending) and ward (Warding: shorter statuses) enemies in them, slow and weaken players in them (Gloom,
+-- BuffService debuffs that run out unless renewed), and `cooldownAt` tells DefenseService how much they jam a spot; Hushed carriers' auras
 -- are off. Ogres and some auras' carriers also hit defenses in reach (the `setDefenses` list and hit function, which Dazes them
 -- or damages ones with HP; never blocking ones), checked every Config.ENEMY_ATTACK_TICK. Walls (Barricades, the
 -- `setDefenses` walls) only redirect enemies: one is attacked only by an enemy whose route breaks through it
@@ -27,6 +28,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
 local AuraRules = require(ReplicatedStorage.Shared.AuraRules)
+local BuffService = require(script.Parent.BuffService)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
@@ -56,6 +58,8 @@ type Enemy = {
 	aura: Types.AuraId?,
 	-- Speed multiplier from the auras it stands in (AuraRules.speed).
 	auraSpeed: number,
+	-- Share cut off its statuses' durations by the auras it stands in (AuraRules.ward).
+	ward: number,
 	-- Set while knocked; walking resumes when it ends.
 	plan: Types.KnockPlan?,
 	nextAttackAt: number,
@@ -212,6 +216,7 @@ function EnemyService.spawn(
 		armored = #armorState,
 		aura = aura,
 		auraSpeed = 1,
+		ward = 0,
 		nextAttackAt = 0,
 		statuses = {},
 		cc = {},
@@ -294,7 +299,7 @@ end
 local function addStatus(enemy: Enemy, status: Types.StatusId, stacks: number, time: number, throughArmor: boolean?)
 	if
 		(throughArmor or ArmorRules.allows(enemy.armor, status))
-		and StatusRules.apply(enemy.statuses, enemy.cc, status, stacks, time, enemy.stats.buildUp)
+		and StatusRules.apply(enemy.statuses, enemy.cc, status, stacks, time, enemy.stats.buildUp, enemy.ward)
 		and Config.STATUSES[status].interrupts
 	then
 		enemy.nextAttackAt = math.max(enemy.nextAttackAt, time + enemy.stats.attackCooldown)
@@ -514,7 +519,11 @@ local function tickStatuses(time: number)
 	end
 end
 
--- Lists the Enchanted enemies (not Hushed ones) and gives every enemy its aura speed. Runs every Config.AURA_TICK.
+-- How long a Gloom debuff lasts unless the next aura tick renews it.
+local GLOOM_HOLD = Config.AURA_TICK * 2
+
+-- Lists the Enchanted enemies (not Hushed ones), gives every enemy its aura speed and ward, heals the ones in
+-- Mending and debuffs the players in Gloom. Runs every Config.AURA_TICK.
 local function tickAuras(time: number)
 	table.clear(carriers)
 	local positions: { [Folder]: Vector3 } = {}
@@ -526,10 +535,29 @@ local function tickAuras(time: number)
 		end
 	end
 	for instance, enemy in enemies do
-		local auraSpeed = AuraRules.speed(carriers, positions[instance])
+		local position = positions[instance]
+		enemy.ward = AuraRules.ward(carriers, position)
+		local heal = AuraRules.heal(carriers, position)
+		if heal > 0 and enemy.hp < enemy.stats.maxHp then
+			enemy.hp = math.min(enemy.stats.maxHp, enemy.hp + enemy.stats.maxHp * heal * Config.AURA_TICK)
+			instance:SetAttribute(ATTR.Hp, enemy.hp)
+		end
+		local auraSpeed = AuraRules.speed(carriers, position)
 		if auraSpeed ~= enemy.auraSpeed then
 			enemy.auraSpeed = auraSpeed
 			refresh(instance, enemy, time)
+		end
+	end
+	if #carriers == 0 then
+		return
+	end
+	for _, target in PlayerService.targets() do
+		local speed, damage = AuraRules.gloom(carriers, target.position)
+		if speed < 1 then
+			BuffService.add(target.player, "Gloom:Speed", "Speed", speed, GLOOM_HOLD)
+		end
+		if damage < 1 then
+			BuffService.add(target.player, "Gloom:Damage", "Damage", damage, GLOOM_HOLD)
 		end
 	end
 end

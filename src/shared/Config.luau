@@ -146,6 +146,22 @@ Config.AURAS = {
 		cooldown = 2,
 		attacksDefenses = true,
 	},
+	Mending = {
+		displayName = "Mending",
+		color = Color3.fromRGB(255, 120, 170),
+		look = "Mend",
+		radius = 12,
+		heal = 0.06,
+	},
+	Warding = { displayName = "Warding", color = Color3.fromRGB(150, 200, 255), look = "Ward", radius = 12, ward = 0.5 },
+	Gloom = {
+		displayName = "Gloom",
+		color = Color3.fromRGB(90, 70, 140),
+		look = "Gloom",
+		radius = 14,
+		playerSpeed = 0.75,
+		playerDamage = 0.75,
+	},
 } :: { [Types.AuraId]: Types.AuraStats }
 -- Seconds between aura updates (who is in which aura).
 Config.AURA_TICK = 0.25
@@ -1898,7 +1914,7 @@ Config.PERKS = {
 		kind = "Dare",
 		text = "More enemies carry an aura",
 		tradeoff = "+10 coins and +15 score per enchanted kill",
-		auras = { "Swift", "Jamming" },
+		auras = { "Swift", "Jamming", "Mending", "Warding", "Gloom" },
 		auraChance = 0.2,
 		coins = 10,
 		score = 15,
