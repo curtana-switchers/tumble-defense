@@ -5,7 +5,7 @@ An original action trap-and-tower defense game. It takes inspiration from the ac
 Target vision from the 2026-11-01 design review. ✓ = built. Names of unbuilt items are proposals; the user can rename them.
 
 ## Pitch
-Build silly gadgets, grab a weapon, and knock waves of clumsy goblins, orcs and ogres away from your Core. Barricades funnel them into a killbox; a Sprinkler soaks them, a Zapper electrocutes the wet group, and a Spring Pad launches whoever survives into a pit.
+Build silly gadgets, grab a weapon, and knock waves of clumsy goblins, orcs and ogres away from your Core. Barricades funnel them into a killbox; a Rain Cloud soaks them, a Lightning Spire electrocutes the wet group, and a Spring Pad launches whoever survives into a pit.
 
 ## Pillars
 1. **Killbox**: Barricades reroute enemies into corridors lined with floor, wall and ceiling traps that work together.
@@ -30,7 +30,7 @@ A run is a sequence of **rounds**; each round is a **build phase** then a **comb
 - **Survival** ✓: 1 team, 1–6 players.
 - **Versus**: two teams (1v1 up to 6v6) side by side on mirrored maps, phases synced: effectively two Survival runs. In the build phase a team can spend coins to **send** extra enemies into the other's next wave. The queue only starts balanced matches; uneven teams vote, and the smaller team gets a handicap (extra coins and Core HP).
 - Players have HP ✓, enemies attack nearby players, a downed player respawns after a short delay.
-- **Player buffs:** every change to a player's speed, damage or resistance (Cheer Banner, Gloom, Speed Boots…) goes through one buff system ✓; buffs of the same kind don't stack (the strongest wins). The server's movement check uses the buffed speed.
+- **Player buffs:** every change to a player's speed, damage or resistance (War Banner, Gloom, Speed Boots…) goes through one buff system ✓; buffs of the same kind don't stack (the strongest wins). The server's movement check uses the buffed speed.
 
 ## Win / lose
 - **Lose**: the Core's HP reaches 0, or a **surrender** vote passes ✓. The run ends, unless the team takes a **Second Chance** ✓ (see Monetization).
@@ -105,13 +105,13 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 
 ## Defenses
 - **Trap:** fires when an enemy enters its trigger zone, then waits out a cooldown ✓. **Tower:** has a range, picks a target and attacks it ✓.
-- **Placement** ✓: snaps to a grid on floors (F), walls (W) and ceilings (C); each form fits listed surfaces. Facing (R) sets force direction (Spring Pad, Wall Puncher, Flame Spout…). Barricades drag into lines; a blocking placement previews the new routes ✓. Zones and lane tints show while placing.
+- **Placement** ✓: snaps to a grid on floors (F), walls (W) and ceilings (C); each form fits listed surfaces. Facing (R) sets force direction (Spring Pad, Battering Ram, Dragon Head…). Barricades drag into lines; a blocking placement previews the new routes ✓. Zones and lane tints show while placing.
 - **Pathing** ✓: enemies pathfind over the floor grid from their spawn to the Core (flow field, keeping to the middle of corridors); each spawn has 2 alternate routes taken in turn, so lanes stay in use. Barricades reroute them ✓; placement never seals every path ✓. Physics hits knock enemies off their route, and they walk back afterward ✓.
 - **Daze** ✓: large enemies and Jamming carriers never damage defenses; their hits **Daze** them (off for a few seconds, visible effect).
 - **Durability** (2026-11-01, comes with the first explosion source): every defense has HP, rising with its upgrade tiers. Nothing targets defenses for damage; they only take **collateral** damage from explosions (exploding enemies, boss slams, later explosive traps), so a tight killbox risks losing several at once. A defense left with at least 1 HP recovers to 50% when the next build phase starts; one at 0 HP is **broken**: it stops working (a broken Barricade stops blocking, and routes go through the gap) and stays at 0 until repaired. A damaged Barricade blocks like a whole one.
 - **Repair**: a Repair button (and key) on the defense card beside Upgrade and Sell, in both phases (within reach in combat, like upgrading). Cost = missing HP share × coins spent on it × a repair rate (e.g. 50%), so a broken one costs the most. Repairing takes time: about 1 s per 10% of HP restored (10 s from broken); details open (whether the player must stay near, whether the defense works meanwhile). Selling refunds the usual share minus the repair cost; the minimum refund for a broken one is open.
 - **Identity rule:** each family keeps its identity (Kinetic always moves enemies, Ricochet always bounces, Mechanical always feels like a contraption). Specializations extend it, never erase it.
-- **Defense modifiers:** every change to a defense's cooldown or power (Jamming, Dazed, Wind-Up Key, Overclock, threads) goes through one modifier layer ✓.
+- **Defense modifiers:** every change to a defense's cooldown or power (Jamming, Dazed, Mana Crystal, Overclock, threads) goes through one modifier layer ✓.
 - **Juggle** ✓: hits from different defenses while an enemy is still flying or skidding build a Juggle count (+25% damage and a few coins per step, capped at x5); a trap re-arms at half cooldown for a juggled enemy.
 
 | Family | Form | Mount | Kind | Effect |
@@ -119,41 +119,41 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | Barricade | Barricade ✓ | F | block | Blocks and reroutes enemies; never targeted: enemies always take an open way, however long, and a placement that would seal every path is refused; no upgrades; HP like every defense (Durability), broken at 0 |
 | | Thorn Hedge ✓ | F | block | Takes a slot, drags into lines; a wall meant to be attacked: unlike the Barricade it may close a path, and enemies smash through it when every way around is much longer; every second it pricks each enemy touching it or right beside it (damage + Slowed), attacking or passing; HP, upgrades raise HP and thorns |
 | Kinetic | Spring Pad ✓ | F | trap | Launches up and along its arrow; light enemies fly far, heavy ones only lifted |
-| | Wall Puncher ✓ | W | trap | Boxing glove pushes enemies sideways along its facing |
-| | Bonker ✓ | C | trap | Mallet slam: area damage + Staggered |
-| | Grabby Claw ✓ | W | trap | Grabs a large enemy: Slowed + Staggered; weak vs small ones |
-| Sentry | Dart Popper ✓ | F/W | tower | Rapid volleys of foam darts vs groups; low damage per hit |
-| | Cork Ballista ✓ | F/W | tower | Slow, accurate, armor-piercing cork bolts |
-| | Zapper Coil ✓ | F/W | tower | Shocks the strongest enemy, chaining to nearby enemies (more when Wet) |
-| | Sunbeam Lens | F/W | tower | Focused beam vs large single targets |
-| Ricochet | Bowling Cannon | W | tower | Bouncing bowling balls, impact damage |
-| | Sparkle Bouncer | W | tower | Faster magic bolts, more bounces, less damage per hit |
-| Elemental | Flame Spout ✓ | W | trap | Fire cone: Burning |
-| | Magma Dropper ✓ | C | trap | Drops lava that leaves Lava spots |
-| | Rust Sprayer ✓ | W/C | trap | Rusty mist: Rusted |
-| | Frost Blower ✓ | C | trap | Freezing air: Chilled → Frozen |
-| | Sprinkler ✓ | C | trap | Soaks an area: Wet, leaves Puddles (was a floor tower) |
-| Rune | Snap Tiles ✓ | F | trap | Pop up on pass: burst damage |
+| | Battering Ram ✓ | W | trap | Ram pushes enemies sideways along its facing |
+| | Stone Crusher ✓ | C | trap | Stone slam: area damage + Staggered |
+| | Iron Claw ✓ | W | trap | Grabs a large enemy: Slowed + Staggered; weak vs small ones |
+| Sentry | Arrow Tower ✓ | F/W | tower | Rapid volleys of arrows vs groups; low damage per hit |
+| | Ballista ✓ | F/W | tower | Slow, accurate, armor-piercing bolts |
+| | Lightning Spire ✓ | F/W | tower | Shocks the strongest enemy, chaining to nearby enemies (more when Wet) |
+| | Sun Prism | F/W | tower | Focused beam vs large single targets |
+| Ricochet | Boulder Cannon | W | tower | Bouncing boulders, impact damage |
+| | Wisp Orb | W | tower | Faster magic bolts, more bounces, less damage per hit |
+| Elemental | Dragon Head ✓ | W | trap | Fire cone: Burning |
+| | Lava Cauldron ✓ | C | trap | Drops lava that leaves Lava spots |
+| | Rust Gargoyle ✓ | W/C | trap | Rusty mist: Rusted |
+| | Frost Gargoyle ✓ | C | trap | Freezing air: Chilled → Frozen |
+| | Rain Cloud ✓ | C | trap | Soaks an area: Wet, leaves Puddles (was a floor tower) |
+| Rune | Spike Tiles ✓ | F | trap | Pop up on pass: burst damage |
 | | Hot Coals ✓ | F | trap | Burning patch (Lava surface) |
-| | Goo Patch ✓ | F | trap | Sticky patch: Slowed (Goo surface) |
+| | Tar Pit ✓ | F | trap | Sticky patch: Slowed (Goo surface) |
 | | Icicle Tiles | F | trap | Ice spikes on entry: damage + Chilled |
-| | Mouse Trap ✓ | F | trap | Roots 1 enemy; heavy ones only Staggered |
+| | Snare ✓ | F | trap | Roots 1 enemy; heavy ones only Staggered |
 | | Bramble Bed | F | trap | Spreading brambles: area Rooted |
 | | Jinx Sigil | F/W/C | trap | Jinx effect set by its Inscription (see threads) |
-| | Magnet Plate | F | trap | Pulls enemies to its center; low damage, no slow |
-| Mechanical | Spin Brushes | W | trap | Car-wash brushes: sustained contact damage |
-| | Wrecking Ball ✓ | C | trap | Swings across the lane on an interval |
-| | Frisbee Launcher | W | trap | Disc flies through enemies and comes back (can hit twice) |
+| | Lodestone Rune | F | trap | Pulls enemies to its center; low damage, no slow |
+| Mechanical | Thornwheel | W | trap | Spinning thorny wheel: sustained contact damage |
+| | Swinging Log ✓ | C | trap | Swings across the lane on an interval |
+| | Chakram Launcher | W | trap | Chakram flies through enemies and comes back (can hit twice) |
 | Support | Healing Flower | F | aura | Heals players over time in its radius; no revive; doesn't stack |
-| | Cheer Banner | F | aura | Move speed and/or damage resistance; doesn't stack |
+| | War Banner | F | aura | Move speed and/or damage resistance; doesn't stack |
 | | Bounty Board | F | aura | Tags a few enemies per wave with Bounty: bonus coins on kill (elites more), capped per wave |
-| | Wind-Up Key | F | aura | Small cooldown cut for nearby traps; diminishing stacking; not on itself or other Keys |
+| | Mana Crystal | F | aura | Small cooldown cut for nearby traps; diminishing stacking; not on itself or other Crystals |
 | Summoning | Gnome Hut | F | gate | Periodic gnome helpers per **Contract** (picked at placement); long cooldown, team cap, limited HP and lifespan; can't block or hold bosses for good |
 | | Decoy Dummy | F | gate | Draws melee and ranged attention; limited HP, ~no damage; can't taunt bosses for good |
 
 Contracts: **Brawlers** (2 weak melee gnomes, distract and delay), **Slingshot** (1 fixed ranged gnome, reliable damage, fragile), **Jinxer** (1 caster, periodic Exposed or Hushed, little damage).
 
-Dropped from the old plan: Dart Wall (→ Dart Popper), Flame Vent (→ Flame Spout), Goo Spitter (→ Goo Patch), Oil Dripper, Petrify Lantern.
+Dropped from the old plan: Dart Wall (→ Arrow Tower), Flame Vent (→ Dragon Head), Goo Spitter (→ Tar Pit), Oil Dripper, Petrify Lantern.
 
 ## Elements, statuses, surfaces and reactions
 Everything here is a data table in Config ✓.
@@ -162,23 +162,23 @@ Everything here is a data table in Config ✓.
 
 | Status | Effect | Sources |
 |:-|:-|:-|
-| Wet ✓ | Harmless alone; sets up reactions, puts out Burning, Zapper chains +1 | Sprinkler, Puddle |
-| Burning ✓ | Fire damage over time | Flame Spout, Magma Dropper, Hot Coals, Cinder thread |
-| Chilled ✓ | Slower moving and attacking; stacks into Frozen | Frost Blower, Icicle Tiles, Frost thread |
+| Wet ✓ | Harmless alone; sets up reactions, puts out Burning, Lightning Spire chains +1 | Rain Cloud, Puddle |
+| Burning ✓ | Fire damage over time | Dragon Head, Lava Cauldron, Hot Coals, Cinder thread |
+| Chilled ✓ | Slower moving and attacking; stacks into Frozen | Frost Gargoyle, Icicle Tiles, Frost thread |
 | Frozen ✓ | Full stop at max Chill | Chill build-up, Flash Freeze |
-| Shocked ✓ | Short stun plus a little damage | Zapper Coil, Charged Puddle |
-| Slowed ✓ | Slower moving | Goo Patch, Grabby Claw, Grapple Gun (replaces Slimed) |
-| Rooted ✓ | Can't move, can still act | Bramble Bed, Mouse Trap |
-| Staggered ✓ | Interrupts its current action (not a stun) | Bonker, Grabby Claw, Mouse Trap (heavy), blunt weapons, Concussive thread (replaces enemy Dazed) |
-| Rusted ✓ | Armor pieces take more damage, physical resistance down (capped) | Rust Sprayer, Rust thread, Foam Blaster |
-| Exposed ✓ | Takes more damage from everything (capped) | Jinx Sigil, Jinxer, Jinx thread, Twin Pokers, Jinx Book |
+| Shocked ✓ | Short stun plus a little damage | Lightning Spire, Charged Puddle |
+| Slowed ✓ | Slower moving | Tar Pit, Iron Claw, Hook Crossbow (replaces Slimed) |
+| Rooted ✓ | Can't move, can still act | Bramble Bed, Snare |
+| Staggered ✓ | Interrupts its current action (not a stun) | Stone Crusher, Iron Claw, Snare (heavy), blunt weapons, Concussive thread (replaces enemy Dazed) |
+| Rusted ✓ | Armor pieces take more damage, physical resistance down (capped) | Rust Gargoyle, Rust thread, Repeater Crossbow |
+| Exposed ✓ | Takes more damage from everything (capped) | Jinx Sigil, Jinxer, Jinx thread, Twin Daggers, Jinx Book |
 | Weakened ✓ | Deals less damage | Jinx Sigil, Jinx thread |
 | Hushed ✓ | No auras or special abilities; interrupts casts | Jinx Sigil, Jinxer |
-| Bruised ✓ | Physical damage over time | Foam Sword, Bruiser thread |
+| Bruised ✓ | Physical damage over time | Short Sword, Bruiser thread |
 
 Dropped: Stiff, Petrified, Oiled, Slimed (no sources left).
 
-**Tags** (not statuses, not counted by the Combo Multiplier): **Marked** ✓ (sentries prefer it; Suction Longbow, Killbox Mark), **Bounty** (Bounty Board), **Jinxed** (has Exposed or Weakened from a Jinx source).
+**Tags** (not statuses, not counted by the Combo Multiplier): **Marked** ✓ (sentries prefer it; Longbow, Killbox Mark), **Bounty** (Bounty Board), **Jinxed** (has Exposed or Weakened from a Jinx source).
 
 **Displacement** (not statuses, but crowd control): knockback, launch, pull.
 
@@ -212,7 +212,7 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 
 ## Weapons
 - One weapon form per loadout. **No specials and no charge attacks**: depth comes from threads. Wind-up and recovery are fine for weight.
-- Input ✓: tap = 1 attack; hold = repeat at the attack interval; release = no new attacks, the current one finishes; aim sets direction. Every melee form is a 3-hit chain (2026-11-02), cycled while held; a burst is one cycle; the Boomerang throws again when it returns; Confetti Bombs never reload; the Sunbeam Staff pulses while held.
+- Input ✓: tap = 1 attack; hold = repeat at the attack interval; release = no new attacks, the current one finishes; aim sets direction. Every melee form is a 3-hit chain (2026-11-02), cycled while held; a burst is one cycle; the Boomerang throws again when it returns; Alchemist's Bombs never reload; the Sunbeam Staff pulses while held.
 - Built on 7 shared **frameworks** ✓ (Blade, Blunt, Bow, Crossbow, Wand, Thrown so far); each form is a data config (model and animations, attack sequence, speed, damage and element, reach or projectile, area, status build-up, knockback/stagger, compatible threads).
 - Third-person camera with an over-the-shoulder aim mode ✓. To consider: ranged shots fly straight from the character; camera shake as a setting on mobile.
 
@@ -228,25 +228,25 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 
 | Framework | Form | Behavior | Niche |
 |:-|:-|:-|:-|
-| Blade | Foam Sword ✓ | 3-hit chain, balanced | Light Bruised (pairs with Rooted) |
-| | Giant Foam Sword | Slow wide cleaves | Knocks enemies into hazards |
-| | Twin Pokers | Very fast, short range, low damage per hit | Stacks Exposed |
-| Polearm | Poke Spear | Fast thrusts, long reach, pierces a line | Pushes light enemies back |
-| | Mop Halberd | Slow wide sweeps, cut + impact | Sweeps groups into hazards |
-| Blunt | Bonk Hammer ✓ | 3-hit chain: two quick bonks, then a hard bonk that Staggers, knockback | Strong vs Rusted |
-| | Mega Mallet | Slow overhead, high single-target and armor damage | Elite killer |
-| | Sock Flail | Delayed-impact sweeps, wider than the hammer | Knocks groups into hazards |
-| Bow | Suction Longbow ✓ | Accurate, moderate rate, long range | Applies Marked |
-| | Quick Bow | Fast light arrows, low damage | Fast status application |
-| | Spread Bow | Fan of arrows, strong close/mid, poor long | Vs groups pulled by Magnet Plate |
-| Crossbow | Foam Blaster ✓ | Short burst per cycle | Light Rusted |
-| | Cork Popper | 1 high-penetration bolt, slow reload | Vs Rusted targets |
-| | Grapple Gun | Tether: Slowed and pulls light enemies; heavy ones resist | Pulls into floor traps |
-| Wand | Sparkle Wand ✓ | Rapid small bolts, very responsive | Easy status setup |
+| Blade | Short Sword ✓ | 3-hit chain, balanced | Light Bruised (pairs with Rooted) |
+| | Greatsword | Slow wide cleaves | Knocks enemies into hazards |
+| | Twin Daggers | Very fast, short range, low damage per hit | Stacks Exposed |
+| Polearm | Spear | Fast thrusts, long reach, pierces a line | Pushes light enemies back |
+| | Halberd | Slow wide sweeps, cut + impact | Sweeps groups into hazards |
+| Blunt | War Hammer ✓ | 3-hit chain: two quick blows, then a hard blow that Staggers, knockback | Strong vs Rusted |
+| | Maul | Slow overhead, high single-target and armor damage | Elite killer |
+| | Flail | Delayed-impact sweeps, wider than the hammer | Knocks groups into hazards |
+| Bow | Longbow ✓ | Accurate, moderate rate, long range | Applies Marked |
+| | Shortbow | Fast light arrows, low damage | Fast status application |
+| | Volley Bow | Fan of arrows, strong close/mid, poor long | Vs groups pulled by Lodestone Rune |
+| Crossbow | Repeater Crossbow ✓ | Short burst per cycle | Light Rusted |
+| | Arbalest | 1 high-penetration bolt, slow reload | Vs Rusted targets |
+| | Hook Crossbow | Tether: Slowed and pulls light enemies; heavy ones resist | Pulls into floor traps |
+| Wand | Spark Wand ✓ | Rapid small bolts, very responsive | Easy status setup |
 | | Sunbeam Staff | Pulse stream while held, long range | Bonus vs debuffed enemies (capped) |
 | | Jinx Book | Slow semi-homing runes, low damage | Applies Exposed |
 | Thrown | Boomerang ✓ | Out and back, can hit twice | Narrow corridors, groups |
-| | Confetti Bombs | Auto-lobbed short-fuse bombs, area | Knockback into hazards |
+| | Alchemist's Bombs | Auto-lobbed short-fuse bombs, area | Knockback into hazards |
 | — | Unarmed ✓ | Weak punches, knockback, loud satisfying sounds | For fun; levels like any form |
 
 Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (their elements come from Infusion threads).
@@ -256,12 +256,12 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 - Data-driven: a new thread is a Config entry, not a new system. Each thread lists compatible families or forms; incompatible ones never appear for that player's loadout. No duplicate thread on one item.
 - Slots ✓: a trap form takes up to 2 **Specializations**; a weapon takes 1 **Technique** + 1 **Infusion or Synergy**. Weapon threads belong to the player: after a weapon swap, ones the new weapon can't use go dormant (still holding their slot).
 - Dares ✓ are team-wide: one player's pick changes everyone's waves and pays the team; once taken it leaves every pool.
-- Run boons ✓: Spring Step (speed), Thick Skin (resistance), Piggy Bank (coins once).
+- Run boons ✓: Spring Step (speed), Thick Skin (resistance), Coin Purse (coins once).
 
 **Trap Specializations** (more per family as data):
-- Kinetic ✓: **Hair Trigger** (shorter cooldown, less damage), **Heavyweight** (launches harder, longer cooldown), **Dizzying** (hits Stagger, less damage; not the Bonker).
+- Kinetic ✓: **Hair Trigger** (shorter cooldown, less damage), **Heavyweight** (launches harder, longer cooldown), **Dizzying** (hits Stagger, less damage; not the Stone Crusher).
 - Elemental ✓: **Wide Spill** (wider surface, longer cooldown), **Quick Drip** (shorter cooldown, smaller surface).
-- Zapper Coil ✓: **Long Arc** (chains further, less damage), **Overcharge** (more damage, longer cooldown).
+- Lightning Spire ✓: **Long Arc** (chains further, less damage), **Overcharge** (more damage, longer cooldown).
 - Sentry: **Skyhunter** (prefers flying, better vertical aim, weaker vs ground), **Boss Hunter** (prefers elites), **Mage Hunter** (prefers casters and ranged), **Piercing** (+1 pierce, less damage).
 - Ricochet: **Magnet Core** (impacts pull enemies together; less damage, fewer bounces), **Split Shot** (splits into fragments after its last bounce; less main damage).
 - Jinx Sigil Inscriptions (Jinx Sigil only): **Wobble** (Weakened), **Expose** (Exposed), **Hush** (Hushed).
@@ -287,10 +287,10 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 
 | Thread | Effect | Pairs with |
 |:-|:-|:-|
-| Shatterpoint | Bonus vs Chilled/Frozen | Frost Blower, Frost |
-| Livewire | Hitting a Wet enemy arcs to 1 nearby (internal cooldown) | Sprinkler, Storm |
-| Rust Buster | Bonus vs Rusted | Rust Sprayer + Cork Popper / Mega Mallet |
-| Snare Hunter | Bonus vs Rooted | Bramble Bed, Mouse Trap + melee |
+| Shatterpoint | Bonus vs Chilled/Frozen | Frost Gargoyle, Frost |
+| Livewire | Hitting a Wet enemy arcs to 1 nearby (internal cooldown) | Rain Cloud, Storm |
+| Rust Buster | Bonus vs Rusted | Rust Gargoyle + Arbalest / Maul |
+| Snare Hunter | Bonus vs Rooted | Bramble Bed, Snare + melee |
 | Jinx Collector | Killing a Jinxed enemy passes a weaker jinx to 1 nearby | Jinx Sigil + Jinx Book |
 | Pinball | Bonus impact damage on launched or knocked enemies | Kinetic + blunt |
 | Killbox Mark | Hits apply Marked; the next trap hit on it consumes it for a small bonus | Any damage trap |
@@ -331,7 +331,8 @@ A decorated social hub: queue pads (Survival ✓, Versus), group forming, loadou
 
 ## Look and feel
 - Bright, chunky, cartoony low-poly in a standard Roblox style, kid-friendly classic fantasy. Saturated colors, bouncy animations, confetti hits.
-- Theme: fantasy keeps run by gnome-style tinkerers (which is why the defenses are gadgets), defended against goblins, orcs and ogres.
+- Theme: fantasy keeps run by gnome tinkerers (which is why the defenses mix contraptions and rune magic), defended against goblins, orcs and ogres.
+- Names (2026-11-02): cartoony fantasy RPG, never toy-themed (no foam, cork, bonk, sparkle); every trap, tower and weapon name in this file follows it.
 - Playful mood: wobbly enemies, springy traps, cheerful music.
 
 ## Design rules
