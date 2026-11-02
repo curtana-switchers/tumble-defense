@@ -530,7 +530,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		return match.wave
 	end, sandbox)
 	ShopService.start(canBuild, MapService.getShops(match.arena))
-	EnemyService.start(MapService.getPits(match.arena), min, max, onReachedCore)
+	EnemyService.start(match.arena, MapService.getPits(match.arena), min, max, onReachedCore)
 	RouteService.start(match.arena)
 	EnemyService.onDefeated(function(kind, armored, multiplier, enchanted)
 		EconomyService.payKill(kind, armored, multiplier, match.players)

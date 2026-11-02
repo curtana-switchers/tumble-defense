@@ -22,7 +22,7 @@ export type MatchMode = "Survival"
 export type MatchResult = "Won" | "Lost" | "Surrendered"
 
 -- Small, medium and large. See DESIGN.md, Enemies.
-export type EnemyKind = "Goblin" | "Orc" | "Ogre"
+export type EnemyKind = "Goblin" | "Orc" | "Ogre" | "GoblinArcher"
 
 -- `speed` in studs per second, `size` = body diameter in studs.
 -- `knockback` scales every launch: above 1 flies further, below 1 resists.
@@ -44,6 +44,22 @@ export type EnemyStats = {
 	color: Color3,
 	-- Also hits defenses in reach (Dazing them), not just players.
 	attacksDefenses: boolean?,
+	-- Ranged: shoots players with a bow instead of hitting them (it still hits walls it stops at).
+	bow: EnemyBow?,
+}
+
+-- A Ranged enemy's bow (EnemyService): with a living player in sight within `range` studs of its middle, it
+-- stops and draws for `draw` seconds, then looses one arrow straight at where that player is then, flying
+-- `arrowSpeed` studs per second for up to `reach` studs; the first player within `arrowRadius` of its line
+-- takes `damage`. Arrows stop at walls. It walks on and draws again `cooldown` seconds after the shot.
+export type EnemyBow = {
+	range: number,
+	draw: number,
+	cooldown: number,
+	damage: number,
+	arrowSpeed: number,
+	arrowRadius: number,
+	reach: number,
 }
 
 -- A key of Config.AURAS ("Swift", "Mending"), the aura of an Enchanted enemy. Plain string, like StatusId.

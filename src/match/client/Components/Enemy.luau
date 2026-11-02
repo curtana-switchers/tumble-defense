@@ -22,6 +22,7 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local AuraLook = require(script.Parent.Parent.AuraLook)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Parent.Effects)
+local EnemyArrows = require(script.Parent.Parent.EnemyArrows)
 local EnemyAnimator = require(script.Parent.Parent.EnemyAnimator)
 local EnemyLook = require(script.Parent.Parent.EnemyLook)
 local MatchHud = require(script.Parent.Parent.Controllers.MatchHud)
@@ -59,6 +60,15 @@ local STATUS_SOUND_GAP = 0.2
 local BOUNCE_LATE = 0.3
 local BOUNCE_SOUND_GAP = 0.06
 local DUST_COLOR = Color3.fromRGB(225, 218, 200)
+-- Ranged (EnemyBow): it faces its aim while drawing and this long after the shot. A thin aim line runs from the
+-- bow to the target while it draws, fading in from AIM_LINE_FADE to AIM_LINE_SOLID transparency. An arrow seen
+-- more than SHOT_LATE seconds after it was loosed isn't shown.
+local AIM_HOLD = 0.45
+local AIM_LINE_COLOR = Color3.fromRGB(255, 70, 60)
+local AIM_LINE_WIDTH = 0.12
+local AIM_LINE_FADE = 0.95
+local AIM_LINE_SOLID = 0.35
+local SHOT_LATE = 0.5
 
 type Shown = { stats: Types.StatusStats, stacks: number }
 
@@ -230,6 +240,23 @@ return function(instance: Instance): Types.Cleanup
 	local groundY = path.points[1].Y
 	-- Seconds of animation not yet posed (far enemies pose in bigger steps).
 	local pending = 0
+	-- Ranged: the telegraph line from its bow to what it aims at, hidden unless drawing.
+	local aimLine: Part? = nil
+	if stats.bow then
+		local line = Instance.new("Part")
+		line.Name = "AimLine"
+		line.Anchored = true
+		line.CanCollide = false
+		line.CanQuery = false
+		line.CanTouch = false
+		line.CastShadow = false
+		line.Material = Enum.Material.Neon
+		line.Color = AIM_LINE_COLOR
+		line.Transparency = 1
+		line.Size = Vector3.one * AIM_LINE_WIDTH
+		line.Parent = model
+		aimLine = line
+	end
 
 	-- Colors every tinted part: its own color, leaning toward the top status, flashing white while hurt.
 	local function paint(hurt: number)
@@ -289,6 +316,17 @@ return function(instance: Instance): Types.Cleanup
 			if sound and before == nil and attributes[name] ~= nil and lastCenter then
 				Sounds.playSpaced(sound, STATUS_SOUND_GAP, lastCenter)
 			end
+		elseif name == ATTR.ShotAt and stats.bow then
+			local at, from, direction =
+				attributes[ATTR.ShotAt], attributes[ATTR.ShotFrom], attributes[ATTR.ShotDirection]
+			if
+				typeof(at) == "number"
+				and typeof(from) == "Vector3"
+				and typeof(direction) == "Vector3"
+				and workspace:GetServerTimeNow() - at < SHOT_LATE
+			then
+				EnemyArrows.fire(from, direction, at, stats.bow)
+			end
 		elseif name == ATTR.ComboAt and lastCenter then
 			local combo = attributes[ATTR.Combo]
 			local color = comboColor(combo)
@@ -344,9 +382,32 @@ return function(instance: Instance): Types.Cleanup
 		end
 		local walking = phase == "Walk" or phase == "Return"
 		local step = if last then (position - last).Magnitude else 0
+		-- Ranged: turns to its aim while drawing and just after the shot.
+		local drawAt, shotAt, aimAt = attributes[ATTR.DrawAt], attributes[ATTR.ShotAt], attributes[ATTR.AimAt]
+		local drawing = typeof(drawAt) == "number" and not (typeof(shotAt) == "number" and shotAt >= drawAt)
+		local aiming = drawing or (typeof(shotAt) == "number" and time - shotAt < AIM_HOLD)
+		local heading = direction
+		if aiming and typeof(aimAt) == "Vector3" then
+			local flat = Vector3.new(aimAt.X - position.X, 0, aimAt.Z - position.Z)
+			if flat.Magnitude > 1e-3 then
+				heading = flat.Unit
+			end
+		end
 		if walking then
 			walked += step
-			facing = if facing then facing:Lerp(direction, 1 - math.exp(-TURN_RATE * dt)).Unit else direction
+			facing = if facing then facing:Lerp(heading, 1 - math.exp(-TURN_RATE * dt)).Unit else heading
+		end
+		if aimLine then
+			local bow = stats.bow :: Types.EnemyBow
+			if walking and drawing and typeof(aimAt) == "Vector3" then
+				local from = EnemyRules.bowPoint(position, stats.size)
+				local progress = math.clamp((time - (drawAt :: number)) / bow.draw, 0, 1)
+				aimLine.Transparency = AIM_LINE_FADE + (AIM_LINE_SOLID - AIM_LINE_FADE) * progress
+				aimLine.Size = Vector3.new(AIM_LINE_WIDTH, AIM_LINE_WIDTH, (aimAt - from).Magnitude)
+				aimLine.CFrame = CFrame.lookAt((from + aimAt) / 2, aimAt)
+			else
+				aimLine.Transparency = 1
+			end
 		end
 		last = position
 		local look = facing or direction

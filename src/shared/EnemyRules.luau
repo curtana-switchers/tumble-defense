@@ -46,6 +46,13 @@ EnemyRules.ATTR = table.freeze({
 	Aura = "Aura",
 	-- True while Marked (EnemyService.mark).
 	Marked = "Marked",
+	-- Ranged (EnemyBow): DrawAt = server time it started drawing (nil once a draw is cut short), AimAt = where
+	-- it aims (the target's position, kept up while drawing), ShotAt/ShotFrom/ShotDirection = its latest arrow.
+	DrawAt = "DrawAt",
+	AimAt = "AimAt",
+	ShotAt = "ShotAt",
+	ShotFrom = "ShotFrom",
+	ShotDirection = "ShotDirection",
 	BoundsMin = "BoundsMin",
 	BoundsMax = "BoundsMax",
 	RoutesVersion = "RoutesVersion",
@@ -818,6 +825,20 @@ end
 -- The score a kill with Combo Multiplier `multiplier` adds.
 function EnemyRules.killScore(multiplier: number): number
 	return math.round(Config.KILL_SCORE * multiplier)
+end
+
+-- Where a Ranged enemy (EnemyBow) standing at ground point `position` looses its arrows from: its bow, at the
+-- height of its middle-upper body.
+function EnemyRules.bowPoint(position: Vector3, size: number): Vector3
+	return position + Vector3.new(0, size * 0.6, 0)
+end
+
+-- How far `point` is from the segment `a`-`b`.
+function EnemyRules.segmentGap(a: Vector3, b: Vector3, point: Vector3): number
+	local line = b - a
+	local length = line:Dot(line)
+	local t = if length > 0 then math.clamp((point - a):Dot(line) / length, 0, 1) else 0
+	return (a + line * t - point).Magnitude
 end
 
 return EnemyRules

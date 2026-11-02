@@ -19,7 +19,15 @@ local STYLES: { [Types.EnemyKind]: Style } = {
 	Goblin = { stride = 1.4, bob = 0.3, sway = 0.08, leg = 0.8, arm = 0.7, smash = false },
 	Orc = { stride = 2.2, bob = 0.3, sway = 0.1, leg = 0.6, arm = 0.45, smash = false },
 	Ogre = { stride = 3.5, bob = 0.35, sway = 0.14, leg = 0.45, arm = 0.25, smash = true },
+	GoblinArcher = { stride = 1.4, bob = 0.3, sway = 0.08, leg = 0.8, arm = 0.5, smash = false },
 }
+
+-- Ranged draw (EnemyBow): the bow comes up over the first RAISE_SHARE of the draw while the string hand nocks,
+-- then the string is pulled back to the end of the draw. After the shot the bow is held SHOT_HOLD seconds, then
+-- lowered over SHOT_LOWER.
+local RAISE_SHARE = 0.35
+local SHOT_HOLD = 0.15
+local SHOT_LOWER = 0.3
 
 -- One attack pose: arm turn (X forward, Y across, Z out to the side, for the +X arm), weapon wrist turn, body
 -- twist (Y) and forward lean (X).
@@ -122,6 +130,8 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 	local attackAt: number? = nil
 	local windFrom = 0
 	local swings = 0
+	local bow, bowParts = stats.bow, look.bow
+	local nocked = false
 
 	local animator = {} :: Animator
 
@@ -246,13 +256,58 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 			bones[if side == 1 then "ArmR" else "ArmL"] =
 				around(if side == 1 then pivots.ArmR else pivots.ArmL, armTurn(euler, side))
 		end
-		-- Only the Ogre holds a weapon, in its +X hand, and only smashes swing the wrist.
+		-- Ranged: how far the bow is raised (`aim`) and the string drawn (`pull`), 0..1.
+		local aim, pull, drawing = 0, 0, false
+		if bow and bowParts then
+			local drawAt = state.attributes[EnemyRules.ATTR.DrawAt]
+			local shotAt = state.attributes[EnemyRules.ATTR.ShotAt]
+			if typeof(drawAt) == "number" and not (typeof(shotAt) == "number" and shotAt >= drawAt) then
+				local t = (state.time - drawAt) / bow.draw
+				aim = smooth(math.clamp(t / RAISE_SHARE, 0, 1))
+				pull = smooth(math.clamp((t - RAISE_SHARE) / (1 - RAISE_SHARE), 0, 1))
+				drawing = true
+			elseif typeof(shotAt) == "number" then
+				aim = 1 - smooth(math.clamp((state.time - shotAt - SHOT_HOLD) / SHOT_LOWER, 0, 1))
+			end
+			if aim > 0 then
+				-- The hands move to the shooting spots (the bow stays upright, facing forward).
+				bones.ArmR = CFrame.new((bowParts.aimR - bowParts.handR) * aim) * bones.ArmR:Lerp(CFrame.identity, aim)
+				local stringHand = if drawing then bowParts.nock:Lerp(bowParts.drawn, pull) else bowParts.nock
+				bones.ArmL = CFrame.new((stringHand - bowParts.handL) * aim) * bones.ArmL:Lerp(CFrame.identity, aim)
+			end
+		end
+		-- The Ogre's club and the Archer's bow are in the +X hand; only smashes swing the wrist.
 		bones.Weapon = bones.ArmR * around(pivots.Weapon, CFrame.Angles(swing.wrist, 0, 0))
 
 		for _, joint in look.joints do
 			local frame = body * bones[joint.bone] * joint.base
 			local position = feet + (frame.Position - feet) * scale
 			joint.weld.C0 = CFrame.new(position) * frame.Rotation
+		end
+
+		if bowParts then
+			-- The string runs from each limb tip to the string hand while drawn, else straight to its middle.
+			local function placed(point: Vector3): Vector3
+				return feet + (point - feet) * scale
+			end
+			local weapon = body * bones.Weapon
+			local middle = if drawing and pull > 0
+				then placed((body * bones.ArmL) * bowParts.handL)
+				else placed(weapon * bowParts.rest)
+			for i, tip in { bowParts.top, bowParts.bottom } do
+				local joint = bowParts.strings[i]
+				local from = placed(weapon * tip)
+				local part = joint.weld.Part1 :: BasePart
+				local length = (middle - from).Magnitude
+				part.Size = Vector3.new(part.Size.X, part.Size.Y, math.max(length, 0.05))
+				joint.weld.C0 = CFrame.lookAt((from + middle) / 2, middle)
+			end
+			if drawing ~= nocked then
+				nocked = drawing
+				for _, part in bowParts.arrow do
+					part.Transparency = if drawing then 0 else 1
+				end
+			end
 		end
 	end
 

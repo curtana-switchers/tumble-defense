@@ -109,6 +109,29 @@ Config.ENEMIES = {
 		color = Color3.fromRGB(175, 125, 200),
 		attacksDefenses = true,
 	},
+	-- Ranged: stops to shoot players it can see, a telegraphed draw, then an arrow they can sidestep.
+	GoblinArcher = {
+		maxHp = 45,
+		speed = 15,
+		coreDamage = 1,
+		size = 2.6,
+		knockback = 1.5,
+		attackDamage = 4,
+		attackReach = 2,
+		attackCooldown = 1,
+		buildUp = 1,
+		reward = 16,
+		color = Color3.fromRGB(165, 195, 80),
+		bow = {
+			range = 30,
+			draw = 0.7,
+			cooldown = 2.5,
+			damage = 10,
+			arrowSpeed = 50,
+			arrowRadius = 1.6,
+			reach = 45,
+		},
+	},
 } :: { [Types.EnemyKind]: Types.EnemyStats }
 -- Enemies at least this wide (studs) count as large: defenses with `largeStatuses` give them those instead.
 Config.LARGE_ENEMY_SIZE = 6
@@ -1141,6 +1164,9 @@ Config.SOUNDS = {
 	SwordWhack = { id = "116848640384306", volume = 0.6, pitch = 1 },
 	WandZap = { id = "131769328240982", volume = 0.25, pitch = 1 },
 	BowTwang = { id = "90381682846702", volume = 0.5, pitch = 1 },
+	-- Goblin Archer arrows (stand-ins: the Longbow's twang, lower; a Barricade knock where one lands).
+	ArcherLoose = { id = "90381682846702", volume = 0.45, pitch = 0.8 },
+	ArrowThunk = { id = "76379580176167", volume = 0.35, pitch = 1.4 },
 	BoomerangThrow = { id = "126113097588570", volume = 0.5, pitch = 1 },
 	BoomerangWhirr = { id = "108798518589868", volume = 0.3, pitch = 1 },
 	BoomerangHit = { id = "124943164372567", volume = 0.5, pitch = 1 },

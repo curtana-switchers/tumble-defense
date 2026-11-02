@@ -15,6 +15,9 @@
 -- or damages ones with HP; never blocking ones), checked every Config.ENEMY_ATTACK_TICK. Walls (Barricades, the
 -- `setDefenses` walls) only redirect enemies: one is attacked only by an enemy whose route breaks through it
 -- (FlowField route `breaks`), which stops on reaching it and attacks it until it is gone, then walks on.
+-- Ranged enemies (EnemyBow) don't hit players: in sight and range of one they stop and draw (DrawAt, AimAt),
+-- then loose an arrow (ShotAt/ShotFrom/ShotDirection) that flies straight, run here every frame, until it hits
+-- a player, a wall or its reach. A knock, stun or interrupting status cuts the draw short.
 -- Defenses read `snapshot`, every enemy's body built once per frame. `mark` tags an enemy Marked for a while
 -- (not a status: no Combo Multiplier), which bodies carry so towers shoot it first. `primeKillbox` (Killbox Mark)
 -- also Marks it and readies a damage bonus that the next defense hit uses up (`takeKillbox`).
@@ -75,6 +78,19 @@ type Enemy = {
 	-- Killbox Mark: the bonus the next defense hit gets, until when.
 	killboxBonus: number,
 	killboxUntil: number,
+	-- Ranged: the player it is drawing on, since when; `cut` = an interrupting status will end the draw.
+	drawing: { at: number, target: Player, cut: boolean? }?,
+}
+
+-- A Ranged enemy's arrow in flight: it is at `from + direction * speed * (time - at)`, up to `reach` studs.
+type Arrow = {
+	from: Vector3,
+	direction: Vector3,
+	speed: number,
+	at: number,
+	reach: number,
+	damage: number,
+	radius: number,
 }
 
 -- An enemy's body at some moment: `position` is its ground point, `radius` its body radius, `left` its route
@@ -130,6 +146,11 @@ local defenseHit: (defense: Model, damage: number) -> () = function(_defense: Mo
 local hitListener: ((position: Vector3, element: Types.Element) -> ())?
 local defeatListener: DefeatListener?
 local juggleListener: ((coins: number) -> ())?
+local arrows: { Arrow } = {}
+-- Arrows and archers' sight lines stop at the arena and placed defenses (set each frame in `start`).
+local sightParams = RaycastParams.new()
+sightParams.FilterType = Enum.RaycastFilterType.Include
+sightParams.RespectCanCollide = true
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -157,9 +178,9 @@ local function defeated(instance: Folder, enemy: Enemy)
 	end
 end
 
--- Walking speed after statuses and auras; 0 while a wall stops it.
+-- Walking speed after statuses and auras; 0 while a wall stops it or it draws its bow.
 local function speedOf(enemy: Enemy): number
-	if enemy.blocker then
+	if enemy.blocker or enemy.drawing then
 		return 0
 	end
 	return enemy.stats.speed * StatusRules.speed(enemy.statuses) * enemy.auraSpeed
@@ -303,6 +324,9 @@ local function addStatus(enemy: Enemy, status: Types.StatusId, stacks: number, t
 		and Config.STATUSES[status].interrupts
 	then
 		enemy.nextAttackAt = math.max(enemy.nextAttackAt, time + enemy.stats.attackCooldown)
+		if enemy.drawing then
+			enemy.drawing.cut = true
+		end
 	end
 end
 
@@ -666,6 +690,114 @@ local function attack(
 	end
 end
 
+-- Ends a Ranged enemy's draw without a shot; it walks on.
+local function cancelDraw(instance: Folder, enemy: Enemy, time: number)
+	if enemy.drawing then
+		enemy.drawing = nil
+		instance:SetAttribute(ATTR.DrawAt, nil)
+		refresh(instance, enemy, time)
+	end
+end
+
+-- True when nothing solid stands between `from` and `to`.
+local function inSight(from: Vector3, to: Vector3): boolean
+	return workspace:Raycast(from, to - from, sightParams) == nil
+end
+
+-- A Ranged enemy's turn: while drawing it keeps aiming at its target and looses the arrow once the draw is done
+-- (or gives up if it was knocked, stunned or interrupted, or the target is gone); else, with its cooldown up, it
+-- starts drawing on the nearest living player in range and in sight.
+local function shoot(
+	instance: Folder,
+	enemy: Enemy,
+	bow: Types.EnemyBow,
+	time: number,
+	targets: { PlayerService.Target }
+)
+	local drawing = enemy.drawing
+	local from = EnemyRules.bowPoint((locate(enemy, time)), enemy.stats.size)
+	if drawing then
+		local target = PlayerService.position(drawing.target)
+		if drawing.cut or enemy.plan or StatusRules.stunned(enemy.statuses) or not target then
+			cancelDraw(instance, enemy, time)
+			return
+		end
+		instance:SetAttribute(ATTR.AimAt, target)
+		if time < drawing.at + bow.draw then
+			return
+		end
+		local offset = target - from
+		if offset.Magnitude > 1e-3 then
+			table.insert(arrows, {
+				from = from,
+				direction = offset.Unit,
+				speed = bow.arrowSpeed,
+				at = time,
+				reach = bow.reach,
+				damage = bow.damage * StatusRules.damageDealt(enemy.statuses),
+				radius = bow.arrowRadius,
+			})
+			instance:SetAttribute(ATTR.ShotFrom, from)
+			instance:SetAttribute(ATTR.ShotDirection, offset.Unit)
+			instance:SetAttribute(ATTR.ShotAt, time)
+		end
+		enemy.drawing = nil
+		refresh(instance, enemy, time)
+		return
+	end
+	if enemy.plan or time < enemy.nextAttackAt or StatusRules.stunned(enemy.statuses) then
+		return
+	end
+	local nearest: PlayerService.Target?, nearestGap = nil, bow.range
+	for _, target in targets do
+		local gap = (target.position - from).Magnitude
+		if gap <= nearestGap and inSight(from, target.position) then
+			nearest, nearestGap = target, gap
+		end
+	end
+	if not nearest then
+		return
+	end
+	enemy.drawing = { at = time, target = nearest.player }
+	enemy.nextAttackAt = time + bow.draw + bow.cooldown
+	instance:SetAttribute(ATTR.DrawAt, time)
+	instance:SetAttribute(ATTR.AimAt, nearest.position)
+	refresh(instance, enemy, time)
+end
+
+-- Moves every arrow on from where it was at `previous` to where it is at `time`: one that passes within its
+-- radius of a living player hits the first of them and is gone, as is one that meets a wall or flies its reach.
+local function stepArrows(time: number, previous: number)
+	if #arrows == 0 then
+		return
+	end
+	local targets = PlayerService.targets()
+	for i = #arrows, 1, -1 do
+		local arrow = arrows[i]
+		local before = math.max(0, (previous - arrow.at) * arrow.speed)
+		local after = math.min(arrow.reach, (time - arrow.at) * arrow.speed)
+		local a = arrow.from + arrow.direction * before
+		local b = arrow.from + arrow.direction * after
+		local wall = workspace:Raycast(a, b - a, sightParams)
+		if wall then
+			b = wall.Position
+		end
+		local hit: Player?, hitAlong = nil, math.huge
+		for _, target in targets do
+			local along = (target.position - a):Dot(arrow.direction)
+			if along < hitAlong and EnemyRules.segmentGap(a, b, target.position) <= arrow.radius then
+				hit, hitAlong = target.player, along
+			end
+		end
+		if hit then
+			PlayerService.damage(hit, arrow.damage)
+		end
+		if hit or wall or after >= arrow.reach then
+			table.remove(arrows, i)
+		end
+	end
+end
+
 -- The cells of the standing blocking defenses, for knocks to bounce off (BuildRules.blockedCells).
 local function blockedCells(): { [number]: true }
 	local defenses = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)
@@ -688,6 +820,7 @@ function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
 		return false
 	end
 	local time = now()
+	cancelDraw(instance, enemy, time)
 	if ArmorRules.stopsKnocks(enemy.armor) then
 		addStatus(enemy, "Staggered", 1, time, true)
 		refresh(instance, enemy, time)
@@ -733,6 +866,7 @@ function EnemyService.clear()
 		remove(instance)
 	end
 	table.clear(carriers)
+	table.clear(arrows)
 	frameBodies = nil
 end
 
@@ -851,9 +985,15 @@ function EnemyService.setWalls(walls: Types.WalkGrid)
 end
 
 -- Uses `pits` as Tumble Pits and `min`/`max` as the floor bounds; routes come from `setRoutes`, before the
--- first spawn. `onReachedCore` gets the Core damage of each enemy that walks to the end; that enemy is
--- removed. Call once.
-function EnemyService.start(pits: { Types.Pit }, min: Vector3, max: Vector3, onReachedCore: (damage: number) -> ())
+-- first spawn. Arrows stop at `arena` and placed defenses. `onReachedCore` gets the Core damage of each enemy
+-- that walks to the end; that enemy is removed. Call once.
+function EnemyService.start(
+	arena: Model,
+	pits: { Types.Pit },
+	min: Vector3,
+	max: Vector3,
+	onReachedCore: (damage: number) -> ()
+)
 	field.pits, field.min, field.max = pits, min, max
 	for i, pit in pits do
 		folder:SetAttribute(EnemyRules.pitAttr(i), pit.cframe)
@@ -866,8 +1006,13 @@ function EnemyService.start(pits: { Types.Pit }, min: Vector3, max: Vector3, onR
 	RunService.Stepped:Connect(function()
 		frameBodies = nil
 	end)
+	local lastStep = now()
 	RunService.Heartbeat:Connect(function()
 		local time = now()
+		local defenses = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)
+		sightParams.FilterDescendantsInstances = if defenses then { arena, defenses } else { arena }
+		stepArrows(time, lastStep)
+		lastStep = time
 		if time >= nextStatusTick then
 			nextStatusTick = time + Config.STATUS_TICK
 			tickStatuses(time)
@@ -881,7 +1026,7 @@ function EnemyService.start(pits: { Types.Pit }, min: Vector3, max: Vector3, onR
 			nextAttackTick = time + Config.ENEMY_ATTACK_TICK
 		end
 		-- Built the first time an enemy may attack this tick.
-		local targets: { PlayerService.Target }?, defenses: { Types.DefenseBody }? = nil, nil
+		local targets: { PlayerService.Target }?, defenseBodies: { Types.DefenseBody }? = nil, nil
 		-- The standing walls, read once per attack tick.
 		local walls: { Types.DefenseBody } = if attackTick then wallList() else {}
 		local standing: { [Model]: true } = {}
@@ -910,10 +1055,24 @@ function EnemyService.start(pits: { Types.Pit }, min: Vector3, max: Vector3, onR
 			if attackTick and not enemy.plan then
 				checkWall(instance, enemy, time, walls, standing)
 			end
-			if attackTick and mayAttack(enemy, time) then
+			-- Ranged enemies shoot players; at a wall they hit it like any other.
+			local bow = enemy.stats.bow
+			if attackTick and bow and not enemy.blocker then
 				targets = targets or PlayerService.targets()
-				defenses = defenses or defenseList()
-				attack(instance, enemy, time, targets :: { PlayerService.Target }, defenses :: { Types.DefenseBody })
+				shoot(instance, enemy, bow, time, targets :: { PlayerService.Target })
+			elseif attackTick then
+				cancelDraw(instance, enemy, time)
+				if mayAttack(enemy, time) then
+					targets = targets or PlayerService.targets()
+					defenseBodies = defenseBodies or defenseList()
+					attack(
+						instance,
+						enemy,
+						time,
+						targets :: { PlayerService.Target },
+						defenseBodies :: { Types.DefenseBody }
+					)
+				end
 			end
 		end
 	end)

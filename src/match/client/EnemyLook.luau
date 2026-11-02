@@ -33,6 +33,25 @@ export type Look = {
 	pivots: Pivots,
 	-- The mount points by name (EnemyLook.MOUNTS).
 	mounts: { [string]: Attachment },
+	-- A Ranged enemy's bow (EnemyAnimator draws it), if it carries one.
+	bow: BowParts?,
+}
+
+-- In Root space at rest (studs): the bow's limb tips and the string's middle (on the Weapon bone), both hands,
+-- where the bow hand holds it up to shoot and where the string hand nocks and draws to. `strings` = the two
+-- string halves (posed from the tips to the nock each frame), `arrow` = the nocked arrow's parts in the
+-- string hand (shown only while drawing).
+export type BowParts = {
+	top: Vector3,
+	bottom: Vector3,
+	rest: Vector3,
+	handR: Vector3,
+	handL: Vector3,
+	aimR: Vector3,
+	nock: Vector3,
+	drawn: Vector3,
+	strings: { Joint },
+	arrow: { BasePart },
 }
 
 local EnemyLook = {}
@@ -53,6 +72,8 @@ local TOOTH = Color3.fromRGB(245, 240, 220)
 local HAIR = Color3.fromRGB(50, 40, 35)
 local GOLD = Color3.fromRGB(230, 190, 70)
 local WOOD = Color3.fromRGB(140, 95, 55)
+local STRING = Color3.fromRGB(235, 225, 200)
+local IRON = Color3.fromRGB(150, 155, 165)
 
 local VERTICAL = CFrame.Angles(0, 0, math.pi / 2) -- turns a Cylinder's X axis upright
 
@@ -84,7 +105,18 @@ local BONE_OF: { [string]: string } = {
 	Leg = "Leg",
 	Club = "Weapon",
 	ClubHead = "Weapon",
+	Hood = "Head",
+	Bow = "Weapon",
+	String = "Weapon",
+	Arrow = "Arm",
+	ArrowTip = "Arm",
 }
+
+-- A cylinder from `from` along `direction` (unit), `length` long; returns its center frame.
+local function along(from: Vector3, direction: Vector3, length: number): CFrame
+	local center = from + direction * length / 2
+	return CFrame.lookAt(center, center + direction) * CFrame.Angles(0, math.pi / 2, 0)
+end
 
 type Builder = {
 	part: (name: string, shape: Enum.PartType, size: Vector3, at: CFrame, color: Color3) -> (),
@@ -93,6 +125,9 @@ type Builder = {
 	mounts: (head: Vector3, chest: Vector3, front: Vector3) -> (),
 	-- Shoulder and hip are on the +X side and mirrored; `weapon` = the hand holding a weapon, if any.
 	pivots: (neck: Vector3, shoulder: Vector3, hip: Vector3, weapon: Vector3?) -> (),
+	-- A bow held upright in the +X hand at `handR`, with a nocked arrow in the -X hand at `handL`; the bow is
+	-- raised to `aimR` and drawn from `nock` back to `drawn` (EnemyLook.BowParts).
+	bow: (handR: Vector3, handL: Vector3, aimR: Vector3, drawn: Vector3) -> (),
 }
 
 -- Positions and sizes passed to the builder are in units of the body radius.
@@ -169,6 +204,67 @@ local function newBuilder(look: Look, radius: number): Builder
 		}
 	end
 
+	function builder.bow(handR, handL, aimR, drawn)
+		local limb = 0.62
+		local back = 0.2
+		local top, bottom = handR + Vector3.new(0, limb, back), handR + Vector3.new(0, -limb, back)
+		local rest = handR + Vector3.new(0, 0, back)
+		builder.part("Bow", Enum.PartType.Cylinder, Vector3.new(0.3, 0.1, 0.1), CFrame.new(handR) * VERTICAL, WOOD)
+		for _, tip in { top, bottom } do
+			local from = handR + Vector3.new(0, if tip.Y > handR.Y then 0.12 else -0.12, 0)
+			local offset = tip - from
+			builder.part(
+				"Bow",
+				Enum.PartType.Cylinder,
+				Vector3.new(offset.Magnitude, 0.08, 0.08),
+				along(from, offset.Unit, offset.Magnitude),
+				WOOD
+			)
+			builder.ball("Bow", 0.1, tip, WOOD)
+		end
+		local strings = {}
+		for _, half in { { top, rest }, { rest, bottom } } do
+			local center = (half[1] + half[2]) / 2
+			builder.part(
+				"String",
+				Enum.PartType.Block,
+				Vector3.new(0.025, 0.025, (half[2] - half[1]).Magnitude),
+				CFrame.lookAt(center, half[2]),
+				STRING
+			)
+			table.insert(strings, look.joints[#look.joints])
+		end
+		local arrow = {}
+		local pieces = {
+			{ name = "Arrow", start = 0, length = 0.95, width = 0.05, color = WOOD },
+			{ name = "ArrowTip", start = 0.95, length = 0.12, width = 0.1, color = IRON },
+		}
+		for _, piece in pieces do
+			builder.part(
+				piece.name,
+				Enum.PartType.Cylinder,
+				Vector3.new(piece.length, piece.width, piece.width),
+				along(handL - Vector3.new(0, 0, piece.start), Vector3.new(0, 0, -1), piece.length),
+				piece.color
+			)
+			local part = look.joints[#look.joints].weld.Part1 :: BasePart
+			part.Transparency = 1
+			table.insert(arrow, part)
+		end
+		look.bow = {
+			top = top * radius,
+			bottom = bottom * radius,
+			rest = rest * radius,
+			handR = handR * radius,
+			handL = handL * radius,
+			aimR = aimR * radius,
+			nock = (aimR + Vector3.new(0, 0, back)) * radius,
+			drawn = drawn * radius,
+			strings = strings,
+			arrow = arrow,
+		}
+	end
+
 	return builder
 end
 
@@ -177,12 +273,6 @@ local function ear(side: number, at: Vector3, tilt: number): CFrame
 	return CFrame.new(at)
 		* CFrame.Angles(0, 0, side * tilt)
 		* CFrame.fromMatrix(Vector3.zero, Vector3.new(0, 0, side), Vector3.yAxis)
-end
-
--- A cylinder from `from` along `direction` (unit), `length` long; returns its center frame.
-local function along(from: Vector3, direction: Vector3, length: number): CFrame
-	local center = from + direction * length / 2
-	return CFrame.lookAt(center, center + direction) * CFrame.Angles(0, math.pi / 2, 0)
 end
 
 local BUILDERS: { [Types.EnemyKind]: (b: Builder, skin: Color3) -> () } = {
@@ -214,6 +304,63 @@ local BUILDERS: { [Types.EnemyKind]: (b: Builder, skin: Color3) -> () } = {
 		b.eyes(Vector3.new(0, 0.52, -0.47), 0.2, 0.3)
 		b.mounts(Vector3.new(0, 0.9, -0.05), Vector3.new(0, -0.35, -0.47), Vector3.new(0, -0.35, -0.8))
 		b.pivots(Vector3.new(0, -0.05, -0.05), Vector3.new(0.4, -0.25, 0), Vector3.new(0.22, -0.68, 0))
+	end,
+
+	-- Small and Ranged: a Goblin in a green hood with a quiver on its back and a bow in its right hand.
+	GoblinArcher = function(b, skin)
+		local cloth = Color3.fromRGB(70, 110, 55)
+		local leather = Color3.fromRGB(120, 75, 45)
+		local fletch = Color3.fromRGB(215, 70, 60)
+		b.ball("Torso", 0.95, Vector3.new(0, -0.4, 0), cloth)
+		b.part(
+			"Belt",
+			Enum.PartType.Cylinder,
+			Vector3.new(0.14, 0.98, 0.98),
+			CFrame.new(0, -0.55, 0) * VERTICAL,
+			leather
+		)
+		local handR = Vector3.new(0.55, -0.25, -0.25)
+		local handL = Vector3.new(-0.5, -0.45, -0.15)
+		for _, side in { -1, 1 } do
+			b.part(
+				"Leg",
+				Enum.PartType.Cylinder,
+				Vector3.new(0.35, 0.22, 0.22),
+				CFrame.new(side * 0.22, -0.85, 0) * VERTICAL,
+				leather
+			)
+			b.ball("Hand", 0.28, if side > 0 then handR else handL, skin)
+			b.part(
+				"Ear",
+				Enum.PartType.Wedge,
+				Vector3.new(0.08, 0.32, 0.6),
+				ear(side, Vector3.new(side * 0.72, 0.5, 0), 0.35),
+				skin
+			)
+		end
+		b.ball("Head", 1.05, Vector3.new(0, 0.38, -0.05), skin)
+		-- The hood sits over the back of the head, leaving the face (and ears) out.
+		b.ball("Hood", 1.1, Vector3.new(0, 0.5, 0.18), cloth)
+		b.part(
+			"Hood",
+			Enum.PartType.Wedge,
+			Vector3.new(0.2, 0.45, 0.4),
+			CFrame.new(0, 0.98, 0.45) * CFrame.Angles(-0.6, 0, 0),
+			cloth
+		)
+		b.ball("Nose", 0.24, Vector3.new(0, 0.32, -0.6), skin)
+		b.part("Mouth", Enum.PartType.Block, Vector3.new(0.3, 0.05, 0.05), CFrame.new(0, 0.12, -0.5), HAIR)
+		b.eyes(Vector3.new(0, 0.52, -0.47), 0.2, 0.3)
+		-- Quiver across the back, arrows' fletchings poking out over the left shoulder.
+		local slant = Vector3.new(-0.35, 1, 0).Unit
+		local quiverBase = Vector3.new(0.18, -0.75, 0.5)
+		b.part("Quiver", Enum.PartType.Cylinder, Vector3.new(0.85, 0.26, 0.26), along(quiverBase, slant, 0.85), leather)
+		for i, shift in { Vector3.new(-0.05, 0, -0.04), Vector3.new(0.05, 0, 0.04), Vector3.new(0, 0.02, 0.07) } do
+			b.ball("Fletch", if i == 3 then 0.12 else 0.14, quiverBase + slant * 0.92 + shift, fletch)
+		end
+		b.bow(handR, handL, Vector3.new(0.6, 0.15, -0.85), Vector3.new(0.6, 0.22, -0.1))
+		b.mounts(Vector3.new(0, 0.95, -0.05), Vector3.new(0, -0.35, -0.47), Vector3.new(0, -0.35, -0.8))
+		b.pivots(Vector3.new(0, -0.05, -0.05), Vector3.new(0.4, -0.25, 0), Vector3.new(0.22, -0.68, 0), handR)
 	end,
 
 	-- Medium: broad and chunky, tusks, angry brows and a topknot.
