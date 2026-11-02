@@ -225,10 +225,11 @@ local function findHits(
 	local bodies = EnemyService.bodies(time)
 	local hits = {}
 	if WeaponRules.framework(stats).hit == "Arc" then
+		local range = link.range + Config.MELEE_REACH_FORGIVE
 		for _, body in bodies do
 			local center = body.position + Vector3.new(0, body.radius, 0)
-			local inReach = math.abs(center.Y - origin.Y) <= link.range + body.radius
-			if inReach and WeaponRules.inArc(origin, aim, center, body.radius, link.range, link.arc) then
+			local inReach = math.abs(center.Y - origin.Y) <= range + body.radius
+			if inReach and WeaponRules.inArc(origin, aim, center, body.radius, range, link.arc) then
 				table.insert(hits, body)
 			end
 		end
@@ -257,9 +258,11 @@ local function attack(player: Player, sentAim: Vector3)
 	if not holder or not PlayerService.position(player) or not root or not root:IsA("BasePart") then
 		return
 	end
-	-- Held to the facing, as the client aims (WeaponRules.forwardAim), so nobody shoots behind themselves.
+	-- Held to the facing, as the client aims (WeaponRules.forwardAim, turned further by aim assist), so nobody
+	-- shoots behind themselves.
 	local facing = root.CFrame.LookVector
-	local aim = WeaponRules.forwardAim(facing, sentAim, Config.AIM_MAX_YAW + Config.AIM_SERVER_YAW_SLACK)
+	local maxYaw = math.max(Config.AIM_MAX_YAW, Config.AIM_ASSIST_MAX_YAW) + Config.AIM_SERVER_YAW_SLACK
+	local aim = WeaponRules.forwardAim(facing, sentAim, maxYaw)
 	local weapon = holder.weapon
 	local stats = Config.WEAPONS[weapon]
 	local time = now()

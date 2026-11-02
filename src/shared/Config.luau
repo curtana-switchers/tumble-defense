@@ -1463,6 +1463,16 @@ Config.AIM_MAX_YAW = 10
 Config.AIM_MAX_PITCH = 80
 -- The server allows this many degrees more yaw, since the facing it sees lags the client's by its ping.
 Config.AIM_SERVER_YAW_SLACK = 45
+-- Aim assist (WeaponRules.assist, client-side; the server still checks every hit): an attack turns toward the
+-- enemy nearest the crosshair line within a cone of `near` degrees each side at AIM_ASSIST_NEAR studs or
+-- closer, narrowing to `far` at AIM_ASSIST_FAR, wider on touch screens. At most AIM_ASSIST_MAX_YAW from facing.
+Config.AIM_ASSIST_NEAR = 6
+Config.AIM_ASSIST_FAR = 40
+Config.AIM_ASSIST_MOUSE = table.freeze({ near = 25, far = 4 })
+Config.AIM_ASSIST_TOUCH = table.freeze({ near = 40, far = 8 })
+Config.AIM_ASSIST_MAX_YAW = 45
+-- Studs of extra reach melee (Arc) swings get, so enemies at the very edge still count.
+Config.MELEE_REACH_FORGIVE = 0.5
 
 -- Fake physics (EnemyRules.plan). Studs and seconds.
 Config.KNOCK_GRAVITY = 120

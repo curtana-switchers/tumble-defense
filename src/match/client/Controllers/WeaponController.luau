@@ -1,7 +1,8 @@
 --!strict
 -- Attack input and local feedback for the equipped weapon, plus the HP bar, respawn countdown and the
 -- cursor key hint (CameraController.cursorHint), all hidden once the match ends.
--- Left mouse attacks (not while placing a defense) where the character faces, pitched toward the crosshair:
+-- Left mouse attacks (not while placing a defense) where the character faces, pitched toward the crosshair and
+-- turned toward the enemy nearest it by aim assist (WeaponRules.assist, more on touch screens):
 -- a tap is one attack (buffered if the last one isn't done), holding repeats at the form's interval, releasing
 -- starts no new one (WeaponRules.wantsAttack). On touch screens the Attack pad does the same; dragging on it
 -- turns the camera. The client only sends the aim direction (RequestAttack); WeaponService runs the strikes
@@ -310,18 +311,38 @@ function WeaponController.start()
 	end
 
 	-- The unit aim from the shoulders, forward and pitched toward what is under the crosshair
-	-- (WeaponRules.forwardAim), level when `level`, and the first thing that aim meets within `range`.
+	-- (WeaponRules.forwardAim), level when `level`, and the first thing that aim meets within `range`. Aim assist
+	-- turns it toward the enemy in sight nearest the crosshair line within `reach` (WeaponRules.assist).
 	-- CameraController keeps the character facing the camera.
-	local function takeAim(character: Model, root: BasePart, range: number, level: boolean): (Vector3, Vector3)
+	local function takeAim(
+		character: Model,
+		root: BasePart,
+		range: number,
+		reach: number,
+		level: boolean
+	): (Vector3, Vector3)
 		local camera = workspace.CurrentCamera
 		local center = camera.ViewportSize / 2
 		local ray = camera:ViewportPointToRay(center.X, center.Y)
 		local origin = WeaponRules.aimOrigin(root.Position)
 		local target = aimPoint(ray, character, range + (camera.CFrame.Position - origin).Magnitude)
-		local aim = WeaponRules.forwardAim(root.CFrame.LookVector, target - origin)
+		local params = arenaParams(character)
+		local targets = {}
+		for _, body in enemyBodies() do
+			local offset = body.part.Position - origin
+			local wall = workspace:Raycast(origin, offset, params)
+			if not wall or wall.Distance >= offset.Magnitude - body.radius then
+				table.insert(targets, { center = body.part.Position, radius = body.radius })
+			end
+		end
+		local facing = root.CFrame.LookVector
+		local pick = WeaponRules.assist(origin, facing, target, targets, reach, Ui.touchOnly(), level)
+		local aim = if pick
+			then WeaponRules.forwardAim(facing, targets[pick].center - origin, Config.AIM_ASSIST_MAX_YAW)
+			else WeaponRules.forwardAim(facing, target - origin)
 		if level then
 			local flat = Vector3.new(aim.X, 0, aim.Z)
-			aim = if flat.Magnitude > 1e-3 then flat.Unit else root.CFrame.LookVector
+			aim = if flat.Magnitude > 1e-3 then flat.Unit else facing
 		end
 		return aim, aimPoint(Ray.new(origin, aim), character, range)
 	end
@@ -329,12 +350,13 @@ function WeaponController.start()
 	-- Returns seconds until the next attack may start.
 	local function fire(character: Model, root: BasePart, weapon: Types.WeaponId, stats: Types.WeaponStats): number
 		local ray = WeaponRules.aims(stats)
-		local aim, target = takeAim(character, root, stats.range, not ray)
+		local threads = PerkRules.activeThreads(PerkRules.decodeSet(player:GetAttribute(PerkRules.ATTR.Perks)), weapon)
+		local link = PerkRules.weaponLink(WeaponRules.link(stats, WeaponAnimator.attacked(stats.interval)), threads)
+		local reach = if ray then link.range else link.range + Config.MELEE_REACH_FORGIVE
+		local aim, target = takeAim(character, root, stats.range, reach, not ray)
 		requestAttack:FireServer(aim)
 		local origin = WeaponRules.aimOrigin(root.Position)
 		local flat = Vector3.new(aim.X, 0, aim.Z)
-		local threads = PerkRules.activeThreads(PerkRules.decodeSet(player:GetAttribute(PerkRules.ATTR.Perks)), weapon)
-		local link = PerkRules.weaponLink(WeaponRules.link(stats, WeaponAnimator.attacked(stats.interval)), threads)
 		if stats.startSound then
 			Sounds.play(stats.startSound, root.Position)
 		end

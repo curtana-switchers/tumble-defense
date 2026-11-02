@@ -131,6 +131,61 @@ function WeaponRules.forwardAim(facing: Vector3, toTarget: Vector3, maxYaw: numb
 	return heading * math.cos(pitch) + Vector3.yAxis * math.sin(pitch)
 end
 
+-- Degrees each side of the crosshair line aim assist reaches for an enemy `distance` studs away: widest up
+-- close, narrowing linearly to far away (Config.AIM_ASSIST_*), wider when `touch`.
+function WeaponRules.assistAngle(distance: number, touch: boolean): number
+	local cone = if touch then Config.AIM_ASSIST_TOUCH else Config.AIM_ASSIST_MOUSE
+	local span = Config.AIM_ASSIST_FAR - Config.AIM_ASSIST_NEAR
+	local alpha = math.clamp((distance - Config.AIM_ASSIST_NEAR) / span, 0, 1)
+	return cone.near + (cone.far - cone.near) * alpha
+end
+
+-- Aim assist: of `targets` (body centers and radii), the index of the one nearest the line from `origin` toward
+-- `wanted` (what the crosshair is on) by angle, if one lies inside its WeaponRules.assistAngle cone, within
+-- `reach` studs (plus its radius) and at most Config.AIM_ASSIST_MAX_YAW from `facing`. A body the line already
+-- touches counts as 0 degrees off. With `level` (melee) only the angle across the ground counts.
+function WeaponRules.assist(
+	origin: Vector3,
+	facing: Vector3,
+	wanted: Vector3,
+	targets: { { center: Vector3, radius: number } },
+	reach: number,
+	touch: boolean,
+	level: boolean
+): number?
+	local function flatten(v: Vector3): Vector3
+		return if level then Vector3.new(v.X, 0, v.Z) else v
+	end
+	local line = flatten(wanted - origin)
+	local front = Vector3.new(facing.X, 0, facing.Z)
+	if line.Magnitude < 1e-3 or front.Magnitude < 1e-3 then
+		return nil
+	end
+	local maxYaw = math.rad(Config.AIM_ASSIST_MAX_YAW)
+	local best: number?, bestScore, bestDistance = nil, math.huge, math.huge
+	for i, target in targets do
+		local offset = flatten(target.center - origin)
+		local distance = offset.Magnitude
+		local across = Vector3.new(offset.X, 0, offset.Z)
+		if distance > reach + target.radius or across.Magnitude < 1e-3 then
+			continue
+		end
+		if math.acos(math.clamp(across.Unit:Dot(front.Unit), -1, 1)) > maxYaw then
+			continue
+		end
+		local slack = if distance > target.radius then math.asin(target.radius / distance) else math.pi
+		local angle = math.acos(math.clamp(offset.Unit:Dot(line.Unit), -1, 1))
+		local off = math.max(0, angle - slack)
+		local allowed = math.rad(WeaponRules.assistAngle(distance, touch))
+		-- How far off as a share of its own cone; ties (several on the line) go to the nearest.
+		local score = off / allowed
+		if score <= 1 and (score < bestScore or (score == bestScore and distance < bestDistance)) then
+			best, bestScore, bestDistance = i, score, distance
+		end
+	end
+	return best
+end
+
 -- Degrees a unit aim points up (negative down).
 function WeaponRules.pitch(aim: Vector3): number
 	return math.deg(math.asin(math.clamp(aim.Y, -1, 1)))
