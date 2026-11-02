@@ -330,9 +330,9 @@ function DefenseService.cooldown(defense: Model, stats: Types.DefenseStats): num
 end
 
 -- One hit from `defense` on an enemy: `stats.damage` of its element (times its modifiers' power and raised by its
--- Juggle, EnemyRules.juggleBonus),
--- a stack of `stats.status` (`stats.largeStatus` on large enemies), then a launch (DefenseRules.pushVelocity) from a defense whose body has `body` and
--- whose zone is `zone`.
+-- Juggle, EnemyRules.juggleBonus; `stats.smallDamage` of it on smaller than large enemies), a stack of
+-- `stats.status` (of each of `stats.largeStatuses` on large enemies), then a launch (DefenseRules.pushVelocity)
+-- from a defense whose body has `body` and whose zone is `zone`.
 function DefenseService.strike(
 	defense: Model,
 	stats: Types.DefenseStats,
@@ -340,15 +340,20 @@ function DefenseService.strike(
 	zone: Types.Zone,
 	enemy: EnemyService.EnemyBody
 )
+	local large = DefenseRules.isLarge(enemy.radius)
 	local _, power = ModifierRules.defense(modifiers[defense] or {}, workspace:GetServerTimeNow())
 	local multiplier = power * EnemyRules.juggleBonus(EnemyService.juggle(enemy.instance, defense))
+	if not large then
+		multiplier *= stats.smallDamage or 1
+	end
 	if EnemyService.hit(enemy.instance, stats.damage * multiplier, stats.element) then
 		return
 	end
-	local status = if stats.largeStatus and enemy.radius * 2 >= Config.LARGE_ENEMY_SIZE
-		then stats.largeStatus
-		else stats.status
-	if status then
+	local statuses: { Types.StatusId } = if large and stats.largeStatuses
+		then stats.largeStatuses
+		elseif stats.status then { stats.status }
+		else {}
+	for _, status in statuses do
 		EnemyService.applyStatus(enemy.instance, status)
 	end
 	local velocity = DefenseRules.pushVelocity(stats, body, zone, enemy.position)

@@ -121,17 +121,17 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | Kinetic | Spring Pad ✓ | F | trap | Launches up and along its arrow; light enemies fly far, heavy ones only lifted |
 | | Wall Puncher ✓ | W | trap | Boxing glove pushes enemies sideways along its facing |
 | | Bonker ✓ | C | trap | Mallet slam: area damage + Staggered |
-| | Grabby Claw | W | trap | Grabs a large enemy: Slowed + Staggered; weak vs small ones |
+| | Grabby Claw ✓ | W | trap | Grabs a large enemy: Slowed + Staggered; weak vs small ones |
 | Sentry | Dart Popper | F/W | tower | Rapid volleys of foam darts vs groups; low damage per hit |
 | | Cork Ballista | F/W | tower | Slow, accurate, armor-piercing cork bolts |
 | | Zapper Coil ✓ | F/W | tower | Shocks the strongest enemy, chaining to nearby enemies (more when Wet) |
 | | Sunbeam Lens | F/W | tower | Focused beam vs large single targets |
 | Ricochet | Bowling Cannon | W | tower | Bouncing bowling balls, impact damage |
 | | Sparkle Bouncer | W | tower | Faster magic bolts, more bounces, less damage per hit |
-| Elemental | Flame Spout | W | trap | Fire cone: Burning |
+| Elemental | Flame Spout ✓ | W | trap | Fire cone: Burning |
 | | Magma Dropper ✓ | C | trap | Drops lava that leaves Lava spots |
-| | Rust Sprayer | W/C | trap | Rusty mist: Rusted |
-| | Frost Blower | C | trap | Freezing air: Chilled → Frozen |
+| | Rust Sprayer ✓ | W/C | trap | Rusty mist: Rusted |
+| | Frost Blower ✓ | C | trap | Freezing air: Chilled → Frozen |
 | | Sprinkler ✓ | C | trap | Soaks an area: Wet, leaves Puddles (was a floor tower) |
 | Rune | Snap Tiles ✓ | F | trap | Pop up on pass: burst damage |
 | | Hot Coals ✓ | F | trap | Burning patch (Lava surface) |

@@ -3,7 +3,8 @@
 -- pushed out of its face, across its zone and back (the Spring Pad's top hops, the Wall Puncher's glove shoots
 -- out, the Bonker's mallet drops to the floor). Drop: a blob falls to the floor (Magma Dropper). Beam: a
 -- straight beam to its Target. Shower: droplets rain across its zone (Sprinkler). Bolt: a zigzag to the Target and on
--- along its Chain (Zapper Coil). Flare: puffs burst up across its zone (Goo Patch, Hot Coals). Each plays its sound and bursts in its element's color where the hit lands,
+-- along its Chain (Zapper Coil). Flare: puffs burst up across its zone (Goo Patch, Hot Coals). Spray: puffs
+-- stream out of its face, spreading across the zone (Flame Spout, Rust Sprayer, Frost Blower). Each plays its sound and bursts in its element's color where the hit lands,
 -- timed to land with the windup. While Dazed (DazedUntil) it goes dim and stars circle over its outer face; the
 -- hit that Dazes it bursts and thunks. Static sparks crackle off it while a Jamming aura is over it (Jam). Local
 -- to this client. Gold pips on its back edge show its upgrade tier (Tier); an upgrade sparkles and chimes, and a
@@ -37,6 +38,10 @@ local DROPLET_GAP = 0.02
 local MIN_FLIGHT = 0.15
 local FLARE_PUFFS = 6
 local FLARE_LIFT = 0.3 -- studs over the zone's floor
+local SPRAY_PUFFS = 18
+local SPRAY_GAP = 0.015
+local SPRAY_SIZE = 0.5
+local SPRAY_GROWTH = 4 -- times its size by the far end
 local BOLT_SEGMENTS = 6
 local BOLT_JITTER = 0.8 -- studs
 -- Matches the Jamming aura's color (Config.AURAS).
@@ -218,6 +223,38 @@ return function(instance: Instance): Types.Cleanup
 		end)
 	end
 
+	-- Puffs streaming from the body's outer face to random spots across the zone's far end, swelling and fading
+	-- as they go.
+	local function spray()
+		local face = bodyPart.CFrame * CFrame.new(0, bodyPart.Size.Y / 2, 0)
+		local length = math.max(MIN_STRIKE, zone.size.Y - bodyPart.Size.Y)
+		local half = zone.size.X / 2
+		for i = 1, SPRAY_PUFFS do
+			task.delay((i - 1) * SPRAY_GAP, function()
+				local puff = makePart("Puff", Vector3.one * SPRAY_SIZE, element, workspace)
+				puff.Shape = Enum.PartType.Ball
+				puff.Material = Enum.Material.Neon
+				puff.Transparency = 0.3
+				local spot = Vector3.new((math.random() * 2 - 1) * half, 0, (math.random() * 2 - 1) * half)
+				local from = face * CFrame.new(spot * 0.15)
+				local land = face * CFrame.new(spot + Vector3.new(0, length, 0))
+				puff.CFrame = from
+				animate(flight, function(alpha)
+					puff.CFrame = from:Lerp(land, alpha)
+					puff.Size = Vector3.one * SPRAY_SIZE * (1 + (SPRAY_GROWTH - 1) * alpha)
+					puff.Transparency = 0.3 + 0.6 * alpha
+				end, function()
+					puff:Destroy()
+				end)
+			end)
+		end
+		task.delay(flight, function()
+			if instance.Parent then
+				Effects.burst((face * CFrame.new(0, length, 0)).Position, element, 10, 14, 0.5)
+			end
+		end)
+	end
+
 	local function fire()
 		Sounds.play(stats.sound, bodyPart.Position)
 		if stats.shot == "Drop" then
@@ -228,6 +265,9 @@ return function(instance: Instance): Types.Cleanup
 			return
 		elseif stats.shot == "Flare" then
 			flare()
+			return
+		elseif stats.shot == "Spray" then
+			spray()
 			return
 		end
 		local plate = striker

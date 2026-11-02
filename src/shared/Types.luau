@@ -225,8 +225,9 @@ export type PushMode = "Facing" | "Outward" | "Radial" | "None"
 
 -- How a defense looks when it fires (the client's Defense component): a plate pushed out of its face across
 -- the zone, a blob dropped to the floor, a straight beam, droplets raining across the zone, a zigzag bolt
--- that jumps along its chain, or puffs bursting up across the zone (patches on the floor).
-export type ShotStyle = "Striker" | "Drop" | "Beam" | "Shower" | "Bolt" | "Flare"
+-- that jumps along its chain, puffs bursting up across the zone (patches on the floor), or puffs streaming out
+-- of its face and spreading across the zone (sprays and blowers).
+export type ShotStyle = "Striker" | "Drop" | "Beam" | "Shower" | "Bolt" | "Flare" | "Spray"
 
 -- See DESIGN.md, Defenses: each family keeps its identity.
 export type DefenseFamily =
@@ -277,10 +278,14 @@ export type DefenseStats = {
 	lift: number,
 	push: PushMode,
 	status: StatusId?,
-	-- Large enemies (Config.LARGE_ENEMY_SIZE) get this instead of `status` (Mouse Trap: Staggered, not Rooted).
-	largeStatus: StatusId?,
+	-- Large enemies (Config.LARGE_ENEMY_SIZE) get these instead of `status` (Mouse Trap: Staggered, not Rooted).
+	largeStatuses: { StatusId }?,
+	-- Smaller enemies take this share of `damage` (Grabby Claw: weak vs small ones); all of it when nil.
+	smallDamage: number?,
 	-- Traps only: hits at most this many enemies, those nearest the zone's middle; all of them when nil.
 	targets: number?,
+	-- With `targets`: large enemies in the zone are picked before smaller ones.
+	prefersLarge: boolean?,
 	-- Towers only; "First" when nil.
 	target: TargetMode?,
 	sound: string,

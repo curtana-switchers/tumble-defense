@@ -110,7 +110,7 @@ Config.ENEMIES = {
 		attacksDefenses = true,
 	},
 } :: { [Types.EnemyKind]: Types.EnemyStats }
--- Enemies at least this wide (studs) count as large: defenses with a `largeStatus` give them that instead.
+-- Enemies at least this wide (studs) count as large: defenses with `largeStatuses` give them those instead.
 Config.LARGE_ENEMY_SIZE = 6
 
 -- Armored (ArmorRules): pieces an enemy can wear. Damage goes to the pieces first, outermost (lowest `order`)
@@ -476,7 +476,7 @@ Config.DEFENSES = {
 		lift = 0,
 		push = "None",
 		status = "Rooted",
-		largeStatus = "Staggered",
+		largeStatuses = { "Staggered" },
 		targets = 1,
 		sound = "MouseTrapSnap",
 		shot = "Striker",
@@ -484,6 +484,128 @@ Config.DEFENSES = {
 			{ cost = 80, damage = 35 },
 			{ cost = 120, cooldown = 4 },
 			{ cost = 190, damage = 50, reach = 3 },
+		},
+	},
+	-- Blows freezing air down on the area under it: Chilled, stacking into Frozen.
+	FrostBlower = {
+		displayName = "Frost Blower",
+		order = 11,
+		starter = false,
+		price = 220,
+		family = "Elemental",
+		surfaces = { "Ceiling" },
+		kind = "Trap",
+		element = "Ice",
+		cost = 160,
+		size = 2,
+		height = 1.5,
+		reach = 5,
+		color = Color3.fromRGB(150, 210, 240),
+		cooldown = 2.5,
+		windup = 0.3,
+		damage = 5,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		sound = "FrostWhoosh",
+		shot = "Spray",
+		upgrades = {
+			{ cost = 110, damage = 8 },
+			{ cost = 160, reach = 6, cooldown = 2.1 },
+			{ cost = 240, damage = 12, cooldown = 1.8 },
+		},
+	},
+	-- Spouts a gout of fire straight out of its wall: Burning.
+	FlameSpout = {
+		displayName = "Flame Spout",
+		order = 12,
+		starter = true,
+		price = 160,
+		family = "Elemental",
+		surfaces = { "Wall" },
+		kind = "Trap",
+		element = "Fire",
+		cost = 140,
+		size = 2,
+		height = 1.2,
+		reach = 9,
+		color = Color3.fromRGB(200, 80, 40),
+		cooldown = 2.5,
+		windup = 0.2,
+		damage = 12,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		sound = "FlameWhoosh",
+		shot = "Spray",
+		upgrades = {
+			{ cost = 100, damage = 17 },
+			{ cost = 150, reach = 11, cooldown = 2.1 },
+			{ cost = 225, damage = 24, cooldown = 1.8 },
+		},
+	},
+	-- Sprays rusty mist out of its wall or down from the ceiling: Rusted (armor and Physical/Heavy hits hurt more).
+	RustSprayer = {
+		displayName = "Rust Sprayer",
+		order = 13,
+		starter = true,
+		price = 140,
+		family = "Elemental",
+		surfaces = { "Wall", "Ceiling" },
+		kind = "Trap",
+		element = "Rust",
+		cost = 110,
+		size = 1,
+		height = 1,
+		reach = 6,
+		color = Color3.fromRGB(150, 100, 70),
+		cooldown = 3,
+		windup = 0.25,
+		damage = 4,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		sound = "RustHiss",
+		shot = "Spray",
+		upgrades = {
+			{ cost = 80, damage = 6 },
+			{ cost = 120, reach = 8, cooldown = 2.5 },
+			{ cost = 180, damage = 9, cooldown = 2 },
+		},
+	},
+	-- Shoots a claw out of its wall that grabs the biggest enemy in reach and yanks it back toward the wall:
+	-- Slowed and Staggered on large ones; small ones slip out (a third of the damage, only Slowed).
+	GrabbyClaw = {
+		displayName = "Grabby Claw",
+		order = 14,
+		starter = false,
+		price = 230,
+		family = "Kinetic",
+		surfaces = { "Wall" },
+		kind = "Trap",
+		element = "Physical",
+		cost = 170,
+		size = 2,
+		height = 1.5,
+		reach = 8,
+		color = Color3.fromRGB(120, 130, 150),
+		cooldown = 4,
+		windup = 0.2,
+		damage = 45,
+		knockback = -18,
+		lift = 8,
+		push = "Outward",
+		status = "Slowed",
+		largeStatuses = { "Slowed", "Staggered" },
+		smallDamage = 0.35,
+		targets = 1,
+		prefersLarge = true,
+		sound = "ClawClamp",
+		shot = "Striker",
+		upgrades = {
+			{ cost = 120, damage = 65 },
+			{ cost = 170, reach = 10, cooldown = 3.5 },
+			{ cost = 260, damage = 90, cooldown = 3 },
 		},
 	},
 } :: { [Types.DefenseId]: Types.DefenseStats }
@@ -652,7 +774,8 @@ Config.DEFAULT_WEAPON = "FoamBlaster"
 Config.LOADOUT_SLOTS = 6
 Config.STARTER_TRAPS = 3
 Config.DEFAULT_TRAPS = table.freeze({ "SpringPad", "WallPuncher", "Bonker" })
-Config.TEST_TRAPS = table.freeze({ "SnapTiles", "GooPatch", "HotCoals", "MouseTrap", "SpringPad" })
+Config.TEST_TRAPS =
+	table.freeze({ "FrostBlower", "FlameSpout", "RustSprayer", "GrabbyClaw", "WallPuncher", "Sprinkler" })
 -- Coins for each weapon or starter trap swap in the loadout menu (B) once wave 1 has started.
 Config.LOADOUT_SWAP_COST = 75
 -- How far (studs) a lobby player may walk from a loadout stall before its menu closes.
@@ -735,6 +858,11 @@ Config.SOUNDS = {
 	GooSquelch = { id = "77812710200477", volume = 0.5, pitch = 0.8 },
 	CoalsFlare = { id = "129181690098399", volume = 0.5, pitch = 1.3 },
 	MouseTrapSnap = { id = "104998784598864", volume = 0.6, pitch = 1.6 },
+	-- Elemental and Kinetic traps (0.3.2.0): stand-ins too.
+	FrostWhoosh = { id = "125644738034888", volume = 0.4, pitch = 1.4 },
+	FlameWhoosh = { id = "129181690098399", volume = 0.5, pitch = 0.8 },
+	RustHiss = { id = "125644738034888", volume = 0.35, pitch = 0.7 },
+	ClawClamp = { id = "104998784598864", volume = 0.6, pitch = 0.9 },
 	PlaceDefense = { id = "98953938446299", volume = 0.6, pitch = 1 },
 	SellDefense = { id = "117629454577820", volume = 0.6, pitch = 1 },
 	UpgradeDefense = { id = "93901473406128", volume = 0.7, pitch = 1 },
@@ -1247,6 +1375,7 @@ Config.PERKS = {
 		text = "Leaves its surface 2 studs wider",
 		tradeoff = "Cooldown 15% longer",
 		families = { "Elemental" } :: { Types.DefenseFamily },
+		forms = { "Sprinkler", "MagmaDropper" },
 		leavesRadius = 2,
 		cooldown = 1.15,
 	},
@@ -1257,6 +1386,7 @@ Config.PERKS = {
 		text = "Cooldown 25% shorter",
 		tradeoff = "Surface 1 stud smaller",
 		families = { "Elemental" } :: { Types.DefenseFamily },
+		forms = { "Sprinkler", "MagmaDropper" },
 		cooldown = 0.75,
 		leavesRadius = -1,
 	},

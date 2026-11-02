@@ -129,13 +129,28 @@ function DefenseRules.pushVelocity(
 	return direction * defense.knockback + Vector3.new(0, defense.lift, 0)
 end
 
+-- True when an enemy with body `radius` counts as large (Config.LARGE_ENEMY_SIZE).
+function DefenseRules.isLarge(radius: number): boolean
+	return radius * 2 >= Config.LARGE_ENEMY_SIZE
+end
+
 -- The indices of the (at most) `count` ground `positions` nearest `center` across the ground, nearest first.
-function DefenseRules.nearest(positions: { Vector3 }, center: Vector3, count: number): { number }
+-- With `first` (true for the indices to put ahead), those come before the rest, nearest first among themselves.
+function DefenseRules.nearest(
+	positions: { Vector3 },
+	center: Vector3,
+	count: number,
+	first: { [number]: boolean }?
+): { number }
 	local order = {}
 	for i in positions do
 		table.insert(order, i)
 	end
+	local ahead = first or {}
 	table.sort(order, function(a, b)
+		if (ahead[a] == true) ~= (ahead[b] == true) then
+			return ahead[a] == true
+		end
 		local gapA, gapB = flat(positions[a] - center).Magnitude, flat(positions[b] - center).Magnitude
 		return if gapA == gapB then a < b else gapA < gapB
 	end)
