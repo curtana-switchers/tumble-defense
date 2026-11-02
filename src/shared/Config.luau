@@ -577,13 +577,11 @@ Config.SOUNDS = {
 	BlasterShot = { id = "136608060616332", volume = 0.4, pitch = 1 },
 	HammerSwing = { id = "115856850294499", volume = 0.5, pitch = 1 },
 	HammerSlam = { id = "70986592231160", volume = 0.7, pitch = 1 },
-	-- Placeholders: HammerSwing and GlovePunch pitched up, loud on purpose.
-	PunchSwing = { id = "115856850294499", volume = 0.5, pitch = 1.6 },
-	Punch = { id = "104789367343768", volume = 0.9, pitch = 1.3 },
+	PunchSwing = { id = "77729472078011", volume = 0.5, pitch = 1 },
+	Punch = { id = "77164777909556", volume = 0.7, pitch = 1 },
 	EnemyHit = { id = "85807721571832", volume = 0.4, pitch = 1 },
-	-- Placeholders reusing other sounds until their own files are made.
-	ArmorClank = { id = "104998784598864", volume = 0.5, pitch = 1.8 },
-	ArmorBreak = { id = "70986592231160", volume = 0.7, pitch = 1.5 },
+	ArmorClank = { id = "87531536490471", volume = 0.5, pitch = 1 },
+	ArmorBreak = { id = "114019737159822", volume = 0.6, pitch = 1 },
 	EnemyPop = { id = "109194899593753", volume = 0.6, pitch = 1 },
 	CoreHit = { id = "100963425303025", volume = 0.8, pitch = 1 },
 	SpringBoing = { id = "112438839633054", volume = 0.7, pitch = 1 },
@@ -594,32 +592,29 @@ Config.SOUNDS = {
 	MagmaGlob = { id = "129181690098399", volume = 0.6, pitch = 1 },
 	PlaceDefense = { id = "98953938446299", volume = 0.6, pitch = 1 },
 	SellDefense = { id = "117629454577820", volume = 0.6, pitch = 1 },
-	-- Placeholder: PlaceDefense pitched up.
-	UpgradeDefense = { id = "98953938446299", volume = 0.7, pitch = 1.4 },
+	UpgradeDefense = { id = "93901473406128", volume = 0.7, pitch = 1 },
 	PlaceDenied = { id = "77367358303931", volume = 0.5, pitch = 1 },
-	-- Placeholder reusing another sound until its own file is made.
-	DefenseDazed = { id = "104998784598864", volume = 0.6, pitch = 0.7 },
-	-- Placeholders: phase banners.
-	WaveStart = { id = "73669412232106", volume = 0.6, pitch = 0.8 },
-	WaveCleared = { id = "98953938446299", volume = 0.6, pitch = 1.2 },
-	-- Placeholders: the shop stall's shutter and buying.
-	ShutterLift = { id = "117629454577820", volume = 0.5, pitch = 0.6 },
-	ShutterClang = { id = "70986592231160", volume = 0.9, pitch = 0.7 },
-	ShopBuy = { id = "117629454577820", volume = 0.7, pitch = 1.2 },
-	-- Silent until imported (assets/sounds/0.2.14.1); the placeholders above get their own files there too.
-	BarricadePlace = { id = "", volume = 0.6, pitch = 1 },
-	BarricadeHit = { id = "", volume = 0.6, pitch = 1 },
-	BarricadeBreak = { id = "", volume = 0.8, pitch = 1 },
-	BarricadeRestore = { id = "", volume = 0.5, pitch = 1 },
-	PerkDeal = { id = "", volume = 0.6, pitch = 1 },
-	PerkPick = { id = "", volume = 0.6, pitch = 1 },
-	ComboMultiplier = { id = "", volume = 0.6, pitch = 1 },
-	StatusRooted = { id = "", volume = 0.4, pitch = 1 },
-	StatusStaggered = { id = "", volume = 0.35, pitch = 1 },
-	StatusSlowed = { id = "", volume = 0.4, pitch = 1 },
-	StatusRusted = { id = "", volume = 0.35, pitch = 1 },
-	OfferShow = { id = "", volume = 0.5, pitch = 1 },
-	PurchaseGranted = { id = "", volume = 0.7, pitch = 1 },
+	DefenseDazed = { id = "105943572312911", volume = 0.6, pitch = 1 },
+	-- Phase banners.
+	WaveStart = { id = "126284508896700", volume = 0.6, pitch = 1 },
+	WaveCleared = { id = "121940693203278", volume = 0.6, pitch = 1 },
+	-- The shop stall's shutter and buying.
+	ShutterLift = { id = "79651879584275", volume = 0.5, pitch = 1 },
+	ShutterClang = { id = "86486480366295", volume = 0.9, pitch = 1 },
+	ShopBuy = { id = "114892929105498", volume = 0.7, pitch = 1 },
+	BarricadePlace = { id = "132375647770790", volume = 0.6, pitch = 1 },
+	BarricadeHit = { id = "76379580176167", volume = 0.6, pitch = 1 },
+	BarricadeBreak = { id = "101174923832082", volume = 0.8, pitch = 1 },
+	BarricadeRestore = { id = "100482662506308", volume = 0.5, pitch = 1 },
+	PerkDeal = { id = "112354439730834", volume = 0.6, pitch = 1 },
+	PerkPick = { id = "104418602121798", volume = 0.6, pitch = 1 },
+	ComboMultiplier = { id = "100039314718080", volume = 0.6, pitch = 1 },
+	StatusRooted = { id = "115787760852568", volume = 0.4, pitch = 1 },
+	StatusStaggered = { id = "120568094346034", volume = 0.35, pitch = 1 },
+	StatusSlowed = { id = "77812710200477", volume = 0.4, pitch = 1 },
+	StatusRusted = { id = "135246654596086", volume = 0.35, pitch = 1 },
+	OfferShow = { id = "136850574315143", volume = 0.5, pitch = 1 },
+	PurchaseGranted = { id = "117539850088667", volume = 0.7, pitch = 1 },
 } :: { [string]: Types.SoundEffect }
 
 -- Damage number colors.

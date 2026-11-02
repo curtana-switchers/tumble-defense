@@ -20,7 +20,7 @@ _Terrain, lighting, imported meshes, packages, game settings and the like. List 
 
 | Item | Value | How to redo |
 |---|---|---|
-| Sound effect assets | 17 audio assets on Roblox (`assets/sounds/0.1/`), ids in `Config.SOUNDS`; batch `0.2.14.1` (24 files) not imported yet | `python scripts/gen_sounds.py [batch]`, bulk-import that batch folder `assets/sounds/<batch>/` in Asset Manager, drag into Workspace, read the SoundIds, delete the Sounds |
+| Sound effect assets | 41 audio assets on Roblox (batches `assets/sounds/0.1/` and `0.2.14.1/`), ids in `Config.SOUNDS` | `python scripts/gen_sounds.py [batch]`, bulk-import that batch folder `assets/sounds/<batch>/` in Asset Manager, drag into Workspace, read the SoundIds, delete the Sounds |
 | Developer products | None created yet: `Config.PRODUCTS` ids are 0 (placeholders, faked in Studio, refused live) | Creator Dashboard → the experience → Monetization → Developer Products; put each id in `Config.PRODUCTS` (M5) |
 | Lighting technology | Future in both project files since 0.2.5.6 (Voxel before) | Current Studio hides `Lighting.Technology` (no Properties row; scripts and MCP can't read it); the look is set by `LightingStyle` (Soft) and `PrioritizeLightingQuality` (off), which the project files and Rojo set, so there is nothing to switch by hand. `rojo build` still writes Technology. The other Lighting properties and effects come from the project files; Rojo serve added them next to Studio's own default `Bloom`/`ColorGrading`, and those older duplicates were deleted in both open places on 2026-10-31 |
 
