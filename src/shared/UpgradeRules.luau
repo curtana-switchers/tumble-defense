@@ -88,7 +88,10 @@ end
 -- Built once per defense: its stats at each tier, 0 to MAX_TIER.
 local cache: { [Types.DefenseId]: { Types.DefenseStats } } = {}
 for id, base in Config.DEFENSES do
-	assert(#base.upgrades == UpgradeRules.MAX_TIER, `{id} needs {UpgradeRules.MAX_TIER} upgrades`)
+	assert(
+		#base.upgrades == UpgradeRules.MAX_TIER or #base.upgrades == 0,
+		`{id} needs {UpgradeRules.MAX_TIER} upgrades or none`
+	)
 	local tiers = { table.freeze(table.clone(base)) }
 	for _, tier in base.upgrades do
 		local stats = table.clone(tiers[#tiers])

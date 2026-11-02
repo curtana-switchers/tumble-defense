@@ -105,14 +105,14 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 - **Trap:** fires when an enemy enters its trigger zone, then waits out a cooldown ✓. **Tower:** has a range, picks a target and attacks it ✓.
 - **Placement** ✓: snaps to a grid on floors (F), walls (W) and ceilings (C); each form fits listed surfaces. Facing (R) sets force direction (Spring Pad, Wall Puncher, Flame Spout…). Barricades drag into lines; a blocking placement previews the new routes ✓. Zones and lane tints show while placing.
 - **Pathing** ✓: enemies pathfind over the floor grid from their spawn to the Core (flow field, keeping to the middle of corridors); each spawn has 2 alternate routes taken in turn, so lanes stay in use. Barricades reroute them ✓; placement never seals every path ✓. Physics hits knock enemies off their route, and they walk back afterward ✓.
-- **No durability:** defenses are never destroyed ✓. Large enemies and Jamming carriers **Daze** them (off for a few seconds, visible effect) ✓. Only things meant to be attacked have HP: the Barricade, the Decoy Dummy, summons and checkpoints.
+- **No durability:** defenses are never destroyed ✓. Large enemies and Jamming carriers **Daze** them (off for a few seconds, visible effect) ✓. Only things meant to be attacked have HP: the Thorn Hedge, the Decoy Dummy, summons and checkpoints (a broken one stands back up at half HP next build phase). Explosions may later damage defenses with HP.
 - **Identity rule:** each family keeps its identity (Kinetic always moves enemies, Ricochet always bounces, Mechanical always feels like a contraption). Specializations extend it, never erase it.
 - **Defense modifiers:** every change to a defense's cooldown or power (Jamming, Dazed, Wind-Up Key, Overclock, threads) goes through one modifier layer ✓.
 - **Juggle** ✓: hits from different defenses while an enemy is still flying or skidding build a Juggle count (+25% damage and a few coins per step, capped at x5); a trap re-arms at half cooldown for a juggled enemy.
 
 | Family | Form | Mount | Kind | Effect |
 |:-|:-|:-|:-|:-|
-| Barricade | Barricade ✓ | F | block | Blocks and reroutes enemies; never targeted otherwise: only when a detour costs more than breaking through does a route go through it, and enemies on that route smash it; has HP; a broken one stands back up at half HP next build phase (so do other HP defenses) |
+| Barricade | Barricade ✓ | F | block | Blocks and reroutes enemies; never attacked (no HP, no upgrades): enemies always take an open way, however long, and a placement that would seal every path is refused |
 | | Thorn Hedge (working name) | F | block | Takes a slot; a wall meant to be attacked: enemies that reach it stop and hit it, and it hurts or slows them; design with the user |
 | Kinetic | Spring Pad ✓ | F | trap | Launches up and along its arrow; light enemies fly far, heavy ones only lifted |
 | | Wall Puncher ✓ | W | trap | Boxing glove pushes enemies sideways along its facing |
@@ -258,7 +258,6 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 - Kinetic ✓: **Hair Trigger** (shorter cooldown, less damage), **Heavyweight** (launches harder, longer cooldown), **Dizzying** (hits Stagger, less damage; not the Bonker).
 - Elemental ✓: **Wide Spill** (wider surface, longer cooldown), **Quick Drip** (shorter cooldown, smaller surface).
 - Zapper Coil ✓: **Long Arc** (chains further, less damage), **Overcharge** (more damage, longer cooldown).
-- Barricade: **Fortified** (+HP and resistance, +cost), **Funnel** (enemies strongly path around it; no defense).
 - Sentry: **Skyhunter** (prefers flying, better vertical aim, weaker vs ground), **Boss Hunter** (prefers elites), **Mage Hunter** (prefers casters and ranged), **Piercing** (+1 pierce, less damage).
 - Ricochet: **Magnet Core** (impacts pull enemies together; less damage, fewer bounces), **Split Shot** (splits into fragments after its last bounce; less main damage).
 - Jinx Sigil Inscriptions (Jinx Sigil only): **Wobble** (Weakened), **Expose** (Exposed), **Hush** (Hushed).

@@ -582,7 +582,10 @@ function BuildController.start()
 		if not stats then
 			return
 		end
-		cardTitle.Text = `{stats.displayName} · Tier {tier}/{UpgradeRules.MAX_TIER}`
+		local upgradable = #stats.upgrades > 0
+		cardTitle.Text = if upgradable
+			then `{stats.displayName} · Tier {tier}/{UpgradeRules.MAX_TIER}`
+			else stats.displayName
 		local dazedFor = (defense:GetAttribute(ATTR.DazedUntil) :: number? or 0) - workspace:GetServerTimeNow()
 		cardState.Text = if dazedFor > 0 then `Dazed · {math.ceil(dazedFor)}s` else "Working"
 		local nextTier = UpgradeRules.nextTier(id, tier)
@@ -595,9 +598,9 @@ function BuildController.start()
 			upgradeButton.Text = `{Ui.key(UPGRADE_KEY.Name)}Upgrade · {nextTier.cost}`
 			touchUpgrade.Text = `UPGRADE\n{nextTier.cost}`
 		else
-			cardNext.Text = "Fully upgraded"
-			upgradeButton.Text = "Max tier"
-			touchUpgrade.Text = "MAX"
+			cardNext.Text = if upgradable then "Fully upgraded" else "No upgrades"
+			upgradeButton.Text = if upgradable then "Max tier" else "No upgrades"
+			touchUpgrade.Text = if upgradable then "MAX" else "—"
 		end
 		local able = UpgradeRules.problem(id, tier, coins) == nil
 		Ui.paint(upgradeButton, if able then COLOR.Good else COLOR.Off, able)

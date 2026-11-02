@@ -107,7 +107,11 @@ Roguelike loadouts and the shop, then the core systems of the 2026-11-01 design 
 - [x] 0.2.14.1 Sound files for the Barricade, perk cards, Combo pop-up, new statuses and offers (`gen_sounds.py`), plus own files for the 11 placeholders; batch folders `assets/sounds/<batch>/`; wired into Config (new ones silent until imported)
 - [x] 0.2.14.2 Sound ids for the 24 files in `assets/sounds/0.2.14.1/` (user imports the folder)
 - [x] 0.2.14.3 Playtest fix: Barricades only redirect. Enemies stopped at every corner a Barricade touched their lane; now only enemies whose route breaks through a Barricade (FlowField `breaks`) stop at and attack it, and Ogres/aura carriers never pick a Barricade as a nearby defense to hit. Attackable walls become their own slotted defense (Thorn Hedge, M3)
-- [ ] 🎮 Checkpoint: build a killbox with Barricades, pick perk cards, chase Combo Multipliers, fight without specials, try the offers (phone too); a new player understands the loadout and shop menus, Dazed defenses, upgrading and selling mid-wave
+- [x] 🎮 Checkpoint: build a killbox with Barricades, pick perk cards, chase Combo Multipliers, fight without specials, try the offers (phone too); a new player understands the loadout and shop menus, Dazed defenses, upgrading and selling mid-wave (2026-11-01 with a friend: the new menus are way better and understood; Barricades were brute-forced through the maze; Combo Multipliers went unnoticed; too few coins to try things; fixes below)
+- [x] 0.2.14.4 Playtest fix: Barricades are never attacked (no HP, no upgrades; closed to routes like any wall, so enemies take any open way however long, and a placement that would seal every path is still refused; HP is for defenses meant to be attacked, like the Thorn Hedge). Quick coin bump until the 0.3.9 balance pass: `START_COINS` 400 → 700, kill rewards x1.5 (Goblin 12, Orc 22, Ogre 90)
+- [ ] 0.2.14.5 Playtest fix: the offer card (Speed Boots) overlaps the build menu; move it clear of every menu, phone too
+- [ ] 0.2.14.6 Playtest fix: after picking a perk, show "Waiting for other players" (who is still picking, and the timer)
+- [ ] 0.2.14.7 Playtest fix: Combo Multipliers went unnoticed; make them stand out (bigger pop-up, sound, a HUD hint or the score jump)
 - [ ] 🤖 AI code review of M2
 - [ ] 🎮 User playtest of M2, then tag
 
@@ -118,6 +122,7 @@ First set of the new roster (DESIGN: Defenses, Weapons), each trap with 3 upgrad
 - [ ] 0.3.3.0 Sentry and Mechanical: Dart Popper, Cork Ballista, Wrecking Ball
 - [ ] 0.3.3.1 Thorn Hedge (design with the user first: name, damage or slow, HP): a slotted floor wall enemies stop at and attack (unlike the Barricade, which only redirects)
 - [ ] 0.3.4.0 Weapons: Foam Sword, Sparkle Wand, Suction Longbow (Marked), Boomerang
+- [ ] 0.3.4.1 Wackier, more expressive melee animations (playtest 2026-11-01), Unarmed and Bonk Hammer too
 - [ ] 0.3.5.0 Threads for the new forms: Specializations, the rest of the Techniques and Synergies that have sources, more Dares
 - [ ] 0.3.5.1 Sound files for the new forms; ids after import
 - [ ] 🎮 Checkpoint: the new traps, weapons, threads and their reactions
@@ -142,6 +147,7 @@ Profiles first, then the progression systems, then the lobby they live in, then 
 - [ ] 🎮 Checkpoint: level forms and your account, earn Cogs and unlock a form, earn a title, do daily goals
 - [ ] 0.4.8.0 Cosmetics inventory: owned and equipped cosmetics in the profile; hooks for confetti effects (`Scatter`/`Effects`), trap and weapon skins (palettes and variants in `DefenseModel` and weapon models), Core skins; mastery stars unlock form skins; first free items from the reward track
 - [ ] 0.4.9.0 Basic lobby hub: layout with spots for the unlock viewer, cosmetics shop and equip spot, achievements and daily goals board, and the VIP lounge (full decoration in M7)
+- [ ] 0.4.9.1 Lobby training area (playtest 2026-11-01): a training dummy for weapons and a trap test area to place and try traps on dummy enemies
 - [ ] 0.4.10.0 Game passes (user reviews first): VIP (lounge, gold title and chat tag, VIP confetti, run-start coins), Double XP, Loadout Presets, Extra Starter Pick
 - [ ] 0.4.11.0 Tourist products II (user reviews first): Keep It, XP Boost and Party XP Boost, double-XP ad reward
 - [ ] 0.4.12.0 Cosmetics shop (user reviews first): confetti effects, trap and weapon skins, Core skins

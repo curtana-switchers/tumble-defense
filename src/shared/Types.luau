@@ -298,7 +298,7 @@ export type DefenseStats = {
 	always: boolean?,
 	-- May be placed as a line of copies in one go (dragging, RequestPlaceLine).
 	line: boolean?,
-	-- Exactly UpgradeRules.MAX_TIER, in order.
+	-- Exactly UpgradeRules.MAX_TIER, in order, or none (never upgrades).
 	upgrades: { DefenseTier },
 }
 

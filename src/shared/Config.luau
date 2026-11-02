@@ -74,7 +74,7 @@ Config.ENEMIES = {
 		attackReach = 2,
 		attackCooldown = 1,
 		buildUp = 1,
-		reward = 8,
+		reward = 12,
 		color = Color3.fromRGB(140, 205, 70),
 	},
 	Orc = {
@@ -87,7 +87,7 @@ Config.ENEMIES = {
 		attackReach = 2.5,
 		attackCooldown = 1.5,
 		buildUp = 1,
-		reward = 15,
+		reward = 22,
 		color = Color3.fromRGB(80, 150, 135),
 	},
 	Ogre = {
@@ -100,7 +100,7 @@ Config.ENEMIES = {
 		attackReach = 3.5,
 		attackCooldown = 2.5,
 		buildUp = 2,
-		reward = 60,
+		reward = 90,
 		color = Color3.fromRGB(175, 125, 200),
 		attacksDefenses = true,
 	},
@@ -139,7 +139,7 @@ Config.AURA_TICK = 0.25
 -- split equally. Selling refunds SELL_REFUND of what was spent. Defenses are placed within BUILD_RANGE studs, and
 -- upgraded and sold within it in combat (any distance in the build phase). In combat the defense card waits
 -- MANAGE_ATTACK_PAUSE seconds after this player's last attack.
-Config.START_COINS = 400
+Config.START_COINS = 700
 Config.SELL_REFUND = 0.75
 Config.BUILD_RANGE = 60
 Config.MANAGE_ATTACK_PAUSE = 1
@@ -147,9 +147,9 @@ Config.MANAGE_ATTACK_PAUSE = 1
 -- Defenses (Types.DefenseStats, DefenseRules). Footprints are `size` x `size` cells; `reach` = how far their
 -- effect reaches sideways from the footprint's middle, in studs. `upgrades` = tiers I-III (UpgradeRules): each
 -- one's cost and the stats it changes. `starter` = in the starter pool (LoadoutRules), else shop-only. `price` =
--- coins to buy it in the shop (ShopRules), apart from `cost` to place it.
+-- coins to buy it in the shop (ShopRules), apart from `cost` to place it. A defense with no `upgrades` never upgrades.
 Config.DEFENSES = {
-	-- Always in the loadout (no slot). Blocks and reroutes enemies; ones that walk into it smash it.
+	-- Always in the loadout (no slot). Blocks and reroutes enemies; never attacked (no HP, no upgrades).
 	Barricade = {
 		displayName = "Barricade",
 		order = 0,
@@ -175,13 +175,8 @@ Config.DEFENSES = {
 		placeSound = "BarricadePlace",
 		shot = "Striker",
 		blocks = true,
-		hp = 200,
 		line = true,
-		upgrades = {
-			{ cost = 15, hp = 300 },
-			{ cost = 25, hp = 450 },
-			{ cost = 40, hp = 650 },
-		},
+		upgrades = {},
 	},
 	SpringPad = {
 		displayName = "Spring Pad",
