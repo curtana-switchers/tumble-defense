@@ -637,7 +637,9 @@ function BuildController.start()
 			end
 		elseif input.KeyCode == MENU_KEY then
 			setMenu(not menuOpen)
-		elseif input.KeyCode == CANCEL_KEY then
+		elseif input.KeyCode == CANCEL_KEY or (input.UserInputType == Enum.UserInputType.MouseButton2 and selected) then
+			-- Also drops a line being dragged.
+			dragging = false
 			choose(nil)
 		elseif input.KeyCode == ROTATE_KEY then
 			local shift = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
@@ -875,7 +877,7 @@ function BuildController.start()
 			return `{warning}Click to place · drag for a line · [R] turn`
 		end
 		return if reaches
-			then "Click to place · [R] turn · [Q] cancel"
+			then "Click to place · [R] turn · [Q]/right-click cancel"
 			else "Won't reach the path · click to place anyway"
 	end
 
