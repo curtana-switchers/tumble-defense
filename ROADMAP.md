@@ -132,6 +132,8 @@ First set of the new roster (DESIGN: Defenses, Weapons), each trap with 3 upgrad
 - [ ] 0.3.4.1 Wackier, more expressive melee animations (playtest 2026-11-01), Unarmed and Bonk Hammer too
 - [ ] 0.3.5.0 Threads for the new forms: Specializations, the rest of the Techniques and Synergies that have sources, more Dares
 - [ ] 0.3.5.1 Sound files for the new forms; ids after import
+- [ ] 0.3.5.2 Trap and weapon models, style sample: the Grabby Claw and one weapon built from Parts in code (enemy style, 0.1.15.0), with named moving parts the fire animation drives instead of the generic Striker plate; then 🎮 the user approves the style
+- [ ] 0.3.5.3 Trap and weapon models, the rest: every trap and weapon in the approved style, placement previews use the same models (`DefenseModel`), no z-fighting, ready for skins (0.4.8.0)
 - [ ] 🎮 Checkpoint: the new traps, weapons, threads and their reactions
 - [ ] 0.3.6.0 Auras: Mending, Warding, Gloom (a player debuff through the buff system)
 - [ ] 0.3.7.0 Enemy tags: Ranged and Caster enemies, the Elite modifier
