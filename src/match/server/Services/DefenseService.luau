@@ -159,7 +159,7 @@ function DefenseService.place(
 		return nil
 	end
 	local zone = DefenseRules.zone(grid, stats, x, z, rotation, groundY)
-	local defense = DefenseModel.build(stats, cframe, size)
+	local defense = DefenseModel.build(id, stats, cframe, size, zone)
 	defense:SetAttribute(ATTR.Defense, id)
 	defense:SetAttribute(ATTR.Owner, player.UserId)
 	defense:SetAttribute(ATTR.Grid, gridIndex)

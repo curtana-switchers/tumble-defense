@@ -1,9 +1,9 @@
 --!strict
 -- A weapon's held Tool, built from Parts by its framework's model. Built on the server; clients pose a model's
 -- moving parts locally (WeaponAnimator). Ray weapons' "Muzzle" part is where tracers start. In the Handle's
--- space the weapon points along -Z with +Y up. The Repeater Crossbow is the style sample (0.3.5.2): a wooden
--- stock, a magazine on top, a brass nose and moving parts on Welds (LimbL/LimbR, StringL/StringR, Lever and
--- LeverGrip) that `poseCrossbow` sets; the others are chunky placeholders until 0.3.5.3.
+-- space the weapon points along -Z with +Y up. Every part hangs off the Handle on a Weld (`attach`); the Repeater
+-- Crossbow's moving parts (LimbL/LimbR, StringL/StringR, Lever and LeverGrip) are posed by `poseCrossbow`. No two
+-- parts share a face plane where they overlap.
 local Types = require(script.Parent.Types)
 local WeaponRules = require(script.Parent.WeaponRules)
 
@@ -16,6 +16,10 @@ local WOOD = Color3.fromRGB(140, 95, 55)
 local DARK_WOOD = Color3.fromRGB(90, 60, 40)
 local BRASS = Color3.fromRGB(230, 190, 70)
 local STRING = Color3.fromRGB(245, 245, 235)
+local LEATHER = Color3.fromRGB(70, 45, 30)
+local PALE_WOOD = Color3.fromRGB(220, 200, 170)
+local ALONG_Z = CFrame.Angles(0, math.pi / 2, 0) -- turns a Cylinder's X axis along the Handle's Z
+local ALONG_Y = CFrame.Angles(0, 0, math.pi / 2) -- and along its Y
 
 -- Crossbow: each limb's hinge (the +X one; the other mirrors), length and how far back it bends drawn; where
 -- the string is latched drawn; the lever's hinge, length, and how far it lifts at the top of a pump.
@@ -27,6 +31,10 @@ local STRING_WIDTH = 0.06
 local LEVER_HINGE = Vector3.new(0.33, 0.85, -1.55)
 local LEVER_LENGTH = 1.6
 local LEVER_LIFT = math.rad(55)
+
+local function darken(color: Color3, amount: number): Color3
+	return color:Lerp(Color3.new(0, 0, 0), amount)
+end
 
 local function makePart(name: string, size: Vector3, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -42,16 +50,21 @@ local function makePart(name: string, size: Vector3, color: Color3, parent: Inst
 	return part
 end
 
-local function weldTo(handle: Part, part: Part)
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = handle
-	weld.Part1 = part
-	weld.Parent = handle
-end
-
 -- A part held `at` in the Handle's space by a Weld named "Weld", which posing moves.
-local function attach(handle: Part, name: string, size: Vector3, color: Color3, at: CFrame): Part
+local function attach(
+	handle: Part,
+	name: string,
+	size: Vector3,
+	color: Color3,
+	at: CFrame,
+	material: Enum.Material?,
+	shape: Enum.PartType?
+): Part
 	local part = makePart(name, size, color, handle.Parent :: Instance)
+	part.Material = material or Enum.Material.SmoothPlastic
+	if shape then
+		part.Shape = shape
+	end
 	local weld = Instance.new("Weld")
 	weld.Part0 = handle
 	weld.Part1 = part
@@ -117,6 +130,196 @@ local function buildCrossbow(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	WeaponModel.poseCrossbow(tool, 1)
 end
 
+-- A steel blade up out of the fist with a darker fuller and a two-wedge point, a brass crossguard with knobbed
+-- ends, a leather grip and a brass pommel; the slash poses swing it.
+local function buildSword(tool: Tool, handle: Part, stats: Types.WeaponStats)
+	handle.Color = LEATHER
+	attach(handle, "Blade", Vector3.new(0.16, 0.8, 3.4), stats.color, CFrame.new(0, 0, -2.3), Enum.Material.Metal)
+	attach(
+		handle,
+		"Fuller",
+		Vector3.new(0.2, 0.18, 2.6),
+		darken(stats.color, 0.25),
+		CFrame.new(0, 0, -2),
+		Enum.Material.Metal
+	)
+	-- A Wedge's square corner is at its bottom back, so the upper half is as built and the lower one turned over.
+	for _, side in { 1, -1 } do
+		attach(
+			handle,
+			"Point",
+			Vector3.new(0.16, 0.4, 0.6),
+			stats.color,
+			CFrame.new(0, side * 0.2, -4.3) * CFrame.Angles(0, 0, if side < 0 then math.pi else 0),
+			Enum.Material.Metal,
+			Enum.PartType.Wedge
+		)
+		attach(
+			handle,
+			"Knob",
+			Vector3.one * 0.4,
+			BRASS,
+			CFrame.new(0, side * 0.95, -0.5),
+			Enum.Material.Metal,
+			Enum.PartType.Ball
+		)
+	end
+	attach(handle, "Guard", Vector3.new(0.4, 1.8, 0.3), BRASS, CFrame.new(0, 0, -0.5), Enum.Material.Metal)
+	attach(handle, "Pommel", Vector3.one * 0.5, BRASS, CFrame.new(0, 0, 0.7), Enum.Material.Metal, Enum.PartType.Ball)
+	tool.Grip = CFrame.new(0, 0, 0.3) * CFrame.Angles(math.rad(-90), 0, 0)
+end
+
+-- A pale wooden wand with a leather wrap and brass pommel, a brass ferrule and three prongs holding a glowing
+-- crystal (the Muzzle).
+local function buildWand(handle: Part, stats: Types.WeaponStats)
+	handle.Size = Vector3.new(0.25, 0.25, 2)
+	handle.Color = PALE_WOOD
+	handle.Material = Enum.Material.Wood
+	attach(
+		handle,
+		"Wrap",
+		Vector3.new(0.6, 0.32, 0.32),
+		LEATHER,
+		CFrame.new(0, 0, 0.35) * ALONG_Z,
+		Enum.Material.Fabric,
+		Enum.PartType.Cylinder
+	)
+	attach(handle, "Pommel", Vector3.one * 0.35, BRASS, CFrame.new(0, 0, 1.05), Enum.Material.Metal, Enum.PartType.Ball)
+	attach(
+		handle,
+		"Ferrule",
+		Vector3.new(0.25, 0.4, 0.4),
+		BRASS,
+		CFrame.new(0, 0, -0.9) * ALONG_Z,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	for k = 1, 3 do
+		attach(
+			handle,
+			"Prong",
+			Vector3.new(0.08, 0.08, 0.5),
+			BRASS,
+			CFrame.Angles(0, 0, k * 2 * math.pi / 3) * CFrame.new(0, 0.2, -1.15) * CFrame.Angles(-0.4, 0, 0),
+			Enum.Material.Metal
+		)
+	end
+	attach(
+		handle,
+		"Muzzle",
+		Vector3.one * 0.6,
+		stats.color,
+		CFrame.new(0, 0, -1.3),
+		Enum.Material.Neon,
+		Enum.PartType.Ball
+	)
+end
+
+-- Held upright in the fist, string toward the player: a dark riser (the Muzzle) with a leather grip, limbs swept
+-- back toward the player with brass nocks, and a string between their tips.
+local function buildBow(handle: Part, stats: Types.WeaponStats)
+	handle.Transparency = 1
+	attach(handle, "Muzzle", Vector3.new(0.32, 1.4, 0.36), DARK_WOOD, CFrame.new(0, 0, -0.3), Enum.Material.Wood)
+	attach(handle, "Wrap", Vector3.new(0.38, 0.6, 0.42), LEATHER, CFrame.new(0, 0, -0.3), Enum.Material.Fabric)
+	local limb, sweep = 1.8, 0.25
+	local tipZ = -0.3
+	for _, side in { 1, -1 } do
+		local hinge = CFrame.new(0, side * 0.7, -0.3) * CFrame.Angles(side * sweep, 0, 0)
+		attach(
+			handle,
+			"Limb",
+			Vector3.new(0.24, limb, 0.24),
+			stats.color,
+			hinge * CFrame.new(0, side * limb / 2, 0),
+			Enum.Material.Wood
+		)
+		local tip = hinge * CFrame.new(0, side * limb, 0)
+		attach(handle, "Nock", Vector3.one * 0.22, BRASS, tip, Enum.Material.Metal, Enum.PartType.Ball)
+		tipZ = tip.Position.Z
+	end
+	local span = 2 * (0.7 + limb * math.cos(sweep))
+	attach(handle, "String", Vector3.new(0.05, span, 0.05), STRING, CFrame.new(0, 0, tipZ))
+end
+
+-- A flat V with rounded tips and painted stripes. Its "Boomerang" part is what flies (WeaponController).
+local function buildBoomerang(handle: Part, stats: Types.WeaponStats)
+	handle.Transparency = 1
+	local stripe = stats.color:Lerp(Color3.new(1, 1, 1), 0.6)
+	attach(handle, "Boomerang", Vector3.new(2.4, 0.25, 0.6), stats.color, CFrame.new(0.9, 0, 0), Enum.Material.Wood)
+	attach(handle, "Arm", Vector3.new(0.6, 0.25, 1.8), stats.color, CFrame.new(0, 0, -1.2), Enum.Material.Wood)
+	attach(
+		handle,
+		"Tip",
+		Vector3.new(0.3, 0.6, 0.6),
+		stats.color,
+		CFrame.new(2.1, 0, 0) * ALONG_Y,
+		Enum.Material.Wood,
+		Enum.PartType.Cylinder
+	)
+	attach(
+		handle,
+		"Tip",
+		Vector3.new(0.3, 0.6, 0.6),
+		stats.color,
+		CFrame.new(0, 0, -2.1) * ALONG_Y,
+		Enum.Material.Wood,
+		Enum.PartType.Cylinder
+	)
+	for _, at in { 1.1, 1.45 } do
+		attach(handle, "Stripe", Vector3.new(0.15, 0.29, 0.62), stripe, CFrame.new(at, 0, 0))
+		attach(handle, "Stripe", Vector3.new(0.62, 0.29, 0.15), stripe, CFrame.new(0, 0, -at))
+	end
+end
+
+-- A dark wooden haft with a leather grip and brass pommel; an iron head across the end, faces out along the swing
+-- (+-Y) with brass bands and a spike on top.
+local function buildHammer(tool: Tool, handle: Part, stats: Types.WeaponStats)
+	handle.Size = Vector3.new(0.35, 0.35, 3.2)
+	handle.Color = DARK_WOOD
+	handle.Material = Enum.Material.Wood
+	attach(
+		handle,
+		"Wrap",
+		Vector3.new(1, 0.45, 0.45),
+		LEATHER,
+		CFrame.new(0, 0, -1) * ALONG_Z,
+		Enum.Material.Fabric,
+		Enum.PartType.Cylinder
+	)
+	attach(handle, "Pommel", Vector3.one * 0.5, BRASS, CFrame.new(0, 0, -1.65), Enum.Material.Metal, Enum.PartType.Ball)
+	attach(
+		handle,
+		"Head",
+		Vector3.new(1.4, 2, 1.4),
+		darken(stats.color, 0.2),
+		CFrame.new(0, 0, 1.6),
+		Enum.Material.Metal
+	)
+	for _, side in { -1, 1 } do
+		attach(
+			handle,
+			"Face",
+			Vector3.new(0.35, 1.7, 1.7),
+			stats.color,
+			CFrame.new(0, side * 1.05, 1.6) * ALONG_Y,
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		)
+		attach(handle, "Band", Vector3.new(1.5, 0.18, 1.5), BRASS, CFrame.new(0, side * 0.55, 1.6), Enum.Material.Metal)
+	end
+	attach(
+		handle,
+		"Spike",
+		Vector3.new(0.4, 0.4, 0.6),
+		BRASS,
+		CFrame.new(0, 0, 2.55) * CFrame.Angles(0, 0, math.pi / 4),
+		Enum.Material.Metal
+	)
+	-- Held at the bottom of the handle, which points 60 degrees forward of the arm (down-forward with the arm
+	-- hanging), so WeaponAnimator's swing ends head-down in front.
+	tool.Grip = CFrame.new(0, 0, -1) * CFrame.fromOrientation(math.rad(-60), math.rad(180), 0)
+end
+
 -- The held Tool for `stats`: a hammer, a crossbow, a sword, a wand, a bow, a boomerang, or nothing for fists.
 function WeaponModel.build(stats: Types.WeaponStats): Tool
 	local tool = Instance.new("Tool")
@@ -131,49 +334,17 @@ function WeaponModel.build(stats: Types.WeaponStats): Tool
 	local handle = makePart("Handle", Vector3.new(0.4, 0.4, 1.2), Color3.fromRGB(90, 70, 60), tool)
 	if model == "Crossbow" then
 		buildCrossbow(tool, handle, stats)
-		return tool
-	end
-	local head
-	if model == "Sword" then
-		-- Blade up out of the fist, with a crossguard; the slash poses swing it.
-		head = makePart("Blade", Vector3.new(0.35, 0.9, 4), stats.color, tool)
-		head.CFrame = handle.CFrame * CFrame.new(0, 0, -2.55)
-		local guard = makePart("Guard", Vector3.new(0.5, 1.6, 0.3), Color3.fromRGB(250, 220, 90), tool)
-		guard.CFrame = handle.CFrame * CFrame.new(0, 0, -0.65)
-		weldTo(handle, guard)
-		tool.Grip = CFrame.new(0, 0, 0.3) * CFrame.Angles(math.rad(-90), 0, 0)
+	elseif model == "Sword" then
+		buildSword(tool, handle, stats)
 	elseif model == "Wand" then
-		handle.Size = Vector3.new(0.25, 0.25, 2)
-		handle.Color = Color3.fromRGB(250, 245, 255)
-		head = makePart("Muzzle", Vector3.new(0.7, 0.7, 0.7), stats.color, tool)
-		head.Shape = Enum.PartType.Ball
-		head.Material = Enum.Material.Neon
-		head.CFrame = handle.CFrame * CFrame.new(0, 0, -1.2)
+		buildWand(handle, stats)
 	elseif model == "Bow" then
-		-- Held upright in the fist, string toward the player.
-		head = makePart("Muzzle", Vector3.new(0.3, 4.6, 0.3), stats.color, tool)
-		head.CFrame = handle.CFrame * CFrame.new(0, 0, -0.3)
-		local bowString = makePart("String", Vector3.new(0.05, 4.4, 0.05), STRING, tool)
-		bowString.CFrame = head.CFrame * CFrame.new(0, 0, 0.6)
-		weldTo(handle, bowString)
-		handle.Transparency = 1
+		buildBow(handle, stats)
 	elseif model == "Boomerang" then
-		handle.Transparency = 1
-		head = makePart("Boomerang", Vector3.new(2.4, 0.25, 0.6), stats.color, tool)
-		head.CFrame = handle.CFrame * CFrame.new(0.9, 0, 0)
-		local arm = makePart("Arm", Vector3.new(0.6, 0.25, 2.4), stats.color, tool)
-		arm.CFrame = head.CFrame * CFrame.new(-0.9, 0, -0.9)
-		weldTo(handle, arm)
+		buildBoomerang(handle, stats)
 	else
-		handle.Size = Vector3.new(0.4, 0.4, 3.2)
-		head = makePart("Head", Vector3.new(1.6, 1.6, 2.4), stats.color, tool)
-		-- Long way across the handle, in the swing plane, so a face leads the slam.
-		head.CFrame = handle.CFrame * CFrame.new(0, 0, 1.6) * CFrame.Angles(math.pi / 2, 0, 0)
-		-- Held at the bottom of the handle, which points 60 degrees forward of the arm (down-forward with the
-		-- arm hanging), so WeaponAnimator's swing ends head-down in front.
-		tool.Grip = CFrame.new(0, 0, -1) * CFrame.fromOrientation(math.rad(-60), math.rad(180), 0)
+		buildHammer(tool, handle, stats)
 	end
-	weldTo(handle, head)
 	return tool
 end
 

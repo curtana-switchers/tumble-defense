@@ -831,7 +831,7 @@ function BuildController.start()
 			local cframe, size = BuildRules.bodyOf(grid, stats, piece[1], piece[2], turns)
 			local model = previews[k]
 			if not model then
-				model = DefenseModel.build(stats, cframe, size)
+				model = DefenseModel.build(id, stats, cframe, size, zone)
 				previews[k] = model
 			end
 			model:PivotTo(cframe)

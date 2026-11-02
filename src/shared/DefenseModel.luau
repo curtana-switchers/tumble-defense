@@ -1,15 +1,30 @@
 --!strict
--- Placeholder look for a defense, used by both the server (placed defenses) and the client (the placement
--- preview): a block in the defense's color with a white arrowhead on top pointing the way it faces (-Z, the
--- body's LookVector). Also the see-through part that shows a defense's zone.
+-- A defense's look, used by both the server (placed defenses) and the client (the placement preview): a model of
+-- Parts per defense, keyed by its look (the defense id for now; skins pick another look, 0.4.8.0). Also the
+-- see-through part that shows a defense's zone.
+-- Models are built in their body's top frame: +Y out of the surface it mounts on (up off a floor, down off a
+-- ceiling, out of a wall), -Z the way it faces. The Body part is invisible; the client finds it by name.
+-- Moving parts are posed locally by the client's Defense component through the pose functions here, and the
+-- builders leave them at rest: strikers (poseStrike), the Iron Claw (poseClaw), the Swinging Log (poseSwing),
+-- head jaws (poseMouth) and tower crossbows (poseAim). Shots start at a part named "Muzzle" or "Mouth" when the
+-- model has one.
 -- Non-colliding, so players walk through and shots pass (weapon rays respect CanCollide), except a Block's
--- body: players stand on Barricades and Thorn Hedges (weapon rays skip the Defenses folder).
+-- body: players stand on Barricades and Thorn Hedges (weapon rays skip the Defenses folder). Parts never share
+-- a face plane where they overlap (no z-fighting): nested parts sit a few hundredths of a stud inside or out.
 local Types = require(script.Parent.Types)
 
 local DefenseModel = {}
 
 local VERTICAL = CFrame.Angles(0, 0, math.pi / 2) -- turns a Cylinder's X axis along the body's Y
 local BRASS = Color3.fromRGB(230, 190, 70)
+local WOOD = Color3.fromRGB(140, 95, 55)
+local DARK_WOOD = Color3.fromRGB(90, 60, 40)
+local IRON = Color3.fromRGB(70, 70, 80)
+local STONE = Color3.fromRGB(140, 138, 132)
+local ROPE = Color3.fromRGB(190, 160, 110)
+local IVORY = Color3.fromRGB(235, 225, 200)
+local STRING = Color3.fromRGB(245, 245, 235)
+local GLOW = Color3.fromRGB(255, 130, 40)
 
 -- Iron Claw (shot "Claw"), out from the body's top face: the housing's length and diameter, the Head knuckle's
 -- diameter and how far it rests past the housing, then each jaw and its hooked tip, their bend, and how far each
@@ -31,6 +46,21 @@ DefenseModel.CLAW_LENGTH = CLAW_HEAD_Y
 	+ CLAW_JAW.Y * math.cos(CLAW_SHUT)
 	+ CLAW_TIP.Y * math.cos(CLAW_SHUT - CLAW_BEND)
 
+-- Swinging Log: the shortest rope, the gap between the log's bottom and the floor, and the most it swings back.
+local SWING_MIN = 1
+local SWING_CLEARANCE = 0.3
+local SWING_MAX_ANGLE = 1.1 -- radians from straight down
+local ROPE_WIDTH = 0.2
+-- Head jaws drop open this far.
+local JAW_OPEN = math.rad(35)
+-- Snare: the loop's radius at rest, how much it shrinks as it lifts, and how high it lifts.
+local SNARE_RADIUS = 1.1
+local SNARE_SHRINK = 0.6
+local SNARE_LIFT = 1.6
+local SNARE_SEGMENTS = 10
+-- Spike Tiles: how far the spikes rise.
+local SPIKE_RISE = 0.75
+
 local function makePart(name: string, parent: Instance?): Part
 	local part = Instance.new("Part")
 	part.Name = name
@@ -43,15 +73,117 @@ local function makePart(name: string, parent: Instance?): Part
 	return part
 end
 
+-- A part of `model` at `at` (world space).
+local function add(
+	model: Model,
+	name: string,
+	size: Vector3,
+	color: Color3,
+	at: CFrame,
+	material: Enum.Material?,
+	shape: Enum.PartType?
+): Part
+	local part = makePart(name, model)
+	part.Size = size
+	part.Color = color
+	part.CFrame = at
+	part.Material = material or Enum.Material.SmoothPlastic
+	if shape then
+		part.Shape = shape
+	end
+	return part
+end
+
+local function darken(color: Color3, amount: number): Color3
+	return color:Lerp(Color3.new(0, 0, 0), amount)
+end
+
+-- The body's outer face, centered: the frame every look is built in.
+local function topOf(model: Model): CFrame?
+	local body = model.PrimaryPart
+	if not body then
+		return nil
+	end
+	return body.CFrame * CFrame.new(0, body.Size.Y / 2, 0)
+end
+
+-- Marks a striker part that moves rigidly out of the face with the strike.
+local function moves(part: Part, top: CFrame)
+	part:SetAttribute("Rest", top:ToObjectSpace(part.CFrame))
+end
+
+-- Marks a part that stretches along the face's normal from `base` (fixed) to `tip` (moves with the strike),
+-- placed by `at` (its x, z and turn; y is ignored). With `coil`, it keeps its size and sits that share of the way.
+local function stretches(part: Part, base: number, tip: number, at: CFrame, coil: number?)
+	part:SetAttribute("Base", base)
+	part:SetAttribute("Tip", tip)
+	part:SetAttribute("At", at)
+	if coil then
+		part:SetAttribute("Coil", coil)
+	end
+end
+
+-- Poses a striker look's moving parts `out` studs past rest (capped at the look's MaxOut); returns where the
+-- strike lands, on the face's normal.
+function DefenseModel.poseStrike(model: Model, out: number): Vector3?
+	local top = topOf(model)
+	if not top then
+		return nil
+	end
+	local maxOut = model:GetAttribute("MaxOut")
+	if typeof(maxOut) == "number" then
+		out = math.min(out, maxOut)
+	end
+	local lifted = top * CFrame.new(0, out, 0)
+	for _, part in model:GetChildren() do
+		if not part:IsA("BasePart") then
+			continue
+		end
+		local rest, base = part:GetAttribute("Rest"), part:GetAttribute("Base")
+		if typeof(rest) == "CFrame" then
+			part.CFrame = lifted * rest
+		elseif typeof(base) == "number" then
+			local tip, at, coil = part:GetAttribute("Tip"), part:GetAttribute("At"), part:GetAttribute("Coil")
+			if typeof(tip) ~= "number" or typeof(at) ~= "CFrame" then
+				continue
+			end
+			tip += out
+			if typeof(coil) == "number" then
+				part.CFrame = top * CFrame.new(0, base + (tip - base) * coil, 0) * at
+			else
+				part.Size = Vector3.new(part.Size.X, math.max(0.05, tip - base), part.Size.Z)
+				part.CFrame = top * CFrame.new(0, (base + tip) / 2, 0) * at
+			end
+		end
+	end
+	-- Snare: the rope loop lifts and pulls tight.
+	local loopY = model:GetAttribute("LoopY")
+	if typeof(loopY) == "number" then
+		local share = if typeof(maxOut) == "number" and maxOut > 0 then out / maxOut else 0
+		local radius = SNARE_RADIUS * (1 - SNARE_SHRINK * share)
+		local length = 2 * math.pi * radius / SNARE_SEGMENTS * 1.15
+		for k = 1, SNARE_SEGMENTS do
+			local segment = model:FindFirstChild(`Loop{k}`)
+			if segment and segment:IsA("BasePart") then
+				segment.Size = Vector3.new(segment.Size.X, segment.Size.Y, length)
+				segment.CFrame = top
+					* CFrame.new(0, loopY + out, 0)
+					* CFrame.Angles(0, k * 2 * math.pi / SNARE_SEGMENTS, 0)
+					* CFrame.new(radius, 0, 0)
+			end
+		end
+	end
+	return lifted.Position
+end
+
 -- Poses an Iron Claw's moving parts: its Head pushed `extend` studs past rest, the jaws `grip` of the way shut
 -- (0 = open). Moves them locally from the Body's current frame; the Arm stretches from inside the housing.
 function DefenseModel.poseClaw(model: Model, extend: number, grip: number)
-	local body = model.PrimaryPart
+	local top = topOf(model)
 	local arm, head = model:FindFirstChild("Arm"), model:FindFirstChild("Head")
-	if not body or not arm or not head or not arm:IsA("BasePart") or not head:IsA("BasePart") then
+	if not top or not arm or not head or not arm:IsA("BasePart") or not head:IsA("BasePart") then
 		return
 	end
-	local top = body.CFrame * CFrame.new(0, body.Size.Y / 2, 0)
 	local headY = CLAW_HEAD_Y + extend
 	local armBase = CLAW_HOUSING.X / 2
 	arm.Size = Vector3.new(0.6, headY - armBase, 0.6)
@@ -75,154 +207,1168 @@ function DefenseModel.poseClaw(model: Model, extend: number, grip: number)
 	end
 end
 
+-- Sets a Swinging Log's rope so the log's bottom hangs just over the floor of `zone`; returns the angle it rests
+-- swung back at (to the zone's edge).
+function DefenseModel.fitSwing(model: Model, zone: Types.Zone): number
+	local body, log = model.PrimaryPart, model:FindFirstChild("Log")
+	if not body or not log or not log:IsA("BasePart") then
+		return 0
+	end
+	local radius = log.Size.Y / 2
+	local length = math.max(SWING_MIN + radius, zone.size.Y - body.Size.Y - radius - SWING_CLEARANCE)
+	model:SetAttribute("SwingLength", length)
+	return math.min(SWING_MAX_ANGLE, math.asin(math.clamp(zone.size.X / 2 / length, 0, 1)))
+end
+
+-- Swings a Swinging Log `angle` radians about the face's right axis (positive = back, against its facing);
+-- returns the log's middle.
+function DefenseModel.poseSwing(model: Model, angle: number): Vector3?
+	local top = topOf(model)
+	local length = model:GetAttribute("SwingLength")
+	if not top or typeof(length) ~= "number" then
+		return nil
+	end
+	local swung = top * CFrame.Angles(angle, 0, 0)
+	local hung = swung * CFrame.new(0, length, 0)
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			local rest, ropeX = part:GetAttribute("SwingRest"), part:GetAttribute("RopeX")
+			if typeof(rest) == "CFrame" then
+				part.CFrame = hung * rest
+			elseif typeof(ropeX) == "number" then
+				part.Size = Vector3.new(ROPE_WIDTH, length, ROPE_WIDTH)
+				part.CFrame = swung * CFrame.new(ropeX, length / 2, 0)
+			end
+		end
+	end
+	return hung.Position
+end
+
+-- Opens a head's lower jaw `open` of the way (0 = shut).
+function DefenseModel.poseMouth(model: Model, open: number)
+	local top = topOf(model)
+	local hinge = model:GetAttribute("Hinge")
+	if not top or typeof(hinge) ~= "CFrame" then
+		return
+	end
+	local turned = top * hinge * CFrame.Angles(-JAW_OPEN * open, 0, 0)
+	for _, part in model:GetChildren() do
+		local rest = part:GetAttribute("Hinged")
+		if part:IsA("BasePart") and typeof(rest) == "CFrame" then
+			part.CFrame = turned * rest
+		end
+	end
+end
+
+-- Turns a tower's crossbow to face `target` (or keeps its last facing when nil) and poses its string: `draw` 1 =
+-- cocked with a bolt loaded, 0 = just shot. Returns its Muzzle's position.
+function DefenseModel.poseAim(model: Model, target: Vector3?, draw: number): Vector3?
+	local top = topOf(model)
+	if not top then
+		return nil
+	end
+	local yaw = model:GetAttribute("Yaw")
+	if target then
+		local at = top:PointToObjectSpace(target)
+		if at.X * at.X + at.Z * at.Z > 0.01 then
+			yaw = math.atan2(-at.X, -at.Z)
+			model:SetAttribute("Yaw", yaw)
+		end
+	end
+	local turned = top * CFrame.Angles(0, if typeof(yaw) == "number" then yaw else 0, 0)
+	local latch = model:GetAttribute("Latch")
+	local tipL, tipR = model:GetAttribute("TipL"), model:GetAttribute("TipR")
+	local nock = if typeof(latch) == "Vector3"
+			and typeof(tipL) == "Vector3"
+			and typeof(tipR) == "Vector3"
+		then ((tipL + tipR) / 2):Lerp(latch, draw)
+		else nil
+	for _, part in model:GetChildren() do
+		if not part:IsA("BasePart") then
+			continue
+		end
+		local rest, tip = part:GetAttribute("AimRest"), part:GetAttribute("StringTip")
+		if typeof(rest) == "CFrame" then
+			part.CFrame = turned * rest
+		elseif typeof(tip) == "Vector3" and nock then
+			local length = math.max(0.05, (nock - tip).Magnitude)
+			part.Size = Vector3.new(part.Size.X, part.Size.Y, length)
+			part.CFrame = turned * CFrame.lookAt(tip, nock) * CFrame.new(0, 0, -length / 2)
+		end
+		if part.Name == "Bolt" then
+			part.LocalTransparencyModifier = if draw < 1 then 1 else 0
+		end
+	end
+	local muzzle = model:FindFirstChild("Muzzle")
+	return if muzzle and muzzle:IsA("BasePart") then muzzle.Position else nil
+end
+
 -- An Iron Claw: a dark iron plate on the wall with brass rivets, a housing with a brass collar, and the moving
 -- Arm, Head and jaws (poseClaw), resting open. The plate fills the body, so tier pips sit on it.
-local function buildClaw(model: Model, stats: Types.DefenseStats, cframe: CFrame, size: Vector3)
-	local iron = stats.color:Lerp(Color3.new(0, 0, 0), 0.35)
+local function buildClaw(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local iron = darken(stats.color, 0.35)
 	local steel = stats.color:Lerp(Color3.new(1, 1, 1), 0.25)
-	local plate = makePart("Plate", model)
-	plate.Size = Vector3.new(size.X - 0.3, size.Y, size.Z - 0.3)
-	plate.CFrame = cframe
-	plate.Color = iron
-	plate.Material = Enum.Material.SmoothPlastic
-	local top = cframe * CFrame.new(0, size.Y / 2, 0)
+	add(model, "Plate", Vector3.new(size.X - 0.3, size.Y, size.Z - 0.3), iron, top * CFrame.new(0, -size.Y / 2, 0))
 	local corner = size.X / 2 - 0.9
 	for _, at in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
-		local rivet = makePart("Rivet", model)
-		rivet.Shape = Enum.PartType.Ball
-		rivet.Size = Vector3.one * 0.6
-		rivet.CFrame = top * CFrame.new(at * corner)
-		rivet.Color = BRASS
+		add(model, "Rivet", Vector3.one * 0.6, BRASS, top * CFrame.new(at * corner), nil, Enum.PartType.Ball)
 	end
-	local housing = makePart("Housing", model)
-	housing.Shape = Enum.PartType.Cylinder
-	housing.Size = CLAW_HOUSING
-	housing.CFrame = top * CFrame.new(0, CLAW_HOUSING.X / 2 - 0.05, 0) * VERTICAL
-	housing.Color = stats.color
-	local collar = makePart("Collar", model)
-	collar.Shape = Enum.PartType.Cylinder
-	collar.Size = Vector3.new(0.3, CLAW_HOUSING.Y + 0.3, CLAW_HOUSING.Z + 0.3)
-	collar.CFrame = top * CFrame.new(0, CLAW_HOUSING.X - 0.12, 0) * VERTICAL
-	collar.Color = BRASS
-	local arm = makePart("Arm", model)
-	arm.Color = steel
-	local head = makePart("Head", model)
-	head.Shape = Enum.PartType.Ball
-	head.Size = Vector3.one * CLAW_HEAD
-	head.Color = iron
+	add(
+		model,
+		"Housing",
+		CLAW_HOUSING,
+		stats.color,
+		top * CFrame.new(0, CLAW_HOUSING.X / 2 - 0.05, 0) * VERTICAL,
+		nil,
+		Enum.PartType.Cylinder
+	)
+	add(
+		model,
+		"Collar",
+		Vector3.new(0.3, CLAW_HOUSING.Y + 0.3, CLAW_HOUSING.Z + 0.3),
+		BRASS,
+		top * CFrame.new(0, CLAW_HOUSING.X - 0.12, 0) * VERTICAL,
+		nil,
+		Enum.PartType.Cylinder
+	)
+	add(model, "Arm", Vector3.one, steel, top)
+	add(model, "Head", Vector3.one * CLAW_HEAD, iron, top, nil, Enum.PartType.Ball)
 	for k = 1, CLAW_JAWS do
-		local jaw = makePart(`Jaw{k}`, model)
-		jaw.Size = CLAW_JAW
-		jaw.Color = steel
-		local tip = makePart(`Tip{k}`, model)
-		tip.Size = CLAW_TIP
-		tip.Color = BRASS
+		add(model, `Jaw{k}`, CLAW_JAW, steel, top)
+		add(model, `Tip{k}`, CLAW_TIP, BRASS, top)
 	end
 	DefenseModel.poseClaw(model, 0, 0)
 end
 
--- A model of `stats` whose body has `cframe` and `size` (BuildRules.bodyOf). Its PrimaryPart is "Body".
-function DefenseModel.build(stats: Types.DefenseStats, cframe: CFrame, size: Vector3): Model
+-- A thorny hedge: a leafy core a little inside the body, leaf tufts on top and pale thorns poking out of every
+-- side. Everything stays inside the body, so hedges in a line never touch, and thorns sit at uneven spots and
+-- tilts, so no faces line up.
+local function buildHedge(model: Model, stats: Types.DefenseStats, cframe: CFrame, size: Vector3)
+	local half, inset = size.X / 2, 0.4
+	add(
+		model,
+		"Leaves",
+		Vector3.new(size.X - 2 * inset, size.Y - 0.6, size.Z - 2 * inset),
+		stats.color,
+		cframe * CFrame.new(0, -0.3, 0),
+		Enum.Material.Grass
+	)
+	local tuft = size.X * 0.5
+	local top = size.Y / 2 - tuft / 2
+	for k, at in { Vector3.new(-0.7, -0.05, -0.6), Vector3.new(0.8, -0.2, 0.1), Vector3.new(0, -0.12, 0.75) } do
+		add(
+			model,
+			"Tuft",
+			Vector3.one * tuft,
+			stats.color:Lerp(Color3.new(1, 1, 1), 0.06 * k),
+			cframe * CFrame.new(at.X * size.X / 4, top + at.Y, at.Z * size.X / 4),
+			Enum.Material.Grass,
+			Enum.PartType.Ball
+		)
+	end
+	local thornLength = 0.8
+	local rows = { { -0.3, -1.1, 0.3 }, { 0, -0.4, 0.9 }, { 0.25, -1, 0.5 } }
+	for face = 0, 3 do
+		local turn = cframe * CFrame.Angles(0, face * math.pi / 2, 0)
+		for r, row in rows do
+			for c = 2, 3 do
+				add(
+					model,
+					"Thorn",
+					Vector3.new(0.14, 0.14, thornLength),
+					Color3.fromRGB(225, 205, 160),
+					turn
+						* CFrame.new(row[c] * size.X / 4, row[1] * size.Y, half - 0.04 - thornLength / 2)
+						* CFrame.Angles(0.12 * (r - 2), 0.15 * (c * 2 - 5), 0),
+					Enum.Material.Wood
+				)
+			end
+		end
+	end
+end
+
+-- A wooden crate, the same from every side (blocking has no direction): a plank core inside the body, dark corner
+-- posts, a rim round the top and a diagonal brace across each face. Each layer sits a little inside the one over
+-- it (posts, then rims, then braces, then planks).
+local function buildCrate(model: Model, stats: Types.DefenseStats, cframe: CFrame, size: Vector3)
+	local dark = darken(stats.color, 0.35)
+	local post, half = 0.6, size.X / 2
+	add(
+		model,
+		"Plank",
+		size - Vector3.new(0.3, 0.15, 0.3),
+		stats.color,
+		cframe * CFrame.new(0, -0.075, 0),
+		Enum.Material.WoodPlanks
+	)
+	for _, corner in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
+		add(
+			model,
+			"Post",
+			Vector3.new(post, size.Y, post),
+			dark,
+			cframe * CFrame.new(corner * (half - post / 2)),
+			Enum.Material.Wood
+		)
+	end
+	local braceLength = math.sqrt((size.X - 2 * post) ^ 2 + (size.Y - post) ^ 2) - post
+	local braceAngle = math.atan2(size.Y - post, size.X - 2 * post)
+	for face = 0, 3 do
+		local turn = cframe * CFrame.Angles(0, face * math.pi / 2, 0)
+		add(
+			model,
+			"Rim",
+			Vector3.new(size.X - 2 * post + 0.1, post, 0.4),
+			dark,
+			turn * CFrame.new(0, size.Y / 2 - post / 2 - 0.04, half - 0.24),
+			Enum.Material.Wood
+		)
+		add(
+			model,
+			"Brace",
+			Vector3.new(braceLength, post * 0.7, 0.3),
+			dark,
+			turn * CFrame.new(0, -post / 2, half - 0.23) * CFrame.Angles(0, 0, braceAngle),
+			Enum.Material.Wood
+		)
+	end
+end
+
+-- A padded plate on four coil springs over a plank base; the Pad, its brass corner caps and badge hop out
+-- (poseStrike) and the springs stretch after it.
+local function buildSpringPad(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w, h = size.X, size.Y
+	add(
+		model,
+		"Base",
+		Vector3.new(w - 0.3, 0.15, w - 0.3),
+		DARK_WOOD,
+		top * CFrame.new(0, -h + 0.075, 0),
+		Enum.Material.WoodPlanks
+	)
+	local padWidth = w - 0.6
+	moves(add(model, "Pad", Vector3.new(padWidth, 0.2, padWidth), stats.color, top * CFrame.new(0, -0.1, 0)), top)
+	moves(
+		add(
+			model,
+			"Badge",
+			Vector3.new(0.24, 1.6, 1.6),
+			BRASS,
+			top * CFrame.new(0, -0.1, 0) * VERTICAL,
+			nil,
+			Enum.PartType.Cylinder
+		),
+		top
+	)
+	local capAt = padWidth / 2 - 0.3
+	local springAt = w / 2 - 1.6
+	local baseTop, padBottom = -h + 0.15, -0.2
+	for _, corner in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
+		moves(
+			add(
+				model,
+				"Cap",
+				Vector3.new(0.7, 0.24, 0.7),
+				BRASS,
+				top * CFrame.new(corner * capAt + Vector3.new(0, -0.1, 0))
+			),
+			top
+		)
+		local at = CFrame.new(corner * springAt)
+		stretches(add(model, "Rod", Vector3.new(0.2, 0.2, 0.2), IRON, top), baseTop - 0.02, padBottom + 0.02, at)
+		for k, share in { 0.25, 0.5, 0.75 } do
+			local coil = add(
+				model,
+				`Coil{k}`,
+				Vector3.new(0.06, 0.9, 0.9),
+				Color3.fromRGB(200, 200, 210),
+				top,
+				Enum.Material.Metal,
+				Enum.PartType.Cylinder
+			)
+			stretches(coil, baseTop, padBottom, at * VERTICAL, share)
+		end
+	end
+end
+
+-- A stone tile with five dark holes; spikes poke their tips out of them and shoot up (poseStrike). The shafts
+-- run down into the floor, so they never show their ends.
+local function buildSpikeTiles(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w, h = size.X, size.Y
+	local tileTop = -0.12
+	add(
+		model,
+		"Tile",
+		Vector3.new(w - 0.2, h + tileTop, w - 0.2),
+		STONE:Lerp(stats.color, 0.35),
+		top * CFrame.new(0, (-h + tileTop) / 2, 0),
+		Enum.Material.Slate
+	)
+	local turn = CFrame.Angles(0, math.pi / 4, 0)
+	for _, at in { Vector2.zero, Vector2.new(-1, -1), Vector2.new(1, -1), Vector2.new(-1, 1), Vector2.new(1, 1) } do
+		local spot = Vector3.new(at.X * 0.95, 0, at.Y * 0.95)
+		add(
+			model,
+			"Hole",
+			Vector3.new(0.55, 0.04, 0.55),
+			Color3.fromRGB(30, 30, 35),
+			top * CFrame.new(spot + Vector3.new(0, tileTop + 0.01, 0))
+		)
+		local tipY = tileTop + 0.1 - 0.15
+		moves(
+			add(
+				model,
+				"SpikeTip",
+				Vector3.new(0.24, 0.3, 0.24),
+				Color3.fromRGB(215, 215, 225),
+				top * CFrame.new(spot + Vector3.new(0, tipY, 0)) * turn,
+				Enum.Material.Metal,
+				Enum.PartType.Wedge
+			),
+			top
+		)
+		moves(
+			add(
+				model,
+				"Spike",
+				Vector3.new(0.24, 0.8, 0.24),
+				Color3.fromRGB(180, 180, 190),
+				top * CFrame.new(spot + Vector3.new(0, tipY - 0.15 - 0.4, 0)) * turn,
+				Enum.Material.Metal
+			),
+			top
+		)
+	end
+	model:SetAttribute("MaxOut", SPIKE_RISE)
+end
+
+-- A round wooden plate with a brass trigger peg and stakes round its rim, and a rope loop lying on it that lifts
+-- and pulls tight (poseStrike).
+local function buildSnare(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w, h = size.X, size.Y
+	add(
+		model,
+		"Plate",
+		Vector3.new(0.18, w - 0.4, w - 0.4),
+		stats.color:Lerp(WOOD, 0.5),
+		top * CFrame.new(0, -h + 0.09, 0) * VERTICAL,
+		Enum.Material.Wood,
+		Enum.PartType.Cylinder
+	)
+	add(model, "Trigger", Vector3.new(0.35, 0.25, 0.35), BRASS, top * CFrame.new(0, -0.2, 0))
+	for k = 1, 4 do
+		add(
+			model,
+			"Stake",
+			Vector3.new(0.2, 0.5, 0.2),
+			DARK_WOOD,
+			top
+				* CFrame.Angles(0, (k - 0.5) * math.pi / 2, 0)
+				* CFrame.new(0, -0.2, -(w / 2 - 0.45))
+				* CFrame.Angles(0.2, 0, 0),
+			Enum.Material.Wood
+		)
+	end
+	for k = 1, SNARE_SEGMENTS do
+		add(model, `Loop{k}`, Vector3.new(0.16, 0.16, 0.1), ROPE, top, Enum.Material.Fabric)
+	end
+	model:SetAttribute("LoopY", -0.13)
+	model:SetAttribute("MaxOut", SNARE_LIFT)
+end
+
+-- A rim of four blocks round the edge of a floor patch, the sides a little lower than the ends.
+local function buildRim(model: Model, top: CFrame, size: Vector3, color: Color3, material: Enum.Material)
+	local w, h = size.X, size.Y
+	for _, side in { -1, 1 } do
+		add(
+			model,
+			"Rim",
+			Vector3.new(w - 0.2, h, 0.6),
+			color,
+			top * CFrame.new(0, -h / 2, side * (w / 2 - 0.4)),
+			material
+		)
+		add(
+			model,
+			"Rim",
+			Vector3.new(0.6, h - 0.04, w - 1.44),
+			color,
+			top * CFrame.new(side * (w / 2 - 0.4), -h / 2 - 0.02, 0),
+			material
+		)
+	end
+end
+
+-- A stone-rimmed pit of dark goo with bubbles half sunk in it.
+local function buildTarPit(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w = size.X
+	buildRim(model, top, size, STONE:Lerp(stats.color, 0.15), Enum.Material.Slate)
+	local goo =
+		add(model, "Goo", Vector3.new(w - 1.3, 0.12, w - 1.3), darken(stats.color, 0.55), top * CFrame.new(0, -0.14, 0))
+	goo.Reflectance = 0.15
+	local scale = w / 7.6
+	for _, bubble in
+		{ { -1.6, 1.2, 0.7 }, { 1.3, -0.9, 0.9 }, { 0.4, 1.9, 0.45 }, { -0.8, -1.7, 0.55 }, { 2.0, 1.4, 0.4 } }
+	do
+		local ball = add(
+			model,
+			"Bubble",
+			Vector3.one * bubble[3],
+			stats.color,
+			top * CFrame.new(bubble[1] * scale, -0.08, bubble[2] * scale),
+			Enum.Material.Glass,
+			Enum.PartType.Ball
+		)
+		ball.Transparency = 0.1
+	end
+end
+
+-- An iron tray of ash heaped with lumps of coal, some glowing.
+local function buildHotCoals(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w = size.X
+	buildRim(model, top, size, IRON, Enum.Material.Metal)
+	local bed = add(
+		model,
+		"Ash",
+		Vector3.new(w - 1.3, 0.1, w - 1.3),
+		Color3.fromRGB(70, 60, 55),
+		top * CFrame.new(0, -0.17, 0),
+		Enum.Material.Slate
+	)
+	local light = Instance.new("PointLight")
+	light.Color = GLOW
+	light.Range = w * 1.3
+	light.Brightness = 1.5
+	light.Parent = bed
+	local gap = (w - 1.8) / 4
+	local jitter = { 0.2, -0.25, 0.1, -0.1, 0.3, -0.2, 0.15, -0.3 }
+	for i = 0, 3 do
+		for j = 0, 3 do
+			local k = i * 4 + j
+			local color, material = Color3.fromRGB(45, 35, 32), Enum.Material.Slate
+			if k % 3 == 0 then
+				color, material = GLOW, Enum.Material.Neon
+			elseif k % 3 == 1 then
+				color, material = stats.color, Enum.Material.Neon
+			end
+			add(
+				model,
+				"Coal",
+				Vector3.new(0.9 + jitter[k % 8 + 1], 0.35, 0.75 - jitter[(k + 3) % 8 + 1] * 0.5),
+				color,
+				top
+					* CFrame.new(
+						(i - 1.5) * gap + jitter[(k + 1) % 8 + 1],
+						-0.1,
+						(j - 1.5) * gap + jitter[(k + 5) % 8 + 1]
+					)
+					* CFrame.Angles(0.12 * (k % 2 * 2 - 1), (k * 7 % 10) * 0.3, 0),
+				material
+			)
+		end
+	end
+end
+
+-- A puffy cloud of white balls with a rain-grey belly toward the floor.
+local function buildRainCloud(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local scale = size.X / 3.6
+	local white = Color3.fromRGB(245, 248, 252)
+	local belly = stats.color:Lerp(Color3.fromRGB(110, 120, 140), 0.6)
+	local h = size.Y
+	local puffs: { { at: Vector3, size: number, belly: boolean } } = {
+		{ at = Vector3.new(0, -0.55, 0), size = 1.5, belly = false },
+		{ at = Vector3.new(-0.95, -0.6, 0.2), size = 1.1, belly = false },
+		{ at = Vector3.new(0.95, -0.62, -0.15), size = 1.15, belly = false },
+		{ at = Vector3.new(0.2, -0.6, 0.95), size = 1, belly = false },
+		{ at = Vector3.new(-0.25, -0.58, -0.95), size = 1.05, belly = false },
+		{ at = Vector3.new(-0.5, -0.32, -0.3), size = 0.95, belly = true },
+		{ at = Vector3.new(0.5, -0.3, 0.35), size = 0.9, belly = true },
+		{ at = Vector3.new(0.1, -0.28, -0.05), size = 1, belly = true },
+	}
+	for _, puff in puffs do
+		add(
+			model,
+			"Puff",
+			Vector3.one * puff.size * scale,
+			if puff.belly then belly else white,
+			top * CFrame.new(puff.at.X * scale, puff.at.Y * h / 1.5, puff.at.Z * scale),
+			nil,
+			Enum.PartType.Ball
+		)
+	end
+end
+
+-- An iron mount on the ceiling with chains down to a banded stone block, whose studded face drops to the floor
+-- (poseStrike) while the chains pay out.
+local function buildStoneCrusher(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w, h = size.X, size.Y
+	add(
+		model,
+		"Mount",
+		Vector3.new(w - 0.6, 0.25, w - 0.6),
+		IRON,
+		top * CFrame.new(0, -h + 0.125, 0),
+		Enum.Material.Metal
+	)
+	local stone = w - 1
+	moves(
+		add(
+			model,
+			"Stone",
+			Vector3.new(stone, 1.2, stone),
+			STONE:Lerp(stats.color, 0.3),
+			top * CFrame.new(0, -0.6, 0),
+			Enum.Material.Slate
+		),
+		top
+	)
+	for _, y in { -0.3, -0.9 } do
+		moves(
+			add(
+				model,
+				"Band",
+				Vector3.new(stone + 0.1, 0.25, stone + 0.1),
+				IRON,
+				top * CFrame.new(0, y, 0),
+				Enum.Material.Metal
+			),
+			top
+		)
+	end
+	local corner = stone / 2 - 1.2
+	for _, at in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
+		moves(
+			add(
+				model,
+				"Stud",
+				Vector3.one * 0.6,
+				BRASS,
+				top * CFrame.new(at * corner + Vector3.new(0, -0.05, 0)),
+				Enum.Material.Metal,
+				Enum.PartType.Ball
+			),
+			top
+		)
+		stretches(
+			add(model, "Chain", Vector3.new(0.25, 0.25, 0.25), darken(IRON, 0.3), top, Enum.Material.Metal),
+			-h + 0.23,
+			-1.18,
+			CFrame.new(at * (corner + 0.4))
+		)
+	end
+end
+
+-- An iron pot with a bulging belly and a glowing seam, hung on three chains from a ceiling plate, with a spout
+-- toward the floor that drips lava.
+local function buildLavaCauldron(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local h = size.Y
+	local pot = darken(stats.color, 0.75)
+	add(model, "Mount", Vector3.new(2.4, 0.2, 2.4), IRON, top * CFrame.new(0, -h + 0.1, 0), Enum.Material.Metal)
+	for k = 1, 3 do
+		local turn = CFrame.Angles(0, k * 2 * math.pi / 3, 0)
+		add(
+			model,
+			"Chain",
+			Vector3.new(0.15, 0.67, 0.15),
+			darken(IRON, 0.3),
+			top * turn * CFrame.new(0, -1.485, -0.9),
+			Enum.Material.Metal
+		)
+	end
+	local function ring(
+		name: string,
+		length: number,
+		diameter: number,
+		y: number,
+		color: Color3,
+		material: Enum.Material
+	)
+		add(
+			model,
+			name,
+			Vector3.new(length, diameter, diameter),
+			color,
+			top * CFrame.new(0, y, 0) * VERTICAL,
+			material,
+			Enum.PartType.Cylinder
+		)
+	end
+	ring("Pot", 1, 2.4, -0.7, pot, Enum.Material.Metal)
+	ring("Rim", 0.2, 2.6, -1.15, BRASS, Enum.Material.Metal)
+	ring("Belly", 0.5, 2.6, -0.7, pot, Enum.Material.Metal)
+	ring("Seam", 0.1, 2.65, -0.7, GLOW, Enum.Material.Neon)
+	ring("Spout", 0.35, 0.6, -0.1, pot, Enum.Material.Metal)
+	add(model, "Drip", Vector3.one * 0.4, GLOW, top * CFrame.new(0, 0.15, 0), Enum.Material.Neon, Enum.PartType.Ball)
+end
+
+-- A beast's head looking out of a stone plaque (+Y), its brow toward the facing (-Z): skull, brow, glowing eyes,
+-- snout with fangs, a glowing Mouth (where its spray starts) and a lower Jaw that drops open (poseMouth).
+-- `kind` dresses it: icicles (Frost), a frill of spikes and nostrils (Dragon), or bolts and a drain spout (Rust).
+local function buildHead(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3, kind: string)
+	local u, d = size.X / 7.6, size.Y
+	local skull, material, horn, eye, mouth
+	if kind == "Frost" then
+		skull, material = Color3.fromRGB(150, 160, 175):Lerp(stats.color, 0.35), Enum.Material.Slate
+		horn, eye, mouth = Color3.fromRGB(225, 235, 245), stats.color, Color3.fromRGB(200, 240, 255)
+	elseif kind == "Dragon" then
+		skull, material = stats.color, Enum.Material.Slate
+		horn, eye, mouth = IVORY, Color3.fromRGB(255, 220, 60), GLOW
+	else
+		skull, material = stats.color, Enum.Material.CorrodedMetal
+		horn, eye, mouth = darken(stats.color, 0.3), Color3.fromRGB(190, 255, 120), Color3.fromRGB(40, 30, 25)
+	end
+	add(
+		model,
+		"Plaque",
+		Vector3.new(6.6 * u, 0.2, 6.6 * u),
+		darken(STONE, 0.3),
+		top * CFrame.new(0, -d + 0.1, 0),
+		Enum.Material.Slate
+	)
+	add(
+		model,
+		"Skull",
+		Vector3.new(4.2 * u, d - 0.25, 4.4 * u),
+		skull,
+		top * CFrame.new(0, (-d + 0.15 - 0.1) / 2, -0.5 * u),
+		material
+	)
+	add(
+		model,
+		"Brow",
+		Vector3.new(4.6 * u, 0.4, 1.0 * u),
+		darken(skull, 0.15),
+		top * CFrame.new(0, -0.05, -1.4 * u),
+		material
+	)
+	for _, side in { -1, 1 } do
+		add(
+			model,
+			"Eye",
+			Vector3.one * 0.8 * u,
+			eye,
+			top * CFrame.new(side * 1.1 * u, -0.05, -0.55 * u),
+			Enum.Material.Neon,
+			Enum.PartType.Ball
+		)
+		add(model, "Fang", Vector3.new(0.3 * u, 0.3, 0.5 * u), IVORY, top * CFrame.new(side * 0.8 * u, 0.15, 1.75 * u))
+		add(
+			model,
+			"Horn",
+			Vector3.new(0.5 * u, 0.5 * u, 2.4 * u),
+			horn,
+			top * CFrame.new(side * 2.0 * u, -0.1, -2.2 * u) * CFrame.Angles(0.35, side * 0.5, 0),
+			material
+		)
+	end
+	add(model, "Snout", Vector3.new(2.8 * u, 0.7, 2.2 * u), skull, top * CFrame.new(0, 0.05, 0.5 * u), material)
+	add(
+		model,
+		"Mouth",
+		Vector3.new(2.2 * u, 0.2, 0.7 * u),
+		mouth,
+		top * CFrame.new(0, -0.02, 1.9 * u),
+		Enum.Material.Neon
+	)
+	local hinge = CFrame.new(0, -0.2, 2.2 * u)
+	model:SetAttribute("Hinge", hinge)
+	local jaw = add(model, "Jaw", Vector3.new(2.6 * u, 0.5, 1.2 * u), darken(skull, 0.1), top, material)
+	jaw:SetAttribute("Hinged", CFrame.new(0, 0.25, 0.6 * u))
+	if kind == "Frost" then
+		for k, at in { { -2.9, -1.5 }, { -2.7, 1.8 }, { 2.9, -0.6 }, { 2.8, 2.2 }, { -1.2, 3.0 }, { 1.5, -3.0 } } do
+			local length = 0.5 + (k % 3) * 0.2
+			local icicle = add(
+				model,
+				"Icicle",
+				Vector3.new(0.3 * u, length, 0.3 * u),
+				Color3.fromRGB(210, 240, 255),
+				top * CFrame.new(at[1] * u, -d + 0.15 + length / 2, at[2] * u) * CFrame.Angles(0, math.pi / 4, 0),
+				Enum.Material.Glass
+			)
+			icicle.Transparency = 0.15
+		end
+	elseif kind == "Dragon" then
+		for _, x in { -1.2, 0, 1.2 } do
+			add(
+				model,
+				"Frill",
+				Vector3.new(0.3 * u, 0.9, 0.9 * u),
+				horn,
+				top * CFrame.new(x * u, -0.25, -2.9 * u),
+				material,
+				Enum.PartType.Wedge
+			)
+		end
+		for _, side in { -1, 1 } do
+			add(
+				model,
+				"Nostril",
+				Vector3.one * 0.35 * u,
+				Color3.fromRGB(40, 20, 15),
+				top * CFrame.new(side * 0.6 * u, 0.4, 1.0 * u),
+				nil,
+				Enum.PartType.Ball
+			)
+		end
+	else
+		for _, at in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
+			add(
+				model,
+				"Rivet",
+				Vector3.one * 0.5 * u,
+				BRASS,
+				top * CFrame.new(at * 2.9 * u + Vector3.new(0, -d + 0.2, 0)),
+				Enum.Material.Metal,
+				Enum.PartType.Ball
+			)
+		end
+		add(
+			model,
+			"Spout",
+			Vector3.new(0.5, 0.8 * u, 0.8 * u),
+			darken(skull, 0.3),
+			top * CFrame.new(0, 0.15, 1.9 * u) * VERTICAL,
+			Enum.Material.CorrodedMetal,
+			Enum.PartType.Cylinder
+		)
+	end
+	DefenseModel.poseMouth(model, 0)
+end
+
+-- A beam on the ceiling with brackets and an axle, two ropes and a spiked, banded log hanging from them, resting
+-- swung back (fitSwing, poseSwing).
+local function buildSwingingLog(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3, zone: Types.Zone?)
+	local w, h = size.X, size.Y
+	add(model, "Beam", Vector3.new(w - 0.8, 0.5, 0.8), DARK_WOOD, top * CFrame.new(0, -h + 0.25, 0), Enum.Material.Wood)
+	for _, side in { -1, 1 } do
+		add(
+			model,
+			"Bracket",
+			Vector3.new(0.4, 0.6, 0.9),
+			IRON,
+			top * CFrame.new(side * (w / 2 - 1.4), -0.3, 0),
+			Enum.Material.Metal
+		)
+		add(model, "Rope", Vector3.one * ROPE_WIDTH, ROPE, top, Enum.Material.Fabric):SetAttribute(
+			"RopeX",
+			side * (w / 2 - 1.7)
+		)
+	end
+	add(model, "Axle", Vector3.new(w - 2.2, 0.3, 0.3), IRON, top, Enum.Material.Metal, Enum.PartType.Cylinder)
+	local length = w - 1.4
+	local log = add(
+		model,
+		"Log",
+		Vector3.new(length, 2, 2),
+		Color3.fromRGB(110, 75, 45),
+		top,
+		Enum.Material.Wood,
+		Enum.PartType.Cylinder
+	)
+	log:SetAttribute("SwingRest", CFrame.identity)
+	local function onLog(part: Part, at: CFrame)
+		part:SetAttribute("SwingRest", at)
+	end
+	for _, side in { -1, 1 } do
+		onLog(
+			add(
+				model,
+				"LogEnd",
+				Vector3.new(0.1, 1.7, 1.7),
+				Color3.fromRGB(215, 180, 130),
+				top,
+				Enum.Material.Wood,
+				Enum.PartType.Cylinder
+			),
+			CFrame.new(side * (length / 2 + 0.03), 0, 0)
+		)
+		onLog(
+			add(
+				model,
+				"Band",
+				Vector3.new(0.3, 2.1, 2.1),
+				stats.color,
+				top,
+				Enum.Material.Metal,
+				Enum.PartType.Cylinder
+			),
+			CFrame.new(side * (w / 2 - 1.7), 0, 0)
+		)
+	end
+	for _, x in { -1, 0, 1 } do
+		onLog(
+			add(model, "Spike", Vector3.new(0.35, 0.35, 1), Color3.fromRGB(180, 180, 190), top, Enum.Material.Metal),
+			CFrame.new(x, 0, -1.2) * CFrame.Angles(0, 0, math.pi / 4)
+		)
+	end
+	local rest = 0
+	if zone then
+		rest = DefenseModel.fitSwing(model, zone)
+	else
+		model:SetAttribute("SwingLength", SWING_MIN + 1)
+	end
+	DefenseModel.poseSwing(model, rest)
+end
+
+-- A wall plate with brass rivets, a housing and collar, and a wooden beam with a horned iron ram's head on it
+-- that shoots out (poseStrike).
+local function buildBatteringRam(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w, h = size.X, size.Y
+	add(
+		model,
+		"Plate",
+		Vector3.new(w - 0.4, 0.25, w - 0.4),
+		IRON,
+		top * CFrame.new(0, -h + 0.125, 0),
+		Enum.Material.Metal
+	)
+	local corner = w / 2 - 0.7
+	for _, at in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
+		add(
+			model,
+			"Rivet",
+			Vector3.one * 0.5,
+			BRASS,
+			top * CFrame.new(at * corner + Vector3.new(0, -h + 0.25, 0)),
+			nil,
+			Enum.PartType.Ball
+		)
+	end
+	add(
+		model,
+		"Housing",
+		Vector3.new(2.8, 0.55, 2.8),
+		darken(stats.color, 0.5),
+		top * CFrame.new(0, -1.0, 0),
+		Enum.Material.Metal
+	)
+	add(model, "Collar", Vector3.new(3, 0.15, 3), BRASS, top * CFrame.new(0, -0.78, 0), Enum.Material.Metal)
+	stretches(add(model, "Beam", Vector3.new(1.4, 1, 1.4), WOOD, top, Enum.Material.Wood), -1.0, -0.6, CFrame.identity)
+	moves(
+		add(model, "Ram", Vector3.new(3, 0.7, 3), stats.color, top * CFrame.new(0, -0.35, 0), Enum.Material.Metal),
+		top
+	)
+	moves(
+		add(model, "Face", Vector3.new(2.2, 0.12, 2.2), BRASS, top * CFrame.new(0, 0.03, 0), Enum.Material.Metal),
+		top
+	)
+	for _, side in { -1, 1 } do
+		moves(
+			add(
+				model,
+				"Horn",
+				Vector3.new(0.6, 0.6, 1.6),
+				IVORY,
+				top * CFrame.new(side * 1.75, -0.4, 0.1) * CFrame.Angles(0, side * 0.3, 0)
+			),
+			top
+		)
+		moves(
+			add(
+				model,
+				"Curl",
+				Vector3.one * 0.8,
+				IVORY,
+				top * CFrame.new(side * 1.95, -0.2, -0.75),
+				nil,
+				Enum.PartType.Ball
+			),
+			top
+		)
+	end
+end
+
+-- A stone plinth and step with a tapering iron spire, copper coils at each joint, brass prongs and a glowing orb
+-- on top (the Muzzle, where bolts start).
+local function buildLightningSpire(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local h = size.Y
+	local base = -h
+	add(
+		model,
+		"Plinth",
+		Vector3.new(2.8, 0.6, 2.8),
+		Color3.fromRGB(120, 120, 130),
+		top * CFrame.new(0, base + 0.3, 0),
+		Enum.Material.Slate
+	)
+	add(
+		model,
+		"Step",
+		Vector3.new(2, 0.32, 2),
+		Color3.fromRGB(100, 100, 112),
+		top * CFrame.new(0, base + 0.74, 0),
+		Enum.Material.Slate
+	)
+	local y = base + 0.88
+	local copper = Color3.fromRGB(200, 120, 60)
+	for k, seg in { { 0.9, 1.3, 1.4 }, { 0.65, 1.1, 1.1 }, { 0.4, 0.9, 0.8 } } do
+		local turn = CFrame.Angles(0, if k % 2 == 1 then math.pi / 4 else 0, 0)
+		add(
+			model,
+			"Spire",
+			Vector3.new(seg[1], seg[2], seg[1]),
+			IRON,
+			top * CFrame.new(0, y + seg[2] / 2 - 0.02, 0) * turn,
+			Enum.Material.Metal
+		)
+		y += seg[2] - 0.02
+		add(
+			model,
+			"Coil",
+			Vector3.new(0.14, seg[3], seg[3]),
+			copper,
+			top * CFrame.new(0, y, 0) * VERTICAL,
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		)
+	end
+	for k = 1, 3 do
+		add(
+			model,
+			"Prong",
+			Vector3.new(0.12, 0.7, 0.12),
+			BRASS,
+			top * CFrame.Angles(0, k * 2 * math.pi / 3, 0) * CFrame.new(0, y + 0.3, -0.5) * CFrame.Angles(-0.35, 0, 0),
+			Enum.Material.Metal
+		)
+	end
+	local orb = add(
+		model,
+		"Muzzle",
+		Vector3.one,
+		stats.color,
+		top * CFrame.new(0, y + 0.45, 0),
+		Enum.Material.Neon,
+		Enum.PartType.Ball
+	)
+	local light = Instance.new("PointLight")
+	light.Color = stats.color
+	light.Range = 10
+	light.Parent = orb
+end
+
+-- A crossbow on a turret, scaled by `scale`, `y` over the face: a stock with a brass Muzzle, limbs swept back, a
+-- string, a loaded Bolt and a crank. Every part turns with the aim (poseAim).
+local function buildTurretBow(model: Model, color: Color3, top: CFrame, scale: number, y: number)
+	local function turret(
+		name: string,
+		size: Vector3,
+		partColor: Color3,
+		at: CFrame,
+		material: Enum.Material?,
+		shape: Enum.PartType?
+	): Part
+		local part = add(model, name, size * scale, partColor, top * at, material, shape)
+		part:SetAttribute("AimRest", at)
+		return part
+	end
+	local function at(x: number, dy: number, z: number): CFrame
+		return CFrame.new(x * scale, y + dy * scale, z * scale)
+	end
+	turret("Stock", Vector3.new(0.32, 0.2, 2), WOOD, at(0, 0, 0.2), Enum.Material.Wood)
+	turret("Muzzle", Vector3.new(0.4, 0.26, 0.14), BRASS, at(0, 0, -0.87), Enum.Material.Metal)
+	turret("Crank", Vector3.new(0.5, 0.16, 0.16), BRASS, at(0, 0, 1.05), Enum.Material.Metal, Enum.PartType.Cylinder)
+	turret("Bolt", Vector3.new(0.07, 0.07, 1.1), DARK_WOOD, at(0, 0.21, -0.45), Enum.Material.Wood)
+	local limbLength = 1.1
+	for _, side in { -1, 1 } do
+		local hinge = at(side * 0.18, 0.15, -0.7) * CFrame.Angles(0, side * 0.25, 0)
+		turret(
+			if side < 0 then "LimbL" else "LimbR",
+			Vector3.new(limbLength, 0.12, 0.12),
+			color,
+			hinge * CFrame.new(side * limbLength * scale / 2, 0, 0)
+		)
+		local tip = (hinge * CFrame.new(side * limbLength * scale, 0, 0)).Position
+		model:SetAttribute(if side < 0 then "TipL" else "TipR", tip)
+		add(model, if side < 0 then "StringL" else "StringR", Vector3.new(0.05, 0.05, 0.05), STRING, top):SetAttribute(
+			"StringTip",
+			tip
+		)
+	end
+	model:SetAttribute("Latch", at(0, 0.15, 0.1).Position)
+end
+
+-- A round stone turret with a brass band, arrow slits, merlons and a plank floor, a crossbow on a post on top
+-- (buildTurretBow) and a pennant.
+local function buildArrowTower(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local h = size.Y
+	local stone = STONE:Lerp(stats.color, 0.1)
+	add(
+		model,
+		"Tower",
+		Vector3.new(h - 0.4, 3.2, 3.2),
+		stone,
+		top * CFrame.new(0, -h / 2 - 0.2, 0) * VERTICAL,
+		Enum.Material.Slate,
+		Enum.PartType.Cylinder
+	)
+	add(
+		model,
+		"Band",
+		Vector3.new(0.2, 3.3, 3.3),
+		BRASS,
+		top * CFrame.new(0, -h + 0.4, 0) * VERTICAL,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	add(
+		model,
+		"Floor",
+		Vector3.new(0.1, 2.9, 2.9),
+		WOOD,
+		top * CFrame.new(0, -0.36, 0) * VERTICAL,
+		Enum.Material.WoodPlanks,
+		Enum.PartType.Cylinder
+	)
+	for k = 0, 3 do
+		local turn = top * CFrame.Angles(0, k * math.pi / 2 + math.pi / 4, 0)
+		add(model, "Slit", Vector3.new(0.25, 0.6, 0.12), Color3.fromRGB(30, 28, 26), turn * CFrame.new(0, -0.85, -1.56))
+		add(
+			model,
+			"Merlon",
+			Vector3.new(0.9, 0.7, 0.45),
+			stone,
+			top * CFrame.Angles(0, k * math.pi / 2, 0) * CFrame.new(0, -0.1, -1.35),
+			Enum.Material.Slate
+		)
+	end
+	add(model, "Post", Vector3.new(0.3, 0.6, 0.3), DARK_WOOD, top * CFrame.new(0, -0.05, 0), Enum.Material.Wood)
+	add(model, "Pole", Vector3.new(0.12, 1.8, 0.12), DARK_WOOD, top * CFrame.new(0.95, 0.5, 0.95), Enum.Material.Wood)
+	add(
+		model,
+		"Pennant",
+		Vector3.new(0.06, 0.55, 0.9),
+		stats.color,
+		top * CFrame.new(0.95, 1.1, 0.48),
+		Enum.Material.Fabric
+	)
+	buildTurretBow(model, stats.color, top, 0.8, 0.3)
+end
+
+-- A plank platform with iron corner brackets, a post and a brass turntable, and a big crossbow on it
+-- (buildTurretBow).
+local function buildBallista(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w, h = size.X, size.Y
+	add(
+		model,
+		"Platform",
+		Vector3.new(w - 1.2, 0.4, w - 1.2),
+		DARK_WOOD,
+		top * CFrame.new(0, -h + 0.2, 0),
+		Enum.Material.WoodPlanks
+	)
+	local corner = w / 2 - 1
+	for _, at in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
+		add(
+			model,
+			"Bracket",
+			Vector3.new(0.9, 0.5, 0.9),
+			IRON,
+			top * CFrame.new(at * corner + Vector3.new(0, -h + 0.35, 0)),
+			Enum.Material.Metal
+		)
+	end
+	add(
+		model,
+		"Post",
+		Vector3.new(1.3, 1.2, 1.2),
+		WOOD,
+		top * CFrame.new(0, -h + 1.0, 0) * VERTICAL,
+		Enum.Material.Wood,
+		Enum.PartType.Cylinder
+	)
+	add(
+		model,
+		"Turntable",
+		Vector3.new(0.2, 2.2, 2.2),
+		BRASS,
+		top * CFrame.new(0, -0.3, 0) * VERTICAL,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	buildTurretBow(model, stats.color, top, 2.5, 0.07)
+end
+
+-- The old look for a defense with no model of its own: a block in its color with a white arrowhead on top
+-- pointing the way it faces.
+local function buildArrowhead(model: Model, size: Vector3, top: CFrame)
+	local halfWidth, length = size.X * 0.2, size.Z * 0.5
+	for _, side in { -1, 1 } do
+		add(
+			model,
+			"Arrow",
+			Vector3.new(0.2, halfWidth, length),
+			Color3.new(1, 1, 1),
+			top * CFrame.new(side * halfWidth / 2, 0.1, 0) * CFrame.Angles(0, 0, -side * math.pi / 2),
+			nil,
+			Enum.PartType.Wedge
+		)
+	end
+end
+
+local BUILDERS: { [string]: (Model, Types.DefenseStats, CFrame, Vector3) -> () } = {
+	SpringPad = buildSpringPad,
+	SpikeTiles = buildSpikeTiles,
+	Snare = buildSnare,
+	TarPit = buildTarPit,
+	HotCoals = buildHotCoals,
+	RainCloud = buildRainCloud,
+	StoneCrusher = buildStoneCrusher,
+	LavaCauldron = buildLavaCauldron,
+	BatteringRam = buildBatteringRam,
+	IronClaw = buildClaw,
+	LightningSpire = buildLightningSpire,
+	ArrowTower = buildArrowTower,
+	Ballista = buildBallista,
+	FrostGargoyle = function(model, stats, top, size)
+		buildHead(model, stats, top, size, "Frost")
+	end,
+	DragonHead = function(model, stats, top, size)
+		buildHead(model, stats, top, size, "Dragon")
+	end,
+	RustGargoyle = function(model, stats, top, size)
+		buildHead(model, stats, top, size, "Rust")
+	end,
+}
+
+-- A model of defense `look` (its id) with `stats`, whose body has `cframe` and `size` (BuildRules.bodyOf); `zone`
+-- fits parts that reach across it (the Swinging Log's rope). Its PrimaryPart is "Body"; its "Look" attribute
+-- holds `look`.
+function DefenseModel.build(
+	look: string,
+	stats: Types.DefenseStats,
+	cframe: CFrame,
+	size: Vector3,
+	zone: Types.Zone?
+): Model
 	local model = Instance.new("Model")
 	model.Name = stats.displayName
+	model:SetAttribute("Look", look)
 	local body = makePart("Body", model)
 	body.Size = size
 	body.CFrame = cframe
 	body.Color = stats.color
 	body.Material = Enum.Material.SmoothPlastic
+	body.Transparency = 1
 	model.PrimaryPart = body
-	if stats.kind == "Block" and stats.hp then
-		-- A thorny hedge: a leafy core a little inside the body, leaf tufts on top and pale thorns poking out of
-		-- every side. Everything stays inside the body, so hedges in a line never touch, and thorns sit at uneven
-		-- spots and tilts, so no faces line up (no z-fighting).
-		body.Transparency = 1
+	local top = cframe * CFrame.new(0, size.Y / 2, 0)
+	if stats.kind == "Block" then
 		body.CanCollide = true
-		local half, inset = size.X / 2, 0.4
-		local core = makePart("Leaves", model)
-		core.Size = Vector3.new(size.X - 2 * inset, size.Y - 0.6, size.Z - 2 * inset)
-		core.CFrame = cframe * CFrame.new(0, -0.3, 0)
-		core.Color = stats.color
-		core.Material = Enum.Material.Grass
-		local tuft = size.X * 0.5
-		local top = size.Y / 2 - tuft / 2
-		for k, at in { Vector3.new(-0.7, -0.05, -0.6), Vector3.new(0.8, -0.2, 0.1), Vector3.new(0, -0.12, 0.75) } do
-			local ball = makePart("Tuft", model)
-			ball.Shape = Enum.PartType.Ball
-			ball.Size = Vector3.one * tuft
-			ball.CFrame = cframe * CFrame.new(at.X * size.X / 4, top + at.Y, at.Z * size.X / 4)
-			ball.Color = stats.color:Lerp(Color3.new(1, 1, 1), 0.06 * k)
-			ball.Material = Enum.Material.Grass
+		if stats.hp then
+			buildHedge(model, stats, cframe, size)
+		else
+			buildCrate(model, stats, cframe, size)
 		end
-		local thornLength = 0.8
-		local rows = { { -0.3, -1.1, 0.3 }, { 0, -0.4, 0.9 }, { 0.25, -1, 0.5 } }
-		for face = 0, 3 do
-			local turn = cframe * CFrame.Angles(0, face * math.pi / 2, 0)
-			for r, row in rows do
-				for c = 2, 3 do
-					local thorn = makePart("Thorn", model)
-					thorn.Size = Vector3.new(0.14, 0.14, thornLength)
-					thorn.CFrame = turn
-						* CFrame.new(row[c] * size.X / 4, row[1] * size.Y, half - 0.04 - thornLength / 2)
-						* CFrame.Angles(0.12 * (r - 2), 0.15 * (c * 2 - 5), 0)
-					thorn.Color = Color3.fromRGB(225, 205, 160)
-					thorn.Material = Enum.Material.Wood
-				end
-			end
-		end
-		return model
-	elseif stats.kind == "Block" then
-		-- A wooden crate, the same from every side (blocking has no direction): a plank core inside the body,
-		-- dark corner posts, a rim round the top and a diagonal brace across each face. Each layer sits a little
-		-- inside the one over it (posts, then rims, then braces, then planks), so no faces z-fight.
-		body.Transparency = 1
-		body.CanCollide = true
-		local dark = stats.color:Lerp(Color3.new(0, 0, 0), 0.35)
-		local post, half = 0.6, size.X / 2
-		local core = makePart("Plank", model)
-		core.Size = size - Vector3.new(0.3, 0.15, 0.3)
-		core.CFrame = cframe * CFrame.new(0, -0.075, 0)
-		core.Color = stats.color
-		core.Material = Enum.Material.WoodPlanks
-		for _, corner in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
-			local piece = makePart("Post", model)
-			piece.Size = Vector3.new(post, size.Y, post)
-			piece.CFrame = cframe * CFrame.new(corner * (half - post / 2))
-			piece.Color = dark
-			piece.Material = Enum.Material.Wood
-		end
-		local braceLength = math.sqrt((size.X - 2 * post) ^ 2 + (size.Y - post) ^ 2) - post
-		local braceAngle = math.atan2(size.Y - post, size.X - 2 * post)
-		for face = 0, 3 do
-			local turn = cframe * CFrame.Angles(0, face * math.pi / 2, 0)
-			local rim = makePart("Rim", model)
-			rim.Size = Vector3.new(size.X - 2 * post + 0.1, post, 0.4)
-			rim.CFrame = turn * CFrame.new(0, size.Y / 2 - post / 2 - 0.04, half - 0.24)
-			rim.Color = dark
-			rim.Material = Enum.Material.Wood
-			local brace = makePart("Brace", model)
-			brace.Size = Vector3.new(braceLength, post * 0.7, 0.3)
-			brace.CFrame = turn * CFrame.new(0, -post / 2, half - 0.23) * CFrame.Angles(0, 0, braceAngle)
-			brace.Color = dark
-			brace.Material = Enum.Material.Wood
-		end
-		return model
-	elseif stats.shot == "Claw" then
-		body.Transparency = 1
-		buildClaw(model, stats, cframe, size)
-		return model
+	elseif look == "SwingingLog" then
+		buildSwingingLog(model, stats, top, size, zone)
+	elseif BUILDERS[look] then
+		BUILDERS[look](model, stats, top, size)
+		DefenseModel.poseStrike(model, 0)
+		DefenseModel.poseAim(model, nil, 1)
+	else
+		body.Transparency = 0
+		buildArrowhead(model, size, top)
 	end
-	-- Two wedges laid on their sides, mirrored, make a triangle whose point is at -Z.
-	local halfWidth, length = size.X * 0.2, size.Z * 0.5
-	for _, side in { -1, 1 } do
-		local half = makePart("Arrow", model)
-		half.Shape = Enum.PartType.Wedge
-		half.Size = Vector3.new(0.2, halfWidth, length)
-		half.CFrame = cframe
-			* CFrame.new(side * halfWidth / 2, size.Y / 2 + 0.1, 0)
-			* CFrame.Angles(0, 0, -side * math.pi / 2)
-		half.Color = Color3.new(1, 1, 1)
-	end
-	model.PrimaryPart = body
 	return model
 end
 
@@ -231,9 +1377,11 @@ function DefenseModel.tint(model: Model, color: Color3, transparency: number)
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Color = color
-			part.Transparency = transparency
+			part.Transparency = if part == model.PrimaryPart then 1 else transparency
 			part.CanQuery = false
 			part.CanCollide = false
+		elseif part:IsA("Light") then
+			part.Enabled = false
 		end
 	end
 end

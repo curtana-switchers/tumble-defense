@@ -1,14 +1,16 @@
 --!strict
--- Animates one placed defense when it fires (BuildRules.ATTR FiredAt), by its `shot` style. Striker: a plate
--- pushed out of its face, across its zone and back (the Spring Pad's top hops, the Battering Ram's ram shoots
--- out, the Stone Crusher's stone drops to the floor). Drop: a blob falls to the floor (Lava Cauldron). Beam: a
--- straight beam to its Target. Shower: droplets rain across its zone (Rain Cloud). Bolt: a zigzag to the Target and on
--- along its Chain (Lightning Spire). Flare: puffs burst up across its zone (Tar Pit, Hot Coals). Spray: puffs
--- stream out of its face, spreading across the zone (Dragon Head, Rust Gargoyle, Frost Gargoyle). Arrow: arrows fly to
--- its Target and the end of each Chain line (Arrow Tower's volley, Ballista). Swing: a ball hanging on a rope
--- from its outer face, resting swung back against its arrow, swings through the zone and back (Swinging Log).
--- Claw: the model's own Arm shoots out across the zone with its jaws open, they snap shut, and it yanks back and
--- opens again (Iron Claw, DefenseModel.poseClaw).
+-- Animates one placed defense when it fires (BuildRules.ATTR FiredAt), by its `shot` style, moving its model's
+-- own parts (DefenseModel). Striker: its striking parts shoot out of its face, across its zone and back (the
+-- Spring Pad's pad hops, Spike Tiles' spikes rise, the Snare's loop lifts and pulls tight, the Battering Ram's
+-- ram shoots out, the Stone Crusher's stone drops to the floor). Drop: a blob falls to the floor (Lava
+-- Cauldron). Beam: a straight beam to its Target. Shower: droplets rain across its zone (Rain Cloud). Bolt: a
+-- zigzag from its Muzzle to the Target and on along its Chain (Lightning Spire). Flare: puffs burst up across its
+-- zone (Tar Pit, Hot Coals). Spray: the head's jaw drops open and puffs stream out of its Mouth, spreading across
+-- the zone (Dragon Head, Rust Gargoyle, Frost Gargoyle). Arrow: the crossbow turns to its Target and arrows fly
+-- from its Muzzle to the Target and the end of each Chain line, then the string recocks (Arrow Tower's volley,
+-- Ballista). Swing: the log, resting swung back against its facing, swings through the zone and back (Swinging
+-- Log). Claw: the Arm shoots out across the zone with its jaws open, they snap shut, and it yanks back and opens
+-- again (Iron Claw).
 -- Each plays its sound and bursts in its element's color where the hit lands,
 -- timed to land with the windup. While Dazed (DazedUntil) it goes dim and stars circle over its outer face; the
 -- hit that Dazes it bursts and thunks. Static sparks crackle off it while a Jamming aura is over it (Jam). Local
@@ -18,7 +20,6 @@
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -30,7 +31,6 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 
 local ATTR = BuildRules.ATTR
-local STRIKER_THICKNESS = 0.4
 local MIN_STRIKE = 1 -- studs
 local MIN_OUT_TIME = 0.06
 local BACK_TIME = 0.35
@@ -50,11 +50,9 @@ local SPRAY_SIZE = 0.5
 local SPRAY_GROWTH = 4 -- times its size by the far end
 local ARROW_LENGTH = 0.8 -- studs per footprint cell
 local ARROW_WIDTH = 0.2
-local ROPE_WIDTH = 0.2
-local BALL_SHARE = 0.6 -- of the body's width
-local BALL_CLEARANCE = 0.3 -- studs between the ball's bottom and the floor
-local SWING_MAX_ANGLE = 1.1 -- radians from straight down
 local SWING_BACK_TIME = 0.9
+local RECOCK_TIME = 0.5
+local MOUTH_SHUT_TIME = 0.3
 local CLAW_SHUT_TIME = 0.06
 local CLAW_OPEN_TIME = 0.25
 local BOLT_SEGMENTS = 6
@@ -154,68 +152,33 @@ return function(instance: Instance): Types.Cleanup
 	local element = Config.ELEMENT_COLORS[stats.element]
 	local connections: { RBXScriptConnection } = {}
 
-	-- Striker: a plate resting on the body's outer face.
-	local striker: Part? = nil
-	local rest, strike = CFrame.identity, CFrame.identity
-	if stats.shot == "Striker" and stats.kind ~= "Block" then
-		local size = bodyPart.Size
-		local plate = makePart(
-			"Striker",
-			Vector3.new(size.X * 0.8, STRIKER_THICKNESS, size.Z * 0.8),
-			stats.color:Lerp(Color3.new(1, 1, 1), 0.4),
-			instance
-		)
-		rest = bodyPart.CFrame * CFrame.new(0, (size.Y + STRIKER_THICKNESS) / 2, 0)
-		plate.CFrame = rest
-		striker = plate
-	end
+	local defenseModel: Model? = if instance:IsA("Model") then instance else nil
+
+	-- Striker: out until it reaches the zone's end.
+	local strikeReach = MIN_STRIKE
 	local function aimStriker()
-		local reach = math.max(MIN_STRIKE, zone.size.Y - bodyPart.Size.Y - STRIKER_THICKNESS)
-		strike = rest * CFrame.new(0, reach, 0)
+		strikeReach = math.max(MIN_STRIKE, zone.size.Y - bodyPart.Size.Y)
 	end
 	aimStriker()
 
-	-- Swing: a rope from the outer face (`pivot`) with a ball on its end, swung `angle` radians about the body's
-	-- right axis (positive = back, against its arrow).
-	local rope: Part?, ball: Part? = nil, nil
-	local pivot = bodyPart.CFrame * CFrame.new(0, bodyPart.Size.Y / 2, 0)
-	local ropeLength, restAngle = MIN_STRIKE, 0
-	local function poseSwing(angle: number)
-		if rope and ball then
-			local swung = pivot * CFrame.Angles(angle, 0, 0)
-			rope.CFrame = swung * CFrame.new(0, (ropeLength - ROPE_WIDTH) / 2, 0)
-			ball.CFrame = swung * CFrame.new(0, ropeLength, 0)
-		end
-	end
-	-- The rope reaches down to just over the floor and rests swung back to the zone's edge.
+	-- Swing: the rope reaches down to just over the floor and rests swung back to the zone's edge.
+	local restAngle = 0
 	local function aimSwing()
-		if not ball then
-			return
+		if defenseModel and stats.shot == "Swing" then
+			restAngle = DefenseModel.fitSwing(defenseModel, zone)
+			DefenseModel.poseSwing(defenseModel, restAngle)
 		end
-		local radius = ball.Size.X / 2
-		ropeLength = math.max(MIN_STRIKE + radius, zone.size.Y - bodyPart.Size.Y - radius - BALL_CLEARANCE)
-		restAngle = math.min(SWING_MAX_ANGLE, math.asin(math.clamp(zone.size.X / 2 / ropeLength, 0, 1)))
-		if rope then
-			rope.Size = Vector3.new(ROPE_WIDTH, ropeLength + ROPE_WIDTH, ROPE_WIDTH)
-		end
-		poseSwing(restAngle)
-	end
-	if stats.shot == "Swing" then
-		rope = makePart("Rope", Vector3.one * ROPE_WIDTH, Color3.fromRGB(70, 60, 50), instance)
-		local made = makePart(
-			"Ball",
-			Vector3.one * math.min(bodyPart.Size.X, bodyPart.Size.Z) * BALL_SHARE,
-			stats.color,
-			instance
-		)
-		made.Shape = Enum.PartType.Ball
-		made.Material = Enum.Material.Metal
-		ball = made
 	end
 	aimSwing()
 
+	-- Where its shots start: its Muzzle or Mouth, else its middle.
+	local function muzzle(): Vector3
+		local part = instance:FindFirstChild("Muzzle") or instance:FindFirstChild("Mouth")
+		return if part and part:IsA("BasePart") then part.Position else bodyPart.Position
+	end
+
 	-- Claw: shot out until the shut jaws' tips reach the zone's end.
-	local clawModel: Model? = if stats.shot == "Claw" and instance:IsA("Model") then instance else nil
+	local clawModel: Model? = if stats.shot == "Claw" then defenseModel else nil
 	local clawReach = MIN_STRIKE
 	local function aimClaw()
 		clawReach = math.max(MIN_STRIKE, zone.size.Y - bodyPart.Size.Y - DefenseModel.CLAW_LENGTH)
@@ -285,11 +248,25 @@ return function(instance: Instance): Types.Cleanup
 		end)
 	end
 
-	-- Puffs streaming from the body's outer face to random spots across the zone's far end, swelling and fading
-	-- as they go.
+	-- The jaw drops open and puffs stream from the Mouth to random spots across the zone's far end, swelling and
+	-- fading as they go; the jaw shuts after.
 	local function spray()
 		local face = bodyPart.CFrame * CFrame.new(0, bodyPart.Size.Y / 2, 0)
 		local length = math.max(MIN_STRIKE, zone.size.Y - bodyPart.Size.Y)
+		local mouth = face:PointToObjectSpace(muzzle())
+		face *= CFrame.new(mouth.X, 0, mouth.Z)
+		local head = defenseModel
+		if head then
+			animate(MIN_OUT_TIME, function(alpha)
+				DefenseModel.poseMouth(head, alpha)
+			end, function()
+				task.delay(flight, function()
+					animate(MOUTH_SHUT_TIME, function(alpha)
+						DefenseModel.poseMouth(head, 1 - alpha)
+					end, function() end)
+				end)
+			end)
+		end
 		local half = zone.size.X / 2
 		for i = 1, SPRAY_PUFFS do
 			task.delay((i - 1) * SPRAY_GAP, function()
@@ -317,24 +294,24 @@ return function(instance: Instance): Types.Cleanup
 		end)
 	end
 
-	-- The ball swings from resting back, through the bottom as the windup ends, out to the front and back again.
+	-- The log swings from resting back, through the bottom as the windup ends, out to the front and back again.
 	local swinging = false
 	local function swing()
-		if swinging then
+		local log = defenseModel
+		if swinging or not log then
 			return
 		end
 		swinging = true
 		local hitDone = false
 		animate(flight * 2, function(alpha)
-			poseSwing(restAngle * math.cos(math.pi * alpha))
-			local hitBall = ball
-			if alpha >= 0.5 and not hitDone and hitBall then
+			local at = DefenseModel.poseSwing(log, restAngle * math.cos(math.pi * alpha))
+			if alpha >= 0.5 and not hitDone and at then
 				hitDone = true
-				Effects.burst(hitBall.Position, element, 14, 20, 0.6)
+				Effects.burst(at, element, 14, 20, 0.6)
 			end
 		end, function()
 			animate(SWING_BACK_TIME, function(alpha)
-				poseSwing(-restAngle * math.cos(math.pi * alpha))
+				DefenseModel.poseSwing(log, -restAngle * math.cos(math.pi * alpha))
 			end, function()
 				swinging = false
 			end)
@@ -372,9 +349,19 @@ return function(instance: Instance): Types.Cleanup
 		end)
 	end
 
-	-- An arrow from the body to each of `targets`, landing as the windup ends.
+	-- The crossbow turns to the first of `targets` and an arrow flies from its Muzzle to each, landing as the
+	-- windup ends; the string snaps forward and recocks.
 	local function arrows(targets: { Vector3 })
-		local from = bodyPart.Position
+		local from = muzzle()
+		local turret = defenseModel
+		if turret then
+			from = DefenseModel.poseAim(turret, targets[1], 0) or from
+			task.delay(flight, function()
+				animate(RECOCK_TIME, function(alpha)
+					DefenseModel.poseAim(turret, nil, alpha)
+				end, function() end)
+			end)
+		end
 		for _, target in targets do
 			local arrow = makePart(
 				"Arrow",
@@ -419,22 +406,21 @@ return function(instance: Instance): Types.Cleanup
 			claw()
 			return
 		end
-		local plate = striker
-		if plate then
-			local out = math.max(stats.windup, MIN_OUT_TIME)
-			local tween = TweenService:Create(
-				plate,
-				TweenInfo.new(out, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-				{ CFrame = strike }
-			)
-			tween.Completed:Once(function()
-				if plate.Parent then
-					Effects.burst(plate.Position, element, 12, 20, 0.6)
-					TweenService:Create(plate, TweenInfo.new(BACK_TIME, Enum.EasingStyle.Quad), { CFrame = rest })
-						:Play()
+		local struck = defenseModel
+		if stats.shot == "Striker" and struck then
+			-- Out speeding up, a burst where it lands, then back easing in.
+			animate(math.max(stats.windup, MIN_OUT_TIME), function(alpha)
+				DefenseModel.poseStrike(struck, strikeReach * alpha * alpha)
+			end, function()
+				local at = DefenseModel.poseStrike(struck, strikeReach)
+				if at and struck.Parent then
+					Effects.burst(at, element, 12, 20, 0.6)
 				end
+				animate(BACK_TIME, function(alpha)
+					local left = 1 - alpha
+					DefenseModel.poseStrike(struck, strikeReach * left * left)
+				end, function() end)
 			end)
-			tween:Play()
 			return
 		end
 		local target = instance:GetAttribute(ATTR.Target)
@@ -454,7 +440,7 @@ return function(instance: Instance): Types.Cleanup
 			if not instance.Parent then
 				return
 			end
-			local from = bodyPart.Position
+			local from = muzzle()
 			if stats.shot == "Bolt" then
 				bolt(from, target, element)
 				for _, jump in chain do
@@ -645,15 +631,6 @@ return function(instance: Instance): Types.Cleanup
 	return function()
 		for _, connection in connections do
 			connection:Disconnect()
-		end
-		if striker then
-			striker:Destroy()
-		end
-		if rope then
-			rope:Destroy()
-		end
-		if ball then
-			ball:Destroy()
 		end
 		endDaze()
 		jamAttachment:Destroy()
