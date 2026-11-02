@@ -2,7 +2,7 @@
 -- Code-driven weapon animations for every player's character, layered on Roblox's own animations each frame,
 -- by the framework's motion. Melee moves are cartoony: a quick anticipation, a snap into the hit, an overshoot
 -- past it and a settle, and every melee motion is a three-step chain (WeaponRules.ATTR.AttackStep). Overhead:
--- two quick bonks, then a hard bonk that dips, flies up behind the head on a little hop and slams down into a
+-- two quick blows, then a hard blow that dips, flies up behind the head on a little hop and slams down into a
 -- squash. Slash: the sword swipes flat right to left, back left to right with the whole body wound around it,
 -- then chops overhead off a hop. Punch: a boxer's guard with both fists by the chin, then a left jab and a right
 -- cross that lunge out at full reach and a low right sweep kick that spins the body around the left foot with
@@ -79,13 +79,13 @@ local function crouch(pose: Pose, degrees: number, lift: number?): Pose
 end
 
 local MELEE_REST: Pose = { right = Vector3.new(15, 0, 10), elbow = 20, lean = 0, twist = 0 }
--- Quick bonks: up to head height and down, the first from the right, the second across from the left.
-local BONK_SET: Pose = { right = Vector3.new(125, 0, 15), elbow = 60, lean = -8, twist = -15 }
-local BONK: Pose = crouch({ right = Vector3.new(35, 0, 5), elbow = 0, lean = 20, twist = 10 }, 10)
-local BONK_BACK: Pose = crouch({ right = Vector3.new(60, 0, 10), elbow = 20, lean = 10, twist = 0 }, 5)
-local CROSS_BONK_SET: Pose = { right = Vector3.new(125, 0, -20), elbow = 60, lean = -8, twist = 20 }
-local CROSS_BONK: Pose = crouch({ right = Vector3.new(35, 0, -15), elbow = 0, lean = 20, twist = -15 }, 10)
--- The hard bonk dips with the hammer back, flings it up behind the head on a hop with the other arm up for
+-- Quick blows: up to head height and down, the first from the right, the second across from the left.
+local BLOW_SET: Pose = { right = Vector3.new(125, 0, 15), elbow = 60, lean = -8, twist = -15 }
+local BLOW: Pose = crouch({ right = Vector3.new(35, 0, 5), elbow = 0, lean = 20, twist = 10 }, 10)
+local BLOW_BACK: Pose = crouch({ right = Vector3.new(60, 0, 10), elbow = 20, lean = 10, twist = 0 }, 5)
+local CROSS_BLOW_SET: Pose = { right = Vector3.new(125, 0, -20), elbow = 60, lean = -8, twist = 20 }
+local CROSS_BLOW: Pose = crouch({ right = Vector3.new(35, 0, -15), elbow = 0, lean = 20, twist = -15 }, 10)
+-- The hard blow dips with the hammer back, flings it up behind the head on a hop with the other arm up for
 -- balance, slams it into a squash with that arm thrown back, and bounces it back up off the floor.
 local HAMMER_DIP: Pose = crouch({
 	right = Vector3.new(0, 0, 20),
@@ -192,7 +192,7 @@ BACKHAND.left, BACKHAND.leftElbow = Vector3.new(45, 0, 30), 30
 BACKHAND.lean, BACKHAND.twist = 12, -50
 local BACKHAND_THROUGH: Pose = table.clone(BACKHAND)
 BACKHAND_THROUGH.right, BACKHAND_THROUGH.lean, BACKHAND_THROUGH.twist = Vector3.new(17, 31, 57), 15, -60
--- The chop reuses the hard bonk's hop and squash, a little deeper.
+-- The chop reuses the hard blow's hop and squash, a little deeper.
 local CHOP_SLAM: Pose = crouch(table.clone(HAMMER_SLAM), 40)
 CHOP_SLAM.lean = 45
 
@@ -206,8 +206,8 @@ type Move = { wind: Pose?, set: Pose, land: Pose, over: Pose?, rest: Pose, recov
 -- Each motion's moves, one per chain step in turn; idle holds the first one's rest. Melee motions have three.
 local MOVES: { [string]: { Move } } = {
 	Overhead = {
-		{ set = BONK_SET, land = BONK, over = BONK_BACK, rest = MELEE_REST, recover = 0.25 },
-		{ set = CROSS_BONK_SET, land = CROSS_BONK, over = BONK_BACK, rest = MELEE_REST, recover = 0.25 },
+		{ set = BLOW_SET, land = BLOW, over = BLOW_BACK, rest = MELEE_REST, recover = 0.25 },
+		{ set = CROSS_BLOW_SET, land = CROSS_BLOW, over = BLOW_BACK, rest = MELEE_REST, recover = 0.25 },
 		{
 			wind = HAMMER_DIP,
 			set = HAMMER_RAISED,

@@ -221,7 +221,7 @@ def spring_boing(rng):
 
 
 def glove_punch(rng):
-    # Wall Puncher: quick whoosh into a padded smack.
+    # Battering Ram: quick whoosh into a padded smack.
     whoosh_n = length(0.09)
     whoosh = mul(bandpass(noise(whoosh_n, rng), ramp(whoosh_n, 600, 2200), 2.5), swell(whoosh_n, 0.8))
     n = length(0.22)
@@ -231,7 +231,7 @@ def glove_punch(rng):
 
 
 def bonker_thunk(rng):
-    # Bonker: big wooden mallet knock, hollow and low, with a short rattle.
+    # Stone Crusher: big wooden mallet knock, hollow and low, with a short rattle.
     n = length(0.5)
     wood = mul(mix((sweep(n, 260, 180, 3), 1.0), (sweep(n, 610, 420, 3), 0.4), (sweep(n, 990, 700, 3), 0.15)), env(n, 0.001, 4))
     thud = mul(sweep(n, 90, 40, 2), env(n, 0.001, 3))
@@ -240,7 +240,7 @@ def bonker_thunk(rng):
 
 
 def sprinkler_splash(rng):
-    # Sprinkler: hiss of spray, then a scatter of droplet plinks.
+    # Rain Cloud: hiss of spray, then a scatter of droplet plinks.
     n = length(0.5)
     spray = mul(bandpass(noise(n, rng), ramp(n, 4000, 2500), 1.2), swell(n, 0.25))
     parts = [(spray, 0.6)]
@@ -254,7 +254,7 @@ def sprinkler_splash(rng):
 
 
 def zap_crackle(rng):
-    # Zapper Coil: buzzing electric snap with crackles.
+    # Lightning Spire: buzzing electric snap with crackles.
     n = length(0.3)
     buzz = mul(lowpass(sweep(n, 120, 90, 1, "square"), 3000), env(n, 0.001, 2))
     crackle = []
@@ -266,7 +266,7 @@ def zap_crackle(rng):
 
 
 def magma_glob(rng):
-    # Magma Dropper: thick glob drop then a sizzle.
+    # Lava Cauldron: thick glob drop then a sizzle.
     n = length(0.15)
     glob = mul(sweep(n, 240, 70, 1.5), env(n, 0.002, 2.5))
     m = length(0.6)

@@ -66,7 +66,7 @@ local SHOWN: { { label: string, get: (stats: Types.DefenseStats) -> number } } =
 		end,
 	},
 	{
-		label = "Darts",
+		label = "Arrows",
 		get = function(s)
 			return s.volley or 0
 		end,

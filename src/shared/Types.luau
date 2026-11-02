@@ -226,9 +226,9 @@ export type PushMode = "Facing" | "Outward" | "Radial" | "None"
 -- How a defense looks when it fires (the client's Defense component): a plate pushed out of its face across
 -- the zone, a blob dropped to the floor, a straight beam, droplets raining across the zone, a zigzag bolt
 -- that jumps along its chain, puffs bursting up across the zone (patches on the floor), puffs streaming out
--- of its face and spreading across the zone (sprays and blowers), darts flying to its target and the rest of its
+-- of its face and spreading across the zone (sprays and breath), arrows flying to its target and the rest of its
 -- volley, or a ball on a rope swinging across the zone along its facing.
-export type ShotStyle = "Striker" | "Drop" | "Beam" | "Shower" | "Bolt" | "Flare" | "Spray" | "Dart" | "Swing"
+export type ShotStyle = "Striker" | "Drop" | "Beam" | "Shower" | "Bolt" | "Flare" | "Spray" | "Arrow" | "Swing"
 
 -- See DESIGN.md, Defenses: each family keeps its identity.
 export type DefenseFamily =
@@ -279,9 +279,9 @@ export type DefenseStats = {
 	lift: number,
 	push: PushMode,
 	status: StatusId?,
-	-- Large enemies (Config.LARGE_ENEMY_SIZE) get these instead of `status` (Mouse Trap: Staggered, not Rooted).
+	-- Large enemies (Config.LARGE_ENEMY_SIZE) get these instead of `status` (Snare: Staggered, not Rooted).
 	largeStatuses: { StatusId }?,
-	-- Smaller enemies take this share of `damage` (Grabby Claw: weak vs small ones); all of it when nil.
+	-- Smaller enemies take this share of `damage` (Iron Claw: weak vs small ones); all of it when nil.
 	smallDamage: number?,
 	-- Traps only: hits at most this many enemies, those nearest the zone's middle; all of them when nil.
 	targets: number?,
@@ -291,7 +291,7 @@ export type DefenseStats = {
 	target: TargetMode?,
 	-- Towers only: each shot also hits this many enemies in range in all, the next ones by its `target` mode.
 	volley: number?,
-	-- Its hits skip armor and go straight to HP (Cork Ballista).
+	-- Its hits skip armor and go straight to HP (Ballista).
 	piercesArmor: boolean?,
 	sound: string,
 	-- Played when it is placed; Config.SOUNDS.PlaceDefense when nil.
@@ -342,7 +342,7 @@ export type PlaceProblem = "WrongSurface" | "Blocked" | "TooFar" | "TooPoor" | "
 -- A floor cell: the index of its floor and its column and row on that floor (0-based).
 export type Cell = { floor: number, x: number, z: number }
 
--- A key of Config.WEAPONS ("FoamBlaster", "BonkHammer"). Plain string: the checker widens singleton keys,
+-- A key of Config.WEAPONS ("RepeaterCrossbow", "WarHammer"). Plain string: the checker widens singleton keys,
 -- so check unknown values with WeaponRules.toWeapon.
 export type WeaponId = string
 
@@ -357,7 +357,7 @@ export type WeaponFramework = "Blade" | "Polearm" | "Blunt" | "Bow" | "Crossbow"
 export type WeaponHitShape = "Arc" | "Ray" | "Thrown"
 
 -- What the hand holds (WeaponService) and how the arms move (WeaponAnimator).
-export type WeaponModel = "Hammer" | "Blaster" | "Fists" | "Sword" | "Wand" | "Bow" | "Boomerang"
+export type WeaponModel = "Hammer" | "Crossbow" | "Fists" | "Sword" | "Wand" | "Bow" | "Boomerang"
 export type WeaponMotion = "Overhead" | "Shoot" | "Punch" | "Slash" | "Throw"
 
 export type FrameworkStats = {

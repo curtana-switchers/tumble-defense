@@ -75,7 +75,7 @@ local function statsOf(id: string?): { displayName: string, color: Color3 }?
 	return Config.DEFENSES[id] or Config.WEAPONS[id]
 end
 
--- "SP" for Spring Pad, "Bo" for Bonker.
+-- "SP" for Spring Pad, "Sn" for Snare.
 local function initials(name: string): string
 	local words = string.split(name, " ")
 	if #words > 1 then

@@ -75,7 +75,7 @@ local function weldTo(handle: Part, part: Part)
 	weld.Parent = handle
 end
 
--- A chunky placeholder for the framework's model: a hammer, a blaster, a sword, a wand, a bow, a boomerang, or
+-- A chunky placeholder for the framework's model: a hammer, a crossbow, a sword, a wand, a bow, a boomerang, or
 -- nothing for fists. Ray weapons' "Muzzle" part is where tracers start. Real models come in 0.3.5.
 local function buildTool(stats: Types.WeaponStats): Tool
 	local tool = Instance.new("Tool")

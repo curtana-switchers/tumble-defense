@@ -1,12 +1,12 @@
 --!strict
 -- Animates one placed defense when it fires (BuildRules.ATTR FiredAt), by its `shot` style. Striker: a plate
--- pushed out of its face, across its zone and back (the Spring Pad's top hops, the Wall Puncher's glove shoots
--- out, the Bonker's mallet drops to the floor). Drop: a blob falls to the floor (Magma Dropper). Beam: a
--- straight beam to its Target. Shower: droplets rain across its zone (Sprinkler). Bolt: a zigzag to the Target and on
--- along its Chain (Zapper Coil). Flare: puffs burst up across its zone (Goo Patch, Hot Coals). Spray: puffs
--- stream out of its face, spreading across the zone (Flame Spout, Rust Sprayer, Frost Blower). Dart: darts fly to
--- its Target and the end of each Chain line (Dart Popper's volley, Cork Ballista). Swing: a ball hanging on a rope
--- from its outer face, resting swung back against its arrow, swings through the zone and back (Wrecking Ball).
+-- pushed out of its face, across its zone and back (the Spring Pad's top hops, the Battering Ram's ram shoots
+-- out, the Stone Crusher's stone drops to the floor). Drop: a blob falls to the floor (Lava Cauldron). Beam: a
+-- straight beam to its Target. Shower: droplets rain across its zone (Rain Cloud). Bolt: a zigzag to the Target and on
+-- along its Chain (Lightning Spire). Flare: puffs burst up across its zone (Tar Pit, Hot Coals). Spray: puffs
+-- stream out of its face, spreading across the zone (Dragon Head, Rust Gargoyle, Frost Gargoyle). Arrow: arrows fly to
+-- its Target and the end of each Chain line (Arrow Tower's volley, Ballista). Swing: a ball hanging on a rope
+-- from its outer face, resting swung back against its arrow, swings through the zone and back (Swinging Log).
 -- Each plays its sound and bursts in its element's color where the hit lands,
 -- timed to land with the windup. While Dazed (DazedUntil) it goes dim and stars circle over its outer face; the
 -- hit that Dazes it bursts and thunks. Static sparks crackle off it while a Jamming aura is over it (Jam). Local
@@ -45,8 +45,8 @@ local SPRAY_PUFFS = 18
 local SPRAY_GAP = 0.015
 local SPRAY_SIZE = 0.5
 local SPRAY_GROWTH = 4 -- times its size by the far end
-local DART_LENGTH = 0.8 -- studs per footprint cell
-local DART_WIDTH = 0.2
+local ARROW_LENGTH = 0.8 -- studs per footprint cell
+local ARROW_WIDTH = 0.2
 local ROPE_WIDTH = 0.2
 local BALL_SHARE = 0.6 -- of the body's width
 local BALL_CLEARANCE = 0.3 -- studs between the ball's bottom and the floor
@@ -328,18 +328,22 @@ return function(instance: Instance): Types.Cleanup
 		end)
 	end
 
-	-- A dart from the body to each of `targets`, landing as the windup ends.
-	local function darts(targets: { Vector3 })
+	-- An arrow from the body to each of `targets`, landing as the windup ends.
+	local function arrows(targets: { Vector3 })
 		local from = bodyPart.Position
 		for _, target in targets do
-			local dart =
-				makePart("Dart", Vector3.new(DART_WIDTH, DART_WIDTH, DART_LENGTH) * stats.size, stats.color, workspace)
+			local arrow = makePart(
+				"Arrow",
+				Vector3.new(ARROW_WIDTH, ARROW_WIDTH, ARROW_LENGTH) * stats.size,
+				stats.color,
+				workspace
+			)
 			local aim = CFrame.lookAt(from, target)
-			dart.CFrame = aim
+			arrow.CFrame = aim
 			animate(flight, function(alpha)
-				dart.CFrame = aim + (target - from) * alpha
+				arrow.CFrame = aim + (target - from) * alpha
 			end, function()
-				dart:Destroy()
+				arrow:Destroy()
 				Effects.burst(target, element, 6, 12, 0.4)
 			end)
 		end
@@ -391,12 +395,12 @@ return function(instance: Instance): Types.Cleanup
 			return
 		end
 		local chain = DefenseRules.decodeChain(instance:GetAttribute(ATTR.Chain))
-		if stats.shot == "Dart" then
+		if stats.shot == "Arrow" then
 			local targets = { target }
 			for _, jump in chain do
 				table.insert(targets, jump[2])
 			end
-			darts(targets)
+			arrows(targets)
 			return
 		end
 		task.delay(stats.windup, function()

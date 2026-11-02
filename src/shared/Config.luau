@@ -214,8 +214,8 @@ Config.DEFENSES = {
 		},
 	},
 	-- Rains on the area under it.
-	Sprinkler = {
-		displayName = "Sprinkler",
+	RainCloud = {
+		displayName = "Rain Cloud",
 		order = 2,
 		starter = true,
 		price = 150,
@@ -244,8 +244,8 @@ Config.DEFENSES = {
 			{ cost = 225, damage = 9, leavesRadius = 6, cooldown = 1.8 },
 		},
 	},
-	WallPuncher = {
-		displayName = "Wall Puncher",
+	BatteringRam = {
+		displayName = "Battering Ram",
 		order = 3,
 		starter = true,
 		price = 130,
@@ -272,8 +272,8 @@ Config.DEFENSES = {
 			{ cost = 210, damage = 50, reach = 13, cooldown = 1.8 },
 		},
 	},
-	ZapperCoil = {
-		displayName = "Zapper Coil",
+	LightningSpire = {
+		displayName = "Lightning Spire",
 		order = 4,
 		starter = false,
 		price = 250,
@@ -303,8 +303,8 @@ Config.DEFENSES = {
 			{ cost = 275, damage = 22, reach = 24 },
 		},
 	},
-	Bonker = {
-		displayName = "Bonker",
+	StoneCrusher = {
+		displayName = "Stone Crusher",
 		order = 5,
 		starter = true,
 		price = 160,
@@ -332,8 +332,8 @@ Config.DEFENSES = {
 			{ cost = 250, damage = 75, cooldown = 3.2 },
 		},
 	},
-	MagmaDropper = {
-		displayName = "Magma Dropper",
+	LavaCauldron = {
+		displayName = "Lava Cauldron",
 		order = 6,
 		starter = false,
 		price = 250,
@@ -363,8 +363,8 @@ Config.DEFENSES = {
 		},
 	},
 	-- Spikes snap up out of the tile under whoever walks over it. Cheap, and placed in lines (dragging).
-	SnapTiles = {
-		displayName = "Snap Tiles",
+	SpikeTiles = {
+		displayName = "Spike Tiles",
 		order = 7,
 		starter = true,
 		price = 110,
@@ -392,9 +392,9 @@ Config.DEFENSES = {
 			{ cost = 130, damage = 42 },
 		},
 	},
-	-- Spills sticky goo over the patch around it whenever an enemy steps on it.
-	GooPatch = {
-		displayName = "Goo Patch",
+	-- Spills sticky tar over the patch around it whenever an enemy steps on it.
+	TarPit = {
+		displayName = "Tar Pit",
 		order = 8,
 		starter = true,
 		price = 120,
@@ -455,8 +455,8 @@ Config.DEFENSES = {
 		},
 	},
 	-- Snaps shut on the one enemy nearest its middle and Roots it; large ones only Stagger.
-	MouseTrap = {
-		displayName = "Mouse Trap",
+	Snare = {
+		displayName = "Snare",
 		order = 10,
 		starter = false,
 		price = 180,
@@ -487,8 +487,8 @@ Config.DEFENSES = {
 		},
 	},
 	-- Blows freezing air down on the area under it: Chilled, stacking into Frozen.
-	FrostBlower = {
-		displayName = "Frost Blower",
+	FrostGargoyle = {
+		displayName = "Frost Gargoyle",
 		order = 11,
 		starter = false,
 		price = 220,
@@ -516,8 +516,8 @@ Config.DEFENSES = {
 		},
 	},
 	-- Spouts a gout of fire straight out of its wall: Burning.
-	FlameSpout = {
-		displayName = "Flame Spout",
+	DragonHead = {
+		displayName = "Dragon Head",
 		order = 12,
 		starter = true,
 		price = 160,
@@ -545,8 +545,8 @@ Config.DEFENSES = {
 		},
 	},
 	-- Sprays rusty mist out of its wall or down from the ceiling: Rusted (armor and Physical/Heavy hits hurt more).
-	RustSprayer = {
-		displayName = "Rust Sprayer",
+	RustGargoyle = {
+		displayName = "Rust Gargoyle",
 		order = 13,
 		starter = true,
 		price = 140,
@@ -575,8 +575,8 @@ Config.DEFENSES = {
 	},
 	-- Shoots a claw out of its wall that grabs the biggest enemy in reach and yanks it back toward the wall:
 	-- Slowed and Staggered on large ones; small ones slip out (a third of the damage, only Slowed).
-	GrabbyClaw = {
-		displayName = "Grabby Claw",
+	IronClaw = {
+		displayName = "Iron Claw",
 		order = 14,
 		starter = false,
 		price = 230,
@@ -608,9 +608,9 @@ Config.DEFENSES = {
 			{ cost = 260, damage = 90, cooldown = 3 },
 		},
 	},
-	-- Pops a volley of foam darts at the first few enemies in range: weak hits, but many of them.
-	DartPopper = {
-		displayName = "Dart Popper",
+	-- Looses a volley of arrows at the first few enemies in range: weak hits, but many of them.
+	ArrowTower = {
+		displayName = "Arrow Tower",
 		order = 15,
 		starter = true,
 		price = 150,
@@ -631,16 +631,16 @@ Config.DEFENSES = {
 		push = "None",
 		volley = 4,
 		sound = "DartPop",
-		shot = "Dart",
+		shot = "Arrow",
 		upgrades = {
 			{ cost = 85, damage = 7 },
 			{ cost = 130, volley = 5, cooldown = 1.15 },
 			{ cost = 200, damage = 10, reach = 19 },
 		},
 	},
-	-- Slow, long-range cork bolts at the strongest enemy that punch straight through armor and shove it back.
-	CorkBallista = {
-		displayName = "Cork Ballista",
+	-- Slow, long-range bolts at the strongest enemy that punch straight through armor and shove it back.
+	Ballista = {
+		displayName = "Ballista",
 		order = 16,
 		starter = false,
 		price = 260,
@@ -662,7 +662,7 @@ Config.DEFENSES = {
 		target = "Strongest",
 		piercesArmor = true,
 		sound = "CorkThunk",
-		shot = "Dart",
+		shot = "Arrow",
 		upgrades = {
 			{ cost = 150, damage = 75 },
 			{ cost = 210, reach = 30, cooldown = 3 },
@@ -670,8 +670,8 @@ Config.DEFENSES = {
 		},
 	},
 	-- A heavy ball on a rope that swings across the area under it along its arrow, bowling enemies over.
-	WreckingBall = {
-		displayName = "Wrecking Ball",
+	SwingingLog = {
+		displayName = "Swinging Log",
 		order = 17,
 		starter = false,
 		price = 240,
@@ -823,7 +823,7 @@ Config.WEAPON_FRAMEWORKS = {
 	Blade = { displayName = "Blade", hit = "Arc", model = "Sword", motion = "Slash" },
 	Blunt = { displayName = "Blunt", hit = "Arc", model = "Hammer", motion = "Overhead" },
 	Bow = { displayName = "Bow", hit = "Ray", model = "Bow", motion = "Shoot" },
-	Crossbow = { displayName = "Crossbow", hit = "Ray", model = "Blaster", motion = "Shoot" },
+	Crossbow = { displayName = "Crossbow", hit = "Ray", model = "Crossbow", motion = "Shoot" },
 	Wand = { displayName = "Wand", hit = "Ray", model = "Wand", motion = "Shoot" },
 	Thrown = { displayName = "Thrown", hit = "Thrown", model = "Boomerang", motion = "Throw" },
 	Unarmed = { displayName = "Unarmed", hit = "Arc", model = "Fists", motion = "Punch" },
@@ -832,8 +832,8 @@ Config.WEAPON_FRAMEWORKS = {
 -- Weapon forms (Types.WeaponStats, WeaponRules). `starter` and `price` as for defenses.
 Config.WEAPONS = {
 	-- A 3-shot burst; the last shot of each burst adds a stack of Rusted.
-	FoamBlaster = {
-		displayName = "Foam Blaster",
+	RepeaterCrossbow = {
+		displayName = "Repeater Crossbow",
 		order = 1,
 		starter = true,
 		price = 200,
@@ -850,9 +850,9 @@ Config.WEAPONS = {
 		recoil = 0.5,
 		strikeSound = "BlasterShot",
 	},
-	-- Two quick bonks, then a wound-up hard bonk that Staggers.
-	BonkHammer = {
-		displayName = "Bonk Hammer",
+	-- Two quick blows, then a wound-up hard blow that Staggers.
+	WarHammer = {
+		displayName = "War Hammer",
 		order = 2,
 		starter = true,
 		price = 200,
@@ -908,8 +908,8 @@ Config.WEAPONS = {
 		strikeSound = "Punch",
 	},
 	-- Two quick slashes, then a wider, harder third that Bruises.
-	FoamSword = {
-		displayName = "Foam Sword",
+	ShortSword = {
+		displayName = "Short Sword",
 		order = 4,
 		starter = true,
 		price = 200,
@@ -940,8 +940,8 @@ Config.WEAPONS = {
 		strikeSound = "SwordWhack",
 	},
 	-- Rapid little bolts that forgive a shaky aim: every bolt carries an Infusion, so statuses build fast.
-	SparkleWand = {
-		displayName = "Sparkle Wand",
+	SparkWand = {
+		displayName = "Spark Wand",
 		order = 5,
 		starter = true,
 		price = 200,
@@ -960,8 +960,8 @@ Config.WEAPONS = {
 		strikeSound = "WandZap",
 	},
 	-- Slow, accurate, long shots that Mark: towers shoot Marked enemies first.
-	SuctionLongbow = {
-		displayName = "Suction Longbow",
+	Longbow = {
+		displayName = "Longbow",
 		order = 6,
 		starter = false,
 		price = 250,
@@ -1003,15 +1003,15 @@ Config.WEAPONS = {
 		hitSound = "BoomerangHit",
 	},
 } :: { [string]: Types.WeaponStats }
-Config.DEFAULT_WEAPON = "FoamBlaster"
+Config.DEFAULT_WEAPON = "RepeaterCrossbow"
 
 -- Loadouts (LoadoutRules): a weapon and LOADOUT_SLOTS trap slots, the first STARTER_TRAPS of them free picks from
 -- the starter pool. DEFAULT_TRAPS fill them when no picks came from the lobby; a test match (no party) gets
 -- TEST_TRAPS, which leaves slots free so the shop can fill them.
 Config.LOADOUT_SLOTS = 6
 Config.STARTER_TRAPS = 3
-Config.DEFAULT_TRAPS = table.freeze({ "SpringPad", "WallPuncher", "Bonker" })
-Config.TEST_TRAPS = table.freeze({ "ThornHedge", "DartPopper", "Bonker", "WallPuncher", "Sprinkler" })
+Config.DEFAULT_TRAPS = table.freeze({ "SpringPad", "BatteringRam", "StoneCrusher" })
+Config.TEST_TRAPS = table.freeze({ "ThornHedge", "ArrowTower", "StoneCrusher", "BatteringRam", "RainCloud" })
 -- Coins for each weapon or starter trap swap in the loadout menu (B) once wave 1 has started.
 Config.LOADOUT_SWAP_COST = 75
 -- How far (studs) a lobby player may walk from a loadout stall before its menu closes.
@@ -1103,7 +1103,7 @@ Config.SOUNDS = {
 	DartPop = { id = "136608060616332", volume = 0.35, pitch = 1.5 },
 	CorkThunk = { id = "104789367343768", volume = 0.6, pitch = 0.7 },
 	WreckingSwoosh = { id = "115856850294499", volume = 0.7, pitch = 0.6 },
-	-- Foam Sword, Sparkle Wand, Suction Longbow and Boomerang (0.3.4.0): stand-ins too.
+	-- Short Sword, Spark Wand, Longbow and Boomerang (0.3.4.0): stand-ins too.
 	SwordSwish = { id = "115856850294499", volume = 0.45, pitch = 1.4 },
 	SwordWhack = { id = "77164777909556", volume = 0.6, pitch = 0.8 },
 	WandZap = { id = "136608060616332", volume = 0.25, pitch = 1.8 },
@@ -1591,7 +1591,7 @@ Config.PERKS = {
 		order = 8,
 		kind = "Synergy",
 		text = "+40% damage to Chilled or Frozen enemies",
-		tradeoff = "Pairs with Frost Blower or Frost",
+		tradeoff = "Pairs with Frost Gargoyle or Frost",
 		bonus = { against = "Status", value = 1.4, statuses = { "Chilled", "Frozen" } :: { Types.StatusId } },
 	},
 	Livewire = {
@@ -1638,7 +1638,7 @@ Config.PERKS = {
 		text = "Hits Stagger",
 		tradeoff = "-15% damage",
 		families = { "Kinetic" } :: { Types.DefenseFamily },
-		forms = { "SpringPad", "WallPuncher" },
+		forms = { "SpringPad", "BatteringRam" },
 		status = "Staggered",
 		damage = 0.85,
 	},
@@ -1649,7 +1649,7 @@ Config.PERKS = {
 		text = "Leaves its surface 2 studs wider",
 		tradeoff = "Cooldown 15% longer",
 		families = { "Elemental" } :: { Types.DefenseFamily },
-		forms = { "Sprinkler", "MagmaDropper" },
+		forms = { "RainCloud", "LavaCauldron" },
 		leavesRadius = 2,
 		cooldown = 1.15,
 	},
@@ -1660,7 +1660,7 @@ Config.PERKS = {
 		text = "Cooldown 25% shorter",
 		tradeoff = "Surface 1 stud smaller",
 		families = { "Elemental" } :: { Types.DefenseFamily },
-		forms = { "Sprinkler", "MagmaDropper" },
+		forms = { "RainCloud", "LavaCauldron" },
 		cooldown = 0.75,
 		leavesRadius = -1,
 	},
@@ -1699,8 +1699,8 @@ Config.PERKS = {
 		text = "Take 15% less damage",
 		buff = { kind = "Resistance", value = 0.15 },
 	},
-	PiggyBank = {
-		displayName = "Piggy Bank",
+	CoinPurse = {
+		displayName = "Coin Purse",
 		order = 20,
 		kind = "Boon",
 		text = "+150 coins now",
