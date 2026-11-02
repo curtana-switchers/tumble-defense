@@ -10,9 +10,9 @@
 -- binds their behavior (Components/Trap, Components/Tower; hits go through `strike`, surfaces left behind through
 -- `leave`). A defense's Specs (its owner's Specializations for its form, PerkService) change its stats in
 -- the components (PerkRules.specialize). Every change to a defense's cooldown or power is a defense modifier by source (`modify`,
--- ModifierRules), read through `cooldown`, `off` and `strike`. Enemies that attack defenses find them through `bodies`
+-- ModifierRules), read through `cooldown`, `off` and `strike`. Enemies that attack defenses find them through `targets` (never blocking ones)
 -- (EnemyService.setDefenses) and `attacked` handles the hit: one without `hp` is Dazed (`daze`), a "Dazed" modifier
--- that switches it off for Config.DEFENSE_DAZE_TIME (DazedUntil for clients); one with `hp` (Barricade) takes the
+-- that switches it off for Config.DEFENSE_DAZE_TIME (DazedUntil for clients); one with `hp` (none yet) takes the
 -- damage and at 0 falls over (Broken): no body, no route block, until `restore` stands it back up when a build phase
 -- starts (Config.DEFENSE_RESTORE). Breakable blocking ones that stand are `walls`, which stop walking enemies. Every Config.AURA_TICK the Jamming auras
 -- over each defense (EnemyService.cooldownAt) set its "Jamming" cooldown modifier (Jam for clients).
@@ -58,6 +58,8 @@ local occupied: { [string]: Model } = {}
 -- Every standing defense's body, and the same as a list (built on use, cleared when `placed` changes).
 local placed: { [Model]: Types.DefenseBody } = {}
 local placedList: { Types.DefenseBody }? = nil
+-- The ones enemies may hit in reach (`targets`), cleared with placedList.
+local targetList: { Types.DefenseBody }? = nil
 -- Each standing defense's modifiers by source.
 local modifiers: { [Model]: { [string]: ModifierRules.DefenseModifier } } = {}
 -- Defenses with `hp` that have fallen over, and the standing breakable blocking ones as a list (built on use,
@@ -144,7 +146,7 @@ function DefenseService.place(
 		occupied[key] = defense
 	end
 	placed[defense] = { instance = defense, cframe = cframe, size = size }
-	placedList = nil
+	placedList, targetList = nil, nil
 	modifiers[defense] = {}
 	defense:AddTag(DefenseRules.TAG)
 	defense:AddTag(stats.kind)
@@ -188,7 +190,7 @@ local function remove(defense: Model)
 		occupied[key] = nil
 	end
 	placed[defense] = nil
-	placedList = nil
+	placedList, targetList = nil, nil
 	modifiers[defense] = nil
 	broken[defense] = nil
 	wallList = nil
@@ -236,7 +238,24 @@ function DefenseService.bodies(): { Types.DefenseBody }
 	return list
 end
 
--- Every standing breakable blocking defense's body (Barricades). Shared, read only.
+-- Every standing defense enemies may hit in reach (Ogres, aura carriers): all but blocking ones, which are only
+-- attacked when a route breaks through them (`walls`). Shared, read only.
+function DefenseService.targets(): { Types.DefenseBody }
+	if targetList then
+		return targetList
+	end
+	local list = {}
+	for _, body in DefenseService.bodies() do
+		local stats = statsOf(body.instance)
+		if stats and not stats.blocks then
+			table.insert(list, body)
+		end
+	end
+	targetList = list
+	return list
+end
+
+-- Every standing breakable blocking defense's body (none now; HP blockers like the Thorn Hedge). Shared, read only.
 function DefenseService.walls(): { Types.DefenseBody }
 	if wallList then
 		return wallList
@@ -265,7 +284,7 @@ function DefenseService.attacked(defense: Model, damage: number)
 	defense:SetAttribute(ATTR.Hp, hp)
 	if hp <= 0 then
 		broken[defense] = true
-		placedList, wallList = nil, nil
+		placedList, targetList, wallList = nil, nil, nil
 		defense:SetAttribute(ATTR.Broken, true)
 		RouteService.unblock(defense)
 	end
@@ -284,7 +303,7 @@ function DefenseService.restore()
 				continue
 			end
 			broken[defense] = nil
-			placedList, wallList = nil, nil
+			placedList, targetList, wallList = nil, nil, nil
 			defense:SetAttribute(ATTR.Broken, nil)
 			if stats.blocks then
 				block(defense, stats)
@@ -403,7 +422,7 @@ function DefenseService.clear()
 	table.clear(placed)
 	table.clear(modifiers)
 	table.clear(broken)
-	placedList, wallList = nil, nil
+	placedList, targetList, wallList = nil, nil, nil
 	folder:ClearAllChildren()
 	RouteService.clear()
 end
@@ -434,7 +453,7 @@ function DefenseService.start(
 	end
 	state.Parent = ReplicatedStorage
 	folder.Parent = workspace
-	EnemyService.setDefenses(DefenseService.bodies, DefenseService.walls, DefenseService.attacked)
+	EnemyService.setDefenses(DefenseService.targets, DefenseService.walls, DefenseService.attacked)
 	-- A new Specialization reaches every one of the player's defenses of that form (PerkRules.ATTR.Specs).
 	PerkService.onSpecs(function(player, form)
 		local specs = PerkService.specs(player, form)

@@ -364,7 +364,7 @@ Config.TOWER_ZONE_HEADROOM = 8
 -- Defenses without `hp` can't be damaged: an enemy that attacks defenses (Ogres, Jamming carriers) Dazes the one it
 -- hits, switching it off for this many seconds (a new hit restarts it).
 Config.DEFENSE_DAZE_TIME = 4
--- Ones with `hp` (Barricade) take the attack's damage instead and fall over at 0. When a build phase starts, fallen
+-- Ones with `hp` (none yet; the Thorn Hedge) take the attack's damage instead and fall over at 0. When a build phase starts, fallen
 -- ones stand back up and every one below DEFENSE_RESTORE of its max HP is raised to it.
 Config.DEFENSE_RESTORE = 0.5
 -- Route cost (FlowField, in plain cells walked) of going through one cell of a standing Barricade instead of

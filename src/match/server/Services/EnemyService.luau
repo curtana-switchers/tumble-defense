@@ -11,7 +11,7 @@
 -- Enchanted enemies carry an aura (AuraRules): every Config.AURA_TICK the carriers are listed, auras speed up
 -- enemies in them, and `cooldownAt` tells DefenseService how much they jam a spot; Hushed carriers' auras
 -- are off. Ogres and some auras' carriers also hit defenses in reach (the `setDefenses` list and hit function, which Dazes them
--- or damages ones with HP; never walls), checked every Config.ENEMY_ATTACK_TICK. Walls (Barricades, the
+-- or damages ones with HP; never blocking ones), checked every Config.ENEMY_ATTACK_TICK. Walls (Barricades, the
 -- `setDefenses` walls) only redirect enemies: one is attacked only by an enemy whose route breaks through it
 -- (FlowField route `breaks`), which stops on reaching it and attacks it until it is gone, then walks on.
 -- Defenses read `snapshot`, every enemy's body built once per frame.
@@ -531,8 +531,7 @@ local function attack(
 	enemy: Enemy,
 	time: number,
 	targets: { PlayerService.Target },
-	defenses: { Types.DefenseBody },
-	walls: { [Model]: true }
+	defenses: { Types.DefenseBody }
 )
 	local stats = enemy.stats
 	local damage = stats.attackDamage * StatusRules.damageDealt(enemy.statuses)
@@ -555,9 +554,6 @@ local function attack(
 	local aura = if StatusRules.hushed(enemy.statuses) then nil else enemy.aura
 	if AuraRules.attacksDefenses(stats, aura) then
 		for _, defense in defenses do
-			if walls[defense.instance] then
-				continue
-			end
 			local distance, height = DefenseRules.bodyGap(defense.cframe, defense.size, position, stats.size)
 			local gap = distance - radius
 			if gap <= stats.attackReach and height <= stats.size + ATTACK_HEIGHT and gap < nearestGap then
@@ -774,14 +770,7 @@ function EnemyService.start(pits: { Types.Pit }, min: Vector3, max: Vector3, onR
 			if attackTick and mayAttack(enemy, time) then
 				targets = targets or PlayerService.targets()
 				defenses = defenses or defenseList()
-				attack(
-					instance,
-					enemy,
-					time,
-					targets :: { PlayerService.Target },
-					defenses :: { Types.DefenseBody },
-					standing
-				)
+				attack(instance, enemy, time, targets :: { PlayerService.Target }, defenses :: { Types.DefenseBody })
 			end
 		end
 	end)
