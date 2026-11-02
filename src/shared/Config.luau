@@ -1478,8 +1478,8 @@ Config.AIM_TRACK_MAX = 30
 -- closer, narrowing to `far` at AIM_ASSIST_FAR, wider on touch screens. At most AIM_ASSIST_MAX_YAW from facing.
 Config.AIM_ASSIST_NEAR = 6
 Config.AIM_ASSIST_FAR = 40
-Config.AIM_ASSIST_MOUSE = table.freeze({ near = 25, far = 4 })
-Config.AIM_ASSIST_TOUCH = table.freeze({ near = 40, far = 8 })
+Config.AIM_ASSIST_MOUSE = table.freeze({ near = 15, far = 2 })
+Config.AIM_ASSIST_TOUCH = table.freeze({ near = 25, far = 5 })
 Config.AIM_ASSIST_MAX_YAW = 45
 -- Studs of extra reach melee (Arc) swings get, so enemies at the very edge still count.
 Config.MELEE_REACH_FORGIVE = 0.5
