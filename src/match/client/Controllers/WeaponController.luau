@@ -7,8 +7,8 @@
 -- starts no new one (WeaponRules.wantsAttack). On touch screens the Attack pad does the same; dragging on it
 -- turns the camera. The client only sends the aim direction and where it attacked from (RequestAttack);
 -- WeaponService runs the strikes and finds the hits. Tracers (from the muzzle), swing flashes, sounds and camera recoil per strike are this
--- client's own guess at the result. Thrown weapons fly for every player (from their Aim attribute), the held
--- one hidden meanwhile, with a hit sound at each enemy they pass. In Studio, the LocalPlayer's DebugHits attribute
+-- client's own guess at the result. Thrown weapons and magic missiles fly for every player (from their Aim
+-- attribute), a thrown one's held copy hidden meanwhile, with a hit sound at each enemy it passes. In Studio, the LocalPlayer's DebugHits attribute
 -- prints what each attack aimed at.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -196,6 +196,123 @@ local function flyThrown(character: Model, stats: Types.WeaponStats, aim: Vector
 	end)
 end
 
+-- A magic missile cast by `character` along `aim`, flown as the server flies it (WeaponService `cast`): from the
+-- wand's tip, locked onto the enemy in sight nearest the aim, off at its own random angle and curving onto it, a
+-- glowing ball with a sparkling trail that bursts on the first enemy it meets (`pierce` more go through) or a wall.
+local function flyMissile(character: Model, stats: Types.WeaponStats, aim: Vector3, pierce: number)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return
+	end
+	local shoulders = WeaponRules.aimOrigin(root.Position)
+	local origin = muzzle(character, aim) or shoulders
+	local params = arenaParams(character)
+	local speed = stats.speed or 0
+	local width = stats.width or 0
+	local inSight, candidates = {}, {}
+	for _, body in enemyBodies() do
+		local offset = body.part.Position - shoulders
+		local wall = workspace:Raycast(shoulders, offset, params)
+		if not wall or wall.Distance >= offset.Magnitude - body.radius then
+			table.insert(inSight, body)
+			table.insert(candidates, { center = body.part.Position, radius = body.radius })
+		end
+	end
+	local pick = WeaponRules.missileTarget(shoulders, aim, candidates, stats.range)
+	local target: Instance? = if pick then inSight[pick].model else nil
+	local launch = WeaponRules.missileLaunch(aim, Random.new(), function(heading)
+		return workspace:Raycast(origin, heading * WeaponRules.MISSILE_LAUNCH_CLEAR, params) == nil
+	end)
+	local heading = launch
+	local position = origin
+	local travelled = 0
+	local hit: { [Instance]: true } = {}
+	local hits = 0
+
+	local ball = makeEffect(Vector3.one * 0.7, CFrame.new(origin), stats.color, Enum.PartType.Ball)
+	ball.Transparency = 0
+	local front = Instance.new("Attachment")
+	front.Position = Vector3.new(0, 0.3, 0)
+	front.Parent = ball
+	local back = Instance.new("Attachment")
+	back.Position = Vector3.new(0, -0.3, 0)
+	back.Parent = ball
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1 = front, back
+	trail.Color = ColorSequence.new(stats.color, Color3.new(1, 1, 1))
+	trail.Transparency = NumberSequence.new(0.2, 1)
+	trail.Lifetime = 0.3
+	trail.LightEmission = 1
+	trail.FaceCamera = true
+	trail.Parent = ball
+
+	local started = os.clock()
+	local connection
+	connection = RunService.RenderStepped:Connect(function(dt)
+		local t = os.clock() - started
+		local bodies = enemyBodies()
+		local aimAt: Vector3? = nil
+		if target then
+			for _, body in bodies do
+				if body.model == target then
+					aimAt = body.part.Position
+				end
+			end
+		end
+		if not aimAt then
+			target = nil
+			local nearest = WeaponRules.MISSILE_RETARGET
+			for _, body in bodies do
+				local distance = (body.part.Position - position).Magnitude - body.radius
+				if not hit[body.model] and distance <= nearest then
+					target, aimAt, nearest = body.model, body.part.Position, distance
+				end
+			end
+		end
+		local toward = if t < WeaponRules.MISSILE_TURN_TIME then aim else heading
+		if aimAt and (aimAt - position).Magnitude > 1e-3 then
+			toward = (aimAt - position).Unit
+		end
+		heading = WeaponRules.missileHeading(launch, toward, t)
+		local before = position
+		local move = heading * math.min(speed * dt, stats.range - travelled)
+		local wall = workspace:Raycast(before, move, params)
+		position = if wall then wall.Position else before + move
+		travelled += move.Magnitude
+		-- The trail's edge lies across the flight.
+		ball.CFrame = CFrame.lookAt(position, position + heading) * CFrame.Angles(0, 0, math.pi / 2)
+		local done = wall ~= nil or travelled >= stats.range
+		for _, body in bodies do
+			local center = body.part.Position
+			if not hit[body.model] and WeaponRules.segmentDistance(before, position, center) <= body.radius + width then
+				hit[body.model] = true
+				hits += 1
+				Effects.burst(position, stats.color, 8, 14, 0.4)
+				if body.model == target then
+					target = nil
+				end
+				if hits > pierce then
+					done = true
+					break
+				end
+			end
+		end
+		if done then
+			connection:Disconnect()
+			Effects.burst(position, stats.color, 6, 10, 0.3)
+			ball.Transparency = 1
+			-- Let the trail fade out behind it.
+			task.delay(trail.Lifetime, ball.Destroy, ball)
+		end
+	end)
+end
+
+-- How many more enemies `player`'s `weapon` shots go through (Penetration).
+local function pierceOf(player: Player, weapon: Types.WeaponId): number
+	local threads = PerkRules.activeThreads(PerkRules.decodeSet(player:GetAttribute(PerkRules.ATTR.Perks)), weapon)
+	return (PerkRules.pierce(threads))
+end
+
 function WeaponController.start()
 	local player = Players.LocalPlayer
 	local requestAttack = Remotes.get("RequestAttack")
@@ -252,7 +369,7 @@ function WeaponController.start()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- Other players' thrown weapons, from the aim of each attack.
+	-- Other players' thrown weapons and missiles, from the aim of each attack.
 	local function watch(other: Player)
 		if other == player then
 			return
@@ -261,11 +378,14 @@ function WeaponController.start()
 			local weapon = WeaponRules.toWeapon(other:GetAttribute(WeaponRules.ATTR.Weapon))
 			local stats = if weapon then Config.WEAPONS[weapon] else nil
 			local aim = other:GetAttribute(WeaponRules.ATTR.Aim)
-			if stats and WeaponRules.framework(stats).hit == "Thrown" and typeof(aim) == "Vector3" then
+			local hit = if stats then WeaponRules.framework(stats).hit else nil
+			if weapon and stats and (hit == "Thrown" or hit == "Missile") and typeof(aim) == "Vector3" then
 				task.delay(stats.strikes[1].at, function()
 					local character = other.Character
-					if character then
+					if character and hit == "Thrown" then
 						flyThrown(character, stats, aim)
+					elseif character then
+						flyMissile(character, stats, aim, pierceOf(other, weapon))
 					end
 				end)
 			end
@@ -378,12 +498,17 @@ function WeaponController.start()
 		if stats.startSound then
 			Sounds.play(stats.startSound, root.Position)
 		end
-		-- Each strike as it lands: a throw, a tracer from the muzzle, or a kick and a flat disc one range across.
+		-- Each strike as it lands: a throw, a missile, a tracer from the muzzle, or a kick and a flat disc one range
+		-- across.
 		local function strike()
 			CameraController.kick(stats.recoil)
-			if WeaponRules.framework(stats).hit == "Thrown" then
+			local hit = WeaponRules.framework(stats).hit
+			if hit == "Thrown" then
 				Sounds.play(stats.strikeSound, origin)
 				flyThrown(character, stats, aim)
+			elseif hit == "Missile" then
+				Sounds.play(stats.strikeSound, origin)
+				flyMissile(character, stats, aim, (PerkRules.pierce(threads)))
 			elseif ray then
 				-- A burst follows the enemy aim assist picked, as the server does (WeaponRules.track).
 				local follow = if picked and picked.part.Parent

@@ -171,7 +171,7 @@ end
 
 -- A pale wooden wand with a leather wrap and brass pommel, a brass ferrule and three prongs holding a glowing
 -- crystal (the Muzzle).
-local function buildWand(handle: Part, stats: Types.WeaponStats)
+local function buildWand(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	handle.Size = Vector3.new(0.25, 0.25, 2)
 	handle.Color = PALE_WOOD
 	handle.Material = Enum.Material.Wood
@@ -213,6 +213,9 @@ local function buildWand(handle: Part, stats: Types.WeaponStats)
 		Enum.Material.Neon,
 		Enum.PartType.Ball
 	)
+	-- Held at the wrap, upright out of the fist (square to the forearm, the crystal past the knuckles), so
+	-- WeaponAnimator's flick tips it forward.
+	tool.Grip = CFrame.new(0, 0, 0.35) * CFrame.Angles(math.rad(-90), 0, 0)
 end
 
 -- Held upright in the fist, string toward the player: a dark riser (the Muzzle) with a leather grip, limbs swept
@@ -320,7 +323,7 @@ local function buildHammer(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	tool.Grip = CFrame.new(0, 0, -1) * CFrame.fromOrientation(math.rad(-60), math.rad(180), 0)
 end
 
--- The held Tool for `stats`: a hammer, a crossbow, a sword, a wand, a bow, a boomerang, or nothing for fists.
+-- The held Tool for `stats`: a hammer, a crossbow, a sword, a wand, a bow or a boomerang, or nothing for fists.
 function WeaponModel.build(stats: Types.WeaponStats): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = WeaponModel.TOOL_NAME
@@ -337,7 +340,7 @@ function WeaponModel.build(stats: Types.WeaponStats): Tool
 	elseif model == "Sword" then
 		buildSword(tool, handle, stats)
 	elseif model == "Wand" then
-		buildWand(handle, stats)
+		buildWand(tool, handle, stats)
 	elseif model == "Bow" then
 		buildBow(handle, stats)
 	elseif model == "Boomerang" then

@@ -359,13 +359,15 @@ export type WeaponFramework = "Blade" | "Polearm" | "Blunt" | "Bow" | "Crossbow"
 -- How a framework finds its hits. Arc: every enemy within `range` studs and `arc` degrees of the level aim.
 -- Ray: the first enemy along the aim ray (within `width` studs of it), up to `range` studs. Thrown: flies out
 -- along the aim up to `range` studs (or a wall) and back to the thrower over `flight` seconds, hitting each
--- enemy within `width` of it once on the way out and once on the way back (WeaponRules.flight). Ray and Thrown
--- frameworks get the aim camera.
-export type WeaponHitShape = "Arc" | "Ray" | "Thrown"
+-- enemy within `width` of it once on the way out and once on the way back (WeaponRules.flight). Missile: a
+-- homing bolt at `speed` studs per second that locks onto the enemy nearest the aim, flies off at a random angle
+-- and curves onto it (WeaponRules.missileHeading), hitting the first enemy within `width` of it, up to `range`
+-- studs of flight or a wall. Every framework but Arc gets the aim camera.
+export type WeaponHitShape = "Arc" | "Ray" | "Thrown" | "Missile"
 
 -- What the hand holds (WeaponService) and how the arms move (WeaponAnimator).
 export type WeaponModel = "Hammer" | "Crossbow" | "Fists" | "Sword" | "Wand" | "Bow" | "Boomerang"
-export type WeaponMotion = "Overhead" | "Shoot" | "Punch" | "Slash" | "Throw"
+export type WeaponMotion = "Overhead" | "Shoot" | "Punch" | "Slash" | "Throw" | "Cast"
 
 export type FrameworkStats = {
 	displayName: string,
@@ -434,10 +436,12 @@ export type WeaponStats = {
 	strikes: { WeaponStrike },
 	-- Attacks in a row cycle through these steps (WeaponRules.chainStep); nil = every attack the same.
 	chain: { WeaponChainStep }?,
-	-- Ray and Thrown: studs beside the ray or the thrown weapon a body may be and still be hit (default 0).
+	-- Ray, Thrown and Missile: studs beside the ray or the flying weapon a body may be and still be hit (default 0).
 	width: number?,
 	-- Thrown: seconds out and back, from its strike (at most the interval after it).
 	flight: number?,
+	-- Missile: studs per second it flies.
+	speed: number?,
 	-- Seconds each hit Marks the enemy (a tag towers prefer; EnemyService.mark), nil = none.
 	marks: number?,
 	color: Color3,

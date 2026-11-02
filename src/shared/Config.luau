@@ -826,7 +826,7 @@ Config.WEAPON_FRAMEWORKS = {
 	Blunt = { displayName = "Blunt", hit = "Arc", model = "Hammer", motion = "Overhead" },
 	Bow = { displayName = "Bow", hit = "Ray", model = "Bow", motion = "Shoot" },
 	Crossbow = { displayName = "Crossbow", hit = "Ray", model = "Crossbow", motion = "Shoot" },
-	Wand = { displayName = "Wand", hit = "Ray", model = "Wand", motion = "Shoot" },
+	Wand = { displayName = "Wand", hit = "Missile", model = "Wand", motion = "Cast" },
 	Thrown = { displayName = "Thrown", hit = "Thrown", model = "Boomerang", motion = "Throw" },
 	Unarmed = { displayName = "Unarmed", hit = "Arc", model = "Fists", motion = "Punch" },
 } :: { [Types.WeaponFramework]: Types.FrameworkStats }
@@ -941,7 +941,7 @@ Config.WEAPONS = {
 		startSound = "SwordSwish",
 		strikeSound = "SwordWhack",
 	},
-	-- Rapid little bolts that forgive a shaky aim: every bolt carries an Infusion, so statuses build fast.
+	-- Quick homing magic missiles that forgive a shaky aim: every bolt carries an Infusion, so statuses build fast.
 	SparkWand = {
 		displayName = "Spark Wand",
 		order = 5,
@@ -949,14 +949,16 @@ Config.WEAPONS = {
 		price = 200,
 		framework = "Wand",
 		element = "Magic",
-		damage = 7,
-		interval = 0.18,
+		damage = 12,
+		interval = 0.3,
 		range = 90,
-		width = 1.2,
+		width = 1,
+		speed = 55,
 		arc = 0,
 		knockback = 0,
 		lift = 0,
-		strikes = { { at = 0 } },
+		-- Released at the flick.
+		strikes = { { at = 0.08 } },
 		color = Color3.fromRGB(255, 120, 230),
 		recoil = 0.2,
 		strikeSound = "WandZap",

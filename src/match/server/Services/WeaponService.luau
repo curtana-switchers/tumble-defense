@@ -12,7 +12,8 @@
 -- Penetration (a Ray shot goes on through more enemies), Killbox Mark (EnemyService.primeKillbox) and Finisher's
 -- Momentum (a kill near a working trap, `setNearTrap`, speeds attacks up; MomentumUntil). A Thrown
 -- weapon's strike flies out and back (WeaponRules.flight), checked every frame, hitting each enemy it meets
--- once per leg; the player's Aim attribute lets every client draw it. Weapons with `marks` Mark what they hit.
+-- once per leg; the player's Aim attribute lets every client draw it. A Missile weapon's strike is a homing bolt
+-- run every frame (`cast`); clients draw their own copy from the same aim. Weapons with `marks` Mark what they hit.
 -- In Studio, ServerStorage.DebugEquipWeapon (BindableEvent: player, weapon id) equips any weapon, for tests, and a
 -- player with the DebugHits attribute (set on the server) gets every ray strike printed: origin, aim, wall and
 -- how far each enemy is from the shot.
@@ -370,6 +371,112 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		end)
 	end
 
+	-- Locks onto the enemy in sight nearest the aim (WeaponRules.missileTarget), launches off at a random angle
+	-- and curves onto it, hitting the first enemy it touches (and `pierce` more), until a wall or `range` studs of
+	-- flight. Once its target is gone it takes the nearest other within MISSILE_RETARGET studs, else flies on.
+	local function cast(step: Types.WeaponStrike, origin: Vector3, character: Model)
+		local speed = stats.speed or 0
+		local width = stats.width or 0
+		local params = arenaParams(character)
+		local bodies = EnemyService.bodies(now() - lag())
+		local inSight, candidates = {}, {}
+		for _, body in bodies do
+			local center = body.position + Vector3.new(0, body.radius, 0)
+			local offset = center - origin
+			local wall = workspace:Raycast(origin, offset, params)
+			if not wall or wall.Distance >= offset.Magnitude - body.radius then
+				table.insert(inSight, body)
+				table.insert(candidates, { center = center, radius = body.radius })
+			end
+		end
+		local pick = WeaponRules.missileTarget(origin, aim, candidates, link.range)
+		local target: Folder? = if pick then inSight[pick].instance else nil
+		local debug = RunService:IsStudio() and player:GetAttribute("DebugHits") == true
+		if debug then
+			print(`[DebugHits] missile from {origin} aim {aim}: {#inSight}/{#bodies} in sight, locked {target}`)
+		end
+		local launch = WeaponRules.missileLaunch(aim, Random.new(), function(heading)
+			return workspace:Raycast(origin, heading * WeaponRules.MISSILE_LAUNCH_CLEAR, params) == nil
+		end)
+		local heading = launch
+		local position = origin
+		local travelled = 0
+		local startedAt = now()
+		local lastAt = startedAt
+		local hit: { [Folder]: true } = {}
+		local hits = 0
+		local connection
+		connection = RunService.Heartbeat:Connect(function()
+			local current = now()
+			local dt = current - lastAt
+			lastAt = current
+			if holders[player] ~= holder then
+				connection:Disconnect()
+				return
+			end
+			local seenBodies = EnemyService.bodies(current - lag())
+			local aimAt: Vector3? = nil
+			if target then
+				for _, body in seenBodies do
+					if body.instance == target then
+						aimAt = body.position + Vector3.new(0, body.radius, 0)
+					end
+				end
+			end
+			if not aimAt then
+				target = nil
+				local nearest = WeaponRules.MISSILE_RETARGET
+				for _, body in seenBodies do
+					local center = body.position + Vector3.new(0, body.radius, 0)
+					local distance = (center - position).Magnitude - body.radius
+					if not hit[body.instance] and distance <= nearest then
+						target, aimAt, nearest = body.instance, center, distance
+					end
+				end
+			end
+			-- Toward the target; without one, back onto the aim while still turning, then straight on.
+			local t = current - startedAt
+			local toward = if t < WeaponRules.MISSILE_TURN_TIME then aim else heading
+			if aimAt and (aimAt - position).Magnitude > 1e-3 then
+				toward = (aimAt - position).Unit
+			end
+			heading = WeaponRules.missileHeading(launch, toward, t)
+			local before = position
+			local move = heading * math.min(speed * dt, link.range - travelled)
+			local wall = workspace:Raycast(before, move, params)
+			position = if wall then wall.Position else before + move
+			travelled += move.Magnitude
+			for _, body in seenBodies do
+				local center = body.position + Vector3.new(0, body.radius, 0)
+				if
+					not hit[body.instance]
+					and WeaponRules.segmentDistance(before, position, center) <= body.radius + width
+				then
+					hit[body.instance] = true
+					if debug then
+						print(`[DebugHits] missile hit {body.instance.Name} after {travelled} studs`)
+					end
+					land(body, step, true, before, pierceFalloff ^ hits)
+					hits += 1
+					if body.instance == target then
+						target = nil
+					end
+					if hits > pierce then
+						connection:Disconnect()
+						return
+					end
+				end
+			end
+			if wall or travelled >= link.range then
+				connection:Disconnect()
+				if debug then
+					local why = if wall then `wall {wall.Instance:GetFullName()}` else "range"
+					print(`[DebugHits] missile ended at {position} after {travelled} studs: {why}, target {target}`)
+				end
+			end
+		end)
+	end
+
 	-- The enemy a burst's first hit landed on; later shots follow it (WeaponRules.track).
 	local tracked: Folder? = nil
 
@@ -387,6 +494,9 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		local hit = WeaponRules.framework(stats).hit
 		if hit == "Thrown" then
 			throw(step, origin, character)
+			return
+		elseif hit == "Missile" then
+			cast(step, origin, character)
 			return
 		end
 		local seen = now() - lag()

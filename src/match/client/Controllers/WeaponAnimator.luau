@@ -8,7 +8,8 @@
 -- cross that lunge out at full reach and a low right sweep kick that spins the body around the left foot with
 -- the arms flung out. Throw: the arm cocks back over the shoulder and whips forward. Shoot: the right arm
 -- pitches with the aim (the user's own camera; other players' AimPitch, held for AIM_HOLD seconds after a shot)
--- and kicks up on each strike of a burst. Attack moments come from WeaponRules.ATTR.AttackAt; the user's own
+-- and kicks up on each strike of a burst. Cast: the wand held upright before the chest is flicked forward, the
+-- arm following half the aim's pitch. Attack moments come from WeaponRules.ATTR.AttackAt; the user's own
 -- attacks start at once via `attacked`. Poses are keyframes of joint angles in degrees; joints turn between them
 -- the short way round (so keep each step under 180 degrees), and a joint one pose leaves to Roblox fades in and
 -- out of the others. Each swing, punch and kick lands at the form's first strike, when the server applies the
@@ -213,6 +214,13 @@ local THROW_REST: Pose = { right = Vector3.new(15, 0, 10), elbow = 20, lean = 0,
 local THROW_COCKED: Pose = { right = Vector3.new(160, 0, 15), elbow = 100, lean = -10, twist = -20 }
 local THROW_RELEASE: Pose = { right = Vector3.new(80, 0, 0), elbow = 0, lean = 15, twist = 15 }
 
+-- The wand held upright before the chest (forearm level), tipped back on the set-up and flicked forward past
+-- level at the release.
+local CAST_REST: Pose = { right = Vector3.new(50, 0, 10), elbow = 40, wrist = 0, lean = 0, twist = 0 }
+local CAST_SET: Pose = { right = Vector3.new(60, 0, 10), elbow = 55, wrist = -35, lean = -3, twist = 0 }
+local CAST_FLICK: Pose = { right = Vector3.new(75, 0, 5), elbow = 15, wrist = 45, lean = 5, twist = 5 }
+local CAST_OVER: Pose = { right = Vector3.new(72, 0, 5), elbow = 18, wrist = 60, lean = 6, twist = 5 }
+
 -- One attack: an optional anticipation, the set-up pose, where it lands, an optional follow-through past it, the
 -- pose it starts from and returns to, and the seconds it takes to get back.
 type Move = { wind: Pose?, set: Pose, land: Pose, over: Pose?, rest: Pose, recover: number }
@@ -248,6 +256,7 @@ local MOVES: { [string]: { Move } } = {
 		},
 	},
 	Throw = { { set = THROW_COCKED, land = THROW_RELEASE, rest = THROW_REST, recover = 0.3 } },
+	Cast = { { set = CAST_SET, land = CAST_FLICK, over = CAST_OVER, rest = CAST_REST, recover = 0.2 } },
 }
 for id, stats in Config.WEAPONS do
 	local moves = MOVES[Config.WEAPON_FRAMEWORKS[stats.framework].motion]
@@ -278,6 +287,8 @@ local RECOIL_TIME = 0.12
 local AIM_HOLD = 1.5
 -- Higher turns the arm to a new pitch faster.
 local AIM_EASE = 15
+-- Share of the aim's pitch a casting arm follows.
+local CAST_PITCH_SHARE = 0.5
 -- Share of the time until the next shot (or the next attack) a crossbow takes to cock again.
 local RECOCK_SHARE = 0.85
 -- Studs per second of ground speed above which a player counts as moving, and how fast the legs fade between
@@ -494,10 +505,14 @@ local function animate(player: Player, now: number, dt: number)
 		end
 	end
 	local right = motor(character, "RightUpperArm", "RightShoulder")
-	if motion == "Shoot" and right then
+	if (motion == "Shoot" or motion == "Cast") and right then
 		local current = pitches[player] or 0
 		current += (aimPitch(player, sinceAttack) - current) * (1 - math.exp(-AIM_EASE * dt))
 		pitches[player] = current
+		if motion == "Cast" then
+			right.Transform *= CFrame.Angles(math.rad(current * CAST_PITCH_SHARE), 0, 0)
+			return
+		end
 		local kick = 0
 		for _, strike in stats.strikes do
 			local since = sinceAttack - strike.at

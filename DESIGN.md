@@ -242,7 +242,7 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 | Crossbow | Repeater Crossbow ✓ | Short burst per cycle | Light Rusted |
 | | Arbalest | 1 high-penetration bolt, slow reload | Vs Rusted targets |
 | | Hook Crossbow | Tether: Slowed and pulls light enemies; heavy ones resist | Pulls into floor traps |
-| Wand | Spark Wand ✓ | Rapid small bolts, very responsive | Easy status setup |
+| Wand | Spark Wand ✓ | Quick homing magic missiles, very forgiving | Easy status setup |
 | | Sunbeam Staff | Pulse stream while held, long range | Bonus vs debuffed enemies (capped) |
 | | Jinx Book | Slow semi-homing runes, low damage | Applies Exposed |
 | Thrown | Boomerang ✓ | Out and back, can hit twice | Narrow corridors, groups |

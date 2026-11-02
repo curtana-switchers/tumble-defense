@@ -58,6 +58,10 @@ for id, stats in Config.WEAPONS do
 		assert(#stats.strikes == 1 and stats.chain == nil, `{id}: a Thrown weapon throws once per attack`)
 		assert(stats.strikes[1].at + flight <= stats.interval, `{id}: back after the next throw`)
 	end
+	if Config.WEAPON_FRAMEWORKS[stats.framework].hit == "Missile" then
+		local speed = stats.speed
+		assert(speed and speed > 0, `{id}: a Missile weapon needs a speed`)
+	end
 end
 
 -- The framework a weapon form is built on.
@@ -65,7 +69,7 @@ function WeaponRules.framework(stats: Types.WeaponStats): Types.FrameworkStats
 	return Config.WEAPON_FRAMEWORKS[stats.framework]
 end
 
--- True when the weapon shoots or throws along the aim (and gets the aim camera).
+-- True when the weapon shoots, casts or throws along the aim (and gets the aim camera).
 function WeaponRules.aims(stats: Types.WeaponStats): boolean
 	return WeaponRules.framework(stats).hit ~= "Arc"
 end
@@ -284,6 +288,81 @@ function WeaponRules.flight(origin: Vector3, far: Vector3, home: Vector3, t: num
 	local side = if across.Magnitude > 1e-3 then across.Unit * WeaponRules.FLIGHT_CURVE else Vector3.zero
 	-- Out leg curves right of the throw, the way back right of its own heading: one loop.
 	return from:Lerp(to, alpha) + side * math.sin(math.pi * alpha), back
+end
+
+-- Magic missiles: seconds a missile takes to curve from its launch onto its target, the degrees each side of the
+-- aim it locks onto an enemy within, and how near (studs) the next target must be once its own is gone.
+WeaponRules.MISSILE_TURN_TIME = 0.5
+WeaponRules.MISSILE_LOCK_CONE = 20
+WeaponRules.MISSILE_RETARGET = 15
+
+-- Random launch tries before a missile launches straight along the aim, and the studs ahead each must be clear.
+WeaponRules.MISSILE_LAUNCH_TRIES = 4
+WeaponRules.MISSILE_LAUNCH_CLEAR = 12
+
+-- A missile's launch heading off `aim`: turned a random 25 to 60 degrees to either side and tipped 10 to 35
+-- degrees up, from `random`, the first of MISSILE_LAUNCH_TRIES that `clear` accepts (no wall close ahead), else
+-- the aim itself.
+function WeaponRules.missileLaunch(aim: Vector3, random: Random, clear: (heading: Vector3) -> boolean): Vector3
+	for _ = 1, WeaponRules.MISSILE_LAUNCH_TRIES do
+		local side = if random:NextNumber() < 0.5 then -1 else 1
+		local yaw = math.rad(random:NextNumber(25, 60)) * side
+		local tip = math.rad(random:NextNumber(10, 35))
+		local turned = CFrame.fromAxisAngle(Vector3.yAxis, yaw):VectorToWorldSpace(aim)
+		local across = turned:Cross(Vector3.yAxis)
+		local heading = if across.Magnitude < 1e-3
+			then turned
+			else CFrame.fromAxisAngle(across.Unit, tip):VectorToWorldSpace(turned).Unit
+		if clear(heading) then
+			return heading
+		end
+	end
+	return aim
+end
+
+-- A missile's unit heading `t` seconds after launch along `launch`, with its target `toward` (a unit direction
+-- from the missile): swinging from the launch onto it, quickest at first, fully on it from MISSILE_TURN_TIME.
+function WeaponRules.missileHeading(launch: Vector3, toward: Vector3, t: number): Vector3
+	local alpha = math.sin(math.pi / 2 * math.clamp(t / WeaponRules.MISSILE_TURN_TIME, 0, 1))
+	local mixed = launch:Lerp(toward, alpha)
+	return if mixed.Magnitude > 1e-3 then mixed.Unit else toward
+end
+
+-- The index of the one of `targets` (body centers and radii, all in sight) a missile cast from `origin` along
+-- `aim` locks onto: the one least off the aim (counting its size), at most MISSILE_LOCK_CONE degrees off and
+-- within `range` studs plus its radius; ties go to the nearest.
+function WeaponRules.missileTarget(
+	origin: Vector3,
+	aim: Vector3,
+	targets: { { center: Vector3, radius: number } },
+	range: number
+): number?
+	local best: number?, bestOff, bestDistance = nil, math.huge, math.huge
+	local cone = math.rad(WeaponRules.MISSILE_LOCK_CONE)
+	for i, target in targets do
+		local offset = target.center - origin
+		local distance = offset.Magnitude
+		if distance > range + target.radius then
+			continue
+		end
+		local off = 0
+		if distance > target.radius then
+			local angle = math.acos(math.clamp(offset.Unit:Dot(aim), -1, 1))
+			off = math.max(0, angle - math.asin(target.radius / distance))
+		end
+		if off <= cone and (off < bestOff or (off == bestOff and distance < bestDistance)) then
+			best, bestOff, bestDistance = i, off, distance
+		end
+	end
+	return best
+end
+
+-- How near the segment from `a` to `b` passes to `point`.
+function WeaponRules.segmentDistance(a: Vector3, b: Vector3, point: Vector3): number
+	local line = b - a
+	local length = line:Dot(line)
+	local along = if length > 1e-6 then math.clamp((point - a):Dot(line) / length, 0, 1) else 0
+	return (a + line * along - point).Magnitude
 end
 
 -- Launch velocity for a hit: away from `from` across the ground at `knockback`, plus `lift` upward.
