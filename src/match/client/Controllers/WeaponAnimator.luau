@@ -1,16 +1,18 @@
 --!strict
 -- Code-driven weapon animations for every player's character, layered on Roblox's own animations each frame,
 -- by the framework's motion. Melee moves are cartoony: a quick anticipation, a snap into the hit, an overshoot
--- past it and a settle. Overhead: the hammer dips, flies up behind the head on a little hop and slams down into
--- a squash. Slash: the sword sweeps right to left, back left to right with the whole body wound around it, then
--- chops overhead off a hop (one per chain step). Throw: the arm cocks back over the shoulder and whips forward.
--- Shoot: the right arm pitches with the aim (the user's own camera; other players' AimPitch, held for AIM_HOLD
--- seconds after a shot) and kicks up on each strike of a burst. Punch: a boxer's guard with both fists by the
--- chin, and each attack in the chain (WeaponRules.ATTR.AttackStep) is the next of a left jab, a right hook and a
--- low right sweep kick that spins the body around the left foot with the arms flung out. Attack moments come
--- from WeaponRules.ATTR.AttackAt; the user's own attacks start at once via `attacked`. Poses are keyframes of
--- joint angles in degrees, eased between; a joint one pose leaves to Roblox fades in and out of the others.
--- Each swing, punch and kick lands at the form's first strike, when the server applies the hit.
+-- past it and a settle, and every melee motion is a three-step chain (WeaponRules.ATTR.AttackStep). Overhead:
+-- two quick bonks, then a hard bonk that dips, flies up behind the head on a little hop and slams down into a
+-- squash. Slash: the sword swipes flat right to left, back left to right with the whole body wound around it,
+-- then chops overhead off a hop. Punch: a boxer's guard with both fists by the chin, then a left jab and a right
+-- cross that lunge out at full reach and a low right sweep kick that spins the body around the left foot with
+-- the arms flung out. Throw: the arm cocks back over the shoulder and whips forward. Shoot: the right arm
+-- pitches with the aim (the user's own camera; other players' AimPitch, held for AIM_HOLD seconds after a shot)
+-- and kicks up on each strike of a burst. Attack moments come from WeaponRules.ATTR.AttackAt; the user's own
+-- attacks start at once via `attacked`. Poses are keyframes of joint angles in degrees; joints turn between them
+-- the short way round (so keep each step under 180 degrees), and a joint one pose leaves to Roblox fades in and
+-- out of the others. Each swing, punch and kick lands at the form's first strike, when the server applies the
+-- hit.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -19,15 +21,18 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
--- Joint angles. Shoulders: x raises the arm forward, y turns a raised arm inward (right) or outward (left), z
--- swings it out to the side (right; negative for the left). Elbows: bend the forearm forward. Lean: tips the
+-- Joint angles. Shoulders: x raises the arm forward, z swings it out to the side (right; negative for the
+-- left), and y spins a raised arm around the way it points. Elbows: bend the forearm forward; wrist: tips the
+-- right hand forward (negative tips it back, which brings a held blade in line with the forearm). Lean: tips the
 -- upper body forward (negative leans back); twist turns it to the left (negative brings the left shoulder
 -- forward). Hip: x raises the right leg forward, z swings it out; knee: bends it (negative); ankle: tips the
 -- foot up. The left leg's hip, knee and ankle bend the same way. Spin turns the whole body to the left around
--- the left foot, `drop` studs lower (negative lifts it: a hop). Nil leaves that joint to Roblox.
+-- the left foot, `drop` studs lower (negative lifts it: a hop) and `lunge` studs forward. Nil leaves that joint
+-- to Roblox.
 type Pose = {
 	right: Vector3?,
 	elbow: number?,
+	wrist: number?,
 	left: Vector3?,
 	leftElbow: number?,
 	lean: number?,
@@ -40,11 +45,29 @@ type Pose = {
 	leftAnkle: number?,
 	spin: number?,
 	drop: number?,
+	lunge: number?,
 }
 -- `curve` shapes the ease into this key: "in" speeds up into it (a strike), "out" slows into it (a follow-through).
 type Key = { at: number, pose: Pose, curve: ("in" | "out")? }
--- A sampled pose and how much of each joint it takes from Roblox's animation (0) or the pose (1).
-type Sampled = { pose: Pose, weight: { [string]: number } }
+-- A sampled pose: each joint's Transform, how much of it to take over Roblox's animation (0 to 1), and the
+-- waist's lean and twist, which go on top of Roblox's.
+type Sampled = { joints: { [string]: CFrame }, weight: { [string]: number }, lean: number, twist: number }
+
+-- Each posed joint: its holder part and name.
+local JOINTS: { [string]: { part: string, name: string } } = {
+	right = { part = "RightUpperArm", name = "RightShoulder" },
+	elbow = { part = "RightLowerArm", name = "RightElbow" },
+	wrist = { part = "RightHand", name = "RightWrist" },
+	left = { part = "LeftUpperArm", name = "LeftShoulder" },
+	leftElbow = { part = "LeftLowerArm", name = "LeftElbow" },
+	hip = { part = "RightUpperLeg", name = "RightHip" },
+	knee = { part = "RightLowerLeg", name = "RightKnee" },
+	ankle = { part = "RightFoot", name = "RightAnkle" },
+	leftHip = { part = "LeftUpperLeg", name = "LeftHip" },
+	leftKnee = { part = "LeftLowerLeg", name = "LeftKnee" },
+	leftAnkle = { part = "LeftFoot", name = "LeftAnkle" },
+	root = { part = "LowerTorso", name = "Root" },
+}
 
 -- Both legs bent `degrees` at the hip and ankle and twice that at the knee, the body lowered to keep the feet
 -- down; `lift` raises it off the floor instead (a hop with straight legs at 0 degrees).
@@ -56,10 +79,16 @@ local function crouch(pose: Pose, degrees: number, lift: number?): Pose
 end
 
 local MELEE_REST: Pose = { right = Vector3.new(15, 0, 10), elbow = 20, lean = 0, twist = 0 }
--- Dips with the hammer back, flings it up behind the head on a hop with the other arm up for balance, slams it
--- into a squash with that arm thrown back, and bounces it back up off the floor.
+-- Quick bonks: up to head height and down, the first from the right, the second across from the left.
+local BONK_SET: Pose = { right = Vector3.new(125, 0, 15), elbow = 60, lean = -8, twist = -15 }
+local BONK: Pose = crouch({ right = Vector3.new(35, 0, 5), elbow = 0, lean = 20, twist = 10 }, 10)
+local BONK_BACK: Pose = crouch({ right = Vector3.new(60, 0, 10), elbow = 20, lean = 10, twist = 0 }, 5)
+local CROSS_BONK_SET: Pose = { right = Vector3.new(125, 0, -20), elbow = 60, lean = -8, twist = 20 }
+local CROSS_BONK: Pose = crouch({ right = Vector3.new(35, 0, -15), elbow = 0, lean = 20, twist = -15 }, 10)
+-- The hard bonk dips with the hammer back, flings it up behind the head on a hop with the other arm up for
+-- balance, slams it into a squash with that arm thrown back, and bounces it back up off the floor.
 local HAMMER_DIP: Pose = crouch({
-	right = Vector3.new(-25, 0, 20),
+	right = Vector3.new(0, 0, 20),
 	elbow = 40,
 	left = Vector3.new(35, 0, -15),
 	leftElbow = 30,
@@ -67,11 +96,11 @@ local HAMMER_DIP: Pose = crouch({
 	twist = 10,
 }, 20)
 local HAMMER_RAISED: Pose = crouch({
-	right = Vector3.new(200, 0, 5),
-	elbow = 75,
+	right = Vector3.new(165, 0, 5),
+	elbow = 90,
 	left = Vector3.new(150, 0, -35),
 	leftElbow = 20,
-	lean = -25,
+	lean = -30,
 	twist = 0,
 }, 0, 0.35)
 local HAMMER_SLAM: Pose = crouch({
@@ -96,20 +125,23 @@ local GUARD_RIGHT = Vector3.new(50, 30, -45)
 local GUARD_LEFT = Vector3.new(50, -30, 45)
 local GUARD: Pose = { right = GUARD_RIGHT, elbow = 105, left = GUARD_LEFT, leftElbow = 105, lean = 5, twist = 0 }
 
--- Each punch winds the body the other way, snaps out past the guard and bounces back a little too far.
+-- Each punch winds the body the other way, lunges out with the arm straight and the shoulder turned into it,
+-- and bounces back a little too far.
 local JAB_SET: Pose = table.clone(GUARD)
 JAB_SET.left, JAB_SET.leftElbow, JAB_SET.lean, JAB_SET.twist = Vector3.new(35, -30, 50), 130, -8, 25
 local JAB: Pose = table.clone(GUARD)
-JAB.left, JAB.leftElbow, JAB.lean, JAB.twist = Vector3.new(95, -10, 0), 0, 15, -40
+JAB.left, JAB.leftElbow, JAB.lean, JAB.twist, JAB.lunge = Vector3.new(90, 0, 8), 0, 22, -55, 0.7
 local JAB_BACK: Pose = table.clone(GUARD)
 JAB_BACK.left, JAB_BACK.leftElbow, JAB_BACK.lean, JAB_BACK.twist = Vector3.new(60, -30, 35), 90, 0, 8
+JAB_BACK.lunge = 0.2
 
-local HOOK_SET: Pose = table.clone(GUARD)
-HOOK_SET.right, HOOK_SET.elbow, HOOK_SET.lean, HOOK_SET.twist = Vector3.new(0, 15, 45), 125, -5, -35
-local HOOK: Pose = table.clone(GUARD)
-HOOK.right, HOOK.elbow, HOOK.lean, HOOK.twist = Vector3.new(35, 95, 70), 50, 12, 45
-local HOOK_THROUGH: Pose = table.clone(GUARD)
-HOOK_THROUGH.right, HOOK_THROUGH.elbow, HOOK_THROUGH.lean, HOOK_THROUGH.twist = Vector3.new(30, 115, 55), 60, 10, 60
+local CROSS_SET: Pose = table.clone(GUARD)
+CROSS_SET.right, CROSS_SET.elbow, CROSS_SET.lean, CROSS_SET.twist = Vector3.new(10, 20, 20), 130, -8, -35
+local CROSS: Pose = table.clone(GUARD)
+CROSS.right, CROSS.elbow, CROSS.lean, CROSS.twist, CROSS.lunge = Vector3.new(90, 0, -8), 0, 22, 55, 0.7
+local CROSS_BACK: Pose = table.clone(GUARD)
+CROSS_BACK.right, CROSS_BACK.elbow, CROSS_BACK.lean, CROSS_BACK.twist = Vector3.new(60, 30, -35), 90, 0, -8
+CROSS_BACK.lunge = 0.2
 
 -- Wound up turned right, then swept around the left foot with the right leg out low and both arms flung out,
 -- carrying on around past the hit.
@@ -125,50 +157,39 @@ SWEEP_THROUGH.hip, SWEEP_THROUGH.spin, SWEEP_THROUGH.lean = Vector3.new(0, 0, 25
 -- The left foot's offset from the root joint, which the spin turns around.
 local PIVOT = CFrame.new(-0.5, 0, 0)
 
--- Sword out in front; slashes wind the body around with the arm out to one side, sweep across to the other
--- with the free arm thrown back, and carry on past it.
+-- Sword out in front. The swipes hold it flat at chest height, the hand tipped back so the blade trails the arm
+-- by 30 degrees, and sweep it level across the front with the body wound around it and the free arm thrown
+-- back, carrying on past (shoulder angles solved for arm and blade directions).
 local SWORD_REST: Pose = { right = Vector3.new(40, 0, 15), elbow = 30, lean = 0, twist = 0 }
-local SLASH_RIGHT: Pose = {
-	right = Vector3.new(90, -10, 95),
-	elbow = 30,
+local SWIPE_RIGHT: Pose = {
+	right = Vector3.new(-177, -25, 101),
+	elbow = 0,
+	wrist = -60,
 	left = Vector3.new(60, 0, 25),
 	leftElbow = 40,
 	lean = 0,
 	twist = -45,
 }
-local SLASH_LEFT: Pose = {
-	right = Vector3.new(90, 80, -20),
-	elbow = 10,
+local SWIPE_LEFT: Pose = {
+	right = Vector3.new(-10, -75, -90),
+	elbow = 0,
+	wrist = -60,
 	left = Vector3.new(-30, 0, -50),
 	leftElbow = 15,
 	lean = 12,
 	twist = 45,
 }
-local SLASH_LEFT_THROUGH: Pose = {
-	right = Vector3.new(80, 100, -25),
-	elbow = 20,
-	left = Vector3.new(-35, 0, -55),
-	leftElbow = 20,
-	lean = 15,
-	twist = 55,
-}
-local SLASH_RIGHT_WIDE: Pose = {
-	right = Vector3.new(90, -15, 100),
-	elbow = 10,
-	left = Vector3.new(45, 0, 30),
-	leftElbow = 30,
-	lean = 12,
-	twist = -50,
-}
-local SLASH_RIGHT_THROUGH: Pose = {
-	right = Vector3.new(80, -20, 110),
-	elbow = 20,
-	left = Vector3.new(50, 0, 25),
-	leftElbow = 35,
-	lean = 15,
-	twist = -60,
-}
--- The chop reuses the hammer's hop and squash, a little deeper.
+local SWIPE_LEFT_THROUGH: Pose = table.clone(SWIPE_LEFT)
+SWIPE_LEFT_THROUGH.right, SWIPE_LEFT_THROUGH.lean, SWIPE_LEFT_THROUGH.twist = Vector3.new(-5, -60, -85), 15, 55
+-- The backhand winds up across to the left with the blade trailing the other way.
+local BACKHAND_SET: Pose = table.clone(SWIPE_LEFT)
+BACKHAND_SET.right, BACKHAND_SET.lean = Vector3.new(-175, 54, -104), 0
+local BACKHAND: Pose = table.clone(SWIPE_RIGHT)
+BACKHAND.right, BACKHAND.left, BACKHAND.leftElbow = Vector3.new(-8, 70, 87), Vector3.new(45, 0, 30), 30
+BACKHAND.lean, BACKHAND.twist = 12, -50
+local BACKHAND_THROUGH: Pose = table.clone(BACKHAND)
+BACKHAND_THROUGH.right, BACKHAND_THROUGH.lean, BACKHAND_THROUGH.twist = Vector3.new(-5, 60, 85), 15, -60
+-- The chop reuses the hard bonk's hop and squash, a little deeper.
 local CHOP_SLAM: Pose = crouch(table.clone(HAMMER_SLAM), 40)
 CHOP_SLAM.lean = 45
 
@@ -179,9 +200,11 @@ local THROW_RELEASE: Pose = { right = Vector3.new(80, 0, 0), elbow = 0, lean = 1
 -- One attack: an optional anticipation, the set-up pose, where it lands, an optional follow-through past it, the
 -- pose it starts from and returns to, and the seconds it takes to get back.
 type Move = { wind: Pose?, set: Pose, land: Pose, over: Pose?, rest: Pose, recover: number }
--- Each motion's moves, one per chain step in turn; idle holds the first one's rest.
+-- Each motion's moves, one per chain step in turn; idle holds the first one's rest. Melee motions have three.
 local MOVES: { [string]: { Move } } = {
 	Overhead = {
+		{ set = BONK_SET, land = BONK, over = BONK_BACK, rest = MELEE_REST, recover = 0.25 },
+		{ set = CROSS_BONK_SET, land = CROSS_BONK, over = BONK_BACK, rest = MELEE_REST, recover = 0.25 },
 		{
 			wind = HAMMER_DIP,
 			set = HAMMER_RAISED,
@@ -193,12 +216,12 @@ local MOVES: { [string]: { Move } } = {
 	},
 	Punch = {
 		{ set = JAB_SET, land = JAB, over = JAB_BACK, rest = GUARD, recover = 0.25 },
-		{ set = HOOK_SET, land = HOOK, over = HOOK_THROUGH, rest = GUARD, recover = 0.3 },
+		{ set = CROSS_SET, land = CROSS, over = CROSS_BACK, rest = GUARD, recover = 0.3 },
 		{ set = SWEEP_SET, land = SWEEP, over = SWEEP_THROUGH, rest = GUARD, recover = 0.4 },
 	},
 	Slash = {
-		{ set = SLASH_RIGHT, land = SLASH_LEFT, over = SLASH_LEFT_THROUGH, rest = SWORD_REST, recover = 0.25 },
-		{ set = SLASH_LEFT, land = SLASH_RIGHT_WIDE, over = SLASH_RIGHT_THROUGH, rest = SWORD_REST, recover = 0.25 },
+		{ set = SWIPE_RIGHT, land = SWIPE_LEFT, over = SWIPE_LEFT_THROUGH, rest = SWORD_REST, recover = 0.25 },
+		{ set = BACKHAND_SET, land = BACKHAND, over = BACKHAND_THROUGH, rest = SWORD_REST, recover = 0.25 },
 		{
 			wind = HAMMER_DIP,
 			set = HAMMER_RAISED,
@@ -269,44 +292,57 @@ local function ease(alpha: number, curve: ("in" | "out")?): number
 	return alpha * alpha * (3 - 2 * alpha)
 end
 
--- `alpha` of the way from `a` to `b`. A joint only one of them sets keeps that one's angle and fades between it
--- and Roblox's; lean and twist count nil as 0.
+local function angles(degrees: Vector3): CFrame
+	return CFrame.Angles(math.rad(degrees.X), math.rad(degrees.Y), math.rad(degrees.Z))
+end
+
+local function bend(degrees: number): CFrame
+	return CFrame.Angles(math.rad(degrees), 0, 0)
+end
+
+-- `alpha` of the way from `a` to `b`, each joint turning the short way round. A joint only one of them sets
+-- keeps that one's angle and fades between it and Roblox's; lean, twist and the root's offsets count nil as 0.
 local function mix(a: Pose, b: Pose, alpha: number): Sampled
+	local joints: { [string]: CFrame } = {}
 	local weight: { [string]: number } = {}
-	local function fade(name: string, x: boolean, y: boolean)
-		weight[name] = if x and y then 1 elseif x then 1 - alpha elseif y then alpha else 0
+	local function blend(name: string, x: CFrame?, y: CFrame?)
+		if x and y then
+			joints[name], weight[name] = x:Lerp(y, alpha), 1
+		elseif x then
+			joints[name], weight[name] = x, 1 - alpha
+		elseif y then
+			joints[name], weight[name] = y, alpha
+		end
 	end
-	local function vector(name: string, x: Vector3?, y: Vector3?): Vector3?
-		fade(name, x ~= nil, y ~= nil)
-		return if x and y then x:Lerp(y, alpha) else x or y
+	local function vector(name: string, x: Vector3?, y: Vector3?)
+		blend(name, x and angles(x), y and angles(y))
 	end
-	local function number(name: string, x: number?, y: number?): number?
-		fade(name, x ~= nil, y ~= nil)
-		return if x and y then x + (y - x) * alpha else x or y
+	local function number(name: string, x: number?, y: number?)
+		blend(name, x and bend(x), y and bend(y))
 	end
 	local function zeroed(x: number?, y: number?): number
 		return (x or 0) + ((y or 0) - (x or 0)) * alpha
 	end
-	fade("root", a.spin ~= nil or a.drop ~= nil, b.spin ~= nil or b.drop ~= nil)
-	return {
-		pose = {
-			right = vector("right", a.right, b.right),
-			elbow = number("elbow", a.elbow, b.elbow),
-			left = vector("left", a.left, b.left),
-			leftElbow = number("leftElbow", a.leftElbow, b.leftElbow),
-			lean = zeroed(a.lean, b.lean),
-			twist = zeroed(a.twist, b.twist),
-			hip = vector("hip", a.hip, b.hip),
-			knee = number("knee", a.knee, b.knee),
-			ankle = number("ankle", a.ankle, b.ankle),
-			leftHip = number("leftHip", a.leftHip, b.leftHip),
-			leftKnee = number("leftKnee", a.leftKnee, b.leftKnee),
-			leftAnkle = number("leftAnkle", a.leftAnkle, b.leftAnkle),
-			spin = zeroed(a.spin, b.spin),
-			drop = zeroed(a.drop, b.drop),
-		},
-		weight = weight,
-	}
+	local function root(pose: Pose): CFrame?
+		if pose.spin == nil and pose.drop == nil and pose.lunge == nil then
+			return nil
+		end
+		local turn = CFrame.Angles(0, math.rad(pose.spin or 0), 0)
+		return CFrame.new(0, -(pose.drop or 0), -(pose.lunge or 0)) * PIVOT * turn * PIVOT:Inverse()
+	end
+	vector("right", a.right, b.right)
+	number("elbow", a.elbow, b.elbow)
+	number("wrist", a.wrist, b.wrist)
+	vector("left", a.left, b.left)
+	number("leftElbow", a.leftElbow, b.leftElbow)
+	vector("hip", a.hip, b.hip)
+	number("knee", a.knee, b.knee)
+	number("ankle", a.ankle, b.ankle)
+	number("leftHip", a.leftHip, b.leftHip)
+	number("leftKnee", a.leftKnee, b.leftKnee)
+	number("leftAnkle", a.leftAnkle, b.leftAnkle)
+	blend("root", root(a), root(b))
+	return { joints = joints, weight = weight, lean = zeroed(a.lean, b.lean), twist = zeroed(a.twist, b.twist) }
 end
 
 -- The pose `age` seconds into `keys`, or nil before it starts or after it ends.
@@ -323,14 +359,6 @@ local function sample(keys: { Key }, age: number): Sampled?
 	return nil
 end
 
-local function angles(degrees: Vector3): CFrame
-	return CFrame.Angles(math.rad(degrees.X), math.rad(degrees.Y), math.rad(degrees.Z))
-end
-
-local function bend(degrees: number): CFrame
-	return CFrame.Angles(math.rad(degrees), 0, 0)
-end
-
 -- A rig joint with a Transform: a Motor6D, or an AnimationConstraint on avatars with the newer joints.
 type Joint = { Transform: CFrame }
 
@@ -341,13 +369,6 @@ local function motor(character: Model, part: string, name: string): Joint?
 		return joint :: any
 	end
 	return nil
-end
-
--- Sets `joint` to `target`, `weight` of the way from Roblox's animation.
-local function put(joint: Joint?, target: CFrame, weight: number?)
-	if joint and weight and weight > 0 then
-		joint.Transform = if weight >= 1 then target else joint.Transform:Lerp(target, weight)
-	end
 end
 
 local function age(at: unknown, now: number): number
@@ -402,47 +423,22 @@ local function animate(player: Player, now: number, dt: number)
 		end
 	end
 
-	local right = motor(character, "RightUpperArm", "RightShoulder")
 	if sampled then
-		local pose, weight = sampled.pose, sampled.weight
-		if pose.right then
-			put(right, angles(pose.right), weight.right)
-		end
-		if pose.elbow then
-			put(motor(character, "RightLowerArm", "RightElbow"), bend(pose.elbow), weight.elbow)
-		end
-		if pose.left then
-			put(motor(character, "LeftUpperArm", "LeftShoulder"), angles(pose.left), weight.left)
-		end
-		if pose.leftElbow then
-			put(motor(character, "LeftLowerArm", "LeftElbow"), bend(pose.leftElbow), weight.leftElbow)
+		-- Each joint `weight` of the way from Roblox's animation to the pose.
+		for name, target in sampled.joints do
+			local where = JOINTS[name]
+			local joint = motor(character, where.part, where.name)
+			local weight = sampled.weight[name]
+			if joint and weight > 0 then
+				joint.Transform = if weight >= 1 then target else joint.Transform:Lerp(target, weight)
+			end
 		end
 		local waist = motor(character, "UpperTorso", "Waist")
 		if waist then
-			waist.Transform *= CFrame.Angles(math.rad(-(pose.lean or 0)), math.rad(pose.twist or 0), 0)
+			waist.Transform *= CFrame.Angles(math.rad(-sampled.lean), math.rad(sampled.twist), 0)
 		end
-		if pose.hip then
-			put(motor(character, "RightUpperLeg", "RightHip"), angles(pose.hip), weight.hip)
-		end
-		if pose.knee then
-			put(motor(character, "RightLowerLeg", "RightKnee"), bend(pose.knee), weight.knee)
-		end
-		if pose.ankle then
-			put(motor(character, "RightFoot", "RightAnkle"), bend(pose.ankle), weight.ankle)
-		end
-		if pose.leftHip then
-			put(motor(character, "LeftUpperLeg", "LeftHip"), bend(pose.leftHip), weight.leftHip)
-		end
-		if pose.leftKnee then
-			put(motor(character, "LeftLowerLeg", "LeftKnee"), bend(pose.leftKnee), weight.leftKnee)
-		end
-		if pose.leftAnkle then
-			put(motor(character, "LeftFoot", "LeftAnkle"), bend(pose.leftAnkle), weight.leftAnkle)
-		end
-		local turn = CFrame.Angles(0, math.rad(pose.spin or 0), 0)
-		local root = CFrame.new(0, -(pose.drop or 0), 0) * PIVOT * turn * PIVOT:Inverse()
-		put(motor(character, "LowerTorso", "Root"), root, weight.root)
 	end
+	local right = motor(character, "RightUpperArm", "RightShoulder")
 	if motion == "Shoot" and right then
 		local current = pitches[player] or 0
 		current += (aimPitch(player, sinceAttack) - current) * (1 - math.exp(-AIM_EASE * dt))

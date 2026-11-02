@@ -850,7 +850,7 @@ Config.WEAPONS = {
 		recoil = 0.5,
 		strikeSound = "BlasterShot",
 	},
-	-- Medium overhead swings that Stagger.
+	-- Two quick bonks, then a wound-up hard bonk that Staggers.
 	BonkHammer = {
 		displayName = "Bonk Hammer",
 		order = 2,
@@ -858,13 +858,24 @@ Config.WEAPONS = {
 		price = 200,
 		framework = "Blunt",
 		element = "Heavy",
-		damage = 45,
-		interval = 0.8,
+		damage = 25,
+		interval = 0.45,
 		range = 8,
 		arc = 120,
-		knockback = 35,
-		lift = 30,
-		strikes = { { at = 0.25, status = "Staggered" } },
+		knockback = 15,
+		lift = 10,
+		strikes = { { at = 0.15 } },
+		chain = {
+			{},
+			{},
+			{
+				interval = 0.9,
+				strikes = { { at = 0.4, status = "Staggered" } },
+				damage = 55,
+				knockback = 40,
+				lift = 35,
+			},
+		},
 		color = Color3.fromRGB(230, 70, 90),
 		recoil = 1.5,
 		startSound = "HammerSwing",
@@ -885,7 +896,7 @@ Config.WEAPONS = {
 		knockback = 30,
 		lift = 15,
 		strikes = { { at = 0.2 } },
-		-- Jab, hook, then a slower low sweep kick that knocks harder and wider.
+		-- Jab, cross, then a slower low sweep kick that knocks harder and wider.
 		chain = {
 			{},
 			{},
