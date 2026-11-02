@@ -63,6 +63,7 @@ Follows Roblox's recommended approach (2026-11-01 review). Built in before publi
 | Perk reroll / 4th card ✓ | The perk pick | Reroll the cards, or see a 4th (once each per pick, +10 s to the pick; odds shown, hidden where `PolicyService` restricts paid random items) | — |
 | Overclock | Before a boss wave, or the Core is low | All the team's defenses fire faster for one wave | — |
 | Speed Boots ✓ | First build phase, opening the shop | 20% faster walking for the run; Spring Step isn't dealt while wearing them | — |
+| Repair All (idea) | Build phase with damaged or broken defenses | Repairs all your defenses in one go (to be reviewed: whether it still spends coins or replaces them) | Repair each one for coins |
 | Keep It | End screen | Permanently unlock a shop-preview form you used | Unlock it with Cogs |
 | XP Boost / Party XP Boost | End screen, while XP banks | 2x form XP for 30 min; the Party version for everyone in the server | Ad doubles one run's XP |
 
@@ -75,6 +76,7 @@ Follows Roblox's recommended approach (2026-11-01 review). Built in before publi
 - **Double XP**: permanent 2x form XP.
 - **Loadout Presets**: save several loadouts, switch in one tap.
 - **Extra Starter Pick**: 4 free starter traps instead of 3.
+- **Auto Repair** (idea): defenses repair themselves when a build phase starts, still paying the coins (convenience only).
 
 **Season pass:** each season has a free track and a paid track of rewards (cosmetics, titles, Cogs), filled with season XP from runs and daily goals. The first season starts at release.
 
@@ -105,14 +107,16 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 - **Trap:** fires when an enemy enters its trigger zone, then waits out a cooldown ✓. **Tower:** has a range, picks a target and attacks it ✓.
 - **Placement** ✓: snaps to a grid on floors (F), walls (W) and ceilings (C); each form fits listed surfaces. Facing (R) sets force direction (Spring Pad, Wall Puncher, Flame Spout…). Barricades drag into lines; a blocking placement previews the new routes ✓. Zones and lane tints show while placing.
 - **Pathing** ✓: enemies pathfind over the floor grid from their spawn to the Core (flow field, keeping to the middle of corridors); each spawn has 2 alternate routes taken in turn, so lanes stay in use. Barricades reroute them ✓; placement never seals every path ✓. Physics hits knock enemies off their route, and they walk back afterward ✓.
-- **No durability:** defenses are never destroyed ✓. Large enemies and Jamming carriers **Daze** them (off for a few seconds, visible effect) ✓. Only things meant to be attacked have HP: the Thorn Hedge, the Decoy Dummy, summons and checkpoints (a broken one stands back up at half HP next build phase). Explosions may later damage defenses with HP.
+- **Daze** ✓: large enemies and Jamming carriers never damage defenses; their hits **Daze** them (off for a few seconds, visible effect).
+- **Durability** (2026-11-01, comes with the first explosion source): every defense has HP, rising with its upgrade tiers. Nothing targets defenses for damage; they only take **collateral** damage from explosions (exploding enemies, boss slams, later explosive traps), so a tight killbox risks losing several at once. A defense left with at least 1 HP recovers to 50% when the next build phase starts; one at 0 HP is **broken**: it stops working (a broken Barricade stops blocking, and routes go through the gap) and stays at 0 until repaired. A damaged Barricade blocks like a whole one.
+- **Repair**: a Repair button (and key) on the defense card beside Upgrade and Sell, in both phases (within reach in combat, like upgrading). Cost = missing HP share × coins spent on it × a repair rate (e.g. 50%), so a broken one costs the most. Selling refunds the usual share minus the repair cost; the minimum refund for a broken one is open.
 - **Identity rule:** each family keeps its identity (Kinetic always moves enemies, Ricochet always bounces, Mechanical always feels like a contraption). Specializations extend it, never erase it.
 - **Defense modifiers:** every change to a defense's cooldown or power (Jamming, Dazed, Wind-Up Key, Overclock, threads) goes through one modifier layer ✓.
 - **Juggle** ✓: hits from different defenses while an enemy is still flying or skidding build a Juggle count (+25% damage and a few coins per step, capped at x5); a trap re-arms at half cooldown for a juggled enemy.
 
 | Family | Form | Mount | Kind | Effect |
 |:-|:-|:-|:-|:-|
-| Barricade | Barricade ✓ | F | block | Blocks and reroutes enemies; never attacked (no HP, no upgrades): enemies always take an open way, however long, and a placement that would seal every path is refused |
+| Barricade | Barricade ✓ | F | block | Blocks and reroutes enemies; never targeted: enemies always take an open way, however long, and a placement that would seal every path is refused; no upgrades; HP like every defense (Durability), broken at 0 |
 | | Thorn Hedge (working name) | F | block | Takes a slot; a wall meant to be attacked: enemies that reach it stop and hit it, and it hurts or slows them; design with the user |
 | Kinetic | Spring Pad ✓ | F | trap | Launches up and along its arrow; light enemies fly far, heavy ones only lifted |
 | | Wall Puncher ✓ | W | trap | Boxing glove pushes enemies sideways along its facing |
@@ -345,3 +349,4 @@ A decorated social hub: queue pads (Survival ✓, Versus), group forming, loadou
 - Data layer: a library such as ProfileStore or our own (decided in its task).
 - Versus: a run with perks, or a single match.
 - All numbers (costs, cooldowns, caps, diminishing-returns timings).
+- Selling a broken defense: its minimum refund (repair cost can exceed the refund).
