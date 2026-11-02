@@ -176,6 +176,30 @@ function DefenseRules.pickTarget(candidates: { Candidate }, mode: Types.TargetMo
 	return best
 end
 
+-- The indices of the (at most) `count` candidates a tower at `from` attacks with `mode`, best first.
+function DefenseRules.pickTargets(
+	candidates: { Candidate },
+	mode: Types.TargetMode,
+	from: Vector3,
+	count: number
+): { number }
+	local left, indices, picked = {}, {}, {}
+	for i, candidate in candidates do
+		table.insert(left, candidate)
+		table.insert(indices, i)
+	end
+	while #picked < count do
+		local pick = DefenseRules.pickTarget(left, mode, from)
+		if not pick then
+			break
+		end
+		table.insert(picked, indices[pick])
+		table.remove(left, pick)
+		table.remove(indices, pick)
+	end
+	return picked
+end
+
 -- The hops a chain makes from candidate `start`: each eligible candidate whose body gap (ignoring height) to an
 -- already reached one is at most `range`, nearest hops first. Returns {to, from} index pairs in the order reached.
 function DefenseRules.chain(

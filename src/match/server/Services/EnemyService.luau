@@ -230,15 +230,15 @@ local function showArmor(instance: Folder, enemy: Enemy)
 	end
 end
 
--- Deals `element` damage to an enemy's armor, then its HP, and removes it at 0. Returns true when this damage
+-- Deals `element` damage to an enemy's armor (skipped with `piercesArmor`), then its HP, and removes it at 0. Returns true when this damage
 -- defeated it. A defeated enemy's instance stays DEFEAT_LINGER seconds so clients see its last hit (Hp 0).
-function EnemyService.damage(instance: Folder, amount: number, element: Types.Element): boolean
+function EnemyService.damage(instance: Folder, amount: number, element: Types.Element, piercesArmor: boolean?): boolean
 	local enemy = enemies[instance]
 	if not enemy or amount <= 0 then
 		return false
 	end
 	instance:SetAttribute(ATTR.HitElement, element)
-	if #enemy.armor > 0 then
+	if #enemy.armor > 0 and not piercesArmor then
 		amount = ArmorRules.absorb(enemy.armor, amount, element, StatusRules.armorDamage(enemy.statuses))
 		showArmor(instance, enemy)
 	end
@@ -331,8 +331,9 @@ end
 
 -- Hits an enemy with `amount` of `element` damage, after its statuses' damage multipliers. Sets off the first
 -- matching combo (Config.STATUS_COMBOS) or else adds a stack of the element's status. A `knocksArmor` combo
--- (Shatter) also knocks off the outermost armor piece. Returns true when this hit defeated it.
-function EnemyService.hit(instance: Folder, amount: number, element: Types.Element): boolean
+-- (Shatter) also knocks off the outermost armor piece. With `piercesArmor` the damage skips armor. Returns true
+-- when this hit defeated it.
+function EnemyService.hit(instance: Folder, amount: number, element: Types.Element, piercesArmor: boolean?): boolean
 	local enemy = enemies[instance]
 	if not enemy then
 		return false
@@ -363,7 +364,7 @@ function EnemyService.hit(instance: Folder, amount: number, element: Types.Eleme
 	if hitListener then
 		hitListener((locate(enemy, time)), element)
 	end
-	return EnemyService.damage(instance, total, element)
+	return EnemyService.damage(instance, total, element, piercesArmor)
 end
 
 -- Calls `listener` with the ground position and element of every hit.

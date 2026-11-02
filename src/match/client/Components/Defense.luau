@@ -4,7 +4,10 @@
 -- out, the Bonker's mallet drops to the floor). Drop: a blob falls to the floor (Magma Dropper). Beam: a
 -- straight beam to its Target. Shower: droplets rain across its zone (Sprinkler). Bolt: a zigzag to the Target and on
 -- along its Chain (Zapper Coil). Flare: puffs burst up across its zone (Goo Patch, Hot Coals). Spray: puffs
--- stream out of its face, spreading across the zone (Flame Spout, Rust Sprayer, Frost Blower). Each plays its sound and bursts in its element's color where the hit lands,
+-- stream out of its face, spreading across the zone (Flame Spout, Rust Sprayer, Frost Blower). Dart: darts fly to
+-- its Target and the end of each Chain line (Dart Popper's volley, Cork Ballista). Swing: a ball hanging on a rope
+-- from its outer face, resting swung back against its arrow, swings through the zone and back (Wrecking Ball).
+-- Each plays its sound and bursts in its element's color where the hit lands,
 -- timed to land with the windup. While Dazed (DazedUntil) it goes dim and stars circle over its outer face; the
 -- hit that Dazes it bursts and thunks. Static sparks crackle off it while a Jamming aura is over it (Jam). Local
 -- to this client. Gold pips on its back edge show its upgrade tier (Tier); an upgrade sparkles and chimes, and a
@@ -42,6 +45,13 @@ local SPRAY_PUFFS = 18
 local SPRAY_GAP = 0.015
 local SPRAY_SIZE = 0.5
 local SPRAY_GROWTH = 4 -- times its size by the far end
+local DART_LENGTH = 0.8 -- studs per footprint cell
+local DART_WIDTH = 0.2
+local ROPE_WIDTH = 0.2
+local BALL_SHARE = 0.6 -- of the body's width
+local BALL_CLEARANCE = 0.3 -- studs between the ball's bottom and the floor
+local SWING_MAX_ANGLE = 1.1 -- radians from straight down
+local SWING_BACK_TIME = 0.9
 local BOLT_SEGMENTS = 6
 local BOLT_JITTER = 0.8 -- studs
 -- Matches the Jamming aura's color (Config.AURAS).
@@ -160,6 +170,45 @@ return function(instance: Instance): Types.Cleanup
 	end
 	aimStriker()
 
+	-- Swing: a rope from the outer face (`pivot`) with a ball on its end, swung `angle` radians about the body's
+	-- right axis (positive = back, against its arrow).
+	local rope: Part?, ball: Part? = nil, nil
+	local pivot = bodyPart.CFrame * CFrame.new(0, bodyPart.Size.Y / 2, 0)
+	local ropeLength, restAngle = MIN_STRIKE, 0
+	local function poseSwing(angle: number)
+		if rope and ball then
+			local swung = pivot * CFrame.Angles(angle, 0, 0)
+			rope.CFrame = swung * CFrame.new(0, (ropeLength - ROPE_WIDTH) / 2, 0)
+			ball.CFrame = swung * CFrame.new(0, ropeLength, 0)
+		end
+	end
+	-- The rope reaches down to just over the floor and rests swung back to the zone's edge.
+	local function aimSwing()
+		if not ball then
+			return
+		end
+		local radius = ball.Size.X / 2
+		ropeLength = math.max(MIN_STRIKE + radius, zone.size.Y - bodyPart.Size.Y - radius - BALL_CLEARANCE)
+		restAngle = math.min(SWING_MAX_ANGLE, math.asin(math.clamp(zone.size.X / 2 / ropeLength, 0, 1)))
+		if rope then
+			rope.Size = Vector3.new(ROPE_WIDTH, ropeLength + ROPE_WIDTH, ROPE_WIDTH)
+		end
+		poseSwing(restAngle)
+	end
+	if stats.shot == "Swing" then
+		rope = makePart("Rope", Vector3.one * ROPE_WIDTH, Color3.fromRGB(70, 60, 50), instance)
+		local made = makePart(
+			"Ball",
+			Vector3.one * math.min(bodyPart.Size.X, bodyPart.Size.Z) * BALL_SHARE,
+			stats.color,
+			instance
+		)
+		made.Shape = Enum.PartType.Ball
+		made.Material = Enum.Material.Metal
+		ball = made
+	end
+	aimSwing()
+
 	local flight = math.max(stats.windup, MIN_FLIGHT)
 
 	-- A blob from the body's outer face down across the zone to the floor.
@@ -255,6 +304,47 @@ return function(instance: Instance): Types.Cleanup
 		end)
 	end
 
+	-- The ball swings from resting back, through the bottom as the windup ends, out to the front and back again.
+	local swinging = false
+	local function swing()
+		if swinging then
+			return
+		end
+		swinging = true
+		local hitDone = false
+		animate(flight * 2, function(alpha)
+			poseSwing(restAngle * math.cos(math.pi * alpha))
+			local hitBall = ball
+			if alpha >= 0.5 and not hitDone and hitBall then
+				hitDone = true
+				Effects.burst(hitBall.Position, element, 14, 20, 0.6)
+			end
+		end, function()
+			animate(SWING_BACK_TIME, function(alpha)
+				poseSwing(-restAngle * math.cos(math.pi * alpha))
+			end, function()
+				swinging = false
+			end)
+		end)
+	end
+
+	-- A dart from the body to each of `targets`, landing as the windup ends.
+	local function darts(targets: { Vector3 })
+		local from = bodyPart.Position
+		for _, target in targets do
+			local dart =
+				makePart("Dart", Vector3.new(DART_WIDTH, DART_WIDTH, DART_LENGTH) * stats.size, stats.color, workspace)
+			local aim = CFrame.lookAt(from, target)
+			dart.CFrame = aim
+			animate(flight, function(alpha)
+				dart.CFrame = aim + (target - from) * alpha
+			end, function()
+				dart:Destroy()
+				Effects.burst(target, element, 6, 12, 0.4)
+			end)
+		end
+	end
+
 	local function fire()
 		Sounds.play(stats.sound, bodyPart.Position)
 		if stats.shot == "Drop" then
@@ -268,6 +358,9 @@ return function(instance: Instance): Types.Cleanup
 			return
 		elseif stats.shot == "Spray" then
 			spray()
+			return
+		elseif stats.shot == "Swing" then
+			swing()
 			return
 		end
 		local plate = striker
@@ -293,6 +386,14 @@ return function(instance: Instance): Types.Cleanup
 			return
 		end
 		local chain = DefenseRules.decodeChain(instance:GetAttribute(ATTR.Chain))
+		if stats.shot == "Dart" then
+			local targets = { target }
+			for _, jump in chain do
+				table.insert(targets, jump[2])
+			end
+			darts(targets)
+			return
+		end
 		task.delay(stats.windup, function()
 			if not instance.Parent then
 				return
@@ -398,6 +499,9 @@ return function(instance: Instance): Types.Cleanup
 		end
 		zone = DefenseRules.readZone(instance:GetAttributes()) or zone
 		aimStriker()
+		if not swinging then
+			aimSwing()
+		end
 		if tier > shownTier then
 			Effects.burst(bodyPart.Position, PIP_COLOR, 16, 16, 0.5)
 			Sounds.play("UpgradeDefense", bodyPart.Position)
@@ -487,6 +591,12 @@ return function(instance: Instance): Types.Cleanup
 		end
 		if striker then
 			striker:Destroy()
+		end
+		if rope then
+			rope:Destroy()
+		end
+		if ball then
+			ball:Destroy()
 		end
 		endDaze()
 		jamAttachment:Destroy()

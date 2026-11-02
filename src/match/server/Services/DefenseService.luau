@@ -330,7 +330,8 @@ function DefenseService.cooldown(defense: Model, stats: Types.DefenseStats): num
 end
 
 -- One hit from `defense` on an enemy: `stats.damage` of its element (times its modifiers' power and raised by its
--- Juggle, EnemyRules.juggleBonus; `stats.smallDamage` of it on smaller than large enemies), a stack of
+-- Juggle, EnemyRules.juggleBonus; `stats.smallDamage` of it on smaller than large enemies; past armor with
+-- `stats.piercesArmor`), a stack of
 -- `stats.status` (of each of `stats.largeStatuses` on large enemies), then a launch (DefenseRules.pushVelocity)
 -- from a defense whose body has `body` and whose zone is `zone`.
 function DefenseService.strike(
@@ -346,7 +347,7 @@ function DefenseService.strike(
 	if not large then
 		multiplier *= stats.smallDamage or 1
 	end
-	if EnemyService.hit(enemy.instance, stats.damage * multiplier, stats.element) then
+	if EnemyService.hit(enemy.instance, stats.damage * multiplier, stats.element, stats.piercesArmor) then
 		return
 	end
 	local statuses: { Types.StatusId } = if large and stats.largeStatuses

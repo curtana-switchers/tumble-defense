@@ -608,6 +608,96 @@ Config.DEFENSES = {
 			{ cost = 260, damage = 90, cooldown = 3 },
 		},
 	},
+	-- Pops a volley of foam darts at the first few enemies in range: weak hits, but many of them.
+	DartPopper = {
+		displayName = "Dart Popper",
+		order = 15,
+		starter = true,
+		price = 150,
+		family = "Sentry",
+		surfaces = { "Floor", "Wall" },
+		kind = "Tower",
+		element = "Physical",
+		cost = 130,
+		size = 1,
+		height = 2,
+		reach = 16,
+		color = Color3.fromRGB(255, 140, 60),
+		cooldown = 1.4,
+		windup = 0.15,
+		damage = 5,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		volley = 4,
+		sound = "DartPop",
+		shot = "Dart",
+		upgrades = {
+			{ cost = 85, damage = 7 },
+			{ cost = 130, volley = 5, cooldown = 1.15 },
+			{ cost = 200, damage = 10, reach = 19 },
+		},
+	},
+	-- Slow, long-range cork bolts at the strongest enemy that punch straight through armor and shove it back.
+	CorkBallista = {
+		displayName = "Cork Ballista",
+		order = 16,
+		starter = false,
+		price = 260,
+		family = "Sentry",
+		surfaces = { "Floor", "Wall" },
+		kind = "Tower",
+		element = "Physical",
+		cost = 220,
+		size = 2,
+		height = 2,
+		reach = 26,
+		color = Color3.fromRGB(190, 150, 100),
+		cooldown = 3.5,
+		windup = 0.25,
+		damage = 55,
+		knockback = 10,
+		lift = 4,
+		push = "Radial",
+		target = "Strongest",
+		piercesArmor = true,
+		sound = "CorkThunk",
+		shot = "Dart",
+		upgrades = {
+			{ cost = 150, damage = 75 },
+			{ cost = 210, reach = 30, cooldown = 3 },
+			{ cost = 320, damage = 100 },
+		},
+	},
+	-- A heavy ball on a rope that swings across the area under it along its arrow, bowling enemies over.
+	WreckingBall = {
+		displayName = "Wrecking Ball",
+		order = 17,
+		starter = false,
+		price = 240,
+		family = "Mechanical",
+		surfaces = { "Ceiling" },
+		kind = "Trap",
+		element = "Heavy",
+		cost = 190,
+		size = 2,
+		height = 1,
+		reach = 5,
+		color = Color3.fromRGB(95, 95, 110),
+		cooldown = 4.5,
+		windup = 0.4,
+		damage = 40,
+		knockback = 55,
+		lift = 18,
+		push = "Facing",
+		sound = "WreckingSwoosh",
+		shot = "Swing",
+		upgrades = {
+			{ cost = 120, damage = 55 },
+			{ cost = 170, knockback = 65, cooldown = 4 },
+			{ cost = 260, damage = 75, reach = 6 },
+		},
+	},
 } :: { [Types.DefenseId]: Types.DefenseStats }
 
 -- Trap zones (DefenseRules.zone): a floor trap's zone reaches this far up, so enemies flying over don't set it
@@ -774,8 +864,7 @@ Config.DEFAULT_WEAPON = "FoamBlaster"
 Config.LOADOUT_SLOTS = 6
 Config.STARTER_TRAPS = 3
 Config.DEFAULT_TRAPS = table.freeze({ "SpringPad", "WallPuncher", "Bonker" })
-Config.TEST_TRAPS =
-	table.freeze({ "FrostBlower", "FlameSpout", "RustSprayer", "GrabbyClaw", "WallPuncher", "Sprinkler" })
+Config.TEST_TRAPS = table.freeze({ "DartPopper", "CorkBallista", "WreckingBall", "Bonker", "WallPuncher", "Sprinkler" })
 -- Coins for each weapon or starter trap swap in the loadout menu (B) once wave 1 has started.
 Config.LOADOUT_SWAP_COST = 75
 -- How far (studs) a lobby player may walk from a loadout stall before its menu closes.
@@ -863,6 +952,10 @@ Config.SOUNDS = {
 	FlameWhoosh = { id = "129181690098399", volume = 0.5, pitch = 0.8 },
 	RustHiss = { id = "125644738034888", volume = 0.35, pitch = 0.7 },
 	ClawClamp = { id = "104998784598864", volume = 0.6, pitch = 0.9 },
+	-- Sentry and Mechanical (0.3.3.0): stand-ins too.
+	DartPop = { id = "136608060616332", volume = 0.35, pitch = 1.5 },
+	CorkThunk = { id = "104789367343768", volume = 0.6, pitch = 0.7 },
+	WreckingSwoosh = { id = "115856850294499", volume = 0.7, pitch = 0.6 },
 	PlaceDefense = { id = "98953938446299", volume = 0.6, pitch = 1 },
 	SellDefense = { id = "117629454577820", volume = 0.6, pitch = 1 },
 	UpgradeDefense = { id = "93901473406128", volume = 0.7, pitch = 1 },

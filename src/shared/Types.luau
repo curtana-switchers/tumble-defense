@@ -225,9 +225,10 @@ export type PushMode = "Facing" | "Outward" | "Radial" | "None"
 
 -- How a defense looks when it fires (the client's Defense component): a plate pushed out of its face across
 -- the zone, a blob dropped to the floor, a straight beam, droplets raining across the zone, a zigzag bolt
--- that jumps along its chain, puffs bursting up across the zone (patches on the floor), or puffs streaming out
--- of its face and spreading across the zone (sprays and blowers).
-export type ShotStyle = "Striker" | "Drop" | "Beam" | "Shower" | "Bolt" | "Flare" | "Spray"
+-- that jumps along its chain, puffs bursting up across the zone (patches on the floor), puffs streaming out
+-- of its face and spreading across the zone (sprays and blowers), darts flying to its target and the rest of its
+-- volley, or a ball on a rope swinging across the zone along its facing.
+export type ShotStyle = "Striker" | "Drop" | "Beam" | "Shower" | "Bolt" | "Flare" | "Spray" | "Dart" | "Swing"
 
 -- See DESIGN.md, Defenses: each family keeps its identity.
 export type DefenseFamily =
@@ -288,6 +289,10 @@ export type DefenseStats = {
 	prefersLarge: boolean?,
 	-- Towers only; "First" when nil.
 	target: TargetMode?,
+	-- Towers only: each shot also hits this many enemies in range in all, the next ones by its `target` mode.
+	volley: number?,
+	-- Its hits skip armor and go straight to HP (Cork Ballista).
+	piercesArmor: boolean?,
 	sound: string,
 	-- Played when it is placed; Config.SOUNDS.PlaceDefense when nil.
 	placeSound: string?,
@@ -321,6 +326,7 @@ export type DefenseTier = {
 	lift: number?,
 	splash: number?,
 	chain: number?,
+	volley: number?,
 	leavesRadius: number?,
 	hp: number?,
 }

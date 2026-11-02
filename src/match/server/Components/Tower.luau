@@ -1,9 +1,11 @@
 --!strict
 -- A tower picks a target among the enemies in range (its zone, DefenseRules.pickTarget with its `target`
 -- mode), fires, then waits out its cooldown. With `chain`, the shot jumps on from the target to nearby enemies
--- that have `chainNeeds` (DefenseRules.chain), worked out as it fires. After the windup it hits the target, the
--- chained enemies and any within `splash` of the target (DefenseService.strike), and leaves its surface under
--- the target. Target and Chain, then FiredAt, tell clients what it shot. Its modifiers (DefenseService) scale its
+-- that have `chainNeeds` (DefenseRules.chain), worked out as it fires. With `volley` it also shoots the next
+-- enemies in range by its mode, up to `volley` in all (Chain carries a line from the tower to each). After the
+-- windup it hits the target, the chained or volleyed enemies and any within `splash` of the target
+-- (DefenseService.strike), and leaves its surface under the target. Target and Chain, then FiredAt, tell clients
+-- what it shot. Its modifiers (DefenseService) scale its
 -- cooldown (Jamming) and power; while one switches it off (Dazed) it doesn't fire. An upgrade (Tier) reloads its stats and zone.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -125,12 +127,17 @@ return function(instance: Instance): Types.Cleanup
 				table.insert(candidates, candidate(enemy))
 			end
 		end
-		local pick = DefenseRules.pickTarget(candidates, mode, body.Position)
-		if not pick then
+		local picks = DefenseRules.pickTargets(candidates, mode, body.Position, stats.volley or 1)
+		if #picks == 0 then
 			return
 		end
-		local target = inRange[pick]
+		local target = inRange[picks[1]]
 		local hits, jumps = chainFrom(bodies, target)
+		for i = 2, #picks do
+			local enemy = inRange[picks[i]]
+			table.insert(hits, enemy)
+			table.insert(jumps, { body.Position, center(enemy) })
+		end
 		readyAt = time + DefenseService.cooldown(tower, stats)
 		tower:SetAttribute(ATTR.Target, center(target))
 		tower:SetAttribute(ATTR.Chain, DefenseRules.encodeChain(jumps))

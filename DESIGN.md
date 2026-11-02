@@ -122,8 +122,8 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | | Wall Puncher ✓ | W | trap | Boxing glove pushes enemies sideways along its facing |
 | | Bonker ✓ | C | trap | Mallet slam: area damage + Staggered |
 | | Grabby Claw ✓ | W | trap | Grabs a large enemy: Slowed + Staggered; weak vs small ones |
-| Sentry | Dart Popper | F/W | tower | Rapid volleys of foam darts vs groups; low damage per hit |
-| | Cork Ballista | F/W | tower | Slow, accurate, armor-piercing cork bolts |
+| Sentry | Dart Popper ✓ | F/W | tower | Rapid volleys of foam darts vs groups; low damage per hit |
+| | Cork Ballista ✓ | F/W | tower | Slow, accurate, armor-piercing cork bolts |
 | | Zapper Coil ✓ | F/W | tower | Shocks the strongest enemy, chaining to nearby enemies (more when Wet) |
 | | Sunbeam Lens | F/W | tower | Focused beam vs large single targets |
 | Ricochet | Bowling Cannon | W | tower | Bouncing bowling balls, impact damage |
@@ -142,7 +142,7 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | | Jinx Sigil | F/W/C | trap | Jinx effect set by its Inscription (see threads) |
 | | Magnet Plate | F | trap | Pulls enemies to its center; low damage, no slow |
 | Mechanical | Spin Brushes | W | trap | Car-wash brushes: sustained contact damage |
-| | Wrecking Ball | C | trap | Swings across the lane on an interval |
+| | Wrecking Ball ✓ | C | trap | Swings across the lane on an interval |
 | | Frisbee Launcher | W | trap | Disc flies through enemies and comes back (can hit twice) |
 | Support | Healing Flower | F | aura | Heals players over time in its radius; no revive; doesn't stack |
 | | Cheer Banner | F | aura | Move speed and/or damage resistance; doesn't stack |

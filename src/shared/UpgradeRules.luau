@@ -66,6 +66,12 @@ local SHOWN: { { label: string, get: (stats: Types.DefenseStats) -> number } } =
 		end,
 	},
 	{
+		label = "Darts",
+		get = function(s)
+			return s.volley or 0
+		end,
+	},
+	{
 		label = "Spill",
 		get = function(s)
 			return s.leavesRadius or 0
@@ -81,6 +87,7 @@ local function apply(stats: Types.DefenseStats, tier: Types.DefenseTier)
 	stats.lift = tier.lift or stats.lift
 	stats.splash = tier.splash or stats.splash
 	stats.chain = tier.chain or stats.chain
+	stats.volley = tier.volley or stats.volley
 	stats.leavesRadius = tier.leavesRadius or stats.leavesRadius
 	stats.hp = tier.hp or stats.hp
 end
