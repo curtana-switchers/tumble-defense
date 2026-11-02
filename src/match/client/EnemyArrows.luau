@@ -54,10 +54,12 @@ end
 local function build(): Model
 	local model = Instance.new("Model")
 	model.Name = "Arrow"
-	model.PrimaryPart = piece(model, Vector3.new(LENGTH, THICKNESS, THICKNESS), 0, WOOD, Enum.PartType.Cylinder)
+	piece(model, Vector3.new(LENGTH, THICKNESS, THICKNESS), 0, WOOD, Enum.PartType.Cylinder)
 	piece(model, Vector3.new(0.3, 0.3, 0.3), -LENGTH / 2, IRON, Enum.PartType.Ball)
 	piece(model, Vector3.new(0.05, 0.35, 0.45), LENGTH / 2 - 0.25, FLETCH, Enum.PartType.Block)
 	piece(model, Vector3.new(0.35, 0.05, 0.45), LENGTH / 2 - 0.25, FLETCH, Enum.PartType.Block)
+	-- The pivot is the arrow's middle, pointing along it (the shaft part itself is turned, being a Cylinder).
+	model.WorldPivot = CFrame.identity
 	model.Parent = folder
 	return model
 end
