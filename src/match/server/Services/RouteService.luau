@@ -21,6 +21,9 @@ local spawns: { Vector3 } = {}
 local goals: { number } = {}
 -- The cells each blocking defense covers and their extra cost (nil = closed).
 local blockers: { [Instance]: { cells: { number }, cost: number? } } = {}
+-- Inside `batch`: routes are rebuilt once at its end, if anything changed.
+local batching = false
+local stale = false
 
 -- Every blocker's cells: the closed ones, and the breakable ones with their cost.
 local function blocked(): ({ [number]: true }, { [number]: number })
@@ -37,13 +40,35 @@ local function blocked(): ({ [number]: true }, { [number]: number })
 	return closed, breakable
 end
 
-local function refresh()
+-- False when some spawn has no way to the Core.
+local function refresh(): boolean
+	if batching then
+		stale = true
+		return true
+	end
 	local closed, breakable = blocked()
 	local routes = FlowField.routes(grid, spawns, goals, closed, breakable)
 	if routes then
 		EnemyService.setRoutes(routes)
 	else
 		warn("[RouteService] no way to the Core")
+	end
+	return routes ~= nil
+end
+
+-- Runs `changes` (blocks and unblocks), then rebuilds the routes once. `seals` still sees each change.
+function RouteService.batch(changes: () -> ())
+	batching, stale = true, false
+	local ok, problem = pcall(function(): unknown
+		changes()
+		return nil
+	end)
+	batching = false
+	if stale then
+		refresh()
+	end
+	if not ok then
+		error(problem, 0)
 	end
 end
 
@@ -96,7 +121,8 @@ function RouteService.start(arena: Instance)
 		state:SetAttribute(name, value)
 	end
 	state.Parent = ReplicatedStorage
-	refresh()
+	-- A spawn off the walk grid or walled in is a map bug: without routes no enemy could spawn.
+	assert(refresh(), `[RouteService] {arena.Name}: some EnemySpawn has no way to the Core`)
 
 	if RunService:IsStudio() then
 		local debugCost = Instance.new("BindableEvent")

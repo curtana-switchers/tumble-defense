@@ -160,11 +160,14 @@ function StatusRules.armorDamage(state: Types.StatusState): number
 	return multiplier
 end
 
--- How many different statuses it has (the Combo Multiplier counts them).
-function StatusRules.distinct(state: Types.StatusState): number
+-- How many different statuses it has at `now` (the Combo Multiplier counts them); expired ones not yet
+-- removed by a status tick don't count.
+function StatusRules.distinct(state: Types.StatusState, now: number): number
 	local count = 0
-	for _ in state do
-		count += 1
+	for _, entry in state do
+		if now < entry.expires then
+			count += 1
+		end
 	end
 	return count
 end

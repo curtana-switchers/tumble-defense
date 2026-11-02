@@ -661,12 +661,43 @@ function BuildController.start()
 		end
 	end)
 
+	-- Made once: these run every frame.
+	local sellParams = RaycastParams.new()
+	sellParams.FilterType = Enum.RaycastFilterType.Include
+	sellParams.FilterDescendantsInstances = { defenses }
+	local previewParams = RaycastParams.new()
+	previewParams.FilterType = Enum.RaycastFilterType.Exclude
+	previewParams.RespectCanCollide = true
+	-- The cells placed defenses cover, rebuilt only when one comes or goes.
+	local placedCells: { [string]: boolean }? = nil
+	local function forgetCells()
+		placedCells = nil
+	end
+	defenses.ChildAdded:Connect(forgetCells)
+	defenses.ChildRemoved:Connect(forgetCells)
+	local function occupiedCells(): { [string]: boolean }
+		local cells = placedCells
+		if not cells then
+			local made: { [string]: boolean } = {}
+			for _, defense in defenses:GetChildren() do
+				local placed = Config.DEFENSES[defense:GetAttribute(ATTR.Defense) :: string]
+				local index, px, pz =
+					defense:GetAttribute(ATTR.Grid), defense:GetAttribute(ATTR.X), defense:GetAttribute(ATTR.Z)
+				if placed and typeof(index) == "number" and typeof(px) == "number" and typeof(pz) == "number" then
+					for _, key in BuildRules.cellKeys(index, px, pz, placed.size) do
+						made[key] = true
+					end
+				end
+			end
+			placedCells = made
+			cells = made
+		end
+		return table.clone(cells :: { [string]: boolean })
+	end
+
 	-- The defense under the crosshair that this player may sell, or nil.
 	local function sellableAt(ray: Ray): Model?
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Include
-		params.FilterDescendantsInstances = { defenses }
-		local result = workspace:Raycast(ray.Origin, ray.Direction.Unit * RAY_LENGTH, params)
+		local result = workspace:Raycast(ray.Origin, ray.Direction.Unit * RAY_LENGTH, sellParams)
 		local model = result and result.Instance:FindFirstAncestorOfClass("Model")
 		if not model or model.Parent ~= defenses then
 			return nil
@@ -681,8 +712,6 @@ function BuildController.start()
 	-- Updates the preview for `id` under the aim ray; returns the hint to show.
 	local function updatePreview(id: Types.DefenseId, ray: Ray, character: Model?, root: BasePart?): string
 		local stats = Config.DEFENSES[id]
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Exclude
 		local ignore: { Instance } = { defenses }
 		if character then
 			table.insert(ignore, character)
@@ -690,9 +719,8 @@ function BuildController.start()
 		for _, model in previews do
 			table.insert(ignore, model)
 		end
-		params.FilterDescendantsInstances = ignore
-		params.RespectCanCollide = true
-		local result = workspace:Raycast(ray.Origin, ray.Direction.Unit * RAY_LENGTH, params)
+		previewParams.FilterDescendantsInstances = ignore
+		local result = workspace:Raycast(ray.Origin, ray.Direction.Unit * RAY_LENGTH, previewParams)
 		local gridIndex = result and BuildRules.gridAt(grids, result.Position)
 		local grid = gridIndex and grids[gridIndex]
 		local x, z
@@ -713,17 +741,7 @@ function BuildController.start()
 			start = nil
 		end
 
-		local occupied: { [string]: boolean } = {}
-		for _, defense in defenses:GetChildren() do
-			local placed = Config.DEFENSES[defense:GetAttribute(ATTR.Defense) :: string]
-			local index, px, pz =
-				defense:GetAttribute(ATTR.Grid), defense:GetAttribute(ATTR.X), defense:GetAttribute(ATTR.Z)
-			if placed and typeof(index) == "number" and typeof(px) == "number" and typeof(pz) == "number" then
-				for _, key in BuildRules.cellKeys(index, px, pz, placed.size) do
-					occupied[key] = true
-				end
-			end
-		end
+		local occupied = occupiedCells()
 		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
 		local pieces, turns = { { x, z } }, rotation
 		if start then

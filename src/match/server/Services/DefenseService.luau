@@ -174,13 +174,15 @@ function DefenseService.placeLine(
 	end
 	local cells, rotation = BuildRules.line(x1, z1, x2, z2, Config.LINE_MAX)
 	local count = 0
-	for _, cell in cells do
-		if EconomyService.get(player) < stats.cost then
-			break
-		elseif DefenseService.place(player, id, gridIndex, cell[1], cell[2], rotation) then
-			count += 1
+	RouteService.batch(function()
+		for _, cell in cells do
+			if EconomyService.get(player) < stats.cost then
+				break
+			elseif DefenseService.place(player, id, gridIndex, cell[1], cell[2], rotation) then
+				count += 1
+			end
 		end
-	end
+	end)
 	return count
 end
 

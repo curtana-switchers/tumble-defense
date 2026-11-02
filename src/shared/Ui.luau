@@ -463,6 +463,8 @@ end
 local toastLabel: TextLabel? = nil
 -- Counts toasts, so an old one's fade-out leaves a newer one alone.
 local toasts = 0
+-- The running fade of the last toast.
+local toastFades: { Tween } = {}
 
 -- Shows `text` (why an action was refused: "Not enough coins · need 90") in a red pill at the top of the screen
 -- for a moment, over every menu, with a little shake; a new one replaces it.
@@ -494,6 +496,11 @@ function Ui.toast(text: string)
 	local stroke = shown:FindFirstChildOfClass("UIStroke") :: UIStroke
 	toasts += 1
 	local mine = toasts
+	-- A fade still running from the last toast would hide this one.
+	for _, tween in toastFades do
+		tween:Cancel()
+	end
+	table.clear(toastFades)
 	shown.Text = text
 	shown.Visible = true
 	shown.BackgroundTransparency = 0
@@ -507,10 +514,17 @@ function Ui.toast(text: string)
 			return
 		end
 		local fade = TweenInfo.new(TOAST_FADE)
-		TweenService
-			:Create(shown, fade, { BackgroundTransparency = 1, TextTransparency = 1, TextStrokeTransparency = 1 })
-			:Play()
-		TweenService:Create(stroke, fade, { Transparency = 1 }):Play()
+		toastFades = {
+			TweenService:Create(
+				shown,
+				fade,
+				{ BackgroundTransparency = 1, TextTransparency = 1, TextStrokeTransparency = 1 }
+			),
+			TweenService:Create(stroke, fade, { Transparency = 1 }),
+		}
+		for _, tween in toastFades do
+			tween:Play()
+		end
 		task.delay(TOAST_FADE, function()
 			if toasts == mine then
 				shown.Visible = false

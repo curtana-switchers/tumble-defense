@@ -6,6 +6,7 @@
 -- saw. Damage is raised by the player's Damage buff (BuffService); a strike's status goes on every enemy it hits.
 -- The player's weapon threads (PerkService, PerkRules) change the attack's numbers, add statuses to every
 -- strike, an Infusion's element hit to the last one, bonus damage per enemy, and Livewire's arc.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -176,7 +177,14 @@ local function findHits(
 	-- Ray: the nearest enemy along the aim, stopped by the arena's solid parts.
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { character }
+	-- Players (the shooter and teammates) don't stop shots.
+	local ignore: { Instance } = { character }
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(ignore, other.Character)
+		end
+	end
+	params.FilterDescendantsInstances = ignore
 	params.RespectCanCollide = true
 	local wall = workspace:Raycast(origin, aim * link.range, params)
 	local nearest: EnemyService.EnemyBody?, nearestDistance = nil, if wall then wall.Distance else link.range
@@ -252,11 +260,12 @@ local function attack(player: Player, aim: Vector3)
 			local wet = arcs ~= nil and has(arcs.needs)
 			local target = { hpShare = body.hp / body.maxHp, has = has, knocked = EnemyService.isKnocked(instance) }
 			local dealt = damage * PerkRules.hitBonus(threads, target)
-			if EnemyService.hit(instance, dealt, stats.element) then
-				continue
-			end
+			local killed = EnemyService.hit(instance, dealt, stats.element)
 			if wet then
 				arc(body, dealt, now())
+			end
+			if killed then
+				continue
 			end
 			if step.status then
 				EnemyService.applyStatus(instance, step.status)

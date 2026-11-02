@@ -482,7 +482,9 @@ function FlowField.routes(
 			local key = table.concat(cells, ",")
 			if not seen[key] then
 				seen[key] = true
-				local points, widths = smooth(grid, clearance, solid, spawn, cells)
+				-- From the spawn's spot on the floor, so the whole route sits at floor height.
+				local from = Vector3.new(spawn.X, grid.min.Y, spawn.Z)
+				local points, widths = smooth(grid, clearance, solid, from, cells)
 				local breaks = {}
 				for _, i in cells do
 					if breakable and breakable[i] then

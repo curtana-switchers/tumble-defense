@@ -65,9 +65,6 @@ for status in Config.STATUSES do
 	STATUS_ATTRS[status] = StatusRules.attr(status)
 	STATUS_OF[StatusRules.attr(status)] = status
 end
--- Status -> os.clock() its sound last played.
-local statusSoundAt: { [string]: number } = {}
-
 -- The statuses in `attributes`, strongest look first.
 local function readStatuses(attributes: { [string]: unknown }): { Shown }
 	local shown = {}
@@ -272,12 +269,8 @@ return function(instance: Instance): Types.Cleanup
 			showStatuses()
 			local status = STATUS_OF[name]
 			local sound = if status then Config.STATUSES[status].sound else nil
-			local now = os.clock()
 			if sound and before == nil and attributes[name] ~= nil and lastCenter then
-				if now >= (statusSoundAt[status] or -math.huge) + STATUS_SOUND_GAP then
-					statusSoundAt[status] = now
-					Sounds.play(sound, lastCenter)
-				end
+				Sounds.playSpaced(sound, STATUS_SOUND_GAP, lastCenter)
 			end
 		elseif name == ATTR.ComboAt and lastCenter then
 			local combo = attributes[ATTR.Combo]

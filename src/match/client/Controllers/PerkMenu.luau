@@ -28,6 +28,8 @@ local PERK = PerkRules.ATTR
 local COLOR = Ui.COLOR
 local KEYS = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four }
 local MAX_CARDS = Config.PERK_CARDS + 1
+-- A pick the server hasn't confirmed (PerkPicked) this long after sending can be made again.
+local PICK_CONFIRM_TIME = 1.5
 assert(#KEYS >= MAX_CARDS, "PerkMenu needs a key per card")
 -- Panel width with 3 cards; each card past that adds CARD_WIDTH.
 local WIDTH = 660
@@ -237,6 +239,7 @@ function PerkMenu.start()
 	local dealt: { Types.PerkCard } = {}
 	local dealtWave = 0
 	local chosen: number? = nil
+	local chosenAt = 0
 
 	local function choose(index: number)
 		local wave = state:GetAttribute(ATTR.Wave) :: number? or 0
@@ -247,7 +250,7 @@ function PerkMenu.start()
 			and not chosen
 			and player:GetAttribute(PERK.PerkPicked) ~= true
 		then
-			chosen = index
+			chosen, chosenAt = index, os.clock()
 			pickPerk:FireServer(index)
 			Sounds.play("PerkPick")
 		end
@@ -287,6 +290,9 @@ function PerkMenu.start()
 		local set = PerkRules.decodeSet(player:GetAttribute(PERK.Perks))
 		local weapon = WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
 		local picked = player:GetAttribute(PERK.PerkPicked) == true
+		if chosen and not picked and os.clock() - chosenAt > PICK_CONFIRM_TIME then
+			chosen = nil
+		end
 		local wave = state:GetAttribute(ATTR.Wave) :: number? or 0
 		local current = #dealt > 0 and dealtWave == wave
 		local done = picked or chosen ~= nil

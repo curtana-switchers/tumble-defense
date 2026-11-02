@@ -123,8 +123,10 @@ function CameraController.start()
 		aimButton.Visible = canAim and phase == "Combat"
 		touchAim = touchAim and aimButton.Visible and Ui.touchOnly()
 		Ui.highlight(aimButton, touchAim)
-		aiming = canAim and (touchAim or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2))
 		lockable = alive and (phase == "Build" or phase == "Combat")
+		-- Not over an open menu or outside Build/Combat (the perk pick), where it would grab the cursor.
+		local wantsAim = touchAim or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+		aiming = canAim and lockable and not menuOpen and wantsAim
 		locked = alive and (aiming or (lockable and not freed and not menuOpen))
 
 		blend += ((if aiming then 1 else 0) - blend) * (1 - math.exp(-EASE_RATE * dt))

@@ -60,6 +60,11 @@ Config.BUY_IN_MAX_TIME = 60
 Config.BUY_IN_DECLINE_TIME = 15
 Config.BUY_IN_ALL_DECLINED_TIME = 3
 Config.BUY_IN_PROMPT_BONUS = 5
+-- A phase that sells a product (buy-in, perk pick, build phase for shop rerolls) waits while a player's
+-- prompt for it is open, at most PURCHASE_HOLD_MAX after the prompt opened, and PURCHASE_RECEIPT_WAIT after a
+-- purchase for its receipt (Marketplace.pending).
+Config.PURCHASE_HOLD_MAX = 45
+Config.PURCHASE_RECEIPT_WAIT = 10
 
 -- Core and enemies.
 Config.CORE_MAX_HP = 20

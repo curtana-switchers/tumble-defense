@@ -517,6 +517,8 @@ function EnemyRules.planAt(
 	return point, direction, "Walk", 0
 end
 
+assert(#Config.COMBO_MULTIPLIER > 0, "Config.COMBO_MULTIPLIER is empty")
+
 -- The Combo Multiplier of a kill with `count` distinct statuses (Config.COMBO_MULTIPLIER).
 function EnemyRules.comboMultiplier(count: number): number
 	local curve = Config.COMBO_MULTIPLIER

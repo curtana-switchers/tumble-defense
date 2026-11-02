@@ -5,7 +5,9 @@
 -- grants it in this match. Rewarded ads (AdService) pay out the same way, through a receipt from the
 -- AdReward channel. Receipts this server granted are remembered so a repeated one isn't granted twice;
 -- anything not granted (player gone, no handler) is left for Roblox to retry. Saving receipts comes with
--- persistence.
+-- persistence. A prompt stays `pending` from opening until it's closed unbought or its receipt is granted
+-- (at most Config.PURCHASE_HOLD_MAX), so a phase that sells a product can wait for it instead of closing on a
+-- player who is paying.
 -- Game passes are Config.PASSES: `start` looks up what each player owns (cached, shown as their
 -- Products.passAttr attributes), `promptPass` sells one and `onPass` handlers run when it's bought here.
 -- A placeholder id (0) is faked as bought in Studio and refused live; a placeholder pass is owned only
@@ -40,6 +42,8 @@ local granted: { [string]: true } = {}
 local paidRandom: { [Player]: boolean } = {}
 -- Player -> pass key -> owned, once looked up.
 local passes: { [Player]: { [string]: boolean } } = {}
+-- Player -> product key -> os.clock() until which that player's prompt counts as pending.
+local prompts: { [Player]: { [string]: number } } = {}
 local listening = false
 
 local function keyOf(list: { [string]: Types.Product }, id: number): string?
@@ -49,6 +53,19 @@ local function keyOf(list: { [string]: Types.Product }, id: number): string?
 		end
 	end
 	return nil
+end
+
+local function hold(player: Player, key: string, seconds: number?)
+	local open = prompts[player]
+	if not open then
+		open = {}
+		prompts[player] = open
+	end
+	if seconds then
+		open[key] = os.clock() + seconds
+	else
+		open[key] = nil
+	end
 end
 
 local function grant(player: Player, key: string, source: Source): boolean
@@ -62,6 +79,7 @@ local function grant(player: Player, key: string, source: Source): boolean
 		return false
 	end
 	if result == true then
+		hold(player, key, nil)
 		print(`[Marketplace] granted {key} to {player.Name} ({source})`)
 		Analytics.event(player, "ProductGranted", 1, { key, source })
 		player:SetAttribute(Products.GRANTED_AT, workspace:GetServerTimeNow())
@@ -108,22 +126,37 @@ function Marketplace.prompt(player: Player, key: string): boolean
 			return false
 		end
 		print(`[Marketplace] Studio: faking a purchase of {key} by {player.Name}`)
+		hold(player, key, Config.PURCHASE_HOLD_MAX)
 		Marketplace.fakeGrant(player, key, "Robux")
 		return true
 	end
 	local ok, problem = pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, player, product.id)
-	if not ok then
+	if ok then
+		hold(player, key, Config.PURCHASE_HOLD_MAX)
+	else
 		warn(`[Marketplace] prompting {key} for {player.Name} failed: {problem}`)
 	end
 	return ok
+end
+
+-- Whether a prompt for product `key` is open for `player` (or anyone, without `player`), or was bought and
+-- its receipt hasn't been granted yet.
+function Marketplace.pending(key: string, player: Player?): boolean
+	local time = os.clock()
+	for who, open in prompts do
+		if (player == nil or who == player) and (open[key] or 0) > time then
+			return true
+		end
+	end
+	return false
 end
 
 -- Studio only: grants product `key` to `player` shortly, as if a receipt had come in from `source`.
 function Marketplace.fakeGrant(player: Player, key: string, source: Source)
 	assert(RunService:IsStudio(), "fakeGrant is Studio-only")
 	task.delay(FAKE_PROMPT_TIME, function()
-		if player.Parent == Players then
-			grant(player, key, source)
+		if player.Parent == Players and not grant(player, key, source) then
+			hold(player, key, nil)
 		end
 	end)
 end
@@ -205,8 +238,8 @@ function Marketplace.promptPass(player: Player, key: string): boolean
 	return ok
 end
 
--- Whether `player` may buy paid random items (PolicyService). Yields the first time per player; false when
--- the lookup fails.
+-- Whether `player` may buy paid random items (PolicyService). Yields until a lookup succeeds; false when
+-- it fails.
 function Marketplace.paidRandomAllowed(player: Player): boolean
 	local known = paidRandom[player]
 	if known ~= nil then
@@ -215,7 +248,9 @@ function Marketplace.paidRandomAllowed(player: Player): boolean
 	local ok, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
 	local allowed = ok and typeof(info) == "table" and info.ArePaidRandomItemsRestricted == false
 	if not ok then
+		-- Not cached, so the next tap asks again.
 		warn(`[Marketplace] policy lookup for {player.Name} failed: {info}`)
+		return false
 	end
 	if player.Parent == Players then
 		paidRandom[player] = allowed
@@ -233,6 +268,14 @@ function Marketplace.start()
 			setOwned(player, key)
 		end
 	end)
+	-- Closed unbought: no longer pending. Bought: pending a little longer, until the receipt is granted.
+	MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, productId, purchased)
+		local player = Players:GetPlayerByUserId(userId)
+		local key = keyOf(Config.PRODUCTS, productId)
+		if player and key and Marketplace.pending(key, player) then
+			hold(player, key, if purchased then Config.PURCHASE_RECEIPT_WAIT else nil)
+		end
+	end)
 	Players.PlayerAdded:Connect(lookUpPasses)
 	for _, player in Players:GetPlayers() do
 		lookUpPasses(player)
@@ -240,6 +283,7 @@ function Marketplace.start()
 	Players.PlayerRemoving:Connect(function(player)
 		paidRandom[player] = nil
 		passes[player] = nil
+		prompts[player] = nil
 	end)
 end
 

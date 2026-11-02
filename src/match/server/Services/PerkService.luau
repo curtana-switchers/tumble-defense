@@ -65,8 +65,9 @@ function PerkService.add(player: Player)
 	if holders[player] then
 		return
 	end
+	-- Joining mid-pick: no cards this round, so they count as picked (`deal` and `finish` reset it).
 	local holder =
-		{ set = PerkRules.newSet(), offers = {}, picked = false, rerolled = false, extra = false, prompted = {} }
+		{ set = PerkRules.newSet(), offers = {}, picked = true, rerolled = false, extra = false, prompted = {} }
 	holders[player] = holder
 	show(player, holder)
 end
@@ -163,6 +164,16 @@ local function canBuy(player: Player, holder: Holder, product: string): boolean
 	return not holder.extra and #rollFor(player, holder, true, 1) > 0
 end
 
+-- Whether anyone has a perk product prompt open (or a bought one not granted yet), so the pick waits.
+function PerkService.buying(): boolean
+	for _, product in PRODUCTS do
+		if Marketplace.pending(product) then
+			return true
+		end
+	end
+	return false
+end
+
 -- How many of `players` have picked (or had nothing to pick) this round.
 function PerkService.pickedCount(players: { Player }): number
 	local count = 0
@@ -236,7 +247,9 @@ function PerkService.start(
 	RemoteService.listen("RequestPickPerk", { Validate.integer(1, Config.PERK_CARDS + 1) }, function(player, index)
 		local holder = holders[player]
 		local card = holder and holder.offers[index :: number]
-		if holder and card and not holder.picked and canPick(player) then
+		-- Not while their own product prompt is open: its receipt would find the pick over.
+		local buying = Marketplace.pending("PerkReroll", player) or Marketplace.pending("PerkCard", player)
+		if holder and card and not holder.picked and not buying and canPick(player) then
 			take(player, holder, card)
 		end
 	end)
@@ -253,7 +266,8 @@ function PerkService.start(
 		end
 	end)
 
-	-- A purchase landing after the pick (or a second one) isn't granted, so Roblox keeps its receipt.
+	-- The pick waits for an open prompt (`buying`), so a receipt lands in time; one that still comes late (or
+	-- a second one) isn't granted, so Roblox keeps it.
 	Marketplace.onPurchase("PerkReroll", function(player)
 		local holder = holders[player]
 		if not holder or not canBuy(player, holder, "PerkReroll") then

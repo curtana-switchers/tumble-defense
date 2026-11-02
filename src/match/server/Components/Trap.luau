@@ -81,7 +81,8 @@ return function(instance: Instance): Types.Cleanup
 		readyAt, firedAt = time + cooldown, time
 		trap:SetAttribute(ATTR.FiredAt, time)
 		task.delay(stats.windup, function()
-			if not alive then
+			-- A Daze during the windup cancels the strike.
+			if not alive or DefenseService.off(trap, workspace:GetServerTimeNow()) then
 				return
 			end
 			for _, enemy in inZone(zone) do

@@ -46,4 +46,18 @@ function Sounds.play(name: string, position: Vector3?)
 	sound:Play()
 end
 
+-- Name -> os.clock() it last played through `playSpaced`.
+local playedAt: { [string]: number } = {}
+
+-- Plays `name` like `play`, unless it already played less than `gap` seconds ago (from any caller), so a crowd
+-- doesn't stack copies.
+function Sounds.playSpaced(name: string, gap: number, position: Vector3?)
+	local now = os.clock()
+	if now < (playedAt[name] or -math.huge) + gap then
+		return
+	end
+	playedAt[name] = now
+	Sounds.play(name, position)
+end
+
 return Sounds

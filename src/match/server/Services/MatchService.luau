@@ -353,7 +353,8 @@ local function step()
 	if match.phase == "Build" then
 		local ready = state:GetAttribute(ATTR.ReadyCount) :: number
 		local countedDown = match.phaseEndsAt > 0 and time >= match.phaseEndsAt
-		if countedDown or MatchRules.allReady(ready, headcount()) then
+		local done = countedDown or MatchRules.allReady(ready, headcount())
+		if done and not Marketplace.pending("ShopReroll") then
 			setPhase("Combat", 0)
 		end
 	elseif match.phase == "Combat" then
@@ -376,11 +377,11 @@ local function step()
 	elseif match.phase == "Perk" then
 		local picked = PerkService.pickedCount(match.players)
 		state:SetAttribute(PerkRules.ATTR.PerkPicks, picked)
-		if picked >= #match.players or time >= match.phaseEndsAt then
+		if (picked >= #match.players or time >= match.phaseEndsAt) and not PerkService.buying() then
 			PerkService.finish(match.players)
 			setPhase("Build", 0)
 		end
-	elseif match.phase == "BuyIn" and time >= match.phaseEndsAt then
+	elseif match.phase == "BuyIn" and time >= match.phaseEndsAt and not Marketplace.pending("BuyIn") then
 		MatchService.endMatch("Lost")
 	end
 end
@@ -520,6 +521,10 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 			return
 		end
 		if buy == true then
+			-- One buyer at a time: a second purchase would find the offer gone.
+			if Marketplace.pending("BuyIn") then
+				return
+			end
 			player:SetAttribute(ATTR.BuyInDeclined, nil)
 			-- Opening the purchase prompt buys its decider a little time, once per match.
 			if Marketplace.prompt(player, "BuyIn") and not match.buyInExtended then

@@ -49,6 +49,11 @@ for id, stats in Config.PERKS do
 	check(stats.armor, function(name)
 		return Config.ARMOR[name] ~= nil
 	end, "armor")
+	local function isStatus(name: string): boolean
+		return Config.STATUSES[name] ~= nil
+	end
+	check(stats.bonus and stats.bonus.statuses, isStatus, "status")
+	check(stats.arcs and { stats.arcs.needs }, isStatus, "status")
 end
 table.sort(ids, function(a, b)
 	return Config.PERKS[a].order < Config.PERKS[b].order

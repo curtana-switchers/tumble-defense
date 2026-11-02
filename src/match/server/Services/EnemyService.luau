@@ -130,7 +130,7 @@ end
 -- Tells clients a defeated enemy's Combo Multiplier when above 1 (before its instance goes) and passes the
 -- defeat to the listener.
 local function defeated(instance: Folder, enemy: Enemy)
-	local multiplier = EnemyRules.comboMultiplier(StatusRules.distinct(enemy.statuses))
+	local multiplier = EnemyRules.comboMultiplier(StatusRules.distinct(enemy.statuses, now()))
 	if multiplier > 1 then
 		instance:SetAttribute(ATTR.Multiplier, multiplier)
 	end
@@ -432,7 +432,8 @@ end
 -- True when an enemy has `status` right now.
 function EnemyService.hasStatus(instance: Folder, status: Types.StatusId): boolean
 	local enemy = enemies[instance]
-	return enemy ~= nil and enemy.statuses[status] ~= nil
+	local entry = enemy and enemy.statuses[status]
+	return entry ~= nil and now() < entry.expires
 end
 
 -- Ends expired statuses and deals damage over time. Runs every Config.STATUS_TICK.

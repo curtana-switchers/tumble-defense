@@ -78,8 +78,9 @@ return function(instance: Instance): Types.Cleanup
 	end
 
 	-- Hits `hits` where they are now, plus anyone within `splash` of the first; leaves the surface under it.
+	-- A Daze during the windup cancels the shot.
 	local function land(hits: { EnemyService.EnemyBody })
-		if not alive then
+		if not alive or DefenseService.off(tower, workspace:GetServerTimeNow()) then
 			return
 		end
 		local struck: { [Folder]: boolean } = {}
