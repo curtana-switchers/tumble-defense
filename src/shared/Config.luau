@@ -722,7 +722,7 @@ Config.DEFENSES = {
 		lift = 0,
 		push = "None",
 		status = "Slowed",
-		sound = "SnapTilesPop",
+		sound = "HedgePrick",
 		placeSound = "BarricadePlace",
 		shot = "Striker",
 		blocks = true,
@@ -1091,30 +1091,32 @@ Config.SOUNDS = {
 	SprinklerSplash = { id = "125644738034888", volume = 0.4, pitch = 1 },
 	ZapCrackle = { id = "107689883603961", volume = 0.5, pitch = 1 },
 	MagmaGlob = { id = "129181690098399", volume = 0.6, pitch = 1 },
-	-- Rune traps: stand-ins until their own sounds are imported (0.3.5.1).
-	SnapTilesPop = { id = "104789367343768", volume = 0.5, pitch = 1.5 },
-	GooSquelch = { id = "77812710200477", volume = 0.5, pitch = 0.8 },
-	CoalsFlare = { id = "129181690098399", volume = 0.5, pitch = 1.3 },
-	MouseTrapSnap = { id = "104998784598864", volume = 0.6, pitch = 1.6 },
-	-- Elemental and Kinetic traps (0.3.2.0): stand-ins too.
-	FrostWhoosh = { id = "125644738034888", volume = 0.4, pitch = 1.4 },
-	FlameWhoosh = { id = "129181690098399", volume = 0.5, pitch = 0.8 },
-	RustHiss = { id = "125644738034888", volume = 0.35, pitch = 0.7 },
-	ClawClamp = { id = "104998784598864", volume = 0.6, pitch = 0.9 },
-	-- Sentry and Mechanical (0.3.3.0): stand-ins too.
-	DartPop = { id = "136608060616332", volume = 0.35, pitch = 1.5 },
-	CorkThunk = { id = "104789367343768", volume = 0.6, pitch = 0.7 },
-	WreckingSwoosh = { id = "115856850294499", volume = 0.7, pitch = 0.6 },
-	-- Short Sword, Spark Wand, Longbow and Boomerang (0.3.4.0): stand-ins too.
-	SwordSwish = { id = "115856850294499", volume = 0.45, pitch = 1.4 },
-	SwordWhack = { id = "77164777909556", volume = 0.6, pitch = 0.8 },
-	WandZap = { id = "136608060616332", volume = 0.25, pitch = 1.8 },
-	BowTwang = { id = "104789367343768", volume = 0.5, pitch = 1.4 },
-	BoomerangThrow = { id = "115856850294499", volume = 0.5, pitch = 1.2 },
-	BoomerangWhirr = { id = "125644738034888", volume = 0.3, pitch = 1.6 },
-	BoomerangHit = { id = "77164777909556", volume = 0.5, pitch = 1.5 },
-	-- A knocked enemy hitting a wall (0.3.4.4): stand-in too.
-	WallThud = { id = "104998784598864", volume = 0.5, pitch = 0.6 },
+	-- Rune traps.
+	SnapTilesPop = { id = "121506798540086", volume = 0.5, pitch = 1 },
+	GooSquelch = { id = "115488568861793", volume = 0.5, pitch = 1 },
+	CoalsFlare = { id = "115493668763851", volume = 0.5, pitch = 1 },
+	MouseTrapSnap = { id = "96027629777632", volume = 0.6, pitch = 1 },
+	-- Elemental and Kinetic traps.
+	FrostWhoosh = { id = "139117173131230", volume = 0.4, pitch = 1 },
+	FlameWhoosh = { id = "135999348021850", volume = 0.5, pitch = 1 },
+	RustHiss = { id = "114506586028517", volume = 0.35, pitch = 1 },
+	ClawClamp = { id = "113501244884520", volume = 0.6, pitch = 1 },
+	-- Sentry and Mechanical.
+	DartPop = { id = "134857557009958", volume = 0.35, pitch = 1 },
+	CorkThunk = { id = "105514926543472", volume = 0.6, pitch = 1 },
+	WreckingSwoosh = { id = "84382457044318", volume = 0.7, pitch = 1 },
+	-- Short Sword, Spark Wand, Longbow and Boomerang.
+	SwordSwish = { id = "90698378197792", volume = 0.45, pitch = 1 },
+	SwordWhack = { id = "116848640384306", volume = 0.6, pitch = 1 },
+	WandZap = { id = "131769328240982", volume = 0.25, pitch = 1 },
+	BowTwang = { id = "90381682846702", volume = 0.5, pitch = 1 },
+	BoomerangThrow = { id = "126113097588570", volume = 0.5, pitch = 1 },
+	BoomerangWhirr = { id = "108798518589868", volume = 0.3, pitch = 1 },
+	BoomerangHit = { id = "124943164372567", volume = 0.5, pitch = 1 },
+	-- A knocked enemy hitting a wall.
+	WallThud = { id = "116448031856969", volume = 0.5, pitch = 1 },
+	-- Thorn Hedge pricks.
+	HedgePrick = { id = "76327922661293", volume = 0.4, pitch = 1 },
 	PlaceDefense = { id = "98953938446299", volume = 0.6, pitch = 1 },
 	SellDefense = { id = "117629454577820", volume = 0.6, pitch = 1 },
 	UpgradeDefense = { id = "93901473406128", volume = 0.7, pitch = 1 },

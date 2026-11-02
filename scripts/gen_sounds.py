@@ -571,6 +571,203 @@ def purchase_granted(rng):
     return mix(*parts)
 
 
+def whoosh(n, f0, f1, rng, q=3.0, peak=0.55):
+    # Swing or throw: a band of noise gliding f0 to f1 that swells and fades.
+    return mul(bandpass(noise(n, rng), ramp(n, f0, f1, 0.8), q), swell(n, peak))
+
+
+def knock(seconds, f, rng, low=90):
+    # Wooden knock: hollow falling partials over a low thud.
+    n = length(seconds)
+    wood = mul(mix((sweep(n, f, f * 0.7, 3), 1.0), (sweep(n, f * 2.3, f * 1.6, 3), 0.35)), env(n, 0.001, 4))
+    thud = mul(sweep(n, low * 1.6, low * 0.5, 2), env(n, 0.001, 4))
+    tap = mul(bandpass(noise(length(0.02), rng), 2500, 1.5), env(length(0.02), 0.0005, 3))
+    return mix((wood, 0.8), (thud, 1.0), (tap, 0.4))
+
+
+def snap_tiles_pop(rng):
+    # Spike Tiles: spikes jab up out of stone, a scrape and a sharp metal tick.
+    n = length(0.18)
+    scrape = mul(bandpass(noise(n, rng), ramp(n, 1500, 4000), 2.0), env(n, 0.003, 3))
+    parts = [(scrape, 0.6)]
+    for start, f in ((0.01, 2400), (0.03, 3100), (0.05, 2750)):
+        m = length(0.08)
+        tick = mul(tone(m, f, ((1, 1.0), (2.4, 0.3))), env(m, 0.0005, 5))
+        parts.append((at(tick, start), 0.35))
+    return mix(*parts)
+
+
+def goo_squelch(rng):
+    # Tar Pit: a slow sticky squelch and a fat bubble popping.
+    n = length(0.4)
+    squelch = mul(bandpass(noise(n, rng), ramp(n, 300, 900, 0.6), 4.0), swell(n, 0.35))
+    gulp = mul(sweep(n, 110, 70, 1.5), env(n, 0.02, 2))
+    m = length(0.07)
+    bubble = mul(sweep(m, 180, 420, 1), env(m, 0.003, 2))
+    return clip(mix((squelch, 1.2), (gulp, 0.6), (at(bubble, 0.28), 0.5)), 1.3)
+
+
+def coals_flare(rng):
+    # Hot Coals: a soft fiery whump, then crackling embers.
+    n = length(0.5)
+    whump = mul(lowpass(noise(n, rng), ramp(n, 1800, 300, 0.5)), env(n, 0.01, 2.5))
+    body = mul(sweep(n, 130, 60, 2), env(n, 0.005, 3))
+    crackle = [rng.uniform(-1, 1) if rng.random() < 0.02 else 0.0 for _ in range(n)]
+    crackle = mul(highpass(crackle, 2000), env(n, 0.05, 1.2))
+    return mix((whump, 1.0), (body, 0.5), (crackle, 1.4))
+
+
+def mouse_trap_snap(rng):
+    # Snare: a spring-loaded jaw slamming shut, metal clack and a short twang.
+    clack = knock(0.12, 900, rng, 110)
+    m = length(0.25)
+    twang = mul(tone(m, 330, ((1, 1.0), (2, 0.4), (3, 0.2))), env(m, 0.001, 3))
+    twang = mul(twang, [1 + 0.3 * math.sin(2 * math.pi * 30 * i / RATE) for i in range(m)])
+    click = mul(highpass(noise(length(0.008), rng), 3000), env(length(0.008), 0.0003, 2))
+    return clip(mix((click, 0.7), (at(clack, 0.004), 1.0), (at(twang, 0.01), 0.35)), 1.6)
+
+
+def frost_whoosh(rng):
+    # Frost Gargoyle: an icy breath with glittering chimes in it.
+    n = length(0.55)
+    breath = mul(bandpass(noise(n, rng), ramp(n, 3000, 5000), 1.5), swell(n, 0.3))
+    parts = [(breath, 0.7)]
+    for _ in range(6):
+        parts.append((at(chime(rng.uniform(2600, 4200), 0.25), rng.uniform(0.05, 0.3)), 0.15))
+    return mix(*parts)
+
+
+def flame_whoosh(rng):
+    # Dragon Head: a roaring gush of fire, low and rumbling.
+    n = length(0.6)
+    roar = mul(lowpass(noise(n, rng), ramp(n, 600, 1600, 0.5)), swell(n, 0.25))
+    rumble = mul(lowpass(noise(n, rng), 150), swell(n, 0.2))
+    crackle = [rng.uniform(-1, 1) if rng.random() < 0.015 else 0.0 for _ in range(n)]
+    crackle = mul(highpass(crackle, 2500), swell(n, 0.4))
+    return clip(mix((roar, 1.2), (rumble, 1.5), (crackle, 1.0)), 1.4)
+
+
+def rust_hiss(rng):
+    # Rust Gargoyle: a sour corroding hiss with a fizz of bubbles.
+    n = length(0.5)
+    hiss = mul(bandpass(noise(n, rng), 2200, 1.2), swell(n, 0.2))
+    parts = [(hiss, 0.8)]
+    for _ in range(12):
+        m = length(0.02)
+        f = rng.uniform(900, 2000)
+        parts.append((at(mul(sweep(m, f, f * 1.4, 1), env(m, 0.001, 2)), rng.uniform(0.05, 0.4)), 0.15))
+    return mix(*parts)
+
+
+def claw_clamp(rng):
+    # Iron Claw: a ratcheting lunge, then heavy iron jaws biting shut.
+    ratchet = []
+    for k in range(5):
+        m = length(0.015)
+        ratchet.append((at(mul(highpass(noise(m, rng), 1500), env(m, 0.0005, 3)), k * 0.03), 0.35))
+    n = length(0.3)
+    clang = mul(tone(n, 280, ((1, 1.0), (2.6, 0.5), (4.1, 0.25))), env(n, 0.001, 4))
+    thud = mul(sweep(n, 120, 50, 2), env(n, 0.001, 4))
+    return clip(mix(*ratchet, (at(clang, 0.15), 0.6), (at(thud, 0.15), 1.0)), 1.5)
+
+
+def dart_pop(rng):
+    # Arrow Tower: a quick bowstring thwip and an arrow zipping off.
+    n = length(0.14)
+    thwip = mul(sweep(n, 700, 250, 2.5, "tri"), env(n, 0.001, 4))
+    zip_ = mul(bandpass(noise(n, rng), ramp(n, 4000, 1500), 3.0), env(n, 0.002, 2))
+    return mix((thwip, 0.7), (zip_, 0.6))
+
+
+def cork_thunk(rng):
+    # Ballista: a big creaking crank release, a deep twang and a heavy thunk.
+    n = length(0.4)
+    twang = mul(tone(n, 95, ((1, 1.0), (2, 0.5), (3, 0.3))), env(n, 0.001, 2.5))
+    twang = lowpass(twang, 1200)
+    creak_ = mul(creak(length(0.1), 200, 140, rng), env(length(0.1), 0.005, 1.5))
+    return clip(mix((creak_, 0.5), (at(twang, 0.06), 1.0), (at(knock(0.25, 200, rng, 70), 0.06), 0.8)), 1.5)
+
+
+def wrecking_swoosh(rng):
+    # Swinging Log: a long heavy swoosh with the rope creaking at the top.
+    n = length(0.75)
+    air = whoosh(n, 150, 700, rng, 2.0, 0.6)
+    rope = mul(creak(length(0.25), 260, 200, rng), env(length(0.25), 0.03, 1.5))
+    return mix((air, 1.0), (rope, 0.3))
+
+
+def sword_swish(rng):
+    # Short Sword: a thin, fast blade swish.
+    return whoosh(length(0.2), 1200, 4500, rng, 4.0, 0.6)
+
+
+def sword_whack(rng):
+    # Short Sword hit: a bright metal ring over a smack.
+    n = length(0.3)
+    ring = mul(tone(n, 1400, ((1, 1.0), (2.7, 0.4), (5.2, 0.15))), env(n, 0.001, 4))
+    m = length(0.12)
+    smack = mul(lowpass(noise(m, rng), ramp(m, 3000, 500, 0.5)), env(m, 0.001, 4))
+    return clip(mix((smack, 1.0), (ring, 0.35)), 1.3)
+
+
+def wand_zap(rng):
+    # Spark Wand: a tiny sparkly zing, quick so a fast stream stays light.
+    n = length(0.12)
+    zing = mul(sweep(n, 1600, 2800, 0.6, "tri"), env(n, 0.002, 3))
+    sparkle = mul(bandpass(noise(n, rng), 6000, 2.0), env(n, 0.001, 4))
+    return mix((zing, 0.6), (sparkle, 0.4))
+
+
+def bow_twang(rng):
+    # Longbow: a taut string twang and the arrow's hiss.
+    n = length(0.35)
+    string = mul(tone(n, 180, ((1, 1.0), (2, 0.6), (3, 0.3), (4, 0.15))), env(n, 0.001, 3))
+    string = mul(string, [1 + 0.2 * math.sin(2 * math.pi * 22 * i / RATE) for i in range(n)])
+    m = length(0.2)
+    hiss = mul(bandpass(noise(m, rng), ramp(m, 3500, 1800), 2.5), env(m, 0.005, 2))
+    return mix((string, 0.8), (at(hiss, 0.02), 0.4))
+
+
+def boomerang_throw(rng):
+    # Boomerang: a flicked throw, a short rising whoosh.
+    return whoosh(length(0.22), 500, 1800, rng, 3.0, 0.7)
+
+
+def boomerang_whirr(rng):
+    # Boomerang in flight: a whirring pulse of air as it spins.
+    n = length(0.45)
+    air = bandpass(noise(n, rng), 1300, 2.5)
+    spin = [0.5 + 0.5 * math.sin(2 * math.pi * 16 * i / RATE) for i in range(n)]
+    return mul(air, spin, swell(n, 0.5))
+
+
+def boomerang_hit(rng):
+    # Boomerang hit: a light wooden clonk.
+    return knock(0.16, 700, rng, 130)
+
+
+def wall_thud(rng):
+    # A knocked enemy hitting a wall: a dull body thump with a little dust.
+    n = length(0.25)
+    thump = mul(sweep(n, 110, 45, 2), env(n, 0.001, 4))
+    body = mul(lowpass(noise(n, rng), 600), env(n, 0.002, 4))
+    dust = mul(bandpass(noise(n, rng), 2500, 1.0), env(n, 0.01, 2))
+    return clip(mix((thump, 1.0), (body, 0.8), (dust, 0.15)), 1.5)
+
+
+def hedge_prick(rng):
+    # Thorn Hedge: a rustle of leaves and a few small sharp pricks.
+    n = length(0.3)
+    rustle = [rng.uniform(-1, 1) if rng.random() < 0.25 else 0.0 for _ in range(n)]
+    rustle = mul(bandpass(rustle, 3500, 1.0), swell(n, 0.3))
+    parts = [(rustle, 1.0)]
+    for start in (0.04, 0.09, 0.15):
+        m = length(0.03)
+        f = rng.uniform(2000, 2800)
+        parts.append((at(mul(sweep(m, f, f * 0.7, 1, "tri"), env(m, 0.0005, 4)), start), 0.3))
+    return mix(*parts)
+
+
 # Each sound and the import batch it belongs to; a batch is one folder, assets/sounds/<batch>/, imported in
 # one go. Keep the order: a sound's seed is its place in this list.
 SOUNDS = {
@@ -615,8 +812,28 @@ SOUNDS = {
     "StatusRusted": status_rusted,
     "OfferShow": offer_show,
     "PurchaseGranted": purchase_granted,
+    "SnapTilesPop": snap_tiles_pop,
+    "GooSquelch": goo_squelch,
+    "CoalsFlare": coals_flare,
+    "MouseTrapSnap": mouse_trap_snap,
+    "FrostWhoosh": frost_whoosh,
+    "FlameWhoosh": flame_whoosh,
+    "RustHiss": rust_hiss,
+    "ClawClamp": claw_clamp,
+    "DartPop": dart_pop,
+    "CorkThunk": cork_thunk,
+    "WreckingSwoosh": wrecking_swoosh,
+    "SwordSwish": sword_swish,
+    "SwordWhack": sword_whack,
+    "WandZap": wand_zap,
+    "BowTwang": bow_twang,
+    "BoomerangThrow": boomerang_throw,
+    "BoomerangWhirr": boomerang_whirr,
+    "BoomerangHit": boomerang_hit,
+    "WallThud": wall_thud,
+    "HedgePrick": hedge_prick,
 }
-FIRST_OF_BATCH = {"BlasterShot": "0.1", "PunchSwing": "0.2.14.1"}
+FIRST_OF_BATCH = {"BlasterShot": "0.1", "PunchSwing": "0.2.14.1", "SnapTilesPop": "0.3.5.1"}
 
 
 def batches():
