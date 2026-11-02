@@ -38,7 +38,6 @@ return {
 			{ kind = "GoblinArcher", count = 3, interval = 2.5, delay = 5 },
 			{ kind = "OrcShaman", count = 1, interval = 4, delay = 8 },
 			{ kind = "Ogre", count = 1, interval = 0, delay = 12, elite = true },
-			{ kind = "KegGoblin", count = 1, interval = 0, delay = 10 },
 		},
 		{
 			{ kind = "Goblin", count = 14, interval = 0.5 },
@@ -60,7 +59,6 @@ return {
 			{ kind = "GoblinArcher", count = 4, interval = 2, delay = 6, armor = { "Helmet" } },
 			{ kind = "OrcShaman", count = 2, interval = 4, delay = 6 },
 			{ kind = "Orc", count = 2, interval = 5, delay = 8, armor = { "Helmet" }, elite = true },
-			{ kind = "KegGoblin", count = 1, interval = 0, delay = 9 },
 		},
 		{
 			{ kind = "Goblin", count = 12, interval = 0.4, armor = { "Shield", "Helmet" } },
@@ -86,7 +84,6 @@ return {
 			{ kind = "OrcShaman", count = 3, interval = 4, delay = 4 },
 			{ kind = "Orc", count = 2, interval = 4, delay = 6, armor = { "Shield" }, elite = true },
 			{ kind = "OrcShaman", count = 1, interval = 0, delay = 9, elite = true },
-			{ kind = "KegGoblin", count = 2, interval = 6, delay = 7 },
 		},
 		{
 			{ kind = "Goblin", count = 20, interval = 0.3, armor = { "Helmet" } },

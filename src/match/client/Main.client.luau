@@ -21,7 +21,6 @@ script.Parent:WaitForChild("Components"):WaitForChild("Enemy")
 script.Parent.Components:WaitForChild("Core")
 script.Parent.Components:WaitForChild("Defense")
 script.Parent.Components:WaitForChild("ShopStall")
-script.Parent.Components:WaitForChild("Keg")
 
 local AdAvailability = require(ReplicatedStorage.Shared.AdAvailability)
 local Binder = require(ReplicatedStorage.Shared.Binder)

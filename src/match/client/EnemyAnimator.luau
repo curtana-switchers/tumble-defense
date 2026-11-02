@@ -21,7 +21,6 @@ local STYLES: { [Types.EnemyKind]: Style } = {
 	Ogre = { stride = 3.5, bob = 0.35, sway = 0.14, leg = 0.45, arm = 0.25, smash = true },
 	GoblinArcher = { stride = 1.4, bob = 0.3, sway = 0.08, leg = 0.8, arm = 0.5, smash = false },
 	OrcShaman = { stride = 2, bob = 0.25, sway = 0.1, leg = 0.5, arm = 0.3, smash = false },
-	KegGoblin = { stride = 1.3, bob = 0.35, sway = 0.12, leg = 0.8, arm = 0.6, smash = false },
 }
 
 -- Ranged draw (EnemyBow): the bow comes up over the first RAISE_SHARE of the draw while the string hand nocks,

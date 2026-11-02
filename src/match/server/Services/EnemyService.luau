@@ -26,8 +26,6 @@
 -- Casters (Config.SPELLS) cast the same way, by school: Hex sends a bolt that Dazes a trap (`setDefenses` daze),
 -- Ward shields enemies near it (Shield/ShieldMax: soaks damage before armor and HP), Curse looses a bolt like
 -- an arrow that also slows and weakens the player it hits (BuffService). Hushed casters can't cast.
--- A Keg Goblin (`keg`) killed by damage drops its keg where it fell: it fizzes, then blows up, hurting defenses
--- (`setDefenses` blast), players and enemies near it and knocking those enemies outward.
 -- Defenses read `snapshot`, every enemy's body built once per frame. `mark` tags an enemy Marked for a while
 -- (not a status: no Combo Multiplier), which bodies carry so towers shoot it first. `primeKillbox` (Killbox Mark)
 -- also Marks it and readies a damage bonus that the next defense hit uses up (`takeKillbox`).
@@ -145,8 +143,6 @@ export type EnemyBody = {
 local ATTACK_HEIGHT = 4
 -- Seconds a defeated enemy's instance stays, so its final Hp replicates before it goes.
 local DEFEAT_LINGER = 0.2
--- Seconds a blown keg's marker stays, so clients can finish its blast.
-local KEG_LINGER = 2
 
 local EnemyService = {}
 
@@ -182,12 +178,6 @@ local wallList: () -> { Types.DefenseBody } = function()
 end
 local defenseHit: (defense: Model, damage: number) -> () = function(_defense: Model, _damage: number) end
 local defenseDaze: (defense: Model) -> () = function(_defense: Model) end
--- What an explosion at `position` does to the defenses within `radius` (DefenseService.blast).
-type DefenseBlast = (position: Vector3, radius: number, damage: number, edge: number) -> ()
-local defenseBlast: DefenseBlast = function(_position: Vector3, _radius: number, _damage: number, _edge: number) end
--- Kegs dropped by Keg Goblins, fizzing until they blow (Workspace folder, read by clients' Keg component).
-local kegFolder = Instance.new("Folder")
-kegFolder.Name = EnemyRules.KEGS_FOLDER
 local hitListener: ((position: Vector3, element: Types.Element) -> ())?
 local defeatListener: DefeatListener?
 local juggleListener: ((coins: number) -> ())?
@@ -423,57 +413,6 @@ local function splitUp(instance: Folder, enemy: Enemy)
 	end
 end
 
--- A keg blows at `at` (Types.EnemyKeg): defenses (`setDefenses` blast), players and enemies within its radius are
--- hurt, less toward the rim, and enemies are knocked outward. A Keg Goblin it kills drops its own keg.
-local function blow(keg: Types.EnemyKeg, at: Vector3)
-	defenseBlast(at, keg.radius, keg.defenseDamage, keg.edge)
-	for _, target in PlayerService.targets() do
-		local share = EnemyRules.blastShare((target.position - at).Magnitude, keg.radius, keg.edge)
-		if share > 0 then
-			PlayerService.damage(target.player, keg.playerDamage * share)
-		end
-	end
-	local time = now()
-	-- Listed first: hits change `enemies`.
-	local caught: { { instance: Folder, away: Vector3, share: number } } = {}
-	for instance, enemy in enemies do
-		local position = locate(enemy, time)
-		local offset = Vector3.new(position.X - at.X, 0, position.Z - at.Z)
-		local gap = offset.Magnitude - enemy.stats.size / 2
-		local share = EnemyRules.blastShare(gap, keg.radius, keg.edge)
-		if share > 0 then
-			local away = if offset.Magnitude > 0.01 then offset.Unit else Vector3.xAxis
-			table.insert(caught, { instance = instance, away = away, share = share })
-		end
-	end
-	for _, entry in caught do
-		if not EnemyService.hit(entry.instance, keg.enemyDamage * entry.share, "Fire") then
-			EnemyService.knock(entry.instance, (entry.away * keg.knock + Vector3.yAxis * keg.lift) * entry.share)
-		end
-	end
-end
-
--- A Keg Goblin's keg drops from `from` (where it died) to the floor below, fizzes and blows `keg.fuse` seconds
--- later. Clients see it through its marker in Workspace[EnemyRules.KEGS_FOLDER] (EnemyRules.ATTR Keg*).
-local function dropKeg(keg: Types.EnemyKeg, from: Vector3)
-	local at = Vector3.new(from.X, EnemyRules.groundY(field), from.Z)
-	local marker = Instance.new("Folder")
-	marker.Name = "Keg"
-	marker:SetAttribute(ATTR.KegFrom, from)
-	marker:SetAttribute(ATTR.KegAt, at)
-	marker:SetAttribute(ATTR.KegBlowAt, now() + keg.fuse)
-	marker:SetAttribute(ATTR.KegRadius, keg.radius)
-	marker:AddTag(EnemyRules.KEG_TAG)
-	marker.Parent = kegFolder
-	task.delay(keg.fuse, function()
-		-- Gone when the match ended meanwhile.
-		if marker.Parent then
-			blow(keg, at)
-			task.delay(KEG_LINGER, marker.Destroy, marker)
-		end
-	end)
-end
-
 -- Vampiric: the enemy behind `instance` heals its share of the `damage` it just dealt.
 local function drain(instance: Folder, damage: number)
 	local enemy = enemies[instance]
@@ -533,9 +472,6 @@ function EnemyService.damage(instance: Folder, amount: number, element: Types.El
 		defeated(instance, enemy)
 		if enemy.trait == "Splitter" then
 			splitUp(instance, enemy)
-		end
-		if enemy.stats.keg then
-			dropKeg(enemy.stats.keg, (locate(enemy, now())))
 		end
 		instance:SetAttribute(ATTR.Hp, 0)
 		task.delay(DEFEAT_LINGER, instance.Destroy, instance)
@@ -870,10 +806,9 @@ function EnemyService.setDefenses(
 	list: () -> { Types.DefenseBody },
 	walls: () -> { Types.DefenseBody },
 	hit: (defense: Model, damage: number) -> (),
-	daze: (defense: Model) -> (),
-	blast: DefenseBlast
+	daze: (defense: Model) -> ()
 )
-	defenseList, wallList, defenseHit, defenseDaze, defenseBlast = list, walls, hit, daze, blast
+	defenseList, wallList, defenseHit, defenseDaze = list, walls, hit, daze
 end
 
 -- Where an enemy is right now, or nil if it is gone.
@@ -1293,7 +1228,6 @@ function EnemyService.clear()
 	end
 	table.clear(carriers)
 	table.clear(arrows)
-	kegFolder:ClearAllChildren()
 	frameBodies = nil
 end
 
@@ -1429,7 +1363,6 @@ function EnemyService.start(
 	folder:SetAttribute(ATTR.BoundsMin, min)
 	folder:SetAttribute(ATTR.BoundsMax, max)
 	folder.Parent = ReplicatedStorage
-	kegFolder.Parent = workspace
 
 	RunService.Stepped:Connect(function()
 		frameBodies = nil

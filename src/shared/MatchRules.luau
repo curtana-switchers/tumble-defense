@@ -16,8 +16,7 @@ MatchRules.STATE_FOLDER = "MatchState"
 --     CoreHp, CoreMaxHp, EnemiesLeft (to spawn + alive), Score (the team's, EnemyRules.killScore), Result (Types.MatchResult, set when the match ends),
 --     SurrenderEndsAt (the running vote's end), SurrenderYes, SurrenderNo, SurrenderReadyAt (when a new vote may start),
 --     BuyInDeclines (players who declined the running buy-in offer), BuyInBy (display name of who bought it),
---     Sandbox (true in a Studio test match: LoadoutRules.pool, Config.SANDBOX_COINS; set before it replicates),
---     KegsNext (in the build phase: how many enemies with a keg the coming wave sends, nil for none)
+--     Sandbox (true in a Studio test match: LoadoutRules.pool, Config.SANDBOX_COINS; set before it replicates)
 --   Player: InMatch, Ready, SurrenderVote (true/false in the running vote, nil = not voted), BuyInDeclined
 -- Lobby place:
 --   QueuePad: QueueCount, QueueEndsAt
@@ -44,7 +43,6 @@ MatchRules.ATTR = table.freeze({
 	BuyInDeclines = "BuyInDeclines",
 	BuyInBy = "BuyInBy",
 	Sandbox = "Sandbox",
-	KegsNext = "KegsNext",
 	BuyInDeclined = "BuyInDeclined",
 	QueueCount = "QueueCount",
 	QueueEndsAt = "QueueEndsAt",

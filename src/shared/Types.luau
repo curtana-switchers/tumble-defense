@@ -22,7 +22,7 @@ export type MatchMode = "Survival"
 export type MatchResult = "Won" | "Lost" | "Surrendered"
 
 -- Small, medium and large. See DESIGN.md, Enemies.
-export type EnemyKind = "Goblin" | "Orc" | "Ogre" | "GoblinArcher" | "OrcShaman" | "KegGoblin"
+export type EnemyKind = "Goblin" | "Orc" | "Ogre" | "GoblinArcher" | "OrcShaman"
 
 -- `speed` in studs per second, `size` = body diameter in studs.
 -- `knockback` scales every launch: above 1 flies further, below 1 resists.
@@ -48,24 +48,8 @@ export type EnemyStats = {
 	bow: EnemyBow?,
 	-- Caster: each one rolls one of these schools at spawn and casts it instead of hitting players.
 	spells: { SpellId }?,
-	-- Carries a powder keg that blows up where it dies (EnemyService).
-	keg: EnemyKeg?,
 	-- Share of every crowd control it shrugs off for good (Elites), on top of the short-term resistance.
 	ccResist: number?,
-}
-
--- A Keg Goblin's keg: on its death it lands, fizzes `fuse` seconds, then blows up within `radius` studs.
--- Defenses there lose `defenseDamage` HP, players take `playerDamage` and enemies `enemyDamage` (Fire), each
--- falling off to `edge` of it at the rim; enemies are also knocked outward at `knock` studs/s with `lift` up.
-export type EnemyKeg = {
-	fuse: number,
-	radius: number,
-	defenseDamage: number,
-	playerDamage: number,
-	enemyDamage: number,
-	edge: number,
-	knock: number,
-	lift: number,
 }
 
 -- The trait each Elite rolls at spawn (Config.ELITE_TRAITS).

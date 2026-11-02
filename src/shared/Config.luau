@@ -148,30 +148,6 @@ Config.ENEMIES = {
 		color = Color3.fromRGB(80, 150, 135),
 		spells = { "Hex", "Ward", "Curse" },
 	},
-	-- Carries a powder keg that blows up where it dies, hurting defenses, players and enemies around it.
-	KegGoblin = {
-		maxHp = 50,
-		speed = 15,
-		coreDamage = 1,
-		size = 2.6,
-		knockback = 1.5,
-		attackDamage = 5,
-		attackReach = 2,
-		attackCooldown = 1,
-		buildUp = 1,
-		reward = 20,
-		color = Color3.fromRGB(150, 190, 75),
-		keg = {
-			fuse = 1.5,
-			radius = 8,
-			defenseDamage = 60,
-			playerDamage = 25,
-			enemyDamage = 40,
-			edge = 0.5,
-			knock = 45,
-			lift = 25,
-		},
-	},
 } :: { [Types.EnemyKind]: Types.EnemyStats }
 -- Enemies at least this wide (studs) count as large: defenses with `largeStatuses` give them those instead.
 Config.LARGE_ENEMY_SIZE = 6
@@ -1317,9 +1293,6 @@ Config.SOUNDS = {
 	-- Repair (stand-ins: the upgrade chime, lower, on starting; the restore sound on finishing).
 	RepairStart = { id = "93901473406128", volume = 0.5, pitch = 0.8 },
 	RepairDone = { id = "100482662506308", volume = 0.6, pitch = 1.1 },
-	-- Keg Goblin's keg (stand-ins: the Rust hiss for the fuse, a deep slam for the blast).
-	KegFizz = { id = "114506586028517", volume = 0.5, pitch = 1.4 },
-	KegBlast = { id = "116448031856969", volume = 1, pitch = 0.45 },
 	PerkDeal = { id = "112354439730834", volume = 0.6, pitch = 1 },
 	PerkPick = { id = "104418602121798", volume = 0.6, pitch = 1 },
 	ComboMultiplier = { id = "100039314718080", volume = 0.6, pitch = 1 },

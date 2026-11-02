@@ -113,8 +113,6 @@ local BONE_OF: { [string]: string } = {
 	Staff = "Weapon",
 	Orb = "Weapon",
 	Horn = "Head",
-	Goggles = "Head",
-	Lens = "Head",
 }
 
 -- A cylinder from `from` along `direction` (unit), `length` long; returns its center frame.
@@ -393,71 +391,6 @@ local BUILDERS: { [Types.EnemyKind]: (b: Builder, skin: Color3, accent: Color3?)
 		b.bow(handR, handL, Vector3.new(0.6, 0.15, -0.85), Vector3.new(0.6, 0.22, -0.1))
 		b.mounts(Vector3.new(0, 0.95, -0.05), Vector3.new(0, -0.35, -0.47), Vector3.new(0, -0.35, -0.8))
 		b.pivots(Vector3.new(0, -0.05, -0.05), Vector3.new(0.4, -0.25, 0), Vector3.new(0.22, -0.68, 0), handR)
-	end,
-
-	-- Small, with a keg: a Goblin in a sooty vest and goggles, a powder keg strapped to its back with a lit fuse.
-	KegGoblin = function(b, skin)
-		local cloth = Color3.fromRGB(70, 60, 55)
-		local strap = Color3.fromRGB(110, 70, 40)
-		local wood = Color3.fromRGB(150, 95, 50)
-		local hoop = Color3.fromRGB(60, 60, 65)
-		b.ball("Torso", 0.95, Vector3.new(0, -0.4, 0), cloth)
-		b.part("Belt", Enum.PartType.Cylinder, Vector3.new(0.14, 0.98, 0.98), CFrame.new(0, -0.55, 0) * VERTICAL, strap)
-		for _, side in { -1, 1 } do
-			b.part(
-				"Leg",
-				Enum.PartType.Cylinder,
-				Vector3.new(0.35, 0.22, 0.22),
-				CFrame.new(side * 0.22, -0.85, 0) * VERTICAL,
-				cloth
-			)
-			b.ball("Hand", 0.28, Vector3.new(side * 0.5, -0.45, -0.15), skin)
-			b.part(
-				"Ear",
-				Enum.PartType.Wedge,
-				Vector3.new(0.08, 0.32, 0.6),
-				ear(side, Vector3.new(side * 0.72, 0.5, 0), 0.35),
-				skin
-			)
-		end
-		b.ball("Head", 1.05, Vector3.new(0, 0.38, -0.05), skin)
-		b.ball("Nose", 0.24, Vector3.new(0, 0.32, -0.6), skin)
-		b.part("Mouth", Enum.PartType.Block, Vector3.new(0.3, 0.05, 0.05), CFrame.new(0, 0.12, -0.5), HAIR)
-		b.eyes(Vector3.new(0, 0.52, -0.47), 0.2, 0.3)
-		-- Goggles pushed up on the forehead.
-		b.part(
-			"Goggles",
-			Enum.PartType.Cylinder,
-			Vector3.new(0.1, 1.08, 1.08),
-			CFrame.new(0, 0.7, -0.03) * VERTICAL,
-			strap
-		)
-		for _, side in { -1, 1 } do
-			b.ball("Lens", 0.24, Vector3.new(side * 0.17, 0.74, -0.52), Color3.fromRGB(255, 190, 80))
-		end
-		-- The keg: an upright barrel on its back, two iron hoops, a fuse on top with a glowing spark.
-		local kegAt = Vector3.new(0, -0.3, 0.62)
-		b.part("Keg", Enum.PartType.Cylinder, Vector3.new(0.85, 0.7, 0.7), CFrame.new(kegAt) * VERTICAL, wood)
-		for _, y in { -0.26, 0.26 } do
-			b.part(
-				"Hoop",
-				Enum.PartType.Cylinder,
-				Vector3.new(0.08, 0.74, 0.74),
-				CFrame.new(kegAt + Vector3.new(0, y, 0)) * VERTICAL,
-				hoop
-			)
-		end
-		b.part(
-			"Fuse",
-			Enum.PartType.Cylinder,
-			Vector3.new(0.3, 0.06, 0.06),
-			CFrame.new(kegAt + Vector3.new(0.08, 0.55, 0)) * CFrame.Angles(0, 0, math.rad(70)),
-			HAIR
-		)
-		b.ball("Spark", 0.16, kegAt + Vector3.new(0.14, 0.7, 0), Color3.fromRGB(255, 170, 40))
-		b.glow()
-		b.mounts(Vector3.new(0, 0.9, -0.05), Vector3.new(0, -0.35, -0.47), Vector3.new(0, -0.35, -0.8))
-		b.pivots(Vector3.new(0, -0.05, -0.05), Vector3.new(0.4, -0.25, 0), Vector3.new(0.22, -0.68, 0))
 	end,
 
 	-- Medium Caster: an Orc in a hooded robe of its school's color, holding a staff topped with a glowing orb.

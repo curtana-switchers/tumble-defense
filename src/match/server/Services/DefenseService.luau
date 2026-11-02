@@ -16,7 +16,7 @@
 -- ModifierRules), read through `cooldown`, `off` and `strike`. Enemies that attack defenses find them through `targets` (never blocking ones)
 -- (EnemyService.setDefenses) and `attacked` handles the hit: most are Dazed (`daze`), a "Dazed" modifier that
 -- switches it off for Config.DEFENSE_DAZE_TIME (DazedUntil for clients); a `smashable` one (Thorn Hedge) takes the
--- damage. Durability: every defense has HP (UpgradeRules), also lost to explosions (`blast`, Keg Goblins). At 0 it
+-- damage. Durability: every defense has HP (UpgradeRules), also lost to explosions (`blast`; no source yet, the boss will be the first). At 0 it
 -- falls over (Broken): off, no body, no route block, no upgrades, until a repair (`repair`, RequestRepairDefense:
 -- paid up front, HP climbs back over BuildRules.repairTime; a broken one stands up when it ends, unless a closed
 -- one would now seal every route, which refunds it). When a build phase starts, `restore` raises standing ones
@@ -373,9 +373,9 @@ function DefenseService.blast(position: Vector3, radius: number, damage: number,
 			math.clamp(here.Y, -half.Y, half.Y),
 			math.clamp(here.Z, -half.Z, half.Z)
 		)
-		local share = EnemyRules.blastShare((here - nearest).Magnitude, radius, edge)
-		if share > 0 then
-			hurt(defense, math.floor(damage * share + 0.5))
+		local gap = (here - nearest).Magnitude
+		if gap <= radius then
+			hurt(defense, math.floor(damage * (1 - (1 - edge) * gap / radius) + 0.5))
 		end
 	end
 end
@@ -643,13 +643,7 @@ function DefenseService.start(
 	end
 	state.Parent = ReplicatedStorage
 	folder.Parent = workspace
-	EnemyService.setDefenses(
-		DefenseService.targets,
-		DefenseService.walls,
-		DefenseService.attacked,
-		DefenseService.daze,
-		DefenseService.blast
-	)
+	EnemyService.setDefenses(DefenseService.targets, DefenseService.walls, DefenseService.attacked, DefenseService.daze)
 	WeaponService.setNearTrap(DefenseService.nearTrap)
 	-- A new Specialization reaches every one of the player's defenses of that form (PerkRules.ATTR.Specs).
 	-- Its zone and max HP follow first, so Trap and Tower reload both on the Specs change.
