@@ -22,4 +22,5 @@ Roblox game. Code rules: [ROBLOX.md](ROBLOX.md). Concept: [DESIGN.md](DESIGN.md)
 - Target the studio named `Match.rbxl` or `Lobby.rbxl` (`list_roblox_studios`). Most tests run in the match place.
 - `execute_luau` gets fresh copies of modules, so it cannot reach a running service's state; read attributes or fire remotes instead. In Edit mode it can return a stale cached module after a sync, so run pure-logic tests in a playtest.
 - Edit scripts as files only; Rojo syncs them. Use MCP to read the tree/output, run playtests, and make Studio-only changes (record them).
+- Right after starting a playtest, free the user's mouse first: Client `game.Players.LocalPlayer:SetAttribute("MouseFreeTest", true)`.
 - Always stop a playtest you started.

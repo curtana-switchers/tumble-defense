@@ -29,6 +29,8 @@ local KICK_SIDEWAYS = 0.4
 local KICK_MAX = 8
 -- Toggles the free cursor.
 local FREE_KEY = Enum.KeyCode.LeftControl
+-- A LocalPlayer attribute (boolean) that never locks the cursor, so automated Studio tests leave the mouse free.
+local FREE_TEST = "MouseFreeTest"
 
 local CameraController = {}
 
@@ -127,7 +129,9 @@ function CameraController.start()
 		-- Not over an open menu or outside Build/Combat (the perk pick), where it would grab the cursor.
 		local wantsAim = touchAim or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
 		aiming = canAim and lockable and not menuOpen and wantsAim
-		locked = alive and (aiming or (lockable and not freed and not menuOpen))
+		locked = alive
+			and player:GetAttribute(FREE_TEST) ~= true
+			and (aiming or (lockable and not freed and not menuOpen))
 
 		blend += ((if aiming then 1 else 0) - blend) * (1 - math.exp(-EASE_RATE * dt))
 		camera.FieldOfView = Config.CAMERA_FOV + (Config.CAMERA_AIM_FOV - Config.CAMERA_FOV) * blend
