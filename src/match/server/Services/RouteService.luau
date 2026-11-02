@@ -119,6 +119,7 @@ function RouteService.start(arena: Instance)
 		state:SetAttribute(name, value)
 	end
 	state.Parent = ReplicatedStorage
+	EnemyService.setWalls(grid)
 	-- A spawn off the walk grid or walled in is a map bug: without routes no enemy could spawn.
 	assert(refresh(), `[RouteService] {arena.Name}: some EnemySpawn has no way to the Core`)
 

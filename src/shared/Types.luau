@@ -469,13 +469,21 @@ export type Pit = { cframe: CFrame, size: Vector3 }
 
 -- Everything enemy motion needs to know about the arena. `routes` are the ways from the spawns to the Core
 -- (see FlowField); each enemy walks one. `min`/`max` bound the floor (X and Z only); the floor is flat at
--- the path's height. See EnemyRules.
-export type EnemyField = { routes: { EnemyPath }, pits: { Pit }, min: Vector3, max: Vector3 }
+-- the path's height. `walls` = the walk grid (FlowField.Grid has these fields too): knocked enemies bounce off
+-- its closed cells and its edge. See EnemyRules.
+export type EnemyField = { routes: { EnemyPath }, pits: { Pit }, min: Vector3, max: Vector3, walls: WalkGrid? }
+
+-- A walk grid's cells (FlowField): numbered column + (row - 1) * columns from the cell at `min`.
+export type WalkGrid = { min: Vector3, cell: number, columns: number, rows: number, open: { [number]: true } }
 
 -- A launch: from `origin` (ground position, may be in the air) with `velocity` at server time `at`.
 -- `rejoinMax` = the furthest path distance the enemy may walk back onto, so knocks never move it forward.
 -- `speed`: how fast it walks back to the path.
 export type Knock = { origin: Vector3, velocity: Vector3, at: number, rejoinMax: number, speed: number }
+
+-- One straight stretch of a knock's flight or skid: from ground point `start` at server time `at` with
+-- horizontal `velocity` (a skid slows by Config.KNOCK_FRICTION). `bounce` = it starts at a wall bounce.
+export type KnockLeg = { at: number, start: Vector3, velocity: Vector3, bounce: boolean }
 
 -- Air: flying. Slide: skidding to a stop. Return: walking back to the path. Fall: dropping into a pit.
 export type KnockPhase = "Air" | "Slide" | "Return" | "Fall" | "Walk"
@@ -489,11 +497,12 @@ export type KnockPlan = {
 	radius: number,
 	speed: number,
 	landAt: number,
-	slideStart: Vector3,
-	slideVelocity: Vector3,
+	-- The flight's legs (height comes from the launch alone) and the skid's, each ending where the next starts.
+	flight: { KnockLeg },
+	slide: { KnockLeg },
 	returnAt: number,
-	returnStart: Vector3,
-	rejoinPoint: Vector3,
+	-- The walk back: from where the skid stopped, around walls, to `rejoinDistance` on `path`.
+	returnPath: { Vector3 },
 	rejoinDistance: number,
 	-- Set when the enemy falls into a pit: where and when it starts dropping, and the pit it drops into.
 	fallAt: number?,

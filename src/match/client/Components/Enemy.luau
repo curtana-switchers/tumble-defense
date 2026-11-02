@@ -26,6 +26,7 @@ local EnemyLook = require(script.Parent.Parent.EnemyLook)
 local MatchHud = require(script.Parent.Parent.Controllers.MatchHud)
 local Sounds = require(script.Parent.Parent.Sounds)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
+local FlowField = require(ReplicatedStorage.Shared.FlowField)
 local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -53,6 +54,10 @@ local MULTIPLIER_COLOR = Color3.fromRGB(255, 214, 80)
 local ARMOR_COLOR = Color3.fromRGB(200, 205, 215)
 -- A status's sound plays at most this often across all enemies, so a splash doesn't stack a dozen.
 local STATUS_SOUND_GAP = 0.2
+-- A wall bounce (EnemyRules.bounces) thuds and puffs dust, unless this client saw it this many seconds late.
+local BOUNCE_LATE = 0.3
+local BOUNCE_SOUND_GAP = 0.06
+local DUST_COLOR = Color3.fromRGB(225, 218, 200)
 
 type Shown = { stats: Types.StatusStats, stacks: number }
 
@@ -177,6 +182,8 @@ return function(instance: Instance): Types.Cleanup
 	end
 
 	local field = EnemyRules.readField(folder:GetAttributes())
+	local walk = ReplicatedStorage:FindFirstChild(FlowField.FOLDER)
+	field.walls = if walk then EnemyRules.readWalls(walk:GetAttributes()) else nil
 	local path = EnemyRules.route(field, instance:GetAttribute(ATTR.Route), instance:GetAttribute(ATTR.Lane))
 	local enemyLook = EnemyLook.build(instance.Name, kind :: Types.EnemyKind, stats)
 	local model, body = enemyLook.model, enemyLook.root
@@ -207,6 +214,8 @@ return function(instance: Instance): Types.Cleanup
 	local last: Vector3? = nil
 	local plan: Types.KnockPlan? = nil
 	local planAt: number? = nil
+	local bounces: { { at: number, point: Vector3 } } = {}
+	local bounced = 0
 	local hp = attributes[ATTR.Hp]
 	local hurtAt = -math.huge
 	local defeated = false
@@ -306,8 +315,9 @@ return function(instance: Instance): Types.Cleanup
 		if not knock then
 			plan, planAt = nil, nil
 		elseif knock.at ~= planAt then
-			plan = EnemyRules.plan(field, path, knock, radius)
-			planAt = knock.at
+			local newPlan = EnemyRules.plan(field, path, knock, radius)
+			plan, planAt = newPlan, knock.at
+			bounces, bounced = EnemyRules.bounces(newPlan), 0
 		end
 
 		local position, direction, phase, spin
@@ -346,6 +356,13 @@ return function(instance: Instance): Types.Cleanup
 		body.CFrame = CFrame.new(center) * tumble * CFrame.lookAt(Vector3.zero, look)
 		local camera = workspace.CurrentCamera
 		lastCenter = center
+		while plan and bounced < #bounces and time >= bounces[bounced + 1].at do
+			bounced += 1
+			if time - bounces[bounced].at < BOUNCE_LATE then
+				Sounds.playSpaced("WallThud", BOUNCE_SOUND_GAP, center)
+				Effects.burst(center, DUST_COLOR, 10, 15, radius * 0.5)
+			end
+		end
 		if auraLook then
 			AuraLook.step(auraLook, Vector3.new(position.X, groundY, position.Z), time)
 		end

@@ -194,6 +194,30 @@ function EnemyRules.readField(attributes: { [string]: unknown }): Types.EnemyFie
 	}
 end
 
+-- The walk grid from FlowField.encode's attributes (the FlowField.FOLDER folder's), or nil until they are all
+-- there. Just what knocks bounce off (EnemyField.walls).
+function EnemyRules.readWalls(attributes: { [string]: unknown }): Types.WalkGrid?
+	local min, cell, columns, rows, open =
+		attributes.Min, attributes.Cell, attributes.Columns, attributes.Rows, attributes.Open
+	if
+		typeof(min) ~= "Vector3"
+		or typeof(cell) ~= "number"
+		or typeof(columns) ~= "number"
+		or typeof(rows) ~= "number"
+		or typeof(open) ~= "string"
+		or #open ~= columns * rows
+	then
+		return nil
+	end
+	local cells: { [number]: true } = {}
+	for i = 1, #open do
+		if string.byte(open, i) == 49 then -- "1"
+			cells[i] = true
+		end
+	end
+	return { min = min, cell = cell, columns = columns, rows = rows, open = cells }
+end
+
 local function flat(vector: Vector3): Vector3
 	return Vector3.new(vector.X, 0, vector.Z)
 end
@@ -390,9 +414,244 @@ local function dropTime(vy: number, height: number): number
 	return (vy + math.sqrt(math.max(0, vy * vy + 2 * g * math.max(0, height)))) / g
 end
 
+-- A knocked center keeps at most this share of a cell from walls, so big enemies still bounce down corridors
+-- one cell wide.
+local WALL_REACH = 0.45
+-- How far a bounce leaves its wall, so the next leg starts outside it.
+local WALL_GAP = 1e-3
+
+-- The cell under `point` on the walk grid, as its column and row (either may be off the grid).
+local function gridCoords(walls: Types.WalkGrid, point: Vector3): (number, number)
+	local offset = point - walls.min
+	return math.floor(offset.X / walls.cell) + 1, math.floor(offset.Z / walls.cell) + 1
+end
+
+local function cellCenter(walls: Types.WalkGrid, column: number, row: number): Vector3
+	return walls.min + Vector3.new((column - 0.5) * walls.cell, 0, (row - 0.5) * walls.cell)
+end
+
+-- True when a knocked body can't be in the cell at (column, row): off the grid, or closed and not over a pit
+-- (enemies still fly and skid into pits, whose floor may be missing).
+local function solidCell(field: Types.EnemyField, walls: Types.WalkGrid, column: number, row: number): boolean
+	if column < 1 or row < 1 or column > walls.columns or row > walls.rows then
+		return true
+	end
+	if walls.open[column + (row - 1) * walls.columns] then
+		return false
+	end
+	return EnemyRules.pitAt(field, cellCenter(walls, column, row)) == nil
+end
+
+-- Where the ground segment a -> b first brings a center of `radius` against a wall: how far along (0..1, more
+-- than 1 when it doesn't) and the wall's normal, or nil. Walls are the solid walk cells (solidCell) grown by
+-- `radius`, or without a walk grid the floor bounds. A wall the segment starts inside of is ignored, so a body
+-- pressed into one gets out.
+local function hitWall(field: Types.EnemyField, a: Vector3, b: Vector3, radius: number): (number, Vector3?)
+	local delta = flat(b - a)
+	local best, normal: Vector3? = math.huge, nil
+	local function box(lowX: number, highX: number, lowZ: number, highZ: number)
+		if a.X > lowX and a.X < highX and a.Z > lowZ and a.Z < highZ then
+			return
+		end
+		-- Slab test: when the segment is inside each axis's band, and the face it enters through last.
+		local enter, leave, face: Vector3? = -math.huge, 1, nil
+		if math.abs(delta.X) < 1e-9 then
+			if a.X <= lowX or a.X >= highX then
+				return
+			end
+		else
+			local near, far = (lowX - a.X) / delta.X, (highX - a.X) / delta.X
+			if near > far then
+				near, far = far, near
+			end
+			if near > enter then
+				enter, face = near, Vector3.new(-math.sign(delta.X), 0, 0)
+			end
+			leave = math.min(leave, far)
+		end
+		if math.abs(delta.Z) < 1e-9 then
+			if a.Z <= lowZ or a.Z >= highZ then
+				return
+			end
+		else
+			local near, far = (lowZ - a.Z) / delta.Z, (highZ - a.Z) / delta.Z
+			if near > far then
+				near, far = far, near
+			end
+			if near > enter then
+				enter, face = near, Vector3.new(0, 0, -math.sign(delta.Z))
+			end
+			leave = math.min(leave, far)
+		end
+		if face and enter >= 0 and enter < leave and enter < best then
+			best, normal = enter, face
+		end
+	end
+
+	local walls = field.walls
+	if not walls then
+		-- Leaving the floor bounds: each side is the near face of a huge box.
+		local far = 1e6
+		box(-far, field.min.X + radius, -far, far)
+		box(field.max.X - radius, far, -far, far)
+		box(-far, far, -far, field.min.Z + radius)
+		box(-far, far, field.max.Z - radius, far)
+		return best, normal
+	end
+	local reach = math.min(radius, walls.cell * WALL_REACH)
+	local c1, r1 = gridCoords(walls, a:Min(b) - Vector3.one * (reach + walls.cell))
+	local c2, r2 = gridCoords(walls, a:Max(b) + Vector3.one * (reach + walls.cell))
+	-- One ring off the grid is enough: it walls the whole edge.
+	for row = math.max(r1, 0), math.min(r2, walls.rows + 1) do
+		for column = math.max(c1, 0), math.min(c2, walls.columns + 1) do
+			if solidCell(field, walls, column, row) then
+				local low = walls.min
+					+ Vector3.new((column - 1) * walls.cell - reach, 0, (row - 1) * walls.cell - reach)
+				local size = walls.cell + 2 * reach
+				box(low.X, low.X + size, low.Z, low.Z + size)
+			end
+		end
+	end
+	return best, normal
+end
+
+-- Traces a flight (`friction` 0, for `duration` seconds) or a skid (slowing by `friction` until it stops) from
+-- ground point `start` at server time `at` with horizontal `velocity`, bouncing off walls (hitWall) up to
+-- `bounces` times; past that a wall stops it. Appends its legs to `legs` and returns where and when it ends
+-- and the bounces left.
+local function trace(
+	field: Types.EnemyField,
+	legs: { Types.KnockLeg },
+	start: Vector3,
+	velocity: Vector3,
+	at: number,
+	duration: number,
+	friction: number,
+	radius: number,
+	bounces: number
+): (Vector3, number, number)
+	local endsAt = at + duration
+	local bounce = false
+	while true do
+		table.insert(legs, { at = at, start = start, velocity = velocity, bounce = bounce })
+		local speed = velocity.Magnitude
+		local time = if friction > 0 then speed / friction else endsAt - at
+		if speed < 1e-3 or time <= 0 then
+			return start, if friction > 0 then at else endsAt, bounces
+		end
+		local length = speed * time - friction * time * time / 2
+		local direction = velocity / speed
+		local alpha, normal = hitWall(field, start, start + direction * length, radius)
+		if not normal then
+			return start + direction * length, at + time, bounces
+		end
+		local d = alpha * length
+		local t = if friction > 0
+			then (speed - math.sqrt(math.max(0, speed * speed - 2 * friction * d))) / friction
+			else d / speed
+		start = start + direction * d + normal * WALL_GAP
+		at += t
+		local hitVelocity = direction * (speed - friction * t)
+		if bounces > 0 then
+			velocity = (hitVelocity - normal * 2 * hitVelocity:Dot(normal)) * Config.KNOCK_BOUNCE_KEEP
+			bounces -= 1
+		else
+			velocity = Vector3.zero
+		end
+		bounce = true
+	end
+end
+
+-- The leg of `legs` running at `now` (the first before it starts).
+local function legAt(legs: { Types.KnockLeg }, now: number): Types.KnockLeg
+	local leg = legs[1]
+	for i = 2, #legs do
+		if legs[i].at > now then
+			break
+		end
+		leg = legs[i]
+	end
+	return leg
+end
+
+-- Walk-grid steps for `walkBack`: 8 ways, diagonals only past open corners.
+local STEPS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
+
+-- The way an enemy walks from `from` to `to`: straight when no wall is in the way, else through open walk cells
+-- (fewest steps), cutting every corner it can see past. Ground points, `from` first and `to` last.
+local function walkBack(field: Types.EnemyField, from: Vector3, to: Vector3): { Vector3 }
+	local walls = field.walls
+	local function clear(a: Vector3, b: Vector3): boolean
+		return (hitWall(field, a, b, 0)) > 1
+	end
+	if not walls or clear(from, to) then
+		return { from, to }
+	end
+	local columns = walls.columns
+	local function free(column: number, row: number): boolean
+		return not solidCell(field, walls, column, row)
+	end
+	local fc, fr = gridCoords(walls, from)
+	local tc, tr = gridCoords(walls, to)
+	if not free(fc, fr) or not free(tc, tr) then
+		return { from, to }
+	end
+	-- Breadth-first from `from`'s cell until `to`'s.
+	local first, goal = fc + (fr - 1) * columns, tc + (tr - 1) * columns
+	local cameFrom: { [number]: number } = { [first] = 0 }
+	local queue, head = { first }, 1
+	while head <= #queue and not cameFrom[goal] do
+		local i = queue[head]
+		head += 1
+		local column, row = (i - 1) % columns + 1, (i - 1) // columns + 1
+		for _, step in STEPS do
+			local c, r = column + step[1], row + step[2]
+			local n = c + (r - 1) * columns
+			if
+				free(c, r)
+				and not cameFrom[n]
+				and (step[1] == 0 or step[2] == 0 or (free(c, row) and free(column, r)))
+			then
+				cameFrom[n] = i
+				table.insert(queue, n)
+			end
+		end
+	end
+	if not cameFrom[goal] then
+		return { from, to }
+	end
+	local cells: { number } = {}
+	local i = goal
+	while i ~= 0 do
+		table.insert(cells, 1, i)
+		i = cameFrom[i]
+	end
+	-- From each point on, the furthest cell center still in sight (at least the next cell), until `to` is.
+	local points = { from }
+	local k = 1
+	while k < #cells and not clear(points[#points], to) do
+		local here = points[#points]
+		local j = #cells
+		while j > k + 1 do
+			local c = cells[j]
+			if clear(here, cellCenter(walls, (c - 1) % columns + 1, (c - 1) // columns + 1)) then
+				break
+			end
+			j -= 1
+		end
+		local c = cells[j]
+		local center = cellCenter(walls, (c - 1) % columns + 1, (c - 1) // columns + 1)
+		table.insert(points, Vector3.new(center.X, from.Y, center.Z))
+		k = j
+	end
+	table.insert(points, to)
+	return points
+end
+
 -- Works out a whole knock: fly, land, skid, then walk back to `path` (the enemy's route), or drop into a pit
--- on the way (landing, skidding or walking back). Server and clients both run this, so one set of attributes
--- describes the whole motion. The skid's pit check ignores the floor bounds.
+-- on the way (landing, skidding or walking back). Flight and skid bounce off walls and floor edges
+-- (Config.KNOCK_BOUNCE_KEEP, Config.KNOCK_BOUNCES between them) and the walk back goes around them. Server and
+-- clients both run this, so one set of attributes describes the whole motion.
 function EnemyRules.plan(
 	field: Types.EnemyField,
 	path: Types.EnemyPath,
@@ -403,10 +662,11 @@ function EnemyRules.plan(
 	local ground = EnemyRules.groundY(field)
 	local velocity = knock.velocity
 	local airTime = dropTime(velocity.Y, knock.origin.Y - ground)
-	local landAt = knock.at + airTime
-	local landing = EnemyRules.clampBounds(field, ballistic(knock.origin, velocity, airTime), radius)
-	landing = Vector3.new(landing.X, ground, landing.Z)
-	local landVelocity = velocity - Vector3.new(0, Config.KNOCK_GRAVITY * airTime, 0)
+	local flight = {}
+	local start = EnemyRules.clampBounds(field, Vector3.new(knock.origin.X, ground, knock.origin.Z), radius)
+	local landing, landAt, bounces =
+		trace(field, flight, start, flat(velocity), knock.at, airTime, 0, radius, Config.KNOCK_BOUNCES)
+	local landVelocity = flight[#flight].velocity + Vector3.new(0, velocity.Y - Config.KNOCK_GRAVITY * airTime, 0)
 
 	local plan: Types.KnockPlan = {
 		knock = knock,
@@ -414,17 +674,16 @@ function EnemyRules.plan(
 		radius = radius,
 		speed = speed,
 		landAt = landAt,
-		slideStart = landing,
-		slideVelocity = Vector3.zero,
+		flight = flight,
+		slide = { { at = landAt, start = landing, velocity = Vector3.zero, bounce = false } },
 		returnAt = landAt,
-		returnStart = landing,
-		rejoinPoint = landing,
+		returnPath = { landing, landing },
 		rejoinDistance = 0,
 		pitted = false,
 		endsAt = landAt,
 	}
-	local function fall(pit: Types.Pit, at: number, start: Vector3, fallVelocity: Vector3)
-		plan.pit, plan.fallAt, plan.fallStart, plan.fallVelocity = pit, at, start, fallVelocity
+	local function fall(pit: Types.Pit, at: number, from: Vector3, fallVelocity: Vector3)
+		plan.pit, plan.fallAt, plan.fallStart, plan.fallVelocity = pit, at, from, fallVelocity
 		plan.pitted = true
 		plan.returnAt = at
 		plan.endsAt = at + dropTime(fallVelocity.Y, ground - pitBottom(pit))
@@ -436,40 +695,45 @@ function EnemyRules.plan(
 		return plan
 	end
 
-	local skid = flat(landVelocity) * Config.KNOCK_SLIDE_KEEP
-	local skidSpeed = skid.Magnitude
 	local friction = Config.KNOCK_FRICTION
-	plan.slideVelocity = skid
-	local slideEnd = landing
-	if skidSpeed > 1e-3 then
-		local direction = skid / skidSpeed
-		local length = skidSpeed * skidSpeed / (2 * friction)
-		slideEnd = landing + direction * length
-		local pit, alpha = pitEntry(field, landing, slideEnd)
-		if pit then
-			local d = alpha * length
-			local t = (skidSpeed - math.sqrt(math.max(0, skidSpeed * skidSpeed - 2 * friction * d))) / friction
-			fall(pit, landAt + t, landing + direction * d, direction * (skidSpeed - friction * t))
+	local slide = {}
+	local slideEnd, stopAt =
+		trace(field, slide, landing, flat(landVelocity) * Config.KNOCK_SLIDE_KEEP, landAt, 0, friction, radius, bounces)
+	plan.slide = slide
+	for i, leg in slide do
+		local legEnd = if slide[i + 1] then slide[i + 1].start else slideEnd
+		local pit, alpha = pitEntry(field, leg.start, legEnd)
+		local legSpeed = leg.velocity.Magnitude
+		if pit and legSpeed > 1e-3 then
+			local d = alpha * (legEnd - leg.start).Magnitude
+			local t = (legSpeed - math.sqrt(math.max(0, legSpeed * legSpeed - 2 * friction * d))) / friction
+			local direction = leg.velocity / legSpeed
+			fall(pit, leg.at + t, leg.start + direction * d, direction * (legSpeed - friction * t))
 			return plan
 		end
-		slideEnd = EnemyRules.clampBounds(field, slideEnd, radius)
 	end
-	plan.returnAt = landAt + skidSpeed / friction
-	plan.returnStart = slideEnd
+	slideEnd = EnemyRules.clampBounds(field, slideEnd, radius)
+	plan.returnAt = stopAt
 	plan.rejoinDistance = EnemyRules.closestDistance(path, slideEnd, knock.rejoinMax)
-	plan.rejoinPoint = EnemyRules.sample(path, plan.rejoinDistance)
-	local toward = flat(plan.rejoinPoint - slideEnd)
-	local gap = toward.Magnitude
-	plan.endsAt = plan.returnAt + if speed > 0 then gap / speed else 0
-	local pit, alpha = pitEntry(field, slideEnd, plan.rejoinPoint)
-	if pit and gap > 1e-3 and speed > 0 then
-		-- Walks into it on the way back: the Return phase runs until then.
-		local at = plan.returnAt + alpha * gap / speed
-		plan.pit, plan.fallAt, plan.fallStart, plan.fallVelocity =
-			pit, at, slideEnd + toward * alpha, toward.Unit * speed
-		plan.pitted = true
-		plan.endsAt = at + dropTime(0, ground - pitBottom(pit))
+	local returnPath = walkBack(field, slideEnd, (EnemyRules.sample(path, plan.rejoinDistance)))
+	plan.returnPath = returnPath
+	local walked = 0
+	for i = 1, #returnPath - 1 do
+		local a, b = returnPath[i], returnPath[i + 1]
+		local gap = flat(b - a).Magnitude
+		local pit, alpha = pitEntry(field, a, b)
+		if pit and gap > 1e-3 and speed > 0 then
+			-- Walks into it on the way back: the Return phase runs until then.
+			local at = stopAt + (walked + alpha * gap) / speed
+			plan.pit, plan.fallAt, plan.fallStart, plan.fallVelocity =
+				pit, at, a:Lerp(b, alpha), flat(b - a).Unit * speed
+			plan.pitted = true
+			plan.endsAt = at + dropTime(0, ground - pitBottom(pit))
+			return plan
+		end
+		walked += gap
 	end
+	plan.endsAt = stopAt + if speed > 0 then walked / speed else 0
 	return plan
 end
 
@@ -493,30 +757,50 @@ function EnemyRules.planAt(
 	if now < plan.landAt then
 		local t = math.max(0, now - knock.at)
 		local airTime = plan.landAt - knock.at
-		-- Whole turns only, so it lands upright.
+		-- Whole turns only, so it lands upright. It keeps facing its launch, so a bounce sends it flying backwards.
 		local turns = math.max(1, math.floor(airTime * TUMBLE_SPINS + 0.5))
-		local point = EnemyRules.clampBounds(field, ballistic(knock.origin, knock.velocity, t), plan.radius)
-		return point, facing, "Air", 2 * math.pi * turns * t / airTime
+		local leg = legAt(plan.flight, now)
+		local point = leg.start + leg.velocity * math.max(0, now - leg.at)
+		point = Vector3.new(point.X, ballistic(knock.origin, knock.velocity, t).Y, point.Z)
+		return EnemyRules.clampBounds(field, point, plan.radius), facing, "Air", 2 * math.pi * turns * t / airTime
 	end
 	if now < plan.returnAt then
-		local skidSpeed = plan.slideVelocity.Magnitude
-		local t = math.min(now - plan.landAt, skidSpeed / Config.KNOCK_FRICTION)
-		local direction = if skidSpeed > 1e-3 then plan.slideVelocity / skidSpeed else facing
+		local leg = legAt(plan.slide, now)
+		local skidSpeed = leg.velocity.Magnitude
+		local t = math.clamp(now - leg.at, 0, skidSpeed / Config.KNOCK_FRICTION)
+		local direction = if skidSpeed > 1e-3 then leg.velocity / skidSpeed else facing
 		local travelled = skidSpeed * t - Config.KNOCK_FRICTION * t * t / 2
-		return EnemyRules.clampBounds(field, plan.slideStart + direction * travelled, plan.radius), facing, "Slide", 0
+		return EnemyRules.clampBounds(field, leg.start + direction * travelled, plan.radius), facing, "Slide", 0
 	end
 	if now < plan.endsAt then
-		local toward = flat(plan.rejoinPoint - plan.returnStart)
-		local gap = toward.Magnitude
-		local alpha = if gap > 1e-3 then math.min(1, plan.speed * (now - plan.returnAt) / gap) else 1
-		return plan.returnStart:Lerp(plan.rejoinPoint, alpha),
-			if toward.Magnitude > 1e-3 then toward.Unit else facing,
-			"Return",
-			0
+		local left = plan.speed * (now - plan.returnAt)
+		local points = plan.returnPath
+		for i = 1, #points - 1 do
+			local toward = flat(points[i + 1] - points[i])
+			local gap = toward.Magnitude
+			if left < gap or i == #points - 1 then
+				local alpha = if gap > 1e-3 then math.min(1, left / gap) else 1
+				return points[i]:Lerp(points[i + 1], alpha), if gap > 1e-3 then toward.Unit else facing, "Return", 0
+			end
+			left -= gap
+		end
 	end
 	local distance = math.min(plan.rejoinDistance + plan.speed * (now - plan.endsAt), plan.path.length)
 	local point, direction = EnemyRules.sample(plan.path, distance)
 	return point, direction, "Walk", 0
+end
+
+-- Each wall bounce of `plan` before any fall (server time and ground point), in order.
+function EnemyRules.bounces(plan: Types.KnockPlan): { { at: number, point: Vector3 } }
+	local list = {}
+	for _, legs in { plan.flight, plan.slide } do
+		for _, leg in legs do
+			if leg.bounce and (not plan.fallAt or leg.at < plan.fallAt) then
+				table.insert(list, { at = leg.at, point = leg.start })
+			end
+		end
+	end
+	return list
 end
 
 assert(#Config.COMBO_MULTIPLIER > 0, "Config.COMBO_MULTIPLIER is empty")

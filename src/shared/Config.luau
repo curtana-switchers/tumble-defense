@@ -1111,6 +1111,8 @@ Config.SOUNDS = {
 	BoomerangThrow = { id = "115856850294499", volume = 0.5, pitch = 1.2 },
 	BoomerangWhirr = { id = "125644738034888", volume = 0.3, pitch = 1.6 },
 	BoomerangHit = { id = "77164777909556", volume = 0.5, pitch = 1.5 },
+	-- A knocked enemy hitting a wall (0.3.4.4): stand-in too.
+	WallThud = { id = "104998784598864", volume = 0.5, pitch = 0.6 },
 	PlaceDefense = { id = "98953938446299", volume = 0.6, pitch = 1 },
 	SellDefense = { id = "117629454577820", volume = 0.6, pitch = 1 },
 	UpgradeDefense = { id = "93901473406128", volume = 0.7, pitch = 1 },
@@ -1470,6 +1472,10 @@ Config.KNOCK_SLIDE_KEEP = 0.5
 Config.KNOCK_FRICTION = 60
 -- Launch speed cap, after knockback scaling.
 Config.KNOCK_MAX_SPEED = 160
+-- Knocked enemies bounce off walls and floor edges, keeping this share of horizontal speed each time, up to
+-- KNOCK_BOUNCES times; after that a wall stops them dead.
+Config.KNOCK_BOUNCE_KEEP = 0.6
+Config.KNOCK_BOUNCES = 3
 
 -- Juggle (EnemyRules.juggleCount): hits from different defenses while an enemy is still flying or skidding.
 -- Each step past the first adds JUGGLE_DAMAGE of the hit's damage and pays JUGGLE_COINS, split like kill

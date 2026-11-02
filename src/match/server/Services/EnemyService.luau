@@ -757,6 +757,12 @@ local function checkWall(
 	end
 end
 
+-- Knocked enemies bounce off the walk grid's closed cells and edge (EnemyRules.plan). Clients read the same grid
+-- from RouteService's FlowField.FOLDER. Call before the first spawn.
+function EnemyService.setWalls(walls: Types.WalkGrid)
+	field.walls = walls
+end
+
 -- Uses `pits` as Tumble Pits and `min`/`max` as the floor bounds; routes come from `setRoutes`, before the
 -- first spawn. `onReachedCore` gets the Core damage of each enemy that walks to the end; that enemy is
 -- removed. Call once.
