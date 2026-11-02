@@ -1272,6 +1272,8 @@ Config.SOUNDS = {
 	-- A knocked enemy hitting a wall.
 	WallThud = { id = "116448031856969", volume = 0.5, pitch = 1 },
 	WallSlam = { id = "116448031856969", volume = 0.9, pitch = 0.7 },
+	-- A critical weapon hit (stand-in: the shutter clang, higher).
+	Crit = { id = "86486480366295", volume = 0.7, pitch = 1.5 },
 	-- Thorn Hedge pricks.
 	HedgePrick = { id = "76327922661293", volume = 0.4, pitch = 1 },
 	PlaceDefense = { id = "98953938446299", volume = 0.6, pitch = 1 },
@@ -1605,6 +1607,15 @@ Config.SURFACE_REACH = 1.5
 -- Seconds between each step of a spreading combo.
 Config.SURFACE_SPREAD_DELAY = 0.12
 
+-- Critical hits (DESIGN: Critical hits): every weapon hit (not arcs, Infusion follow-ups or traps) has `chance` to
+-- deal `damage` times as much; an enemy that is Knocked or has one of `primedStatuses` adds `primedChance`.
+Config.CRIT = table.freeze({
+	chance = 0.1,
+	damage = 1.5,
+	primedChance = 0.15,
+	primedStatuses = { "Exposed", "Staggered" } :: { Types.StatusId },
+})
+
 -- How far back the server rewinds enemies to match what a lagging player saw, at most.
 Config.HIT_REWIND_MAX = 0.2
 -- How early an attack may arrive and still count, for network jitter. It never raises the attack rate.
@@ -1749,6 +1760,14 @@ Config.PERKS = {
 		text = "+35% damage to large enemies",
 		tradeoff = "-20% damage to smaller ones",
 		bonus = { against = "Large", value = 1.35, otherwise = 0.8 },
+	},
+	Precision = {
+		displayName = "Precision",
+		order = 6.5,
+		kind = "Technique",
+		text = "+20% crit chance, crits deal 2x",
+		tradeoff = "-20% damage on other hits",
+		crit = { chance = 0.2, damage = 2, otherwise = 0.8 },
 	},
 	Bruiser = {
 		displayName = "Bruiser",

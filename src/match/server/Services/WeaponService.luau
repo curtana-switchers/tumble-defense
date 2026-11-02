@@ -19,7 +19,7 @@
 -- what they hit.
 -- In Studio, ServerStorage.DebugEquipWeapon (BindableEvent: player, weapon id) equips any weapon, for tests, and a
 -- player with the DebugHits attribute (set on the server) gets every ray strike printed: origin, aim, wall and
--- how far each enemy is from the shot.
+-- how far each enemy is from the shot. A player's DebugCrit attribute (a number) sets their crit chance (Config.CRIT).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -77,6 +77,8 @@ end
 -- Seconds an attack sent while a thrown weapon is still out waits for it to come back (the thrower's client
 -- sees its own copy land a little sooner or later).
 local THROWN_QUEUE = 0.4
+-- Rolls weapon crits (PerkRules.crit).
+local critRandom = Random.new()
 
 -- Gives a character its holder's weapon in hand, replacing any it had.
 local function arm(player: Player, character: Model)
@@ -315,7 +317,16 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			knocked = EnemyService.isKnocked(instance),
 			large = DefenseRules.isLarge(body.radius),
 		}
-		local dealt = damage * PerkRules.hitBonus(threads, target)
+		local critChance, critDamage, otherwise = PerkRules.crit(threads, target)
+		local forced = if RunService:IsStudio() then player:GetAttribute("DebugCrit") else nil
+		if typeof(forced) == "number" then
+			critChance = forced
+		end
+		local crit = critRandom:NextNumber() < critChance
+		local dealt = damage * PerkRules.hitBonus(threads, target) * (if crit then critDamage else otherwise)
+		if crit then
+			EnemyService.showCrit(instance)
+		end
 		local killed = EnemyService.hit(instance, dealt, stats.element)
 		for _, chosen in arcing do
 			arc(chosen, body, dealt, now())

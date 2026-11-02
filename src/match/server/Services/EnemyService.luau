@@ -597,6 +597,13 @@ function EnemyService.hit(instance: Folder, amount: number, element: Types.Eleme
 	return EnemyService.damage(instance, total, element, piercesArmor)
 end
 
+-- Shows the next hit on an enemy as a critical one (its client pops a crit number). Call before the hit.
+function EnemyService.showCrit(instance: Folder)
+	if enemies[instance] then
+		instance:SetAttribute(ATTR.CritAt, now())
+	end
+end
+
 -- Calls `listener` with the ground position and element of every hit.
 function EnemyService.onHit(listener: (position: Vector3, element: Types.Element) -> ())
 	hitListener = listener

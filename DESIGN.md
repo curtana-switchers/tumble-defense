@@ -278,7 +278,7 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 | Finisher ✓ | Bonus damage below an HP threshold | None vs healthy enemies |
 | Spellbreaker | Hits interrupt casts | Shared internal cooldown |
 | Rapid Tempo ✓ | Faster attacks | Less damage per attack |
-| Weak Point | Bonus on weak points | Less damage elsewhere |
+| Precision ✓ | +20% crit chance, crits deal 2x | Less damage on other hits |
 | Heavy Impact ✓ | Bonus vs large enemies | Less vs small |
 | Bruiser ✓ | Applies Bruised | Less immediate damage |
 | Ricochet ✓ | Projectiles bounce to a nearby enemy | Falloff per bounce |
@@ -325,7 +325,7 @@ Agreed 2026-11-02:
 - **Orc Shaman** (Caster, medium): each rolls a school, shown by robe colour and particles. Hexer: bolts Hush/Daze the nearest trap. Warder: temporary magic shields on nearby enemies. Curser: slow, dodgeable curse bolts that Slow or Weaken players.
 - **Elite** ✓ (modifier, any kind): bigger, 3x HP, crown and gold glow, 3x coins, crowd-control resistance, more Core damage, plus one random trait ✓ (label "Elite · <trait>", motes in its color): **Enrage** (below half HP, +20% speed for good), **Splitter** (on death, 2 normal copies of its kind, smaller, half coins, silver crown; not when it falls in a pit), **Rebound** (knocks at half strength, then a 1 s charge at 2x speed), **Regenerating** (3 s unhurt: heals 3% max HP/s, never past the next 25/50/75% step above its lowest HP), **Rally** (other enemies within 10 studs +20% speed, ground ring), **Vampiric** (heals 50% of the damage it deals to players and defenses).
 
-**Weak points** (planned, 2026-11-02): every enemy kind has its own weak spots on named body parts; weapon hits on one deal bonus damage. Spots, visuals and the bonus are designed with the user.
+**Critical hits** ✓ (user 2026-11-02, replaced the planned weak points: aim assist, homing and arcing shots and melee made spots unreliable): every weapon hit has a 10% chance to crit for 1.5x, +15% against an enemy that is Exposed, Staggered or mid-knock (rewards setting up combos). Not arcs, Infusion follow-ups or traps. Crits pop flashy: a huge gold number with a red outline that punches in and shakes, "CRIT!" over it, a gold burst and a sound. Precision (Technique) builds on it. Numbers in Config.CRIT; balance 0.3.9.
 
 **Map hazard:** a Tumble Pit defeats any enemy that falls in ✓.
 

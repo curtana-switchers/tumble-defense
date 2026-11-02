@@ -15,6 +15,14 @@ local HUGE_SIZE = 90
 local HUGE_TIME = 1.6
 local HUGE_RISE = 5
 local BURST_LIFETIME = 0.5
+-- Crit numbers: bigger than a Combo Multiplier pop at first, punch in, shake, then settle and rise.
+local CRIT_SIZE = 80
+local CRIT_TIME = 1.2
+local CRIT_RISE = 4.5
+local CRIT_PUNCH = 1.2 -- extra scale at the start
+local CRIT_SHAKE = 14 -- degrees of wobble while it punches in
+local CRIT_COLOR = Color3.fromRGB(255, 214, 60)
+local CRIT_STROKE = Color3.fromRGB(150, 20, 10)
 
 local Effects = {}
 
@@ -29,6 +37,8 @@ type Number = {
 	drift: Vector3,
 	lifetime: number,
 	rise: number,
+	punch: number,
+	shake: number,
 }
 local numbers: { Number } = {}
 
@@ -45,7 +55,16 @@ local function anchor(position: Vector3): Part
 	return part
 end
 
-local function pop(position: Vector3, text: string, color: Color3, height: number, lifetime: number, rise: number)
+local function pop(
+	position: Vector3,
+	text: string,
+	color: Color3,
+	height: number,
+	lifetime: number,
+	rise: number,
+	punch: number?,
+	shake: number?
+): TextLabel
 	local part = anchor(position)
 	local gui = Instance.new("BillboardGui")
 	gui.AlwaysOnTop = true
@@ -64,11 +83,18 @@ local function pop(position: Vector3, text: string, color: Color3, height: numbe
 	label.Parent = gui
 	gui.Parent = part
 	local drift = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5)
-	table.insert(
-		numbers,
-		{ gui = gui, label = label, started = os.clock(), drift = drift, lifetime = lifetime, rise = rise }
-	)
+	table.insert(numbers, {
+		gui = gui,
+		label = label,
+		started = os.clock(),
+		drift = drift,
+		lifetime = lifetime,
+		rise = rise,
+		punch = punch or 0.4,
+		shake = shake or 0,
+	})
 	Debris:AddItem(part, lifetime + 0.1)
+	return label
 end
 
 -- Text that pops up at `position`, drifts up and fades. `big` for heavy hits and combos.
@@ -83,6 +109,16 @@ end
 
 function Effects.damageNumber(position: Vector3, amount: number, color: Color3, big: boolean)
 	Effects.popText(position, tostring(math.round(amount)), color, big)
+end
+
+-- A critical hit's number: huge, gold with a red outline, punching in with a shake, "CRIT!" over it.
+function Effects.critNumber(position: Vector3, amount: number)
+	local label =
+		pop(position, `{math.round(amount)}!`, CRIT_COLOR, CRIT_SIZE, CRIT_TIME, CRIT_RISE, CRIT_PUNCH, CRIT_SHAKE)
+	label.TextStrokeColor3 = CRIT_STROKE
+	local tag =
+		pop(position + Vector3.new(0, 1.6, 0), "CRIT!", CRIT_COLOR, BIG_NUMBER_SIZE, CRIT_TIME, CRIT_RISE, CRIT_PUNCH)
+	tag.TextStrokeColor3 = CRIT_STROKE
 end
 
 -- `count` particles flying out of `position` at up to `speed` studs per second.
@@ -120,9 +156,11 @@ RunService.RenderStepped:Connect(function()
 			-- Pops in a little bigger, rises fast then slows, fades over the second half.
 			local rise = 1 - (1 - alpha) ^ 2
 			entry.gui.StudsOffsetWorldSpace = Vector3.new(0, rise * entry.rise, 0) + entry.drift * rise
-			local scale = 1 + 0.4 * math.max(0, 1 - alpha * 6)
+			local punchIn = math.max(0, 1 - alpha * 6)
+			local scale = 1 + entry.punch * punchIn
 			entry.label.Size = UDim2.fromScale(scale, scale)
 			entry.label.Position = UDim2.fromScale((1 - scale) / 2, (1 - scale) / 2)
+			entry.label.Rotation = entry.shake * punchIn * math.sin(alpha * 90)
 			local fade = math.clamp((alpha - 0.5) * 2, 0, 1)
 			entry.label.TextTransparency = fade
 			entry.label.TextStrokeTransparency = 0.2 + 0.8 * fade

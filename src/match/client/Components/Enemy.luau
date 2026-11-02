@@ -55,6 +55,7 @@ local STATUS_PARTICLES = 8 -- per second
 -- How faded a Hushed enemy's aura name is.
 local HUSHED_FADE = 0.6
 local JUGGLE_COLOR = Color3.fromRGB(255, 120, 220)
+local CRIT_COLOR = Color3.fromRGB(255, 214, 60)
 -- The Marked tag (towers shoot it first), shown before the statuses.
 local MARKED_COLOR = Color3.fromRGB(255, 80, 70)
 local MULTIPLIER_COLOR = Color3.fromRGB(255, 214, 80)
@@ -253,6 +254,8 @@ return function(instance: Instance): Types.Cleanup
 	local bounced = 0
 	local hp = attributes[ATTR.Hp]
 	local hurtAt = -math.huge
+	-- The CritAt last shown; a hit that comes with a new one pops as a crit.
+	local critSeen = attributes[ATTR.CritAt]
 	local defeated = false
 	local lastCenter: Vector3? = nil
 	local tags, emitter = buildStatusLook(body, radius)
@@ -563,7 +566,15 @@ return function(instance: Instance): Types.Cleanup
 			hurtAt = os.clock()
 			local lost = hp + armorHp - newHp - newArmorHp
 			local color = (Config.ELEMENT_COLORS :: any)[attributes[ATTR.HitElement]] or Color3.new(1, 1, 1)
-			Effects.damageNumber(center + Vector3.new(0, radius, 0), lost, color, lost >= BIG_HIT)
+			local critAt = attributes[ATTR.CritAt]
+			if critAt ~= critSeen then
+				critSeen = critAt
+				Effects.critNumber(center + Vector3.new(0, radius * 1.4, 0), lost)
+				Effects.burst(center, CRIT_COLOR, 24, 45, radius * 0.45)
+				Sounds.play("Crit", center)
+			else
+				Effects.damageNumber(center + Vector3.new(0, radius, 0), lost, color, lost >= BIG_HIT)
+			end
 			Effects.burst(center, if newHp < hp then stats.color else ARMOR_COLOR, 6, 20, 0.6)
 			if newHp <= 0 then
 				defeated = true

@@ -357,6 +357,28 @@ function PerkRules.hitBonus(threads: { PerkStats }, target: HitTarget): number
 	return multiplier
 end
 
+-- A weapon hit's crit chance on `target` with `threads` (Config.CRIT, Precision), the damage multiplier a crit
+-- deals and the one other hits deal.
+function PerkRules.crit(threads: { PerkStats }, target: HitTarget): (number, number, number)
+	local chance, damage, otherwise = Config.CRIT.chance, Config.CRIT.damage, 1
+	local primed = target.knocked
+	for _, status in Config.CRIT.primedStatuses do
+		primed = primed or target.has(status)
+	end
+	if primed then
+		chance += Config.CRIT.primedChance
+	end
+	for _, thread in threads do
+		local crit = thread.crit
+		if crit then
+			chance += crit.chance
+			damage = math.max(damage, crit.damage)
+			otherwise *= crit.otherwise
+		end
+	end
+	return math.min(chance, 1), damage, otherwise
+end
+
 -- Every arc `threads` have (Livewire, Ricochet).
 function PerkRules.arcs(threads: { PerkStats }): { Types.PerkArc }
 	local list = {}

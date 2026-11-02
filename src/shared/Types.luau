@@ -656,6 +656,10 @@ export type PerkBonus = {
 	otherwise: number?,
 }
 
+-- Precision: `chance` added to the crit chance (Config.CRIT), crits deal `damage` times (instead of the usual),
+-- other hits `otherwise` times.
+export type PerkCrit = { chance: number, damage: number, otherwise: number }
+
 -- Livewire and Ricochet: hitting an enemy (one with `needs`, if set) arcs `share` of the hit as `element` damage
 -- (the weapon's when nil) to the nearest other enemy within `radius` studs, at most once every `cooldown` seconds
 -- per player.
@@ -708,6 +712,7 @@ export type PerkStats = {
 	status: StatusId?,
 	element: Element?,
 	bonus: PerkBonus?,
+	crit: PerkCrit?,
 	arcs: PerkArc?,
 	leavesRadius: number?,
 	chain: number?,
