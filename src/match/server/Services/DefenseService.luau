@@ -115,6 +115,13 @@ function DefenseService.place(
 	if stats.blocks and RouteService.seals(cells) then
 		problem = "Seals"
 	end
+	local roots = {}
+	for _, target in PlayerService.targets() do
+		table.insert(roots, target.position)
+	end
+	if BuildRules.holdsPlayer(stats, cframe, size, roots) then
+		problem = "PlayerInside"
+	end
 	if
 		problem
 		or not EconomyService.spend(player, stats.cost, Enum.AnalyticsEconomyTransactionType.Gameplay, `Place:{id}`)

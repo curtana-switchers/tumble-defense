@@ -320,7 +320,7 @@ export type DefenseTier = {
 export type DefenseBody = { instance: Model, cframe: CFrame, size: Vector3 }
 
 -- Why a placement fails (nil = it fits). See BuildRules.canPlace.
-export type PlaceProblem = "WrongSurface" | "Blocked" | "TooFar" | "TooPoor" | "Seals"
+export type PlaceProblem = "WrongSurface" | "Blocked" | "TooFar" | "TooPoor" | "Seals" | "PlayerInside"
 
 -- A floor cell: the index of its floor and its column and row on that floor (0-based).
 export type Cell = { floor: number, x: number, z: number }

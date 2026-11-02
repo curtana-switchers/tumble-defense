@@ -109,6 +109,7 @@ local PROBLEM_TEXT: { [string]: string } = {
 	TooFar = "Too far away",
 	TooPoor = "Not enough coins",
 	Seals = "Would block every path",
+	PlayerInside = "A player is in the way",
 }
 
 local BuildController = {}
@@ -751,6 +752,15 @@ function BuildController.start()
 		local problems: { [number]: Types.PlaceProblem } = {}
 		local walkCells: { number } = {}
 		local fitting: number, firstProblem: Types.PlaceProblem? = 0, nil
+		local roots = {}
+		if stats.kind == "Block" then
+			for _, other in Players:GetPlayers() do
+				local otherRoot = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+				if otherRoot and otherRoot:IsA("BasePart") then
+					table.insert(roots, otherRoot.Position)
+				end
+			end
+		end
 		for k, piece in pieces do
 			local problem: Types.PlaceProblem? = BuildRules.canPlace(
 				grids,
@@ -762,6 +772,12 @@ function BuildController.start()
 				coins - fitting * stats.cost,
 				root and root.Position
 			)
+			if not problem and #roots > 0 then
+				local cframe, size = BuildRules.bodyOf(grid, stats, piece[1], piece[2], turns)
+				if BuildRules.holdsPlayer(stats, cframe, size, roots) then
+					problem = "PlayerInside"
+				end
+			end
 			if problem then
 				problems[k] = problem
 				firstProblem = firstProblem or problem

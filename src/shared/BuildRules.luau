@@ -194,6 +194,27 @@ function BuildRules.bodyOf(
 	return cframe, Vector3.new(width, defense.height, width)
 end
 
+-- True when a solid defense (a Block) with body `cframe` and `size` would be placed on a player whose root part is
+-- at one of `roots` (Config.PLAYER_BODY_*); standing on top doesn't count. Placing it there would shove them out.
+function BuildRules.holdsPlayer(defense: Types.DefenseStats, cframe: CFrame, size: Vector3, roots: { Vector3 }): boolean
+	if defense.kind ~= "Block" then
+		return false
+	end
+	local half = size / 2
+	for _, root in roots do
+		local at = cframe:PointToObjectSpace(root)
+		if
+			math.abs(at.X) < half.X + Config.PLAYER_BODY_RADIUS
+			and math.abs(at.Z) < half.Z + Config.PLAYER_BODY_RADIUS
+			and at.Y - Config.PLAYER_BODY_BELOW < half.Y - 0.1
+			and at.Y + Config.PLAYER_BODY_ABOVE > -half.Y
+		then
+			return true
+		end
+	end
+	return false
+end
+
 -- True when a player at `from` may build at, or manage a defense at, `center` (Config.BUILD_RANGE).
 function BuildRules.inReach(center: Vector3, from: Vector3): boolean
 	return (center - from).Magnitude <= Config.BUILD_RANGE
