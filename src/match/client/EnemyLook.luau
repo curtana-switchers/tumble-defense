@@ -306,11 +306,11 @@ local BUILDERS: { [Types.EnemyKind]: (b: Builder, skin: Color3) -> () } = {
 		b.pivots(Vector3.new(0, -0.05, -0.05), Vector3.new(0.4, -0.25, 0), Vector3.new(0.22, -0.68, 0))
 	end,
 
-	-- Small and Ranged: a Goblin in a green hood with a quiver on its back and a bow in its right hand.
+	-- Small and Ranged: a Goblin in a red hood and tunic with a quiver on its back and a bow in its right hand.
 	GoblinArcher = function(b, skin)
-		local cloth = Color3.fromRGB(70, 110, 55)
+		local cloth = Color3.fromRGB(180, 45, 40)
 		local leather = Color3.fromRGB(120, 75, 45)
-		local fletch = Color3.fromRGB(215, 70, 60)
+		local fletch = Color3.fromRGB(240, 230, 205)
 		b.ball("Torso", 0.95, Vector3.new(0, -0.4, 0), cloth)
 		b.part(
 			"Belt",
