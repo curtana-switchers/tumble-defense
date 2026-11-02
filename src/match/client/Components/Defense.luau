@@ -347,6 +347,11 @@ return function(instance: Instance): Types.Cleanup
 
 	local function fire()
 		Sounds.play(stats.sound, bodyPart.Position)
+		if stats.kind == "Block" then
+			-- Thorns: a puff of bits off its sides.
+			Effects.burst(bodyPart.Position, element, 10, 14, 0.4)
+			return
+		end
 		if stats.shot == "Drop" then
 			drop()
 			return

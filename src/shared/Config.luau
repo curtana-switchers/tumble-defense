@@ -699,7 +699,8 @@ Config.DEFENSES = {
 		},
 	},
 	-- A wall meant to be attacked: it may close a path, and enemies smash through it when every way around is
-	-- more than HEDGE_ROUTE_COST cells longer. Each hit on it pricks the attacker back (`damage`, Slowed).
+	-- more than HEDGE_ROUTE_COST cells longer. Every second it pricks each enemy touching it (Slowed): its zone
+	-- reaches 2 studs past its sides, as enemies attacking it stop up to about 1.5 studs short (WALL_LOOKAHEAD).
 	ThornHedge = {
 		displayName = "Thorn Hedge",
 		order = 18,
@@ -712,16 +713,16 @@ Config.DEFENSES = {
 		cost = 40,
 		size = 1,
 		height = 4,
-		reach = 0,
+		reach = 4,
 		color = Color3.fromRGB(60, 120, 50),
-		cooldown = 0,
+		cooldown = 1,
 		windup = 0,
 		damage = 6,
 		knockback = 0,
 		lift = 0,
 		push = "None",
 		status = "Slowed",
-		sound = "PlaceDefense",
+		sound = "SnapTilesPop",
 		placeSound = "BarricadePlace",
 		shot = "Striker",
 		blocks = true,

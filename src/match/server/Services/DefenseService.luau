@@ -7,14 +7,15 @@
 -- (`blocks`) reroute enemies (RouteService); closed ones (no `hp`) are refused where they would seal every route.
 -- Grids reach clients as ReplicatedStorage[BuildRules.FOLDER] attributes; placed defenses are Models in
 -- Workspace[BuildRules.DEFENSES_FOLDER] with BuildRules.ATTR, tagged DefenseRules.TAG and their kind, which
--- binds their behavior (Components/Trap, Components/Tower; hits go through `strike`, surfaces left behind through
+-- binds their behavior (Components/Trap, Components/Tower; a Block with `damage` is also a Trap, pricking enemies
+-- that touch it; hits go through `strike`, surfaces left behind through
 -- `leave`). A defense's Specs (its owner's Specializations for its form, PerkService) change its stats in
 -- the components (PerkRules.specialize). Every change to a defense's cooldown or power is a defense modifier by source (`modify`,
 -- ModifierRules), read through `cooldown`, `off` and `strike`. Enemies that attack defenses find them through `targets` (never blocking ones)
 -- (EnemyService.setDefenses) and `attacked` handles the hit: one without `hp` is Dazed (`daze`), a "Dazed" modifier
 -- that switches it off for Config.DEFENSE_DAZE_TIME (DazedUntil for clients); one with `hp` (Thorn Hedge) takes the
--- damage, strikes the attacker back with its own `damage` and `status` (thorns), and at 0 falls over (Broken): no
--- body, no route block, until `restore` stands it back up when a build phase starts (Config.DEFENSE_RESTORE).
+-- damage and at 0 falls over (Broken): no body, no route block, until `restore` stands it back up when a build phase
+-- starts (Config.DEFENSE_RESTORE).
 -- Breakable blocking ones that stand are `walls`, which stop walking enemies. Every Config.AURA_TICK the Jamming auras
 -- over each defense (EnemyService.cooldownAt) set its "Jamming" cooldown modifier (Jam for clients).
 -- In Studio, ServerStorage.DebugDazeDefense (BindableEvent: defense Model) Dazes one and
@@ -158,6 +159,9 @@ function DefenseService.place(
 	modifiers[defense] = {}
 	defense:AddTag(DefenseRules.TAG)
 	defense:AddTag(stats.kind)
+	if stats.kind == "Block" and stats.damage > 0 then
+		defense:AddTag("Trap")
+	end
 	defense.Parent = folder
 	if stats.blocks then
 		block(defense, stats)
@@ -227,10 +231,10 @@ function DefenseService.daze(defense: Model)
 	end
 end
 
--- True while a modifier switches `defense` off at server time `time` (Dazed).
+-- True while `defense` is Broken or a modifier switches it off at server time `time` (Dazed).
 function DefenseService.off(defense: Model, time: number): boolean
 	local _, _, off = ModifierRules.defense(modifiers[defense] or {}, time)
-	return off
+	return off or broken[defense] == true
 end
 
 -- Every standing defense's body (not fallen ones). Shared, read only.
@@ -281,20 +285,14 @@ function DefenseService.walls(): { Types.DefenseBody }
 	return list
 end
 
--- `attacker`'s attack on a standing defense: `damage` off one with HP (falling over at 0), which strikes the
--- attacker back with its `damage` if any (thorns), else a Daze.
-function DefenseService.attacked(defense: Model, damage: number, attacker: EnemyService.EnemyBody)
+-- An enemy's attack on a standing defense: `damage` off one with HP (falling over at 0), else a Daze.
+function DefenseService.attacked(defense: Model, damage: number)
 	local stats = statsOf(defense)
-	local body = placed[defense]
-	if not body or broken[defense] or not stats then
+	if not placed[defense] or broken[defense] or not stats then
 		return
 	elseif not stats.hp then
 		DefenseService.daze(defense)
 		return
-	end
-	if stats.damage > 0 then
-		local zone = { cframe = body.cframe, size = body.size, round = false }
-		DefenseService.strike(defense, stats, body.cframe, zone, attacker)
 	end
 	local hp = math.max(0, (defense:GetAttribute(ATTR.Hp) :: number? or stats.hp) - damage)
 	defense:SetAttribute(ATTR.Hp, hp)

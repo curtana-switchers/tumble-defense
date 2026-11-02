@@ -114,12 +114,7 @@ end
 local wallList: () -> { Types.DefenseBody } = function()
 	return {}
 end
-local defenseHit: (defense: Model, damage: number, attacker: EnemyBody) -> () = function(
-	_defense: Model,
-	_damage: number,
-	_attacker: EnemyBody
-)
-end
+local defenseHit: (defense: Model, damage: number) -> () = function(_defense: Model, _damage: number) end
 local hitListener: ((position: Vector3, element: Types.Element) -> ())?
 local defeatListener: DefeatListener?
 local juggleListener: ((coins: number) -> ())?
@@ -488,11 +483,11 @@ function EnemyService.cooldownAt(position: Vector3): number
 end
 
 -- Sets where enemies that attack defenses find them (`list`), the standing walls that stop walking enemies
--- (`walls`) and what an attack of `damage` by `attacker` does to a defense (`hit`).
+-- (`walls`) and what an attack of `damage` does to a defense (`hit`).
 function EnemyService.setDefenses(
 	list: () -> { Types.DefenseBody },
 	walls: () -> { Types.DefenseBody },
-	hit: (defense: Model, damage: number, attacker: EnemyBody) -> ()
+	hit: (defense: Model, damage: number) -> ()
 )
 	defenseList, wallList, defenseHit = list, walls, hit
 end
@@ -507,24 +502,19 @@ function EnemyService.getPosition(instance: Folder): Vector3?
 	return position
 end
 
--- `enemy`'s body at server time `time`.
-local function bodyOf(instance: Folder, enemy: Enemy, time: number): EnemyBody
-	local position, distance = locate(enemy, time)
-	return {
-		instance = instance,
-		position = position,
-		radius = enemy.stats.size / 2,
-		left = EnemyRules.leftToEnd(enemy.route, enemy.path, distance),
-		hp = enemy.hp,
-		maxHp = enemy.stats.maxHp,
-	}
-end
-
 -- Every enemy's body at server time `time` (now, or slightly earlier to match what a lagging player saw).
 function EnemyService.bodies(time: number): { EnemyBody }
 	local result = {}
 	for instance, enemy in enemies do
-		table.insert(result, bodyOf(instance, enemy, time))
+		local position, distance = locate(enemy, time)
+		table.insert(result, {
+			instance = instance,
+			position = position,
+			radius = enemy.stats.size / 2,
+			left = EnemyRules.leftToEnd(enemy.route, enemy.path, distance),
+			hp = enemy.hp,
+			maxHp = enemy.stats.maxHp,
+		})
 	end
 	return result
 end
@@ -556,7 +546,7 @@ local function attack(
 	if enemy.blocker then
 		enemy.nextAttackAt = time + stats.attackCooldown
 		instance:SetAttribute(ATTR.AttackAt, time)
-		defenseHit(enemy.blocker, damage, bodyOf(instance, enemy, time))
+		defenseHit(enemy.blocker, damage)
 		return
 	end
 	local position = locate(enemy, time)
@@ -585,7 +575,7 @@ local function attack(
 		if nearest then
 			PlayerService.damage(nearest, damage)
 		elseif nearestDefense then
-			defenseHit(nearestDefense, damage, bodyOf(instance, enemy, time))
+			defenseHit(nearestDefense, damage)
 		end
 	end
 end

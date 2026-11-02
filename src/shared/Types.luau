@@ -305,7 +305,8 @@ export type DefenseStats = {
 	-- Floor defenses only: enemies can't walk through it and route around it (FlowField); it may not seal
 	-- every route. One with `hp` can be broken: routes may go through it at Config.HEDGE_ROUTE_COST per
 	-- cell (always when there is no way around, so it may seal), and enemies that walk into it stop and attack
-	-- it until it falls (DefenseService); each of their hits takes its `damage` and `status` back (thorns).
+	-- it until it falls (DefenseService). One with `damage` is also a trap whose zone (`reach`) hugs its body: it
+	-- hits every enemy touching it each `cooldown` (thorns).
 	blocks: boolean?,
 	-- Max HP; nil = it can't be damaged (attacks Daze it instead).
 	hp: number?,

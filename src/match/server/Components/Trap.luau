@@ -2,7 +2,8 @@
 -- A trap fires once any enemy touches its zone (DefenseRules), then waits out its cooldown. Its hit lands after
 -- the windup on every enemy in the zone by then (or its `targets` nearest the middle, large ones first with
 -- `prefersLarge`; DefenseService.strike), and
--- leaves its surface under the zone. FiredAt tells clients to animate it.
+-- leaves its surface under the zone. FiredAt tells clients to animate it. A Block with `damage` (Thorn Hedge) is a
+-- trap too: its zone is a thin ring round its body, so it pricks every enemy touching it, and it is off while Broken.
 -- It re-arms after Config.JUGGLE_REARM of its cooldown for an enemy another defense is juggling, so enemies can
 -- bounce back and forth between traps. Its modifiers (DefenseService) scale its cooldown (Jamming) and power; while
 -- one switches it off (Dazed) it doesn't fire. An upgrade (Tier) reloads its stats and zone.
