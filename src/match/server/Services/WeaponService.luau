@@ -480,7 +480,8 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 	end
 
 	-- An arrow lofted to come down on the first enemy along the aim (its middle, not its edge, so the falling arrow
-	-- doesn't just graze it; else the wall, or `range` out), straight for
+	-- doesn't just graze it; led to where it will be, WeaponRules.arrowLead; else the wall, or `range` out),
+	-- straight for
 	-- ARROW_STRAIGHT studs and then falling (WeaponRules.arrowAt), hitting the first enemy it touches (and `pierce`
 	-- more) until a wall or the floor, or ARROW_OVERFLY studs past `range`.
 	local function loose(step: Types.WeaponStrike, origin: Vector3, character: Model)
@@ -490,12 +491,22 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		local wall = workspace:Raycast(origin, aim * link.range, params)
 		local reach = if wall then wall.Distance else link.range
 		local point = origin + aim * reach
-		for _, body in EnemyService.bodies(now() - lag()) do
+		local seen = now() - lag()
+		local aimed: EnemyService.EnemyBody? = nil
+		for _, body in EnemyService.bodies(seen) do
 			local center = body.position + Vector3.new(0, body.radius, 0)
 			local distance = WeaponRules.raySphere(origin, aim, center, body.radius + width)
 			if distance and distance < reach then
-				reach = distance
+				reach, aimed = distance, body
 				point = origin + aim * math.max(distance, (center - origin):Dot(aim))
+			end
+		end
+		if aimed then
+			for _, body in EnemyService.bodies(seen - WeaponRules.ARROW_LEAD_SAMPLE) do
+				if body.instance == aimed.instance then
+					local velocity = (aimed.position - body.position) / WeaponRules.ARROW_LEAD_SAMPLE
+					point = WeaponRules.arrowLead(origin, point, velocity, speed)
+				end
 			end
 		end
 		local heading = WeaponRules.arrowLoft(origin, point, speed, aim)

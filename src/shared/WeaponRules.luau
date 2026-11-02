@@ -371,6 +371,9 @@ end
 WeaponRules.ARROW_STRAIGHT = 5
 WeaponRules.ARROW_GRAVITY = 40
 WeaponRules.ARROW_OVERFLY = 20
+-- Seconds back a target's velocity is measured over for leading, and the most seconds ahead a shot leads it.
+WeaponRules.ARROW_LEAD_SAMPLE = 0.1
+WeaponRules.ARROW_LEAD_MAX = 1.5
 
 -- Studs an arrow has fallen below its straight line `t` seconds after leaving at `speed`.
 local function arrowDrop(speed: number, t: number): number
@@ -397,6 +400,18 @@ function WeaponRules.arrowLoft(origin: Vector3, point: Vector3, speed: number, a
 		aimed = offset + Vector3.yAxis * arrowDrop(speed, aimed.Magnitude / speed)
 	end
 	return aimed.Unit
+end
+
+-- Where an arrow from `origin` at `speed` meets a target now at `point` moving at `velocity` (only its ground
+-- motion counts, so a knocked one isn't led into the floor): ahead by the flight time, at most ARROW_LEAD_MAX.
+function WeaponRules.arrowLead(origin: Vector3, point: Vector3, velocity: Vector3, speed: number): Vector3
+	local ground = Vector3.new(velocity.X, 0, velocity.Z)
+	local ahead = point
+	for _ = 1, 3 do
+		local t = math.min((ahead - origin).Magnitude / speed, WeaponRules.ARROW_LEAD_MAX)
+		ahead = point + ground * t
+	end
+	return ahead
 end
 
 -- Launch velocity for a hit: away from `from` across the ground at `knockback`, plus `lift` upward.

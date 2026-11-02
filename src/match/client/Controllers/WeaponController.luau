@@ -309,9 +309,33 @@ local function flyMissile(character: Model, stats: Types.WeaponStats, aim: Vecto
 	end)
 end
 
+-- Each enemy visual's last position and ground velocity, measured over ARROW_LEAD_SAMPLE seconds, for leading
+-- arrows as the server does.
+local tracked: { [Instance]: { position: Vector3, at: number, velocity: Vector3 } } = {}
+
+local function trackEnemies()
+	local clock = os.clock()
+	local alive: { [Instance]: true } = {}
+	for _, body in enemyBodies() do
+		alive[body.model] = true
+		local seen = tracked[body.model]
+		if not seen then
+			tracked[body.model] = { position = body.part.Position, at = clock, velocity = Vector3.zero }
+		elseif clock - seen.at >= WeaponRules.ARROW_LEAD_SAMPLE then
+			seen.velocity = (body.part.Position - seen.position) / (clock - seen.at)
+			seen.position, seen.at = body.part.Position, clock
+		end
+	end
+	for model in tracked do
+		if not alive[model] then
+			tracked[model] = nil
+		end
+	end
+end
+
 -- An arrow loosed by `character` along `aim`, flown as the server flies it (WeaponService `loose`): a copy of
--- the bow's nocked arrow from the bow, lofted to come down on what the aim points at (an enemy's middle),
--- bursting on the first enemy
+-- the bow's nocked arrow from the bow, lofted to come down on what the aim points at (an enemy's middle, led to
+-- where it will be by its `tracked` velocity), bursting on the first enemy
 -- it meets (`pierce` more go through) and sticking in a wall or the floor for ARROW_STUCK seconds.
 local function flyArrow(character: Model, stats: Types.WeaponStats, aim: Vector3, pierce: number)
 	local root = character:FindFirstChild("HumanoidRootPart")
@@ -326,13 +350,18 @@ local function flyArrow(character: Model, stats: Types.WeaponStats, aim: Vector3
 	local wall = workspace:Raycast(shoulders, aim * stats.range, arenaParams(character))
 	local reach = if wall then wall.Distance else stats.range
 	local point = shoulders + aim * reach
+	local aimed: Instance? = nil
 	for _, body in enemyBodies() do
 		local center = body.part.Position
 		local distance = WeaponRules.raySphere(shoulders, aim, center, body.radius + width)
 		if distance and distance < reach then
-			reach = distance
+			reach, aimed = distance, body.model
 			point = shoulders + aim * math.max(distance, (center - shoulders):Dot(aim))
 		end
+	end
+	local seen = aimed and tracked[aimed]
+	if seen then
+		point = WeaponRules.arrowLead(shoulders, point, seen.velocity, speed)
 	end
 	local origin = muzzle(character, aim) or shoulders
 	local heading = WeaponRules.arrowLoft(origin, point, speed, aim)
@@ -668,6 +697,7 @@ function WeaponController.start()
 	end
 
 	RunService.RenderStepped:Connect(function()
+		trackEnemies()
 		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
 		gui.Enabled = phase ~= "Ended" and phase ~= "BuyIn"
 		crosshairGui.Enabled = gui.Enabled
