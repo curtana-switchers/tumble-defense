@@ -140,6 +140,8 @@ export type StatusStats = {
 	material: Enum.Material?,
 	-- How the enemy's body moves while it has it (EnemyAnimator).
 	pose: StatusPose?,
+	-- Played (Config.SOUNDS) when an enemy gets it.
+	sound: string?,
 }
 
 -- An enemy with `status` hit by `element`: the status ends, the hit deals `damage` extra and adds `apply`.
@@ -278,6 +280,8 @@ export type DefenseStats = {
 	-- Towers only; "First" when nil.
 	target: TargetMode?,
 	sound: string,
+	-- Played when it is placed; Config.SOUNDS.PlaceDefense when nil.
+	placeSound: string?,
 	shot: ShotStyle,
 	splash: number?,
 	chain: number?,

@@ -653,7 +653,8 @@ function BuildController.start()
 
 	defenses.ChildAdded:Connect(function(defense)
 		if defense:GetAttribute(ATTR.Owner) == player.UserId and defense:IsA("Model") and defense.PrimaryPart then
-			Sounds.play("PlaceDefense", defense.PrimaryPart.Position)
+			local stats = Config.DEFENSES[defense:GetAttribute(ATTR.Defense) :: string]
+			Sounds.play(stats and stats.placeSound or "PlaceDefense", defense.PrimaryPart.Position)
 		end
 	end)
 

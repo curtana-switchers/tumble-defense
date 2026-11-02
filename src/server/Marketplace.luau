@@ -64,6 +64,7 @@ local function grant(player: Player, key: string, source: Source): boolean
 	if result == true then
 		print(`[Marketplace] granted {key} to {player.Name} ({source})`)
 		Analytics.event(player, "ProductGranted", 1, { key, source })
+		player:SetAttribute(Products.GRANTED_AT, workspace:GetServerTimeNow())
 	end
 	return result == true
 end
@@ -134,6 +135,7 @@ local function setOwned(player: Player, key: string)
 	end
 	owned[key] = true
 	player:SetAttribute(Products.passAttr(key), true)
+	player:SetAttribute(Products.GRANTED_AT, workspace:GetServerTimeNow())
 	local list = passHandlers[key]
 	if list then
 		for _, handler in list do

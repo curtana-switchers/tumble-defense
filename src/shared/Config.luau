@@ -172,6 +172,7 @@ Config.DEFENSES = {
 		lift = 0,
 		push = "None",
 		sound = "PlaceDefense",
+		placeSound = "BarricadePlace",
 		shot = "Striker",
 		blocks = true,
 		hp = 200,
@@ -605,6 +606,20 @@ Config.SOUNDS = {
 	ShutterLift = { id = "117629454577820", volume = 0.5, pitch = 0.6 },
 	ShutterClang = { id = "70986592231160", volume = 0.9, pitch = 0.7 },
 	ShopBuy = { id = "117629454577820", volume = 0.7, pitch = 1.2 },
+	-- Silent until imported (assets/sounds/0.2.14.1); the placeholders above get their own files there too.
+	BarricadePlace = { id = "", volume = 0.6, pitch = 1 },
+	BarricadeHit = { id = "", volume = 0.6, pitch = 1 },
+	BarricadeBreak = { id = "", volume = 0.8, pitch = 1 },
+	BarricadeRestore = { id = "", volume = 0.5, pitch = 1 },
+	PerkDeal = { id = "", volume = 0.6, pitch = 1 },
+	PerkPick = { id = "", volume = 0.6, pitch = 1 },
+	ComboMultiplier = { id = "", volume = 0.6, pitch = 1 },
+	StatusRooted = { id = "", volume = 0.4, pitch = 1 },
+	StatusStaggered = { id = "", volume = 0.35, pitch = 1 },
+	StatusSlowed = { id = "", volume = 0.4, pitch = 1 },
+	StatusRusted = { id = "", volume = 0.35, pitch = 1 },
+	OfferShow = { id = "", volume = 0.5, pitch = 1 },
+	PurchaseGranted = { id = "", volume = 0.7, pitch = 1 },
 } :: { [string]: Types.SoundEffect }
 
 -- Damage number colors.
@@ -665,6 +680,7 @@ Config.STATUSES = {
 		root = true,
 		cc = "Rooted",
 		pose = "Struggle",
+		sound = "StatusRooted",
 	},
 	-- Interrupts the enemy's attack; not a stun, it keeps walking.
 	Staggered = {
@@ -676,6 +692,7 @@ Config.STATUSES = {
 		interrupts = true,
 		cc = "Staggered",
 		pose = "Wobble",
+		sound = "StatusStaggered",
 	},
 	Burning = {
 		displayName = "Burning",
@@ -707,6 +724,7 @@ Config.STATUSES = {
 		stacks = 1,
 		speed = 0.6,
 		pose = "Slowed",
+		sound = "StatusSlowed",
 	},
 	-- Stacks; its armor takes more damage and Physical and Heavy hits hurt it more.
 	Rusted = {
@@ -719,6 +737,7 @@ Config.STATUSES = {
 		damageTakenFrom = { "Physical", "Heavy" } :: { Types.Element },
 		armorDamage = 2,
 		material = Enum.Material.CorrodedMetal,
+		sound = "StatusRusted",
 	},
 	Exposed = {
 		displayName = "Exposed",

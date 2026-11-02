@@ -20,6 +20,8 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
+local Sounds = require(script.Parent.Parent.Sounds)
+
 local ATTR = MatchRules.ATTR
 local PERK = PerkRules.ATTR
 local COLOR = Ui.COLOR
@@ -242,6 +244,7 @@ function PerkMenu.start()
 		then
 			chosen = index
 			pickPerk:FireServer(index)
+			Sounds.play("PerkPick")
 		end
 	end
 	for index, view in cards do
@@ -265,6 +268,7 @@ function PerkMenu.start()
 		local offers = PerkRules.decodeCards(player:GetAttribute(PERK.PerkOffers))
 		if #offers > 0 then
 			dealt, dealtWave, chosen = offers, state:GetAttribute(ATTR.Wave) :: number? or 0, nil
+			Sounds.play("PerkDeal")
 		end
 	end)
 

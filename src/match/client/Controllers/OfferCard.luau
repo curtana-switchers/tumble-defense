@@ -14,6 +14,8 @@ local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
+local Sounds = require(script.Parent.Parent.Sounds)
+
 local ATTR = OfferRules.ATTR
 local COLOR = Ui.COLOR
 local WIDTH = 260
@@ -136,6 +138,10 @@ function OfferCard.start()
 	end)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
+	-- Every Robux purchase (offers, shop, buy-in, perks) chimes when it is granted.
+	player:GetAttributeChangedSignal(Products.GRANTED_AT):Connect(function()
+		Sounds.play("PurchaseGranted")
+	end)
 
 	RunService.Heartbeat:Connect(function()
 		local key = player:GetAttribute(ATTR.Offer)
@@ -157,6 +163,7 @@ function OfferCard.start()
 			title.Text = view.title
 			text.Text = view.text
 			layout(offer)
+			Sounds.play("OfferShow")
 		end
 		local coins = OfferRules.pouchCoins(state:GetAttribute(MatchRules.ATTR.Wave) :: number? or 1)
 		for product, button in buttons do

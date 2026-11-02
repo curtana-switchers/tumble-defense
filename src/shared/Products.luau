@@ -57,6 +57,9 @@ function Products.priceText(kind: Kind, key: string): string
 	return if price then `R$ {price}` else "Robux"
 end
 
+-- The player attribute set to the server time of their last granted product or pass (Marketplace).
+Products.GRANTED_AT = "ProductGrantedAt"
+
 -- The player attribute that is true while they own pass `key`.
 function Products.passAttr(key: string): string
 	return `Pass{key}`

@@ -47,6 +47,8 @@ local HUSHED_FADE = 0.6
 local JUGGLE_COLOR = Color3.fromRGB(255, 120, 220)
 local MULTIPLIER_COLOR = Color3.fromRGB(255, 214, 80)
 local ARMOR_COLOR = Color3.fromRGB(200, 205, 215)
+-- A status's sound plays at most this often across all enemies, so a splash doesn't stack a dozen.
+local STATUS_SOUND_GAP = 0.2
 
 type Shown = { stats: Types.StatusStats, stacks: number }
 
@@ -55,9 +57,14 @@ for id in Config.ARMOR do
 	ARMOR_ATTRS[id] = ArmorRules.attr(id)
 end
 local STATUS_ATTRS: { [string]: string } = {}
+-- Attribute name -> the status it holds.
+local STATUS_OF: { [string]: Types.StatusId } = {}
 for status in Config.STATUSES do
 	STATUS_ATTRS[status] = StatusRules.attr(status)
+	STATUS_OF[StatusRules.attr(status)] = status
 end
+-- Status -> os.clock() its sound last played.
+local statusSoundAt: { [string]: number } = {}
 
 -- The statuses in `attributes`, strongest look first.
 local function readStatuses(attributes: { [string]: unknown }): { Shown }
@@ -257,9 +264,19 @@ return function(instance: Instance): Types.Cleanup
 	end
 	showStatuses()
 	local attributeChanged = instance.AttributeChanged:Connect(function(name)
+		local before = attributes[name]
 		attributes[name] = instance:GetAttribute(name)
 		if string.sub(name, 1, 6) == "Status" then
 			showStatuses()
+			local status = STATUS_OF[name]
+			local sound = if status then Config.STATUSES[status].sound else nil
+			local now = os.clock()
+			if sound and before == nil and attributes[name] ~= nil and lastCenter then
+				if now >= (statusSoundAt[status] or -math.huge) + STATUS_SOUND_GAP then
+					statusSoundAt[status] = now
+					Sounds.play(sound, lastCenter)
+				end
+			end
 		elseif name == ATTR.ComboAt and lastCenter then
 			local combo = attributes[ATTR.Combo]
 			local color = comboColor(combo)
@@ -276,6 +293,7 @@ return function(instance: Instance): Types.Cleanup
 				MULTIPLIER_COLOR,
 				true
 			)
+			Sounds.play("ComboMultiplier", lastCenter)
 		end
 	end)
 

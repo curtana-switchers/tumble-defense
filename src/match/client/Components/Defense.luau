@@ -367,6 +367,8 @@ return function(instance: Instance): Types.Cleanup
 		local standing = model:GetPivot()
 		local shownHp = instance:GetAttribute(ATTR.Hp) :: number? or 0
 		local wasBroken = false
+		-- No sounds for the state it already had when it streamed in.
+		local shownOnce = false
 		local function showHp()
 			local hp = instance:GetAttribute(ATTR.Hp) :: number? or 0
 			local maxHp = math.max(instance:GetAttribute(ATTR.MaxHp) :: number? or 1, 1)
@@ -376,7 +378,7 @@ return function(instance: Instance): Types.Cleanup
 			fill.BackgroundColor3 = HP_LOW_COLOR:Lerp(HP_COLOR, hp / maxHp)
 			if hp < shownHp then
 				Effects.burst(bodyPart.Position, stats.color, 6, 12, 0.4)
-				Sounds.play("BonkerThunk", bodyPart.Position)
+				Sounds.play("BarricadeHit", bodyPart.Position)
 			end
 			shownHp = hp
 			if isBroken ~= wasBroken then
@@ -398,7 +400,11 @@ return function(instance: Instance): Types.Cleanup
 				if isBroken then
 					Effects.burst(bodyPart.Position, stats.color, 20, 18, 0.7)
 				end
+				if shownOnce then
+					Sounds.play(if isBroken then "BarricadeBreak" else "BarricadeRestore", bodyPart.Position)
+				end
 			end
+			shownOnce = true
 		end
 		showHp()
 		table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Hp):Connect(showHp))
