@@ -10,7 +10,6 @@ local Analytics = require(ServerScriptService.Common.Analytics)
 local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
-local Types = require(ReplicatedStorage.Shared.Types)
 
 local ATTR = BuildRules.ATTR
 local SOURCE = Enum.AnalyticsEconomyFlowType.Source
@@ -111,11 +110,10 @@ function EconomyService.payShared(coins: number, players: { Player }, sku: strin
 	end
 end
 
--- Pays every player in `players` their share of a `kind` kill that spawned with `armored` armor pieces, raised
--- by its Combo Multiplier.
-function EconomyService.payKill(kind: Types.EnemyKind, armored: number, multiplier: number, players: { Player })
-	local reward = ArmorRules.reward(Config.ENEMIES[kind].reward, armored)
-	EconomyService.payShared(math.round(reward * multiplier), players, "Kills")
+-- Pays every player in `players` their share of a kill worth `reward` (its EnemyStats.reward) that spawned with
+-- `armored` armor pieces, raised by its Combo Multiplier.
+function EconomyService.payKill(reward: number, armored: number, multiplier: number, players: { Player })
+	EconomyService.payShared(math.round(ArmorRules.reward(reward, armored) * multiplier), players, "Kills")
 end
 
 -- Logs every player's shared coins not logged yet.

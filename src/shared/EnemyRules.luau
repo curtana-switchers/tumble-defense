@@ -18,7 +18,7 @@ EnemyRules.TAG = "Enemy"
 -- the walk attributes take over again once the knock plan ends. AttackAt = server time of its latest attack.
 -- Combo/ComboAt = the latest status combo's displayName and server time. Juggle/JuggleAt = the latest Juggle
 -- count of 2 or more and its server time. Multiplier = its Combo Multiplier, set when it dies with one
--- above 1 (EnemyRules.comboMultiplier). Aura = its AuraId (Enchanted), set at spawn. Statuses: StatusRules.attr. Armor pieces: ArmorRules.attr.
+-- above 1 (EnemyRules.comboMultiplier). Aura = its AuraId (Enchanted), Elite = true on an Elite, both set at spawn. Statuses: StatusRules.attr. Armor pieces: ArmorRules.attr.
 -- The Enemies folder holds each route r as Route<r>Waypoint1..N (Vector3, on the ground) with Route<r>Width1..N
 -- (free half-widths, FlowField), RoutesVersion (counts route changes), the floor bounds as BoundsMin/BoundsMax and the pits as Pit1..PitN (CFrame) with PitSize1..PitSizeN.
 EnemyRules.ATTR = table.freeze({
@@ -44,6 +44,8 @@ EnemyRules.ATTR = table.freeze({
 	JuggleAt = "JuggleAt",
 	Multiplier = "Multiplier",
 	Aura = "Aura",
+	-- True on an Elite (Config.ELITE), set at spawn.
+	Elite = "Elite",
 	-- True while Marked (EnemyService.mark).
 	Marked = "Marked",
 	-- Ranged (EnemyBow) and Casters (SpellStats): DrawAt = server time it started drawing or casting (nil once
@@ -282,6 +284,18 @@ function EnemyRules.leftToEnd(route: Types.EnemyPath, lane: Types.EnemyPath, dis
 	local alpha = if segment > 0 then (d - starts[i]) / segment else 0
 	local along = route.starts[i] + alpha * (route.starts[i + 1] - route.starts[i])
 	return math.max(route.length - along, 0)
+end
+
+-- `stats` as an Elite's (Config.ELITE): bigger, more HP, reward and Core damage, and crowd-control resistance.
+-- Server and clients both use it, so the body they size, pose and hit is the same.
+function EnemyRules.elite(stats: Types.EnemyStats): Types.EnemyStats
+	local elite = table.clone(stats)
+	elite.size *= Config.ELITE.size
+	elite.maxHp = math.floor(stats.maxHp * Config.ELITE.hp + 0.5)
+	elite.reward *= Config.ELITE.coins
+	elite.coreDamage *= Config.ELITE.coreDamage
+	elite.ccResist = 1 - (1 - (stats.ccResist or 0)) * (1 - Config.ELITE.ccResist)
+	return elite
 end
 
 -- The widest lane offset (either side) for an enemy of body `size`: Config.ENEMY_LANE_OFFSET, less whatever

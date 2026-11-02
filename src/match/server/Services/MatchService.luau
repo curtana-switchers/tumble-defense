@@ -414,7 +414,8 @@ local function step()
 		while match.nextSpawn <= #spawns and time >= match.combatStartedAt + spawns[match.nextSpawn].at do
 			local due = spawns[match.nextSpawn]
 			for _ = 0, PerkService.dareExtra() do
-				EnemyService.spawn(due.kind, PerkService.dareSpawn(due.armor, due.aura))
+				local armor, aura, boost = PerkService.dareSpawn(due.armor, due.aura)
+				EnemyService.spawn(due.kind, armor, aura, boost, nil, due.elite)
 			end
 			match.nextSpawn += 1
 		end
@@ -532,8 +533,8 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	ShopService.start(canBuild, MapService.getShops(match.arena))
 	EnemyService.start(match.arena, MapService.getPits(match.arena), min, max, onReachedCore)
 	RouteService.start(match.arena)
-	EnemyService.onDefeated(function(kind, armored, multiplier, enchanted)
-		EconomyService.payKill(kind, armored, multiplier, match.players)
+	EnemyService.onDefeated(function(reward, armored, multiplier, enchanted)
+		EconomyService.payKill(reward, armored, multiplier, match.players)
 		local dareCoins, dareScore = PerkService.dareReward(armored > 0, enchanted)
 		if dareCoins > 0 then
 			EconomyService.payShared(dareCoins, match.players, "Dare")

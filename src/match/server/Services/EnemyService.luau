@@ -12,7 +12,8 @@
 -- Enchanted enemies carry an aura (AuraRules): every Config.AURA_TICK the carriers are listed, auras speed up,
 -- heal (Mending) and ward (Warding: shorter statuses) enemies in them, slow and weaken players in them (Gloom,
 -- BuffService debuffs that run out unless renewed), and `cooldownAt` tells DefenseService how much they jam a spot; Hushed carriers' auras
--- are off. Ogres and some auras' carriers also hit defenses in reach (the `setDefenses` list and hit function, which Dazes them
+-- are off. Elites (`spawn`'s `elite`, EnemyRules.elite) are bigger and tougher, pay more, hit the Core harder
+-- and keep a lasting share of resistance to every crowd control. Ogres and some auras' carriers also hit defenses in reach (the `setDefenses` list and hit function, which Dazes them
 -- or damages ones with HP; never blocking ones), checked every Config.ENEMY_ATTACK_TICK. Walls (Barricades, the
 -- `setDefenses` walls) only redirect enemies: one is attacked only by an enemy whose route breaks through it
 -- (FlowField route `breaks`), which stops on reaching it and attacks it until it is gone, then walks on.
@@ -28,7 +29,7 @@
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy and
 -- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one, ServerStorage.DebugStatusEnemy (enemy
 -- Folder, status) adds a stack of a status and ServerStorage.DebugSpawnEnemy (kind, comma-separated armor pieces,
--- aura or "", a Caster's SpellId) spawns one, for tests.
+-- aura or "", a Caster's SpellId or "", true for an Elite) spawns one, for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -190,7 +191,7 @@ local function defeated(instance: Folder, enemy: Enemy)
 		instance:SetAttribute(ATTR.Multiplier, multiplier)
 	end
 	if defeatListener then
-		defeatListener(enemy.kind, enemy.armored, multiplier, enemy.aura ~= nil)
+		defeatListener(enemy.stats.reward, enemy.armored, multiplier, enemy.aura ~= nil)
 	end
 end
 
@@ -216,15 +217,20 @@ end
 
 -- Spawns one enemy at the start of the next route in turn, on a random lane (EnemyRules.maxLane), wearing
 -- the `armor` pieces and carrying the `aura` if any, its speed and max HP multiplied by `boost` (Dares). A
--- Caster casts `spell` if it is one of its schools, else one rolled at random.
+-- Caster casts `spell` if it is one of its schools, else one rolled at random. An `elite` one has an Elite's
+-- stats (EnemyRules.elite).
 function EnemyService.spawn(
 	kind: Types.EnemyKind,
 	armor: { Types.ArmorId }?,
 	aura: Types.AuraId?,
 	boost: Types.DareBoost?,
-	spell: Types.SpellId?
+	spell: Types.SpellId?,
+	elite: boolean?
 ): Folder
 	local stats = Config.ENEMIES[kind]
+	if elite then
+		stats = EnemyRules.elite(stats)
+	end
 	if boost and (boost.speed ~= 1 or boost.hp ~= 1) then
 		local boosted = table.clone(stats)
 		boosted.speed *= boost.speed
@@ -286,6 +292,7 @@ function EnemyService.spawn(
 	instance:SetAttribute(ATTR.MaxHp, stats.maxHp)
 	instance:SetAttribute(ATTR.Aura, aura)
 	instance:SetAttribute(ATTR.School, spell)
+	instance:SetAttribute(ATTR.Elite, if elite then true else nil)
 	for _, piece in armorState do
 		instance:SetAttribute(ArmorRules.attr(piece.id), piece.hp)
 	end
@@ -367,7 +374,16 @@ end
 local function addStatus(enemy: Enemy, status: Types.StatusId, stacks: number, time: number, throughArmor: boolean?)
 	if
 		(throughArmor or ArmorRules.allows(enemy.armor, status))
-		and StatusRules.apply(enemy.statuses, enemy.cc, status, stacks, time, enemy.stats.buildUp, enemy.ward)
+		and StatusRules.apply(
+			enemy.statuses,
+			enemy.cc,
+			status,
+			stacks,
+			time,
+			enemy.stats.buildUp,
+			enemy.ward,
+			enemy.stats.ccResist
+		)
 		and Config.STATUSES[status].interrupts
 	then
 		enemy.nextAttackAt = math.max(enemy.nextAttackAt, time + enemy.stats.attackCooldown)
@@ -473,7 +489,7 @@ end
 -- Sets the one listener told the kind of each enemy defeated (by damage or a Tumble Pit, not the Core) and how
 -- many armor pieces it spawned with, and its Combo Multiplier.
 -- Whether it carried an aura (`enchanted`) goes along too.
-export type DefeatListener = (kind: Types.EnemyKind, armored: number, multiplier: number, enchanted: boolean) -> ()
+export type DefeatListener = (reward: number, armored: number, multiplier: number, enchanted: boolean) -> ()
 
 function EnemyService.onDefeated(listener: DefeatListener)
 	defeatListener = listener
@@ -1000,7 +1016,7 @@ end
 
 -- Launches an enemy from where it is with `velocity` (studs per second), scaled by its size's knockback, its
 -- armor (ArmorRules.knockResist) and its resistance to knocks (the sideways part Knockback, the upward part
--- Launch; StatusRules.resist). Armor that stops knocks (ArmorRules.stopsKnocks) Staggers it in place instead.
+-- Launch; StatusRules.resist, weaker still for an Elite). Armor that stops knocks (ArmorRules.stopsKnocks) Staggers it in place instead.
 -- It flies, skids, then walks back to the path, never further along than it was. Returns false if the
 -- enemy is gone or already falling into a pit.
 function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
@@ -1017,9 +1033,11 @@ function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
 	end
 	local sideways = Vector3.new(velocity.X, 0, velocity.Z)
 	if sideways.Magnitude > 0 then
-		sideways *= StatusRules.resist(enemy.cc, "Knockback", time)
+		sideways *= StatusRules.resist(enemy.cc, "Knockback", time, enemy.stats.ccResist)
 	end
-	local up = if velocity.Y > 0 then velocity.Y * StatusRules.resist(enemy.cc, "Launch", time) else velocity.Y
+	local up = if velocity.Y > 0
+		then velocity.Y * StatusRules.resist(enemy.cc, "Launch", time, enemy.stats.ccResist)
+		else velocity.Y
 	local scaled = (sideways + Vector3.new(0, up, 0))
 		* enemy.stats.knockback
 		* StatusRules.knockback(enemy.statuses)
@@ -1325,7 +1343,7 @@ function EnemyService.start(
 		debugStatus.Parent = ServerStorage
 		local debugSpawn = Instance.new("BindableEvent")
 		debugSpawn.Name = "DebugSpawnEnemy"
-		debugSpawn.Event:Connect(function(kind: unknown, armor: unknown, aura: unknown, spell: unknown)
+		debugSpawn.Event:Connect(function(kind: unknown, armor: unknown, aura: unknown, spell: unknown, elite: unknown)
 			if typeof(kind) == "string" and (Config.ENEMIES :: any)[kind] and typeof(armor) == "string" then
 				local pieces = string.split(armor, ",")
 				EnemyService.spawn(
@@ -1333,7 +1351,8 @@ function EnemyService.start(
 					pieces,
 					if typeof(aura) == "string" and aura ~= "" then aura else nil,
 					nil,
-					if typeof(spell) == "string" then spell :: Types.SpellId else nil
+					if typeof(spell) == "string" and spell ~= "" then spell :: Types.SpellId else nil,
+					elite == true
 				)
 			end
 		end)

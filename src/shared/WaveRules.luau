@@ -14,6 +14,7 @@ function WaveRules.schedule(wave: Types.Wave): { Types.WaveSpawn }
 				kind = group.kind,
 				armor = group.armor,
 				aura = group.aura,
+				elite = group.elite,
 			})
 		end
 	end

@@ -240,6 +240,18 @@ Config.AURAS = {
 -- Seconds between aura updates (who is in which aura).
 Config.AURA_TICK = 0.25
 
+-- Elite (EnemyRules.elite, any kind): its body is `size` times bigger, it has `hp` times the HP, pays `coins`
+-- times the reward, deals `coreDamage` times the Core damage and resists `ccResist` of every crowd control
+-- (shorter stuns, weaker knocks) on top of the short-term resistance. Shown with a crown and a glow in `color`.
+Config.ELITE = table.freeze({
+	size = 1.2,
+	hp = 3,
+	coins = 3,
+	coreDamage = 2,
+	ccResist = 0.5,
+	color = Color3.fromRGB(255, 205, 70),
+})
+
 -- Economy and placement (BuildRules). Each player starts with START_COINS; kills pay Config.ENEMIES[kind].reward,
 -- split equally. Selling refunds SELL_REFUND of what was spent. Defenses are placed within BUILD_RANGE studs, and
 -- upgraded and sold within it in combat (any distance in the build phase). In combat the defense card waits

@@ -323,7 +323,7 @@ Dares raise how often Armored and Enchanted enemies appear. Planned tags: **Flyi
 Agreed 2026-11-02:
 - **Goblin Archer** (Ranged, light): stops within ~30 studs of a player, draws (telegraphed), looses a dodgeable arrow, walks on. Shoots players only.
 - **Orc Shaman** (Caster, medium): each rolls a school, shown by robe colour and particles. Hexer: bolts Hush/Daze the nearest trap. Warder: temporary magic shields on nearby enemies. Curser: slow, dodgeable curse bolts that Slow or Weaken players.
-- **Elite** (modifier, any kind): bigger, 3x HP, crown and gold glow, 3x coins, crowd-control resistance, more Core damage, plus one random trait (e.g. Enrage, Reflects knocks, Splits on death).
+- **Elite** ✓ (modifier, any kind): bigger, 3x HP, crown and gold glow, 3x coins, crowd-control resistance, more Core damage, plus one random trait (e.g. Enrage, Reflects knocks, Splits on death).
 
 **Weak points** (planned, 2026-11-02): every enemy kind has its own weak spots on named body parts; weapon hits on one deal bonus damage. Spots, visuals and the bonus are designed with the user.
 

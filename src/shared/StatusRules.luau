@@ -25,15 +25,16 @@ function StatusRules.resistance(cc: Types.CcState, kind: Types.CcKind, now: numb
 	return math.clamp(entry.level - (now - entry.at) * Config.CC[kind].decay, 0, 1)
 end
 
--- `kind` lands on the enemy: returns the strength it lands at (1 - resistance, 0 = shrugged off) and, when it
--- lands, raises the resistance by Config.CC[kind].step.
-function StatusRules.resist(cc: Types.CcState, kind: Types.CcKind, now: number): number
+-- `kind` lands on the enemy: returns the strength it lands at (1 - resistance, 0 = shrugged off), times
+-- 1 - `base` (its lasting resistance, EnemyStats.ccResist), and, when it lands, raises the resistance by
+-- Config.CC[kind].step.
+function StatusRules.resist(cc: Types.CcState, kind: Types.CcKind, now: number, base: number?): number
 	local resistance = StatusRules.resistance(cc, kind, now)
 	if resistance >= 1 then
 		return 0
 	end
 	cc[kind] = { level = math.min(1, resistance + Config.CC[kind].step), at = now }
-	return 1 - resistance
+	return (1 - resistance) * (1 - (base or 0))
 end
 
 -- True while the enemy fully resists `status` (crowd control only).
@@ -46,7 +47,7 @@ end
 -- another turns into it once full (it waits at full while the enemy fully resists that one). If a `blockedBy`
 -- status is there, those end instead. Crowd control lands shorter as the enemy builds resistance to it
 -- (`resist`), and a stun does nothing while the enemy already has it. `ward` (Warding aura) cuts that share
--- off the duration.
+-- off the duration, and `base` (EnemyStats.ccResist) cuts that share off every crowd control's.
 function StatusRules.apply(
 	state: Types.StatusState,
 	cc: Types.CcState,
@@ -54,7 +55,8 @@ function StatusRules.apply(
 	stacks: number,
 	now: number,
 	buildUp: number,
-	ward: number?
+	ward: number?,
+	base: number?
 ): boolean
 	local stats = Config.STATUSES[status]
 	if not stats or (stats.stun and state[status]) or immune(cc, status, now) then
@@ -77,9 +79,9 @@ function StatusRules.apply(
 	local total = math.min((if entry then entry.stacks else 0) + stacks, limit)
 	if stats.becomes and total >= limit and not immune(cc, stats.becomes, now) then
 		state[status] = nil
-		return StatusRules.apply(state, cc, stats.becomes, 1, now, buildUp, ward)
+		return StatusRules.apply(state, cc, stats.becomes, 1, now, buildUp, ward, base)
 	end
-	local strength = if stats.cc then StatusRules.resist(cc, stats.cc, now) else 1
+	local strength = if stats.cc then StatusRules.resist(cc, stats.cc, now, base) else 1
 	if stats.removes then
 		for _, other in stats.removes do
 			state[other] = nil

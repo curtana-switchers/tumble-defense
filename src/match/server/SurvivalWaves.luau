@@ -26,6 +26,7 @@ return {
 			{ kind = "Orc", count = 1, interval = 0, delay = 3, aura = "Swift" },
 			{ kind = "Orc", count = 1, interval = 0, delay = 8, aura = "Jamming" },
 			{ kind = "GoblinArcher", count = 2, interval = 3, delay = 5 },
+			{ kind = "Orc", count = 1, interval = 0, delay = 10, elite = true },
 		},
 		{
 			{ kind = "Ogre", count = 3, interval = 4, armor = { "Helmet", "Chestplate" } },
@@ -36,6 +37,7 @@ return {
 			{ kind = "Orc", count = 2, interval = 5, delay = 4, armor = { "Helmet" }, aura = "Jamming" },
 			{ kind = "GoblinArcher", count = 3, interval = 2.5, delay = 5 },
 			{ kind = "OrcShaman", count = 1, interval = 4, delay = 8 },
+			{ kind = "Ogre", count = 1, interval = 0, delay = 12, elite = true },
 		},
 		{
 			{ kind = "Goblin", count = 14, interval = 0.5 },
@@ -45,6 +47,7 @@ return {
 			{ kind = "Ogre", count = 2, interval = 4, delay = 8, armor = { "Shield", "Helmet" } },
 			{ kind = "GoblinArcher", count = 4, interval = 2, delay = 4 },
 			{ kind = "OrcShaman", count = 1, interval = 4, delay = 7 },
+			{ kind = "Goblin", count = 2, interval = 3, delay = 6, elite = true },
 		},
 		{
 			{ kind = "Orc", count = 12, interval = 0.8, armor = { "Shield" } },
@@ -55,6 +58,7 @@ return {
 			{ kind = "Orc", count = 1, interval = 0, delay = 8, aura = "Warding" },
 			{ kind = "GoblinArcher", count = 4, interval = 2, delay = 6, armor = { "Helmet" } },
 			{ kind = "OrcShaman", count = 2, interval = 4, delay = 6 },
+			{ kind = "Orc", count = 2, interval = 5, delay = 8, armor = { "Helmet" }, elite = true },
 		},
 		{
 			{ kind = "Goblin", count = 12, interval = 0.4, armor = { "Shield", "Helmet" } },
@@ -65,6 +69,8 @@ return {
 			{ kind = "Orc", count = 1, interval = 0, delay = 6, aura = "Gloom" },
 			{ kind = "GoblinArcher", count = 5, interval = 1.5, delay = 4 },
 			{ kind = "OrcShaman", count = 2, interval = 4, delay = 5 },
+			{ kind = "Ogre", count = 1, interval = 0, delay = 10, elite = true },
+			{ kind = "GoblinArcher", count = 1, interval = 0, delay = 7, elite = true },
 		},
 		{
 			{ kind = "Ogre", count = 5, interval = 2.5, armor = { "Shield", "Helmet", "Chestplate" } },
@@ -76,6 +82,8 @@ return {
 			{ kind = "Orc", count = 1, interval = 0, delay = 10, aura = "Warding" },
 			{ kind = "GoblinArcher", count = 6, interval = 1.5, delay = 5, armor = { "Helmet" } },
 			{ kind = "OrcShaman", count = 3, interval = 4, delay = 4 },
+			{ kind = "Orc", count = 2, interval = 4, delay = 6, armor = { "Shield" }, elite = true },
+			{ kind = "OrcShaman", count = 1, interval = 0, delay = 9, elite = true },
 		},
 		{
 			{ kind = "Goblin", count = 20, interval = 0.3, armor = { "Helmet" } },
@@ -88,6 +96,8 @@ return {
 			{ kind = "Ogre", count = 1, interval = 0, delay = 9, armor = { "Helmet" }, aura = "Warding" },
 			{ kind = "GoblinArcher", count = 8, interval = 1.2, delay = 4, armor = { "Shield" } },
 			{ kind = "OrcShaman", count = 3, interval = 4, delay = 4 },
+			{ kind = "Ogre", count = 2, interval = 6, delay = 8, armor = { "Helmet", "Chestplate" }, elite = true },
+			{ kind = "Orc", count = 2, interval = 3, delay = 5, aura = "Swift", elite = true },
 		},
 	},
 } :: { [string]: { Types.Wave } }

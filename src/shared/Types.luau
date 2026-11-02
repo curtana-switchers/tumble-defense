@@ -48,6 +48,8 @@ export type EnemyStats = {
 	bow: EnemyBow?,
 	-- Caster: each one rolls one of these schools at spawn and casts it instead of hitting players.
 	spells: { SpellId }?,
+	-- Share of every crowd control it shrugs off for good (Elites), on top of the short-term resistance.
+	ccResist: number?,
 }
 
 -- A Caster's school (Config.SPELLS): Hex Dazes a trap, Ward shields enemies, Curse fires a bolt at a player.
@@ -515,7 +517,8 @@ export type WeaponStats = {
 }
 
 -- `count` enemies of `kind`, the first `delay` seconds into the wave (default 0), then one every `interval` seconds.
--- `armor` = the pieces each one wears (Armored), if any; `aura` = its aura (Enchanted), if any.
+-- `armor` = the pieces each one wears (Armored), if any; `aura` = its aura (Enchanted), if any; `elite` = they
+-- are Elites (Config.ELITE).
 export type WaveGroup = {
 	kind: EnemyKind,
 	count: number,
@@ -523,13 +526,14 @@ export type WaveGroup = {
 	delay: number?,
 	armor: { ArmorId }?,
 	aura: AuraId?,
+	elite: boolean?,
 }
 
 -- One combat phase. Its groups spawn side by side.
 export type Wave = { WaveGroup }
 
 -- One enemy due `at` seconds after the combat phase starts. See WaveRules.
-export type WaveSpawn = { at: number, kind: EnemyKind, armor: { ArmorId }?, aura: AuraId? }
+export type WaveSpawn = { at: number, kind: EnemyKind, armor: { ArmorId }?, aura: AuraId?, elite: boolean? }
 
 -- A walkable polyline. `starts[i]` = distance along the path at `points[i]`; `widths[i]` = the free half-width
 -- there (FlowField; lanes narrow where it is under Config.ENEMY_LANE_HALF_WIDTH). See EnemyRules.

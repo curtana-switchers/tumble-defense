@@ -9,7 +9,9 @@
 -- Armored enemies wear their pieces (ArmorLook); damage to armor flashes and clanks, and a piece that breaks or
 -- is knocked off flies away as local debris, as do the ones left when it pops.
 -- Enchanted enemies show their aura (AuraLook: particles, glow and a ground ring as far as it reaches) and its
--- name first among the labels; while Hushed the aura's look switches off and its name fades.
+-- name first among the labels; while Hushed the aura's look switches off and its name fades. Elites are built
+-- from their Elite stats (bigger) and wear a crown with a gold glow (EliteLook), raised onto a helmet until it
+-- breaks, and an "Elite" label leads the others.
 -- Attributes are mirrored into a table on change rather than read every frame. Enemies off-screen aren't posed,
 -- and far ones are posed less often (Config.ENEMY_FAR_ANIM_DISTANCE).
 -- The visual is local to this client; the server only has the tagged Folder.
@@ -24,6 +26,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Parent.Effects)
 local EnemyArrows = require(script.Parent.Parent.EnemyArrows)
 local EnemyAnimator = require(script.Parent.Parent.EnemyAnimator)
+local EliteLook = require(script.Parent.Parent.EliteLook)
 local EnemyLook = require(script.Parent.Parent.EnemyLook)
 local MatchHud = require(script.Parent.Parent.Controllers.MatchHud)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -191,12 +194,14 @@ end
 
 return function(instance: Instance): Types.Cleanup
 	local kind = instance:GetAttribute(ATTR.Kind)
-	local stats = if typeof(kind) == "string" then (Config.ENEMIES :: any)[kind] :: Types.EnemyStats? else nil
+	local kindStats = if typeof(kind) == "string" then (Config.ENEMIES :: any)[kind] :: Types.EnemyStats? else nil
 	local folder = instance.Parent
-	if not stats or not folder then
+	if not kindStats or not folder then
 		warn(`[Enemy] {instance:GetFullName()} has an unknown Kind`)
 		return function() end
 	end
+	local elite = instance:GetAttribute(ATTR.Elite) == true
+	local stats = if elite then EnemyRules.elite(kindStats) else kindStats
 
 	local field = EnemyRules.readField(folder:GetAttributes())
 	local walk = ReplicatedStorage:FindFirstChild(FlowField.FOLDER)
@@ -216,6 +221,8 @@ return function(instance: Instance): Types.Cleanup
 		end
 	end
 	local pieces = ArmorLook.build(enemyLook, worn)
+	local helmeted = table.find(worn, "Helmet") ~= nil
+	local eliteLook = if elite then EliteLook.build(enemyLook, helmeted) else nil
 	-- HP left in the pieces still worn.
 	local function armorLeft(): number
 		local total = 0
@@ -292,6 +299,9 @@ return function(instance: Instance): Types.Cleanup
 			local tag = makeTag(aura.displayName, aura.color, 0)
 			tag.TextTransparency = if hushed then HUSHED_FADE else 0
 			tag.Parent = tags
+		end
+		if elite then
+			makeTag("Elite", Config.ELITE.color, -3).Parent = tags
 		end
 		if spell then
 			local tag = makeTag(spell.displayName, spell.color, -2)
@@ -473,6 +483,9 @@ return function(instance: Instance): Types.Cleanup
 		if auraLook then
 			AuraLook.step(auraLook, Vector3.new(position.X, groundY, position.Z), time)
 		end
+		if eliteLook then
+			EliteLook.step(eliteLook, time)
+		end
 
 		local newHp = attributes[ATTR.Hp]
 		-- A Ward shield counts with the armor (a hit on it flashes and clanks), unless it just ran out.
@@ -518,6 +531,9 @@ return function(instance: Instance): Types.Cleanup
 			if attributes[ARMOR_ATTRS[piece.id]] == nil then
 				table.remove(pieces, i)
 				ArmorLook.fling(enemyLook, piece, center, push)
+				if eliteLook and piece.id == "Helmet" then
+					EliteLook.lower(eliteLook)
+				end
 				Effects.burst(piece.parts[1].Position, ARMOR_COLOR, 14, 25, 0.5)
 				Sounds.play("ArmorBreak", center)
 			end
@@ -532,6 +548,9 @@ return function(instance: Instance): Types.Cleanup
 				defeated = true
 				if auraLook then
 					AuraLook.pop(auraLook, center, radius)
+				end
+				if elite then
+					Effects.burst(center, Config.ELITE.color, 20, 35, radius * 0.5)
 				end
 				for _, piece in pieces do
 					ArmorLook.fling(enemyLook, piece, center, push)
