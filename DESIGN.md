@@ -112,7 +112,8 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 
 | Family | Form | Mount | Kind | Effect |
 |:-|:-|:-|:-|:-|
-| Barricade | Barricade ✓ | F | block | Blocks and reroutes enemies; has HP; a detour that costs more than breaking through goes through it, and enemies smash it; a broken one stands back up at half HP next build phase (so do other HP defenses) |
+| Barricade | Barricade ✓ | F | block | Blocks and reroutes enemies; never targeted otherwise: only when a detour costs more than breaking through does a route go through it, and enemies on that route smash it; has HP; a broken one stands back up at half HP next build phase (so do other HP defenses) |
+| | Thorn Hedge (working name) | F | block | Takes a slot; a wall meant to be attacked: enemies that reach it stop and hit it, and it hurts or slows them; design with the user |
 | Kinetic | Spring Pad ✓ | F | trap | Launches up and along its arrow; light enemies fly far, heavy ones only lifted |
 | | Wall Puncher ✓ | W | trap | Boxing glove pushes enemies sideways along its facing |
 | | Bonker ✓ | C | trap | Mallet slam: area damage + Staggered |
@@ -257,7 +258,7 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 - Kinetic ✓: **Hair Trigger** (shorter cooldown, less damage), **Heavyweight** (launches harder, longer cooldown), **Dizzying** (hits Stagger, less damage; not the Bonker).
 - Elemental ✓: **Wide Spill** (wider surface, longer cooldown), **Quick Drip** (shorter cooldown, smaller surface).
 - Zapper Coil ✓: **Long Arc** (chains further, less damage), **Overcharge** (more damage, longer cooldown).
-- Barricade: **Fortified** (+HP and resistance, +cost), **Thorny** (attackers take damage, −HP), **Funnel** (enemies strongly path around it; no defense).
+- Barricade: **Fortified** (+HP and resistance, +cost), **Funnel** (enemies strongly path around it; no defense).
 - Sentry: **Skyhunter** (prefers flying, better vertical aim, weaker vs ground), **Boss Hunter** (prefers elites), **Mage Hunter** (prefers casters and ranged), **Piercing** (+1 pierce, less damage).
 - Ricochet: **Magnet Core** (impacts pull enemies together; less damage, fewer bounces), **Split Shot** (splits into fragments after its last bounce; less main damage).
 - Jinx Sigil Inscriptions (Jinx Sigil only): **Wobble** (Weakened), **Expose** (Exposed), **Hush** (Hushed).

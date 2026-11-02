@@ -11,8 +11,9 @@
 -- Enchanted enemies carry an aura (AuraRules): every Config.AURA_TICK the carriers are listed, auras speed up
 -- enemies in them, and `cooldownAt` tells DefenseService how much they jam a spot; Hushed carriers' auras
 -- are off. Ogres and some auras' carriers also hit defenses in reach (the `setDefenses` list and hit function, which Dazes them
--- or damages ones with HP), checked every Config.ENEMY_ATTACK_TICK. A walking enemy that walks into a wall (a standing
--- Barricade on its lane, the `setDefenses` walls) stops and attacks it until it is gone, then walks on.
+-- or damages ones with HP; never walls), checked every Config.ENEMY_ATTACK_TICK. Walls (Barricades, the
+-- `setDefenses` walls) only redirect enemies: one is attacked only by an enemy whose route breaks through it
+-- (FlowField route `breaks`), which stops on reaching it and attacks it until it is gone, then walks on.
 -- Defenses read `snapshot`, every enemy's body built once per frame.
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy and
 -- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one, ServerStorage.DebugStatusEnemy (enemy
@@ -24,6 +25,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
 local AuraRules = require(ReplicatedStorage.Shared.AuraRules)
+local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
@@ -40,6 +42,8 @@ type Enemy = {
 	-- Its route (one of field.routes) and the lane of it that it walks.
 	route: Types.EnemyPath,
 	path: Types.EnemyPath,
+	-- The walk cells its route breaks through (walls there are attacked; others only redirect it).
+	breaks: { [number]: true },
 	distance: number,
 	speed: number,
 	startedAt: number,
@@ -85,6 +89,10 @@ folder.Name = EnemyRules.FOLDER
 
 local enemies: { [Folder]: Enemy } = {}
 local field: Types.EnemyField = { routes = {}, pits = {}, min = Vector3.zero, max = Vector3.zero }
+-- Each of field.routes' broken-through walk cells, by index.
+local routeBreaks: { { [number]: true } } = {}
+-- Each wall's walk cells (its Cells attribute), decoded once.
+local wallCells: { [Model]: { number } } = setmetatable({}, { __mode = "k" }) :: any
 -- The current routes' indices in field.routes, by spawn, and the next turn of each.
 local current: { { number } } = {}
 local spawnTurn = 0
@@ -170,6 +178,7 @@ function EnemyService.spawn(kind: Types.EnemyKind, armor: { Types.ArmorId }?, au
 		stats = stats,
 		route = field.routes[route],
 		path = EnemyRules.lanePath(field.routes[route], lane),
+		breaks = routeBreaks[route] or {},
 		distance = 0,
 		speed = stats.speed,
 		startedAt = now(),
@@ -522,7 +531,8 @@ local function attack(
 	enemy: Enemy,
 	time: number,
 	targets: { PlayerService.Target },
-	defenses: { Types.DefenseBody }
+	defenses: { Types.DefenseBody },
+	walls: { [Model]: true }
 )
 	local stats = enemy.stats
 	local damage = stats.attackDamage * StatusRules.damageDealt(enemy.statuses)
@@ -545,6 +555,9 @@ local function attack(
 	local aura = if StatusRules.hushed(enemy.statuses) then nil else enemy.aura
 	if AuraRules.attacksDefenses(stats, aura) then
 		for _, defense in defenses do
+			if walls[defense.instance] then
+				continue
+			end
 			local distance, height = DefenseRules.bodyGap(defense.cframe, defense.size, position, stats.size)
 			local gap = distance - radius
 			if gap <= stats.attackReach and height <= stats.size + ATTACK_HEIGHT and gap < nearestGap then
@@ -623,11 +636,16 @@ function EnemyService.setRoutes(routes: { FlowField.Route })
 			end
 		end
 		field.routes = {}
+		table.clear(routeBreaks)
 	end
 	table.clear(current)
 	for _, route in routes do
 		local r = #field.routes + 1
 		field.routes[r] = EnemyRules.newPath(route.points, route.widths)
+		routeBreaks[r] = {}
+		for _, i in route.breaks do
+			routeBreaks[r][i] = true
+		end
 		for i, point in route.points do
 			folder:SetAttribute(EnemyRules.waypointAttr(r, i), point)
 			folder:SetAttribute(EnemyRules.widthAttr(r, i), route.widths[i])
@@ -641,8 +659,23 @@ function EnemyService.setRoutes(routes: { FlowField.Route })
 	folder:SetAttribute(ATTR.RoutesVersion, routesVersion)
 end
 
--- Stops a walking enemy at the first of `walls` on its lane just ahead, or lets it walk on once its wall is gone
--- (not in `standing`).
+-- True when `wall` stands in a cell `enemy`'s route breaks through.
+local function breaksThrough(enemy: Enemy, wall: Model): boolean
+	local cells = wallCells[wall]
+	if not cells then
+		cells = FlowField.decodeCells(wall:GetAttribute(BuildRules.ATTR.Cells))
+		wallCells[wall] = cells
+	end
+	for _, i in cells do
+		if enemy.breaks[i] then
+			return true
+		end
+	end
+	return false
+end
+
+-- Stops a walking enemy at the first wall its route breaks through, on its lane just ahead, or lets it walk on
+-- once that wall is gone (not in `standing`). Other walls only redirect it, so it never stops at them.
 local function checkWall(
 	instance: Folder,
 	enemy: Enemy,
@@ -657,12 +690,21 @@ local function checkWall(
 		end
 		return
 	end
-	if #walls == 0 then
+	if #walls == 0 or next(enemy.breaks) == nil then
+		return
+	end
+	local mine = {}
+	for _, wall in walls do
+		if breaksThrough(enemy, wall.instance) then
+			table.insert(mine, wall)
+		end
+	end
+	if #mine == 0 then
 		return
 	end
 	local distance = EnemyRules.distanceAt(enemy.path, enemy.distance, enemy.speed, enemy.startedAt, time)
 	local ahead = enemy.speed * Config.ENEMY_ATTACK_TICK + Config.WALL_LOOKAHEAD
-	local wall = EnemyRules.blockedBy(enemy.path, distance, enemy.stats.size / 2, ahead, walls)
+	local wall = EnemyRules.blockedBy(enemy.path, distance, enemy.stats.size / 2, ahead, mine)
 	if wall then
 		enemy.blocker = wall.instance
 		refresh(instance, enemy, time)
@@ -732,7 +774,14 @@ function EnemyService.start(pits: { Types.Pit }, min: Vector3, max: Vector3, onR
 			if attackTick and mayAttack(enemy, time) then
 				targets = targets or PlayerService.targets()
 				defenses = defenses or defenseList()
-				attack(instance, enemy, time, targets :: { PlayerService.Target }, defenses :: { Types.DefenseBody })
+				attack(
+					instance,
+					enemy,
+					time,
+					targets :: { PlayerService.Target },
+					defenses :: { Types.DefenseBody },
+					standing
+				)
 			end
 		end
 	end)
