@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local BuffService = require(script.Parent.BuffService)
+local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyService = require(script.Parent.EnemyService)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
@@ -177,8 +178,12 @@ local function findHits(
 	-- Ray: the nearest enemy along the aim, stopped by the arena's solid parts.
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	-- Players (the shooter and teammates) don't stop shots.
+	-- Players (the shooter and teammates) and defenses (solid Barricades) don't stop shots.
 	local ignore: { Instance } = { character }
+	local defenses = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)
+	if defenses then
+		table.insert(ignore, defenses)
+	end
 	for _, other in Players:GetPlayers() do
 		if other.Character then
 			table.insert(ignore, other.Character)

@@ -401,8 +401,9 @@ Config.ROUTE_WALL_COST = 2
 Config.ROUTE_ALT_COST = 1.5
 Config.ROUTES_PER_SPAWN = 2
 
--- Route ghosts (client, build phase): see-through Goblins walking each route from its spawn to the Core, one
--- every ROUTE_GHOST_SPACING studs, at ROUTE_GHOST_SPEED, fading in and out over ROUTE_GHOST_FADE studs at the ends.
+-- Route ghosts (client, build phase): see-through enemies of random kinds walking each route from its spawn to
+-- the Core, one every ROUTE_GHOST_SPACING studs, at ROUTE_GHOST_SPEED, fading in and out over ROUTE_GHOST_FADE
+-- studs at the ends.
 Config.ROUTE_GHOST_SPEED = 12
 Config.ROUTE_GHOST_SPACING = 40
 Config.ROUTE_GHOST_FADE = 4

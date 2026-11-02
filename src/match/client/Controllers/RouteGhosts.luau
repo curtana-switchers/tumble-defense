@@ -1,5 +1,5 @@
 --!strict
--- Route ghosts: in the build phase, see-through Goblins walk each route (the Enemies folder's Route<r>) from its
+-- Route ghosts: in the build phase, see-through enemies of random kinds walk each route (the Enemies folder's Route<r>) from its
 -- spawn to the Core on a loop, one every Config.ROUTE_GHOST_SPACING studs, so players see where enemies will
 -- go. They fade in at the spawn and out at the Core, and start over when the routes change. Local only.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,13 +12,19 @@ local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 
-local KIND: Types.EnemyKind = "Goblin"
+-- Every enemy kind, in a fixed order.
+local KINDS: { Types.EnemyKind } = {}
+for kind in Config.ENEMIES do
+	table.insert(KINDS, kind :: Types.EnemyKind)
+end
+table.sort(KINDS)
 local TURN_RATE = 10
 local NO_ATTRIBUTES: { [string]: unknown } = {}
 
 type Ghost = {
 	look: EnemyLook.Look,
 	animator: EnemyAnimator.Animator,
+	radius: number,
 	path: Types.EnemyPath,
 	offset: number,
 	walked: number,
@@ -33,8 +39,6 @@ local RouteGhosts = {}
 function RouteGhosts.start()
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	local enemyFolder = ReplicatedStorage:WaitForChild(EnemyRules.FOLDER)
-	local stats = (Config.ENEMIES :: any)[KIND] :: Types.EnemyStats
-	local radius = stats.size / 2
 	local folder = Instance.new("Folder")
 	folder.Name = "RouteGhosts"
 	folder.Parent = workspace
@@ -55,7 +59,9 @@ function RouteGhosts.start()
 	end
 
 	local function newGhost(path: Types.EnemyPath, offset: number): Ghost
-		local look = EnemyLook.build("RouteGhost", KIND, stats)
+		local kind: Types.EnemyKind = KINDS[math.random(#KINDS)]
+		local stats = (Config.ENEMIES :: any)[kind] :: Types.EnemyStats
+		local look = EnemyLook.build("RouteGhost", kind, stats)
 		local parts = {}
 		for _, part in look.model:GetDescendants() do
 			if part:IsA("BasePart") and part ~= look.root then
@@ -66,7 +72,8 @@ function RouteGhosts.start()
 		end
 		local ghost: Ghost = {
 			look = look,
-			animator = EnemyAnimator.new(look, KIND, stats),
+			animator = EnemyAnimator.new(look, kind, stats),
+			radius = stats.size / 2,
 			path = path,
 			offset = offset,
 			walked = 0,
@@ -116,8 +123,10 @@ function RouteGhosts.start()
 				then ghost.facing:Lerp(direction, 1 - math.exp(-TURN_RATE * dt)).Unit
 				else direction
 			local look = ghost.facing or direction
-			ghost.look.root.CFrame =
-				CFrame.lookAt(position + Vector3.new(0, radius, 0), position + Vector3.new(0, radius, 0) + look)
+			ghost.look.root.CFrame = CFrame.lookAt(
+				position + Vector3.new(0, ghost.radius, 0),
+				position + Vector3.new(0, ghost.radius, 0) + look
+			)
 			local fadeLength = math.min(Config.ROUTE_GHOST_FADE, length / 2)
 			setFade(ghost, math.clamp(math.min(distance, length - distance) / fadeLength, 0, 1))
 			ghost.animator.step(dt, {

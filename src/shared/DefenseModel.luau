@@ -2,7 +2,8 @@
 -- Placeholder look for a defense, used by both the server (placed defenses) and the client (the placement
 -- preview): a block in the defense's color with a white arrowhead on top pointing the way it faces (-Z, the
 -- body's LookVector). Also the see-through part that shows a defense's zone.
--- Non-colliding, so players walk through and shots pass (weapon rays respect CanCollide).
+-- Non-colliding, so players walk through and shots pass (weapon rays respect CanCollide), except a Block's
+-- body: players stand on Barricades (weapon rays skip the Defenses folder).
 local Types = require(script.Parent.Types)
 
 local DefenseModel = {}
@@ -31,13 +32,15 @@ function DefenseModel.build(stats: Types.DefenseStats, cframe: CFrame, size: Vec
 	model.PrimaryPart = body
 	if stats.kind == "Block" then
 		-- A wooden crate, the same from every side (blocking has no direction): a plank core inside the body,
-		-- dark corner posts, a rim round the top and a diagonal brace across each face.
+		-- dark corner posts, a rim round the top and a diagonal brace across each face. Each layer sits a little
+		-- inside the one over it (posts, then rims, then braces, then planks), so no faces z-fight.
 		body.Transparency = 1
+		body.CanCollide = true
 		local dark = stats.color:Lerp(Color3.new(0, 0, 0), 0.35)
 		local post, half = 0.6, size.X / 2
 		local core = makePart("Plank", model)
-		core.Size = size - Vector3.new(0.3, 0.1, 0.3)
-		core.CFrame = cframe
+		core.Size = size - Vector3.new(0.3, 0.15, 0.3)
+		core.CFrame = cframe * CFrame.new(0, -0.075, 0)
 		core.Color = stats.color
 		core.Material = Enum.Material.WoodPlanks
 		for _, corner in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
@@ -52,13 +55,13 @@ function DefenseModel.build(stats: Types.DefenseStats, cframe: CFrame, size: Vec
 		for face = 0, 3 do
 			local turn = cframe * CFrame.Angles(0, face * math.pi / 2, 0)
 			local rim = makePart("Rim", model)
-			rim.Size = Vector3.new(size.X, post, 0.4)
-			rim.CFrame = turn * CFrame.new(0, size.Y / 2 - post / 2, half - 0.2)
+			rim.Size = Vector3.new(size.X - 2 * post + 0.1, post, 0.4)
+			rim.CFrame = turn * CFrame.new(0, size.Y / 2 - post / 2 - 0.04, half - 0.24)
 			rim.Color = dark
 			rim.Material = Enum.Material.Wood
 			local brace = makePart("Brace", model)
 			brace.Size = Vector3.new(braceLength, post * 0.7, 0.3)
-			brace.CFrame = turn * CFrame.new(0, -post / 2, half - 0.15) * CFrame.Angles(0, 0, braceAngle)
+			brace.CFrame = turn * CFrame.new(0, -post / 2, half - 0.23) * CFrame.Angles(0, 0, braceAngle)
 			brace.Color = dark
 			brace.Material = Enum.Material.Wood
 		end
@@ -86,6 +89,7 @@ function DefenseModel.tint(model: Model, color: Color3, transparency: number)
 			part.Color = color
 			part.Transparency = transparency
 			part.CanQuery = false
+			part.CanCollide = false
 		end
 	end
 end

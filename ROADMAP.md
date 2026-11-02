@@ -120,7 +120,8 @@ Roguelike loadouts and the shop, then the core systems of the 2026-11-01 design 
 First set of the new roster (DESIGN: Defenses, Weapons), each trap with 3 upgrade tiers and its threads, then enemies and balance.
 - [x] 0.3.0.1 Review leftovers (M2 review): rejoining keeps the run (coins, loadout, perks and their Specs, by UserId) instead of starting fresh; server-side aim limit to the facing (`WeaponRules.forwardAim`); prune old routes while enemies are out (selling Barricades mid-wave); idle WeaponAnimator allocations; Coin/Team Pouch and Speed Boots receipts after the match ended
 - [x] 0.3.0.2 Route ghosts (playtest idea 2026-11-01): in the build phase, see-through ghost enemies walk each route from its spawn to the Core on a loop (client-side, following `Route<r>` like enemies), so players see where enemies will go; they follow route changes
-- [ ] 0.3.0.3 Map paths are decoration only: remove the old cobblestone strip on Tinker's Keep (it follows the pre-0.2.12 waypoints, not the routes) and lay decorative paths instead, clearly not a route hint (`maps/TinkersKeep.rbxmx`)
+- [x] 0.3.0.3 Playtest fixes: route ghosts are random enemy kinds (were all Goblins); the Barricade crate no longer z-fights itself (each layer sits a little inside the one over it); players collide with Barricades and can stand on them (the crate's body is solid; weapon rays skip the Defenses folder, so shots still pass)
+- [ ] 0.3.0.4 Map paths are decoration only: remove the old cobblestone strip on Tinker's Keep (it follows the pre-0.2.12 waypoints, not the routes) and lay decorative paths instead, clearly not a route hint (`maps/TinkersKeep.rbxmx`)
 - [ ] 0.3.1.0 Rune traps: Goo Patch, Hot Coals, Mouse Trap, Snap Tiles
 - [ ] 0.3.2.0 Elemental and Kinetic traps: Frost Blower, Flame Spout, Rust Sprayer, Grabby Claw
 - [ ] 0.3.3.0 Sentry and Mechanical: Dart Popper, Cork Ballista, Wrecking Ball
@@ -164,7 +165,7 @@ Profiles first, then the progression systems, then the lobby they live in, then 
 - [ ] 🎮 User playtest of M4, then tag
 
 ## M5: Maps and runs (to be planned)
-Checkpoints, Castle Keep, Cathedral Gardens, Night Market, multi-map runs, Flying enemies (and their rule for Barricades and floor traps), difficulty tiers, the rest of the roster (Ricochet, Support, Summoning and the remaining forms).
+Checkpoints, Castle Keep, Cathedral Gardens, Night Market, multi-map runs, Flying enemies (and their rule for Barricades and floor traps; their own route ghosts along their flight path, separate from the ground ones), difficulty tiers, the rest of the roster (Ricochet, Support, Summoning and the remaining forms).
 - [ ] 🤖 AI code review of M5
 - [ ] 🎮 User playtest of M5, then tag
 

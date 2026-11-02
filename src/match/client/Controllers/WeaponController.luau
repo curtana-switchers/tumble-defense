@@ -14,6 +14,7 @@ local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local BuildController = require(script.Parent.BuildController)
+local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Parent.Effects)
@@ -83,7 +84,13 @@ end
 local function aimPoint(ray: Ray, character: Model, range: number): Vector3
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { character, effects }
+	-- Shots pass solid Barricades (WeaponService too).
+	local ignore: { Instance } = { character, effects }
+	local defenses = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)
+	if defenses then
+		table.insert(ignore, defenses)
+	end
+	params.FilterDescendantsInstances = ignore
 	params.RespectCanCollide = true
 	local direction = ray.Direction.Unit
 	local result = workspace:Raycast(ray.Origin, direction * range, params)
