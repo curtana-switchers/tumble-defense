@@ -26,8 +26,9 @@ local STYLES: { [Types.EnemyKind]: Style } = {
 type Swing = { arm: Vector3, wrist: number, twist: number, lean: number }
 
 local REST: Swing = { arm = Vector3.zero, wrist = 0, twist = 0, lean = 0 }
-local SMASH_WIND: Swing = { arm = Vector3.new(2.5, 0, 0.2), wrist = 0.4, twist = -0.15, lean = -0.15 }
-local SMASH_HIT: Swing = { arm = Vector3.new(0.5, 0, 0), wrist = -2, twist = 0.1, lean = 0.3 }
+-- The club cocks back behind the head, then comes over the top and lands head-first on the ground in front.
+local SMASH_WIND: Swing = { arm = Vector3.new(2.5, 0, 0.2), wrist = 0.11, twist = -0.15, lean = -0.15 }
+local SMASH_HIT: Swing = { arm = Vector3.new(0.5, 0, 0), wrist = -2.31, twist = 0.1, lean = 0.3 }
 local SWIPE_WIND: Swing = { arm = Vector3.new(-0.3, 0, 1.4), wrist = 0, twist = -0.3, lean = -0.05 }
 local SWIPE_HIT: Swing = { arm = Vector3.new(1.4, 0.8, 0), wrist = 0, twist = 0.4, lean = 0.15 }
 

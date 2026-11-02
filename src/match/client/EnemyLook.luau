@@ -283,7 +283,8 @@ local BUILDERS: { [Types.EnemyKind]: (b: Builder, skin: Color3) -> () } = {
 		b.part("Brow", Enum.PartType.Block, Vector3.new(0.32, 0.06, 0.06), CFrame.new(0, 0.72, -0.48), HAIR)
 		b.eyes(Vector3.new(0, 0.62, -0.5), 0.11, 0.14)
 		local fist = Vector3.new(0.82, -0.35, -0.15)
-		local up = Vector3.new(0.1, 0.85, 0.5).Unit
+		-- Held up and leaning forward, ready to swing.
+		local up = Vector3.new(0.1, 0.85, -0.5).Unit
 		b.part("Club", Enum.PartType.Cylinder, Vector3.new(1.1, 0.24, 0.24), along(fist, up, 1.1), WOOD)
 		b.ball("ClubHead", 0.42, fist + up * 1.05, WOOD)
 		b.mounts(Vector3.new(0, 0.85, -0.25), Vector3.new(0, -0.1, -0.68), Vector3.new(0, -0.2, -1))
