@@ -11,7 +11,9 @@
 -- Enchanted enemies show their aura (AuraLook: particles, glow and a ground ring as far as it reaches) and its
 -- name first among the labels; while Hushed the aura's look switches off and its name fades. Elites are built
 -- from their Elite stats (bigger) and wear a crown with a gold glow (EliteLook), raised onto a helmet until it
--- breaks, and an "Elite" label leads the others.
+-- breaks, and an "Elite · <trait>" label leads the others; the trait's motes thicken while it is active, Enrage
+-- and Vampiric heals pop, healing puffs in the trait's color. A Splitter's copies are built smaller
+-- (EnemyRules.split) with a silver crown and a "Split" label.
 -- Attributes are mirrored into a table on change rather than read every frame. Enemies off-screen aren't posed,
 -- and far ones are posed less often (Config.ENEMY_FAR_ANIM_DISTANCE).
 -- The visual is local to this client; the server only has the tagged Folder.
@@ -201,7 +203,12 @@ return function(instance: Instance): Types.Cleanup
 		return function() end
 	end
 	local elite = instance:GetAttribute(ATTR.Elite) == true
-	local stats = if elite then EnemyRules.elite(kindStats) else kindStats
+	local split = instance:GetAttribute(ATTR.Split) == true
+	local stats = if elite then EnemyRules.elite(kindStats) elseif split then EnemyRules.split(kindStats) else kindStats
+	local traitId = instance:GetAttribute(ATTR.Trait)
+	local trait = if typeof(traitId) == "string"
+		then (Config.ELITE_TRAITS :: any)[traitId] :: Types.EliteTraitStats?
+		else nil
 
 	local field = EnemyRules.readField(folder:GetAttributes())
 	local walk = ReplicatedStorage:FindFirstChild(FlowField.FOLDER)
@@ -222,7 +229,7 @@ return function(instance: Instance): Types.Cleanup
 	end
 	local pieces = ArmorLook.build(enemyLook, worn)
 	local helmeted = table.find(worn, "Helmet") ~= nil
-	local eliteLook = if elite then EliteLook.build(enemyLook, helmeted) else nil
+	local eliteLook = if elite or split then EliteLook.build(enemyLook, helmeted, trait, split, model) else nil
 	-- HP left in the pieces still worn.
 	local function armorLeft(): number
 		local total = 0
@@ -301,7 +308,9 @@ return function(instance: Instance): Types.Cleanup
 			tag.Parent = tags
 		end
 		if elite then
-			makeTag("Elite", Config.ELITE.color, -3).Parent = tags
+			makeTag(if trait then `Elite · {trait.displayName}` else "Elite", Config.ELITE.color, -3).Parent = tags
+		elseif split then
+			makeTag("Split", Config.ELITE_TRAITS["Splitter" :: Types.EliteTrait].color, -3).Parent = tags
 		end
 		if spell then
 			local tag = makeTag(spell.displayName, spell.color, -2)
@@ -379,6 +388,11 @@ return function(instance: Instance): Types.Cleanup
 		elseif name == ATTR.JuggleAt and lastCenter then
 			local count = attributes[ATTR.Juggle]
 			Effects.popText(lastCenter + Vector3.new(0, radius * 2.6, 0), `Juggle x{count}!`, JUGGLE_COLOR, true)
+		elseif name == ATTR.Enraged and attributes[name] and lastCenter and trait then
+			Effects.popText(lastCenter + Vector3.new(0, radius * 2, 0), "Enraged!", trait.color, true)
+			Effects.burst(lastCenter, trait.color, 30, 30, radius * 0.5)
+		elseif name == ATTR.DrainAt and lastCenter and trait then
+			Effects.burst(lastCenter, trait.color, 14, 15, radius * 0.4)
 		elseif name == ATTR.Multiplier and lastCenter then
 			local multiplier = attributes[ATTR.Multiplier] :: number? or 1
 			Effects.hugeText(
@@ -484,7 +498,14 @@ return function(instance: Instance): Types.Cleanup
 			AuraLook.step(auraLook, Vector3.new(position.X, groundY, position.Z), time)
 		end
 		if eliteLook then
-			EliteLook.step(eliteLook, time)
+			local chargeUntil = attributes[ATTR.ChargeUntil]
+			EliteLook.setActive(
+				eliteLook,
+				attributes[ATTR.Enraged] == true
+					or attributes[ATTR.Regen] == true
+					or typeof(chargeUntil) == "number" and time < chargeUntil
+			)
+			EliteLook.step(eliteLook, time, Vector3.new(position.X, groundY, position.Z))
 		end
 
 		local newHp = attributes[ATTR.Hp]
@@ -552,6 +573,9 @@ return function(instance: Instance): Types.Cleanup
 				if elite then
 					Effects.burst(center, Config.ELITE.color, 20, 35, radius * 0.5)
 				end
+				if eliteLook then
+					EliteLook.pop(eliteLook)
+				end
 				for _, piece in pieces do
 					ArmorLook.fling(enemyLook, piece, center, push)
 				end
@@ -571,6 +595,9 @@ return function(instance: Instance): Types.Cleanup
 			local maxHp = attributes[ATTR.MaxHp]
 			local share = if typeof(maxHp) == "number" and maxHp > 0 then lost / maxHp else 0
 			animator.hit(body.CFrame:VectorToObjectSpace(recoil), math.clamp(share * RECOIL_PER_HP, RECOIL_MIN, 1))
+		end
+		if typeof(newHp) == "number" and typeof(hp) == "number" and newHp > hp and trait and attributes[ATTR.Regen] then
+			Effects.burst(center, trait.color, 4, 8, radius * 0.4)
 		end
 		knockSeen = if knock then knock.at else nil
 		hp = newHp

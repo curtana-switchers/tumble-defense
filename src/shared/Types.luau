@@ -52,6 +52,33 @@ export type EnemyStats = {
 	ccResist: number?,
 }
 
+-- The trait each Elite rolls at spawn (Config.ELITE_TRAITS).
+export type EliteTrait = "Enrage" | "Splitter" | "Rebound" | "Regenerating" | "Rally" | "Vampiric"
+
+-- An Elite trait (EnemyService), shown in `color` after "Elite" on its label. Enrage: below `below` of its max HP
+-- it walks `speed` times faster for good. Splitter: on death it splits into `count` normal copies of its kind,
+-- `size` times smaller and paying `coins` of the reward (EnemyRules.split). Rebound: knocks reach it at `knock`
+-- strength, and once one ends it walks `speed` times faster for `time` seconds. Regenerating: `delay` seconds
+-- after its last damage it heals `heal` of its max HP per second, never above the next of `steps` equal HP steps
+-- above the lowest it has been (EnemyRules.regenCap). Rally: other enemies within `radius` walk `speed` times
+-- faster. Vampiric: heals `drain` of the damage it deals to players and defenses.
+export type EliteTraitStats = {
+	displayName: string,
+	color: Color3,
+	below: number?,
+	speed: number?,
+	count: number?,
+	size: number?,
+	coins: number?,
+	knock: number?,
+	time: number?,
+	delay: number?,
+	heal: number?,
+	steps: number?,
+	radius: number?,
+	drain: number?,
+}
+
 -- A Caster's school (Config.SPELLS): Hex Dazes a trap, Ward shields enemies, Curse fires a bolt at a player.
 export type SpellId = "Hex" | "Ward" | "Curse"
 

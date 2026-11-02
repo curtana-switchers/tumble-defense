@@ -18,7 +18,7 @@ EnemyRules.TAG = "Enemy"
 -- the walk attributes take over again once the knock plan ends. AttackAt = server time of its latest attack.
 -- Combo/ComboAt = the latest status combo's displayName and server time. Juggle/JuggleAt = the latest Juggle
 -- count of 2 or more and its server time. Multiplier = its Combo Multiplier, set when it dies with one
--- above 1 (EnemyRules.comboMultiplier). Aura = its AuraId (Enchanted), Elite = true on an Elite, both set at spawn. Statuses: StatusRules.attr. Armor pieces: ArmorRules.attr.
+-- above 1 (EnemyRules.comboMultiplier). Aura = its AuraId (Enchanted), Elite = true on an Elite, both set at spawn (an Elite's trait attributes: below). Statuses: StatusRules.attr. Armor pieces: ArmorRules.attr.
 -- The Enemies folder holds each route r as Route<r>Waypoint1..N (Vector3, on the ground) with Route<r>Width1..N
 -- (free half-widths, FlowField), RoutesVersion (counts route changes), the floor bounds as BoundsMin/BoundsMax and the pits as Pit1..PitN (CFrame) with PitSize1..PitSizeN.
 EnemyRules.ATTR = table.freeze({
@@ -46,6 +46,15 @@ EnemyRules.ATTR = table.freeze({
 	Aura = "Aura",
 	-- True on an Elite (Config.ELITE), set at spawn.
 	Elite = "Elite",
+	-- An Elite's trait (Config.ELITE_TRAITS), set at spawn. Split = true on a Splitter's copy (EnemyRules.split).
+	-- Enraged = true once Enrage set in. ChargeUntil = server time a Rebound charge ends. Regen = true while
+	-- Regenerating heals. DrainAt = server time Vampiric last healed.
+	Trait = "Trait",
+	Split = "Split",
+	Enraged = "Enraged",
+	ChargeUntil = "ChargeUntil",
+	Regen = "Regen",
+	DrainAt = "DrainAt",
 	-- True while Marked (EnemyService.mark).
 	Marked = "Marked",
 	-- Ranged (EnemyBow) and Casters (SpellStats): DrawAt = server time it started drawing or casting (nil once
@@ -296,6 +305,29 @@ function EnemyRules.elite(stats: Types.EnemyStats): Types.EnemyStats
 	elite.coreDamage *= Config.ELITE.coreDamage
 	elite.ccResist = 1 - (1 - (stats.ccResist or 0)) * (1 - Config.ELITE.ccResist)
 	return elite
+end
+
+-- Every Elite trait, in a fixed order (for rolling one).
+EnemyRules.TRAITS = {} :: { Types.EliteTrait }
+for trait in Config.ELITE_TRAITS do
+	table.insert(EnemyRules.TRAITS, trait)
+end
+table.sort(EnemyRules.TRAITS)
+table.freeze(EnemyRules.TRAITS)
+
+-- `stats` as a Splitter's copy (Config.ELITE_TRAITS.Splitter): smaller and paying less. Server and clients both use it.
+function EnemyRules.split(stats: Types.EnemyStats): Types.EnemyStats
+	local trait = Config.ELITE_TRAITS["Splitter" :: Types.EliteTrait]
+	local copy = table.clone(stats)
+	copy.size *= trait.size or 1
+	copy.reward *= trait.coins or 1
+	return copy
+end
+
+-- The most a Regenerating Elite may heal to, as a share of its max HP, after dropping to `share`: the next of
+-- `steps` equal steps above it (at 60% with 4 steps: 75%), and never above `cap`, the one it had.
+function EnemyRules.regenCap(cap: number, share: number, steps: number): number
+	return math.min(cap, (math.floor(share * steps) + 1) / steps, 1)
 end
 
 -- The widest lane offset (either side) for an enemy of body `size`: Config.ENEMY_LANE_OFFSET, less whatever

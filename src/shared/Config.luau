@@ -252,6 +252,28 @@ Config.ELITE = table.freeze({
 	color = Color3.fromRGB(255, 205, 70),
 })
 
+-- The trait each Elite rolls at spawn (Types.EliteTraitStats). Splitter's copies wear a crown in its color.
+Config.ELITE_TRAITS = table.freeze({
+	Enrage = { displayName = "Enrage", color = Color3.fromRGB(255, 70, 50), below = 0.5, speed = 1.2 },
+	Splitter = {
+		displayName = "Splitter",
+		color = Color3.fromRGB(200, 210, 225),
+		count = 2,
+		size = 0.8,
+		coins = 0.5,
+	},
+	Rebound = { displayName = "Rebound", color = Color3.fromRGB(90, 200, 255), knock = 0.5, speed = 2, time = 1 },
+	Regenerating = {
+		displayName = "Regenerating",
+		color = Color3.fromRGB(110, 230, 110),
+		delay = 3,
+		heal = 0.03,
+		steps = 4,
+	},
+	Rally = { displayName = "Rally", color = Color3.fromRGB(255, 160, 60), radius = 10, speed = 1.2 },
+	Vampiric = { displayName = "Vampiric", color = Color3.fromRGB(190, 30, 70), drain = 0.5 },
+} :: { [Types.EliteTrait]: Types.EliteTraitStats })
+
 -- Economy and placement (BuildRules). Each player starts with START_COINS; kills pay Config.ENEMIES[kind].reward,
 -- split equally. Selling refunds SELL_REFUND of what was spent. Defenses are placed within BUILD_RANGE studs, and
 -- upgraded and sold within it in combat (any distance in the build phase). In combat the defense card waits

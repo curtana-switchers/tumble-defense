@@ -13,7 +13,10 @@
 -- heal (Mending) and ward (Warding: shorter statuses) enemies in them, slow and weaken players in them (Gloom,
 -- BuffService debuffs that run out unless renewed), and `cooldownAt` tells DefenseService how much they jam a spot; Hushed carriers' auras
 -- are off. Elites (`spawn`'s `elite`, EnemyRules.elite) are bigger and tougher, pay more, hit the Core harder
--- and keep a lasting share of resistance to every crowd control. Ogres and some auras' carriers also hit defenses in reach (the `setDefenses` list and hit function, which Dazes them
+-- and keep a lasting share of resistance to every crowd control, and each rolls a trait (Config.ELITE_TRAITS):
+-- Enrage (faster below half HP), Splitter (splits into smaller copies on death, not in a pit), Rebound (weaker
+-- knocks, then a charge), Regenerating (heals when left alone, capped by HP steps), Rally (speeds up enemies
+-- near it) or Vampiric (heals off its hits). Ogres and some auras' carriers also hit defenses in reach (the `setDefenses` list and hit function, which Dazes them
 -- or damages ones with HP; never blocking ones), checked every Config.ENEMY_ATTACK_TICK. Walls (Barricades, the
 -- `setDefenses` walls) only redirect enemies: one is attacked only by an enemy whose route breaks through it
 -- (FlowField route `breaks`), which stops on reaching it and attacks it until it is gone, then walks on.
@@ -29,7 +32,7 @@
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy and
 -- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one, ServerStorage.DebugStatusEnemy (enemy
 -- Folder, status) adds a stack of a status and ServerStorage.DebugSpawnEnemy (kind, comma-separated armor pieces,
--- aura or "", a Caster's SpellId or "", true for an Elite) spawns one, for tests.
+-- aura or "", a Caster's SpellId or "", true or an EliteTrait for an Elite) spawns one, for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -94,6 +97,19 @@ type Enemy = {
 	-- Ward shield HP left and when it runs out.
 	shield: number,
 	shieldUntil: number,
+	-- Dares' boost (its copies get it too).
+	boost: Types.DareBoost?,
+	-- Elite: its trait.
+	trait: Types.EliteTrait?,
+	-- Enrage: set in.
+	enraged: boolean,
+	-- Rebound: a knock is under way (it charges when it ends), and when the charge ends (0 = none).
+	charge: boolean,
+	chargeUntil: number,
+	-- Regenerating: server time of its last damage, the share of max HP it may heal to, and whether it heals.
+	hurtAt: number,
+	regenCap: number,
+	regen: boolean,
 }
 
 -- A Ranged enemy's arrow or a Curse bolt in flight: it is at `from + direction * speed * (time - at)`, up to
@@ -107,6 +123,8 @@ type Arrow = {
 	damage: number,
 	radius: number,
 	curse: Types.SpellStats?,
+	-- Who loosed it (a Vampiric one heals when it hits).
+	source: Folder,
 }
 
 -- An enemy's body at some moment: `position` is its ground point, `radius` its body radius, `left` its route
@@ -195,12 +213,26 @@ local function defeated(instance: Folder, enemy: Enemy)
 	end
 end
 
--- Walking speed after statuses and auras; 0 while a wall stops it or it draws its bow.
+local ENRAGE = Config.ELITE_TRAITS["Enrage" :: Types.EliteTrait]
+local SPLITTER = Config.ELITE_TRAITS["Splitter" :: Types.EliteTrait]
+local REBOUND = Config.ELITE_TRAITS["Rebound" :: Types.EliteTrait]
+local REGENERATING = Config.ELITE_TRAITS["Regenerating" :: Types.EliteTrait]
+local RALLY = Config.ELITE_TRAITS["Rally" :: Types.EliteTrait]
+local VAMPIRIC = Config.ELITE_TRAITS["Vampiric" :: Types.EliteTrait]
+
+-- Walking speed after statuses, auras (Rally too) and traits; 0 while a wall stops it or it draws its bow.
 local function speedOf(enemy: Enemy): number
 	if enemy.blocker or enemy.drawing then
 		return 0
 	end
-	return enemy.stats.speed * StatusRules.speed(enemy.statuses) * enemy.auraSpeed
+	local speed = enemy.stats.speed * StatusRules.speed(enemy.statuses) * enemy.auraSpeed
+	if enemy.enraged then
+		speed *= ENRAGE.speed or 1
+	end
+	if now() < enemy.chargeUntil then
+		speed *= REBOUND.speed or 1
+	end
+	return speed
 end
 
 local function walk(instance: Folder, enemy: Enemy, distance: number, startedAt: number)
@@ -215,28 +247,39 @@ local function walk(instance: Folder, enemy: Enemy, distance: number, startedAt:
 	end
 end
 
--- Spawns one enemy at the start of the next route in turn, on a random lane (EnemyRules.maxLane), wearing
--- the `armor` pieces and carrying the `aura` if any, its speed and max HP multiplied by `boost` (Dares). A
--- Caster casts `spell` if it is one of its schools, else one rolled at random. An `elite` one has an Elite's
--- stats (EnemyRules.elite).
-function EnemyService.spawn(
+-- Where an enemy is at `time` (ground position, may be in the air) and its path distance to rejoin at.
+local function locate(enemy: Enemy, time: number): (Vector3, number)
+	local plan = enemy.plan
+	if plan then
+		local position = EnemyRules.planAt(field, plan, time)
+		return position, plan.knock.rejoinMax
+	end
+	local distance = EnemyRules.distanceAt(enemy.path, enemy.distance, enemy.speed, enemy.startedAt, time)
+	local position = EnemyRules.sample(enemy.path, distance)
+	return position, distance
+end
+
+-- Restarts a walking enemy's walk from where it is at `time` if its speed changed. A knocked enemy picks up
+-- its new speed when it rejoins the path.
+local function rewalk(instance: Folder, enemy: Enemy, time: number)
+	if not enemy.plan and speedOf(enemy) ~= enemy.speed then
+		local distance = EnemyRules.distanceAt(enemy.path, enemy.distance, enemy.speed, enemy.startedAt, time)
+		walk(instance, enemy, distance, time)
+	end
+end
+
+-- Makes an enemy of `kind` with `stats` on route `route`, `distance` along a random lane (EnemyRules.maxLane),
+-- wearing the `armor` pieces and carrying the `aura` if any. A Caster casts `spell` if it is one of its
+-- schools, else one rolled at random. `add` puts it in the world.
+local function create(
 	kind: Types.EnemyKind,
+	stats: Types.EnemyStats,
+	route: number,
+	distance: number,
 	armor: { Types.ArmorId }?,
 	aura: Types.AuraId?,
-	boost: Types.DareBoost?,
-	spell: Types.SpellId?,
-	elite: boolean?
-): Folder
-	local stats = Config.ENEMIES[kind]
-	if elite then
-		stats = EnemyRules.elite(stats)
-	end
-	if boost and (boost.speed ~= 1 or boost.hp ~= 1) then
-		local boosted = table.clone(stats)
-		boosted.speed *= boost.speed
-		boosted.maxHp = math.floor(boosted.maxHp * boost.hp + 0.5)
-		stats = boosted
-	end
+	spell: Types.SpellId?
+): (Folder, Enemy)
 	if aura and not Config.AURAS[aura] then
 		aura = nil
 	end
@@ -247,19 +290,16 @@ function EnemyService.spawn(
 	elseif not schools then
 		spell = nil
 	end
-	spawnTurn = spawnTurn % #current + 1
-	local choices = current[spawnTurn]
-	routeTurns[spawnTurn] = (routeTurns[spawnTurn] or 0) % #choices + 1
-	local route = choices[routeTurns[spawnTurn]]
 	local lane = math.floor((math.random() * 2 - 1) * EnemyRules.maxLane(stats.size) * 100 + 0.5) / 100
+	local path = EnemyRules.lanePath(field.routes[route], lane)
 	nextId += 1
 	local enemy: Enemy = {
 		kind = kind,
 		stats = stats,
 		route = field.routes[route],
-		path = EnemyRules.lanePath(field.routes[route], lane),
+		path = path,
 		breaks = routeBreaks[route] or {},
-		distance = 0,
+		distance = math.clamp(distance, 0, path.length),
 		speed = stats.speed,
 		startedAt = now(),
 		hp = stats.maxHp,
@@ -279,6 +319,12 @@ function EnemyService.spawn(
 		spell = spell,
 		shield = 0,
 		shieldUntil = 0,
+		enraged = false,
+		charge = false,
+		chargeUntil = 0,
+		hurtAt = -math.huge,
+		regenCap = 1,
+		regen = false,
 	}
 	local instance = Instance.new("Folder")
 	instance.Name = `{kind}{nextId}`
@@ -292,15 +338,89 @@ function EnemyService.spawn(
 	instance:SetAttribute(ATTR.MaxHp, stats.maxHp)
 	instance:SetAttribute(ATTR.Aura, aura)
 	instance:SetAttribute(ATTR.School, spell)
-	instance:SetAttribute(ATTR.Elite, if elite then true else nil)
 	for _, piece in armorState do
 		instance:SetAttribute(ArmorRules.attr(piece.id), piece.hp)
 	end
+	return instance, enemy
+end
+
+local function add(instance: Folder, enemy: Enemy)
 	instance:AddTag(EnemyRules.TAG)
 	instance.Parent = folder
 	enemies[instance] = enemy
 	frameBodies = nil
+end
+
+-- `stats` with Dares' `boost` (speed and max HP).
+local function boosted(stats: Types.EnemyStats, boost: Types.DareBoost?): Types.EnemyStats
+	if boost and (boost.speed ~= 1 or boost.hp ~= 1) then
+		local result = table.clone(stats)
+		result.speed *= boost.speed
+		result.maxHp = math.floor(result.maxHp * boost.hp + 0.5)
+		return result
+	end
+	return stats
+end
+
+-- Spawns one enemy at the start of the next route in turn, on a random lane (EnemyRules.maxLane), wearing
+-- the `armor` pieces and carrying the `aura` if any, its speed and max HP multiplied by `boost` (Dares). A
+-- Caster casts `spell` if it is one of its schools, else one rolled at random. An `elite` one has an Elite's
+-- stats (EnemyRules.elite) and `trait`, or one rolled at random.
+function EnemyService.spawn(
+	kind: Types.EnemyKind,
+	armor: { Types.ArmorId }?,
+	aura: Types.AuraId?,
+	boost: Types.DareBoost?,
+	spell: Types.SpellId?,
+	elite: boolean?,
+	trait: Types.EliteTrait?
+): Folder
+	local stats = Config.ENEMIES[kind]
+	if elite then
+		stats = EnemyRules.elite(stats)
+	end
+	spawnTurn = spawnTurn % #current + 1
+	local choices = current[spawnTurn]
+	routeTurns[spawnTurn] = (routeTurns[spawnTurn] or 0) % #choices + 1
+	local instance, enemy = create(kind, boosted(stats, boost), choices[routeTurns[spawnTurn]], 0, armor, aura, spell)
+	enemy.boost = boost
+	if elite then
+		if not (trait and Config.ELITE_TRAITS[trait]) then
+			trait = EnemyRules.TRAITS[math.random(#EnemyRules.TRAITS)]
+		end
+		enemy.trait = trait
+		instance:SetAttribute(ATTR.Elite, true)
+		instance:SetAttribute(ATTR.Trait, trait)
+	end
+	add(instance, enemy)
 	return instance
+end
+
+-- A Splitter's copies (Config.ELITE_TRAITS.Splitter): normal, smaller enemies of its kind where it fell (where
+-- it would rejoin, if knocked), a body apart along the path.
+local function splitUp(instance: Folder, enemy: Enemy)
+	local r = instance:GetAttribute(ATTR.Route)
+	if typeof(r) ~= "number" or not field.routes[r] then
+		return
+	end
+	local _, distance = locate(enemy, now())
+	local stats = boosted(EnemyRules.split(Config.ENEMIES[enemy.kind]), enemy.boost)
+	for i = 1, SPLITTER.count or 0 do
+		local copy, state = create(enemy.kind, stats, r, distance - (i - 1) * stats.size, nil, nil, nil)
+		state.boost = enemy.boost
+		copy:SetAttribute(ATTR.Split, true)
+		add(copy, state)
+	end
+end
+
+-- Vampiric: the enemy behind `instance` heals its share of the `damage` it just dealt.
+local function drain(instance: Folder, damage: number)
+	local enemy = enemies[instance]
+	if enemy and enemy.trait == "Vampiric" and damage > 0 and enemy.hp < enemy.stats.maxHp then
+		enemy.hp = math.min(enemy.stats.maxHp, enemy.hp + damage * (VAMPIRIC.drain or 0))
+		instance:SetAttribute(ATTR.Hp, enemy.hp)
+		instance:SetAttribute(ATTR.DrainAt, now())
+	end
 end
 
 -- Mirrors an enemy's armor pieces to their attributes (nil once a piece is gone).
@@ -332,6 +452,7 @@ function EnemyService.damage(instance: Folder, amount: number, element: Types.El
 		return false
 	end
 	instance:SetAttribute(ATTR.HitElement, element)
+	enemy.hurtAt = now()
 	if enemy.shield > 0 then
 		local soaked = math.min(enemy.shield, amount)
 		setShield(instance, enemy, enemy.shield - soaked)
@@ -349,24 +470,23 @@ function EnemyService.damage(instance: Folder, amount: number, element: Types.El
 		enemies[instance] = nil
 		frameBodies = nil
 		defeated(instance, enemy)
+		if enemy.trait == "Splitter" then
+			splitUp(instance, enemy)
+		end
 		instance:SetAttribute(ATTR.Hp, 0)
 		task.delay(DEFEAT_LINGER, instance.Destroy, instance)
 		return true
 	end
 	instance:SetAttribute(ATTR.Hp, enemy.hp)
-	return false
-end
-
--- Where an enemy is at `time` (ground position, may be in the air) and its path distance to rejoin at.
-local function locate(enemy: Enemy, time: number): (Vector3, number)
-	local plan = enemy.plan
-	if plan then
-		local position = EnemyRules.planAt(field, plan, time)
-		return position, plan.knock.rejoinMax
+	local share = enemy.hp / enemy.stats.maxHp
+	if enemy.trait == "Regenerating" then
+		enemy.regenCap = EnemyRules.regenCap(enemy.regenCap, share, REGENERATING.steps or 1)
+	elseif enemy.trait == "Enrage" and not enemy.enraged and share < (ENRAGE.below or 0) then
+		enemy.enraged = true
+		instance:SetAttribute(ATTR.Enraged, true)
+		rewalk(instance, enemy, now())
 	end
-	local distance = EnemyRules.distanceAt(enemy.path, enemy.distance, enemy.speed, enemy.startedAt, time)
-	local position = EnemyRules.sample(enemy.path, distance)
-	return position, distance
+	return false
 end
 
 -- Adds `stacks` of `status` unless the enemy's armor keeps it out (ArmorRules.allows; not with `throughArmor`).
@@ -393,17 +513,13 @@ local function addStatus(enemy: Enemy, status: Types.StatusId, stacks: number, t
 	end
 end
 
--- Mirrors an enemy's statuses to its attributes and restarts its walk if they (or auras) changed its speed. A
--- knocked enemy picks up its new speed when it rejoins the path.
+-- Mirrors an enemy's statuses to its attributes and restarts its walk if they (or auras) changed its speed.
 local function refresh(instance: Folder, enemy: Enemy, time: number)
 	for status in Config.STATUSES do
 		local entry = enemy.statuses[status]
 		instance:SetAttribute(StatusRules.attr(status), if entry then entry.stacks else nil)
 	end
-	if not enemy.plan and speedOf(enemy) ~= enemy.speed then
-		local distance = EnemyRules.distanceAt(enemy.path, enemy.distance, enemy.speed, enemy.startedAt, time)
-		walk(instance, enemy, distance, time)
-	end
+	rewalk(instance, enemy, time)
 end
 
 -- Adds `combo.apply` to the enemies near `source` (see Types.StatusCombo), chaining through ones that had
@@ -588,9 +704,22 @@ function EnemyService.takeKillbox(instance: Folder): number
 	return enemy.killboxBonus
 end
 
--- Ends expired statuses, Marks and Ward shields and deals damage over time. Runs every Config.STATUS_TICK.
+-- Ends expired statuses, Marks and Ward shields, deals damage over time and heals Regenerating Elites left
+-- alone long enough (up to their cap). Runs every Config.STATUS_TICK.
 local function tickStatuses(time: number)
 	for instance, enemy in enemies do
+		if enemy.trait == "Regenerating" then
+			local cap = enemy.stats.maxHp * enemy.regenCap
+			local regen = time - enemy.hurtAt >= (REGENERATING.delay or 0) and enemy.hp < cap
+			if regen then
+				enemy.hp = math.min(cap, enemy.hp + enemy.stats.maxHp * (REGENERATING.heal or 0) * Config.STATUS_TICK)
+				instance:SetAttribute(ATTR.Hp, enemy.hp)
+			end
+			if regen ~= enemy.regen then
+				enemy.regen = regen
+				instance:SetAttribute(ATTR.Regen, if regen then true else nil)
+			end
+		end
 		if enemy.markedUntil > 0 and time >= enemy.markedUntil then
 			enemy.markedUntil = 0
 			instance:SetAttribute(ATTR.Marked, nil)
@@ -612,16 +741,20 @@ end
 -- How long a Gloom debuff lasts unless the next aura tick renews it.
 local GLOOM_HOLD = Config.AURA_TICK * 2
 
--- Lists the Enchanted enemies (not Hushed ones), gives every enemy its aura speed and ward, heals the ones in
--- Mending and debuffs the players in Gloom. Runs every Config.AURA_TICK.
+-- Lists the Enchanted enemies (not Hushed ones), gives every enemy its aura speed (and Rally's, from another
+-- enemy) and ward, heals the ones in Mending and debuffs the players in Gloom. Runs every Config.AURA_TICK.
 local function tickAuras(time: number)
 	table.clear(carriers)
 	local positions: { [Folder]: Vector3 } = {}
+	local rallies: { [Folder]: Vector3 } = {}
 	for instance, enemy in enemies do
 		local position = locate(enemy, time)
 		positions[instance] = position
 		if enemy.aura and not StatusRules.hushed(enemy.statuses) then
 			table.insert(carriers, { aura = enemy.aura, position = position })
+		end
+		if enemy.trait == "Rally" then
+			rallies[instance] = position
 		end
 	end
 	for instance, enemy in enemies do
@@ -633,6 +766,16 @@ local function tickAuras(time: number)
 			instance:SetAttribute(ATTR.Hp, enemy.hp)
 		end
 		local auraSpeed = AuraRules.speed(carriers, position)
+		for rallier, at in rallies do
+			local offset = position - at
+			if
+				rallier ~= instance
+				and Vector3.new(offset.X, 0, offset.Z).Magnitude <= (RALLY.radius or 0) + enemy.stats.size / 2
+			then
+				auraSpeed *= RALLY.speed or 1
+				break
+			end
+		end
 		if auraSpeed ~= enemy.auraSpeed then
 			enemy.auraSpeed = auraSpeed
 			refresh(instance, enemy, time)
@@ -724,6 +867,7 @@ local function attack(
 		enemy.nextAttackAt = time + stats.attackCooldown
 		instance:SetAttribute(ATTR.AttackAt, time)
 		defenseHit(enemy.blocker, damage)
+		drain(instance, damage)
 		return
 	end
 	local position = locate(enemy, time)
@@ -754,6 +898,7 @@ local function attack(
 		elseif nearestDefense then
 			defenseHit(nearestDefense, damage)
 		end
+		drain(instance, damage)
 	end
 end
 
@@ -804,6 +949,7 @@ local function shoot(
 				reach = bow.reach,
 				damage = bow.damage * StatusRules.damageDealt(enemy.statuses),
 				radius = bow.arrowRadius,
+				source = instance,
 			})
 			instance:SetAttribute(ATTR.ShotFrom, from)
 			instance:SetAttribute(ATTR.ShotDirection, offset.Unit)
@@ -905,6 +1051,7 @@ local function cast(
 					damage = (spell.damage or 0) * StatusRules.damageDealt(enemy.statuses),
 					radius = spell.boltRadius or 0,
 					curse = spell,
+					source = instance,
 				})
 			elseif target and target:IsA("Model") then
 				local defense = target
@@ -991,6 +1138,7 @@ local function stepArrows(time: number, previous: number)
 		end
 		if hit then
 			PlayerService.damage(hit, arrow.damage)
+			drain(arrow.source, arrow.damage)
 			local curse = arrow.curse
 			if curse then
 				BuffService.add(hit, "Curse:Speed", "Speed", curse.slow or 1, curse.curseTime)
@@ -1016,7 +1164,7 @@ end
 
 -- Launches an enemy from where it is with `velocity` (studs per second), scaled by its size's knockback, its
 -- armor (ArmorRules.knockResist) and its resistance to knocks (the sideways part Knockback, the upward part
--- Launch; StatusRules.resist, weaker still for an Elite). Armor that stops knocks (ArmorRules.stopsKnocks) Staggers it in place instead.
+-- Launch; StatusRules.resist, weaker still for an Elite and Rebound). Armor that stops knocks (ArmorRules.stopsKnocks) Staggers it in place instead.
 -- It flies, skids, then walks back to the path, never further along than it was. Returns false if the
 -- enemy is gone or already falling into a pit.
 function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
@@ -1042,6 +1190,10 @@ function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
 		* enemy.stats.knockback
 		* StatusRules.knockback(enemy.statuses)
 		* (1 - ArmorRules.knockResist(enemy.armor))
+	if enemy.trait == "Rebound" then
+		scaled *= REBOUND.knock or 1
+		enemy.charge = true
+	end
 	if scaled.Magnitude > Config.KNOCK_MAX_SPEED then
 		scaled = scaled.Unit * Config.KNOCK_MAX_SPEED
 	end
@@ -1258,7 +1410,17 @@ function EnemyService.start(
 					remove(instance)
 					continue
 				end
+				-- Rebound: charges off once back on its feet.
+				if enemy.charge then
+					enemy.charge = false
+					enemy.chargeUntil = plan.endsAt + (REBOUND.time or 0)
+					instance:SetAttribute(ATTR.ChargeUntil, enemy.chargeUntil)
+				end
 				walk(instance, enemy, plan.rejoinDistance, plan.endsAt)
+			elseif enemy.chargeUntil > 0 and time >= enemy.chargeUntil then
+				enemy.chargeUntil = 0
+				instance:SetAttribute(ATTR.ChargeUntil, nil)
+				rewalk(instance, enemy, time)
 			end
 			if
 				not enemy.plan
@@ -1352,7 +1514,8 @@ function EnemyService.start(
 					if typeof(aura) == "string" and aura ~= "" then aura else nil,
 					nil,
 					if typeof(spell) == "string" and spell ~= "" then spell :: Types.SpellId else nil,
-					elite == true
+					elite == true or typeof(elite) == "string",
+					if typeof(elite) == "string" then elite :: Types.EliteTrait else nil
 				)
 			end
 		end)

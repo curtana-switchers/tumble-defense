@@ -323,7 +323,7 @@ Dares raise how often Armored and Enchanted enemies appear. Planned tags: **Flyi
 Agreed 2026-11-02:
 - **Goblin Archer** (Ranged, light): stops within ~30 studs of a player, draws (telegraphed), looses a dodgeable arrow, walks on. Shoots players only.
 - **Orc Shaman** (Caster, medium): each rolls a school, shown by robe colour and particles. Hexer: bolts Hush/Daze the nearest trap. Warder: temporary magic shields on nearby enemies. Curser: slow, dodgeable curse bolts that Slow or Weaken players.
-- **Elite** ✓ (modifier, any kind): bigger, 3x HP, crown and gold glow, 3x coins, crowd-control resistance, more Core damage, plus one random trait (e.g. Enrage, Reflects knocks, Splits on death).
+- **Elite** ✓ (modifier, any kind): bigger, 3x HP, crown and gold glow, 3x coins, crowd-control resistance, more Core damage, plus one random trait ✓ (label "Elite · <trait>", motes in its color): **Enrage** (below half HP, +20% speed for good), **Splitter** (on death, 2 normal copies of its kind, smaller, half coins, silver crown; not when it falls in a pit), **Rebound** (knocks at half strength, then a 1 s charge at 2x speed), **Regenerating** (3 s unhurt: heals 3% max HP/s, never past the next 25/50/75% step above its lowest HP), **Rally** (other enemies within 10 studs +20% speed, ground ring), **Vampiric** (heals 50% of the damage it deals to players and defenses).
 
 **Weak points** (planned, 2026-11-02): every enemy kind has its own weak spots on named body parts; weapon hits on one deal bonus damage. Spots, visuals and the bonus are designed with the user.
 
@@ -355,7 +355,7 @@ A decorated social hub: queue pads (Survival ✓, Versus), group forming, loadou
 7. Crowd-control diminishing returns apply to every source.
 
 ## Open
-- Enemy roster for Flying and the boss; Elite trait list; weak spots per enemy; how Flying enemies treat Barricades and floor traps.
+- Enemy roster for Flying and the boss; weak spots per enemy; how Flying enemies treat Barricades and floor traps.
 - Rounds per map, maps per run.
 - Data layer: a library such as ProfileStore or our own (decided in its task).
 - Versus: a run with perks, or a single match.
