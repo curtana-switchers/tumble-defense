@@ -462,13 +462,24 @@ end
 
 -- Where the ground segment a -> b first brings a center of `radius` against a wall: how far along (0..1, more
 -- than 1 when it doesn't) and the wall's normal, or nil. Walls are the solid walk cells (solidCell) grown by
--- `radius`, or without a walk grid the floor bounds. A wall the segment starts inside of is ignored, so a body
--- pressed into one gets out.
+-- `radius`, or without a walk grid the floor bounds. A segment that starts inside a wall (a body pressed against
+-- a Barricade overlaps its grown cell) hits it at once through the nearest face when it heads deeper, and is let
+-- out when it heads away.
 local function hitWall(field: Types.EnemyField, a: Vector3, b: Vector3, radius: number): (number, Vector3?)
 	local delta = flat(b - a)
 	local best, normal: Vector3? = math.huge, nil
 	local function box(lowX: number, highX: number, lowZ: number, highZ: number)
 		if a.X > lowX and a.X < highX and a.Z > lowZ and a.Z < highZ then
+			-- The face nearest the center.
+			local depth = math.min(a.X - lowX, highX - a.X, a.Z - lowZ, highZ - a.Z)
+			local face = if depth == a.X - lowX
+				then Vector3.new(-1, 0, 0)
+				elseif depth == highX - a.X then Vector3.new(1, 0, 0)
+				elseif depth == a.Z - lowZ then Vector3.new(0, 0, -1)
+				else Vector3.new(0, 0, 1)
+			if delta:Dot(face) < 0 and 0 < best then
+				best, normal = 0, face
+			end
 			return
 		end
 		-- Slab test: when the segment is inside each axis's band, and the face it enters through last.
@@ -535,7 +546,8 @@ end
 
 -- Traces a flight (`friction` 0, for `duration` seconds) or a skid (slowing by `friction` until it stops) from
 -- ground point `start` at server time `at` with horizontal `velocity`, bouncing off walls (hitWall) up to
--- `bounces` times; past that a wall stops it. Appends its legs to `legs` and returns where and when it ends
+-- `bounces` times; past that a wall stops it. Hitting one head-on at Config.KNOCK_SLAM_SPEED or more is a slam:
+-- it stops there (the leg's `slam` is that speed). Appends its legs to `legs` and returns where and when it ends
 -- and the bounces left.
 local function trace(
 	field: Types.EnemyField,
@@ -549,9 +561,9 @@ local function trace(
 	bounces: number
 ): (Vector3, number, number)
 	local endsAt = at + duration
-	local bounce = false
+	local bounce, slam: number? = false, nil
 	while true do
-		table.insert(legs, { at = at, start = start, velocity = velocity, bounce = bounce })
+		table.insert(legs, { at = at, start = start, velocity = velocity, bounce = bounce, slam = slam })
 		local speed = velocity.Magnitude
 		local time = if friction > 0 then speed / friction else endsAt - at
 		if speed < 1e-3 or time <= 0 then
@@ -570,7 +582,10 @@ local function trace(
 		start = start + direction * d + normal * WALL_GAP
 		at += t
 		local hitVelocity = direction * (speed - friction * t)
-		if bounces > 0 then
+		local impact = -hitVelocity:Dot(normal)
+		if impact >= Config.KNOCK_SLAM_SPEED then
+			velocity, slam = Vector3.zero, impact
+		elseif bounces > 0 then
 			velocity = (hitVelocity - normal * 2 * hitVelocity:Dot(normal)) * Config.KNOCK_BOUNCE_KEEP
 			bounces -= 1
 		else
@@ -668,8 +683,9 @@ end
 
 -- Works out a whole knock: fly, land, skid, then walk back to `path` (the enemy's route), or drop into a pit
 -- on the way (landing, skidding or walking back). Flight and skid bounce off walls and floor edges
--- (Config.KNOCK_BOUNCE_KEEP, Config.KNOCK_BOUNCES between them) and the walk back goes around them. Server and
--- clients both run this, so one set of attributes describes the whole motion.
+-- (Config.KNOCK_BOUNCE_KEEP, Config.KNOCK_BOUNCES between them), or slam into one and stay pinned against it
+-- for Config.KNOCK_SLAM_PIN, and the walk back goes around them. Server and clients both run this, so one set
+-- of attributes describes the whole motion.
 function EnemyRules.plan(
 	field: Types.EnemyField,
 	path: Types.EnemyPath,
@@ -731,6 +747,9 @@ function EnemyRules.plan(
 		end
 	end
 	slideEnd = EnemyRules.clampBounds(field, slideEnd, radius)
+	if EnemyRules.slam(plan) then
+		stopAt += Config.KNOCK_SLAM_PIN
+	end
 	plan.returnAt = stopAt
 	plan.rejoinDistance = EnemyRules.closestDistance(path, slideEnd, knock.rejoinMax)
 	local returnPath = walkBack(field, slideEnd, (EnemyRules.sample(path, plan.rejoinDistance)))
@@ -808,17 +827,36 @@ function EnemyRules.planAt(
 	return point, direction, "Walk", 0
 end
 
--- Each wall bounce of `plan` before any fall (server time and ground point), in order.
-function EnemyRules.bounces(plan: Types.KnockPlan): { { at: number, point: Vector3 } }
+-- Each wall bounce of `plan` before any fall (server time, ground point, and the impact speed of a slam), in
+-- order.
+function EnemyRules.bounces(plan: Types.KnockPlan): { { at: number, point: Vector3, slam: number? } }
 	local list = {}
 	for _, legs in { plan.flight, plan.slide } do
 		for _, leg in legs do
 			if leg.bounce and (not plan.fallAt or leg.at < plan.fallAt) then
-				table.insert(list, { at = leg.at, point = leg.start })
+				table.insert(list, { at = leg.at, point = leg.start, slam = leg.slam })
 			end
 		end
 	end
 	return list
+end
+
+-- When `plan` slams its enemy into a wall (before any fall) and how hard (studs per second), or nil.
+function EnemyRules.slam(plan: Types.KnockPlan): (number?, number)
+	for _, legs in { plan.flight, plan.slide } do
+		for _, leg in legs do
+			if leg.slam and (not plan.fallAt or leg.at < plan.fallAt) then
+				return leg.at, leg.slam
+			end
+		end
+	end
+	return nil, 0
+end
+
+-- Damage a slam at `impact` studs per second deals (Config.KNOCK_SLAM_DAMAGE).
+function EnemyRules.slamDamage(impact: number): number
+	local damage = Config.KNOCK_SLAM_DAMAGE
+	return math.min(damage.max, impact * damage.perSpeed)
 end
 
 assert(#Config.COMBO_MULTIPLIER > 0, "Config.COMBO_MULTIPLIER is empty")

@@ -235,7 +235,7 @@ return function(instance: Instance): Types.Cleanup
 	local last: Vector3? = nil
 	local plan: Types.KnockPlan? = nil
 	local planAt: number? = nil
-	local bounces: { { at: number, point: Vector3 } } = {}
+	local bounces: { { at: number, point: Vector3, slam: number? } } = {}
 	local bounced = 0
 	local hp = attributes[ATTR.Hp]
 	local hurtAt = -math.huge
@@ -461,8 +461,13 @@ return function(instance: Instance): Types.Cleanup
 		while plan and bounced < #bounces and time >= bounces[bounced + 1].at do
 			bounced += 1
 			if time - bounces[bounced].at < BOUNCE_LATE then
-				Sounds.playSpaced("WallThud", BOUNCE_SOUND_GAP, center)
-				Effects.burst(center, DUST_COLOR, 10, 15, radius * 0.5)
+				if bounces[bounced].slam then
+					Sounds.playSpaced("WallSlam", BOUNCE_SOUND_GAP, center)
+					Effects.burst(center, DUST_COLOR, 24, 25, radius * 0.8)
+				else
+					Sounds.playSpaced("WallThud", BOUNCE_SOUND_GAP, center)
+					Effects.burst(center, DUST_COLOR, 10, 15, radius * 0.5)
+				end
 			end
 		end
 		if auraLook then

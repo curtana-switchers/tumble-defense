@@ -562,7 +562,8 @@ export type Knock = { origin: Vector3, velocity: Vector3, at: number, rejoinMax:
 
 -- One straight stretch of a knock's flight or skid: from ground point `start` at server time `at` with
 -- horizontal `velocity` (a skid slows by Config.KNOCK_FRICTION). `bounce` = it starts at a wall bounce.
-export type KnockLeg = { at: number, start: Vector3, velocity: Vector3, bounce: boolean }
+-- A leg of a knock. `bounce` when it starts off a wall; `slam` the impact speed when that wall stopped it.
+export type KnockLeg = { at: number, start: Vector3, velocity: Vector3, bounce: boolean, slam: number? }
 
 -- Air: flying. Slide: skidding to a stop. Return: walking back to the path. Fall: dropping into a pit.
 export type KnockPhase = "Air" | "Slide" | "Return" | "Fall" | "Walk"

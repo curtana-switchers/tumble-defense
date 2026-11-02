@@ -7,7 +7,8 @@
 -- short-term resistance per effect (StatusRules.resist). Each hit is also passed to the `onHit` listener (SurfaceService hits the cell
 -- under the enemy), and surfaces add statuses through `applyStatus`. Defeats go to the `onDefeated` listener
 -- (kill rewards) with their Combo Multiplier (EnemyRules.comboMultiplier, from the distinct statuses at death). Armored enemies (ArmorRules) soak damage with their pieces first and only take some statuses;
--- Shatter knocks a piece off. Defense hits also track the enemy's Juggle (`juggle`), with bonus coins via `onJuggle`.
+-- Shatter knocks a piece off. A knock that slams an enemy into a wall Staggers and hurts it when it lands
+-- (EnemyRules.slam). Defense hits also track the enemy's Juggle (`juggle`), with bonus coins via `onJuggle`.
 -- Enchanted enemies carry an aura (AuraRules): every Config.AURA_TICK the carriers are listed, auras speed up,
 -- heal (Mending) and ward (Warding: shorter statuses) enemies in them, slow and weaken players in them (Gloom,
 -- BuffService debuffs that run out unless renewed), and `cooldownAt` tells DefenseService how much they jam a spot; Hushed carriers' auras
@@ -68,6 +69,9 @@ type Enemy = {
 	ward: number,
 	-- Set while knocked; walking resumes when it ends.
 	plan: Types.KnockPlan?,
+	-- When the plan's wall slam lands (EnemyRules.slam) and how hard, until it does.
+	slamAt: number?,
+	slamImpact: number,
 	nextAttackAt: number,
 	statuses: Types.StatusState,
 	cc: Types.CcState,
@@ -258,6 +262,7 @@ function EnemyService.spawn(
 		aura = aura,
 		auraSpeed = 1,
 		ward = 0,
+		slamImpact = 0,
 		nextAttackAt = 0,
 		statuses = {},
 		cc = {},
@@ -1028,7 +1033,9 @@ function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
 	local speed = if enemy.speed > 0 then enemy.speed else enemy.stats.speed * enemy.auraSpeed
 	local knock: Types.Knock = { origin = origin, velocity = scaled, at = time, rejoinMax = rejoinMax, speed = speed }
 	field.blocked = blockedCells()
-	enemy.plan = EnemyRules.plan(field, enemy.path, knock, enemy.stats.size / 2)
+	local plan = EnemyRules.plan(field, enemy.path, knock, enemy.stats.size / 2)
+	enemy.plan = plan
+	enemy.slamAt, enemy.slamImpact = EnemyRules.slam(plan)
 	instance:SetAttribute(ATTR.KnockSpeed, knock.speed)
 	instance:SetAttribute(ATTR.KnockOrigin, knock.origin)
 	instance:SetAttribute(ATTR.KnockVelocity, knock.velocity)
@@ -1218,6 +1225,14 @@ function EnemyService.start(
 			standing[wall.instance] = true
 		end
 		for instance, enemy in enemies do
+			local slamAt = enemy.slamAt
+			if slamAt and time >= slamAt then
+				enemy.slamAt = nil
+				addStatus(enemy, "Staggered", 1, time, true)
+				if EnemyService.hit(instance, EnemyRules.slamDamage(enemy.slamImpact), "Physical") then
+					continue
+				end
+			end
 			local plan = enemy.plan
 			if plan and time >= plan.endsAt then
 				if plan.pitted then

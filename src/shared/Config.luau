@@ -1226,6 +1226,7 @@ Config.SOUNDS = {
 	BoomerangHit = { id = "124943164372567", volume = 0.5, pitch = 1 },
 	-- A knocked enemy hitting a wall.
 	WallThud = { id = "116448031856969", volume = 0.5, pitch = 1 },
+	WallSlam = { id = "116448031856969", volume = 0.9, pitch = 0.7 },
 	-- Thorn Hedge pricks.
 	HedgePrick = { id = "76327922661293", volume = 0.4, pitch = 1 },
 	PlaceDefense = { id = "98953938446299", volume = 0.6, pitch = 1 },
@@ -1611,6 +1612,11 @@ Config.KNOCK_MAX_SPEED = 160
 -- KNOCK_BOUNCES times; after that a wall stops them dead.
 Config.KNOCK_BOUNCE_KEEP = 0.6
 Config.KNOCK_BOUNCES = 3
+-- A wall slam (EnemyRules.plan): hitting a wall head-on at this speed or more stops the enemy against it, pinned
+-- for KNOCK_SLAM_PIN seconds, Staggered and hurt (Physical, `perSpeed` per stud per second, at most `max`).
+Config.KNOCK_SLAM_SPEED = 30
+Config.KNOCK_SLAM_PIN = 0.5
+Config.KNOCK_SLAM_DAMAGE = { perSpeed = 1 / 3, max = 25 }
 
 -- Juggle (EnemyRules.juggleCount): hits from different defenses while an enemy is still flying or skidding.
 -- Each step past the first adds JUGGLE_DAMAGE of the hit's damage and pays JUGGLE_COINS, split like kill
