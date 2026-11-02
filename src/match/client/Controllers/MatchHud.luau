@@ -1,7 +1,8 @@
 --!strict
 -- Match HUD for players in a match. Top middle: wave and phase, the build countdown or enemies left, and a Core
--- HP bar that flashes on hits; beside it the coin counter with a "+N" pop on gains and the team's score under it;
--- below it the Ready button
+-- HP bar that flashes on hits; beside it the coin counter with a "+N" pop on gains and the team's score under it,
+-- which turns gold with a "COMBO xN +score" line under it on Combo Multiplier kills (the first one of a match also
+-- shows a hint under the panel); below it the Ready button
 -- (with the ready count, key F) in the build phase. A banner announces each wave and each cleared wave.
 -- Bottom right (top left on touch screens): Surrender (key P), which needs a second press within
 -- CONFIRM_TIME to start a vote (RequestSurrender). While a vote runs, a panel in its place shows the tally and
@@ -16,6 +17,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local BuildController = require(script.Parent.BuildController)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
+local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -28,6 +30,11 @@ local FLASH_TIME = 0.3
 local POP_TIME = 1
 local BANNER_TIME = 2.5
 local CONFIRM_TIME = 3
+-- Combo Multiplier kills within COMBO_TIME of each other add up on one line; its sound plays at most every
+-- COMBO_SOUND_GAP; the first one's hint shows for HINT_TIME.
+local COMBO_TIME = 2
+local COMBO_SOUND_GAP = 0.15
+local HINT_TIME = 6
 local READY_KEY = Enum.KeyCode.F
 local SURRENDER_KEY = Enum.KeyCode.P
 local YES_KEY = Enum.KeyCode.Y
@@ -37,6 +44,26 @@ local TOUCH_VOTE_WIDTH = 420
 local TOUCH_VOTE_TEXT = 190
 
 local MatchHud = {}
+
+local comboAt, comboBest, comboScore, comboSoundAt = -math.huge, 1, 0, -math.huge
+local hintAt: number? = nil
+
+-- A kill with Combo Multiplier `multiplier` (from the Enemy component).
+function MatchHud.comboMultiplier(multiplier: number)
+	local clock = os.clock()
+	if clock - comboAt < COMBO_TIME then
+		comboBest = math.max(comboBest, multiplier)
+		comboScore += EnemyRules.killScore(multiplier)
+	else
+		comboBest, comboScore = multiplier, EnemyRules.killScore(multiplier)
+	end
+	comboAt = clock
+	hintAt = hintAt or clock
+	if clock >= comboSoundAt + COMBO_SOUND_GAP then
+		comboSoundAt = clock
+		Sounds.play("ComboMultiplier")
+	end
+end
 
 local function number(instance: Instance, name: string): number
 	local value = instance:GetAttribute(name)
@@ -81,6 +108,15 @@ function MatchHud.start()
 	scorePanel.Position = UDim2.new(1, 8, 0, 76)
 	scorePanel.Size = UDim2.fromOffset(140, 36)
 	local scoreLabel = Ui.line(scorePanel, "Amount", 4, 28)
+	local comboLabel = Ui.label(scorePanel, "Combo")
+	comboLabel.AnchorPoint = Vector2.new(0.5, 0)
+	comboLabel.Position = UDim2.new(0.5, 0, 1, 4)
+	comboLabel.TextColor3 = COLOR.Coin
+	local hintLabel = Ui.label(panel, "ComboHint", "More statuses on an enemy when it dies = more coins and score!")
+	hintLabel.AnchorPoint = Vector2.new(0.5, 0)
+	hintLabel.Position = UDim2.new(0.5, 0, 1, 56)
+	hintLabel.Size = UDim2.fromOffset(360, 26)
+	hintLabel.TextColor3 = COLOR.Coin
 
 	local readyButton = Ui.button(panel, "Ready")
 	readyButton.AnchorPoint = Vector2.new(0.5, 0)
@@ -270,6 +306,18 @@ function MatchHud.start()
 
 		coinsLabel.Text = tostring(number(player, BuildRules.ATTR.Coins))
 		scoreLabel.Text = `SCORE {number(state, ATTR.Score)}`
+		local combo = math.clamp((clock - comboAt) / COMBO_TIME, 0, 1)
+		scoreLabel.TextColor3 = COLOR.Coin:Lerp(COLOR.Cream, math.clamp(combo * 2 - 1, 0, 1))
+		comboLabel.Visible = combo < 1
+		comboLabel.Text = `COMBO x{string.format("%g", comboBest)} +{comboScore}`
+		local grow = 1 + 0.5 * math.max(0, 1 - (clock - comboAt) * 6)
+		comboLabel.Size = UDim2.fromOffset(170 * grow, 34 * grow)
+		local comboFade = math.clamp(combo * 3 - 2, 0, 1)
+		comboLabel.TextTransparency = comboFade
+		comboLabel.TextStrokeTransparency = 0.2 + 0.8 * comboFade
+		local hint = if hintAt then math.clamp((clock - hintAt) / HINT_TIME, 0, 1) else 1
+		hintLabel.Visible = hint < 1
+		hintLabel.TextTransparency = math.clamp(hint * 4 - 3, 0, 1)
 		local pop = math.clamp((clock - popAt) / POP_TIME, 0, 1)
 		popLabel.Visible = pop < 1
 		popLabel.Text = `+{gained}`

@@ -10,6 +10,10 @@ local NUMBER_TIME = 0.8
 local NUMBER_RISE = 3 -- studs over NUMBER_TIME
 local NUMBER_SIZE = 36 -- pixels tall
 local BIG_NUMBER_SIZE = 52
+-- Combo Multiplier pop-ups: taller, rise higher and stay longer than the rest.
+local HUGE_SIZE = 90
+local HUGE_TIME = 1.6
+local HUGE_RISE = 5
 local BURST_LIFETIME = 0.5
 
 local Effects = {}
@@ -18,7 +22,14 @@ local folder = Instance.new("Folder")
 folder.Name = "Effects"
 folder.Parent = workspace
 
-type Number = { gui: BillboardGui, label: TextLabel, started: number, drift: Vector3 }
+type Number = {
+	gui: BillboardGui,
+	label: TextLabel,
+	started: number,
+	drift: Vector3,
+	lifetime: number,
+	rise: number,
+}
 local numbers: { Number } = {}
 
 local function anchor(position: Vector3): Part
@@ -34,10 +45,8 @@ local function anchor(position: Vector3): Part
 	return part
 end
 
--- Text that pops up at `position`, drifts up and fades. `big` for heavy hits and combos.
-function Effects.popText(position: Vector3, text: string, color: Color3, big: boolean)
+local function pop(position: Vector3, text: string, color: Color3, height: number, lifetime: number, rise: number)
 	local part = anchor(position)
-	local height = if big then BIG_NUMBER_SIZE else NUMBER_SIZE
 	local gui = Instance.new("BillboardGui")
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0
@@ -55,8 +64,21 @@ function Effects.popText(position: Vector3, text: string, color: Color3, big: bo
 	label.Parent = gui
 	gui.Parent = part
 	local drift = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5)
-	table.insert(numbers, { gui = gui, label = label, started = os.clock(), drift = drift })
-	Debris:AddItem(part, NUMBER_TIME + 0.1)
+	table.insert(
+		numbers,
+		{ gui = gui, label = label, started = os.clock(), drift = drift, lifetime = lifetime, rise = rise }
+	)
+	Debris:AddItem(part, lifetime + 0.1)
+end
+
+-- Text that pops up at `position`, drifts up and fades. `big` for heavy hits and combos.
+function Effects.popText(position: Vector3, text: string, color: Color3, big: boolean)
+	pop(position, text, color, if big then BIG_NUMBER_SIZE else NUMBER_SIZE, NUMBER_TIME, NUMBER_RISE)
+end
+
+-- The biggest pop-up, for a Combo Multiplier kill.
+function Effects.hugeText(position: Vector3, text: string, color: Color3)
+	pop(position, text, color, HUGE_SIZE, HUGE_TIME, HUGE_RISE)
 end
 
 function Effects.damageNumber(position: Vector3, amount: number, color: Color3, big: boolean)
@@ -91,16 +113,16 @@ RunService.RenderStepped:Connect(function()
 	local time = os.clock()
 	for i = #numbers, 1, -1 do
 		local entry = numbers[i]
-		local alpha = (time - entry.started) / NUMBER_TIME
+		local alpha = (time - entry.started) / entry.lifetime
 		if alpha >= 1 or not entry.gui.Parent then
 			table.remove(numbers, i)
 		else
 			-- Pops in a little bigger, rises fast then slows, fades over the second half.
 			local rise = 1 - (1 - alpha) ^ 2
-			entry.gui.StudsOffsetWorldSpace = Vector3.new(0, rise * NUMBER_RISE, 0) + entry.drift * rise
-			local pop = 1 + 0.4 * math.max(0, 1 - alpha * 6)
-			entry.label.Size = UDim2.fromScale(pop, pop)
-			entry.label.Position = UDim2.fromScale((1 - pop) / 2, (1 - pop) / 2)
+			entry.gui.StudsOffsetWorldSpace = Vector3.new(0, rise * entry.rise, 0) + entry.drift * rise
+			local scale = 1 + 0.4 * math.max(0, 1 - alpha * 6)
+			entry.label.Size = UDim2.fromScale(scale, scale)
+			entry.label.Position = UDim2.fromScale((1 - scale) / 2, (1 - scale) / 2)
 			local fade = math.clamp((alpha - 0.5) * 2, 0, 1)
 			entry.label.TextTransparency = fade
 			entry.label.TextStrokeTransparency = 0.2 + 0.8 * fade

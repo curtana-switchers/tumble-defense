@@ -3,7 +3,8 @@
 -- It flashes white when hurt (with a damage number colored by HitElement and a burst), lunges forward when it
 -- attacks, bursts into flying parts at 0 HP (EnemyLook.pop) and poofs when it goes another way (a pit or the
 -- Core). Its statuses tint it, change its material, give off particles and show as labels above it; combos pop
--- their name, Juggles their count and a kill with a Combo Multiplier "Combo xN".
+-- their name, Juggles their count and a kill with a Combo Multiplier a huge "Combo xN" with a gold burst (MatchHud
+-- echoes it under the score).
 -- The model comes from EnemyLook and EnemyAnimator poses it (walk, hit recoil, attack swings, status poses).
 -- Armored enemies wear their pieces (ArmorLook); damage to armor flashes and clanks, and a piece that breaks or
 -- is knocked off flies away as local debris, as do the ones left when it pops.
@@ -22,6 +23,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Parent.Effects)
 local EnemyAnimator = require(script.Parent.Parent.EnemyAnimator)
 local EnemyLook = require(script.Parent.Parent.EnemyLook)
+local MatchHud = require(script.Parent.Parent.Controllers.MatchHud)
 local Sounds = require(script.Parent.Parent.Sounds)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
@@ -286,14 +288,14 @@ return function(instance: Instance): Types.Cleanup
 			local count = attributes[ATTR.Juggle]
 			Effects.popText(lastCenter + Vector3.new(0, radius * 2.6, 0), `Juggle x{count}!`, JUGGLE_COLOR, true)
 		elseif name == ATTR.Multiplier and lastCenter then
-			local multiplier = string.format("%g", attributes[ATTR.Multiplier] :: number? or 1)
-			Effects.popText(
+			local multiplier = attributes[ATTR.Multiplier] :: number? or 1
+			Effects.hugeText(
 				lastCenter + Vector3.new(0, radius * 3.2, 0),
-				`Combo x{multiplier}!`,
-				MULTIPLIER_COLOR,
-				true
+				`Combo x{string.format("%g", multiplier)}!`,
+				MULTIPLIER_COLOR
 			)
-			Sounds.play("ComboMultiplier", lastCenter)
+			Effects.burst(lastCenter, MULTIPLIER_COLOR, 50, 50, radius * 0.6)
+			MatchHud.comboMultiplier(multiplier)
 		end
 	end)
 
