@@ -182,8 +182,8 @@ Profiles first, then the progression systems, then the lobby they live in, then 
 - [ ] 0.4.7.1 Balance: an unlevelled player can still win a run; level curve, Cog prices, daily payouts
 - [ ] 🎮 Checkpoint: level forms and your account, earn Cogs and unlock a form, earn a title, do daily goals
 - [ ] 0.4.8.0 Cosmetics inventory: owned and equipped cosmetics in the profile; hooks for confetti effects (`Scatter`/`Effects`), trap and weapon skins (palettes and variants in `DefenseModel` and weapon models), Core skins; mastery stars unlock form skins; first free items from the reward track
-- [ ] 0.4.9.0 Basic lobby hub: layout with spots for the unlock viewer, cosmetics shop and equip spot, achievements and daily goals board, and the VIP lounge (full decoration in M7)
-- [ ] 0.4.9.1 Lobby training area (playtest 2026-11-01): a training dummy for weapons and a trap test area to place and try traps on dummy enemies; maybe built as a flying island (user 2026-11-02)
+- [ ] 0.4.9.0 Basic lobby hub: layout with spots for the unlock viewer, cosmetics shop and equip spot, achievements and daily goals board, and the VIP lounge (full decoration in M5, with the maps)
+- [ ] 0.4.9.1 Lobby training area (playtest 2026-11-01): a training dummy for weapons and a trap test area to place and try traps on dummy enemies
 - [ ] 0.4.10.0 Game passes (user reviews first): VIP (lounge, gold title and chat tag, VIP confetti, run-start coins), Double XP, Loadout Presets, Extra Starter Pick
 - [ ] 0.4.11.0 Tourist products II (user reviews first): Keep It, XP Boost and Party XP Boost, double-XP ad reward, faster HP regen (0.3.8.2)
 - [ ] 0.4.12.0 Cosmetics shop (user reviews first): confetti effects, trap and weapon skins, Core skins
@@ -195,7 +195,7 @@ Profiles first, then the progression systems, then the lobby they live in, then 
 - [ ] 🎮 User playtest of M4, then tag
 
 ## M5: Maps and runs (to be planned)
-Checkpoints, Castle Keep, Cathedral Gardens, Night Market, multi-map runs, Flying enemies (design with the user; their rule for Barricades and floor traps, the Skyhunter Specialization; their own route ghosts along their flight path, separate from the ground ones), difficulty tiers, the rest of the roster (Ricochet, Support, Summoning and the remaining forms).
+Checkpoints, Castle Keep, Cathedral Gardens, Night Market, multi-map runs, a **priority: an attractive, interesting lobby** (a friend of the user's raised it twice, 2026-11-02; full decoration and things to do, built alongside the maps, not left to M7), the Studio test arena (Tinker's Keep) turned into a flying island as a fourth map (maybe the tutorial map; user 2026-11-02), Flying enemies (design with the user; their rule for Barricades and floor traps, the Skyhunter Specialization; their own route ghosts along their flight path, separate from the ground ones), difficulty tiers, the rest of the roster (Ricochet, Support, Summoning and the remaining forms).
 - [ ] 🤖 AI code review of M5
 - [ ] 🎮 User playtest of M5, then tag
 
@@ -205,6 +205,6 @@ Balanced team queue (1v1 to 6v6), uneven-teams vote with handicap, mirrored maps
 - [ ] 🎮 User playtest of M6, then tag
 
 ## M7: Basic release (to be planned)
-Gamepad controls, the full lobby hub (decoration, group forming, minigames), real Robux products and Managed Pricing (set up by the user), more cosmetics, leaderboards, the first season, art and audio pass, effects, tutorial hints (user 2026-11-02: game tips on screen for certain situations outside the combat phase), balance, performance.
+Gamepad controls, the rest of the lobby hub (group forming, minigames; decoration is in M5), real Robux products and Managed Pricing (set up by the user), more cosmetics, leaderboards, the first season, art and audio pass, effects, tutorial hints (user 2026-11-02: game tips on screen for certain situations outside the combat phase), balance, performance.
 - [ ] 🤖 AI code review of M7
 - [ ] 🎮 User playtest of M7, then tag
