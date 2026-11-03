@@ -50,6 +50,17 @@ function ModifierRules.buff(buffs: { [string]: Buff }, kind: BuffKind, time: num
 	return best * worst
 end
 
+-- The strongest active `kind` buff among `buffs` at server time `time`, debuffs left out (neutral when none).
+function ModifierRules.strongest(buffs: { [string]: Buff }, kind: BuffKind, time: number): number
+	local best = neutral(kind)
+	for _, buff in buffs do
+		if buff.kind == kind and time < buff.untilTime then
+			best = math.max(best, buff.value)
+		end
+	end
+	return best
+end
+
 -- Removes the buffs that have run out by `time`. True when any did.
 function ModifierRules.prune(buffs: { [string]: Buff }, time: number): boolean
 	local changed = false

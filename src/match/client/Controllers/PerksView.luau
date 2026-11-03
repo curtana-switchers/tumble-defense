@@ -86,10 +86,22 @@ local function heldNow(): (Types.PerkSet, { Types.PerkId }, Types.WeaponId?)
 	return set, dares, WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
 end
 
+-- The last count and the attributes it was decoded from (the HUD asks every frame).
+local counted: { perks: unknown, dares: unknown, count: number }? = nil
+
 -- How many perks the player holds, the team's Dares included, for the HUD button.
 function PerksView.count(): number
-	local set, dares = heldNow()
-	return #PerkRules.cardsOf(set) + #dares
+	local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
+	local perks = Players.LocalPlayer:GetAttribute(PERK.Perks)
+	local dares = state and state:GetAttribute(PERK.Dares)
+	local last = counted
+	if last and last.perks == perks and last.dares == dares then
+		return last.count
+	end
+	local set, held = heldNow()
+	local count = #PerkRules.cardsOf(set) + #held
+	counted = { perks = perks, dares = dares, count = count }
+	return count
 end
 
 function PerksView.isOpen(): boolean

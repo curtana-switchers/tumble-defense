@@ -26,7 +26,6 @@ local RemoteService = require(ServerScriptService.Common.RemoteService)
 local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
-local WeaponService = require(script.Parent.WeaponService)
 
 local TICK = 0.1
 
@@ -67,6 +66,8 @@ local lanes: { Lane } = {}
 local state: Folder
 local weaponStats: { [Player]: { [Types.WeaponId]: WeaponStats } } = {}
 local lastStep = 0
+-- The match ended (`stop`): no more respawns.
+local ended = false
 -- Status attribute names to their display names.
 local statusAttrs: { [string]: string } = {}
 for status, stats in Config.STATUSES do
@@ -184,14 +185,16 @@ local function resetWeapons(player: Player)
 end
 
 -- Counts damage to a lane's dummy, and a player's weapon hit on any enemy.
-local function onDamage(instance: Folder, dealt: number, source: Player?)
+local function onDamage(instance: Folder, dealt: number, credit: Types.Credit?)
 	for _, lane in lanes do
 		if lane.instance == instance then
 			lane.stats.damage += dealt
 			break
 		end
 	end
-	local weapon = if source then WeaponService.weaponOf(source) else nil
+	-- The weapon that dealt it (a status it left too), not the one held now.
+	local source = credit and credit.player
+	local weapon = if credit and not credit.defense and Config.WEAPONS[credit.form] then credit.form else nil
 	if not source or not weapon then
 		return
 	end
@@ -246,6 +249,9 @@ local function spawn(index: number, lane: Lane, dummy: RangeRules.Dummy)
 end
 
 local function step()
+	if ended then
+		return
+	end
 	local time = now()
 	local elapsed = if lastStep > 0 then time - lastStep else 0
 	lastStep = time
@@ -286,6 +292,11 @@ end
 
 -- Runs the range's lanes on `arena`'s spawns; RequestRangeDummy and RequestRangeReset are taken from players
 -- `inRange` says are in it. Call once, after EnemyService and RouteService start.
+-- The match ended: lanes stop respawning their dummies.
+function RangeService.stop()
+	ended = true
+end
+
 function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player: Player) -> boolean)
 	state = stateFolder
 	EnemyService.setLooping(true)

@@ -130,7 +130,11 @@ local function skipFor(player: Player, hand: boolean): { Types.PerkId }
 	end
 	for _, perk in PerkRules.IDS do
 		local stats = Config.PERKS[perk]
-		if stats.kind == "Boon" and stats.buff and BuffService.get(player, stats.buff.kind) >= stats.buff.value then
+		if
+			stats.kind == "Boon"
+			and stats.buff
+			and BuffService.strongest(player, stats.buff.kind) >= stats.buff.value
+		then
 			table.insert(skip, perk)
 		end
 	end

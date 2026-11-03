@@ -84,7 +84,8 @@ local teamModifiers: { [string]: ModifierRules.DefenseModifier } = {}
 local broken: { [Model]: true } = {}
 local wallList: { Types.DefenseBody }? = nil
 -- Repairs under way: who paid what, when it ends, HP per second and the fraction of a point not yet added.
-type Repair = { player: Player, cost: number, endsAt: number, rate: number, carry: number }
+-- `missing`: the HP it had to climb back.
+type Repair = { player: Player, cost: number, missing: number, endsAt: number, rate: number, carry: number }
 local repairs: { [Model]: Repair } = {}
 
 -- Its stats at `tier` (default its own) with its Specs (`specs`, default its own).
@@ -265,6 +266,7 @@ local function remove(defense: Model)
 	modifiers[defense] = nil
 	broken[defense] = nil
 	repairs[defense] = nil
+	credits[defense] = nil
 	wallList = nil
 	RouteService.unblock(defense)
 	defense:Destroy()
@@ -611,19 +613,25 @@ function DefenseService.upgrade(player: Player, defense: Model): boolean
 	return true
 end
 
--- Sells `defense` for `player` (its owner, or anyone once the owner left). True when sold.
+-- Sells `defense` for `player` (its owner, or anyone once the owner left; their stats count it as earned, not
+-- a refund). The share of a repair still to climb goes back to whoever paid it. True when sold.
 function DefenseService.sell(player: Player, defense: Model): boolean
 	if not mayManage(player, defense) then
 		return false
 	end
+	local id = defense:GetAttribute(ATTR.Defense)
+	local hp = defense:GetAttribute(ATTR.Hp) :: number? or 0
+	local maxHp = defense:GetAttribute(ATTR.MaxHp) :: number? or 0
+	local repair = repairs[defense]
+	if repair and repair.missing > 0 then
+		local left = math.clamp((maxHp - hp) / repair.missing, 0, 1)
+		EconomyService.give(repair.player, math.floor(repair.cost * left), `RepairRefund:{id}`)
+	end
+	local owned = defense:GetAttribute(ATTR.Owner) == player.UserId
 	EconomyService.give(
 		player,
-		BuildRules.refund(
-			defense:GetAttribute(ATTR.Spent) :: number,
-			defense:GetAttribute(ATTR.Hp) :: number? or 0,
-			defense:GetAttribute(ATTR.MaxHp) :: number? or 0
-		),
-		`Sell:{defense:GetAttribute(ATTR.Defense)}`
+		BuildRules.refund(defense:GetAttribute(ATTR.Spent) :: number, hp, maxHp),
+		if owned then `Sell:{id}` else `Salvage:{id}`
 	)
 	local credit = DefenseService.credit(defense)
 	StatsService.form(credit.userId, credit.form, "sold")
@@ -661,6 +669,7 @@ function DefenseService.repair(player: Player, defense: Model): boolean
 	repairs[defense] = {
 		player = player,
 		cost = cost,
+		missing = maxHp - hp,
 		endsAt = time + seconds,
 		rate = if seconds > 0 then (maxHp - hp) / seconds else 0,
 		carry = 0,
@@ -678,6 +687,7 @@ function DefenseService.clear()
 	table.clear(teamModifiers)
 	table.clear(broken)
 	table.clear(repairs)
+	table.clear(credits)
 	placedList, targetList, wallList = nil, nil, nil
 	folder:ClearAllChildren()
 	RouteService.clear()

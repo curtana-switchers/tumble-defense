@@ -242,6 +242,7 @@ function PlayerService.start(matchArena: Model)
 				local humanoid, root = PlayerService.getAlive(player)
 				if humanoid and root and inPit(root.Position) then
 					humanoid.Health = 0
+					StatsService.add(player, "downs", 1)
 				end
 			end
 		end

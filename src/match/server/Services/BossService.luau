@@ -299,8 +299,10 @@ local function turn(boss: Boss, time: number)
 	if table.find(boss.attacks, "Summon" :: Types.BossAttack) then
 		boss.summons += BossRules.summonsDue(boss.share, share, summon.at or {})
 	end
-	boss.share = share
-	local busy = EnemyService.isStunned(instance) or EnemyService.isKnocked(instance)
+	-- The lowest share so far, so healing back over a threshold doesn't summon again.
+	boss.share = math.min(boss.share, share)
+	-- No wind-up while a knock still moves it (walking back or falling in too), from where it stood.
+	local busy = EnemyService.isStunned(instance) or EnemyService.isOffPath(instance)
 	local windUp = boss.windUp
 	if windUp then
 		if busy then
@@ -434,7 +436,7 @@ local function spawnPhase(
 	size: Types.BossSize,
 	kind: Types.EnemyKind,
 	dismounted: boolean,
-	at: { route: number, distance: number }?
+	at: { spawn: number?, position: Vector3 }?
 ): Folder
 	local instance = EnemyService.spawnBoss(kind, size, at)
 	local stats = BossRules.stats(kind, size)
@@ -470,7 +472,7 @@ function BossService.start(arena: Model)
 	sightParams.FilterDescendantsInstances = { arena }
 	-- A fallen boss with a dismount comes back as its next phase, thrown off where it fell (next frame, outside
 	-- EnemyService's loops).
-	EnemyService.onBossDown(function(instance, kind, route, distance)
+	EnemyService.onBossDown(function(instance, kind, spawn, position)
 		local boss = bosses[instance]
 		local nextKind: Types.EnemyKind? = BossRules.nextPhase(kind)
 		bosses[instance] = nil
@@ -480,7 +482,7 @@ function BossService.start(arena: Model)
 			local count = if boss.size == "Mini" then crew.miniCount else crew.count
 			task.defer(function()
 				for i = 1, count do
-					local member = EnemyService.spawnAt(crewKind, route, math.max(0, distance - (i - 1) * CREW_GAP))
+					local member = EnemyService.spawnAt(crewKind, spawn, position, (i - 1) * CREW_GAP)
 					if member then
 						local angle = math.random() * 2 * math.pi
 						local throw = Config.BOSS_DISMOUNT_KNOCK
@@ -495,7 +497,7 @@ function BossService.start(arena: Model)
 		end
 		local riderKind: Types.EnemyKind = nextKind
 		task.defer(function()
-			local rider = spawnPhase(boss.id, boss.size, riderKind, true, { route = route, distance = distance })
+			local rider = spawnPhase(boss.id, boss.size, riderKind, true, { spawn = spawn, position = position })
 			local angle = math.random() * 2 * math.pi
 			local throw = Config.BOSS_DISMOUNT_KNOCK
 			local out = Vector3.new(math.cos(angle), 0, math.sin(angle)) * throw.out

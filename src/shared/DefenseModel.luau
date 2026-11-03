@@ -927,7 +927,7 @@ local function buildHead(model: Model, stats: Types.DefenseStats, top: CFrame, s
 			"Spout",
 			Vector3.new(0.5, 0.8 * u, 0.8 * u),
 			darken(skull, 0.3),
-			top * CFrame.new(0, 0.15, 1.9 * u) * VERTICAL,
+			top * CFrame.new(0, 0.13, 1.9 * u) * VERTICAL,
 			Enum.Material.CorrodedMetal,
 			Enum.PartType.Cylinder
 		)
@@ -1059,7 +1059,7 @@ local function buildBatteringRam(model: Model, stats: Types.DefenseStats, top: C
 				"Horn",
 				Vector3.new(0.6, 0.6, 1.6),
 				IVORY,
-				top * CFrame.new(side * 1.75, -0.4, 0.1) * CFrame.Angles(0, side * 0.3, 0)
+				top * CFrame.new(side * 1.75, -0.38, 0.1) * CFrame.Angles(0, side * 0.3, 0)
 			),
 			top
 		)

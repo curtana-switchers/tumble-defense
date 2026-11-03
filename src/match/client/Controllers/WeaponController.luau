@@ -140,6 +140,8 @@ end
 
 -- Characters whose thrown weapon is out; the LocalPlayer throws again only once theirs is back.
 local thrownOut: { [Model]: true } = {}
+-- Each tool hidden while its throws fly: how many are out and its parts' own transparency.
+local hiddenTools: { [Instance]: { count: number, parts: { [BasePart]: number } } } = setmetatable({}, { __mode = "k" }) :: any
 
 -- A thrown weapon flying from `character`'s shoulders along `aim`, bouncing `bounces` times and back
 -- (WeaponRules.boomerangStep, as the server runs it), spinning, with its held copy hidden until it is back.
@@ -169,19 +171,30 @@ local function flyThrown(character: Model, stats: Types.WeaponStats, aim: Vector
 		return result == nil or result.Distance >= (to - from).Magnitude - 1
 	end
 	-- A copy of the held one, laid flat; the original parts hide only on this client.
+	-- Flights can overlap (a throw lands here after the next one left): the first saves the tool's look, the
+	-- last one back restores it.
 	local flying = Instance.new("Model")
-	local hidden: { [BasePart]: number } = {}
-	for _, part in tool:GetDescendants() do
-		if part:IsA("BasePart") then
-			hidden[part] = part.Transparency
-			if part.Transparency < 1 then
-				local copy = part:Clone()
-				copy:ClearAllChildren()
-				copy.Anchored = true
-				copy.Parent = flying
+	local hidden = hiddenTools[tool]
+	if not hidden then
+		local parts = {}
+		for _, part in tool:GetDescendants() do
+			if part:IsA("BasePart") then
+				parts[part] = part.Transparency
 			end
-			part.Transparency = 1
 		end
+		hidden = { count = 0, parts = parts }
+		hiddenTools[tool] = hidden
+	end
+	hidden.count += 1
+	for part, transparency in hidden.parts do
+		if transparency < 1 then
+			local copy = part:Clone()
+			copy:ClearAllChildren()
+			copy.Anchored = true
+			copy.Transparency = transparency
+			copy.Parent = flying
+		end
+		part.Transparency = 1
 	end
 	flying.PrimaryPart = flying:FindFirstChild(held.Name) :: BasePart?
 	flying.Parent = effects
@@ -209,8 +222,12 @@ local function flyThrown(character: Model, stats: Types.WeaponStats, aim: Vector
 			connection:Disconnect()
 			thrownOut[character] = nil
 			flying:Destroy()
-			for part, transparency in hidden do
-				part.Transparency = transparency
+			hidden.count -= 1
+			if hidden.count == 0 then
+				hiddenTools[tool] = nil
+				for part, transparency in hidden.parts do
+					part.Transparency = transparency
+				end
 			end
 		end
 	end)

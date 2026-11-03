@@ -42,6 +42,8 @@ local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 type Holder = {
 	weapon: Types.WeaponId,
+	-- Counts equips, so a flight from before a swap away and back knows it was dropped.
+	equips: number,
 	-- The earliest server time the next attack may start (less Config.ATTACK_SLACK).
 	nextAttackAt: number,
 	-- The last attack's chain step and server time (WeaponRules.chainStep).
@@ -111,6 +113,7 @@ function WeaponService.equip(player: Player, weapon: Types.WeaponId)
 		return
 	end
 	holder.weapon = weapon
+	holder.equips += 1
 	holder.nextAttackAt = 0
 	holder.step = nil
 	holder.thrownOut, holder.queued = false, nil
@@ -126,6 +129,7 @@ function WeaponService.add(player: Player, weapon: Types.WeaponId)
 	end
 	holders[player] = {
 		weapon = weapon,
+		equips = 0,
 		nextAttackAt = 0,
 		attackedAt = 0,
 		arcReadyAt = {},
@@ -291,8 +295,9 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		end
 	end
 
+	local equips = holder.equips
 	local function stillHeld(): boolean
-		return holders[player] == holder and holder.weapon == weapon
+		return holders[player] == holder and holder.equips == equips
 	end
 	local function lag(): number
 		return math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
@@ -394,7 +399,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		local connection
 		local function finish()
 			connection:Disconnect()
-			if holders[player] ~= holder or holder.weapon ~= weapon or not holder.thrownOut then
+			if not stillHeld() or not holder.thrownOut then
 				return
 			end
 			holder.thrownOut = false

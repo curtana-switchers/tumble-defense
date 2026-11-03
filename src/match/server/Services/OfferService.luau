@@ -27,8 +27,9 @@ local IAP = Enum.AnalyticsEconomyTransactionType.IAP
 local BOOTS_SOURCE = "SpeedBoots"
 local OVERCLOCK_SOURCE = "Overclock"
 
--- What the offers need from the match: its players, phase and wave.
+-- What the offers need from the match: its players, phase and wave, and whether it is the test range (no offers).
 export type Match = {
+	range: boolean,
 	players: () -> { Player },
 	phase: () -> Types.MatchPhase,
 	wave: () -> number,
@@ -57,7 +58,7 @@ OfferService.wearsBoots = wearsBoots
 -- Whether offer `key` suits `player` right now.
 local function suits(player: Player, key: string): boolean
 	local phase = match.phase()
-	if not inMatch(player) then
+	if match.range or not inMatch(player) then
 		return false
 	elseif key == "Overclock" then
 		-- Also mid-combat, when the Core gets low.

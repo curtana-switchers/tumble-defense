@@ -219,9 +219,9 @@ local defenseSmash: (defense: Model, damage: number) -> () = function(_defense: 
 local defenseDaze: (defense: Model) -> () = function(_defense: Model) end
 local hitListener: ((position: Vector3, element: Types.Element, credit: Types.Credit?) -> ())?
 local defeatListener: DefeatListener?
-local damageListener: ((instance: Folder, dealt: number, source: Player?) -> ())?
+local damageListener: ((instance: Folder, dealt: number, credit: Types.Credit?) -> ())?
 local juggleListener: ((coins: number) -> ())?
-local bossDownListener: ((instance: Folder, kind: Types.EnemyKind, route: number, distance: number) -> ())?
+local bossDownListener: ((instance: Folder, kind: Types.EnemyKind, spawn: number?, position: Vector3) -> ())?
 local arrows: { Arrow } = {}
 -- Arrows and archers' sight lines stop at the arena and placed defenses (set each frame in `start`).
 local sightParams = RaycastParams.new()
@@ -484,33 +484,75 @@ function EnemyService.setSpawnTurn(index: number)
 	end
 end
 
+-- The spawn whose current or smash routes include route index `r`, if any (none once `setRoutes` dropped it).
+local function spawnOf(r: number): number?
+	for spawn, list in current do
+		if table.find(list, r) then
+			return spawn
+		end
+	end
+	for spawn, list in currentSmash do
+		if table.find(list, r) then
+			return spawn
+		end
+	end
+	return nil
+end
+
+-- The current route (a smash route if `smash` and there is one) of spawn `spawn`, or of any spawn without it,
+-- passing closest to `position`, and the distance along it there less `back` studs. Nil with no routes.
+local function spotNear(spawn: number?, position: Vector3, smash: boolean?, back: number?): (number?, number)
+	local best: number?, bestGap = nil, math.huge
+	for s, list in current do
+		if spawn and current[spawn] and s ~= spawn then
+			continue
+		end
+		local choices: { number } = if smash and currentSmash[s] then currentSmash[s] else list
+		for _, r in choices do
+			local gap = EnemyRules.gap(field.routes[r], position)
+			if gap < bestGap then
+				best, bestGap = r, gap
+			end
+		end
+	end
+	if not best then
+		return nil, 0
+	end
+	local distance = EnemyRules.closestDistance(field.routes[best :: number], position, math.huge)
+	return best, math.max(0, distance - (back or 0))
+end
+
 -- Spawns the boss of enemy `kind` in `size` (BossRules.stats) at the start of the next route in turn: a smashing
--- one takes one of that spawn's smash routes, if there are any. With `at`, it starts `at.distance` along route
--- `at.route` instead (where its last phase fell).
+-- one takes one of that spawn's smash routes, if there are any. With `at`, it starts where its last phase fell
+-- (`at.position`), on the route of `at.spawn` it fits (`spotNear`), so one that doesn't smash never walks a
+-- smash route through Barricades.
 function EnemyService.spawnBoss(
 	kind: Types.EnemyKind,
 	size: Types.BossSize,
-	at: { route: number, distance: number }?
+	at: { spawn: number?, position: Vector3 }?
 ): Folder
 	local stats = BossRules.stats(kind, size)
-	local route, distance = 0, 0
-	if at and field.routes[at.route] then
-		route, distance = at.route, at.distance
-	else
+	local route: number?, distance = nil, 0
+	if at then
+		route, distance = spotNear(at.spawn, at.position, stats.smash)
+	end
+	if not route then
 		spawnTurn = spawnTurn % #current + 1
 		local choices = if stats.smash and currentSmash[spawnTurn] then currentSmash[spawnTurn] else current[spawnTurn]
 		route = choices[math.random(#choices)]
 	end
-	local instance, enemy = create(kind, stats, route, distance, nil, nil, nil)
+	local instance, enemy = create(kind, stats, route :: number, distance, nil, nil, nil)
 	instance:SetAttribute(ATTR.Boss, stats.boss)
 	instance:SetAttribute(ATTR.Mini, if size == "Mini" then true else nil)
 	add(instance, enemy)
 	return instance
 end
 
--- Spawns an ordinary enemy of `kind` `distance` along route `route` (a boss's crew where it fell).
-function EnemyService.spawnAt(kind: Types.EnemyKind, route: number, distance: number): Folder?
-	if not field.routes[route] then
+-- Spawns an ordinary enemy of `kind` on the route of `spawn` closest to `position`, `back` studs behind it
+-- (a boss's crew where it fell; `spotNear`).
+function EnemyService.spawnAt(kind: Types.EnemyKind, spawn: number?, position: Vector3, back: number): Folder?
+	local route, distance = spotNear(spawn, position, false, back)
+	if not route then
 		return nil
 	end
 	local instance, enemy = create(kind, Config.ENEMIES[kind], route, distance, nil, nil, nil)
@@ -592,7 +634,7 @@ local function reportDamage(
 		StatsService.damage(credit, dealt, element)
 	end
 	if damageListener then
-		damageListener(instance, dealt, credit and credit.player)
+		damageListener(instance, dealt, credit)
 	end
 end
 
@@ -634,10 +676,11 @@ function EnemyService.damage(
 		defeated(instance, enemy)
 		local route = instance:GetAttribute(ATTR.Route)
 		if enemy.stats.boss and bossDownListener and typeof(route) == "number" then
-			local _, distance = locate(enemy, now())
-			bossDownListener(instance, enemy.kind, route, distance)
+			local position = locate(enemy, now())
+			bossDownListener(instance, enemy.kind, spawnOf(route), position)
 		end
-		if enemy.trait == "Splitter" then
+		-- A Splitter falling into a pit doesn't split (DESIGN).
+		if enemy.trait == "Splitter" and not (enemy.plan and enemy.plan.pitted) then
 			splitUp(instance, enemy)
 		end
 		instance:SetAttribute(ATTR.Hp, 0)
@@ -810,8 +853,8 @@ function EnemyService.onHit(listener: (position: Vector3, element: Types.Element
 end
 
 -- Sets the one listener told how much toughness (shield, armor, HP) each bit of damage took off an enemy, and
--- the player whose weapon dealt it (nil for defenses, statuses and the rest). The test range's readout.
-function EnemyService.onDamage(listener: (instance: Folder, dealt: number, source: Player?) -> ())
+-- whom it counts for (its `credit`, if any). The test range's readout.
+function EnemyService.onDamage(listener: (instance: Folder, dealt: number, credit: Types.Credit?) -> ())
 	damageListener = listener
 end
 
@@ -840,6 +883,12 @@ end
 function EnemyService.isKnocked(instance: Folder): boolean
 	local enemy = enemies[instance]
 	return enemy ~= nil and knocked(enemy, now())
+end
+
+-- True while a knock plan moves the enemy: flying, skidding, walking back to its path or falling into a pit.
+function EnemyService.isOffPath(instance: Folder): boolean
+	local enemy = enemies[instance]
+	return enemy ~= nil and enemy.plan ~= nil
 end
 
 -- Records a hit from `defense` and returns the enemy's Juggle count (EnemyRules.juggleCount). From 2 up it tells
@@ -1116,10 +1165,10 @@ function EnemyService.pathAhead(instance: Folder, length: number, step: number):
 	return points
 end
 
--- Sets the one listener told of each boss defeated by damage: its instance and kind, and its route index and
--- distance along it where it fell.
+-- Sets the one listener told of each boss defeated by damage: its instance and kind, the spawn its route came
+-- from (nil once that route is gone) and where it fell.
 function EnemyService.onBossDown(
-	listener: (instance: Folder, kind: Types.EnemyKind, route: number, distance: number) -> ()
+	listener: (instance: Folder, kind: Types.EnemyKind, spawn: number?, position: Vector3) -> ()
 )
 	bossDownListener = listener
 end

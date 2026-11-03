@@ -72,6 +72,11 @@ function BuffService.get(player: Player, kind: Types.BuffKind): number
 	return ModifierRules.buff(buffs[player] or {}, kind, workspace:GetServerTimeNow())
 end
 
+-- `player`'s strongest active `kind` buff, ignoring debuffs (ModifierRules.strongest).
+function BuffService.strongest(player: Player, kind: Types.BuffKind): number
+	return ModifierRules.strongest(buffs[player] or {}, kind, workspace:GetServerTimeNow())
+end
+
 -- A copy of `player`'s buffs by source.
 function BuffService.buffsOf(player: Player): { [string]: ModifierRules.Buff }
 	return table.clone(buffs[player] or {})

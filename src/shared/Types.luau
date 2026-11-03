@@ -531,7 +531,7 @@ export type Cell = { floor: number, x: number, z: number }
 export type WeaponId = string
 
 -- The shared system a weapon form is built on (Config.WEAPON_FRAMEWORKS; DESIGN: Weapons).
-export type WeaponFramework = "Blade" | "Polearm" | "Blunt" | "Bow" | "Crossbow" | "Wand" | "Thrown" | "Unarmed"
+export type WeaponFramework = "Blade" | "Blunt" | "Bow" | "Crossbow" | "Wand" | "Thrown" | "Unarmed"
 
 -- How a framework finds its hits. Arc: every enemy within `range` studs and `arc` degrees of the level aim.
 -- Ray: the first enemy along the aim ray (within `width` studs of it), up to `range` studs. Thrown: flies out

@@ -235,6 +235,9 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	end
 	state:SetAttribute(ATTR.Result, result)
 	StatsService.finish()
+	if range then
+		RangeService.stop()
+	end
 	EnemyService.clear()
 	BossService.clear()
 	SurfaceService.clear()
@@ -567,6 +570,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		end
 	end)
 	OfferService.start({
+		range = range,
 		players = function()
 			return match.players
 		end,

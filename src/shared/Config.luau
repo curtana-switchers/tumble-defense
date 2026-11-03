@@ -1553,7 +1553,6 @@ Config.SOUNDS = {
 	BarricadePlace = { id = "132375647770790", volume = 0.6, pitch = 1 },
 	BarricadeHit = { id = "76379580176167", volume = 0.6, pitch = 1 },
 	BarricadeBreak = { id = "101174923832082", volume = 0.8, pitch = 1 },
-	BarricadeRestore = { id = "100482662506308", volume = 0.5, pitch = 1 },
 	-- Repair (stand-ins: the upgrade chime, lower, on starting; the restore sound on finishing).
 	RepairStart = { id = "93901473406128", volume = 0.5, pitch = 0.8 },
 	RepairDone = { id = "100482662506308", volume = 0.6, pitch = 1.1 },
