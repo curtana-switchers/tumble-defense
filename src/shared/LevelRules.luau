@@ -20,9 +20,12 @@ LevelRules.ATTR = table.freeze({
 	Stars = "FormStars",
 })
 
--- The XP `record`'s kills are worth.
+-- The XP `record`'s kills and assists are worth.
 function LevelRules.xp(record: StatsRules.FormRecord): number
-	return record.kills * LEVEL.kill + record.eliteKills * LEVEL.eliteKill + record.bossKills * LEVEL.bossKill
+	return record.kills * LEVEL.kill
+		+ record.eliteKills * LEVEL.eliteKill
+		+ record.bossKills * LEVEL.bossKill
+		+ (record.assists or 0) * LEVEL.assist
 end
 
 -- XP to go from level `level` - 1 to `level`.

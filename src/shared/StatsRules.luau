@@ -17,6 +17,7 @@ export type FormStat =
 	| "slams"
 	| "juggles"
 	| "pitKills"
+	| "assists"
 	| "coreSaved"
 	| "placed"
 	| "sold"
@@ -34,6 +35,8 @@ export type FormRecord = {
 	slams: number,
 	juggles: number,
 	pitKills: number,
+	-- Enemies it damaged, knocked or statused that another form (anyone's) then killed.
+	assists: number,
 	coreSaved: number,
 	placed: number,
 	sold: number,
@@ -84,6 +87,7 @@ function StatsRules.newForm(): FormRecord
 		slams = 0,
 		juggles = 0,
 		pitKills = 0,
+		assists = 0,
 		coreSaved = 0,
 		placed = 0,
 		sold = 0,

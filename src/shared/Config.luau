@@ -1430,7 +1430,9 @@ Config.STARTER_TRAPS = 3
 Config.DEFAULT_TRAPS = table.freeze({ "SpringPad", "BatteringRam", "StoneCrusher" })
 Config.TEST_TRAPS = table.freeze({ "ThornHedge", "ArrowTower", "StoneCrusher", "BatteringRam", "RainCloud" })
 -- Form levels (LevelRules, DESIGN: Saved progression): every weapon and trap form (Unarmed too) earns saved XP from
--- the kills credited to it (an Elite or a boss pays its bonus on top), banked at the end of a run or on leaving.
+-- the kills credited to it (an Elite or a boss pays its bonus on top) and `assist` for each enemy it damaged,
+-- knocked or statused that another form killed (user 2026-11-03, so support forms level), banked at the end of a
+-- run or on leaving.
 -- Level n costs `first + step * (n - 1)` XP after level n - 1; each level adds `damage` to the form's damage, up to
 -- `cap` levels. Tuned so a form used every run maxes in about 15 runs (0.4.7.1 checks it). XP past the cap earns
 -- mastery stars, one per `starCost` XP, up to `stars` (user 2026-11-03: about 3-4 runs a star).
@@ -1444,6 +1446,7 @@ Config.FORM_LEVEL = table.freeze({
 	kill = 10,
 	eliteKill = 20,
 	bossKill = 100,
+	assist = 4,
 })
 -- Account level (AccountRules, DESIGN: Saved progression): every run earns account XP, `wave` for each wave the
 -- player was there to clear and `win` more for a victory, banked at the end of a run or on leaving. Level n costs

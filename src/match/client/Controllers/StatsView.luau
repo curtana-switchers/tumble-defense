@@ -49,6 +49,7 @@ local EXTRAS: { { stat: StatsRules.FormStat, label: string } } = {
 	{ stat = "combos", label = "combos" },
 	{ stat = "statuses", label = "statuses" },
 	{ stat = "cc", label = "crowd control" },
+	{ stat = "assists", label = "assists" },
 	{ stat = "eliteKills", label = "Elite kills" },
 	{ stat = "bossKills", label = "boss kills" },
 	{ stat = "placed", label = "placed" },

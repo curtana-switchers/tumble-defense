@@ -133,10 +133,12 @@ type Enemy = {
 	dash: number,
 	dashUntil: number,
 	-- Match stats (StatsService): who dealt its last credited damage (the kill's), knocked it last (slams and
-	-- pits), and applied each status it has (damage over time).
+	-- pits), and applied each status it has (damage over time); every player's form that damaged, knocked or
+	-- statused it, by "userId:form" (assists).
 	credit: Types.Credit?,
 	knockedBy: Types.Credit?,
 	statusBy: { [Types.StatusId]: Types.Credit },
+	helpers: { [string]: Types.Credit },
 }
 
 -- A Ranged enemy's arrow or a Curse bolt in flight: it is at `from + direction * speed * (time - at)`, up to
@@ -243,9 +245,14 @@ local function remove(instance: Folder)
 	end
 end
 
+-- Remembers `credit`'s form as one that helped against `enemy` (an assist if another form gets the kill).
+local function helped(enemy: Enemy, credit: Types.Credit)
+	enemy.helpers[`{credit.userId}:{credit.form}`] = credit
+end
+
 -- Tells clients a defeated enemy's Combo Multiplier when above 1 (before its instance goes), passes the
 -- defeat to the listener and credits the kill: to whoever knocked it in, for a pit (`pitted`), else to whoever
--- dealt its last credited damage.
+-- dealt its last credited damage. Every other form that helped gets an assist.
 local function defeated(instance: Folder, enemy: Enemy, pitted: boolean?)
 	local multiplier = EnemyRules.comboMultiplier(StatusRules.distinct(enemy.statuses, now()))
 	if multiplier > 1 then
@@ -266,6 +273,11 @@ local function defeated(instance: Folder, enemy: Enemy, pitted: boolean?)
 		end
 		if pitted then
 			StatsService.count(credit, "pitKills")
+		end
+	end
+	for key, helper in enemy.helpers do
+		if not credit or key ~= `{credit.userId}:{credit.form}` then
+			StatsService.count(helper, "assists")
 		end
 	end
 end
@@ -406,6 +418,7 @@ local function create(
 		dashUntil = 0,
 		tags = EnemyRules.tags(stats),
 		statusBy = {},
+		helpers = {},
 	}
 	local instance = Instance.new("Folder")
 	instance.Name = `{kind}{nextId}`
@@ -643,6 +656,7 @@ local function reportDamage(
 	end
 	if credit then
 		enemy.credit = credit
+		helped(enemy, credit)
 		StatsService.damage(credit, dealt, element)
 	end
 	if damageListener then
@@ -746,6 +760,7 @@ local function addStatus(
 			else status
 		local landedStats = Config.STATUSES[landed]
 		enemy.statusBy[landed] = credit
+		helped(enemy, credit)
 		StatsService.count(credit, "statuses")
 		if landedStats.cc or landedStats.stun or landedStats.root then
 			StatsService.count(credit, "cc")
@@ -1603,6 +1618,7 @@ function EnemyService.knock(instance: Folder, velocity: Vector3, credit: Types.C
 	end
 	enemy.knockedBy = credit
 	if credit then
+		helped(enemy, credit)
 		StatsService.count(credit, "knocks")
 	end
 	local time = now()
