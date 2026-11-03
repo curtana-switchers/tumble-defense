@@ -1673,6 +1673,49 @@ end)() :: { { cogs: number, title: string?, cosmetic: string? } })
 -- Cogs each run pays (AccountRules.cogs), banked with the account XP: `wave` for each wave the player was there to
 -- clear, `win` more for a victory. Provisional (2026-11-03, for the user's review): a 10-wave win is 100 Cogs.
 Config.RUN_COGS = table.freeze({ wave = 5, win = 50 })
+-- Daily goals and the login streak (DailyRules, DESIGN: Saved progression): each UTC day everyone gets `goals`
+-- goals from DAILY_GOALS, and playing on consecutive days pays `streak`, by the streak's day, cycling after the
+-- last. Provisional (2026-11-03, for the user's review): the 3 goals take about 2 runs and pay about one win's
+-- Cogs; a full week's streak pays 450 Cogs.
+Config.DAILY = table.freeze({
+	goals = 3,
+	streak = table.freeze({
+		table.freeze({ cogs = 25, xp = 50 }),
+		table.freeze({ cogs = 25, xp = 50 }),
+		table.freeze({ cogs = 50, xp = 75 }),
+		table.freeze({ cogs = 50, xp = 75 }),
+		table.freeze({ cogs = 75, xp = 100 }),
+		table.freeze({ cogs = 75, xp = 100 }),
+		table.freeze({ cogs = 150, xp = 200 }),
+	}) :: { { cogs: number, xp: number } },
+})
+-- The daily goal pool: reach `goal` on run counter `stat` (AchievementRules.RUN_STATS) over the day's runs to earn
+-- `cogs` and `xp` account XP. Provisional (2026-11-03, for the user's review).
+Config.DAILY_GOALS = table.freeze({
+	table.freeze({ id = "Kills", text = "Defeat 200 enemies", stat = "kills", goal = 200, cogs = 40, xp = 75 }),
+	table.freeze({ id = "Waves", text = "Clear 12 waves", stat = "waves", goal = 12, cogs = 40, xp = 75 }),
+	table.freeze({ id = "Win", text = "Win a run", stat = "wins", goal = 1, cogs = 60, xp = 120 }),
+	table.freeze({ id = "Elites", text = "Defeat 8 Elites", stat = "eliteKills", goal = 8, cogs = 40, xp = 75 }),
+	table.freeze({ id = "Boss", text = "Defeat a boss", stat = "bossKills", goal = 1, cogs = 50, xp = 100 }),
+	table.freeze({ id = "Pits", text = "Knock 30 enemies into pits", stat = "pitKills", goal = 30, cogs = 40, xp = 75 }),
+	table.freeze({
+		id = "Slams",
+		text = "Slam enemies into walls 40 times",
+		stat = "slams",
+		goal = 40,
+		cogs = 40,
+		xp = 75,
+	}),
+	table.freeze({ id = "Juggles", text = "Juggle enemies 10 times", stat = "juggles", goal = 10, cogs = 40, xp = 75 }),
+	table.freeze({
+		id = "Combos",
+		text = "Set off 30 element reactions",
+		stat = "combos",
+		goal = 30,
+		cogs = 40,
+		xp = 75,
+	}),
+}) :: { { id: string, text: string, stat: string, goal: number, cogs: number, xp: number } }
 -- Unlocks (UnlockRules, DESIGN: Saved progression): a form that isn't `starter` is locked until bought with Cogs in
 -- the lobby's unlock viewer, then it joins that player's starter pool for good. Its Cog price is its shop `price`
 -- times `scale`, rounded to the nearest `round` (traps 250-400, weapons 400). Provisional (2026-11-03, for the

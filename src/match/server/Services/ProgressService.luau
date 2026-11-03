@@ -2,7 +2,7 @@
 -- Banks what each player's run earned into their profile: the form XP (LevelRules.xp) of their match stats
 -- (StatsService, FormLevels.bank) and the account XP (AccountRules.xp) of the waves cleared while they were in the
 -- match, plus the win, with the run's Cogs (AccountRules.cogs, AccountLevel.bank), and the run's achievement
--- counters (AchievementRules.RUN_STATS, Achievements.record). Banked at the end of the match, when the end screen
+-- counters (AchievementRules.RUN_STATS, Achievements.record, also today's goals: DailyGoals.record). Banked at the end of the match, when the end screen
 -- gets it (FormXp, AccountXp), and when they leave or are teleported mid-run (Profiles.onLeaving). Only what
 -- wasn't banked yet is added, so a player who leaves and rejoins banks the rest later. The test range banks
 -- nothing.
@@ -13,6 +13,7 @@ local AccountLevel = require(ServerScriptService.Common.AccountLevel)
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local AchievementRules = require(ReplicatedStorage.Shared.AchievementRules)
 local Achievements = require(ServerScriptService.Common.Achievements)
+local DailyGoals = require(ServerScriptService.Common.DailyGoals)
 local FormLevels = require(ServerScriptService.Common.FormLevels)
 local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
 local Profiles = require(ServerScriptService.Common.Profiles)
@@ -81,6 +82,7 @@ local function bankCounters(player: Player, won: boolean)
 		done[stat] = math.max(done[stat] or 0, count)
 	end
 	Achievements.record(player, gains)
+	DailyGoals.record(player, gains)
 end
 
 -- Banks `player`'s unbanked XP and achievement counters. Returns the form XP and account XP banked.
@@ -117,6 +119,7 @@ function ProgressService.start(range: boolean)
 	AccountLevel.start()
 	Titles.start()
 	Achievements.start()
+	DailyGoals.start()
 	Profiles.onLeaving(function(player)
 		ProgressService.bank(player)
 	end)

@@ -1,0 +1,125 @@
+--!strict
+-- Daily goals and the login streak (Config.DAILY, Config.DAILY_GOALS, DESIGN: Saved progression). Days are UTC
+-- days (`day`). Each day everyone gets the same `Config.DAILY.goals` goals from the pool (`goals`); each counts one
+-- run counter (AchievementRules.RUN_STATS) over that day's runs and pays Cogs and account XP once, when reached.
+-- The streak is how many days in a row the player played; each new day of it pays Config.DAILY.streak, by the
+-- streak's day in the cycle. Pure logic, testable through MCP. The server (Common.DailyGoals) mirrors a player's
+-- day and progress in ATTR.Goals and their streak in ATTR.Streak.
+local AchievementRules = require(script.Parent.AchievementRules)
+local Config = require(script.Parent.Config)
+
+export type Goal = {
+	id: string,
+	text: string,
+	stat: string,
+	goal: number,
+	cogs: number,
+	xp: number,
+}
+
+export type Reward = { cogs: number, xp: number }
+
+local DailyRules = {}
+
+DailyRules.ATTR = table.freeze({
+	-- "day:Id=n,Id=n": the UTC day the goals are for, then each of its goals' progress, in order.
+	Goals = "DailyGoals",
+	-- The login streak in days.
+	Streak = "LoginStreak",
+	-- The streak day this server just paid (set when it pays, for the toast).
+	StreakPaid = "LoginStreakPaid",
+})
+
+DailyRules.DAY = 86400
+
+local byId: { [string]: Goal } = {}
+for _, goal in Config.DAILY_GOALS do
+	assert(table.find(AchievementRules.RUN_STATS, goal.stat), `Daily goal {goal.id} counts unknown stat {goal.stat}`)
+	byId[goal.id] = goal
+end
+assert(#Config.DAILY_GOALS >= Config.DAILY.goals, "Fewer daily goals in the pool than a day picks")
+
+function DailyRules.get(id: string): Goal?
+	return byId[id]
+end
+
+-- The UTC day of unix time `time`.
+function DailyRules.day(time: number): number
+	return time // DailyRules.DAY
+end
+
+-- Seconds from unix time `time` until the next day starts.
+function DailyRules.secondsLeft(time: number): number
+	return DailyRules.DAY - time % DailyRules.DAY
+end
+
+-- `day`'s goals: the same picks from the pool for everyone, in pool order.
+function DailyRules.goals(day: number): { Goal }
+	local indices = {}
+	for index in Config.DAILY_GOALS do
+		table.insert(indices, index)
+	end
+	local random = Random.new(day)
+	for i = #indices, 2, -1 do
+		local j = random:NextInteger(1, i)
+		indices[i], indices[j] = indices[j], indices[i]
+	end
+	local picked = table.move(indices, 1, Config.DAILY.goals, 1, {})
+	table.sort(picked)
+	local goals = {}
+	for _, index in picked do
+		table.insert(goals, Config.DAILY_GOALS[index])
+	end
+	return goals
+end
+
+-- The streak after playing on `today` when the last day played was `lastDay` (0 for never), and whether `today`
+-- is a new streak day (to pay).
+function DailyRules.advance(streak: number, lastDay: number, today: number): (number, boolean)
+	if lastDay == today then
+		return math.max(streak, 1), false
+	elseif lastDay == today - 1 then
+		return streak + 1, true
+	end
+	return 1, true
+end
+
+-- What streak day `streak` pays.
+function DailyRules.streakReward(streak: number): Reward
+	local cycle = Config.DAILY.streak
+	return cycle[(math.max(streak, 1) - 1) % #cycle + 1]
+end
+
+-- `reward` in words: "+40 Cogs · +75 XP".
+function DailyRules.describe(reward: Reward): string
+	return `+{reward.cogs} Cogs · +{reward.xp} XP`
+end
+
+-- An ATTR.Goals value for `day` and its goals' progress.
+function DailyRules.encode(day: number, progress: { [string]: number }): string
+	local parts = {}
+	for _, goal in DailyRules.goals(day) do
+		table.insert(parts, `{goal.id}={math.floor(math.min(progress[goal.id] or 0, goal.goal))}`)
+	end
+	return `{day}:{table.concat(parts, ",")}`
+end
+
+-- The day and progress in an ATTR.Goals value (known goals only; anything else reads as day 0, none).
+function DailyRules.decode(value: unknown): (number, { [string]: number })
+	local progress = {}
+	if type(value) ~= "string" then
+		return 0, progress
+	end
+	local day, rest = string.match(value, "^(%d+):(.*)$")
+	if not day or not rest then
+		return 0, progress
+	end
+	for id, count in string.gmatch(rest, "(%w+)=(%d+)") do
+		if byId[id] then
+			progress[id] = tonumber(count) :: number
+		end
+	end
+	return tonumber(day) :: number, progress
+end
+
+return DailyRules

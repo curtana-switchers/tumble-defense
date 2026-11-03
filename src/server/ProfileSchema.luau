@@ -26,6 +26,11 @@ export type Data = {
 	counters: { [string]: number },
 	-- Unlocked forms (Common.Unlocks, UnlockRules), first unlocked first.
 	unlocks: { string },
+	-- Today's daily goals (Common.DailyGoals, DailyRules): the UTC day they're for and each one's progress, by id.
+	daily: { day: number, progress: { [string]: number } },
+	-- The login streak in days and the last UTC day it counted (0 for never).
+	streak: number,
+	streakDay: number,
 }
 
 local ProfileSchema = {}
@@ -48,6 +53,9 @@ function ProfileSchema.template(): Data
 		achievements = {},
 		counters = {},
 		unlocks = {},
+		daily = { day = 0, progress = {} },
+		streak = 0,
+		streakDay = 0,
 	}
 end
 
