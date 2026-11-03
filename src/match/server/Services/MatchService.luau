@@ -177,7 +177,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 			player:SetAttribute(ATTR.Ready, false)
 			ShopService.restock(player)
 		end
-		OfferService.onBuild(match.players, match.wave)
+		OfferService.onBuild(match.players, match.wave, size ~= nil)
 	elseif phase == "Combat" then
 		match.spawns = WaveRules.schedule(match.waves[match.wave])
 		local size: Types.BossSize? = BossRules.waveBoss(match.wave, #match.waves)
@@ -199,6 +199,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 	state:SetAttribute(ATTR.PhaseEndsAt, match.phaseEndsAt)
 	state:SetAttribute(ATTR.Wave, match.wave)
 	refreshCounts()
+	OfferService.onPhase(phase)
 end
 
 -- Opens (endsAt > 0) or closes the surrender vote, clearing every vote.
@@ -376,6 +377,7 @@ local function onReachedCore(damage: number)
 	match.coreHp = math.max(0, match.coreHp - damage)
 	state:SetAttribute(ATTR.CoreHp, match.coreHp)
 	if match.coreHp > 0 then
+		OfferService.onCoreHp(match.coreHp, Config.CORE_MAX_HP)
 		return
 	end
 	if match.buyInOffered then
@@ -550,7 +552,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		wave = function()
 			return match.wave
 		end,
-	})
+	}, state)
 	LoadoutService.start(canBuild, function()
 		return match.wave
 	end, sandbox)

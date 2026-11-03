@@ -1,15 +1,20 @@
 --!strict
 -- The match's contextual offers (Offers). Clients report moments (RequestOfferMoment, OfferRules.MOMENTS) and
 -- the server shows the offer when it fits: the Coin Pouch when a build-phase action was refused for coins,
--- Speed Boots when a player without them opens the shop (and at the first build phase, `onBuild`).
+-- Speed Boots when a player without them opens the shop (and at the first build phase, `onBuild`), Overclock in
+-- the build phase before a boss wave (`onBuild`) and once per run when the Core gets low in combat (`onCoreHp`).
 -- RequestTakeOffer prompts one of the showing offer's products (Marketplace); their receipts grant:
 -- CoinPouch coins for the buyer, TeamPouch the same for every player in the match (OfferRules.pouchCoins),
--- SpeedBoots a Speed buff (Config.SPEED_BOOTS) for the run and the player's SpeedBoots attribute.
+-- SpeedBoots a Speed buff (Config.SPEED_BOOTS) for the run and the player's SpeedBoots attribute, Overclock
+-- Config.OVERCLOCK.seconds more of the team's Overclock timer (an "Overclock" cooldown modifier on every defense,
+-- DefenseService.modifyAll), which only ticks in combat (`onPhase`); the timer and its buyer are on the match
+-- state folder (OfferRules.ATTR) for clients.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local BuffService = require(script.Parent.BuffService)
 local Config = require(ReplicatedStorage.Shared.Config)
+local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
 local Marketplace = require(ServerScriptService.Common.Marketplace)
 local OfferRules = require(ReplicatedStorage.Shared.OfferRules)
@@ -20,6 +25,7 @@ local Validate = require(ReplicatedStorage.Shared.Validate)
 
 local IAP = Enum.AnalyticsEconomyTransactionType.IAP
 local BOOTS_SOURCE = "SpeedBoots"
+local OVERCLOCK_SOURCE = "Overclock"
 
 -- What the offers need from the match: its players, phase and wave.
 export type Match = {
@@ -31,6 +37,12 @@ export type Match = {
 local OfferService = {}
 
 local match: Match
+local state: Folder
+local overclock = OfferRules.overclock()
+-- True once the Core-low Overclock offer showed this run.
+local coreLowOffered = false
+-- Bumped by every change to the running timer, so a stale end check does nothing.
+local overclockRun = 0
 
 -- In the match while it still runs: after the end, receipts aren't granted, so Roblox keeps them.
 local function inMatch(player: Player): boolean
@@ -44,7 +56,13 @@ OfferService.wearsBoots = wearsBoots
 
 -- Whether offer `key` suits `player` right now.
 local function suits(player: Player, key: string): boolean
-	if not inMatch(player) or match.phase() ~= "Build" then
+	local phase = match.phase()
+	if not inMatch(player) then
+		return false
+	elseif key == "Overclock" then
+		-- Also mid-combat, when the Core gets low.
+		return phase == "Build" or phase == "Combat"
+	elseif phase ~= "Build" then
 		return false
 	elseif key == "SpeedBoots" then
 		-- Not for anyone already as fast (boots on, or a stronger Speed buff).
@@ -59,12 +77,66 @@ local function showIfSuits(player: Player, key: string)
 	end
 end
 
--- A new build phase: the first one offers Speed Boots.
-function OfferService.onBuild(players: { Player }, wave: number)
-	if wave == 1 then
-		for _, player in players do
+-- Publishes the Overclock timer and puts its modifier on the defenses while it runs; ends it when it runs out.
+local function refreshOverclock()
+	local now = workspace:GetServerTimeNow()
+	local left = OfferRules.overclockLeft(overclock, now)
+	local running = overclock.endsAt ~= nil and left > 0
+	if overclock.endsAt and left <= 0 then
+		OfferRules.pauseOverclock(overclock, now)
+	end
+	state:SetAttribute(OfferRules.ATTR.OverclockLeft, if left > 0 and not running then left else nil)
+	state:SetAttribute(OfferRules.ATTR.OverclockEndsAt, if running then overclock.endsAt else nil)
+	if left <= 0 then
+		state:SetAttribute(OfferRules.ATTR.OverclockBy, nil)
+	end
+	DefenseService.modifyAll(OVERCLOCK_SOURCE, if running then { cooldown = Config.OVERCLOCK.cooldown } else nil)
+	overclockRun += 1
+	if running then
+		local run = overclockRun
+		task.delay(left, function()
+			if run == overclockRun then
+				refreshOverclock()
+			end
+		end)
+	end
+end
+
+-- The match entered `phase`: the Overclock timer runs in combat only, and goes with the match's end.
+function OfferService.onPhase(phase: Types.MatchPhase)
+	if not match then
+		return -- the match's first phase (Idle) comes before `start`
+	end
+	local now = workspace:GetServerTimeNow()
+	if phase == "Combat" then
+		OfferRules.resumeOverclock(overclock, now)
+	elseif phase == "Ended" then
+		overclock = OfferRules.overclock()
+	else
+		OfferRules.pauseOverclock(overclock, now)
+	end
+	refreshOverclock()
+end
+
+-- A new build phase: the first one offers Speed Boots, one before a boss wave (`boss`) Overclock.
+function OfferService.onBuild(players: { Player }, wave: number, boss: boolean)
+	for _, player in players do
+		if wave == 1 then
 			showIfSuits(player, "SpeedBoots")
+		elseif boss then
+			showIfSuits(player, "Overclock")
 		end
+	end
+end
+
+-- The Core's HP changed in combat: the first time this run it is low, everyone is offered Overclock.
+function OfferService.onCoreHp(hp: number, maxHp: number)
+	if coreLowOffered or match.phase() ~= "Combat" or not OfferRules.coreLow(hp, maxHp) then
+		return
+	end
+	coreLowOffered = true
+	for _, player in match.players() do
+		showIfSuits(player, "Overclock")
 	end
 end
 
@@ -78,8 +150,9 @@ function OfferService.remove(player: Player)
 end
 
 -- Call once.
-function OfferService.start(context: Match)
+function OfferService.start(context: Match, stateFolder: Folder)
 	match = context
+	state = stateFolder
 	local moments: { string } = {}
 	for moment in OfferRules.MOMENTS do
 		table.insert(moments, moment :: string)
@@ -128,6 +201,16 @@ function OfferService.start(context: Match)
 		end
 		BuffService.add(player, BOOTS_SOURCE, "Speed", Config.SPEED_BOOTS)
 		player:SetAttribute(OfferRules.ATTR.SpeedBoots, true)
+		return true
+	end)
+
+	Marketplace.onPurchase("Overclock", function(player)
+		if not inMatch(player) then
+			return false
+		end
+		OfferRules.extendOverclock(overclock, Config.OVERCLOCK.seconds, workspace:GetServerTimeNow())
+		state:SetAttribute(OfferRules.ATTR.OverclockBy, player.DisplayName)
+		refreshOverclock()
 		return true
 	end)
 end

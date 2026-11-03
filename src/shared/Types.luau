@@ -565,6 +565,10 @@ export type OfferTiming = { duration: number, cooldown: number, products: { stri
 -- One player's contextual offers (OfferRules): the one showing and until when, and when each last showed.
 export type OfferState = { current: string?, endsAt: number, shownAt: { [string]: number } }
 
+-- The team's Overclock timer (OfferRules): `left` seconds of it remain while paused; while it runs (in combat),
+-- it ends at server time `endsAt` instead.
+export type OverclockTimer = { left: number, endsAt: number? }
+
 -- One hit of an attack, `at` seconds after it starts (the swing's windup or a burst's later shots). `status`
 -- adds one stack to each enemy it hits.
 export type WeaponStrike = { at: number, status: StatusId? }

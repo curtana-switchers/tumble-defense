@@ -61,7 +61,7 @@ Follows Roblox's recommended approach (2026-11-01 review). Built in before publi
 | Shop reroll ✓ | Shop, after the coin reroll | New offers; a paid random item, so odds are shown and it hides where `PolicyService` restricts it | The coin reroll |
 | Coin Pouch / Team Pouch ✓ | "Not enough coins" in the build phase | 100 + 50 per wave coins; the Team Pouch gives that to every teammate | Kills |
 | Perk reroll / 4th card ✓ | The perk pick | Reroll the cards, or see a 4th (once each per pick, +10 s to the pick; odds shown, hidden where `PolicyService` restricts paid random items) | — |
-| Overclock | Before a boss wave, or the Core is low | All the team's defenses fire faster for one wave | — |
+| Overclock ✓ | The build phase before a boss wave, or once per run in combat when the Core falls to 35% | All the team's defenses fire 43% faster (cooldowns x0.7) for 90 s of combat (the timer pauses outside combat); another purchase adds 90 s, after a confirming second press | — |
 | Speed Boots ✓ | First build phase, opening the shop | 20% faster walking for the run; Spring Step isn't dealt while wearing them | — |
 | Repair All (idea) | Build phase with damaged or broken defenses | Repairs all your defenses at once, instantly (to be reviewed: whether it still spends coins or replaces them; maybe an instant-repair product too) | Repair each one for coins |
 | Keep It | End screen | Permanently unlock a shop-preview form you used | Unlock it with Cogs |

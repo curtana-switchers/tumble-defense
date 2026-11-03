@@ -13,7 +13,7 @@
 -- `leave`). A defense's Specs (its owner's Specializations for its form, PerkService) change its stats in
 -- the components (PerkRules.specialize) and here, its zone and max HP too. `nearTrap` finds working traps
 -- (Finisher's Momentum). Every change to a defense's cooldown or power is a defense modifier by source (`modify`,
--- ModifierRules), read through `cooldown`, `off` and `strike`. Enemies that attack defenses find them through `targets` (never blocking ones)
+-- or `modifyAll` for every defense: Overclock; ModifierRules), read through `cooldown`, `off` and `strike`. Enemies that attack defenses find them through `targets` (never blocking ones)
 -- (EnemyService.setDefenses) and `attacked` handles the hit: most are Dazed (`daze`), a "Dazed" modifier that
 -- switches it off for Config.DEFENSE_DAZE_TIME (DazedUntil for clients); a `smashable` one (Thorn Hedge) takes the
 -- damage. Durability: every defense has HP (UpgradeRules), also lost to explosions (`blast`: boss attacks) and a
@@ -73,6 +73,8 @@ local placedList: { Types.DefenseBody }? = nil
 local targetList: { Types.DefenseBody }? = nil
 -- Each standing defense's modifiers by source.
 local modifiers: { [Model]: { [string]: ModifierRules.DefenseModifier } } = {}
+-- Modifiers on every defense, by source (`modifyAll`, Overclock): defenses placed later get them too.
+local teamModifiers: { [string]: ModifierRules.DefenseModifier } = {}
 -- Defenses with `hp` that have fallen over, and the standing breakable blocking ones as a list (built on use,
 -- cleared when either changes).
 local broken: { [Model]: true } = {}
@@ -206,7 +208,7 @@ function DefenseService.place(
 	end
 	placed[defense] = { instance = defense, cframe = cframe, size = size }
 	placedList, targetList = nil, nil
-	modifiers[defense] = {}
+	modifiers[defense] = table.clone(teamModifiers)
 	defense:AddTag(DefenseRules.TAG)
 	defense:AddTag(stats.kind)
 	if stats.kind == "Block" and stats.damage > 0 then
@@ -270,6 +272,18 @@ function DefenseService.modify(defense: Model, source: string, modifier: Modifie
 		list[source] = modifier
 	elseif list then
 		list[source] = nil
+	end
+end
+
+-- Sets `source`'s modifier on every defense, standing and placed later (nil removes it).
+function DefenseService.modifyAll(source: string, modifier: ModifierRules.DefenseModifier?)
+	if modifier then
+		teamModifiers[source] = modifier
+	else
+		teamModifiers[source] = nil
+	end
+	for defense in modifiers do
+		DefenseService.modify(defense, source, modifier)
 	end
 end
 
@@ -636,6 +650,7 @@ function DefenseService.clear()
 	table.clear(occupied)
 	table.clear(placed)
 	table.clear(modifiers)
+	table.clear(teamModifiers)
 	table.clear(broken)
 	table.clear(repairs)
 	placedList, targetList, wallList = nil, nil, nil

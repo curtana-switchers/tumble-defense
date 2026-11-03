@@ -1,6 +1,7 @@
 --!strict
 -- The contextual offer card (Offers): a small panel on the left edge while the player's Offer attribute shows
 -- one, with a button per product (RequestTakeOffer), a bar running down to OfferEndsAt and an X that hides it.
+-- While the team's Overclock already runs, its offer says so and its button asks for a second press to extend it.
 -- It never takes the cursor or blocks play. Other controllers report the moments an offer may show at
 -- (`report`, RequestOfferMoment); the server decides.
 local Players = game:GetService("Players")
@@ -22,9 +23,20 @@ local WIDTH = 260
 local BUTTON_HEIGHT = 40
 -- Seconds between two reports of the same moment.
 local REPORT_GAP = 1
+-- Seconds a button waiting for its confirming press stays armed.
+local CONFIRM_TIME = 4
+local OVERCLOCK_SECONDS = Config.OVERCLOCK.seconds
 
--- Each offer's title, line, and button text per product (`coins` = OfferRules.pouchCoins for this wave).
-type View = { title: string, text: string, buttons: { [string]: (coins: number) -> string } }
+-- Each offer's title, line, and button text per product (`coins` = OfferRules.pouchCoins for this wave). With
+-- `extending`, while that returns a line (the bought effect already runs), it replaces `text` and buying needs a
+-- second press, the button reading `confirm` in between.
+type View = {
+	title: string,
+	text: string,
+	buttons: { [string]: (coins: number) -> string },
+	extending: (() -> string?)?,
+	confirm: string?,
+}
 local VIEWS: { [string]: View } = {
 	CoinPouch = {
 		title = "Short on coins?",
@@ -37,6 +49,16 @@ local VIEWS: { [string]: View } = {
 				return `Team Pouch · +{coins} each`
 			end,
 		},
+	},
+	Overclock = {
+		title = "Overclock",
+		text = `Team defenses fire {math.round((1 / Config.OVERCLOCK.cooldown - 1) * 100)}% faster for {OVERCLOCK_SECONDS} s of combat`,
+		buttons = {
+			Overclock = function()
+				return "Overclock"
+			end,
+		},
+		confirm = `Press again: +{OVERCLOCK_SECONDS} s`,
 	},
 	SpeedBoots = {
 		title = "Speed Boots",
@@ -72,6 +94,10 @@ end
 function OfferCard.start()
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
+	VIEWS.Overclock.extending = function()
+		local left = OfferRules.shownOverclock(state, workspace:GetServerTimeNow())
+		return if left > 0 then `Already on: {math.ceil(left)} s left. Buying adds {OVERCLOCK_SECONDS} s` else nil
+	end
 	reportMoment = Remotes.get("RequestOfferMoment")
 	local takeOffer = Remotes.get("RequestTakeOffer")
 
@@ -103,6 +129,9 @@ function OfferCard.start()
 	local shownEndsAt = 0
 	-- The offer the player closed (until it changes).
 	local hidden: number? = nil
+	-- The product whose button waits for its confirming press, until os.clock() `armedUntil`.
+	local armed: string? = nil
+	local armedUntil = 0
 
 	local function layout(key: string)
 		for _, button in buttons do
@@ -121,6 +150,13 @@ function OfferCard.start()
 						Ui.toast(problem)
 						return
 					end
+					local view = shown and VIEWS[shown]
+					local extending = view and view.extending and view.extending()
+					if extending and not (armed == product and os.clock() < armedUntil) then
+						armed, armedUntil = product, os.clock() + CONFIRM_TIME
+						return
+					end
+					armed = nil
 					hidden = shownEndsAt
 					takeOffer:FireServer(product)
 				end)
@@ -176,15 +212,22 @@ function OfferCard.start()
 		if shown ~= offer or shownEndsAt ~= endsAt then
 			shown, shownEndsAt = offer, endsAt
 			title.Text = view.title
-			text.Text = view.text
+			armed = nil
 			layout(offer)
 			Sounds.play("OfferShow")
 		end
+		local extending = view.extending and view.extending()
+		text.Text = extending or view.text
 		local coins = OfferRules.pouchCoins(state:GetAttribute(MatchRules.ATTR.Wave) :: number? or 1)
+		local confirming = extending ~= nil and armed ~= nil and os.clock() < armedUntil
 		for product, button in buttons do
 			local label = view.buttons[product]
 			if button.Visible and label then
-				button.Text = `{label(coins)} · {Products.priceText("Product", product)}`
+				button.Text = if confirming
+						and armed == product
+						and view.confirm
+					then `{view.confirm} · {Products.priceText("Product", product)}`
+					else `{label(coins)} · {Products.priceText("Product", product)}`
 			end
 		end
 		fill.Size = UDim2.fromScale(math.clamp(left / OfferRules.timing(offer).duration, 0, 1), 1)

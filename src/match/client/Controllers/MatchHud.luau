@@ -2,7 +2,8 @@
 -- Match HUD for players in a match. Top middle: wave and phase, the build countdown or enemies left, and a Core
 -- HP bar that flashes on hits; beside it the coin counter with a "+N" pop on gains and the team's score under it,
 -- which turns gold with a "COMBO xN +score" line under it on Combo Multiplier kills (the first one of a match also
--- shows a hint under the panel); below it the Ready button
+-- shows a hint under the panel); on its other side, while the team's Overclock has time left (OfferRules), its
+-- combat time left and buyer (paused outside combat); below it the Ready button
 -- (with the ready count, key F) in the build phase, and under it a warning when the coming wave brings a boss
 -- (BossNext); in its place in combat, the boss's name and HP bar while one is out. The shop opens below this
 -- stack (`bottom`). A banner announces each wave and each cleared wave.
@@ -23,6 +24,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local OfferRules = require(ReplicatedStorage.Shared.OfferRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(script.Parent.Parent.Sounds)
 local TouchControls = require(script.Parent.TouchControls)
@@ -134,6 +136,15 @@ function MatchHud.start()
 	comboLabel.AnchorPoint = Vector2.new(0.5, 0)
 	comboLabel.Position = UDim2.new(0.5, 0, 1, 4)
 	comboLabel.TextColor3 = COLOR.Coin
+	-- Opposite the coins and score.
+	local overclockPanel = Ui.panel(panel, "Overclock")
+	overclockPanel.AnchorPoint = Vector2.new(1, 0)
+	overclockPanel.Position = UDim2.fromOffset(-8, 0)
+	overclockPanel.Size = UDim2.fromOffset(140, 60)
+	local overclockTime = Ui.line(overclockPanel, "Time", 4, 28)
+	overclockTime.TextColor3 = COLOR.Coin
+	local overclockBy = Ui.line(overclockPanel, "By", 32, 22)
+
 	local hintLabel = Ui.label(panel, "ComboHint", "More statuses on an enemy when it dies = more coins and score!")
 	hintLabel.AnchorPoint = Vector2.new(0.5, 0)
 	hintLabel.Position = UDim2.new(0.5, 0, 1, 56)
@@ -387,6 +398,16 @@ function MatchHud.start()
 		popLabel.Text = `+{gained}`
 		popLabel.TextTransparency = pop
 		popLabel.TextStrokeTransparency = 0.35 + 0.65 * pop
+
+		local overclockLeft, overclockRunning = OfferRules.shownOverclock(state, time)
+		overclockPanel.Visible = overclockLeft > 0
+		overclockTime.Text = `OVERCLOCK {MatchRules.formatTime(math.ceil(overclockLeft))}`
+		overclockTime.TextTransparency = if overclockRunning then 0.3 * (1 - math.abs(math.sin(clock * 4))) else 0
+		local by = state:GetAttribute(OfferRules.ATTR.OverclockBy)
+		overclockBy.Text = if not overclockRunning
+			then "paused until combat"
+			elseif typeof(by) == "string" then `thanks, {by}!`
+			else ""
 
 		local bossNext = state:GetAttribute(ATTR.BossNext)
 		bossWarning.Visible = isBuild and typeof(bossNext) == "string"

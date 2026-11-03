@@ -7,8 +7,16 @@ local Types = require(script.Parent.Types)
 local OfferRules = {}
 
 -- Player attributes: the offer key showing and the server time it hides (Offers), and SpeedBoots (true while
--- wearing them, OfferService).
-OfferRules.ATTR = table.freeze({ Offer = "Offer", OfferEndsAt = "OfferEndsAt", SpeedBoots = "SpeedBoots" })
+-- wearing them, OfferService). On the match state folder (OfferService): the Overclock timer's seconds left
+-- while paused or the server time it ends while running (nil = off), and the last buyer's display name.
+OfferRules.ATTR = table.freeze({
+	Offer = "Offer",
+	OfferEndsAt = "OfferEndsAt",
+	SpeedBoots = "SpeedBoots",
+	OverclockLeft = "OverclockLeft",
+	OverclockEndsAt = "OverclockEndsAt",
+	OverclockBy = "OverclockBy",
+})
 
 -- Moments a match client reports (RequestOfferMoment) -> the offer they may show: an action refused for coins
 -- in the build phase, and opening the shop.
@@ -66,6 +74,52 @@ function OfferRules.close(state: Types.OfferState, key: string, now: number): bo
 	state.current = nil
 	state.endsAt = 0
 	return true
+end
+
+function OfferRules.overclock(): Types.OverclockTimer
+	return { left = 0, endsAt = nil }
+end
+
+-- Seconds of Overclock left at `now` (0 = off).
+function OfferRules.overclockLeft(timer: Types.OverclockTimer, now: number): number
+	return if timer.endsAt then math.max(timer.endsAt - now, 0) else timer.left
+end
+
+-- Starts the timer ticking at `now` (combat began). Nothing changes when it is off or already running.
+function OfferRules.resumeOverclock(timer: Types.OverclockTimer, now: number)
+	if not timer.endsAt and timer.left > 0 then
+		timer.endsAt = now + timer.left
+	end
+end
+
+-- Stops the timer at `now`, keeping what is left (combat ended).
+function OfferRules.pauseOverclock(timer: Types.OverclockTimer, now: number)
+	timer.left = OfferRules.overclockLeft(timer, now)
+	timer.endsAt = nil
+end
+
+-- Adds `seconds` at `now` (a purchase), running or paused.
+function OfferRules.extendOverclock(timer: Types.OverclockTimer, seconds: number, now: number)
+	if timer.endsAt then
+		timer.endsAt = math.max(timer.endsAt, now) + seconds
+	else
+		timer.left += seconds
+	end
+end
+
+-- Seconds of Overclock left at `now` as the match state folder `state` shows it (clients), and whether it runs.
+function OfferRules.shownOverclock(state: Instance, now: number): (number, boolean)
+	local endsAt = state:GetAttribute(OfferRules.ATTR.OverclockEndsAt)
+	if typeof(endsAt) == "number" then
+		return math.max(endsAt - now, 0), true
+	end
+	local left = state:GetAttribute(OfferRules.ATTR.OverclockLeft)
+	return if typeof(left) == "number" then left else 0, false
+end
+
+-- Whether a Core at `hp` of `maxHp` is low enough for the Overclock offer.
+function OfferRules.coreLow(hp: number, maxHp: number): boolean
+	return hp > 0 and hp <= maxHp * Config.OVERCLOCK.coreLow
 end
 
 return OfferRules
