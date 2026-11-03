@@ -47,7 +47,7 @@ A run is a sequence of **rounds**; each round is a **build phase** then a **comb
 ## Economy
 - Coins: each player has a wallet, every kill pays all teammates an equal share but at least half of it ✓, and every cleared wave pays each player a bonus ✓, raised by the Combo Multiplier, Juggle and Bounty. Spent on placing, upgrades and the shop.
 - No unlimited passive income, no % global income boosts, no endless kill refunds.
-- **Upgrades** ✓: 3 tiers per defense, lasting until it is sold; selling refunds part. Pointing at a defense shows a card; U upgrades, X sells.
+- **Upgrades** ✓: 3 tiers per defense, lasting until it is sold; selling refunds part, or all of it in the build phase it was placed in (until the wave starts). Pointing at a defense shows a card; U upgrades, X sells. Anyone can repair any defense, a teammate's too (the repairer pays and gets any repair refund); only the owner upgrades and sells.
 - **Score** (new): kills × Combo Multiplier, shown on the HUD and end screen; feeds leaderboards later.
 
 ## Monetization

@@ -16,11 +16,11 @@
 -- and aim along a row, column or diagonal (BuildRules.line), release to place them all (RequestPlaceLine). While a
 -- blocking defense is picked, the routes enemies would take with it placed show as white lines over the floor
 -- (FlowField over the server's walk grid, FlowField.decode), red cubes mark Barricades they would smash through,
--- and spots that would seal every route are refused. With nothing picked, aiming at a defense you may manage highlights it, shows
+-- and spots that would seal every route are refused. With nothing picked, aiming at a defense highlights it, shows
 -- its zone and a card beside the menu (tier, HP and state, what the next tier changes and costs): U or the card's
 -- button upgrades it (RequestUpgradeDefense; not while Broken), H or the card's button repairs it when damaged
 -- (RequestRepairDefense, BuildRules.repairCost), X or the card's button sells it (RequestSellDefense, less its
--- repair cost). The camera stays
+-- repair cost; in full while Fresh). A teammate's defense (owner still here) can only be repaired. The camera stays
 -- still while the menu is open, so the card keeps its defense while the cursor moves to it. The card works in
 -- combat too, where placing doesn't: only for defenses in reach (BuildRules.inReach), not while aiming or for
 -- Config.MANAGE_ATTACK_PAUSE after an attack (WeaponController calls `noteAttack`), and at the build menu's spot
@@ -558,8 +558,17 @@ function BuildController.start()
 		routeLines.Parent = nil
 	end
 
+	-- True when this player may upgrade and sell `defense`: it's theirs, or its owner left.
+	local function mine(defense: Model): boolean
+		local owner = defense:GetAttribute(ATTR.Owner)
+		return owner == player.UserId or typeof(owner) ~= "number" or Players:GetPlayerByUserId(owner) == nil
+	end
+
 	local function sell()
-		if hovered then
+		if hovered and not mine(hovered) then
+			Ui.toast("A teammate's · only repairs")
+			Sounds.play("PlaceDenied")
+		elseif hovered then
 			sellDefense:FireServer(hovered)
 			Sounds.play("SellDefense")
 		end
@@ -602,7 +611,11 @@ function BuildController.start()
 		if not defense then
 			return
 		end
-		if defense:GetAttribute(ATTR.Broken) == true then
+		if not mine(defense) then
+			Ui.toast("A teammate's · only repairs")
+			Sounds.play("PlaceDenied")
+			return
+		elseif defense:GetAttribute(ATTR.Broken) == true then
 			Ui.toast("Broken · repair it first")
 			Sounds.play("PlaceDenied")
 			return
@@ -763,7 +776,8 @@ function BuildController.start()
 			showTouchUpgrade(nil, if upgradable then "MAX" else "—")
 		end
 		upgradePrice.frame.Visible = nextTier ~= nil
-		local able = UpgradeRules.problem(id, tier, coins) == nil and not broken
+		local own = mine(defense)
+		local able = own and UpgradeRules.problem(id, tier, coins) == nil and not broken
 		Ui.paint(upgradeButton, if able then COLOR.Good else COLOR.Off, able)
 		Ui.paint(touchUpgrade, if able then COLOR.Good else COLOR.Off, able)
 		local mayRepair = hp < maxHp and not repairing
@@ -779,10 +793,22 @@ function BuildController.start()
 			showTouchUpgrade("Repair", tostring(repairCost))
 			Ui.paint(touchUpgrade, if affordable then COLOR.Good else COLOR.Off, affordable)
 		end
-		local refund = BuildRules.refund(defense:GetAttribute(ATTR.Spent) :: number? or 0, hp, maxHp)
-		sellButton.Text = `{Ui.key(SELL_KEY.Name)}Sell`
+		local fresh = defense:GetAttribute(ATTR.Fresh) == true
+		local refund = BuildRules.refund(defense:GetAttribute(ATTR.Spent) :: number? or 0, hp, maxHp, fresh)
+		local owner = if own then nil else Players:GetPlayerByUserId(defense:GetAttribute(ATTR.Owner) :: number)
+		sellButton.Text = if owner
+			then `{owner.DisplayName}'s`
+			elseif fresh then `{Ui.key(SELL_KEY.Name)}Sell (full)`
+			else `{Ui.key(SELL_KEY.Name)}Sell`
 		sellPrice.set("Coin", tostring(refund))
-		showTouchSell("Sell", tostring(refund))
+		sellPrice.frame.Visible = own
+		if own then
+			showTouchSell("Sell", tostring(refund))
+		else
+			showTouchSell(nil, "—")
+		end
+		Ui.paint(sellButton, if own then COLOR.Sell else COLOR.Off, own)
+		Ui.paint(touchSell, if own then COLOR.Sell else COLOR.Off, own)
 	end
 
 	UserInputService.InputBegan:Connect(function(input, processed)
@@ -875,18 +901,11 @@ function BuildController.start()
 		return table.clone(cells :: { [string]: boolean })
 	end
 
-	-- The defense under the crosshair that this player may sell, or nil.
+	-- The defense under the crosshair (anyone's: any may be repaired), or nil.
 	local function sellableAt(ray: Ray): Model?
 		local result = workspace:Raycast(ray.Origin, ray.Direction.Unit * RAY_LENGTH, sellParams)
 		local model = result and result.Instance:FindFirstAncestorOfClass("Model")
-		if not model or model.Parent ~= defenses then
-			return nil
-		end
-		local owner = model:GetAttribute(ATTR.Owner)
-		if owner ~= player.UserId and typeof(owner) == "number" and Players:GetPlayerByUserId(owner) then
-			return nil
-		end
-		return model
+		return if model and model.Parent == defenses then model else nil
 	end
 
 	-- Updates the preview for `id` under the aim ray; returns the hint to show.
@@ -1119,7 +1138,7 @@ function BuildController.start()
 					tapRay = nil
 				end
 				if hovered then
-					hint = "[U] upgrade · [H] repair · [X] sell"
+					hint = if mine(hovered) then "[U] upgrade · [H] repair · [X] sell" else "[H] repair"
 					showCard(hovered, coins)
 					local zone = DefenseRules.readZone(hovered:GetAttributes())
 					if zone then

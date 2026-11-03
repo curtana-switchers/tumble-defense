@@ -191,6 +191,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 			OfferService.onBuild(match.players, match.wave, size ~= nil)
 		end
 	elseif phase == "Combat" then
+		DefenseService.settle()
 		local players = #match.players
 		match.spawns = WaveRules.schedule(match.waves[match.wave], WaveRules.countScale(players))
 		EnemyService.setToughness(WaveRules.hpScale(match.wave, players), WaveRules.hpScale(match.wave, players, true))

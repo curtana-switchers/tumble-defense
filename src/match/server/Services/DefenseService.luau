@@ -3,8 +3,8 @@
 -- the player's loadout, and ones that are `always` there (Barricade), can be placed (LoadoutService); `line` ones also
 -- as a whole line (RequestPlaceLine, BuildRules.line). Placing
 -- and upgrading (UpgradeRules: Tier and Zone change) spend coins (EconomyService); selling refunds part
--- of all that was spent, less its repair cost. Upgrades, repairs and sales are for the owner or, once they left,
--- anyone. Blocking defenses (`blocks`) reroute enemies (RouteService); closed ones (not `smashable`) are refused
+-- of all that was spent, less its repair cost, or all of it in the build phase it was placed in (Fresh, until
+-- `settle`). Upgrades and sales are for the owner or, once they left, anyone; anyone may repair any. Blocking defenses (`blocks`) reroute enemies (RouteService); closed ones (not `smashable`) are refused
 -- where they would seal every route.
 -- Grids reach clients as ReplicatedStorage[BuildRules.FOLDER] attributes; placed defenses are Models in
 -- Workspace[BuildRules.DEFENSES_FOLDER] with BuildRules.ATTR, tagged DefenseRules.TAG and their kind, which
@@ -199,6 +199,7 @@ function DefenseService.place(
 	defense:SetAttribute(ATTR.Z, z)
 	defense:SetAttribute(ATTR.Rotation, rotation)
 	defense:SetAttribute(ATTR.Spent, stats.cost)
+	defense:SetAttribute(ATTR.Fresh, if free then nil else true)
 	defense:SetAttribute(ATTR.Tier, 0)
 	defense:SetAttribute(PerkRules.ATTR.Specs, specs)
 	defense:SetAttribute(ATTR.Zone, zone.cframe)
@@ -438,6 +439,13 @@ function DefenseService.restore()
 	end
 end
 
+-- A wave starts: defenses placed in the build phase before it no longer sell for all they cost.
+function DefenseService.settle()
+	for defense in placed do
+		defense:SetAttribute(ATTR.Fresh, nil)
+	end
+end
+
 -- Ends `defense`'s repair and stands a broken one back up, unless a closed blocking one would now seal every
 -- route: then it stays down at 0 HP and its repairer gets the coins back.
 local function finishRepair(defense: Model, repair: Repair)
@@ -614,7 +622,8 @@ function DefenseService.upgrade(player: Player, defense: Model): boolean
 end
 
 -- Sells `defense` for `player` (its owner, or anyone once the owner left; their stats count it as earned, not
--- a refund). The share of a repair still to climb goes back to whoever paid it. True when sold.
+-- a refund); for all it cost while Fresh. The share of a repair still to climb goes back to whoever paid it. True
+-- when sold.
 function DefenseService.sell(player: Player, defense: Model): boolean
 	if not mayManage(player, defense) then
 		return false
@@ -630,7 +639,12 @@ function DefenseService.sell(player: Player, defense: Model): boolean
 	local owned = defense:GetAttribute(ATTR.Owner) == player.UserId
 	EconomyService.give(
 		player,
-		BuildRules.refund(defense:GetAttribute(ATTR.Spent) :: number, hp, maxHp),
+		BuildRules.refund(
+			defense:GetAttribute(ATTR.Spent) :: number,
+			hp,
+			maxHp,
+			defense:GetAttribute(ATTR.Fresh) == true
+		),
 		if owned then `Sell:{id}` else `Salvage:{id}`
 	)
 	local credit = DefenseService.credit(defense)
@@ -639,11 +653,11 @@ function DefenseService.sell(player: Player, defense: Model): boolean
 	return true
 end
 
--- Starts repairing `defense` for `player`, paid up front (BuildRules.repairCost): its HP climbs back to full over
+-- Starts repairing `defense` (anyone's) for `player`, paid up front (BuildRules.repairCost): its HP climbs back to full over
 -- BuildRules.repairTime. Refused when it is whole or already repairing, or when it is a broken closed blocking one
 -- that would seal every route standing again. True when started.
 function DefenseService.repair(player: Player, defense: Model): boolean
-	if not mayManage(player, defense) or repairs[defense] then
+	if not placed[defense] or repairs[defense] then
 		return false
 	end
 	local stats = statsOf(defense)
