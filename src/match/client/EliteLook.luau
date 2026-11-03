@@ -3,11 +3,12 @@
 -- poses), sitting on top of a helmet while it wears one, plus a pulsing gold glow and gold glints rising off the
 -- body. The crown flies off with the head when the enemy pops. A Splitter's copies wear a silver crown with a
 -- dimmer glow. Its trait (Config.ELITE_TRAITS) gives off motes in its color, many more while it is active
--- (Enraged, healing, charging); Rally also rings the ground as far as it reaches. Local to this client; the
--- Enemy component builds it.
+-- (Enraged, healing, charging); Rally also rings the ground as far as it reaches. No glow in low detail (Detail).
+-- Local to this client; the Enemy component builds it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Detail = require(script.Parent.Detail)
 local EnemyLook = require(script.Parent.EnemyLook)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -87,6 +88,7 @@ function EliteLook.build(
 	light.Color = color
 	light.Range = radius * 3
 	light.Brightness = glow
+	light.Enabled = not Detail.low()
 	light.Parent = look.root
 	local result: Look = { base = CFrame.identity, light = light, glow = glow, radius = radius, active = false }
 
@@ -198,7 +200,9 @@ end
 
 -- Pulses the glow and keeps Rally's ring on the floor at `ground` (under the enemy, even while it flies).
 function EliteLook.step(look: Look, time: number, ground: Vector3)
-	look.light.Brightness = look.glow + math.sin(time * GLOW_RATE) * GLOW_PULSE * look.glow / GLOW
+	if look.light.Enabled then
+		look.light.Brightness = look.glow + math.sin(time * GLOW_RATE) * GLOW_PULSE * look.glow / GLOW
+	end
 	if look.ring then
 		look.ring.CFrame = CFrame.new(ground + Vector3.new(0, RING_LIFT + RING_HEIGHT / 2, 0))
 			* CFrame.Angles(0, 0, math.pi / 2)

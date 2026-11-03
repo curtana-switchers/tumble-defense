@@ -1,9 +1,13 @@
 --!strict
 -- Local "juice": floating damage numbers and combo names and particle bursts. Everything here is cosmetic and cleans itself up.
+-- Damage numbers past Config.DETAIL_NUMBERS on screen (LOW_DETAIL_NUMBERS in low detail, Detail) are skipped, and
+-- low detail bursts fewer particles.
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
+local Detail = require(script.Parent.Detail)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local NUMBER_TIME = 0.8
@@ -39,6 +43,8 @@ type Number = {
 	rise: number,
 	punch: number,
 	shake: number,
+	-- Done punching in (its size and turn stay put).
+	settled: boolean,
 }
 local numbers: { Number } = {}
 
@@ -92,6 +98,7 @@ local function pop(
 		rise = rise,
 		punch = punch or 0.4,
 		shake = shake or 0,
+		settled = false,
 	})
 	Debris:AddItem(part, lifetime + 0.1)
 	return label
@@ -108,6 +115,9 @@ function Effects.hugeText(position: Vector3, text: string, color: Color3)
 end
 
 function Effects.damageNumber(position: Vector3, amount: number, color: Color3, big: boolean)
+	if #numbers >= (if Detail.low() then Config.LOW_DETAIL_NUMBERS else Config.DETAIL_NUMBERS) then
+		return
+	end
 	Effects.popText(position, tostring(math.round(amount)), color, big)
 end
 
@@ -141,7 +151,7 @@ function Effects.burst(position: Vector3, color: Color3, count: number, speed: n
 	})
 	emitter.Transparency = NumberSequence.new(0.1)
 	emitter.Parent = attachment
-	emitter:Emit(count)
+	emitter:Emit(if Detail.low() then math.max(1, math.round(count * Config.LOW_DETAIL_BURST)) else count)
 	Debris:AddItem(part, BURST_LIFETIME + 0.2)
 end
 
@@ -156,14 +166,19 @@ RunService.RenderStepped:Connect(function()
 			-- Pops in a little bigger, rises fast then slows, fades over the second half.
 			local rise = 1 - (1 - alpha) ^ 2
 			entry.gui.StudsOffsetWorldSpace = Vector3.new(0, rise * entry.rise, 0) + entry.drift * rise
-			local punchIn = math.max(0, 1 - alpha * 6)
-			local scale = 1 + entry.punch * punchIn
-			entry.label.Size = UDim2.fromScale(scale, scale)
-			entry.label.Position = UDim2.fromScale((1 - scale) / 2, (1 - scale) / 2)
-			entry.label.Rotation = entry.shake * punchIn * math.sin(alpha * 90)
-			local fade = math.clamp((alpha - 0.5) * 2, 0, 1)
-			entry.label.TextTransparency = fade
-			entry.label.TextStrokeTransparency = 0.2 + 0.8 * fade
+			if not entry.settled then
+				local punchIn = math.max(0, 1 - alpha * 6)
+				local scale = 1 + entry.punch * punchIn
+				entry.label.Size = UDim2.fromScale(scale, scale)
+				entry.label.Position = UDim2.fromScale((1 - scale) / 2, (1 - scale) / 2)
+				entry.label.Rotation = entry.shake * punchIn * math.sin(alpha * 90)
+				entry.settled = punchIn == 0
+			end
+			if alpha > 0.5 then
+				local fade = (alpha - 0.5) * 2
+				entry.label.TextTransparency = fade
+				entry.label.TextStrokeTransparency = 0.2 + 0.8 * fade
+			end
 		end
 	end
 end)

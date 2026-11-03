@@ -15,6 +15,7 @@ Build silly gadgets, grab a weapon, and knock waves of clumsy goblins, orcs and 
 
 ## Platforms
 PC, mobile (✓, required) and gamepad. Every input and menu (combat, aiming, placing and turning traps, shop, perk picks) must be fully playable on touch.
+A full 6-player late wave (~130 enemies) must run on phones ✓: enemies are posed less often further from the camera, and a lower-detail look (no glow lights on enemies or bolts, no aura edge motes, fewer burst particles and damage numbers, debris doesn't fade) switches on at graphics quality 3 or lower, or on Automatic once the frame rate stays low.
 
 ## Run structure
 A run is a sequence of **rounds**; each round is a **build phase** then a **combat phase**.

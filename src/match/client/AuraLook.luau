@@ -3,9 +3,11 @@
 -- around the body, the aura's own signature (Gust: wisps streaming upward; Static: crackling sparks; Mend: slow
 -- rising motes; Ward: a shimmering shell; Gloom: dark smoke sinking), motes
 -- rising from the edge of the ground ring that marks how far the aura reaches, and a pulsing glow. It bursts in
--- its color when the enemy pops, and all of it switches off while the enemy is Hushed. Local to this client; the Enemy component builds and moves it.
+-- its color when the enemy pops, and all of it switches off while the enemy is Hushed. In low detail (Detail) it
+-- has no glow or edge motes. Local to this client; the Enemy component builds and moves it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Detail = require(script.Parent.Detail)
 local Effects = require(script.Parent.Effects)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -13,7 +15,7 @@ export type Look = {
 	aura: Types.AuraStats,
 	ring: Part,
 	field: Part,
-	light: PointLight,
+	light: PointLight?,
 	attachment: Attachment,
 	hushed: boolean,
 }
@@ -141,11 +143,15 @@ end
 
 -- Builds the look on `body` (the enemy's root, `radius` = its body radius); ring and field go in `parent`.
 function AuraLook.build(body: Part, radius: number, aura: Types.AuraStats, parent: Instance): Look
-	local light = Instance.new("PointLight")
-	light.Color = aura.color
-	light.Range = radius * 4
-	light.Brightness = GLOW
-	light.Parent = body
+	local low = Detail.low()
+	local light = nil
+	if not low then
+		light = Instance.new("PointLight")
+		light.Color = aura.color
+		light.Range = radius * 4
+		light.Brightness = GLOW
+		light.Parent = body
+	end
 
 	local attachment = Instance.new("Attachment")
 	attachment.Parent = body
@@ -174,6 +180,7 @@ function AuraLook.build(body: Part, radius: number, aura: Types.AuraStats, paren
 	local field = flatPart("AuraField", Vector3.new(aura.radius * 2, RING_HEIGHT, aura.radius * 2), parent)
 	field.Transparency = 1
 	local motes = emitter(field, aura.color, SPARKLE)
+	motes.Enabled = not low
 	motes.Shape = Enum.ParticleEmitterShape.Disc
 	motes.ShapePartial = EDGE_INNER
 	motes.EmissionDirection = Enum.NormalId.Top
@@ -194,7 +201,9 @@ function AuraLook.step(look: Look, ground: Vector3, time: number)
 	local base = CFrame.new(ground + Vector3.new(0, RING_LIFT + RING_HEIGHT / 2, 0))
 	look.ring.CFrame = base * CFrame.Angles(0, 0, math.pi / 2)
 	look.field.CFrame = base
-	look.light.Brightness = GLOW + math.sin(time * GLOW_RATE) * GLOW_PULSE
+	if look.light then
+		look.light.Brightness = GLOW + math.sin(time * GLOW_RATE) * GLOW_PULSE
+	end
 end
 
 -- Switches the whole look off while `hushed` (Hushed), back on after.
@@ -203,11 +212,13 @@ function AuraLook.hush(look: Look, hushed: boolean)
 		return
 	end
 	look.hushed = hushed
-	look.light.Enabled = not hushed
+	if look.light then
+		look.light.Enabled = not hushed
+	end
 	look.ring.Transparency = if hushed then 1 else RING_TRANSPARENCY
 	for _, holder: Instance in { look.attachment, look.field } :: { Instance } do
 		for _, particles in holder:GetChildren() do
-			if particles:IsA("ParticleEmitter") then
+			if particles:IsA("ParticleEmitter") and (holder ~= look.field or not Detail.low()) then
 				particles.Enabled = not hushed
 			end
 		end

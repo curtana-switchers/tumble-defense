@@ -1,5 +1,5 @@
 --!strict
--- Poses an EnemyLook model every frame by turning its bones around their pivots (Weld C0s, Root space).
+-- Poses an EnemyLook model every frame by turning its bones around their pivots (Motor6D Transforms, Root space).
 -- Walk: legs and arms swing, the body bobs and rolls, by size. Hit: the body tilts away and squashes, then
 -- springs back. Attack: a wind-up before the expected next attack and a swing at the lunge (Ogre club smash,
 -- Orc/Goblin swipe with alternating hands). Knocked: arms flail. Statuses pick a pose (StatusStats.pose).
@@ -491,7 +491,7 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 		for _, joint in look.joints do
 			local frame = body * bones[joint.bone] * joint.base
 			local position = feet + (frame.Position - feet) * scale
-			joint.weld.C0 = CFrame.new(position) * frame.Rotation
+			joint.motor.Transform = CFrame.new(position) * frame.Rotation
 		end
 
 		if bowParts then
@@ -506,10 +506,10 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 			for i, tip in { bowParts.top, bowParts.bottom } do
 				local joint = bowParts.strings[i]
 				local from = placed(weapon * tip)
-				local part = joint.weld.Part1 :: BasePart
+				local part = joint.part
 				local length = (middle - from).Magnitude
 				part.Size = Vector3.new(part.Size.X, part.Size.Y, math.max(length, 0.05))
-				joint.weld.C0 = CFrame.lookAt((from + middle) / 2, middle)
+				joint.motor.Transform = CFrame.lookAt((from + middle) / 2, middle)
 			end
 			if drawing ~= nocked then
 				nocked = drawing

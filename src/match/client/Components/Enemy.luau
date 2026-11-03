@@ -16,8 +16,9 @@
 -- (EnemyRules.split) with a silver crown and a "Split" label. Bosses are built from their size's stats
 -- (BossRules.stats; a Mini looks younger), lead the labels with their name, show their attacks (BossLook) and
 -- go out with a huge "<name> defeated!" ("Dismounted!" when a next phase comes).
--- Attributes are mirrored into a table on change rather than read every frame. Enemies off-screen aren't posed,
--- and far ones are posed less often (Config.ENEMY_FAR_ANIM_DISTANCE).
+-- Attributes are mirrored into a table on change rather than read every frame, and the labels are only rebuilt
+-- when their text changes. Enemies off-screen aren't posed, and further ones are posed less often
+-- (Config.ENEMY_NEAR_ANIM_DISTANCE, ENEMY_FAR_ANIM_DISTANCE; closer in low detail, Detail).
 -- The visual is local to this client; the server only has the tagged Folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -29,6 +30,7 @@ local BlockedCells = require(script.Parent.Parent.BlockedCells)
 local BossLook = require(script.Parent.Parent.BossLook)
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Detail = require(script.Parent.Parent.Detail)
 local Effects = require(script.Parent.Parent.Effects)
 local EnemyArrows = require(script.Parent.Parent.EnemyArrows)
 local EnemyAnimator = require(script.Parent.Parent.EnemyAnimator)
@@ -309,16 +311,24 @@ return function(instance: Instance): Types.Cleanup
 		end
 	end
 
+	-- What the labels last showed, so a change that leaves them the same doesn't rebuild them.
+	local shownKey = nil
 	local function showStatuses()
 		local shown = readStatuses(attributes)
+		local hushed = false
+		local key = if attributes[ATTR.Marked] then "M" else ""
+		for _, entry in shown do
+			hushed = hushed or entry.stats.hushes == true
+			key ..= `|{entry.stats.displayName}{entry.stacks}`
+		end
+		if key == shownKey then
+			return
+		end
+		shownKey = key
 		for _, child in tags:GetChildren() do
 			if child:IsA("TextLabel") then
 				child:Destroy()
 			end
-		end
-		local hushed = false
-		for _, entry in shown do
-			hushed = hushed or entry.stats.hushes == true
 		end
 		if aura then
 			local tag = makeTag(aura.displayName, aura.color, 0)
@@ -347,6 +357,7 @@ return function(instance: Instance): Types.Cleanup
 		for i, entry in shown do
 			statusTag(entry, i).Parent = tags
 		end
+		tags.Enabled = #tags:GetChildren() > 1
 		local top = shown[1]
 		tint = if top then top.stats.color else nil
 		local material = if top then top.stats.material else nil
@@ -644,12 +655,15 @@ return function(instance: Instance): Types.Cleanup
 		hp = newHp
 		armorHp = newArmorHp
 		pending += dt
+		local reach = if Detail.low() then 0.5 else 1
+		local away = (center - camera.CFrame.Position).Magnitude
+		local interval = if away < Config.ENEMY_NEAR_ANIM_DISTANCE * reach
+			then 0
+			elseif away < Config.ENEMY_FAR_ANIM_DISTANCE * reach then Config.ENEMY_MID_ANIM_INTERVAL
+			else Config.ENEMY_FAR_ANIM_INTERVAL
 		if not inView(camera, center, radius) then
 			pending = 0
-		elseif
-			pending >= Config.ENEMY_FAR_ANIM_INTERVAL
-			or (center - camera.CFrame.Position).Magnitude < Config.ENEMY_FAR_ANIM_DISTANCE
-		then
+		elseif pending >= interval then
 			animator.step(pending, {
 				walked = walked,
 				moving = walking and step > dt * 0.5,

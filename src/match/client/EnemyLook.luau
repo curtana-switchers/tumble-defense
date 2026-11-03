@@ -1,8 +1,9 @@
 --!strict
 -- Builds an enemy's cartoony model from Parts (a Goblin, Orc, Ogre, the Siege Troll boss...), sized to its `size`
 -- and facing -Z.
--- Every part is welded to an invisible anchored Root at the body's center; moving Root moves the whole model.
--- Each weld belongs to a bone (head, an arm, a leg, the weapon) that EnemyAnimator turns around its pivot.
+-- Every part hangs off an invisible anchored Root at the body's center by a Motor6D; moving Root moves the whole
+-- model. Each joint belongs to a bone (head, an arm, a leg, the weapon) that EnemyAnimator turns around its pivot
+-- by setting the joint's Transform (Roblox applies those once a frame; a Weld C0 write re-solves the model each time).
 -- The mount points (Attachments named in MOUNTS) that armor attaches to sit on the animated parts: Head on the
 -- Head part, Chest and Front on the torso, so armor welded to them follows every pose.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,8 +23,8 @@ export type Pivots = {
 	LegR: Vector3,
 	Weapon: Vector3,
 }
--- `base` = the part's rest frame in Root space.
-export type Joint = { weld: Weld, base: CFrame, bone: Bone }
+-- `base` = the part's rest frame in Root space (the motor's Transform at rest; its C0 and C1 stay identity).
+export type Joint = { motor: Motor6D, part: Part, base: CFrame, bone: Bone }
 -- `tinted` = the parts that take the hurt flash and status looks (all but eyes and teeth), with their own colors.
 -- `pivots` = where each bone turns, in Root space (the Weapon turns around the hand that holds it).
 export type Look = {
@@ -157,15 +158,15 @@ local function newBuilder(look: Look, radius: number): Builder
 		part.CanQuery = false
 		part.CanTouch = false
 		part.Massless = true
-		local weld = Instance.new("Weld")
-		weld.Part0 = look.root
-		weld.Part1 = part
-		weld.C0 = base
-		weld.Parent = part
+		local motor = Instance.new("Motor6D")
+		motor.Part0 = look.root
+		motor.Part1 = part
+		motor.Transform = base
+		motor.Parent = part
 		local group = BONE_OF[name] or "Body"
 		local side = if at.Position.X > 0 then "R" else "L"
 		local bone = if group == "Arm" or group == "Leg" then group .. side else group
-		table.insert(look.joints, { weld = weld, base = base, bone = bone :: Bone })
+		table.insert(look.joints, { motor = motor, part = part, base = base, bone = bone :: Bone })
 		part.Parent = look.model
 		if color ~= EYE and color ~= PUPIL and color ~= TOOTH then
 			table.insert(look.tinted, { part = part, color = color })
@@ -189,7 +190,7 @@ local function newBuilder(look: Look, radius: number): Builder
 	function builder.mounts(head, chest, front)
 		local torso = look.joints[1]
 		local headPart = look.model:FindFirstChild("Head") :: BasePart
-		local body = torso.weld.Part1 :: BasePart
+		local body = torso.part
 		local holders = { headPart, body, body }
 		for i, at in { head, chest, front } do
 			local holder = holders[i]
@@ -215,7 +216,7 @@ local function newBuilder(look: Look, radius: number): Builder
 	end
 
 	function builder.glow()
-		local part = look.joints[#look.joints].weld.Part1 :: BasePart
+		local part = look.joints[#look.joints].part
 		part.Material = Enum.Material.Neon
 		for _, entry in look.tinted do
 			if entry.part == part then
@@ -268,7 +269,7 @@ local function newBuilder(look: Look, radius: number): Builder
 			)
 			table.insert(strings, look.joints[#look.joints])
 		end
-		local arrow = {}
+		local arrow: { BasePart } = {}
 		local pieces = {
 			{ name = "Arrow", start = 0, length = 0.95, width = 0.05, color = WOOD },
 			{ name = "ArrowTip", start = 0.95, length = 0.12, width = 0.1, color = IRON },
@@ -281,7 +282,7 @@ local function newBuilder(look: Look, radius: number): Builder
 				along(handL - Vector3.new(0, 0, piece.start), Vector3.new(0, 0, -1), piece.length),
 				piece.color
 			)
-			local part = look.joints[#look.joints].weld.Part1 :: BasePart
+			local part = look.joints[#look.joints].part
 			part.Transparency = 1
 			table.insert(arrow, part)
 		end
@@ -987,13 +988,10 @@ end
 function EnemyLook.pop(look: Look, center: Vector3, push: Vector3)
 	local groups: { [Bone]: { BasePart } } = {}
 	for _, joint in look.joints do
-		local part = joint.weld.Part1
-		if part then
-			local group = groups[joint.bone] or {}
-			groups[joint.bone] = group
-			table.insert(group, part)
-			joint.weld:Destroy()
-		end
+		local group = groups[joint.bone] or {}
+		groups[joint.bone] = group
+		table.insert(group, joint.part)
+		joint.motor:Destroy()
 	end
 	for bone, parts in groups do
 		table.sort(parts, function(a, b)

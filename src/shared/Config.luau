@@ -1152,10 +1152,22 @@ Config.DEFENSE_TICK = 0.1
 Config.BOLT_DELAY = 0.3
 -- Seconds between the server's checks for players and defenses in reach of walking enemies.
 Config.ENEMY_ATTACK_TICK = 0.1
--- Clients pose enemies further than this (studs from the camera) only every ENEMY_FAR_ANIM_INTERVAL seconds,
--- and don't pose off-screen ones.
+-- Clients pose enemies within ENEMY_NEAR_ANIM_DISTANCE studs of the camera every frame, those up to
+-- ENEMY_FAR_ANIM_DISTANCE every ENEMY_MID_ANIM_INTERVAL seconds, further ones every ENEMY_FAR_ANIM_INTERVAL, and
+-- don't pose off-screen ones. In low detail the distances are halved.
+Config.ENEMY_NEAR_ANIM_DISTANCE = 50
 Config.ENEMY_FAR_ANIM_DISTANCE = 120
+Config.ENEMY_MID_ANIM_INTERVAL = 1 / 30
 Config.ENEMY_FAR_ANIM_INTERVAL = 0.1
+-- Low detail (client Detail module): on at this graphics quality (1-10) or lower, or on Automatic once the frame
+-- rate stays under LOW_DETAIL_FPS for LOW_DETAIL_AFTER seconds. Low detail shows at most LOW_DETAIL_NUMBERS
+-- pop-up numbers at once (DETAIL_NUMBERS otherwise) and LOW_DETAIL_BURST of each burst's particles.
+Config.LOW_DETAIL_QUALITY = 3
+Config.LOW_DETAIL_FPS = 40
+Config.LOW_DETAIL_AFTER = 3
+Config.DETAIL_NUMBERS = 40
+Config.LOW_DETAIL_NUMBERS = 12
+Config.LOW_DETAIL_BURST = 0.5
 
 -- Studs an enemy's lane may sit to either side of its route, so crowds spread across the path. Bigger enemies
 -- get less, so their bodies stay within ENEMY_LANE_HALF_WIDTH of the route (maps keep that much clear).

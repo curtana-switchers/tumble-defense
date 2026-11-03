@@ -1,12 +1,13 @@
 --!strict
 -- Draws Ranged enemies' arrows (EnemyBow) and Casters' bolts (SpellStats): each flies straight from where it was
 -- loosed, along the same line the server runs it on, until it meets a wall (an arrow sticks there a moment, with
--- a thunk; a bolt bursts), a player's character (a puff) or its reach (a bolt bursts there too). Presentation
--- only; the server decides hits.
+-- a thunk; a bolt bursts), a player's character (a puff) or its reach (a bolt bursts there too). A bolt glows,
+-- except in low detail (Detail). Presentation only; the server decides hits.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Detail = require(script.Parent.Detail)
 local Effects = require(script.Parent.Effects)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local Sounds = require(script.Parent.Sounds)
@@ -71,6 +72,7 @@ local function buildBolt(color: Color3): Model
 	light.Color = color
 	light.Range = 8
 	light.Brightness = 2
+	light.Enabled = not Detail.low()
 	light.Parent = core
 	model.WorldPivot = CFrame.identity
 	model.Parent = folder

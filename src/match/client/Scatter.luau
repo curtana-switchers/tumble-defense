@@ -1,8 +1,11 @@
 --!strict
 -- Client-side debris: flings a chunk of welded parts away from a point. It spins, bounces on the floor (only its
--- main part collides, so it stays cheap), fades and is cleaned up. Used for broken armor and enemies that pop.
+-- main part collides, so it stays cheap), fades (not in low detail, Detail: see-through parts cost phones) and is
+-- cleaned up. Used for broken armor and enemies that pop.
 local Debris = game:GetService("Debris")
 local TweenService = game:GetService("TweenService")
+
+local Detail = require(script.Parent.Detail)
 
 local FADE = 0.6 -- seconds of fading at the end of a chunk's life
 local SPIN = 12 -- radians per second, at most
@@ -42,6 +45,9 @@ function Scatter.fling(
 		* SPIN
 	local fade = TweenInfo.new(FADE)
 	task.delay(life - FADE, function()
+		if Detail.low() then
+			return
+		end
 		for _, part in model:GetDescendants() do
 			if part:IsA("BasePart") then
 				TweenService:Create(part, fade, { Transparency = 1 }):Play()

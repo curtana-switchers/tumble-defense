@@ -195,7 +195,7 @@ First set of the new roster (DESIGN: Defenses, Weapons), each trap with 3 upgrad
 - [x] 0.4.0.5 Upgrades are clear (user picked both): the defense card shows each upgrade's effect as before → after numbers in plain words; perk cards get plainer text with their effect shown, and are only dealt when they fit a weapon you hold or a trap you've placed (Specializations only for placed forms)
 - [x] 0.4.0.6 Contact traps (user picked Tar Pit, Hot Coals, Spike Tiles): every enemy on the trap is affected while it stays on, not only one per cooldown; Tar Pit's slow much stronger (check docs/ttk-tables.md); Spring Pad and Snare stay single-trigger
 - [x] 0.4.0.7 Storm cloud (user picked): the Rain Cloud becomes a darker, rumbling thunderhead; rain still soaks, and every few showers a lightning bolt strikes one Wet enemy under it (Lightning reactions apply); new look, sounds, DESIGN updated
-- [ ] 0.4.0.8 Phone performance: stress test a full 6-player late wave (enemy count, effects, UI updates, client frame time with the MicroProfiler), fix the worst costs, a lower-detail path for low graphics quality if needed
+- [x] 0.4.0.8 Phone performance: stress test a full 6-player late wave (enemy count, effects, UI updates, client frame time with the MicroProfiler), fix the worst costs, a lower-detail path for low graphics quality if needed
 - [ ] 🎮 Re-playtest the fixes, then tag M3
 
 ## M4: Saved progression
