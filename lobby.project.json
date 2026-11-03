@@ -79,7 +79,10 @@
     "ServerScriptService": {
       "$path": "src/lobby/server",
       "Common": {
-        "$path": "src/server"
+        "$path": "src/server",
+        "ProfileStore": {
+          "$path": "vendor/ProfileStore/ProfileStore.luau"
+        }
       }
     },
     "StarterPlayer": {

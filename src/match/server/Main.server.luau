@@ -12,6 +12,7 @@ local Binder = require(ReplicatedStorage.Shared.Binder)
 local Config = require(ReplicatedStorage.Shared.Config)
 local MapService = require(script.Parent.Services.MapService)
 local Marketplace = require(ServerScriptService.Common.Marketplace)
+local Profiles = require(ServerScriptService.Common.Profiles)
 local MatchService = require(script.Parent.Services.MatchService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Teleport = require(ServerScriptService.Common.Teleport)
@@ -55,6 +56,7 @@ if Teleport.isReservedMatch() then
 end
 
 RemoteService.start()
+Profiles.start()
 Marketplace.start()
 MapService.start()
 MatchService.start(setup, ownSetup)

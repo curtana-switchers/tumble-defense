@@ -90,7 +90,7 @@ Follows Roblox's recommended approach (2026-11-01 review). Built in before publi
 **Process:** before any product or pass is built, the user reviews exactly how it's offered and how it works.
 
 ## Saved progression (DataStore)
-- **Profiles:** one per player, session-locked so two servers never write it at once, shared by the lobby and match places, with a schema version for migrations. Permanent purchases are saved before Roblox is told they're granted.
+- **Profiles** ✓: one per player, session-locked so two servers never write it at once, shared by the lobby and match places, with a schema version for migrations. Permanent purchases are saved before Roblox is told they're granted.
 - **Form XP:** every weapon form, trap form and Unarmed earns XP from what it contributes: damage, kills, statuses applied, crowd control landed, plus a flat amount for each equipped form per round won (so support forms level too). Forms level up automatically, raising their stats up to a cap.
 - **Mastery stars:** XP past the cap earns stars per form, shown on its icon; stars unlock that form's skins.
 - **Account level:** every run earns account XP; each level pays out a reward track (Cogs, titles, cosmetics).

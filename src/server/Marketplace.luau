@@ -2,10 +2,11 @@
 -- Every Robux purchase goes through here, like teleports through Teleport. Prices are Roblox's (Products).
 -- Developer products are Config.PRODUCTS: the server prompts them (`prompt`) after checking the player may
 -- buy, and the one ProcessReceipt callback hands each receipt to the product's `onPurchase` handler, which
--- grants it in this match. Rewarded ads (AdService) pay out the same way, through a receipt from the
--- AdReward channel. Receipts this server granted are remembered so a repeated one isn't granted twice;
--- anything not granted (player gone, no handler) is left for Roblox to retry. Saving receipts comes with
--- persistence. A prompt stays `pending` from opening until it's closed unbought or its receipt is granted
+-- grants it (in this match, or for good by changing the player's profile). Rewarded ads (AdService) pay out the
+-- same way, through a receipt from the AdReward channel. Each receipt is granted through the player's saved
+-- profile (Profiles.grantReceipt): Roblox is told it's granted only once the profile holding the receipt and
+-- what it granted is saved, and a receipt already granted on any server isn't granted again. Anything not
+-- granted (player gone, profile not loaded, no handler here) is left for Roblox to retry. A prompt stays `pending` from opening until it's closed unbought or its receipt is granted
 -- (at most Config.PURCHASE_HOLD_MAX), so a phase that sells a product can wait for it instead of closing on a
 -- player who is paying.
 -- Game passes are Config.PASSES: `start` looks up what each player owns (cached, shown as their
@@ -21,11 +22,13 @@ local RunService = game:GetService("RunService")
 local Analytics = require(script.Parent.Analytics)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Products = require(ReplicatedStorage.Shared.Products)
+local Profiles = require(script.Parent.Profiles)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 -- How a product was paid for: Robux, or watching a rewarded ad.
 export type Source = "Robux" | "Ad"
--- Grants one purchase of a product to `player`. Returns false when it can't be granted right now.
+-- Grants one purchase of a product to `player`, without yielding. Returns false when it can't be granted right
+-- now. A permanent purchase goes into the player's profile (Profiles.get), so it's saved with the receipt.
 export type Handler = (player: Player, source: Source) -> boolean
 -- Runs when `player` buys a pass on this server (after it shows as owned).
 export type PassHandler = (player: Player) -> ()
@@ -37,7 +40,6 @@ local Marketplace = {}
 
 local handlers: { [string]: Handler } = {}
 local passHandlers: { [string]: { PassHandler } } = {}
-local granted: { [string]: true } = {}
 -- Player -> whether paid random items are allowed for them (PolicyService), once looked up.
 local paidRandom: { [Player]: boolean } = {}
 -- Player -> pass key -> owned, once looked up.
@@ -88,20 +90,16 @@ local function grant(player: Player, key: string, source: Source): boolean
 end
 
 local function processReceipt(receipt: { [string]: any }): Enum.ProductPurchaseDecision
-	local purchaseId = tostring(receipt.PurchaseId)
-	if granted[purchaseId] then
-		return Enum.ProductPurchaseDecision.PurchaseGranted
-	end
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
 	local key = keyOf(Config.PRODUCTS, receipt.ProductId)
 	local source: Source = if receipt.ProductPurchaseChannel == Enum.ProductPurchaseChannel.AdReward
 		then "Ad"
 		else "Robux"
-	if not player or not key or not grant(player, key, source) then
-		return Enum.ProductPurchaseDecision.NotProcessedYet
-	end
-	granted[purchaseId] = true
-	return Enum.ProductPurchaseDecision.PurchaseGranted
+	local saved = player ~= nil
+		and Profiles.grantReceipt(player, tostring(receipt.PurchaseId), function()
+			return key ~= nil and grant(player, key, source)
+		end)
+	return if saved then Enum.ProductPurchaseDecision.PurchaseGranted else Enum.ProductPurchaseDecision.NotProcessedYet
 end
 
 -- Sets what buying product `key` grants. One handler per product.

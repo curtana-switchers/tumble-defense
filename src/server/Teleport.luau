@@ -5,6 +5,7 @@
 -- way (TeleportInitFailed), is retried up to Config.TELEPORT_ATTEMPTS times; after that, onFailed hears it.
 -- Teleport data passes through the client, so a test-range match is also noted server to server: the lobby
 -- writes its reserved server's mode to a MemoryStore map, and the match runs the range only if the note says so.
+-- Players being sent are marked as leaving (Profiles.setLeaving), which saves their profiles for the next server.
 local MemoryStoreService = game:GetService("MemoryStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +14,7 @@ local TeleportService = game:GetService("TeleportService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local Profiles = require(script.Parent.Profiles)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 type Pending = { placeId: number, options: TeleportOptions?, attempts: number }
@@ -36,6 +38,7 @@ end
 
 local function fail(player: Player)
 	pending[player] = nil
+	Profiles.setLeaving(player, false)
 	for _, callback in failedCallbacks do
 		task.spawn(callback, player)
 	end
@@ -101,6 +104,7 @@ local function send(label: string, placeId: number, players: { Player }, options
 	end
 	for _, player in present(players) do
 		pending[player] = { placeId = placeId, options = options, attempts = 1 }
+		Profiles.setLeaving(player, true)
 	end
 	local ok = retry(label, function()
 		local still = present(players)

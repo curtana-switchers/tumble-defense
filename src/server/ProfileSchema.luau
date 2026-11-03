@@ -1,0 +1,54 @@
+--!strict
+-- What a saved profile holds (Profiles) and the migrations that bring older saves up to date. Pure logic, no
+-- Instances, so it can be tested through MCP. Whenever the shape changes: bump VERSION, change the template and
+-- Data, and add MIGRATIONS[old version] turning a save of that version into the next one. Keys a migration
+-- doesn't touch are filled from the template afterwards (Profile:Reconcile), so adding a key needs no migration.
+
+export type Data = {
+	version: number,
+	-- PurchaseIds of the latest developer product receipts granted to this player, oldest first.
+	receipts: { string },
+}
+
+local ProfileSchema = {}
+
+ProfileSchema.VERSION = 1
+-- Receipt ids a profile keeps; Roblox only retries a player's few latest unfinished receipts.
+ProfileSchema.RECEIPTS_KEPT = 100
+
+function ProfileSchema.template(): Data
+	return { version = ProfileSchema.VERSION, receipts = {} }
+end
+
+-- MIGRATIONS[n] changes a version n save, in place, into version n + 1.
+local MIGRATIONS: { [number]: (save: { [string]: any }) -> () } = {}
+
+-- Brings `save` up to VERSION in place (a save without a version counts as version 1). Returns false, leaving it
+-- untouched, when it was written by a newer version of the game than this server's.
+function ProfileSchema.migrate(save: { [string]: any }): boolean
+	local version = if typeof(save.version) == "number" then save.version else 1
+	if version > ProfileSchema.VERSION then
+		return false
+	end
+	while version < ProfileSchema.VERSION do
+		local migration = MIGRATIONS[version]
+		assert(migration, `No profile migration from version {version}`)
+		migration(save)
+		version += 1
+	end
+	save.version = version
+	return true
+end
+
+-- Records receipt `purchaseId` in `data`, dropping the oldest past RECEIPTS_KEPT.
+function ProfileSchema.addReceipt(data: Data, purchaseId: string)
+	if table.find(data.receipts, purchaseId) then
+		return
+	end
+	table.insert(data.receipts, purchaseId)
+	while #data.receipts > ProfileSchema.RECEIPTS_KEPT do
+		table.remove(data.receipts, 1)
+	end
+end
+
+return ProfileSchema
