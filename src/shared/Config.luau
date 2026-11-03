@@ -760,6 +760,7 @@ Config.DEFENSES = {
 		push = "None",
 		sound = "SnapTilesPop",
 		shot = "Striker",
+		contact = true,
 		line = true,
 		upgrades = {
 			{ cost = 50, damage = 30 },
@@ -767,7 +768,7 @@ Config.DEFENSES = {
 			{ cost = 130, damage = 42 },
 		},
 	},
-	-- Spills sticky tar over the patch around it whenever an enemy steps on it.
+	-- Spills sticky tar over the patch around it whenever an enemy steps on it: Tarred, a far stronger slow.
 	TarPit = {
 		displayName = "Tar Pit",
 		order = 8,
@@ -790,6 +791,7 @@ Config.DEFENSES = {
 		push = "None",
 		sound = "GooSquelch",
 		shot = "Flare",
+		contact = true,
 		leaves = "Goo",
 		leavesRadius = 4,
 		upgrades = {
@@ -821,6 +823,7 @@ Config.DEFENSES = {
 		push = "None",
 		sound = "CoalsFlare",
 		shot = "Flare",
+		contact = true,
 		leaves = "Lava",
 		leavesRadius = 4,
 		upgrades = {
@@ -1673,10 +1676,21 @@ Config.STATUSES = {
 		pose = "Slowed",
 		sound = "StatusSlowed",
 	},
+	-- Tar Pit's much stronger slow; short, so it wears off soon after the enemy gets out of the tar.
+	Tarred = {
+		displayName = "Tarred",
+		order = 9,
+		color = Color3.fromRGB(70, 60, 45),
+		duration = 2,
+		stacks = 1,
+		speed = 0.3,
+		pose = "Slowed",
+		sound = "StatusSlowed",
+	},
 	-- Stacks; its armor takes more damage and Physical and Heavy hits hurt it more.
 	Rusted = {
 		displayName = "Rusted",
-		order = 9,
+		order = 10,
 		color = Color3.fromRGB(200, 110, 50),
 		duration = 6,
 		stacks = 5,
@@ -1688,7 +1702,7 @@ Config.STATUSES = {
 	},
 	Exposed = {
 		displayName = "Exposed",
-		order = 10,
+		order = 11,
 		color = Color3.fromRGB(255, 80, 120),
 		duration = 5,
 		stacks = 1,
@@ -1696,7 +1710,7 @@ Config.STATUSES = {
 	},
 	Weakened = {
 		displayName = "Weakened",
-		order = 11,
+		order = 12,
 		color = Color3.fromRGB(150, 140, 180),
 		duration = 5,
 		stacks = 1,
@@ -1705,7 +1719,7 @@ Config.STATUSES = {
 	-- No aura while it lasts.
 	Hushed = {
 		displayName = "Hushed",
-		order = 12,
+		order = 13,
 		color = Color3.fromRGB(200, 220, 255),
 		duration = 5,
 		stacks = 1,
@@ -1713,7 +1727,7 @@ Config.STATUSES = {
 	},
 	Bruised = {
 		displayName = "Bruised",
-		order = 13,
+		order = 14,
 		color = Color3.fromRGB(120, 90, 200),
 		duration = 4,
 		stacks = 1,
@@ -1722,7 +1736,7 @@ Config.STATUSES = {
 	},
 	Wet = {
 		displayName = "Wet",
-		order = 14,
+		order = 15,
 		color = Color3.fromRGB(80, 170, 255),
 		duration = 6,
 		stacks = 1,
@@ -1731,7 +1745,7 @@ Config.STATUSES = {
 	-- Steam's light burn, which Wet does not put out.
 	Scalded = {
 		displayName = "Scalded",
-		order = 15,
+		order = 16,
 		color = Color3.fromRGB(230, 230, 230),
 		duration = 2,
 		stacks = 1,
@@ -1741,7 +1755,7 @@ Config.STATUSES = {
 	-- From Ice Patches: knocks send it further, as it slides.
 	Slippery = {
 		displayName = "Slippery",
-		order = 16,
+		order = 17,
 		color = Color3.fromRGB(200, 245, 255),
 		duration = 1.5,
 		stacks = 1,
@@ -1769,7 +1783,7 @@ Config.ELEMENT_STATUS = {
 	Fire = "Burning",
 	Ice = "Chilled",
 	Shock = "Shocked",
-	Goo = "Slowed",
+	Goo = "Tarred",
 	Rust = "Rusted",
 } :: { [Types.Element]: Types.StatusId }
 
@@ -1824,7 +1838,7 @@ Config.SURFACES = {
 	},
 	Goo = {
 		displayName = "Goo",
-		statuses = { "Slowed" },
+		statuses = { "Tarred" },
 		duration = 12,
 		color = Color3.fromRGB(130, 230, 90),
 		material = Enum.Material.SmoothPlastic,

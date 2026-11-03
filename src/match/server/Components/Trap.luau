@@ -2,7 +2,9 @@
 -- A trap fires once any enemy touches its zone (DefenseRules), then waits out its cooldown. Its hit lands after
 -- the windup on every enemy in the zone by then (or its `targets` nearest the middle, large ones first with
 -- `prefersLarge`; DefenseService.strike), and
--- leaves its surface under the zone. FiredAt tells clients to animate it. A Block with `damage` (Thorn Hedge) is a
+-- leaves its surface under the zone. A `contact` trap (Spike Tiles, Tar Pit, Hot Coals) instead hits each enemy on it
+-- on its own, as soon as it steps on and again every cooldown while it stays, and leaves its surface at most once
+-- per cooldown. FiredAt tells clients to animate it. A Block with `damage` (Thorn Hedge) is a
 -- trap too: its zone is a thin ring round its body, so it pricks every enemy touching it, and it is off while Broken.
 -- It re-arms after Config.JUGGLE_REARM of its cooldown for an enemy another defense is juggling, so enemies can
 -- bounce back and forth between traps. Its modifiers (DefenseService) scale its cooldown (Jamming) and power; while
@@ -91,13 +93,72 @@ return function(instance: Instance): Types.Cleanup
 		return false
 	end
 
+	-- Contact traps: when each enemy was last hit.
+	local hitAt: { [Folder]: number } = {}
+
+	-- A contact trap's tick: hits the enemies in `found` whose own cooldown is up (re-armed early mid-juggle).
+	local function touch(found: { EnemyService.EnemyBody }, time: number)
+		cooldown = DefenseService.cooldown(trap, stats)
+		for enemy, last in hitAt do
+			if time >= last + cooldown then
+				hitAt[enemy] = nil
+			end
+		end
+		local due: { Folder } = {}
+		for _, enemy in found do
+			local last = hitAt[enemy.instance]
+			local rearmed = last
+				and time >= last + cooldown * Config.JUGGLE_REARM
+				and EnemyService.juggledByOther(enemy.instance, trap)
+			if not last or rearmed then
+				hitAt[enemy.instance] = time
+				table.insert(due, enemy.instance)
+			end
+		end
+		if #due == 0 then
+			return
+		end
+		local spill = time >= readyAt
+		if spill then
+			readyAt = time + cooldown
+		end
+		firedAt = time
+		trap:SetAttribute(ATTR.FiredAt, time)
+		task.delay(stats.windup, function()
+			if not alive or DefenseService.off(trap, workspace:GetServerTimeNow()) then
+				return
+			end
+			local still = {}
+			for _, enemy in inZone(zone) do
+				still[enemy.instance] = enemy
+			end
+			for _, target in due do
+				local enemy = still[target]
+				if enemy then
+					DefenseService.strike(trap, stats, body, zone, enemy)
+				elseif hitAt[target] then
+					-- Stepped off during the windup: hit it as soon as it's back.
+					hitAt[target] = nil
+				end
+			end
+			if spill then
+				DefenseService.leave(trap, stats, zone.cframe.Position)
+			end
+		end)
+	end
+
 	local connection = RunService.Heartbeat:Connect(function()
 		local time = workspace:GetServerTimeNow()
-		if time < nextCheck or time < firedAt + cooldown * Config.JUGGLE_REARM or DefenseService.off(trap, time) then
+		local rearming = not stats.contact and time < firedAt + cooldown * Config.JUGGLE_REARM
+		if time < nextCheck or rearming or DefenseService.off(trap, time) then
 			return
 		end
 		nextCheck = time + Config.DEFENSE_TICK
 		local found = inZone(zone)
+		if stats.contact then
+			touch(found, time)
+			return
+		end
 		if #found == 0 or (time < readyAt and not juggling(found)) then
 			return
 		end

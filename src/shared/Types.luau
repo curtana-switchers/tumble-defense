@@ -461,6 +461,9 @@ export type DefenseStats = {
 	targets: number?,
 	-- With `targets`: large enemies in the zone are picked before smaller ones.
 	prefersLarge: boolean?,
+	-- Traps only: each enemy on it is hit on its own every cooldown while it stays on, instead of the trap firing
+	-- once per cooldown at whoever is on it then.
+	contact: boolean?,
 	-- Towers only; "First" when nil.
 	target: TargetMode?,
 	-- Towers only: each shot also hits this many enemies in range in all, the next ones by its `target` mode.

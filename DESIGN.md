@@ -133,9 +133,9 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | | Rust Gargoyle ✓ | W/C | trap | Rusty mist: Rusted |
 | | Frost Gargoyle ✓ | C | trap | Freezing air: Chilled → Frozen |
 | | Rain Cloud ✓ | C | trap | Soaks an area: Wet, leaves Puddles (was a floor tower) |
-| Rune | Spike Tiles ✓ | F | trap | Pop up on pass: burst damage |
+| Rune | Spike Tiles ✓ | F | trap | Pop up under each enemy on them: burst damage |
 | | Hot Coals ✓ | F | trap | Burning patch (Lava surface) |
-| | Tar Pit ✓ | F | trap | Sticky patch: Slowed (Goo surface) |
+| | Tar Pit ✓ | F | trap | Sticky patch: Tarred, a strong slow (Goo surface) |
 | | Icicle Tiles | F | trap | Ice spikes on entry: damage + Chilled |
 | | Snare ✓ | F | trap | Roots 1 enemy; heavy ones only Staggered |
 | | Bramble Bed | F | trap | Spreading brambles: area Rooted |
@@ -153,6 +153,8 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 
 Contracts: **Brawlers** (2 weak melee gnomes, distract and delay), **Slingshot** (1 fixed ranged gnome, reliable damage, fragile), **Jinxer** (1 caster, periodic Exposed or Hushed, little damage).
 
+Contact traps ✓ (Spike Tiles, Hot Coals, Tar Pit) hit each enemy on them on its own, on stepping on and every cooldown while it stays; other traps fire once per cooldown at whoever is in reach.
+
 Dropped from the old plan: Dart Wall (→ Arrow Tower), Flame Vent (→ Dragon Head), Goo Spitter (→ Tar Pit), Oil Dripper, Petrify Lantern.
 
 ## Elements, statuses, surfaces and reactions
@@ -167,7 +169,8 @@ Everything here is a data table in Config ✓.
 | Chilled ✓ | Slower moving and attacking; stacks into Frozen | Frost Gargoyle, Icicle Tiles, Frost thread |
 | Frozen ✓ | Full stop at max Chill | Chill build-up, Flash Freeze |
 | Shocked ✓ | Short stun plus a little damage | Lightning Spire, Charged Puddle |
-| Slowed ✓ | Slower moving | Tar Pit, Iron Claw, Hook Crossbow (replaces Slimed) |
+| Slowed ✓ | Slower moving | Iron Claw, Hook Crossbow, Thorn Hedge (replaces Slimed) |
+| Tarred ✓ | Much slower moving, wears off soon after leaving the tar | Tar Pit, Goo |
 | Rooted ✓ | Can't move, can still act | Bramble Bed, Snare |
 | Staggered ✓ | Interrupts its current action (not a stun) | Stone Crusher, Iron Claw, Snare (heavy), blunt weapons, Concussive thread (replaces enemy Dazed) |
 | Rusted ✓ | Armor pieces take more damage, physical resistance down (capped) | Rust Gargoyle, Rust thread, Repeater Crossbow |
