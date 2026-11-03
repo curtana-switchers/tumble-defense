@@ -6,9 +6,14 @@
 -- attributes on MatchState, with each lane's readout (damage, DPS, kills and times to kill, crowd control) since
 -- the last RequestRangeReset; each player's weapon readout (damage their weapon hits dealt to any enemy here,
 -- from EnemyService.onDamage) goes on the Player. The last lane is the weapon range, run like the others.
+-- In Studio, ServerStorage.DebugRangeDummy (BindableEvent: lane or 0 for every lane, kind or "" to empty it,
+-- armor pieces) sets lane dummies and ServerStorage.DebugRangeReset clears every lane's readout, for tests
+-- (tests/TtkLive.luau).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
 local BossService = require(script.Parent.BossService)
@@ -49,6 +54,8 @@ type Lane = {
 	instance: Folder?,
 	full: number,
 	hitAt: number,
+	-- When its HP hit 0 (0 = not yet): a defeated enemy lingers a moment before it is removed.
+	diedAt: number,
 	-- When the next dummy may spawn.
 	respawnAt: number,
 	connection: RBXScriptConnection?,
@@ -145,6 +152,27 @@ local function set(index: number, dummy: RangeRules.Dummy?)
 	restart(index, lane)
 end
 
+-- Sets lane `index`'s dummy, or every lane's for 0 (emptying every lane also drops the strays).
+local function setLanes(index: number, dummy: RangeRules.Dummy?)
+	if index ~= 0 then
+		set(index, dummy)
+		return
+	end
+	for i in lanes do
+		set(i, dummy)
+	end
+	if not dummy then
+		EnemyService.clear()
+	end
+end
+
+-- Clears every lane's readout; walking dummies start over, so no time to kill is cut short.
+local function resetLanes()
+	for index, lane in lanes do
+		restart(index, lane)
+	end
+end
+
 -- Clears `player`'s weapon readout.
 local function resetWeapons(player: Player)
 	for weapon in weaponStats[player] or {} :: { [Types.WeaponId]: WeaponStats } do
@@ -189,11 +217,14 @@ end
 local function spawn(index: number, lane: Lane, dummy: RangeRules.Dummy)
 	EnemyService.setSpawnTurn(index)
 	local instance = EnemyService.spawn(dummy.kind, dummy.armor, dummy.aura, nil, nil, dummy.elite)
-	lane.instance, lane.hitAt = instance, 0
+	lane.instance, lane.hitAt, lane.diedAt = instance, 0, 0
 	lane.full = toughness(instance, dummy)
 	-- Each status's stacks last seen, so only added stacks count.
 	local stacks: { [string]: number } = {}
 	lane.connection = instance.AttributeChanged:Connect(function(name)
+		if name == EnemyRules.ATTR.Hp and instance:GetAttribute(name) == 0 and lane.diedAt == 0 then
+			lane.diedAt = now()
+		end
 		-- Set on a knock, cleared when it ends.
 		local knocked = name == EnemyRules.ATTR.KnockAt and instance:GetAttribute(name) ~= nil
 		if lane.hitAt == 0 and (knocked or toughness(instance, dummy) < lane.full) then
@@ -228,7 +259,7 @@ local function step()
 		if instance and instance.Parent == nil then
 			-- Died (or fell in the pit).
 			if lane.hitAt > 0 then
-				local ttk = time - lane.hitAt
+				local ttk = (if lane.diedAt > 0 then lane.diedAt else time) - lane.hitAt
 				state:SetAttribute(RangeRules.laneAttr(index, "Ttk"), ttk)
 				state:SetAttribute(RangeRules.laneAttr(index, "TtkAt"), time)
 				stats.kills += 1
@@ -259,7 +290,7 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 	state = stateFolder
 	EnemyService.setLooping(true)
 	for index, point in MapService.getSpawns(arena) do
-		lanes[index] = { stats = newStats(), full = 0, hitAt = 0, respawnAt = 0 }
+		lanes[index] = { stats = newStats(), full = 0, hitAt = 0, diedAt = 0, respawnAt = 0 }
 		state:SetAttribute(RangeRules.laneAttr(index, "At"), point)
 		show(index, lanes[index], now())
 	end
@@ -312,16 +343,7 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 				aura = if aura ~= "" then aura :: Types.AuraId else nil,
 				elite = elite :: boolean,
 			}
-		if index == 0 then
-			for i in lanes do
-				set(i, dummy)
-			end
-			if not dummy then
-				EnemyService.clear()
-			end
-		else
-			set(index, dummy)
-		end
+		setLanes(index, dummy)
 	end)
 	-- Clears every lane's readout (walking dummies start over, so no time to kill is cut short) and the caller's
 	-- weapon readout.
@@ -329,12 +351,35 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 		if not inRange(player) then
 			return
 		end
-		for index, lane in lanes do
-			restart(index, lane)
-		end
+		resetLanes()
 		resetWeapons(player)
 	end)
 	EnemyService.onDamage(onDamage)
+	if RunService:IsStudio() then
+		local debugDummy = Instance.new("BindableEvent")
+		debugDummy.Name = "DebugRangeDummy"
+		debugDummy.Event:Connect(function(lane: unknown, kind: unknown, armor: unknown)
+			if typeof(lane) ~= "number" or not lanes[lane] and lane ~= 0 or typeof(kind) ~= "string" then
+				return
+			end
+			local pieces: { Types.ArmorId } = {}
+			if typeof(armor) == "table" then
+				for _, piece in ArmorRules.new(armor :: { Types.ArmorId }, 1) do
+					table.insert(pieces, piece.id)
+				end
+			end
+			local known = (Config.ENEMIES :: any)[kind] and not Config.ENEMIES[kind :: Types.EnemyKind].boss
+			setLanes(
+				lane,
+				if known then { kind = kind :: Types.EnemyKind, armor = pieces, aura = nil, elite = false } else nil
+			)
+		end)
+		debugDummy.Parent = ServerStorage
+		local debugReset = Instance.new("BindableEvent")
+		debugReset.Name = "DebugRangeReset"
+		debugReset.Event:Connect(resetLanes)
+		debugReset.Parent = ServerStorage
+	end
 	Players.PlayerRemoving:Connect(function(player)
 		weaponStats[player] = nil
 	end)

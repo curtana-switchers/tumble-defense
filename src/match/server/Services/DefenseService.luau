@@ -27,7 +27,8 @@
 -- In Studio, ServerStorage.DebugDazeDefense (BindableEvent: defense Model) Dazes one and
 -- ServerStorage.DebugModifyDefense (defense, source, cooldown, power, seconds) adds a modifier and
 -- ServerStorage.DebugPlaceDefense (player, id, grid, x, z, rotation) places one anywhere it fits, free, and
--- ServerStorage.DebugDamageDefense (defense, amount) takes HP off one, for tests.
+-- ServerStorage.DebugDamageDefense (defense, amount) takes HP off one and ServerStorage.DebugClearDefenses removes them
+-- all, for tests.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -850,6 +851,11 @@ function DefenseService.start(
 			end
 		)
 		debugPlace.Parent = ServerStorage
+
+		local debugClear = Instance.new("BindableEvent")
+		debugClear.Name = "DebugClearDefenses"
+		debugClear.Event:Connect(DefenseService.clear)
+		debugClear.Parent = ServerStorage
 
 		local debugDamage = Instance.new("BindableEvent")
 		debugDamage.Name = "DebugDamageDefense"
