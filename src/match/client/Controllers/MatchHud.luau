@@ -7,7 +7,8 @@
 -- (with the ready count, key F) in the build phase, and under it a warning when the coming wave brings a boss
 -- (BossNext); in its place in combat, the boss's name and HP bar while one is out. The shop opens below this
 -- stack (`bottom`). A banner announces each wave and each cleared wave.
--- Bottom right (top left on touch screens): the Perks button (key J, PerksView) and Surrender (key P), which needs a second press within
+-- Bottom right (top left on touch screens): the Stats button (key Tab held, StatsView), the Perks button (key J,
+-- PerksView) and Surrender (key P), which needs a second press within
 -- CONFIRM_TIME to start a vote (RequestSurrender). While a vote runs, a panel in its place shows the tally and
 -- time left with Yes/No buttons (keys Y and N). Each button shows its key with a keyboard, since the mouse is usually locked.
 -- On touch screens the Ready button is the big one in the touch controls instead (TouchControls, with the ready
@@ -27,6 +28,7 @@ local Icons = require(ReplicatedStorage.Shared.Icons)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local OfferRules = require(ReplicatedStorage.Shared.OfferRules)
 local PerksView = require(script.Parent.PerksView)
+local StatsView = require(script.Parent.StatsView)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(script.Parent.Parent.Sounds)
 local TouchControls = require(script.Parent.TouchControls)
@@ -210,6 +212,7 @@ function MatchHud.start()
 	cornerLayout.Padding = UDim.new(0, Ui.GAP)
 	cornerLayout.Parent = corner
 	local perksButton = Ui.button(corner, "Perks")
+	local statsButton = Ui.button(corner, "Stats")
 	local surrenderButton = Ui.button(corner, "Surrender")
 	surrenderButton.LayoutOrder = 2
 
@@ -226,6 +229,8 @@ function MatchHud.start()
 		perksButton.Size = UDim2.fromOffset(if touch then 120 else 140, Ui.tap(36))
 		-- Perks first (left) in the bottom right; after Surrender in the top left.
 		perksButton.LayoutOrder = if touch then 3 else 1
+		statsButton.Size = UDim2.fromOffset(if touch then 100 else 130, Ui.tap(36))
+		statsButton.LayoutOrder = if touch then 4 else 0
 		cornerLayout.VerticalAlignment = if touch then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom
 		if touch then
 			-- Title and tally on the left, Yes and No beside them.
@@ -280,6 +285,7 @@ function MatchHud.start()
 	touchReady.Activated:Connect(toggleReady)
 	surrenderButton.Activated:Connect(pressSurrender)
 	perksButton.Activated:Connect(PerksView.toggle)
+	statsButton.Activated:Connect(StatsView.toggle)
 	yesButton.Activated:Connect(function()
 		castVote(true)
 	end)
@@ -497,6 +503,9 @@ function MatchHud.start()
 		perksButton.Visible = not (voting and Ui.touchOnly())
 		perksButton.Text = `{Ui.key(PerksView.KEY.Name)}Perks {PerksView.count()}`
 		Ui.highlight(perksButton, PerksView.isOpen())
+		statsButton.Visible = perksButton.Visible
+		statsButton.Text = `{Ui.key(StatsView.KEY.Name)}Stats`
+		Ui.highlight(statsButton, StatsView.isOpen())
 		if voting then
 			local vote = player:GetAttribute(ATTR.SurrenderVote)
 			voteLabel.Text = `Yes {number(state, ATTR.SurrenderYes)}/{MatchRules.surrenderNeeded(

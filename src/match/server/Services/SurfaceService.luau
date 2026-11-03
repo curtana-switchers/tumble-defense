@@ -14,7 +14,8 @@ local EnemyService = require(script.Parent.EnemyService)
 local SurfaceRules = require(ReplicatedStorage.Shared.SurfaceRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 
-type Slot = { cell: Types.Cell, kind: Types.SurfaceKind, expires: number }
+-- `credit`: who its statuses count for in the match stats (the defense that left it, or set off its combo).
+type Slot = { cell: Types.Cell, kind: Types.SurfaceKind, expires: number, credit: Types.Credit? }
 
 local SurfaceService = {}
 
@@ -31,11 +32,11 @@ local function now(): number
 	return workspace:GetServerTimeNow()
 end
 
-local function set(cell: Types.Cell, kind: Types.SurfaceKind?, time: number)
+local function set(cell: Types.Cell, kind: Types.SurfaceKind?, time: number, credit: Types.Credit?)
 	local key = SurfaceRules.key(cell)
 	if kind then
 		local expires = time + Config.SURFACES[kind].duration
-		slots[key] = { cell = cell, kind = kind, expires = expires }
+		slots[key] = { cell = cell, kind = kind, expires = expires, credit = credit }
 		folder:SetAttribute(SurfaceRules.attr(cell), SurfaceRules.encode(kind, expires))
 	else
 		slots[key] = nil
@@ -43,9 +44,10 @@ local function set(cell: Types.Cell, kind: Types.SurfaceKind?, time: number)
 	end
 end
 
--- Turns `cell` into `combo.becomes`; a spreading combo carries on to connected cells of the same surface.
-local function runCombo(cell: Types.Cell, combo: Types.SurfaceCombo, time: number)
-	set(cell, combo.becomes, time)
+-- Turns `cell` into `combo.becomes` for `credit`; a spreading combo carries on to connected cells of the same
+-- surface.
+local function runCombo(cell: Types.Cell, combo: Types.SurfaceCombo, time: number, credit: Types.Credit?)
+	set(cell, combo.becomes, time, credit)
 	if not combo.spread then
 		return
 	end
@@ -62,7 +64,7 @@ local function runCombo(cell: Types.Cell, combo: Types.SurfaceCombo, time: numbe
 				for _, neighbor in SurfaceRules.neighbors(floors, from) do
 					local slot = slots[SurfaceRules.key(neighbor)]
 					if slot and slot.kind == combo.surface then
-						set(neighbor, combo.becomes, now())
+						set(neighbor, combo.becomes, now(), credit)
 						table.insert(nextFrontier, neighbor)
 					end
 				end
@@ -73,8 +75,8 @@ local function runCombo(cell: Types.Cell, combo: Types.SurfaceCombo, time: numbe
 end
 
 -- Puts `kind` on every cell within `radius` studs of `position`. A cell that already has a surface runs a
--- matching combo (Config.SURFACE_COMBOS, `placed`) instead, or else gets the new surface.
-function SurfaceService.place(position: Vector3, radius: number, kind: Types.SurfaceKind)
+-- matching combo (Config.SURFACE_COMBOS, `placed`) instead, or else gets the new surface. Either counts for `credit`.
+function SurfaceService.place(position: Vector3, radius: number, kind: Types.SurfaceKind, credit: Types.Credit?)
 	if not Config.SURFACES[kind] then
 		return
 	end
@@ -83,21 +85,22 @@ function SurfaceService.place(position: Vector3, radius: number, kind: Types.Sur
 		local slot = slots[SurfaceRules.key(cell)]
 		local combo = if slot then SurfaceRules.combo(slot.kind, nil, kind) else nil
 		if combo then
-			runCombo(cell, combo, time)
+			runCombo(cell, combo, time, credit)
 		else
-			set(cell, kind, time)
+			set(cell, kind, time, credit)
 		end
 	end
 end
 
--- Hits every cell within `radius` studs of `position` with `element`, running matching surface combos.
-function SurfaceService.hit(position: Vector3, radius: number, element: Types.Element)
+-- Hits every cell within `radius` studs of `position` with `element`, running matching surface combos for
+-- `credit`.
+function SurfaceService.hit(position: Vector3, radius: number, element: Types.Element, credit: Types.Credit?)
 	local time = now()
 	for _, cell in SurfaceRules.cellsNear(floors, position, radius) do
 		local slot = slots[SurfaceRules.key(cell)]
 		local combo = if slot then SurfaceRules.combo(slot.kind, element, nil) else nil
 		if combo then
-			runCombo(cell, combo, time)
+			runCombo(cell, combo, time, credit)
 		end
 	end
 end
@@ -128,7 +131,7 @@ local function tick(time: number)
 		local slot = if cell then slots[SurfaceRules.key(cell)] else nil
 		if slot then
 			for _, status in Config.SURFACES[slot.kind].statuses do
-				EnemyService.applyStatus(body.instance, status)
+				EnemyService.applyStatus(body.instance, status, slot.credit)
 			end
 		end
 	end
@@ -143,8 +146,8 @@ function SurfaceService.start(arenaFloors: { Types.Floor })
 	end
 	folder.Parent = ReplicatedStorage
 
-	EnemyService.onHit(function(position, element)
-		SurfaceService.hit(position, 0, element)
+	EnemyService.onHit(function(position, element, credit)
+		SurfaceService.hit(position, 0, element, credit)
 	end)
 	RunService.Heartbeat:Connect(function()
 		local time = now()

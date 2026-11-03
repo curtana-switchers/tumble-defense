@@ -63,6 +63,8 @@ Remotes.NAMES = table.freeze({
 	"RequestRangeDummy",
 	-- () Test range only: clears every lane's readout (walking dummies start over) and the caller's weapon readout.
 	"RequestRangeReset",
+	-- () Match: the server answers on the same remote with the match stats (StatsRules.Snapshot).
+	"RequestStats",
 } :: { string })
 
 -- Waits for a remote the server created.

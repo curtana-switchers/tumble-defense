@@ -50,6 +50,7 @@ local PerkService = require(script.Parent.PerkService)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local RouteService = require(script.Parent.RouteService)
+local StatsService = require(script.Parent.StatsService)
 local SurfaceService = require(script.Parent.SurfaceService)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
@@ -74,6 +75,8 @@ local placedList: { Types.DefenseBody }? = nil
 local targetList: { Types.DefenseBody }? = nil
 -- Each standing defense's modifiers by source.
 local modifiers: { [Model]: { [string]: ModifierRules.DefenseModifier } } = {}
+-- Each defense's stats credit (DefenseService.credit), made on first use.
+local credits: { [Model]: Types.Credit } = setmetatable({}, { __mode = "k" }) :: any
 -- Modifiers on every defense, by source (`modifyAll`, Overclock): defenses placed later get them too.
 local teamModifiers: { [string]: ModifierRules.DefenseModifier } = {}
 -- Defenses with `hp` that have fallen over, and the standing breakable blocking ones as a list (built on use,
@@ -189,6 +192,7 @@ function DefenseService.place(
 	local defense = DefenseModel.build(id, stats, cframe, size, zone)
 	defense:SetAttribute(ATTR.Defense, id)
 	defense:SetAttribute(ATTR.Owner, player.UserId)
+	StatsService.form(player.UserId, id, "placed")
 	defense:SetAttribute(ATTR.Grid, gridIndex)
 	defense:SetAttribute(ATTR.X, x)
 	defense:SetAttribute(ATTR.Z, z)
@@ -496,7 +500,8 @@ function DefenseService.strike(
 )
 	local large = DefenseRules.isLarge(enemy.radius)
 	local _, power = ModifierRules.defense(modifiers[defense] or {}, workspace:GetServerTimeNow())
-	local multiplier = power * EnemyRules.juggleBonus(EnemyService.juggle(enemy.instance, defense))
+	local credit = DefenseService.credit(defense)
+	local multiplier = power * EnemyRules.juggleBonus(EnemyService.juggle(enemy.instance, defense, credit))
 	if not large then
 		multiplier *= stats.smallDamage or 1
 	end
@@ -504,7 +509,7 @@ function DefenseService.strike(
 	if stats.damage > 0 then
 		multiplier *= EnemyService.takeKillbox(enemy.instance)
 	end
-	if EnemyService.hit(enemy.instance, stats.damage * multiplier, stats.element, stats.piercesArmor) then
+	if EnemyService.hit(enemy.instance, stats.damage * multiplier, stats.element, stats.piercesArmor, credit) then
 		return
 	end
 	local statuses: { Types.StatusId } = table.clone(
@@ -514,7 +519,7 @@ function DefenseService.strike(
 		table.insert(statuses, stats.extraStatus)
 	end
 	for _, status in statuses do
-		EnemyService.applyStatus(enemy.instance, status)
+		EnemyService.applyStatus(enemy.instance, status, credit)
 	end
 	local extra = stats.stacks or 0
 	if extra > 0 then
@@ -524,14 +529,29 @@ function DefenseService.strike(
 		end
 		for _, status in statuses do
 			for _ = 1, extra do
-				EnemyService.applyStatus(enemy.instance, status)
+				EnemyService.applyStatus(enemy.instance, status, credit)
 			end
 		end
 	end
 	local velocity = DefenseRules.pushVelocity(stats, body, zone, enemy.position)
 	if velocity.Magnitude > 0 then
-		EnemyService.knock(enemy.instance, velocity)
+		EnemyService.knock(enemy.instance, velocity, credit)
 	end
+end
+
+-- Who `defense`'s hits count for in the match stats: its owner, its form, itself.
+function DefenseService.credit(defense: Model): Types.Credit
+	local credit = credits[defense]
+	if not credit then
+		local owner = defense:GetAttribute(ATTR.Owner)
+		credit = {
+			userId = if typeof(owner) == "number" then owner else 0,
+			form = tostring(defense:GetAttribute(ATTR.Defense)),
+			defense = defense,
+		}
+		credits[defense] = credit
+	end
+	return credit
 end
 
 -- True when a standing trap that is on (not Dazed or Broken) has its body within `radius` studs of `position`.
@@ -547,10 +567,12 @@ function DefenseService.nearTrap(position: Vector3, radius: number): boolean
 	return false
 end
 
--- Leaves `stats.leaves` (if any) on the floor cells within `stats.leavesRadius` of the floor under `position`.
-function DefenseService.leave(stats: Types.DefenseStats, position: Vector3)
+-- Leaves `defense`'s `stats.leaves` (if any) on the floor cells within `stats.leavesRadius` of the floor under
+-- `position`.
+function DefenseService.leave(defense: Model, stats: Types.DefenseStats, position: Vector3)
 	if stats.leaves then
-		SurfaceService.place(Vector3.new(position.X, groundY, position.Z), stats.leavesRadius or 0, stats.leaves)
+		local ground = Vector3.new(position.X, groundY, position.Z)
+		SurfaceService.place(ground, stats.leavesRadius or 0, stats.leaves, DefenseService.credit(defense))
 	end
 end
 
@@ -603,6 +625,8 @@ function DefenseService.sell(player: Player, defense: Model): boolean
 		),
 		`Sell:{defense:GetAttribute(ATTR.Defense)}`
 	)
+	local credit = DefenseService.credit(defense)
+	StatsService.form(credit.userId, credit.form, "sold")
 	remove(defense)
 	return true
 end

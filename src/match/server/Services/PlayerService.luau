@@ -18,6 +18,7 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local MapService = require(script.Parent.MapService)
 local MoveRules = require(ReplicatedStorage.Shared.MoveRules)
+local StatsService = require(script.Parent.StatsService)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 -- Seconds between pit checks.
@@ -83,6 +84,10 @@ function PlayerService.damage(player: Player, amount: number)
 		humanoid:TakeDamage(amount * (1 - BuffService.get(player, "Resistance")))
 		if humanoid.Health < before then
 			hurtAt[player] = workspace:GetServerTimeNow()
+			StatsService.add(player, "damageTaken", before - humanoid.Health)
+			if humanoid.Health <= 0 then
+				StatsService.add(player, "downs", 1)
+			end
 		end
 	end
 end

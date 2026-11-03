@@ -248,6 +248,8 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 	local maxYaw = math.max(Config.AIM_MAX_YAW, Config.AIM_ASSIST_MAX_YAW) + Config.AIM_SERVER_YAW_SLACK
 	local aim = WeaponRules.forwardAim(facing, sentAim, maxYaw)
 	local weapon = holder.weapon
+	-- Who this attack's hits count for in the match stats.
+	local credit: Types.Credit = { userId = player.UserId, form = weapon, player = player }
 	local stats = Config.WEAPONS[weapon]
 	local time = now()
 	if time < holder.nextAttackAt - Config.ATTACK_SLACK then
@@ -285,7 +287,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		end
 		if nearest then
 			holder.arcReadyAt[chosen] = at + chosen.cooldown
-			EnemyService.hit(nearest.instance, damage * chosen.share, chosen.element or stats.element, nil, player)
+			EnemyService.hit(nearest.instance, damage * chosen.share, chosen.element or stats.element, nil, credit)
 		end
 	end
 
@@ -331,7 +333,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		if crit then
 			EnemyService.showCrit(instance)
 		end
-		local killed = EnemyService.hit(instance, dealt, stats.element, nil, player)
+		local killed = EnemyService.hit(instance, dealt, stats.element, nil, credit)
 		for _, chosen in arcing do
 			arc(chosen, body, dealt, now())
 		end
@@ -352,17 +354,17 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			holder.spellbreakAt = now() + spellbreak.cooldown
 		end
 		if step.status then
-			EnemyService.applyStatus(instance, step.status)
+			EnemyService.applyStatus(instance, step.status, credit)
 		end
 		for _, status in statuses do
-			EnemyService.applyStatus(instance, status)
+			EnemyService.applyStatus(instance, status, credit)
 		end
-		if infusion and last and EnemyService.hit(instance, 0, infusion :: Types.Element, nil, player) then
+		if infusion and last and EnemyService.hit(instance, 0, infusion :: Types.Element, nil, credit) then
 			return
 		end
 		if link.knockback > 0 or link.lift > 0 then
 			local velocity = WeaponRules.knockVelocity(from, body.position, aim, link.knockback, link.lift)
-			EnemyService.knock(instance, velocity)
+			EnemyService.knock(instance, velocity, credit)
 		end
 	end
 

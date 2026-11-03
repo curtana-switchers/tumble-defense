@@ -52,6 +52,7 @@ local RangeService = require(script.Parent.RangeService)
 local RouteService = require(script.Parent.RouteService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local ShopService = require(script.Parent.ShopService)
+local StatsService = require(script.Parent.StatsService)
 local SurfaceService = require(script.Parent.SurfaceService)
 local SurvivalWaves = require(script.Parent.Parent.SurvivalWaves)
 local Teleport = require(ServerScriptService.Common.Teleport)
@@ -198,6 +199,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		state:SetAttribute(ATTR.BossNextMini, nil)
 		match.nextSpawn = 1
 		match.combatStartedAt = now()
+		StatsService.begin()
 		match.waveStartHp = match.coreHp
 		state:SetAttribute(ATTR.EnemiesLeft, #match.spawns)
 		for _, player in match.players do
@@ -232,6 +234,7 @@ function MatchService.endMatch(result: Types.MatchResult?)
 		Analytics.event(player, "RunEnded", match.wave, { (result or "Abandoned") :: string })
 	end
 	state:SetAttribute(ATTR.Result, result)
+	StatsService.finish()
 	EnemyService.clear()
 	BossService.clear()
 	SurfaceService.clear()
@@ -327,6 +330,7 @@ local function addPlayer(player: Player)
 		Analytics.funnel(player, "Run", session, 1, "Joined")
 	end
 	PlayerService.add(player)
+	StatsService.join(player)
 	EconomyService.add(player, if run then run.coins elseif sandbox then Config.SANDBOX_COINS else nil)
 	LoadoutService.add(
 		player,
@@ -383,6 +387,7 @@ local function onReachedCore(damage: number)
 	if match.phase ~= "Combat" then
 		return
 	end
+	StatsService.coreHit(math.min(damage, match.coreHp))
 	match.coreHp = math.max(0, match.coreHp - damage)
 	state:SetAttribute(ATTR.CoreHp, match.coreHp)
 	if match.coreHp > 0 then
@@ -456,6 +461,7 @@ local function step()
 		local left = #spawns - match.nextSpawn + 1 + EnemyService.count()
 		state:SetAttribute(ATTR.EnemiesLeft, left)
 		if left == 0 then
+			StatsService.waveCleared()
 			local waveCoins = PerkService.dareWaveCoins()
 			if waveCoins > 0 then
 				for _, player in match.players do
@@ -535,6 +541,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	state:SetAttribute(ATTR.EnemiesLeft, 0)
 	local min, max = MapService.getBounds(match.arena)
 	PlayerService.start(match.arena)
+	StatsService.start()
 	local function canBuild(player: Player): boolean
 		return match.phase == "Build" and table.find(match.players, player) ~= nil
 	end

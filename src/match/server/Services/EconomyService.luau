@@ -3,6 +3,7 @@
 -- with Config.START_COINS; every kill pays all players in the match an equal share (BuildRules.share).
 -- Every coin in and out is an Analytics economy event. Kill and Juggle shares come too often to log one by
 -- one, so they add up per player and go out on `flush` (each wave's end) or before that player's next spend.
+-- Coins in and out also go to the match stats (StatsService); sell and repair refunds count as less spent.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -10,6 +11,7 @@ local Analytics = require(ServerScriptService.Common.Analytics)
 local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local StatsService = require(script.Parent.StatsService)
 
 local ATTR = BuildRules.ATTR
 local SOURCE = Enum.AnalyticsEconomyFlowType.Source
@@ -71,6 +73,12 @@ function EconomyService.give(
 	end
 	if coins > 0 then
 		set(player, wallets[player] + coins)
+		local refund = string.find(sku, "^Sell:") or string.find(sku, "^RepairRefund:")
+		if refund then
+			StatsService.add(player, "coinsSpent", -coins)
+		else
+			StatsService.add(player, "coinsEarned", coins)
+		end
 		Analytics.coins(player, SOURCE, coins, wallets[player], transaction or GAMEPLAY, sku)
 	end
 	return true
@@ -90,6 +98,7 @@ function EconomyService.spend(
 	end
 	flushPlayer(player)
 	set(player, wallet - coins)
+	StatsService.add(player, "coinsSpent", coins)
 	Analytics.coins(player, SINK, coins, wallet - coins, transaction, sku)
 	return true
 end
@@ -103,6 +112,7 @@ function EconomyService.payShared(coins: number, players: { Player }, sku: strin
 	for _, player in players do
 		if wallets[player] then
 			set(player, wallets[player] + share)
+			StatsService.add(player, "coinsEarned", share)
 			local owed = pending[player] or {}
 			pending[player] = owed
 			owed[sku] = (owed[sku] or 0) + share

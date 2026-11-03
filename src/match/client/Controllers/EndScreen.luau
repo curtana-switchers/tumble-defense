@@ -1,5 +1,6 @@
 --!strict
--- Shows the match result (win, loss or surrender), the wave it ended on, the team's score and the countdown back
+-- Shows the match result (win, loss or surrender), the wave it ended on, the team's score, the match stats'
+-- highlights (StatsRules.highlights) with a Stats button that opens them all (StatsView), and the countdown back
 -- to the lobby.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
 -- or decline ([N]), the declines so far and the offer's timer; fingertip-tall buttons on touch screens. Reads the attributes MatchService sets (MatchRules.ATTR).
@@ -11,6 +12,8 @@ local UserInputService = game:GetService("UserInputService")
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
+local StatsView = require(script.Parent.StatsView)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local ATTR = MatchRules.ATTR
@@ -18,7 +21,11 @@ local COLOR = Ui.COLOR
 local BUY_KEY = Enum.KeyCode.Y
 local DECLINE_KEY = Enum.KeyCode.N
 local WIDTH = 420
-local RESULT_HEIGHT = 230
+-- Where the highlights start and how tall each is.
+local HIGHLIGHT_Y = 172
+local HIGHLIGHT_HEIGHT = 24
+local RETURN_Y = HIGHLIGHT_Y + 3 * HIGHLIGHT_HEIGHT + 6
+local STATS_Y = RETURN_Y + 32
 local OFFER_HEIGHT = 270
 
 local EndScreen = {}
@@ -34,14 +41,22 @@ function EndScreen.start()
 	local panel = Ui.panel(gui, "Result")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.45)
-	panel.Size = UDim2.fromOffset(WIDTH, RESULT_HEIGHT)
+	panel.Size = UDim2.fromOffset(WIDTH, OFFER_HEIGHT)
 	Ui.scaled(panel)
 
 	local titleLabel = Ui.line(panel, "Title", 16, 72, nil, "Hero")
 	local detailLabel = Ui.line(panel, "Detail", 98, 32, nil, "Heading")
 	local scoreLabel = Ui.line(panel, "Score", 136, 30, nil, "Title")
 	scoreLabel.TextColor3 = COLOR.Coin
-	local returnLabel = Ui.line(panel, "Return", 178, 26)
+	local highlightLabels = {}
+	for i = 1, 3 do
+		highlightLabels[i] = Ui.line(panel, `Highlight{i}`, HIGHLIGHT_Y + (i - 1) * HIGHLIGHT_HEIGHT, HIGHLIGHT_HEIGHT)
+	end
+	local returnLabel = Ui.line(panel, "Return", RETURN_Y, 26)
+	local statsButton = Ui.button(panel, "Stats")
+	statsButton.AnchorPoint = Vector2.new(0.5, 0)
+	statsButton.Position = UDim2.new(0.5, 0, 0, STATS_Y)
+	statsButton.Activated:Connect(StatsView.toggle)
 	local offerLabel = Ui.line(panel, "Offer", 140, 28)
 	local buyButton = Ui.button(panel, "Buy")
 	buyButton.Position = UDim2.fromOffset(20, 186)
@@ -50,8 +65,11 @@ function EndScreen.start()
 	declineButton.Position = UDim2.fromOffset(268, 186)
 	local statusLabel = Ui.line(panel, "Status", 0, 24, nil, "Small")
 	local offerHeight = OFFER_HEIGHT
+	local resultHeight = 0
 	Ui.onLayout(function()
 		local height = Ui.tap(40)
+		statsButton.Size = UDim2.fromOffset(200, Ui.tap(36))
+		resultHeight = STATS_Y + Ui.tap(36) + 14
 		buyButton.Size = UDim2.fromOffset(236, height)
 		declineButton.Size = UDim2.fromOffset(132, height)
 		statusLabel.Position = UDim2.fromOffset(Ui.PAD, 186 + height + 8)
@@ -59,6 +77,23 @@ function EndScreen.start()
 	end)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
+
+	-- The highlights, filled once the match's stats arrive after it ends.
+	local function showHighlights(snapshot: StatsRules.Snapshot)
+		local highlights = StatsRules.highlights(snapshot)
+		for i, label in highlightLabels do
+			local highlight = highlights[i]
+			label.Text = if highlight
+				then `{highlight.title}: {highlight.name} · {StatsRules.short(highlight.value)}`
+				else ""
+		end
+	end
+	StatsView.onSnapshot(function(snapshot)
+		if state:GetAttribute(ATTR.Phase) == "Ended" then
+			showHighlights(snapshot)
+		end
+	end)
+	local asked = false
 
 	local function offering(): boolean
 		return gui.Enabled and state:GetAttribute(ATTR.Phase) == "BuyIn"
@@ -96,12 +131,22 @@ function EndScreen.start()
 		if not gui.Enabled then
 			return
 		end
+		if not offer and not asked then
+			asked = true
+			StatsView.request()
+		end
 		local won = result == "Won"
 		local wave = state:GetAttribute(ATTR.Wave) :: number? or 0
 		local endsAt = state:GetAttribute(ATTR.PhaseEndsAt) :: number? or 0
 		local left = MatchRules.secondsLeft(endsAt, workspace:GetServerTimeNow())
-		panel.Size = UDim2.fromOffset(WIDTH, if offer then offerHeight else RESULT_HEIGHT)
+		panel.Size = UDim2.fromOffset(WIDTH, if offer then offerHeight else resultHeight)
 		returnLabel.Visible = not offer
+		statsButton.Visible = not offer
+		statsButton.Text = `{Ui.key(StatsView.KEY.Name)}Stats`
+		Ui.highlight(statsButton, StatsView.isOpen())
+		for _, label in highlightLabels do
+			label.Visible = not offer
+		end
 		scoreLabel.Visible = not offer
 		offerLabel.Visible = offer
 		buyButton.Visible = offer

@@ -56,6 +56,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local OfferCard = require(script.Parent.OfferCard)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local Sounds = require(script.Parent.Parent.Sounds)
+local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
 local Thumbnail = require(ReplicatedStorage.Shared.Thumbnail)
 local TouchControls = require(script.Parent.TouchControls)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -70,7 +71,7 @@ local PANEL_WIDTH = 230
 local TOUCH_PANEL_WIDTH = 300
 local TOUCH_COLUMNS = 3
 local CARD_WIDTH = 240
-local CARD_HEIGHT = 254
+local CARD_HEIGHT = 278
 -- Without its buttons, on touch screens; there it sits below MatchHud's touch vote panel (Ui.TAP + 2 PAD tall).
 local TOUCH_CARD_Y = Ui.TAP + 2 * Ui.PAD + Ui.GAP
 local TOUCH_CARD_HEIGHT = Ui.TOUCH_TOP_LEFT - TOUCH_CARD_Y
@@ -344,17 +345,22 @@ function BuildController.start()
 	local cardState = Icons.tag(card, "State")
 	cardState.frame.AnchorPoint = Vector2.new(0.5, 0)
 	cardState.frame.Position = UDim2.new(0.5, 0, 0, 32)
-	local cardNext = Ui.line(card, "Next", 58, 72)
+	-- Its own match stats (StatsService): damage and kills.
+	local cardStats = Icons.tag(card, "Stats", "Small")
+	cardStats.frame.AnchorPoint = Vector2.new(0.5, 0)
+	cardStats.frame.Position = UDim2.new(0.5, 0, 0, 58)
+	cardStats.label.TextColor3 = COLOR.Brass
+	local cardNext = Ui.line(card, "Next", 80, 72)
 	cardNext.TextXAlignment = Enum.TextXAlignment.Left
 	cardNext.TextYAlignment = Enum.TextYAlignment.Top
 	local upgradeButton = Ui.button(card, "Upgrade")
-	upgradeButton.Position = UDim2.fromOffset(Ui.PAD, 134)
+	upgradeButton.Position = UDim2.fromOffset(Ui.PAD, 158)
 	upgradeButton.Size = UDim2.new(1, -2 * Ui.PAD, 0, BUTTON_HEIGHT - 4)
 	local repairButton = Ui.button(card, "Repair")
-	repairButton.Position = UDim2.fromOffset(Ui.PAD, 174)
+	repairButton.Position = UDim2.fromOffset(Ui.PAD, 198)
 	repairButton.Size = UDim2.new(1, -2 * Ui.PAD, 0, BUTTON_HEIGHT - 4)
 	local sellButton = Ui.button(card, "Sell")
-	sellButton.Position = UDim2.fromOffset(Ui.PAD, 214)
+	sellButton.Position = UDim2.fromOffset(Ui.PAD, 238)
 	sellButton.Size = UDim2.new(1, -2 * Ui.PAD, 0, BUTTON_HEIGHT - 4)
 	Ui.paint(sellButton, COLOR.Sell)
 	-- Each card button: its words on the left, its price after a coin on the right.
@@ -370,7 +376,8 @@ function BuildController.start()
 	-- Right middle; on touch screens top right as a grid of big slots with the hint over them (MatchHud's status
 	-- panel already says BUILD), keeping the bottom corners for touch controls.
 	Ui.onLayout(function(touch)
-		pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.PlayerList, not touch)
+		-- Off: Tab shows the match stats (StatsView), whose team table lists everyone.
+		pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.PlayerList, false)
 		local width = if touch then TOUCH_PANEL_WIDTH else PANEL_WIDTH
 		local columns = if touch then TOUCH_COLUMNS else 1
 		local slotHeight = Ui.tap(BUTTON_HEIGHT)
@@ -411,6 +418,9 @@ function BuildController.start()
 		card.AnchorPoint = if touch then Vector2.zero else Vector2.new(1, 0)
 		card.Position = if touch then UDim2.fromOffset(0, TOUCH_CARD_Y) else UDim2.fromOffset(-10, 0)
 		card.Size = UDim2.fromOffset(CARD_WIDTH, if touch then TOUCH_CARD_HEIGHT else CARD_HEIGHT)
+		-- The touch card stops under the tier changes, in smaller text.
+		cardNext.Size = UDim2.new(1, -2 * Ui.PAD, 0, if touch then TOUCH_CARD_HEIGHT - 80 - Ui.PAD / 2 else 72)
+		Ui.text(cardNext, if touch then "Small" else "Body")
 		upgradeButton.Visible = not touch
 		repairButton.Visible = not touch
 		sellButton.Visible = not touch
@@ -734,6 +744,9 @@ function BuildController.start()
 			else "Working"
 		cardState.set("Heart", `{math.ceil(hp)}/{maxHp} · {status}`)
 		cardState.label.TextColor3 = if broken then COLOR.Bad else COLOR.Cream
+		local damage = defense:GetAttribute(StatsRules.ATTR.Damage) :: number? or 0
+		local kills = defense:GetAttribute(StatsRules.ATTR.Kills) :: number? or 0
+		cardStats.set("Skull", `{kills} kills · {StatsRules.short(damage)} damage`)
 		local nextTier = UpgradeRules.nextTier(id, tier)
 		if nextTier then
 			local lines = { `Tier {tier + 1}:` }

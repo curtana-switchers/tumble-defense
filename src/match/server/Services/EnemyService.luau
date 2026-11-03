@@ -34,6 +34,8 @@
 -- `onBossDown` listener, with where it fell (a dismount spawns its next phase there, `spawnBoss`'s `at`; a crew
 -- tumbles out there, `spawnAt`). A vehicle (the Siege Engine) isn't moved by knocks, which Slow it instead, and
 -- statuses never slow it below Config.VEHICLE_MIN_SPEED.
+-- Hits, statuses and knocks carry a stats credit (Types.Credit) that StatsService counts: damage over time goes
+-- to whoever applied the status, slams and pit falls to whoever knocked the enemy, a kill to its last credited damage.
 -- Defenses read `snapshot`, every enemy's body built once per frame. `mark` tags an enemy Marked for a while
 -- (not a status: no Combo Multiplier), which bodies carry so towers shoot it first. `primeKillbox` (Killbox Mark)
 -- also Marks it and readies a damage bonus that the next defense hit uses up (`takeKillbox`).
@@ -55,6 +57,7 @@ local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local FlowField = require(ReplicatedStorage.Shared.FlowField)
 local PlayerService = require(script.Parent.PlayerService)
+local StatsService = require(script.Parent.StatsService)
 local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -128,6 +131,11 @@ type Enemy = {
 	-- `dash`: its own speed multiplier until `dashUntil`.
 	dash: number,
 	dashUntil: number,
+	-- Match stats (StatsService): who dealt its last credited damage (the kill's), knocked it last (slams and
+	-- pits), and applied each status it has (damage over time).
+	credit: Types.Credit?,
+	knockedBy: Types.Credit?,
+	statusBy: { [Types.StatusId]: Types.Credit },
 }
 
 -- A Ranged enemy's arrow or a Curse bolt in flight: it is at `from + direction * speed * (time - at)`, up to
@@ -209,7 +217,7 @@ end
 local defenseHit: (defense: Model, damage: number) -> () = function(_defense: Model, _damage: number) end
 local defenseSmash: (defense: Model, damage: number) -> () = function(_defense: Model, _damage: number) end
 local defenseDaze: (defense: Model) -> () = function(_defense: Model) end
-local hitListener: ((position: Vector3, element: Types.Element) -> ())?
+local hitListener: ((position: Vector3, element: Types.Element, credit: Types.Credit?) -> ())?
 local defeatListener: DefeatListener?
 local damageListener: ((instance: Folder, dealt: number, source: Player?) -> ())?
 local juggleListener: ((coins: number) -> ())?
@@ -234,15 +242,30 @@ local function remove(instance: Folder)
 	end
 end
 
--- Tells clients a defeated enemy's Combo Multiplier when above 1 (before its instance goes) and passes the
--- defeat to the listener.
-local function defeated(instance: Folder, enemy: Enemy)
+-- Tells clients a defeated enemy's Combo Multiplier when above 1 (before its instance goes), passes the
+-- defeat to the listener and credits the kill: to whoever knocked it in, for a pit (`pitted`), else to whoever
+-- dealt its last credited damage.
+local function defeated(instance: Folder, enemy: Enemy, pitted: boolean?)
 	local multiplier = EnemyRules.comboMultiplier(StatusRules.distinct(enemy.statuses, now()))
 	if multiplier > 1 then
 		instance:SetAttribute(ATTR.Multiplier, multiplier)
 	end
 	if defeatListener then
 		defeatListener(enemy.stats.reward, enemy.armored, multiplier, enemy.aura ~= nil, enemy.trait ~= nil)
+	end
+	local credit = if pitted then enemy.knockedBy or enemy.credit else enemy.credit
+	if credit then
+		StatsService.count(credit, "kills")
+		StatsService.count(credit, "coreSaved", enemy.stats.coreDamage)
+		if enemy.trait then
+			StatsService.count(credit, "eliteKills")
+		end
+		if enemy.stats.boss then
+			StatsService.count(credit, "bossKills")
+		end
+		if pitted then
+			StatsService.count(credit, "pitKills")
+		end
 	end
 end
 
@@ -381,6 +404,7 @@ local function create(
 		dash = 1,
 		dashUntil = 0,
 		tags = EnemyRules.tags(stats),
+		statusBy = {},
 	}
 	local instance = Instance.new("Folder")
 	instance.Name = `{kind}{nextId}`
@@ -550,23 +574,37 @@ local function toughness(enemy: Enemy): number
 	return total
 end
 
--- Tells the damage listener how much of an enemy's toughness a hit took off (no overkill).
-local function reportDamage(instance: Folder, enemy: Enemy, before: number, source: Player?)
+-- Credits how much of an enemy's toughness a hit took off (no overkill) to `credit` (also the enemy's kill
+-- credit from now on) and tells the damage listener.
+local function reportDamage(
+	instance: Folder,
+	enemy: Enemy,
+	before: number,
+	element: Types.Element,
+	credit: Types.Credit?
+)
 	local dealt = before - toughness(enemy)
-	if damageListener and dealt > 0 then
-		damageListener(instance, dealt, source)
+	if dealt <= 0 then
+		return
+	end
+	if credit then
+		enemy.credit = credit
+		StatsService.damage(credit, dealt, element)
+	end
+	if damageListener then
+		damageListener(instance, dealt, credit and credit.player)
 	end
 end
 
 -- Deals `element` damage to an enemy's Ward shield, then its armor (skipped with `piercesArmor`), then its HP,
 -- and removes it at 0. Returns true when this damage defeated it. A defeated enemy's instance stays
--- DEFEAT_LINGER seconds so clients see its last hit (Hp 0). `source` is the player whose weapon dealt it.
+-- DEFEAT_LINGER seconds so clients see its last hit (Hp 0). `credit` is who it counts for in the stats.
 function EnemyService.damage(
 	instance: Folder,
 	amount: number,
 	element: Types.Element,
 	piercesArmor: boolean?,
-	source: Player?
+	credit: Types.Credit?
 ): boolean
 	local enemy = enemies[instance]
 	if not enemy or amount <= 0 then
@@ -580,7 +618,7 @@ function EnemyService.damage(
 		setShield(instance, enemy, enemy.shield - soaked)
 		amount -= soaked
 		if amount <= 0 then
-			reportDamage(instance, enemy, before, source)
+			reportDamage(instance, enemy, before, element, credit)
 			return false
 		end
 	end
@@ -589,7 +627,7 @@ function EnemyService.damage(
 		showArmor(instance, enemy)
 	end
 	enemy.hp = math.max(0, enemy.hp - amount)
-	reportDamage(instance, enemy, before, source)
+	reportDamage(instance, enemy, before, element, credit)
 	if enemy.hp == 0 then
 		enemies[instance] = nil
 		frameBodies = nil
@@ -619,11 +657,19 @@ function EnemyService.damage(
 end
 
 -- Adds `stacks` of `status` unless the enemy's armor keeps it out (ArmorRules.allows; not with `throughArmor`).
--- One that `interrupts` restarts the enemy's attack.
-local function addStatus(enemy: Enemy, status: Types.StatusId, stacks: number, time: number, throughArmor: boolean?)
+-- One that `interrupts` restarts the enemy's attack. A landed one counts for `credit` (as crowd control too,
+-- by what it `becomes` when full), which gets that status's damage over time.
+local function addStatus(
+	enemy: Enemy,
+	status: Types.StatusId,
+	stacks: number,
+	time: number,
+	throughArmor: boolean?,
+	credit: Types.Credit?
+)
 	if
-		(throughArmor or ArmorRules.allows(enemy.armor, status))
-		and StatusRules.apply(
+		not (throughArmor or ArmorRules.allows(enemy.armor, status))
+		or not StatusRules.apply(
 			enemy.statuses,
 			enemy.cc,
 			status,
@@ -633,8 +679,24 @@ local function addStatus(enemy: Enemy, status: Types.StatusId, stacks: number, t
 			enemy.ward,
 			enemy.stats.ccResist
 		)
-		and Config.STATUSES[status].interrupts
 	then
+		return
+	end
+	local stats = Config.STATUSES[status]
+	if credit then
+		local landed = if stats.becomes
+				and not enemy.statuses[status]
+				and enemy.statuses[stats.becomes]
+			then stats.becomes
+			else status
+		local landedStats = Config.STATUSES[landed]
+		enemy.statusBy[landed] = credit
+		StatsService.count(credit, "statuses")
+		if landedStats.cc or landedStats.stun or landedStats.root then
+			StatsService.count(credit, "cc")
+		end
+	end
+	if stats.interrupts then
 		enemy.nextAttackAt = math.max(enemy.nextAttackAt, time + enemy.stats.attackCooldown)
 		if enemy.drawing then
 			enemy.drawing.cut = true
@@ -652,8 +714,8 @@ local function refresh(instance: Folder, enemy: Enemy, time: number)
 end
 
 -- Adds `combo.apply` to the enemies near `source` (see Types.StatusCombo), chaining through ones that had
--- `combo.spreadNeeds`.
-local function spread(source: Folder, combo: Types.StatusCombo, time: number)
+-- `combo.spreadNeeds`, for `credit`.
+local function spread(source: Folder, combo: Types.StatusCombo, time: number, credit: Types.Credit?)
 	local radius, apply, needs = combo.spread, combo.apply, combo.spreadNeeds
 	if not radius or not apply then
 		return
@@ -682,7 +744,7 @@ local function spread(source: Folder, combo: Types.StatusCombo, time: number)
 				enemy.statuses[needs] = nil
 				table.insert(queue, instance)
 			end
-			addStatus(enemy, apply, 1, time)
+			addStatus(enemy, apply, 1, time, nil, credit)
 			refresh(instance, enemy, time)
 		end
 	end
@@ -691,13 +753,13 @@ end
 -- Hits an enemy with `amount` of `element` damage, after its statuses' damage multipliers. Sets off the first
 -- matching combo (Config.STATUS_COMBOS) or else adds a stack of the element's status. A `knocksArmor` combo
 -- (Shatter) also knocks off the outermost armor piece. With `piercesArmor` the damage skips armor. Returns true
--- when this hit defeated it. `source` is the player whose weapon hit it.
+-- when this hit defeated it. `credit` is who it counts for in the stats.
 function EnemyService.hit(
 	instance: Folder,
 	amount: number,
 	element: Types.Element,
 	piercesArmor: boolean?,
-	source: Player?
+	credit: Types.Credit?
 ): boolean
 	local enemy = enemies[instance]
 	if not enemy then
@@ -709,8 +771,11 @@ function EnemyService.hit(
 	local combo = StatusRules.combo(statuses, element)
 	if combo then
 		statuses[combo.status] = nil
+		if credit then
+			StatsService.count(credit, "combos")
+		end
 		if combo.apply then
-			addStatus(enemy, combo.apply, 1, time)
+			addStatus(enemy, combo.apply, 1, time, nil, credit)
 		end
 		if combo.knocksArmor and ArmorRules.knockOff(enemy.armor) then
 			showArmor(instance, enemy)
@@ -718,18 +783,18 @@ function EnemyService.hit(
 		total += combo.damage
 		instance:SetAttribute(ATTR.Combo, combo.displayName)
 		instance:SetAttribute(ATTR.ComboAt, time)
-		spread(instance, combo, time)
+		spread(instance, combo, time, credit)
 	else
 		local status = Config.ELEMENT_STATUS[element]
 		if status then
-			addStatus(enemy, status, 1, time)
+			addStatus(enemy, status, 1, time, nil, credit)
 		end
 	end
 	refresh(instance, enemy, time)
 	if hitListener then
-		hitListener((locate(enemy, time)), element)
+		hitListener((locate(enemy, time)), element, credit)
 	end
-	return EnemyService.damage(instance, total, element, piercesArmor, source)
+	return EnemyService.damage(instance, total, element, piercesArmor, credit)
 end
 
 -- Shows the next hit on an enemy as a critical one (its client pops a crit number). Call before the hit.
@@ -739,8 +804,8 @@ function EnemyService.showCrit(instance: Folder)
 	end
 end
 
--- Calls `listener` with the ground position and element of every hit.
-function EnemyService.onHit(listener: (position: Vector3, element: Types.Element) -> ())
+-- Calls `listener` with the ground position, element and stats credit of every hit.
+function EnemyService.onHit(listener: (position: Vector3, element: Types.Element, credit: Types.Credit?) -> ())
 	hitListener = listener
 end
 
@@ -778,8 +843,8 @@ function EnemyService.isKnocked(instance: Folder): boolean
 end
 
 -- Records a hit from `defense` and returns the enemy's Juggle count (EnemyRules.juggleCount). From 2 up it tells
--- clients (Juggle/JuggleAt) and pays the step's bonus coins to the `onJuggle` listener.
-function EnemyService.juggle(instance: Folder, defense: Instance): number
+-- clients (Juggle/JuggleAt), pays the step's bonus coins to the `onJuggle` listener and counts it for `credit`.
+function EnemyService.juggle(instance: Folder, defense: Instance, credit: Types.Credit?): number
 	local enemy = enemies[instance]
 	if not enemy then
 		return 1
@@ -790,6 +855,9 @@ function EnemyService.juggle(instance: Folder, defense: Instance): number
 	if enemy.juggle >= 2 then
 		instance:SetAttribute(ATTR.Juggle, enemy.juggle)
 		instance:SetAttribute(ATTR.JuggleAt, time)
+		if credit then
+			StatsService.count(credit, "juggles")
+		end
 		local _, coins = EnemyRules.juggleBonus(enemy.juggle)
 		if juggleListener and coins > 0 then
 			juggleListener(coins)
@@ -809,14 +877,14 @@ function EnemyService.onJuggle(listener: (coins: number) -> ())
 	juggleListener = listener
 end
 
--- Adds one stack of `status` to an enemy, as from a surface it stands on.
-function EnemyService.applyStatus(instance: Folder, status: Types.StatusId)
+-- Adds one stack of `status` to an enemy, as from a surface it stands on, for `credit`.
+function EnemyService.applyStatus(instance: Folder, status: Types.StatusId, credit: Types.Credit?)
 	local enemy = enemies[instance]
 	if not enemy then
 		return
 	end
 	local time = now()
-	addStatus(enemy, status, 1, time)
+	addStatus(enemy, status, 1, time, nil, credit)
 	refresh(instance, enemy, time)
 end
 
@@ -888,8 +956,20 @@ local function tickStatuses(time: number)
 		if StatusRules.expire(enemy.statuses, time) then
 			refresh(instance, enemy, time)
 		end
-		for element, perSecond in StatusRules.dot(enemy.statuses) do
-			if EnemyService.damage(instance, perSecond * Config.STATUS_TICK, element :: Types.Element) then
+		-- Each status's damage over time counts for whoever applied it.
+		for status in enemy.statuses do
+			local stats = Config.STATUSES[status]
+			local dot = stats.dot
+			if
+				dot
+				and EnemyService.damage(
+					instance,
+					dot * Config.STATUS_TICK,
+					stats.dotElement or "Physical",
+					nil,
+					enemy.statusBy[status]
+				)
+			then
 				break
 			end
 		end
@@ -1446,11 +1526,16 @@ end
 -- armor (ArmorRules.knockResist) and its resistance to knocks (the sideways part Knockback, the upward part
 -- Launch; StatusRules.resist, weaker still for an Elite and Rebound). Armor that stops knocks (ArmorRules.stopsKnocks) Staggers it in place instead.
 -- It flies, skids, then walks back to the path, never further along than it was. Returns false if the
--- enemy is gone or already falling into a pit.
-function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
+-- enemy is gone or already falling into a pit. Counts for `credit`, which its slam and pit fall go to (a knock
+-- without one, as a boss throwing its own, takes that away).
+function EnemyService.knock(instance: Folder, velocity: Vector3, credit: Types.Credit?): boolean
 	local enemy = enemies[instance]
 	if not enemy or (enemy.plan and enemy.plan.pitted) or velocity.Magnitude ~= velocity.Magnitude then
 		return false
+	end
+	enemy.knockedBy = credit
+	if credit then
+		StatsService.count(credit, "knocks")
 	end
 	local time = now()
 	cancelDraw(instance, enemy, time)
@@ -1710,8 +1795,12 @@ function EnemyService.start(
 			local slamAt = enemy.slamAt
 			if slamAt and time >= slamAt then
 				enemy.slamAt = nil
-				addStatus(enemy, "Staggered", 1, time, true)
-				if EnemyService.hit(instance, EnemyRules.slamDamage(enemy.slamImpact), "Physical") then
+				local by = enemy.knockedBy
+				if by then
+					StatsService.count(by, "slams")
+				end
+				addStatus(enemy, "Staggered", 1, time, true, by)
+				if EnemyService.hit(instance, EnemyRules.slamDamage(enemy.slamImpact), "Physical", nil, by) then
 					continue
 				end
 			end
@@ -1721,14 +1810,15 @@ function EnemyService.start(
 				walk(instance, enemy, plan.knock.rejoinMax, time)
 				addStatus(enemy, "Staggered", 1, time, true)
 				refresh(instance, enemy, time)
-				if EnemyService.damage(instance, enemy.stats.maxHp * Config.BOSS_PIT_DAMAGE, "Physical", true) then
+				local damage = enemy.stats.maxHp * Config.BOSS_PIT_DAMAGE
+				if EnemyService.damage(instance, damage, "Physical", true, enemy.knockedBy) then
 					continue
 				end
 				plan = nil
 			end
 			if plan and time >= plan.endsAt then
 				if plan.pitted then
-					defeated(instance, enemy)
+					defeated(instance, enemy, true)
 					remove(instance)
 					continue
 				end

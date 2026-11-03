@@ -112,7 +112,7 @@ return function(instance: Instance): Types.Cleanup
 			for _, enemy in struck(zone, stats) do
 				DefenseService.strike(trap, stats, body, zone, enemy)
 			end
-			DefenseService.leave(stats, zone.cframe.Position)
+			DefenseService.leave(trap, stats, zone.cframe.Position)
 		end)
 	end)
 

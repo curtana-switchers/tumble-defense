@@ -119,7 +119,7 @@ return function(instance: Instance): Types.Cleanup
 				end
 			end
 		end
-		DefenseService.leave(stats, first)
+		DefenseService.leave(tower, stats, first)
 	end
 
 	local connection = RunService.Heartbeat:Connect(function()

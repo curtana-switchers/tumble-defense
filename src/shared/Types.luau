@@ -250,6 +250,10 @@ export type ArmorState = { { id: ArmorId, hp: number } }
 -- See DESIGN.md, Elements.
 export type Element = "Physical" | "Heavy" | "Water" | "Fire" | "Ice" | "Shock" | "Goo" | "Rust" | "Magic"
 
+-- Who a hit counts for in the match stats (StatsService): the player by UserId (outlasting a leave), the form
+-- that dealt it (a WeaponId or DefenseId) and the placed defense, if one. `player` is set for weapon hits only.
+export type Credit = { userId: number, form: string, defense: Model?, player: Player? }
+
 -- A key of Config.STATUSES ("Wet", "Chilled"). Plain string, like WeaponId.
 export type StatusId = string
 -- Frozen = holds still, Jitter = shakes, Slowed = small stiff moves, Wobble = dizzy sway, Struggle = tugs at
