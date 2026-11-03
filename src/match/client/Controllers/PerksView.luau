@@ -1,6 +1,6 @@
 --!strict
 -- The perks view: every perk the player holds for the run, opened at any time in the build and combat phases from
--- the HUD's Perks button (MatchHud, beside Surrender) or key J, and closed the same way or on its Close button.
+-- the HUD's Perks button (MatchHud, beside Surrender) or key Z, and closed the same way or on its Close button.
 -- A scrolling list in sections: the weapon's threads (Techniques, Infusions, Synergies; ones the current weapon
 -- can't use marked idle), trap Specializations by form, run Boons, and the team's Dares (MatchState). Each row
 -- has its kind's badge (PerkMenu.KIND_COLOR, Icons), name, what it goes on, effect and tradeoff. It frees the
@@ -23,7 +23,7 @@ local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 local ATTR = MatchRules.ATTR
 local PERK = PerkRules.ATTR
 local COLOR = Ui.COLOR
-local KEY = Enum.KeyCode.J
+local KEY = Enum.KeyCode.Z
 local MENU = "Perks"
 local WIDTH = 480
 local HEIGHT = 440

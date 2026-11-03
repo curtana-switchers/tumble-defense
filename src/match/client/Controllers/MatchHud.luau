@@ -7,7 +7,7 @@
 -- (with the ready count, key F) in the build phase, and under it a warning when the coming wave brings a boss
 -- (BossNext); in its place in combat, the boss's name and HP bar while one is out. The shop opens below this
 -- stack (`bottom`). A banner announces each wave and each cleared wave.
--- Bottom right (top left on touch screens): the Stats button (key Tab held, StatsView), the Perks button (key J,
+-- Bottom right (top left on touch screens): the Stats button (key Tab held, StatsView), the Perks button (key Z,
 -- PerksView) and Surrender (key P), which needs a second press within
 -- CONFIRM_TIME to start a vote (RequestSurrender). While a vote runs, a panel in its place shows the tally and
 -- time left with Yes/No buttons (keys Y and N). Each button shows its key with a keyboard, since the mouse is usually locked.

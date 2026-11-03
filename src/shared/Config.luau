@@ -1408,7 +1408,7 @@ Config.LOADOUT_SLOTS = 6
 Config.STARTER_TRAPS = 3
 Config.DEFAULT_TRAPS = table.freeze({ "SpringPad", "BatteringRam", "StoneCrusher" })
 Config.TEST_TRAPS = table.freeze({ "ThornHedge", "ArrowTower", "StoneCrusher", "BatteringRam", "RainCloud" })
--- Coins for each weapon or starter trap swap in the loadout menu (B) once wave 1 has started.
+-- Coins for each weapon or starter trap swap in the loadout menu (C) once wave 1 has started.
 Config.LOADOUT_SWAP_COST = 75
 -- How far (studs) a lobby player may walk from a loadout stall before its menu closes.
 Config.LOADOUT_STALL_RANGE = 14

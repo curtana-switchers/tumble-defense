@@ -1,7 +1,7 @@
 --!strict
 -- In the build phase, the build menu and placement (the coin counter is MatchHud's). Aiming always uses the
--- crosshair at screen center. B opens the loadout menu (LoadoutMenu: weapon and starter traps, LoadoutRules.swapCost)
--- and frees the cursor (CameraController.setMenuOpen) so it, the build menu and the card can be clicked; B again,
+-- crosshair at screen center. C opens the loadout menu (LoadoutMenu: weapon and starter traps, LoadoutRules.swapCost)
+-- and frees the cursor (CameraController.setMenuOpen) so it, the build menu and the card can be clicked; C again,
 -- its Close button, leaving the build phase or another menu closing it (ShopMenu) closes it. While it or the shop
 -- is open, number keys and slot buttons don't pick a defense: a toast (Ui.toast) says to close it first. Opening
 -- the shop puts away the defense being placed.
@@ -17,8 +17,8 @@
 -- blocking defense is picked, the routes enemies would take with it placed show as white lines over the floor
 -- (FlowField over the server's walk grid, FlowField.decode), red cubes mark Barricades they would smash through,
 -- and spots that would seal every route are refused. With nothing picked, aiming at a defense highlights it, shows
--- its zone and a card beside the menu (tier, HP and state, what the next tier changes and costs): U or the card's
--- button upgrades it (RequestUpgradeDefense; not while Broken), H or the card's button repairs it when damaged
+-- its zone and a card beside the menu (tier, HP and state, what the next tier changes and costs): T or the card's
+-- button upgrades it (RequestUpgradeDefense; not while Broken), V or the card's button repairs it when damaged
 -- (RequestRepairDefense, BuildRules.repairCost), X or the card's button sells it (RequestSellDefense, less its
 -- repair cost; in full while Fresh). A teammate's defense (owner still here) can only be repaired. The camera stays
 -- still while the menu is open, so the card keeps its defense while the cursor moves to it. The card works in
@@ -30,7 +30,7 @@
 -- On touch screens (TouchControls) a tap on the world aims instead of the crosshair until it's cleared: the
 -- preview moves to the tapped cell (Place, Turn and Cancel buttons; Line starts a line at it for a `line` defense,
 -- then taps pick its end), or a tapped defense gets its card (tapping
--- off it goes back to the crosshair; in combat only a tap shows a card, and an attack clears it). A Loadout button stands in for B. The touch layout has fingertip-sized
+-- off it goes back to the crosshair; in combat only a tap shows a card, and an attack clears it). A Loadout button stands in for C. The touch layout has fingertip-sized
 -- slots in a grid at the top right under their hint (each its defense's model over its price, no name), and the card at the top left under Surrender with its
 -- Upgrade and Sell in the touch controls (Sell where Loadout was; in combat over the Aim button; Upgrade turns into
 -- Repair while it is damaged; `isManaging`). Roblox's player list, which opens over that
@@ -87,12 +87,12 @@ local PREVIEW_TRANSPARENCY = 0.45
 local HOVER_ZONE_COLOR = COLOR.Coin
 -- How far the aim ray looks for a grid, in studs.
 local RAY_LENGTH = 300
-local MENU_KEY = Enum.KeyCode.B
+local MENU_KEY = Enum.KeyCode.C
 local ROTATE_KEY = Enum.KeyCode.R
 local CANCEL_KEY = Enum.KeyCode.Q
 local SELL_KEY = Enum.KeyCode.X
-local UPGRADE_KEY = Enum.KeyCode.U
-local REPAIR_KEY = Enum.KeyCode.H
+local UPGRADE_KEY = Enum.KeyCode.T
+local REPAIR_KEY = Enum.KeyCode.V
 -- One per defense that is always in the loadout, in menu order.
 local ALWAYS_KEYS = { Enum.KeyCode.G }
 local NUMBER_KEYS = {
@@ -1138,7 +1138,9 @@ function BuildController.start()
 					tapRay = nil
 				end
 				if hovered then
-					hint = if mine(hovered) then "[U] upgrade · [H] repair · [X] sell" else "[H] repair"
+					hint = if mine(hovered)
+						then `[{UPGRADE_KEY.Name}] upgrade · [{REPAIR_KEY.Name}] repair · [{SELL_KEY.Name}] sell`
+						else `[{REPAIR_KEY.Name}] repair`
 					showCard(hovered, coins)
 					local zone = DefenseRules.readZone(hovered:GetAttributes())
 					if zone then

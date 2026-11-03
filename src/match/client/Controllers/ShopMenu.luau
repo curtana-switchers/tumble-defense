@@ -8,7 +8,7 @@
 -- is tapped to replace (or a slot tapped first, an empty one too, is where it goes). Refusals show a toast
 -- (Ui.toast) with the reason. It frees the cursor (CameraController.setMenuOpen) and closes on its Close button,
 -- when the build phase ends, the player walks Config.SHOP_RANGE studs from the stall or dies, or the loadout menu
--- (B) opens. While it's open there's no placing (BuildController puts the picked defense away) and no attacking
+-- (C) opens. While it's open there's no placing (BuildController puts the picked defense away) and no attacking
 -- (WeaponController). On touch screens it's wider,
 -- with fingertip-tall buttons and a round X to close.
 -- The server checks everything again. Listeners (onEvent) hear what happens at the menu, for the stall's shopkeeper.
@@ -361,7 +361,7 @@ function ShopMenu.start()
 			slots = slots,
 			status = status,
 			warn = warn,
-			starterNote = "starter · swap with B",
+			starterNote = "starter · swap with C",
 			shopNote = "from the shop",
 			wiggle = wiggle,
 			picked = picked,

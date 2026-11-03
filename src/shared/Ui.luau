@@ -4,7 +4,7 @@
 -- `scaled`: one UIScale for all, from the safe area's size against REFERENCE, so the same pixel layout fits a
 -- phone and a 1080p screen; a panel taller than the safe area (less margins) shrinks a little more to fit it.
 -- Inside a panel, keep laying things out in pixels.
--- Key hints ([F], [B] ...) only show with a keyboard (`key`, `hint`); `onLayout` runs a function now and
+-- Key hints ([F], [C] ...) only show with a keyboard (`key`, `hint`); `onLayout` runs a function now and
 -- whenever that changes, so touch screens can keep their bottom corners free for touch controls. A device with
 -- both touch and a keyboard switches with the last input it got. On touch screens every button is at least
 -- `TAP` panel pixels tall (`tap`), about a fingertip on screen even at the smallest scale.
