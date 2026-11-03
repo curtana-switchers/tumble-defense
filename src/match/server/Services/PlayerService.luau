@@ -1,14 +1,17 @@
 --!strict
 -- Match players' characters: puts each new character on the arena's PlayerSpawn markers, owns player HP
--- (the Humanoid's, Config.PLAYER_MAX_HP, with no natural regen; Resistance buffs lower damage taken), sets walk
+-- (the Humanoid's, Config.PLAYER_MAX_HP; Resistance buffs lower damage taken; after Config.PLAYER_REGEN_DELAY
+-- seconds unhurt it regenerates Config.PLAYER_REGEN of max HP per second times the Regen buff), sets walk
 -- speed (Config.PLAYER_WALK_SPEED times the Speed buff, BuffService) and respawns downed players after
 -- Config.PLAYER_RESPAWN_TIME. A player whose root part drops into a Tumble Pit volume goes down at once.
 -- Gameplay reads each player's server-trusted position (`position`, MoveRules), not their client-owned root part;
 -- a character that strays too far from it for too long is snapped back to it.
 -- MatchService adds and removes players.
+-- In Studio, ServerStorage.DebugDamagePlayer (BindableEvent: player, amount) calls `damage`, for tests.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local BuffService = require(script.Parent.BuffService)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
@@ -31,6 +34,8 @@ local players: { Player } = {}
 local connections: { [Player]: RBXScriptConnection } = {}
 -- Each player's trusted position, for the character it was set on. Set when the server places a character.
 local trusted: { [Player]: { character: Model, shadow: MoveRules.Shadow } } = {}
+-- Server time each player last lost HP, for regen.
+local hurtAt: { [Player]: number } = {}
 
 -- The Humanoid and root part of a match player's living character, or nil.
 function PlayerService.getAlive(player: Player): (Humanoid?, BasePart?)
@@ -74,7 +79,11 @@ end
 function PlayerService.damage(player: Player, amount: number)
 	local humanoid = PlayerService.getAlive(player)
 	if humanoid and amount > 0 then
+		local before = humanoid.Health
 		humanoid:TakeDamage(amount * (1 - BuffService.get(player, "Resistance")))
+		if humanoid.Health < before then
+			hurtAt[player] = workspace:GetServerTimeNow()
+		end
 	end
 end
 
@@ -112,7 +121,7 @@ local function setUpCharacter(player: Player, character: Model)
 	humanoid.MaxHealth = Config.PLAYER_MAX_HP
 	humanoid.Health = Config.PLAYER_MAX_HP
 	humanoid.WalkSpeed = Config.PLAYER_WALK_SPEED
-	-- Roblox's default regen script; HP only refills between waves.
+	-- Roblox's default regen script; ours runs in the Heartbeat loop.
 	local regen = character:WaitForChild("Health", 5)
 	if regen then
 		regen:Destroy()
@@ -154,6 +163,7 @@ function PlayerService.remove(player: Player)
 		connections[player] = nil
 	end
 	trusted[player] = nil
+	hurtAt[player] = nil
 	BuffService.clear(player)
 end
 
@@ -207,6 +217,18 @@ function PlayerService.start(matchArena: Model)
 				end
 			end
 		end
+		local time = workspace:GetServerTimeNow()
+		for _, player in players do
+			local humanoid = PlayerService.getAlive(player)
+			if
+				humanoid
+				and humanoid.Health < humanoid.MaxHealth
+				and time - (hurtAt[player] or -math.huge) >= Config.PLAYER_REGEN_DELAY
+			then
+				local heal = humanoid.MaxHealth * Config.PLAYER_REGEN * BuffService.get(player, "Regen") * dt
+				humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + heal)
+			end
+		end
 	end)
 	task.spawn(function()
 		while true do
@@ -219,6 +241,17 @@ function PlayerService.start(matchArena: Model)
 			end
 		end
 	end)
+end
+
+if RunService:IsStudio() then
+	local debugDamage = Instance.new("BindableEvent")
+	debugDamage.Name = "DebugDamagePlayer"
+	debugDamage.Event:Connect(function(player: unknown, amount: unknown)
+		if typeof(player) == "Instance" and player:IsA("Player") and typeof(amount) == "number" then
+			PlayerService.damage(player, amount)
+		end
+	end)
+	debugDamage.Parent = ServerStorage
 end
 
 return PlayerService

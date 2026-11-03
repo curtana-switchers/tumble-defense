@@ -383,9 +383,9 @@ export type DefenseKind = "Trap" | "Tower" | "Block"
 -- nearest.
 export type TargetMode = "First" | "Strongest" | "Closest"
 
--- What a player buff changes (ModifierRules): Speed and Damage are multipliers, Resistance the share of
--- incoming damage taken off.
-export type BuffKind = "Speed" | "Damage" | "Resistance"
+-- What a player buff changes (ModifierRules): Speed, Damage and Regen (HP regen rate) are multipliers,
+-- Resistance the share of incoming damage taken off.
+export type BuffKind = "Speed" | "Damage" | "Resistance" | "Regen"
 
 -- Which way a defense's hit launches enemies: along its arrow, straight out of its surface, away from its
 -- zone's middle, or not at all.

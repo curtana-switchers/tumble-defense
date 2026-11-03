@@ -1159,6 +1159,10 @@ Config.ROUTE_GHOST_COLOR = Color3.fromRGB(190, 225, 255)
 
 -- Players.
 Config.PLAYER_MAX_HP = 100
+-- After PLAYER_REGEN_DELAY seconds without taking damage, players heal PLAYER_REGEN share of max HP per second,
+-- times their Regen buff (products speed it up).
+Config.PLAYER_REGEN_DELAY = 5
+Config.PLAYER_REGEN = 0.04
 -- Above the fastest enemy's speed, so melee players can catch Goblins.
 Config.PLAYER_WALK_SPEED = 20
 -- Player buffs (ModifierRules): a Resistance buff takes off at most this share of incoming damage.

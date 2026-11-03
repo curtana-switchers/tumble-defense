@@ -1,7 +1,7 @@
 --!strict
 -- Player buffs (ModifierRules): each match player's buffs by source, the strongest of each kind mirrored to the
 -- player's ModifierRules.ATTR attributes for clients. PlayerService reads `get` for walk speed (and the movement
--- check) and resistance, WeaponService for damage. Buffs last until their time runs out or `remove`; `clear`
+-- check), resistance and HP regen, WeaponService for damage. Buffs last until their time runs out or `remove`; `clear`
 -- drops a player's buffs when they leave the match.
 -- In Studio, ServerStorage.DebugBuffPlayer (BindableEvent: player, source, kind, value, seconds) adds one, for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -35,6 +35,7 @@ local function refresh(player: Player)
 	mirror("Speed")
 	mirror("Damage")
 	mirror("Resistance")
+	mirror("Regen")
 end
 
 -- Gives `player` a `kind` buff of `value` from `source` for `duration` seconds (nil = until removed), replacing
@@ -109,7 +110,7 @@ if RunService:IsStudio() then
 			and player:IsA("Player")
 			and typeof(source) == "string"
 			and typeof(kind) == "string"
-			and (kind == "Speed" or kind == "Damage" or kind == "Resistance")
+			and (kind == "Speed" or kind == "Damage" or kind == "Resistance" or kind == "Regen")
 			and typeof(value) == "number"
 			and (seconds == nil or typeof(seconds) == "number")
 		then

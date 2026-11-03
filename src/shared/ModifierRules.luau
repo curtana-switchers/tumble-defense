@@ -24,6 +24,7 @@ local ATTR: { [BuffKind]: string } = {
 	Speed = "BuffSpeed",
 	Damage = "BuffDamage",
 	Resistance = "BuffResistance",
+	Regen = "BuffRegen",
 }
 ModifierRules.ATTR = table.freeze(ATTR)
 
