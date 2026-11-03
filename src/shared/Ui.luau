@@ -400,14 +400,15 @@ function Ui.rowButton(
 	return button
 end
 
--- The tallest a scaled panel can be, in panel pixels, and still fit the screen at the smallest scale; a taller
--- one scrolls part of itself instead of shrinking below it. Huge until the screen is measured.
+-- The tallest a scaled panel can be, in panel pixels, and still fit the screen at the current scale; a taller
+-- one scrolls part of itself instead of shrinking (which would squeeze its text and buttons). Huge until the
+-- screen is measured.
 function Ui.fitHeight(): number
 	local size = if probe then probe.AbsoluteSize else Vector2.zero
 	if size.Y <= 0 then
 		return math.huge
 	end
-	return math.floor((size.Y - 2 * Ui.MARGIN - PLAQUE_ROOM) / MIN_SCALE)
+	return math.floor((size.Y - 2 * Ui.MARGIN - PLAQUE_ROOM) / scale)
 end
 
 -- A vertical list inside a panel that scrolls by drag or wheel once its canvas is taller than it, with a brass

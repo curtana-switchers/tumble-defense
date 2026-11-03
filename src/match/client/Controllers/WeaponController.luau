@@ -1,5 +1,5 @@
 --!strict
--- Attack input and local feedback for the equipped weapon, plus the HP bar, respawn countdown and the
+-- Attack input and local feedback for the equipped weapon, plus the HP bar, the weapon's name over it, respawn countdown and the
 -- cursor key hint (CameraController.cursorHint), all hidden once the match ends.
 -- Left mouse attacks (not while placing a defense or in the shop) where the character faces, pitched toward the crosshair and
 -- turned toward the enemy nearest it by aim assist (WeaponRules.assist, more on touch screens):
@@ -537,13 +537,14 @@ function WeaponController.start()
 	crosshairStroke.Parent = crosshair
 	crosshairGui.Parent = player:WaitForChild("PlayerGui")
 
-	-- Bottom middle, between the corners touch controls use: HP bar, cursor hint above it.
+	-- Bottom middle, between the corners touch controls use: HP bar, the weapon's name above it, cursor hint
+	-- above that.
 	local gui = Ui.screen("WeaponHud")
 	local bars = Instance.new("Frame")
 	bars.Name = "Bars"
 	bars.AnchorPoint = Vector2.new(0.5, 1)
 	bars.Position = UDim2.new(0.5, 0, 1, -Ui.MARGIN)
-	bars.Size = UDim2.fromOffset(280, 56)
+	bars.Size = UDim2.fromOffset(280, 74)
 	bars.BackgroundTransparency = 1
 	bars.Parent = gui
 	Ui.scaled(bars)
@@ -553,10 +554,16 @@ function WeaponController.start()
 	bar.Size = UDim2.fromOffset(280, 30)
 	fill.BackgroundColor3 = COLOR.Health
 
-	-- Above the HP bar: how to free or relock the cursor.
+	local weaponLabel = Ui.label(bars, "WeaponName", nil, "Small")
+	weaponLabel.AnchorPoint = Vector2.new(0.5, 1)
+	weaponLabel.Position = UDim2.new(0.5, 0, 1, -34)
+	weaponLabel.Size = UDim2.fromOffset(280, 16)
+	weaponLabel.TextColor3 = COLOR.Brass
+
+	-- Above the weapon's name: how to free or relock the cursor.
 	local cursorHint = Ui.label(bars, "CursorHint")
 	cursorHint.AnchorPoint = Vector2.new(0.5, 1)
-	cursorHint.Position = UDim2.new(0.5, 0, 1, -36)
+	cursorHint.Position = UDim2.new(0.5, 0, 1, -54)
 	cursorHint.Size = UDim2.fromOffset(220, 20)
 	cursorHint.TextTransparency = 0.2
 
@@ -772,13 +779,13 @@ function WeaponController.start()
 
 		if humanoid and alive then
 			fill.Size = UDim2.fromScale(math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1), 1)
-			barLabel.Text =
-				`{math.ceil(humanoid.Health)}/{humanoid.MaxHealth} · {if stats then stats.displayName else ""}`
+			barLabel.Text = `{math.ceil(humanoid.Health)}/{humanoid.MaxHealth}`
 		else
 			fill.Size = UDim2.fromScale(0, 1)
 			local left = if diedAt then Config.PLAYER_RESPAWN_TIME - (os.clock() - diedAt) else 0
 			barLabel.Text = `Respawning in {math.max(0, math.ceil(left))}`
 		end
+		weaponLabel.Text = if stats then string.upper(stats.displayName) else ""
 
 		local padUsable = attackPad.label.Visible
 		if attackPad.pressed and padUsable then

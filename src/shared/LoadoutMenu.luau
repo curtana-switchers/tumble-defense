@@ -134,8 +134,9 @@ function LoadoutMenu.start(options: Options)
 
 	local trapItems: { [Types.DefenseId]: LoadoutBar.Item } = {}
 	local bar: LoadoutBar.Bar
-	-- The layout (`fit`): panel width, where the list starts, its content height and how much of it shows.
-	local shape = { width = WIDTH, top = 0, content = 0, rows = 0, visible = -1 }
+	-- The layout (`fit`): panel width, where the list starts, its content height, how much of it shows and the
+	-- bar's height.
+	local shape = { width = WIDTH, top = 0, content = 0, rows = 0, visible = -1, bar = 0 }
 	local nudged = false
 
 	-- How far the list can scroll and where it is, in panel pixels (CanvasPosition is in screen pixels).
@@ -233,7 +234,7 @@ function LoadoutMenu.start(options: Options)
 
 	-- Shows as much of the list as the screen has room for (Ui.fitHeight), the bar under it.
 	local function fit()
-		local barHeight = bar.layout(shape.width, 0)
+		local barHeight = shape.bar
 		local room = Ui.fitHeight() - shape.top - LIST_GAP - barHeight - Ui.PAD
 		local visible = math.min(shape.content, math.max(math.floor(shape.rows * MIN_LIST_ROWS), room))
 		if visible == shape.visible then
@@ -275,6 +276,8 @@ function LoadoutMenu.start(options: Options)
 			Ui.placeInRow(trapItems[id].button, width, column, columns, y + row * (height + Ui.GAP), height)
 		end
 		shape.content = y + trapRows * (height + Ui.GAP) - Ui.GAP
+		-- Measured here, where `fit` places it next.
+		shape.bar = bar.layout(width, 0)
 		shape.visible = -1
 		fit()
 	end)

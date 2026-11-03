@@ -1744,6 +1744,14 @@ function EnemyService.setRoutes(routes: { FlowField.Route }, smash: { FlowField.
 		field.routes[r] = nil
 		routeBreaks[r] = nil
 	end
+	local walking = {}
+	for _, list in current do
+		for _, r in list do
+			table.insert(walking, r)
+		end
+	end
+	table.sort(walking)
+	folder:SetAttribute(ATTR.WalkRoutes, table.concat(walking, ","))
 	spawnTurn = 0
 	table.clear(routeTurns)
 	routesVersion += 1

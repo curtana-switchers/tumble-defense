@@ -1,5 +1,5 @@
 --!strict
--- Route ghosts: in the build phase (not in the test range), see-through ordinary enemies (not bosses, Ranged or Casters) walk each route (the Enemies folder's Route<r>) from its
+-- Route ghosts: in the build phase (not in the test range), see-through ordinary enemies (not bosses, Ranged or Casters) walk each route new enemies take (the Enemies folder's WalkRoutes) from its
 -- spawn to the Core on a loop, one every Config.ROUTE_GHOST_SPACING studs, so players see where enemies will
 -- go. They fade in at the spawn and out at the Core, and start over when the routes change. Local only.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -99,8 +99,12 @@ function RouteGhosts.start()
 	local function build()
 		clear()
 		startedAt = os.clock()
-		for _, path in EnemyRules.readField(enemyFolder:GetAttributes()).routes do
-			if path.length > 0 then
+		-- Only the routes new ordinary enemies walk: not the smash routes or older enemies' routes.
+		local attributes = enemyFolder:GetAttributes()
+		local routes = EnemyRules.readField(attributes).routes
+		for _, r in EnemyRules.walkRoutes(attributes) do
+			local path = routes[r]
+			if path and path.length > 0 then
 				local count = math.max(1, math.floor(path.length / Config.ROUTE_GHOST_SPACING))
 				for i = 0, count - 1 do
 					table.insert(ghosts, newGhost(path, path.length * i / count))

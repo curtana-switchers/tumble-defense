@@ -20,7 +20,8 @@ EnemyRules.TAG = "Enemy"
 -- count of 2 or more and its server time. Multiplier = its Combo Multiplier, set when it dies with one
 -- above 1 (EnemyRules.comboMultiplier). Aura = its AuraId (Enchanted), Elite = true on an Elite, both set at spawn (an Elite's trait attributes: below). Statuses: StatusRules.attr. Armor pieces: ArmorRules.attr.
 -- The Enemies folder holds each route r as Route<r>Waypoint1..N (Vector3, on the ground) with Route<r>Width1..N
--- (free half-widths, FlowField), RoutesVersion (counts route changes), the floor bounds as BoundsMin/BoundsMax and the pits as Pit1..PitN (CFrame) with PitSize1..PitSizeN.
+-- (free half-widths, FlowField), WalkRoutes (the indices new ordinary enemies walk, comma-separated: the rest are
+-- smash routes and ones older enemies still walk), RoutesVersion (counts route changes), the floor bounds as BoundsMin/BoundsMax and the pits as Pit1..PitN (CFrame) with PitSize1..PitSizeN.
 EnemyRules.ATTR = table.freeze({
 	Kind = "Kind",
 	Route = "Route",
@@ -90,6 +91,7 @@ EnemyRules.ATTR = table.freeze({
 	BoundsMin = "BoundsMin",
 	BoundsMax = "BoundsMax",
 	RoutesVersion = "RoutesVersion",
+	WalkRoutes = "WalkRoutes",
 })
 
 -- The attribute holding a boss attack's `index`th landing point (BossTarget for the first; Mortar Barrage has more).
@@ -238,6 +240,18 @@ function EnemyRules.readField(attributes: { [string]: unknown }): Types.EnemyFie
 		min = if typeof(min) == "Vector3" then min else Vector3.one * -math.huge,
 		max = if typeof(max) == "Vector3" then max else Vector3.one * math.huge,
 	}
+end
+
+-- The route indices new ordinary enemies walk, from the Enemies folder's WalkRoutes attribute.
+function EnemyRules.walkRoutes(attributes: { [string]: unknown }): { number }
+	local list = {}
+	local value = attributes[EnemyRules.ATTR.WalkRoutes]
+	if typeof(value) == "string" then
+		for index in string.gmatch(value, "%d+") do
+			table.insert(list, tonumber(index) :: number)
+		end
+	end
+	return list
 end
 
 -- The walk grid from FlowField.encode's attributes (the FlowField.FOLDER folder's), or nil until they are all
