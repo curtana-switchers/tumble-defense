@@ -1718,9 +1718,10 @@ Config.DAILY_GOALS = table.freeze({
 }) :: { { id: string, text: string, stat: string, goal: number, cogs: number, xp: number } }
 -- Unlocks (UnlockRules, DESIGN: Saved progression): a form that isn't `starter` is locked until bought with Cogs in
 -- the lobby's unlock viewer, then it joins that player's starter pool for good. Its Cog price is its shop `price`
--- times `scale`, rounded to the nearest `round` (traps 250-400, weapons 400). Provisional (2026-11-03, for the
--- user's review): about 3 wins an unlock with the track's Cogs.
-Config.UNLOCK_PRICE = table.freeze({ scale = 1.5, round = 50 })
+-- times `scale`, rounded to the nearest `round` (traps 450-650, weapons 650). Provisional (0.4.7.1, for the
+-- user's review; tests/Economy.luau): the first unlock after about 3 runs, all of them after about 35, counting
+-- the track, achievements and daily goals (1.5x had them all in 18).
+Config.UNLOCK_PRICE = table.freeze({ scale = 2.5, round = 50 })
 -- Coins for each weapon or starter trap swap in the loadout menu (C) once wave 1 has started.
 Config.LOADOUT_SWAP_COST = 75
 -- How far (studs) a lobby player may walk from a loadout stall before its menu closes.
