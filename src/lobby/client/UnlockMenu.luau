@@ -1,0 +1,205 @@
+--!strict
+-- Lobby: the unlock viewer, a menu of every locked weapon and trap (UnlockRules.LOCKED) with its Cog price, the
+-- ones already unlocked ticked. Tapping a locked one picks it; the button under the list unlocks it
+-- (RequestUnlockForm), and a toast says when it joined the starter picks. Reads the player attributes
+-- UnlockRules.ATTR.Unlocks and AccountRules.ATTR.Cogs. AccountPanel opens and closes it (`new`).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Icons = require(ReplicatedStorage.Shared.Icons)
+local LoadoutBar = require(ReplicatedStorage.Shared.LoadoutBar)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Ui = require(ReplicatedStorage.Shared.Ui)
+local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
+local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
+
+local COLOR = Ui.COLOR
+local WIDTH = 620
+local TOUCH_WIDTH = 680
+local MAX_HEIGHT = 480
+local COLUMNS = 3
+local ITEM_HEIGHT = 58
+-- The info line under the plaque, then the list.
+local INFO_Y = 40
+local LIST_Y = 66
+
+export type Menu = {
+	menu: Frame,
+	close: TextButton,
+	-- Call when it opens: clears the pick and scrolls to the top.
+	opened: () -> (),
+}
+
+local UnlockMenu = {}
+
+local function nameOf(id: string): string
+	local stats = Config.WEAPONS[id] or Config.DEFENSES[id]
+	return stats.displayName
+end
+
+-- What a form is, in a few words.
+local function kindOf(id: string): string
+	local weapon = Config.WEAPONS[id]
+	if weapon then
+		return `Weapon · {WeaponRules.framework(weapon).displayName}`
+	end
+	local defense = Config.DEFENSES[id]
+	return `{defense.family} · {table.concat(defense.surfaces, "/")}`
+end
+
+-- Builds the menu (hidden) in `gui`; `key` is the key that also closes it.
+function UnlockMenu.new(gui: ScreenGui, key: string): Menu
+	local player = Players.LocalPlayer
+	local request = Remotes.get("RequestUnlockForm")
+
+	local menu = Ui.menu(gui, "Unlocks", "UNLOCKS")
+	menu.AnchorPoint = Vector2.new(0.5, 0.5)
+	menu.Position = UDim2.fromScale(0.5, 0.5)
+	menu.Visible = false
+	Ui.scaled(menu)
+	local close = Ui.closeButton(menu, key)
+	local info = Ui.line(menu, "Info", INFO_Y, 20, "Unlocked forms join your starter picks for good", "Small")
+	info.TextXAlignment = Enum.TextXAlignment.Left
+	local cogs = Icons.tag(menu, "Cogs", "Small")
+	cogs.frame.AnchorPoint = Vector2.new(1, 0)
+	cogs.label.TextColor3 = COLOR.Brass
+	local list = Ui.scroller(menu, "List")
+	local unlockButton = Ui.button(menu, "Unlock")
+
+	local function title(name: string, text: string): TextLabel
+		local label = Ui.line(list, name, 0, 16, text, "Small")
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextColor3 = COLOR.Brass
+		return label
+	end
+	local weaponTitle = title("WeaponTitle", "WEAPONS")
+	local trapTitle = title("TrapTitle", "TRAPS")
+
+	local picked: string? = nil
+	local items: { [string]: LoadoutBar.Item } = {}
+	local weapons: { string }, traps: { string } = {}, {}
+	for _, id in UnlockRules.LOCKED do
+		table.insert(if Config.WEAPONS[id] then weapons else traps, id)
+	end
+
+	local function state(): ({ string }, number)
+		local owned = player:GetAttribute(AccountRules.ATTR.Cogs)
+		return UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks)),
+			if type(owned) == "number" then owned else 0
+	end
+
+	local function refresh()
+		local unlocks, owned = state()
+		cogs.set("Cog", `You have {owned}`)
+		for id, item in items do
+			local price = UnlockRules.price(id)
+			if table.find(unlocks, id) then
+				item.set(id, `Unlocked ✓ · {kindOf(id)}`, nil, true, false)
+			else
+				item.set(id, kindOf(id), tostring(price), owned >= price, picked == id, "Cog")
+			end
+		end
+		local problem = if picked then UnlockRules.problem(picked, unlocks, owned) else nil
+		if picked and problem ~= "Owned" then
+			local price = UnlockRules.price(picked)
+			unlockButton.Text = if problem == "TooPoor"
+				then `Need {price - owned} more Cogs for {nameOf(picked)}`
+				else `Unlock {nameOf(picked)} · {price} Cogs`
+			Ui.paint(unlockButton, if problem then COLOR.Off else COLOR.Good, problem == nil)
+		else
+			picked = nil
+			unlockButton.Text = "Tap a locked form to pick it"
+			Ui.paint(unlockButton, COLOR.Off, false)
+		end
+	end
+
+	for _, id in UnlockRules.LOCKED do
+		local item = LoadoutBar.item(list, id)
+		item.button.Activated:Connect(function()
+			local unlocks = state()
+			if table.find(unlocks, id) then
+				Ui.toast(`{nameOf(id)} is unlocked · pick it at the loadout stall`)
+				return
+			end
+			picked = if picked == id then nil else id
+			refresh()
+		end)
+		items[id] = item
+	end
+
+	unlockButton.Activated:Connect(function()
+		local id = picked
+		if not id then
+			return
+		end
+		local unlocks, owned = state()
+		local problem = UnlockRules.problem(id, unlocks, owned)
+		if problem == "TooPoor" then
+			Ui.toast(`Not enough Cogs · need {UnlockRules.price(id)}`)
+		elseif problem == nil then
+			request:FireServer(id)
+		end
+	end)
+
+	local known = state()
+	player:GetAttributeChangedSignal(UnlockRules.ATTR.Unlocks):Connect(function()
+		local unlocks = state()
+		for _, id in unlocks do
+			if not table.find(known, id) then
+				Ui.toast(`{nameOf(id)} unlocked! It's in your starter picks`)
+			end
+		end
+		known = unlocks
+		refresh()
+	end)
+	player:GetAttributeChangedSignal(AccountRules.ATTR.Cogs):Connect(refresh)
+
+	local width = WIDTH
+	local content = 0
+	local buttonHeight = 0
+	local function fit()
+		local height = math.min(MAX_HEIGHT, Ui.fitHeight())
+		menu.Size = UDim2.fromOffset(width, height)
+		local listHeight = height - LIST_Y - Ui.GAP - buttonHeight - Ui.PAD
+		list.Position = UDim2.fromOffset(0, LIST_Y)
+		list.Size = UDim2.fromOffset(width, listHeight)
+		list.CanvasSize = UDim2.fromOffset(0, content)
+		unlockButton.Position = UDim2.fromOffset(Ui.PAD, height - Ui.PAD - buttonHeight)
+		unlockButton.Size = UDim2.fromOffset(width - 2 * Ui.PAD, buttonHeight)
+	end
+	Ui.onLayout(function(touch)
+		width = if touch then TOUCH_WIDTH else WIDTH
+		local height = Ui.tap(ITEM_HEIGHT)
+		buttonHeight = Ui.tap(36)
+		cogs.frame.Position = UDim2.new(1, -Ui.PAD, 0, INFO_Y)
+		local y = 0
+		for _, section in { { label = weaponTitle, ids = weapons }, { label = trapTitle, ids = traps } } do
+			section.label.Position = UDim2.fromOffset(Ui.PAD, y)
+			y += 18
+			for i, id in section.ids do
+				local column, row = (i - 1) % COLUMNS + 1, (i - 1) // COLUMNS
+				Ui.placeInRow(items[id].button, width, column, COLUMNS, y + row * (height + Ui.GAP), height)
+			end
+			y += math.ceil(#section.ids / COLUMNS) * (height + Ui.GAP) + 8
+		end
+		content = y
+		fit()
+	end)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	refresh()
+
+	return {
+		menu = menu,
+		close = close,
+		opened = function()
+			picked = nil
+			list.CanvasPosition = Vector2.zero
+			fit()
+			refresh()
+		end,
+	}
+end
+
+return UnlockMenu

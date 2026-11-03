@@ -18,6 +18,8 @@ export type Data = {
 	-- Owned TitleIds and CosmeticIds (Config.TITLES, Config.COSMETICS), first earned first.
 	titles: { string },
 	cosmetics: { string },
+	-- Unlocked forms (Common.Unlocks, UnlockRules), first unlocked first.
+	unlocks: { string },
 }
 
 local ProfileSchema = {}
@@ -36,6 +38,7 @@ function ProfileSchema.template(): Data
 		cogs = 0,
 		titles = {},
 		cosmetics = {},
+		unlocks = {},
 	}
 end
 

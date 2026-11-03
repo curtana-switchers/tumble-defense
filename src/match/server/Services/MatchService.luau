@@ -356,6 +356,9 @@ local function addPlayer(player: Player)
 		if run then run.weapon else WeaponRules.pick(own.weapons, player.UserId),
 		if run then run.slots else LoadoutRules.startingTraps(own, player.UserId)
 	)
+	if not run and not sandbox then
+		LoadoutService.checkUnlocks(player)
+	end
 	-- Back in the same build phase: the same offers and reroll price.
 	local sameShop = run ~= nil and match.phase == "Build" and run.shopFor == buildKey()
 	ShopService.add(player, if sameShop and run then run.shop else nil)

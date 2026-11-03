@@ -63,6 +63,9 @@ Remotes.NAMES = table.freeze({
 	"RequestRangeDummy",
 	-- () Test range only: clears every lane's readout (walking dummies start over) and the caller's weapon readout.
 	"RequestRangeReset",
+	-- (formId) Lobby: unlock a locked weapon or trap for its Cog price (UnlockRules.problem); it joins your
+	-- starter pool for good.
+	"RequestUnlockForm",
 	-- () Match: the server answers on the same remote with the match stats (StatsRules.Snapshot).
 	"RequestStats",
 	-- Server to client only: ({ LevelRules.Gain }) the form XP the match banked for this player (end screen).

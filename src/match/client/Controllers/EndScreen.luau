@@ -1,6 +1,6 @@
 --!strict
 -- Shows the match result (win, loss or surrender), the wave it ended on, the team's score, the match stats'
--- highlights (StatsRules.highlights), the account XP the match banked (AccountXp: a bar that fills up, and on a
+-- highlights (StatsRules.highlights), the account XP and Cogs the match banked (AccountXp: a bar that fills up, and on a
 -- level-up a gold LEVEL UP! line with the reward track's payout and a chime), the form XP the match banked (FormXp: each form's bar, level and XP gained,
 -- most gained first; past the cap the bar fills toward the next mastery star), a Stats button that opens all the stats (StatsView), and the countdown back to the lobby.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
@@ -180,9 +180,10 @@ function EndScreen.start()
 			local before, intoBefore, needBefore = AccountRules.level(gain.xp - gain.gained)
 			local after, into, need = AccountRules.level(gain.xp)
 			rewarded = after > before
+			local cogs = if gain.cogs > 0 then ` · +{gain.cogs} Cogs` else ""
 			accountLabel.Text = if rewarded
-				then `Lv {before} → {after} · +{gain.gained} XP`
-				else `Lv {after} · {into}/{need} · +{gain.gained} XP`
+				then `Lv {before} → {after} · +{gain.gained} XP{cogs}`
+				else `Lv {after} · {into}/{need} · +{gain.gained} XP{cogs}`
 			accountFill.BackgroundColor3 = if rewarded then COLOR.Coin else COLOR.Build
 			accountFill.Size = UDim2.fromScale(intoBefore / needBefore, 1)
 			local info = TweenInfo.new(FILL_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -218,7 +219,8 @@ function EndScreen.start()
 					end
 				end
 			end
-			valid = { xp = gain.xp, gained = gain.gained, rewards = rewards }
+			local cogs = if type(gain.cogs) == "number" then gain.cogs else 0
+			valid = { xp = gain.xp, gained = gain.gained, cogs = cogs, rewards = rewards }
 		end
 		showAccount(valid)
 	end)

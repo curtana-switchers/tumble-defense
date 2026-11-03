@@ -72,9 +72,9 @@ export type Bar = {
 
 export type Item = {
 	button: TextButton,
-	-- Shows item `id` with its name, a line under it and an optional third one (a price, after a coin);
-	-- usable or faded, rimmed (picked, held) or not.
-	set: (id: string, sub: string, extra: string?, usable: boolean, rimmed: boolean) -> (),
+	-- Shows item `id` with its name, a line under it and an optional third one (a price, after a coin, or the
+	-- icon `extraIcon`); usable or faded, rimmed (picked, held) or not.
+	set: (id: string, sub: string, extra: string?, usable: boolean, rimmed: boolean, extraIcon: Icons.Kind?) -> (),
 }
 
 local LoadoutBar = {}
@@ -231,7 +231,14 @@ function LoadoutBar.item(parent: Instance, name: string): Item
 	local extra = price.label
 	local shown: string? = nil
 
-	local function set(id: string, subText: string, extraText: string?, usable: boolean, rimmed: boolean)
+	local function set(
+		id: string,
+		subText: string,
+		extraText: string?,
+		usable: boolean,
+		rimmed: boolean,
+		extraIcon: Icons.Kind?
+	)
 		if shown ~= id then
 			shown = id
 			LoadoutBar.paintIcon(icon, id)
@@ -239,7 +246,8 @@ function LoadoutBar.item(parent: Instance, name: string): Item
 		local stats = statsOf(id)
 		title.Text = if stats then stats.displayName else id
 		sub.Text = subText
-		price.set("Coin", extraText or "")
+		price.set(extraIcon or "Coin", extraText or "")
+		price.label.TextColor3 = if extraIcon == "Cog" then COLOR.Brass else COLOR.Coin
 		price.frame.Visible = extraText ~= nil
 		sub.Size = UDim2.new(1, -textX, 1, -ITEM_LINE - (if extraText then ITEM_LINE else 0))
 		Ui.paint(button, if usable or rimmed then nil else COLOR.Off)

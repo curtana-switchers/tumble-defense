@@ -1,6 +1,7 @@
 --!strict
 -- Pure shop rules plus the attribute names ShopService sets for clients. Testable through MCP.
--- The shop sells every trap and weapon (both pools). Each build phase a player gets Config.SHOP_OFFERS random
+-- The shop sells every trap and weapon (both pools; a form the player hasn't unlocked is a preview for that run,
+-- UnlockRules). Each build phase a player gets Config.SHOP_OFFERS random
 -- items they don't have and may reroll them once for Config.SHOP_REROLL_COST coins. A bought trap goes into an
 -- empty slot, or with every slot full replaces the one the player picks; a bought weapon replaces theirs.
 -- After the gold reroll, more cost Robux (Config.PRODUCTS.ShopReroll): a paid random item, so its odds are shown

@@ -10,8 +10,9 @@ local TRACK = Config.REWARD_TRACK
 
 -- What one level pays: Cogs, and maybe a TitleId and a CosmeticId.
 export type Reward = { level: number, cogs: number, title: string?, cosmetic: string? }
--- A run's account XP banked: saved XP after, how much this bank added, and the rewards of the levels it reached.
-export type Gain = { xp: number, gained: number, rewards: { Reward } }
+-- A run's account XP banked: saved XP after, how much this bank added, the Cogs the run paid (Config.RUN_COGS) and
+-- the rewards of the levels it reached.
+export type Gain = { xp: number, gained: number, cogs: number, rewards: { Reward } }
 
 local AccountRules = {}
 
@@ -27,6 +28,11 @@ AccountRules.TRACK_LEVELS = #TRACK
 -- The XP for clearing `waves` waves, and winning when `won`.
 function AccountRules.xp(waves: number, won: boolean): number
 	return math.max(0, waves) * LEVEL.wave + if won then LEVEL.win else 0
+end
+
+-- The Cogs a run pays for clearing `waves` waves, and winning when `won`.
+function AccountRules.cogs(waves: number, won: boolean): number
+	return math.max(0, waves) * Config.RUN_COGS.wave + if won then Config.RUN_COGS.win else 0
 end
 
 -- XP to go from level `level` - 1 to `level`.

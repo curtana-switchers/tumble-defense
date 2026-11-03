@@ -1,6 +1,7 @@
 --!strict
 -- Client only, used by both places: the loadout menu, centered on screen. The starter weapons, then the starter
--- traps, over the loadout bar (LoadoutBar). Tapping a weapon equips it (RequestEquipWeapon); tapping a trap puts
+-- traps (the player's starter pool: starter forms plus their unlocks, UnlockRules.ATTR.Unlocks, laid out again when
+-- it changes), over the loadout bar (LoadoutBar). Tapping a weapon equips it (RequestEquipWeapon); tapping a trap puts
 -- it in the first empty starter slot (RequestSetStarterTrap), and with none empty the starter slots wiggle until
 -- one is tapped to replace. Tapping a starter slot first picks where the next trap goes (one already in another
 -- starter slot trades places). Each item flies into its slot and shows its form level (LevelRules) once past 0. Refusals show a toast (Ui.toast) with the reason.
@@ -22,6 +23,7 @@ local LoadoutRules = require(script.Parent.LoadoutRules)
 local Remotes = require(script.Parent.Remotes)
 local Types = require(script.Parent.Types)
 local Ui = require(script.Parent.Ui)
+local UnlockRules = require(script.Parent.UnlockRules)
 local WeaponRules = require(script.Parent.WeaponRules)
 
 export type Options = {
@@ -75,12 +77,12 @@ function LoadoutMenu.start(options: Options)
 	local screen = Ui.screen("LoadoutMenu", 5)
 	screen.Enabled = false
 
-	local weapons, traps, limit = LoadoutRules.pool(options.sandbox)
+	local function unlocks(): { string }
+		return UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
+	end
+	-- The pool shown (laid out by `layout`); an item for every form is made up front.
+	local weapons, traps, limit = LoadoutRules.pool(options.sandbox, unlocks())
 	local columns = if options.sandbox then SANDBOX_COLUMNS else COLUMNS
-	local trapRows = math.ceil(#traps / columns)
-	-- Weapons in the traps' columns, so every name fits.
-	local weaponColumns = math.min(#weapons, columns)
-	local weaponRows = math.ceil(#weapons / weaponColumns)
 	local panel = Ui.menu(screen, "Loadout", "LOADOUT")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
@@ -161,8 +163,13 @@ function LoadoutMenu.start(options: Options)
 	-- Puts trap `id` in starter slot `index`, flying in from `from`.
 	local function put(index: number, id: Types.DefenseId, from: GuiObject)
 		pending, picked = nil, nil
-		local new, changed =
-			LoadoutRules.setStarterTrap(LoadoutRules.readSlots(player:GetAttributes()), index, id, options.sandbox)
+		local new, changed = LoadoutRules.setStarterTrap(
+			LoadoutRules.readSlots(player:GetAttributes()),
+			index,
+			id,
+			options.sandbox,
+			unlocks()
+		)
 		if not new or (changed and tooPoor(options.swapCost())) then
 			return
 		end
@@ -186,7 +193,7 @@ function LoadoutMenu.start(options: Options)
 	end)
 
 	local weaponItems: { [Types.WeaponId]: LoadoutBar.Item } = {}
-	for _, id in weapons do
+	for _, id in LoadoutRules.SANDBOX_WEAPONS do
 		local item = LoadoutBar.item(list, id)
 		item.button.Activated:Connect(function()
 			pending, picked = nil, nil
@@ -200,7 +207,7 @@ function LoadoutMenu.start(options: Options)
 		weaponItems[id] = item
 	end
 
-	for _, id in traps do
+	for _, id in LoadoutRules.SANDBOX_TRAPS do
 		local item = LoadoutBar.item(list, id)
 		item.button.Activated:Connect(function()
 			local slots = LoadoutRules.readSlots(player:GetAttributes())
@@ -252,7 +259,20 @@ function LoadoutMenu.start(options: Options)
 		panel.Size = UDim2.fromOffset(shape.width, y + barHeight + Ui.PAD)
 	end
 
-	Ui.onLayout(function(touch)
+	local lastTouch = false
+	local function layout(touch: boolean)
+		lastTouch = touch
+		weapons, traps = LoadoutRules.pool(options.sandbox, unlocks())
+		local trapRows = math.ceil(#traps / columns)
+		-- Weapons in the traps' columns, so every name fits.
+		local weaponColumns = math.min(#weapons, columns)
+		local weaponRows = math.ceil(#weapons / weaponColumns)
+		for id, item in weaponItems do
+			item.button.Visible = table.find(weapons, id) ~= nil
+		end
+		for id, item in trapItems do
+			item.button.Visible = table.find(traps, id) ~= nil
+		end
 		local width = if options.sandbox
 			then (if touch then SANDBOX_TOUCH_WIDTH else SANDBOX_WIDTH)
 			elseif touch then TOUCH_WIDTH
@@ -281,6 +301,10 @@ function LoadoutMenu.start(options: Options)
 		shape.bar = bar.layout(width, 0)
 		shape.visible = -1
 		fit()
+	end
+	Ui.onLayout(layout)
+	player:GetAttributeChangedSignal(UnlockRules.ATTR.Unlocks):Connect(function()
+		layout(lastTouch)
 	end)
 
 	onOpened = function()

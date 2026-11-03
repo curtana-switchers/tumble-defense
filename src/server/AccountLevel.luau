@@ -3,7 +3,8 @@
 -- to clients in the player attributes AccountRules.ATTR.Xp and ATTR.Cogs when the profile loads, and raised by
 -- `bank`, which also pays the reward track for every level reached (Cogs, titles, cosmetics). `trackPaid` in the
 -- profile is the last level paid, so a level is never paid twice, and a level reached but not paid (e.g. a track
--- entry added later) is paid at the next bank. Studio: ServerStorage.DebugAccountXp (player, xp) banks XP.
+-- entry added later) is paid at the next bank. `bank` also adds the run's Cogs; `spendCogs` takes them (unlocks).
+-- Studio: ServerStorage.DebugAccountXp (player, xp, cogs?) banks XP and Cogs.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -48,17 +49,49 @@ local function pay(player: Player, data: ProfileSchema.Data): { AccountRules.Rew
 	return rewards
 end
 
--- Adds `gained` account XP to `player`'s profile and pays the levels it reaches. Returns the Gain (nil when their
--- profile isn't loaded or nothing was gained).
-function AccountLevel.bank(player: Player, gained: number): AccountRules.Gain?
+-- Adds `gained` account XP and `cogs` run Cogs to `player`'s profile and pays the levels it reaches. Returns the
+-- Gain (nil when their profile isn't loaded or nothing was gained).
+function AccountLevel.bank(player: Player, gained: number, cogs: number): AccountRules.Gain?
 	local data = Profiles.get(player)
-	if not data or gained <= 0 then
+	gained, cogs = math.max(0, gained), math.max(0, cogs)
+	if not data or gained + cogs <= 0 then
 		return nil
 	end
 	data.accountXp += gained
+	if cogs > 0 then
+		data.cogs += cogs
+		Analytics.cogs(
+			player,
+			Enum.AnalyticsEconomyFlowType.Source,
+			cogs,
+			data.cogs,
+			Enum.AnalyticsEconomyTransactionType.Gameplay,
+			"Run"
+		)
+	end
 	local rewards = pay(player, data)
 	mirror(player, data)
-	return { xp = data.accountXp, gained = gained, rewards = rewards }
+	return { xp = data.accountXp, gained = gained, cogs = cogs, rewards = rewards }
+end
+
+-- Takes `amount` Cogs from `player`'s profile for `sku` (e.g. "Unlock:Ballista"). False, taking none, when their
+-- profile isn't loaded or they have too few.
+function AccountLevel.spendCogs(player: Player, amount: number, sku: string): boolean
+	local data = Profiles.get(player)
+	if not data or amount < 0 or data.cogs < amount then
+		return false
+	end
+	data.cogs -= amount
+	Analytics.cogs(
+		player,
+		Enum.AnalyticsEconomyFlowType.Sink,
+		amount,
+		data.cogs,
+		Enum.AnalyticsEconomyTransactionType.Shop,
+		sku
+	)
+	mirror(player, data)
+	return true
 end
 
 -- Call once, after Profiles.start.
@@ -70,9 +103,9 @@ function AccountLevel.start()
 	if RunService:IsStudio() then
 		local debugXp = Instance.new("BindableEvent")
 		debugXp.Name = "DebugAccountXp"
-		debugXp.Event:Connect(function(player: unknown, xp: unknown)
+		debugXp.Event:Connect(function(player: unknown, xp: unknown, cogs: unknown)
 			if typeof(player) == "Instance" and player:IsA("Player") and typeof(xp) == "number" then
-				AccountLevel.bank(player, xp)
+				AccountLevel.bank(player, xp, if typeof(cogs) == "number" then cogs else 0)
 			end
 		end)
 		debugXp.Parent = ServerStorage

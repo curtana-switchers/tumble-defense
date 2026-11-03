@@ -1,7 +1,7 @@
 --!strict
 -- Banks what each player's run earned into their profile: the form XP (LevelRules.xp) of their match stats
 -- (StatsService, FormLevels.bank) and the account XP (AccountRules.xp) of the waves cleared while they were in the
--- match, plus the win (AccountLevel.bank). Banked at the end of the match, when the end screen gets it (FormXp,
+-- match, plus the win, with the run's Cogs (AccountRules.cogs, AccountLevel.bank). Banked at the end of the match, when the end screen gets it (FormXp,
 -- AccountXp), and when they leave or are teleported mid-run (Profiles.onLeaving). Only what wasn't banked yet is
 -- added, so a player who leaves and rejoins banks the rest later. The test range banks nothing.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,9 +19,10 @@ local ProgressService = {}
 
 -- Form XP already banked, by UserId, then form.
 local banked: { [number]: { [string]: number } } = {}
--- Waves each player was in the match to clear, and the account XP already banked, by UserId.
+-- Waves each player was in the match to clear, and the account XP and Cogs already banked, by UserId.
 local cleared: { [number]: number } = {}
 local accountBanked: { [number]: number } = {}
+local cogsBanked: { [number]: number } = {}
 local enabled = false
 
 -- Banks `player`'s unbanked form XP. Returns what was banked.
@@ -41,13 +42,15 @@ local function bankForms(player: Player): { LevelRules.Gain }
 	return FormLevels.bank(player, gains)
 end
 
--- Banks `player`'s unbanked account XP (with the win when `won`). Returns what was banked.
+-- Banks `player`'s unbanked account XP and Cogs (with the win when `won`). Returns what was banked.
 local function bankAccount(player: Player, won: boolean): AccountRules.Gain?
 	local userId = player.UserId
-	local xp = AccountRules.xp(cleared[userId] or 0, won)
-	local done = accountBanked[userId] or 0
+	local waves = cleared[userId] or 0
+	local xp, cogs = AccountRules.xp(waves, won), AccountRules.cogs(waves, won)
+	local done, cogsDone = accountBanked[userId] or 0, cogsBanked[userId] or 0
 	accountBanked[userId] = math.max(done, xp)
-	return AccountLevel.bank(player, xp - done)
+	cogsBanked[userId] = math.max(cogsDone, cogs)
+	return AccountLevel.bank(player, xp - done, cogs - cogsDone)
 end
 
 -- Banks `player`'s unbanked XP. Returns the form XP and account XP banked.

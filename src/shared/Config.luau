@@ -22,6 +22,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestRerollShop = { perSecond = 2, burst = 3 },
 	RequestRobuxReroll = { perSecond = 1, burst = 2 },
 	RequestPickPerk = { perSecond = 2, burst = 3 },
+	RequestUnlockForm = { perSecond = 1, burst = 3 },
 } :: { [string]: Types.RateLimit }
 
 -- Maps. Every GridSurface's X and Z size must be a multiple of the cell size.
@@ -1500,6 +1501,14 @@ Config.REWARD_TRACK = table.freeze((function()
 	end
 	return track
 end)() :: { { cogs: number, title: string?, cosmetic: string? } })
+-- Cogs each run pays (AccountRules.cogs), banked with the account XP: `wave` for each wave the player was there to
+-- clear, `win` more for a victory. Provisional (2026-11-03, for the user's review): a 10-wave win is 100 Cogs.
+Config.RUN_COGS = table.freeze({ wave = 5, win = 50 })
+-- Unlocks (UnlockRules, DESIGN: Saved progression): a form that isn't `starter` is locked until bought with Cogs in
+-- the lobby's unlock viewer, then it joins that player's starter pool for good. Its Cog price is its shop `price`
+-- times `scale`, rounded to the nearest `round` (traps 250-400, weapons 400). Provisional (2026-11-03, for the
+-- user's review): about 3 wins an unlock with the track's Cogs.
+Config.UNLOCK_PRICE = table.freeze({ scale = 1.5, round = 50 })
 -- Coins for each weapon or starter trap swap in the loadout menu (C) once wave 1 has started.
 Config.LOADOUT_SWAP_COST = 75
 -- How far (studs) a lobby player may walk from a loadout stall before its menu closes.

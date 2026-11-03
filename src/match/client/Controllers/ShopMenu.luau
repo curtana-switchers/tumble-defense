@@ -28,6 +28,7 @@ local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local OfferCard = require(script.Parent.OfferCard)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -66,17 +67,17 @@ local function emit(event: ShopEvent)
 	end
 end
 
--- The lines under an offer's name: what it is, and its price.
-local function describe(id: string): (string, string)
+-- The lines under an offer's name: what it is (a form the player hasn't unlocked says it's a preview for this run),
+-- and its price.
+local function describe(id: string, unlocks: { string }): (string, string)
+	local preview = if UnlockRules.has(unlocks, id) then "" else "PREVIEW, this run · "
 	local defense = Config.DEFENSES[id]
 	if defense then
-		local pool = if defense.starter then "" else " · Shop only"
-		return `{defense.family} · {table.concat(defense.surfaces, "/")}{pool}`,
+		return `{preview}{defense.family} · {table.concat(defense.surfaces, "/")}`,
 			`Buy {defense.price} · place {defense.cost}`
 	end
 	local weapon = Config.WEAPONS[id]
-	local pool = if weapon.starter then "" else " · Shop only"
-	return `Weapon · {WeaponRules.framework(weapon).displayName}{pool}`, `Buy {weapon.price} · replaces yours`
+	return `{preview}Weapon · {WeaponRules.framework(weapon).displayName}`, `Buy {weapon.price} · replaces yours`
 end
 
 -- Calls `listener` with the stall marker and each ShopEvent there; returns a function that stops it.
@@ -313,6 +314,7 @@ function ShopMenu.start()
 		local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
 		local slots = LoadoutRules.readSlots(attributes)
 		local offers = ShopRules.readOffers(attributes)
+		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
 		local empty = ShopRules.emptySlot(slots)
 		if picked and empty and slots[picked] then
 			picked = nil
@@ -331,7 +333,7 @@ function ShopMenu.start()
 			end
 			local problem = ShopRules.buyProblem(id, slots, weapon, picked or empty or 1, coins)
 			local owned = problem == "Owned"
-			local what, price = describe(id)
+			local what, price = describe(id, unlocks)
 			local usable = not owned and problem ~= "TooPoor"
 			item.set(
 				id,

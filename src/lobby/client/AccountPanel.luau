@@ -1,8 +1,8 @@
 --!strict
 -- Lobby: the account level panel in the top left (level, XP bar, Cogs) and the reward track menu ([R] or its
 -- button): every track level with what it pays, the reached ones ticked, the next one rimmed, opening scrolled to
--- it. Reads the player attributes AccountRules.ATTR (Common.AccountLevel); the loadout menu closes it and it
--- closes the loadout menu.
+-- it. Under it the unlock viewer's button ([U], UnlockMenu). Reads the player attributes AccountRules.ATTR
+-- (Common.AccountLevel). One menu at a time: the loadout menu closes these and they close it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,9 +13,11 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local Ui = require(ReplicatedStorage.Shared.Ui)
+local UnlockMenu = require(script.Parent.UnlockMenu)
 
 local COLOR = Ui.COLOR
 local KEY = Enum.KeyCode.R
+local UNLOCK_KEY = Enum.KeyCode.U
 local WIDTH = 230
 local MENU_WIDTH = 480
 local MENU_HEIGHT = 440
@@ -48,6 +50,7 @@ function AccountPanel.start()
 	fill.BackgroundColor3 = COLOR.Build
 	Ui.text(barLabel, "Small")
 	local trackButton = Ui.button(panel, "Track")
+	local unlockButton = Ui.button(panel, "Unlocks")
 	local buttonY = Ui.PAD + 26 + Ui.GAP + 22 + Ui.GAP
 
 	local menu = Ui.menu(gui, "RewardTrack", "REWARD TRACK")
@@ -117,30 +120,55 @@ function AccountPanel.start()
 	player:GetAttributeChangedSignal(AccountRules.ATTR.Xp):Connect(refresh)
 	player:GetAttributeChangedSignal(AccountRules.ATTR.Cogs):Connect(refresh)
 
-	local function setOpen(open: boolean)
-		menu.Visible = open
-		Ui.highlight(trackButton, open)
-		if open then
+	local unlocks = UnlockMenu.new(gui, UNLOCK_KEY.Name)
+
+	-- Opens the track ("Track"), the unlock viewer ("Unlocks") or neither (nil).
+	local function setOpen(which: string?)
+		local track, unlocking = which == "Track", which == "Unlocks"
+		local opening = unlocking and not unlocks.menu.Visible
+		menu.Visible = track
+		unlocks.menu.Visible = unlocking
+		Ui.highlight(trackButton, track)
+		Ui.highlight(unlockButton, unlocking)
+		if which then
 			LoadoutMenu.setOpen(false)
+		end
+		if track then
 			-- The next level near the top, with the last reached one above it.
 			local first = math.clamp(level - 1, 0, #rows - 1)
 			list.CanvasPosition = Vector2.new(0, first * ROW)
+		elseif opening then
+			unlocks.opened()
 		end
 	end
+	local function toggle(which: string)
+		local open = if which == "Track" then menu.Visible else unlocks.menu.Visible
+		setOpen(if open then nil else which)
+	end
 	trackButton.Activated:Connect(function()
-		setOpen(not menu.Visible)
+		toggle("Track")
 	end)
-	close.Activated:Connect(function()
-		setOpen(false)
+	unlockButton.Activated:Connect(function()
+		toggle("Unlocks")
 	end)
+	for _, button in { close, unlocks.close } do
+		button.Activated:Connect(function()
+			setOpen(nil)
+		end)
+	end
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if not processed and input.KeyCode == KEY then
-			setOpen(not menu.Visible)
+		if processed then
+			return
+		end
+		if input.KeyCode == KEY then
+			toggle("Track")
+		elseif input.KeyCode == UNLOCK_KEY then
+			toggle("Unlocks")
 		end
 	end)
 	RunService.Heartbeat:Connect(function()
-		if menu.Visible and LoadoutMenu.isOpen() then
-			setOpen(false)
+		if (menu.Visible or unlocks.menu.Visible) and LoadoutMenu.isOpen() then
+			setOpen(nil)
 		end
 	end)
 
@@ -149,7 +177,10 @@ function AccountPanel.start()
 		trackButton.Text = `{Ui.key(KEY.Name)}Reward Track`
 		trackButton.Position = UDim2.fromOffset(Ui.PAD, buttonY)
 		trackButton.Size = UDim2.new(1, -2 * Ui.PAD, 0, height)
-		panel.Size = UDim2.fromOffset(WIDTH, buttonY + height + Ui.PAD)
+		unlockButton.Text = `{Ui.key(UNLOCK_KEY.Name)}Unlocks`
+		unlockButton.Position = UDim2.fromOffset(Ui.PAD, buttonY + height + Ui.GAP)
+		unlockButton.Size = UDim2.new(1, -2 * Ui.PAD, 0, height)
+		panel.Size = UDim2.fromOffset(WIDTH, buttonY + 2 * height + Ui.GAP + Ui.PAD)
 	end)
 	local function fit()
 		local height = math.min(MENU_HEIGHT, Ui.fitHeight())

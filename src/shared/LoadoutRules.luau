@@ -2,9 +2,11 @@
 -- Pure loadout rules plus the attribute names LoadoutService sets for clients. Testable through MCP.
 -- A loadout is a weapon (WeaponRules.ATTR.Weapon) and Config.LOADOUT_SLOTS trap slots, which keys 1-6 place.
 -- The weapon and the first Config.STARTER_TRAPS slots are free picks from the starter pool; the rest fill in the run.
+-- A player's starter pool is the starter forms plus the ones they unlocked (UnlockRules).
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
+local UnlockRules = require(script.Parent.UnlockRules)
 local WeaponRules = require(script.Parent.WeaponRules)
 
 local LoadoutRules = {}
@@ -15,7 +17,7 @@ function LoadoutRules.slotAttr(index: number): string
 	return `Slot{index}`
 end
 
--- The starter pool, in menu order.
+-- The starter forms (the starter pool before unlocks), in menu order.
 local starterTraps: { Types.DefenseId } = {}
 for _, id in BuildRules.IDS do
 	if Config.DEFENSES[id].starter then
@@ -42,12 +44,27 @@ end
 LoadoutRules.SANDBOX_TRAPS = table.freeze(sandboxTraps)
 LoadoutRules.SANDBOX_WEAPONS = WeaponRules.IDS
 
--- The weapons and traps the loadout menu offers, and how many slots (from 1) it fills.
-function LoadoutRules.pool(sandbox: boolean?): ({ Types.WeaponId }, { Types.DefenseId }, number)
+-- The weapons and traps the loadout menu offers a player with `unlocks` (none when nil), in menu order, and how
+-- many slots (from 1) it fills.
+function LoadoutRules.pool(sandbox: boolean?, unlocks: { string }?): ({ Types.WeaponId }, { Types.DefenseId }, number)
 	if sandbox then
 		return LoadoutRules.SANDBOX_WEAPONS, LoadoutRules.SANDBOX_TRAPS, Config.LOADOUT_SLOTS
 	end
-	return LoadoutRules.STARTER_WEAPONS, LoadoutRules.STARTER_TRAPS, Config.STARTER_TRAPS
+	if not unlocks or #unlocks == 0 then
+		return LoadoutRules.STARTER_WEAPONS, LoadoutRules.STARTER_TRAPS, Config.STARTER_TRAPS
+	end
+	local weapons, traps = {}, {}
+	for _, id in LoadoutRules.SANDBOX_WEAPONS do
+		if UnlockRules.has(unlocks, id) then
+			table.insert(weapons, id)
+		end
+	end
+	for _, id in LoadoutRules.SANDBOX_TRAPS do
+		if UnlockRules.has(unlocks, id) then
+			table.insert(traps, id)
+		end
+	end
+	return weapons, traps, Config.STARTER_TRAPS
 end
 
 -- True when no id appears twice.
@@ -115,14 +132,15 @@ end
 -- `slots` with starter trap `id` put in starter slot `index`, or nil when that's no change or not allowed (not a
 -- starter slot or trap, or `id` already fills a slot past the starter ones). A trap already in another starter
 -- slot trades places with this slot's. `changed` is false for such a trade (the same traps, so free). With
--- `sandbox`, every slot and every trap of LoadoutRules.pool counts as a starter one.
+-- `sandbox`, every slot and every trap of LoadoutRules.pool counts as a starter one; `unlocks` adds to the pool.
 function LoadoutRules.setStarterTrap(
 	slots: { [number]: Types.DefenseId },
 	index: number,
 	id: Types.DefenseId,
-	sandbox: boolean?
+	sandbox: boolean?,
+	unlocks: { string }?
 ): ({ [number]: Types.DefenseId }?, boolean)
-	local _, traps, limit = LoadoutRules.pool(sandbox)
+	local _, traps, limit = LoadoutRules.pool(sandbox, unlocks)
 	if index < 1 or index > limit or index % 1 ~= 0 or not table.find(traps, id) then
 		return nil, false
 	end
