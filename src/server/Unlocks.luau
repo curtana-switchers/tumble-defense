@@ -51,7 +51,7 @@ function Unlocks.unlock(player: Player, id: string): boolean
 	if not data or UnlockRules.problem(id, data.unlocks, data.cogs) then
 		return false
 	end
-	if not AccountLevel.spendCogs(player, UnlockRules.price(id), `Unlock:{id}`) then
+	if not AccountLevel.spendCogs(player, UnlockRules.price(id, #data.unlocks), `Unlock:{id}`) then
 		return false
 	end
 	table.insert(data.unlocks, id)

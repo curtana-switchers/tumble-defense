@@ -94,7 +94,7 @@ function UnlockMenu.new(gui: ScreenGui, key: string): Menu
 		local unlocks, owned = state()
 		cogs.set("Cog", `You have {owned}`)
 		for id, item in items do
-			local price = UnlockRules.price(id)
+			local price = UnlockRules.price(id, #unlocks)
 			if table.find(unlocks, id) then
 				item.set(id, `Unlocked ✓ · {kindOf(id)}`, nil, true, false)
 			else
@@ -103,7 +103,7 @@ function UnlockMenu.new(gui: ScreenGui, key: string): Menu
 		end
 		local problem = if picked then UnlockRules.problem(picked, unlocks, owned) else nil
 		if picked and problem ~= "Owned" then
-			local price = UnlockRules.price(picked)
+			local price = UnlockRules.price(picked, #unlocks)
 			unlockButton.Text = if problem == "TooPoor"
 				then `Need {price - owned} more Cogs for {nameOf(picked)}`
 				else `Unlock {nameOf(picked)} · {price} Cogs`
@@ -137,7 +137,7 @@ function UnlockMenu.new(gui: ScreenGui, key: string): Menu
 		local unlocks, owned = state()
 		local problem = UnlockRules.problem(id, unlocks, owned)
 		if problem == "TooPoor" then
-			Ui.toast(`Not enough Cogs · need {UnlockRules.price(id)}`)
+			Ui.toast(`Not enough Cogs · need {UnlockRules.price(id, #unlocks)}`)
 		elseif problem == nil then
 			request:FireServer(id)
 		end

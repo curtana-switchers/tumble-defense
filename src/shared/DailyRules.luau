@@ -1,7 +1,8 @@
 --!strict
 -- Daily goals and the login streak (Config.DAILY, Config.DAILY_GOALS, DESIGN: Saved progression). Days are UTC
--- days (`day`). Each day everyone gets the same `Config.DAILY.goals` goals from the pool (`goals`); each counts one
--- run counter (AchievementRules.RUN_STATS) over that day's runs and pays Cogs and account XP once, when reached.
+-- days (`day`). Each day each player gets their own `Config.DAILY.goals` goals from the pool (`goals`); each counts
+-- one run counter (AchievementRules.RUN_STATS) over that day's runs and pays Cogs and account XP once, when
+-- reached. Teammates in the match when a player reaches one get Config.DAILY.helper, up to `perDay` times a day.
 -- The streak is how many days in a row the player played; each new day of it pays Config.DAILY.streak, by the
 -- streak's day in the cycle. Pure logic, testable through MCP. The server (Common.DailyGoals) mirrors a player's
 -- day and progress in ATTR.Goals and their streak in ATTR.Streak.
@@ -28,6 +29,8 @@ DailyRules.ATTR = table.freeze({
 	Streak = "LoginStreak",
 	-- The streak day this server just paid (set when it pays, for the toast).
 	StreakPaid = "LoginStreakPaid",
+	-- "day:count:Name": helper bonuses paid that day, and the teammate the last one was for.
+	Helped = "DailyHelped",
 })
 
 DailyRules.DAY = 86400
@@ -53,13 +56,13 @@ function DailyRules.secondsLeft(time: number): number
 	return DailyRules.DAY - time % DailyRules.DAY
 end
 
--- `day`'s goals: the same picks from the pool for everyone, in pool order.
-function DailyRules.goals(day: number): { Goal }
+-- `day`'s goals for the player with `userId`, in pool order.
+function DailyRules.goals(day: number, userId: number): { Goal }
 	local indices = {}
 	for index in Config.DAILY_GOALS do
 		table.insert(indices, index)
 	end
-	local random = Random.new(day)
+	local random = Random.new(day * 1000003 + userId)
 	for i = #indices, 2, -1 do
 		local j = random:NextInteger(1, i)
 		indices[i], indices[j] = indices[j], indices[i]
@@ -95,10 +98,10 @@ function DailyRules.describe(reward: Reward): string
 	return `+{reward.cogs} Cogs · +{reward.xp} XP`
 end
 
--- An ATTR.Goals value for `day` and its goals' progress.
-function DailyRules.encode(day: number, progress: { [string]: number }): string
+-- An ATTR.Goals value for `day`, the player with `userId`, and their goals' progress.
+function DailyRules.encode(day: number, userId: number, progress: { [string]: number }): string
 	local parts = {}
-	for _, goal in DailyRules.goals(day) do
+	for _, goal in DailyRules.goals(day, userId) do
 		table.insert(parts, `{goal.id}={math.floor(math.min(progress[goal.id] or 0, goal.goal))}`)
 	end
 	return `{day}:{table.concat(parts, ",")}`
@@ -120,6 +123,22 @@ function DailyRules.decode(value: unknown): (number, { [string]: number })
 		end
 	end
 	return tonumber(day) :: number, progress
+end
+
+-- An ATTR.Helped value.
+function DailyRules.encodeHelped(day: number, count: number, name: string): string
+	return `{day}:{count}:{name}`
+end
+
+-- The day, count and name in an ATTR.Helped value (anything else reads as day 0, 0, "").
+function DailyRules.decodeHelped(value: unknown): (number, number, string)
+	if type(value) == "string" then
+		local day, count, name = string.match(value, "^(%d+):(%d+):(.*)$")
+		if day and count and name then
+			return tonumber(day) :: number, tonumber(count) :: number, name
+		end
+	end
+	return 0, 0, ""
 end
 
 return DailyRules

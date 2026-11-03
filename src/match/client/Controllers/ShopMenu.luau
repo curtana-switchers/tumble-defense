@@ -387,7 +387,7 @@ function ShopMenu.start()
 			for _, id in offers do
 				table.insert(current, id)
 			end
-			for _, entry in ShopRules.rerollOdds(ShopRules.owned(slots, weapon), current, Config.SHOP_OFFERS) do
+			for _, entry in ShopRules.rerollOdds(ShopRules.owned(slots, weapon), current, unlocks, Config.SHOP_OFFERS) do
 				local percent = math.floor(entry.chance * 100 + 0.5)
 				if entry.chance > 0 then
 					if not byChance[percent] then

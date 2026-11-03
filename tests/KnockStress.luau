@@ -67,7 +67,8 @@ for run = 1, RUNS do
 	}
 	local direction = CFrame.fromAxisAngle(Vector3.yAxis, rng:NextNumber(0, 2 * math.pi)).LookVector
 	local velocity = direction * rng:NextNumber(0, Config.KNOCK_MAX_SPEED) + Vector3.new(0, rng:NextNumber(0, 60), 0)
-	local lifted = Vector3.new(origin.X, ground + (if rng:NextNumber() < 0.3 then rng:NextNumber(0, 10) else 0), origin.Z)
+	local lifted =
+		Vector3.new(origin.X, ground + (if rng:NextNumber() < 0.3 then rng:NextNumber(0, 10) else 0), origin.Z)
 	local knock = { origin = lifted, velocity = velocity, at = 0, rejoinMax = 0, speed = 10 }
 	local plan = EnemyRules.plan(field :: any, path, knock, radius)
 	runs += 1

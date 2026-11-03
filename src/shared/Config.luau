@@ -1449,14 +1449,17 @@ Config.FORM_LEVEL = table.freeze({
 	bossKill = 100,
 	assist = 4,
 })
--- Account level (AccountRules, DESIGN: Saved progression): every run earns account XP, `wave` for each wave the
--- player was there to clear and `win` more for a victory, banked at the end of a run or on leaving. Level n costs
--- `first + step * (n - 1)` XP after level n - 1, with no cap. Each level pays its REWARD_TRACK entry, or
--- `pastTrack` Cogs past the track's end. Provisional (picked 2026-11-03 for the user's review): a 10-wave win is
--- 300 XP, level 1 on the first win, level 10 after about 17 wins, the track's end after about 100.
+-- Account level (AccountRules, DESIGN: Saved progression): a won run earns account XP, `wave` for each wave the
+-- player was there to clear and `win` more; a run that isn't won (lost or left) pays a flat `loss` once the player
+-- was there to clear `lossWaves` waves, else nothing (user 2026-11-03: no farming quick losses). Banked at the end
+-- of a run or on leaving. Level n costs `first + step * (n - 1)` XP after level n - 1, with no cap. Each level pays
+-- its REWARD_TRACK entry, or `pastTrack` Cogs past the track's end. Provisional: a 10-wave win is 300 XP, level 1
+-- on the first win, level 10 after about 17 wins, the track's end after about 100.
 Config.ACCOUNT_LEVEL = table.freeze({
 	wave = 15,
 	win = 150,
+	loss = 50,
+	lossWaves = 3,
 	first = 300,
 	step = 50,
 	pastTrack = 100,
@@ -1674,15 +1677,18 @@ Config.REWARD_TRACK = table.freeze((function()
 	end
 	return track
 end)() :: { { cogs: number, title: string?, cosmetic: string? } })
--- Cogs each run pays (AccountRules.cogs), banked with the account XP: `wave` for each wave the player was there to
--- clear, `win` more for a victory. Provisional (2026-11-03, for the user's review): a 10-wave win is 100 Cogs.
-Config.RUN_COGS = table.freeze({ wave = 5, win = 50 })
--- Daily goals and the login streak (DailyRules, DESIGN: Saved progression): each UTC day everyone gets `goals`
--- goals from DAILY_GOALS, and playing on consecutive days pays `streak`, by the streak's day, cycling after the
--- last. Provisional (2026-11-03, for the user's review): the 3 goals take about 2 runs and pay about one win's
--- Cogs; a full week's streak pays 450 Cogs.
+-- Cogs each run pays (AccountRules.cogs), banked with the account XP: a won run `wave` for each wave the player was
+-- there to clear and `win` more; any other a flat `loss` from ACCOUNT_LEVEL.lossWaves waves. Provisional: a 10-wave
+-- win is 100 Cogs.
+Config.RUN_COGS = table.freeze({ wave = 5, win = 50, loss = 25 })
+-- Daily goals and the login streak (DailyRules, DESIGN: Saved progression): each UTC day each player gets their own
+-- `goals` goals from DAILY_GOALS, and playing on consecutive days pays `streak`, by the streak's day, cycling after
+-- the last. When a player reaches a goal, each teammate in the match gets `helper`, up to `perDay` a day (user
+-- 2026-11-03: a reason to help). Provisional: the 3 goals take about 2 runs and pay about one win's Cogs; a full
+-- week's streak pays 450 Cogs.
 Config.DAILY = table.freeze({
 	goals = 3,
+	helper = table.freeze({ cogs = 15, xp = 25, perDay = 5 }),
 	streak = table.freeze({
 		table.freeze({ cogs = 25, xp = 50 }),
 		table.freeze({ cogs = 25, xp = 50 }),
@@ -1735,10 +1741,13 @@ Config.LEADERBOARDS = table.freeze({
 Config.LEADERBOARD = table.freeze({ size = 10, refresh = 120 })
 -- Unlocks (UnlockRules, DESIGN: Saved progression): a form that isn't `starter` is locked until bought with Cogs in
 -- the lobby's unlock viewer, then it joins that player's starter pool for good. Its Cog price is its shop `price`
--- times `scale`, rounded to the nearest `round` (traps 450-650, weapons 650). Provisional (0.4.7.1, for the
--- user's review; tests/Economy.luau): the first unlock after about 3 runs, all of them after about 35, counting
--- the track, achievements and daily goals (1.5x had them all in 18).
-Config.UNLOCK_PRICE = table.freeze({ scale = 2.5, round = 50 })
+-- times a scale that grows with the unlocks the player already has (user 2026-11-03: quick first unlocks, then a
+-- longer chase): `scales[n + 1]` with n owned (the last one past the list), rounded to the nearest `round`.
+-- Provisional (tests/Economy.luau).
+Config.UNLOCK_PRICE = table.freeze({
+	scales = table.freeze({ 2, 2, 2, 2.5, 2.5, 2.5, 3 }) :: { number },
+	round = 50,
+})
 -- Coins for each weapon or starter trap swap in the loadout menu (C) once wave 1 has started.
 Config.LOADOUT_SWAP_COST = 75
 -- How far (studs) a lobby player may walk from a loadout stall before its menu closes.

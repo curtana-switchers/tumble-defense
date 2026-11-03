@@ -3,10 +3,12 @@
 -- `streakDay`). `refresh` starts a new day when one has begun: the streak goes up (or back to 1 after a missed day)
 -- and pays its Cogs and XP, and the day's goals start from 0. Refreshed when the profile loads and every minute, so
 -- a player still on at midnight gets the new day. `record` adds a run's counters (match ProgressService, with the
--- achievements) to today's goals and pays each goal reached, once. Payouts go through AccountLevel. Mirrored to
--- clients in the player attributes DailyRules.ATTR; clients toast them (DailyToasts).
+-- achievements) to today's goals and pays each goal reached, once, and each teammate still in the match the helper
+-- bonus (Config.DAILY.helper, up to `perDay` a day). Payouts go through AccountLevel. Mirrored to clients in the
+-- player attributes DailyRules.ATTR; clients toast them (DailyToasts).
 -- Studio: ServerStorage.DebugDailyDays (days) moves this server's clock `days` days ahead, then refreshes everyone;
--- ServerStorage.DebugDailyCounts (player, { [stat]: n }) records run counters.
+-- ServerStorage.DebugDailyCounts (player, { [stat]: n }, withTeam) records run counters (everyone else on the
+-- server as teammates when `withTeam`).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,6 +16,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local AccountLevel = require(script.Parent.AccountLevel)
 local Analytics = require(script.Parent.Analytics)
+local Config = require(ReplicatedStorage.Shared.Config)
 local DailyRules = require(ReplicatedStorage.Shared.DailyRules)
 local Profiles = require(script.Parent.Profiles)
 local ProfileSchema = require(script.Parent.ProfileSchema)
@@ -29,9 +32,15 @@ local function today(): number
 	return DailyRules.day(os.time() + offset)
 end
 
-local function mirror(player: Player, data: ProfileSchema.Data)
-	player:SetAttribute(DailyRules.ATTR.Goals, DailyRules.encode(data.daily.day, data.daily.progress))
+local function mirror(player: Player, data: ProfileSchema.Data, helpedFor: string?)
+	local daily = data.daily
+	player:SetAttribute(DailyRules.ATTR.Goals, DailyRules.encode(daily.day, player.UserId, daily.progress))
 	player:SetAttribute(DailyRules.ATTR.Streak, data.streak)
+	local _, _, name = DailyRules.decodeHelped(player:GetAttribute(DailyRules.ATTR.Helped))
+	player:SetAttribute(
+		DailyRules.ATTR.Helped,
+		DailyRules.encodeHelped(daily.day, daily.helped or 0, helpedFor or name)
+	)
 end
 
 local function pay(player: Player, reward: DailyRules.Reward, sku: string)
@@ -49,7 +58,7 @@ function DailyGoals.refresh(player: Player)
 	local streak, paid = DailyRules.advance(data.streak, data.streakDay, day)
 	data.streak, data.streakDay = streak, day
 	if data.daily.day ~= day then
-		data.daily = { day = day, progress = {} }
+		data.daily = { day = day, progress = {}, helped = 0 }
 	end
 	mirror(player, data)
 	if paid then
@@ -59,9 +68,24 @@ function DailyGoals.refresh(player: Player)
 	end
 end
 
+-- Pays `helper` the helper bonus for `player` reaching `goal`, unless they had today's `perDay` already.
+local function payHelper(helper: Player, player: Player, goal: DailyRules.Goal)
+	DailyGoals.refresh(helper)
+	local data = Profiles.get(helper)
+	local bonus = Config.DAILY.helper
+	if not data or (data.daily.helped or 0) >= bonus.perDay then
+		return
+	end
+	data.daily.helped = (data.daily.helped or 0) + 1
+	mirror(helper, data, player.DisplayName)
+	pay(helper, { cogs = bonus.cogs, xp = bonus.xp }, `DailyHelper:{goal.id}`)
+	Analytics.event(helper, "DailyHelper", data.daily.day, { goal.id })
+end
+
 -- Adds `counts` (run counters, AchievementRules.RUN_STATS) to `player`'s goals for today and pays each one it
--- reaches. Returns the goals it paid.
-function DailyGoals.record(player: Player, counts: { [string]: number }): { DailyRules.Goal }
+-- reaches, and each of `teammates` (others in the match; `player` is skipped) the helper bonus for it. Returns the
+-- goals it paid.
+function DailyGoals.record(player: Player, counts: { [string]: number }, teammates: { Player }?): { DailyRules.Goal }
 	DailyGoals.refresh(player)
 	local data = Profiles.get(player)
 	if not data then
@@ -69,7 +93,7 @@ function DailyGoals.record(player: Player, counts: { [string]: number }): { Dail
 	end
 	local progress = data.daily.progress
 	local reached = {}
-	for _, goal in DailyRules.goals(data.daily.day) do
+	for _, goal in DailyRules.goals(data.daily.day, player.UserId) do
 		local before = progress[goal.id] or 0
 		local amount = counts[goal.stat] or 0
 		if before < goal.goal and amount > 0 then
@@ -80,9 +104,15 @@ function DailyGoals.record(player: Player, counts: { [string]: number }): { Dail
 		end
 	end
 	mirror(player, data)
+	local team: { Player } = teammates or {}
 	for _, goal in reached do
 		pay(player, goal, `Daily:{goal.id}`)
 		Analytics.event(player, "DailyGoal", data.daily.day, { goal.id })
+		for _, teammate in team do
+			if teammate ~= player and teammate.Parent then
+				payHelper(teammate, player, goal)
+			end
+		end
 	end
 	return reached
 end
@@ -114,7 +144,7 @@ function DailyGoals.start()
 		debugDays.Parent = ServerStorage
 		local debugCounts = Instance.new("BindableEvent")
 		debugCounts.Name = "DebugDailyCounts"
-		debugCounts.Event:Connect(function(player: unknown, counts: unknown)
+		debugCounts.Event:Connect(function(player: unknown, counts: unknown, withTeam: unknown)
 			if typeof(player) == "Instance" and player:IsA("Player") and type(counts) == "table" then
 				local clean = {}
 				for stat, amount in counts :: { [unknown]: unknown } do
@@ -122,7 +152,7 @@ function DailyGoals.start()
 						clean[stat] = amount
 					end
 				end
-				DailyGoals.record(player, clean)
+				DailyGoals.record(player, clean, if withTeam == true then Players:GetPlayers() else nil)
 			end
 		end)
 		debugCounts.Parent = ServerStorage

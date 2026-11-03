@@ -29,8 +29,9 @@ export type Data = {
 	counters: { [string]: number },
 	-- Unlocked forms (Common.Unlocks, UnlockRules), first unlocked first.
 	unlocks: { string },
-	-- Today's daily goals (Common.DailyGoals, DailyRules): the UTC day they're for and each one's progress, by id.
-	daily: { day: number, progress: { [string]: number } },
+	-- Today's daily goals (Common.DailyGoals, DailyRules): the UTC day they're for, each one's progress by id, and
+	-- the helper bonuses paid that day (nil for none).
+	daily: { day: number, progress: { [string]: number }, helped: number? },
 	-- The login streak in days and the last UTC day it counted (0 for never).
 	streak: number,
 	streakDay: number,

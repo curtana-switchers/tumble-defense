@@ -25,14 +25,22 @@ AccountRules.ATTR = table.freeze({
 -- Levels on the track; every level past it pays Config.ACCOUNT_LEVEL.pastTrack Cogs.
 AccountRules.TRACK_LEVELS = #TRACK
 
--- The XP for clearing `waves` waves, and winning when `won`.
+-- The XP for clearing `waves` waves and winning when `won`; a run not won pays a flat Config.ACCOUNT_LEVEL.loss
+-- from `lossWaves` waves, else nothing.
 function AccountRules.xp(waves: number, won: boolean): number
-	return math.max(0, waves) * LEVEL.wave + if won then LEVEL.win else 0
+	if won then
+		return math.max(0, waves) * LEVEL.wave + LEVEL.win
+	end
+	return if waves >= LEVEL.lossWaves then LEVEL.loss else 0
 end
 
--- The Cogs a run pays for clearing `waves` waves, and winning when `won`.
+-- The Cogs a run pays for clearing `waves` waves and winning when `won` (a run not won as in `xp`).
 function AccountRules.cogs(waves: number, won: boolean): number
-	return math.max(0, waves) * Config.RUN_COGS.wave + if won then Config.RUN_COGS.win else 0
+	local pay = Config.RUN_COGS
+	if won then
+		return math.max(0, waves) * pay.wave + pay.win
+	end
+	return if waves >= LEVEL.lossWaves then pay.loss else 0
 end
 
 -- XP to go from level `level` - 1 to `level`.

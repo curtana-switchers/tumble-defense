@@ -1,7 +1,7 @@
 --!strict
 -- Pure shop rules plus the attribute names ShopService sets for clients. Testable through MCP.
 -- The shop sells every trap and weapon (both pools; a form the player hasn't unlocked is a preview for that run,
--- UnlockRules). Each build phase a player gets Config.SHOP_OFFERS random
+-- UnlockRules, at most one an offer roll). Each build phase a player gets Config.SHOP_OFFERS random
 -- items they don't have and may reroll them once for Config.SHOP_REROLL_COST coins. A bought trap goes into an
 -- empty slot, or with every slot full replaces the one the player picks; a bought weapon replaces theirs.
 -- After the gold reroll, more cost Robux (Config.PRODUCTS.ShopReroll): a paid random item, so its odds are shown
@@ -10,6 +10,7 @@
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
+local UnlockRules = require(script.Parent.UnlockRules)
 local WeaponRules = require(script.Parent.WeaponRules)
 
 export type BuyProblem = "Sold" | "Owned" | "BadSlot" | "TooPoor"
@@ -68,21 +69,47 @@ function ShopRules.owned(slots: { [number]: Types.DefenseId }, weapon: Types.Wea
 	return owned
 end
 
--- The items a roll can pick from: not owned, split into fresh ones and ones in `avoid`.
-local function candidates(owned: { string }, avoid: { string }): ({ string }, { string })
-	local fresh, avoided = {}, {}
+-- The items a roll can pick from: not owned, split into fresh ones and ones in `avoid`. Of the previews (forms
+-- not in `unlocks`) at most one joins, picked at random from the fresh ones, else from the avoided ones; the
+-- rest stay out (user 2026-11-03: at most one preview a roll). Also returns how many previews each one stands for.
+local function candidates(
+	owned: { string },
+	avoid: { string },
+	unlocks: { string },
+	random: Random?
+): ({ string }, { string }, number, number)
+	local fresh, avoided, freshPreviews, avoidedPreviews = {}, {}, {}, {}
 	for _, id in pool do
 		if not table.find(owned, id) then
-			table.insert(if table.find(avoid, id) then avoided else fresh, id)
+			local previewing = not UnlockRules.has(unlocks, id)
+			local list = if table.find(avoid, id)
+				then (if previewing then avoidedPreviews else avoided)
+				else (if previewing then freshPreviews else fresh)
+			table.insert(list, id)
 		end
 	end
-	return fresh, avoided
+	local function pick(previews: { string }): string
+		return previews[if random then random:NextInteger(1, #previews) else 1]
+	end
+	if #freshPreviews > 0 then
+		table.insert(fresh, pick(freshPreviews))
+	elseif #avoidedPreviews > 0 then
+		table.insert(avoided, pick(avoidedPreviews))
+	end
+	return fresh, avoided, #freshPreviews, #avoidedPreviews
 end
 
--- Up to `count` different items from the pool that aren't in `owned`, in random order. Items in `avoid` (the
--- offers being rerolled) only fill in when there aren't enough others.
-function ShopRules.roll(owned: { string }, avoid: { string }, count: number, random: Random): { string }
-	local fresh, avoided = candidates(owned, avoid)
+-- Up to `count` different items from the pool that aren't in `owned`, in random order, with at most one preview
+-- (a form not in `unlocks`). Items in `avoid` (the offers being rerolled) only fill in when there aren't enough
+-- others.
+function ShopRules.roll(
+	owned: { string },
+	avoid: { string },
+	unlocks: { string },
+	count: number,
+	random: Random
+): { string }
+	local fresh, avoided = candidates(owned, avoid, unlocks, random)
 	random:Shuffle(fresh)
 	random:Shuffle(avoided)
 	local offers = {}
@@ -150,20 +177,34 @@ function ShopRules.robuxRerollNext(rerolls: number): boolean
 	return ShopRules.rerollCost(rerolls) == nil
 end
 
--- Each item `roll(owned, avoid, count)` can pick, in pool order, with its chance (0 to 1) to be among the new
--- offers. Fresh items share the offers evenly; avoided ones only fill what fresh ones can't.
-function ShopRules.rerollOdds(owned: { string }, avoid: { string }, count: number): { { id: string, chance: number } }
-	local fresh, avoided = candidates(owned, avoid)
+-- Each item `roll(owned, avoid, unlocks, count)` can pick, in pool order, with its chance (0 to 1) to be among the
+-- new offers. Fresh items share the offers evenly; avoided ones only fill what fresh ones can't. A preview's
+-- chance is its candidate place's, shared by every preview it was picked from.
+function ShopRules.rerollOdds(
+	owned: { string },
+	avoid: { string },
+	unlocks: { string },
+	count: number
+): { { id: string, chance: number } }
+	local fresh, avoided, freshPreviews, avoidedPreviews = candidates(owned, avoid, unlocks, nil)
 	local freshChance = if #fresh > 0 then math.min(1, count / #fresh) else 0
 	local left = math.max(0, count - #fresh)
 	local avoidedChance = if #avoided > 0 then math.min(1, left / #avoided) else 0
 	local odds = {}
 	for _, id in pool do
-		if table.find(fresh, id) then
-			table.insert(odds, { id = id, chance = freshChance })
-		elseif table.find(avoided, id) then
-			table.insert(odds, { id = id, chance = avoidedChance })
+		if table.find(owned, id) then
+			continue
 		end
+		local avoiding = table.find(avoid, id) ~= nil
+		local chance = if avoiding then avoidedChance else freshChance
+		if not UnlockRules.has(unlocks, id) then
+			if avoiding then
+				chance = if freshPreviews == 0 then chance / avoidedPreviews else 0
+			else
+				chance /= freshPreviews
+			end
+		end
+		table.insert(odds, { id = id, chance = chance })
 	end
 	return odds
 end

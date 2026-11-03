@@ -15,6 +15,7 @@ local Marketplace = require(ServerScriptService.Common.Marketplace)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
+local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local WeaponService = require(script.Parent.WeaponService)
 
@@ -39,7 +40,8 @@ end
 -- New offers from what `player` doesn't own, avoiding `avoid` where possible.
 local function roll(player: Player, avoid: { string }): { [number]: string }
 	local owned = ShopRules.owned(LoadoutService.slotsOf(player) or {}, WeaponService.weaponOf(player))
-	return ShopRules.roll(owned, avoid, Config.SHOP_OFFERS, random)
+	local unlocks = UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
+	return ShopRules.roll(owned, avoid, unlocks, Config.SHOP_OFFERS, random)
 end
 
 -- New offers instead of the current ones.

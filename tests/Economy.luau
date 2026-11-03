@@ -14,7 +14,7 @@ local UnlockRules = require(Shared.UnlockRules)
 local WaveRules = require(Shared.WaveRules)
 local SurvivalWaves = require(ServerScriptService.SurvivalWaves)
 
-local LOSS_WAVES = 6 -- waves cleared in a lost run
+local LOSS_WAVES = 6 -- waves cleared in a lost run (pays the flat loss)
 local GOAL_RUNS = 2 -- runs a day it takes to finish the day's goals
 local DAYS = 400
 local SCENARIOS = { { perDay = 1, winRate = 0.5 }, { perDay = 3, winRate = 0.5 }, { perDay = 5, winRate = 0.7 } }
@@ -33,13 +33,18 @@ local function runKills(players: number): (number, number, number)
 	return kills, elites, bosses
 end
 
-local prices, cheapest, total = {}, math.huge, 0
-for _, id in UnlockRules.LOCKED do
-	local price = UnlockRules.price(id)
+-- Unlocks bought cheapest first, each priced by how many came before.
+local order = table.clone(UnlockRules.LOCKED)
+table.sort(order, function(a, b)
+	return UnlockRules.price(a, 0) < UnlockRules.price(b, 0)
+end)
+local prices, total = {}, 0
+for owned, id in order do
+	local price = UnlockRules.price(id, owned - 1)
 	table.insert(prices, `{id} {price}`)
-	cheapest = math.min(cheapest, price)
 	total += price
 end
+local cheapest = UnlockRules.price(order[1], 0)
 local goalCogs, goalXp = 0, 0
 for _, goal in Config.DAILY_GOALS do
 	goalCogs += goal.cogs / #Config.DAILY_GOALS * Config.DAILY.goals
@@ -52,7 +57,7 @@ local out = {
 	`- A loss clears {LOSS_WAVES} waves; a run's kills are the map's whole waves ({kills1} enemies, {elites1} Elites, {bosses1} boss solo), split evenly in a team`,
 	`- The day's goals (about {math.round(goalCogs)} Cogs, {math.round(goalXp)} XP) take {GOAL_RUNS} runs; the streak is never broken`,
 	"- Achievements from wins, waves, kills, Elites and bosses only; nothing is spent until the total is reached",
-	`- Unlocks: {table.concat(prices, ", ")} (total {total})`,
+	`- Unlocks in the order bought: {table.concat(prices, ", ")} (total {total})`,
 	"",
 	"| Runs a day | Win rate | First unlock | Every unlock | Account 10 | Account 30 |",
 	"|---|---|---|---|---|---|",

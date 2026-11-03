@@ -1,7 +1,8 @@
 --!strict
 -- Lobby: the daily goals menu. On top, the login streak: the week's cycle of streak days (Config.DAILY.streak) with
 -- what each pays, the reached ones in green and tomorrow's rimmed. Under it today's goals (DailyRules.goals) with
--- what they ask, what they pay and a progress bar, done ones in green, and the time until new goals. Reads the
+-- what they ask, what they pay and a progress bar, done ones in green, the time until new goals, and the helper
+-- bonuses (Config.DAILY.helper) paid today. Reads the
 -- player attributes DailyRules.ATTR (Common.DailyGoals). AccountPanel opens and closes it (`new`).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -68,6 +69,8 @@ function DailyMenu.new(gui: ScreenGui, key: string): Menu
 	local goalHeading = heading("GoalHeading")
 	local resetLabel = Ui.line(list, "Reset", 0, 16, "", "Small")
 	resetLabel.TextXAlignment = Enum.TextXAlignment.Left
+	local helpLabel = Ui.line(list, "Helper", 0, 16, "", "Small")
+	helpLabel.TextXAlignment = Enum.TextXAlignment.Left
 
 	type Day = { frame: Frame, stroke: UIStroke }
 	local days: { Day } = {}
@@ -118,7 +121,7 @@ function DailyMenu.new(gui: ScreenGui, key: string): Menu
 		end
 
 		local today, progress = DailyRules.decode(player:GetAttribute(DailyRules.ATTR.Goals))
-		local goals = DailyRules.goals(today)
+		local goals = DailyRules.goals(today, player.UserId)
 		local finished = 0
 		for index, row in rows do
 			local goal = goals[index]
@@ -137,6 +140,10 @@ function DailyMenu.new(gui: ScreenGui, key: string): Menu
 			end
 		end
 		goalHeading.Text = `TODAY'S GOALS · {finished} of {#goals} done`
+		local bonus = Config.DAILY.helper
+		local helpedDay, helped = DailyRules.decodeHelped(player:GetAttribute(DailyRules.ATTR.Helped))
+		helped = if helpedDay == today then helped else 0
+		helpLabel.Text = `Help a teammate finish a goal: {DailyRules.describe(bonus)} ({helped}/{bonus.perDay} today)`
 	end
 
 	local function updateReset()
@@ -173,6 +180,8 @@ function DailyMenu.new(gui: ScreenGui, key: string): Menu
 		end
 		resetLabel.Position = UDim2.fromOffset(Ui.PAD, y)
 		y += 20
+		helpLabel.Position = UDim2.fromOffset(Ui.PAD, y)
+		y += 20
 		content = y
 		fit()
 		refresh()
@@ -182,7 +191,7 @@ function DailyMenu.new(gui: ScreenGui, key: string): Menu
 		width = if touch then TOUCH_WIDTH else WIDTH
 		layout()
 	end)
-	for _, attr in { DailyRules.ATTR.Streak, DailyRules.ATTR.Goals } do
+	for _, attr in { DailyRules.ATTR.Streak, DailyRules.ATTR.Goals, DailyRules.ATTR.Helped } do
 		player:GetAttributeChangedSignal(attr):Connect(refresh)
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)

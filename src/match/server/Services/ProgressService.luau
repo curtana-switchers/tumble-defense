@@ -7,6 +7,7 @@
 -- the match, when the end screen gets it (FormXp, AccountXp), and when they leave or are teleported mid-run
 -- (Profiles.onLeaving). Only what wasn't banked yet is added, so a player who leaves and rejoins banks the rest
 -- later. The test range banks nothing.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -90,7 +91,7 @@ local function bankCounters(player: Player, won: boolean)
 		done[stat] = math.max(done[stat] or 0, count)
 	end
 	Achievements.record(player, gains)
-	DailyGoals.record(player, gains)
+	DailyGoals.record(player, gains, Players:GetPlayers())
 end
 
 -- Banks `player`'s unbanked lifetime stats and saves the run as their last one: "Won" or "Lost" when `won` is

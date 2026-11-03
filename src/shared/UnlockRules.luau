@@ -37,14 +37,15 @@ function UnlockRules.isLockable(id: string): boolean
 	return table.find(locked, id) ~= nil
 end
 
--- `id`'s price in Cogs (0 for a form that isn't locked).
-function UnlockRules.price(id: string): number
+-- `id`'s price in Cogs for a player who already has `owned` unlocks (0 for a form that isn't locked).
+function UnlockRules.price(id: string, owned: number): number
 	if not UnlockRules.isLockable(id) then
 		return 0
 	end
 	local stats = Config.WEAPONS[id] or Config.DEFENSES[id]
-	local step = Config.UNLOCK_PRICE.round
-	return math.floor(stats.price * Config.UNLOCK_PRICE.scale / step + 0.5) * step
+	local scales, step = Config.UNLOCK_PRICE.scales, Config.UNLOCK_PRICE.round
+	local scale = scales[math.clamp(owned + 1, 1, #scales)]
+	return math.floor(stats.price * scale / step + 0.5) * step
 end
 
 -- True when the player with `unlocks` may take `id` as a starter pick (it's a starter form or unlocked).
@@ -60,7 +61,7 @@ function UnlockRules.problem(id: string, unlocks: { string }, cogs: number): Pro
 	if table.find(unlocks, id) then
 		return "Owned"
 	end
-	if cogs < UnlockRules.price(id) then
+	if cogs < UnlockRules.price(id, #unlocks) then
 		return "TooPoor"
 	end
 	return nil
