@@ -7,8 +7,12 @@
 -- The place opens and closes it (`setOpen`) and says what a change costs (`Options.swapCost`); the server checks
 -- everything again. On touch screens it's wider, with fingertip-tall buttons and a round X to close. In the Studio
 -- sandbox (`Options.sandbox`) it's wider still and offers every weapon and trap for every slot (LoadoutRules.pool).
+-- On a screen too short for it (a phone) the weapon and trap lists scroll between the cost line and the bar
+-- (Ui.fitHeight), with a scroll bar and a "more" hint; the first time it opens like that the list nudges down and
+-- back, and tapping a starter slot scrolls the traps into view.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
@@ -46,10 +50,20 @@ local SANDBOX_WIDTH = 840
 local SANDBOX_TOUCH_WIDTH = 880
 local SANDBOX_COLUMNS = 4
 local ITEM_HEIGHT = 58
+-- The shortest the scrolling list gets, in item rows, and how far the first-open nudge scrolls it.
+local MIN_LIST_ROWS = 1.5
+local NUDGE = 60
+local NUDGE_TWEEN = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, 0, true, 0.3)
+local SCROLL_TWEEN = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+-- Room kept below the list before the bar.
+local LIST_GAP = 4
+local MORE_HEIGHT = 22
 
 local LoadoutMenu = {}
 
 local gui: ScreenGui? = nil
+-- Called when the menu opens (`setOpen`).
+local onOpened: (() -> ())? = nil
 
 -- Builds the menu, closed. Call once.
 function LoadoutMenu.start(options: Options)
@@ -72,9 +86,14 @@ function LoadoutMenu.start(options: Options)
 	Ui.scaled(panel)
 
 	local costLabel = Ui.line(panel, "Cost", 40, 18)
-	local weaponTitle = Ui.line(panel, "WeaponTitle", 0, 16, "WEAPON", "Small")
+	-- The weapon and trap lists, scrolling on short screens.
+	local list = Ui.scroller(panel, "List")
+	local more = Ui.label(panel, "More", "▼ scroll for more ▼", "Small")
+	more.TextColor3 = COLOR.Brass
+	more.ZIndex = 5
+	local weaponTitle = Ui.line(list, "WeaponTitle", 0, 16, "WEAPON", "Small")
 	local trapsTitle = Ui.line(
-		panel,
+		list,
 		"TrapsTitle",
 		0,
 		16,
@@ -115,6 +134,27 @@ function LoadoutMenu.start(options: Options)
 
 	local trapItems: { [Types.DefenseId]: LoadoutBar.Item } = {}
 	local bar: LoadoutBar.Bar
+	-- The layout (`fit`): panel width, where the list starts, its content height and how much of it shows.
+	local shape = { width = WIDTH, top = 0, content = 0, rows = 0, visible = -1 }
+	local nudged = false
+
+	-- How far the list can scroll and where it is, in panel pixels (CanvasPosition is in screen pixels).
+	local function screenScale(): number
+		return if shape.visible > 0 then list.AbsoluteWindowSize.Y / shape.visible else 1
+	end
+	local function scrollTo(y: number, tween: TweenInfo)
+		local target = math.clamp(y, 0, math.max(0, shape.content - shape.visible)) * screenScale()
+		TweenService:Create(list, tween, { CanvasPosition = Vector2.new(0, target) }):Play()
+	end
+
+	-- Scrolls the list so the trap list starts at its top, if it isn't in view.
+	local function showTraps()
+		local top = trapsTitle.Position.Y.Offset
+		local at = list.CanvasPosition.Y / screenScale()
+		if top < at or top > at + shape.visible - shape.rows then
+			scrollTo(top, SCROLL_TWEEN)
+		end
+	end
 
 	-- Puts trap `id` in starter slot `index`, flying in from `from`.
 	local function put(index: number, id: Types.DefenseId, from: GuiObject)
@@ -137,12 +177,15 @@ function LoadoutMenu.start(options: Options)
 			put(slot, pending, trapItems[pending].button)
 		else
 			picked = if picked == slot then nil else slot
+			if picked then
+				showTraps()
+			end
 		end
 	end)
 
 	local weaponItems: { [Types.WeaponId]: LoadoutBar.Item } = {}
 	for _, id in weapons do
-		local item = LoadoutBar.item(panel, id)
+		local item = LoadoutBar.item(list, id)
 		item.button.Activated:Connect(function()
 			pending, picked = nil, nil
 			if player:GetAttribute(WeaponRules.ATTR.Weapon) == id then
@@ -156,7 +199,7 @@ function LoadoutMenu.start(options: Options)
 	end
 
 	for _, id in traps do
-		local item = LoadoutBar.item(panel, id)
+		local item = LoadoutBar.item(list, id)
 		item.button.Activated:Connect(function()
 			local slots = LoadoutRules.readSlots(player:GetAttributes())
 			local slot = LoadoutRules.slotOf(slots, id)
@@ -188,6 +231,25 @@ function LoadoutMenu.start(options: Options)
 		trapItems[id] = item
 	end
 
+	-- Shows as much of the list as the screen has room for (Ui.fitHeight), the bar under it.
+	local function fit()
+		local barHeight = bar.layout(shape.width, 0)
+		local room = Ui.fitHeight() - shape.top - LIST_GAP - barHeight - Ui.PAD
+		local visible = math.min(shape.content, math.max(math.floor(shape.rows * MIN_LIST_ROWS), room))
+		if visible == shape.visible then
+			return
+		end
+		shape.visible = visible
+		list.Position = UDim2.fromOffset(0, shape.top)
+		list.Size = UDim2.fromOffset(shape.width, visible)
+		list.CanvasSize = UDim2.fromOffset(0, shape.content)
+		more.Position = UDim2.fromOffset(Ui.PAD, shape.top + visible - MORE_HEIGHT)
+		more.Size = UDim2.fromOffset(shape.width - 2 * Ui.PAD, MORE_HEIGHT)
+		local y = shape.top + visible + LIST_GAP
+		bar.layout(shape.width, y)
+		panel.Size = UDim2.fromOffset(shape.width, y + barHeight + Ui.PAD)
+	end
+
 	Ui.onLayout(function(touch)
 		local width = if options.sandbox
 			then (if touch then SANDBOX_TOUCH_WIDTH else SANDBOX_WIDTH)
@@ -197,7 +259,8 @@ function LoadoutMenu.start(options: Options)
 		-- The round X sits over the corner on touch screens, so the lines start higher.
 		local y = if touch then 30 else 40
 		costLabel.Position = UDim2.fromOffset(Ui.PAD, y)
-		y += 22
+		shape.width, shape.top, shape.rows = width, y + 22, height + Ui.GAP
+		y = 0
 		weaponTitle.Position = UDim2.fromOffset(Ui.PAD, y)
 		y += 18
 		for i, id in weapons do
@@ -211,10 +274,19 @@ function LoadoutMenu.start(options: Options)
 			local column, row = (i - 1) % columns + 1, (i - 1) // columns
 			Ui.placeInRow(trapItems[id].button, width, column, columns, y + row * (height + Ui.GAP), height)
 		end
-		y += trapRows * (height + Ui.GAP) + 4
-		y += bar.layout(width, y)
-		panel.Size = UDim2.fromOffset(width, y + Ui.PAD)
+		shape.content = y + trapRows * (height + Ui.GAP) - Ui.GAP
+		shape.visible = -1
+		fit()
 	end)
+
+	onOpened = function()
+		list.CanvasPosition = Vector2.zero
+		fit()
+		if not nudged and shape.content > shape.visible then
+			nudged = true
+			scrollTo(NUDGE, NUDGE_TWEEN)
+		end
+	end
 
 	screen.Parent = player:WaitForChild("PlayerGui")
 	gui = screen
@@ -224,6 +296,8 @@ function LoadoutMenu.start(options: Options)
 			pending, picked = nil, nil
 			return
 		end
+		fit()
+		more.Visible = list.CanvasPosition.Y < list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y - 2
 		local cost = options.swapCost()
 		local have = coins()
 		local affordable = cost <= have
@@ -280,7 +354,11 @@ end
 
 function LoadoutMenu.setOpen(open: boolean)
 	if gui then
+		local opening = open and not gui.Enabled
 		gui.Enabled = open
+		if opening and onOpened then
+			onOpened()
+		end
 	end
 end
 

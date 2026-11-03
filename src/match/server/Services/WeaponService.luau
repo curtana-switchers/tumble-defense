@@ -13,8 +13,8 @@
 -- (EnemyService.interrupt, once per its cooldown) and Finisher's Momentum (a kill near a working trap,
 -- `setNearTrap`, speeds attacks up; MomentumUntil). A Thrown weapon's strike flies out, bounces from enemy to
 -- enemy and comes back (WeaponRules.boomerangStep), run every frame; an attack that arrives while it is out
--- waits for it (up to THROWN_QUEUE seconds) instead of being dropped. The player's Aim attribute lets every client draw it. A Missile weapon's strike is a homing bolt
--- run every frame (`cast`); clients draw their own copy from the same aim. An Arrow weapon's strike is an arrow
+-- waits for it (up to Config.THROWN_QUEUE seconds) instead of being dropped. The player's Aim attribute lets
+-- every client draw it. A Missile weapon's strike is a homing bolt run every frame (`cast`); clients draw their own copy from the same aim. An Arrow weapon's strike is an arrow
 -- lofted onto what the aim points at, run every frame (`loose`), drawn the same way. Weapons with `marks` Mark
 -- what they hit.
 -- In Studio, ServerStorage.DebugEquipWeapon (BindableEvent: player, weapon id) equips any weapon, for tests, and a
@@ -78,9 +78,6 @@ local function now(): number
 	return workspace:GetServerTimeNow()
 end
 
--- Seconds an attack sent while a thrown weapon is still out waits for it to come back (the thrower's client
--- sees its own copy land a little sooner or later).
-local THROWN_QUEUE = 0.4
 -- Rolls weapon crits (PerkRules.crit).
 local critRandom = Random.new()
 
@@ -188,11 +185,18 @@ local function findHits(
 	local hits = {}
 	if WeaponRules.framework(stats).hit == "Arc" then
 		local range = link.range + Config.MELEE_REACH_FORGIVE
+		local params: RaycastParams? = nil
 		for _, body in bodies do
 			local center = body.position + Vector3.new(0, body.radius, 0)
 			local inReach = math.abs(center.Y - origin.Y) <= range + body.radius
 			if inReach and WeaponRules.inArc(origin, aim, center, body.radius, range, link.arc) then
-				table.insert(hits, body)
+				-- Not through the arena's solid parts: a wall short of the enemy's body blocks the swing.
+				params = params or arenaParams(character)
+				local offset = center - origin
+				local wall = workspace:Raycast(origin, offset, params)
+				if not wall or wall.Distance >= offset.Magnitude - body.radius then
+					table.insert(hits, body)
+				end
 			end
 		end
 		return hits
@@ -405,7 +409,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			holder.thrownOut = false
 			local queued = holder.queued
 			holder.queued = nil
-			if queued and now() - queued.at <= THROWN_QUEUE then
+			if queued and now() - queued.at <= Config.THROWN_QUEUE then
 				task.spawn(attack, player, queued.aim, queued.origin)
 			end
 		end
@@ -475,7 +479,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			print(`[DebugHits] missile from {origin} aim {aim}: {#inSight}/{#bodies} in sight, locked {target}`)
 		end
 		local launch = WeaponRules.missileLaunch(aim, Random.new(), function(heading)
-			return workspace:Raycast(origin, heading * WeaponRules.MISSILE_LAUNCH_CLEAR, params) == nil
+			return workspace:Raycast(origin, heading * Config.MISSILE_LAUNCH_CLEAR, params) == nil
 		end)
 		local heading = launch
 		local position = origin
@@ -504,7 +508,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			end
 			if not aimAt then
 				target = nil
-				local nearest = WeaponRules.MISSILE_RETARGET
+				local nearest = Config.MISSILE_RETARGET
 				for _, body in seenBodies do
 					local center = body.position + Vector3.new(0, body.radius, 0)
 					local distance = (center - position).Magnitude - body.radius
@@ -515,7 +519,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			end
 			-- Toward the target; without one, back onto the aim while still turning, then straight on.
 			local t = current - startedAt
-			local toward = if t < WeaponRules.MISSILE_TURN_TIME then aim else heading
+			local toward = if t < Config.MISSILE_TURN_TIME then aim else heading
 			if aimAt and (aimAt - position).Magnitude > 1e-3 then
 				toward = (aimAt - position).Unit
 			end
@@ -579,9 +583,9 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			end
 		end
 		if aimed then
-			for _, body in EnemyService.bodies(seen - WeaponRules.ARROW_LEAD_SAMPLE) do
+			for _, body in EnemyService.bodies(seen - Config.ARROW_LEAD_SAMPLE) do
 				if body.instance == aimed.instance then
-					local velocity = (aimed.position - body.position) / WeaponRules.ARROW_LEAD_SAMPLE
+					local velocity = (aimed.position - body.position) / Config.ARROW_LEAD_SAMPLE
 					point = WeaponRules.arrowLead(origin, point, velocity, speed)
 				end
 			end
@@ -626,7 +630,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 					end
 				end
 			end
-			if blocked or travelled >= link.range + WeaponRules.ARROW_OVERFLY then
+			if blocked or travelled >= link.range + Config.ARROW_OVERFLY then
 				connection:Disconnect()
 				if debug then
 					local why = if blocked then `wall {blocked.Instance:GetFullName()}` else "range"

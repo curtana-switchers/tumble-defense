@@ -50,6 +50,7 @@ local PerkService = require(script.Parent.PerkService)
 local PlayerService = require(script.Parent.PlayerService)
 local RangeService = require(script.Parent.RangeService)
 local RouteService = require(script.Parent.RouteService)
+local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local ShopService = require(script.Parent.ShopService)
 local StatsService = require(script.Parent.StatsService)
@@ -72,6 +73,9 @@ type Run = {
 	perks: Types.PerkSet,
 	buffs: { [string]: ModifierRules.Buff },
 	boots: boolean,
+	-- Their shop and the build phase it was stocked for (`buildKey`), kept if they come back in that phase.
+	shop: ShopService.Shop?,
+	shopFor: string,
 }
 
 type Match = {
@@ -293,6 +297,11 @@ local function refreshVote()
 end
 
 -- `player`'s run so far, or nil when they have no loadout.
+-- Names the current build phase (each comes before its wave).
+local function buildKey(): string
+	return `{match.wave}:{match.phase}`
+end
+
 local function saveRun(player: Player): Run?
 	local weapon, slots, perks =
 		WeaponService.weaponOf(player), LoadoutService.slotsOf(player), PerkService.setOf(player)
@@ -306,6 +315,8 @@ local function saveRun(player: Player): Run?
 		perks = perks,
 		buffs = BuffService.buffsOf(player),
 		boots = OfferService.wearsBoots(player),
+		shop = ShopService.saved(player),
+		shopFor = buildKey(),
 	}
 end
 
@@ -340,7 +351,9 @@ local function addPlayer(player: Player)
 		if run then run.weapon else WeaponRules.pick(own.weapons, player.UserId),
 		if run then run.slots else LoadoutRules.startingTraps(own, player.UserId)
 	)
-	ShopService.add(player)
+	-- Back in the same build phase: the same offers and reroll price.
+	local sameShop = run ~= nil and match.phase == "Build" and run.shopFor == buildKey()
+	ShopService.add(player, if sameShop and run then run.shop else nil)
 	PerkService.add(player, run and run.perks)
 	if run then
 		BuffService.restore(player, run.buffs)
@@ -349,7 +362,7 @@ local function addPlayer(player: Player)
 	if match.phase == "Idle" then
 		setPhase("Build", 0)
 	else
-		if match.phase == "Build" then
+		if match.phase == "Build" and not sameShop then
 			ShopService.restock(player)
 		end
 		player:SetAttribute(ATTR.Ready, false)
@@ -664,25 +677,13 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	Marketplace.onPurchase("BuyIn", buyIn)
 
 	-- The Studio sandbox's Spawn panel (SandboxSpawner).
-	local spawnable, armorIds, auraIds = {}, {}, { "" }
-	for kind, stats in Config.ENEMIES do
-		if not stats.boss then
-			table.insert(spawnable, kind)
-		end
-	end
-	for id in Config.BOSSES do
-		table.insert(spawnable, id)
-	end
-	for id in Config.ARMOR do
-		table.insert(armorIds, id)
-	end
-	for id in Config.AURAS do
-		table.insert(auraIds, id)
-	end
+	local ids = RangeRules.spawnIds()
+	local spawnable = table.clone(ids.kinds)
+	table.move(ids.bosses, 1, #ids.bosses, #spawnable + 1, spawnable)
 	RemoteService.listen("RequestSandboxSpawn", {
 		Validate.oneOf(spawnable),
-		Validate.array(Validate.oneOf(armorIds), #armorIds),
-		Validate.oneOf(auraIds),
+		Validate.array(Validate.oneOf(ids.armor), #ids.armor),
+		Validate.oneOf(ids.auras),
 		Validate.boolean(),
 		Validate.integer(1, Config.SANDBOX_SPAWN_MAX),
 		Validate.oneOf({ "Mini", "Full" }),
@@ -694,10 +695,11 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 			BossService.spawn(what :: Types.BossId, size :: Types.BossSize)
 			return
 		end
+		local pieces = RangeRules.armorSet(armor :: { Types.ArmorId })
 		for _ = 1, count :: number do
 			EnemyService.spawn(
 				what :: Types.EnemyKind,
-				armor :: { Types.ArmorId },
+				pieces,
 				if aura ~= "" then aura :: Types.AuraId else nil,
 				nil,
 				nil,

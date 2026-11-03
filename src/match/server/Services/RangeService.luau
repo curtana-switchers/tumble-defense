@@ -307,23 +307,11 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 	end
 	state:SetAttribute(RangeRules.ATTR.Lanes, #lanes)
 
-	local kinds, armorIds, auraIds = {}, {}, { "" }
-	for kind, stats in Config.ENEMIES do
-		if not stats.boss then
-			table.insert(kinds, kind)
-		end
-	end
-	local what = table.clone(kinds)
+	local ids = RangeRules.spawnIds()
+	local what = table.clone(ids.kinds)
 	table.insert(what, "")
-	for id in Config.BOSSES do
-		table.insert(what, id)
-	end
-	for id in Config.ARMOR do
-		table.insert(armorIds, id)
-	end
-	for id in Config.AURAS do
-		table.insert(auraIds, id)
-	end
+	table.move(ids.bosses, 1, #ids.bosses, #what + 1, what)
+	local armorIds, auraIds = ids.armor, ids.auras
 	RemoteService.listen("RequestRangeDummy", {
 		Validate.integer(0, #lanes),
 		Validate.oneOf(what),
@@ -341,11 +329,7 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 			BossService.spawn(kind :: Types.BossId, size :: Types.BossSize)
 			return
 		end
-		-- Without duplicates, outermost first.
-		local pieces: { Types.ArmorId } = {}
-		for _, piece in ArmorRules.new(armor :: { Types.ArmorId }, 1) do
-			table.insert(pieces, piece.id)
-		end
+		local pieces = RangeRules.armorSet(armor :: { Types.ArmorId })
 		local dummy: RangeRules.Dummy? = if kind == ""
 			then nil
 			else {
@@ -373,12 +357,7 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 			if typeof(lane) ~= "number" or not lanes[lane] and lane ~= 0 or typeof(kind) ~= "string" then
 				return
 			end
-			local pieces: { Types.ArmorId } = {}
-			if typeof(armor) == "table" then
-				for _, piece in ArmorRules.new(armor :: { Types.ArmorId }, 1) do
-					table.insert(pieces, piece.id)
-				end
-			end
+			local pieces = if typeof(armor) == "table" then RangeRules.armorSet(armor :: { Types.ArmorId }) else {}
 			local known = (Config.ENEMIES :: any)[kind] and not Config.ENEMIES[kind :: Types.EnemyKind].boss
 			setLanes(
 				lane,

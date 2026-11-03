@@ -2,7 +2,7 @@
 
 Time to kill in seconds, from the first damage to death. Made on 2026-11-02 at version 0.3.8.8.
 
-- Math: `src/shared/TtkRules.luau`. Rerun it by pasting `tests/TtkMath.luau` into MCP `execute_luau` during a playtest.
+- Math: `src/match/server/TtkRules.luau` (server only). Rerun it by pasting `tests/TtkMath.luau` into MCP `execute_luau` during a playtest.
 - Live: `tests/TtkLive.luau` in the test range: Workspace `TestRange` on, Play, paste it on the Server, and poll `ServerStorage.TtkLive`. It takes about 6 minutes.
 
 ## Math assumptions

@@ -7,13 +7,15 @@
 -- Juggles), a defense strikes every cooldown from its first strike, a weapon attacks back to back and every strike
 -- lands, a defense's `leaves` surface lies under the enemy from the first strike. Testable through MCP; the test
 -- range's live run (tests/TtkLive.luau) prints it beside measured times.
-local ArmorRules = require(script.Parent.ArmorRules)
-local Config = require(script.Parent.Config)
-local DefenseRules = require(script.Parent.DefenseRules)
-local PerkRules = require(script.Parent.PerkRules)
-local StatusRules = require(script.Parent.StatusRules)
-local Types = require(script.Parent.Types)
-local WeaponRules = require(script.Parent.WeaponRules)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
+local Config = require(ReplicatedStorage.Shared.Config)
+local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
+local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
+local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
+local Types = require(ReplicatedStorage.Shared.Types)
+local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local TtkRules = {}
 

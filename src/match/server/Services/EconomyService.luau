@@ -23,6 +23,8 @@ local EconomyService = {}
 local wallets: { [Player]: number } = {}
 -- Player -> sku -> shared coins not logged yet.
 local pending: { [Player]: { [string]: number } } = {}
+-- Refunds for players who had left (`refund`), by UserId and sku, paid when they rejoin.
+local owedRefunds: { [number]: { [string]: number } } = {}
 
 local function set(player: Player, coins: number)
 	wallets[player] = coins
@@ -40,10 +42,16 @@ local function flushPlayer(player: Player)
 	end
 end
 
--- Opens `player`'s wallet with Config.START_COINS, or with `coins` they had before (rejoining).
+-- Opens `player`'s wallet with Config.START_COINS, or with `coins` they had before (rejoining), plus any refunds
+-- owed since they left.
 function EconomyService.add(player: Player, coins: number?)
 	if coins then
 		set(player, coins)
+		local owed: { [string]: number } = owedRefunds[player.UserId] or {}
+		owedRefunds[player.UserId] = nil
+		for sku, amount in owed do
+			EconomyService.give(player, amount, sku)
+		end
 		return
 	end
 	set(player, Config.START_COINS)
@@ -82,6 +90,16 @@ function EconomyService.give(
 		Analytics.coins(player, SOURCE, coins, wallets[player], transaction or GAMEPLAY, sku)
 	end
 	return true
+end
+
+-- Gives `player` back `coins` they paid for `sku` (a repair that didn't happen): now, or when they rejoin if they
+-- left.
+function EconomyService.refund(player: Player, coins: number, sku: string)
+	if coins > 0 and not EconomyService.give(player, coins, sku) then
+		local owed = owedRefunds[player.UserId] or {}
+		owed[sku] = (owed[sku] or 0) + coins
+		owedRefunds[player.UserId] = owed
+	end
 end
 
 -- Takes `coins` from the player's wallet for `sku` (what was bought, e.g. "Place:SpringPad"). False (and

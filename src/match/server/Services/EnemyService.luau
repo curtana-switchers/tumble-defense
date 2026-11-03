@@ -560,8 +560,12 @@ function EnemyService.spawnAt(kind: Types.EnemyKind, spawn: number?, position: V
 	return instance
 end
 
+-- Counts `clear` calls, so spawns put off to after a loop don't land in a cleared match.
+local clears = 0
+
 -- A Splitter's copies (Config.ELITE_TRAITS.Splitter): normal, smaller enemies of its kind where it fell (where
--- it would rejoin, if knocked), a body apart along the path.
+-- it would rejoin, if knocked), a body apart along the path. They join after the loop that killed it (adding
+-- to `enemies` while it is being walked is undefined).
 local function splitUp(instance: Folder, enemy: Enemy)
 	local r = instance:GetAttribute(ATTR.Route)
 	if typeof(r) ~= "number" or not field.routes[r] then
@@ -573,7 +577,14 @@ local function splitUp(instance: Folder, enemy: Enemy)
 		local copy, state = create(enemy.kind, stats, r, distance - (i - 1) * stats.size, nil, nil, nil)
 		state.boost = enemy.boost
 		copy:SetAttribute(ATTR.Split, true)
-		add(copy, state)
+		local generation = clears
+		task.defer(function()
+			if clears == generation then
+				add(copy, state)
+			else
+				copy:Destroy()
+			end
+		end)
 	end
 end
 
@@ -1560,15 +1571,22 @@ local function stepArrows(time: number, previous: number)
 	end
 end
 
--- The cells of the standing blocking defenses, for knocks to bounce off (BuildRules.blockedCells).
+-- The cells of the standing blocking defenses, for knocks to bounce off (BuildRules.blockedCells): built on the
+-- frame's first knock and kept for the rest of it (a slam can knock dozens).
+local frameBlocked: { [number]: true }? = nil
 local function blockedCells(): { [number]: true }
+	if frameBlocked then
+		return frameBlocked
+	end
 	local defenses = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)
 	local list = {}
 	local children: { Instance } = if defenses then defenses:GetChildren() else {}
 	for _, defense in children do
 		table.insert(list, defense:GetAttributes())
 	end
-	return BuildRules.blockedCells(list)
+	local blocked = BuildRules.blockedCells(list)
+	frameBlocked = blocked
+	return blocked
 end
 
 -- Launches an enemy from where it is with `velocity` (studs per second), scaled by its size's knockback, its
@@ -1654,6 +1672,7 @@ function EnemyService.count(): number
 end
 
 function EnemyService.clear()
+	clears += 1
 	for instance in enemies do
 		remove(instance)
 	end
@@ -1813,6 +1832,7 @@ function EnemyService.start(
 	end)
 	local lastStep = now()
 	RunService.Heartbeat:Connect(function()
+		frameBlocked = nil
 		local time = now()
 		local defenses = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)
 		sightParams.FilterDescendantsInstances = if defenses then { arena, defenses } else { arena }

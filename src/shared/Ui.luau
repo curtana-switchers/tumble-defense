@@ -400,6 +400,32 @@ function Ui.rowButton(
 	return button
 end
 
+-- The tallest a scaled panel can be, in panel pixels, and still fit the screen at the smallest scale; a taller
+-- one scrolls part of itself instead of shrinking below it. Huge until the screen is measured.
+function Ui.fitHeight(): number
+	local size = if probe then probe.AbsoluteSize else Vector2.zero
+	if size.Y <= 0 then
+		return math.huge
+	end
+	return math.floor((size.Y - 2 * Ui.MARGIN - PLAQUE_ROOM) / MIN_SCALE)
+end
+
+-- A vertical list inside a panel that scrolls by drag or wheel once its canvas is taller than it, with a brass
+-- bar always shown, `thickness` wide (fits in the panel's PAD). Place, size and set its CanvasSize yourself.
+function Ui.scroller(parent: Instance, name: string): ScrollingFrame
+	local list = Instance.new("ScrollingFrame")
+	list.Name = name
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.ScrollingDirection = Enum.ScrollingDirection.Y
+	list.ScrollBarThickness = Ui.PAD
+	list.ScrollBarImageColor3 = COLOR.Brass
+	list.ScrollBarImageTransparency = 0
+	list.VerticalScrollBarInset = Enum.ScrollBarInset.None
+	list.Parent = parent
+	return list
+end
+
 -- Places `object` as in `rowButton`.
 function Ui.placeInRow(object: GuiObject, width: number, column: number, count: number, y: number, height: number)
 	local each = (width - 2 * Ui.PAD - (count - 1) * Ui.GAP) / count

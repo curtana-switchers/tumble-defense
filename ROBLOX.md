@@ -40,7 +40,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 ```
 - Exactly one `Main` script per side per place. Everything else is a ModuleScript (`.luau`).
 - Code used by only one place lives in that place's folder. Server modules for both go in `src/server`.
-- Every teleport goes through `Common.Teleport`. In Studio it only logs.
+- Every teleport goes through `Common.Teleport`. In Studio it only logs. Teleport data passes through the client: trust a player only for their own entries, and anything that unlocks more (the test range) only with a server-to-server note (`Teleport.isNotedRange`, MemoryStore).
 - Every Robux purchase goes through `Common.Marketplace`: the server prompts after its own checks and grants in the product's `onPurchase` handler (rewarded ads pay out through it too, `AdService`); passes through `promptPass`/`onPass`. Config holds ids only: prices come from Roblox (`Shared.Products`), never hard-coded. Placeholder ids (0) are faked as bought in Studio. Contextual offers go through `Common.Offers`; every new system logs its events through `Common.Analytics`.
 - The match place started without teleport data (Studio Play) runs a test match open to everyone.
 - Tunable numbers (costs, damage, cooldowns) go in `src/shared/Config.luau`, never inline.

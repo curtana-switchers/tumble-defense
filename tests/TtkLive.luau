@@ -18,7 +18,7 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
-local TtkRules = require(ReplicatedStorage.Shared.TtkRules)
+local TtkRules = require(game:GetService("ServerScriptService").TtkRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local LANES = 7

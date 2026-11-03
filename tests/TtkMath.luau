@@ -1,10 +1,10 @@
 --!strict
 -- The TTK math tables (TtkRules): every damaging defense and every weapon against every ordinary enemy kind and
--- armor set, in seconds. Paste into MCP execute_luau (Server or Client, during a playtest: Edit mode can serve a
+-- armor set, in seconds. Paste into MCP execute_luau (Server, during a playtest: Edit mode can serve a
 -- stale module). Returns markdown, the assumptions first.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
-local TtkRules = require(ReplicatedStorage.Shared.TtkRules)
+local TtkRules = require(game:GetService("ServerScriptService").TtkRules)
 
 local out = { "Assumptions:" }
 for _, line in TtkRules.ASSUMPTIONS do

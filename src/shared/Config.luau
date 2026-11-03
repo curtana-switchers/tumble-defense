@@ -42,6 +42,8 @@ Config.PLACE_IDS = table.freeze({ Lobby = 121236392765023, Match = 1138920699362
 -- times in all, waiting TELEPORT_RETRY_DELAY seconds times the attempt number in between.
 Config.TELEPORT_ATTEMPTS = 3
 Config.TELEPORT_RETRY_DELAY = 2
+-- Seconds the lobby's note of a reserved test-range server's mode is kept (MemoryStore), for it to start.
+Config.RANGE_NOTE_TIME = 600
 
 -- Match flow. Times are in seconds.
 Config.MATCH_TICK = 0.1
@@ -1881,6 +1883,35 @@ Config.CRIT = table.freeze({
 Config.HIT_REWIND_MAX = 0.2
 -- How early an attack may arrive and still count, for network jitter. It never raises the attack rate.
 Config.ATTACK_SLACK = 0.05
+
+-- Seconds an attack sent while a thrown weapon is still out waits for it to come back (the thrower's client
+-- sees its own copy land a little sooner or later).
+Config.THROWN_QUEUE = 0.4
+
+-- Thrown weapons (boomerangStep): how much faster than `speed` one flies home, how near (studs) the thrower's
+-- shoulders it is caught, and the most seconds a throw lasts (it is caught wherever it is then).
+Config.THROWN_HOME_SPEED = 2
+Config.THROWN_CATCH = 2
+Config.THROWN_MAX_TIME = 4
+
+-- Magic missiles: seconds a missile takes to curve from its launch onto its target, the degrees each side of the
+-- aim it locks onto an enemy within, and how near (studs) the next target must be once its own is gone.
+Config.MISSILE_TURN_TIME = 0.5
+Config.MISSILE_LOCK_CONE = 20
+Config.MISSILE_RETARGET = 15
+
+-- Random launch tries before a missile launches straight along the aim, and the studs ahead each must be clear.
+Config.MISSILE_LAUNCH_TRIES = 4
+Config.MISSILE_LAUNCH_CLEAR = 12
+
+-- Arrows: studs flown straight before falling, the fall's acceleration (studs/s^2), and studs past `range` an
+-- arrow still flies (a shot at a point `range` away arcs a little longer than that).
+Config.ARROW_STRAIGHT = 5
+Config.ARROW_GRAVITY = 40
+Config.ARROW_OVERFLY = 20
+-- Seconds back a target's velocity is measured over for leading, and the most seconds ahead a shot leads it.
+Config.ARROW_LEAD_SAMPLE = 0.1
+Config.ARROW_LEAD_MAX = 1.5
 -- A tap this many seconds before the next attack is ready still attacks once it is (WeaponRules.wantsAttack).
 Config.ATTACK_BUFFER = 0.25
 -- Attacks chain (jab, hook, kick) while each starts within this many seconds after the last one's interval.

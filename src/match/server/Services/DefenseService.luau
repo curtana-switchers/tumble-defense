@@ -451,7 +451,7 @@ local function finishRepair(defense: Model, repair: Repair)
 	local cells = FlowField.decodeCells(defense:GetAttribute(ATTR.Cells))
 	if stats.blocks and not stats.smashable and RouteService.seals(cells) then
 		defense:SetAttribute(ATTR.Hp, 0)
-		EconomyService.give(repair.player, repair.cost, `RepairRefund:{defense:GetAttribute(ATTR.Defense)}`)
+		EconomyService.refund(repair.player, repair.cost, `RepairRefund:{defense:GetAttribute(ATTR.Defense)}`)
 		return
 	end
 	broken[defense] = nil
@@ -625,7 +625,7 @@ function DefenseService.sell(player: Player, defense: Model): boolean
 	local repair = repairs[defense]
 	if repair and repair.missing > 0 then
 		local left = math.clamp((maxHp - hp) / repair.missing, 0, 1)
-		EconomyService.give(repair.player, math.floor(repair.cost * left), `RepairRefund:{id}`)
+		EconomyService.refund(repair.player, math.floor(repair.cost * left), `RepairRefund:{id}`)
 	end
 	local owned = defense:GetAttribute(ATTR.Owner) == player.UserId
 	EconomyService.give(

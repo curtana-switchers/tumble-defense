@@ -271,12 +271,6 @@ function WeaponRules.inArc(
 	return angle <= math.rad(arc) / 2 + slack
 end
 
--- Thrown weapons (boomerangStep): how much faster than `speed` one flies home, how near (studs) the thrower's
--- shoulders it is caught, and the most seconds a throw lasts (it is caught wherever it is then).
-WeaponRules.THROWN_HOME_SPEED = 2
-WeaponRules.THROWN_CATCH = 2
-WeaponRules.THROWN_MAX_TIME = 4
-
 -- A flying thrown weapon, as WeaponRules.newBoomerang starts it. `target` is the enemy key it is bouncing to.
 export type Boomerang = {
 	position: Vector3,
@@ -330,14 +324,11 @@ function WeaponRules.boomerangStep(
 ): ({ BoomerangBody }, boolean)
 	boomerang.time += dt
 	local before = boomerang.position
-	if boomerang.home or boomerang.time >= WeaponRules.THROWN_MAX_TIME then
+	if boomerang.home or boomerang.time >= Config.THROWN_MAX_TIME then
 		boomerang.home = true
 		local offset = home - before
-		local move = stats.speed * WeaponRules.THROWN_HOME_SPEED * dt
-		if
-			offset.Magnitude <= math.max(move, WeaponRules.THROWN_CATCH)
-			or boomerang.time >= 2 * WeaponRules.THROWN_MAX_TIME
-		then
+		local move = stats.speed * Config.THROWN_HOME_SPEED * dt
+		if offset.Magnitude <= math.max(move, Config.THROWN_CATCH) or boomerang.time >= 2 * Config.THROWN_MAX_TIME then
 			boomerang.position = home
 			return {}, true
 		end
@@ -400,21 +391,11 @@ function WeaponRules.boomerangStep(
 	return hits, false
 end
 
--- Magic missiles: seconds a missile takes to curve from its launch onto its target, the degrees each side of the
--- aim it locks onto an enemy within, and how near (studs) the next target must be once its own is gone.
-WeaponRules.MISSILE_TURN_TIME = 0.5
-WeaponRules.MISSILE_LOCK_CONE = 20
-WeaponRules.MISSILE_RETARGET = 15
-
--- Random launch tries before a missile launches straight along the aim, and the studs ahead each must be clear.
-WeaponRules.MISSILE_LAUNCH_TRIES = 4
-WeaponRules.MISSILE_LAUNCH_CLEAR = 12
-
 -- A missile's launch heading off `aim`: turned a random 25 to 60 degrees to either side and tipped 10 to 35
 -- degrees up, from `random`, the first of MISSILE_LAUNCH_TRIES that `clear` accepts (no wall close ahead), else
 -- the aim itself.
 function WeaponRules.missileLaunch(aim: Vector3, random: Random, clear: (heading: Vector3) -> boolean): Vector3
-	for _ = 1, WeaponRules.MISSILE_LAUNCH_TRIES do
+	for _ = 1, Config.MISSILE_LAUNCH_TRIES do
 		local side = if random:NextNumber() < 0.5 then -1 else 1
 		local yaw = math.rad(random:NextNumber(25, 60)) * side
 		local tip = math.rad(random:NextNumber(10, 35))
@@ -433,7 +414,7 @@ end
 -- A missile's unit heading `t` seconds after launch along `launch`, with its target `toward` (a unit direction
 -- from the missile): swinging from the launch onto it, quickest at first, fully on it from MISSILE_TURN_TIME.
 function WeaponRules.missileHeading(launch: Vector3, toward: Vector3, t: number): Vector3
-	local alpha = math.sin(math.pi / 2 * math.clamp(t / WeaponRules.MISSILE_TURN_TIME, 0, 1))
+	local alpha = math.sin(math.pi / 2 * math.clamp(t / Config.MISSILE_TURN_TIME, 0, 1))
 	local mixed = launch:Lerp(toward, alpha)
 	return if mixed.Magnitude > 1e-3 then mixed.Unit else toward
 end
@@ -448,7 +429,7 @@ function WeaponRules.missileTarget(
 	range: number
 ): number?
 	local best: number?, bestOff, bestDistance = nil, math.huge, math.huge
-	local cone = math.rad(WeaponRules.MISSILE_LOCK_CONE)
+	local cone = math.rad(Config.MISSILE_LOCK_CONE)
 	for i, target in targets do
 		local offset = target.center - origin
 		local distance = offset.Magnitude
@@ -475,26 +456,17 @@ function WeaponRules.segmentDistance(a: Vector3, b: Vector3, point: Vector3): nu
 	return (a + line * along - point).Magnitude
 end
 
--- Arrows: studs flown straight before falling, the fall's acceleration (studs/s^2), and studs past `range` an
--- arrow still flies (a shot at a point `range` away arcs a little longer than that).
-WeaponRules.ARROW_STRAIGHT = 5
-WeaponRules.ARROW_GRAVITY = 40
-WeaponRules.ARROW_OVERFLY = 20
--- Seconds back a target's velocity is measured over for leading, and the most seconds ahead a shot leads it.
-WeaponRules.ARROW_LEAD_SAMPLE = 0.1
-WeaponRules.ARROW_LEAD_MAX = 1.5
-
 -- Studs an arrow has fallen below its straight line `t` seconds after leaving at `speed`.
 local function arrowDrop(speed: number, t: number): number
-	local falling = math.max(0, t - WeaponRules.ARROW_STRAIGHT / speed)
-	return WeaponRules.ARROW_GRAVITY / 2 * falling * falling
+	local falling = math.max(0, t - Config.ARROW_STRAIGHT / speed)
+	return Config.ARROW_GRAVITY / 2 * falling * falling
 end
 
 -- Where an arrow shot from `origin` along unit `heading` at `speed` is `t` seconds later, and its velocity.
 function WeaponRules.arrowAt(origin: Vector3, heading: Vector3, speed: number, t: number): (Vector3, Vector3)
-	local falling = math.max(0, t - WeaponRules.ARROW_STRAIGHT / speed)
+	local falling = math.max(0, t - Config.ARROW_STRAIGHT / speed)
 	local position = origin + heading * speed * t - Vector3.yAxis * arrowDrop(speed, t)
-	return position, heading * speed - Vector3.yAxis * WeaponRules.ARROW_GRAVITY * falling
+	return position, heading * speed - Vector3.yAxis * Config.ARROW_GRAVITY * falling
 end
 
 -- The unit heading that makes an arrow from `origin` at `speed` come down on `point`: aimed above it by however
@@ -517,7 +489,7 @@ function WeaponRules.arrowLead(origin: Vector3, point: Vector3, velocity: Vector
 	local ground = Vector3.new(velocity.X, 0, velocity.Z)
 	local ahead = point
 	for _ = 1, 3 do
-		local t = math.min((ahead - origin).Magnitude / speed, WeaponRules.ARROW_LEAD_MAX)
+		local t = math.min((ahead - origin).Magnitude / speed, Config.ARROW_LEAD_MAX)
 		ahead = point + ground * t
 	end
 	return ahead

@@ -8,6 +8,7 @@
 -- flying or skidding, slowed by statuses), Knocks (how many) and Statuses ("Wet 5 · Burning 2": stacks added).
 -- Each player's weapon readout is on the Player, `weaponAttr(weapon, field)` for every weapon they hit a dummy
 -- with since their last reset: Damage, Hits and Dps (RangeRules.activeTime). Testable through MCP.
+local ArmorRules = require(script.Parent.ArmorRules)
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
 
@@ -86,6 +87,36 @@ function RangeRules.label(dummy: Dummy): string
 		table.insert(parts, aura.displayName)
 	end
 	return table.concat(parts, " · ")
+end
+
+-- What a spawn panel (the sandbox's SandboxSpawner, the range's dummies) may ask for: the ordinary enemy kinds,
+-- the boss ids, the armor pieces and the auras ("" for none).
+function RangeRules.spawnIds(): { kinds: { string }, bosses: { string }, armor: { string }, auras: { string } }
+	local ids = { kinds = {}, bosses = {}, armor = {}, auras = { "" } }
+	for kind, stats in Config.ENEMIES do
+		if not stats.boss then
+			table.insert(ids.kinds, kind)
+		end
+	end
+	for id in Config.BOSSES do
+		table.insert(ids.bosses, id)
+	end
+	for id in Config.ARMOR do
+		table.insert(ids.armor, id)
+	end
+	for id in Config.AURAS do
+		table.insert(ids.auras, id)
+	end
+	return ids
+end
+
+-- `armor` without duplicates, outermost first (ArmorRules.new).
+function RangeRules.armorSet(armor: { Types.ArmorId }): { Types.ArmorId }
+	local pieces: { Types.ArmorId } = {}
+	for _, piece in ArmorRules.new(armor, 1) do
+		table.insert(pieces, piece.id)
+	end
+	return pieces
 end
 
 return RangeRules

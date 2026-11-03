@@ -18,7 +18,7 @@ local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local WeaponService = require(script.Parent.WeaponService)
 
-type Shop = {
+export type Shop = {
 	-- Offer index -> id; bought ones are nil.
 	offers: { [number]: string },
 	rerolls: number,
@@ -53,10 +53,19 @@ local function reroll(player: Player, shop: Shop)
 	publish(player, shop)
 end
 
--- Gives `player` an empty shop; stock it with `restock`. Call after LoadoutService.add.
-function ShopService.add(player: Player)
+-- A copy of `player`'s shop (to keep for a rejoin), or nil.
+function ShopService.saved(player: Player): Shop?
+	local shop = shops[player]
+	return if shop then { offers = table.clone(shop.offers), rerolls = shop.rerolls } else nil
+end
+
+-- Gives `player` an empty shop, or the `saved` one they had; stock it with `restock`. Call after
+-- LoadoutService.add.
+function ShopService.add(player: Player, saved: Shop?)
 	if not shops[player] then
-		local shop = { offers = {}, rerolls = 0 }
+		local shop = if saved
+			then { offers = table.clone(saved.offers), rerolls = saved.rerolls }
+			else { offers = {}, rerolls = 0 }
 		shops[player] = shop
 		publish(player, shop)
 		task.spawn(function()

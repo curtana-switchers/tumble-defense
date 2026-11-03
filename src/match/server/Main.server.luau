@@ -45,6 +45,12 @@ if Teleport.isReservedMatch() then
 	local first = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
 	-- Bad data from the first arrival keeps the default setup; MatchService then turns that player away.
 	setup = Teleport.arrivalSetup(first) or setup
+	-- A range match only with the lobby's own note of it: edited teleport data gets a Survival match.
+	if setup.mode == "Range" and not Teleport.isNotedRange() then
+		local survival = table.clone(setup)
+		survival.mode, survival.map = "Survival", Config.SURVIVAL_MAP
+		setup = survival
+	end
 	ownSetup = Teleport.arrivalSetup
 end
 

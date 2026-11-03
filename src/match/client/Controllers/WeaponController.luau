@@ -108,7 +108,19 @@ local function arenaParams(character: Model): RaycastParams
 end
 
 -- Each enemy visual's body part and radius.
-local function enemyBodies(): { { part: BasePart, radius: number, model: Instance } }
+type Body = { part: BasePart, radius: number, model: Instance }
+-- This frame's enemy bodies (`enemyBodies`): built on first use, dropped each Heartbeat, so every flight and the
+-- tracker share one list a frame.
+local frameBodies: { Body }? = nil
+RunService.Heartbeat:Connect(function()
+	frameBodies = nil
+end)
+
+-- The enemies' visual bodies this frame. Read only: the list is shared.
+local function enemyBodies(): { Body }
+	if frameBodies then
+		return frameBodies
+	end
 	local result = {}
 	local visuals = workspace:FindFirstChild("EnemyVisuals")
 	if visuals then
@@ -120,6 +132,7 @@ local function enemyBodies(): { { part: BasePart, radius: number, model: Instanc
 			end
 		end
 	end
+	frameBodies = result
 	return result
 end
 
@@ -258,7 +271,7 @@ local function flyMissile(character: Model, stats: Types.WeaponStats, aim: Vecto
 	local pick = WeaponRules.missileTarget(shoulders, aim, candidates, stats.range)
 	local target: Instance? = if pick then inSight[pick].model else nil
 	local launch = WeaponRules.missileLaunch(aim, Random.new(), function(heading)
-		return workspace:Raycast(origin, heading * WeaponRules.MISSILE_LAUNCH_CLEAR, params) == nil
+		return workspace:Raycast(origin, heading * Config.MISSILE_LAUNCH_CLEAR, params) == nil
 	end)
 	local heading = launch
 	local position = origin
@@ -298,7 +311,7 @@ local function flyMissile(character: Model, stats: Types.WeaponStats, aim: Vecto
 		end
 		if not aimAt then
 			target = nil
-			local nearest = WeaponRules.MISSILE_RETARGET
+			local nearest = Config.MISSILE_RETARGET
 			for _, body in bodies do
 				local distance = (body.part.Position - position).Magnitude - body.radius
 				if not hit[body.model] and distance <= nearest then
@@ -306,7 +319,7 @@ local function flyMissile(character: Model, stats: Types.WeaponStats, aim: Vecto
 				end
 			end
 		end
-		local toward = if t < WeaponRules.MISSILE_TURN_TIME then aim else heading
+		local toward = if t < Config.MISSILE_TURN_TIME then aim else heading
 		if aimAt and (aimAt - position).Magnitude > 1e-3 then
 			toward = (aimAt - position).Unit
 		end
@@ -356,7 +369,7 @@ local function trackEnemies()
 		local seen = tracked[body.model]
 		if not seen then
 			tracked[body.model] = { position = body.part.Position, at = clock, velocity = Vector3.zero }
-		elseif clock - seen.at >= WeaponRules.ARROW_LEAD_SAMPLE then
+		elseif clock - seen.at >= Config.ARROW_LEAD_SAMPLE then
 			seen.velocity = (body.part.Position - seen.position) / (clock - seen.at)
 			seen.position, seen.at = body.part.Position, clock
 		end
@@ -477,7 +490,7 @@ local function flyArrow(character: Model, stats: Types.WeaponStats, aim: Vector3
 			pose(position + velocity.Unit * 0.6, velocity)
 			Effects.burst(position, Color3.fromRGB(200, 190, 170), 4, 8, 0.3)
 			task.delay(ARROW_STUCK, arrow.Destroy, arrow)
-		elseif travelled >= stats.range + WeaponRules.ARROW_OVERFLY then
+		elseif travelled >= stats.range + Config.ARROW_OVERFLY then
 			connection:Disconnect()
 			arrow:Destroy()
 		end
