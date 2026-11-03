@@ -1,6 +1,7 @@
 --!strict
 -- Enemy routes for the arena (FlowField): the walk grid from the map, the cells blocking defenses close, and
--- the routes from every spawn to the Core, handed to EnemyService whenever a blocking defense comes or goes.
+-- the routes from every spawn to the Core, handed to EnemyService whenever a blocking defense comes or goes, with
+-- the smash routes a smashing boss walks (every blocking cell costs only Config.BOSS_SMASH_COST to go through).
 -- A breakable one (Thorn Hedge) only makes its cells cost more, so routes may go through it. DefenseService asks
 -- `seals` before placing a closed one (Barricade), so some way to the Core always stays open, if only through
 -- breakable ones. The walk grid
@@ -10,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyService = require(script.Parent.EnemyService)
 local FlowField = require(ReplicatedStorage.Shared.FlowField)
 local MapService = require(script.Parent.MapService)
@@ -50,7 +52,14 @@ local function refresh(): boolean
 	local closed, breakable = blocked()
 	local routes = FlowField.routes(grid, spawns, goals, closed, breakable)
 	if routes then
-		EnemyService.setRoutes(routes)
+		local cheap: { [number]: number } = {}
+		for i in breakable do
+			cheap[i] = Config.BOSS_SMASH_COST
+		end
+		for i in closed do
+			cheap[i] = Config.BOSS_SMASH_COST
+		end
+		EnemyService.setRoutes(routes, FlowField.routes(grid, spawns, goals, nil, cheap))
 	else
 		warn("[RouteService] no way to the Core")
 	end

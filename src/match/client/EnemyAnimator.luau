@@ -3,6 +3,7 @@
 -- Walk: legs and arms swing, the body bobs and rolls, by size. Hit: the body tilts away and squashes, then
 -- springs back. Attack: a wind-up before the expected next attack and a swing at the lunge (Ogre club smash,
 -- Orc/Goblin swipe with alternating hands). Knocked: arms flail. Statuses pick a pose (StatusStats.pose).
+-- Bosses pose each attack (BOSS_POSES) while winding it up and swing into its strike (BossLook draws the rest).
 -- Presentation only; the server never sees any of it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -21,6 +22,7 @@ local STYLES: { [Types.EnemyKind]: Style } = {
 	Ogre = { stride = 3.5, bob = 0.35, sway = 0.14, leg = 0.45, arm = 0.25, smash = true },
 	GoblinArcher = { stride = 1.4, bob = 0.3, sway = 0.08, leg = 0.8, arm = 0.5, smash = false },
 	OrcShaman = { stride = 2, bob = 0.25, sway = 0.1, leg = 0.5, arm = 0.3, smash = false },
+	SiegeTroll = { stride = 4.5, bob = 0.35, sway = 0.14, leg = 0.4, arm = 0.3, smash = true },
 }
 
 -- Ranged draw (EnemyBow): the bow comes up over the first RAISE_SHARE of the draw while the string hand nocks,
@@ -50,6 +52,66 @@ local CAST_RAISE_SHARE = 0.4
 local CAST_THRUST = 0.1
 local CAST_HOLD = 0.3
 local CAST_LOWER = 0.35
+
+-- A boss attack's pose: the club arm and wrist, body twist and lean like a Swing, plus the other arm (`off`, in
+-- the club arm's terms, mirrored). `wind` is reached over the first BOSS_WIND_SHARE of the wind-up and shakes
+-- after; the strike swings to `hit`, holds BOSS_HOLD seconds and recovers.
+type BossPose = { arm: Vector3, off: Vector3, wrist: number, twist: number, lean: number }
+local BOSS_REST: BossPose = { arm = Vector3.zero, off = Vector3.zero, wrist = 0, twist = 0, lean = 0 }
+local BOSS_POSES: { [string]: { wind: BossPose, hit: BossPose } } = {
+	-- Both hands raise the club overhead, then bring it down head-first on the ground.
+	Slam = {
+		wind = {
+			arm = Vector3.new(2.6, 0, 0.2),
+			off = Vector3.new(2.3, 0, 0.3),
+			wrist = 0.11,
+			twist = -0.15,
+			lean = -0.2,
+		},
+		hit = { arm = Vector3.new(0.5, 0, 0), off = Vector3.new(0.7, 0, 0.1), wrist = -2.31, twist = 0.1, lean = 0.35 },
+	},
+	-- Crouches with both arms swung back, then bowls forward.
+	LogRoll = {
+		wind = {
+			arm = Vector3.new(-0.9, 0, 0.3),
+			off = Vector3.new(-0.7, 0, 0.3),
+			wrist = 0,
+			twist = -0.5,
+			lean = 0.35,
+		},
+		hit = {
+			arm = Vector3.new(1.5, 0, 0.1),
+			off = Vector3.new(1.3, 0, 0.1),
+			wrist = -0.5,
+			twist = 0.35,
+			lean = 0.45,
+		},
+	},
+	-- Both arms hold the boulder up overhead, then hurl it forward.
+	Boulder = {
+		wind = { arm = Vector3.new(2.9, 0, 0.15), off = Vector3.new(2.9, 0, 0.15), wrist = 0, twist = 0, lean = -0.15 },
+		hit = { arm = Vector3.new(1.2, 0, 0), off = Vector3.new(1.2, 0, 0), wrist = 0, twist = 0.1, lean = 0.25 },
+	},
+	-- Rears back with arms spread, then bellows.
+	Roar = {
+		wind = { arm = Vector3.new(0.3, 0, 1.2), off = Vector3.new(0.3, 0, 1.2), wrist = 0, twist = 0, lean = -0.25 },
+		hit = { arm = Vector3.new(0.6, 0, 1.5), off = Vector3.new(0.6, 0, 1.5), wrist = 0, twist = 0, lean = -0.35 },
+	},
+}
+BOSS_POSES.Summon = BOSS_POSES.Roar
+local BOSS_WIND_SHARE = 0.4
+local BOSS_SHAKE = 0.06
+local BOSS_HOLD = 0.35
+
+local function lerpBossPose(a: BossPose, b: BossPose, t: number): BossPose
+	return {
+		arm = a.arm:Lerp(b.arm, t),
+		off = a.off:Lerp(b.off, t),
+		wrist = a.wrist + (b.wrist - a.wrist) * t,
+		twist = a.twist + (b.twist - a.twist) * t,
+		lean = a.lean + (b.lean - a.lean) * t,
+	}
+end
 
 -- Attack timeline (seconds from AttackAt): reach the wind-up, swing, hold, recover. The swing lands at the
 -- lunge's peak (Enemy LUNGE_TIME / 2).
@@ -143,6 +205,7 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 	local swings = 0
 	local bow, bowParts = stats.bow, look.bow
 	local caster = stats.spells ~= nil
+	local boss = stats.boss ~= nil
 	local nocked = false
 
 	local animator = {} :: Animator
@@ -216,6 +279,44 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 				windFrom = prewind
 				swingSide = if style.smash or (swings + 1) % 2 == 1 then 1 else -1
 				swing = lerpSwing(REST, wind, prewind)
+			end
+		end
+
+		-- Boss attack: its pose takes over the swing (club arm) and adds the other arm.
+		local bossOff = Vector3.zero
+		if boss then
+			local attackId, drawAt, shotAt =
+				state.attributes[EnemyRules.ATTR.BossAttack],
+				state.attributes[EnemyRules.ATTR.DrawAt],
+				state.attributes[EnemyRules.ATTR.ShotAt]
+			local bossPoses = if typeof(attackId) == "string" then BOSS_POSES[attackId] else nil
+			local attack = if typeof(attackId) == "string"
+				then (Config.BOSS_ATTACKS :: any)[attackId] :: Types.BossAttackStats?
+				else nil
+			local pose: BossPose? = nil
+			if bossPoses and attack and typeof(drawAt) == "number" then
+				if not (typeof(shotAt) == "number" and shotAt >= drawAt) then
+					local t = (state.time - drawAt) / attack.windUp
+					local wound = lerpBossPose(BOSS_REST, bossPoses.wind, smooth(math.clamp(t / BOSS_WIND_SHARE, 0, 1)))
+					local shake = math.sin(clock * 40) * BOSS_SHAKE * math.clamp((t - BOSS_WIND_SHARE) * 3, 0, 1)
+					wound.arm += Vector3.new(shake, 0, 0)
+					wound.off -= Vector3.new(shake, 0, 0)
+					pose = wound
+				else
+					local since = state.time - shotAt
+					if since < SWING_TIME then
+						pose = lerpBossPose(bossPoses.wind, bossPoses.hit, easeOut(since / SWING_TIME))
+					elseif since < BOSS_HOLD then
+						pose = bossPoses.hit
+					elseif since < BOSS_HOLD + RECOVER_TIME then
+						pose = lerpBossPose(bossPoses.hit, BOSS_REST, smooth((since - BOSS_HOLD) / RECOVER_TIME))
+					end
+				end
+			end
+			if pose then
+				swing = { arm = pose.arm, wrist = pose.wrist, twist = pose.twist, lean = pose.lean }
+				swingSide = 1
+				bossOff = pose.off
 			end
 		end
 
@@ -297,6 +398,8 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 			local euler = Vector3.new((armSwing + flail) * side, 0, armOut)
 			if side == swingSide then
 				euler += swing.arm
+			elseif side == -1 then
+				euler += bossOff
 			end
 			euler += if side == 1 then castR else castL
 			bones[if side == 1 then "ArmR" else "ArmL"] =
@@ -322,7 +425,7 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 				bones.ArmL = CFrame.new((stringHand - bowParts.handL) * aim) * bones.ArmL:Lerp(CFrame.identity, aim)
 			end
 		end
-		-- The Ogre's club and the Archer's bow are in the +X hand; only smashes swing the wrist.
+		-- The Ogre's and Troll's clubs and the Archer's bow are in the +X hand; only smashes swing the wrist.
 		bones.Weapon = bones.ArmR * around(pivots.Weapon, CFrame.Angles(swing.wrist + castWrist, 0, 0))
 
 		for _, joint in look.joints do

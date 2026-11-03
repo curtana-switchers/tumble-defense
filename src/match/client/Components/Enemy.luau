@@ -13,7 +13,9 @@
 -- from their Elite stats (bigger) and wear a crown with a gold glow (EliteLook), raised onto a helmet until it
 -- breaks, and an "Elite · <trait>" label leads the others; the trait's motes thicken while it is active, Enrage
 -- and Vampiric heals pop, healing puffs in the trait's color. A Splitter's copies are built smaller
--- (EnemyRules.split) with a silver crown and a "Split" label.
+-- (EnemyRules.split) with a silver crown and a "Split" label. Bosses are built from their size's stats
+-- (BossRules.stats; a Mini looks younger), lead the labels with their name, show their attacks (BossLook) and
+-- go out with a huge "<name> defeated!".
 -- Attributes are mirrored into a table on change rather than read every frame. Enemies off-screen aren't posed,
 -- and far ones are posed less often (Config.ENEMY_FAR_ANIM_DISTANCE).
 -- The visual is local to this client; the server only has the tagged Folder.
@@ -24,6 +26,8 @@ local ArmorLook = require(script.Parent.Parent.ArmorLook)
 local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local AuraLook = require(script.Parent.Parent.AuraLook)
+local BossLook = require(script.Parent.Parent.BossLook)
+local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Parent.Effects)
 local EnemyArrows = require(script.Parent.Parent.EnemyArrows)
@@ -60,6 +64,7 @@ local INTERRUPT_COLOR = Color3.fromRGB(150, 210, 255)
 local CRIT_COLOR = Color3.fromRGB(255, 214, 60)
 -- The Marked tag (towers shoot it first), shown before the statuses.
 local MARKED_COLOR = Color3.fromRGB(255, 80, 70)
+local BOSS_COLOR = Color3.fromRGB(255, 120, 60)
 local MULTIPLIER_COLOR = Color3.fromRGB(255, 214, 80)
 local ARMOR_COLOR = Color3.fromRGB(200, 205, 215)
 -- A status's sound plays at most this often across all enemies, so a splash doesn't stack a dozen.
@@ -207,7 +212,13 @@ return function(instance: Instance): Types.Cleanup
 	end
 	local elite = instance:GetAttribute(ATTR.Elite) == true
 	local split = instance:GetAttribute(ATTR.Split) == true
-	local stats = if elite then EnemyRules.elite(kindStats) elseif split then EnemyRules.split(kindStats) else kindStats
+	local bossSize: Types.BossSize = if instance:GetAttribute(ATTR.Mini) == true then "Mini" else "Full"
+	local stats = if elite
+		then EnemyRules.elite(kindStats)
+		elseif split then EnemyRules.split(kindStats)
+		elseif kindStats.boss then BossRules.stats(kindStats, bossSize)
+		else kindStats
+	local bossName = if kindStats.boss then BossRules.displayName(kindStats.boss, bossSize) else nil
 	local traitId = instance:GetAttribute(ATTR.Trait)
 	local trait = if typeof(traitId) == "string"
 		then (Config.ELITE_TRAITS :: any)[traitId] :: Types.EliteTraitStats?
@@ -219,7 +230,8 @@ return function(instance: Instance): Types.Cleanup
 	local path = EnemyRules.route(field, instance:GetAttribute(ATTR.Route), instance:GetAttribute(ATTR.Lane))
 	local schoolId = instance:GetAttribute(ATTR.School)
 	local spell = if typeof(schoolId) == "string" then (Config.SPELLS :: any)[schoolId] :: Types.SpellStats? else nil
-	local enemyLook = EnemyLook.build(instance.Name, kind :: Types.EnemyKind, stats, spell and spell.color)
+	local accent = if spell then spell.color elseif bossSize == "Mini" and bossName then stats.color else nil
+	local enemyLook = EnemyLook.build(instance.Name, kind :: Types.EnemyKind, stats, accent)
 	local model, body = enemyLook.model, enemyLook.root
 	local animator = EnemyAnimator.new(enemyLook, kind :: Types.EnemyKind, stats)
 	-- Mirrors the instance's attributes (kept by AttributeChanged).
@@ -231,6 +243,7 @@ return function(instance: Instance): Types.Cleanup
 		end
 	end
 	local pieces = ArmorLook.build(enemyLook, worn)
+	local bossLook = if bossName then BossLook.new(model, attributes[ATTR.DrawAt], attributes[ATTR.ShotAt]) else nil
 	local helmeted = table.find(worn, "Helmet") ~= nil
 	local eliteLook = if elite or split then EliteLook.build(enemyLook, helmeted, trait, split, model) else nil
 	-- HP left in the pieces still worn.
@@ -311,6 +324,9 @@ return function(instance: Instance): Types.Cleanup
 			local tag = makeTag(aura.displayName, aura.color, 0)
 			tag.TextTransparency = if hushed then HUSHED_FADE else 0
 			tag.Parent = tags
+		end
+		if bossName then
+			makeTag(bossName, BOSS_COLOR, -4).Parent = tags
 		end
 		if elite then
 			makeTag(if trait then `Elite · {trait.displayName}` else "Elite", Config.ELITE.color, -3).Parent = tags
@@ -505,6 +521,9 @@ return function(instance: Instance): Types.Cleanup
 		if auraLook then
 			AuraLook.step(auraLook, Vector3.new(position.X, groundY, position.Z), time)
 		end
+		if bossLook then
+			BossLook.step(bossLook, attributes, time, center, radius)
+		end
 		if eliteLook then
 			local chargeUntil = attributes[ATTR.ChargeUntil]
 			EliteLook.setActive(
@@ -588,6 +607,10 @@ return function(instance: Instance): Types.Cleanup
 				end
 				if elite then
 					Effects.burst(center, Config.ELITE.color, 20, 35, radius * 0.5)
+				end
+				if bossName then
+					Effects.hugeText(center + Vector3.new(0, radius * 2.5, 0), `{bossName} defeated!`, BOSS_COLOR)
+					Effects.burst(center, BOSS_COLOR, 60, 60, radius * 0.4)
 				end
 				if eliteLook then
 					EliteLook.pop(eliteLook)

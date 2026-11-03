@@ -1,5 +1,6 @@
 --!strict
--- Builds an enemy's cartoony model from Parts: a Goblin, Orc or Ogre, sized to its `size` and facing -Z.
+-- Builds an enemy's cartoony model from Parts (a Goblin, Orc, Ogre, the Siege Troll boss...), sized to its `size`
+-- and facing -Z.
 -- Every part is welded to an invisible anchored Root at the body's center; moving Root moves the whole model.
 -- Each weld belongs to a bone (head, an arm, a leg, the weapon) that EnemyAnimator turns around its pivot.
 -- The mount points (Attachments named in MOUNTS) that armor attaches to sit on the animated parts: Head on the
@@ -113,6 +114,9 @@ local BONE_OF: { [string]: string } = {
 	Staff = "Weapon",
 	Orb = "Weapon",
 	Horn = "Head",
+	Leaves = "Weapon",
+	Branch = "Weapon",
+	Sprout = "Head",
 }
 
 -- A cylinder from `from` along `direction` (unit), `length` long; returns its center frame.
@@ -304,7 +308,7 @@ local function ear(side: number, at: Vector3, tilt: number): CFrame
 		* CFrame.fromMatrix(Vector3.zero, Vector3.new(0, 0, side), Vector3.yAxis)
 end
 
--- `accent` = the enemy's own accent color, if any (a Caster's school).
+-- `accent` = the enemy's own accent color, if any (a Caster's school, a boss's Mini color).
 local BUILDERS: { [Types.EnemyKind]: (b: Builder, skin: Color3, accent: Color3?) -> () } = {
 	-- Small: big head, long pointy ears, little body in a tunic.
 	Goblin = function(b, skin)
@@ -518,6 +522,114 @@ local BUILDERS: { [Types.EnemyKind]: (b: Builder, skin: Color3, accent: Color3?)
 		b.ball("ClubHead", 0.42, fist + up * 1.05, WOOD)
 		b.mounts(Vector3.new(0, 0.85, -0.25), Vector3.new(0, -0.1, -0.68), Vector3.new(0, -0.2, -1))
 		b.pivots(Vector3.new(0, 0.3, -0.2), Vector3.new(0.7, 0.15, 0), Vector3.new(0.3, -0.78, 0), fist)
+	end,
+
+	-- Boss: a huge hunched troll, moss and mushrooms growing on its back, knuckles near the ground, a tusked
+	-- underbite and a whole tree trunk for a club. Its Mini (`accent`) is a young one: autumn moss, a sprout on its
+	-- head instead of mushrooms, and a leafless branch for a club.
+	SiegeTroll = function(b, skin, accent)
+		local young = accent ~= nil
+		local moss = if young then Color3.fromRGB(200, 120, 50) else Color3.fromRGB(60, 105, 45)
+		local bark = Color3.fromRGB(95, 65, 40)
+		local hide = Color3.fromRGB(85, 70, 55)
+		b.ball("Torso", 1.5, Vector3.new(0, -0.15, 0.08), skin)
+		b.ball("Belly", 1.05, Vector3.new(0, -0.38, -0.3), skin)
+		b.part(
+			"Loincloth",
+			Enum.PartType.Cylinder,
+			Vector3.new(0.22, 1.36, 1.36),
+			CFrame.new(0, -0.66, 0.02) * VERTICAL,
+			hide
+		)
+		for _, side in { -1, 1 } do
+			b.part(
+				"Leg",
+				Enum.PartType.Cylinder,
+				Vector3.new(0.28, 0.44, 0.44),
+				CFrame.new(side * 0.34, -0.86, 0) * VERTICAL,
+				skin
+			)
+			b.ball("Shoulder", 0.62, Vector3.new(side * 0.74, 0.22, 0.04), skin)
+			b.ball("Fist", 0.52, Vector3.new(side * 0.9, -0.5, -0.22), skin)
+			b.ball("Ear", 0.18, Vector3.new(side * 0.3, 0.62, -0.42), skin)
+			b.part(
+				"Tusk",
+				Enum.PartType.Wedge,
+				Vector3.new(0.07, 0.2, 0.08),
+				CFrame.new(side * 0.13, 0.47, -0.74),
+				TOOTH
+			)
+			-- Moss on each shoulder.
+			b.ball("Moss", 0.38, Vector3.new(side * 0.6, 0.48, 0.18), moss)
+		end
+		-- Moss down its back.
+		b.ball("Moss", 0.52, Vector3.new(0.12, 0.42, 0.42), moss)
+		b.ball("Moss", 0.42, Vector3.new(-0.25, 0.05, 0.66), moss)
+		b.ball("Head", 0.56, Vector3.new(0, 0.56, -0.46), skin)
+		b.ball("Nose", 0.22, Vector3.new(0, 0.52, -0.76), skin)
+		b.part("Jaw", Enum.PartType.Block, Vector3.new(0.42, 0.14, 0.18), CFrame.new(0, 0.37, -0.62), skin)
+		b.part("Brow", Enum.PartType.Block, Vector3.new(0.38, 0.07, 0.07), CFrame.new(0, 0.7, -0.68), HAIR)
+		b.eyes(Vector3.new(0, 0.62, -0.69), 0.12, 0.13)
+		if young then
+			-- A sprout on its head: a stem with two leaves.
+			b.part(
+				"Sprout",
+				Enum.PartType.Cylinder,
+				Vector3.new(0.22, 0.04, 0.04),
+				CFrame.new(0, 0.92, -0.46) * VERTICAL,
+				bark
+			)
+			for _, side in { -1, 1 } do
+				b.ball("Sprout", 0.12, Vector3.new(side * 0.08, 1.04, -0.46), moss)
+			end
+		else
+			-- Red-capped mushrooms growing out of the back moss.
+			for _, at in { Vector3.new(0.12, 0.72, 0.42), Vector3.new(-0.32, 0.3, 0.7) } do
+				b.part(
+					"Mushroom",
+					Enum.PartType.Cylinder,
+					Vector3.new(0.16, 0.07, 0.07),
+					CFrame.new(at) * VERTICAL,
+					TOOTH
+				)
+				b.ball("Mushroom", 0.18, at + Vector3.new(0, 0.1, 0), Color3.fromRGB(200, 55, 45))
+			end
+		end
+		local fist = Vector3.new(0.9, -0.5, -0.22)
+		-- Held up and leaning forward like the Ogre's club, much longer: a trunk with a knot, branch stubs and,
+		-- on the grown one, a leafy top.
+		local up = Vector3.new(0.1, 0.85, -0.5).Unit
+		local length = if young then 1.3 else 1.8
+		local thick = if young then 0.22 else 0.34
+		b.part(
+			"Club",
+			Enum.PartType.Cylinder,
+			Vector3.new(length, thick, thick),
+			along(fist - up * 0.15, up, length),
+			bark
+		)
+		b.ball("ClubHead", thick * 1.5, fist + up * (length - 0.2), bark)
+		local across = Vector3.new(1, 0, 0)
+		b.part(
+			"Branch",
+			Enum.PartType.Cylinder,
+			Vector3.new(0.4, thick * 0.35, thick * 0.35),
+			along(fist + up * (length * 0.55), (up + across).Unit, 0.4),
+			bark
+		)
+		b.part(
+			"Branch",
+			Enum.PartType.Cylinder,
+			Vector3.new(0.3, thick * 0.3, thick * 0.3),
+			along(fist + up * (length * 0.8), (up - across).Unit, 0.3),
+			bark
+		)
+		if not young then
+			b.ball("Leaves", 0.6, fist + up * (length + 0.05), moss)
+			b.ball("Leaves", 0.4, fist + up * (length * 0.55) + (up + across).Unit * 0.42, moss)
+		end
+		b.mounts(Vector3.new(0, 0.86, -0.46), Vector3.new(0, -0.1, -0.78), Vector3.new(0, -0.2, -1.05))
+		b.pivots(Vector3.new(0, 0.38, -0.38), Vector3.new(0.74, 0.22, 0.04), Vector3.new(0.34, -0.76, 0), fist)
 	end,
 }
 

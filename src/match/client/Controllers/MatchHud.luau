@@ -3,7 +3,9 @@
 -- HP bar that flashes on hits; beside it the coin counter with a "+N" pop on gains and the team's score under it,
 -- which turns gold with a "COMBO xN +score" line under it on Combo Multiplier kills (the first one of a match also
 -- shows a hint under the panel); below it the Ready button
--- (with the ready count, key F) in the build phase; the shop opens below this stack (`bottom`). A banner announces each wave and each cleared wave.
+-- (with the ready count, key F) in the build phase, and under it a warning when the coming wave brings a boss
+-- (BossNext); in its place in combat, the boss's name and HP bar while one is out. The shop opens below this
+-- stack (`bottom`). A banner announces each wave and each cleared wave.
 -- Bottom right (top left on touch screens): Surrender (key P), which needs a second press within
 -- CONFIRM_TIME to start a vote (RequestSurrender). While a vote runs, a panel in its place shows the tally and
 -- time left with Yes/No buttons (keys Y and N). Each button shows its key with a keyboard, since the mouse is usually locked.
@@ -15,13 +17,16 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local BuildController = require(script.Parent.BuildController)
+local Config = require(ReplicatedStorage.Shared.Config)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(script.Parent.Parent.Sounds)
 local TouchControls = require(script.Parent.TouchControls)
+local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local ATTR = MatchRules.ATTR
@@ -35,6 +40,9 @@ local CONFIRM_TIME = 3
 local COMBO_TIME = 2
 local COMBO_SOUND_GAP = 0.15
 local HINT_TIME = 6
+local BOSS_COLOR = Color3.fromRGB(255, 120, 60)
+-- How often the HUD looks for a boss while none is known.
+local BOSS_SCAN = 0.5
 local READY_KEY = Enum.KeyCode.F
 local SURRENDER_KEY = Enum.KeyCode.P
 local YES_KEY = Enum.KeyCode.Y
@@ -136,7 +144,23 @@ function MatchHud.start()
 	readyButton.AnchorPoint = Vector2.new(0.5, 0)
 	readyButton.Position = UDim2.new(0.5, 0, 1, 8)
 	readyButton.Size = UDim2.fromOffset(180, 40)
-	topStack = { panel, scorePanel, readyButton }
+	-- In the build phase before a boss wave (BossNext), under the Ready button.
+	local bossWarning = Ui.label(panel, "BossWarning")
+	bossWarning.AnchorPoint = Vector2.new(0.5, 0)
+	bossWarning.Position = UDim2.new(0.5, 0, 1, 54)
+	bossWarning.Size = UDim2.fromOffset(460, 26)
+	bossWarning.TextColor3 = BOSS_COLOR
+	-- In combat while a boss is out, where the Ready button was.
+	local bossPanel = Ui.panel(panel, "Boss")
+	bossPanel.AnchorPoint = Vector2.new(0.5, 0)
+	bossPanel.Position = UDim2.new(0.5, 0, 1, 8)
+	bossPanel.Size = UDim2.fromOffset(360, 64)
+	local bossLabel = Ui.line(bossPanel, "Name", 4, 26)
+	bossLabel.TextColor3 = BOSS_COLOR
+	local bossBar, bossFill, bossHp = Ui.bar(bossPanel, "HpBar")
+	bossBar.Position = UDim2.fromOffset(12, 32)
+	bossBar.Size = UDim2.new(1, -24, 0, 22)
+	topStack = { panel, scorePanel, readyButton, bossWarning, bossPanel }
 
 	local banner = Ui.label(gui, "Banner")
 	banner.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -279,13 +303,38 @@ function MatchHud.start()
 		elseif phase == "Build" and wave > 1 then
 			banner.Text = `WAVE {wave - 1} CLEARED`
 			banner.TextColor3 = COLOR.Build
-			bannerSub.Text = "Build phase"
+			bannerSub.Text = if state:GetAttribute(ATTR.BossNext)
+				then "Build phase · A boss is coming!"
+				else "Build phase"
 			Sounds.play("WaveCleared")
 		else
 			return
 		end
 		bannerAt = os.clock()
 	end)
+
+	-- The boss out now (its enemy Folder), and when to look for one next while there is none.
+	local boss: Instance? = nil
+	local bossScanAt = 0
+	local function findBoss(clock: number): Instance?
+		if boss and boss.Parent and number(boss, EnemyRules.ATTR.Hp) > 0 then
+			return boss
+		end
+		boss = nil
+		if clock < bossScanAt then
+			return nil
+		end
+		bossScanAt = clock + BOSS_SCAN
+		local enemies = ReplicatedStorage:FindFirstChild(EnemyRules.FOLDER)
+		local children: { Instance } = if enemies then enemies:GetChildren() else {}
+		for _, enemy in children do
+			if enemy:GetAttribute(EnemyRules.ATTR.Boss) and number(enemy, EnemyRules.ATTR.Hp) > 0 then
+				boss = enemy
+				break
+			end
+		end
+		return boss
+	end
 
 	RunService.Heartbeat:Connect(function()
 		local phase = state:GetAttribute(ATTR.Phase)
@@ -338,6 +387,28 @@ function MatchHud.start()
 		popLabel.Text = `+{gained}`
 		popLabel.TextTransparency = pop
 		popLabel.TextStrokeTransparency = 0.35 + 0.65 * pop
+
+		local bossNext = state:GetAttribute(ATTR.BossNext)
+		bossWarning.Visible = isBuild and typeof(bossNext) == "string"
+		bossWarning.Text = if state:GetAttribute(ATTR.BossNextMini)
+			then `{bossNext} leads the next wave · watch the ground for its attacks`
+			else `{bossNext} leads the next wave · it smashes through Barricades`
+		bossWarning.TextTransparency = 0.25 * (1 - math.abs(math.sin(clock * 3)))
+		local shownBoss = if isBuild then nil else findBoss(clock)
+		bossPanel.Visible = shownBoss ~= nil
+		if shownBoss then
+			local bossHpNow, bossMax = number(shownBoss, EnemyRules.ATTR.Hp), number(shownBoss, EnemyRules.ATTR.MaxHp)
+			local bossShare = if bossMax > 0 then math.clamp(bossHpNow / bossMax, 0, 1) else 0
+			local kind = shownBoss:GetAttribute(EnemyRules.ATTR.Boss)
+			local mini = shownBoss:GetAttribute(EnemyRules.ATTR.Mini) == true
+			bossLabel.Text = if typeof(kind) == "string" and (Config.BOSSES :: any)[kind]
+				then string.upper(BossRules.displayName(kind :: Types.BossId, if mini then "Mini" else "Full"))
+				else "BOSS"
+			bossFill.Size = UDim2.fromScale(bossShare, 1)
+			bossFill.Visible = bossShare > 0
+			bossFill.BackgroundColor3 = BOSS_COLOR
+			bossHp.Text = `{math.ceil(bossHpNow)}/{bossMax}`
+		end
 
 		local ready = player:GetAttribute(ATTR.Ready) == true
 		readyButton.Visible = isBuild and not Ui.touchOnly()

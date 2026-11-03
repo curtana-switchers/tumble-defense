@@ -22,7 +22,7 @@ export type MatchMode = "Survival"
 export type MatchResult = "Won" | "Lost" | "Surrendered"
 
 -- Small, medium and large. See DESIGN.md, Enemies.
-export type EnemyKind = "Goblin" | "Orc" | "Ogre" | "GoblinArcher" | "OrcShaman"
+export type EnemyKind = "Goblin" | "Orc" | "Ogre" | "GoblinArcher" | "OrcShaman" | "SiegeTroll"
 
 -- `speed` in studs per second, `size` = body diameter in studs.
 -- `knockback` scales every launch: above 1 flies further, below 1 resists.
@@ -50,6 +50,69 @@ export type EnemyStats = {
 	spells: { SpellId }?,
 	-- Share of every crowd control it shrugs off for good (Elites), on top of the short-term resistance.
 	ccResist: number?,
+	-- A boss (Config.BOSSES): its id. `smash` = it walks through blocking defenses (Barricades too), hitting
+	-- each it stops at for `wallDamage`.
+	boss: BossId?,
+	smash: boolean?,
+	wallDamage: number?,
+}
+
+-- The bosses (Config.BOSSES; DESIGN: Bosses).
+export type BossId = "SiegeTroll"
+
+-- A boss attack (Config.BOSS_ATTACKS).
+export type BossAttack = "Slam" | "Roar" | "Boulder" | "Summon" | "LogRoll"
+
+-- Which version of the run's boss a wave sends: the weaker Mini at the halfway wave, the Full one at the last.
+export type BossSize = "Mini" | "Full"
+
+-- A boss attack (BossService), shown as `displayName` when it winds up. It stands still for `windUp` seconds over
+-- its telegraph, then strikes, and tries it again `cooldown` seconds later. Slam: players within `radius` studs of
+-- its center take `damage`, defenses `defenseDamage` (DefenseService.blast, `edge` of it at the rim) and other
+-- enemies are knocked out at `knock` studs per second. Roar: other enemies within `radius` walk `speed` times
+-- faster for `time` seconds, once at least `needs` are near. Boulder: a rock at the nearest player in sight
+-- within `range`, landing `flight` seconds after the throw where they stood when it wound up: `damage` to players
+-- within `radius`, `defenseDamage` to defenses there. Summon: `count` enemies of `kind` from the portal each
+-- time its HP falls below one of the `at` shares. LogRoll: a log down a `width` wide lane toward the nearest
+-- player in sight within `range` (to the arena's walls, at most `range` long), rolling `speed` studs per
+-- second: `damage` to players it rolls over, `defenseDamage` to defenses.
+export type BossAttackStats = {
+	displayName: string,
+	windUp: number,
+	cooldown: number,
+	color: Color3,
+	radius: number?,
+	damage: number?,
+	defenseDamage: number?,
+	edge: number?,
+	knock: number?,
+	speed: number?,
+	time: number?,
+	needs: number?,
+	range: number?,
+	flight: number?,
+	kind: EnemyKind?,
+	count: number?,
+	at: { number }?,
+	width: number?,
+}
+
+-- A boss (Config.BOSSES): the enemy `kind` it is, its `attacks` (in the order it prefers them) and its Mini
+-- version, `mini.hp` times the HP (and `size`, `coins`, `coreDamage` likewise), its own `color` and name, fewer
+-- attacks and no smashing (BossRules.mini).
+export type BossStats = {
+	displayName: string,
+	kind: EnemyKind,
+	attacks: { BossAttack },
+	mini: {
+		displayName: string,
+		hp: number,
+		size: number,
+		coins: number,
+		coreDamage: number,
+		color: Color3,
+		attacks: { BossAttack },
+	},
 }
 
 -- The trait each Elite rolls at spawn (Config.ELITE_TRAITS).
@@ -564,7 +627,15 @@ export type WaveGroup = {
 export type Wave = { WaveGroup }
 
 -- One enemy due `at` seconds after the combat phase starts. See WaveRules.
-export type WaveSpawn = { at: number, kind: EnemyKind, armor: { ArmorId }?, aura: AuraId?, elite: boolean? }
+export type WaveSpawn = {
+	at: number,
+	kind: EnemyKind,
+	armor: { ArmorId }?,
+	aura: AuraId?,
+	elite: boolean?,
+	-- The run's boss, in this size (WaveRules.withBoss); `kind` is its enemy kind.
+	boss: BossSize?,
+}
 
 -- A walkable polyline. `starts[i]` = distance along the path at `points[i]`; `widths[i]` = the free half-width
 -- there (FlowField; lanes narrow where it is under Config.ENEMY_LANE_HALF_WIDTH). See EnemyRules.

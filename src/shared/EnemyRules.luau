@@ -74,6 +74,16 @@ EnemyRules.ATTR = table.freeze({
 	ShotAt = "ShotAt",
 	ShotFrom = "ShotFrom",
 	ShotDirection = "ShotDirection",
+	-- Bosses (Config.BOSSES, BossService): Boss = its BossId and Mini = true on a Mini, both set at spawn.
+	-- While it winds up an attack, BossAttack = the Types.BossAttack, DrawAt = when it started (nil once cut short;
+	-- InterruptAt pops), AimAt = what it faces, BossFrom = the ground point the attack starts from, BossTarget =
+	-- where it lands or (Log Roll) the lane's far end. ShotAt = when it struck; BossAttack and the points stay
+	-- until the next attack, so clients can play the strike out (the log rolling, the boulder flying).
+	Boss = "Boss",
+	Mini = "Mini",
+	BossAttack = "BossAttack",
+	BossFrom = "BossFrom",
+	BossTarget = "BossTarget",
 	BoundsMin = "BoundsMin",
 	BoundsMax = "BoundsMax",
 	RoutesVersion = "RoutesVersion",
@@ -299,7 +309,7 @@ function EnemyRules.leftToEnd(route: Types.EnemyPath, lane: Types.EnemyPath, dis
 end
 
 -- The hunter tags (Types.EnemyTag) an enemy with `stats` has: Caster with spells, Ranged with a bow, Elite when
--- `elite`. Bosses get Boss with the boss (0.3.8.0).
+-- `elite`, Boss on a boss.
 function EnemyRules.tags(stats: Types.EnemyStats, elite: boolean?): { [Types.EnemyTag]: true }
 	local tags: { [Types.EnemyTag]: true } = {}
 	if stats.spells then
@@ -310,6 +320,9 @@ function EnemyRules.tags(stats: Types.EnemyStats, elite: boolean?): { [Types.Ene
 	end
 	if elite then
 		tags["Elite" :: Types.EnemyTag] = true
+	end
+	if stats.boss then
+		tags["Boss" :: Types.EnemyTag] = true
 	end
 	return tags
 end

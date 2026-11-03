@@ -7,7 +7,9 @@
 -- at the wave's start and retries the wave after a fresh build phase; the offer running out loses.
 -- Each won round but the last opens the Perk phase: every player picks a perk card (PerkService) before the
 -- next build phase, which starts once all have picked or after Config.PERK_PICK_TIME (a perk product's
--- purchase prompt adds some). Contextual Robux offers are OfferService's. The team's Dares add
+-- purchase prompt adds some). Each run picks a boss (BossRules.pick): its Mini leads the halfway wave and the full
+-- one the last (BossRules.waveBoss, BossService), announced in the build phase before (BossNext). Contextual
+-- Robux offers are OfferService's. The team's Dares add
 -- armor and auras to spawns and pay for their kills.
 -- The match starts when the first party member arrives; others join as they arrive, and until then (or
 -- Config.PARTY_JOIN_TIMEOUT) they count toward ready-up and surrender votes. A player who leaves mid-match
@@ -26,6 +28,8 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Analytics = require(ServerScriptService.Common.Analytics)
+local BossRules = require(ReplicatedStorage.Shared.BossRules)
+local BossService = require(script.Parent.BossService)
 local BuffService = require(script.Parent.BuffService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
@@ -74,6 +78,8 @@ type Match = {
 	phaseEndsAt: number,
 	waves: { Types.Wave },
 	wave: number,
+	-- The run's boss.
+	boss: Types.BossId,
 	-- The team's score: each kill adds EnemyRules.killScore.
 	score: number,
 	coreHp: number,
@@ -163,6 +169,10 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		match.wave += 1
 		PlayerService.healAll()
 		DefenseService.restore()
+		-- Warns the team of the boss leading the coming wave.
+		local size: Types.BossSize? = BossRules.waveBoss(match.wave, #match.waves)
+		state:SetAttribute(ATTR.BossNext, if size then BossRules.displayName(match.boss, size) else nil)
+		state:SetAttribute(ATTR.BossNextMini, if size == "Mini" then true else nil)
 		for _, player in match.players do
 			player:SetAttribute(ATTR.Ready, false)
 			ShopService.restock(player)
@@ -170,6 +180,13 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		OfferService.onBuild(match.players, match.wave)
 	elseif phase == "Combat" then
 		match.spawns = WaveRules.schedule(match.waves[match.wave])
+		local size: Types.BossSize? = BossRules.waveBoss(match.wave, #match.waves)
+		if size then
+			local kind: Types.EnemyKind = Config.BOSSES[match.boss].kind
+			match.spawns = WaveRules.withBoss(match.spawns, kind, size, Config.BOSS_SPAWN_DELAY)
+		end
+		state:SetAttribute(ATTR.BossNext, nil)
+		state:SetAttribute(ATTR.BossNextMini, nil)
 		match.nextSpawn = 1
 		match.combatStartedAt = now()
 		match.waveStartHp = match.coreHp
@@ -206,6 +223,7 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	end
 	state:SetAttribute(ATTR.Result, result)
 	EnemyService.clear()
+	BossService.clear()
 	SurfaceService.clear()
 	DefenseService.clear()
 	for _, player in match.players do
@@ -370,6 +388,7 @@ local function onReachedCore(damage: number)
 		Analytics.event(player, "SecondChanceOffered", match.wave)
 	end
 	EnemyService.clear()
+	BossService.clear()
 	SurfaceService.clear()
 	setVote(0)
 	state:SetAttribute(ATTR.BuyInBy, nil)
@@ -413,9 +432,13 @@ local function step()
 		local spawns = match.spawns
 		while match.nextSpawn <= #spawns and time >= match.combatStartedAt + spawns[match.nextSpawn].at do
 			local due = spawns[match.nextSpawn]
-			for _ = 0, PerkService.dareExtra() do
-				local armor, aura, elite, boost = PerkService.dareSpawn(due.armor, due.aura, due.elite)
-				EnemyService.spawn(due.kind, armor, aura, boost, nil, elite)
+			if due.boss then
+				BossService.spawn(match.boss, due.boss)
+			else
+				for _ = 0, PerkService.dareExtra() do
+					local armor, aura, elite, boost = PerkService.dareSpawn(due.armor, due.aura, due.elite)
+					EnemyService.spawn(due.kind, armor, aura, boost, nil, elite)
+				end
 			end
 			match.nextSpawn += 1
 		end
@@ -462,6 +485,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		phaseEndsAt = 0,
 		waves = waves,
 		wave = 0,
+		boss = BossRules.pick(),
 		score = 0,
 		coreHp = Config.CORE_MAX_HP,
 		waveStartHp = Config.CORE_MAX_HP,
@@ -533,6 +557,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	ShopService.start(canBuild, MapService.getShops(match.arena))
 	EnemyService.start(match.arena, MapService.getPits(match.arena), min, max, onReachedCore)
 	RouteService.start(match.arena)
+	BossService.start(match.arena)
 	EnemyService.onDefeated(function(reward, armored, multiplier, enchanted, elite)
 		EconomyService.payKill(reward, armored, multiplier, match.players)
 		local dareCoins, dareScore = PerkService.dareReward(armored > 0, enchanted, elite)

@@ -26,6 +26,11 @@
 -- Casters (Config.SPELLS) cast the same way, by school: Hex sends a bolt that Dazes a trap (`setDefenses` daze),
 -- Ward shields enemies near it (Shield/ShieldMax: soaks damage before armor and HP), Curse looses a bolt like
 -- an arrow that also slows and weakens the player it hits (BuffService). Hushed casters can't cast.
+-- Bosses (`spawnBoss`; BossService runs their attacks) resist most crowd control, climb back out of a Tumble
+-- Pit for Config.BOSS_PIT_DAMAGE of their max HP, and a smashing one walks the `setRoutes` smash routes, which
+-- go through blocking defenses: it stops at each (the `setDefenses` blockers) and hits it for its `wallDamage`
+-- (the smash function) until it falls. `hold` stops an enemy for a while (a boss winding up); `haste` speeds up
+-- the enemies around a point (War Roar).
 -- Defenses read `snapshot`, every enemy's body built once per frame. `mark` tags an enemy Marked for a while
 -- (not a status: no Combo Multiplier), which bodies carry so towers shoot it first. `primeKillbox` (Killbox Mark)
 -- also Marks it and readies a damage bonus that the next defense hit uses up (`takeKillbox`).
@@ -40,6 +45,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
 local AuraRules = require(ReplicatedStorage.Shared.AuraRules)
 local BuffService = require(script.Parent.BuffService)
+local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
@@ -112,6 +118,10 @@ type Enemy = {
 	hurtAt: number,
 	regenCap: number,
 	regen: boolean,
+	-- `hold`: it stands still until then. `haste`: its speed multiplier until `hasteUntil`.
+	holdUntil: number,
+	haste: number,
+	hasteUntil: number,
 }
 
 -- A Ranged enemy's arrow or a Curse bolt in flight: it is at `from + direction * speed * (time - at)`, up to
@@ -159,13 +169,15 @@ local field: Types.EnemyField = { routes = {}, pits = {}, min = Vector3.zero, ma
 local routeBreaks: { { [number]: true } } = {}
 -- Each wall's walk cells (its Cells attribute), decoded once.
 local wallCells: { [Model]: { number } } = setmetatable({}, { __mode = "k" }) :: any
--- The current routes' indices in field.routes, by spawn, and the next turn of each.
+-- The current routes' indices in field.routes, by spawn, and the next turn of each; the smash routes' by spawn.
 local current: { { number } } = {}
+local currentSmash: { { number } } = {}
 local spawnTurn = 0
 local routeTurns: { number } = {}
 local routesVersion = 0
 -- The routes new enemies get (the last `setRoutes`), set again once no enemy is out to drop old ones.
 local latestRoutes: { FlowField.Route } = {}
+local latestSmash: { FlowField.Route } = {}
 local nextId = 0
 local nextStatusTick = 0
 local nextAuraTick = 0
@@ -180,7 +192,11 @@ end
 local wallList: () -> { Types.DefenseBody } = function()
 	return {}
 end
+local blockerList: () -> { Types.DefenseBody } = function()
+	return {}
+end
 local defenseHit: (defense: Model, damage: number) -> () = function(_defense: Model, _damage: number) end
+local defenseSmash: (defense: Model, damage: number) -> () = function(_defense: Model, _damage: number) end
 local defenseDaze: (defense: Model) -> () = function(_defense: Model) end
 local hitListener: ((position: Vector3, element: Types.Element) -> ())?
 local defeatListener: DefeatListener?
@@ -200,8 +216,8 @@ local function remove(instance: Folder)
 	frameBodies = nil
 	instance:Destroy()
 	-- The last enemy out: routes kept only for walkers go, and the current ones renumber from 1.
-	if next(enemies) == nil and #field.routes > #latestRoutes and #latestRoutes > 0 then
-		EnemyService.setRoutes(latestRoutes)
+	if next(enemies) == nil and #field.routes > #latestRoutes + #latestSmash and #latestRoutes > 0 then
+		EnemyService.setRoutes(latestRoutes, latestSmash)
 	end
 end
 
@@ -224,16 +240,21 @@ local REGENERATING = Config.ELITE_TRAITS["Regenerating" :: Types.EliteTrait]
 local RALLY = Config.ELITE_TRAITS["Rally" :: Types.EliteTrait]
 local VAMPIRIC = Config.ELITE_TRAITS["Vampiric" :: Types.EliteTrait]
 
--- Walking speed after statuses, auras (Rally too) and traits; 0 while a wall stops it or it draws its bow.
+-- Walking speed after statuses, auras (Rally too), haste and traits; 0 while a wall stops it, it draws its bow
+-- or it is held.
 local function speedOf(enemy: Enemy): number
-	if enemy.blocker or enemy.drawing then
+	local time = now()
+	if enemy.blocker or enemy.drawing or time < enemy.holdUntil then
 		return 0
 	end
 	local speed = enemy.stats.speed * StatusRules.speed(enemy.statuses) * enemy.auraSpeed
+	if time < enemy.hasteUntil then
+		speed *= enemy.haste
+	end
 	if enemy.enraged then
 		speed *= ENRAGE.speed or 1
 	end
-	if now() < enemy.chargeUntil then
+	if time < enemy.chargeUntil then
 		speed *= REBOUND.speed or 1
 	end
 	return speed
@@ -329,6 +350,9 @@ local function create(
 		hurtAt = -math.huge,
 		regenCap = 1,
 		regen = false,
+		holdUntil = 0,
+		haste = 1,
+		hasteUntil = 0,
 		tags = EnemyRules.tags(stats),
 	}
 	local instance = Instance.new("Folder")
@@ -398,6 +422,19 @@ function EnemyService.spawn(
 		instance:SetAttribute(ATTR.Elite, true)
 		instance:SetAttribute(ATTR.Trait, trait)
 	end
+	add(instance, enemy)
+	return instance
+end
+
+-- Spawns the boss of enemy `kind` in `size` (BossRules.stats) at the start of the next route in turn: a smashing
+-- one takes one of that spawn's smash routes, if there are any.
+function EnemyService.spawnBoss(kind: Types.EnemyKind, size: Types.BossSize): Folder
+	local stats = BossRules.stats(Config.ENEMIES[kind], size)
+	spawnTurn = spawnTurn % #current + 1
+	local choices = if stats.smash and currentSmash[spawnTurn] then currentSmash[spawnTurn] else current[spawnTurn]
+	local instance, enemy = create(kind, stats, choices[math.random(#choices)], 0, nil, nil, nil)
+	instance:SetAttribute(ATTR.Boss, stats.boss)
+	instance:SetAttribute(ATTR.Mini, if size == "Mini" then true else nil)
 	add(instance, enemy)
 	return instance
 end
@@ -723,7 +760,7 @@ function EnemyService.takeKillbox(instance: Folder): number
 	return enemy.killboxBonus
 end
 
--- Ends expired statuses, Marks and Ward shields, deals damage over time and heals Regenerating Elites left
+-- Ends expired statuses, Marks, haste and Ward shields, deals damage over time and heals Regenerating Elites left
 -- alone long enough (up to their cap). Runs every Config.STATUS_TICK.
 local function tickStatuses(time: number)
 	for instance, enemy in enemies do
@@ -745,6 +782,10 @@ local function tickStatuses(time: number)
 		end
 		if enemy.shield > 0 and time >= enemy.shieldUntil then
 			setShield(instance, enemy, 0)
+		end
+		if enemy.hasteUntil > 0 and time >= enemy.hasteUntil then
+			enemy.hasteUntil = 0
+			rewalk(instance, enemy, time)
 		end
 		if StatusRules.expire(enemy.statuses, time) then
 			refresh(instance, enemy, time)
@@ -820,14 +861,67 @@ function EnemyService.cooldownAt(position: Vector3): number
 end
 
 -- Sets where enemies that attack defenses (and Hex casters) find them (`list`), the standing walls that stop
--- walking enemies (`walls`), what an attack of `damage` does to a defense (`hit`) and what a Hex does (`daze`).
+-- walking enemies (`walls`), every standing blocking defense a smashing boss stops at (`blockers`), what an
+-- attack of `damage` does to a defense (`hit`) and a boss's smash (`smash`), and what a Hex does (`daze`).
 function EnemyService.setDefenses(
 	list: () -> { Types.DefenseBody },
 	walls: () -> { Types.DefenseBody },
+	blockers: () -> { Types.DefenseBody },
 	hit: (defense: Model, damage: number) -> (),
+	smash: (defense: Model, damage: number) -> (),
 	daze: (defense: Model) -> ()
 )
-	defenseList, wallList, defenseHit, defenseDaze = list, walls, hit, daze
+	defenseList, wallList, blockerList = list, walls, blockers
+	defenseHit, defenseSmash, defenseDaze = hit, smash, daze
+end
+
+-- Stops an enemy where it stands until server time `untilTime` (a boss winding up); 0 lets it walk again.
+function EnemyService.hold(instance: Folder, untilTime: number)
+	local enemy = enemies[instance]
+	if enemy then
+		enemy.holdUntil = untilTime
+		rewalk(instance, enemy, now())
+	end
+end
+
+-- Speeds up every enemy but `except` whose body is within `radius` studs of `position` to `multiplier` times its
+-- speed for `seconds` (a faster haste it has keeps going). Returns how many it reached.
+function EnemyService.haste(
+	position: Vector3,
+	radius: number,
+	multiplier: number,
+	seconds: number,
+	except: Folder?
+): number
+	local time = now()
+	local reached = 0
+	for instance, enemy in enemies do
+		local offset = locate(enemy, time) - position
+		if instance ~= except and Vector3.new(offset.X, 0, offset.Z).Magnitude <= radius + enemy.stats.size / 2 then
+			reached += 1
+			if time >= enemy.hasteUntil or multiplier >= enemy.haste then
+				enemy.haste = multiplier
+			end
+			enemy.hasteUntil = math.max(enemy.hasteUntil, time + seconds)
+			rewalk(instance, enemy, time)
+		end
+	end
+	return reached
+end
+
+-- True while an enemy is stunned (StatusRules.stunned).
+function EnemyService.isStunned(instance: Folder): boolean
+	local enemy = enemies[instance]
+	return enemy ~= nil and StatusRules.stunned(enemy.statuses)
+end
+
+-- An enemy's HP and max HP (0, 0 once it is gone).
+function EnemyService.hpOf(instance: Folder): (number, number)
+	local enemy = enemies[instance]
+	if not enemy then
+		return 0, 0
+	end
+	return enemy.hp, enemy.stats.maxHp
 end
 
 -- Where an enemy is right now, or nil if it is gone.
@@ -867,9 +961,12 @@ function EnemyService.snapshot(): { EnemyBody }
 	return bodies
 end
 
--- True when an enemy may attack at `time`: walking, its cooldown up and not stunned.
+-- True when an enemy may attack at `time`: walking, not held, its cooldown up and not stunned.
 local function mayAttack(enemy: Enemy, time: number): boolean
-	return not enemy.plan and time >= enemy.nextAttackAt and not StatusRules.stunned(enemy.statuses)
+	return not enemy.plan
+		and time >= enemy.nextAttackAt
+		and time >= enemy.holdUntil
+		and not StatusRules.stunned(enemy.statuses)
 end
 
 -- A walking enemy that may attack hits the wall stopping it, else the nearest living player in reach (or defense,
@@ -886,8 +983,12 @@ local function attack(
 	if enemy.blocker then
 		enemy.nextAttackAt = time + stats.attackCooldown
 		instance:SetAttribute(ATTR.AttackAt, time)
-		defenseHit(enemy.blocker, damage)
-		drain(instance, damage)
+		if stats.wallDamage then
+			defenseSmash(enemy.blocker, stats.wallDamage)
+		else
+			defenseHit(enemy.blocker, damage)
+			drain(instance, damage)
+		end
 		return
 	end
 	local position = locate(enemy, time)
@@ -1274,11 +1375,11 @@ local function clearRoute(r: number)
 	end
 end
 
--- Sets the routes new enemies walk (FlowField.routes: spawn first, Core last). Walking enemies keep theirs, so
--- their indices in field.routes still hold: the new routes take the indices no enemy walks, then go after the
--- rest, and unused ones at the end are dropped.
-function EnemyService.setRoutes(routes: { FlowField.Route })
-	latestRoutes = routes
+-- Sets the routes new enemies walk (FlowField.routes: spawn first, Core last) and the `smash` routes smashing
+-- bosses walk. Walking enemies keep theirs, so their indices in field.routes still hold: the new routes take the
+-- indices no enemy walks, then go after the rest, and unused ones at the end are dropped.
+function EnemyService.setRoutes(routes: { FlowField.Route }, smash: { FlowField.Route }?)
+	latestRoutes, latestSmash = routes, smash or {}
 	local held: { [number]: true } = {}
 	for instance in enemies do
 		local r = instance:GetAttribute(ATTR.Route)
@@ -1293,7 +1394,12 @@ function EnemyService.setRoutes(routes: { FlowField.Route })
 		end
 	end
 	table.clear(current)
-	for _, route in routes do
+	table.clear(currentSmash)
+	local all = table.clone(routes)
+	for _, route in latestSmash do
+		table.insert(all, route)
+	end
+	for k, route in all do
 		local r = table.remove(free, 1) or #field.routes + 1
 		clearRoute(r)
 		field.routes[r] = EnemyRules.newPath(route.points, route.widths)
@@ -1305,8 +1411,9 @@ function EnemyService.setRoutes(routes: { FlowField.Route })
 			folder:SetAttribute(EnemyRules.waypointAttr(r, i), point)
 			folder:SetAttribute(EnemyRules.widthAttr(r, i), route.widths[i])
 		end
-		current[route.spawn] = current[route.spawn] or {}
-		table.insert(current[route.spawn], r)
+		local list = if k <= #routes then current else currentSmash
+		list[route.spawn] = list[route.spawn] or {}
+		table.insert(list[route.spawn], r)
 	end
 	while #free > 0 and free[#free] == #field.routes do
 		local r = table.remove(free) :: number
@@ -1427,6 +1534,8 @@ function EnemyService.start(
 		for _, wall in walls do
 			standing[wall.instance] = true
 		end
+		-- Every standing blocker, read the first time a smashing boss looks this tick.
+		local blockers: { Types.DefenseBody }?, standingBlockers: { [Model]: true }? = nil, nil
 		for instance, enemy in enemies do
 			local slamAt = enemy.slamAt
 			if slamAt and time >= slamAt then
@@ -1437,6 +1546,16 @@ function EnemyService.start(
 				end
 			end
 			local plan = enemy.plan
+			-- A boss climbs back out where it fell in, hurt.
+			if plan and time >= plan.endsAt and plan.pitted and enemy.stats.boss then
+				walk(instance, enemy, plan.knock.rejoinMax, time)
+				addStatus(enemy, "Staggered", 1, time, true)
+				refresh(instance, enemy, time)
+				if EnemyService.damage(instance, enemy.stats.maxHp * Config.BOSS_PIT_DAMAGE, "Physical", true) then
+					continue
+				end
+				plan = nil
+			end
 			if plan and time >= plan.endsAt then
 				if plan.pitted then
 					defeated(instance, enemy)
@@ -1454,6 +1573,9 @@ function EnemyService.start(
 				enemy.chargeUntil = 0
 				instance:SetAttribute(ATTR.ChargeUntil, nil)
 				rewalk(instance, enemy, time)
+			elseif enemy.holdUntil > 0 and time >= enemy.holdUntil then
+				enemy.holdUntil = 0
+				rewalk(instance, enemy, time)
 			end
 			if
 				not enemy.plan
@@ -1464,7 +1586,23 @@ function EnemyService.start(
 				onReachedCore(enemy.stats.coreDamage)
 				continue
 			end
-			if attackTick and not enemy.plan then
+			if attackTick and not enemy.plan and enemy.stats.smash then
+				if not blockers then
+					local list = blockerList()
+					local set: { [Model]: true } = {}
+					for _, wall in list do
+						set[wall.instance] = true
+					end
+					blockers, standingBlockers = list, set
+				end
+				checkWall(
+					instance,
+					enemy,
+					time,
+					blockers :: { Types.DefenseBody },
+					standingBlockers :: { [Model]: true }
+				)
+			elseif attackTick and not enemy.plan then
 				checkWall(instance, enemy, time, walls, standing)
 			end
 			-- Ranged enemies shoot players; at a wall they hit it like any other.

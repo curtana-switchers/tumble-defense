@@ -1,0 +1,98 @@
+--!strict
+-- Pure boss rules (Config.BOSSES; DESIGN: Bosses): which waves send the run's boss, its Mini's stats and each
+-- size's attacks. Server and clients both use `stats`, so the body they size, pose and hit is the same.
+-- Testable through MCP.
+local Config = require(script.Parent.Config)
+local Types = require(script.Parent.Types)
+
+local BossRules = {}
+
+-- The boss wave `wave` of `count` sends, if any: the Full boss leads the last wave, its Mini the halfway one
+-- (with at least 4 waves, so the two stay apart).
+function BossRules.waveBoss(wave: number, count: number): Types.BossSize?
+	if wave == count then
+		return "Full"
+	elseif count >= 4 and wave == math.floor(count / 2) then
+		return "Mini"
+	end
+	return nil
+end
+
+-- The run's boss, picked at random from Config.BOSS_ORDER (`roll` in [0, 1), default math.random()).
+function BossRules.pick(roll: number?): Types.BossId
+	local order = Config.BOSS_ORDER
+	return order[math.floor((roll or math.random()) * #order) + 1] or order[1]
+end
+
+-- The boss whose enemy stats are `stats`, in `size`: the Mini is smaller, weaker, pays and hits the Core for
+-- less, is colored apart and doesn't smash through Barricades.
+function BossRules.stats(stats: Types.EnemyStats, size: Types.BossSize): Types.EnemyStats
+	local boss = stats.boss and Config.BOSSES[stats.boss]
+	if size == "Full" or not boss then
+		return stats
+	end
+	local mini = boss.mini
+	local result = table.clone(stats)
+	result.maxHp = math.floor(stats.maxHp * mini.hp + 0.5)
+	result.size *= mini.size
+	result.reward = math.floor(stats.reward * mini.coins + 0.5)
+	result.coreDamage = math.max(1, math.floor(stats.coreDamage * mini.coreDamage + 0.5))
+	result.color = mini.color
+	result.smash = nil
+	return result
+end
+
+-- The attacks a boss of `size` uses, in the order it prefers them.
+function BossRules.attacks(boss: Types.BossId, size: Types.BossSize): { Types.BossAttack }
+	local stats = Config.BOSSES[boss]
+	return if size == "Mini" then stats.mini.attacks else stats.attacks
+end
+
+-- Its name, as the HUD and its label show it.
+function BossRules.displayName(boss: Types.BossId, size: Types.BossSize): string
+	local stats = Config.BOSSES[boss]
+	return if size == "Mini" then stats.mini.displayName else stats.displayName
+end
+
+-- How many of the Summon's HP shares (`at`, highest first) a drop from `before` to `after` (shares of max HP)
+-- passes.
+function BossRules.summonsDue(before: number, after: number, at: { number }): number
+	local due = 0
+	for _, share in at do
+		if before > share and after <= share then
+			due += 1
+		end
+	end
+	return due
+end
+
+-- The far end of a Log Roll lane from `from` toward `target` (ground points), `range` studs long; nil when the
+-- target is right on top of it.
+function BossRules.laneEnd(from: Vector3, target: Vector3, range: number): Vector3?
+	local flat = Vector3.new(target.X - from.X, 0, target.Z - from.Z)
+	if flat.Magnitude < 1e-3 then
+		return nil
+	end
+	return from + flat.Unit * range
+end
+
+-- How far along a lane from `from` to `to` the point nearest `point` is, and how far from the lane it is
+-- (flat, studs).
+function BossRules.alongLane(from: Vector3, to: Vector3, point: Vector3): (number, number)
+	local lane = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
+	local length = lane.Magnitude
+	local offset = Vector3.new(point.X - from.X, 0, point.Z - from.Z)
+	if length < 1e-3 then
+		return 0, offset.Magnitude
+	end
+	local along = math.clamp(offset:Dot(lane / length), 0, length)
+	return along, (offset - lane / length * along).Magnitude
+end
+
+-- A boulder's height above the straight line between its throw and landing, `t` (0..1) of the way: an arc
+-- peaking at `peak` studs.
+function BossRules.arc(t: number, peak: number): number
+	return 4 * peak * t * (1 - t)
+end
+
+return BossRules

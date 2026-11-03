@@ -16,7 +16,8 @@
 -- ModifierRules), read through `cooldown`, `off` and `strike`. Enemies that attack defenses find them through `targets` (never blocking ones)
 -- (EnemyService.setDefenses) and `attacked` handles the hit: most are Dazed (`daze`), a "Dazed" modifier that
 -- switches it off for Config.DEFENSE_DAZE_TIME (DazedUntil for clients); a `smashable` one (Thorn Hedge) takes the
--- damage. Durability: every defense has HP (UpgradeRules), also lost to explosions (`blast`; no source yet, the boss will be the first). At 0 it
+-- damage. Durability: every defense has HP (UpgradeRules), also lost to explosions (`blast`: boss attacks) and a
+-- smashing boss's blows (`smash`, at any of the `blockers` its route goes through). At 0 it
 -- falls over (Broken): off, no body, no route block, no upgrades, until a repair (`repair`, RequestRepairDefense:
 -- paid up front, HP climbs back over BuildRules.repairTime; a broken one stands up when it ends, unless a closed
 -- one would now seal every route, which refunds it). When a build phase starts, `restore` raises standing ones
@@ -362,10 +363,31 @@ function DefenseService.attacked(defense: Model, damage: number)
 	hurt(defense, damage)
 end
 
--- An explosion at `position`: every standing defense whose body is within `radius` studs loses `damage` HP, down
--- to `edge` of it at the rim.
-function DefenseService.blast(position: Vector3, radius: number, damage: number, edge: number)
+-- A smashing boss's blow on a standing defense in its way: `damage` off it, blocking or not.
+function DefenseService.smash(defense: Model, damage: number)
+	hurt(defense, damage)
+end
+
+-- Every standing blocking defense's body (Barricades too), which a smashing boss stops at.
+function DefenseService.blockers(): { Types.DefenseBody }
+	local list = {}
 	for defense, body in placed do
+		local stats = statsOf(defense)
+		if stats and stats.blocks and not broken[defense] then
+			table.insert(list, body)
+		end
+	end
+	return list
+end
+
+-- An explosion at `position`: every standing defense whose body is within `radius` studs loses `damage` HP, down
+-- to `edge` of it at the rim. Defenses in `hit` are spared, and the ones it reaches are added (a rolling log
+-- hurts each once).
+function DefenseService.blast(position: Vector3, radius: number, damage: number, edge: number, hit: { [Model]: true }?)
+	for defense, body in placed do
+		if hit and hit[defense] then
+			continue
+		end
 		local here = body.cframe:PointToObjectSpace(position)
 		local half = body.size / 2
 		local nearest = Vector3.new(
@@ -375,6 +397,9 @@ function DefenseService.blast(position: Vector3, radius: number, damage: number,
 		)
 		local gap = (here - nearest).Magnitude
 		if gap <= radius then
+			if hit then
+				hit[defense] = true
+			end
 			hurt(defense, math.floor(damage * (1 - (1 - edge) * gap / radius) + 0.5))
 		end
 	end
@@ -644,7 +669,14 @@ function DefenseService.start(
 	end
 	state.Parent = ReplicatedStorage
 	folder.Parent = workspace
-	EnemyService.setDefenses(DefenseService.targets, DefenseService.walls, DefenseService.attacked, DefenseService.daze)
+	EnemyService.setDefenses(
+		DefenseService.targets,
+		DefenseService.walls,
+		DefenseService.blockers,
+		DefenseService.attacked,
+		DefenseService.smash,
+		DefenseService.daze
+	)
 	WeaponService.setNearTrap(DefenseService.nearTrap)
 	-- A new Specialization reaches every one of the player's defenses of that form (PerkRules.ATTR.Specs).
 	-- Its zone and max HP follow first, so Trap and Tower reload both on the Specs change.

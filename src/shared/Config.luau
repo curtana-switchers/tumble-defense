@@ -148,6 +148,24 @@ Config.ENEMIES = {
 		color = Color3.fromRGB(80, 150, 135),
 		spells = { "Hex", "Ward", "Curse" },
 	},
+	-- Boss (BOSSES.SiegeTroll): a huge mossy troll with a tree-trunk club. Smashes through Barricades.
+	SiegeTroll = {
+		maxHp = 2500,
+		speed = 5,
+		coreDamage = 10,
+		size = 9,
+		knockback = 0.15,
+		attackDamage = 25,
+		attackReach = 4,
+		attackCooldown = 2,
+		buildUp = 4,
+		reward = 300,
+		color = Color3.fromRGB(105, 140, 85),
+		ccResist = 0.75,
+		boss = "SiegeTroll",
+		smash = true,
+		wallDamage = 150,
+	},
 } :: { [Types.EnemyKind]: Types.EnemyStats }
 -- Enemies at least this wide (studs) count as large: defenses with `largeStatuses` give them those instead.
 Config.LARGE_ENEMY_SIZE = 6
@@ -274,6 +292,93 @@ Config.ELITE_TRAITS = table.freeze({
 	Rally = { displayName = "Rally", color = Color3.fromRGB(255, 160, 60), radius = 10, speed = 1.2 },
 	Vampiric = { displayName = "Vampiric", color = Color3.fromRGB(190, 30, 70), drain = 0.5 },
 } :: { [Types.EliteTrait]: Types.EliteTraitStats })
+
+-- Bosses (BossRules, BossService; DESIGN: Bosses). Each run picks one of BOSS_ORDER at random: its Mini leads the
+-- halfway wave and the full one the last (BossRules.waveBoss), BOSS_SPAWN_DELAY seconds into the wave.
+Config.BOSSES = table.freeze({
+	SiegeTroll = {
+		displayName = "Siege Troll",
+		kind = "SiegeTroll",
+		attacks = { "Summon", "Slam", "LogRoll", "Boulder", "Roar" },
+		mini = {
+			displayName = "Young Siege Troll",
+			hp = 0.4,
+			size = 0.8,
+			coins = 0.5,
+			coreDamage = 0.5,
+			color = Color3.fromRGB(150, 150, 80),
+			attacks = { "Slam", "LogRoll", "Boulder" },
+		},
+	},
+} :: { [Types.BossId]: Types.BossStats })
+Config.BOSS_ORDER = table.freeze({ "SiegeTroll" :: Types.BossId })
+Config.BOSS_SPAWN_DELAY = 4
+-- A boss tries its first attack this long after spawning, and waits at least BOSS_ATTACK_GAP between attacks.
+-- It stays still BOSS_RECOVER seconds after each strike. A stun or knock during a wind-up cuts the attack short
+-- ("Interrupted!"), and it tries again BOSS_RETRY seconds later.
+Config.BOSS_FIRST_ATTACK = 3
+Config.BOSS_ATTACK_GAP = 2.5
+Config.BOSS_RECOVER = 0.6
+Config.BOSS_RETRY = 2
+-- A boss knocked into a Tumble Pit climbs back out where it fell in, losing this share of its max HP.
+Config.BOSS_PIT_DAMAGE = 0.15
+-- Route cost of each Barricade cell for a smashing boss (cheap: it goes straight through).
+Config.BOSS_SMASH_COST = 1
+-- The boss attacks (Types.BossAttackStats), each telegraphed in `color`.
+Config.BOSS_ATTACKS = table.freeze({
+	Slam = {
+		displayName = "Ground Slam",
+		windUp = 1.6,
+		cooldown = 9,
+		color = Color3.fromRGB(255, 70, 50),
+		radius = 11,
+		damage = 30,
+		defenseDamage = 60,
+		edge = 0.4,
+		knock = 70,
+	},
+	Roar = {
+		displayName = "War Roar",
+		windUp = 0.9,
+		cooldown = 16,
+		color = Color3.fromRGB(255, 160, 60),
+		radius = 16,
+		speed = 1.4,
+		time = 5,
+		needs = 2,
+	},
+	Boulder = {
+		displayName = "Boulder Toss",
+		windUp = 1,
+		cooldown = 7,
+		color = Color3.fromRGB(255, 120, 60),
+		range = 50,
+		flight = 1.3,
+		radius = 4.5,
+		damage = 25,
+		defenseDamage = 25,
+	},
+	Summon = {
+		displayName = "Summon",
+		windUp = 1.2,
+		cooldown = 0,
+		color = Color3.fromRGB(140, 205, 70),
+		kind = "Goblin",
+		count = 4,
+		at = { 0.66, 0.33 },
+	},
+	LogRoll = {
+		displayName = "Log Roll",
+		windUp = 1.6,
+		cooldown = 13,
+		color = Color3.fromRGB(255, 70, 50),
+		range = 55,
+		width = 5,
+		speed = 28,
+		damage = 35,
+		defenseDamage = 50,
+	},
+} :: { [Types.BossAttack]: Types.BossAttackStats })
 
 -- Economy and placement (BuildRules). Each player starts with START_COINS; kills pay Config.ENEMIES[kind].reward,
 -- split equally. Selling refunds SELL_REFUND of what was spent. Defenses are placed within BUILD_RANGE studs, and
@@ -1272,6 +1377,15 @@ Config.SOUNDS = {
 	-- A knocked enemy hitting a wall.
 	WallThud = { id = "116448031856969", volume = 0.5, pitch = 1 },
 	WallSlam = { id = "116448031856969", volume = 0.9, pitch = 0.7 },
+	-- Bosses (stand-ins): a wind-up warning (the shutter clang, low), the slam (the hammer slam, lower), a roar
+	-- (the Core hit, low), a throw (the boomerang throw, low), a boulder landing (the bonker thunk, low) and a
+	-- rolling log (the wrecking swoosh, low).
+	BossWarn = { id = "86486480366295", volume = 0.6, pitch = 0.55 },
+	BossSlam = { id = "70986592231160", volume = 1, pitch = 0.6 },
+	BossRoar = { id = "100963425303025", volume = 0.9, pitch = 0.5 },
+	BossThrow = { id = "126113097588570", volume = 0.7, pitch = 0.6 },
+	BoulderLand = { id = "104998784598864", volume = 0.9, pitch = 0.6 },
+	LogRoll = { id = "84382457044318", volume = 0.8, pitch = 0.55 },
 	-- A critical weapon hit (stand-in: the shutter clang, higher).
 	Crit = { id = "86486480366295", volume = 0.7, pitch = 1.5 },
 	-- Thorn Hedge pricks.

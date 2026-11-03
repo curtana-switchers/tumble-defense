@@ -32,6 +32,26 @@ function WaveRules.schedule(wave: Types.Wave): { Types.WaveSpawn }
 	return spawns
 end
 
+-- `spawns` (in order) with the run's boss of enemy `kind` in `size` added `at` seconds in, after the spawns due
+-- at the same time.
+function WaveRules.withBoss(
+	spawns: { Types.WaveSpawn },
+	kind: Types.EnemyKind,
+	size: Types.BossSize,
+	at: number
+): { Types.WaveSpawn }
+	local result = table.clone(spawns)
+	local index = #result + 1
+	for i, spawn in result do
+		if spawn.at > at then
+			index = i
+			break
+		end
+	end
+	table.insert(result, index, { at = at, kind = kind, boss = size })
+	return result
+end
+
 -- How many enemies `wave` sends.
 function WaveRules.total(wave: Types.Wave): number
 	local total = 0

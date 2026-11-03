@@ -1,0 +1,382 @@
+--!strict
+-- Runs every boss's attacks (Config.BOSSES and BOSS_ATTACKS; DESIGN: Bosses). `spawn` sends one (EnemyService
+-- walks, hits and knocks it like any enemy). Every Config.ENEMY_ATTACK_TICK each boss that may attack (not winding
+-- up, stunned or knocked, its gap since the last one up) picks the first of its size's attacks (BossRules.attacks)
+-- that is off cooldown and has something to hit, and winds it up: it stands still (EnemyService.hold) facing it
+-- while clients show the telegraph (EnemyRules.ATTR: BossAttack, DrawAt, AimAt, BossFrom, BossTarget), then
+-- strikes (ShotAt). A stun or knock during the wind-up cuts it short (InterruptAt) and it tries again soon.
+-- Ground Slam hurts players and defenses (DefenseService.blast) around it and knocks other enemies out; Log Roll
+-- rolls a log down a lane, hurting each player and defense it rolls over once; Boulder Toss lands a rock where
+-- its target stood; War Roar hastes the enemies around it (EnemyService.haste); Summon calls goblins from the
+-- portal each time its HP falls below one of its shares. The log and boulders are run here every frame.
+-- In Studio, ServerStorage.DebugSpawnBoss (BindableEvent: BossId, "Mini" or "Full") spawns one and
+-- ServerStorage.DebugBossAttack (boss Folder, BossAttack) makes it wind that attack up next, aimed at the nearest
+-- player wherever they are (or at its feet), for tests.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local BossRules = require(ReplicatedStorage.Shared.BossRules)
+local Config = require(ReplicatedStorage.Shared.Config)
+local DefenseService = require(script.Parent.DefenseService)
+local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
+local EnemyService = require(script.Parent.EnemyService)
+local PlayerService = require(script.Parent.PlayerService)
+local RouteService = require(script.Parent.RouteService)
+local Types = require(ReplicatedStorage.Shared.Types)
+
+local ATTR = EnemyRules.ATTR
+local ATTACKS = Config.BOSS_ATTACKS
+-- Players count as hit this far beyond an attack's reach (their body's half-width).
+local PLAYER_RADIUS = 1.5
+-- Sight lines for aiming run this high above the ground.
+local EYE_HEIGHT = 3
+-- A Slam's knock on other enemies: this share of its speed goes upward.
+local SLAM_LIFT = 0.4
+
+-- An attack being wound up: struck at `releaseAt`, from `from` (ground) at `target` (ground).
+type WindUp = { attack: Types.BossAttack, releaseAt: number, from: Vector3, target: Vector3 }
+
+type Boss = {
+	instance: Folder,
+	attacks: { Types.BossAttack },
+	radius: number,
+	-- When each attack is next off cooldown, and when it may next attack at all.
+	readyAt: { [Types.BossAttack]: number },
+	nextAt: number,
+	-- Its HP share last tick, and Summons owed.
+	share: number,
+	summons: number,
+	windUp: WindUp?,
+	-- DebugBossAttack: the attack it winds up next, whatever its cooldown and targets.
+	forced: Types.BossAttack?,
+}
+
+-- A rolling log: at `from + direction * speed * (time - at)`, up to `length` studs; `players` and `defenses`
+-- are the ones it already hurt.
+type Log = {
+	from: Vector3,
+	direction: Vector3,
+	length: number,
+	at: number,
+	stats: Types.BossAttackStats,
+	players: { [Player]: true },
+	defenses: { [Model]: true },
+}
+
+-- A boulder in flight, landing on `target` at `landAt`.
+type Boulder = { target: Vector3, landAt: number, stats: Types.BossAttackStats }
+
+local BossService = {}
+
+local bosses: { [Folder]: Boss } = {}
+local logs: { Log } = {}
+local boulders: { Boulder } = {}
+local nextTick = 0
+-- Aiming sight lines and the log's lane stop at the arena (set in `start`).
+local sightParams = RaycastParams.new()
+sightParams.FilterType = Enum.RaycastFilterType.Include
+sightParams.RespectCanCollide = true
+
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+
+local function flatGap(a: Vector3, b: Vector3): number
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+local function ground(point: Vector3): Vector3
+	return Vector3.new(point.X, RouteService.groundY(), point.Z)
+end
+
+local function inSight(from: Vector3, to: Vector3): boolean
+	local up = Vector3.new(0, EYE_HEIGHT, 0)
+	return workspace:Raycast(ground(from) + up, ground(to) - ground(from), sightParams) == nil
+end
+
+-- The nearest living player within `range` studs (flat) of `position` and in sight of it; with `anywhere`, the
+-- nearest at all.
+local function nearestPlayer(position: Vector3, range: number, anywhere: boolean?): Vector3?
+	local best: Vector3?, bestGap = nil, math.huge
+	for _, target in PlayerService.targets() do
+		local gap = flatGap(target.position, position)
+		if gap < bestGap and (anywhere or (gap <= range and inSight(position, target.position))) then
+			best, bestGap = target.position, gap
+		end
+	end
+	return if best then ground(best) else nil
+end
+
+-- Damages every living player within `radius` studs (flat) of `position`, except those in `spared`, and adds the
+-- ones it hit to it.
+local function hurtPlayers(position: Vector3, radius: number, damage: number, spared: { [Player]: true }?)
+	for _, target in PlayerService.targets() do
+		if
+			(not spared or not spared[target.player])
+			and flatGap(target.position, position) <= radius + PLAYER_RADIUS
+		then
+			if spared then
+				spared[target.player] = true
+			end
+			PlayerService.damage(target.player, damage)
+		end
+	end
+end
+
+-- Where `boss` at `position` would aim `attack`: the point it strikes from and the one it strikes at, or nil
+-- when it has nothing to hit (with `forced`, it aims anyway).
+local function aim(boss: Boss, attack: Types.BossAttack, position: Vector3, forced: boolean): (Vector3?, Vector3?)
+	local stats = ATTACKS[attack]
+	local feet = ground(position)
+	if attack == "Summon" then
+		return if boss.summons > 0 or forced then feet else nil, feet
+	elseif attack == "Slam" then
+		local reach = stats.radius or 0
+		if forced or nearestPlayer(feet, reach) then
+			return feet, feet
+		end
+		for _, body in DefenseService.bodies() do
+			if flatGap(body.cframe.Position, feet) <= reach + math.max(body.size.X, body.size.Z) / 2 then
+				return feet, feet
+			end
+		end
+		return nil, nil
+	elseif attack == "Roar" then
+		local near = 0
+		for _, body in EnemyService.snapshot() do
+			if body.instance ~= boss.instance and flatGap(body.position, feet) <= (stats.radius or 0) + body.radius then
+				near += 1
+			end
+		end
+		return if near >= (stats.needs or 1) or forced then feet else nil, feet
+	end
+	local target = nearestPlayer(feet, stats.range or 0, forced)
+	if not target then
+		return if forced then feet else nil, feet
+	elseif attack == "Boulder" then
+		return feet, target
+	end
+	-- Log Roll: from just in front of it to the lane's far end, cut short at the arena's walls.
+	local laneEnd = BossRules.laneEnd(feet, target, stats.range or 0)
+	if not laneEnd then
+		return nil, nil
+	end
+	local direction = (laneEnd - feet).Unit
+	local from = feet + direction * boss.radius
+	local up = Vector3.new(0, EYE_HEIGHT, 0)
+	local wall = workspace:Raycast(from + up, laneEnd - from, sightParams)
+	local to = if wall then ground(wall.Position) else laneEnd
+	if flatGap(to, from) < 1 then
+		return nil, nil
+	end
+	return from, to
+end
+
+-- Ends `boss`'s wind-up without a strike ("Interrupted!"); it tries that attack again in Config.BOSS_RETRY.
+local function interrupt(boss: Boss, time: number)
+	local windUp = boss.windUp :: WindUp
+	boss.windUp = nil
+	boss.readyAt[windUp.attack] = time + Config.BOSS_RETRY
+	boss.nextAt = time + Config.BOSS_RETRY
+	local instance = boss.instance
+	instance:SetAttribute(ATTR.DrawAt, nil)
+	instance:SetAttribute(ATTR.BossAttack, nil)
+	instance:SetAttribute(ATTR.InterruptAt, time)
+	EnemyService.hold(instance, 0)
+end
+
+-- `boss` strikes with its wound-up attack.
+local function strike(boss: Boss, windUp: WindUp, time: number)
+	local stats = ATTACKS[windUp.attack]
+	local attack = windUp.attack
+	local instance = boss.instance
+	if attack == "Slam" then
+		local reach = stats.radius or 0
+		hurtPlayers(windUp.from, reach, stats.damage or 0)
+		DefenseService.blast(windUp.from, reach, stats.defenseDamage or 0, stats.edge or 1)
+		for _, body in EnemyService.snapshot() do
+			local offset = Vector3.new(body.position.X - windUp.from.X, 0, body.position.Z - windUp.from.Z)
+			if body.instance ~= instance and offset.Magnitude <= reach + body.radius then
+				local out = if offset.Magnitude > 1e-3 then offset.Unit else Vector3.xAxis
+				local speed = stats.knock or 0
+				EnemyService.knock(body.instance, out * speed + Vector3.new(0, speed * SLAM_LIFT, 0))
+			end
+		end
+	elseif attack == "LogRoll" then
+		local lane = windUp.target - windUp.from
+		table.insert(logs, {
+			from = windUp.from,
+			direction = Vector3.new(lane.X, 0, lane.Z).Unit,
+			length = Vector3.new(lane.X, 0, lane.Z).Magnitude,
+			at = time,
+			stats = stats,
+			players = {},
+			defenses = {},
+		})
+	elseif attack == "Boulder" then
+		table.insert(boulders, { target = windUp.target, landAt = time + (stats.flight or 0), stats = stats })
+	elseif attack == "Roar" then
+		EnemyService.haste(windUp.from, stats.radius or 0, stats.speed or 1, stats.time or 0, instance)
+	elseif attack == "Summon" then
+		boss.summons = math.max(0, boss.summons - 1)
+		for _ = 1, stats.count or 0 do
+			EnemyService.spawn(stats.kind or "Goblin")
+		end
+	end
+end
+
+-- One boss's turn: follows its HP for Summons, then carries on its wind-up or starts the next attack.
+local function turn(boss: Boss, time: number)
+	local instance = boss.instance
+	local hp, maxHp = EnemyService.hpOf(instance)
+	local share = if maxHp > 0 then hp / maxHp else 0
+	local summon = ATTACKS["Summon" :: Types.BossAttack]
+	if table.find(boss.attacks, "Summon" :: Types.BossAttack) then
+		boss.summons += BossRules.summonsDue(boss.share, share, summon.at or {})
+	end
+	boss.share = share
+	local busy = EnemyService.isStunned(instance) or EnemyService.isKnocked(instance)
+	local windUp = boss.windUp
+	if windUp then
+		if busy then
+			interrupt(boss, time)
+		elseif time >= windUp.releaseAt then
+			boss.windUp = nil
+			strike(boss, windUp, time)
+			instance:SetAttribute(ATTR.ShotAt, time)
+		end
+		return
+	end
+	local position = EnemyService.getPosition(instance)
+	if busy or not position or (time < boss.nextAt and not boss.forced) then
+		return
+	end
+	local forced: Types.BossAttack? = boss.forced
+	boss.forced = nil
+	local list: { Types.BossAttack } = if forced then { forced } else boss.attacks
+	for _, attack: Types.BossAttack in list do
+		if not forced and time < (boss.readyAt[attack] or 0) then
+			continue
+		end
+		local from, target = aim(boss, attack, position, forced ~= nil)
+		if from and target then
+			local stats = ATTACKS[attack]
+			local releaseAt = time + stats.windUp
+			boss.windUp = { attack = attack, releaseAt = releaseAt, from = from, target = target }
+			boss.readyAt[attack] = releaseAt + stats.cooldown
+			boss.nextAt = releaseAt + Config.BOSS_ATTACK_GAP
+			EnemyService.hold(instance, releaseAt + Config.BOSS_RECOVER)
+			instance:SetAttribute(ATTR.BossAttack, attack)
+			instance:SetAttribute(ATTR.BossFrom, from)
+			instance:SetAttribute(ATTR.BossTarget, target)
+			instance:SetAttribute(ATTR.AimAt, if target ~= from then target else nil)
+			instance:SetAttribute(ATTR.DrawAt, time)
+			return
+		end
+	end
+end
+
+-- Rolls each log on from where it was at `previous` to where it is at `time`, hurting each player and defense in
+-- its lane once; at the lane's end it is gone.
+local function stepLogs(time: number, previous: number)
+	for i = #logs, 1, -1 do
+		local log = logs[i]
+		local stats = log.stats
+		local half = (stats.width or 0) / 2
+		local speed = stats.speed or 1
+		local before = math.clamp((previous - log.at) * speed, 0, log.length)
+		local after = math.clamp((time - log.at) * speed, 0, log.length)
+		-- Every stud or so of this step, so a long frame doesn't jump over anyone.
+		local steps = math.max(1, math.ceil(after - before))
+		for k = 1, steps do
+			local point = log.from + log.direction * (before + (after - before) * k / steps)
+			hurtPlayers(point, half, stats.damage or 0, log.players)
+			DefenseService.blast(point, half, stats.defenseDamage or 0, 1, log.defenses)
+		end
+		if after >= log.length then
+			table.remove(logs, i)
+		end
+	end
+end
+
+-- Lands each boulder whose flight is over.
+local function stepBoulders(time: number)
+	for i = #boulders, 1, -1 do
+		local boulder = boulders[i]
+		if time >= boulder.landAt then
+			table.remove(boulders, i)
+			local stats = boulder.stats
+			hurtPlayers(boulder.target, stats.radius or 0, stats.damage or 0)
+			DefenseService.blast(boulder.target, stats.radius or 0, stats.defenseDamage or 0, 0.5)
+		end
+	end
+end
+
+-- Sends the boss `id` in `size` from the portal. Returns its enemy Folder.
+function BossService.spawn(id: Types.BossId, size: Types.BossSize): Folder
+	local kind: Types.EnemyKind = Config.BOSSES[id].kind
+	local instance = EnemyService.spawnBoss(kind, size)
+	bosses[instance] = {
+		instance = instance,
+		attacks = BossRules.attacks(id, size),
+		radius = BossRules.stats(Config.ENEMIES[kind], size).size / 2,
+		readyAt = {},
+		nextAt = now() + Config.BOSS_FIRST_ATTACK,
+		share = 1,
+		summons = 0,
+	}
+	return instance
+end
+
+-- Drops every boss, log and boulder (the match is over).
+function BossService.clear()
+	table.clear(bosses)
+	table.clear(logs)
+	table.clear(boulders)
+end
+
+-- Aims and stops logs at `arena`'s walls. Call once, after EnemyService.start.
+function BossService.start(arena: Model)
+	sightParams.FilterDescendantsInstances = { arena }
+	local lastStep = now()
+	RunService.Heartbeat:Connect(function()
+		local time = now()
+		stepLogs(time, lastStep)
+		stepBoulders(time)
+		lastStep = time
+		if time < nextTick then
+			return
+		end
+		nextTick = time + Config.ENEMY_ATTACK_TICK
+		for instance, boss in bosses do
+			if not instance.Parent or select(2, EnemyService.hpOf(instance)) == 0 then
+				bosses[instance] = nil
+			else
+				turn(boss, time)
+			end
+		end
+	end)
+
+	if RunService:IsStudio() then
+		local debugSpawn = Instance.new("BindableEvent")
+		debugSpawn.Name = "DebugSpawnBoss"
+		debugSpawn.Event:Connect(function(id: unknown, size: unknown)
+			if typeof(id) == "string" and (Config.BOSSES :: any)[id] and (size == "Mini" or size == "Full") then
+				BossService.spawn(id :: Types.BossId, size :: Types.BossSize)
+			end
+		end)
+		debugSpawn.Parent = ServerStorage
+		local debugAttack = Instance.new("BindableEvent")
+		debugAttack.Name = "DebugBossAttack"
+		debugAttack.Event:Connect(function(instance: unknown, attack: unknown)
+			local boss = if typeof(instance) == "Instance" and instance:IsA("Folder") then bosses[instance] else nil
+			if boss and typeof(attack) == "string" and (ATTACKS :: any)[attack] then
+				boss.forced = attack :: Types.BossAttack
+			end
+		end)
+		debugAttack.Parent = ServerStorage
+	end
+end
+
+return BossService

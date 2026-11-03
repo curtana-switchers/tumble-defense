@@ -108,7 +108,7 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 - **Placement** ✓: snaps to a grid on floors (F), walls (W) and ceilings (C); each form fits listed surfaces. Facing (R) sets force direction (Spring Pad, Battering Ram, Dragon Head…). Barricades drag into lines; a blocking placement previews the new routes ✓. Zones and lane tints show while placing.
 - **Pathing** ✓: enemies pathfind over the floor grid from their spawn to the Core (flow field, keeping to the middle of corridors); each spawn has 2 alternate routes taken in turn, so lanes stay in use. Barricades reroute them ✓; placement never seals every path ✓. Physics hits knock enemies off their route, and they walk back afterward ✓.
 - **Daze** ✓: large enemies and Jamming carriers never damage defenses; their hits **Daze** them (off for a few seconds, visible effect).
-- **Durability** ✓ (2026-11-01): every defense has HP, rising with its upgrade tiers. Nothing targets defenses for damage; they only take **collateral** damage from explosions (boss slams first, later explosive traps; no source yet), so a tight killbox risks losing several at once. A defense left with at least 1 HP recovers to 50% when the next build phase starts; one at 0 HP is **broken**: it stops working (a broken Barricade stops blocking, and routes go through the gap), can't be upgraded and stays at 0 until repaired. A damaged Barricade blocks like a whole one.
+- **Durability** ✓ (2026-11-01): every defense has HP, rising with its upgrade tiers. Nothing targets defenses for damage; they only take **collateral** damage from explosions (boss attacks ✓, a smashing boss breaks Barricades in its way ✓; later explosive traps), so a tight killbox risks losing several at once. A defense left with at least 1 HP recovers to 50% when the next build phase starts; one at 0 HP is **broken**: it stops working (a broken Barricade stops blocking, and routes go through the gap), can't be upgraded and stays at 0 until repaired. A damaged Barricade blocks like a whole one.
 - **Repair** ✓: a Repair button (and key) on the defense card beside Upgrade and Sell, in both phases (within reach in combat, like upgrading). Cost = missing HP share × coins spent on it × a repair rate (50%), paid up front, so a broken one costs the most. Repairing takes time: 1 s per 10% of HP restored (10 s from broken); start it in reach, then you're free to go (agreed 2026-11-02). A damaged one keeps working meanwhile; a broken one comes back when the repair ends. Selling refunds the usual share minus the repair cost, never below 10% of the coins spent.
 - **Identity rule:** each family keeps its identity (Kinetic always moves enemies, Ricochet always bounces, Mechanical always feels like a contraption). Specializations extend it, never erase it.
 - **Defense modifiers:** every change to a defense's cooldown or power (Jamming, Dazed, Mana Crystal, Overclock, threads) goes through one modifier layer ✓.
@@ -327,6 +327,11 @@ Agreed 2026-11-02:
 
 **Critical hits** ✓ (user 2026-11-02, replaced the planned weak points: aim assist, homing and arcing shots and melee made spots unreliable): every weapon hit has a 10% chance to crit for 1.5x, +15% against an enemy that is Exposed, Staggered or mid-knock (rewards setting up combos). Not arcs, Infusion follow-ups or traps. Crits pop flashy: a huge gold number with a red outline that punches in and shakes, "CRIT!" over it, a gold burst and a sound. Precision (Technique) builds on it. Numbers in Config.CRIT; balance 0.3.9.
 
+**Bosses** (user 2026-11-02): three, one picked at random per run. The full boss leads the last wave; a weaker **mini** version (less HP, fewer attacks, a slightly different look) leads the halfway wave, so players learn its tells. Both waves come from the wave count, so more waves later just works. Announced the build phase before, with a boss HP bar while it lives. Bosses heavily resist crowd control and can't be pitted or launched for good. Shared kit, each attack telegraphed: **Ground Slam** (raised weapon over a red ring, then a blast that hurts players and defenses and knocks enemies out; the first `DefenseService.blast` source), **War Roar** (escorts nearby speed up for a few seconds), **Boulder Toss** (a dodgeable rock with a landing ring at a player it sees), **Summon** (goblins from the portal at 66% and 33% HP), **Smash** (walks through Barricades, breaking them). One unique attack each:
+- **Siege Troll**: a huge mossy troll with a tree-trunk club. **Log Roll**: a red lane line, then a log rolls down it, flattening players and hurting defenses on the line.
+- **Goblin Warchief** on a war boar: **Boar Charge**: the boar paws under a long arrow, then charges straight, trampling what's in it. When the boar dies the Warchief tumbles off and fights on foot.
+- **Ogre Siege Engine**: Ogres pushing a battering ram with a mortar. **Mortar Barrage**: 3 landing rings around players, shells land 2 s later. A vehicle: no knocks, launches or pits (crowd control slows it instead); broken, its Ogres tumble out.
+
 **Map hazard:** a Tumble Pit defeats any enemy that falls in ✓.
 
 ## Maps
@@ -355,7 +360,7 @@ A decorated social hub: queue pads (Survival ✓, Versus), group forming, loadou
 7. Crowd-control diminishing returns apply to every source.
 
 ## Open
-- Enemy roster for Flying and the boss; weak spots per enemy; how Flying enemies treat Barricades and floor traps.
+- Enemy roster for Flying; weak spots per enemy; how Flying enemies treat Barricades and floor traps.
 - Rounds per map, maps per run.
 - Data layer: a library such as ProfileStore or our own (decided in its task).
 - Versus: a run with perks, or a single match.
