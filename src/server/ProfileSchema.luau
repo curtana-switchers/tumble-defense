@@ -10,6 +10,14 @@ export type Data = {
 	receipts: { string },
 	-- Each form's saved XP (FormLevels), by WeaponId or DefenseId.
 	forms: { [string]: number },
+	-- Account XP (AccountLevel) and the level whose reward track entry was paid last.
+	accountXp: number,
+	trackPaid: number,
+	-- Saved currency (DESIGN: Cogs).
+	cogs: number,
+	-- Owned TitleIds and CosmeticIds (Config.TITLES, Config.COSMETICS), first earned first.
+	titles: { string },
+	cosmetics: { string },
 }
 
 local ProfileSchema = {}
@@ -19,7 +27,16 @@ ProfileSchema.VERSION = 1
 ProfileSchema.RECEIPTS_KEPT = 100
 
 function ProfileSchema.template(): Data
-	return { version = ProfileSchema.VERSION, receipts = {}, forms = {} }
+	return {
+		version = ProfileSchema.VERSION,
+		receipts = {},
+		forms = {},
+		accountXp = 0,
+		trackPaid = 0,
+		cogs = 0,
+		titles = {},
+		cosmetics = {},
+	}
 end
 
 -- MIGRATIONS[n] changes a version n save, in place, into version n + 1.

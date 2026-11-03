@@ -1,19 +1,23 @@
 --!strict
 -- Shows the match result (win, loss or surrender), the wave it ended on, the team's score, the match stats'
--- highlights (StatsRules.highlights), the form XP the match banked (FormXp: each form's bar, level and XP gained,
+-- highlights (StatsRules.highlights), the account XP the match banked (AccountXp: a bar that fills up, and on a
+-- level-up a gold LEVEL UP! line with the reward track's payout and a chime), the form XP the match banked (FormXp: each form's bar, level and XP gained,
 -- most gained first; past the cap the bar fills toward the next mastery star), a Stats button that opens all the stats (StatsView), and the countdown back to the lobby.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
 -- or decline ([N]), the declines so far and the offer's timer; fingertip-tall buttons on touch screens. Reads the attributes MatchService sets (MatchRules.ATTR).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
+local Sounds = require(script.Parent.Parent.Sounds)
 local StatsView = require(script.Parent.StatsView)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
@@ -25,8 +29,12 @@ local WIDTH = 420
 -- Where the highlights start and how tall each is.
 local HIGHLIGHT_Y = 172
 local HIGHLIGHT_HEIGHT = 24
--- The form XP rows under them: a title, then at most XP_ROWS bars.
+-- The account XP under them: a title, a bar and on a level-up the rewards line; then the form XP rows: a title,
+-- then at most XP_ROWS bars.
 local XP_Y = HIGHLIGHT_Y + 3 * HIGHLIGHT_HEIGHT + 6
+local REWARD_HEIGHT = 34
+-- How long the account bar takes to fill.
+local FILL_TIME = 0.8
 local XP_TITLE = 18
 local XP_ROWS = 4
 local XP_HEIGHT = 22
@@ -57,12 +65,21 @@ function EndScreen.start()
 	for i = 1, 3 do
 		highlightLabels[i] = Ui.line(panel, `Highlight{i}`, HIGHLIGHT_Y + (i - 1) * HIGHLIGHT_HEIGHT, HIGHLIGHT_HEIGHT)
 	end
+	local accountTitle = Ui.line(panel, "AccountTitle", XP_Y, XP_TITLE, "ACCOUNT XP", "Small")
+	accountTitle.TextColor3 = COLOR.Brass
+	local accountTrough, accountFill, accountLabel = Ui.bar(panel, "AccountXp")
+	accountTrough.Position = UDim2.fromOffset(Ui.PAD, XP_Y + XP_TITLE)
+	accountTrough.Size = UDim2.new(1, -2 * Ui.PAD, 0, XP_HEIGHT)
+	Ui.text(accountLabel, "Small")
+	local rewardLabel = Ui.line(panel, "Rewards", XP_Y + XP_TITLE + XP_HEIGHT + XP_GAP, REWARD_HEIGHT, "", "Small")
+	rewardLabel.TextColor3 = COLOR.Coin
+	-- Shown: the account bar, and the rewards line.
+	local account, rewarded = false, false
 	local xpTitle = Ui.line(panel, "XpTitle", XP_Y, XP_TITLE, "FORM XP", "Small")
 	xpTitle.TextColor3 = COLOR.Brass
 	local xpBars = {}
 	for i = 1, XP_ROWS do
 		local trough, fill, label = Ui.bar(panel, `Xp{i}`)
-		trough.Position = UDim2.fromOffset(Ui.PAD, XP_Y + XP_TITLE + (i - 1) * (XP_HEIGHT + XP_GAP))
 		trough.Size = UDim2.new(1, -2 * Ui.PAD, 0, XP_HEIGHT)
 		Ui.text(label, "Small")
 		xpBars[i] = { trough = trough, fill = fill, label = label }
@@ -81,9 +98,17 @@ function EndScreen.start()
 	local statusLabel = Ui.line(panel, "Status", 0, 24, nil, "Small")
 	local offerHeight = OFFER_HEIGHT
 	local resultHeight = 0
-	-- Lays out the return line, Stats button and panel under `xpRows` XP rows.
+	-- Lays out the form XP rows under the account XP, then the return line, Stats button and panel under `xpRows`
+	-- of them.
 	local function layoutResult()
-		local returnY = XP_Y + if xpRows > 0 then XP_TITLE + xpRows * (XP_HEIGHT + XP_GAP) else 0
+		local formY = XP_Y
+			+ (if account then XP_TITLE + XP_HEIGHT + XP_GAP else 0)
+			+ (if account and rewarded then REWARD_HEIGHT else 0)
+		xpTitle.Position = UDim2.fromOffset(Ui.PAD, formY)
+		for i, bar in xpBars do
+			bar.trough.Position = UDim2.fromOffset(Ui.PAD, formY + XP_TITLE + (i - 1) * (XP_HEIGHT + XP_GAP))
+		end
+		local returnY = formY + if xpRows > 0 then XP_TITLE + xpRows * (XP_HEIGHT + XP_GAP) else 0
 		returnLabel.Position = UDim2.fromOffset(Ui.PAD, returnY)
 		statsButton.Position = UDim2.new(0.5, 0, 0, returnY + 32)
 		resultHeight = returnY + 32 + Ui.tap(36) + 14
@@ -146,6 +171,57 @@ function EndScreen.start()
 		layoutResult()
 	end
 	showXp({})
+	-- The banked account XP: the bar fills from where it was (to the top first on a level-up), and a level-up
+	-- shows what the track paid.
+	local function showAccount(gain: AccountRules.Gain?)
+		account = gain ~= nil
+		rewarded = false
+		if gain then
+			local before, intoBefore, needBefore = AccountRules.level(gain.xp - gain.gained)
+			local after, into, need = AccountRules.level(gain.xp)
+			rewarded = after > before
+			accountLabel.Text = if rewarded
+				then `Lv {before} → {after} · +{gain.gained} XP`
+				else `Lv {after} · {into}/{need} · +{gain.gained} XP`
+			accountFill.BackgroundColor3 = if rewarded then COLOR.Coin else COLOR.Build
+			accountFill.Size = UDim2.fromScale(intoBefore / needBefore, 1)
+			local info = TweenInfo.new(FILL_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			if rewarded then
+				local top = TweenService:Create(accountFill, info, { Size = UDim2.fromScale(1, 1) })
+				top.Completed:Connect(function()
+					accountFill.Size = UDim2.fromScale(0, 1)
+					TweenService:Create(accountFill, info, { Size = UDim2.fromScale(into / need, 1) }):Play()
+					local payout = AccountRules.describe(gain.rewards)
+					rewardLabel.Text = if payout ~= "" then `LEVEL UP! {payout}` else "LEVEL UP!"
+					rewardLabel.Rotation = 4
+					TweenService:Create(rewardLabel, TweenInfo.new(0.5, Enum.EasingStyle.Elastic), { Rotation = 0 })
+						:Play()
+					Sounds.play("LevelUp")
+				end)
+				rewardLabel.Text = ""
+				top:Play()
+			else
+				TweenService:Create(accountFill, info, { Size = UDim2.fromScale(into / need, 1) }):Play()
+			end
+		end
+		layoutResult()
+	end
+	showAccount(nil)
+	Remotes.get("AccountXp").OnClientEvent:Connect(function(gain)
+		local valid: AccountRules.Gain? = nil
+		if type(gain) == "table" and type(gain.xp) == "number" and type(gain.gained) == "number" then
+			local rewards = {}
+			if type(gain.rewards) == "table" then
+				for _, reward in gain.rewards do
+					if type(reward) == "table" and type(reward.level) == "number" and type(reward.cogs) == "number" then
+						table.insert(rewards, reward)
+					end
+				end
+			end
+			valid = { xp = gain.xp, gained = gain.gained, rewards = rewards }
+		end
+		showAccount(valid)
+	end)
 	Remotes.get("FormXp").OnClientEvent:Connect(function(gains)
 		local valid = {}
 		if type(gains) == "table" then
@@ -224,6 +300,9 @@ function EndScreen.start()
 		for _, label in highlightLabels do
 			label.Visible = not offer
 		end
+		accountTitle.Visible = not offer and account
+		accountTrough.Visible = not offer and account
+		rewardLabel.Visible = not offer and account and rewarded
 		xpTitle.Visible = not offer and xpRows > 0
 		for i, bar in xpBars do
 			bar.trough.Visible = not offer and i <= xpRows

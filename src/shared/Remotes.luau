@@ -67,6 +67,9 @@ Remotes.NAMES = table.freeze({
 	"RequestStats",
 	-- Server to client only: ({ LevelRules.Gain }) the form XP the match banked for this player (end screen).
 	"FormXp",
+	-- Server to client only: (AccountRules.Gain?) the account XP the match banked for this player and the reward
+	-- track levels it paid (end screen); nil when none.
+	"AccountXp",
 } :: { string })
 
 -- Waits for a remote the server created.

@@ -4,7 +4,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- Siblings may still be copying into PlayerScripts when Main starts.
 local components = script.Parent:WaitForChild("Components")
+script.Parent:WaitForChild("AccountPanel")
 
+local AccountPanel = require(script.Parent.AccountPanel)
 local Binder = require(ReplicatedStorage.Shared.Binder)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local Version = require(ReplicatedStorage.Shared.Version)
@@ -18,6 +20,7 @@ LoadoutMenu.start({
 		LoadoutMenu.setOpen(false)
 	end,
 })
+AccountPanel.start()
 Binder.bindFolder(components)
 
 print(`[Client] Hello {Players.LocalPlayer.Name}, lobby version {Version}`)

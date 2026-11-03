@@ -8,6 +8,7 @@ local Ui = require(script.Parent.Ui)
 
 export type Kind =
 	"Coin"
+	| "Cog"
 	| "Core"
 	| "Heart"
 	| "Trophy"
@@ -66,6 +67,17 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 	Coin = {
 		filled = { circle(0.5, 0.5, 0.86, COLOR.Coin) },
 		details = { circle(0.5, 0.5, 0.52, COLOR.BrassDark), circle(0.5, 0.5, 0.4, COLOR.Coin) },
+	},
+	-- A brass gear (Cogs, the saved currency): four teeth bars through a round body, a dark hub hole.
+	Cog = {
+		filled = {
+			s(0.5, 0.5, 0.2, 0.92, COLOR.Brass, 0.15),
+			s(0.5, 0.5, 0.2, 0.92, COLOR.Brass, 0.15, 45),
+			s(0.5, 0.5, 0.2, 0.92, COLOR.Brass, 0.15, 90),
+			s(0.5, 0.5, 0.2, 0.92, COLOR.Brass, 0.15, 135),
+			circle(0.5, 0.5, 0.7, COLOR.Brass),
+		},
+		details = { circle(0.5, 0.5, 0.5, COLOR.BrassDark), circle(0.5, 0.5, 0.26, COLOR.Ink) },
 	},
 	Core = {
 		filled = { s(0.5, 0.5, 0.6, 0.6, COLOR.Core, 0.12, 45) },

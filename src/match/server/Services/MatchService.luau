@@ -242,7 +242,7 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	state:SetAttribute(ATTR.Result, result)
 	StatsService.finish()
 	if result then
-		ProgressService.finish(match.players)
+		ProgressService.finish(match.players, result == "Won")
 	end
 	if range then
 		RangeService.stop()
@@ -483,6 +483,7 @@ local function step()
 		state:SetAttribute(ATTR.EnemiesLeft, left)
 		if left == 0 then
 			StatsService.waveCleared()
+			ProgressService.waveCleared(match.players)
 			local waveCoins = PerkService.dareWaveCoins()
 			if waveCoins > 0 then
 				for _, player in match.players do

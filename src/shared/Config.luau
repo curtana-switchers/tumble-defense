@@ -1443,6 +1443,63 @@ Config.FORM_LEVEL = table.freeze({
 	eliteKill = 20,
 	bossKill = 100,
 })
+-- Account level (AccountRules, DESIGN: Saved progression): every run earns account XP, `wave` for each wave the
+-- player was there to clear and `win` more for a victory, banked at the end of a run or on leaving. Level n costs
+-- `first + step * (n - 1)` XP after level n - 1, with no cap. Each level pays its REWARD_TRACK entry, or
+-- `pastTrack` Cogs past the track's end. Provisional (picked 2026-11-03 for the user's review): a 10-wave win is
+-- 300 XP, level 1 on the first win, level 10 after about 17 wins, the track's end after about 100.
+Config.ACCOUNT_LEVEL = table.freeze({
+	wave = 15,
+	win = 150,
+	first = 300,
+	step = 50,
+	pastTrack = 100,
+})
+-- Titles (shown over your head from 0.4.6.0), by TitleId: their text. The reward track's for now.
+Config.TITLES = table.freeze({
+	Apprentice = "Apprentice Tinker",
+	Defender = "Keep Defender",
+	Tumbler = "Master Tumbler",
+	Veteran = "Siege Veteran",
+	Tinker = "Grand Tinker",
+} :: { [string]: string })
+-- Cosmetics, by CosmeticId: their name and kind. Placeholders until the cosmetics inventory (0.4.8.0) gives them
+-- looks; owning one already saves.
+Config.COSMETICS = table.freeze({
+	BrassConfetti = { name = "Brass Confetti", kind = "Confetti" },
+	CopperCrossbow = { name = "Copper Crossbow", kind = "Weapon skin" },
+	MossySpringPad = { name = "Mossy Spring Pad", kind = "Trap skin" },
+	StarConfetti = { name = "Star Confetti", kind = "Confetti" },
+	GildedCore = { name = "Gilded Core", kind = "Core skin" },
+	RunicHammer = { name = "Runic Hammer", kind = "Weapon skin" },
+} :: { [string]: { name: string, kind: string } })
+-- The account level reward track: what reaching each level pays (Cogs, a TitleId, a CosmeticId). Provisional
+-- (2026-11-03, for the user's review): 50 Cogs a level, 150 every 5th, a title or cosmetic every few levels.
+Config.REWARD_TRACK = table.freeze((function()
+	local special: { [number]: { title: string?, cosmetic: string? } } = {
+		[3] = { cosmetic = "BrassConfetti" },
+		[5] = { title = "Apprentice" },
+		[8] = { cosmetic = "CopperCrossbow" },
+		[10] = { title = "Defender" },
+		[13] = { cosmetic = "MossySpringPad" },
+		[15] = { title = "Tumbler" },
+		[18] = { cosmetic = "StarConfetti" },
+		[20] = { title = "Veteran" },
+		[25] = { cosmetic = "GildedCore" },
+		[28] = { cosmetic = "RunicHammer" },
+		[30] = { title = "Tinker" },
+	}
+	local track = {}
+	for level = 1, 30 do
+		local extra = special[level]
+		track[level] = table.freeze({
+			cogs = if level % 5 == 0 then 150 else 50,
+			title = extra and extra.title,
+			cosmetic = extra and extra.cosmetic,
+		})
+	end
+	return track
+end)() :: { { cogs: number, title: string?, cosmetic: string? } })
 -- Coins for each weapon or starter trap swap in the loadout menu (C) once wave 1 has started.
 Config.LOADOUT_SWAP_COST = 75
 -- How far (studs) a lobby player may walk from a loadout stall before its menu closes.
@@ -1599,6 +1656,8 @@ Config.SOUNDS = {
 	PerkDeal = { id = "112354439730834", volume = 0.6, pitch = 1 },
 	PerkPick = { id = "104418602121798", volume = 0.6, pitch = 1 },
 	ComboMultiplier = { id = "100039314718080", volume = 0.6, pitch = 1 },
+	-- An account level-up on the end screen (stand-in until 0.4.13.1: the Combo Multiplier chime, lower).
+	LevelUp = { id = "100039314718080", volume = 0.7, pitch = 0.8 },
 	StatusRooted = { id = "115787760852568", volume = 0.4, pitch = 1 },
 	StatusStaggered = { id = "120568094346034", volume = 0.35, pitch = 1 },
 	StatusSlowed = { id = "77812710200477", volume = 0.4, pitch = 1 },
