@@ -3,7 +3,7 @@
 -- traps, over the loadout bar (LoadoutBar). Tapping a weapon equips it (RequestEquipWeapon); tapping a trap puts
 -- it in the first empty starter slot (RequestSetStarterTrap), and with none empty the starter slots wiggle until
 -- one is tapped to replace. Tapping a starter slot first picks where the next trap goes (one already in another
--- starter slot trades places). Each item flies into its slot. Refusals show a toast (Ui.toast) with the reason.
+-- starter slot trades places). Each item flies into its slot and shows its form level (LevelRules) once past 0. Refusals show a toast (Ui.toast) with the reason.
 -- The place opens and closes it (`setOpen`) and says what a change costs (`Options.swapCost`); the server checks
 -- everything again. On touch screens it's wider, with fingertip-tall buttons and a round X to close. In the Studio
 -- sandbox (`Options.sandbox`) it's wider still and offers every weapon and trap for every slot (LoadoutRules.pool).
@@ -17,6 +17,7 @@ local TweenService = game:GetService("TweenService")
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
 local LoadoutBar = require(script.Parent.LoadoutBar)
+local LevelRules = require(script.Parent.LevelRules)
 local LoadoutRules = require(script.Parent.LoadoutRules)
 local Remotes = require(script.Parent.Remotes)
 local Types = require(script.Parent.Types)
@@ -308,12 +309,17 @@ function LoadoutMenu.start(options: Options)
 		costLabel.TextColor3 = if cost == 0 then COLOR.Cream else COLOR.Coin
 
 		local attributes = player:GetAttributes()
+		local levels = LevelRules.decode(attributes[LevelRules.ATTR.Levels])
+		-- "Lv 3 · " before a levelled form's line.
+		local function lv(id: string): string
+			return if levels[id] then `Lv {levels[id]} · ` else ""
+		end
 		local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
 		for id, item in weaponItems do
 			local held = id == weapon
 			item.set(
 				id,
-				if held then "Your weapon" else WeaponRules.framework(Config.WEAPONS[id]).displayName,
+				lv(id) .. if held then "Your weapon" else WeaponRules.framework(Config.WEAPONS[id]).displayName,
 				nil,
 				held or affordable,
 				held
@@ -327,7 +333,8 @@ function LoadoutMenu.start(options: Options)
 			local starter = slot ~= nil and slot <= limit
 			-- In a slot past the starter ones, so it can't be picked again.
 			local taken = slot ~= nil and not starter
-			local sub = if slot then `In slot {slot}` else `{stats.family} · {table.concat(stats.surfaces, "/")}`
+			local sub = lv(id)
+				.. if slot then `In slot {slot}` else `{stats.family} · {table.concat(stats.surfaces, "/")}`
 			item.set(id, sub, nil, starter or (affordable and not taken), starter or pending == id)
 		end
 

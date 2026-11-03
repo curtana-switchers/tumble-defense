@@ -91,7 +91,7 @@ Follows Roblox's recommended approach (2026-11-01 review). Built in before publi
 
 ## Saved progression (DataStore)
 - **Profiles** ✓: one per player, session-locked so two servers never write it at once, shared by the lobby and match places, with a schema version for migrations. Permanent purchases are saved before Roblox is told they're granted.
-- **Form XP:** every weapon form, trap form and Unarmed earns XP from what it contributes: damage, kills, statuses applied, crowd control landed, plus a flat amount for each equipped form per round won (so support forms level too). Forms level up automatically, raising their stats up to a cap.
+- **Form XP** ✓ (user 2026-11-03: kills only): every weapon form, trap form and Unarmed earns XP from the kills credited to it (10 per kill, +20 an Elite, +100 a boss), banked at the end of a run, win or lose, or when a player leaves mid-run, and shown on the end screen. Forms level up automatically: each level +2% damage, up to level 10 (+20%); level n costs 400 + 60(n-1) XP, so a form used every run maxes in about 15 runs. Levels show on the loadout cards. Support forms that rarely kill (Barricade, Snare) level slowly: revisit in the balance pass.
 - **Mastery stars:** XP past the cap earns stars per form, shown on its icon; stars unlock that form's skins.
 - **Account level:** every run earns account XP; each level pays out a reward track (Cogs, titles, cosmetics).
 - **Cogs:** a saved currency earned from runs, the reward track, achievements and daily goals, spent in the lobby's unlock viewer to unlock forms for good. Separate from in-run coins.

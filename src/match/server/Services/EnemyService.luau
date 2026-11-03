@@ -40,9 +40,10 @@
 -- (not a status: no Combo Multiplier), which bodies carry so towers shoot it first. `primeKillbox` (Killbox Mark)
 -- also Marks it and readies a damage bonus that the next defense hit uses up (`takeKillbox`).
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy and
--- ServerStorage.DebugHitEnemy (enemy Folder, amount, element) hits one, ServerStorage.DebugStatusEnemy (enemy
--- Folder, status) adds a stack of a status and ServerStorage.DebugSpawnEnemy (kind, comma-separated armor pieces,
--- aura or "", a Caster's SpellId or "", true or an EliteTrait for an Elite) spawns one, for tests.
+-- ServerStorage.DebugHitEnemy (enemy Folder, amount, element, and optionally a UserId and form to credit) hits
+-- one, ServerStorage.DebugStatusEnemy (enemy Folder, status) adds a stack of a status and
+-- ServerStorage.DebugSpawnEnemy (kind, comma-separated armor pieces, aura or "", a Caster's SpellId or "", true or
+-- an EliteTrait for an Elite) spawns one, for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -1994,17 +1995,22 @@ function EnemyService.start(
 		debugKnock.Parent = ServerStorage
 		local debugHit = Instance.new("BindableEvent")
 		debugHit.Name = "DebugHitEnemy"
-		debugHit.Event:Connect(function(instance: unknown, amount: unknown, element: unknown)
-			if
-				typeof(instance) == "Instance"
-				and instance:IsA("Folder")
-				and typeof(amount) == "number"
-				and typeof(element) == "string"
-				and (Config.ELEMENT_COLORS :: any)[element]
-			then
-				EnemyService.hit(instance, amount, element :: Types.Element)
+		debugHit.Event:Connect(
+			function(instance: unknown, amount: unknown, element: unknown, userId: unknown, form: unknown)
+				if
+					typeof(instance) == "Instance"
+					and instance:IsA("Folder")
+					and typeof(amount) == "number"
+					and typeof(element) == "string"
+					and (Config.ELEMENT_COLORS :: any)[element]
+				then
+					local credit: Types.Credit? = if typeof(userId) == "number" and typeof(form) == "string"
+						then { userId = userId, form = form }
+						else nil
+					EnemyService.hit(instance, amount, element :: Types.Element, nil, credit)
+				end
 			end
-		end)
+		)
 		debugHit.Parent = ServerStorage
 		local debugStatus = Instance.new("BindableEvent")
 		debugStatus.Name = "DebugStatusEnemy"

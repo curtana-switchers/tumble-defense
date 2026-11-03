@@ -117,6 +117,11 @@ function StatsService.finish()
 	end
 end
 
+-- The player with `userId`'s record, or nil when they have none. Read only.
+function StatsService.record(userId: number): StatsRules.PlayerRecord?
+	return records[userId]
+end
+
 function StatsService.snapshot(): StatsRules.Snapshot
 	local players = {}
 	for _, userId in order do

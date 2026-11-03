@@ -43,6 +43,7 @@ local EconomyService = require(script.Parent.EconomyService)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.EnemyService)
 local FlowField = require(ReplicatedStorage.Shared.FlowField)
+local FormLevels = require(ServerScriptService.Common.FormLevels)
 local LoadoutService = require(script.Parent.LoadoutService)
 local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
@@ -495,7 +496,8 @@ function DefenseService.cooldown(defense: Model, stats: Types.DefenseStats): num
 	return stats.cooldown * cooldown
 end
 
--- One hit from `defense` on an enemy: `stats.damage` of its element (times its modifiers' power, its Killbox Mark
+-- One hit from `defense` on an enemy: `stats.damage` of its element (times its modifiers' power, its owner's level
+-- of its form (FormLevels), its Killbox Mark
 -- (used up) and raised by its Juggle, EnemyRules.juggleBonus; `stats.smallDamage` of it on smaller than large
 -- enemies; past armor with `stats.piercesArmor`), a stack of
 -- `stats.status` (of each of `stats.largeStatuses` on large enemies) and of `stats.extraStatus`, `stats.stacks`
@@ -511,7 +513,9 @@ function DefenseService.strike(
 	local large = DefenseRules.isLarge(enemy.radius)
 	local _, power = ModifierRules.defense(modifiers[defense] or {}, workspace:GetServerTimeNow())
 	local credit = DefenseService.credit(defense)
-	local multiplier = power * EnemyRules.juggleBonus(EnemyService.juggle(enemy.instance, defense, credit))
+	local multiplier = power
+		* EnemyRules.juggleBonus(EnemyService.juggle(enemy.instance, defense, credit))
+		* FormLevels.damage(credit.userId, credit.form)
 	if not large then
 		multiplier *= stats.smallDamage or 1
 	end

@@ -5,7 +5,7 @@
 -- then, moved by the client's lead when that is close and in sight (WeaponRules.originOffset; the trusted
 -- position runs behind a moving player), finding the hits itself (its framework's hit shape) against enemy
 -- positions rewound by half the player's ping so it matches what they saw. A burst's later shots follow the
--- enemy its first one hit (WeaponRules.track). Damage is raised by the player's Damage buff (BuffService); a
+-- enemy its first one hit (WeaponRules.track). Damage is raised by the player's Damage buff (BuffService) and the weapon's level (FormLevels); a
 -- strike's status goes on every enemy it hits.
 -- The player's weapon threads (PerkService, PerkRules) change the attack's numbers, add statuses to every
 -- strike, an Infusion's element hit to the last one, bonus damage per enemy, Livewire's and Ricochet's arcs,
@@ -31,6 +31,7 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EnemyService = require(script.Parent.EnemyService)
+local FormLevels = require(ServerScriptService.Common.FormLevels)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PerkService = require(script.Parent.PerkService)
 local PlayerService = require(script.Parent.PlayerService)
@@ -259,6 +260,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 	-- Who this attack's hits count for in the match stats.
 	local credit: Types.Credit = { userId = player.UserId, form = weapon, player = player }
 	local stats = Config.WEAPONS[weapon]
+	local level = FormLevels.damage(player.UserId, weapon)
 	local time = now()
 	if time < holder.nextAttackAt - Config.ATTACK_SLACK then
 		return
@@ -316,7 +318,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		share: number?
 	)
 		local instance = body.instance
-		local damage = link.damage * BuffService.get(player, "Damage") * (share or 1)
+		local damage = link.damage * BuffService.get(player, "Damage") * level * (share or 1)
 		local function has(status: Types.StatusId): boolean
 			return EnemyService.hasStatus(instance, status)
 		end

@@ -8,6 +8,8 @@ export type Data = {
 	version: number,
 	-- PurchaseIds of the latest developer product receipts granted to this player, oldest first.
 	receipts: { string },
+	-- Each form's saved XP (FormLevels), by WeaponId or DefenseId.
+	forms: { [string]: number },
 }
 
 local ProfileSchema = {}
@@ -17,7 +19,7 @@ ProfileSchema.VERSION = 1
 ProfileSchema.RECEIPTS_KEPT = 100
 
 function ProfileSchema.template(): Data
-	return { version = ProfileSchema.VERSION, receipts = {} }
+	return { version = ProfileSchema.VERSION, receipts = {}, forms = {} }
 end
 
 -- MIGRATIONS[n] changes a version n save, in place, into version n + 1.

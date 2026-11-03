@@ -65,6 +65,8 @@ Remotes.NAMES = table.freeze({
 	"RequestRangeReset",
 	-- () Match: the server answers on the same remote with the match stats (StatsRules.Snapshot).
 	"RequestStats",
+	-- Server to client only: ({ LevelRules.Gain }) the form XP the match banked for this player (end screen).
+	"FormXp",
 } :: { string })
 
 -- Waits for a remote the server created.

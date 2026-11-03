@@ -1427,6 +1427,19 @@ Config.LOADOUT_SLOTS = 6
 Config.STARTER_TRAPS = 3
 Config.DEFAULT_TRAPS = table.freeze({ "SpringPad", "BatteringRam", "StoneCrusher" })
 Config.TEST_TRAPS = table.freeze({ "ThornHedge", "ArrowTower", "StoneCrusher", "BatteringRam", "RainCloud" })
+-- Form levels (LevelRules, DESIGN: Saved progression): every weapon and trap form (Unarmed too) earns saved XP from
+-- the kills credited to it (an Elite or a boss pays its bonus on top), banked at the end of a run or on leaving.
+-- Level n costs `first + step * (n - 1)` XP after level n - 1; each level adds `damage` to the form's damage, up to
+-- `cap` levels. Tuned so a form used every run maxes in about 15 runs (0.4.7.1 checks it).
+Config.FORM_LEVEL = table.freeze({
+	cap = 10,
+	damage = 0.02,
+	first = 400,
+	step = 60,
+	kill = 10,
+	eliteKill = 20,
+	bossKill = 100,
+})
 -- Coins for each weapon or starter trap swap in the loadout menu (C) once wave 1 has started.
 Config.LOADOUT_SWAP_COST = 75
 -- How far (studs) a lobby player may walk from a loadout stall before its menu closes.

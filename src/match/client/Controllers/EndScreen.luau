@@ -1,7 +1,7 @@
 --!strict
 -- Shows the match result (win, loss or surrender), the wave it ended on, the team's score, the match stats'
--- highlights (StatsRules.highlights) with a Stats button that opens them all (StatsView), and the countdown back
--- to the lobby.
+-- highlights (StatsRules.highlights), the form XP the match banked (FormXp: each form's bar, level and XP gained,
+-- most gained first), a Stats button that opens all the stats (StatsView), and the countdown back to the lobby.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
 -- or decline ([N]), the declines so far and the offer's timer; fingertip-tall buttons on touch screens. Reads the attributes MatchService sets (MatchRules.ATTR).
 local Players = game:GetService("Players")
@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -24,8 +25,12 @@ local WIDTH = 420
 -- Where the highlights start and how tall each is.
 local HIGHLIGHT_Y = 172
 local HIGHLIGHT_HEIGHT = 24
-local RETURN_Y = HIGHLIGHT_Y + 3 * HIGHLIGHT_HEIGHT + 6
-local STATS_Y = RETURN_Y + 32
+-- The form XP rows under them: a title, then at most XP_ROWS bars.
+local XP_Y = HIGHLIGHT_Y + 3 * HIGHLIGHT_HEIGHT + 6
+local XP_TITLE = 18
+local XP_ROWS = 4
+local XP_HEIGHT = 22
+local XP_GAP = 4
 local OFFER_HEIGHT = 270
 
 local EndScreen = {}
@@ -52,10 +57,20 @@ function EndScreen.start()
 	for i = 1, 3 do
 		highlightLabels[i] = Ui.line(panel, `Highlight{i}`, HIGHLIGHT_Y + (i - 1) * HIGHLIGHT_HEIGHT, HIGHLIGHT_HEIGHT)
 	end
-	local returnLabel = Ui.line(panel, "Return", RETURN_Y, 26)
+	local xpTitle = Ui.line(panel, "XpTitle", XP_Y, XP_TITLE, "FORM XP", "Small")
+	xpTitle.TextColor3 = COLOR.Brass
+	local xpBars = {}
+	for i = 1, XP_ROWS do
+		local trough, fill, label = Ui.bar(panel, `Xp{i}`)
+		trough.Position = UDim2.fromOffset(Ui.PAD, XP_Y + XP_TITLE + (i - 1) * (XP_HEIGHT + XP_GAP))
+		trough.Size = UDim2.new(1, -2 * Ui.PAD, 0, XP_HEIGHT)
+		Ui.text(label, "Small")
+		xpBars[i] = { trough = trough, fill = fill, label = label }
+	end
+	local xpRows = 0
+	local returnLabel = Ui.line(panel, "Return", 0, 26)
 	local statsButton = Ui.button(panel, "Stats")
 	statsButton.AnchorPoint = Vector2.new(0.5, 0)
-	statsButton.Position = UDim2.new(0.5, 0, 0, STATS_Y)
 	statsButton.Activated:Connect(StatsView.toggle)
 	local offerLabel = Ui.line(panel, "Offer", 140, 28)
 	local buyButton = Ui.button(panel, "Buy")
@@ -66,10 +81,17 @@ function EndScreen.start()
 	local statusLabel = Ui.line(panel, "Status", 0, 24, nil, "Small")
 	local offerHeight = OFFER_HEIGHT
 	local resultHeight = 0
+	-- Lays out the return line, Stats button and panel under `xpRows` XP rows.
+	local function layoutResult()
+		local returnY = XP_Y + if xpRows > 0 then XP_TITLE + xpRows * (XP_HEIGHT + XP_GAP) else 0
+		returnLabel.Position = UDim2.fromOffset(Ui.PAD, returnY)
+		statsButton.Position = UDim2.new(0.5, 0, 0, returnY + 32)
+		resultHeight = returnY + 32 + Ui.tap(36) + 14
+	end
 	Ui.onLayout(function()
 		local height = Ui.tap(40)
 		statsButton.Size = UDim2.fromOffset(200, Ui.tap(36))
-		resultHeight = STATS_Y + Ui.tap(36) + 14
+		layoutResult()
 		buyButton.Size = UDim2.fromOffset(236, height)
 		declineButton.Size = UDim2.fromOffset(132, height)
 		statusLabel.Position = UDim2.fromOffset(Ui.PAD, 186 + height + 8)
@@ -88,6 +110,45 @@ function EndScreen.start()
 				else ""
 		end
 	end
+	-- The banked form XP, most gained first.
+	local function showXp(gains: { LevelRules.Gain })
+		table.sort(gains, function(a, b)
+			return a.gained > b.gained
+		end)
+		xpRows = math.min(#gains, XP_ROWS)
+		for i, bar in xpBars do
+			local gain = gains[i]
+			bar.trough.Visible = gain ~= nil
+			if gain then
+				local before = LevelRules.level(gain.xp - gain.gained)
+				local after, into, need = LevelRules.level(gain.xp)
+				local levels = if after > before then `Lv {before} → {after}` else `Lv {after}`
+				local max = if need == 0 then " · MAX" else ""
+				bar.label.Text = `{StatsRules.formName(gain.form)} · {levels}{max} · +{gain.gained} XP`
+				bar.fill.Size = UDim2.fromScale(if need == 0 then 1 else into / need, 1)
+				bar.fill.BackgroundColor3 = if after > before then COLOR.Coin else COLOR.Build
+			end
+		end
+		xpTitle.Visible = xpRows > 0
+		layoutResult()
+	end
+	showXp({})
+	Remotes.get("FormXp").OnClientEvent:Connect(function(gains)
+		local valid = {}
+		if type(gains) == "table" then
+			for _, gain in gains do
+				if
+					type(gain) == "table"
+					and type(gain.form) == "string"
+					and type(gain.xp) == "number"
+					and type(gain.gained) == "number"
+				then
+					table.insert(valid, gain)
+				end
+			end
+		end
+		showXp(valid)
+	end)
 	StatsView.onSnapshot(function(snapshot)
 		if state:GetAttribute(ATTR.Phase) == "Ended" then
 			showHighlights(snapshot)
@@ -149,6 +210,10 @@ function EndScreen.start()
 		Ui.highlight(statsButton, StatsView.isOpen())
 		for _, label in highlightLabels do
 			label.Visible = not offer
+		end
+		xpTitle.Visible = not offer and xpRows > 0
+		for i, bar in xpBars do
+			bar.trough.Visible = not offer and i <= xpRows
 		end
 		scoreLabel.Visible = not offer
 		offerLabel.Visible = offer

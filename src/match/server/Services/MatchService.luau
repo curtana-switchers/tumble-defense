@@ -53,6 +53,7 @@ local RouteService = require(script.Parent.RouteService)
 local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local ShopService = require(script.Parent.ShopService)
+local ProgressService = require(script.Parent.ProgressService)
 local StatsService = require(script.Parent.StatsService)
 local SurfaceService = require(script.Parent.SurfaceService)
 local SurvivalWaves = require(script.Parent.Parent.SurvivalWaves)
@@ -240,6 +241,9 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	end
 	state:SetAttribute(ATTR.Result, result)
 	StatsService.finish()
+	if result then
+		ProgressService.finish(match.players)
+	end
 	if range then
 		RangeService.stop()
 	end
@@ -559,6 +563,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	local min, max = MapService.getBounds(match.arena)
 	PlayerService.start(match.arena)
 	StatsService.start()
+	ProgressService.start(range)
 	local function canBuild(player: Player): boolean
 		return match.phase == "Build" and table.find(match.players, player) ~= nil
 	end

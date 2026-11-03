@@ -46,6 +46,7 @@ local profiles: { [Player]: Profile } = {}
 -- Players a teleport is taking away (setLeaving).
 local leaving: { [Player]: true } = {}
 local loadedCallbacks: { (Player, Data) -> () } = {}
+local leavingCallbacks: { (Player, Data) -> () } = {}
 local started = false
 
 local function keyOf(player: Player): string
@@ -119,6 +120,20 @@ function Profiles.onLoaded(callback: (Player, Data) -> ())
 	end
 end
 
+-- Calls `callback` (which must not yield) with a player's data just before it is saved for their leaving: a
+-- teleport (`setLeaving`) or leaving the server. It may run twice for one player.
+function Profiles.onLeaving(callback: (Player, Data) -> ())
+	table.insert(leavingCallbacks, callback)
+end
+
+local function beforeLeaving(player: Player, profile: Profile)
+	if profile:IsActive() then
+		for _, callback in leavingCallbacks do
+			callback(player, profile.Data)
+		end
+	end
+end
+
 -- True while a teleport takes `player` away (Teleport): starts saving their profile now, without waiting, and the
 -- server they're going to may take it over without them being kicked here. False when the teleport failed.
 function Profiles.setLeaving(player: Player, isLeaving: boolean)
@@ -129,6 +144,7 @@ function Profiles.setLeaving(player: Player, isLeaving: boolean)
 	leaving[player] = true
 	local profile = profiles[player]
 	if profile and profile:IsActive() then
+		beforeLeaving(player, profile)
 		profile:Save()
 	end
 end
@@ -190,6 +206,7 @@ function Profiles.start()
 		profiles[player] = nil
 		leaving[player] = nil
 		if profile then
+			beforeLeaving(player, profile)
 			profile:EndSession()
 		end
 	end)
