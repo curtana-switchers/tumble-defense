@@ -7,7 +7,7 @@
 -- (with the ready count, key F) in the build phase, and under it a warning when the coming wave brings a boss
 -- (BossNext); in its place in combat, the boss's name and HP bar while one is out. The shop opens below this
 -- stack (`bottom`). A banner announces each wave and each cleared wave.
--- Bottom right (top left on touch screens): Surrender (key P), which needs a second press within
+-- Bottom right (top left on touch screens): the Perks button (key J, PerksView) and Surrender (key P), which needs a second press within
 -- CONFIRM_TIME to start a vote (RequestSurrender). While a vote runs, a panel in its place shows the tally and
 -- time left with Yes/No buttons (keys Y and N). Each button shows its key with a keyboard, since the mouse is usually locked.
 -- On touch screens the Ready button is the big one in the touch controls instead (TouchControls, with the ready
@@ -26,6 +26,7 @@ local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local OfferRules = require(ReplicatedStorage.Shared.OfferRules)
+local PerksView = require(script.Parent.PerksView)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(script.Parent.Parent.Sounds)
 local TouchControls = require(script.Parent.TouchControls)
@@ -196,11 +197,24 @@ function MatchHud.start()
 	bannerSub.Position = UDim2.fromOffset(0, 72)
 	bannerSub.Size = UDim2.new(1, 0, 0, 32)
 
-	local surrenderButton = Ui.button(gui, "Surrender")
-	Ui.scaled(surrenderButton)
+	-- The corner row: the Perks button (PerksView), then Surrender or the vote panel.
+	local corner = Instance.new("Frame")
+	corner.Name = "Corner"
+	corner.BackgroundTransparency = 1
+	corner.AutomaticSize = Enum.AutomaticSize.XY
+	corner.Parent = gui
+	Ui.scaled(corner)
+	local cornerLayout = Instance.new("UIListLayout")
+	cornerLayout.FillDirection = Enum.FillDirection.Horizontal
+	cornerLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	cornerLayout.Padding = UDim.new(0, Ui.GAP)
+	cornerLayout.Parent = corner
+	local perksButton = Ui.button(corner, "Perks")
+	local surrenderButton = Ui.button(corner, "Surrender")
+	surrenderButton.LayoutOrder = 2
 
-	local votePanel = Ui.panel(gui, "SurrenderVote")
-	Ui.scaled(votePanel)
+	local votePanel = Ui.panel(corner, "SurrenderVote")
+	votePanel.LayoutOrder = 2
 	local voteTitle = Ui.line(votePanel, "Title", 6, 30, "SURRENDER?", "Heading")
 	local voteLabel = Ui.line(votePanel, "Tally", 38, 24)
 	local yesButton = Ui.button(votePanel, "Yes")
@@ -209,6 +223,10 @@ function MatchHud.start()
 	-- Bottom right; top left on touch screens, whose bottom corners are for touch controls.
 	Ui.onLayout(function(touch)
 		surrenderButton.Size = UDim2.fromOffset(170, Ui.tap(36))
+		perksButton.Size = UDim2.fromOffset(if touch then 120 else 140, Ui.tap(36))
+		-- Perks first (left) in the bottom right; after Surrender in the top left.
+		perksButton.LayoutOrder = if touch then 3 else 1
+		cornerLayout.VerticalAlignment = if touch then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom
 		if touch then
 			-- Title and tally on the left, Yes and No beside them.
 			votePanel.Size = UDim2.fromOffset(TOUCH_VOTE_WIDTH, Ui.TAP + 2 * Ui.PAD)
@@ -233,12 +251,10 @@ function MatchHud.start()
 			noButton.Position = UDim2.new(0.5, 5, 0, 72)
 			noButton.Size = UDim2.new(0.5, -15, 0, 40)
 		end
-		for _, corner in { surrenderButton, votePanel } :: { GuiObject } do
-			corner.AnchorPoint = if touch then Vector2.zero else Vector2.one
-			corner.Position = if touch
-				then UDim2.fromOffset(Ui.MARGIN, Ui.MARGIN)
-				else UDim2.new(1, -Ui.MARGIN, 1, -Ui.MARGIN)
-		end
+		corner.AnchorPoint = if touch then Vector2.zero else Vector2.one
+		corner.Position = if touch
+			then UDim2.fromOffset(Ui.MARGIN, Ui.MARGIN)
+			else UDim2.new(1, -Ui.MARGIN, 1, -Ui.MARGIN)
 	end)
 
 	local confirmUntil = 0
@@ -263,6 +279,7 @@ function MatchHud.start()
 	local touchReady = TouchControls.add("Ready", "UpperSecond")
 	touchReady.Activated:Connect(toggleReady)
 	surrenderButton.Activated:Connect(pressSurrender)
+	perksButton.Activated:Connect(PerksView.toggle)
 	yesButton.Activated:Connect(function()
 		castVote(true)
 	end)
@@ -476,6 +493,10 @@ function MatchHud.start()
 		local voting = voteEndsAt > 0
 		votePanel.Visible = voting
 		surrenderButton.Visible = not voting
+		-- Beside the wide touch vote row it would reach the status panel.
+		perksButton.Visible = not (voting and Ui.touchOnly())
+		perksButton.Text = `{Ui.key(PerksView.KEY.Name)}Perks {PerksView.count()}`
+		Ui.highlight(perksButton, PerksView.isOpen())
 		if voting then
 			local vote = player:GetAttribute(ATTR.SurrenderVote)
 			voteLabel.Text = `Yes {number(state, ATTR.SurrenderYes)}/{MatchRules.surrenderNeeded(

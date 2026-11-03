@@ -65,6 +65,9 @@ type CardView = {
 
 local PerkMenu = {}
 
+-- Each perk kind's colour, for its ribbon and badge (PerksView too).
+PerkMenu.KIND_COLOR = KIND_COLOR
+
 -- A label `height` tall in role `role`, `y` down a card, inset each side.
 local function cardLine(card: Instance, name: string, y: number, height: number, role: Ui.TextRole): TextLabel
 	return Ui.line(card, name, y, height, nil, role)

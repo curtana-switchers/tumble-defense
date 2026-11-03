@@ -1,0 +1,246 @@
+--!strict
+-- The perks view: every perk the player holds for the run, opened at any time in the build and combat phases from
+-- the HUD's Perks button (MatchHud, beside Surrender) or key J, and closed the same way or on its Close button.
+-- A scrolling list in sections: the weapon's threads (Techniques, Infusions, Synergies; ones the current weapon
+-- can't use marked idle), trap Specializations by form, run Boons, and the team's Dares (MatchState). Each row
+-- has its kind's badge (PerkMenu.KIND_COLOR, Icons), name, what it goes on, effect and tradeoff. It frees the
+-- cursor while open (CameraController.setMenuOpen) and closes when the HUD hides.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local CameraController = require(script.Parent.CameraController)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Icons = require(ReplicatedStorage.Shared.Icons)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local PerkMenu = require(script.Parent.PerkMenu)
+local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
+local Types = require(ReplicatedStorage.Shared.Types)
+local Ui = require(ReplicatedStorage.Shared.Ui)
+local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
+
+local ATTR = MatchRules.ATTR
+local PERK = PerkRules.ATTR
+local COLOR = Ui.COLOR
+local KEY = Enum.KeyCode.J
+local MENU = "Perks"
+local WIDTH = 480
+local HEIGHT = 440
+-- Where the list starts, under the plaque and the Close button.
+local LIST_Y = 46
+local HEADER_HEIGHT = 26
+local ROW_HEIGHT = 94
+local BADGE = 40
+
+local PerksView = {}
+
+local open = false
+local setOpen: (boolean) -> () = function() end
+
+-- What the player holds, in view order.
+type Entry = { perk: Types.PerkId, target: string, idle: boolean }
+type Section = { title: string, entries: { Entry } }
+
+local function sectionsFor(set: Types.PerkSet, dares: { Types.PerkId }, weapon: Types.WeaponId?): { Section }
+	local weaponName = if weapon then Config.WEAPONS[weapon].displayName else "Weapon"
+	local threads, specs, boons, team = {}, {}, {}, {}
+	for _, card in PerkRules.cardsOf(set) do
+		local kind = Config.PERKS[card.perk].kind
+		if card.form then
+			table.insert(specs, { perk = card.perk, target = Config.DEFENSES[card.form].displayName, idle = false })
+		elseif kind == "Boon" then
+			table.insert(boons, { perk = card.perk, target = "You", idle = false })
+		else
+			local idle = weapon ~= nil and not PerkRules.fitsWeapon(card.perk, weapon)
+			table.insert(
+				threads,
+				{ perk = card.perk, target = if idle then "Idle on this weapon" else weaponName, idle = idle }
+			)
+		end
+	end
+	for _, perk in dares do
+		table.insert(team, { perk = perk, target = "Everyone faces it", idle = false })
+	end
+	local sections = {}
+	for _, section in
+		{
+			{ title = `Weapon · {weaponName}`, entries = threads },
+			{ title = "Traps", entries = specs },
+			{ title = "Run boons", entries = boons },
+			{ title = "Team Dares", entries = team },
+		}
+	do
+		if #section.entries > 0 then
+			table.insert(sections, section)
+		end
+	end
+	return sections
+end
+
+local function heldNow(): (Types.PerkSet, { Types.PerkId }, Types.WeaponId?)
+	local player = Players.LocalPlayer
+	local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
+	local set = PerkRules.decodeSet(player:GetAttribute(PERK.Perks))
+	local dares = PerkRules.decodeIds(state and state:GetAttribute(PERK.Dares))
+	return set, dares, WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
+end
+
+-- How many perks the player holds, the team's Dares included, for the HUD button.
+function PerksView.count(): number
+	local set, dares = heldNow()
+	return #PerkRules.cardsOf(set) + #dares
+end
+
+function PerksView.isOpen(): boolean
+	return open
+end
+
+function PerksView.toggle()
+	setOpen(not open)
+end
+
+-- `key` for the HUD button's hint.
+PerksView.KEY = KEY
+
+local function makeRow(list: Instance, order: number, entry: Entry)
+	local stats = Config.PERKS[entry.perk]
+	local color = PerkMenu.KIND_COLOR[stats.kind]
+	local row = Instance.new("Frame")
+	row.Name = entry.perk
+	row.LayoutOrder = order
+	row.Size = UDim2.new(1, -10, 0, ROW_HEIGHT)
+	row.BackgroundColor3 = COLOR.WoodLight
+	row.BackgroundTransparency = if entry.idle then 0.6 else 0.2
+	row.BorderSizePixel = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = row
+	local badge = Instance.new("Frame")
+	badge.Name = "Badge"
+	badge.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
+	badge.Size = UDim2.fromOffset(BADGE, BADGE)
+	badge.BackgroundColor3 = color
+	badge.Parent = row
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = badge
+	Icons.make(badge, stats.kind, 28).Position = UDim2.fromScale(0.5, 0.5)
+	local textX = BADGE + 2 * Ui.PAD
+	local function text(name: string, y: number, height: number, value: string, role: Ui.TextRole): TextLabel
+		local label = Ui.label(row, name, value, role)
+		label.Position = UDim2.fromOffset(textX, y)
+		label.Size = UDim2.new(1, -textX - Ui.PAD, 0, height)
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextYAlignment = Enum.TextYAlignment.Top
+		return label
+	end
+	text("Name", 4, 22, stats.displayName, "Heading")
+	local target = text("Target", 26, 16, `{stats.kind} · {entry.target}`, "Small")
+	target.TextColor3 = if entry.idle then COLOR.Warn else COLOR.Brass
+	text("Text", 44, 30, stats.text, "Small")
+	local tradeoff = text("Tradeoff", 74, 16, stats.tradeoff or "", "Small")
+	tradeoff.TextColor3 = if stats.kind == "Dare" then COLOR.Coin else COLOR.Warn
+	row.Parent = list
+end
+
+local function makeHeader(list: Instance, order: number, title: string)
+	local header = Ui.label(list, "Header", title, "Heading")
+	header.LayoutOrder = order
+	header.Size = UDim2.new(1, -10, 0, HEADER_HEIGHT)
+	header.TextXAlignment = Enum.TextXAlignment.Left
+	header.TextColor3 = COLOR.Coin
+end
+
+function PerksView.start()
+	local player = Players.LocalPlayer
+	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
+
+	local gui = Ui.screen("PerksView", 9)
+	gui.Enabled = false
+	local panel = Ui.menu(gui, "Perks", "Your perks")
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.Size = UDim2.fromOffset(WIDTH, HEIGHT)
+	Ui.scaled(panel)
+	local close = Ui.closeButton(panel, KEY.Name)
+	local list = Instance.new("ScrollingFrame")
+	list.Name = "List"
+	list.Position = UDim2.fromOffset(Ui.PAD, LIST_Y)
+	list.Size = UDim2.new(1, -2 * Ui.PAD, 1, -LIST_Y - Ui.PAD)
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.CanvasSize = UDim2.new()
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.ScrollingDirection = Enum.ScrollingDirection.Y
+	list.ScrollBarThickness = 6
+	list.ScrollBarImageColor3 = COLOR.Brass
+	list.Parent = panel
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, Ui.GAP)
+	layout.Parent = list
+	local empty = Ui.line(panel, "Empty", LIST_Y + 40, 50, "No perks yet. Clear a round to pick one.", "Body")
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	-- While the HUD shows (MatchHud).
+	local function inPlay(): boolean
+		local phase = state:GetAttribute(ATTR.Phase)
+		return player:GetAttribute(ATTR.InMatch) == true and (phase == "Build" or phase == "Combat")
+	end
+
+	local function refresh()
+		if not open then
+			return
+		end
+		for _, child in list:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		local order = 0
+		local set, dares, weapon = heldNow()
+		local sections = sectionsFor(set, dares, weapon)
+		for _, section in sections do
+			order += 1
+			makeHeader(list, order, section.title)
+			for _, entry in section.entries do
+				order += 1
+				makeRow(list, order, entry)
+			end
+		end
+		empty.Visible = #sections == 0
+	end
+
+	setOpen = function(want: boolean)
+		if want == open then
+			return
+		end
+		open = want
+		gui.Enabled = want
+		CameraController.setMenuOpen(MENU, want)
+		if want then
+			list.CanvasPosition = Vector2.zero
+			refresh()
+		end
+	end
+
+	close.Activated:Connect(function()
+		setOpen(false)
+	end)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not processed and input.KeyCode == KEY and (open or inPlay()) then
+			PerksView.toggle()
+		end
+	end)
+	player:GetAttributeChangedSignal(PERK.Perks):Connect(refresh)
+	player:GetAttributeChangedSignal(WeaponRules.ATTR.Weapon):Connect(refresh)
+	state:GetAttributeChangedSignal(PERK.Dares):Connect(refresh)
+	RunService.Heartbeat:Connect(function()
+		if open and not inPlay() then
+			setOpen(false)
+		end
+	end)
+end
+
+return PerksView
