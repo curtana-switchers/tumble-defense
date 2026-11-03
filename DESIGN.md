@@ -253,7 +253,7 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 
 ## Threads and perk cards
 - **Perk cards:** after each won round, each player picks 1 of 3 from a pool of trap threads, weapon threads, run boons and **Dares**. A Dare makes the run harder for a reward (bonus coins or score): **Ironclad** ✓ (more Armored enemies), **Glowing** ✓ (more Enchanted enemies), **Horde** ✓ (more enemies, coins per wave cleared), **Hasty** ✓ (faster enemies), **Thick Hide** ✓ (tougher enemies), **Crowned** ✓ (more Elites). Everything lasts until the run ends.
-- Data-driven: a new thread is a Config entry, not a new system. Each thread lists compatible families or forms; incompatible ones never appear for that player's loadout. No duplicate thread on one item.
+- Data-driven: a new thread is a Config entry, not a new system. Each thread lists compatible families or forms; incompatible ones never appear for that player. Weapon threads are dealt for the weapon held, Specializations only for trap forms the player has placed ✓. Cards say what they do in plain words and show each number they change, before → after, for that weapon or placed trap ✓ (the defense card does the same for upgrades). No duplicate thread on one item.
 - Slots ✓: a trap form takes up to 2 **Specializations**; a weapon takes 1 **Technique** + 1 **Infusion or Synergy**. Weapon threads belong to the player: after a weapon swap, ones the new weapon can't use go dormant (still holding their slot).
 - Dares ✓ are team-wide: one player's pick changes everyone's waves and pays the team; once taken it leaves every pool.
 - Run boons ✓: Spring Step (speed), Thick Skin (resistance), Coin Purse (coins once).

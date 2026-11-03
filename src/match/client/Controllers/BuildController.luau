@@ -350,7 +350,7 @@ function BuildController.start()
 	cardStats.frame.AnchorPoint = Vector2.new(0.5, 0)
 	cardStats.frame.Position = UDim2.new(0.5, 0, 0, 58)
 	cardStats.label.TextColor3 = COLOR.Brass
-	local cardNext = Ui.line(card, "Next", 80, 72)
+	local cardNext = Ui.line(card, "Next", 80, 72, nil, "Small")
 	cardNext.TextXAlignment = Enum.TextXAlignment.Left
 	cardNext.TextYAlignment = Enum.TextYAlignment.Top
 	local upgradeButton = Ui.button(card, "Upgrade")
@@ -418,9 +418,8 @@ function BuildController.start()
 		card.AnchorPoint = if touch then Vector2.zero else Vector2.new(1, 0)
 		card.Position = if touch then UDim2.fromOffset(0, TOUCH_CARD_Y) else UDim2.fromOffset(-10, 0)
 		card.Size = UDim2.fromOffset(CARD_WIDTH, if touch then TOUCH_CARD_HEIGHT else CARD_HEIGHT)
-		-- The touch card stops under the tier changes, in smaller text.
+		-- The touch card stops under the tier changes.
 		cardNext.Size = UDim2.new(1, -2 * Ui.PAD, 0, if touch then TOUCH_CARD_HEIGHT - 80 - Ui.PAD / 2 else 72)
-		Ui.text(cardNext, if touch then "Small" else "Body")
 		upgradeButton.Visible = not touch
 		repairButton.Visible = not touch
 		sellButton.Visible = not touch
@@ -762,9 +761,9 @@ function BuildController.start()
 		cardStats.set("Skull", `{kills} kills · {StatsRules.short(damage)} damage`)
 		local nextTier = UpgradeRules.nextTier(id, tier)
 		if nextTier then
-			local lines = { `Tier {tier + 1}:` }
+			local lines = { `Upgrade to tier {tier + 1}:` }
 			for _, change in UpgradeRules.changes(id, tier) do
-				table.insert(lines, string.format("  %s %g → %g", change.label, change.from, change.to))
+				table.insert(lines, `  {UpgradeRules.describe(change)}`)
 			end
 			cardNext.Text = table.concat(lines, "\n")
 			upgradeButton.Text = `{Ui.key(UPGRADE_KEY.Name)}Upgrade`

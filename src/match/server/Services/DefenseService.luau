@@ -693,6 +693,18 @@ function DefenseService.repair(player: Player, defense: Model): boolean
 	return true
 end
 
+-- The defense forms `player` has placed, each once.
+function DefenseService.formsOf(player: Player): { Types.DefenseId }
+	local forms = {}
+	for defense in placed do
+		local form = defense:GetAttribute(ATTR.Defense) :: string
+		if defense:GetAttribute(ATTR.Owner) == player.UserId and not table.find(forms, form) then
+			table.insert(forms, form)
+		end
+	end
+	return forms
+end
+
 -- Removes every defense (the match ended).
 function DefenseService.clear()
 	table.clear(occupied)

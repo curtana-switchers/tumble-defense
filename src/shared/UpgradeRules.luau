@@ -12,69 +12,94 @@ UpgradeRules.MAX_TIER = 3
 -- Why an upgrade fails (nil = it can go ahead).
 export type UpgradeProblem = "MaxTier" | "TooPoor"
 
--- One line of what an upgrade changes: the stat's name and its value before and after.
-export type Change = { label: string, from: number, to: number }
+-- One line of what an upgrade or perk changes: the stat in plain words, its value before and after, and the
+-- unit after each number ("s", "°", " studs" or "").
+export type Change = { label: string, from: number, to: number, unit: string }
 
--- The stats an upgrade card lists, in order. Missing optional stats count as 0.
-local SHOWN: { { label: string, get: (stats: Types.DefenseStats) -> number } } = {
+-- The stats a card lists, in order. Missing optional stats count as 0 (`base` added: Potent's stacks).
+local SHOWN: { { label: string, unit: string, get: (stats: Types.DefenseStats) -> number } } = {
 	{
-		label = "HP",
+		label = "Health",
+		unit = "",
 		get = function(s)
 			return s.hp or 0
 		end,
 	},
 	{
-		label = "Damage",
+		label = "Damage per hit",
+		unit = "",
 		get = function(s)
 			return s.damage
 		end,
 	},
 	{
-		label = "Cooldown",
+		label = "Hits every",
+		unit = "s",
 		get = function(s)
 			return s.cooldown
 		end,
 	},
 	{
-		label = "Reach",
+		label = "Range",
+		unit = " studs",
 		get = function(s)
 			return s.reach
 		end,
 	},
 	{
 		label = "Knockback",
+		unit = "",
 		get = function(s)
 			return s.knockback
 		end,
 	},
 	{
-		label = "Lift",
+		label = "Launch height",
+		unit = "",
 		get = function(s)
 			return s.lift
 		end,
 	},
 	{
-		label = "Splash",
+		label = "Blast size",
+		unit = " studs",
 		get = function(s)
 			return s.splash or 0
 		end,
 	},
 	{
-		label = "Chain",
+		label = "Chain reach",
+		unit = " studs",
 		get = function(s)
 			return s.chain or 0
 		end,
 	},
 	{
-		label = "Arrows",
+		label = "Arrows per volley",
+		unit = "",
 		get = function(s)
 			return s.volley or 0
 		end,
 	},
 	{
-		label = "Spill",
+		label = "Puddle size",
+		unit = " studs",
 		get = function(s)
 			return s.leavesRadius or 0
+		end,
+	},
+	{
+		label = "Enemies per shot",
+		unit = "",
+		get = function(s)
+			return 1 + (s.pierce or 0)
+		end,
+	},
+	{
+		label = "Status stacks per hit",
+		unit = "",
+		get = function(s)
+			return 1 + (s.stacks or 0)
 		end,
 	},
 }
@@ -146,21 +171,38 @@ function UpgradeRules.problem(id: Types.DefenseId, tier: number, coins: number):
 	return nil
 end
 
--- What upgrading defense `id` past `tier` changes, in SHOWN order. Empty at MAX_TIER.
-function UpgradeRules.changes(id: Types.DefenseId, tier: number): { Change }
+-- What changes from `before` to `after`, in SHOWN order.
+function UpgradeRules.diff(before: Types.DefenseStats, after: Types.DefenseStats): { Change }
 	local list = {}
-	local before, after =
-		UpgradeRules.stats(id, tier), UpgradeRules.nextTier(id, tier) and UpgradeRules.stats(id, tier + 1)
-	if not before or not after then
-		return list
-	end
 	for _, shown in SHOWN do
 		local from, to = shown.get(before), shown.get(after)
 		if from ~= to then
-			table.insert(list, { label = shown.label, from = from, to = to })
+			table.insert(list, { label = shown.label, from = from, to = to, unit = shown.unit })
 		end
 	end
 	return list
+end
+
+-- What upgrading defense `id` past `tier` changes, in SHOWN order. Empty at MAX_TIER.
+function UpgradeRules.changes(id: Types.DefenseId, tier: number): { Change }
+	local before, after =
+		UpgradeRules.stats(id, tier), UpgradeRules.nextTier(id, tier) and UpgradeRules.stats(id, tier + 1)
+	if not before or not after then
+		return {}
+	end
+	return UpgradeRules.diff(before, after)
+end
+
+-- `number` for a card: whole, or to at most 2 decimals.
+local function short(number: number): string
+	return string.format("%g", math.floor(number * 100 + 0.5) / 100)
+end
+
+-- "Range 10 → 12 studs" (a unit without a space goes on both numbers: "Hits every 2s → 1.6s").
+function UpgradeRules.describe(change: Change): string
+	local unit = change.unit
+	local first = if string.sub(unit, 1, 1) == " " then "" else unit
+	return `{change.label} {short(change.from)}{first} → {short(change.to)}{unit}`
 end
 
 return UpgradeRules

@@ -566,13 +566,9 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		return (match.phase == "Build" or match.phase == "Combat") and table.find(match.players, player) ~= nil
 	end
 	WeaponService.start()
+	-- Specializations are only dealt for forms the player has placed.
 	PerkService.start(state, function(player)
-		local slots: { [number]: Types.DefenseId } = LoadoutService.slotsOf(player) or {}
-		local traps = {}
-		for _, id in slots do
-			table.insert(traps, id)
-		end
-		return WeaponService.weaponOf(player), traps
+		return WeaponService.weaponOf(player), DefenseService.formsOf(player)
 	end, function()
 		return match.wave
 	end, function(player)

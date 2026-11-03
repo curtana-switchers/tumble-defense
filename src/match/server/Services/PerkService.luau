@@ -1,6 +1,6 @@
 --!strict
 -- Each match player's perks for the run (PerkRules) and the team's Dares. After a won round MatchService opens
--- the Perk phase and `deal`s every player Config.PERK_CARDS cards that fit their loadout (no two players get
+-- the Perk phase and `deal`s every player Config.PERK_CARDS cards that fit their weapon or a defense form they placed (no two players get
 -- the same Dare in one round); RequestPickPerk takes one, and `finish` takes a random one for anyone who
 -- didn't. A Boon applies at once (a permanent BuffService buff, or coins), a Dare joins the team's list
 -- (`dareSpawn`, `dareReward`), a weapon thread changes attacks (`threads`, WeaponService) and a Specialization
@@ -43,7 +43,7 @@ type Holder = {
 -- The products a player may buy at the pick.
 local PRODUCTS = { "PerkReroll", "PerkCard" }
 
--- The player's weapon and trap forms (LoadoutService, WeaponService), and the match's round for analytics.
+-- The player's weapon and placed defense forms (WeaponService, DefenseService.formsOf), and the match's round for analytics.
 export type Loadout = (Player) -> (Types.WeaponId?, { Types.DefenseId })
 
 local PerkService = {}

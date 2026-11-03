@@ -1,12 +1,15 @@
 --!strict
 -- Pure perk card rules plus the attribute names PerkService sets for clients. Testable through MCP.
--- A player's perks are a Types.PerkSet; cards are dealt from the perks that fit their loadout and still have a
+-- A player's perks are a Types.PerkSet; cards are dealt from the perks that fit their weapon or placed traps and still have a
 -- free slot (`fits`, `roll`), and taken with `take`. Weapon threads change an attack through `weaponLink`,
--- `strikeStatuses`, `infusion`, `hitBonus`, `arcs`, `pierce`, `killbox`, `momentum` and `spellbreak`;
+-- `strikeStatuses`, `infusion`, `hitBonus`, `arcs`, `pierce`, `killbox`, `momentum` and `spellbreak`; `effects`
+-- lists a card's numbers before and after for the card itself;
 -- Specializations change a trap's stats through `specialize` (a hunter's `prey`: `isPrey`, `preyDamage`); Dares change spawns through `dareSpawn` and `dareExtra` and pay through
 -- `dareReward` and `dareWaveCoins`.
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
+local UpgradeRules = require(script.Parent.UpgradeRules)
+local WeaponRules = require(script.Parent.WeaponRules)
 
 local PerkRules = {}
 
@@ -484,6 +487,88 @@ function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }
 		end
 	end
 	return result
+end
+
+-- What a weapon attack line shows, for `effects`.
+local WEAPON_SHOWN: { { label: string, unit: string, get: (link: Types.WeaponLink) -> number } } = {
+	{
+		label = "Damage per hit",
+		unit = "",
+		get = function(link)
+			return link.damage
+		end,
+	},
+	{
+		label = "Attacks every",
+		unit = "s",
+		get = function(link)
+			return link.interval
+		end,
+	},
+	{
+		label = "Swing width",
+		unit = "°",
+		get = function(link)
+			return link.arc
+		end,
+	},
+	{
+		label = "Knockback",
+		unit = "",
+		get = function(link)
+			return link.knockback
+		end,
+	},
+	{
+		label = "Launch height",
+		unit = "",
+		get = function(link)
+			return link.lift
+		end,
+	},
+}
+
+-- The numbers `card` changes, before and after (UpgradeRules.describe each): a thread on `weapon`'s first attack,
+-- a Specialization on its trap form at `tier` with the player's `specs` for it already in. Boons, Dares and
+-- conditional bonuses say theirs in their text, so they list none.
+function PerkRules.effects(
+	card: PerkCard,
+	weapon: Types.WeaponId?,
+	specs: { Types.PerkId }?,
+	tier: number?
+): { UpgradeRules.Change }
+	local stats = Config.PERKS[card.perk]
+	if stats.kind == "Specialization" and card.form then
+		local base = UpgradeRules.stats(card.form, tier or 0)
+		if not base then
+			return {}
+		end
+		local had = specs or {}
+		local with = table.clone(had)
+		table.insert(with, card.perk)
+		return UpgradeRules.diff(PerkRules.specialize(base, had), PerkRules.specialize(base, with))
+	end
+	local weaponStats = weapon and Config.WEAPONS[weapon]
+	if not isThread(stats) or not weaponStats then
+		return {}
+	end
+	local link = WeaponRules.link(weaponStats, 1)
+	local after = PerkRules.weaponLink(link, { stats })
+	local list = {}
+	for _, shown in WEAPON_SHOWN do
+		local from, to = shown.get(link), shown.get(after)
+		if from ~= to then
+			table.insert(list, { label = shown.label, from = from, to = to, unit = shown.unit })
+		end
+	end
+	if stats.pierce then
+		table.insert(list, { label = "Enemies per shot", from = 1, to = 1 + stats.pierce, unit = "" })
+	end
+	if stats.bounces then
+		local bounces = weaponStats.bounces or 0
+		table.insert(list, { label = "Bounces", from = bounces, to = bounces + stats.bounces, unit = "" })
+	end
+	return list
 end
 
 -- True when an enemy with `tags` (EnemyRules.tags) is prey for any of a tower's `prey` (Mage Hunter, Boss Hunter).

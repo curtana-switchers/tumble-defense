@@ -1,6 +1,8 @@
 --!strict
 -- The perk card pick (phase Perk): the cards PerkService dealt this player (PerkOffers), side by side, each with
--- its kind (named on its ribbon, drawn on its badge: Icons), what it goes on, its effect and tradeoff and the slot it takes. Click or tap a card, or press 1-3
+-- its kind (named on its ribbon, drawn on its badge: Icons), what it goes on, what it does, its numbers before and
+-- after (PerkRules.effects, for the player's weapon or their highest tier of that trap), its tradeoff and the
+-- slot it takes. Click or tap a card, or press 1-3
 -- (RequestPickPerk). After the pick it shows the chosen card, "Waiting for other players" and who is still
 -- picking (their PerkPicked attribute). A timer bar shows how
 -- long is left (a random card is taken then) and how many have picked; the bottom line lists the player's perks.
@@ -11,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
@@ -20,6 +23,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
+local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -36,10 +40,10 @@ assert(#KEYS >= MAX_CARDS, "PerkMenu needs a key per card")
 local WIDTH = 660
 local CARD_WIDTH = 200
 local CARDS_Y = 56
-local CARD_HEIGHT = 250
+local CARD_HEIGHT = 300
 local PRODUCTS_Y = CARDS_Y + CARD_HEIGHT + 44
 local PRODUCTS_HEIGHT = 34
-local HEIGHT = 432
+local HEIGHT = 482
 
 local KIND_COLOR: { [Types.PerkKind]: Color3 } = {
 	Technique = COLOR.Blue,
@@ -59,6 +63,7 @@ type CardView = {
 	name: TextLabel,
 	target: TextLabel,
 	text: TextLabel,
+	effects: TextLabel,
 	tradeoff: TextLabel,
 	footer: TextLabel,
 }
@@ -121,8 +126,10 @@ local function makeCard(panel: Frame, index: number): CardView
 	local target = cardLine(button, "Target", 114, 18, "Small")
 	target.TextColor3 = COLOR.Brass
 	local text = cardLine(button, "Text", 138, 44, "Small")
-	local tradeoff = cardLine(button, "Tradeoff", 184, 32, "Small")
-	local footer = cardLine(button, "Footer", 222, 20, "Small")
+	local effects = cardLine(button, "Effects", 184, 50, "Small")
+	effects.TextColor3 = COLOR.Good
+	local tradeoff = cardLine(button, "Tradeoff", 236, 32, "Small")
+	local footer = cardLine(button, "Footer", 272, 20, "Small")
 	footer.TextXAlignment = Enum.TextXAlignment.Left
 	footer.TextColor3 = COLOR.Cream
 	footer.TextTransparency = 0.3
@@ -135,6 +142,7 @@ local function makeCard(panel: Frame, index: number): CardView
 		name = name,
 		target = target,
 		text = text,
+		effects = effects,
 		tradeoff = tradeoff,
 		footer = footer,
 	}
@@ -154,6 +162,33 @@ local function describe(card: Types.PerkCard, set: Types.PerkSet, weapon: Types.
 	end
 	local slot = if stats.kind == "Technique" then "Technique slot" else "Infusion or Synergy slot"
 	return "Weapon", if weaponStats then weaponStats.displayName else "Weapon", slot
+end
+
+-- The highest tier of this player's placed defenses of `form` (0 = none placed).
+local function placedTier(form: Types.DefenseId): number
+	local folder = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)
+	local best = 0
+	local defenses: { Instance } = if folder then folder:GetChildren() else {}
+	for _, defense in defenses do
+		if
+			defense:GetAttribute(BuildRules.ATTR.Owner) == Players.LocalPlayer.UserId
+			and defense:GetAttribute(BuildRules.ATTR.Defense) == form
+		then
+			best = math.max(best, UpgradeRules.tier(defense:GetAttribute(BuildRules.ATTR.Tier)))
+		end
+	end
+	return best
+end
+
+-- A card's effect lines, one per number it changes.
+local function effectText(card: Types.PerkCard, set: Types.PerkSet, weapon: Types.WeaponId?): string
+	local specs = card.form and set.specs[card.form]
+	local tier = if card.form then placedTier(card.form) else nil
+	local lines = {}
+	for _, change in PerkRules.effects(card, weapon, specs, tier) do
+		table.insert(lines, UpgradeRules.describe(change))
+	end
+	return table.concat(lines, "\n")
 end
 
 -- The player's perks in a line; threads their weapon can't use are marked idle.
@@ -330,6 +365,7 @@ function PerkMenu.start()
 			view.name.Text = stats.displayName
 			view.target.Text = target
 			view.text.Text = stats.text
+			view.effects.Text = effectText(card, set, weapon)
 			view.tradeoff.Text = stats.tradeoff or ""
 			view.tradeoff.TextColor3 = if stats.kind == "Dare" then COLOR.Coin else COLOR.Warn
 			view.footer.Text = `{Ui.key(tostring(index))}{slot}`
