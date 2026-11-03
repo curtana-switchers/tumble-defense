@@ -1,5 +1,5 @@
 --!strict
--- Route ghosts: in the build phase, see-through ordinary enemies (not bosses, Ranged or Casters) walk each route (the Enemies folder's Route<r>) from its
+-- Route ghosts: in the build phase (not in the test range), see-through ordinary enemies (not bosses, Ranged or Casters) walk each route (the Enemies folder's Route<r>) from its
 -- spawn to the Core on a loop, one every Config.ROUTE_GHOST_SPACING studs, so players see where enemies will
 -- go. They fade in at the spawn and out at the Core, and start over when the routes change. Local only.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -142,7 +142,9 @@ function RouteGhosts.start()
 	end
 
 	local function update()
+		-- The test range's dummies already walk every lane.
 		local building = state:GetAttribute(MatchRules.ATTR.Phase) == "Build"
+			and state:GetAttribute(MatchRules.ATTR.Range) ~= true
 		if building and not connection then
 			build()
 			connection = RunService.RenderStepped:Connect(step)

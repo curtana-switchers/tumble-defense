@@ -10,7 +10,8 @@ local ATTR = MatchRules.ATTR
 
 return function(pad: Instance): () -> ()
 	local text = pad:WaitForChild("Label"):WaitForChild("Text") :: TextLabel
-	local mode = string.upper(tostring(pad:GetAttribute("Mode")))
+	local mode = pad:GetAttribute("Mode")
+	local title = if mode == "Range" then "TEST RANGE" else string.upper(tostring(mode))
 
 	local connection = RunService.Heartbeat:Connect(function()
 		local count = pad:GetAttribute(ATTR.QueueCount) :: number? or 0
@@ -19,7 +20,7 @@ return function(pad: Instance): () -> ()
 		if endsAt > 0 then
 			status ..= ` · starting in {MatchRules.secondsLeft(endsAt, workspace:GetServerTimeNow())}`
 		end
-		text.Text = `{mode}\n{status}`
+		text.Text = `{title}\n{status}`
 	end)
 
 	return function()

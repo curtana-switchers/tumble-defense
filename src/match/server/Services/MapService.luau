@@ -13,7 +13,7 @@ local maps = ServerStorage:WaitForChild("Maps")
 
 local REQUIRED_TAGS = { "EnemySpawn", "Core", "TumblePit", "PlayerSpawn", "GridSurface" }
 -- Marker tags whose parts enemies walk through (they mark places, they aren't solid).
-local MARKER_TAGS = { "EnemySpawn", "PlayerSpawn", "TumblePit", "NoBuild" }
+local MARKER_TAGS = { "EnemySpawn", "PlayerSpawn", "TumblePit", "NoBuild", "RouteGoal" }
 
 local MapService = {}
 
@@ -78,10 +78,25 @@ function MapService.getSolids(map: Instance): { Types.Box }
 	return boxes
 end
 
--- The arena's walk grid, spawns and goal cells (FlowField).
+-- The arena's walk grid, spawns and goal cells (FlowField): beside the Core, or beside each RouteGoal marker
+-- when the map has any (the test range: each lane ends at its own).
 function MapService.getWalk(map: Instance): (FlowField.Grid, { Vector3 }, { number })
 	local grid = FlowField.newGrid(MapService.getFloors(map), MapService.getSolids(map))
-	return grid, MapService.getSpawns(map), FlowField.goals(grid, MapService.getCore(map))
+	local markers = MapService.getTagged(map, "RouteGoal")
+	if #markers == 0 then
+		return grid, MapService.getSpawns(map), FlowField.goals(grid, MapService.getCore(map))
+	end
+	local goals, seen = {}, {}
+	for _, marker in markers do
+		for _, i in FlowField.goals(grid, ground(marker)) do
+			if not seen[i] then
+				seen[i] = true
+				table.insert(goals, i)
+			end
+		end
+	end
+	table.sort(goals)
+	return grid, MapService.getSpawns(map), goals
 end
 
 -- The floor's X/Z extent: the box around every upward-facing GridSurface.

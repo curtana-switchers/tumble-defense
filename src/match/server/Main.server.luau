@@ -2,7 +2,7 @@
 -- Match place: runs exactly one match, then sends everyone back to the lobby.
 -- A live server the lobby reserved takes its setup from the first arrival's teleport data, and each player
 -- joins with their own (Teleport.arrivalSetup). Any other live server sends whoever lands there to the lobby.
--- Started in Studio, it runs a test match open to everyone.
+-- Started in Studio, it runs a test match open to everyone (or the test range, see below).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -37,6 +37,10 @@ end
 
 local setup: Types.MatchSetup = { mode = "Survival", map = Config.SURVIVAL_MAP, party = nil }
 local ownSetup: ((Player) -> Types.MatchSetup?)? = nil
+-- Studio: a TestRange attribute (true) on Workspace runs the test range instead (STUDIO_STATE).
+if RunService:IsStudio() and workspace:GetAttribute("TestRange") == true then
+	setup = { mode = "Range", map = Config.RANGE_MAP, party = nil }
+end
 if Teleport.isReservedMatch() then
 	local first = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
 	-- Bad data from the first arrival keeps the default setup; MatchService then turns that player away.

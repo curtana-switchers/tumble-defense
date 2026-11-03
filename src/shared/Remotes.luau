@@ -57,6 +57,10 @@ Remotes.NAMES = table.freeze({
 	-- ordinary enemies of kind `what` wearing the `armor` pieces, carrying `aura` ("" = none), Elites if `elite`;
 	-- or the boss `what` (a BossId) in `size` ("Mini" or "Full").
 	"RequestSandboxSpawn",
+	-- (lane, what, armor, aura, elite, size) Test range only (MatchRules.ATTR.Range): lane `lane` (0 = every
+	-- lane) walks a dummy of ordinary kind `what` wearing `armor`, carrying `aura` ("" = none), Elite if `elite`,
+	-- on repeat ("" = empty it; every lane also drops the strays); a boss `what` in `size` walks it once.
+	"RequestRangeDummy",
 } :: { string })
 
 -- Waits for a remote the server created.

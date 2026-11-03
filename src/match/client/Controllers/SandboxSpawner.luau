@@ -3,6 +3,9 @@
 -- loadout menu is open. Pick what the next spawns wear (Armor: none, a Helmet, Shield and Helmet, all three),
 -- their aura, Elite and how many (1, 5 or 10), then tap an enemy kind to send them from the portal, or a boss's
 -- Mini or Full button to send it (RequestSandboxSpawn; the server checks it's the sandbox).
+-- In the test range (MatchRules.ATTR.Range) it picks lane dummies instead: pick a lane (or all) in place of the
+-- count, then an enemy kind walks that lane on repeat, Clear empties it, and a boss walks it once
+-- (RequestRangeDummy).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,6 +13,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -31,6 +35,9 @@ function SandboxSpawner.start()
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	local spawn = Remotes.get("RequestSandboxSpawn")
+	local setDummy = Remotes.get("RequestRangeDummy")
+	local inRange = state:GetAttribute(MatchRules.ATTR.Range) == true
+	local laneCount = state:GetAttribute(RangeRules.ATTR.Lanes) :: number? or 0
 
 	local kinds: { Types.EnemyKind } = {}
 	for kind, stats in Config.ENEMIES do
@@ -53,9 +60,16 @@ function SandboxSpawner.start()
 	panel.Position = UDim2.new(1, -Ui.MARGIN, 0.5, 0)
 	Ui.scaled(panel)
 
-	local armor, aura, elite, count = 1, 1, false, 1
+	-- `lane` 0 = every lane.
+	local armor, aura, elite, count, lane = 1, 1, false, 1, 1
 	local y = 28
-	local note = Ui.line(panel, "Note", y, 16, "Studio sandbox · from the portal")
+	local note = Ui.line(
+		panel,
+		"Note",
+		y,
+		16,
+		if inRange then "Test range · walks its lane" else "Studio sandbox · from the portal"
+	)
 	note.TextColor3 = COLOR.Brass
 	y += 22
 
@@ -72,7 +86,9 @@ function SandboxSpawner.start()
 		auraButton.Text = if auraId == "" then "Aura: None" else `Aura: {(Config.AURAS :: any)[auraId].displayName}`
 		eliteButton.Text = if elite then "Elite: On" else "Elite: Off"
 		Ui.paint(eliteButton, if elite then COLOR.Coin else nil)
-		countButton.Text = `Count: {COUNTS[count]}`
+		countButton.Text = if inRange
+			then (if lane == 0 then "Lane: All" else `Lane: {lane}`)
+			else `Count: {COUNTS[count]}`
 	end
 	armorButton.Activated:Connect(function()
 		armor = armor % #ARMOR_SETS + 1
@@ -87,7 +103,11 @@ function SandboxSpawner.start()
 		refresh()
 	end)
 	countButton.Activated:Connect(function()
-		count = count % #COUNTS + 1
+		if inRange then
+			lane = (lane + 1) % (laneCount + 1)
+		else
+			count = count % #COUNTS + 1
+		end
 		refresh()
 	end)
 	refresh()
@@ -99,10 +119,23 @@ function SandboxSpawner.start()
 		local button = Ui.rowButton(panel, kind, WIDTH, (i - 1) % 2 + 1, 2, y + (i - 1) // 2 * (ROW + Ui.GAP), ROW)
 		button.Text = kind
 		button.Activated:Connect(function()
-			spawn:FireServer(kind, ARMOR_SETS[armor].pieces, auras[aura], elite, COUNTS[count], "Full")
+			if inRange then
+				setDummy:FireServer(lane, kind, ARMOR_SETS[armor].pieces, auras[aura], elite, "Full")
+			else
+				spawn:FireServer(kind, ARMOR_SETS[armor].pieces, auras[aura], elite, COUNTS[count], "Full")
+			end
 		end)
 	end
-	y += math.ceil(#kinds / 2) * (ROW + Ui.GAP) + 4
+	y += math.ceil(#kinds / 2) * (ROW + Ui.GAP)
+	if inRange then
+		local clear = Ui.rowButton(panel, "Clear", WIDTH, 1, 1, y, ROW)
+		clear.Text = "Clear lane"
+		clear.Activated:Connect(function()
+			setDummy:FireServer(lane, "", {}, "", false, "Full")
+		end)
+		y += ROW + Ui.GAP
+	end
+	y += 4
 
 	local bossTitle = Ui.line(panel, "BossTitle", y, 16, "BOSSES")
 	bossTitle.TextColor3 = COLOR.Brass
@@ -115,7 +148,11 @@ function SandboxSpawner.start()
 			local button = Ui.rowButton(panel, `{id}{size}`, WIDTH, column, 2, y, ROW)
 			button.Text = size
 			button.Activated:Connect(function()
-				spawn:FireServer(id, {}, "", false, 1, size)
+				if inRange then
+					setDummy:FireServer(lane, id, {}, "", false, size)
+				else
+					spawn:FireServer(id, {}, "", false, 1, size)
+				end
 			end)
 		end
 		y += ROW + Ui.GAP

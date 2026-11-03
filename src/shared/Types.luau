@@ -17,7 +17,8 @@ export type RateLimit = { perSecond: number, burst: number }
 -- BuyIn: the Core fell and the defeat buy-in is on offer. Perk: a won round's perk card pick (PerkService).
 export type MatchPhase = "Idle" | "Build" | "Combat" | "Perk" | "BuyIn" | "Ended"
 
-export type MatchMode = "Survival"
+-- "Range": the test range (RangeService), no waves.
+export type MatchMode = "Survival" | "Range"
 
 export type MatchResult = "Won" | "Lost" | "Surrendered"
 

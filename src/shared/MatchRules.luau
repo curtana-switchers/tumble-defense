@@ -16,7 +16,8 @@ MatchRules.STATE_FOLDER = "MatchState"
 --     CoreHp, CoreMaxHp, EnemiesLeft (to spawn + alive), Score (the team's, EnemyRules.killScore), Result (Types.MatchResult, set when the match ends),
 --     SurrenderEndsAt (the running vote's end), SurrenderYes, SurrenderNo, SurrenderReadyAt (when a new vote may start),
 --     BuyInDeclines (players who declined the running buy-in offer), BuyInBy (display name of who bought it),
---     Sandbox (true in a Studio test match: LoadoutRules.pool, Config.SANDBOX_COINS; set before it replicates),
+--     Sandbox (true in a Studio test match and the test range: LoadoutRules.pool, Config.SANDBOX_COINS; set before it replicates),
+--     Range (true in the test range, mode "Range"; its lanes are RangeRules attributes here),
 --     BossNext (in the build phase: the name of the boss leading the coming wave, nil for none), BossNextMini (true
 --     when that is a Mini)
 --   Player: InMatch, Ready, SurrenderVote (true/false in the running vote, nil = not voted), BuyInDeclined
@@ -45,6 +46,7 @@ MatchRules.ATTR = table.freeze({
 	BuyInDeclines = "BuyInDeclines",
 	BuyInBy = "BuyInBy",
 	Sandbox = "Sandbox",
+	Range = "Range",
 	BossNext = "BossNext",
 	BossNextMini = "BossNextMini",
 	BuyInDeclined = "BuyInDeclined",
@@ -102,7 +104,7 @@ function MatchRules.buyInEndsAt(
 end
 
 local isSetup = Validate.struct({
-	mode = Validate.oneOf({ "Survival" }),
+	mode = Validate.oneOf({ "Survival", "Range" }),
 	map = Validate.string(64),
 	party = Validate.array(Validate.integer(1, 2 ^ 53), Config.SURVIVAL_MAX_PLAYERS),
 	weapons = Validate.optional(
@@ -118,8 +120,8 @@ local isSetup = Validate.struct({
 })
 
 -- Teleport data that arrived with a player, as a fresh MatchSetup, or nil unless it is one the lobby could
--- have sent: a known mode and map, a party of 1 to SURVIVAL_MAX_PLAYERS user ids, starter weapons, and up to
--- Config.STARTER_TRAPS different starter traps each.
+-- have sent: a known mode and its map (the test range only on Config.RANGE_MAP), a party of 1 to
+-- SURVIVAL_MAX_PLAYERS user ids, starter weapons, and up to Config.STARTER_TRAPS different starter traps each.
 function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 	if not isSetup(data) then
 		return nil
@@ -131,7 +133,10 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 		weapons: { [string]: Types.WeaponId }?,
 		traps: { [string]: { Types.DefenseId } }?,
 	}
-	if table.find(Config.SURVIVAL_MAPS, raw.map) == nil or #raw.party == 0 then
+	local mapOk = if raw.mode == "Range"
+		then raw.map == Config.RANGE_MAP
+		else table.find(Config.SURVIVAL_MAPS, raw.map) ~= nil
+	if not mapOk or #raw.party == 0 then
 		return nil
 	end
 	local traps: { [string]: { Types.DefenseId } }? = nil

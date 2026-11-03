@@ -341,8 +341,11 @@ Original layouts and assets. Every map: pits, walls, ceilings, floors, corridors
 3. **Cathedral Gardens**: 4 spawns (2 indoor, 2 outdoor); the indoor sub-paths merge into an indoor main path and the outdoor ones into an outdoor main path on the way up to the 2nd floor; the two never merge. Big open areas, a balcony, the Core on the 2nd floor.
 4. **Night Market**: a lantern-lit town with dense overhead decorations (good for ceiling traps), 3 spawns, 3 paths, 1 Core, alleys as player shortcuts.
 
+## Test range
+A place to try everything and compare it (built 0.3.8.6-0.3.8.8): the `TestRange` map, run as mode "Range" with no waves, Core or losing, always building, with the sandbox's free loadout and coins. Entered in Studio (Workspace `TestRange`) or from a lobby pad that only private servers keep ✓. Eight walled lanes with floor, wall and ceiling spots, lane 8 beside a Tumble Pit ✓. Each lane can hold a dummy (kind, armor, aura, Elite, picked on the loadout menu's Spawn panel) that walks it on a loop and comes back 1 s after dying, with its time to kill (from its first damage or knock) on the lane's sign ✓; a boss can be sent down a lane once ✓. Still to come: a weapon range and a full readout (0.3.8.7), and the TTK table (0.3.8.8).
+
 ## Lobby
-A decorated social hub: queue pads (Survival ✓, Versus), group forming, loadout stall ✓, unlock viewer, cosmetics shop and equip spot, achievements and daily goals board, VIP lounge, optional minigames.
+A decorated social hub: queue pads (Survival ✓, Versus, Test Range in private servers ✓), group forming, loadout stall ✓, unlock viewer, cosmetics shop and equip spot, achievements and daily goals board, VIP lounge, optional minigames.
 
 ## Look and feel
 - Bright, chunky, cartoony low-poly in a standard Roblox style, kid-friendly classic fantasy. Saturated colors, bouncy animations, confetti hits.

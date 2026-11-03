@@ -111,7 +111,7 @@ function MatchHud.start()
 	local phaseLabel = Ui.line(panel, "Phase", 6, 24)
 	local timerLabel = Ui.line(panel, "Timer", 32, 34)
 
-	Ui.gem(panel, UDim.new(0, 24), UDim.new(0, 85), 26)
+	local coreGem = Ui.gem(panel, UDim.new(0, 24), UDim.new(0, 85), 26)
 	local coreBar, coreFill, coreLabel = Ui.bar(panel, "CoreBar")
 	coreBar.Position = UDim2.fromOffset(42, 72)
 	coreBar.Size = UDim2.new(1, -54, 0, 26)
@@ -350,7 +350,9 @@ function MatchHud.start()
 	RunService.Heartbeat:Connect(function()
 		local phase = state:GetAttribute(ATTR.Phase)
 		gui.Enabled = player:GetAttribute(ATTR.InMatch) == true and (phase == "Build" or phase == "Combat")
-		touchReady.Visible = gui.Enabled and phase == "Build" and not BuildController.isPlacing()
+		-- The test range: always building, no waves, Core or ready-up.
+		local inRange = state:GetAttribute(ATTR.Range) == true
+		touchReady.Visible = gui.Enabled and phase == "Build" and not inRange and not BuildController.isPlacing()
 		if not gui.Enabled then
 			return
 		end
@@ -360,9 +362,15 @@ function MatchHud.start()
 		local endsAt = number(state, ATTR.PhaseEndsAt)
 		local isBuild = phase == "Build"
 
-		phaseLabel.Text = `WAVE {wave}/{waveCount} · {if isBuild then "BUILD" else "COMBAT"}`
+		phaseLabel.Text = if inRange
+			then "TEST RANGE"
+			else `WAVE {wave}/{waveCount} · {if isBuild then "BUILD" else "COMBAT"}`
 		phaseLabel.TextColor3 = if isBuild then COLOR.Build else COLOR.Combat
-		if isBuild then
+		coreBar.Visible = not inRange
+		coreGem.Visible = not inRange
+		if inRange then
+			timerLabel.Text = "Lane dummies: loadout menu"
+		elseif isBuild then
 			timerLabel.Text = if endsAt > 0
 				then MatchRules.formatTime(MatchRules.secondsLeft(endsAt, time))
 				else "Ready up!"
@@ -432,7 +440,7 @@ function MatchHud.start()
 		end
 
 		local ready = player:GetAttribute(ATTR.Ready) == true
-		readyButton.Visible = isBuild and not Ui.touchOnly()
+		readyButton.Visible = isBuild and not inRange and not Ui.touchOnly()
 		local readyWord = if ready then "UNREADY" else "READY"
 		readyButton.Text =
 			`{Ui.key(READY_KEY.Name)}{readyWord} {number(state, ATTR.ReadyCount)}/{number(state, ATTR.PlayerCount)}`
@@ -465,10 +473,11 @@ function MatchHud.start()
 			local wait = MatchRules.secondsLeft(number(state, ATTR.SurrenderReadyAt), time)
 			local confirming = clock < confirmUntil
 			local key = Ui.key(SURRENDER_KEY.Name)
+			local word = if inRange then "Leave" else "Surrender"
 			surrenderButton.Text = if wait > 0
-				then `{key}Surrender {MatchRules.formatTime(wait)}`
+				then `{key}{word} {MatchRules.formatTime(wait)}`
 				elseif confirming then `{key}Again to confirm`
-				else `{key}Surrender`
+				else `{key}{word}`
 			Ui.paint(surrenderButton, if confirming then COLOR.Bad else nil, wait == 0)
 			surrenderButton.AutoButtonColor = wait == 0
 		end

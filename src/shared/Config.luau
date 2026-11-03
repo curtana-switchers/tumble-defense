@@ -29,6 +29,9 @@ Config.GRID_CELL_SIZE = 4
 Config.SURVIVAL_MAP = "TinkersKeep"
 -- Every map a Survival match can be on. Each needs its waves in the match place's SurvivalWaves.
 Config.SURVIVAL_MAPS = table.freeze({ "TinkersKeep" })
+-- The test range's map (mode "Range", RangeService), and how long a lane's dummy takes to come back after dying.
+Config.RANGE_MAP = "TestRange"
+Config.RANGE_RESPAWN = 1
 Config.ARENA_ORIGIN = CFrame.new()
 
 -- Place ids of the published game (Studio: Asset Manager > Places > right-click > Copy ID).

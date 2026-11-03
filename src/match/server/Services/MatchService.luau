@@ -18,6 +18,8 @@
 -- each build phase). Wallets are EconomyService's (kills
 -- pay everyone a share) and defenses DefenseService's (placed and sold only in the build phase; they fight
 -- on their own).
+-- The test range (mode "Range", RangeService) has no waves and no Core to lose: it stays in the build phase with
+-- the sandbox's loadout and coins, and ends only by surrender.
 -- State reaches clients as attributes (MatchRules.ATTR); intents arrive through RemoteService.
 -- Analytics: each player's run is a "Run" funnel (1 = joined, then one step per wave reached), plus
 -- RunEnded, Quit and the Second Chance offer's events.
@@ -46,6 +48,7 @@ local OfferService = require(script.Parent.OfferService)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PerkService = require(script.Parent.PerkService)
 local PlayerService = require(script.Parent.PlayerService)
+local RangeService = require(script.Parent.RangeService)
 local RouteService = require(script.Parent.RouteService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local ShopService = require(script.Parent.ShopService)
@@ -112,6 +115,8 @@ local session = HttpService:GenerateGUID(false)
 local arrivalSetup: ((Player) -> Types.MatchSetup?)?
 -- A test match in Studio (MatchRules.ATTR.Sandbox): any loadout, swaps free, Config.SANDBOX_COINS.
 local sandbox = false
+-- The test range (MatchRules.ATTR.Range): also a sandbox.
+local range = false
 -- Runs of players who left mid-match, by UserId.
 local runs: { [number]: Run } = {}
 
@@ -177,7 +182,9 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 			player:SetAttribute(ATTR.Ready, false)
 			ShopService.restock(player)
 		end
-		OfferService.onBuild(match.players, match.wave, size ~= nil)
+		if not range then
+			OfferService.onBuild(match.players, match.wave, size ~= nil)
+		end
 	elseif phase == "Combat" then
 		match.spawns = WaveRules.schedule(match.waves[match.wave])
 		local size: Types.BossSize? = BossRules.waveBoss(match.wave, #match.waves)
@@ -423,7 +430,7 @@ local function step()
 	if match.surrenderEndsAt > 0 and time >= match.surrenderEndsAt then
 		closeVote(false)
 	end
-	if match.phase == "Build" then
+	if match.phase == "Build" and not range then
 		local ready = state:GetAttribute(ATTR.ReadyCount) :: number
 		local countedDown = match.phaseEndsAt > 0 and time >= match.phaseEndsAt
 		local done = countedDown or MatchRules.allReady(ready, headcount())
@@ -476,9 +483,10 @@ end
 -- setup they arrived with (their weapon and starter traps, and only if its party lists them); without it, with `setup`.
 function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Types.MatchSetup?)?)
 	arrivalSetup = ownSetup
-	sandbox = RunService:IsStudio() and setup.party == nil
-	local waves = SurvivalWaves[setup.map]
-	assert(waves and #waves > 0, `No Survival waves for map {setup.map}`)
+	range = setup.mode == "Range"
+	sandbox = range or (RunService:IsStudio() and setup.party == nil)
+	local waves = if range then {} else SurvivalWaves[setup.map]
+	assert(range or (waves and #waves > 0), `No Survival waves for map {setup.map}`)
 	match = {
 		setup = setup,
 		arena = MapService.loadArena(setup.map, Config.ARENA_ORIGIN),
@@ -515,6 +523,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	state:SetAttribute(ATTR.Score, 0)
 	state:SetAttribute(ATTR.WaveCount, #waves)
 	state:SetAttribute(ATTR.Sandbox, sandbox)
+	state:SetAttribute(ATTR.Range, range)
 	state:SetAttribute(ATTR.EnemiesLeft, 0)
 	local min, max = MapService.getBounds(match.arena)
 	PlayerService.start(match.arena)
@@ -560,6 +569,11 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	EnemyService.start(match.arena, MapService.getPits(match.arena), min, max, onReachedCore)
 	RouteService.start(match.arena)
 	BossService.start(match.arena)
+	if range then
+		RangeService.start(state, match.arena, function(player)
+			return table.find(match.players, player) ~= nil
+		end)
+	end
 	EnemyService.onDefeated(function(reward, armored, multiplier, enchanted, elite)
 		EconomyService.payKill(reward, armored, multiplier, match.players)
 		local dareCoins, dareScore = PerkService.dareReward(armored > 0, enchanted, elite)

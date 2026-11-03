@@ -1,11 +1,13 @@
 --!strict
--- Survival queue on the lobby pad. When the countdown ends, the party goes to Teleport.toMatch.
--- Handed-off players are skipped until they step off the pad, so a teleport that does not happen
--- (always, in Studio) cannot requeue them in a loop. While a live teleport is underway they stay skipped even
--- off the pad; one that fails for good lets them queue again.
+-- Match queues on the lobby pads, one per pad Mode: Survival, and Range (the test range), which only private
+-- servers (and Studio) keep; elsewhere its pad is removed. When a pad's countdown ends, its party goes to
+-- Teleport.toMatch. Handed-off players are skipped until they step off every pad, so a teleport that does not
+-- happen (always, in Studio) cannot requeue them in a loop. While a live teleport is underway they stay skipped
+-- even off the pads; one that fails for good lets them queue again.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -15,13 +17,19 @@ local Teleport = require(ServerScriptService.Common.Teleport)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local ATTR = MatchRules.ATTR
+local MAPS: { [Types.MatchMode]: string } = { Survival = Config.SURVIVAL_MAP, Range = Config.RANGE_MAP }
+
+type Queue = {
+	mode: Types.MatchMode,
+	pad: BasePart,
+	-- Players on the pad, in the order they stepped on.
+	players: { Player },
+	endsAt: number,
+}
 
 local QueueService = {}
 
-local pad: BasePart
--- Players on the pad, in the order they stepped on.
-local queue: { Player } = {}
-local queueEndsAt = 0
+local queues: { Queue } = {}
 local handedOff: { [Player]: true } = {}
 -- Handed-off players whose live teleport started and has not failed.
 local teleporting: { [Player]: true } = {}
@@ -37,24 +45,34 @@ local function getRoot(player: Player): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
--- Players on the pad who may queue. Forgets hand-offs for players who stepped off.
-local function eligibleOnPad(): { Player }
-	local result = {}
+-- Players on each pad who may queue, by pad. Forgets hand-offs for players off every pad.
+local function eligibleOnPads(): { [BasePart]: { Player } }
+	local result: { [BasePart]: { Player } } = {}
+	for _, queue in queues do
+		result[queue.pad] = {}
+	end
 	for _, player in Players:GetPlayers() do
 		local root = getRoot(player)
-		local onPad = root ~= nil and MatchRules.isOnPad(pad.CFrame, pad.Size, root.Position, Config.QUEUE_PAD_HEIGHT)
-		if not onPad then
+		local on: BasePart? = nil
+		for _, queue in queues do
+			local pad = queue.pad
+			if root and MatchRules.isOnPad(pad.CFrame, pad.Size, root.Position, Config.QUEUE_PAD_HEIGHT) then
+				on = pad
+				break
+			end
+		end
+		if not on then
 			if not teleporting[player] then
 				handedOff[player] = nil
 			end
 		elseif not handedOff[player] then
-			table.insert(result, player)
+			table.insert(result[on], player)
 		end
 	end
 	return result
 end
 
-local function handOff(party: { Player })
+local function handOff(party: { Player }, mode: Types.MatchMode)
 	local userIds = {}
 	local weapons: { [string]: Types.WeaponId } = {}
 	local traps: { [string]: { Types.DefenseId } } = {}
@@ -65,8 +83,7 @@ local function handOff(party: { Player })
 		handedOff[player] = true
 		teleporting[player] = true
 	end
-	local setup: Types.MatchSetup =
-		{ mode = "Survival", map = Config.SURVIVAL_MAP, party = userIds, weapons = weapons, traps = traps }
+	local setup: Types.MatchSetup = { mode = mode, map = MAPS[mode], party = userIds, weapons = weapons, traps = traps }
 	task.spawn(function()
 		if not Teleport.toMatch(party, setup) then
 			for _, player in party do
@@ -78,32 +95,46 @@ end
 
 local function step()
 	local time = workspace:GetServerTimeNow()
-	queue = MatchRules.updateQueue(queue, eligibleOnPad())
-	if #queue == 0 then
-		queueEndsAt = 0
-	elseif queueEndsAt == 0 then
-		queueEndsAt = time + Config.QUEUE_COUNTDOWN
-	elseif time >= queueEndsAt then
-		queueEndsAt = 0
-		local party = {}
-		for index = 1, math.min(#queue, Config.SURVIVAL_MAX_PLAYERS) do
-			party[index] = queue[index]
+	local eligible = eligibleOnPads()
+	for _, queue in queues do
+		queue.players = MatchRules.updateQueue(queue.players, eligible[queue.pad])
+		if #queue.players == 0 then
+			queue.endsAt = 0
+		elseif queue.endsAt == 0 then
+			queue.endsAt = time + Config.QUEUE_COUNTDOWN
+		elseif time >= queue.endsAt then
+			queue.endsAt = 0
+			local party = {}
+			for index = 1, math.min(#queue.players, Config.SURVIVAL_MAX_PLAYERS) do
+				party[index] = queue.players[index]
+			end
+			queue.players = { table.unpack(queue.players, #party + 1) }
+			handOff(party, queue.mode)
 		end
-		queue = { table.unpack(queue, #party + 1) }
-		handOff(party)
+		queue.pad:SetAttribute(ATTR.QueueCount, math.min(#queue.players, Config.SURVIVAL_MAX_PLAYERS))
+		queue.pad:SetAttribute(ATTR.QueueEndsAt, queue.endsAt)
 	end
-	pad:SetAttribute(ATTR.QueueCount, math.min(#queue, Config.SURVIVAL_MAX_PLAYERS))
-	pad:SetAttribute(ATTR.QueueEndsAt, queueEndsAt)
 end
 
 function QueueService.start()
 	local lobby = workspace:WaitForChild("Lobby")
+	-- A private (VIP) server has an owner; reserved and public servers don't.
+	local private = RunService:IsStudio() or game.PrivateServerOwnerId ~= 0
 	for _, tagged in CollectionService:GetTagged("QueuePad") do
-		if tagged:IsA("BasePart") and tagged:IsDescendantOf(lobby) and tagged:GetAttribute("Mode") == "Survival" then
-			pad = tagged
+		local mode = tagged:GetAttribute("Mode")
+		if not tagged:IsA("BasePart") or not tagged:IsDescendantOf(lobby) then
+			continue
+		elseif mode == "Range" and not private then
+			tagged:Destroy()
+		elseif mode == "Survival" or mode == "Range" then
+			table.insert(queues, { mode = mode :: Types.MatchMode, pad = tagged, players = {}, endsAt = 0 })
 		end
 	end
-	assert(pad, "[QueueService] no QueuePad with Mode Survival in the lobby")
+	local survival = false
+	for _, queue in queues do
+		survival = survival or queue.mode == "Survival"
+	end
+	assert(survival, "[QueueService] no QueuePad with Mode Survival in the lobby")
 
 	Players.PlayerRemoving:Connect(function(player)
 		handedOff[player] = nil

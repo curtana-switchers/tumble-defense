@@ -1,6 +1,6 @@
 --!strict
 -- Owns every enemy: spawns them, moves each along its route (spawns and their routes taken in turn, `setRoutes`), knocks them around and reports the ones
--- that reach the Core. Walking enemies also hit nearby players (PlayerService). Movement is kinematic. Each enemy's motion is set once as attributes (EnemyRules.ATTR)
+-- that reach the Core (in the test range, `setLooping`, they walk their routes again instead). Walking enemies also hit nearby players (PlayerService). Movement is kinematic. Each enemy's motion is set once as attributes (EnemyRules.ATTR)
 -- and clients interpolate it; the server only rewrites them when the motion changes (spawn, knock, rejoin).
 -- Hits go through `hit`, which runs the status engine (StatusRules): statuses change speed, attacks, damage
 -- and knockback, and deal damage over time on a tick. Crowd control (stuns, roots, Staggered, knocks) builds
@@ -181,6 +181,8 @@ local currentSmash: { { number } } = {}
 local spawnTurn = 0
 local routeTurns: { number } = {}
 local routesVersion = 0
+-- The test range (`setLooping`): an enemy at the end of its route starts it again instead of reaching the Core.
+local looping = false
 -- The routes new enemies get (the last `setRoutes`), set again once no enemy is out to drop old ones.
 local latestRoutes: { FlowField.Route } = {}
 local latestSmash: { FlowField.Route } = {}
@@ -440,6 +442,13 @@ function EnemyService.spawn(
 	end
 	add(instance, enemy)
 	return instance
+end
+
+-- Makes spawn `index` (MapService.getSpawns order) the next in turn, for `spawn` or `spawnBoss` right after.
+function EnemyService.setSpawnTurn(index: number)
+	if current[index] then
+		spawnTurn = index - 1
+	end
 end
 
 -- Spawns the boss of enemy `kind` in `size` (BossRules.stats) at the start of the next route in turn: a smashing
@@ -1432,6 +1441,18 @@ function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
 	return true
 end
 
+-- Takes `instance` away without a defeat (the test range swapping a lane's dummy).
+function EnemyService.despawn(instance: Folder)
+	if enemies[instance] then
+		remove(instance)
+	end
+end
+
+-- On (the test range): enemies walk their routes on a loop and never reach the Core.
+function EnemyService.setLooping(on: boolean)
+	looping = on
+end
+
 function EnemyService.count(): number
 	local count = 0
 	for _ in enemies do
@@ -1670,9 +1691,13 @@ function EnemyService.start(
 				and EnemyRules.distanceAt(enemy.path, enemy.distance, enemy.speed, enemy.startedAt, time)
 					>= enemy.path.length
 			then
-				remove(instance)
-				onReachedCore(enemy.stats.coreDamage)
-				continue
+				if looping then
+					walk(instance, enemy, 0, time)
+				else
+					remove(instance)
+					onReachedCore(enemy.stats.coreDamage)
+					continue
+				end
 			end
 			if attackTick and not enemy.plan and enemy.stats.smash then
 				if not blockers then

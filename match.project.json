@@ -87,6 +87,9 @@
         "$className": "Folder",
         "TinkersKeep": {
           "$path": "maps/TinkersKeep.rbxmx"
+        },
+        "TestRange": {
+          "$path": "maps/TestRange.rbxmx"
         }
       }
     },
