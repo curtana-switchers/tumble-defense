@@ -166,6 +166,41 @@ Config.ENEMIES = {
 		smash = true,
 		wallDamage = 150,
 	},
+	-- Boss (BOSSES.GoblinWarchief), first phase: a huge war boar with the Warchief riding it. Smashes through
+	-- Barricades. When it falls the Warchief tumbles off and fights on foot.
+	WarBoar = {
+		maxHp = 1600,
+		speed = 7,
+		coreDamage = 10,
+		size = 8,
+		knockback = 0.15,
+		attackDamage = 20,
+		attackReach = 4,
+		attackCooldown = 1.5,
+		buildUp = 4,
+		reward = 200,
+		color = Color3.fromRGB(85, 75, 75),
+		ccResist = 0.75,
+		boss = "GoblinWarchief",
+		smash = true,
+		wallDamage = 150,
+	},
+	-- Boss (BOSSES.GoblinWarchief), second phase: the Warchief on foot, quick and easier to knock around.
+	GoblinWarchief = {
+		maxHp = 900,
+		speed = 12,
+		coreDamage = 6,
+		size = 4.5,
+		knockback = 0.5,
+		attackDamage = 15,
+		attackReach = 2.5,
+		attackCooldown = 1.2,
+		buildUp = 3,
+		reward = 150,
+		color = Color3.fromRGB(130, 190, 70),
+		ccResist = 0.5,
+		boss = "GoblinWarchief",
+	},
 } :: { [Types.EnemyKind]: Types.EnemyStats }
 -- Enemies at least this wide (studs) count as large: defenses with `largeStatuses` give them those instead.
 Config.LARGE_ENEMY_SIZE = 6
@@ -310,8 +345,29 @@ Config.BOSSES = table.freeze({
 			attacks = { "Slam", "LogRoll", "Boulder" },
 		},
 	},
+	GoblinWarchief = {
+		displayName = "Goblin Warchief",
+		kind = "WarBoar",
+		attacks = { "Summon", "Charge", "Slam", "Boulder", "Roar" },
+		dismount = {
+			kind = "GoblinWarchief",
+			attacks = { "Slam", "Boulder", "Roar" },
+			miniAttacks = { "Slam", "Boulder" },
+		},
+		mini = {
+			displayName = "Goblin Boar Rider",
+			hp = 0.4,
+			size = 0.8,
+			coins = 0.5,
+			coreDamage = 0.5,
+			color = Color3.fromRGB(140, 95, 60),
+			attacks = { "Charge", "Slam", "Boulder" },
+		},
+	},
 } :: { [Types.BossId]: Types.BossStats })
-Config.BOSS_ORDER = table.freeze({ "SiegeTroll" :: Types.BossId })
+Config.BOSS_ORDER = table.freeze({ "SiegeTroll" :: Types.BossId, "GoblinWarchief" })
+-- A dismounting boss's next phase is thrown off this fast sideways and up (a tumble).
+Config.BOSS_DISMOUNT_KNOCK = table.freeze({ out = 30, up = 45 })
 Config.BOSS_SPAWN_DELAY = 4
 -- A boss tries its first attack this long after spawning, and waits at least BOSS_ATTACK_GAP between attacks.
 -- It stays still BOSS_RECOVER seconds after each strike. A stun or knock during a wind-up cuts the attack short
@@ -366,6 +422,18 @@ Config.BOSS_ATTACKS = table.freeze({
 		kind = "Goblin",
 		count = 4,
 		at = { 0.66, 0.33 },
+	},
+	Charge = {
+		displayName = "Boar Charge",
+		windUp = 1.6,
+		cooldown = 11,
+		color = Color3.fromRGB(255, 70, 50),
+		range = 32,
+		speed = 4,
+		width = 2,
+		damage = 30,
+		defenseDamage = 50,
+		knock = 60,
 	},
 	LogRoll = {
 		displayName = "Log Roll",
@@ -1386,6 +1454,8 @@ Config.SOUNDS = {
 	BossThrow = { id = "126113097588570", volume = 0.7, pitch = 0.6 },
 	BoulderLand = { id = "104998784598864", volume = 0.9, pitch = 0.6 },
 	LogRoll = { id = "84382457044318", volume = 0.8, pitch = 0.55 },
+	-- A boar charging off (stand-in: the wrecking swoosh, a little low).
+	BoarCharge = { id = "84382457044318", volume = 0.9, pitch = 0.8 },
 	-- A critical weapon hit (stand-in: the shutter clang, higher).
 	Crit = { id = "86486480366295", volume = 0.7, pitch = 1.5 },
 	-- Thorn Hedge pricks.

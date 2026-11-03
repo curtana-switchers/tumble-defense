@@ -1,7 +1,8 @@
 --!strict
 -- How a boss shows its attacks (Config.BOSS_ATTACKS, BossService). While it winds one up, its name pops over the
 -- boss with a warning sound and its telegraph lies on the floor in the attack's color, filling in toward the
--- strike: a ring where a Slam or War Roar reaches or a boulder will land, a lane where a log will roll. The
+-- strike: a ring where a Slam or War Roar reaches or a boulder will land, a lane where a log will roll, an arrow
+-- down the boss's own route where a Boar Charge will run. The
 -- strike plays out: a Slam's dust and shockwave, a log rolling down its lane, a boulder (held overhead while it
 -- winds up) arcing to its ring, a Roar's ring and a Summon's burst. Logs and boulders in flight finish even if
 -- the boss is gone. Reads the boss's attributes (EnemyRules.ATTR); local to this client, built by the Enemy
@@ -35,6 +36,12 @@ local LOG_DIAMETER = 2.6
 local BOULDER_SIZE = 3
 -- A boulder's arc peaks this high over the line from the throw to its ring.
 local BOULDER_PEAK = 12
+-- A charge arrow's pieces follow the route this many studs at a time; every other one sits CHARGE_STAGGER higher,
+-- so where two meet on a bend they never share a plane.
+local CHARGE_STEP = 3
+local CHARGE_STAGGER = 0.02
+local MAX_CHARGE_PIECES = 24
+local ARROW_HEAD = 4
 
 export type Look = {
 	parent: Instance,
@@ -45,6 +52,11 @@ export type Look = {
 	laneFill: Part,
 	-- The boulder held overhead while a Boulder Toss winds up.
 	held: Part,
+	-- A Boar Charge's arrow pieces along the route, its head, and the route distance it starts at (fixed when the
+	-- wind-up starts).
+	pieces: { Part },
+	heads: { Part },
+	chargeAt: number,
 	-- The DrawAt and ShotAt last seen.
 	drawSeen: unknown,
 	shotSeen: unknown,
@@ -182,14 +194,85 @@ function BossLook.new(parent: Instance, drawAt: unknown, shotAt: unknown): Look
 			rock.Material = Enum.Material.Slate
 			return rock
 		end)(),
+		pieces = (function()
+			local list = {}
+			for i = 1, MAX_CHARGE_PIECES do
+				list[i] = newPart("ChargeArrow", Enum.PartType.Block, Vector3.one, Color3.new(1, 0, 0), parent)
+			end
+			return list
+		end)(),
+		heads = {
+			newPart("ChargeHead", Enum.PartType.Wedge, Vector3.one, Color3.new(1, 0, 0), parent),
+			newPart("ChargeHead", Enum.PartType.Wedge, Vector3.one, Color3.new(1, 0, 0), parent),
+		},
+		chargeAt = 0,
 		drawSeen = drawAt,
 		shotSeen = shotAt,
 	}
 end
 
+-- Lays a Boar Charge's arrow down `path` from `distance`, `length` studs on and `width` wide, filled in up to
+-- `progress` of the way; false hides it.
+local function chargeArrow(
+	look: Look,
+	show: boolean,
+	path: Types.EnemyPath,
+	distance: number,
+	length: number,
+	width: number,
+	progress: number,
+	color: Color3
+)
+	local finish = math.min(distance + length, path.length)
+	local count = if show then math.min(math.ceil((finish - distance) / CHARGE_STEP), MAX_CHARGE_PIECES) else 0
+	for i, piece in look.pieces do
+		if i > count then
+			piece.Transparency = 1
+			continue
+		end
+		local a = EnemyRules.sample(path, distance + (i - 1) * CHARGE_STEP)
+		local b = EnemyRules.sample(path, math.min(distance + i * CHARGE_STEP, finish))
+		local lift = BASE_LIFT + (i % 2) * CHARGE_STAGGER
+		strip(piece, a, b, width, Vector3.new(b.X - a.X, 0, b.Z - a.Z).Magnitude, lift)
+		piece.Color = color
+		piece.Transparency = if (i - 0.5) / count <= progress then FILL_FADE else BASE_FADE
+	end
+	if count == 0 then
+		for _, head in look.heads do
+			head.Transparency = 1
+		end
+		return
+	end
+	-- The head points on along the last piece, past the end.
+	local tip = EnemyRules.sample(path, finish)
+	local before = EnemyRules.sample(path, math.max(finish - 1, distance))
+	local flat = Vector3.new(tip.X - before.X, 0, tip.Z - before.Z)
+	local direction = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.zAxis
+	local center = tip + direction * ARROW_HEAD / 2 + Vector3.new(0, FILL_LIFT, 0)
+	local half = width * 0.8
+	-- Two Wedges laid on their sides, mirrored: each one's thin edge (local -Y) on the middle line and its point
+	-- (-Z) ahead, so together they make the arrow's head.
+	for i, side in { 1, -1 } do
+		local head = look.heads[i]
+		local frame = CFrame.lookAt(center, center + direction)
+		head.Size = Vector3.new(FLAT, half, ARROW_HEAD)
+		head.CFrame = frame * CFrame.new(-side * half / 2, 0, 0) * CFrame.Angles(0, 0, side * math.pi / 2)
+		head.Color = color
+		head.Transparency = if progress >= 1 then FILL_FADE else BASE_FADE
+	end
+end
+
 -- Shows the boss's telegraph from its `attributes` at server time `time`; `center` = its body's center, `radius`
--- its body radius.
-function BossLook.step(look: Look, attributes: { [string]: unknown }, time: number, center: Vector3, radius: number)
+-- its body radius, `path` the lane it walks and `distance` how far along it is.
+function BossLook.step(
+	look: Look,
+	attributes: { [string]: unknown },
+	time: number,
+	center: Vector3,
+	radius: number,
+	path: Types.EnemyPath,
+	distance: number
+)
 	local attackId, drawAt, shotAt = attributes[ATTR.BossAttack], attributes[ATTR.DrawAt], attributes[ATTR.ShotAt]
 	local from, target = attributes[ATTR.BossFrom], attributes[ATTR.BossTarget]
 	local stats = if typeof(attackId) == "string"
@@ -205,6 +288,7 @@ function BossLook.step(look: Look, attributes: { [string]: unknown }, time: numb
 	-- A new wind-up: its name over the boss and a warning.
 	if drawAt ~= look.drawSeen then
 		look.drawSeen = drawAt
+		look.chargeAt = distance
 		if winding and stats and time - (drawAt :: number) < STRIKE_LATE then
 			Effects.popText(head + Vector3.new(0, 1, 0), `{string.upper(stats.displayName)}!`, stats.color, true)
 			Sounds.play("BossWarn", center)
@@ -235,13 +319,16 @@ function BossLook.step(look: Look, attributes: { [string]: unknown }, time: numb
 			elseif attackId == "Summon" then
 				Effects.burst(center, stats.color, 40, 40, 1)
 				Sounds.play("BossRoar", center)
+			elseif attackId == "Charge" then
+				Effects.burst(from, DUST, 40, 35, 1.4)
+				Sounds.play("BoarCharge", center)
 			end
 		end
 	end
 
 	local progress = if winding and stats then math.clamp((time - (drawAt :: number)) / stats.windUp, 0, 1) else 0
 	local pulse = 0.08 * math.sin(time * 18)
-	local showRing, showLane = false, false
+	local showRing, showLane, showCharge = false, false, false
 	if winding and stats then
 		local color = stats.color
 		look.ring.Color, look.ringFill.Color, look.lane.Color, look.laneFill.Color = color, color, color, color
@@ -252,6 +339,8 @@ function BossLook.step(look: Look, attributes: { [string]: unknown }, time: numb
 			strip(look.lane, start, finish, width, length, BASE_LIFT)
 			strip(look.laneFill, start, finish, width * 0.9, length * progress, FILL_LIFT)
 			showLane = true
+		elseif attackId == "Charge" then
+			showCharge = true
 		elseif attackId ~= "Summon" then
 			local at = if attackId == "Boulder" then target :: Vector3 else from :: Vector3
 			local reach = stats.radius or 0
@@ -276,6 +365,16 @@ function BossLook.step(look: Look, attributes: { [string]: unknown }, time: numb
 			progress = 1
 		end
 	end
+	chargeArrow(
+		look,
+		showCharge,
+		path,
+		look.chargeAt,
+		if stats then stats.range or 0 else 0,
+		radius * 2 + (if stats then stats.width or 0 else 0) * 2,
+		progress,
+		if stats then stats.color else Color3.new(1, 0, 0)
+	)
 	look.ring.Transparency = if showRing then BASE_FADE else 1
 	look.ringFill.Transparency = if showRing then FILL_FADE + pulse else 1
 	look.lane.Transparency = if showLane then BASE_FADE else 1

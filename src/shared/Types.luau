@@ -22,7 +22,15 @@ export type MatchMode = "Survival"
 export type MatchResult = "Won" | "Lost" | "Surrendered"
 
 -- Small, medium and large. See DESIGN.md, Enemies.
-export type EnemyKind = "Goblin" | "Orc" | "Ogre" | "GoblinArcher" | "OrcShaman" | "SiegeTroll"
+export type EnemyKind =
+	"Goblin"
+	| "Orc"
+	| "Ogre"
+	| "GoblinArcher"
+	| "OrcShaman"
+	| "SiegeTroll"
+	| "WarBoar"
+	| "GoblinWarchief"
 
 -- `speed` in studs per second, `size` = body diameter in studs.
 -- `knockback` scales every launch: above 1 flies further, below 1 resists.
@@ -58,10 +66,10 @@ export type EnemyStats = {
 }
 
 -- The bosses (Config.BOSSES; DESIGN: Bosses).
-export type BossId = "SiegeTroll"
+export type BossId = "SiegeTroll" | "GoblinWarchief"
 
 -- A boss attack (Config.BOSS_ATTACKS).
-export type BossAttack = "Slam" | "Roar" | "Boulder" | "Summon" | "LogRoll"
+export type BossAttack = "Slam" | "Roar" | "Boulder" | "Summon" | "LogRoll" | "Charge"
 
 -- Which version of the run's boss a wave sends: the weaker Mini at the halfway wave, the Full one at the last.
 export type BossSize = "Mini" | "Full"
@@ -75,7 +83,9 @@ export type BossSize = "Mini" | "Full"
 -- within `radius`, `defenseDamage` to defenses there. Summon: `count` enemies of `kind` from the portal each
 -- time its HP falls below one of the `at` shares. LogRoll: a log down a `width` wide lane toward the nearest
 -- player in sight within `range` (to the arena's walls, at most `range` long), rolling `speed` studs per
--- second: `damage` to players it rolls over, `defenseDamage` to defenses.
+-- second: `damage` to players it rolls over, `defenseDamage` to defenses. Charge: once a player or defense is
+-- near its route's next `range` studs, it runs them at `speed` times its speed, trampling players (`damage`) and
+-- defenses (`defenseDamage`) within `width` studs of its body and knocking other enemies aside at `knock`.
 export type BossAttackStats = {
 	displayName: string,
 	windUp: number,
@@ -98,12 +108,14 @@ export type BossAttackStats = {
 }
 
 -- A boss (Config.BOSSES): the enemy `kind` it is, its `attacks` (in the order it prefers them) and its Mini
--- version, `mini.hp` times the HP (and `size`, `coins`, `coreDamage` likewise), its own `color` and name, fewer
--- attacks and no smashing (BossRules.mini).
+-- version, `mini.hp` times the HP (and `size`, `coins`, `coreDamage` likewise), fewer attacks and no smashing
+-- (BossRules.stats), colored `mini.color` in its first phase. With a `dismount`, its defeat isn't the end: it
+-- comes back as that `kind` where it fell, with those `attacks` (`miniAttacks` for the Mini).
 export type BossStats = {
 	displayName: string,
 	kind: EnemyKind,
 	attacks: { BossAttack },
+	dismount: { kind: EnemyKind, attacks: { BossAttack }, miniAttacks: { BossAttack } }?,
 	mini: {
 		displayName: string,
 		hp: number,

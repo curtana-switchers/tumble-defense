@@ -3,7 +3,8 @@
 -- Walk: legs and arms swing, the body bobs and rolls, by size. Hit: the body tilts away and squashes, then
 -- springs back. Attack: a wind-up before the expected next attack and a swing at the lunge (Ogre club smash,
 -- Orc/Goblin swipe with alternating hands). Knocked: arms flail. Statuses pick a pose (StatusStats.pose).
--- Bosses pose each attack (BOSS_POSES) while winding it up and swing into its strike (BossLook draws the rest).
+-- Bosses pose each attack (BOSS_POSES, or their kind's own in KIND_POSES) while winding it up and swing into its
+-- strike (BossLook draws the rest).
 -- Presentation only; the server never sees any of it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -23,6 +24,9 @@ local STYLES: { [Types.EnemyKind]: Style } = {
 	GoblinArcher = { stride = 1.4, bob = 0.3, sway = 0.08, leg = 0.8, arm = 0.5, smash = false },
 	OrcShaman = { stride = 2, bob = 0.25, sway = 0.1, leg = 0.5, arm = 0.3, smash = false },
 	SiegeTroll = { stride = 4.5, bob = 0.35, sway = 0.14, leg = 0.4, arm = 0.3, smash = true },
+	-- The boar's front legs are its arms, so arms and legs swing opposite: a trot.
+	WarBoar = { stride = 3.2, bob = 0.25, sway = 0.06, leg = 0.6, arm = 0.6, smash = false },
+	GoblinWarchief = { stride = 1.6, bob = 0.3, sway = 0.08, leg = 0.8, arm = 0.6, smash = true },
 }
 
 -- Ranged draw (EnemyBow): the bow comes up over the first RAISE_SHARE of the draw while the string hand nocks,
@@ -57,8 +61,9 @@ local CAST_LOWER = 0.35
 -- the club arm's terms, mirrored). `wind` is reached over the first BOSS_WIND_SHARE of the wind-up and shakes
 -- after; the strike swings to `hit`, holds BOSS_HOLD seconds and recovers.
 type BossPose = { arm: Vector3, off: Vector3, wrist: number, twist: number, lean: number }
+type BossPoses = { wind: BossPose, hit: BossPose, shake: number? }
 local BOSS_REST: BossPose = { arm = Vector3.zero, off = Vector3.zero, wrist = 0, twist = 0, lean = 0 }
-local BOSS_POSES: { [string]: { wind: BossPose, hit: BossPose } } = {
+local BOSS_POSES: { [string]: BossPoses } = {
 	-- Both hands raise the club overhead, then bring it down head-first on the ground.
 	Slam = {
 		wind = {
@@ -99,6 +104,34 @@ local BOSS_POSES: { [string]: { wind: BossPose, hit: BossPose } } = {
 	},
 }
 BOSS_POSES.Summon = BOSS_POSES.Roar
+-- A kind's own poses, in place of BOSS_POSES. The war boar's "arms" are its front legs; `shake` = how hard the
+-- wound-up pose shakes (default BOSS_SHAKE).
+local BOAR_REAR: BossPoses = {
+	wind = { arm = Vector3.new(0.8, 0, 0), off = Vector3.new(0.8, 0, 0), wrist = 0, twist = 0, lean = -0.3 },
+	hit = { arm = Vector3.new(0.9, 0, 0), off = Vector3.new(0.9, 0, 0), wrist = 0, twist = 0, lean = -0.35 },
+}
+local KIND_POSES: { [string]: { [string]: BossPoses } } = {
+	WarBoar = {
+		-- Head down, pawing the ground with a front hoof, then lunges off.
+		Charge = {
+			wind = { arm = Vector3.new(-0.4, 0, 0), off = Vector3.new(0.2, 0, 0), wrist = 0, twist = 0, lean = 0.15 },
+			hit = { arm = Vector3.new(0.6, 0, 0), off = Vector3.new(0.6, 0, 0), wrist = 0, twist = 0, lean = 0.2 },
+			shake = 0.5,
+		},
+		-- Rears up on its hind legs, then stamps down.
+		Slam = {
+			wind = { arm = Vector3.new(1.3, 0, 0), off = Vector3.new(1.3, 0, 0), wrist = 0, twist = 0, lean = -0.45 },
+			hit = { arm = Vector3.new(-0.2, 0, 0), off = Vector3.new(-0.2, 0, 0), wrist = 0, twist = 0, lean = 0.25 },
+		},
+		-- A small rear while its rider throws.
+		Boulder = {
+			wind = { arm = Vector3.new(0.4, 0, 0), off = Vector3.new(0.4, 0, 0), wrist = 0, twist = 0, lean = -0.15 },
+			hit = { arm = Vector3.zero, off = Vector3.zero, wrist = 0, twist = 0, lean = 0.1 },
+		},
+		Roar = BOAR_REAR,
+		Summon = BOAR_REAR,
+	},
+}
 local BOSS_WIND_SHARE = 0.4
 local BOSS_SHAKE = 0.06
 local BOSS_HOLD = 0.35
@@ -289,7 +322,10 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 				state.attributes[EnemyRules.ATTR.BossAttack],
 				state.attributes[EnemyRules.ATTR.DrawAt],
 				state.attributes[EnemyRules.ATTR.ShotAt]
-			local bossPoses = if typeof(attackId) == "string" then BOSS_POSES[attackId] else nil
+			local own = KIND_POSES[kind]
+			local bossPoses = if typeof(attackId) == "string"
+				then (if own then own[attackId] else nil) or BOSS_POSES[attackId]
+				else nil
 			local attack = if typeof(attackId) == "string"
 				then (Config.BOSS_ATTACKS :: any)[attackId] :: Types.BossAttackStats?
 				else nil
@@ -298,7 +334,9 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 				if not (typeof(shotAt) == "number" and shotAt >= drawAt) then
 					local t = (state.time - drawAt) / attack.windUp
 					local wound = lerpBossPose(BOSS_REST, bossPoses.wind, smooth(math.clamp(t / BOSS_WIND_SHARE, 0, 1)))
-					local shake = math.sin(clock * 40) * BOSS_SHAKE * math.clamp((t - BOSS_WIND_SHARE) * 3, 0, 1)
+					local shake = math.sin(clock * 40)
+						* (bossPoses.shake or BOSS_SHAKE)
+						* math.clamp((t - BOSS_WIND_SHARE) * 3, 0, 1)
 					wound.arm += Vector3.new(shake, 0, 0)
 					wound.off -= Vector3.new(shake, 0, 0)
 					pose = wound

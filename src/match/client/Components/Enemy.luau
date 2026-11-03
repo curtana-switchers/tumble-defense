@@ -15,7 +15,7 @@
 -- and Vampiric heals pop, healing puffs in the trait's color. A Splitter's copies are built smaller
 -- (EnemyRules.split) with a silver crown and a "Split" label. Bosses are built from their size's stats
 -- (BossRules.stats; a Mini looks younger), lead the labels with their name, show their attacks (BossLook) and
--- go out with a huge "<name> defeated!".
+-- go out with a huge "<name> defeated!" ("Dismounted!" when a next phase comes).
 -- Attributes are mirrored into a table on change rather than read every frame. Enemies off-screen aren't posed,
 -- and far ones are posed less often (Config.ENEMY_FAR_ANIM_DISTANCE).
 -- The visual is local to this client; the server only has the tagged Folder.
@@ -216,7 +216,7 @@ return function(instance: Instance): Types.Cleanup
 	local stats = if elite
 		then EnemyRules.elite(kindStats)
 		elseif split then EnemyRules.split(kindStats)
-		elseif kindStats.boss then BossRules.stats(kindStats, bossSize)
+		elseif kindStats.boss then BossRules.stats(kind :: Types.EnemyKind, bossSize)
 		else kindStats
 	local bossName = if kindStats.boss then BossRules.displayName(kindStats.boss, bossSize) else nil
 	local traitId = instance:GetAttribute(ATTR.Trait)
@@ -449,8 +449,11 @@ return function(instance: Instance): Types.Cleanup
 		end
 
 		local position, direction, phase, spin
+		-- How far along its lane it walks (where it is when last walking, while knocked).
+		local walkDistance = 0
 		if plan then
 			position, direction, phase, spin = EnemyRules.planAt(field, plan, time)
+			walkDistance = plan.knock.rejoinMax
 		else
 			local distance = EnemyRules.distanceAt(
 				path,
@@ -460,6 +463,7 @@ return function(instance: Instance): Types.Cleanup
 				time
 			)
 			position, direction = EnemyRules.sample(path, distance)
+			walkDistance = distance
 			phase, spin = "Walk", 0
 		end
 		local walking = phase == "Walk" or phase == "Return"
@@ -522,7 +526,7 @@ return function(instance: Instance): Types.Cleanup
 			AuraLook.step(auraLook, Vector3.new(position.X, groundY, position.Z), time)
 		end
 		if bossLook then
-			BossLook.step(bossLook, attributes, time, center, radius)
+			BossLook.step(bossLook, attributes, time, center, radius, path, walkDistance)
 		end
 		if eliteLook then
 			local chargeUntil = attributes[ATTR.ChargeUntil]
@@ -609,7 +613,11 @@ return function(instance: Instance): Types.Cleanup
 					Effects.burst(center, Config.ELITE.color, 20, 35, radius * 0.5)
 				end
 				if bossName then
-					Effects.hugeText(center + Vector3.new(0, radius * 2.5, 0), `{bossName} defeated!`, BOSS_COLOR)
+					-- A first phase with a dismount isn't the end of it.
+					local text = if BossRules.nextPhase(kind :: Types.EnemyKind)
+						then "Dismounted!"
+						else `{bossName} defeated!`
+					Effects.hugeText(center + Vector3.new(0, radius * 2.5, 0), text, BOSS_COLOR)
 					Effects.burst(center, BOSS_COLOR, 60, 60, radius * 0.4)
 				end
 				if eliteLook then

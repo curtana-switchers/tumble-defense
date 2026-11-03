@@ -24,9 +24,10 @@ function BossRules.pick(roll: number?): Types.BossId
 	return order[math.floor((roll or math.random()) * #order) + 1] or order[1]
 end
 
--- The boss whose enemy stats are `stats`, in `size`: the Mini is smaller, weaker, pays and hits the Core for
--- less, is colored apart and doesn't smash through Barricades.
-function BossRules.stats(stats: Types.EnemyStats, size: Types.BossSize): Types.EnemyStats
+-- The stats of boss enemy `kind` (either phase) in `size`: the Mini is smaller, weaker, pays and hits the Core
+-- for less, doesn't smash through Barricades and, in its first phase, is colored apart.
+function BossRules.stats(kind: Types.EnemyKind, size: Types.BossSize): Types.EnemyStats
+	local stats = Config.ENEMIES[kind]
 	local boss = stats.boss and Config.BOSSES[stats.boss]
 	if size == "Full" or not boss then
 		return stats
@@ -37,15 +38,28 @@ function BossRules.stats(stats: Types.EnemyStats, size: Types.BossSize): Types.E
 	result.size *= mini.size
 	result.reward = math.floor(stats.reward * mini.coins + 0.5)
 	result.coreDamage = math.max(1, math.floor(stats.coreDamage * mini.coreDamage + 0.5))
-	result.color = mini.color
+	if kind == boss.kind then
+		result.color = mini.color
+	end
 	result.smash = nil
 	return result
 end
 
--- The attacks a boss of `size` uses, in the order it prefers them.
-function BossRules.attacks(boss: Types.BossId, size: Types.BossSize): { Types.BossAttack }
+-- The attacks a boss of `size` uses, in the order it prefers them; `dismounted` = in its second phase.
+function BossRules.attacks(boss: Types.BossId, size: Types.BossSize, dismounted: boolean?): { Types.BossAttack }
 	local stats = Config.BOSSES[boss]
+	local dismount = stats.dismount
+	if dismounted and dismount then
+		return if size == "Mini" then dismount.miniAttacks else dismount.attacks
+	end
 	return if size == "Mini" then stats.mini.attacks else stats.attacks
+end
+
+-- The enemy kind a boss of `kind` comes back as when it falls (its dismount), if any.
+function BossRules.nextPhase(kind: Types.EnemyKind): Types.EnemyKind?
+	local id: Types.BossId? = Config.ENEMIES[kind].boss
+	local dismount = id and Config.BOSSES[id].dismount
+	return if dismount and dismount.kind ~= kind then dismount.kind else nil
 end
 
 -- Its name, as the HUD and its label show it.

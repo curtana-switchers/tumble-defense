@@ -8,7 +8,10 @@
 -- Ground Slam hurts players and defenses (DefenseService.blast) around it and knocks other enemies out; Log Roll
 -- rolls a log down a lane, hurting each player and defense it rolls over once; Boulder Toss lands a rock where
 -- its target stood; War Roar hastes the enemies around it (EnemyService.haste); Summon calls goblins from the
--- portal each time its HP falls below one of its shares. The log and boulders are run here every frame.
+-- portal each time its HP falls below one of its shares; Boar Charge runs it down its route at a dash
+-- (EnemyService.dash), trampling players, defenses and enemies in the way. The log, boulders and charges are run
+-- here every frame. A boss with a dismount (Config.BOSSES) comes back as its next phase where it fell, thrown
+-- off in a tumble (EnemyService.onBossDown), with that phase's attacks.
 -- In Studio, ServerStorage.DebugSpawnBoss (BindableEvent: BossId, "Mini" or "Full") spawns one and
 -- ServerStorage.DebugBossAttack (boss Folder, BossAttack) makes it wind that attack up next, aimed at the nearest
 -- player wherever they are (or at its feet), for tests.
@@ -37,10 +40,24 @@ local SLAM_LIFT = 0.4
 -- An attack being wound up: struck at `releaseAt`, from `from` (ground) at `target` (ground).
 type WindUp = { attack: Types.BossAttack, releaseAt: number, from: Vector3, target: Vector3 }
 
+-- A charge under way until `untilTime`; `players`, `defenses` and `enemies` are the ones it already ran over.
+type Charge = {
+	untilTime: number,
+	stats: Types.BossAttackStats,
+	players: { [Player]: true },
+	defenses: { [Model]: true },
+	enemies: { [Folder]: true },
+}
+
 type Boss = {
 	instance: Folder,
+	id: Types.BossId,
+	size: Types.BossSize,
 	attacks: { Types.BossAttack },
 	radius: number,
+	-- Its walking speed (a charge runs a multiple of it).
+	speed: number,
+	charge: Charge?,
 	-- When each attack is next off cooldown, and when it may next attack at all.
 	readyAt: { [Types.BossAttack]: number },
 	nextAt: number,
@@ -142,6 +159,25 @@ local function aim(boss: Boss, attack: Types.BossAttack, position: Vector3, forc
 			end
 		end
 		return nil, nil
+	elseif attack == "Charge" then
+		-- A player or defense near the route it would run.
+		local points = EnemyService.pathAhead(boss.instance, stats.range or 0, 4)
+		local reach = boss.radius + (stats.width or 0)
+		local targets = PlayerService.targets()
+		local defenses = DefenseService.bodies()
+		for _, point in points do
+			for _, target in targets do
+				if flatGap(target.position, point) <= reach + PLAYER_RADIUS then
+					return feet, ground(points[#points])
+				end
+			end
+			for _, body in defenses do
+				if flatGap(body.cframe.Position, point) <= reach + math.max(body.size.X, body.size.Z) / 2 then
+					return feet, ground(points[#points])
+				end
+			end
+		end
+		return if forced and #points > 0 then feet else nil, ground(points[#points] or feet)
 	elseif attack == "Roar" then
 		local near = 0
 		for _, body in EnemyService.snapshot() do
@@ -218,6 +254,12 @@ local function strike(boss: Boss, windUp: WindUp, time: number)
 		table.insert(boulders, { target = windUp.target, landAt = time + (stats.flight or 0), stats = stats })
 	elseif attack == "Roar" then
 		EnemyService.haste(windUp.from, stats.radius or 0, stats.speed or 1, stats.time or 0, instance)
+	elseif attack == "Charge" then
+		local seconds = (stats.range or 0) / math.max(boss.speed * (stats.speed or 1), 1)
+		EnemyService.hold(instance, 0)
+		EnemyService.dash(instance, stats.speed or 1, seconds)
+		boss.charge = { untilTime = time + seconds, stats = stats, players = {}, defenses = {}, enemies = {} }
+		boss.nextAt = time + seconds + Config.BOSS_ATTACK_GAP
 	elseif attack == "Summon" then
 		boss.summons = math.max(0, boss.summons - 1)
 		for _ = 1, stats.count or 0 do
@@ -249,7 +291,7 @@ local function turn(boss: Boss, time: number)
 		return
 	end
 	local position = EnemyService.getPosition(instance)
-	if busy or not position or (time < boss.nextAt and not boss.forced) then
+	if busy or boss.charge or not position or (time < boss.nextAt and not boss.forced) then
 		return
 	end
 	local forced: Types.BossAttack? = boss.forced
@@ -300,6 +342,39 @@ local function stepLogs(time: number, previous: number)
 	end
 end
 
+-- Each charging boss runs over the players, defenses and other enemies its body (and the charge's width) reaches,
+-- each once: players and defenses are hurt, enemies knocked aside.
+local function stepCharges(time: number)
+	for instance, boss in bosses do
+		local charge = boss.charge
+		if not charge then
+			continue
+		end
+		local position = EnemyService.getPosition(instance)
+		if time >= charge.untilTime or not position then
+			boss.charge = nil
+			continue
+		end
+		local stats = charge.stats
+		local reach = boss.radius + (stats.width or 0)
+		hurtPlayers(position, reach, stats.damage or 0, charge.players)
+		DefenseService.blast(position, reach, stats.defenseDamage or 0, 1, charge.defenses)
+		for _, body in EnemyService.snapshot() do
+			local offset = Vector3.new(body.position.X - position.X, 0, body.position.Z - position.Z)
+			if
+				body.instance ~= instance
+				and not charge.enemies[body.instance]
+				and offset.Magnitude <= reach + body.radius
+			then
+				charge.enemies[body.instance] = true
+				local out = if offset.Magnitude > 1e-3 then offset.Unit else Vector3.xAxis
+				local speed = stats.knock or 0
+				EnemyService.knock(body.instance, out * speed + Vector3.new(0, speed * SLAM_LIFT, 0))
+			end
+		end
+	end
+end
+
 -- Lands each boulder whose flight is over.
 local function stepBoulders(time: number)
 	for i = #boulders, 1, -1 do
@@ -313,20 +388,35 @@ local function stepBoulders(time: number)
 	end
 end
 
--- Sends the boss `id` in `size` from the portal. Returns its enemy Folder.
-function BossService.spawn(id: Types.BossId, size: Types.BossSize): Folder
-	local kind: Types.EnemyKind = Config.BOSSES[id].kind
-	local instance = EnemyService.spawnBoss(kind, size)
+-- Spawns boss `id` in `size` as enemy `kind` (`dismounted` = its second phase), from the portal or `at` a spot
+-- on a route, and runs its attacks.
+local function spawnPhase(
+	id: Types.BossId,
+	size: Types.BossSize,
+	kind: Types.EnemyKind,
+	dismounted: boolean,
+	at: { route: number, distance: number }?
+): Folder
+	local instance = EnemyService.spawnBoss(kind, size, at)
+	local stats = BossRules.stats(kind, size)
 	bosses[instance] = {
 		instance = instance,
-		attacks = BossRules.attacks(id, size),
-		radius = BossRules.stats(Config.ENEMIES[kind], size).size / 2,
+		id = id,
+		size = size,
+		attacks = BossRules.attacks(id, size, dismounted),
+		radius = stats.size / 2,
+		speed = stats.speed,
 		readyAt = {},
 		nextAt = now() + Config.BOSS_FIRST_ATTACK,
 		share = 1,
 		summons = 0,
 	}
 	return instance
+end
+
+-- Sends the boss `id` in `size` from the portal. Returns its enemy Folder.
+function BossService.spawn(id: Types.BossId, size: Types.BossSize): Folder
+	return spawnPhase(id, size, Config.BOSSES[id].kind, false)
 end
 
 -- Drops every boss, log and boulder (the match is over).
@@ -339,11 +429,31 @@ end
 -- Aims and stops logs at `arena`'s walls. Call once, after EnemyService.start.
 function BossService.start(arena: Model)
 	sightParams.FilterDescendantsInstances = { arena }
+	-- A fallen boss with a dismount comes back as its next phase, thrown off where it fell (next frame, outside
+	-- EnemyService's loops).
+	EnemyService.onBossDown(function(instance, kind, route, distance)
+		local boss = bosses[instance]
+		local nextKind: Types.EnemyKind? = BossRules.nextPhase(kind)
+		bosses[instance] = nil
+		if not boss or not nextKind then
+			return
+		end
+		local riderKind: Types.EnemyKind = nextKind
+		task.defer(function()
+			local rider = spawnPhase(boss.id, boss.size, riderKind, true, { route = route, distance = distance })
+			local angle = math.random() * 2 * math.pi
+			local throw = Config.BOSS_DISMOUNT_KNOCK
+			local out = Vector3.new(math.cos(angle), 0, math.sin(angle)) * throw.out
+			EnemyService.knock(rider, out + Vector3.new(0, throw.up, 0))
+			rider:SetAttribute(ATTR.Dismounted, true)
+		end)
+	end)
 	local lastStep = now()
 	RunService.Heartbeat:Connect(function()
 		local time = now()
 		stepLogs(time, lastStep)
 		stepBoulders(time)
+		stepCharges(time)
 		lastStep = time
 		if time < nextTick then
 			return

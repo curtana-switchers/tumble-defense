@@ -81,6 +81,8 @@ EnemyRules.ATTR = table.freeze({
 	-- until the next attack, so clients can play the strike out (the log rolling, the boulder flying).
 	Boss = "Boss",
 	Mini = "Mini",
+	-- True on a boss's next phase, thrown off its fallen mount (BossService).
+	Dismounted = "Dismounted",
 	BossAttack = "BossAttack",
 	BossFrom = "BossFrom",
 	BossTarget = "BossTarget",

@@ -30,7 +30,8 @@
 -- Pit for Config.BOSS_PIT_DAMAGE of their max HP, and a smashing one walks the `setRoutes` smash routes, which
 -- go through blocking defenses: it stops at each (the `setDefenses` blockers) and hits it for its `wallDamage`
 -- (the smash function) until it falls. `hold` stops an enemy for a while (a boss winding up); `haste` speeds up
--- the enemies around a point (War Roar).
+-- the enemies around a point (War Roar) and `dash` one enemy (Boar Charge). A boss's defeat also goes to the
+-- `onBossDown` listener, with where it fell (a dismount spawns its next phase there, `spawnBoss`'s `at`).
 -- Defenses read `snapshot`, every enemy's body built once per frame. `mark` tags an enemy Marked for a while
 -- (not a status: no Combo Multiplier), which bodies carry so towers shoot it first. `primeKillbox` (Killbox Mark)
 -- also Marks it and readies a damage bonus that the next defense hit uses up (`takeKillbox`).
@@ -122,6 +123,9 @@ type Enemy = {
 	holdUntil: number,
 	haste: number,
 	hasteUntil: number,
+	-- `dash`: its own speed multiplier until `dashUntil`.
+	dash: number,
+	dashUntil: number,
 }
 
 -- A Ranged enemy's arrow or a Curse bolt in flight: it is at `from + direction * speed * (time - at)`, up to
@@ -201,6 +205,7 @@ local defenseDaze: (defense: Model) -> () = function(_defense: Model) end
 local hitListener: ((position: Vector3, element: Types.Element) -> ())?
 local defeatListener: DefeatListener?
 local juggleListener: ((coins: number) -> ())?
+local bossDownListener: ((instance: Folder, kind: Types.EnemyKind, route: number, distance: number) -> ())?
 local arrows: { Arrow } = {}
 -- Arrows and archers' sight lines stop at the arena and placed defenses (set each frame in `start`).
 local sightParams = RaycastParams.new()
@@ -250,6 +255,9 @@ local function speedOf(enemy: Enemy): number
 	local speed = enemy.stats.speed * StatusRules.speed(enemy.statuses) * enemy.auraSpeed
 	if time < enemy.hasteUntil then
 		speed *= enemy.haste
+	end
+	if time < enemy.dashUntil then
+		speed *= enemy.dash
 	end
 	if enemy.enraged then
 		speed *= ENRAGE.speed or 1
@@ -353,6 +361,8 @@ local function create(
 		holdUntil = 0,
 		haste = 1,
 		hasteUntil = 0,
+		dash = 1,
+		dashUntil = 0,
 		tags = EnemyRules.tags(stats),
 	}
 	local instance = Instance.new("Folder")
@@ -427,12 +437,23 @@ function EnemyService.spawn(
 end
 
 -- Spawns the boss of enemy `kind` in `size` (BossRules.stats) at the start of the next route in turn: a smashing
--- one takes one of that spawn's smash routes, if there are any.
-function EnemyService.spawnBoss(kind: Types.EnemyKind, size: Types.BossSize): Folder
-	local stats = BossRules.stats(Config.ENEMIES[kind], size)
-	spawnTurn = spawnTurn % #current + 1
-	local choices = if stats.smash and currentSmash[spawnTurn] then currentSmash[spawnTurn] else current[spawnTurn]
-	local instance, enemy = create(kind, stats, choices[math.random(#choices)], 0, nil, nil, nil)
+-- one takes one of that spawn's smash routes, if there are any. With `at`, it starts `at.distance` along route
+-- `at.route` instead (where its last phase fell).
+function EnemyService.spawnBoss(
+	kind: Types.EnemyKind,
+	size: Types.BossSize,
+	at: { route: number, distance: number }?
+): Folder
+	local stats = BossRules.stats(kind, size)
+	local route, distance = 0, 0
+	if at and field.routes[at.route] then
+		route, distance = at.route, at.distance
+	else
+		spawnTurn = spawnTurn % #current + 1
+		local choices = if stats.smash and currentSmash[spawnTurn] then currentSmash[spawnTurn] else current[spawnTurn]
+		route = choices[math.random(#choices)]
+	end
+	local instance, enemy = create(kind, stats, route, distance, nil, nil, nil)
 	instance:SetAttribute(ATTR.Boss, stats.boss)
 	instance:SetAttribute(ATTR.Mini, if size == "Mini" then true else nil)
 	add(instance, enemy)
@@ -513,6 +534,11 @@ function EnemyService.damage(instance: Folder, amount: number, element: Types.El
 		enemies[instance] = nil
 		frameBodies = nil
 		defeated(instance, enemy)
+		local route = instance:GetAttribute(ATTR.Route)
+		if enemy.stats.boss and bossDownListener and typeof(route) == "number" then
+			local _, distance = locate(enemy, now())
+			bossDownListener(instance, enemy.kind, route, distance)
+		end
 		if enemy.trait == "Splitter" then
 			splitUp(instance, enemy)
 		end
@@ -907,6 +933,43 @@ function EnemyService.haste(
 		end
 	end
 	return reached
+end
+
+-- Runs an enemy at `multiplier` times its speed for `seconds` (Boar Charge).
+function EnemyService.dash(instance: Folder, multiplier: number, seconds: number)
+	local enemy = enemies[instance]
+	if enemy then
+		enemy.dash = multiplier
+		enemy.dashUntil = now() + seconds
+		rewalk(instance, enemy, now())
+	end
+end
+
+-- Points along the lane an enemy walks, every `step` studs from where it is (where it rejoins, if knocked) to
+-- `length` studs on (less at the Core); empty once it is gone.
+function EnemyService.pathAhead(instance: Folder, length: number, step: number): { Vector3 }
+	local enemy = enemies[instance]
+	if not enemy then
+		return {}
+	end
+	local _, distance = locate(enemy, now())
+	local finish = math.min(distance + length, enemy.path.length)
+	local points = {}
+	local along = distance
+	while along < finish do
+		table.insert(points, (EnemyRules.sample(enemy.path, along)))
+		along += step
+	end
+	table.insert(points, (EnemyRules.sample(enemy.path, finish)))
+	return points
+end
+
+-- Sets the one listener told of each boss defeated by damage: its instance and kind, and its route index and
+-- distance along it where it fell.
+function EnemyService.onBossDown(
+	listener: (instance: Folder, kind: Types.EnemyKind, route: number, distance: number) -> ()
+)
+	bossDownListener = listener
 end
 
 -- True while an enemy is stunned (StatusRules.stunned).
@@ -1575,6 +1638,10 @@ function EnemyService.start(
 				rewalk(instance, enemy, time)
 			elseif enemy.holdUntil > 0 and time >= enemy.holdUntil then
 				enemy.holdUntil = 0
+				rewalk(instance, enemy, time)
+			end
+			if enemy.dashUntil > 0 and time >= enemy.dashUntil then
+				enemy.dashUntil = 0
 				rewalk(instance, enemy, time)
 			end
 			if

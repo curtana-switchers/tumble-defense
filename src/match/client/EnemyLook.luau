@@ -117,6 +117,7 @@ local BONE_OF: { [string]: string } = {
 	Leaves = "Weapon",
 	Branch = "Weapon",
 	Sprout = "Head",
+	Spike = "Weapon",
 }
 
 -- A cylinder from `from` along `direction` (unit), `length` long; returns its center frame.
@@ -630,6 +631,225 @@ local BUILDERS: { [Types.EnemyKind]: (b: Builder, skin: Color3, accent: Color3?)
 		end
 		b.mounts(Vector3.new(0, 0.86, -0.46), Vector3.new(0, -0.1, -0.78), Vector3.new(0, -0.2, -1.05))
 		b.pivots(Vector3.new(0, 0.38, -0.38), Vector3.new(0.74, 0.22, 0.04), Vector3.new(0.34, -0.76, 0), fist)
+	end,
+
+	-- Boss, first phase: a huge bristly war boar (front legs on the arm bones, back legs on the leg bones, so it
+	-- trots) with the Goblin Warchief riding it in a saddle, club raised. The Mini (`accent`): a brown boar, its
+	-- rider in a red bandana instead of a horned helmet and without the banner.
+	WarBoar = function(b, skin, accent)
+		local young = accent ~= nil
+		local goblin = Color3.fromRGB(130, 190, 70)
+		local bristle = Color3.fromRGB(45, 38, 38)
+		local leather = Color3.fromRGB(120, 75, 45)
+		local hoof = Color3.fromRGB(40, 35, 35)
+		b.ball("Torso", 1.4, Vector3.new(0, -0.2, 0.2), skin)
+		b.ball("Hump", 1.2, Vector3.new(0, -0.12, -0.32), skin)
+		-- Bristles along the spine.
+		for i, z in { -0.55, -0.25, 0.05 } do
+			b.part(
+				"Mane",
+				Enum.PartType.Wedge,
+				Vector3.new(0.08, 0.3 - i * 0.04, 0.3),
+				CFrame.new(0, 0.5 - i * 0.02, z) * CFrame.Angles(0, math.pi, 0),
+				bristle
+			)
+		end
+		b.ball("Head", 0.78, Vector3.new(0, -0.15, -0.95), skin)
+		b.part(
+			"Nose",
+			Enum.PartType.Cylinder,
+			Vector3.new(0.32, 0.38, 0.38),
+			along(Vector3.new(0, -0.26, -1.18), Vector3.new(0, 0, -1), 0.32),
+			skin
+		)
+		b.ball("Nose", 0.22, Vector3.new(0, -0.26, -1.47), Color3.fromRGB(205, 130, 130))
+		b.eyes(Vector3.new(0, 0.02, -1.24), 0.17, 0.14)
+		b.part("Brow", Enum.PartType.Block, Vector3.new(0.4, 0.06, 0.07), CFrame.new(0, 0.12, -1.27), bristle)
+		for _, side in { -1, 1 } do
+			b.part(
+				"Tusk",
+				Enum.PartType.Wedge,
+				Vector3.new(0.08, 0.3, 0.1),
+				CFrame.new(side * 0.17, -0.3, -1.33) * CFrame.Angles(0.3, 0, side * 0.2),
+				TOOTH
+			)
+			b.part(
+				"Ear",
+				Enum.PartType.Wedge,
+				Vector3.new(0.06, 0.26, 0.22),
+				ear(side, Vector3.new(side * 0.3, 0.15, -0.85), 0.5),
+				skin
+			)
+			-- Front legs (arm bones) and back legs (leg bones), each with a dark hoof.
+			for _, leg in { { name = "Hand", z = -0.5 }, { name = "Leg", z = 0.62 } } do
+				b.part(
+					leg.name,
+					Enum.PartType.Cylinder,
+					Vector3.new(0.5, 0.27, 0.27),
+					CFrame.new(side * 0.42, -0.72, leg.z) * VERTICAL,
+					skin
+				)
+				b.part(
+					leg.name,
+					Enum.PartType.Cylinder,
+					Vector3.new(0.1, 0.3, 0.3),
+					CFrame.new(side * 0.42, -0.95, leg.z) * VERTICAL,
+					hoof
+				)
+			end
+		end
+		b.part(
+			"Tail",
+			Enum.PartType.Cylinder,
+			Vector3.new(0.3, 0.06, 0.06),
+			along(Vector3.new(0, 0.05, 0.85), Vector3.new(0, 0.6, 0.8).Unit, 0.3),
+			bristle
+		)
+		-- Saddle and rider.
+		b.part("Saddle", Enum.PartType.Block, Vector3.new(0.85, 0.12, 0.6), CFrame.new(0, 0.5, 0.12), leather)
+		b.ball("Rider", 0.6, Vector3.new(0, 0.82, 0.12), leather)
+		for _, side in { -1, 1 } do
+			b.part(
+				"Rider",
+				Enum.PartType.Cylinder,
+				Vector3.new(0.3, 0.14, 0.14),
+				CFrame.new(side * 0.36, 0.5, 0.0) * VERTICAL,
+				goblin
+			)
+			b.part(
+				"Rider",
+				Enum.PartType.Wedge,
+				Vector3.new(0.05, 0.2, 0.35),
+				ear(side, Vector3.new(side * 0.32, 1.25, 0.06), 0.35),
+				goblin
+			)
+		end
+		b.ball("Rider", 0.5, Vector3.new(0, 1.2, 0.06), goblin)
+		b.ball("Rider", 0.14, Vector3.new(0, 1.15, -0.2), goblin)
+		for _, side in { -1, 1 } do
+			local eye = Vector3.new(side * 0.1, 1.24, -0.16)
+			b.ball("RiderEye", 0.14, eye, EYE)
+			b.ball("RiderEye", 0.065, eye + Vector3.new(0, 0, -0.055), PUPIL)
+		end
+		if young then
+			b.part(
+				"Rider",
+				Enum.PartType.Cylinder,
+				Vector3.new(0.08, 0.52, 0.52),
+				CFrame.new(0, 1.33, 0.06) * VERTICAL,
+				Color3.fromRGB(200, 50, 45)
+			)
+		else
+			b.ball("Rider", 0.42, Vector3.new(0, 1.35, 0.08), IRON)
+			for _, side in { -1, 1 } do
+				b.part(
+					"Rider",
+					Enum.PartType.Wedge,
+					Vector3.new(0.06, 0.26, 0.12),
+					CFrame.new(side * 0.22, 1.52, 0.08) * CFrame.Angles(0, 0, -side * 0.5),
+					TOOTH
+				)
+			end
+			-- A banner on its back.
+			b.part(
+				"Banner",
+				Enum.PartType.Cylinder,
+				Vector3.new(1.1, 0.05, 0.05),
+				along(Vector3.new(0.12, 0.75, 0.38), Vector3.yAxis, 1.1),
+				WOOD
+			)
+			b.part(
+				"Banner",
+				Enum.PartType.Block,
+				Vector3.new(0.02, 0.36, 0.42),
+				CFrame.new(0.12, 1.65, 0.6),
+				Color3.fromRGB(180, 40, 40)
+			)
+		end
+		-- The rider's club, raised in its right hand.
+		local hand = Vector3.new(0.34, 0.95, -0.05)
+		b.ball("Rider", 0.16, hand, goblin)
+		local up = Vector3.new(0.15, 0.8, -0.5).Unit
+		b.part("RiderClub", Enum.PartType.Cylinder, Vector3.new(0.65, 0.08, 0.08), along(hand, up, 0.65), WOOD)
+		b.ball("RiderClub", 0.2, hand + up * 0.65, WOOD)
+		b.mounts(Vector3.new(0, 0.25, -0.95), Vector3.new(0, -0.2, -1.0), Vector3.new(0, -0.3, -1.4))
+		b.pivots(Vector3.new(0, -0.1, -0.65), Vector3.new(0.42, -0.47, -0.5), Vector3.new(0.42, -0.47, 0.62))
+	end,
+
+	-- Boss, second phase: the Goblin Warchief on foot: a goblin in iron shoulder pads and a horned helmet (the
+	-- Mini's: a red bandana) with a red cape and a spiked club.
+	GoblinWarchief = function(b, skin, accent)
+		local young = accent ~= nil
+		local cloth = Color3.fromRGB(150, 45, 40)
+		local leather = Color3.fromRGB(110, 70, 40)
+		b.ball("Torso", 0.95, Vector3.new(0, -0.4, 0), cloth)
+		b.part(
+			"Belt",
+			Enum.PartType.Cylinder,
+			Vector3.new(0.14, 0.98, 0.98),
+			CFrame.new(0, -0.55, 0) * VERTICAL,
+			leather
+		)
+		b.part("Buckle", Enum.PartType.Block, Vector3.new(0.2, 0.14, 0.06), CFrame.new(0, -0.55, -0.49), GOLD)
+		local handR = Vector3.new(0.5, -0.45, -0.15)
+		for _, side in { -1, 1 } do
+			b.part(
+				"Leg",
+				Enum.PartType.Cylinder,
+				Vector3.new(0.35, 0.22, 0.22),
+				CFrame.new(side * 0.22, -0.85, 0) * VERTICAL,
+				leather
+			)
+			b.ball("Hand", 0.28, Vector3.new(side * 0.5, -0.45, -0.15), skin)
+			b.ball("Shoulder", 0.36, Vector3.new(side * 0.42, -0.12, 0.02), IRON)
+			b.part(
+				"Ear",
+				Enum.PartType.Wedge,
+				Vector3.new(0.08, 0.32, 0.6),
+				ear(side, Vector3.new(side * 0.72, 0.5, 0), 0.35),
+				skin
+			)
+		end
+		b.part(
+			"Cape",
+			Enum.PartType.Wedge,
+			Vector3.new(0.8, 0.85, 0.12),
+			CFrame.new(0, -0.35, 0.5) * CFrame.Angles(0, math.pi, 0),
+			cloth
+		)
+		b.ball("Head", 1.05, Vector3.new(0, 0.38, -0.05), skin)
+		b.ball("Nose", 0.24, Vector3.new(0, 0.32, -0.6), skin)
+		b.part("Mouth", Enum.PartType.Block, Vector3.new(0.3, 0.05, 0.05), CFrame.new(0, 0.12, -0.5), HAIR)
+		b.eyes(Vector3.new(0, 0.52, -0.47), 0.2, 0.3)
+		if young then
+			b.part(
+				"Hood",
+				Enum.PartType.Cylinder,
+				Vector3.new(0.14, 1.07, 1.07),
+				CFrame.new(0, 0.66, -0.04) * VERTICAL,
+				Color3.fromRGB(200, 50, 45)
+			)
+		else
+			b.ball("Hood", 0.9, Vector3.new(0, 0.74, 0.02), IRON)
+			for _, side in { -1, 1 } do
+				b.part(
+					"Horn",
+					Enum.PartType.Wedge,
+					Vector3.new(0.1, 0.4, 0.16),
+					CFrame.new(side * 0.4, 1.02, 0.02) * CFrame.Angles(0, 0, -side * 0.5),
+					TOOTH
+				)
+			end
+		end
+		-- A spiked club, held up like the Ogre's.
+		local up = Vector3.new(0.1, 0.85, -0.5).Unit
+		b.part("Club", Enum.PartType.Cylinder, Vector3.new(1.1, 0.14, 0.14), along(handR, up, 1.1), WOOD)
+		b.ball("ClubHead", 0.36, handR + up * 1.05, WOOD)
+		for _, spike in { Vector3.new(0.2, 0, 0), Vector3.new(-0.2, 0, 0), Vector3.new(0, 0.12, -0.17) } do
+			b.ball("Spike", 0.1, handR + up * 1.05 + spike, IRON)
+		end
+		b.mounts(Vector3.new(0, 0.9, -0.05), Vector3.new(0, -0.35, -0.47), Vector3.new(0, -0.35, -0.8))
+		b.pivots(Vector3.new(0, -0.05, -0.05), Vector3.new(0.4, -0.25, 0), Vector3.new(0.22, -0.68, 0), handR)
 	end,
 }
 
