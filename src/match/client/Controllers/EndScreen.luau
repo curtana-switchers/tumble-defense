@@ -1,7 +1,7 @@
 --!strict
 -- Shows the match result (win, loss or surrender), the wave it ended on, the team's score, the match stats'
 -- highlights (StatsRules.highlights), the form XP the match banked (FormXp: each form's bar, level and XP gained,
--- most gained first), a Stats button that opens all the stats (StatsView), and the countdown back to the lobby.
+-- most gained first; past the cap the bar fills toward the next mastery star), a Stats button that opens all the stats (StatsView), and the countdown back to the lobby.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
 -- or decline ([N]), the declines so far and the offer's timer; fingertip-tall buttons on touch screens. Reads the attributes MatchService sets (MatchRules.ATTR).
 local Players = game:GetService("Players")
@@ -123,10 +123,23 @@ function EndScreen.start()
 				local before = LevelRules.level(gain.xp - gain.gained)
 				local after, into, need = LevelRules.level(gain.xp)
 				local levels = if after > before then `Lv {before} → {after}` else `Lv {after}`
-				local max = if need == 0 then " · MAX" else ""
-				bar.label.Text = `{StatsRules.formName(gain.form)} · {levels}{max} · +{gain.gained} XP`
+				local starsBefore = LevelRules.stars(gain.xp - gain.gained)
+				local stars, starInto, starNeed = LevelRules.stars(gain.xp)
+				-- Past the cap the bar fills toward the next mastery star instead.
+				local mark = ""
+				local raised = after > before
+				if need == 0 then
+					into, need = starInto, starNeed
+					raised = raised or stars > starsBefore
+					mark = if stars > starsBefore
+						then ` · ★{starsBefore} → {stars}`
+						elseif stars > 0 then ` · ★{stars}`
+						else ""
+					mark ..= if starNeed == 0 then " MAX" else ""
+				end
+				bar.label.Text = `{StatsRules.formName(gain.form)} · {levels}{mark} · +{gain.gained} XP`
 				bar.fill.Size = UDim2.fromScale(if need == 0 then 1 else into / need, 1)
-				bar.fill.BackgroundColor3 = if after > before then COLOR.Coin else COLOR.Build
+				bar.fill.BackgroundColor3 = if raised then COLOR.Coin else COLOR.Build
 			end
 		end
 		xpTitle.Visible = xpRows > 0

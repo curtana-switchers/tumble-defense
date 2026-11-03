@@ -1430,9 +1430,12 @@ Config.TEST_TRAPS = table.freeze({ "ThornHedge", "ArrowTower", "StoneCrusher", "
 -- Form levels (LevelRules, DESIGN: Saved progression): every weapon and trap form (Unarmed too) earns saved XP from
 -- the kills credited to it (an Elite or a boss pays its bonus on top), banked at the end of a run or on leaving.
 -- Level n costs `first + step * (n - 1)` XP after level n - 1; each level adds `damage` to the form's damage, up to
--- `cap` levels. Tuned so a form used every run maxes in about 15 runs (0.4.7.1 checks it).
+-- `cap` levels. Tuned so a form used every run maxes in about 15 runs (0.4.7.1 checks it). XP past the cap earns
+-- mastery stars, one per `starCost` XP, up to `stars` (user 2026-11-03: about 3-4 runs a star).
 Config.FORM_LEVEL = table.freeze({
 	cap = 10,
+	stars = 5,
+	starCost = 1500,
 	damage = 0.02,
 	first = 400,
 	step = 60,

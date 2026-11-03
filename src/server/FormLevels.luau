@@ -1,7 +1,8 @@
 --!strict
 -- Each player's form levels (LevelRules) from the XP saved in their profile (Profiles, `forms`): read when the
--- profile loads, mirrored to clients in the player attribute LevelRules.ATTR.Levels, and raised by `bank`. A
--- level raises its form's damage (`damage`, read by the match's weapons and defenses).
+-- profile loads, mirrored to clients in the player attributes LevelRules.ATTR.Levels and ATTR.Stars (mastery
+-- stars), and raised by `bank`. A level raises its form's damage (`damage`, read by the match's weapons and
+-- defenses).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -14,12 +15,14 @@ local FormLevels = {}
 local levels: { [number]: { [string]: number } } = {}
 
 local function refresh(player: Player, forms: { [string]: number })
-	local own = {}
+	local own, stars = {}, {}
 	for form, xp in forms do
 		own[form] = (LevelRules.level(xp))
+		stars[form] = (LevelRules.stars(xp))
 	end
 	levels[player.UserId] = own
 	player:SetAttribute(LevelRules.ATTR.Levels, LevelRules.encode(own))
+	player:SetAttribute(LevelRules.ATTR.Stars, LevelRules.encode(stars))
 end
 
 -- The damage multiplier `form`'s level gives the player with `userId` (1 when unknown).

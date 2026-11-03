@@ -6,12 +6,15 @@
 -- slots that wiggle while the player has to pick one, a picked slot (rimmed), slots that can't change there
 -- (faded). `fly` sends an item's icon from its button into a slot. `item` makes the item buttons above the bar.
 -- An icon is a dark tile tinted the item's colour with its model on it (Thumbnail; initials for one without); a
--- trap's thick dark edge shows its surface (bottom floor, left wall, top ceiling) and weapons are round.
+-- trap's thick dark edge shows its surface (bottom floor, left wall, top ceiling) and weapons are round; a gold
+-- badge in its top-right corner shows the local player's mastery stars for it (LevelRules.ATTR.Stars).
 -- Prices show with a coin (Icons.tag).
+local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(script.Parent.Config)
 local Icons = require(script.Parent.Icons)
+local LevelRules = require(script.Parent.LevelRules)
 local Thumbnail = require(script.Parent.Thumbnail)
 local Ui = require(script.Parent.Ui)
 
@@ -41,6 +44,8 @@ local POP_TIME = 0.25
 local POP_SCALE = 0.35
 local WIGGLE_DEGREES = 5
 local WIGGLE_SPEED = 18
+-- The star badge's size, as a share of its icon.
+local STAR_BADGE = Vector2.new(0.62, 0.36)
 
 export type State = {
 	weapon: string?,
@@ -91,8 +96,35 @@ local function initials(name: string): string
 	return string.sub(name, 1, 1) .. string.lower(string.sub(name, 2, 2))
 end
 
+-- Every icon, with the item it shows ("" for none), so a change of stars repaints their badges.
+local iconItems: { [Frame]: string } = setmetatable({}, { __mode = "k" }) :: any
+local watchingStars = false
+
+local function paintStars(icon: Frame, id: string?)
+	local badge = icon:FindFirstChild("Stars") :: TextLabel
+	local stars = if id
+		then LevelRules.decodeStars(Players.LocalPlayer:GetAttribute(LevelRules.ATTR.Stars))[id]
+		else nil
+	badge.Visible = stars ~= nil and stars > 0
+	badge.Text = `★{stars or 0}`
+end
+
+local function watchStars()
+	if watchingStars then
+		return
+	end
+	watchingStars = true
+	Players.LocalPlayer:GetAttributeChangedSignal(LevelRules.ATTR.Stars):Connect(function()
+		for icon, id in iconItems do
+			paintStars(icon, if id ~= "" then id else nil)
+		end
+	end)
+end
+
 -- Shows item `id` (a trap or weapon) on `icon` (made by `icon`), or an empty slot's "+" for nil.
 function LoadoutBar.paintIcon(icon: Frame, id: string?)
+	iconItems[icon] = id or ""
+	paintStars(icon, id)
 	local defense = id and Config.DEFENSES[id]
 	local stats = statsOf(id)
 	local edge = icon:FindFirstChild("Edge") :: Frame
@@ -150,6 +182,19 @@ function LoadoutBar.icon(parent: Instance, id: string?): Frame
 	text.Position = UDim2.fromScale(0.5, 0.5)
 	text.Size = UDim2.fromScale(1, 1)
 	text.TextStrokeTransparency = 1
+	local badge = Ui.label(icon, "Stars", nil, "Small")
+	badge.AnchorPoint = Vector2.new(1, 0)
+	badge.Position = UDim2.new(1, 2, 0, -2)
+	badge.Size = UDim2.fromScale(STAR_BADGE.X, STAR_BADGE.Y)
+	badge.BackgroundTransparency = 0.15
+	badge.BackgroundColor3 = COLOR.Ink
+	badge.TextColor3 = COLOR.Coin
+	badge.TextScaled = true
+	badge.ZIndex = 4
+	local badgeCorner = Instance.new("UICorner")
+	badgeCorner.CornerRadius = UDim.new(0.5, 0)
+	badgeCorner.Parent = badge
+	watchStars()
 	LoadoutBar.paintIcon(icon, id)
 	icon.Parent = parent
 	return icon
