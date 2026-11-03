@@ -21,7 +21,7 @@ A run is a sequence of **rounds**; each round is a **build phase** then a **comb
 1. **Build phase** (no timer until someone readies up; then a short countdown, skipped when everyone is ready) ✓: place, upgrade and sell defenses, shop, change your loadout.
 2. **Combat phase** ✓: the shop closes, a wave attacks. Players can still upgrade and sell defenses within `BUILD_RANGE`, but not place new ones.
 3. **Won round** ✓: each player picks 1 of 3 **perk cards** (see Threads and perk cards) in a short Perk phase before the next build phase (a random one when time runs out). Picks last until the run ends.
-4. Difficulty ramps each round. Players scale with perks, threads, upgrades and the shop.
+4. Difficulty ramps each round: late waves get tougher enemies ✓, and each extra player adds enemy HP and count ✓. Players scale with perks, threads, upgrades and the shop.
 - For now a run is one map. Later a run is several maps in sequence (arrives with the second map).
 - **Difficulty tiers** (later): selectable challenge levels, each with leaderboards (score, damage, kills, time).
 
@@ -45,7 +45,7 @@ A run is a sequence of **rounds**; each round is a **build phase** then a **comb
 - **Menus** ✓: loadout and shop share a "Your loadout" bar; refused actions show a toast with the reason.
 
 ## Economy
-- Coins: each player has a wallet, every kill pays all teammates an equal share ✓, raised by the Combo Multiplier, Juggle and Bounty. Spent on placing, upgrades and the shop.
+- Coins: each player has a wallet, every kill pays all teammates an equal share but at least half of it ✓, and every cleared wave pays each player a bonus ✓, raised by the Combo Multiplier, Juggle and Bounty. Spent on placing, upgrades and the shop.
 - No unlimited passive income, no % global income boosts, no endless kill refunds.
 - **Upgrades** ✓: 3 tiers per defense, lasting until it is sold; selling refunds part. Pointing at a defense shows a card; U upgrades, X sells.
 - **Score** (new): kills × Combo Multiplier, shown on the HUD and end screen; feeds leaderboards later.

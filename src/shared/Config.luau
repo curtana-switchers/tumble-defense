@@ -74,6 +74,11 @@ Config.PURCHASE_RECEIPT_WAIT = 10
 
 -- Core and enemies.
 Config.CORE_MAX_HP = 20
+-- Survival toughness (WaveRules.hpScale/countScale): ordinary enemies spawned in wave i get WAVE_HP[i] times their
+-- max HP (the last entry past the list). Each player past the first adds TEAM_SCALE.hp to every enemy's max HP
+-- (bosses too, which skip WAVE_HP) and TEAM_SCALE.count to every wave group's count.
+Config.WAVE_HP = table.freeze({ 1, 1, 1, 1, 1.1, 1.3, 1.35, 1.4, 1.45, 1.5 })
+Config.TEAM_SCALE = table.freeze({ hp = 0.2, count = 0.15 })
 Config.ENEMIES = {
 	Goblin = {
 		maxHp = 40,
@@ -504,10 +509,13 @@ Config.BOSS_ATTACKS = table.freeze({
 } :: { [Types.BossAttack]: Types.BossAttackStats })
 
 -- Economy and placement (BuildRules). Each player starts with START_COINS; kills pay Config.ENEMIES[kind].reward,
--- split equally. Selling refunds SELL_REFUND of what was spent. Defenses are placed within BUILD_RANGE studs, and
--- upgraded and sold within it in combat (any distance in the build phase). In combat the defense card waits
--- MANAGE_ATTACK_PAUSE seconds after this player's last attack.
+-- each player getting an equal share but at least KILL_SHARE_MIN of it (BuildRules.share). Each cleared wave but
+-- the last pays every player WAVE_CLEAR_COINS: base + perWave times the wave. Selling refunds SELL_REFUND of what
+-- was spent. Defenses are placed within BUILD_RANGE studs, and upgraded and sold within it in combat (any distance
+-- in the build phase). In combat the defense card waits MANAGE_ATTACK_PAUSE seconds after this player's last attack.
 Config.START_COINS = 700
+Config.KILL_SHARE_MIN = 0.5
+Config.WAVE_CLEAR_COINS = table.freeze({ base = 150, perWave = 25 })
 -- Starting coins in the Studio sandbox (MatchRules.ATTR.Sandbox), enough to buy and upgrade anything.
 Config.SANDBOX_COINS = 100000
 -- The most enemies one press of the sandbox Spawn panel sends (RequestSandboxSpawn).
@@ -737,7 +745,7 @@ Config.DEFENSES = {
 		surfaces = { "Floor" },
 		kind = "Trap",
 		element = "Physical",
-		cost = 60,
+		cost = 70,
 		size = 1,
 		height = 0.4,
 		reach = 2,
@@ -990,7 +998,7 @@ Config.DEFENSES = {
 		color = Color3.fromRGB(255, 140, 60),
 		cooldown = 1.4,
 		windup = 0.15,
-		damage = 5,
+		damage = 7,
 		knockback = 0,
 		lift = 0,
 		push = "None",
@@ -998,9 +1006,9 @@ Config.DEFENSES = {
 		sound = "DartPop",
 		shot = "Arrow",
 		upgrades = {
-			{ cost = 85, damage = 7 },
+			{ cost = 85, damage = 9 },
 			{ cost = 130, volley = 5, cooldown = 1.15 },
-			{ cost = 200, damage = 10, reach = 19 },
+			{ cost = 200, damage = 13, reach = 19 },
 		},
 	},
 	-- Slow, long-range bolts at the strongest enemy that punch straight through armor and shove it back.
@@ -1013,7 +1021,7 @@ Config.DEFENSES = {
 		surfaces = { "Floor", "Wall" },
 		kind = "Tower",
 		element = "Physical",
-		cost = 220,
+		cost = 260,
 		size = 2,
 		height = 2,
 		reach = 26,

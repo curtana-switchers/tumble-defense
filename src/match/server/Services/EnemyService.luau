@@ -186,6 +186,9 @@ local looping = false
 -- The routes new enemies get (the last `setRoutes`), set again once no enemy is out to drop old ones.
 local latestRoutes: { FlowField.Route } = {}
 local latestSmash: { FlowField.Route } = {}
+-- Max HP multipliers for ordinary enemies and bosses spawned from now on (`setToughness`).
+local hpScale = 1
+local bossHpScale = 1
 local nextId = 0
 local nextStatusTick = 0
 local nextAuraTick = 0
@@ -324,6 +327,11 @@ local function create(
 ): (Folder, Enemy)
 	if aura and not Config.AURAS[aura] then
 		aura = nil
+	end
+	local scale = if stats.boss then bossHpScale else hpScale
+	if scale ~= 1 then
+		stats = table.clone(stats)
+		stats.maxHp = math.floor(stats.maxHp * scale + 0.5)
 	end
 	local armorState = ArmorRules.new(armor, stats.maxHp)
 	local schools = stats.spells
@@ -1533,6 +1541,13 @@ end
 -- Sets the routes new enemies walk (FlowField.routes: spawn first, Core last) and the `smash` routes smashing
 -- bosses walk. Walking enemies keep theirs, so their indices in field.routes still hold: the new routes take the
 -- indices no enemy walks, then go after the rest, and unused ones at the end are dropped.
+-- Multiplies the max HP of ordinary enemies spawned from now on by `scale` and of bosses by `bossScale`
+-- (WaveRules.hpScale).
+function EnemyService.setToughness(scale: number, bossScale: number)
+	hpScale = scale
+	bossHpScale = bossScale
+end
+
 function EnemyService.setRoutes(routes: { FlowField.Route }, smash: { FlowField.Route }?)
 	latestRoutes, latestSmash = routes, smash or {}
 	local held: { [number]: true } = {}

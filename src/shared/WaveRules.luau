@@ -1,16 +1,20 @@
 --!strict
 -- Pure wave rules: turns a wave definition (the match place's SurvivalWaves) into a spawn timeline. Testable through MCP.
+local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
 
 local WaveRules = {}
 
--- Every enemy in `wave`, ordered by spawn time. Ties keep group order.
-function WaveRules.schedule(wave: Types.Wave): { Types.WaveSpawn }
+-- Every enemy in `wave`, ordered by spawn time. Ties keep group order. `scale` (default 1) multiplies each
+-- group's count, rounded, its spawns closer together so the group takes as long.
+function WaveRules.schedule(wave: Types.Wave, scale: number?): { Types.WaveSpawn }
 	local spawns: { Types.WaveSpawn } = {}
 	for _, group in wave do
-		for i = 0, group.count - 1 do
+		local count = math.max(1, math.floor(group.count * (scale or 1) + 0.5))
+		local interval = if count > 1 then group.interval * (group.count - 1) / (count - 1) else 0
+		for i = 0, count - 1 do
 			table.insert(spawns, {
-				at = (group.delay or 0) + i * group.interval,
+				at = (group.delay or 0) + i * interval,
 				kind = group.kind,
 				armor = group.armor,
 				aura = group.aura,
@@ -50,6 +54,22 @@ function WaveRules.withBoss(
 	end
 	table.insert(result, index, { at = at, kind = kind, boss = size })
 	return result
+end
+
+-- The max HP multiplier for enemies in wave `wave` with `players` players (Config.WAVE_HP, TEAM_SCALE). Bosses
+-- skip WAVE_HP.
+function WaveRules.hpScale(wave: number, players: number, boss: boolean?): number
+	local team = 1 + Config.TEAM_SCALE.hp * math.max(0, players - 1)
+	if boss then
+		return team
+	end
+	local list = Config.WAVE_HP
+	return team * (list[math.clamp(wave, 1, #list)] or 1)
+end
+
+-- The count multiplier for wave groups with `players` players (Config.TEAM_SCALE).
+function WaveRules.countScale(players: number): number
+	return 1 + Config.TEAM_SCALE.count * math.max(0, players - 1)
 end
 
 -- How many enemies `wave` sends.

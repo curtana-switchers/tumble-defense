@@ -311,12 +311,13 @@ function BuildRules.laneCells(grids: { Types.Grid }, routes: { Types.EnemyPath }
 	return cells
 end
 
--- Each player's share of a kill's `reward` among `playerCount` players: rounded, at least 1.
+-- Each player's share of a kill's `reward` among `playerCount` players: an equal share but at least
+-- Config.KILL_SHARE_MIN of it, rounded, at least 1.
 function BuildRules.share(reward: number, playerCount: number): number
 	if playerCount <= 0 or reward <= 0 then
 		return 0
 	end
-	return math.max(1, math.floor(reward / playerCount + 0.5))
+	return math.max(1, math.floor(reward * math.max(1 / playerCount, Config.KILL_SHARE_MIN) + 0.5))
 end
 
 -- The cells of a line dragged from (x1, z1) toward (x2, z2), snapped to a row, a column or a diagonal and at most

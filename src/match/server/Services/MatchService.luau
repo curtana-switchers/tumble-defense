@@ -186,7 +186,9 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 			OfferService.onBuild(match.players, match.wave, size ~= nil)
 		end
 	elseif phase == "Combat" then
-		match.spawns = WaveRules.schedule(match.waves[match.wave])
+		local players = #match.players
+		match.spawns = WaveRules.schedule(match.waves[match.wave], WaveRules.countScale(players))
+		EnemyService.setToughness(WaveRules.hpScale(match.wave, players), WaveRules.hpScale(match.wave, players, true))
 		local size: Types.BossSize? = BossRules.waveBoss(match.wave, #match.waves)
 		if size then
 			local kind: Types.EnemyKind = Config.BOSSES[match.boss].kind
@@ -458,6 +460,12 @@ local function step()
 			if waveCoins > 0 then
 				for _, player in match.players do
 					EconomyService.give(player, waveCoins, "DareWave")
+				end
+			end
+			if match.wave < #match.waves then
+				local clear = Config.WAVE_CLEAR_COINS.base + Config.WAVE_CLEAR_COINS.perWave * match.wave
+				for _, player in match.players do
+					EconomyService.give(player, clear, "WaveClear")
 				end
 			end
 			if match.wave >= #match.waves then
