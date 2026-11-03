@@ -2,8 +2,9 @@
 -- Client only, used by both places: the photo booth. A ViewportFrame showing a trap's or weapon's real model
 -- (DefenseModel, WeaponModel), so icons always match what's built. A trap is shown on its first surface (a floor
 -- trap from above the front, a wall trap sticking out of the wall at the camera, a ceiling trap from a little below), a
--- weapon side on, pointing up and right. Each model is built once and cloned per view; the camera is fitted to
--- its bounds. Unarmed (no model) shows nothing: `has` says which ids have one.
+-- weapon side on, pointing up and right; Unarmed (no held model) as a pair of blocky Roblox fists raised in a
+-- guard, knuckles to the camera. Each model is built once and cloned per view; the camera is fitted to its bounds.
+-- `has` says which ids have a model.
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
 local DefenseModel = require(script.Parent.DefenseModel)
@@ -28,6 +29,14 @@ local TURNS: { [string]: CFrame } = {
 }
 -- A weapon tilts up this far from pointing right.
 local WEAPON_TILT = math.rad(40)
+-- Fists: the classic yellow skin and blue sleeves, the darker shade of the creases between fingers, each fist's
+-- distance from the middle and lean in, and the view from the front, a little above and to the right.
+local SKIN = Color3.fromRGB(245, 205, 48)
+local SLEEVE = Color3.fromRGB(13, 105, 172)
+local CREASE = Color3.fromRGB(176, 132, 22)
+local FIST_APART = 0.85
+local FIST_LEAN = math.rad(10)
+local FIST_VIEW = Vector3.new(0.3, 0.25, -1).Unit
 
 type Built = { model: Model, camera: CFrame }
 
@@ -73,6 +82,38 @@ local function buildWeapon(id: string): Model?
 	return model
 end
 
+local function block(model: Model, name: string, size: Vector3, cframe: CFrame, color: Color3)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.CFrame = cframe
+	part.Color = color
+	part.Material = Enum.Material.SmoothPlastic
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = model
+end
+
+-- Two blocky fists on short arms in sleeves: a crease under the knuckles and between the fingers, and the thumb
+-- folded across the front. No two parts share a face plane: the arm stops inside the fist and the sleeve, the
+-- thumb and creases stand out of the fist's front.
+local function buildFists(): Model
+	local model = Instance.new("Model")
+	for _, side in { -1, 1 } do
+		local at = CFrame.new(side * FIST_APART, 0, 0) * CFrame.Angles(0, 0, side * FIST_LEAN)
+		block(model, "Arm", Vector3.new(0.9, 1, 0.9), at * CFrame.new(0, -0.9, 0), SKIN)
+		block(model, "Sleeve", Vector3.new(1.04, 0.8, 1.04), at * CFrame.new(0, -1.6, 0), SLEEVE)
+		block(model, "Fist", Vector3.new(1.1, 1, 1.1), at, SKIN)
+		block(model, "Knuckles", Vector3.new(1, 0.07, 0.06), at * CFrame.new(0, 0.12, -0.56), CREASE)
+		for _, x in { -0.25, 0, 0.25 } do
+			block(model, "Crease", Vector3.new(0.05, 0.3, 0.05), at * CFrame.new(x, 0.3, -0.56), CREASE)
+		end
+		block(model, "Thumb", Vector3.new(0.62, 0.26, 0.3), at * CFrame.new(-side * 0.14, -0.22, -0.64), SKIN)
+	end
+	return model
+end
+
 local function get(id: string): Built?
 	if built[id] or missing[id] then
 		return built[id]
@@ -82,7 +123,10 @@ local function get(id: string): Built?
 	if Config.DEFENSES[id] then
 		model = buildDefense(id)
 		view = VIEWS[Config.DEFENSES[id].surfaces[1]] or VIEWS.Floor
-	elseif Config.WEAPONS[id] and WeaponRules.framework(Config.WEAPONS[id]).model ~= "Fists" then
+	elseif Config.WEAPONS[id] and WeaponRules.framework(Config.WEAPONS[id]).model == "Fists" then
+		model = buildFists()
+		view = FIST_VIEW
+	elseif Config.WEAPONS[id] then
 		model = buildWeapon(id)
 	end
 	if not model then
