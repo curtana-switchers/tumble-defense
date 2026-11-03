@@ -1,10 +1,12 @@
 --!strict
 -- Each player's unlocked forms (UnlockRules) from their profile (Profiles, `unlocks`): mirrored to clients in the
 -- player attribute UnlockRules.ATTR.Unlocks when the profile loads. In the lobby (`start(true)`) RequestUnlockForm
--- buys one with Cogs (AccountLevel.spendCogs); it joins the player's starter pool (LoadoutRules.pool) for good.
+-- buys one with Cogs (AccountLevel.spendCogs); it joins the player's starter pool (LoadoutRules.pool) for good, and
+-- counts toward achievements (Achievements.check).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AccountLevel = require(script.Parent.AccountLevel)
+local Achievements = require(script.Parent.Achievements)
 local Analytics = require(script.Parent.Analytics)
 local Profiles = require(script.Parent.Profiles)
 local RemoteService = require(script.Parent.RemoteService)
@@ -55,6 +57,7 @@ function Unlocks.unlock(player: Player, id: string): boolean
 	table.insert(data.unlocks, id)
 	mirror(player, data.unlocks)
 	Analytics.event(player, "Unlock", #data.unlocks, { id })
+	Achievements.check(player)
 	return true
 end
 

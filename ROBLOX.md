@@ -32,7 +32,7 @@
 Two places, one repo: `lobby.project.json` and `match.project.json` (see DESIGN.md, Players).
 ```
 src/shared/        -> ReplicatedStorage.Shared    both places: Types, Config, Remotes, pure logic, Version, client UI both use
-src/server/        -> ServerScriptService.Common  both places, server-only: RemoteService, Teleport, Marketplace, Profiles, FormLevels, AccountLevel, Unlocks, AdService, Offers, Analytics
+src/server/        -> ServerScriptService.Common  both places, server-only: RemoteService, Teleport, Marketplace, Profiles, FormLevels, AccountLevel, Titles, Achievements, Unlocks, AdService, Offers, Analytics
 vendor/            -> third-party code, mapped by the project files (ProfileStore -> Common.ProfileStore); not checked, never edited
 src/lobby/server/  -> ServerScriptService         lobby Main.server.luau, Components/, Services/
 src/lobby/client/  -> StarterPlayerScripts        lobby Main.client.luau, Components/, Controllers/

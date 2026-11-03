@@ -1,0 +1,210 @@
+--!strict
+-- Lobby: the achievements menu. On top, the player's titles: tap one to wear it over your head (RequestEquipTitle),
+-- tap the worn one or None to take it off. Under them every achievement (Config.ACHIEVEMENTS) with what it asks,
+-- what it pays and a progress bar, earned ones in green. Reads the player attributes TitleRules.ATTR and
+-- AchievementRules.ATTR. AccountPanel opens and closes it (`new`).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local AchievementRules = require(ReplicatedStorage.Shared.AchievementRules)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local TitleRules = require(ReplicatedStorage.Shared.TitleRules)
+local Ui = require(ReplicatedStorage.Shared.Ui)
+
+local COLOR = Ui.COLOR
+local WIDTH = 560
+local TOUCH_WIDTH = 620
+local MAX_HEIGHT = 480
+local LIST_Y = 44
+local TITLE_COLUMNS = 3
+local ROW = 58
+local BAR_WIDTH = 130
+
+export type Menu = {
+	menu: Frame,
+	close: TextButton,
+	-- Call when it opens: scrolls to the top.
+	opened: () -> (),
+}
+
+local AchievementMenu = {}
+
+-- Builds the menu (hidden) in `gui`; `key` is the key that also closes it.
+function AchievementMenu.new(gui: ScreenGui, key: string): Menu
+	local player = Players.LocalPlayer
+	local request = Remotes.get("RequestEquipTitle")
+
+	local menu = Ui.menu(gui, "Achievements", "ACHIEVEMENTS")
+	menu.AnchorPoint = Vector2.new(0.5, 0.5)
+	menu.Position = UDim2.fromScale(0.5, 0.5)
+	menu.Visible = false
+	Ui.scaled(menu)
+	local close = Ui.closeButton(menu, key)
+	local list = Ui.scroller(menu, "List")
+	list.Position = UDim2.fromOffset(0, LIST_Y)
+
+	local function heading(name: string): TextLabel
+		local label = Ui.line(list, name, 0, 16, "", "Small")
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextColor3 = COLOR.Brass
+		return label
+	end
+	local titleHeading = heading("TitleHeading")
+	local titleHint = Ui.line(list, "TitleHint", 0, 32, "Earn titles from achievements and the reward track", "Small")
+	local achievementHeading = heading("AchievementHeading")
+
+	-- "" is the None button.
+	local titleButtons: { [string]: TextButton } = {}
+	local noneButton = Ui.button(list, "None", "None")
+	titleButtons[""] = noneButton
+	noneButton.Activated:Connect(function()
+		request:FireServer("")
+	end)
+	for _, id in TitleRules.IDS do
+		local button = Ui.button(list, `Title{id}`, Config.TITLES[id])
+		button.Activated:Connect(function()
+			local worn = player:GetAttribute(TitleRules.ATTR.Equipped)
+			request:FireServer(if worn == id then "" else id)
+		end)
+		titleButtons[id] = button
+	end
+
+	type Row = { frame: Frame, stroke: UIStroke, fill: Frame, bar: TextLabel }
+	local rows: { [string]: Row } = {}
+	for _, achievement in Config.ACHIEVEMENTS do
+		local frame = Instance.new("Frame")
+		frame.Name = achievement.id
+		frame.BackgroundColor3 = COLOR.WoodLight
+		frame.BorderSizePixel = 0
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = frame
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = COLOR.BrassDark
+		stroke.Thickness = 2
+		stroke.Parent = frame
+		local name = Ui.label(frame, "Name", achievement.name, "Body")
+		name.Position = UDim2.fromOffset(Ui.PAD, 4)
+		name.Size = UDim2.new(1, -BAR_WIDTH - 3 * Ui.PAD, 0, 20)
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		local text = Ui.label(frame, "Text", achievement.text, "Small")
+		text.Position = UDim2.fromOffset(Ui.PAD, 24)
+		text.Size = UDim2.new(1, -BAR_WIDTH - 3 * Ui.PAD, 0, 14)
+		text.TextXAlignment = Enum.TextXAlignment.Left
+		local reward = Ui.label(frame, "Reward", AchievementRules.describe(achievement), "Small")
+		reward.Position = UDim2.fromOffset(Ui.PAD, 38)
+		reward.Size = UDim2.new(1, -BAR_WIDTH - 3 * Ui.PAD, 0, 14)
+		reward.TextXAlignment = Enum.TextXAlignment.Left
+		reward.TextColor3 = COLOR.Coin
+		local trough, fill, bar = Ui.bar(frame, "Progress")
+		trough.AnchorPoint = Vector2.new(1, 0.5)
+		trough.Position = UDim2.new(1, -Ui.PAD, 0.5, 0)
+		trough.Size = UDim2.fromOffset(BAR_WIDTH, 22)
+		fill.BackgroundColor3 = COLOR.Build
+		Ui.text(bar, "Small")
+		frame.Parent = list
+		rows[achievement.id] = { frame = frame, stroke = stroke, fill = fill, bar = bar }
+	end
+
+	local function refresh()
+		local owned = TitleRules.decode(player:GetAttribute(TitleRules.ATTR.Owned))
+		local worn = player:GetAttribute(TitleRules.ATTR.Equipped)
+		worn = if TitleRules.text(worn) then worn else ""
+		titleHeading.Text = `TITLE · {#owned} of {#TitleRules.IDS} owned`
+		titleHint.Visible = #owned == 0
+		for id, button in titleButtons do
+			local has = id == "" or table.find(owned, id) ~= nil
+			button.Visible = has
+			Ui.paint(button, if id == worn then COLOR.Good else COLOR.WoodLight)
+			Ui.highlight(button, id == worn)
+		end
+		local earned = AchievementRules.decode(player:GetAttribute(AchievementRules.ATTR.Earned))
+		local counts = AchievementRules.decodeCounts(player:GetAttribute(AchievementRules.ATTR.Counters))
+		achievementHeading.Text = `ACHIEVEMENTS · {#earned} of {#Config.ACHIEVEMENTS} earned`
+		for _, achievement in Config.ACHIEVEMENTS do
+			local row = rows[achievement.id]
+			local done = table.find(earned, achievement.id) ~= nil
+			local reached, goal = AchievementRules.progress(achievement, counts)
+			if done then
+				reached = goal
+			end
+			row.frame.BackgroundColor3 = if done then COLOR.Good else COLOR.WoodLight
+			row.stroke.Color = if done then COLOR.Brass else COLOR.BrassDark
+			row.fill.Size = UDim2.fromScale(reached / goal, 1)
+			row.fill.BackgroundColor3 = if done then COLOR.Coin else COLOR.Build
+			row.bar.Text = if done then "Earned ✓" else `{reached}/{goal}`
+		end
+	end
+
+	local width = WIDTH
+	local content = 0
+	local function fit()
+		local height = math.min(MAX_HEIGHT, Ui.fitHeight())
+		menu.Size = UDim2.fromOffset(width, height)
+		list.Size = UDim2.fromOffset(width, height - LIST_Y - Ui.PAD)
+		list.CanvasSize = UDim2.fromOffset(0, content)
+	end
+	-- Lays out the owned titles (they change) and the rows under them.
+	local function layout()
+		local owned = TitleRules.decode(player:GetAttribute(TitleRules.ATTR.Owned))
+		local buttonHeight = Ui.tap(30)
+		local y = 0
+		titleHeading.Position = UDim2.fromOffset(Ui.PAD, y)
+		y += 18
+		local shown = { "" }
+		for _, id in owned do
+			table.insert(shown, id)
+		end
+		for i, id in shown do
+			local column, row = (i - 1) % TITLE_COLUMNS + 1, (i - 1) // TITLE_COLUMNS
+			Ui.placeInRow(
+				titleButtons[id],
+				width - Ui.PAD,
+				column,
+				TITLE_COLUMNS,
+				y + row * (buttonHeight + Ui.GAP),
+				buttonHeight
+			)
+		end
+		y += math.ceil(#shown / TITLE_COLUMNS) * (buttonHeight + Ui.GAP)
+		titleHint.Position = UDim2.fromOffset(Ui.PAD, y)
+		if #owned == 0 then
+			y += 34
+		end
+		y += 6
+		achievementHeading.Position = UDim2.fromOffset(Ui.PAD, y)
+		y += 18
+		for _, achievement in Config.ACHIEVEMENTS do
+			local frame = rows[achievement.id].frame
+			frame.Position = UDim2.fromOffset(Ui.PAD, y)
+			frame.Size = UDim2.fromOffset(width - 3 * Ui.PAD, ROW - 4)
+			y += ROW
+		end
+		content = y
+		fit()
+		refresh()
+	end
+
+	Ui.onLayout(function(touch)
+		width = if touch then TOUCH_WIDTH else WIDTH
+		layout()
+	end)
+	player:GetAttributeChangedSignal(TitleRules.ATTR.Owned):Connect(layout)
+	for _, attr in { TitleRules.ATTR.Equipped, AchievementRules.ATTR.Earned, AchievementRules.ATTR.Counters } do
+		player:GetAttributeChangedSignal(attr):Connect(refresh)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+
+	return {
+		menu = menu,
+		close = close,
+		opened = function()
+			list.CanvasPosition = Vector2.zero
+			fit()
+			refresh()
+		end,
+	}
+end
+
+return AchievementMenu

@@ -15,9 +15,15 @@ export type Data = {
 	trackPaid: number,
 	-- Saved currency (DESIGN: Cogs).
 	cogs: number,
-	-- Owned TitleIds and CosmeticIds (Config.TITLES, Config.COSMETICS), first earned first.
+	-- Owned TitleIds and CosmeticIds (Config.TITLES, Config.COSMETICS), first earned first, and the equipped title
+	-- ("" for none).
 	titles: { string },
 	cosmetics: { string },
+	title: string,
+	-- Earned achievements (Config.ACHIEVEMENTS), first earned first, and the run counters they count
+	-- (AchievementRules.RUN_STATS), added up over every run.
+	achievements: { string },
+	counters: { [string]: number },
 	-- Unlocked forms (Common.Unlocks, UnlockRules), first unlocked first.
 	unlocks: { string },
 }
@@ -38,6 +44,9 @@ function ProfileSchema.template(): Data
 		cogs = 0,
 		titles = {},
 		cosmetics = {},
+		title = "",
+		achievements = {},
+		counters = {},
 		unlocks = {},
 	}
 end

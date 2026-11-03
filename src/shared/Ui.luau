@@ -483,8 +483,8 @@ local toasts = 0
 local toastFades: { Tween } = {}
 
 -- Shows `text` (why an action was refused: "Not enough coins · need 90") in a red pill at the top of the screen
--- for a moment, over every menu, with a little shake; a new one replaces it.
-function Ui.toast(text: string)
+-- for a moment, over every menu, with a little shake; a new one replaces it. `color` paints good news instead.
+function Ui.toast(text: string, color: Color3?)
 	local label = toastLabel
 	if not label then
 		local gui = Ui.screen("Toast", TOAST_ORDER)
@@ -519,6 +519,7 @@ function Ui.toast(text: string)
 	end
 	table.clear(toastFades)
 	shown.Text = text
+	shown.BackgroundColor3 = color or COLOR.Bad
 	shown.Visible = true
 	shown.BackgroundTransparency = 0
 	shown.TextTransparency = 0

@@ -6,10 +6,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local components = script.Parent:WaitForChild("Components")
 script.Parent:WaitForChild("AccountPanel")
 script.Parent:WaitForChild("UnlockMenu")
+script.Parent:WaitForChild("AchievementMenu")
 
 local AccountPanel = require(script.Parent.AccountPanel)
+local AchievementToasts = require(ReplicatedStorage.Shared.AchievementToasts)
 local Binder = require(ReplicatedStorage.Shared.Binder)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
+local TitleTags = require(ReplicatedStorage.Shared.TitleTags)
 local Version = require(ReplicatedStorage.Shared.Version)
 
 LoadoutMenu.start({
@@ -22,6 +25,8 @@ LoadoutMenu.start({
 	end,
 })
 AccountPanel.start()
+AchievementToasts.start()
+TitleTags.start()
 Binder.bindFolder(components)
 
 print(`[Client] Hello {Players.LocalPlayer.Name}, lobby version {Version}`)

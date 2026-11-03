@@ -1,19 +1,25 @@
 --!strict
 -- Banks what each player's run earned into their profile: the form XP (LevelRules.xp) of their match stats
 -- (StatsService, FormLevels.bank) and the account XP (AccountRules.xp) of the waves cleared while they were in the
--- match, plus the win, with the run's Cogs (AccountRules.cogs, AccountLevel.bank). Banked at the end of the match, when the end screen gets it (FormXp,
--- AccountXp), and when they leave or are teleported mid-run (Profiles.onLeaving). Only what wasn't banked yet is
--- added, so a player who leaves and rejoins banks the rest later. The test range banks nothing.
+-- match, plus the win, with the run's Cogs (AccountRules.cogs, AccountLevel.bank), and the run's achievement
+-- counters (AchievementRules.RUN_STATS, Achievements.record). Banked at the end of the match, when the end screen
+-- gets it (FormXp, AccountXp), and when they leave or are teleported mid-run (Profiles.onLeaving). Only what
+-- wasn't banked yet is added, so a player who leaves and rejoins banks the rest later. The test range banks
+-- nothing.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local AccountLevel = require(ServerScriptService.Common.AccountLevel)
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
+local AchievementRules = require(ReplicatedStorage.Shared.AchievementRules)
+local Achievements = require(ServerScriptService.Common.Achievements)
 local FormLevels = require(ServerScriptService.Common.FormLevels)
 local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
 local Profiles = require(ServerScriptService.Common.Profiles)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
+local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
 local StatsService = require(script.Parent.StatsService)
+local Titles = require(ServerScriptService.Common.Titles)
 
 local ProgressService = {}
 
@@ -23,6 +29,8 @@ local banked: { [number]: { [string]: number } } = {}
 local cleared: { [number]: number } = {}
 local accountBanked: { [number]: number } = {}
 local cogsBanked: { [number]: number } = {}
+-- Achievement counters already banked, by UserId, then stat.
+local countsBanked: { [number]: { [string]: number } } = {}
 local enabled = false
 
 -- Banks `player`'s unbanked form XP. Returns what was banked.
@@ -53,12 +61,36 @@ local function bankAccount(player: Player, won: boolean): AccountRules.Gain?
 	return AccountLevel.bank(player, xp - done, cogs - cogsDone)
 end
 
--- Banks `player`'s unbanked XP. Returns the form XP and account XP banked.
+-- Banks `player`'s unbanked achievement counters (with the win when `won`).
+local function bankCounters(player: Player, won: boolean)
+	local userId = player.UserId
+	local record = StatsService.record(userId)
+	local total = if record then StatsRules.total(record) else StatsRules.newForm()
+	local counts: { [string]: number } = {}
+	for _, stat in AchievementRules.FORM_STATS do
+		counts[stat] = (total :: any)[stat]
+	end
+	counts.waves = cleared[userId] or 0
+	counts.wins = if won then 1 else 0
+	counts.flawless = if won and StatsService.snapshot().team.coreDamage == 0 then 1 else 0
+	local done = countsBanked[userId] or {}
+	countsBanked[userId] = done
+	local gains = {}
+	for stat, count in counts do
+		gains[stat] = count - (done[stat] or 0)
+		done[stat] = math.max(done[stat] or 0, count)
+	end
+	Achievements.record(player, gains)
+end
+
+-- Banks `player`'s unbanked XP and achievement counters. Returns the form XP and account XP banked.
 function ProgressService.bank(player: Player, won: boolean?): ({ LevelRules.Gain }, AccountRules.Gain?)
 	if not enabled or not Profiles.get(player) then
 		return {}, nil
 	end
-	return bankForms(player), bankAccount(player, won == true)
+	local forms, account = bankForms(player), bankAccount(player, won == true)
+	bankCounters(player, won == true)
+	return forms, account
 end
 
 -- A wave was cleared with `players` in the match.
@@ -83,6 +115,8 @@ function ProgressService.start(range: boolean)
 	enabled = not range
 	FormLevels.start(true)
 	AccountLevel.start()
+	Titles.start()
+	Achievements.start()
 	Profiles.onLeaving(function(player)
 		ProgressService.bank(player)
 	end)

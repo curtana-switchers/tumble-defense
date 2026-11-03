@@ -3,7 +3,8 @@
 -- to clients in the player attributes AccountRules.ATTR.Xp and ATTR.Cogs when the profile loads, and raised by
 -- `bank`, which also pays the reward track for every level reached (Cogs, titles, cosmetics). `trackPaid` in the
 -- profile is the last level paid, so a level is never paid twice, and a level reached but not paid (e.g. a track
--- entry added later) is paid at the next bank. `bank` also adds the run's Cogs; `spendCogs` takes them (unlocks).
+-- entry added later) is paid at the next bank. `bank` also adds the run's Cogs; `grantCogs` adds others
+-- (achievements); `spendCogs` takes them (unlocks). A title the track pays is mirrored through Titles.
 -- Studio: ServerStorage.DebugAccountXp (player, xp, cogs?) banks XP and Cogs.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,6 +14,7 @@ local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local Analytics = require(script.Parent.Analytics)
 local Profiles = require(script.Parent.Profiles)
 local ProfileSchema = require(script.Parent.ProfileSchema)
+local Titles = require(script.Parent.Titles)
 
 local AccountLevel = {}
 
@@ -71,7 +73,32 @@ function AccountLevel.bank(player: Player, gained: number, cogs: number): Accoun
 	end
 	local rewards = pay(player, data)
 	mirror(player, data)
+	for _, reward in rewards do
+		if reward.title then
+			Titles.mirror(player, data)
+			break
+		end
+	end
 	return { xp = data.accountXp, gained = gained, cogs = cogs, rewards = rewards }
+end
+
+-- Gives `player` `amount` Cogs for `sku` (e.g. "Achievement:FirstWin"). False when their profile isn't loaded.
+function AccountLevel.grantCogs(player: Player, amount: number, sku: string): boolean
+	local data = Profiles.get(player)
+	if not data or amount <= 0 then
+		return false
+	end
+	data.cogs += amount
+	Analytics.cogs(
+		player,
+		Enum.AnalyticsEconomyFlowType.Source,
+		amount,
+		data.cogs,
+		Enum.AnalyticsEconomyTransactionType.Gameplay,
+		sku
+	)
+	mirror(player, data)
+	return true
 end
 
 -- Takes `amount` Cogs from `player`'s profile for `sku` (e.g. "Unlock:Ballista"). False, taking none, when their

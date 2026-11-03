@@ -1,7 +1,8 @@
 --!strict
 -- Lobby: the account level panel in the top left (level, XP bar, Cogs) and the reward track menu ([R] or its
 -- button): every track level with what it pays, the reached ones ticked, the next one rimmed, opening scrolled to
--- it. Under it the unlock viewer's button ([U], UnlockMenu). Reads the player attributes AccountRules.ATTR
+-- it. Under it the unlock viewer's button ([U], UnlockMenu) and the achievements and titles button ([K],
+-- AchievementMenu). Reads the player attributes AccountRules.ATTR
 -- (Common.AccountLevel). One menu at a time: the loadout menu closes these and they close it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +10,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
+local AchievementMenu = require(script.Parent.AchievementMenu)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
@@ -18,6 +20,7 @@ local UnlockMenu = require(script.Parent.UnlockMenu)
 local COLOR = Ui.COLOR
 local KEY = Enum.KeyCode.R
 local UNLOCK_KEY = Enum.KeyCode.U
+local ACHIEVEMENT_KEY = Enum.KeyCode.K
 local WIDTH = 230
 local MENU_WIDTH = 480
 local MENU_HEIGHT = 440
@@ -51,6 +54,7 @@ function AccountPanel.start()
 	Ui.text(barLabel, "Small")
 	local trackButton = Ui.button(panel, "Track")
 	local unlockButton = Ui.button(panel, "Unlocks")
+	local achievementButton = Ui.button(panel, "Achievements")
 	local buttonY = Ui.PAD + 26 + Ui.GAP + 22 + Ui.GAP
 
 	local menu = Ui.menu(gui, "RewardTrack", "REWARD TRACK")
@@ -121,37 +125,43 @@ function AccountPanel.start()
 	player:GetAttributeChangedSignal(AccountRules.ATTR.Cogs):Connect(refresh)
 
 	local unlocks = UnlockMenu.new(gui, UNLOCK_KEY.Name)
+	local achievements = AchievementMenu.new(gui, ACHIEVEMENT_KEY.Name)
+	-- Each menu by name, with its panel button.
+	local menus: { [string]: { frame: Frame, button: TextButton } } = {
+		Track = { frame = menu, button = trackButton },
+		Unlocks = { frame = unlocks.menu, button = unlockButton },
+		Achievements = { frame = achievements.menu, button = achievementButton },
+	}
 
-	-- Opens the track ("Track"), the unlock viewer ("Unlocks") or neither (nil).
+	-- Opens menu `which` (a key of `menus`) or none (nil).
 	local function setOpen(which: string?)
-		local track, unlocking = which == "Track", which == "Unlocks"
-		local opening = unlocking and not unlocks.menu.Visible
-		menu.Visible = track
-		unlocks.menu.Visible = unlocking
-		Ui.highlight(trackButton, track)
-		Ui.highlight(unlockButton, unlocking)
+		local opening = which and not menus[which].frame.Visible
+		for name, entry in menus do
+			entry.frame.Visible = name == which
+			Ui.highlight(entry.button, name == which)
+		end
 		if which then
 			LoadoutMenu.setOpen(false)
 		end
-		if track then
+		if which == "Track" then
 			-- The next level near the top, with the last reached one above it.
 			local first = math.clamp(level - 1, 0, #rows - 1)
 			list.CanvasPosition = Vector2.new(0, first * ROW)
-		elseif opening then
+		elseif opening and which == "Unlocks" then
 			unlocks.opened()
+		elseif opening and which == "Achievements" then
+			achievements.opened()
 		end
 	end
 	local function toggle(which: string)
-		local open = if which == "Track" then menu.Visible else unlocks.menu.Visible
-		setOpen(if open then nil else which)
+		setOpen(if menus[which].frame.Visible then nil else which)
 	end
-	trackButton.Activated:Connect(function()
-		toggle("Track")
-	end)
-	unlockButton.Activated:Connect(function()
-		toggle("Unlocks")
-	end)
-	for _, button in { close, unlocks.close } do
+	for name, entry in menus do
+		entry.button.Activated:Connect(function()
+			toggle(name)
+		end)
+	end
+	for _, button in { close, unlocks.close, achievements.close } do
 		button.Activated:Connect(function()
 			setOpen(nil)
 		end)
@@ -164,10 +174,12 @@ function AccountPanel.start()
 			toggle("Track")
 		elseif input.KeyCode == UNLOCK_KEY then
 			toggle("Unlocks")
+		elseif input.KeyCode == ACHIEVEMENT_KEY then
+			toggle("Achievements")
 		end
 	end)
 	RunService.Heartbeat:Connect(function()
-		if (menu.Visible or unlocks.menu.Visible) and LoadoutMenu.isOpen() then
+		if (menu.Visible or unlocks.menu.Visible or achievements.menu.Visible) and LoadoutMenu.isOpen() then
 			setOpen(nil)
 		end
 	end)
@@ -180,7 +192,10 @@ function AccountPanel.start()
 		unlockButton.Text = `{Ui.key(UNLOCK_KEY.Name)}Unlocks`
 		unlockButton.Position = UDim2.fromOffset(Ui.PAD, buttonY + height + Ui.GAP)
 		unlockButton.Size = UDim2.new(1, -2 * Ui.PAD, 0, height)
-		panel.Size = UDim2.fromOffset(WIDTH, buttonY + 2 * height + Ui.GAP + Ui.PAD)
+		achievementButton.Text = `{Ui.key(ACHIEVEMENT_KEY.Name)}Achievements`
+		achievementButton.Position = UDim2.fromOffset(Ui.PAD, buttonY + 2 * (height + Ui.GAP))
+		achievementButton.Size = UDim2.new(1, -2 * Ui.PAD, 0, height)
+		panel.Size = UDim2.fromOffset(WIDTH, buttonY + 3 * height + 2 * Ui.GAP + Ui.PAD)
 	end)
 	local function fit()
 		local height = math.min(MENU_HEIGHT, Ui.fitHeight())

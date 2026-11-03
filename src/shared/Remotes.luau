@@ -66,6 +66,8 @@ Remotes.NAMES = table.freeze({
 	-- (formId) Lobby: unlock a locked weapon or trap for its Cog price (UnlockRules.problem); it joins your
 	-- starter pool for good.
 	"RequestUnlockForm",
+	-- (titleId) Lobby or match: wear an owned title over your head ("" for none; TitleRules.canEquip).
+	"RequestEquipTitle",
 	-- () Match: the server answers on the same remote with the match stats (StatsRules.Snapshot).
 	"RequestStats",
 	-- Server to client only: ({ LevelRules.Gain }) the form XP the match banked for this player (end screen).

@@ -23,6 +23,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestRobuxReroll = { perSecond = 1, burst = 2 },
 	RequestPickPerk = { perSecond = 2, burst = 3 },
 	RequestUnlockForm = { perSecond = 1, burst = 3 },
+	RequestEquipTitle = { perSecond = 2, burst = 4 },
 } :: { [string]: Types.RateLimit }
 
 -- Maps. Every GridSurface's X and Z size must be a multiple of the cell size.
@@ -1456,14 +1457,182 @@ Config.ACCOUNT_LEVEL = table.freeze({
 	step = 50,
 	pastTrack = 100,
 })
--- Titles (shown over your head from 0.4.6.0), by TitleId: their text. The reward track's for now.
+-- Titles, by TitleId: their text. One equipped title shows over your head (Common.Titles). Earned from the reward
+-- track and achievements (Config.ACHIEVEMENTS); pass titles come later.
 Config.TITLES = table.freeze({
 	Apprentice = "Apprentice Tinker",
 	Defender = "Keep Defender",
 	Tumbler = "Master Tumbler",
 	Veteran = "Siege Veteran",
 	Tinker = "Grand Tinker",
+	Victor = "Victor",
+	Warden = "Keep Warden",
+	Bulwark = "Unbreakable",
+	TumbleLord = "Tumble Lord",
+	EliteHunter = "Elite Hunter",
+	GiantSlayer = "Giant Slayer",
+	PitBoss = "Pit Boss",
+	SlamArtist = "Slam Artist",
+	Juggler = "Juggler",
+	Alchemist = "Alchemist",
+	Flawless = "Flawless",
+	Collector = "Collector",
+	Craftsman = "Craftsman",
+	Starsmith = "Starsmith",
 } :: { [string]: string })
+-- The equipped title over a player's head (Common.Titles): its height above the head's middle and its size in
+-- studs, and how far away it still shows.
+Config.TITLE_TAG = table.freeze({ height = 3.4, width = 8, tall = 0.8, range = 80 })
+-- Achievements (AchievementRules), in menu order: reach `goal` on counter `stat` (AchievementRules.STATS) to earn
+-- `cogs` and maybe a TitleId. Run counters add up over every run (banked with the run's XP); the rest are read
+-- from the profile. Provisional (2026-11-03, for the user's review).
+Config.ACHIEVEMENTS = table.freeze({
+	{
+		id = "FirstWin",
+		name = "First Victory",
+		text = "Win a run",
+		stat = "wins",
+		goal = 1,
+		cogs = 100,
+		title = "Victor",
+	},
+	{
+		id = "Wins10",
+		name = "Seasoned Keeper",
+		text = "Win 10 runs",
+		stat = "wins",
+		goal = 10,
+		cogs = 250,
+		title = "Warden",
+	},
+	{
+		id = "Wins50",
+		name = "Unbreakable Keep",
+		text = "Win 50 runs",
+		stat = "wins",
+		goal = 50,
+		cogs = 500,
+		title = "Bulwark",
+	},
+	{
+		id = "Flawless",
+		name = "Not a Scratch",
+		text = "Win a run without the Core taking damage",
+		stat = "flawless",
+		goal = 1,
+		cogs = 300,
+		title = "Flawless",
+	},
+	{ id = "Waves100", name = "Wave Breaker", text = "Clear 100 waves", stat = "waves", goal = 100, cogs = 150 },
+	{
+		id = "Kills1000",
+		name = "Thousand Tumbles",
+		text = "Defeat 1,000 enemies",
+		stat = "kills",
+		goal = 1000,
+		cogs = 150,
+	},
+	{
+		id = "Kills10000",
+		name = "Endless Tumbles",
+		text = "Defeat 10,000 enemies",
+		stat = "kills",
+		goal = 10000,
+		cogs = 400,
+		title = "TumbleLord",
+	},
+	{
+		id = "Elites100",
+		name = "Elite Hunter",
+		text = "Defeat 100 Elites",
+		stat = "eliteKills",
+		goal = 100,
+		cogs = 200,
+		title = "EliteHunter",
+	},
+	{
+		id = "Bosses10",
+		name = "Giant Slayer",
+		text = "Defeat 10 bosses",
+		stat = "bossKills",
+		goal = 10,
+		cogs = 250,
+		title = "GiantSlayer",
+	},
+	{
+		id = "Pits250",
+		name = "Down the Hole",
+		text = "Knock 250 enemies into pits",
+		stat = "pitKills",
+		goal = 250,
+		cogs = 200,
+		title = "PitBoss",
+	},
+	{
+		id = "Slams500",
+		name = "Wall Smasher",
+		text = "Slam enemies into walls 500 times",
+		stat = "slams",
+		goal = 500,
+		cogs = 200,
+		title = "SlamArtist",
+	},
+	{
+		id = "Juggles100",
+		name = "Keep It Up",
+		text = "Juggle enemies 100 times",
+		stat = "juggles",
+		goal = 100,
+		cogs = 200,
+		title = "Juggler",
+	},
+	{
+		id = "Combos500",
+		name = "Chain Reaction",
+		text = "Set off 500 element reactions",
+		stat = "combos",
+		goal = 500,
+		cogs = 200,
+		title = "Alchemist",
+	},
+	{
+		id = "Unlocks5",
+		name = "Collector",
+		text = "Unlock 5 forms",
+		stat = "unlocks",
+		goal = 5,
+		cogs = 150,
+		title = "Collector",
+	},
+	{
+		id = "Mastered1",
+		name = "Craftsman",
+		text = "Take a weapon or trap to level 10",
+		stat = "mastered",
+		goal = 1,
+		cogs = 250,
+		title = "Craftsman",
+	},
+	{
+		id = "Stars5",
+		name = "Starsmith",
+		text = "Earn 5 mastery stars",
+		stat = "stars",
+		goal = 5,
+		cogs = 300,
+		title = "Starsmith",
+	},
+} :: {
+	{
+		id: string,
+		name: string,
+		text: string,
+		stat: string,
+		goal: number,
+		cogs: number,
+		title: string?,
+	}
+})
 -- Cosmetics, by CosmeticId: their name and kind. Placeholders until the cosmetics inventory (0.4.8.0) gives them
 -- looks; owning one already saves.
 Config.COSMETICS = table.freeze({
