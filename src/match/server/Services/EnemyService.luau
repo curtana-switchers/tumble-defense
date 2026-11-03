@@ -31,7 +31,9 @@
 -- go through blocking defenses: it stops at each (the `setDefenses` blockers) and hits it for its `wallDamage`
 -- (the smash function) until it falls. `hold` stops an enemy for a while (a boss winding up); `haste` speeds up
 -- the enemies around a point (War Roar) and `dash` one enemy (Boar Charge). A boss's defeat also goes to the
--- `onBossDown` listener, with where it fell (a dismount spawns its next phase there, `spawnBoss`'s `at`).
+-- `onBossDown` listener, with where it fell (a dismount spawns its next phase there, `spawnBoss`'s `at`; a crew
+-- tumbles out there, `spawnAt`). A vehicle (the Siege Engine) isn't moved by knocks, which Slow it instead, and
+-- statuses never slow it below Config.VEHICLE_MIN_SPEED.
 -- Defenses read `snapshot`, every enemy's body built once per frame. `mark` tags an enemy Marked for a while
 -- (not a status: no Combo Multiplier), which bodies carry so towers shoot it first. `primeKillbox` (Killbox Mark)
 -- also Marks it and readies a damage bonus that the next defense hit uses up (`takeKillbox`).
@@ -252,7 +254,11 @@ local function speedOf(enemy: Enemy): number
 	if enemy.blocker or enemy.drawing or time < enemy.holdUntil then
 		return 0
 	end
-	local speed = enemy.stats.speed * StatusRules.speed(enemy.statuses) * enemy.auraSpeed
+	local statusSpeed = StatusRules.speed(enemy.statuses)
+	if enemy.stats.vehicle then
+		statusSpeed = math.max(statusSpeed, Config.VEHICLE_MIN_SPEED)
+	end
+	local speed = enemy.stats.speed * statusSpeed * enemy.auraSpeed
 	if time < enemy.hasteUntil then
 		speed *= enemy.haste
 	end
@@ -456,6 +462,16 @@ function EnemyService.spawnBoss(
 	local instance, enemy = create(kind, stats, route, distance, nil, nil, nil)
 	instance:SetAttribute(ATTR.Boss, stats.boss)
 	instance:SetAttribute(ATTR.Mini, if size == "Mini" then true else nil)
+	add(instance, enemy)
+	return instance
+end
+
+-- Spawns an ordinary enemy of `kind` `distance` along route `route` (a boss's crew where it fell).
+function EnemyService.spawnAt(kind: Types.EnemyKind, route: number, distance: number): Folder?
+	if not field.routes[route] then
+		return nil
+	end
+	local instance, enemy = create(kind, Config.ENEMIES[kind], route, distance, nil, nil, nil)
 	add(instance, enemy)
 	return instance
 end
@@ -1371,6 +1387,11 @@ function EnemyService.knock(instance: Folder, velocity: Vector3): boolean
 	end
 	local time = now()
 	cancelDraw(instance, enemy, time)
+	if enemy.stats.vehicle then
+		addStatus(enemy, "Slowed", 1, time, true)
+		refresh(instance, enemy, time)
+		return true
+	end
 	if ArmorRules.stopsKnocks(enemy.armor) then
 		addStatus(enemy, "Staggered", 1, time, true)
 		refresh(instance, enemy, time)

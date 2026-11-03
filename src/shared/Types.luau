@@ -31,6 +31,7 @@ export type EnemyKind =
 	| "SiegeTroll"
 	| "WarBoar"
 	| "GoblinWarchief"
+	| "SiegeEngine"
 
 -- `speed` in studs per second, `size` = body diameter in studs.
 -- `knockback` scales every launch: above 1 flies further, below 1 resists.
@@ -63,13 +64,16 @@ export type EnemyStats = {
 	boss: BossId?,
 	smash: boolean?,
 	wallDamage: number?,
+	-- A vehicle (the Siege Engine): knocks don't move it (each Slows it instead), so it is never pitted, and
+	-- statuses never slow it below Config.VEHICLE_MIN_SPEED (stuns and roots only slow it).
+	vehicle: boolean?,
 }
 
 -- The bosses (Config.BOSSES; DESIGN: Bosses).
-export type BossId = "SiegeTroll" | "GoblinWarchief"
+export type BossId = "SiegeTroll" | "GoblinWarchief" | "OgreSiegeEngine"
 
 -- A boss attack (Config.BOSS_ATTACKS).
-export type BossAttack = "Slam" | "Roar" | "Boulder" | "Summon" | "LogRoll" | "Charge"
+export type BossAttack = "Slam" | "Roar" | "Boulder" | "Summon" | "LogRoll" | "Charge" | "Mortar"
 
 -- Which version of the run's boss a wave sends: the weaker Mini at the halfway wave, the Full one at the last.
 export type BossSize = "Mini" | "Full"
@@ -86,6 +90,8 @@ export type BossSize = "Mini" | "Full"
 -- second: `damage` to players it rolls over, `defenseDamage` to defenses. Charge: once a player or defense is
 -- near its route's next `range` studs, it runs them at `speed` times its speed, trampling players (`damage`) and
 -- defenses (`defenseDamage`) within `width` studs of its body and knocking other enemies aside at `knock`.
+-- Mortar: `count` shells at the players within `range` (no sight needed), one at each, nearest first, the rest
+-- 3/4 to all of `spread` studs around them; each lands like a boulder, `flight` seconds after the shot.
 export type BossAttackStats = {
 	displayName: string,
 	windUp: number,
@@ -105,17 +111,20 @@ export type BossAttackStats = {
 	count: number?,
 	at: { number }?,
 	width: number?,
+	spread: number?,
 }
 
 -- A boss (Config.BOSSES): the enemy `kind` it is, its `attacks` (in the order it prefers them) and its Mini
 -- version, `mini.hp` times the HP (and `size`, `coins`, `coreDamage` likewise), fewer attacks and no smashing
 -- (BossRules.stats), colored `mini.color` in its first phase. With a `dismount`, its defeat isn't the end: it
--- comes back as that `kind` where it fell, with those `attacks` (`miniAttacks` for the Mini).
+-- comes back as that `kind` where it fell, with those `attacks` (`miniAttacks` for the Mini). With a `crew`,
+-- `count` (`miniCount`) ordinary enemies of that `kind` tumble out where it fell.
 export type BossStats = {
 	displayName: string,
 	kind: EnemyKind,
 	attacks: { BossAttack },
 	dismount: { kind: EnemyKind, attacks: { BossAttack }, miniAttacks: { BossAttack } }?,
+	crew: { kind: EnemyKind, count: number, miniCount: number }?,
 	mini: {
 		displayName: string,
 		hp: number,

@@ -27,6 +27,8 @@ local STYLES: { [Types.EnemyKind]: Style } = {
 	-- The boar's front legs are its arms, so arms and legs swing opposite: a trot.
 	WarBoar = { stride = 3.2, bob = 0.25, sway = 0.06, leg = 0.6, arm = 0.6, smash = false },
 	GoblinWarchief = { stride = 1.6, bob = 0.3, sway = 0.08, leg = 0.8, arm = 0.6, smash = true },
+	-- The Siege Engine rolls (barely bobbing) while its Ogres step; their fists are its arms.
+	SiegeEngine = { stride = 2.6, bob = 0.06, sway = 0.03, leg = 0.5, arm = 0.15, smash = false },
 }
 
 -- Ranged draw (EnemyBow): the bow comes up over the first RAISE_SHARE of the draw while the string hand nocks,
@@ -110,7 +112,27 @@ local BOAR_REAR: BossPoses = {
 	wind = { arm = Vector3.new(0.8, 0, 0), off = Vector3.new(0.8, 0, 0), wrist = 0, twist = 0, lean = -0.3 },
 	hit = { arm = Vector3.new(0.9, 0, 0), off = Vector3.new(0.9, 0, 0), wrist = 0, twist = 0, lean = -0.35 },
 }
+-- The Siege Engine's Ogres raise their fists to rally.
+local ENGINE_RALLY: BossPoses = {
+	wind = { arm = Vector3.new(1.2, 0, 0.3), off = Vector3.new(1.2, 0, 0.3), wrist = 0, twist = 0, lean = -0.05 },
+	hit = { arm = Vector3.new(1.6, 0, 0.4), off = Vector3.new(1.6, 0, 0.4), wrist = 0, twist = 0, lean = -0.08 },
+}
 local KIND_POSES: { [string]: { [string]: BossPoses } } = {
+	SiegeEngine = {
+		-- Rocks back on its wheels with the Ogres heaving, then lurches forward.
+		Slam = {
+			wind = { arm = Vector3.new(-0.3, 0, 0), off = Vector3.new(-0.3, 0, 0), wrist = 0, twist = 0, lean = -0.15 },
+			hit = { arm = Vector3.new(0.6, 0, 0), off = Vector3.new(0.6, 0, 0), wrist = 0, twist = 0, lean = 0.15 },
+		},
+		-- Shudders while the mortar is loaded, then kicks back with the shot.
+		Mortar = {
+			wind = { arm = Vector3.zero, off = Vector3.zero, wrist = 0, twist = 0, lean = -0.04 },
+			hit = { arm = Vector3.zero, off = Vector3.zero, wrist = 0, twist = 0, lean = -0.12 },
+			shake = 0.15,
+		},
+		Roar = ENGINE_RALLY,
+		Summon = ENGINE_RALLY,
+	},
 	WarBoar = {
 		-- Head down, pawing the ground with a front hoof, then lunges off.
 		Charge = {

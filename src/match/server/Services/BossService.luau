@@ -11,7 +11,8 @@
 -- portal each time its HP falls below one of its shares; Boar Charge runs it down its route at a dash
 -- (EnemyService.dash), trampling players, defenses and enemies in the way. The log, boulders and charges are run
 -- here every frame. A boss with a dismount (Config.BOSSES) comes back as its next phase where it fell, thrown
--- off in a tumble (EnemyService.onBossDown), with that phase's attacks.
+-- off in a tumble (EnemyService.onBossDown), with that phase's attacks; one with a crew (the Siege Engine) lets
+-- its crew tumble out there instead. Mortar Barrage lands shells like boulders on several rings at once.
 -- In Studio, ServerStorage.DebugSpawnBoss (BindableEvent: BossId, "Mini" or "Full") spawns one and
 -- ServerStorage.DebugBossAttack (boss Folder, BossAttack) makes it wind that attack up next, aimed at the nearest
 -- player wherever they are (or at its feet), for tests.
@@ -36,9 +37,13 @@ local PLAYER_RADIUS = 1.5
 local EYE_HEIGHT = 3
 -- A Slam's knock on other enemies: this share of its speed goes upward.
 local SLAM_LIFT = 0.4
+-- The most landing points an attack shows (EnemyRules.bossTargetAttr).
+local MAX_TARGETS = 6
+-- A crew member is set this many studs behind the last along the route.
+local CREW_GAP = 2
 
 -- An attack being wound up: struck at `releaseAt`, from `from` (ground) at `target` (ground).
-type WindUp = { attack: Types.BossAttack, releaseAt: number, from: Vector3, target: Vector3 }
+type WindUp = { attack: Types.BossAttack, releaseAt: number, from: Vector3, target: Vector3, targets: { Vector3 } }
 
 -- A charge under way until `untilTime`; `players`, `defenses` and `enemies` are the ones it already ran over.
 type Charge = {
@@ -146,7 +151,20 @@ end
 local function aim(boss: Boss, attack: Types.BossAttack, position: Vector3, forced: boolean): (Vector3?, Vector3?)
 	local stats = ATTACKS[attack]
 	local feet = ground(position)
-	if attack == "Summon" then
+	if attack == "Mortar" then
+		-- Its first ring; `targets` finds them all.
+		local players = {}
+		for _, target in PlayerService.targets() do
+			table.insert(players, ground(target.position))
+		end
+		local first = table.clone(stats)
+		first.count = 1
+		if forced then
+			first.range = math.huge
+		end
+		local rings = BossRules.mortarTargets(players, feet, first)
+		return if rings[1] then feet else nil, rings[1]
+	elseif attack == "Summon" then
 		return if boss.summons > 0 or forced then feet else nil, feet
 	elseif attack == "Slam" then
 		local reach = stats.radius or 0
@@ -252,6 +270,10 @@ local function strike(boss: Boss, windUp: WindUp, time: number)
 		})
 	elseif attack == "Boulder" then
 		table.insert(boulders, { target = windUp.target, landAt = time + (stats.flight or 0), stats = stats })
+	elseif attack == "Mortar" then
+		for _, target in windUp.targets do
+			table.insert(boulders, { target = target, landAt = time + (stats.flight or 0), stats = stats })
+		end
 	elseif attack == "Roar" then
 		EnemyService.haste(windUp.from, stats.radius or 0, stats.speed or 1, stats.time or 0, instance)
 	elseif attack == "Charge" then
@@ -305,13 +327,30 @@ local function turn(boss: Boss, time: number)
 		if from and target then
 			local stats = ATTACKS[attack]
 			local releaseAt = time + stats.windUp
-			boss.windUp = { attack = attack, releaseAt = releaseAt, from = from, target = target }
+			local targets = { target }
+			if attack == "Mortar" then
+				local players = {}
+				for _, player in PlayerService.targets() do
+					table.insert(players, ground(player.position))
+				end
+				local reach = table.clone(stats)
+				if forced then
+					reach.range = math.huge
+				end
+				targets = BossRules.mortarTargets(players, from, reach)
+				if #targets == 0 then
+					targets = { target }
+				end
+			end
+			for i = 1, MAX_TARGETS do
+				instance:SetAttribute(EnemyRules.bossTargetAttr(i), targets[i])
+			end
+			boss.windUp = { attack = attack, releaseAt = releaseAt, from = from, target = target, targets = targets }
 			boss.readyAt[attack] = releaseAt + stats.cooldown
 			boss.nextAt = releaseAt + Config.BOSS_ATTACK_GAP
 			EnemyService.hold(instance, releaseAt + Config.BOSS_RECOVER)
 			instance:SetAttribute(ATTR.BossAttack, attack)
 			instance:SetAttribute(ATTR.BossFrom, from)
-			instance:SetAttribute(ATTR.BossTarget, target)
 			instance:SetAttribute(ATTR.AimAt, if target ~= from then target else nil)
 			instance:SetAttribute(ATTR.DrawAt, time)
 			return
@@ -435,6 +474,22 @@ function BossService.start(arena: Model)
 		local boss = bosses[instance]
 		local nextKind: Types.EnemyKind? = BossRules.nextPhase(kind)
 		bosses[instance] = nil
+		local crew = if boss then Config.BOSSES[boss.id].crew else nil
+		if boss and crew and kind == Config.BOSSES[boss.id].kind then
+			local crewKind: Types.EnemyKind = crew.kind
+			local count = if boss.size == "Mini" then crew.miniCount else crew.count
+			task.defer(function()
+				for i = 1, count do
+					local member = EnemyService.spawnAt(crewKind, route, math.max(0, distance - (i - 1) * CREW_GAP))
+					if member then
+						local angle = math.random() * 2 * math.pi
+						local throw = Config.BOSS_DISMOUNT_KNOCK
+						local out = Vector3.new(math.cos(angle), 0, math.sin(angle)) * throw.out
+						EnemyService.knock(member, out + Vector3.new(0, throw.up, 0))
+					end
+				end
+			end)
+		end
 		if not boss or not nextKind then
 			return
 		end

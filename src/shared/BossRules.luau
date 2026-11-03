@@ -62,6 +62,44 @@ function BossRules.nextPhase(kind: Types.EnemyKind): Types.EnemyKind?
 	return if dismount and dismount.kind ~= kind then dismount.kind else nil
 end
 
+-- Where a Mortar Barrage's shells land: one on each of `players` (ground points, nearest `from` first) within
+-- the attack's `range`, up to `count`; the rest 3/4 to all of `spread` studs around them in turn (clear of the
+-- aimed one's ring, so a player only takes one shell for standing still). `random` (default
+-- math.random) gives numbers in [0, 1). Empty when no player is in range.
+function BossRules.mortarTargets(
+	players: { Vector3 },
+	from: Vector3,
+	stats: Types.BossAttackStats,
+	random: (() -> number)?
+): { Vector3 }
+	local roll: () -> number = random or function()
+		return math.random()
+	end
+	local near = {}
+	for _, player in players do
+		if Vector3.new(player.X - from.X, 0, player.Z - from.Z).Magnitude <= (stats.range or 0) then
+			table.insert(near, player)
+		end
+	end
+	table.sort(near, function(a, b)
+		return (a - from).Magnitude < (b - from).Magnitude
+	end)
+	local targets = {}
+	local count = stats.count or 1
+	for i = 1, math.min(#near, count) do
+		targets[i] = near[i]
+	end
+	local k = 0
+	while #near > 0 and #targets < count do
+		k += 1
+		local around = near[(k - 1) % #near + 1]
+		local angle = roll() * 2 * math.pi
+		local gap = (0.75 + 0.25 * roll()) * (stats.spread or 0)
+		table.insert(targets, around + Vector3.new(math.cos(angle), 0, math.sin(angle)) * gap)
+	end
+	return targets
+end
+
 -- Its name, as the HUD and its label show it.
 function BossRules.displayName(boss: Types.BossId, size: Types.BossSize): string
 	local stats = Config.BOSSES[boss]

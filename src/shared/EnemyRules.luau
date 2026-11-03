@@ -85,11 +85,17 @@ EnemyRules.ATTR = table.freeze({
 	Dismounted = "Dismounted",
 	BossAttack = "BossAttack",
 	BossFrom = "BossFrom",
+	-- (A Mortar Barrage's other landing points follow as EnemyRules.bossTargetAttr(2..), nil past the last.)
 	BossTarget = "BossTarget",
 	BoundsMin = "BoundsMin",
 	BoundsMax = "BoundsMax",
 	RoutesVersion = "RoutesVersion",
 })
+
+-- The attribute holding a boss attack's `index`th landing point (BossTarget for the first; Mortar Barrage has more).
+function EnemyRules.bossTargetAttr(index: number): string
+	return if index == 1 then EnemyRules.ATTR.BossTarget else `BossTarget{index}`
+end
 
 -- The Juggle count after `defense` hits an enemy whose last defense hit was `count` from `last`. `knocked` =
 -- it is still flying or skidding. A different defense than last time adds one; anything else starts over at 1.

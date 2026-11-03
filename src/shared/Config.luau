@@ -201,7 +201,29 @@ Config.ENEMIES = {
 		ccResist = 0.5,
 		boss = "GoblinWarchief",
 	},
+	-- Boss (BOSSES.OgreSiegeEngine): a wheeled battering ram with a mortar on its roof, pushed by Ogres. A
+	-- vehicle; its ram smashes through Barricades.
+	SiegeEngine = {
+		maxHp = 2600,
+		speed = 4,
+		coreDamage = 12,
+		size = 9,
+		knockback = 0,
+		attackDamage = 25,
+		attackReach = 4,
+		attackCooldown = 2,
+		buildUp = 5,
+		reward = 300,
+		color = Color3.fromRGB(140, 95, 55),
+		ccResist = 0.6,
+		boss = "OgreSiegeEngine",
+		smash = true,
+		wallDamage = 200,
+		vehicle = true,
+	},
 } :: { [Types.EnemyKind]: Types.EnemyStats }
+-- A vehicle's walking speed never drops below this share of its own from statuses (stuns and roots included).
+Config.VEHICLE_MIN_SPEED = 0.35
 -- Enemies at least this wide (studs) count as large: defenses with `largeStatuses` give them those instead.
 Config.LARGE_ENEMY_SIZE = 6
 
@@ -364,8 +386,23 @@ Config.BOSSES = table.freeze({
 			attacks = { "Charge", "Slam", "Boulder" },
 		},
 	},
+	OgreSiegeEngine = {
+		displayName = "Ogre Siege Engine",
+		kind = "SiegeEngine",
+		attacks = { "Summon", "Mortar", "Slam", "Roar" },
+		crew = { kind = "Ogre", count = 2, miniCount = 1 },
+		mini = {
+			displayName = "Ogre Battering Ram",
+			hp = 0.4,
+			size = 0.8,
+			coins = 0.5,
+			coreDamage = 0.5,
+			color = Color3.fromRGB(175, 130, 85),
+			attacks = { "Mortar", "Slam" },
+		},
+	},
 } :: { [Types.BossId]: Types.BossStats })
-Config.BOSS_ORDER = table.freeze({ "SiegeTroll" :: Types.BossId, "GoblinWarchief" })
+Config.BOSS_ORDER = table.freeze({ "SiegeTroll" :: Types.BossId, "GoblinWarchief", "OgreSiegeEngine" })
 -- A dismounting boss's next phase is thrown off this fast sideways and up (a tumble).
 Config.BOSS_DISMOUNT_KNOCK = table.freeze({ out = 30, up = 45 })
 Config.BOSS_SPAWN_DELAY = 4
@@ -434,6 +471,19 @@ Config.BOSS_ATTACKS = table.freeze({
 		damage = 30,
 		defenseDamage = 50,
 		knock = 60,
+	},
+	Mortar = {
+		displayName = "Mortar Barrage",
+		windUp = 1.2,
+		cooldown = 9,
+		color = Color3.fromRGB(255, 120, 60),
+		range = 60,
+		count = 3,
+		spread = 9,
+		flight = 0.9,
+		radius = 4,
+		damage = 25,
+		defenseDamage = 30,
 	},
 	LogRoll = {
 		displayName = "Log Roll",
@@ -1454,6 +1504,8 @@ Config.SOUNDS = {
 	BossThrow = { id = "126113097588570", volume = 0.7, pitch = 0.6 },
 	BoulderLand = { id = "104998784598864", volume = 0.9, pitch = 0.6 },
 	LogRoll = { id = "84382457044318", volume = 0.8, pitch = 0.55 },
+	-- A mortar firing (stand-in: the cork thunk, low).
+	MortarFire = { id = "105514926543472", volume = 0.9, pitch = 0.6 },
 	-- A boar charging off (stand-in: the wrecking swoosh, a little low).
 	BoarCharge = { id = "84382457044318", volume = 0.9, pitch = 0.8 },
 	-- A critical weapon hit (stand-in: the shutter clang, higher).

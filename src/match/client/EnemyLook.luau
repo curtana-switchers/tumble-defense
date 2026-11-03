@@ -851,6 +851,113 @@ local BUILDERS: { [Types.EnemyKind]: (b: Builder, skin: Color3, accent: Color3?)
 		b.mounts(Vector3.new(0, 0.9, -0.05), Vector3.new(0, -0.35, -0.47), Vector3.new(0, -0.35, -0.8))
 		b.pivots(Vector3.new(0, -0.05, -0.05), Vector3.new(0.4, -0.25, 0), Vector3.new(0.22, -0.68, 0), handR)
 	end,
+
+	-- Boss: a wheeled battering ram under a plank roof with a mortar on top, two Ogres pushing from behind (their
+	-- fists and legs on the arm and leg bones, so the pair takes turns stepping). The ram's iron head is its
+	-- Head. The Mini (`accent`): an open frame without the roof, a small mortar on the back of the deck and one
+	-- Ogre pushing.
+	SiegeEngine = function(b, skin, accent)
+		local young = accent ~= nil
+		local log = Color3.fromRGB(110, 75, 45)
+		local dark = Color3.fromRGB(80, 55, 35)
+		local blackIron = Color3.fromRGB(60, 60, 65)
+		local ogre = Color3.fromRGB(175, 125, 200)
+		b.part("Torso", Enum.PartType.Block, Vector3.new(1.3, 0.22, 1.6), CFrame.new(0, -0.5, -0.1), skin)
+		for _, side in { -1, 1 } do
+			for _, z in { -0.65, 0.45 } do
+				-- Clear of the deck's side, so the wheel's face never shares its plane.
+				b.part(
+					"Wheel",
+					Enum.PartType.Cylinder,
+					Vector3.new(0.14, 0.56, 0.56),
+					CFrame.new(side * 0.74, -0.72, z),
+					dark
+				)
+				b.ball("Hub", 0.14, Vector3.new(side * 0.82, -0.72, z), IRON)
+			end
+			for _, z in { -0.75, 0.45 } do
+				b.part("Post", Enum.PartType.Block, Vector3.new(0.1, 0.7, 0.1), CFrame.new(side * 0.55, -0.05, z), dark)
+			end
+		end
+		if young then
+			-- An open frame: beams along the top and across it.
+			for _, side in { -1, 1 } do
+				b.part(
+					"Beam",
+					Enum.PartType.Block,
+					Vector3.new(0.1, 0.1, 1.3),
+					CFrame.new(side * 0.55, 0.33, -0.15),
+					dark
+				)
+			end
+			for _, z in { -0.6, 0.3 } do
+				b.part("Beam", Enum.PartType.Block, Vector3.new(1.0, 0.08, 0.08), CFrame.new(0, 0.33, z), dark)
+			end
+		else
+			b.part("Roof", Enum.PartType.Block, Vector3.new(1.3, 0.1, 1.45), CFrame.new(0, 0.33, -0.15), dark)
+		end
+		-- The ram hangs from the roof on two ropes.
+		for _, z in { -0.6, 0.3 } do
+			b.part("Rope", Enum.PartType.Block, Vector3.new(0.04, 0.45, 0.04), CFrame.new(0, 0.08, z), STRING)
+		end
+		b.part(
+			"Ram",
+			Enum.PartType.Cylinder,
+			Vector3.new(1.75, 0.34, 0.34),
+			along(Vector3.new(0, -0.15, 0.55), Vector3.new(0, 0, -1), 1.75),
+			log
+		)
+		b.part(
+			"Head",
+			Enum.PartType.Cylinder,
+			Vector3.new(0.25, 0.46, 0.46),
+			along(Vector3.new(0, -0.15, -1.15), Vector3.new(0, 0, -1), 0.25),
+			IRON
+		)
+		-- The mortar: on the roof, or small on the back of the Mini's deck.
+		local base = if young then Vector3.new(0, -0.33, 0.45) else Vector3.new(0, 0.44, 0.2)
+		local barrel = if young then 0.22 else 0.3
+		b.part("MortarBase", Enum.PartType.Block, Vector3.new(0.3, 0.1, 0.34), CFrame.new(base), blackIron)
+		-- A short, fat barrel leaning well forward, with a lip at its muzzle.
+		local aim = Vector3.new(0, 0.7, -0.7).Unit
+		local length = barrel * 1.4
+		b.part(
+			"Mortar",
+			Enum.PartType.Cylinder,
+			Vector3.new(length, barrel, barrel),
+			along(base, aim, length),
+			blackIron
+		)
+		b.part(
+			"Mortar",
+			Enum.PartType.Cylinder,
+			Vector3.new(barrel * 0.25, barrel * 1.3, barrel * 1.3),
+			along(base + aim * length * 0.9, aim, barrel * 0.25),
+			blackIron
+		)
+		-- The Ogres pushing from behind.
+		local pushers: { number } = if young then { 0.38 } else { -0.38, 0.38 }
+		for _, x in pushers do
+			b.ball("Belly", 0.62, Vector3.new(x, -0.42, 1.05), ogre)
+			b.ball("OgreHead", 0.3, Vector3.new(x, -0.02, 0.92), ogre)
+			b.part("OgreBrow", Enum.PartType.Block, Vector3.new(0.18, 0.04, 0.04), CFrame.new(x, 0.06, 0.78), HAIR)
+			for _, side in { -1, 1 } do
+				local eye = Vector3.new(x + side * 0.06, 0.0, 0.79)
+				b.ball("OgreEye", 0.09, eye, EYE)
+				b.ball("OgreEye", 0.04, eye + Vector3.new(0, 0, -0.035), PUPIL)
+				b.ball("Fist", 0.2, Vector3.new(x + side * 0.15, -0.35, 0.72), ogre)
+				b.part(
+					"Leg",
+					Enum.PartType.Cylinder,
+					Vector3.new(0.32, 0.16, 0.16),
+					CFrame.new(x + side * 0.13, -0.84, 1.08) * VERTICAL,
+					ogre
+				)
+			end
+		end
+		b.mounts(Vector3.new(0, 0.1, -1.28), Vector3.new(0, -0.15, -1.4), Vector3.new(0, -0.15, -1.5))
+		b.pivots(Vector3.new(0, -0.15, -1.0), Vector3.new(0.38, -0.3, 0.85), Vector3.new(0.38, -0.68, 1.08))
+	end,
 }
 
 -- `accent` colors a Caster's robe and staff orb by its school.

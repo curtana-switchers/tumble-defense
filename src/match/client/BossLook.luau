@@ -2,7 +2,7 @@
 -- How a boss shows its attacks (Config.BOSS_ATTACKS, BossService). While it winds one up, its name pops over the
 -- boss with a warning sound and its telegraph lies on the floor in the attack's color, filling in toward the
 -- strike: a ring where a Slam or War Roar reaches or a boulder will land, a lane where a log will roll, an arrow
--- down the boss's own route where a Boar Charge will run. The
+-- down the boss's own route where a Boar Charge will run, a ring under each Mortar Barrage shell. The
 -- strike plays out: a Slam's dust and shockwave, a log rolling down its lane, a boulder (held overhead while it
 -- winds up) arcing to its ring, a Roar's ring and a Summon's burst. Logs and boulders in flight finish even if
 -- the boss is gone. Reads the boss's attributes (EnemyRules.ATTR); local to this client, built by the Enemy
@@ -34,8 +34,14 @@ local BARK = Color3.fromRGB(110, 75, 45)
 local STONE = Color3.fromRGB(130, 125, 120)
 local LOG_DIAMETER = 2.6
 local BOULDER_SIZE = 3
--- A boulder's arc peaks this high over the line from the throw to its ring.
+-- A boulder's arc peaks this high over the line from the throw to its ring; a mortar shell's higher.
 local BOULDER_PEAK = 12
+local SHELL_PEAK = 22
+local SHELL_SIZE = 1.6
+local SHELL_COLOR = Color3.fromRGB(45, 45, 50)
+local SMOKE = Color3.fromRGB(150, 145, 140)
+-- The most rings a Mortar Barrage shows (EnemyRules.bossTargetAttr).
+local MAX_SHELLS = 6
 -- A charge arrow's pieces follow the route this many studs at a time; every other one sits CHARGE_STAGGER higher,
 -- so where two meet on a bend they never share a plane.
 local CHARGE_STEP = 3
@@ -56,6 +62,8 @@ export type Look = {
 	-- wind-up starts).
 	pieces: { Part },
 	heads: { Part },
+	-- A Mortar Barrage's rings and their fills, one pair per shell.
+	shellRings: { { ring: Part, fill: Part } },
 	chargeAt: number,
 	-- The DrawAt and ShotAt last seen.
 	drawSeen: unknown,
@@ -156,17 +164,26 @@ local function rollLog(from: Vector3, to: Vector3, at: number, stats: Types.Boss
 end
 
 -- A boulder thrown from `from` at server time `at`, landing on `target` `stats.flight` seconds later.
-local function throwBoulder(from: Vector3, target: Vector3, at: number, stats: Types.BossAttackStats)
+-- A boulder (or a mortar shell: `size`, `color`, `peak`) thrown from `from` at server time `at`, landing on
+-- `target` `stats.flight` seconds later.
+local function throwBoulder(
+	from: Vector3,
+	target: Vector3,
+	at: number,
+	stats: Types.BossAttackStats,
+	size: number,
+	color: Color3,
+	peak: number
+)
 	local folder = workspace:FindFirstChild("EnemyVisuals") or workspace
-	local rock = newPart("Boulder", Enum.PartType.Ball, Vector3.one * BOULDER_SIZE, STONE, folder)
+	local rock = newPart("Boulder", Enum.PartType.Ball, Vector3.one * size, color, folder)
 	rock.Material = Enum.Material.Slate
 	rock.Transparency = 0
 	local flight = math.max(stats.flight or 1, 0.05)
-	local landing = target + Vector3.new(0, BOULDER_SIZE / 2, 0)
-	Sounds.play("BossThrow", from)
+	local landing = target + Vector3.new(0, size / 2, 0)
 	table.insert(flights, function(time)
 		local t = math.clamp((time - at) / flight, 0, 1)
-		rock.CFrame = CFrame.new(from:Lerp(landing, t) + Vector3.new(0, BossRules.arc(t, BOULDER_PEAK), 0))
+		rock.CFrame = CFrame.new(from:Lerp(landing, t) + Vector3.new(0, BossRules.arc(t, peak), 0))
 			* CFrame.Angles(t * 6, t * 4, 0)
 		if t >= 1 then
 			Effects.burst(target, STONE, 30, 40, 1)
@@ -206,6 +223,16 @@ function BossLook.new(parent: Instance, drawAt: unknown, shotAt: unknown): Look
 			newPart("ChargeHead", Enum.PartType.Wedge, Vector3.one, Color3.new(1, 0, 0), parent),
 		},
 		chargeAt = 0,
+		shellRings = (function()
+			local list = {}
+			for i = 1, MAX_SHELLS do
+				list[i] = {
+					ring = newPart("ShellRing", Enum.PartType.Cylinder, Vector3.one, Color3.new(1, 0, 0), parent),
+					fill = newPart("ShellRingFill", Enum.PartType.Cylinder, Vector3.one, Color3.new(1, 0, 0), parent),
+				}
+			end
+			return list
+		end)(),
 		drawSeen = drawAt,
 		shotSeen = shotAt,
 	}
@@ -311,7 +338,18 @@ function BossLook.step(
 			elseif attackId == "LogRoll" then
 				rollLog(from, target, shotAt, stats)
 			elseif attackId == "Boulder" then
-				throwBoulder(head, target, shotAt, stats)
+				throwBoulder(head, target, shotAt, stats, BOULDER_SIZE, STONE, BOULDER_PEAK)
+				Sounds.play("BossThrow", head)
+			elseif attackId == "Mortar" then
+				local mouth = center + Vector3.new(0, radius * 1.1, 0)
+				for i = 1, MAX_SHELLS do
+					local point = attributes[EnemyRules.bossTargetAttr(i)]
+					if typeof(point) == "Vector3" then
+						throwBoulder(mouth, point, shotAt, stats, SHELL_SIZE, SHELL_COLOR, SHELL_PEAK)
+					end
+				end
+				Effects.burst(mouth, SMOKE, 30, 20, 1.5)
+				Sounds.play("MortarFire", mouth)
 			elseif attackId == "Roar" then
 				shockwave(from, stats.radius or 0, stats.color)
 				Effects.popText(head + Vector3.new(0, 2, 0), "ROAR!", stats.color, true)
@@ -341,7 +379,7 @@ function BossLook.step(
 			showLane = true
 		elseif attackId == "Charge" then
 			showCharge = true
-		elseif attackId ~= "Summon" then
+		elseif attackId ~= "Summon" and attackId ~= "Mortar" then
 			local at = if attackId == "Boulder" then target :: Vector3 else from :: Vector3
 			local reach = stats.radius or 0
 			disc(look.ring, at, reach, BASE_LIFT)
@@ -375,6 +413,24 @@ function BossLook.step(
 		progress,
 		if stats then stats.color else Color3.new(1, 0, 0)
 	)
+	-- Mortar rings: filling in while it loads, full until the shells land.
+	local shelling = stats ~= nil
+		and attackId == "Mortar"
+		and (winding or (typeof(shotAt) == "number" and time < shotAt + (stats.flight or 0)))
+	for i, pair in look.shellRings do
+		local point = attributes[EnemyRules.bossTargetAttr(i)]
+		if shelling and stats and typeof(point) == "Vector3" then
+			local reach = stats.radius or 0
+			pair.ring.Color, pair.fill.Color = stats.color, stats.color
+			disc(pair.ring, point, reach, BASE_LIFT)
+			disc(pair.fill, point, math.max(reach * (if winding then progress else 1), 0.1), FILL_LIFT)
+			pair.ring.Transparency = BASE_FADE
+			pair.fill.Transparency = FILL_FADE + pulse
+		else
+			pair.ring.Transparency = 1
+			pair.fill.Transparency = 1
+		end
+	end
 	look.ring.Transparency = if showRing then BASE_FADE else 1
 	look.ringFill.Transparency = if showRing then FILL_FADE + pulse else 1
 	look.lane.Transparency = if showLane then BASE_FADE else 1
