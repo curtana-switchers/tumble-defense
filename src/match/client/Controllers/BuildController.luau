@@ -31,7 +31,7 @@
 -- preview moves to the tapped cell (Place, Turn and Cancel buttons; Line starts a line at it for a `line` defense,
 -- then taps pick its end), or a tapped defense gets its card (tapping
 -- off it goes back to the crosshair; in combat only a tap shows a card, and an attack clears it). A Loadout button stands in for B. The touch layout has fingertip-sized
--- slots in a grid at the top right under their hint, and the card at the top left under Surrender with its
+-- slots in a grid at the top right under their hint (each its defense's model over its price, no name), and the card at the top left under Surrender with its
 -- Upgrade and Sell in the touch controls (Sell where Loadout was; in combat over the Aim button; Upgrade turns into
 -- Repair while it is damaged; `isManaging`). Roblox's player list, which opens over that
 -- corner, is off while the touch layout is on.
@@ -48,6 +48,7 @@ local FlowField = require(ReplicatedStorage.Shared.FlowField)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
@@ -55,6 +56,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local OfferCard = require(script.Parent.OfferCard)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local Sounds = require(script.Parent.Parent.Sounds)
+local Thumbnail = require(ReplicatedStorage.Shared.Thumbnail)
 local TouchControls = require(script.Parent.TouchControls)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -72,7 +74,6 @@ local CARD_HEIGHT = 254
 -- Without its buttons, on touch screens; there it sits below MatchHud's touch vote panel (Ui.TAP + 2 PAD tall).
 local TOUCH_CARD_Y = Ui.TAP + 2 * Ui.PAD + Ui.GAP
 local TOUCH_CARD_HEIGHT = Ui.TOUCH_TOP_LEFT - TOUCH_CARD_Y
-local CARD_TEXT_SIZE = 16
 local FITS_COLOR = Color3.fromRGB(90, 230, 110)
 local MISSES_COLOR = Color3.fromRGB(250, 200, 60)
 local LANE_COLOR = Color3.fromRGB(255, 240, 150)
@@ -216,9 +217,8 @@ function BuildController.start()
 
 	local panel = Ui.panel(gui, "Build")
 	Ui.scaled(panel)
-	local titleLabel = Ui.line(panel, "Title", 6, 26)
-	local hintLabel = Ui.line(panel, "Hint", 0, 34)
-	hintLabel.TextWrapped = true
+	local titleLabel = Ui.line(panel, "Title", 6, 26, nil, "Heading")
+	local hintLabel = Ui.line(panel, "Hint", 0, 34, nil, "Small")
 
 	local menuOpen = false
 	local function setMenu(open: boolean)
@@ -293,7 +293,14 @@ function BuildController.start()
 	local function entry(index: number): Types.DefenseId?
 		return if index <= Config.LOADOUT_SLOTS then slots[index] else ALWAYS[index - Config.LOADOUT_SLOTS]
 	end
+	-- Each slot button: its defense's model with its key on a brass tab (with a keyboard), its name, and its price
+	-- after a coin.
 	local buttons: { TextButton } = {}
+	local slotViews: { ViewportFrame } = {}
+	local slotNames: { TextLabel } = {}
+	local slotKeys: { TextLabel } = {}
+	local slotPrices: { Icons.Tag } = {}
+	local slotShown: { [number]: string | false } = {}
 	for index = 1, Config.LOADOUT_SLOTS + #ALWAYS do
 		local button = Ui.button(panel, `Slot{index}`)
 		button.Activated:Connect(function()
@@ -302,7 +309,26 @@ function BuildController.start()
 				choose(id)
 			end
 		end)
-		buttons[index] = button
+		local view = Thumbnail.new(button)
+		local key = Ui.label(button, "Key", nil, "Small")
+		key.Position = UDim2.fromOffset(-4, -1)
+		key.Size = UDim2.fromOffset(18, 16)
+		key.BackgroundTransparency = 0
+		key.BackgroundColor3 = COLOR.Brass
+		key.TextColor3 = COLOR.Ink
+		key.TextStrokeTransparency = 1
+		key.ZIndex = 2
+		local keyCorner = Instance.new("UICorner")
+		keyCorner.CornerRadius = UDim.new(0, 4)
+		keyCorner.Parent = key
+		slotKeys[index] = key
+		local name = Ui.label(button, "ItemName")
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		name.TextWrapped = false
+		local price = Icons.tag(button, "Price", "Small")
+		price.label.TextColor3 = COLOR.Coin
+		buttons[index], slotViews[index], slotNames[index], slotPrices[index] = button, view, name, price
+		slotShown[index] = false
 	end
 
 	-- The managed defense's card in `cardSpot`, which covers the build menu: left of its top in the build phase,
@@ -314,11 +340,11 @@ function BuildController.start()
 	Ui.scaled(cardSpot)
 	local card = Ui.panel(cardSpot, "Card")
 	card.Visible = false
-	local cardTitle = Ui.line(card, "Title", 6, 26)
-	local cardState = Ui.line(card, "State", 34, 18)
+	local cardTitle = Ui.line(card, "Title", 6, 26, nil, "Heading")
+	local cardState = Icons.tag(card, "State")
+	cardState.frame.AnchorPoint = Vector2.new(0.5, 0)
+	cardState.frame.Position = UDim2.new(0.5, 0, 0, 32)
 	local cardNext = Ui.line(card, "Next", 58, 72)
-	cardNext.TextScaled = false
-	cardNext.TextSize = CARD_TEXT_SIZE
 	cardNext.TextXAlignment = Enum.TextXAlignment.Left
 	cardNext.TextYAlignment = Enum.TextYAlignment.Top
 	local upgradeButton = Ui.button(card, "Upgrade")
@@ -331,6 +357,15 @@ function BuildController.start()
 	sellButton.Position = UDim2.fromOffset(Ui.PAD, 214)
 	sellButton.Size = UDim2.new(1, -2 * Ui.PAD, 0, BUTTON_HEIGHT - 4)
 	Ui.paint(sellButton, COLOR.Sell)
+	-- Each card button: its words on the left, its price after a coin on the right.
+	local function priced(button: TextButton): Icons.Tag
+		button.TextXAlignment = Enum.TextXAlignment.Left
+		local price = Icons.tag(button, "Price")
+		price.frame.AnchorPoint = Vector2.new(1, 0.5)
+		price.frame.Position = UDim2.fromScale(1, 0.5)
+		return price
+	end
+	local upgradePrice, repairPrice, sellPrice = priced(upgradeButton), priced(repairButton), priced(sellButton)
 
 	-- Right middle; on touch screens top right as a grid of big slots with the hint over them (MatchHud's status
 	-- panel already says BUILD), keeping the bottom corners for touch controls.
@@ -351,10 +386,23 @@ function BuildController.start()
 		titleLabel.Text = Ui.hint(`BUILD · [{MENU_KEY.Name}] loadout`)
 		hintLabel.Position = UDim2.fromOffset(Ui.PAD, if touch then 6 else height - 42)
 		hintLabel.Size = UDim2.new(1, -2 * Ui.PAD, 0, if touch then 26 else 34)
+		-- The button's padding leaves this much of its height inside.
+		local inner = slotHeight - 4
+		local viewSize = if touch then inner - 22 else inner
 		for index, button in buttons do
 			local column, row = (index - 1) % columns, (index - 1) // columns
 			button.Position = UDim2.fromOffset(Ui.PAD + column * (each + Ui.GAP), 36 + row * (slotHeight + Ui.GAP))
 			button.Size = UDim2.fromOffset(each, slotHeight)
+			local view, name, price = slotViews[index], slotNames[index], slotPrices[index]
+			view.AnchorPoint = Vector2.new(if touch then 0.5 else 0, 0)
+			view.Position = UDim2.fromScale(if touch then 0.5 else 0, 0)
+			view.Size = UDim2.fromOffset(viewSize, viewSize)
+			name.Visible = not touch
+			name.Position = UDim2.fromOffset(viewSize + 4, 0)
+			name.Size = UDim2.new(1, -viewSize - 48, 1, 0)
+			slotKeys[index].Visible = not touch
+			price.frame.AnchorPoint = if touch then Vector2.new(0.5, 1) else Vector2.new(1, 0.5)
+			price.frame.Position = if touch then UDim2.fromScale(0.5, 1) else UDim2.fromScale(1, 0.5)
 		end
 
 		cardSpot.AnchorPoint = if touch then Vector2.zero else panel.AnchorPoint
@@ -629,7 +677,27 @@ function BuildController.start()
 	loadoutButton.Activated:Connect(function()
 		setMenu(not menuOpen)
 	end)
+	-- A round touch button showing an icon over a price after a coin; with no icon, its own words instead.
+	local function iconPad(button: TextButton): (kind: Icons.Kind?, text: string) -> ()
+		local icon = Icons.make(button, "Upgrade", 28)
+		icon.Position = UDim2.fromScale(0.5, 0.34)
+		local price = Icons.tag(button, "Price", "Small")
+		price.frame.AnchorPoint = Vector2.new(0.5, 0.5)
+		price.frame.Position = UDim2.fromScale(0.5, 0.74)
+		local shown: Icons.Kind? = nil
+		return function(kind: Icons.Kind?, text: string)
+			if kind and kind ~= shown then
+				Icons.paint(icon, kind)
+			end
+			shown = kind
+			icon.Visible = kind ~= nil
+			price.frame.Visible = kind ~= nil
+			price.set("Coin", text)
+			button.Text = if kind then "" else text
+		end
+	end
 	local touchUpgrade = TouchControls.add("Upgrade", "UpperJump")
+	local showTouchUpgrade = iconPad(touchUpgrade)
 	touchUpgrade.Activated:Connect(function()
 		if needsRepair(hovered) then
 			repair()
@@ -638,6 +706,7 @@ function BuildController.start()
 		end
 	end)
 	local touchSell = TouchControls.add("Sell", "Second")
+	local showTouchSell = iconPad(touchSell)
 	touchSell.Activated:Connect(sell)
 	Ui.paint(touchSell, COLOR.Sell)
 
@@ -663,8 +732,8 @@ function BuildController.start()
 			elseif broken then "BROKEN"
 			elseif dazedFor > 0 then `Dazed · {math.ceil(dazedFor)}s`
 			else "Working"
-		cardState.Text = `HP {math.ceil(hp)}/{maxHp} · {status}`
-		cardState.TextColor3 = if broken then COLOR.Bad else COLOR.Cream
+		cardState.set("Heart", `{math.ceil(hp)}/{maxHp} · {status}`)
+		cardState.label.TextColor3 = if broken then COLOR.Bad else COLOR.Cream
 		local nextTier = UpgradeRules.nextTier(id, tier)
 		if nextTier then
 			local lines = { `Tier {tier + 1}:` }
@@ -672,30 +741,35 @@ function BuildController.start()
 				table.insert(lines, string.format("  %s %g → %g", change.label, change.from, change.to))
 			end
 			cardNext.Text = table.concat(lines, "\n")
-			upgradeButton.Text = `{Ui.key(UPGRADE_KEY.Name)}Upgrade · {nextTier.cost}`
-			touchUpgrade.Text = `UPGRADE\n{nextTier.cost}`
+			upgradeButton.Text = `{Ui.key(UPGRADE_KEY.Name)}Upgrade`
+			upgradePrice.set("Coin", tostring(nextTier.cost))
+			showTouchUpgrade("Upgrade", tostring(nextTier.cost))
 		else
 			cardNext.Text = if upgradable then "Fully upgraded" else "No upgrades"
 			upgradeButton.Text = if upgradable then "Max tier" else "No upgrades"
-			touchUpgrade.Text = if upgradable then "MAX" else "—"
+			showTouchUpgrade(nil, if upgradable then "MAX" else "—")
 		end
+		upgradePrice.frame.Visible = nextTier ~= nil
 		local able = UpgradeRules.problem(id, tier, coins) == nil and not broken
 		Ui.paint(upgradeButton, if able then COLOR.Good else COLOR.Off, able)
 		Ui.paint(touchUpgrade, if able then COLOR.Good else COLOR.Off, able)
 		local mayRepair = hp < maxHp and not repairing
 		repairButton.Text = if repairing
 			then "Repairing…"
-			elseif mayRepair then `{Ui.key(REPAIR_KEY.Name)}Repair · {repairCost}`
-			else "Repair · not damaged"
+			elseif mayRepair then `{Ui.key(REPAIR_KEY.Name)}Repair`
+			else "Not damaged"
+		repairPrice.set("Coin", tostring(repairCost))
+		repairPrice.frame.Visible = mayRepair
 		local affordable = mayRepair and coins >= repairCost
 		Ui.paint(repairButton, if affordable then COLOR.Good else COLOR.Off, affordable)
 		if mayRepair then
-			touchUpgrade.Text = `REPAIR\n{repairCost}`
+			showTouchUpgrade("Repair", tostring(repairCost))
 			Ui.paint(touchUpgrade, if affordable then COLOR.Good else COLOR.Off, affordable)
 		end
 		local refund = BuildRules.refund(defense:GetAttribute(ATTR.Spent) :: number? or 0, hp, maxHp)
-		sellButton.Text = `{Ui.key(SELL_KEY.Name)}Sell · {refund}`
-		touchSell.Text = `SELL\n{refund}`
+		sellButton.Text = `{Ui.key(SELL_KEY.Name)}Sell`
+		sellPrice.set("Coin", tostring(refund))
+		showTouchSell("Sell", tostring(refund))
 	end
 
 	UserInputService.InputBegan:Connect(function(input, processed)
@@ -1073,15 +1147,21 @@ function BuildController.start()
 			local id = entry(index)
 			local stats = id and Config.DEFENSES[id]
 			local affordable = stats ~= nil and coins >= stats.cost
-			local key = Ui.key(
-				if index <= Config.LOADOUT_SLOTS
-					then tostring(index)
-					else ALWAYS_KEYS[index - Config.LOADOUT_SLOTS].Name
-			)
-			local split = if Ui.touchOnly() then "\n" else " · "
-			button.Text = if stats then `{key}{stats.displayName}{split}{stats.cost}` else `{key}Empty`
+			slotKeys[index].Text = if index <= Config.LOADOUT_SLOTS
+				then tostring(index)
+				else ALWAYS_KEYS[index - Config.LOADOUT_SLOTS].Name
+			if slotShown[index] ~= (id or false) then
+				slotShown[index] = id or false
+				Thumbnail.show(slotViews[index], id)
+			end
+			slotNames[index].Text = if stats then stats.displayName else "Empty"
+			slotPrices[index].set(if stats then "Coin" else nil, if stats then tostring(stats.cost) else "")
 			local color = if stats and id == selected then stats.color elseif affordable then nil else COLOR.Off
 			Ui.paint(button, color, affordable)
+			local faded = if affordable then 0 else 0.45
+			slotNames[index].TextTransparency = faded
+			slotPrices[index].label.TextTransparency = faded
+			slotViews[index].ImageTransparency = faded
 		end
 	end)
 end

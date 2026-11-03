@@ -52,10 +52,11 @@ function Products.price(kind: Kind, key: string): number?
 	return if typeof(price) == "number" then price else nil
 end
 
--- The price for buttons: "R$ 25", or "Robux" while unknown.
+-- The price for buttons: the Robux glyph (U+E002, drawn by every Roblox font) and the price, or "Robux" while
+-- unknown.
 function Products.priceText(kind: Kind, key: string): string
 	local price = Products.price(kind, key)
-	return if price then `R$ {price}` else "Robux"
+	return if price then `\u{E002}{price}` else "Robux"
 end
 
 -- Why `key` can't be bought here ("Not for sale yet": a placeholder id 0 on a live server, which Marketplace

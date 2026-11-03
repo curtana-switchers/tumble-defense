@@ -1,6 +1,6 @@
 --!strict
 -- The perk card pick (phase Perk): the cards PerkService dealt this player (PerkOffers), side by side, each with
--- its kind, what it goes on, its effect and tradeoff and the slot it takes. Click or tap a card, or press 1-3
+-- its kind (named on its ribbon, drawn on its badge: Icons), what it goes on, its effect and tradeoff and the slot it takes. Click or tap a card, or press 1-3
 -- (RequestPickPerk). After the pick it shows the chosen card, "Waiting for other players" and who is still
 -- picking (their PerkPicked attribute). A timer bar shows how
 -- long is left (a random card is taken then) and how many have picked; the bottom line lists the player's perks.
@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local Products = require(ReplicatedStorage.Shared.Products)
@@ -53,7 +54,8 @@ type CardView = {
 	button: TextButton,
 	ribbon: TextLabel,
 	slot: TextLabel,
-	badge: TextLabel,
+	badge: Frame,
+	icon: Frame,
 	name: TextLabel,
 	target: TextLabel,
 	text: TextLabel,
@@ -63,11 +65,9 @@ type CardView = {
 
 local PerkMenu = {}
 
--- A wrapping label `height` tall, `y` down a card, inset each side.
-local function cardLine(card: Instance, name: string, y: number, height: number): TextLabel
-	local label = Ui.line(card, name, y, height)
-	label.TextWrapped = true
-	return label
+-- A label `height` tall in role `role`, `y` down a card, inset each side.
+local function cardLine(card: Instance, name: string, y: number, height: number, role: Ui.TextRole): TextLabel
+	return Ui.line(card, name, y, height, nil, role)
 end
 
 -- The panel's width for `count` cards.
@@ -83,7 +83,7 @@ local function makeCard(panel: Frame, index: number): CardView
 	if padding then
 		padding:Destroy()
 	end
-	local ribbon = Ui.label(button, "Ribbon")
+	local ribbon = Ui.label(button, "Ribbon", nil, "Small")
 	ribbon.Size = UDim2.new(1, 0, 0, 24)
 	ribbon.BackgroundTransparency = 0
 	ribbon.TextXAlignment = Enum.TextXAlignment.Left
@@ -92,17 +92,18 @@ local function makeCard(panel: Frame, index: number): CardView
 	ribbonPadding.PaddingTop = UDim.new(0, 3)
 	ribbonPadding.PaddingBottom = UDim.new(0, 3)
 	ribbonPadding.Parent = ribbon
-	local slot = Ui.label(ribbon, "Slot")
+	local slot = Ui.label(ribbon, "Slot", nil, "Small")
 	slot.AnchorPoint = Vector2.new(1, 0)
 	slot.Position = UDim2.new(1, -8, 0, 0)
 	slot.Size = UDim2.fromScale(0.5, 1)
 	slot.TextXAlignment = Enum.TextXAlignment.Right
-	local badge = Ui.label(button, "Badge")
+	local badge = Instance.new("Frame")
+	badge.Name = "Badge"
 	badge.AnchorPoint = Vector2.new(0.5, 0)
 	badge.Position = UDim2.new(0.5, 0, 0, 32)
 	badge.Size = UDim2.fromOffset(48, 48)
-	badge.BackgroundTransparency = 0
 	badge.BackgroundColor3 = COLOR.WoodLight
+	badge.Parent = button
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(1, 0)
 	corner.Parent = badge
@@ -111,16 +112,14 @@ local function makeCard(panel: Frame, index: number): CardView
 	stroke.Thickness = 2
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = badge
-	local badgePadding = Instance.new("UIPadding")
-	badgePadding.PaddingTop = UDim.new(0, 10)
-	badgePadding.PaddingBottom = UDim.new(0, 10)
-	badgePadding.Parent = badge
-	local name = cardLine(button, "Name", 86, 28)
-	local target = cardLine(button, "Target", 114, 18)
+	local icon = Icons.make(badge, "Boon", 32)
+	icon.Position = UDim2.fromScale(0.5, 0.5)
+	local name = cardLine(button, "Name", 86, 28, "Heading")
+	local target = cardLine(button, "Target", 114, 18, "Small")
 	target.TextColor3 = COLOR.Brass
-	local text = cardLine(button, "Text", 138, 44)
-	local tradeoff = cardLine(button, "Tradeoff", 184, 32)
-	local footer = cardLine(button, "Footer", 222, 20)
+	local text = cardLine(button, "Text", 138, 44, "Small")
+	local tradeoff = cardLine(button, "Tradeoff", 184, 32, "Small")
+	local footer = cardLine(button, "Footer", 222, 20, "Small")
 	footer.TextXAlignment = Enum.TextXAlignment.Left
 	footer.TextColor3 = COLOR.Cream
 	footer.TextTransparency = 0.3
@@ -129,21 +128,13 @@ local function makeCard(panel: Frame, index: number): CardView
 		ribbon = ribbon,
 		slot = slot,
 		badge = badge,
+		icon = icon,
 		name = name,
 		target = target,
 		text = text,
 		tradeoff = tradeoff,
 		footer = footer,
 	}
-end
-
--- "Hair Trigger" -> "HT", "Cleave" -> "CL".
-local function initials(name: string): string
-	local letters = ""
-	for word in string.gmatch(name, "%a+") do
-		letters ..= string.sub(word, 1, 1)
-	end
-	return if #letters >= 2 then string.sub(letters, 1, 2) else string.upper(string.sub(name, 1, 2))
 end
 
 -- What a card goes on and the slot line under it, for a player with `set` and `weapon`.
@@ -191,7 +182,7 @@ function PerkMenu.start()
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.fromOffset(WIDTH, HEIGHT)
 	Ui.scaled(panel)
-	local title = Ui.line(panel, "Round", 22, 26)
+	local title = Ui.line(panel, "Round", 22, 26, nil, "Heading")
 	title.TextColor3 = COLOR.Coin
 	local cards: { CardView } = {}
 	for index = 1, MAX_CARDS do
@@ -211,24 +202,22 @@ function PerkMenu.start()
 		Ui.placeInRow(odds, width, 2, 3, PRODUCTS_Y, PRODUCTS_HEIGHT)
 		Ui.placeInRow(extraButton, width, 3, 3, PRODUCTS_Y, PRODUCTS_HEIGHT)
 	end
-	local waiting = Ui.line(panel, "Waiting", CARDS_Y + CARD_HEIGHT / 2 - 20, 40)
+	local waiting = Ui.line(panel, "Waiting", CARDS_Y + CARD_HEIGHT / 2 - 20, 40, nil, "Heading")
 	local trough, fill, timerLabel = Ui.bar(panel, "Timer")
 	trough.Position = UDim2.fromOffset(Ui.PAD, CARDS_Y + CARD_HEIGHT + 10)
 	trough.Size = UDim2.new(1, -2 * Ui.PAD, 0, 26)
 	fill.BackgroundColor3 = COLOR.Coin
-	local owned = Ui.line(panel, "Owned", HEIGHT - 36, 22)
+	local owned = Ui.line(panel, "Owned", HEIGHT - 36, 22, nil, "Small")
 	owned.TextColor3 = COLOR.Cream
 	rerollButton = Ui.button(panel, "Reroll")
 	extraButton = Ui.button(panel, "Extra")
 	for _, button in { rerollButton, extraButton } do
 		Ui.paint(button, COLOR.Robux)
 	end
-	odds = Ui.label(panel, "Odds", "Random: every perk that fits is equally likely")
-	odds.TextWrapped = true
+	odds = Ui.label(panel, "Odds", "Random: every perk that fits is equally likely", "Small")
 	odds.TextTransparency = 0.25
 	-- After the pick, in the products row: the teammates still picking.
-	local stillPicking = Ui.line(panel, "StillPicking", PRODUCTS_Y, PRODUCTS_HEIGHT)
-	stillPicking.TextWrapped = true
+	local stillPicking = Ui.line(panel, "StillPicking", PRODUCTS_Y, PRODUCTS_HEIGHT, nil, "Small")
 	stillPicking.TextColor3 = COLOR.Coin
 	layout(Config.PERK_CARDS)
 
@@ -331,7 +320,9 @@ function PerkMenu.start()
 			view.ribbon.Text = stats.kind
 			view.ribbon.BackgroundColor3 = KIND_COLOR[stats.kind]
 			view.slot.Text = side
-			view.badge.Text = initials(stats.displayName)
+			if view.icon:GetAttribute("Icon") ~= stats.kind then
+				Icons.paint(view.icon, stats.kind)
+			end
 			view.badge.BackgroundColor3 = KIND_COLOR[stats.kind]
 			view.name.Text = stats.displayName
 			view.target.Text = target

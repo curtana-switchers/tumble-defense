@@ -2,13 +2,16 @@
 -- Client only, used by both places: the one UI look (Tinker's Keep: dark wood framed in brass, cream text) and
 -- its responsive layout. Every screen is made with `screen` (inside the safe area) and every top-level panel is
 -- `scaled`: one UIScale for all, from the safe area's size against REFERENCE, so the same pixel layout fits a
--- phone and a 1080p screen. Inside a panel, keep laying things out in pixels.
+-- phone and a 1080p screen; a panel taller than the safe area (less margins) shrinks a little more to fit it.
+-- Inside a panel, keep laying things out in pixels.
 -- Key hints ([F], [B] ...) only show with a keyboard (`key`, `hint`); `onLayout` runs a function now and
 -- whenever that changes, so touch screens can keep their bottom corners free for touch controls. A device with
 -- both touch and a keyboard switches with the last input it got. On touch screens every button is at least
 -- `TAP` panel pixels tall (`tap`), about a fingertip on screen even at the smallest scale.
 -- Studio tests can force the touch layout and the scale with the LocalPlayer's UiTouchTest (boolean) and
 -- UiScaleTest (number) attributes. `toast` says why an action was refused.
+-- Text never scales to its box: every label and button has a role (TEXT) with one size, so the same kind of text
+-- is the same size everywhere whatever its length. Text that doesn't fit wraps, then ends in "...".
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -41,6 +44,16 @@ Ui.COLOR = table.freeze({
 	Low = Color3.fromRGB(235, 70, 60),
 	Core = Color3.fromRGB(90, 225, 245),
 })
+-- Text sizes in panel pixels, one per role: Hero (wave banner, end screen), Title (menu plaques, big counters),
+-- Heading (panel and card titles), Body (most lines and buttons), Small (sub-lines, notes, fine print).
+export type TextRole = "Hero" | "Title" | "Heading" | "Body" | "Small"
+Ui.TEXT = table.freeze({
+	Hero = 56,
+	Title = 26,
+	Heading = 20,
+	Body = 16,
+	Small = 13,
+})
 -- Gap between a top-level panel and the safe area's edge, in screen pixels.
 Ui.MARGIN = 12
 -- Inner padding of panels and gap between buttons, in panel pixels.
@@ -59,6 +72,8 @@ local OFF_TEXT = 0.45
 local REFERENCE = Vector2.new(1280, 720)
 local MIN_SCALE = 0.55
 local MAX_SCALE = 1.25
+-- Room kept over a panel for a menu's title plaque, in screen pixels.
+local PLAQUE_ROOM = 20
 -- The smallest a touch target should be on screen, in screen pixels.
 local TOUCH_TARGET = 44
 local TOUCH_TEST = "UiTouchTest"
@@ -78,7 +93,8 @@ Ui.TOUCH_TOP_LEFT = Ui.TAP + 3 * Ui.PAD + Ui.GAP + 126
 
 type LayoutListener = (touch: boolean) -> ()
 
-local scales: { [UIScale]: true } = {}
+-- Each scaled panel's UIScale and the panel.
+local scales: { [UIScale]: GuiObject } = {}
 local layoutListeners: { LayoutListener } = {}
 local scale = 1
 local probe: ScreenGui? = nil
@@ -109,15 +125,17 @@ local function rescale()
 	end
 	local fit = math.min(size.X / REFERENCE.X, size.Y / REFERENCE.Y)
 	local forced = test(SCALE_TEST)
-	local now = if typeof(forced) == "number"
-		then forced
-		else math.clamp(math.round(fit * 100) / 100, MIN_SCALE, MAX_SCALE)
-	if now == scale then
-		return
-	end
-	scale = now
-	for uiScale in scales do
-		uiScale.Scale = scale
+	scale = if typeof(forced) == "number" then forced else math.clamp(math.round(fit * 100) / 100, MIN_SCALE, MAX_SCALE)
+	-- A menu's plaque sticks out above it.
+	local room = size.Y - 2 * Ui.MARGIN - PLAQUE_ROOM
+	for uiScale, object in scales do
+		local tall = object.Size.Y.Offset
+		local fitted = if tall > 0 and object.Size.Y.Scale == 0
+			then math.min(scale, math.floor(room / tall * 100) / 100)
+			else scale
+		if uiScale.Scale ~= fitted then
+			uiScale.Scale = fitted
+		end
 	end
 end
 
@@ -176,6 +194,15 @@ local function addShade(parent: Instance, bottom: number)
 	gradient.Parent = parent
 end
 
+-- Gives `object` role `role`'s text size, wrapping and ending in "..." when it doesn't fit its box.
+function Ui.text(object: TextLabel | TextButton, role: TextRole)
+	local text = object :: TextLabel
+	text.TextScaled = false
+	text.TextSize = (Ui.TEXT :: any)[role]
+	text.TextWrapped = true
+	text.TextTruncate = Enum.TextTruncate.AtEnd
+end
+
 -- True on touch screens without a keyboard (or last touched): no key hints, bottom corners kept for touch
 -- controls.
 function Ui.touchOnly(): boolean
@@ -226,7 +253,7 @@ end
 -- Makes `object` (a top-level panel) grow and shrink with the screen, around its AnchorPoint.
 function Ui.scaled(object: GuiObject): UIScale
 	local uiScale = Instance.new("UIScale")
-	scales[uiScale] = true
+	scales[uiScale] = object
 	uiScale.Destroying:Connect(function()
 		scales[uiScale] = nil
 	end)
@@ -272,9 +299,12 @@ function Ui.menu(parent: Instance, name: string, title: string): Frame
 	plaque.AnchorPoint = Vector2.new(0.5, 0.5)
 	plaque.Position = UDim2.fromScale(0.5, 0)
 	plaque.Size = UDim2.fromOffset(170, 34)
+	plaque.AutomaticSize = Enum.AutomaticSize.X
 	plaque.BackgroundColor3 = COLOR.Brass
 	plaque.Font = Ui.FONT
-	plaque.TextScaled = true
+	Ui.text(plaque, "Title")
+	plaque.TextWrapped = false
+	plaque.TextTruncate = Enum.TextTruncate.None
 	plaque.TextColor3 = COLOR.Ink
 	plaque.Text = title
 	plaque.ZIndex = 3
@@ -283,19 +313,19 @@ function Ui.menu(parent: Instance, name: string, title: string): Frame
 	addStroke(plaque, COLOR.BrassDark, BUTTON_BORDER)
 	addShade(plaque, 0.75)
 	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0, 4)
-	padding.PaddingBottom = UDim.new(0, 4)
+	padding.PaddingLeft = UDim.new(0, 14)
+	padding.PaddingRight = UDim.new(0, 14)
 	padding.Parent = plaque
 	return panel
 end
 
--- Cream text with a dark outline, scaled to fit its box. Place and size it yourself.
-function Ui.label(parent: Instance, name: string, text: string?): TextLabel
+-- Cream text with a dark outline in role `role` (default Body). Place and size it yourself.
+function Ui.label(parent: Instance, name: string, text: string?, role: TextRole?): TextLabel
 	local label = Instance.new("TextLabel")
 	label.Name = name
 	label.BackgroundTransparency = 1
 	label.Font = Ui.FONT
-	label.TextScaled = true
+	Ui.text(label, role or "Body")
 	label.TextColor3 = COLOR.Cream
 	label.TextStrokeColor3 = COLOR.Ink
 	label.TextStrokeTransparency = TEXT_OUTLINE
@@ -305,21 +335,22 @@ function Ui.label(parent: Instance, name: string, text: string?): TextLabel
 end
 
 -- A label across `parent` (inset by PAD each side), `y` pixels down and `height` tall.
-function Ui.line(parent: Instance, name: string, y: number, height: number, text: string?): TextLabel
-	local label = Ui.label(parent, name, text)
+function Ui.line(parent: Instance, name: string, y: number, height: number, text: string?, role: TextRole?): TextLabel
+	local label = Ui.label(parent, name, text, role)
 	label.Position = UDim2.fromOffset(Ui.PAD, y)
 	label.Size = UDim2.new(1, -2 * Ui.PAD, 0, height)
 	return label
 end
 
--- A chunky wood button with a brass rim. Place and size it yourself; colour it with `paint`.
-function Ui.button(parent: Instance, name: string, text: string?): TextButton
+-- A chunky wood button with a brass rim, text in role `role` (default Body). Place and size it yourself; colour it
+-- with `paint`.
+function Ui.button(parent: Instance, name: string, text: string?, role: TextRole?): TextButton
 	local button = Instance.new("TextButton")
 	button.Name = name
 	button.BackgroundColor3 = COLOR.WoodLight
 	button.BorderSizePixel = 0
 	button.Font = Ui.FONT
-	button.TextScaled = true
+	Ui.text(button, role or "Body")
 	button.TextColor3 = COLOR.Cream
 	button.TextStrokeColor3 = COLOR.Ink
 	button.TextStrokeTransparency = TEXT_OUTLINE
@@ -330,8 +361,8 @@ function Ui.button(parent: Instance, name: string, text: string?): TextButton
 	local padding = Instance.new("UIPadding")
 	padding.PaddingLeft = UDim.new(0, 6)
 	padding.PaddingRight = UDim.new(0, 6)
-	padding.PaddingTop = UDim.new(0, 5)
-	padding.PaddingBottom = UDim.new(0, 5)
+	padding.PaddingTop = UDim.new(0, 2)
+	padding.PaddingBottom = UDim.new(0, 2)
 	padding.Parent = button
 	button.Parent = parent
 	return button
@@ -415,49 +446,7 @@ function Ui.bar(parent: Instance, name: string): (Frame, Frame, TextLabel)
 	local label = Ui.label(trough, "Label")
 	label.Size = UDim2.fromScale(1, 1)
 	label.ZIndex = 2
-	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0, 3)
-	padding.PaddingBottom = UDim.new(0, 3)
-	padding.Parent = label
 	return trough, fill, label
-end
-
--- A gold coin `size` pixels across, its middle at (`x`, `y`) of `parent`.
-function Ui.coin(parent: Instance, x: UDim, y: UDim, size: number): Frame
-	local coin = Instance.new("Frame")
-	coin.Name = "CoinIcon"
-	coin.AnchorPoint = Vector2.new(0.5, 0.5)
-	coin.Position = UDim2.new(x, y)
-	coin.Size = UDim2.fromOffset(size, size)
-	coin.BackgroundColor3 = COLOR.Coin
-	addCorner(coin, UDim.new(1, 0))
-	addStroke(coin, COLOR.BrassDark, 2)
-	local inner = Instance.new("Frame")
-	inner.AnchorPoint = Vector2.new(0.5, 0.5)
-	inner.Position = UDim2.fromScale(0.5, 0.5)
-	inner.Size = UDim2.fromScale(0.55, 0.55)
-	inner.BackgroundTransparency = 1
-	addCorner(inner, UDim.new(1, 0))
-	addStroke(inner, COLOR.BrassDark, 1.5)
-	inner.Parent = coin
-	coin.Parent = parent
-	return coin
-end
-
--- A cyan crystal (the Core) `size` pixels across, its middle at (`x`, `y`) of `parent`.
-function Ui.gem(parent: Instance, x: UDim, y: UDim, size: number): Frame
-	local gem = Instance.new("Frame")
-	gem.Name = "CoreIcon"
-	gem.AnchorPoint = Vector2.new(0.5, 0.5)
-	gem.Position = UDim2.new(x, y)
-	gem.Size = UDim2.fromOffset(size * 0.72, size * 0.72)
-	gem.Rotation = 45
-	gem.BackgroundColor3 = COLOR.Core
-	addCorner(gem, UDim.new(0, 2))
-	addStroke(gem, COLOR.Ink, 2)
-	addShade(gem, 0.6)
-	gem.Parent = parent
-	return gem
 end
 
 local toastLabel: TextLabel? = nil
@@ -477,8 +466,9 @@ function Ui.toast(text: string)
 		made.Position = UDim2.new(0.5, 0, 0, Ui.MARGIN)
 		made.Size = UDim2.fromOffset(0, TOAST_HEIGHT)
 		made.AutomaticSize = Enum.AutomaticSize.X
-		made.TextScaled = false
-		made.TextSize = 24
+		made.TextSize = Ui.TEXT.Heading
+		made.TextWrapped = false
+		made.TextTruncate = Enum.TextTruncate.None
 		made.BackgroundColor3 = COLOR.Bad
 		made.Visible = false
 		addCorner(made, UDim.new(0.5, 0))

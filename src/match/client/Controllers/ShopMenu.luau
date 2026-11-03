@@ -27,16 +27,20 @@ local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 local OfferCard = require(script.Parent.OfferCard)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local COLOR = Ui.COLOR
-local WIDTH = 560
-local TOUCH_WIDTH = 640
+-- Wide enough for the longest item name on one line.
+local WIDTH = 620
+local TOUCH_WIDTH = 680
 local OFFER_HEIGHT = 84
 local REROLL_HEIGHT = 36
+-- Three lines of reroll odds.
+local ODDS_HEIGHT = 48
 -- How far the title plaque sticks out above the panel (Ui.menu).
 local PLAQUE = 17
 
@@ -141,12 +145,11 @@ function ShopMenu.start()
 	end
 	placePanel = place
 
-	local coinsLabel = Ui.line(panel, "Coins", 40, 18)
-	coinsLabel.TextColor3 = COLOR.Coin
-	local oddsLabel = Ui.line(panel, "Odds", 0, 30)
-	oddsLabel.TextScaled = false
-	oddsLabel.TextSize = 14
-	oddsLabel.TextWrapped = true
+	local coinsTag = Icons.tag(panel, "Coins")
+	coinsTag.frame.AnchorPoint = Vector2.new(0.5, 0)
+	coinsTag.frame.Position = UDim2.new(0.5, 0, 0, 38)
+	coinsTag.label.TextColor3 = COLOR.Coin
+	local oddsLabel = Ui.line(panel, "Odds", 0, ODDS_HEIGHT, nil, "Small")
 
 	local close = Ui.closeButton(panel)
 	close.Activated:Connect(ShopMenu.close)
@@ -264,7 +267,7 @@ function ShopMenu.start()
 		local width = if touch then TOUCH_WIDTH else WIDTH
 		-- The round X sits over the corner on touch screens, so the lines start higher.
 		local y = if touch then 30 else 40
-		coinsLabel.Position = UDim2.fromOffset(Ui.PAD, y)
+		coinsTag.frame.Position = UDim2.new(0.5, 0, 0, y - 2)
 		y += 24
 		for index, item in offerItems do
 			Ui.placeInRow(item.button, width, index, Config.SHOP_OFFERS, y, OFFER_HEIGHT)
@@ -274,7 +277,7 @@ function ShopMenu.start()
 		Ui.placeInRow(rerollButton, width, 1, 1, y, rerollHeight)
 		y += rerollHeight + 4
 		oddsLabel.Position = UDim2.fromOffset(Ui.PAD, y)
-		y += 34
+		y += ODDS_HEIGHT + 4
 		y += bar.layout(width, y)
 		panel.Size = UDim2.fromOffset(width, y + Ui.PAD)
 	end)
@@ -317,7 +320,7 @@ function ShopMenu.start()
 		if pending and (offers[pending.index] ~= pending.id or empty) then
 			pending = nil
 		end
-		coinsLabel.Text = `You have {coins} coins`
+		coinsTag.set("Coin", `You have {coins}`)
 		place()
 
 		for index, item in offerItems do
@@ -373,22 +376,36 @@ function ShopMenu.start()
 		local canReroll = robux or (cost ~= nil and coins >= cost)
 		Ui.paint(rerollButton, if robux then COLOR.Robux elseif canReroll then COLOR.Blue else COLOR.Off, canReroll)
 
-		-- The odds of what a reroll brings, shown before buying one (required for the Robux reroll).
-		local odds = {}
+		-- The odds of what a reroll brings, shown before buying one (required for the Robux reroll): items with the
+		-- same chance grouped, highest first.
+		local byChance: { [number]: { string } } = {}
+		local chances: { number } = {}
 		if cost or robux then
 			local current = {}
 			for _, id in offers do
 				table.insert(current, id)
 			end
 			for _, entry in ShopRules.rerollOdds(ShopRules.owned(slots, weapon), current, Config.SHOP_OFFERS) do
+				local percent = math.floor(entry.chance * 100 + 0.5)
 				if entry.chance > 0 then
-					table.insert(odds, `{ShopRules.displayName(entry.id)} {math.floor(entry.chance * 100 + 0.5)}%`)
+					if not byChance[percent] then
+						byChance[percent] = {}
+						table.insert(chances, percent)
+					end
+					table.insert(byChance[percent], ShopRules.displayName(entry.id))
 				end
 			end
 		end
+		table.sort(chances, function(a, b)
+			return a > b
+		end)
+		local odds = {}
+		for _, percent in chances do
+			table.insert(odds, `{percent}% each: {table.concat(byChance[percent], ", ")}`)
+		end
 		oddsLabel.Text = if not (cost or robux)
 			then ""
-			elseif #odds > 0 then `Reroll odds, each item: {table.concat(odds, " · ")}`
+			elseif #odds > 0 then `Reroll odds per item · {table.concat(odds, " · ")}`
 			else "Reroll odds: nothing left to offer"
 	end)
 end

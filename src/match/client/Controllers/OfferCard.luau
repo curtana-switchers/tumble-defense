@@ -112,10 +112,9 @@ function OfferCard.start()
 	spot.Parent = gui
 	Ui.scaled(spot)
 	local panel = Ui.panel(spot, "Offer")
-	local title = Ui.line(panel, "Title", Ui.PAD, 26)
+	local title = Ui.line(panel, "Title", Ui.PAD, 26, nil, "Heading")
 	title.TextColor3 = COLOR.Coin
-	local text = Ui.line(panel, "Text", Ui.PAD + 28, 34)
-	text.TextWrapped = true
+	local text = Ui.line(panel, "Text", Ui.PAD + 28, 34, nil, "Small")
 	local close = Ui.button(panel, "Close", "X")
 	Ui.paint(close, COLOR.Bad)
 	close.AnchorPoint = Vector2.new(0.5, 0.5)

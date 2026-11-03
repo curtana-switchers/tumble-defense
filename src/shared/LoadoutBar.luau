@@ -5,11 +5,14 @@
 -- group and a status pill over the bar saying what a tap does. The menu passes the state each frame (`update`):
 -- slots that wiggle while the player has to pick one, a picked slot (rimmed), slots that can't change there
 -- (faded). `fly` sends an item's icon from its button into a slot. `item` makes the item buttons above the bar.
--- An icon is a tile in the item's colour with its initials; a trap's thick dark edge shows its surface (bottom
--- floor, left wall, top ceiling) and weapons are round.
+-- An icon is a dark tile tinted the item's colour with its model on it (Thumbnail; initials for one without); a
+-- trap's thick dark edge shows its surface (bottom floor, left wall, top ceiling) and weapons are round.
+-- Prices show with a coin (Icons.tag).
 local TweenService = game:GetService("TweenService")
 
 local Config = require(script.Parent.Config)
+local Icons = require(script.Parent.Icons)
+local Thumbnail = require(script.Parent.Thumbnail)
 local Ui = require(script.Parent.Ui)
 
 local COLOR = Ui.COLOR
@@ -20,11 +23,15 @@ local WEAPON = 0
 local WEAPON_WIDTH = 1.4
 local GROUP_GAP = 10
 local TOUCH_GROUP_GAP = 4
-local SLOT_HEIGHT = 72
+local SLOT_HEIGHT = 84
 local STATUS_HEIGHT = 26
 local HEADER_HEIGHT = 18
-local NOTE_HEIGHT = 15
-local NAME_HEIGHT = 15
+local NOTE_HEIGHT = 16
+-- A slot's name has two lines; an item button's name line and price line are this tall.
+local NAME_HEIGHT = 28
+local ITEM_LINE = 20
+-- How much of the way from the item's colour to dark wood a tile with a model is.
+local TILE_DARK = 0.6
 -- Largest icon on an item button; the surface edge's thickness, in icon pixels.
 local ITEM_ICON = 48
 local EDGE = 5
@@ -60,7 +67,7 @@ export type Bar = {
 
 export type Item = {
 	button: TextButton,
-	-- Shows item `id` with its name, a line under it and an optional third one (a price, in coin colour);
+	-- Shows item `id` with its name, a line under it and an optional third one (a price, after a coin);
 	-- usable or faded, rimmed (picked, held) or not.
 	set: (id: string, sub: string, extra: string?, usable: boolean, rimmed: boolean) -> (),
 }
@@ -90,11 +97,18 @@ function LoadoutBar.paintIcon(icon: Frame, id: string?)
 	local stats = statsOf(id)
 	local edge = icon:FindFirstChild("Edge") :: Frame
 	local text = icon:FindFirstChild("Initials") :: TextLabel
+	local view = icon:FindFirstChild("Thumbnail") :: ViewportFrame
+	local modelled = Thumbnail.has(id)
 	local stroke = icon:FindFirstChildOfClass("UIStroke") :: UIStroke
 	local corner = icon:FindFirstChildOfClass("UICorner") :: UICorner
 	icon.BackgroundTransparency = if stats then 0 else 1
-	icon.BackgroundColor3 = if stats then stats.color else COLOR.Off
+	icon.BackgroundColor3 = if not stats
+		then COLOR.Off
+		elseif modelled then stats.color:Lerp(COLOR.WoodDark, TILE_DARK)
+		else stats.color
 	stroke.Color = if stats then COLOR.Ink else COLOR.BrassDark
+	Thumbnail.show(view, if modelled then id else nil)
+	text.Visible = not modelled
 	text.Text = if stats then initials(stats.displayName) else "+"
 	text.TextColor3 = if stats then COLOR.Ink else COLOR.BrassDark
 	corner.CornerRadius = if stats and not defense then UDim.new(0.5, 0) else UDim.new(0.2, 0)
@@ -124,14 +138,17 @@ function LoadoutBar.icon(parent: Instance, id: string?): Frame
 	edge.BorderSizePixel = 0
 	edge.BackgroundColor3 = COLOR.Ink
 	edge.BackgroundTransparency = 0.25
+	edge.ZIndex = 2
 	local edgeCorner = Instance.new("UICorner")
 	edgeCorner.CornerRadius = UDim.new(0, 3)
 	edgeCorner.Parent = edge
 	edge.Parent = icon
-	local text = Ui.label(icon, "Initials")
+	local view = Thumbnail.new(icon)
+	view.Size = UDim2.fromScale(1, 1)
+	local text = Ui.label(icon, "Initials", nil, "Heading")
 	text.AnchorPoint = Vector2.new(0.5, 0.5)
 	text.Position = UDim2.fromScale(0.5, 0.5)
-	text.Size = UDim2.fromScale(0.62, 0.5)
+	text.Size = UDim2.fromScale(1, 1)
 	text.TextStrokeTransparency = 1
 	LoadoutBar.paintIcon(icon, id)
 	icon.Parent = parent
@@ -139,7 +156,7 @@ function LoadoutBar.icon(parent: Instance, id: string?): Frame
 end
 
 -- An item button in `parent` (place and size it yourself, at least ITEM_ICON + 10 tall for a full-size icon):
--- the icon on its left, then the item's name and one or two lines.
+-- the icon on its left, then the item's name, a line under it (two if it needs them) and its price at the bottom.
 function LoadoutBar.item(parent: Instance, name: string): Item
 	local button = Ui.button(parent, name)
 	local icon = LoadoutBar.icon(button)
@@ -151,13 +168,22 @@ function LoadoutBar.item(parent: Instance, name: string): Item
 	cap.MaxSize = Vector2.new(ITEM_ICON, ITEM_ICON)
 	cap.Parent = icon
 	local textX = ITEM_ICON + Ui.GAP
-	local function line(lineName: string): TextLabel
-		local label = Ui.label(button, lineName)
+	local function line(lineName: string, role: Ui.TextRole): TextLabel
+		local label = Ui.label(button, lineName, nil, role)
 		label.TextXAlignment = Enum.TextXAlignment.Left
 		return label
 	end
-	local title, sub, extra = line("ItemName"), line("Sub"), line("Extra")
-	extra.TextColor3 = COLOR.Coin
+	local title, sub = line("ItemName", "Body"), line("Sub", "Small")
+	title.Position = UDim2.fromOffset(textX, 0)
+	title.Size = UDim2.new(1, -textX, 0, ITEM_LINE)
+	title.TextWrapped = false
+	sub.Position = UDim2.fromOffset(textX, ITEM_LINE)
+	sub.TextYAlignment = Enum.TextYAlignment.Top
+	local price = Icons.tag(button, "Price", "Small")
+	price.frame.AnchorPoint = Vector2.new(0, 1)
+	price.frame.Position = UDim2.new(0, textX, 1, 0)
+	price.label.TextColor3 = COLOR.Coin
+	local extra = price.label
 	local shown: string? = nil
 
 	local function set(id: string, subText: string, extraText: string?, usable: boolean, rimmed: boolean)
@@ -168,13 +194,9 @@ function LoadoutBar.item(parent: Instance, name: string): Item
 		local stats = statsOf(id)
 		title.Text = if stats then stats.displayName else id
 		sub.Text = subText
-		extra.Text = extraText or ""
-		extra.Visible = extraText ~= nil
-		local rows = if extraText then 3 else 2
-		for row, label in { title, sub, extra } do
-			label.Position = UDim2.new(0, textX, (row - 1) / rows, 0)
-			label.Size = UDim2.new(1, -textX, 1 / rows, -2)
-		end
+		price.set("Coin", extraText or "")
+		price.frame.Visible = extraText ~= nil
+		sub.Size = UDim2.new(1, -textX, 1, -ITEM_LINE - (if extraText then ITEM_LINE else 0))
 		Ui.paint(button, if usable or rimmed then nil else COLOR.Off)
 		for _, label in { title, sub, extra } do
 			label.TextTransparency = if usable or rimmed then 0 else 0.45
@@ -210,15 +232,15 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 	stroke.Parent = frame
 	frame.Parent = panel
 
-	local header = Ui.label(frame, "Header", "YOUR LOADOUT")
+	local header = Ui.label(frame, "Header", "YOUR LOADOUT", "Small")
 	header.TextXAlignment = Enum.TextXAlignment.Left
 	header.TextColor3 = COLOR.Brass
-	local keys = Ui.label(frame, "Keys", `keys 1-{Config.LOADOUT_SLOTS} place traps`)
+	local keys = Ui.label(frame, "Keys", `keys 1-{Config.LOADOUT_SLOTS} place traps`, "Small")
 	keys.TextXAlignment = Enum.TextXAlignment.Right
 	keys.TextColor3 = COLOR.Brass
 
 	local function note(name: string, text: string): TextLabel
-		local label = Ui.label(frame, name, text)
+		local label = Ui.label(frame, name, text, "Small")
 		label.TextColor3 = COLOR.Brass
 		local rule = Instance.new("Frame")
 		rule.Name = "Rule"
@@ -243,7 +265,7 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 		button.Activated:Connect(function()
 			onSlot(slot)
 		end)
-		local number = Ui.label(button, "Number", if slot == WEAPON then "W" else tostring(slot))
+		local number = Ui.label(button, "Number", if slot == WEAPON then "W" else tostring(slot), "Small")
 		number.BackgroundTransparency = 0
 		number.BackgroundColor3 = COLOR.Brass
 		number.TextColor3 = COLOR.Ink
@@ -258,10 +280,11 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 		icon.AnchorPoint = Vector2.new(0.5, 0)
 		local pop = Instance.new("UIScale")
 		pop.Parent = icon
-		local nameLabel = Ui.label(button, "ItemName")
+		local nameLabel = Ui.label(button, "ItemName", nil, "Small")
 		nameLabel.AnchorPoint = Vector2.new(0, 1)
 		nameLabel.Position = UDim2.fromScale(0, 1)
 		nameLabel.Size = UDim2.new(1, 0, 0, NAME_HEIGHT)
+		nameLabel.TextYAlignment = Enum.TextYAlignment.Top
 		buttons[slot], icons[slot], names[slot], pops[slot] = button, icon, nameLabel, pop
 		shownIds[slot] = false
 	end

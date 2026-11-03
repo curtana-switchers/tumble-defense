@@ -78,12 +78,15 @@ local function buildSigns(state: Instance)
 		gui.MaxDistance = 250
 		gui.Adornee = anchor
 		local share = 1 / (SIGN_LINES + 1.5)
+		-- A sign in the world: its text fills its lines.
 		local title = Ui.label(gui, "Title", `LANE {lane}`)
+		title.TextScaled = true
 		title.Size = UDim2.fromScale(1, share * 1.5)
 		title.TextColor3 = COLOR.Brass
 		local lines = {}
 		for i = 1, SIGN_LINES do
 			local line = Ui.label(gui, `Line{i}`)
+			line.TextScaled = true
 			line.Position = UDim2.fromScale(0, share * (i + 0.5))
 			line.Size = UDim2.fromScale(1, share)
 			lines[i] = line
@@ -123,7 +126,7 @@ local function buildPanel(player: Player)
 	panel.AnchorPoint = Vector2.new(0, 0.5)
 	panel.Position = UDim2.new(0, Ui.MARGIN, 0.5, 0)
 	Ui.scaled(panel)
-	local note = Ui.line(panel, "Note", 26, 16, "Your weapons on dummies · lanes on their signs")
+	local note = Ui.line(panel, "Note", 26, 16, "Your weapons on dummies · lanes on their signs", "Small")
 	note.TextColor3 = COLOR.Brass
 	local empty = Ui.line(panel, "Empty", 0, LINE, "Hit a dummy to see your numbers")
 	local rows: { [Types.WeaponId]: TextLabel } = {}

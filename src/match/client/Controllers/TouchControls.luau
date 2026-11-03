@@ -167,7 +167,7 @@ end
 
 -- A round button in `slot`, hidden until its owner shows it.
 function TouchControls.add(name: string, slot: Slot): TextButton
-	local button = Ui.button(screen(), name)
+	local button = Ui.button(screen(), name, nil, "Small")
 	round(button, slot)
 	return button
 end
@@ -183,7 +183,7 @@ end
 
 -- A round pad in `slot` that reports a held finger without taking the touch from the camera.
 function TouchControls.addPad(name: string, slot: Slot): Pad
-	local label = Ui.label(screen(), name)
+	local label = Ui.label(screen(), name, nil, "Small")
 	label.BackgroundColor3 = COLOR.WoodLight
 	label.BackgroundTransparency = 0
 	local stroke = Instance.new("UIStroke")
@@ -192,8 +192,8 @@ function TouchControls.addPad(name: string, slot: Slot): Pad
 	stroke.Thickness = 2
 	stroke.Parent = label
 	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0.18, 0)
-	padding.PaddingRight = UDim.new(0.18, 0)
+	padding.PaddingLeft = UDim.new(0.1, 0)
+	padding.PaddingRight = UDim.new(0.1, 0)
 	padding.PaddingTop = UDim.new(0.3, 0)
 	padding.PaddingBottom = UDim.new(0.3, 0)
 	padding.Parent = label

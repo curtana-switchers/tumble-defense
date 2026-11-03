@@ -37,14 +37,14 @@ export type Options = {
 }
 
 local COLOR = Ui.COLOR
-local WIDTH = 560
-local TOUCH_WIDTH = 640
+-- Wide enough for the longest item name on one line.
+local WIDTH = 620
+local TOUCH_WIDTH = 680
 local COLUMNS = 3
--- The sandbox's wider panel and trap grid, and the most weapons in one row.
-local SANDBOX_WIDTH = 760
-local SANDBOX_TOUCH_WIDTH = 820
+-- The sandbox's wider panel and item grid.
+local SANDBOX_WIDTH = 840
+local SANDBOX_TOUCH_WIDTH = 880
 local SANDBOX_COLUMNS = 4
-local WEAPON_COLUMNS = 5
 local ITEM_HEIGHT = 58
 
 local LoadoutMenu = {}
@@ -63,7 +63,8 @@ function LoadoutMenu.start(options: Options)
 	local weapons, traps, limit = LoadoutRules.pool(options.sandbox)
 	local columns = if options.sandbox then SANDBOX_COLUMNS else COLUMNS
 	local trapRows = math.ceil(#traps / columns)
-	local weaponColumns = if #weapons <= WEAPON_COLUMNS then #weapons else math.ceil(#weapons / 2)
+	-- Weapons in the traps' columns, so every name fits.
+	local weaponColumns = math.min(#weapons, columns)
 	local weaponRows = math.ceil(#weapons / weaponColumns)
 	local panel = Ui.menu(screen, "Loadout", "LOADOUT")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -71,13 +72,14 @@ function LoadoutMenu.start(options: Options)
 	Ui.scaled(panel)
 
 	local costLabel = Ui.line(panel, "Cost", 40, 18)
-	local weaponTitle = Ui.line(panel, "WeaponTitle", 0, 16, "WEAPON")
+	local weaponTitle = Ui.line(panel, "WeaponTitle", 0, 16, "WEAPON", "Small")
 	local trapsTitle = Ui.line(
 		panel,
 		"TrapsTitle",
 		0,
 		16,
-		if options.sandbox then "ALL TRAPS · Studio sandbox, any slot" else `STARTER TRAPS · for slots 1-{limit}`
+		if options.sandbox then "ALL TRAPS · Studio sandbox, any slot" else `STARTER TRAPS · for slots 1-{limit}`,
+		"Small"
 	)
 	for _, title in { weaponTitle, trapsTitle } do
 		title.TextXAlignment = Enum.TextXAlignment.Left

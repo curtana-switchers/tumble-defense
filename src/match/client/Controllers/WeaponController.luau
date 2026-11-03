@@ -528,8 +528,6 @@ function WeaponController.start()
 	cursorHint.AnchorPoint = Vector2.new(0.5, 1)
 	cursorHint.Position = UDim2.new(0.5, 0, 1, -36)
 	cursorHint.Size = UDim2.fromOffset(220, 20)
-	cursorHint.TextScaled = false
-	cursorHint.TextSize = 16
 	cursorHint.TextTransparency = 0.2
 
 	gui.Parent = player:WaitForChild("PlayerGui")

@@ -1,6 +1,6 @@
 --!strict
--- Match HUD for players in a match. Top middle: wave and phase, the build countdown or enemies left, and a Core
--- HP bar that flashes on hits; beside it the coin counter with a "+N" pop on gains and the team's score under it,
+-- Match HUD for players in a match. Top middle: wave and phase, the build countdown (clock) or enemies left
+-- (skull), and a Core HP bar that flashes on hits; beside it the coin counter with a "+N" pop on gains and the team's score under it,
 -- which turns gold with a "COMBO xN +score" line under it on Combo Multiplier kills (the first one of a match also
 -- shows a hint under the panel); on its other side, while the team's Overclock has time left (OfferRules), its
 -- combat time left and buyer (paused outside combat); below it the Ready button
@@ -23,6 +23,7 @@ local BuildController = require(script.Parent.BuildController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local OfferRules = require(ReplicatedStorage.Shared.OfferRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -108,10 +109,17 @@ function MatchHud.start()
 	panel.Position = UDim2.new(0.5, 0, 0, Ui.MARGIN)
 	panel.Size = UDim2.fromOffset(320, 108)
 	Ui.scaled(panel)
-	local phaseLabel = Ui.line(panel, "Phase", 6, 24)
-	local timerLabel = Ui.line(panel, "Timer", 32, 34)
+	local function centered(tag: Icons.Tag, y: number)
+		tag.frame.AnchorPoint = Vector2.new(0.5, 0)
+		tag.frame.Position = UDim2.new(0.5, 0, 0, y)
+	end
+	local phaseTag = Icons.tag(panel, "Phase", "Heading")
+	centered(phaseTag, 6)
+	local timerTag = Icons.tag(panel, "Timer", "Title")
+	centered(timerTag, 32)
 
-	local coreGem = Ui.gem(panel, UDim.new(0, 24), UDim.new(0, 85), 26)
+	local coreGem = Icons.make(panel, "Core", 26)
+	coreGem.Position = UDim2.fromOffset(24, 85)
 	local coreBar, coreFill, coreLabel = Ui.bar(panel, "CoreBar")
 	coreBar.Position = UDim2.fromOffset(42, 72)
 	coreBar.Size = UDim2.new(1, -54, 0, 26)
@@ -120,8 +128,8 @@ function MatchHud.start()
 	local coinsPanel = Ui.panel(panel, "Coins")
 	coinsPanel.Position = UDim2.new(1, 8, 0, 0)
 	coinsPanel.Size = UDim2.fromOffset(140, 44)
-	Ui.coin(coinsPanel, UDim.new(0, 24), UDim.new(0.5, 0), 26)
-	local coinsLabel = Ui.label(coinsPanel, "Amount")
+	Icons.make(coinsPanel, "Coin", 26).Position = UDim2.new(0, 24, 0.5, 0)
+	local coinsLabel = Ui.label(coinsPanel, "Amount", nil, "Title")
 	coinsLabel.Position = UDim2.fromOffset(42, 6)
 	coinsLabel.Size = UDim2.new(1, -50, 0, 32)
 	coinsLabel.TextColor3 = COLOR.Coin
@@ -131,11 +139,16 @@ function MatchHud.start()
 	local scorePanel = Ui.panel(panel, "Score")
 	scorePanel.Position = UDim2.new(1, 8, 0, 76)
 	scorePanel.Size = UDim2.fromOffset(140, 36)
-	local scoreLabel = Ui.line(scorePanel, "Amount", 4, 28)
-	local comboLabel = Ui.label(scorePanel, "Combo")
+	local scoreTag = Icons.tag(scorePanel, "Amount", "Heading")
+	centered(scoreTag, 4)
+	local comboLabel = Ui.label(scorePanel, "Combo", nil, "Heading")
 	comboLabel.AnchorPoint = Vector2.new(0.5, 0)
 	comboLabel.Position = UDim2.new(0.5, 0, 1, 4)
+	comboLabel.Size = UDim2.fromOffset(240, 26)
 	comboLabel.TextColor3 = COLOR.Coin
+	-- Grows a combo's line as it lands.
+	local comboGrow = Instance.new("UIScale")
+	comboGrow.Parent = comboLabel
 	-- Opposite the coins and score.
 	local overclockPanel = Ui.panel(panel, "Overclock")
 	overclockPanel.AnchorPoint = Vector2.new(1, 0)
@@ -143,12 +156,13 @@ function MatchHud.start()
 	overclockPanel.Size = UDim2.fromOffset(140, 60)
 	local overclockTime = Ui.line(overclockPanel, "Time", 4, 28)
 	overclockTime.TextColor3 = COLOR.Coin
-	local overclockBy = Ui.line(overclockPanel, "By", 32, 22)
+	local overclockBy = Ui.line(overclockPanel, "By", 32, 22, nil, "Small")
 
-	local hintLabel = Ui.label(panel, "ComboHint", "More statuses on an enemy when it dies = more coins and score!")
+	local hintLabel =
+		Ui.label(panel, "ComboHint", "More statuses on an enemy when it dies = more coins and score!", "Small")
 	hintLabel.AnchorPoint = Vector2.new(0.5, 0)
 	hintLabel.Position = UDim2.new(0.5, 0, 1, 56)
-	hintLabel.Size = UDim2.fromOffset(360, 26)
+	hintLabel.Size = UDim2.fromOffset(360, 34)
 	hintLabel.TextColor3 = COLOR.Coin
 
 	local readyButton = Ui.button(panel, "Ready")
@@ -159,26 +173,26 @@ function MatchHud.start()
 	local bossWarning = Ui.label(panel, "BossWarning")
 	bossWarning.AnchorPoint = Vector2.new(0.5, 0)
 	bossWarning.Position = UDim2.new(0.5, 0, 1, 54)
-	bossWarning.Size = UDim2.fromOffset(460, 26)
+	bossWarning.Size = UDim2.fromOffset(460, 40)
 	bossWarning.TextColor3 = BOSS_COLOR
 	-- In combat while a boss is out, where the Ready button was.
 	local bossPanel = Ui.panel(panel, "Boss")
 	bossPanel.AnchorPoint = Vector2.new(0.5, 0)
 	bossPanel.Position = UDim2.new(0.5, 0, 1, 8)
 	bossPanel.Size = UDim2.fromOffset(360, 64)
-	local bossLabel = Ui.line(bossPanel, "Name", 4, 26)
+	local bossLabel = Ui.line(bossPanel, "Name", 4, 26, nil, "Heading")
 	bossLabel.TextColor3 = BOSS_COLOR
 	local bossBar, bossFill, bossHp = Ui.bar(bossPanel, "HpBar")
 	bossBar.Position = UDim2.fromOffset(12, 32)
 	bossBar.Size = UDim2.new(1, -24, 0, 22)
 	topStack = { panel, scorePanel, readyButton, bossWarning, bossPanel }
 
-	local banner = Ui.label(gui, "Banner")
+	local banner = Ui.label(gui, "Banner", nil, "Hero")
 	banner.AnchorPoint = Vector2.new(0.5, 0.5)
 	banner.Position = UDim2.fromScale(0.5, 0.3)
 	banner.Size = UDim2.new(1, 0, 0, 70)
 	Ui.scaled(banner)
-	local bannerSub = Ui.label(banner, "Sub")
+	local bannerSub = Ui.label(banner, "Sub", nil, "Title")
 	bannerSub.Position = UDim2.fromOffset(0, 72)
 	bannerSub.Size = UDim2.new(1, 0, 0, 32)
 
@@ -187,7 +201,7 @@ function MatchHud.start()
 
 	local votePanel = Ui.panel(gui, "SurrenderVote")
 	Ui.scaled(votePanel)
-	local voteTitle = Ui.line(votePanel, "Title", 6, 30, "SURRENDER?")
+	local voteTitle = Ui.line(votePanel, "Title", 6, 30, "SURRENDER?", "Heading")
 	local voteLabel = Ui.line(votePanel, "Tally", 38, 24)
 	local yesButton = Ui.button(votePanel, "Yes")
 	local noButton = Ui.button(votePanel, "No")
@@ -362,21 +376,24 @@ function MatchHud.start()
 		local endsAt = number(state, ATTR.PhaseEndsAt)
 		local isBuild = phase == "Build"
 
-		phaseLabel.Text = if inRange
-			then "TEST RANGE"
-			else `WAVE {wave}/{waveCount} · {if isBuild then "BUILD" else "COMBAT"}`
-		phaseLabel.TextColor3 = if isBuild then COLOR.Build else COLOR.Combat
+		if inRange then
+			phaseTag.set(nil, "TEST RANGE")
+		else
+			phaseTag.set("Wave", `{wave}/{waveCount} · {if isBuild then "BUILD" else "COMBAT"}`)
+		end
+		phaseTag.label.TextColor3 = if isBuild then COLOR.Build else COLOR.Combat
 		coreBar.Visible = not inRange
 		coreGem.Visible = not inRange
 		if inRange then
-			timerLabel.Text = "Lane dummies: loadout menu"
+			timerTag.set(nil, "Dummies: loadout menu")
 		elseif isBuild then
-			timerLabel.Text = if endsAt > 0
-				then MatchRules.formatTime(MatchRules.secondsLeft(endsAt, time))
-				else "Ready up!"
+			if endsAt > 0 then
+				timerTag.set("Clock", MatchRules.formatTime(MatchRules.secondsLeft(endsAt, time)))
+			else
+				timerTag.set(nil, "Ready up!")
+			end
 		else
-			local left = number(state, ATTR.EnemiesLeft)
-			timerLabel.Text = `{left} {if left == 1 then "enemy" else "enemies"} left`
+			timerTag.set("Skull", `{number(state, ATTR.EnemiesLeft)} left`)
 		end
 
 		local hp, maxHp = number(state, ATTR.CoreHp), number(state, ATTR.CoreMaxHp)
@@ -385,16 +402,16 @@ function MatchHud.start()
 		coreFill.Size = UDim2.fromScale(share, 1)
 		coreFill.Visible = share > 0
 		coreFill.BackgroundColor3 = COLOR.Low:Lerp(COLOR.Health, share):Lerp(Color3.new(1, 1, 1), flash)
-		coreLabel.Text = `CORE {math.ceil(hp)}/{maxHp}`
+		coreLabel.Text = `{math.ceil(hp)}/{maxHp}`
 
 		coinsLabel.Text = tostring(number(player, BuildRules.ATTR.Coins))
-		scoreLabel.Text = `SCORE {number(state, ATTR.Score)}`
+		scoreTag.set("Trophy", tostring(number(state, ATTR.Score)))
 		local combo = math.clamp((clock - comboAt) / COMBO_TIME, 0, 1)
-		scoreLabel.TextColor3 = COLOR.Coin:Lerp(COLOR.Cream, math.clamp(combo * 2 - 1, 0, 1))
+		scoreTag.label.TextColor3 = COLOR.Coin:Lerp(COLOR.Cream, math.clamp(combo * 2 - 1, 0, 1))
 		comboLabel.Visible = combo < 1
 		comboLabel.Text = `COMBO x{string.format("%g", comboBest)} +{comboScore}`
 		local grow = 1 + 0.5 * math.max(0, 1 - (clock - comboAt) * 6)
-		comboLabel.Size = UDim2.fromOffset(170 * grow, 34 * grow)
+		comboGrow.Scale = grow
 		local comboFade = math.clamp(combo * 3 - 2, 0, 1)
 		comboLabel.TextTransparency = comboFade
 		comboLabel.TextStrokeTransparency = 0.2 + 0.8 * comboFade

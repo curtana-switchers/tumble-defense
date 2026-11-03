@@ -68,7 +68,8 @@ function SandboxSpawner.start()
 		"Note",
 		y,
 		16,
-		if inRange then "Test range · walks its lane" else "Studio sandbox · from the portal"
+		if inRange then "Test range · walks its lane" else "Studio sandbox · from the portal",
+		"Small"
 	)
 	note.TextColor3 = COLOR.Brass
 	y += 22
@@ -112,7 +113,7 @@ function SandboxSpawner.start()
 	end)
 	refresh()
 
-	local enemiesTitle = Ui.line(panel, "EnemiesTitle", y, 16, "ENEMIES")
+	local enemiesTitle = Ui.line(panel, "EnemiesTitle", y, 16, "ENEMIES", "Small")
 	enemiesTitle.TextColor3 = COLOR.Brass
 	y += 20
 	for i, kind in kinds do
@@ -137,7 +138,7 @@ function SandboxSpawner.start()
 	end
 	y += 4
 
-	local bossTitle = Ui.line(panel, "BossTitle", y, 16, "BOSSES")
+	local bossTitle = Ui.line(panel, "BossTitle", y, 16, "BOSSES", "Small")
 	bossTitle.TextColor3 = COLOR.Brass
 	y += 20
 	for _, id: Types.BossId in bosses do
