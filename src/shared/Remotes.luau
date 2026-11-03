@@ -53,6 +53,10 @@ Remotes.NAMES = table.freeze({
 	"RequestOfferMoment",
 	-- (product) Prompt `product`, one of the products of the offer showing to you (OfferRules.products).
 	"RequestTakeOffer",
+	-- (what, armor, aura, elite, count, size) Studio sandbox match only (MatchRules.ATTR.Sandbox): spawn `count`
+	-- ordinary enemies of kind `what` wearing the `armor` pieces, carrying `aura` ("" = none), Elites if `elite`;
+	-- or the boss `what` (a BossId) in `size` ("Mini" or "Full").
+	"RequestSandboxSpawn",
 } :: { string })
 
 -- Waits for a remote the server created.

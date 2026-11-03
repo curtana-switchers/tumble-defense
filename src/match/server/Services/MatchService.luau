@@ -628,6 +628,49 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	end)
 	Marketplace.onPurchase("BuyIn", buyIn)
 
+	-- The Studio sandbox's Spawn panel (SandboxSpawner).
+	local spawnable, armorIds, auraIds = {}, {}, { "" }
+	for kind, stats in Config.ENEMIES do
+		if not stats.boss then
+			table.insert(spawnable, kind)
+		end
+	end
+	for id in Config.BOSSES do
+		table.insert(spawnable, id)
+	end
+	for id in Config.ARMOR do
+		table.insert(armorIds, id)
+	end
+	for id in Config.AURAS do
+		table.insert(auraIds, id)
+	end
+	RemoteService.listen("RequestSandboxSpawn", {
+		Validate.oneOf(spawnable),
+		Validate.array(Validate.oneOf(armorIds), #armorIds),
+		Validate.oneOf(auraIds),
+		Validate.boolean(),
+		Validate.integer(1, Config.SANDBOX_SPAWN_MAX),
+		Validate.oneOf({ "Mini", "Full" }),
+	}, function(player, what, armor, aura, elite, count, size)
+		if not sandbox or not table.find(match.players, player) then
+			return
+		end
+		if (Config.BOSSES :: any)[what] then
+			BossService.spawn(what :: Types.BossId, size :: Types.BossSize)
+			return
+		end
+		for _ = 1, count :: number do
+			EnemyService.spawn(
+				what :: Types.EnemyKind,
+				armor :: { Types.ArmorId },
+				if aura ~= "" then aura :: Types.AuraId else nil,
+				nil,
+				nil,
+				elite :: boolean
+			)
+		end
+	end)
+
 	Players.PlayerAdded:Connect(addPlayer)
 	Players.PlayerRemoving:Connect(removePlayer)
 	for _, player in Players:GetPlayers() do

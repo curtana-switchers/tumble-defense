@@ -505,6 +505,8 @@ Config.BOSS_ATTACKS = table.freeze({
 Config.START_COINS = 700
 -- Starting coins in the Studio sandbox (MatchRules.ATTR.Sandbox), enough to buy and upgrade anything.
 Config.SANDBOX_COINS = 100000
+-- The most enemies one press of the sandbox Spawn panel sends (RequestSandboxSpawn).
+Config.SANDBOX_SPAWN_MAX = 10
 Config.SELL_REFUND = 0.75
 Config.BUILD_RANGE = 60
 Config.MANAGE_ATTACK_PAUSE = 1

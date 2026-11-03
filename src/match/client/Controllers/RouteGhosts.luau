@@ -1,5 +1,5 @@
 --!strict
--- Route ghosts: in the build phase, see-through enemies of random kinds walk each route (the Enemies folder's Route<r>) from its
+-- Route ghosts: in the build phase, see-through ordinary enemies (not bosses, Ranged or Casters) walk each route (the Enemies folder's Route<r>) from its
 -- spawn to the Core on a loop, one every Config.ROUTE_GHOST_SPACING studs, so players see where enemies will
 -- go. They fade in at the spawn and out at the Core, and start over when the routes change. Local only.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,10 +12,12 @@ local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 
--- Every enemy kind, in a fixed order.
+-- The ordinary enemy kinds (no bosses, Ranged or Casters), in a fixed order.
 local KINDS: { Types.EnemyKind } = {}
-for kind in Config.ENEMIES do
-	table.insert(KINDS, kind :: Types.EnemyKind)
+for kind, stats in Config.ENEMIES do
+	if not stats.boss and not stats.bow and not stats.spells then
+		table.insert(KINDS, kind :: Types.EnemyKind)
+	end
 end
 table.sort(KINDS)
 local TURN_RATE = 10
