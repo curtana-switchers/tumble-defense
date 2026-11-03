@@ -2,7 +2,8 @@
 -- The match stats' records: StatsService keeps them, StatsView and the end screen show them. Each player has one
 -- record per form they used (their weapons and trap forms, by WeaponId or DefenseId) inside a player record with
 -- their coins and the damage they took; the team has its own. Form and player records hold only numbers and
--- tables of numbers, so `add` folds one into another (M4 adds a run's to the lifetime ones).
+-- tables of numbers, so `add` folds one into another: ProgressService adds each run's to the player's lifetime
+-- record in their profile (Common.LifetimeStats), which also keeps their best run and their last run (Run).
 local Config = require(script.Parent.Config)
 
 -- Counters on a form record. coreSaved: the Core damage its kills' enemies would have dealt.
@@ -60,6 +61,13 @@ export type PlayerEntry = { userId: number, name: string, record: PlayerRecord }
 -- What the server sends a client (RequestStats).
 export type Snapshot = { players: { PlayerEntry }, team: Team }
 
+-- A saved run (the profile's `lastRun`): its stats, the team's score, how far it got and how it ended ("Won",
+-- "Lost", or "Left" for a player who left it before the end; "" for none yet).
+export type Run = { snapshot: Snapshot, score: number, wave: number, waves: number, result: string }
+
+-- A player's best single run: its score, waves cleared, and their own kills and damage.
+export type Best = { score: number, waves: number, kills: number, damage: number }
+
 -- One end screen highlight: what it is, who and how much.
 export type Highlight = { title: string, name: string, value: number }
 
@@ -102,18 +110,50 @@ function StatsRules.newTeam(): Team
 	return { coreDamage = 0, waves = 0, startedAt = 0, endedAt = 0 }
 end
 
--- Adds every number in `from` to the same field of `into`, through nested tables (made in `into` as needed).
--- For form and player records.
-function StatsRules.add(into: { [string]: any }, from: { [string]: any })
+function StatsRules.newRun(): Run
+	return { snapshot = { players = {}, team = StatsRules.newTeam() }, score = 0, wave = 0, waves = 0, result = "" }
+end
+
+function StatsRules.newBest(): Best
+	return { score = 0, waves = 0, kills = 0, damage = 0 }
+end
+
+-- Adds every number in `from`, times `scale` (1 when nil), to the same field of `into`, through nested tables
+-- (made in `into` as needed). For form and player records.
+function StatsRules.add(into: { [string]: any }, from: { [string]: any }, scale: number?)
 	for key, value in from do
 		if type(value) == "number" then
-			into[key] = (into[key] or 0) + value
+			into[key] = (into[key] or 0) + value * (scale or 1)
 		elseif type(value) == "table" then
 			local nested = into[key] or {}
 			into[key] = nested
-			StatsRules.add(nested, value)
+			StatsRules.add(nested, value, scale)
 		end
 	end
+end
+
+-- A copy of player record `record`.
+function StatsRules.copy(record: PlayerRecord): PlayerRecord
+	local copy = StatsRules.newPlayer()
+	StatsRules.add(copy :: any, record :: any)
+	return copy
+end
+
+-- What player record `now` gained since `before` (an earlier copy of it).
+function StatsRules.diff(now: PlayerRecord, before: PlayerRecord): PlayerRecord
+	local gained = StatsRules.copy(now)
+	StatsRules.add(gained :: any, before :: any, -1)
+	return gained
+end
+
+-- `best` raised to `run`'s numbers where they beat it: the team's `score` and `waves`, and `record`'s kills and
+-- damage.
+function StatsRules.raiseBest(best: Best, score: number, waves: number, record: PlayerRecord)
+	local total = StatsRules.total(record)
+	best.score = math.max(best.score, math.floor(score))
+	best.waves = math.max(best.waves, waves)
+	best.kills = math.max(best.kills, total.kills)
+	best.damage = math.max(best.damage, math.floor(StatsRules.damage(total)))
 end
 
 -- Total damage of a form record, every element together.

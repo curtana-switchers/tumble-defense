@@ -8,6 +8,7 @@ script.Parent:WaitForChild("AccountPanel")
 script.Parent:WaitForChild("UnlockMenu")
 script.Parent:WaitForChild("AchievementMenu")
 script.Parent:WaitForChild("DailyMenu")
+script.Parent:WaitForChild("StatsMenu")
 
 local AccountPanel = require(script.Parent.AccountPanel)
 local AchievementToasts = require(ReplicatedStorage.Shared.AchievementToasts)

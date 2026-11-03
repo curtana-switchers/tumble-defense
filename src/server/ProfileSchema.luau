@@ -3,6 +3,9 @@
 -- Instances, so it can be tested through MCP. Whenever the shape changes: bump VERSION, change the template and
 -- Data, and add MIGRATIONS[old version] turning a save of that version into the next one. Keys a migration
 -- doesn't touch are filled from the template afterwards (Profile:Reconcile), so adding a key needs no migration.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
 
 export type Data = {
 	version: number,
@@ -31,6 +34,12 @@ export type Data = {
 	-- The login streak in days and the last UTC day it counted (0 for never).
 	streak: number,
 	streakDay: number,
+	-- Lifetime match stats (Common.LifetimeStats): every run's stats added up, the best single run, the runs
+	-- played (ones whose combat began) and the last run (StatsRules.Run, result "" for none yet).
+	lifetime: StatsRules.PlayerRecord,
+	best: StatsRules.Best,
+	runs: number,
+	lastRun: StatsRules.Run,
 }
 
 local ProfileSchema = {}
@@ -56,6 +65,10 @@ function ProfileSchema.template(): Data
 		daily = { day = 0, progress = {} },
 		streak = 0,
 		streakDay = 0,
+		lifetime = StatsRules.newPlayer(),
+		best = StatsRules.newBest(),
+		runs = 0,
+		lastRun = StatsRules.newRun(),
 	}
 end
 

@@ -1,0 +1,170 @@
+--!strict
+-- Lobby: the stats menu, two tabs drawn by StatsPanel. Lifetime: your runs, wins, best run and every form's stats
+-- over all your runs. Last Match: the stats screen of your previous match as it ended (or as you left it), the
+-- whole team's table included. Asks the server for your saved stats each time it opens (RequestLifetimeStats).
+-- AccountPanel opens and closes it (`new`).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local LeaderboardRules = require(ReplicatedStorage.Shared.LeaderboardRules)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local StatsPanel = require(ReplicatedStorage.Shared.StatsPanel)
+local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
+local Ui = require(ReplicatedStorage.Shared.Ui)
+
+local COLOR = Ui.COLOR
+local WIDTH = 620
+local MAX_HEIGHT = 520
+local TABS_Y = 44
+local TAB_WIDTH = 150
+local RESULTS = { Won = "Victory", Lost = "Defeat", Left = "Left early" }
+
+export type Menu = {
+	menu: Frame,
+	close: TextButton,
+	-- Call when it opens: asks for the stats and shows the Lifetime tab.
+	opened: () -> (),
+}
+
+local StatsMenu = {}
+
+-- "1 run", "3 runs".
+local function plural(count: number, word: string): string
+	return `{count} {word}{if count == 1 then "" else "s"}`
+end
+
+-- Builds the menu (hidden) in `gui`; `key` is the key that also closes it.
+function StatsMenu.new(gui: ScreenGui, key: string): Menu
+	local player = Players.LocalPlayer
+	local remote = Remotes.get("RequestLifetimeStats")
+
+	local menu = Ui.menu(gui, "Stats", "STATS")
+	menu.AnchorPoint = Vector2.new(0.5, 0.5)
+	menu.Position = UDim2.fromScale(0.5, 0.5)
+	menu.Visible = false
+	Ui.scaled(menu)
+	local close = Ui.closeButton(menu, key)
+	local lifetimeTab = Ui.button(menu, "Lifetime", "Lifetime")
+	local lastTab = Ui.button(menu, "LastMatch", "Last Match")
+	local body = Instance.new("Frame")
+	body.Name = "Body"
+	body.BackgroundTransparency = 1
+	body.Parent = menu
+	local stats = StatsPanel.new(body)
+
+	local saved: LeaderboardRules.Saved? = nil
+	local tab = "Lifetime"
+
+	local function render()
+		Ui.highlight(lifetimeTab, tab == "Lifetime")
+		Ui.highlight(lastTab, tab == "LastMatch")
+		if not saved then
+			stats.render({
+				summary = {},
+				players = {},
+				team = false,
+				userId = player.UserId,
+				formsTitle = "",
+				empty = "Loading…",
+			})
+			return
+		end
+		if tab == "Lifetime" then
+			local wins, kills = saved.counters.wins or 0, saved.counters.kills or 0
+			stats.render({
+				summary = {
+					{ icon = "Trophy", text = `Best score {StatsRules.short(saved.best.score)}`, color = COLOR.Coin },
+					{
+						icon = "Wave",
+						text = `{plural(saved.runs, "run")} · {plural(wins, "win")} · best {plural(
+							saved.best.waves,
+							"wave"
+						)}`,
+					},
+					{ icon = "Skull", text = `{StatsRules.short(kills)} defeated` },
+				},
+				players = { { userId = player.UserId, name = player.DisplayName, record = saved.lifetime } },
+				team = false,
+				userId = player.UserId,
+				formsTitle = "Your forms, every run",
+				empty = "Play a match to start your lifetime stats.",
+			})
+			return
+		end
+		local run = saved.lastRun
+		local result = RESULTS[run.result]
+		if not result then
+			stats.render({
+				summary = {},
+				players = {},
+				team = false,
+				userId = player.UserId,
+				formsTitle = "",
+				empty = "No match yet. Your last match's stats show here.",
+			})
+			return
+		end
+		local team = run.snapshot.team
+		stats.render({
+			summary = {
+				{
+					icon = "Wave",
+					text = `{result} · Wave {run.wave}/{run.waves}`,
+					color = if run.result == "Won" then COLOR.Health else COLOR.Warn,
+				},
+				{ icon = "Trophy", text = tostring(run.score), color = COLOR.Coin },
+				{ icon = "Clock", text = StatsRules.clock(StatsRules.elapsed(team, team.endedAt)) },
+				{ icon = "Core", text = `{StatsRules.short(team.coreDamage)} Core damage taken` },
+			},
+			players = run.snapshot.players,
+			team = true,
+			userId = player.UserId,
+			formsTitle = "Your forms",
+			empty = "You didn't use any forms that match.",
+		})
+	end
+
+	remote.OnClientEvent:Connect(function(reply: LeaderboardRules.Saved)
+		saved = reply
+		render()
+	end)
+	lifetimeTab.Activated:Connect(function()
+		tab = "Lifetime"
+		stats.scrollTop()
+		render()
+	end)
+	lastTab.Activated:Connect(function()
+		tab = "LastMatch"
+		stats.scrollTop()
+		render()
+	end)
+
+	local function fit()
+		local tabHeight = Ui.tap(30)
+		local height = math.min(MAX_HEIGHT, Ui.fitHeight())
+		menu.Size = UDim2.fromOffset(WIDTH, height)
+		lifetimeTab.Position = UDim2.fromOffset(Ui.PAD, TABS_Y)
+		lifetimeTab.Size = UDim2.fromOffset(TAB_WIDTH, tabHeight)
+		lastTab.Position = UDim2.fromOffset(Ui.PAD + TAB_WIDTH + Ui.GAP, TABS_Y)
+		lastTab.Size = UDim2.fromOffset(TAB_WIDTH, tabHeight)
+		local top = TABS_Y + tabHeight + Ui.GAP
+		body.Position = UDim2.fromOffset(0, top)
+		body.Size = UDim2.new(1, 0, 1, -top)
+	end
+	Ui.onLayout(fit)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+
+	return {
+		menu = menu,
+		close = close,
+		opened = function()
+			tab = "Lifetime"
+			stats.scrollTop()
+			fit()
+			render()
+			remote:FireServer()
+		end,
+	}
+end
+
+return StatsMenu

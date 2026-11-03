@@ -24,6 +24,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestPickPerk = { perSecond = 2, burst = 3 },
 	RequestUnlockForm = { perSecond = 1, burst = 3 },
 	RequestEquipTitle = { perSecond = 2, burst = 4 },
+	RequestLifetimeStats = { perSecond = 1, burst = 3 },
 } :: { [string]: Types.RateLimit }
 
 -- Maps. Every GridSurface's X and Z size must be a multiple of the cell size.
@@ -1719,6 +1720,19 @@ Config.DAILY_GOALS = table.freeze({
 		xp = 75,
 	}),
 }) :: { { id: string, text: string, stat: string, goal: number, cogs: number, xp: number } }
+-- Global leaderboards (Common.Leaderboards, LeaderboardRules; user 2026-11-03: data-driven, the final set picked
+-- after a player survey). Each ranks one number a player's profile gives (`source`, a LeaderboardRules.SOURCES
+-- key) and sits in a `category` (LEADERBOARD_CATEGORIES, the lobby board's tabs, in this order). `id` names its
+-- OrderedDataStore, so renaming one starts it over.
+Config.LEADERBOARD_CATEGORIES = table.freeze({ "Runs", "Combat", "Account" }) :: { string }
+Config.LEADERBOARDS = table.freeze({
+	table.freeze({ id = "BestScore", name = "Best Run Score", category = "Runs", source = "bestScore" }),
+	table.freeze({ id = "Wins", name = "Wins", category = "Runs", source = "wins" }),
+	table.freeze({ id = "Kills", name = "Enemies Defeated", category = "Combat", source = "kills" }),
+	table.freeze({ id = "AccountLevel", name = "Account Level", category = "Account", source = "accountLevel" }),
+}) :: { { id: string, name: string, category: string, source: string } }
+-- Entries each board shows, and seconds between the lobby's reads of the boards.
+Config.LEADERBOARD = table.freeze({ size = 10, refresh = 120 })
 -- Unlocks (UnlockRules, DESIGN: Saved progression): a form that isn't `starter` is locked until bought with Cogs in
 -- the lobby's unlock viewer, then it joins that player's starter pool for good. Its Cog price is its shop `price`
 -- times `scale`, rounded to the nearest `round` (traps 450-650, weapons 650). Provisional (0.4.7.1, for the

@@ -15,7 +15,7 @@
   3. **Cooldown**: a per-player rate limit for each remote.
   4. **Permission**: this player may do this right now (owns it, can afford it, is in the right state, is close enough).
 - Use RemoteEvents for intents. Avoid RemoteFunctions from server to client.
-- State reaches clients as server-set attributes, with names in a shared module (e.g. `MatchRules.ATTR`). No state remotes, except one-off snapshots too big for attributes that a client asks for (`RequestStats` replies with the match stats).
+- State reaches clients as server-set attributes, with names in a shared module (e.g. `MatchRules.ATTR`). No state remotes, except one-off snapshots too big for attributes that a client asks for (`RequestStats` replies with the match stats, `RequestLifetimeStats` with a player's saved stats).
 - Never trust client-reported positions, times, damage or hits; recompute on the server. One bounded exception (user 2026-11-02): an attack's start point, accepted only within a few studs of the trusted position with no wall between (`WeaponRules.originOffset`), because the trusted position runs behind a moving player.
 - The client only does presentation: UI, effects, input, prediction that the server corrects.
 
@@ -32,7 +32,7 @@
 Two places, one repo: `lobby.project.json` and `match.project.json` (see DESIGN.md, Players).
 ```
 src/shared/        -> ReplicatedStorage.Shared    both places: Types, Config, Remotes, pure logic, Version, client UI both use
-src/server/        -> ServerScriptService.Common  both places, server-only: RemoteService, Teleport, Marketplace, Profiles, FormLevels, AccountLevel, Titles, Achievements, DailyGoals, Unlocks, AdService, Offers, Analytics
+src/server/        -> ServerScriptService.Common  both places, server-only: RemoteService, Teleport, Marketplace, Profiles, FormLevels, AccountLevel, Titles, Achievements, DailyGoals, Unlocks, LifetimeStats, Leaderboards, AdService, Offers, Analytics
 vendor/            -> third-party code, mapped by the project files (ProfileStore -> Common.ProfileStore); not checked, never edited
 src/lobby/server/  -> ServerScriptService         lobby Main.server.luau, Components/, Services/
 src/lobby/client/  -> StarterPlayerScripts        lobby Main.client.luau, Components/, Controllers/
@@ -71,6 +71,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 | `RouteGoal` | marker | Optional: where routes end instead of beside the Core (the test range: one per lane) |
 | `QueuePad` | lobby part | Match queue pad; `Mode` attribute (`"Survival"`, or `"Range"`: the test range, removed outside private servers) |
 | `LoadoutStall` | lobby part | Opens the loadout menu (E prompt, client-made) |
+| `LeaderboardBoard` | lobby marker volume | A leaderboard board, built by the client inside it with its front (-Z) toward players; its bottom 2 studs above the floor (posts reach down) |
 
 ## Naming
 - Modules, components, services, types: PascalCase. Locals and functions: camelCase. Constants: UPPER_SNAKE.

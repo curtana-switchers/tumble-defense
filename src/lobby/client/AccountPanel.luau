@@ -2,7 +2,7 @@
 -- Lobby: the account level panel in the top left (level, XP bar, Cogs) and the reward track menu ([R] or its
 -- button): every track level with what it pays, the reached ones ticked, the next one rimmed, opening scrolled to
 -- it. Under it the unlock viewer's button ([U], UnlockMenu) and the achievements and titles button ([K],
--- AchievementMenu) and the daily goals button ([G], DailyMenu). Reads the player attributes AccountRules.ATTR
+-- AchievementMenu), the daily goals button ([G], DailyMenu) and the stats button ([L], StatsMenu). Reads the player attributes AccountRules.ATTR
 -- (Common.AccountLevel). One menu at a time: the loadout menu closes these and they close it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +15,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DailyMenu = require(script.Parent.DailyMenu)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
+local StatsMenu = require(script.Parent.StatsMenu)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UnlockMenu = require(script.Parent.UnlockMenu)
 
@@ -23,6 +24,7 @@ local KEY = Enum.KeyCode.R
 local UNLOCK_KEY = Enum.KeyCode.U
 local ACHIEVEMENT_KEY = Enum.KeyCode.K
 local DAILY_KEY = Enum.KeyCode.G
+local STATS_KEY = Enum.KeyCode.L
 local WIDTH = 230
 local MENU_WIDTH = 480
 local MENU_HEIGHT = 440
@@ -58,6 +60,7 @@ function AccountPanel.start()
 	local unlockButton = Ui.button(panel, "Unlocks")
 	local achievementButton = Ui.button(panel, "Achievements")
 	local dailyButton = Ui.button(panel, "Daily")
+	local statsButton = Ui.button(panel, "Stats")
 	local buttonY = Ui.PAD + 26 + Ui.GAP + 22 + Ui.GAP
 
 	local menu = Ui.menu(gui, "RewardTrack", "REWARD TRACK")
@@ -130,12 +133,14 @@ function AccountPanel.start()
 	local unlocks = UnlockMenu.new(gui, UNLOCK_KEY.Name)
 	local achievements = AchievementMenu.new(gui, ACHIEVEMENT_KEY.Name)
 	local daily = DailyMenu.new(gui, DAILY_KEY.Name)
+	local statsMenu = StatsMenu.new(gui, STATS_KEY.Name)
 	-- Each menu by name, with its panel button.
 	local menus: { [string]: { frame: Frame, button: TextButton } } = {
 		Track = { frame = menu, button = trackButton },
 		Unlocks = { frame = unlocks.menu, button = unlockButton },
 		Achievements = { frame = achievements.menu, button = achievementButton },
 		Daily = { frame = daily.menu, button = dailyButton },
+		Stats = { frame = statsMenu.menu, button = statsButton },
 	}
 
 	-- Opens menu `which` (a key of `menus`) or none (nil).
@@ -158,6 +163,8 @@ function AccountPanel.start()
 			achievements.opened()
 		elseif opening and which == "Daily" then
 			daily.opened()
+		elseif opening and which == "Stats" then
+			statsMenu.opened()
 		end
 	end
 	local function toggle(which: string)
@@ -168,7 +175,7 @@ function AccountPanel.start()
 			toggle(name)
 		end)
 	end
-	for _, button in { close, unlocks.close, achievements.close, daily.close } do
+	for _, button in { close, unlocks.close, achievements.close, daily.close, statsMenu.close } do
 		button.Activated:Connect(function()
 			setOpen(nil)
 		end)
@@ -185,10 +192,15 @@ function AccountPanel.start()
 			toggle("Achievements")
 		elseif input.KeyCode == DAILY_KEY then
 			toggle("Daily")
+		elseif input.KeyCode == STATS_KEY then
+			toggle("Stats")
 		end
 	end)
 	RunService.Heartbeat:Connect(function()
-		local anyOpen = menu.Visible or unlocks.menu.Visible or achievements.menu.Visible or daily.menu.Visible
+		local anyOpen = false
+		for _, entry in menus do
+			anyOpen = anyOpen or entry.frame.Visible
+		end
 		if anyOpen and LoadoutMenu.isOpen() then
 			setOpen(nil)
 		end
@@ -208,7 +220,10 @@ function AccountPanel.start()
 		dailyButton.Text = `{Ui.key(DAILY_KEY.Name)}Daily Goals`
 		dailyButton.Position = UDim2.fromOffset(Ui.PAD, buttonY + 3 * (height + Ui.GAP))
 		dailyButton.Size = UDim2.new(1, -2 * Ui.PAD, 0, height)
-		panel.Size = UDim2.fromOffset(WIDTH, buttonY + 4 * height + 3 * Ui.GAP + Ui.PAD)
+		statsButton.Text = `{Ui.key(STATS_KEY.Name)}Stats`
+		statsButton.Position = UDim2.fromOffset(Ui.PAD, buttonY + 4 * (height + Ui.GAP))
+		statsButton.Size = UDim2.new(1, -2 * Ui.PAD, 0, height)
+		panel.Size = UDim2.fromOffset(WIDTH, buttonY + 5 * height + 4 * Ui.GAP + Ui.PAD)
 	end)
 	local function fit()
 		local height = math.min(MENU_HEIGHT, Ui.fitHeight())

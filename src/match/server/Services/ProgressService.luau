@@ -2,10 +2,11 @@
 -- Banks what each player's run earned into their profile: the form XP (LevelRules.xp) of their match stats
 -- (StatsService, FormLevels.bank) and the account XP (AccountRules.xp) of the waves cleared while they were in the
 -- match, plus the win, with the run's Cogs (AccountRules.cogs, AccountLevel.bank), and the run's achievement
--- counters (AchievementRules.RUN_STATS, Achievements.record, also today's goals: DailyGoals.record). Banked at the end of the match, when the end screen
--- gets it (FormXp, AccountXp), and when they leave or are teleported mid-run (Profiles.onLeaving). Only what
--- wasn't banked yet is added, so a player who leaves and rejoins banks the rest later. The test range banks
--- nothing.
+-- counters (AchievementRules.RUN_STATS, Achievements.record, also today's goals: DailyGoals.record), and the run's
+-- stats into their lifetime ones with the run itself as their last run (LifetimeStats.bank). Banked at the end of
+-- the match, when the end screen gets it (FormXp, AccountXp), and when they leave or are teleported mid-run
+-- (Profiles.onLeaving). Only what wasn't banked yet is added, so a player who leaves and rejoins banks the rest
+-- later. The test range banks nothing.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -16,6 +17,8 @@ local Achievements = require(ServerScriptService.Common.Achievements)
 local DailyGoals = require(ServerScriptService.Common.DailyGoals)
 local FormLevels = require(ServerScriptService.Common.FormLevels)
 local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
+local LifetimeStats = require(ServerScriptService.Common.LifetimeStats)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Profiles = require(ServerScriptService.Common.Profiles)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
@@ -32,6 +35,11 @@ local accountBanked: { [number]: number } = {}
 local cogsBanked: { [number]: number } = {}
 -- Achievement counters already banked, by UserId, then stat.
 local countsBanked: { [number]: { [string]: number } } = {}
+-- A copy of each player's match stats as last banked, by UserId; the players whose run was counted, and those
+-- whose run ended (later banks, e.g. on the teleport back, keep the saved result).
+local statsBanked: { [number]: StatsRules.PlayerRecord } = {}
+local runCounted: { [number]: true } = {}
+local runEnded: { [number]: true } = {}
 local enabled = false
 
 -- Banks `player`'s unbanked form XP. Returns what was banked.
@@ -85,13 +93,45 @@ local function bankCounters(player: Player, won: boolean)
 	DailyGoals.record(player, gains)
 end
 
--- Banks `player`'s unbanked XP and achievement counters. Returns the form XP and account XP banked.
+-- Banks `player`'s unbanked lifetime stats and saves the run as their last one: "Won" or "Lost" when `won` is
+-- set (the match ended), else "Left". A run counts once its combat began.
+local function bankStats(player: Player, won: boolean?)
+	local userId = player.UserId
+	local record = StatsService.record(userId)
+	local snapshot = StatsService.snapshot()
+	if not record or snapshot.team.startedAt <= 0 or runEnded[userId] then
+		return
+	end
+	local before = statsBanked[userId] or StatsRules.newPlayer()
+	statsBanked[userId] = StatsRules.copy(record)
+	local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
+	local function read(name: string): number
+		local value = if state then state:GetAttribute(name) else nil
+		return if type(value) == "number" then value else 0
+	end
+	local run: StatsRules.Run = {
+		snapshot = snapshot,
+		score = read(MatchRules.ATTR.Score),
+		wave = read(MatchRules.ATTR.Wave),
+		waves = read(MatchRules.ATTR.WaveCount),
+		result = if won == nil then "Left" elseif won then "Won" else "Lost",
+	}
+	LifetimeStats.bank(player, StatsRules.diff(record, before), run, not runCounted[userId])
+	runCounted[userId] = true
+	if won ~= nil then
+		runEnded[userId] = true
+	end
+end
+
+-- Banks `player`'s unbanked XP, achievement counters and lifetime stats (`won`: the match ended, won or not).
+-- Returns the form XP and account XP banked.
 function ProgressService.bank(player: Player, won: boolean?): ({ LevelRules.Gain }, AccountRules.Gain?)
 	if not enabled or not Profiles.get(player) then
 		return {}, nil
 	end
 	local forms, account = bankForms(player), bankAccount(player, won == true)
 	bankCounters(player, won == true)
+	bankStats(player, won)
 	return forms, account
 end
 
@@ -120,6 +160,7 @@ function ProgressService.start(range: boolean)
 	Titles.start()
 	Achievements.start()
 	DailyGoals.start()
+	LifetimeStats.start(false)
 	Profiles.onLeaving(function(player)
 		ProgressService.bank(player)
 	end)

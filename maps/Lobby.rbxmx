@@ -512,5 +512,37 @@
         </Item>
       </Item>
     </Item>
+    <Item class="Part" referent="19">
+      <Properties>
+        <string name="Name">LeaderboardBoard</string>
+        <bool name="Anchored">true</bool>
+        <token name="BottomSurface">0</token>
+        <CoordinateFrame name="CFrame">
+          <X>24</X>
+          <Y>7</Y>
+          <Z>16</Z>
+          <R00>0</R00>
+          <R01>0</R01>
+          <R02>1</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>-1</R20>
+          <R21>0</R21>
+          <R22>0</R22>
+        </CoordinateFrame>
+        <bool name="CanCollide">false</bool>
+        <bool name="CanTouch">false</bool>
+        <bool name="CanQuery">false</bool>
+        <Vector3 name="size">
+          <X>16</X>
+          <Y>10</Y>
+          <Z>0.8</Z>
+        </Vector3>
+        <BinaryString name="Tags">TGVhZGVyYm9hcmRCb2FyZA==</BinaryString>
+        <token name="TopSurface">0</token>
+        <float name="Transparency">1</float>
+      </Properties>
+    </Item>
   </Item>
 </roblox>

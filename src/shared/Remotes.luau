@@ -70,6 +70,9 @@ Remotes.NAMES = table.freeze({
 	"RequestEquipTitle",
 	-- () Match: the server answers on the same remote with the match stats (StatsRules.Snapshot).
 	"RequestStats",
+	-- () The server answers on the same remote with the player's saved stats (LeaderboardRules.Saved): lifetime
+	-- record, best run, runs, wins and their last run.
+	"RequestLifetimeStats",
 	-- Server to client only: ({ LevelRules.Gain }) the form XP the match banked for this player (end screen).
 	"FormXp",
 	-- Server to client only: (AccountRules.Gain?) the account XP the match banked for this player and the reward
