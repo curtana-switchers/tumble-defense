@@ -588,9 +588,9 @@ Config.DEFENSES = {
 			{ cost = 200, damage = 25, cooldown = 2, reach = 5 },
 		},
 	},
-	-- Rains on the area under it.
+	-- Rains on the area under it; every few showers lightning strikes a Wet enemy under it.
 	RainCloud = {
-		displayName = "Rain Cloud",
+		displayName = "Storm Cloud",
 		order = 2,
 		starter = true,
 		price = 150,
@@ -609,14 +609,16 @@ Config.DEFENSES = {
 		knockback = 0,
 		lift = 0,
 		push = "None",
-		sound = "SprinklerSplash",
+		sound = "StormShower",
 		shot = "Shower",
 		leaves = "Puddle",
 		leavesRadius = 4,
+		boltEvery = 4,
+		boltDamage = 20,
 		upgrades = {
-			{ cost = 100, damage = 6 },
+			{ cost = 100, damage = 6, boltDamage = 28 },
 			{ cost = 150, reach = 6, leavesRadius = 5, cooldown = 2.1 },
-			{ cost = 225, damage = 9, leavesRadius = 6, cooldown = 1.8 },
+			{ cost = 225, damage = 9, leavesRadius = 6, cooldown = 1.8, boltDamage = 40 },
 		},
 	},
 	BatteringRam = {
@@ -1146,6 +1148,8 @@ Config.LINE_MAX = 12
 Config.WALL_LOOKAHEAD = 0.5
 -- Seconds between a defense's checks for enemies in its zone.
 Config.DEFENSE_TICK = 0.1
+-- Seconds from a Storm Cloud's shower landing to its lightning bolt (DefenseStats.boltEvery).
+Config.BOLT_DELAY = 0.3
 -- Seconds between the server's checks for players and defenses in reach of walking enemies.
 Config.ENEMY_ATTACK_TICK = 0.1
 -- Clients pose enemies further than this (studs from the camera) only every ENEMY_FAR_ANIM_INTERVAL seconds,
@@ -1493,6 +1497,9 @@ Config.SOUNDS = {
 	GlovePunch = { id = "104789367343768", volume = 0.7, pitch = 1 },
 	BonkerThunk = { id = "104998784598864", volume = 0.8, pitch = 1 },
 	SprinklerSplash = { id = "125644738034888", volume = 0.4, pitch = 1 },
+	-- Storm Cloud (stand-ins until batch 0.4.0.7 is imported: the splash, lower; the zap, low and loud).
+	StormShower = { id = "125644738034888", volume = 0.4, pitch = 0.85 },
+	ThunderCrack = { id = "107689883603961", volume = 0.8, pitch = 0.55 },
 	ZapCrackle = { id = "107689883603961", volume = 0.5, pitch = 1 },
 	MagmaGlob = { id = "129181690098399", volume = 0.6, pitch = 1 },
 	-- Rune traps.

@@ -459,6 +459,9 @@ function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }
 			continue
 		end
 		result.damage *= spec.damage or 1
+		if result.boltDamage then
+			result.boltDamage *= spec.damage or 1
+		end
 		result.cooldown *= spec.cooldown or 1
 		result.knockback *= spec.knockback or 1
 		result.lift *= spec.knockback or 1

@@ -487,6 +487,10 @@ export type DefenseStats = {
 	chainNeeds: StatusId?,
 	leaves: SurfaceKind?,
 	leavesRadius: number?,
+	-- Traps only: every `boltEvery` times it fires, `boltDamage` of Shock strikes the Wet enemy in its zone with
+	-- the most HP, Config.BOLT_DELAY after its hit (Storm Cloud). It waits for the next one when none is Wet.
+	boltEvery: number?,
+	boltDamage: number?,
 	-- Floor defenses only: enemies can't walk through it and route around it (FlowField); it may not seal
 	-- every route. A `smashable` one can be smashed: routes may go through it at Config.HEDGE_ROUTE_COST per
 	-- cell (always when there is no way around, so it may seal), and enemies that walk into it stop and attack
@@ -517,6 +521,7 @@ export type DefenseTier = {
 	chain: number?,
 	volley: number?,
 	leavesRadius: number?,
+	boltDamage: number?,
 	hp: number?,
 }
 

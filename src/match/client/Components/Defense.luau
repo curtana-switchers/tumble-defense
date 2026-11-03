@@ -3,7 +3,9 @@
 -- own parts (DefenseModel). Striker: its striking parts shoot out of its face, across its zone and back (the
 -- Spring Pad's pad hops, Spike Tiles' spikes rise, the Snare's loop lifts and pulls tight, the Battering Ram's
 -- ram shoots out, the Stone Crusher's stone drops to the floor). Drop: a blob falls to the floor (Lava
--- Cauldron). Beam: a straight beam to its Target. Shower: droplets rain across its zone (Rain Cloud). Bolt: a
+-- Cauldron). Beam: a straight beam to its Target. Shower: droplets rain across its zone (Storm Cloud; its lightning
+-- (BoltAt) is a thick zigzag from its belly to the Target with a crack of thunder, and its Flash light flickers
+-- now and then, brightly on a strike). Bolt: a
 -- zigzag from its Muzzle to the Target and on along its Chain (Lightning Spire). Flare: puffs burst up across its
 -- zone (Tar Pit, Hot Coals). Spray: the head's jaw drops open and puffs stream out of its Mouth, spreading across
 -- the zone (Dragon Head, Rust Gargoyle, Frost Gargoyle). Arrow: the crossbow turns to its Target and arrows fly
@@ -59,6 +61,16 @@ local CLAW_SHUT_TIME = 0.06
 local CLAW_OPEN_TIME = 0.25
 local BOLT_SEGMENTS = 6
 local BOLT_JITTER = 0.8 -- studs
+-- Storm Cloud lightning: its width and how long it stays, its fork's share of the way down, and the cloud's
+-- Flash: a strike's brightness and time, and the seconds between idle flickers.
+local STORM_WIDTH = 0.45
+local STORM_TIME = 0.2
+local STORM_FORK = 0.55
+local STORM_COLOR = Color3.fromRGB(255, 250, 200)
+local FLASH_BRIGHTNESS = 6
+local FLASH_TIME = 0.15
+local FLICKER_GAP = NumberRange.new(3, 7)
+local FLICKER_TIME = 0.08
 -- Matches the Jamming aura's color (Config.AURAS).
 local JAM_COLOR = Config.AURAS.Jamming.color
 local JAM_SPARKS = 20 -- per second
@@ -112,8 +124,8 @@ local function animate(duration: number, step: (alpha: number) -> (), done: () -
 	end)
 end
 
--- A neon zigzag from `from` to `to` that vanishes after BEAM_TIME.
-local function bolt(from: Vector3, to: Vector3, color: Color3)
+-- A neon zigzag from `from` to `to`, `width` thick (BEAM_WIDTH when nil), that vanishes after `time` (BEAM_TIME).
+local function bolt(from: Vector3, to: Vector3, color: Color3, width: number?, time: number?)
 	local points = { from }
 	for i = 1, BOLT_SEGMENTS - 1 do
 		local jitter = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2 * BOLT_JITTER
@@ -123,10 +135,11 @@ local function bolt(from: Vector3, to: Vector3, color: Color3)
 	for i = 1, #points - 1 do
 		local a, b = points[i], points[i + 1]
 		local length = (b - a).Magnitude
-		local segment = makePart("Bolt", Vector3.new(BEAM_WIDTH, BEAM_WIDTH, length), color, workspace)
+		local thick = width or BEAM_WIDTH
+		local segment = makePart("Bolt", Vector3.new(thick, thick, length), color, workspace)
 		segment.Material = Enum.Material.Neon
 		segment.CFrame = CFrame.lookAt(a, b) * CFrame.new(0, 0, -length / 2)
-		Debris:AddItem(segment, BEAM_TIME)
+		Debris:AddItem(segment, time or BEAM_TIME)
 	end
 end
 
@@ -465,6 +478,53 @@ return function(instance: Instance): Types.Cleanup
 		end)
 	end
 
+	-- Storm Cloud: its Flash light lights up for `seconds` at `brightness`.
+	local flashLight = instance:FindFirstChild("Flash", true)
+	local flashes = 0
+	local function flash(brightness: number, seconds: number)
+		if not flashLight or not flashLight:IsA("PointLight") then
+			return
+		end
+		local light = flashLight
+		flashes += 1
+		local mine = flashes
+		light.Brightness = brightness
+		light.Enabled = true
+		task.delay(seconds, function()
+			if flashes == mine then
+				light.Enabled = false
+			end
+		end)
+	end
+
+	-- Its lightning: a thick zigzag from the belly to the Target, a fork off it, a burst, a flash and thunder.
+	local function strike()
+		local target = instance:GetAttribute(ATTR.Target)
+		if typeof(target) ~= "Vector3" then
+			return
+		end
+		local from = (bodyPart.CFrame * CFrame.new(0, bodyPart.Size.Y / 2, 0)).Position
+		bolt(from, target, STORM_COLOR, STORM_WIDTH, STORM_TIME)
+		local split = from:Lerp(target, STORM_FORK)
+		local side = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5) * 6
+		bolt(split, split:Lerp(target, 0.6) + side, STORM_COLOR, STORM_WIDTH * 0.5, STORM_TIME)
+		Effects.burst(target, Config.ELEMENT_COLORS["Shock" :: Types.Element], 16, 18, 0.6)
+		flash(FLASH_BRIGHTNESS, FLASH_TIME)
+		Sounds.play("ThunderCrack", bodyPart.Position)
+	end
+
+	-- Idle flickers inside the cloud while it stands.
+	local flickers = if flashLight and stats.boltEvery
+		then task.spawn(function()
+			while true do
+				task.wait(FLICKER_GAP.Min + math.random() * (FLICKER_GAP.Max - FLICKER_GAP.Min))
+				if instance:GetAttribute(ATTR.Broken) ~= true then
+					flash(FLASH_BRIGHTNESS * 0.4, FLICKER_TIME)
+				end
+			end
+		end)
+		else nil
+
 	-- Dazed: a dim Highlight and stars circling over the outer face, until DazedUntil passes.
 	local dazeFolder: Folder? = nil
 	local dazeSpin: RBXScriptConnection? = nil
@@ -676,6 +736,7 @@ return function(instance: Instance): Types.Cleanup
 	end
 
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.FiredAt):Connect(fire))
+	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.BoltAt):Connect(strike))
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Tier):Connect(showTier))
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.DazedUntil):Connect(showDaze))
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Jam):Connect(showJam))
@@ -683,6 +744,9 @@ return function(instance: Instance): Types.Cleanup
 	return function()
 		for _, connection in connections do
 			connection:Disconnect()
+		end
+		if flickers then
+			task.cancel(flickers)
 		end
 		endDaze()
 		jamAttachment:Destroy()

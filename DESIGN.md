@@ -5,7 +5,7 @@ An original action trap-and-tower defense game. It takes inspiration from the ac
 Target vision from the 2026-11-01 design review. ✓ = built. Names of unbuilt items are proposals; the user can rename them.
 
 ## Pitch
-Build silly gadgets, grab a weapon, and knock waves of clumsy goblins, orcs and ogres away from your Core. Barricades funnel them into a killbox; a Rain Cloud soaks them, a Lightning Spire electrocutes the wet group, and a Spring Pad launches whoever survives into a pit.
+Build silly gadgets, grab a weapon, and knock waves of clumsy goblins, orcs and ogres away from your Core. Barricades funnel them into a killbox; a Storm Cloud soaks them, a Lightning Spire electrocutes the wet group, and a Spring Pad launches whoever survives into a pit.
 
 ## Pillars
 1. **Killbox**: Barricades reroute enemies into corridors lined with floor, wall and ceiling traps that work together.
@@ -132,7 +132,7 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | | Lava Cauldron ✓ | C | trap | Drops lava that leaves Lava spots |
 | | Rust Gargoyle ✓ | W/C | trap | Rusty mist: Rusted |
 | | Frost Gargoyle ✓ | C | trap | Freezing air: Chilled → Frozen |
-| | Rain Cloud ✓ | C | trap | Soaks an area: Wet, leaves Puddles (was a floor tower) |
+| | Storm Cloud ✓ | C | trap | Dark thunderhead (was Rain Cloud). Soaks an area: Wet, leaves Puddles; every 4th shower a lightning bolt (Shock, 20/28/28/40 by tier) strikes the Wet enemy under it with the most HP, so Electrocuted spreads and Puddles charge |
 | Rune | Spike Tiles ✓ | F | trap | Pop up under each enemy on them: burst damage |
 | | Hot Coals ✓ | F | trap | Burning patch (Lava surface) |
 | | Tar Pit ✓ | F | trap | Sticky patch: Tarred, a strong slow (Goo surface) |
@@ -164,7 +164,7 @@ Everything here is a data table in Config ✓.
 
 | Status | Effect | Sources |
 |:-|:-|:-|
-| Wet ✓ | Harmless alone; sets up reactions, puts out Burning, Lightning Spire chains +1 | Rain Cloud, Puddle |
+| Wet ✓ | Harmless alone; sets up reactions, puts out Burning, Lightning Spire chains +1 | Storm Cloud, Puddle |
 | Burning ✓ | Fire damage over time | Dragon Head, Lava Cauldron, Hot Coals, Cinder thread |
 | Chilled ✓ | Slower moving and attacking; stacks into Frozen | Frost Gargoyle, Icicle Tiles, Frost thread |
 | Frozen ✓ | Full stop at max Chill | Chill build-up, Flash Freeze |
@@ -294,7 +294,7 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 | Thread | Effect | Pairs with |
 |:-|:-|:-|
 | Shatterpoint ✓ | Bonus vs Chilled/Frozen | Frost Gargoyle, Frost |
-| Livewire ✓ | Hitting a Wet enemy arcs to 1 nearby (internal cooldown) | Rain Cloud, Storm |
+| Livewire ✓ | Hitting a Wet enemy arcs to 1 nearby (internal cooldown) | Storm Cloud, Storm |
 | Rust Buster ✓ | Bonus vs Rusted | Rust Gargoyle + Arbalest / Maul |
 | Snare Hunter ✓ | Bonus vs Rooted | Bramble Bed, Snare + melee |
 | Jinx Collector | Killing a Jinxed enemy passes a weaker jinx to 1 nearby | Jinx Sigil + Jinx Book |

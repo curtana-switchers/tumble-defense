@@ -11,6 +11,7 @@ Time to kill in seconds, from the first damage to death. Made on 2026-11-02 at v
 - A defense strikes every cooldown from its first strike. A weapon attacks back to back, its chain looping, and every strike lands.
 - Weapon crits count as expected value (`Config.CRIT`, primed while Staggered or Exposed). Defenses never crit.
 - A defense's `leaves` surface lies under the enemy from the first strike, adding its statuses every `Config.SURFACE_TICK`.
+- The Storm Cloud's lightning (0.4.0.7, every 4th shower) isn't counted; its rows are the Rain Cloud's.
 - Gives up after 120 s (">120"). "1 hit" means the first damage kills.
 
 ## Defenses, math (seconds in reach)

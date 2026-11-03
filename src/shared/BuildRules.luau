@@ -38,6 +38,7 @@ BuildRules.ATTR = table.freeze({
 	ZoneSize = "ZoneSize",
 	ZoneRound = "ZoneRound",
 	FiredAt = "FiredAt",
+	BoltAt = "BoltAt",
 	Target = "Target",
 	Chain = "Chain",
 	Jam = "Jam",

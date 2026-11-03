@@ -669,33 +669,60 @@ local function buildHotCoals(model: Model, stats: Types.DefenseStats, top: CFram
 	end
 end
 
--- A puffy cloud of white balls with a rain-grey belly toward the floor.
-local function buildRainCloud(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+-- A dark thunderhead: slate puffs heaped toward the ceiling over a charcoal belly toward the floor, with a
+-- little neon lightning bolt hanging under it and a Flash light inside (off; the client flickers it).
+local function buildRainCloud(model: Model, _stats: Types.DefenseStats, top: CFrame, size: Vector3)
 	local scale = size.X / 3.6
-	local white = Color3.fromRGB(245, 248, 252)
-	local belly = stats.color:Lerp(Color3.fromRGB(110, 120, 140), 0.6)
+	local slate = Color3.fromRGB(92, 98, 116)
+	local dark = Color3.fromRGB(62, 66, 82)
+	local belly = Color3.fromRGB(42, 44, 56)
 	local h = size.Y
-	local puffs: { { at: Vector3, size: number, belly: boolean } } = {
-		{ at = Vector3.new(0, -0.55, 0), size = 1.5, belly = false },
-		{ at = Vector3.new(-0.95, -0.6, 0.2), size = 1.1, belly = false },
-		{ at = Vector3.new(0.95, -0.62, -0.15), size = 1.15, belly = false },
-		{ at = Vector3.new(0.2, -0.6, 0.95), size = 1, belly = false },
-		{ at = Vector3.new(-0.25, -0.58, -0.95), size = 1.05, belly = false },
-		{ at = Vector3.new(-0.5, -0.32, -0.3), size = 0.95, belly = true },
-		{ at = Vector3.new(0.5, -0.3, 0.35), size = 0.9, belly = true },
-		{ at = Vector3.new(0.1, -0.28, -0.05), size = 1, belly = true },
+	local puffs: { { at: Vector3, size: number, color: Color3 } } = {
+		{ at = Vector3.new(0, -0.6, 0), size = 1.6, color = slate },
+		{ at = Vector3.new(-1, -0.62, 0.2), size = 1.15, color = dark },
+		{ at = Vector3.new(1, -0.66, -0.15), size = 1.2, color = slate },
+		{ at = Vector3.new(0.2, -0.62, 1), size = 1.05, color = dark },
+		{ at = Vector3.new(-0.25, -0.6, -1), size = 1.1, color = slate },
+		{ at = Vector3.new(0.35, -0.9, -0.2), size = 1.25, color = slate },
+		{ at = Vector3.new(-0.5, -0.32, -0.3), size = 0.97, color = belly },
+		{ at = Vector3.new(0.5, -0.3, 0.35), size = 0.92, color = belly },
+		{ at = Vector3.new(0.1, -0.26, -0.05), size = 1.02, color = belly },
 	}
 	for _, puff in puffs do
 		add(
 			model,
 			"Puff",
 			Vector3.one * puff.size * scale,
-			if puff.belly then belly else white,
+			puff.color,
 			top * CFrame.new(puff.at.X * scale, puff.at.Y * h / 1.5, puff.at.Z * scale),
 			nil,
 			Enum.PartType.Ball
 		)
 	end
+	-- The hanging bolt: three thin neon slabs zigzagging out from inside the belly.
+	local zig =
+		{ Vector3.new(0.05, 0, 0), Vector3.new(0.3, 0.45, 0), Vector3.new(-0.1, 0.75, 0), Vector3.new(0.15, 1.15, 0) }
+	for i = 1, #zig - 1 do
+		local a = top * CFrame.new((zig[i] + Vector3.new(0, 0.1 * h, 0)) * scale)
+		local b = top * CFrame.new((zig[i + 1] + Vector3.new(0, 0.1 * h, 0)) * scale)
+		local length = (b.Position - a.Position).Magnitude + 0.08 * scale
+		add(
+			model,
+			"Spark",
+			Vector3.new(0.12, 0.12, length) * Vector3.new(scale, scale, 1),
+			Color3.fromRGB(255, 240, 120),
+			CFrame.lookAt(a.Position:Lerp(b.Position, 0.5), b.Position, top.ZVector),
+			Enum.Material.Neon
+		)
+	end
+	local light = Instance.new("PointLight")
+	light.Name = "Flash"
+	light.Color = Color3.fromRGB(220, 230, 255)
+	light.Range = 14 * scale
+	light.Enabled = false
+	local glow = add(model, "Glow", Vector3.one * 0.2, belly, top * CFrame.new(0, -0.3 * h / 1.5, 0))
+	glow.Transparency = 1
+	light.Parent = glow
 end
 
 -- An iron mount on the ceiling with chains down to a banded stone block, whose studded face drops to the floor

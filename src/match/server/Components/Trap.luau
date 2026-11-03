@@ -4,7 +4,9 @@
 -- `prefersLarge`; DefenseService.strike), and
 -- leaves its surface under the zone. A `contact` trap (Spike Tiles, Tar Pit, Hot Coals) instead hits each enemy on it
 -- on its own, as soon as it steps on and again every cooldown while it stays, and leaves its surface at most once
--- per cooldown. FiredAt tells clients to animate it. A Block with `damage` (Thorn Hedge) is a
+-- per cooldown. FiredAt tells clients to animate it. One with `boltEvery` (Storm Cloud) strikes lightning on its
+-- `boltEvery`th firing (or the next one with a Wet enemy in its zone): Config.BOLT_DELAY after the hit, `boltDamage`
+-- of Shock on the Wet enemy there with the most HP, so Shock reactions apply; Target and BoltAt tell clients. A Block with `damage` (Thorn Hedge) is a
 -- trap too: its zone is a thin ring round its body, so it pricks every enemy touching it, and it is off while Broken.
 -- It re-arms after Config.JUGGLE_REARM of its cooldown for an enemy another defense is juggling, so enemies can
 -- bounce back and forth between traps. Its modifiers (DefenseService) scale its cooldown (Jamming) and power; while
@@ -53,6 +55,17 @@ local function struck(zone: Types.Zone, stats: Types.DefenseStats): { EnemyServi
 	return picked
 end
 
+-- The stats a lightning bolt from a trap with `stats` hits with: `boltDamage` of plain Shock, no push.
+local function boltOf(stats: Types.DefenseStats): Types.DefenseStats
+	local bolt = table.clone(stats)
+	bolt.element = "Shock"
+	bolt.damage = stats.boltDamage or 0
+	bolt.status, bolt.largeStatuses, bolt.extraStatus, bolt.stacks = nil, nil, nil, nil
+	bolt.smallDamage, bolt.leaves = nil, nil
+	bolt.knockback, bolt.lift, bolt.push = 0, 0, "None"
+	return bolt
+end
+
 return function(instance: Instance): Types.Cleanup
 	local id = instance:GetAttribute(ATTR.Defense) :: string
 	-- Its tier's stats with its owner's Specializations (PerkRules.specialize).
@@ -91,6 +104,42 @@ return function(instance: Instance): Types.Cleanup
 			end
 		end
 		return false
+	end
+
+	-- Firings since its last lightning bolt.
+	local charge = 0
+
+	-- Strikes the Wet enemy in its zone with the most HP, if any. True when it struck.
+	local function bolt(): boolean
+		local best: EnemyService.EnemyBody? = nil
+		for _, enemy in inZone(zone) do
+			if EnemyService.hasStatus(enemy.instance, "Wet") and (not best or enemy.hp > best.hp) then
+				best = enemy
+			end
+		end
+		if not best then
+			return false
+		end
+		trap:SetAttribute(ATTR.Target, best.position + Vector3.new(0, best.radius, 0))
+		trap:SetAttribute(ATTR.BoltAt, workspace:GetServerTimeNow())
+		DefenseService.strike(trap, boltOf(stats), body, zone, best)
+		return true
+	end
+
+	-- Counts a firing toward the next bolt and strikes once it is due (Config.BOLT_DELAY after the hit).
+	local function charged()
+		if not stats.boltEvery then
+			return
+		end
+		charge += 1
+		if charge < stats.boltEvery then
+			return
+		end
+		task.delay(Config.BOLT_DELAY, function()
+			if alive and not DefenseService.off(trap, workspace:GetServerTimeNow()) and bolt() then
+				charge = 0
+			end
+		end)
 	end
 
 	-- Contact traps: when each enemy was last hit.
@@ -174,6 +223,7 @@ return function(instance: Instance): Types.Cleanup
 				DefenseService.strike(trap, stats, body, zone, enemy)
 			end
 			DefenseService.leave(trap, stats, zone.cframe.Position)
+			charged()
 		end)
 	end)
 

@@ -768,6 +768,32 @@ def hedge_prick(rng):
     return mix(*parts)
 
 
+def storm_shower(rng):
+    # Storm Cloud: a heavier hiss of rain over a low rolling rumble, with droplet plinks.
+    n = length(0.9)
+    rain = mul(bandpass(noise(n, rng), ramp(n, 3200, 2200), 1.0), swell(n, 0.2))
+    rumble = mul(lowpass(noise(n, rng), 120), swell(n, 0.45))
+    parts = [(rain, 0.5), (rumble, 1.6)]
+    for _ in range(8):
+        start = rng.uniform(0.1, 0.45)
+        m = length(0.03)
+        f = rng.uniform(1000, 2200)
+        parts.append((at(mul(sweep(m, f, f * 0.6, 1), env(m, 0.001, 3)), start), rng.uniform(0.15, 0.3)))
+    return clip(mix(*parts), 1.2)
+
+
+def thunder_crack(rng):
+    # Storm Cloud lightning: a sharp electric crack, then a deep boom rolling off.
+    n = length(1.4)
+    crack = mul(highpass(noise(length(0.08), rng), 1800), env(length(0.08), 0.0005, 2))
+    sizzle = [rng.uniform(-1, 1) if rng.random() < 0.15 else 0.0 for _ in range(length(0.25))]
+    sizzle = mul(highpass(sizzle, 2500), env(length(0.25), 0.001, 1.5))
+    boom = mul(lowpass(noise(n, rng), 180), env(n, 0.02, 2.5))
+    low = mul(sweep(length(0.6), 70, 35, 2), env(length(0.6), 0.005, 3))
+    roll = mul(lowpass(noise(n, rng), 90), swell(n, 0.35))
+    return clip(mix((crack, 1.0), (sizzle, 0.6), (at(boom, 0.03), 1.4), (at(low, 0.03), 0.6), (roll, 0.9)), 1.8)
+
+
 # Each sound and the import batch it belongs to; a batch is one folder, assets/sounds/<batch>/, imported in
 # one go. Keep the order: a sound's seed is its place in this list.
 SOUNDS = {
@@ -832,8 +858,10 @@ SOUNDS = {
     "BoomerangHit": boomerang_hit,
     "WallThud": wall_thud,
     "HedgePrick": hedge_prick,
+    "StormShower": storm_shower,
+    "ThunderCrack": thunder_crack,
 }
-FIRST_OF_BATCH = {"BlasterShot": "0.1", "PunchSwing": "0.2.14.1", "SnapTilesPop": "0.3.5.1"}
+FIRST_OF_BATCH = {"BlasterShot": "0.1", "PunchSwing": "0.2.14.1", "SnapTilesPop": "0.3.5.1", "StormShower": "0.4.0.7"}
 
 
 def batches():

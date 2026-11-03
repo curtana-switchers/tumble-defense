@@ -82,6 +82,13 @@ local SHOWN: { { label: string, unit: string, get: (stats: Types.DefenseStats) -
 		end,
 	},
 	{
+		label = "Lightning damage",
+		unit = "",
+		get = function(s)
+			return s.boltDamage or 0
+		end,
+	},
+	{
 		label = "Puddle size",
 		unit = " studs",
 		get = function(s)
@@ -114,6 +121,7 @@ local function apply(stats: Types.DefenseStats, tier: Types.DefenseTier)
 	stats.chain = tier.chain or stats.chain
 	stats.volley = tier.volley or stats.volley
 	stats.leavesRadius = tier.leavesRadius or stats.leavesRadius
+	stats.boltDamage = tier.boltDamage or stats.boltDamage
 	stats.hp = tier.hp or stats.hp
 end
 
