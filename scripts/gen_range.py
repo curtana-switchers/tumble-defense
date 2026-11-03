@@ -3,7 +3,9 @@
 Eight walled lanes run north (+Z) from a hall. Each lane: a 12-stud floor grid, grid walls both sides, a
 roofed stretch (ceiling grid), an EnemySpawn at its mouth and a RouteGoal at its far end, so its dummy walks
 the lane and nothing else. Lane 8 has a Tumble Pit trench on its east side. Players walk the hall, or take the
-ramp to the balcony over the lane mouths and walk the wall tops. Run: python scripts/gen_range.py
+ramp to the balcony over the lane mouths and walk the wall tops. East of lane 8 the weapon range (ROADMAP 0.3.8.7) is
+lane 9: an open 32-stud floor grid, walled but unroofed, its mouth on the hall, so players walk in beside its
+dummy. Run: python scripts/gen_range.py
 """
 
 import base64
@@ -80,13 +82,29 @@ for side, z in (("South", PIT[0] - 1), ("North", PIT[1] + 1)):
     part(f"PitWall{side}Low", (east + 6, -21, z), (16, 38, 2), UP, PIT_LOOK)
     part(f"PitWall{side}High", (east + 9, HEIGHT / 2 - 1, z), (14, HEIGHT + 2, 2), UP, PIT_LOOK)
 
-# The hall, x -16..140, z -28..0, and its walls.
-part("HallFloor", (62, -1, -14), (156, 2, 28), UP, HALL)
-part("HallSouth", (62, 8, -29), (160, 16, 2), UP, TRIM)
+# The weapon range, x 144..176, z 0..56: lane 9, the last spawn by name. Its floor starts at z 0 like the lanes',
+# so knocks stop at its mouth (MapService.getBounds), and its walls are plain (no grid) so it stays a firing range.
+GALLERY = (144, 176)
+GALLERY_LENGTH = 56
+gallery_mid = sum(GALLERY) / 2
+gallery_width = GALLERY[1] - GALLERY[0]
+part("GalleryFloor", (gallery_mid, -1, GALLERY_LENGTH / 2), (gallery_width, 2, GALLERY_LENGTH), UP, FLOOR, ("GridSurface",))
+part("Spawn9", (gallery_mid, 0.5, 6), (8, 1, 8), UP, MARKER, ("EnemySpawn",), marker=True)
+part("Goal9", (gallery_mid, 0.5, GALLERY_LENGTH - 4), (8, 1, 4), UP, MARKER, ("RouteGoal",), marker=True)
+part("GalleryWest", (GALLERY[0] - 1, HEIGHT / 2 - 1, GALLERY_LENGTH / 2 + 1), (2, HEIGHT + 2, GALLERY_LENGTH + 2), UP, TRIM)
+part("GalleryEast", (GALLERY[1] + 1, HEIGHT / 2 - 1, GALLERY_LENGTH / 2 + 1), (2, HEIGHT + 2, GALLERY_LENGTH + 2), UP, TRIM)
+part("GalleryNorth", (gallery_mid, HEIGHT / 2 - 1, GALLERY_LENGTH + 1), (gallery_width, HEIGHT + 2, 2), UP, TRIM)
+
+# The hall, x -16..180, z -28..0, and its walls.
+hall_east = GALLERY[1] + 4
+part("HallFloor", ((hall_east - 16) / 2, -1, -14), (hall_east + 16, 2, 28), UP, HALL)
+part("HallSouth", ((hall_east - 16) / 2, 8, -29), (hall_east + 20, 16, 2), UP, TRIM)
 part("HallWest", (-17, 8, -14), (2, 16, 28), UP, TRIM)
-part("HallEast", (141, 8, -14), (2, 16, 28), UP, TRIM)
+part("HallEast", (hall_east + 1, 8, -14), (2, 16, 28), UP, TRIM)
 part("RailWest", (-9, 2, 1), (14, 4, 2), UP, TRIM)
-part("RailEast", (133, 2, 1), (14, 4, 2), UP, TRIM)
+# From lane 8's east wall to the weapon range's west wall, and past its east wall to the hall's.
+part("RailEast", ((east + 2 + GALLERY[0] - 2) / 2, 2, 1), (GALLERY[0] - 2 - (east + 2), 4, 2), UP, TRIM)
+part("RailFarEast", ((GALLERY[1] + 2 + hall_east) / 2, 2, 1), (hall_east - GALLERY[1] - 2, 4, 2), UP, TRIM)
 # Balcony over the lane mouths at wall-top height, and the ramp up to it.
 part("Balcony", (55, HEIGHT - 1, -2), (142, 2, 4), UP, TRIM)
 part("Ramp", (-12, HEIGHT / 2, -16), (8, HEIGHT, 24), UP, TRIM, cls="WedgePart")

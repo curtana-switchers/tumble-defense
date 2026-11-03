@@ -32,6 +32,8 @@ Config.SURVIVAL_MAPS = table.freeze({ "TinkersKeep" })
 -- The test range's map (mode "Range", RangeService), and how long a lane's dummy takes to come back after dying.
 Config.RANGE_MAP = "TestRange"
 Config.RANGE_RESPAWN = 1
+-- The range's weapon readout (RangeRules.activeTime): a pause between hits longer than this stops the DPS clock.
+Config.RANGE_IDLE = 2
 Config.ARENA_ORIGIN = CFrame.new()
 
 -- Place ids of the published game (Studio: Asset Manager > Places > right-click > Copy ID).

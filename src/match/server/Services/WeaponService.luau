@@ -285,7 +285,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		end
 		if nearest then
 			holder.arcReadyAt[chosen] = at + chosen.cooldown
-			EnemyService.hit(nearest.instance, damage * chosen.share, chosen.element or stats.element)
+			EnemyService.hit(nearest.instance, damage * chosen.share, chosen.element or stats.element, nil, player)
 		end
 	end
 
@@ -331,7 +331,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		if crit then
 			EnemyService.showCrit(instance)
 		end
-		local killed = EnemyService.hit(instance, dealt, stats.element)
+		local killed = EnemyService.hit(instance, dealt, stats.element, nil, player)
 		for _, chosen in arcing do
 			arc(chosen, body, dealt, now())
 		end
@@ -357,7 +357,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		for _, status in statuses do
 			EnemyService.applyStatus(instance, status)
 		end
-		if infusion and last and EnemyService.hit(instance, 0, infusion :: Types.Element) then
+		if infusion and last and EnemyService.hit(instance, 0, infusion :: Types.Element, nil, player) then
 			return
 		end
 		if link.knockback > 0 or link.lift > 0 then

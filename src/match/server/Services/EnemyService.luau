@@ -208,6 +208,7 @@ local defenseSmash: (defense: Model, damage: number) -> () = function(_defense: 
 local defenseDaze: (defense: Model) -> () = function(_defense: Model) end
 local hitListener: ((position: Vector3, element: Types.Element) -> ())?
 local defeatListener: DefeatListener?
+local damageListener: ((instance: Folder, dealt: number, source: Player?) -> ())?
 local juggleListener: ((coins: number) -> ())?
 local bossDownListener: ((instance: Folder, kind: Types.EnemyKind, route: number, distance: number) -> ())?
 local arrows: { Arrow } = {}
@@ -532,14 +533,38 @@ local function setShield(instance: Folder, enemy: Enemy, amount: number)
 	end
 end
 
+-- An enemy's shield, armor and HP together: what damage has to get through.
+local function toughness(enemy: Enemy): number
+	local total = enemy.shield + enemy.hp
+	for _, piece in enemy.armor do
+		total += piece.hp
+	end
+	return total
+end
+
+-- Tells the damage listener how much of an enemy's toughness a hit took off (no overkill).
+local function reportDamage(instance: Folder, enemy: Enemy, before: number, source: Player?)
+	local dealt = before - toughness(enemy)
+	if damageListener and dealt > 0 then
+		damageListener(instance, dealt, source)
+	end
+end
+
 -- Deals `element` damage to an enemy's Ward shield, then its armor (skipped with `piercesArmor`), then its HP,
 -- and removes it at 0. Returns true when this damage defeated it. A defeated enemy's instance stays
--- DEFEAT_LINGER seconds so clients see its last hit (Hp 0).
-function EnemyService.damage(instance: Folder, amount: number, element: Types.Element, piercesArmor: boolean?): boolean
+-- DEFEAT_LINGER seconds so clients see its last hit (Hp 0). `source` is the player whose weapon dealt it.
+function EnemyService.damage(
+	instance: Folder,
+	amount: number,
+	element: Types.Element,
+	piercesArmor: boolean?,
+	source: Player?
+): boolean
 	local enemy = enemies[instance]
 	if not enemy or amount <= 0 then
 		return false
 	end
+	local before = toughness(enemy)
 	instance:SetAttribute(ATTR.HitElement, element)
 	enemy.hurtAt = now()
 	if enemy.shield > 0 then
@@ -547,6 +572,7 @@ function EnemyService.damage(instance: Folder, amount: number, element: Types.El
 		setShield(instance, enemy, enemy.shield - soaked)
 		amount -= soaked
 		if amount <= 0 then
+			reportDamage(instance, enemy, before, source)
 			return false
 		end
 	end
@@ -555,6 +581,7 @@ function EnemyService.damage(instance: Folder, amount: number, element: Types.El
 		showArmor(instance, enemy)
 	end
 	enemy.hp = math.max(0, enemy.hp - amount)
+	reportDamage(instance, enemy, before, source)
 	if enemy.hp == 0 then
 		enemies[instance] = nil
 		frameBodies = nil
@@ -656,8 +683,14 @@ end
 -- Hits an enemy with `amount` of `element` damage, after its statuses' damage multipliers. Sets off the first
 -- matching combo (Config.STATUS_COMBOS) or else adds a stack of the element's status. A `knocksArmor` combo
 -- (Shatter) also knocks off the outermost armor piece. With `piercesArmor` the damage skips armor. Returns true
--- when this hit defeated it.
-function EnemyService.hit(instance: Folder, amount: number, element: Types.Element, piercesArmor: boolean?): boolean
+-- when this hit defeated it. `source` is the player whose weapon hit it.
+function EnemyService.hit(
+	instance: Folder,
+	amount: number,
+	element: Types.Element,
+	piercesArmor: boolean?,
+	source: Player?
+): boolean
 	local enemy = enemies[instance]
 	if not enemy then
 		return false
@@ -688,7 +721,7 @@ function EnemyService.hit(instance: Folder, amount: number, element: Types.Eleme
 	if hitListener then
 		hitListener((locate(enemy, time)), element)
 	end
-	return EnemyService.damage(instance, total, element, piercesArmor)
+	return EnemyService.damage(instance, total, element, piercesArmor, source)
 end
 
 -- Shows the next hit on an enemy as a critical one (its client pops a crit number). Call before the hit.
@@ -701,6 +734,12 @@ end
 -- Calls `listener` with the ground position and element of every hit.
 function EnemyService.onHit(listener: (position: Vector3, element: Types.Element) -> ())
 	hitListener = listener
+end
+
+-- Sets the one listener told how much toughness (shield, armor, HP) each bit of damage took off an enemy, and
+-- the player whose weapon dealt it (nil for defenses, statuses and the rest). The test range's readout.
+function EnemyService.onDamage(listener: (instance: Folder, dealt: number, source: Player?) -> ())
+	damageListener = listener
 end
 
 -- Sets the one listener told the kind of each enemy defeated (by damage or a Tumble Pit, not the Core) and how
@@ -1001,6 +1040,17 @@ end
 function EnemyService.isStunned(instance: Folder): boolean
 	local enemy = enemies[instance]
 	return enemy ~= nil and StatusRules.stunned(enemy.statuses)
+end
+
+-- What is holding an enemy back right now: held in place (a stun or root), knocked (flying or skidding), or
+-- slowed (by statuses, not auras or haste). The test range's readout.
+function EnemyService.crowdControl(instance: Folder): (boolean, boolean, boolean)
+	local enemy = enemies[instance]
+	if not enemy then
+		return false, false, false
+	end
+	local speed = StatusRules.speed(enemy.statuses)
+	return speed == 0, knocked(enemy, now()), speed > 0 and speed < 1
 end
 
 -- An enemy's HP and max HP (0, 0 once it is gone).
