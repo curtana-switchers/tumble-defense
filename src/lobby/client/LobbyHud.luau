@@ -1,6 +1,8 @@
 --!strict
 -- Lobby screen (phone-first): a grid of picture tiles in the top left (Track, Unlocks, Awards, Daily, Stats,
--- Loadout) with red badges (BadgeRules), Cogs and the build's version under it, and the account level and XP bar
+-- Loadout) with red badges (BadgeRules), Cogs and the build's version under it, then the XP boosts running (the XP
+-- Boost's minutes left, a watched ad's doubled next run: BoostRules.ATTR) and, while Roblox has a rewarded ad for the
+-- player (AdAvailability) and no doubled run waits, a button watching one (RequestAdXpRun), and the account level and XP bar
 -- along the bottom. Track opens the reward track menu ([R], phone-first): a sideways row of picture tiles, one per
 -- track level with what it pays (a cog, a title's medal, a cosmetic's palette or a pick's gift), the reached ones green and ticked,
 -- the next one rimmed and tagged, opening scrolled to it; the header shows the level and XP. The others open the unlock viewer ([U], UnlockMenu),
@@ -18,6 +20,8 @@ local UserInputService = game:GetService("UserInputService")
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local AchievementMenu = require(script.Parent.AchievementMenu)
 local AchievementRules = require(ReplicatedStorage.Shared.AchievementRules)
+local AdAvailability = require(ReplicatedStorage.Shared.AdAvailability)
+local BoostRules = require(ReplicatedStorage.Shared.BoostRules)
 local CosmeticMenu = require(script.Parent.CosmeticMenu)
 local BadgeRules = require(ReplicatedStorage.Shared.BadgeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -45,6 +49,9 @@ local TILE = 72
 local COLUMNS = 4
 local COGS_HEIGHT = 26
 local VERSION_HEIGHT = 18
+-- Under the version: the boosts line and the ad button.
+local BOOST_HEIGHT = 20
+local AD_WIDTH = 260
 -- The bottom bar: the level, then the XP bar.
 local LEVEL_WIDTH = 64
 local BAR_WIDTH = 260
@@ -96,7 +103,7 @@ function LobbyHud.start()
 	corner.Position = UDim2.fromOffset(Ui.MARGIN, Ui.MARGIN)
 	corner.Size = UDim2.fromOffset(
 		COLUMNS * TILE + (COLUMNS - 1) * Ui.GAP,
-		gridHeight + 2 * Ui.GAP + COGS_HEIGHT + VERSION_HEIGHT
+		gridHeight + 4 * Ui.GAP + COGS_HEIGHT + VERSION_HEIGHT + BOOST_HEIGHT + Ui.TOUCH
 	)
 	corner.Parent = gui
 	Ui.scaled(corner)
@@ -118,6 +125,21 @@ function LobbyHud.start()
 	version.Size = UDim2.fromOffset(120, VERSION_HEIGHT)
 	version.TextXAlignment = Enum.TextXAlignment.Left
 	version.TextTransparency = 0.3
+	local boostY = gridHeight + 3 * Ui.GAP + COGS_HEIGHT + VERSION_HEIGHT
+	local boostTag = Icons.tag(corner, "XpBoost", "Small")
+	boostTag.frame.Position = UDim2.fromOffset(Ui.PAD, boostY)
+	boostTag.label.TextColor3 = COLOR.Coin
+	local adButton = Ui.button(corner, "AdXpRun", `Watch an ad: next run XP x{Config.AD_XP_RUN}`)
+	adButton.Position = UDim2.fromOffset(0, boostY + BOOST_HEIGHT + Ui.GAP)
+	adButton.Size = UDim2.fromOffset(AD_WIDTH, Ui.TOUCH)
+	adButton:SetAttribute("Product", "AdXpRun")
+	adButton.Visible = false
+	local adRequest = Remotes.get("RequestAdXpRun")
+	adButton.Activated:Connect(function()
+		AdAvailability.used()
+		adButton.Visible = false
+		adRequest:FireServer()
+	end)
 
 	local bottom = Instance.new("Frame")
 	bottom.Name = "Account"
@@ -382,6 +404,17 @@ function LobbyHud.start()
 			end
 		end
 		Ui.highlight(tiles.Loadout.button, LoadoutMenu.isOpen())
+		local left = number(player:GetAttribute(BoostRules.ATTR.XpBoostUntil)) - workspace:GetServerTimeNow()
+		local adRun = player:GetAttribute(BoostRules.ATTR.AdXpRun) == true
+		local parts = {}
+		if left > 0 then
+			table.insert(parts, `x{Config.XP_BOOST.multiplier} · {math.ceil(left / 60)} min`)
+		end
+		if adRun then
+			table.insert(parts, `next run x{Config.AD_XP_RUN}`)
+		end
+		boostTag.set(if #parts > 0 then "Xp" else nil, table.concat(parts, " · "))
+		adButton.Visible = not adRun and AdAvailability.available()
 	end)
 
 	anyMenuOpen = function()

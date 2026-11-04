@@ -51,6 +51,12 @@ Remotes.NAMES = table.freeze({
 	"RequestOfferMoment",
 	-- (product) Prompt `product`, one of the products of the offer showing to you (OfferRules.products).
 	"RequestTakeOffer",
+	-- ("XpBoost" | "PartyXpBoost") Match, once the player's run ended (end screen): prompt that XP Boost product.
+	"RequestXpBoost",
+	-- (defenseId) Match, once the player's run ended: buy Keep It for a Preview form they placed (Common.KeepIt).
+	"RequestKeepIt",
+	-- () Lobby: watch a rewarded ad that doubles the next run's form XP (Common.XpBoosts).
+	"RequestAdXpRun",
 	-- (what, armor, aura, elite, count, size) Studio sandbox match only (MatchRules.ATTR.Sandbox): spawn `count`
 	-- ordinary enemies of kind `what` wearing the `armor` pieces, carrying `aura` ("" = none), Elites if `elite`;
 	-- or the boss `what` (a BossId) in `size` ("Mini" or "Full").

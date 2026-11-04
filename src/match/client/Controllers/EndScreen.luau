@@ -2,7 +2,10 @@
 -- Shows the match result (win, loss or surrender), the wave it ended on, the team's score, the match stats'
 -- highlights (StatsRules.highlights), the account XP and Cogs the match banked (AccountXp: a bar that fills up, and on a
 -- level-up a gold LEVEL UP! line with the reward track's payout and a chime), the form XP the match banked (FormXp: each form's bar, level and XP gained,
--- most gained first; past the cap the bar fills toward the next mastery star), a Stats button that opens all the stats (StatsView), and the countdown back to the lobby.
+-- most gained first; past the cap the bar fills toward the next mastery star; "FORMS x2" with an XP multiplier,
+-- BoostRules.ATTR.XpMultiplier), a Stats button that opens all the stats (StatsView), and the countdown back to the lobby.
+-- Above that, Robux buttons: Keep It for each Preview form placed this run (BoostRules.ATTR.KeepIt, RequestKeepIt;
+-- "kept" once unlocked) and the XP Boost and Party XP Boost (RequestXpBoost), which count for this run too.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
 -- or decline ([N]), the declines so far and the offer's timer. Reads the attributes MatchService sets (MatchRules.ATTR).
 -- Phone-first: the result and highlights on the left, the XP on the right, the countdown and Stats along the bottom.
@@ -13,6 +16,8 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
+local BoostRules = require(ReplicatedStorage.Shared.BoostRules)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
@@ -22,8 +27,10 @@ local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local StatsView = require(script.Parent.StatsView)
 local Ui = require(ReplicatedStorage.Shared.Ui)
+local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 
 local ATTR = MatchRules.ATTR
+local BOOSTS = { "XpBoost", "PartyXpBoost" }
 local COLOR = Ui.COLOR
 local BUY_KEY = Enum.KeyCode.Y
 local DECLINE_KEY = Enum.KeyCode.N
@@ -124,6 +131,30 @@ function EndScreen.start()
 		xpBars[i] = { trough = trough, fill = fill, tags = Icons.barTags(trough) }
 	end
 	local xpRows = 0
+	-- Robux rows over the return line: Keep It buttons (made as forms come), then the two XP Boosts.
+	local requestKeep, requestBoost = Remotes.get("RequestKeepIt"), Remotes.get("RequestXpBoost")
+	local keepForms: { string } = {}
+	local keepButtons: { TextButton } = {}
+	local function purchase(key: string, send: () -> ())
+		local problem = Products.unavailable("Product", key)
+		if problem then
+			Ui.toast(problem)
+		else
+			send()
+		end
+	end
+	local boostButtons: { [string]: TextButton } = {}
+	for _, key in BOOSTS do
+		local button = Ui.button(panel, key)
+		Ui.paint(button, COLOR.Robux)
+		button:SetAttribute("Product", key)
+		button.Activated:Connect(function()
+			purchase(key, function()
+				requestBoost:FireServer(key)
+			end)
+		end)
+		boostButtons[key] = button
+	end
 	local returnLabel = Ui.label(panel, "Return")
 	returnLabel.TextXAlignment = Enum.TextXAlignment.Left
 	local statsButton = Ui.button(panel, "Stats")
@@ -155,6 +186,19 @@ function EndScreen.start()
 		end
 		local right = formY + if xpRows > 0 then XP_TITLE + xpRows * (XP_HEIGHT + XP_GAP) else 0
 		local rowY = math.max(right, HIGHLIGHT_Y + 3 * HIGHLIGHT_HEIGHT) + Ui.GAP
+		for i, button in keepButtons do
+			button.Visible = keepForms[i] ~= nil
+			Ui.placeInRow(button, WIDTH, i, #keepForms, rowY, Ui.TOUCH)
+		end
+		if #keepForms > 0 then
+			rowY += Ui.TOUCH + Ui.GAP
+		end
+		if state:GetAttribute(ATTR.Range) ~= true then
+			for i, key in BOOSTS do
+				Ui.placeInRow(boostButtons[key], WIDTH, i, #BOOSTS, rowY, Ui.TOUCH)
+			end
+			rowY += Ui.TOUCH + Ui.GAP
+		end
 		returnLabel.Position = UDim2.fromOffset(Ui.PAD, rowY)
 		returnLabel.Size = UDim2.fromOffset(WIDTH - 2 * Ui.PAD - STATS_WIDTH - Ui.GAP, Ui.TOUCH)
 		statsButton.Position = UDim2.fromOffset(WIDTH - Ui.PAD, rowY)
@@ -211,6 +255,32 @@ function EndScreen.start()
 		layoutResult()
 	end
 	showXp({})
+	-- The Preview forms this run may keep: a button each.
+	local function showKeep()
+		keepForms = BoostRules.decode(player:GetAttribute(BoostRules.ATTR.KeepIt))
+		for i, form in keepForms do
+			if not keepButtons[i] then
+				local button = Ui.button(panel, `Keep{i}`)
+				button:SetAttribute("Product", "KeepIt")
+				button.Activated:Connect(function()
+					local id = keepForms[i]
+					if
+						id
+						and not UnlockRules.has(UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks)), id)
+					then
+						purchase("KeepIt", function()
+							requestKeep:FireServer(id)
+						end)
+					end
+				end)
+				keepButtons[i] = button
+			end
+			keepButtons[i].Name = `Keep{form}`
+		end
+		layoutResult()
+	end
+	player:GetAttributeChangedSignal(BoostRules.ATTR.KeepIt):Connect(showKeep)
+	showKeep()
 	-- The banked account XP: the bar fills from where it was (to the top first on a level-up), and a level-up
 	-- shows what the track paid.
 	local function showAccount(gain: AccountRules.Gain?)
@@ -269,9 +339,9 @@ function EndScreen.start()
 		showAccount(valid)
 	end)
 	Remotes.get("FormXp").OnClientEvent:Connect(function(gains)
-		-- The Double XP pass doubled it (ProgressService).
-		local doubled = Players.LocalPlayer:GetAttribute(Products.passAttr("DoubleXp")) == true
-		xpTitle.set("Xp", if doubled then "FORMS x2" else "FORMS")
+		-- Passes and boosts multiplied it (ProgressService).
+		local multiplier = Players.LocalPlayer:GetAttribute(BoostRules.ATTR.XpMultiplier)
+		xpTitle.set("Xp", if type(multiplier) == "number" and multiplier > 1 then `FORMS x{multiplier}` else "FORMS")
 		local valid = {}
 		if type(gains) == "table" then
 			for _, gain in gains do
@@ -361,6 +431,29 @@ function EndScreen.start()
 			bar.trough.Visible = not offer and i <= xpRows
 		end
 		scoreTag.frame.Visible = not offer
+		local unlocks = UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
+		for i, button in keepButtons do
+			local form = keepForms[i]
+			button.Visible = not offer and form ~= nil
+			if form then
+				local kept = UnlockRules.has(unlocks, form)
+				button.Text = if kept
+					then `{StatsRules.formName(form)} kept ✓`
+					else `Keep {StatsRules.formName(form)} · {Products.priceText("Product", "KeepIt")}`
+				Ui.paint(button, if kept then COLOR.Off else COLOR.Robux, not kept)
+			end
+		end
+		-- The test range and training bank no XP.
+		local banks = state:GetAttribute(ATTR.Range) ~= true
+		for key, button in boostButtons do
+			button.Visible = not offer and banks
+			local label = if key == "XpBoost" then "XP" else "Party XP"
+			button.Text =
+				`{label} x{Config.XP_BOOST.multiplier} · {Config.XP_BOOST.seconds // 60} min · {Products.priceText(
+					"Product",
+					key
+				)}`
+		end
 		offerLabel.Visible = offer
 		buyButton.Visible = offer
 		declineButton.Visible = offer

@@ -2159,14 +2159,37 @@ Config.CORE_PATCH = table.freeze({ hp = 5, cost = 100, step = 75 })
 -- (Products reads them). id 0 = not created yet: faked as bought in Studio, refused live. Nothing random is sold
 -- for Robux (2026-11-04 review). BuyIn: Second Chance, the defeat buy-in. CoinPouch / TeamPouch: COIN_POUCH coins for the buyer / every player
 -- (OfferService). SpeedBoots: SPEED_BOOTS walk speed for the run. Overclock: OVERCLOCK for the
--- team's defenses (OfferService).
+-- team's defenses (OfferService). RegenTonic: REGEN_TONIC regen for the run. RepairAll: every damaged defense of the
+-- buyer's repaired at once, coins still paid (OfferService). XpBoost / PartyXpBoost: XP_BOOST for the buyer / every
+-- player in the server (Common.XpBoosts). AdXpRun: a rewarded ad's reward in the lobby, AD_XP_RUN on the next run.
+-- KeepIt: unlocks the Preview form the player picked on the end screen (Common.KeepIt).
 Config.PRODUCTS = table.freeze({
 	BuyIn = { id = 0, name = "Second Chance" },
 	CoinPouch = { id = 0, name = "Coin Pouch" },
 	TeamPouch = { id = 0, name = "Team Pouch" },
 	SpeedBoots = { id = 0, name = "Speed Boots" },
 	Overclock = { id = 0, name = "Overclock" },
+	RegenTonic = { id = 0, name = "Regen Tonic" },
+	RepairAll = { id = 0, name = "Repair All" },
+	XpBoost = { id = 0, name = "XP Boost" },
+	PartyXpBoost = { id = 0, name = "Party XP Boost" },
+	AdXpRun = { id = 0, name = "Double XP Run" },
+	KeepIt = { id = 0, name = "Keep It" },
 } :: { [string]: Types.Product })
+-- Regen Tonic: the Regen buff (BuffService) for the rest of the run; offered the first time in a run a player's HP
+-- falls to `low` of its max or they go down.
+Config.REGEN_TONIC = table.freeze({ regen = 2, low = 0.35 })
+-- Repair All: offered at a build phase's start to a player with at least `minDefenses` of their own defenses
+-- damaged or broken and the coins to repair them all.
+Config.REPAIR_ALL = table.freeze({ minDefenses = 2 })
+-- XP Boost: form XP times `multiplier` for `seconds` of real time (each purchase adds `seconds`); a run it was on
+-- for at any point after its combat began keeps it to the end. Bought on the end screen, it also counts for the run
+-- just ended.
+Config.XP_BOOST = table.freeze({ multiplier = 2, seconds = 1800 })
+-- The lobby's rewarded ad: the player's next run's form XP times this (multiplies with the other boosts).
+Config.AD_XP_RUN = 2
+-- End screen: at most this many Keep It buttons (Preview forms used this run, most placed first).
+Config.KEEP_IT_SHOWN = 2
 -- Coins a Coin Pouch (or each player's Team Pouch share) pays: base + perWave times the match's wave.
 Config.COIN_POUCH = table.freeze({ base = 100, perWave = 50 })
 -- Speed Boots: the Speed buff (BuffService) they give for the rest of the run.
@@ -2200,6 +2223,8 @@ Config.OFFERS = table.freeze({
 	CoinPouch = { duration = 12, cooldown = 180, products = { "CoinPouch", "TeamPouch" } },
 	SpeedBoots = { duration = 15, cooldown = 300 },
 	Overclock = { duration = 15, cooldown = 60 },
+	RegenTonic = { duration = 15, cooldown = 600 },
+	RepairAll = { duration = 15, cooldown = 120 },
 } :: { [string]: Types.OfferTiming })
 
 -- Rewarded video ads (AdService, AdAvailability): seconds between the client's availability checks, and

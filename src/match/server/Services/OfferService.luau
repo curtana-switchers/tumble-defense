@@ -2,13 +2,17 @@
 -- The match's contextual offers (Offers). Clients report moments (RequestOfferMoment, OfferRules.MOMENTS) and
 -- the server shows the offer when it fits: the Coin Pouch when a build-phase action was refused for coins,
 -- Speed Boots when a player without them opens the shop (and at the first build phase, `onBuild`), Overclock in
--- the build phase before a boss wave (`onBuild`) and once per run when the Core gets low in combat (`onCoreHp`).
+-- the build phase before a boss wave (`onBuild`) and once per run when the Core gets low in combat (`onCoreHp`),
+-- Repair All at a build phase's start to a player with Config.REPAIR_ALL.minDefenses of their own defenses to fix
+-- and the coins for all of them (`onBuild`), the Regen Tonic the first time in a run a player's HP falls to
+-- Config.REGEN_TONIC.low (PlayerService.onHurt).
 -- RequestTakeOffer prompts one of the showing offer's products (Marketplace); their receipts grant:
 -- CoinPouch coins for the buyer, TeamPouch the same for every player in the match (OfferRules.pouchCoins),
 -- SpeedBoots a Speed buff (Config.SPEED_BOOTS) for the run and the player's SpeedBoots attribute, Overclock
 -- Config.OVERCLOCK.seconds more of the team's Overclock timer (an "Overclock" cooldown modifier on every defense,
 -- DefenseService.modifyAll), which only ticks in combat (`onPhase`); the timer and its buyer are on the match
--- state folder (OfferRules.ATTR) for clients.
+-- state folder (OfferRules.ATTR) for clients; RegenTonic a Regen buff (Config.REGEN_TONIC.regen) for the run;
+-- RepairAll fixes the buyer's own defenses at once, coins still paid (DefenseService.repairAll).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -18,6 +22,7 @@ local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
 local Marketplace = require(ServerScriptService.Common.Marketplace)
 local OfferRules = require(ReplicatedStorage.Shared.OfferRules)
+local PlayerService = require(script.Parent.PlayerService)
 local Offers = require(ServerScriptService.Common.Offers)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -26,6 +31,7 @@ local Validate = require(ReplicatedStorage.Shared.Validate)
 local IAP = Enum.AnalyticsEconomyTransactionType.IAP
 local BOOTS_SOURCE = "SpeedBoots"
 local OVERCLOCK_SOURCE = "Overclock"
+local TONIC_SOURCE = "RegenTonic"
 
 -- What the offers need from the match: its players, phase and wave, and whether it is the test range (no offers).
 export type Match = {
@@ -40,8 +46,9 @@ local OfferService = {}
 local match: Match
 local state: Folder
 local overclock = OfferRules.overclock()
--- True once the Core-low Overclock offer showed this run.
+-- True once the Core-low Overclock offer showed this run; the players offered the Regen Tonic this run, by UserId.
 local coreLowOffered = false
+local tonicOffered: { [number]: true } = {}
 -- Bumped by every change to the running timer, so a stale end check does nothing.
 local overclockRun = 0
 
@@ -60,11 +67,16 @@ local function suits(player: Player, key: string): boolean
 	local phase = match.phase()
 	if match.range or not inMatch(player) then
 		return false
-	elseif key == "Overclock" then
-		-- Also mid-combat, when the Core gets low.
-		return phase == "Build" or phase == "Combat"
+	elseif key == "Overclock" or key == "RegenTonic" then
+		-- Also mid-combat. Not for anyone healing as fast already.
+		return (phase == "Build" or phase == "Combat")
+			and (key ~= "RegenTonic" or BuffService.strongest(player, "Regen") < Config.REGEN_TONIC.regen)
 	elseif phase ~= "Build" then
 		return false
+	elseif key == "RepairAll" then
+		-- Not when short of the coins for every repair (user 2026-11-04).
+		local count, cost = DefenseService.repairAllCost(player)
+		return count >= Config.REPAIR_ALL.minDefenses and EconomyService.get(player) >= cost
 	elseif key == "SpeedBoots" then
 		-- Not for anyone already as fast (boots on, or a stronger Speed buff).
 		return not wearsBoots(player) and BuffService.get(player, "Speed") < Config.SPEED_BOOTS
@@ -127,6 +139,7 @@ function OfferService.onBuild(players: { Player }, wave: number, boss: boolean)
 		elseif boss then
 			showIfSuits(player, "Overclock")
 		end
+		showIfSuits(player, "RepairAll")
 	end
 end
 
@@ -138,6 +151,16 @@ function OfferService.onCoreHp(hp: number, maxHp: number)
 	coreLowOffered = true
 	for _, player in match.players() do
 		showIfSuits(player, "Overclock")
+	end
+end
+
+-- `player`'s HP fell to `hp` of `maxHp`: the first time this run it is low, the Regen Tonic is offered.
+local function onHurt(player: Player, hp: number, maxHp: number)
+	if tonicOffered[player.UserId] or hp > maxHp * Config.REGEN_TONIC.low or not suits(player, "RegenTonic") then
+		return
+	end
+	if Offers.show(player, "RegenTonic") then
+		tonicOffered[player.UserId] = true
 	end
 end
 
@@ -162,6 +185,8 @@ function OfferService.start(context: Match, stateFolder: Folder)
 	for key in Config.PRODUCTS do
 		table.insert(products, key)
 	end
+
+	PlayerService.onHurt(onHurt)
 
 	RemoteService.listen("RequestOfferMoment", { Validate.oneOf(moments) }, function(player, moment)
 		showIfSuits(player, OfferRules.MOMENTS[moment :: string])
@@ -202,6 +227,22 @@ function OfferService.start(context: Match, stateFolder: Folder)
 		end
 		BuffService.add(player, BOOTS_SOURCE, "Speed", Config.SPEED_BOOTS)
 		player:SetAttribute(OfferRules.ATTR.SpeedBoots, true)
+		return true
+	end)
+
+	Marketplace.onPurchase("RegenTonic", function(player)
+		if not inMatch(player) then
+			return false
+		end
+		BuffService.add(player, TONIC_SOURCE, "Regen", Config.REGEN_TONIC.regen)
+		return true
+	end)
+
+	Marketplace.onPurchase("RepairAll", function(player)
+		if not inMatch(player) then
+			return false
+		end
+		DefenseService.repairAll(player)
 		return true
 	end)
 

@@ -40,7 +40,15 @@ Queued while the user is away (2026-11-04). Answer inline or in chat; Claude rem
 2. **VIP Confetti**: gold and glowing; owned while you have the pass.
 3. **End screen** says "FORMS x2" with Double XP.
 
+### 0.4.16.0 Tourist products II (your four answers built; these smaller choices are defaults, all Config)
+1. **Regen Tonic** is offered once a run, the first time a hit leaves you at 35% HP or less (not while another offer shows; then the next low hit tries again). Pit falls don't trigger it.
+2. **Repair All** needs **2+** of your own defenses to fix; it starts with the cheapest when coins run short at the moment of purchase, and also finishes repairs you already paid for.
+3. **XP Boost bought on the end screen** also doubles the run that just ended (the XP bars top up). Party XP Boost gives every player in the server their own 30 min.
+4. **Keep It** shows at most **2** buttons (the Preview forms you placed most). Its Cog path is the normal Unlocks menu.
+5. **Lobby**: under the version, a line with the boost's minutes left / "next run x2", and the ad button (only when Roblox has an ad for you).
+
 ## Playtests
+- 🎮 0.4.16.0: end screen on a phone (Keep It and XP Boost rows), the Regen Tonic and Repair All cards in a real run, the lobby boost line.
 - 🎮 0.4.15.0: buy each pass in Studio-published test (VIP gate, presets row on a phone, chat tag, VIP line), then a run for the +100 coins and x2 XP.
 - 🎮 0.4.14.2: the Training pad on a published build: start a party, land in Training, place and swap your own traps, Go to, walk out by Surrender.
 - 🎮 0.4.14.1: the training yard on PC and phone: walk in, swing and shoot every weapon you own at the dummies, the TRAINING panel and Reset, walk out.

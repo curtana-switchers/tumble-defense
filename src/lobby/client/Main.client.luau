@@ -14,6 +14,7 @@ script.Parent:WaitForChild("StatsMenu")
 script.Parent:WaitForChild("TrainingController")
 
 local AchievementToasts = require(ReplicatedStorage.Shared.AchievementToasts)
+local AdAvailability = require(ReplicatedStorage.Shared.AdAvailability)
 local CodexMenu = require(ReplicatedStorage.Shared.CodexMenu)
 local Binder = require(ReplicatedStorage.Shared.Binder)
 local DailyToasts = require(ReplicatedStorage.Shared.DailyToasts)
@@ -40,6 +41,7 @@ LoadoutMenu.start({
 		LobbyHud.openUnlock(id)
 	end,
 })
+AdAvailability.start()
 LobbyHud.start()
 PartyCard.start(LobbyHud.setHidden)
 AchievementToasts.start()

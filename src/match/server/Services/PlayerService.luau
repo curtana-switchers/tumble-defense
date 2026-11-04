@@ -35,6 +35,7 @@ local players: { Player } = {}
 local connections: { [Player]: RBXScriptConnection } = {}
 -- Each player's trusted position, for the character it was set on. Set when the server places a character.
 local trusted: { [Player]: { character: Model, shadow: MoveRules.Shadow } } = {}
+local hurtCallbacks: { (Player, number, number) -> () } = {}
 -- Server time each player last lost HP, for regen.
 local hurtAt: { [Player]: number } = {}
 
@@ -76,6 +77,11 @@ function PlayerService.targets(): { Target }
 	return result
 end
 
+-- Calls `callback` with the player, their HP and max HP each time `damage` lowers it (Regen Tonic offer).
+function PlayerService.onHurt(callback: (player: Player, hp: number, maxHp: number) -> ())
+	table.insert(hurtCallbacks, callback)
+end
+
 -- Lowers a living player's HP by `amount`, less their Resistance buff. A spawn ForceField blocks it.
 function PlayerService.damage(player: Player, amount: number)
 	local humanoid = PlayerService.getAlive(player)
@@ -87,6 +93,9 @@ function PlayerService.damage(player: Player, amount: number)
 			StatsService.add(player, "damageTaken", before - humanoid.Health)
 			if humanoid.Health <= 0 then
 				StatsService.add(player, "downs", 1)
+			end
+			for _, callback in hurtCallbacks do
+				task.spawn(callback, player, humanoid.Health, humanoid.MaxHealth)
 			end
 		end
 	end

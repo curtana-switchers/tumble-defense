@@ -56,6 +56,11 @@ export type Data = {
 	seen: { [string]: number },
 	-- Saved loadouts (the Loadout Presets pass, PresetRules), by index as a string; empty ones left out.
 	presets: { [string]: { weapon: string, traps: { string } } },
+	-- The XP Boost's end (os.time(); 0 for none) and whether a watched ad doubles the next run (Common.XpBoosts).
+	xpBoostUntil: number,
+	adXpRun: boolean,
+	-- The Preview form a Keep It purchase unlocks ("" for none; Common.KeepIt), set just before its prompt.
+	keepIt: string,
 }
 
 local ProfileSchema = {}
@@ -92,6 +97,9 @@ function ProfileSchema.template(): Data
 		settings = {},
 		seen = {},
 		presets = {},
+		xpBoostUntil = 0,
+		adXpRun = false,
+		keepIt = "",
 	}
 end
 
@@ -122,10 +130,10 @@ function ProfileSchema.migrate(save: { [string]: any }): boolean
 end
 
 -- Resets `data` in place to a fresh profile (`tested` false), keeping its purchase receipts so no purchase is
--- granted twice, and its settings (they aren't progress).
+-- granted twice, its settings (they aren't progress) and a bought XP Boost's time.
 function ProfileSchema.wipe(data: Data)
 	local save = data :: { [string]: any }
-	local receipts, settings = data.receipts, data.settings
+	local receipts, settings, boost = data.receipts, data.settings, save.xpBoostUntil
 	for key in table.clone(save) do
 		save[key] = nil
 	end
@@ -134,6 +142,7 @@ function ProfileSchema.wipe(data: Data)
 	end
 	save.receipts = receipts
 	save.settings = settings
+	save.xpBoostUntil = if typeof(boost) == "number" then boost else 0
 end
 
 -- Records receipt `purchaseId` in `data`, dropping the oldest past RECEIPTS_KEPT.

@@ -20,7 +20,8 @@
 -- smashing boss's blows (`smash`, at any of the `blockers` its route goes through). At 0 it
 -- falls over (Broken): off, no body, no route block, no upgrades, until a repair (`repair`, RequestRepairDefense:
 -- paid up front, HP climbs back over BuildRules.repairTime; a broken one stands up when it ends, unless a closed
--- one would now seal every route, which refunds it). When a build phase starts, `restore` raises standing ones
+-- one would now seal every route, which refunds it; `repairAll` fixes all of a player's own at once, the Repair All
+-- product). When a build phase starts, `restore` raises standing ones
 -- to Config.DEFENSE_RESTORE of their max HP.
 -- Breakable blocking ones that stand are `walls`, which stop walking enemies. Every Config.AURA_TICK the Jamming auras
 -- over each defense (EnemyService.cooldownAt) set its "Jamming" cooldown modifier (Jam for clients).
@@ -716,6 +717,64 @@ function DefenseService.repair(player: Player, defense: Model): boolean
 	defense:SetAttribute(ATTR.RepairStart, time)
 	defense:SetAttribute(ATTR.RepairEnd, time + seconds)
 	return true
+end
+
+-- `player`'s own defenses that a repair could start on now (damaged or broken, not repairing, not a broken closed
+-- blocking one that would seal every route standing), each with its repair cost, cheapest first.
+local function repairable(player: Player): { { defense: Model, cost: number } }
+	local list = {}
+	for defense in placed do
+		local stats = statsOf(defense)
+		local hp = defense:GetAttribute(ATTR.Hp) :: number? or 0
+		local maxHp = defense:GetAttribute(ATTR.MaxHp) :: number? or 0
+		if defense:GetAttribute(ATTR.Owner) ~= player.UserId or repairs[defense] or not stats or hp >= maxHp then
+			continue
+		end
+		if broken[defense] and stats.blocks and not stats.smashable then
+			if RouteService.seals(FlowField.decodeCells(defense:GetAttribute(ATTR.Cells))) then
+				continue
+			end
+		end
+		local cost = BuildRules.repairCost(defense:GetAttribute(ATTR.Spent) :: number, hp, maxHp)
+		table.insert(list, { defense = defense, cost = cost })
+	end
+	table.sort(list, function(a, b)
+		return a.cost < b.cost
+	end)
+	return list
+end
+
+-- How many of `player`'s own defenses Repair All would fix (repairs they already paid for included) and the coins
+-- it would cost.
+function DefenseService.repairAllCost(player: Player): (number, number)
+	local count, cost = 0, 0
+	for _, entry in repairable(player) do
+		count += 1
+		cost += entry.cost
+	end
+	for defense, repair in repairs do
+		if repair.player == player and defense:GetAttribute(ATTR.Owner) == player.UserId then
+			count += 1
+		end
+	end
+	return count, cost
+end
+
+-- Repair All (a product): starts a repair on each of `player`'s own defenses they can pay for, cheapest first
+-- (coins still paid), then finishes every repair they paid for on their own at once. Returns how many it fixed.
+function DefenseService.repairAll(player: Player): number
+	for _, entry in repairable(player) do
+		DefenseService.repair(player, entry.defense)
+	end
+	local fixed = 0
+	for defense, repair in table.clone(repairs) do
+		if repair.player == player and defense:GetAttribute(ATTR.Owner) == player.UserId then
+			defense:SetAttribute(ATTR.Hp, defense:GetAttribute(ATTR.MaxHp))
+			finishRepair(defense, repair)
+			fixed += 1
+		end
+	end
+	return fixed
 end
 
 -- The defense forms `player` has placed, each once.

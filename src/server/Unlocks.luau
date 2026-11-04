@@ -2,7 +2,8 @@
 -- Each player's unlocked forms (UnlockRules) from their profile (Profiles, `unlocks`): mirrored to clients in the
 -- player attribute UnlockRules.ATTR.Unlocks when the profile loads. In the lobby (`start(true)`) RequestUnlockForm
 -- buys one with Cogs (AccountLevel.spendCogs); it joins the player's starter pool (LoadoutRules.pool) for good, and
--- counts toward achievements (Achievements.check). `grant` adds one free (level picks, Common.LevelPicks).
+-- counts toward achievements (Achievements.check). `grant` adds one without Cogs (level picks, Common.LevelPicks;
+-- Keep It, Common.KeepIt).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AccountLevel = require(script.Parent.AccountLevel)
@@ -64,15 +65,19 @@ function Unlocks.unlock(player: Player, id: string): boolean
 	return true
 end
 
--- Gives `player` locked form `id` free (a level pick). Returns true when it did (false when owned or not locked).
-function Unlocks.grant(player: Player, id: string): boolean
+-- Gives `player` locked form `id` without Cogs (a level pick, or `reason` "KeepIt": bought on the end screen). Returns
+-- true when it did (false when owned or not locked).
+function Unlocks.grant(player: Player, id: string, reason: string?): boolean
 	local data = Profiles.get(player)
 	if not data or not UnlockRules.isLockable(id) or table.find(data.unlocks, id) then
 		return false
 	end
 	table.insert(data.unlocks, id)
 	mirror(player, data)
-	Analytics.event(player, "LevelPick", #data.unlocks, { id })
+	Analytics.event(player, reason or "LevelPick", #data.unlocks, { id })
+	if reason then
+		Achievements.check(player)
+	end
 	return true
 end
 

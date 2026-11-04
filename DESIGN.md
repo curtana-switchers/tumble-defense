@@ -68,9 +68,10 @@ Follows Roblox's recommended approach (2026-11-01 review). Built in before publi
 | Coin Pouch / Team Pouch ✓ | "Not enough coins" in the build phase | 100 + 50 per wave coins; the Team Pouch gives that to every teammate | Kills |
 | Overclock ✓ | The build phase before a boss wave, or once per run in combat when the Core falls to 35% | All the team's defenses fire 43% faster (cooldowns x0.7) for 90 s of combat (the timer pauses outside combat); another purchase adds 90 s, after a confirming second press | — |
 | Speed Boots ✓ | First build phase, opening the shop | 20% faster walking for the run; Spring Step isn't dealt while wearing them | — |
-| Repair All (idea) | Build phase with damaged or broken defenses | Repairs all your defenses at once, instantly (to be reviewed: whether it still spends coins or replaces them; maybe an instant-repair product too) | Repair each one for coins |
-| Keep It | End screen | Permanently unlock a shop-preview form you used | Unlock it with Cogs |
-| XP Boost / Party XP Boost | End screen, while XP banks | 2x form XP for 30 min; the Party version for everyone in the server | Ad doubles one run's XP |
+| Repair All ✓ | A build phase's start, 2+ of your defenses damaged or broken and the coins to fix them all | Repairs all your defenses at once, instantly; their repair coins are still paid | Repair each one for coins |
+| Regen Tonic ✓ | The first time in a run your HP falls to 35% | You heal 2x as fast for the run | — |
+| Keep It ✓ | End screen | Permanently unlock a shop-preview form you placed this run | Unlock it with Cogs |
+| XP Boost / Party XP Boost ✓ | End screen, while XP banks | 2x form XP for 30 min of real time, the run just ended included; the Party version for everyone in the server. A run it was on for keeps it to the end | A lobby ad doubles your next run's XP |
 
 **Rewarded video ads** (`AdService`): to be rethought, likely in the lobby rather than during a match (2026-11-01). Roblox only serves them to experiences with a large daily audience and to users 13+, so ad offers stay hidden until eligible.
 

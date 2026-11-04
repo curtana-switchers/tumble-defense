@@ -12,11 +12,13 @@
 -- Game passes are Config.PASSES: `start` looks up what each player owns (cached, shown as their
 -- Products.passAttr attributes), `promptPass` sells one and `onPass` handlers run when it's bought here.
 -- A placeholder id (0) is faked as bought in Studio and refused live; a placeholder pass is owned only
--- after a faked purchase.
+-- after a faked purchase. In Studio, ServerStorage.DebugGrantProduct (BindableEvent: player, key) grants a product
+-- as if bought.
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Analytics = require(script.Parent.Analytics)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -271,6 +273,14 @@ function Marketplace.start()
 			hold(player, key, if purchased then Config.PURCHASE_RECEIPT_WAIT else nil)
 		end
 	end)
+	if RunService:IsStudio() then
+		local debugGrant = Instance.new("BindableEvent")
+		debugGrant.Name = "DebugGrantProduct"
+		debugGrant.Event:Connect(function(player: Player, key: string)
+			Marketplace.fakeGrant(player, key, "Robux")
+		end)
+		debugGrant.Parent = ServerStorage
+	end
 	Players.PlayerAdded:Connect(lookUpPasses)
 	for _, player in Players:GetPlayers() do
 		lookUpPasses(player)

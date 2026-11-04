@@ -62,6 +62,24 @@ local VIEWS: { [string]: View } = {
 		},
 		confirm = `Press again: +{OVERCLOCK_SECONDS} s`,
 	},
+	RegenTonic = {
+		title = "Regen Tonic",
+		text = `Heal {Config.REGEN_TONIC.regen}x as fast for the rest of the run`,
+		buttons = {
+			RegenTonic = function()
+				return "Drink up"
+			end,
+		},
+	},
+	RepairAll = {
+		title = "Repair All",
+		text = "Fix all your defenses right now (repair coins still paid)",
+		buttons = {
+			RepairAll = function()
+				return "Repair all"
+			end,
+		},
+	},
 	SpeedBoots = {
 		title = "Speed Boots",
 		text = `Walk {math.round((Config.SPEED_BOOTS - 1) * 100)}% faster for the rest of the run`,
