@@ -2,8 +2,9 @@
 -- Test builds only (Config.TEST_BUILD): runs the Test panel's tools (TestRules, shared TestPanel) for testers,
 -- so a published build can be tested on a phone: account XP, Cogs, form XP, a win, today's daily goals, the next
 -- day, and wiping your own progress (Profiles.wipe; the panel asks for a hold first). Testers are the
--- experience's owner, Config.TESTERS, and everyone in Studio; each gets the player attribute TestRules.ATTR. The
--- release build runs none of this and has no RequestTestTool remote.
+-- experience's owner, Config.TESTERS, and everyone in Studio; each gets the player attribute TestRules.ATTR. Only
+-- a Sandbox match (the test range) starts it, so Survival and the lobby play as they will ship. The release build
+-- runs none of this and has no RequestTestTool remote.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")

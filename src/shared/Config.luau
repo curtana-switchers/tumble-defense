@@ -42,8 +42,9 @@ Config.RANGE_RESPAWN = 1
 Config.RANGE_IDLE = 2
 Config.ARENA_ORIGIN = CFrame.new()
 
--- A test build (published playtests, TestTools): testers get the Test panel. Set false for the public release:
--- the panel and its remote are gone, and each profile a test build saved is wiped once as it loads (Profiles), so
+-- A test build (published playtests, TestTools): testers get the Test panel (in Sandbox matches), and the Sandbox
+-- is open to everyone without its pass (Products.modePass). Set false for the public release: the Sandbox needs
+-- its pass, the panel and its remote are gone, and each profile a test build saved is wiped once as it loads (Profiles), so
 -- no test progress ships.
 Config.TEST_BUILD = true
 -- Testers besides the experience's owner (UserIds). Everyone is a tester in Studio.

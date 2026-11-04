@@ -78,8 +78,8 @@ function Products.describe(key: string): (string, string)
 end
 
 -- The pass a lobby mode's party needs one owner of to start (the Sandbox: mode "Range"), or nil when it's free
--- here: private servers, whose owner pays Roblox for them, and Studio (unless the Workspace attribute
--- SandboxPassTest is true, to test the gate; STUDIO_STATE). Clients can't read the private server owner, so
+-- here: private servers, whose owner pays Roblox for them, and test builds (Config.TEST_BUILD: open to all until
+-- release) and Studio, unless the Workspace attribute SandboxPassTest is true, to test the gate (STUDIO_STATE). Clients can't read the private server owner, so
 -- the lobby server marks a private server with the Workspace attribute PRIVATE_ATTR (QueueService).
 Products.PRIVATE_ATTR = "PrivateServer"
 local MODE_PASSES: { [string]: string } = { Range = "Sandbox" }
@@ -90,7 +90,7 @@ function Products.modePass(mode: string): string?
 		else workspace:GetAttribute(Products.PRIVATE_ATTR) == true
 	if not pass or private then
 		return nil
-	elseif RunService:IsStudio() and workspace:GetAttribute("SandboxPassTest") ~= true then
+	elseif (Config.TEST_BUILD or RunService:IsStudio()) and workspace:GetAttribute("SandboxPassTest") ~= true then
 		return nil
 	end
 	return pass

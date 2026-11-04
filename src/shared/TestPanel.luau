@@ -1,6 +1,6 @@
 --!strict
--- Test builds only (Config.TEST_BUILD), for testers (TestRules.ATTR): a red TEST button in the top right bar
--- (Ui.topRight, left of Settings), both places, opening a menu of the Test panel's tools (TestTools runs them) under the build's version. Wipe opens a
+-- Test builds only (Config.TEST_BUILD), for testers (TestRules.ATTR, set only in a Sandbox match: TestTools): a
+-- red TEST button in the top right bar (Ui.topRight, left of Settings), opening a menu of the Test panel's tools (TestTools runs them) under the build's version. Wipe opens a
 -- warning with a red button to hold for TestRules.HOLD seconds; letting go early cancels.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

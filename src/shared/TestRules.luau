@@ -1,5 +1,5 @@
 --!strict
--- The Test panel of a test build (Config.TEST_BUILD): its tools (TestTools runs them, TestPanel shows them) and
+-- The Test panel of a test build (Config.TEST_BUILD), in Sandbox matches only: its tools (TestTools runs them, TestPanel shows them) and
 -- the player attribute that marks a tester.
 local TestRules = {}
 
