@@ -3,7 +3,10 @@
 -- (Components/ShopStall) opens the Offers tab, C or the trap bar's weapon slot (BuildController, `toggleLoadout`)
 -- the Loadout tab, and only near a stall (`addStall`, Config.SHOP_RANGE) in the build phase. The header holds the
 -- two tabs, the player's coins and the X; the loadout bar (LoadoutBar) runs along the bottom.
--- Offers: this build phase's offers (ShopRules.readOffers, their icons as big as the bar's), the reroll button (a
+-- Offers: this build phase's offers (ShopRules.readOffers): each the item's icon (as big as the bar's, an eye badge
+-- on a Preview: a form not unlocked, for this run only), its name (two lines if it needs them) and rows of icon tags
+-- (Codex): a trap's family, price and place cost, a weapon's type (Swap: it replaces yours) and price; short offers
+-- (a phone) one row, the price and the family or Swap icon. Then the reroll button (a
 -- die over its price; RequestRerollShop; after the gold reroll, a Robux one through RequestRobuxReroll where
 -- ShopRules.ATTR.PaidRandom allows it) and a "?" under it (beside it on short screens) that shows the reroll's odds
 -- (required before the Robux reroll). Tapping an offer buys it (RequestBuyOffer) and it flies
@@ -47,8 +50,13 @@ local DICE_MAX = 36
 local REROLL_LINE = 22
 -- Offer buttons are this tall at most (they share the room left between the header and the bar).
 local OFFER_MAX = 130
--- Offers shorter than this get one short line under the name (`describe`).
+-- Offers shorter than this get one row of tags under the name (`tagsFor`).
 local COMPACT_BELOW = 90
+-- A row of tags on an offer, the gap between tags, the eye badge (a share of the icon) and faded text.
+local TAG_ROW = 22
+local TAG_GAP = 8
+local PREVIEW_BADGE = 0.46
+local OFF_TEXT = 0.45
 
 local ShopMenu = {}
 
@@ -77,23 +85,134 @@ local function emit(event: ShopEvent)
 	end
 end
 
--- The lines under an offer's name (they wrap; a form the player hasn't unlocked says it's a preview for this run)
--- and its price alone (that line doesn't wrap). `compact` (short offers, a phone: one short line): just the
--- family or weapon type, or "Preview".
-local function describe(id: string, unlocks: { string }, compact: boolean): (string, string)
-	local unlocked = UnlockRules.has(unlocks, id)
-	local preview = if unlocked then "" else "Preview · "
+-- An icon tag on an offer: its icon (none: text alone), text and colour (default cream).
+type Tag = { icon: Icons.Kind?, text: string, color: Color3? }
+
+-- An offer's tag rows, top to bottom: full, a trap's family over its price and place cost, a weapon's type
+-- (Swap) over its price; `compact`, one row: the price and the family or Swap icon alone.
+local function tagsFor(id: string, compact: boolean): { { Tag } }
 	local defense = Config.DEFENSES[id]
 	local weapon = Config.WEAPONS[id]
-	local price = tostring(if defense then defense.price else weapon.price)
-	local kind = if defense then defense.family else WeaponRules.framework(weapon).displayName
+	local price: Tag = {
+		icon = "Coin",
+		text = tostring(if defense then defense.price else weapon.price),
+		color = COLOR.Coin,
+	}
+	local family = defense and defense.family
+	local familyIcon: Icons.Kind? = if family and Icons.has(family) then family :: any else nil
 	if compact then
-		return if unlocked then kind else "Preview", price
+		local marker: Tag = if defense
+			then { icon = familyIcon, text = if familyIcon then "" else family }
+			else { icon = "Swap", text = "" }
+		return { { price, marker } }
 	end
 	if defense then
-		return `{preview}{kind} · {table.concat(defense.surfaces, "/")} · places for {defense.cost}`, price
+		return { { { icon = familyIcon, text = family } }, { price, { icon = "Place", text = tostring(defense.cost) } } }
 	end
-	return `{preview}{kind} · replaces yours`, price
+	return { { { icon = "Swap", text = WeaponRules.framework(weapon).displayName } }, { price } }
+end
+
+export type Offer = {
+	button: TextButton,
+	-- Shows item `id` (nil: bought, `name` alone) with `rows` of tags, the eye badge on a `preview`; faded unless
+	-- `usable`, rimmed while `rimmed`.
+	set: (id: string?, name: string, rows: { { Tag } }, preview: boolean, usable: boolean, rimmed: boolean) -> (),
+	-- Its icon `icon` across, with room for `rows` rows of tags under the name.
+	layout: (icon: number, rows: number) -> (),
+}
+
+-- An offer button in `panel`; place and size it yourself.
+local function makeOffer(panel: Instance, name: string): Offer
+	local button = Ui.button(panel, name)
+	local icon = LoadoutBar.icon(button)
+	icon.AnchorPoint = Vector2.new(0, 0.5)
+	icon.Position = UDim2.fromScale(0, 0.5)
+	local badge = Instance.new("Frame")
+	badge.Name = "PreviewBadge"
+	badge.BackgroundColor3 = COLOR.Ink
+	badge.BackgroundTransparency = 0.15
+	badge.Position = UDim2.fromOffset(-4, -4)
+	badge.Size = UDim2.fromScale(PREVIEW_BADGE, PREVIEW_BADGE)
+	badge.ZIndex = 5
+	local badgeCorner = Instance.new("UICorner")
+	badgeCorner.CornerRadius = UDim.new(0.5, 0)
+	badgeCorner.Parent = badge
+	local eye = Icons.make(badge, "Preview", 10)
+	eye.Position = UDim2.fromScale(0.5, 0.5)
+	eye.Size = UDim2.fromScale(0.86, 0.86)
+	badge.Parent = icon
+	local title = Ui.label(button, "ItemName", "", "Body")
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextYAlignment = Enum.TextYAlignment.Top
+	-- Two rows of up to two tags.
+	local rowFrames: { Frame } = {}
+	local tags: { { Icons.Tag } } = {}
+	for row = 1, 2 do
+		local frame = Instance.new("Frame")
+		frame.Name = `Tags{row}`
+		frame.BackgroundTransparency = 1
+		local list = Instance.new("UIListLayout")
+		list.FillDirection = Enum.FillDirection.Horizontal
+		list.VerticalAlignment = Enum.VerticalAlignment.Center
+		list.Padding = UDim.new(0, TAG_GAP)
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Parent = frame
+		frame.Parent = button
+		rowFrames[row] = frame
+		tags[row] = {}
+		for column = 1, 2 do
+			local tag = Icons.tag(frame, `Tag{column}`, "Small")
+			tag.frame.LayoutOrder = column
+			tags[row][column] = tag
+		end
+	end
+	local shown: string? | false = false
+
+	local function set(
+		id: string?,
+		nameText: string,
+		rows: { { Tag } },
+		preview: boolean,
+		usable: boolean,
+		rimmed: boolean
+	)
+		if shown ~= id then
+			shown = id
+			LoadoutBar.paintIcon(icon, id)
+		end
+		badge.Visible = preview
+		title.Text = nameText
+		local faded = if usable or rimmed then 0 else OFF_TEXT
+		title.TextTransparency = faded
+		for row, frame in rowFrames do
+			local wanted = rows[row]
+			frame.Visible = wanted ~= nil
+			for column, tag in tags[row] do
+				local spec = wanted and wanted[column]
+				tag.frame.Visible = spec ~= nil
+				if spec then
+					tag.set(spec.icon, spec.text)
+					tag.label.TextColor3 = spec.color or COLOR.Cream
+					tag.label.TextTransparency = faded
+				end
+			end
+		end
+		Ui.paint(button, if usable or rimmed then nil else COLOR.Off)
+		Ui.highlight(button, rimmed)
+	end
+
+	local function layout(iconSize: number, rows: number)
+		icon.Size = UDim2.fromOffset(iconSize, iconSize)
+		local textX = iconSize + Ui.GAP
+		title.Position = UDim2.fromOffset(textX, 0)
+		title.Size = UDim2.new(1, -textX, 1, -rows * TAG_ROW)
+		for row, frame in rowFrames do
+			frame.Position = UDim2.new(0, textX, 1, -(rows - row + 1) * TAG_ROW)
+			frame.Size = UDim2.new(1, -textX, 0, TAG_ROW)
+		end
+	end
+
+	return { button = button, set = set, layout = layout }
 end
 
 -- Calls `listener` with the stall marker and each ShopEvent there; returns a function that stops it.
@@ -221,7 +340,7 @@ function ShopMenu.start()
 		Sounds.play("PlaceDenied")
 	end
 
-	local offerItems: { LoadoutBar.Item } = {}
+	local offerItems: { Offer } = {}
 	local swap: LoadoutSwap.Swap
 	local bar: LoadoutBar.Bar
 
@@ -279,7 +398,7 @@ function ShopMenu.start()
 	})
 
 	for index = 1, Config.SHOP_OFFERS do
-		local item = LoadoutBar.item(panel, `Offer{index}`)
+		local item = makeOffer(panel, `Offer{index}`)
 		item.button.Activated:Connect(function()
 			local attributes = player:GetAttributes()
 			local id = ShopRules.readOffers(attributes)[index]
@@ -404,7 +523,7 @@ function ShopMenu.start()
 		local icon = bar.iconSize()
 		for index, item in offerItems do
 			Ui.placeInRow(item.button, offersWidth, index, Config.SHOP_OFFERS, y, offerHeight)
-			item.setIconSize(icon)
+			item.layout(icon, if compact then 1 else 2)
 		end
 		local rerollHeight = if stacked then offerHeight - Ui.GAP - Ui.TOUCH else offerHeight
 		rerollButton.Position = UDim2.fromOffset(x, y)
@@ -477,17 +596,17 @@ function ShopMenu.start()
 		for index, item in offerItems do
 			local id = offers[index]
 			if not id then
-				item.set("", "Bought", nil, false, false)
+				item.set(nil, "Bought", {}, false, false, false)
 				continue
 			end
 			local problem = ShopRules.buyProblem(id, slots, weapon, picked or empty or 1, coins)
 			local owned = problem == "Owned"
-			local what, price = describe(id, unlocks, compact)
 			local usable = not owned and problem ~= "TooPoor"
 			item.set(
 				id,
-				if owned then "You have it" else what,
-				price,
+				ShopRules.displayName(id),
+				if owned then { { { text = "You have it" } } } else tagsFor(id, compact),
+				not UnlockRules.has(unlocks, id),
 				usable,
 				pending ~= nil and pending.index == index
 			)

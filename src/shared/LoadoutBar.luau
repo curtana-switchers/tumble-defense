@@ -77,8 +77,6 @@ export type Item = {
 	-- Shows item `id` with its name, a line under it and an optional third one (a price, after a coin, or the
 	-- icon `extraIcon`); usable or faded, rimmed (picked, held) or not.
 	set: (id: string, sub: string, extra: string?, usable: boolean, rimmed: boolean, extraIcon: Icons.Kind?) -> (),
-	-- Sets its icon's size (default ITEM_ICON, smaller if the button is shorter), its text moving to stay beside it.
-	setIconSize: (size: number) -> (),
 }
 
 local LoadoutBar = {}
@@ -217,7 +215,6 @@ function LoadoutBar.item(parent: Instance, name: string): Item
 	cap.MaxSize = Vector2.new(ITEM_ICON, ITEM_ICON)
 	cap.Parent = icon
 	local textX = ITEM_ICON + Ui.GAP
-	local hasExtra = false
 	local function line(lineName: string, role: Ui.TextRole): TextLabel
 		local label = Ui.label(button, lineName, nil, role)
 		label.TextXAlignment = Enum.TextXAlignment.Left
@@ -254,7 +251,6 @@ function LoadoutBar.item(parent: Instance, name: string): Item
 		price.set(extraIcon or "Coin", extraText or "")
 		price.label.TextColor3 = if extraIcon == "Cog" then COLOR.Brass else COLOR.Coin
 		price.frame.Visible = extraText ~= nil
-		hasExtra = extraText ~= nil
 		sub.Size = UDim2.new(1, -textX, 1, -ITEM_LINE - (if extraText then ITEM_LINE else 0))
 		Ui.paint(button, if usable or rimmed then nil else COLOR.Off)
 		for _, label in { title, sub, extra } do
@@ -263,17 +259,7 @@ function LoadoutBar.item(parent: Instance, name: string): Item
 		Ui.highlight(button, rimmed)
 	end
 
-	local function setIconSize(size: number)
-		cap.MaxSize = Vector2.new(size, size)
-		textX = size + Ui.GAP
-		title.Position = UDim2.fromOffset(textX, 0)
-		title.Size = UDim2.new(1, -textX, 0, ITEM_LINE)
-		sub.Position = UDim2.fromOffset(textX, ITEM_LINE)
-		sub.Size = UDim2.new(1, -textX, 1, -ITEM_LINE - (if hasExtra then ITEM_LINE else 0))
-		price.frame.Position = UDim2.new(0, textX, 1, 0)
-	end
-
-	return { button = button, set = set, setIconSize = setIconSize }
+	return { button = button, set = set }
 end
 
 -- The bar at the bottom of `panel` (a scaled menu); `onSlot(slot)` hears taps on a trap slot.

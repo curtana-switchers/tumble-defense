@@ -34,6 +34,16 @@ export type Kind =
 	| "Chart"
 	| "Loadout"
 	| "Dice"
+	-- Trap families (Types.DefenseFamily) and the shop's offer markers.
+	| "Kinetic"
+	| "Elemental"
+	| "Rune"
+	| "Sentry"
+	| "Barricade"
+	| "Mechanical"
+	| "Place"
+	| "Swap"
+	| "Preview"
 
 export type Tag = {
 	frame: Frame,
@@ -69,6 +79,12 @@ end
 
 -- The Settings gear's hub.
 local STEEL_DARK = Color3.fromRGB(122, 130, 140)
+-- The trap families' materials.
+local RUNE = Color3.fromRGB(128, 92, 190)
+local STONE = Color3.fromRGB(160, 156, 150)
+local PLANK = Color3.fromRGB(196, 140, 84)
+local POST = Color3.fromRGB(96, 60, 34)
+local FLAME_CORE = Color3.fromRGB(255, 226, 120)
 
 local function circle(x: number, y: number, d: number, color: Color3): Shape
 	return s(x, y, d, d, color, 0.5)
@@ -255,6 +271,81 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			circle(0.69, 0.65, 0.14, COLOR.Ink),
 		},
 	},
+	-- Trap families. Kinetic: an orange arrow flying up and away (it moves enemies).
+	Kinetic = {
+		filled = {
+			s(0.47, 0.53, 0.17, 0.66, COLOR.Combat, 0.4, 45),
+			s(0.6, 0.25, 0.4, 0.17, COLOR.Combat, 0.4),
+			s(0.75, 0.4, 0.17, 0.4, COLOR.Combat, 0.4),
+		},
+	},
+	-- Elemental: a flame (burns, frost, storms and spills).
+	Elemental = {
+		filled = { s(0.5, 0.4, 0.44, 0.44, COLOR.Combat, 0.15, 45), circle(0.5, 0.62, 0.6, COLOR.Combat) },
+		details = { s(0.5, 0.58, 0.2, 0.2, FLAME_CORE, 0.15, 45), circle(0.5, 0.7, 0.3, FLAME_CORE) },
+	},
+	-- Rune: a purple stone with a cream glyph (glyphs on the floor that trigger under enemies).
+	Rune = {
+		filled = { s(0.5, 0.5, 0.7, 0.82, RUNE, 0.22) },
+		details = {
+			s(0.5, 0.5, 0.1, 0.52, COLOR.Cream, 0.5),
+			s(0.4, 0.38, 0.1, 0.28, COLOR.Cream, 0.5, -45),
+			s(0.6, 0.62, 0.1, 0.28, COLOR.Cream, 0.5, -45),
+		},
+	},
+	-- Sentry: a stone tower with an arrow slit (towers that shoot).
+	Sentry = {
+		filled = {
+			s(0.5, 0.62, 0.5, 0.66, STONE, 0.08),
+			s(0.5, 0.3, 0.7, 0.16, STONE, 0.08),
+			s(0.24, 0.18, 0.16, 0.16, STONE, 0.1),
+			s(0.5, 0.18, 0.16, 0.16, STONE, 0.1),
+			s(0.76, 0.18, 0.16, 0.16, STONE, 0.1),
+		},
+		details = { s(0.5, 0.6, 0.09, 0.26, COLOR.Ink, 0.5) },
+	},
+	-- Barricade: two posts and two planks (it blocks and reroutes).
+	Barricade = {
+		filled = {
+			s(0.28, 0.56, 0.13, 0.76, POST, 0.2),
+			s(0.72, 0.56, 0.13, 0.76, POST, 0.2),
+			s(0.5, 0.42, 0.9, 0.18, PLANK, 0.2),
+			s(0.5, 0.7, 0.9, 0.18, PLANK, 0.2),
+		},
+		details = { circle(0.28, 0.42, 0.07, COLOR.Ink), circle(0.72, 0.7, 0.07, COLOR.Ink) },
+	},
+	-- Mechanical: a steel wind-up key (contraptions).
+	Mechanical = {
+		filled = {
+			circle(0.33, 0.28, 0.4, STEEL),
+			circle(0.67, 0.28, 0.4, STEEL),
+			s(0.5, 0.62, 0.15, 0.6, STEEL, 0.2),
+			s(0.61, 0.72, 0.2, 0.09, STEEL, 0.2),
+			s(0.61, 0.86, 0.2, 0.09, STEEL, 0.2),
+		},
+		details = { circle(0.33, 0.28, 0.16, COLOR.Ink), circle(0.67, 0.28, 0.16, COLOR.Ink) },
+	},
+	-- The shop. Place: a hammer (what a trap costs to place).
+	Place = {
+		filled = { s(0.4, 0.6, 0.14, 0.68, PLANK, 0.4, 45), s(0.64, 0.36, 0.56, 0.24, STEEL, 0.12, 45) },
+		details = { s(0.78, 0.22, 0.14, 0.24, STEEL_DARK, 0.1, 45) },
+	},
+	-- Swap: two arrows passing (a bought weapon replaces yours).
+	Swap = {
+		filled = {
+			s(0.44, 0.32, 0.56, 0.13, COLOR.Build, 0.5),
+			s(0.68, 0.25, 0.22, 0.13, COLOR.Build, 0.5, 40),
+			s(0.68, 0.39, 0.22, 0.13, COLOR.Build, 0.5, -40),
+			s(0.56, 0.68, 0.56, 0.13, COLOR.Build, 0.5),
+			s(0.32, 0.61, 0.22, 0.13, COLOR.Build, 0.5, -40),
+			s(0.32, 0.75, 0.22, 0.13, COLOR.Build, 0.5, 40),
+		},
+	},
+	-- Preview: an eye (a form you haven't unlocked, yours for this run only).
+	Preview = {
+		filled = { s(0.5, 0.5, 0.9, 0.52, COLOR.Cream, 0.5) },
+		details = { circle(0.5, 0.5, 0.36, COLOR.Blue), circle(0.5, 0.5, 0.16, COLOR.Ink) },
+	},
 	-- A calendar page with a ticked day (daily goals).
 	Calendar = {
 		filled = {
@@ -309,6 +400,11 @@ local function draw(icon: Frame, shape: Shape, grow: number, color: Color3, orde
 		corner.Parent = part
 	end
 	part.Parent = icon
+end
+
+-- True when `name` is a Kind with a drawing (a trap family may not have one).
+function Icons.has(name: string): boolean
+	return (DRAWINGS :: any)[name] ~= nil
 end
 
 -- Draws `kind` into `icon`, clearing what it showed.

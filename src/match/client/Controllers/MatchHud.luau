@@ -12,7 +12,7 @@
 -- outside combat). The shop opens below all that (`bottom`); other menus stay under the top bar (Ui.setTopReserve).
 -- A banner announces each wave and each cleared wave.
 -- The Menu button in the top right bar opens the match menu: Perks (key Z, PerksView), Stats (key Tab held,
--- StatsView) and Surrender (key P), which asks in the confirm box before it starts a vote (RequestSurrender).
+-- StatsView), the Codex (CodexMenu: what every icon means) and Surrender (key P), which asks in the confirm box before it starts a vote (RequestSurrender).
 -- With a keyboard (and the Key hints setting on) the same three are listed with their keys in the bottom right
 -- corner, as text, so every key shows on screen.
 -- Hidden once the match ends (EndScreen takes over). Reads the attributes MatchService sets (MatchRules.ATTR).
@@ -24,6 +24,7 @@ local UserInputService = game:GetService("UserInputService")
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local BuildController = require(script.Parent.BuildController)
 local CameraController = require(script.Parent.CameraController)
+local CodexMenu = require(ReplicatedStorage.Shared.CodexMenu)
 local Config = require(ReplicatedStorage.Shared.Config)
 local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
@@ -277,20 +278,27 @@ function MatchHud.start()
 	end)
 
 	-- The match menu, opened by the Menu button in the top right bar: the close X alone in the header row, Perks
-	-- and Stats each on a row under it, then a spacer and Surrender.
+	-- Stats and Codex each on a row under it, then a spacer and Surrender.
 	local menuGui = Ui.screen("MatchMenu", MENU_ORDER)
 	menuGui.Enabled = false
 	local menu = Ui.menu(menuGui, "Menu", "MENU")
 	local menuRow = Ui.TOUCH + Ui.GAP
-	menu.Size = UDim2.fromOffset(MENU_WIDTH, 2 * Ui.PAD + 4 * menuRow - Ui.GAP + MENU_SPACER)
+	menu.Size = UDim2.fromOffset(MENU_WIDTH, 2 * Ui.PAD + 5 * menuRow - Ui.GAP + MENU_SPACER)
 	Ui.scaled(menu)
 	Ui.belowTop(menu)
 	Ui.backdrop(menu)
 	local menuClose = Ui.closeButton(menu)
 	local perksButton = Ui.rowButton(menu, "Perks", MENU_WIDTH, 1, 1, Ui.PAD + menuRow, Ui.TOUCH)
 	local statsButton = Ui.rowButton(menu, "Stats", MENU_WIDTH, 1, 1, Ui.PAD + 2 * menuRow, Ui.TOUCH)
+	local codexButton = Ui.rowButton(menu, "Codex", MENU_WIDTH, 1, 1, Ui.PAD + 3 * menuRow, Ui.TOUCH)
+	codexButton.Text = "Codex"
 	local surrenderButton =
-		Ui.rowButton(menu, "Surrender", MENU_WIDTH, 1, 1, Ui.PAD + 3 * menuRow + MENU_SPACER, Ui.TOUCH)
+		Ui.rowButton(menu, "Surrender", MENU_WIDTH, 1, 1, Ui.PAD + 4 * menuRow + MENU_SPACER, Ui.TOUCH)
+	CodexMenu.start({
+		onOpen = function(open)
+			CameraController.setMenuOpen("Codex", open)
+		end,
+	})
 	menuGui.Parent = player:WaitForChild("PlayerGui")
 
 	-- With a keyboard: the same three in the bottom right corner as text, each with its key.
@@ -375,6 +383,10 @@ function MatchHud.start()
 	statsButton.Activated:Connect(function()
 		setMenu(false)
 		StatsView.toggle()
+	end)
+	codexButton.Activated:Connect(function()
+		setMenu(false)
+		CodexMenu.setOpen(true)
 	end)
 	yesButton.Activated:Connect(function()
 		castVote(true)
