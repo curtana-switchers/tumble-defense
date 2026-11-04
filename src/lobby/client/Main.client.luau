@@ -23,6 +23,7 @@ local PartyCard = require(script.Parent.PartyCard)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local SettingsMenu = require(ReplicatedStorage.Shared.SettingsMenu)
 local TitleTags = require(ReplicatedStorage.Shared.TitleTags)
+local ChatTags = require(ReplicatedStorage.Shared.ChatTags)
 local TrainingController = require(script.Parent.TrainingController)
 local Version = require(ReplicatedStorage.Shared.Version)
 
@@ -31,6 +32,7 @@ LoadoutMenu.start({
 		return 0
 	end,
 	freeHint = "Free · taken into your next match",
+	presets = true,
 	onClose = function()
 		LoadoutMenu.setOpen(false)
 	end,
@@ -43,6 +45,7 @@ PartyCard.start(LobbyHud.setHidden)
 AchievementToasts.start()
 DailyToasts.start()
 TitleTags.start()
+ChatTags.start()
 SettingsMenu.start()
 IconTips.start()
 TrainingController.start(function()

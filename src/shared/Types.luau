@@ -935,7 +935,7 @@ export type ColorSwap = { from: Color3, to: Color3, material: Enum.Material? }
 -- Every part a skin doesn't swap leans `amount` (0-1) of the way toward `color`.
 export type SkinTint = { color: Color3, amount: number }
 -- One cosmetic (CosmeticRules). A skin is for one `form`; `stars` makes it a mastery skin, owned once that form has
--- that many mastery stars (not saved). A skin builds the form with `main` in place of its colour (`mainMaterial`
+-- that many mastery stars (not saved); `pass` makes it a pass's, owned while the player owns that Config.PASSES key. A skin builds the form with `main` in place of its colour (`mainMaterial`
 -- on those parts), then makes its `swaps` and its `tint`. Confetti bursts in `colors`; `glow` lights it up. A Core skin colours
 -- the Core `core.color` in `core.material`.
 export type Cosmetic = {
@@ -943,6 +943,7 @@ export type Cosmetic = {
 	kind: CosmeticKind,
 	form: string?,
 	stars: number?,
+	pass: string?,
 	main: Color3?,
 	mainMaterial: Enum.Material?,
 	swaps: { ColorSwap }?,

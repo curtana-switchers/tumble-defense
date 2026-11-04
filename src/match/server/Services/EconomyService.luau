@@ -11,6 +11,7 @@ local Analytics = require(ServerScriptService.Common.Analytics)
 local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Products = require(ReplicatedStorage.Shared.Products)
 local StatsService = require(script.Parent.StatsService)
 
 local ATTR = BuildRules.ATTR
@@ -25,6 +26,8 @@ local wallets: { [Player]: number } = {}
 local pending: { [Player]: { [string]: number } } = {}
 -- Refunds for players who had left (`refund`), by UserId and sku, paid when they rejoin.
 local owedRefunds: { [number]: { [string]: number } } = {}
+-- Players paid the VIP pass's run-start coins this run, by UserId.
+local vipPaid: { [number]: true } = {}
 
 local function set(player: Player, coins: number)
 	wallets[player] = coins
@@ -43,7 +46,8 @@ local function flushPlayer(player: Player)
 end
 
 -- Opens `player`'s wallet with Config.START_COINS, or with `coins` they had before (rejoining), plus any refunds
--- owed since they left.
+-- owed since they left. A VIP pass owner starting the run gets Config.VIP_COINS more, once a run, also when the pass
+-- lookup lands or the pass is bought later (Products.passAttr, set by Marketplace).
 function EconomyService.add(player: Player, coins: number?)
 	if coins then
 		set(player, coins)
@@ -56,6 +60,15 @@ function EconomyService.add(player: Player, coins: number?)
 	end
 	set(player, Config.START_COINS)
 	Analytics.coins(player, SOURCE, Config.START_COINS, Config.START_COINS, GAMEPLAY, "StartCoins")
+	local attr = Products.passAttr("Vip")
+	local function payVip()
+		if player:GetAttribute(attr) == true and not vipPaid[player.UserId] and wallets[player] then
+			vipPaid[player.UserId] = true
+			EconomyService.give(player, Config.VIP_COINS, "VipCoins")
+		end
+	end
+	player:GetAttributeChangedSignal(attr):Connect(payVip)
+	payVip()
 end
 
 function EconomyService.remove(player: Player)

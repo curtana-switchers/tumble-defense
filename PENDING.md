@@ -35,7 +35,13 @@ Queued while the user is away (2026-11-04). Answer inline or in chat; Claude rem
 3. **Coins**: the Sandbox's 100,000, hidden as in the range.
 4. **Pad** sits just inside the Training archway (orange); the weapon yard starts right behind it, so the yard is a bit shorter.
 
+### 0.4.15.0 Game passes (built with these defaults)
+1. **Where to buy**: VIP by bumping the lounge gate; Presets from the loadout menu's Save/number buttons; Double XP has no in-game button yet (Roblox's Store tab sells it; a pass shop comes with 0.4.17.0).
+2. **VIP Confetti**: gold and glowing; owned while you have the pass.
+3. **End screen** says "FORMS x2" with Double XP.
+
 ## Playtests
+- 🎮 0.4.15.0: buy each pass in Studio-published test (VIP gate, presets row on a phone, chat tag, VIP line), then a run for the +100 coins and x2 XP.
 - 🎮 0.4.14.2: the Training pad on a published build: start a party, land in Training, place and swap your own traps, Go to, walk out by Surrender.
 - 🎮 0.4.14.1: the training yard on PC and phone: walk in, swing and shoot every weapon you own at the dummies, the TRAINING panel and Reset, walk out.
 - 🎮 0.4.14.0: walk the lobby hub (spokes, signs, kiosks, pads) on PC and phone.

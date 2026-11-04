@@ -1942,6 +1942,18 @@ Config.COSMETICS = table.freeze((function()
 				{ from = TRIM.brass, to = Color3.fromRGB(160, 160, 140), material = Enum.Material.Slate },
 			} :: { Types.ColorSwap },
 		},
+		VipConfetti = {
+			name = "VIP Confetti",
+			kind = "Confetti",
+			pass = "Vip",
+			glow = true,
+			colors = {
+				Color3.fromRGB(255, 200, 40),
+				Color3.fromRGB(255, 235, 130),
+				Color3.fromRGB(190, 140, 20),
+				Color3.fromRGB(255, 250, 225),
+			},
+		},
 		GildedCore = {
 			name = "Gilded Core",
 			kind = "CoreSkin",
@@ -2163,7 +2175,13 @@ Config.SPEED_BOOTS = 1.2
 -- each purchase adds `seconds`). Offered in the build phase before a boss wave, and once per run in combat when
 -- the Core falls to `coreLow` of its max HP or less.
 Config.OVERCLOCK = table.freeze({ cooldown = 0.7, seconds = 90, coreLow = 0.35 })
--- Passes from DESIGN (Monetization); none grants anything yet.
+-- Passes from DESIGN (Monetization). VIP: VIP_COINS more coins at a run's start (the Sandbox and Training excepted), a
+-- gold VIP line over the head (TitleTags) and [VIP] in chat (ChatTags), the VIP lounge (VipGate) and VIP Confetti.
+-- Double XP: form XP times DOUBLE_XP (ProgressService; other XP boosts multiply with it). Loadout Presets:
+-- LOADOUT_PRESETS saved loadouts at the lobby's loadout menu (PresetRules). ExtraStarterPick grants nothing yet.
+Config.VIP_COINS = 100
+Config.DOUBLE_XP = 2
+Config.LOADOUT_PRESETS = 5
 Config.PASSES = table.freeze({
 	Vip = { id = 0, name = "VIP" },
 	DoubleXp = { id = 0, name = "Double XP" },

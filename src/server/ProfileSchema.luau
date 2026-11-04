@@ -54,6 +54,8 @@ export type Data = {
 	settings: { [string]: string },
 	-- What each lobby tile showed when last opened, by BadgeRules tile (Common.Seen).
 	seen: { [string]: number },
+	-- Saved loadouts (the Loadout Presets pass, PresetRules), by index as a string; empty ones left out.
+	presets: { [string]: { weapon: string, traps: { string } } },
 }
 
 local ProfileSchema = {}
@@ -89,6 +91,7 @@ function ProfileSchema.template(): Data
 		tested = false,
 		settings = {},
 		seen = {},
+		presets = {},
 	}
 end
 

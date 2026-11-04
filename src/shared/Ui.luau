@@ -55,6 +55,8 @@ Ui.COLOR = table.freeze({
 	Grey = Color3.fromRGB(104, 96, 88),
 	-- Badges: something to claim, afford or see.
 	Badge = Color3.fromRGB(224, 52, 44),
+	-- The VIP pass's gold (its line over heads, its chat tag).
+	Vip = Color3.fromRGB(255, 205, 50),
 })
 -- Text sizes in panel pixels, one per role: Hero (wave banner, end screen), Title (menu plaques, big counters),
 -- Heading (panel and card titles), Body (most lines and buttons), Small (sub-lines, notes; the smallest text).

@@ -172,9 +172,29 @@ local function setOwned(player: Player, key: string)
 	end
 end
 
+-- Studio: the passes the Workspace attribute TestPasses lists ("Vip,DoubleXp", or "All") count as owned by every
+-- player (STUDIO_STATE).
+local function testPasses(): { string }
+	local value = workspace:GetAttribute("TestPasses")
+	if not RunService:IsStudio() or type(value) ~= "string" or value == "" then
+		return {}
+	end
+	local keys = {}
+	for key in Config.PASSES do
+		if value == "All" or table.find(string.split(value, ","), key) then
+			table.insert(keys, key)
+		end
+	end
+	return keys
+end
+
 local function lookUpPasses(player: Player)
 	local owned = {}
 	passes[player] = owned
+	for _, key in testPasses() do
+		owned[key] = true
+		player:SetAttribute(Products.passAttr(key), true)
+	end
 	for key, pass in Config.PASSES do
 		if pass.id == 0 then
 			continue

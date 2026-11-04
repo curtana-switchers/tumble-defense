@@ -269,6 +269,9 @@ function EndScreen.start()
 		showAccount(valid)
 	end)
 	Remotes.get("FormXp").OnClientEvent:Connect(function(gains)
+		-- The Double XP pass doubled it (ProgressService).
+		local doubled = Players.LocalPlayer:GetAttribute(Products.passAttr("DoubleXp")) == true
+		xpTitle.set("Xp", if doubled then "FORMS x2" else "FORMS")
 		local valid = {}
 		if type(gains) == "table" then
 			for _, gain in gains do

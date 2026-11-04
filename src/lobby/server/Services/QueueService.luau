@@ -290,12 +290,17 @@ function QueueService.start()
 			request(player, action :: PartyRules.Action, userId :: number?)
 		end
 	)
-	RemoteService.listen("RequestBuyPass", { Validate.oneOf({ "Sandbox" }) }, function(player, pass)
-		local queue = onPad[player]
-		if queue and Products.modePass(queue.mode) == pass then
-			Marketplace.promptPass(player, pass :: string)
+	-- A mode's pass from its pad; VIP (its lounge gate) and Loadout Presets (the loadout menu) from anywhere.
+	RemoteService.listen(
+		"RequestBuyPass",
+		{ Validate.oneOf({ "Sandbox", "Vip", "LoadoutPresets" }) },
+		function(player, pass)
+			local queue = onPad[player]
+			if pass ~= "Sandbox" or (queue and Products.modePass(queue.mode) == pass) then
+				Marketplace.promptPass(player, pass :: string)
+			end
 		end
-	end)
+	)
 	Players.PlayerRemoving:Connect(function(player)
 		handedOff[player] = nil
 		teleporting[player] = nil

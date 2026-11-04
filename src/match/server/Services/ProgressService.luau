@@ -15,11 +15,13 @@ local AccountLevel = require(ServerScriptService.Common.AccountLevel)
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local AchievementRules = require(ReplicatedStorage.Shared.AchievementRules)
 local Achievements = require(ServerScriptService.Common.Achievements)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ServerScriptService.Common.Cosmetics)
 local DailyGoals = require(ServerScriptService.Common.DailyGoals)
 local FormLevels = require(ServerScriptService.Common.FormLevels)
 local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
 local LifetimeStats = require(ServerScriptService.Common.LifetimeStats)
+local Marketplace = require(ServerScriptService.Common.Marketplace)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Profiles = require(ServerScriptService.Common.Profiles)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
@@ -44,7 +46,13 @@ local runCounted: { [number]: true } = {}
 local runEnded: { [number]: true } = {}
 local enabled = false
 
--- Banks `player`'s unbanked form XP. Returns what was banked.
+-- What `player`'s form XP is multiplied by when banked: Config.DOUBLE_XP with the Double XP pass (the XP Boost
+-- product, 0.4.16.0, will multiply with it).
+local function xpMultiplier(player: Player): number
+	return if Marketplace.ownsPass(player, "DoubleXp") then Config.DOUBLE_XP else 1
+end
+
+-- Banks `player`'s unbanked form XP (times xpMultiplier). Returns what was banked.
 local function bankForms(player: Player): { LevelRules.Gain }
 	local record = StatsService.record(player.UserId)
 	if not record then
@@ -53,9 +61,10 @@ local function bankForms(player: Player): { LevelRules.Gain }
 	local done = banked[player.UserId] or {}
 	banked[player.UserId] = done
 	local gains = {}
+	local multiplier = xpMultiplier(player)
 	for form, formRecord in record.forms do
 		local xp = LevelRules.xp(formRecord)
-		gains[form] = xp - (done[form] or 0)
+		gains[form] = (xp - (done[form] or 0)) * multiplier
 		done[form] = xp
 	end
 	return FormLevels.bank(player, gains)

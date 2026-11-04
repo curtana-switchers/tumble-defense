@@ -141,13 +141,15 @@ local function card(parent: Instance, name: string, cosmetic: Types.Cosmetic): C
 	}
 end
 
--- What earns `id`, short, for its corner: "★3", "Lv3" (nil for anything else).
+-- What earns `id`, short, for its corner: "★3", "Lv3", "VIP" (a pass's; nil for anything else).
 local function earnMark(id: string): string?
 	local source, n = CosmeticRules.source(id)
 	if source == "stars" then
 		return `★{n}`
 	elseif source == "track" then
 		return `Lv{n}`
+	elseif source == "pass" then
+		return "VIP"
 	end
 	return nil
 end

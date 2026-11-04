@@ -60,6 +60,9 @@ local DESCRIPTIONS: { [string]: string } = {
 	TeamPouch = `Coins for every player: {Config.COIN_POUCH.base} plus {Config.COIN_POUCH.perWave} per wave each`,
 	SpeedBoots = `You move {math.floor((Config.SPEED_BOOTS - 1) * 100 + 0.5)}% faster for the rest of the run`,
 	Overclock = `The team's defenses attack {math.floor((1 - Config.OVERCLOCK.cooldown) * 100 + 0.5)}% faster for {Config.OVERCLOCK.seconds}s of combat (more time with each one)`,
+	Vip = `A gold VIP line over your head and [VIP] in chat, the VIP lounge, VIP Confetti and {Config.VIP_COINS} more coins at the start of every run`,
+	DoubleXp = `Your weapons and traps earn {Config.DOUBLE_XP}x XP for good`,
+	LoadoutPresets = `Save {Config.LOADOUT_PRESETS} loadouts and switch between them with one tap in the lobby`,
 	Sandbox = "Play the Testing Range for good: every trap and weapon, free swaps, coins and a spawner. Your party comes too. Nothing counts toward progress",
 }
 

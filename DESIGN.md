@@ -77,9 +77,9 @@ Follows Roblox's recommended approach (2026-11-01 review). Built in before publi
 **Quick Revive** (respawn now when downed) is on hold: a 5 s respawn leaves it little value. Maybe a game pass later.
 
 **Locals** (regulars): game passes for permanent convenience and status.
-- **VIP**: VIP lounge in the lobby, gold title and chat tag, VIP confetti, a small run-start coin bonus.
-- **Double XP**: permanent 2x form XP.
-- **Loadout Presets**: save several loadouts, switch in one tap.
+- **VIP** ✓ (0.4.15.0): the VIP lounge (a gold gate only owners walk through; bumping it offers the pass), a gold VIP line over the head above any title, a gold [VIP] chat tag, VIP Confetti, +100 coins at each run's start (not in the Sandbox or Training).
+- **Double XP** ✓: permanent 2x form XP; multiplies with the XP Boost (x4 together).
+- **Loadout Presets** ✓: 5 saved loadouts at the lobby's loadout menu (Save, then a number; a number alone loads it). Not in matches, where swaps cost coins.
 - **Testing Range** ✓ (0.4.8.8; named Sandbox until 0.4.8.15, still `Sandbox` in code and in its pass's key): the lobby's Testing Range pad (the test range: every trap and weapon, free swaps, sandbox coins, the spawner). Open to all while the game is a test build; from release, one owner in a party brings everyone; free for all in private servers (their owner pays for the server) and in Studio. Nothing counts there: no XP, Cogs, stats, achievements, daily goals or offers.
 - **Auto Repair** (idea): defenses repair themselves when a build phase starts, still paying the coins (convenience only).
 

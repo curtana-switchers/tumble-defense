@@ -1,16 +1,18 @@
 --!strict
 -- Client only, used by both places: every player's equipped title (TitleRules.ATTR.Equipped, Common.Titles) over
--- their head, above Roblox's name, in brass outlined in ink, sized in studs (Config.TITLE_TAG). Redrawn when the
--- title or the character changes. Hidden with the Titles over heads setting off (PlayerSettings).
+-- their head, above Roblox's name, in brass outlined in ink, sized in studs (Config.TITLE_TAG), with a gold VIP line
+-- above it for a VIP pass owner (Products.passAttr). Redrawn when the title, the pass or the character changes. Hidden with the Titles over heads setting off (PlayerSettings).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
+local Products = require(ReplicatedStorage.Shared.Products)
 local TitleRules = require(ReplicatedStorage.Shared.TitleRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local TAG = Config.TITLE_TAG
+local VIP_ATTR = Products.passAttr("Vip")
 
 local TitleTags = {}
 
@@ -21,34 +23,47 @@ local function watch(player: Player, folder: Folder)
 			gui:Destroy()
 			gui = nil
 		end
+		-- Lines top to bottom: the VIP line, then the title; the bottom one sits at TAG.height.
+		local lines: { { text: string, color: Color3 } } = {}
+		if player:GetAttribute(VIP_ATTR) == true then
+			table.insert(lines, { text = "VIP", color = Ui.COLOR.Vip })
+		end
 		local text = TitleRules.text(player:GetAttribute(TitleRules.ATTR.Equipped))
+		if text then
+			table.insert(lines, { text = text, color = Ui.COLOR.Brass })
+		end
 		local head = player.Character and player.Character:FindFirstChild("Head")
-		if not text or not head or not head:IsA("BasePart") then
+		if #lines == 0 or not head or not head:IsA("BasePart") then
 			return
 		end
 		local made = Instance.new("BillboardGui")
 		made.Name = player.Name
 		made.Adornee = head
-		made.Size = UDim2.fromScale(TAG.width, TAG.tall)
-		made.StudsOffsetWorldSpace = Vector3.new(0, TAG.height, 0)
+		made.Size = UDim2.fromScale(TAG.width, TAG.tall * #lines)
+		made.StudsOffsetWorldSpace = Vector3.new(0, TAG.height + TAG.tall * (#lines - 1) / 2, 0)
 		made.MaxDistance = TAG.range
 		made.LightInfluence = 0
 		made.ResetOnSpawn = false
 		made.Enabled = PlayerSettings.get("Titles") == "On"
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = 1
-		label.Font = Ui.FONT
-		label.TextScaled = true
-		label.TextColor3 = Ui.COLOR.Brass
-		label.TextStrokeColor3 = Ui.COLOR.Ink
-		label.TextStrokeTransparency = 0
-		label.Text = text
-		label.Parent = made
+		for index, line in lines do
+			local label = Instance.new("TextLabel")
+			label.Name = `Line{index}`
+			label.Size = UDim2.fromScale(1, 1 / #lines)
+			label.Position = UDim2.fromScale(0, (index - 1) / #lines)
+			label.BackgroundTransparency = 1
+			label.Font = Ui.FONT
+			label.TextScaled = true
+			label.TextColor3 = line.color
+			label.TextStrokeColor3 = Ui.COLOR.Ink
+			label.TextStrokeTransparency = 0
+			label.Text = line.text
+			label.Parent = made
+		end
 		made.Parent = folder
 		gui = made
 	end
 	player:GetAttributeChangedSignal(TitleRules.ATTR.Equipped):Connect(draw)
+	player:GetAttributeChangedSignal(VIP_ATTR):Connect(draw)
 	player.CharacterAdded:Connect(function(character)
 		character:WaitForChild("Head", 10)
 		draw()

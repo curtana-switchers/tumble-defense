@@ -1,7 +1,7 @@
 --!strict
 -- Cosmetics (Config.COSMETICS, DESIGN: Cosmetics): what a player owns and has equipped. Pure logic. A player owns
 -- the ones saved in their profile (reward track, later the shop) plus every mastery skin their forms' stars have
--- earned (not saved, so it follows the stars). Each equip slot holds one: "Confetti", "Core", or a form's id for
+-- earned and every cosmetic of a pass they own (neither saved, so they follow the stars and passes). Each equip slot holds one: "Confetti", "Core", or a form's id for
 -- its skins. The server (Common.Cosmetics) mirrors them in the player attributes ATTR.Owned and ATTR.Equipped.
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
@@ -69,11 +69,14 @@ for _, id in ids do
 end
 CosmeticRules.SLOTS = table.freeze(slots)
 
--- What owns a cosmetic: "track" (the reward track level paying it), "stars" (a mastery skin) or "other".
-function CosmeticRules.source(id: string): ("track" | "stars" | "other", number?)
+-- What owns a cosmetic: "track" (the reward track level paying it), "stars" (a mastery skin), "pass" (a pass's)
+-- or "other".
+function CosmeticRules.source(id: string): ("track" | "stars" | "pass" | "other", number?)
 	local cosmetic = Config.COSMETICS[id]
 	if cosmetic and cosmetic.stars then
 		return "stars", cosmetic.stars
+	elseif cosmetic and cosmetic.pass then
+		return "pass", nil
 	end
 	for level, entry in Config.REWARD_TRACK do
 		if entry.cosmetic == id then
@@ -83,14 +86,15 @@ function CosmeticRules.source(id: string): ("track" | "stars" | "other", number?
 	return "other", nil
 end
 
--- What a player with `saved` cosmetics (the profile's, unknown ids skipped) and `stars` (form -> mastery stars)
--- owns, in IDS order.
-function CosmeticRules.owned(saved: { string }, stars: { [string]: number }): { string }
+-- What a player with `saved` cosmetics (the profile's, unknown ids skipped), `stars` (form -> mastery stars) and
+-- `passes` (Config.PASSES keys they own) owns, in IDS order.
+function CosmeticRules.owned(saved: { string }, stars: { [string]: number }, passes: { string }?): { string }
 	local owned = {}
 	for _, id in ids do
 		local cosmetic = Config.COSMETICS[id]
 		local earned = cosmetic.stars ~= nil and cosmetic.form ~= nil and (stars[cosmetic.form] or 0) >= cosmetic.stars
-		if earned or table.find(saved, id) then
+		local passed = cosmetic.pass ~= nil and passes ~= nil and table.find(passes, cosmetic.pass) ~= nil
+		if earned or passed or table.find(saved, id) then
 			table.insert(owned, id)
 		end
 	end
@@ -175,6 +179,8 @@ function CosmeticRules.howToGet(id: string): string
 		return `{n} mastery ★ on {stats.displayName}`
 	elseif source == "track" then
 		return `Reward track level {n}`
+	elseif source == "pass" and cosmetic and cosmetic.pass then
+		return `The {Config.PASSES[cosmetic.pass].name} pass`
 	end
 	return "Coming to the shop"
 end

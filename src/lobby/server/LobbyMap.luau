@@ -3,7 +3,8 @@
 -- replaced). Shaped like a gear: a round hub (floor top at y 0) walled at RIM, with SPOKES wings as its teeth, each
 -- behind an archway whose sign (LobbySign, drawn by the client) faces the hub. The hub holds the spawn on a brass gear
 -- inlay, the loadout stall (LoadoutStall), the unlock and daily goals kiosks (LobbyKiosk) and the leaderboard
--- (LeaderboardBoard). A spoke holds a queue pad (QueuePad), the VIP lounge, the Style kiosk, the training yard (its
+-- (LeaderboardBoard). A spoke holds a queue pad (QueuePad), the VIP lounge (behind a gold VipGate only VIP pass
+-- owners walk through), the Style kiosk, the training yard (its
 -- TrainingYard zone and the training dummies, in `Workspace.EnemyVisuals` where weapons aim: TrainingService; the
 -- Training queue pad by its archway, outside the zone), or a
 -- closed gate until its task builds it. Spoke angles run clockwise seen from above, 0 pointing -Z (the way the spawn faces).
@@ -41,6 +42,7 @@ local GATE = look("7A5634", Enum.Material.WoodPlanks)
 local SIGN_BOARD = look("4A2F1E", Enum.Material.Wood)
 local CARPET = look("8E2F3C", Enum.Material.Fabric)
 local GOLD = look("E2B84A", Enum.Material.Metal)
+local VIP_GATE = look("FFCD32", Enum.Material.ForceField)
 local SEAT = look("5A3A26", Enum.Material.Wood)
 local MIRROR = look("CFE3EA", Enum.Material.Glass)
 local BURLAP = look("C8A86B", Enum.Material.Fabric)
@@ -382,6 +384,16 @@ local function spoke(spec: Spoke)
 		queuePad(wing, frame, "Range", Color3.fromRGB(138, 90, 215))
 	elseif spec.fill == "Vip" then
 		vipLounge(wing, frame)
+		-- The VIP gate, where a closed spoke's gate stands (the lounge's carpet starts behind it).
+		local vipGate = part(
+			wing,
+			"VipGate",
+			at(frame, 0, floorTop + (HEIGHT - 1 - floorTop) / 2, gate + 6),
+			Vector3.new(2 * HALF - WALL, HEIGHT - 1 - floorTop, 1),
+			VIP_GATE
+		)
+		vipGate.Transparency = 0.2
+		vipGate:AddTag("VipGate")
 	elseif spec.fill == "Style" then
 		styleWing(wing, frame)
 	elseif spec.fill == "Training" then
