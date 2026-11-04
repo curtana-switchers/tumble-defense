@@ -72,6 +72,14 @@ function WaveRules.countScale(players: number): number
 	return 1 + Config.TEAM_SCALE.count * math.max(0, players - 1)
 end
 
+-- The new-player multiplier (Config.NEW_PLAYER_RAMP) on enemy HP and counts when the highest account level in the
+-- match is `level`: NEW_PLAYER_RAMP.first at level 1, rising evenly to 1 at ACCOUNT_LEVEL.earlyLevels.
+function WaveRules.rampScale(level: number): number
+	local top = Config.ACCOUNT_LEVEL.earlyLevels
+	local first = Config.NEW_PLAYER_RAMP.first
+	return first + (1 - first) * math.clamp((level - 1) / (top - 1), 0, 1)
+end
+
 -- How many enemies `wave` sends.
 function WaveRules.total(wave: Types.Wave): number
 	local total = 0

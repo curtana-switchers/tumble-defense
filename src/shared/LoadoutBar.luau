@@ -60,6 +60,8 @@ export type State = {
 	wiggle: { [number]: boolean }?,
 	picked: number?,
 	locked: { [number]: boolean }?,
+	-- Slots the account level hasn't opened (LoadoutRules.openSlots): a lock and the level that opens them.
+	closed: { [number]: boolean }?,
 }
 
 export type Bar = {
@@ -336,6 +338,7 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 	local pops: { [number]: UIScale } = {}
 	local popUntil: { [number]: number } = {}
 	local shownIds: { [number]: string | false } = {}
+	local locks: { [number]: Frame } = {}
 	for slot = WEAPON, Config.LOADOUT_SLOTS do
 		local button = Ui.button(frame, if slot == WEAPON then "SlotW" else `Slot{slot}`)
 		if slot == WEAPON then
@@ -366,6 +369,12 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 		nameLabel.Size = UDim2.new(1, 0, 0, NAME_HEIGHT)
 		nameLabel.TextYAlignment = Enum.TextYAlignment.Top
 		buttons[slot], icons[slot], names[slot], pops[slot] = button, icon, nameLabel, pop
+		if slot ~= WEAPON then
+			local lock = Icons.make(button, "Lock", 24)
+			lock.Visible = false
+			lock.ZIndex = 2
+			locks[slot] = lock
+		end
 		shownIds[slot] = false
 	end
 
@@ -393,6 +402,10 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 			button.Size = UDim2.fromOffset(slotWidth, slotHeight)
 			icons[slot].Position = UDim2.new(0.5, 0, 0, 1)
 			icons[slot].Size = UDim2.fromOffset(iconSize, iconSize)
+			if locks[slot] then
+				locks[slot].Position = UDim2.new(0.5, 0, 0, 1 + iconSize / 2)
+				locks[slot].Size = UDim2.fromOffset(iconSize * 0.6, iconSize * 0.6)
+			end
 			local group = if slot == WEAPON then 1 elseif slot <= Config.STARTER_TRAPS then 2 else 3
 			local span = spans[group] or { x, x }
 			span[2] = x + slotWidth
@@ -427,8 +440,12 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 				LoadoutBar.paintIcon(icons[slot], id)
 			end
 			local stats = statsOf(id)
-			names[slot].Text = if stats then stats.displayName else "Empty"
-			local locked = state.locked ~= nil and state.locked[slot] == true
+			local closed = state.closed ~= nil and state.closed[slot] == true
+			names[slot].Text = if closed then `Lv {slot}` elseif stats then stats.displayName else "Empty"
+			if locks[slot] then
+				locks[slot].Visible = closed
+			end
+			local locked = closed or state.locked ~= nil and state.locked[slot] == true
 			local color = if not stats or locked
 				then COLOR.Off
 				elseif slot > Config.STARTER_TRAPS then COLOR.Wood

@@ -13,9 +13,12 @@ export type Data = {
 	receipts: { string },
 	-- Each form's saved XP (FormLevels), by WeaponId or DefenseId.
 	forms: { [string]: number },
-	-- Account XP (AccountLevel) and the level whose reward track entry was paid last.
+	-- Account XP (AccountLevel) and the level whose reward track entry was paid last (1, a new account's level, for
+	-- none).
 	accountXp: number,
 	trackPaid: number,
+	-- The last level whose form pick (Config.LEVEL_PICKS, Common.LevelPicks) was taken (1 for none).
+	picked: number,
 	-- Saved currency (DESIGN: Cogs).
 	cogs: number,
 	-- Owned TitleIds and CosmeticIds (Config.TITLES, Config.COSMETICS), first earned first, and the equipped title
@@ -27,11 +30,13 @@ export type Data = {
 	-- (AchievementRules.RUN_STATS), added up over every run.
 	achievements: { string },
 	counters: { [string]: number },
-	-- Unlocked forms (Common.Unlocks, UnlockRules), first unlocked first.
+	-- Owned forms past the starter pool (Common.Unlocks, UnlockRules), first first: bought with Cogs or level picks.
+	-- `bought` counts the Cog ones (their price scale).
 	unlocks: { string },
-	-- Today's daily goals (Common.DailyGoals, DailyRules): the UTC day they're for, each one's progress by id, and
-	-- the helper bonuses paid that day (nil for none).
-	daily: { day: number, progress: { [string]: number }, helped: number? },
+	bought: number,
+	-- Today's daily goals (Common.DailyGoals, DailyRules): the UTC day they're for, the goal ids dealt that day (nil
+	-- until dealt), each one's progress by id, and the helper bonuses paid that day (nil for none).
+	daily: { day: number, goals: { string }?, progress: { [string]: number }, helped: number? },
 	-- The login streak in days and the last UTC day it counted (0 for never).
 	streak: number,
 	streakDay: number,
@@ -51,7 +56,7 @@ export type Data = {
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 1
+ProfileSchema.VERSION = 2
 -- Receipt ids a profile keeps; Roblox only retries a player's few latest unfinished receipts.
 ProfileSchema.RECEIPTS_KEPT = 100
 
@@ -61,7 +66,8 @@ function ProfileSchema.template(): Data
 		receipts = {},
 		forms = {},
 		accountXp = 0,
-		trackPaid = 0,
+		trackPaid = 1,
+		picked = 1,
 		cogs = 0,
 		titles = {},
 		cosmetics = {},
@@ -69,6 +75,7 @@ function ProfileSchema.template(): Data
 		achievements = {},
 		counters = {},
 		unlocks = {},
+		bought = 0,
 		daily = { day = 0, progress = {} },
 		streak = 0,
 		streakDay = 0,
@@ -84,6 +91,12 @@ end
 
 -- MIGRATIONS[n] changes a version n save, in place, into version n + 1.
 local MIGRATIONS: { [number]: (save: { [string]: any }) -> () } = {}
+
+-- 2: account levels start at 1 with form picks and a 2-form starter pool (0.4.10.0). Every test save starts over
+-- (user 2026-11-04); purchase receipts and settings stay.
+MIGRATIONS[1] = function(save)
+	ProfileSchema.wipe(save :: any)
+end
 
 -- Brings `save` up to VERSION in place (a save without a version counts as version 1). Returns false, leaving it
 -- untouched, when it was written by a newer version of the game than this server's.

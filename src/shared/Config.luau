@@ -580,7 +580,7 @@ Config.DEFENSES = {
 	SpringPad = {
 		displayName = "Spring Pad",
 		order = 1,
-		starter = true,
+		starter = false,
 		price = 120,
 		family = "Kinetic",
 		surfaces = { "Floor" },
@@ -609,7 +609,7 @@ Config.DEFENSES = {
 	RainCloud = {
 		displayName = "Storm Cloud",
 		order = 2,
-		starter = true,
+		starter = false,
 		price = 150,
 		family = "Elemental",
 		surfaces = { "Ceiling" },
@@ -641,7 +641,7 @@ Config.DEFENSES = {
 	BatteringRam = {
 		displayName = "Battering Ram",
 		order = 3,
-		starter = true,
+		starter = false,
 		price = 130,
 		family = "Kinetic",
 		surfaces = { "Wall" },
@@ -700,7 +700,7 @@ Config.DEFENSES = {
 	StoneCrusher = {
 		displayName = "Stone Crusher",
 		order = 5,
-		starter = true,
+		starter = false,
 		price = 160,
 		family = "Kinetic",
 		surfaces = { "Ceiling" },
@@ -760,7 +760,7 @@ Config.DEFENSES = {
 	SpikeTiles = {
 		displayName = "Spike Tiles",
 		order = 7,
-		starter = true,
+		starter = false,
 		price = 110,
 		family = "Rune",
 		surfaces = { "Floor" },
@@ -791,7 +791,7 @@ Config.DEFENSES = {
 	TarPit = {
 		displayName = "Tar Pit",
 		order = 8,
-		starter = true,
+		starter = false,
 		price = 120,
 		family = "Rune",
 		surfaces = { "Floor" },
@@ -916,7 +916,7 @@ Config.DEFENSES = {
 	DragonHead = {
 		displayName = "Dragon Head",
 		order = 12,
-		starter = true,
+		starter = false,
 		price = 160,
 		family = "Elemental",
 		surfaces = { "Wall" },
@@ -945,7 +945,7 @@ Config.DEFENSES = {
 	RustGargoyle = {
 		displayName = "Rust Gargoyle",
 		order = 13,
-		starter = true,
+		starter = false,
 		price = 140,
 		family = "Elemental",
 		surfaces = { "Wall", "Ceiling" },
@@ -1101,7 +1101,7 @@ Config.DEFENSES = {
 	ThornHedge = {
 		displayName = "Thorn Hedge",
 		order = 18,
-		starter = true,
+		starter = false,
 		price = 100,
 		family = "Barricade",
 		surfaces = { "Floor" },
@@ -1262,7 +1262,7 @@ Config.WEAPONS = {
 	RepeaterCrossbow = {
 		displayName = "Repeater Crossbow",
 		order = 1,
-		starter = true,
+		starter = false,
 		price = 200,
 		framework = "Crossbow",
 		element = "Physical",
@@ -1281,7 +1281,7 @@ Config.WEAPONS = {
 	WarHammer = {
 		displayName = "War Hammer",
 		order = 2,
-		starter = true,
+		starter = false,
 		price = 200,
 		framework = "Blunt",
 		element = "Heavy",
@@ -1338,7 +1338,7 @@ Config.WEAPONS = {
 	ShortSword = {
 		displayName = "Short Sword",
 		order = 4,
-		starter = true,
+		starter = false,
 		price = 200,
 		framework = "Blade",
 		element = "Physical",
@@ -1370,7 +1370,7 @@ Config.WEAPONS = {
 	SparkWand = {
 		displayName = "Spark Wand",
 		order = 5,
-		starter = true,
+		starter = false,
 		price = 200,
 		framework = "Wand",
 		element = "Magic",
@@ -1435,14 +1435,15 @@ Config.WEAPONS = {
 		hitSound = "BoomerangHit",
 	},
 } :: { [string]: Types.WeaponStats }
-Config.DEFAULT_WEAPON = "RepeaterCrossbow"
+Config.DEFAULT_WEAPON = "Unarmed"
 
 -- Loadouts (LoadoutRules): a weapon and LOADOUT_SLOTS trap slots, the first STARTER_TRAPS of them free picks from
--- the starter pool. DEFAULT_TRAPS fill them when no picks came from the lobby; a test match (no party) gets
--- TEST_TRAPS, which leaves slots free so the shop can fill them.
+-- the starter pool. Only the slots a player's account level opens hold anything (LoadoutRules.openSlots: one per
+-- level up to all LOADOUT_SLOTS; the Testing Range opens all). DEFAULT_TRAPS fill them when no picks came from the
+-- lobby; a test match (no party) gets TEST_TRAPS, which leaves slots free so the shop can fill them.
 Config.LOADOUT_SLOTS = 6
 Config.STARTER_TRAPS = 3
-Config.DEFAULT_TRAPS = table.freeze({ "SpringPad", "BatteringRam", "StoneCrusher" })
+Config.DEFAULT_TRAPS = table.freeze({ "ArrowTower" })
 Config.TEST_TRAPS = table.freeze({ "ThornHedge", "ArrowTower", "StoneCrusher", "BatteringRam", "RainCloud" })
 -- Form levels (LevelRules, DESIGN: Saved progression): every weapon and trap form (Unarmed too) earns saved XP from
 -- the kills credited to it (an Elite or a boss pays its bonus on top) and `assist` for each enemy it damaged,
@@ -1466,10 +1467,15 @@ Config.FORM_LEVEL = table.freeze({
 -- Account level (AccountRules, DESIGN: Saved progression): a won run earns account XP, `wave` for each wave the
 -- player was there to clear and `win` more; a run that isn't won (lost or left) pays a flat `loss` once the player
 -- was there to clear `lossWaves` waves, else nothing (user 2026-11-03: no farming quick losses). Banked at the end
--- of a run or on leaving. Level n costs `first + step * (n - 1)` XP after level n - 1, with no cap. Each level pays
--- its REWARD_TRACK entry, or `pastTrack` Cogs past the track's end. Provisional: a 10-wave win is 300 XP, level 1
--- on the first win, level 10 after about 17 wins, the track's end after about 100.
+-- of a run or on leaving. A new account is level 1. Levels 2 to `earlyLevels` cost `early` XP each and come one
+-- per finished run (2026-11-04 review): below `earlyLevels`, a run that pays any XP (a win, or `lossWaves` waves)
+-- pays exactly what is left of the bar, and any other XP (daily goals) fills it to just short. Past that, level n
+-- costs `first + step * (n - 1)` XP after level n - 1, with no cap. Each level pays its REWARD_TRACK entry, or
+-- `pastTrack` Cogs past the track's end. Provisional: level 10 after 9 finished runs, then a 10-wave win (300 XP)
+-- is about a third of a level.
 Config.ACCOUNT_LEVEL = table.freeze({
+	earlyLevels = 10,
+	early = 100,
 	wave = 15,
 	win = 150,
 	loss = 50,
@@ -1478,6 +1484,24 @@ Config.ACCOUNT_LEVEL = table.freeze({
 	step = 50,
 	pastTrack = 100,
 })
+-- Level picks (DESIGN: Account level): reaching level n (2-10) offers the two forms of LEVEL_PICKS[n], and the one
+-- picked joins the player's forms for good (Common.LevelPicks). The other stays buyable with Cogs; a player who
+-- already owns one gets the other. Provisional (user 2026-11-04): knocks at 2, reactions at 3, a weapon at 4.
+Config.LEVEL_PICKS = table.freeze({
+	[2] = table.freeze({ "SpringPad", "BatteringRam" }),
+	[3] = table.freeze({ "RainCloud", "DragonHead" }),
+	[4] = table.freeze({ "ShortSword", "RepeaterCrossbow" }),
+	[5] = table.freeze({ "SpikeTiles", "TarPit" }),
+	[6] = table.freeze({ "StoneCrusher", "RustGargoyle" }),
+	[7] = table.freeze({ "LightningSpire", "ThornHedge" }),
+	[8] = table.freeze({ "WarHammer", "SparkWand" }),
+	[9] = table.freeze({ "Snare", "HotCoals" }),
+	[10] = table.freeze({ "Ballista", "FrostGargoyle" }),
+} :: { [number]: { string } })
+-- New-player ramp (2026-11-04 review, until tutorial runs): below ACCOUNT_LEVEL.earlyLevels, enemy HP and counts
+-- are multiplied by `first` at level 1, rising evenly to 1 at earlyLevels, by the highest level in the match.
+-- Provisional.
+Config.NEW_PLAYER_RAMP = table.freeze({ first = 0.55 })
 -- Titles, by TitleId: their text. One equipped title shows over your head (Common.Titles). Earned from the reward
 -- track and achievements (Config.ACHIEVEMENTS); pass titles come later.
 Config.TITLES = table.freeze({
@@ -1714,32 +1738,73 @@ Config.DAILY = table.freeze({
 	}) :: { { cogs: number, xp: number } },
 })
 -- The daily goal pool: reach `goal` on run counter `stat` (AchievementRules.RUN_STATS) over the day's runs to earn
--- `cogs` and `xp` account XP. Provisional (2026-11-03, for the user's review).
-Config.DAILY_GOALS = table.freeze({
-	table.freeze({ id = "Kills", text = "Defeat 200 enemies", stat = "kills", goal = 200, cogs = 40, xp = 75 }),
-	table.freeze({ id = "Waves", text = "Clear 12 waves", stat = "waves", goal = 12, cogs = 40, xp = 75 }),
-	table.freeze({ id = "Win", text = "Win a run", stat = "wins", goal = 1, cogs = 60, xp = 120 }),
-	table.freeze({ id = "Elites", text = "Defeat 8 Elites", stat = "eliteKills", goal = 8, cogs = 40, xp = 75 }),
-	table.freeze({ id = "Boss", text = "Defeat a boss", stat = "bossKills", goal = 1, cogs = 50, xp = 100 }),
-	table.freeze({ id = "Pits", text = "Knock 30 enemies into pits", stat = "pitKills", goal = 30, cogs = 40, xp = 75 }),
+-- `cogs` and `xp` account XP. Provisional (2026-11-03, for the user's review). A goal with `needs` is dealt only to
+-- a player whose forms can do it (2026-11-04 review): `needs` lists ways, and a way is met when the player owns at
+-- least one form of each of its lists (DailyRules.canDo).
+local KNOCKERS = { "SpringPad", "BatteringRam", "SwingingLog", "WarHammer" }
+-- Juggles count hits from different defenses while an enemy flies, so they need a knocking trap.
+local LAUNCHERS = { "SpringPad", "BatteringRam", "SwingingLog" }
+-- Reactions (STATUS_COMBOS): the Storm Cloud's rain and lightning alone, or a Frozen maker with a Heavy or Fire hit.
+local REACTIONS = {
+	{ { "RainCloud" } },
+	{
+		{ "FrostGargoyle" },
+		{
+			"SpringPad",
+			"BatteringRam",
+			"StoneCrusher",
+			"SwingingLog",
+			"WarHammer",
+			"DragonHead",
+			"HotCoals",
+			"LavaCauldron",
+		},
+	},
+}
+Config.DAILY_GOALS =
 	table.freeze({
-		id = "Slams",
-		text = "Slam enemies into walls 40 times",
-		stat = "slams",
-		goal = 40,
-		cogs = 40,
-		xp = 75,
-	}),
-	table.freeze({ id = "Juggles", text = "Juggle enemies 10 times", stat = "juggles", goal = 10, cogs = 40, xp = 75 }),
-	table.freeze({
-		id = "Combos",
-		text = "Set off 30 element reactions",
-		stat = "combos",
-		goal = 30,
-		cogs = 40,
-		xp = 75,
-	}),
-}) :: { { id: string, text: string, stat: string, goal: number, cogs: number, xp: number } }
+		table.freeze({ id = "Kills", text = "Defeat 200 enemies", stat = "kills", goal = 200, cogs = 40, xp = 75 }),
+		table.freeze({ id = "Waves", text = "Clear 12 waves", stat = "waves", goal = 12, cogs = 40, xp = 75 }),
+		table.freeze({ id = "Win", text = "Win a run", stat = "wins", goal = 1, cogs = 60, xp = 120 }),
+		table.freeze({ id = "Elites", text = "Defeat 8 Elites", stat = "eliteKills", goal = 8, cogs = 40, xp = 75 }),
+		table.freeze({ id = "Boss", text = "Defeat a boss", stat = "bossKills", goal = 1, cogs = 50, xp = 100 }),
+		table.freeze({
+			id = "Pits",
+			text = "Knock 30 enemies into pits",
+			stat = "pitKills",
+			goal = 30,
+			cogs = 40,
+			xp = 75,
+			needs = { { KNOCKERS } },
+		}),
+		table.freeze({
+			id = "Slams",
+			text = "Slam enemies into walls 40 times",
+			stat = "slams",
+			goal = 40,
+			cogs = 40,
+			xp = 75,
+			needs = { { KNOCKERS } },
+		}),
+		table.freeze({
+			id = "Juggles",
+			text = "Juggle enemies 10 times",
+			stat = "juggles",
+			goal = 10,
+			cogs = 40,
+			xp = 75,
+			needs = { { LAUNCHERS } },
+		}),
+		table.freeze({
+			id = "Combos",
+			text = "Set off 30 element reactions",
+			stat = "combos",
+			goal = 30,
+			cogs = 40,
+			xp = 75,
+			needs = REACTIONS,
+		}),
+	}) :: { { id: string, text: string, stat: string, goal: number, cogs: number, xp: number, needs: { { { string } } }? } }
 -- Global leaderboards (Common.Leaderboards, LeaderboardRules; user 2026-11-03: data-driven, the final set picked
 -- after a player survey). Each ranks one number a player's profile gives (`source`, a LeaderboardRules.SOURCES
 -- key) and sits in a `category` (LEADERBOARD_CATEGORIES, the lobby board's tabs, in this order). `id` names its

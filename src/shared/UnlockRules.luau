@@ -1,9 +1,10 @@
 --!strict
 -- Unlocks (Config.UNLOCK_PRICE, DESIGN: Saved progression): every weapon and trap form that isn't `starter` (and not
--- always in the loadout) is locked until the player buys it with Cogs in the lobby's unlock viewer; then it joins
--- their starter pool (LoadoutRules.pool) for good. A locked form still turns up in the shop, as a preview for that
+-- always in the loadout) is locked until the player buys it with Cogs in the lobby's unlock viewer or takes it as a
+-- level pick (Config.LEVEL_PICKS); then it joins their starter pool (LoadoutRules.pool) for good. Prices scale with
+-- the Cog unlocks only. A locked form still turns up in the shop, as a preview for that
 -- run only. Pure logic, testable through MCP. The server (Common.Unlocks) mirrors a player's unlocks in the player
--- attribute ATTR.Unlocks.
+-- attributes ATTR.Unlocks and ATTR.Bought.
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
 local WeaponRules = require(script.Parent.WeaponRules)
@@ -15,6 +16,8 @@ local UnlockRules = {}
 UnlockRules.ATTR = table.freeze({
 	-- "Form,Form": the player's unlocked forms, sorted.
 	Unlocks = "Unlocks",
+	-- How many of them were bought with Cogs (number).
+	Bought = "UnlocksBought",
 })
 
 -- The locked forms, weapons first, each list in menu order.
@@ -37,14 +40,14 @@ function UnlockRules.isLockable(id: string): boolean
 	return table.find(locked, id) ~= nil
 end
 
--- `id`'s price in Cogs for a player who already has `owned` unlocks (0 for a form that isn't locked).
-function UnlockRules.price(id: string, owned: number): number
+-- `id`'s price in Cogs for a player who already bought `bought` unlocks (0 for a form that isn't locked).
+function UnlockRules.price(id: string, bought: number): number
 	if not UnlockRules.isLockable(id) then
 		return 0
 	end
 	local stats = Config.WEAPONS[id] or Config.DEFENSES[id]
 	local scales, step = Config.UNLOCK_PRICE.scales, Config.UNLOCK_PRICE.round
-	local scale = scales[math.clamp(owned + 1, 1, #scales)]
+	local scale = scales[math.clamp(bought + 1, 1, #scales)]
 	return math.floor(stats.price * scale / step + 0.5) * step
 end
 
@@ -53,15 +56,15 @@ function UnlockRules.has(unlocks: { string }, id: string): boolean
 	return not UnlockRules.isLockable(id) or table.find(unlocks, id) ~= nil
 end
 
--- Why the player with `unlocks` and `cogs` can't unlock `id`, or nil when they can.
-function UnlockRules.problem(id: string, unlocks: { string }, cogs: number): Problem?
+-- Why the player with `unlocks` (`bought` of them with Cogs) and `cogs` can't unlock `id`, or nil when they can.
+function UnlockRules.problem(id: string, unlocks: { string }, cogs: number, bought: number): Problem?
 	if not UnlockRules.isLockable(id) then
 		return "NotLocked"
 	end
 	if table.find(unlocks, id) then
 		return "Owned"
 	end
-	if cogs < UnlockRules.price(id, #unlocks) then
+	if cogs < UnlockRules.price(id, bought) then
 		return "TooPoor"
 	end
 	return nil

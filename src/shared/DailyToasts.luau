@@ -28,9 +28,9 @@ function DailyToasts.start()
 	local loaded = player:GetAttribute(attr) ~= nil
 	local day, known = DailyRules.decode(player:GetAttribute(attr))
 	player:GetAttributeChangedSignal(attr):Connect(function()
-		local newDay, progress = DailyRules.decode(player:GetAttribute(attr))
+		local newDay, progress, goals = DailyRules.decode(player:GetAttribute(attr))
 		if loaded and newDay == day then
-			for _, goal in DailyRules.goals(newDay, player.UserId) do
+			for _, goal in goals do
 				if (progress[goal.id] or 0) >= goal.goal and (known[goal.id] or 0) < goal.goal then
 					AchievementToasts.push(`Daily goal done: {goal.text}! {DailyRules.describe(goal)}`, Ui.COLOR.Blue)
 				end

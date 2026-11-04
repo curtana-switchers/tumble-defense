@@ -2,7 +2,9 @@
 -- Pure loadout rules plus the attribute names LoadoutService sets for clients. Testable through MCP.
 -- A loadout is a weapon (WeaponRules.ATTR.Weapon) and Config.LOADOUT_SLOTS trap slots, which keys 1-6 place.
 -- The weapon and the first Config.STARTER_TRAPS slots are free picks from the starter pool; the rest fill in the run.
--- A player's starter pool is the starter forms plus the ones they unlocked (UnlockRules).
+-- A player's starter pool is the starter forms plus the ones they unlocked (UnlockRules). Only the slots their
+-- account level opens (`openSlots`) hold anything.
+local AccountRules = require(script.Parent.AccountRules)
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
@@ -65,6 +67,22 @@ function LoadoutRules.pool(sandbox: boolean?, unlocks: { string }?): ({ Types.We
 		end
 	end
 	return weapons, traps, Config.STARTER_TRAPS
+end
+
+-- How many slots (from 1) are open for a player with `attributes` (their account level, AccountRules.ATTR.Xp, one
+-- slot a level; every slot in the sandbox).
+function LoadoutRules.openSlots(attributes: { [string]: unknown }, sandbox: boolean?): number
+	if sandbox then
+		return Config.LOADOUT_SLOTS
+	end
+	local xp = attributes[AccountRules.ATTR.Xp]
+	local level = AccountRules.level(if typeof(xp) == "number" then xp else 0)
+	return math.clamp(level, 1, Config.LOADOUT_SLOTS)
+end
+
+-- What a closed slot `slot` says: the level that opens it.
+function LoadoutRules.closedText(slot: number): string
+	return `Slot {slot} opens at level {slot}`
 end
 
 -- True when no id appears twice.
@@ -133,14 +151,17 @@ end
 -- starter slot or trap, or `id` already fills a slot past the starter ones). A trap already in another starter
 -- slot trades places with this slot's. `changed` is false for such a trade (the same traps, so free). With
 -- `sandbox`, every slot and every trap of LoadoutRules.pool counts as a starter one; `unlocks` adds to the pool.
+-- Only the first `open` slots (`openSlots`, default all) can take one.
 function LoadoutRules.setStarterTrap(
 	slots: { [number]: Types.DefenseId },
 	index: number,
 	id: Types.DefenseId,
 	sandbox: boolean?,
-	unlocks: { string }?
+	unlocks: { string }?,
+	open: number?
 ): ({ [number]: Types.DefenseId }?, boolean)
 	local _, traps, limit = LoadoutRules.pool(sandbox, unlocks)
+	limit = math.min(limit, open or limit)
 	if index < 1 or index > limit or index % 1 ~= 0 or not table.find(traps, id) then
 		return nil, false
 	end

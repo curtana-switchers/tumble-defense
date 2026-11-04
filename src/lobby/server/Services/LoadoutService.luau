@@ -1,7 +1,7 @@
 --!strict
 -- The loadout each lobby player picks at a loadout stall (LoadoutMenu): a starter weapon (WeaponRules.ATTR.Weapon)
 -- and starter traps in the first Config.STARTER_TRAPS slots (LoadoutRules.slotAttr; Config.DEFAULT_TRAPS to begin
--- with). Changes are free. The starter pool includes the forms the player unlocked (Common.Unlocks; none until their
+-- with), only the ones their account level opens (LoadoutRules.openSlots). Changes are free. The starter pool includes the forms the player unlocked (Common.Unlocks; none until their
 -- profile loads). QueueService sends both to the match.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,12 +27,13 @@ function LoadoutService.getWeapon(player: Player): Types.WeaponId
 	return if weapon and UnlockRules.has(unlocksOf(player), weapon) then weapon else Config.DEFAULT_WEAPON
 end
 
--- The starter traps in `player`'s slots, in slot order.
+-- The starter traps in `player`'s open slots, in slot order.
 function LoadoutService.getTraps(player: Player): { Types.DefenseId }
-	local slots = LoadoutRules.readSlots(player:GetAttributes())
-	local _, pool = LoadoutRules.pool(false, unlocksOf(player))
+	local attributes = player:GetAttributes()
+	local slots = LoadoutRules.readSlots(attributes)
+	local _, pool, limit = LoadoutRules.pool(false, unlocksOf(player))
 	local traps = {}
-	for index = 1, Config.STARTER_TRAPS do
+	for index = 1, math.min(limit, LoadoutRules.openSlots(attributes)) do
 		local id = slots[index]
 		if id and table.find(pool, id) and not table.find(traps, id) then
 			table.insert(traps, id)
@@ -66,9 +67,15 @@ function LoadoutService.start()
 		"RequestSetStarterTrap",
 		{ Validate.integer(1, Config.STARTER_TRAPS), Validate.oneOf(LoadoutRules.SANDBOX_TRAPS) },
 		function(player, index, id)
-			local slots = LoadoutRules.readSlots(player:GetAttributes())
-			local new =
-				LoadoutRules.setStarterTrap(slots, index :: number, id :: Types.DefenseId, false, unlocksOf(player))
+			local attributes = player:GetAttributes()
+			local new = LoadoutRules.setStarterTrap(
+				LoadoutRules.readSlots(attributes),
+				index :: number,
+				id :: Types.DefenseId,
+				false,
+				unlocksOf(player),
+				LoadoutRules.openSlots(attributes)
+			)
 			if new then
 				for slot = 1, Config.STARTER_TRAPS do
 					player:SetAttribute(LoadoutRules.slotAttr(slot), new[slot])

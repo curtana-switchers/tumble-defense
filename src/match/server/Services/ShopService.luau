@@ -130,7 +130,8 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 				slots,
 				WeaponService.weaponOf(player),
 				slot :: number,
-				EconomyService.get(player)
+				EconomyService.get(player),
+				LoadoutService.openSlots(player)
 			)
 			if
 				problem

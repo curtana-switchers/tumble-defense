@@ -1,7 +1,9 @@
 --!strict
--- The progression pacing model (0.4.7.1): how many runs a player needs for their first unlock, every unlock, account
--- levels 10 and 30, and a form's level 10, from the real rules and Config. Paste into MCP execute_luau (Server,
--- during a playtest: Edit mode can serve a stale module). Returns markdown, the assumptions first.
+-- The progression pacing model (0.4.7.1, levels and picks 0.4.10.0): how many runs a player needs for their first
+-- Cog unlock, every unlock, account levels 10 and 30, and a form's level 10, from the real rules and Config. Below
+-- level 10 every finished run is one level (AccountRules.gain) and enemies are fewer (WaveRules.rampScale). Paste
+-- into MCP execute_luau (Server, during a playtest: Edit mode can serve a stale module). Returns markdown, the
+-- assumptions first.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Shared = ReplicatedStorage.Shared
@@ -19,12 +21,13 @@ local GOAL_RUNS = 2 -- runs a day it takes to finish the day's goals
 local DAYS = 400
 local SCENARIOS = { { perDay = 1, winRate = 0.5 }, { perDay = 3, winRate = 0.5 }, { perDay = 5, winRate = 0.7 } }
 
--- Enemies, Elites and bosses in a whole run with `players` players.
+-- Enemies, Elites and bosses in a whole run with `players` players, the highest at account level `level`.
 local waves = SurvivalWaves[Config.SURVIVAL_MAP]
-local function runKills(players: number): (number, number, number)
+local function runKills(players: number, level: number?): (number, number, number)
 	local kills, elites, bosses = 0, 0, 0
+	local scale = WaveRules.countScale(players) * WaveRules.rampScale(level or Config.ACCOUNT_LEVEL.earlyLevels)
 	for i, wave in waves do
-		for _, spawn in WaveRules.schedule(wave, WaveRules.countScale(players)) do
+		for _, spawn in WaveRules.schedule(wave, scale) do
 			kills += 1
 			elites += if spawn.elite then 1 else 0
 		end
@@ -33,8 +36,18 @@ local function runKills(players: number): (number, number, number)
 	return kills, elites, bosses
 end
 
--- Unlocks bought cheapest first, each priced by how many came before.
-local order = table.clone(UnlockRules.LOCKED)
+-- The level picks take the first form of each pair; the rest are bought cheapest first, each priced by how many
+-- came before.
+local picks = {}
+for level = 2, Config.ACCOUNT_LEVEL.earlyLevels do
+	table.insert(picks, Config.LEVEL_PICKS[level][1])
+end
+local order = {}
+for _, id in UnlockRules.LOCKED do
+	if not table.find(picks, id) then
+		table.insert(order, id)
+	end
+end
 table.sort(order, function(a, b)
 	return UnlockRules.price(a, 0) < UnlockRules.price(b, 0)
 end)
@@ -57,6 +70,7 @@ local out = {
 	`- A loss clears {LOSS_WAVES} waves; a run's kills are the map's whole waves ({kills1} enemies, {elites1} Elites, {bosses1} boss solo), split evenly in a team`,
 	`- The day's goals (about {math.round(goalCogs)} Cogs, {math.round(goalXp)} XP) take {GOAL_RUNS} runs; the streak is never broken`,
 	"- Achievements from wins, waves, kills, Elites and bosses only; nothing is spent until the total is reached",
+	`- Level picks: {table.concat(picks, ", ")}`,
 	`- Unlocks in the order bought: {table.concat(prices, ", ")} (total {total})`,
 	"",
 	"| Runs a day | Win rate | First unlock | Every unlock | Account 10 | Account 30 |",
@@ -68,9 +82,9 @@ for _, scenario in SCENARIOS do
 	local counters = { wins = 0, waves = 0, kills = 0, eliteKills = 0, bossKills = 0 }
 	local paid: { [string]: boolean } = {}
 	local first, every, level10, level30
-	local function gain(addXp: number, addCogs: number)
+	local function gain(addXp: number, addCogs: number, run: boolean?)
 		local before = AccountRules.level(xp)
-		xp += addXp
+		xp += AccountRules.gain(xp, addXp, run == true)
 		cogs += addCogs
 		for _, reward in AccountRules.rewards(before, (AccountRules.level(xp))) do
 			cogs += reward.cogs
@@ -84,12 +98,13 @@ for _, scenario in SCENARIOS do
 			local won = math.floor(runs * scenario.winRate) > math.floor((runs - 1) * scenario.winRate)
 			local cleared = if won then #waves else LOSS_WAVES
 			local share = cleared / #waves
+			local kills, elites, bosses = runKills(1, (AccountRules.level(xp)))
 			counters.wins += if won then 1 else 0
 			counters.waves += cleared
-			counters.kills += kills1 * share
-			counters.eliteKills += elites1 * share
-			counters.bossKills += if won then bosses1 else 0
-			gain(AccountRules.xp(cleared, won), AccountRules.cogs(cleared, won))
+			counters.kills += kills * share
+			counters.eliteKills += elites * share
+			counters.bossKills += if won then bosses else 0
+			gain(AccountRules.xp(cleared, won), AccountRules.cogs(cleared, won), true)
 			if run == GOAL_RUNS then
 				gain(goalXp, goalCogs)
 			end

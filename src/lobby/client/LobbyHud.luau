@@ -5,7 +5,8 @@
 -- track level with what it pays (a cog, a title's medal or a cosmetic's gift), the reached ones green and ticked,
 -- the next one rimmed and tagged, opening scrolled to it; the header shows the level and XP. The others open the unlock viewer ([U], UnlockMenu),
 -- achievements and titles ([K], AchievementMenu), daily goals ([G], DailyMenu), stats ([L], StatsMenu) and the
--- loadout menu (LoadoutMenu). Each menu covers the screen behind it (Ui.backdrop), the tiles and the top right bar
+-- loadout menu (LoadoutMenu). The level pick (PickMenu) opens by itself whenever one waits and no other menu is
+-- open. Each menu covers the screen behind it (Ui.backdrop), the tiles and the top right bar
 -- included. Opening a badged tile tells the server (RequestMarkSeen), which clears its badge.
 -- Reads the player attributes AccountRules.ATTR, BadgeRules.ATTR, UnlockRules.ATTR, AchievementRules.ATTR and
 -- DailyRules.ATTR. It steps aside while the party card shows (`setHidden`). One menu at a time: the loadout menu closes these and they close it.
@@ -23,6 +24,7 @@ local DailyMenu = require(script.Parent.DailyMenu)
 local DailyRules = require(ReplicatedStorage.Shared.DailyRules)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
+local PickMenu = require(script.Parent.PickMenu)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local StatsMenu = require(script.Parent.StatsMenu)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -143,12 +145,14 @@ function LobbyHud.start()
 	list.Position = UDim2.fromOffset(Ui.PAD, Ui.HEADER)
 	list.Size = UDim2.new(1, -2 * Ui.PAD, 0, TRACK_HEIGHT + Ui.PAD + 4)
 	local levels = AccountRules.TRACK_LEVELS
-	-- The track's tiles, then one for every level past it.
+	-- The track's tiles from level 2 (a new account's level is 1), then one for every level past it.
 	local trackTiles = {}
-	for level = 1, levels + 1 do
+	local tileCount = 0
+	for level = 2, levels + 1 do
+		tileCount += 1
 		local tile = Instance.new("Frame")
 		tile.Name = `Level{level}`
-		tile.Position = UDim2.fromOffset(2 + (level - 1) * (TRACK_TILE + Ui.GAP), 2)
+		tile.Position = UDim2.fromOffset(2 + (tileCount - 1) * (TRACK_TILE + Ui.GAP), 2)
 		tile.Size = UDim2.fromOffset(TRACK_TILE, TRACK_HEIGHT)
 		tile.BackgroundColor3 = COLOR.WoodLight
 		tile.BorderSizePixel = 0
@@ -183,14 +187,24 @@ function LobbyHud.start()
 		local reward = if past then nil else AccountRules.reward(level)
 		local title = reward and reward.title
 		local cosmetic = reward and reward.cosmetic and Config.COSMETICS[reward.cosmetic]
-		local icon = Icons.make(tile, if title then "Medal" elseif cosmetic then "Gift" else "Cog", TRACK_ICON)
+		-- Levels 2-10 give a form pick (Config.LEVEL_PICKS); 2-6 open a slot too.
+		local pick = not past and Config.LEVEL_PICKS[level] ~= nil
+		local slot = not past and level <= Config.LOADOUT_SLOTS
+		local icon = Icons.make(tile, if title then "Medal" elseif cosmetic or pick then "Gift" else "Cog", TRACK_ICON)
 		icon.Position = UDim2.new(0.5, 0, 0, 32 + TRACK_ICON / 2)
-		local item = Ui.label(
-			tile,
-			"Item",
-			if title then `{Config.TITLES[title] or title} title` elseif cosmetic then cosmetic.name else "",
-			"Small"
-		)
+		local words = {}
+		if slot then
+			table.insert(words, `Slot {level}`)
+		end
+		if pick then
+			table.insert(words, "Pick a form")
+		end
+		if title then
+			table.insert(words, `{Config.TITLES[title] or title} title`)
+		elseif cosmetic then
+			table.insert(words, cosmetic.name)
+		end
+		local item = Ui.label(tile, "Item", table.concat(words, " · "), "Small")
 		item.Position = UDim2.fromOffset(4, 32 + TRACK_ICON + 2)
 		item.Size = UDim2.new(1, -8, 0, 34)
 		local pays = Ui.label(
@@ -206,9 +220,9 @@ function LobbyHud.start()
 		tile.Parent = list
 		trackTiles[level] = { tile = tile, stroke = stroke, state = state, past = past }
 	end
-	list.CanvasSize = UDim2.fromOffset(4 + #trackTiles * (TRACK_TILE + Ui.GAP) - Ui.GAP, 0)
+	list.CanvasSize = UDim2.fromOffset(4 + tileCount * (TRACK_TILE + Ui.GAP) - Ui.GAP, 0)
 
-	local level = 0
+	local level = 1
 	local function refresh()
 		local reached, into, need = AccountRules.level(number(player:GetAttribute(AccountRules.ATTR.Xp)))
 		level = reached
@@ -242,7 +256,9 @@ function LobbyHud.start()
 			tiles[tile].setBadge(BadgeRules.badge(tile :: BadgeRules.Tile, state, seen))
 		end
 		local unlocks = UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
-		tiles.Unlocks.setBadge(BadgeRules.affordable(unlocks, owned))
+		tiles.Unlocks.setBadge(
+			BadgeRules.affordable(unlocks, owned, number(player:GetAttribute(UnlockRules.ATTR.Bought)))
+		)
 	end
 	refresh()
 	for _, attribute in
@@ -254,6 +270,7 @@ function LobbyHud.start()
 			BadgeRules.ATTR.Runs,
 			BadgeRules.ATTR.Seen,
 			UnlockRules.ATTR.Unlocks,
+			UnlockRules.ATTR.Bought,
 		}
 	do
 		player:GetAttributeChangedSignal(attribute):Connect(refresh)
@@ -263,6 +280,7 @@ function LobbyHud.start()
 	local achievements = AchievementMenu.new(menuGui)
 	local daily = DailyMenu.new(menuGui)
 	local statsMenu = StatsMenu.new(menuGui)
+	local pick = PickMenu.new(menuGui)
 	-- Each menu by tile name, and what to do when it opens.
 	local menus: { [string]: { frame: Frame, opened: (() -> ())? } } = {
 		Track = { frame = menu },
@@ -270,6 +288,7 @@ function LobbyHud.start()
 		Achievements = { frame = achievements.menu, opened = achievements.opened },
 		Daily = { frame = daily.menu, opened = daily.opened },
 		Stats = { frame = statsMenu.menu, opened = statsMenu.opened },
+		Pick = { frame = pick.menu, opened = pick.opened },
 	}
 	for _, entry in menus do
 		Ui.backdrop(entry.frame)
@@ -280,7 +299,9 @@ function LobbyHud.start()
 		local opening = which and not menus[which].frame.Visible
 		for name, entry in menus do
 			entry.frame.Visible = name == which
-			Ui.highlight(tiles[name].button, name == which)
+			if tiles[name] then
+				Ui.highlight(tiles[name].button, name == which)
+			end
 		end
 		if not which then
 			return
@@ -288,7 +309,7 @@ function LobbyHud.start()
 		LoadoutMenu.setOpen(false)
 		if which == "Track" then
 			-- The next level near the left, with the last reached one before it.
-			local first = math.clamp(level - 1, 0, #trackTiles - 1)
+			local first = math.clamp(level - 2, 0, tileCount - 1)
 			list.CanvasPosition = Vector2.new(first * (TRACK_TILE + Ui.GAP), 0)
 		end
 		local opened = menus[which].opened
@@ -338,6 +359,12 @@ function LobbyHud.start()
 		end
 		if anyOpen and LoadoutMenu.isOpen() then
 			setOpen(nil)
+		elseif pick.waiting() ~= pick.menu.Visible and (pick.menu.Visible or not anyOpen) then
+			-- The level pick opens by itself over nothing else (not while the party card or loadout menu shows).
+			local show = pick.waiting() and corner.Visible and not LoadoutMenu.isOpen()
+			if show ~= pick.menu.Visible then
+				setOpen(if show then "Pick" else nil)
+			end
 		end
 		Ui.highlight(tiles.Loadout.button, LoadoutMenu.isOpen())
 	end)

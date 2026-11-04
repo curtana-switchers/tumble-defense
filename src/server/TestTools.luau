@@ -33,7 +33,7 @@ local function run(player: Player, tool: string)
 	if tool == TestRules.WIPE then
 		Profiles.wipe(player)
 	elseif tool == "AccountXp" then
-		AccountLevel.bank(player, AMOUNT.accountXp, 0)
+		AccountLevel.bank(player, AMOUNT.accountXp, 0, true)
 	elseif tool == "Cogs" then
 		AccountLevel.grantCogs(player, AMOUNT.cogs, "TestTools")
 	elseif tool == "FormXp" then

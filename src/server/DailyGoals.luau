@@ -1,7 +1,8 @@
 --!strict
 -- Each player's daily goals and login streak (DailyRules) from their profile (Profiles, `daily`, `streak`,
 -- `streakDay`). `refresh` starts a new day when one has begun: the streak goes up (or back to 1 after a missed day)
--- and pays its Cogs and XP, and the day's goals start from 0. Refreshed when the profile loads and every minute, so
+-- and pays its Cogs and XP, and the day's goals are dealt from what the player's forms can do (DailyRules.deal) and
+-- start from 0; they stay for the day. Refreshed when the profile loads and every minute, so
 -- a player still on at midnight gets the new day. `record` adds a run's counters (match ProgressService, with the
 -- achievements) to today's goals and pays each goal reached, once, and each teammate still in the match the helper
 -- bonus (Config.DAILY.helper, up to `perDay` a day). Payouts go through AccountLevel. Mirrored to clients in the
@@ -34,7 +35,7 @@ end
 
 local function mirror(player: Player, data: ProfileSchema.Data, helpedFor: string?)
 	local daily = data.daily
-	player:SetAttribute(DailyRules.ATTR.Goals, DailyRules.encode(daily.day, player.UserId, daily.progress))
+	player:SetAttribute(DailyRules.ATTR.Goals, DailyRules.encode(daily.day, daily.goals or {}, daily.progress))
 	player:SetAttribute(DailyRules.ATTR.Streak, data.streak)
 	local _, _, name = DailyRules.decodeHelped(player:GetAttribute(DailyRules.ATTR.Helped))
 	player:SetAttribute(
@@ -59,6 +60,9 @@ function DailyGoals.refresh(player: Player)
 	data.streak, data.streakDay = streak, day
 	if data.daily.day ~= day then
 		data.daily = { day = day, progress = {}, helped = 0 }
+	end
+	if not data.daily.goals then
+		data.daily.goals = DailyRules.deal(day, player.UserId, data.unlocks)
 	end
 	mirror(player, data)
 	if paid then
@@ -93,7 +97,7 @@ function DailyGoals.record(player: Player, counts: { [string]: number }, teammat
 	end
 	local progress = data.daily.progress
 	local reached = {}
-	for _, goal in DailyRules.goals(data.daily.day, player.UserId) do
+	for _, goal in DailyRules.byIds(data.daily.goals or {}) do
 		local before = progress[goal.id] or 0
 		local amount = counts[goal.stat] or 0
 		if before < goal.goal and amount > 0 then
@@ -135,7 +139,7 @@ function DailyGoals.finish(player: Player, teammates: { Player }?)
 		return
 	end
 	local counts = {}
-	for _, goal in DailyRules.goals(data.daily.day, player.UserId) do
+	for _, goal in DailyRules.byIds(data.daily.goals or {}) do
 		counts[goal.stat] = math.max(counts[goal.stat] or 0, goal.goal)
 	end
 	DailyGoals.record(player, counts, teammates)

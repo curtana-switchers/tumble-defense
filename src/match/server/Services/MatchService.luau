@@ -29,6 +29,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local Analytics = require(ServerScriptService.Common.Analytics)
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local BossService = require(script.Parent.BossService)
@@ -201,8 +202,18 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 	elseif phase == "Combat" then
 		DefenseService.settle()
 		local players = #match.players
-		match.spawns = WaveRules.schedule(match.waves[match.wave], WaveRules.countScale(players))
-		EnemyService.setToughness(WaveRules.hpScale(match.wave, players), WaveRules.hpScale(match.wave, players, true))
+		-- New players' runs are easier (Config.NEW_PLAYER_RAMP), by the highest level here.
+		local top = 1
+		for _, player in match.players do
+			local xp = player:GetAttribute(AccountRules.ATTR.Xp)
+			top = math.max(top, (AccountRules.level(if typeof(xp) == "number" then xp else 0)))
+		end
+		local ramp = WaveRules.rampScale(top)
+		match.spawns = WaveRules.schedule(match.waves[match.wave], WaveRules.countScale(players) * ramp)
+		EnemyService.setToughness(
+			WaveRules.hpScale(match.wave, players) * ramp,
+			WaveRules.hpScale(match.wave, players, true) * ramp
+		)
 		local size: Types.BossSize? = BossRules.waveBoss(match.wave, #match.waves)
 		if size then
 			local kind: Types.EnemyKind = Config.BOSSES[match.boss].kind

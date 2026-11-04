@@ -2,21 +2,23 @@
 -- Each player's unlocked forms (UnlockRules) from their profile (Profiles, `unlocks`): mirrored to clients in the
 -- player attribute UnlockRules.ATTR.Unlocks when the profile loads. In the lobby (`start(true)`) RequestUnlockForm
 -- buys one with Cogs (AccountLevel.spendCogs); it joins the player's starter pool (LoadoutRules.pool) for good, and
--- counts toward achievements (Achievements.check).
+-- counts toward achievements (Achievements.check). `grant` adds one free (level picks, Common.LevelPicks).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AccountLevel = require(script.Parent.AccountLevel)
 local Achievements = require(script.Parent.Achievements)
 local Analytics = require(script.Parent.Analytics)
 local Profiles = require(script.Parent.Profiles)
+local ProfileSchema = require(script.Parent.ProfileSchema)
 local RemoteService = require(script.Parent.RemoteService)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 
 local Unlocks = {}
 
-local function mirror(player: Player, unlocks: { string })
-	player:SetAttribute(UnlockRules.ATTR.Unlocks, UnlockRules.encode(unlocks))
+local function mirror(player: Player, data: ProfileSchema.Data)
+	player:SetAttribute(UnlockRules.ATTR.Unlocks, UnlockRules.encode(data.unlocks))
+	player:SetAttribute(UnlockRules.ATTR.Bought, data.bought)
 end
 
 -- `player`'s unlocked forms (a copy), or nil while their profile isn't loaded.
@@ -48,24 +50,35 @@ end
 -- Unlocks `id` for `player`, paying its Cog price. Returns true when it did.
 function Unlocks.unlock(player: Player, id: string): boolean
 	local data = Profiles.get(player)
-	if not data or UnlockRules.problem(id, data.unlocks, data.cogs) then
+	if not data or UnlockRules.problem(id, data.unlocks, data.cogs, data.bought) then
 		return false
 	end
-	if not AccountLevel.spendCogs(player, UnlockRules.price(id, #data.unlocks), `Unlock:{id}`) then
+	if not AccountLevel.spendCogs(player, UnlockRules.price(id, data.bought), `Unlock:{id}`) then
 		return false
 	end
 	table.insert(data.unlocks, id)
-	mirror(player, data.unlocks)
-	Analytics.event(player, "Unlock", #data.unlocks, { id })
+	data.bought += 1
+	mirror(player, data)
+	Analytics.event(player, "Unlock", data.bought, { id })
 	Achievements.check(player)
+	return true
+end
+
+-- Gives `player` locked form `id` free (a level pick). Returns true when it did (false when owned or not locked).
+function Unlocks.grant(player: Player, id: string): boolean
+	local data = Profiles.get(player)
+	if not data or not UnlockRules.isLockable(id) or table.find(data.unlocks, id) then
+		return false
+	end
+	table.insert(data.unlocks, id)
+	mirror(player, data)
+	Analytics.event(player, "LevelPick", #data.unlocks, { id })
 	return true
 end
 
 -- `lobby`: listen for RequestUnlockForm (the unlock viewer is only in the lobby). Call once, after Profiles.start.
 function Unlocks.start(lobby: boolean)
-	Profiles.onLoaded(function(player, data)
-		mirror(player, data.unlocks)
-	end)
+	Profiles.onLoaded(mirror)
 	if lobby then
 		RemoteService.listen("RequestUnlockForm", { Validate.oneOf(UnlockRules.LOCKED) }, function(player, id)
 			Unlocks.unlock(player, id :: string)

@@ -53,11 +53,11 @@ function BadgeRules.badge(tile: Tile, state: State, seen: { [string]: number }):
 	return state.runs > last
 end
 
--- How many locked forms a player with `unlocks` and `cogs` can afford now.
-function BadgeRules.affordable(unlocks: { string }, cogs: number): number
+-- How many locked forms a player with `unlocks` (`bought` of them with Cogs) and `cogs` can afford now.
+function BadgeRules.affordable(unlocks: { string }, cogs: number, bought: number): number
 	local count = 0
 	for _, id in UnlockRules.LOCKED do
-		if UnlockRules.problem(id, unlocks, cogs) == nil then
+		if UnlockRules.problem(id, unlocks, cogs, bought) == nil then
 			count += 1
 		end
 	end

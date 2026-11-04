@@ -87,17 +87,20 @@ function UnlockMenu.new(gui: ScreenGui): Menu
 		table.insert(if Config.WEAPONS[id] then weapons else traps, id)
 	end
 
-	local function state(): ({ string }, number)
+	-- The player's unlocks, Cogs and Cog unlocks so far.
+	local function state(): ({ string }, number, number)
 		local owned = player:GetAttribute(AccountRules.ATTR.Cogs)
+		local bought = player:GetAttribute(UnlockRules.ATTR.Bought)
 		return UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks)),
-			if type(owned) == "number" then owned else 0
+			if type(owned) == "number" then owned else 0,
+			if type(bought) == "number" then bought else 0
 	end
 
 	local function refresh()
-		local unlocks, owned = state()
+		local unlocks, owned, bought = state()
 		cogs.set("Cog", `You have {owned}`)
 		for id, item in items do
-			local price = UnlockRules.price(id, #unlocks)
+			local price = UnlockRules.price(id, bought)
 			if table.find(unlocks, id) then
 				item.set(id, "Unlocked ✓", nil, true, false)
 			else
@@ -105,9 +108,9 @@ function UnlockMenu.new(gui: ScreenGui): Menu
 				item.set(id, kind, tostring(price), owned >= price, picked == id, "Cog", kindIcon)
 			end
 		end
-		local problem = if picked then UnlockRules.problem(picked, unlocks, owned) else nil
+		local problem = if picked then UnlockRules.problem(picked, unlocks, owned, bought) else nil
 		if picked and problem ~= "Owned" then
-			local price = UnlockRules.price(picked, #unlocks)
+			local price = UnlockRules.price(picked, bought)
 			unlockButton.Text = if problem == "TooPoor"
 				then `Need {price - owned} more Cogs for {nameOf(picked)}`
 				else `Unlock {nameOf(picked)} · {price} Cogs`
@@ -138,10 +141,10 @@ function UnlockMenu.new(gui: ScreenGui): Menu
 		if not id then
 			return
 		end
-		local unlocks, owned = state()
-		local problem = UnlockRules.problem(id, unlocks, owned)
+		local unlocks, owned, bought = state()
+		local problem = UnlockRules.problem(id, unlocks, owned, bought)
 		if problem == "TooPoor" then
-			Ui.toast(`Not enough Cogs · need {UnlockRules.price(id, #unlocks)}`)
+			Ui.toast(`Not enough Cogs · need {UnlockRules.price(id, bought)}`)
 		elseif problem == nil then
 			request:FireServer(id)
 		end
@@ -152,13 +155,14 @@ function UnlockMenu.new(gui: ScreenGui): Menu
 		local unlocks = state()
 		for _, id in unlocks do
 			if not table.find(known, id) then
-				Ui.toast(`{nameOf(id)} unlocked! It's in your starter picks`)
+				Ui.toast(`{nameOf(id)} is yours! Pick it at the loadout stall`)
 			end
 		end
 		known = unlocks
 		refresh()
 	end)
 	player:GetAttributeChangedSignal(AccountRules.ATTR.Cogs):Connect(refresh)
+	player:GetAttributeChangedSignal(UnlockRules.ATTR.Bought):Connect(refresh)
 
 	local y = 0
 	for _, section in { { label = weaponTitle, ids = weapons }, { label = trapTitle, ids = traps } } do

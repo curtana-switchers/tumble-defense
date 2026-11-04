@@ -5,7 +5,7 @@
 -- profile is the last level paid, so a level is never paid twice, and a level reached but not paid (e.g. a track
 -- entry added later) is paid at the next bank. `bank` also adds the run's Cogs; `grantCogs` adds others
 -- (achievements); `spendCogs` takes them (unlocks). A title the track pays is mirrored through Titles.
--- Studio: ServerStorage.DebugAccountXp (player, xp, cogs?) banks XP and Cogs.
+-- Studio: ServerStorage.DebugAccountXp (player, xp, cogs?) banks XP and Cogs as a finished run's.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -51,12 +51,17 @@ local function pay(player: Player, data: ProfileSchema.Data): { AccountRules.Rew
 	return rewards
 end
 
--- Adds `gained` account XP and `cogs` run Cogs to `player`'s profile and pays the levels it reaches. Returns the
--- Gain (nil when their profile isn't loaded or nothing was gained).
-function AccountLevel.bank(player: Player, gained: number, cogs: number): AccountRules.Gain?
+-- Adds `gained` account XP and `cogs` run Cogs to `player`'s profile and pays the levels it reaches. `run`: the XP
+-- is a finished run's, which below the early levels is one whole level (AccountRules.gain). Returns the Gain (nil
+-- when their profile isn't loaded or nothing was gained).
+function AccountLevel.bank(player: Player, gained: number, cogs: number, run: boolean?): AccountRules.Gain?
 	local data = Profiles.get(player)
-	gained, cogs = math.max(0, gained), math.max(0, cogs)
-	if not data or gained + cogs <= 0 then
+	cogs = math.max(0, cogs)
+	if not data then
+		return nil
+	end
+	gained = AccountRules.gain(data.accountXp, gained, run == true)
+	if gained + cogs <= 0 then
 		return nil
 	end
 	data.accountXp += gained
@@ -132,7 +137,7 @@ function AccountLevel.start()
 		debugXp.Name = "DebugAccountXp"
 		debugXp.Event:Connect(function(player: unknown, xp: unknown, cogs: unknown)
 			if typeof(player) == "Instance" and player:IsA("Player") and typeof(xp) == "number" then
-				AccountLevel.bank(player, xp, if typeof(cogs) == "number" then cogs else 0)
+				AccountLevel.bank(player, xp, if typeof(cogs) == "number" then cogs else 0, true)
 			end
 		end)
 		debugXp.Parent = ServerStorage

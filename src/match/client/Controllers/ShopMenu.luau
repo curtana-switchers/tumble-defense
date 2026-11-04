@@ -348,13 +348,14 @@ function ShopMenu.start()
 		local slots = LoadoutRules.readSlots(attributes)
 		local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
 		local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
-		local problem = ShopRules.buyProblem(id, slots, weapon, slot, coins)
+		local open = LoadoutRules.openSlots(attributes, sandbox)
+		local problem = ShopRules.buyProblem(id, slots, weapon, slot, coins, open)
 		if problem == "TooPoor" then
 			deny(`Not enough coins · need {ShopRules.price(id)}`)
 			emit("Refused")
 			OfferCard.report("ShortCoins")
 		elseif problem == "BadSlot" then
-			deny("Fill your empty slots first")
+			deny(if slot > open then LoadoutRules.closedText(slot) else "Fill your empty slots first")
 		elseif problem then
 			deny(if problem == "Owned" then "You already have it" else "Already bought")
 		else
@@ -370,10 +371,15 @@ function ShopMenu.start()
 			swap.onSlot(slot)
 			return
 		end
-		local slots = LoadoutRules.readSlots(player:GetAttributes())
-		if pending then
+		local attributes = player:GetAttributes()
+		local slots = LoadoutRules.readSlots(attributes)
+		local open = LoadoutRules.openSlots(attributes, sandbox)
+		if slot > open then
+			pending, picked = nil, nil
+			deny(LoadoutRules.closedText(slot))
+		elseif pending then
 			buy(pending.index, pending.id, slot)
-		elseif ShopRules.emptySlot(slots) and slots[slot] then
+		elseif ShopRules.emptySlot(slots, open) and slots[slot] then
 			deny("Fill your empty slots first")
 		else
 			picked = if picked == slot then nil else slot
@@ -408,7 +414,8 @@ function ShopMenu.start()
 				return
 			end
 			local slots = LoadoutRules.readSlots(attributes)
-			local slot = picked or ShopRules.emptySlot(slots)
+			local open = LoadoutRules.openSlots(attributes, sandbox)
+			local slot = picked or ShopRules.emptySlot(slots, open)
 			if slot or ShopRules.isWeapon(id) then
 				buy(index, id, slot or 1)
 				return
@@ -416,7 +423,7 @@ function ShopMenu.start()
 			-- All slots full: refuse now if it can't be bought into any of them, else wait for a slot tap.
 			local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
 			local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
-			if ShopRules.buyProblem(id, slots, weapon, 1, coins) then
+			if ShopRules.buyProblem(id, slots, weapon, 1, coins, open) then
 				buy(index, id, 1)
 			else
 				pending = { index = index, id = id }
@@ -558,7 +565,8 @@ function ShopMenu.start()
 		local slots = LoadoutRules.readSlots(attributes)
 		local offers = ShopRules.readOffers(attributes)
 		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
-		local empty = ShopRules.emptySlot(slots)
+		local open = LoadoutRules.openSlots(attributes, sandbox)
+		local empty = ShopRules.emptySlot(slots, open)
 		if picked and empty and slots[picked] then
 			picked = nil
 		end
@@ -572,7 +580,7 @@ function ShopMenu.start()
 				item.set(nil, "Bought", {}, false, false, false)
 				continue
 			end
-			local problem = ShopRules.buyProblem(id, slots, weapon, picked or empty or 1, coins)
+			local problem = ShopRules.buyProblem(id, slots, weapon, picked or empty or 1, coins, open)
 			local owned = problem == "Owned"
 			local usable = not owned and problem ~= "TooPoor"
 			item.set(
@@ -586,8 +594,10 @@ function ShopMenu.start()
 		end
 
 		local wiggle: { [number]: boolean } = {}
+		local closed: { [number]: boolean } = {}
 		for index = 1, Config.LOADOUT_SLOTS do
-			wiggle[index] = pending ~= nil
+			wiggle[index] = pending ~= nil and index <= open
+			closed[index] = index > open
 		end
 		local status, warn = "Tap an item to buy it", false
 		if pending then
@@ -605,9 +615,10 @@ function ShopMenu.start()
 			status = status,
 			warn = warn,
 			starterNote = "starter · swap in LOADOUT",
-			shopNote = "from offers",
+			shopNote = if open > Config.STARTER_TRAPS then "from offers" else "",
 			wiggle = wiggle,
 			picked = picked,
+			closed = closed,
 		})
 
 		local cost = ShopRules.rerollCost(attributes[ShopRules.ATTR.Rerolls] :: number? or 0)

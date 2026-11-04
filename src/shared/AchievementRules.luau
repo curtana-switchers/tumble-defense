@@ -19,7 +19,7 @@ export type Achievement = {
 }
 
 -- The parts of a saved profile the profile counters read.
-export type ProfileView = { accountXp: number, unlocks: { string }, forms: { [string]: number } }
+export type ProfileView = { accountXp: number, bought: number, forms: { [string]: number } }
 
 local AchievementRules = {}
 
@@ -75,7 +75,7 @@ function AchievementRules.profileCounts(data: ProfileView): { [string]: number }
 	end
 	return {
 		level = (AccountRules.level(data.accountXp)),
-		unlocks = #data.unlocks,
+		unlocks = data.bought,
 		mastered = mastered,
 		stars = stars,
 	}

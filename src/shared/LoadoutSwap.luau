@@ -9,7 +9,8 @@
 -- where the next trap goes (one already in another starter slot trades places) and scrolls the traps into view.
 -- Each item flies into its slot and shows its form level (LevelRules) once past 0. Refusals show a toast
 -- (Ui.toast) with the reason. In the Studio sandbox (`Options.sandbox`) it offers every weapon and trap for every
--- slot (LoadoutRules.pool). The server checks everything again.
+-- slot (LoadoutRules.pool). Slots the account level hasn't opened (LoadoutRules.openSlots) show locked. The server
+-- checks everything again.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
@@ -71,7 +72,14 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		return UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
 	end
 	-- The pool shown (laid out by `layout`); an item for every form is made up front.
-	local weapons, traps, limit = LoadoutRules.pool(options.sandbox, unlocks())
+	local weapons, traps, maxLimit = LoadoutRules.pool(options.sandbox, unlocks())
+	-- The open slots (LoadoutRules.openSlots) and the starter ones among them (`sync` reads both).
+	local open, limit = Config.LOADOUT_SLOTS, maxLimit
+	local function sync()
+		open = LoadoutRules.openSlots(player:GetAttributes(), options.sandbox)
+		limit = math.min(maxLimit, open)
+	end
+	sync()
 
 	local list = Ui.scroller(owner, "Swaps")
 	local more = Ui.label(owner, "More", "▼ more ▼", "Small")
@@ -81,7 +89,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	local trapsTitle = Ui.label(
 		list,
 		"TrapsTitle",
-		if options.sandbox then "ALL TRAPS · sandbox, any slot" else `STARTER TRAPS · slots 1-{limit}`,
+		if options.sandbox then "ALL TRAPS · sandbox, any slot" else "STARTER TRAPS",
 		"Small"
 	)
 	for _, title in { weaponTitle, trapsTitle } do
@@ -142,7 +150,8 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 			index,
 			id,
 			options.sandbox,
-			unlocks()
+			unlocks(),
+			open
 		)
 		if not new or (changed and tooPoor(options.swapCost())) then
 			return
@@ -152,8 +161,16 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	end
 
 	local function onSlot(slot: number)
-		if slot > limit then
-			deny(`Slots {Config.STARTER_TRAPS + 1}-{Config.LOADOUT_SLOTS} fill from offers`)
+		sync()
+		if slot > open then
+			pending, picked = nil, nil
+			deny(LoadoutRules.closedText(slot))
+		elseif slot > limit then
+			deny(
+				if open == limit + 1
+					then `Slot {open} fills from offers`
+					else `Slots {limit + 1}-{open} fill from offers`
+			)
 		elseif pending then
 			put(slot, pending, trapItems[pending].button)
 		else
@@ -182,6 +199,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	for _, id in LoadoutRules.SANDBOX_TRAPS do
 		local item = LoadoutBar.item(list, id)
 		item.button.Activated:Connect(function()
+			sync()
 			local slots = LoadoutRules.readSlots(player:GetAttributes())
 			local slot = LoadoutRules.slotOf(slots, id)
 			local name = Config.DEFENSES[id].displayName
@@ -263,6 +281,10 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	end
 
 	local function update(): LoadoutBar.State
+		sync()
+		if not options.sandbox then
+			trapsTitle.Text = if limit == 1 then "STARTER TRAPS · slot 1" else `STARTER TRAPS · slots 1-{limit}`
+		end
 		local shown = list.Visible and list.AbsoluteWindowSize.Y > 0
 		more.Visible = shown and list.CanvasPosition.Y < list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y - 2
 		local cost = options.swapCost()
@@ -303,23 +325,28 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 
 		local wiggle: { [number]: boolean } = {}
 		local locked: { [number]: boolean } = {}
+		local closed: { [number]: boolean } = {}
 		for index = 1, Config.LOADOUT_SLOTS do
 			wiggle[index] = pending ~= nil and index <= limit
 			locked[index] = index > limit
+			closed[index] = index > open
 		end
 		return {
 			weapon = weapon,
 			slots = slots,
 			status = if pending
-				then `Pick a slot (1-{limit}) for {Config.DEFENSES[pending].displayName}`
+				then (if limit == 1
+					then `Tap slot 1 for {Config.DEFENSES[pending].displayName}`
+					else `Pick a slot (1-{limit}) for {Config.DEFENSES[pending].displayName}`)
 				elseif picked then `Now tap a trap for slot {picked}`
 				else "Tap a trap to add it, or a slot first",
 			warn = pending ~= nil,
 			starterNote = if cost == 0 then "starter · free" else `starter · swap {cost}`,
-			shopNote = if options.sandbox then "sandbox · free" else "from offers",
+			shopNote = if options.sandbox then "sandbox · free" elseif open > limit then "from offers" else "",
 			wiggle = wiggle,
 			picked = picked,
 			locked = locked,
+			closed = closed,
 		}
 	end
 

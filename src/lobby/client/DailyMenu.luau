@@ -1,7 +1,7 @@
 --!strict
 -- Lobby: the daily goals menu (phone-first). The header row says when new goals come. On top, the login streak:
 -- the week's cycle of streak days (Config.DAILY.streak) as day tiles with an icon and what each pays, the reached
--- ones in green and ticked, tomorrow's rimmed. Under it today's goals (DailyRules.goals) with what they ask, what
+-- ones in green and ticked, tomorrow's rimmed. Under it today's goals (DailyRules.decode) with what they ask, what
 -- they pay and a progress bar, done ones in green, and the helper bonuses (Config.DAILY.helper) paid today. Reads
 -- the player attributes DailyRules.ATTR (Common.DailyGoals). LobbyHud opens and closes it (`new`).
 local Players = game:GetService("Players")
@@ -131,8 +131,7 @@ function DailyMenu.new(gui: ScreenGui): Menu
 			day.name.Text = if done then `Day {index} ✓` elseif tomorrow then "Tomorrow" else `Day {index}`
 		end
 
-		local today, progress = DailyRules.decode(player:GetAttribute(DailyRules.ATTR.Goals))
-		local goals = DailyRules.goals(today, player.UserId)
+		local today, progress, goals = DailyRules.decode(player:GetAttribute(DailyRules.ATTR.Goals))
 		local finished = 0
 		for index, row in rows do
 			local goal = goals[index]

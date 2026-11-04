@@ -122,9 +122,9 @@ function ShopRules.roll(
 	return offers
 end
 
--- The first empty slot, or nil when all are full.
-function ShopRules.emptySlot(slots: { [number]: Types.DefenseId }): number?
-	for index = 1, Config.LOADOUT_SLOTS do
+-- The first empty slot of the `open` ones (LoadoutRules.openSlots, default all), or nil when all are full.
+function ShopRules.emptySlot(slots: { [number]: Types.DefenseId }, open: number?): number?
+	for index = 1, open or Config.LOADOUT_SLOTS do
 		if not slots[index] then
 			return index
 		end
@@ -133,13 +133,14 @@ function ShopRules.emptySlot(slots: { [number]: Types.DefenseId }): number?
 end
 
 -- Why `id` (nil = already bought) can't be bought into slot `slot` (ignored for weapons), or nil when it can.
--- A trap must go into an empty slot while there is one.
+-- A trap must go into one of the `open` slots (LoadoutRules.openSlots, default all), an empty one while there is one.
 function ShopRules.buyProblem(
 	id: string?,
 	slots: { [number]: Types.DefenseId },
 	weapon: Types.WeaponId?,
 	slot: number,
-	coins: number
+	coins: number,
+	open: number?
 ): BuyProblem?
 	if id == nil then
 		return "Sold"
@@ -154,8 +155,8 @@ function ShopRules.buyProblem(
 				return "Owned"
 			end
 		end
-		local empty = ShopRules.emptySlot(slots)
-		if slot < 1 or slot > Config.LOADOUT_SLOTS or slot % 1 ~= 0 or (empty and slots[slot]) then
+		local empty = ShopRules.emptySlot(slots, open)
+		if slot < 1 or slot > (open or Config.LOADOUT_SLOTS) or slot % 1 ~= 0 or (empty and slots[slot]) then
 			return "BadSlot"
 		end
 	end

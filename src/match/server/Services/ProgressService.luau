@@ -68,7 +68,7 @@ local function bankAccount(player: Player, won: boolean): AccountRules.Gain?
 	local done, cogsDone = accountBanked[userId] or 0, cogsBanked[userId] or 0
 	accountBanked[userId] = math.max(done, xp)
 	cogsBanked[userId] = math.max(cogsDone, cogs)
-	return AccountLevel.bank(player, xp - done, cogs - cogsDone)
+	return AccountLevel.bank(player, xp - done, cogs - cogsDone, true)
 end
 
 -- Banks `player`'s unbanked achievement counters (with the win when `won`).
