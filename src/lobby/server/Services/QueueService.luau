@@ -1,6 +1,6 @@
 --!strict
--- Match parties on the lobby pads (PartyRules), one pad per Mode: Survival, and Range (the Sandbox: the test range),
--- whose party starts only with an owner of its pass in it (Products.modePass; free in private servers and Studio);
+-- Match parties on the lobby pads (PartyRules), one pad per Mode: Survival, Training (free: the test range with
+-- only your own forms), and Range (the Sandbox: the test range), whose party starts only with an owner of its pass in it (Products.modePass; free in private servers and Studio);
 -- RequestBuyPass prompts that pass. A player on a pad gets the pad's PadId in the
 -- player attribute PartyRules.ATTR.Pad; RequestParty creates, joins, leaves and (leader only) sizes, opens to
 -- friends, kicks, starts or cancels a party there. Players off the pad leave their party (a leader hands it to the
@@ -24,7 +24,8 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 
 local ATTR = PartyRules.ATTR
-local MAPS: { [Types.MatchMode]: string } = { Survival = Config.SURVIVAL_MAP, Range = Config.RANGE_MAP }
+local MAPS: { [Types.MatchMode]: string } =
+	{ Survival = Config.SURVIVAL_MAP, Range = Config.RANGE_MAP, Training = Config.RANGE_MAP }
 local MAX_USER_ID = 2 ^ 53
 
 type Entry = {
@@ -269,7 +270,7 @@ function QueueService.start()
 		local mode = tagged:GetAttribute("Mode")
 		if not tagged:IsA("BasePart") or not tagged:IsDescendantOf(lobby) then
 			continue
-		elseif mode == "Survival" or mode == "Range" then
+		elseif MAPS[mode :: Types.MatchMode] then
 			local id = #queues + 1
 			tagged:SetAttribute(ATTR.PadId, id)
 			tagged:SetAttribute(ATTR.Parties, "")

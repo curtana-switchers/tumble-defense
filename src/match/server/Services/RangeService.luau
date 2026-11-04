@@ -287,14 +287,15 @@ local function step()
 	end
 end
 
--- Runs the range's lanes on `arena`'s spawns; RequestRangeDummy and RequestRangeReset are taken from players
--- `inRange` says are in it. Call once, after EnemyService and RouteService start.
 -- The match ended: lanes stop respawning their dummies.
 function RangeService.stop()
 	ended = true
 end
 
-function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player: Player) -> boolean)
+-- Runs the range's lanes on `arena`'s spawns; RequestRangeDummy (only with `spawner`: training keeps the map's own
+-- lane dummies) and RequestRangeReset are taken from players `inRange` says are in it. Call once, after EnemyService
+-- and RouteService start.
+function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player: Player) -> boolean, spawner: boolean)
 	state = stateFolder
 	EnemyService.setLooping(true)
 	local markers = MapService.getSpawnMarkers(arena)
@@ -352,7 +353,7 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 		Validate.boolean(),
 		Validate.oneOf({ "Mini", "Full" }),
 	}, function(player, lane, kind, armor, aura, elite, size)
-		if not inRange(player) then
+		if not spawner or not inRange(player) then
 			return
 		end
 		local index = lane :: number

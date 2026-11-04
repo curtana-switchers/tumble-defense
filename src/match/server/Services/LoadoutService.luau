@@ -4,7 +4,7 @@
 -- (DefenseService.place); defenses already placed stay put when a slot changes. In the build phase the shop's
 -- Loadout tab (at a stall, MatchService's `canSwap`) swaps the weapon (RequestEquipWeapon) or a trap in any open
 -- slot (RequestSetTrap) for LoadoutRules.swapCost coins: free until wave 1 starts. In the Studio sandbox any weapon
--- or trap goes in any slot for free (LoadoutRules.pool). The shop's one-time traps don't use slots (ShopService).
+-- or trap goes in any slot for free (LoadoutRules.pool); in training swaps are free but stay in the pool. The shop's one-time traps don't use slots (ShopService).
 -- Picks come from the player's pool: the starter forms plus their unlocks (Common.Unlocks); `checkUnlocks` swaps out locked
 -- picks that arrived in teleport data (which passes through the client) once their profile loads, and empties the
 -- slots their account level hasn't opened (LoadoutRules.openSlots).
@@ -123,8 +123,13 @@ function LoadoutService.checkUnlocks(player: Player)
 end
 
 -- `canSwap` says whether a player may change their loadout right now; `getWave` is the match's wave number
--- (MatchRules.ATTR.Wave); `sandbox` is MatchRules.ATTR.Sandbox. Call once.
-function LoadoutService.start(canSwap: (player: Player) -> boolean, getWave: () -> number, sandbox: boolean)
+-- (MatchRules.ATTR.Wave); `sandbox` is MatchRules.ATTR.Sandbox; `free` makes every swap free. Call once.
+function LoadoutService.start(
+	canSwap: (player: Player) -> boolean,
+	getWave: () -> number,
+	sandbox: boolean,
+	free: boolean
+)
 	Unlocks.start(false)
 	sandboxMode = sandbox
 	-- Whether `id` is in `player`'s starter pool right now (none of their unlocks until their profile loads).
@@ -134,7 +139,7 @@ function LoadoutService.start(canSwap: (player: Player) -> boolean, getWave: () 
 
 	-- Pays this swap's cost; false when the player can't.
 	local function pay(player: Player, id: string): boolean
-		local cost = if sandbox then 0 else LoadoutRules.swapCost(getWave())
+		local cost = if free then 0 else LoadoutRules.swapCost(getWave())
 		return cost == 0
 			or EconomyService.spend(player, cost, Enum.AnalyticsEconomyTransactionType.Gameplay, `Swap:{id}`)
 	end

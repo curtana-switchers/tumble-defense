@@ -17,7 +17,9 @@ MatchRules.STATE_FOLDER = "MatchState"
 --     SurrenderEndsAt (the running vote's end), SurrenderYes, SurrenderNo, SurrenderReadyAt (when a new vote may start),
 --     BuyInDeclines (players who declined the running buy-in offer), BuyInBy (display name of who bought it),
 --     Sandbox (true in a Studio test match and the test range: LoadoutRules.pool, Config.SANDBOX_COINS; set before it replicates),
---     Range (true in the test range, mode "Range"; its lanes are RangeRules attributes here),
+--     Range (true in the test range, modes "Range" and "Training"; its lanes are RangeRules attributes here),
+--     Training (true in mode "Training": the range with the players' own forms, free swaps anywhere, SANDBOX_COINS,
+--     and the map's lane dummies only; Sandbox is false there),
 --     BossNext (in the build phase: the name of the boss leading the coming wave, nil for none), BossNextMini (true
 --     when that is a Mini), Tutorial (the tutorial level this run plays, Config.TUTORIAL_RUNS; nil for a full run),
 --     TutorialNew (in a tutorial run's build phase: Config.TUTORIAL_CARDS ids the coming wave brings in, comma-joined)
@@ -48,6 +50,7 @@ MatchRules.ATTR = table.freeze({
 	BuyInBy = "BuyInBy",
 	Sandbox = "Sandbox",
 	Range = "Range",
+	Training = "Training",
 	BossNext = "BossNext",
 	BossNextMini = "BossNextMini",
 	Tutorial = "Tutorial",
@@ -128,7 +131,7 @@ function MatchRules.buyInEndsAt(
 end
 
 local isSetup = Validate.struct({
-	mode = Validate.oneOf({ "Survival", "Range" }),
+	mode = Validate.oneOf({ "Survival", "Range", "Training" }),
 	map = Validate.string(64),
 	party = Validate.array(Validate.integer(1, 2 ^ 53), Config.SURVIVAL_MAX_PLAYERS),
 	weapons = Validate.optional(
@@ -144,7 +147,7 @@ local isSetup = Validate.struct({
 })
 
 -- Teleport data that arrived with a player, as a fresh MatchSetup, or nil unless it is one the lobby could
--- have sent: a known mode and its map (the test range only on Config.RANGE_MAP), a party of 1 to
+-- have sent: a known mode and its map (the test range and training only on Config.RANGE_MAP), a party of 1 to
 -- SURVIVAL_MAX_PLAYERS user ids, a weapon and up to Config.LOADOUT_SLOTS different traps each (locked ones too: the
 -- match checks them against each player's unlocks, LoadoutService.checkUnlocks).
 function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
@@ -158,7 +161,7 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 		weapons: { [string]: Types.WeaponId }?,
 		traps: { [string]: { Types.DefenseId } }?,
 	}
-	local mapOk = if raw.mode == "Range"
+	local mapOk = if raw.mode == "Range" or raw.mode == "Training"
 		then raw.map == Config.RANGE_MAP
 		else table.find(Config.SURVIVAL_MAPS, raw.map) ~= nil
 	if not mapOk or #raw.party == 0 then

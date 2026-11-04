@@ -29,7 +29,14 @@ Queued while the user is away (2026-11-04). Answer inline or in chat; Claude rem
 2. **Weapon in hand only inside the Training spoke**, with the match's shoulder camera; Roblox's camera elsewhere in the lobby.
 3. **Readout words**: "hits" and "DPS" are plain words (no icons for them yet); the damage total uses the Damage icon.
 
+### 0.4.14.2 Training pad (built with these defaults)
+1. **Your slots**: only the slots your account level opened (not all 6 like the Sandbox); swaps between your own forms are free and work anywhere ([C]).
+2. **Dummies**: the map's own walking lane dummies (Goblins etc.); no picking kinds, armor or bosses (that's the Sandbox pass). Go to and Stats work.
+3. **Coins**: the Sandbox's 100,000, hidden as in the range.
+4. **Pad** sits just inside the Training archway (orange); the weapon yard starts right behind it, so the yard is a bit shorter.
+
 ## Playtests
+- 🎮 0.4.14.2: the Training pad on a published build: start a party, land in Training, place and swap your own traps, Go to, walk out by Surrender.
 - 🎮 0.4.14.1: the training yard on PC and phone: walk in, swing and shoot every weapon you own at the dummies, the TRAINING panel and Reset, walk out.
 - 🎮 0.4.14.0: walk the lobby hub (spokes, signs, kiosks, pads) on PC and phone.
 - 🎮 0.4.13.0: the Style menu on a phone, confetti on kills, skins in hand and on placed traps, the gold Core.

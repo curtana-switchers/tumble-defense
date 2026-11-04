@@ -3,8 +3,8 @@
 -- only logs. Live, a party goes to a fresh reserved match server with its MatchSetup as teleport data, and
 -- players go back to a public lobby server. A failed call, or a teleport that fails for one player on the
 -- way (TeleportInitFailed), is retried up to Config.TELEPORT_ATTEMPTS times; after that, onFailed hears it.
--- Teleport data passes through the client, so a test-range match is also noted server to server: the lobby
--- writes its reserved server's mode to a MemoryStore map, and the match runs the range only if the note says so.
+-- Teleport data passes through the client, so a test-range or training match is also noted server to server: the
+-- lobby writes its reserved server's mode to a MemoryStore map, and the match runs that mode only if the note says so.
 -- Players being sent are marked as leaving (Profiles.setLeaving), which saves their profiles for the next server.
 local MemoryStoreService = game:GetService("MemoryStoreService")
 local Players = game:GetService("Players")
@@ -23,7 +23,7 @@ local Teleport = {}
 
 -- Players whose teleport is underway, with what to retry it with.
 local pending: { [Player]: Pending } = {}
--- Reserved servers' modes by PrivateServerId, written for test-range matches only.
+-- Reserved servers' modes by PrivateServerId, written for every mode but Survival.
 local MODE_NOTES = "MatchModes"
 local failedCallbacks: { (Player) -> () } = {}
 local listening = false
@@ -142,12 +142,12 @@ function Teleport.isReservedMatch(): boolean
 	return not RunService:IsStudio() and game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0
 end
 
--- True when the lobby noted this reserved server as a test-range match. Yields.
-function Teleport.isNotedRange(): boolean
-	local ok, mode = retry("Reading the range note", function()
+-- The mode the lobby noted for this reserved server ("Range", "Training"), or nil. Yields.
+function Teleport.notedMode(): string?
+	local ok, mode = retry("Reading the mode note", function()
 		return MemoryStoreService:GetHashMap(MODE_NOTES):GetAsync(game.PrivateServerId)
 	end)
-	return ok and mode == "Range"
+	return if ok and typeof(mode) == "string" then mode else nil
 end
 
 -- The MatchSetup a player arrived with, or nil unless they came from the lobby place with valid data.
@@ -182,9 +182,9 @@ function Teleport.toMatch(players: { Player }, setup: Types.MatchSetup): boolean
 		return { code = code, id = id }
 	end)
 	local noted = reserved and server ~= nil
-	if noted and server and setup.mode == "Range" then
-		noted = retry("Noting the range", function()
-			MemoryStoreService:GetHashMap(MODE_NOTES):SetAsync(server.id, "Range", Config.RANGE_NOTE_TIME)
+	if noted and server and setup.mode ~= "Survival" then
+		noted = retry("Noting the mode", function()
+			MemoryStoreService:GetHashMap(MODE_NOTES):SetAsync(server.id, setup.mode, Config.RANGE_NOTE_TIME)
 			return true
 		end)
 	end

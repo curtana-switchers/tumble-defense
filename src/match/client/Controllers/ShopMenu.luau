@@ -280,6 +280,8 @@ function ShopMenu.start()
 	local reroll = Remotes.get("RequestRerollShop")
 	local corePatch = Remotes.get("RequestCorePatch")
 	local sandbox = state:GetAttribute(MatchRules.ATTR.Sandbox) == true
+	-- Swaps cost nothing in the sandbox and in training.
+	local free = sandbox or state:GetAttribute(MatchRules.ATTR.Training) == true
 
 	local screen = Ui.screen("ShopMenu", ORDER)
 	screen.Enabled = false
@@ -328,7 +330,7 @@ function ShopMenu.start()
 	swap = LoadoutSwap.new(panel, bar, {
 		swapCost = function()
 			local wave = state:GetAttribute(MatchRules.ATTR.Wave)
-			return if sandbox then 0 else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
+			return if free then 0 else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
 		end,
 		sandbox = sandbox,
 		onDenied = function()

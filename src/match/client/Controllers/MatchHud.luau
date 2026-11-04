@@ -143,7 +143,12 @@ function MatchHud.start()
 	coreBar.Position = UDim2.new(0, coreLeft + 24, 0.5, 0)
 	coreBar.Size = UDim2.new(1, -(coreLeft + 24) - coreRight, 0, 30)
 	-- The Testing Range's name where the Core bar would be.
-	local rangeLabel = Ui.label(top, "Range", "TESTING RANGE", "Heading")
+	local rangeLabel = Ui.label(
+		top,
+		"Range",
+		if state:GetAttribute(ATTR.Training) == true then "TRAINING" else "TESTING RANGE",
+		"Heading"
+	)
 	rangeLabel.Position = UDim2.fromOffset(Ui.PAD, 0)
 	rangeLabel.Size = UDim2.new(1, -2 * Ui.PAD, 1, 0)
 	rangeLabel.TextColor3 = COLOR.Build

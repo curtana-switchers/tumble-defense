@@ -42,16 +42,19 @@ end
 
 local setup: Types.MatchSetup = { mode = "Survival", map = Config.SURVIVAL_MAP, party = nil }
 local ownSetup: ((Player) -> Types.MatchSetup?)? = nil
--- Studio: a TestRange attribute (true) on Workspace runs the test range instead (STUDIO_STATE).
+-- Studio: a TestRange attribute (true) on Workspace runs the test range instead, TestTraining (true) training
+-- (STUDIO_STATE).
 if RunService:IsStudio() and workspace:GetAttribute("TestRange") == true then
 	setup = { mode = "Range", map = Config.RANGE_MAP, party = nil }
+elseif RunService:IsStudio() and workspace:GetAttribute("TestTraining") == true then
+	setup = { mode = "Training", map = Config.RANGE_MAP, party = nil }
 end
 if Teleport.isReservedMatch() then
 	local first = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
 	-- Bad data from the first arrival keeps the default setup; MatchService then turns that player away.
 	setup = Teleport.arrivalSetup(first) or setup
-	-- A range match only with the lobby's own note of it: edited teleport data gets a Survival match.
-	if setup.mode == "Range" and not Teleport.isNotedRange() then
+	-- A range or training match only with the lobby's own note of it: edited teleport data gets a Survival match.
+	if setup.mode ~= "Survival" and Teleport.notedMode() ~= setup.mode then
 		local survival = table.clone(setup)
 		survival.mode, survival.map = "Survival", Config.SURVIVAL_MAP
 		setup = survival

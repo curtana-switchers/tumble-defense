@@ -21,7 +21,9 @@
 -- pay everyone a share) and defenses DefenseService's (placed and sold only in the build phase; they fight
 -- on their own).
 -- The test range (mode "Range", RangeService) has no waves and no Core to lose: it stays in the build phase with
--- the sandbox's loadout and coins, and ends only by surrender.
+-- the sandbox's loadout and coins, and ends only by surrender. Training (mode "Training", the lobby's free pad) is the
+-- range with each player's own forms (their unlocks and open slots), the sandbox's coins and free swaps anywhere, and
+-- only the map's own lane dummies (no spawning).
 -- State reaches clients as attributes (MatchRules.ATTR); intents arrive through RemoteService.
 -- Analytics: each player's run is a "Run" funnel (1 = joined, then one step per wave reached), plus
 -- RunEnded, Quit and the Second Chance offer's events.
@@ -128,8 +130,10 @@ local session = HttpService:GenerateGUID(false)
 local arrivalSetup: ((Player) -> Types.MatchSetup?)?
 -- A test match in Studio (MatchRules.ATTR.Sandbox): any loadout, swaps free, Config.SANDBOX_COINS.
 local sandbox = false
--- The test range (MatchRules.ATTR.Range): also a sandbox.
+-- The test range (MatchRules.ATTR.Range): a sandbox, or training.
 local range = false
+-- Training (MatchRules.ATTR.Training): the range with players' own forms.
+local training = false
 -- Runs of players who left mid-match, by UserId.
 local runs: { [number]: Run } = {}
 
@@ -429,7 +433,7 @@ local function addPlayer(player: Player)
 	end
 	PlayerService.add(player)
 	StatsService.join(player)
-	EconomyService.add(player, if run then run.coins elseif sandbox then Config.SANDBOX_COINS else nil)
+	EconomyService.add(player, if run then run.coins elseif sandbox or training then Config.SANDBOX_COINS else nil)
 	LoadoutService.add(
 		player,
 		if run then run.weapon else WeaponRules.pick(own.weapons, player.UserId),
@@ -620,8 +624,9 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		task.defer(dressCore)
 	end)
 	arrivalSetup = ownSetup
-	range = setup.mode == "Range"
-	sandbox = range or (RunService:IsStudio() and setup.party == nil)
+	training = setup.mode == "Training"
+	range = setup.mode == "Range" or training
+	sandbox = setup.mode == "Range" or (not training and RunService:IsStudio() and setup.party == nil)
 	local waves = if range then {} else SurvivalWaves[setup.map]
 	assert(range or (waves and #waves > 0), `No Survival waves for map {setup.map}`)
 	match = {
@@ -661,6 +666,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	state:SetAttribute(ATTR.WaveCount, #waves)
 	state:SetAttribute(ATTR.Sandbox, sandbox)
 	state:SetAttribute(ATTR.Range, range)
+	state:SetAttribute(ATTR.Training, training)
 	state:SetAttribute(ATTR.EnemiesLeft, 0)
 	local min, max = MapService.getBounds(match.arena)
 	PlayerService.start(match.arena)
@@ -721,12 +727,13 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 			return match.wave
 		end,
 	}, state)
-	-- Swaps happen in the shop (its Loadout tab), so at a stall; the sandbox's loadout menu works anywhere.
+	-- Swaps happen in the shop (its Loadout tab), so at a stall; the sandbox's and training's loadout menu works
+	-- anywhere, for free.
 	LoadoutService.start(function(player)
-		return canBuild(player) and (sandbox or ShopService.atStall(player))
+		return canBuild(player) and (sandbox or training or ShopService.atStall(player))
 	end, function()
 		return match.wave
-	end, sandbox)
+	end, sandbox, sandbox or training)
 	ShopService.start(canBuild, MapService.getShops(match.arena), state, {
 		coreHp = function()
 			return match.coreHp
@@ -748,7 +755,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	if range then
 		RangeService.start(state, match.arena, function(player)
 			return table.find(match.players, player) ~= nil
-		end)
+		end, not training)
 	end
 	EnemyService.onDefeated(function(reward, armored, multiplier, enchanted, elite)
 		EconomyService.payKill(reward, armored, multiplier, match.players)

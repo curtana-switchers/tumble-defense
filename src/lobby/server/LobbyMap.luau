@@ -4,10 +4,15 @@
 -- behind an archway whose sign (LobbySign, drawn by the client) faces the hub. The hub holds the spawn on a brass gear
 -- inlay, the loadout stall (LoadoutStall), the unlock and daily goals kiosks (LobbyKiosk) and the leaderboard
 -- (LeaderboardBoard). A spoke holds a queue pad (QueuePad), the VIP lounge, the Style kiosk, the training yard (its
--- TrainingYard zone and the training dummies, in `Workspace.EnemyVisuals` where weapons aim: TrainingService), or a
+-- TrainingYard zone and the training dummies, in `Workspace.EnemyVisuals` where weapons aim: TrainingService; the
+-- Training queue pad by its archway, outside the zone), or a
 -- closed gate until its task builds it. Spoke angles run clockwise seen from above, 0 pointing -Z (the way the spawn faces).
 -- No two faces share a plane: spoke floors sit 0.2 under the hub's, walls meet inside pillars, and pieces standing
 -- on a floor only touch it.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
+
 local LobbyMap = {}
 
 local RIM = 48 -- the hub wall's middle, from the centre
@@ -76,7 +81,14 @@ local SPOKES: { Spoke } = {
 	{ name = "Style", angle = 135, title = "STYLE", icon = "Palette", fill = "Style" },
 	{ name = "Versus", angle = 180, title = "VERSUS", icon = "Damage", note = "Coming soon", fill = "Closed" },
 	{ name = "Vip", angle = 225, title = "VIP LOUNGE", fill = "Vip" },
-	{ name = "Training", angle = 270, title = "TRAINING", icon = "Hurt", note = "Try your weapon", fill = "Training" },
+	{
+		name = "Training",
+		angle = 270,
+		title = "TRAINING",
+		icon = "Hurt",
+		note = "Weapons and traps",
+		fill = "Training",
+	},
 	{ name = "Map3", angle = 315, title = "NEW MAP", icon = "Lock", note = "Coming soon", fill = "Closed" },
 }
 
@@ -186,17 +198,18 @@ local function stall(parent: Instance, name: string, frame: CFrame, floor: numbe
 	return counter
 end
 
-local function queuePad(parent: Instance, frame: CFrame, mode: string, color: Color3)
+-- A 12-stud queue pad for `mode`, its centre `out` studs from the hub's centre (default: mid-spoke).
+local function queuePad(parent: Instance, frame: CFrame, mode: string, color: Color3, out: number?)
 	local pad = part(
 		parent,
 		`{mode}Pad`,
-		at(frame, 0, SPOKE_FLOOR + 0.5, RIM + LENGTH * 0.55),
+		at(frame, 0, SPOKE_FLOOR + 0.5, out or RIM + LENGTH * 0.55),
 		Vector3.new(12, 1, 12),
 		{ color = color, material = Enum.Material.Neon }
 	)
 	pad:AddTag("QueuePad")
 	pad:SetAttribute("Mode", mode)
-	billboard(pad, if mode == "Range" then "TESTING RANGE" else string.upper(mode), 6)
+	billboard(pad, PartyRules.modeTitle(mode), 6)
 end
 
 local function vipLounge(parent: Instance, frame: CFrame)
@@ -286,14 +299,19 @@ local function dummy(parent: Instance, spec: typeof(DUMMIES[1]), ground: CFrame)
 	figure.Parent = parent
 end
 
--- The training yard: the TrainingYard zone filling the wing past its gate (in it, players hold their weapon), and the
--- dummies near its end, facing the gate.
+-- The training yard: the Training queue pad just past the gate (to the Range map with your own forms), then the
+-- TrainingYard zone filling the rest of the wing (in it, players hold their weapon), and the dummies near its end,
+-- facing the gate.
 local function trainingYard(parent: Instance, frame: CFrame, gate: number, back: number)
+	local padOut = gate + 8
+	queuePad(parent, frame, "Training", Color3.fromRGB(230, 150, 60), padOut)
+	-- 1 stud of floor between the pad's far edge and the zone, so standing on the pad never hands out the weapon.
+	local start = padOut + 7
 	local zone = part(
 		parent,
 		"TrainingYard",
-		at(frame, 0, 7, (gate + back) / 2),
-		Vector3.new(2 * HALF - WALL, 16, back - gate),
+		at(frame, 0, 7, (start + back) / 2),
+		Vector3.new(2 * HALF - WALL, 16, back - start),
 		BEAM
 	)
 	zone.Transparency = 1

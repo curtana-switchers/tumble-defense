@@ -10,6 +10,7 @@
 -- per station of the map (RangeRules spots) that moves the player there (RequestSandboxGoTo). Stats (the range only): the
 -- player's damage, hits and DPS with each weapon they hit dummies with (RangeRules weapon attributes), and Start
 -- over (RequestRangeReset: every lane's numbers and their own); each lane's numbers are on its sign (RangeLanes).
+-- In training (MatchRules.ATTR.Training) it is titled TRAINING and has Go to and Stats only.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -107,6 +108,7 @@ function SandboxMenu.start()
 	local spawn = Remotes.get("RequestSandboxSpawn")
 	local setDummy = Remotes.get("RequestRangeDummy")
 	local inRange = state:GetAttribute(ATTR.Range) == true
+	local training = state:GetAttribute(ATTR.Training) == true
 	local laneCount = state:GetAttribute(RangeRules.ATTR.Lanes) :: number? or 0
 
 	local kinds: { Types.EnemyKind } = {}
@@ -126,7 +128,7 @@ function SandboxMenu.start()
 
 	local screen = Ui.screen("SandboxMenu", ORDER)
 	screen.Enabled = false
-	local panel = Ui.menu(screen, "Sandbox", "TESTING RANGE")
+	local panel = Ui.menu(screen, "Sandbox", if training then "TRAINING" else "TESTING RANGE")
 	Ui.scaled(panel)
 	local close = Ui.closeButton(panel)
 
@@ -393,6 +395,15 @@ function SandboxMenu.start()
 		table.insert(yours.items, text)
 		statsText = text
 	end
+	-- Training keeps the map's own dummies: no Dummies tab.
+	if training then
+		local dropped = table.remove(tabs, 1) :: Tab
+		dropped.button:Destroy()
+		dropped.list:Destroy()
+		for at, tab in tabs do
+			tab.button.Position = UDim2.fromOffset(Ui.PAD + (at - 1) * (TAB_WIDTH + Ui.GAP), Ui.PAD)
+		end
+	end
 
 	-- Lays it out `size` panel pixels big.
 	local function layout(size: Vector2)
@@ -446,7 +457,7 @@ function SandboxMenu.start()
 	end)
 	-- Under the top right bar (beside it, the top bar would have no room on a small phone).
 	local buttonGui = Ui.screen("SandboxButton", BUTTON_ORDER)
-	local button = Ui.button(buttonGui, "Sandbox", "TESTING")
+	local button = Ui.button(buttonGui, "Sandbox", if training then "TRAINING" else "TESTING")
 	button.AnchorPoint = Vector2.new(1, 0)
 	button.Size = UDim2.fromOffset(BUTTON_WIDTH, Ui.TOUCH)
 	button.Visible = false
@@ -465,7 +476,7 @@ function SandboxMenu.start()
 	screen.Parent = player:WaitForChild("PlayerGui")
 	RunService.Heartbeat:Connect(function()
 		local phase = state:GetAttribute(ATTR.Phase)
-		local shown = state:GetAttribute(ATTR.Sandbox) == true
+		local shown = (state:GetAttribute(ATTR.Sandbox) == true or training)
 			and player:GetAttribute(ATTR.InMatch) == true
 			and (phase == "Build" or phase == "Combat")
 		button.Visible = shown
