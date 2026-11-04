@@ -21,6 +21,8 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestSurrender = { perSecond = 2, burst = 4 },
 	RequestBuyOffer = { perSecond = 3, burst = 5 },
 	RequestRerollShop = { perSecond = 2, burst = 3 },
+	RequestPlaceTray = { perSecond = 4, burst = 6 },
+	RequestCorePatch = { perSecond = 2, burst = 3 },
 	RequestPickPerk = { perSecond = 2, burst = 3 },
 	RequestUnlockForm = { perSecond = 1, burst = 3 },
 	RequestEquipTitle = { perSecond = 2, burst = 4 },
@@ -545,8 +547,8 @@ Config.MANAGE_ATTACK_PAUSE = 1
 
 -- Defenses (Types.DefenseStats, DefenseRules). Footprints are `size` x `size` cells; `reach` = how far their
 -- effect reaches sideways from the footprint's middle, in studs. `upgrades` = tiers I-III (UpgradeRules): each
--- one's cost and the stats it changes. `starter` = in the starter pool (LoadoutRules), else shop-only. `price` =
--- coins to buy it in the shop (ShopRules), apart from `cost` to place it. A defense with no `upgrades` never upgrades.
+-- one's cost and the stats it changes. `starter` = in the starter pool (LoadoutRules), else locked until unlocked.
+-- `price` = the base of its Cog unlock price (UNLOCK_PRICE), apart from `cost` in coins to place it. A defense with no `upgrades` never upgrades.
 Config.DEFENSES = {
 	-- Always in the loadout (no slot). Blocks and reroutes enemies; never attacked (no upgrades).
 	Barricade = {
@@ -1578,7 +1580,12 @@ Config.TUTORIAL_RUNS = table.freeze({
 				icon = "Swap",
 				text = "A new weapon! Swap it in at the shop stall's Loadout tab",
 			},
-			{ wave = 1, phase = "Build", icon = "Trap", text = "An empty slot: buy a trap for it at the shop stall" },
+			{
+				wave = 1,
+				phase = "Build",
+				icon = "Trap",
+				text = "The shop stall sells one-time traps: they wait in your tray",
+			},
 			{ wave = 2, phase = "Build", icon = "Dice", text = "Nothing you like in the shop? Reroll it for coins" },
 			{
 				wave = 3,
@@ -1996,14 +2003,31 @@ Config.LOADOUT_SWAP_COST = 75
 -- How far (studs) a lobby player may walk from a loadout stall before its menu closes.
 Config.LOADOUT_STALL_RANGE = 14
 
--- The shop (ShopRules): a stall on the map, open in the build phase. Each build phase every player gets
--- SHOP_OFFERS random items they don't have and any number of rerolls: SHOP_REROLL_COST coins, plus
--- SHOP_REROLL_STEP for each one already used that build phase. Buying needs the player's
--- trusted position within SHOP_RANGE studs of the stall marker's middle (the menu closes past it too).
+-- The shop (ShopRules, 0.4.12.0; prices await the user's review, PENDING.md): a stall on the map, open in the
+-- build phase. Each build phase every player gets SHOP_OFFERS one-time traps (one placement of a trap form at an
+-- upgrade tier, any form, at most one a Preview) and any number of rerolls: SHOP_REROLL_COST coins, plus
+-- SHOP_REROLL_STEP for each one already used that build phase. An offer costs SHOP_MARKUP times its place cost and
+-- the upgrades up to its tier, rounded to SHOP_ROUND. Its tier is drawn from the SHOP_TIER_ODDS row for the wave
+-- (the last row whose `wave` it has reached; weights for tiers 0 to 3). Bought traps wait in a tray of SHOP_TRAY
+-- until placed; selling a placed one refunds SHOP_SELL_REFUND of its price (upgrades bought on it later the usual
+-- SELL_REFUND), and selling it in the build phase it was placed in puts it back in the tray. CORE_PATCH: the team
+-- may buy one a build phase, restoring `hp` Core HP for `cost` coins plus `step` for each one bought this run.
+-- Buying needs the player's trusted position within SHOP_RANGE studs of the stall marker's middle (the menu closes
+-- past it too).
 Config.SHOP_OFFERS = 3
 Config.SHOP_REROLL_COST = 50
 Config.SHOP_REROLL_STEP = 25
 Config.SHOP_RANGE = 14
+Config.SHOP_TRAY = 2
+Config.SHOP_MARKUP = 1.2
+Config.SHOP_ROUND = 5
+Config.SHOP_SELL_REFUND = 0.5
+Config.SHOP_TIER_ODDS = table.freeze({
+	table.freeze({ wave = 1, weights = table.freeze({ 70, 30 }) }),
+	table.freeze({ wave = 4, weights = table.freeze({ 40, 35, 25 }) }),
+	table.freeze({ wave = 7, weights = table.freeze({ 25, 30, 25, 20 }) }),
+}) :: { { wave: number, weights: { number } } }
+Config.CORE_PATCH = table.freeze({ hp = 5, cost = 100, step = 75 })
 
 -- Robux developer products and game passes (Marketplace): ids only, since Managed Pricing sets the prices
 -- (Products reads them). id 0 = not created yet: faked as bought in Studio, refused live. Nothing random is sold

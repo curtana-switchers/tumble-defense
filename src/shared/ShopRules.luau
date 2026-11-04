@@ -1,90 +1,127 @@
 --!strict
 -- Pure shop rules plus the attribute names ShopService sets for clients. Testable through MCP.
--- The shop sells every trap and weapon (both pools; a form the player hasn't unlocked is a preview for that run,
--- UnlockRules, at most one an offer roll). Each build phase a player gets Config.SHOP_OFFERS random
--- items they don't have and may reroll them for coins, the price rising each time (rerollCost; no Robux rerolls,
--- 2026-11-04 review). A bought trap goes into an empty slot, or with every slot full replaces the one the player
--- picks; a bought weapon replaces theirs.
--- Defense and weapon ids never clash, so an offer is just the id.
-local BuildRules = require(script.Parent.BuildRules)
+-- The shop sells one-time traps (DESIGN: Loadout and shop, 0.4.12.0): an offer is one placement of a trap form
+-- (any but the `always` ones; a form the player hasn't unlocked is a Preview, at most one a roll) at an upgrade
+-- tier drawn from Config.SHOP_TIER_ODDS. A bought one waits in the player's tray (Config.SHOP_TRAY spots) until
+-- placed. No weapons. Each build phase a player gets Config.SHOP_OFFERS offers (different forms where it can, `roll`) and may reroll
+-- them for coins, the price rising each time (rerollCost; no Robux rerolls, 2026-11-04 review). Goods: the team's
+-- Core Patch (patchCost, patchProblem), once a build phase.
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
 local UnlockRules = require(script.Parent.UnlockRules)
-local WeaponRules = require(script.Parent.WeaponRules)
+local UpgradeRules = require(script.Parent.UpgradeRules)
 
-export type BuyProblem = "Sold" | "Owned" | "BadSlot" | "TooPoor"
+export type BuyProblem = "Sold" | "TrayFull" | "TooPoor"
+export type PatchProblem = "Patched" | "FullHp" | "TooPoor"
+-- A trap form at an upgrade tier: a shop offer or a tray spot.
+export type Item = { id: Types.DefenseId, tier: number }
 
 local ShopRules = {}
 
--- Player: ShopOffer1 to ShopOffer<SHOP_OFFERS> (a DefenseId or WeaponId, nil = bought or none), ShopRerolls
--- (rerolls used this build phase).
+-- Player: ShopOffer1 to ShopOffer<SHOP_OFFERS> and ShopTray1 to ShopTray<SHOP_TRAY> (`encode`d items, nil =
+-- bought / empty), ShopRerolls (rerolls used this build phase). Match state folder: CorePatches (Core Patches
+-- bought this run), CorePatchWave (the wave whose build phase last had one).
 ShopRules.ATTR = table.freeze({
 	Rerolls = "ShopRerolls",
+	Patches = "CorePatches",
+	PatchWave = "CorePatchWave",
 })
 
 function ShopRules.offerAttr(index: number): string
 	return `ShopOffer{index}`
 end
 
--- Every item, traps first, in menu order (not the ones always in the loadout).
-local pool: { string } = {}
-for _, id in BuildRules.IDS do
-	if not Config.DEFENSES[id].always then
+function ShopRules.trayAttr(index: number): string
+	return `ShopTray{index}`
+end
+
+-- Every trap form the shop can offer, in menu order.
+local pool: { Types.DefenseId } = {}
+for id, stats in Config.DEFENSES do
+	if not stats.always then
 		table.insert(pool, id)
 	end
 end
-for _, id in WeaponRules.IDS do
-	assert(Config.DEFENSES[id] == nil, `Weapon id {id} is also a defense id`)
-	table.insert(pool, id)
-end
+table.sort(pool, function(a, b)
+	return Config.DEFENSES[a].order < Config.DEFENSES[b].order
+end)
 ShopRules.POOL = table.freeze(pool)
 
-function ShopRules.isWeapon(id: string): boolean
-	return Config.WEAPONS[id] ~= nil
+-- "id:tier".
+function ShopRules.encode(item: Item): string
+	return `{item.id}:{item.tier}`
 end
 
-function ShopRules.price(id: string): number
-	local stats = Config.DEFENSES[id] or Config.WEAPONS[id]
-	return stats.price
+-- An attribute's item, or nil when it isn't one.
+function ShopRules.decode(value: unknown): Item?
+	if typeof(value) ~= "string" then
+		return nil
+	end
+	local id, tier = string.match(value, "^(%w+):(%d)$")
+	local stats = id and Config.DEFENSES[id]
+	local number = tonumber(tier)
+	if not stats or stats.always or not number or number > #stats.upgrades then
+		return nil
+	end
+	return { id = id :: string, tier = number }
 end
 
-function ShopRules.displayName(id: string): string
-	local stats = Config.DEFENSES[id] or Config.WEAPONS[id]
-	return stats.displayName
+-- Coins for one placement of `id` at `tier`: SHOP_MARKUP times its place cost and its upgrades up to `tier`,
+-- rounded to SHOP_ROUND.
+function ShopRules.price(id: Types.DefenseId, tier: number): number
+	local stats = Config.DEFENSES[id]
+	local total = stats.cost
+	for index = 1, math.min(tier, #stats.upgrades) do
+		total += stats.upgrades[index].cost
+	end
+	local round = Config.SHOP_ROUND
+	return math.floor(total * Config.SHOP_MARKUP / round + 0.5) * round
 end
 
--- What the player owns: their slots' traps and their weapon.
-function ShopRules.owned(slots: { [number]: Types.DefenseId }, weapon: Types.WeaponId?): { string }
-	local owned = {}
-	for index = 1, Config.LOADOUT_SLOTS do
-		if slots[index] then
-			table.insert(owned, slots[index])
+function ShopRules.displayName(id: Types.DefenseId): string
+	return Config.DEFENSES[id].displayName
+end
+
+-- The tier weights (tiers 0 up) for offers in wave `wave`'s build phase.
+function ShopRules.tierWeights(wave: number): { number }
+	local weights = Config.SHOP_TIER_ODDS[1].weights
+	for _, row in Config.SHOP_TIER_ODDS do
+		if wave >= row.wave then
+			weights = row.weights
 		end
 	end
-	if weapon then
-		table.insert(owned, weapon)
-	end
-	return owned
+	return weights
 end
 
--- The items a roll can pick from: not owned, split into fresh ones and ones in `avoid`. Of the previews (forms
--- not in `unlocks`) at most one joins, picked at random from the fresh ones, else from the avoided ones; the
--- rest stay out (user 2026-11-03: at most one preview a roll).
-local function candidates(
-	owned: { string },
-	avoid: { string },
-	unlocks: { string },
-	random: Random
-): ({ string }, { string })
+-- A random tier for `id` in wave `wave` (weights past its last tier left out).
+function ShopRules.rollTier(id: Types.DefenseId, wave: number, random: Random): number
+	local weights = ShopRules.tierWeights(wave)
+	local top = math.min(#weights - 1, #Config.DEFENSES[id].upgrades, UpgradeRules.MAX_TIER)
+	local total = 0
+	for tier = 0, top do
+		total += weights[tier + 1]
+	end
+	local pick = random:NextNumber() * total
+	for tier = 0, top do
+		pick -= weights[tier + 1]
+		if pick < 0 then
+			return tier
+		end
+	end
+	return top
+end
+
+-- The forms a roll can pick from, split into fresh ones and ones in `avoid`. Of the previews (forms not in
+-- `unlocks`) at most one joins, picked at random from the fresh ones, else from the avoided ones; the rest stay out
+-- (user 2026-11-03: at most one preview a roll).
+local function candidates(avoid: { string }, unlocks: { string }, random: Random): ({ string }, { string })
 	local fresh, avoided, freshPreviews, avoidedPreviews = {}, {}, {}, {}
 	for _, id in pool do
-		if not table.find(owned, id) then
-			local previewing = not UnlockRules.has(unlocks, id)
-			local list = if table.find(avoid, id)
-				then (if previewing then avoidedPreviews else avoided)
-				else (if previewing then freshPreviews else fresh)
-			table.insert(list, id)
-		end
+		local previewing = not UnlockRules.has(unlocks, id)
+		local list = if table.find(avoid, id)
+			then (if previewing then avoidedPreviews else avoided)
+			else (if previewing then freshPreviews else fresh)
+		table.insert(list, id)
 	end
 	local function pick(previews: { string }): string
 		return previews[random:NextInteger(1, #previews)]
@@ -97,70 +134,52 @@ local function candidates(
 	return fresh, avoided
 end
 
--- Up to `count` different items from the pool that aren't in `owned`, in random order, with at most one preview
--- (a form not in `unlocks`). Items in `avoid` (the offers being rerolled) only fill in when there aren't enough
--- others.
-function ShopRules.roll(
-	owned: { string },
-	avoid: { string },
-	unlocks: { string },
-	count: number,
-	random: Random
-): { string }
-	local fresh, avoided = candidates(owned, avoid, unlocks, random)
+-- `count` offers in random order, each at a tier for `wave` (rollTier), with at most one preview (a form not in
+-- `unlocks`). Different forms first; forms in `avoid` (the offers being rerolled) only fill in when there aren't
+-- enough others, and with too few forms (a new account) unlocked ones repeat, each at its own tier.
+function ShopRules.roll(avoid: { string }, unlocks: { string }, count: number, wave: number, random: Random): { Item }
+	local fresh, avoided = candidates(avoid, unlocks, random)
 	random:Shuffle(fresh)
 	random:Shuffle(avoided)
-	local offers = {}
+	local offers: { Item } = {}
 	for _, list in { fresh, avoided } do
 		for _, id in list do
 			if #offers >= count then
 				return offers
 			end
-			table.insert(offers, id)
+			table.insert(offers, { id = id, tier = ShopRules.rollTier(id, wave, random) })
 		end
+	end
+	local unlocked = {}
+	for _, id in pool do
+		if UnlockRules.has(unlocks, id) then
+			table.insert(unlocked, id)
+		end
+	end
+	while #offers < count and #unlocked > 0 do
+		local id = unlocked[random:NextInteger(1, #unlocked)]
+		table.insert(offers, { id = id, tier = ShopRules.rollTier(id, wave, random) })
 	end
 	return offers
 end
 
--- The first empty slot of the `open` ones (LoadoutRules.openSlots, default all), or nil when all are full.
-function ShopRules.emptySlot(slots: { [number]: Types.DefenseId }, open: number?): number?
-	for index = 1, open or Config.LOADOUT_SLOTS do
-		if not slots[index] then
+-- The first empty spot of `tray`, or nil when it is full.
+function ShopRules.freeSpot(tray: { [number]: Item }): number?
+	for index = 1, Config.SHOP_TRAY do
+		if not tray[index] then
 			return index
 		end
 	end
 	return nil
 end
 
--- Why `id` (nil = already bought) can't be bought into slot `slot` (ignored for weapons), or nil when it can.
--- A trap must go into one of the `open` slots (LoadoutRules.openSlots, default all), an empty one while there is one.
-function ShopRules.buyProblem(
-	id: string?,
-	slots: { [number]: Types.DefenseId },
-	weapon: Types.WeaponId?,
-	slot: number,
-	coins: number,
-	open: number?
-): BuyProblem?
-	if id == nil then
+-- Why `offer` (nil = already bought) can't be bought into `tray` with `coins`, or nil when it can.
+function ShopRules.buyProblem(offer: Item?, tray: { [number]: Item }, coins: number): BuyProblem?
+	if offer == nil then
 		return "Sold"
-	end
-	if ShopRules.isWeapon(id) then
-		if weapon == id then
-			return "Owned"
-		end
-	else
-		for index = 1, Config.LOADOUT_SLOTS do
-			if slots[index] == id then
-				return "Owned"
-			end
-		end
-		local empty = ShopRules.emptySlot(slots, open)
-		if slot < 1 or slot > (open or Config.LOADOUT_SLOTS) or slot % 1 ~= 0 or (empty and slots[slot]) then
-			return "BadSlot"
-		end
-	end
-	if coins < ShopRules.price(id) then
+	elseif not ShopRules.freeSpot(tray) then
+		return "TrayFull"
+	elseif coins < ShopRules.price(offer.id, offer.tier) then
 		return "TooPoor"
 	end
 	return nil
@@ -172,16 +191,51 @@ function ShopRules.rerollCost(rerolls: number): number
 	return Config.SHOP_REROLL_COST + Config.SHOP_REROLL_STEP * rerolls
 end
 
--- The offers in a player's attributes: offer index -> id, bought or missing ones left out.
-function ShopRules.readOffers(attributes: { [string]: unknown }): { [number]: string }
-	local offers = {}
-	for index = 1, Config.SHOP_OFFERS do
-		local id = attributes[ShopRules.offerAttr(index)]
-		if typeof(id) == "string" and (Config.DEFENSES[id] or Config.WEAPONS[id]) then
-			offers[index] = id
+-- Coins the next Core Patch costs after `patches` this run.
+function ShopRules.patchCost(patches: number): number
+	return Config.CORE_PATCH.cost + Config.CORE_PATCH.step * patches
+end
+
+-- Why the team can't buy a Core Patch in wave `wave`'s build phase (`patchWave`: the wave of the last one, `hp` of
+-- `maxHp` the Core's), paying with `coins` after `patches` this run, or nil when it can.
+function ShopRules.patchProblem(
+	wave: number,
+	patchWave: number?,
+	hp: number,
+	maxHp: number,
+	coins: number,
+	patches: number
+): PatchProblem?
+	if patchWave == wave then
+		return "Patched" :: PatchProblem
+	elseif hp >= maxHp then
+		return "FullHp" :: PatchProblem
+	elseif coins < ShopRules.patchCost(patches) then
+		return "TooPoor" :: PatchProblem
+	end
+	return nil
+end
+
+-- Items in `attributes` under `name(index)` for index 1 to `count`: index -> item, empty ones left out.
+local function readItems(attributes: { [string]: unknown }, name: (number) -> string, count: number): { [number]: Item }
+	local items: { [number]: Item } = {}
+	for index = 1, count do
+		local item = ShopRules.decode(attributes[name(index)])
+		if item then
+			items[index] = item
 		end
 	end
-	return offers
+	return items
+end
+
+-- The offers in a player's attributes: offer index -> item, bought or missing ones left out.
+function ShopRules.readOffers(attributes: { [string]: unknown }): { [number]: Item }
+	return readItems(attributes, ShopRules.offerAttr, Config.SHOP_OFFERS)
+end
+
+-- The tray in a player's attributes: spot -> item, empty ones left out.
+function ShopRules.readTray(attributes: { [string]: unknown }): { [number]: Item }
+	return readItems(attributes, ShopRules.trayAttr, Config.SHOP_TRAY)
 end
 
 return ShopRules

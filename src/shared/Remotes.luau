@@ -36,11 +36,15 @@ Remotes.NAMES = table.freeze({
 	-- (buy) While the buy-in is on offer: buy = true prompts the BuyIn Robux product (its receipt saves the
 	-- team), false declines.
 	"RequestBuyIn",
-	-- (offer, slot) Build phase, at a shop stall: buy shop offer `offer` (ShopRules.buyProblem). A trap goes into
-	-- slot `slot`, which must be empty unless every slot is full; a weapon replaces the player's.
+	-- (offer) Build phase, at a shop stall: buy shop offer `offer` into the tray (ShopRules.buyProblem).
 	"RequestBuyOffer",
 	-- () Build phase, at a shop stall: new offers for ShopRules.rerollCost coins.
 	"RequestRerollShop",
+	-- (spot, grid, x, z, rotation) Build phase: place the tray's trap in `spot` (already paid for) like
+	-- RequestPlaceDefense.
+	"RequestPlaceTray",
+	-- () Build phase, at a shop stall: buy the team's Core Patch (ShopRules.patchProblem).
+	"RequestCorePatch",
 	-- (card) Perk phase: take card `card` (1 to Config.PERK_CARDS) of the ones dealt to you (PerkService).
 	"RequestPickPerk",
 	-- (moment) Report a moment an offer may show at (OfferRules.MOMENTS); the server decides whether it does.

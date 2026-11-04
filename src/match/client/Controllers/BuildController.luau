@@ -34,7 +34,10 @@
 -- Layout (phone-first): the trap bar along the bottom: the equipped weapon (C or a tap opens the shop's Loadout
 -- tab), then a fingertip-sized square picture per trap (FormTile) and, set apart, the always-there defenses (each
 -- with its place cost and, with a keyboard, its key in corners), with the hint over it; centred, or on touch screens kept left of the touch
--- controls. It hides while a menu is open (the shop, the loadout ...). Placing a defense puts the pick away; a
+-- controls. Over the bar's right end, beside the hint, the shop's tray (its own small panel, only while it holds
+-- a trap, so the bar keeps its phone width: ShopRules.readTray, one-time traps already paid for, keys 7-8, their
+-- tier top right; placing one sends RequestPlaceTray, at its tier). It hides while a menu is open (the shop, the
+-- loadout ...). Placing a defense puts the pick away; a
 -- quick right-click cancels, holding it (to aim) doesn't. The card takes the bar's place on short screens and sits
 -- over it on tall ones. Roblox's player list is off (Tab shows the match stats).
 local Players = game:GetService("Players")
@@ -56,6 +59,7 @@ local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local OfferCard = require(script.Parent.OfferCard)
 local ShopMenu = require(script.Parent.ShopMenu)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
@@ -110,6 +114,9 @@ local NUMBER_KEYS = {
 	Enum.KeyCode.Five,
 	Enum.KeyCode.Six,
 }
+-- One per tray spot.
+local TRAY_KEYS = { Enum.KeyCode.Seven, Enum.KeyCode.Eight }
+assert(#TRAY_KEYS >= Config.SHOP_TRAY, "BuildController needs a key per tray spot")
 assert(#NUMBER_KEYS >= Config.LOADOUT_SLOTS, "BuildController needs a number key per loadout slot")
 local ALWAYS: { Types.DefenseId } = {}
 for _, id in BuildRules.IDS do
@@ -118,11 +125,14 @@ for _, id in BuildRules.IDS do
 	end
 end
 assert(#ALWAYS <= #ALWAYS_KEYS, "BuildController needs a key per defense that is always in the loadout")
--- The KIT button and a slot per defense.
+-- The KIT button, a slot per defense and the tray's spots, in four groups.
+local TILES = Config.LOADOUT_SLOTS + #ALWAYS + Config.SHOP_TRAY
 local BAR_WIDTH = 2 * Ui.PAD
 	+ (1 + Config.LOADOUT_SLOTS + #ALWAYS) * SLOT
 	+ (Config.LOADOUT_SLOTS + #ALWAYS - 2) * SLOT_GAP
 	+ 2 * GROUP_GAP
+-- The tray's panel, over the bar's right end.
+local TRAY_WIDTH = 2 * Ui.PAD + Config.SHOP_TRAY * SLOT + (Config.SHOP_TRAY - 1) * SLOT_GAP
 -- A right-click shorter than this cancels placing; a longer one is aiming.
 local CANCEL_CLICK = 0.25
 
@@ -138,6 +148,8 @@ local PROBLEM_TEXT: { [string]: string } = {
 local BuildController = {}
 
 local selected: Types.DefenseId? = nil
+-- The tray spot `selected` came from (a one-time shop trap), or nil.
+local selectedSpot: number? = nil
 local managing = false
 local attackedAt = -math.huge
 
@@ -222,6 +234,7 @@ function BuildController.start()
 		buildLaneTiles()
 	end)
 	local placeDefense = Remotes.get("RequestPlaceDefense")
+	local placeTray = Remotes.get("RequestPlaceTray")
 	local placeLine = Remotes.get("RequestPlaceLine")
 	local sellDefense = Remotes.get("RequestSellDefense")
 	local repairDefense = Remotes.get("RequestRepairDefense")
@@ -231,16 +244,20 @@ function BuildController.start()
 	gui.Enabled = false
 
 	-- Along the bottom: the hint, the card, the trap bar (laid out every frame, from the bottom up).
-	local spot = Instance.new("Frame")
-	spot.Name = "Bottom"
-	spot.BackgroundTransparency = 1
-	spot.Size = UDim2.fromOffset(BAR_WIDTH, BAR_HEIGHT)
-	spot.Parent = gui
-	Ui.scaled(spot)
-	local panel = Ui.panel(spot, "Traps")
+	local bottom = Instance.new("Frame")
+	bottom.Name = "Bottom"
+	bottom.BackgroundTransparency = 1
+	bottom.Size = UDim2.fromOffset(BAR_WIDTH, BAR_HEIGHT)
+	bottom.Parent = gui
+	Ui.scaled(bottom)
+	local panel = Ui.panel(bottom, "Traps")
 	panel.AnchorPoint = Vector2.new(0, 1)
 	panel.Size = UDim2.fromOffset(BAR_WIDTH, BAR_HEIGHT)
-	local hintLabel = Ui.label(spot, "Hint")
+	local trayPanel = Ui.panel(bottom, "Tray")
+	trayPanel.AnchorPoint = Vector2.new(1, 1)
+	trayPanel.Size = UDim2.fromOffset(TRAY_WIDTH, BAR_HEIGHT)
+	trayPanel.Visible = false
+	local hintLabel = Ui.label(bottom, "Hint")
 	hintLabel.AnchorPoint = Vector2.new(0, 1)
 	hintLabel.Size = UDim2.fromOffset(BAR_WIDTH, HINT_HEIGHT)
 
@@ -298,8 +315,11 @@ function BuildController.start()
 		end
 	end
 
-	local function choose(id: Types.DefenseId?)
-		selected = if id == selected then nil else id
+	-- Picks `id` (from tray spot `spot`), or puts it away when it's the one picked.
+	local function choose(id: Types.DefenseId?, spot: number?)
+		local same = id == selected and spot == selectedSpot
+		selected = if same then nil else id
+		selectedSpot = if selected then spot else nil
 		if selected then
 			setMenu(false)
 		else
@@ -319,16 +339,47 @@ function BuildController.start()
 		end
 	end)
 
-	-- Button `index`'s defense: a slot's, then the ones always in the loadout.
-	local function entry(index: number): Types.DefenseId?
-		return if index <= Config.LOADOUT_SLOTS then slots[index] else ALWAYS[index - Config.LOADOUT_SLOTS]
+	-- The tray's items, kept in step with the player's tray attributes.
+	local tray = ShopRules.readTray(player:GetAttributes())
+	local trayAttrs: { [string]: true } = {}
+	for index = 1, Config.SHOP_TRAY do
+		trayAttrs[ShopRules.trayAttr(index)] = true
 	end
-	-- Column `column`'s x (1 the weapon, then the trap slots, then the always-there defenses).
+	player.AttributeChanged:Connect(function(name)
+		if trayAttrs[name] then
+			tray = ShopRules.readTray(player:GetAttributes())
+		end
+	end)
+	local FIRST_TRAY = Config.LOADOUT_SLOTS + #ALWAYS + 1
+	-- Button `index`'s defense: a slot's, then the ones always in the loadout, then the tray's (and its spot).
+	local function entry(index: number): (Types.DefenseId?, number?)
+		if index <= Config.LOADOUT_SLOTS then
+			return slots[index], nil
+		elseif index < FIRST_TRAY then
+			return ALWAYS[index - Config.LOADOUT_SLOTS], nil
+		end
+		local spot = index - FIRST_TRAY + 1
+		local item = tray[spot]
+		return if item then item.id else nil, spot
+	end
+	-- Column `column`'s x (1 the weapon, then the trap slots, the always-there defenses and the tray).
 	local function slotAt(column: number): number
 		local gaps = math.max(column - 2, 0) * SLOT_GAP
 			+ (if column > 1 then GROUP_GAP else 0)
 			+ (if column > Config.LOADOUT_SLOTS + 1 then GROUP_GAP - SLOT_GAP else 0)
 		return Ui.PAD + (column - 1) * SLOT + gaps
+	end
+	-- Picks tile `index`'s defense, or says the tray spot is empty.
+	local function pickTile(index: number)
+		local id, spot = entry(index)
+		if menuBlocks() then
+			return
+		elseif id then
+			choose(id, spot)
+		elseif spot then
+			Ui.toast("Buy one-time traps at the shop stall")
+			Sounds.play("PlaceDenied")
+		end
 	end
 	-- A thin brass line in the middle of a group gap, before column `column`.
 	local function divider(column: number)
@@ -350,22 +401,21 @@ function BuildController.start()
 	kitTile.button.Size = UDim2.fromOffset(SLOT, SLOT)
 	kitTile.button.Activated:Connect(toggleKit)
 	local tiles: { FormTile.Tile } = {}
-	for index = 1, Config.LOADOUT_SLOTS + #ALWAYS do
-		local tile = FormTile.new(panel, `Slot{index}`)
-		tile.button.Position = UDim2.fromOffset(slotAt(index + 1), Ui.PAD)
+	for index = 1, TILES do
+		local spot = if index >= FIRST_TRAY then index - FIRST_TRAY + 1 else nil
+		local tile = FormTile.new(if spot then trayPanel else panel, if spot then `Tray{spot}` else `Slot{index}`)
+		tile.button.Position =
+			UDim2.fromOffset(if spot then Ui.PAD + (spot - 1) * (SLOT + SLOT_GAP) else slotAt(index + 1), Ui.PAD)
 		tile.button.Size = UDim2.fromOffset(SLOT, SLOT)
 		tile.button.Activated:Connect(function()
-			local id = entry(index)
-			if id and not menuBlocks() then
-				choose(id)
-			end
+			pickTile(index)
 		end)
 		tiles[index] = tile
 	end
 
 	-- The managed defense's card: title and HP on top, its kills, what the next tier changes, then Upgrade, Repair
 	-- and Sell with their prices.
-	local card = Ui.panel(spot, "Card")
+	local card = Ui.panel(bottom, "Card")
 	card.AnchorPoint = Vector2.new(0, 1)
 	card.Size = UDim2.fromOffset(BAR_WIDTH, CARD_HEIGHT)
 	card.Visible = false
@@ -637,6 +687,9 @@ function BuildController.start()
 			if target.problem == PROBLEM_TEXT.TooPoor then
 				OfferCard.report("ShortCoins")
 			end
+		elseif selectedSpot then
+			placeTray:FireServer(selectedSpot, target.grid, target.x, target.z, rotation)
+			choose(nil)
 		elseif from and (from[1] ~= target.x or from[2] ~= target.z) then
 			placeLine:FireServer(selected, target.grid, from[1], from[2], target.x, target.z)
 			choose(nil)
@@ -738,10 +791,18 @@ function BuildController.start()
 		local affordable = mayRepair and coins >= repairCost
 		Ui.paint(repairButton, if affordable then COLOR.Good else COLOR.Off, affordable)
 		local fresh = defense:GetAttribute(ATTR.Fresh) == true
-		local refund = BuildRules.refund(defense:GetAttribute(ATTR.Spent) :: number? or 0, hp, maxHp, fresh)
+		local spent = defense:GetAttribute(ATTR.Spent) :: number? or 0
+		local bought = defense:GetAttribute(ATTR.Bought) :: number?
+		local refund = BuildRules.refund(spent, hp, maxHp, fresh, bought)
+		-- A fresh one-time trap goes back to the tray when there's room; only its upgrades come back as coins.
+		local backToTray = fresh and bought ~= nil and own and ShopRules.freeSpot(tray) ~= nil
+		if backToTray then
+			refund = spent - (bought or 0)
+		end
 		local owner = if own then nil else Players:GetPlayerByUserId(defense:GetAttribute(ATTR.Owner) :: number)
 		sellWords.Text = if owner
 			then `{owner.DisplayName}'s`
+			elseif backToTray then `{Ui.key(SELL_KEY.Name)}To tray`
 			elseif fresh then `{Ui.key(SELL_KEY.Name)}Sell (full)`
 			else `{Ui.key(SELL_KEY.Name)}Sell`
 		sellPrice.set("Coin", tostring(refund))
@@ -775,10 +836,15 @@ function BuildController.start()
 		end
 		local number = table.find(NUMBER_KEYS, input.KeyCode)
 		local always = table.find(ALWAYS_KEYS, input.KeyCode)
-		local picked = if number then slots[number] elseif always then ALWAYS[always] else nil
-		if picked then
-			if not menuBlocks() then
-				choose(picked)
+		local traySpot = table.find(TRAY_KEYS, input.KeyCode)
+		local tile = if number and number <= Config.LOADOUT_SLOTS
+			then number
+			elseif always then Config.LOADOUT_SLOTS + always
+			elseif traySpot and traySpot <= Config.SHOP_TRAY then FIRST_TRAY + traySpot - 1
+			else nil
+		if tile then
+			if entry(tile) or tile >= FIRST_TRAY then
+				pickTile(tile)
 			end
 		elseif input.KeyCode == MENU_KEY then
 			toggleKit()
@@ -864,9 +930,16 @@ function BuildController.start()
 		return if model and model.Parent == defenses then model else nil
 	end
 
-	-- Updates the preview for `id` under the aim ray; returns the hint to show.
-	local function updatePreview(id: Types.DefenseId, ray: Ray, character: Model?, root: BasePart?): string
-		local stats = Config.DEFENSES[id]
+	-- Updates the preview for `id` under the aim ray (at `tier` and already paid for: a tray trap); returns the
+	-- hint to show.
+	local function updatePreview(
+		id: Types.DefenseId,
+		tier: number?,
+		ray: Ray,
+		character: Model?,
+		root: BasePart?
+	): string
+		local stats = (if tier then UpgradeRules.stats(id, tier) else nil) or Config.DEFENSES[id]
 		local ignore: { Instance } = { defenses }
 		if character then
 			table.insert(ignore, character)
@@ -897,7 +970,7 @@ function BuildController.start()
 		end
 
 		local occupied = occupiedCells()
-		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
+		local coins = if tier then math.huge else player:GetAttribute(ATTR.Coins) :: number? or 0
 		local pieces, turns = { { x, z } }, rotation
 		if start then
 			pieces, turns = BuildRules.line(start.x, start.z, x, z, Config.LINE_MAX)
@@ -979,9 +1052,10 @@ function BuildController.start()
 		local reaches = stats.kind == "Block"
 			or BuildRules.reachesLane(routes, center, fitted.reach) and DefenseRules.reachesGround(zone, groundY)
 
-		if previewId ~= id then
+		local look = if tier then `{id}:{tier}` else id
+		if previewId ~= look then
 			clearPreview()
-			previewId = id
+			previewId = look
 		end
 		for k, piece in pieces do
 			local cframe, size = BuildRules.bodyOf(grid, stats, piece[1], piece[2], turns)
@@ -1036,14 +1110,15 @@ function BuildController.start()
 		local combat = gui.Enabled and phase == "Combat"
 		panel.Visible = building
 		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
-		if
-			not building
-			or (selected and not LoadoutRules.slotOf(slots, selected) and not Config.DEFENSES[selected].always)
-		then
+		local trayItem = selectedSpot and tray[selectedSpot]
+		local stillThere = if selectedSpot
+			then trayItem ~= nil and trayItem.id == selected
+			else selected ~= nil and (LoadoutRules.slotOf(slots, selected) ~= nil or Config.DEFENSES[selected].always)
+		if not building or (selected and not stillThere) then
 			if selected or not combat then
 				tapRay = nil
 			end
-			selected = nil
+			selected, selectedSpot = nil, nil
 			if menuOpen then
 				setMenu(false)
 			end
@@ -1080,7 +1155,14 @@ function BuildController.start()
 			then "Pick a defense · tap one you placed to manage it"
 			else `Pick a defense · [1-{Config.LOADOUT_SLOTS}] · [{MENU_KEY.Name}] loadout`
 		if selected then
-			hint = updatePreview(selected, ray, character, if root and root:IsA("BasePart") then root else nil)
+			local item = selectedSpot and tray[selectedSpot]
+			hint = updatePreview(
+				selected,
+				if item then item.tier else nil,
+				ray,
+				character,
+				if root and root:IsA("BasePart") then root else nil
+			)
 			zoneShown = zonePart.Parent ~= nil
 		else
 			clearPreview()
@@ -1118,27 +1200,38 @@ function BuildController.start()
 		panel.Visible = building and (stacked or not managing) and not covered
 		card.Visible = managing and not covered
 		hintLabel.Visible = building and not managing and not covered
+		trayPanel.Visible = hintLabel.Visible and next(tray) ~= nil
+		local hintWidth = if trayPanel.Visible then BAR_WIDTH - TRAY_WIDTH - Ui.GAP else BAR_WIDTH
+		if hintLabel.Size.X.Offset ~= hintWidth then
+			hintLabel.Size = UDim2.fromOffset(hintWidth, HINT_HEIGHT)
+		end
 		local height = 0
 		local stack: { GuiObject } = { panel, card, hintLabel }
 		for _, object in stack do
 			if object.Visible then
 				object.Position = UDim2.new(0, 0, 1, -height)
-				height += object.Size.Y.Offset + Ui.GAP
+				-- The tray shares the hint's row, at its right end.
+				local rowHeight = object.Size.Y.Offset
+				if object == hintLabel and trayPanel.Visible then
+					trayPanel.Position = UDim2.new(1, 0, 1, -height)
+					rowHeight = BAR_HEIGHT
+				end
+				height += rowHeight + Ui.GAP
 			end
 		end
 		height = math.max(height - Ui.GAP, 1)
-		if spot.Size.Y.Offset ~= height then
-			spot.Size = UDim2.fromOffset(BAR_WIDTH, height)
+		if bottom.Size.Y.Offset ~= height then
+			bottom.Size = UDim2.fromOffset(BAR_WIDTH, height)
 		end
 		-- Centred, or left of the touch controls (never past the left margin).
 		if Ui.touchOnly() then
 			local right = TouchControls.leftEdge() - Ui.GAP
-			local width = spot.AbsoluteSize.X
-			spot.AnchorPoint = Vector2.new(0, 1)
-			spot.Position = UDim2.new(0, math.floor(math.max(Ui.MARGIN, right - width)), 1, -Ui.MARGIN)
+			local width = bottom.AbsoluteSize.X
+			bottom.AnchorPoint = Vector2.new(0, 1)
+			bottom.Position = UDim2.new(0, math.floor(math.max(Ui.MARGIN, right - width)), 1, -Ui.MARGIN)
 		else
-			spot.AnchorPoint = Vector2.new(0.5, 1)
-			spot.Position = UDim2.new(0.5, 0, 1, -Ui.MARGIN)
+			bottom.AnchorPoint = Vector2.new(0.5, 1)
+			bottom.Position = UDim2.new(0.5, 0, 1, -Ui.MARGIN)
 		end
 		if highlight.Adornee ~= hovered then
 			highlight:Destroy()
@@ -1150,7 +1243,9 @@ function BuildController.start()
 		placeButton.Visible = building and selected ~= nil
 		turnButton.Visible = placeButton.Visible
 		cancelButton.Visible = placeButton.Visible
-		lineButton.Visible = placeButton.Visible and Config.DEFENSES[selected :: string].line == true
+		lineButton.Visible = placeButton.Visible
+			and selectedSpot == nil
+			and Config.DEFENSES[selected :: string].line == true
 		lineButton.Text = if lineStart then "LINE\nOFF" else "LINE"
 		Ui.paint(lineButton, if lineStart then COLOR.Good else nil)
 		local fits = target ~= nil and target.problem == nil
@@ -1164,8 +1259,21 @@ function BuildController.start()
 		})
 
 		for index, tile in tiles do
-			local id = entry(index)
+			local id, spot = entry(index)
 			local stats = id and Config.DEFENSES[id]
+			if spot then
+				-- A tray spot: paid for, its tier top right; empty ones faded.
+				local item = tray[spot]
+				tile.set(id, {
+					key = if keys then tostring(Config.LOADOUT_SLOTS + spot) else nil,
+					mark = if item and item.tier > 0 then `T{item.tier}` else nil,
+					faded = item == nil,
+					rimmed = item ~= nil and spot == selectedSpot,
+					level = false,
+					empty = "",
+				})
+				continue
+			end
 			local affordable = stats ~= nil and coins >= stats.cost
 			tile.set(id, {
 				key = if not keys
@@ -1174,7 +1282,7 @@ function BuildController.start()
 					else ALWAYS_KEYS[index - Config.LOADOUT_SLOTS].Name,
 				price = if stats then { icon = "Coin", text = tostring(stats.cost) } else nil,
 				faded = stats ~= nil and not affordable,
-				rimmed = stats ~= nil and id == selected,
+				rimmed = stats ~= nil and id == selected and selectedSpot == nil,
 				level = false,
 				empty = "",
 			})

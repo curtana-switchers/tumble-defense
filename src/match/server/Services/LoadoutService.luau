@@ -4,10 +4,10 @@
 -- (DefenseService.place); defenses already placed stay put when a slot changes. In the build phase the shop's
 -- Loadout tab (at a stall, MatchService's `canSwap`) swaps the weapon (RequestEquipWeapon) or a trap in any open
 -- slot (RequestSetTrap) for LoadoutRules.swapCost coins: free until wave 1 starts. In the Studio sandbox any weapon
--- or trap goes in any slot for free (LoadoutRules.pool). The shop (ShopService) fills or replaces slots (`setTrap`).
+-- or trap goes in any slot for free (LoadoutRules.pool). The shop's one-time traps don't use slots (ShopService).
 -- Picks come from the player's pool: the starter forms plus their unlocks (Common.Unlocks); `checkUnlocks` swaps out locked
 -- picks that arrived in teleport data (which passes through the client) once their profile loads, and empties the
--- slots their account level hasn't opened (LoadoutRules.openSlots; the shop can't fill those either).
+-- slots their account level hasn't opened (LoadoutRules.openSlots).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -69,16 +69,6 @@ end
 -- How many of `player`'s slots (from 1) are open (LoadoutRules.openSlots; all in the sandbox).
 function LoadoutService.openSlots(player: Player): number
 	return LoadoutRules.openSlots(player:GetAttributes(), sandboxMode)
-end
-
--- Puts `id` in `player`'s slot `index`, replacing what was there. The caller checks it is allowed.
-function LoadoutService.setTrap(player: Player, index: number, id: Types.DefenseId)
-	local own = slots[player]
-	if own then
-		local new = table.clone(own)
-		new[index] = id
-		setSlots(player, new)
-	end
 end
 
 -- Once `player`'s profile loads, replaces the starting weapon and starter traps they joined with (still where they

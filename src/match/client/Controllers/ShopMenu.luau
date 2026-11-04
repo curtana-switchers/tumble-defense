@@ -3,14 +3,14 @@
 -- (Components/ShopStall) opens the Offers tab, C or the trap bar's weapon slot (BuildController, `toggleLoadout`)
 -- the Loadout tab, and only near a stall (`addStall`, Config.SHOP_RANGE) in the build phase. The header holds the
 -- two tabs, the player's coins and the X; the loadout bar (LoadoutBar) runs along the bottom.
--- Offers: this build phase's offers (ShopRules.readOffers): each the form's square picture (FormTile, its price in
--- a corner, an eye badge on a Preview: a form not unlocked, for this run only), its name (two lines if it needs
--- them) and rows of icon tags (Codex): a trap's family and place cost, a weapon's type (Swap: it replaces yours);
--- short offers (a phone) one row, the family or Swap icon. Then the reroll button (a die over its coin price,
--- rising each time: ShopRules.rerollCost; RequestRerollShop). Tapping an offer buys it (RequestBuyOffer) and it flies
--- into its slot: a weapon replaces the current one, a trap goes into the first empty slot, and with all full the
--- slots wiggle until one is tapped to replace (or a slot tapped first, an empty one too, is where it goes).
--- Loadout: swaps the weapon and traps (LoadoutSwap) for LoadoutRules.swapCost coins; tapping the bar's weapon slot
+-- Offers: this build phase's one-time traps (ShopRules.readOffers): each the form's square picture (FormTile, its
+-- price in a corner, an eye badge on a Preview: a form not unlocked, try it this run), its name (two lines if it
+-- needs them) and rows of icon tags (Codex): its family and tier; short offers (a phone) one row of both. Then the
+-- Core Patch (the Core icon over its price: once a build phase for the team, ShopRules.patchProblem;
+-- RequestCorePatch) and the reroll button (a die over its coin price, rising each time: ShopRules.rerollCost;
+-- RequestRerollShop). Tapping an offer buys it into the tray (RequestBuyOffer; the trap bar shows the tray,
+-- BuildController); a full tray refuses.
+-- Loadout: swaps the weapon and traps (LoadoutSwap) for LoadoutRules.swapCost coins; tapping a slot of the bar
 -- on the Offers tab goes there.
 -- Refusals show a toast (Ui.toast) with the reason. It frees the cursor (CameraController.setMenuOpen) and closes
 -- on its X, C on the Loadout tab, when the build phase ends, the player walks Config.SHOP_RANGE studs from the
@@ -38,6 +38,7 @@ local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
+local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local COLOR = Ui.COLOR
@@ -61,7 +62,7 @@ local OFF_TEXT = 0.45
 
 local ShopMenu = {}
 
--- Opened; a buy or reroll sent; a buy or reroll refused for lack of coins.
+-- Opened; a buy, reroll or Core Patch sent; one refused for lack of coins.
 export type ShopEvent = "Open" | "Buy" | "Reroll" | "Refused"
 export type Tab = "Offers" | "Loadout"
 type Listener = (at: BasePart, event: ShopEvent) -> ()
@@ -89,30 +90,23 @@ end
 -- An icon tag on an offer: its icon (none: text alone), text and colour (default cream).
 type Tag = { icon: Icons.Kind?, text: string, color: Color3? }
 
--- An offer's tag rows (its price is on its picture), top to bottom: full, a trap's family over its place cost, a
--- weapon's type (Swap); `compact`, one row: the family or Swap icon alone.
-local function tagsFor(id: string, compact: boolean): { { Tag } }
-	local defense = Config.DEFENSES[id]
-	local weapon = Config.WEAPONS[id]
-	local family = defense and defense.family
-	local familyIcon: Icons.Kind? = if family then Icons.family(family) else nil
+-- An offer's tag rows (its price is on its picture), top to bottom: full, its family over its tier; `compact`,
+-- one row: the family icon and the tier.
+local function tagsFor(item: ShopRules.Item, compact: boolean): { { Tag } }
+	local family = Config.DEFENSES[item.id].family
+	local familyIcon: Icons.Kind? = Icons.family(family)
+	local tier: Tag = { icon = "Tier", text = `{item.tier}/{UpgradeRules.MAX_TIER}`, color = COLOR.Brass }
 	if compact then
-		local marker: Tag = if defense
-			then { icon = familyIcon, text = if familyIcon then "" else family }
-			else { icon = "Swap", text = "" }
-		return { { marker } }
+		return { { { icon = familyIcon, text = if familyIcon then "" else family }, tier } }
 	end
-	if defense then
-		return { { { icon = familyIcon, text = family } }, { { icon = "Place", text = tostring(defense.cost) } } }
-	end
-	return { { { icon = "Swap", text = WeaponRules.framework(weapon).displayName } } }
+	return { { { icon = familyIcon, text = family } }, { tier } }
 end
 
 export type Offer = {
 	button: TextButton,
-	-- Shows item `id` (nil: bought, `name` alone) with `rows` of tags, the eye badge on a `preview`; faded unless
-	-- `usable`, rimmed while `rimmed`.
-	set: (id: string?, name: string, rows: { { Tag } }, preview: boolean, usable: boolean, rimmed: boolean) -> (),
+	-- Shows `item` (nil: bought, `name` alone) with `rows` of tags, the eye badge on a `preview`; faded unless
+	-- `usable`.
+	set: (item: ShopRules.Item?, name: string, rows: { { Tag } }, preview: boolean, usable: boolean) -> (),
 	-- Its picture `icon` across, with room for `rows` rows of tags under the name.
 	layout: (icon: number, rows: number) -> (),
 }
@@ -153,23 +147,16 @@ local function makeOffer(panel: Instance, name: string): Offer
 			tags[row][column] = tag
 		end
 	end
-	local function set(
-		id: string?,
-		nameText: string,
-		rows: { { Tag } },
-		preview: boolean,
-		usable: boolean,
-		rimmed: boolean
-	)
-		local price = if id then ShopRules.price(id) else nil
-		tile.set(id, {
+	local function set(item: ShopRules.Item?, nameText: string, rows: { { Tag } }, preview: boolean, usable: boolean)
+		local price = if item then ShopRules.price(item.id, item.tier) else nil
+		tile.set(if item then item.id else nil, {
 			preview = preview,
 			price = if price then { icon = "Coin", text = tostring(price) } else nil,
-			faded = not (usable or rimmed),
+			faded = not usable,
 			empty = "",
 		})
 		title.Text = nameText
-		local faded = if usable or rimmed then 0 else OFF_TEXT
+		local faded = if usable then 0 else OFF_TEXT
 		title.TextTransparency = faded
 		for row, frame in rowFrames do
 			local wanted = rows[row]
@@ -184,8 +171,7 @@ local function makeOffer(panel: Instance, name: string): Offer
 				end
 			end
 		end
-		Ui.paint(button, if usable or rimmed then nil else COLOR.Off)
-		Ui.highlight(button, rimmed)
+		Ui.paint(button, if usable then nil else COLOR.Off)
 	end
 
 	local function layout(iconSize: number, rows: number)
@@ -292,6 +278,7 @@ function ShopMenu.start()
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	local buyOffer = Remotes.get("RequestBuyOffer")
 	local reroll = Remotes.get("RequestRerollShop")
+	local corePatch = Remotes.get("RequestCorePatch")
 	local sandbox = state:GetAttribute(MatchRules.ATTR.Sandbox) == true
 
 	local screen = Ui.screen("ShopMenu", ORDER)
@@ -317,65 +304,26 @@ function ShopMenu.start()
 	coinsTag.frame.AnchorPoint = Vector2.new(1, 0.5)
 	coinsTag.label.TextColor3 = COLOR.Coin
 
-	-- The offer waiting for a slot to be tapped (all were full), and a slot tapped first.
-	local pending: { index: number, id: string }? = nil
-	local picked: number? = nil
-
 	local function deny(text: string)
 		Ui.toast(text)
 		Sounds.play("PlaceDenied")
+	end
+	local function short(cost: number)
+		deny(`Not enough coins · need {cost}`)
+		emit("Refused")
+		OfferCard.report("ShortCoins")
 	end
 
 	local offerItems: { Offer } = {}
 	local swap: LoadoutSwap.Swap
 	local bar: LoadoutBar.Bar
 
-	-- Buys offer `index` (item `id`) into trap slot `slot` (ignored for a weapon), or says why not.
-	local function buy(index: number, id: string, slot: number)
-		pending, picked = nil, nil
-		local attributes = player:GetAttributes()
-		local slots = LoadoutRules.readSlots(attributes)
-		local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
-		local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
-		local open = LoadoutRules.openSlots(attributes, sandbox)
-		local problem = ShopRules.buyProblem(id, slots, weapon, slot, coins, open)
-		if problem == "TooPoor" then
-			deny(`Not enough coins · need {ShopRules.price(id)}`)
-			emit("Refused")
-			OfferCard.report("ShortCoins")
-		elseif problem == "BadSlot" then
-			deny(if slot > open then LoadoutRules.closedText(slot) else "Fill your empty slots first")
-		elseif problem then
-			deny(if problem == "Owned" then "You already have it" else "Already bought")
-		else
-			buyOffer:FireServer(index, slot)
-			Sounds.play("ShopBuy")
-			emit("Buy")
-			bar.fly(offerItems[index].button, id, if ShopRules.isWeapon(id) then LoadoutBar.WEAPON else slot)
-		end
-	end
-
+	-- Any slot tapped: the Loadout tab, swapping that slot.
 	bar = LoadoutBar.new(panel, function(slot)
-		if tab == "Loadout" or slot == LoadoutBar.WEAPON then
-			if tab ~= "Loadout" then
-				showTab("Loadout")
-			end
-			swap.onSlot(slot)
-			return
+		if tab ~= "Loadout" then
+			showTab("Loadout")
 		end
-		local attributes = player:GetAttributes()
-		local slots = LoadoutRules.readSlots(attributes)
-		local open = LoadoutRules.openSlots(attributes, sandbox)
-		if slot > open then
-			pending, picked = nil, nil
-			deny(LoadoutRules.closedText(slot))
-		elseif pending then
-			buy(pending.index, pending.id, slot)
-		elseif ShopRules.emptySlot(slots, open) and slots[slot] then
-			deny("Fill your empty slots first")
-		else
-			picked = if picked == slot then nil else slot
-		end
+		swap.onSlot(slot)
 	end)
 	swap = LoadoutSwap.new(panel, bar, {
 		swapCost = function()
@@ -396,33 +344,73 @@ function ShopMenu.start()
 		local item = makeOffer(panel, `Offer{index}`)
 		item.button.Activated:Connect(function()
 			local attributes = player:GetAttributes()
-			local id = ShopRules.readOffers(attributes)[index]
-			if not id then
-				deny("Already bought")
-				return
-			end
-			if pending and pending.index == index then
-				pending = nil
-				return
-			end
-			local slots = LoadoutRules.readSlots(attributes)
-			local open = LoadoutRules.openSlots(attributes, sandbox)
-			local slot = picked or ShopRules.emptySlot(slots, open)
-			if slot or ShopRules.isWeapon(id) then
-				buy(index, id, slot or 1)
-				return
-			end
-			-- All slots full: refuse now if it can't be bought into any of them, else wait for a slot tap.
-			local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
+			local offer = ShopRules.readOffers(attributes)[index]
 			local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
-			if ShopRules.buyProblem(id, slots, weapon, 1, coins, open) then
-				buy(index, id, 1)
+			local problem = ShopRules.buyProblem(offer, ShopRules.readTray(attributes), coins)
+			if problem == "Sold" or not offer then
+				deny("Already bought")
+			elseif problem == "TrayFull" then
+				deny("Tray full · place a bought trap first")
+			elseif problem == "TooPoor" then
+				short(ShopRules.price(offer.id, offer.tier))
 			else
-				pending = { index = index, id = id }
+				buyOffer:FireServer(index)
+				Sounds.play("ShopBuy")
+				emit("Buy")
 			end
 		end)
 		offerItems[index] = item
 	end
+
+	-- The Core Patch: the Core icon over its price.
+	local patchButton = Ui.button(panel, "CorePatch")
+	local patchIcon = Icons.make(patchButton, "Core", DICE_MAX)
+	local patchPrice = Icons.tag(patchButton, "Price", "Body")
+	patchPrice.frame.AnchorPoint = Vector2.new(0.5, 1)
+	patchPrice.frame.Position = UDim2.new(0.5, 0, 1, -2)
+	local function patchState(): (ShopRules.PatchProblem?, number)
+		local patches = state:GetAttribute(ShopRules.ATTR.Patches) :: number? or 0
+		local wave = state:GetAttribute(MatchRules.ATTR.Wave) :: number? or 0
+		local problem: ShopRules.PatchProblem? = ShopRules.patchProblem(
+			wave,
+			state:GetAttribute(ShopRules.ATTR.PatchWave) :: number?,
+			state:GetAttribute(MatchRules.ATTR.CoreHp) :: number? or 0,
+			state:GetAttribute(MatchRules.ATTR.CoreMaxHp) :: number? or 0,
+			player:GetAttribute(BuildRules.ATTR.Coins) :: number? or 0,
+			patches
+		)
+		return problem, ShopRules.patchCost(patches)
+	end
+	IconTips.hold(patchButton, function()
+		local problem, cost = patchState()
+		return {
+			icon = "Core",
+			title = "Core Patch",
+			lines = {
+				{ text = `Restores {Config.CORE_PATCH.hp} Core HP` },
+				{ text = `{cost} coins · {Config.CORE_PATCH.step} more each one this run`, color = COLOR.Coin },
+				{
+					text = if problem == "Patched"
+						then "Already patched this build phase"
+						else "Once a build phase, for the whole team",
+				},
+			},
+		}
+	end, true)
+	patchButton.Activated:Connect(function()
+		local problem, cost = patchState()
+		if problem == "Patched" then
+			deny("The Core was patched this build phase")
+		elseif problem == "FullHp" then
+			deny("The Core is at full HP")
+		elseif problem == "TooPoor" then
+			short(cost)
+		else
+			corePatch:FireServer()
+			Sounds.play("ShopBuy")
+			emit("Buy")
+		end
+	end)
 
 	local rerollButton = Ui.button(panel, "Reroll")
 	local dice = Icons.make(rerollButton, "Dice", DICE_MAX)
@@ -447,19 +435,13 @@ function ShopMenu.start()
 		local cost = ShopRules.rerollCost(rerolls)
 		local coins = player:GetAttribute(BuildRules.ATTR.Coins) :: number? or 0
 		if coins < cost then
-			deny(`Not enough coins · need {cost}`)
-			emit("Refused")
-			OfferCard.report("ShortCoins")
+			short(cost)
 		else
-			pending = nil
 			reroll:FireServer()
 			emit("Reroll")
 		end
 	end)
 	showTab = function(which: Tab)
-		if which ~= tab then
-			pending, picked = nil, nil
-		end
 		swap.reset()
 		tab = which
 		for name, button in tabButtons do
@@ -471,6 +453,7 @@ function ShopMenu.start()
 			item.button.Visible = offers
 		end
 		rerollButton.Visible = offers
+		patchButton.Visible = offers
 		local list = panel:FindFirstChild("Swaps") :: GuiObject
 		list.Visible = not offers
 		if not offers then
@@ -496,8 +479,8 @@ function ShopMenu.start()
 		local offerHeight = math.min(OFFER_MAX, body)
 		local y = top + math.floor((body - offerHeight) / 2)
 		compact = offerHeight < COMPACT_BELOW
-		local x = width - Ui.PAD - REROLL_WIDTH
-		-- placeInRow insets by PAD: the offers end a gap before the column.
+		local x = width - Ui.PAD - 2 * REROLL_WIDTH - Ui.GAP
+		-- placeInRow insets by PAD: the offers end a gap before the columns (Core Patch, reroll).
 		local offersWidth = x - Ui.GAP + Ui.PAD
 		-- The picture as tall as the offer allows, clear of its rim.
 		local icon = math.min(offerHeight - 8, OFFER_TILE_MAX)
@@ -505,12 +488,15 @@ function ShopMenu.start()
 			Ui.placeInRow(item.button, offersWidth, index, Config.SHOP_OFFERS, y, offerHeight)
 			item.layout(icon, if compact then 1 else 2)
 		end
-		local rerollHeight = offerHeight
-		rerollButton.Position = UDim2.fromOffset(x, y)
-		rerollButton.Size = UDim2.fromOffset(REROLL_WIDTH, rerollHeight)
-		local diceSize = math.min(DICE_MAX, rerollHeight - REROLL_LINE - 8)
-		dice.Size = UDim2.fromOffset(diceSize, diceSize)
-		dice.Position = UDim2.new(0.5, 0, 0, 2 + diceSize / 2)
+		local iconSize = math.min(DICE_MAX, offerHeight - REROLL_LINE - 8)
+		local function column(button: GuiObject, picture: GuiObject, index: number)
+			button.Position = UDim2.fromOffset(x + (index - 1) * (REROLL_WIDTH + Ui.GAP), y)
+			button.Size = UDim2.fromOffset(REROLL_WIDTH, offerHeight)
+			picture.Size = UDim2.fromOffset(iconSize, iconSize)
+			picture.Position = UDim2.new(0.5, 0, 0, 2 + iconSize / 2)
+		end
+		column(patchButton, patchIcon, 1)
+		column(rerollButton, dice, 2)
 	end
 	Ui.fullScreen(panel, function(fill)
 		size = fill
@@ -524,7 +510,6 @@ function ShopMenu.start()
 
 	RunService.Heartbeat:Connect(function()
 		if not screen.Enabled then
-			pending, picked = nil, nil
 			swap.reset()
 			return
 		end
@@ -557,60 +542,42 @@ function ShopMenu.start()
 		local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
 		local slots = LoadoutRules.readSlots(attributes)
 		local offers = ShopRules.readOffers(attributes)
+		local tray = ShopRules.readTray(attributes)
 		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
 		local open = LoadoutRules.openSlots(attributes, sandbox)
-		local empty = ShopRules.emptySlot(slots, open)
-		if picked and empty and slots[picked] then
-			picked = nil
-		end
-		if pending and (offers[pending.index] ~= pending.id or empty) then
-			pending = nil
-		end
+		local full = ShopRules.freeSpot(tray) == nil
 
 		for index, item in offerItems do
-			local id = offers[index]
-			if not id then
-				item.set(nil, "Bought", {}, false, false, false)
+			local offer = offers[index]
+			if not offer then
+				item.set(nil, "Bought", {}, false, false)
 				continue
 			end
-			local problem = ShopRules.buyProblem(id, slots, weapon, picked or empty or 1, coins, open)
-			local owned = problem == "Owned"
-			local usable = not owned and problem ~= "TooPoor"
 			item.set(
-				id,
-				ShopRules.displayName(id),
-				if owned then { { { text = "You have it" } } } else tagsFor(id, compact),
-				not UnlockRules.has(unlocks, id),
-				usable,
-				pending ~= nil and pending.index == index
+				offer,
+				ShopRules.displayName(offer.id),
+				tagsFor(offer, compact),
+				not UnlockRules.has(unlocks, offer.id),
+				ShopRules.buyProblem(offer, tray, coins) == nil
 			)
 		end
 
-		local wiggle: { [number]: boolean } = {}
 		local closed: { [number]: boolean } = {}
 		for index = 1, Config.LOADOUT_SLOTS do
-			wiggle[index] = pending ~= nil and index <= open
 			closed[index] = index > open
-		end
-		local status, warn = "Tap an item to buy it", false
-		if pending then
-			status, warn = `Pick a slot for {ShopRules.displayName(pending.id)}`, true
-		elseif picked then
-			status = if slots[picked]
-				then `A bought trap replaces slot {picked}`
-				else `A bought trap goes in slot {picked}`
-		elseif not empty then
-			status = "Slots full · a bought trap replaces one you pick"
 		end
 		bar.update({
 			weapon = weapon,
 			slots = slots,
-			status = status,
-			warn = warn,
-			wiggle = wiggle,
-			picked = picked,
+			status = if full then "Tray full · place a bought trap first" else "Bought traps wait in your tray",
+			warn = full,
 			closed = closed,
 		})
+
+		local patchProblem, patchCost = patchState()
+		patchPrice.set("Coin", tostring(patchCost))
+		patchPrice.label.TextColor3 = COLOR.Coin
+		Ui.paint(patchButton, if patchProblem then COLOR.Off else COLOR.Good, patchProblem == nil)
 
 		local cost = ShopRules.rerollCost(attributes[ShopRules.ATTR.Rerolls] :: number? or 0)
 		rerollPrice.set("Coin", tostring(cost))

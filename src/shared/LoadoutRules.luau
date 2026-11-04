@@ -2,8 +2,8 @@
 -- Pure loadout rules plus the attribute names LoadoutService sets for clients. Testable through MCP.
 -- A loadout is a weapon (WeaponRules.ATTR.Weapon) and Config.LOADOUT_SLOTS trap slots, which keys 1-6 place.
 -- The weapon and every slot are picks from the player's pool: the starter forms plus the ones they unlocked
--- (UnlockRules). Only the slots their account level opens (`openSlots`) hold anything. A slot can also hold a form
--- bought in the shop that isn't in the pool (a Preview); a swap never replaces that one.
+-- (UnlockRules). Only the slots their account level opens (`openSlots`) hold anything. Shop traps (one-time, a
+-- Preview too) wait in the shop's tray, never in a slot (ShopRules).
 local AccountRules = require(script.Parent.AccountRules)
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
@@ -146,8 +146,8 @@ function LoadoutRules.swapCost(wave: number?): number
 end
 
 -- `slots` with trap `id` (from the pool, LoadoutRules.pool) put in slot `index`, or nil when that's no change or
--- not allowed (a slot not open, `openSlots`, default all; a trap not in the pool; a slot holding a form bought this
--- run that isn't in the pool). A trap already in another slot trades places with this slot's. `changed` is false
+-- not allowed (a slot not open, `openSlots`, default all; a trap not in the pool; a slot holding a form not in the
+-- pool). A trap already in another slot trades places with this slot's. `changed` is false
 -- for such a trade (the same traps, so free).
 function LoadoutRules.setTrap(
 	slots: { [number]: Types.DefenseId },

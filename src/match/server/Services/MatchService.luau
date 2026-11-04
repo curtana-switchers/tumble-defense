@@ -436,9 +436,9 @@ local function addPlayer(player: Player)
 	if not run and not sandbox then
 		LoadoutService.checkUnlocks(player)
 	end
-	-- Back in the same build phase: the same offers and reroll price.
+	-- The tray comes back; back in the same build phase, the same offers and reroll price too.
 	local sameShop = run ~= nil and match.phase == "Build" and run.shopFor == buildKey()
-	ShopService.add(player, if sameShop and run then run.shop else nil)
+	ShopService.add(player, run and run.shop, sameShop)
 	PerkService.add(player, run and run.perks)
 	if run then
 		BuffService.restore(player, run.buffs)
@@ -681,7 +681,21 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	end, function()
 		return match.wave
 	end, sandbox)
-	ShopService.start(canBuild, MapService.getShops(match.arena))
+	ShopService.start(canBuild, MapService.getShops(match.arena), state, {
+		coreHp = function()
+			return match.coreHp
+		end,
+		coreMaxHp = function()
+			return Config.CORE_MAX_HP
+		end,
+		healCore = function(amount: number)
+			match.coreHp = math.min(match.coreHp + amount, Config.CORE_MAX_HP)
+			state:SetAttribute(ATTR.CoreHp, match.coreHp)
+		end,
+		wave = function()
+			return match.wave
+		end,
+	})
 	EnemyService.start(match.arena, MapService.getPits(match.arena), min, max, onReachedCore)
 	RouteService.start(match.arena)
 	BossService.start(match.arena)
