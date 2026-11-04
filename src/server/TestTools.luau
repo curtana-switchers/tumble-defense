@@ -1,0 +1,84 @@
+--!strict
+-- Test builds only (Config.TEST_BUILD): runs the Test panel's tools (TestRules, shared TestPanel) for testers,
+-- so a published build can be tested on a phone: account XP, Cogs, form XP, a win, today's daily goals, the next
+-- day, and wiping your own progress (Profiles.wipe; the panel asks for a hold first). Testers are the
+-- experience's owner, Config.TESTERS, and everyone in Studio; each gets the player attribute TestRules.ATTR. The
+-- release build runs none of this and has no RequestTestTool remote.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local AccountLevel = require(script.Parent.AccountLevel)
+local Achievements = require(script.Parent.Achievements)
+local Config = require(ReplicatedStorage.Shared.Config)
+local DailyGoals = require(script.Parent.DailyGoals)
+local FormLevels = require(script.Parent.FormLevels)
+local Profiles = require(script.Parent.Profiles)
+local RemoteService = require(script.Parent.RemoteService)
+local TestRules = require(ReplicatedStorage.Shared.TestRules)
+local Validate = require(ReplicatedStorage.Shared.Validate)
+
+local AMOUNT = TestRules.AMOUNT
+
+local TestTools = {}
+
+local function isTester(player: Player): boolean
+	return RunService:IsStudio()
+		or game.CreatorType == Enum.CreatorType.User and player.UserId == game.CreatorId
+		or table.find(Config.TESTERS, player.UserId) ~= nil
+end
+
+local function run(player: Player, tool: string)
+	if tool == TestRules.WIPE then
+		Profiles.wipe(player)
+	elseif tool == "AccountXp" then
+		AccountLevel.bank(player, AMOUNT.accountXp, 0)
+	elseif tool == "Cogs" then
+		AccountLevel.grantCogs(player, AMOUNT.cogs, "TestTools")
+	elseif tool == "FormXp" then
+		local gains = {}
+		for id in Config.WEAPONS do
+			gains[id] = AMOUNT.formXp
+		end
+		for id in Config.DEFENSES do
+			gains[id] = AMOUNT.formXp
+		end
+		FormLevels.bank(player, gains)
+		Achievements.check(player)
+	elseif tool == "Win" then
+		Achievements.record(player, { wins = 1 })
+		DailyGoals.record(player, { wins = 1 })
+	elseif tool == "DailyDone" then
+		-- Everyone else on the server counts as a teammate, so the helper bonus can be tried with two players.
+		DailyGoals.finish(player, Players:GetPlayers())
+	elseif tool == "NextDay" then
+		DailyGoals.shiftDays(1)
+	end
+end
+
+-- Call once per place, after the progress modules (AccountLevel, Achievements, DailyGoals, FormLevels) start.
+function TestTools.start()
+	if not Config.TEST_BUILD then
+		return
+	end
+	local ids = { TestRules.WIPE }
+	for _, tool in TestRules.TOOLS do
+		table.insert(ids, tool.id)
+	end
+	RemoteService.listen("RequestTestTool", { Validate.oneOf(ids) }, function(player, tool)
+		if isTester(player) then
+			run(player, tool :: string)
+		end
+	end)
+	local function onPlayerAdded(player: Player)
+		if isTester(player) then
+			player:SetAttribute(TestRules.ATTR, true)
+		end
+	end
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in Players:GetPlayers() do
+		onPlayerAdded(player)
+	end
+end
+
+return TestTools

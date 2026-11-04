@@ -25,7 +25,7 @@ local REFRESH_EVERY = 60
 
 local DailyGoals = {}
 
--- Seconds added to the clock (Studio's DebugDailyDays only).
+-- Seconds added to the clock (`shiftDays`).
 local offset = 0
 
 local function today(): number
@@ -117,6 +117,30 @@ function DailyGoals.record(player: Player, counts: { [string]: number }, teammat
 	return reached
 end
 
+-- Testing only (Studio's DebugDailyDays, TestTools): moves this server's clock `days` days ahead, then refreshes
+-- everyone.
+function DailyGoals.shiftDays(days: number)
+	offset += days * DailyRules.DAY
+	for _, player in Players:GetPlayers() do
+		DailyGoals.refresh(player)
+	end
+end
+
+-- Testing only (TestTools): reaches all of `player`'s goals for today, paying them, and each of `teammates` the
+-- helper bonus.
+function DailyGoals.finish(player: Player, teammates: { Player }?)
+	DailyGoals.refresh(player)
+	local data = Profiles.get(player)
+	if not data then
+		return
+	end
+	local counts = {}
+	for _, goal in DailyRules.goals(data.daily.day, player.UserId) do
+		counts[goal.stat] = math.max(counts[goal.stat] or 0, goal.goal)
+	end
+	DailyGoals.record(player, counts, teammates)
+end
+
 -- Call once, after Profiles.start and AccountLevel.start.
 function DailyGoals.start()
 	Profiles.onLoaded(function(player)
@@ -135,10 +159,7 @@ function DailyGoals.start()
 		debugDays.Name = "DebugDailyDays"
 		debugDays.Event:Connect(function(days: unknown)
 			if typeof(days) == "number" and days == days then
-				offset += math.floor(days) * DailyRules.DAY
-				for _, player in Players:GetPlayers() do
-					DailyGoals.refresh(player)
-				end
+				DailyGoals.shiftDays(math.floor(days))
 			end
 		end)
 		debugDays.Parent = ServerStorage

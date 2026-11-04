@@ -41,6 +41,8 @@ export type Data = {
 	best: StatsRules.Best,
 	runs: number,
 	lastRun: StatsRules.Run,
+	-- Saved by a test build (Config.TEST_BUILD): the release wipes it once (Profiles).
+	tested: boolean,
 }
 
 local ProfileSchema = {}
@@ -70,6 +72,7 @@ function ProfileSchema.template(): Data
 		best = StatsRules.newBest(),
 		runs = 0,
 		lastRun = StatsRules.newRun(),
+		tested = false,
 	}
 end
 
@@ -91,6 +94,20 @@ function ProfileSchema.migrate(save: { [string]: any }): boolean
 	end
 	save.version = version
 	return true
+end
+
+-- Resets `data` in place to a fresh profile (`tested` false), keeping its purchase receipts so no purchase is
+-- granted twice.
+function ProfileSchema.wipe(data: Data)
+	local save = data :: { [string]: any }
+	local receipts = data.receipts
+	for key in table.clone(save) do
+		save[key] = nil
+	end
+	for key, value in ProfileSchema.template() :: { [string]: any } do
+		save[key] = value
+	end
+	save.receipts = receipts
 end
 
 -- Records receipt `purchaseId` in `data`, dropping the oldest past RECEIPTS_KEPT.

@@ -7,6 +7,7 @@ local Config = {}
 -- Remotes not listed in REMOTE_RATE_LIMITS use the default.
 Config.REMOTE_RATE_LIMIT_DEFAULT = { perSecond = 5, burst = 10 } :: Types.RateLimit
 Config.REMOTE_RATE_LIMITS = {
+	RequestTestTool = { perSecond = 2, burst = 4 },
 	RequestSetReady = { perSecond = 2, burst = 4 },
 	RequestEquipWeapon = { perSecond = 2, burst = 4 },
 	RequestSetStarterTrap = { perSecond = 3, burst = 5 },
@@ -38,6 +39,13 @@ Config.RANGE_RESPAWN = 1
 -- The range's weapon readout (RangeRules.activeTime): a pause between hits longer than this stops the DPS clock.
 Config.RANGE_IDLE = 2
 Config.ARENA_ORIGIN = CFrame.new()
+
+-- A test build (published playtests, TestTools): testers get the Test panel. Set false for the public release:
+-- the panel and its remote are gone, and each profile a test build saved is wiped once as it loads (Profiles), so
+-- no test progress ships.
+Config.TEST_BUILD = true
+-- Testers besides the experience's owner (UserIds). Everyone is a tester in Studio.
+Config.TESTERS = table.freeze({} :: { number })
 
 -- Place ids of the published game (Studio: Asset Manager > Places > right-click > Copy ID).
 Config.PLACE_IDS = table.freeze({ Lobby = 121236392765023, Match = 113892069936240 })

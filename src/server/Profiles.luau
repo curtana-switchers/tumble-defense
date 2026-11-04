@@ -9,6 +9,8 @@
 -- Purchases: `grantReceipt` records a developer product receipt in the profile together with what it granted,
 -- and returns only once that save has landed, so Roblox hears PurchaseGranted only for a saved purchase, and a
 -- receipt granted on any server is never granted again.
+-- Test builds (Config.TEST_BUILD) mark each profile they load `tested`; `wipe` resets a tester's profile. The
+-- release wipes a `tested` profile once as it loads, so no test progress ships.
 -- Studio never touches live data: profiles live in memory (ProfileStore.Mock) and vanish when the test stops,
 -- or, with the Workspace attribute StudioSaves on, in a separate Studio-only store (STUDIO_STATE).
 local Players = game:GetService("Players")
@@ -16,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Analytics = require(script.Parent.Analytics)
+local Config = require(ReplicatedStorage.Shared.Config)
 local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 
@@ -82,6 +85,12 @@ local function load(store: Store, player: Player)
 	end
 	profile:AddUserId(player.UserId)
 	profile:Reconcile()
+	if Config.TEST_BUILD then
+		profile.Data.tested = true
+	elseif profile.Data.tested then
+		ProfileSchema.wipe(profile.Data)
+		Analytics.event(player, "TestProfileWiped")
+	end
 	profile.OnSessionEnd:Connect(function()
 		-- Not ended here on leaving: shutdown, or another server took the profile over.
 		if profiles[player] ~= profile then
@@ -147,6 +156,25 @@ function Profiles.setLeaving(player: Player, isLeaving: boolean)
 		beforeLeaving(player, profile)
 		profile:Save()
 	end
+end
+
+-- Test builds only (TestTools): resets `player`'s profile to a fresh one (ProfileSchema.wipe, receipts kept),
+-- saves it and kicks them to rejoin with it. Nothing else of theirs is saved after: `get` and the leaving
+-- callbacks skip them from now on. Returns false when their profile isn't loaded.
+function Profiles.wipe(player: Player): boolean
+	assert(Config.TEST_BUILD, "Profiles.wipe outside a test build")
+	local profile = profiles[player]
+	if not profile or not profile:IsActive() then
+		return false
+	end
+	ProfileSchema.wipe(profile.Data)
+	profile.Data.tested = true
+	profiles[player] = nil
+	player:SetAttribute(ProfileRules.ATTR.Loaded, nil)
+	Analytics.event(player, "TestWipe")
+	profile:EndSession()
+	kick(player, "Your progress was wiped (test build). Rejoin to start fresh.")
+	return true
 end
 
 -- Grants developer product receipt `purchaseId` once: unless `player`'s profile already holds it, calls `grant`

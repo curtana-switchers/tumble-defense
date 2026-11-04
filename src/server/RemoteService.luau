@@ -28,6 +28,9 @@ function RemoteService.start()
 	local folder = Instance.new("Folder")
 	folder.Name = Remotes.FOLDER_NAME
 	for _, name in Remotes.NAMES do
+		if not Config.TEST_BUILD and table.find(Remotes.TEST_ONLY, name) then
+			continue
+		end
 		local event = Instance.new("RemoteEvent")
 		event.Name = name
 		event.Parent = folder

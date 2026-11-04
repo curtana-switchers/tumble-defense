@@ -16,6 +16,7 @@ local Profiles = require(ServerScriptService.Common.Profiles)
 local MatchService = require(script.Parent.Services.MatchService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Teleport = require(ServerScriptService.Common.Teleport)
+local TestTools = require(ServerScriptService.Common.TestTools)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Version = require(ReplicatedStorage.Shared.Version)
 
@@ -60,6 +61,7 @@ Profiles.start()
 Marketplace.start()
 MapService.start()
 MatchService.start(setup, ownSetup)
+TestTools.start()
 
 local components = script.Parent:FindFirstChild("Components")
 if components then

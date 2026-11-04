@@ -73,12 +73,17 @@ Remotes.NAMES = table.freeze({
 	-- () The server answers on the same remote with the player's saved stats (LeaderboardRules.Saved): lifetime
 	-- record, best run, runs, wins and their last run.
 	"RequestLifetimeStats",
+	-- (tool) Test builds, testers only (TestRules): use Test panel tool `tool` (a TestRules.TOOLS id or WIPE).
+	"RequestTestTool",
 	-- Server to client only: ({ LevelRules.Gain }) the form XP the match banked for this player (end screen).
 	"FormXp",
 	-- Server to client only: (AccountRules.Gain?) the account XP the match banked for this player and the reward
 	-- track levels it paid (end screen); nil when none.
 	"AccountXp",
 } :: { string })
+
+-- Remotes that exist only in a test build (Config.TEST_BUILD).
+Remotes.TEST_ONLY = table.freeze({ "RequestTestTool" } :: { string })
 
 -- Waits for a remote the server created.
 function Remotes.get(name: string): RemoteEvent

@@ -1,0 +1,24 @@
+--!strict
+-- The Test panel of a test build (Config.TEST_BUILD): its tools (TestTools runs them, TestPanel shows them) and
+-- the player attribute that marks a tester.
+local TestRules = {}
+
+export type Tool = { id: string, text: string }
+
+-- True on a tester (TestTools sets it).
+TestRules.ATTR = "Tester"
+-- Each tool, in panel order. Amounts are in AMOUNT.
+TestRules.TOOLS = table.freeze({
+	{ id = "AccountXp", text = "+1,000 account XP" },
+	{ id = "Cogs", text = "+500 Cogs" },
+	{ id = "FormXp", text = "+1,500 XP to every form" },
+	{ id = "Win", text = "Count a win (achievements, goals)" },
+	{ id = "DailyDone", text = "Finish today's daily goals" },
+	{ id = "NextDay", text = "Next day (this server's clock)" },
+} :: { Tool })
+TestRules.AMOUNT = table.freeze({ accountXp = 1000, cogs = 500, formXp = 1500 })
+-- The wipe tool's id, and how long its button must be held, in seconds.
+TestRules.WIPE = "Wipe"
+TestRules.HOLD = 3
+
+return TestRules
