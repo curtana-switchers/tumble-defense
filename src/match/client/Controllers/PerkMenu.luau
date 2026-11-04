@@ -229,6 +229,9 @@ function PerkMenu.start()
 	for _, button in { rerollButton, extraButton } do
 		Ui.paint(button, COLOR.Robux)
 	end
+	-- Held or hovered, they say what they do (IconTips).
+	rerollButton:SetAttribute("Product", "PerkReroll")
+	extraButton:SetAttribute("Product", "PerkCard")
 	local odds = Ui.label(panel, "Odds", "Random: every perk that fits is equally likely", "Small")
 	odds.TextTransparency = 0.25
 	local hint = Ui.label(panel, "Hint", "Hold a card to read it in words", "Small")

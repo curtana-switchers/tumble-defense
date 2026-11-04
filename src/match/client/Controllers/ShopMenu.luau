@@ -25,6 +25,7 @@ local RunService = game:GetService("RunService")
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
+local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutBar = require(ReplicatedStorage.Shared.LoadoutBar)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
@@ -431,6 +432,24 @@ function ShopMenu.start()
 	local rerollButton = Ui.button(panel, "Reroll")
 	local dice = Icons.make(rerollButton, "Dice", DICE_MAX)
 	local rerollPrice = Icons.tag(rerollButton, "Price", "Body")
+	-- Hovered or held: what a reroll does and what the next one costs.
+	IconTips.hold(rerollButton, function()
+		local cost = ShopRules.rerollCost(player:GetAttribute(ShopRules.ATTR.Rerolls) :: number? or 0)
+		local paid = player:GetAttribute(ShopRules.ATTR.PaidRandom) == true
+		local lines: { { text: string, color: Color3? } } = { { text = "New random offers in the shop" } }
+		if cost then
+			table.insert(lines, { text = `This build phase's first reroll: {cost} coins`, color = COLOR.Coin })
+			if paid then
+				table.insert(lines, { text = `More: {Products.priceText("Product", "ShopReroll")} each` })
+			end
+		elseif paid then
+			table.insert(lines, { text = `Price: {Products.priceText("Product", "ShopReroll")}`, color = COLOR.Coin })
+			table.insert(lines, { text = "Random: the odds are under the ?" })
+		else
+			table.insert(lines, { text = "No rerolls left this build phase", color = COLOR.Warn })
+		end
+		return { icon = "Dice", title = "Reroll", lines = lines }
+	end, true)
 	rerollPrice.frame.AnchorPoint = Vector2.new(0.5, 1)
 	rerollPrice.frame.Position = UDim2.new(0.5, 0, 1, -2)
 	rerollButton.Activated:Connect(function()

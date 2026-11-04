@@ -4,7 +4,8 @@
 -- (IconInfo, as the Codex). Pressing and holding (touch or mouse) for HOLD seconds shows the same, or over a hold
 -- area (`hold`: a perk card, a perks view row) the area's own tip (the card as sentences), or over a trap or
 -- weapon tile (a Form attribute: LoadoutBar.paintIcon, the trap bar) that form in words (FormWords); it goes when
--- the press ends. A press that became a hold never activates the button under it: those buttons are made non-interactable
+-- the press ends. A Robux button (a Product attribute: Products.describe) and a hover area (`hold` with `hover`:
+-- the shop's reroll) also show their tip when the mouse rests on them. A press that became a hold never activates the button under it: those buttons are made non-interactable
 -- until it ends, and `wasHold` tells a button's handler too. Icons behind a solid panel are left alone.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -14,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 local FormWords = require(script.Parent.FormWords)
 local IconInfo = require(script.Parent.IconInfo)
 local Icons = require(script.Parent.Icons)
+local Products = require(script.Parent.Products)
 local Ui = require(script.Parent.Ui)
 
 -- A tooltip: an icon (none for nil), a title and lines (Cream for no colour).
@@ -37,14 +39,27 @@ local ORDER = 50
 local IconTips = {}
 
 local areas: { [GuiObject]: () -> Tip? } = {}
+-- Hold areas that show their tip on hover too.
+local hoverAreas: { [GuiObject]: boolean } = {}
 local held = false
 
--- Shows `tip` for a hold anywhere on `object` (instead of the icon's own), for as long as `object` exists.
-function IconTips.hold(object: GuiObject, tip: () -> Tip?)
+-- Shows `tip` for a hold anywhere on `object` (instead of the icon's own), and with `hover` when the mouse rests
+-- on it too, for as long as `object` exists.
+function IconTips.hold(object: GuiObject, tip: () -> Tip?, hover: boolean?)
 	areas[object] = tip
+	hoverAreas[object] = hover == true
 	object.Destroying:Connect(function()
 		areas[object] = nil
+		hoverAreas[object] = nil
 	end)
+end
+
+-- Product `key`'s tip: its name, what it does and its price (Products).
+function IconTips.productTip(key: string): Tip
+	local name, text = Products.describe(key)
+	local lines = { { text = text } }
+	table.insert(lines, { text = `Price: {Products.priceText("Product", key)}`, color = Ui.COLOR.Coin })
+	return { title = name, lines = lines }
 end
 
 -- True when the last press became a hold (a button's handler skips it); reset by the next press.
@@ -71,30 +86,33 @@ function IconTips.formTip(id: string): Tip?
 	return { icon = words.icon, title = words.title, lines = lines }
 end
 
--- The icon kind, hold area, form and buttons under screen point `point` (in input coordinates), down to the
--- first solid object that is none of them.
-local function under(point: Vector2): (string?, GuiObject?, string?, { GuiButton })
+-- What's under a point: the first icon kind, hold area, form and product, and every button.
+type Found = { kind: string?, area: GuiObject?, form: string?, product: string?, buttons: { GuiButton } }
+
+-- What's under screen point `point` (in input coordinates), down to the first solid object that is no icon.
+local function under(point: Vector2): Found
+	local found: Found = { buttons = {} }
 	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	if not playerGui then
-		return nil, nil, nil, {}
+		return found
 	end
-	local kind: string? = nil
-	local area: GuiObject? = nil
-	local form: string? = nil
-	local buttons: { GuiButton } = {}
 	for _, object in playerGui:GetGuiObjectsAtPosition(point.X, point.Y) do
 		if object:FindFirstAncestor("IconTips") then
 			continue
 		end
 		if object:IsA("GuiButton") then
-			table.insert(buttons, object)
+			table.insert(found.buttons, object)
 		end
-		if not area and areas[object] then
-			area = object
+		if not found.area and areas[object] then
+			found.area = object
 		end
-		local formId = object:GetAttribute("Form")
-		if not form and type(formId) == "string" then
-			form = formId
+		local form = object:GetAttribute("Form")
+		if not found.form and type(form) == "string" then
+			found.form = form
+		end
+		local product = object:GetAttribute("Product")
+		if not found.product and type(product) == "string" then
+			found.product = product
 		end
 		local icon = object:GetAttribute("Icon")
 		local parent = object.Parent
@@ -102,12 +120,12 @@ local function under(point: Vector2): (string?, GuiObject?, string?, { GuiButton
 			icon = parent:GetAttribute("Icon")
 		end
 		if type(icon) == "string" then
-			kind = kind or icon
+			found.kind = found.kind or icon
 		elseif object.BackgroundTransparency < 0.95 then
 			break
 		end
 	end
-	return kind, area, form, buttons
+	return found
 end
 
 -- Call once per place.
@@ -210,8 +228,8 @@ function IconTips.start()
 		panel.Position = UDim2.fromOffset(x, math.clamp(y, EDGE, math.max(EDGE, screen.Y - size.Y - EDGE)))
 	end)
 
-	-- Hover (mouse): the icon under a resting pointer, and since when.
-	local hoverKind: string? = nil
+	-- Hover (mouse): what's under a resting pointer (a hover area, an icon kind or "Product:key"), and since when.
+	local hoverTarget: any = nil
 	local hoverSince = 0
 	local lastLook = 0
 	-- The press now: where it began and is, when, and the buttons made non-interactable by its hold.
@@ -245,7 +263,7 @@ function IconTips.start()
 			pressing = input
 			pressStart = Vector2.new(input.Position.X, input.Position.Y)
 			pressAt = os.clock()
-			hoverKind = nil
+			hoverTarget = nil
 			hide()
 		end
 	end)
@@ -264,12 +282,14 @@ function IconTips.start()
 			if not holding and (point - pressStart).Magnitude > SLOP then
 				pressing = nil
 			elseif not holding and os.clock() - pressAt >= HOLD then
-				local kind, area, form, buttons = under(pressStart)
-				local makeTip = if area then areas[area] else nil
+				local found = under(pressStart)
+				local buttons = found.buttons
+				local makeTip = if found.area then areas[found.area] else nil
 				local tip = if makeTip
 					then makeTip()
-					elseif form then IconTips.formTip(form)
-					elseif kind then IconTips.iconTip(kind)
+					elseif found.form then IconTips.formTip(found.form)
+					elseif found.product then IconTips.productTip(found.product)
+					elseif found.kind then IconTips.iconTip(found.kind)
 					else nil
 				if tip then
 					holding, held = true, true
@@ -291,12 +311,20 @@ function IconTips.start()
 		end
 		lastLook = os.clock()
 		local mouse = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
-		local kind = under(mouse)
-		if kind ~= hoverKind then
-			hoverKind, hoverSince = kind, os.clock()
+		-- A hover area first (its icons are part of it), then an icon, then a Robux button.
+		local found = under(mouse)
+		local area = if found.area and hoverAreas[found.area] then found.area else nil
+		local target: any = area or found.kind or (if found.product then `Product:{found.product}` else nil)
+		if target ~= hoverTarget then
+			hoverTarget, hoverSince = target, os.clock()
 			hide()
-		elseif kind and not gui.Enabled and os.clock() - hoverSince >= HOVER then
-			local tip = IconTips.iconTip(kind)
+		elseif target and not gui.Enabled and os.clock() - hoverSince >= HOVER then
+			local makeTip = if area then areas[area] else nil
+			local tip = if makeTip
+				then makeTip()
+				elseif found.kind then IconTips.iconTip(found.kind)
+				elseif found.product then IconTips.productTip(found.product)
+				else nil
 			if tip then
 				show(tip, mouse)
 			end

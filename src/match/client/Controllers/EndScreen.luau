@@ -132,6 +132,8 @@ function EndScreen.start()
 	local offerLabel = Ui.line(panel, "Offer", OFFER_Y, 26)
 	local buyButton = Ui.button(panel, "Buy")
 	Ui.paint(buyButton, COLOR.Robux)
+	-- Held or hovered, it says what Second Chance does (IconTips).
+	buyButton:SetAttribute("Product", "BuyIn")
 	local declineButton = Ui.button(panel, "Decline")
 	local buttonsX = (WIDTH - BUY_WIDTH - DECLINE_WIDTH - Ui.GAP) / 2
 	buyButton.Position = UDim2.fromOffset(buttonsX, OFFER_BUTTONS_Y)

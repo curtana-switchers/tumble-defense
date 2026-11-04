@@ -1,5 +1,6 @@
 --!strict
--- Prices of Config.PRODUCTS and Config.PASSES, read from Roblox (Managed Pricing sets them, and regional
+-- What each of Config.PRODUCTS does (`describe`, for its buttons' tips). Prices of Config.PRODUCTS and
+-- Config.PASSES, read from Roblox (Managed Pricing sets them, and regional
 -- pricing means each player sees their own, so clients read their own). Lookups start on first use and
 -- are cached; until one lands (or for a placeholder id 0) there is no price. Also names the player
 -- attributes Marketplace sets for owned passes.
@@ -50,6 +51,24 @@ function Products.price(kind: Kind, key: string): number?
 		return nil
 	end
 	return if typeof(price) == "number" then price else nil
+end
+
+-- What each product does, in a line or two.
+local DESCRIPTIONS: { [string]: string } = {
+	ShopReroll = "New random offers in the shop. Random: the odds are under the ?",
+	BuyIn = "The whole team retries the wave from its start. One purchase saves everyone",
+	CoinPouch = `Coins for you: {Config.COIN_POUCH.base} plus {Config.COIN_POUCH.perWave} per wave`,
+	TeamPouch = `Coins for every player: {Config.COIN_POUCH.base} plus {Config.COIN_POUCH.perWave} per wave each`,
+	PerkReroll = "New perk cards for this pick. Random: every perk that fits is equally likely",
+	PerkCard = "A 4th card to pick from this round. Random: every perk that fits is equally likely",
+	SpeedBoots = `You move {math.floor((Config.SPEED_BOOTS - 1) * 100 + 0.5)}% faster for the rest of the run`,
+	Overclock = `The team's defenses attack {math.floor((1 - Config.OVERCLOCK.cooldown) * 100 + 0.5)}% faster for {Config.OVERCLOCK.seconds}s of combat (more time with each one)`,
+}
+
+-- Product `key`'s name and what it does, for its tip (IconTips).
+function Products.describe(key: string): (string, string)
+	local item = Config.PRODUCTS[key]
+	return if item then item.name else key, DESCRIPTIONS[key] or ""
 end
 
 -- The price for buttons: the Robux glyph (U+E002, drawn by every Roblox font) and the price, or "Robux" while

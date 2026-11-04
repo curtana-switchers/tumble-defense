@@ -171,6 +171,8 @@ function OfferCard.start()
 					hidden = shownEndsAt
 					takeOffer:FireServer(product)
 				end)
+				-- Held or hovered, it says what the product does (IconTips).
+				made:SetAttribute("Product", product)
 				buttons[product] = made
 				button = made
 			end
