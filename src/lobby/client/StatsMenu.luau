@@ -2,7 +2,7 @@
 -- Lobby: the stats menu, two tabs drawn by StatsPanel. Lifetime: your runs, wins, best run and every form's stats
 -- over all your runs. Last Match: the stats screen of your previous match as it ended (or as you left it), the
 -- whole team's table included. Asks the server for your saved stats each time it opens (RequestLifetimeStats).
--- AccountPanel opens and closes it (`new`).
+-- LobbyHud opens and closes it (`new`).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

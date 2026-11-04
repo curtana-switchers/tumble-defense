@@ -2,7 +2,7 @@
 -- Lobby: the unlock viewer, a menu of every locked weapon and trap (UnlockRules.LOCKED) with its Cog price, the
 -- ones already unlocked ticked. Tapping a locked one picks it; the button under the list unlocks it
 -- (RequestUnlockForm), and a toast says when it joined the starter picks. Reads the player attributes
--- UnlockRules.ATTR.Unlocks and AccountRules.ATTR.Cogs. AccountPanel opens and closes it (`new`).
+-- UnlockRules.ATTR.Unlocks and AccountRules.ATTR.Cogs. LobbyHud opens and closes it (`new`).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

@@ -26,6 +26,8 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestUnlockForm = { perSecond = 1, burst = 3 },
 	RequestEquipTitle = { perSecond = 2, burst = 4 },
 	RequestLifetimeStats = { perSecond = 1, burst = 3 },
+	RequestParty = { perSecond = 3, burst = 6 },
+	RequestMarkSeen = { perSecond = 2, burst = 6 },
 } :: { [string]: Types.RateLimit }
 
 -- Maps. Every GridSurface's X and Z size must be a multiple of the cell size.
@@ -59,7 +61,9 @@ Config.RANGE_NOTE_TIME = 600
 -- Match flow. Times are in seconds.
 Config.MATCH_TICK = 0.1
 Config.SURVIVAL_MAX_PLAYERS = 6
-Config.QUEUE_COUNTDOWN = 10
+-- Lobby pad parties (PartyRules): seconds a kicked player is kept out of the party that kicked them (a new
+-- party starts with none).
+Config.PARTY = table.freeze({ kickBan = 300 })
 -- How far above the pad's top a player's root part still counts as on the pad.
 Config.QUEUE_PAD_HEIGHT = 8
 -- The build phase waits for a ready player, then counts down this long (or ends once everyone is ready).

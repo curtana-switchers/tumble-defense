@@ -1,0 +1,125 @@
+--!strict
+-- Lobby parties on the queue pads (QueueService), pure logic. A player standing on a pad may create a party or
+-- join an open one there; the leader (who created it, or the next member if they leave) sets its size, makes it
+-- friends only, kicks members (who can't rejoin it for Config.PARTY.kickBan seconds), cancels it or starts the
+-- match. Leaving the pad leaves the party. The server mirrors each pad's parties in the pad attribute
+-- ATTR.Parties and each player's pad (its ATTR.PadId, 0 for none) in the player attribute ATTR.Pad.
+local Config = require(script.Parent.Config)
+
+export type Party = {
+	-- Members' UserIds, the leader first.
+	members: { number },
+	size: number,
+	friendsOnly: boolean,
+	-- UserIds kicked and still kept out.
+	kicked: { number },
+}
+
+export type Problem = "Full" | "Kicked" | "NotFriend" | "InParty"
+
+export type Action = "Create" | "Join" | "Leave" | "Size" | "Friends" | "Kick" | "Start" | "Cancel"
+
+local PartyRules = {}
+
+PartyRules.ATTR = table.freeze({
+	-- Pad: the pad's number, set by the server.
+	PadId = "PadId",
+	-- Pad: its parties (PartyRules.encode).
+	Parties = "Parties",
+	-- Player: the PadId of the pad they stand on and may queue from (0 for none).
+	Pad = "PartyPad",
+})
+
+PartyRules.ACTIONS =
+	table.freeze({ "Create", "Join", "Leave", "Size", "Friends", "Kick", "Start", "Cancel" } :: { string })
+PartyRules.MIN_SIZE = 1
+PartyRules.MAX_SIZE = Config.SURVIVAL_MAX_PLAYERS
+
+function PartyRules.new(leader: number): Party
+	return { members = { leader }, size = PartyRules.MAX_SIZE, friendsOnly = false, kicked = {} }
+end
+
+function PartyRules.leader(party: Party): number
+	return party.members[1]
+end
+
+-- Why `userId` can't join `party` (nil: they can). `isFriend` says whether they are the leader's friend.
+function PartyRules.problem(party: Party, userId: number, isFriend: boolean): Problem?
+	if table.find(party.members, userId) then
+		return "InParty"
+	elseif table.find(party.kicked, userId) then
+		return "Kicked"
+	elseif #party.members >= party.size then
+		return "Full"
+	elseif party.friendsOnly and not isFriend then
+		return "NotFriend"
+	end
+	return nil
+end
+
+-- The size `wanted` clamped to what the party allows now (never under its members).
+function PartyRules.clampSize(party: Party, wanted: number): number
+	return math.clamp(math.floor(wanted), math.max(PartyRules.MIN_SIZE, #party.members), PartyRules.MAX_SIZE)
+end
+
+local function ids(list: { number }): string
+	local parts = table.create(#list)
+	for index, id in list do
+		parts[index] = tostring(id)
+	end
+	return table.concat(parts, ".")
+end
+
+local function decodeIds(text: string): { number }
+	local list = {}
+	for _, part in string.split(text, ".") do
+		local id = tonumber(part)
+		if id and id == math.floor(id) and not table.find(list, id) then
+			table.insert(list, id)
+		end
+	end
+	return list
+end
+
+-- The ATTR.Parties value: "size:friends:members:kicked" per party, joined by ";" (ids by ".").
+function PartyRules.encode(parties: { Party }): string
+	local parts = table.create(#parties)
+	for index, party in parties do
+		parts[index] = `{party.size}:{if party.friendsOnly then 1 else 0}:{ids(party.members)}:{ids(party.kicked)}`
+	end
+	return table.concat(parts, ";")
+end
+
+-- The parties in an ATTR.Parties value; malformed ones are dropped.
+function PartyRules.decode(value: unknown): { Party }
+	local parties = {}
+	if type(value) ~= "string" or value == "" then
+		return parties
+	end
+	for _, text in string.split(value, ";") do
+		local fields = string.split(text, ":")
+		local size = tonumber(fields[1])
+		local members = decodeIds(fields[3] or "")
+		if #fields == 4 and size and #members > 0 then
+			table.insert(parties, {
+				members = members,
+				size = math.clamp(math.floor(size), PartyRules.MIN_SIZE, PartyRules.MAX_SIZE),
+				friendsOnly = fields[2] == "1",
+				kicked = decodeIds(fields[4]),
+			})
+		end
+	end
+	return parties
+end
+
+-- The party `userId` is in, and its index, or nil.
+function PartyRules.find(parties: { Party }, userId: number): (Party?, number?)
+	for index, party in parties do
+		if table.find(party.members, userId) then
+			return party, index
+		end
+	end
+	return nil, nil
+end
+
+return PartyRules

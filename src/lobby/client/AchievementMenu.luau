@@ -2,7 +2,7 @@
 -- Lobby: the achievements menu. On top, the player's titles: tap one to wear it over your head (RequestEquipTitle),
 -- tap the worn one or None to take it off. Under them every achievement (Config.ACHIEVEMENTS) with what it asks,
 -- what it pays and a progress bar, earned ones in green. Reads the player attributes TitleRules.ATTR and
--- AchievementRules.ATTR. AccountPanel opens and closes it (`new`).
+-- AchievementRules.ATTR. LobbyHud opens and closes it (`new`).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

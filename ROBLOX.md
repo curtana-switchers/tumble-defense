@@ -32,7 +32,7 @@
 Two places, one repo: `lobby.project.json` and `match.project.json` (see DESIGN.md, Players).
 ```
 src/shared/        -> ReplicatedStorage.Shared    both places: Types, Config, Remotes, pure logic, Version, client UI both use
-src/server/        -> ServerScriptService.Common  both places, server-only: RemoteService, Teleport, Marketplace, Profiles, FormLevels, AccountLevel, Titles, Achievements, DailyGoals, Unlocks, LifetimeStats, Leaderboards, AdService, Offers, Analytics
+src/server/        -> ServerScriptService.Common  both places, server-only: RemoteService, Teleport, Marketplace, Profiles, Seen, FormLevels, AccountLevel, Titles, Achievements, DailyGoals, Unlocks, LifetimeStats, Leaderboards, AdService, Offers, Analytics
 vendor/            -> third-party code, mapped by the project files (ProfileStore -> Common.ProfileStore); not checked, never edited
 src/lobby/server/  -> ServerScriptService         lobby Main.server.luau, Components/, Services/
 src/lobby/client/  -> StarterPlayerScripts        lobby Main.client.luau, Components/, Controllers/
@@ -49,7 +49,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 - Server-only data never goes in `shared`, because clients can read it.
 
 ## UI
-- Build every screen with `Shared.Ui`, phone first: `Ui.screen` (safe area, clear of Roblox's top-bar buttons), `Ui.scaled` on each top-level panel (laid out in pixels for a 760x320 phone at scale 1, grown on bigger screens, times the UI Scale setting; text never under 12 px on screen), its panel/menu/button/tile/bar factories and `Ui.COLOR`. Every button at least `Ui.TOUCH` tall; a panel taller than `Ui.fitHeight()` scrolls part of itself. Anchor top-level panels to screen edges with `Ui.MARGIN`; the top right corner is `Ui.topRight` (Settings, TEST), right-edge panels go below `Ui.topRightBottom()`. Confirm risky actions with `ConfirmBox`. In the match, centre menus with `Ui.belowTop` so the top bar stays visible (`Ui.setTopReserve`, MatchHud). Settings live in `SettingsRules` (profile `settings`, `PlayerSettings` on the client). Screens not yet redesigned use `Ui.legacyScaled`/`legacyFitHeight`/`TAP` (1280x720) until 0.4.8.2-0.4.8.3 move them.
+- Build every screen with `Shared.Ui`, phone first: `Ui.screen` (safe area, clear of Roblox's top-bar buttons), `Ui.scaled` on each top-level panel (laid out in pixels for a 760x320 phone at scale 1, grown on bigger screens, times the UI Scale setting; text never under 12 px on screen), its panel/menu/button/tile/bar factories and `Ui.COLOR`. Every button at least `Ui.TOUCH` tall; a panel taller than `Ui.fitHeight()` scrolls part of itself. Anchor top-level panels to screen edges with `Ui.MARGIN`; the top right corner is `Ui.topRight` (Settings, TEST), right-edge panels go below `Ui.topRightBottom()`. Confirm risky actions with `ConfirmBox`. In the match, centre menus with `Ui.belowTop` so the top bar stays visible (`Ui.setTopReserve`, MatchHud). Settings live in `SettingsRules` (profile `settings`, `PlayerSettings` on the client). Screens not yet redesigned use `Ui.legacyScaled`/`legacyFitHeight`/`TAP` (1280x720) until 0.4.8.3 moves them.
 - Key hints go through `Ui.key`/`Ui.hint` (hidden without a keyboard or with the Key hints setting off). On touch-only screens (`Ui.onLayout`) keep the bottom corners free for touch controls and close menus with `Ui.closeButton` (phone-first menus: `phone` true, a round X inside the top right corner, so keep that corner of the header row free). Studio tests can force the touch layout and the phone-first scale with the LocalPlayer's `UiTouchTest`/`UiScaleTest` attributes (`UiScaleTest` = screen height / 320 makes the screen act like a phone).
 - Every keyboard or mouse action also needs a touch way in: a menu button, or in the match a button from `TouchControls` (`add`/`addPad` in a slot, owner sets text and visibility) calling the same function as the key.
 
@@ -69,7 +69,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 | `NoBuild` | marker volume | Grid cells whose middle lies inside it can't be built on (BuildRules.block) |
 | `ShopStall` | marker volume | A shop stall, built by the client inside it with its front (-Z) toward players; also tag it `NoBuild` |
 | `RouteGoal` | marker | Optional: where routes end instead of beside the Core (the test range: one per lane) |
-| `QueuePad` | lobby part | Match queue pad; `Mode` attribute (`"Survival"`, or `"Range"`: the test range, removed outside private servers) |
+| `QueuePad` | lobby part | Match party pad (PartyRules: standing on it opens the party card); `Mode` attribute (`"Survival"`, or `"Range"`: the test range, removed outside private servers) |
 | `LoadoutStall` | lobby part | Opens the loadout menu (E prompt, client-made) |
 | `LeaderboardBoard` | lobby marker volume | A leaderboard board, built by the client inside it with its front (-Z) toward players; its bottom 2 studs above the floor (posts reach down) |
 

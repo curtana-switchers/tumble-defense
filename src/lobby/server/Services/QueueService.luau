@@ -1,9 +1,11 @@
 --!strict
--- Match queues on the lobby pads, one per pad Mode: Survival, and Range (the test range), which only private
--- servers (and Studio) keep; elsewhere its pad is removed. When a pad's countdown ends, its party goes to
--- Teleport.toMatch. Handed-off players are skipped until they step off every pad, so a teleport that does not
--- happen (always, in Studio) cannot requeue them in a loop. While a live teleport is underway they stay skipped
--- even off the pads; one that fails for good lets them queue again.
+-- Match parties on the lobby pads (PartyRules), one pad per Mode: Survival, and Range (the test range), which only
+-- private servers (and Studio) keep; elsewhere its pad is removed. A player on a pad gets the pad's PadId in the
+-- player attribute PartyRules.ATTR.Pad; RequestParty creates, joins, leaves and (leader only) sizes, opens to
+-- friends, kicks, starts or cancels a party there. Players off the pad leave their party (a leader hands it to the
+-- next member). Starting hands the party to Teleport.toMatch. Handed-off players are skipped until they step off
+-- every pad, so a teleport that does not happen (always, in Studio) cannot requeue them in a loop. While a live
+-- teleport is underway they stay skipped even off the pads; one that fails for good lets them queue again.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,26 +15,41 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local LoadoutService = require(script.Parent.LoadoutService)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
+local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Teleport = require(ServerScriptService.Common.Teleport)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Validate = require(ReplicatedStorage.Shared.Validate)
 
-local ATTR = MatchRules.ATTR
+local ATTR = PartyRules.ATTR
 local MAPS: { [Types.MatchMode]: string } = { Survival = Config.SURVIVAL_MAP, Range = Config.RANGE_MAP }
+local MAX_USER_ID = 2 ^ 53
+
+type Entry = {
+	party: PartyRules.Party,
+	-- When each kicked UserId was kicked (os.clock()).
+	kickedAt: { [number]: number },
+}
 
 type Queue = {
 	mode: Types.MatchMode,
 	pad: BasePart,
-	-- Players on the pad, in the order they stepped on.
-	players: { Player },
-	endsAt: number,
+	id: number,
+	parties: { Entry },
+	-- The last ATTR.Parties written.
+	shown: string,
 }
 
 local QueueService = {}
 
 local queues: { Queue } = {}
+-- The queue whose pad each player stood on at the last step (eligible players only).
+local onPad: { [Player]: Queue } = {}
 local handedOff: { [Player]: true } = {}
 -- Handed-off players whose live teleport started and has not failed.
 local teleporting: { [Player]: true } = {}
+-- Whether each player is friends with a UserId, asked once.
+local friends: { [Player]: { [number]: boolean } } = {}
 
 -- The root part of a living character, or nil.
 local function getRoot(player: Player): BasePart?
@@ -45,31 +62,43 @@ local function getRoot(player: Player): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
--- Players on each pad who may queue, by pad. Forgets hand-offs for players off every pad.
-local function eligibleOnPads(): { [BasePart]: { Player } }
-	local result: { [BasePart]: { Player } } = {}
+local function isFriend(player: Player, userId: number): boolean
+	local known = friends[player]
+	if not known then
+		known = {}
+		friends[player] = known
+	end
+	local cached = known[userId]
+	if cached == nil then
+		local ok, result = pcall(player.IsFriendsWithAsync, player, userId)
+		cached = ok and result == true
+		known[userId] = cached
+	end
+	return cached
+end
+
+-- The party entry `player` is in, with its queue and index there.
+local function findEntry(player: Player): (Entry?, Queue?, number?)
 	for _, queue in queues do
-		result[queue.pad] = {}
-	end
-	for _, player in Players:GetPlayers() do
-		local root = getRoot(player)
-		local on: BasePart? = nil
-		for _, queue in queues do
-			local pad = queue.pad
-			if root and MatchRules.isOnPad(pad.CFrame, pad.Size, root.Position, Config.QUEUE_PAD_HEIGHT) then
-				on = pad
-				break
+		for index, entry in queue.parties do
+			if table.find(entry.party.members, player.UserId) then
+				return entry, queue, index
 			end
 		end
-		if not on then
-			if not teleporting[player] then
-				handedOff[player] = nil
-			end
-		elseif not handedOff[player] then
-			table.insert(result[on], player)
-		end
 	end
-	return result
+	return nil, nil, nil
+end
+
+local function show(queue: Queue)
+	local parties = table.create(#queue.parties)
+	for index, entry in queue.parties do
+		parties[index] = entry.party
+	end
+	local value = PartyRules.encode(parties)
+	if value ~= queue.shown then
+		queue.shown = value
+		queue.pad:SetAttribute(ATTR.Parties, value)
+	end
 end
 
 local function handOff(party: { Player }, mode: Types.MatchMode)
@@ -82,6 +111,8 @@ local function handOff(party: { Player }, mode: Types.MatchMode)
 		traps[tostring(player.UserId)] = LoadoutService.getTraps(player)
 		handedOff[player] = true
 		teleporting[player] = true
+		onPad[player] = nil
+		player:SetAttribute(ATTR.Pad, 0)
 	end
 	local setup: Types.MatchSetup = { mode = mode, map = MAPS[mode], party = userIds, weapons = weapons, traps = traps }
 	task.spawn(function()
@@ -93,27 +124,122 @@ local function handOff(party: { Player }, mode: Types.MatchMode)
 	end)
 end
 
+-- Finds who stands on which pad, drops party members who left theirs, ends kick bans, and shows the parties.
 local function step()
-	local time = workspace:GetServerTimeNow()
-	local eligible = eligibleOnPads()
-	for _, queue in queues do
-		queue.players = MatchRules.updateQueue(queue.players, eligible[queue.pad])
-		if #queue.players == 0 then
-			queue.endsAt = 0
-		elseif queue.endsAt == 0 then
-			queue.endsAt = time + Config.QUEUE_COUNTDOWN
-		elseif time >= queue.endsAt then
-			queue.endsAt = 0
-			local party = {}
-			for index = 1, math.min(#queue.players, Config.SURVIVAL_MAX_PLAYERS) do
-				party[index] = queue.players[index]
+	local now = os.clock()
+	for _, player in Players:GetPlayers() do
+		local root = getRoot(player)
+		local on: Queue? = nil
+		for _, queue in queues do
+			local pad = queue.pad
+			if root and MatchRules.isOnPad(pad.CFrame, pad.Size, root.Position, Config.QUEUE_PAD_HEIGHT) then
+				on = queue
+				break
 			end
-			queue.players = { table.unpack(queue.players, #party + 1) }
-			handOff(party, queue.mode)
 		end
-		queue.pad:SetAttribute(ATTR.QueueCount, math.min(#queue.players, Config.SURVIVAL_MAX_PLAYERS))
-		queue.pad:SetAttribute(ATTR.QueueEndsAt, queue.endsAt)
+		if not on and not teleporting[player] then
+			handedOff[player] = nil
+		end
+		local eligible = if on and not handedOff[player] then on else nil
+		if eligible then
+			onPad[player] = eligible
+		else
+			onPad[player] = nil
+		end
+		local id = if eligible then eligible.id else 0
+		if player:GetAttribute(ATTR.Pad) ~= id then
+			player:SetAttribute(ATTR.Pad, id)
+		end
 	end
+	for _, queue in queues do
+		for index = #queue.parties, 1, -1 do
+			local entry = queue.parties[index]
+			local members = entry.party.members
+			for at = #members, 1, -1 do
+				local player = Players:GetPlayerByUserId(members[at])
+				if not player or onPad[player] ~= queue then
+					table.remove(members, at)
+				end
+			end
+			for userId, kickedAt in entry.kickedAt do
+				if now - kickedAt >= Config.PARTY.kickBan then
+					entry.kickedAt[userId] = nil
+					table.remove(entry.party.kicked, table.find(entry.party.kicked, userId) :: number)
+				end
+			end
+			if #members == 0 then
+				table.remove(queue.parties, index)
+			end
+		end
+		show(queue)
+	end
+end
+
+local function request(player: Player, action: PartyRules.Action, userId: number?)
+	local queue = onPad[player]
+	if not queue then
+		return
+	end
+	local entry, at, index = findEntry(player)
+	if action == "Create" then
+		if not entry then
+			table.insert(queue.parties, { party = PartyRules.new(player.UserId), kickedAt = {} })
+		end
+	elseif action == "Join" then
+		if entry or not userId then
+			return
+		end
+		for _, other in queue.parties do
+			local leader = PartyRules.leader(other.party)
+			if leader == userId then
+				local friend = other.party.friendsOnly and isFriend(player, leader)
+				-- The friend check may yield: check the party again after it.
+				if
+					onPad[player] == queue
+					and not findEntry(player)
+					and PartyRules.problem(other.party, player.UserId, friend) == nil
+				then
+					table.insert(other.party.members, player.UserId)
+				end
+				break
+			end
+		end
+	elseif not entry or at ~= queue then
+		return
+	elseif action == "Leave" then
+		table.remove(entry.party.members, table.find(entry.party.members, player.UserId) :: number)
+		if #entry.party.members == 0 then
+			table.remove(queue.parties, index :: number)
+		end
+	elseif PartyRules.leader(entry.party) ~= player.UserId then
+		return
+	elseif action == "Size" and userId then
+		entry.party.size = PartyRules.clampSize(entry.party, userId)
+	elseif action == "Friends" and userId then
+		entry.party.friendsOnly = userId == 1
+	elseif action == "Kick" and userId and userId ~= player.UserId then
+		local member = table.find(entry.party.members, userId)
+		if member then
+			table.remove(entry.party.members, member)
+			if not table.find(entry.party.kicked, userId) then
+				table.insert(entry.party.kicked, userId)
+			end
+			entry.kickedAt[userId] = os.clock()
+		end
+	elseif action == "Start" then
+		table.remove(queue.parties, index :: number)
+		local party = {}
+		for _, member in entry.party.members do
+			local memberPlayer = Players:GetPlayerByUserId(member)
+			if memberPlayer and onPad[memberPlayer] == queue then
+				table.insert(party, memberPlayer)
+			end
+		end
+		handOff(party, queue.mode)
+	elseif action == "Cancel" then
+		table.remove(queue.parties, index :: number)
+	end
+	show(queue)
 end
 
 function QueueService.start()
@@ -127,7 +253,10 @@ function QueueService.start()
 		elseif mode == "Range" and not private then
 			tagged:Destroy()
 		elseif mode == "Survival" or mode == "Range" then
-			table.insert(queues, { mode = mode :: Types.MatchMode, pad = tagged, players = {}, endsAt = 0 })
+			local id = #queues + 1
+			tagged:SetAttribute(ATTR.PadId, id)
+			tagged:SetAttribute(ATTR.Parties, "")
+			table.insert(queues, { mode = mode :: Types.MatchMode, pad = tagged, id = id, parties = {}, shown = "" })
 		end
 	end
 	local survival = false
@@ -136,9 +265,18 @@ function QueueService.start()
 	end
 	assert(survival, "[QueueService] no QueuePad with Mode Survival in the lobby")
 
+	RemoteService.listen(
+		"RequestParty",
+		{ Validate.oneOf(PartyRules.ACTIONS), Validate.optional(Validate.integer(0, MAX_USER_ID)) },
+		function(player, action, userId)
+			request(player, action :: PartyRules.Action, userId :: number?)
+		end
+	)
 	Players.PlayerRemoving:Connect(function(player)
 		handedOff[player] = nil
 		teleporting[player] = nil
+		onPad[player] = nil
+		friends[player] = nil
 	end)
 	Teleport.onFailed(function(player)
 		handedOff[player] = nil

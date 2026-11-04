@@ -3,7 +3,7 @@
 -- what each pays, the reached ones in green and tomorrow's rimmed. Under it today's goals (DailyRules.goals) with
 -- what they ask, what they pay and a progress bar, done ones in green, the time until new goals, and the helper
 -- bonuses (Config.DAILY.helper) paid today. Reads the
--- player attributes DailyRules.ATTR (Common.DailyGoals). AccountPanel opens and closes it (`new`).
+-- player attributes DailyRules.ATTR (Common.DailyGoals). LobbyHud opens and closes it (`new`).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")

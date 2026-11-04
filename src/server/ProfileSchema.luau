@@ -45,6 +45,8 @@ export type Data = {
 	tested: boolean,
 	-- The Settings menu's choices that differ from the defaults, by SettingsRules id (Common.Settings).
 	settings: { [string]: string },
+	-- What each lobby tile showed when last opened, by BadgeRules tile (Common.Seen).
+	seen: { [string]: number },
 }
 
 local ProfileSchema = {}
@@ -76,6 +78,7 @@ function ProfileSchema.template(): Data
 		lastRun = StatsRules.newRun(),
 		tested = false,
 		settings = {},
+		seen = {},
 	}
 end
 

@@ -75,6 +75,12 @@ Remotes.NAMES = table.freeze({
 	-- () The server answers on the same remote with the player's saved stats (LeaderboardRules.Saved): lifetime
 	-- record, best run, runs, wins and their last run.
 	"RequestLifetimeStats",
+	-- (action, userId) Lobby, on a queue pad (PartyRules): Create or Join (the party led by `userId`) a party, Leave
+	-- it; its leader only: Size (`userId` = the new size), Friends (`userId` 1 = friends only, 0 = open), Kick
+	-- `userId`, Start the match or Cancel the party.
+	"RequestParty",
+	-- (tile) Lobby: the player opened lobby tile `tile` (BadgeRules.TILES); its badge clears (saved).
+	"RequestMarkSeen",
 	-- (tool) Test builds, testers only (TestRules): use Test panel tool `tool` (a TestRules.TOOLS id or WIPE).
 	"RequestTestTool",
 	-- Server to client only: ({ LevelRules.Gain }) the form XP the match banked for this player (end screen).

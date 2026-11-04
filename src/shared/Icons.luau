@@ -27,6 +27,12 @@ export type Kind =
 	| "Specialization"
 	| "Boon"
 	| "Dare"
+	| "Gift"
+	| "Lock"
+	| "Medal"
+	| "Calendar"
+	| "Chart"
+	| "Loadout"
 
 export type Tag = {
 	frame: Frame,
@@ -204,6 +210,75 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 	},
 	Dare = {
 		filled = { s(0.5, 0.36, 0.22, 0.54, COLOR.Cream, 0.4), circle(0.5, 0.83, 0.22, COLOR.Cream) },
+	},
+	-- The lobby tiles. A red gift with a gold ribbon (the reward track).
+	Gift = {
+		filled = {
+			circle(0.37, 0.19, 0.26, COLOR.Coin),
+			circle(0.63, 0.19, 0.26, COLOR.Coin),
+			s(0.5, 0.65, 0.74, 0.54, COLOR.Bad, 0.12),
+			s(0.5, 0.36, 0.86, 0.2, COLOR.Bad, 0.2),
+		},
+		details = { s(0.5, 0.6, 0.14, 0.64, COLOR.Coin), s(0.5, 0.36, 0.86, 0.06, Color3.fromRGB(200, 90, 74)) },
+	},
+	-- A brass padlock (unlocks).
+	Lock = {
+		filled = { circle(0.5, 0.36, 0.5, STEEL), s(0.5, 0.66, 0.72, 0.5, COLOR.Coin, 0.15) },
+		details = {
+			circle(0.5, 0.36, 0.26, COLOR.Ink),
+			circle(0.5, 0.6, 0.16, COLOR.Ink),
+			s(0.5, 0.72, 0.08, 0.18, COLOR.Ink, 0.3),
+		},
+	},
+	-- A gold medal on a ribbon (achievements).
+	Medal = {
+		filled = {
+			s(0.38, 0.26, 0.18, 0.46, COLOR.Blue, 0.1, -22),
+			s(0.62, 0.26, 0.18, 0.46, COLOR.Bad, 0.1, 22),
+			circle(0.5, 0.64, 0.6, COLOR.Coin),
+		},
+		details = {
+			circle(0.5, 0.64, 0.4, COLOR.BrassDark),
+			s(0.5, 0.64, 0.22, 0.22, COLOR.Coin, 0.1),
+			s(0.5, 0.64, 0.22, 0.22, COLOR.Coin, 0.1, 45),
+		},
+	},
+	-- A calendar page with a ticked day (daily goals).
+	Calendar = {
+		filled = {
+			s(0.5, 0.58, 0.8, 0.66, COLOR.Cream, 0.12),
+			s(0.5, 0.31, 0.8, 0.2, COLOR.Bad, 0.2),
+			s(0.32, 0.17, 0.09, 0.18, STEEL, 0.5),
+			s(0.68, 0.17, 0.09, 0.18, STEEL, 0.5),
+		},
+		details = {
+			s(0.3, 0.55, 0.12, 0.12, COLOR.Grey, 0.2),
+			s(0.5, 0.55, 0.12, 0.12, COLOR.Grey, 0.2),
+			s(0.7, 0.55, 0.12, 0.12, COLOR.Grey, 0.2),
+			s(0.3, 0.75, 0.12, 0.12, COLOR.Grey, 0.2),
+			s(0.5, 0.75, 0.12, 0.12, COLOR.Grey, 0.2),
+			circle(0.7, 0.75, 0.2, COLOR.Good),
+		},
+	},
+	-- Three rising bars on a base line (stats).
+	Chart = {
+		filled = {
+			s(0.26, 0.67, 0.18, 0.36, COLOR.Build, 0.15),
+			s(0.5, 0.57, 0.18, 0.56, COLOR.Health, 0.15),
+			s(0.74, 0.47, 0.18, 0.76, COLOR.Coin, 0.15),
+			s(0.5, 0.87, 0.9, 0.08, COLOR.Cream, 0.5),
+		},
+	},
+	-- A blue shield with a sword across it (the loadout).
+	Loadout = {
+		filled = {
+			s(0.38, 0.44, 0.54, 0.46, COLOR.Blue, 0.2),
+			s(0.38, 0.62, 0.4, 0.4, COLOR.Blue, 0.15, 45),
+			s(0.66, 0.4, 0.13, 0.68, STEEL, 0.4, 30),
+			s(0.49, 0.71, 0.32, 0.09, COLOR.Brass, 0.4, 30),
+			s(0.44, 0.8, 0.09, 0.17, COLOR.Brass, 0.4, 30),
+		},
+		details = { s(0.36, 0.52, 0.08, 0.42, COLOR.Coin), s(0.36, 0.44, 0.28, 0.08, COLOR.Coin) },
 	},
 }
 

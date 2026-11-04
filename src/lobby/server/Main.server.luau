@@ -1,5 +1,5 @@
 --!strict
--- Lobby place: mode pads hand parties off to the match place.
+-- Lobby place: parties on the mode pads go to the match place.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -14,6 +14,7 @@ local Marketplace = require(ServerScriptService.Common.Marketplace)
 local Profiles = require(ServerScriptService.Common.Profiles)
 local QueueService = require(script.Parent.Services.QueueService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
+local Seen = require(ServerScriptService.Common.Seen)
 local Settings = require(ServerScriptService.Common.Settings)
 local TestTools = require(ServerScriptService.Common.TestTools)
 local Titles = require(ServerScriptService.Common.Titles)
@@ -30,6 +31,7 @@ Achievements.start()
 DailyGoals.start()
 LifetimeStats.start(true)
 Unlocks.start(true)
+Seen.start()
 Marketplace.start()
 LoadoutService.start()
 QueueService.start()

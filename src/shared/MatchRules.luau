@@ -21,8 +21,6 @@ MatchRules.STATE_FOLDER = "MatchState"
 --     BossNext (in the build phase: the name of the boss leading the coming wave, nil for none), BossNextMini (true
 --     when that is a Mini)
 --   Player: InMatch, Ready, SurrenderVote (true/false in the running vote, nil = not voted), BuyInDeclined
--- Lobby place:
---   QueuePad: QueueCount, QueueEndsAt
 -- Times are workspace:GetServerTimeNow() values; 0 means no timer.
 MatchRules.ATTR = table.freeze({
 	Phase = "Phase",
@@ -50,8 +48,6 @@ MatchRules.ATTR = table.freeze({
 	BossNext = "BossNext",
 	BossNextMini = "BossNextMini",
 	BuyInDeclined = "BuyInDeclined",
-	QueueCount = "QueueCount",
-	QueueEndsAt = "QueueEndsAt",
 })
 
 -- The build phase ends early when there is at least one player and all of them are ready.
@@ -172,22 +168,6 @@ function MatchRules.isOnPad(padCFrame: CFrame, padSize: Vector3, position: Vecto
 		and math.abs(offset.Z) <= padSize.Z / 2
 		and offset.Y >= top
 		and offset.Y <= top + height
-end
-
--- Keeps queued entries that are still on the pad, in order, then appends newcomers.
-function MatchRules.updateQueue<T>(queue: { T }, onPad: { T }): { T }
-	local result = {}
-	for _, entry in queue do
-		if table.find(onPad, entry) then
-			table.insert(result, entry)
-		end
-	end
-	for _, entry in onPad do
-		if not table.find(result, entry) then
-			table.insert(result, entry)
-		end
-	end
-	return result
 end
 
 -- Whole seconds until `endsAt`, never negative.
