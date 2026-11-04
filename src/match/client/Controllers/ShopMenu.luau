@@ -183,7 +183,7 @@ function ShopMenu.start()
 	local panel = Ui.menu(screen, "Shop", "SHOP")
 	Ui.scaled(panel)
 
-	local close = Ui.closeButton(panel, nil, true)
+	local close = Ui.closeButton(panel)
 	close.Activated:Connect(ShopMenu.close)
 	local tabButtons: { [Tab]: TextButton } = {}
 	for index = 1, #TABS do

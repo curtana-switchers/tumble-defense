@@ -80,7 +80,7 @@ function StatsView.start()
 	fit()
 	Ui.onScale(fit)
 	Ui.scaled(panel)
-	local close = Ui.closeButton(panel, nil, true)
+	local close = Ui.closeButton(panel)
 
 	local body = Instance.new("Frame")
 	body.Name = "Body"

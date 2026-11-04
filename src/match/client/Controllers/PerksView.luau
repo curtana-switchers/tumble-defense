@@ -180,7 +180,7 @@ function PerksView.start()
 	fit()
 	Ui.onScale(fit)
 	Ui.scaled(panel)
-	local close = Ui.closeButton(panel, nil, true)
+	local close = Ui.closeButton(panel)
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "List"
 	list.Position = UDim2.fromOffset(Ui.PAD, LIST_Y)

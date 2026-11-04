@@ -85,7 +85,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 	title.Size = UDim2.new(1, -2 * Ui.PAD - Ui.TOUCH - Ui.GAP, 0, HEADER_HEIGHT)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextColor3 = COLOR.Coin
-	local close = Ui.closeButton(card, nil, true)
+	local close = Ui.closeButton(card)
 	local body = Instance.new("Frame")
 	body.Name = "Body"
 	body.BackgroundTransparency = 1

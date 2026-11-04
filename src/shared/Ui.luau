@@ -6,12 +6,9 @@
 -- (`setUserScale`), never under MIN_SCALE, so the smallest text (Small) is at least MIN_TEXT pixels on screen
 -- and a TOUCH-tall button a fingertip. A panel too big for the safe area shrinks to fit, down to MIN_SCALE; one
 -- taller than `fitHeight` should scroll part of itself instead. Inside a panel, keep laying things out in pixels.
--- Screens not yet moved to that layout are `legacyScaled` (laid out for 1280x720, shrinking to 0.55 on a phone,
--- `legacyFitHeight`, `TAP`); 0.4.8.4 moves the last (the lobby menus) over.
 -- Key hints ([F], [C] ...) only show with a keyboard and the Key hints setting on (`key`, `hint`); `onLayout`
 -- runs a function now and whenever either changes, so touch screens can keep their bottom corners free for touch
--- controls. A device with both touch and a keyboard switches with the last input it got. On legacy touch screens
--- every button is at least `TAP` panel pixels tall (`tap`).
+-- controls. A device with both touch and a keyboard switches with the last input it got.
 -- Studio tests can force the touch layout and the scale with the LocalPlayer's UiTouchTest (boolean) and
 -- UiScaleTest (number, the phone-first scale before the setting) attributes. `toast` says why an action was
 -- refused. While a menu (`menu`, `blurs`) shows, the world behind it is blurred (`setBlur` turns that off).
@@ -88,10 +85,6 @@ local GROW = 0.35
 local MIN_TEXT = 12
 local MAX_SCALE = 2.5
 local MIN_SCALE = MIN_TEXT / Ui.TEXT.Small
--- Legacy layout: the safe-area size those panels were laid out for, and how far they may shrink or grow from it.
-local LEGACY_REFERENCE = Vector2.new(1280, 720)
-local LEGACY_MIN_SCALE = 0.55
-local LEGACY_MAX_SCALE = 1.25
 -- Room kept over a panel for a menu's title plaque, in screen pixels.
 local PLAQUE_ROOM = 20
 -- The smallest a touch target should be on screen, in screen pixels.
@@ -115,18 +108,14 @@ local TILE_BADGE = 24
 
 -- The smallest button height in phone-first panels, in panel pixels: TOUCH_TARGET on screen at MIN_SCALE.
 Ui.TOUCH = math.ceil(TOUCH_TARGET / MIN_SCALE)
--- Legacy screens: smallest button height on touch screens, in panel pixels (TOUCH_TARGET at their smallest scale).
-Ui.TAP = math.ceil(TOUCH_TARGET / LEGACY_MIN_SCALE)
 
 type LayoutListener = (touch: boolean) -> ()
 
--- Each scaled panel's UIScale and the panel, phone-first and legacy.
+-- Each scaled panel's UIScale and the panel.
 local scales: { [UIScale]: GuiObject } = {}
-local legacyScales: { [UIScale]: GuiObject } = {}
 local layoutListeners: { LayoutListener } = {}
 local scaleListeners: { () -> () } = {}
 local scale = 1
-local legacyScale = 1
 -- The UI Scale setting's multiplier.
 local userScale = 1
 local keyHints = true
@@ -212,17 +201,17 @@ local function updateBlur(dt: number)
 	shown.Enabled = shown.Size > 0
 end
 
--- Each panel's scale: `base`, shrunk (down to `floor`) so one with a fixed pixel size fits `room` (legacy panels:
--- its height only; `belowTop` panels: under the reserved band).
-local function fitAll(all: { [UIScale]: GuiObject }, base: number, floor: number, room: Vector2)
-	for uiScale, object in all do
+-- Each panel's scale: `base`, shrunk (down to `floor`) so one with a fixed pixel size fits `room` (`belowTop`
+-- panels: under the reserved band).
+local function fitAll(base: number, floor: number, room: Vector2)
+	for uiScale, object in scales do
 		local fitted = base
 		local size = object.Size
 		if size.Y.Offset > 0 and size.Y.Scale == 0 then
 			local roomY = if belowTopPanels[object] then room.Y - reserved else room.Y
 			fitted = math.min(fitted, math.floor(roomY / size.Y.Offset * 100) / 100)
 		end
-		if size.X.Offset > 0 and size.X.Scale == 0 and all == scales then
+		if size.X.Offset > 0 and size.X.Scale == 0 then
 			fitted = math.min(fitted, math.floor(room.X / size.X.Offset * 100) / 100)
 		end
 		fitted = math.max(fitted, math.min(floor, base))
@@ -245,15 +234,8 @@ local function rescale(dt: number)
 		base = forced
 	end
 	local nextScale = math.clamp(math.round(base * userScale * 100) / 100, MIN_SCALE, MAX_SCALE)
-	local legacyFit = math.min(size.X / LEGACY_REFERENCE.X, size.Y / LEGACY_REFERENCE.Y)
-	local legacyBase = math.clamp(math.round(legacyFit * 100) / 100, LEGACY_MIN_SCALE, LEGACY_MAX_SCALE)
-	if typeof(forced) == "number" then
-		-- A phone-first scale of 1 is a phone, where legacy panels sit at their smallest.
-		legacyBase = forced * LEGACY_MIN_SCALE
-	end
-	local nextLegacy = math.round(legacyBase * userScale * 100) / 100
-	local changed = nextScale ~= scale or nextLegacy ~= legacyScale
-	scale, legacyScale = nextScale, nextLegacy
+	local changed = nextScale ~= scale
+	scale = nextScale
 	reserved = math.max(0, topReserve())
 	-- Centred in the safe area, or under the reserved band (and its plaque under that).
 	local middle = if reserved > 0 then math.floor((reserved + PLAQUE_ROOM + size.Y) / 2) else size.Y / 2
@@ -272,8 +254,7 @@ local function rescale(dt: number)
 			task.spawn(sized, fill)
 		end
 	end
-	fitAll(scales, scale, MIN_SCALE, room)
-	fitAll(legacyScales, legacyScale, 0, room)
+	fitAll(scale, MIN_SCALE, room)
 	if changed then
 		for _, listener in scaleListeners do
 			task.spawn(listener)
@@ -365,11 +346,6 @@ function Ui.onLayout(listener: LayoutListener)
 	listener(touchOnly)
 end
 
--- `height` for a button, raised to TAP on touch screens.
-function Ui.tap(height: number): number
-	return if touchOnly then math.max(height, Ui.TAP) else height
-end
-
 -- "[F] " for key `name`, or "" without a keyboard or with key hints off.
 function Ui.key(name: string): string
 	return if touchOnly or not keyHints then "" else `[{name}] `
@@ -401,26 +377,17 @@ function Ui.screen(name: string, displayOrder: number?): ScreenGui
 	return gui
 end
 
-local function addScale(all: { [UIScale]: GuiObject }, object: GuiObject, now: number): UIScale
-	local uiScale = Instance.new("UIScale")
-	all[uiScale] = object
-	uiScale.Destroying:Connect(function()
-		all[uiScale] = nil
-	end)
-	watchSize()
-	uiScale.Scale = now
-	uiScale.Parent = object
-	return uiScale
-end
-
 -- Makes `object` (a top-level panel laid out phone-first) grow and shrink with the screen, around its AnchorPoint.
 function Ui.scaled(object: GuiObject): UIScale
-	return addScale(scales, object, scale)
-end
-
--- Legacy screens (laid out for 1280x720): makes `object` grow and shrink with the screen.
-function Ui.legacyScaled(object: GuiObject): UIScale
-	return addScale(legacyScales, object, legacyScale)
+	local uiScale = Instance.new("UIScale")
+	scales[uiScale] = object
+	uiScale.Destroying:Connect(function()
+		scales[uiScale] = nil
+	end)
+	watchSize()
+	uiScale.Scale = scale
+	uiScale.Parent = object
+	return uiScale
 end
 
 -- The phone-first scale now (before a panel's own fit), so screen pixels = panel pixels x this.
@@ -591,28 +558,22 @@ function Ui.button(parent: Instance, name: string, text: string?, role: TextRole
 	return button
 end
 
--- A menu's Close button (with key `key` shown with a keyboard). Phone-first menus (`phone`): a round X a fingertip
--- across inside the top right corner, clear of the title plaque (keep the header row, TOUCH tall, free of
--- content on the right). Legacy menus: a small button in the top right corner, or on touch screens a round X
--- over the corner (they have no room for it inside).
-function Ui.closeButton(menu: Instance, key: string?, phone: boolean?): TextButton
-	local close = Ui.button(menu, "Close")
+-- A menu's Close button: a round X a fingertip across inside the top right corner, clear of the title plaque
+-- (keep the header row, TOUCH tall, free of content on the right).
+function Ui.closeButton(menu: Instance): TextButton
+	local close = Ui.button(menu, "Close", "X", "Title")
 	Ui.paint(close, COLOR.Bad)
 	local corner = close:FindFirstChildOfClass("UICorner") :: UICorner
+	corner.CornerRadius = UDim.new(0.5, 0)
 	close.ZIndex = 4
-	Ui.onLayout(function(touch)
-		local round = phone or touch
-		local across = if phone then Ui.TOUCH else Ui.TAP
-		local over = touch and not phone
-		close.AnchorPoint = if over then Vector2.new(0.5, 0.5) else Vector2.new(1, 0)
-		close.Position = if over then UDim2.new(1, -Ui.TAP / 2, 0, 20) else UDim2.new(1, -Ui.PAD, 0, Ui.PAD)
-		close.Size = if round then UDim2.fromOffset(across, across) else UDim2.fromOffset(110, 30)
-		corner.CornerRadius = if round then UDim.new(0.5, 0) else BUTTON_RADIUS
-		close.TextSize = if round then Ui.TEXT.Title else Ui.TEXT.Body
-		close.Text = if round then "X" elseif key then `{Ui.key(key)}Close` else "Close"
-	end)
+	close.AnchorPoint = Vector2.new(1, 0)
+	close.Position = UDim2.new(1, -Ui.PAD, 0, Ui.PAD)
+	close.Size = UDim2.fromOffset(Ui.TOUCH, Ui.TOUCH)
 	return close
 end
+
+-- Where a phone-first menu's content starts: under its header row (the X on its right).
+Ui.HEADER = Ui.PAD + Ui.TOUCH + Ui.GAP
 
 -- A button in a row of `count` across `parent` (`width` pixels wide), at `column` (1-based).
 function Ui.rowButton(
@@ -629,23 +590,14 @@ function Ui.rowButton(
 	return button
 end
 
-local function fitFor(now: number): number
+-- The tallest a phone-first panel can be, in panel pixels, and still fit the screen at the current scale; a
+-- taller one should scroll part of itself instead of shrinking. Huge until the screen is measured.
+function Ui.fitHeight(): number
 	local size = if probe then probe.AbsoluteSize else Vector2.zero
 	if size.Y <= 0 then
 		return math.huge
 	end
-	return math.floor((size.Y - 2 * Ui.MARGIN - PLAQUE_ROOM - reserved) / now)
-end
-
--- The tallest a phone-first panel can be, in panel pixels, and still fit the screen at the current scale; a
--- taller one should scroll part of itself instead of shrinking. Huge until the screen is measured.
-function Ui.fitHeight(): number
-	return fitFor(scale)
-end
-
--- `fitHeight` for legacy panels.
-function Ui.legacyFitHeight(): number
-	return fitFor(legacyScale)
+	return math.floor((size.Y - 2 * Ui.MARGIN - PLAQUE_ROOM - reserved) / scale)
 end
 
 -- A vertical list inside a panel that scrolls by drag or wheel once its canvas is taller than it, with a brass

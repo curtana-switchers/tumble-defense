@@ -130,7 +130,7 @@ function OfferCard.start()
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextColor3 = COLOR.Coin
 	local text = Ui.line(panel, "Text", Ui.PAD + Ui.TOUCH, TEXT_HEIGHT, nil, "Small")
-	local close = Ui.closeButton(panel, nil, true)
+	local close = Ui.closeButton(panel)
 	local trough, fill = Ui.bar(panel, "Timer")
 	fill.BackgroundColor3 = COLOR.Coin
 

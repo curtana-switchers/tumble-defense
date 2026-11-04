@@ -2,7 +2,8 @@
 -- Lobby: the stats menu, two tabs drawn by StatsPanel. Lifetime: your runs, wins, best run and every form's stats
 -- over all your runs. Last Match: the stats screen of your previous match as it ended (or as you left it), the
 -- whole team's table included. Asks the server for your saved stats each time it opens (RequestLifetimeStats).
--- LobbyHud opens and closes it (`new`).
+-- Phone-first: the tabs in the header row left of the X, as tall as the screen allows (Ui.fitHeight). LobbyHud
+-- opens and closes it (`new`).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -15,7 +16,6 @@ local Ui = require(ReplicatedStorage.Shared.Ui)
 local COLOR = Ui.COLOR
 local WIDTH = 620
 local MAX_HEIGHT = 520
-local TABS_Y = 44
 local TAB_WIDTH = 150
 local RESULTS = { Won = "Victory", Lost = "Defeat", Left = "Left early" }
 
@@ -33,22 +33,27 @@ local function plural(count: number, word: string): string
 	return `{count} {word}{if count == 1 then "" else "s"}`
 end
 
--- Builds the menu (hidden) in `gui`; `key` is the key that also closes it.
-function StatsMenu.new(gui: ScreenGui, key: string): Menu
+-- Builds the menu (hidden) in `gui`.
+function StatsMenu.new(gui: ScreenGui): Menu
 	local player = Players.LocalPlayer
 	local remote = Remotes.get("RequestLifetimeStats")
 
 	local menu = Ui.menu(gui, "Stats", "STATS")
-	menu.AnchorPoint = Vector2.new(0.5, 0.5)
-	menu.Position = UDim2.fromScale(0.5, 0.5)
 	menu.Visible = false
-	Ui.legacyScaled(menu)
-	local close = Ui.closeButton(menu, key)
+	Ui.belowTop(menu)
+	Ui.scaled(menu)
+	local close = Ui.closeButton(menu)
 	local lifetimeTab = Ui.button(menu, "Lifetime", "Lifetime")
+	lifetimeTab.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
+	lifetimeTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 	local lastTab = Ui.button(menu, "LastMatch", "Last Match")
+	lastTab.Position = UDim2.fromOffset(Ui.PAD + TAB_WIDTH + Ui.GAP, Ui.PAD)
+	lastTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 	local body = Instance.new("Frame")
 	body.Name = "Body"
 	body.BackgroundTransparency = 1
+	body.Position = UDim2.fromOffset(0, Ui.HEADER)
+	body.Size = UDim2.new(1, 0, 1, -Ui.HEADER)
 	body.Parent = menu
 	local stats = StatsPanel.new(body)
 
@@ -140,18 +145,10 @@ function StatsMenu.new(gui: ScreenGui, key: string): Menu
 	end)
 
 	local function fit()
-		local tabHeight = Ui.tap(30)
-		local height = math.min(MAX_HEIGHT, Ui.legacyFitHeight())
-		menu.Size = UDim2.fromOffset(WIDTH, height)
-		lifetimeTab.Position = UDim2.fromOffset(Ui.PAD, TABS_Y)
-		lifetimeTab.Size = UDim2.fromOffset(TAB_WIDTH, tabHeight)
-		lastTab.Position = UDim2.fromOffset(Ui.PAD + TAB_WIDTH + Ui.GAP, TABS_Y)
-		lastTab.Size = UDim2.fromOffset(TAB_WIDTH, tabHeight)
-		local top = TABS_Y + tabHeight + Ui.GAP
-		body.Position = UDim2.fromOffset(0, top)
-		body.Size = UDim2.new(1, 0, 1, -top)
+		menu.Size = UDim2.fromOffset(WIDTH, math.min(MAX_HEIGHT, Ui.fitHeight()))
 	end
-	Ui.onLayout(fit)
+	fit()
+	Ui.onScale(fit)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 
 	return {

@@ -51,7 +51,7 @@ function LoadoutMenu.start(options: Options)
 	Ui.belowTop(panel)
 	Ui.scaled(panel)
 
-	local close = Ui.closeButton(panel, nil, true)
+	local close = Ui.closeButton(panel)
 	close.Activated:Connect(options.onClose)
 	local costLabel = Ui.label(panel, "Cost")
 	costLabel.Position = UDim2.fromOffset(Ui.PAD + 4, Ui.PAD)

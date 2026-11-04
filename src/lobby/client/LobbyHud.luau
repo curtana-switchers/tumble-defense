@@ -1,8 +1,9 @@
 --!strict
 -- Lobby screen (phone-first): a grid of picture tiles in the top left (Track, Unlocks, Awards, Daily, Stats,
 -- Loadout) with red badges (BadgeRules), Cogs and the build's version under it, and the account level and XP bar
--- along the bottom. Track opens the reward track menu ([R]): every track level with what it pays, the reached
--- ones ticked, the next one rimmed, opening scrolled to it. The others open the unlock viewer ([U], UnlockMenu),
+-- along the bottom. Track opens the reward track menu ([R], phone-first): a sideways row of picture tiles, one per
+-- track level with what it pays (a cog, a title's medal or a cosmetic's gift), the reached ones green and ticked,
+-- the next one rimmed and tagged, opening scrolled to it; the header shows the level and XP. The others open the unlock viewer ([U], UnlockMenu),
 -- achievements and titles ([K], AchievementMenu), daily goals ([G], DailyMenu), stats ([L], StatsMenu) and the
 -- loadout menu (LoadoutMenu). Opening a badged tile tells the server (RequestMarkSeen), which clears its badge.
 -- Reads the player attributes AccountRules.ATTR, BadgeRules.ATTR, UnlockRules.ATTR, AchievementRules.ATTR and
@@ -43,13 +44,12 @@ local VERSION_HEIGHT = 18
 local LEVEL_WIDTH = 64
 local BAR_WIDTH = 260
 local BAR_HEIGHT = 30
-local MENU_WIDTH = 480
-local MENU_HEIGHT = 440
--- The menu's list starts under its plaque; each row is ROW tall.
-local LIST_Y = 44
-local ROW = 40
-local ROW_LEVEL_WIDTH = 60
-local STATE_WIDTH = 70
+local MENU_WIDTH = 620
+-- The track's tiles, side by side: TRACK_TILE wide, TRACK_HEIGHT tall, the picture TRACK_ICON across.
+local TRACK_TILE = 112
+local TRACK_HEIGHT = 136
+local TRACK_ICON = 44
+local STATE_HEIGHT = 20
 
 -- Each tile: its menu's name, label and icon, left to right, top to bottom.
 local TILES: { { name: string, label: string, icon: Icons.Kind } } = {
@@ -124,49 +124,85 @@ function LobbyHud.start()
 	Ui.text(barLabel, "Small")
 
 	local menu = Ui.menu(gui, "RewardTrack", "REWARD TRACK")
-	menu.AnchorPoint = Vector2.new(0.5, 0.5)
-	menu.Position = UDim2.fromScale(0.5, 0.5)
 	menu.Visible = false
-	Ui.legacyScaled(menu)
-	local close = Ui.closeButton(menu, KEY.Name)
+	-- The header row, the tiles, then the list's scroll bar under them.
+	menu.Size = UDim2.fromOffset(MENU_WIDTH, Ui.HEADER + TRACK_HEIGHT + 2 * Ui.PAD + 4)
+	Ui.belowTop(menu)
+	Ui.scaled(menu)
+	local close = Ui.closeButton(menu)
+	local trackLevel = Ui.label(menu, "Progress", "", "Heading")
+	trackLevel.Position = UDim2.fromOffset(Ui.PAD + 4, Ui.PAD)
+	trackLevel.Size = UDim2.fromOffset(MENU_WIDTH - 2 * Ui.PAD - Ui.TOUCH - 2 * Ui.GAP, Ui.TOUCH)
+	trackLevel.TextXAlignment = Enum.TextXAlignment.Left
 	local list = Ui.scroller(menu, "List")
-	list.Position = UDim2.fromOffset(Ui.PAD, LIST_Y)
+	list.ScrollingDirection = Enum.ScrollingDirection.X
+	list.Position = UDim2.fromOffset(Ui.PAD, Ui.HEADER)
+	list.Size = UDim2.new(1, -2 * Ui.PAD, 0, TRACK_HEIGHT + Ui.PAD + 4)
 	local levels = AccountRules.TRACK_LEVELS
-	-- The track's rows, then one for every level past it.
-	local trackRows = {}
+	-- The track's tiles, then one for every level past it.
+	local trackTiles = {}
 	for level = 1, levels + 1 do
-		local row = Instance.new("Frame")
-		row.Name = `Level{level}`
-		row.Position = UDim2.fromOffset(0, (level - 1) * ROW)
-		row.Size = UDim2.new(1, -Ui.PAD - 4, 0, ROW - 4)
-		row.BackgroundColor3 = COLOR.WoodLight
-		row.BorderSizePixel = 0
-		local rowCorner = Instance.new("UICorner")
-		rowCorner.CornerRadius = UDim.new(0, 8)
-		rowCorner.Parent = row
+		local tile = Instance.new("Frame")
+		tile.Name = `Level{level}`
+		tile.Position = UDim2.fromOffset(2 + (level - 1) * (TRACK_TILE + Ui.GAP), 2)
+		tile.Size = UDim2.fromOffset(TRACK_TILE, TRACK_HEIGHT)
+		tile.BackgroundColor3 = COLOR.WoodLight
+		tile.BorderSizePixel = 0
+		local tileCorner = Instance.new("UICorner")
+		tileCorner.CornerRadius = UDim.new(0, 8)
+		tileCorner.Parent = tile
 		local stroke = Instance.new("UIStroke")
 		stroke.Color = COLOR.BrassDark
 		stroke.Thickness = 2
-		stroke.Parent = row
+		stroke.Parent = tile
 		local past = level > levels
-		local name = Ui.label(row, "Level", if past then `Lv {levels + 1}+` else `Lv {level}`, "Heading")
-		name.Size = UDim2.new(0, ROW_LEVEL_WIDTH, 1, 0)
-		local text = if past
-			then `+{Config.ACCOUNT_LEVEL.pastTrack} Cogs every level`
-			else AccountRules.describe({ AccountRules.reward(level) })
-		local reward = Ui.label(row, "Reward", text, "Small")
-		reward.Position = UDim2.fromOffset(ROW_LEVEL_WIDTH, 0)
-		reward.Size = UDim2.new(1, -ROW_LEVEL_WIDTH - STATE_WIDTH, 1, 0)
-		reward.TextXAlignment = Enum.TextXAlignment.Left
-		local state = Ui.label(row, "State", "", "Small")
+		local name = Ui.label(tile, "Level", if past then `Lv {levels + 1}+` else `Lv {level}`, "Heading")
+		name.Position = UDim2.fromOffset(Ui.PAD, 4)
+		name.Size = UDim2.new(1, -Ui.PAD, 0, 24)
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		-- Ticked (reached) or NEXT, in the top right corner.
+		local state = Ui.label(tile, "State", "", "Small")
 		state.AnchorPoint = Vector2.new(1, 0)
-		state.Position = UDim2.new(1, -Ui.PAD, 0, 0)
-		state.Size = UDim2.new(0, STATE_WIDTH - Ui.PAD, 1, 0)
-		state.TextXAlignment = Enum.TextXAlignment.Right
-		row.Parent = list
-		trackRows[level] = { row = row, stroke = stroke, state = state, past = past }
+		state.Position = UDim2.new(1, -4, 0, 6)
+		state.Size = UDim2.fromOffset(STATE_HEIGHT, STATE_HEIGHT)
+		state.AutomaticSize = Enum.AutomaticSize.X
+		state.TextWrapped = false
+		state.BackgroundTransparency = 0
+		state.ZIndex = 2
+		local stateCorner = Instance.new("UICorner")
+		stateCorner.CornerRadius = UDim.new(0.5, 0)
+		stateCorner.Parent = state
+		local statePad = Instance.new("UIPadding")
+		statePad.PaddingLeft = UDim.new(0, 5)
+		statePad.PaddingRight = UDim.new(0, 5)
+		statePad.Parent = state
+		local reward = if past then nil else AccountRules.reward(level)
+		local title = reward and reward.title
+		local cosmetic = reward and reward.cosmetic and Config.COSMETICS[reward.cosmetic]
+		local icon = Icons.make(tile, if title then "Medal" elseif cosmetic then "Gift" else "Cog", TRACK_ICON)
+		icon.Position = UDim2.new(0.5, 0, 0, 32 + TRACK_ICON / 2)
+		local item = Ui.label(
+			tile,
+			"Item",
+			if title then `{Config.TITLES[title] or title} title` elseif cosmetic then cosmetic.name else "",
+			"Small"
+		)
+		item.Position = UDim2.fromOffset(4, 32 + TRACK_ICON + 2)
+		item.Size = UDim2.new(1, -8, 0, 34)
+		local pays = Ui.label(
+			tile,
+			"Cogs",
+			if reward then `+{reward.cogs} Cogs` else `+{Config.ACCOUNT_LEVEL.pastTrack} each level`,
+			"Body"
+		)
+		pays.AnchorPoint = Vector2.new(0, 1)
+		pays.Position = UDim2.new(0, 2, 1, -4)
+		pays.Size = UDim2.new(1, -4, 0, 20)
+		pays.TextColor3 = COLOR.Brass
+		tile.Parent = list
+		trackTiles[level] = { tile = tile, stroke = stroke, state = state, past = past }
 	end
-	list.CanvasSize = UDim2.fromOffset(0, #trackRows * ROW)
+	list.CanvasSize = UDim2.fromOffset(4 + #trackTiles * (TRACK_TILE + Ui.GAP) - Ui.GAP, 0)
 
 	local level = 0
 	local function refresh()
@@ -177,12 +213,18 @@ function LobbyHud.start()
 		fill.Size = UDim2.fromScale(into / need, 1)
 		local owned = number(player:GetAttribute(AccountRules.ATTR.Cogs))
 		cogs.set("Cog", tostring(owned))
-		for index, entry in trackRows do
+		trackLevel.Text = `Level {reached} · {into}/{need} XP to the next`
+		for index, entry in trackTiles do
 			local done = not entry.past and index <= reached
 			local upcoming = index == reached + 1 or entry.past and reached >= levels
-			entry.row.BackgroundColor3 = if done then COLOR.Good else COLOR.WoodLight
-			entry.stroke.Color = if upcoming then COLOR.Cream else COLOR.BrassDark
-			entry.state.Text = if done then "✓" elseif upcoming then "Next" else ""
+			entry.tile.BackgroundColor3 = if done then COLOR.Good else COLOR.WoodLight
+			entry.stroke.Color = if upcoming then COLOR.Cream elseif done then COLOR.Brass else COLOR.BrassDark
+			entry.stroke.Thickness = if upcoming then 3 else 2
+			entry.state.Visible = done or upcoming
+			entry.state.Text = if done then "✓" else "NEXT"
+			entry.state.BackgroundColor3 = if done then COLOR.WoodDark else COLOR.Brass
+			entry.state.TextColor3 = if done then COLOR.Health else COLOR.Ink
+			entry.state.TextStrokeTransparency = if done then 0.35 else 1
 		end
 		local day = DailyRules.decode(player:GetAttribute(DailyRules.ATTR.Goals))
 		local state: BadgeRules.State = {
@@ -213,10 +255,10 @@ function LobbyHud.start()
 		player:GetAttributeChangedSignal(attribute):Connect(refresh)
 	end
 
-	local unlocks = UnlockMenu.new(gui, UNLOCK_KEY.Name)
-	local achievements = AchievementMenu.new(gui, ACHIEVEMENT_KEY.Name)
-	local daily = DailyMenu.new(gui, DAILY_KEY.Name)
-	local statsMenu = StatsMenu.new(gui, STATS_KEY.Name)
+	local unlocks = UnlockMenu.new(gui)
+	local achievements = AchievementMenu.new(gui)
+	local daily = DailyMenu.new(gui)
+	local statsMenu = StatsMenu.new(gui)
 	-- Each menu by tile name, and what to do when it opens.
 	local menus: { [string]: { frame: Frame, opened: (() -> ())? } } = {
 		Track = { frame = menu },
@@ -238,9 +280,9 @@ function LobbyHud.start()
 		end
 		LoadoutMenu.setOpen(false)
 		if which == "Track" then
-			-- The next level near the top, with the last reached one above it.
-			local first = math.clamp(level - 1, 0, #trackRows - 1)
-			list.CanvasPosition = Vector2.new(0, first * ROW)
+			-- The next level near the left, with the last reached one before it.
+			local first = math.clamp(level - 1, 0, #trackTiles - 1)
+			list.CanvasPosition = Vector2.new(first * (TRACK_TILE + Ui.GAP), 0)
 		end
 		local opened = menus[which].opened
 		if opening and opened then
@@ -302,16 +344,7 @@ function LobbyHud.start()
 		end
 	end
 
-	local function fit()
-		local height = math.min(MENU_HEIGHT, Ui.legacyFitHeight())
-		menu.Size = UDim2.fromOffset(MENU_WIDTH, height)
-		list.Size = UDim2.new(1, -Ui.PAD, 0, height - LIST_Y - Ui.PAD)
-	end
-	fit()
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-
 	gui.Parent = player:WaitForChild("PlayerGui")
-	fit()
 end
 
 -- Steps the screen aside (`hidden`: tiles, bar and its menus hidden) while the party card shows.

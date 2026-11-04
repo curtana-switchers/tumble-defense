@@ -36,7 +36,7 @@ local function build(player: Player)
 	Ui.belowTop(menu)
 	menu.Visible = false
 	Ui.scaled(menu)
-	local close = Ui.closeButton(menu, nil, true)
+	local close = Ui.closeButton(menu)
 
 	-- The tools page (scrolling on a short screen) and the wipe warning page.
 	local tools = Ui.scroller(menu, "Tools")

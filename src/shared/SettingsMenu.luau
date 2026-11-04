@@ -47,7 +47,7 @@ function SettingsMenu.start()
 	panel.Visible = false
 	Ui.scaled(panel)
 	menu = panel
-	local close = Ui.closeButton(panel, nil, true)
+	local close = Ui.closeButton(panel)
 	close.Activated:Connect(function()
 		SettingsMenu.setOpen(false)
 	end)
