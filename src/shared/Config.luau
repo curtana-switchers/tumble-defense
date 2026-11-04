@@ -1653,7 +1653,7 @@ Config.ACHIEVEMENTS = table.freeze({
 		title: string?,
 	}
 })
--- Cosmetics, by CosmeticId: their name and kind. Placeholders until the cosmetics inventory (0.4.9.0) gives them
+-- Cosmetics, by CosmeticId: their name and kind. Placeholders until the cosmetics inventory (0.4.13.0) gives them
 -- looks; owning one already saves.
 Config.COSMETICS = table.freeze({
 	BrassConfetti = { name = "Brass Confetti", kind = "Confetti" },
@@ -1918,7 +1918,7 @@ Config.SOUNDS = {
 	PerkDeal = { id = "112354439730834", volume = 0.6, pitch = 1 },
 	PerkPick = { id = "104418602121798", volume = 0.6, pitch = 1 },
 	ComboMultiplier = { id = "100039314718080", volume = 0.6, pitch = 1 },
-	-- An account level-up on the end screen (stand-in until 0.4.14.1: the Combo Multiplier chime, lower).
+	-- An account level-up on the end screen (stand-in until 0.4.18.1: the Combo Multiplier chime, lower).
 	LevelUp = { id = "100039314718080", volume = 0.7, pitch = 0.8 },
 	StatusRooted = { id = "115787760852568", volume = 0.4, pitch = 1 },
 	StatusStaggered = { id = "120568094346034", volume = 0.35, pitch = 1 },
