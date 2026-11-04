@@ -1,7 +1,8 @@
 --!strict
 -- Cosmetics (Config.COSMETICS, DESIGN: Cosmetics): what a player owns and has equipped. Pure logic. A player owns
--- the ones saved in their profile (reward track, later the shop) plus every mastery skin their forms' stars have
--- earned and every cosmetic of a pass they own (neither saved, so they follow the stars and passes). Each equip slot holds one: "Confetti", "Core", or a form's id for
+-- the ones saved in their profile (reward track, Shop products) plus every mastery skin their forms' stars have
+-- earned, every Champion skin their forms' kills have, every achievement's they've earned and every cosmetic of a
+-- pass they own (none of those saved, so they follow the stars, kills, achievements and passes). Each equip slot holds one: "Confetti", "Core", or a form's id for
 -- its skins. The server (Common.Cosmetics) mirrors them in the player attributes ATTR.Owned and ATTR.Equipped.
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
@@ -19,7 +20,19 @@ CosmeticRules.ATTR = table.freeze({
 CosmeticRules.CONFETTI = "Confetti"
 CosmeticRules.CORE = "Core"
 
--- Every CosmeticId in menu order: by kind, then form (by name), then stars, then name.
+-- Where a cosmetic sits among its form's: track ones, mastery (by stars), Champion, then themes.
+local function rank(cosmetic: Types.Cosmetic): number
+	if cosmetic.stars then
+		return cosmetic.stars
+	elseif cosmetic.kills or cosmetic.achievement then
+		return 6
+	elseif cosmetic.theme then
+		return 10 + Config.COSMETIC_THEMES[cosmetic.theme].order
+	end
+	return 0
+end
+
+-- Every CosmeticId in menu order: by kind, then form (by name), then rank, then name.
 local ids: { string } = {}
 for id in Config.COSMETICS do
 	table.insert(ids, id)
@@ -35,8 +48,8 @@ table.sort(ids, function(a, b)
 		local nameY = y.form and (Config.DEFENSES[y.form] or Config.WEAPONS[y.form] :: any).displayName or ""
 		return nameX < nameY
 	end
-	if (x.stars or 0) ~= (y.stars or 0) then
-		return (x.stars or 0) < (y.stars or 0)
+	if rank(x) ~= rank(y) then
+		return rank(x) < rank(y)
 	end
 	return x.name < y.name
 end)
@@ -69,12 +82,20 @@ for _, id in ids do
 end
 CosmeticRules.SLOTS = table.freeze(slots)
 
--- What owns a cosmetic: "track" (the reward track level paying it), "stars" (a mastery skin), "pass" (a pass's)
--- or "other".
-function CosmeticRules.source(id: string): ("track" | "stars" | "pass" | "other", number?)
+export type Source = "track" | "stars" | "kills" | "achievement" | "shop" | "pass" | "other"
+
+-- What owns a cosmetic: "track" (the reward track level paying it), "stars" (a mastery skin), "kills" (a Champion
+-- skin), "achievement", "shop" (a theme's), "pass" (a pass's) or "other".
+function CosmeticRules.source(id: string): (Source, number?)
 	local cosmetic = Config.COSMETICS[id]
 	if cosmetic and cosmetic.stars then
 		return "stars", cosmetic.stars
+	elseif cosmetic and cosmetic.kills then
+		return "kills", cosmetic.kills
+	elseif cosmetic and cosmetic.achievement then
+		return "achievement", nil
+	elseif cosmetic and cosmetic.theme then
+		return "shop", nil
 	elseif cosmetic and cosmetic.pass then
 		return "pass", nil
 	end
@@ -86,15 +107,27 @@ function CosmeticRules.source(id: string): ("track" | "stars" | "pass" | "other"
 	return "other", nil
 end
 
--- What a player with `saved` cosmetics (the profile's, unknown ids skipped), `stars` (form -> mastery stars) and
--- `passes` (Config.PASSES keys they own) owns, in IDS order.
-function CosmeticRules.owned(saved: { string }, stars: { [string]: number }, passes: { string }?): { string }
+-- What earns the unsaved cosmetics: each form's mastery stars and lifetime kills, the earned achievements and the
+-- owned passes (Config.PASSES keys).
+export type Earned = {
+	stars: { [string]: number },
+	kills: { [string]: number }?,
+	achievements: { string }?,
+	passes: { string }?,
+}
+
+-- What a player with `saved` cosmetics (the profile's, unknown ids skipped) and `earned` owns, in IDS order.
+function CosmeticRules.owned(saved: { string }, earned: Earned): { string }
 	local owned = {}
+	local kills, achievements, passes = earned.kills or {}, earned.achievements or {}, earned.passes or {}
 	for _, id in ids do
 		local cosmetic = Config.COSMETICS[id]
-		local earned = cosmetic.stars ~= nil and cosmetic.form ~= nil and (stars[cosmetic.form] or 0) >= cosmetic.stars
-		local passed = cosmetic.pass ~= nil and passes ~= nil and table.find(passes, cosmetic.pass) ~= nil
-		if earned or passed or table.find(saved, id) then
+		local form = cosmetic.form
+		local starred = cosmetic.stars ~= nil and form ~= nil and (earned.stars[form] or 0) >= cosmetic.stars
+		local champion = cosmetic.kills ~= nil and form ~= nil and (kills[form] or 0) >= cosmetic.kills
+		local awarded = cosmetic.achievement ~= nil and table.find(achievements, cosmetic.achievement) ~= nil
+		local passed = cosmetic.pass ~= nil and table.find(passes, cosmetic.pass) ~= nil
+		if starred or champion or awarded or passed or table.find(saved, id) then
 			table.insert(owned, id)
 		end
 	end
@@ -170,19 +203,105 @@ function CosmeticRules.equippedIn(value: unknown, slot: string): string?
 	return CosmeticRules.decodeEquipped(value)[slot]
 end
 
+-- The themes (Config.COSMETIC_THEMES keys) in order, and every theme product key (Config.PRODUCTS, "FrostBundle")
+-- by theme then Config.THEME_PRODUCTS order.
+local themes: { string } = {}
+for themeId in Config.COSMETIC_THEMES do
+	table.insert(themes, themeId)
+end
+table.sort(themes, function(a, b)
+	return Config.COSMETIC_THEMES[a].order < Config.COSMETIC_THEMES[b].order
+end)
+CosmeticRules.THEMES = table.freeze(themes)
+local products: { string } = {}
+for _, themeId in themes do
+	for _, part in Config.THEME_PRODUCTS do
+		table.insert(products, themeId .. part.suffix)
+	end
+end
+CosmeticRules.PRODUCTS = table.freeze(products)
+
+-- Theme product `key`'s theme and its Config.THEME_PRODUCTS entry (nils for any other key).
+function CosmeticRules.productOf(
+	key: string
+): (string?, { suffix: string, name: string, kinds: { Types.CosmeticKind } }?)
+	for _, themeId in themes do
+		for _, part in Config.THEME_PRODUCTS do
+			if key == themeId .. part.suffix then
+				return themeId, part
+			end
+		end
+	end
+	return nil, nil
+end
+
+-- The cosmetics theme product `key` gives, in IDS order (empty for an unknown key).
+function CosmeticRules.productItems(key: string): { string }
+	local themeId, part = CosmeticRules.productOf(key)
+	local items = {}
+	if not themeId or not part then
+		return items
+	end
+	for _, id in ids do
+		local cosmetic = Config.COSMETICS[id]
+		if cosmetic.theme == themeId and table.find(part.kinds, cosmetic.kind) then
+			table.insert(items, id)
+		end
+	end
+	return items
+end
+
+-- How many of theme product `key`'s cosmetics a player owning `owned` has, and how many it gives.
+function CosmeticRules.productCount(owned: { string }, key: string): (number, number)
+	local items = CosmeticRules.productItems(key)
+	local have = 0
+	for _, id in items do
+		if table.find(owned, id) then
+			have += 1
+		end
+	end
+	return have, #items
+end
+
+-- "1,000" for 1000.
+function CosmeticRules.formatCount(n: number): string
+	local text = tostring(math.floor(n))
+	while true do
+		local nextText, count = string.gsub(text, "^(-?%d+)(%d%d%d)", "%1,%2")
+		text = nextText
+		if count == 0 then
+			return text
+		end
+	end
+end
+
+local function formName(form: string): string
+	local stats = Config.DEFENSES[form] or Config.WEAPONS[form] :: any
+	return stats.displayName
+end
+
 -- What owning `id` takes, in words ("Reward track level 3", "3 mastery stars on Arrow Tower").
 function CosmeticRules.howToGet(id: string): string
 	local source, n = CosmeticRules.source(id)
 	local cosmetic = Config.COSMETICS[id]
 	if source == "stars" and cosmetic and cosmetic.form then
-		local stats = Config.DEFENSES[cosmetic.form] or Config.WEAPONS[cosmetic.form] :: any
-		return `{n} mastery ★ on {stats.displayName}`
+		return `{n} mastery ★ on {formName(cosmetic.form)}`
+	elseif source == "kills" and cosmetic and cosmetic.form and n then
+		return `Defeat {CosmeticRules.formatCount(n)} enemies with {formName(cosmetic.form)}`
+	elseif source == "achievement" and cosmetic and cosmetic.achievement then
+		for _, achievement in Config.ACHIEVEMENTS do
+			if achievement.id == cosmetic.achievement then
+				return `Award: {achievement.name} · {achievement.text}`
+			end
+		end
 	elseif source == "track" then
 		return `Reward track level {n}`
+	elseif source == "shop" and cosmetic and cosmetic.theme then
+		return `{Config.COSMETIC_THEMES[cosmetic.theme].name} in the Shop`
 	elseif source == "pass" and cosmetic and cosmetic.pass then
 		return `The {Config.PASSES[cosmetic.pass].name} pass`
 	end
-	return "Coming to the shop"
+	return "Coming soon"
 end
 
 -- "Confetti: Brass Confetti" for the reward track.

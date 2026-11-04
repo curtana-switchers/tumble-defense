@@ -79,6 +79,8 @@ Remotes.NAMES = table.freeze({
 	"RequestEquipTitle",
 	-- (slot, cosmeticId) Lobby: put an owned cosmetic in its slot ("" empties it; CosmeticRules.canEquip).
 	"RequestEquipCosmetic",
+	-- (productKey) Lobby: the Shop's purchase prompt for a theme product (CosmeticRules.PRODUCTS) not fully owned.
+	"RequestBuyCosmetic",
 	-- (settingId, option) Lobby or match: change one of your settings (SettingsRules.valid); saved in the profile.
 	"RequestSetSetting",
 	-- () Match: the server answers on the same remote with the match stats (StatsRules.Snapshot).

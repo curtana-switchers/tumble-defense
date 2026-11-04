@@ -290,15 +290,12 @@ function QueueService.start()
 			request(player, action :: PartyRules.Action, userId :: number?)
 		end
 	)
-	-- A mode's pass from its pad; VIP (its lounge gate) and Loadout Presets (the loadout menu) from anywhere.
+	-- From the Shop's Passes tab (ShopMenu), a mode's pad, the VIP lounge gate and the loadout menu.
 	RemoteService.listen(
 		"RequestBuyPass",
-		{ Validate.oneOf({ "Sandbox", "Vip", "LoadoutPresets" }) },
+		{ Validate.oneOf({ "Sandbox", "Vip", "LoadoutPresets", "DoubleXp" }) },
 		function(player, pass)
-			local queue = onPad[player]
-			if pass ~= "Sandbox" or (queue and Products.modePass(queue.mode) == pass) then
-				Marketplace.promptPass(player, pass :: string)
-			end
+			Marketplace.promptPass(player, pass :: string)
 		end
 	)
 	Players.PlayerRemoving:Connect(function(player)

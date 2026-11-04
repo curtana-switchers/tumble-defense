@@ -72,7 +72,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 | `TestSpot` | marker | Test range: a station's Go to spot, facing into it (`Station`, `Icon`, `Order` attributes); also where MCP tests put players. Range lanes read `Fill`, `Still`, `Count`, `Gap`, `Sign` off their `EnemySpawn` (SandboxMap) |
 | `QueuePad` | lobby part | Match party pad (PartyRules: standing on it opens the party card); `Mode` attribute (`"Survival"`, or `"Range"`: the test range, removed outside private servers) |
 | `LoadoutStall` | lobby part | Opens the loadout menu (E prompt, client-made) |
-| `LobbyKiosk` | lobby part | Opens the lobby menu in its `Menu` attribute (`Unlocks`, `Daily`, `Cosmetics`; E prompt, client-made) |
+| `LobbyKiosk` | lobby part | Opens the lobby menu in its `Menu` attribute (`Unlocks`, `Daily`, `Cosmetics`, `Shop`; E prompt, client-made) |
 | `LobbySign` | lobby part | A spoke's sign, drawn by the client on its front (-Z): `Title`, optional `Icon` (an Icons kind) and `Note` |
 | `LeaderboardBoard` | lobby marker volume | A leaderboard board, built by the client inside it with its front (-Z) toward players; its bottom 2 studs above the floor (posts reach down) |
 

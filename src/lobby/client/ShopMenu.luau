@@ -1,0 +1,411 @@
+--!strict
+-- Lobby: the Shop (phone-first, 0.4.17.0), two tabs in the header row left of the X. Themes: each cosmetic theme
+-- (CosmeticRules.THEMES, after a status, its icon by its name) as a row of its products (Config.THEME_PRODUCTS:
+-- Bundle, Confetti, Core, Weapon Skins, Trap Skins), each a picture over its name and a Robux button
+-- (RequestBuyCosmetic; "Owned" once every cosmetic in it is). Tapping a picture shows what the product gives, as a
+-- grid (owned ones ticked) with its own Buy button and Back. Passes: VIP, Double XP, Loadout Presets and the
+-- Testing Range, each a row with what it does and its button (RequestBuyPass; "Owned" while the player attribute
+-- Products.passAttr is true). Prices come from Products (Managed Pricing), looked up while the menu is open.
+-- LobbyHud opens and closes it (`new`).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local CosmeticMenu = require(script.Parent.CosmeticMenu)
+local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
+local FormTile = require(ReplicatedStorage.Shared.FormTile)
+local Icons = require(ReplicatedStorage.Shared.Icons)
+local LoadoutBar = require(ReplicatedStorage.Shared.LoadoutBar)
+local Products = require(ReplicatedStorage.Shared.Products)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Ui = require(ReplicatedStorage.Shared.Ui)
+
+local COLOR = Ui.COLOR
+local WIDTH = 620
+local MAX_HEIGHT = 480
+local TAB_WIDTH = 120
+-- A product card: its picture at most PICTURE across, the name line, then its button.
+local PICTURE = 76
+local NAME_HEIGHT = 18
+local THEME_TITLE = 26
+-- The detail grid's tiles.
+local TILE = 64
+local DETAIL_TOP = 84
+-- A pass row's height.
+local PASS_ROW = 76
+local BUTTON_WIDTH = 120
+-- The passes the Passes tab sells, in order.
+local PASSES = { "Vip", "DoubleXp", "LoadoutPresets", "Sandbox" }
+-- Seconds between price refreshes while open (lookups land in the background).
+local REFRESH_GAP = 1
+
+export type Menu = {
+	menu: Frame,
+	close: TextButton,
+	-- Call when it opens: the Themes tab, scrolled to the top.
+	opened: () -> (),
+}
+
+local ShopMenu = {}
+
+-- A product's picture: Weapons and Traps show their first skin, Confetti its flakes, Core and Bundle the Core.
+local function pictureOf(key: string): string?
+	local items = CosmeticRules.productItems(key)
+	local _, part = CosmeticRules.productOf(key)
+	if not part then
+		return nil
+	end
+	for _, id in items do
+		local kind = Config.COSMETICS[id].kind
+		if part.suffix == "Bundle" and kind == "CoreSkin" then
+			return id
+		elseif part.suffix ~= "Bundle" then
+			return id
+		end
+	end
+	return items[1]
+end
+
+-- Builds the menu (hidden) in `gui`.
+function ShopMenu.new(gui: ScreenGui): Menu
+	local player = Players.LocalPlayer
+	local buyCosmetic, buyPass = Remotes.get("RequestBuyCosmetic"), Remotes.get("RequestBuyPass")
+
+	local menu = Ui.menu(gui, "Shop", "SHOP")
+	menu.Visible = false
+	Ui.belowTop(menu)
+	Ui.scaled(menu)
+	local close = Ui.closeButton(menu)
+	local themesTab = Ui.button(menu, "Themes", "Themes")
+	themesTab.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
+	themesTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
+	local passesTab = Ui.button(menu, "Passes", "Passes")
+	passesTab.Position = UDim2.fromOffset(Ui.PAD + TAB_WIDTH + Ui.GAP, Ui.PAD)
+	passesTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
+
+	local function owned(): { string }
+		return CosmeticRules.decodeOwned(player:GetAttribute(CosmeticRules.ATTR.Owned))
+	end
+	-- Paints a buy button for product or pass `key`: "Owned", or its price.
+	local function paintBuy(button: TextButton, kind: Products.Kind, key: string, has: boolean)
+		button.Text = if has then "Owned" else Products.priceText(kind, key)
+		Ui.paint(button, if has then COLOR.Good else COLOR.Robux, not has)
+	end
+	local function buy(kind: Products.Kind, key: string, has: boolean)
+		if has then
+			return
+		end
+		local why = Products.unavailable(kind, key)
+		if why then
+			Ui.toast(why)
+		elseif kind == "Pass" then
+			buyPass:FireServer(key)
+		else
+			buyCosmetic:FireServer(key)
+		end
+	end
+
+	-- Themes: one section per theme, a card per product.
+	local themes = Ui.scroller(menu, "ThemeList")
+	themes.Position = UDim2.fromOffset(0, Ui.HEADER)
+	type Card = { key: string, button: TextButton }
+	local cards: { Card } = {}
+	local showDetail: (key: string) -> ()
+	local y = 0
+	local count = #Config.THEME_PRODUCTS
+	local each = (WIDTH - 2 * Ui.PAD - (count - 1) * Ui.GAP) / count
+	local picture = math.floor(math.min(PICTURE, each - 8))
+	for _, themeId in CosmeticRules.THEMES do
+		local theme = Config.COSMETIC_THEMES[themeId]
+		local icon = Icons.make(themes, (theme.status :: any) :: Icons.Kind, THEME_TITLE - 2)
+		icon.AnchorPoint = Vector2.new(0, 0)
+		icon.Position = UDim2.fromOffset(Ui.PAD, y + 1)
+		local title = Ui.label(
+			themes,
+			`{themeId}Title`,
+			`{string.upper(theme.name)} · after {Config.STATUSES[theme.status].displayName}`,
+			"Heading"
+		)
+		title.Position = UDim2.fromOffset(Ui.PAD + THEME_TITLE + 4, y)
+		title.Size = UDim2.fromOffset(WIDTH - 3 * Ui.PAD - THEME_TITLE, THEME_TITLE)
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.TextColor3 = COLOR.Brass
+		y += THEME_TITLE + 4
+		for column, part in Config.THEME_PRODUCTS do
+			local key = themeId .. part.suffix
+			local middle = Ui.PAD + (column - 1) * (each + Ui.GAP) + each / 2
+			local shownId = pictureOf(key)
+			local shown = if shownId then Config.COSMETICS[shownId] else nil
+			local pictureButton: GuiButton
+			if shown and shown.form and shownId then
+				local tile = FormTile.new(themes, `{key}Picture`)
+				tile.set(shown.form, { skin = shownId, level = false, mark = "" })
+				pictureButton = tile.button
+			elseif shown then
+				local card = CosmeticMenu.card(themes, `{key}Picture`, shown)
+				card.set(true, false, if part.suffix == "Bundle" then "All" else nil)
+				pictureButton = card.button
+			else
+				continue
+			end
+			pictureButton.AnchorPoint = Vector2.new(0.5, 0)
+			pictureButton.Position = UDim2.fromOffset(middle, y)
+			pictureButton.Size = UDim2.fromOffset(picture, picture)
+			pictureButton.Activated:Connect(function()
+				showDetail(key)
+			end)
+			local name = LoadoutBar.caption(themes, `{key}Name`)
+			name.Text = part.name
+			name.AnchorPoint = Vector2.new(0.5, 0)
+			name.Position = UDim2.fromOffset(middle, y + picture + 2)
+			name.Size = UDim2.fromOffset(each, NAME_HEIGHT)
+			local button = Ui.button(themes, `{key}Buy`, "", "Body")
+			button.AnchorPoint = Vector2.new(0.5, 0)
+			button.Position = UDim2.fromOffset(middle, y + picture + 4 + NAME_HEIGHT)
+			button.Size = UDim2.fromOffset(each - 4, Ui.TOUCH)
+			button.Activated:Connect(function()
+				local have, total = CosmeticRules.productCount(owned(), key)
+				buy("Product", key, have >= total)
+			end)
+			table.insert(cards, { key = key, button = button })
+		end
+		y += picture + 4 + NAME_HEIGHT + Ui.TOUCH + 2 * Ui.GAP
+	end
+	themes.CanvasSize = UDim2.fromOffset(0, y)
+
+	-- The detail view over the Themes list: Back, the product's name, what it does, how much is owned, Buy, and a
+	-- grid of what it gives.
+	local detail = Instance.new("Frame")
+	detail.Name = "Detail"
+	detail.BackgroundTransparency = 1
+	detail.Position = UDim2.fromOffset(0, Ui.HEADER)
+	detail.Visible = false
+	detail.Parent = menu
+	local back = Ui.button(detail, "Back", "Back", "Body")
+	back.Position = UDim2.fromOffset(Ui.PAD, 0)
+	back.Size = UDim2.fromOffset(90, Ui.TOUCH)
+	local detailBuy = Ui.button(detail, "Buy", "", "Body")
+	detailBuy.AnchorPoint = Vector2.new(1, 0)
+	detailBuy.Position = UDim2.new(1, -Ui.PAD, 0, 0)
+	detailBuy.Size = UDim2.fromOffset(BUTTON_WIDTH, Ui.TOUCH)
+	local detailName = Ui.label(detail, "Name", "", "Heading")
+	detailName.Position = UDim2.fromOffset(Ui.PAD + 90 + Ui.GAP, 0)
+	detailName.Size = UDim2.new(1, -(2 * Ui.PAD + 90 + BUTTON_WIDTH + 2 * Ui.GAP), 0, 24)
+	detailName.TextXAlignment = Enum.TextXAlignment.Left
+	local detailOwned = Ui.label(detail, "Owned", "", "Small")
+	detailOwned.Position = UDim2.fromOffset(Ui.PAD + 90 + Ui.GAP, 24)
+	detailOwned.Size = detailName.Size
+	detailOwned.TextXAlignment = Enum.TextXAlignment.Left
+	detailOwned.TextColor3 = COLOR.Brass
+	local detailText = Ui.label(detail, "Text", "", "Small")
+	detailText.Position = UDim2.fromOffset(Ui.PAD, Ui.TOUCH + Ui.GAP)
+	detailText.Size = UDim2.new(1, -2 * Ui.PAD, 0, DETAIL_TOP - Ui.TOUCH - 2 * Ui.GAP)
+	detailText.TextXAlignment = Enum.TextXAlignment.Left
+	detailText.TextYAlignment = Enum.TextYAlignment.Top
+	detailText.TextWrapped = true
+	local grid = Ui.scroller(detail, "Grid")
+	grid.Position = UDim2.fromOffset(0, DETAIL_TOP)
+
+	-- Grid pieces, reused: form tiles by position, confetti and Core cards by cosmetic.
+	type Piece = { button: GuiButton, name: TextLabel }
+	local tilePool: { { tile: FormTile.Tile, name: TextLabel } } = {}
+	local cardPool: { [string]: { card: { button: TextButton, set: (boolean, boolean, string?) -> () }, name: TextLabel } } =
+		{}
+	local detailKey: string? = nil
+
+	local function layoutDetail(key: string)
+		local items = CosmeticRules.productItems(key)
+		local has = owned()
+		for _, entry in tilePool do
+			entry.tile.button.Visible = false
+			entry.name.Visible = false
+		end
+		for _, entry in cardPool do
+			entry.card.button.Visible = false
+			entry.name.Visible = false
+		end
+		local inner = WIDTH - 2 * Ui.PAD
+		local columns = math.max(1, math.floor((inner + Ui.GAP) / (TILE + 8 + Ui.GAP)))
+		local cell = (inner - (columns - 1) * Ui.GAP) / columns
+		local row = TILE + 2 + NAME_HEIGHT + Ui.GAP
+		local used = 0
+		for i, id in items do
+			local cosmetic = Config.COSMETICS[id]
+			local mine = table.find(has, id) ~= nil
+			local piece: Piece
+			if cosmetic.form then
+				used += 1
+				local entry = tilePool[used]
+				if not entry then
+					entry =
+						{ tile = FormTile.new(grid, `Tile{used}`), name = LoadoutBar.caption(grid, `TileName{used}`) }
+					tilePool[used] = entry
+				end
+				entry.tile.set(cosmetic.form, { skin = id, level = false, mark = if mine then "✓" else "" })
+				piece = { button = entry.tile.button, name = entry.name }
+			else
+				local entry = cardPool[id]
+				if not entry then
+					entry = {
+						card = CosmeticMenu.card(grid, `Card{id}`, cosmetic),
+						name = LoadoutBar.caption(grid, `CardName{id}`),
+					}
+					cardPool[id] = entry
+				end
+				entry.card.set(true, false, if mine then "✓" else nil)
+				piece = { button = entry.card.button, name = entry.name }
+			end
+			local column, at = (i - 1) % columns, (i - 1) // columns
+			local middle = Ui.PAD + column * (cell + Ui.GAP) + cell / 2
+			piece.button.Visible = true
+			piece.button.AnchorPoint = Vector2.new(0.5, 0)
+			piece.button.Position = UDim2.fromOffset(middle, at * row)
+			piece.button.Size = UDim2.fromOffset(TILE, TILE)
+			piece.name.Visible = true
+			piece.name.Text = cosmetic.name
+			piece.name.AnchorPoint = Vector2.new(0.5, 0)
+			piece.name.Position = UDim2.fromOffset(middle, at * row + TILE + 2)
+			piece.name.Size = UDim2.fromOffset(cell, NAME_HEIGHT)
+		end
+		grid.CanvasSize = UDim2.fromOffset(0, math.ceil(#items / columns) * row)
+	end
+
+	-- Passes: a row each.
+	local passes = Ui.scroller(menu, "PassList")
+	passes.Position = UDim2.fromOffset(0, Ui.HEADER)
+	local passButtons: { [string]: TextButton } = {}
+	for i, key in PASSES do
+		local top = (i - 1) * (PASS_ROW + Ui.GAP)
+		local name, text = Products.describe(key)
+		local row = Instance.new("Frame")
+		row.Name = key
+		row.BackgroundColor3 = COLOR.WoodDark
+		row.BorderSizePixel = 0
+		row.Position = UDim2.fromOffset(Ui.PAD, top)
+		row.Size = UDim2.fromOffset(WIDTH - 2 * Ui.PAD, PASS_ROW)
+		row.Parent = passes
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0, 8)
+		round.Parent = row
+		local title = Ui.label(row, "Name", name, "Heading")
+		title.Position = UDim2.fromOffset(Ui.PAD, 4)
+		title.Size = UDim2.new(1, -(3 * Ui.PAD + BUTTON_WIDTH), 0, 22)
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.TextColor3 = if key == "Vip" then COLOR.Vip else COLOR.Cream
+		local line = Ui.label(row, "Text", text, "Small")
+		line.Position = UDim2.fromOffset(Ui.PAD, 28)
+		line.Size = UDim2.new(1, -(3 * Ui.PAD + BUTTON_WIDTH), 0, PASS_ROW - 32)
+		line.TextXAlignment = Enum.TextXAlignment.Left
+		line.TextYAlignment = Enum.TextYAlignment.Top
+		line.TextWrapped = true
+		local button = Ui.button(row, "Buy", "", "Body")
+		button.AnchorPoint = Vector2.new(1, 0.5)
+		button.Position = UDim2.new(1, -Ui.PAD, 0.5, 0)
+		button.Size = UDim2.fromOffset(BUTTON_WIDTH, Ui.TOUCH)
+		button.Activated:Connect(function()
+			buy("Pass", key, player:GetAttribute(Products.passAttr(key)) == true)
+		end)
+		passButtons[key] = button
+	end
+	passes.CanvasSize = UDim2.fromOffset(0, #PASSES * (PASS_ROW + Ui.GAP))
+
+	local tab = "Themes"
+	local function refresh()
+		Ui.highlight(themesTab, tab == "Themes")
+		Ui.highlight(passesTab, tab == "Passes")
+		themes.Visible = tab == "Themes" and detailKey == nil
+		detail.Visible = tab == "Themes" and detailKey ~= nil
+		passes.Visible = tab == "Passes"
+		local has = owned()
+		for _, card in cards do
+			local have, total = CosmeticRules.productCount(has, card.key)
+			paintBuy(card.button, "Product", card.key, have >= total)
+		end
+		if detailKey then
+			local have, total = CosmeticRules.productCount(has, detailKey)
+			paintBuy(detailBuy, "Product", detailKey, have >= total)
+			detailOwned.Text = `{have} of {total} owned`
+		end
+		for key, button in passButtons do
+			paintBuy(button, "Pass", key, player:GetAttribute(Products.passAttr(key)) == true)
+		end
+	end
+
+	showDetail = function(key)
+		detailKey = key
+		local name, text = Products.describe(key)
+		detailName.Text = name
+		detailText.Text = text
+		layoutDetail(key)
+		grid.CanvasPosition = Vector2.zero
+		refresh()
+	end
+	back.Activated:Connect(function()
+		detailKey = nil
+		refresh()
+	end)
+	detailBuy.Activated:Connect(function()
+		local key = detailKey
+		if key then
+			local have, total = CosmeticRules.productCount(owned(), key)
+			buy("Product", key, have >= total)
+		end
+	end)
+	themesTab.Activated:Connect(function()
+		tab = "Themes"
+		detailKey = nil
+		refresh()
+	end)
+	passesTab.Activated:Connect(function()
+		tab = "Passes"
+		refresh()
+	end)
+
+	local function fit()
+		local height = math.min(MAX_HEIGHT, Ui.fitHeight())
+		menu.Size = UDim2.fromOffset(WIDTH, height)
+		local body = height - Ui.HEADER - Ui.PAD
+		themes.Size = UDim2.fromOffset(WIDTH, body)
+		passes.Size = UDim2.fromOffset(WIDTH, body)
+		detail.Size = UDim2.fromOffset(WIDTH, body)
+		grid.Size = UDim2.fromOffset(WIDTH, body - DETAIL_TOP)
+	end
+	fit()
+	Ui.onScale(fit)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	player:GetAttributeChangedSignal(CosmeticRules.ATTR.Owned):Connect(function()
+		if detailKey then
+			layoutDetail(detailKey)
+		end
+		refresh()
+	end)
+	for _, key in PASSES do
+		player:GetAttributeChangedSignal(Products.passAttr(key)):Connect(refresh)
+	end
+	-- Prices land in the background: repaint now and then while open.
+	local last = 0
+	RunService.Heartbeat:Connect(function()
+		local now = os.clock()
+		if menu.Visible and now - last >= REFRESH_GAP then
+			last = now
+			refresh()
+		end
+	end)
+	refresh()
+
+	return {
+		menu = menu,
+		close = close,
+		opened = function()
+			tab = "Themes"
+			detailKey = nil
+			themes.CanvasPosition = Vector2.zero
+			passes.CanvasPosition = Vector2.zero
+			fit()
+			refresh()
+		end,
+	}
+end
+
+return ShopMenu

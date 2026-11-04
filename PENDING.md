@@ -36,7 +36,7 @@ Queued while the user is away (2026-11-04). Answer inline or in chat; Claude rem
 4. **Pad** sits just inside the Training archway (orange); the weapon yard starts right behind it, so the yard is a bit shorter.
 
 ### 0.4.15.0 Game passes (built with these defaults)
-1. **Where to buy**: VIP by bumping the lounge gate; Presets from the loadout menu's Save/number buttons; Double XP has no in-game button yet (Roblox's Store tab sells it; a pass shop comes with 0.4.17.0).
+1. **Where to buy**: VIP by bumping the lounge gate; Presets from the loadout menu's Save/number buttons; Double XP from the Shop's Passes tab (0.4.17.0).
 2. **VIP Confetti**: gold and glowing; owned while you have the pass.
 3. **End screen** says "FORMS x2" with Double XP.
 
@@ -47,7 +47,16 @@ Queued while the user is away (2026-11-04). Answer inline or in chat; Claude rem
 4. **Keep It** shows at most **2** buttons (the Preview forms you placed most). Its Cog path is the normal Unlocks menu.
 5. **Lobby**: under the version, a line with the boost's minutes left / "next run x2", and the ad button (only when Roblox has an ad for you).
 
+### 0.4.17.0 Cosmetics shop (your answers built; these smaller choices are defaults, all Config)
+1. **Products to make** on the Creator dashboard: 15 developer products (Frost/Ember/Storm x Bundle, Confetti, Core, Weapons, Traps), ids into `themeIds` in Config.PRODUCTS. Suggested starting prices: Confetti 49, Core 79, Weapon Skins 99, Trap Skins 199, Bundle 299 (Managed Pricing adjusts them). A Bundle costs the same even if you own part of it (its detail shows "x of y owned").
+2. **Looks** of the three themes, their particles (Snow, Embers, Sparks) and the Champion skins (gold glowing trims, sparkle) are placeholders to review. Particles are low-rate; a phone with many skinned traps is worth a look.
+3. **Champion**: 1,000 lifetime kills with that form; Champion Confetti from Endless Tumbles (10,000 kills), Champion Core from Unbreakable Keep (50 wins).
+4. **Style menu** shows Shop items only once owned ("more in the Shop"); Champion items show locked with "1k" or "Award".
+5. **Shop** is its own [B] tile (8 tiles, 2 rows of 4) and a green-awning kiosk beside the Style one. Tap a picture to see everything in it.
+6. **Passes tab** sells VIP, Double XP, Loadout Presets and the Testing Range from anywhere (the Testing Range was pad-only before).
+
 ## Playtests
+- 🎮 0.4.17.0: the Shop on a phone (cards, detail view, Passes tab), the themes on placed traps and in hand, confetti and the Core in a run.
 - 🎮 0.4.16.0: end screen on a phone (Keep It and XP Boost rows), the Regen Tonic and Repair All cards in a real run, the lobby boost line.
 - 🎮 0.4.15.0: buy each pass in Studio-published test (VIP gate, presets row on a phone, chat tag, VIP line), then a run for the +100 coins and x2 XP.
 - 🎮 0.4.14.2: the Training pad on a published build: start a party, land in Training, place and swap your own traps, Go to, walk out by Surrender.

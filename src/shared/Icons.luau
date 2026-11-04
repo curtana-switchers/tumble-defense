@@ -31,6 +31,7 @@ export type Kind =
 	| "Lock"
 	| "Medal"
 	| "Palette"
+	| "Shop"
 	| "Calendar"
 	| "Chart"
 	| "Loadout"
@@ -430,6 +431,16 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			circle(0.48, 0.3, 0.18, COLOR.Coin),
 			circle(0.7, 0.36, 0.18, COLOR.Blue),
 			circle(0.38, 0.68, 0.18, LEAF),
+		},
+	},
+	-- A red shopping bag with a brass handle and a gold coin on it (the Shop).
+	Shop = {
+		filled = { circle(0.5, 0.3, 0.4, COLOR.BrassDark), s(0.5, 0.64, 0.76, 0.6, COLOR.Bad, 0.14) },
+		details = {
+			circle(0.5, 0.28, 0.22, COLOR.Ink),
+			s(0.5, 0.39, 0.76, 0.06, Color3.fromRGB(200, 90, 74)),
+			circle(0.5, 0.67, 0.3, COLOR.Coin),
+			circle(0.5, 0.67, 0.16, COLOR.BrassDark),
 		},
 	},
 	-- A cream die showing five, tipped a little (rerolls).

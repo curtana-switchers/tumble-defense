@@ -1,12 +1,12 @@
 --!strict
--- Lobby screen (phone-first): a grid of picture tiles in the top left (Track, Unlocks, Awards, Daily, Stats,
+-- Lobby screen (phone-first): a grid of picture tiles in the top left (Track, Unlocks, Awards, Style, Shop, Daily, Stats,
 -- Loadout) with red badges (BadgeRules), Cogs and the build's version under it, then the XP boosts running (the XP
 -- Boost's minutes left, a watched ad's doubled next run: BoostRules.ATTR) and, while Roblox has a rewarded ad for the
 -- player (AdAvailability) and no doubled run waits, a button watching one (RequestAdXpRun), and the account level and XP bar
 -- along the bottom. Track opens the reward track menu ([R], phone-first): a sideways row of picture tiles, one per
 -- track level with what it pays (a cog, a title's medal, a cosmetic's palette or a pick's gift), the reached ones green and ticked,
 -- the next one rimmed and tagged, opening scrolled to it; the header shows the level and XP. The others open the unlock viewer ([U], UnlockMenu),
--- achievements and titles ([K], AchievementMenu), cosmetics ([J], CosmeticMenu), daily goals ([G], DailyMenu), stats ([L], StatsMenu) and the
+-- achievements and titles ([K], AchievementMenu), cosmetics ([J], CosmeticMenu), the Shop ([B], ShopMenu), daily goals ([G], DailyMenu), stats ([L], StatsMenu) and the
 -- loadout menu (LoadoutMenu); kiosks in the lobby open them too (`open`). The level pick (PickMenu) opens by itself whenever one waits and no other menu is
 -- open. A locked form tapped in the loadout menu opens the unlock viewer on it (`openUnlock`). Each menu covers the screen behind it (Ui.backdrop), the tiles and the top right bar
 -- included. Opening a badged tile tells the server (RequestMarkSeen), which clears its badge.
@@ -30,6 +30,7 @@ local DailyRules = require(ReplicatedStorage.Shared.DailyRules)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local PickMenu = require(script.Parent.PickMenu)
+local ShopMenu = require(script.Parent.ShopMenu)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local StatsMenu = require(script.Parent.StatsMenu)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -42,6 +43,7 @@ local KEY = Enum.KeyCode.R
 local UNLOCK_KEY = Enum.KeyCode.U
 local ACHIEVEMENT_KEY = Enum.KeyCode.K
 local COSMETIC_KEY = Enum.KeyCode.J
+local SHOP_KEY = Enum.KeyCode.B
 local DAILY_KEY = Enum.KeyCode.G
 local STATS_KEY = Enum.KeyCode.L
 -- The tile grid: COLUMNS across, each tile TILE square.
@@ -71,6 +73,7 @@ local TILES: { { name: string, label: string, icon: Icons.Kind } } = {
 	{ name = "Unlocks", label = "Unlocks", icon = "Lock" },
 	{ name = "Achievements", label = "Awards", icon = "Medal" },
 	{ name = "Cosmetics", label = "Style", icon = "Palette" },
+	{ name = "Shop", label = "Shop", icon = "Shop" },
 	{ name = "Daily", label = "Daily", icon = "Calendar" },
 	{ name = "Stats", label = "Stats", icon = "Chart" },
 	{ name = "Loadout", label = "Loadout", icon = "Loadout" },
@@ -313,6 +316,7 @@ function LobbyHud.start()
 	local unlocks = UnlockMenu.new(menuGui)
 	local achievements = AchievementMenu.new(menuGui)
 	local cosmetics = CosmeticMenu.new(menuGui)
+	local shop = ShopMenu.new(menuGui)
 	local daily = DailyMenu.new(menuGui)
 	local statsMenu = StatsMenu.new(menuGui)
 	local pick = PickMenu.new(menuGui)
@@ -322,6 +326,7 @@ function LobbyHud.start()
 		Unlocks = { frame = unlocks.menu, opened = unlocks.opened },
 		Achievements = { frame = achievements.menu, opened = achievements.opened },
 		Cosmetics = { frame = cosmetics.menu, opened = cosmetics.opened },
+		Shop = { frame = shop.menu, opened = shop.opened },
 		Daily = { frame = daily.menu, opened = daily.opened },
 		Stats = { frame = statsMenu.menu, opened = statsMenu.opened },
 		Pick = { frame = pick.menu, opened = pick.opened },
@@ -370,7 +375,9 @@ function LobbyHud.start()
 			toggle(name)
 		end)
 	end
-	for _, button in { close, unlocks.close, achievements.close, cosmetics.close, daily.close, statsMenu.close } do
+	for _, button in
+		{ close, unlocks.close, achievements.close, cosmetics.close, shop.close, daily.close, statsMenu.close }
+	do
 		button.Activated:Connect(function()
 			setOpen(nil)
 		end)
@@ -380,6 +387,7 @@ function LobbyHud.start()
 		[UNLOCK_KEY] = "Unlocks",
 		[ACHIEVEMENT_KEY] = "Achievements",
 		[COSMETIC_KEY] = "Cosmetics",
+		[SHOP_KEY] = "Shop",
 		[DAILY_KEY] = "Daily",
 		[STATS_KEY] = "Stats",
 	}

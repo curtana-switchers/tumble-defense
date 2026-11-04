@@ -73,6 +73,70 @@ function Skins.paint(root: Instance, id: string?)
 			part.Color = part.Color:Lerp(cosmetic.tint.color, cosmetic.tint.amount)
 		end
 	end
+	Skins.particles(root, id)
+end
+
+-- A ParticleEmitter giving off Config.SKIN_PARTICLES `particle` from inside `part` (nil for nil or an unknown key).
+-- `scale` grows the particles and their rate (a Core is bigger than a trap's part).
+function Skins.emitter(part: BasePart, particle: string?, scale: number?): ParticleEmitter?
+	local look = if particle then Config.SKIN_PARTICLES[particle] else nil
+	if not look then
+		return nil
+	end
+	local grow = scale or 1
+	local keypoints = {}
+	for i, color in look.colors do
+		table.insert(keypoints, ColorSequenceKeypoint.new((i - 1) / math.max(1, #look.colors - 1), color))
+	end
+	if #keypoints == 1 then
+		table.insert(keypoints, ColorSequenceKeypoint.new(1, look.colors[1]))
+	end
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "SkinParticles"
+	emitter.Texture = look.texture
+	emitter.Color = ColorSequence.new(keypoints)
+	emitter.LightEmission = look.light
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, look.size * grow),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.2),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Rate = look.rate * grow
+	emitter.Lifetime = NumberRange.new(look.lifetime * 0.6, look.lifetime)
+	emitter.Speed = NumberRange.new(look.speed * 0.5, look.speed)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Acceleration = Vector3.new(0, look.rise, 0)
+	emitter.RotSpeed = NumberRange.new(-90, 90)
+	emitter.LockedToPart = false
+	emitter.Parent = part
+	return emitter
+end
+
+-- The biggest visible part of `root` (itself when it's a part with no visible parts inside).
+local function biggest(root: Instance): BasePart?
+	local best: BasePart? = if root:IsA("BasePart") then root else nil
+	local size = if best and best.Transparency < 1 then best.Size.X * best.Size.Y * best.Size.Z else 0
+	for _, part in root:GetDescendants() do
+		if part:IsA("BasePart") and part.Transparency < 1 then
+			local volume = part.Size.X * part.Size.Y * part.Size.Z
+			if volume > size then
+				best, size = part, volume
+			end
+		end
+	end
+	return best
+end
+
+-- Gives `root` (a painted model) skin `id`'s particles, from its biggest part (nothing for a skin without any).
+function Skins.particles(root: Instance, id: string?)
+	local cosmetic = skinOf(id)
+	local part = if cosmetic and cosmetic.particle then biggest(root) else nil
+	if cosmetic and part then
+		Skins.emitter(part, cosmetic.particle)
+	end
 end
 
 -- True when `id` is a skin for `form`.

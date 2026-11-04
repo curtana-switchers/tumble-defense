@@ -2,9 +2,11 @@
 -- Lobby: the cosmetics menu (phone-first), a grid of every cosmetic (CosmeticRules.IDS) by kind: confetti (its
 -- colours as flakes), Core skins (a crystal in its colour), weapon and trap skins (the form's model wearing it,
 -- FormTile), each over its name. The worn one in each slot is rimmed and ticked; ones not owned are dimmed under
--- a lock with what earns them in a corner (a reward track level, mastery stars). Tap an owned one to wear it
+-- a lock with what earns them in a corner (a reward track level, mastery stars, Champion kills, an award). Shop
+-- items (themes) show only once owned; the Shop (ShopMenu) sells the rest. Tap an owned one to wear it
 -- (RequestEquipCosmetic), the worn one to take it off; a locked one toasts how to get it. Reads the player
--- attributes CosmeticRules.ATTR. LobbyHud opens and closes it (`new`).
+-- attributes CosmeticRules.ATTR. LobbyHud opens and closes it (`new`). `card` draws a confetti or Core tile (the
+-- Shop's too).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -61,7 +63,7 @@ local function corner(object: GuiObject, radius: UDim)
 end
 
 -- A square tile showing confetti `cosmetic`'s flakes or Core skin `cosmetic`'s crystal.
-local function card(parent: Instance, name: string, cosmetic: Types.Cosmetic): Card
+function CosmeticMenu.card(parent: Instance, name: string, cosmetic: Types.Cosmetic): Card
 	local button = Instance.new("TextButton")
 	button.Name = name
 	button.Text = ""
@@ -141,13 +143,18 @@ local function card(parent: Instance, name: string, cosmetic: Types.Cosmetic): C
 	}
 end
 
--- What earns `id`, short, for its corner: "★3", "Lv3", "VIP" (a pass's; nil for anything else).
+-- What earns `id`, short, for its corner: "★3", "Lv3", "1k" (Champion kills), "Award", "VIP" (a pass's; nil
+-- for anything else).
 local function earnMark(id: string): string?
 	local source, n = CosmeticRules.source(id)
 	if source == "stars" then
 		return `★{n}`
 	elseif source == "track" then
 		return `Lv{n}`
+	elseif source == "kills" and n then
+		return if n >= 1000 then `{n / 1000}k` else tostring(n)
+	elseif source == "achievement" then
+		return "Award"
 	elseif source == "pass" then
 		return "VIP"
 	end
@@ -164,7 +171,8 @@ function CosmeticMenu.new(gui: ScreenGui): Menu
 	Ui.belowTop(menu)
 	Ui.scaled(menu)
 	local close = Ui.closeButton(menu)
-	local info = Ui.label(menu, "Info", "Tap one you own to wear it · tap it again to take it off", "Small")
+	local info =
+		Ui.label(menu, "Info", "Tap one you own to wear it · tap it again to take it off · more in the Shop", "Small")
 	info.Position = UDim2.fromOffset(Ui.PAD + 4, Ui.PAD + 4)
 	info.Size = UDim2.fromOffset(WIDTH - 2 * Ui.PAD - Ui.TOUCH - 2 * Ui.GAP, INFO_HEIGHT)
 	info.TextXAlignment = Enum.TextXAlignment.Left
@@ -220,7 +228,7 @@ function CosmeticMenu.new(gui: ScreenGui): Menu
 				end,
 			}
 		else
-			local shown = card(list, id, cosmetic)
+			local shown = CosmeticMenu.card(list, id, cosmetic)
 			item = {
 				button = shown.button,
 				name = name,
@@ -245,10 +253,19 @@ function CosmeticMenu.new(gui: ScreenGui): Menu
 		items[id] = item
 	end
 
+	-- Shown: everything but Shop items not owned.
+	local shown: { [string]: boolean } = {}
+	local layoutGrid: () -> ()
 	local function refresh()
 		local owned = CosmeticRules.decodeOwned(player:GetAttribute(CosmeticRules.ATTR.Owned))
 		local equipped = CosmeticRules.decodeEquipped(player:GetAttribute(CosmeticRules.ATTR.Equipped))
-		summary.Text = `{#owned} of {#CosmeticRules.IDS} owned`
+		local count = 0
+		for _, id in CosmeticRules.IDS do
+			shown[id] = table.find(owned, id) ~= nil or CosmeticRules.source(id) ~= "shop"
+			count += if shown[id] then 1 else 0
+		end
+		summary.Text = `{#owned} of {count} owned`
+		layoutGrid()
 		for id, item in items do
 			local has = table.find(owned, id) ~= nil
 			local slot = CosmeticRules.slotOf(id)
@@ -259,7 +276,7 @@ function CosmeticMenu.new(gui: ScreenGui): Menu
 		end
 	end
 
-	local function layoutGrid()
+	function layoutGrid()
 		local inner = WIDTH - 2 * Ui.PAD
 		local columns = math.max(1, math.floor((inner + Ui.GAP) / (TILE_MIN + 2 * INSET + Ui.GAP)))
 		local each = (inner - (columns - 1) * Ui.GAP) / columns
@@ -267,9 +284,22 @@ function CosmeticMenu.new(gui: ScreenGui): Menu
 		local row = INSET + tileSize + 2 + NAME_HEIGHT + Ui.GAP
 		local y = 0
 		for _, section in sections do
+			local visible = {}
+			for _, id in section.ids do
+				local item = items[id]
+				item.button.Visible = shown[id] ~= false
+				item.name.Visible = item.button.Visible
+				if item.button.Visible then
+					table.insert(visible, id)
+				end
+			end
+			section.label.Visible = #visible > 0
+			if #visible == 0 then
+				continue
+			end
 			section.label.Position = UDim2.fromOffset(Ui.PAD, y)
 			y += 18 + INSET
-			for i, id in section.ids do
+			for i, id in visible do
 				local column, at = (i - 1) % columns, (i - 1) // columns
 				local middle = Ui.PAD + column * (each + Ui.GAP) + each / 2
 				local top = y + at * row
@@ -281,11 +311,10 @@ function CosmeticMenu.new(gui: ScreenGui): Menu
 				item.name.Position = UDim2.fromOffset(middle, top + tileSize + 2)
 				item.name.Size = UDim2.fromOffset(each, NAME_HEIGHT)
 			end
-			y += math.ceil(#section.ids / columns) * row + 8
+			y += math.ceil(#visible / columns) * row + 8
 		end
 		list.CanvasSize = UDim2.fromOffset(0, y)
 	end
-	layoutGrid()
 
 	local function fit()
 		local height = math.min(MAX_HEIGHT, Ui.fitHeight())

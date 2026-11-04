@@ -1892,8 +1892,148 @@ Config.MASTERY_SKINS =
 			},
 		},
 	} :: { { prefix: string, stars: number, tint: Types.SkinTint, swaps: { Types.ColorSwap } } })
--- Cosmetics, by CosmeticId (Types.Cosmetic). The reward track's (looks provisional, 0.4.13.0) plus the generated
--- mastery skins ("SilverArrowTower", "GoldWarHammer"). The Unarmed fists have no model, so no skins.
+-- Cosmetic particles (Types.SkinParticle; Skins, Effects, the Core), looks provisional (0.4.17.0). Kept sparse:
+-- every placed trap may give them off.
+local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
+Config.SKIN_PARTICLES = table.freeze({
+	Snow = {
+		texture = SPARKLE,
+		colors = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 230, 255) },
+		size = 0.3,
+		rate = 4,
+		lifetime = 1.6,
+		speed = 0.5,
+		rise = -1.5,
+		light = 0.6,
+	},
+	Embers = {
+		texture = "rbxasset://textures/particles/fire_main.dds",
+		colors = { Color3.fromRGB(255, 170, 60), Color3.fromRGB(255, 90, 30) },
+		size = 0.25,
+		rate = 5,
+		lifetime = 1.2,
+		speed = 0.6,
+		rise = 3,
+		light = 1,
+	},
+	Sparks = {
+		texture = SPARKLE,
+		colors = { Color3.fromRGB(255, 250, 150), Color3.fromRGB(180, 190, 255) },
+		size = 0.35,
+		rate = 5,
+		lifetime = 0.35,
+		speed = 4,
+		rise = 0,
+		light = 1,
+	},
+	Sparkle = {
+		texture = SPARKLE,
+		colors = { Color3.fromRGB(255, 230, 140), Color3.fromRGB(255, 255, 235) },
+		size = 0.3,
+		rate = 3,
+		lifetime = 1.2,
+		speed = 0.3,
+		rise = 0.6,
+		light = 1,
+	},
+} :: { [string]: Types.SkinParticle })
+-- Cosmetic themes (user 2026-11-04), each after a status, sold in the Shop (Config.PRODUCTS): every weapon and trap
+-- with a model gets a skin ("FrostArrowTower"), plus a confetti ("FrostConfetti") and a Core skin ("FrostCore").
+-- Looks provisional. Later themes (user 2026-11-04): Thorn (Rooted), Tide (Wet), Tar (Tarred), Rust (Rusted),
+-- Shock (Shocked), Scald (Scalded).
+Config.COSMETIC_THEMES = table.freeze({
+	Frost = {
+		name = "Frost",
+		status = "Frozen",
+		order = 1,
+		main = Color3.fromRGB(170, 215, 240),
+		mainMaterial = Enum.Material.Ice,
+		swaps = {
+			{ from = TRIM.brass, to = Color3.fromRGB(225, 245, 255), material = Enum.Material.Glass },
+			{ from = TRIM.iron, to = Color3.fromRGB(90, 130, 175), material = Enum.Material.Metal },
+			{ from = TRIM.steel, to = Color3.fromRGB(235, 250, 255), material = Enum.Material.Ice },
+			{ from = TRIM.wood, to = Color3.fromRGB(195, 225, 245), material = Enum.Material.Ice },
+			{ from = TRIM.darkWood, to = Color3.fromRGB(120, 160, 200) },
+		},
+		tint = { color = Color3.fromRGB(190, 230, 255), amount = 0.45 },
+		particle = "Snow",
+		confetti = {
+			Color3.fromRGB(255, 255, 255),
+			Color3.fromRGB(170, 225, 255),
+			Color3.fromRGB(110, 180, 240),
+			Color3.fromRGB(215, 240, 255),
+		},
+		core = { color = Color3.fromRGB(160, 220, 255), material = Enum.Material.Ice },
+	},
+	Ember = {
+		name = "Ember",
+		status = "Burning",
+		order = 2,
+		main = Color3.fromRGB(60, 45, 40),
+		mainMaterial = Enum.Material.Basalt,
+		swaps = {
+			{ from = TRIM.brass, to = Color3.fromRGB(255, 120, 30), material = Enum.Material.Neon },
+			{ from = TRIM.iron, to = Color3.fromRGB(45, 35, 35), material = Enum.Material.Basalt },
+			{ from = TRIM.steel, to = Color3.fromRGB(255, 170, 80), material = Enum.Material.Metal },
+			{ from = TRIM.wood, to = Color3.fromRGB(95, 50, 35), material = Enum.Material.CrackedLava },
+			{ from = TRIM.darkWood, to = Color3.fromRGB(45, 30, 25) },
+		},
+		tint = { color = Color3.fromRGB(255, 110, 40), amount = 0.25 },
+		particle = "Embers",
+		confetti = {
+			Color3.fromRGB(255, 200, 60),
+			Color3.fromRGB(255, 120, 30),
+			Color3.fromRGB(220, 50, 30),
+			Color3.fromRGB(90, 50, 40),
+		},
+		core = { color = Color3.fromRGB(255, 110, 30), material = Enum.Material.CrackedLava },
+	},
+	Storm = {
+		name = "Storm",
+		status = "Electrocuted",
+		order = 3,
+		main = Color3.fromRGB(70, 70, 120),
+		mainMaterial = Enum.Material.Slate,
+		swaps = {
+			{ from = TRIM.brass, to = Color3.fromRGB(255, 240, 110), material = Enum.Material.Neon },
+			{ from = TRIM.iron, to = Color3.fromRGB(50, 50, 80), material = Enum.Material.Metal },
+			{ from = TRIM.steel, to = Color3.fromRGB(200, 210, 255), material = Enum.Material.Metal },
+			{ from = TRIM.wood, to = Color3.fromRGB(95, 95, 135), material = Enum.Material.Slate },
+			{ from = TRIM.darkWood, to = Color3.fromRGB(60, 60, 90) },
+		},
+		tint = { color = Color3.fromRGB(120, 120, 200), amount = 0.3 },
+		particle = "Sparks",
+		confetti = {
+			Color3.fromRGB(255, 245, 120),
+			Color3.fromRGB(255, 255, 230),
+			Color3.fromRGB(140, 120, 255),
+			Color3.fromRGB(70, 70, 140),
+		},
+		core = { color = Color3.fromRGB(150, 140, 255), material = Enum.Material.Neon },
+	},
+} :: { [string]: Types.CosmeticTheme })
+-- What each theme sells (Config.PRODUCTS "<Theme><suffix>", CosmeticRules.productItems): the theme's cosmetics of
+-- `kinds`, in Shop order. The Bundle is all of them.
+Config.THEME_PRODUCTS = table.freeze({
+	{ suffix = "Bundle", name = "Bundle", kinds = { "Confetti", "CoreSkin", "WeaponSkin", "TrapSkin" } },
+	{ suffix = "Confetti", name = "Confetti", kinds = { "Confetti" } },
+	{ suffix = "Core", name = "Core", kinds = { "CoreSkin" } },
+	{ suffix = "Weapons", name = "Weapon Skins", kinds = { "WeaponSkin" } },
+	{ suffix = "Traps", name = "Trap Skins", kinds = { "TrapSkin" } },
+} :: { { suffix: string, name: string, kinds: { Types.CosmeticKind } } })
+-- Champion skins (user 2026-11-04): every form with a model gets one, its trims glowing gold and a sparkle, owned
+-- once that form has `kills` lifetime kills. Looks provisional.
+Config.CHAMPION = table.freeze({
+	kills = 1000,
+	particle = "Sparkle",
+	swaps = {
+		{ from = TRIM.brass, to = Color3.fromRGB(255, 215, 90), material = Enum.Material.Neon },
+		{ from = TRIM.steel, to = Color3.fromRGB(255, 250, 235), material = Enum.Material.Metal },
+	} :: { Types.ColorSwap },
+})
+-- Cosmetics, by CosmeticId (Types.Cosmetic). The reward track's (looks provisional, 0.4.13.0), the achievements'
+-- plus the generated mastery, Champion and theme skins ("SilverArrowTower", "ChampionWarHammer",
+-- "FrostSpringPad") and theme confetti and Core skins. The Unarmed fists have no model, so no skins.
 Config.COSMETICS = table.freeze((function()
 	local cosmetics: { [string]: Types.Cosmetic } = {
 		BrassConfetti = {
@@ -1959,8 +2099,29 @@ Config.COSMETICS = table.freeze((function()
 			kind = "CoreSkin",
 			core = { color = Color3.fromRGB(255, 205, 80), material = Enum.Material.Neon },
 		},
+		-- The big achievements' (user 2026-11-04: free ones to aim for).
+		ChampionConfetti = {
+			name = "Champion Confetti",
+			kind = "Confetti",
+			achievement = "Kills10000",
+			glow = true,
+			particle = "Sparkle",
+			colors = {
+				Color3.fromRGB(255, 215, 90),
+				Color3.fromRGB(255, 255, 240),
+				Color3.fromRGB(200, 60, 60),
+				Color3.fromRGB(60, 90, 200),
+			},
+		},
+		ChampionCore = {
+			name = "Champion Core",
+			kind = "CoreSkin",
+			achievement = "Wins50",
+			particle = "Sparkle",
+			core = { color = Color3.fromRGB(255, 245, 215), material = Enum.Material.Neon },
+		},
 	}
-	local function addMastery(form: string, stats: { displayName: string }, kind: Types.CosmeticKind)
+	local function addSkins(form: string, stats: { displayName: string }, kind: Types.CosmeticKind)
 		for _, skin in Config.MASTERY_SKINS do
 			cosmetics[skin.prefix .. form] = {
 				name = `{skin.prefix} {stats.displayName}`,
@@ -1971,13 +2132,51 @@ Config.COSMETICS = table.freeze((function()
 				tint = skin.tint,
 			}
 		end
+		cosmetics[`Champion{form}`] = {
+			name = `Champion {stats.displayName}`,
+			kind = kind,
+			form = form,
+			kills = Config.CHAMPION.kills,
+			swaps = Config.CHAMPION.swaps,
+			particle = Config.CHAMPION.particle,
+		}
+		for themeId, theme in Config.COSMETIC_THEMES do
+			cosmetics[themeId .. form] = {
+				name = `{theme.name} {stats.displayName}`,
+				kind = kind,
+				form = form,
+				theme = themeId,
+				main = theme.main,
+				mainMaterial = theme.mainMaterial,
+				swaps = theme.swaps,
+				tint = theme.tint,
+				particle = theme.particle,
+			}
+		end
+	end
+	for themeId, theme in Config.COSMETIC_THEMES do
+		cosmetics[`{themeId}Confetti`] = {
+			name = `{theme.name} Confetti`,
+			kind = "Confetti",
+			theme = themeId,
+			glow = true,
+			particle = theme.particle,
+			colors = theme.confetti,
+		}
+		cosmetics[`{themeId}Core`] = {
+			name = `{theme.name} Core`,
+			kind = "CoreSkin",
+			theme = themeId,
+			particle = theme.particle,
+			core = theme.core,
+		}
 	end
 	for id, stats in Config.DEFENSES do
-		addMastery(id, stats, "TrapSkin")
+		addSkins(id, stats, "TrapSkin")
 	end
 	for id, stats in Config.WEAPONS do
 		if Config.WEAPON_FRAMEWORKS[stats.framework].model ~= "Fists" then
-			addMastery(id, stats, "WeaponSkin")
+			addSkins(id, stats, "WeaponSkin")
 		end
 	end
 	for _, cosmetic in cosmetics do
@@ -2163,19 +2362,31 @@ Config.CORE_PATCH = table.freeze({ hp = 5, cost = 100, step = 75 })
 -- buyer's repaired at once, coins still paid (OfferService). XpBoost / PartyXpBoost: XP_BOOST for the buyer / every
 -- player in the server (Common.XpBoosts). AdXpRun: a rewarded ad's reward in the lobby, AD_XP_RUN on the next run.
 -- KeepIt: unlocks the Preview form the player picked on the end screen (Common.KeepIt).
-Config.PRODUCTS = table.freeze({
-	BuyIn = { id = 0, name = "Second Chance" },
-	CoinPouch = { id = 0, name = "Coin Pouch" },
-	TeamPouch = { id = 0, name = "Team Pouch" },
-	SpeedBoots = { id = 0, name = "Speed Boots" },
-	Overclock = { id = 0, name = "Overclock" },
-	RegenTonic = { id = 0, name = "Regen Tonic" },
-	RepairAll = { id = 0, name = "Repair All" },
-	XpBoost = { id = 0, name = "XP Boost" },
-	PartyXpBoost = { id = 0, name = "Party XP Boost" },
-	AdXpRun = { id = 0, name = "Double XP Run" },
-	KeepIt = { id = 0, name = "Keep It" },
-} :: { [string]: Types.Product })
+-- The theme products (Config.THEME_PRODUCTS) are added after these, as "<Theme><suffix>" ("FrostBundle").
+Config.PRODUCTS = table.freeze((function()
+	local products: { [string]: Types.Product } = {
+		BuyIn = { id = 0, name = "Second Chance" },
+		CoinPouch = { id = 0, name = "Coin Pouch" },
+		TeamPouch = { id = 0, name = "Team Pouch" },
+		SpeedBoots = { id = 0, name = "Speed Boots" },
+		Overclock = { id = 0, name = "Overclock" },
+		RegenTonic = { id = 0, name = "Regen Tonic" },
+		RepairAll = { id = 0, name = "Repair All" },
+		XpBoost = { id = 0, name = "XP Boost" },
+		PartyXpBoost = { id = 0, name = "Party XP Boost" },
+		AdXpRun = { id = 0, name = "Double XP Run" },
+		KeepIt = { id = 0, name = "Keep It" },
+	}
+	-- Product ids for the theme products, by key ("FrostBundle"); 0 until made on the dashboard.
+	local themeIds: { [string]: number } = {}
+	for themeId, theme in Config.COSMETIC_THEMES do
+		for _, part in Config.THEME_PRODUCTS do
+			local key = themeId .. part.suffix
+			products[key] = { id = themeIds[key] or 0, name = `{theme.name} {part.name}` }
+		end
+	end
+	return products
+end)() :: { [string]: Types.Product })
 -- Regen Tonic: the Regen buff (BuffService) for the rest of the run; offered the first time in a run a player's HP
 -- falls to `low` of its max or they go down.
 Config.REGEN_TONIC = table.freeze({ regen = 2, low = 0.35 })

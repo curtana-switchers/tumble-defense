@@ -1,9 +1,12 @@
 --!strict
--- Each player's cosmetics (CosmeticRules) from their profile (Profiles, `cosmetics`, `equipped`) and their forms'
--- mastery stars and passes: mirrored to clients in the player attributes CosmeticRules.ATTR.Owned and ATTR.Equipped
--- when the profile loads, when the reward track pays one (`mirror`, called by AccountLevel) and whenever their stars
--- (LevelRules.ATTR.Stars) or a pass a cosmetic needs (Products.passAttr, set by Marketplace) change. An equipped cosmetic no longer owned is taken off. RequestEquipCosmetic (lobby only) fills
--- or empties a slot. `skin` and `equipped` read them on the server (the match's weapons, defenses and Core).
+-- Each player's cosmetics (CosmeticRules) from their profile (Profiles, `cosmetics`, `equipped`, `achievements`,
+-- lifetime kills) and their forms' mastery stars and passes: mirrored to clients in the player attributes
+-- CosmeticRules.ATTR.Owned and ATTR.Equipped when the profile loads, when the reward track pays one or a run is
+-- banked (`mirror`, called by AccountLevel and ProgressService), when a Shop product is bought, and whenever their
+-- stars (LevelRules.ATTR.Stars) or a pass a cosmetic needs (Products.passAttr, set by Marketplace) change. An
+-- equipped cosmetic no longer owned is taken off. RequestEquipCosmetic (lobby only) fills or empties a slot;
+-- RequestBuyCosmetic (lobby only) prompts a theme product (CosmeticRules.PRODUCTS) not fully owned, granted into
+-- `cosmetics`. `skin` and `equipped` read them on the server (the match's weapons, defenses and Core).
 -- Studio: ServerStorage.DebugCosmetic (player, slot, id) saves `id` as owned and equips it ("" empties the slot).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,6 +15,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
+local Marketplace = require(script.Parent.Marketplace)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Profiles = require(script.Parent.Profiles)
 local ProfileSchema = require(script.Parent.ProfileSchema)
@@ -47,9 +51,38 @@ local function passesOf(player: Player): { string }
 	return owned
 end
 
+-- Each form's lifetime kills (Champion skins).
+local function killsOf(data: ProfileSchema.Data): { [string]: number }
+	local kills = {}
+	for form, record in data.lifetime.forms do
+		kills[form] = record.kills
+	end
+	return kills
+end
+
 -- What `player` (with profile `data`) owns now.
 function Cosmetics.owned(player: Player, data: ProfileSchema.Data): { string }
-	return CosmeticRules.owned(data.cosmetics, starsOf(data), passesOf(player))
+	return CosmeticRules.owned(data.cosmetics, {
+		stars = starsOf(data),
+		kills = killsOf(data),
+		achievements = data.achievements,
+		passes = passesOf(player),
+	})
+end
+
+-- Saves theme product `key`'s cosmetics as `player`'s (Marketplace handler). False without a profile.
+local function grantProduct(player: Player, key: string): boolean
+	local data = Profiles.get(player)
+	if not data then
+		return false
+	end
+	for _, id in CosmeticRules.productItems(key) do
+		if not table.find(data.cosmetics, id) then
+			table.insert(data.cosmetics, id)
+		end
+	end
+	Cosmetics.mirror(player, data)
+	return true
 end
 
 function Cosmetics.mirror(player: Player, data: ProfileSchema.Data)
@@ -101,8 +134,14 @@ function Cosmetics.onChanged(callback: (Player) -> ())
 	table.insert(listeners, callback)
 end
 
--- `allowEquip`: listen for RequestEquipCosmetic (the lobby). Call once, after Profiles.start.
+-- `allowEquip`: listen for RequestEquipCosmetic and RequestBuyCosmetic (the lobby). Theme products are granted in
+-- both places (a receipt Roblox retries may land in either). Call once, after Profiles.start.
 function Cosmetics.start(allowEquip: boolean)
+	for _, key in CosmeticRules.PRODUCTS do
+		Marketplace.onPurchase(key, function(player)
+			return grantProduct(player, key)
+		end)
+	end
 	Profiles.onLoaded(function(player, data)
 		Cosmetics.mirror(player, data)
 		local function remirror()
@@ -124,6 +163,20 @@ function Cosmetics.start(allowEquip: boolean)
 			{ Validate.oneOf(CosmeticRules.SLOTS :: any), Validate.oneOf(options) },
 			function(player, slot, id)
 				Cosmetics.equip(player, slot :: string, id :: string)
+			end
+		)
+		RemoteService.listen(
+			"RequestBuyCosmetic",
+			{ Validate.oneOf(CosmeticRules.PRODUCTS :: any) },
+			function(player, key)
+				local data = Profiles.get(player)
+				if not data or Marketplace.pending(key :: string, player) then
+					return
+				end
+				local have, total = CosmeticRules.productCount(Cosmetics.owned(player, data), key :: string)
+				if have < total then
+					Marketplace.prompt(player, key :: string)
+				end
 			end
 		)
 	end

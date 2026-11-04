@@ -951,6 +951,41 @@ export type Cosmetic = {
 	colors: { Color3 }?,
 	glow: boolean?,
 	core: { color: Color3, material: Enum.Material }?,
+	-- A Config.COSMETIC_THEMES key: sold in the Shop (0.4.17.0), owned once bought (saved).
+	theme: string?,
+	-- A Champion skin: owned once its `form` has this many lifetime kills (not saved).
+	kills: number?,
+	-- An achievement's (Config.ACHIEVEMENTS id): owned once it's earned (not saved).
+	achievement: string?,
+	-- A Config.SKIN_PARTICLES key: the skin's model, the confetti's burst or the Core gives off these.
+	particle: string?,
+}
+-- A cosmetic's particles (Config.SKIN_PARTICLES): `rate` a second from the part, living `lifetime` s, `size` studs,
+-- drifting out at `speed` and rising `rise` studs/s² (negative falls); `light` is the LightEmission.
+export type SkinParticle = {
+	texture: string,
+	colors: { Color3 },
+	size: number,
+	rate: number,
+	lifetime: number,
+	speed: number,
+	rise: number,
+	light: number,
+}
+-- A cosmetic theme (Config.COSMETIC_THEMES), after a status: its skins' `main` colour (and `mainMaterial`),
+-- `swaps` and `tint` (as a Types.Cosmetic's), their `particle`, the confetti's `confetti` colours and the Core's
+-- `core` look.
+export type CosmeticTheme = {
+	name: string,
+	status: string,
+	order: number,
+	main: Color3,
+	mainMaterial: Enum.Material,
+	swaps: { ColorSwap },
+	tint: SkinTint,
+	particle: string,
+	confetti: { Color3 },
+	core: { color: Color3, material: Enum.Material },
 }
 
 return {}

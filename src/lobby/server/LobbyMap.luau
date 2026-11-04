@@ -4,7 +4,7 @@
 -- behind an archway whose sign (LobbySign, drawn by the client) faces the hub. The hub holds the spawn on a brass gear
 -- inlay, the loadout stall (LoadoutStall), the unlock and daily goals kiosks (LobbyKiosk) and the leaderboard
 -- (LeaderboardBoard). A spoke holds a queue pad (QueuePad), the VIP lounge (behind a gold VipGate only VIP pass
--- owners walk through), the Style kiosk, the training yard (its
+-- owners walk through), the Style and Shop kiosks, the training yard (its
 -- TrainingYard zone and the training dummies, in `Workspace.EnemyVisuals` where weapons aim: TrainingService; the
 -- Training queue pad by its archway, outside the zone), or a
 -- closed gate until its task builds it. Spoke angles run clockwise seen from above, 0 pointing -Z (the way the spawn faces).
@@ -65,6 +65,7 @@ local STALLS = {
 	Unlocks = { counter = look("8C5F37", Enum.Material.Wood), awning = look("3C6EA8", Enum.Material.Fabric) },
 	Daily = { counter = look("8C5F37", Enum.Material.Wood), awning = look("4E9A46", Enum.Material.Fabric) },
 	Cosmetics = { counter = look("8C5F37", Enum.Material.Wood), awning = look("9A4EA8", Enum.Material.Fabric) },
+	Shop = { counter = look("8C5F37", Enum.Material.Wood), awning = look("348C54", Enum.Material.Fabric) },
 }
 
 type Spoke = {
@@ -236,16 +237,26 @@ end
 
 local function styleWing(parent: Instance, frame: CFrame)
 	local back = RIM + LENGTH
-	-- The kiosk faces the hub; the mirror hangs 0.1 off the end wall.
+	-- The Style and Shop kiosks side by side, facing the hub, their awnings a stud apart and a half stud inside the
+	-- side walls; the mirror hangs 0.1 off the end wall.
 	local kiosk = stall(
 		parent,
 		"StyleKiosk",
-		at(frame, 0, 0, back - 14) * CFrame.Angles(0, math.pi, 0),
+		at(frame, -6, 0, back - 14) * CFrame.Angles(0, math.pi, 0),
 		SPOKE_FLOOR,
 		"Cosmetics",
 		"LobbyKiosk"
 	)
 	billboard(kiosk, "STYLE", 8.5)
+	local shop = stall(
+		parent,
+		"ShopKiosk",
+		at(frame, 6, 0, back - 14) * CFrame.Angles(0, math.pi, 0),
+		SPOKE_FLOOR,
+		"Shop",
+		"LobbyKiosk"
+	)
+	billboard(shop, "SHOP", 8.5)
 	-- The frame pokes out round the mirror; its back sits 0.05 off the end wall, the mirror's 0.1.
 	part(parent, "Mirror", at(frame, 0, 5, back - 0.3), Vector3.new(10, 8, 0.4), MIRROR).Reflectance = 0.5
 	part(parent, "MirrorFrame", at(frame, 0, 5, back - 0.15), Vector3.new(11, 9, 0.2), GOLD)

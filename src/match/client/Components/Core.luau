@@ -2,13 +2,14 @@
 -- Shows the Core as a glowing crystal: stood on a corner, it floats above its pedestal, slowly spins and bobs,
 -- and lights the area around it. It also shows the Core's HP: it darkens toward DAMAGED_COLOR as HP drops and
 -- flashes white, swells and flares its light on each hit. Reads CoreHp/CoreMaxHp from MatchState
--- (MatchRules.ATTR). Wears the Core skin in CoreSkin (CosmeticRules), its colour and material, else the map's.
+-- (MatchRules.ATTR). Wears the Core skin in CoreSkin (CosmeticRules), its colour, material and particles, else the map's.
 -- Local to this client; the server's part stays where the map puts it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local Skins = require(ReplicatedStorage.Shared.Skins)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -27,6 +28,8 @@ local TILT = CFrame.Angles(0, 0, math.atan(1 / math.sqrt(2))) * CFrame.Angles(-m
 local LIGHT_RANGE = 18
 local LIGHT_BRIGHTNESS = 1.5
 local HIT_BRIGHTNESS = 5
+-- A Core skin's particles are this much bigger and denser than a trap's (Skins.emitter).
+local CORE_PARTICLES = 2.5
 
 return function(instance: Instance): Types.Cleanup
 	if not instance:IsA("BasePart") then
@@ -55,11 +58,17 @@ return function(instance: Instance): Types.Cleanup
 		return DAMAGED_COLOR:Lerp(fullColor, math.clamp(hp / maxHp, 0, 1))
 	end
 
+	-- The skin's particles (Config.SKIN_PARTICLES), if it has any.
+	local particles: ParticleEmitter? = nil
 	local function dress()
 		local cosmetic = CosmeticRules.get(state:GetAttribute(ATTR.CoreSkin))
 		local look = cosmetic and cosmetic.core
 		fullColor = if look then look.color else mapColor
 		core.Material = if look then look.material else mapMaterial
+		if particles then
+			particles:Destroy()
+		end
+		particles = Skins.emitter(core, cosmetic and cosmetic.particle, CORE_PARTICLES)
 	end
 	dress()
 	local skinChanged = state:GetAttributeChangedSignal(ATTR.CoreSkin):Connect(dress)
@@ -94,6 +103,9 @@ return function(instance: Instance): Types.Cleanup
 		skinChanged:Disconnect()
 		render:Disconnect()
 		light:Destroy()
+		if particles then
+			particles:Destroy()
+		end
 		core.Color = mapColor
 		core.Material = mapMaterial
 		core.Size = fullSize

@@ -86,7 +86,7 @@ Follows Roblox's recommended approach (2026-11-01 review). Built in before publi
 
 **Season pass:** each season has a free track and a paid track of rewards (cosmetics, titles, Cogs), filled with season XP from runs and daily goals. The first season starts at release.
 
-**Cosmetics** (lobby shop, as passes or products): confetti effects (the poof on defeat), trap and weapon skins, emotes, Core skins. **Titles** over heads: free ones earned from achievements, plus exclusive pass titles.
+**Cosmetics** (lobby shop, as passes or products): confetti effects (the poof on defeat), trap and weapon skins, emotes, Core skins. **Shop** ✓ (0.4.17.0, user 2026-11-04): Robux only, a fixed catalog of themes after statuses (Frost, Ember, Storm first; Thorn, Tide, Tar, Rust, Shock and Scald later), each sold as a Bundle and as its Confetti, Core, Weapon Skins and Trap Skins; theme skins give off particles. Free ones to aim for: a Champion skin for every form (1,000 kills with it) and Champion confetti and Core from the big awards. The Shop menu's Passes tab sells the passes too. **Titles** over heads: free ones earned from achievements, plus exclusive pass titles.
 
 **Pricing:** Managed Pricing (price optimization + regional pricing) on every pass and product, so prices are never hard-coded: the game reads them with `GetProductInfoAsync`, and `Config.PRODUCTS` / `Config.PASSES` hold ids only. Everything goes through the `Marketplace` wrapper ✓; Studio test purchases are free.
 

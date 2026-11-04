@@ -183,6 +183,11 @@ function ProgressService.bank(player: Player, won: boolean?): ({ LevelRules.Gain
 	local forms, account = bankForms(player), bankAccount(player, won == true)
 	bankCounters(player, won == true)
 	bankStats(player, won)
+	-- New kills and achievements may own Champion and award cosmetics.
+	local data = Profiles.get(player)
+	if data then
+		Cosmetics.mirror(player, data)
+	end
 	return forms, account
 end
 

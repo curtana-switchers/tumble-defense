@@ -11,6 +11,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local Detail = require(script.Parent.Detail)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
+local Skins = require(ReplicatedStorage.Shared.Skins)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local NUMBER_TIME = 0.8
@@ -27,6 +28,8 @@ local CONFETTI_COUNT = 24
 local CONFETTI_LIFETIME = 1.3
 local CONFETTI_FALL = 18
 local CONFETTI_SPIN = 360
+-- Particles a theme's confetti bursts on top (Config.SKIN_PARTICLES).
+local CONFETTI_EXTRA = 10
 -- Crit numbers: bigger than a Combo Multiplier pop at first, punch in, shake, then settle and rise.
 local CRIT_SIZE = 80
 local CRIT_TIME = 1.2
@@ -215,6 +218,13 @@ function Effects.confetti(position: Vector3, userId: unknown, size: number)
 		})
 		emitter.Parent = attachment
 		emitter:Emit(math.max(1, math.round(total / #colors)))
+	end
+	-- A theme's or Champion's confetti also bursts its particles.
+	local extra = if cosmetic and cosmetic.particle then Skins.emitter(part, cosmetic.particle, 2) else nil
+	if extra then
+		extra.Rate = 0
+		extra.Speed = NumberRange.new(4, 10)
+		extra:Emit(if Detail.low() then CONFETTI_EXTRA // 2 else CONFETTI_EXTRA)
 	end
 	Debris:AddItem(part, CONFETTI_LIFETIME + 0.2)
 end

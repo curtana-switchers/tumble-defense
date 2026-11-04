@@ -72,6 +72,31 @@ local DESCRIPTIONS: { [string]: string } = {
 	Sandbox = "Play the Testing Range for good: every trap and weapon, free swaps, coins and a spawner. Your party comes too. Nothing counts toward progress",
 }
 
+-- The theme products' (Config.THEME_PRODUCTS): what each part of a theme gives.
+do
+	local skins: { [string]: number } = { WeaponSkin = 0, TrapSkin = 0 }
+	for _, cosmetic in Config.COSMETICS do
+		if cosmetic.theme and skins[cosmetic.kind] then
+			skins[cosmetic.kind] += 1
+		end
+	end
+	local themes = 0
+	for _ in Config.COSMETIC_THEMES do
+		themes += 1
+	end
+	skins.WeaponSkin //= math.max(1, themes)
+	skins.TrapSkin //= math.max(1, themes)
+	for themeId, theme in Config.COSMETIC_THEMES do
+		local status = Config.STATUSES[theme.status].displayName
+		DESCRIPTIONS[`{themeId}Bundle`] =
+			`All of {theme.name}, after {status}: its confetti, Core and a skin for every weapon and trap. Yours for good`
+		DESCRIPTIONS[`{themeId}Confetti`] = `{theme.name} confetti bursts from the enemies you defeat. Yours for good`
+		DESCRIPTIONS[`{themeId}Core`] = `Your team's Core wears {theme.name}. Yours for good`
+		DESCRIPTIONS[`{themeId}Weapons`] = `A {theme.name} skin for all {skins.WeaponSkin} weapons. Yours for good`
+		DESCRIPTIONS[`{themeId}Traps`] = `A {theme.name} skin for all {skins.TrapSkin} traps. Yours for good`
+	end
+end
+
 -- Whether `key` is a pass (Config.PASSES) or a product.
 function Products.kindOf(key: string): Kind
 	return if Config.PASSES[key] then "Pass" else "Product"
