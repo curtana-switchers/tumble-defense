@@ -1,18 +1,13 @@
 --!strict
 -- The test range's readout (MatchRules.ATTR.Range only; RangeRules). Over each lane's mouth a sign: its number,
 -- its dummy and the last dummy's time to kill, then since the last reset its kills and average time to kill,
--- damage and DPS, crowd control and statuses added. At the left edge a RANGE panel: the player's damage, hits
--- and DPS with each weapon they hit dummies with, a Reset button (RequestRangeReset: every lane and their own
--- weapons) and Hide, which folds it down to a Stats button. Local only.
-local Players = game:GetService("Players")
+-- damage and DPS, crowd control and statuses added. The player's own weapon numbers are in the Sandbox menu's
+-- Stats tab (SandboxMenu). Local only.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local Config = require(ReplicatedStorage.Shared.Config)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
-local Remotes = require(ReplicatedStorage.Shared.Remotes)
-local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local COLOR = Ui.COLOR
@@ -22,8 +17,6 @@ local SIGN_SIZE = UDim2.fromOffset(300, 150)
 local SIGN_LINES = 6
 -- How long a new time to kill shows gold.
 local FRESH_TIME = 2
-local PANEL_WIDTH = 340
-local LINE = 20
 
 local RangeLanes = {}
 
@@ -110,94 +103,12 @@ local function buildSigns(state: Instance)
 	end)
 end
 
-local function buildPanel(player: Player)
-	local reset = Remotes.get("RequestRangeReset")
-	local weapons: { Types.WeaponId } = {}
-	for weapon in Config.WEAPONS do
-		table.insert(weapons, weapon)
-	end
-	table.sort(weapons, function(a, b)
-		return Config.WEAPONS[a].order < Config.WEAPONS[b].order
-	end)
-
-	local screen = Ui.screen("RangeReadout")
-	local panel = Ui.menu(screen, "Range", "RANGE")
-	panel.AnchorPoint = Vector2.new(0, 0.5)
-	panel.Position = UDim2.new(0, Ui.MARGIN, 0.5, 0)
-	Ui.scaled(panel)
-	local note = Ui.line(panel, "Note", 26, 16, "Your weapons on dummies · lanes on their signs", "Small")
-	note.TextColor3 = COLOR.Brass
-	local empty = Ui.line(panel, "Empty", 0, LINE, "Hit a dummy to see your numbers")
-	local rows: { [Types.WeaponId]: TextLabel } = {}
-	for _, weapon in weapons do
-		local row = Ui.line(panel, weapon, 0, LINE)
-		row.TextXAlignment = Enum.TextXAlignment.Left
-		rows[weapon] = row
-	end
-	local resetButton = Ui.button(panel, "Reset", "Reset stats")
-	Ui.paint(resetButton, COLOR.Bad)
-	local hideButton = Ui.button(panel, "Hide", "Hide")
-
-	local shown = true
-	local showButton = Ui.button(screen, "Show", "Stats")
-	showButton.AnchorPoint = Vector2.new(0, 0.5)
-	showButton.Position = panel.Position
-	Ui.scaled(showButton)
-	resetButton.Activated:Connect(function()
-		reset:FireServer()
-	end)
-	hideButton.Activated:Connect(function()
-		shown = false
-	end)
-	showButton.Activated:Connect(function()
-		shown = true
-	end)
-	screen.Parent = player:WaitForChild("PlayerGui")
-
-	RunService.Heartbeat:Connect(function()
-		panel.Visible, showButton.Visible = shown, not shown
-		local button = Ui.TOUCH
-		showButton.Size = UDim2.fromOffset(110, button)
-		if not shown then
-			return
-		end
-		local y = 48
-		local any = false
-		for _, weapon in weapons do
-			local row = rows[weapon]
-			local damage = player:GetAttribute(RangeRules.weaponAttr(weapon, "Damage"))
-			row.Visible = typeof(damage) == "number"
-			if not row.Visible then
-				continue
-			end
-			any = true
-			local hits = number(player:GetAttribute(RangeRules.weaponAttr(weapon, "Hits")))
-			local dps = number(player:GetAttribute(RangeRules.weaponAttr(weapon, "Dps")))
-			Ui.text(row, "Small")
-			row.Text =
-				`{Config.WEAPONS[weapon].displayName}: {damage} dmg · {hits} hits · {string.format("%.1f", dps)} DPS`
-			row.Position = UDim2.fromOffset(Ui.PAD, y)
-			y += LINE + 2
-		end
-		empty.Visible = not any
-		if not any then
-			empty.Position = UDim2.fromOffset(Ui.PAD, y)
-			y += LINE + 2
-		end
-		y += Ui.GAP
-		Ui.placeInRow(resetButton, PANEL_WIDTH, 1, 2, y, button)
-		Ui.placeInRow(hideButton, PANEL_WIDTH, 2, 2, y, button)
-		panel.Size = UDim2.fromOffset(PANEL_WIDTH, y + button + Ui.PAD)
-	end)
-end
-
 function RangeLanes.start()
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	if state:GetAttribute(MatchRules.ATTR.Range) ~= true then
 		return
 	end
 	buildSigns(state)
-	buildPanel(Players.LocalPlayer)
 end
 
 return RangeLanes

@@ -6,7 +6,9 @@
 -- icon in its colour); then the enemy kinds as picture tiles (their real model, name and Caster, Ranged or Big
 -- icons) and the bosses with Mini and Full. In the range a tile sets the picked lane's dummy, which walks it on
 -- repeat, Clear lane empties it and a boss walks it once (RequestRangeDummy); in the Studio sandbox they send
--- enemies from the portal (RequestSandboxSpawn; the server checks it's a sandbox).
+-- enemies from the portal (RequestSandboxSpawn; the server checks it's a sandbox). Stats (the range only): the
+-- player's damage, hits and DPS with each weapon they hit dummies with (RangeRules weapon attributes), and Start
+-- over (RequestRangeReset: every lane's numbers and their own); each lane's numbers are on its sign (RangeLanes).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -45,6 +47,9 @@ local TILE = Vector2.new(124, 116)
 local TILE_ICON = 22
 local BOSS_CARD = Vector2.new(270, 112)
 local BOSS_PICTURE = 96
+-- The Stats tab: Start over's width, a weapon line's height.
+local RESET_CHIP = 150
+local STATS_LINE = 26
 -- Where enemy pictures look from (they face -Z): the front, a little above and to the side.
 local LOOK = Vector3.new(0.45, 0.3, -1).Unit
 local ARMOR_SETS: { { name: string, pieces: { Types.ArmorId } } } = {
@@ -61,6 +66,10 @@ local SandboxMenu = {}
 -- "Goblin Archer" for GoblinArcher.
 local function nameOf(kind: string): string
 	return (kind:gsub("(%l)(%u)", "%1 %2"))
+end
+
+local function number(value: unknown): number
+	return if typeof(value) == "number" then value else 0
 end
 
 -- The kind icons an enemy with `stats` shows on its tile (as in the Codex's Enemies tab).
@@ -318,6 +327,31 @@ function SandboxMenu.start()
 		table.insert(bosses.items, card)
 	end
 
+	-- Items as wide as the list, by their height.
+	local wide: { [GuiObject]: number } = {}
+	local statsText: TextLabel? = nil
+	local weapons: { Types.WeaponId } = {}
+	if inRange then
+		for weapon in Config.WEAPONS do
+			table.insert(weapons, weapon)
+		end
+		table.sort(weapons, function(a, b)
+			return Config.WEAPONS[a].order < Config.WEAPONS[b].order
+		end)
+		local stats = addTab("Stats")
+		local yours = addGroup(stats, "YOUR WEAPONS ON DUMMIES · each lane's numbers are on its sign")
+		local reset = chip(yours, "Reset", "Start over", RESET_CHIP)
+		reset.Activated:Connect(function()
+			Remotes.get("RequestRangeReset"):FireServer()
+		end)
+		local text = Ui.label(stats.list, "Weapons", nil, "Body")
+		text.TextXAlignment = Enum.TextXAlignment.Left
+		text.TextYAlignment = Enum.TextYAlignment.Top
+		wide[text] = STATS_LINE * #weapons
+		table.insert(yours.items, text)
+		statsText = text
+	end
+
 	-- Lays it out `size` panel pixels big.
 	local function layout(size: Vector2)
 		-- Room on the right for the scroll bar.
@@ -331,6 +365,10 @@ function SandboxMenu.start()
 				y += GROUP_HEIGHT
 				local x, tallest = Ui.PAD, 0
 				for _, item in group.items do
+					local height = wide[item]
+					if height then
+						item.Size = UDim2.fromOffset(width - 2 * Ui.PAD, height)
+					end
 					local itemSize = item.Size
 					if x > Ui.PAD and x + itemSize.X.Offset > width - Ui.PAD then
 						x, y, tallest = Ui.PAD, y + tallest + Ui.GAP, 0
@@ -391,6 +429,19 @@ function SandboxMenu.start()
 		button.Visible = shown
 		if not shown then
 			setOpen(false)
+		end
+		if statsText and screen.Enabled then
+			local lines: { string } = {}
+			for _, weapon in weapons do
+				local damage = player:GetAttribute(RangeRules.weaponAttr(weapon, "Damage"))
+				if typeof(damage) == "number" then
+					local hits = number(player:GetAttribute(RangeRules.weaponAttr(weapon, "Hits")))
+					local dps = string.format("%.1f", number(player:GetAttribute(RangeRules.weaponAttr(weapon, "Dps"))))
+					local name = Config.WEAPONS[weapon].displayName
+					table.insert(lines, `{name}: {damage} damage · {hits} hits · {dps} DPS`)
+				end
+			end
+			statsText.Text = if #lines > 0 then table.concat(lines, "\n") else "Hit a dummy to see your numbers here."
 		end
 	end)
 end

@@ -116,6 +116,9 @@ function MatchHud.start()
 
 	local gui = Ui.screen("MatchHud")
 	gui.Enabled = false
+	-- The Sandbox (the test range; set before the state folder replicates): no waves, Core, ready-up, purse,
+	-- trophies or perks.
+	local inRange = state:GetAttribute(ATTR.Range) == true
 
 	local top = Ui.panel(gui, "Top")
 	top.AnchorPoint = Vector2.new(0.5, 0)
@@ -133,10 +136,10 @@ function MatchHud.start()
 	coreBar.AnchorPoint = Vector2.new(0, 0.5)
 	coreBar.Position = UDim2.new(0, coreLeft + 24, 0.5, 0)
 	coreBar.Size = UDim2.new(1, -(coreLeft + 24) - coreRight, 0, 30)
-	-- The test range's words where the Core bar would be.
-	local rangeLabel = Ui.label(top, "Range", "TEST RANGE", "Heading")
+	-- The Sandbox's name where the Core bar would be.
+	local rangeLabel = Ui.label(top, "Range", "SANDBOX", "Heading")
 	rangeLabel.Position = UDim2.fromOffset(Ui.PAD, 0)
-	rangeLabel.Size = UDim2.new(1, -Ui.PAD - coreRight, 1, 0)
+	rangeLabel.Size = UDim2.new(1, -2 * Ui.PAD, 1, 0)
 	rangeLabel.TextColor3 = COLOR.Build
 	local phaseLabel = Ui.label(top, "Phase", nil, "Small")
 	phaseLabel.AnchorPoint = Vector2.new(1, 0)
@@ -164,12 +167,13 @@ function MatchHud.start()
 	popLabel.TextColor3 = COLOR.Coin
 	local scoreTag = Icons.tag(purse, "Score", "Body")
 	scoreTag.frame.Position = UDim2.fromOffset(Ui.PAD, 29)
+	purse.Visible = not inRange
 
-	-- Under the purse: the player's HP, the combo line.
+	-- Under the purse (in its place in the Sandbox): the player's HP, the combo line.
 	local left = Instance.new("Frame")
 	left.Name = "Left"
 	left.BackgroundTransparency = 1
-	left.Position = UDim2.fromOffset(-Ui.GAP - PURSE_WIDTH, TOP_HEIGHT + Ui.GAP)
+	left.Position = UDim2.fromOffset(-Ui.GAP - PURSE_WIDTH, if inRange then 0 else TOP_HEIGHT + Ui.GAP)
 	left.Size = UDim2.fromOffset(PURSE_WIDTH, 0)
 	left.AutomaticSize = Enum.AutomaticSize.Y
 	left.Parent = top
@@ -278,22 +282,24 @@ function MatchHud.start()
 	end)
 
 	-- The match menu, opened by the Menu button in the top right bar: the close X alone in the header row, Perks
-	-- Stats and Codex each on a row under it, then a spacer and Surrender.
+	-- Stats and Codex each on a row under it, then a spacer and Surrender (no Perks in the Sandbox).
 	local menuGui = Ui.screen("MatchMenu", MENU_ORDER)
 	menuGui.Enabled = false
 	local menu = Ui.menu(menuGui, "Menu", "MENU")
 	local menuRow = Ui.TOUCH + Ui.GAP
-	menu.Size = UDim2.fromOffset(MENU_WIDTH, 2 * Ui.PAD + 5 * menuRow - Ui.GAP + MENU_SPACER)
+	local perksRows = if inRange then 0 else 1
+	menu.Size = UDim2.fromOffset(MENU_WIDTH, 2 * Ui.PAD + (4 + perksRows) * menuRow - Ui.GAP + MENU_SPACER)
 	Ui.scaled(menu)
 	Ui.belowTop(menu)
 	Ui.backdrop(menu)
 	local menuClose = Ui.closeButton(menu)
 	local perksButton = Ui.rowButton(menu, "Perks", MENU_WIDTH, 1, 1, Ui.PAD + menuRow, Ui.TOUCH)
-	local statsButton = Ui.rowButton(menu, "Stats", MENU_WIDTH, 1, 1, Ui.PAD + 2 * menuRow, Ui.TOUCH)
-	local codexButton = Ui.rowButton(menu, "Codex", MENU_WIDTH, 1, 1, Ui.PAD + 3 * menuRow, Ui.TOUCH)
+	perksButton.Visible = not inRange
+	local statsButton = Ui.rowButton(menu, "Stats", MENU_WIDTH, 1, 1, Ui.PAD + (1 + perksRows) * menuRow, Ui.TOUCH)
+	local codexButton = Ui.rowButton(menu, "Codex", MENU_WIDTH, 1, 1, Ui.PAD + (2 + perksRows) * menuRow, Ui.TOUCH)
 	codexButton.Text = "Codex"
 	local surrenderButton =
-		Ui.rowButton(menu, "Surrender", MENU_WIDTH, 1, 1, Ui.PAD + 4 * menuRow + MENU_SPACER, Ui.TOUCH)
+		Ui.rowButton(menu, "Surrender", MENU_WIDTH, 1, 1, Ui.PAD + (3 + perksRows) * menuRow + MENU_SPACER, Ui.TOUCH)
 	CodexMenu.start({
 		onOpen = function(open)
 			CameraController.setMenuOpen("Codex", open)
@@ -301,7 +307,8 @@ function MatchHud.start()
 	})
 	menuGui.Parent = player:WaitForChild("PlayerGui")
 
-	-- With a keyboard: the same three in the bottom right corner as text, each with its key.
+	-- With a keyboard: the same three in the bottom right corner as text, each with its key (no Perks line in the
+	-- Sandbox).
 	local keys = Instance.new("Frame")
 	keys.Name = "Keys"
 	keys.BackgroundTransparency = 1
@@ -313,6 +320,7 @@ function MatchHud.start()
 	local keyLines: { TextLabel } = {}
 	for index, name in { "Perks", "Stats", "Surrender" } do
 		local line = Ui.label(keys, name)
+		line.Visible = not (inRange and name == "Perks")
 		line.Position = UDim2.fromOffset(0, (index - 1) * KEYS_LINE)
 		line.Size = UDim2.fromOffset(KEYS_WIDTH, KEYS_LINE)
 		line.TextXAlignment = Enum.TextXAlignment.Right
@@ -351,14 +359,13 @@ function MatchHud.start()
 			Sounds.play("PlaceDenied")
 			return
 		end
-		local inRange = state:GetAttribute(ATTR.Range) == true
 		CameraController.setMenuOpen("Confirm", true)
 		local function closed()
 			CameraController.setMenuOpen("Confirm", false)
 		end
 		ConfirmBox.ask({
 			icon = "Skull",
-			title = if inRange then "Leave the range?" else "Surrender?",
+			title = if inRange then "Leave the Sandbox?" else "Surrender?",
 			text = if inRange then "Back to the lobby." else "Starts a team vote. If it passes, the run ends now.",
 			action = if inRange then "Leave" else "Surrender",
 			color = COLOR.Bad,
@@ -511,8 +518,6 @@ function MatchHud.start()
 		if not gui.Enabled then
 			setMenu(false)
 		end
-		-- The test range: always building, no waves, Core or ready-up.
-		local inRange = state:GetAttribute(ATTR.Range) == true
 		touchReady.Visible = gui.Enabled and phase == "Build" and not inRange and not BuildController.isPlacing()
 		if not gui.Enabled then
 			return
@@ -526,12 +531,12 @@ function MatchHud.start()
 
 		waveTag.frame.Visible = not inRange
 		waveTag.set("Wave", `{wave}/{waveCount}`)
-		phaseLabel.Text = if inRange then "RANGE" elseif isBuild then "BUILD" else "COMBAT"
+		phaseLabel.Visible = not inRange
+		phaseLabel.Text = if isBuild then "BUILD" else "COMBAT"
 		phaseLabel.TextColor3 = if isBuild then COLOR.Build else COLOR.Combat
 		coreBar.Visible = not inRange
 		coreGem.Visible = not inRange
 		rangeLabel.Visible = inRange
-		rangeLabel.Text = if Ui.touchOnly() then "TEST RANGE · dummies: KIT" else "TEST RANGE · dummies: loadout"
 		if inRange then
 			timerTag.set(nil, "")
 		elseif isBuild then
@@ -556,7 +561,7 @@ function MatchHud.start()
 		scoreTag.set("Trophy", tostring(number(state, ATTR.Score)))
 		local combo = math.clamp((clock - comboAt) / COMBO_TIME, 0, 1)
 		scoreTag.label.TextColor3 = COLOR.Coin:Lerp(COLOR.Cream, math.clamp(combo * 2 - 1, 0, 1))
-		comboLabel.Visible = combo < 1
+		comboLabel.Visible = combo < 1 and not inRange
 		comboLabel.Text = `COMBO x{string.format("%g", comboBest)} +{comboScore}`
 		local grow = 1 + 0.5 * math.max(0, 1 - (clock - comboAt) * 6)
 		comboGrow.Scale = grow

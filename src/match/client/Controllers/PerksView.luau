@@ -273,7 +273,8 @@ function PerksView.start()
 		update()
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if not processed and input.KeyCode == KEY and inPlay() then
+		-- No perks in the Sandbox.
+		if not processed and input.KeyCode == KEY and inPlay() and state:GetAttribute(ATTR.Range) ~= true then
 			held = true
 			update()
 		end
