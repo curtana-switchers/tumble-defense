@@ -24,6 +24,12 @@ Queued while the user is away (2026-11-04). Answer inline or in chat; Claude rem
 2. **Sign icons**: Core (Tinker's Keep), Lock (new maps), Trap (Testing Range), Palette (Style), Damage (Versus), Hurt (Training); VIP has none yet (no crown icon).
 3. **Look** is a basic pass (stone walls, plank floors, brass gear around the spawn); decoration comes in M5.
 
+### 0.4.14.1 Training yard (built with these defaults)
+1. **Dummies never fall** and always count as full HP (perks that need low HP don't trigger); statuses show and last their time but deal **no damage over time** there; knocks only wobble them.
+2. **Weapon in hand only inside the Training spoke**, with the match's shoulder camera; Roblox's camera elsewhere in the lobby.
+3. **Readout words**: "hits" and "DPS" are plain words (no icons for them yet); the damage total uses the Damage icon.
+
 ## Playtests
+- 🎮 0.4.14.1: the training yard on PC and phone: walk in, swing and shoot every weapon you own at the dummies, the TRAINING panel and Reset, walk out.
 - 🎮 0.4.14.0: walk the lobby hub (spokes, signs, kiosks, pads) on PC and phone.
 - 🎮 0.4.13.0: the Style menu on a phone, confetti on kills, skins in hand and on placed traps, the gold Core.

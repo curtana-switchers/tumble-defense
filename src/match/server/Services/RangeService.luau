@@ -11,7 +11,6 @@
 -- In Studio, ServerStorage.DebugRangeDummy (BindableEvent: lane or 0 for every lane, kind or "" to empty it,
 -- armor pieces) sets lane dummies and ServerStorage.DebugRangeReset clears every lane's readout, for tests
 -- (tests/TtkLive.luau).
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -29,6 +28,7 @@ local RemoteService = require(ServerScriptService.Common.RemoteService)
 local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
+local WeaponReadout = require(ServerScriptService.Common.WeaponReadout)
 
 local TICK = 0.1
 -- The most dummies one lane may hold (its spawn's Count).
@@ -49,7 +49,6 @@ type Stats = {
 }
 
 -- One player's readout for one weapon (RangeRules.activeTime).
-type WeaponStats = { damage: number, hits: number, active: number, lastAt: number }
 
 -- One of a lane's dummies.
 type Slot = {
@@ -77,7 +76,6 @@ local RangeService = {}
 
 local lanes: { Lane } = {}
 local state: Folder
-local weaponStats: { [Player]: { [Types.WeaponId]: WeaponStats } } = {}
 local lastStep = 0
 -- The match ended (`stop`): no more respawns.
 local ended = false
@@ -197,16 +195,6 @@ local function resetLanes()
 	end
 end
 
--- Clears `player`'s weapon readout.
-local function resetWeapons(player: Player)
-	for weapon in weaponStats[player] or {} :: { [Types.WeaponId]: WeaponStats } do
-		for _, field in RangeRules.WEAPON_FIELDS do
-			player:SetAttribute(RangeRules.weaponAttr(weapon, field), nil)
-		end
-	end
-	weaponStats[player] = nil
-end
-
 -- Counts damage to a lane's dummy, and a player's weapon hit on any enemy.
 local function onDamage(instance: Folder, dealt: number, credit: Types.Credit?)
 	for _, lane in lanes do
@@ -216,29 +204,7 @@ local function onDamage(instance: Folder, dealt: number, credit: Types.Credit?)
 			end
 		end
 	end
-	-- The weapon that dealt it (a status it left too), not the one held now.
-	local source = credit and credit.player
-	local weapon = if credit and not credit.defense and Config.WEAPONS[credit.form] then credit.form else nil
-	if not source or not weapon then
-		return
-	end
-	local time = now()
-	local byWeapon = weaponStats[source] or {}
-	weaponStats[source] = byWeapon
-	local interval = Config.WEAPONS[weapon].interval
-	local entry = byWeapon[weapon]
-	if entry then
-		entry.active = RangeRules.activeTime(entry.active, time - entry.lastAt, interval)
-	else
-		entry = { damage = 0, hits = 0, active = interval, lastAt = time }
-		byWeapon[weapon] = entry
-	end
-	entry.damage += dealt
-	entry.hits += 1
-	entry.lastAt = time
-	source:SetAttribute(RangeRules.weaponAttr(weapon, "Damage"), math.round(entry.damage))
-	source:SetAttribute(RangeRules.weaponAttr(weapon, "Hits"), entry.hits)
-	source:SetAttribute(RangeRules.weaponAttr(weapon, "Dps"), tenths(RangeRules.dps(entry.damage, entry.active)))
+	WeaponReadout.record(credit, dealt)
 end
 
 -- Spawns slot `at` of lane `index`'s dummies.
@@ -413,7 +379,7 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 			return
 		end
 		resetLanes()
-		resetWeapons(player)
+		WeaponReadout.reset(player)
 	end)
 	EnemyService.onDamage(onDamage)
 	if RunService:IsStudio() then
@@ -436,9 +402,6 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 		debugReset.Event:Connect(resetLanes)
 		debugReset.Parent = ServerStorage
 	end
-	Players.PlayerRemoving:Connect(function(player)
-		weaponStats[player] = nil
-	end)
 	-- Lanes the map fills on arrival.
 	for index, marker in markers do
 		local fill = marker:GetAttribute("Fill")

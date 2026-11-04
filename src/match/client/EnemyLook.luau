@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Scatter = require(script.Parent.Scatter)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 -- `material` = its own material when no status overrides it (default SmoothPlastic).
 export type Tinted = { part: Part, color: Color3, material: Enum.Material? }
@@ -66,7 +67,7 @@ local POP_LIFE = 2
 -- Head = top of the head (helmets), Chest = front of the torso (breastplates), Front = held out in front (shields).
 EnemyLook.MOUNTS = { "Head", "Chest", "Front" }
 -- Attribute on the built model: its body radius in studs (the Root part is only a tiny pivot).
-EnemyLook.RADIUS_ATTR = "Radius"
+EnemyLook.RADIUS_ATTR = WeaponRules.RADIUS_ATTR
 
 local EYE = Color3.new(1, 1, 1)
 local PUPIL = Color3.fromRGB(25, 25, 30)

@@ -57,7 +57,7 @@ local SurfaceService = require(script.Parent.SurfaceService)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 local Validate = require(ReplicatedStorage.Shared.Validate)
-local WeaponService = require(script.Parent.WeaponService)
+local WeaponService = require(ServerScriptService.Common.WeaponService)
 
 local ATTR = BuildRules.ATTR
 

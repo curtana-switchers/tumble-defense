@@ -16,7 +16,7 @@ local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
-local Sounds = require(script.Parent.Parent.Sounds)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 
 local ATTR = OfferRules.ATTR
 local COLOR = Ui.COLOR

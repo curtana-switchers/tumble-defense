@@ -19,7 +19,7 @@ local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
-local Sounds = require(script.Parent.Parent.Sounds)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local StatsView = require(script.Parent.StatsView)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 

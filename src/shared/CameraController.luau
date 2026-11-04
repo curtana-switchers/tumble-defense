@@ -1,10 +1,11 @@
 --!strict
--- Third-person camera over the right shoulder. The living character always faces where the camera looks.
--- In the build and combat phases the mouse locks to the crosshair at screen center, unless left Ctrl has freed it
+-- Third-person camera over the right shoulder (both places; what differs comes in `Options`: the lobby turns it on
+-- only in the training yard, and gives Roblox's own camera back outside it). The living character always faces
+-- where the camera looks. While `lockable` (the match: the build and combat phases) the mouse locks to the crosshair at screen center, unless left Ctrl has freed it
 -- (a toggle; Alt opens the Windows menu and beeps) or a menu is open (`setMenuOpen`: BuildController's B menu,
 -- ShopMenu).
 -- Holding right mouse with a ranged weapon aims: the camera pulls in and the mouse locks even then. On touch
--- screens the Aim button (TouchControls, combat phase) toggles it instead; touch has no cursor to free.
+-- screens the Aim button (TouchControls, while `aimable`: the combat phase) toggles it instead; touch has no cursor to free.
 -- Roblox's camera still does orbit, zoom and wall pop-in; this shifts its result each frame, plus any kick
 -- (recoil and shake) that `kick` adds.
 local Players = game:GetService("Players")
@@ -13,7 +14,6 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local TouchControls = require(script.Parent.TouchControls)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -116,11 +116,24 @@ local function weaponStats(player: Player): Types.WeaponStats?
 	return if weapon then Config.WEAPONS[weapon] else nil
 end
 
-function CameraController.start()
+export type Options = {
+	-- False hands the camera, cursor and turning back to Roblox (the lobby outside the yard).
+	enabled: () -> boolean,
+	-- True while the cursor locks to the crosshair unless freed.
+	lockable: () -> boolean,
+	-- True while the touch Aim button shows.
+	aimable: () -> boolean,
+}
+
+function CameraController.start(options: Options)
 	local player = Players.LocalPlayer
-	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
-	player.CameraMinZoomDistance = Config.CAMERA_MIN_ZOOM
-	player.CameraMaxZoomDistance = Config.CAMERA_MAX_ZOOM
+	-- Roblox's own zoom and field of view, given back while disabled.
+	local plain = {
+		min = player.CameraMinZoomDistance,
+		max = player.CameraMaxZoomDistance,
+		fov = workspace.CurrentCamera.FieldOfView,
+	}
+	local on = false
 	local blend = 0
 	local aimButton = TouchControls.add("Aim", "Second")
 	aimButton.Text = "AIM"
@@ -139,16 +152,36 @@ function CameraController.start()
 		local camera = workspace.CurrentCamera
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local enabled = options.enabled()
+		if enabled ~= on then
+			on = enabled
+			player.CameraMinZoomDistance = if on then Config.CAMERA_MIN_ZOOM else plain.min
+			player.CameraMaxZoomDistance = if on then Config.CAMERA_MAX_ZOOM else plain.max
+			if not on then
+				camera.FieldOfView = plain.fov
+				if humanoid then
+					humanoid.AutoRotate = true
+				end
+				if locked then
+					UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+				end
+				aiming, locked, lockable, blend, touchAim = false, false, false, 0, false
+				kickPitch, kickYaw, appliedPitch, appliedYaw = 0, 0, 0, 0
+				aimButton.Visible = false
+			end
+		end
+		if not on then
+			return
+		end
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local stats = weaponStats(player)
 		local alive = humanoid ~= nil and humanoid.Health > 0 and root ~= nil and root:IsA("BasePart")
 		local wasLocked = locked
-		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
 		local canAim = alive and stats ~= nil and WeaponRules.aims(stats)
-		aimButton.Visible = canAim and phase == "Combat"
+		aimButton.Visible = canAim and options.aimable()
 		touchAim = touchAim and aimButton.Visible and Ui.touchOnly()
 		Ui.highlight(aimButton, touchAim)
-		lockable = alive and (phase == "Build" or phase == "Combat")
+		lockable = alive and options.lockable()
 		-- Not over an open menu or outside Build/Combat (the perk pick), where it would grab the cursor.
 		local wantsAim = touchAim or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
 		aiming = canAim and lockable and not menuOpen and wantsAim

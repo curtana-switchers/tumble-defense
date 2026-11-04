@@ -1,5 +1,8 @@
 --!strict
--- Each match player's weapon: the equipped id (WeaponRules.ATTR.Weapon), a held Tool (WeaponModel) rebuilt on every spawn,
+-- Shared by both places (the match, and the lobby's training yard): what it hits, the player's weapon threads, buffs
+-- and trusted position come from the `Hooks` given to `start` (the match: EnemyService, PerkService, BuffService,
+-- PlayerService; the lobby: TrainingService's dummies).
+-- Each player's weapon: the equipped id (WeaponRules.ATTR.Weapon), a held Tool (WeaponModel) rebuilt on every spawn,
 -- and attacks. An attack arrives as an aim direction and where the client attacked from. The server checks the
 -- interval, then runs each of the form's strikes on time: from the character's trusted shoulders where they are
 -- then, moved by the client's lead when that is close and in sight (WeaponRules.originOffset; the trusted
@@ -9,8 +12,8 @@
 -- strike's status goes on every enemy it hits.
 -- The player's weapon threads (PerkService, PerkRules) change the attack's numbers, add statuses to every
 -- strike, an Infusion's element hit to the last one, bonus damage per enemy, Livewire's and Ricochet's arcs,
--- Penetration (a Ray shot goes on through more enemies), Killbox Mark (EnemyService.primeKillbox), Spellbreaker
--- (EnemyService.interrupt, once per its cooldown) and Finisher's Momentum (a kill near a working trap,
+-- Penetration (a Ray shot goes on through more enemies), Killbox Mark (targets.primeKillbox), Spellbreaker
+-- (targets.interrupt, once per its cooldown) and Finisher's Momentum (a kill near a working trap,
 -- `setNearTrap`, speeds attacks up; MomentumUntil). A Thrown weapon's strike flies out, bounces from enemy to
 -- enemy and comes back (WeaponRules.boomerangStep), run every frame; an attack that arrives while it is out
 -- waits for it (up to Config.THROWN_QUEUE seconds) instead of being dropped. The player's Aim attribute lets
@@ -26,21 +29,56 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
-local BuffService = require(script.Parent.BuffService)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ServerScriptService.Common.Cosmetics)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
-local EnemyService = require(script.Parent.EnemyService)
 local FormLevels = require(ServerScriptService.Common.FormLevels)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
-local PerkService = require(script.Parent.PerkService)
-local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local WeaponModel = require(ReplicatedStorage.Shared.WeaponModel)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
+
+-- A target a strike can hit, where it is at a given server time.
+export type Body = {
+	instance: Folder,
+	position: Vector3,
+	radius: number,
+	hp: number,
+	maxHp: number,
+}
+
+-- What strikes hit (the match's EnemyService, the lobby's dummies).
+export type Targets = {
+	bodies: (time: number) -> { Body },
+	hit: (
+		instance: Folder,
+		amount: number,
+		element: Types.Element,
+		piercesArmor: boolean?,
+		credit: Types.Credit?
+	) -> boolean,
+	applyStatus: (instance: Folder, status: Types.StatusId, credit: Types.Credit?) -> (),
+	hasStatus: (instance: Folder, status: Types.StatusId) -> boolean,
+	isKnocked: (instance: Folder) -> boolean,
+	showCrit: (instance: Folder) -> (),
+	mark: (instance: Folder, seconds: number) -> (),
+	primeKillbox: (instance: Folder, seconds: number, bonus: number) -> (),
+	interrupt: (instance: Folder) -> boolean,
+	knock: (instance: Folder, velocity: Vector3, credit: Types.Credit?) -> boolean,
+}
+
+export type Hooks = {
+	targets: Targets,
+	-- The player's active weapon threads (PerkService.threads).
+	threads: (player: Player, weapon: Types.WeaponId) -> { Types.PerkStats },
+	-- A buff multiplier (BuffService.get).
+	buff: (player: Player, kind: Types.BuffKind) -> number,
+	-- Where the server trusts the player's character is, nil while down (PlayerService.position).
+	position: (player: Player) -> Vector3?,
+}
 
 type Holder = {
 	weapon: Types.WeaponId,
@@ -66,6 +104,8 @@ type Holder = {
 local WeaponService = {}
 
 local holders: { [Player]: Holder } = {}
+local hooks: Hooks
+local targets: Targets
 -- True when a working trap is within some studs of a position (DefenseService.nearTrap, set at start).
 local nearTrap: (position: Vector3, radius: number) -> boolean = function(_position, _radius)
 	return false
@@ -145,11 +185,16 @@ function WeaponService.add(player: Player, weapon: Types.WeaponId)
 	end
 end
 
+-- Takes `player`'s weapon away, out of their hand too.
 function WeaponService.remove(player: Player)
 	local holder = holders[player]
 	if holder then
 		holder.connection:Disconnect()
 		holders[player] = nil
+	end
+	local tool = player.Character and player.Character:FindFirstChild(WeaponModel.TOOL_NAME)
+	if tool then
+		tool:Destroy()
 	end
 end
 
@@ -158,9 +203,12 @@ local function arenaParams(character: Model): RaycastParams
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local ignore: { Instance } = { character }
-	local defenses = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)
-	if defenses then
-		table.insert(ignore, defenses)
+	-- Enemy looks (client side) and the lobby's training dummies: strikes test their bodies, not their parts.
+	for _, name in { BuildRules.DEFENSES_FOLDER, "EnemyVisuals" } do
+		local folder = workspace:FindFirstChild(name)
+		if folder then
+			table.insert(ignore, folder)
+		end
 	end
 	for _, other in Players:GetPlayers() do
 		if other.Character then
@@ -182,8 +230,8 @@ local function findHits(
 	aim: Vector3,
 	time: number,
 	pierce: number
-): { EnemyService.EnemyBody }
-	local bodies = EnemyService.bodies(time)
+): { Body }
+	local bodies = targets.bodies(time)
 	local hits = {}
 	if WeaponRules.framework(stats).hit == "Arc" then
 		local range = link.range + Config.MELEE_REACH_FORGIVE
@@ -206,7 +254,7 @@ local function findHits(
 	-- Ray: the nearest enemies along the aim, stopped by the arena's solid parts.
 	local wall = workspace:Raycast(origin, aim * link.range, arenaParams(character))
 	local reach = if wall then wall.Distance else link.range
-	local along: { { body: EnemyService.EnemyBody, distance: number } } = {}
+	local along: { { body: Body, distance: number } } = {}
 	local width = stats.width or 0
 	local player = Players:GetPlayerFromCharacter(character)
 	local debug = RunService:IsStudio() and player ~= nil and player:GetAttribute("DebugHits") == true
@@ -245,11 +293,11 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		return
 	end
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local trusted = PlayerService.position(player)
+	local trusted = hooks.position(player)
 	if not holder or not trusted or not root or not root:IsA("BasePart") then
 		return
 	end
-	local maxGap = Config.PLAYER_WALK_SPEED * BuffService.get(player, "Speed") * Config.ATTACK_ORIGIN_TIME
+	local maxGap = Config.PLAYER_WALK_SPEED * hooks.buff(player, "Speed") * Config.ATTACK_ORIGIN_TIME
 		+ Config.ATTACK_ORIGIN_SLACK
 	local originOffset = WeaponRules.originOffset(WeaponRules.aimOrigin(trusted), sentOrigin, maxGap)
 	-- Held to the facing, as the client aims (WeaponRules.forwardAim, turned further by aim assist), so nobody
@@ -267,7 +315,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		return
 	end
 	local chainStep = WeaponRules.chainStep(holder.step, time - holder.attackedAt, stats.interval)
-	local threads = PerkService.threads(player, weapon)
+	local threads = hooks.threads(player, weapon)
 	local link = PerkRules.weaponLink(WeaponRules.link(stats, chainStep), threads, time < holder.momentumUntil)
 	local statuses = PerkRules.strikeStatuses(threads)
 	local infusion = PerkRules.infusion(threads)
@@ -285,12 +333,12 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 	player:SetAttribute(WeaponRules.ATTR.AttackAt, time)
 
 	-- Livewire and Ricochet: part of a hit jumps to the nearest other enemy in reach.
-	local function arc(chosen: Types.PerkArc, from: EnemyService.EnemyBody, damage: number, at: number)
+	local function arc(chosen: Types.PerkArc, from: Body, damage: number, at: number)
 		if at < (holder.arcReadyAt[chosen] or 0) then
 			return
 		end
-		local nearest: EnemyService.EnemyBody?, nearestDistance = nil, chosen.radius
-		for _, body in EnemyService.bodies(at) do
+		local nearest: Body?, nearestDistance = nil, chosen.radius
+		for _, body in targets.bodies(at) do
 			local distance = (body.position - from.position).Magnitude - body.radius - from.radius
 			if body.instance ~= from.instance and distance <= nearestDistance then
 				nearest, nearestDistance = body, distance
@@ -298,7 +346,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		end
 		if nearest then
 			holder.arcReadyAt[chosen] = at + chosen.cooldown
-			EnemyService.hit(nearest.instance, damage * chosen.share, chosen.element or stats.element, nil, credit)
+			targets.hit(nearest.instance, damage * chosen.share, chosen.element or stats.element, nil, credit)
 		end
 	end
 
@@ -311,17 +359,11 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 	end
 
 	-- One enemy hit by a strike, knocked away from `from`, taking `share` of the damage (Penetration).
-	local function land(
-		body: EnemyService.EnemyBody,
-		step: Types.WeaponStrike,
-		last: boolean,
-		from: Vector3,
-		share: number?
-	)
+	local function land(body: Body, step: Types.WeaponStrike, last: boolean, from: Vector3, share: number?)
 		local instance = body.instance
-		local damage = link.damage * BuffService.get(player, "Damage") * level * (share or 1)
+		local damage = link.damage * hooks.buff(player, "Damage") * level * (share or 1)
 		local function has(status: Types.StatusId): boolean
-			return EnemyService.hasStatus(instance, status)
+			return targets.hasStatus(instance, status)
 		end
 		local arcing = {}
 		for _, chosen in arcs do
@@ -332,7 +374,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		local target = {
 			hpShare = body.hp / body.maxHp,
 			has = has,
-			knocked = EnemyService.isKnocked(instance),
+			knocked = targets.isKnocked(instance),
 			large = DefenseRules.isLarge(body.radius),
 		}
 		local critChance, critDamage, otherwise = PerkRules.crit(threads, target)
@@ -343,9 +385,9 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		local crit = critRandom:NextNumber() < critChance
 		local dealt = damage * PerkRules.hitBonus(threads, target) * (if crit then critDamage else otherwise)
 		if crit then
-			EnemyService.showCrit(instance)
+			targets.showCrit(instance)
 		end
-		local killed = EnemyService.hit(instance, dealt, stats.element, nil, credit)
+		local killed = targets.hit(instance, dealt, stats.element, nil, credit)
 		for _, chosen in arcing do
 			arc(chosen, body, dealt, now())
 		end
@@ -357,26 +399,26 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			return
 		end
 		if stats.marks then
-			EnemyService.mark(instance, stats.marks)
+			targets.mark(instance, stats.marks)
 		end
 		if killbox then
-			EnemyService.primeKillbox(instance, killbox.seconds, killbox.bonus)
+			targets.primeKillbox(instance, killbox.seconds, killbox.bonus)
 		end
-		if spellbreak and now() >= holder.spellbreakAt and EnemyService.interrupt(instance) then
+		if spellbreak and now() >= holder.spellbreakAt and targets.interrupt(instance) then
 			holder.spellbreakAt = now() + spellbreak.cooldown
 		end
 		if step.status then
-			EnemyService.applyStatus(instance, step.status, credit)
+			targets.applyStatus(instance, step.status, credit)
 		end
 		for _, status in statuses do
-			EnemyService.applyStatus(instance, status, credit)
+			targets.applyStatus(instance, status, credit)
 		end
-		if infusion and last and EnemyService.hit(instance, 0, infusion :: Types.Element, nil, credit) then
+		if infusion and last and targets.hit(instance, 0, infusion :: Types.Element, nil, credit) then
 			return
 		end
 		if link.knockback > 0 or link.lift > 0 then
 			local velocity = WeaponRules.knockVelocity(from, body.position, aim, link.knockback, link.lift)
-			EnemyService.knock(instance, velocity, credit)
+			targets.knock(instance, velocity, credit)
 		end
 	end
 
@@ -418,13 +460,13 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		end
 		connection = RunService.Heartbeat:Connect(function()
 			local current = now()
-			local at = PlayerService.position(player)
+			local at = hooks.position(player)
 			if not at or not stillHeld() then
 				finish()
 				return
 			end
-			local bodies: { WeaponRules.BoomerangBody }, byKey: { [unknown]: EnemyService.EnemyBody } = {}, {}
-			for _, body in EnemyService.bodies(current - lag()) do
+			local bodies: { WeaponRules.BoomerangBody }, byKey: { [unknown]: Body } = {}, {}
+			for _, body in targets.bodies(current - lag()) do
 				local center = body.position + Vector3.new(0, body.radius, 0)
 				table.insert(bodies, { key = body.instance, center = center, radius = body.radius })
 				byKey[body.instance] = body
@@ -464,7 +506,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		local speed = stats.speed or 0
 		local width = stats.width or 0
 		local params = arenaParams(character)
-		local bodies = EnemyService.bodies(now() - lag())
+		local bodies = targets.bodies(now() - lag())
 		local inSight, candidates = {}, {}
 		for _, body in bodies do
 			local center = body.position + Vector3.new(0, body.radius, 0)
@@ -500,7 +542,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 				connection:Disconnect()
 				return
 			end
-			local seenBodies = EnemyService.bodies(current - lag())
+			local seenBodies = targets.bodies(current - lag())
 			local aimAt: Vector3? = nil
 			if target then
 				for _, body in seenBodies do
@@ -576,8 +618,8 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		local reach = if wall then wall.Distance else link.range
 		local point = origin + aim * reach
 		local seen = now() - lag()
-		local aimed: EnemyService.EnemyBody? = nil
-		for _, body in EnemyService.bodies(seen) do
+		local aimed: Body? = nil
+		for _, body in targets.bodies(seen) do
 			local center = body.position + Vector3.new(0, body.radius, 0)
 			local distance = WeaponRules.raySphere(origin, aim, center, body.radius + width)
 			if distance and distance < reach then
@@ -586,7 +628,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			end
 		end
 		if aimed then
-			for _, body in EnemyService.bodies(seen - Config.ARROW_LEAD_SAMPLE) do
+			for _, body in targets.bodies(seen - Config.ARROW_LEAD_SAMPLE) do
 				if body.instance == aimed.instance then
 					local velocity = (aimed.position - body.position) / Config.ARROW_LEAD_SAMPLE
 					point = WeaponRules.arrowLead(origin, point, velocity, speed)
@@ -615,7 +657,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			local blocked = workspace:Raycast(before, after - before, params)
 			position = if blocked then blocked.Position else after
 			travelled += (position - before).Magnitude
-			for _, body in EnemyService.bodies(current - lag()) do
+			for _, body in targets.bodies(current - lag()) do
 				local center = body.position + Vector3.new(0, body.radius, 0)
 				if
 					not hit[body.instance]
@@ -648,7 +690,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 
 	-- From where the player is when it lands; a swap or going down since then cancels it.
 	local function strike(step: Types.WeaponStrike, last: boolean)
-		local position = PlayerService.position(player)
+		local position = hooks.position(player)
 		local character = player.Character
 		if not position or not character or not stillHeld() then
 			return
@@ -671,7 +713,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		local seen = now() - lag()
 		local strikeAim = aim
 		if hit == "Ray" and tracked then
-			for _, body in EnemyService.bodies(seen) do
+			for _, body in targets.bodies(seen) do
 				if body.instance == tracked then
 					local center = body.position + Vector3.new(0, body.radius, 0)
 					strikeAim = WeaponRules.track(origin, aim, center, body.radius) or aim
@@ -693,8 +735,9 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 	end
 end
 
--- Call once. Weapon swaps arrive through LoadoutService.
-function WeaponService.start()
+-- Call once, before any `add`. Weapon swaps arrive through LoadoutService.
+function WeaponService.start(given: Hooks)
+	hooks, targets = given, given.targets
 	-- A skin equipped or loaded after the weapon was handed out (the profile loads after the character).
 	Cosmetics.onChanged(function(player)
 		local holder, character = holders[player], player.Character

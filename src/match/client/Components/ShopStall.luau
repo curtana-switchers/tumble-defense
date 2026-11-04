@@ -14,7 +14,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local ShopMenu = require(script.Parent.Parent.Controllers.ShopMenu)
 local Shopkeeper = require(script.Parent.Parent.Shopkeeper)
-local Sounds = require(script.Parent.Parent.Sounds)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local WOOD_COLOR = Color3.fromRGB(165, 115, 65)

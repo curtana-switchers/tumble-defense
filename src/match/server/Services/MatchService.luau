@@ -67,7 +67,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local WaveRules = require(ReplicatedStorage.Shared.WaveRules)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
-local WeaponService = require(script.Parent.WeaponService)
+local WeaponService = require(ServerScriptService.Common.WeaponService)
 
 local ATTR = MatchRules.ATTR
 
@@ -672,7 +672,35 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	local function canManage(player: Player): boolean
 		return (match.phase == "Build" or match.phase == "Combat") and table.find(match.players, player) ~= nil
 	end
-	WeaponService.start()
+	WeaponService.start({
+		targets = {
+			bodies = function(time)
+				local bodies = {}
+				for _, body in EnemyService.bodies(time) do
+					table.insert(bodies, {
+						instance = body.instance,
+						position = body.position,
+						radius = body.radius,
+						hp = body.hp,
+						maxHp = body.maxHp,
+					})
+				end
+				return bodies
+			end,
+			hit = EnemyService.hit,
+			applyStatus = EnemyService.applyStatus,
+			hasStatus = EnemyService.hasStatus,
+			isKnocked = EnemyService.isKnocked,
+			showCrit = EnemyService.showCrit,
+			mark = EnemyService.mark,
+			primeKillbox = EnemyService.primeKillbox,
+			interrupt = EnemyService.interrupt,
+			knock = EnemyService.knock,
+		},
+		threads = PerkService.threads,
+		buff = BuffService.get,
+		position = PlayerService.position,
+	})
 	-- Specializations are only dealt for forms the player has placed.
 	PerkService.start(state, function(player)
 		return WeaponService.weaponOf(player), DefenseService.formsOf(player)

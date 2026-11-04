@@ -7,8 +7,8 @@
 -- has no glow or edge motes. Local to this client; the Enemy component builds and moves it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Detail = require(script.Parent.Detail)
-local Effects = require(script.Parent.Effects)
+local Detail = require(ReplicatedStorage.Shared.Detail)
+local Effects = require(ReplicatedStorage.Shared.Effects)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 export type Look = {

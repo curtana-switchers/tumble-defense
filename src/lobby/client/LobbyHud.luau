@@ -75,6 +75,9 @@ local LobbyHud = {}
 local hide: (boolean) -> () = function() end
 local openUnlock: (string) -> () = function() end
 local openMenu: (string) -> () = function() end
+local anyMenuOpen: () -> boolean = function()
+	return false
+end
 
 local function number(value: unknown): number
 	return if type(value) == "number" then value else 0
@@ -381,6 +384,15 @@ function LobbyHud.start()
 		Ui.highlight(tiles.Loadout.button, LoadoutMenu.isOpen())
 	end)
 
+	anyMenuOpen = function()
+		for _, entry in menus do
+			if entry.frame.Visible then
+				return true
+			end
+		end
+		return LoadoutMenu.isOpen()
+	end
+
 	openMenu = function(which)
 		if menus[which] and corner.Visible then
 			setOpen(which)
@@ -414,6 +426,11 @@ end
 -- nothing while the party card hides the screen.
 function LobbyHud.open(which: string)
 	openMenu(which)
+end
+
+-- True while one of the lobby's menus (or the loadout menu) is open.
+function LobbyHud.isMenuOpen(): boolean
+	return anyMenuOpen()
 end
 
 -- Steps the screen aside (`hidden`: tiles, bar and its menus hidden) while the party card shows.

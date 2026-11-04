@@ -6,7 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local Effects = require(script.Parent.Parent.Effects)
+local Effects = require(ReplicatedStorage.Shared.Effects)
 local SurfaceRules = require(ReplicatedStorage.Shared.SurfaceRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 

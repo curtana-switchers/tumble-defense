@@ -3,8 +3,9 @@
 -- replaced). Shaped like a gear: a round hub (floor top at y 0) walled at RIM, with SPOKES wings as its teeth, each
 -- behind an archway whose sign (LobbySign, drawn by the client) faces the hub. The hub holds the spawn on a brass gear
 -- inlay, the loadout stall (LoadoutStall), the unlock and daily goals kiosks (LobbyKiosk) and the leaderboard
--- (LeaderboardBoard). A spoke holds a queue pad (QueuePad), the VIP lounge, the Style kiosk, or a closed gate until
--- its task builds it. Spoke angles run clockwise seen from above, 0 pointing -Z (the way the spawn faces).
+-- (LeaderboardBoard). A spoke holds a queue pad (QueuePad), the VIP lounge, the Style kiosk, the training yard (its
+-- TrainingYard zone and the training dummies, in `Workspace.EnemyVisuals` where weapons aim: TrainingService), or a
+-- closed gate until its task builds it. Spoke angles run clockwise seen from above, 0 pointing -Z (the way the spawn faces).
 -- No two faces share a plane: spoke floors sit 0.2 under the hub's, walls meet inside pillars, and pieces standing
 -- on a floor only touch it.
 local LobbyMap = {}
@@ -37,6 +38,19 @@ local CARPET = look("8E2F3C", Enum.Material.Fabric)
 local GOLD = look("E2B84A", Enum.Material.Metal)
 local SEAT = look("5A3A26", Enum.Material.Wood)
 local MIRROR = look("CFE3EA", Enum.Material.Glass)
+local BURLAP = look("C8A86B", Enum.Material.Fabric)
+local STRAW = look("D9BE84", Enum.Material.Fabric)
+local ROPE = look("8A6A3E", Enum.Material.Fabric)
+local TARGET = look("C0392B", Enum.Material.SmoothPlastic)
+local TARGET_MIDDLE = look("F2E6C8", Enum.Material.SmoothPlastic)
+
+-- The training dummies, as big as a Goblin, an Orc and an Ogre (Config.ENEMIES sizes), left to right seen from the
+-- gate, and how far right of the yard's middle each stands.
+local DUMMIES = {
+	{ name = "Small", label = "SMALL", radius = 1.25, side = -7 },
+	{ name = "Medium", label = "MEDIUM", radius = 2, side = 0 },
+	{ name = "Large", label = "LARGE", radius = 3.5, side = 7.5 },
+}
 
 -- A stall's counter colour and its awning's, by what it opens.
 local STALLS = {
@@ -52,7 +66,7 @@ type Spoke = {
 	title: string,
 	icon: string?,
 	note: string?,
-	fill: "Survival" | "Range" | "Vip" | "Style" | "Closed",
+	fill: "Survival" | "Range" | "Vip" | "Style" | "Training" | "Closed",
 }
 -- The eight spokes (user 2026-11-04): the maps beside each other in front of the spawn, Versus behind it.
 local SPOKES: { Spoke } = {
@@ -62,7 +76,7 @@ local SPOKES: { Spoke } = {
 	{ name = "Style", angle = 135, title = "STYLE", icon = "Palette", fill = "Style" },
 	{ name = "Versus", angle = 180, title = "VERSUS", icon = "Damage", note = "Coming soon", fill = "Closed" },
 	{ name = "Vip", angle = 225, title = "VIP LOUNGE", fill = "Vip" },
-	{ name = "Training", angle = 270, title = "TRAINING", icon = "Hurt", note = "Coming soon", fill = "Closed" },
+	{ name = "Training", angle = 270, title = "TRAINING", icon = "Hurt", note = "Try your weapon", fill = "Training" },
 	{ name = "Map3", angle = 315, title = "NEW MAP", icon = "Lock", note = "Coming soon", fill = "Closed" },
 }
 
@@ -222,6 +236,77 @@ local function styleWing(parent: Instance, frame: CFrame)
 	part(parent, "MirrorFrame", at(frame, 0, 5, back - 0.15), Vector3.new(11, 9, 0.2), GOLD)
 end
 
+-- A straw dummy on a post, standing on the floor at `ground` (a frame facing the way it looks), its hit ball of
+-- `radius` centred `radius` up (the Body part, unseen: weapons aim at it, as at an enemy).
+local function dummy(parent: Instance, spec: typeof(DUMMIES[1]), ground: CFrame)
+	local r = spec.radius
+	local figure = Instance.new("Model")
+	figure.Name = `Dummy{spec.name}`
+	local center = ground * CFrame.new(0, r, 0)
+	local body = part(figure, "Body", center, Vector3.one * 2 * r, BURLAP)
+	body.Transparency = 1
+	body.CanCollide, body.CanTouch, body.CastShadow = false, false, false
+	(body :: Part).Shape = Enum.PartType.Ball
+	-- Tilts round its foot (TrainingDummies' wobble).
+	body.PivotOffset = CFrame.new(0, -r, 0)
+	figure.PrimaryPart = body
+	-- A round base, the post from it into the torso (a straw sack), its rope belts, the head, the arm bar, and the
+	-- target on its front (+Z of `ground`), the middle touching the ring and the ring the sack.
+	local function round(name: string, cframe: CFrame, length: number, diameter: number, style: Look): BasePart
+		local p = part(figure, name, cframe, Vector3.new(length, diameter, diameter), style);
+		(p :: Part).Shape = Enum.PartType.Cylinder
+		return p
+	end
+	local upright = CFrame.Angles(0, 0, math.pi / 2)
+	local facing = CFrame.Angles(0, math.pi / 2, 0)
+	round("Base", ground * CFrame.new(0, 0.15, 0) * upright, 0.3, 1.6 * r, BEAM)
+	round("Post", ground * CFrame.new(0, (0.3 + r) / 2, 0) * upright, r - 0.3, 0.3 + 0.12 * r, BEAM)
+	part(figure, "Torso", center, Vector3.new(1.4 * r, 1.4 * r, r), BURLAP)
+	for _, y in { -0.45, 0.45 } do
+		part(figure, "Rope", center * CFrame.new(0, y * r, 0), Vector3.new(1.46 * r, 0.12 * r, 1.06 * r), ROPE)
+	end
+	(part(figure, "Head", center * CFrame.new(0, 1.05 * r, 0), Vector3.one * 0.8 * r, STRAW) :: Part).Shape =
+		Enum.PartType.Ball
+	part(figure, "Arms", center * CFrame.new(0, 0.3 * r, 0), Vector3.new(2.2 * r, 0.25 * r, 0.25 * r), STRAW)
+	round("Target", center * CFrame.new(0, 0, 0.5 * r + 0.05) * facing, 0.1, 0.7 * r, TARGET)
+	round("TargetMiddle", center * CFrame.new(0, 0, 0.5 * r + 0.15) * facing, 0.1, 0.3 * r, TARGET_MIDDLE)
+	for _, piece in figure:GetDescendants() do
+		if piece:IsA("BasePart") then
+			-- Strikes hit its ball, not its parts (weapon rays skip EnemyVisuals; it stays solid to walk into).
+			piece.CanQuery = false
+		end
+	end
+	figure:SetAttribute("Radius", r)
+	figure:AddTag("TrainingDummy")
+	-- What strikes hit, for TrainingService.
+	local key = Instance.new("Folder")
+	key.Name = "HitKey"
+	key.Parent = figure
+	billboard(body, spec.label, r * 1.6 + 2)
+	figure.Parent = parent
+end
+
+-- The training yard: the TrainingYard zone filling the wing past its gate (in it, players hold their weapon), and the
+-- dummies near its end, facing the gate.
+local function trainingYard(parent: Instance, frame: CFrame, gate: number, back: number)
+	local zone = part(
+		parent,
+		"TrainingYard",
+		at(frame, 0, 7, (gate + back) / 2),
+		Vector3.new(2 * HALF - WALL, 16, back - gate),
+		BEAM
+	)
+	zone.Transparency = 1
+	zone.CanCollide, zone.CanQuery, zone.CanTouch, zone.CastShadow = false, false, false, false
+	zone:AddTag("TrainingYard")
+	local visuals = Instance.new("Folder")
+	visuals.Name = "EnemyVisuals"
+	visuals.Parent = workspace
+	for _, spec in DUMMIES do
+		dummy(visuals, spec, at(frame, spec.side, SPOKE_FLOOR, back - 12))
+	end
+end
+
 local function spoke(spec: Spoke)
 	local wing = Instance.new("Model")
 	wing.Name = spec.name
@@ -281,6 +366,8 @@ local function spoke(spec: Spoke)
 		vipLounge(wing, frame)
 	elseif spec.fill == "Style" then
 		styleWing(wing, frame)
+	elseif spec.fill == "Training" then
+		trainingYard(wing, frame, gate, back)
 	else
 		-- A closed gate between the side walls' inner faces, under their tops.
 		part(
@@ -338,9 +425,11 @@ end
 
 -- Builds the lobby into Workspace (call before anything waits for `Workspace.Lobby`).
 function LobbyMap.build(): Model
-	local old = workspace:FindFirstChild("Lobby")
-	if old then
-		old:Destroy()
+	for _, name in { "Lobby", "EnemyVisuals" } do
+		local old = workspace:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
 	end
 	model = Instance.new("Model")
 	model.Name = "Lobby"

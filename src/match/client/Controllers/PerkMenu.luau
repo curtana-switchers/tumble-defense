@@ -28,7 +28,7 @@ local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local PerkRows = require(script.Parent.Parent.PerkRows)
-local Sounds = require(script.Parent.Parent.Sounds)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 
 local ATTR = MatchRules.ATTR
 local PERK = PerkRules.ATTR

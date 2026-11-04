@@ -12,9 +12,9 @@ local RunService = game:GetService("RunService")
 
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local Config = require(ReplicatedStorage.Shared.Config)
-local Effects = require(script.Parent.Effects)
+local Effects = require(ReplicatedStorage.Shared.Effects)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
-local Sounds = require(script.Parent.Sounds)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local ATTR = EnemyRules.ATTR

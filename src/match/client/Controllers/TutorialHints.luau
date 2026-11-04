@@ -14,7 +14,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local MatchHud = require(script.Parent.MatchHud)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
-local Sounds = require(script.Parent.Parent.Sounds)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local ATTR = MatchRules.ATTR

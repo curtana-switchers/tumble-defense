@@ -13,7 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local CameraController = require(script.Parent.CameraController)
+local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)

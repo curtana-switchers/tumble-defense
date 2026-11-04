@@ -12,6 +12,8 @@ local WeaponRules = {}
 -- AttackStep (number) = the last attack's place in its chain (1, 2, 3...; `chainStep`), for their animations.
 -- Aim (Vector3) = the last attack's unit aim, for drawing their thrown weapons.
 -- MomentumUntil (number) = server time Finisher's Momentum ends, so the client attacks as fast as the server allows.
+-- The attribute on a hittable body's visual model (EnemyVisuals: enemies, training dummies) holding its radius, for aiming.
+WeaponRules.RADIUS_ATTR = "Radius"
 WeaponRules.ATTR = table.freeze({
 	Aim = "Aim",
 	Weapon = "Weapon",

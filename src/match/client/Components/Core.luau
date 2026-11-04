@@ -9,7 +9,7 @@ local RunService = game:GetService("RunService")
 
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
-local Sounds = require(script.Parent.Parent.Sounds)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local ATTR = MatchRules.ATTR

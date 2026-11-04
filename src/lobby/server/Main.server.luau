@@ -1,5 +1,5 @@
 --!strict
--- Lobby place: parties on the mode pads go to the match place.
+-- Lobby place: parties on the mode pads go to the match place; the training yard lends weapons (TrainingService).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -20,6 +20,7 @@ local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Seen = require(ServerScriptService.Common.Seen)
 local Settings = require(ServerScriptService.Common.Settings)
 local TestTools = require(ServerScriptService.Common.TestTools)
+local TrainingService = require(script.Parent.Services.TrainingService)
 local Titles = require(ServerScriptService.Common.Titles)
 local Unlocks = require(ServerScriptService.Common.Unlocks)
 local Version = require(ReplicatedStorage.Shared.Version)
@@ -41,6 +42,7 @@ Seen.start()
 Marketplace.start()
 LoadoutService.start()
 QueueService.start()
+TrainingService.start()
 TestTools.start()
 
 local components = script.Parent:FindFirstChild("Components")

@@ -3,9 +3,10 @@
 -- main part collides, so it stays cheap), fades (not in low detail, Detail: see-through parts cost phones) and is
 -- cleaned up. Used for broken armor and enemies that pop.
 local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local Detail = require(script.Parent.Detail)
+local Detail = require(ReplicatedStorage.Shared.Detail)
 
 local FADE = 0.6 -- seconds of fading at the end of a chunk's life
 local SPIN = 12 -- radians per second, at most

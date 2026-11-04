@@ -1,8 +1,8 @@
 --!strict
--- Attack input and local feedback for the equipped weapon, plus the HP bar with the player's name over it, respawn
--- countdown and the cursor key hint (CameraController.cursorHint), in the HUD's left column (MatchHud.healthSpot).
--- The weapon itself shows in the trap bar (BuildController).
--- Left mouse attacks (not while placing a defense or in the shop) where the character faces, pitched toward the crosshair and
+-- Attack input and local feedback for the equipped weapon (both places: the match, the lobby's training yard; what
+-- differs comes in `Options`), plus, given a `healthSpot` (MatchHud.healthSpot), the HP bar with the player's name
+-- over it, respawn countdown and the cursor key hint (CameraController.cursorHint).
+-- Left mouse attacks (not while `blocked`: placing a defense or in the shop) where the character faces, pitched toward the crosshair and
 -- turned toward the enemy nearest it by aim assist (WeaponRules.assist, more on touch screens):
 -- a tap is one attack (buffered if the last one isn't done), holding repeats at the form's interval, releasing
 -- starts no new one (WeaponRules.wantsAttack). On touch screens the Attack pad does the same; dragging on it
@@ -18,16 +18,12 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
-local BuildController = require(script.Parent.BuildController)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
-local Effects = require(script.Parent.Parent.Effects)
-local MatchHud = require(script.Parent.MatchHud)
-local EnemyLook = require(script.Parent.Parent.EnemyLook)
-local Sounds = require(script.Parent.Parent.Sounds)
+local Effects = require(script.Parent.Effects)
+local Sounds = require(script.Parent.Sounds)
 local TouchControls = require(script.Parent.TouchControls)
-local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
@@ -43,6 +39,19 @@ local THROWN_SPIN = 4
 local ARROW_STUCK = 1.5
 
 local WeaponController = {}
+
+export type Options = {
+	-- True while attacking is on at all (the match: the build and combat phases; the lobby: in the yard).
+	fighting: () -> boolean,
+	-- True while left mouse and the Attack pad don't attack (placing a defense, the shop).
+	blocked: () -> boolean,
+	-- True while the crosshair screen may show.
+	showCrosshair: () -> boolean,
+	-- Called as each attack goes (BuildController.noteAttack).
+	onAttack: (() -> ())?,
+	-- The HUD column for the name, HP bar and cursor hint; nil draws none.
+	healthSpot: Frame?,
+}
 
 local effects = Instance.new("Folder")
 effects.Name = "WeaponEffects"
@@ -95,9 +104,12 @@ local function arenaParams(character: Model): RaycastParams
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local ignore: { Instance } = { character, effects }
-	local defenses = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)
-	if defenses then
-		table.insert(ignore, defenses)
+	-- Enemy looks (client side) and the lobby's training dummies: strikes test their bodies, not their parts.
+	for _, name in { BuildRules.DEFENSES_FOLDER, "EnemyVisuals" } do
+		local folder = workspace:FindFirstChild(name)
+		if folder then
+			table.insert(ignore, folder)
+		end
 	end
 	for _, other in Players:GetPlayers() do
 		if other.Character then
@@ -128,7 +140,7 @@ local function enemyBodies(): { Body }
 	if visuals then
 		for _, model in visuals:GetChildren() do
 			local body = if model:IsA("Model") then model.PrimaryPart else nil
-			local radius = model:GetAttribute(EnemyLook.RADIUS_ATTR)
+			local radius = model:GetAttribute(WeaponRules.RADIUS_ATTR)
 			if body and typeof(radius) == "number" then
 				table.insert(result, { part = body, radius = radius, model = model })
 			end
@@ -510,10 +522,9 @@ local function bouncesOf(player: Player, weapon: Types.WeaponId): number
 	return PerkRules.bounces(threads)
 end
 
-function WeaponController.start()
+function WeaponController.start(options: Options)
 	local player = Players.LocalPlayer
 	local requestAttack = Remotes.get("RequestAttack")
-	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	-- The weapon lives in the hand; there is no backpack to switch it.
 	pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.Backpack, false)
 	effects.Parent = workspace
@@ -540,8 +551,8 @@ function WeaponController.start()
 	crosshairGui.Parent = player:WaitForChild("PlayerGui")
 
 	-- In the HUD's left column, top to bottom: the player's display name (cut short with "..."), the HP bar, the
-	-- cursor hint.
-	local bars = MatchHud.healthSpot()
+	-- cursor hint (unshown without a spot).
+	local bars = options.healthSpot or Instance.new("Frame")
 	local barsLayout = Instance.new("UIListLayout")
 	barsLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	barsLayout.Padding = UDim.new(0, 2)
@@ -602,12 +613,7 @@ function WeaponController.start()
 	local diedAt: number? = nil
 
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if
-			input.UserInputType == Enum.UserInputType.MouseButton1
-			and not processed
-			and not BuildController.isPlacing()
-			and not CameraController.isMenuOpen("Shop")
-		then
+		if input.UserInputType == Enum.UserInputType.MouseButton1 and not processed and not options.blocked() then
 			held, tappedAt = true, os.clock()
 		end
 	end)
@@ -750,20 +756,19 @@ function WeaponController.start()
 
 	RunService.RenderStepped:Connect(function()
 		trackEnemies()
-		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
-		crosshairGui.Enabled = phase ~= "Ended" and phase ~= "BuyIn"
+		crosshairGui.Enabled = options.showCrosshair()
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local weapon = WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
 		local stats = if weapon then Config.WEAPONS[weapon] else nil
 		local alive = character ~= nil and humanoid ~= nil and humanoid.Health > 0
-		local fighting = phase == "Build" or phase == "Combat"
-		local shopping = CameraController.isMenuOpen("Shop")
-		if shopping then
+		local fighting = options.fighting()
+		local blocked = options.blocked()
+		if blocked then
 			held, tappedAt = false, nil
 		end
-		attackPad.label.Visible = fighting and not BuildController.isPlacing() and not shopping
+		attackPad.label.Visible = fighting and not blocked
 		-- Attacks and placing both aim at screen center, so show it whenever alive.
 		crosshair.Visible = CameraController.isMouseLocked() or alive
 		local hint = CameraController.cursorHint()
@@ -793,7 +798,9 @@ function WeaponController.start()
 		end
 		local ready = not (character and thrownOut[character])
 		if wantsAttack and ready and alive and weapon and stats and character and root and root:IsA("BasePart") then
-			BuildController.noteAttack()
+			if options.onAttack then
+				options.onAttack()
+			end
 			nextAttackAt = clock + fire(character, root, weapon, stats)
 		end
 	end)

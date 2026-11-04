@@ -3,14 +3,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- Siblings may still be copying into PlayerScripts when Main starts.
-script.Parent:WaitForChild("Detail")
-script.Parent:WaitForChild("Effects")
-script.Parent:WaitForChild("Sounds")
 script.Parent:WaitForChild("Controllers"):WaitForChild("MatchHud")
 script.Parent.Controllers:WaitForChild("EndScreen")
-script.Parent.Controllers:WaitForChild("CameraController")
-script.Parent.Controllers:WaitForChild("WeaponController")
-script.Parent.Controllers:WaitForChild("WeaponAnimator")
 script.Parent.Controllers:WaitForChild("SurfaceView")
 script.Parent.Controllers:WaitForChild("BuildController")
 script.Parent.Controllers:WaitForChild("ShopMenu")
@@ -18,7 +12,6 @@ script.Parent.Controllers:WaitForChild("PerkMenu")
 script.Parent.Controllers:WaitForChild("PerksView")
 script.Parent.Controllers:WaitForChild("StatsView")
 script.Parent.Controllers:WaitForChild("OfferCard")
-script.Parent.Controllers:WaitForChild("TouchControls")
 script.Parent.Controllers:WaitForChild("RouteGhosts")
 script.Parent.Controllers:WaitForChild("SandboxMenu")
 script.Parent.Controllers:WaitForChild("RangeLanes")
@@ -33,10 +26,11 @@ local AdAvailability = require(ReplicatedStorage.Shared.AdAvailability)
 local Binder = require(ReplicatedStorage.Shared.Binder)
 local DailyToasts = require(ReplicatedStorage.Shared.DailyToasts)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local SettingsMenu = require(ReplicatedStorage.Shared.SettingsMenu)
 local TitleTags = require(ReplicatedStorage.Shared.TitleTags)
 local BuildController = require(script.Parent.Controllers.BuildController)
-local CameraController = require(script.Parent.Controllers.CameraController)
+local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local EndScreen = require(script.Parent.Controllers.EndScreen)
 local MatchHud = require(script.Parent.Controllers.MatchHud)
 local OfferCard = require(script.Parent.Controllers.OfferCard)
@@ -50,8 +44,8 @@ local StatsView = require(script.Parent.Controllers.StatsView)
 local SurfaceView = require(script.Parent.Controllers.SurfaceView)
 local TutorialHints = require(script.Parent.Controllers.TutorialHints)
 local Version = require(ReplicatedStorage.Shared.Version)
-local WeaponAnimator = require(script.Parent.Controllers.WeaponAnimator)
-local WeaponController = require(script.Parent.Controllers.WeaponController)
+local WeaponAnimator = require(ReplicatedStorage.Shared.WeaponAnimator)
+local WeaponController = require(ReplicatedStorage.Shared.WeaponController)
 
 AdAvailability.start()
 MatchHud.start()
@@ -61,8 +55,33 @@ DailyToasts.start()
 TitleTags.start()
 SettingsMenu.start()
 IconTips.start()
-CameraController.start()
-WeaponController.start()
+local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
+local function phase(): unknown
+	return state:GetAttribute(MatchRules.ATTR.Phase)
+end
+local function fighting(): boolean
+	return phase() == "Build" or phase() == "Combat"
+end
+CameraController.start({
+	enabled = function()
+		return true
+	end,
+	lockable = fighting,
+	aimable = function()
+		return phase() == "Combat"
+	end,
+})
+WeaponController.start({
+	fighting = fighting,
+	blocked = function()
+		return BuildController.isPlacing() or CameraController.isMenuOpen("Shop")
+	end,
+	showCrosshair = function()
+		return phase() ~= "Ended" and phase() ~= "BuyIn"
+	end,
+	onAttack = BuildController.noteAttack,
+	healthSpot = MatchHud.healthSpot(),
+})
 WeaponAnimator.start()
 task.spawn(SurfaceView.start)
 task.spawn(BuildController.start)

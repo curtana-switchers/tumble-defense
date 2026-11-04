@@ -7,10 +7,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local Detail = require(script.Parent.Detail)
-local Effects = require(script.Parent.Effects)
+local Detail = require(ReplicatedStorage.Shared.Detail)
+local Effects = require(ReplicatedStorage.Shared.Effects)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
-local Sounds = require(script.Parent.Sounds)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local LENGTH = 2.4

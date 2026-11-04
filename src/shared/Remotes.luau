@@ -59,7 +59,8 @@ Remotes.NAMES = table.freeze({
 	-- lane) walks a dummy of ordinary kind `what` wearing `armor`, carrying `aura` ("" = none), Elite if `elite`,
 	-- on repeat ("" = empty it; every lane also drops the strays); a boss `what` in `size` walks it once.
 	"RequestRangeDummy",
-	-- () Test range only: clears every lane's readout (walking dummies start over) and the caller's weapon readout.
+	-- () Test range: clears every lane's readout (walking dummies start over) and the caller's weapon readout.
+	-- Lobby, in the training yard: clears the caller's weapon readout (TrainingService).
 	"RequestRangeReset",
 	-- (spot) Test range only: moves the caller to the map's station `spot` (RangeRules spot attributes).
 	"RequestSandboxGoTo",
@@ -89,6 +90,9 @@ Remotes.NAMES = table.freeze({
 	"RequestMarkSeen",
 	-- (tool) Test builds, testers only (TestRules): use Test panel tool `tool` (a TestRules.TOOLS id or WIPE).
 	"RequestTestTool",
+	-- Server to client only: (dummy: Model, amount, element, crit, status, knocked) a lobby training dummy took a
+	-- hit of `amount` (0 with only a `status` StatusId or a knock), for its pop-up and wobble (TrainingDummies).
+	"TrainingHit",
 	-- Server to client only: ({ LevelRules.Gain }) the form XP the match banked for this player (end screen).
 	"FormXp",
 	-- Server to client only: (AccountRules.Gain?) the account XP the match banked for this player and the reward

@@ -22,7 +22,7 @@ local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Unlocks = require(ServerScriptService.Common.Unlocks)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
-local WeaponService = require(script.Parent.WeaponService)
+local WeaponService = require(ServerScriptService.Common.WeaponService)
 
 local LoadoutService = {}
 
