@@ -1138,6 +1138,16 @@ function EnemyService.hold(instance: Folder, untilTime: number)
 	end
 end
 
+-- Stands an enemy `distance` studs along its path for good (the test range's still dummies). A knock still moves
+-- it; it stands where it rejoins.
+function EnemyService.standAt(instance: Folder, distance: number)
+	local enemy = enemies[instance]
+	if enemy then
+		enemy.holdUntil = math.huge
+		walk(instance, enemy, math.clamp(distance, 0, enemy.path.length), now())
+	end
+end
+
 -- Speeds up every enemy but `except` whose body is within `radius` studs of `position` to `multiplier` times its
 -- speed for `seconds` (a faster haste it has keeps going). Returns how many it reached.
 function EnemyService.haste(

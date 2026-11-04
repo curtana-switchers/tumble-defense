@@ -49,6 +49,19 @@ local kickPitch, kickYaw = 0, 0
 -- change is applied, and the aim drifts back as the kick settles.
 local appliedPitch, appliedYaw = 0, 0
 
+-- Turns the camera round its focus to look along `direction` (flat), keeping its pitch and distance; the
+-- character turns with it. For the Sandbox's Go to.
+function CameraController.face(direction: Vector3)
+	local camera = workspace.CurrentCamera
+	local look = camera.CFrame.LookVector
+	if Vector3.new(direction.X, 0, direction.Z).Magnitude < 1e-3 or Vector3.new(look.X, 0, look.Z).Magnitude < 1e-3 then
+		return
+	end
+	local turn = math.atan2(-direction.X, -direction.Z) - math.atan2(-look.X, -look.Z)
+	local focus = CFrame.new(camera.Focus.Position)
+	camera.CFrame = focus * CFrame.Angles(0, turn, 0) * focus:Inverse() * camera.CFrame
+end
+
 -- True while the player is holding aim with a ranged weapon and is alive.
 function CameraController.isAiming(): boolean
 	return aiming

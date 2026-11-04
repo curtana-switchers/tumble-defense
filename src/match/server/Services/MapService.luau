@@ -36,14 +36,19 @@ local function ground(marker: BasePart): Vector3
 	return marker.Position - Vector3.new(0, marker.Size.Y / 2, 0)
 end
 
--- The ground point of every EnemySpawn, by name so their order holds.
-function MapService.getSpawns(map: Instance): { Vector3 }
+-- Every EnemySpawn marker, by name so their order holds.
+function MapService.getSpawnMarkers(map: Instance): { BasePart }
 	local markers = MapService.getTagged(map, "EnemySpawn")
 	table.sort(markers, function(a, b)
 		return a.Name < b.Name
 	end)
+	return markers
+end
+
+-- The ground point of every EnemySpawn, by name so their order holds.
+function MapService.getSpawns(map: Instance): { Vector3 }
 	local spawns = {}
-	for _, marker in markers do
+	for _, marker in MapService.getSpawnMarkers(map) do
 		table.insert(spawns, ground(marker))
 	end
 	return spawns

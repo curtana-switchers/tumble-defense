@@ -116,6 +116,15 @@ local function placeInArena(player: Player)
 	trusted[player] = { character = character, shadow = MoveRules.new(character:GetPivot().Position) }
 end
 
+-- Moves a match player's character to `cframe` (the test range's Go to), its trusted position with it.
+function PlayerService.teleport(player: Player, cframe: CFrame)
+	local entry = trusted[player]
+	if entry and entry.character == player.Character and PlayerService.getAlive(player) then
+		entry.character:PivotTo(cframe)
+		entry.shadow = MoveRules.new(cframe.Position)
+	end
+end
+
 -- Roblox moves a new character to a SpawnLocation after CharacterAdded, so wait until it is in the
 -- workspace and one frame more before placing it.
 local function setUpCharacter(player: Player, character: Model)

@@ -1,13 +1,15 @@
 --!strict
 -- The test range's lanes (mode "Range", RangeService): what a lane's dummy is, its label, and the lane
 -- attributes on ReplicatedStorage.MatchState: RangeLanes (how many), and per lane `laneAttr(lane, field)` with
--- field At (Vector3: the lane's mouth), Dummy (its dummy's label, nil = empty), Ttk (seconds from the last
+-- field At (Vector3: the lane's mouth), Sign (Vector3: where its sign floats, nil = over the mouth), Dummy (its dummy's label, nil = empty), Ttk (seconds from the last
 -- dummy's first hit to its death) and TtkAt (when that dummy died). Since the last reset (RequestRangeReset):
 -- Kills, TtkAvg (their average time to kill), Damage (toughness taken off, no overkill), Dps (Damage over the
 -- dummies' time from first hit to death, the walking one's so far), Stun/Knocked/Slow (seconds held in place,
 -- flying or skidding, slowed by statuses), Knocks (how many) and Statuses ("Wet 5 · Burning 2": stacks added).
 -- Each player's weapon readout is on the Player, `weaponAttr(weapon, field)` for every weapon they hit a dummy
--- with since their last reset: Damage, Hits and Dps (RangeRules.activeTime). Testable through MCP.
+-- with since their last reset: Damage, Hits and Dps (RangeRules.activeTime). The map's stations (SandboxMap) are
+-- RangeSpots (how many) and per spot `spotAttr(spot, field)` with Station (its name), Icon (an Icons kind) and At
+-- (CFrame: where Go to puts players, RequestSandboxGoTo). Testable through MCP.
 local ArmorRules = require(script.Parent.ArmorRules)
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
@@ -22,9 +24,12 @@ export type Dummy = {
 	elite: boolean,
 }
 
-RangeRules.ATTR = table.freeze({ Lanes = "RangeLanes" })
+RangeRules.ATTR = table.freeze({ Lanes = "RangeLanes", Spots = "RangeSpots" })
+-- The map's station markers (SandboxMap).
+RangeRules.SPOT_TAG = "TestSpot"
 RangeRules.FIELDS = table.freeze({
 	"At",
+	"Sign",
 	"Dummy",
 	"Ttk",
 	"TtkAt",
@@ -42,6 +47,10 @@ RangeRules.WEAPON_FIELDS = table.freeze({ "Damage", "Hits", "Dps" })
 
 function RangeRules.laneAttr(lane: number, field: string): string
 	return `RangeLane{lane}{field}`
+end
+
+function RangeRules.spotAttr(spot: number, field: string): string
+	return `RangeSpot{spot}{field}`
 end
 
 function RangeRules.weaponAttr(weapon: string, field: string): string

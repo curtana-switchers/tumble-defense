@@ -63,6 +63,8 @@ Remotes.NAMES = table.freeze({
 	"RequestRangeDummy",
 	-- () Test range only: clears every lane's readout (walking dummies start over) and the caller's weapon readout.
 	"RequestRangeReset",
+	-- (spot) Test range only: moves the caller to the map's station `spot` (RangeRules spot attributes).
+	"RequestSandboxGoTo",
 	-- (formId) Lobby: unlock a locked weapon or trap for its Cog price (UnlockRules.problem); it joins your
 	-- starter pool for good.
 	"RequestUnlockForm",

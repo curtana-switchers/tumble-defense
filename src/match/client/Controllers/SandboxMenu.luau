@@ -6,7 +6,8 @@
 -- icon in its colour); then the enemy kinds as picture tiles (their real model, name and Caster, Ranged or Big
 -- icons) and the bosses with Mini and Full. In the range a tile sets the picked lane's dummy, which walks it on
 -- repeat, Clear lane empties it and a boss walks it once (RequestRangeDummy); in the Studio sandbox they send
--- enemies from the portal (RequestSandboxSpawn; the server checks it's a sandbox). Stats (the range only): the
+-- enemies from the portal (RequestSandboxSpawn; the server checks it's a sandbox). Go to (the range only): a chip
+-- per station of the map (RangeRules spots) that moves the player there (RequestSandboxGoTo). Stats (the range only): the
 -- player's damage, hits and DPS with each weapon they hit dummies with (RangeRules weapon attributes), and Start
 -- over (RequestRangeReset: every lane's numbers and their own); each lane's numbers are on its sign (RangeLanes).
 local Players = game:GetService("Players")
@@ -49,6 +50,10 @@ local BOSS_CARD = Vector2.new(270, 112)
 local BOSS_PICTURE = 96
 -- The Stats tab: Start over's width, a weapon line's height.
 local RESET_CHIP = 150
+-- The Go to tab: a station's chip.
+local SPOT_CHIP = 200
+-- How long Go to waits for the character to arrive before turning the camera, in seconds.
+local GO_TO_WAIT = 2
 local STATS_LINE = 26
 -- Where enemy pictures look from (they face -Z): the front, a little above and to the side.
 local LOOK = Vector3.new(0.45, 0.3, -1).Unit
@@ -327,6 +332,43 @@ function SandboxMenu.start()
 		table.insert(bosses.items, card)
 	end
 
+	-- Set below, once the menu can open and close.
+	local setOpen: (open: boolean) -> ()
+	if inRange then
+		local goTo = Remotes.get("RequestSandboxGoTo")
+		local places = addGroup(addTab("Go to"), "GO TO")
+		for spot = 1, state:GetAttribute(RangeRules.ATTR.Spots) :: number? or 0 do
+			local name = state:GetAttribute(RangeRules.spotAttr(spot, "Station"))
+			local icon = state:GetAttribute(RangeRules.spotAttr(spot, "Icon"))
+			if typeof(name) ~= "string" then
+				continue
+			end
+			local kind: Icons.Kind? = if typeof(icon) == "string" and Icons.has(icon) then icon :: Icons.Kind else nil
+			local button = chip(places, `Spot{spot}`, name, SPOT_CHIP, kind)
+			button.Activated:Connect(function()
+				goTo:FireServer(spot)
+				setOpen(false)
+				-- Once the server has moved the character there, face into the station.
+				local at = state:GetAttribute(RangeRules.spotAttr(spot, "At"))
+				if typeof(at) ~= "CFrame" then
+					return
+				end
+				task.spawn(function()
+					local started = os.clock()
+					while os.clock() - started < GO_TO_WAIT do
+						local character = player.Character
+						local root = character and character:FindFirstChild("HumanoidRootPart")
+						if root and root:IsA("BasePart") and (root.Position - at.Position).Magnitude < 4 then
+							CameraController.face(at.LookVector)
+							return
+						end
+						task.wait()
+					end
+				end)
+			end)
+		end
+	end
+
 	-- Items as wide as the list, by their height.
 	local wide: { [GuiObject]: number } = {}
 	local statsText: TextLabel? = nil
@@ -390,7 +432,7 @@ function SandboxMenu.start()
 		end)
 	end
 
-	local function setOpen(open: boolean)
+	function setOpen(open: boolean)
 		if screen.Enabled ~= open then
 			screen.Enabled = open
 			CameraController.setMenuOpen("Sandbox", open)

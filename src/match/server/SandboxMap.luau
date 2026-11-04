@@ -1,0 +1,517 @@
+--!strict
+-- The Sandbox map (Config.RANGE_MAP, mode "Range"; DESIGN: Test range), built in code when the match server
+-- starts so it can grow with the game: each station below is one function on its own fixed slot along the hall,
+-- its mouth on the hall (z 0) and its floor running north. Floors sit 4 studs apart behind walls, so each
+-- station's dummies only reach their own RouteGoal.
+-- Lanes are the EnemySpawn markers, taken by name (Spawn01, Spawn02, ...). A spawn's attributes tell RangeService
+-- how to run it: Fill (the enemy kind walking it on arrival), Still (its dummies stand where they spawn), Count
+-- (how many at once, Gap studs apart along the lane) and Sign (where its sign floats, from the spawn).
+-- Each station has a TestSpot marker (attributes Station, Icon, Order) facing into it: where the Sandbox menu's
+-- Go to and MCP tests put players. Lanes 1-8 and their part names never move: tests/TtkLive.luau places
+-- defenses by them.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
+local Ui = require(ReplicatedStorage.Shared.Ui)
+
+local LANES = 8
+local PITCH = 16 -- lane floor (12) + divider (4)
+local WIDTH = 12
+local LENGTH = 64
+local HEIGHT = 16
+local ROOF = { 40, 56 } -- z span of each lane's roof
+local PIT = { 20, 44 } -- z span of lane 8's pit trench
+local HALL_EAST = 510
+-- A distance mark: how thick and wide, and how far short of the floor's sides (so its ends never meet a wall).
+local MARK_SIZE = Vector2.new(0.05, 0.2)
+local MARK_INSET = 0.1
+-- Text on the floor and the height ruler, in pixels per stud.
+local TEXT_PPS = 40
+
+-- Rotations by which way the part's +Y face points.
+local UP = CFrame.identity
+local DOWN = CFrame.new(0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0, -1)
+local EAST = CFrame.new(0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0) -- faces +X; size = (length along Z, 2, height)
+local WEST = CFrame.new(0, 0, 0, 0, -1, 0, 0, 0, 1, -1, 0, 0) -- faces -X
+local SOUTH = CFrame.new(0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -1, 0) -- faces -Z; size = (length along X, 2, height)
+-- Markers face north (+Z), into their station.
+local NORTH = CFrame.Angles(0, math.pi, 0)
+
+type Look = { color: Color3, material: Enum.Material }
+local function look(hex: string, material: Enum.Material): Look
+	return { color = Color3.fromHex(hex), material = material }
+end
+local FLOOR = look("B4AA96", Enum.Material.Concrete)
+local WALL = look("9C7A54", Enum.Material.WoodPlanks)
+local ROOF_LOOK = look("7A4A32", Enum.Material.WoodPlanks)
+local HALL = look("8C8A86", Enum.Material.Cobblestone)
+local PIT_LOOK = look("1A141F", Enum.Material.Slate)
+local TRIM = look("6E5236", Enum.Material.Wood)
+local STONE = look("707076", Enum.Material.Slate)
+local MARK = look("F0E6D2", Enum.Material.SmoothPlastic)
+local MARKER = look("FF00FF", Enum.Material.Plastic)
+
+local SandboxMap = {}
+
+local model: Model
+local spawnCount = 0
+local spotCount = 0
+
+local function part(
+	name: string,
+	position: Vector3,
+	size: Vector3,
+	rotation: CFrame?,
+	style: Look?,
+	tags: { string }?,
+	className: string?
+): BasePart
+	local p = Instance.new((className or "Part") :: any) :: BasePart
+	p.Name = name
+	p.Anchored = true
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Size = size
+	p.CFrame = CFrame.new(position) * (rotation or UP)
+	local s = style or TRIM
+	p.Color, p.Material = s.color, s.material
+	for _, tag in tags or {} :: { string } do
+		p:AddTag(tag)
+	end
+	p.Parent = model
+	return p
+end
+
+-- Seen but never touched, hit or walked around (enemies skip non-colliding parts).
+local function ghost(p: BasePart): BasePart
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+	return p
+end
+
+local function marker(name: string, position: Vector3, size: Vector3, tags: { string }, rotation: CFrame?): BasePart
+	local p = ghost(part(name, position, size, rotation, MARKER, tags))
+	p.Transparency = 1
+	return p
+end
+
+-- A floor grid from (x0, z0) to (x1, z1), its top at y 0.
+local function floor(name: string, x0: number, z0: number, x1: number, z1: number, style: Look?): BasePart
+	return part(
+		name,
+		Vector3.new((x0 + x1) / 2, -1, (z0 + z1) / 2),
+		Vector3.new(x1 - x0, 2, z1 - z0),
+		UP,
+		style or FLOOR,
+		{
+			"GridSurface",
+		}
+	)
+end
+
+-- A plain block from (x0, z0) to (x1, z1) and from `bottom` (default under the floor, -2) up to `top` (default
+-- the wall height). Blocks standing on a floor start at 0, so no face lies on the floor's.
+local function block(
+	name: string,
+	x0: number,
+	z0: number,
+	x1: number,
+	z1: number,
+	top: number?,
+	bottom: number?,
+	style: Look?
+)
+	local y0, y1 = bottom or -2, top or HEIGHT
+	part(
+		name,
+		Vector3.new((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
+		Vector3.new(x1 - x0, y1 - y0, z1 - z0),
+		UP,
+		style
+	)
+end
+
+-- A station's walls round floor x0..x1, z 0..z1: both sides to z1 + 2, the north wall between them.
+local function walls(name: string, x0: number, x1: number, z1: number)
+	block(`{name}West`, x0 - 2, 0, x0, z1 + 2)
+	block(`{name}East`, x1, 0, x1 + 2, z1 + 2)
+	block(`{name}North`, x0, z1, x1, z1 + 2)
+end
+
+-- A lane: its EnemySpawn at ground point `from` and, if given, its RouteGoal at `to`, with RangeService's
+-- attributes on the spawn.
+local function lane(from: Vector3, to: Vector3?, attributes: { [string]: any }?)
+	spawnCount += 1
+	local id = string.format("%02d", spawnCount)
+	local spawn = marker(`Spawn{id}`, from + Vector3.new(0, 0.5, 0), Vector3.new(8, 1, 8), { "EnemySpawn" })
+	for key, value in attributes or {} :: { [string]: any } do
+		spawn:SetAttribute(key, value)
+	end
+	if to then
+		marker(`Goal{id}`, to + Vector3.new(0, 0.5, 0), Vector3.new(8, 1, 4), { "RouteGoal" })
+	end
+end
+
+-- A station's TestSpot at ground point `at`, facing north, with its name and icon (an Icons kind).
+local function spot(station: string, icon: string, at: Vector3)
+	spotCount += 1
+	local p = marker(`Spot{(station:gsub(" ", ""))}`, at + Vector3.new(0, 0.5, 0), Vector3.new(4, 1, 4), {
+		RangeRules.SPOT_TAG,
+	}, NORTH)
+	p:SetAttribute("Station", station)
+	p:SetAttribute("Icon", icon)
+	p:SetAttribute("Order", spotCount)
+end
+
+-- Distance marks across floor x0..x1 every grid cell from z0, and `numbers` (studs from z0) written beside them.
+local function marks(x0: number, x1: number, z0: number, z1: number, numbers: { number }?)
+	local cell = Config.GRID_CELL_SIZE
+	for z = z0 + cell, z1 - cell, cell do
+		local stripe = ghost(
+			part(
+				"Mark",
+				Vector3.new((x0 + x1) / 2, MARK_SIZE.X / 2, z),
+				Vector3.new(x1 - x0 - 2 * MARK_INSET, MARK_SIZE.X, MARK_SIZE.Y),
+				UP,
+				MARK
+			)
+		)
+		stripe.Transparency = 0.5
+	end
+	for _, studs in numbers or {} :: { number } do
+		local plate =
+			ghost(part(`Distance{studs}`, Vector3.new(x0 + 3, MARK_SIZE.X, z0 + studs), Vector3.new(4, MARK_SIZE.X, 3)))
+		-- Its top just over the stripes, so the text never lies on theirs.
+		plate.Transparency = 1
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Top
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = TEXT_PPS
+		gui.LightInfluence = 0
+		local text = Instance.new("TextLabel")
+		text.BackgroundTransparency = 1
+		text.Size = UDim2.fromScale(1, 1)
+		text.Font = Ui.FONT
+		text.TextScaled = true
+		text.TextColor3 = Ui.COLOR.Cream
+		text.TextStrokeColor3 = Ui.COLOR.Ink
+		text.TextStrokeTransparency = 0
+		text.Text = tostring(studs)
+		text.Parent = gui
+		gui.Parent = plate
+	end
+end
+
+-- A post `height` studs tall at ground point `at`, marked every grid cell with its height on the face toward
+-- the hall (-Z).
+local function ruler(at: Vector3, height: number)
+	local post = part("HeightRuler", at + Vector3.new(0, height / 2, 0), Vector3.new(1, height, 1), UP, TRIM)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = TEXT_PPS
+	gui.LightInfluence = 0
+	local cell = Config.GRID_CELL_SIZE
+	for y = cell, height, cell do
+		local share = 1 - y / height
+		local tick = Instance.new("Frame")
+		tick.BorderSizePixel = 0
+		tick.BackgroundColor3 = Ui.COLOR.Cream
+		tick.AnchorPoint = Vector2.new(0, 0.5)
+		tick.Position = UDim2.fromScale(0, math.max(share, 0.01))
+		tick.Size = UDim2.new(1, 0, 0, 4)
+		tick.Parent = gui
+		local text = Instance.new("TextLabel")
+		text.BackgroundTransparency = 1
+		text.AnchorPoint = Vector2.new(0, 0)
+		text.Position = UDim2.new(0, 0, share, 6)
+		text.Size = UDim2.new(1, 0, 0, TEXT_PPS * 0.8)
+		text.Font = Ui.FONT
+		text.TextScaled = true
+		text.TextColor3 = Ui.COLOR.Cream
+		text.TextStrokeColor3 = Ui.COLOR.Ink
+		text.TextStrokeTransparency = 0
+		text.Text = tostring(y)
+		text.Parent = gui
+	end
+	gui.Parent = post
+end
+
+-- Lanes 1-8: walled lanes with floor, wall and ceiling grids; lane 8 beside a Tumble Pit trench.
+local LANE_FILL = { "Goblin", "Goblin", "Orc", "Ogre" }
+local function trapLanes()
+	for i = 0, LANES - 1 do
+		local x0 = i * PITCH
+		local mid = x0 + WIDTH / 2
+		local n = i + 1
+		floor(`Lane{n}Floor`, x0, 0, x0 + WIDTH, LENGTH)
+		part(
+			`Lane{n}Roof`,
+			Vector3.new(mid, HEIGHT + 1, (ROOF[1] + ROOF[2]) / 2),
+			Vector3.new(WIDTH, 2, ROOF[2] - ROOF[1]),
+			DOWN,
+			ROOF_LOOK,
+			{ "GridSurface" }
+		)
+		lane(Vector3.new(mid, 0, 6), Vector3.new(mid, 0, LENGTH - 4), { Fill = LANE_FILL[n] })
+		marks(x0, x0 + WIDTH, 0, LENGTH)
+		if i < LANES - 1 then
+			-- The divider: one grid face toward each lane, its top a 4-stud walkway.
+			part(
+				`Divider{n}West`,
+				Vector3.new(x0 + 13, HEIGHT / 2, LENGTH / 2),
+				Vector3.new(LENGTH, 2, HEIGHT),
+				WEST,
+				WALL,
+				{ "GridSurface" }
+			)
+			part(
+				`Divider{n}East`,
+				Vector3.new(x0 + 15, HEIGHT / 2, LENGTH / 2),
+				Vector3.new(LENGTH, 2, HEIGHT),
+				EAST,
+				WALL,
+				{ "GridSurface" }
+			)
+		end
+	end
+
+	local east = LANES * PITCH - 4 -- lane 8's east edge (124)
+	part(
+		"WestWall",
+		Vector3.new(-1, HEIGHT / 2, LENGTH / 2),
+		Vector3.new(LENGTH, 2, HEIGHT),
+		EAST,
+		WALL,
+		{ "GridSurface" }
+	)
+	part(
+		"NorthWall",
+		Vector3.new(east / 2, HEIGHT / 2, LENGTH + 1),
+		Vector3.new(east + 4, 2, HEIGHT),
+		SOUTH,
+		WALL,
+		{ "GridSurface" }
+	)
+	local southLength, northLength = PIT[1], LENGTH - PIT[2]
+	part(
+		"EastWallSouth",
+		Vector3.new(east + 1, HEIGHT / 2, southLength / 2),
+		Vector3.new(southLength, 2, HEIGHT),
+		WEST,
+		WALL,
+		{ "GridSurface" }
+	)
+	part(
+		"EastWallNorth",
+		Vector3.new(east + 1, HEIGHT / 2, PIT[2] + northLength / 2),
+		Vector3.new(northLength, 2, HEIGHT),
+		WEST,
+		WALL,
+		{ "GridSurface" }
+	)
+	-- Under the east wall's two stretches, so no gap shows below them from the pit.
+	part("EastLipSouth", Vector3.new(east + 1, -1, southLength / 2), Vector3.new(2, 2, southLength), UP, PIT_LOOK)
+	part(
+		"EastLipNorth",
+		Vector3.new(east + 1, -1, PIT[2] + northLength / 2),
+		Vector3.new(2, 2, northLength),
+		UP,
+		PIT_LOOK
+	)
+
+	-- Lane 8's pit trench, x 124..136, with a ledge to x 140.
+	local pitMid = (PIT[1] + PIT[2]) / 2
+	local pitLength = PIT[2] - PIT[1]
+	marker("TumblePit", Vector3.new(east + 6, -22, pitMid), Vector3.new(12, 36, pitLength), { "TumblePit" })
+	part("PitWallWest", Vector3.new(east - 1, -21, pitMid), Vector3.new(2, 38, pitLength), UP, PIT_LOOK)
+	part("PitWallEast", Vector3.new(east + 13, -21, pitMid), Vector3.new(2, 38, pitLength), UP, PIT_LOOK)
+	-- A floor grid past the trench: knocks stop at the floors' bounds, so the pit must lie inside them.
+	part("PitLedge", Vector3.new(east + 14, -1, pitMid), Vector3.new(4, 2, pitLength), UP, FLOOR, { "GridSurface" })
+	part(
+		"OuterEast",
+		Vector3.new(east + 17, HEIGHT / 2 - 1, pitMid),
+		Vector3.new(2, HEIGHT + 2, pitLength + 4),
+		UP,
+		PIT_LOOK
+	)
+	local function pitEnd(name: string, z: number)
+		part(`PitWall{name}Low`, Vector3.new(east + 6, -21, z), Vector3.new(16, 38, 2), UP, PIT_LOOK)
+		part(
+			`PitWall{name}High`,
+			Vector3.new(east + 9, HEIGHT / 2 - 1, z),
+			Vector3.new(14, HEIGHT + 2, 2),
+			UP,
+			PIT_LOOK
+		)
+	end
+	pitEnd("South", PIT[1] - 1)
+	pitEnd("North", PIT[2] + 1)
+	spot("Trap lanes", "Trap", Vector3.new(60, 0, -8))
+end
+
+-- Lane 9 and on, x 144..176: the weapon range, an open floor with plain walls (no grid) so it stays a firing
+-- range. A dummy walks its east side; still dummies stand on its west side 10, 20, 40 and 60 studs from the
+-- mouth (lanes 10-13), with their distances on the floor.
+local STILL_DISTANCES = { 10, 20, 40, 60 }
+local function weaponRange()
+	local x0, x1, length = 144, 176, 72
+	floor("GalleryFloor", x0, 0, x1, length)
+	walls("Gallery", x0, x1, length)
+	lane(Vector3.new(160, 0, 6), Vector3.new(160, 0, 52), { Fill = "Orc" })
+	for _, studs in STILL_DISTANCES do
+		lane(Vector3.new(150, 0, studs), nil, { Fill = "Goblin", Still = true, Sign = Vector3.new(0, 9, 0) })
+	end
+	marks(x0, x1, 0, length, STILL_DISTANCES)
+	spot("Weapon range", "Range", Vector3.new(152, 0, -4))
+end
+
+-- x 180..204: a crowd of still dummies packed close, for area, cleave and pierce.
+local function crowdPen()
+	local x0, x1, length = 180, 204, 32
+	floor("CrowdFloor", x0, 0, x1, length)
+	walls("Crowd", x0, x1, length)
+	lane(Vector3.new(192, 0, 8), Vector3.new(192, 0, 28), { Fill = "Goblin", Still = true, Count = 8, Gap = 2 })
+	spot("Crowd", "Area", Vector3.new(192, 0, -6))
+end
+
+-- x 208..256: an open floor with a slam wall to the west, a Tumble Pit trench to the east, a ramp for players
+-- in the north-west corner; its dummy walks the middle, 16 studs from both.
+local function knockYard()
+	local x0, x1, length = 208, 256, 48
+	local pit = { 240, 252, 12, 36 } -- x0, x1, z0, z1
+	floor("KnockFloor", x0, 0, pit[1], length)
+	floor("KnockFloorSouth", pit[1], 0, x1, pit[3])
+	floor("KnockFloorNorth", pit[1], pit[4], x1, length)
+	floor("KnockLedge", pit[2], pit[3], x1, pit[4])
+	walls("Knock", x0, x1, length)
+	local pitMid, pitLength = (pit[3] + pit[4]) / 2, pit[4] - pit[3]
+	marker("KnockPit", Vector3.new((pit[1] + pit[2]) / 2, -22, pitMid), Vector3.new(pit[2] - pit[1], 36, pitLength), {
+		"TumblePit",
+	})
+	block("KnockPitWest", pit[1] - 2, pit[3], pit[1], pit[4], -2, -40, PIT_LOOK)
+	block("KnockPitEast", pit[2], pit[3], pit[2] + 2, pit[4], -2, -40, PIT_LOOK)
+	block("KnockPitSouth", pit[1] - 2, pit[3] - 2, pit[2] + 2, pit[3], -2, -40, PIT_LOOK)
+	block("KnockPitNorth", pit[1] - 2, pit[4], pit[2] + 2, pit[4] + 2, -2, -40, PIT_LOOK)
+	part("KnockRamp", Vector3.new(212, 3, 42), Vector3.new(8, 6, 12), UP, TRIM, nil, "WedgePart")
+	lane(Vector3.new(224, 0, 6), Vector3.new(224, 0, 44), { Fill = "Orc" })
+	marks(x0, pit[1], 0, length)
+	spot("Knock yard", "Knockback", Vector3.new(224, 0, -6))
+end
+
+-- x 260..292: platforms 8, 16 and 32 studs up on the west side, each climbed by a truss, and a height ruler;
+-- its dummy walks the east side.
+local function heightTower()
+	local x0, x1, length = 260, 292, 48
+	floor("TowerFloor", x0, 0, x1, length)
+	walls("Tower", x0, x1, length)
+	for at, height in { 8, 16, 32 } do
+		local z = at * 12 - 4 -- platforms from z 8, 20 and 32
+		part(`Platform{height}`, Vector3.new(264, height - 0.5, z + 4), Vector3.new(8, 1, 8), UP, STONE)
+		part(
+			`Truss{height}`,
+			Vector3.new(264, height / 2, z - 1),
+			Vector3.new(2, height, 2),
+			UP,
+			TRIM,
+			nil,
+			"TrussPart"
+		)
+	end
+	ruler(Vector3.new(261, 0, 2), 32)
+	lane(Vector3.new(282, 0, 6), Vector3.new(282, 0, 44), { Fill = "Goblin" })
+	spot("Tower", "Airborne", Vector3.new(276, 0, -6))
+	spot("Tower top", "Airborne", Vector3.new(264, 32, 36))
+end
+
+-- x 296..336: an open floor with two pillars for cover, its dummy (an archer) shooting whoever stands in it.
+local function duel()
+	local x0, x1, length = 296, 336, 40
+	floor("DuelFloor", x0, 0, x1, length)
+	walls("Duel", x0, x1, length)
+	block("DuelCoverWest", 302, 18, 306, 22, 8, 0, STONE)
+	block("DuelCoverEast", 326, 18, 330, 22, 8, 0, STONE)
+	lane(Vector3.new(316, 0, 6), Vector3.new(316, 0, 36), { Fill = "GoblinArcher" })
+	spot("Duel", "Hurt", Vector3.new(316, 0, -6))
+end
+
+-- x 340..404: a wide floor for bosses, empty until one is sent.
+local function bossPad()
+	local x0, x1, length = 340, 404, 64
+	floor("BossFloor", x0, 0, x1, length)
+	walls("Boss", x0, x1, length)
+	lane(Vector3.new(372, 0, 6), Vector3.new(372, 0, 60))
+	spot("Boss pad", "Boss", Vector3.new(372, 0, -6))
+end
+
+-- x 408..440: a wide floor grid for building mazes the dummy walks round.
+local function mazeLane()
+	local x0, x1, length = 408, 440, 64
+	floor("MazeFloor", x0, 0, x1, length)
+	walls("Maze", x0, x1, length)
+	lane(Vector3.new(424, 0, 4), Vector3.new(424, 0, 60), { Fill = "Goblin" })
+	spot("Maze", "Barricade", Vector3.new(424, 0, -6))
+end
+
+-- x 444..504: the worst-case lanes. One cell wide; 12 wide stepping in to 8 and 4; and one turning a corner.
+local function tightLanes()
+	floor("NarrowFloor", 444, 0, 448, LENGTH)
+	walls("Narrow", 444, 448, LENGTH)
+	lane(Vector3.new(446, 0, 4), Vector3.new(446, 0, 60), { Fill = "Ogre" })
+
+	floor("SteppedFloor", 452, 0, 464, LENGTH)
+	walls("Stepped", 452, 464, LENGTH)
+	block("StepEight", 460, 20, 464, 40, HEIGHT, 0)
+	block("StepFour", 456, 40, 464, LENGTH, HEIGHT, 0)
+	lane(Vector3.new(458, 0, 4), Vector3.new(454, 0, 60), { Fill = "Orc" })
+
+	floor("CornerFloorSouth", 468, 0, 480, 36)
+	floor("CornerFloorEast", 468, 36, 504, 48)
+	block("CornerWest", 466, 0, 468, 48)
+	block("CornerNorth", 466, 48, 506, 50)
+	block("CornerInner", 480, 0, 482, 34)
+	block("CornerSouth", 480, 34, 506, 36)
+	block("CornerEnd", 504, 36, 506, 48)
+	lane(Vector3.new(474, 0, 4), Vector3.new(500, 0, 42), { Fill = "Goblin" })
+	spot("Tight lanes", "Place", Vector3.new(458, 0, -6))
+end
+
+-- The hall, x -16..HALL_EAST, z -28..0, with the balcony over the lane mouths, the Core and the player spawn.
+local function hall()
+	part("HallFloor", Vector3.new((HALL_EAST - 16) / 2, -1, -14), Vector3.new(HALL_EAST + 16, 2, 28), UP, HALL)
+	part("HallSouth", Vector3.new((HALL_EAST - 16) / 2, 8, -29), Vector3.new(HALL_EAST + 20, 16, 2), UP, TRIM)
+	part("HallWest", Vector3.new(-17, 8, -14), Vector3.new(2, 16, 28), UP, TRIM)
+	part("HallEast", Vector3.new(HALL_EAST + 1, 8, -14), Vector3.new(2, 16, 28), UP, TRIM)
+	part("RailWest", Vector3.new(-9, 2, 1), Vector3.new(14, 4, 2), UP, TRIM)
+	-- From lane 8's east wall to the weapon range's west wall, and past the corner lane to the hall's east wall.
+	part("RailEast", Vector3.new(134, 2, 1), Vector3.new(16, 4, 2), UP, TRIM)
+	part("RailEnd", Vector3.new((482 + HALL_EAST) / 2, 2, 1), Vector3.new(HALL_EAST - 482, 4, 2), UP, TRIM)
+	-- Balcony over the lane mouths at wall-top height, and the ramp up to it.
+	part("Balcony", Vector3.new(55, HEIGHT - 1, -2), Vector3.new(142, 2, 4), UP, TRIM)
+	part("Ramp", Vector3.new(-12, HEIGHT / 2, -16), Vector3.new(8, HEIGHT, 24), UP, TRIM, nil, "WedgePart")
+
+	part("CorePedestal", Vector3.new(132, 1, -16), Vector3.new(10, 2, 10), UP, STONE)
+	part("Core", Vector3.new(132, 5, -16), Vector3.new(6, 6, 6), UP, look("5AD7FF", Enum.Material.Neon), { "Core" })
+	marker("PlayerSpawn", Vector3.new(60, 0.5, -16), Vector3.new(8, 1, 8), { "PlayerSpawn" })
+end
+
+-- Builds the map as a Model named Config.RANGE_MAP, authored at the origin.
+function SandboxMap.build(): Model
+	model = Instance.new("Model")
+	model.Name = Config.RANGE_MAP
+	spawnCount, spotCount = 0, 0
+	-- Stations in lane order: their spawns are numbered as they are made.
+	trapLanes()
+	weaponRange()
+	crowdPen()
+	knockYard()
+	heightTower()
+	duel()
+	bossPad()
+	mazeLane()
+	tightLanes()
+	hall()
+	model.WorldPivot = CFrame.identity
+	return model
+end
+
+return SandboxMap
