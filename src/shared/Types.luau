@@ -924,4 +924,31 @@ export type PerkCard = { perk: PerkId, form: DefenseId? }
 -- weapon doesn't fit them), Specializations per trap form, and Boons.
 export type PerkSet = { threads: { PerkId }, specs: { [DefenseId]: { PerkId } }, boons: { PerkId } }
 
+-- A key of Config.COSMETICS ("BrassConfetti", "GoldArrowTower"). Plain string, like WeaponId.
+export type CosmeticId = string
+-- Confetti = the poof of enemies you defeat; TrapSkin / WeaponSkin = one form's look; CoreSkin = the team's Core.
+export type CosmeticKind = "Confetti" | "TrapSkin" | "WeaponSkin" | "CoreSkin"
+-- A colour swap a skin makes on the built model: every part coloured `from` (exactly) turns `to`, and `material`
+-- when given.
+export type ColorSwap = { from: Color3, to: Color3, material: Enum.Material? }
+-- Every part a skin doesn't swap leans `amount` (0-1) of the way toward `color`.
+export type SkinTint = { color: Color3, amount: number }
+-- One cosmetic (CosmeticRules). A skin is for one `form`; `stars` makes it a mastery skin, owned once that form has
+-- that many mastery stars (not saved). A skin builds the form with `main` in place of its colour (`mainMaterial`
+-- on those parts), then makes its `swaps` and its `tint`. Confetti bursts in `colors`; `glow` lights it up. A Core skin colours
+-- the Core `core.color` in `core.material`.
+export type Cosmetic = {
+	name: string,
+	kind: CosmeticKind,
+	form: string?,
+	stars: number?,
+	main: Color3?,
+	mainMaterial: Enum.Material?,
+	swaps: { ColorSwap }?,
+	tint: SkinTint?,
+	colors: { Color3 }?,
+	glow: boolean?,
+	core: { color: Color3, material: Enum.Material }?,
+}
+
 return {}

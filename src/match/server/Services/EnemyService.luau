@@ -262,6 +262,9 @@ local function defeated(instance: Folder, enemy: Enemy, pitted: boolean?)
 		defeatListener(enemy.stats.reward, enemy.armored, multiplier, enemy.aura ~= nil, enemy.trait ~= nil)
 	end
 	local credit = if pitted then enemy.knockedBy or enemy.credit else enemy.credit
+	if credit and credit.userId > 0 then
+		instance:SetAttribute(ATTR.Killer, credit.userId)
+	end
 	if credit then
 		StatsService.count(credit, "kills")
 		StatsService.count(credit, "coreSaved", enemy.stats.coreDamage)

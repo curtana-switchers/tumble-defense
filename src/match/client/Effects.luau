@@ -1,12 +1,14 @@
 --!strict
 -- Local "juice": floating damage numbers and combo names and particle bursts. Everything here is cosmetic and cleans itself up.
 -- Damage numbers past Config.DETAIL_NUMBERS on screen (LOW_DETAIL_NUMBERS in low detail, Detail) are skipped, and
--- low detail bursts fewer particles.
+-- low detail bursts fewer particles. `confetti` bursts a defeating player's equipped confetti (CosmeticRules).
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local Detail = require(script.Parent.Detail)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -20,6 +22,11 @@ local HUGE_SIZE = 90
 local HUGE_TIME = 1.6
 local HUGE_RISE = 5
 local BURST_LIFETIME = 0.5
+-- Confetti: flakes per burst (over all its colours), their life, fall and flutter.
+local CONFETTI_COUNT = 24
+local CONFETTI_LIFETIME = 1.3
+local CONFETTI_FALL = 18
+local CONFETTI_SPIN = 360
 -- Crit numbers: bigger than a Combo Multiplier pop at first, punch in, shake, then settle and rise.
 local CRIT_SIZE = 80
 local CRIT_TIME = 1.2
@@ -161,6 +168,55 @@ function Effects.burst(position: Vector3, color: Color3, count: number, speed: n
 	emitter.Parent = attachment
 	emitter:Emit(if Detail.low() then math.max(1, math.round(count * Config.LOW_DETAIL_BURST)) else count)
 	Debris:AddItem(part, BURST_LIFETIME + 0.2)
+end
+
+-- Bursts the equipped confetti of the player with `userId` (nothing for none, or when they've left) out of
+-- `position`, flakes about `size` studs across.
+function Effects.confetti(position: Vector3, userId: unknown, size: number)
+	if typeof(userId) ~= "number" then
+		return
+	end
+	local player = Players:GetPlayerByUserId(userId)
+	local id = player and CosmeticRules.equippedIn(player:GetAttribute(CosmeticRules.ATTR.Equipped), "Confetti")
+	local cosmetic = CosmeticRules.get(id)
+	local colors = cosmetic and cosmetic.colors
+	if not colors or #colors == 0 then
+		return
+	end
+	local part = anchor(position)
+	local attachment = Instance.new("Attachment")
+	attachment.Parent = part
+	local total = if Detail.low()
+		then math.max(#colors, math.round(CONFETTI_COUNT * Config.LOW_DETAIL_BURST))
+		else CONFETTI_COUNT
+	for _, color in colors do
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Rate = 0
+		emitter.Color = ColorSequence.new(color)
+		emitter.LightEmission = if cosmetic and cosmetic.glow then 1 else 0
+		emitter.Lifetime = NumberRange.new(CONFETTI_LIFETIME * 0.6, CONFETTI_LIFETIME)
+		emitter.Speed = NumberRange.new(10, 26)
+		emitter.SpreadAngle = Vector2.new(70, 70)
+		emitter.EmissionDirection = Enum.NormalId.Top
+		emitter.Drag = 3
+		emitter.Acceleration = Vector3.new(0, -CONFETTI_FALL, 0)
+		emitter.Rotation = NumberRange.new(0, 360)
+		emitter.RotSpeed = NumberRange.new(-CONFETTI_SPIN, CONFETTI_SPIN)
+		emitter.Squash = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, -0.6),
+			NumberSequenceKeypoint.new(0.5, 0.6),
+			NumberSequenceKeypoint.new(1, -0.6),
+		})
+		emitter.Size = NumberSequence.new(size)
+		emitter.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.8, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		emitter.Parent = attachment
+		emitter:Emit(math.max(1, math.round(total / #colors)))
+	end
+	Debris:AddItem(part, CONFETTI_LIFETIME + 0.2)
 end
 
 RunService.RenderStepped:Connect(function()

@@ -29,6 +29,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local BuffService = require(script.Parent.BuffService)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Cosmetics = require(ServerScriptService.Common.Cosmetics)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EnemyService = require(script.Parent.EnemyService)
 local FormLevels = require(ServerScriptService.Common.FormLevels)
@@ -82,7 +83,7 @@ end
 -- Rolls weapon crits (PerkRules.crit).
 local critRandom = Random.new()
 
--- Gives a character its holder's weapon in hand, replacing any it had.
+-- Gives a character its holder's weapon in hand (in their skin for it), replacing any it had.
 local function arm(player: Player, character: Model)
 	local holder = holders[player]
 	if not holder then
@@ -94,7 +95,7 @@ local function arm(player: Player, character: Model)
 	end
 	character:WaitForChild("Humanoid")
 	if player.Character == character and holders[player] == holder then
-		WeaponModel.build(Config.WEAPONS[holder.weapon]).Parent = character
+		WeaponModel.build(Config.WEAPONS[holder.weapon], Cosmetics.skin(player, holder.weapon)).Parent = character
 	end
 end
 
@@ -694,6 +695,14 @@ end
 
 -- Call once. Weapon swaps arrive through LoadoutService.
 function WeaponService.start()
+	-- A skin equipped or loaded after the weapon was handed out (the profile loads after the character).
+	Cosmetics.onChanged(function(player)
+		local holder, character = holders[player], player.Character
+		local tool = character and character:FindFirstChild(WeaponModel.TOOL_NAME)
+		if holder and character and tool and tool:GetAttribute("Skin") ~= Cosmetics.skin(player, holder.weapon) then
+			task.spawn(arm, player, character)
+		end
+	end)
 	RemoteService.listen(
 		"RequestAttack",
 		{ Validate.unitVector3(), Validate.vector3(1e5) },

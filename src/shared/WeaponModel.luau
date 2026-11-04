@@ -5,6 +5,7 @@
 -- Crossbow's moving parts (LimbL/LimbR, StringL/StringR, Lever and LeverGrip) are posed by `poseCrossbow`, the
 -- bow's (LimbTop/LimbBottom, their nocks, StringTop/StringBottom and the nocked arrow) by `poseBow`. No two parts
 -- share a face plane where they overlap.
+local Skins = require(script.Parent.Skins)
 local Types = require(script.Parent.Types)
 local WeaponRules = require(script.Parent.WeaponRules)
 
@@ -373,7 +374,9 @@ local function buildHammer(tool: Tool, handle: Part, stats: Types.WeaponStats)
 end
 
 -- The held Tool for `stats`: a hammer, a crossbow, a sword, a wand, a bow or a boomerang, or nothing for fists.
-function WeaponModel.build(stats: Types.WeaponStats): Tool
+-- `skin`: a weapon skin's CosmeticId (Skins).
+function WeaponModel.build(stats: Types.WeaponStats, skin: string?): Tool
+	stats = Skins.stats(stats, skin)
 	local tool = Instance.new("Tool")
 	tool.Name = WeaponModel.TOOL_NAME
 	tool.CanBeDropped = false
@@ -397,6 +400,7 @@ function WeaponModel.build(stats: Types.WeaponStats): Tool
 	else
 		buildHammer(tool, handle, stats)
 	end
+	Skins.paint(tool, skin)
 	return tool
 end
 

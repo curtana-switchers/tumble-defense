@@ -30,6 +30,7 @@ export type Kind =
 	| "Gift"
 	| "Lock"
 	| "Medal"
+	| "Palette"
 	| "Calendar"
 	| "Chart"
 	| "Loadout"
@@ -418,6 +419,17 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			circle(0.5, 0.64, 0.4, COLOR.BrassDark),
 			s(0.5, 0.64, 0.22, 0.22, COLOR.Coin, 0.1),
 			s(0.5, 0.64, 0.22, 0.22, COLOR.Coin, 0.1, 45),
+		},
+	},
+	-- A wooden paint palette with a thumb hole and four dabs of paint (cosmetics).
+	Palette = {
+		filled = { s(0.5, 0.52, 0.86, 0.7, PLANK, 0.5, -15) },
+		details = {
+			circle(0.66, 0.66, 0.16, COLOR.Ink),
+			circle(0.3, 0.44, 0.18, COLOR.Bad),
+			circle(0.48, 0.3, 0.18, COLOR.Coin),
+			circle(0.7, 0.36, 0.18, COLOR.Blue),
+			circle(0.38, 0.68, 0.18, LEAF),
 		},
 	},
 	-- A cream die showing five, tipped a little (rerolls).

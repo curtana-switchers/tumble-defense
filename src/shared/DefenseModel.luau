@@ -1,6 +1,6 @@
 --!strict
 -- A defense's look, used by both the server (placed defenses) and the client (the placement preview): a model of
--- Parts per defense, keyed by its look (the defense id for now; skins pick another look, 0.4.13.0). Also the
+-- Parts per defense, keyed by its look (the defense id), in a skin's colours when given one (Skins). Also the
 -- see-through part that shows a defense's zone.
 -- Models are built in their body's top frame: +Y out of the surface it mounts on (up off a floor, down off a
 -- ceiling, out of a wall), -Z the way it faces. The Body part is invisible; the client finds it by name.
@@ -11,6 +11,7 @@
 -- Non-colliding, so players walk through and shots pass (weapon rays respect CanCollide), except a Block's
 -- body: players stand on Barricades and Thorn Hedges (weapon rays skip the Defenses folder). Parts never share
 -- a face plane where they overlap (no z-fighting): nested parts sit a few hundredths of a stud inside or out.
+local Skins = require(script.Parent.Skins)
 local Types = require(script.Parent.Types)
 
 local DefenseModel = {}
@@ -1366,8 +1367,11 @@ function DefenseModel.build(
 	stats: Types.DefenseStats,
 	cframe: CFrame,
 	size: Vector3,
-	zone: Types.Zone?
+	zone: Types.Zone?,
+	skin: string?
 ): Model
+	skin = if Skins.fits(skin, look) then skin else nil
+	stats = Skins.stats(stats, skin)
 	local model = Instance.new("Model")
 	model.Name = stats.displayName
 	model:SetAttribute("Look", look)
@@ -1396,6 +1400,7 @@ function DefenseModel.build(
 		body.Transparency = 0
 		buildArrowhead(model, size, top)
 	end
+	Skins.paint(model, skin)
 	return model
 end
 

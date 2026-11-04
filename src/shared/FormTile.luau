@@ -7,10 +7,12 @@
 -- level once past 0 (LevelRules.ATTR.Levels), bottom right a price after its coin or Cog. A faded tile is dimmed, a
 -- locked one dimmed under a lock, a rimmed one (picked, held) rimmed in cream. Every tile, its picture and its dim
 -- carry the form as their Form attribute, so holding one reads it in words (IconTips). Callers size the button
--- (square) and call `set` whenever something changes; it only repaints what did.
+-- (square) and call `set` whenever something changes; it only repaints what did. The model wears the local player's
+-- equipped skin for the form (CosmeticRules.ATTR.Equipped) unless the look names another (or false for none).
 local Players = game:GetService("Players")
 
 local Config = require(script.Parent.Config)
+local CosmeticRules = require(script.Parent.CosmeticRules)
 local Icons = require(script.Parent.Icons)
 local LevelRules = require(script.Parent.LevelRules)
 local Thumbnail = require(script.Parent.Thumbnail)
@@ -37,7 +39,7 @@ export type Look = {
 	key: string?,
 	-- Bottom right: a price.
 	price: Price?,
-	-- Top right in place of the stars: a mark ("✓"), or the Preview eye.
+	-- Top right in place of the stars: a mark ("✓"; "" for nothing), or the Preview eye.
 	mark: string?,
 	preview: boolean?,
 	-- Bottom left: the form level (default shown).
@@ -48,6 +50,8 @@ export type Look = {
 	locked: boolean?,
 	-- An empty tile's text (default "+").
 	empty: string?,
+	-- The skin the model wears (default the local player's for the form; false for the plain look).
+	skin: (string | false)?,
 }
 
 export type Tile = {
@@ -90,6 +94,16 @@ local function starsOf(id: string): number
 		starsRaw, stars = raw, LevelRules.decodeStars(raw)
 	end
 	return stars[id] or 0
+end
+
+-- The local player's equipped skin for `id`, decoded once per attribute value.
+local equippedRaw: unknown, equipped: { [string]: string } = nil, {}
+local function equippedSkin(id: string): string?
+	local raw = Players.LocalPlayer:GetAttribute(CosmeticRules.ATTR.Equipped)
+	if raw ~= equippedRaw then
+		equippedRaw, equipped = raw, CosmeticRules.decodeEquipped(raw)
+	end
+	return equipped[id]
 end
 
 local function pill(parent: Instance, name: string, background: Color3, text: Color3): TextLabel
@@ -216,8 +230,10 @@ function FormTile.new(parent: Instance, name: string): Tile
 	price.frame.ZIndex = 6
 
 	local shown: string | false | nil = nil
-	local function paint(id: string?)
+	local shownSkin: string? = nil
+	local function paint(id: string?, skin: string?)
 		shown = id or false
+		shownSkin = skin
 		for _, object in { button, view, dim } :: { Instance } do
 			object:SetAttribute("Form", id)
 		end
@@ -229,7 +245,7 @@ function FormTile.new(parent: Instance, name: string): Tile
 			then COLOR.WoodDark
 			elseif modelled then stats.color:Lerp(COLOR.WoodDark, TILE_DARK)
 			else stats.color
-		Thumbnail.show(view, if modelled then id else nil)
+		Thumbnail.show(view, if modelled then id else nil, skin)
 		text.Visible = not modelled
 		text.TextColor3 = if stats then COLOR.Ink else COLOR.BrassDark
 		edge.Visible = defense ~= nil
@@ -245,8 +261,14 @@ function FormTile.new(parent: Instance, name: string): Tile
 
 	local function set(id: string?, look: Look?)
 		local options: Look = look or {}
-		if shown ~= (id or false) then
-			paint(id)
+		local skin: string? = nil
+		if options.skin then
+			skin = options.skin
+		elseif options.skin == nil and id then
+			skin = equippedSkin(id)
+		end
+		if shown ~= (id or false) or shownSkin ~= skin then
+			paint(id, skin)
 		end
 		local stats = statsOf(id)
 		text.Text = if stats then initials(stats.displayName) else (options.empty or "+")
@@ -266,7 +288,7 @@ function FormTile.new(parent: Instance, name: string): Tile
 		local starCount = if id then starsOf(id) else 0
 		local markText = options.mark or (if starCount > 0 then `★{starCount}` else nil)
 		eye.Visible = options.preview == true
-		mark.Visible = markText ~= nil and not eye.Visible
+		mark.Visible = markText ~= nil and markText ~= "" and not eye.Visible
 		mark.Text = markText or ""
 		local formLevel = if id and options.level ~= false then levelOf(id) else 0
 		level.Visible = formLevel > 0

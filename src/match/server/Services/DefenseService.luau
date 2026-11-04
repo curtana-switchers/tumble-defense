@@ -37,6 +37,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Cosmetics = require(ServerScriptService.Common.Cosmetics)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EconomyService = require(script.Parent.EconomyService)
@@ -195,7 +196,7 @@ function DefenseService.place(
 		return nil
 	end
 	local zone = DefenseRules.zone(grid, stats, x, z, rotation, groundY)
-	local defense = DefenseModel.build(id, stats, cframe, size, zone)
+	local defense = DefenseModel.build(id, stats, cframe, size, zone, Cosmetics.skin(player, id))
 	defense:SetAttribute(ATTR.Defense, id)
 	defense:SetAttribute(ATTR.Owner, player.UserId)
 	StatsService.form(player.UserId, id, "placed")

@@ -45,6 +45,9 @@ EnemyRules.ATTR = table.freeze({
 	Juggle = "Juggle",
 	JuggleAt = "JuggleAt",
 	Multiplier = "Multiplier",
+	-- The UserId of the player credited with its defeat (EnemyService), set just before Hp drops to 0 or it falls
+	-- into a pit; clients burst that player's confetti (CosmeticRules).
+	Killer = "Killer",
 	Aura = "Aura",
 	-- True on an Elite (Config.ELITE), set at spawn.
 	Elite = "Elite",

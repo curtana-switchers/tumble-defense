@@ -4,7 +4,7 @@
 -- trap from above the front, a wall trap sticking out of the wall at the camera, a ceiling trap from a little below), a
 -- weapon side on, pointing up and right; Unarmed (no held model) as a pair of blocky Roblox fists raised in a
 -- guard, knuckles to the camera. Each model is built once and cloned per view; the camera is fitted to its bounds.
--- `has` says which ids have a model.
+-- `has` says which ids have a model. `show` takes a skin (Skins) to show it in.
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
 local DefenseModel = require(script.Parent.DefenseModel)
@@ -47,20 +47,20 @@ local built: { [string]: Built } = {}
 local missing: { [string]: true } = {}
 
 -- A floor trap's model, centred on the origin's floor, turned to its surface.
-local function buildDefense(id: string): Model
+local function buildDefense(id: string, skin: string?): Model
 	local stats = Config.DEFENSES[id]
 	local width = stats.size * Config.GRID_CELL_SIZE
 	local grid = BuildRules.newGrid(CFrame.new(0, -0.5, 0), Vector3.new(width, 1, width))
 	local cframe, size = BuildRules.bodyOf(grid, stats, 0, 0, 0)
-	local model = DefenseModel.build(id, stats, cframe, size)
+	local model = DefenseModel.build(id, stats, cframe, size, nil, skin)
 	local turn = TURNS[stats.surfaces[1]] or CFrame.identity
 	model:PivotTo(turn * model:GetPivot())
 	return model
 end
 
 -- A weapon's parts where their welds hold them, in a Model; nil for one without parts (fists).
-local function buildWeapon(id: string): Model?
-	local tool = WeaponModel.build(Config.WEAPONS[id])
+local function buildWeapon(id: string, skin: string?): Model?
+	local tool = WeaponModel.build(Config.WEAPONS[id], skin)
 	local handle = tool:FindFirstChild("Handle")
 	if not (handle and handle:IsA("BasePart")) then
 		tool:Destroy()
@@ -121,27 +121,28 @@ local function cameraFor(model: Model, view: Vector3): CFrame
 	return CFrame.lookAt(bounds.Position + view * distance, bounds.Position)
 end
 
-local function get(id: string): Built?
-	if built[id] or missing[id] then
-		return built[id]
+local function get(id: string, skin: string?): Built?
+	local key = if skin then `{id}/{skin}` else id
+	if built[key] or missing[key] then
+		return built[key]
 	end
 	local model: Model? = nil
 	local view = WEAPON_VIEW
 	if Config.DEFENSES[id] then
-		model = buildDefense(id)
+		model = buildDefense(id, skin)
 		view = VIEWS[Config.DEFENSES[id].surfaces[1]] or VIEWS.Floor
 	elseif Config.WEAPONS[id] and WeaponRules.framework(Config.WEAPONS[id]).model == "Fists" then
 		model = buildFists()
 		view = FIST_VIEW
 	elseif Config.WEAPONS[id] then
-		model = buildWeapon(id)
+		model = buildWeapon(id, skin)
 	end
 	if not model then
-		missing[id] = true
+		missing[key] = true
 		return nil
 	end
 	local entry = { model = model, camera = cameraFor(model, view) }
-	built[id] = entry
+	built[key] = entry
 	return entry
 end
 
@@ -166,13 +167,14 @@ function Thumbnail.new(parent: Instance): ViewportFrame
 	return view
 end
 
--- Shows item `id`'s model in `view` (made by `new`), or nothing for nil or an id without one.
-function Thumbnail.show(view: ViewportFrame, id: string?)
+-- Shows item `id`'s model in `view` (made by `new`), in skin `skin` when given, or nothing for nil or an id
+-- without one.
+function Thumbnail.show(view: ViewportFrame, id: string?, skin: string?)
 	local old = view:FindFirstChild("Shown")
 	if old then
 		old:Destroy()
 	end
-	local entry = if id then get(id) else nil
+	local entry = if id then get(id, skin) else nil
 	if not entry then
 		return
 	end

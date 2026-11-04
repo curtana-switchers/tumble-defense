@@ -12,8 +12,13 @@ Queued while the user is away (2026-11-04). Answer inline or in chat; Claude rem
 5. **Rerolls** unchanged: 50, +25 each reroll that build phase. 3 offers.
 6. **Repeats** (decided while building): a new account has 1 unlocked trap and at most 1 Preview a roll, so it would see only 2 offers. Offers now repeat unlocked forms (each at its own tier) to fill 3. Alternative: allow more Previews when short.
 
-### Phone layout (found while building)
-- On the smallest phone (640x360 pt) the trap bar already ran about 50 px under the Turn/Place touch buttons before this task. The tray doesn't widen it (it sits above the bar's right end, only while it holds a trap). Want the bar reworked for that width (for example smaller tiles or two rows), or is it fine since those buttons only show while placing?
+### 0.4.13.0 Cosmetics (built with these defaults; all Config, easy to change)
+1. **Mastery skins**: every weapon and trap with a model gets **Silver** at 3 mastery stars and **Gold** at 5 (trims swapped to silver/gold, the rest tinted toward it). Owned only while you have the stars (not saved).
+2. **Core skin**: the shared Core wears the **first player's** (join order) equipped Core skin. Alternative: the party leader's.
+3. **Confetti** shows for everyone when your hit defeats an enemy (or knocks it into a pit); it adds to the normal pop, it doesn't replace it.
+4. **Looks** of the six track items (Brass and Star Confetti, Copper Crossbow, Runic Hammer, Mossy Spring Pad, Gilded Core) are placeholders to review.
+5. The lobby got a 7th tile, **Style** [J], so the tiles are 4 across now instead of 3.
+
 
 ## Playtests
-- 🎮 Checkpoint after 0.4.12.0: a new player's first runs (levels, slots and level picks, the loadout grid, the new shop, the timers).
+- 🎮 0.4.13.0: the Style menu on a phone, confetti on kills, skins in hand and on placed traps, the gold Core.

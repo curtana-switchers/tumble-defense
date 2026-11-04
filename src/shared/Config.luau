@@ -1849,16 +1849,130 @@ Config.ACHIEVEMENTS = table.freeze({
 		title: string?,
 	}
 })
--- Cosmetics, by CosmeticId: their name and kind. Placeholders until the cosmetics inventory (0.4.13.0) gives them
--- looks; owning one already saves.
-Config.COSMETICS = table.freeze({
-	BrassConfetti = { name = "Brass Confetti", kind = "Confetti" },
-	CopperCrossbow = { name = "Copper Crossbow", kind = "Weapon skin" },
-	MossySpringPad = { name = "Mossy Spring Pad", kind = "Trap skin" },
-	StarConfetti = { name = "Star Confetti", kind = "Confetti" },
-	GildedCore = { name = "Gilded Core", kind = "Core skin" },
-	RunicHammer = { name = "Runic Hammer", kind = "Weapon skin" },
-} :: { [string]: { name: string, kind: string } })
+-- Cosmetic kinds (Types.CosmeticKind): their name in menus and the equip slot (CosmeticRules.slotOf; a skin's
+-- slot is its form), in menu order.
+Config.COSMETIC_KINDS = table.freeze({
+	Confetti = { name = "Confetti", order = 1 },
+	CoreSkin = { name = "Core skin", order = 2 },
+	WeaponSkin = { name = "Weapon skin", order = 3 },
+	TrapSkin = { name = "Trap skin", order = 4 },
+} :: { [string]: { name: string, order: number } })
+-- The builders' shared trim colours (DefenseModel, WeaponModel), for skins' swaps.
+local TRIM = table.freeze({
+	brass = Color3.fromRGB(230, 190, 70),
+	wood = Color3.fromRGB(140, 95, 55),
+	darkWood = Color3.fromRGB(90, 60, 40),
+	iron = Color3.fromRGB(70, 70, 80),
+	steel = Color3.fromRGB(190, 195, 200),
+})
+-- Mastery skins (0.4.13.0, provisional, for the user's review): every form with a model gets a Silver skin at
+-- `stars` 3 and a Gold one at 5: its trims turned silver or gold and every other part tinted toward it.
+Config.MASTERY_SKINS =
+	table.freeze({
+		{
+			prefix = "Silver",
+			stars = 3,
+			tint = { color = Color3.fromRGB(215, 225, 240), amount = 0.35 },
+			swaps = {
+				{ from = TRIM.brass, to = Color3.fromRGB(205, 210, 220), material = Enum.Material.Metal },
+				{ from = TRIM.wood, to = Color3.fromRGB(200, 180, 150) },
+				{ from = TRIM.darkWood, to = Color3.fromRGB(120, 105, 95) },
+			},
+		},
+		{
+			prefix = "Gold",
+			stars = 5,
+			tint = { color = Color3.fromRGB(255, 200, 70), amount = 0.4 },
+			swaps = {
+				{ from = TRIM.brass, to = Color3.fromRGB(255, 205, 60), material = Enum.Material.Foil },
+				{ from = TRIM.iron, to = Color3.fromRGB(200, 150, 40), material = Enum.Material.Metal },
+				{ from = TRIM.steel, to = Color3.fromRGB(255, 225, 120), material = Enum.Material.Metal },
+				{ from = TRIM.wood, to = Color3.fromRGB(245, 240, 225), material = Enum.Material.Marble },
+				{ from = TRIM.darkWood, to = Color3.fromRGB(215, 205, 185), material = Enum.Material.Marble },
+			},
+		},
+	} :: { { prefix: string, stars: number, tint: Types.SkinTint, swaps: { Types.ColorSwap } } })
+-- Cosmetics, by CosmeticId (Types.Cosmetic). The reward track's (looks provisional, 0.4.13.0) plus the generated
+-- mastery skins ("SilverArrowTower", "GoldWarHammer"). The Unarmed fists have no model, so no skins.
+Config.COSMETICS = table.freeze((function()
+	local cosmetics: { [string]: Types.Cosmetic } = {
+		BrassConfetti = {
+			name = "Brass Confetti",
+			kind = "Confetti",
+			colors = {
+				Color3.fromRGB(230, 190, 70),
+				Color3.fromRGB(200, 120, 60),
+				Color3.fromRGB(160, 100, 45),
+				Color3.fromRGB(245, 230, 190),
+			},
+		},
+		StarConfetti = {
+			name = "Star Confetti",
+			kind = "Confetti",
+			glow = true,
+			colors = { Color3.fromRGB(255, 255, 245), Color3.fromRGB(255, 230, 140), Color3.fromRGB(140, 210, 255) },
+		},
+		CopperCrossbow = {
+			name = "Copper Crossbow",
+			kind = "WeaponSkin",
+			form = "RepeaterCrossbow",
+			main = Color3.fromRGB(200, 120, 60),
+			mainMaterial = Enum.Material.Metal,
+			swaps = {
+				{ from = TRIM.brass, to = Color3.fromRGB(90, 175, 150), material = Enum.Material.Metal },
+				{ from = TRIM.wood, to = Color3.fromRGB(70, 45, 35) },
+				{ from = TRIM.darkWood, to = Color3.fromRGB(45, 30, 25) },
+			} :: { Types.ColorSwap },
+		},
+		RunicHammer = {
+			name = "Runic Hammer",
+			kind = "WeaponSkin",
+			form = "WarHammer",
+			main = Color3.fromRGB(80, 60, 150),
+			swaps = { { from = TRIM.brass, to = Color3.fromRGB(40, 170, 255), material = Enum.Material.Neon } },
+		},
+		MossySpringPad = {
+			name = "Mossy Spring Pad",
+			kind = "TrapSkin",
+			form = "SpringPad",
+			main = Color3.fromRGB(110, 155, 60),
+			mainMaterial = Enum.Material.Grass,
+			swaps = {
+				{ from = TRIM.darkWood, to = Color3.fromRGB(75, 90, 50), material = Enum.Material.Wood },
+				{ from = TRIM.brass, to = Color3.fromRGB(160, 160, 140), material = Enum.Material.Slate },
+			} :: { Types.ColorSwap },
+		},
+		GildedCore = {
+			name = "Gilded Core",
+			kind = "CoreSkin",
+			core = { color = Color3.fromRGB(255, 205, 80), material = Enum.Material.Neon },
+		},
+	}
+	local function addMastery(form: string, stats: { displayName: string }, kind: Types.CosmeticKind)
+		for _, skin in Config.MASTERY_SKINS do
+			cosmetics[skin.prefix .. form] = {
+				name = `{skin.prefix} {stats.displayName}`,
+				kind = kind,
+				form = form,
+				stars = skin.stars,
+				swaps = skin.swaps,
+				tint = skin.tint,
+			}
+		end
+	end
+	for id, stats in Config.DEFENSES do
+		addMastery(id, stats, "TrapSkin")
+	end
+	for id, stats in Config.WEAPONS do
+		if Config.WEAPON_FRAMEWORKS[stats.framework].model ~= "Fists" then
+			addMastery(id, stats, "WeaponSkin")
+		end
+	end
+	for _, cosmetic in cosmetics do
+		table.freeze(cosmetic)
+	end
+	return cosmetics
+end)() :: { [string]: Types.Cosmetic })
 -- The account level reward track: what reaching each level pays (Cogs, a TitleId, a CosmeticId). Provisional
 -- (2026-11-03, for the user's review): 50 Cogs a level, 150 every 5th, a title or cosmetic every few levels.
 Config.REWARD_TRACK = table.freeze((function()

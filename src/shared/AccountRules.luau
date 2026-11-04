@@ -110,7 +110,10 @@ function AccountRules.describe(rewards: { Reward }): string
 		end
 		if reward.cosmetic then
 			local cosmetic = Config.COSMETICS[reward.cosmetic]
-			table.insert(items, if cosmetic then `{cosmetic.kind}: {cosmetic.name}` else reward.cosmetic)
+			table.insert(
+				items,
+				if cosmetic then `{Config.COSMETIC_KINDS[cosmetic.kind].name}: {cosmetic.name}` else reward.cosmetic
+			)
 		end
 	end
 	if pick then

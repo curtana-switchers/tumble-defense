@@ -2,10 +2,12 @@
 -- Shows the Core as a glowing crystal: stood on a corner, it floats above its pedestal, slowly spins and bobs,
 -- and lights the area around it. It also shows the Core's HP: it darkens toward DAMAGED_COLOR as HP drops and
 -- flashes white, swells and flares its light on each hit. Reads CoreHp/CoreMaxHp from MatchState
--- (MatchRules.ATTR). Local to this client; the server's part stays where the map puts it.
+-- (MatchRules.ATTR). Wears the Core skin in CoreSkin (CosmeticRules), its colour and material, else the map's.
+-- Local to this client; the server's part stays where the map puts it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -32,7 +34,8 @@ return function(instance: Instance): Types.Cleanup
 	end
 	local core = instance
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
-	local fullColor = core.Color
+	local mapColor, mapMaterial = core.Color, core.Material
+	local fullColor = mapColor
 	local fullSize = core.Size
 	local fullCFrame = core.CFrame
 	local restY = fullCFrame.Position.Y - fullSize.Y / 2
@@ -51,6 +54,15 @@ return function(instance: Instance): Types.Cleanup
 		end
 		return DAMAGED_COLOR:Lerp(fullColor, math.clamp(hp / maxHp, 0, 1))
 	end
+
+	local function dress()
+		local cosmetic = CosmeticRules.get(state:GetAttribute(ATTR.CoreSkin))
+		local look = cosmetic and cosmetic.core
+		fullColor = if look then look.color else mapColor
+		core.Material = if look then look.material else mapMaterial
+	end
+	dress()
+	local skinChanged = state:GetAttributeChangedSignal(ATTR.CoreSkin):Connect(dress)
 
 	local hpChanged = state:GetAttributeChangedSignal(ATTR.CoreHp):Connect(function()
 		local hp = state:GetAttribute(ATTR.CoreHp)
@@ -79,9 +91,11 @@ return function(instance: Instance): Types.Cleanup
 
 	return function()
 		hpChanged:Disconnect()
+		skinChanged:Disconnect()
 		render:Disconnect()
 		light:Destroy()
-		core.Color = fullColor
+		core.Color = mapColor
+		core.Material = mapMaterial
 		core.Size = fullSize
 		core.CFrame = fullCFrame
 	end

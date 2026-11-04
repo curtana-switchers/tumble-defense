@@ -37,6 +37,8 @@ local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local BossService = require(script.Parent.BossService)
 local BuffService = require(script.Parent.BuffService)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Cosmetics = require(ServerScriptService.Common.Cosmetics)
+local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
@@ -600,7 +602,23 @@ end
 
 -- Loads the setup's arena and runs its match. Call once. With `ownSetup`, each player joins with the
 -- setup they arrived with (their weapon and starter traps, and only if its party lists them); without it, with `setup`.
+-- The Core wears the first player's (join order) equipped Core skin.
+local function dressCore()
+	local skin: string? = nil
+	for _, player in Players:GetPlayers() do
+		skin = Cosmetics.equipped(player, CosmeticRules.CORE)
+		if skin then
+			break
+		end
+	end
+	state:SetAttribute(MatchRules.ATTR.CoreSkin, skin)
+end
+
 function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Types.MatchSetup?)?)
+	Cosmetics.onChanged(dressCore)
+	Players.PlayerRemoving:Connect(function()
+		task.defer(dressCore)
+	end)
 	arrivalSetup = ownSetup
 	range = setup.mode == "Range"
 	sandbox = range or (RunService:IsStudio() and setup.party == nil)

@@ -70,6 +70,8 @@ Remotes.NAMES = table.freeze({
 	"RequestLevelPick",
 	-- (titleId) Lobby or match: wear an owned title over your head ("" for none; TitleRules.canEquip).
 	"RequestEquipTitle",
+	-- (slot, cosmeticId) Lobby: put an owned cosmetic in its slot ("" empties it; CosmeticRules.canEquip).
+	"RequestEquipCosmetic",
 	-- (settingId, option) Lobby or match: change one of your settings (SettingsRules.valid); saved in the profile.
 	"RequestSetSetting",
 	-- () Match: the server answers on the same remote with the match stats (StatsRules.Snapshot).

@@ -4,7 +4,8 @@
 -- `bank`, which also pays the reward track for every level reached (Cogs, titles, cosmetics). `trackPaid` in the
 -- profile is the last level paid, so a level is never paid twice, and a level reached but not paid (e.g. a track
 -- entry added later) is paid at the next bank. `bank` also adds the run's Cogs; `grantCogs` adds others
--- (achievements); `spendCogs` takes them (unlocks). A title the track pays is mirrored through Titles.
+-- (achievements); `spendCogs` takes them (unlocks). A title the track pays is mirrored through Titles, a cosmetic
+-- through Cosmetics.
 -- Studio: ServerStorage.DebugAccountXp (player, xp, cogs?) banks XP and Cogs as a finished run's.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,6 +13,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local Analytics = require(script.Parent.Analytics)
+local Cosmetics = require(script.Parent.Cosmetics)
 local Profiles = require(script.Parent.Profiles)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 local Titles = require(script.Parent.Titles)
@@ -81,6 +83,12 @@ function AccountLevel.bank(player: Player, gained: number, cogs: number, run: bo
 	for _, reward in rewards do
 		if reward.title then
 			Titles.mirror(player, data)
+			break
+		end
+	end
+	for _, reward in rewards do
+		if reward.cosmetic then
+			Cosmetics.mirror(player, data)
 			break
 		end
 	end

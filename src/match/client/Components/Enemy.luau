@@ -679,6 +679,7 @@ return function(instance: Instance): Types.Cleanup
 				end
 				attributeChanged:Disconnect()
 				Effects.burst(center, stats.color, 12, 35, radius * 0.4)
+				Effects.confetti(center, attributes[ATTR.Killer], math.clamp(radius * 0.25, 0.25, 0.8))
 				Sounds.play("EnemyPop", center)
 				connection:Disconnect()
 				EnemyLook.pop(enemyLook, center, push)
@@ -733,6 +734,8 @@ return function(instance: Instance): Types.Cleanup
 		model:Destroy()
 		if not defeated and lastCenter then
 			Effects.burst(lastCenter, stats.color, 16, 25, radius * 0.4)
+			-- A pit fall's (gone the frame it's credited, so read it off the instance).
+			Effects.confetti(lastCenter, instance:GetAttribute(ATTR.Killer), math.clamp(radius * 0.25, 0.25, 0.8))
 		end
 	end
 end

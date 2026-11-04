@@ -76,6 +76,7 @@ local INFO: { [string]: Info } = {
 	Gift = { name = "Reward track", text = "What each account level pays" },
 	Lock = { name = "Unlocks", text = "Unlock weapons and traps for good" },
 	Medal = { name = "Awards", text = "Achievements and titles" },
+	Palette = { name = "Cosmetics", text = "Confetti, Core skins and skins for your weapons and traps" },
 	Calendar = { name = "Daily", text = "Today's goals and your login streak" },
 	Chart = { name = "Stats", text = "Your runs and your last match" },
 	Loadout = { name = "Loadout", text = "Your weapon and starter traps" },

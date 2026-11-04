@@ -32,6 +32,8 @@ MatchRules.ATTR = table.freeze({
 	ReadyCount = "ReadyCount",
 	CoreHp = "CoreHp",
 	CoreMaxHp = "CoreMaxHp",
+	-- The Core skin (CosmeticRules) the Core wears: the first player here (join order) with one equipped; nil for none.
+	CoreSkin = "CoreSkin",
 	EnemiesLeft = "EnemiesLeft",
 	Score = "Score",
 	Result = "Result",

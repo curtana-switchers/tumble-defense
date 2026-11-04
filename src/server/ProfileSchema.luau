@@ -22,9 +22,11 @@ export type Data = {
 	-- Saved currency (DESIGN: Cogs).
 	cogs: number,
 	-- Owned TitleIds and CosmeticIds (Config.TITLES, Config.COSMETICS), first earned first, and the equipped title
-	-- ("" for none).
+	-- ("" for none). Mastery skins aren't saved (CosmeticRules.owned). `equipped`: the cosmetic in each slot
+	-- (CosmeticRules.SLOTS), empty slots left out.
 	titles: { string },
 	cosmetics: { string },
+	equipped: { [string]: string },
 	title: string,
 	-- Earned achievements (Config.ACHIEVEMENTS), first earned first, and the run counters they count
 	-- (AchievementRules.RUN_STATS), added up over every run.
@@ -71,6 +73,7 @@ function ProfileSchema.template(): Data
 		cogs = 0,
 		titles = {},
 		cosmetics = {},
+		equipped = {},
 		title = "",
 		achievements = {},
 		counters = {},
