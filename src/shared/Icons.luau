@@ -56,6 +56,42 @@ export type Kind =
 	| "Chain"
 	| "Stacks"
 	| "Volley"
+	-- Statuses (Config.STATUSES; named as they are).
+	| "Frozen"
+	| "Electrocuted"
+	| "Shocked"
+	| "Rooted"
+	| "Staggered"
+	| "Burning"
+	| "Chilled"
+	| "Slowed"
+	| "Tarred"
+	| "Rusted"
+	| "Exposed"
+	| "Weakened"
+	| "Hushed"
+	| "Bruised"
+	| "Wet"
+	| "Scalded"
+	| "Slippery"
+	-- Perk row conditions (Types.ConditionId).
+	| "LowHp"
+	| "Big"
+	| "Airborne"
+	| "Crit"
+	| "Trap"
+	| "Speed"
+	| "Shield"
+	| "Caster"
+	| "Ranged"
+	| "AimFirst"
+	| "Stop"
+	-- Enemy traits (Types.TraitId).
+	| "Elite"
+	| "Boss"
+	| "Armor"
+	| "Aura"
+	| "Marked"
 
 export type Tag = {
 	frame: Frame,
@@ -110,6 +146,72 @@ local FLAME_CORE = Color3.fromRGB(255, 226, 120)
 
 local function circle(x: number, y: number, d: number, color: Color3): Shape
 	return s(x, y, d, d, color, 0.5)
+end
+
+-- The statuses' colours (as their Config colours, some deepened to read on wood).
+local ICE = Color3.fromRGB(150, 220, 255)
+local ICE_DEEP = Color3.fromRGB(100, 175, 235)
+local FROST = Color3.fromRGB(190, 240, 255)
+local SPARK = Color3.fromRGB(255, 240, 80)
+local VINE = Color3.fromRGB(120, 160, 60)
+local LEAF = Color3.fromRGB(150, 210, 80)
+local DIZZY = Color3.fromRGB(255, 230, 140)
+local FIRE = Color3.fromRGB(255, 120, 40)
+local FIRE_DEEP = Color3.fromRGB(225, 70, 40)
+local SNAIL = Color3.fromRGB(130, 200, 80)
+local SNAIL_DEEP = Color3.fromRGB(80, 140, 50)
+local SNAIL_BODY = Color3.fromRGB(230, 210, 160)
+local TAR = Color3.fromRGB(78, 66, 50)
+local RUST = Color3.fromRGB(200, 110, 50)
+local RUST_DEEP = Color3.fromRGB(130, 64, 30)
+local EXPOSED = Color3.fromRGB(255, 80, 120)
+local WEAK = Color3.fromRGB(150, 140, 180)
+local HUSH = Color3.fromRGB(200, 220, 255)
+local BRUISE = Color3.fromRGB(120, 90, 200)
+local BRUISE_DEEP = Color3.fromRGB(80, 55, 150)
+local WET = Color3.fromRGB(80, 170, 255)
+local STEAM = Color3.fromRGB(230, 230, 230)
+local SLIP = Color3.fromRGB(200, 245, 255)
+local WHITE = Color3.fromRGB(255, 255, 255)
+-- Enemies (goblin green), Elite gold, an aura's glow, the Marked tag's red.
+local ENEMY = Color3.fromRGB(120, 175, 80)
+local AURA = Color3.fromRGB(110, 255, 190)
+local MARK = Color3.fromRGB(255, 80, 70)
+
+-- A ">" chevron centred on `x` (Speed).
+local function chevron(x: number, color: Color3): { Shape }
+	return { s(x, 0.35, 0.14, 0.4, color, 0.4, -39), s(x, 0.65, 0.14, 0.4, color, 0.4, 39) }
+end
+
+-- A lightning bolt around (`x`, `y`), `scale` times full size.
+local function bolt(x: number, y: number, scale: number, color: Color3): { Shape }
+	return {
+		s(x + 0.04 * scale, y - 0.21 * scale, 0.15 * scale, 0.5 * scale, color, 0.1, 30),
+		s(x + 0.01 * scale, y, 0.3 * scale, 0.14 * scale, color, 0.1),
+		s(x - 0.02 * scale, y + 0.21 * scale, 0.15 * scale, 0.5 * scale, color, 0.1, 30),
+	}
+end
+
+-- A heart (as Heart) in `color`.
+local function heart(color: Color3): { Shape }
+	return {
+		circle(0.323, 0.363, 0.5, color),
+		circle(0.677, 0.363, 0.5, color),
+		s(0.5, 0.54, 0.5, 0.5, color, 0.08, 45),
+	}
+end
+
+-- A kite shield in `color` (Shield, Exposed).
+local function shield(color: Color3): { Shape }
+	return { s(0.5, 0.38, 0.72, 0.5, color, 0.2), s(0.5, 0.58, 0.5, 0.5, color, 0.15, 45) }
+end
+
+local function join(...: { Shape }): { Shape }
+	local all = {}
+	for _, list in { ... } do
+		table.move(list, 1, #list, #all + 1, all)
+	end
+	return all
 end
 
 -- Each kind: shapes with an outline, then details drawn over them without one.
@@ -491,6 +593,298 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			s(0.5, 0.16, 0.15, 0.15, COLOR.Brass, 0.1, 45),
 			s(0.67, 0.33, 0.15, 0.15, COLOR.Brass, 0.1, 45),
 			s(0.84, 0.5, 0.15, 0.15, COLOR.Brass, 0.1, 45),
+		},
+	},
+	-- Statuses. Frozen: a solid ice block (Chilled is a thin snowflake).
+	Frozen = {
+		filled = { s(0.5, 0.52, 0.76, 0.76, ICE, 0.14) },
+		details = {
+			s(0.5, 0.52, 0.52, 0.52, ICE_DEEP, 0.1),
+			s(0.34, 0.36, 0.26, 0.08, WHITE, 0.5, -45),
+			circle(0.64, 0.66, 0.1, WHITE),
+		},
+	},
+	-- Electrocuted: a bolt on a water drop's blue disc, sparks flying (Shocked is the bare bolt).
+	Electrocuted = {
+		filled = { circle(0.5, 0.5, 0.8, WET), circle(0.12, 0.18, 0.12, SPARK), circle(0.88, 0.82, 0.12, SPARK) },
+		details = bolt(0.5, 0.5, 0.85, SPARK),
+	},
+	Shocked = { filled = bolt(0.5, 0.5, 1, SPARK) },
+	-- Rooted: green roots splaying from a stump, leaves on top.
+	Rooted = {
+		filled = {
+			s(0.32, 0.72, 0.13, 0.42, VINE, 0.5, 40),
+			s(0.68, 0.72, 0.13, 0.42, VINE, 0.5, -40),
+			s(0.5, 0.76, 0.13, 0.4, VINE, 0.5),
+			s(0.5, 0.42, 0.24, 0.46, VINE, 0.3),
+			s(0.68, 0.2, 0.32, 0.16, LEAF, 0.5, -30),
+			s(0.32, 0.22, 0.28, 0.15, LEAF, 0.5, 30),
+		},
+	},
+	-- Staggered: a dizzy halo with stars round it.
+	Staggered = {
+		filled = {
+			s(0.5, 0.62, 0.9, 0.36, DIZZY, 0.5),
+			s(0.5, 0.62, 0.64, 0.16, COLOR.Ink, 0.5),
+			s(0.22, 0.28, 0.24, 0.24, DIZZY, 0.05, 45),
+			s(0.74, 0.2, 0.2, 0.2, DIZZY, 0.05, 45),
+		},
+	},
+	-- Burning: three flames, the middle one tallest (the Elemental family is one flame).
+	Burning = {
+		filled = {
+			s(0.24, 0.54, 0.22, 0.22, FIRE_DEEP, 0.15, 45),
+			circle(0.24, 0.68, 0.3, FIRE_DEEP),
+			s(0.76, 0.54, 0.22, 0.22, FIRE_DEEP, 0.15, 45),
+			circle(0.76, 0.68, 0.3, FIRE_DEEP),
+			s(0.5, 0.34, 0.36, 0.36, FIRE, 0.15, 45),
+			circle(0.5, 0.6, 0.52, FIRE),
+		},
+		details = { s(0.5, 0.56, 0.16, 0.16, FLAME_CORE, 0.15, 45), circle(0.5, 0.68, 0.24, FLAME_CORE) },
+	},
+	-- Chilled: a snowflake.
+	Chilled = {
+		filled = {
+			s(0.5, 0.5, 0.13, 0.9, FROST, 0.5),
+			s(0.5, 0.5, 0.13, 0.9, FROST, 0.5, 60),
+			s(0.5, 0.5, 0.13, 0.9, FROST, 0.5, 120),
+		},
+		details = { circle(0.5, 0.5, 0.14, ICE_DEEP) },
+	},
+	-- Slowed: a snail.
+	Slowed = {
+		filled = {
+			s(0.54, 0.8, 0.84, 0.16, SNAIL_BODY, 0.5),
+			s(0.85, 0.58, 0.07, 0.28, SNAIL_BODY, 0.5, 20),
+			circle(0.89, 0.44, 0.12, SNAIL_BODY),
+			circle(0.42, 0.52, 0.58, SNAIL),
+		},
+		details = { circle(0.42, 0.52, 0.36, SNAIL_DEEP), circle(0.44, 0.5, 0.16, SNAIL) },
+	},
+	-- Tarred: a dripping blob of tar.
+	Tarred = {
+		filled = {
+			s(0.5, 0.4, 0.82, 0.5, TAR, 0.4),
+			s(0.3, 0.68, 0.15, 0.36, TAR, 0.5),
+			s(0.56, 0.74, 0.15, 0.46, TAR, 0.5),
+			s(0.77, 0.64, 0.13, 0.26, TAR, 0.5),
+		},
+		details = { s(0.34, 0.32, 0.24, 0.08, Color3.fromRGB(160, 145, 120), 0.5) },
+	},
+	-- Rusted: a rusty nut.
+	Rusted = {
+		filled = { s(0.5, 0.5, 0.8, 0.8, RUST, 0.15), s(0.5, 0.5, 0.8, 0.8, RUST, 0.15, 45) },
+		details = {
+			circle(0.5, 0.5, 0.34, COLOR.Ink),
+			circle(0.26, 0.36, 0.14, RUST_DEEP),
+			circle(0.72, 0.72, 0.16, RUST_DEEP),
+			circle(0.72, 0.26, 0.09, RUST_DEEP),
+		},
+	},
+	-- Exposed: a cracked pink shield (it takes more damage).
+	Exposed = {
+		filled = shield(EXPOSED),
+		details = { s(0.45, 0.34, 0.07, 0.34, COLOR.Ink, 0.5, -25), s(0.53, 0.62, 0.07, 0.34, COLOR.Ink, 0.5, 25) },
+	},
+	-- Weakened: a grey burst with a red arrow down (it deals less damage).
+	Weakened = {
+		filled = {
+			s(0.42, 0.44, 0.58, 0.58, WEAK, 0.08),
+			s(0.42, 0.44, 0.58, 0.58, WEAK, 0.08, 30),
+			s(0.42, 0.44, 0.58, 0.58, WEAK, 0.08, 60),
+			s(0.8, 0.6, 0.12, 0.46, COLOR.Low, 0.4),
+			s(0.73, 0.82, 0.12, 0.24, COLOR.Low, 0.4, -40),
+			s(0.87, 0.82, 0.12, 0.24, COLOR.Low, 0.4, 40),
+		},
+	},
+	-- Hushed: an aura ring struck through (its aura is off).
+	Hushed = {
+		filled = {
+			circle(0.5, 0.5, 0.84, HUSH),
+			circle(0.5, 0.5, 0.52, COLOR.Ink),
+			s(0.5, 0.5, 0.14, 0.98, COLOR.Low, 0.4, 45),
+		},
+	},
+	-- Bruised: a purple blotch.
+	Bruised = {
+		filled = { circle(0.46, 0.52, 0.66, BRUISE), circle(0.66, 0.36, 0.38, BRUISE), circle(0.64, 0.7, 0.36, BRUISE) },
+		details = { circle(0.5, 0.52, 0.36, BRUISE_DEEP), circle(0.34, 0.4, 0.12, Color3.fromRGB(175, 150, 235)) },
+	},
+	-- Wet: a water drop.
+	Wet = {
+		filled = { s(0.5, 0.34, 0.36, 0.36, WET, 0.05, 45), circle(0.5, 0.6, 0.6, WET) },
+		details = { circle(0.4, 0.64, 0.14, Color3.fromRGB(200, 235, 255)) },
+	},
+	-- Scalded: steam puffs rising off heat.
+	Scalded = {
+		filled = {
+			s(0.5, 0.9, 0.74, 0.1, FIRE, 0.5),
+			circle(0.3, 0.64, 0.26, STEAM),
+			circle(0.52, 0.7, 0.3, STEAM),
+			circle(0.36, 0.38, 0.22, STEAM),
+			circle(0.66, 0.44, 0.26, STEAM),
+			circle(0.7, 0.18, 0.2, STEAM),
+		},
+	},
+	-- Slippery: an enemy sliding on ice, speed lines behind.
+	Slippery = {
+		filled = {
+			s(0.5, 0.84, 0.92, 0.16, SLIP, 0.5),
+			s(0.2, 0.42, 0.22, 0.07, COLOR.Cream, 0.5),
+			s(0.16, 0.58, 0.18, 0.07, COLOR.Cream, 0.5),
+			circle(0.6, 0.5, 0.42, ENEMY),
+		},
+		details = { s(0.3, 0.82, 0.22, 0.05, WHITE, 0.5), circle(0.68, 0.46, 0.08, COLOR.Ink) },
+	},
+	-- Conditions. LowHp: a grey heart with only its tip still red.
+	LowHp = {
+		filled = heart(COLOR.Grey),
+		details = { s(0.5, 0.72, 0.24, 0.24, COLOR.Low, 0.08, 45) },
+	},
+	-- Big: a big enemy beside a small one.
+	Big = {
+		filled = {
+			circle(0.18, 0.64, 0.2, ENEMY),
+			s(0.18, 0.84, 0.24, 0.2, ENEMY, 0.4),
+			circle(0.62, 0.3, 0.38, ENEMY),
+			s(0.62, 0.7, 0.6, 0.5, ENEMY, 0.35),
+		},
+		details = { circle(0.55, 0.3, 0.08, COLOR.Ink), circle(0.69, 0.3, 0.08, COLOR.Ink) },
+	},
+	-- Airborne: an enemy flung up off the ground.
+	Airborne = {
+		filled = {
+			s(0.5, 0.92, 0.8, 0.07, COLOR.Cream, 0.5),
+			s(0.42, 0.7, 0.07, 0.26, COLOR.Cream, 0.5),
+			s(0.62, 0.74, 0.07, 0.2, COLOR.Cream, 0.5),
+			circle(0.52, 0.32, 0.46, ENEMY),
+		},
+		details = { circle(0.45, 0.28, 0.09, COLOR.Ink), circle(0.6, 0.28, 0.09, COLOR.Ink) },
+	},
+	-- Crit: a gold four-point sparkle.
+	Crit = {
+		filled = {
+			s(0.5, 0.5, 0.2, 0.92, COLOR.Coin, 0.5),
+			s(0.5, 0.5, 0.92, 0.2, COLOR.Coin, 0.5),
+			s(0.5, 0.5, 0.4, 0.4, COLOR.Coin, 0.1, 45),
+		},
+		details = { circle(0.5, 0.5, 0.18, WHITE) },
+	},
+	-- Trap: a steel jaw trap with a brass plate.
+	Trap = {
+		filled = {
+			s(0.5, 0.86, 0.92, 0.12, STEEL_DARK, 0.3),
+			circle(0.5, 0.54, 0.76, STEEL),
+			circle(0.5, 0.54, 0.48, COLOR.Ink),
+			s(0.5, 0.32, 0.13, 0.13, STEEL, 0.1, 45),
+			s(0.28, 0.5, 0.13, 0.13, STEEL, 0.1, 45),
+			s(0.72, 0.5, 0.13, 0.13, STEEL, 0.1, 45),
+			s(0.34, 0.72, 0.13, 0.13, STEEL, 0.1, 45),
+			s(0.66, 0.72, 0.13, 0.13, STEEL, 0.1, 45),
+			circle(0.5, 0.56, 0.16, COLOR.Brass),
+		},
+	},
+	-- Speed: a double chevron.
+	Speed = { filled = join(chevron(0.36, COLOR.Build), chevron(0.66, COLOR.Build)) },
+	-- Shield: a steel kite shield with a blue cross (taking less damage).
+	Shield = {
+		filled = shield(STEEL),
+		details = { s(0.5, 0.5, 0.1, 0.6, COLOR.Blue), s(0.5, 0.4, 0.5, 0.1, COLOR.Blue) },
+	},
+	-- Caster: a purple wizard's hat.
+	Caster = {
+		filled = {
+			s(0.5, 0.82, 0.94, 0.14, RUNE, 0.5),
+			s(0.5, 0.67, 0.54, 0.2, RUNE, 0.3),
+			s(0.53, 0.49, 0.4, 0.2, RUNE, 0.3),
+			s(0.57, 0.32, 0.26, 0.2, RUNE, 0.3),
+			s(0.64, 0.16, 0.13, 0.15, RUNE, 0.5),
+		},
+		details = { s(0.5, 0.71, 0.52, 0.06, COLOR.Coin), s(0.52, 0.52, 0.13, 0.13, COLOR.Coin, 0.1, 45) },
+	},
+	-- Ranged: a bow with an arrow nocked.
+	Ranged = {
+		filled = {
+			s(0.37, 0.3, 0.11, 0.5, PLANK, 0.5, 33),
+			s(0.37, 0.7, 0.11, 0.5, PLANK, 0.5, -33),
+			s(0.5, 0.5, 0.04, 0.8, COLOR.Cream),
+			s(0.56, 0.5, 0.64, 0.07, STEEL, 0.4),
+			s(0.82, 0.44, 0.18, 0.08, STEEL, 0.4, 40),
+			s(0.82, 0.56, 0.18, 0.08, STEEL, 0.4, -40),
+		},
+	},
+	-- AimFirst: a steel crosshair with a red dot (shoots these first).
+	AimFirst = {
+		filled = {
+			circle(0.5, 0.5, 0.7, STEEL),
+			circle(0.5, 0.5, 0.48, COLOR.Ink),
+			s(0.5, 0.12, 0.08, 0.26, STEEL, 0.3),
+			s(0.5, 0.88, 0.08, 0.26, STEEL, 0.3),
+			s(0.12, 0.5, 0.26, 0.08, STEEL, 0.3),
+			s(0.88, 0.5, 0.26, 0.08, STEEL, 0.3),
+		},
+		details = { circle(0.5, 0.5, 0.18, COLOR.Low) },
+	},
+	-- Stop: a red stop sign (attacks and spells stopped).
+	Stop = {
+		filled = { s(0.5, 0.5, 0.84, 0.84, COLOR.Low, 0.12), s(0.5, 0.5, 0.84, 0.84, COLOR.Low, 0.12, 45) },
+		details = { s(0.5, 0.5, 0.56, 0.16, COLOR.Cream, 0.2) },
+	},
+	-- Enemy traits. Elite: a gold crown with a red gem.
+	Elite = {
+		filled = {
+			s(0.22, 0.54, 0.14, 0.36, COLOR.Coin, 0.2),
+			s(0.5, 0.48, 0.14, 0.48, COLOR.Coin, 0.2),
+			s(0.78, 0.54, 0.14, 0.36, COLOR.Coin, 0.2),
+			circle(0.22, 0.34, 0.15, COLOR.Coin),
+			circle(0.5, 0.22, 0.15, COLOR.Coin),
+			circle(0.78, 0.34, 0.15, COLOR.Coin),
+			s(0.5, 0.74, 0.76, 0.24, COLOR.Coin, 0.1),
+		},
+		details = { s(0.5, 0.74, 0.13, 0.13, COLOR.Low, 0.1, 45) },
+	},
+	-- Boss: a red horned helm with glowing eyes.
+	Boss = {
+		filled = {
+			s(0.17, 0.3, 0.14, 0.44, COLOR.Cream, 0.5, -25),
+			s(0.83, 0.3, 0.14, 0.44, COLOR.Cream, 0.5, 25),
+			circle(0.5, 0.5, 0.68, COLOR.Bad),
+			s(0.5, 0.72, 0.68, 0.32, COLOR.Bad, 0.15),
+		},
+		details = {
+			s(0.37, 0.58, 0.17, 0.09, FLAME_CORE, 0.4, 15),
+			s(0.63, 0.58, 0.17, 0.09, FLAME_CORE, 0.4, -15),
+		},
+	},
+	-- Armor: a steel helmet with a visor slit.
+	Armor = {
+		filled = { circle(0.5, 0.46, 0.72, STEEL), s(0.5, 0.66, 0.72, 0.38, STEEL, 0.12) },
+		details = {
+			s(0.5, 0.56, 0.52, 0.08, COLOR.Ink, 0.5),
+			s(0.5, 0.74, 0.07, 0.22, COLOR.Ink, 0.5),
+			circle(0.24, 0.76, 0.07, STEEL_DARK),
+			circle(0.76, 0.76, 0.07, STEEL_DARK),
+		},
+	},
+	-- Aura: a glowing ring with sparkles (Hushed is this ring struck through).
+	Aura = {
+		filled = {
+			circle(0.5, 0.5, 0.74, AURA),
+			circle(0.5, 0.5, 0.46, COLOR.Ink),
+			circle(0.5, 0.5, 0.2, ENEMY),
+			s(0.14, 0.14, 0.14, 0.14, AURA, 0.05, 45),
+			s(0.86, 0.14, 0.14, 0.14, AURA, 0.05, 45),
+			s(0.14, 0.86, 0.14, 0.14, AURA, 0.05, 45),
+			s(0.86, 0.86, 0.14, 0.14, AURA, 0.05, 45),
+		},
+	},
+	-- Marked: a red and cream bullseye (towers shoot it first).
+	Marked = {
+		filled = { circle(0.5, 0.5, 0.88, MARK) },
+		details = {
+			circle(0.5, 0.5, 0.62, COLOR.Cream),
+			circle(0.5, 0.5, 0.36, MARK),
+			circle(0.5, 0.5, 0.12, COLOR.Cream),
 		},
 	},
 	-- A calendar page with a ticked day (daily goals).

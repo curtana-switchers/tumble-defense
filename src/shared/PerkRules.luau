@@ -574,11 +574,25 @@ function PerkRules.effects(
 	return list
 end
 
--- One icon row of a perk card: a stat's icon, its change ("+40%", "20 → 26"), a few words of when (nil = always)
--- and whether it helps (green) or hurts (red: a tradeoff); nil = neither.
-export type Row = { icon: Types.StatId, value: string, note: string?, good: boolean? }
+-- A perk card's rows, one layout for every card (PerkMenu, PerksView): each row is icons with their amounts
+-- (`parts`; text "" = the icon alone), then ▸ and the icons of when it applies (`when`) and a unit or a word or two
+-- (`after`: "35%", "3s", "others", "last hit"). Gains (green) come first, then costs (red), then info (cream), then
+-- what it pairs with (`pairs`: trap and weapon ids, shown as thumbnails); a Dare's costs come first.
+export type RowPart = { icon: Types.RowIcon?, text: string }
+export type RowTone = "Gain" | "Cost" | "Info"
+export type Row = {
+	parts: { RowPart },
+	when: { Types.RowIcon }?,
+	after: string?,
+	tone: RowTone,
+	pairs: { string }?,
+}
 
 local MINUS = "−"
+-- At most this many thumbnails on a Pairs row.
+local MAX_PAIRS = 5
+-- A trap launching at least this high pairs with Pinball.
+local PAIR_LIFT = 15
 
 -- A multiplier as a change: 0.85 = "−15%", 1.4 = "+40%".
 local function percent(multiplier: number): string
@@ -586,21 +600,22 @@ local function percent(multiplier: number): string
 	return if change < 0 then `{MINUS}{-change}%` else `+{change}%`
 end
 
+-- A share as a percentage: 0.35 = "35%".
+local function share(value: number): string
+	return `{math.floor(value * 100 + 0.5)}%`
+end
+
 -- An amount added, signed, with `unit` after it: "+4 studs", "−1".
 local function plus(amount: number, unit: string?): string
 	return `{if amount < 0 then MINUS else "+"}{UpgradeRules.short(math.abs(amount))}{unit or ""}`
 end
 
--- Words for the enemies a hunter picks out.
-local TAG_WORDS: { [Types.EnemyTag]: string } =
-	{ Caster = "casters", Ranged = "ranged", Elite = "Elites", Boss = "bosses" }
+local function seconds(value: number): string
+	return `{UpgradeRules.short(value)}s`
+end
 
-local function statusWords(statuses: { Types.StatusId }): string
-	local words = {}
-	for _, status in statuses do
-		table.insert(words, string.lower(status))
-	end
-	return table.concat(words, " or ")
+local function row(icon: Types.RowIcon, text: string, tone: RowTone, when: { Types.RowIcon }?, after: string?): Row
+	return { parts = { { icon = icon, text = text } }, when = when, after = after, tone = tone }
 end
 
 -- A perk's plain multipliers and additions as percentages and amounts, for when there's no weapon or trap to show
@@ -610,12 +625,12 @@ local function plainRows(stats: PerkStats): { Row }
 	local function multiplied(icon: Types.StatId, multiplier: number?, shorter: boolean?)
 		if multiplier and multiplier ~= 1 then
 			local good = if shorter then multiplier < 1 else multiplier > 1
-			table.insert(rows, { icon = icon, value = percent(multiplier), good = good })
+			table.insert(rows, row(icon, percent(multiplier), if good then "Gain" else "Cost"))
 		end
 	end
 	local function added(icon: Types.StatId, amount: number?, unit: string?)
 		if amount and amount ~= 0 then
-			table.insert(rows, { icon = icon, value = plus(amount, unit), good = amount > 0 })
+			table.insert(rows, row(icon, plus(amount, unit), if amount > 0 then "Gain" else "Cost"))
 		end
 	end
 	multiplied("Damage", stats.damage)
@@ -627,6 +642,7 @@ local function plainRows(stats: PerkStats): { Row }
 	if stats.kind == "Specialization" then
 		multiplied("Launch", stats.knockback)
 	end
+	added("Knockback", stats.knockbackAdd)
 	added("Launch", stats.lift)
 	multiplied("Range", stats.reach)
 	multiplied("Heart", stats.hp)
@@ -638,122 +654,261 @@ local function plainRows(stats: PerkStats): { Row }
 	return rows
 end
 
--- What a perk does only sometimes (bonuses, crits, hunters, arcs, marks), a Boon's coins and a Dare's cost and pay.
-local function conditionalRows(stats: PerkStats): { Row }
+-- The statuses a perk adds (every strike or hit, or an Infusion's last hit) and what they lead to: a status that
+-- becomes another at full stacks (Chilled to Frozen) and the combos its element sets off.
+local function statusRows(stats: PerkStats): { Row }
 	local rows: { Row } = {}
-	local function add(icon: Types.StatId, value: string, note: string?, good: boolean?)
-		table.insert(rows, { icon = icon, value = value, note = note, good = good })
-	end
-	local function seconds(value: number): string
-		return `{UpgradeRules.short(value)}s`
-	end
-	local bonus = stats.bonus
-	if bonus then
-		local note = if bonus.against == "LowHp"
-			then `under {math.floor((bonus.threshold or 0) * 100 + 0.5)}% HP`
-			elseif bonus.against == "Large" then "big foes"
-			elseif bonus.against == "Knocked" then "flying or sliding"
-			else statusWords(bonus.statuses or {})
-		add("Damage", percent(bonus.value), note, true)
-		if bonus.otherwise and bonus.otherwise ~= 1 then
-			add(
-				"Damage",
-				percent(bonus.otherwise),
-				if bonus.against == "Large" then "smaller foes" else "others",
-				false
-			)
+	for _, status in { stats.status, stats.extraStatus } :: { Types.StatusId? } do
+		if status then
+			table.insert(rows, row(status, "", "Gain"))
 		end
 	end
-	local crit = stats.crit
-	if crit then
-		add(
-			"Damage",
-			`×{UpgradeRules.short(crit.damage)}`,
-			`+{math.floor(crit.chance * 100 + 0.5)}% crit chance`,
-			true
-		)
-		if crit.otherwise ~= 1 then
-			add("Damage", percent(crit.otherwise), "other hits", false)
+	local element = stats.element
+	local status = if element then Config.ELEMENT_STATUS[element :: Types.Element] else nil
+	if element and status then
+		table.insert(rows, row(status, "", "Gain", nil, "last hit"))
+		local statusStats = Config.STATUSES[status]
+		if statusStats.becomes then
+			table.insert(rows, row(statusStats.becomes, "", "Info", { status }, `×{statusStats.stacks}`))
 		end
-	end
-	if stats.pierceFalloff and stats.pierceFalloff ~= 1 then
-		add("Damage", percent(stats.pierceFalloff), "per foe passed", false)
-	end
-	local arcs = stats.arcs
-	if arcs then
-		local note = if arcs.needs then `from {string.lower(arcs.needs)} foes` else "to a foe nearby"
-		add("Chain", `{math.floor(arcs.share * 100 + 0.5)}%`, note, true)
-		if arcs.cooldown > 0 then
-			add("Clock", seconds(arcs.cooldown), "between zaps", false)
-		end
-	end
-	if stats.spellbreak then
-		add("Clock", seconds(stats.spellbreak.cooldown), "between stops", false)
-	end
-	local killbox = stats.killbox
-	if killbox then
-		add("Damage", percent(killbox.bonus), "next trap hit", true)
-		add("Clock", seconds(killbox.seconds), "mark lasts")
-	end
-	local momentum = stats.momentum
-	if momentum then
-		add("Clock", percent(momentum.interval), `{seconds(momentum.seconds)} after the kill`, true)
-		add("Range", `{UpgradeRules.short(momentum.radius)} studs`, "from the trap")
-	end
-	local prey = stats.prey
-	if prey then
-		local words = {}
-		for _, tag: Types.EnemyTag in prey.tags do
-			table.insert(words, TAG_WORDS[tag])
-		end
-		add("Damage", percent(prey.damage), table.concat(words, ", "), true)
-		add("Damage", percent(prey.otherwise), "others", false)
-	end
-	if stats.kind == "Boon" and stats.coins then
-		add("Coin", plus(stats.coins), "now", true)
-	elseif stats.kind == "Dare" then
-		if stats.hp then
-			add("Heart", percent(stats.hp), "foes' HP", false)
-		end
-		local each = if stats.armor
-			then "per armored kill"
-			elseif stats.auras then "per aura kill"
-			elseif stats.eliteChance then "per Elite kill"
-			else "per kill"
-		if stats.coins then
-			add("Coin", plus(stats.coins), each, true)
-		end
-		if stats.score then
-			add("Trophy", plus(stats.score), each, true)
-		end
-		if stats.waveCoins then
-			add("Coin", plus(stats.waveCoins), "each, per wave", true)
+		for _, combo in Config.STATUS_COMBOS do
+			if combo.element == element and combo.apply then
+				table.insert(rows, row(combo.apply, "", "Info", { combo.status }))
+			end
 		end
 	end
 	return rows
 end
 
--- A card's icon rows: what it changes on `weapon` or its trap form (`effects`, before and after) when there's
--- one to show it on, else its plain changes as percentages and amounts; then what it does only sometimes, a
--- Boon's coins and a Dare's cost and pay.
+-- What a perk does only sometimes (bonuses, crits, hunters, arcs, marks), a Boon's buff and coins and a Dare's
+-- cost and pay.
+local function conditionalRows(stats: PerkStats): { Row }
+	local rows: { Row } = {}
+	local function add(icon: Types.RowIcon, text: string, tone: RowTone, when: { Types.RowIcon }?, after: string?)
+		table.insert(rows, row(icon, text, tone, when, after))
+	end
+	local bonus = stats.bonus
+	if bonus then
+		if bonus.against == "LowHp" then
+			add("Damage", percent(bonus.value), "Gain", { "LowHp" }, share(bonus.threshold or 0))
+		else
+			local when: { Types.RowIcon } = if bonus.against == "Large"
+				then { "Big" }
+				elseif bonus.against == "Knocked" then { "Airborne" }
+				else table.clone(bonus.statuses or {})
+			add("Damage", percent(bonus.value), "Gain", when)
+		end
+		if bonus.otherwise and bonus.otherwise ~= 1 then
+			add("Damage", percent(bonus.otherwise), "Cost", nil, "others")
+		end
+	end
+	local crit = stats.crit
+	if crit then
+		add("Damage", `×{UpgradeRules.short(crit.damage)}`, "Gain", { "Crit" })
+		add("Crit", `+{share(crit.chance)}`, "Gain")
+		if crit.otherwise ~= 1 then
+			add("Damage", percent(crit.otherwise), "Cost", nil, "others")
+		end
+	end
+	if stats.pierceFalloff and stats.pierceFalloff ~= 1 then
+		add("Damage", percent(stats.pierceFalloff), "Cost", { "Pierce" })
+	end
+	local arcs = stats.arcs
+	if arcs then
+		add("Damage", share(arcs.share), "Gain", if arcs.needs then { arcs.needs, "Chain" } else { "Chain" })
+		add("Chain", `{UpgradeRules.short(arcs.radius)} studs`, "Info")
+		if arcs.cooldown > 0 then
+			add("Clock", seconds(arcs.cooldown), "Info", { "Chain" })
+		end
+	end
+	local spellbreak = stats.spellbreak
+	if spellbreak then
+		add("Stop", "", "Gain", { "Caster", "Ranged" })
+		add("Clock", seconds(spellbreak.cooldown), "Info", { "Stop" })
+	end
+	local killbox = stats.killbox
+	if killbox then
+		add("Marked", "", "Gain")
+		add("Damage", percent(killbox.bonus), "Gain", { "Marked", "Trap" })
+		add("Clock", seconds(killbox.seconds), "Info", { "Marked" })
+	end
+	local momentum = stats.momentum
+	if momentum then
+		add("Clock", percent(momentum.interval), "Gain", { "Skull", "Trap" }, seconds(momentum.seconds))
+		add("Range", `{UpgradeRules.short(momentum.radius)} studs`, "Info", { "Trap" })
+	end
+	local prey = stats.prey
+	if prey then
+		local tags: { Types.RowIcon } = {}
+		for _, tag in prey.tags do
+			table.insert(tags, tag)
+		end
+		add("Damage", percent(prey.damage), "Gain", tags)
+		add("AimFirst", "", "Gain", tags)
+		add("Damage", percent(prey.otherwise), "Cost", nil, "others")
+	end
+	local buff = stats.buff
+	if buff and buff.kind == "Speed" then
+		add("Speed", percent(buff.value), "Gain")
+	elseif buff and buff.kind == "Resistance" then
+		add("Shield", `+{share(buff.value)}`, "Gain")
+	end
+	if stats.kind == "Boon" and stats.coins then
+		add("Coin", plus(stats.coins), "Gain")
+	elseif stats.kind == "Dare" then
+		-- What the enemies get, a Skull before each.
+		local function enemies(icon: Types.RowIcon?, text: string)
+			local parts: { RowPart } = { { icon = "Skull", text = if icon then "" else text } }
+			if icon then
+				table.insert(parts, { icon = icon, text = text })
+			end
+			table.insert(rows, { parts = parts, tone = "Cost" })
+		end
+		if stats.armor then
+			enemies("Armor", share(stats.armorChance or 0))
+		end
+		if stats.auras then
+			enemies("Aura", share(stats.auraChance or 0))
+		end
+		if stats.eliteChance then
+			enemies("Elite", share(stats.eliteChance))
+		end
+		if stats.extraChance then
+			enemies(nil, `+{share(stats.extraChance)}`)
+		end
+		if stats.speed then
+			enemies("Speed", percent(stats.speed))
+		end
+		if stats.hp then
+			enemies("Heart", percent(stats.hp))
+		end
+		-- The pay per kill: coins and score on one row.
+		local pay: { RowPart } = {}
+		if stats.coins then
+			table.insert(pay, { icon = "Coin", text = plus(stats.coins) })
+		end
+		if stats.score then
+			table.insert(pay, { icon = "Trophy", text = plus(stats.score) })
+		end
+		if #pay > 0 then
+			local each: Types.RowIcon = if stats.armor
+				then "Armor"
+				elseif stats.auras then "Aura"
+				elseif stats.eliteChance then "Elite"
+				else "Skull"
+			table.insert(rows, { parts = pay, when = { each }, tone = "Gain" })
+		end
+		if stats.waveCoins then
+			add("Coin", plus(stats.waveCoins), "Gain", { "Wave" })
+		end
+	end
+	return rows
+end
+
+-- The statuses trap form or weapon `stats` gives: its own, its extra one, its element's and (weapons) its
+-- strikes'.
+local function givesStatuses(stats: any): { [Types.StatusId]: true }
+	local found: { [Types.StatusId]: true } = {}
+	local function walk(value: any)
+		if typeof(value) ~= "table" then
+			return
+		end
+		for key, inner in value do
+			if (key == "status" or key == "extraStatus") and typeof(inner) == "string" then
+				found[inner] = true
+			elseif key == "element" and Config.ELEMENT_STATUS[inner] then
+				found[Config.ELEMENT_STATUS[inner]] = true
+			else
+				walk(inner)
+			end
+		end
+	end
+	walk(stats)
+	return found
+end
+
+-- The ids in `list` whose entry `keep`s, by display name.
+local function sortedIds(list: { [string]: any }, keep: (any) -> boolean): { string }
+	local found = {}
+	for id, entry in list do
+		if keep(entry) then
+			table.insert(found, id)
+		end
+	end
+	table.sort(found, function(a, b)
+		return list[a].displayName < list[b].displayName
+	end)
+	return found
+end
+
+-- The traps and weapons a perk works best with (ones giving a status it needs, or traps that launch high), traps
+-- first, at most MAX_PAIRS.
+function PerkRules.pairsWith(stats: PerkStats): { string }
+	local needs: { Types.StatusId } = {}
+	if stats.bonus and stats.bonus.statuses then
+		needs = stats.bonus.statuses
+	elseif stats.arcs and stats.arcs.needs then
+		needs = { stats.arcs.needs }
+	end
+	local launches = stats.bonus ~= nil and stats.bonus.against == "Knocked"
+	if #needs == 0 and not launches then
+		return {}
+	end
+	local function matches(form: any): boolean
+		local gives = givesStatuses(form)
+		for _, status in needs do
+			if gives[status] then
+				return true
+			end
+		end
+		return false
+	end
+	local found = sortedIds(Config.DEFENSES, function(defense)
+		return if launches then defense.lift >= PAIR_LIFT else matches(defense)
+	end)
+	if not launches then
+		local weapons = sortedIds(Config.WEAPONS, matches)
+		table.move(weapons, 1, #weapons, #found + 1, found)
+	end
+	return table.move(found, 1, math.min(#found, MAX_PAIRS), 1, {})
+end
+
+local TONE_ORDER: { [RowTone]: number } = { Gain = 1, Cost = 2, Info = 3 }
+
+-- A card's rows: what it changes on `weapon` or its trap form (`effects`, before and after) when there's one to
+-- show it on, else its plain changes as percentages and amounts; the statuses it adds; what it does only
+-- sometimes; a Boon's buff and coins and a Dare's cost and pay; sorted gains, costs (a Dare's first), info, then
+-- Pairs.
 function PerkRules.rows(card: PerkCard, weapon: Types.WeaponId?, specs: { Types.PerkId }?, tier: number?): { Row }
 	local stats = Config.PERKS[card.perk]
 	local rows: { Row } = {}
 	local changes = PerkRules.effects(card, weapon, specs, tier)
 	if #changes > 0 then
 		for _, change in changes do
-			table.insert(rows, {
-				icon = change.stat,
-				value = UpgradeRules.value(change),
-				note = change.note,
-				good = UpgradeRules.helps(change),
-			})
+			local tone: RowTone = if UpgradeRules.helps(change) then "Gain" else "Cost"
+			table.insert(rows, row(change.stat, UpgradeRules.value(change), tone))
 		end
 	elseif stats.kind ~= "Boon" and stats.kind ~= "Dare" then
 		rows = plainRows(stats)
 	end
-	for _, row in conditionalRows(stats) do
-		table.insert(rows, row)
+	for _, list in { statusRows(stats), conditionalRows(stats) } do
+		table.move(list, 1, #list, #rows + 1, rows)
+	end
+	-- Each row's place: its tone's rank, then where it was (rows keep their order within a tone).
+	local place: { [Row]: number } = {}
+	for index, entry in rows do
+		local rank = TONE_ORDER[entry.tone]
+		if stats.kind == "Dare" and entry.tone ~= "Info" then
+			rank = if entry.tone == "Cost" then 1 else 2
+		end
+		place[entry] = rank * 1000 + index
+	end
+	table.sort(rows, function(a, b)
+		return place[a] < place[b]
+	end)
+	local paired = PerkRules.pairsWith(stats)
+	if #paired > 0 then
+		table.insert(rows, { parts = { { icon = "Synergy", text = "" } }, tone = "Info", pairs = paired })
 	end
 	return rows
 end

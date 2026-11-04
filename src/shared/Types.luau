@@ -426,6 +426,29 @@ export type StatId =
 	| "Coin"
 	| "Trophy"
 
+-- What a perk row's ▸ "when" icons (PerkRules.rows, Icons, the Codex) stand for besides statuses and traits: an
+-- enemy under a share of its HP, a large enemy, one flying or skidding from a knock, a critical hit, a trap, move
+-- speed, damage taken (Shield), spellcasters, enemy archers, shot at first, stopping attacks and spells.
+export type ConditionId =
+	"LowHp"
+	| "Big"
+	| "Airborne"
+	| "Crit"
+	| "Trap"
+	| "Speed"
+	| "Shield"
+	| "Caster"
+	| "Ranged"
+	| "AimFirst"
+	| "Stop"
+
+-- An enemy's traits as icons (over its head, perk rows, the Codex).
+export type TraitId = "Elite" | "Boss" | "Armor" | "Aura" | "Marked"
+
+-- Any icon a perk row shows (an Icons kind): a StatId, ConditionId, TraitId or StatusId, Skull (enemies, a kill),
+-- Wave or Synergy (Pairs with). A string, as StatusId is.
+export type RowIcon = string
+
 export type DefenseFamily =
 	"Barricade"
 	| "Kinetic"
@@ -819,8 +842,7 @@ export type PerkMomentum = { radius: number, interval: number, seconds: number }
 -- What the team's Dares do to one spawn (PerkRules.dareSpawn): its speed and max HP multipliers.
 export type DareBoost = { speed: number, hp: number }
 
--- One perk card (Config.PERKS, PerkRules). `text` is its card's few words for what its icon rows (PerkRules.rows,
--- built from the numbers below) can't say; nil = the rows say it all.
+-- One perk card (Config.PERKS, PerkRules), shown as icon rows only (PerkRules.rows, built from the numbers below).
 -- What it fits: weapon threads list `frameworks` (nil = every weapon); Specializations list `families` and
 -- optionally narrow them to `forms`. Effects (nil = none):
 -- Weapon threads: `damage` and `interval` multiply, `arc` adds degrees to Arc weapons, `knockback` multiplies then
@@ -843,7 +865,6 @@ export type PerkStats = {
 	displayName: string,
 	order: number,
 	kind: PerkKind,
-	text: string?,
 	frameworks: { WeaponFramework }?,
 	families: { DefenseFamily }?,
 	forms: { DefenseId }?,

@@ -3,8 +3,8 @@
 -- or toggled by the match menu's Perks button (MatchHud) and closed the same way or on its Close button.
 -- A scrolling list in sections: the weapon's threads (Techniques, Infusions, Synergies; ones the current weapon
 -- can't use marked idle), trap Specializations by form, run Boons, and the team's Dares (MatchState). Each row
--- has its kind's badge (PerkMenu.KIND_COLOR, Icons), name, what it goes on, its few words and its icon rows
--- (PerkRules.rows as percentages, PerkMenu.tagRows). It frees the
+-- has its kind's badge (PerkMenu.KIND_COLOR, Icons), name, what it goes on and its icon rows (PerkRules.rows
+-- as percentages, drawn by PerkRows as on the perk cards). It frees the
 -- cursor while opened by its button (CameraController.setMenuOpen; held, it doesn't) and closes when the HUD hides.
 -- Phone-first: the shop's size (Ui.fullScreen, LoadoutMenu.SIZE) over a backdrop that hides the HUD, the X inside
 -- its corner.
@@ -19,6 +19,7 @@ local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PerkMenu = require(script.Parent.PerkMenu)
+local PerkRows = require(script.Parent.Parent.PerkRows)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -159,7 +160,7 @@ local function makeRow(list: Instance, order: number, entry: Entry)
 	text("Name", 4, 22, stats.displayName, "Heading")
 	local target = text("Target", 26, 16, `{stats.kind} · {entry.target}`, "Small")
 	target.TextColor3 = if entry.idle then COLOR.Warn else COLOR.Brass
-	-- Under them its few words and its icon rows, stacked; the row grows to fit them.
+	-- Under them its icon rows; the row grows to fit them.
 	local stack = Instance.new("Frame")
 	stack.Name = "Lines"
 	stack.BackgroundTransparency = 1
@@ -174,17 +175,9 @@ local function makeRow(list: Instance, order: number, entry: Entry)
 	lines.Padding = UDim.new(0, 2)
 	lines.Parent = stack
 	stack.Parent = row
-	if stats.text then
-		local words = Ui.label(stack, "Text", stats.text, "Small")
-		words.Size = UDim2.fromScale(1, 0)
-		words.AutomaticSize = Enum.AutomaticSize.Y
-		words.TextXAlignment = Enum.TextXAlignment.Left
-		words.TextTruncate = Enum.TextTruncate.None
-	end
-	local rows = Icons.tagList(stack, "Rows", "Small")
+	local rows = PerkRows.new(stack, "Rows")
 	rows.frame.Size = UDim2.fromScale(1, 0)
-	rows.frame.LayoutOrder = 2
-	rows.set(PerkMenu.tagRows(PerkRules.rows({ perk = entry.perk })))
+	rows.set(PerkRules.rows({ perk = entry.perk }))
 	row.Parent = list
 end
 

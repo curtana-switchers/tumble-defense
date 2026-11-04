@@ -1,7 +1,9 @@
 --!strict
--- Client only, used by both places (the match opens it from its menu): the Codex, what every icon means. Groups of
--- entries in two columns, each an icon, its name and a line; the shop's size (Ui.fullScreen, LoadoutMenu.SIZE)
--- over a backdrop, the X inside its corner. More tabs (enemies, weapons ...) may come later.
+-- Client only, used by both places (the match opens it from its menu): the Codex, what every icon means. Three
+-- tabs in the header row left of the X: Icons (money, families, stats, perk conditions, shop, match, perks,
+-- menus), Statuses (all 17, by what they do) and Enemies (traits and kinds); each a scrolling list of groups of
+-- entries in two columns, each an icon, its name and a line. The shop's size (Ui.fullScreen, LoadoutMenu.SIZE)
+-- over a backdrop, the X inside its corner.
 local Players = game:GetService("Players")
 
 local Icons = require(script.Parent.Icons)
@@ -14,6 +16,7 @@ export type Options = {
 }
 
 type Entry = { icon: Icons.Kind, name: string, text: string }
+type Group = { title: string, entries: { Entry } }
 
 local COLOR = Ui.COLOR
 -- Over the match menu (7), under the confirm box.
@@ -21,8 +24,9 @@ local ORDER = 9
 local GROUP_HEIGHT = 22
 local ENTRY_HEIGHT = 58
 local ICON = 36
+local TAB_WIDTH = 116
 
-local GROUPS: { { title: string, entries: { Entry } } } = {
+local ICONS: { Group } = {
 	{
 		title = "MONEY",
 		entries = {
@@ -57,6 +61,18 @@ local GROUPS: { { title: string, entries: { Entry } } } = {
 			{ icon = "Chain", name = "Chain", text = "How far lightning or a hit jumps on" },
 			{ icon = "Stacks", name = "Stacks", text = "Status stacks each hit adds" },
 			{ icon = "Volley", name = "Volley", text = "Arrows per volley" },
+		},
+	},
+	{
+		title = "PERK ROWS (▸ = WHEN)",
+		entries = {
+			{ icon = "Crit", name = "Crit", text = "A critical hit: extra damage, or the chance of one" },
+			{ icon = "Trap", name = "Trap", text = "One of your traps" },
+			{ icon = "Speed", name = "Speed", text = "How fast you or enemies move" },
+			{ icon = "Shield", name = "Toughness", text = "Less damage taken" },
+			{ icon = "AimFirst", name = "Aim first", text = "Towers shoot these first" },
+			{ icon = "Stop", name = "Stop", text = "Stops attacks, spells and bow shots" },
+			{ icon = "Synergy", name = "Pairs with", text = "The traps and weapons a perk works best with" },
 		},
 	},
 	{
@@ -108,10 +124,122 @@ local GROUPS: { { title: string, entries: { Entry } } } = {
 	},
 }
 
+local STATUSES: { Group } = {
+	{
+		title = "HELD",
+		entries = {
+			{ icon = "Frozen", name = "Frozen", text = "Frozen solid: can't move or attack" },
+			{
+				icon = "Electrocuted",
+				name = "Electrocuted",
+				text = "Shock on a wet enemy: stunned; spreads to wet ones",
+			},
+			{ icon = "Shocked", name = "Shocked", text = "Stunned for a moment" },
+			{ icon = "Rooted", name = "Rooted", text = "Held in place" },
+			{ icon = "Staggered", name = "Staggered", text = "Its attack is stopped; it keeps walking" },
+		},
+	},
+	{
+		title = "HURT OVER TIME",
+		entries = {
+			{ icon = "Burning", name = "Burning", text = "Burns; water puts it out" },
+			{ icon = "Bruised", name = "Bruised", text = "Hurts for a while" },
+			{ icon = "Scalded", name = "Scalded", text = "Steam's light burn; water won't put it out" },
+		},
+	},
+	{
+		title = "SLOWED",
+		entries = {
+			{ icon = "Chilled", name = "Chilled", text = "Slowed; full stacks freeze it" },
+			{ icon = "Slowed", name = "Slowed", text = "Moves slower" },
+			{ icon = "Tarred", name = "Tarred", text = "Stuck in tar: moves much slower" },
+		},
+	},
+	{
+		title = "WEAKENED",
+		entries = {
+			{ icon = "Rusted", name = "Rusted", text = "Armor breaks faster; heavy and physical hits hurt more" },
+			{ icon = "Exposed", name = "Exposed", text = "Takes more damage" },
+			{ icon = "Weakened", name = "Weakened", text = "Deals less damage" },
+			{ icon = "Hushed", name = "Hushed", text = "Its aura is off" },
+			{ icon = "Wet", name = "Wet", text = "Puts out burning; shock or ice on it set off combos" },
+			{ icon = "Slippery", name = "Slippery", text = "On ice: knocks send it further" },
+		},
+	},
+}
+
+local ENEMIES: { Group } = {
+	{
+		title = "TRAITS",
+		entries = {
+			{ icon = "Elite", name = "Elite", text = "Bigger and tougher, with a trait" },
+			{ icon = "Boss", name = "Boss", text = "The wave's boss" },
+			{ icon = "Armor", name = "Armor", text = "Wears armor that takes hits first" },
+			{ icon = "Aura", name = "Aura", text = "Helps the enemies near it" },
+			{ icon = "Marked", name = "Marked", text = "Towers shoot it first" },
+		},
+	},
+	{
+		title = "KINDS",
+		entries = {
+			{ icon = "Skull", name = "Enemies", text = "Any enemy, or a kill" },
+			{ icon = "Caster", name = "Caster", text = "Casts spells" },
+			{ icon = "Ranged", name = "Ranged", text = "Shoots from afar" },
+			{ icon = "Big", name = "Big", text = "Large enemies" },
+			{ icon = "Airborne", name = "Airborne", text = "Flying or sliding from a knock" },
+			{ icon = "LowHp", name = "Low HP", text = "Low on health" },
+		},
+	},
+}
+
+local TABS: { { name: string, groups: { Group } } } = {
+	{ name = "Icons", groups = ICONS },
+	{ name = "Statuses", groups = STATUSES },
+	{ name = "Enemies", groups = ENEMIES },
+}
+
 local CodexMenu = {}
 
 local gui: ScreenGui? = nil
 local opened: ((boolean) -> ())? = nil
+local showTab: (index: number) -> () = function() end
+
+-- Every entry the Codex lists (tests: each icon has a drawing).
+function CodexMenu.entries(): { Entry }
+	local all = {}
+	for _, tab in TABS do
+		for _, group in tab.groups do
+			table.move(group.entries, 1, #group.entries, #all + 1, all)
+		end
+	end
+	return all
+end
+
+-- One entry: its icon, name and line, on a light wood tile.
+local function makeEntry(list: Instance, entry: Entry): Frame
+	local frame = Instance.new("Frame")
+	frame.Name = entry.name
+	frame.BackgroundColor3 = COLOR.WoodLight
+	frame.BackgroundTransparency = 0.3
+	frame.BorderSizePixel = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = frame
+	local icon = Icons.make(frame, entry.icon, ICON)
+	icon.Position = UDim2.new(0, Ui.PAD + ICON / 2, 0.5, 0)
+	local textX = ICON + 2 * Ui.PAD
+	local name = Ui.label(frame, "Name", entry.name, "Body")
+	name.Position = UDim2.fromOffset(textX, 4)
+	name.Size = UDim2.new(1, -textX - Ui.PAD, 0, 20)
+	name.TextXAlignment = Enum.TextXAlignment.Left
+	local text = Ui.label(frame, "Text", entry.text, "Small")
+	text.Position = UDim2.fromOffset(textX, 24)
+	text.Size = UDim2.new(1, -textX - Ui.PAD, 0, ENTRY_HEIGHT - 28)
+	text.TextXAlignment = Enum.TextXAlignment.Left
+	text.TextYAlignment = Enum.TextYAlignment.Top
+	frame.Parent = list
+	return frame
+end
 
 -- Builds the Codex, closed. Call once.
 function CodexMenu.start(options: Options?)
@@ -124,64 +252,61 @@ function CodexMenu.start(options: Options?)
 	close.Activated:Connect(function()
 		CodexMenu.setOpen(false)
 	end)
-	local intro = Ui.label(panel, "Intro", "What each icon means", "Heading")
-	intro.Position = UDim2.fromOffset(Ui.PAD + 4, Ui.PAD)
-	intro.TextXAlignment = Enum.TextXAlignment.Left
-	local list = Ui.scroller(panel, "List")
-	list.Position = UDim2.fromOffset(0, Ui.HEADER)
 
-	local titles: { TextLabel } = {}
-	local entries: { { Frame } } = {}
-	for index, group in GROUPS do
-		local title = Ui.label(list, `Group{index}`, group.title, "Small")
-		title.TextXAlignment = Enum.TextXAlignment.Left
-		title.TextColor3 = COLOR.Brass
-		titles[index] = title
-		entries[index] = {}
-		for _, entry in group.entries do
-			local frame = Instance.new("Frame")
-			frame.Name = entry.name
-			frame.BackgroundColor3 = COLOR.WoodLight
-			frame.BackgroundTransparency = 0.3
-			frame.BorderSizePixel = 0
-			local corner = Instance.new("UICorner")
-			corner.CornerRadius = UDim.new(0, 8)
-			corner.Parent = frame
-			local icon = Icons.make(frame, entry.icon, ICON)
-			icon.Position = UDim2.new(0, Ui.PAD + ICON / 2, 0.5, 0)
-			local textX = ICON + 2 * Ui.PAD
-			local name = Ui.label(frame, "Name", entry.name, "Body")
-			name.Position = UDim2.fromOffset(textX, 4)
-			name.Size = UDim2.new(1, -textX - Ui.PAD, 0, 20)
-			name.TextXAlignment = Enum.TextXAlignment.Left
-			local text = Ui.label(frame, "Text", entry.text, "Small")
-			text.Position = UDim2.fromOffset(textX, 24)
-			text.Size = UDim2.new(1, -textX - Ui.PAD, 0, ENTRY_HEIGHT - 28)
-			text.TextXAlignment = Enum.TextXAlignment.Left
-			text.TextYAlignment = Enum.TextYAlignment.Top
-			frame.Parent = list
-			table.insert(entries[index], frame)
+	-- Per tab: its button, list, group titles and entries.
+	type TabView = { button: TextButton, list: ScrollingFrame, titles: { TextLabel }, entries: { { Frame } } }
+	local views: { TabView } = {}
+	for at, tab in TABS do
+		local button = Ui.button(panel, tab.name, tab.name)
+		button.Position = UDim2.fromOffset(Ui.PAD + (at - 1) * (TAB_WIDTH + Ui.GAP), Ui.PAD)
+		button.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
+		local list = Ui.scroller(panel, `{tab.name}List`)
+		list.Position = UDim2.fromOffset(0, Ui.HEADER)
+		local view: TabView = { button = button, list = list, titles = {}, entries = {} }
+		for index, group in tab.groups do
+			local title = Ui.label(list, `Group{index}`, group.title, "Small")
+			title.TextXAlignment = Enum.TextXAlignment.Left
+			title.TextColor3 = COLOR.Brass
+			view.titles[index] = title
+			view.entries[index] = {}
+			for _, entry in group.entries do
+				table.insert(view.entries[index], makeEntry(list, entry))
+			end
+		end
+		button.Activated:Connect(function()
+			showTab(at)
+		end)
+		views[at] = view
+	end
+	showTab = function(index: number)
+		for at, view in views do
+			view.list.Visible = at == index
+			view.list.CanvasPosition = Vector2.zero
+			Ui.highlight(view.button, at == index)
 		end
 	end
+	showTab(1)
 
 	-- Lays it out `size` panel pixels big: two columns of entries under each group's title.
 	local function layout(size: Vector2)
-		intro.Size = UDim2.fromOffset(size.X - 2 * Ui.PAD - Ui.TOUCH - 2 * Ui.GAP, Ui.TOUCH)
-		list.Size = UDim2.fromOffset(size.X, size.Y - Ui.HEADER - Ui.PAD)
 		local each = (size.X - 3 * Ui.PAD - Ui.GAP) / 2
-		local y = 0
-		for index, title in titles do
-			title.Position = UDim2.fromOffset(Ui.PAD, y)
-			title.Size = UDim2.fromOffset(size.X - 3 * Ui.PAD, GROUP_HEIGHT)
-			y += GROUP_HEIGHT
-			for at, frame in entries[index] do
-				local column, row = (at - 1) % 2, (at - 1) // 2
-				frame.Position = UDim2.fromOffset(Ui.PAD + column * (each + Ui.GAP), y + row * (ENTRY_HEIGHT + Ui.GAP))
-				frame.Size = UDim2.fromOffset(each, ENTRY_HEIGHT)
+		for _, view in views do
+			view.list.Size = UDim2.fromOffset(size.X, size.Y - Ui.HEADER - Ui.PAD)
+			local y = 0
+			for index, title in view.titles do
+				title.Position = UDim2.fromOffset(Ui.PAD, y)
+				title.Size = UDim2.fromOffset(size.X - 3 * Ui.PAD, GROUP_HEIGHT)
+				y += GROUP_HEIGHT
+				for at, frame in view.entries[index] do
+					local column, row = (at - 1) % 2, (at - 1) // 2
+					frame.Position =
+						UDim2.fromOffset(Ui.PAD + column * (each + Ui.GAP), y + row * (ENTRY_HEIGHT + Ui.GAP))
+					frame.Size = UDim2.fromOffset(each, ENTRY_HEIGHT)
+				end
+				y += math.ceil(#view.entries[index] / 2) * (ENTRY_HEIGHT + Ui.GAP) + Ui.GAP
 			end
-			y += math.ceil(#entries[index] / 2) * (ENTRY_HEIGHT + Ui.GAP) + Ui.GAP
+			view.list.CanvasSize = UDim2.fromOffset(0, y)
 		end
-		list.CanvasSize = UDim2.fromOffset(0, y)
 	end
 	layout(LoadoutMenu.SIZE)
 	Ui.fullScreen(panel, layout, LoadoutMenu.SIZE)
@@ -196,9 +321,8 @@ function CodexMenu.setOpen(open: boolean)
 		return
 	end
 	screen.Enabled = open
-	local list = screen:FindFirstChild("List", true) :: ScrollingFrame?
-	if open and list then
-		list.CanvasPosition = Vector2.zero
+	if open then
+		showTab(1)
 	end
 	if opened then
 		opened(open)

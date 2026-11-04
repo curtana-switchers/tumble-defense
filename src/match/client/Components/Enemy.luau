@@ -2,20 +2,20 @@
 -- Draws one enemy and moves it every frame from its motion attributes (EnemyRules.ATTR), tumbling while knocked.
 -- It flashes white when hurt (with a damage number colored by HitElement and a burst), lunges forward when it
 -- attacks, bursts into flying parts at 0 HP (EnemyLook.pop) and poofs when it goes another way (a pit or the
--- Core). Its statuses tint it, change its material, give off particles and show as labels above it; combos pop
--- their name, Juggles their count and a kill with a Combo Multiplier a huge "Combo xN" with a gold burst (MatchHud
--- echoes it under the score).
+-- Core). Its statuses tint it, change its material, give off particles and show as icons above it (Icons, a stack
+-- count in the corner; Marked too); combos pop their name, Juggles their count and a kill with a Combo
+-- Multiplier a huge "Combo xN" with a gold burst (MatchHud echoes it under the score).
 -- The model comes from EnemyLook and EnemyAnimator poses it (walk, hit recoil, attack swings, status poses).
 -- Armored enemies wear their pieces (ArmorLook); damage to armor flashes and clanks, and a piece that breaks or
 -- is knocked off flies away as local debris, as do the ones left when it pops.
 -- Enchanted enemies show their aura (AuraLook: particles, glow and a ground ring as far as it reaches) and its
--- name first among the labels; while Hushed the aura's look switches off and its name fades. Elites are built
--- from their Elite stats (bigger) and wear a crown with a gold glow (EliteLook), raised onto a helmet until it
--- breaks, and an "Elite · <trait>" label leads the others; the trait's motes thicken while it is active, Enrage
--- and Vampiric heals pop, healing puffs in the trait's color. A Splitter's copies are built smaller
--- (EnemyRules.split) with a silver crown and a "Split" label. Bosses are built from their size's stats
--- (BossRules.stats; a Mini looks younger), lead the labels with their name, show their attacks (BossLook) and
--- go out with a huge "<name> defeated!" ("Dismounted!" when a next phase comes).
+-- name after an Aura icon first among the labels; while Hushed the aura's look switches off and its name fades.
+-- Elites are built from their Elite stats (bigger) and wear a crown with a gold glow (EliteLook), raised onto a
+-- helmet until it breaks, and a tag with the Elite icon and its trait's name leads the others; the trait's motes
+-- thicken while it is active, Enrage and Vampiric heals pop, healing puffs in the trait's color. A Splitter's
+-- copies are built smaller (EnemyRules.split) with a silver crown and a "Split" label. Bosses are built from
+-- their size's stats (BossRules.stats; a Mini looks younger), lead the labels with their name after a Boss icon,
+-- show their attacks (BossLook) and go out with a huge "<name> defeated!" ("Dismounted!" when a next phase comes).
 -- Attributes are mirrored into a table on change rather than read every frame, and the labels are only rebuilt
 -- when their text changes. Enemies off-screen aren't posed, and further ones are posed less often
 -- (Config.ENEMY_NEAR_ANIM_DISTANCE, ENEMY_FAR_ANIM_DISTANCE; closer in low detail, Detail).
@@ -32,6 +32,7 @@ local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Detail = require(script.Parent.Parent.Detail)
 local Effects = require(script.Parent.Parent.Effects)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 local EnemyArrows = require(script.Parent.Parent.EnemyArrows)
 local EnemyAnimator = require(script.Parent.Parent.EnemyAnimator)
 local EliteLook = require(script.Parent.Parent.EliteLook)
@@ -64,8 +65,8 @@ local JUGGLE_COLOR = Color3.fromRGB(255, 120, 220)
 -- Spellbreaker's "Interrupted!" pop.
 local INTERRUPT_COLOR = Color3.fromRGB(150, 210, 255)
 local CRIT_COLOR = Color3.fromRGB(255, 214, 60)
--- The Marked tag (towers shoot it first), shown before the statuses.
-local MARKED_COLOR = Color3.fromRGB(255, 80, 70)
+-- Name tags and icon chips over its head are this tall.
+local TAG_HEIGHT = 22
 local BOSS_COLOR = Color3.fromRGB(255, 120, 60)
 local MULTIPLIER_COLOR = Color3.fromRGB(255, 214, 80)
 local ARMOR_COLOR = Color3.fromRGB(200, 205, 215)
@@ -91,7 +92,7 @@ local SHIELD_SOLID = 0.2
 local SHIELD_FADED = 0.75
 local SHIELD_EXPIRY_SLACK = 0.3
 
-type Shown = { stats: Types.StatusStats, stacks: number }
+type Shown = { status: Types.StatusId, stats: Types.StatusStats, stacks: number }
 
 local ARMOR_ATTRS: { [string]: string } = {}
 for id in Config.ARMOR do
@@ -110,7 +111,7 @@ local function readStatuses(attributes: { [string]: unknown }): { Shown }
 	for status, stats in Config.STATUSES do
 		local stacks = attributes[STATUS_ATTRS[status]]
 		if typeof(stacks) == "number" then
-			table.insert(shown, { stats = stats, stacks = stacks })
+			table.insert(shown, { status = status, stats = stats, stacks = stacks })
 		end
 	end
 	table.sort(shown, function(a, b)
@@ -149,7 +150,7 @@ local function buildStatusLook(body: Part, radius: number): (BillboardGui, Parti
 	local tags = Instance.new("BillboardGui")
 	tags.Name = "Statuses"
 	tags.Adornee = body
-	tags.Size = UDim2.fromOffset(240, 20)
+	tags.Size = UDim2.fromOffset(260, TAG_HEIGHT)
 	tags.StudsOffsetWorldSpace = Vector3.new(0, radius + 1.5, 0)
 	tags.LightInfluence = 0
 	tags.MaxDistance = 150
@@ -179,8 +180,10 @@ local function buildStatusLook(body: Part, radius: number): (BillboardGui, Parti
 	return tags, emitter
 end
 
-local function makeTag(text: string, color: Color3, index: number): TextLabel
+-- A name tag: a pill in `color`, `icon` (Icons) before the name when given.
+local function makeTag(text: string, color: Color3, index: number, icon: Icons.Kind?): TextLabel
 	local tag = Instance.new("TextLabel")
+	tag.Name = "Tag"
 	tag.LayoutOrder = index
 	tag.AutomaticSize = Enum.AutomaticSize.X
 	tag.Size = UDim2.fromScale(0, 1)
@@ -193,17 +196,43 @@ local function makeTag(text: string, color: Color3, index: number): TextLabel
 	corner.CornerRadius = UDim.new(0.5, 0)
 	corner.Parent = tag
 	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 6)
+	padding.PaddingLeft = UDim.new(0, if icon then TAG_HEIGHT else 6)
 	padding.PaddingRight = UDim.new(0, 6)
 	padding.Parent = tag
+	if icon then
+		local drawn = Icons.make(tag, icon, TAG_HEIGHT - 4)
+		drawn.Position = UDim2.new(0, -TAG_HEIGHT / 2 + 1, 0.5, 0)
+	end
 	return tag
 end
 
-local function statusTag(entry: Shown, index: number): TextLabel
-	local text = if entry.stacks > 1 then `{entry.stats.displayName} x{entry.stacks}` else entry.stats.displayName
-	return makeTag(text, entry.stats.color, index)
+-- A status or Marked icon on a dark disc, its stack count in the corner when more than one.
+type Chip = { frame: Frame, count: TextLabel }
+local function makeChip(kind: Icons.Kind, parent: Instance): Chip
+	local frame = Instance.new("Frame")
+	frame.Name = "Chip"
+	frame.Size = UDim2.fromOffset(TAG_HEIGHT, TAG_HEIGHT)
+	frame.BackgroundColor3 = Color3.fromRGB(30, 22, 16)
+	frame.BackgroundTransparency = 0.25
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = frame
+	Icons.make(frame, kind, TAG_HEIGHT - 4).Position = UDim2.fromScale(0.5, 0.5)
+	local count = Instance.new("TextLabel")
+	count.Name = "Count"
+	count.AnchorPoint = Vector2.new(1, 1)
+	count.Position = UDim2.new(1, 3, 1, 3)
+	count.Size = UDim2.fromOffset(12, 12)
+	count.BackgroundTransparency = 1
+	count.TextColor3 = Color3.new(1, 1, 1)
+	count.TextStrokeTransparency = 0
+	count.Font = Enum.Font.FredokaOne
+	count.TextSize = 12
+	count.ZIndex = 10
+	count.Parent = frame
+	frame.Parent = parent
+	return { frame = frame, count = count }
 end
-
 return function(instance: Instance): Types.Cleanup
 	local kind = instance:GetAttribute(ATTR.Kind)
 	local kindStats = if typeof(kind) == "string" then (Config.ENEMIES :: any)[kind] :: Types.EnemyStats? else nil
@@ -313,6 +342,8 @@ return function(instance: Instance): Types.Cleanup
 
 	-- What the labels last showed, so a change that leaves them the same doesn't rebuild them.
 	local shownKey = nil
+	-- Its status and Marked chips, made once each and hidden when not shown.
+	local chips: { [string]: Chip } = {}
 	local function showStatuses()
 		local shown = readStatuses(attributes)
 		local hushed = false
@@ -330,16 +361,26 @@ return function(instance: Instance): Types.Cleanup
 				child:Destroy()
 			end
 		end
+		for _, chip in chips do
+			chip.frame.Visible = false
+		end
+		local function chip(icon: Icons.Kind, stacks: number, index: number)
+			local made = chips[icon] or makeChip(icon, tags)
+			chips[icon] = made
+			made.frame.LayoutOrder = index
+			made.frame.Visible = true
+			made.count.Text = if stacks > 1 then tostring(stacks) else ""
+		end
 		if aura then
-			local tag = makeTag(aura.displayName, aura.color, 0)
+			local tag = makeTag(aura.displayName, aura.color, 0, "Aura")
 			tag.TextTransparency = if hushed then HUSHED_FADE else 0
 			tag.Parent = tags
 		end
 		if bossName then
-			makeTag(bossName, BOSS_COLOR, -4).Parent = tags
+			makeTag(bossName, BOSS_COLOR, -4, "Boss").Parent = tags
 		end
 		if elite then
-			makeTag(if trait then `Elite · {trait.displayName}` else "Elite", Config.ELITE.color, -3).Parent = tags
+			makeTag(if trait then trait.displayName else "Elite", Config.ELITE.color, -3, "Elite").Parent = tags
 		elseif split then
 			makeTag("Split", Config.ELITE_TRAITS["Splitter" :: Types.EliteTrait].color, -3).Parent = tags
 		end
@@ -352,12 +393,17 @@ return function(instance: Instance): Types.Cleanup
 			AuraLook.hush(auraLook, hushed)
 		end
 		if attributes[ATTR.Marked] then
-			makeTag("◎ Marked", MARKED_COLOR, -1).Parent = tags
+			chip("Marked", 1, -1)
 		end
+		local any = attributes[ATTR.Marked] ~= nil and attributes[ATTR.Marked] ~= false
 		for i, entry in shown do
-			statusTag(entry, i).Parent = tags
+			chip(entry.status :: Icons.Kind, entry.stacks, i)
+			any = true
 		end
-		tags.Enabled = #tags:GetChildren() > 1
+		for _, child in tags:GetChildren() do
+			any = any or child:IsA("TextLabel")
+		end
+		tags.Enabled = any
 		local top = shown[1]
 		tint = if top then top.stats.color else nil
 		local material = if top then top.stats.material else nil
