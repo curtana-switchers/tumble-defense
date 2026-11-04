@@ -110,7 +110,7 @@ function OfferCard.start()
 	spot.Name = "Spot"
 	spot.BackgroundTransparency = 1
 	spot.Parent = gui
-	Ui.scaled(spot)
+	Ui.legacyScaled(spot)
 	local panel = Ui.panel(spot, "Offer")
 	local title = Ui.line(panel, "Title", Ui.PAD, 26, nil, "Heading")
 	title.TextColor3 = COLOR.Coin

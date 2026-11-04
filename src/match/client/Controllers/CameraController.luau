@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local TouchControls = require(script.Parent.TouchControls)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -82,8 +83,12 @@ function CameraController.isMenuOpen(name: string): boolean
 	return openMenus[name] == true
 end
 
--- Kicks the camera up by about `degrees` (with a random sideways part); it settles back on its own.
+-- Kicks the camera up by about `degrees` (with a random sideways part); it settles back on its own. Nothing with
+-- the Camera shake setting off (PlayerSettings).
 function CameraController.kick(degrees: number)
+	if PlayerSettings.get("Shake") ~= "On" then
+		return
+	end
 	kickPitch = math.min(kickPitch + degrees, KICK_MAX)
 	kickYaw = math.clamp(kickYaw + (math.random() * 2 - 1) * degrees * KICK_SIDEWAYS, -KICK_MAX, KICK_MAX)
 end

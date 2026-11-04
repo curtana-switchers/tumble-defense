@@ -39,7 +39,7 @@ function AchievementMenu.new(gui: ScreenGui, key: string): Menu
 	menu.AnchorPoint = Vector2.new(0.5, 0.5)
 	menu.Position = UDim2.fromScale(0.5, 0.5)
 	menu.Visible = false
-	Ui.scaled(menu)
+	Ui.legacyScaled(menu)
 	local close = Ui.closeButton(menu, key)
 	local list = Ui.scroller(menu, "List")
 	list.Position = UDim2.fromOffset(0, LIST_Y)
@@ -140,7 +140,7 @@ function AchievementMenu.new(gui: ScreenGui, key: string): Menu
 	local width = WIDTH
 	local content = 0
 	local function fit()
-		local height = math.min(MAX_HEIGHT, Ui.fitHeight())
+		local height = math.min(MAX_HEIGHT, Ui.legacyFitHeight())
 		menu.Size = UDim2.fromOffset(width, height)
 		list.Size = UDim2.fromOffset(width, height - LIST_Y - Ui.PAD)
 		list.CanvasSize = UDim2.fromOffset(0, content)

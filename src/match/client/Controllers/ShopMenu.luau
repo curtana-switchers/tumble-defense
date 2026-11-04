@@ -131,7 +131,7 @@ function ShopMenu.start()
 	local panel = Ui.menu(screen, "Shop", "SHOP")
 	panel.AnchorPoint = Vector2.new(0.5, 0)
 	panel.Position = UDim2.fromScale(0.5, 0)
-	local panelScale = Ui.scaled(panel)
+	local panelScale = Ui.legacyScaled(panel)
 
 	-- Centered in the space under the HUD's top stack (MatchHud.bottom), clear of its wave info, coins, score and
 	-- Ready button; it only covers them when the screen is too short to fit both.

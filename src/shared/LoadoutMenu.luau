@@ -9,7 +9,7 @@
 -- everything again. On touch screens it's wider, with fingertip-tall buttons and a round X to close. In the Studio
 -- sandbox (`Options.sandbox`) it's wider still and offers every weapon and trap for every slot (LoadoutRules.pool).
 -- On a screen too short for it (a phone) the weapon and trap lists scroll between the cost line and the bar
--- (Ui.fitHeight), with a scroll bar and a "more" hint; the first time it opens like that the list nudges down and
+-- (Ui.legacyFitHeight), with a scroll bar and a "more" hint; the first time it opens like that the list nudges down and
 -- back, and tapping a starter slot scrolls the traps into view.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -86,7 +86,7 @@ function LoadoutMenu.start(options: Options)
 	local panel = Ui.menu(screen, "Loadout", "LOADOUT")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
-	Ui.scaled(panel)
+	Ui.legacyScaled(panel)
 
 	local costLabel = Ui.line(panel, "Cost", 40, 18)
 	-- The weapon and trap lists, scrolling on short screens.
@@ -240,10 +240,10 @@ function LoadoutMenu.start(options: Options)
 		trapItems[id] = item
 	end
 
-	-- Shows as much of the list as the screen has room for (Ui.fitHeight), the bar under it.
+	-- Shows as much of the list as the screen has room for (Ui.legacyFitHeight), the bar under it.
 	local function fit()
 		local barHeight = shape.bar
-		local room = Ui.fitHeight() - shape.top - LIST_GAP - barHeight - Ui.PAD
+		local room = Ui.legacyFitHeight() - shape.top - LIST_GAP - barHeight - Ui.PAD
 		local visible = math.min(shape.content, math.max(math.floor(shape.rows * MIN_LIST_ROWS), room))
 		if visible == shape.visible then
 			return

@@ -58,7 +58,7 @@ function SandboxSpawner.start()
 	local panel = Ui.menu(screen, "Spawn", "SPAWN")
 	panel.AnchorPoint = Vector2.new(1, 0.5)
 	panel.Position = UDim2.new(1, -Ui.MARGIN, 0.5, 0)
-	Ui.scaled(panel)
+	Ui.legacyScaled(panel)
 
 	-- `lane` 0 = every lane.
 	local armor, aura, elite, count, lane = 1, 1, false, 1, 1

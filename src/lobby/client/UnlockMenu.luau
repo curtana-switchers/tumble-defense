@@ -58,7 +58,7 @@ function UnlockMenu.new(gui: ScreenGui, key: string): Menu
 	menu.AnchorPoint = Vector2.new(0.5, 0.5)
 	menu.Position = UDim2.fromScale(0.5, 0.5)
 	menu.Visible = false
-	Ui.scaled(menu)
+	Ui.legacyScaled(menu)
 	local close = Ui.closeButton(menu, key)
 	local info = Ui.line(menu, "Info", INFO_Y, 20, "Unlocked forms join your starter picks for good", "Small")
 	info.TextXAlignment = Enum.TextXAlignment.Left
@@ -160,7 +160,7 @@ function UnlockMenu.new(gui: ScreenGui, key: string): Menu
 	local content = 0
 	local buttonHeight = 0
 	local function fit()
-		local height = math.min(MAX_HEIGHT, Ui.fitHeight())
+		local height = math.min(MAX_HEIGHT, Ui.legacyFitHeight())
 		menu.Size = UDim2.fromOffset(width, height)
 		local listHeight = height - LIST_Y - Ui.GAP - buttonHeight - Ui.PAD
 		list.Position = UDim2.fromOffset(0, LIST_Y)

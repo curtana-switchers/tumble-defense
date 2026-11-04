@@ -68,6 +68,8 @@ Remotes.NAMES = table.freeze({
 	"RequestUnlockForm",
 	-- (titleId) Lobby or match: wear an owned title over your head ("" for none; TitleRules.canEquip).
 	"RequestEquipTitle",
+	-- (settingId, option) Lobby or match: change one of your settings (SettingsRules.valid); saved in the profile.
+	"RequestSetSetting",
 	-- () Match: the server answers on the same remote with the match stats (StatsRules.Snapshot).
 	"RequestStats",
 	-- () The server answers on the same remote with the player's saved stats (LeaderboardRules.Saved): lifetime

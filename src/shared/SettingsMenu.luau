@@ -1,0 +1,127 @@
+--!strict
+-- Client only, used by both places: the gear button in the top right bar (Ui.topRight) and the SETTINGS menu it
+-- opens (phone-first): one row per setting (SettingsRules.LIST; keyboard-only ones hidden on touch screens),
+-- each option a button, the chosen one green (PlayerSettings). The list scrolls when the screen is short. The
+-- build's version sits in the menu's top left.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Icons = require(ReplicatedStorage.Shared.Icons)
+local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
+local SettingsRules = require(ReplicatedStorage.Shared.SettingsRules)
+local Ui = require(ReplicatedStorage.Shared.Ui)
+local Version = require(ReplicatedStorage.Shared.Version)
+
+local COLOR = Ui.COLOR
+local WIDTH = 600
+local LABEL_WIDTH = 190
+-- The header row (version, close button), then the list under it.
+local LIST_Y = Ui.PAD + Ui.TOUCH + Ui.GAP
+local ROW = Ui.TOUCH + Ui.GAP
+local ICON_SIZE = 34
+local ORDER = 16
+
+local SettingsMenu = {}
+
+local menu: Frame? = nil
+
+-- Shows or hides the menu.
+function SettingsMenu.setOpen(open: boolean)
+	if menu then
+		menu.Visible = open
+	end
+end
+
+function SettingsMenu.isOpen(): boolean
+	return menu ~= nil and menu.Visible
+end
+
+-- Call once per place.
+function SettingsMenu.start()
+	local gui = Ui.screen("Settings", ORDER)
+	local panel = Ui.menu(gui, "Settings", "SETTINGS")
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.Visible = false
+	Ui.scaled(panel)
+	menu = panel
+	local close = Ui.closeButton(panel, nil, true)
+	close.Activated:Connect(function()
+		SettingsMenu.setOpen(false)
+	end)
+	local version = Ui.label(panel, "Version", `v{Version}`, "Small")
+	version.Position = UDim2.fromOffset(Ui.PAD + 6, Ui.PAD)
+	version.Size = UDim2.fromOffset(120, Ui.TOUCH)
+	version.TextXAlignment = Enum.TextXAlignment.Left
+	version.TextColor3 = COLOR.Brass
+
+	local list = Ui.scroller(panel, "List")
+	list.Position = UDim2.fromOffset(Ui.PAD, LIST_Y)
+
+	type Row = { frame: Frame, setting: SettingsRules.Setting }
+	local rows: { Row } = {}
+	local optionsWidth = WIDTH - 3 * Ui.PAD - LABEL_WIDTH - Ui.GAP
+	for index, setting in SettingsRules.LIST do
+		local frame = Instance.new("Frame")
+		frame.Name = setting.id
+		frame.BackgroundTransparency = 1
+		frame.Size = UDim2.new(1, -Ui.PAD, 0, Ui.TOUCH)
+		frame.LayoutOrder = index
+		frame.Parent = list
+		local label = Ui.label(frame, "Label", setting.text, "Body")
+		label.Size = UDim2.fromOffset(LABEL_WIDTH, Ui.TOUCH)
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		local count = #setting.options
+		local each = (optionsWidth - (count - 1) * Ui.GAP) / count
+		local buttons: { [string]: TextButton } = {}
+		for column, option in setting.options do
+			local button = Ui.button(frame, option, option, "Body")
+			button.Position = UDim2.fromOffset(LABEL_WIDTH + Ui.GAP + (column - 1) * (each + Ui.GAP), 0)
+			button.Size = UDim2.fromOffset(each, Ui.TOUCH)
+			button.Activated:Connect(function()
+				PlayerSettings.set(setting.id, option)
+			end)
+			buttons[option] = button
+		end
+		PlayerSettings.on(setting.id, function(chosen)
+			for option, button in buttons do
+				Ui.paint(button, if option == chosen then COLOR.Good else nil)
+				Ui.highlight(button, option == chosen)
+			end
+		end)
+		table.insert(rows, { frame = frame, setting = setting })
+	end
+
+	local function layout()
+		local touch = Ui.touchOnly()
+		local shown = 0
+		for _, row in rows do
+			row.frame.Visible = not (row.setting.keyboard and touch)
+			if row.frame.Visible then
+				row.frame.Position = UDim2.fromOffset(0, shown * ROW)
+				shown += 1
+			end
+		end
+		local full = shown * ROW - Ui.GAP
+		local room = math.max(ROW, Ui.fitHeight() - LIST_Y - Ui.PAD)
+		local tall = math.min(full, room)
+		list.Size = UDim2.fromOffset(WIDTH - Ui.PAD, tall)
+		list.CanvasSize = UDim2.fromOffset(0, full)
+		panel.Size = UDim2.fromOffset(WIDTH, LIST_Y + tall + Ui.PAD)
+	end
+	Ui.onLayout(layout)
+	Ui.onScale(layout)
+
+	local gear = Ui.button(Ui.topRight(), "Settings")
+	gear.Size = UDim2.fromOffset(Ui.TOUCH, Ui.TOUCH)
+	gear.LayoutOrder = 10
+	local icon = Icons.make(gear, "Gear", ICON_SIZE)
+	icon.Position = UDim2.fromScale(0.5, 0.5)
+	gear.Activated:Connect(function()
+		SettingsMenu.setOpen(not panel.Visible)
+	end)
+
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+end
+
+return SettingsMenu

@@ -146,6 +146,12 @@ end
 local function round(object: GuiObject, slot: Slot)
 	object.AnchorPoint = Vector2.new(0.5, 0.5)
 	object.Visible = false
+	-- A round button's middle line is its full width: little side padding, so short labels stay on one line.
+	local padding = object:FindFirstChildOfClass("UIPadding")
+	if padding and object:IsA("TextButton") then
+		padding.PaddingLeft = UDim.new(0, 2)
+		padding.PaddingRight = UDim.new(0, 2)
+	end
 	local corner = object:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.5, 0)
 	corner.Parent = object

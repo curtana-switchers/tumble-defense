@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Detail = require(script.Parent.Detail)
+local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local NUMBER_TIME = 0.8
@@ -114,7 +115,11 @@ function Effects.hugeText(position: Vector3, text: string, color: Color3)
 	pop(position, text, color, HUGE_SIZE, HUGE_TIME, HUGE_RISE)
 end
 
+-- A damage number; none with the Damage numbers setting off (PlayerSettings), as for crits.
 function Effects.damageNumber(position: Vector3, amount: number, color: Color3, big: boolean)
+	if PlayerSettings.get("DamageNumbers") ~= "On" then
+		return
+	end
 	if #numbers >= (if Detail.low() then Config.LOW_DETAIL_NUMBERS else Config.DETAIL_NUMBERS) then
 		return
 	end
@@ -123,6 +128,9 @@ end
 
 -- A critical hit's number: huge, gold with a red outline, punching in with a shake, "CRIT!" over it.
 function Effects.critNumber(position: Vector3, amount: number)
+	if PlayerSettings.get("DamageNumbers") ~= "On" then
+		return
+	end
 	local label =
 		pop(position, `{math.round(amount)}!`, CRIT_COLOR, CRIT_SIZE, CRIT_TIME, CRIT_RISE, CRIT_PUNCH, CRIT_SHAKE)
 	label.TextStrokeColor3 = CRIT_STROKE

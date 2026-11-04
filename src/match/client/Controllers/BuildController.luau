@@ -217,7 +217,7 @@ function BuildController.start()
 	gui.Enabled = false
 
 	local panel = Ui.panel(gui, "Build")
-	Ui.scaled(panel)
+	Ui.legacyScaled(panel)
 	local titleLabel = Ui.line(panel, "Title", 6, 26, nil, "Heading")
 	local hintLabel = Ui.line(panel, "Hint", 0, 34, nil, "Small")
 
@@ -338,7 +338,7 @@ function BuildController.start()
 	cardSpot.Name = "CardSpot"
 	cardSpot.BackgroundTransparency = 1
 	cardSpot.Parent = gui
-	Ui.scaled(cardSpot)
+	Ui.legacyScaled(cardSpot)
 	local card = Ui.panel(cardSpot, "Card")
 	card.Visible = false
 	local cardTitle = Ui.line(card, "Title", 6, 26, nil, "Heading")
@@ -373,9 +373,9 @@ function BuildController.start()
 	end
 	local upgradePrice, repairPrice, sellPrice = priced(upgradeButton), priced(repairButton), priced(sellButton)
 
-	-- Right middle; on touch screens top right as a grid of big slots with the hint over them (MatchHud's status
-	-- panel already says BUILD), keeping the bottom corners for touch controls.
-	Ui.onLayout(function(touch)
+	-- Right middle; on touch screens top right under the top right bar (Settings, TEST) as a grid of big slots with
+	-- the hint over them (MatchHud's status panel already says BUILD), keeping the bottom corners for touch controls.
+	local function layout(touch: boolean)
 		-- Off: Tab shows the match stats (StatsView), whose team table lists everyone.
 		pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.PlayerList, false)
 		local width = if touch then TOUCH_PANEL_WIDTH else PANEL_WIDTH
@@ -388,7 +388,9 @@ function BuildController.start()
 			else 82 + #buttons * (slotHeight + Ui.GAP)
 		panel.Size = UDim2.fromOffset(width, height)
 		panel.AnchorPoint = Vector2.new(1, if touch then 0 else 0.5)
-		panel.Position = if touch then UDim2.new(1, -Ui.MARGIN, 0, Ui.MARGIN) else UDim2.new(1, -Ui.MARGIN, 0.5, 0)
+		panel.Position = if touch
+			then UDim2.new(1, -Ui.MARGIN, 0, Ui.topRightBottom())
+			else UDim2.new(1, -Ui.MARGIN, 0.5, 0)
 		titleLabel.Visible = not touch
 		titleLabel.Text = Ui.hint(`BUILD · [{MENU_KEY.Name}] loadout`)
 		hintLabel.Position = UDim2.fromOffset(Ui.PAD, if touch then 6 else height - 42)
@@ -423,6 +425,10 @@ function BuildController.start()
 		upgradeButton.Visible = not touch
 		repairButton.Visible = not touch
 		sellButton.Visible = not touch
+	end
+	Ui.onLayout(layout)
+	Ui.onScale(function()
+		layout(Ui.touchOnly())
 	end)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
@@ -1174,7 +1180,7 @@ function BuildController.start()
 		touchSell.Visible = managing
 		TouchControls.setSlot(touchSell, if building then "Second" else "UpperSecond")
 		loadoutButton.Visible = building and not selected and not hovered
-		loadoutButton.Text = if menuOpen then "CLOSE" else "LOADOUT"
+		loadoutButton.Text = if menuOpen then "CLOSE" else "KIT"
 
 		for index, button in buttons do
 			local id = entry(index)

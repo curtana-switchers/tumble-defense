@@ -43,6 +43,8 @@ export type Data = {
 	lastRun: StatsRules.Run,
 	-- Saved by a test build (Config.TEST_BUILD): the release wipes it once (Profiles).
 	tested: boolean,
+	-- The Settings menu's choices that differ from the defaults, by SettingsRules id (Common.Settings).
+	settings: { [string]: string },
 }
 
 local ProfileSchema = {}
@@ -73,6 +75,7 @@ function ProfileSchema.template(): Data
 		runs = 0,
 		lastRun = StatsRules.newRun(),
 		tested = false,
+		settings = {},
 	}
 end
 
@@ -97,10 +100,10 @@ function ProfileSchema.migrate(save: { [string]: any }): boolean
 end
 
 -- Resets `data` in place to a fresh profile (`tested` false), keeping its purchase receipts so no purchase is
--- granted twice.
+-- granted twice, and its settings (they aren't progress).
 function ProfileSchema.wipe(data: Data)
 	local save = data :: { [string]: any }
-	local receipts = data.receipts
+	local receipts, settings = data.receipts, data.settings
 	for key in table.clone(save) do
 		save[key] = nil
 	end
@@ -108,6 +111,7 @@ function ProfileSchema.wipe(data: Data)
 		save[key] = value
 	end
 	save.receipts = receipts
+	save.settings = settings
 end
 
 -- Records receipt `purchaseId` in `data`, dropping the oldest past RECEIPTS_KEPT.

@@ -42,7 +42,7 @@ function StatsMenu.new(gui: ScreenGui, key: string): Menu
 	menu.AnchorPoint = Vector2.new(0.5, 0.5)
 	menu.Position = UDim2.fromScale(0.5, 0.5)
 	menu.Visible = false
-	Ui.scaled(menu)
+	Ui.legacyScaled(menu)
 	local close = Ui.closeButton(menu, key)
 	local lifetimeTab = Ui.button(menu, "Lifetime", "Lifetime")
 	local lastTab = Ui.button(menu, "LastMatch", "Last Match")
@@ -141,7 +141,7 @@ function StatsMenu.new(gui: ScreenGui, key: string): Menu
 
 	local function fit()
 		local tabHeight = Ui.tap(30)
-		local height = math.min(MAX_HEIGHT, Ui.fitHeight())
+		local height = math.min(MAX_HEIGHT, Ui.legacyFitHeight())
 		menu.Size = UDim2.fromOffset(WIDTH, height)
 		lifetimeTab.Position = UDim2.fromOffset(Ui.PAD, TABS_Y)
 		lifetimeTab.Size = UDim2.fromOffset(TAB_WIDTH, tabHeight)

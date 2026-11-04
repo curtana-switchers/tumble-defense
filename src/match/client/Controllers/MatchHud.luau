@@ -111,7 +111,7 @@ function MatchHud.start()
 	panel.AnchorPoint = Vector2.new(0.5, 0)
 	panel.Position = UDim2.new(0.5, 0, 0, Ui.MARGIN)
 	panel.Size = UDim2.fromOffset(320, 108)
-	Ui.scaled(panel)
+	Ui.legacyScaled(panel)
 	local function centered(tag: Icons.Tag, y: number)
 		tag.frame.AnchorPoint = Vector2.new(0.5, 0)
 		tag.frame.Position = UDim2.new(0.5, 0, 0, y)
@@ -194,7 +194,7 @@ function MatchHud.start()
 	banner.AnchorPoint = Vector2.new(0.5, 0.5)
 	banner.Position = UDim2.fromScale(0.5, 0.3)
 	banner.Size = UDim2.new(1, 0, 0, 70)
-	Ui.scaled(banner)
+	Ui.legacyScaled(banner)
 	local bannerSub = Ui.label(banner, "Sub", nil, "Title")
 	bannerSub.Position = UDim2.fromOffset(0, 72)
 	bannerSub.Size = UDim2.new(1, 0, 0, 32)
@@ -205,7 +205,7 @@ function MatchHud.start()
 	corner.BackgroundTransparency = 1
 	corner.AutomaticSize = Enum.AutomaticSize.XY
 	corner.Parent = gui
-	Ui.scaled(corner)
+	Ui.legacyScaled(corner)
 	local cornerLayout = Instance.new("UIListLayout")
 	cornerLayout.FillDirection = Enum.FillDirection.Horizontal
 	cornerLayout.SortOrder = Enum.SortOrder.LayoutOrder

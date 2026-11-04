@@ -9,6 +9,7 @@ local Ui = require(script.Parent.Ui)
 export type Kind =
 	"Coin"
 	| "Cog"
+	| "Gear"
 	| "Core"
 	| "Heart"
 	| "Trophy"
@@ -58,6 +59,9 @@ local function s(x: number, y: number, w: number, h: number, color: Color3, roun
 	return { x = x, y = y, w = w, h = h, color = color, round = round, turn = turn }
 end
 
+-- The Settings gear's hub.
+local STEEL_DARK = Color3.fromRGB(122, 130, 140)
+
 local function circle(x: number, y: number, d: number, color: Color3): Shape
 	return s(x, y, d, d, color, 0.5)
 end
@@ -78,6 +82,16 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			circle(0.5, 0.5, 0.7, COLOR.Brass),
 		},
 		details = { circle(0.5, 0.5, 0.5, COLOR.BrassDark), circle(0.5, 0.5, 0.26, COLOR.Ink) },
+	},
+	-- A steel gear (Settings), told apart from the brass Cog by its colour and six fat teeth.
+	Gear = {
+		filled = {
+			s(0.5, 0.5, 0.26, 0.94, STEEL, 0.15),
+			s(0.5, 0.5, 0.26, 0.94, STEEL, 0.15, 60),
+			s(0.5, 0.5, 0.26, 0.94, STEEL, 0.15, 120),
+			circle(0.5, 0.5, 0.72, STEEL),
+		},
+		details = { circle(0.5, 0.5, 0.36, STEEL_DARK), circle(0.5, 0.5, 0.22, COLOR.Ink) },
 	},
 	Core = {
 		filled = { s(0.5, 0.5, 0.6, 0.6, COLOR.Core, 0.12, 45) },

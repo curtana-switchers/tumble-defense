@@ -1,7 +1,8 @@
 --!strict
 -- Route ghosts: in the build phase (not in the test range), see-through ordinary enemies (not bosses, Ranged or Casters) walk each route new enemies take (the Enemies folder's WalkRoutes) from its
 -- spawn to the Core on a loop, one every Config.ROUTE_GHOST_SPACING studs, so players see where enemies will
--- go. They fade in at the spawn and out at the Core, and start over when the routes change. Local only.
+-- go. They fade in at the spawn and out at the Core, and start over when the routes change. Local only; the
+-- Route ghosts setting (PlayerSettings) turns them off.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -10,6 +11,7 @@ local EnemyAnimator = require(script.Parent.Parent.EnemyAnimator)
 local EnemyLook = require(script.Parent.Parent.EnemyLook)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 -- The ordinary enemy kinds (no bosses, Ranged or Casters), in a fixed order.
@@ -149,6 +151,7 @@ function RouteGhosts.start()
 		-- The test range's dummies already walk every lane.
 		local building = state:GetAttribute(MatchRules.ATTR.Phase) == "Build"
 			and state:GetAttribute(MatchRules.ATTR.Range) ~= true
+			and PlayerSettings.get("RouteGhosts") == "On"
 		if building and not connection then
 			build()
 			connection = RunService.RenderStepped:Connect(step)
@@ -160,6 +163,7 @@ function RouteGhosts.start()
 	end
 
 	state:GetAttributeChangedSignal(MatchRules.ATTR.Phase):Connect(update)
+	PlayerSettings.on("RouteGhosts", update)
 	-- The server sets every route's attributes before bumping RoutesVersion.
 	enemyFolder:GetAttributeChangedSignal(EnemyRules.ATTR.RoutesVersion):Connect(function()
 		if connection then

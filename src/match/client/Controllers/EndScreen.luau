@@ -55,7 +55,7 @@ function EndScreen.start()
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.45)
 	panel.Size = UDim2.fromOffset(WIDTH, OFFER_HEIGHT)
-	Ui.scaled(panel)
+	Ui.legacyScaled(panel)
 
 	local titleLabel = Ui.line(panel, "Title", 16, 72, nil, "Hero")
 	local detailLabel = Ui.line(panel, "Detail", 98, 32, nil, "Heading")

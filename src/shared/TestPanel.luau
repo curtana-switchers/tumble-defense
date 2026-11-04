@@ -1,6 +1,6 @@
 --!strict
--- Test builds only (Config.TEST_BUILD), for testers (TestRules.ATTR): a red TEST button on the right edge, both
--- places, opening a menu of the Test panel's tools (TestTools runs them) under the build's version. Wipe opens a
+-- Test builds only (Config.TEST_BUILD), for testers (TestRules.ATTR): a red TEST button in the top right bar
+-- (Ui.topRight, left of Settings), both places, opening a menu of the Test panel's tools (TestTools runs them) under the build's version. Wipe opens a
 -- warning with a red button to hold for TestRules.HOLD seconds; letting go early cancels.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,6 +18,7 @@ local WIDTH = 300
 local TOP = 44
 local ROW = 34
 local WARNING = 96
+local OPEN_WIDTH = 76
 
 local TestPanel = {}
 
@@ -25,17 +26,16 @@ local function build(player: Player)
 	local remote = Remotes.get("RequestTestTool")
 	local gui = Ui.screen("TestPanel", 15)
 
-	local open = Ui.button(gui, "Open", "TEST")
+	local open = Ui.button(Ui.topRight(), "Test", "TEST", "Body")
 	Ui.paint(open, COLOR.Bad)
-	open.AnchorPoint = Vector2.new(1, 0.5)
-	open.Position = UDim2.new(1, -Ui.MARGIN, 0.35, 0)
-	Ui.scaled(open)
+	open.Size = UDim2.fromOffset(OPEN_WIDTH, Ui.TOUCH)
+	open.LayoutOrder = 1
 
 	local menu = Ui.menu(gui, "Menu", `TEST v{Version}`)
 	menu.AnchorPoint = Vector2.new(0.5, 0.5)
 	menu.Position = UDim2.fromScale(0.5, 0.5)
 	menu.Visible = false
-	Ui.scaled(menu)
+	Ui.legacyScaled(menu)
 	local close = Ui.closeButton(menu)
 
 	-- The tools page and the wipe warning page.
@@ -148,7 +148,6 @@ local function build(player: Player)
 		cancel.Position = UDim2.fromOffset(Ui.PAD, TOP + WARNING + 2 * Ui.GAP + height)
 		cancel.Size = UDim2.new(1, -2 * Ui.PAD, 0, height)
 		menu.Size = UDim2.fromOffset(WIDTH, TOP + #buttons * (height + Ui.GAP) + Ui.PAD)
-		open.Size = UDim2.fromOffset(64, height)
 	end)
 
 	gui.Parent = player:WaitForChild("PlayerGui")

@@ -3,12 +3,14 @@
 -- edge motes, fewer burst particles and pop-up numbers, enemies posed less often. On when the player's graphics
 -- quality is set to Config.LOW_DETAIL_QUALITY or lower; on Automatic it switches on (for the rest of the match)
 -- once the frame rate stays under Config.LOW_DETAIL_FPS for Config.LOW_DETAIL_AFTER seconds. The LocalPlayer
--- attribute LowDetail (bool) forces it either way, for tests.
+-- attribute LowDetail (bool) forces it either way, for tests; the Detail setting (PlayerSettings: Low or High)
+-- forces it for players.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 
 local Detail = {}
 
@@ -21,6 +23,10 @@ local function read(): boolean
 	local forced = Players.LocalPlayer:GetAttribute("LowDetail")
 	if typeof(forced) == "boolean" then
 		return forced
+	end
+	local chosen = PlayerSettings.get("Detail")
+	if chosen ~= "Auto" then
+		return chosen == "Low"
 	end
 	local level = settings.SavedQualityLevel.Value
 	if level == 0 then

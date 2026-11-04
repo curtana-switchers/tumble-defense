@@ -219,7 +219,7 @@ function PerkMenu.start()
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.fromOffset(WIDTH, HEIGHT)
-	Ui.scaled(panel)
+	Ui.legacyScaled(panel)
 	local title = Ui.line(panel, "Round", 22, 26, nil, "Heading")
 	title.TextColor3 = COLOR.Coin
 	local cards: { CardView } = {}

@@ -1,11 +1,12 @@
 --!strict
 -- Client only, used by both places: every player's equipped title (TitleRules.ATTR.Equipped, Common.Titles) over
 -- their head, above Roblox's name, in brass outlined in ink, sized in studs (Config.TITLE_TAG). Redrawn when the
--- title or the character changes.
+-- title or the character changes. Hidden with the Titles over heads setting off (PlayerSettings).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local TitleRules = require(ReplicatedStorage.Shared.TitleRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
@@ -33,6 +34,7 @@ local function watch(player: Player, folder: Folder)
 		made.MaxDistance = TAG.range
 		made.LightInfluence = 0
 		made.ResetOnSpawn = false
+		made.Enabled = PlayerSettings.get("Titles") == "On"
 		local label = Instance.new("TextLabel")
 		label.Size = UDim2.fromScale(1, 1)
 		label.BackgroundTransparency = 1
@@ -63,6 +65,13 @@ function TitleTags.start()
 	local folder = Instance.new("Folder")
 	folder.Name = "TitleTags"
 	folder.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	PlayerSettings.on("Titles", function(option)
+		for _, gui in folder:GetChildren() do
+			if gui:IsA("BillboardGui") then
+				gui.Enabled = option == "On"
+			end
+		end
+	end)
 	Players.PlayerAdded:Connect(function(player)
 		watch(player, folder)
 	end)

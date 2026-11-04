@@ -547,7 +547,7 @@ function WeaponController.start()
 	bars.Size = UDim2.fromOffset(280, 74)
 	bars.BackgroundTransparency = 1
 	bars.Parent = gui
-	Ui.scaled(bars)
+	Ui.legacyScaled(bars)
 	local bar, fill, barLabel = Ui.bar(bars, "Health")
 	bar.AnchorPoint = Vector2.new(0.5, 1)
 	bar.Position = UDim2.fromScale(0.5, 1)
