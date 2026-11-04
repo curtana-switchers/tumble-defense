@@ -55,7 +55,13 @@ Queued while the user is away (2026-11-04). Answer inline or in chat; Claude rem
 5. **Shop** is its own [B] tile (8 tiles, 2 rows of 4) and a green-awning kiosk beside the Style one. Tap a picture to see everything in it.
 6. **Passes tab** sells VIP, Double XP, Loadout Presets and the Testing Range from anywhere (the Testing Range was pad-only before).
 
+### 0.4.17.2 More themes (built with these defaults)
+1. **Products**: 30 more developer products to make (Thorn/Tide/Tar/Rust/Shock/Scald x Bundle, Confetti, Core, Weapons, Traps), same suggested prices as 0.4.17.0.
+2. **Looks** (placeholders): Thorn green bark and leaves, Tide blue glass and bubbles, Tar black asphalt with amber and drips, Rust corroded metal and flakes, Shock cyan neon and quick static (Storm stays purple/yellow), Scald copper and steam.
+3. **Names**: a skin on a form already named after the theme reads "Rust Gargoyle (Rust)" (fixes "Frost Frost Gargoyle").
+
 ## Playtests
+- 🎮 0.4.17.2: scroll the Shop's 9 themes on a phone; the six new looks on traps, in hand, as confetti and on the Core.
 - 🎮 0.4.17.0: the Shop on a phone (cards, detail view, Passes tab), the themes on placed traps and in hand, confetti and the Core in a run.
 - 🎮 0.4.16.0: end screen on a phone (Keep It and XP Boost rows), the Regen Tonic and Repair All cards in a real run, the lobby boost line.
 - 🎮 0.4.15.0: buy each pass in Studio-published test (VIP gate, presets row on a phone, chat tag, VIP line), then a run for the +100 coins and x2 XP.
