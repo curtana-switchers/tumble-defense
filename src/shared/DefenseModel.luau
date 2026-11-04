@@ -1,6 +1,6 @@
 --!strict
 -- A defense's look, used by both the server (placed defenses) and the client (the placement preview): a model of
--- Parts per defense, keyed by its look (the defense id for now; skins pick another look, 0.4.8.0). Also the
+-- Parts per defense, keyed by its look (the defense id for now; skins pick another look, 0.4.9.0). Also the
 -- see-through part that shows a defense's zone.
 -- Models are built in their body's top frame: +Y out of the surface it mounts on (up off a floor, down off a
 -- ceiling, out of a wall), -Z the way it faces. The Body part is invisible; the client finds it by name.

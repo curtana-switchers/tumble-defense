@@ -11,3 +11,6 @@ roblox.yml
 
 # Personal Claude Code settings
 .claude/settings.local.json
+
+# Reference screenshots (large, local only)
+screenshot references/
