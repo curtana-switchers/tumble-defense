@@ -2,7 +2,7 @@
 -- Lobby: the party card (phone-first), shown while the player stands on a queue pad (PartyRules.ATTR.Pad). Not in
 -- a party: the pad's open parties they may join (leader's headshot, name, players, Join; at most MAX_JOIN, the
 -- fullest first) and Create Party; its X hides the card until they step off. In a party: its members' headshots
--- (the leader's rimmed in gold) and Leave. Leading it: tap a member's headshot to kick them (ConfirmBox), the size
+-- (the leader's rimmed in gold; hold or hover one for their display name and @username) and Leave. Leading it: tap a member's headshot to kick them (ConfirmBox), the size
 -- (- and +), Friends only, Cancel and Start (ConfirmBox first when the party isn't full). Every choice goes to the
 -- server as RequestParty, which mirrors the pad's parties in PartyRules.ATTR.Parties. A pad whose mode needs a pass
 -- (the Sandbox: Products.modePass) says so to a player without it, with a Robux button to buy it
@@ -62,6 +62,14 @@ local function headshot(parent: Instance, userId: number, size: number, leader: 
 	stroke.Thickness = if leader then 3 else 2
 	stroke.Parent = image
 	image.Parent = parent
+	-- A hold (or the resting mouse) names them; never a kick.
+	IconTips.hold(image, function(): IconTips.Tip?
+		local member = Players:GetPlayerByUserId(userId)
+		if not member then
+			return nil
+		end
+		return { icon = "Player", title = member.DisplayName, lines = { { text = `@{member.Name}` } } }
+	end, true)
 	if not headshots[userId] then
 		task.spawn(function()
 			local ok, content = pcall(function()
@@ -173,6 +181,9 @@ function PartyCard.start(hidden: (boolean) -> ())
 			head.Position = UDim2.fromOffset((index - 1) * (HEAD + Ui.GAP), y)
 			if leading and userId ~= player.UserId then
 				head.Activated:Connect(function()
+					if IconTips.wasHold() then
+						return
+					end
 					ConfirmBox.ask({
 						icon = "Player",
 						title = `Kick {nameOf(userId)}?`,
