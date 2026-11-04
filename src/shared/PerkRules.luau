@@ -914,12 +914,7 @@ function PerkRules.rows(card: PerkCard, weapon: Types.WeaponId?, specs: { Types.
 	return rows
 end
 
--- Names a row's icons go by in words where IconInfo's name reads wrong there.
-local WORD_NAME: { [string]: string } = { Clock = "Cooldown" }
-
-local function word(icon: string): string
-	return WORD_NAME[icon] or IconInfo.name(icon)
-end
+local word = IconInfo.word
 
 -- Row `entry` in words (the Show words setting, a held card): its icons' names with their amounts, "when" and its
 -- when icons' names, the words after in brackets; a status (or Marked) alone is "Adds Burning", or what one becomes

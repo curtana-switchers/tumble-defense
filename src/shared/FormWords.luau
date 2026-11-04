@@ -1,0 +1,141 @@
+--!strict
+-- A trap or weapon form in words, for holding its tile (IconTips): what it is, its numbers at tier 0 (as the
+-- defense card and perk rows name them: IconInfo.word), the statuses it adds and what else it does. Pure logic.
+local Config = require(script.Parent.Config)
+local IconInfo = require(script.Parent.IconInfo)
+local Types = require(script.Parent.Types)
+local UpgradeRules = require(script.Parent.UpgradeRules)
+local WeaponRules = require(script.Parent.WeaponRules)
+
+-- An icon to head it (a trap's family; nil for weapons), its name and its lines.
+export type Words = { icon: string?, title: string, lines: { string } }
+
+local short = UpgradeRules.short
+
+local FormWords = {}
+
+-- "Adds Burning, Bruised" for `statuses` (empty when none).
+local function adds(statuses: { Types.StatusId }): string?
+	if #statuses == 0 then
+		return nil
+	end
+	local names = {}
+	for _, status in statuses do
+		table.insert(names, IconInfo.word(status))
+	end
+	return `Adds {table.concat(names, ", ")}`
+end
+
+-- `list` with `status` added once.
+local function addOnce(list: { Types.StatusId }, status: Types.StatusId?)
+	if status and not table.find(list, status) then
+		table.insert(list, status)
+	end
+end
+
+local function defenseWords(id: Types.DefenseId): Words?
+	local stats = UpgradeRules.stats(id, 0)
+	if not stats then
+		return nil
+	end
+	local lines = {}
+	local surfaces = {}
+	for _, surface in stats.surfaces do
+		table.insert(surfaces, string.lower(surface))
+	end
+	table.insert(lines, `{stats.family} {string.lower(stats.kind)} · {table.concat(surfaces, " or ")}`)
+	for _, entry in UpgradeRules.listed(stats) do
+		local note = if entry.note then ` ({entry.note})` else ""
+		table.insert(lines, `{IconInfo.word(entry.stat)} {entry.text}{note}`)
+	end
+	local statuses = {}
+	addOnce(statuses, stats.status)
+	addOnce(statuses, stats.extraStatus)
+	addOnce(statuses, Config.ELEMENT_STATUS[stats.element])
+	local added = adds(statuses)
+	if added then
+		table.insert(lines, added)
+	end
+	if stats.largeStatuses then
+		local names = {}
+		for _, status in stats.largeStatuses do
+			table.insert(names, IconInfo.word(status))
+		end
+		table.insert(lines, `Big enemies get {table.concat(names, ", ")} instead`)
+	end
+	if stats.targets then
+		local most = if stats.targets == 1 then "1 enemy at a time" else `up to {stats.targets} enemies`
+		table.insert(lines, `Hits {most}{if stats.prefersLarge then ", big ones first" else ""}`)
+	end
+	if stats.contact then
+		table.insert(lines, "Hits each enemy on it every cooldown")
+	end
+	if stats.smallDamage then
+		table.insert(lines, `Small enemies take {math.floor(stats.smallDamage * 100 + 0.5)}% damage`)
+	end
+	if stats.piercesArmor then
+		table.insert(lines, "Goes through armor")
+	end
+	if stats.blocks then
+		table.insert(lines, if stats.smashable then "Blocks the way; enemies smash it" else "Blocks the way")
+	end
+	if stats.line then
+		table.insert(lines, "Drag to place a line of them")
+	end
+	if stats.cost > 0 then
+		table.insert(lines, `Costs {stats.cost} coins to place`)
+	end
+	return { icon = stats.family :: string, title = stats.displayName, lines = lines }
+end
+
+local function weaponWords(id: Types.WeaponId): Words
+	local stats = Config.WEAPONS[id]
+	local framework = WeaponRules.framework(stats)
+	local link = WeaponRules.link(stats, 1)
+	local lines = { `{framework.displayName} weapon` }
+	local function number(stat: string, value: number?, unit: string)
+		if value and value > 0 then
+			table.insert(lines, `{IconInfo.word(stat)} {short(value)}{unit}`)
+		end
+	end
+	number("Damage", link.damage, "")
+	number("Clock", link.interval, "s")
+	number("Range", link.range, " studs")
+	if framework.hit == "Arc" then
+		number("Swing", link.arc, "°")
+	end
+	number("Knockback", link.knockback, "")
+	number("Launch", link.lift, "")
+	number("Bounces", stats.bounces, "")
+	if #link.strikes > 1 then
+		table.insert(lines, `{#link.strikes} hits each attack`)
+	end
+	if stats.chain then
+		table.insert(lines, `Attacks in a combo of {#stats.chain}`)
+	end
+	local statuses = {}
+	addOnce(statuses, Config.ELEMENT_STATUS[stats.element])
+	for _, strike in link.strikes do
+		addOnce(statuses, strike.status)
+	end
+	local added = adds(statuses)
+	if added then
+		table.insert(lines, added)
+	end
+	if stats.marks then
+		table.insert(lines, `Marks enemies for {short(stats.marks)}s (towers shoot them first)`)
+	end
+	return { title = stats.displayName, lines = lines }
+end
+
+-- Form `id` (a DefenseId or WeaponId) in words, or nil when it's neither.
+function FormWords.of(id: string): Words?
+	if (Config.DEFENSES :: any)[id] then
+		return defenseWords(id :: any)
+	elseif (Config.WEAPONS :: any)[id] then
+		return weaponWords(id :: any)
+	end
+	return nil
+end
+
+return FormWords

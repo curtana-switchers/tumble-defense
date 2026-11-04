@@ -2,14 +2,16 @@
 -- Client only, used by both places: what a UI icon means, on demand. Resting the mouse on an icon (any Icons
 -- frame in a ScreenGui; not the ones over enemies) for HOVER seconds shows a tooltip with its name and line
 -- (IconInfo, as the Codex). Pressing and holding (touch or mouse) for HOLD seconds shows the same, or over a hold
--- area (`hold`: a perk card, a perks view row) the area's own tip (the card as sentences); it goes when the press
--- ends. A press that became a hold never activates the button under it: those buttons are made non-interactable
+-- area (`hold`: a perk card, a perks view row) the area's own tip (the card as sentences), or over a trap or
+-- weapon tile (a Form attribute: LoadoutBar.paintIcon, the trap bar) that form in words (FormWords); it goes when
+-- the press ends. A press that became a hold never activates the button under it: those buttons are made non-interactable
 -- until it ends, and `wasHold` tells a button's handler too. Icons behind a solid panel are left alone.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local FormWords = require(script.Parent.FormWords)
 local IconInfo = require(script.Parent.IconInfo)
 local Icons = require(script.Parent.Icons)
 local Ui = require(script.Parent.Ui)
@@ -56,15 +58,29 @@ function IconTips.iconTip(kind: string): Tip?
 	return if info then { icon = kind, title = info.name, lines = { { text = info.text } } } else nil
 end
 
--- The icon kind, hold area and buttons under screen point `point` (in input coordinates), down to the first
--- solid object that is neither.
-local function under(point: Vector2): (string?, GuiObject?, { GuiButton })
+-- Form `id` (a trap or weapon)'s tip: its family icon, name and lines (FormWords).
+function IconTips.formTip(id: string): Tip?
+	local words = FormWords.of(id)
+	if not words then
+		return nil
+	end
+	local lines = {}
+	for _, line in words.lines do
+		table.insert(lines, { text = line })
+	end
+	return { icon = words.icon, title = words.title, lines = lines }
+end
+
+-- The icon kind, hold area, form and buttons under screen point `point` (in input coordinates), down to the
+-- first solid object that is none of them.
+local function under(point: Vector2): (string?, GuiObject?, string?, { GuiButton })
 	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	if not playerGui then
-		return nil, nil, {}
+		return nil, nil, nil, {}
 	end
 	local kind: string? = nil
 	local area: GuiObject? = nil
+	local form: string? = nil
 	local buttons: { GuiButton } = {}
 	for _, object in playerGui:GetGuiObjectsAtPosition(point.X, point.Y) do
 		if object:FindFirstAncestor("IconTips") then
@@ -75,6 +91,10 @@ local function under(point: Vector2): (string?, GuiObject?, { GuiButton })
 		end
 		if not area and areas[object] then
 			area = object
+		end
+		local formId = object:GetAttribute("Form")
+		if not form and type(formId) == "string" then
+			form = formId
 		end
 		local icon = object:GetAttribute("Icon")
 		local parent = object.Parent
@@ -87,7 +107,7 @@ local function under(point: Vector2): (string?, GuiObject?, { GuiButton })
 			break
 		end
 	end
-	return kind, area, buttons
+	return kind, area, form, buttons
 end
 
 -- Call once per place.
@@ -244,9 +264,13 @@ function IconTips.start()
 			if not holding and (point - pressStart).Magnitude > SLOP then
 				pressing = nil
 			elseif not holding and os.clock() - pressAt >= HOLD then
-				local kind, area, buttons = under(pressStart)
+				local kind, area, form, buttons = under(pressStart)
 				local makeTip = if area then areas[area] else nil
-				local tip = if makeTip then makeTip() elseif kind then IconTips.iconTip(kind) else nil
+				local tip = if makeTip
+					then makeTip()
+					elseif form then IconTips.formTip(form)
+					elseif kind then IconTips.iconTip(kind)
+					else nil
 				if tip then
 					holding, held = true, true
 					for _, button in buttons do

@@ -203,6 +203,23 @@ function UpgradeRules.changes(id: Types.DefenseId, tier: number): { Change }
 	return UpgradeRules.diff(before, after)
 end
 
+-- `stats`' own numbers in SHOWN order, as an icon (`stat`), a note and "12" / "1.5s" / "8 studs"; 0s left out,
+-- Pierce and Stacks only past 1 (FormWords).
+function UpgradeRules.listed(stats: Types.DefenseStats): { { stat: Types.StatId, note: string?, text: string } }
+	local list = {}
+	for _, shown in SHOWN do
+		local value = shown.get(stats)
+		local base = if shown.stat == "Pierce" or shown.stat == "Stacks" then 1 else 0
+		if value > base then
+			table.insert(
+				list,
+				{ stat = shown.stat, note = shown.note, text = `{UpgradeRules.short(value)}{shown.unit}` }
+			)
+		end
+	end
+	return list
+end
+
 -- `number` for a card: whole, or to at most 2 decimals.
 function UpgradeRules.short(number: number): string
 	return string.format("%g", math.floor(number * 100 + 0.5) / 100)

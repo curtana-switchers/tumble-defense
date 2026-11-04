@@ -131,9 +131,15 @@ local function watchStars()
 	end)
 end
 
--- Shows item `id` (a trap or weapon) on `icon` (made by `icon`), or an empty slot's "+" for nil.
+-- Shows item `id` (a trap or weapon) on `icon` (made by `icon`), or an empty slot's "+" for nil. The icon and
+-- the button holding it carry it as their Form attribute (holding them reads it in words: IconTips).
 function LoadoutBar.paintIcon(icon: Frame, id: string?)
 	iconItems[icon] = id or ""
+	icon:SetAttribute("Form", id)
+	local holder = icon.Parent
+	if holder and holder:IsA("GuiButton") then
+		holder:SetAttribute("Form", id)
+	end
 	paintStars(icon, id)
 	local defense = id and Config.DEFENSES[id]
 	local stats = statsOf(id)

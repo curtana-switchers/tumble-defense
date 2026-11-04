@@ -1,6 +1,6 @@
 --!strict
 -- What every icon (Icons.Kind) means: its name and a short line. One source for the Codex (CodexMenu), the icon
--- tooltips (IconTips) and perk rows read as words (PerkRules.sentence). Pure data.
+-- tooltips (IconTips) and words for perk rows and forms (PerkRules.sentence, FormWords). Pure data.
 export type Info = { name: string, text: string }
 
 local INFO: { [string]: Info } = {
@@ -113,6 +113,9 @@ local INFO: { [string]: Info } = {
 	LowHp = { name = "Low HP", text = "Low on health" },
 }
 
+-- Names an icon goes by in a sentence where its own name reads wrong there.
+local WORD_NAME: { [string]: string } = { Clock = "Cooldown" }
+
 local IconInfo = {}
 
 -- Icon `kind`'s meaning, or nil when it has none.
@@ -124,6 +127,11 @@ end
 function IconInfo.name(kind: string): string
 	local info = INFO[kind]
 	return if info then info.name else kind
+end
+
+-- Icon `kind`'s name in a sentence ("Cooldown 2s", not "Time 2s").
+function IconInfo.word(kind: string): string
+	return WORD_NAME[kind] or IconInfo.name(kind)
 end
 
 return IconInfo

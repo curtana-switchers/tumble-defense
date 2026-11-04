@@ -1196,6 +1196,8 @@ function BuildController.start()
 		if weaponShown ~= weaponId then
 			weaponShown = weaponId
 			Thumbnail.show(weaponView, weaponId)
+			-- Held, the slot reads the form in words (IconTips).
+			kitButton:SetAttribute("Form", weaponId)
 		end
 
 		for index, button in buttons do
@@ -1209,6 +1211,7 @@ function BuildController.start()
 			if slotShown[index] ~= (id or false) then
 				slotShown[index] = id or false
 				Thumbnail.show(slotViews[index], id)
+				button:SetAttribute("Form", id)
 			end
 			slotPrices[index].set(if stats then "Coin" else nil, if stats then tostring(stats.cost) else "—")
 			local color = if stats and id == selected then stats.color elseif affordable then nil else COLOR.Off
