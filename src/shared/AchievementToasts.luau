@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AchievementRules = require(ReplicatedStorage.Shared.AchievementRules)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 -- Seconds between queued toasts (a toast shows for about 2.3 s).
@@ -13,7 +14,7 @@ local SPACING = 3
 
 local AchievementToasts = {}
 
-local queue: { { text: string, color: Color3 } } = {}
+local queue: { { text: string, color: Color3, sound: string } } = {}
 local showing = false
 
 local function showNext()
@@ -24,12 +25,14 @@ local function showNext()
 	end
 	showing = true
 	Ui.toast(toast.text, toast.color)
+	Sounds.play(toast.sound)
 	task.delay(SPACING, showNext)
 end
 
--- Queues a toast of `text` (green unless `color`).
-function AchievementToasts.push(text: string, color: Color3?)
-	table.insert(queue, { text = text, color = color or Ui.COLOR.Good })
+-- Queues a toast of `text` (green unless `color`), playing `sound` (Config.SOUNDS, "Achievement" unless given)
+-- as it shows.
+function AchievementToasts.push(text: string, color: Color3?, sound: string?)
+	table.insert(queue, { text = text, color = color or Ui.COLOR.Good, sound = sound or "Achievement" })
 	if not showing then
 		showNext()
 	end

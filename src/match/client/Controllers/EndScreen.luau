@@ -226,6 +226,7 @@ function EndScreen.start()
 			return a.gained > b.gained
 		end)
 		xpRows = math.min(#gains, XP_ROWS)
+		local anyRaised = false
 		for i, bar in xpBars do
 			local gain = gains[i]
 			bar.trough.Visible = gain ~= nil
@@ -249,7 +250,11 @@ function EndScreen.start()
 				bar.tags.set(tags)
 				bar.fill.Size = UDim2.fromScale(if need == 0 then 1 else into / need, 1)
 				bar.fill.BackgroundColor3 = if raised then COLOR.Coin else COLOR.Build
+				anyRaised = anyRaised or raised
 			end
+		end
+		if anyRaised then
+			Sounds.play("FormLevelUp")
 		end
 		xpTitle.frame.Visible = xpRows > 0
 		layoutResult()

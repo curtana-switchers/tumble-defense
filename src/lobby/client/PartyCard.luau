@@ -17,6 +17,7 @@ local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local COLOR = Ui.COLOR
@@ -119,6 +120,8 @@ function PartyCard.start(hidden: (boolean) -> ())
 	local drawnPrice = ""
 	local dismissed = false
 	local shown = false
+	-- Members in your party at the last refresh (0 out of one).
+	local partySize = 0
 	local refresh: () -> ()
 
 	local function send(action: PartyRules.Action, value: number?)
@@ -330,6 +333,12 @@ function PartyCard.start(hidden: (boolean) -> ())
 		body:ClearAllChildren()
 		local parties = if pad then PartyRules.decode(pad:GetAttribute(ATTR.Parties)) else {}
 		local party = PartyRules.find(parties, player.UserId)
+		-- A bloop when you join a party or someone joins yours.
+		local count = if party then #party.members else 0
+		if count > partySize then
+			Sounds.play("PartyJoin")
+		end
+		partySize = count
 		local visible = pad ~= nil and (party ~= nil or not dismissed)
 		card.Visible = visible
 		if visible ~= shown then

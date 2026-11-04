@@ -18,7 +18,7 @@ function DailyToasts.start()
 		local streak = player:GetAttribute(DailyRules.ATTR.StreakPaid)
 		if type(streak) == "number" then
 			local reward = DailyRules.describe(DailyRules.streakReward(streak))
-			AchievementToasts.push(`Login streak: day {streak}! {reward}`, Ui.COLOR.Blue)
+			AchievementToasts.push(`Login streak: day {streak}! {reward}`, Ui.COLOR.Blue, "GoalDone")
 		end
 	end
 	streakPaid()
@@ -32,7 +32,11 @@ function DailyToasts.start()
 		if loaded and newDay == day then
 			for _, goal in goals do
 				if (progress[goal.id] or 0) >= goal.goal and (known[goal.id] or 0) < goal.goal then
-					AchievementToasts.push(`Daily goal done: {goal.text}! {DailyRules.describe(goal)}`, Ui.COLOR.Blue)
+					AchievementToasts.push(
+						`Daily goal done: {goal.text}! {DailyRules.describe(goal)}`,
+						Ui.COLOR.Blue,
+						"GoalDone"
+					)
 				end
 			end
 		end
@@ -47,7 +51,7 @@ function DailyToasts.start()
 		local newDay, count, name = DailyRules.decodeHelped(player:GetAttribute(helpAttr))
 		if helpLoaded and newDay == helpDay and count > helpCount then
 			local reward = DailyRules.describe(Config.DAILY.helper)
-			AchievementToasts.push(`You helped {name} finish a daily goal! {reward}`, Ui.COLOR.Blue)
+			AchievementToasts.push(`You helped {name} finish a daily goal! {reward}`, Ui.COLOR.Blue, "GoalDone")
 		end
 		helpLoaded = true
 		helpDay, helpCount = newDay, count

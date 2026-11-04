@@ -794,6 +794,113 @@ def thunder_crack(rng):
     return clip(mix((crack, 1.0), (sizzle, 0.6), (at(boom, 0.03), 1.4), (at(low, 0.03), 0.6), (roll, 0.9)), 1.8)
 
 
+def brass(f, seconds, attack=0.02):
+    # Warm toy-trumpet note: a lowpassed square with a little vibrato.
+    n = length(seconds)
+    out, phase = [], 0.0
+    for i in range(n):
+        t = i / RATE
+        phase += 2 * math.pi * f * (1 + 0.006 * math.sin(2 * math.pi * 5.5 * t)) / RATE
+        out.append(1.0 if math.sin(phase) >= 0 else -1.0)
+    return mul(lowpass(out, f * 3), env(n, attack, 1.5))
+
+
+def sparkle(seconds, rng, count=10, lo=2500, hi=4200):
+    # Scattered tiny high chimes, thinning out.
+    parts = [([0.0], 0)]
+    for _ in range(count):
+        start = rng.uniform(0, seconds * 0.7)
+        parts.append((at(chime(rng.uniform(lo, hi), 0.2), start), rng.uniform(0.1, 0.22)))
+    return mix(*parts)
+
+
+def level_up(rng):
+    # Account level-up: a bright brass "ta-da-da-DAA" up a major arpeggio, a held chord, bells and sparkle.
+    parts = []
+    for i, f in enumerate((392, 523, 659)):
+        parts.append((at(brass(f, 0.16, 0.005), i * 0.1), 0.5))
+    for f in (523, 659, 784, 1047):
+        parts.append((at(brass(f, 0.9, 0.01), 0.3), 0.3))
+    for i, f in enumerate((1047, 1568, 2093)):
+        parts.append((at(chime(f, 0.9), 0.3 + i * 0.05), 0.35))
+    parts.append((at(sparkle(0.8, rng, 12), 0.35), 1.0))
+    return clip(mix(*parts), 1.2)
+
+
+def form_level_up(rng):
+    # A form levelled up: a quick rising three-note bell run ending on a ringing ding.
+    parts = []
+    for i, f in enumerate((784, 988, 1175)):
+        parts.append((at(chime(f, 0.25), i * 0.06), 0.4))
+    parts.append((at(chime(1568, 0.8), 0.18), 0.5))
+    parts.append((at(sparkle(0.4, rng, 5), 0.2), 0.8))
+    return mix(*parts)
+
+
+def unlock(rng):
+    # Something unlocked: a lock's two clicks, then a shimmering rise into a warm major chord.
+    click = lambda f: mul(bandpass(noise(length(0.03), rng), f, 3.0), env(length(0.03), 0.0005, 4))
+    n = length(0.35)
+    rise = mul(sweep(n, 500, 1600, 0.7, "tri"), swell(n, 0.85))
+    parts = [(click(3200), 0.6), (at(click(2400), 0.08), 0.7), (at(rise, 0.14), 0.25)]
+    for f in (523, 659, 784, 1047):
+        parts.append((at(chime(f, 1.0), 0.45), 0.35))
+    parts.append((at(sparkle(0.6, rng, 8), 0.45), 0.9))
+    return mix(*parts)
+
+
+def achievement(rng):
+    # Achievement earned: a short brass fanfare, two quick notes and a long one, over a bell chord.
+    parts = [(brass(659, 0.11, 0.005), 0.5), (at(brass(659, 0.11, 0.005), 0.12), 0.5)]
+    for f in (523, 784, 1047):
+        parts.append((at(brass(f, 0.7, 0.01), 0.24), 0.32))
+    for f in (1319, 2093):
+        parts.append((at(chime(f, 0.8), 0.24), 0.3))
+    parts.append((at(sparkle(0.6, rng, 8), 0.25), 0.8))
+    return clip(mix(*parts), 1.2)
+
+
+def goal_done(rng):
+    # A daily goal or streak day: a friendly two-note "ding-ding" up a fourth.
+    return mix((chime(1047, 0.35), 0.5), (at(chime(1397, 0.7), 0.1), 0.5), (at(sparkle(0.3, rng, 3), 0.1), 0.6))
+
+
+def menu_open(rng):
+    # A lobby menu opening: a soft rising paper swish and a small pop.
+    n = length(0.12)
+    swish = mul(bandpass(noise(n, rng), ramp(n, 1500, 4000), 2.0), swell(n, 0.7))
+    m = length(0.06)
+    pop = mul(sweep(m, 600, 1100, 1, "tri"), env(m, 0.002, 3))
+    return mix((swish, 0.5), (at(pop, 0.07), 0.45))
+
+
+def menu_close(rng):
+    # A lobby menu closing: a soft falling swish and a lower pop.
+    n = length(0.1)
+    swish = mul(bandpass(noise(n, rng), ramp(n, 3500, 1300), 2.0), swell(n, 0.4))
+    m = length(0.05)
+    pop = mul(sweep(m, 800, 450, 1, "tri"), env(m, 0.002, 3))
+    return mix((swish, 0.5), (at(pop, 0.04), 0.45))
+
+
+def party_join(rng):
+    # Someone joined your party: two bubbly bloops rising, then a soft ding.
+    parts = []
+    for i, (f0, f1) in enumerate(((350, 700), (500, 1000))):
+        m = length(0.09)
+        parts.append((at(mul(sweep(m, f0, f1, 0.7), env(m, 0.004, 2)), i * 0.08), 0.6))
+    parts.append((at(chime(1319, 0.4), 0.16), 0.35))
+    return mix(*parts)
+
+
+def ui_click(rng):
+    # A button press: a tiny soft tick.
+    m = length(0.04)
+    tick = mul(sweep(m, 1400, 900, 2, "tri"), env(m, 0.001, 4))
+    tap = mul(bandpass(noise(length(0.015), rng), 3000, 2.0), env(length(0.015), 0.0005, 3))
+    return mix((tick, 0.6), (tap, 0.4))
+
+
 # Each sound and the import batch it belongs to; a batch is one folder, assets/sounds/<batch>/, imported in
 # one go. Keep the order: a sound's seed is its place in this list.
 SOUNDS = {
@@ -860,8 +967,23 @@ SOUNDS = {
     "HedgePrick": hedge_prick,
     "StormShower": storm_shower,
     "ThunderCrack": thunder_crack,
+    "LevelUp": level_up,
+    "FormLevelUp": form_level_up,
+    "Unlock": unlock,
+    "Achievement": achievement,
+    "GoalDone": goal_done,
+    "MenuOpen": menu_open,
+    "MenuClose": menu_close,
+    "PartyJoin": party_join,
+    "UiClick": ui_click,
 }
-FIRST_OF_BATCH = {"BlasterShot": "0.1", "PunchSwing": "0.2.14.1", "SnapTilesPop": "0.3.5.1", "StormShower": "0.4.0.7"}
+FIRST_OF_BATCH = {
+    "BlasterShot": "0.1",
+    "PunchSwing": "0.2.14.1",
+    "SnapTilesPop": "0.3.5.1",
+    "StormShower": "0.4.0.7",
+    "LevelUp": "0.4.18.1",
+}
 
 
 def batches():

@@ -14,6 +14,7 @@ local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutBar = require(ReplicatedStorage.Shared.LoadoutBar)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 
@@ -162,6 +163,7 @@ function UnlockMenu.new(gui: ScreenGui): Menu
 		for _, id in unlocks do
 			if not table.find(known, id) then
 				Ui.toast(`{nameOf(id)} is yours! Pick it in your loadout`, COLOR.Good)
+				Sounds.play("Unlock")
 			end
 		end
 		known = unlocks

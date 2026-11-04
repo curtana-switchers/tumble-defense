@@ -34,6 +34,7 @@ local ShopMenu = require(script.Parent.ShopMenu)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SeasonMenu = require(script.Parent.SeasonMenu)
 local StatsMenu = require(script.Parent.StatsMenu)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UnlockMenu = require(script.Parent.UnlockMenu)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
@@ -345,6 +346,15 @@ function LobbyHud.start()
 	-- Opens menu `which` (a key of `menus`) or none (nil).
 	local function setOpen(which: string?)
 		local opening = which and not menus[which].frame.Visible
+		local wasOpen = false
+		for _, entry in menus do
+			wasOpen = wasOpen or entry.frame.Visible
+		end
+		if opening then
+			Sounds.play("MenuOpen")
+		elseif not which and wasOpen then
+			Sounds.play("MenuClose")
+		end
 		for name, entry in menus do
 			entry.frame.Visible = name == which
 			if tiles[name] then
@@ -372,6 +382,7 @@ function LobbyHud.start()
 		if which == "Loadout" then
 			local open = not LoadoutMenu.isOpen()
 			setOpen(nil)
+			Sounds.play(if open then "MenuOpen" else "MenuClose")
 			LoadoutMenu.setOpen(open)
 		else
 			setOpen(if menus[which].frame.Visible then nil else which)
