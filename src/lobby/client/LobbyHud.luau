@@ -117,14 +117,14 @@ function LobbyHud.start()
 	bottom.Size = UDim2.fromOffset(LEVEL_WIDTH + Ui.GAP + BAR_WIDTH, BAR_HEIGHT)
 	bottom.Parent = gui
 	Ui.scaled(bottom)
-	local levelLabel = Ui.label(bottom, "Level", "", "Heading")
-	levelLabel.Size = UDim2.fromOffset(LEVEL_WIDTH, BAR_HEIGHT)
-	levelLabel.TextXAlignment = Enum.TextXAlignment.Right
-	local trough, fill, barLabel = Ui.bar(bottom, "Xp")
+	local levelTag = Icons.tag(bottom, "Level", "Heading")
+	levelTag.frame.AnchorPoint = Vector2.new(1, 0.5)
+	levelTag.frame.Position = UDim2.fromOffset(LEVEL_WIDTH, BAR_HEIGHT / 2)
+	local trough, fill = Ui.bar(bottom, "Xp")
 	trough.Position = UDim2.fromOffset(LEVEL_WIDTH + Ui.GAP, 0)
 	trough.Size = UDim2.fromOffset(BAR_WIDTH, BAR_HEIGHT)
 	fill.BackgroundColor3 = COLOR.Build
-	Ui.text(barLabel, "Small")
+	local barTags = Icons.barTags(trough)
 
 	local menuGui = Ui.screen("LobbyMenus", MENU_ORDER)
 	local menu = Ui.menu(menuGui, "RewardTrack", "REWARD TRACK")
@@ -134,10 +134,10 @@ function LobbyHud.start()
 	Ui.belowTop(menu)
 	Ui.scaled(menu)
 	local close = Ui.closeButton(menu)
-	local trackLevel = Ui.label(menu, "Progress", "", "Heading")
-	trackLevel.Position = UDim2.fromOffset(Ui.PAD + 4, Ui.PAD)
-	trackLevel.Size = UDim2.fromOffset(MENU_WIDTH - 2 * Ui.PAD - Ui.TOUCH - 2 * Ui.GAP, Ui.TOUCH)
-	trackLevel.TextXAlignment = Enum.TextXAlignment.Left
+	local trackLevel = Icons.tagList(menu, "Progress", "Heading", true)
+	trackLevel.frame.AnchorPoint = Vector2.new(0, 0.5)
+	trackLevel.frame.Position = UDim2.fromOffset(Ui.PAD + 4, Ui.PAD + Ui.TOUCH / 2)
+	trackLevel.frame.Size = UDim2.fromOffset(MENU_WIDTH - 2 * Ui.PAD - Ui.TOUCH - 2 * Ui.GAP, 0)
 	local list = Ui.scroller(menu, "List")
 	list.ScrollingDirection = Enum.ScrollingDirection.X
 	list.Position = UDim2.fromOffset(Ui.PAD, Ui.HEADER)
@@ -212,12 +212,12 @@ function LobbyHud.start()
 	local function refresh()
 		local reached, into, need = AccountRules.level(number(player:GetAttribute(AccountRules.ATTR.Xp)))
 		level = reached
-		levelLabel.Text = `Lv {reached}`
-		barLabel.Text = `{into}/{need} XP`
+		levelTag.set("Level", tostring(reached))
+		barTags.set({ { icon = "Xp", text = `{into}/{need}` } })
 		fill.Size = UDim2.fromScale(into / need, 1)
 		local owned = number(player:GetAttribute(AccountRules.ATTR.Cogs))
 		cogs.set("Cog", tostring(owned))
-		trackLevel.Text = `Level {reached} · {into}/{need} XP to the next`
+		trackLevel.set({ { icon = "Level", text = tostring(reached) }, { icon = "Xp", text = `{into}/{need}` } })
 		for index, entry in trackTiles do
 			local done = not entry.past and index <= reached
 			local upcoming = index == reached + 1 or entry.past and reached >= levels

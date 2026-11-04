@@ -550,7 +550,7 @@ function MatchHud.start()
 		coreFill.Size = UDim2.fromScale(share, 1)
 		coreFill.Visible = share > 0
 		coreFill.BackgroundColor3 = COLOR.Low:Lerp(COLOR.Core, share):Lerp(Color3.new(1, 1, 1), flash)
-		coreLabel.Text = `CORE {math.ceil(hp)}/{maxHp}`
+		coreLabel.Text = `{math.ceil(hp)}/{maxHp}`
 
 		coinsLabel.Text = tostring(number(player, BuildRules.ATTR.Coins))
 		scoreTag.set("Trophy", tostring(number(state, ATTR.Score)))

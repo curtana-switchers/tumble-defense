@@ -3,9 +3,10 @@
 -- shows the live match in it; the lobby's StatsMenu a player's last run and their lifetime stats. Top: a summary
 -- row of up to 4 icon tags. Under it one list scrolls (short screens: a phone): when the view asks for it, the team
 -- table: a row per player (you highlighted)
--- with damage, kills, Core damage stopped and coins earned, and the team's totals. Then your forms, most damage
--- first: each its model (Thumbnail), name, kills, a damage bar in its elements' colours and a line of the rest
--- (knocks, slams, Juggles, pit kills, statuses…) that are above 0, then your coins, damage taken and downs.
+-- with damage, kills, Core damage stopped and coins earned (icons head the columns), and the team's totals. Then
+-- your forms, most damage first: each its model (Thumbnail), name, kills, a damage bar in its elements' colours and
+-- icon tags of the rest (knocks, slams, juggles, pit kills, statuses…) that are above 0; along the bottom your
+-- coins earned and spent, damage taken and downs as icon tags.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -18,29 +19,32 @@ local COLOR = Ui.COLOR
 local TABLE_Y = 32
 local ROW_HEIGHT = 24
 -- The team table's number columns, right of the player's name: title and width.
-local COLUMNS = {
-	{ title = "Damage", width = 90 },
-	{ title = "Kills", width = 70 },
-	{ title = "Core saved", width = 100 },
-	{ title = "Coins", width = 90 },
+local COLUMNS: { { title: string, icon: Icons.Kind, width: number } } = {
+	{ title = "Damage", icon = "Damage", width = 84 },
+	{ title = "Kills", icon = "Skull", width = 64 },
+	{ title = "CoreSaved", icon = "Core", width = 76 },
+	{ title = "Coins", icon = "Coin", width = 84 },
 }
+local HEADER_ICON = 20
+local MINUS = "−"
 local FORM_HEIGHT = 64
 local THUMB = 52
 local BAR_HEIGHT = 10
--- The extras line under a form, in this order: stat and label.
-local EXTRAS: { { stat: StatsRules.FormStat, label: string } } = {
-	{ stat = "knocks", label = "knocks" },
-	{ stat = "slams", label = "slams" },
-	{ stat = "juggles", label = "Juggles" },
-	{ stat = "pitKills", label = "pit kills" },
-	{ stat = "combos", label = "combos" },
-	{ stat = "statuses", label = "statuses" },
-	{ stat = "cc", label = "crowd control" },
-	{ stat = "assists", label = "assists" },
-	{ stat = "eliteKills", label = "Elite kills" },
-	{ stat = "bossKills", label = "boss kills" },
-	{ stat = "placed", label = "placed" },
-	{ stat = "sold", label = "sold" },
+-- The extras under a form, in this order: stat and icon (IconInfo says what each means).
+local EXTRAS: { { stat: StatsRules.FormStat, icon: Icons.Kind } } = {
+	{ stat = "knocks", icon = "Knockback" },
+	{ stat = "slams", icon = "Slam" },
+	{ stat = "juggles", icon = "Juggle" },
+	{ stat = "pitKills", icon = "Pit" },
+	{ stat = "combos", icon = "Combo" },
+	{ stat = "statuses", icon = "Status" },
+	{ stat = "cc", icon = "Control" },
+	{ stat = "assists", icon = "Assist" },
+	{ stat = "eliteKills", icon = "Elite" },
+	{ stat = "bossKills", icon = "Boss" },
+	{ stat = "coreSaved", icon = "Core" },
+	{ stat = "placed", icon = "Place" },
+	{ stat = "sold", icon = "Sell" },
 }
 
 -- What a panel shows: the summary tags (icon, text, text colour), the players (the team table, when `team`), whose
@@ -121,13 +125,14 @@ type FormRow = {
 	kills: Icons.Tag,
 	bar: Frame,
 	total: TextLabel,
-	extras: TextLabel,
+	extras: Icons.TagList,
 }
 
 local function makeFormRow(parent: Instance, form: string): FormRow
 	local frame = Instance.new("Frame")
 	frame.Name = form
 	frame.Size = UDim2.new(1, -10, 0, FORM_HEIGHT)
+	frame.AutomaticSize = Enum.AutomaticSize.Y
 	frame.BackgroundColor3 = COLOR.WoodLight
 	frame.BackgroundTransparency = 0.2
 	frame.BorderSizePixel = 0
@@ -166,11 +171,12 @@ local function makeFormRow(parent: Instance, form: string): FormRow
 	total.Position = UDim2.new(1, -Ui.PAD, 0, 23)
 	total.Size = UDim2.fromOffset(60, 22)
 	total.TextXAlignment = Enum.TextXAlignment.Right
-	local extras = Ui.label(frame, "Extras", "", "Small")
-	extras.Position = UDim2.fromOffset(x, 43)
-	extras.Size = UDim2.new(1, -x - Ui.PAD, 0, 18)
-	extras.TextXAlignment = Enum.TextXAlignment.Left
-	extras.TextColor3 = COLOR.Brass
+	local extras = Icons.tagList(frame, "Extras", "Small", true)
+	extras.frame.Position = UDim2.fromOffset(x, 42)
+	extras.frame.Size = UDim2.new(1, -x - Ui.PAD, 0, 0)
+	local padding = Instance.new("UIPadding")
+	padding.PaddingBottom = UDim.new(0, 3)
+	padding.Parent = extras.frame
 	frame.Parent = parent
 	return { frame = frame, name = name, kills = kills, bar = bar, total = total, extras = extras }
 end
@@ -202,17 +208,14 @@ local function setFormRow(row: FormRow, record: StatsRules.FormRecord, order: nu
 			segment.Parent = row.bar
 		end
 	end
-	local parts = {}
+	local tags: { Icons.TagRow } = {}
 	for _, extra in EXTRAS do
 		local value = (record :: any)[extra.stat] :: number
 		if value > 0 then
-			table.insert(parts, `{StatsRules.short(value)} {extra.label}`)
+			table.insert(tags, { icon = extra.icon, text = StatsRules.short(value), color = COLOR.Brass })
 		end
 	end
-	if record.coreSaved > 0 then
-		table.insert(parts, `{StatsRules.short(record.coreSaved)} Core saved`)
-	end
-	row.extras.Text = table.concat(parts, " · ")
+	row.extras.set(tags)
 end
 
 -- Builds a panel filling `parent`.
@@ -270,10 +273,12 @@ function StatsPanel.new(parent: Instance): Panel
 	for i, column in COLUMNS do
 		headerCells[i] = column.title
 	end
-	setRow(header, "Player", headerCells)
-	header.name.TextColor3 = COLOR.Brass
-	for _, value in header.values do
-		value.TextColor3 = COLOR.Brass
+	setRow(header, "", {})
+	-- The header's icons, right-aligned over their numbers.
+	Icons.make(header.name, "Player", HEADER_ICON).Position = UDim2.new(0, HEADER_ICON / 2, 0.5, 0)
+	for i, value in header.values do
+		local icon = Icons.make(value, COLUMNS[i].icon, HEADER_ICON)
+		icon.Position = UDim2.new(1, -HEADER_ICON / 2, 0.5, 0)
 	end
 	local teamRows: { TeamRow } = {}
 	local totalRow = makeTeamRow(tableFrame, 100, "Body")
@@ -287,10 +292,10 @@ function StatsPanel.new(parent: Instance): Panel
 	formsTitle.Size = UDim2.new(1, -Ui.PAD - 4, 0, 24)
 	formsTitle.TextXAlignment = Enum.TextXAlignment.Left
 	formsTitle.TextColor3 = COLOR.Coin
-	local youLine = Ui.label(body, "You", "", "Small")
-	youLine.AnchorPoint = Vector2.new(0, 1)
-	youLine.Position = UDim2.new(0, Ui.PAD, 1, -Ui.PAD)
-	youLine.Size = UDim2.new(1, -2 * Ui.PAD, 0, 20)
+	local youLine = Icons.tagList(body, "You", "Small", true)
+	youLine.frame.AnchorPoint = Vector2.new(0, 1)
+	youLine.frame.Position = UDim2.new(0, Ui.PAD, 1, -Ui.PAD)
+	youLine.frame.Size = UDim2.new(1, -2 * Ui.PAD, 0, 0)
 	local empty = Ui.label(list, "Empty", "", "Body")
 	empty.Size = UDim2.new(1, -10, 0, 40)
 	local formRows: { [string]: FormRow } = {}
@@ -349,15 +354,15 @@ function StatsPanel.new(parent: Instance): Panel
 				seen[item.form] = true
 			end
 			local record = mine.record
-			youLine.Text = string.format(
-				"You: %s coins earned · %s spent · %s damage taken · %s downs",
-				StatsRules.short(record.coinsEarned),
-				StatsRules.short(record.coinsSpent),
-				StatsRules.short(record.damageTaken),
-				StatsRules.short(record.downs)
-			)
+			youLine.set({
+				{ icon = "Player", text = "" },
+				{ icon = "Coin", text = `+{StatsRules.short(record.coinsEarned)}`, color = COLOR.Health },
+				{ icon = "Coin", text = `{MINUS}{StatsRules.short(record.coinsSpent)}`, color = COLOR.Warn },
+				{ icon = "Hurt", text = StatsRules.short(record.damageTaken) },
+				{ icon = "Down", text = StatsRules.short(record.downs) },
+			})
 		else
-			youLine.Text = ""
+			youLine.set({})
 		end
 		for form, row in formRows do
 			if not seen[form] then

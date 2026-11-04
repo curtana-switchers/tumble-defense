@@ -12,6 +12,8 @@ export type Setting = {
 	default: string,
 	-- Only matters with a keyboard (hidden on touch-only screens).
 	keyboard: boolean?,
+	-- Not in the menu: remembered for the player (a one-time hint shown).
+	hidden: boolean?,
 }
 
 local ON_OFF = { "On", "Off" }
@@ -27,6 +29,10 @@ SettingsRules.LIST = table.freeze({
 	{ id = "Titles", text = "Titles over heads", options = ON_OFF, default = "On" },
 	{ id = "Blur", text = "Menu blur", options = ON_OFF, default = "On" },
 	{ id = "KeyHints", text = "Key hints", options = ON_OFF, default = "On", keyboard = true },
+	-- Perk cards as sentences instead of icon rows.
+	{ id = "ShowWords", text = "Show words", options = ON_OFF, default = "Off" },
+	-- The first perk pick's "Hold a card" hint, Off once shown.
+	{ id = "HoldHint", text = "Hold hint", options = ON_OFF, default = "On", hidden = true },
 } :: { Setting })
 
 -- Each UI Scale option's multiplier.

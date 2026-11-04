@@ -90,14 +90,15 @@ function DailyMenu.new(gui: ScreenGui): Menu
 		cogs.Position = UDim2.fromOffset(0, 56)
 		cogs.Size = UDim2.new(1, 0, 0, 20)
 		cogs.TextColor3 = COLOR.Brass
-		local xp = Ui.label(frame, "Xp", `+{reward.xp} XP`, "Small")
-		xp.Position = UDim2.fromOffset(0, 74)
-		xp.Size = UDim2.new(1, 0, 0, 18)
-		xp.TextColor3 = COLOR.Build
+		local xp = Icons.tag(frame, "Xp", "Small")
+		xp.set("Xp", `+{reward.xp}`)
+		xp.frame.AnchorPoint = Vector2.new(0.5, 0)
+		xp.frame.Position = UDim2.new(0.5, 0, 0, 74)
+		xp.label.TextColor3 = COLOR.Build
 		days[index] = { frame = frame, stroke = stroke, name = name }
 	end
 
-	type Row = { frame: Frame, stroke: UIStroke, text: TextLabel, reward: TextLabel, fill: Frame, bar: TextLabel }
+	type Row = { frame: Frame, stroke: UIStroke, text: TextLabel, reward: Icons.TagList, fill: Frame, bar: TextLabel }
 	local rows: { Row } = {}
 	for index = 1, Config.DAILY.goals do
 		local frame, stroke = card(list, `Goal{index}`)
@@ -105,11 +106,9 @@ function DailyMenu.new(gui: ScreenGui): Menu
 		text.Position = UDim2.fromOffset(Ui.PAD, 7)
 		text.Size = UDim2.new(1, -BAR_WIDTH - 3 * Ui.PAD, 0, 22)
 		text.TextXAlignment = Enum.TextXAlignment.Left
-		local reward = Ui.label(frame, "Reward", "", "Small")
-		reward.Position = UDim2.fromOffset(Ui.PAD, 30)
-		reward.Size = UDim2.new(1, -BAR_WIDTH - 3 * Ui.PAD, 0, 20)
-		reward.TextXAlignment = Enum.TextXAlignment.Left
-		reward.TextColor3 = COLOR.Coin
+		local reward = Icons.tagList(frame, "Reward", "Small", true)
+		reward.frame.Position = UDim2.fromOffset(Ui.PAD, 31)
+		reward.frame.Size = UDim2.new(1, -BAR_WIDTH - 3 * Ui.PAD, 0, 0)
 		local trough, fill, bar = Ui.bar(frame, "Progress")
 		trough.AnchorPoint = Vector2.new(1, 0.5)
 		trough.Position = UDim2.new(1, -Ui.PAD, 0.5, 0)
@@ -143,7 +142,7 @@ function DailyMenu.new(gui: ScreenGui): Menu
 				local done = count >= goal.goal
 				finished += if done then 1 else 0
 				row.text.Text = goal.text
-				row.reward.Text = DailyRules.describe(goal)
+				row.reward.set(DailyRules.tags(goal) :: any)
 				row.frame.BackgroundColor3 = if done then COLOR.Good else COLOR.WoodLight
 				row.stroke.Color = if done then COLOR.Brass else COLOR.BrassDark
 				row.fill.Size = UDim2.fromScale(count / goal.goal, 1)

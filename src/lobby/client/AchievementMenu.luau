@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AchievementRules = require(ReplicatedStorage.Shared.AchievementRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local TitleRules = require(ReplicatedStorage.Shared.TitleRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -95,11 +96,10 @@ function AchievementMenu.new(gui: ScreenGui): Menu
 		text.Position = UDim2.fromOffset(Ui.PAD, 24)
 		text.Size = UDim2.new(1, -BAR_WIDTH - 3 * Ui.PAD, 0, 18)
 		text.TextXAlignment = Enum.TextXAlignment.Left
-		local reward = Ui.label(frame, "Reward", AchievementRules.describe(achievement), "Small")
-		reward.Position = UDim2.fromOffset(Ui.PAD, 42)
-		reward.Size = UDim2.new(1, -BAR_WIDTH - 3 * Ui.PAD, 0, 18)
-		reward.TextXAlignment = Enum.TextXAlignment.Left
-		reward.TextColor3 = COLOR.Coin
+		local reward = Icons.tagList(frame, "Reward", "Small", true)
+		reward.frame.Position = UDim2.fromOffset(Ui.PAD, 42)
+		reward.frame.Size = UDim2.new(1, -BAR_WIDTH - 3 * Ui.PAD, 0, 0)
+		reward.set(AchievementRules.tags(achievement) :: any)
 		local trough, fill, bar = Ui.bar(frame, "Progress")
 		trough.AnchorPoint = Vector2.new(1, 0.5)
 		trough.Position = UDim2.new(1, -Ui.PAD, 0.5, 0)

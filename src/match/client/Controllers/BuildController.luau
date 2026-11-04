@@ -410,13 +410,17 @@ function BuildController.start()
 	cardTitle.Position = UDim2.fromOffset(Ui.PAD, 6)
 	cardTitle.Size = UDim2.fromOffset(CARD_TITLE_WIDTH, 26)
 	cardTitle.TextXAlignment = Enum.TextXAlignment.Left
-	local cardState = Icons.tag(card, "State")
+	-- Its health and what's wrong with it (Broken, Dazed, repairing), right of the title.
+	local cardState = Icons.tagList(card, "State", "Body", true)
 	cardState.frame.AnchorPoint = Vector2.new(1, 0)
-	cardState.frame.Position = UDim2.new(1, -Ui.PAD, 0, 6)
-	-- Its own match stats (StatsService): damage and kills.
-	local cardStats = Icons.tag(card, "Stats", "Small")
+	cardState.frame.Position = UDim2.new(1, -Ui.PAD, 0, 8)
+	cardState.frame.Size = UDim2.fromOffset(BAR_WIDTH - CARD_TITLE_WIDTH - 2 * Ui.PAD, 0)
+	local stateList = cardState.frame:FindFirstChildOfClass("UIListLayout") :: UIListLayout
+	stateList.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	-- Its tier and own match stats (StatsService): kills and damage.
+	local cardStats = Icons.tagList(card, "Stats", "Small", true)
 	cardStats.frame.Position = UDim2.fromOffset(Ui.PAD, 34)
-	cardStats.label.TextColor3 = COLOR.Brass
+	cardStats.frame.Size = UDim2.new(1, -2 * Ui.PAD, 0, 0)
 	-- The next tier's gains as stat icons, wrapping onto a second line.
 	local cardNext = Icons.tagList(card, "Next", "Body", true)
 	cardNext.frame.Position = UDim2.fromOffset(Ui.PAD, 56)
@@ -714,27 +718,34 @@ function BuildController.start()
 			return
 		end
 		local upgradable = #stats.upgrades > 0
-		cardTitle.Text = if upgradable
-			then `{stats.displayName} · Tier {tier}/{UpgradeRules.MAX_TIER}`
-			else stats.displayName
+		cardTitle.Text = stats.displayName
 		local time = workspace:GetServerTimeNow()
 		local hp, maxHp, repairCost, repairing = condition(defense)
 		local broken = defense:GetAttribute(ATTR.Broken) == true
 		local dazedFor = (defense:GetAttribute(ATTR.DazedUntil) :: number? or 0) - time
 		local repairFor = math.max((defense:GetAttribute(ATTR.RepairEnd) :: number? or 0) - time, 0)
-		local status = if repairing
-			then `Repairing · {math.ceil(repairFor)}s`
-			elseif broken then "BROKEN"
-			elseif dazedFor > 0 then `Dazed · {math.ceil(dazedFor)}s`
-			else "Working"
-		cardState.set("Heart", `{math.ceil(hp)}/{maxHp} · {status}`)
-		cardState.label.TextColor3 = if broken then COLOR.Bad else COLOR.Cream
+		local health: { Icons.TagRow } =
+			{ { icon = "Heart", text = `{math.ceil(hp)}/{maxHp}`, color = if broken then COLOR.Bad else nil } }
+		if repairing then
+			table.insert(health, { icon = "Repair", text = `{math.ceil(repairFor)}s` })
+		elseif broken then
+			table.insert(health, { icon = "Broken", text = "", color = COLOR.Bad })
+		elseif dazedFor > 0 then
+			table.insert(health, { icon = "Dazed", text = `{math.ceil(dazedFor)}s` })
+		end
+		cardState.set(health)
 		local damage = defense:GetAttribute(StatsRules.ATTR.Damage) :: number? or 0
 		local kills = defense:GetAttribute(StatsRules.ATTR.Kills) :: number? or 0
-		cardStats.set("Skull", `{kills} kills · {StatsRules.short(damage)} damage`)
+		local tags: { Icons.TagRow } = {}
+		if upgradable then
+			table.insert(tags, { icon = "Tier", text = `{tier}/{UpgradeRules.MAX_TIER}`, color = COLOR.Brass })
+		end
+		table.insert(tags, { icon = "Skull", text = tostring(kills), color = COLOR.Brass })
+		table.insert(tags, { icon = "Damage", text = StatsRules.short(damage), color = COLOR.Brass })
+		cardStats.set(tags)
 		local nextTier = UpgradeRules.nextTier(id, tier)
 		if nextTier then
-			local rows: { Icons.TagRow } = { { text = `Tier {tier + 1}:`, color = COLOR.Brass } }
+			local rows: { Icons.TagRow } = { { icon = "Tier", text = `{tier + 1}:`, color = COLOR.Brass } }
 			for _, change in UpgradeRules.changes(id, tier) do
 				local value = UpgradeRules.value(change)
 				table.insert(rows, {

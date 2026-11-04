@@ -1,0 +1,129 @@
+--!strict
+-- What every icon (Icons.Kind) means: its name and a short line. One source for the Codex (CodexMenu), the icon
+-- tooltips (IconTips) and perk rows read as words (PerkRules.sentence). Pure data.
+export type Info = { name: string, text: string }
+
+local INFO: { [string]: Info } = {
+	-- Money.
+	Coin = { name = "Coins", text = "Spent this match on traps, upgrades and the shop" },
+	Cog = { name = "Cogs", text = "Kept between matches; unlock forms in the lobby" },
+	-- Trap families.
+	Kinetic = { name = "Kinetic", text = "Moves enemies: launches, swings and knocks" },
+	Elemental = { name = "Elemental", text = "Fire, frost and storms that burn, chill or soak" },
+	Rune = { name = "Rune", text = "Glyphs on the floor that trigger under enemies" },
+	Sentry = { name = "Sentry", text = "Towers that shoot enemies in range" },
+	Barricade = { name = "Barricade", text = "Blocks the way; enemies walk around it" },
+	Mechanical = { name = "Mechanical", text = "Contraptions: wheels, crushers and machines" },
+	-- Stats.
+	Damage = { name = "Damage", text = "Damage per hit, or damage dealt" },
+	Clock = { name = "Time", text = "Cooldown between hits (less is faster), time left, or how long" },
+	Range = { name = "Range", text = "How far it reaches or shoots" },
+	Knockback = { name = "Knockback", text = "How far a hit shoves enemies; knocks dealt" },
+	Launch = { name = "Launch", text = "How high a hit throws enemies" },
+	Heart = { name = "Health", text = "How much you or a defense can take" },
+	Swing = { name = "Swing width", text = "How wide a swing reaches" },
+	Pierce = { name = "Pierce", text = "Enemies one shot goes through" },
+	Bounces = { name = "Bounces", text = "Enemies a throw bounces on to" },
+	Area = { name = "Area", text = "Blast or puddle size" },
+	Chain = { name = "Chain", text = "How far lightning or a hit jumps on" },
+	Stacks = { name = "Stacks", text = "Status stacks each hit adds" },
+	Volley = { name = "Volley", text = "Arrows per volley" },
+	-- Perk row conditions.
+	Crit = { name = "Crit", text = "A critical hit: extra damage, or the chance of one" },
+	Trap = { name = "Trap", text = "One of your traps" },
+	Speed = { name = "Speed", text = "How fast you or enemies move" },
+	Shield = { name = "Toughness", text = "Less damage taken" },
+	AimFirst = { name = "Aim first", text = "Towers shoot these first" },
+	Stop = { name = "Stop", text = "Stops attacks, spells and bow shots" },
+	-- Shop.
+	Place = { name = "Place", text = "What a trap costs each time you place it; traps placed" },
+	Swap = { name = "Swap", text = "A bought weapon replaces the one you hold" },
+	Preview = { name = "Preview", text = "Not unlocked yet: yours for this run only" },
+	Dice = { name = "Reroll", text = "New offers in the shop" },
+	-- Match.
+	Core = { name = "Core", text = "Defend it: the run is lost when it breaks" },
+	Wave = { name = "Wave", text = "The wave you're on" },
+	Trophy = { name = "Score", text = "The team's score" },
+	Upgrade = { name = "Upgrade", text = "Raise a defense to its next tier" },
+	Repair = { name = "Repair", text = "Fix a damaged or broken defense" },
+	Sell = { name = "Sell", text = "Sell a defense for some coins back; traps sold" },
+	Tier = { name = "Tier", text = "A defense's upgrade tier" },
+	Broken = { name = "Broken", text = "Out of health: does nothing until repaired" },
+	Dazed = { name = "Dazed", text = "Knocked out by an enemy for a few seconds" },
+	Player = { name = "Player", text = "A player" },
+	-- Progress.
+	Xp = { name = "XP", text = "Experience: fills your level" },
+	Level = { name = "Level", text = "Your account or a form's level" },
+	Star = { name = "Mastery star", text = "Earned at a form's top levels" },
+	-- Match stats.
+	Slam = { name = "Slams", text = "Enemies thrown into the ground" },
+	Juggle = { name = "Juggles", text = "Enemies hit again while in the air" },
+	Pit = { name = "Pit kills", text = "Enemies knocked into a pit" },
+	Combo = { name = "Combos", text = "Two statuses set each other off" },
+	Status = { name = "Statuses", text = "Statuses put on enemies" },
+	Control = { name = "Crowd control", text = "Enemies held, slowed or stopped" },
+	Assist = { name = "Assists", text = "Enemies you hurt that someone else then killed" },
+	Down = { name = "Downs", text = "Times you were knocked down" },
+	Hurt = { name = "Damage taken", text = "Damage you took" },
+	-- Perks.
+	Technique = { name = "Technique", text = "Weapon: changes how you attack" },
+	Infusion = { name = "Infusion", text = "Weapon: your attacks add fire, ice and more" },
+	Synergy = { name = "Synergy", text = "Stronger against a status; pairs with the traps and weapons shown" },
+	Specialization = { name = "Specialization", text = "A trap you placed works differently" },
+	Boon = { name = "Boon", text = "For you this run: speed, toughness or coins" },
+	Dare = { name = "Dare", text = "Harder waves for the whole team, for a reward" },
+	-- Menus.
+	Gift = { name = "Reward track", text = "What each account level pays" },
+	Lock = { name = "Unlocks", text = "Unlock weapons and traps for good" },
+	Medal = { name = "Awards", text = "Achievements and titles" },
+	Calendar = { name = "Daily", text = "Today's goals and your login streak" },
+	Chart = { name = "Stats", text = "Your runs and your last match" },
+	Loadout = { name = "Loadout", text = "Your weapon and starter traps" },
+	Menu = { name = "Menu", text = "Perks, stats, the Codex and surrender" },
+	Gear = { name = "Settings", text = "Sound, UI size and more" },
+	-- Statuses.
+	Frozen = { name = "Frozen", text = "Frozen solid: can't move or attack" },
+	Electrocuted = { name = "Electrocuted", text = "Shock on a wet enemy: stunned; spreads to wet ones" },
+	Shocked = { name = "Shocked", text = "Stunned for a moment" },
+	Rooted = { name = "Rooted", text = "Held in place" },
+	Staggered = { name = "Staggered", text = "Its attack is stopped; it keeps walking" },
+	Burning = { name = "Burning", text = "Burns; water puts it out" },
+	Bruised = { name = "Bruised", text = "Hurts for a while" },
+	Scalded = { name = "Scalded", text = "Steam's light burn; water won't put it out" },
+	Chilled = { name = "Chilled", text = "Slowed; full stacks freeze it" },
+	Slowed = { name = "Slowed", text = "Moves slower" },
+	Tarred = { name = "Tarred", text = "Stuck in tar: moves much slower" },
+	Rusted = { name = "Rusted", text = "Armor breaks faster; heavy and physical hits hurt more" },
+	Exposed = { name = "Exposed", text = "Takes more damage" },
+	Weakened = { name = "Weakened", text = "Deals less damage" },
+	Hushed = { name = "Hushed", text = "Its aura is off" },
+	Wet = { name = "Wet", text = "Puts out burning; shock or ice on it set off combos" },
+	Slippery = { name = "Slippery", text = "On ice: knocks send it further" },
+	-- Enemies.
+	Elite = { name = "Elite", text = "Bigger and tougher, with a trait" },
+	Boss = { name = "Boss", text = "The wave's boss" },
+	Armor = { name = "Armor", text = "Wears armor that takes hits first" },
+	Aura = { name = "Aura", text = "Helps the enemies near it" },
+	Marked = { name = "Marked", text = "Towers shoot it first" },
+	Skull = { name = "Enemies", text = "Any enemy, or a kill" },
+	Caster = { name = "Caster", text = "Casts spells" },
+	Ranged = { name = "Ranged", text = "Shoots from afar" },
+	Big = { name = "Big", text = "Large enemies" },
+	Airborne = { name = "Airborne", text = "Flying or sliding from a knock" },
+	LowHp = { name = "Low HP", text = "Low on health" },
+}
+
+local IconInfo = {}
+
+-- Icon `kind`'s meaning, or nil when it has none.
+function IconInfo.get(kind: string): Info?
+	return INFO[kind]
+end
+
+-- Icon `kind`'s name (the kind itself when it has none).
+function IconInfo.name(kind: string): string
+	local info = INFO[kind]
+	return if info then info.name else kind
+end
+
+return IconInfo

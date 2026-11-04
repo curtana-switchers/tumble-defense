@@ -106,6 +106,15 @@ function AchievementRules.newlyEarned(earned: { string }, counts: { [string]: nu
 	return new
 end
 
+-- What `achievement` pays as icon tags (Icons.TagRow): Cog "+100", a Medal before its title's name.
+function AchievementRules.tags(achievement: Achievement): { { icon: string, text: string } }
+	local tags = { { icon = "Cog", text = `+{achievement.cogs}` } }
+	if achievement.title then
+		table.insert(tags, { icon = "Medal", text = Config.TITLES[achievement.title] })
+	end
+	return tags
+end
+
 -- What `achievement` pays, in words: "+100 Cogs · Title: Victor".
 function AchievementRules.describe(achievement: Achievement): string
 	local text = `+{achievement.cogs} Cogs`

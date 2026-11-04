@@ -92,6 +92,22 @@ export type Kind =
 	| "Armor"
 	| "Aura"
 	| "Marked"
+	-- Defenses, progress and match stats.
+	| "Tier"
+	| "Broken"
+	| "Dazed"
+	| "Xp"
+	| "Level"
+	| "Star"
+	| "Slam"
+	| "Juggle"
+	| "Pit"
+	| "Combo"
+	| "Status"
+	| "Control"
+	| "Assist"
+	| "Down"
+	| "Hurt"
 
 export type Tag = {
 	frame: Frame,
@@ -176,6 +192,7 @@ local WHITE = Color3.fromRGB(255, 255, 255)
 -- Enemies (goblin green), Elite gold, an aura's glow, the Marked tag's red.
 local ENEMY = Color3.fromRGB(120, 175, 80)
 local AURA = Color3.fromRGB(110, 255, 190)
+local XP = Color3.fromRGB(90, 200, 120)
 local MARK = Color3.fromRGB(255, 80, 70)
 
 -- A ">" chevron centred on `x` (Speed).
@@ -204,6 +221,25 @@ end
 -- A kite shield in `color` (Shield, Exposed).
 local function shield(color: Color3): { Shape }
 	return { s(0.5, 0.38, 0.72, 0.5, color, 0.2), s(0.5, 0.58, 0.5, 0.5, color, 0.15, 45) }
+end
+
+-- A "^" centred on (`x`, `y`) in `color` (Tier, Level, Slam's head upside down with `down`).
+local function caret(x: number, y: number, color: Color3, down: boolean?): { Shape }
+	local turn = if down then -45 else 45
+	return { s(x - 0.1, y, 0.13, 0.34, color, 0.4, turn), s(x + 0.1, y, 0.13, 0.34, color, 0.4, -turn) }
+end
+
+-- A five-armed star around (0.5, 0.55) in `color` (mastery).
+local function star(color: Color3): { Shape }
+	local shapes = { circle(0.5, 0.55, 0.5, color) }
+	for arm = 0, 4 do
+		local angle = math.rad(arm * 72)
+		table.insert(
+			shapes,
+			s(0.5 + 0.26 * math.sin(angle), 0.55 - 0.26 * math.cos(angle), 0.2, 0.4, color, 0.1, arm * 72)
+		)
+	end
+	return shapes
 end
 
 local function join(...: { Shape }): { Shape }
@@ -904,6 +940,97 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			circle(0.7, 0.75, 0.2, COLOR.Good),
 		},
 	},
+	-- Three brass carets stacked (a defense's tier).
+	Tier = { filled = join(caret(0.5, 0.26, COLOR.Brass), caret(0.5, 0.5, COLOR.Brass), caret(0.5, 0.74, COLOR.Brass)) },
+	-- A stone block split in two, the halves tipped apart.
+	Broken = {
+		filled = { s(0.3, 0.58, 0.34, 0.6, STONE, 0.1, -10), s(0.72, 0.54, 0.34, 0.6, STONE, 0.1, 12) },
+		details = { s(0.3, 0.44, 0.2, 0.06, COLOR.Grey), s(0.72, 0.4, 0.2, 0.06, COLOR.Grey) },
+	},
+	-- A stone block with stars circling over it (a dazed defense; Staggered is a ring without the block).
+	Dazed = {
+		filled = {
+			s(0.5, 0.74, 0.6, 0.4, STONE, 0.15),
+			s(0.2, 0.32, 0.2, 0.2, DIZZY, 0.05, 45),
+			s(0.5, 0.18, 0.2, 0.2, DIZZY, 0.05, 45),
+			s(0.8, 0.32, 0.2, 0.2, DIZZY, 0.05, 45),
+		},
+	},
+	-- A green orb with a cream plus (experience).
+	Xp = {
+		filled = { circle(0.5, 0.5, 0.84, XP) },
+		details = {
+			s(0.5, 0.5, 0.42, 0.13, COLOR.Cream, 0.4),
+			s(0.5, 0.5, 0.13, 0.42, COLOR.Cream, 0.4),
+			circle(0.3, 0.3, 0.12, WHITE),
+		},
+	},
+	-- A blue disc with a cream caret over a bar (a level).
+	Level = {
+		filled = { circle(0.5, 0.5, 0.88, COLOR.Blue) },
+		details = join(caret(0.5, 0.42, COLOR.Cream), { s(0.5, 0.7, 0.42, 0.1, COLOR.Cream, 0.5) }),
+	},
+	-- A gold five-armed star (mastery; Crit is a four-pointed spark).
+	Star = { filled = star(COLOR.Coin), details = { circle(0.42, 0.47, 0.14, Color3.fromRGB(255, 240, 170)) } },
+	-- An arrow down onto the ground.
+	Slam = {
+		filled = join(
+			{ s(0.5, 0.88, 0.9, 0.1, COLOR.Brass, 0.5), s(0.5, 0.34, 0.18, 0.44, COLOR.Combat, 0.3) },
+			caret(0.5, 0.58, COLOR.Combat, true)
+		),
+	},
+	-- Three balls in an arc.
+	Juggle = {
+		filled = {
+			circle(0.2, 0.64, 0.3, COLOR.Combat),
+			circle(0.5, 0.26, 0.3, COLOR.Build),
+			circle(0.8, 0.64, 0.3, COLOR.Health),
+		},
+	},
+	-- An enemy over a dark hole with a stone rim.
+	Pit = {
+		filled = { s(0.5, 0.68, 0.92, 0.44, STONE, 0.5), circle(0.5, 0.3, 0.32, ENEMY) },
+		details = { s(0.5, 0.7, 0.7, 0.28, COLOR.Ink, 0.5) },
+	},
+	-- Fire and water overlapping with a spark (two statuses setting each other off).
+	Combo = {
+		filled = {
+			circle(0.34, 0.6, 0.54, FIRE),
+			circle(0.66, 0.6, 0.54, WET),
+			s(0.5, 0.24, 0.26, 0.26, SPARK, 0.1, 45),
+		},
+	},
+	-- Three small status dots: fire, ice and a spark.
+	Status = {
+		filled = { circle(0.28, 0.68, 0.38, FIRE), circle(0.72, 0.68, 0.38, ICE), circle(0.5, 0.3, 0.38, SPARK) },
+	},
+	-- An enemy held in a ring of vines (crowd control).
+	Control = {
+		filled = { circle(0.5, 0.5, 0.88, VINE) },
+		details = { circle(0.5, 0.5, 0.56, COLOR.Ink), circle(0.5, 0.5, 0.34, ENEMY) },
+	},
+	-- Two players, one behind the other.
+	Assist = {
+		filled = {
+			circle(0.66, 0.28, 0.32, STEEL),
+			s(0.66, 0.64, 0.5, 0.34, STEEL, 0.5),
+			circle(0.38, 0.38, 0.34, COLOR.Cream),
+			s(0.38, 0.78, 0.56, 0.36, COLOR.Cream, 0.5),
+		},
+	},
+	-- A player lying down under a star.
+	Down = {
+		filled = {
+			circle(0.2, 0.68, 0.3, COLOR.Cream),
+			s(0.6, 0.72, 0.6, 0.26, COLOR.Cream, 0.5),
+			s(0.6, 0.3, 0.2, 0.2, DIZZY, 0.05, 45),
+		},
+	},
+	-- A cracked red heart (damage taken).
+	Hurt = {
+		filled = heart(COLOR.Low),
+		details = { s(0.45, 0.4, 0.07, 0.3, COLOR.Ink, 0, -25), s(0.53, 0.64, 0.07, 0.28, COLOR.Ink, 0, 25) },
+	},
 	-- Three rising bars on a base line (stats).
 	Chart = {
 		filled = {
@@ -946,6 +1073,16 @@ end
 -- True when `name` is a Kind with a drawing (a trap family may not have one).
 function Icons.has(name: string): boolean
 	return (DRAWINGS :: any)[name] ~= nil
+end
+
+-- Every kind with a drawing, sorted (tests: each has a meaning in IconInfo).
+function Icons.kinds(): { Kind }
+	local all: { Kind } = {}
+	for kind in DRAWINGS do
+		table.insert(all, kind)
+	end
+	table.sort(all)
+	return all
 end
 
 -- Trap family `family`'s icon, or nil when it has none (show its name instead).
@@ -1063,6 +1200,22 @@ function Icons.tagList(parent: Instance, name: string, role: Ui.TextRole?, acros
 		end
 	end
 	return { frame = frame, set = set }
+end
+
+-- Tags side by side, centred inside bar `trough` (Ui.bar) over its fill, in place of its label.
+function Icons.barTags(trough: Frame): TagList
+	local tags = Icons.tagList(trough, "Tags", "Small", true)
+	tags.frame.AnchorPoint = Vector2.new(0, 0.5)
+	tags.frame.Position = UDim2.fromScale(0, 0.5)
+	tags.frame.Size = UDim2.fromScale(1, 0)
+	tags.frame.ZIndex = 2
+	local list = tags.frame:FindFirstChildOfClass("UIListLayout") :: UIListLayout
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	local label = trough:FindFirstChild("Label")
+	if label then
+		label:Destroy()
+	end
+	return tags
 end
 
 return Icons

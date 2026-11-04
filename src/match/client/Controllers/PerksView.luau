@@ -4,7 +4,7 @@
 -- A scrolling list in sections: the weapon's threads (Techniques, Infusions, Synergies; ones the current weapon
 -- can't use marked idle), trap Specializations by form, run Boons, and the team's Dares (MatchState). Each row
 -- has its kind's badge (PerkMenu.KIND_COLOR, Icons), name, what it goes on and its icon rows (PerkRules.rows
--- as percentages, drawn by PerkRows as on the perk cards). It frees the
+-- as percentages, drawn by PerkRows as on the perk cards; held, as sentences: IconTips). It frees the
 -- cursor while opened by its button (CameraController.setMenuOpen; held, it doesn't) and closes when the HUD hides.
 -- Phone-first: the shop's size (Ui.fullScreen, LoadoutMenu.SIZE) over a backdrop that hides the HUD, the X inside
 -- its corner.
@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
+local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
@@ -177,7 +178,11 @@ local function makeRow(list: Instance, order: number, entry: Entry)
 	stack.Parent = row
 	local rows = PerkRows.new(stack, "Rows")
 	rows.frame.Size = UDim2.fromScale(1, 0)
-	rows.set(PerkRules.rows({ perk = entry.perk }))
+	local perkRows = PerkRules.rows({ perk = entry.perk })
+	rows.set(perkRows)
+	IconTips.hold(row, function()
+		return PerkRows.tip(stats.kind, stats.displayName, perkRows)
+	end)
 	row.Parent = list
 end
 

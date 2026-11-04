@@ -93,6 +93,11 @@ function DailyRules.streakReward(streak: number): Reward
 	return cycle[(math.max(streak, 1) - 1) % #cycle + 1]
 end
 
+-- `reward` as icon tags (Icons.TagRow): Cog "+40", Xp "+75".
+function DailyRules.tags(reward: Reward): { { icon: string, text: string } }
+	return { { icon = "Cog", text = `+{reward.cogs}` }, { icon = "Xp", text = `+{reward.xp}` } }
+end
+
 -- `reward` in words: "+40 Cogs · +75 XP".
 function DailyRules.describe(reward: Reward): string
 	return `+{reward.cogs} Cogs · +{reward.xp} XP`

@@ -7,6 +7,7 @@
 -- Specializations change a trap's stats through `specialize` (a hunter's `prey`: `isPrey`, `preyDamage`); Dares change spawns through `dareSpawn` and `dareExtra` and pay through
 -- `dareReward` and `dareWaveCoins`.
 local Config = require(script.Parent.Config)
+local IconInfo = require(script.Parent.IconInfo)
 local Types = require(script.Parent.Types)
 local UpgradeRules = require(script.Parent.UpgradeRules)
 local WeaponRules = require(script.Parent.WeaponRules)
@@ -911,6 +912,65 @@ function PerkRules.rows(card: PerkCard, weapon: Types.WeaponId?, specs: { Types.
 		table.insert(rows, { parts = { { icon = "Synergy", text = "" } }, tone = "Info", pairs = paired })
 	end
 	return rows
+end
+
+-- Names a row's icons go by in words where IconInfo's name reads wrong there.
+local WORD_NAME: { [string]: string } = { Clock = "Cooldown" }
+
+local function word(icon: string): string
+	return WORD_NAME[icon] or IconInfo.name(icon)
+end
+
+-- Row `entry` in words (the Show words setting, a held card): its icons' names with their amounts, "when" and its
+-- when icons' names, the words after in brackets; a status (or Marked) alone is "Adds Burning", or what one becomes
+-- ("Chilled ×5 becomes Frozen"); pay is "per kill", "per wave" or "per Elite kill"; a Dare's enemy rows start
+-- "Enemies:"; a Pairs row names the traps and weapons.
+function PerkRules.sentence(entry: Row): string
+	if entry.pairs then
+		local names = {}
+		for _, id in entry.pairs do
+			local form = (Config.DEFENSES :: any)[id] or (Config.WEAPONS :: any)[id]
+			table.insert(names, if form then form.displayName else id)
+		end
+		return `Pairs with {table.concat(names, ", ")}`
+	end
+	local when = {}
+	for _, icon in entry.when or {} :: { Types.RowIcon } do
+		table.insert(when, word(icon))
+	end
+	local first = entry.parts[1]
+	local added = first.icon == "Marked" or (Config.STATUSES :: any)[first.icon] ~= nil
+	if #entry.parts == 1 and first.icon and first.text == "" and added then
+		local name = word(first.icon)
+		if entry.tone == "Info" and #when > 0 then
+			return `{table.concat(when, ", ")}{if entry.after then " " .. entry.after else ""} becomes {name}`
+		end
+		return `Adds {name}{if entry.after then ` ({entry.after})` else ""}`
+	end
+	local bits = {}
+	for _, part in entry.parts do
+		local name = if part.icon then word(part.icon) else nil
+		table.insert(bits, if name and part.text ~= "" then `{name} {part.text}` else name or part.text)
+	end
+	local text = table.concat(bits, ", ")
+	if first.icon == "Skull" and first.text == "" and #bits > 1 then
+		text = `{bits[1]}: {table.concat(bits, ", ", 2)}`
+	end
+	local pay = first.icon == "Coin" or first.icon == "Trophy"
+	local each = entry.when and entry.when[1]
+	if pay and each == "Wave" then
+		text ..= " per wave"
+	elseif pay and each == "Skull" then
+		text ..= " per kill"
+	elseif pay and #when > 0 then
+		text ..= ` per {table.concat(when, ", ")} kill`
+	elseif #when > 0 then
+		text ..= ` when {table.concat(when, ", ")}`
+	end
+	if entry.after then
+		text ..= ` ({entry.after})`
+	end
+	return text
 end
 
 -- True when an enemy with `tags` (EnemyRules.tags) is prey for any of a tower's `prey` (Mage Hunter, Boss Hunter).

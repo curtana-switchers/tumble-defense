@@ -2,11 +2,15 @@
 -- Draws a perk card's rows (PerkRules.rows) stacked down a frame, one layout for the perk pick (PerkMenu) and the
 -- perks view (PerksView): each row's icons and amounts, then a brass ▸, the when icons and the few words after
 -- them; gains green, costs red, info cream; a Pairs row is the Synergy icon and thumbnails (Thumbnail) of the traps
--- and weapons it pairs with. A row too long for the width wraps. `set` rebuilds only when the rows change.
+-- and weapons it pairs with. A row too long for the width wraps. `set` rebuilds only when the rows change. With the
+-- Show words setting on, each row is its sentence instead (PerkRules.sentence), in its tone's colour; `tip` gives
+-- the same sentences for a held card (IconTips).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
+local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Thumbnail = require(ReplicatedStorage.Shared.Thumbnail)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
@@ -24,6 +28,28 @@ local GAP = 3
 local ROW_GAP = 2
 
 local PerkRows = {}
+
+-- Each live view's redraw, run when Show words changes.
+local redraws: { [Frame]: () -> () } = setmetatable({}, { __mode = "k" }) :: any
+local words = PlayerSettings.get("ShowWords") == "On"
+PlayerSettings.on("ShowWords", function(option)
+	local now = option == "On"
+	if now ~= words then
+		words = now
+		for _, redraw in redraws do
+			redraw()
+		end
+	end
+end)
+
+-- A held card's tip: its icon and name over its rows as sentences.
+function PerkRows.tip(icon: string, title: string, rows: { PerkRules.Row }): IconTips.Tip
+	local lines = {}
+	for _, row in rows do
+		table.insert(lines, { text = `• {PerkRules.sentence(row)}`, color = TONE_COLOR[row.tone] })
+	end
+	return { icon = icon, title = title, lines = lines }
+end
 
 -- A row's text for telling whether the rows changed.
 local function keyOf(rows: { PerkRules.Row }): string
@@ -59,16 +85,29 @@ function PerkRows.new(parent: Instance, name: string, role: Ui.TextRole?): View
 	frame.Parent = parent
 
 	local shown: string? = nil
+	local last: { PerkRules.Row } = {}
 	local function set(rows: { PerkRules.Row })
-		local key = keyOf(rows)
+		local key = `{words}|{keyOf(rows)}`
 		if key == shown then
 			return
 		end
-		shown = key
+		shown, last = key, rows
 		for _, child in frame:GetChildren() do
 			if child:IsA("GuiObject") then
 				child:Destroy()
 			end
+		end
+		if words then
+			for index, row in rows do
+				local label = Ui.label(frame, `Row{index}`, `• {PerkRules.sentence(row)}`, textRole)
+				label.Size = UDim2.fromScale(1, 0)
+				label.AutomaticSize = Enum.AutomaticSize.Y
+				label.TextWrapped = true
+				label.TextXAlignment = Enum.TextXAlignment.Left
+				label.TextColor3 = TONE_COLOR[row.tone]
+				label.LayoutOrder = index
+			end
+			return
 		end
 		for index, row in rows do
 			local line = Instance.new("Frame")
@@ -136,6 +175,9 @@ function PerkRows.new(parent: Instance, name: string, role: Ui.TextRole?): View
 				Thumbnail.show(view, id)
 			end
 		end
+	end
+	redraws[frame] = function()
+		set(last)
 	end
 	return { frame = frame, set = set }
 end

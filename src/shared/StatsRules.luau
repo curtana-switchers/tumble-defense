@@ -68,8 +68,8 @@ export type Run = { snapshot: Snapshot, score: number, wave: number, waves: numb
 -- A player's best single run: its score, waves cleared, and their own kills and damage.
 export type Best = { score: number, waves: number, kills: number, damage: number }
 
--- One end screen highlight: what it is, who and how much.
-export type Highlight = { title: string, name: string, value: number }
+-- One end screen highlight: what it is (and its icon: Damage, Skull, Trap), who and how much.
+export type Highlight = { title: string, icon: string, name: string, value: number }
 
 local StatsRules = {}
 
@@ -240,16 +240,17 @@ function StatsRules.highlights(snapshot: Snapshot): { Highlight }
 		local total = StatsRules.total(entry.record)
 		local damage = StatsRules.damage(total)
 		if damage > 0 and (not topDamage or damage > topDamage.value) then
-			topDamage = { title = "Top damage", name = entry.name, value = damage }
+			topDamage = { title = "Top damage", icon = "Damage", name = entry.name, value = damage }
 		end
 		if total.kills > 0 and (not topKills or total.kills > topKills.value) then
-			topKills = { title = "Most kills", name = entry.name, value = total.kills }
+			topKills = { title = "Most kills", icon = "Skull", name = entry.name, value = total.kills }
 		end
 		for form, record in entry.record.forms do
 			local formDamage = StatsRules.damage(record)
 			if Config.DEFENSES[form] and formDamage > 0 and (not bestDefense or formDamage > bestDefense.value) then
 				bestDefense = {
 					title = "Best defense",
+					icon = "Trap",
 					name = `{StatsRules.formName(form)} ({entry.name})`,
 					value = formDamage,
 				}

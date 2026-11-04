@@ -9,7 +9,9 @@
 -- long is left (a random card is taken then) and how many have picked; the bottom row lists the player's perks.
 -- Where paid random items are allowed (ShopRules.ATTR.PaidRandom), the bottom row instead sells a Perk Reroll and
 -- a 4th card (RequestPerkProduct, once each per pick) with their odds; a 4th card narrows the others. A card's
--- lines stack from its top and are cut at its bottom on a short screen.
+-- lines stack from its top and are cut at its bottom on a short screen. Holding a card shows its rows as sentences
+-- (IconTips; the hold doesn't pick it); a player's first pick says so in the title (the hidden HoldHint setting,
+-- Off once shown).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -17,9 +19,11 @@ local UserInputService = game:GetService("UserInputService")
 
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
+local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
@@ -283,11 +287,25 @@ function PerkMenu.start()
 			Sounds.play("PerkPick")
 		end
 	end
+	-- Each card's rows as last drawn, for its hold tip.
+	local shownRows: { { PerkRules.Row } } = {}
 	for index, view in cards do
 		view.button.Activated:Connect(function()
-			choose(index)
+			if not IconTips.wasHold() then
+				choose(index)
+			end
+		end)
+		IconTips.hold(view.button, function()
+			local card = dealt[index]
+			if not card then
+				return nil
+			end
+			local stats = Config.PERKS[card.perk]
+			return PerkRows.tip(stats.kind, stats.displayName, shownRows[index] or {})
 		end)
 	end
+	-- The hold hint shows for the whole of a player's first pick.
+	local hintWave: number? = nil
 	local function buy(product: string)
 		local problem = Products.unavailable("Product", product)
 		if problem then
@@ -333,9 +351,14 @@ function PerkMenu.start()
 		local current = #dealt > 0 and dealtWave == wave
 		local done = picked or chosen ~= nil
 		local chosenCard = if chosen and current then dealt[chosen] else nil
+		if not done and current and hintWave == nil and PlayerSettings.get("HoldHint") == "On" then
+			hintWave = wave
+			PlayerSettings.set("HoldHint", "Off")
+		end
 		title.Text = if chosenCard
 			then `You picked {Config.PERKS[chosenCard.perk].displayName}! Waiting for other players`
 			elseif done then "Waiting for other players"
+			elseif hintWave == wave then "Pick a perk · Hold a card to read it in words"
 			else `Round {wave} cleared! Pick a perk for the rest of the run`
 		local hasCards = current and (chosen ~= nil or not picked)
 		local count = math.max(#dealt, Config.PERK_CARDS)
@@ -366,7 +389,8 @@ function PerkMenu.start()
 			view.badge.BackgroundColor3 = KIND_COLOR[stats.kind]
 			view.name.Text = stats.displayName
 			view.target.Text = `{target} · {slot}`
-			view.rows.set(cardRows(card, set, weapon))
+			shownRows[index] = cardRows(card, set, weapon)
+			view.rows.set(shownRows[index])
 			local isChosen = chosen == index
 			Ui.highlight(view.button, isChosen)
 			view.button.BackgroundColor3 = if isChosen then COLOR.WoodLight else COLOR.Wood
