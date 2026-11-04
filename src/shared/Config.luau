@@ -1804,7 +1804,7 @@ Config.PASSES = table.freeze({
 	DoubleXp = { id = 0, name = "Double XP" },
 	LoadoutPresets = { id = 0, name = "Loadout Presets" },
 	ExtraStarterPick = { id = 0, name = "Extra Starter Pick" },
-	Sandbox = { id = 0, name = "Sandbox" },
+	Sandbox = { id = 0, name = "Testing Range" },
 } :: { [string]: Types.Product })
 -- Seconds before a failed price lookup (Products) is tried again.
 Config.PRICE_RETRY_TIME = 30

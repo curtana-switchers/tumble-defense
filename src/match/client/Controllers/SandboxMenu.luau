@@ -1,6 +1,6 @@
 --!strict
--- The Sandbox menu (MatchRules.ATTR.Sandbox only: the Sandbox mode's range and the Studio sandbox): a SANDBOX
--- button under the top right bar opens it, full-screen and phone-first (Ui.fullScreen, the shop's size), tabs in the
+-- The Testing Range menu (MatchRules.ATTR.Sandbox only: the Testing Range and the Studio sandbox), titled TESTING
+-- RANGE: a TESTING button under the top right bar opens it, full-screen and phone-first (Ui.fullScreen, the shop's size), tabs in the
 -- header row left of the X. Dummies: picked chips for the lane (in the range: 1 to RangeLanes, or All; in the
 -- Studio sandbox how many instead: 1, 5 or 10), the armor worn (with the Armor icon), Elite, the aura (the Aura
 -- icon in its colour); then the enemy kinds as picture tiles (their real model, name and Caster, Ranged or Big
@@ -31,7 +31,7 @@ local COLOR = Ui.COLOR
 -- Over the match menu (7), under the Codex (9); the button's screen is the top right bar's (6).
 local ORDER = 8
 local BUTTON_ORDER = 6
--- In panel pixels: tab buttons, the SANDBOX button, group titles, chips (a lane's, All's, Clear lane's,
+-- In panel pixels: tab buttons, the TESTING button, group titles, chips (a lane's, All's, Clear lane's,
 -- an armor set's, Elite's, an aura's) and their icons, enemy tiles, boss cards and their pictures.
 local TAB_WIDTH = 116
 local BUTTON_WIDTH = 116
@@ -126,7 +126,7 @@ function SandboxMenu.start()
 
 	local screen = Ui.screen("SandboxMenu", ORDER)
 	screen.Enabled = false
-	local panel = Ui.menu(screen, "Sandbox", "SANDBOX")
+	local panel = Ui.menu(screen, "Sandbox", "TESTING RANGE")
 	Ui.scaled(panel)
 	local close = Ui.closeButton(panel)
 
@@ -446,7 +446,7 @@ function SandboxMenu.start()
 	end)
 	-- Under the top right bar (beside it, the top bar would have no room on a small phone).
 	local buttonGui = Ui.screen("SandboxButton", BUTTON_ORDER)
-	local button = Ui.button(buttonGui, "Sandbox", "SANDBOX")
+	local button = Ui.button(buttonGui, "Sandbox", "TESTING")
 	button.AnchorPoint = Vector2.new(1, 0)
 	button.Size = UDim2.fromOffset(BUTTON_WIDTH, Ui.TOUCH)
 	button.Visible = false

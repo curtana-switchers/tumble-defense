@@ -259,7 +259,7 @@ function BuildController.start()
 			local wave = state:GetAttribute(MatchRules.ATTR.Wave)
 			return if sandbox then 0 else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
 		end,
-		freeHint = if sandbox then "Sandbox · every swap free" else "Free until wave 1 starts",
+		freeHint = if sandbox then "Testing Range · every swap free" else "Free until wave 1 starts",
 		sandbox = sandbox,
 		onClose = function()
 			setMenu(false)

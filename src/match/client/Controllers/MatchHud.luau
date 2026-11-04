@@ -136,8 +136,8 @@ function MatchHud.start()
 	coreBar.AnchorPoint = Vector2.new(0, 0.5)
 	coreBar.Position = UDim2.new(0, coreLeft + 24, 0.5, 0)
 	coreBar.Size = UDim2.new(1, -(coreLeft + 24) - coreRight, 0, 30)
-	-- The Sandbox's name where the Core bar would be.
-	local rangeLabel = Ui.label(top, "Range", "SANDBOX", "Heading")
+	-- The Testing Range's name where the Core bar would be.
+	local rangeLabel = Ui.label(top, "Range", "TESTING RANGE", "Heading")
 	rangeLabel.Position = UDim2.fromOffset(Ui.PAD, 0)
 	rangeLabel.Size = UDim2.new(1, -2 * Ui.PAD, 1, 0)
 	rangeLabel.TextColor3 = COLOR.Build
@@ -365,7 +365,7 @@ function MatchHud.start()
 		end
 		ConfirmBox.ask({
 			icon = "Skull",
-			title = if inRange then "Leave the Sandbox?" else "Surrender?",
+			title = if inRange then "Leave the Testing Range?" else "Surrender?",
 			text = if inRange then "Back to the lobby." else "Starts a team vote. If it passes, the run ends now.",
 			action = if inRange then "Leave" else "Surrender",
 			color = COLOR.Bad,
