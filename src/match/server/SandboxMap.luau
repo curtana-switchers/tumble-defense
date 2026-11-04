@@ -2,7 +2,8 @@
 -- The Sandbox map (Config.RANGE_MAP, mode "Range"; DESIGN: Test range), built in code when the match server
 -- starts so it can grow with the game: each station below is one function on its own fixed slot along the hall,
 -- its mouth on the hall (z 0) and its floor running north. Floors sit 4 studs apart behind walls, so each
--- station's dummies only reach their own RouteGoal.
+-- station's dummies only reach their own RouteGoal. Lanes 1-8 walk away from the hall (as the TTK tables were
+-- measured); every station after them walks toward it (`walkIn`), so its dummies come at the players.
 -- Lanes are the EnemySpawn markers, taken by name (Spawn01, Spawn02, ...). A spawn's attributes tell RangeService
 -- how to run it: Fill (the enemy kind walking it on arrival), Still (its dummies stand where they spawn), Count
 -- (how many at once, Gap studs apart along the lane) and Sign (where its sign floats, from the spawn).
@@ -23,6 +24,8 @@ local HEIGHT = 16
 local ROOF = { 40, 56 } -- z span of each lane's roof
 local PIT = { 20, 44 } -- z span of lane 8's pit trench
 local HALL_EAST = 510
+-- How high a lane's sign floats over its mouth (RangeLanes puts lanes 1-8's there by default).
+local SIGN_HEIGHT = Vector3.new(0, 22, 0)
 -- A distance mark: how thick and wide, and how far short of the floor's sides (so its ends never meet a wall).
 local MARK_SIZE = Vector2.new(0.05, 0.2)
 local MARK_INSET = 0.1
@@ -149,6 +152,13 @@ local function lane(from: Vector3, to: Vector3?, attributes: { [string]: any }?)
 	if to then
 		marker(`Goal{id}`, to + Vector3.new(0, 0.5, 0), Vector3.new(8, 1, 4), { "RouteGoal" })
 	end
+end
+
+-- A lane walked toward the hall: from ground point `far` to `mouth`, its sign over the mouth like lanes 1-8's.
+local function walkIn(mouth: Vector3, far: Vector3, attributes: { [string]: any }?)
+	local all = table.clone(attributes or {})
+	all.Sign = Vector3.new(mouth.X, 0, 0) - Vector3.new(far.X, 0, far.Z) + SIGN_HEIGHT
+	lane(far, mouth, all)
 end
 
 -- A station's TestSpot at ground point `at`, facing north, with its name and icon (an Icons kind).
@@ -357,7 +367,7 @@ local function weaponRange()
 	local x0, x1, length = 144, 176, 72
 	floor("GalleryFloor", x0, 0, x1, length)
 	walls("Gallery", x0, x1, length)
-	lane(Vector3.new(160, 0, 6), Vector3.new(160, 0, 52), { Fill = "Orc" })
+	walkIn(Vector3.new(160, 0, 6), Vector3.new(160, 0, 52), { Fill = "Orc" })
 	for _, studs in STILL_DISTANCES do
 		lane(Vector3.new(150, 0, studs), nil, { Fill = "Goblin", Still = true, Sign = Vector3.new(0, 9, 0) })
 	end
@@ -393,7 +403,7 @@ local function knockYard()
 	block("KnockPitSouth", pit[1] - 2, pit[3] - 2, pit[2] + 2, pit[3], -2, -40, PIT_LOOK)
 	block("KnockPitNorth", pit[1] - 2, pit[4], pit[2] + 2, pit[4] + 2, -2, -40, PIT_LOOK)
 	part("KnockRamp", Vector3.new(212, 3, 42), Vector3.new(8, 6, 12), UP, TRIM, nil, "WedgePart")
-	lane(Vector3.new(224, 0, 6), Vector3.new(224, 0, 44), { Fill = "Orc" })
+	walkIn(Vector3.new(224, 0, 6), Vector3.new(224, 0, 44), { Fill = "Orc" })
 	marks(x0, pit[1], 0, length)
 	spot("Knock yard", "Knockback", Vector3.new(224, 0, -6))
 end
@@ -418,7 +428,7 @@ local function heightTower()
 		)
 	end
 	ruler(Vector3.new(261, 0, 2), 32)
-	lane(Vector3.new(282, 0, 6), Vector3.new(282, 0, 44), { Fill = "Goblin" })
+	walkIn(Vector3.new(282, 0, 6), Vector3.new(282, 0, 44), { Fill = "Goblin" })
 	spot("Tower", "Airborne", Vector3.new(276, 0, -6))
 	spot("Tower top", "Airborne", Vector3.new(264, 32, 36))
 end
@@ -430,7 +440,7 @@ local function duel()
 	walls("Duel", x0, x1, length)
 	block("DuelCoverWest", 302, 18, 306, 22, 8, 0, STONE)
 	block("DuelCoverEast", 326, 18, 330, 22, 8, 0, STONE)
-	lane(Vector3.new(316, 0, 6), Vector3.new(316, 0, 36), { Fill = "GoblinArcher" })
+	walkIn(Vector3.new(316, 0, 6), Vector3.new(316, 0, 36), { Fill = "GoblinArcher" })
 	spot("Duel", "Hurt", Vector3.new(316, 0, -6))
 end
 
@@ -439,7 +449,7 @@ local function bossPad()
 	local x0, x1, length = 340, 404, 64
 	floor("BossFloor", x0, 0, x1, length)
 	walls("Boss", x0, x1, length)
-	lane(Vector3.new(372, 0, 6), Vector3.new(372, 0, 60))
+	walkIn(Vector3.new(372, 0, 6), Vector3.new(372, 0, 60))
 	spot("Boss pad", "Boss", Vector3.new(372, 0, -6))
 end
 
@@ -448,7 +458,7 @@ local function mazeLane()
 	local x0, x1, length = 408, 440, 64
 	floor("MazeFloor", x0, 0, x1, length)
 	walls("Maze", x0, x1, length)
-	lane(Vector3.new(424, 0, 4), Vector3.new(424, 0, 60), { Fill = "Goblin" })
+	walkIn(Vector3.new(424, 0, 4), Vector3.new(424, 0, 60), { Fill = "Goblin" })
 	spot("Maze", "Barricade", Vector3.new(424, 0, -6))
 end
 
@@ -456,13 +466,13 @@ end
 local function tightLanes()
 	floor("NarrowFloor", 444, 0, 448, LENGTH)
 	walls("Narrow", 444, 448, LENGTH)
-	lane(Vector3.new(446, 0, 4), Vector3.new(446, 0, 60), { Fill = "Ogre" })
+	walkIn(Vector3.new(446, 0, 4), Vector3.new(446, 0, 60), { Fill = "Ogre" })
 
 	floor("SteppedFloor", 452, 0, 464, LENGTH)
 	walls("Stepped", 452, 464, LENGTH)
 	block("StepEight", 460, 20, 464, 40, HEIGHT, 0)
 	block("StepFour", 456, 40, 464, LENGTH, HEIGHT, 0)
-	lane(Vector3.new(458, 0, 4), Vector3.new(454, 0, 60), { Fill = "Orc" })
+	walkIn(Vector3.new(458, 0, 4), Vector3.new(454, 0, 60), { Fill = "Orc" })
 
 	floor("CornerFloorSouth", 468, 0, 480, 36)
 	floor("CornerFloorEast", 468, 36, 504, 48)
@@ -471,7 +481,7 @@ local function tightLanes()
 	block("CornerInner", 480, 0, 482, 34)
 	block("CornerSouth", 480, 34, 506, 36)
 	block("CornerEnd", 504, 36, 506, 48)
-	lane(Vector3.new(474, 0, 4), Vector3.new(500, 0, 42), { Fill = "Goblin" })
+	walkIn(Vector3.new(474, 0, 4), Vector3.new(500, 0, 42), { Fill = "Goblin" })
 	spot("Tight lanes", "Place", Vector3.new(458, 0, -6))
 end
 
