@@ -31,6 +31,7 @@ export type Kind =
 	| "Lock"
 	| "Medal"
 	| "Palette"
+	| "Emote"
 	| "Shop"
 	| "Calendar"
 	| "Chart"
@@ -431,6 +432,17 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			circle(0.48, 0.3, 0.18, COLOR.Coin),
 			circle(0.7, 0.36, 0.18, COLOR.Blue),
 			circle(0.38, 0.68, 0.18, LEAF),
+		},
+	},
+	-- A gold smiling face with its eyes closed happily (emotes).
+	Emote = {
+		filled = { circle(0.5, 0.5, 0.84, COLOR.Coin) },
+		details = {
+			s(0.34, 0.38, 0.16, 0.07, COLOR.Ink, 0.5, -12),
+			s(0.66, 0.38, 0.16, 0.07, COLOR.Ink, 0.5, 12),
+			circle(0.5, 0.58, 0.44, COLOR.Ink),
+			s(0.5, 0.5, 0.5, 0.2, COLOR.Coin),
+			circle(0.5, 0.66, 0.2, COLOR.Bad),
 		},
 	},
 	-- A red shopping bag with a brass handle and a gold coin on it (the Shop).

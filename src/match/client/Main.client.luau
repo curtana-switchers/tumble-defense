@@ -25,6 +25,7 @@ local AchievementToasts = require(ReplicatedStorage.Shared.AchievementToasts)
 local AdAvailability = require(ReplicatedStorage.Shared.AdAvailability)
 local Binder = require(ReplicatedStorage.Shared.Binder)
 local DailyToasts = require(ReplicatedStorage.Shared.DailyToasts)
+local EmoteWheel = require(ReplicatedStorage.Shared.EmoteWheel)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local SettingsMenu = require(ReplicatedStorage.Shared.SettingsMenu)
@@ -85,6 +86,15 @@ WeaponController.start({
 	healthSpot = MatchHud.healthSpot(),
 })
 WeaponAnimator.start()
+EmoteWheel.start({
+	-- The wheel counts as a menu itself, so another menu only blocks it while it's shut.
+	blocked = function()
+		return phase() == "Ended"
+			or phase() == "BuyIn"
+			or BuildController.isPlacing()
+			or (CameraController.isAnyMenuOpen() and not EmoteWheel.isOpen())
+	end,
+})
 task.spawn(SurfaceView.start)
 task.spawn(BuildController.start)
 task.spawn(ShopMenu.start)

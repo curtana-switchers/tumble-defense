@@ -19,6 +19,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestUpgradeDefense = { perSecond = 4, burst = 6 },
 	RequestRepairDefense = { perSecond = 4, burst = 6 },
 	RequestSurrender = { perSecond = 2, burst = 4 },
+	RequestEmote = { perSecond = 2, burst = 4 },
 	RequestBuyOffer = { perSecond = 3, burst = 5 },
 	RequestRerollShop = { perSecond = 2, burst = 3 },
 	RequestPlaceTray = { perSecond = 4, burst = 6 },
@@ -1856,7 +1857,21 @@ Config.COSMETIC_KINDS = table.freeze({
 	CoreSkin = { name = "Core skin", order = 2 },
 	WeaponSkin = { name = "Weapon skin", order = 3 },
 	TrapSkin = { name = "Trap skin", order = 4 },
+	Emote = { name = "Emote", order = 5 },
 } :: { [string]: { name: string, order: number } })
+-- Emotes (0.4.17.3; user 2026-11-04: code poses in EmoteMoves, played in the lobby and in matches, 8 on the wheel,
+-- 2 free), in wheel order. Each is the cosmetic "Emote<id>" (kind Emote, not equipped: every owned one is on the
+-- wheel); a sold one is also the Robux product "Emote<id>" (Config.PRODUCTS). `loop` ones repeat until you move.
+Config.EMOTES = table.freeze({
+	{ id = "Wave", name = "Wave", free = true },
+	{ id = "Cheer", name = "Cheer", free = true },
+	{ id = "Dance", name = "Dance", loop = true },
+	{ id = "Bow", name = "Bow" },
+	{ id = "Flex", name = "Flex" },
+	{ id = "Tumble", name = "Tumble" },
+	{ id = "Shrug", name = "Shrug" },
+	{ id = "Laugh", name = "Laugh" },
+} :: { { id: string, name: string, free: boolean?, loop: boolean? } })
 -- The builders' shared trim colours (DefenseModel, WeaponModel), for skins' swaps.
 local TRIM = table.freeze({
 	brass = Color3.fromRGB(230, 190, 70),
@@ -2379,6 +2394,15 @@ Config.COSMETICS = table.freeze((function()
 			addSkins(id, stats, "WeaponSkin")
 		end
 	end
+	for _, emote in Config.EMOTES do
+		cosmetics[`Emote{emote.id}`] = {
+			name = emote.name,
+			kind = "Emote",
+			emote = emote.id,
+			free = emote.free,
+			product = if emote.free then nil else `Emote{emote.id}`,
+		}
+	end
 	for _, cosmetic in cosmetics do
 		table.freeze(cosmetic)
 	end
@@ -2562,7 +2586,8 @@ Config.CORE_PATCH = table.freeze({ hp = 5, cost = 100, step = 75 })
 -- buyer's repaired at once, coins still paid (OfferService). XpBoost / PartyXpBoost: XP_BOOST for the buyer / every
 -- player in the server (Common.XpBoosts). AdXpRun: a rewarded ad's reward in the lobby, AD_XP_RUN on the next run.
 -- KeepIt: unlocks the Preview form the player picked on the end screen (Common.KeepIt).
--- The theme products (Config.THEME_PRODUCTS) are added after these, as "<Theme><suffix>" ("FrostBundle").
+-- The theme products (Config.THEME_PRODUCTS) are added after these, as "<Theme><suffix>" ("FrostBundle"), and the
+-- sold emotes (Config.EMOTES) as "Emote<id>".
 Config.PRODUCTS = table.freeze((function()
 	local products: { [string]: Types.Product } = {
 		BuyIn = { id = 0, name = "Second Chance" },
@@ -2577,6 +2602,14 @@ Config.PRODUCTS = table.freeze((function()
 		AdXpRun = { id = 0, name = "Double XP Run" },
 		KeepIt = { id = 0, name = "Keep It" },
 	}
+	-- Product ids for the sold emotes, by key ("EmoteDance"); 0 until made on the dashboard.
+	local emoteIds: { [string]: number } = {}
+	for _, emote in Config.EMOTES do
+		if not emote.free then
+			local key = `Emote{emote.id}`
+			products[key] = { id = emoteIds[key] or 0, name = `{emote.name} Emote` }
+		end
+	end
 	-- Product ids for the theme products, by key ("FrostBundle"); 0 until made on the dashboard.
 	local themeIds: { [string]: number } = {}
 	for themeId, theme in Config.COSMETIC_THEMES do

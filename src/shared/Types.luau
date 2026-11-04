@@ -928,7 +928,7 @@ export type PerkSet = { threads: { PerkId }, specs: { [DefenseId]: { PerkId } },
 -- A key of Config.COSMETICS ("BrassConfetti", "GoldArrowTower"). Plain string, like WeaponId.
 export type CosmeticId = string
 -- Confetti = the poof of enemies you defeat; TrapSkin / WeaponSkin = one form's look; CoreSkin = the team's Core.
-export type CosmeticKind = "Confetti" | "TrapSkin" | "WeaponSkin" | "CoreSkin"
+export type CosmeticKind = "Confetti" | "TrapSkin" | "WeaponSkin" | "CoreSkin" | "Emote"
 -- A colour swap a skin makes on the built model: every part coloured `from` (exactly) turns `to`, and `material`
 -- when given.
 export type ColorSwap = { from: Color3, to: Color3, material: Enum.Material? }
@@ -959,6 +959,12 @@ export type Cosmetic = {
 	achievement: string?,
 	-- A Config.SKIN_PARTICLES key: the skin's model, the confetti's burst or the Core gives off these.
 	particle: string?,
+	-- An emote's Config.EMOTES id (kind Emote; its move is EmoteMoves.MOVES[emote]).
+	emote: string?,
+	-- Owned by everyone (not saved).
+	free: boolean?,
+	-- The Config.PRODUCTS key that sells it on its own (saved once bought).
+	product: string?,
 }
 -- A cosmetic's particles (Config.SKIN_PARTICLES): `rate` a second from the part, living `lifetime` s, `size` studs,
 -- drifting out at `speed` and rising `rise` studs/s² (negative falls); `light` is the LightEmission.

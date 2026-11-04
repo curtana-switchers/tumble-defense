@@ -1,7 +1,7 @@
 --!strict
 -- Lobby: the cosmetics menu (phone-first), a grid of every cosmetic (CosmeticRules.IDS) by kind: confetti (its
 -- colours as flakes), Core skins (a crystal in its colour), weapon and trap skins (the form's model wearing it,
--- FormTile), each over its name. The worn one in each slot is rimmed and ticked; ones not owned are dimmed under
+-- FormTile) and emotes (the Emote icon; owned ones are all on the emote wheel, EmoteWheel), each over its name. The worn one in each slot is rimmed and ticked; ones not owned are dimmed under
 -- a lock with what earns them in a corner (a reward track level, mastery stars, Champion kills, an award). Shop
 -- items (themes) show only once owned; the Shop (ShopMenu) sells the rest. Tap an owned one to wear it
 -- (RequestEquipCosmetic), the worn one to take it off; a locked one toasts how to get it. Reads the player
@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
+local EmoteWheel = require(ReplicatedStorage.Shared.EmoteWheel)
 local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutBar = require(ReplicatedStorage.Shared.LoadoutBar)
@@ -62,7 +63,7 @@ local function corner(object: GuiObject, radius: UDim)
 	round.Parent = object
 end
 
--- A square tile showing confetti `cosmetic`'s flakes or Core skin `cosmetic`'s crystal.
+-- A square tile showing confetti `cosmetic`'s flakes, Core skin `cosmetic`'s crystal or an emote's icon.
 function CosmeticMenu.card(parent: Instance, name: string, cosmetic: Types.Cosmetic): Card
 	local button = Instance.new("TextButton")
 	button.Name = name
@@ -104,6 +105,11 @@ function CosmeticMenu.card(parent: Instance, name: string, cosmetic: Types.Cosme
 		rim.Color = COLOR.Ink
 		rim.Thickness = 2
 		rim.Parent = gem
+	elseif cosmetic.emote then
+		local icon = Icons.make(button, "Emote", 32)
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.fromScale(0.5, 0.5)
+		icon.Size = UDim2.fromScale(0.62, 0.62)
 	end
 	local dim = Instance.new("Frame")
 	dim.Name = "Dim"
@@ -240,10 +246,13 @@ function CosmeticMenu.new(gui: ScreenGui): Menu
 		item.button.Activated:Connect(function()
 			local owned = CosmeticRules.decodeOwned(player:GetAttribute(CosmeticRules.ATTR.Owned))
 			local slot = CosmeticRules.slotOf(id)
-			if not slot then
+			if cosmetic.emote and table.find(owned, id) then
+				Ui.toast(Ui.hint(`{cosmetic.name} · On your emote wheel · [{EmoteWheel.KEY.Name}] opens it`))
+				return
+			elseif not slot and not cosmetic.emote then
 				return
 			end
-			if not table.find(owned, id) then
+			if not table.find(owned, id) or not slot then
 				Ui.toast(`{cosmetic.name} · {CosmeticRules.howToGet(id)}`)
 				return
 			end

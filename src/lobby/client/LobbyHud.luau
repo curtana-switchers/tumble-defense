@@ -85,6 +85,7 @@ local LobbyHud = {}
 local hide: (boolean) -> () = function() end
 local openUnlock: (string) -> () = function() end
 local openMenu: (string) -> () = function() end
+local shopTab: (string) -> () = function(_tab: string) end
 local anyMenuOpen: () -> boolean = function()
 	return false
 end
@@ -317,6 +318,7 @@ function LobbyHud.start()
 	local achievements = AchievementMenu.new(menuGui)
 	local cosmetics = CosmeticMenu.new(menuGui)
 	local shop = ShopMenu.new(menuGui)
+	shopTab = shop.setTab
 	local daily = DailyMenu.new(menuGui)
 	local statsMenu = StatsMenu.new(menuGui)
 	local pick = PickMenu.new(menuGui)
@@ -467,6 +469,12 @@ end
 -- nothing while the party card hides the screen.
 function LobbyHud.open(which: string)
 	openMenu(which)
+end
+
+-- Opens the Shop on tab `tab` ("Themes", "Emotes" or "Passes"; the emote wheel's locked emotes).
+function LobbyHud.openShop(tab: string)
+	openMenu("Shop")
+	shopTab(tab)
 end
 
 -- True while one of the lobby's menus (or the loadout menu) is open.

@@ -1,9 +1,10 @@
 --!strict
--- Lobby: the Shop (phone-first, 0.4.17.0), two tabs in the header row left of the X. Themes: each cosmetic theme
+-- Lobby: the Shop (phone-first, 0.4.17.0), three tabs in the header row left of the X. Themes: each cosmetic theme
 -- (CosmeticRules.THEMES, after a status, its icon by its name) as a row of its products (Config.THEME_PRODUCTS:
 -- Bundle, Confetti, Core, Weapon Skins, Trap Skins), each a picture over its name and a Robux button
 -- (RequestBuyCosmetic; "Owned" once every cosmetic in it is). Tapping a picture shows what the product gives, as a
--- grid (owned ones ticked) with its own Buy button and Back. Passes: VIP, Double XP, Loadout Presets and the
+-- grid (owned ones ticked) with its own Buy button and Back. Emotes: every emote (Config.EMOTES) as a card with its
+-- button ("Free" for the free ones, "Owned", or its price); tapping a card says what it is. Passes: VIP, Double XP, Loadout Presets and the
 -- Testing Range, each a row with what it does and its button (RequestBuyPass; "Owned" while the player attribute
 -- Products.passAttr is true). Prices come from Products (Managed Pricing), looked up while the menu is open.
 -- LobbyHud opens and closes it (`new`).
@@ -37,6 +38,8 @@ local PASS_ROW = 76
 local BUTTON_WIDTH = 120
 -- The passes the Passes tab sells, in order.
 local PASSES = { "Vip", "DoubleXp", "LoadoutPresets", "Sandbox" }
+-- Emote cards to a row.
+local EMOTE_COLUMNS = 4
 -- Seconds between price refreshes while open (lookups land in the background).
 local REFRESH_GAP = 1
 
@@ -45,6 +48,8 @@ export type Menu = {
 	close: TextButton,
 	-- Call when it opens: the Themes tab, scrolled to the top.
 	opened: () -> (),
+	-- Shows tab "Themes", "Emotes" or "Passes".
+	setTab: (tab: string) -> (),
 }
 
 local ShopMenu = {}
@@ -80,8 +85,11 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	local themesTab = Ui.button(menu, "Themes", "Themes")
 	themesTab.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
 	themesTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
+	local emotesTab = Ui.button(menu, "Emotes", "Emotes")
+	emotesTab.Position = UDim2.fromOffset(Ui.PAD + TAB_WIDTH + Ui.GAP, Ui.PAD)
+	emotesTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 	local passesTab = Ui.button(menu, "Passes", "Passes")
-	passesTab.Position = UDim2.fromOffset(Ui.PAD + TAB_WIDTH + Ui.GAP, Ui.PAD)
+	passesTab.Position = UDim2.fromOffset(Ui.PAD + 2 * (TAB_WIDTH + Ui.GAP), Ui.PAD)
 	passesTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 
 	local function owned(): { string }
@@ -271,6 +279,46 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		grid.CanvasSize = UDim2.fromOffset(0, math.ceil(#items / columns) * row)
 	end
 
+	-- Emotes: a card each, EMOTE_COLUMNS to a row.
+	local emoteList = Ui.scroller(menu, "EmoteList")
+	emoteList.Position = UDim2.fromOffset(0, Ui.HEADER)
+	type EmoteCard = { id: string, button: TextButton }
+	local emoteCards: { EmoteCard } = {}
+	local emoteEach = (WIDTH - 2 * Ui.PAD - (EMOTE_COLUMNS - 1) * Ui.GAP) / EMOTE_COLUMNS
+	local emoteRow = PICTURE + 4 + NAME_HEIGHT + Ui.TOUCH + 2 * Ui.GAP
+	for i, id in CosmeticRules.EMOTES do
+		local cosmetic = Config.COSMETICS[id]
+		local column, row = (i - 1) % EMOTE_COLUMNS, (i - 1) // EMOTE_COLUMNS
+		local middle = Ui.PAD + column * (emoteEach + Ui.GAP) + emoteEach / 2
+		local top = Ui.GAP + row * emoteRow
+		local card = CosmeticMenu.card(emoteList, `{id}Picture`, cosmetic)
+		card.set(true, false, nil)
+		card.button.AnchorPoint = Vector2.new(0.5, 0)
+		card.button.Position = UDim2.fromOffset(middle, top)
+		card.button.Size = UDim2.fromOffset(PICTURE, PICTURE)
+		card.button.Activated:Connect(function()
+			local _, text = Products.describe(cosmetic.product or "")
+			Ui.toast(if cosmetic.free then `{cosmetic.name} · Free for everyone` else `{cosmetic.name} · {text}`)
+		end)
+		local name = LoadoutBar.caption(emoteList, `{id}Name`)
+		name.Text = cosmetic.name
+		name.AnchorPoint = Vector2.new(0.5, 0)
+		name.Position = UDim2.fromOffset(middle, top + PICTURE + 2)
+		name.Size = UDim2.fromOffset(emoteEach, NAME_HEIGHT)
+		local button = Ui.button(emoteList, `{id}Buy`, "", "Body")
+		button.AnchorPoint = Vector2.new(0.5, 0)
+		button.Position = UDim2.fromOffset(middle, top + PICTURE + 4 + NAME_HEIGHT)
+		button.Size = UDim2.fromOffset(math.min(emoteEach - 4, BUTTON_WIDTH), Ui.TOUCH)
+		button.Activated:Connect(function()
+			local product = cosmetic.product
+			if product then
+				buy("Product", product, table.find(owned(), id) ~= nil)
+			end
+		end)
+		table.insert(emoteCards, { id = id, button = button })
+	end
+	emoteList.CanvasSize = UDim2.fromOffset(0, Ui.GAP + math.ceil(#CosmeticRules.EMOTES / EMOTE_COLUMNS) * emoteRow)
+
 	-- Passes: a row each.
 	local passes = Ui.scroller(menu, "PassList")
 	passes.Position = UDim2.fromOffset(0, Ui.HEADER)
@@ -314,6 +362,8 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	local function refresh()
 		Ui.highlight(themesTab, tab == "Themes")
 		Ui.highlight(passesTab, tab == "Passes")
+		Ui.highlight(emotesTab, tab == "Emotes")
+		emoteList.Visible = tab == "Emotes"
 		themes.Visible = tab == "Themes" and detailKey == nil
 		detail.Visible = tab == "Themes" and detailKey ~= nil
 		passes.Visible = tab == "Passes"
@@ -326,6 +376,15 @@ function ShopMenu.new(gui: ScreenGui): Menu
 			local have, total = CosmeticRules.productCount(has, detailKey)
 			paintBuy(detailBuy, "Product", detailKey, have >= total)
 			detailOwned.Text = `{have} of {total} owned`
+		end
+		for _, card in emoteCards do
+			local cosmetic = Config.COSMETICS[card.id]
+			if cosmetic.free then
+				card.button.Text = "Free"
+				Ui.paint(card.button, COLOR.Good, false)
+			elseif cosmetic.product then
+				paintBuy(card.button, "Product", cosmetic.product, table.find(has, card.id) ~= nil)
+			end
 		end
 		for key, button in passButtons do
 			paintBuy(button, "Pass", key, player:GetAttribute(Products.passAttr(key)) == true)
@@ -361,6 +420,10 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		tab = "Passes"
 		refresh()
 	end)
+	emotesTab.Activated:Connect(function()
+		tab = "Emotes"
+		refresh()
+	end)
 
 	local function fit()
 		local height = math.min(MAX_HEIGHT, Ui.fitHeight())
@@ -368,6 +431,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		local body = height - Ui.HEADER - Ui.PAD
 		themes.Size = UDim2.fromOffset(WIDTH, body)
 		passes.Size = UDim2.fromOffset(WIDTH, body)
+		emoteList.Size = UDim2.fromOffset(WIDTH, body)
 		detail.Size = UDim2.fromOffset(WIDTH, body)
 		grid.Size = UDim2.fromOffset(WIDTH, body - DETAIL_TOP)
 	end
@@ -402,7 +466,13 @@ function ShopMenu.new(gui: ScreenGui): Menu
 			detailKey = nil
 			themes.CanvasPosition = Vector2.zero
 			passes.CanvasPosition = Vector2.zero
+			emoteList.CanvasPosition = Vector2.zero
 			fit()
+			refresh()
+		end,
+		setTab = function(which)
+			tab = which
+			detailKey = nil
 			refresh()
 		end,
 	}

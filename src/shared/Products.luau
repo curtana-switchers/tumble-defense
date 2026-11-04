@@ -97,6 +97,15 @@ do
 	end
 end
 
+-- The sold emotes' (Config.EMOTES).
+for _, emote in Config.EMOTES do
+	if not emote.free then
+		DESCRIPTIONS[`Emote{emote.id}`] = if emote.loop
+			then `The {emote.name} emote on your emote wheel, until you move. Yours for good`
+			else `The {emote.name} emote on your emote wheel. Yours for good`
+	end
+end
+
 -- Whether `key` is a pass (Config.PASSES) or a product.
 function Products.kindOf(key: string): Kind
 	return if Config.PASSES[key] then "Pass" else "Product"

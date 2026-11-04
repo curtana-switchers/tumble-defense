@@ -18,44 +18,23 @@
 -- pitched with the aim like Shoot; the left hand holds the string drawn back with an arrow on it (solved each frame
 -- to reach it, `reachTo`), lets go at each shot, reaches forward for the string, nocks a new arrow and draws again
 -- before the next (WeaponModel.poseBow). While the player moves, the legs and the root's hops,
--- lunges and spins fade back to Roblox's walk; standing still keeps the full-body moves.
+-- lunges and spins fade back to Roblox's walk; standing still keeps the full-body moves. Emotes (EmoteMoves, from
+-- the player attributes EmoteMoves.ATTR) play over everything instead, the held weapon hidden, for every player
+-- with no weapon too (the lobby); moving, jumping, attacking or going down ends one (`onEmoteEnded` hears the
+-- user's own end).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local EmoteMoves = require(ReplicatedStorage.Shared.EmoteMoves)
+local Poses = require(ReplicatedStorage.Shared.Poses)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponModel = require(ReplicatedStorage.Shared.WeaponModel)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
--- Joint angles. Shoulders: x raises the arm forward, z swings it out to the side (right; negative for the
--- left), and y spins a raised arm around the way it points. Elbows: bend the forearm forward; wrist: tips the
--- right hand forward (negative tips it back, which brings a held blade in line with the forearm). Lean: tips the
--- upper body forward (negative leans back); twist turns it to the left (negative brings the left shoulder
--- forward). Hip: x raises the right leg forward, z swings it out; knee: bends it (negative); ankle: tips the
--- foot up. The left leg's hip, knee and ankle bend the same way. Spin turns the whole body to the left around
--- the left foot, `drop` studs lower (negative lifts it: a hop) and `lunge` studs forward. Nil leaves that joint
--- to Roblox.
-type Pose = {
-	right: Vector3?,
-	elbow: number?,
-	wrist: number?,
-	left: Vector3?,
-	leftElbow: number?,
-	lean: number?,
-	twist: number?,
-	hip: Vector3?,
-	knee: number?,
-	ankle: number?,
-	leftHip: number?,
-	leftKnee: number?,
-	leftAnkle: number?,
-	spin: number?,
-	drop: number?,
-	lunge: number?,
-}
--- `curve` shapes the ease into this key: "in" speeds up into it (a strike), "out" slows into it (a follow-through).
-type Key = { at: number, pose: Pose, curve: ("in" | "out")? }
+type Pose = Poses.Pose
+type Key = Poses.Key
 -- A sampled pose: each joint's Transform, how much of it to take over Roblox's animation (0 to 1), and the
 -- waist's lean and twist, which go on top of Roblox's.
 type Sampled = { joints: { [string]: CFrame }, weight: { [string]: number }, lean: number, twist: number }
@@ -86,14 +65,7 @@ local LEG_JOINTS: { [string]: true } = {
 	root = true,
 }
 
--- Both legs bent `degrees` at the hip and ankle and twice that at the knee, the body lowered to keep the feet
--- down; `lift` raises it off the floor instead (a hop with straight legs at 0 degrees).
-local function crouch(pose: Pose, degrees: number, lift: number?): Pose
-	pose.hip, pose.knee, pose.ankle = Vector3.new(degrees, 0, 0), -2 * degrees, degrees
-	pose.leftHip, pose.leftKnee, pose.leftAnkle = degrees, -2 * degrees, degrees
-	pose.drop = 2 * (1 - math.cos(math.rad(degrees))) - (lift or 0)
-	return pose
-end
+local crouch = Poses.crouch
 
 local MELEE_REST: Pose = { right = Vector3.new(15, 0, 10), elbow = 20, lean = 0, twist = 0 }
 -- Quick blows: up to head height and down, the first from the right, the second across from the left.
@@ -324,6 +296,10 @@ local walking: { [Player]: number } = {}
 -- allocate nothing.
 local motionKeys: { [Types.WeaponId]: { [number]: { Key } } } = {}
 local idles: { [string]: Sampled } = {}
+-- Each player's emote start (EmoteAt) this client saw end, so it doesn't play again; and the tool hidden for one.
+local emoteEnded: { [Player]: number } = {}
+local hiddenTools: { [Player]: Instance } = {}
+local emoteEndedListener: (() -> ())? = nil
 
 -- Starts the user's own attack animation now, before the server confirms it, as the next in its chain for a
 -- weapon attacking every `interval` seconds.
@@ -558,10 +534,108 @@ local function drawBow(player: Player, tool: Tool, link: Types.WeaponLink, since
 	reachTo(character, bow * held)
 end
 
+-- Shows or hides `player`'s held tool (only on this client).
+local function hideTool(player: Player, character: Model, hide: boolean)
+	local found: Instance? = if hide then character:FindFirstChild(WeaponModel.TOOL_NAME) else hiddenTools[player]
+	if not found or (hide and hiddenTools[player] == found) then
+		return
+	end
+	local tool: Instance = found
+	if hide then
+		hiddenTools[player] = tool
+	else
+		hiddenTools[player] = nil
+	end
+	for _, part in tool:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.LocalTransparencyModifier = if hide then 1 else 0
+		end
+	end
+end
+
+-- Whether `player` has stopped emoting: moving, jumping, down, or attacked after `at`.
+local function emoteBroken(player: Player, character: Model, at: number): boolean
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return true
+	end
+	local state = humanoid:GetState()
+	if state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall then
+		return true
+	end
+	local rootPart = character:FindFirstChild("HumanoidRootPart")
+	local velocity = if rootPart and rootPart:IsA("BasePart") then rootPart.AssemblyLinearVelocity else Vector3.zero
+	if Vector3.new(velocity.X, 0, velocity.Z).Magnitude > MOVING_SPEED then
+		return true
+	end
+	local attackAt = if player == Players.LocalPlayer
+		then localAttackAt
+		else player:GetAttribute(WeaponRules.ATTR.AttackAt)
+	return typeof(attackAt) == "number" and attackAt > at
+end
+
+-- Plays `player`'s emote, if one is on: true when it did (the weapon's poses then wait).
+local function emote(player: Player, character: Model, now: number): boolean
+	local id = player:GetAttribute(EmoteMoves.ATTR.Emote)
+	local at = player:GetAttribute(EmoteMoves.ATTR.EmoteAt)
+	local move = if typeof(id) == "string" then EmoteMoves.MOVES[id] else nil
+	if not move or typeof(at) ~= "number" or emoteEnded[player] == at then
+		hideTool(player, character, false)
+		return false
+	end
+	local since = now - at
+	local over = not move.loop and since > move.length
+	if over or (since > EmoteMoves.GRACE and emoteBroken(player, character, at)) then
+		emoteEnded[player] = at
+		hideTool(player, character, false)
+		if player == Players.LocalPlayer and emoteEndedListener then
+			task.spawn(emoteEndedListener)
+		end
+		return false
+	end
+	local sampled = sample(move.keys, if move.loop then since % move.length else math.max(since, 0))
+	if not sampled then
+		return false
+	end
+	local fade = math.clamp(since / EmoteMoves.FADE, 0, 1)
+	if not move.loop then
+		fade = math.min(fade, math.clamp((move.length - since) / EmoteMoves.FADE, 0, 1))
+	end
+	for name, target in sampled.joints do
+		local where = JOINTS[name]
+		local joint = motor(character, where.part, where.name)
+		local weight = sampled.weight[name] * fade
+		if joint and weight > 0 then
+			joint.Transform = if weight >= 1 then target else joint.Transform:Lerp(target, weight)
+		end
+	end
+	local waist = motor(character, "UpperTorso", "Waist")
+	if waist then
+		waist.Transform *= CFrame.Angles(math.rad(-sampled.lean * fade), math.rad(sampled.twist * fade), 0)
+	end
+	hideTool(player, character, true)
+	return true
+end
+
+-- Calls `callback` when the user's own emote ends on this client (moved, attacked, finished).
+function WeaponAnimator.onEmoteEnded(callback: () -> ())
+	emoteEndedListener = callback
+end
+
+-- Whether the user's own emote is playing on this client.
+function WeaponAnimator.isEmoting(): boolean
+	local player = Players.LocalPlayer
+	local at = player:GetAttribute(EmoteMoves.ATTR.EmoteAt)
+	return player:GetAttribute(EmoteMoves.ATTR.Emote) ~= nil and typeof(at) == "number" and emoteEnded[player] ~= at
+end
+
 local function animate(player: Player, now: number, dt: number)
 	local character = player.Character
+	if not character or emote(player, character, now) then
+		return
+	end
 	local weapon = WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
-	if not character or not weapon then
+	if not weapon then
 		return
 	end
 	local stats = Config.WEAPONS[weapon]
@@ -664,6 +738,8 @@ function WeaponAnimator.start()
 		pitches[player] = nil
 		draws[player] = nil
 		walking[player] = nil
+		emoteEnded[player] = nil
+		hiddenTools[player] = nil
 	end)
 end
 

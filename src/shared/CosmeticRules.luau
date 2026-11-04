@@ -1,9 +1,10 @@
 --!strict
 -- Cosmetics (Config.COSMETICS, DESIGN: Cosmetics): what a player owns and has equipped. Pure logic. A player owns
 -- the ones saved in their profile (reward track, Shop products) plus every mastery skin their forms' stars have
--- earned, every Champion skin their forms' kills have, every achievement's they've earned and every cosmetic of a
--- pass they own (none of those saved, so they follow the stars, kills, achievements and passes). Each equip slot holds one: "Confetti", "Core", or a form's id for
--- its skins. The server (Common.Cosmetics) mirrors them in the player attributes ATTR.Owned and ATTR.Equipped.
+-- earned, every Champion skin their forms' kills have, every achievement's they've earned, every cosmetic of a
+-- pass they own and the free emotes (none of those saved, so they follow the stars, kills, achievements and passes).
+-- Each equip slot holds one: "Confetti", "Core", or a form's id for its skins. Emotes have no slot: every owned one
+-- is on the emote wheel. The server (Common.Cosmetics) mirrors them in the player attributes ATTR.Owned and ATTR.Equipped.
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
 
@@ -68,6 +69,8 @@ function CosmeticRules.slotOf(id: string): string?
 		return CosmeticRules.CONFETTI
 	elseif cosmetic.kind == "CoreSkin" then
 		return CosmeticRules.CORE
+	elseif cosmetic.kind == "Emote" then
+		return nil
 	end
 	return cosmetic.form
 end
@@ -82,13 +85,17 @@ for _, id in ids do
 end
 CosmeticRules.SLOTS = table.freeze(slots)
 
-export type Source = "track" | "stars" | "kills" | "achievement" | "shop" | "pass" | "other"
+export type Source = "track" | "stars" | "kills" | "achievement" | "shop" | "pass" | "free" | "other"
 
 -- What owns a cosmetic: "track" (the reward track level paying it), "stars" (a mastery skin), "kills" (a Champion
--- skin), "achievement", "shop" (a theme's), "pass" (a pass's) or "other".
+-- skin), "achievement", "shop" (a theme's or a sold emote), "pass" (a pass's), "free" or "other".
 function CosmeticRules.source(id: string): (Source, number?)
 	local cosmetic = Config.COSMETICS[id]
-	if cosmetic and cosmetic.stars then
+	if cosmetic and cosmetic.free then
+		return "free", nil
+	elseif cosmetic and cosmetic.product then
+		return "shop", nil
+	elseif cosmetic and cosmetic.stars then
 		return "stars", cosmetic.stars
 	elseif cosmetic and cosmetic.kills then
 		return "kills", cosmetic.kills
@@ -127,7 +134,7 @@ function CosmeticRules.owned(saved: { string }, earned: Earned): { string }
 		local champion = cosmetic.kills ~= nil and form ~= nil and (kills[form] or 0) >= cosmetic.kills
 		local awarded = cosmetic.achievement ~= nil and table.find(achievements, cosmetic.achievement) ~= nil
 		local passed = cosmetic.pass ~= nil and table.find(passes, cosmetic.pass) ~= nil
-		if starred or champion or awarded or passed or table.find(saved, id) then
+		if starred or champion or awarded or passed or cosmetic.free or table.find(saved, id) then
 			table.insert(owned, id)
 		end
 	end
@@ -203,8 +210,8 @@ function CosmeticRules.equippedIn(value: unknown, slot: string): string?
 	return CosmeticRules.decodeEquipped(value)[slot]
 end
 
--- The themes (Config.COSMETIC_THEMES keys) in order, and every theme product key (Config.PRODUCTS, "FrostBundle")
--- by theme then Config.THEME_PRODUCTS order.
+-- The themes (Config.COSMETIC_THEMES keys) in order, and every cosmetic product key (Config.PRODUCTS): the theme
+-- products ("FrostBundle") by theme then Config.THEME_PRODUCTS order, then the sold emotes ("EmoteDance").
 local themes: { string } = {}
 for themeId in Config.COSMETIC_THEMES do
 	table.insert(themes, themeId)
@@ -219,6 +226,17 @@ for _, themeId in themes do
 		table.insert(products, themeId .. part.suffix)
 	end
 end
+-- Every emote's CosmeticId ("EmoteWave") in wheel order (Config.EMOTES).
+local emotes: { string } = {}
+for _, emote in Config.EMOTES do
+	local id = `Emote{emote.id}`
+	table.insert(emotes, id)
+	local product = Config.COSMETICS[id].product
+	if product then
+		table.insert(products, product)
+	end
+end
+CosmeticRules.EMOTES = table.freeze(emotes)
 CosmeticRules.PRODUCTS = table.freeze(products)
 
 -- Theme product `key`'s theme and its Config.THEME_PRODUCTS entry (nils for any other key).
@@ -235,11 +253,16 @@ function CosmeticRules.productOf(
 	return nil, nil
 end
 
--- The cosmetics theme product `key` gives, in IDS order (empty for an unknown key).
+-- The cosmetics product `key` gives (a theme's, or the emote it sells), in IDS order (empty for an unknown key).
 function CosmeticRules.productItems(key: string): { string }
 	local themeId, part = CosmeticRules.productOf(key)
 	local items = {}
 	if not themeId or not part then
+		for _, id in emotes do
+			if Config.COSMETICS[id].product == key then
+				table.insert(items, id)
+			end
+		end
 		return items
 	end
 	for _, id in ids do
@@ -298,6 +321,10 @@ function CosmeticRules.howToGet(id: string): string
 		return `Reward track level {n}`
 	elseif source == "shop" and cosmetic and cosmetic.theme then
 		return `{Config.COSMETIC_THEMES[cosmetic.theme].name} in the Shop`
+	elseif source == "shop" then
+		return "In the Shop"
+	elseif source == "free" then
+		return "Free"
 	elseif source == "pass" and cosmetic and cosmetic.pass then
 		return `The {Config.PASSES[cosmetic.pass].name} pass`
 	end

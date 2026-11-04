@@ -60,7 +60,16 @@ Queued while the user is away (2026-11-04). Answer inline or in chat; Claude rem
 2. **Looks** (placeholders): Thorn green bark and leaves, Tide blue glass and bubbles, Tar black asphalt with amber and drips, Rust corroded metal and flakes, Shock cyan neon and quick static (Storm stays purple/yellow), Scald copper and steam.
 3. **Names**: a skin on a form already named after the theme reads "Rust Gargoyle (Rust)" (fixes "Frost Frost Gargoyle").
 
+### 0.4.17.3 Emotes (your answers built; these smaller choices are defaults)
+1. **Products to make**: 6 developer products (Dance, Bow, Flex, Tumble, Shrug, Laugh Emote), ids into `emoteIds` in Config.PRODUCTS. Suggested starting price: 49 each.
+2. **Looks** of all 8 poses are placeholders to review (EmoteMoves numbers). Dance loops until you move; the rest play once (about 2 s).
+3. **Key [H]** and a round Emote touch button above the Attack/Place button. Keyboard players only learn [H] from the Style and Shop text; say if it should show somewhere on screen.
+4. **Stops** when you move, jump, attack, go down or get hit; your weapon is hidden while you emote.
+5. **Roblox's own emotes menu** is turned off so catalog emotes don't fight ours.
+6. **Wheel** shows all 8; ones you don't own are dimmed and locked, and tapping one in the lobby opens the Shop's Emotes tab.
+
 ## Playtests
+- 🎮 0.4.17.3: the emote wheel on a phone and on PC, each of the 8 emotes in the lobby and with a weapon in a match, buying one in the Shop's Emotes tab.
 - 🎮 0.4.17.2: scroll the Shop's 9 themes on a phone; the six new looks on traps, in hand, as confetti and on the Core.
 - 🎮 0.4.17.0: the Shop on a phone (cards, detail view, Passes tab), the themes on placed traps and in hand, confetti and the Core in a run.
 - 🎮 0.4.16.0: end screen on a phone (Keep It and XP Boost rows), the Regen Tonic and Repair All cards in a real run, the lobby boost line.

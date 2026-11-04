@@ -79,8 +79,12 @@ Remotes.NAMES = table.freeze({
 	"RequestEquipTitle",
 	-- (slot, cosmeticId) Lobby: put an owned cosmetic in its slot ("" empties it; CosmeticRules.canEquip).
 	"RequestEquipCosmetic",
-	-- (productKey) Lobby: the Shop's purchase prompt for a theme product (CosmeticRules.PRODUCTS) not fully owned.
+	-- (productKey) Lobby: the Shop's purchase prompt for a cosmetic product (CosmeticRules.PRODUCTS: a theme's or an
+	-- emote) not fully owned.
 	"RequestBuyCosmetic",
+	-- (emoteId) Lobby or match: play an owned emote (Config.EMOTES; "" stops it). Common.Emotes sets the player's
+	-- EmoteMoves.ATTR for every client to play it.
+	"RequestEmote",
 	-- (settingId, option) Lobby or match: change one of your settings (SettingsRules.valid); saved in the profile.
 	"RequestSetSetting",
 	-- () Match: the server answers on the same remote with the match stats (StatsRules.Snapshot).

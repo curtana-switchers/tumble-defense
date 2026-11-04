@@ -11,7 +11,9 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Binder = require(ReplicatedStorage.Shared.Binder)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Emotes = require(ServerScriptService.Common.Emotes)
 local MapService = require(script.Parent.Services.MapService)
+local PlayerService = require(script.Parent.Services.PlayerService)
 local Marketplace = require(ServerScriptService.Common.Marketplace)
 local Profiles = require(ServerScriptService.Common.Profiles)
 local MatchService = require(script.Parent.Services.MatchService)
@@ -66,6 +68,7 @@ RemoteService.start()
 Profiles.start()
 Settings.start()
 Marketplace.start()
+Emotes.start()
 -- The Sandbox map is built in code (SandboxMap), replacing any copy a project file once synced in.
 local maps = ServerStorage:WaitForChild("Maps")
 local stale = maps:FindFirstChild(Config.RANGE_MAP)
@@ -75,6 +78,7 @@ end
 SandboxMap.build().Parent = maps
 MapService.start()
 MatchService.start(setup, ownSetup)
+PlayerService.onHurt(Emotes.stop)
 TestTools.start()
 
 local components = script.Parent:FindFirstChild("Components")

@@ -1,11 +1,11 @@
 --!strict
 -- Round touch buttons in the bottom right corner, shown only on touch screens (Ui.touchOnly), laid out around
 -- Roblox's own jump button (movement stays Roblox's thumbstick and jump, the camera its drag):
---   UpperSecond  .           UpperJump
+--   UpperSecond  UpperMain   UpperJump
 --   Second       Main  (jump)
 -- Each controller adds its own buttons to a slot (`add`) and shows, labels and handles them; buttons sharing a
 -- slot are never visible at once (Main: Attack or Place; Second: Turn or Aim; UpperSecond: Ready or Cancel;
--- UpperJump: Line). A button can move to another slot (`setSlot`); `leftEdge` says where they start, for panels
+-- UpperJump: Line; UpperMain: Emote). A button can move to another slot (`setSlot`); `leftEdge` says where they start, for panels
 -- along the bottom to stay left of them. A pad (`addPad`) is a button that doesn't take the touch: holding it reports
 -- `held`, and the same finger still turns the camera. `onTap` reports taps on the world (not on buttons). All of
 -- them hide while a menu is open (`setHidden`); menus have their own Close button.
@@ -28,7 +28,7 @@ local JUMP_FROM_CORNER = Vector2.new(95, 90)
 -- Keeps the buttons' bottoms this far inside the safe area.
 local BOTTOM_PAD = 4
 
-export type Slot = "Main" | "Second" | "UpperSecond" | "UpperJump"
+export type Slot = "Main" | "Second" | "UpperSecond" | "UpperJump" | "UpperMain"
 export type Pad = {
 	label: TextLabel,
 	-- A finger is on it.
@@ -81,6 +81,7 @@ local function geometry(screen: ScreenGui): ({ [Slot]: Vector2 }, number, number
 		Second = Vector2.new(secondX, bottom - small / 2),
 		UpperSecond = Vector2.new(secondX, bottom - small - gap - small / 2),
 		UpperJump = Vector2.new(jumpAt.X + jumpSize / 2, jumpAt.Y - gap - small / 2),
+		UpperMain = Vector2.new(mainX, bottom - main - gap - small / 2),
 	}
 	return centers, main, small
 end
