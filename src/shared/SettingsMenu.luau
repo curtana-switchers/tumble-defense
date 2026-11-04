@@ -2,7 +2,8 @@
 -- Client only, used by both places: the gear button in the top right bar (Ui.topRight) and the SETTINGS menu it
 -- opens (phone-first): one row per setting (SettingsRules.LIST; keyboard-only ones hidden on touch screens),
 -- each option a button, the chosen one green (PlayerSettings). The list scrolls when the screen is short. The
--- build's version sits in the menu's top left.
+-- build's version sits in the menu's top left. In a test build, testers get the TEST BUILD tools at the bottom
+-- (TestPanel).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -10,6 +11,7 @@ local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local SettingsRules = require(ReplicatedStorage.Shared.SettingsRules)
+local TestPanel = require(ReplicatedStorage.Shared.TestPanel)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local Version = require(ReplicatedStorage.Shared.Version)
 
@@ -95,7 +97,12 @@ function SettingsMenu.start()
 	end
 
 	local height = LoadoutMenu.SIZE.Y
-	local function layout()
+	local layout: () -> ()
+	local tests = TestPanel.section(list, function()
+		layout()
+	end)
+	tests.Size = UDim2.new(1, -Ui.PAD - EDGE, 0, 0)
+	function layout()
 		local touch = Ui.touchOnly()
 		local shown = 0
 		for _, row in rows do
@@ -106,6 +113,10 @@ function SettingsMenu.start()
 			end
 		end
 		local full = shown * ROW - Ui.GAP + 2 * EDGE
+		if tests.Visible then
+			tests.Position = UDim2.fromOffset(EDGE, full - EDGE)
+			full += tests.Size.Y.Offset
+		end
 		list.Size = UDim2.fromOffset(WIDTH - Ui.PAD, math.max(ROW, height - (LIST_Y - EDGE) - Ui.PAD))
 		list.CanvasSize = UDim2.fromOffset(0, full)
 	end

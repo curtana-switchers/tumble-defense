@@ -63,10 +63,7 @@ Settings.start()
 Marketplace.start()
 MapService.start()
 MatchService.start(setup, ownSetup)
--- The Test panel lives in the Sandbox (the test range) only, so Survival plays as it will ship.
-if setup.mode == "Range" then
-	TestTools.start()
-end
+TestTools.start()
 
 local components = script.Parent:FindFirstChild("Components")
 if components then

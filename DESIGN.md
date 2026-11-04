@@ -77,7 +77,7 @@ Follows Roblox's recommended approach (2026-11-01 review). Built in before publi
 - **Double XP**: permanent 2x form XP.
 - **Loadout Presets**: save several loadouts, switch in one tap.
 - **Extra Starter Pick**: 4 free starter traps instead of 3.
-- **Sandbox** ✓ (0.4.8.8): the lobby's Sandbox pad (the test range: every trap and weapon, free swaps, sandbox coins, the spawner). Open to all while the game is a test build, and the Test panel lives there (0.4.8.9); from release, one owner in a party brings everyone; free for all in private servers (their owner pays for the server) and in Studio. Nothing counts there: no XP, Cogs, stats, achievements, daily goals or offers.
+- **Sandbox** ✓ (0.4.8.8): the lobby's Sandbox pad (the test range: every trap and weapon, free swaps, sandbox coins, the spawner). Open to all while the game is a test build; from release, one owner in a party brings everyone; free for all in private servers (their owner pays for the server) and in Studio. Nothing counts there: no XP, Cogs, stats, achievements, daily goals or offers.
 - **Auto Repair** (idea): defenses repair themselves when a build phase starts, still paying the coins (convenience only).
 
 **Season pass:** each season has a free track and a paid track of rewards (cosmetics, titles, Cogs), filled with season XP from runs and daily goals. The first season starts at release.
