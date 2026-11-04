@@ -434,12 +434,19 @@ function PerkMenu.start()
 		end
 		stillPicking.Visible = #names > 0 and not odds.Visible
 		stillPicking.Text = `Still picking: {table.concat(names, ", ")}`
+		-- No timer solo; in a party it starts at the first pick (MatchRules.perkEndsAt).
 		local endsAt = state:GetAttribute(ATTR.PhaseEndsAt) :: number? or 0
-		local left = math.max(0, endsAt - workspace:GetServerTimeNow())
-		fill.Size = UDim2.fromScale(math.clamp(left / Config.PERK_PICK_TIME, 0, 1), 1)
 		local picks = state:GetAttribute(PERK.PerkPicks) :: number? or 0
 		local players = state:GetAttribute(ATTR.PlayerCount) :: number? or 0
-		timerLabel.Text = `{math.ceil(left)}s · Picked {picks}/{players}`
+		trough.Visible = players > 1
+		if endsAt > 0 then
+			local left = math.max(0, endsAt - workspace:GetServerTimeNow())
+			fill.Size = UDim2.fromScale(math.clamp(left / Config.PERK_PICK_TIME, 0, 1), 1)
+			timerLabel.Text = `{math.ceil(left)}s · Picked {picks}/{players}`
+		else
+			fill.Size = UDim2.fromScale(1, 1)
+			timerLabel.Text = `Picked {picks}/{players}`
+		end
 		owned.Text = perkLine(set, weapon)
 	end)
 end

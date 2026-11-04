@@ -67,8 +67,10 @@ Config.SURVIVAL_MAX_PLAYERS = 6
 Config.PARTY = table.freeze({ kickBan = 300 })
 -- How far above the pad's top a player's root part still counts as on the pad.
 Config.QUEUE_PAD_HEIGHT = 8
--- The build phase waits for a ready player, then counts down this long (or ends once everyone is ready).
+-- The build phase waits for a ready player, then counts down this long; once everyone is ready, at most
+-- BUILD_ALL_READY_COUNTDOWN more (3-2-1).
 Config.BUILD_READY_COUNTDOWN = 10
+Config.BUILD_ALL_READY_COUNTDOWN = 3
 -- Party members still teleporting in count toward ready-up and surrender votes (as not ready, not voted)
 -- until they arrive or this long after the match server started.
 Config.PARTY_JOIN_TIMEOUT = 30
@@ -2355,7 +2357,8 @@ Config.COMBO_MULTIPLIER = { 1, 1, 1.5, 2, 2.5, 3 }
 Config.KILL_SCORE = 10
 
 -- Perk cards (PerkRules, PerkService; DESIGN: Threads and perk cards). After each won round but the last, every
--- player picks 1 of PERK_CARDS cards within PERK_PICK_TIME seconds (then a random one of theirs is taken).
+-- player picks 1 of PERK_CARDS cards. Solo there is no timer; in a party the rest have PERK_PICK_TIME seconds
+-- from the first pick (then a random one of theirs is taken; MatchRules.perkEndsAt).
 -- A weapon holds 1 Technique and 1 Infusion or Synergy, a trap form PERK_SPECS_PER_FORM Specializations.
 -- Fields: Types.PerkStats.
 Config.PERK_CARDS = 3

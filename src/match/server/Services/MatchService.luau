@@ -6,8 +6,8 @@
 -- BuyIn, MatchRules.buyInEndsAt): one Config.PRODUCTS.BuyIn purchase (Marketplace) puts the Core back to its HP
 -- at the wave's start and retries the wave after a fresh build phase; the offer running out loses.
 -- Each won round but the last opens the Perk phase: every player picks a perk card (PerkService) before the
--- next build phase, which starts once all have picked or after Config.PERK_PICK_TIME (a perk product's
--- purchase prompt adds some). Each run picks a boss (BossRules.pick): its Mini leads the halfway wave and the full
+-- next build phase, which starts once all have picked or, in a party, Config.PERK_PICK_TIME after the first pick
+-- (MatchRules.perkEndsAt; a perk product's purchase prompt adds some). Everyone ready drops the build timer to 3-2-1. Each run picks a boss (BossRules.pick): its Mini leads the halfway wave and the full
 -- one the last (BossRules.waveBoss, BossService), announced in the build phase before (BossNext). Contextual
 -- Robux offers are OfferService's. The team's Dares add
 -- armor and auras to spawns and pay for their kills.
@@ -151,7 +151,14 @@ local function refreshCounts()
 	state:SetAttribute(ATTR.ReadyCount, ready)
 	state:SetAttribute(ATTR.PlayerCount, headcount())
 	if match.phase == "Build" then
-		match.phaseEndsAt = MatchRules.buildEndsAt(match.phaseEndsAt, ready, now(), Config.BUILD_READY_COUNTDOWN)
+		match.phaseEndsAt = MatchRules.buildEndsAt(
+			match.phaseEndsAt,
+			ready,
+			headcount(),
+			now(),
+			Config.BUILD_READY_COUNTDOWN,
+			Config.BUILD_ALL_READY_COUNTDOWN
+		)
 		state:SetAttribute(ATTR.PhaseEndsAt, match.phaseEndsAt)
 	elseif match.phase == "BuyIn" then
 		local declines = 0
@@ -462,10 +469,8 @@ local function step()
 		closeVote(false)
 	end
 	if match.phase == "Build" and not range then
-		local ready = state:GetAttribute(ATTR.ReadyCount) :: number
 		local countedDown = match.phaseEndsAt > 0 and time >= match.phaseEndsAt
-		local done = countedDown or MatchRules.allReady(ready, headcount())
-		if done and not Marketplace.pending("ShopReroll") then
+		if countedDown and not Marketplace.pending("ShopReroll") then
 			setPhase("Combat", 0)
 		end
 	elseif match.phase == "Combat" then
@@ -502,14 +507,20 @@ local function step()
 			if match.wave >= #match.waves then
 				MatchService.endMatch("Won")
 			else
-				setPhase("Perk", Config.PERK_PICK_TIME)
+				setPhase("Perk", 0)
 				PerkService.deal(match.players)
 			end
 		end
 	elseif match.phase == "Perk" then
 		local picked = PerkService.pickedCount(match.players)
 		state:SetAttribute(PerkRules.ATTR.PerkPicks, picked)
-		if (picked >= #match.players or time >= match.phaseEndsAt) and not PerkService.buying() then
+		local endsAt = MatchRules.perkEndsAt(match.phaseEndsAt, picked, headcount(), time, Config.PERK_PICK_TIME)
+		if endsAt ~= match.phaseEndsAt then
+			match.phaseEndsAt = endsAt
+			state:SetAttribute(ATTR.PhaseEndsAt, endsAt)
+		end
+		local timedOut = endsAt > 0 and time >= endsAt
+		if (picked >= #match.players or timedOut) and not PerkService.buying() then
 			PerkService.finish(match.players)
 			setPhase("Build", 0)
 		end
@@ -583,7 +594,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	end, function(player)
 		return match.phase == "Perk" and table.find(match.players, player) ~= nil
 	end, function(seconds)
-		if match.phase == "Perk" then
+		if match.phase == "Perk" and match.phaseEndsAt > 0 then
 			match.phaseEndsAt = math.min(match.phaseEndsAt + seconds, now() + Config.PERK_PICK_TIME)
 			state:SetAttribute(ATTR.PhaseEndsAt, match.phaseEndsAt)
 		end

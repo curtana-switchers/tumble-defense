@@ -56,12 +56,35 @@ function MatchRules.allReady(readyCount: number, playerCount: number): boolean
 end
 
 -- When the build phase ends (0 = no timer): no timer while nobody is ready, a `countdown` from the first
--- ready-up, and the running timer kept while anyone stays ready.
-function MatchRules.buildEndsAt(endsAt: number, readyCount: number, now: number, countdown: number): number
+-- ready-up, and the running timer kept while anyone stays ready. Once all `playerCount` are ready it drops to
+-- `allCountdown` from now (never later than it was).
+function MatchRules.buildEndsAt(
+	endsAt: number,
+	readyCount: number,
+	playerCount: number,
+	now: number,
+	countdown: number,
+	allCountdown: number
+): number
 	if readyCount == 0 then
 		return 0
 	end
-	return if endsAt > 0 then endsAt else now + countdown
+	local ends = if endsAt > 0 then endsAt else now + countdown
+	return if MatchRules.allReady(readyCount, playerCount) then math.min(ends, now + allCountdown) else ends
+end
+
+-- When the perk pick ends (0 = no timer): never solo; in a party, `pickTime` from the first pick, then kept.
+function MatchRules.perkEndsAt(
+	endsAt: number,
+	picked: number,
+	playerCount: number,
+	now: number,
+	pickTime: number
+): number
+	if endsAt > 0 then
+		return endsAt
+	end
+	return if playerCount > 1 and picked > 0 then now + pickTime else 0
 end
 
 -- Yes votes a surrender needs: more than half the players.
