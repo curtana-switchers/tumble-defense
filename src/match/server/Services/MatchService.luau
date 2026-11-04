@@ -685,7 +685,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	end)
 	Marketplace.onPurchase("BuyIn", buyIn)
 
-	-- The Studio sandbox's Spawn panel (SandboxSpawner).
+	-- The Studio sandbox's Dummies tab (SandboxMenu).
 	local ids = RangeRules.spawnIds()
 	local spawnable = table.clone(ids.kinds)
 	table.move(ids.bosses, 1, #ids.bosses, #spawnable + 1, spawnable)

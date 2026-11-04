@@ -31,7 +31,7 @@ TtkRules.ASSUMPTIONS = table.freeze({
 	`time from the first damage to death, given up after {TtkRules.LIMIT} s`,
 })
 
--- The armor sets the tables use, as the Spawn panel offers them.
+-- The armor sets the tables use, as the Sandbox menu's Dummies tab offers them.
 TtkRules.ARMOR_SETS = table.freeze({
 	{ name = "None", pieces = {} :: { Types.ArmorId } },
 	{ name = "Helmet", pieces = { "Helmet" } :: { Types.ArmorId } },

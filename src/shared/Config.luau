@@ -536,7 +536,7 @@ Config.KILL_SHARE_MIN = 0.5
 Config.WAVE_CLEAR_COINS = table.freeze({ base = 150, perWave = 25 })
 -- Starting coins in the Studio sandbox (MatchRules.ATTR.Sandbox), enough to buy and upgrade anything.
 Config.SANDBOX_COINS = 100000
--- The most enemies one press of the sandbox Spawn panel sends (RequestSandboxSpawn).
+-- The most enemies one press of the Sandbox menu's Dummies tab sends (RequestSandboxSpawn).
 Config.SANDBOX_SPAWN_MAX = 10
 Config.SELL_REFUND = 0.75
 Config.BUILD_RANGE = 60

@@ -114,6 +114,13 @@ local function buildFists(): Model
 	return model
 end
 
+-- A camera looking at `model` from `view` (a unit direction), its bounding sphere filling the picture.
+local function cameraFor(model: Model, view: Vector3): CFrame
+	local bounds, size = model:GetBoundingBox()
+	local distance = size.Magnitude / 2 / (math.sin(math.rad(FOV / 2)) * FILL)
+	return CFrame.lookAt(bounds.Position + view * distance, bounds.Position)
+end
+
 local function get(id: string): Built?
 	if built[id] or missing[id] then
 		return built[id]
@@ -133,9 +140,7 @@ local function get(id: string): Built?
 		missing[id] = true
 		return nil
 	end
-	local bounds, size = model:GetBoundingBox()
-	local distance = size.Magnitude / 2 / (math.sin(math.rad(FOV / 2)) * FILL)
-	local entry = { model = model, camera = CFrame.lookAt(bounds.Position + view * distance, bounds.Position) }
+	local entry = { model = model, camera = cameraFor(model, view) }
 	built[id] = entry
 	return entry
 end
@@ -177,6 +182,15 @@ function Thumbnail.show(view: ViewportFrame, id: string?)
 	local camera = view.CurrentCamera
 	if camera then
 		camera.CFrame = entry.camera
+	end
+end
+
+-- Shows `model` itself (not a copy) in `view` (made by `new`), seen from `look` (a unit direction from it).
+function Thumbnail.showModel(view: ViewportFrame, model: Model, look: Vector3)
+	model.Parent = view
+	local camera = view.CurrentCamera
+	if camera then
+		camera.CFrame = cameraFor(model, look)
 	end
 end
 

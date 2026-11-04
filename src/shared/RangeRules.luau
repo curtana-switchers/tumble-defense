@@ -89,8 +89,8 @@ function RangeRules.label(dummy: Dummy): string
 	return table.concat(parts, " · ")
 end
 
--- What a spawn panel (the sandbox's SandboxSpawner, the range's dummies) may ask for: the ordinary enemy kinds,
--- the boss ids, the armor pieces and the auras ("" for none).
+-- What the Sandbox menu's Dummies tab (SandboxMenu: the sandbox's spawns, the range's lane dummies) may ask for:
+-- the ordinary enemy kinds, the boss ids, the armor pieces and the auras ("" for none).
 function RangeRules.spawnIds(): { kinds: { string }, bosses: { string }, armor: { string }, auras: { string } }
 	local ids = { kinds = {}, bosses = {}, armor = {}, auras = { "" } }
 	for kind, stats in Config.ENEMIES do

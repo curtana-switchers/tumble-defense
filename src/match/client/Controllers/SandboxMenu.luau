@@ -1,0 +1,398 @@
+--!strict
+-- The Sandbox menu (MatchRules.ATTR.Sandbox only: the Sandbox mode's range and the Studio sandbox): a SANDBOX
+-- button under the top right bar opens it, full-screen and phone-first (Ui.fullScreen, the shop's size), tabs in the
+-- header row left of the X. Dummies: picked chips for the lane (in the range: 1 to RangeLanes, or All; in the
+-- Studio sandbox how many instead: 1, 5 or 10), the armor worn (with the Armor icon), Elite, the aura (the Aura
+-- icon in its colour); then the enemy kinds as picture tiles (their real model, name and Caster, Ranged or Big
+-- icons) and the bosses with Mini and Full. In the range a tile sets the picked lane's dummy, which walks it on
+-- repeat, Clear lane empties it and a boss walks it once (RequestRangeDummy); in the Studio sandbox they send
+-- enemies from the portal (RequestSandboxSpawn; the server checks it's a sandbox).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local CameraController = require(script.Parent.CameraController)
+local Config = require(ReplicatedStorage.Shared.Config)
+local EnemyLook = require(script.Parent.Parent.EnemyLook)
+local Icons = require(ReplicatedStorage.Shared.Icons)
+local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Thumbnail = require(ReplicatedStorage.Shared.Thumbnail)
+local Types = require(ReplicatedStorage.Shared.Types)
+local Ui = require(ReplicatedStorage.Shared.Ui)
+
+local ATTR = MatchRules.ATTR
+local COLOR = Ui.COLOR
+-- Over the match menu (7), under the Codex (9); the button's screen is the top right bar's (6).
+local ORDER = 8
+local BUTTON_ORDER = 6
+-- In panel pixels: tab buttons, the SANDBOX button, group titles, chips (a lane's, All's, Clear lane's,
+-- an armor set's, Elite's, an aura's) and their icons, enemy tiles, boss cards and their pictures.
+local TAB_WIDTH = 116
+local BUTTON_WIDTH = 116
+local GROUP_HEIGHT = 22
+local ROW = Ui.TOUCH
+local LANE_CHIP = Ui.TOUCH
+local ALL_CHIP = 72
+local CLEAR_CHIP = 130
+local ARMOR_CHIP = 156
+local ELITE_CHIP = 120
+local AURA_CHIP = 148
+local CHIP_ICON = 24
+local TILE = Vector2.new(124, 116)
+local TILE_ICON = 22
+local BOSS_CARD = Vector2.new(270, 112)
+local BOSS_PICTURE = 96
+-- Where enemy pictures look from (they face -Z): the front, a little above and to the side.
+local LOOK = Vector3.new(0.45, 0.3, -1).Unit
+local ARMOR_SETS: { { name: string, pieces: { Types.ArmorId } } } = {
+	{ name = "None", pieces = {} },
+	{ name = "Helmet", pieces = { "Helmet" } },
+	{ name = "Shield, Helmet", pieces = { "Shield", "Helmet" } },
+	{ name = "Full", pieces = { "Shield", "Helmet", "Chestplate" } },
+}
+local COUNTS = { 1, 5, 10 }
+local BOSS_SIZES: { Types.BossSize } = { "Mini", "Full" }
+
+local SandboxMenu = {}
+
+-- "Goblin Archer" for GoblinArcher.
+local function nameOf(kind: string): string
+	return (kind:gsub("(%l)(%u)", "%1 %2"))
+end
+
+-- The kind icons an enemy with `stats` shows on its tile (as in the Codex's Enemies tab).
+local function kindIcons(stats: Types.EnemyStats): { Icons.Kind }
+	local icons: { Icons.Kind } = {}
+	if stats.spells then
+		table.insert(icons, "Caster")
+	end
+	if stats.bow then
+		table.insert(icons, "Ranged")
+	end
+	if stats.size >= Config.LARGE_ENEMY_SIZE then
+		table.insert(icons, "Big")
+	end
+	return icons
+end
+
+-- Enemy `kind`'s model in a picture filling `parent`.
+local function picture(parent: GuiObject, kind: Types.EnemyKind)
+	local stats = Config.ENEMIES[kind]
+	local spell = stats.spells and (Config.SPELLS :: any)[stats.spells[1]] :: Types.SpellStats?
+	local view = Thumbnail.new(parent)
+	view.Size = UDim2.fromScale(1, 1)
+	Thumbnail.showModel(view, EnemyLook.build(kind, kind, stats, spell and spell.color).model, LOOK)
+end
+
+function SandboxMenu.start()
+	local player = Players.LocalPlayer
+	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
+	local spawn = Remotes.get("RequestSandboxSpawn")
+	local setDummy = Remotes.get("RequestRangeDummy")
+	local inRange = state:GetAttribute(ATTR.Range) == true
+	local laneCount = state:GetAttribute(RangeRules.ATTR.Lanes) :: number? or 0
+
+	local kinds: { Types.EnemyKind } = {}
+	for kind, stats in Config.ENEMIES do
+		if not stats.boss then
+			table.insert(kinds, kind :: Types.EnemyKind)
+		end
+	end
+	table.sort(kinds, function(a, b)
+		return (Config.ENEMIES :: any)[a].maxHp < (Config.ENEMIES :: any)[b].maxHp
+	end)
+	local auras: { string } = { "" }
+	for id in Config.AURAS do
+		table.insert(auras, id)
+	end
+	table.sort(auras)
+
+	local screen = Ui.screen("SandboxMenu", ORDER)
+	screen.Enabled = false
+	local panel = Ui.menu(screen, "Sandbox", "SANDBOX")
+	Ui.scaled(panel)
+	local close = Ui.closeButton(panel)
+
+	-- Tabs: each a button in the header row and a scrolling list of groups, each a title over its items, laid
+	-- out left to right and wrapping (every item sized when made).
+	type Group = { title: TextLabel, items: { GuiObject } }
+	type Tab = { button: TextButton, list: ScrollingFrame, groups: { Group } }
+	local tabs: { Tab } = {}
+	local function addTab(name: string): Tab
+		local button = Ui.button(panel, `{name}Tab`, name)
+		button.Position = UDim2.fromOffset(Ui.PAD + #tabs * (TAB_WIDTH + Ui.GAP), Ui.PAD)
+		button.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
+		local list = Ui.scroller(panel, `{name}List`)
+		list.Position = UDim2.fromOffset(0, Ui.HEADER)
+		local tab: Tab = { button = button, list = list, groups = {} }
+		table.insert(tabs, tab)
+		return tab
+	end
+	local function addGroup(tab: Tab, text: string): Group
+		local title = Ui.label(tab.list, `Group{#tab.groups + 1}`, text, "Small")
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.TextColor3 = COLOR.Brass
+		local group: Group = { title = title, items = {} }
+		table.insert(tab.groups, group)
+		return group
+	end
+	local function showTab(index: number)
+		for at, tab in tabs do
+			tab.list.Visible = at == index
+			tab.list.CanvasPosition = Vector2.zero
+			Ui.highlight(tab.button, at == index)
+		end
+	end
+
+	-- A chip `width` wide in `group`, with `icon` before its text.
+	local function chip(group: Group, name: string, text: string, width: number, icon: Icons.Kind?): TextButton
+		local button = Ui.button(group.title.Parent :: Instance, name, text)
+		button.Size = UDim2.fromOffset(width, ROW)
+		if icon then
+			local padding = button:FindFirstChildOfClass("UIPadding") :: UIPadding
+			padding.PaddingLeft = UDim.new(0, 6 + CHIP_ICON + Ui.GAP)
+			-- Back over the padding, near the chip's left edge.
+			Icons.make(button, icon, CHIP_ICON).Position = UDim2.new(0, -CHIP_ICON / 2 - Ui.GAP, 0.5, 0)
+		end
+		table.insert(group.items, button)
+		return button
+	end
+	-- Paints the picked one of `chips` green and rims it.
+	local function pick(chips: { TextButton }, picked: number)
+		for at, button in chips do
+			Ui.paint(button, if at == picked then COLOR.Good else nil)
+			Ui.highlight(button, at == picked)
+		end
+	end
+
+	-- Dummies: what to send, then who.
+	local dummies = addTab("Dummies")
+	-- `lane` 0 = every lane.
+	local armor, aura, elite, count, lane = 1, 1, false, 1, 1
+
+	local where = addGroup(dummies, if inRange then "LANE" else "HOW MANY")
+	local whereChips: { TextButton } = {}
+	local whereValues: { number } = {}
+	if inRange then
+		for index = 1, laneCount do
+			table.insert(whereChips, chip(where, `Lane{index}`, tostring(index), LANE_CHIP))
+			table.insert(whereValues, index)
+		end
+		table.insert(whereChips, chip(where, "LaneAll", "All", ALL_CHIP))
+		table.insert(whereValues, 0)
+	else
+		for _, value in COUNTS do
+			table.insert(whereChips, chip(where, `Count{value}`, tostring(value), ALL_CHIP))
+			table.insert(whereValues, value)
+		end
+	end
+	local function refreshWhere()
+		pick(whereChips, table.find(whereValues, if inRange then lane else COUNTS[count]) or 1)
+	end
+	for at, button in whereChips do
+		button.Activated:Connect(function()
+			if inRange then
+				lane = whereValues[at]
+			else
+				count = at
+			end
+			refreshWhere()
+		end)
+	end
+	refreshWhere()
+	if inRange then
+		local clear = chip(where, "Clear", "Clear lane", CLEAR_CHIP)
+		clear.Activated:Connect(function()
+			setDummy:FireServer(lane, "", {}, "", false, "Full")
+		end)
+	end
+
+	local wears = addGroup(dummies, "ARMOR")
+	local armorChips: { TextButton } = {}
+	for at, set in ARMOR_SETS do
+		local button = chip(wears, `Armor{at}`, set.name, ARMOR_CHIP, if #set.pieces > 0 then "Armor" else nil)
+		button.Activated:Connect(function()
+			armor = at
+			pick(armorChips, armor)
+		end)
+		armorChips[at] = button
+	end
+	pick(armorChips, armor)
+	local eliteCheck = Ui.check(dummies.list, "Elite", "Elite", "Body")
+	eliteCheck.button.Size = UDim2.fromOffset(ELITE_CHIP, ROW)
+	table.insert(wears.items, eliteCheck.button)
+	eliteCheck.button.Activated:Connect(function()
+		elite = not elite
+		eliteCheck.set(elite)
+	end)
+
+	local auraGroup = addGroup(dummies, "AURA")
+	local auraChips: { TextButton } = {}
+	for at, id in auras do
+		local stats = (Config.AURAS :: any)[id]
+		local button =
+			chip(auraGroup, `Aura{at}`, if stats then stats.displayName else "None", AURA_CHIP, stats and "Aura")
+		local icon = button:FindFirstChild("AuraIcon")
+		if stats and icon and icon:IsA("Frame") then
+			-- The Aura icon in the aura's own colour (its ring and sparkles).
+			local ring: Color3? = nil
+			for _, part in icon:GetChildren() do
+				if part:IsA("Frame") and part.ZIndex == icon.ZIndex + 1 then
+					ring = ring or part.BackgroundColor3
+					if part.BackgroundColor3 == ring then
+						part.BackgroundColor3 = stats.color
+					end
+				end
+			end
+		end
+		button.Activated:Connect(function()
+			aura = at
+			pick(auraChips, aura)
+		end)
+		auraChips[at] = button
+	end
+	pick(auraChips, aura)
+
+	local enemies = addGroup(dummies, if inRange then "ENEMIES · walk the lane" else "ENEMIES · from the portal")
+	for _, kind: Types.EnemyKind in kinds do
+		local stats = Config.ENEMIES[kind]
+		local tile = Ui.tile(dummies.list, kind, nameOf(kind))
+		tile.button.Size = UDim2.fromOffset(TILE.X, TILE.Y)
+		picture(tile.picture, kind)
+		for at, icon: Icons.Kind in kindIcons(stats) do
+			local mark = Icons.make(tile.button, icon, TILE_ICON)
+			mark.Position = UDim2.fromOffset(4 + TILE_ICON / 2 + (at - 1) * (TILE_ICON + 2), 4 + TILE_ICON / 2)
+			mark.ZIndex = 2
+		end
+		tile.button.Activated:Connect(function()
+			if inRange then
+				setDummy:FireServer(lane, kind, ARMOR_SETS[armor].pieces, auras[aura], elite, "Full")
+			else
+				spawn:FireServer(kind, ARMOR_SETS[armor].pieces, auras[aura], elite, COUNTS[count], "Full")
+			end
+		end)
+		table.insert(enemies.items, tile.button)
+	end
+
+	local bosses = addGroup(dummies, "BOSSES")
+	for _, id: Types.BossId in Config.BOSS_ORDER do
+		local boss = Config.BOSSES[id]
+		local card = Instance.new("Frame")
+		card.Name = id
+		card.Size = UDim2.fromOffset(BOSS_CARD.X, BOSS_CARD.Y)
+		card.BackgroundColor3 = COLOR.WoodLight
+		card.BackgroundTransparency = 0.3
+		card.BorderSizePixel = 0
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = card
+		card.Parent = dummies.list
+		local frame = Instance.new("Frame")
+		frame.Name = "Picture"
+		frame.BackgroundTransparency = 1
+		frame.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
+		frame.Size = UDim2.fromOffset(BOSS_PICTURE, BOSS_PICTURE)
+		frame.Parent = card
+		picture(frame, boss.kind)
+		local right = 2 * Ui.PAD + BOSS_PICTURE
+		local rest = BOSS_CARD.X - right - Ui.PAD
+		local name = Ui.label(card, "Name", boss.displayName, "Body")
+		name.Position = UDim2.fromOffset(right, Ui.PAD)
+		name.Size = UDim2.fromOffset(rest, BOSS_CARD.Y - 2 * Ui.PAD - ROW - Ui.GAP)
+		for column, size in BOSS_SIZES do
+			local button = Ui.button(card, size, size)
+			local each = (rest - Ui.GAP) / 2
+			button.Position = UDim2.fromOffset(right + (column - 1) * (each + Ui.GAP), BOSS_CARD.Y - Ui.PAD - ROW)
+			button.Size = UDim2.fromOffset(each, ROW)
+			button.Activated:Connect(function()
+				if inRange then
+					setDummy:FireServer(lane, id, {}, "", false, size)
+				else
+					spawn:FireServer(id, {}, "", false, 1, size)
+				end
+			end)
+		end
+		table.insert(bosses.items, card)
+	end
+
+	-- Lays it out `size` panel pixels big.
+	local function layout(size: Vector2)
+		-- Room on the right for the scroll bar.
+		local width = size.X - Ui.PAD
+		for _, tab in tabs do
+			tab.list.Size = UDim2.fromOffset(size.X, size.Y - Ui.HEADER - Ui.PAD)
+			local y = 0
+			for _, group in tab.groups do
+				group.title.Position = UDim2.fromOffset(Ui.PAD, y)
+				group.title.Size = UDim2.fromOffset(width - 2 * Ui.PAD, GROUP_HEIGHT)
+				y += GROUP_HEIGHT
+				local x, tallest = Ui.PAD, 0
+				for _, item in group.items do
+					local itemSize = item.Size
+					if x > Ui.PAD and x + itemSize.X.Offset > width - Ui.PAD then
+						x, y, tallest = Ui.PAD, y + tallest + Ui.GAP, 0
+					end
+					item.Position = UDim2.fromOffset(x, y)
+					x += itemSize.X.Offset + Ui.GAP
+					tallest = math.max(tallest, itemSize.Y.Offset)
+				end
+				y += tallest + 2 * Ui.GAP
+			end
+			tab.list.CanvasSize = UDim2.fromOffset(0, y)
+		end
+	end
+	layout(LoadoutMenu.SIZE)
+	Ui.fullScreen(panel, layout, LoadoutMenu.SIZE)
+	for at, tab in tabs do
+		tab.button.Activated:Connect(function()
+			showTab(at)
+		end)
+	end
+
+	local function setOpen(open: boolean)
+		if screen.Enabled ~= open then
+			screen.Enabled = open
+			CameraController.setMenuOpen("Sandbox", open)
+			if open then
+				showTab(1)
+			end
+		end
+	end
+	close.Activated:Connect(function()
+		setOpen(false)
+	end)
+	-- Under the top right bar (beside it, the top bar would have no room on a small phone).
+	local buttonGui = Ui.screen("SandboxButton", BUTTON_ORDER)
+	local button = Ui.button(buttonGui, "Sandbox", "SANDBOX")
+	button.AnchorPoint = Vector2.new(1, 0)
+	button.Size = UDim2.fromOffset(BUTTON_WIDTH, Ui.TOUCH)
+	button.Visible = false
+	Ui.paint(button, COLOR.Blue)
+	Ui.scaled(button)
+	local function place()
+		button.Position = UDim2.new(1, -Ui.MARGIN, 0, Ui.topRightBottom())
+	end
+	place()
+	Ui.onScale(place)
+	buttonGui.Parent = player:WaitForChild("PlayerGui")
+	button.Activated:Connect(function()
+		setOpen(not screen.Enabled)
+	end)
+
+	screen.Parent = player:WaitForChild("PlayerGui")
+	RunService.Heartbeat:Connect(function()
+		local phase = state:GetAttribute(ATTR.Phase)
+		local shown = state:GetAttribute(ATTR.Sandbox) == true
+			and player:GetAttribute(ATTR.InMatch) == true
+			and (phase == "Build" or phase == "Combat")
+		button.Visible = shown
+		if not shown then
+			setOpen(false)
+		end
+	end)
+end
+
+return SandboxMenu
