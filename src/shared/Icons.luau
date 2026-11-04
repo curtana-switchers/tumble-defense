@@ -3,7 +3,7 @@
 -- a clear square `size` pixels across for the caller to place; every shape inside is sized by scale, so a resized
 -- icon keeps its look. Filled shapes get an Ink silhouette under them as their outline, so overlapping shapes
 -- read as one. The perk kinds' icons are cream, for their coloured badges. `tag` puts an icon before a label,
--- for prices and counters.
+-- for prices, counters and stats; `tagList` lines several up (perk card rows, a defense's next tier).
 local Ui = require(script.Parent.Ui)
 
 export type Kind =
@@ -44,12 +44,32 @@ export type Kind =
 	| "Place"
 	| "Swap"
 	| "Preview"
+	-- Stats (Types.StatId; Clock, Heart, Coin and Trophy above).
+	| "Damage"
+	| "Range"
+	| "Knockback"
+	| "Launch"
+	| "Swing"
+	| "Pierce"
+	| "Bounces"
+	| "Area"
+	| "Chain"
+	| "Stacks"
+	| "Volley"
 
 export type Tag = {
 	frame: Frame,
 	label: TextLabel,
 	-- Shows `kind`'s icon (none for nil) before `text`.
 	set: (kind: Kind?, text: string) -> (),
+}
+
+-- One tag of a TagList: an icon (none for nil), its text and the text's colour (Cream for nil).
+export type TagRow = { icon: Kind?, text: string, color: Color3? }
+
+export type TagList = {
+	frame: Frame,
+	set: (rows: { TagRow }) -> (),
 }
 
 -- A shape in a unit square: its middle, size, corner rounding (scale; 0.5 = round) and rotation in degrees.
@@ -70,6 +90,8 @@ local STEEL = Color3.fromRGB(200, 206, 214)
 -- An icon this many times its label's text size.
 local TAG_ICON = 1.2
 local TAG_GAP = 4
+-- Between tags side by side, and between their wrapped lines.
+local TAG_LIST_GAP = 6
 
 local Icons = {}
 
@@ -346,6 +368,131 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 		filled = { s(0.5, 0.5, 0.9, 0.52, COLOR.Cream, 0.5) },
 		details = { circle(0.5, 0.5, 0.36, COLOR.Blue), circle(0.5, 0.5, 0.16, COLOR.Ink) },
 	},
+	-- Stats. Damage: a red burst with a hot core.
+	Damage = {
+		filled = {
+			s(0.5, 0.5, 0.66, 0.66, COLOR.Bad, 0.08),
+			s(0.5, 0.5, 0.66, 0.66, COLOR.Bad, 0.08, 30),
+			s(0.5, 0.5, 0.66, 0.66, COLOR.Bad, 0.08, 60),
+		},
+		details = {
+			s(0.5, 0.5, 0.38, 0.38, COLOR.Combat, 0.08, 15),
+			s(0.5, 0.5, 0.38, 0.38, COLOR.Combat, 0.08, 60),
+			circle(0.5, 0.5, 0.22, FLAME_CORE),
+		},
+	},
+	-- Range: rings round a dot, with a reach line out to the edge.
+	Range = {
+		filled = { circle(0.5, 0.5, 0.9, COLOR.Build) },
+		details = {
+			circle(0.5, 0.5, 0.68, COLOR.Blue),
+			circle(0.5, 0.5, 0.44, COLOR.Build),
+			s(0.7, 0.5, 0.4, 0.08, COLOR.Cream, 0.5),
+			circle(0.5, 0.5, 0.18, COLOR.Ink),
+		},
+	},
+	-- Knockback: a cream arrow shoved right, speed lines behind it.
+	Knockback = {
+		filled = {
+			s(0.55, 0.5, 0.5, 0.18, COLOR.Cream, 0.3),
+			s(0.73, 0.39, 0.32, 0.16, COLOR.Cream, 0.4, 40),
+			s(0.73, 0.61, 0.32, 0.16, COLOR.Cream, 0.4, -40),
+			s(0.14, 0.3, 0.18, 0.09, COLOR.Build, 0.5),
+			s(0.1, 0.7, 0.16, 0.09, COLOR.Build, 0.5),
+		},
+	},
+	-- Launch: a ball flung up off a steel spring.
+	Launch = {
+		filled = {
+			s(0.5, 0.9, 0.7, 0.09, COLOR.BrassDark, 0.4),
+			s(0.5, 0.79, 0.46, 0.08, STEEL, 0.5, -14),
+			s(0.5, 0.69, 0.46, 0.08, STEEL, 0.5, 14),
+			s(0.5, 0.59, 0.46, 0.08, STEEL, 0.5, -14),
+			s(0.5, 0.5, 0.56, 0.08, STEEL, 0.4),
+			circle(0.5, 0.2, 0.3, COLOR.Combat),
+		},
+	},
+	-- Swing: a fan of five blades from a brass hub (how wide a swing reaches).
+	Swing = {
+		filled = {
+			s(0.258, 0.7, 0.15, 0.56, COLOR.Cream, 0.5, -60),
+			s(0.36, 0.598, 0.15, 0.56, COLOR.Cream, 0.5, -30),
+			s(0.5, 0.56, 0.15, 0.56, COLOR.Cream, 0.5),
+			s(0.64, 0.598, 0.15, 0.56, COLOR.Cream, 0.5, 30),
+			s(0.742, 0.7, 0.15, 0.56, COLOR.Cream, 0.5, 60),
+			circle(0.5, 0.84, 0.22, COLOR.Brass),
+		},
+	},
+	-- Pierce: an arrow through a red disc.
+	Pierce = {
+		filled = {
+			circle(0.5, 0.5, 0.48, COLOR.Bad),
+			s(0.47, 0.5, 0.78, 0.1, STEEL, 0.4),
+			s(0.79, 0.42, 0.22, 0.11, STEEL, 0.4, 40),
+			s(0.79, 0.58, 0.22, 0.11, STEEL, 0.4, -40),
+			s(0.11, 0.5, 0.1, 0.24, COLOR.Cream, 0.3),
+		},
+	},
+	-- Bounces: a ball and the dots of its bounce off the ground.
+	Bounces = {
+		filled = {
+			s(0.5, 0.9, 0.86, 0.08, COLOR.Cream, 0.5),
+			circle(0.12, 0.3, 0.1, COLOR.Coin),
+			circle(0.22, 0.54, 0.1, COLOR.Coin),
+			circle(0.35, 0.74, 0.1, COLOR.Coin),
+			circle(0.5, 0.6, 0.1, COLOR.Coin),
+			circle(0.74, 0.32, 0.34, COLOR.Coin),
+		},
+		details = { circle(0.68, 0.26, 0.1, FLAME_CORE) },
+	},
+	-- Area: a puddle with a two-headed arrow over it (blast and puddle size).
+	Area = {
+		filled = {
+			s(0.5, 0.68, 0.92, 0.44, COLOR.Build, 0.5),
+			s(0.5, 0.22, 0.72, 0.08, COLOR.Cream, 0.5),
+			s(0.2, 0.17, 0.18, 0.08, COLOR.Cream, 0.5, -40),
+			s(0.2, 0.27, 0.18, 0.08, COLOR.Cream, 0.5, 40),
+			s(0.8, 0.17, 0.18, 0.08, COLOR.Cream, 0.5, 40),
+			s(0.8, 0.27, 0.18, 0.08, COLOR.Cream, 0.5, -40),
+		},
+		details = { s(0.5, 0.68, 0.58, 0.24, COLOR.Blue, 0.5) },
+	},
+	-- Chain: two steel links joined by a third seen edge on (hits passed on, lightning reach).
+	Chain = {
+		filled = {
+			s(0.27, 0.73, 0.46, 0.28, STEEL, 0.5, -45),
+			s(0.73, 0.27, 0.46, 0.28, STEEL, 0.5, -45),
+			s(0.5, 0.5, 0.36, 0.1, STEEL, 0.5, -45),
+		},
+		details = {
+			s(0.27, 0.73, 0.26, 0.08, COLOR.Ink, 0.5, -45),
+			s(0.73, 0.27, 0.26, 0.08, COLOR.Ink, 0.5, -45),
+		},
+	},
+	-- Stacks: three purple slabs piled up (status stacks per hit).
+	Stacks = {
+		filled = {
+			s(0.5, 0.78, 0.84, 0.18, RUNE, 0.3),
+			s(0.5, 0.53, 0.68, 0.18, RUNE, 0.3),
+			s(0.5, 0.28, 0.52, 0.18, RUNE, 0.3),
+		},
+		details = {
+			s(0.5, 0.74, 0.6, 0.05, COLOR.Cream, 0.5),
+			s(0.5, 0.49, 0.44, 0.05, COLOR.Cream, 0.5),
+			s(0.5, 0.24, 0.28, 0.05, COLOR.Cream, 0.5),
+		},
+	},
+	-- Volley: three arrows flying side by side (arrows per volley).
+	Volley = {
+		filled = {
+			s(0.33, 0.33, 0.07, 0.5, STEEL, 0.4, 45),
+			s(0.5, 0.5, 0.07, 0.5, STEEL, 0.4, 45),
+			s(0.67, 0.67, 0.07, 0.5, STEEL, 0.4, 45),
+			s(0.5, 0.16, 0.15, 0.15, COLOR.Brass, 0.1, 45),
+			s(0.67, 0.33, 0.15, 0.15, COLOR.Brass, 0.1, 45),
+			s(0.84, 0.5, 0.15, 0.15, COLOR.Brass, 0.1, 45),
+		},
+	},
 	-- A calendar page with a ticked day (daily goals).
 	Calendar = {
 		filled = {
@@ -405,6 +552,11 @@ end
 -- True when `name` is a Kind with a drawing (a trap family may not have one).
 function Icons.has(name: string): boolean
 	return (DRAWINGS :: any)[name] ~= nil
+end
+
+-- Trap family `family`'s icon, or nil when it has none (show its name instead).
+function Icons.family(family: string): Kind?
+	return if Icons.has(family) then family :: any else nil
 end
 
 -- Draws `kind` into `icon`, clearing what it showed.
@@ -479,6 +631,44 @@ function Icons.tag(parent: Instance, name: string, role: Ui.TextRole?): Tag
 		label.Text = text
 	end
 	return { frame = frame, label = label, set = set }
+end
+
+-- Tags stacked down, or side by side and wrapping (`across`), in role `role`; size `frame`'s width and place it
+-- yourself (it grows as tall as its tags). `set` shows one tag per row, its text in `color` (Cream for nil).
+function Icons.tagList(parent: Instance, name: string, role: Ui.TextRole?, across: boolean?): TagList
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.BackgroundTransparency = 1
+	frame.AutomaticSize = Enum.AutomaticSize.Y
+	local list = Instance.new("UIListLayout")
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	if across then
+		list.FillDirection = Enum.FillDirection.Horizontal
+		list.Wraps = true
+		list.Padding = UDim.new(0, TAG_LIST_GAP)
+	else
+		list.Padding = UDim.new(0, 1)
+	end
+	list.Parent = frame
+	frame.Parent = parent
+	local tags: { Tag } = {}
+	local function set(rows: { TagRow })
+		for index, row in rows do
+			if not tags[index] then
+				local made = Icons.tag(frame, `Row{index}`, role)
+				made.frame.LayoutOrder = index
+				tags[index] = made
+			end
+			local tag = tags[index]
+			tag.set(row.icon, row.text)
+			tag.label.TextColor3 = row.color or COLOR.Cream
+			tag.frame.Visible = true
+		end
+		for index = #rows + 1, #tags do
+			tags[index].frame.Visible = false
+		end
+	end
+	return { frame = frame, set = set }
 end
 
 return Icons

@@ -3,7 +3,7 @@
 -- A player's perks are a Types.PerkSet; cards are dealt from the perks that fit their weapon or placed traps and still have a
 -- free slot (`fits`, `roll`), and taken with `take`. Weapon threads change an attack through `weaponLink`,
 -- `strikeStatuses`, `infusion`, `hitBonus`, `arcs`, `pierce`, `killbox`, `momentum` and `spellbreak`; `effects`
--- lists a card's numbers before and after for the card itself;
+-- lists a card's numbers before and after for the card itself, `rows` its icon rows;
 -- Specializations change a trap's stats through `specialize` (a hunter's `prey`: `isPrey`, `preyDamage`); Dares change spawns through `dareSpawn` and `dareExtra` and pay through
 -- `dareReward` and `dareWaveCoins`.
 local Config = require(script.Parent.Config)
@@ -493,37 +493,37 @@ function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }
 end
 
 -- What a weapon attack line shows, for `effects`.
-local WEAPON_SHOWN: { { label: string, unit: string, get: (link: Types.WeaponLink) -> number } } = {
+local WEAPON_SHOWN: { { stat: Types.StatId, unit: string, get: (link: Types.WeaponLink) -> number } } = {
 	{
-		label = "Damage per hit",
+		stat = "Damage",
 		unit = "",
 		get = function(link)
 			return link.damage
 		end,
 	},
 	{
-		label = "Attacks every",
+		stat = "Clock",
 		unit = "s",
 		get = function(link)
 			return link.interval
 		end,
 	},
 	{
-		label = "Swing width",
+		stat = "Swing",
 		unit = "°",
 		get = function(link)
 			return link.arc
 		end,
 	},
 	{
-		label = "Knockback",
+		stat = "Knockback",
 		unit = "",
 		get = function(link)
 			return link.knockback
 		end,
 	},
 	{
-		label = "Launch height",
+		stat = "Launch",
 		unit = "",
 		get = function(link)
 			return link.lift
@@ -531,9 +531,9 @@ local WEAPON_SHOWN: { { label: string, unit: string, get: (link: Types.WeaponLin
 	},
 }
 
--- The numbers `card` changes, before and after (UpgradeRules.describe each): a thread on `weapon`'s first attack,
+-- The numbers `card` changes, before and after (UpgradeRules.value each): a thread on `weapon`'s first attack,
 -- a Specialization on its trap form at `tier` with the player's `specs` for it already in. Boons, Dares and
--- conditional bonuses say theirs in their text, so they list none.
+-- conditional bonuses list none (`rows` adds theirs).
 function PerkRules.effects(
 	card: PerkCard,
 	weapon: Types.WeaponId?,
@@ -561,17 +561,201 @@ function PerkRules.effects(
 	for _, shown in WEAPON_SHOWN do
 		local from, to = shown.get(link), shown.get(after)
 		if from ~= to then
-			table.insert(list, { label = shown.label, from = from, to = to, unit = shown.unit })
+			table.insert(list, { stat = shown.stat, from = from, to = to, unit = shown.unit })
 		end
 	end
 	if stats.pierce then
-		table.insert(list, { label = "Enemies per shot", from = 1, to = 1 + stats.pierce, unit = "" })
+		table.insert(list, { stat = "Pierce", from = 1, to = 1 + stats.pierce, unit = "" })
 	end
 	if stats.bounces then
 		local bounces = weaponStats.bounces or 0
-		table.insert(list, { label = "Bounces", from = bounces, to = bounces + stats.bounces, unit = "" })
+		table.insert(list, { stat = "Bounces", from = bounces, to = bounces + stats.bounces, unit = "" })
 	end
 	return list
+end
+
+-- One icon row of a perk card: a stat's icon, its change ("+40%", "20 → 26"), a few words of when (nil = always)
+-- and whether it helps (green) or hurts (red: a tradeoff); nil = neither.
+export type Row = { icon: Types.StatId, value: string, note: string?, good: boolean? }
+
+local MINUS = "−"
+
+-- A multiplier as a change: 0.85 = "−15%", 1.4 = "+40%".
+local function percent(multiplier: number): string
+	local change = math.floor((multiplier - 1) * 100 + 0.5)
+	return if change < 0 then `{MINUS}{-change}%` else `+{change}%`
+end
+
+-- An amount added, signed, with `unit` after it: "+4 studs", "−1".
+local function plus(amount: number, unit: string?): string
+	return `{if amount < 0 then MINUS else "+"}{UpgradeRules.short(math.abs(amount))}{unit or ""}`
+end
+
+-- Words for the enemies a hunter picks out.
+local TAG_WORDS: { [Types.EnemyTag]: string } =
+	{ Caster = "casters", Ranged = "ranged", Elite = "Elites", Boss = "bosses" }
+
+local function statusWords(statuses: { Types.StatusId }): string
+	local words = {}
+	for _, status in statuses do
+		table.insert(words, string.lower(status))
+	end
+	return table.concat(words, " or ")
+end
+
+-- A perk's plain multipliers and additions as percentages and amounts, for when there's no weapon or trap to show
+-- them on.
+local function plainRows(stats: PerkStats): { Row }
+	local rows: { Row } = {}
+	local function multiplied(icon: Types.StatId, multiplier: number?, shorter: boolean?)
+		if multiplier and multiplier ~= 1 then
+			local good = if shorter then multiplier < 1 else multiplier > 1
+			table.insert(rows, { icon = icon, value = percent(multiplier), good = good })
+		end
+	end
+	local function added(icon: Types.StatId, amount: number?, unit: string?)
+		if amount and amount ~= 0 then
+			table.insert(rows, { icon = icon, value = plus(amount, unit), good = amount > 0 })
+		end
+	end
+	multiplied("Damage", stats.damage)
+	multiplied("Clock", stats.interval, true)
+	multiplied("Clock", stats.cooldown, true)
+	added("Swing", stats.arc, "°")
+	multiplied("Knockback", stats.knockback)
+	-- A Specialization's knockback multiplies its lift too.
+	if stats.kind == "Specialization" then
+		multiplied("Launch", stats.knockback)
+	end
+	added("Launch", stats.lift)
+	multiplied("Range", stats.reach)
+	multiplied("Heart", stats.hp)
+	added("Area", stats.leavesRadius, if math.abs(stats.leavesRadius or 0) == 1 then " stud" else " studs")
+	added("Chain", stats.chain, " studs")
+	added("Stacks", stats.stacks)
+	added("Pierce", stats.pierce)
+	added("Bounces", stats.bounces)
+	return rows
+end
+
+-- What a perk does only sometimes (bonuses, crits, hunters, arcs, marks), a Boon's coins and a Dare's cost and pay.
+local function conditionalRows(stats: PerkStats): { Row }
+	local rows: { Row } = {}
+	local function add(icon: Types.StatId, value: string, note: string?, good: boolean?)
+		table.insert(rows, { icon = icon, value = value, note = note, good = good })
+	end
+	local function seconds(value: number): string
+		return `{UpgradeRules.short(value)}s`
+	end
+	local bonus = stats.bonus
+	if bonus then
+		local note = if bonus.against == "LowHp"
+			then `under {math.floor((bonus.threshold or 0) * 100 + 0.5)}% HP`
+			elseif bonus.against == "Large" then "big foes"
+			elseif bonus.against == "Knocked" then "flying or sliding"
+			else statusWords(bonus.statuses or {})
+		add("Damage", percent(bonus.value), note, true)
+		if bonus.otherwise and bonus.otherwise ~= 1 then
+			add(
+				"Damage",
+				percent(bonus.otherwise),
+				if bonus.against == "Large" then "smaller foes" else "others",
+				false
+			)
+		end
+	end
+	local crit = stats.crit
+	if crit then
+		add(
+			"Damage",
+			`×{UpgradeRules.short(crit.damage)}`,
+			`+{math.floor(crit.chance * 100 + 0.5)}% crit chance`,
+			true
+		)
+		if crit.otherwise ~= 1 then
+			add("Damage", percent(crit.otherwise), "other hits", false)
+		end
+	end
+	if stats.pierceFalloff and stats.pierceFalloff ~= 1 then
+		add("Damage", percent(stats.pierceFalloff), "per foe passed", false)
+	end
+	local arcs = stats.arcs
+	if arcs then
+		local note = if arcs.needs then `from {string.lower(arcs.needs)} foes` else "to a foe nearby"
+		add("Chain", `{math.floor(arcs.share * 100 + 0.5)}%`, note, true)
+		if arcs.cooldown > 0 then
+			add("Clock", seconds(arcs.cooldown), "between zaps", false)
+		end
+	end
+	if stats.spellbreak then
+		add("Clock", seconds(stats.spellbreak.cooldown), "between stops", false)
+	end
+	local killbox = stats.killbox
+	if killbox then
+		add("Damage", percent(killbox.bonus), "next trap hit", true)
+		add("Clock", seconds(killbox.seconds), "mark lasts")
+	end
+	local momentum = stats.momentum
+	if momentum then
+		add("Clock", percent(momentum.interval), `{seconds(momentum.seconds)} after the kill`, true)
+		add("Range", `{UpgradeRules.short(momentum.radius)} studs`, "from the trap")
+	end
+	local prey = stats.prey
+	if prey then
+		local words = {}
+		for _, tag: Types.EnemyTag in prey.tags do
+			table.insert(words, TAG_WORDS[tag])
+		end
+		add("Damage", percent(prey.damage), table.concat(words, ", "), true)
+		add("Damage", percent(prey.otherwise), "others", false)
+	end
+	if stats.kind == "Boon" and stats.coins then
+		add("Coin", plus(stats.coins), "now", true)
+	elseif stats.kind == "Dare" then
+		if stats.hp then
+			add("Heart", percent(stats.hp), "foes' HP", false)
+		end
+		local each = if stats.armor
+			then "per armored kill"
+			elseif stats.auras then "per aura kill"
+			elseif stats.eliteChance then "per Elite kill"
+			else "per kill"
+		if stats.coins then
+			add("Coin", plus(stats.coins), each, true)
+		end
+		if stats.score then
+			add("Trophy", plus(stats.score), each, true)
+		end
+		if stats.waveCoins then
+			add("Coin", plus(stats.waveCoins), "each, per wave", true)
+		end
+	end
+	return rows
+end
+
+-- A card's icon rows: what it changes on `weapon` or its trap form (`effects`, before and after) when there's
+-- one to show it on, else its plain changes as percentages and amounts; then what it does only sometimes, a
+-- Boon's coins and a Dare's cost and pay.
+function PerkRules.rows(card: PerkCard, weapon: Types.WeaponId?, specs: { Types.PerkId }?, tier: number?): { Row }
+	local stats = Config.PERKS[card.perk]
+	local rows: { Row } = {}
+	local changes = PerkRules.effects(card, weapon, specs, tier)
+	if #changes > 0 then
+		for _, change in changes do
+			table.insert(rows, {
+				icon = change.stat,
+				value = UpgradeRules.value(change),
+				note = change.note,
+				good = UpgradeRules.helps(change),
+			})
+		end
+	elseif stats.kind ~= "Boon" and stats.kind ~= "Dare" then
+		rows = plainRows(stats)
+	end
+	for _, row in conditionalRows(stats) do
+		table.insert(rows, row)
+	end
+	return rows
 end
 
 -- True when an enemy with `tags` (EnemyRules.tags) is prey for any of a tower's `prey` (Mage Hunter, Boss Hunter).

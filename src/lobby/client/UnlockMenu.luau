@@ -39,13 +39,16 @@ local function nameOf(id: string): string
 	return stats.displayName
 end
 
--- What a form is, in a word or two (its icon's edge shows a trap's surface).
-local function kindOf(id: string): string
+-- What a form is: a weapon's framework in a word, a trap's family icon (its name when it has none; the form's
+-- icon edge shows a trap's surface).
+local function kindOf(id: string): (string, Icons.Kind?)
 	local weapon = Config.WEAPONS[id]
 	if weapon then
-		return WeaponRules.framework(weapon).displayName
+		return WeaponRules.framework(weapon).displayName, nil
 	end
-	return Config.DEFENSES[id].family
+	local family = Config.DEFENSES[id].family
+	local icon: Icons.Kind? = Icons.family(family)
+	return if icon then "" else family, icon
 end
 
 -- Builds the menu (hidden) in `gui`.
@@ -98,7 +101,8 @@ function UnlockMenu.new(gui: ScreenGui): Menu
 			if table.find(unlocks, id) then
 				item.set(id, "Unlocked ✓", nil, true, false)
 			else
-				item.set(id, kindOf(id), tostring(price), owned >= price, picked == id, "Cog")
+				local kind: string, kindIcon: Icons.Kind? = kindOf(id)
+				item.set(id, kind, tostring(price), owned >= price, picked == id, "Cog", kindIcon)
 			end
 		end
 		local problem = if picked then UnlockRules.problem(picked, unlocks, owned) else nil

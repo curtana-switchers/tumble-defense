@@ -79,7 +79,8 @@ local SLOT_HEIGHT = 62
 local VIEW_SIZE = 38
 local BAR_HEIGHT = SLOT_HEIGHT + 2 * Ui.PAD
 local HINT_HEIGHT = 24
-local CARD_HEIGHT = 160
+-- Room for the next tier's gains on two lines (Icons.tagList) over the buttons.
+local CARD_HEIGHT = 168
 local CARD_TITLE_WIDTH = 260
 local CARD_BUTTON = 56
 local STACK_ROOM = BAR_HEIGHT + CARD_HEIGHT + HINT_HEIGHT + 150
@@ -416,9 +417,10 @@ function BuildController.start()
 	local cardStats = Icons.tag(card, "Stats", "Small")
 	cardStats.frame.Position = UDim2.fromOffset(Ui.PAD, 34)
 	cardStats.label.TextColor3 = COLOR.Brass
-	local cardNext = Ui.line(card, "Next", 56, 40)
-	cardNext.TextXAlignment = Enum.TextXAlignment.Left
-	cardNext.TextYAlignment = Enum.TextYAlignment.Top
+	-- The next tier's gains as stat icons, wrapping onto a second line.
+	local cardNext = Icons.tagList(card, "Next", "Body", true)
+	cardNext.frame.Position = UDim2.fromOffset(Ui.PAD, 56)
+	cardNext.frame.Size = UDim2.new(1, -2 * Ui.PAD, 0, 0)
 	-- Each card button: its words over its price after a coin.
 	local function cardButton(name: string, column: number): (TextButton, TextLabel, Icons.Tag)
 		local button = Ui.rowButton(card, name, BAR_WIDTH, column, 3, CARD_HEIGHT - Ui.PAD - CARD_BUTTON, CARD_BUTTON)
@@ -732,15 +734,20 @@ function BuildController.start()
 		cardStats.set("Skull", `{kills} kills · {StatsRules.short(damage)} damage`)
 		local nextTier = UpgradeRules.nextTier(id, tier)
 		if nextTier then
-			local changes = {}
+			local rows: { Icons.TagRow } = { { text = `Tier {tier + 1}:`, color = COLOR.Brass } }
 			for _, change in UpgradeRules.changes(id, tier) do
-				table.insert(changes, UpgradeRules.describe(change))
+				local value = UpgradeRules.value(change)
+				table.insert(rows, {
+					icon = change.stat,
+					text = if change.note then `{value} {change.note}` else value,
+					color = if UpgradeRules.helps(change) then COLOR.Health else COLOR.Warn,
+				})
 			end
-			cardNext.Text = `Tier {tier + 1}: {table.concat(changes, " · ")}`
+			cardNext.set(rows)
 			upgradeWords.Text = `{Ui.key(UPGRADE_KEY.Name)}Upgrade`
 			upgradePrice.set("Coin", tostring(nextTier.cost))
 		else
-			cardNext.Text = if upgradable then "Fully upgraded" else "No upgrades"
+			cardNext.set({ { text = if upgradable then "Fully upgraded" else "No upgrades" } })
 			upgradeWords.Text = if upgradable then "Max tier" else "No upgrades"
 		end
 		upgradePrice.frame.Visible = nextTier ~= nil

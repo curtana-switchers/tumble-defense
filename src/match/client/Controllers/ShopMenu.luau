@@ -99,7 +99,7 @@ local function tagsFor(id: string, compact: boolean): { { Tag } }
 		color = COLOR.Coin,
 	}
 	local family = defense and defense.family
-	local familyIcon: Icons.Kind? = if family and Icons.has(family) then family :: any else nil
+	local familyIcon: Icons.Kind? = if family then Icons.family(family) else nil
 	if compact then
 		local marker: Tag = if defense
 			then { icon = familyIcon, text = if familyIcon then "" else family }

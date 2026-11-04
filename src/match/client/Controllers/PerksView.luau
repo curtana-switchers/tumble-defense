@@ -3,7 +3,8 @@
 -- or toggled by the match menu's Perks button (MatchHud) and closed the same way or on its Close button.
 -- A scrolling list in sections: the weapon's threads (Techniques, Infusions, Synergies; ones the current weapon
 -- can't use marked idle), trap Specializations by form, run Boons, and the team's Dares (MatchState). Each row
--- has its kind's badge (PerkMenu.KIND_COLOR, Icons), name, what it goes on, effect and tradeoff. It frees the
+-- has its kind's badge (PerkMenu.KIND_COLOR, Icons), name, what it goes on, its few words and its icon rows
+-- (PerkRules.rows as percentages, PerkMenu.tagRows). It frees the
 -- cursor while opened by its button (CameraController.setMenuOpen; held, it doesn't) and closes when the HUD hides.
 -- Phone-first: the shop's size (Ui.fullScreen, LoadoutMenu.SIZE) over a backdrop that hides the HUD, the X inside
 -- its corner.
@@ -31,7 +32,9 @@ local MENU = "Perks"
 -- Where the list starts, under the header row with the X.
 local LIST_Y = Ui.PAD + Ui.TOUCH + Ui.GAP
 local HEADER_HEIGHT = 26
-local ROW_HEIGHT = 94
+-- A row is at least as tall as its badge; its lines start under the name and target.
+local MIN_ROW_HEIGHT = 56
+local LINES_Y = 44
 local BADGE = 40
 
 local PerksView = {}
@@ -126,7 +129,8 @@ local function makeRow(list: Instance, order: number, entry: Entry)
 	local row = Instance.new("Frame")
 	row.Name = entry.perk
 	row.LayoutOrder = order
-	row.Size = UDim2.new(1, -10, 0, ROW_HEIGHT)
+	row.Size = UDim2.new(1, -10, 0, MIN_ROW_HEIGHT)
+	row.AutomaticSize = Enum.AutomaticSize.Y
 	row.BackgroundColor3 = COLOR.WoodLight
 	row.BackgroundTransparency = if entry.idle then 0.6 else 0.2
 	row.BorderSizePixel = 0
@@ -155,9 +159,32 @@ local function makeRow(list: Instance, order: number, entry: Entry)
 	text("Name", 4, 22, stats.displayName, "Heading")
 	local target = text("Target", 26, 16, `{stats.kind} · {entry.target}`, "Small")
 	target.TextColor3 = if entry.idle then COLOR.Warn else COLOR.Brass
-	text("Text", 44, 30, stats.text, "Small")
-	local tradeoff = text("Tradeoff", 74, 16, stats.tradeoff or "", "Small")
-	tradeoff.TextColor3 = if stats.kind == "Dare" then COLOR.Coin else COLOR.Warn
+	-- Under them its few words and its icon rows, stacked; the row grows to fit them.
+	local stack = Instance.new("Frame")
+	stack.Name = "Lines"
+	stack.BackgroundTransparency = 1
+	stack.Position = UDim2.fromOffset(textX, LINES_Y)
+	stack.Size = UDim2.new(1, -textX - Ui.PAD, 0, 0)
+	stack.AutomaticSize = Enum.AutomaticSize.Y
+	local padding = Instance.new("UIPadding")
+	padding.PaddingBottom = UDim.new(0, Ui.PAD)
+	padding.Parent = stack
+	local lines = Instance.new("UIListLayout")
+	lines.SortOrder = Enum.SortOrder.LayoutOrder
+	lines.Padding = UDim.new(0, 2)
+	lines.Parent = stack
+	stack.Parent = row
+	if stats.text then
+		local words = Ui.label(stack, "Text", stats.text, "Small")
+		words.Size = UDim2.fromScale(1, 0)
+		words.AutomaticSize = Enum.AutomaticSize.Y
+		words.TextXAlignment = Enum.TextXAlignment.Left
+		words.TextTruncate = Enum.TextTruncate.None
+	end
+	local rows = Icons.tagList(stack, "Rows", "Small")
+	rows.frame.Size = UDim2.fromScale(1, 0)
+	rows.frame.LayoutOrder = 2
+	rows.set(PerkMenu.tagRows(PerkRules.rows({ perk = entry.perk })))
 	row.Parent = list
 end
 

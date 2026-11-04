@@ -1,9 +1,9 @@
 --!strict
 -- The perk card pick (phase Perk), full screen (phone-first, Ui.fullScreen): the cards PerkService dealt this
 -- player (PerkOffers), side by side, each with
--- its kind (named on its ribbon, drawn on its badge: Icons), what it goes on, what it does, its numbers before and
--- after (PerkRules.effects, for the player's weapon or their highest tier of that trap), its tradeoff and the
--- slot it takes. Click or tap a card, or press 1-3
+-- its kind (named on its ribbon, drawn on its badge: Icons), what it goes on, the slot it takes, a few words and
+-- its icon rows (PerkRules.rows: numbers before and after for the player's weapon or their highest tier of that
+-- trap, green when they help, red tradeoffs). Click or tap a card, or press 1-3
 -- (RequestPickPerk). After the pick it shows the chosen card, "Waiting for other players" and who is still
 -- picking (their PerkPicked attribute). A timer bar shows how
 -- long is left (a random card is taken then) and how many have picked; the bottom row lists the player's perks.
@@ -65,14 +65,26 @@ type CardView = {
 	name: TextLabel,
 	target: TextLabel,
 	text: TextLabel,
-	effects: TextLabel,
-	tradeoff: TextLabel,
+	rows: Icons.TagList,
 }
 
 local PerkMenu = {}
 
 -- Each perk kind's colour, for its ribbon and badge (PerksView too).
 PerkMenu.KIND_COLOR = KIND_COLOR
+
+-- A card's icon rows as tags (PerksView too): the change, then when; green when it helps, red when it hurts.
+function PerkMenu.tagRows(rows: { PerkRules.Row }): { Icons.TagRow }
+	local tags = {}
+	for _, row in rows do
+		table.insert(tags, {
+			icon = row.icon,
+			text = if row.note then `{row.value} {row.note}` else row.value,
+			color = if row.good == true then COLOR.Health elseif row.good == false then COLOR.Warn else nil,
+		})
+	end
+	return tags
+end
 
 -- A line in a card's stack (`order` from the top), as tall as its wrapped text.
 local function cardLine(stack: Instance, name: string, order: number): TextLabel
@@ -134,21 +146,21 @@ local function makeCard(panel: Frame, index: number): CardView
 	target.TextXAlignment = Enum.TextXAlignment.Left
 	target.TextWrapped = false
 	target.TextColor3 = COLOR.Brass
-	-- Under them, what it does, its numbers and its tradeoff, stacked.
+	-- Under them, its few words and its icon rows (side by side, wrapping), stacked.
 	local stack = Instance.new("Frame")
 	stack.Name = "Lines"
 	stack.BackgroundTransparency = 1
-	stack.Position = UDim2.fromOffset(Ui.PAD, RIBBON + BADGE + 8)
-	stack.Size = UDim2.new(1, -2 * Ui.PAD, 1, -RIBBON - BADGE - 8)
+	stack.Position = UDim2.fromOffset(Ui.PAD, RIBBON + BADGE + 3)
+	stack.Size = UDim2.new(1, -2 * Ui.PAD, 1, -RIBBON - BADGE - 3)
 	stack.Parent = button
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0, 3)
+	list.Padding = UDim.new(0, 1)
 	list.Parent = stack
 	local text = cardLine(stack, "Text", 1)
-	local effects = cardLine(stack, "Effects", 2)
-	effects.TextColor3 = COLOR.Good
-	local tradeoff = cardLine(stack, "Tradeoff", 3)
+	local rows = Icons.tagList(stack, "Rows", "Small", true)
+	rows.frame.Size = UDim2.fromScale(1, 0)
+	rows.frame.LayoutOrder = 2
 	return {
 		button = button,
 		ribbon = ribbon,
@@ -158,8 +170,7 @@ local function makeCard(panel: Frame, index: number): CardView
 		name = name,
 		target = target,
 		text = text,
-		effects = effects,
-		tradeoff = tradeoff,
+		rows = rows,
 	}
 end
 
@@ -195,15 +206,11 @@ local function placedTier(form: Types.DefenseId): number
 	return best
 end
 
--- A card's effect lines, one per number it changes.
-local function effectText(card: Types.PerkCard, set: Types.PerkSet, weapon: Types.WeaponId?): string
+-- A card's icon rows for this player.
+local function cardRows(card: Types.PerkCard, set: Types.PerkSet, weapon: Types.WeaponId?): { Icons.TagRow }
 	local specs = card.form and set.specs[card.form]
 	local tier = if card.form then placedTier(card.form) else nil
-	local lines = {}
-	for _, change in PerkRules.effects(card, weapon, specs, tier) do
-		table.insert(lines, UpgradeRules.describe(change))
-	end
-	return table.concat(lines, "\n")
+	return PerkMenu.tagRows(PerkRules.rows(card, weapon, specs, tier))
 end
 
 -- The player's perks in a line; threads their weapon can't use are marked idle.
@@ -394,10 +401,9 @@ function PerkMenu.start()
 			view.badge.BackgroundColor3 = KIND_COLOR[stats.kind]
 			view.name.Text = stats.displayName
 			view.target.Text = `{target} · {slot}`
-			view.text.Text = stats.text
-			view.effects.Text = effectText(card, set, weapon)
-			view.tradeoff.Text = stats.tradeoff or ""
-			view.tradeoff.TextColor3 = if stats.kind == "Dare" then COLOR.Coin else COLOR.Warn
+			view.text.Text = stats.text or ""
+			view.text.Visible = stats.text ~= nil
+			view.rows.set(cardRows(card, set, weapon))
 			local isChosen = chosen == index
 			Ui.highlight(view.button, isChosen)
 			view.button.BackgroundColor3 = if isChosen then COLOR.WoodLight else COLOR.Wood

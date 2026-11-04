@@ -74,9 +74,17 @@ export type Bar = {
 
 export type Item = {
 	button: TextButton,
-	-- Shows item `id` with its name, a line under it and an optional third one (a price, after a coin, or the
-	-- icon `extraIcon`); usable or faded, rimmed (picked, held) or not.
-	set: (id: string, sub: string, extra: string?, usable: boolean, rimmed: boolean, extraIcon: Icons.Kind?) -> (),
+	-- Shows item `id` with its name, a line under it (after icon `subIcon`, if any) and an optional third one (a
+	-- price, after a coin, or the icon `extraIcon`); usable or faded, rimmed (picked, held) or not.
+	set: (
+		id: string,
+		sub: string,
+		extra: string?,
+		usable: boolean,
+		rimmed: boolean,
+		extraIcon: Icons.Kind?,
+		subIcon: Icons.Kind?
+	) -> (),
 }
 
 local LoadoutBar = {}
@@ -226,6 +234,12 @@ function LoadoutBar.item(parent: Instance, name: string): Item
 	title.TextWrapped = false
 	sub.Position = UDim2.fromOffset(textX, ITEM_LINE)
 	sub.TextYAlignment = Enum.TextYAlignment.Top
+	-- The sub-line's icon (a trap's family), its text after it.
+	local subIconSize = math.round(Ui.TEXT.Small * 1.2)
+	local subIconFrame = Icons.make(button, "Kinetic", subIconSize)
+	subIconFrame.AnchorPoint = Vector2.zero
+	subIconFrame.Position = UDim2.fromOffset(textX, ITEM_LINE)
+	local subIconShown: Icons.Kind? = nil
 	local price = Icons.tag(button, "Price", "Small")
 	price.frame.AnchorPoint = Vector2.new(0, 1)
 	price.frame.Position = UDim2.new(0, textX, 1, 0)
@@ -239,7 +253,8 @@ function LoadoutBar.item(parent: Instance, name: string): Item
 		extraText: string?,
 		usable: boolean,
 		rimmed: boolean,
-		extraIcon: Icons.Kind?
+		extraIcon: Icons.Kind?,
+		subIcon: Icons.Kind?
 	)
 		if shown ~= id then
 			shown = id
@@ -248,10 +263,17 @@ function LoadoutBar.item(parent: Instance, name: string): Item
 		local stats = statsOf(id)
 		title.Text = if stats then stats.displayName else id
 		sub.Text = subText
+		if subIcon and subIcon ~= subIconShown then
+			Icons.paint(subIconFrame, subIcon)
+		end
+		subIconShown = subIcon
+		subIconFrame.Visible = subIcon ~= nil
+		local subX = textX + (if subIcon then subIconSize + 4 else 0)
+		sub.Position = UDim2.fromOffset(subX, ITEM_LINE)
 		price.set(extraIcon or "Coin", extraText or "")
 		price.label.TextColor3 = if extraIcon == "Cog" then COLOR.Brass else COLOR.Coin
 		price.frame.Visible = extraText ~= nil
-		sub.Size = UDim2.new(1, -textX, 1, -ITEM_LINE - (if extraText then ITEM_LINE else 0))
+		sub.Size = UDim2.new(1, -subX, 1, -ITEM_LINE - (if extraText then ITEM_LINE else 0))
 		Ui.paint(button, if usable or rimmed then nil else COLOR.Off)
 		for _, label in { title, sub, extra } do
 			label.TextTransparency = if usable or rimmed then 0 else 0.45

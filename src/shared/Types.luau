@@ -405,6 +405,27 @@ export type PushMode = "Facing" | "Outward" | "Radial" | "None"
 export type ShotStyle = "Striker" | "Drop" | "Beam" | "Shower" | "Bolt" | "Flare" | "Spray" | "Arrow" | "Swing" | "Claw"
 
 -- See DESIGN.md, Defenses: each family keeps its identity.
+-- A stat's icon (Icons, the Codex's STATS group): Damage, Clock (cooldown, attack interval, seconds), Range,
+-- Knockback, Launch (height), Heart (health), Swing (width), Pierce (enemies per shot), Bounces, Area (blast or
+-- puddle size), Chain (lightning reach, hits passed on), Stacks (status stacks per hit), Volley (arrows per
+-- volley). Perk rows also use Coin and Trophy (score).
+export type StatId =
+	"Damage"
+	| "Clock"
+	| "Range"
+	| "Knockback"
+	| "Launch"
+	| "Heart"
+	| "Swing"
+	| "Pierce"
+	| "Bounces"
+	| "Area"
+	| "Chain"
+	| "Stacks"
+	| "Volley"
+	| "Coin"
+	| "Trophy"
+
 export type DefenseFamily =
 	"Barricade"
 	| "Kinetic"
@@ -798,7 +819,8 @@ export type PerkMomentum = { radius: number, interval: number, seconds: number }
 -- What the team's Dares do to one spawn (PerkRules.dareSpawn): its speed and max HP multipliers.
 export type DareBoost = { speed: number, hp: number }
 
--- One perk card (Config.PERKS, PerkRules). `text` and `tradeoff` are its card lines.
+-- One perk card (Config.PERKS, PerkRules). `text` is its card's few words for what its icon rows (PerkRules.rows,
+-- built from the numbers below) can't say; nil = the rows say it all.
 -- What it fits: weapon threads list `frameworks` (nil = every weapon); Specializations list `families` and
 -- optionally narrow them to `forms`. Effects (nil = none):
 -- Weapon threads: `damage` and `interval` multiply, `arc` adds degrees to Arc weapons, `knockback` multiplies then
@@ -821,8 +843,7 @@ export type PerkStats = {
 	displayName: string,
 	order: number,
 	kind: PerkKind,
-	text: string,
-	tradeoff: string?,
+	text: string?,
 	frameworks: { WeaponFramework }?,
 	families: { DefenseFamily }?,
 	forms: { DefenseId }?,

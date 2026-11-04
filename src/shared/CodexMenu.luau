@@ -42,6 +42,24 @@ local GROUPS: { { title: string, entries: { Entry } } } = {
 		},
 	},
 	{
+		title = "STATS",
+		entries = {
+			{ icon = "Damage", name = "Damage", text = "Damage per hit" },
+			{ icon = "Clock", name = "Cooldown", text = "Time between attacks or hits; less is faster" },
+			{ icon = "Range", name = "Range", text = "How far it reaches or shoots" },
+			{ icon = "Knockback", name = "Knockback", text = "How far a hit shoves enemies" },
+			{ icon = "Launch", name = "Launch", text = "How high a hit throws enemies" },
+			{ icon = "Heart", name = "Health", text = "How much a defense can take" },
+			{ icon = "Swing", name = "Swing width", text = "How wide a swing reaches" },
+			{ icon = "Pierce", name = "Pierce", text = "Enemies one shot goes through" },
+			{ icon = "Bounces", name = "Bounces", text = "Enemies a throw bounces on to" },
+			{ icon = "Area", name = "Area", text = "Blast or puddle size" },
+			{ icon = "Chain", name = "Chain", text = "How far lightning or a hit jumps on" },
+			{ icon = "Stacks", name = "Stacks", text = "Status stacks each hit adds" },
+			{ icon = "Volley", name = "Volley", text = "Arrows per volley" },
+		},
+	},
+	{
 		title = "SHOP",
 		entries = {
 			{ icon = "Place", name = "Place cost", text = "What a trap costs each time you place it" },

@@ -12,98 +12,100 @@ UpgradeRules.MAX_TIER = 3
 -- Why an upgrade fails (nil = it can go ahead).
 export type UpgradeProblem = "MaxTier" | "TooPoor"
 
--- One line of what an upgrade or perk changes: the stat in plain words, its value before and after, and the
--- unit after each number ("s", "°", " studs" or "").
-export type Change = { label: string, from: number, to: number, unit: string }
+-- One line of what an upgrade or perk changes: the stat's icon, a word or two telling apart two changes with one
+-- icon (nil = none), its value before and after, and the unit after each number ("s", "°", " studs" or "").
+export type Change = { stat: Types.StatId, note: string?, from: number, to: number, unit: string }
 
 -- The stats a card lists, in order. Missing optional stats count as 0 (`base` added: Potent's stacks).
-local SHOWN: { { label: string, unit: string, get: (stats: Types.DefenseStats) -> number } } = {
+local SHOWN: { { stat: Types.StatId, note: string?, unit: string, get: (stats: Types.DefenseStats) -> number } } = {
 	{
-		label = "Health",
+		stat = "Heart",
 		unit = "",
 		get = function(s)
 			return s.hp or 0
 		end,
 	},
 	{
-		label = "Damage per hit",
+		stat = "Damage",
 		unit = "",
 		get = function(s)
 			return s.damage
 		end,
 	},
 	{
-		label = "Hits every",
+		stat = "Clock",
 		unit = "s",
 		get = function(s)
 			return s.cooldown
 		end,
 	},
 	{
-		label = "Range",
+		stat = "Range",
 		unit = " studs",
 		get = function(s)
 			return s.reach
 		end,
 	},
 	{
-		label = "Knockback",
+		stat = "Knockback",
 		unit = "",
 		get = function(s)
 			return s.knockback
 		end,
 	},
 	{
-		label = "Launch height",
+		stat = "Launch",
 		unit = "",
 		get = function(s)
 			return s.lift
 		end,
 	},
 	{
-		label = "Blast size",
+		stat = "Area",
 		unit = " studs",
 		get = function(s)
 			return s.splash or 0
 		end,
 	},
 	{
-		label = "Chain reach",
+		stat = "Chain",
 		unit = " studs",
 		get = function(s)
 			return s.chain or 0
 		end,
 	},
 	{
-		label = "Arrows per volley",
+		stat = "Volley",
 		unit = "",
 		get = function(s)
 			return s.volley or 0
 		end,
 	},
 	{
-		label = "Lightning damage",
+		stat = "Damage",
+		note = "lightning",
 		unit = "",
 		get = function(s)
 			return s.boltDamage or 0
 		end,
 	},
 	{
-		label = "Puddle size",
+		stat = "Area",
+		note = "puddle",
 		unit = " studs",
 		get = function(s)
 			return s.leavesRadius or 0
 		end,
 	},
 	{
-		label = "Enemies per shot",
+		stat = "Pierce",
 		unit = "",
 		get = function(s)
 			return 1 + (s.pierce or 0)
 		end,
 	},
 	{
-		label = "Status stacks per hit",
+		stat = "Stacks",
 		unit = "",
 		get = function(s)
 			return 1 + (s.stacks or 0)
@@ -185,7 +187,7 @@ function UpgradeRules.diff(before: Types.DefenseStats, after: Types.DefenseStats
 	for _, shown in SHOWN do
 		local from, to = shown.get(before), shown.get(after)
 		if from ~= to then
-			table.insert(list, { label = shown.label, from = from, to = to, unit = shown.unit })
+			table.insert(list, { stat = shown.stat, note = shown.note, from = from, to = to, unit = shown.unit })
 		end
 	end
 	return list
@@ -202,15 +204,20 @@ function UpgradeRules.changes(id: Types.DefenseId, tier: number): { Change }
 end
 
 -- `number` for a card: whole, or to at most 2 decimals.
-local function short(number: number): string
+function UpgradeRules.short(number: number): string
 	return string.format("%g", math.floor(number * 100 + 0.5) / 100)
 end
 
--- "Range 10 → 12 studs" (a unit without a space goes on both numbers: "Hits every 2s → 1.6s").
-function UpgradeRules.describe(change: Change): string
+-- "20 → 26", "1.5s → 1.2s" or "12 → 15 studs", for the icon of `change.stat`.
+function UpgradeRules.value(change: Change): string
 	local unit = change.unit
 	local first = if string.sub(unit, 1, 1) == " " then "" else unit
-	return `{change.label} {short(change.from)}{first} → {short(change.to)}{unit}`
+	return `{UpgradeRules.short(change.from)}{first} → {UpgradeRules.short(change.to)}{unit}`
+end
+
+-- True when `change` makes its owner stronger (a shorter wait, anything else bigger).
+function UpgradeRules.helps(change: Change): boolean
+	return if change.stat == "Clock" then change.to < change.from else change.to > change.from
 end
 
 return UpgradeRules

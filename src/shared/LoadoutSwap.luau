@@ -15,6 +15,7 @@ local TweenService = game:GetService("TweenService")
 
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
+local Icons = require(script.Parent.Icons)
 local LevelRules = require(script.Parent.LevelRules)
 local LoadoutBar = require(script.Parent.LoadoutBar)
 local LoadoutRules = require(script.Parent.LoadoutRules)
@@ -291,9 +292,13 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 			local starter = slot ~= nil and slot <= limit
 			-- In a slot past the starter ones, so it can't be picked again.
 			local taken = slot ~= nil and not starter
+			-- Its family's icon before its surfaces (the name when it has no icon).
+			local familyIcon: Icons.Kind? = Icons.family(stats.family)
+			local surfaces = table.concat(stats.surfaces, "/")
 			local sub = lv(id)
-				.. if slot then `In slot {slot}` else `{stats.family} · {table.concat(stats.surfaces, "/")}`
-			item.set(id, sub, nil, starter or (affordable and not taken), starter or pending == id)
+				.. if slot then `In slot {slot}` elseif familyIcon then surfaces else `{stats.family} · {surfaces}`
+			local usable = starter or (affordable and not taken)
+			item.set(id, sub, nil, usable, starter or pending == id, nil, if slot then nil else familyIcon)
 		end
 
 		local wiggle: { [number]: boolean } = {}
