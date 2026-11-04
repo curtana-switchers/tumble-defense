@@ -71,8 +71,9 @@ function DailyRules.secondsLeft(time: number): number
 	return DailyRules.DAY - time % DailyRules.DAY
 end
 
--- True when the player with `unlocks` (UnlockRules: starter forms count) owns forms that can do `goal`.
-function DailyRules.canDo(goal: Goal, unlocks: { string }): boolean
+-- True when the player with `unlocks` (UnlockRules: starter forms count) owns forms that can do `goal` (a daily or
+-- weekly goal).
+function DailyRules.canDo(goal: { needs: { { { string } } }? }, unlocks: { string }): boolean
 	if not goal.needs then
 		return true
 	end

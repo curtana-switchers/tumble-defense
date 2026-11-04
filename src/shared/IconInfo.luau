@@ -80,6 +80,7 @@ local INFO: { [string]: Info } = {
 	Shop = { name = "Shop", text = "Theme cosmetics, emotes and game passes, for Robux" },
 	Emote = { name = "Emotes", text = "Your emote wheel: wave, cheer, dance and more" },
 	Calendar = { name = "Daily", text = "Today's goals and your login streak" },
+	Season = { name = "Season", text = "The season pass: tiers of rewards, free and paid, and this week's goals" },
 	Chart = { name = "Stats", text = "Your runs and your last match" },
 	Loadout = { name = "Loadout", text = "Your weapon and starter traps" },
 	Menu = { name = "Menu", text = "Perks, stats, the Codex and surrender" },

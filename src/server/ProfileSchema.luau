@@ -61,6 +61,18 @@ export type Data = {
 	adXpRun: boolean,
 	-- The Preview form a Keep It purchase unlocks ("" for none; Common.KeepIt), set just before its prompt.
 	keepIt: string,
+	-- The season pass (Common.SeasonPass, SeasonRules): the season this is for (0 for none), its season XP, the last
+	-- tier paid on each track (free counts bonus tiers too), and this week's weekly goals: the week, the goal ids
+	-- (nil until dealt) and each one's progress by id.
+	season: {
+		id: number,
+		xp: number,
+		freePaid: number,
+		paidPaid: number,
+		week: number,
+		goals: { string }?,
+		progress: { [string]: number },
+	},
 }
 
 local ProfileSchema = {}
@@ -100,6 +112,7 @@ function ProfileSchema.template(): Data
 		xpBoostUntil = 0,
 		adXpRun = false,
 		keepIt = "",
+		season = { id = 0, xp = 0, freePaid = 0, paidPaid = 0, week = 0, progress = {} },
 	}
 end
 

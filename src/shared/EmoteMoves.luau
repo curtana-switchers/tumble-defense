@@ -136,6 +136,9 @@ local TUMBLE_TA_DA = stand({
 	lean = -8,
 	spin = 360,
 })
+-- Salute: the right hand snaps up to the brow and holds.
+local SALUTE_SET = stand({ right = Vector3.new(40, 0, 20), elbow = 60, lean = -3 })
+local SALUTE = stand({ right = Vector3.new(95, 0, 35), elbow = 140, wrist = -10, lean = -5 })
 local SHRUG = stand({
 	right = Vector3.new(15, 0, 35),
 	elbow = 85,
@@ -235,6 +238,11 @@ EmoteMoves.MOVES = table.freeze({
 			{ 1.6, LAUGH_FWD },
 			{ 2.2, LAUGH_BACK },
 		}),
+	},
+	Salute = {
+		length = 1.8,
+		loop = false,
+		keys = keys({ { 0, SALUTE_SET }, { 0.25, SALUTE }, { 1.5, SALUTE }, { 1.8, SALUTE_SET } }),
 	},
 } :: { [string]: Move })
 

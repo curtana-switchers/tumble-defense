@@ -1,7 +1,7 @@
 --!strict
 -- Test builds only (Config.TEST_BUILD): runs the Test panel's tools (TestRules, shared TestPanel) for testers,
 -- so a published build can be tested on a phone: account XP, Cogs, form XP, a win, today's daily goals, the next
--- day, and wiping your own progress (Profiles.wipe; the panel asks for a hold first). Testers are the
+-- day, season XP, the next week, and wiping your own progress (Profiles.wipe; the panel asks for a hold first). Testers are the
 -- experience's owner, Config.TESTERS, and everyone in Studio; each gets the player attribute TestRules.ATTR. The tools
 -- sit at the bottom of the Settings menu (TestPanel). The release build runs none of this and has no
 -- RequestTestTool remote.
@@ -16,6 +16,7 @@ local DailyGoals = require(script.Parent.DailyGoals)
 local FormLevels = require(script.Parent.FormLevels)
 local Profiles = require(script.Parent.Profiles)
 local RemoteService = require(script.Parent.RemoteService)
+local SeasonPass = require(script.Parent.SeasonPass)
 local TestRules = require(ReplicatedStorage.Shared.TestRules)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 
@@ -49,15 +50,21 @@ local function run(player: Player, tool: string)
 	elseif tool == "Win" then
 		Achievements.record(player, { wins = 1 })
 		DailyGoals.record(player, { wins = 1 })
+		SeasonPass.record(player, { wins = 1 })
 	elseif tool == "DailyDone" then
 		-- Everyone else on the server counts as a teammate, so the helper bonus can be tried with two players.
 		DailyGoals.finish(player, Players:GetPlayers())
 	elseif tool == "NextDay" then
 		DailyGoals.shiftDays(1)
+	elseif tool == "SeasonXp" then
+		SeasonPass.addXp(player, AMOUNT.seasonXp)
+	elseif tool == "NextWeek" then
+		SeasonPass.shiftWeeks(1)
 	end
 end
 
--- Call once per place, after the progress modules (AccountLevel, Achievements, DailyGoals, FormLevels) start.
+-- Call once per place, after the progress modules (AccountLevel, Achievements, DailyGoals, FormLevels, SeasonPass)
+-- start.
 function TestTools.start()
 	if not Config.TEST_BUILD then
 		return

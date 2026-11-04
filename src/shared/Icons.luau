@@ -34,6 +34,7 @@ export type Kind =
 	| "Emote"
 	| "Shop"
 	| "Calendar"
+	| "Season"
 	| "Chart"
 	| "Loadout"
 	| "Dice"
@@ -973,6 +974,18 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			s(0.3, 0.75, 0.12, 0.12, COLOR.Grey, 0.2),
 			s(0.5, 0.75, 0.12, 0.12, COLOR.Grey, 0.2),
 			circle(0.7, 0.75, 0.2, COLOR.Good),
+		},
+	},
+	-- A blue banner with a gold star on a steel pole (the season pass).
+	Season = {
+		filled = {
+			s(0.24, 0.53, 0.09, 0.86, STEEL, 0.5),
+			circle(0.24, 0.1, 0.15, COLOR.Coin),
+			s(0.56, 0.36, 0.58, 0.44, COLOR.Blue, 0.12),
+		},
+		details = {
+			s(0.56, 0.36, 0.2, 0.2, COLOR.Coin, 0.1),
+			s(0.56, 0.36, 0.2, 0.2, COLOR.Coin, 0.1, 45),
 		},
 	},
 	-- Three brass carets stacked (a defense's tier).

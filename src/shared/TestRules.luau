@@ -15,8 +15,10 @@ TestRules.TOOLS = table.freeze({
 	{ id = "Win", text = "Count a win (achievements, goals)" },
 	{ id = "DailyDone", text = "Finish today's daily goals" },
 	{ id = "NextDay", text = "Next day (this server's clock)" },
+	{ id = "SeasonXp", text = "+1,500 season XP (one tier)" },
+	{ id = "NextWeek", text = "Next week (new weekly goals)" },
 } :: { Tool })
-TestRules.AMOUNT = table.freeze({ accountXp = 1000, cogs = 500, formXp = 1500 })
+TestRules.AMOUNT = table.freeze({ accountXp = 1000, cogs = 500, formXp = 1500, seasonXp = 1500 })
 -- The wipe tool's id, and how long its button must be held, in seconds.
 TestRules.WIPE = "Wipe"
 TestRules.HOLD = 3

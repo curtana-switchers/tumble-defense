@@ -5,7 +5,8 @@
 -- profile is the last level paid, so a level is never paid twice, and a level reached but not paid (e.g. a track
 -- entry added later) is paid at the next bank. `bank` also adds the run's Cogs; `grantCogs` adds others
 -- (achievements); `spendCogs` takes them (unlocks). A title the track pays is mirrored through Titles, a cosmetic
--- through Cosmetics.
+-- through Cosmetics. `onBanked` listeners hear the XP each bank was given (before the early levels' rounding), for
+-- the season pass.
 -- Studio: ServerStorage.DebugAccountXp (player, xp, cogs?) banks XP and Cogs as a finished run's.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -19,6 +20,8 @@ local ProfileSchema = require(script.Parent.ProfileSchema)
 local Titles = require(script.Parent.Titles)
 
 local AccountLevel = {}
+
+local banked: { (Player, number) -> () } = {}
 
 local function mirror(player: Player, data: ProfileSchema.Data)
 	player:SetAttribute(AccountRules.ATTR.Xp, data.accountXp)
@@ -62,6 +65,11 @@ function AccountLevel.bank(player: Player, gained: number, cogs: number, run: bo
 	if not data then
 		return nil
 	end
+	if gained > 0 then
+		for _, listener in banked do
+			task.spawn(listener, player, gained)
+		end
+	end
 	gained = AccountRules.gain(data.accountXp, gained, run == true)
 	if gained + cogs <= 0 then
 		return nil
@@ -93,6 +101,11 @@ function AccountLevel.bank(player: Player, gained: number, cogs: number, run: bo
 		end
 	end
 	return { xp = data.accountXp, gained = gained, cogs = cogs, rewards = rewards }
+end
+
+-- Calls `listener` with the player and the XP whenever `bank` is given account XP.
+function AccountLevel.onBanked(listener: (Player, number) -> ())
+	table.insert(banked, listener)
 end
 
 -- Gives `player` `amount` Cogs for `sku` (e.g. "Achievement:FirstWin"). False when their profile isn't loaded.

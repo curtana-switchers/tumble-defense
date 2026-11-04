@@ -61,7 +61,10 @@ local ICONS: { Group } = {
 		icons = { "Slam", "Juggle", "Pit", "Combo", "Status", "Control", "Assist", "Down", "Hurt" },
 	},
 	{ title = "PERKS", icons = { "Technique", "Infusion", "Synergy", "Specialization", "Boon", "Dare" } },
-	{ title = "MENUS", icons = { "Gift", "Lock", "Medal", "Palette", "Calendar", "Chart", "Loadout", "Menu", "Gear" } },
+	{
+		title = "MENUS",
+		icons = { "Gift", "Lock", "Medal", "Palette", "Calendar", "Season", "Chart", "Loadout", "Menu", "Gear" },
+	},
 }
 
 local STATUSES: { Group } = {

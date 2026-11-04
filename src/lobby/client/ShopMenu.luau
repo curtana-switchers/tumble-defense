@@ -298,7 +298,12 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		card.button.Size = UDim2.fromOffset(PICTURE, PICTURE)
 		card.button.Activated:Connect(function()
 			local _, text = Products.describe(cosmetic.product or "")
-			Ui.toast(if cosmetic.free then `{cosmetic.name} · Free for everyone` else `{cosmetic.name} · {text}`)
+			Ui.toast(
+				if cosmetic.free
+					then `{cosmetic.name} · Free for everyone`
+					elseif cosmetic.season then `{cosmetic.name} · {CosmeticRules.howToGet(id)}`
+					else `{cosmetic.name} · {text}`
+			)
 		end)
 		local name = LoadoutBar.caption(emoteList, `{id}Name`)
 		name.Text = cosmetic.name
@@ -382,6 +387,10 @@ function ShopMenu.new(gui: ScreenGui): Menu
 			if cosmetic.free then
 				card.button.Text = "Free"
 				Ui.paint(card.button, COLOR.Good, false)
+			elseif cosmetic.season then
+				local got = table.find(has, card.id) ~= nil
+				card.button.Text = if got then "Owned" else `Season {cosmetic.season}`
+				Ui.paint(card.button, if got then COLOR.Good else nil, false)
 			elseif cosmetic.product then
 				paintBuy(card.button, "Product", cosmetic.product, table.find(has, card.id) ~= nil)
 			end

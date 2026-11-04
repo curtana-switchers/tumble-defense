@@ -10,6 +10,7 @@ script.Parent:WaitForChild("UnlockMenu")
 script.Parent:WaitForChild("PickMenu")
 script.Parent:WaitForChild("AchievementMenu")
 script.Parent:WaitForChild("DailyMenu")
+script.Parent:WaitForChild("SeasonMenu")
 script.Parent:WaitForChild("StatsMenu")
 script.Parent:WaitForChild("TrainingController")
 

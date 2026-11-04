@@ -68,7 +68,16 @@ Queued while the user is away (2026-11-04). Answer inline or in chat; Claude rem
 5. **Roblox's own emotes menu** is turned off so catalog emotes don't fight ours.
 6. **Wheel** shows all 8; ones you don't own are dimmed and locked, and tapping one in the lobby opens the Shop's Emotes tab.
 
+### 0.4.18.0 Season pass (your four answers built; these smaller choices are defaults, all Config)
+1. **Timing**: 8-week seasons from `Config.SEASON.start`, now a placeholder (Monday 2026-11-02) so test builds have Season 1 live. **Set the real release Monday before launch.** Weeks run Monday 00:00 UTC.
+2. **Tiers**: 30, 1,500 season XP each (45,000 total). Season XP = every account XP point banked (runs, daily goals, streak) at its full value, plus weekly goals. Past tier 30 every 1,500 XP pays 50 Cogs (free).
+3. **Season 1 "Hush"** (after Hushed; dusk purple with pale glowing trims, Wisps particles). Free: 50 Cogs a tier, Hush Confetti at 10, title "Quiet Keeper" at 20, 300 Cogs at 30. Paid: 25 Cogs a tier, Hush Core at 1, the new **Salute** emote at 15, title "Hushbringer" and 250 Cogs at 30, the 25 Hush weapon and trap skins spread over tiers 2-29.
+4. **Weekly goals**: 5 a week from a pool of 10 (kills, waves, wins, elites, bosses, a flawless win, plus knock/juggle/reaction goals dealt only if your forms can do them), 600-800 season XP each, about 2 tiers a week in all.
+5. **Paying**: rewards pay automatically as tiers are reached (no claim button); buying the pass mid-season pays every paid tier reached at once. Pass key `Season1` (id 0): make a new pass each season and take the old one off sale when it ends.
+6. **Lobby**: a 9th tile "Season" ([M]); the tile grid is now 5 across. No Season kiosk in the hub yet, and no tier-up toast or end-screen line yet (say if you want them).
+
 ## Playtests
+- 🎮 0.4.18.0: the Season menu on a phone (both tabs, buying the pass), the Hush skins/Core/confetti, the Salute emote, weekly goals filling over a few runs.
 - 🎮 0.4.17.3: the emote wheel on a phone and on PC, each of the 8 emotes in the lobby and with a weapon in a match, buying one in the Shop's Emotes tab.
 - 🎮 0.4.17.2: scroll the Shop's 9 themes on a phone; the six new looks on traps, in hand, as confetti and on the Core.
 - 🎮 0.4.17.0: the Shop on a phone (cards, detail view, Passes tab), the themes on placed traps and in hand, confetti and the Core in a run.

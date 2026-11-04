@@ -1696,6 +1696,9 @@ Config.TITLES = table.freeze({
 	Collector = "Collector",
 	Craftsman = "Craftsman",
 	Starsmith = "Starsmith",
+	-- Season 1's tracks (Config.SEASONS).
+	QuietKeeper = "Quiet Keeper",
+	Hushbringer = "Hushbringer",
 } :: { [string]: string })
 -- The equipped title over a player's head (Common.Titles): its height above the head's middle and its size in
 -- studs, and how far away it still shows.
@@ -1871,7 +1874,9 @@ Config.EMOTES = table.freeze({
 	{ id = "Tumble", name = "Tumble" },
 	{ id = "Shrug", name = "Shrug" },
 	{ id = "Laugh", name = "Laugh" },
-} :: { { id: string, name: string, free: boolean?, loop: boolean? } })
+	-- Season 1's paid track (Config.SEASONS), not sold.
+	{ id = "Salute", name = "Salute", season = 1 },
+} :: { { id: string, name: string, free: boolean?, loop: boolean?, season: number? } })
 -- The builders' shared trim colours (DefenseModel, WeaponModel), for skins' swaps.
 local TRIM = table.freeze({
 	brass = Color3.fromRGB(230, 190, 70),
@@ -1940,6 +1945,16 @@ Config.SKIN_PARTICLES = table.freeze({
 		speed = 4,
 		rise = 0,
 		light = 1,
+	},
+	Wisps = {
+		texture = SPARKLE,
+		colors = { Color3.fromRGB(200, 220, 255), Color3.fromRGB(150, 140, 230) },
+		size = 0.35,
+		rate = 3,
+		lifetime = 2,
+		speed = 0.2,
+		rise = 0.8,
+		light = 0.8,
 	},
 	Sparkle = {
 		texture = SPARKLE,
@@ -2223,6 +2238,31 @@ Config.COSMETIC_THEMES = table.freeze({
 		},
 		core = { color = Color3.fromRGB(255, 140, 110), material = Enum.Material.Glass },
 	},
+	-- Season 1's (Config.SEASONS): not sold, earned on its pass's paid track (and its confetti on the free one).
+	Hush = {
+		name = "Hush",
+		status = "Hushed",
+		order = 101,
+		season = 1,
+		main = Color3.fromRGB(70, 60, 110),
+		mainMaterial = Enum.Material.Slate,
+		swaps = {
+			{ from = TRIM.brass, to = Color3.fromRGB(200, 220, 255), material = Enum.Material.Neon },
+			{ from = TRIM.iron, to = Color3.fromRGB(45, 40, 70), material = Enum.Material.Metal },
+			{ from = TRIM.steel, to = Color3.fromRGB(170, 160, 220), material = Enum.Material.Metal },
+			{ from = TRIM.wood, to = Color3.fromRGB(95, 85, 140), material = Enum.Material.Slate },
+			{ from = TRIM.darkWood, to = Color3.fromRGB(55, 50, 85) },
+		},
+		tint = { color = Color3.fromRGB(150, 140, 220), amount = 0.3 },
+		particle = "Wisps",
+		confetti = {
+			Color3.fromRGB(200, 220, 255),
+			Color3.fromRGB(150, 140, 220),
+			Color3.fromRGB(90, 80, 150),
+			Color3.fromRGB(245, 245, 255),
+		},
+		core = { color = Color3.fromRGB(190, 200, 255), material = Enum.Material.Neon },
+	},
 } :: { [string]: Types.CosmeticTheme })
 -- What each theme sells (Config.PRODUCTS "<Theme><suffix>", CosmeticRules.productItems): the theme's cosmetics of
 -- `kinds`, in Shop order. The Bundle is all of them.
@@ -2361,6 +2401,7 @@ Config.COSMETICS = table.freeze((function()
 				kind = kind,
 				form = form,
 				theme = themeId,
+				season = theme.season,
 				main = theme.main,
 				mainMaterial = theme.mainMaterial,
 				swaps = theme.swaps,
@@ -2374,6 +2415,7 @@ Config.COSMETICS = table.freeze((function()
 			name = `{theme.name} Confetti`,
 			kind = "Confetti",
 			theme = themeId,
+			season = theme.season,
 			glow = true,
 			particle = theme.particle,
 			colors = theme.confetti,
@@ -2382,6 +2424,7 @@ Config.COSMETICS = table.freeze((function()
 			name = `{theme.name} Core`,
 			kind = "CoreSkin",
 			theme = themeId,
+			season = theme.season,
 			particle = theme.particle,
 			core = theme.core,
 		}
@@ -2400,7 +2443,8 @@ Config.COSMETICS = table.freeze((function()
 			kind = "Emote",
 			emote = emote.id,
 			free = emote.free,
-			product = if emote.free then nil else `Emote{emote.id}`,
+			season = emote.season,
+			product = if emote.free or emote.season then nil else `Emote{emote.id}`,
 		}
 	end
 	for _, cosmetic in cosmetics do
@@ -2525,6 +2569,111 @@ Config.DAILY_GOALS =
 			needs = REACTIONS,
 		}),
 	}) :: { { id: string, text: string, stat: string, goal: number, cogs: number, xp: number, needs: { { { string } } }? } }
+-- The season pass (SeasonRules, Common.SeasonPass, DESIGN: Season pass; user 2026-11-04). Seasons run back to back
+-- from `start` (unix time, a Monday 00:00 UTC), each `weeks` long: season n is SEASONS[n] (past the list none runs).
+-- Season XP is every account XP point banked (runs, daily goals, streaks) plus the weekly goals'; each `tierXp` of
+-- it is a tier. Reaching a tier pays its free rewards, and its paid ones to owners of that season's game pass
+-- (Config.PASSES[season.pass], a new pass each season; bought later, every tier reached is paid then). Past the last
+-- tier each `tierXp` more pays `bonusCogs`. Each UTC week (from Monday) of a season deals each player
+-- `weeklyGoals` goals from WEEKLY_GOALS. Season items are never sold or given again. Provisional (PENDING.md):
+-- `start` is a placeholder (Monday 2026-11-02) until the release sets it.
+Config.SEASON = table.freeze({ start = 1793577600, weeks = 8, tierXp = 1500, bonusCogs = 50, weeklyGoals = 5 })
+-- Each season: its name, the cosmetic theme its items come from, its pass key and both tracks' tiers in order
+-- (Cogs, maybe a TitleId, and CosmeticIds).
+Config.SEASONS = table.freeze((function()
+	type Tier = { cogs: number, title: string?, cosmetics: { string } }
+	-- Season 1, Hush: free 50 Cogs a tier, the confetti at 10, a title at 20, 300 Cogs at 30; paid 25 Cogs a tier,
+	-- the Core at 1, the Salute emote at 15, a title at 30 and every Hush weapon and trap skin spread over the rest.
+	local free: { Tier } = {}
+	local paid: { Tier } = {}
+	for tier = 1, 30 do
+		free[tier] = { cogs = if tier == 30 then 300 else 50, cosmetics = {} }
+		paid[tier] = { cogs = if tier == 30 then 250 else 25, cosmetics = {} }
+	end
+	table.insert(free[10].cosmetics, "HushConfetti")
+	free[20].title = "QuietKeeper"
+	table.insert(paid[1].cosmetics, "HushCore")
+	table.insert(paid[15].cosmetics, "EmoteSalute")
+	paid[30].title = "Hushbringer"
+	local skins = {}
+	for id, cosmetic in Config.COSMETICS do
+		if cosmetic.theme == "Hush" and (cosmetic.kind == "WeaponSkin" or cosmetic.kind == "TrapSkin") then
+			table.insert(skins, id)
+		end
+	end
+	table.sort(skins, function(a, b)
+		return Config.COSMETICS[a].name < Config.COSMETICS[b].name
+	end)
+	local slots = {}
+	for tier = 2, 29 do
+		if tier ~= 15 then
+			table.insert(slots, tier)
+		end
+	end
+	for i, id in skins do
+		table.insert(paid[slots[(i - 1) % #slots + 1]].cosmetics, id)
+	end
+	local function freeze(tiers: { Tier }): { Tier }
+		for _, tier in tiers do
+			table.freeze(tier.cosmetics)
+			table.freeze(tier)
+		end
+		return table.freeze(tiers)
+	end
+	return {
+		table.freeze({ name = "Hush", theme = "Hush", pass = "Season1", free = freeze(free), paid = freeze(paid) }),
+	}
+end)() :: {
+	{
+		name: string,
+		theme: string,
+		pass: string,
+		free: { Types.SeasonTier },
+		paid: { Types.SeasonTier },
+	}
+})
+-- The weekly goal pool (SeasonRules.deal, like DAILY_GOALS but over a UTC week, paying season XP only). Provisional:
+-- all 5 of a week take about 10 runs and pay about 2 tiers.
+Config.WEEKLY_GOALS = table.freeze({
+	table.freeze({ id = "Kills", text = "Defeat 1,500 enemies", stat = "kills", goal = 1500, xp = 600 }),
+	table.freeze({ id = "Waves", text = "Clear 80 waves", stat = "waves", goal = 80, xp = 600 }),
+	table.freeze({ id = "Wins", text = "Win 4 runs", stat = "wins", goal = 4, xp = 800 }),
+	table.freeze({ id = "Elites", text = "Defeat 50 Elites", stat = "eliteKills", goal = 50, xp = 600 }),
+	table.freeze({ id = "Bosses", text = "Defeat 4 bosses", stat = "bossKills", goal = 4, xp = 700 }),
+	table.freeze({ id = "Flawless", text = "Win a run without Core damage", stat = "flawless", goal = 1, xp = 800 }),
+	table.freeze({
+		id = "Pits",
+		text = "Knock 200 enemies into pits",
+		stat = "pitKills",
+		goal = 200,
+		xp = 600,
+		needs = { { KNOCKERS } },
+	}),
+	table.freeze({
+		id = "Slams",
+		text = "Slam enemies into walls 250 times",
+		stat = "slams",
+		goal = 250,
+		xp = 600,
+		needs = { { KNOCKERS } },
+	}),
+	table.freeze({
+		id = "Juggles",
+		text = "Juggle enemies 60 times",
+		stat = "juggles",
+		goal = 60,
+		xp = 600,
+		needs = { { LAUNCHERS } },
+	}),
+	table.freeze({
+		id = "Combos",
+		text = "Set off 200 element reactions",
+		stat = "combos",
+		goal = 200,
+		xp = 600,
+		needs = REACTIONS,
+	}),
+}) :: { Types.WeeklyGoal }
 -- Global leaderboards (Common.Leaderboards, LeaderboardRules; user 2026-11-03: data-driven, the final set picked
 -- after a player survey). Each ranks one number a player's profile gives (`source`, a LeaderboardRules.SOURCES
 -- key) and sits in a `category` (LEADERBOARD_CATEGORIES, the lobby board's tabs, in this order). `id` names its
@@ -2605,7 +2754,7 @@ Config.PRODUCTS = table.freeze((function()
 	-- Product ids for the sold emotes, by key ("EmoteDance"); 0 until made on the dashboard.
 	local emoteIds: { [string]: number } = {}
 	for _, emote in Config.EMOTES do
-		if not emote.free then
+		if not emote.free and not emote.season then
 			local key = `Emote{emote.id}`
 			products[key] = { id = emoteIds[key] or 0, name = `{emote.name} Emote` }
 		end
@@ -2615,6 +2764,9 @@ Config.PRODUCTS = table.freeze((function()
 	for themeId, theme in Config.COSMETIC_THEMES do
 		for _, part in Config.THEME_PRODUCTS do
 			local key = themeId .. part.suffix
+			if theme.season then
+				continue
+			end
 			products[key] = { id = themeIds[key] or 0, name = `{theme.name} {part.name}` }
 		end
 	end
@@ -2655,6 +2807,8 @@ Config.PASSES = table.freeze({
 	LoadoutPresets = { id = 0, name = "Loadout Presets" },
 	ExtraStarterPick = { id = 0, name = "Extra Starter Pick" },
 	Sandbox = { id = 0, name = "Testing Range" },
+	-- Each season's paid track (Config.SEASONS `pass`): a new pass each season, off sale once it ends.
+	Season1 = { id = 0, name = "Season 1 Pass" },
 } :: { [string]: Types.Product })
 -- Seconds before a failed price lookup (Products) is tried again.
 Config.PRICE_RETRY_TIME = 30

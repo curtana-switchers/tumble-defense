@@ -76,17 +76,20 @@ local DESCRIPTIONS: { [string]: string } = {
 do
 	local skins: { [string]: number } = { WeaponSkin = 0, TrapSkin = 0 }
 	for _, cosmetic in Config.COSMETICS do
-		if cosmetic.theme and skins[cosmetic.kind] then
+		if cosmetic.theme and not cosmetic.season and skins[cosmetic.kind] then
 			skins[cosmetic.kind] += 1
 		end
 	end
 	local themes = 0
-	for _ in Config.COSMETIC_THEMES do
-		themes += 1
+	for _, theme in Config.COSMETIC_THEMES do
+		themes += if theme.season then 0 else 1
 	end
 	skins.WeaponSkin //= math.max(1, themes)
 	skins.TrapSkin //= math.max(1, themes)
 	for themeId, theme in Config.COSMETIC_THEMES do
+		if theme.season then
+			continue
+		end
 		local status = Config.STATUSES[theme.status].displayName
 		DESCRIPTIONS[`{themeId}Bundle`] =
 			`All of {theme.name}, after {status}: its confetti, Core and a skin for every weapon and trap. Yours for good`
@@ -99,11 +102,17 @@ end
 
 -- The sold emotes' (Config.EMOTES).
 for _, emote in Config.EMOTES do
-	if not emote.free then
+	if not emote.free and not emote.season then
 		DESCRIPTIONS[`Emote{emote.id}`] = if emote.loop
 			then `The {emote.name} emote on your emote wheel, until you move. Yours for good`
 			else `The {emote.name} emote on your emote wheel. Yours for good`
 	end
+end
+
+-- Each season's pass (Config.SEASONS).
+for n, season in Config.SEASONS do
+	DESCRIPTIONS[season.pass] =
+		`Season {n}'s paid track: the {season.name} skins for every weapon and trap, its Core, an emote, a title and Cogs. Every tier you've reached pays at once`
 end
 
 -- Whether `key` is a pass (Config.PASSES) or a product.

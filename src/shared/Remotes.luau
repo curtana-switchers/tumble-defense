@@ -82,6 +82,8 @@ Remotes.NAMES = table.freeze({
 	-- (productKey) Lobby: the Shop's purchase prompt for a cosmetic product (CosmeticRules.PRODUCTS: a theme's or an
 	-- emote) not fully owned.
 	"RequestBuyCosmetic",
+	-- () Lobby: the purchase prompt for the running season's pass (Common.SeasonPass).
+	"RequestBuySeasonPass",
 	-- (emoteId) Lobby or match: play an owned emote (Config.EMOTES; "" stops it). Common.Emotes sets the player's
 	-- EmoteMoves.ATTR for every client to play it.
 	"RequestEmote",

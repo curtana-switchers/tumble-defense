@@ -85,13 +85,16 @@ for _, id in ids do
 end
 CosmeticRules.SLOTS = table.freeze(slots)
 
-export type Source = "track" | "stars" | "kills" | "achievement" | "shop" | "pass" | "free" | "other"
+export type Source = "track" | "stars" | "kills" | "achievement" | "shop" | "pass" | "season" | "free" | "other"
 
 -- What owns a cosmetic: "track" (the reward track level paying it), "stars" (a mastery skin), "kills" (a Champion
--- skin), "achievement", "shop" (a theme's or a sold emote), "pass" (a pass's), "free" or "other".
+-- skin), "achievement", "shop" (a theme's or a sold emote), "pass" (a pass's), "season" (season n's tracks), "free"
+-- or "other".
 function CosmeticRules.source(id: string): (Source, number?)
 	local cosmetic = Config.COSMETICS[id]
-	if cosmetic and cosmetic.free then
+	if cosmetic and cosmetic.season then
+		return "season", cosmetic.season
+	elseif cosmetic and cosmetic.free then
 		return "free", nil
 	elseif cosmetic and cosmetic.product then
 		return "shop", nil
@@ -210,11 +213,13 @@ function CosmeticRules.equippedIn(value: unknown, slot: string): string?
 	return CosmeticRules.decodeEquipped(value)[slot]
 end
 
--- The themes (Config.COSMETIC_THEMES keys) in order, and every cosmetic product key (Config.PRODUCTS): the theme
+-- The sold themes (Config.COSMETIC_THEMES keys, not a season's) in order, and every cosmetic product key (Config.PRODUCTS): the theme
 -- products ("FrostBundle") by theme then Config.THEME_PRODUCTS order, then the sold emotes ("EmoteDance").
 local themes: { string } = {}
-for themeId in Config.COSMETIC_THEMES do
-	table.insert(themes, themeId)
+for themeId, theme in Config.COSMETIC_THEMES do
+	if not theme.season then
+		table.insert(themes, themeId)
+	end
 end
 table.sort(themes, function(a, b)
 	return Config.COSMETIC_THEMES[a].order < Config.COSMETIC_THEMES[b].order
@@ -319,6 +324,8 @@ function CosmeticRules.howToGet(id: string): string
 		end
 	elseif source == "track" then
 		return `Reward track level {n}`
+	elseif source == "season" and n then
+		return CosmeticRules.seasonWhere(id) or `Season {n}`
 	elseif source == "shop" and cosmetic and cosmetic.theme then
 		return `{Config.COSMETIC_THEMES[cosmetic.theme].name} in the Shop`
 	elseif source == "shop" then
@@ -329,6 +336,26 @@ function CosmeticRules.howToGet(id: string): string
 		return `The {Config.PASSES[cosmetic.pass].name} pass`
 	end
 	return "Coming soon"
+end
+
+-- Where season cosmetic `id` is on its season's tracks: "Season 1 pass, tier 12" or "Season 1, free tier 10" (nil
+-- when it's on neither).
+function CosmeticRules.seasonWhere(id: string): string?
+	local cosmetic = Config.COSMETICS[id]
+	local season = cosmetic and cosmetic.season and Config.SEASONS[cosmetic.season]
+	if not cosmetic or not season then
+		return nil
+	end
+	for _, track in { "paid", "free" } do
+		for tier, entry in (season :: any)[track] :: { Types.SeasonTier } do
+			if table.find(entry.cosmetics, id) then
+				return if track == "paid"
+					then `Season {cosmetic.season} pass, tier {tier}`
+					else `Season {cosmetic.season}, free tier {tier}`
+			end
+		end
+	end
+	return nil
 end
 
 -- "Confetti: Brass Confetti" for the reward track.

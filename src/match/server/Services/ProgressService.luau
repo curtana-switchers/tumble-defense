@@ -2,7 +2,7 @@
 -- Banks what each player's run earned into their profile: the form XP (LevelRules.xp) of their match stats
 -- (StatsService, FormLevels.bank) and the account XP (AccountRules.xp) of the waves cleared while they were in the
 -- match, plus the win, with the run's Cogs (AccountRules.cogs, AccountLevel.bank), and the run's achievement
--- counters (AchievementRules.RUN_STATS, Achievements.record, also today's goals: DailyGoals.record), and the run's
+-- counters (AchievementRules.RUN_STATS, Achievements.record, also today's goals and the weekly ones: DailyGoals.record, SeasonPass.record), and the run's
 -- stats into their lifetime ones with the run itself as their last run (LifetimeStats.bank). Banked at the end of
 -- the match, when the end screen gets it (FormXp, AccountXp), and when they leave or are teleported mid-run
 -- (Profiles.onLeaving). Only what wasn't banked yet is added, so a player who leaves and rejoins banks the rest
@@ -22,6 +22,7 @@ local BoostRules = require(ReplicatedStorage.Shared.BoostRules)
 local Achievements = require(ServerScriptService.Common.Achievements)
 local Cosmetics = require(ServerScriptService.Common.Cosmetics)
 local DailyGoals = require(ServerScriptService.Common.DailyGoals)
+local SeasonPass = require(ServerScriptService.Common.SeasonPass)
 local FormLevels = require(ServerScriptService.Common.FormLevels)
 local KeepIt = require(ServerScriptService.Common.KeepIt)
 local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
@@ -142,6 +143,7 @@ local function bankCounters(player: Player, won: boolean)
 	end
 	Achievements.record(player, gains)
 	DailyGoals.record(player, gains, Players:GetPlayers())
+	SeasonPass.record(player, gains)
 end
 
 -- Banks `player`'s unbanked lifetime stats and saves the run as their last one: "Won" or "Lost" when `won` is
@@ -221,6 +223,7 @@ function ProgressService.start(range: boolean)
 	Cosmetics.start(false)
 	Achievements.start()
 	DailyGoals.start()
+	SeasonPass.start(false)
 	LifetimeStats.start(false)
 	Profiles.onLeaving(function(player)
 		ProgressService.bank(player)
