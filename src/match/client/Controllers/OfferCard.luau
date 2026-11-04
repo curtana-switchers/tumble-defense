@@ -80,6 +80,15 @@ local OfferCard = {}
 
 local reportMoment: RemoteEvent? = nil
 local reportedAt: { [string]: number } = {}
+-- How far down the HUD's left column reaches, in screen pixels (MatchHud).
+local belowY: () -> number = function()
+	return 0
+end
+
+-- The card stays below `getter()` screen pixels from the safe area's top.
+function OfferCard.below(getter: () -> number)
+	belowY = getter
+end
 
 -- Tells the server moment `moment` (an OfferRules.MOMENTS key) just happened.
 function OfferCard.report(moment: string)
@@ -103,14 +112,15 @@ function OfferCard.start()
 
 	local gui = Ui.screen("OfferCard", 6)
 	gui.Enabled = false
-	-- On the left edge, clear of every menu: the build menu and defense card are on the right, the HUD top centre,
-	-- the shop and loadout centred (leaving the left edge free at any scale). Left middle; on touch screens below
-	-- the top-left stack (Ui.TOUCH_TOP_LEFT), above the thumbstick. `spot` is scaled, so the gap below it is too.
+	-- On the left edge, clear of every menu: the trap bar and defense card are at the bottom, the HUD's top bar top
+	-- centre, the shop and loadout centred (leaving the left edge free at any scale). Left middle, but never over
+	-- the HUD's left column (`below`); on touch screens right under it, above the thumbstick.
 	local spot = Instance.new("Frame")
 	spot.Name = "Spot"
 	spot.BackgroundTransparency = 1
 	spot.Parent = gui
 	Ui.legacyScaled(spot)
+	spot.Size = UDim2.fromOffset(WIDTH, 0)
 	local panel = Ui.panel(spot, "Offer")
 	local title = Ui.line(panel, "Title", Ui.PAD, 26, nil, "Heading")
 	title.TextColor3 = COLOR.Coin
@@ -174,11 +184,6 @@ function OfferCard.start()
 	Ui.onLayout(function(touch)
 		local size = if touch then Ui.TAP else 26
 		close.Size = UDim2.fromOffset(size, size)
-		spot.AnchorPoint = Vector2.new(0, if touch then 0 else 0.5)
-		spot.Position = if touch then UDim2.fromOffset(Ui.MARGIN, Ui.MARGIN) else UDim2.new(0, Ui.MARGIN, 0.5, 0)
-		spot.Size = UDim2.fromOffset(WIDTH, if touch then Ui.TOUCH_TOP_LEFT else 0)
-		panel.AnchorPoint = Vector2.new(0, if touch then 0 else 0.5)
-		panel.Position = if touch then UDim2.new(0, 0, 1, Ui.GAP) else UDim2.fromScale(0, 0.5)
 		if shown then
 			layout(shown)
 		end
@@ -230,6 +235,10 @@ function OfferCard.start()
 			end
 		end
 		fill.Size = UDim2.fromScale(math.clamp(left / OfferRules.timing(offer).duration, 0, 1), 1)
+		local under = belowY() + Ui.GAP
+		local middle = (gui.AbsoluteSize.Y - panel.AbsoluteSize.Y) / 2
+		spot.Position =
+			UDim2.fromOffset(Ui.MARGIN, math.floor(if Ui.touchOnly() then under else math.max(middle, under)))
 	end)
 end
 

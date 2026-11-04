@@ -32,8 +32,8 @@ local function build(player: Player)
 	open.LayoutOrder = 1
 
 	local menu = Ui.menu(gui, "Menu", `TEST v{Version}`)
-	menu.AnchorPoint = Vector2.new(0.5, 0.5)
-	menu.Position = UDim2.fromScale(0.5, 0.5)
+	-- Centred, under the match's top bar.
+	Ui.belowTop(menu)
 	menu.Visible = false
 	Ui.legacyScaled(menu)
 	local close = Ui.closeButton(menu)

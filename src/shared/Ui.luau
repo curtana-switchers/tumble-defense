@@ -7,7 +7,7 @@
 -- and a TOUCH-tall button a fingertip. A panel too big for the safe area shrinks to fit, down to MIN_SCALE; one
 -- taller than `fitHeight` should scroll part of itself instead. Inside a panel, keep laying things out in pixels.
 -- Screens not yet moved to that layout are `legacyScaled` (laid out for 1280x720, shrinking to 0.55 on a phone,
--- `legacyFitHeight`, `TAP`); 0.4.8.1-0.4.8.3 move them over.
+-- `legacyFitHeight`, `TAP`); 0.4.8.2-0.4.8.3 move them over.
 -- Key hints ([F], [C] ...) only show with a keyboard and the Key hints setting on (`key`, `hint`); `onLayout`
 -- runs a function now and whenever either changes, so touch screens can keep their bottom corners free for touch
 -- controls. A device with both touch and a keyboard switches with the last input it got. On legacy touch screens
@@ -15,6 +15,8 @@
 -- Studio tests can force the touch layout and the scale with the LocalPlayer's UiTouchTest (boolean) and
 -- UiScaleTest (number, the phone-first scale before the setting) attributes. `toast` says why an action was
 -- refused. While a menu (`menu`, `blurs`) shows, the world behind it is blurred (`setBlur` turns that off).
+-- A place can reserve a band along the top of the screen (`setTopReserve`: the match's top bar); menus placed
+-- with `belowTop` are centred and fitted under it, and `fitHeight` leaves it out.
 -- Text never scales to its box: every label and button has a role (TEXT) with one size, so the same kind of text
 -- is the same size everywhere whatever its length. Text that doesn't fit wraps, then ends in "...".
 local Lighting = game:GetService("Lighting")
@@ -114,9 +116,6 @@ local TILE_BADGE = 24
 Ui.TOUCH = math.ceil(TOUCH_TARGET / MIN_SCALE)
 -- Legacy screens: smallest button height on touch screens, in panel pixels (TOUCH_TARGET at their smallest scale).
 Ui.TAP = math.ceil(TOUCH_TARGET / LEGACY_MIN_SCALE)
--- On touch screens, how far down from the top margin the top-left stack (the match vote panel, then the managed
--- defense's card) reaches, in panel pixels; panels on the left edge go below it.
-Ui.TOUCH_TOP_LEFT = Ui.TAP + 3 * Ui.PAD + Ui.GAP + 126
 
 type LayoutListener = (touch: boolean) -> ()
 
@@ -136,6 +135,12 @@ local blurring: { [GuiObject]: true } = {}
 local blur: BlurEffect? = nil
 local topRight: Frame? = nil
 local probe: ScreenGui? = nil
+-- The reserved top band's height in screen pixels (`setTopReserve`) and the menus centred under it.
+local topReserve: () -> number = function()
+	return 0
+end
+local reserved = 0
+local belowTopPanels: { [GuiObject]: true } = {}
 
 -- A Studio test override from the LocalPlayer's attribute `name`, or nil.
 local function test(name: string): unknown
@@ -205,13 +210,14 @@ local function updateBlur(dt: number)
 end
 
 -- Each panel's scale: `base`, shrunk (down to `floor`) so one with a fixed pixel size fits `room` (legacy panels:
--- its height only).
+-- its height only; `belowTop` panels: under the reserved band).
 local function fitAll(all: { [UIScale]: GuiObject }, base: number, floor: number, room: Vector2)
 	for uiScale, object in all do
 		local fitted = base
 		local size = object.Size
 		if size.Y.Offset > 0 and size.Y.Scale == 0 then
-			fitted = math.min(fitted, math.floor(room.Y / size.Y.Offset * 100) / 100)
+			local roomY = if belowTopPanels[object] then room.Y - reserved else room.Y
+			fitted = math.min(fitted, math.floor(roomY / size.Y.Offset * 100) / 100)
 		end
 		if size.X.Offset > 0 and size.X.Scale == 0 and all == scales then
 			fitted = math.min(fitted, math.floor(room.X / size.X.Offset * 100) / 100)
@@ -245,6 +251,13 @@ local function rescale(dt: number)
 	local nextLegacy = math.round(legacyBase * userScale * 100) / 100
 	local changed = nextScale ~= scale or nextLegacy ~= legacyScale
 	scale, legacyScale = nextScale, nextLegacy
+	reserved = math.max(0, topReserve())
+	-- Centred in the safe area, or under the reserved band (and its plaque under that).
+	local middle = if reserved > 0 then math.floor((reserved + PLAQUE_ROOM + size.Y) / 2) else size.Y / 2
+	for object in belowTopPanels do
+		object.AnchorPoint = Vector2.new(0.5, 0.5)
+		object.Position = UDim2.new(0.5, 0, 0, middle)
+	end
 	-- A menu's plaque sticks out above it.
 	local room = Vector2.new(size.X - 2 * Ui.MARGIN, size.Y - 2 * Ui.MARGIN - PLAQUE_ROOM)
 	fitAll(scales, scale, MIN_SCALE, room)
@@ -426,6 +439,21 @@ function Ui.setBlur(on: boolean)
 	blurOn = on
 end
 
+-- Reserves a band `getter()` screen pixels tall along the safe area's top (read every frame; 0 for none), which
+-- `belowTop` menus stay under.
+function Ui.setTopReserve(getter: () -> number)
+	topReserve = getter
+end
+
+-- Keeps `object` (a top-level menu) centred in the safe area under the reserved top band, fitted to the room left.
+function Ui.belowTop(object: GuiObject)
+	belowTopPanels[object] = true
+	object.Destroying:Connect(function()
+		belowTopPanels[object] = nil
+	end)
+	watchSize()
+end
+
 -- Blurs the world behind `object` while it shows (menus do this already).
 function Ui.blurs(object: GuiObject)
 	blurring[object] = true
@@ -584,7 +612,7 @@ local function fitFor(now: number): number
 	if size.Y <= 0 then
 		return math.huge
 	end
-	return math.floor((size.Y - 2 * Ui.MARGIN - PLAQUE_ROOM) / now)
+	return math.floor((size.Y - 2 * Ui.MARGIN - PLAQUE_ROOM - reserved) / now)
 end
 
 -- The tallest a phone-first panel can be, in panel pixels, and still fit the screen at the current scale; a

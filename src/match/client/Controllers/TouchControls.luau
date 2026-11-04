@@ -4,8 +4,9 @@
 --   UpperSecond  .           UpperJump
 --   Second       Main  (jump)
 -- Each controller adds its own buttons to a slot (`add`) and shows, labels and handles them; buttons sharing a
--- slot are never visible at once (Main: Attack or Place; Second: Loadout, Sell, Turn or Aim; UpperSecond: Ready,
--- Cancel or Sell in combat; UpperJump: Upgrade). A button can move to another slot (`setSlot`). A pad (`addPad`) is a button that doesn't take the touch: holding it reports
+-- slot are never visible at once (Main: Attack or Place; Second: Turn or Aim; UpperSecond: Ready or Cancel;
+-- UpperJump: Line). A button can move to another slot (`setSlot`); `leftEdge` says where they start, for panels
+-- along the bottom to stay left of them. A pad (`addPad`) is a button that doesn't take the touch: holding it reports
 -- `held`, and the same finger still turns the camera. `onTap` reports taps on the world (not on buttons). All of
 -- them hide while a menu is open (`setHidden`); menus have their own Close button.
 local Players = game:GetService("Players")
@@ -59,8 +60,9 @@ local function releasePads()
 	table.clear(padTouches)
 end
 
--- Places every item in its slot, next to the jump button (or where Roblox would put it).
-local function layout(screen: ScreenGui)
+-- Each slot's centre in `screen`, next to the jump button (or where Roblox would put it), and the big and small
+-- buttons' sizes.
+local function geometry(screen: ScreenGui): ({ [Slot]: Vector2 }, number, number)
 	local origin, size = screen.AbsolutePosition, screen.AbsoluteSize
 	local touchGui = Players.LocalPlayer.PlayerGui:FindFirstChild("TouchGui")
 	local frame = touchGui and touchGui:FindFirstChild("TouchControlFrame")
@@ -80,6 +82,12 @@ local function layout(screen: ScreenGui)
 		UpperSecond = Vector2.new(secondX, bottom - small - gap - small / 2),
 		UpperJump = Vector2.new(jumpAt.X + jumpSize / 2, jumpAt.Y - gap - small / 2),
 	}
+	return centers, main, small
+end
+
+-- Places every item in its slot.
+local function layout(screen: ScreenGui)
+	local centers, main, small = geometry(screen)
 	for _, item in items do
 		local across = if item.slot == "Main" then main else small
 		local center = centers[item.slot]
@@ -156,6 +164,14 @@ local function round(object: GuiObject, slot: Slot)
 	corner.CornerRadius = UDim.new(0.5, 0)
 	corner.Parent = object
 	table.insert(items, { object = object, slot = slot })
+end
+
+-- The x in screen pixels (in the safe area) where the touch controls' leftmost column starts.
+function TouchControls.leftEdge(): number
+	local made = screen()
+	local centers, _, small = geometry(made)
+	local second: Slot = "Second"
+	return centers[second].X - small / 2
 end
 
 -- Hides every touch control (while a menu covers the screen) or shows them again on touch screens.

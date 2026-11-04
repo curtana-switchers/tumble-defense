@@ -10,6 +10,7 @@ export type Kind =
 	"Coin"
 	| "Cog"
 	| "Gear"
+	| "Menu"
 	| "Core"
 	| "Heart"
 	| "Trophy"
@@ -92,6 +93,14 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			circle(0.5, 0.5, 0.72, STEEL),
 		},
 		details = { circle(0.5, 0.5, 0.36, STEEL_DARK), circle(0.5, 0.5, 0.22, COLOR.Ink) },
+	},
+	-- Three cream bars (the match menu).
+	Menu = {
+		filled = {
+			s(0.5, 0.24, 0.8, 0.16, COLOR.Cream, 0.5),
+			s(0.5, 0.5, 0.8, 0.16, COLOR.Cream, 0.5),
+			s(0.5, 0.76, 0.8, 0.16, COLOR.Cream, 0.5),
+		},
 	},
 	Core = {
 		filled = { s(0.5, 0.5, 0.6, 0.6, COLOR.Core, 0.12, 45) },

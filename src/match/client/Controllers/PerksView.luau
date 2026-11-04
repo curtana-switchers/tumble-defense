@@ -171,8 +171,8 @@ function PerksView.start()
 	local gui = Ui.screen("PerksView", 9)
 	gui.Enabled = false
 	local panel = Ui.menu(gui, "Perks", "Your perks")
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
+	-- Centred, under the match's top bar.
+	Ui.belowTop(panel)
 	panel.Size = UDim2.fromOffset(WIDTH, HEIGHT)
 	Ui.legacyScaled(panel)
 	local close = Ui.closeButton(panel, KEY.Name)

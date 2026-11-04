@@ -1,6 +1,6 @@
 --!strict
 -- Attack input and local feedback for the equipped weapon, plus the HP bar, the weapon's name over it, respawn countdown and the
--- cursor key hint (CameraController.cursorHint), all hidden once the match ends.
+-- cursor key hint (CameraController.cursorHint), in the HUD's left column (MatchHud.healthSpot).
 -- Left mouse attacks (not while placing a defense or in the shop) where the character faces, pitched toward the crosshair and
 -- turned toward the enemy nearest it by aim assist (WeaponRules.assist, more on touch screens):
 -- a tap is one attack (buffered if the last one isn't done), holding repeats at the form's interval, releasing
@@ -22,6 +22,7 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Parent.Effects)
+local MatchHud = require(script.Parent.MatchHud)
 local EnemyLook = require(script.Parent.Parent.EnemyLook)
 local Sounds = require(script.Parent.Parent.Sounds)
 local TouchControls = require(script.Parent.TouchControls)
@@ -537,37 +538,28 @@ function WeaponController.start()
 	crosshairStroke.Parent = crosshair
 	crosshairGui.Parent = player:WaitForChild("PlayerGui")
 
-	-- Bottom middle, between the corners touch controls use: HP bar, the weapon's name above it, cursor hint
-	-- above that.
-	local gui = Ui.screen("WeaponHud")
-	local bars = Instance.new("Frame")
-	bars.Name = "Bars"
-	bars.AnchorPoint = Vector2.new(0.5, 1)
-	bars.Position = UDim2.new(0.5, 0, 1, -Ui.MARGIN)
-	bars.Size = UDim2.fromOffset(280, 74)
-	bars.BackgroundTransparency = 1
-	bars.Parent = gui
-	Ui.legacyScaled(bars)
-	local bar, fill, barLabel = Ui.bar(bars, "Health")
-	bar.AnchorPoint = Vector2.new(0.5, 1)
-	bar.Position = UDim2.fromScale(0.5, 1)
-	bar.Size = UDim2.fromOffset(280, 30)
-	fill.BackgroundColor3 = COLOR.Health
-
+	-- In the HUD's left column, top to bottom: the weapon's name, the HP bar, the cursor hint.
+	local bars = MatchHud.healthSpot()
+	local barsLayout = Instance.new("UIListLayout")
+	barsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	barsLayout.Padding = UDim.new(0, 2)
+	barsLayout.Parent = bars
 	local weaponLabel = Ui.label(bars, "WeaponName", nil, "Small")
-	weaponLabel.AnchorPoint = Vector2.new(0.5, 1)
-	weaponLabel.Position = UDim2.new(0.5, 0, 1, -34)
-	weaponLabel.Size = UDim2.fromOffset(280, 16)
+	weaponLabel.Size = UDim2.new(1, 0, 0, 18)
+	weaponLabel.TextXAlignment = Enum.TextXAlignment.Left
 	weaponLabel.TextColor3 = COLOR.Brass
-
-	-- Above the weapon's name: how to free or relock the cursor.
-	local cursorHint = Ui.label(bars, "CursorHint")
-	cursorHint.AnchorPoint = Vector2.new(0.5, 1)
-	cursorHint.Position = UDim2.new(0.5, 0, 1, -54)
-	cursorHint.Size = UDim2.fromOffset(220, 20)
+	weaponLabel.LayoutOrder = 1
+	local bar, fill, barLabel = Ui.bar(bars, "Health")
+	bar.Size = UDim2.new(1, 0, 0, 26)
+	bar.LayoutOrder = 2
+	fill.BackgroundColor3 = COLOR.Health
+	-- How to free or relock the cursor.
+	local cursorHint = Ui.label(bars, "CursorHint", nil, "Small")
+	cursorHint.Size = UDim2.new(1, 40, 0, 0)
+	cursorHint.AutomaticSize = Enum.AutomaticSize.Y
+	cursorHint.TextXAlignment = Enum.TextXAlignment.Left
 	cursorHint.TextTransparency = 0.2
-
-	gui.Parent = player:WaitForChild("PlayerGui")
+	cursorHint.LayoutOrder = 3
 
 	-- Other players' thrown weapons, missiles and arrows, from the aim of each attack.
 	local function watch(other: Player)
@@ -757,8 +749,7 @@ function WeaponController.start()
 	RunService.RenderStepped:Connect(function()
 		trackEnemies()
 		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
-		gui.Enabled = phase ~= "Ended" and phase ~= "BuyIn"
-		crosshairGui.Enabled = gui.Enabled
+		crosshairGui.Enabled = phase ~= "Ended" and phase ~= "BuyIn"
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")

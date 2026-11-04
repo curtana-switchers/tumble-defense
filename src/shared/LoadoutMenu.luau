@@ -84,8 +84,8 @@ function LoadoutMenu.start(options: Options)
 	local weapons, traps, limit = LoadoutRules.pool(options.sandbox, unlocks())
 	local columns = if options.sandbox then SANDBOX_COLUMNS else COLUMNS
 	local panel = Ui.menu(screen, "Loadout", "LOADOUT")
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
+	-- Centred, under the match's top bar.
+	Ui.belowTop(panel)
 	Ui.legacyScaled(panel)
 
 	local costLabel = Ui.line(panel, "Cost", 40, 18)

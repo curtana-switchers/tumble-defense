@@ -1,18 +1,18 @@
 --!strict
--- Match HUD for players in a match. Top middle: wave and phase, the build countdown (clock) or enemies left
--- (skull), and a Core HP bar that flashes on hits; beside it the coin counter with a "+N" pop on gains and the team's score under it,
--- which turns gold with a "COMBO xN +score" line under it on Combo Multiplier kills (the first one of a match also
--- shows a hint under the panel); on its other side, while the team's Overclock has time left (OfferRules), its
--- combat time left and buyer (paused outside combat); below it the Ready button
--- (with the ready count, key F) in the build phase, and under it a warning when the coming wave brings a boss
--- (BossNext); in its place in combat, the boss's name and HP bar while one is out. The shop opens below this
--- stack (`bottom`). A banner announces each wave and each cleared wave.
--- Bottom right (top left on touch screens): the Stats button (key Tab held, StatsView), the Perks button (key Z,
--- PerksView) and Surrender (key P), which needs a second press within
--- CONFIRM_TIME to start a vote (RequestSurrender). While a vote runs, a panel in its place shows the tally and
--- time left with Yes/No buttons (keys Y and N). Each button shows its key with a keyboard, since the mouse is usually locked.
--- On touch screens the Ready button is the big one in the touch controls instead (TouchControls, with the ready
--- count, not while placing), Surrender is fingertip-tall and the vote panel is a row with big Yes/No buttons.
+-- Match HUD for players in a match (phone-first, Ui.scaled). The top bar, centred under Roblox's buttons and as
+-- wide as the top right bar leaves room for: the wave on the left, the Core's HP bar wide in the middle (flashing
+-- on hits), the phase over the build countdown (clock) or enemies left (skull) on the right. Left of it the purse:
+-- coins with a "+N" pop on gains, and the team's score, which turns gold with a "COMBO xN +score" line in the left
+-- column under it on Combo Multiplier kills (the first one of a match also shows a hint under the top bar). The
+-- left column also holds the player's HP (`healthSpot`, WeaponController). Under the top bar, a small prompt
+-- stack: the Ready button (with the ready count, key F; on touch screens the big Ready touch control
+-- instead, not while placing), the surrender vote's tally and time left with Yes/No (keys Y and N), a warning in
+-- the build phase when the coming wave brings a boss (BossNext), and in combat the boss's name and HP bar while
+-- one is out, and while the team's Overclock has time left (OfferRules) its combat time left and buyer (paused
+-- outside combat). The shop opens below all that (`bottom`); other menus stay under the top bar (Ui.setTopReserve).
+-- A banner announces each wave and each cleared wave.
+-- The Menu button in the top right bar opens the match menu: Perks (key Z, PerksView), Stats (key Tab held,
+-- StatsView) and Surrender (key P), which asks in the confirm box before it starts a vote (RequestSurrender).
 -- Hidden once the match ends (EndScreen takes over). Reads the attributes MatchService sets (MatchRules.ATTR).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,11 +21,14 @@ local UserInputService = game:GetService("UserInputService")
 
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local BuildController = require(script.Parent.BuildController)
+local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
+local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local OfferCard = require(script.Parent.OfferCard)
 local OfferRules = require(ReplicatedStorage.Shared.OfferRules)
 local PerksView = require(script.Parent.PerksView)
 local StatsView = require(script.Parent.StatsView)
@@ -40,7 +43,6 @@ local COLOR = Ui.COLOR
 local FLASH_TIME = 0.3
 local POP_TIME = 1
 local BANNER_TIME = 2.5
-local CONFIRM_TIME = 3
 -- Combo Multiplier kills within COMBO_TIME of each other add up on one line; its sound plays at most every
 -- COMBO_SOUND_GAP; the first one's hint shows for HINT_TIME.
 local COMBO_TIME = 2
@@ -53,18 +55,29 @@ local READY_KEY = Enum.KeyCode.F
 local SURRENDER_KEY = Enum.KeyCode.P
 local YES_KEY = Enum.KeyCode.Y
 local NO_KEY = Enum.KeyCode.N
--- The vote panel on touch screens: its width and the width of its text, in panel pixels.
-local TOUCH_VOTE_WIDTH = 420
-local TOUCH_VOTE_TEXT = 190
+-- In panel pixels: the top bar's height and width range, its wave and timer columns, the purse's width.
+local TOP_HEIGHT = Ui.TOUCH
+local TOP_MIN = 300
+local TOP_MAX = 440
+local WAVE_WIDTH = 78
+local TIMER_WIDTH = 92
+local PURSE_WIDTH = 136
+-- The vote prompt's width and the width of its text.
+local VOTE_WIDTH = 380
+local VOTE_TEXT = 176
+local MENU_WIDTH = 300
+local MENU_ORDER = 7
 
 local MatchHud = {}
 
 local comboAt, comboBest, comboScore, comboSoundAt = -math.huge, 1, 0, -math.huge
 local hintAt: number? = nil
--- The top-middle stack: the status panel (coins and score beside it), the Ready button under it.
+-- The top bar and the prompts under it.
 local topStack: { GuiObject } = {}
+local healthFrame: Frame? = nil
 
--- The screen y in pixels where the top-middle stack ends, for menus to open below it (ShopMenu); 0 while hidden.
+-- The screen y in pixels where the top bar and its prompts end, for menus to open below it (ShopMenu); 0 while
+-- hidden.
 function MatchHud.bottom(): number
 	local bottom = 0
 	for _, object in topStack do
@@ -74,6 +87,11 @@ function MatchHud.bottom(): number
 		end
 	end
 	return bottom
+end
+
+-- The left column's spot for the player's HP bar and weapon name (WeaponController fills it; it grows to fit).
+function MatchHud.healthSpot(): Frame
+	return healthFrame :: Frame
 end
 
 -- A kill with Combo Multiplier `multiplier` (from the Enemy component).
@@ -107,175 +125,235 @@ function MatchHud.start()
 	local gui = Ui.screen("MatchHud")
 	gui.Enabled = false
 
-	local panel = Ui.panel(gui, "Status")
-	panel.AnchorPoint = Vector2.new(0.5, 0)
-	panel.Position = UDim2.new(0.5, 0, 0, Ui.MARGIN)
-	panel.Size = UDim2.fromOffset(320, 108)
-	Ui.legacyScaled(panel)
-	local function centered(tag: Icons.Tag, y: number)
-		tag.frame.AnchorPoint = Vector2.new(0.5, 0)
-		tag.frame.Position = UDim2.new(0.5, 0, 0, y)
-	end
-	local phaseTag = Icons.tag(panel, "Phase", "Heading")
-	centered(phaseTag, 6)
-	local timerTag = Icons.tag(panel, "Timer", "Title")
-	centered(timerTag, 32)
+	local top = Ui.panel(gui, "Top")
+	top.AnchorPoint = Vector2.new(0.5, 0)
+	top.Position = UDim2.new(0.5, 0, 0, Ui.MARGIN)
+	top.Size = UDim2.fromOffset(TOP_MAX, TOP_HEIGHT)
+	local topScale = Ui.scaled(top)
+	local waveTag = Icons.tag(top, "Wave", "Heading")
+	waveTag.frame.AnchorPoint = Vector2.new(0, 0.5)
+	waveTag.frame.Position = UDim2.new(0, Ui.PAD, 0.5, 0)
+	local coreLeft = Ui.PAD + WAVE_WIDTH
+	local coreRight = Ui.PAD + TIMER_WIDTH + Ui.GAP
+	local coreGem = Icons.make(top, "Core", 24)
+	coreGem.Position = UDim2.new(0, coreLeft + 10, 0.5, 0)
+	local coreBar, coreFill, coreLabel = Ui.bar(top, "CoreBar")
+	coreBar.AnchorPoint = Vector2.new(0, 0.5)
+	coreBar.Position = UDim2.new(0, coreLeft + 24, 0.5, 0)
+	coreBar.Size = UDim2.new(1, -(coreLeft + 24) - coreRight, 0, 30)
+	-- The test range's words where the Core bar would be.
+	local rangeLabel = Ui.label(top, "Range", "TEST RANGE", "Heading")
+	rangeLabel.Position = UDim2.fromOffset(Ui.PAD, 0)
+	rangeLabel.Size = UDim2.new(1, -Ui.PAD - coreRight, 1, 0)
+	rangeLabel.TextColor3 = COLOR.Build
+	local phaseLabel = Ui.label(top, "Phase", nil, "Small")
+	phaseLabel.AnchorPoint = Vector2.new(1, 0)
+	phaseLabel.Position = UDim2.new(1, -Ui.PAD, 0, 3)
+	phaseLabel.Size = UDim2.fromOffset(TIMER_WIDTH, 18)
+	local timerTag = Icons.tag(top, "Timer", "Heading")
+	timerTag.frame.AnchorPoint = Vector2.new(0.5, 0)
+	timerTag.frame.Position = UDim2.new(1, -Ui.PAD - TIMER_WIDTH / 2, 0, 22)
 
-	local coreGem = Icons.make(panel, "Core", 26)
-	coreGem.Position = UDim2.fromOffset(24, 85)
-	local coreBar, coreFill, coreLabel = Ui.bar(panel, "CoreBar")
-	coreBar.Position = UDim2.fromOffset(42, 72)
-	coreBar.Size = UDim2.new(1, -54, 0, 26)
-
-	-- Beside the status panel, clear of the player list in the top right.
-	local coinsPanel = Ui.panel(panel, "Coins")
-	coinsPanel.Position = UDim2.new(1, 8, 0, 0)
-	coinsPanel.Size = UDim2.fromOffset(140, 44)
-	Icons.make(coinsPanel, "Coin", 26).Position = UDim2.new(0, 24, 0.5, 0)
-	local coinsLabel = Ui.label(coinsPanel, "Amount", nil, "Title")
-	coinsLabel.Position = UDim2.fromOffset(42, 6)
-	coinsLabel.Size = UDim2.new(1, -50, 0, 32)
+	-- Left of the top bar: coins over score.
+	local purse = Ui.panel(top, "Purse")
+	purse.Position = UDim2.fromOffset(-Ui.GAP - PURSE_WIDTH, 0)
+	purse.Size = UDim2.fromOffset(PURSE_WIDTH, TOP_HEIGHT)
+	Icons.make(purse, "Coin", 22).Position = UDim2.fromOffset(Ui.PAD + 11, 16)
+	local coinsLabel = Ui.label(purse, "Amount", nil, "Title")
+	coinsLabel.Position = UDim2.fromOffset(Ui.PAD + 26, 2)
+	coinsLabel.Size = UDim2.new(1, -Ui.PAD * 2 - 26, 0, 28)
+	coinsLabel.TextXAlignment = Enum.TextXAlignment.Left
 	coinsLabel.TextColor3 = COLOR.Coin
-	local popLabel = Ui.line(coinsPanel, "Gain", 48, 24)
+	local popLabel = Ui.label(purse, "Gain")
+	popLabel.AnchorPoint = Vector2.new(1, 0)
+	popLabel.Position = UDim2.new(1, -Ui.PAD, 0, 2)
+	popLabel.Size = UDim2.fromOffset(48, 28)
+	popLabel.TextXAlignment = Enum.TextXAlignment.Right
 	popLabel.TextColor3 = COLOR.Coin
+	local scoreTag = Icons.tag(purse, "Score", "Body")
+	scoreTag.frame.Position = UDim2.fromOffset(Ui.PAD, 29)
 
-	local scorePanel = Ui.panel(panel, "Score")
-	scorePanel.Position = UDim2.new(1, 8, 0, 76)
-	scorePanel.Size = UDim2.fromOffset(140, 36)
-	local scoreTag = Icons.tag(scorePanel, "Amount", "Heading")
-	centered(scoreTag, 4)
-	local comboLabel = Ui.label(scorePanel, "Combo", nil, "Heading")
-	comboLabel.AnchorPoint = Vector2.new(0.5, 0)
-	comboLabel.Position = UDim2.new(0.5, 0, 1, 4)
-	comboLabel.Size = UDim2.fromOffset(240, 26)
+	-- Under the purse: the player's HP, the combo line.
+	local left = Instance.new("Frame")
+	left.Name = "Left"
+	left.BackgroundTransparency = 1
+	left.Position = UDim2.fromOffset(-Ui.GAP - PURSE_WIDTH, TOP_HEIGHT + Ui.GAP)
+	left.Size = UDim2.fromOffset(PURSE_WIDTH, 0)
+	left.AutomaticSize = Enum.AutomaticSize.Y
+	left.Parent = top
+	local leftLayout = Instance.new("UIListLayout")
+	leftLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	leftLayout.Padding = UDim.new(0, Ui.GAP)
+	leftLayout.Parent = left
+	local health = Instance.new("Frame")
+	health.Name = "Health"
+	health.BackgroundTransparency = 1
+	health.Size = UDim2.fromScale(1, 0)
+	health.AutomaticSize = Enum.AutomaticSize.Y
+	health.LayoutOrder = 1
+	health.Parent = left
+	healthFrame = health
+	local comboLabel = Ui.label(left, "Combo", nil, "Heading")
+	comboLabel.Size = UDim2.new(1, 60, 0, 26)
+	comboLabel.TextXAlignment = Enum.TextXAlignment.Left
 	comboLabel.TextColor3 = COLOR.Coin
+	comboLabel.LayoutOrder = 2
 	-- Grows a combo's line as it lands.
 	local comboGrow = Instance.new("UIScale")
 	comboGrow.Parent = comboLabel
-	-- Opposite the coins and score.
-	local overclockPanel = Ui.panel(panel, "Overclock")
-	overclockPanel.AnchorPoint = Vector2.new(1, 0)
-	overclockPanel.Position = UDim2.fromOffset(-8, 0)
-	overclockPanel.Size = UDim2.fromOffset(140, 60)
-	local overclockTime = Ui.line(overclockPanel, "Time", 4, 28)
-	overclockTime.TextColor3 = COLOR.Coin
-	local overclockBy = Ui.line(overclockPanel, "By", 32, 22, nil, "Small")
 
-	local hintLabel =
-		Ui.label(panel, "ComboHint", "More statuses on an enemy when it dies = more coins and score!", "Small")
-	hintLabel.AnchorPoint = Vector2.new(0.5, 0)
-	hintLabel.Position = UDim2.new(0.5, 0, 1, 56)
-	hintLabel.Size = UDim2.fromOffset(360, 34)
-	hintLabel.TextColor3 = COLOR.Coin
+	-- Under the top bar: Ready, the vote, the boss warning or bar, the combo hint, the Overclock.
+	local prompt = Instance.new("Frame")
+	prompt.Name = "Prompt"
+	prompt.BackgroundTransparency = 1
+	prompt.AnchorPoint = Vector2.new(0.5, 0)
+	prompt.Position = UDim2.new(0.5, 0, 1, Ui.GAP)
+	prompt.Size = UDim2.fromOffset(TOP_MIN, 0)
+	prompt.AutomaticSize = Enum.AutomaticSize.Y
+	prompt.Parent = top
+	local promptLayout = Instance.new("UIListLayout")
+	promptLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	promptLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	promptLayout.Padding = UDim.new(0, Ui.GAP)
+	promptLayout.Parent = prompt
 
-	local readyButton = Ui.button(panel, "Ready")
-	readyButton.AnchorPoint = Vector2.new(0.5, 0)
-	readyButton.Position = UDim2.new(0.5, 0, 1, 8)
-	readyButton.Size = UDim2.fromOffset(180, 40)
-	-- In the build phase before a boss wave (BossNext), under the Ready button.
-	local bossWarning = Ui.label(panel, "BossWarning")
-	bossWarning.AnchorPoint = Vector2.new(0.5, 0)
-	bossWarning.Position = UDim2.new(0.5, 0, 1, 54)
-	bossWarning.Size = UDim2.fromOffset(460, 40)
+	local readyButton = Ui.button(prompt, "Ready", nil, "Heading")
+	readyButton.Size = UDim2.fromOffset(220, Ui.TOUCH)
+	readyButton.LayoutOrder = 1
+
+	local votePanel = Ui.panel(prompt, "SurrenderVote")
+	votePanel.Size = UDim2.fromOffset(VOTE_WIDTH, Ui.TOUCH + 2 * Ui.PAD)
+	votePanel.LayoutOrder = 2
+	local voteTitle = Ui.label(votePanel, "Title", "SURRENDER?", "Heading")
+	voteTitle.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
+	voteTitle.Size = UDim2.fromOffset(VOTE_TEXT, 26)
+	local voteLabel = Ui.label(votePanel, "Tally", nil, "Small")
+	voteLabel.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD + 28)
+	voteLabel.Size = UDim2.fromOffset(VOTE_TEXT, 22)
+	local voteEach = (VOTE_WIDTH - VOTE_TEXT - 3 * Ui.PAD - Ui.GAP) / 2
+	local yesButton = Ui.button(votePanel, "Yes")
+	yesButton.Position = UDim2.fromOffset(VOTE_TEXT + 2 * Ui.PAD, Ui.PAD)
+	yesButton.Size = UDim2.fromOffset(voteEach, Ui.TOUCH)
+	local noButton = Ui.button(votePanel, "No")
+	noButton.Position = UDim2.fromOffset(VOTE_TEXT + 2 * Ui.PAD + voteEach + Ui.GAP, Ui.PAD)
+	noButton.Size = yesButton.Size
+
+	-- In the build phase before a boss wave (BossNext).
+	local bossWarning = Ui.label(prompt, "BossWarning")
+	bossWarning.Size = UDim2.fromOffset(420, 42)
 	bossWarning.TextColor3 = BOSS_COLOR
-	-- In combat while a boss is out, where the Ready button was.
-	local bossPanel = Ui.panel(panel, "Boss")
-	bossPanel.AnchorPoint = Vector2.new(0.5, 0)
-	bossPanel.Position = UDim2.new(0.5, 0, 1, 8)
-	bossPanel.Size = UDim2.fromOffset(360, 64)
+	bossWarning.LayoutOrder = 3
+	-- In combat while a boss is out.
+	local bossPanel = Ui.panel(prompt, "Boss")
+	bossPanel.Size = UDim2.fromOffset(340, 62)
+	bossPanel.LayoutOrder = 4
 	local bossLabel = Ui.line(bossPanel, "Name", 4, 26, nil, "Heading")
 	bossLabel.TextColor3 = BOSS_COLOR
 	local bossBar, bossFill, bossHp = Ui.bar(bossPanel, "HpBar")
-	bossBar.Position = UDim2.fromOffset(12, 32)
-	bossBar.Size = UDim2.new(1, -24, 0, 22)
-	topStack = { panel, scorePanel, readyButton, bossWarning, bossPanel }
+	bossBar.Position = UDim2.fromOffset(Ui.PAD, 32)
+	bossBar.Size = UDim2.new(1, -2 * Ui.PAD, 0, 22)
+
+	local hintLabel = Ui.label(prompt, "ComboHint", "More statuses on an enemy when it dies = more coins and score!")
+	hintLabel.Size = UDim2.fromOffset(360, 42)
+	hintLabel.TextColor3 = COLOR.Coin
+	hintLabel.LayoutOrder = 5
+	local overclockPanel = Ui.panel(prompt, "Overclock")
+	overclockPanel.Size = UDim2.fromOffset(PURSE_WIDTH, 50)
+	overclockPanel.LayoutOrder = 6
+	local overclockTime = Ui.line(overclockPanel, "Time", 3, 24)
+	overclockTime.TextColor3 = COLOR.Coin
+	local overclockBy = Ui.line(overclockPanel, "By", 27, 20, nil, "Small")
+	topStack = { top, readyButton, votePanel, bossWarning, bossPanel }
 
 	local banner = Ui.label(gui, "Banner", nil, "Hero")
 	banner.AnchorPoint = Vector2.new(0.5, 0.5)
-	banner.Position = UDim2.fromScale(0.5, 0.3)
-	banner.Size = UDim2.new(1, 0, 0, 70)
-	Ui.legacyScaled(banner)
+	banner.Position = UDim2.fromScale(0.5, 0.42)
+	banner.Size = UDim2.fromOffset(700, 60)
+	Ui.scaled(banner)
 	local bannerSub = Ui.label(banner, "Sub", nil, "Title")
-	bannerSub.Position = UDim2.fromOffset(0, 72)
+	bannerSub.Position = UDim2.fromOffset(0, 60)
 	bannerSub.Size = UDim2.new(1, 0, 0, 32)
 
-	-- The corner row: the Perks button (PerksView), then Surrender or the vote panel.
-	local corner = Instance.new("Frame")
-	corner.Name = "Corner"
-	corner.BackgroundTransparency = 1
-	corner.AutomaticSize = Enum.AutomaticSize.XY
-	corner.Parent = gui
-	Ui.legacyScaled(corner)
-	local cornerLayout = Instance.new("UIListLayout")
-	cornerLayout.FillDirection = Enum.FillDirection.Horizontal
-	cornerLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	cornerLayout.Padding = UDim.new(0, Ui.GAP)
-	cornerLayout.Parent = corner
-	local perksButton = Ui.button(corner, "Perks")
-	local statsButton = Ui.button(corner, "Stats")
-	local surrenderButton = Ui.button(corner, "Surrender")
-	surrenderButton.LayoutOrder = 2
-
-	local votePanel = Ui.panel(corner, "SurrenderVote")
-	votePanel.LayoutOrder = 2
-	local voteTitle = Ui.line(votePanel, "Title", 6, 30, "SURRENDER?", "Heading")
-	local voteLabel = Ui.line(votePanel, "Tally", 38, 24)
-	local yesButton = Ui.button(votePanel, "Yes")
-	local noButton = Ui.button(votePanel, "No")
-
-	-- Bottom right; top left on touch screens, whose bottom corners are for touch controls.
-	Ui.onLayout(function(touch)
-		surrenderButton.Size = UDim2.fromOffset(170, Ui.tap(36))
-		perksButton.Size = UDim2.fromOffset(if touch then 120 else 140, Ui.tap(36))
-		-- Perks first (left) in the bottom right; after Surrender in the top left.
-		perksButton.LayoutOrder = if touch then 3 else 1
-		statsButton.Size = UDim2.fromOffset(if touch then 100 else 130, Ui.tap(36))
-		statsButton.LayoutOrder = if touch then 4 else 0
-		cornerLayout.VerticalAlignment = if touch then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom
-		if touch then
-			-- Title and tally on the left, Yes and No beside them.
-			votePanel.Size = UDim2.fromOffset(TOUCH_VOTE_WIDTH, Ui.TAP + 2 * Ui.PAD)
-			voteTitle.Size = UDim2.fromOffset(TOUCH_VOTE_TEXT, 40)
-			voteTitle.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
-			voteLabel.Size = UDim2.fromOffset(TOUCH_VOTE_TEXT, 30)
-			voteLabel.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD + 44)
-			local each = (TOUCH_VOTE_WIDTH - TOUCH_VOTE_TEXT - 3 * Ui.PAD - Ui.GAP) / 2
-			local x = TOUCH_VOTE_TEXT + 2 * Ui.PAD
-			yesButton.Position = UDim2.fromOffset(x, Ui.PAD)
-			noButton.Position = UDim2.fromOffset(x + each + Ui.GAP, Ui.PAD)
-			yesButton.Size = UDim2.fromOffset(each, Ui.TAP)
-			noButton.Size = yesButton.Size
-		else
-			votePanel.Size = UDim2.fromOffset(240, 124)
-			voteTitle.Size = UDim2.new(1, -2 * Ui.PAD, 0, 30)
-			voteTitle.Position = UDim2.fromOffset(Ui.PAD, 6)
-			voteLabel.Size = UDim2.new(1, -2 * Ui.PAD, 0, 24)
-			voteLabel.Position = UDim2.fromOffset(Ui.PAD, 38)
-			yesButton.Position = UDim2.fromOffset(10, 72)
-			yesButton.Size = UDim2.new(0.5, -15, 0, 40)
-			noButton.Position = UDim2.new(0.5, 5, 0, 72)
-			noButton.Size = UDim2.new(0.5, -15, 0, 40)
+	-- Menus stay under the top bar while it shows.
+	Ui.setTopReserve(function()
+		if not gui.Enabled then
+			return 0
 		end
-		corner.AnchorPoint = if touch then Vector2.zero else Vector2.one
-		corner.Position = if touch
-			then UDim2.fromOffset(Ui.MARGIN, Ui.MARGIN)
-			else UDim2.new(1, -Ui.MARGIN, 1, -Ui.MARGIN)
+		return top.AbsolutePosition.Y + top.AbsoluteSize.Y - gui.AbsolutePosition.Y + Ui.GAP
+	end)
+	-- The offer card goes under the left column.
+	OfferCard.below(function()
+		return if gui.Enabled then left.AbsolutePosition.Y + left.AbsoluteSize.Y - gui.AbsolutePosition.Y else 0
 	end)
 
-	local confirmUntil = 0
+	-- The match menu, opened by the Menu button in the top right bar: Perks beside its close X, Stats, Surrender.
+	local menuGui = Ui.screen("MatchMenu", MENU_ORDER)
+	menuGui.Enabled = false
+	local menu = Ui.menu(menuGui, "Menu", "MENU")
+	local menuRow = Ui.TOUCH + Ui.GAP
+	menu.Size = UDim2.fromOffset(MENU_WIDTH, 2 * Ui.PAD + 3 * menuRow - Ui.GAP)
+	Ui.scaled(menu)
+	Ui.belowTop(menu)
+	local menuClose = Ui.closeButton(menu, nil, true)
+	local perksButton = Ui.button(menu, "Perks")
+	perksButton.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
+	perksButton.Size = UDim2.fromOffset(MENU_WIDTH - 2 * Ui.PAD - Ui.TOUCH - Ui.GAP, Ui.TOUCH)
+	local statsButton = Ui.button(menu, "Stats")
+	statsButton.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD + menuRow)
+	statsButton.Size = UDim2.fromOffset(MENU_WIDTH - 2 * Ui.PAD, Ui.TOUCH)
+	local surrenderButton = Ui.button(menu, "Surrender")
+	surrenderButton.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD + 2 * menuRow)
+	surrenderButton.Size = statsButton.Size
+	menuGui.Parent = player:WaitForChild("PlayerGui")
+	local menuButton = Ui.button(Ui.topRight(), "Menu")
+	menuButton.Size = UDim2.fromOffset(Ui.TOUCH, Ui.TOUCH)
+	menuButton.LayoutOrder = 0
+	menuButton.Visible = false
+	Icons.make(menuButton, "Menu", 26).Position = UDim2.fromScale(0.5, 0.5)
+	local function setMenu(open: boolean)
+		if menuGui.Enabled ~= open then
+			menuGui.Enabled = open
+			CameraController.setMenuOpen("Match", open)
+		end
+	end
+	menuButton.Activated:Connect(function()
+		setMenu(not menuGui.Enabled)
+	end)
+	menuClose.Activated:Connect(function()
+		setMenu(false)
+	end)
+
 	local function toggleReady()
 		setReady:FireServer(player:GetAttribute(ATTR.Ready) ~= true)
 	end
+	-- Asks in the confirm box, then starts the vote (in the test range: leaves).
 	local function pressSurrender()
-		if workspace:GetServerTimeNow() < number(state, ATTR.SurrenderReadyAt) then
+		setMenu(false)
+		local wait = MatchRules.secondsLeft(number(state, ATTR.SurrenderReadyAt), workspace:GetServerTimeNow())
+		if number(state, ATTR.SurrenderEndsAt) > 0 then
+			return
+		elseif wait > 0 then
+			Ui.toast(`Surrender opens in {MatchRules.formatTime(wait)}`)
+			Sounds.play("PlaceDenied")
 			return
 		end
-		if os.clock() < confirmUntil then
-			confirmUntil = 0
-			surrender:FireServer(true)
-		else
-			confirmUntil = os.clock() + CONFIRM_TIME
+		local inRange = state:GetAttribute(ATTR.Range) == true
+		CameraController.setMenuOpen("Confirm", true)
+		local function closed()
+			CameraController.setMenuOpen("Confirm", false)
 		end
+		ConfirmBox.ask({
+			icon = "Skull",
+			title = if inRange then "Leave the range?" else "Surrender?",
+			text = if inRange then "Back to the lobby." else "Starts a team vote. If it passes, the run ends now.",
+			action = if inRange then "Leave" else "Surrender",
+			color = COLOR.Bad,
+			onConfirm = function()
+				closed()
+				surrender:FireServer(true)
+			end,
+			onCancel = closed,
+		})
 	end
 	local function castVote(yes: boolean)
 		surrender:FireServer(yes)
@@ -284,8 +362,14 @@ function MatchHud.start()
 	local touchReady = TouchControls.add("Ready", "UpperSecond")
 	touchReady.Activated:Connect(toggleReady)
 	surrenderButton.Activated:Connect(pressSurrender)
-	perksButton.Activated:Connect(PerksView.toggle)
-	statsButton.Activated:Connect(StatsView.toggle)
+	perksButton.Activated:Connect(function()
+		setMenu(false)
+		PerksView.toggle()
+	end)
+	statsButton.Activated:Connect(function()
+		setMenu(false)
+		StatsView.toggle()
+	end)
 	yesButton.Activated:Connect(function()
 		castVote(true)
 	end)
@@ -298,7 +382,7 @@ function MatchHud.start()
 		end
 		if input.KeyCode == READY_KEY and readyButton.Visible then
 			toggleReady()
-		elseif input.KeyCode == SURRENDER_KEY and surrenderButton.Visible then
+		elseif input.KeyCode == SURRENDER_KEY and not votePanel.Visible and not ConfirmBox.isOpen() then
 			pressSurrender()
 		elseif input.KeyCode == YES_KEY and votePanel.Visible then
 			castVote(true)
@@ -308,6 +392,24 @@ function MatchHud.start()
 	end)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
+
+	-- As wide as the room between the purse and the top right bar allows, centred.
+	local topRight = Ui.topRight()
+	local function fitTop()
+		local s = topScale.Scale
+		local width = gui.AbsoluteSize.X
+		if s <= 0 or width <= 0 then
+			return
+		end
+		local half = math.min(
+			width / 2 - Ui.MARGIN - topRight.AbsoluteSize.X - Ui.GAP * s,
+			width / 2 - Ui.MARGIN - (PURSE_WIDTH + Ui.GAP) * s
+		) / s
+		local wanted = math.clamp(math.floor(2 * half), TOP_MIN, TOP_MAX)
+		if top.Size.X.Offset ~= wanted then
+			top.Size = UDim2.fromOffset(wanted, TOP_HEIGHT)
+		end
+	end
 
 	local flashAt, popAt, bannerAt = -math.huge, -math.huge, -math.huge
 	local lastPhase = state:GetAttribute(ATTR.Phase)
@@ -387,28 +489,33 @@ function MatchHud.start()
 	RunService.Heartbeat:Connect(function()
 		local phase = state:GetAttribute(ATTR.Phase)
 		gui.Enabled = player:GetAttribute(ATTR.InMatch) == true and (phase == "Build" or phase == "Combat")
+		menuButton.Visible = gui.Enabled
+		if not gui.Enabled then
+			setMenu(false)
+		end
 		-- The test range: always building, no waves, Core or ready-up.
 		local inRange = state:GetAttribute(ATTR.Range) == true
 		touchReady.Visible = gui.Enabled and phase == "Build" and not inRange and not BuildController.isPlacing()
 		if not gui.Enabled then
 			return
 		end
+		fitTop()
 		local time = workspace:GetServerTimeNow()
 		local clock = os.clock()
 		local wave, waveCount = number(state, ATTR.Wave), number(state, ATTR.WaveCount)
 		local endsAt = number(state, ATTR.PhaseEndsAt)
 		local isBuild = phase == "Build"
 
-		if inRange then
-			phaseTag.set(nil, "TEST RANGE")
-		else
-			phaseTag.set("Wave", `{wave}/{waveCount} · {if isBuild then "BUILD" else "COMBAT"}`)
-		end
-		phaseTag.label.TextColor3 = if isBuild then COLOR.Build else COLOR.Combat
+		waveTag.frame.Visible = not inRange
+		waveTag.set("Wave", `{wave}/{waveCount}`)
+		phaseLabel.Text = if inRange then "RANGE" elseif isBuild then "BUILD" else "COMBAT"
+		phaseLabel.TextColor3 = if isBuild then COLOR.Build else COLOR.Combat
 		coreBar.Visible = not inRange
 		coreGem.Visible = not inRange
+		rangeLabel.Visible = inRange
+		rangeLabel.Text = if Ui.touchOnly() then "TEST RANGE · dummies: KIT" else "TEST RANGE · dummies: loadout"
 		if inRange then
-			timerTag.set(nil, "Dummies: loadout menu")
+			timerTag.set(nil, "")
 		elseif isBuild then
 			if endsAt > 0 then
 				timerTag.set("Clock", MatchRules.formatTime(MatchRules.secondsLeft(endsAt, time)))
@@ -416,7 +523,7 @@ function MatchHud.start()
 				timerTag.set(nil, "Ready up!")
 			end
 		else
-			timerTag.set("Skull", `{number(state, ATTR.EnemiesLeft)} left`)
+			timerTag.set("Skull", tostring(number(state, ATTR.EnemiesLeft)))
 		end
 
 		local hp, maxHp = number(state, ATTR.CoreHp), number(state, ATTR.CoreMaxHp)
@@ -498,14 +605,6 @@ function MatchHud.start()
 		local voteEndsAt = number(state, ATTR.SurrenderEndsAt)
 		local voting = voteEndsAt > 0
 		votePanel.Visible = voting
-		surrenderButton.Visible = not voting
-		-- Beside the wide touch vote row it would reach the status panel.
-		perksButton.Visible = not (voting and Ui.touchOnly())
-		perksButton.Text = `{Ui.key(PerksView.KEY.Name)}Perks {PerksView.count()}`
-		Ui.highlight(perksButton, PerksView.isOpen())
-		statsButton.Visible = perksButton.Visible
-		statsButton.Text = `{Ui.key(StatsView.KEY.Name)}Stats`
-		Ui.highlight(statsButton, StatsView.isOpen())
 		if voting then
 			local vote = player:GetAttribute(ATTR.SurrenderVote)
 			voteLabel.Text = `Yes {number(state, ATTR.SurrenderYes)}/{MatchRules.surrenderNeeded(
@@ -515,18 +614,21 @@ function MatchHud.start()
 			noButton.Text = `{Ui.key(NO_KEY.Name)}NO`
 			Ui.paint(yesButton, if vote == true then COLOR.Bad else nil)
 			Ui.paint(noButton, if vote == false then COLOR.Blue else nil)
-			confirmUntil = 0
-		else
+		end
+
+		if menuGui.Enabled then
+			perksButton.Text = `{Ui.key(PerksView.KEY.Name)}Perks · {PerksView.count()}`
+			statsButton.Text = `{Ui.key(StatsView.KEY.Name)}Stats`
 			local wait = MatchRules.secondsLeft(number(state, ATTR.SurrenderReadyAt), time)
-			local confirming = clock < confirmUntil
 			local key = Ui.key(SURRENDER_KEY.Name)
 			local word = if inRange then "Leave" else "Surrender"
-			surrenderButton.Text = if wait > 0
-				then `{key}{word} {MatchRules.formatTime(wait)}`
-				elseif confirming then `{key}Again to confirm`
+			surrenderButton.Text = if voting
+				then "Vote under way"
+				elseif wait > 0 then `{key}{word} in {MatchRules.formatTime(wait)}`
 				else `{key}{word}`
-			Ui.paint(surrenderButton, if confirming then COLOR.Bad else nil, wait == 0)
-			surrenderButton.AutoButtonColor = wait == 0
+			local usable = not voting and wait == 0
+			Ui.paint(surrenderButton, if usable then COLOR.Bad else COLOR.Off, usable)
+			surrenderButton.AutoButtonColor = usable
 		end
 	end)
 end

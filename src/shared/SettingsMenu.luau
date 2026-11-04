@@ -40,8 +40,8 @@ end
 function SettingsMenu.start()
 	local gui = Ui.screen("Settings", ORDER)
 	local panel = Ui.menu(gui, "Settings", "SETTINGS")
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
+	-- Centred, under the match's top bar.
+	Ui.belowTop(panel)
 	panel.Visible = false
 	Ui.scaled(panel)
 	menu = panel
