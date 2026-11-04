@@ -1,7 +1,8 @@
 --!strict
 -- Client only, used by both places: what the loadout menu and the shop share (phone-first, `Ui.scaled` menus).
--- `new` makes the loadout bar along a menu's bottom: the weapon slot (W) and trap slots 1-6 (numbered as their
--- keys, each with its item's icon and name), grouped as starter slots (1 to Config.STARTER_TRAPS) and shop slots,
+-- `new` makes the loadout bar along a menu's bottom: the weapon slot (W, shown only: a weapon is swapped by tapping
+-- one above) and trap slots 1-6 (numbered as their keys, each with its item's icon and name, tappable), grouped as
+-- starter slots (1 to Config.STARTER_TRAPS) and shop slots,
 -- with a note under each group and a status pill over the bar saying what a tap does. The menu passes the state each frame (`update`):
 -- slots that wiggle while the player has to pick one, a picked slot (rimmed), slots that can't change there
 -- (faded). `fly` sends an item's icon from its button into a slot. `item` makes the item buttons above the bar.
@@ -67,6 +68,8 @@ export type Bar = {
 	update: (state: State) -> (),
 	-- Flies item `id`'s icon from `from` (a button in the same menu) into slot `slot`.
 	fly: (from: GuiObject, id: string, slot: number) -> (),
+	-- A slot's icon size from the last `layout`, in panel pixels.
+	iconSize: () -> number,
 }
 
 export type Item = {
@@ -74,6 +77,8 @@ export type Item = {
 	-- Shows item `id` with its name, a line under it and an optional third one (a price, after a coin, or the
 	-- icon `extraIcon`); usable or faded, rimmed (picked, held) or not.
 	set: (id: string, sub: string, extra: string?, usable: boolean, rimmed: boolean, extraIcon: Icons.Kind?) -> (),
+	-- Sets its icon's size (default ITEM_ICON, smaller if the button is shorter), its text moving to stay beside it.
+	setIconSize: (size: number) -> (),
 }
 
 local LoadoutBar = {}
@@ -212,6 +217,7 @@ function LoadoutBar.item(parent: Instance, name: string): Item
 	cap.MaxSize = Vector2.new(ITEM_ICON, ITEM_ICON)
 	cap.Parent = icon
 	local textX = ITEM_ICON + Ui.GAP
+	local hasExtra = false
 	local function line(lineName: string, role: Ui.TextRole): TextLabel
 		local label = Ui.label(button, lineName, nil, role)
 		label.TextXAlignment = Enum.TextXAlignment.Left
@@ -248,6 +254,7 @@ function LoadoutBar.item(parent: Instance, name: string): Item
 		price.set(extraIcon or "Coin", extraText or "")
 		price.label.TextColor3 = if extraIcon == "Cog" then COLOR.Brass else COLOR.Coin
 		price.frame.Visible = extraText ~= nil
+		hasExtra = extraText ~= nil
 		sub.Size = UDim2.new(1, -textX, 1, -ITEM_LINE - (if extraText then ITEM_LINE else 0))
 		Ui.paint(button, if usable or rimmed then nil else COLOR.Off)
 		for _, label in { title, sub, extra } do
@@ -256,10 +263,20 @@ function LoadoutBar.item(parent: Instance, name: string): Item
 		Ui.highlight(button, rimmed)
 	end
 
-	return { button = button, set = set }
+	local function setIconSize(size: number)
+		cap.MaxSize = Vector2.new(size, size)
+		textX = size + Ui.GAP
+		title.Position = UDim2.fromOffset(textX, 0)
+		title.Size = UDim2.new(1, -textX, 0, ITEM_LINE)
+		sub.Position = UDim2.fromOffset(textX, ITEM_LINE)
+		sub.Size = UDim2.new(1, -textX, 1, -ITEM_LINE - (if hasExtra then ITEM_LINE else 0))
+		price.frame.Position = UDim2.new(0, textX, 1, 0)
+	end
+
+	return { button = button, set = set, setIconSize = setIconSize }
 end
 
--- The bar at the bottom of `panel` (a scaled menu); `onSlot(slot)` hears taps on a slot (WEAPON for the weapon).
+-- The bar at the bottom of `panel` (a scaled menu); `onSlot(slot)` hears taps on a trap slot.
 function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 	local status = Ui.label(panel, "LoadoutStatus")
 	status.BackgroundTransparency = 0
@@ -307,9 +324,13 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 	local shownIds: { [number]: string | false } = {}
 	for slot = WEAPON, Config.LOADOUT_SLOTS do
 		local button = Ui.button(frame, if slot == WEAPON then "SlotW" else `Slot{slot}`)
-		button.Activated:Connect(function()
-			onSlot(slot)
-		end)
+		if slot == WEAPON then
+			button.AutoButtonColor = false
+		else
+			button.Activated:Connect(function()
+				onSlot(slot)
+			end)
+		end
 		local number = Ui.label(button, "Number", if slot == WEAPON then "W" else tostring(slot), "Small")
 		number.BackgroundTransparency = 0
 		number.BackgroundColor3 = COLOR.Brass
@@ -334,6 +355,7 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 		shownIds[slot] = false
 	end
 
+	local shownIcon = 0
 	local function layout(width: number, y: number): number
 		local slotHeight = SLOT_HEIGHT
 		status.Position = UDim2.fromOffset(Ui.PAD, y)
@@ -347,6 +369,7 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 		local slotY = Ui.PAD / 2
 		-- Icon above the name, as big as fits.
 		local iconSize = math.min(each - 12, slotHeight - NAME_HEIGHT - 4)
+		shownIcon = iconSize
 		local x = Ui.PAD
 		local spans: { { number } } = {}
 		for slot = WEAPON, Config.LOADOUT_SLOTS do
@@ -435,7 +458,14 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 		tween:Play()
 	end
 
-	return { layout = layout, update = update, fly = fly }
+	return {
+		layout = layout,
+		update = update,
+		fly = fly,
+		iconSize = function()
+			return shownIcon
+		end,
+	}
 end
 
 return LoadoutBar

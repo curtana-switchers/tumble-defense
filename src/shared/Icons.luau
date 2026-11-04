@@ -33,6 +33,7 @@ export type Kind =
 	| "Calendar"
 	| "Chart"
 	| "Loadout"
+	| "Dice"
 
 export type Tag = {
 	frame: Frame,
@@ -241,6 +242,17 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			circle(0.5, 0.64, 0.4, COLOR.BrassDark),
 			s(0.5, 0.64, 0.22, 0.22, COLOR.Coin, 0.1),
 			s(0.5, 0.64, 0.22, 0.22, COLOR.Coin, 0.1, 45),
+		},
+	},
+	-- A cream die showing five, tipped a little (rerolls).
+	Dice = {
+		filled = { s(0.5, 0.5, 0.74, 0.74, COLOR.Cream, 0.18, -12) },
+		details = {
+			circle(0.31, 0.35, 0.14, COLOR.Ink),
+			circle(0.65, 0.28, 0.14, COLOR.Ink),
+			circle(0.5, 0.5, 0.14, COLOR.Ink),
+			circle(0.35, 0.72, 0.14, COLOR.Ink),
+			circle(0.69, 0.65, 0.14, COLOR.Ink),
 		},
 	},
 	-- A calendar page with a ticked day (daily goals).

@@ -34,6 +34,8 @@ local WIDTH = 620
 local MAX_HEIGHT = 560
 
 local LoadoutMenu = {}
+-- Its biggest size, which the shop shares.
+LoadoutMenu.SIZE = Vector2.new(WIDTH, MAX_HEIGHT)
 
 local gui: ScreenGui? = nil
 -- Called when the menu opens (`setOpen`).

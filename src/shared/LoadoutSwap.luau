@@ -38,7 +38,7 @@ export type Options = {
 export type Swap = {
 	-- Places the lists at `x`, `y` in the owner, `width` by `height` panel pixels.
 	place: (x: number, y: number, width: number, height: number) -> (),
-	-- Hears a tap on bar slot `slot` (LoadoutBar.WEAPON for the weapon).
+	-- Hears a tap on trap slot `slot`.
 	onSlot: (slot: number) -> (),
 	-- Paints the items for this frame; returns the bar's state.
 	update: () -> LoadoutBar.State,
@@ -151,9 +151,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	end
 
 	local function onSlot(slot: number)
-		if slot == LoadoutBar.WEAPON then
-			deny("Tap a weapon above to swap it")
-		elseif slot > limit then
+		if slot > limit then
 			deny(`Slots {Config.STARTER_TRAPS + 1}-{Config.LOADOUT_SLOTS} fill from offers`)
 		elseif pending then
 			put(slot, pending, trapItems[pending].button)

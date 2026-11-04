@@ -1,11 +1,12 @@
 --!strict
--- The shop menu (phone-first), full screen over the HUD (Ui.fullScreen), opened at a shop stall: its prompt
+-- The shop menu (phone-first), over the HUD (Ui.fullScreen) at the loadout menu's size, opened at a shop stall: its prompt
 -- (Components/ShopStall) opens the Offers tab, C or the trap bar's weapon slot (BuildController, `toggleLoadout`)
 -- the Loadout tab, and only near a stall (`addStall`, Config.SHOP_RANGE) in the build phase. The header holds the
 -- two tabs, the player's coins and the X; the loadout bar (LoadoutBar) runs along the bottom.
--- Offers: this build phase's offers (ShopRules.readOffers), the reroll button (RequestRerollShop; after the gold
--- reroll, a Robux one through RequestRobuxReroll where ShopRules.ATTR.PaidRandom allows it) and a "?" that shows
--- the reroll's odds (required before the Robux reroll). Tapping an offer buys it (RequestBuyOffer) and it flies
+-- Offers: this build phase's offers (ShopRules.readOffers, their icons as big as the bar's), the reroll button (a
+-- die over its price; RequestRerollShop; after the gold reroll, a Robux one through RequestRobuxReroll where
+-- ShopRules.ATTR.PaidRandom allows it) and a "?" under it (beside it on short screens) that shows the reroll's odds
+-- (required before the Robux reroll). Tapping an offer buys it (RequestBuyOffer) and it flies
 -- into its slot: a weapon replaces the current one, a trap goes into the first empty slot, and with all full the
 -- slots wiggle until one is tapped to replace (or a slot tapped first, an empty one too, is where it goes).
 -- Loadout: swaps the weapon and starter traps (LoadoutSwap) for LoadoutRules.swapCost coins.
@@ -40,7 +41,10 @@ local COLOR = Ui.COLOR
 -- Over the top right bar (its buttons would sit on the X) and the offer card's screen under it.
 local ORDER = 7
 local TAB_WIDTH = 120
-local REROLL_WIDTH = 116
+local REROLL_WIDTH = 96
+-- The die on the reroll button at most, and the price line under it.
+local DICE_MAX = 36
+local REROLL_LINE = 22
 -- Offer buttons are this tall at most (they share the room left between the header and the bar).
 local OFFER_MAX = 130
 
@@ -242,10 +246,6 @@ function ShopMenu.start()
 			swap.onSlot(slot)
 			return
 		end
-		if slot == LoadoutBar.WEAPON then
-			deny("A bought weapon replaces this one")
-			return
-		end
 		local slots = LoadoutRules.readSlots(player:GetAttributes())
 		if pending then
 			buy(pending.index, pending.id, slot)
@@ -302,6 +302,10 @@ function ShopMenu.start()
 	end
 
 	local rerollButton = Ui.button(panel, "Reroll")
+	local dice = Icons.make(rerollButton, "Dice", DICE_MAX)
+	local rerollPrice = Icons.tag(rerollButton, "Price", "Body")
+	rerollPrice.frame.AnchorPoint = Vector2.new(0.5, 1)
+	rerollPrice.frame.Position = UDim2.new(0.5, 0, 1, -2)
 	rerollButton.Activated:Connect(function()
 		local rerolls = player:GetAttribute(ShopRules.ATTR.Rerolls) :: number? or 0
 		local cost = ShopRules.rerollCost(rerolls)
@@ -378,25 +382,37 @@ function ShopMenu.start()
 		bar.layout(width, barY)
 		local body = barY - Ui.GAP - top
 		swap.place(0, top, width, body)
-		-- Offers in a row, then the reroll and its "?".
+		-- Offers in a row, then the reroll with its "?" under it (beside it when there's no room), a gap apart.
 		local offerHeight = math.min(OFFER_MAX, body)
 		local y = top + math.floor((body - offerHeight) / 2)
-		local offersWidth = width - REROLL_WIDTH - Ui.TOUCH - 2 * Ui.GAP
+		local stacked = offerHeight >= 2 * Ui.TOUCH + Ui.GAP
+		local columnWidth = if stacked then REROLL_WIDTH else REROLL_WIDTH + Ui.GAP + Ui.TOUCH
+		local x = width - Ui.PAD - columnWidth
+		-- placeInRow insets by PAD: the offers end a gap before the column.
+		local offersWidth = x - Ui.GAP + Ui.PAD
+		local icon = bar.iconSize()
 		for index, item in offerItems do
 			Ui.placeInRow(item.button, offersWidth, index, Config.SHOP_OFFERS, y, offerHeight)
+			item.setIconSize(icon)
 		end
-		local x = offersWidth - Ui.PAD + Ui.GAP
+		local rerollHeight = if stacked then offerHeight - Ui.GAP - Ui.TOUCH else offerHeight
 		rerollButton.Position = UDim2.fromOffset(x, y)
-		rerollButton.Size = UDim2.fromOffset(REROLL_WIDTH, offerHeight)
-		infoButton.Position = UDim2.fromOffset(x + REROLL_WIDTH + Ui.GAP, y)
-		infoButton.Size = UDim2.fromOffset(Ui.TOUCH, offerHeight)
+		rerollButton.Size = UDim2.fromOffset(REROLL_WIDTH, rerollHeight)
+		local diceSize = math.min(DICE_MAX, rerollHeight - REROLL_LINE - 8)
+		dice.Size = UDim2.fromOffset(diceSize, diceSize)
+		dice.Position = UDim2.new(0.5, 0, 0, 2 + diceSize / 2)
+		infoButton.Position = if stacked
+			then UDim2.fromOffset(x, y + rerollHeight + Ui.GAP)
+			else UDim2.fromOffset(x + REROLL_WIDTH + Ui.GAP, y)
+		infoButton.Size =
+			UDim2.fromOffset(if stacked then REROLL_WIDTH else Ui.TOUCH, if stacked then Ui.TOUCH else offerHeight)
 		oddsCard.Position = UDim2.fromOffset(Ui.PAD, top)
 		oddsCard.Size = UDim2.fromOffset(width - 2 * Ui.PAD, body)
 	end
 	Ui.fullScreen(panel, function(fill)
 		size = fill
 		layout()
-	end)
+	end, LoadoutMenu.SIZE)
 	Ui.onLayout(layout)
 	showTab("Offers")
 
@@ -493,10 +509,12 @@ function ShopMenu.start()
 
 		local cost = ShopRules.rerollCost(attributes[ShopRules.ATTR.Rerolls] :: number? or 0)
 		local robux = cost == nil and attributes[ShopRules.ATTR.PaidRandom] == true
-		rerollButton.Text = if cost
-			then `Reroll · {cost}`
-			elseif robux then `Reroll · {Products.priceText("Product", "ShopReroll")}`
-			else "No rerolls"
+		rerollPrice.set(
+			if cost then "Coin" else nil,
+			if cost then tostring(cost) elseif robux then Products.priceText("Product", "ShopReroll") else "None"
+		)
+		rerollPrice.label.TextColor3 = if cost then COLOR.Coin else COLOR.Cream
+		dice.Visible = cost ~= nil or robux
 		local canReroll = robux or (cost ~= nil and coins >= cost)
 		Ui.paint(rerollButton, if robux then COLOR.Robux elseif canReroll then COLOR.Blue else COLOR.Off, canReroll)
 		Ui.paint(infoButton, nil, cost ~= nil or robux)

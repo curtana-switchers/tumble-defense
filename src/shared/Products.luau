@@ -56,7 +56,7 @@ end
 -- unknown.
 function Products.priceText(kind: Kind, key: string): string
 	local price = Products.price(kind, key)
-	return if price then `\u{E002}{price}` else "Robux"
+	return if price then `\u{E002}{price}` else "\u{E002}"
 end
 
 -- Why `key` can't be bought here ("Not for sale yet": a placeholder id 0 on a live server, which Marketplace

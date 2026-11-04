@@ -15,8 +15,8 @@
 -- A place can reserve a band along the top of the screen (`setTopReserve`: the match's top bar); menus placed
 -- with `belowTop` are centred and fitted under it, and `fitHeight` leaves it out. A `fullScreen` menu fills the
 -- safe area on a phone (over the reserved band and the HUD); on bigger screens it keeps a spacer around it and stops
--- growing at FULL_MAX, so it stays a contained panel. A dark backdrop hides the screens behind it. It is told its
--- size in panel pixels to lay itself out.
+-- growing at FULL_MAX (or its own biggest size), so it stays a contained panel. It is told its size in panel pixels
+-- to lay itself out. A menu with a `backdrop` (full-screen ones, Menu, Settings) hides the screens behind it.
 -- Text never scales to its box: every label and button has a role (TEXT) with one size, so the same kind of text
 -- is the same size everywhere whatever its length. Text that doesn't fit wraps, then ends in "...".
 local Lighting = game:GetService("Lighting")
@@ -110,6 +110,8 @@ local BLUR_SIZE = 16
 local BLUR_EASE = 12
 -- The top right bar's screen (Settings, TEST), over the HUD and under menus.
 local TOP_RIGHT_ORDER = 6
+-- A check box's box, in panel pixels.
+local CHECK_BOX = 30
 -- A tile's label height and badge size, in panel pixels.
 local TILE_LABEL = 22
 local TILE_BADGE = 24
@@ -139,8 +141,9 @@ local topReserve: () -> number = function()
 end
 local reserved = 0
 local belowTopPanels: { [GuiObject]: true } = {}
--- Full-screen menus, what to tell when their size changes, and their backdrops.
-local fullPanels: { [GuiObject]: (size: Vector2) -> () } = {}
+-- Full-screen menus: what to tell when their size changes and their own biggest size (none: FULL_MAX with a
+-- spacer). Menus with a backdrop, and their backdrops.
+local fullPanels: { [GuiObject]: { sized: (size: Vector2) -> (), most: Vector2? } } = {}
 local backdrops: { [GuiObject]: Frame } = {}
 
 -- A Studio test override from the LocalPlayer's attribute `name`, or nil.
@@ -254,21 +257,24 @@ local function rescale(dt: number)
 	end
 	-- A menu's plaque sticks out above it.
 	local room = Vector2.new(size.X - 2 * Ui.MARGIN, size.Y - 2 * Ui.MARGIN - PLAQUE_ROOM)
-	for object, sized in fullPanels do
-		local function across(roomAxis: number, least: number, most: number): number
+	for object, backdrop in backdrops do
+		backdrop.Visible = object.Visible
+	end
+	for object, full in fullPanels do
+		local most = full.most
+		local function across(roomAxis: number, least: number, biggest: number): number
 			local all = math.floor(roomAxis / scale)
-			return math.min(all, math.max(least, all - 2 * FULL_SPACER), most)
+			return if most
+				then math.min(all, biggest)
+				else math.min(all, math.max(least, all - 2 * FULL_SPACER), biggest)
 		end
-		local fill = Vector2.new(across(room.X, FULL_MIN.X, FULL_MAX.X), across(room.Y, FULL_MIN.Y, FULL_MAX.Y))
-		local backdrop = backdrops[object]
-		if backdrop then
-			backdrop.Visible = object.Visible
-		end
+		local cap = most or FULL_MAX
+		local fill = Vector2.new(across(room.X, FULL_MIN.X, cap.X), across(room.Y, FULL_MIN.Y, cap.Y))
 		object.AnchorPoint = Vector2.new(0.5, 0.5)
 		object.Position = UDim2.new(0.5, 0, 0.5, PLAQUE_ROOM / 2)
 		if object.Size.X.Offset ~= fill.X or object.Size.Y.Offset ~= fill.Y then
 			object.Size = UDim2.fromOffset(fill.X, fill.Y)
-			task.spawn(sized, fill)
+			task.spawn(full.sized, fill)
 		end
 	end
 	fitAll(scale, MIN_SCALE, room)
@@ -451,10 +457,20 @@ function Ui.belowTop(object: GuiObject)
 end
 
 -- Makes `object` (a top-level phone-first menu, `scaled`) fill the safe area under its plaque, over the reserved
--- top band; `sized(size)` hears its size in panel pixels (at least the phone's room) once measured and on changes.
-function Ui.fullScreen(object: GuiObject, sized: (size: Vector2) -> ())
-	fullPanels[object] = sized
-	-- Under the menu in its screen, reaching past the safe area to every edge.
+-- top band, up to `most` panel pixels (default: FULL_MAX, keeping a spacer around it on screens bigger than a
+-- phone), over a backdrop; `sized(size)` hears its size in panel pixels once measured and on changes.
+function Ui.fullScreen(object: GuiObject, sized: (size: Vector2) -> (), most: Vector2?)
+	fullPanels[object] = { sized = sized, most = most }
+	object.Destroying:Connect(function()
+		fullPanels[object] = nil
+	end)
+	Ui.backdrop(object)
+end
+
+-- A dark backdrop under `object` (a top-level menu) in its screen, shown with it, hiding the screens with a lower
+-- DisplayOrder (the HUD, other menus) and taking their taps.
+function Ui.backdrop(object: GuiObject)
+	-- Reaching past the safe area to every edge.
 	local backdrop = Instance.new("Frame")
 	backdrop.Name = `{object.Name}Backdrop`
 	backdrop.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -468,7 +484,6 @@ function Ui.fullScreen(object: GuiObject, sized: (size: Vector2) -> ())
 	backdrop.Parent = object.Parent
 	backdrops[object] = backdrop
 	object.Destroying:Connect(function()
-		fullPanels[object] = nil
 		backdrops[object] = nil
 		backdrop:Destroy()
 	end)
@@ -606,6 +621,37 @@ end
 
 -- Where a phone-first menu's content starts: under its header row (the X on its right).
 Ui.HEADER = Ui.PAD + Ui.TOUCH + Ui.GAP
+
+export type Check = {
+	button: TextButton,
+	-- Ticks or clears the box.
+	set: (on: boolean) -> (),
+}
+
+-- A check box: a button with a box on its left (green with a tick when on) and `text` after it. Place and size it
+-- yourself (TOUCH tall); it doesn't tick itself, `set` it.
+function Ui.check(parent: Instance, name: string, text: string, role: TextRole?): Check
+	local button = Ui.button(parent, name, text, role or "Heading")
+	button.TextXAlignment = Enum.TextXAlignment.Left
+	local box = Ui.label(button, "Box", "", "Title")
+	box.AnchorPoint = Vector2.new(0, 0.5)
+	box.Size = UDim2.fromOffset(CHECK_BOX, CHECK_BOX)
+	box.BackgroundTransparency = 0
+	box.BackgroundColor3 = COLOR.WoodDark
+	box.TextColor3 = COLOR.Cream
+	addCorner(box, UDim.new(0, 6))
+	addStroke(box, COLOR.Brass, BUTTON_BORDER)
+	local padding = button:FindFirstChildOfClass("UIPadding") :: UIPadding
+	padding.PaddingLeft = UDim.new(0, 6 + CHECK_BOX + 2 * Ui.GAP)
+	-- Back over the padding, near the button's left edge.
+	box.Position = UDim2.new(0, -CHECK_BOX - 2 * Ui.GAP + 2, 0.5, 0)
+	local function set(on: boolean)
+		box.Text = if on then "✓" else ""
+		box.BackgroundColor3 = if on then COLOR.Good else COLOR.WoodDark
+	end
+	set(false)
+	return { button = button, set = set }
+end
 
 -- A button in a row of `count` across `parent` (`width` pixels wide), at `column` (1-based).
 function Ui.rowButton(

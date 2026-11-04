@@ -23,7 +23,6 @@ local HEADER_HEIGHT = Ui.TOUCH
 local LINE_HEIGHT = 22
 local JOIN_WIDTH = 96
 local MAX_JOIN = 2
-local FRIENDS_WIDTH = 150
 local STEP_WIDTH = Ui.TOUCH
 
 local PartyCard = {}
@@ -207,7 +206,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 		less.Activated:Connect(function()
 			send("Size", party.size - 1)
 		end)
-		local sizeWidth = inner - FRIENDS_WIDTH - 2 * STEP_WIDTH - 3 * Ui.GAP
+		local sizeWidth = inner - 2 * STEP_WIDTH - 2 * Ui.GAP
 		local size = Ui.label(body, "Size", `Size {party.size}`, "Heading")
 		size.Position = UDim2.fromOffset(STEP_WIDTH + Ui.GAP, y)
 		size.Size = UDim2.fromOffset(sizeWidth, Ui.TOUCH)
@@ -216,15 +215,12 @@ function PartyCard.start(hidden: (boolean) -> ())
 		more.Activated:Connect(function()
 			send("Size", party.size + 1)
 		end)
-		local friends = button(
-			"Friends",
-			if party.friendsOnly then "Friends only" else "Open to all",
-			if party.friendsOnly then COLOR.Blue else nil,
-			y,
-			inner - FRIENDS_WIDTH,
-			FRIENDS_WIDTH
-		)
-		friends.Activated:Connect(function()
+		y += Ui.TOUCH + Ui.GAP
+		local friends = Ui.check(body, "Friends", "Friends only")
+		friends.set(party.friendsOnly)
+		friends.button.Position = UDim2.fromOffset(0, y)
+		friends.button.Size = UDim2.fromOffset(inner, Ui.TOUCH)
+		friends.button.Activated:Connect(function()
 			send("Friends", if party.friendsOnly then 0 else 1)
 		end)
 		y += Ui.TOUCH + Ui.GAP

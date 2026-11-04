@@ -46,6 +46,7 @@ function SettingsMenu.start()
 	Ui.belowTop(panel)
 	panel.Visible = false
 	Ui.scaled(panel)
+	Ui.backdrop(panel)
 	menu = panel
 	local close = Ui.closeButton(panel)
 	close.Activated:Connect(function()
