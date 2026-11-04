@@ -1,46 +1,36 @@
 --!strict
 -- Draws a perk card's rows (PerkRules.rows) stacked down a frame, one layout for the perk pick (PerkMenu) and the
--- perks view (PerksView): each row's icons and amounts, then a brass ▸, the when icons and the few words after
--- them; gains green, costs red, info cream; a Pairs row is the Synergy icon and thumbnails (Thumbnail) of the traps
--- and weapons it pairs with. A row too long for the width wraps. `set` rebuilds only when the rows change. With the
--- Show words setting on, each row is its sentence instead (PerkRules.sentence), in its tone's colour; `tip` gives
--- the same sentences for a held card (IconTips).
+-- perks view (PerksView): each row in words (PerkRules.pieces), every named thing's icon before its word (so the
+-- icons over enemies become familiar) and a paired trap or weapon's thumbnail (Thumbnail) before its name; gains
+-- green, costs red, info cream. A row too long for the width wraps between pieces. `set` rebuilds only when the
+-- rows change; `fit` drops the rows that don't fit whole. `tip` gives the rows as plain sentences for a held card
+-- (IconTips), all of them where a card leaves some out.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
-local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Thumbnail = require(ReplicatedStorage.Shared.Thumbnail)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 export type View = {
 	frame: Frame,
 	set: (rows: { PerkRules.Row }) -> (),
+	-- Hides the rows that would reach past screen y `bottom` (all after the first that does); true when any are.
+	fit: (bottom: number) -> boolean,
 }
 
 local COLOR = Ui.COLOR
 local TONE_COLOR: { [PerkRules.RowTone]: Color3 } = { Gain = COLOR.Health, Cost = COLOR.Warn, Info = COLOR.Cream }
--- An icon this many times the text size, a thumbnail this many; gaps between a row's pieces and between rows.
-local ICON = 1.25
-local THUMB = 1.6
-local GAP = 3
-local ROW_GAP = 2
+-- An icon this many times the text size, a thumbnail this many; gaps between a row's pieces (an icon and its word
+-- closer) and between rows.
+local ICON = 1.15
+local THUMB = 1.4
+local GAP = 4
+local ICON_GAP = 2
+local ROW_GAP = 3
 
 local PerkRows = {}
-
--- Each live view's redraw, run when Show words changes.
-local redraws: { [Frame]: () -> () } = setmetatable({}, { __mode = "k" }) :: any
-local words = PlayerSettings.get("ShowWords") == "On"
-PlayerSettings.on("ShowWords", function(option)
-	local now = option == "On"
-	if now ~= words then
-		words = now
-		for _, redraw in redraws do
-			redraw()
-		end
-	end
-end)
 
 -- A held card's tip: its icon and name over its rows as sentences.
 function PerkRows.tip(icon: string, title: string, rows: { PerkRules.Row }): IconTips.Tip
@@ -51,20 +41,17 @@ function PerkRows.tip(icon: string, title: string, rows: { PerkRules.Row }): Ico
 	return { icon = icon, title = title, lines = lines }
 end
 
--- A row's text for telling whether the rows changed.
+-- The rows' pieces as text, for telling whether they changed.
 local function keyOf(rows: { PerkRules.Row }): string
-	local parts = {}
+	local lines = {}
 	for _, row in rows do
 		local line = { row.tone }
-		for _, part in row.parts do
-			table.insert(line, `{part.icon or ""}={part.text}`)
+		for _, piece in PerkRules.pieces(row) do
+			table.insert(line, `{piece.icon or piece.form or ""}={piece.text}`)
 		end
-		table.insert(line, table.concat(row.when or {}, "+"))
-		table.insert(line, row.after or "")
-		table.insert(line, table.concat(row.pairs or {}, "+"))
-		table.insert(parts, table.concat(line, ";"))
+		table.insert(lines, table.concat(line, ";"))
 	end
-	return table.concat(parts, "|")
+	return table.concat(lines, "|")
 end
 
 -- Rows in role `role` (default Small), stacked down `frame`; size its width and place it yourself (it grows as
@@ -85,29 +72,16 @@ function PerkRows.new(parent: Instance, name: string, role: Ui.TextRole?): View
 	frame.Parent = parent
 
 	local shown: string? = nil
-	local last: { PerkRules.Row } = {}
 	local function set(rows: { PerkRules.Row })
-		local key = `{words}|{keyOf(rows)}`
+		local key = keyOf(rows)
 		if key == shown then
 			return
 		end
-		shown, last = key, rows
+		shown = key
 		for _, child in frame:GetChildren() do
 			if child:IsA("GuiObject") then
 				child:Destroy()
 			end
-		end
-		if words then
-			for index, row in rows do
-				local label = Ui.label(frame, `Row{index}`, `• {PerkRules.sentence(row)}`, textRole)
-				label.Size = UDim2.fromScale(1, 0)
-				label.AutomaticSize = Enum.AutomaticSize.Y
-				label.TextWrapped = true
-				label.TextXAlignment = Enum.TextXAlignment.Left
-				label.TextColor3 = TONE_COLOR[row.tone]
-				label.LayoutOrder = index
-			end
-			return
 		end
 		for index, row in rows do
 			local line = Instance.new("Frame")
@@ -124,62 +98,67 @@ function PerkRows.new(parent: Instance, name: string, role: Ui.TextRole?): View
 			layout.Wraps = true
 			layout.Parent = line
 			line.Parent = frame
-			local order = 0
-			local function icon(kind: string)
-				order += 1
+			local color = TONE_COLOR[row.tone]
+			for order, piece in PerkRules.pieces(row) do
+				-- A piece: its icon or thumbnail, then its words, kept together when the row wraps.
 				local holder = Instance.new("Frame")
-				holder.Name = kind
+				holder.Name = `Piece{order}`
 				holder.BackgroundTransparency = 1
-				holder.Size = UDim2.fromOffset(iconSize, height)
+				holder.Size = UDim2.fromOffset(0, height)
+				holder.AutomaticSize = Enum.AutomaticSize.X
 				holder.LayoutOrder = order
+				local inner = Instance.new("UIListLayout")
+				inner.FillDirection = Enum.FillDirection.Horizontal
+				inner.VerticalAlignment = Enum.VerticalAlignment.Center
+				inner.SortOrder = Enum.SortOrder.LayoutOrder
+				inner.Padding = UDim.new(0, ICON_GAP)
+				inner.Parent = holder
 				holder.Parent = line
-				if Icons.has(kind) then
-					Icons.make(holder, kind :: any, iconSize).Position = UDim2.fromScale(0.5, 0.5)
+				if piece.icon and Icons.has(piece.icon) then
+					local slot = Instance.new("Frame")
+					slot.Name = "IconSlot"
+					slot.BackgroundTransparency = 1
+					slot.Size = UDim2.fromOffset(iconSize, height)
+					slot.LayoutOrder = 1
+					slot.Parent = holder
+					Icons.make(slot, piece.icon :: any, iconSize).Position = UDim2.fromScale(0.5, 0.5)
+				elseif piece.form then
+					local view = Thumbnail.new(holder)
+					view.Size = UDim2.fromOffset(textSize * THUMB, textSize * THUMB)
+					view.LayoutOrder = 1
+					Thumbnail.show(view, piece.form)
 				end
-			end
-			local function text(value: string, color: Color3)
-				order += 1
-				local label = Ui.label(line, "Text", value, textRole)
+				local label = Ui.label(holder, "Text", piece.text, textRole)
 				label.Size = UDim2.fromOffset(0, height)
 				label.AutomaticSize = Enum.AutomaticSize.X
 				label.TextWrapped = false
 				label.TextTruncate = Enum.TextTruncate.None
 				label.TextColor3 = color
-				label.LayoutOrder = order
-			end
-			local color = TONE_COLOR[row.tone]
-			for _, part in row.parts do
-				if part.icon then
-					icon(part.icon)
-				end
-				if part.text ~= "" then
-					text(part.text, color)
-				end
-			end
-			if row.when or row.after then
-				text("▸", COLOR.Brass)
-			end
-			local when: { string } = row.when or {}
-			for _, kind in when do
-				icon(kind)
-			end
-			if row.after then
-				text(row.after, color)
-			end
-			local paired: { string } = row.pairs or {}
-			for _, id in paired do
-				order += 1
-				local view = Thumbnail.new(line)
-				view.Size = UDim2.fromOffset(textSize * THUMB, textSize * THUMB)
-				view.LayoutOrder = order
-				Thumbnail.show(view, id)
+				label.LayoutOrder = 2
 			end
 		end
 	end
-	redraws[frame] = function()
-		set(last)
+	local function fit(bottom: number): boolean
+		local lines = {}
+		for _, child in frame:GetChildren() do
+			if child:IsA("Frame") then
+				table.insert(lines, child)
+			end
+		end
+		table.sort(lines, function(a, b)
+			return a.LayoutOrder < b.LayoutOrder
+		end)
+		local y = frame.AbsolutePosition.Y
+		local cut = false
+		for _, line in lines do
+			-- Sizes are laid out for hidden rows too, so this doesn't flicker.
+			cut = cut or y + line.AbsoluteSize.Y > bottom
+			line.Visible = not cut
+			y += line.AbsoluteSize.Y + ROW_GAP
+		end
+		return cut
 	end
-	return { frame = frame, set = set }
+	return { frame = frame, set = set, fit = fit }
 end
 
 return PerkRows

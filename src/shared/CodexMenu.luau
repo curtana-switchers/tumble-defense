@@ -49,7 +49,7 @@ local ICONS: { Group } = {
 			"Volley",
 		},
 	},
-	{ title = "PERK ROWS (▸ = WHEN)", icons = { "Crit", "Trap", "Speed", "Shield", "AimFirst", "Stop" } },
+	{ title = "PERK CONDITIONS", icons = { "Crit", "Trap", "Speed", "Shield", "AimFirst", "Stop" } },
 	{ title = "SHOP", icons = { "Place", "Swap", "Preview", "Dice" } },
 	{
 		title = "MATCH",

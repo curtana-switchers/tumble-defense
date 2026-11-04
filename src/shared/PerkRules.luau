@@ -916,56 +916,94 @@ end
 
 local word = IconInfo.word
 
--- Row `entry` in words (the Show words setting, a held card): its icons' names with their amounts, "when" and its
--- when icons' names, the words after in brackets; a status (or Marked) alone is "Adds Burning", or what one becomes
--- ("Chilled ×5 becomes Frozen"); pay is "per kill", "per wave" or "per Elite kill"; a Dare's enemy rows start
--- "Enemies:"; a Pairs row names the traps and weapons.
-function PerkRules.sentence(entry: Row): string
-	if entry.pairs then
-		local names = {}
-		for _, id in entry.pairs do
-			local form = (Config.DEFENSES :: any)[id] or (Config.WEAPONS :: any)[id]
-			table.insert(names, if form then form.displayName else id)
+-- One piece of a row in words: its text, after an icon (`icon`) or a trap or weapon's thumbnail (`form`).
+export type Piece = { icon: Types.RowIcon?, form: string?, text: string }
+
+-- Row `entry` in words, as pieces (PerkRows draws each named thing's icon before its word, so players learn the
+-- icons over enemies): its icons' names with their amounts, "when" and its when icons' names, the words after in
+-- brackets; a status (or Marked) alone is "Adds Burning", or what one becomes ("Chilled ×5 becomes Frozen"); pay
+-- is "per kill", "per wave" or "per Elite kill"; a Dare's enemy rows start "Enemies:"; a Pairs row names the traps
+-- and weapons.
+function PerkRules.pieces(entry: Row): { Piece }
+	local pieces: { Piece } = {}
+	local function add(icon: Types.RowIcon?, text: string)
+		table.insert(pieces, { icon = icon, text = text })
+	end
+	-- `icons` named in a list, each after its icon, commas between.
+	local function names(icons: { Types.RowIcon })
+		for index, icon in icons do
+			add(icon, word(icon) .. if index < #icons then "," else "")
 		end
-		return `Pairs with {table.concat(names, ", ")}`
 	end
-	local when = {}
-	for _, icon in entry.when or {} :: { Types.RowIcon } do
-		table.insert(when, word(icon))
+	if entry.pairs then
+		add(nil, "Pairs with")
+		for index, id in entry.pairs do
+			local form = (Config.DEFENSES :: any)[id] or (Config.WEAPONS :: any)[id]
+			local name = if form then form.displayName else id
+			table.insert(pieces, { form = id, text = name .. if index < #entry.pairs then "," else "" })
+		end
+		return pieces
 	end
+	local when: { Types.RowIcon } = entry.when or {}
 	local first = entry.parts[1]
 	local added = first.icon == "Marked" or (Config.STATUSES :: any)[first.icon] ~= nil
 	if #entry.parts == 1 and first.icon and first.text == "" and added then
-		local name = word(first.icon)
 		if entry.tone == "Info" and #when > 0 then
-			return `{table.concat(when, ", ")}{if entry.after then " " .. entry.after else ""} becomes {name}`
+			names(when)
+			if entry.after then
+				add(nil, entry.after)
+			end
+			add(nil, "becomes")
+			add(first.icon, word(first.icon))
+		else
+			add(nil, "Adds")
+			add(first.icon, word(first.icon))
+			if entry.after then
+				add(nil, `({entry.after})`)
+			end
 		end
-		return `Adds {name}{if entry.after then ` ({entry.after})` else ""}`
+		return pieces
 	end
-	local bits = {}
-	for _, part in entry.parts do
+	local parts = entry.parts
+	local from = 1
+	if first.icon == "Skull" and first.text == "" and #parts > 1 then
+		add("Skull", `{word("Skull")}:`)
+		from = 2
+	end
+	for index = from, #parts do
+		local part = parts[index]
 		local name = if part.icon then word(part.icon) else nil
-		table.insert(bits, if name and part.text ~= "" then `{name} {part.text}` else name or part.text)
-	end
-	local text = table.concat(bits, ", ")
-	if first.icon == "Skull" and first.text == "" and #bits > 1 then
-		text = `{bits[1]}: {table.concat(bits, ", ", 2)}`
+		local text = if name and part.text ~= "" then `{name} {part.text}` else name or part.text
+		add(part.icon, text .. if index < #parts then "," else "")
 	end
 	local pay = first.icon == "Coin" or first.icon == "Trophy"
-	local each = entry.when and entry.when[1]
-	if pay and each == "Wave" then
-		text ..= " per wave"
-	elseif pay and each == "Skull" then
-		text ..= " per kill"
+	if pay and when[1] == "Wave" then
+		add(nil, "per")
+		add("Wave", "wave")
+	elseif pay and when[1] == "Skull" then
+		add(nil, "per")
+		add("Skull", "kill")
 	elseif pay and #when > 0 then
-		text ..= ` per {table.concat(when, ", ")} kill`
+		add(nil, "per")
+		names(when)
+		add(nil, "kill")
 	elseif #when > 0 then
-		text ..= ` when {table.concat(when, ", ")}`
+		add(nil, "when")
+		names(when)
 	end
 	if entry.after then
-		text ..= ` ({entry.after})`
+		add(nil, `({entry.after})`)
 	end
-	return text
+	return pieces
+end
+
+-- Row `entry` in words, plain (a held card's tip): its pieces' text.
+function PerkRules.sentence(entry: Row): string
+	local texts = {}
+	for _, piece in PerkRules.pieces(entry) do
+		table.insert(texts, piece.text)
+	end
+	return table.concat(texts, " ")
 end
 
 -- True when an enemy with `tags` (EnemyRules.tags) is prey for any of a tower's `prey` (Mage Hunter, Boss Hunter).

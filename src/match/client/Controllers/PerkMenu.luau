@@ -1,17 +1,16 @@
 --!strict
 -- The perk card pick (phase Perk), full screen (phone-first, Ui.fullScreen): the cards PerkService dealt this
 -- player (PerkOffers), side by side, each with
--- its kind (named on its ribbon, drawn on its badge: Icons), what it goes on, the slot it takes and its icon rows
--- (PerkRules.rows drawn by PerkRows: numbers before and after for the player's weapon or their highest tier of
+-- its kind (named on its ribbon, drawn on its badge: Icons), what it goes on, the slot it takes and its rows in
+-- words with icons (PerkRules.rows drawn by PerkRows: numbers before and after for the player's weapon or their highest tier of
 -- that trap; gains, costs, info, then what it pairs with). Click or tap a card, or press 1-3
 -- (RequestPickPerk). After the pick it shows the chosen card, "Waiting for other players" and who is still
 -- picking (their PerkPicked attribute). A timer bar shows how
 -- long is left (a random card is taken then) and how many have picked; the bottom row lists the player's perks.
 -- Where paid random items are allowed (ShopRules.ATTR.PaidRandom), the bottom row instead sells a Perk Reroll and
 -- a 4th card (RequestPerkProduct, once each per pick) with their odds; a 4th card narrows the others. A card's
--- lines stack from its top and are cut at its bottom on a short screen. Holding a card shows its rows as sentences
--- (IconTips; the hold doesn't pick it); while picking, the bottom row says so over the odds or the player's perks
--- (not with Show words on).
+-- lines stack from its top and are cut at its bottom on a short screen. Holding a card shows all its rows (IconTips;
+-- the hold doesn't pick it); while picking, the bottom row says so over the odds or the player's perks.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -23,7 +22,6 @@ local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
-local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
@@ -53,6 +51,8 @@ local PRODUCT_WIDTH = 190
 local ROOMY_MIDDLE = 320
 local RIBBON = 22
 local BADGE = 36
+-- Room kept at a card's bottom for its "…".
+local MORE_HEIGHT = 18
 
 local KIND_COLOR: { [Types.PerkKind]: Color3 } = {
 	Technique = COLOR.Blue,
@@ -65,6 +65,8 @@ local KIND_COLOR: { [Types.PerkKind]: Color3 } = {
 
 type CardView = {
 	button: TextButton,
+	-- "…" at the bottom when some rows don't fit (holding shows them).
+	more: TextLabel,
 	ribbon: TextLabel,
 	slot: TextLabel,
 	badge: Frame,
@@ -129,12 +131,19 @@ local function makeCard(panel: Frame, index: number): CardView
 	target.TextXAlignment = Enum.TextXAlignment.Left
 	target.TextWrapped = false
 	target.TextColor3 = COLOR.Brass
-	-- Under them, its icon rows.
+	-- Under them, its rows.
 	local rows = PerkRows.new(button, "Rows")
 	rows.frame.Position = UDim2.fromOffset(Ui.PAD, RIBBON + BADGE + 4)
 	rows.frame.Size = UDim2.new(1, -2 * Ui.PAD, 0, 0)
+	local more = Ui.label(button, "More", "…", "Heading")
+	more.AnchorPoint = Vector2.new(1, 1)
+	more.Position = UDim2.new(1, -Ui.PAD, 1, 0)
+	more.Size = UDim2.fromOffset(30, MORE_HEIGHT)
+	more.TextColor3 = COLOR.Brass
+	more.TextXAlignment = Enum.TextXAlignment.Right
 	return {
 		button = button,
+		more = more,
 		ribbon = ribbon,
 		slot = slot,
 		badge = badge,
@@ -177,7 +186,7 @@ local function placedTier(form: Types.DefenseId): number
 	return best
 end
 
--- A card's icon rows for this player.
+-- A card's rows for this player.
 local function cardRows(card: Types.PerkCard, set: Types.PerkSet, weapon: Types.WeaponId?): { PerkRules.Row }
 	local specs = card.form and set.specs[card.form]
 	local tier = if card.form then placedTier(card.form) else nil
@@ -234,7 +243,7 @@ function PerkMenu.start()
 	extraButton:SetAttribute("Product", "PerkCard")
 	local odds = Ui.label(panel, "Odds", "Random: every perk that fits is equally likely", "Small")
 	odds.TextTransparency = 0.25
-	local hint = Ui.label(panel, "Hint", "Hold a card to read it in words", "Small")
+	local hint = Ui.label(panel, "Hint", "Hold a card to read all of it", "Small")
 	hint.TextColor3 = COLOR.Brass
 	local stillPicking = Ui.label(panel, "StillPicking", nil, "Small")
 	stillPicking.TextColor3 = COLOR.Coin
@@ -378,7 +387,7 @@ function PerkMenu.start()
 		extraButton.Visible = buying and player:GetAttribute(PERK.PerkExtra) ~= true and #dealt <= Config.PERK_CARDS
 		odds.Visible = rerollButton.Visible or extraButton.Visible
 		owned.Visible = not odds.Visible
-		hint.Visible = hasCards and not done and (roomy or not odds.Visible) and PlayerSettings.get("ShowWords") ~= "On"
+		hint.Visible = hasCards and not done and (roomy or not odds.Visible)
 		rerollButton.Text = `Reroll · {Products.priceText("Product", "PerkReroll")}`
 		extraButton.Text = `4th card · {Products.priceText("Product", "PerkCard")}`
 		for index, view in cards do
@@ -400,6 +409,8 @@ function PerkMenu.start()
 			view.target.Text = `{target} · {slot}`
 			shownRows[index] = cardRows(card, set, weapon)
 			view.rows.set(shownRows[index])
+			local bottom = view.button.AbsolutePosition.Y + view.button.AbsoluteSize.Y
+			view.more.Visible = view.rows.fit(bottom - view.more.AbsoluteSize.Y)
 			local isChosen = chosen == index
 			Ui.highlight(view.button, isChosen)
 			view.button.BackgroundColor3 = if isChosen then COLOR.WoodLight else COLOR.Wood

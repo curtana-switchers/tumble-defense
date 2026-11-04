@@ -3,8 +3,8 @@
 -- or toggled by the match menu's Perks button (MatchHud) and closed the same way or on its Close button.
 -- A scrolling list in sections: the weapon's threads (Techniques, Infusions, Synergies; ones the current weapon
 -- can't use marked idle), trap Specializations by form, run Boons, and the team's Dares (MatchState). Each row
--- has its kind's badge (PerkMenu.KIND_COLOR, Icons), name, what it goes on and its icon rows (PerkRules.rows
--- as percentages, drawn by PerkRows as on the perk cards; held, as sentences: IconTips). It frees the
+-- has its kind's badge (PerkMenu.KIND_COLOR, Icons), name, what it goes on and its rows (PerkRules.rows
+-- as percentages, in words with icons by PerkRows as on the perk cards; held, all of them: IconTips). It frees the
 -- cursor while opened by its button (CameraController.setMenuOpen; held, it doesn't) and closes when the HUD hides.
 -- Phone-first: the shop's size (Ui.fullScreen, LoadoutMenu.SIZE) over a backdrop that hides the HUD, the X inside
 -- its corner.
@@ -161,7 +161,7 @@ local function makeRow(list: Instance, order: number, entry: Entry)
 	text("Name", 4, 22, stats.displayName, "Heading")
 	local target = text("Target", 26, 16, `{stats.kind} · {entry.target}`, "Small")
 	target.TextColor3 = if entry.idle then COLOR.Warn else COLOR.Brass
-	-- Under them its icon rows; the row grows to fit them.
+	-- Under them its rows; the row grows to fit them.
 	local stack = Instance.new("Frame")
 	stack.Name = "Lines"
 	stack.BackgroundTransparency = 1

@@ -27,8 +27,6 @@ SettingsRules.LIST = table.freeze({
 	{ id = "Titles", text = "Titles over heads", options = ON_OFF, default = "On" },
 	{ id = "Blur", text = "Menu blur", options = ON_OFF, default = "On" },
 	{ id = "KeyHints", text = "Key hints", options = ON_OFF, default = "On", keyboard = true },
-	-- Perk cards as sentences instead of icon rows.
-	{ id = "ShowWords", text = "Show words", options = ON_OFF, default = "Off" },
 } :: { Setting })
 
 -- Each UI Scale option's multiplier.
