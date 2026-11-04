@@ -47,6 +47,8 @@ local DICE_MAX = 36
 local REROLL_LINE = 22
 -- Offer buttons are this tall at most (they share the room left between the header and the bar).
 local OFFER_MAX = 130
+-- Offers shorter than this get one short line under the name (`describe`).
+local COMPACT_BELOW = 90
 
 local ShopMenu = {}
 
@@ -75,17 +77,23 @@ local function emit(event: ShopEvent)
 	end
 end
 
--- The line under an offer's name (a form the player hasn't unlocked says it's a preview for this run) and its
--- price line.
-local function describe(id: string, unlocks: { string }): (string, string)
-	local preview = if UnlockRules.has(unlocks, id) then "" else "Preview · "
+-- The lines under an offer's name (they wrap; a form the player hasn't unlocked says it's a preview for this run)
+-- and its price alone (that line doesn't wrap). `compact` (short offers, a phone: one short line): just the
+-- family or weapon type, or "Preview".
+local function describe(id: string, unlocks: { string }, compact: boolean): (string, string)
+	local unlocked = UnlockRules.has(unlocks, id)
+	local preview = if unlocked then "" else "Preview · "
 	local defense = Config.DEFENSES[id]
-	if defense then
-		return `{preview}{defense.family} · {table.concat(defense.surfaces, "/")}`,
-			`{defense.price} · place {defense.cost}`
-	end
 	local weapon = Config.WEAPONS[id]
-	return `{preview}Weapon · {WeaponRules.framework(weapon).displayName}`, `{weapon.price} · replaces yours`
+	local price = tostring(if defense then defense.price else weapon.price)
+	local kind = if defense then defense.family else WeaponRules.framework(weapon).displayName
+	if compact then
+		return if unlocked then kind else "Preview", price
+	end
+	if defense then
+		return `{preview}{kind} · {table.concat(defense.surfaces, "/")} · places for {defense.cost}`, price
+	end
+	return `{preview}{kind} · replaces yours`, price
 end
 
 -- Calls `listener` with the stall marker and each ShopEvent there; returns a function that stops it.
@@ -373,6 +381,8 @@ function ShopMenu.start()
 	-- Lays the menu out `size` panel pixels big: the header row, the bar along the bottom and the tab's body
 	-- between them.
 	local size = Vector2.new(736, 276)
+	-- Offers too short for more than one line under the name.
+	local compact = false
 	local function layout()
 		local width = size.X
 		coinsTag.frame.Position = UDim2.fromOffset(width - Ui.PAD - Ui.TOUCH - Ui.GAP, Ui.PAD + Ui.TOUCH / 2)
@@ -386,6 +396,7 @@ function ShopMenu.start()
 		local offerHeight = math.min(OFFER_MAX, body)
 		local y = top + math.floor((body - offerHeight) / 2)
 		local stacked = offerHeight >= 2 * Ui.TOUCH + Ui.GAP
+		compact = offerHeight < COMPACT_BELOW
 		local columnWidth = if stacked then REROLL_WIDTH else REROLL_WIDTH + Ui.GAP + Ui.TOUCH
 		local x = width - Ui.PAD - columnWidth
 		-- placeInRow insets by PAD: the offers end a gap before the column.
@@ -471,7 +482,7 @@ function ShopMenu.start()
 			end
 			local problem = ShopRules.buyProblem(id, slots, weapon, picked or empty or 1, coins)
 			local owned = problem == "Owned"
-			local what, price = describe(id, unlocks)
+			local what, price = describe(id, unlocks, compact)
 			local usable = not owned and problem ~= "TooPoor"
 			item.set(
 				id,
