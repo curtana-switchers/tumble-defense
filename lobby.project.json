@@ -89,11 +89,6 @@
       "StarterPlayerScripts": {
         "$path": "src/lobby/client"
       }
-    },
-    "Workspace": {
-      "Lobby": {
-        "$path": "maps/Lobby.rbxmx"
-      }
     }
   }
 }

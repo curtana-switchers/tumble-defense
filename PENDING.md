@@ -19,6 +19,11 @@ Queued while the user is away (2026-11-04). Answer inline or in chat; Claude rem
 4. **Looks** of the six track items (Brass and Star Confetti, Copper Crossbow, Runic Hammer, Mossy Spring Pad, Gilded Core) are placeholders to review.
 5. The lobby got a 7th tile, **Style** [J], so the tiles are 4 across now instead of 3.
 
+### 0.4.14.0 Lobby hub (built with these defaults)
+1. **Spoke order** (clockwise from the spawn's view): Tinker's Keep, New Map, Testing Range, Style, Versus, VIP Lounge, Training, New Map. The maps sit in front of the spawn.
+2. **Sign icons**: Core (Tinker's Keep), Lock (new maps), Trap (Testing Range), Palette (Style), Damage (Versus), Hurt (Training); VIP has none yet (no crown icon).
+3. **Look** is a basic pass (stone walls, plank floors, brass gear around the spawn); decoration comes in M5.
 
 ## Playtests
+- 🎮 0.4.14.0: walk the lobby hub (spokes, signs, kiosks, pads) on PC and phone.
 - 🎮 0.4.13.0: the Style menu on a phone, confetti on kills, skins in hand and on placed traps, the gold Core.

@@ -54,7 +54,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 - Every keyboard or mouse action also needs a touch way in: a menu button, or in the match a button from `TouchControls` (`add`/`addPad` in a slot, owner sets text and visibility) calling the same function as the key.
 
 ## Maps
-- Each map is a model file in `maps/` (`.rbxmx`), except the Sandbox map (`TestRange`), which `src/match/server/SandboxMap.luau` builds into `ServerStorage.Maps` when the match server starts (add a station there). Arenas sync to the match place's `ServerStorage.Maps` and `MapService` clones them into `Workspace.Arenas`. The lobby syncs straight to the lobby place's `Workspace.Lobby`.
+- Each map is a model file in `maps/` (`.rbxmx`), except the Sandbox map (`TestRange`), which `src/match/server/SandboxMap.luau` builds into `ServerStorage.Maps` when the match server starts (add a station there). Arenas sync to the match place's `ServerStorage.Maps` and `MapService` clones them into `Workspace.Arenas`. The lobby is built in code too: `src/lobby/server/LobbyMap.luau` builds `Workspace.Lobby` when the lobby server starts (a gear: hub plus spokes; add a spoke or station there).
 - Edit maps in Studio, save the place, then `rojo syncback <place>.project.json --input <Place>.rbxl` writes them back to `maps/`. Review the diff before committing.
 - Code finds map spots by tag, never by name. Markers are invisible, non-colliding parts.
 - Enemies pathfind over the floor GridSurfaces (FlowField, 4-stud cells, cell-aligned floors): every colliding part that isn't a floor or a marker and rises more than 1 stud into the 6 studs above the floor closes the cells it overlaps, and so does a `ShopStall`. Player-only gaps (archways) must be closed that way too, e.g. by their jambs. Routes end at the open cells nearest the `Core`.
@@ -72,6 +72,8 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 | `TestSpot` | marker | Test range: a station's Go to spot, facing into it (`Station`, `Icon`, `Order` attributes); also where MCP tests put players. Range lanes read `Fill`, `Still`, `Count`, `Gap`, `Sign` off their `EnemySpawn` (SandboxMap) |
 | `QueuePad` | lobby part | Match party pad (PartyRules: standing on it opens the party card); `Mode` attribute (`"Survival"`, or `"Range"`: the test range, removed outside private servers) |
 | `LoadoutStall` | lobby part | Opens the loadout menu (E prompt, client-made) |
+| `LobbyKiosk` | lobby part | Opens the lobby menu in its `Menu` attribute (`Unlocks`, `Daily`, `Cosmetics`; E prompt, client-made) |
+| `LobbySign` | lobby part | A spoke's sign, drawn by the client on its front (-Z): `Title`, optional `Icon` (an Icons kind) and `Note` |
 | `LeaderboardBoard` | lobby marker volume | A leaderboard board, built by the client inside it with its front (-Z) toward players; its bottom 2 studs above the floor (posts reach down) |
 
 ## Naming

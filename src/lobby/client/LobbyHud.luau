@@ -5,7 +5,7 @@
 -- track level with what it pays (a cog, a title's medal, a cosmetic's palette or a pick's gift), the reached ones green and ticked,
 -- the next one rimmed and tagged, opening scrolled to it; the header shows the level and XP. The others open the unlock viewer ([U], UnlockMenu),
 -- achievements and titles ([K], AchievementMenu), cosmetics ([J], CosmeticMenu), daily goals ([G], DailyMenu), stats ([L], StatsMenu) and the
--- loadout menu (LoadoutMenu). The level pick (PickMenu) opens by itself whenever one waits and no other menu is
+-- loadout menu (LoadoutMenu); kiosks in the lobby open them too (`open`). The level pick (PickMenu) opens by itself whenever one waits and no other menu is
 -- open. A locked form tapped in the loadout menu opens the unlock viewer on it (`openUnlock`). Each menu covers the screen behind it (Ui.backdrop), the tiles and the top right bar
 -- included. Opening a badged tile tells the server (RequestMarkSeen), which clears its badge.
 -- Reads the player attributes AccountRules.ATTR, BadgeRules.ATTR, UnlockRules.ATTR, AchievementRules.ATTR and
@@ -74,6 +74,7 @@ local LobbyHud = {}
 -- Hides or shows the screen's tiles and bar (set by `start`).
 local hide: (boolean) -> () = function() end
 local openUnlock: (string) -> () = function() end
+local openMenu: (string) -> () = function() end
 
 local function number(value: unknown): number
 	return if type(value) == "number" then value else 0
@@ -380,6 +381,12 @@ function LobbyHud.start()
 		Ui.highlight(tiles.Loadout.button, LoadoutMenu.isOpen())
 	end)
 
+	openMenu = function(which)
+		if menus[which] and corner.Visible then
+			setOpen(which)
+		end
+	end
+
 	openUnlock = function(id)
 		setOpen("Unlocks")
 		unlocks.pick(id)
@@ -401,6 +408,12 @@ end
 -- Opens the unlock viewer with form `id` picked (a locked form tapped in the loadout menu), closing the loadout menu.
 function LobbyHud.openUnlock(id: string)
 	openUnlock(id)
+end
+
+-- Opens menu `which` (a tile's name: "Unlocks", "Daily", "Cosmetics", ...) from a lobby kiosk (LobbyKiosk);
+-- nothing while the party card hides the screen.
+function LobbyHud.open(which: string)
+	openMenu(which)
 end
 
 -- Steps the screen aside (`hidden`: tiles, bar and its menus hidden) while the party card shows.
