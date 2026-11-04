@@ -30,9 +30,11 @@
 -- preview moves to the tapped cell (Place, Turn and Cancel buttons; Line starts a line at it for a `line` defense,
 -- then taps pick its end), or a tapped defense gets its card (tapping
 -- off it goes back to the crosshair; in combat only a tap shows a card, and an attack clears it).
--- Layout (phone-first): the trap bar along the bottom, a fingertip-sized slot per defense (its model over its
--- price, its key with a keyboard) after the KIT button (key C, the loadout menu), with the hint over it; centred,
--- or on touch screens kept left of the touch controls. The card takes the bar's place on short screens and sits
+-- Layout (phone-first): the trap bar along the bottom: the equipped weapon (its model; tap or C opens the loadout
+-- menu), then a fingertip-sized slot per trap and, set apart, the always-there defenses (each its model over its
+-- price, its key with a keyboard), with the hint over it; centred, or on touch screens kept left of the touch
+-- controls. It hides while a menu is open (the shop, the loadout ...). Placing a defense puts the pick away; a
+-- quick right-click cancels, holding it (to aim) doesn't. The card takes the bar's place on short screens and sits
 -- over it on tall ones. Roblox's player list is off (Tab shows the match stats).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -61,12 +63,16 @@ local TouchControls = require(script.Parent.TouchControls)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
+local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local ATTR = BuildRules.ATTR
 local COLOR = Ui.COLOR
 -- In panel pixels: a trap bar slot (and the KIT button), its model, the bar, the hint over it, the card, the
 -- card's title width and buttons, and the room the card needs to sit over the bar (else it takes its place).
-local SLOT = Ui.TOUCH
+local SLOT = 50
+-- Between slots, and between the weapon, the trap slots and the always-there defenses (with a brass divider).
+local SLOT_GAP = 4
+local GROUP_GAP = 14
 local SLOT_HEIGHT = 62
 local VIEW_SIZE = 38
 local BAR_HEIGHT = SLOT_HEIGHT + 2 * Ui.PAD
@@ -112,7 +118,12 @@ for _, id in BuildRules.IDS do
 end
 assert(#ALWAYS <= #ALWAYS_KEYS, "BuildController needs a key per defense that is always in the loadout")
 -- The KIT button and a slot per defense.
-local BAR_WIDTH = 2 * Ui.PAD + (1 + Config.LOADOUT_SLOTS + #ALWAYS) * (SLOT + Ui.GAP) - Ui.GAP
+local BAR_WIDTH = 2 * Ui.PAD
+	+ (1 + Config.LOADOUT_SLOTS + #ALWAYS) * SLOT
+	+ (Config.LOADOUT_SLOTS + #ALWAYS - 2) * SLOT_GAP
+	+ 2 * GROUP_GAP
+-- A right-click shorter than this cancels placing; a longer one is aiming.
+local CANCEL_CLICK = 0.25
 
 local PROBLEM_TEXT: { [string]: string } = {
 	WrongSurface = "Goes on a %s",
@@ -320,13 +331,35 @@ function BuildController.start()
 		keyCorner.Parent = key
 		return key
 	end
+	-- Column `column`'s x (1 the weapon, then the trap slots, then the always-there defenses).
 	local function slotAt(column: number): number
-		return Ui.PAD + (column - 1) * (SLOT + Ui.GAP)
+		local gaps = math.max(column - 2, 0) * SLOT_GAP
+			+ (if column > 1 then GROUP_GAP else 0)
+			+ (if column > Config.LOADOUT_SLOTS + 1 then GROUP_GAP - SLOT_GAP else 0)
+		return Ui.PAD + (column - 1) * SLOT + gaps
 	end
-	-- The KIT button, then a slot button per defense: its model over its price after a coin.
-	local kitButton = Ui.button(panel, "Kit", "KIT", "Heading")
+	-- A thin brass line in the middle of a group gap, before column `column`.
+	local function divider(column: number)
+		local line = Instance.new("Frame")
+		line.Name = "Divider"
+		line.AnchorPoint = Vector2.new(0.5, 0)
+		line.Position = UDim2.fromOffset(slotAt(column) - GROUP_GAP / 2, Ui.PAD + 6)
+		line.Size = UDim2.fromOffset(2, SLOT_HEIGHT - 12)
+		line.BorderSizePixel = 0
+		line.BackgroundColor3 = COLOR.Brass
+		line.Parent = panel
+	end
+	divider(2)
+	divider(Config.LOADOUT_SLOTS + 2)
+	-- The equipped weapon (opens the loadout menu), then a slot button per defense: its model over its price.
+	local kitButton = Ui.button(panel, "Weapon")
 	kitButton.Position = UDim2.fromOffset(slotAt(1), Ui.PAD)
 	kitButton.Size = UDim2.fromOffset(SLOT, SLOT_HEIGHT)
+	local weaponView = Thumbnail.new(kitButton)
+	weaponView.AnchorPoint = Vector2.new(0.5, 0.5)
+	weaponView.Position = UDim2.fromScale(0.5, 0.5)
+	weaponView.Size = UDim2.fromOffset(SLOT - 6, SLOT - 6)
+	local weaponShown: string? = nil
 	local kitKey = keyTab(kitButton)
 	kitKey.Text = MENU_KEY.Name
 	kitButton.Activated:Connect(function()
@@ -422,6 +455,8 @@ function BuildController.start()
 	-- The start of a line being made: held left mouse, or the touch Line button.
 	local lineStart: { grid: number, x: number, z: number }? = nil
 	local dragging = false
+	-- When the right mouse button last went down.
+	local rightAt = -math.huge
 	local hovered: Model? = nil
 
 	-- The routes enemies would take with the previewed pieces placed, drawn over the floor; rebuilt only when the
@@ -629,8 +664,10 @@ function BuildController.start()
 			end
 		elseif from and (from[1] ~= target.x or from[2] ~= target.z) then
 			placeLine:FireServer(selected, target.grid, from[1], from[2], target.x, target.z)
+			choose(nil)
 		else
 			placeDefense:FireServer(selected, target.grid, target.x, target.z, rotation)
+			choose(nil)
 		end
 	end
 	local function turn(by: number)
@@ -758,7 +795,9 @@ function BuildController.start()
 			end
 		elseif input.KeyCode == MENU_KEY then
 			setMenu(not menuOpen)
-		elseif input.KeyCode == CANCEL_KEY or (input.UserInputType == Enum.UserInputType.MouseButton2 and selected) then
+		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+			rightAt = os.clock()
+		elseif input.KeyCode == CANCEL_KEY then
 			-- Also drops a line being dragged.
 			dragging = false
 			choose(nil)
@@ -780,6 +819,13 @@ function BuildController.start()
 		if input.UserInputType == Enum.UserInputType.MouseButton1 and dragging then
 			dragging = false
 			place()
+		elseif
+			input.UserInputType == Enum.UserInputType.MouseButton2
+			and selected
+			and os.clock() - rightAt < CANCEL_CLICK
+		then
+			dragging = false
+			choose(nil)
 		end
 	end)
 
@@ -1077,9 +1123,11 @@ function BuildController.start()
 		managing = hovered ~= nil
 		-- From the bottom up: the bar (unless the card takes its place on a short screen), the card, the hint.
 		local stacked = Ui.fitHeight() >= STACK_ROOM
-		panel.Visible = building and (stacked or not managing)
-		card.Visible = managing
-		hintLabel.Visible = building and not managing
+		-- Nothing of it over an open menu.
+		local covered = CameraController.isAnyMenuOpen()
+		panel.Visible = building and (stacked or not managing) and not covered
+		card.Visible = managing and not covered
+		hintLabel.Visible = building and not managing and not covered
 		local height = 0
 		local stack: { GuiObject } = { panel, card, hintLabel }
 		for _, object in stack do
@@ -1119,6 +1167,12 @@ function BuildController.start()
 		Ui.paint(placeButton, if fits then COLOR.Good else COLOR.Off, fits)
 		Ui.highlight(kitButton, menuOpen)
 		kitKey.Visible = Ui.key(MENU_KEY.Name) ~= ""
+		local weapon = player:GetAttribute(WeaponRules.ATTR.Weapon)
+		local weaponId = if typeof(weapon) == "string" then weapon else nil
+		if weaponShown ~= weaponId then
+			weaponShown = weaponId
+			Thumbnail.show(weaponView, weaponId)
+		end
 
 		for index, button in buttons do
 			local id = entry(index)

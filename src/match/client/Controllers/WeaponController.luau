@@ -1,6 +1,7 @@
 --!strict
--- Attack input and local feedback for the equipped weapon, plus the HP bar, the weapon's name over it, respawn countdown and the
--- cursor key hint (CameraController.cursorHint), in the HUD's left column (MatchHud.healthSpot).
+-- Attack input and local feedback for the equipped weapon, plus the HP bar with the player's name over it, respawn
+-- countdown and the cursor key hint (CameraController.cursorHint), in the HUD's left column (MatchHud.healthSpot).
+-- The weapon itself shows in the trap bar (BuildController).
 -- Left mouse attacks (not while placing a defense or in the shop) where the character faces, pitched toward the crosshair and
 -- turned toward the enemy nearest it by aim assist (WeaponRules.assist, more on touch screens):
 -- a tap is one attack (buffered if the last one isn't done), holding repeats at the form's interval, releasing
@@ -538,25 +539,26 @@ function WeaponController.start()
 	crosshairStroke.Parent = crosshair
 	crosshairGui.Parent = player:WaitForChild("PlayerGui")
 
-	-- In the HUD's left column, top to bottom: the weapon's name, the HP bar, the cursor hint.
+	-- In the HUD's left column, top to bottom: the player's display name (cut short with "..."), the HP bar, the
+	-- cursor hint.
 	local bars = MatchHud.healthSpot()
 	local barsLayout = Instance.new("UIListLayout")
 	barsLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	barsLayout.Padding = UDim.new(0, 2)
 	barsLayout.Parent = bars
-	local weaponLabel = Ui.label(bars, "WeaponName", nil, "Small")
-	weaponLabel.Size = UDim2.new(1, 0, 0, 18)
-	weaponLabel.TextXAlignment = Enum.TextXAlignment.Left
-	weaponLabel.TextColor3 = COLOR.Brass
-	weaponLabel.LayoutOrder = 1
+	local nameLabel = Ui.label(bars, "PlayerName", player.DisplayName, "Small")
+	nameLabel.Size = UDim2.new(1, 0, 0, 18)
+	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+	nameLabel.TextWrapped = false
+	nameLabel.TextColor3 = COLOR.Health
+	nameLabel.LayoutOrder = 1
 	local bar, fill, barLabel = Ui.bar(bars, "Health")
 	bar.Size = UDim2.new(1, 0, 0, 26)
 	bar.LayoutOrder = 2
 	fill.BackgroundColor3 = COLOR.Health
 	-- How to free or relock the cursor.
 	local cursorHint = Ui.label(bars, "CursorHint", nil, "Small")
-	cursorHint.Size = UDim2.new(1, 40, 0, 0)
-	cursorHint.AutomaticSize = Enum.AutomaticSize.Y
+	cursorHint.Size = UDim2.new(1, 40, 0, 20)
 	cursorHint.TextXAlignment = Enum.TextXAlignment.Left
 	cursorHint.TextTransparency = 0.2
 	cursorHint.LayoutOrder = 3
@@ -776,7 +778,6 @@ function WeaponController.start()
 			local left = if diedAt then Config.PLAYER_RESPAWN_TIME - (os.clock() - diedAt) else 0
 			barLabel.Text = `Respawning in {math.max(0, math.ceil(left))}`
 		end
-		weaponLabel.Text = if stats then string.upper(stats.displayName) else ""
 
 		local padUsable = attackPad.label.Visible
 		if attackPad.pressed and padUsable then

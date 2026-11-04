@@ -235,7 +235,9 @@ function OfferCard.start()
 			end
 		end
 		fill.Size = UDim2.fromScale(math.clamp(left / OfferRules.timing(offer).duration, 0, 1), 1)
-		local under = belowY() + Ui.GAP
+		-- Its X sticks out over the top edge: keep that clear of the column too.
+		local over = math.max(0, panel.AbsolutePosition.Y - close.AbsolutePosition.Y)
+		local under = belowY() + Ui.GAP + over
 		local middle = (gui.AbsoluteSize.Y - panel.AbsoluteSize.Y) / 2
 		spot.Position =
 			UDim2.fromOffset(Ui.MARGIN, math.floor(if Ui.touchOnly() then under else math.max(middle, under)))

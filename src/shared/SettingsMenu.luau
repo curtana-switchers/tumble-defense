@@ -18,6 +18,8 @@ local LABEL_WIDTH = 190
 -- The header row (version, close button), then the list under it.
 local LIST_Y = Ui.PAD + Ui.TOUCH + Ui.GAP
 local ROW = Ui.TOUCH + Ui.GAP
+-- Room around the rows inside the list, so the picked buttons' thick rims aren't clipped at its edges.
+local EDGE = 4
 local ICON_SIZE = 34
 local ORDER = 16
 
@@ -56,7 +58,7 @@ function SettingsMenu.start()
 	version.TextColor3 = COLOR.Brass
 
 	local list = Ui.scroller(panel, "List")
-	list.Position = UDim2.fromOffset(Ui.PAD, LIST_Y)
+	list.Position = UDim2.fromOffset(Ui.PAD - EDGE, LIST_Y - EDGE)
 
 	type Row = { frame: Frame, setting: SettingsRules.Setting }
 	local rows: { Row } = {}
@@ -65,7 +67,7 @@ function SettingsMenu.start()
 		local frame = Instance.new("Frame")
 		frame.Name = setting.id
 		frame.BackgroundTransparency = 1
-		frame.Size = UDim2.new(1, -Ui.PAD, 0, Ui.TOUCH)
+		frame.Size = UDim2.new(1, -Ui.PAD - EDGE, 0, Ui.TOUCH)
 		frame.LayoutOrder = index
 		frame.Parent = list
 		local label = Ui.label(frame, "Label", setting.text, "Body")
@@ -98,16 +100,16 @@ function SettingsMenu.start()
 		for _, row in rows do
 			row.frame.Visible = not (row.setting.keyboard and touch)
 			if row.frame.Visible then
-				row.frame.Position = UDim2.fromOffset(0, shown * ROW)
+				row.frame.Position = UDim2.fromOffset(EDGE, EDGE + shown * ROW)
 				shown += 1
 			end
 		end
-		local full = shown * ROW - Ui.GAP
-		local room = math.max(ROW, Ui.fitHeight() - LIST_Y - Ui.PAD)
+		local full = shown * ROW - Ui.GAP + 2 * EDGE
+		local room = math.max(ROW, Ui.fitHeight() - (LIST_Y - EDGE) - Ui.PAD)
 		local tall = math.min(full, room)
 		list.Size = UDim2.fromOffset(WIDTH - Ui.PAD, tall)
 		list.CanvasSize = UDim2.fromOffset(0, full)
-		panel.Size = UDim2.fromOffset(WIDTH, LIST_Y + tall + Ui.PAD)
+		panel.Size = UDim2.fromOffset(WIDTH, LIST_Y - EDGE + tall + Ui.PAD)
 	end
 	Ui.onLayout(layout)
 	Ui.onScale(layout)

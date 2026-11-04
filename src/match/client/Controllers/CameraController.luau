@@ -78,6 +78,11 @@ function CameraController.setMenuOpen(name: string, open: boolean)
 	TouchControls.setHidden(menuOpen)
 end
 
+-- True while any menu is open.
+function CameraController.isAnyMenuOpen(): boolean
+	return menuOpen
+end
+
 -- True while menu `name` is open.
 function CameraController.isMenuOpen(name: string): boolean
 	return openMenus[name] == true
