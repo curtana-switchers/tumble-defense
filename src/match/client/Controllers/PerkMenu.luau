@@ -10,8 +10,8 @@
 -- Where paid random items are allowed (ShopRules.ATTR.PaidRandom), the bottom row instead sells a Perk Reroll and
 -- a 4th card (RequestPerkProduct, once each per pick) with their odds; a 4th card narrows the others. A card's
 -- lines stack from its top and are cut at its bottom on a short screen. Holding a card shows its rows as sentences
--- (IconTips; the hold doesn't pick it); a player's first pick says so in the title (the hidden HoldHint setting,
--- Off once shown).
+-- (IconTips; the hold doesn't pick it); while picking, the bottom row says so over the odds or the player's perks
+-- (not with Show words on).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -49,6 +49,8 @@ local TITLE_HEIGHT = 24
 local TIMER_HEIGHT = 18
 local CARDS_Y = TITLE_Y + TITLE_HEIGHT + TIMER_HEIGHT + 8
 local PRODUCT_WIDTH = 190
+-- The space between the products needed for the hold hint over the odds (one line each).
+local ROOMY_MIDDLE = 320
 local RIBBON = 22
 local BADGE = 36
 
@@ -229,12 +231,16 @@ function PerkMenu.start()
 	end
 	local odds = Ui.label(panel, "Odds", "Random: every perk that fits is equally likely", "Small")
 	odds.TextTransparency = 0.25
+	local hint = Ui.label(panel, "Hint", "Hold a card to read it in words", "Small")
+	hint.TextColor3 = COLOR.Brass
 	local stillPicking = Ui.label(panel, "StillPicking", nil, "Small")
 	stillPicking.TextColor3 = COLOR.Coin
 
 	-- Lays the panel out (`size` panel pixels) for `count` cards.
 	local size = Vector2.new(736, 276)
 	local laidOut = 0
+	-- Room for the hint over the odds between the products.
+	local roomy = true
 	local function layout(count: number)
 		laidOut = count
 		local width = size.X
@@ -250,8 +256,14 @@ function PerkMenu.start()
 		rerollButton.Size = UDim2.fromOffset(PRODUCT_WIDTH, Ui.TOUCH)
 		extraButton.Position = UDim2.fromOffset(width - Ui.PAD - PRODUCT_WIDTH, rowY)
 		extraButton.Size = UDim2.fromOffset(PRODUCT_WIDTH, Ui.TOUCH)
-		odds.Position = UDim2.fromOffset(Ui.PAD + PRODUCT_WIDTH + Ui.GAP, rowY)
-		odds.Size = UDim2.fromOffset(width - 2 * (Ui.PAD + PRODUCT_WIDTH + Ui.GAP), Ui.TOUCH)
+		-- Between the products: the hold hint over the odds, or (too narrow) the odds alone, two lines tall.
+		local middle = width - 2 * (Ui.PAD + PRODUCT_WIDTH + Ui.GAP)
+		roomy = middle >= ROOMY_MIDDLE
+		hint.Position = UDim2.fromOffset(Ui.PAD + PRODUCT_WIDTH + Ui.GAP, rowY)
+		hint.Size = UDim2.fromOffset(middle, Ui.TOUCH / 2)
+		local oddsY = if roomy then Ui.TOUCH / 2 else 0
+		odds.Position = UDim2.fromOffset(Ui.PAD + PRODUCT_WIDTH + Ui.GAP, rowY + oddsY)
+		odds.Size = UDim2.fromOffset(middle, Ui.TOUCH - oddsY)
 		-- The perks line, and who is still picking over it when they are.
 		owned.Position = UDim2.fromOffset(Ui.PAD, rowY + Ui.TOUCH / 2)
 		owned.Size = UDim2.fromOffset(width - 2 * Ui.PAD, Ui.TOUCH / 2)
@@ -304,8 +316,6 @@ function PerkMenu.start()
 			return PerkRows.tip(stats.kind, stats.displayName, shownRows[index] or {})
 		end)
 	end
-	-- The hold hint shows for the whole of a player's first pick.
-	local hintWave: number? = nil
 	local function buy(product: string)
 		local problem = Products.unavailable("Product", product)
 		if problem then
@@ -351,14 +361,9 @@ function PerkMenu.start()
 		local current = #dealt > 0 and dealtWave == wave
 		local done = picked or chosen ~= nil
 		local chosenCard = if chosen and current then dealt[chosen] else nil
-		if not done and current and hintWave == nil and PlayerSettings.get("HoldHint") == "On" then
-			hintWave = wave
-			PlayerSettings.set("HoldHint", "Off")
-		end
 		title.Text = if chosenCard
 			then `You picked {Config.PERKS[chosenCard.perk].displayName}! Waiting for other players`
 			elseif done then "Waiting for other players"
-			elseif hintWave == wave then "Pick a perk · Hold a card to read it in words"
 			else `Round {wave} cleared! Pick a perk for the rest of the run`
 		local hasCards = current and (chosen ~= nil or not picked)
 		local count = math.max(#dealt, Config.PERK_CARDS)
@@ -370,6 +375,7 @@ function PerkMenu.start()
 		extraButton.Visible = buying and player:GetAttribute(PERK.PerkExtra) ~= true and #dealt <= Config.PERK_CARDS
 		odds.Visible = rerollButton.Visible or extraButton.Visible
 		owned.Visible = not odds.Visible
+		hint.Visible = hasCards and not done and (roomy or not odds.Visible) and PlayerSettings.get("ShowWords") ~= "On"
 		rerollButton.Text = `Reroll · {Products.priceText("Product", "PerkReroll")}`
 		extraButton.Text = `4th card · {Products.priceText("Product", "PerkCard")}`
 		for index, view in cards do

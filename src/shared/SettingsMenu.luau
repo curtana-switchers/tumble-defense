@@ -1,8 +1,8 @@
 --!strict
 -- Client only, used by both places: the gear button in the top right bar (Ui.topRight) and the SETTINGS menu it
--- opens (phone-first): one row per setting (SettingsRules.LIST but the hidden ones; keyboard-only ones hidden on
--- touch screens), each option a button, the chosen one green (PlayerSettings). The list scrolls when the screen is
--- short. The build's version sits in the menu's top left.
+-- opens (phone-first): one row per setting (SettingsRules.LIST; keyboard-only ones hidden on touch screens),
+-- each option a button, the chosen one green (PlayerSettings). The list scrolls when the screen is short. The
+-- build's version sits in the menu's top left.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -64,9 +64,6 @@ function SettingsMenu.start()
 	local rows: { Row } = {}
 	local optionsWidth = WIDTH - 3 * Ui.PAD - LABEL_WIDTH - Ui.GAP
 	for index, setting in SettingsRules.LIST do
-		if setting.hidden then
-			continue
-		end
 		local frame = Instance.new("Frame")
 		frame.Name = setting.id
 		frame.BackgroundTransparency = 1
