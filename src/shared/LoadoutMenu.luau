@@ -1,7 +1,7 @@
 --!strict
 -- Client only, used by both places: the loadout menu (phone-first), centred on screen and under the match's top
--- bar: what a swap costs in the header, the weapon and starter trap lists (LoadoutSwap) scrolling over the loadout
--- bar (LoadoutBar), as tall as the screen allows (Ui.fitHeight). The lobby opens it from its Loadout tile; in the
+-- bar: what a swap costs in the header, the grid of forms for the picked slot (LoadoutSwap) scrolling over the
+-- loadout bar (LoadoutBar), as tall as the screen allows (Ui.fitHeight). The lobby opens it from its Loadout tile; in the
 -- match only the Studio sandbox does (every weapon and trap, every slot) until the Sandbox mode takes it, since
 -- match swaps happen in the shop (ShopMenu's Loadout tab). The place opens and closes it (`setOpen`) and says what
 -- a change costs (`Options.swapCost`); the server checks everything again.
@@ -22,6 +22,8 @@ export type Options = {
 	sandbox: boolean?,
 	-- The Close button was clicked.
 	onClose: () -> (),
+	-- A locked form was tapped (the lobby opens Unlocks on it; nil: a toast says to unlock it in the lobby).
+	onLocked: ((id: string) -> ())?,
 	-- A tap was refused (a toast says why), for a sound.
 	onDenied: (() -> ())?,
 	-- A change was refused for coins.
@@ -68,6 +70,7 @@ function LoadoutMenu.start(options: Options)
 	swap = LoadoutSwap.new(panel, bar, {
 		swapCost = options.swapCost,
 		sandbox = options.sandbox,
+		onLocked = options.onLocked,
 		onDenied = options.onDenied,
 		onTooPoor = options.onTooPoor,
 	})
@@ -82,9 +85,10 @@ function LoadoutMenu.start(options: Options)
 		-- The header row (the X on its right), the lists, then the bar.
 		local top = Ui.PAD + Ui.TOUCH + Ui.GAP
 		costLabel.Size = UDim2.fromOffset(WIDTH - 2 * Ui.PAD - Ui.TOUCH - 2 * Ui.GAP, Ui.TOUCH)
-		local barHeight = bar.layout(WIDTH, 0)
+		-- No status pill: the grid's title says what a tap does (phones need the room for a row of forms).
+		local barHeight = bar.layout(WIDTH, 0, true)
 		local barY = height - Ui.PAD - barHeight
-		bar.layout(WIDTH, barY)
+		bar.layout(WIDTH, barY, true)
 		swap.place(0, top, WIDTH, barY - Ui.GAP - top)
 		panel.Size = UDim2.fromOffset(WIDTH, height)
 	end

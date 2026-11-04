@@ -1,26 +1,30 @@
 --!strict
--- Lobby: the unlock viewer (phone-first), a menu of every locked weapon and trap (UnlockRules.LOCKED) in two
--- columns with its Cog price, the ones already unlocked ticked; the header says what unlocking does and the Cogs
--- you have. Tapping a locked one picks it; the button under the list unlocks it (RequestUnlockForm), and a toast
--- says when it joined the starter picks. Reads the player attributes UnlockRules.ATTR.Unlocks and
--- AccountRules.ATTR.Cogs. LobbyHud opens and closes it (`new`).
+-- Lobby: the unlock viewer (phone-first), a grid of every locked weapon and trap (UnlockRules.LOCKED) as square
+-- pictures (FormTile) over their names, weapons then traps, each with its Cog price in a corner (faded while you
+-- can't afford it), the ones already unlocked ticked; the header says what unlocking does and the Cogs you have.
+-- Tapping a locked one picks it (`pick` too: the loadout menu's locked forms); the button under the grid unlocks it
+-- (RequestUnlockForm), and a toast says when it joined your picks. Reads the player attributes
+-- UnlockRules.ATTR.Unlocks and AccountRules.ATTR.Cogs. LobbyHud opens and closes it (`new`).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutBar = require(ReplicatedStorage.Shared.LoadoutBar)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
-local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local COLOR = Ui.COLOR
 local WIDTH = 620
 local MAX_HEIGHT = 480
-local COLUMNS = 2
-local ITEM_HEIGHT = 60
+-- A tile's picture at most and at least (as many columns as fit), the name line under it, room for its badges.
+local TILE_MAX = 76
+local TILE_MIN = 60
+local NAME_HEIGHT = 18
+local INSET = 4
 -- The header's two lines, left of the X: the info line, then the Cogs.
 local INFO_HEIGHT = 20
 local COGS_Y = Ui.PAD + 28
@@ -30,6 +34,8 @@ export type Menu = {
 	close: TextButton,
 	-- Call when it opens: clears the pick and scrolls to the top.
 	opened: () -> (),
+	-- Picks form `id` and scrolls it into view (call after opening).
+	pick: (id: string) -> (),
 }
 
 local UnlockMenu = {}
@@ -41,16 +47,6 @@ end
 
 -- What a form is: a weapon's framework in a word, a trap's family icon (its name when it has none; the form's
 -- icon edge shows a trap's surface).
-local function kindOf(id: string): (string, Icons.Kind?)
-	local weapon = Config.WEAPONS[id]
-	if weapon then
-		return WeaponRules.framework(weapon).displayName, nil
-	end
-	local family = Config.DEFENSES[id].family
-	local icon: Icons.Kind? = Icons.family(family)
-	return if icon then "" else family, icon
-end
-
 -- Builds the menu (hidden) in `gui`.
 function UnlockMenu.new(gui: ScreenGui): Menu
 	local player = Players.LocalPlayer
@@ -61,7 +57,7 @@ function UnlockMenu.new(gui: ScreenGui): Menu
 	Ui.belowTop(menu)
 	Ui.scaled(menu)
 	local close = Ui.closeButton(menu)
-	local info = Ui.label(menu, "Info", "Unlocked forms join your starter picks for good", "Small")
+	local info = Ui.label(menu, "Info", "Unlocked forms join your loadout picks for good", "Small")
 	info.Position = UDim2.fromOffset(Ui.PAD + 4, Ui.PAD + 4)
 	info.Size = UDim2.fromOffset(WIDTH - 2 * Ui.PAD - Ui.TOUCH - 2 * Ui.GAP, INFO_HEIGHT)
 	info.TextXAlignment = Enum.TextXAlignment.Left
@@ -81,7 +77,7 @@ function UnlockMenu.new(gui: ScreenGui): Menu
 	local trapTitle = title("TrapTitle", "TRAPS")
 
 	local picked: string? = nil
-	local items: { [string]: LoadoutBar.Item } = {}
+	local items: { [string]: { tile: FormTile.Tile, name: TextLabel } } = {}
 	local weapons: { string }, traps: { string } = {}, {}
 	for _, id in UnlockRules.LOCKED do
 		table.insert(if Config.WEAPONS[id] then weapons else traps, id)
@@ -102,11 +98,18 @@ function UnlockMenu.new(gui: ScreenGui): Menu
 		for id, item in items do
 			local price = UnlockRules.price(id, bought)
 			if table.find(unlocks, id) then
-				item.set(id, "Unlocked ✓", nil, true, false)
+				item.tile.set(id, { mark = "✓" })
+				item.name.TextTransparency = 0
 			else
-				local kind: string, kindIcon: Icons.Kind? = kindOf(id)
-				item.set(id, kind, tostring(price), owned >= price, picked == id, "Cog", kindIcon)
+				local affordable = owned >= price
+				item.tile.set(id, {
+					price = { icon = "Cog", text = tostring(price) },
+					faded = not affordable and picked ~= id,
+					rimmed = picked == id,
+				})
+				item.name.TextTransparency = if affordable or picked == id then 0 else 0.45
 			end
+			item.name.TextColor3 = if picked == id then COLOR.Coin else COLOR.Cream
 		end
 		local problem = if picked then UnlockRules.problem(picked, unlocks, owned, bought) else nil
 		if picked and problem ~= "Owned" then
@@ -123,11 +126,14 @@ function UnlockMenu.new(gui: ScreenGui): Menu
 	end
 
 	for _, id in UnlockRules.LOCKED do
-		local item = LoadoutBar.item(list, id)
-		item.button.Activated:Connect(function()
+		local tile = FormTile.new(list, id)
+		local name = LoadoutBar.caption(list, `{id}Name`)
+		name.Text = nameOf(id)
+		local item = { tile = tile, name = name }
+		tile.button.Activated:Connect(function()
 			local unlocks = state()
 			if table.find(unlocks, id) then
-				Ui.toast(`{nameOf(id)} is unlocked · pick it at the loadout stall`)
+				Ui.toast(`{nameOf(id)} is unlocked · pick it in your loadout`)
 				return
 			end
 			picked = if picked == id then nil else id
@@ -155,7 +161,7 @@ function UnlockMenu.new(gui: ScreenGui): Menu
 		local unlocks = state()
 		for _, id in unlocks do
 			if not table.find(known, id) then
-				Ui.toast(`{nameOf(id)} is yours! Pick it at the loadout stall`)
+				Ui.toast(`{nameOf(id)} is yours! Pick it in your loadout`, COLOR.Good)
 			end
 		end
 		known = unlocks
@@ -164,18 +170,39 @@ function UnlockMenu.new(gui: ScreenGui): Menu
 	player:GetAttributeChangedSignal(AccountRules.ATTR.Cogs):Connect(refresh)
 	player:GetAttributeChangedSignal(UnlockRules.ATTR.Bought):Connect(refresh)
 
-	local y = 0
-	for _, section in { { label = weaponTitle, ids = weapons }, { label = trapTitle, ids = traps } } do
-		section.label.Position = UDim2.fromOffset(Ui.PAD, y)
-		y += 18
-		for i, id in section.ids do
-			local column, row = (i - 1) % COLUMNS + 1, (i - 1) // COLUMNS
-			Ui.placeInRow(items[id].button, WIDTH, column, COLUMNS, y + row * (ITEM_HEIGHT + Ui.GAP), ITEM_HEIGHT)
+	-- Each tile's top in the grid, for `pick`.
+	local tops: { [string]: number } = {}
+	local laidWidth = 0
+	local function layoutGrid()
+		laidWidth = WIDTH
+		local inner = WIDTH - 2 * Ui.PAD
+		local columns = math.max(1, math.floor((inner + Ui.GAP) / (TILE_MIN + 2 * INSET + Ui.GAP)))
+		local each = (inner - (columns - 1) * Ui.GAP) / columns
+		local tileSize = math.floor(math.min(TILE_MAX, each - 2 * INSET))
+		local row = INSET + tileSize + 2 + NAME_HEIGHT + Ui.GAP
+		local y = 0
+		for _, section in { { label = weaponTitle, ids = weapons }, { label = trapTitle, ids = traps } } do
+			section.label.Position = UDim2.fromOffset(Ui.PAD, y)
+			y += 18 + INSET
+			for i, id in section.ids do
+				local column, at = (i - 1) % columns, (i - 1) // columns
+				local middle = Ui.PAD + column * (each + Ui.GAP) + each / 2
+				local top = y + at * row
+				local item = items[id]
+				item.tile.button.AnchorPoint = Vector2.new(0.5, 0)
+				item.tile.button.Position = UDim2.fromOffset(middle, top)
+				item.tile.button.Size = UDim2.fromOffset(tileSize, tileSize)
+				item.name.AnchorPoint = Vector2.new(0.5, 0)
+				item.name.Position = UDim2.fromOffset(middle, top + tileSize + 2)
+				item.name.Size = UDim2.fromOffset(each, NAME_HEIGHT)
+				tops[id] = top
+			end
+			y += math.ceil(#section.ids / columns) * row + 8
 		end
-		y += math.ceil(#section.ids / COLUMNS) * (ITEM_HEIGHT + Ui.GAP) + 8
+		list.CanvasSize = UDim2.fromOffset(0, y)
 	end
+	layoutGrid()
 	list.Position = UDim2.fromOffset(0, Ui.HEADER)
-	list.CanvasSize = UDim2.fromOffset(0, y)
 
 	local function fit()
 		local height = math.min(MAX_HEIGHT, Ui.fitHeight())
@@ -198,6 +225,17 @@ function UnlockMenu.new(gui: ScreenGui): Menu
 			list.CanvasPosition = Vector2.zero
 			fit()
 			refresh()
+		end,
+		pick = function(id: string)
+			if not items[id] then
+				return
+			end
+			picked = id
+			refresh()
+			if laidWidth > 0 and list.AbsoluteWindowSize.Y > 0 then
+				local scale = list.AbsoluteWindowSize.Y / list.Size.Y.Offset
+				list.CanvasPosition = Vector2.new(0, math.max(0, (tops[id] or 0) - 20) * scale)
+			end
 		end,
 	}
 end

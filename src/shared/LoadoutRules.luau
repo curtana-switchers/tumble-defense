@@ -1,9 +1,9 @@
 --!strict
 -- Pure loadout rules plus the attribute names LoadoutService sets for clients. Testable through MCP.
 -- A loadout is a weapon (WeaponRules.ATTR.Weapon) and Config.LOADOUT_SLOTS trap slots, which keys 1-6 place.
--- The weapon and the first Config.STARTER_TRAPS slots are free picks from the starter pool; the rest fill in the run.
--- A player's starter pool is the starter forms plus the ones they unlocked (UnlockRules). Only the slots their
--- account level opens (`openSlots`) hold anything.
+-- The weapon and every slot are picks from the player's pool: the starter forms plus the ones they unlocked
+-- (UnlockRules). Only the slots their account level opens (`openSlots`) hold anything. A slot can also hold a form
+-- bought in the shop that isn't in the pool (a Preview); a swap never replaces that one.
 local AccountRules = require(script.Parent.AccountRules)
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
@@ -13,8 +13,7 @@ local WeaponRules = require(script.Parent.WeaponRules)
 
 local LoadoutRules = {}
 
--- Player: Slot1 to Slot<LOADOUT_SLOTS> (Types.DefenseId, nil = empty), set by the server in both places (the
--- lobby fills only the starter slots).
+-- Player: Slot1 to Slot<LOADOUT_SLOTS> (Types.DefenseId, nil = empty), set by the server in both places.
 function LoadoutRules.slotAttr(index: number): string
 	return `Slot{index}`
 end
@@ -46,14 +45,13 @@ end
 LoadoutRules.SANDBOX_TRAPS = table.freeze(sandboxTraps)
 LoadoutRules.SANDBOX_WEAPONS = WeaponRules.IDS
 
--- The weapons and traps the loadout menu offers a player with `unlocks` (none when nil), in menu order, and how
--- many slots (from 1) it fills.
-function LoadoutRules.pool(sandbox: boolean?, unlocks: { string }?): ({ Types.WeaponId }, { Types.DefenseId }, number)
+-- The weapons and traps in the pool of a player with `unlocks` (the starter forms when nil), in menu order.
+function LoadoutRules.pool(sandbox: boolean?, unlocks: { string }?): ({ Types.WeaponId }, { Types.DefenseId })
 	if sandbox then
-		return LoadoutRules.SANDBOX_WEAPONS, LoadoutRules.SANDBOX_TRAPS, Config.LOADOUT_SLOTS
+		return LoadoutRules.SANDBOX_WEAPONS, LoadoutRules.SANDBOX_TRAPS
 	end
 	if not unlocks or #unlocks == 0 then
-		return LoadoutRules.STARTER_WEAPONS, LoadoutRules.STARTER_TRAPS, Config.STARTER_TRAPS
+		return LoadoutRules.STARTER_WEAPONS, LoadoutRules.STARTER_TRAPS
 	end
 	local weapons, traps = {}, {}
 	for _, id in LoadoutRules.SANDBOX_WEAPONS do
@@ -66,7 +64,7 @@ function LoadoutRules.pool(sandbox: boolean?, unlocks: { string }?): ({ Types.We
 			table.insert(traps, id)
 		end
 	end
-	return weapons, traps, Config.STARTER_TRAPS
+	return weapons, traps
 end
 
 -- How many slots (from 1) are open for a player with `attributes` (their account level, AccountRules.ATTR.Xp, one
@@ -98,7 +96,7 @@ function LoadoutRules.isUnique(ids: { string }): boolean
 end
 
 assert(Config.WEAPONS[Config.DEFAULT_WEAPON].starter, "Config.DEFAULT_WEAPON is not a starter weapon")
-assert(#Config.DEFAULT_TRAPS <= Config.STARTER_TRAPS, "Config.DEFAULT_TRAPS has too many traps")
+assert(#Config.DEFAULT_TRAPS <= Config.LOADOUT_SLOTS, "Config.DEFAULT_TRAPS has too many traps")
 assert(LoadoutRules.isUnique(Config.DEFAULT_TRAPS), "Config.DEFAULT_TRAPS repeats a trap")
 for _, id in Config.DEFAULT_TRAPS do
 	assert(table.find(starterTraps, id), `Config.DEFAULT_TRAPS: {id} is not a starter trap`)
@@ -110,7 +108,7 @@ for _, id in Config.TEST_TRAPS do
 end
 
 -- The traps a player starts a match with, in slot order: TEST_TRAPS in a test match (no party), else the
--- starter picks they brought from the lobby, or DEFAULT_TRAPS without any.
+-- picks they brought from the lobby, or DEFAULT_TRAPS without any.
 function LoadoutRules.startingTraps(setup: Types.MatchSetup, userId: number): { Types.DefenseId }
 	if setup.party == nil then
 		return table.clone(Config.TEST_TRAPS)
@@ -141,18 +139,17 @@ function LoadoutRules.slotOf(slots: { [number]: Types.DefenseId }, id: Types.Def
 	return nil
 end
 
--- What changing the weapon or a starter trap costs in match wave `wave` (MatchRules.ATTR.Wave): free until
+-- What changing the weapon or a trap costs in match wave `wave` (MatchRules.ATTR.Wave): free until
 -- wave 1 starts (its build phase is wave 1), Config.LOADOUT_SWAP_COST after. The lobby passes nil (always free).
 function LoadoutRules.swapCost(wave: number?): number
 	return if wave == nil or wave <= 1 then 0 else Config.LOADOUT_SWAP_COST
 end
 
--- `slots` with starter trap `id` put in starter slot `index`, or nil when that's no change or not allowed (not a
--- starter slot or trap, or `id` already fills a slot past the starter ones). A trap already in another starter
--- slot trades places with this slot's. `changed` is false for such a trade (the same traps, so free). With
--- `sandbox`, every slot and every trap of LoadoutRules.pool counts as a starter one; `unlocks` adds to the pool.
--- Only the first `open` slots (`openSlots`, default all) can take one.
-function LoadoutRules.setStarterTrap(
+-- `slots` with trap `id` (from the pool, LoadoutRules.pool) put in slot `index`, or nil when that's no change or
+-- not allowed (a slot not open, `openSlots`, default all; a trap not in the pool; a slot holding a form bought this
+-- run that isn't in the pool). A trap already in another slot trades places with this slot's. `changed` is false
+-- for such a trade (the same traps, so free).
+function LoadoutRules.setTrap(
 	slots: { [number]: Types.DefenseId },
 	index: number,
 	id: Types.DefenseId,
@@ -160,18 +157,25 @@ function LoadoutRules.setStarterTrap(
 	unlocks: { string }?,
 	open: number?
 ): ({ [number]: Types.DefenseId }?, boolean)
-	local _, traps, limit = LoadoutRules.pool(sandbox, unlocks)
-	limit = math.min(limit, open or limit)
+	local _, traps = LoadoutRules.pool(sandbox, unlocks)
+	local limit = math.min(Config.LOADOUT_SLOTS, open or Config.LOADOUT_SLOTS)
 	if index < 1 or index > limit or index % 1 ~= 0 or not table.find(traps, id) then
 		return nil, false
 	end
+	local held = slots[index]
+	if held and not table.find(traps, held) then
+		return nil, false
+	end
 	local from = LoadoutRules.slotOf(slots, id)
-	if from == index or (from and from > limit) then
+	if from == index then
 		return nil, false
 	end
 	local new = table.clone(slots)
 	if from then
-		new[from] = slots[index]
+		new[from] = nil
+		if held then
+			new[from] = held
+		end
 	end
 	new[index] = id
 	return new, from == nil

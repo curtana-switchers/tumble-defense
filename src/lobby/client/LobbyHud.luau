@@ -6,7 +6,7 @@
 -- the next one rimmed and tagged, opening scrolled to it; the header shows the level and XP. The others open the unlock viewer ([U], UnlockMenu),
 -- achievements and titles ([K], AchievementMenu), daily goals ([G], DailyMenu), stats ([L], StatsMenu) and the
 -- loadout menu (LoadoutMenu). The level pick (PickMenu) opens by itself whenever one waits and no other menu is
--- open. Each menu covers the screen behind it (Ui.backdrop), the tiles and the top right bar
+-- open. A locked form tapped in the loadout menu opens the unlock viewer on it (`openUnlock`). Each menu covers the screen behind it (Ui.backdrop), the tiles and the top right bar
 -- included. Opening a badged tile tells the server (RequestMarkSeen), which clears its badge.
 -- Reads the player attributes AccountRules.ATTR, BadgeRules.ATTR, UnlockRules.ATTR, AchievementRules.ATTR and
 -- DailyRules.ATTR. It steps aside while the party card shows (`setHidden`). One menu at a time: the loadout menu closes these and they close it.
@@ -70,6 +70,7 @@ local LobbyHud = {}
 
 -- Hides or shows the screen's tiles and bar (set by `start`).
 local hide: (boolean) -> () = function() end
+local openUnlock: (string) -> () = function() end
 
 local function number(value: unknown): number
 	return if type(value) == "number" then value else 0
@@ -369,6 +370,11 @@ function LobbyHud.start()
 		Ui.highlight(tiles.Loadout.button, LoadoutMenu.isOpen())
 	end)
 
+	openUnlock = function(id)
+		setOpen("Unlocks")
+		unlocks.pick(id)
+	end
+
 	hide = function(hidden)
 		corner.Visible = not hidden
 		bottom.Visible = not hidden
@@ -380,6 +386,11 @@ function LobbyHud.start()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 	menuGui.Parent = gui.Parent
+end
+
+-- Opens the unlock viewer with form `id` picked (a locked form tapped in the loadout menu), closing the loadout menu.
+function LobbyHud.openUnlock(id: string)
+	openUnlock(id)
 end
 
 -- Steps the screen aside (`hidden`: tiles, bar and its menus hidden) while the party card shows.

@@ -31,9 +31,9 @@
 -- preview moves to the tapped cell (Place, Turn and Cancel buttons; Line starts a line at it for a `line` defense,
 -- then taps pick its end), or a tapped defense gets its card (tapping
 -- off it closes it; only a tap shows a card, never the crosshair, and in combat an attack clears it).
--- Layout (phone-first): the trap bar along the bottom: the equipped weapon (its model, shown only; C opens the
--- shop's Loadout tab), then a fingertip-sized slot per trap and, set apart, the always-there defenses (each its model over its
--- price, its key with a keyboard), with the hint over it; centred, or on touch screens kept left of the touch
+-- Layout (phone-first): the trap bar along the bottom: the equipped weapon (C or a tap opens the shop's Loadout
+-- tab), then a fingertip-sized square picture per trap (FormTile) and, set apart, the always-there defenses (each
+-- with its place cost and, with a keyboard, its key in corners), with the hint over it; centred, or on touch screens kept left of the touch
 -- controls. It hides while a menu is open (the shop, the loadout ...). Placing a defense puts the pick away; a
 -- quick right-click cancels, holding it (to aim) doesn't. The card takes the bar's place on short screens and sits
 -- over it on tall ones. Roblox's player list is off (Tab shows the match stats).
@@ -50,6 +50,7 @@ local FlowField = require(ReplicatedStorage.Shared.FlowField)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
+local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
@@ -60,7 +61,6 @@ local ShopMenu = require(script.Parent.ShopMenu)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local Sounds = require(script.Parent.Parent.Sounds)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
-local Thumbnail = require(ReplicatedStorage.Shared.Thumbnail)
 local TouchControls = require(script.Parent.TouchControls)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -71,13 +71,11 @@ local ATTR = BuildRules.ATTR
 local COLOR = Ui.COLOR
 -- In panel pixels: a trap bar slot (and the KIT button), its model, the bar, the hint over it, the card, the
 -- card's title width and buttons, and the room the card needs to sit over the bar (else it takes its place).
-local SLOT = 50
+local SLOT = 54
 -- Between slots, and between the weapon, the trap slots and the always-there defenses (with a brass divider).
 local SLOT_GAP = 4
 local GROUP_GAP = 14
-local SLOT_HEIGHT = 62
-local VIEW_SIZE = 38
-local BAR_HEIGHT = SLOT_HEIGHT + 2 * Ui.PAD
+local BAR_HEIGHT = SLOT + 2 * Ui.PAD
 local HINT_HEIGHT = 24
 -- Room for the next tier's gains on two lines (Icons.tagList) over the buttons.
 local CARD_HEIGHT = 168
@@ -325,21 +323,6 @@ function BuildController.start()
 	local function entry(index: number): Types.DefenseId?
 		return if index <= Config.LOADOUT_SLOTS then slots[index] else ALWAYS[index - Config.LOADOUT_SLOTS]
 	end
-	-- A key on a brass tab in a button's top left corner (with a keyboard).
-	local function keyTab(button: TextButton): TextLabel
-		local key = Ui.label(button, "Key", nil, "Small")
-		key.Position = UDim2.fromOffset(-6, -2)
-		key.Size = UDim2.fromOffset(18, 18)
-		key.BackgroundTransparency = 0
-		key.BackgroundColor3 = COLOR.Brass
-		key.TextColor3 = COLOR.Ink
-		key.TextStrokeTransparency = 1
-		key.ZIndex = 2
-		local keyCorner = Instance.new("UICorner")
-		keyCorner.CornerRadius = UDim.new(0, 4)
-		keyCorner.Parent = key
-		return key
-	end
 	-- Column `column`'s x (1 the weapon, then the trap slots, then the always-there defenses).
 	local function slotAt(column: number): number
 		local gaps = math.max(column - 2, 0) * SLOT_GAP
@@ -353,51 +336,31 @@ function BuildController.start()
 		line.Name = "Divider"
 		line.AnchorPoint = Vector2.new(0.5, 0)
 		line.Position = UDim2.fromOffset(slotAt(column) - GROUP_GAP / 2, Ui.PAD + 6)
-		line.Size = UDim2.fromOffset(2, SLOT_HEIGHT - 12)
+		line.Size = UDim2.fromOffset(2, SLOT - 12)
 		line.BorderSizePixel = 0
 		line.BackgroundColor3 = COLOR.Brass
 		line.Parent = panel
 	end
 	divider(2)
 	divider(Config.LOADOUT_SLOTS + 2)
-	-- The equipped weapon (shown only), then a slot button per defense: its model over its price.
-	local kitButton = Ui.button(panel, "Weapon")
-	kitButton.AutoButtonColor = false
-	kitButton.Position = UDim2.fromOffset(slotAt(1), Ui.PAD)
-	kitButton.Size = UDim2.fromOffset(SLOT, SLOT_HEIGHT)
-	local weaponView = Thumbnail.new(kitButton)
-	weaponView.AnchorPoint = Vector2.new(0.5, 0.5)
-	weaponView.Position = UDim2.fromScale(0.5, 0.5)
-	weaponView.Size = UDim2.fromOffset(SLOT - 6, SLOT - 6)
-	local weaponShown: string? = nil
-	local kitKey = keyTab(kitButton)
-	kitKey.Text = MENU_KEY.Name
-	local buttons: { TextButton } = {}
-	local slotViews: { ViewportFrame } = {}
-	local slotKeys: { TextLabel } = {}
-	local slotPrices: { Icons.Tag } = {}
-	local slotShown: { [number]: string | false } = {}
+	-- The equipped weapon (tapped: toggleKit), then a square picture per defense (FormTile): its key top left, its
+	-- place cost bottom right.
+	local kitTile = FormTile.new(panel, "Weapon")
+	kitTile.button.Position = UDim2.fromOffset(slotAt(1), Ui.PAD)
+	kitTile.button.Size = UDim2.fromOffset(SLOT, SLOT)
+	kitTile.button.Activated:Connect(toggleKit)
+	local tiles: { FormTile.Tile } = {}
 	for index = 1, Config.LOADOUT_SLOTS + #ALWAYS do
-		local button = Ui.button(panel, `Slot{index}`)
-		button.Position = UDim2.fromOffset(slotAt(index + 1), Ui.PAD)
-		button.Size = UDim2.fromOffset(SLOT, SLOT_HEIGHT)
-		button.Activated:Connect(function()
+		local tile = FormTile.new(panel, `Slot{index}`)
+		tile.button.Position = UDim2.fromOffset(slotAt(index + 1), Ui.PAD)
+		tile.button.Size = UDim2.fromOffset(SLOT, SLOT)
+		tile.button.Activated:Connect(function()
 			local id = entry(index)
 			if id and not menuBlocks() then
 				choose(id)
 			end
 		end)
-		local view = Thumbnail.new(button)
-		view.AnchorPoint = Vector2.new(0.5, 0)
-		view.Position = UDim2.fromScale(0.5, 0)
-		view.Size = UDim2.fromOffset(VIEW_SIZE, VIEW_SIZE)
-		slotKeys[index] = keyTab(button)
-		local price = Icons.tag(button, "Price", "Small")
-		price.frame.AnchorPoint = Vector2.new(0.5, 1)
-		price.frame.Position = UDim2.fromScale(0.5, 1)
-		price.label.TextColor3 = COLOR.Coin
-		buttons[index], slotViews[index], slotPrices[index] = button, view, price
-		slotShown[index] = false
+		tiles[index] = tile
 	end
 
 	-- The managed defense's card: title and HP on top, its kills, what the next tier changes, then Upgrade, Repair
@@ -1192,37 +1155,29 @@ function BuildController.start()
 		Ui.paint(lineButton, if lineStart then COLOR.Good else nil)
 		local fits = target ~= nil and target.problem == nil
 		Ui.paint(placeButton, if fits then COLOR.Good else COLOR.Off, fits)
-		Ui.highlight(kitButton, menuOpen or ShopMenu.isOpen())
-		kitKey.Visible = Ui.key(MENU_KEY.Name) ~= ""
+		local keys = Ui.key(MENU_KEY.Name) ~= ""
 		local weapon = player:GetAttribute(WeaponRules.ATTR.Weapon)
-		local weaponId = if typeof(weapon) == "string" then weapon else nil
-		if weaponShown ~= weaponId then
-			weaponShown = weaponId
-			Thumbnail.show(weaponView, weaponId)
-			-- Held, the slot reads the form in words (IconTips).
-			kitButton:SetAttribute("Form", weaponId)
-		end
+		kitTile.set(if typeof(weapon) == "string" then weapon else nil, {
+			key = if keys then MENU_KEY.Name else nil,
+			rimmed = menuOpen or ShopMenu.isOpen(),
+			level = false,
+		})
 
-		for index, button in buttons do
+		for index, tile in tiles do
 			local id = entry(index)
 			local stats = id and Config.DEFENSES[id]
 			local affordable = stats ~= nil and coins >= stats.cost
-			slotKeys[index].Text = if index <= Config.LOADOUT_SLOTS
-				then tostring(index)
-				else ALWAYS_KEYS[index - Config.LOADOUT_SLOTS].Name
-			slotKeys[index].Visible = kitKey.Visible
-			if slotShown[index] ~= (id or false) then
-				slotShown[index] = id or false
-				Thumbnail.show(slotViews[index], id)
-				button:SetAttribute("Form", id)
-			end
-			slotPrices[index].set(if stats then "Coin" else nil, if stats then tostring(stats.cost) else "—")
-			local color = if stats and id == selected then stats.color elseif affordable then nil else COLOR.Off
-			Ui.paint(button, color, affordable)
-			Ui.highlight(button, stats ~= nil and id == selected)
-			local faded = if affordable then 0 else 0.45
-			slotPrices[index].label.TextTransparency = faded
-			slotViews[index].ImageTransparency = faded
+			tile.set(id, {
+				key = if not keys
+					then nil
+					elseif index <= Config.LOADOUT_SLOTS then tostring(index)
+					else ALWAYS_KEYS[index - Config.LOADOUT_SLOTS].Name,
+				price = if stats then { icon = "Coin", text = tostring(stats.cost) } else nil,
+				faded = stats ~= nil and not affordable,
+				rimmed = stats ~= nil and id == selected,
+				level = false,
+				empty = "",
+			})
 		end
 	end)
 end

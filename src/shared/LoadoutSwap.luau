@@ -1,23 +1,23 @@
 --!strict
--- Client only, used by both places: the weapon and starter trap lists that swap a loadout (phone-first), shown by
--- the lobby's Loadout menu (LoadoutMenu) and the shop's Loadout tab (match ShopMenu), over their loadout bar
--- (LoadoutBar). The starter weapons, then the starter traps (the player's starter pool: starter forms plus their
--- unlocks, UnlockRules.ATTR.Unlocks, laid out again when it changes) in a list that scrolls, with a "more" hint
--- while there is more below; the first time it opens with more below it nudges down and back. Tapping a weapon
--- equips it (RequestEquipWeapon); tapping a trap puts it in the first empty starter slot (RequestSetStarterTrap),
--- and with none empty the starter slots wiggle until one is tapped to replace. Tapping a starter slot first picks
--- where the next trap goes (one already in another starter slot trades places) and scrolls the traps into view.
--- Each item flies into its slot and shows its form level (LevelRules) once past 0. Refusals show a toast
--- (Ui.toast) with the reason. In the Studio sandbox (`Options.sandbox`) it offers every weapon and trap for every
--- slot (LoadoutRules.pool). Slots the account level hasn't opened (LoadoutRules.openSlots) show locked. The server
+-- Client only, used by both places: the grid that swaps a loadout (phone-first), shown by the lobby's Loadout menu
+-- (LoadoutMenu) and the shop's Loadout tab (match ShopMenu), over their loadout bar (LoadoutBar). One slot is
+-- picked at a time (rimmed in the bar; tap another to pick it): the grid shows every form that fits it, weapons for
+-- the weapon slot and traps for a trap slot, as square pictures (FormTile) over their names in a list that scrolls,
+-- with a "more" hint while there is more below. The player's pool (starter forms plus their unlocks,
+-- UnlockRules.ATTR.Unlocks) comes first, a form already in a slot badged with that slot's number; then the locked
+-- forms, greyed out under a lock with their Cog price (UnlockRules.price), cheapest first. Tapping a pool form
+-- equips the weapon (RequestEquipWeapon) or puts the trap in the picked slot (RequestSetTrap; one already in another
+-- slot trades places, free), and it flies there; the pick then moves on to the next empty open slot. Tapping a locked
+-- one calls `Options.onLocked` (the lobby opens Unlocks on it), or says where to unlock it. Refusals show a toast
+-- (Ui.toast) with the reason. In the Studio sandbox (`Options.sandbox`) every form is in the pool
+-- (LoadoutRules.pool). Slots the account level hasn't opened (LoadoutRules.openSlots) can't be picked. The server
 -- checks everything again.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
-local Icons = require(script.Parent.Icons)
-local LevelRules = require(script.Parent.LevelRules)
+local FormTile = require(script.Parent.FormTile)
 local LoadoutBar = require(script.Parent.LoadoutBar)
 local LoadoutRules = require(script.Parent.LoadoutRules)
 local Remotes = require(script.Parent.Remotes)
@@ -31,6 +31,8 @@ export type Options = {
 	swapCost: () -> number,
 	-- The Studio sandbox (MatchRules.ATTR.Sandbox): every weapon and trap, every slot.
 	sandbox: boolean?,
+	-- A locked form was tapped (nil: a toast says to unlock it in the lobby).
+	onLocked: ((id: string) -> ())?,
 	-- A tap was refused (a toast says why), for a sound.
 	onDenied: (() -> ())?,
 	-- A change was refused for coins.
@@ -38,68 +40,68 @@ export type Options = {
 }
 
 export type Swap = {
-	-- Places the lists at `x`, `y` in the owner, `width` by `height` panel pixels.
+	-- Places the grid at `x`, `y` in the owner, `width` by `height` panel pixels.
 	place: (x: number, y: number, width: number, height: number) -> (),
-	-- Hears a tap on trap slot `slot`.
+	-- Hears a tap on slot `slot` (LoadoutBar.WEAPON for the weapon).
 	onSlot: (slot: number) -> (),
-	-- Paints the items for this frame; returns the bar's state.
+	-- Paints the grid for this frame; returns the bar's state.
 	update: () -> LoadoutBar.State,
-	-- Forgets a pick or a trap waiting for a slot and hides the "more" hint (the lists were put away).
+	-- Hides the "more" hint (the grid was put away).
 	reset: () -> (),
-	-- The lists were just shown: back to the top, the first time with a nudge if there is more below.
+	-- The grid was just shown: the first empty open slot picked (else the last pick), back to the top, the first
+	-- time with a nudge if there is more below.
 	opened: () -> (),
 }
 
 local COLOR = Ui.COLOR
--- An item's height and the narrowest it gets (as many columns as fit).
-local ITEM_HEIGHT = 58
-local ITEM_MIN_WIDTH = 220
+local WEAPON = LoadoutBar.WEAPON
+-- A grid tile's picture at most and at least (as many columns as fit; smaller still so a whole row shows in a short
+-- grid), the name line under it.
+local TILE_MAX = 76
+local TILE_MIN = 60
+local TILE_SHORT = 40
+local NAME_HEIGHT = 18
 local TITLE_HEIGHT = 20
 local MORE_HEIGHT = 20
+-- Room for the badges hanging over a tile's edges.
+local INSET = 4
 local NUDGE = 60
 local NUDGE_TWEEN = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, 0, true, 0.3)
-local SCROLL_TWEEN = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 local LoadoutSwap = {}
 
--- The lists inside `owner` (a scaled menu), flying picks into `bar`.
+local function nameOf(id: string): string
+	local stats = Config.DEFENSES[id] or Config.WEAPONS[id]
+	return stats.displayName
+end
+
+-- The grid inside `owner` (a scaled menu), flying picks into `bar`.
 function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): Swap
 	local player = Players.LocalPlayer
 	local equip = Remotes.get("RequestEquipWeapon")
-	local setTrap = Remotes.get("RequestSetStarterTrap")
+	local setTrap = Remotes.get("RequestSetTrap")
 
 	local function unlocks(): { string }
 		return UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
 	end
-	-- The pool shown (laid out by `layout`); an item for every form is made up front.
-	local weapons, traps, maxLimit = LoadoutRules.pool(options.sandbox, unlocks())
-	-- The open slots (LoadoutRules.openSlots) and the starter ones among them (`sync` reads both).
-	local open, limit = Config.LOADOUT_SLOTS, maxLimit
-	local function sync()
-		open = LoadoutRules.openSlots(player:GetAttributes(), options.sandbox)
-		limit = math.min(maxLimit, open)
+	local function bought(): number
+		local count = player:GetAttribute(UnlockRules.ATTR.Bought)
+		return if type(count) == "number" then count else 0
 	end
-	sync()
+	local function openSlots(): number
+		return LoadoutRules.openSlots(player:GetAttributes(), options.sandbox)
+	end
 
 	local list = Ui.scroller(owner, "Swaps")
 	local more = Ui.label(owner, "More", "▼ more ▼", "Small")
 	more.TextColor3 = COLOR.Brass
 	more.ZIndex = 5
-	local weaponTitle = Ui.label(list, "WeaponTitle", "WEAPON", "Small")
-	local trapsTitle = Ui.label(
-		list,
-		"TrapsTitle",
-		if options.sandbox then "ALL TRAPS · sandbox, any slot" else "STARTER TRAPS",
-		"Small"
-	)
-	for _, title in { weaponTitle, trapsTitle } do
-		title.TextXAlignment = Enum.TextXAlignment.Left
-		title.TextColor3 = COLOR.Brass
-	end
+	local title = Ui.label(list, "GridTitle", nil, "Small")
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextColor3 = COLOR.Brass
 
-	-- A trap waiting for a starter slot to be tapped (all were full), and a starter slot tapped first.
-	local pending: Types.DefenseId? = nil
-	local picked: number? = nil
+	-- The slot the grid fills.
+	local picked = 1
 	local width, height, content = 0, 0, 0
 	local nudged = false
 
@@ -123,243 +125,257 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		return false
 	end
 
-	-- How far the list scrolls, in panel pixels (CanvasPosition is in screen pixels).
-	local function screenScale(): number
-		return if height > 0 then list.AbsoluteWindowSize.Y / height else 1
+	-- The first empty open trap slot, or nil.
+	local function firstEmpty(): number?
+		local slots = LoadoutRules.readSlots(player:GetAttributes())
+		for index = 1, openSlots() do
+			if not slots[index] then
+				return index
+			end
+		end
+		return nil
 	end
-	local function scrollTo(y: number, tween: TweenInfo)
-		local target = math.clamp(y, 0, math.max(0, content - height)) * screenScale()
-		TweenService:Create(list, tween, { CanvasPosition = Vector2.new(0, target) }):Play()
-	end
-	-- Scrolls the trap list to the top, if it isn't in view.
-	local function showTraps()
-		local top = trapsTitle.Position.Y.Offset
-		local at = list.CanvasPosition.Y / screenScale()
-		if top < at or top > at + height - ITEM_HEIGHT then
-			scrollTo(top, SCROLL_TWEEN)
+
+	type Entry = { tile: FormTile.Tile, name: TextLabel }
+	local entries: { [string]: Entry } = {}
+	local layout: () -> ()
+
+	local function onLocked(id: string)
+		if options.onLocked then
+			options.onLocked(id)
+		else
+			deny(`Unlock {nameOf(id)} in the lobby · {UnlockRules.price(id, bought())} Cogs`)
 		end
 	end
 
-	local trapItems: { [Types.DefenseId]: LoadoutBar.Item } = {}
+	local function tapWeapon(id: Types.WeaponId, from: GuiObject)
+		if player:GetAttribute(WeaponRules.ATTR.Weapon) == id then
+			deny("Already your weapon")
+		elseif not tooPoor(options.swapCost()) then
+			equip:FireServer(id)
+			bar.fly(from, id, WEAPON)
+		end
+	end
 
-	-- Puts trap `id` in starter slot `index`, flying in from `from`.
-	local function put(index: number, id: Types.DefenseId, from: GuiObject)
-		pending, picked = nil, nil
-		local new, changed = LoadoutRules.setStarterTrap(
-			LoadoutRules.readSlots(player:GetAttributes()),
-			index,
-			id,
-			options.sandbox,
-			unlocks(),
-			open
-		)
-		if not new or (changed and tooPoor(options.swapCost())) then
+	local function tapTrap(id: Types.DefenseId, from: GuiObject)
+		local slots = LoadoutRules.readSlots(player:GetAttributes())
+		local held = slots[picked]
+		local new, changed = LoadoutRules.setTrap(slots, picked, id, options.sandbox, unlocks(), openSlots())
+		if not new then
+			if slots[picked] == id then
+				deny(`{nameOf(id)} is in slot {picked}`)
+			elseif held then
+				deny(`{nameOf(held)} was bought this run · it stays in slot {picked}`)
+			else
+				deny(`Slot {picked} can't take {nameOf(id)}`)
+			end
 			return
 		end
-		setTrap:FireServer(index, id)
-		bar.fly(from, id, index)
+		if changed and tooPoor(options.swapCost()) then
+			return
+		end
+		setTrap:FireServer(picked, id)
+		bar.fly(from, id, picked)
+		-- On to the next empty slot (this one counts as filled now).
+		for index = 1, openSlots() do
+			if not new[index] then
+				picked = index
+				layout()
+				return
+			end
+		end
+	end
+
+	local function make(id: string)
+		local tile = FormTile.new(list, id)
+		local name = LoadoutBar.caption(list, `{id}Name`)
+		name.Text = nameOf(id)
+		tile.button.Activated:Connect(function()
+			local weapons, traps = LoadoutRules.pool(options.sandbox, unlocks())
+			local weapon = WeaponRules.toWeapon(id)
+			if weapon then
+				if table.find(weapons, weapon) then
+					tapWeapon(weapon, tile.button)
+				else
+					onLocked(id)
+				end
+			elseif table.find(traps, id) then
+				tapTrap(id, tile.button)
+			else
+				onLocked(id)
+			end
+		end)
+		entries[id] = { tile = tile, name = name }
+	end
+	for _, id in LoadoutRules.SANDBOX_WEAPONS do
+		make(id)
+	end
+	for _, id in LoadoutRules.SANDBOX_TRAPS do
+		make(id)
+	end
+
+	-- The forms the picked slot shows, in order: the pool, then the locked ones (cheapest first; none in the
+	-- sandbox), and which are locked.
+	local function shownForms(): ({ string }, { [string]: boolean })
+		local weapons, traps = LoadoutRules.pool(options.sandbox, unlocks())
+		local pool: { string } = if picked == WEAPON then weapons else traps
+		local all: { string } = if picked == WEAPON then LoadoutRules.SANDBOX_WEAPONS else LoadoutRules.SANDBOX_TRAPS
+		local shown = table.clone(pool)
+		local locked: { [string]: boolean } = {}
+		local rest = {}
+		for _, id in all do
+			if not table.find(pool, id) and table.find(UnlockRules.LOCKED, id) then
+				table.insert(rest, id)
+				locked[id] = true
+			end
+		end
+		local count = bought()
+		table.sort(rest, function(a, b)
+			local priceA, priceB = UnlockRules.price(a, count), UnlockRules.price(b, count)
+			if priceA ~= priceB then
+				return priceA < priceB
+			end
+			return nameOf(a) < nameOf(b)
+		end)
+		table.move(rest, 1, #rest, #shown + 1, shown)
+		return shown, locked
+	end
+
+	-- Lays the picked slot's forms out in as many columns as fit `width`.
+	function layout()
+		if width <= 0 then
+			return
+		end
+		local shown = shownForms()
+		for id, entry in entries do
+			local visible = table.find(shown, id) ~= nil
+			entry.tile.button.Visible = visible
+			entry.name.Visible = visible
+		end
+		local inner = width - 2 * Ui.PAD
+		local columns = math.max(1, math.floor((inner + Ui.GAP) / (TILE_MIN + 2 * INSET + Ui.GAP)))
+		local each = (inner - (columns - 1) * Ui.GAP) / columns
+		local fitsHeight = height - TITLE_HEIGHT - INSET - 2 - NAME_HEIGHT
+		local tileSize = math.floor(math.max(TILE_SHORT, math.min(TILE_MAX, each - 2 * INSET, fitsHeight)))
+		local row = INSET + tileSize + 2 + NAME_HEIGHT + Ui.GAP
+		title.Position = UDim2.fromOffset(Ui.PAD, 0)
+		title.Size = UDim2.fromOffset(inner, TITLE_HEIGHT)
+		local top = TITLE_HEIGHT + INSET
+		for i, id in shown do
+			local column, at = (i - 1) % columns, (i - 1) // columns
+			local middle = Ui.PAD + column * (each + Ui.GAP) + each / 2
+			local y = top + at * row
+			local entry = entries[id]
+			entry.tile.button.AnchorPoint = Vector2.new(0.5, 0)
+			entry.tile.button.Position = UDim2.fromOffset(middle, y)
+			entry.tile.button.Size = UDim2.fromOffset(tileSize, tileSize)
+			entry.name.AnchorPoint = Vector2.new(0.5, 0)
+			entry.name.Position = UDim2.fromOffset(middle, y + tileSize + 2)
+			entry.name.Size = UDim2.fromOffset(each, NAME_HEIGHT)
+		end
+		content = top + math.ceil(#shown / columns) * row - Ui.GAP
+		list.CanvasSize = UDim2.fromOffset(0, content)
+	end
+	player:GetAttributeChangedSignal(UnlockRules.ATTR.Unlocks):Connect(layout)
+	player:GetAttributeChangedSignal(UnlockRules.ATTR.Bought):Connect(layout)
+
+	local function pick(slot: number)
+		if slot ~= picked then
+			picked = slot
+			layout()
+		end
+		list.CanvasPosition = Vector2.zero
 	end
 
 	local function onSlot(slot: number)
-		sync()
-		if slot > open then
-			pending, picked = nil, nil
+		if slot ~= WEAPON and slot > openSlots() then
 			deny(LoadoutRules.closedText(slot))
-		elseif slot > limit then
-			deny(
-				if open == limit + 1
-					then `Slot {open} fills from offers`
-					else `Slots {limit + 1}-{open} fill from offers`
-			)
-		elseif pending then
-			put(slot, pending, trapItems[pending].button)
 		else
-			picked = if picked == slot then nil else slot
-			if picked then
-				showTraps()
-			end
+			pick(slot)
 		end
 	end
-
-	local weaponItems: { [Types.WeaponId]: LoadoutBar.Item } = {}
-	for _, id in LoadoutRules.SANDBOX_WEAPONS do
-		local item = LoadoutBar.item(list, id)
-		item.button.Activated:Connect(function()
-			pending, picked = nil, nil
-			if player:GetAttribute(WeaponRules.ATTR.Weapon) == id then
-				deny("Already your weapon")
-			elseif not tooPoor(options.swapCost()) then
-				equip:FireServer(id)
-				bar.fly(item.button, id, LoadoutBar.WEAPON)
-			end
-		end)
-		weaponItems[id] = item
-	end
-
-	for _, id in LoadoutRules.SANDBOX_TRAPS do
-		local item = LoadoutBar.item(list, id)
-		item.button.Activated:Connect(function()
-			sync()
-			local slots = LoadoutRules.readSlots(player:GetAttributes())
-			local slot = LoadoutRules.slotOf(slots, id)
-			local name = Config.DEFENSES[id].displayName
-			if slot and slot > limit then
-				pending, picked = nil, nil
-				deny(`{name} is in slot {slot}`)
-			elseif picked then
-				put(picked, id, item.button)
-			elseif pending == id then
-				pending = nil
-			elseif slot then
-				deny(`{name} is in slot {slot} · tap a slot first to move it`)
-			elseif not tooPoor(options.swapCost()) then
-				local empty = nil
-				for index = 1, limit do
-					if not slots[index] then
-						empty = index
-						break
-					end
-				end
-				if empty then
-					put(empty, id, item.button)
-				else
-					pending = id
-				end
-			end
-		end)
-		trapItems[id] = item
-	end
-
-	-- Lays the items out in as many columns as fit `width`.
-	local function layout()
-		weapons, traps = LoadoutRules.pool(options.sandbox, unlocks())
-		local columns = math.max(2, math.floor((width - 2 * Ui.PAD) / ITEM_MIN_WIDTH))
-		-- Weapons in the traps' columns, so every name fits.
-		local weaponColumns = math.min(#weapons, columns)
-		for id, item in weaponItems do
-			item.button.Visible = table.find(weapons, id) ~= nil
-		end
-		for id, item in trapItems do
-			item.button.Visible = table.find(traps, id) ~= nil
-		end
-		local row = ITEM_HEIGHT + Ui.GAP
-		local y = 0
-		weaponTitle.Position = UDim2.fromOffset(Ui.PAD, y)
-		weaponTitle.Size = UDim2.fromOffset(width - 2 * Ui.PAD, TITLE_HEIGHT)
-		y += TITLE_HEIGHT
-		for i, id in weapons do
-			local column, at = (i - 1) % weaponColumns + 1, (i - 1) // weaponColumns
-			Ui.placeInRow(weaponItems[id].button, width, column, weaponColumns, y + at * row, ITEM_HEIGHT)
-		end
-		y += math.ceil(#weapons / weaponColumns) * row + 4
-		trapsTitle.Position = UDim2.fromOffset(Ui.PAD, y)
-		trapsTitle.Size = UDim2.fromOffset(width - 2 * Ui.PAD, TITLE_HEIGHT)
-		y += TITLE_HEIGHT
-		for i, id in traps do
-			local column, at = (i - 1) % columns + 1, (i - 1) // columns
-			Ui.placeInRow(trapItems[id].button, width, column, columns, y + at * row, ITEM_HEIGHT)
-		end
-		content = y + math.ceil(#traps / columns) * row - Ui.GAP
-		list.CanvasSize = UDim2.fromOffset(0, content)
-	end
-	player:GetAttributeChangedSignal(UnlockRules.ATTR.Unlocks):Connect(function()
-		if width > 0 then
-			layout()
-		end
-	end)
 
 	local function place(x: number, y: number, w: number, h: number)
 		list.Position = UDim2.fromOffset(x, y)
 		list.Size = UDim2.fromOffset(w, h)
 		more.Position = UDim2.fromOffset(x + Ui.PAD, y + h - MORE_HEIGHT)
 		more.Size = UDim2.fromOffset(w - 2 * Ui.PAD, MORE_HEIGHT)
-		height = h
-		if w ~= width then
-			width = w
+		if w ~= width or h ~= height then
+			width, height = w, h
 			layout()
 		end
 	end
 
 	local function update(): LoadoutBar.State
-		sync()
-		if not options.sandbox then
-			trapsTitle.Text = if limit == 1 then "STARTER TRAPS · slot 1" else `STARTER TRAPS · slots 1-{limit}`
+		local open = openSlots()
+		if picked ~= WEAPON and picked > open then
+			pick(1)
 		end
-		local shown = list.Visible and list.AbsoluteWindowSize.Y > 0
-		more.Visible = shown and list.CanvasPosition.Y < list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y - 2
+		local shownList = list.Visible and list.AbsoluteWindowSize.Y > 0
+		more.Visible = shownList and list.CanvasPosition.Y < list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y - 2
 		local cost = options.swapCost()
 		local affordable = cost <= coins()
 		local attributes = player:GetAttributes()
-		local levels = LevelRules.decode(attributes[LevelRules.ATTR.Levels])
-		-- "Lv 3 · " before a levelled form's line.
-		local function lv(id: string): string
-			return if levels[id] then `Lv {levels[id]} · ` else ""
-		end
 		local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
-		for id, item in weaponItems do
-			local held = id == weapon
-			item.set(
-				id,
-				lv(id) .. if held then "Your weapon" else WeaponRules.framework(Config.WEAPONS[id]).displayName,
-				nil,
-				held or affordable,
-				held
-			)
-		end
-
 		local slots = LoadoutRules.readSlots(attributes)
-		for id, item in trapItems do
-			local stats = Config.DEFENSES[id]
-			local slot = LoadoutRules.slotOf(slots, id)
-			local starter = slot ~= nil and slot <= limit
-			-- In a slot past the starter ones, so it can't be picked again.
-			local taken = slot ~= nil and not starter
-			-- Its family's icon before its surfaces (the name when it has no icon).
-			local familyIcon: Icons.Kind? = Icons.family(stats.family)
-			local surfaces = table.concat(stats.surfaces, "/")
-			local sub = lv(id)
-				.. if slot then `In slot {slot}` elseif familyIcon then surfaces else `{stats.family} · {surfaces}`
-			local usable = starter or (affordable and not taken)
-			item.set(id, sub, nil, usable, starter or pending == id, nil, if slot then nil else familyIcon)
+		local shown, locked = shownForms()
+		local count = bought()
+		for _, id in shown do
+			local entry = entries[id]
+			if locked[id] then
+				entry.tile.set(id, {
+					locked = true,
+					level = false,
+					price = { icon = "Cog", text = tostring(UnlockRules.price(id, count)) },
+				})
+				entry.name.TextTransparency = 0.45
+				continue
+			end
+			local slot: number? = if picked == WEAPON
+				then (if id == weapon then WEAPON else nil)
+				else LoadoutRules.slotOf(slots, id :: Types.DefenseId)
+			local here = slot == picked
+			-- A trade between two slots is free; anything else pays the swap cost.
+			local free = here or (slot ~= nil and picked ~= WEAPON)
+			entry.tile.set(id, {
+				key = if slot == WEAPON then "W" elseif slot then tostring(slot) else nil,
+				rimmed = here,
+				faded = not free and not affordable,
+			})
+			entry.name.TextTransparency = 0
+			entry.name.TextColor3 = if here then COLOR.Coin else COLOR.Cream
 		end
 
-		local wiggle: { [number]: boolean } = {}
-		local locked: { [number]: boolean } = {}
 		local closed: { [number]: boolean } = {}
 		for index = 1, Config.LOADOUT_SLOTS do
-			wiggle[index] = pending ~= nil and index <= limit
-			locked[index] = index > limit
 			closed[index] = index > open
 		end
+		title.Text = if picked == WEAPON then "WEAPONS · for your weapon slot" else `TRAPS · for slot {picked}`
+		local held = if picked == WEAPON then weapon else slots[picked]
 		return {
 			weapon = weapon,
 			slots = slots,
-			status = if pending
-				then (if limit == 1
-					then `Tap slot 1 for {Config.DEFENSES[pending].displayName}`
-					else `Pick a slot (1-{limit}) for {Config.DEFENSES[pending].displayName}`)
-				elseif picked then `Now tap a trap for slot {picked}`
-				else "Tap a trap to add it, or a slot first",
-			warn = pending ~= nil,
-			starterNote = if cost == 0 then "starter · free" else `starter · swap {cost}`,
-			shopNote = if options.sandbox then "sandbox · free" elseif open > limit then "from offers" else "",
-			wiggle = wiggle,
+			status = if picked == WEAPON
+				then "Tap a weapon to equip it · or tap a slot"
+				elseif held then `Tap a trap to swap it into slot {picked}`
+				else `Tap a trap to put it in slot {picked}`,
+			warn = false,
 			picked = picked,
-			locked = locked,
 			closed = closed,
 		}
 	end
 
 	local function reset()
-		pending, picked = nil, nil
 		more.Visible = false
 	end
 
 	local function opened()
-		list.CanvasPosition = Vector2.zero
+		pick(firstEmpty() or picked)
 		if not nudged and content > height then
 			nudged = true
-			scrollTo(NUDGE, NUDGE_TWEEN)
+			local scale = if height > 0 then list.AbsoluteWindowSize.Y / height else 1
+			local nudge = TweenService:Create(list, NUDGE_TWEEN, { CanvasPosition = Vector2.new(0, NUDGE * scale) })
+			nudge:Play()
 		end
 	end
 

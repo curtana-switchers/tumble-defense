@@ -31,6 +31,9 @@ LoadoutMenu.start({
 	onClose = function()
 		LoadoutMenu.setOpen(false)
 	end,
+	onLocked = function(id)
+		LobbyHud.openUnlock(id)
+	end,
 })
 LobbyHud.start()
 PartyCard.start(LobbyHud.setHidden)

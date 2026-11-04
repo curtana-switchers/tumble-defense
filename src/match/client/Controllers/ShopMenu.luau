@@ -3,14 +3,15 @@
 -- (Components/ShopStall) opens the Offers tab, C or the trap bar's weapon slot (BuildController, `toggleLoadout`)
 -- the Loadout tab, and only near a stall (`addStall`, Config.SHOP_RANGE) in the build phase. The header holds the
 -- two tabs, the player's coins and the X; the loadout bar (LoadoutBar) runs along the bottom.
--- Offers: this build phase's offers (ShopRules.readOffers): each the item's icon (as big as the bar's, an eye badge
--- on a Preview: a form not unlocked, for this run only), its name (two lines if it needs them) and rows of icon tags
--- (Codex): a trap's family, price and place cost, a weapon's type (Swap: it replaces yours) and price; short offers
--- (a phone) one row, the price and the family or Swap icon. Then the reroll button (a die over its coin price,
+-- Offers: this build phase's offers (ShopRules.readOffers): each the form's square picture (FormTile, its price in
+-- a corner, an eye badge on a Preview: a form not unlocked, for this run only), its name (two lines if it needs
+-- them) and rows of icon tags (Codex): a trap's family and place cost, a weapon's type (Swap: it replaces yours);
+-- short offers (a phone) one row, the family or Swap icon. Then the reroll button (a die over its coin price,
 -- rising each time: ShopRules.rerollCost; RequestRerollShop). Tapping an offer buys it (RequestBuyOffer) and it flies
 -- into its slot: a weapon replaces the current one, a trap goes into the first empty slot, and with all full the
 -- slots wiggle until one is tapped to replace (or a slot tapped first, an empty one too, is where it goes).
--- Loadout: swaps the weapon and starter traps (LoadoutSwap) for LoadoutRules.swapCost coins.
+-- Loadout: swaps the weapon and traps (LoadoutSwap) for LoadoutRules.swapCost coins; tapping the bar's weapon slot
+-- on the Offers tab goes there.
 -- Refusals show a toast (Ui.toast) with the reason. It frees the cursor (CameraController.setMenuOpen) and closes
 -- on its X, C on the Loadout tab, when the build phase ends, the player walks Config.SHOP_RANGE studs from the
 -- stall or dies, or the loadout menu (the sandbox's) opens. While it's open there's no placing (BuildController
@@ -23,6 +24,7 @@ local RunService = game:GetService("RunService")
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
+local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutBar = require(ReplicatedStorage.Shared.LoadoutBar)
@@ -48,12 +50,13 @@ local DICE_MAX = 36
 local REROLL_LINE = 22
 -- Offer buttons are this tall at most (they share the room left between the header and the bar).
 local OFFER_MAX = 130
+-- An offer's picture at most.
+local OFFER_TILE_MAX = 96
 -- Offers shorter than this get one row of tags under the name (`tagsFor`).
 local COMPACT_BELOW = 90
--- A row of tags on an offer, the gap between tags, the eye badge (a share of the icon) and faded text.
+-- A row of tags on an offer, the gap between tags and faded text.
 local TAG_ROW = 22
 local TAG_GAP = 8
-local PREVIEW_BADGE = 0.46
 local OFF_TEXT = 0.45
 
 local ShopMenu = {}
@@ -86,28 +89,23 @@ end
 -- An icon tag on an offer: its icon (none: text alone), text and colour (default cream).
 type Tag = { icon: Icons.Kind?, text: string, color: Color3? }
 
--- An offer's tag rows, top to bottom: full, a trap's family over its price and place cost, a weapon's type
--- (Swap) over its price; `compact`, one row: the price and the family or Swap icon alone.
+-- An offer's tag rows (its price is on its picture), top to bottom: full, a trap's family over its place cost, a
+-- weapon's type (Swap); `compact`, one row: the family or Swap icon alone.
 local function tagsFor(id: string, compact: boolean): { { Tag } }
 	local defense = Config.DEFENSES[id]
 	local weapon = Config.WEAPONS[id]
-	local price: Tag = {
-		icon = "Coin",
-		text = tostring(if defense then defense.price else weapon.price),
-		color = COLOR.Coin,
-	}
 	local family = defense and defense.family
 	local familyIcon: Icons.Kind? = if family then Icons.family(family) else nil
 	if compact then
 		local marker: Tag = if defense
 			then { icon = familyIcon, text = if familyIcon then "" else family }
 			else { icon = "Swap", text = "" }
-		return { { price, marker } }
+		return { { marker } }
 	end
 	if defense then
-		return { { { icon = familyIcon, text = family } }, { price, { icon = "Place", text = tostring(defense.cost) } } }
+		return { { { icon = familyIcon, text = family } }, { { icon = "Place", text = tostring(defense.cost) } } }
 	end
-	return { { { icon = "Swap", text = WeaponRules.framework(weapon).displayName } }, { price } }
+	return { { { icon = "Swap", text = WeaponRules.framework(weapon).displayName } } }
 end
 
 export type Offer = {
@@ -115,30 +113,21 @@ export type Offer = {
 	-- Shows item `id` (nil: bought, `name` alone) with `rows` of tags, the eye badge on a `preview`; faded unless
 	-- `usable`, rimmed while `rimmed`.
 	set: (id: string?, name: string, rows: { { Tag } }, preview: boolean, usable: boolean, rimmed: boolean) -> (),
-	-- Its icon `icon` across, with room for `rows` rows of tags under the name.
+	-- Its picture `icon` across, with room for `rows` rows of tags under the name.
 	layout: (icon: number, rows: number) -> (),
 }
 
 -- An offer button in `panel`; place and size it yourself.
 local function makeOffer(panel: Instance, name: string): Offer
 	local button = Ui.button(panel, name)
-	local icon = LoadoutBar.icon(button)
-	icon.AnchorPoint = Vector2.new(0, 0.5)
-	icon.Position = UDim2.fromScale(0, 0.5)
-	local badge = Instance.new("Frame")
-	badge.Name = "PreviewBadge"
-	badge.BackgroundColor3 = COLOR.Ink
-	badge.BackgroundTransparency = 0.15
-	badge.Position = UDim2.fromOffset(-4, -4)
-	badge.Size = UDim2.fromScale(PREVIEW_BADGE, PREVIEW_BADGE)
-	badge.ZIndex = 5
-	local badgeCorner = Instance.new("UICorner")
-	badgeCorner.CornerRadius = UDim.new(0.5, 0)
-	badgeCorner.Parent = badge
-	local eye = Icons.make(badge, "Preview", 10)
-	eye.Position = UDim2.fromScale(0.5, 0.5)
-	eye.Size = UDim2.fromScale(0.86, 0.86)
-	badge.Parent = icon
+	local padding = button:FindFirstChildOfClass("UIPadding")
+	if padding then
+		padding:Destroy()
+	end
+	local tile = FormTile.new(button, "Picture")
+	tile.button.Active = false
+	tile.button.AnchorPoint = Vector2.new(0, 0.5)
+	tile.button.Position = UDim2.new(0, 4, 0.5, 0)
 	local title = Ui.label(button, "ItemName", "", "Body")
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextYAlignment = Enum.TextYAlignment.Top
@@ -164,8 +153,6 @@ local function makeOffer(panel: Instance, name: string): Offer
 			tags[row][column] = tag
 		end
 	end
-	local shown: string? | false = false
-
 	local function set(
 		id: string?,
 		nameText: string,
@@ -174,11 +161,13 @@ local function makeOffer(panel: Instance, name: string): Offer
 		usable: boolean,
 		rimmed: boolean
 	)
-		if shown ~= id then
-			shown = id
-			LoadoutBar.paintIcon(icon, id)
-		end
-		badge.Visible = preview
+		local price = if id then ShopRules.price(id) else nil
+		tile.set(id, {
+			preview = preview,
+			price = if price then { icon = "Coin", text = tostring(price) } else nil,
+			faded = not (usable or rimmed),
+			empty = "",
+		})
 		title.Text = nameText
 		local faded = if usable or rimmed then 0 else OFF_TEXT
 		title.TextTransparency = faded
@@ -200,13 +189,13 @@ local function makeOffer(panel: Instance, name: string): Offer
 	end
 
 	local function layout(iconSize: number, rows: number)
-		icon.Size = UDim2.fromOffset(iconSize, iconSize)
-		local textX = iconSize + Ui.GAP
+		tile.button.Size = UDim2.fromOffset(iconSize, iconSize)
+		local textX = 4 + iconSize + Ui.GAP
 		title.Position = UDim2.fromOffset(textX, 0)
-		title.Size = UDim2.new(1, -textX, 1, -rows * TAG_ROW)
+		title.Size = UDim2.new(1, -textX - 4, 1, -rows * TAG_ROW - 4)
 		for row, frame in rowFrames do
-			frame.Position = UDim2.new(0, textX, 1, -(rows - row + 1) * TAG_ROW)
-			frame.Size = UDim2.new(1, -textX, 0, TAG_ROW)
+			frame.Position = UDim2.new(0, textX, 1, -(rows - row + 1) * TAG_ROW - 2)
+			frame.Size = UDim2.new(1, -textX - 4, 0, TAG_ROW)
 		end
 	end
 
@@ -367,7 +356,10 @@ function ShopMenu.start()
 	end
 
 	bar = LoadoutBar.new(panel, function(slot)
-		if tab == "Loadout" then
+		if tab == "Loadout" or slot == LoadoutBar.WEAPON then
+			if tab ~= "Loadout" then
+				showTab("Loadout")
+			end
 			swap.onSlot(slot)
 			return
 		end
@@ -507,7 +499,8 @@ function ShopMenu.start()
 		local x = width - Ui.PAD - REROLL_WIDTH
 		-- placeInRow insets by PAD: the offers end a gap before the column.
 		local offersWidth = x - Ui.GAP + Ui.PAD
-		local icon = bar.iconSize()
+		-- The picture as tall as the offer allows, clear of its rim.
+		local icon = math.min(offerHeight - 8, OFFER_TILE_MAX)
 		for index, item in offerItems do
 			Ui.placeInRow(item.button, offersWidth, index, Config.SHOP_OFFERS, y, offerHeight)
 			item.layout(icon, if compact then 1 else 2)
@@ -614,8 +607,6 @@ function ShopMenu.start()
 			slots = slots,
 			status = status,
 			warn = warn,
-			starterNote = "starter · swap in LOADOUT",
-			shopNote = if open > Config.STARTER_TRAPS then "from offers" else "",
 			wiggle = wiggle,
 			picked = picked,
 			closed = closed,

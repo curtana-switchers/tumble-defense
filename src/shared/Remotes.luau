@@ -9,13 +9,13 @@ Remotes.FOLDER_NAME = "Remotes"
 -- Client intents are verbs (`RequestPlaceTower`). Add each new remote here.
 Remotes.NAMES = table.freeze({
 	"RequestSetReady",
-	-- (weaponId) Starter weapon (any in the Studio sandbox). Lobby: any time. Match: build phase at a
+	-- (weaponId) A weapon from the player's pool (any in the Studio sandbox). Lobby: any time. Match: build phase at a
 	-- shop stall (anywhere in the sandbox), LoadoutRules.swapCost coins (free in the sandbox).
 	"RequestEquipWeapon",
-	-- (slot, defenseId) Put a starter trap in starter slot `slot` (LoadoutRules.setStarterTrap). Lobby: any time.
-	-- Match: build phase at a stall, LoadoutRules.swapCost coins unless it only trades two starter slots; in the Studio
+	-- (slot, defenseId) Put a trap from the player's pool in open slot `slot` (LoadoutRules.setTrap). Lobby: any
+	-- time. Match: build phase at a stall, LoadoutRules.swapCost coins unless it only trades two slots; in the Studio
 	-- sandbox any trap in any slot, free.
-	"RequestSetStarterTrap",
+	"RequestSetTrap",
 	-- (aim: unit Vector3) Attack with the equipped weapon toward `aim` (all its strikes). The server finds the hits.
 	"RequestAttack",
 	-- (defenseId, grid, x, z, rotation) Build phase: place a defense with its footprint's first cell at (x, z) on

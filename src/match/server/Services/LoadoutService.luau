@@ -2,10 +2,10 @@
 -- Each match player's loadout: a weapon (held by WeaponService) and Config.LOADOUT_SLOTS trap slots, set as player
 -- attributes (LoadoutRules.slotAttr) for the build menu. Only traps in a player's slots can be placed
 -- (DefenseService.place); defenses already placed stay put when a slot changes. In the build phase the shop's
--- Loadout tab (at a stall, MatchService's `canSwap`) swaps the weapon (RequestEquipWeapon) or a starter trap
--- (RequestSetStarterTrap) for LoadoutRules.swapCost coins: free until wave 1 starts. In the Studio sandbox any weapon or trap goes in any slot
--- for free (LoadoutRules.pool). The shop (ShopService) fills or replaces slots (`setTrap`). Starter picks come from
--- the player's starter pool: the starter forms plus their unlocks (Common.Unlocks); `checkUnlocks` swaps out locked
+-- Loadout tab (at a stall, MatchService's `canSwap`) swaps the weapon (RequestEquipWeapon) or a trap in any open
+-- slot (RequestSetTrap) for LoadoutRules.swapCost coins: free until wave 1 starts. In the Studio sandbox any weapon
+-- or trap goes in any slot for free (LoadoutRules.pool). The shop (ShopService) fills or replaces slots (`setTrap`).
+-- Picks come from the player's pool: the starter forms plus their unlocks (Common.Unlocks); `checkUnlocks` swaps out locked
 -- picks that arrived in teleport data (which passes through the client) once their profile loads, and empties the
 -- slots their account level hasn't opened (LoadoutRules.openSlots; the shop can't fill those either).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -103,7 +103,7 @@ function LoadoutService.checkUnlocks(player: Player)
 		end
 		local new = table.clone(current)
 		local changed = false
-		for index = 1, Config.STARTER_TRAPS do
+		for index = 1, Config.LOADOUT_SLOTS do
 			local id = picks[index]
 			if id and new[index] == id and not UnlockRules.has(unlocks, id) then
 				warn(`[LoadoutService] {player.Name} joined with locked trap {id}`)
@@ -137,7 +137,6 @@ end
 function LoadoutService.start(canSwap: (player: Player) -> boolean, getWave: () -> number, sandbox: boolean)
 	Unlocks.start(false)
 	sandboxMode = sandbox
-	local _, _, limit = LoadoutRules.pool(sandbox)
 	-- Whether `id` is in `player`'s starter pool right now (none of their unlocks until their profile loads).
 	local function inPool(player: Player, id: string): boolean
 		return sandbox or UnlockRules.has(Unlocks.of(player) or {}, id)
@@ -170,8 +169,8 @@ function LoadoutService.start(canSwap: (player: Player) -> boolean, getWave: () 
 		end
 	)
 	RemoteService.listen(
-		"RequestSetStarterTrap",
-		{ Validate.integer(1, limit), Validate.oneOf(LoadoutRules.SANDBOX_TRAPS) },
+		"RequestSetTrap",
+		{ Validate.integer(1, Config.LOADOUT_SLOTS), Validate.oneOf(LoadoutRules.SANDBOX_TRAPS) },
 		function(player, index, id)
 			local own = slots[player]
 			if not own or not canSwap(player) then
@@ -180,7 +179,7 @@ function LoadoutService.start(canSwap: (player: Player) -> boolean, getWave: () 
 			local unlocks = if sandbox then nil else Unlocks.of(player)
 			local open = LoadoutService.openSlots(player)
 			local new, changed =
-				LoadoutRules.setStarterTrap(own, index :: number, id :: Types.DefenseId, sandbox, unlocks, open)
+				LoadoutRules.setTrap(own, index :: number, id :: Types.DefenseId, sandbox, unlocks, open)
 			if new and (not changed or pay(player, id :: string)) then
 				setSlots(player, new)
 			end

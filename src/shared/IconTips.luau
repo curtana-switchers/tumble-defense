@@ -3,7 +3,7 @@
 -- frame in a ScreenGui; not the ones over enemies) for HOVER seconds shows a tooltip with its name and line
 -- (IconInfo, as the Codex). Pressing and holding (touch or mouse) for HOLD seconds shows the same, or over a hold
 -- area (`hold`: a perk card, a perks view row) the area's own tip (the card as sentences), or over a trap or
--- weapon tile (a Form attribute: LoadoutBar.paintIcon, the trap bar) that form in words (FormWords); it goes when
+-- weapon tile (a Form attribute: FormTile) that form in words (FormWords); it goes when
 -- the press ends. A Robux button (a Product attribute: Products.describe) and a hover area (`hold` with `hover`:
 -- the shop's reroll) also show their tip when the mouse rests on them. A press that became a hold never activates the button under it: those buttons are made non-interactable
 -- until it ends, and `wasHold` tells a button's handler too. Icons behind a solid panel are left alone.

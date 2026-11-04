@@ -10,7 +10,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestTestTool = { perSecond = 2, burst = 4 },
 	RequestSetReady = { perSecond = 2, burst = 4 },
 	RequestEquipWeapon = { perSecond = 2, burst = 4 },
-	RequestSetStarterTrap = { perSecond = 3, burst = 5 },
+	RequestSetTrap = { perSecond = 3, burst = 5 },
 	-- Above the fastest weapon's rate; the weapon cooldown is checked separately.
 	RequestAttack = { perSecond = 15, burst = 15 },
 	RequestPlaceDefense = { perSecond = 4, burst = 6 },
@@ -1437,12 +1437,11 @@ Config.WEAPONS = {
 } :: { [string]: Types.WeaponStats }
 Config.DEFAULT_WEAPON = "Unarmed"
 
--- Loadouts (LoadoutRules): a weapon and LOADOUT_SLOTS trap slots, the first STARTER_TRAPS of them free picks from
--- the starter pool. Only the slots a player's account level opens hold anything (LoadoutRules.openSlots: one per
+-- Loadouts (LoadoutRules): a weapon and LOADOUT_SLOTS trap slots, each a pick from the player's pool (starter forms
+-- plus unlocks). Only the slots a player's account level opens hold anything (LoadoutRules.openSlots: one per
 -- level up to all LOADOUT_SLOTS; the Testing Range opens all). DEFAULT_TRAPS fill them when no picks came from the
 -- lobby; a test match (no party) gets TEST_TRAPS, which leaves slots free so the shop can fill them.
 Config.LOADOUT_SLOTS = 6
-Config.STARTER_TRAPS = 3
 Config.DEFAULT_TRAPS = table.freeze({ "ArrowTower" })
 Config.TEST_TRAPS = table.freeze({ "ThornHedge", "ArrowTower", "StoneCrusher", "BatteringRam", "RainCloud" })
 -- Form levels (LevelRules, DESIGN: Saved progression): every weapon and trap form (Unarmed too) earns saved XP from

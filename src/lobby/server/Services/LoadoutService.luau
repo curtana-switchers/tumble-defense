@@ -1,8 +1,8 @@
 --!strict
--- The loadout each lobby player picks at a loadout stall (LoadoutMenu): a starter weapon (WeaponRules.ATTR.Weapon)
--- and starter traps in the first Config.STARTER_TRAPS slots (LoadoutRules.slotAttr; Config.DEFAULT_TRAPS to begin
--- with), only the ones their account level opens (LoadoutRules.openSlots). Changes are free. The starter pool includes the forms the player unlocked (Common.Unlocks; none until their
--- profile loads). QueueService sends both to the match.
+-- The loadout each lobby player picks at a loadout stall (LoadoutMenu): a weapon (WeaponRules.ATTR.Weapon) and
+-- traps in the slots their account level opens (LoadoutRules.slotAttr, LoadoutRules.openSlots; Config.DEFAULT_TRAPS
+-- to begin with), all from their pool: the starter forms plus their unlocks (Common.Unlocks; none until their
+-- profile loads). Changes are free. QueueService sends both to the match.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -27,13 +27,13 @@ function LoadoutService.getWeapon(player: Player): Types.WeaponId
 	return if weapon and UnlockRules.has(unlocksOf(player), weapon) then weapon else Config.DEFAULT_WEAPON
 end
 
--- The starter traps in `player`'s open slots, in slot order.
+-- The traps in `player`'s open slots, in slot order.
 function LoadoutService.getTraps(player: Player): { Types.DefenseId }
 	local attributes = player:GetAttributes()
 	local slots = LoadoutRules.readSlots(attributes)
-	local _, pool, limit = LoadoutRules.pool(false, unlocksOf(player))
+	local _, pool = LoadoutRules.pool(false, unlocksOf(player))
 	local traps = {}
-	for index = 1, math.min(limit, LoadoutRules.openSlots(attributes)) do
+	for index = 1, LoadoutRules.openSlots(attributes) do
 		local id = slots[index]
 		if id and table.find(pool, id) and not table.find(traps, id) then
 			table.insert(traps, id)
@@ -45,7 +45,7 @@ end
 function LoadoutService.start()
 	local function onPlayerAdded(player: Player)
 		player:SetAttribute(WeaponRules.ATTR.Weapon, Config.DEFAULT_WEAPON)
-		for index = 1, Config.STARTER_TRAPS do
+		for index = 1, Config.LOADOUT_SLOTS do
 			player:SetAttribute(LoadoutRules.slotAttr(index), Config.DEFAULT_TRAPS[index])
 		end
 	end
@@ -64,11 +64,11 @@ function LoadoutService.start()
 		end
 	)
 	RemoteService.listen(
-		"RequestSetStarterTrap",
-		{ Validate.integer(1, Config.STARTER_TRAPS), Validate.oneOf(LoadoutRules.SANDBOX_TRAPS) },
+		"RequestSetTrap",
+		{ Validate.integer(1, Config.LOADOUT_SLOTS), Validate.oneOf(LoadoutRules.SANDBOX_TRAPS) },
 		function(player, index, id)
 			local attributes = player:GetAttributes()
-			local new = LoadoutRules.setStarterTrap(
+			local new = LoadoutRules.setTrap(
 				LoadoutRules.readSlots(attributes),
 				index :: number,
 				id :: Types.DefenseId,
@@ -77,7 +77,7 @@ function LoadoutService.start()
 				LoadoutRules.openSlots(attributes)
 			)
 			if new then
-				for slot = 1, Config.STARTER_TRAPS do
+				for slot = 1, Config.LOADOUT_SLOTS do
 					player:SetAttribute(LoadoutRules.slotAttr(slot), new[slot])
 				end
 			end

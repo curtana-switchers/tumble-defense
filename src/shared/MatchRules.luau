@@ -135,7 +135,7 @@ local isSetup = Validate.struct({
 	traps = Validate.optional(
 		Validate.map(
 			Validate.string(20),
-			Validate.array(Validate.oneOf(LoadoutRules.SANDBOX_TRAPS), Config.STARTER_TRAPS),
+			Validate.array(Validate.oneOf(LoadoutRules.SANDBOX_TRAPS), Config.LOADOUT_SLOTS),
 			Config.SURVIVAL_MAX_PLAYERS
 		)
 	),
@@ -143,7 +143,7 @@ local isSetup = Validate.struct({
 
 -- Teleport data that arrived with a player, as a fresh MatchSetup, or nil unless it is one the lobby could
 -- have sent: a known mode and its map (the test range only on Config.RANGE_MAP), a party of 1 to
--- SURVIVAL_MAX_PLAYERS user ids, a weapon and up to Config.STARTER_TRAPS different traps each (locked ones too: the
+-- SURVIVAL_MAX_PLAYERS user ids, a weapon and up to Config.LOADOUT_SLOTS different traps each (locked ones too: the
 -- match checks them against each player's unlocks, LoadoutService.checkUnlocks).
 function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 	if not isSetup(data) then
