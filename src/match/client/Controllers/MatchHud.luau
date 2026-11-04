@@ -80,10 +80,16 @@ local MatchHud = {}
 local comboAt, comboBest, comboScore, comboSoundAt = -math.huge, 1, 0, -math.huge
 local hintAt: number? = nil
 local healthFrame: Frame? = nil
+local promptFrame: Frame? = nil
 
 -- The left column's spot for the player's HP bar and weapon name (WeaponController fills it; it grows to fit).
 function MatchHud.healthSpot(): Frame
 	return healthFrame :: Frame
+end
+
+-- The column under the top bar (Ready, the vote, boss warnings, hints); TutorialHints shows its hints under it.
+function MatchHud.promptSpot(): Frame
+	return promptFrame :: Frame
 end
 
 -- A kill with Combo Multiplier `multiplier` (from the Enemy component).
@@ -207,6 +213,7 @@ function MatchHud.start()
 	prompt.Size = UDim2.fromOffset(TOP_MIN, 0)
 	prompt.AutomaticSize = Enum.AutomaticSize.Y
 	prompt.Parent = top
+	promptFrame = prompt
 	local promptLayout = Instance.new("UIListLayout")
 	promptLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	promptLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center

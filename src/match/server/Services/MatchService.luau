@@ -8,7 +8,9 @@
 -- Each won round but the last opens the Perk phase: every player picks a perk card (PerkService) before the
 -- next build phase, which starts once all have picked or, in a party, Config.PERK_PICK_TIME after the first pick
 -- (MatchRules.perkEndsAt; a perk product's purchase prompt adds some). Everyone ready drops the build timer to 3-2-1. Each run picks a boss (BossRules.pick): its Mini leads the halfway wave and the full
--- one the last (BossRules.waveBoss, BossService), announced in the build phase before (BossNext). Contextual
+-- one the last (BossRules.waveBoss, BossService), announced in the build phase before (BossNext). Below account
+-- level 10 (the match's highest) the run is a tutorial run (Config.TUTORIAL_RUNS, pickRun): fewer, easier waves,
+-- some bosses left out, and cards for what each wave brings in (TutorialNew, shown by TutorialHints). Contextual
 -- Robux offers are OfferService's. The team's Dares add
 -- armor and auras to spawns and pay for their kills.
 -- The match starts when the first party member arrives; others join as they arrive, and until then (or
@@ -88,6 +90,8 @@ type Match = {
 	phaseEndsAt: number,
 	waves: { Types.Wave },
 	wave: number,
+	-- The tutorial level this run plays (Config.TUTORIAL_RUNS, WaveRules.tutorial), or nil for a full run.
+	tutorial: number?,
 	-- The run's boss.
 	boss: Types.BossId,
 	-- The team's score: each kill adds EnemyRules.killScore.
@@ -175,6 +179,49 @@ local function refreshCounts()
 	end
 end
 
+-- Picks the run by the highest account level here (Config.TUTORIAL_RUNS below ACCOUNT_LEVEL.earlyLevels): until
+-- wave 1's combat starts, so party members arriving in the first build phase count. Players whose profile hasn't
+-- loaded yet don't count; with none loaded, it's a full run.
+local function pickRun()
+	if range then
+		return
+	end
+	local top: number? = nil
+	for _, player in match.players do
+		local xp = player:GetAttribute(AccountRules.ATTR.Xp)
+		if typeof(xp) == "number" then
+			top = math.max(top or 1, (AccountRules.level(xp)))
+		end
+	end
+	local level = if top and WaveRules.tutorial(top) then top else nil
+	match.tutorial = level
+	local full = SurvivalWaves[match.setup.map]
+	match.waves = if level then WaveRules.tutorialWaves(full, level) else full
+	state:SetAttribute(ATTR.WaveCount, #match.waves)
+	state:SetAttribute(ATTR.Tutorial, level)
+end
+
+-- The boss sizes this run allows (a tutorial run's `bosses`), or nil for all.
+local function bossSizes(): { Types.BossSize }?
+	local run = match.tutorial and WaveRules.tutorial(match.tutorial)
+	return if run then run.bosses else nil
+end
+
+-- The tutorial cards (Config.TUTORIAL_CARDS) for what wave `wave` brings in that this run's level introduces.
+local function tutorialCards(wave: number): string?
+	local run = match.tutorial and WaveRules.tutorial(match.tutorial)
+	if not run or not match.waves[wave] then
+		return nil
+	end
+	local cards = {}
+	for _, id in WaveRules.firstSeen(match.waves[wave], table.move(match.waves, 1, wave - 1, 1, {})) do
+		if Config.TUTORIAL_CARDS[id] and table.find(run.new, id) then
+			table.insert(cards, id)
+		end
+	end
+	return if #cards > 0 then table.concat(cards, ",") else nil
+end
+
 local function setPhase(phase: Types.MatchPhase, duration: number)
 	match.phase = phase
 	match.phaseEndsAt = if duration > 0 then now() + duration else 0
@@ -186,11 +233,15 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 	end
 	if phase == "Build" then
 		match.wave += 1
+		if match.wave == 1 then
+			pickRun()
+		end
 		PlayerService.healAll()
 		DefenseService.restore()
 		-- Warns the team of the boss leading the coming wave.
-		local size: Types.BossSize? = BossRules.waveBoss(match.wave, #match.waves)
+		local size: Types.BossSize? = BossRules.waveBoss(match.wave, #match.waves, bossSizes())
 		state:SetAttribute(ATTR.BossNext, if size then BossRules.displayName(match.boss, size) else nil)
+		state:SetAttribute(ATTR.TutorialNew, tutorialCards(match.wave))
 		state:SetAttribute(ATTR.BossNextMini, if size == "Mini" then true else nil)
 		for _, player in match.players do
 			player:SetAttribute(ATTR.Ready, false)
@@ -201,26 +252,26 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		end
 	elseif phase == "Combat" then
 		DefenseService.settle()
-		local players = #match.players
-		-- New players' runs are easier (Config.NEW_PLAYER_RAMP), by the highest level here.
-		local top = 1
-		for _, player in match.players do
-			local xp = player:GetAttribute(AccountRules.ATTR.Xp)
-			top = math.max(top, (AccountRules.level(if typeof(xp) == "number" then xp else 0)))
+		if match.wave == 1 then
+			pickRun()
 		end
-		local ramp = WaveRules.rampScale(top)
+		local players = #match.players
+		-- Tutorial runs are easier (Config.TUTORIAL_RUNS toughness).
+		local run = match.tutorial and WaveRules.tutorial(match.tutorial)
+		local ramp = if run then run.toughness else 1
 		match.spawns = WaveRules.schedule(match.waves[match.wave], WaveRules.countScale(players) * ramp)
 		EnemyService.setToughness(
 			WaveRules.hpScale(match.wave, players) * ramp,
 			WaveRules.hpScale(match.wave, players, true) * ramp
 		)
-		local size: Types.BossSize? = BossRules.waveBoss(match.wave, #match.waves)
+		local size: Types.BossSize? = BossRules.waveBoss(match.wave, #match.waves, bossSizes())
 		if size then
 			local kind: Types.EnemyKind = Config.BOSSES[match.boss].kind
 			match.spawns = WaveRules.withBoss(match.spawns, kind, size, Config.BOSS_SPAWN_DELAY)
 		end
 		state:SetAttribute(ATTR.BossNext, nil)
 		state:SetAttribute(ATTR.BossNextMini, nil)
+		state:SetAttribute(ATTR.TutorialNew, nil)
 		match.nextSpawn = 1
 		match.combatStartedAt = now()
 		StatsService.begin()
@@ -360,6 +411,14 @@ local function addPlayer(player: Player)
 	table.insert(match.players, player)
 	match.awaiting[player.UserId] = nil
 	player:SetAttribute(ATTR.InMatch, true)
+	-- The run follows the highest level here until wave 1's combat (pickRun), and profiles load after arrival.
+	local function repick()
+		if match.wave <= 1 and (match.phase == "Build" or match.phase == "Idle") then
+			pickRun()
+		end
+	end
+	player:GetAttributeChangedSignal(AccountRules.ATTR.Xp):Connect(repick)
+	repick()
 	if run then
 		print(`[MatchService] {player.Name} rejoined on wave {match.wave}`)
 		Analytics.event(player, "Rejoined", match.wave)

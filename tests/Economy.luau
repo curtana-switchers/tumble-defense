@@ -1,7 +1,7 @@
 --!strict
 -- The progression pacing model (0.4.7.1, levels and picks 0.4.10.0): how many runs a player needs for their first
 -- Cog unlock, every unlock, account levels 10 and 30, and a form's level 10, from the real rules and Config. Below
--- level 10 every finished run is one level (AccountRules.gain) and enemies are fewer (WaveRules.rampScale). Paste
+-- level 10 every finished run is one level (AccountRules.gain) and runs are tutorial runs (WaveRules.tutorial). Paste
 -- into MCP execute_luau (Server, during a playtest: Edit mode can serve a stale module). Returns markdown, the
 -- assumptions first.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,17 +21,27 @@ local GOAL_RUNS = 2 -- runs a day it takes to finish the day's goals
 local DAYS = 400
 local SCENARIOS = { { perDay = 1, winRate = 0.5 }, { perDay = 3, winRate = 0.5 }, { perDay = 5, winRate = 0.7 } }
 
--- Enemies, Elites and bosses in a whole run with `players` players, the highest at account level `level`.
+-- The run's waves, toughness and boss sizes when the highest account level is `level` (a tutorial run below 10).
 local waves = SurvivalWaves[Config.SURVIVAL_MAP]
+local function runOf(level: number?): ({ any }, number, { any }?)
+	local run = level and WaveRules.tutorial(level)
+	if run and level then
+		return WaveRules.tutorialWaves(waves, level), run.toughness, run.bosses
+	end
+	return waves, 1, nil
+end
+
+-- Enemies, Elites and bosses in a whole run with `players` players, the highest at account level `level`.
 local function runKills(players: number, level: number?): (number, number, number)
 	local kills, elites, bosses = 0, 0, 0
-	local scale = WaveRules.countScale(players) * WaveRules.rampScale(level or Config.ACCOUNT_LEVEL.earlyLevels)
-	for i, wave in waves do
+	local list, toughness, sizes = runOf(level)
+	local scale = WaveRules.countScale(players) * toughness
+	for i, wave in list do
 		for _, spawn in WaveRules.schedule(wave, scale) do
 			kills += 1
 			elites += if spawn.elite then 1 else 0
 		end
-		bosses += if BossRules.waveBoss(i, #waves) then 1 else 0
+		bosses += if BossRules.waveBoss(i, #list, sizes) then 1 else 0
 	end
 	return kills, elites, bosses
 end
@@ -96,9 +106,11 @@ for _, scenario in SCENARIOS do
 		for run = 1, scenario.perDay do
 			runs += 1
 			local won = math.floor(runs * scenario.winRate) > math.floor((runs - 1) * scenario.winRate)
-			local cleared = if won then #waves else LOSS_WAVES
-			local share = cleared / #waves
-			local kills, elites, bosses = runKills(1, (AccountRules.level(xp)))
+			local level = AccountRules.level(xp)
+			local count = #(runOf(level))
+			local cleared = if won then count else math.min(LOSS_WAVES, count - 1)
+			local share = cleared / count
+			local kills, elites, bosses = runKills(1, level)
 			counters.wins += if won then 1 else 0
 			counters.waves += cleared
 			counters.kills += kills * share

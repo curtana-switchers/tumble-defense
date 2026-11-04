@@ -9,13 +9,17 @@ local BossRules = {}
 
 -- The boss wave `wave` of `count` sends, if any: the Full boss leads the last wave, its Mini the halfway one
 -- (with at least 4 waves, so the two stay apart).
-function BossRules.waveBoss(wave: number, count: number): Types.BossSize?
+function BossRules.waveBoss(wave: number, count: number, sizes: { Types.BossSize }?): Types.BossSize?
+	local size: Types.BossSize? = nil
 	if wave == count then
-		return "Full"
+		size = "Full"
 	elseif count >= 4 and wave == math.floor(count / 2) then
-		return "Mini"
+		size = "Mini"
 	end
-	return nil
+	if size and sizes and not table.find(sizes, size) then
+		return nil
+	end
+	return size
 end
 
 -- The run's boss, picked at random from Config.BOSS_ORDER (`roll` in [0, 1), default math.random()).

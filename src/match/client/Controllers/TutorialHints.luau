@@ -1,0 +1,187 @@
+--!strict
+-- Tutorial hints (DESIGN: Tutorial runs, Config.TUTORIAL_RUNS): below account level ACCOUNT_LEVEL.earlyLevels the
+-- player sees their own level's hints, one at a time, each when its wave and phase come up, for SHOW_TIME or until
+-- tapped. In a tutorial run's build phase the cards for what the coming wave brings in (MatchRules.ATTR.TutorialNew,
+-- Config.TUTORIAL_CARDS) go first; tapping a card opens the Codex. A phase change drops what is left of the last
+-- phase's hints. They show under the HUD's prompt column (MatchHud.promptSpot), or at the bottom over the perk pick.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
+local CodexMenu = require(ReplicatedStorage.Shared.CodexMenu)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Icons = require(ReplicatedStorage.Shared.Icons)
+local MatchHud = require(script.Parent.MatchHud)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local Sounds = require(script.Parent.Parent.Sounds)
+local Ui = require(ReplicatedStorage.Shared.Ui)
+
+local ATTR = MatchRules.ATTR
+local COLOR = Ui.COLOR
+local SHOW_TIME = 9
+local FADE_TIME = 0.25
+-- In panel pixels: the hint's size and its icon's.
+local WIDTH = 380
+local HEIGHT = 60
+local ICON = 36
+-- Over the perk pick and offer cards, under the stats and end screens.
+local ORDER = 9
+
+type Hint = { key: string, icon: string, text: string, codex: boolean }
+
+local TutorialHints = {}
+
+function TutorialHints.start()
+	local player = Players.LocalPlayer
+	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
+	if state:GetAttribute(ATTR.Range) == true then
+		return
+	end
+
+	local gui = Ui.screen("TutorialHints", ORDER)
+	local panel = Ui.panel(gui, "Hint")
+	panel.AnchorPoint = Vector2.new(0.5, 0)
+	panel.Size = UDim2.fromOffset(WIDTH, HEIGHT)
+	panel.BackgroundColor3 = COLOR.Ink
+	panel.Visible = false
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = COLOR.Coin
+	stroke.Thickness = 2
+	stroke.Parent = panel
+	Ui.scaled(panel)
+	local icon = Icons.make(panel, "Coin", ICON)
+	icon.Position = UDim2.fromOffset(Ui.PAD + ICON / 2, HEIGHT / 2)
+	local label = Ui.label(panel, "Text", nil, "Body")
+	label.Position = UDim2.fromOffset(2 * Ui.PAD + ICON, 0)
+	label.Size = UDim2.fromOffset(WIDTH - 3 * Ui.PAD - ICON, HEIGHT)
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.TextWrapped = true
+	local tap = Instance.new("TextButton")
+	tap.Name = "Tap"
+	tap.BackgroundTransparency = 1
+	tap.Text = ""
+	tap.Size = UDim2.fromScale(1, 1)
+	tap.ZIndex = 5
+	tap.Parent = panel
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	local queue: { Hint } = {}
+	local queued: { [string]: true } = {}
+	local shown: Hint? = nil
+	local shownAt = 0
+
+	local function push(hint: Hint)
+		if not queued[hint.key] then
+			queued[hint.key] = true
+			table.insert(queue, hint)
+		end
+	end
+
+	local function nextHint()
+		shown = table.remove(queue, 1)
+		shownAt = os.clock()
+		if shown then
+			Icons.paint(icon, shown.icon :: any)
+			label.Text = if shown.codex then `{shown.text} · tap for the Codex` else shown.text
+			Sounds.play("UiClick")
+		end
+		panel.Visible = shown ~= nil
+	end
+
+	local function phase(): string
+		return state:GetAttribute(ATTR.Phase) :: string? or ""
+	end
+
+	-- The cards for what the coming wave brings in.
+	local function pushCards()
+		local ids = state:GetAttribute(ATTR.TutorialNew)
+		if phase() ~= "Build" or typeof(ids) ~= "string" then
+			return
+		end
+		-- Cards go first, before this phase's hints.
+		local at = 1
+		for _, id in string.split(ids, ",") do
+			local card = Config.TUTORIAL_CARDS[id]
+			local key = `card:{id}`
+			if card and not queued[key] then
+				queued[key] = true
+				table.insert(queue, at, { key = key, icon = card.icon, text = card.text, codex = true })
+				at += 1
+			end
+		end
+	end
+
+	-- This phase's hints for the player's level (again once the profile loads: queued ones aren't repeated).
+	local function pushHints()
+		local now, wave = phase(), state:GetAttribute(ATTR.Wave) :: number? or 0
+		local xp = player:GetAttribute(AccountRules.ATTR.Xp)
+		local level = if typeof(xp) == "number" then AccountRules.level(xp) else nil
+		local run = level and Config.TUTORIAL_RUNS[level]
+		if not run then
+			return
+		end
+		for index, hint in run.hints do
+			if hint.wave == wave and hint.phase == now then
+				push({ key = `{level}:{index}:{wave}`, icon = hint.icon, text = hint.text, codex = false })
+			end
+		end
+	end
+
+	-- Phase and Wave change one after the other, so a new phase is a new pair of the two.
+	local lastPair = ""
+	local function onPhase()
+		local pair = `{phase()}:{state:GetAttribute(ATTR.Wave)}`
+		if pair == lastPair then
+			return
+		end
+		lastPair = pair
+		table.clear(queue)
+		shown = nil
+		panel.Visible = false
+		pushCards()
+		pushHints()
+	end
+
+	state:GetAttributeChangedSignal(ATTR.Phase):Connect(onPhase)
+	state:GetAttributeChangedSignal(ATTR.Wave):Connect(onPhase)
+	state:GetAttributeChangedSignal(ATTR.TutorialNew):Connect(pushCards)
+	player:GetAttributeChangedSignal(AccountRules.ATTR.Xp):Connect(pushHints)
+	onPhase()
+
+	tap.Activated:Connect(function()
+		if shown and shown.codex then
+			CodexMenu.setOpen(true)
+		end
+		nextHint()
+	end)
+
+	RunService.RenderStepped:Connect(function()
+		local clock = os.clock()
+		if (shown and clock - shownAt > SHOW_TIME) or (not shown and #queue > 0) then
+			nextHint()
+		end
+		if not shown then
+			return
+		end
+		local fade = math.clamp((SHOW_TIME - (clock - shownAt)) / FADE_TIME, 0, 1)
+		panel.BackgroundTransparency = 0.1 + 0.9 * (1 - fade)
+		label.TextTransparency = 1 - fade
+		stroke.Transparency = 1 - fade
+		-- Under the prompt column, or near the bottom over the full-screen perk pick.
+		local offset = gui.AbsolutePosition
+		if phase() == "Perk" then
+			panel.AnchorPoint = Vector2.new(0.5, 1)
+			panel.Position = UDim2.new(0.5, 0, 1, -Ui.MARGIN)
+		else
+			local spot = MatchHud.promptSpot()
+			panel.AnchorPoint = Vector2.new(0.5, 0)
+			panel.Position = UDim2.fromOffset(
+				spot.AbsolutePosition.X + spot.AbsoluteSize.X / 2 - offset.X,
+				spot.AbsolutePosition.Y + spot.AbsoluteSize.Y + Ui.GAP - offset.Y
+			)
+		end
+	end)
+end
+
+return TutorialHints

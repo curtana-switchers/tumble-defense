@@ -708,6 +708,17 @@ export type WaveGroup = {
 -- One combat phase. Its groups spawn side by side.
 export type Wave = { WaveGroup }
 
+-- A tutorial run (Config.TUTORIAL_RUNS). `new` holds enemy kinds, ArmorIds, AuraIds and "Elite".
+export type TutorialHint = { wave: number, phase: MatchPhase, icon: string, text: string }
+export type TutorialRun = {
+	waves: number,
+	toughness: number,
+	new: { string },
+	bosses: { BossSize },
+	hints: { TutorialHint },
+}
+export type TutorialCard = { icon: string, text: string }
+
 -- One enemy due `at` seconds after the combat phase starts. See WaveRules.
 export type WaveSpawn = {
 	at: number,

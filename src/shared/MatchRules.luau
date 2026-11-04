@@ -19,7 +19,8 @@ MatchRules.STATE_FOLDER = "MatchState"
 --     Sandbox (true in a Studio test match and the test range: LoadoutRules.pool, Config.SANDBOX_COINS; set before it replicates),
 --     Range (true in the test range, mode "Range"; its lanes are RangeRules attributes here),
 --     BossNext (in the build phase: the name of the boss leading the coming wave, nil for none), BossNextMini (true
---     when that is a Mini)
+--     when that is a Mini), Tutorial (the tutorial level this run plays, Config.TUTORIAL_RUNS; nil for a full run),
+--     TutorialNew (in a tutorial run's build phase: Config.TUTORIAL_CARDS ids the coming wave brings in, comma-joined)
 --   Player: InMatch, Ready, SurrenderVote (true/false in the running vote, nil = not voted), BuyInDeclined
 -- Times are workspace:GetServerTimeNow() values; 0 means no timer.
 MatchRules.ATTR = table.freeze({
@@ -47,6 +48,8 @@ MatchRules.ATTR = table.freeze({
 	Range = "Range",
 	BossNext = "BossNext",
 	BossNextMini = "BossNextMini",
+	Tutorial = "Tutorial",
+	TutorialNew = "TutorialNew",
 	BuyInDeclined = "BuyInDeclined",
 })
 

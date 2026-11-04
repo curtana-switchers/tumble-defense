@@ -1498,10 +1498,175 @@ Config.LEVEL_PICKS = table.freeze({
 	[9] = table.freeze({ "Snare", "HotCoals" }),
 	[10] = table.freeze({ "Ballista", "FrostGargoyle" }),
 } :: { [number]: { string } })
--- New-player ramp (2026-11-04 review, until tutorial runs): below ACCOUNT_LEVEL.earlyLevels, enemy HP and counts
--- are multiplied by `first` at level 1, rising evenly to 1 at earlyLevels, by the highest level in the match.
--- Provisional.
-Config.NEW_PLAYER_RAMP = table.freeze({ first = 0.55 })
+-- Tutorial runs (DESIGN: Tutorial runs; user 2026-11-04, numbers provisional): while the highest account level in
+-- a match is below ACCOUNT_LEVEL.earlyLevels, the run is TUTORIAL_RUNS[that level] (WaveRules.tutorialWaves): the
+-- map's first `waves` waves, keeping only the enemy kinds, armor pieces, auras and Elites (`"Elite"`) brought in
+-- by this level's `new` or an earlier one's, enemy HP and counts times `toughness`, and only the boss sizes in
+-- `bosses`. A `new` thing with a TUTORIAL_CARDS entry gets a card the build phase before the wave it first comes
+-- in. Each player sees their own level's `hints`, each in the build, combat or perk phase of wave `wave`, in order.
+Config.TUTORIAL_RUNS = table.freeze({
+	[1] = {
+		waves = 4,
+		toughness = 0.6,
+		new = { "Goblin", "Orc" },
+		bosses = {},
+		hints = {
+			{
+				wave = 1,
+				phase = "Build",
+				icon = "Place",
+				text = "Pick the Arrow Tower below, then place it beside the path",
+			},
+			{
+				wave = 1,
+				phase = "Build",
+				icon = "Core",
+				text = "Enemies walk to your Core: the run is lost if it breaks",
+			},
+			{ wave = 1, phase = "Build", icon = "Clock", text = "Done building? Press Ready to start the wave" },
+			{ wave = 1, phase = "Combat", icon = "Knockback", text = "Hit enemies with your fists to knock them back" },
+			{ wave = 1, phase = "Perk", icon = "Boon", text = "Pick a perk: it lasts the whole run" },
+			{ wave = 2, phase = "Build", icon = "Coin", text = "Kills pay coins: spend them on more towers" },
+			{ wave = 3, phase = "Build", icon = "Upgrade", text = "Select a tower you placed to upgrade it" },
+		},
+	},
+	[2] = {
+		waves = 5,
+		toughness = 0.65,
+		new = { "Ogre" },
+		bosses = {},
+		hints = {
+			{ wave = 1, phase = "Build", icon = "Trap", text = "A new slot: your new trap is in the trap bar" },
+			{
+				wave = 1,
+				phase = "Build",
+				icon = "Knockback",
+				text = "Knock enemies into pits and walls for big damage",
+			},
+			{ wave = 2, phase = "Build", icon = "Launch", text = "Put knocks where they throw enemies into a pit" },
+		},
+	},
+	[3] = {
+		waves = 5,
+		toughness = 0.7,
+		new = {},
+		bosses = {},
+		hints = {
+			{ wave = 1, phase = "Build", icon = "Wet", text = "Traps and weapons put statuses on enemies" },
+			{
+				wave = 1,
+				phase = "Build",
+				icon = "Combo",
+				text = "Two statuses together set off a combo: Wet + Shock, Wet + Ice",
+			},
+			{
+				wave = 2,
+				phase = "Build",
+				icon = "Synergy",
+				text = "Pair a trap that sets a status with one that sets off a combo",
+			},
+		},
+	},
+	[4] = {
+		waves = 6,
+		toughness = 0.75,
+		new = { "Helmet" },
+		bosses = { "Mini" },
+		hints = {
+			{
+				wave = 1,
+				phase = "Build",
+				icon = "Swap",
+				text = "A new weapon! Swap it in at the shop stall's Loadout tab",
+			},
+			{ wave = 1, phase = "Build", icon = "Trap", text = "An empty slot: buy a trap for it at the shop stall" },
+			{ wave = 2, phase = "Build", icon = "Dice", text = "Nothing you like in the shop? Reroll it for coins" },
+			{
+				wave = 3,
+				phase = "Build",
+				icon = "Boss",
+				text = "A boss leads the next wave: get your best traps ready",
+			},
+		},
+	},
+	[5] = {
+		waves = 6,
+		toughness = 0.8,
+		new = { "GoblinArcher", "Shield", "Chestplate" },
+		bosses = { "Mini" },
+		hints = {
+			{
+				wave = 1,
+				phase = "Build",
+				icon = "Sell",
+				text = "Select a trap you placed to sell it, then build it elsewhere",
+			},
+			{ wave = 2, phase = "Build", icon = "Rusted", text = "Heavy hits and Rusted enemies break armor fast" },
+		},
+	},
+	[6] = {
+		waves = 7,
+		toughness = 0.85,
+		new = { "Swift", "Jamming" },
+		bosses = { "Mini" },
+		hints = {
+			{
+				wave = 1,
+				phase = "Build",
+				icon = "Tier",
+				text = "Upgrade your best traps instead of spreading coins thin",
+			},
+			{ wave = 1, phase = "Perk", icon = "Synergy", text = "Perks that match your traps and weapon count most" },
+		},
+	},
+	[7] = {
+		waves = 8,
+		toughness = 0.88,
+		new = { "OrcShaman", "Elite" },
+		bosses = { "Mini", "Full" },
+		hints = {
+			{
+				wave = 1,
+				phase = "Build",
+				icon = "Boss",
+				text = "A full boss leads the last wave: bosses shrug off most knocks",
+			},
+		},
+	},
+	[8] = {
+		waves = 9,
+		toughness = 0.9,
+		new = { "Mending", "Warding", "Gloom" },
+		bosses = { "Mini", "Full" },
+		hints = {
+			{
+				wave = 1,
+				phase = "Build",
+				icon = "Synergy",
+				text = "Your weapon sets statuses too: pair it with your traps",
+			},
+		},
+	},
+	[9] = {
+		waves = 10,
+		toughness = 0.92,
+		new = {},
+		bosses = { "Mini", "Full" },
+		hints = {
+			{ wave = 1, phase = "Build", icon = "Trophy", text = "Your last training run: next come the full runs" },
+		},
+	},
+} :: { [number]: Types.TutorialRun })
+-- The cards for things a tutorial run brings in (TUTORIAL_RUNS `new`): an Icons kind and a short line.
+Config.TUTORIAL_CARDS = table.freeze({
+	Ogre = { icon = "Big", text = "New: Ogres · big, tough and hard to knock" },
+	Helmet = { icon = "Armor", text = "New: armor · takes hits before the enemy does" },
+	GoblinArcher = { icon = "Ranged", text = "New: Goblin Archers · they shoot you from afar" },
+	Shield = { icon = "Armor", text = "New: shields and chestplates · more armor to break" },
+	Swift = { icon = "Aura", text = "New: auras · they help the enemies near them, so kill them first" },
+	OrcShaman = { icon = "Caster", text = "New: Orc Shamans · they cast spells" },
+	Elite = { icon = "Elite", text = "New: Elites · bigger and tougher, each with a trait" },
+} :: { [string]: Types.TutorialCard })
 -- Titles, by TitleId: their text. One equipped title shows over your head (Common.Titles). Earned from the reward
 -- track and achievements (Config.ACHIEVEMENTS); pass titles come later.
 Config.TITLES = table.freeze({
