@@ -1,6 +1,6 @@
 --!strict
 -- In the build phase, the build menu and placement (the coin counter is MatchHud's). Aiming always uses the
--- crosshair at screen center. C and the trap bar's weapon slot open the shop's Loadout tab at a stall (ShopMenu:
+-- crosshair at screen center. C opens the shop's Loadout tab at a stall (ShopMenu:
 -- weapon and starter traps, LoadoutRules.swapCost); in the Studio sandbox they open the loadout menu instead
 -- (LoadoutMenu, every weapon and trap) and free the cursor (CameraController.setMenuOpen); C again, its Close
 -- button, leaving the build phase or another menu closing it (ShopMenu) closes it. While it or the shop is open,
@@ -31,8 +31,8 @@
 -- preview moves to the tapped cell (Place, Turn and Cancel buttons; Line starts a line at it for a `line` defense,
 -- then taps pick its end), or a tapped defense gets its card (tapping
 -- off it goes back to the crosshair; in combat only a tap shows a card, and an attack clears it).
--- Layout (phone-first): the trap bar along the bottom: the equipped weapon (its model; tap or C opens the shop's
--- Loadout tab), then a fingertip-sized slot per trap and, set apart, the always-there defenses (each its model over its
+-- Layout (phone-first): the trap bar along the bottom: the equipped weapon (its model, shown only; C opens the
+-- shop's Loadout tab), then a fingertip-sized slot per trap and, set apart, the always-there defenses (each its model over its
 -- price, its key with a keyboard), with the hint over it; centred, or on touch screens kept left of the touch
 -- controls. It hides while a menu is open (the shop, the loadout ...). Placing a defense puts the pick away; a
 -- quick right-click cancels, holding it (to aim) doesn't. The card takes the bar's place on short screens and sits
@@ -290,7 +290,7 @@ function BuildController.start()
 		return menu ~= nil
 	end
 
-	-- C and the weapon slot: the sandbox's loadout menu, else the shop's Loadout tab.
+	-- C: the sandbox's loadout menu, else the shop's Loadout tab.
 	local function toggleKit()
 		if sandbox then
 			setMenu(not menuOpen)
@@ -359,8 +359,9 @@ function BuildController.start()
 	end
 	divider(2)
 	divider(Config.LOADOUT_SLOTS + 2)
-	-- The equipped weapon (opens the loadout menu), then a slot button per defense: its model over its price.
+	-- The equipped weapon (shown only), then a slot button per defense: its model over its price.
 	local kitButton = Ui.button(panel, "Weapon")
+	kitButton.AutoButtonColor = false
 	kitButton.Position = UDim2.fromOffset(slotAt(1), Ui.PAD)
 	kitButton.Size = UDim2.fromOffset(SLOT, SLOT_HEIGHT)
 	local weaponView = Thumbnail.new(kitButton)
@@ -370,7 +371,6 @@ function BuildController.start()
 	local weaponShown: string? = nil
 	local kitKey = keyTab(kitButton)
 	kitKey.Text = MENU_KEY.Name
-	kitButton.Activated:Connect(toggleKit)
 	local buttons: { TextButton } = {}
 	local slotViews: { ViewportFrame } = {}
 	local slotKeys: { TextLabel } = {}

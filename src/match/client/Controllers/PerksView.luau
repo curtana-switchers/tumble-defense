@@ -1,11 +1,12 @@
 --!strict
--- The perks view: every perk the player holds for the run, opened at any time in the build and combat phases from
--- the HUD's Perks button (MatchHud, beside Surrender) or key Z, and closed the same way or on its Close button.
+-- The perks view: every perk the player holds for the run, in the build and combat phases: shown while Z is held,
+-- or toggled by the match menu's Perks button (MatchHud) and closed the same way or on its Close button.
 -- A scrolling list in sections: the weapon's threads (Techniques, Infusions, Synergies; ones the current weapon
 -- can't use marked idle), trap Specializations by form, run Boons, and the team's Dares (MatchState). Each row
 -- has its kind's badge (PerkMenu.KIND_COLOR, Icons), name, what it goes on, effect and tradeoff. It frees the
--- cursor while open (CameraController.setMenuOpen) and closes when the HUD hides. Phone-first: as tall as the
--- screen allows (Ui.fitHeight), the X inside its corner.
+-- cursor while opened by its button (CameraController.setMenuOpen; held, it doesn't) and closes when the HUD hides.
+-- Phone-first: the shop's size (Ui.fullScreen, LoadoutMenu.SIZE) over a backdrop that hides the HUD, the X inside
+-- its corner.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PerkMenu = require(script.Parent.PerkMenu)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
@@ -26,8 +28,6 @@ local PERK = PerkRules.ATTR
 local COLOR = Ui.COLOR
 local KEY = Enum.KeyCode.Z
 local MENU = "Perks"
-local WIDTH = 560
-local MAX_HEIGHT = 440
 -- Where the list starts, under the header row with the X.
 local LIST_Y = Ui.PAD + Ui.TOUCH + Ui.GAP
 local HEADER_HEIGHT = 26
@@ -36,8 +36,10 @@ local BADGE = 40
 
 local PerksView = {}
 
-local open = false
-local setOpen: (boolean) -> () = function() end
+-- Shown while the key is held, or toggled by the menu's button.
+local held = false
+local toggled = false
+local update: () -> () = function() end
 
 -- What the player holds, in view order.
 type Entry = { perk: Types.PerkId, target: string, idle: boolean }
@@ -99,18 +101,20 @@ function PerksView.count(): number
 	if last and last.perks == perks and last.dares == dares then
 		return last.count
 	end
-	local set, held = heldNow()
-	local count = #PerkRules.cardsOf(set) + #held
+	local set, teamDares = heldNow()
+	local count = #PerkRules.cardsOf(set) + #teamDares
 	counted = { perks = perks, dares = dares, count = count }
 	return count
 end
 
 function PerksView.isOpen(): boolean
-	return open
+	return held or toggled
 end
 
+-- Opens or closes it as the menu's button does.
 function PerksView.toggle()
-	setOpen(not open)
+	toggled = not toggled
+	update()
 end
 
 -- `key` for the HUD button's hint.
@@ -172,14 +176,9 @@ function PerksView.start()
 	local gui = Ui.screen("PerksView", 9)
 	gui.Enabled = false
 	local panel = Ui.menu(gui, "Perks", "Your perks")
-	-- Centred, under the match's top bar.
-	Ui.belowTop(panel)
-	local function fit()
-		panel.Size = UDim2.fromOffset(WIDTH, math.min(MAX_HEIGHT, Ui.fitHeight()))
-	end
-	fit()
-	Ui.onScale(fit)
 	Ui.scaled(panel)
+	-- The list fills it at any size.
+	Ui.fullScreen(panel, function() end, LoadoutMenu.SIZE)
 	local close = Ui.closeButton(panel)
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "List"
@@ -207,7 +206,7 @@ function PerksView.start()
 	end
 
 	local function refresh()
-		if not open then
+		if not PerksView.isOpen() then
 			return
 		end
 		for _, child in list:GetChildren() do
@@ -229,34 +228,43 @@ function PerksView.start()
 		empty.Visible = #sections == 0
 	end
 
-	setOpen = function(want: boolean)
-		if want == open then
-			return
+	update = function()
+		if not inPlay() then
+			held, toggled = false, false
 		end
-		open = want
-		gui.Enabled = want
-		CameraController.setMenuOpen(MENU, want)
-		if want then
-			fit()
-			list.CanvasPosition = Vector2.zero
-			refresh()
+		local open = PerksView.isOpen()
+		if gui.Enabled ~= open then
+			gui.Enabled = open
+			if open then
+				list.CanvasPosition = Vector2.zero
+				refresh()
+			end
 		end
+		CameraController.setMenuOpen(MENU, toggled)
 	end
 
 	close.Activated:Connect(function()
-		setOpen(false)
+		held, toggled = false, false
+		update()
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if not processed and input.KeyCode == KEY and (open or inPlay()) then
-			PerksView.toggle()
+		if not processed and input.KeyCode == KEY and inPlay() then
+			held = true
+			update()
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.KeyCode == KEY and held then
+			held = false
+			update()
 		end
 	end)
 	player:GetAttributeChangedSignal(PERK.Perks):Connect(refresh)
 	player:GetAttributeChangedSignal(WeaponRules.ATTR.Weapon):Connect(refresh)
 	state:GetAttributeChangedSignal(PERK.Dares):Connect(refresh)
 	RunService.Heartbeat:Connect(function()
-		if open and not inPlay() then
-			setOpen(false)
+		if PerksView.isOpen() and not inPlay() then
+			update()
 		end
 	end)
 end

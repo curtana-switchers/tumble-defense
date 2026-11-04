@@ -13,8 +13,8 @@
 -- A banner announces each wave and each cleared wave.
 -- The Menu button in the top right bar opens the match menu: Perks (key Z, PerksView), Stats (key Tab held,
 -- StatsView) and Surrender (key P), which asks in the confirm box before it starts a vote (RequestSurrender).
--- With a keyboard (and the Key hints setting on) the same three are buttons with their keys in the bottom right
--- corner, so every key shows on screen.
+-- With a keyboard (and the Key hints setting on) the same three are listed with their keys in the bottom right
+-- corner, as text, so every key shows on screen.
 -- Hidden once the match ends (EndScreen takes over). Reads the attributes MatchService sets (MatchRules.ATTR).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -68,8 +68,10 @@ local PURSE_WIDTH = 136
 local VOTE_WIDTH = 380
 local VOTE_TEXT = 176
 local MENU_WIDTH = 320
--- The keyboard corner's button width.
-local KEYS_WIDTH = 170
+-- The keyboard corner's width and line height; the gap over Surrender in the match menu.
+local KEYS_WIDTH = 200
+local KEYS_LINE = 22
+local MENU_SPACER = 14
 local MENU_ORDER = 7
 
 local MatchHud = {}
@@ -275,38 +277,40 @@ function MatchHud.start()
 	end)
 
 	-- The match menu, opened by the Menu button in the top right bar: the close X alone in the header row, Perks
-	-- and Stats side by side under it, Surrender under them.
+	-- and Stats each on a row under it, then a spacer and Surrender.
 	local menuGui = Ui.screen("MatchMenu", MENU_ORDER)
 	menuGui.Enabled = false
 	local menu = Ui.menu(menuGui, "Menu", "MENU")
 	local menuRow = Ui.TOUCH + Ui.GAP
-	menu.Size = UDim2.fromOffset(MENU_WIDTH, 2 * Ui.PAD + 3 * menuRow - Ui.GAP)
+	menu.Size = UDim2.fromOffset(MENU_WIDTH, 2 * Ui.PAD + 4 * menuRow - Ui.GAP + MENU_SPACER)
 	Ui.scaled(menu)
 	Ui.belowTop(menu)
 	Ui.backdrop(menu)
 	local menuClose = Ui.closeButton(menu)
-	local perksButton = Ui.rowButton(menu, "Perks", MENU_WIDTH, 1, 2, Ui.PAD + menuRow, Ui.TOUCH)
-	local statsButton = Ui.rowButton(menu, "Stats", MENU_WIDTH, 2, 2, Ui.PAD + menuRow, Ui.TOUCH)
-	local surrenderButton = Ui.rowButton(menu, "Surrender", MENU_WIDTH, 1, 1, Ui.PAD + 2 * menuRow, Ui.TOUCH)
+	local perksButton = Ui.rowButton(menu, "Perks", MENU_WIDTH, 1, 1, Ui.PAD + menuRow, Ui.TOUCH)
+	local statsButton = Ui.rowButton(menu, "Stats", MENU_WIDTH, 1, 1, Ui.PAD + 2 * menuRow, Ui.TOUCH)
+	local surrenderButton =
+		Ui.rowButton(menu, "Surrender", MENU_WIDTH, 1, 1, Ui.PAD + 3 * menuRow + MENU_SPACER, Ui.TOUCH)
 	menuGui.Parent = player:WaitForChild("PlayerGui")
 
-	-- With a keyboard: the same three in the bottom right corner, each showing its key.
+	-- With a keyboard: the same three in the bottom right corner as text, each with its key.
 	local keys = Instance.new("Frame")
 	keys.Name = "Keys"
 	keys.BackgroundTransparency = 1
 	keys.AnchorPoint = Vector2.one
 	keys.Position = UDim2.new(1, -Ui.MARGIN, 1, -Ui.MARGIN)
-	keys.Size = UDim2.fromOffset(KEYS_WIDTH, 3 * menuRow - Ui.GAP)
+	keys.Size = UDim2.fromOffset(KEYS_WIDTH, 3 * KEYS_LINE)
 	keys.Parent = gui
 	Ui.scaled(keys)
-	local keyButtons: { TextButton } = {}
+	local keyLines: { TextLabel } = {}
 	for index, name in { "Perks", "Stats", "Surrender" } do
-		local button = Ui.button(keys, name)
-		button.Position = UDim2.fromOffset(0, (index - 1) * menuRow)
-		button.Size = UDim2.fromOffset(KEYS_WIDTH, Ui.TOUCH)
-		keyButtons[index] = button
+		local line = Ui.label(keys, name)
+		line.Position = UDim2.fromOffset(0, (index - 1) * KEYS_LINE)
+		line.Size = UDim2.fromOffset(KEYS_WIDTH, KEYS_LINE)
+		line.TextXAlignment = Enum.TextXAlignment.Right
+		keyLines[index] = line
 	end
-	local perksKey, statsKey, surrenderKey = keyButtons[1], keyButtons[2], keyButtons[3]
+	local perksKey, statsKey, surrenderKey = keyLines[1], keyLines[2], keyLines[3]
 	local menuButton = Ui.button(Ui.topRight(), "Menu")
 	menuButton.Size = UDim2.fromOffset(Ui.TOUCH, Ui.TOUCH)
 	menuButton.LayoutOrder = 0
@@ -364,9 +368,6 @@ function MatchHud.start()
 	local touchReady = TouchControls.add("Ready", "UpperSecond")
 	touchReady.Activated:Connect(toggleReady)
 	surrenderButton.Activated:Connect(pressSurrender)
-	surrenderKey.Activated:Connect(pressSurrender)
-	perksKey.Activated:Connect(PerksView.toggle)
-	statsKey.Activated:Connect(StatsView.toggle)
 	perksButton.Activated:Connect(function()
 		setMenu(false)
 		PerksView.toggle()
@@ -634,21 +635,13 @@ function MatchHud.start()
 				elseif wait > 0 then `{key}{word} {MatchRules.formatTime(wait)}`
 				else `{key}{word}`
 			local usable = not voting and wait == 0
-			for _, pair in { { perksButton, perksKey }, { statsButton, statsKey }, { surrenderButton, surrenderKey } } do
-				local text = if pair[1] == perksButton
-					then perksText
-					elseif pair[1] == statsButton then statsText
-					else surrenderText
-				for _, button in pair do
-					button.Text = text
-				end
-			end
-			for _, button in { surrenderButton, surrenderKey } do
-				Ui.paint(button, if usable then COLOR.Bad else COLOR.Off, usable)
-				button.AutoButtonColor = usable
-			end
-			Ui.highlight(perksKey, PerksView.isOpen())
-			Ui.highlight(statsKey, StatsView.isOpen())
+			perksButton.Text, perksKey.Text = perksText, perksText
+			statsButton.Text, statsKey.Text = statsText, statsText
+			surrenderButton.Text, surrenderKey.Text = surrenderText, surrenderText
+			Ui.paint(surrenderButton, if usable then COLOR.Bad else COLOR.Off, usable)
+			surrenderButton.AutoButtonColor = usable
+			surrenderKey.TextColor3 = if usable then COLOR.Warn else COLOR.Cream
+			surrenderKey.TextTransparency = if usable then 0 else 0.45
 		end
 	end)
 end

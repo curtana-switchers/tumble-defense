@@ -3,14 +3,16 @@
 -- button (MatchHud) and the end screen's (EndScreen), closed the same way or on its Close button. While it shows
 -- it asks the server for the stats every StatsRules.REFRESH seconds (RequestStats).
 -- Drawn by StatsPanel: on top the wave, score, run time and Core damage taken, then the team table and your forms.
--- Opened by its button it frees the cursor (CameraController.setMenuOpen); held, it doesn't. Phone-first: as tall
--- as the screen allows (Ui.fitHeight), the X inside its corner, the summary beside it.
+-- Opened by its button it frees the cursor (CameraController.setMenuOpen); held, it doesn't. Phone-first: the
+-- shop's size (Ui.fullScreen, LoadoutMenu.SIZE) over a backdrop that hides the HUD, the X inside its corner, the
+-- summary beside it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local CameraController = require(script.Parent.CameraController)
+local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local StatsPanel = require(ReplicatedStorage.Shared.StatsPanel)
@@ -21,8 +23,6 @@ local ATTR = MatchRules.ATTR
 local COLOR = Ui.COLOR
 local KEY = Enum.KeyCode.Tab
 local MENU = "Stats"
-local WIDTH = 700
-local MAX_HEIGHT = 520
 -- The body starts so its summary row sits at the X's bottom and its table under it.
 local BODY_Y = Ui.PAD + Ui.TOUCH - 26
 
@@ -72,14 +72,9 @@ function StatsView.start()
 	local gui = Ui.screen("StatsView", 11)
 	gui.Enabled = false
 	local panel = Ui.menu(gui, "Stats", "Match stats")
-	-- Centred, under the match's top bar.
-	Ui.belowTop(panel)
-	local function fit()
-		panel.Size = UDim2.fromOffset(WIDTH, math.min(MAX_HEIGHT, Ui.fitHeight()))
-	end
-	fit()
-	Ui.onScale(fit)
 	Ui.scaled(panel)
+	-- The body fills it at any size.
+	Ui.fullScreen(panel, function() end, LoadoutMenu.SIZE)
 	local close = Ui.closeButton(panel)
 
 	local body = Instance.new("Frame")
@@ -133,7 +128,6 @@ function StatsView.start()
 		if gui.Enabled ~= open then
 			gui.Enabled = open
 			if open then
-				fit()
 				stats.scrollTop()
 				nextRequest = 0
 				if latest then
