@@ -29,8 +29,8 @@ export type Options = {
 }
 
 local COLOR = Ui.COLOR
--- The panel's size at most, in panel pixels.
-local WIDTH = 736
+-- The panel's size at most, in panel pixels (narrow enough that its X clears the top right bar's gear).
+local WIDTH = 620
 local MAX_HEIGHT = 560
 
 local LoadoutMenu = {}

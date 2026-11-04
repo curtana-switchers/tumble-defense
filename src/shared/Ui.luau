@@ -14,7 +14,9 @@
 -- refused. While a menu (`menu`, `blurs`) shows, the world behind it is blurred (`setBlur` turns that off).
 -- A place can reserve a band along the top of the screen (`setTopReserve`: the match's top bar); menus placed
 -- with `belowTop` are centred and fitted under it, and `fitHeight` leaves it out. A `fullScreen` menu fills the
--- safe area (over the reserved band and the HUD) and is told its size in panel pixels to lay itself out.
+-- safe area on a phone (over the reserved band and the HUD); on bigger screens it keeps a spacer around it and stops
+-- growing at FULL_MAX, so it stays a contained panel. A dark backdrop hides the screens behind it. It is told its
+-- size in panel pixels to lay itself out.
 -- Text never scales to its box: every label and button has a role (TEXT) with one size, so the same kind of text
 -- is the same size everywhere whatever its length. Text that doesn't fit wraps, then ends in "...".
 local Lighting = game:GetService("Lighting")
@@ -87,6 +89,12 @@ local MAX_SCALE = 2.5
 local MIN_SCALE = MIN_TEXT / Ui.TEXT.Small
 -- Room kept over a panel for a menu's title plaque, in screen pixels.
 local PLAQUE_ROOM = 20
+-- Full-screen menus: the room a phone gives them (never less), the spacer kept around them on bigger screens and
+-- their biggest size, in panel pixels; the backdrop's darkness.
+local FULL_MIN = Vector2.new(PHONE.X - 2 * Ui.MARGIN, PHONE.Y - 2 * Ui.MARGIN - PLAQUE_ROOM)
+local FULL_SPACER = 40
+local FULL_MAX = Vector2.new(980, 560)
+local BACKDROP_TRANSPARENCY = 0.3
 -- The smallest a touch target should be on screen, in screen pixels.
 local TOUCH_TARGET = 44
 local TOUCH_TEST = "UiTouchTest"
@@ -131,8 +139,9 @@ local topReserve: () -> number = function()
 end
 local reserved = 0
 local belowTopPanels: { [GuiObject]: true } = {}
--- Full-screen menus and what to tell when their size changes.
+-- Full-screen menus, what to tell when their size changes, and their backdrops.
 local fullPanels: { [GuiObject]: (size: Vector2) -> () } = {}
+local backdrops: { [GuiObject]: Frame } = {}
 
 -- A Studio test override from the LocalPlayer's attribute `name`, or nil.
 local function test(name: string): unknown
@@ -246,7 +255,15 @@ local function rescale(dt: number)
 	-- A menu's plaque sticks out above it.
 	local room = Vector2.new(size.X - 2 * Ui.MARGIN, size.Y - 2 * Ui.MARGIN - PLAQUE_ROOM)
 	for object, sized in fullPanels do
-		local fill = Vector2.new(math.floor(room.X / scale), math.floor(room.Y / scale))
+		local function across(roomAxis: number, least: number, most: number): number
+			local all = math.floor(roomAxis / scale)
+			return math.min(all, math.max(least, all - 2 * FULL_SPACER), most)
+		end
+		local fill = Vector2.new(across(room.X, FULL_MIN.X, FULL_MAX.X), across(room.Y, FULL_MIN.Y, FULL_MAX.Y))
+		local backdrop = backdrops[object]
+		if backdrop then
+			backdrop.Visible = object.Visible
+		end
 		object.AnchorPoint = Vector2.new(0.5, 0.5)
 		object.Position = UDim2.new(0.5, 0, 0.5, PLAQUE_ROOM / 2)
 		if object.Size.X.Offset ~= fill.X or object.Size.Y.Offset ~= fill.Y then
@@ -437,8 +454,23 @@ end
 -- top band; `sized(size)` hears its size in panel pixels (at least the phone's room) once measured and on changes.
 function Ui.fullScreen(object: GuiObject, sized: (size: Vector2) -> ())
 	fullPanels[object] = sized
+	-- Under the menu in its screen, reaching past the safe area to every edge.
+	local backdrop = Instance.new("Frame")
+	backdrop.Name = `{object.Name}Backdrop`
+	backdrop.AnchorPoint = Vector2.new(0.5, 0.5)
+	backdrop.Position = UDim2.fromScale(0.5, 0.5)
+	backdrop.Size = UDim2.fromScale(2, 2)
+	backdrop.BackgroundColor3 = COLOR.WoodDark
+	backdrop.BackgroundTransparency = BACKDROP_TRANSPARENCY
+	backdrop.BorderSizePixel = 0
+	backdrop.Active = true
+	backdrop.ZIndex = object.ZIndex - 1
+	backdrop.Parent = object.Parent
+	backdrops[object] = backdrop
 	object.Destroying:Connect(function()
 		fullPanels[object] = nil
+		backdrops[object] = nil
+		backdrop:Destroy()
 	end)
 	watchSize()
 end
