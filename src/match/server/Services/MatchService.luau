@@ -600,7 +600,10 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 			return match.wave
 		end,
 	}, state)
-	LoadoutService.start(canBuild, function()
+	-- Swaps happen in the shop (its Loadout tab), so at a stall; the sandbox's loadout menu works anywhere.
+	LoadoutService.start(function(player)
+		return canBuild(player) and (sandbox or ShopService.atStall(player))
+	end, function()
 		return match.wave
 	end, sandbox)
 	ShopService.start(canBuild, MapService.getShops(match.arena))

@@ -1,9 +1,9 @@
 --!strict
 -- Each match player's loadout: a weapon (held by WeaponService) and Config.LOADOUT_SLOTS trap slots, set as player
 -- attributes (LoadoutRules.slotAttr) for the build menu. Only traps in a player's slots can be placed
--- (DefenseService.place); defenses already placed stay put when a slot changes. In the build phase the loadout
--- menu (C) swaps the weapon (RequestEquipWeapon) or a starter trap (RequestSetStarterTrap) for
--- LoadoutRules.swapCost coins: free until wave 1 starts. In the Studio sandbox any weapon or trap goes in any slot
+-- (DefenseService.place); defenses already placed stay put when a slot changes. In the build phase the shop's
+-- Loadout tab (at a stall, MatchService's `canSwap`) swaps the weapon (RequestEquipWeapon) or a starter trap
+-- (RequestSetStarterTrap) for LoadoutRules.swapCost coins: free until wave 1 starts. In the Studio sandbox any weapon or trap goes in any slot
 -- for free (LoadoutRules.pool). The shop (ShopService) fills or replaces slots (`setTrap`). Starter picks come from
 -- the player's starter pool: the starter forms plus their unlocks (Common.Unlocks); `checkUnlocks` swaps out locked
 -- picks that arrived in teleport data (which passes through the client) once their profile loads.

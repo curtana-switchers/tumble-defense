@@ -7,7 +7,7 @@
 -- and a TOUCH-tall button a fingertip. A panel too big for the safe area shrinks to fit, down to MIN_SCALE; one
 -- taller than `fitHeight` should scroll part of itself instead. Inside a panel, keep laying things out in pixels.
 -- Screens not yet moved to that layout are `legacyScaled` (laid out for 1280x720, shrinking to 0.55 on a phone,
--- `legacyFitHeight`, `TAP`); 0.4.8.2-0.4.8.3 move them over.
+-- `legacyFitHeight`, `TAP`); 0.4.8.4 moves the last (the lobby menus) over.
 -- Key hints ([F], [C] ...) only show with a keyboard and the Key hints setting on (`key`, `hint`); `onLayout`
 -- runs a function now and whenever either changes, so touch screens can keep their bottom corners free for touch
 -- controls. A device with both touch and a keyboard switches with the last input it got. On legacy touch screens
@@ -16,7 +16,8 @@
 -- UiScaleTest (number, the phone-first scale before the setting) attributes. `toast` says why an action was
 -- refused. While a menu (`menu`, `blurs`) shows, the world behind it is blurred (`setBlur` turns that off).
 -- A place can reserve a band along the top of the screen (`setTopReserve`: the match's top bar); menus placed
--- with `belowTop` are centred and fitted under it, and `fitHeight` leaves it out.
+-- with `belowTop` are centred and fitted under it, and `fitHeight` leaves it out. A `fullScreen` menu fills the
+-- safe area (over the reserved band and the HUD) and is told its size in panel pixels to lay itself out.
 -- Text never scales to its box: every label and button has a role (TEXT) with one size, so the same kind of text
 -- is the same size everywhere whatever its length. Text that doesn't fit wraps, then ends in "...".
 local Lighting = game:GetService("Lighting")
@@ -141,6 +142,8 @@ local topReserve: () -> number = function()
 end
 local reserved = 0
 local belowTopPanels: { [GuiObject]: true } = {}
+-- Full-screen menus and what to tell when their size changes.
+local fullPanels: { [GuiObject]: (size: Vector2) -> () } = {}
 
 -- A Studio test override from the LocalPlayer's attribute `name`, or nil.
 local function test(name: string): unknown
@@ -260,6 +263,15 @@ local function rescale(dt: number)
 	end
 	-- A menu's plaque sticks out above it.
 	local room = Vector2.new(size.X - 2 * Ui.MARGIN, size.Y - 2 * Ui.MARGIN - PLAQUE_ROOM)
+	for object, sized in fullPanels do
+		local fill = Vector2.new(math.floor(room.X / scale), math.floor(room.Y / scale))
+		object.AnchorPoint = Vector2.new(0.5, 0.5)
+		object.Position = UDim2.new(0.5, 0, 0.5, PLAQUE_ROOM / 2)
+		if object.Size.X.Offset ~= fill.X or object.Size.Y.Offset ~= fill.Y then
+			object.Size = UDim2.fromOffset(fill.X, fill.Y)
+			task.spawn(sized, fill)
+		end
+	end
 	fitAll(scales, scale, MIN_SCALE, room)
 	fitAll(legacyScales, legacyScale, 0, room)
 	if changed then
@@ -450,6 +462,16 @@ function Ui.belowTop(object: GuiObject)
 	belowTopPanels[object] = true
 	object.Destroying:Connect(function()
 		belowTopPanels[object] = nil
+	end)
+	watchSize()
+end
+
+-- Makes `object` (a top-level phone-first menu, `scaled`) fill the safe area under its plaque, over the reserved
+-- top band; `sized(size)` hears its size in panel pixels (at least the phone's room) once measured and on changes.
+function Ui.fullScreen(object: GuiObject, sized: (size: Vector2) -> ())
+	fullPanels[object] = sized
+	object.Destroying:Connect(function()
+		fullPanels[object] = nil
 	end)
 	watchSize()
 end

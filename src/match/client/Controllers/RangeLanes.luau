@@ -22,9 +22,8 @@ local SIGN_SIZE = UDim2.fromOffset(300, 150)
 local SIGN_LINES = 6
 -- How long a new time to kill shows gold.
 local FRESH_TIME = 2
-local PANEL_WIDTH = 320
+local PANEL_WIDTH = 340
 local LINE = 20
-local BUTTON = 34
 
 local RangeLanes = {}
 
@@ -125,7 +124,7 @@ local function buildPanel(player: Player)
 	local panel = Ui.menu(screen, "Range", "RANGE")
 	panel.AnchorPoint = Vector2.new(0, 0.5)
 	panel.Position = UDim2.new(0, Ui.MARGIN, 0.5, 0)
-	Ui.legacyScaled(panel)
+	Ui.scaled(panel)
 	local note = Ui.line(panel, "Note", 26, 16, "Your weapons on dummies · lanes on their signs", "Small")
 	note.TextColor3 = COLOR.Brass
 	local empty = Ui.line(panel, "Empty", 0, LINE, "Hit a dummy to see your numbers")
@@ -143,7 +142,7 @@ local function buildPanel(player: Player)
 	local showButton = Ui.button(screen, "Show", "Stats")
 	showButton.AnchorPoint = Vector2.new(0, 0.5)
 	showButton.Position = panel.Position
-	Ui.legacyScaled(showButton)
+	Ui.scaled(showButton)
 	resetButton.Activated:Connect(function()
 		reset:FireServer()
 	end)
@@ -157,7 +156,7 @@ local function buildPanel(player: Player)
 
 	RunService.Heartbeat:Connect(function()
 		panel.Visible, showButton.Visible = shown, not shown
-		local button = Ui.tap(BUTTON)
+		local button = Ui.TOUCH
 		showButton.Size = UDim2.fromOffset(110, button)
 		if not shown then
 			return
@@ -174,6 +173,7 @@ local function buildPanel(player: Player)
 			any = true
 			local hits = number(player:GetAttribute(RangeRules.weaponAttr(weapon, "Hits")))
 			local dps = number(player:GetAttribute(RangeRules.weaponAttr(weapon, "Dps")))
+			Ui.text(row, "Small")
 			row.Text =
 				`{Config.WEAPONS[weapon].displayName}: {damage} dmg · {hits} hits · {string.format("%.1f", dps)} DPS`
 			row.Position = UDim2.fromOffset(Ui.PAD, y)

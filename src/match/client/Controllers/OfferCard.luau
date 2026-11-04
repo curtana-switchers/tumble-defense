@@ -3,7 +3,8 @@
 -- one, with a button per product (RequestTakeOffer), a bar running down to OfferEndsAt and an X that hides it.
 -- While the team's Overclock already runs, its offer says so and its button asks for a second press to extend it.
 -- It never takes the cursor or blocks play. Other controllers report the moments an offer may show at
--- (`report`, RequestOfferMoment); the server decides.
+-- (`report`, RequestOfferMoment); the server decides. Phone-first: the title beside the X, the line under them, the
+-- product buttons side by side; its screen is over the shop's, so a coin offer shows while shopping.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -19,8 +20,9 @@ local Sounds = require(script.Parent.Parent.Sounds)
 
 local ATTR = OfferRules.ATTR
 local COLOR = Ui.COLOR
-local WIDTH = 260
-local BUTTON_HEIGHT = 40
+local WIDTH = 300
+-- The line under the title row: two lines of Small text.
+local TEXT_HEIGHT = 34
 -- Seconds between two reports of the same moment.
 local REPORT_GAP = 1
 -- Seconds a button waiting for its confirming press stays armed.
@@ -110,7 +112,7 @@ function OfferCard.start()
 	reportMoment = Remotes.get("RequestOfferMoment")
 	local takeOffer = Remotes.get("RequestTakeOffer")
 
-	local gui = Ui.screen("OfferCard", 6)
+	local gui = Ui.screen("OfferCard", 8)
 	gui.Enabled = false
 	-- On the left edge, clear of every menu: the trap bar and defense card are at the bottom, the HUD's top bar top
 	-- centre, the shop and loadout centred (leaving the left edge free at any scale). Left middle, but never over
@@ -119,16 +121,16 @@ function OfferCard.start()
 	spot.Name = "Spot"
 	spot.BackgroundTransparency = 1
 	spot.Parent = gui
-	Ui.legacyScaled(spot)
+	Ui.scaled(spot)
 	spot.Size = UDim2.fromOffset(WIDTH, 0)
 	local panel = Ui.panel(spot, "Offer")
-	local title = Ui.line(panel, "Title", Ui.PAD, 26, nil, "Heading")
+	local title = Ui.label(panel, "Title", nil, "Heading")
+	title.Position = UDim2.fromOffset(Ui.PAD + 2, Ui.PAD)
+	title.Size = UDim2.fromOffset(WIDTH - 2 * Ui.PAD - Ui.TOUCH - Ui.GAP, Ui.TOUCH)
+	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextColor3 = COLOR.Coin
-	local text = Ui.line(panel, "Text", Ui.PAD + 28, 34, nil, "Small")
-	local close = Ui.button(panel, "Close", "X")
-	Ui.paint(close, COLOR.Bad)
-	close.AnchorPoint = Vector2.new(0.5, 0.5)
-	close.Position = UDim2.new(1, -4, 0, 4)
+	local text = Ui.line(panel, "Text", Ui.PAD + Ui.TOUCH, TEXT_HEIGHT, nil, "Small")
+	local close = Ui.closeButton(panel, nil, true)
 	local trough, fill = Ui.bar(panel, "Timer")
 	fill.BackgroundColor3 = COLOR.Coin
 
@@ -146,9 +148,9 @@ function OfferCard.start()
 		for _, button in buttons do
 			button.Visible = false
 		end
-		local y = Ui.PAD + 66
-		local height = Ui.tap(BUTTON_HEIGHT)
-		for _, product in OfferRules.products(key) do
+		local y = Ui.PAD + Ui.TOUCH + TEXT_HEIGHT + 4
+		local products = OfferRules.products(key)
+		for index, product in products do
 			local button = buttons[product]
 			if not button then
 				local made = Ui.button(panel, product)
@@ -172,22 +174,14 @@ function OfferCard.start()
 				buttons[product] = made
 				button = made
 			end
-			button.Position = UDim2.fromOffset(Ui.PAD, y)
-			button.Size = UDim2.new(1, -2 * Ui.PAD, 0, height)
+			Ui.placeInRow(button, WIDTH, index, #products, y, Ui.TOUCH)
 			button.Visible = true
-			y += height + Ui.GAP
 		end
+		y += Ui.TOUCH + Ui.GAP
 		trough.Position = UDim2.fromOffset(Ui.PAD, y + 2)
 		trough.Size = UDim2.new(1, -2 * Ui.PAD, 0, 8)
 		panel.Size = UDim2.fromOffset(WIDTH, y + 10 + Ui.PAD)
 	end
-	Ui.onLayout(function(touch)
-		local size = if touch then Ui.TAP else 26
-		close.Size = UDim2.fromOffset(size, size)
-		if shown then
-			layout(shown)
-		end
-	end)
 	close.Activated:Connect(function()
 		hidden = shownEndsAt
 	end)
@@ -235,12 +229,12 @@ function OfferCard.start()
 			end
 		end
 		fill.Size = UDim2.fromScale(math.clamp(left / OfferRules.timing(offer).duration, 0, 1), 1)
-		-- Its X sticks out over the top edge: keep that clear of the column too.
-		local over = math.max(0, panel.AbsolutePosition.Y - close.AbsolutePosition.Y)
-		local under = belowY() + Ui.GAP + over
+		-- Under the HUD's left column (left middle with a mouse), but never past the screen's bottom.
+		local under = belowY() + Ui.GAP
 		local middle = (gui.AbsoluteSize.Y - panel.AbsoluteSize.Y) / 2
-		spot.Position =
-			UDim2.fromOffset(Ui.MARGIN, math.floor(if Ui.touchOnly() then under else math.max(middle, under)))
+		local lowest = gui.AbsoluteSize.Y - Ui.MARGIN - panel.AbsoluteSize.Y
+		local y = if Ui.touchOnly() then under else math.max(middle, under)
+		spot.Position = UDim2.fromOffset(Ui.MARGIN, math.floor(math.max(0, math.min(y, lowest))))
 	end)
 end
 

@@ -76,22 +76,7 @@ local MatchHud = {}
 
 local comboAt, comboBest, comboScore, comboSoundAt = -math.huge, 1, 0, -math.huge
 local hintAt: number? = nil
--- The top bar and the prompts under it.
-local topStack: { GuiObject } = {}
 local healthFrame: Frame? = nil
-
--- The screen y in pixels where the top bar and its prompts end, for menus to open below it (ShopMenu); 0 while
--- hidden.
-function MatchHud.bottom(): number
-	local bottom = 0
-	for _, object in topStack do
-		local gui = object:FindFirstAncestorWhichIsA("ScreenGui")
-		if object.Visible and gui and gui.Enabled then
-			bottom = math.max(bottom, object.AbsolutePosition.Y + object.AbsoluteSize.Y)
-		end
-	end
-	return bottom
-end
 
 -- The left column's spot for the player's HP bar and weapon name (WeaponController fills it; it grows to fit).
 function MatchHud.healthSpot(): Frame
@@ -267,7 +252,6 @@ function MatchHud.start()
 	local overclockTime = Ui.line(overclockPanel, "Time", 3, 24)
 	overclockTime.TextColor3 = COLOR.Coin
 	local overclockBy = Ui.line(overclockPanel, "By", 27, 20, nil, "Small")
-	topStack = { top, readyButton, votePanel, bossWarning, bossPanel }
 
 	local banner = Ui.label(gui, "Banner", nil, "Hero")
 	banner.AnchorPoint = Vector2.new(0.5, 0.5)

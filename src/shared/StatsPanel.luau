@@ -1,7 +1,8 @@
 --!strict
 -- Client only, used by both places: the match stats table (StatsRules) drawn inside a frame. The match's StatsView
 -- shows the live match in it; the lobby's StatsMenu a player's last run and their lifetime stats. Top: a summary
--- row of up to 4 icon tags. Then, when the view asks for it, the team table: a row per player (you highlighted)
+-- row of up to 4 icon tags. Under it one list scrolls (short screens: a phone): when the view asks for it, the team
+-- table: a row per player (you highlighted)
 -- with damage, kills, Core damage stopped and coins earned, and the team's totals. Then your forms, most damage
 -- first: each its model (Thumbnail), name, kills, a damage bar in its elements' colours and a line of the rest
 -- (knocks, slams, Juggles, pit kills, statuses…) that are above 0, then your coins, damage taken and downs.
@@ -242,13 +243,24 @@ function StatsPanel.new(parent: Instance): Panel
 		tags[i] = tag
 	end
 
+	-- The team table, the forms title and the forms, scrolling between the summary and the "you" line.
+	local list = Ui.scroller(body, "Forms")
+	list.Position = UDim2.fromOffset(Ui.PAD, TABLE_Y)
+	list.Size = UDim2.new(1, -2 * Ui.PAD, 1, -TABLE_Y - 20 - 2 * Ui.PAD)
+	list.CanvasSize = UDim2.new()
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	local listLayout = Instance.new("UIListLayout")
+	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	listLayout.Padding = UDim.new(0, Ui.GAP)
+	listLayout.Parent = list
+
 	local tableFrame = Instance.new("Frame")
 	tableFrame.Name = "Team"
-	tableFrame.Position = UDim2.fromOffset(Ui.PAD, TABLE_Y)
-	tableFrame.Size = UDim2.new(1, -2 * Ui.PAD, 0, 0)
+	tableFrame.LayoutOrder = -2
+	tableFrame.Size = UDim2.new(1, -Ui.PAD - 4, 0, 0)
 	tableFrame.AutomaticSize = Enum.AutomaticSize.Y
 	tableFrame.BackgroundTransparency = 1
-	tableFrame.Parent = body
+	tableFrame.Parent = list
 	local tableLayout = Instance.new("UIListLayout")
 	tableLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	tableLayout.Padding = UDim.new(0, 2)
@@ -270,41 +282,18 @@ function StatsPanel.new(parent: Instance): Panel
 	totalRow.name.TextColor3 = COLOR.Coin
 	totalRow.frame.Visible = false
 
-	local formsTitle = Ui.label(body, "FormsTitle", "Your forms", "Heading")
+	local formsTitle = Ui.label(list, "FormsTitle", "Your forms", "Heading")
+	formsTitle.LayoutOrder = -1
+	formsTitle.Size = UDim2.new(1, -Ui.PAD - 4, 0, 24)
 	formsTitle.TextXAlignment = Enum.TextXAlignment.Left
 	formsTitle.TextColor3 = COLOR.Coin
 	local youLine = Ui.label(body, "You", "", "Small")
 	youLine.AnchorPoint = Vector2.new(0, 1)
 	youLine.Position = UDim2.new(0, Ui.PAD, 1, -Ui.PAD)
 	youLine.Size = UDim2.new(1, -2 * Ui.PAD, 0, 20)
-	local list = Instance.new("ScrollingFrame")
-	list.Name = "Forms"
-	list.BackgroundTransparency = 1
-	list.BorderSizePixel = 0
-	list.CanvasSize = UDim2.new()
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.ScrollingDirection = Enum.ScrollingDirection.Y
-	list.ScrollBarThickness = 6
-	list.ScrollBarImageColor3 = COLOR.Brass
-	list.Parent = body
-	local listLayout = Instance.new("UIListLayout")
-	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	listLayout.Padding = UDim.new(0, Ui.GAP)
-	listLayout.Parent = list
 	local empty = Ui.label(list, "Empty", "", "Body")
 	empty.Size = UDim2.new(1, -10, 0, 40)
 	local formRows: { [string]: FormRow } = {}
-
-	-- The forms list fills the space between the team table (`rows` rows: header, players, the team's totals; 0
-	-- when hidden) and the "you" line.
-	local function placeForms(rows: number)
-		local top = TABLE_Y + rows * (ROW_HEIGHT + 2) + (if rows > 0 then Ui.GAP else 0)
-		formsTitle.Position = UDim2.fromOffset(Ui.PAD, top)
-		formsTitle.Size = UDim2.new(1, -2 * Ui.PAD, 0, 24)
-		list.Position = UDim2.fromOffset(Ui.PAD, top + 26)
-		list.Size = UDim2.new(1, -2 * Ui.PAD, 1, -top - 26 - 20 - 2 * Ui.PAD)
-	end
-	placeForms(1)
 
 	local function render(view: View)
 		for i, tag in tags do
@@ -378,7 +367,6 @@ function StatsPanel.new(parent: Instance): Panel
 		end
 		empty.Text = view.empty
 		empty.Visible = next(seen) == nil
-		placeForms(if view.team then 1 + #view.players + (if totalRow.frame.Visible then 1 else 0) else 0)
 	end
 
 	return {

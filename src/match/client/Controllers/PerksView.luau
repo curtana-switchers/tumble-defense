@@ -4,7 +4,8 @@
 -- A scrolling list in sections: the weapon's threads (Techniques, Infusions, Synergies; ones the current weapon
 -- can't use marked idle), trap Specializations by form, run Boons, and the team's Dares (MatchState). Each row
 -- has its kind's badge (PerkMenu.KIND_COLOR, Icons), name, what it goes on, effect and tradeoff. It frees the
--- cursor while open (CameraController.setMenuOpen) and closes when the HUD hides.
+-- cursor while open (CameraController.setMenuOpen) and closes when the HUD hides. Phone-first: as tall as the
+-- screen allows (Ui.fitHeight), the X inside its corner.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -25,10 +26,10 @@ local PERK = PerkRules.ATTR
 local COLOR = Ui.COLOR
 local KEY = Enum.KeyCode.Z
 local MENU = "Perks"
-local WIDTH = 480
-local HEIGHT = 440
--- Where the list starts, under the plaque and the Close button.
-local LIST_Y = 46
+local WIDTH = 560
+local MAX_HEIGHT = 440
+-- Where the list starts, under the header row with the X.
+local LIST_Y = Ui.PAD + Ui.TOUCH + Ui.GAP
 local HEADER_HEIGHT = 26
 local ROW_HEIGHT = 94
 local BADGE = 40
@@ -173,9 +174,13 @@ function PerksView.start()
 	local panel = Ui.menu(gui, "Perks", "Your perks")
 	-- Centred, under the match's top bar.
 	Ui.belowTop(panel)
-	panel.Size = UDim2.fromOffset(WIDTH, HEIGHT)
-	Ui.legacyScaled(panel)
-	local close = Ui.closeButton(panel, KEY.Name)
+	local function fit()
+		panel.Size = UDim2.fromOffset(WIDTH, math.min(MAX_HEIGHT, Ui.fitHeight()))
+	end
+	fit()
+	Ui.onScale(fit)
+	Ui.scaled(panel)
+	local close = Ui.closeButton(panel, nil, true)
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "List"
 	list.Position = UDim2.fromOffset(Ui.PAD, LIST_Y)
@@ -185,7 +190,7 @@ function PerksView.start()
 	list.CanvasSize = UDim2.new()
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.ScrollingDirection = Enum.ScrollingDirection.Y
-	list.ScrollBarThickness = 6
+	list.ScrollBarThickness = Ui.PAD
 	list.ScrollBarImageColor3 = COLOR.Brass
 	list.Parent = panel
 	local layout = Instance.new("UIListLayout")
@@ -232,6 +237,7 @@ function PerksView.start()
 		gui.Enabled = want
 		CameraController.setMenuOpen(MENU, want)
 		if want then
+			fit()
 			list.CanvasPosition = Vector2.zero
 			refresh()
 		end

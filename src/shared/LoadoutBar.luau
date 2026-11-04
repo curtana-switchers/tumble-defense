@@ -1,8 +1,8 @@
 --!strict
--- Client only, used by both places: what the loadout menu and the shop share. `new` makes the "Your loadout" bar
--- along a menu's bottom: the weapon slot (W) and trap slots 1-6 (numbered as their keys, each with its item's
--- icon and name), grouped as starter slots (1 to Config.STARTER_TRAPS) and shop slots, with a note under each
--- group and a status pill over the bar saying what a tap does. The menu passes the state each frame (`update`):
+-- Client only, used by both places: what the loadout menu and the shop share (phone-first, `Ui.scaled` menus).
+-- `new` makes the loadout bar along a menu's bottom: the weapon slot (W) and trap slots 1-6 (numbered as their
+-- keys, each with its item's icon and name), grouped as starter slots (1 to Config.STARTER_TRAPS) and shop slots,
+-- with a note under each group and a status pill over the bar saying what a tap does. The menu passes the state each frame (`update`):
 -- slots that wiggle while the player has to pick one, a picked slot (rimmed), slots that can't change there
 -- (faded). `fly` sends an item's icon from its button into a slot. `item` makes the item buttons above the bar.
 -- An icon is a dark tile tinted the item's colour with its model on it (Thumbnail; initials for one without); a
@@ -26,12 +26,11 @@ local WEAPON = 0
 local WEAPON_WIDTH = 1.4
 local GROUP_GAP = 10
 local TOUCH_GROUP_GAP = 4
-local SLOT_HEIGHT = 84
+local SLOT_HEIGHT = 74
 local STATUS_HEIGHT = 26
-local HEADER_HEIGHT = 18
-local NOTE_HEIGHT = 16
+local NOTE_HEIGHT = 18
 -- A slot's name has two lines; an item button's name line and price line are this tall.
-local NAME_HEIGHT = 28
+local NAME_HEIGHT = 32
 local ITEM_LINE = 20
 -- How much of the way from the item's colour to dark wood a tile with a model is.
 local TILE_DARK = 0.6
@@ -285,13 +284,6 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 	stroke.Parent = frame
 	frame.Parent = panel
 
-	local header = Ui.label(frame, "Header", "YOUR LOADOUT", "Small")
-	header.TextXAlignment = Enum.TextXAlignment.Left
-	header.TextColor3 = COLOR.Brass
-	local keys = Ui.label(frame, "Keys", `keys 1-{Config.LOADOUT_SLOTS} place traps`, "Small")
-	keys.TextXAlignment = Enum.TextXAlignment.Right
-	keys.TextColor3 = COLOR.Brass
-
 	local function note(name: string, text: string): TextLabel
 		local label = Ui.label(frame, name, text, "Small")
 		label.TextColor3 = COLOR.Brass
@@ -343,7 +335,7 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 	end
 
 	local function layout(width: number, y: number): number
-		local slotHeight = Ui.tap(SLOT_HEIGHT)
+		local slotHeight = SLOT_HEIGHT
 		status.Position = UDim2.fromOffset(Ui.PAD, y)
 		status.Size = UDim2.new(1, -2 * Ui.PAD, 0, STATUS_HEIGHT)
 		local touch = Ui.touchOnly()
@@ -352,14 +344,9 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 		local frameWidth = width - 2 * Ui.PAD
 		local inner = frameWidth - 2 * Ui.PAD
 		local each = (inner - Config.LOADOUT_SLOTS * Ui.GAP - 2 * groupGap) / (weaponWidth + Config.LOADOUT_SLOTS)
-		local slotY = Ui.PAD / 2 + HEADER_HEIGHT + 2
-		header.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD / 2)
-		header.Size = UDim2.new(0.5, -Ui.PAD, 0, HEADER_HEIGHT)
-		keys.Position = UDim2.new(0.5, 0, 0, Ui.PAD / 2)
-		keys.Size = UDim2.new(0.5, -Ui.PAD, 0, HEADER_HEIGHT)
-		keys.Visible = not touch
+		local slotY = Ui.PAD / 2
 		-- Icon above the name, as big as fits.
-		local iconSize = math.min(each - 12, slotHeight - NAME_HEIGHT - 14)
+		local iconSize = math.min(each - 12, slotHeight - NAME_HEIGHT - 4)
 		local x = Ui.PAD
 		local spans: { { number } } = {}
 		for slot = WEAPON, Config.LOADOUT_SLOTS do
@@ -375,14 +362,14 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 			spans[group] = span
 			x += slotWidth + Ui.GAP + (if slot == WEAPON or slot == Config.STARTER_TRAPS then groupGap else 0)
 		end
-		local noteY = slotY + slotHeight + 3
+		local noteY = slotY + slotHeight + 1
 		for group, label in { weaponNote, starterNote, shopNote } do
 			local span = spans[group]
 			label.Position = UDim2.fromOffset(span[1], noteY)
 			label.Size = UDim2.fromOffset(span[2] - span[1], NOTE_HEIGHT)
 		end
-		local frameHeight = noteY + NOTE_HEIGHT + Ui.PAD / 2
-		local frameY = y + STATUS_HEIGHT + Ui.GAP
+		local frameHeight = noteY + NOTE_HEIGHT + 2
+		local frameY = y + STATUS_HEIGHT + 4
 		frame.Position = UDim2.fromOffset(Ui.PAD, frameY)
 		frame.Size = UDim2.fromOffset(frameWidth, frameHeight)
 		return frameY + frameHeight - y

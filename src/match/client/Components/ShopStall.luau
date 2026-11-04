@@ -244,6 +244,7 @@ return function(instance: Instance): Types.Cleanup
 	model.Parent = marker
 	local keeper =
 		Shopkeeper.new(model, base * CFrame.new(KEEPER_X, COUNTER_TOP, front + KEEPER_Z), COUNTER_TOP - FLOOR)
+	local unlisted = ShopMenu.addStall(marker)
 	local reacted = ShopMenu.onEvent(function(at, event)
 		if at == marker then
 			keeper.react(REACTIONS[event])
@@ -294,7 +295,7 @@ return function(instance: Instance): Types.Cleanup
 	prompt.Enabled = false
 	prompt.Parent = counter
 	local triggered = prompt.Triggered:Connect(function()
-		ShopMenu.open(marker)
+		ShopMenu.open(marker, "Offers")
 	end)
 
 	local heartbeat = RunService.Heartbeat:Connect(function(dt)
@@ -342,6 +343,7 @@ return function(instance: Instance): Types.Cleanup
 		phaseChanged:Disconnect()
 		triggered:Disconnect()
 		reacted()
+		unlisted()
 		heartbeat:Disconnect()
 		prompt:Destroy()
 		model:Destroy()

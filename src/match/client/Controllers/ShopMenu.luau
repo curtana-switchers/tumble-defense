@@ -1,17 +1,19 @@
 --!strict
--- The shop menu, centered under the match HUD's top stack (it leaves the wave info, coins, score and Ready button
--- in view), opened from a shop stall's prompt (Components/ShopStall). Top: this build
--- phase's offers (ShopRules.readOffers), then the reroll button (RequestRerollShop; after the gold reroll, a Robux
--- one through RequestRobuxReroll where ShopRules.ATTR.PaidRandom allows it) with the reroll's odds under it, over
--- the loadout bar (LoadoutBar). Tapping an offer buys it (RequestBuyOffer) and it flies into its slot: a weapon
--- replaces the current one, a trap goes into the first empty slot, and with all full the slots wiggle until one
--- is tapped to replace (or a slot tapped first, an empty one too, is where it goes). Refusals show a toast
--- (Ui.toast) with the reason. It frees the cursor (CameraController.setMenuOpen) and closes on its Close button,
--- when the build phase ends, the player walks Config.SHOP_RANGE studs from the stall or dies, or the loadout menu
--- (C) opens. While it's open there's no placing (BuildController puts the picked defense away) and no attacking
--- (WeaponController). On touch screens it's wider,
--- with fingertip-tall buttons and a round X to close.
--- The server checks everything again. Listeners (onEvent) hear what happens at the menu, for the stall's shopkeeper.
+-- The shop menu (phone-first), full screen over the HUD (Ui.fullScreen), opened at a shop stall: its prompt
+-- (Components/ShopStall) opens the Offers tab, C or the trap bar's weapon slot (BuildController, `toggleLoadout`)
+-- the Loadout tab, and only near a stall (`addStall`, Config.SHOP_RANGE) in the build phase. The header holds the
+-- two tabs, the player's coins and the X; the loadout bar (LoadoutBar) runs along the bottom.
+-- Offers: this build phase's offers (ShopRules.readOffers), the reroll button (RequestRerollShop; after the gold
+-- reroll, a Robux one through RequestRobuxReroll where ShopRules.ATTR.PaidRandom allows it) and a "?" that shows
+-- the reroll's odds (required before the Robux reroll). Tapping an offer buys it (RequestBuyOffer) and it flies
+-- into its slot: a weapon replaces the current one, a trap goes into the first empty slot, and with all full the
+-- slots wiggle until one is tapped to replace (or a slot tapped first, an empty one too, is where it goes).
+-- Loadout: swaps the weapon and starter traps (LoadoutSwap) for LoadoutRules.swapCost coins.
+-- Refusals show a toast (Ui.toast) with the reason. It frees the cursor (CameraController.setMenuOpen) and closes
+-- on its X, C on the Loadout tab, when the build phase ends, the player walks Config.SHOP_RANGE studs from the
+-- stall or dies, or the loadout menu (the sandbox's) opens. While it's open there's no placing (BuildController
+-- puts the picked defense away) and no attacking (WeaponController). The server checks everything again.
+-- Listeners (onEvent) hear what happens at the menu, for the stall's shopkeeper.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -19,43 +21,45 @@ local RunService = game:GetService("RunService")
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutBar = require(ReplicatedStorage.Shared.LoadoutBar)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
-local MatchHud = require(script.Parent.MatchHud)
+local LoadoutSwap = require(ReplicatedStorage.Shared.LoadoutSwap)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local OfferCard = require(script.Parent.OfferCard)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
-local Icons = require(ReplicatedStorage.Shared.Icons)
-local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
-local OfferCard = require(script.Parent.OfferCard)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Ui = require(ReplicatedStorage.Shared.Ui)
+local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local COLOR = Ui.COLOR
--- Wide enough for the longest item name on one line.
-local WIDTH = 620
-local TOUCH_WIDTH = 680
-local OFFER_HEIGHT = 84
-local REROLL_HEIGHT = 36
--- Three lines of reroll odds.
-local ODDS_HEIGHT = 48
--- How far the title plaque sticks out above the panel (Ui.menu).
-local PLAQUE = 17
+-- Over the top right bar (its buttons would sit on the X) and the offer card's screen under it.
+local ORDER = 7
+local TAB_WIDTH = 120
+local REROLL_WIDTH = 116
+-- Offer buttons are this tall at most (they share the room left between the header and the bar).
+local OFFER_MAX = 130
 
 local ShopMenu = {}
 
 -- Opened; a buy or reroll sent; a buy or reroll refused for lack of coins.
 export type ShopEvent = "Open" | "Buy" | "Reroll" | "Refused"
+export type Tab = "Offers" | "Loadout"
 type Listener = (at: BasePart, event: ShopEvent) -> ()
 
+local TABS: { Tab } = { "Offers" :: Tab, "Loadout" :: Tab }
+
 local gui: ScreenGui? = nil
--- Moves the panel to its spot (set by start).
-local placePanel: () -> () = function() end
--- The stall marker the menu was opened at.
+-- Shows tab `tab` (set by start).
+local showTab: (tab: Tab) -> () = function() end
+local tab: Tab = "Offers"
+-- The stall marker the menu was opened at, and every stall on the map.
 local stall: BasePart? = nil
+local stalls: { [BasePart]: true } = {}
 local listeners: { Listener } = {}
 
 local function emit(event: ShopEvent)
@@ -67,17 +71,17 @@ local function emit(event: ShopEvent)
 	end
 end
 
--- The lines under an offer's name: what it is (a form the player hasn't unlocked says it's a preview for this run),
--- and its price.
+-- The line under an offer's name (a form the player hasn't unlocked says it's a preview for this run) and its
+-- price line.
 local function describe(id: string, unlocks: { string }): (string, string)
-	local preview = if UnlockRules.has(unlocks, id) then "" else "PREVIEW, this run · "
+	local preview = if UnlockRules.has(unlocks, id) then "" else "Preview · "
 	local defense = Config.DEFENSES[id]
 	if defense then
 		return `{preview}{defense.family} · {table.concat(defense.surfaces, "/")}`,
-			`Buy {defense.price} · place {defense.cost}`
+			`{defense.price} · place {defense.cost}`
 	end
 	local weapon = Config.WEAPONS[id]
-	return `{preview}Weapon · {WeaponRules.framework(weapon).displayName}`, `Buy {weapon.price} · replaces yours`
+	return `{preview}Weapon · {WeaponRules.framework(weapon).displayName}`, `{weapon.price} · replaces yours`
 end
 
 -- Calls `listener` with the stall marker and each ShopEvent there; returns a function that stops it.
@@ -88,6 +92,14 @@ function ShopMenu.onEvent(listener: Listener): () -> ()
 		if index then
 			table.remove(listeners, index)
 		end
+	end
+end
+
+-- Lists stall marker `marker` for `toggleLoadout`; returns a function that unlists it.
+function ShopMenu.addStall(marker: BasePart): () -> ()
+	stalls[marker] = true
+	return function()
+		stalls[marker] = nil
 	end
 end
 
@@ -103,18 +115,57 @@ function ShopMenu.close()
 	CameraController.setMenuOpen("Shop", false)
 end
 
--- Opens the menu at stall marker `at`, closing the loadout menu.
-function ShopMenu.open(at: BasePart)
+-- Opens the menu at stall marker `at` on tab `which`, closing the loadout menu.
+function ShopMenu.open(at: BasePart, which: Tab)
 	if not gui then
 		return
 	end
+	local opening = not gui.Enabled
 	stall = at
 	LoadoutMenu.setOpen(false)
 	gui.Enabled = true
-	placePanel()
-	OfferCard.report("ShopOpened")
-	CameraController.setMenuOpen("Shop", true)
-	emit("Open")
+	showTab(which)
+	if opening then
+		OfferCard.report("ShopOpened")
+		CameraController.setMenuOpen("Shop", true)
+		emit("Open")
+	end
+end
+
+-- C and the trap bar's weapon slot: the Loadout tab at the nearest stall in range (a toast says to go there when
+-- none is), the Loadout tab from the Offers tab, or closed from the Loadout tab.
+function ShopMenu.toggleLoadout()
+	if ShopMenu.isOpen() then
+		if tab == "Loadout" then
+			ShopMenu.close()
+		else
+			showTab("Loadout")
+		end
+		return
+	end
+	local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
+	if not state or state:GetAttribute(MatchRules.ATTR.Phase) ~= "Build" then
+		Ui.toast("Swap your loadout in the build phase")
+		Sounds.play("PlaceDenied")
+		return
+	end
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local nearest, best = nil, Config.SHOP_RANGE
+	if root and root:IsA("BasePart") then
+		for marker in stalls do
+			local distance = (marker.Position - root.Position).Magnitude
+			if distance <= best then
+				nearest, best = marker, distance
+			end
+		end
+	end
+	if nearest then
+		ShopMenu.open(nearest, "Loadout")
+	else
+		Ui.toast("Swap your loadout at the shop stall")
+		Sounds.play("PlaceDenied")
+	end
 end
 
 -- Builds the menu, closed. Call once.
@@ -124,36 +175,30 @@ function ShopMenu.start()
 	local buyOffer = Remotes.get("RequestBuyOffer")
 	local reroll = Remotes.get("RequestRerollShop")
 	local robuxReroll = Remotes.get("RequestRobuxReroll")
+	local sandbox = state:GetAttribute(MatchRules.ATTR.Sandbox) == true
 
-	local screen = Ui.screen("ShopMenu", 5)
+	local screen = Ui.screen("ShopMenu", ORDER)
 	screen.Enabled = false
 
 	local panel = Ui.menu(screen, "Shop", "SHOP")
-	panel.AnchorPoint = Vector2.new(0.5, 0)
-	panel.Position = UDim2.fromScale(0.5, 0)
-	local panelScale = Ui.legacyScaled(panel)
+	Ui.scaled(panel)
 
-	-- Centered in the space under the HUD's top stack (MatchHud.bottom), clear of its wave info, coins, score and
-	-- Ready button; it only covers them when the screen is too short to fit both.
-	local function place()
-		local s = panelScale.Scale
-		local height = screen.AbsoluteSize.Y
-		local top = math.max(MatchHud.bottom() - screen.AbsolutePosition.Y, 0) + (PLAQUE + Ui.MARGIN) * s
-		local room = height - Ui.MARGIN * s - top
-		local y = top + math.max(room - panel.AbsoluteSize.Y, 0) / 2
-		y = math.max(math.min(y, height - Ui.MARGIN * s - panel.AbsoluteSize.Y), (PLAQUE + Ui.MARGIN) * s)
-		panel.Position = UDim2.new(0.5, 0, 0, math.floor(y))
-	end
-	placePanel = place
-
-	local coinsTag = Icons.tag(panel, "Coins")
-	coinsTag.frame.AnchorPoint = Vector2.new(0.5, 0)
-	coinsTag.frame.Position = UDim2.new(0.5, 0, 0, 38)
-	coinsTag.label.TextColor3 = COLOR.Coin
-	local oddsLabel = Ui.line(panel, "Odds", 0, ODDS_HEIGHT, nil, "Small")
-
-	local close = Ui.closeButton(panel)
+	local close = Ui.closeButton(panel, nil, true)
 	close.Activated:Connect(ShopMenu.close)
+	local tabButtons: { [Tab]: TextButton } = {}
+	for index = 1, #TABS do
+		local name: Tab = TABS[index]
+		local button = Ui.button(panel, `{name}Tab`, string.upper(name))
+		button.Position = UDim2.fromOffset(Ui.PAD + (index - 1) * (TAB_WIDTH + Ui.GAP), Ui.PAD)
+		button.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
+		button.Activated:Connect(function()
+			showTab(name)
+		end)
+		tabButtons[name] = button
+	end
+	local coinsTag = Icons.tag(panel, "Coins", "Heading")
+	coinsTag.frame.AnchorPoint = Vector2.new(1, 0.5)
+	coinsTag.label.TextColor3 = COLOR.Coin
 
 	-- The offer waiting for a slot to be tapped (all were full), and a slot tapped first.
 	local pending: { index: number, id: string }? = nil
@@ -165,6 +210,7 @@ function ShopMenu.start()
 	end
 
 	local offerItems: { LoadoutBar.Item } = {}
+	local swap: LoadoutSwap.Swap
 	local bar: LoadoutBar.Bar
 
 	-- Buys offer `index` (item `id`) into trap slot `slot` (ignored for a weapon), or says why not.
@@ -192,6 +238,10 @@ function ShopMenu.start()
 	end
 
 	bar = LoadoutBar.new(panel, function(slot)
+		if tab == "Loadout" then
+			swap.onSlot(slot)
+			return
+		end
 		if slot == LoadoutBar.WEAPON then
 			deny("A bought weapon replaces this one")
 			return
@@ -205,6 +255,20 @@ function ShopMenu.start()
 			picked = if picked == slot then nil else slot
 		end
 	end)
+	swap = LoadoutSwap.new(panel, bar, {
+		swapCost = function()
+			local wave = state:GetAttribute(MatchRules.ATTR.Wave)
+			return if sandbox then 0 else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
+		end,
+		sandbox = sandbox,
+		onDenied = function()
+			Sounds.play("PlaceDenied")
+		end,
+		onTooPoor = function()
+			emit("Refused")
+			OfferCard.report("ShortCoins")
+		end,
+	})
 
 	for index = 1, Config.SHOP_OFFERS do
 		local item = LoadoutBar.item(panel, `Offer{index}`)
@@ -263,25 +327,78 @@ function ShopMenu.start()
 			emit("Reroll")
 		end
 	end)
-
-	Ui.onLayout(function(touch)
-		local width = if touch then TOUCH_WIDTH else WIDTH
-		-- The round X sits over the corner on touch screens, so the lines start higher.
-		local y = if touch then 30 else 40
-		coinsTag.frame.Position = UDim2.new(0.5, 0, 0, y - 2)
-		y += 24
-		for index, item in offerItems do
-			Ui.placeInRow(item.button, width, index, Config.SHOP_OFFERS, y, OFFER_HEIGHT)
-		end
-		y += OFFER_HEIGHT + 8
-		local rerollHeight = Ui.tap(REROLL_HEIGHT)
-		Ui.placeInRow(rerollButton, width, 1, 1, y, rerollHeight)
-		y += rerollHeight + 4
-		oddsLabel.Position = UDim2.fromOffset(Ui.PAD, y)
-		y += ODDS_HEIGHT + 4
-		y += bar.layout(width, y)
-		panel.Size = UDim2.fromOffset(width, y + Ui.PAD)
+	local infoButton = Ui.button(panel, "OddsInfo", "?", "Title")
+	-- The reroll's odds over the offers while shown; a tap anywhere on them hides them.
+	local oddsCard = Ui.button(panel, "Odds")
+	Ui.paint(oddsCard, COLOR.WoodDark)
+	oddsCard.ZIndex = 6
+	oddsCard.TextXAlignment = Enum.TextXAlignment.Left
+	oddsCard.TextYAlignment = Enum.TextYAlignment.Top
+	oddsCard.Visible = false
+	infoButton.Activated:Connect(function()
+		oddsCard.Visible = not oddsCard.Visible
 	end)
+	oddsCard.Activated:Connect(function()
+		oddsCard.Visible = false
+	end)
+
+	showTab = function(which: Tab)
+		if which ~= tab then
+			pending, picked = nil, nil
+		end
+		swap.reset()
+		tab = which
+		oddsCard.Visible = false
+		for name, button in tabButtons do
+			Ui.paint(button, if name == which then COLOR.Blue else nil)
+			Ui.highlight(button, name == which)
+		end
+		local offers = which == "Offers"
+		for _, item in offerItems do
+			item.button.Visible = offers
+		end
+		rerollButton.Visible = offers
+		infoButton.Visible = offers
+		local list = panel:FindFirstChild("Swaps") :: GuiObject
+		list.Visible = not offers
+		if not offers then
+			swap.opened()
+		end
+	end
+
+	-- Lays the menu out `size` panel pixels big: the header row, the bar along the bottom and the tab's body
+	-- between them.
+	local size = Vector2.new(736, 276)
+	local function layout()
+		local width = size.X
+		coinsTag.frame.Position = UDim2.fromOffset(width - Ui.PAD - Ui.TOUCH - Ui.GAP, Ui.PAD + Ui.TOUCH / 2)
+		local top = Ui.PAD + Ui.TOUCH + Ui.GAP
+		local barHeight = bar.layout(width, 0)
+		local barY = size.Y - Ui.PAD - barHeight
+		bar.layout(width, barY)
+		local body = barY - Ui.GAP - top
+		swap.place(0, top, width, body)
+		-- Offers in a row, then the reroll and its "?".
+		local offerHeight = math.min(OFFER_MAX, body)
+		local y = top + math.floor((body - offerHeight) / 2)
+		local offersWidth = width - REROLL_WIDTH - Ui.TOUCH - 2 * Ui.GAP
+		for index, item in offerItems do
+			Ui.placeInRow(item.button, offersWidth, index, Config.SHOP_OFFERS, y, offerHeight)
+		end
+		local x = offersWidth - Ui.PAD + Ui.GAP
+		rerollButton.Position = UDim2.fromOffset(x, y)
+		rerollButton.Size = UDim2.fromOffset(REROLL_WIDTH, offerHeight)
+		infoButton.Position = UDim2.fromOffset(x + REROLL_WIDTH + Ui.GAP, y)
+		infoButton.Size = UDim2.fromOffset(Ui.TOUCH, offerHeight)
+		oddsCard.Position = UDim2.fromOffset(Ui.PAD, top)
+		oddsCard.Size = UDim2.fromOffset(width - 2 * Ui.PAD, body)
+	end
+	Ui.fullScreen(panel, function(fill)
+		size = fill
+		layout()
+	end)
+	Ui.onLayout(layout)
+	showTab("Offers")
 
 	screen.Parent = player:WaitForChild("PlayerGui")
 	gui = screen
@@ -289,6 +406,7 @@ function ShopMenu.start()
 	RunService.Heartbeat:Connect(function()
 		if not screen.Enabled then
 			pending, picked = nil, nil
+			swap.reset()
 			return
 		end
 		local character = player.Character
@@ -311,6 +429,12 @@ function ShopMenu.start()
 
 		local attributes = player:GetAttributes()
 		local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
+		coinsTag.set("Coin", tostring(coins))
+		if tab == "Loadout" then
+			bar.update(swap.update())
+			return
+		end
+
 		local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
 		local slots = LoadoutRules.readSlots(attributes)
 		local offers = ShopRules.readOffers(attributes)
@@ -322,8 +446,6 @@ function ShopMenu.start()
 		if pending and (offers[pending.index] ~= pending.id or empty) then
 			pending = nil
 		end
-		coinsTag.set("Coin", `You have {coins}`)
-		place()
 
 		for index, item in offerItems do
 			local id = offers[index]
@@ -348,23 +470,23 @@ function ShopMenu.start()
 		for index = 1, Config.LOADOUT_SLOTS do
 			wiggle[index] = pending ~= nil
 		end
-		local status, warn = "Tap an item to add it to your loadout", false
+		local status, warn = "Tap an item to buy it", false
 		if pending then
-			status, warn = `Pick a slot to replace with {ShopRules.displayName(pending.id)}`, true
+			status, warn = `Pick a slot for {ShopRules.displayName(pending.id)}`, true
 		elseif picked then
 			status = if slots[picked]
 				then `A bought trap replaces slot {picked}`
 				else `A bought trap goes in slot {picked}`
 		elseif not empty then
-			status = "All slots full · a bought trap replaces one you pick"
+			status = "Slots full · a bought trap replaces one you pick"
 		end
 		bar.update({
 			weapon = weapon,
 			slots = slots,
 			status = status,
 			warn = warn,
-			starterNote = "starter · swap with C",
-			shopNote = "from the shop",
+			starterNote = "starter · swap in LOADOUT",
+			shopNote = "from offers",
 			wiggle = wiggle,
 			picked = picked,
 		})
@@ -372,14 +494,15 @@ function ShopMenu.start()
 		local cost = ShopRules.rerollCost(attributes[ShopRules.ATTR.Rerolls] :: number? or 0)
 		local robux = cost == nil and attributes[ShopRules.ATTR.PaidRandom] == true
 		rerollButton.Text = if cost
-			then `Reroll offers · {cost}`
-			elseif robux then `Reroll offers · {Products.priceText("Product", "ShopReroll")}`
-			else "No rerolls left this wave"
+			then `Reroll · {cost}`
+			elseif robux then `Reroll · {Products.priceText("Product", "ShopReroll")}`
+			else "No rerolls"
 		local canReroll = robux or (cost ~= nil and coins >= cost)
 		Ui.paint(rerollButton, if robux then COLOR.Robux elseif canReroll then COLOR.Blue else COLOR.Off, canReroll)
+		Ui.paint(infoButton, nil, cost ~= nil or robux)
 
-		-- The odds of what a reroll brings, shown before buying one (required for the Robux reroll): items with the
-		-- same chance grouped, highest first.
+		-- The odds of what a reroll brings (required before the Robux reroll): items with the same chance grouped,
+		-- highest first.
 		local byChance: { [number]: { string } } = {}
 		local chances: { number } = {}
 		if cost or robux then
@@ -405,10 +528,10 @@ function ShopMenu.start()
 		for _, percent in chances do
 			table.insert(odds, `{percent}% each: {table.concat(byChance[percent], ", ")}`)
 		end
-		oddsLabel.Text = if not (cost or robux)
-			then ""
-			elseif #odds > 0 then `Reroll odds per item · {table.concat(odds, " · ")}`
-			else "Reroll odds: nothing left to offer"
+		oddsCard.Text = if not (cost or robux)
+			then "No rerolls left this wave"
+			elseif #odds > 0 then `REROLL ODDS, per item\n{table.concat(odds, "\n")}\n\nTap to close`
+			else "Reroll odds: nothing left to offer\n\nTap to close"
 	end)
 end
 

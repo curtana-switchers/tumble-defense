@@ -100,11 +100,18 @@ function ShopService.restock(player: Player)
 	end
 end
 
+-- True when `player` may use a stall now: shopping is open and they are near one (false before `start`).
+local atStall: (player: Player) -> boolean = function()
+	return false
+end
+function ShopService.atStall(player: Player): boolean
+	return atStall(player)
+end
+
 -- `canShop(player)` says whether a player may shop right now (build phase, in the match); `stalls` are the shop
 -- stalls' middles (MapService.getShops). Call once.
 function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vector3 })
-	-- True when the player may use a stall now: shopping is open and they are near one.
-	local function atStall(player: Player): boolean
+	atStall = function(player: Player): boolean
 		local position = PlayerService.position(player)
 		if not position or not canShop(player) then
 			return false

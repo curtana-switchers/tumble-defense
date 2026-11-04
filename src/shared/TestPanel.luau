@@ -14,10 +14,10 @@ local Ui = require(ReplicatedStorage.Shared.Ui)
 local Version = require(ReplicatedStorage.Shared.Version)
 
 local COLOR = Ui.COLOR
-local WIDTH = 300
-local TOP = 44
-local ROW = 34
-local WARNING = 96
+local WIDTH = 320
+-- The tools start under the header row with the X.
+local TOP = Ui.PAD + Ui.TOUCH + Ui.GAP
+local WARNING = 116
 local OPEN_WIDTH = 76
 
 local TestPanel = {}
@@ -35,15 +35,12 @@ local function build(player: Player)
 	-- Centred, under the match's top bar.
 	Ui.belowTop(menu)
 	menu.Visible = false
-	Ui.legacyScaled(menu)
-	local close = Ui.closeButton(menu)
+	Ui.scaled(menu)
+	local close = Ui.closeButton(menu, nil, true)
 
-	-- The tools page and the wipe warning page.
-	local tools = Instance.new("Frame")
-	tools.Name = "Tools"
-	tools.BackgroundTransparency = 1
-	tools.Size = UDim2.fromScale(1, 1)
-	tools.Parent = menu
+	-- The tools page (scrolling on a short screen) and the wipe warning page.
+	local tools = Ui.scroller(menu, "Tools")
+	tools.Position = UDim2.fromOffset(0, TOP)
 	local warning = Instance.new("Frame")
 	warning.Name = "Warning"
 	warning.BackgroundTransparency = 1
@@ -73,6 +70,7 @@ local function build(player: Player)
 	)
 	text.Position = UDim2.fromOffset(Ui.PAD, TOP)
 	text.Size = UDim2.new(1, -2 * Ui.PAD, 0, WARNING)
+	Ui.text(text, "Small")
 	local hold = Ui.button(warning, "Hold", `HOLD {TestRules.HOLD} s TO WIPE`)
 	Ui.paint(hold, COLOR.Bad)
 	hold.ClipsDescendants = true
@@ -91,7 +89,7 @@ local function build(player: Player)
 		held = nil
 		fill.Size = UDim2.fromScale(0, 1)
 	end
-	local function show(page: Frame?)
+	local function show(page: GuiObject?)
 		menu.Visible = page ~= nil
 		tools.Visible = page == tools
 		warning.Visible = page == warning
@@ -137,18 +135,26 @@ local function build(player: Player)
 		end
 	end)
 
-	Ui.onLayout(function()
-		local height = Ui.tap(ROW)
-		for index, button in buttons do
-			button.Position = UDim2.fromOffset(Ui.PAD, TOP + (index - 1) * (height + Ui.GAP))
-			button.Size = UDim2.new(1, -2 * Ui.PAD, 0, height)
-		end
-		hold.Position = UDim2.fromOffset(Ui.PAD, TOP + WARNING + Ui.GAP)
-		hold.Size = UDim2.new(1, -2 * Ui.PAD, 0, height)
-		cancel.Position = UDim2.fromOffset(Ui.PAD, TOP + WARNING + 2 * Ui.GAP + height)
-		cancel.Size = UDim2.new(1, -2 * Ui.PAD, 0, height)
-		menu.Size = UDim2.fromOffset(WIDTH, TOP + #buttons * (height + Ui.GAP) + Ui.PAD)
-	end)
+	local height = Ui.TOUCH
+	for index, button in buttons do
+		button.Position = UDim2.fromOffset(Ui.PAD, (index - 1) * (height + Ui.GAP))
+		button.Size = UDim2.new(1, -2 * Ui.PAD - Ui.PAD, 0, height)
+	end
+	local content = #buttons * (height + Ui.GAP) - Ui.GAP
+	tools.CanvasSize = UDim2.fromOffset(0, content)
+	hold.Position = UDim2.fromOffset(Ui.PAD, TOP + WARNING + Ui.GAP)
+	hold.Size = UDim2.new(1, -2 * Ui.PAD, 0, height)
+	cancel.Position = UDim2.fromOffset(Ui.PAD, TOP + WARNING + 2 * Ui.GAP + height)
+	cancel.Size = UDim2.new(1, -2 * Ui.PAD, 0, height)
+	local warningHeight = TOP + WARNING + 2 * Ui.GAP + 2 * height + Ui.PAD
+	-- As tall as the tools (or the warning), or the screen allows.
+	local function fit()
+		local tall = math.min(math.max(TOP + content + Ui.PAD, warningHeight), Ui.fitHeight())
+		tools.Size = UDim2.new(1, 0, 0, tall - TOP - Ui.PAD)
+		menu.Size = UDim2.fromOffset(WIDTH, tall)
+	end
+	fit()
+	Ui.onScale(fit)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 end

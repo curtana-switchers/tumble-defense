@@ -1,10 +1,11 @@
 --!strict
 -- In the build phase, the build menu and placement (the coin counter is MatchHud's). Aiming always uses the
--- crosshair at screen center. C opens the loadout menu (LoadoutMenu: weapon and starter traps, LoadoutRules.swapCost)
--- and frees the cursor (CameraController.setMenuOpen) so it, the build menu and the card can be clicked; C again,
--- its Close button, leaving the build phase or another menu closing it (ShopMenu) closes it. While it or the shop
--- is open, number keys and slot buttons don't pick a defense: a toast (Ui.toast) says to close it first. Opening
--- the shop puts away the defense being placed.
+-- crosshair at screen center. C and the trap bar's weapon slot open the shop's Loadout tab at a stall (ShopMenu:
+-- weapon and starter traps, LoadoutRules.swapCost); in the Studio sandbox they open the loadout menu instead
+-- (LoadoutMenu, every weapon and trap) and free the cursor (CameraController.setMenuOpen); C again, its Close
+-- button, leaving the build phase or another menu closing it (ShopMenu) closes it. While it or the shop is open,
+-- number keys and slot buttons don't pick a defense: a toast (Ui.toast) says to close it first. Opening the shop
+-- puts away the defense being placed.
 -- The menu lists the loadout's trap slots (LoadoutRules.slotAttr), then the defenses always in it (the Barricade, key
 -- G). Pick a defense (button or key) and a
 -- see-through preview (with an arrow over it for a defense that pushes the way it faces) snaps to the grid
@@ -30,8 +31,8 @@
 -- preview moves to the tapped cell (Place, Turn and Cancel buttons; Line starts a line at it for a `line` defense,
 -- then taps pick its end), or a tapped defense gets its card (tapping
 -- off it goes back to the crosshair; in combat only a tap shows a card, and an attack clears it).
--- Layout (phone-first): the trap bar along the bottom: the equipped weapon (its model; tap or C opens the loadout
--- menu), then a fingertip-sized slot per trap and, set apart, the always-there defenses (each its model over its
+-- Layout (phone-first): the trap bar along the bottom: the equipped weapon (its model; tap or C opens the shop's
+-- Loadout tab), then a fingertip-sized slot per trap and, set apart, the always-there defenses (each its model over its
 -- price, its key with a keyboard), with the hint over it; centred, or on touch screens kept left of the touch
 -- controls. It hides while a menu is open (the shop, the loadout ...). Placing a defense puts the pick away; a
 -- quick right-click cancels, holding it (to aim) doesn't. The card takes the bar's place on short screens and sits
@@ -55,6 +56,7 @@ local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local OfferCard = require(script.Parent.OfferCard)
+local ShopMenu = require(script.Parent.ShopMenu)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local Sounds = require(script.Parent.Parent.Sounds)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
@@ -256,11 +258,8 @@ function BuildController.start()
 			local wave = state:GetAttribute(MatchRules.ATTR.Wave)
 			return if sandbox then 0 else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
 		end,
-		freeHint = if sandbox
-			then "Studio sandbox · every swap free in the build phase"
-			else "Free until wave 1 starts",
+		freeHint = "Studio sandbox · every swap free",
 		sandbox = sandbox,
-		closeKey = MENU_KEY.Name,
 		onClose = function()
 			setMenu(false)
 		end,
@@ -289,6 +288,15 @@ function BuildController.start()
 			Sounds.play("PlaceDenied")
 		end
 		return menu ~= nil
+	end
+
+	-- C and the weapon slot: the sandbox's loadout menu, else the shop's Loadout tab.
+	local function toggleKit()
+		if sandbox then
+			setMenu(not menuOpen)
+		else
+			ShopMenu.toggleLoadout()
+		end
 	end
 
 	local function choose(id: Types.DefenseId?)
@@ -362,9 +370,7 @@ function BuildController.start()
 	local weaponShown: string? = nil
 	local kitKey = keyTab(kitButton)
 	kitKey.Text = MENU_KEY.Name
-	kitButton.Activated:Connect(function()
-		setMenu(not menuOpen)
-	end)
+	kitButton.Activated:Connect(toggleKit)
 	local buttons: { TextButton } = {}
 	local slotViews: { ViewportFrame } = {}
 	local slotKeys: { TextLabel } = {}
@@ -794,7 +800,7 @@ function BuildController.start()
 				choose(picked)
 			end
 		elseif input.KeyCode == MENU_KEY then
-			setMenu(not menuOpen)
+			toggleKit()
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
 			rightAt = os.clock()
 		elseif input.KeyCode == CANCEL_KEY then
@@ -1165,7 +1171,7 @@ function BuildController.start()
 		Ui.paint(lineButton, if lineStart then COLOR.Good else nil)
 		local fits = target ~= nil and target.problem == nil
 		Ui.paint(placeButton, if fits then COLOR.Good else COLOR.Off, fits)
-		Ui.highlight(kitButton, menuOpen)
+		Ui.highlight(kitButton, menuOpen or ShopMenu.isOpen())
 		kitKey.Visible = Ui.key(MENU_KEY.Name) ~= ""
 		local weapon = player:GetAttribute(WeaponRules.ATTR.Weapon)
 		local weaponId = if typeof(weapon) == "string" then weapon else nil

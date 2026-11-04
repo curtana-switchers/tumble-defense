@@ -1,8 +1,9 @@
 --!strict
 -- The Studio sandbox's Spawn panel (MatchRules.ATTR.Sandbox only): at the right edge of the screen while the
--- loadout menu is open. Pick what the next spawns wear (Armor: none, a Helmet, Shield and Helmet, all three),
--- their aura, Elite and how many (1, 5 or 10), then tap an enemy kind to send them from the portal, or a boss's
--- Mini or Full button to send it (RequestSandboxSpawn; the server checks it's the sandbox).
+-- loadout menu is open (phone-first; its buttons scroll on a short screen). Pick what the next spawns wear (Armor:
+-- none, a Helmet, Shield and Helmet, all three), their aura, Elite and how many (1, 5 or 10), then tap an enemy
+-- kind to send them from the portal, or a boss's Mini or Full button to send it (RequestSandboxSpawn; the server
+-- checks it's the sandbox).
 -- In the test range (MatchRules.ATTR.Range) it picks lane dummies instead: pick a lane (or all) in place of the
 -- count, then an enemy kind walks that lane on repeat, Clear empties it, and a boss walks it once
 -- (RequestRangeDummy).
@@ -19,8 +20,11 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local COLOR = Ui.COLOR
-local WIDTH = 260
-local ROW = 32
+local WIDTH = 250
+-- The list's width inside the panel; its buttons leave room for the scroll bar.
+local INNER = WIDTH - Ui.PAD
+local ROW = Ui.TOUCH
+local LIST_Y = 46
 local ARMOR_SETS: { { name: string, pieces: { Types.ArmorId } } } = {
 	{ name = "None", pieces = {} },
 	{ name = "Helmet", pieces = { "Helmet" } },
@@ -58,29 +62,43 @@ function SandboxSpawner.start()
 	local panel = Ui.menu(screen, "Spawn", "SPAWN")
 	panel.AnchorPoint = Vector2.new(1, 0.5)
 	panel.Position = UDim2.new(1, -Ui.MARGIN, 0.5, 0)
-	Ui.legacyScaled(panel)
-
-	-- `lane` 0 = every lane.
-	local armor, aura, elite, count, lane = 1, 1, false, 1, 1
-	local y = 28
+	Ui.scaled(panel)
 	local note = Ui.line(
 		panel,
 		"Note",
-		y,
-		16,
+		22,
+		20,
 		if inRange then "Test range · walks its lane" else "Studio sandbox · from the portal",
 		"Small"
 	)
 	note.TextColor3 = COLOR.Brass
-	y += 22
+	local list = Ui.scroller(panel, "List")
+	list.Position = UDim2.fromOffset(0, LIST_Y)
 
+	-- A button in a row of `count` across the list, at `column`.
+	local function rowButton(name: string, column: number, count: number, y: number): TextButton
+		return Ui.rowButton(list, name, INNER, column, count, y, ROW)
+	end
+	local function title(name: string, y: number, text: string): TextLabel
+		local label = Ui.line(list, name, y, 18, text, "Small")
+		label.Size = UDim2.fromOffset(INNER - 2 * Ui.PAD, 18)
+		label.TextColor3 = COLOR.Brass
+		return label
+	end
+
+	-- `lane` 0 = every lane.
+	local armor, aura, elite, count, lane = 1, 1, false, 1, 1
+	local y = 0
 	-- What the next spawns wear, two per row.
-	local armorButton = Ui.rowButton(panel, "Armor", WIDTH, 1, 2, y, ROW)
-	local auraButton = Ui.rowButton(panel, "Aura", WIDTH, 2, 2, y, ROW)
+	local armorButton = rowButton("Armor", 1, 2, y)
+	local auraButton = rowButton("Aura", 2, 2, y)
 	y += ROW + Ui.GAP
-	local eliteButton = Ui.rowButton(panel, "Elite", WIDTH, 1, 2, y, ROW)
-	local countButton = Ui.rowButton(panel, "Count", WIDTH, 2, 2, y, ROW)
+	local eliteButton = rowButton("Elite", 1, 2, y)
+	local countButton = rowButton("Count", 2, 2, y)
 	y += ROW + Ui.GAP + 4
+	for _, button in { armorButton, auraButton, eliteButton, countButton } do
+		Ui.text(button, "Small")
+	end
 	local function refresh()
 		armorButton.Text = `Armor: {ARMOR_SETS[armor].name}`
 		local auraId = auras[aura]
@@ -113,11 +131,10 @@ function SandboxSpawner.start()
 	end)
 	refresh()
 
-	local enemiesTitle = Ui.line(panel, "EnemiesTitle", y, 16, "ENEMIES", "Small")
-	enemiesTitle.TextColor3 = COLOR.Brass
+	title("EnemiesTitle", y, "ENEMIES")
 	y += 20
 	for i, kind in kinds do
-		local button = Ui.rowButton(panel, kind, WIDTH, (i - 1) % 2 + 1, 2, y + (i - 1) // 2 * (ROW + Ui.GAP), ROW)
+		local button = rowButton(kind, (i - 1) % 2 + 1, 2, y + (i - 1) // 2 * (ROW + Ui.GAP))
 		button.Text = kind
 		button.Activated:Connect(function()
 			if inRange then
@@ -129,7 +146,7 @@ function SandboxSpawner.start()
 	end
 	y += math.ceil(#kinds / 2) * (ROW + Ui.GAP)
 	if inRange then
-		local clear = Ui.rowButton(panel, "Clear", WIDTH, 1, 1, y, ROW)
+		local clear = rowButton("Clear", 1, 1, y)
 		clear.Text = "Clear lane"
 		clear.Activated:Connect(function()
 			setDummy:FireServer(lane, "", {}, "", false, "Full")
@@ -138,15 +155,15 @@ function SandboxSpawner.start()
 	end
 	y += 4
 
-	local bossTitle = Ui.line(panel, "BossTitle", y, 16, "BOSSES", "Small")
-	bossTitle.TextColor3 = COLOR.Brass
+	title("BossTitle", y, "BOSSES")
 	y += 20
 	for _, id: Types.BossId in bosses do
-		local name = Ui.line(panel, `{id}Name`, y, 16, Config.BOSSES[id].displayName)
+		local name = Ui.line(list, `{id}Name`, y, 20, Config.BOSSES[id].displayName)
+		name.Size = UDim2.fromOffset(INNER - 2 * Ui.PAD, 20)
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		y += 18
+		y += 22
 		for column, size in { "Mini", "Full" } do
-			local button = Ui.rowButton(panel, `{id}{size}`, WIDTH, column, 2, y, ROW)
+			local button = rowButton(`{id}{size}`, column, 2, y)
 			button.Text = size
 			button.Activated:Connect(function()
 				if inRange then
@@ -158,7 +175,16 @@ function SandboxSpawner.start()
 		end
 		y += ROW + Ui.GAP
 	end
-	panel.Size = UDim2.fromOffset(WIDTH, y + Ui.PAD)
+	list.CanvasSize = UDim2.fromOffset(0, y)
+	local content = y
+	-- As tall as its buttons, or the screen allows.
+	local function fit()
+		local tall = math.min(LIST_Y + content + Ui.PAD, Ui.fitHeight())
+		list.Size = UDim2.fromOffset(WIDTH, tall - LIST_Y - Ui.PAD)
+		panel.Size = UDim2.fromOffset(WIDTH, tall)
+	end
+	fit()
+	Ui.onScale(fit)
 
 	screen.Parent = player:WaitForChild("PlayerGui")
 	RunService.Heartbeat:Connect(function()

@@ -3,7 +3,8 @@
 -- button (MatchHud) and the end screen's (EndScreen), closed the same way or on its Close button. While it shows
 -- it asks the server for the stats every StatsRules.REFRESH seconds (RequestStats).
 -- Drawn by StatsPanel: on top the wave, score, run time and Core damage taken, then the team table and your forms.
--- Opened by its button it frees the cursor (CameraController.setMenuOpen); held, it doesn't.
+-- Opened by its button it frees the cursor (CameraController.setMenuOpen); held, it doesn't. Phone-first: as tall
+-- as the screen allows (Ui.fitHeight), the X inside its corner, the summary beside it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -20,9 +21,10 @@ local ATTR = MatchRules.ATTR
 local COLOR = Ui.COLOR
 local KEY = Enum.KeyCode.Tab
 local MENU = "Stats"
-local WIDTH = 620
-local HEIGHT = 520
-local BODY_Y = 48
+local WIDTH = 700
+local MAX_HEIGHT = 520
+-- The body starts so its summary row sits at the X's bottom and its table under it.
+local BODY_Y = Ui.PAD + Ui.TOUCH - 26
 
 local StatsView = {}
 
@@ -72,9 +74,13 @@ function StatsView.start()
 	local panel = Ui.menu(gui, "Stats", "Match stats")
 	-- Centred, under the match's top bar.
 	Ui.belowTop(panel)
-	panel.Size = UDim2.fromOffset(WIDTH, HEIGHT)
-	Ui.legacyScaled(panel)
-	local close = Ui.closeButton(panel, KEY.Name)
+	local function fit()
+		panel.Size = UDim2.fromOffset(WIDTH, math.min(MAX_HEIGHT, Ui.fitHeight()))
+	end
+	fit()
+	Ui.onScale(fit)
+	Ui.scaled(panel)
+	local close = Ui.closeButton(panel, nil, true)
 
 	local body = Instance.new("Frame")
 	body.Name = "Body"
@@ -127,6 +133,7 @@ function StatsView.start()
 		if gui.Enabled ~= open then
 			gui.Enabled = open
 			if open then
+				fit()
 				stats.scrollTop()
 				nextRequest = 0
 				if latest then
