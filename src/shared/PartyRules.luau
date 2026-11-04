@@ -39,6 +39,11 @@ function PartyRules.new(leader: number): Party
 	return { members = { leader }, size = PartyRules.MAX_SIZE, friendsOnly = false, kicked = {} }
 end
 
+-- A pad's mode as players read it: "SANDBOX" for mode "Range", else the mode in capitals.
+function PartyRules.modeTitle(mode: unknown): string
+	return if mode == "Range" then "SANDBOX" else string.upper(tostring(mode))
+end
+
 function PartyRules.leader(party: Party): number
 	return party.members[1]
 end

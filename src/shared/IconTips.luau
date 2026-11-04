@@ -54,11 +54,11 @@ function IconTips.hold(object: GuiObject, tip: () -> Tip?, hover: boolean?)
 	end)
 end
 
--- Product `key`'s tip: its name, what it does and its price (Products).
+-- Product or pass `key`'s tip: its name, what it does and its price (Products).
 function IconTips.productTip(key: string): Tip
 	local name, text = Products.describe(key)
 	local lines = { { text = text } }
-	table.insert(lines, { text = `Price: {Products.priceText("Product", key)}`, color = Ui.COLOR.Coin })
+	table.insert(lines, { text = `Price: {Products.priceText(Products.kindOf(key), key)}`, color = Ui.COLOR.Coin })
 	return { title = name, lines = lines }
 end
 

@@ -3,7 +3,7 @@
 -- Config.PASSES, read from Roblox (Managed Pricing sets them, and regional
 -- pricing means each player sees their own, so clients read their own). Lookups start on first use and
 -- are cached; until one lands (or for a placeholder id 0) there is no price. Also names the player
--- attributes Marketplace sets for owned passes.
+-- attributes Marketplace sets for owned passes, and which lobby modes need a pass (`modePass`).
 local MarketplaceService = game:GetService("MarketplaceService")
 local RunService = game:GetService("RunService")
 
@@ -63,12 +63,37 @@ local DESCRIPTIONS: { [string]: string } = {
 	PerkCard = "A 4th card to pick from this round. Random: every perk that fits is equally likely",
 	SpeedBoots = `You move {math.floor((Config.SPEED_BOOTS - 1) * 100 + 0.5)}% faster for the rest of the run`,
 	Overclock = `The team's defenses attack {math.floor((1 - Config.OVERCLOCK.cooldown) * 100 + 0.5)}% faster for {Config.OVERCLOCK.seconds}s of combat (more time with each one)`,
+	Sandbox = "Play the Sandbox for good: every trap and weapon, free swaps, coins and a spawner. Your party comes too. Nothing counts toward progress",
 }
 
--- Product `key`'s name and what it does, for its tip (IconTips).
+-- Whether `key` is a pass (Config.PASSES) or a product.
+function Products.kindOf(key: string): Kind
+	return if Config.PASSES[key] then "Pass" else "Product"
+end
+
+-- Product or pass `key`'s name and what it does, for its tip (IconTips).
 function Products.describe(key: string): (string, string)
-	local item = Config.PRODUCTS[key]
+	local item = Config.PRODUCTS[key] or Config.PASSES[key]
 	return if item then item.name else key, DESCRIPTIONS[key] or ""
+end
+
+-- The pass a lobby mode's party needs one owner of to start (the Sandbox: mode "Range"), or nil when it's free
+-- here: private servers, whose owner pays Roblox for them, and Studio (unless the Workspace attribute
+-- SandboxPassTest is true, to test the gate; STUDIO_STATE). Clients can't read the private server owner, so
+-- the lobby server marks a private server with the Workspace attribute PRIVATE_ATTR (QueueService).
+Products.PRIVATE_ATTR = "PrivateServer"
+local MODE_PASSES: { [string]: string } = { Range = "Sandbox" }
+function Products.modePass(mode: string): string?
+	local pass = MODE_PASSES[mode]
+	local private = if RunService:IsServer()
+		then game.PrivateServerOwnerId ~= 0
+		else workspace:GetAttribute(Products.PRIVATE_ATTR) == true
+	if not pass or private then
+		return nil
+	elseif RunService:IsStudio() and workspace:GetAttribute("SandboxPassTest") ~= true then
+		return nil
+	end
+	return pass
 end
 
 -- The price for buttons: the Robux glyph (U+E002, drawn by every Roblox font) and the price, or "Robux" while

@@ -7,7 +7,7 @@ local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 return function(pad: Instance): () -> ()
 	local text = pad:WaitForChild("Label"):WaitForChild("Text") :: TextLabel
 	local mode = pad:GetAttribute("Mode")
-	local title = if mode == "Range" then "TEST RANGE" else string.upper(tostring(mode))
+	local title = PartyRules.modeTitle(mode)
 
 	local function refresh()
 		local parties = PartyRules.decode(pad:GetAttribute(PartyRules.ATTR.Parties))

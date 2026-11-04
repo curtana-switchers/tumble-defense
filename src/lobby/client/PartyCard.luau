@@ -4,14 +4,18 @@
 -- fullest first) and Create Party; its X hides the card until they step off. In a party: its members' headshots
 -- (the leader's rimmed in gold) and Leave. Leading it: tap a member's headshot to kick them (ConfirmBox), the size
 -- (- and +), Friends only, Cancel and Start (ConfirmBox first when the party isn't full). Every choice goes to the
--- server as RequestParty, which mirrors the pad's parties in PartyRules.ATTR.Parties.
+-- server as RequestParty, which mirrors the pad's parties in PartyRules.ATTR.Parties. A pad whose mode needs a pass
+-- (the Sandbox: Products.modePass) says so to a player without it, with a Robux button to buy it
+-- (RequestBuyPass); a party with no owner of it in it can't start, so its Start is that button too.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
+local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
+local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
@@ -30,6 +34,12 @@ local PartyCard = {}
 local headshots: { [number]: string } = {}
 -- Whether the local player is friends with each UserId, once known.
 local friendWith: { [number]: boolean } = {}
+
+-- Whether `userId` (in this server) owns pass `pass`.
+local function owns(userId: number, pass: string): boolean
+	local member = Players:GetPlayerByUserId(userId)
+	return member ~= nil and member:GetAttribute(Products.passAttr(pass)) == true
+end
 
 local function nameOf(userId: number): string
 	local member = Players:GetPlayerByUserId(userId)
@@ -72,6 +82,7 @@ end
 function PartyCard.start(hidden: (boolean) -> ())
 	local player = Players.LocalPlayer
 	local remote = Remotes.get("RequestParty")
+	local buyPass = Remotes.get("RequestBuyPass")
 	local gui = Ui.screen("PartyCard", 3)
 	local card = Ui.panel(gui, "Card")
 	card.Active = true
@@ -94,6 +105,10 @@ function PartyCard.start(hidden: (boolean) -> ())
 
 	-- The pad the card is for, and whether its X hid the card there.
 	local pad: BasePart? = nil
+	-- The pass the pad's mode needs here (Products.modePass), if any.
+	local pass: string? = nil
+	-- The price text last drawn on a pass button.
+	local drawnPrice = ""
 	local dismissed = false
 	local shown = false
 	local refresh: () -> ()
@@ -110,6 +125,46 @@ function PartyCard.start(hidden: (boolean) -> ())
 	end
 	local inner = WIDTH - 2 * Ui.PAD
 	local half = (inner - Ui.GAP) / 2
+
+	-- The Robux button for `key` (held or hovered, IconTips says what it is and its price).
+	local function passButton(key: string, y: number, x: number, width: number): TextButton
+		drawnPrice = Products.priceText("Pass", key)
+		local made = button("BuyPass", `{Config.PASSES[key].name} · {drawnPrice}`, COLOR.Robux, y, x, width)
+		made:SetAttribute("Product", key)
+		made.Activated:Connect(function()
+			if IconTips.wasHold() then
+				return
+			end
+			local problem = Products.unavailable("Pass", key)
+			if problem then
+				Ui.toast(problem)
+			else
+				buyPass:FireServer(key)
+			end
+		end)
+		return made
+	end
+	-- Whether a party of `party` may start: no pass needed, or a member owns it.
+	local function mayStart(party: PartyRules.Party): boolean
+		if not pass then
+			return true
+		end
+		for _, userId in party.members do
+			if owns(userId, pass) then
+				return true
+			end
+		end
+		return false
+	end
+	-- A line at `y` saying who needs the pass; returns the next y.
+	local function passLine(text: string, y: number): number
+		local line = Ui.label(body, "PassNeeded", text, "Small")
+		line.Position = UDim2.fromOffset(0, y)
+		line.Size = UDim2.fromOffset(inner, 2 * LINE_HEIGHT)
+		line.TextWrapped = true
+		line.TextColor3 = COLOR.Coin
+		return y + 2 * LINE_HEIGHT + Ui.GAP
+	end
 
 	-- The members' headshots in a row at `y`; the leader may tap the others to kick them.
 	local function members(party: PartyRules.Party, y: number, leading: boolean): number
@@ -170,6 +225,11 @@ function PartyCard.start(hidden: (boolean) -> ())
 			end)
 			y += Ui.TOUCH + Ui.GAP
 		end
+		if pass and not owns(player.UserId, pass) then
+			y = passLine(`Needs the {Config.PASSES[pass].name} pass, or join a party with someone who has it`, y)
+			passButton(pass, y, 0, inner)
+			y += Ui.TOUCH + Ui.GAP
+		end
 		button("Create", "Create Party", COLOR.Good, y, 0, inner).Activated:Connect(function()
 			send("Create")
 		end)
@@ -183,6 +243,11 @@ function PartyCard.start(hidden: (boolean) -> ())
 		waiting.Position = UDim2.fromOffset(0, y)
 		waiting.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
 		y += LINE_HEIGHT + Ui.GAP
+		if pass and not mayStart(party) then
+			y = passLine(`Someone in the party needs the {Config.PASSES[pass].name} pass to start`, y)
+			passButton(pass, y, 0, inner)
+			y += Ui.TOUCH + Ui.GAP
+		end
 		button("Leave", "Leave", COLOR.Bad, y, 0, inner).Activated:Connect(function()
 			send("Leave")
 		end)
@@ -227,6 +292,11 @@ function PartyCard.start(hidden: (boolean) -> ())
 		button("Cancel", "Cancel", COLOR.Bad, y, 0, half).Activated:Connect(function()
 			send("Cancel")
 		end)
+		if pass and not mayStart(party) then
+			passButton(pass, y, half + Ui.GAP, half)
+			y += Ui.TOUCH + Ui.GAP
+			return passLine(`Someone in the party needs the {Config.PASSES[pass].name} pass to start`, y) - Ui.GAP
+		end
 		button("Start", "Start", COLOR.Good, y, half + Ui.GAP, half).Activated:Connect(function()
 			if #party.members >= party.size then
 				send("Start")
@@ -259,7 +329,8 @@ function PartyCard.start(hidden: (boolean) -> ())
 			return
 		end
 		local mode = pad:GetAttribute("Mode")
-		local modeName = if mode == "Range" then "TEST RANGE" else string.upper(tostring(mode))
+		local modeName = PartyRules.modeTitle(mode)
+		pass = Products.modePass(tostring(mode))
 		close.Visible = party == nil
 		local height
 		if not party then
@@ -306,6 +377,24 @@ function PartyCard.start(hidden: (boolean) -> ())
 	close.Activated:Connect(function()
 		dismissed = true
 		refresh()
+	end)
+	-- Anyone buying a pass can let a party start; a price landing redraws the Robux buttons.
+	local function watchPasses(other: Player)
+		for key in Config.PASSES do
+			other:GetAttributeChangedSignal(Products.passAttr(key)):Connect(refresh)
+		end
+	end
+	Players.PlayerAdded:Connect(watchPasses)
+	for _, other in Players:GetPlayers() do
+		watchPasses(other)
+	end
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			if pass and card.Visible and Products.priceText("Pass", pass) ~= drawnPrice then
+				refresh()
+			end
+		end
 	end)
 	player:GetAttributeChangedSignal(ATTR.Pad):Connect(padChanged)
 	padChanged()

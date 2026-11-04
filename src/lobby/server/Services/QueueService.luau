@@ -1,6 +1,7 @@
 --!strict
--- Match parties on the lobby pads (PartyRules), one pad per Mode: Survival, and Range (the test range), which only
--- private servers (and Studio) keep; elsewhere its pad is removed. A player on a pad gets the pad's PadId in the
+-- Match parties on the lobby pads (PartyRules), one pad per Mode: Survival, and Range (the Sandbox: the test range),
+-- whose party starts only with an owner of its pass in it (Products.modePass; free in private servers and Studio);
+-- RequestBuyPass prompts that pass. A player on a pad gets the pad's PadId in the
 -- player attribute PartyRules.ATTR.Pad; RequestParty creates, joins, leaves and (leader only) sizes, opens to
 -- friends, kicks, starts or cancels a party there. Players off the pad leave their party (a leader hands it to the
 -- next member). Starting hands the party to Teleport.toMatch. Handed-off players are skipped until they step off
@@ -9,13 +10,14 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local LoadoutService = require(script.Parent.LoadoutService)
+local Marketplace = require(ServerScriptService.Common.Marketplace)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
+local Products = require(ReplicatedStorage.Shared.Products)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Teleport = require(ServerScriptService.Common.Teleport)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -87,6 +89,21 @@ local function findEntry(player: Player): (Entry?, Queue?, number?)
 		end
 	end
 	return nil, nil, nil
+end
+
+-- Whether `queue`'s mode may start with `members` (UserIds): it needs no pass, or one of them owns it.
+local function mayStart(queue: Queue, members: { number }): boolean
+	local pass = Products.modePass(queue.mode)
+	if not pass then
+		return true
+	end
+	for _, userId in members do
+		local member = Players:GetPlayerByUserId(userId)
+		if member and Marketplace.ownsPass(member, pass) then
+			return true
+		end
+	end
+	return false
 end
 
 local function show(queue: Queue)
@@ -227,6 +244,9 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 			entry.kickedAt[userId] = os.clock()
 		end
 	elseif action == "Start" then
+		if not mayStart(queue, entry.party.members) then
+			return
+		end
 		table.remove(queue.parties, index :: number)
 		local party = {}
 		for _, member in entry.party.members do
@@ -244,14 +264,11 @@ end
 
 function QueueService.start()
 	local lobby = workspace:WaitForChild("Lobby")
-	-- A private (VIP) server has an owner; reserved and public servers don't.
-	local private = RunService:IsStudio() or game.PrivateServerOwnerId ~= 0
+	workspace:SetAttribute(Products.PRIVATE_ATTR, game.PrivateServerOwnerId ~= 0)
 	for _, tagged in CollectionService:GetTagged("QueuePad") do
 		local mode = tagged:GetAttribute("Mode")
 		if not tagged:IsA("BasePart") or not tagged:IsDescendantOf(lobby) then
 			continue
-		elseif mode == "Range" and not private then
-			tagged:Destroy()
 		elseif mode == "Survival" or mode == "Range" then
 			local id = #queues + 1
 			tagged:SetAttribute(ATTR.PadId, id)
@@ -272,6 +289,12 @@ function QueueService.start()
 			request(player, action :: PartyRules.Action, userId :: number?)
 		end
 	)
+	RemoteService.listen("RequestBuyPass", { Validate.oneOf({ "Sandbox" }) }, function(player, pass)
+		local queue = onPad[player]
+		if queue and Products.modePass(queue.mode) == pass then
+			Marketplace.promptPass(player, pass :: string)
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		handedOff[player] = nil
 		teleporting[player] = nil

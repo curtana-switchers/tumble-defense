@@ -79,6 +79,8 @@ Remotes.NAMES = table.freeze({
 	-- it; its leader only: Size (`userId` = the new size), Friends (`userId` 1 = friends only, 0 = open), Kick
 	-- `userId`, Start the match or Cancel the party.
 	"RequestParty",
+	-- (pass) Lobby: show the purchase prompt for pass `pass` (a lobby mode's pass: Products.modePass).
+	"RequestBuyPass",
 	-- (tile) Lobby: the player opened lobby tile `tile` (BadgeRules.TILES); its badge clears (saved).
 	"RequestMarkSeen",
 	-- (tool) Test builds, testers only (TestRules): use Test panel tool `tool` (a TestRules.TOOLS id or WIPE).
