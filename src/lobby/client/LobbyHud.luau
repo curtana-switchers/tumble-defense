@@ -5,7 +5,8 @@
 -- track level with what it pays (a cog, a title's medal or a cosmetic's gift), the reached ones green and ticked,
 -- the next one rimmed and tagged, opening scrolled to it; the header shows the level and XP. The others open the unlock viewer ([U], UnlockMenu),
 -- achievements and titles ([K], AchievementMenu), daily goals ([G], DailyMenu), stats ([L], StatsMenu) and the
--- loadout menu (LoadoutMenu). Opening a badged tile tells the server (RequestMarkSeen), which clears its badge.
+-- loadout menu (LoadoutMenu). Each menu covers the screen behind it (Ui.backdrop), the tiles and the top right bar
+-- included. Opening a badged tile tells the server (RequestMarkSeen), which clears its badge.
 -- Reads the player attributes AccountRules.ATTR, BadgeRules.ATTR, UnlockRules.ATTR, AchievementRules.ATTR and
 -- DailyRules.ATTR. It steps aside while the party card shows (`setHidden`). One menu at a time: the loadout menu closes these and they close it.
 local Players = game:GetService("Players")
@@ -45,6 +46,8 @@ local LEVEL_WIDTH = 64
 local BAR_WIDTH = 260
 local BAR_HEIGHT = 30
 local MENU_WIDTH = 620
+-- The menus' screen: over the top right bar (6), so their backdrops hide it.
+local MENU_ORDER = 7
 -- The track's tiles, side by side: TRACK_TILE wide, TRACK_HEIGHT tall, the picture TRACK_ICON across.
 local TRACK_TILE = 112
 local TRACK_HEIGHT = 136
@@ -123,7 +126,8 @@ function LobbyHud.start()
 	fill.BackgroundColor3 = COLOR.Build
 	Ui.text(barLabel, "Small")
 
-	local menu = Ui.menu(gui, "RewardTrack", "REWARD TRACK")
+	local menuGui = Ui.screen("LobbyMenus", MENU_ORDER)
+	local menu = Ui.menu(menuGui, "RewardTrack", "REWARD TRACK")
 	menu.Visible = false
 	-- The header row, the tiles, then the list's scroll bar under them.
 	menu.Size = UDim2.fromOffset(MENU_WIDTH, Ui.HEADER + TRACK_HEIGHT + 2 * Ui.PAD + 4)
@@ -255,10 +259,10 @@ function LobbyHud.start()
 		player:GetAttributeChangedSignal(attribute):Connect(refresh)
 	end
 
-	local unlocks = UnlockMenu.new(gui)
-	local achievements = AchievementMenu.new(gui)
-	local daily = DailyMenu.new(gui)
-	local statsMenu = StatsMenu.new(gui)
+	local unlocks = UnlockMenu.new(menuGui)
+	local achievements = AchievementMenu.new(menuGui)
+	local daily = DailyMenu.new(menuGui)
+	local statsMenu = StatsMenu.new(menuGui)
 	-- Each menu by tile name, and what to do when it opens.
 	local menus: { [string]: { frame: Frame, opened: (() -> ())? } } = {
 		Track = { frame = menu },
@@ -267,6 +271,9 @@ function LobbyHud.start()
 		Daily = { frame = daily.menu, opened = daily.opened },
 		Stats = { frame = statsMenu.menu, opened = statsMenu.opened },
 	}
+	for _, entry in menus do
+		Ui.backdrop(entry.frame)
+	end
 
 	-- Opens menu `which` (a key of `menus`) or none (nil).
 	local function setOpen(which: string?)
@@ -345,6 +352,7 @@ function LobbyHud.start()
 	end
 
 	gui.Parent = player:WaitForChild("PlayerGui")
+	menuGui.Parent = gui.Parent
 end
 
 -- Steps the screen aside (`hidden`: tiles, bar and its menus hidden) while the party card shows.

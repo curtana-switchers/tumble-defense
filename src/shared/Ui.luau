@@ -87,14 +87,18 @@ local GROW = 0.35
 local MIN_TEXT = 12
 local MAX_SCALE = 2.5
 local MIN_SCALE = MIN_TEXT / Ui.TEXT.Small
--- Room kept over a panel for a menu's title plaque, in screen pixels.
-local PLAQUE_ROOM = 20
+-- A menu's title plaque: its height, and how far it reaches down into the menu (over the rim only, clear of the
+-- header row), in panel pixels; the rest sticks out above, and room is kept for it.
+local PLAQUE_HEIGHT = 34
+local PLAQUE_IN = 6
+local PLAQUE_OUT = PLAQUE_HEIGHT - PLAQUE_IN
 -- Full-screen menus: the room a phone gives them (never less), the spacer kept around them on bigger screens and
 -- their biggest size, in panel pixels; the backdrop's darkness.
-local FULL_MIN = Vector2.new(PHONE.X - 2 * Ui.MARGIN, PHONE.Y - 2 * Ui.MARGIN - PLAQUE_ROOM)
+local FULL_MIN = Vector2.new(PHONE.X - 2 * Ui.MARGIN, PHONE.Y - 2 * Ui.MARGIN - PLAQUE_OUT)
 local FULL_SPACER = 40
 local FULL_MAX = Vector2.new(980, 560)
 local BACKDROP_TRANSPARENCY = 0.3
+local BACKDROP_Z = 4
 -- The smallest a touch target should be on screen, in screen pixels.
 local TOUCH_TARGET = 44
 local TOUCH_TEST = "UiTouchTest"
@@ -250,13 +254,17 @@ local function rescale(dt: number)
 	scale = nextScale
 	reserved = math.max(0, topReserve())
 	-- Centred in the safe area, or under the reserved band (and its plaque under that).
-	local middle = if reserved > 0 then math.floor((reserved + PLAQUE_ROOM + size.Y) / 2) else size.Y / 2
+	-- The plaque's room in screen pixels.
+	local plaqueRoom = PLAQUE_OUT * scale
+	local middle = if reserved > 0
+		then math.floor((reserved + plaqueRoom + size.Y) / 2)
+		else math.floor((plaqueRoom + size.Y) / 2)
 	for object in belowTopPanels do
 		object.AnchorPoint = Vector2.new(0.5, 0.5)
 		object.Position = UDim2.new(0.5, 0, 0, middle)
 	end
 	-- A menu's plaque sticks out above it.
-	local room = Vector2.new(size.X - 2 * Ui.MARGIN, size.Y - 2 * Ui.MARGIN - PLAQUE_ROOM)
+	local room = Vector2.new(size.X - 2 * Ui.MARGIN, size.Y - 2 * Ui.MARGIN - plaqueRoom)
 	for object, backdrop in backdrops do
 		backdrop.Visible = object.Visible
 	end
@@ -271,7 +279,7 @@ local function rescale(dt: number)
 		local cap = most or FULL_MAX
 		local fill = Vector2.new(across(room.X, FULL_MIN.X, cap.X), across(room.Y, FULL_MIN.Y, cap.Y))
 		object.AnchorPoint = Vector2.new(0.5, 0.5)
-		object.Position = UDim2.new(0.5, 0, 0.5, PLAQUE_ROOM / 2)
+		object.Position = UDim2.new(0.5, 0, 0.5, plaqueRoom / 2)
 		if object.Size.X.Offset ~= fill.X or object.Size.Y.Offset ~= fill.Y then
 			object.Size = UDim2.fromOffset(fill.X, fill.Y)
 			task.spawn(full.sized, fill)
@@ -480,6 +488,8 @@ function Ui.backdrop(object: GuiObject)
 	backdrop.BackgroundTransparency = BACKDROP_TRANSPARENCY
 	backdrop.BorderSizePixel = 0
 	backdrop.Active = true
+	-- Over the screen's other panels, under the menu.
+	object.ZIndex = math.max(object.ZIndex, BACKDROP_Z + 1)
 	backdrop.ZIndex = object.ZIndex - 1
 	backdrop.Parent = object.Parent
 	backdrops[object] = backdrop
@@ -514,7 +524,7 @@ function Ui.panel(parent: Instance, name: string): Frame
 end
 
 -- A big menu: a panel with brass rivets in its corners and `title` on a brass plaque across its top edge
--- (sticking out 17 pixels above it).
+-- (sticking out PLAQUE_OUT pixels above it, clear of the header row).
 function Ui.menu(parent: Instance, name: string, title: string): Frame
 	local panel = Ui.panel(parent, name)
 	-- Takes clicks and taps on its background, so they don't reach the world or buttons under it.
@@ -533,9 +543,9 @@ function Ui.menu(parent: Instance, name: string, title: string): Frame
 	end
 	local plaque = Instance.new("TextLabel")
 	plaque.Name = "Title"
-	plaque.AnchorPoint = Vector2.new(0.5, 0.5)
-	plaque.Position = UDim2.fromScale(0.5, 0)
-	plaque.Size = UDim2.fromOffset(170, 34)
+	plaque.AnchorPoint = Vector2.new(0.5, 1)
+	plaque.Position = UDim2.new(0.5, 0, 0, PLAQUE_IN)
+	plaque.Size = UDim2.fromOffset(170, PLAQUE_HEIGHT)
 	plaque.AutomaticSize = Enum.AutomaticSize.X
 	plaque.BackgroundColor3 = COLOR.Brass
 	plaque.Font = Ui.FONT
@@ -675,7 +685,7 @@ function Ui.fitHeight(): number
 	if size.Y <= 0 then
 		return math.huge
 	end
-	return math.floor((size.Y - 2 * Ui.MARGIN - PLAQUE_ROOM - reserved) / scale)
+	return math.floor((size.Y - 2 * Ui.MARGIN - reserved) / scale) - PLAQUE_OUT
 end
 
 -- A vertical list inside a panel that scrolls by drag or wheel once its canvas is taller than it, with a brass

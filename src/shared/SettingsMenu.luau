@@ -7,13 +7,15 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local SettingsRules = require(ReplicatedStorage.Shared.SettingsRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local Version = require(ReplicatedStorage.Shared.Version)
 
 local COLOR = Ui.COLOR
-local WIDTH = 600
+-- The shop's size (LoadoutMenu.SIZE) at most.
+local WIDTH = LoadoutMenu.SIZE.X
 local LABEL_WIDTH = 190
 -- The header row (version, close button), then the list under it.
 local LIST_Y = Ui.PAD + Ui.TOUCH + Ui.GAP
@@ -42,11 +44,8 @@ end
 function SettingsMenu.start()
 	local gui = Ui.screen("Settings", ORDER)
 	local panel = Ui.menu(gui, "Settings", "SETTINGS")
-	-- Centred, under the match's top bar.
-	Ui.belowTop(panel)
 	panel.Visible = false
 	Ui.scaled(panel)
-	Ui.backdrop(panel)
 	menu = panel
 	local close = Ui.closeButton(panel)
 	close.Activated:Connect(function()
@@ -95,6 +94,7 @@ function SettingsMenu.start()
 		table.insert(rows, { frame = frame, setting = setting })
 	end
 
+	local height = LoadoutMenu.SIZE.Y
 	local function layout()
 		local touch = Ui.touchOnly()
 		local shown = 0
@@ -106,14 +106,15 @@ function SettingsMenu.start()
 			end
 		end
 		local full = shown * ROW - Ui.GAP + 2 * EDGE
-		local room = math.max(ROW, Ui.fitHeight() - (LIST_Y - EDGE) - Ui.PAD)
-		local tall = math.min(full, room)
-		list.Size = UDim2.fromOffset(WIDTH - Ui.PAD, tall)
+		list.Size = UDim2.fromOffset(WIDTH - Ui.PAD, math.max(ROW, height - (LIST_Y - EDGE) - Ui.PAD))
 		list.CanvasSize = UDim2.fromOffset(0, full)
-		panel.Size = UDim2.fromOffset(WIDTH, LIST_Y - EDGE + tall + Ui.PAD)
 	end
 	Ui.onLayout(layout)
-	Ui.onScale(layout)
+	-- Over the HUD at the shop's size, over a backdrop.
+	Ui.fullScreen(panel, function(size)
+		height = size.Y
+		layout()
+	end, LoadoutMenu.SIZE)
 
 	local gear = Ui.button(Ui.topRight(), "Settings")
 	gear.Size = UDim2.fromOffset(Ui.TOUCH, Ui.TOUCH)

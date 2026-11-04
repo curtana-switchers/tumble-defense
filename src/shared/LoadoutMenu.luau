@@ -45,13 +45,15 @@ local onOpened: (() -> ())? = nil
 function LoadoutMenu.start(options: Options)
 	local player = Players.LocalPlayer
 
-	local screen = Ui.screen("LoadoutMenu", 5)
+	-- Over the top right bar (6), which its backdrop hides.
+	local screen = Ui.screen("LoadoutMenu", 7)
 	screen.Enabled = false
 
 	local panel = Ui.menu(screen, "Loadout", "LOADOUT")
 	-- Centred, under the match's top bar.
 	Ui.belowTop(panel)
 	Ui.scaled(panel)
+	Ui.backdrop(panel)
 
 	local close = Ui.closeButton(panel)
 	close.Activated:Connect(options.onClose)
