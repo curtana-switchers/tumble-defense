@@ -41,14 +41,8 @@ Remotes.NAMES = table.freeze({
 	"RequestBuyOffer",
 	-- () Build phase, at a shop stall: new offers for ShopRules.rerollCost coins.
 	"RequestRerollShop",
-	-- () Build phase, at a shop stall, after the gold reroll, where paid random items are allowed: prompt the
-	-- ShopReroll Robux product; its receipt rerolls the offers.
-	"RequestRobuxReroll",
 	-- (card) Perk phase: take card `card` (1 to Config.PERK_CARDS) of the ones dealt to you (PerkService).
 	"RequestPickPerk",
-	-- (product) Perk phase, before picking, where paid random items are allowed: prompt PerkReroll (new cards) or
-	-- PerkCard (a 4th card), each once per pick; its receipt deals them (PerkService).
-	"RequestPerkProduct",
 	-- (moment) Report a moment an offer may show at (OfferRules.MOMENTS); the server decides whether it does.
 	"RequestOfferMoment",
 	-- (product) Prompt `product`, one of the products of the offer showing to you (OfferRules.products).

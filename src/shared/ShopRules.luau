@@ -2,10 +2,9 @@
 -- Pure shop rules plus the attribute names ShopService sets for clients. Testable through MCP.
 -- The shop sells every trap and weapon (both pools; a form the player hasn't unlocked is a preview for that run,
 -- UnlockRules, at most one an offer roll). Each build phase a player gets Config.SHOP_OFFERS random
--- items they don't have and may reroll them once for Config.SHOP_REROLL_COST coins. A bought trap goes into an
--- empty slot, or with every slot full replaces the one the player picks; a bought weapon replaces theirs.
--- After the gold reroll, more cost Robux (Config.PRODUCTS.ShopReroll): a paid random item, so its odds are shown
--- (rerollOdds) and it is only offered where PolicyService allows paid random items.
+-- items they don't have and may reroll them for coins, the price rising each time (rerollCost; no Robux rerolls,
+-- 2026-11-04 review). A bought trap goes into an empty slot, or with every slot full replaces the one the player
+-- picks; a bought weapon replaces theirs.
 -- Defense and weapon ids never clash, so an offer is just the id.
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
@@ -18,10 +17,9 @@ export type BuyProblem = "Sold" | "Owned" | "BadSlot" | "TooPoor"
 local ShopRules = {}
 
 -- Player: ShopOffer1 to ShopOffer<SHOP_OFFERS> (a DefenseId or WeaponId, nil = bought or none), ShopRerolls
--- (rerolls used this build phase), ShopPaidRandom (true = this player may buy the Robux reroll).
+-- (rerolls used this build phase).
 ShopRules.ATTR = table.freeze({
 	Rerolls = "ShopRerolls",
-	PaidRandom = "ShopPaidRandom",
 })
 
 function ShopRules.offerAttr(index: number): string
@@ -71,13 +69,13 @@ end
 
 -- The items a roll can pick from: not owned, split into fresh ones and ones in `avoid`. Of the previews (forms
 -- not in `unlocks`) at most one joins, picked at random from the fresh ones, else from the avoided ones; the
--- rest stay out (user 2026-11-03: at most one preview a roll). Also returns how many previews each one stands for.
+-- rest stay out (user 2026-11-03: at most one preview a roll).
 local function candidates(
 	owned: { string },
 	avoid: { string },
 	unlocks: { string },
-	random: Random?
-): ({ string }, { string }, number, number)
+	random: Random
+): ({ string }, { string })
 	local fresh, avoided, freshPreviews, avoidedPreviews = {}, {}, {}, {}
 	for _, id in pool do
 		if not table.find(owned, id) then
@@ -89,14 +87,14 @@ local function candidates(
 		end
 	end
 	local function pick(previews: { string }): string
-		return previews[if random then random:NextInteger(1, #previews) else 1]
+		return previews[random:NextInteger(1, #previews)]
 	end
 	if #freshPreviews > 0 then
 		table.insert(fresh, pick(freshPreviews))
 	elseif #avoidedPreviews > 0 then
 		table.insert(avoided, pick(avoidedPreviews))
 	end
-	return fresh, avoided, #freshPreviews, #avoidedPreviews
+	return fresh, avoided
 end
 
 -- Up to `count` different items from the pool that aren't in `owned`, in random order, with at most one preview
@@ -167,46 +165,10 @@ function ShopRules.buyProblem(
 	return nil
 end
 
--- Coins the next reroll costs after `rerolls` this build phase, or nil when no more gold rerolls are left.
-function ShopRules.rerollCost(rerolls: number): number?
-	return if rerolls < 1 then Config.SHOP_REROLL_COST else nil
-end
-
--- True when the gold reroll is used up, so the next one costs Robux.
-function ShopRules.robuxRerollNext(rerolls: number): boolean
-	return ShopRules.rerollCost(rerolls) == nil
-end
-
--- Each item `roll(owned, avoid, unlocks, count)` can pick, in pool order, with its chance (0 to 1) to be among the
--- new offers. Fresh items share the offers evenly; avoided ones only fill what fresh ones can't. A preview's
--- chance is its candidate place's, shared by every preview it was picked from.
-function ShopRules.rerollOdds(
-	owned: { string },
-	avoid: { string },
-	unlocks: { string },
-	count: number
-): { { id: string, chance: number } }
-	local fresh, avoided, freshPreviews, avoidedPreviews = candidates(owned, avoid, unlocks, nil)
-	local freshChance = if #fresh > 0 then math.min(1, count / #fresh) else 0
-	local left = math.max(0, count - #fresh)
-	local avoidedChance = if #avoided > 0 then math.min(1, left / #avoided) else 0
-	local odds = {}
-	for _, id in pool do
-		if table.find(owned, id) then
-			continue
-		end
-		local avoiding = table.find(avoid, id) ~= nil
-		local chance = if avoiding then avoidedChance else freshChance
-		if not UnlockRules.has(unlocks, id) then
-			if avoiding then
-				chance = if freshPreviews == 0 then chance / avoidedPreviews else 0
-			else
-				chance /= freshPreviews
-			end
-		end
-		table.insert(odds, { id = id, chance = chance })
-	end
-	return odds
+-- Coins the next reroll costs after `rerolls` this build phase: SHOP_REROLL_COST, plus SHOP_REROLL_STEP for each
+-- one already used.
+function ShopRules.rerollCost(rerolls: number): number
+	return Config.SHOP_REROLL_COST + Config.SHOP_REROLL_STEP * rerolls
 end
 
 -- The offers in a player's attributes: offer index -> id, bought or missing ones left out.

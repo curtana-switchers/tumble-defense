@@ -15,7 +15,6 @@
 -- after a faked purchase.
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
-local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -40,8 +39,6 @@ local Marketplace = {}
 
 local handlers: { [string]: Handler } = {}
 local passHandlers: { [string]: { PassHandler } } = {}
--- Player -> whether paid random items are allowed for them (PolicyService), once looked up.
-local paidRandom: { [Player]: boolean } = {}
 -- Player -> pass key -> owned, once looked up.
 local passes: { [Player]: { [string]: boolean } } = {}
 -- Player -> product key -> os.clock() until which that player's prompt counts as pending.
@@ -236,26 +233,6 @@ function Marketplace.promptPass(player: Player, key: string): boolean
 	return ok
 end
 
--- Whether `player` may buy paid random items (PolicyService). Yields until a lookup succeeds; false when
--- it fails.
-function Marketplace.paidRandomAllowed(player: Player): boolean
-	local known = paidRandom[player]
-	if known ~= nil then
-		return known
-	end
-	local ok, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
-	local allowed = ok and typeof(info) == "table" and info.ArePaidRandomItemsRestricted == false
-	if not ok then
-		-- Not cached, so the next tap asks again.
-		warn(`[Marketplace] policy lookup for {player.Name} failed: {info}`)
-		return false
-	end
-	if player.Parent == Players then
-		paidRandom[player] = allowed
-	end
-	return allowed
-end
-
 -- Looks up every player's passes and follows pass purchases. Call once per place, from Main.
 function Marketplace.start()
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
@@ -279,7 +256,6 @@ function Marketplace.start()
 		lookUpPasses(player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
-		paidRandom[player] = nil
 		passes[player] = nil
 		prompts[player] = nil
 	end)

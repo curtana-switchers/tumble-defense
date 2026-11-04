@@ -6,10 +6,8 @@
 -- Offers: this build phase's offers (ShopRules.readOffers): each the item's icon (as big as the bar's, an eye badge
 -- on a Preview: a form not unlocked, for this run only), its name (two lines if it needs them) and rows of icon tags
 -- (Codex): a trap's family, price and place cost, a weapon's type (Swap: it replaces yours) and price; short offers
--- (a phone) one row, the price and the family or Swap icon. Then the reroll button (a
--- die over its price; RequestRerollShop; after the gold reroll, a Robux one through RequestRobuxReroll where
--- ShopRules.ATTR.PaidRandom allows it) and a "?" under it (beside it on short screens) that shows the reroll's odds
--- (required before the Robux reroll). Tapping an offer buys it (RequestBuyOffer) and it flies
+-- (a phone) one row, the price and the family or Swap icon. Then the reroll button (a die over its coin price,
+-- rising each time: ShopRules.rerollCost; RequestRerollShop). Tapping an offer buys it (RequestBuyOffer) and it flies
 -- into its slot: a weapon replaces the current one, a trap goes into the first empty slot, and with all full the
 -- slots wiggle until one is tapped to replace (or a slot tapped first, an empty one too, is where it goes).
 -- Loadout: swaps the weapon and starter traps (LoadoutSwap) for LoadoutRules.swapCost coins.
@@ -33,7 +31,6 @@ local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local LoadoutSwap = require(ReplicatedStorage.Shared.LoadoutSwap)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local OfferCard = require(script.Parent.OfferCard)
-local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -306,7 +303,6 @@ function ShopMenu.start()
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	local buyOffer = Remotes.get("RequestBuyOffer")
 	local reroll = Remotes.get("RequestRerollShop")
-	local robuxReroll = Remotes.get("RequestRobuxReroll")
 	local sandbox = state:GetAttribute(MatchRules.ATTR.Sandbox) == true
 
 	local screen = Ui.screen("ShopMenu", ORDER)
@@ -435,20 +431,15 @@ function ShopMenu.start()
 	-- Hovered or held: what a reroll does and what the next one costs.
 	IconTips.hold(rerollButton, function()
 		local cost = ShopRules.rerollCost(player:GetAttribute(ShopRules.ATTR.Rerolls) :: number? or 0)
-		local paid = player:GetAttribute(ShopRules.ATTR.PaidRandom) == true
-		local lines: { { text: string, color: Color3? } } = { { text = "New random offers in the shop" } }
-		if cost then
-			table.insert(lines, { text = `This build phase's first reroll: {cost} coins`, color = COLOR.Coin })
-			if paid then
-				table.insert(lines, { text = `More: {Products.priceText("Product", "ShopReroll")} each` })
-			end
-		elseif paid then
-			table.insert(lines, { text = `Price: {Products.priceText("Product", "ShopReroll")}`, color = COLOR.Coin })
-			table.insert(lines, { text = "Random: the odds are under the ?" })
-		else
-			table.insert(lines, { text = "No rerolls left this build phase", color = COLOR.Warn })
-		end
-		return { icon = "Dice", title = "Reroll", lines = lines }
+		return {
+			icon = "Dice",
+			title = "Reroll",
+			lines = {
+				{ text = "New random offers in the shop" },
+				{ text = `Next reroll: {cost} coins`, color = COLOR.Coin },
+				{ text = `Each one costs {Config.SHOP_REROLL_STEP} more this build phase` },
+			},
+		}
 	end, true)
 	rerollPrice.frame.AnchorPoint = Vector2.new(0.5, 1)
 	rerollPrice.frame.Position = UDim2.new(0.5, 0, 1, -2)
@@ -456,18 +447,7 @@ function ShopMenu.start()
 		local rerolls = player:GetAttribute(ShopRules.ATTR.Rerolls) :: number? or 0
 		local cost = ShopRules.rerollCost(rerolls)
 		local coins = player:GetAttribute(BuildRules.ATTR.Coins) :: number? or 0
-		if not cost and player:GetAttribute(ShopRules.ATTR.PaidRandom) == true then
-			local problem = Products.unavailable("Product", "ShopReroll")
-			if problem then
-				deny(problem)
-			else
-				robuxReroll:FireServer()
-			end
-			return
-		end
-		if not cost then
-			deny("No rerolls left this wave")
-		elseif coins < cost then
+		if coins < cost then
 			deny(`Not enough coins · need {cost}`)
 			emit("Refused")
 			OfferCard.report("ShortCoins")
@@ -477,28 +457,12 @@ function ShopMenu.start()
 			emit("Reroll")
 		end
 	end)
-	local infoButton = Ui.button(panel, "OddsInfo", "?", "Title")
-	-- The reroll's odds over the offers while shown; a tap anywhere on them hides them.
-	local oddsCard = Ui.button(panel, "Odds")
-	Ui.paint(oddsCard, COLOR.WoodDark)
-	oddsCard.ZIndex = 6
-	oddsCard.TextXAlignment = Enum.TextXAlignment.Left
-	oddsCard.TextYAlignment = Enum.TextYAlignment.Top
-	oddsCard.Visible = false
-	infoButton.Activated:Connect(function()
-		oddsCard.Visible = not oddsCard.Visible
-	end)
-	oddsCard.Activated:Connect(function()
-		oddsCard.Visible = false
-	end)
-
 	showTab = function(which: Tab)
 		if which ~= tab then
 			pending, picked = nil, nil
 		end
 		swap.reset()
 		tab = which
-		oddsCard.Visible = false
 		for name, button in tabButtons do
 			Ui.paint(button, if name == which then COLOR.Blue else nil)
 			Ui.highlight(button, name == which)
@@ -508,7 +472,6 @@ function ShopMenu.start()
 			item.button.Visible = offers
 		end
 		rerollButton.Visible = offers
-		infoButton.Visible = offers
 		local list = panel:FindFirstChild("Swaps") :: GuiObject
 		list.Visible = not offers
 		if not offers then
@@ -530,13 +493,11 @@ function ShopMenu.start()
 		bar.layout(width, barY)
 		local body = barY - Ui.GAP - top
 		swap.place(0, top, width, body)
-		-- Offers in a row, then the reroll with its "?" under it (beside it when there's no room), a gap apart.
+		-- Offers in a row, then the reroll, a gap apart.
 		local offerHeight = math.min(OFFER_MAX, body)
 		local y = top + math.floor((body - offerHeight) / 2)
-		local stacked = offerHeight >= 2 * Ui.TOUCH + Ui.GAP
 		compact = offerHeight < COMPACT_BELOW
-		local columnWidth = if stacked then REROLL_WIDTH else REROLL_WIDTH + Ui.GAP + Ui.TOUCH
-		local x = width - Ui.PAD - columnWidth
+		local x = width - Ui.PAD - REROLL_WIDTH
 		-- placeInRow insets by PAD: the offers end a gap before the column.
 		local offersWidth = x - Ui.GAP + Ui.PAD
 		local icon = bar.iconSize()
@@ -544,19 +505,12 @@ function ShopMenu.start()
 			Ui.placeInRow(item.button, offersWidth, index, Config.SHOP_OFFERS, y, offerHeight)
 			item.layout(icon, if compact then 1 else 2)
 		end
-		local rerollHeight = if stacked then offerHeight - Ui.GAP - Ui.TOUCH else offerHeight
+		local rerollHeight = offerHeight
 		rerollButton.Position = UDim2.fromOffset(x, y)
 		rerollButton.Size = UDim2.fromOffset(REROLL_WIDTH, rerollHeight)
 		local diceSize = math.min(DICE_MAX, rerollHeight - REROLL_LINE - 8)
 		dice.Size = UDim2.fromOffset(diceSize, diceSize)
 		dice.Position = UDim2.new(0.5, 0, 0, 2 + diceSize / 2)
-		infoButton.Position = if stacked
-			then UDim2.fromOffset(x, y + rerollHeight + Ui.GAP)
-			else UDim2.fromOffset(x + REROLL_WIDTH + Ui.GAP, y)
-		infoButton.Size =
-			UDim2.fromOffset(if stacked then REROLL_WIDTH else Ui.TOUCH, if stacked then Ui.TOUCH else offerHeight)
-		oddsCard.Position = UDim2.fromOffset(Ui.PAD, top)
-		oddsCard.Size = UDim2.fromOffset(width - 2 * Ui.PAD, body)
 	end
 	Ui.fullScreen(panel, function(fill)
 		size = fill
@@ -657,48 +611,10 @@ function ShopMenu.start()
 		})
 
 		local cost = ShopRules.rerollCost(attributes[ShopRules.ATTR.Rerolls] :: number? or 0)
-		local robux = cost == nil and attributes[ShopRules.ATTR.PaidRandom] == true
-		rerollPrice.set(
-			if cost then "Coin" else nil,
-			if cost then tostring(cost) elseif robux then Products.priceText("Product", "ShopReroll") else "None"
-		)
-		rerollPrice.label.TextColor3 = if cost then COLOR.Coin else COLOR.Cream
-		dice.Visible = cost ~= nil or robux
-		local canReroll = robux or (cost ~= nil and coins >= cost)
-		Ui.paint(rerollButton, if robux then COLOR.Robux elseif canReroll then COLOR.Blue else COLOR.Off, canReroll)
-		Ui.paint(infoButton, nil, cost ~= nil or robux)
-
-		-- The odds of what a reroll brings (required before the Robux reroll): items with the same chance grouped,
-		-- highest first.
-		local byChance: { [number]: { string } } = {}
-		local chances: { number } = {}
-		if cost or robux then
-			local current = {}
-			for _, id in offers do
-				table.insert(current, id)
-			end
-			for _, entry in ShopRules.rerollOdds(ShopRules.owned(slots, weapon), current, unlocks, Config.SHOP_OFFERS) do
-				local percent = math.floor(entry.chance * 100 + 0.5)
-				if entry.chance > 0 then
-					if not byChance[percent] then
-						byChance[percent] = {}
-						table.insert(chances, percent)
-					end
-					table.insert(byChance[percent], ShopRules.displayName(entry.id))
-				end
-			end
-		end
-		table.sort(chances, function(a, b)
-			return a > b
-		end)
-		local odds = {}
-		for _, percent in chances do
-			table.insert(odds, `{percent}% each: {table.concat(byChance[percent], ", ")}`)
-		end
-		oddsCard.Text = if not (cost or robux)
-			then "No rerolls left this wave"
-			elseif #odds > 0 then `REROLL ODDS, per item\n{table.concat(odds, "\n")}\n\nTap to close`
-			else "Reroll odds: nothing left to offer\n\nTap to close"
+		rerollPrice.set("Coin", tostring(cost))
+		rerollPrice.label.TextColor3 = COLOR.Coin
+		local canReroll = coins >= cost
+		Ui.paint(rerollButton, if canReroll then COLOR.Blue else COLOR.Off, canReroll)
 	end)
 end
 

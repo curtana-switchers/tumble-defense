@@ -6,10 +6,8 @@
 -- (`dareSpawn`, `dareReward`), a weapon thread changes attacks (`threads`, WeaponService) and a Specialization
 -- every one of the player's defenses of that form (`specs`, `onSpecs` for DefenseService). A Boon whose buff
 -- wouldn't raise the player's (Speed Boots beat Spring Step) isn't dealt.
--- Before picking, a player whose policy allows paid random items may buy a PerkReroll (new cards) and a
--- PerkCard (a 4th card) once each per pick (RequestPerkProduct, Marketplace); the first prompt of each adds
--- Config.PERK_PROMPT_BONUS to the pick.
--- Clients read the Perks, PerkOffers, PerkPicked, PerkRerolled and PerkExtra player attributes and MatchState's
+-- No perk rerolls or extra cards are sold (2026-11-04 review).
+-- Clients read the Perks, PerkOffers and PerkPicked player attributes and MatchState's
 -- Dares (PerkRules.ATTR).
 -- In Studio, ServerStorage.DebugGivePerk (BindableEvent: player, card text as PerkRules.encodeCard) gives a
 -- player a card that fits, outside the Perk phase too, for tests.
@@ -22,7 +20,6 @@ local Analytics = require(ServerScriptService.Common.Analytics)
 local BuffService = require(script.Parent.BuffService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EconomyService = require(script.Parent.EconomyService)
-local Marketplace = require(ServerScriptService.Common.Marketplace)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -30,18 +27,11 @@ local Validate = require(ReplicatedStorage.Shared.Validate)
 
 local ATTR = PerkRules.ATTR
 
--- `rerolled`/`extra`: bought a PerkReroll/PerkCard this pick; `prompted`: products whose prompt added time.
 type Holder = {
 	set: Types.PerkSet,
 	offers: { Types.PerkCard },
 	picked: boolean,
-	rerolled: boolean,
-	extra: boolean,
-	prompted: { [string]: true },
 }
-
--- The products a player may buy at the pick.
-local PRODUCTS = { "PerkReroll", "PerkCard" }
 
 -- The player's weapon and placed defense forms (WeaponService, DefenseService.formsOf), and the match's round for analytics.
 export type Loadout = (Player) -> (Types.WeaponId?, { Types.DefenseId })
@@ -55,14 +45,11 @@ local state: Instance
 local loadoutOf: Loadout
 local roundOf: () -> number
 local specsListener: ((player: Player, form: Types.DefenseId) -> ())?
-local canPickNow: (player: Player) -> boolean
 
 local function show(player: Player, holder: Holder)
 	player:SetAttribute(ATTR.Perks, PerkRules.encodeSet(holder.set))
 	player:SetAttribute(ATTR.PerkOffers, if #holder.offers > 0 then PerkRules.encodeCards(holder.offers) else nil)
 	player:SetAttribute(ATTR.PerkPicked, if holder.picked then true else nil)
-	player:SetAttribute(ATTR.PerkRerolled, if holder.rerolled then true else nil)
-	player:SetAttribute(ATTR.PerkExtra, if holder.extra then true else nil)
 end
 
 -- Gives `player` no perks yet, or `set`, the ones they had before (rejoining).
@@ -71,8 +58,7 @@ function PerkService.add(player: Player, set: Types.PerkSet?)
 		return
 	end
 	-- Joining mid-pick: no cards this round, so they count as picked (`deal` and `finish` reset it).
-	local holder =
-		{ set = set or PerkRules.newSet(), offers = {}, picked = true, rerolled = false, extra = false, prompted = {} }
+	local holder = { set = set or PerkRules.newSet(), offers = {}, picked = true }
 	holders[player] = holder
 	show(player, holder)
 end
@@ -117,13 +103,12 @@ local function take(player: Player, holder: Holder, card: Types.PerkCard): boole
 	return true
 end
 
--- Perks not to deal `player`: Dares in a teammate's hand, Boons their buffs already match, and with `hand`,
--- the perks in their own hand.
-local function skipFor(player: Player, hand: boolean): { Types.PerkId }
+-- Perks not to deal `player`: Dares in a teammate's hand and Boons their buffs already match.
+local function skipFor(player: Player): { Types.PerkId }
 	local skip = {}
 	for other, holder in holders do
 		for _, card in holder.offers do
-			if if other == player then hand else Config.PERKS[card.perk].kind == "Dare" then
+			if other ~= player and Config.PERKS[card.perk].kind == "Dare" then
 				table.insert(skip, card.perk)
 			end
 		end
@@ -141,13 +126,13 @@ local function skipFor(player: Player, hand: boolean): { Types.PerkId }
 	return skip
 end
 
--- Up to `count` new cards for `player`, avoiding their hand with `hand` (rerolling or dealing a fourth).
-local function rollFor(player: Player, holder: Holder, hand: boolean, count: number?): { Types.PerkCard }
+-- New cards for `player`.
+local function rollFor(player: Player, holder: Holder): { Types.PerkCard }
 	local weapon, traps = loadoutOf(player)
 	if not weapon then
 		return {}
 	end
-	return PerkRules.roll(holder.set, dares, weapon, traps, random, skipFor(player, hand), count)
+	return PerkRules.roll(holder.set, dares, weapon, traps, random, skipFor(player))
 end
 
 -- Deals each of `players` their cards for this round. A player with nothing left to take gets none and counts
@@ -161,32 +146,10 @@ function PerkService.deal(players: { Player })
 		if not holder then
 			continue
 		end
-		holder.offers = rollFor(player, holder, false)
+		holder.offers = rollFor(player, holder)
 		holder.picked = #holder.offers == 0
-		holder.rerolled, holder.extra, holder.prompted = false, false, {}
 		show(player, holder)
 	end
-end
-
--- Whether `player` may buy perk product `product` now: picking with cards in hand, not bought yet this pick,
--- and for a PerkCard, a fourth card left to deal.
-local function canBuy(player: Player, holder: Holder, product: string): boolean
-	if holder.picked or #holder.offers == 0 or not canPickNow(player) then
-		return false
-	elseif product == "PerkReroll" then
-		return not holder.rerolled
-	end
-	return not holder.extra and #rollFor(player, holder, true, 1) > 0
-end
-
--- Whether anyone has a perk product prompt open (or a bought one not granted yet), so the pick waits.
-function PerkService.buying(): boolean
-	for _, product in PRODUCTS do
-		if Marketplace.pending(product) then
-			return true
-		end
-	end
-	return false
 end
 
 -- How many of `players` have picked (or had nothing to pick) this round.
@@ -215,7 +178,6 @@ function PerkService.finish(players: { Player })
 		end
 		holder.offers = {}
 		holder.picked = false
-		holder.rerolled, holder.extra = false, false
 		show(player, holder)
 	end
 end
@@ -262,66 +224,21 @@ function PerkService.dareReward(armored: boolean, enchanted: boolean, elite: boo
 	return PerkRules.dareReward(dares, armored, enchanted, elite)
 end
 
--- Call once. `matchState` = MatchState (for Dares); `canPick` = the Perk phase is on and the player is in it;
--- `extend(seconds)` gives the pick more time.
+-- Call once. `matchState` = MatchState (for Dares); `canPick` = the Perk phase is on and the player is in it.
 function PerkService.start(
 	matchState: Instance,
 	loadout: Loadout,
 	round: () -> number,
-	canPick: (player: Player) -> boolean,
-	extend: (seconds: number) -> ()
+	canPick: (player: Player) -> boolean
 )
-	state, loadoutOf, roundOf, canPickNow = matchState, loadout, round, canPick
+	state, loadoutOf, roundOf = matchState, loadout, round
 	state:SetAttribute(ATTR.Dares, "")
-	RemoteService.listen("RequestPickPerk", { Validate.integer(1, Config.PERK_CARDS + 1) }, function(player, index)
+	RemoteService.listen("RequestPickPerk", { Validate.integer(1, Config.PERK_CARDS) }, function(player, index)
 		local holder = holders[player]
 		local card = holder and holder.offers[index :: number]
-		-- Not while their own product prompt is open: its receipt would find the pick over.
-		local buying = Marketplace.pending("PerkReroll", player) or Marketplace.pending("PerkCard", player)
-		if holder and card and not holder.picked and not buying and canPick(player) then
+		if holder and card and not holder.picked and canPick(player) then
 			take(player, holder, card)
 		end
-	end)
-
-	RemoteService.listen("RequestPerkProduct", { Validate.oneOf(PRODUCTS) }, function(player, product)
-		local key = product :: string
-		local holder = holders[player]
-		if not holder or not canBuy(player, holder, key) or not Marketplace.paidRandomAllowed(player) then
-			return
-		end
-		if Marketplace.prompt(player, key) and not holder.prompted[key] then
-			holder.prompted[key] = true
-			extend(Config.PERK_PROMPT_BONUS)
-		end
-	end)
-
-	-- The pick waits for an open prompt (`buying`), so a receipt lands in time; one that still comes late (or
-	-- a second one) isn't granted, so Roblox keeps it.
-	Marketplace.onPurchase("PerkReroll", function(player)
-		local holder = holders[player]
-		if not holder or not canBuy(player, holder, "PerkReroll") then
-			return false
-		end
-		local count = #holder.offers
-		local cards = rollFor(player, holder, true, count)
-		if #cards < count then
-			-- Too few other perks left: the old hand's perks may come back.
-			cards = rollFor(player, holder, false, count)
-		end
-		holder.offers, holder.rerolled = cards, true
-		show(player, holder)
-		return true
-	end)
-
-	Marketplace.onPurchase("PerkCard", function(player)
-		local holder = holders[player]
-		if not holder or not canBuy(player, holder, "PerkCard") then
-			return false
-		end
-		table.insert(holder.offers, rollFor(player, holder, true, 1)[1])
-		holder.extra = true
-		show(player, holder)
-		return true
 	end)
 
 	if RunService:IsStudio() then

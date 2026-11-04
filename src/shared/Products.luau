@@ -55,12 +55,9 @@ end
 
 -- What each product does, in a line or two.
 local DESCRIPTIONS: { [string]: string } = {
-	ShopReroll = "New random offers in the shop. Random: the odds are under the ?",
 	BuyIn = "The whole team retries the wave from its start. One purchase saves everyone",
 	CoinPouch = `Coins for you: {Config.COIN_POUCH.base} plus {Config.COIN_POUCH.perWave} per wave`,
 	TeamPouch = `Coins for every player: {Config.COIN_POUCH.base} plus {Config.COIN_POUCH.perWave} per wave each`,
-	PerkReroll = "New perk cards for this pick. Random: every perk that fits is equally likely",
-	PerkCard = "A 4th card to pick from this round. Random: every perk that fits is equally likely",
 	SpeedBoots = `You move {math.floor((Config.SPEED_BOOTS - 1) * 100 + 0.5)}% faster for the rest of the run`,
 	Overclock = `The team's defenses attack {math.floor((1 - Config.OVERCLOCK.cooldown) * 100 + 0.5)}% faster for {Config.OVERCLOCK.seconds}s of combat (more time with each one)`,
 	Sandbox = "Play the Testing Range for good: every trap and weapon, free swaps, coins and a spawner. Your party comes too. Nothing counts toward progress",

@@ -469,8 +469,7 @@ local function step()
 		closeVote(false)
 	end
 	if match.phase == "Build" and not range then
-		local countedDown = match.phaseEndsAt > 0 and time >= match.phaseEndsAt
-		if countedDown and not Marketplace.pending("ShopReroll") then
+		if match.phaseEndsAt > 0 and time >= match.phaseEndsAt then
 			setPhase("Combat", 0)
 		end
 	elseif match.phase == "Combat" then
@@ -520,7 +519,7 @@ local function step()
 			state:SetAttribute(ATTR.PhaseEndsAt, endsAt)
 		end
 		local timedOut = endsAt > 0 and time >= endsAt
-		if (picked >= #match.players or timedOut) and not PerkService.buying() then
+		if picked >= #match.players or timedOut then
 			PerkService.finish(match.players)
 			setPhase("Build", 0)
 		end
@@ -593,11 +592,6 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		return match.wave
 	end, function(player)
 		return match.phase == "Perk" and table.find(match.players, player) ~= nil
-	end, function(seconds)
-		if match.phase == "Perk" and match.phaseEndsAt > 0 then
-			match.phaseEndsAt = math.min(match.phaseEndsAt + seconds, now() + Config.PERK_PICK_TIME)
-			state:SetAttribute(ATTR.PhaseEndsAt, match.phaseEndsAt)
-		end
 	end)
 	OfferService.start({
 		range = range,

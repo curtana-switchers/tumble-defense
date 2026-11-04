@@ -21,7 +21,6 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestSurrender = { perSecond = 2, burst = 4 },
 	RequestBuyOffer = { perSecond = 3, burst = 5 },
 	RequestRerollShop = { perSecond = 2, burst = 3 },
-	RequestRobuxReroll = { perSecond = 1, burst = 2 },
 	RequestPickPerk = { perSecond = 2, burst = 3 },
 	RequestUnlockForm = { perSecond = 1, burst = 3 },
 	RequestEquipTitle = { perSecond = 2, burst = 4 },
@@ -86,7 +85,7 @@ Config.BUY_IN_MAX_TIME = 60
 Config.BUY_IN_DECLINE_TIME = 15
 Config.BUY_IN_ALL_DECLINED_TIME = 3
 Config.BUY_IN_PROMPT_BONUS = 5
--- A phase that sells a product (buy-in, perk pick, build phase for shop rerolls) waits while a player's
+-- A phase that sells a product (buy-in) waits while a player's
 -- prompt for it is open, at most PURCHASE_HOLD_MAX after the prompt opened, and PURCHASE_RECEIPT_WAIT after a
 -- purchase for its receipt (Marketplace.pending).
 Config.PURCHASE_HOLD_MAX = 45
@@ -1769,26 +1768,23 @@ Config.LOADOUT_SWAP_COST = 75
 Config.LOADOUT_STALL_RANGE = 14
 
 -- The shop (ShopRules): a stall on the map, open in the build phase. Each build phase every player gets
--- SHOP_OFFERS random items they don't have and one reroll for SHOP_REROLL_COST coins. Buying needs the player's
+-- SHOP_OFFERS random items they don't have and any number of rerolls: SHOP_REROLL_COST coins, plus
+-- SHOP_REROLL_STEP for each one already used that build phase. Buying needs the player's
 -- trusted position within SHOP_RANGE studs of the stall marker's middle (the menu closes past it too).
 Config.SHOP_OFFERS = 3
 Config.SHOP_REROLL_COST = 50
+Config.SHOP_REROLL_STEP = 25
 Config.SHOP_RANGE = 14
 
 -- Robux developer products and game passes (Marketplace): ids only, since Managed Pricing sets the prices
--- (Products reads them). id 0 = not created yet: faked as bought in Studio, refused live. ShopReroll: more
--- rerolls after the coin one, a paid random item (odds shown, hidden where PolicyService restricts them).
--- BuyIn: Second Chance, the defeat buy-in. CoinPouch / TeamPouch: COIN_POUCH coins for the buyer / every player
--- (OfferService). PerkReroll / PerkCard: new perk cards / a 4th one at the pick, paid random items like
--- ShopReroll (PerkService). SpeedBoots: SPEED_BOOTS walk speed for the run. Overclock: OVERCLOCK for the
+-- (Products reads them). id 0 = not created yet: faked as bought in Studio, refused live. Nothing random is sold
+-- for Robux (2026-11-04 review). BuyIn: Second Chance, the defeat buy-in. CoinPouch / TeamPouch: COIN_POUCH coins for the buyer / every player
+-- (OfferService). SpeedBoots: SPEED_BOOTS walk speed for the run. Overclock: OVERCLOCK for the
 -- team's defenses (OfferService).
 Config.PRODUCTS = table.freeze({
-	ShopReroll = { id = 0, name = "Shop Reroll" },
 	BuyIn = { id = 0, name = "Second Chance" },
 	CoinPouch = { id = 0, name = "Coin Pouch" },
 	TeamPouch = { id = 0, name = "Team Pouch" },
-	PerkReroll = { id = 0, name = "Perk Reroll" },
-	PerkCard = { id = 0, name = "4th Perk Card" },
 	SpeedBoots = { id = 0, name = "Speed Boots" },
 	Overclock = { id = 0, name = "Overclock" },
 } :: { [string]: Types.Product })
@@ -2363,9 +2359,6 @@ Config.KILL_SCORE = 10
 -- Fields: Types.PerkStats.
 Config.PERK_CARDS = 3
 Config.PERK_PICK_TIME = 25
--- Seconds a PerkReroll or PerkCard purchase prompt adds to the pick (once per product per pick), up to
--- PERK_PICK_TIME left.
-Config.PERK_PROMPT_BONUS = 10
 Config.PERK_SPECS_PER_FORM = 2
 Config.PERKS = {
 	-- Weapon Techniques.

@@ -19,16 +19,13 @@ type PerkCard = Types.PerkCard
 type PerkStats = Types.PerkStats
 
 -- Player: Perks (`encodeSet`), PerkOffers (the dealt cards, `encodeCards`; nil = none), PerkPicked (true once
---   they took one this round), PerkRerolled / PerkExtra (true once they bought a PerkReroll / PerkCard this
---   round).
+--   they took one this round).
 -- MatchState: Dares (the team's, comma-separated PerkIds), PerkPicks (players who picked this round).
 -- Defense Model: Specs (its owner's Specializations for its form, comma-separated PerkIds).
 PerkRules.ATTR = table.freeze({
 	Perks = "Perks",
 	PerkOffers = "PerkOffers",
 	PerkPicked = "PerkPicked",
-	PerkRerolled = "PerkRerolled",
-	PerkExtra = "PerkExtra",
 	Dares = "Dares",
 	PerkPicks = "PerkPicks",
 	Specs = "Specs",

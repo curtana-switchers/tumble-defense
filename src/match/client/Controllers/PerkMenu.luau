@@ -7,10 +7,9 @@
 -- (RequestPickPerk). After the pick it shows the chosen card, "Waiting for other players" and who is still
 -- picking (their PerkPicked attribute). A timer bar shows how
 -- long is left (a random card is taken then) and how many have picked; the bottom row lists the player's perks.
--- Where paid random items are allowed (ShopRules.ATTR.PaidRandom), the bottom row instead sells a Perk Reroll and
--- a 4th card (RequestPerkProduct, once each per pick) with their odds; a 4th card narrows the others. A card's
--- lines stack from its top and are cut at its bottom on a short screen. Holding a card shows all its rows (IconTips;
--- the hold doesn't pick it); while picking, the bottom row says so over the odds or the player's perks.
+-- Nothing is sold here (2026-11-04 review). A card's lines stack from its top and are cut at its bottom on a short
+-- screen. Holding a card shows all its rows (IconTips; the hold doesn't pick it); while picking, the bottom row
+-- says so over the player's perks.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -22,9 +21,7 @@ local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
-local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
-local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
@@ -36,8 +33,8 @@ local Sounds = require(script.Parent.Parent.Sounds)
 local ATTR = MatchRules.ATTR
 local PERK = PerkRules.ATTR
 local COLOR = Ui.COLOR
-local KEYS = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four }
-local MAX_CARDS = Config.PERK_CARDS + 1
+local KEYS = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three }
+local MAX_CARDS = Config.PERK_CARDS
 -- A pick the server hasn't confirmed (PerkPicked) this long after sending can be made again.
 local PICK_CONFIRM_TIME = 1.5
 assert(#KEYS >= MAX_CARDS, "PerkMenu needs a key per card")
@@ -46,9 +43,6 @@ local TITLE_Y = 18
 local TITLE_HEIGHT = 24
 local TIMER_HEIGHT = 18
 local CARDS_Y = TITLE_Y + TITLE_HEIGHT + TIMER_HEIGHT + 8
-local PRODUCT_WIDTH = 190
--- The space between the products needed for the hold hint over the odds (one line each).
-local ROOMY_MIDDLE = 320
 local RIBBON = 22
 local BADGE = 36
 -- Room kept at a card's bottom for its "…".
@@ -213,7 +207,6 @@ function PerkMenu.start()
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	local pickPerk = Remotes.get("RequestPickPerk")
-	local perkProduct = Remotes.get("RequestPerkProduct")
 
 	local gui = Ui.screen("PerkMenu", 8)
 	gui.Enabled = false
@@ -230,19 +223,9 @@ function PerkMenu.start()
 	trough.Position = UDim2.fromOffset(Ui.PAD, TITLE_Y + TITLE_HEIGHT + 2)
 	Ui.text(timerLabel, "Small")
 	fill.BackgroundColor3 = COLOR.Coin
-	-- The bottom row: the products while buying, else the player's perks (and who is still picking).
+	-- The bottom row: the player's perks, under the hold hint while picking or who is still picking after.
 	local owned = Ui.label(panel, "Owned", nil, "Small")
 	owned.TextColor3 = COLOR.Cream
-	local rerollButton = Ui.button(panel, "Reroll")
-	local extraButton = Ui.button(panel, "Extra")
-	for _, button in { rerollButton, extraButton } do
-		Ui.paint(button, COLOR.Robux)
-	end
-	-- Held or hovered, they say what they do (IconTips).
-	rerollButton:SetAttribute("Product", "PerkReroll")
-	extraButton:SetAttribute("Product", "PerkCard")
-	local odds = Ui.label(panel, "Odds", "Random: every perk that fits is equally likely", "Small")
-	odds.TextTransparency = 0.25
 	local hint = Ui.label(panel, "Hint", "Hold a card to read all of it", "Small")
 	hint.TextColor3 = COLOR.Brass
 	local stillPicking = Ui.label(panel, "StillPicking", nil, "Small")
@@ -251,8 +234,6 @@ function PerkMenu.start()
 	-- Lays the panel out (`size` panel pixels) for `count` cards.
 	local size = Vector2.new(736, 276)
 	local laidOut = 0
-	-- Room for the hint over the odds between the products.
-	local roomy = true
 	local function layout(count: number)
 		laidOut = count
 		local width = size.X
@@ -264,19 +245,9 @@ function PerkMenu.start()
 		end
 		waiting.Position = UDim2.fromOffset(Ui.PAD, CARDS_Y)
 		waiting.Size = UDim2.fromOffset(width - 2 * Ui.PAD, cardHeight)
-		rerollButton.Position = UDim2.fromOffset(Ui.PAD, rowY)
-		rerollButton.Size = UDim2.fromOffset(PRODUCT_WIDTH, Ui.TOUCH)
-		extraButton.Position = UDim2.fromOffset(width - Ui.PAD - PRODUCT_WIDTH, rowY)
-		extraButton.Size = UDim2.fromOffset(PRODUCT_WIDTH, Ui.TOUCH)
-		-- Between the products: the hold hint over the odds, or (too narrow) the odds alone, two lines tall.
-		local middle = width - 2 * (Ui.PAD + PRODUCT_WIDTH + Ui.GAP)
-		roomy = middle >= ROOMY_MIDDLE
-		hint.Position = UDim2.fromOffset(Ui.PAD + PRODUCT_WIDTH + Ui.GAP, rowY)
-		hint.Size = UDim2.fromOffset(middle, Ui.TOUCH / 2)
-		local oddsY = if roomy then Ui.TOUCH / 2 else 0
-		odds.Position = UDim2.fromOffset(Ui.PAD + PRODUCT_WIDTH + Ui.GAP, rowY + oddsY)
-		odds.Size = UDim2.fromOffset(middle, Ui.TOUCH - oddsY)
-		-- The perks line, and who is still picking over it when they are.
+		-- The perks line, and the hint or who is still picking over it.
+		hint.Position = UDim2.fromOffset(Ui.PAD, rowY)
+		hint.Size = UDim2.fromOffset(width - 2 * Ui.PAD, Ui.TOUCH / 2)
 		owned.Position = UDim2.fromOffset(Ui.PAD, rowY + Ui.TOUCH / 2)
 		owned.Size = UDim2.fromOffset(width - 2 * Ui.PAD, Ui.TOUCH / 2)
 		stillPicking.Position = UDim2.fromOffset(Ui.PAD, rowY)
@@ -328,20 +299,6 @@ function PerkMenu.start()
 			return PerkRows.tip(stats.kind, stats.displayName, shownRows[index] or {})
 		end)
 	end
-	local function buy(product: string)
-		local problem = Products.unavailable("Product", product)
-		if problem then
-			Ui.toast(problem)
-		else
-			perkProduct:FireServer(product)
-		end
-	end
-	rerollButton.Activated:Connect(function()
-		buy("PerkReroll")
-	end)
-	extraButton.Activated:Connect(function()
-		buy("PerkCard")
-	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		local index = table.find(KEYS, input.KeyCode)
 		if not processed and index then
@@ -382,14 +339,7 @@ function PerkMenu.start()
 		if count ~= laidOut then
 			layout(count)
 		end
-		local buying = hasCards and not chosen and not picked and player:GetAttribute(ShopRules.ATTR.PaidRandom) == true
-		rerollButton.Visible = buying and player:GetAttribute(PERK.PerkRerolled) ~= true
-		extraButton.Visible = buying and player:GetAttribute(PERK.PerkExtra) ~= true and #dealt <= Config.PERK_CARDS
-		odds.Visible = rerollButton.Visible or extraButton.Visible
-		owned.Visible = not odds.Visible
-		hint.Visible = hasCards and not done and (roomy or not odds.Visible)
-		rerollButton.Text = `Reroll · {Products.priceText("Product", "PerkReroll")}`
-		extraButton.Text = `4th card · {Products.priceText("Product", "PerkCard")}`
+		hint.Visible = hasCards and not done
 		for index, view in cards do
 			local card = dealt[index]
 			view.button.Visible = hasCards and card ~= nil
@@ -432,7 +382,7 @@ function PerkMenu.start()
 			end
 			table.sort(names)
 		end
-		stillPicking.Visible = #names > 0 and not odds.Visible
+		stillPicking.Visible = #names > 0
 		stillPicking.Text = `Still picking: {table.concat(names, ", ")}`
 		-- No timer solo; in a party it starts at the first pick (MatchRules.perkEndsAt).
 		local endsAt = state:GetAttribute(ATTR.PhaseEndsAt) :: number? or 0

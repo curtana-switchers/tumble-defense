@@ -2,16 +2,14 @@
 -- Each match player's shop (ShopRules): Config.SHOP_OFFERS random offers per build phase (`restock`), set as
 -- player attributes (ShopRules.offerAttr, ShopRules.ATTR.Rerolls). At a shop stall in the build phase a player
 -- buys an offer (RequestBuyOffer: a trap into a loadout slot through LoadoutService, a weapon through
--- WeaponService) or rerolls them (RequestRerollShop), paying coins (EconomyService). After the gold reroll a
--- player whose policy allows paid random items (ShopRules.ATTR.PaidRandom) may ask for a Robux one
--- (RequestRobuxReroll): the server prompts Config.PRODUCTS.ShopReroll through Marketplace and the receipt rerolls.
+-- WeaponService) or rerolls them (RequestRerollShop, ShopRules.rerollCost rising each time), paying coins
+-- (EconomyService). No reroll is sold for Robux.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local EconomyService = require(script.Parent.EconomyService)
 local LoadoutService = require(script.Parent.LoadoutService)
-local Marketplace = require(ServerScriptService.Common.Marketplace)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
@@ -70,12 +68,6 @@ function ShopService.add(player: Player, saved: Shop?)
 			else { offers = {}, rerolls = 0 }
 		shops[player] = shop
 		publish(player, shop)
-		task.spawn(function()
-			local allowed = Marketplace.paidRandomAllowed(player)
-			if shops[player] == shop then
-				player:SetAttribute(ShopRules.ATTR.PaidRandom, allowed)
-			end
-		end)
 	end
 end
 
@@ -86,7 +78,6 @@ function ShopService.remove(player: Player)
 			player:SetAttribute(ShopRules.offerAttr(index), nil)
 		end
 		player:SetAttribute(ShopRules.ATTR.Rerolls, nil)
-		player:SetAttribute(ShopRules.ATTR.PaidRandom, nil)
 	end
 end
 
@@ -175,29 +166,6 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 			return
 		end
 		reroll(player, shop)
-	end)
-
-	RemoteService.listen("RequestRobuxReroll", {}, function(player)
-		local shop = shops[player]
-		if
-			not shop
-			or not ShopRules.robuxRerollNext(shop.rerolls)
-			or not atStall(player)
-			or not Marketplace.paidRandomAllowed(player)
-		then
-			return
-		end
-		Marketplace.prompt(player, "ShopReroll")
-	end)
-
-	-- The purchase may land after the stall check; it rerolls whatever offers the player has then.
-	Marketplace.onPurchase("ShopReroll", function(player)
-		local shop = shops[player]
-		if not shop then
-			return false
-		end
-		reroll(player, shop)
-		return true
 	end)
 end
 
