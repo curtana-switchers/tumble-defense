@@ -30,7 +30,7 @@
 -- On touch screens (TouchControls) a tap on the world aims instead of the crosshair until it's cleared: the
 -- preview moves to the tapped cell (Place, Turn and Cancel buttons; Line starts a line at it for a `line` defense,
 -- then taps pick its end), or a tapped defense gets its card (tapping
--- off it goes back to the crosshair; in combat only a tap shows a card, and an attack clears it).
+-- off it closes it; only a tap shows a card, never the crosshair, and in combat an attack clears it).
 -- Layout (phone-first): the trap bar along the bottom: the equipped weapon (its model, shown only; C opens the
 -- shop's Loadout tab), then a fingertip-sized slot per trap and, set apart, the always-there defenses (each its model over its
 -- price, its key with a keyboard), with the hint over it; centred, or on touch screens kept left of the touch
@@ -1113,13 +1113,16 @@ function BuildController.start()
 		hovered = nil
 		local zoneShown = false
 		laneTiles.Parent = if selected then workspace else nil
-		local hint = `Pick a defense · [1-{Config.LOADOUT_SLOTS}] · [{MENU_KEY.Name}] loadout`
+		local hint = if Ui.touchOnly()
+			then "Pick a defense · tap one you placed to manage it"
+			else `Pick a defense · [1-{Config.LOADOUT_SLOTS}] · [{MENU_KEY.Name}] loadout`
 		if selected then
 			hint = updatePreview(selected, ray, character, if root and root:IsA("BasePart") then root else nil)
 			zoneShown = zonePart.Parent ~= nil
 		else
 			clearPreview()
-			if building or (combat and not fighting and (tapRay ~= nil or not Ui.touchOnly())) then
+			-- On touch screens only a tapped defense gets its card (looking at one doesn't).
+			if (building or (combat and not fighting)) and (tapRay ~= nil or not Ui.touchOnly()) then
 				hovered = sellableAt(ray)
 				local position = if root and root:IsA("BasePart") then root.Position else nil
 				if
