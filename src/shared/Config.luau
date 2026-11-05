@@ -2833,12 +2833,12 @@ Config.AD_COOLDOWN = 60
 -- Analytics prints each event in Studio when this is true (nothing is sent from Studio either way).
 Config.ANALYTICS_STUDIO_LOG = false
 
--- Music and ambience loops (Music.play), our own from scripts/gen_sounds.py (batch 0.4.18.5); "" = silent until
--- imported. Volumes sit under the effects so music never covers them.
+-- Music and ambience loops (Music.play), our own from scripts/gen_sounds.py (batch 0.4.18.5); "" = silent.
+-- Volumes sit under the effects so music never covers them.
 Config.MUSIC = {
-	LobbyMusic = { id = "", volume = 0.3 }, -- lo-fi, the lobby
-	MatchAmbience = { id = "", volume = 0.35 }, -- breeze, leaves, birds, the whole match
-	CombatMusic = { id = "", volume = 0.28 }, -- cheerful, over the ambience in combat
+	LobbyMusic = { id = "116965490618868", volume = 0.3 }, -- lo-fi, the lobby
+	MatchAmbience = { id = "80548820131233", volume = 0.35 }, -- breeze, leaves, birds, the whole match
+	CombatMusic = { id = "126576815637679", volume = 0.28 }, -- cheerful, over the ambience in combat
 } :: { [string]: { id: string, volume: number } }
 -- Seconds a track takes to fade fully in or out.
 Config.MUSIC_FADE = 2.5

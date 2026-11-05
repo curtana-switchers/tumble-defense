@@ -12,10 +12,8 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 
 ## To do in Studio
 - Import sound batch `assets/sounds/0.4.18.4/` (SeasonTier) and put its id in `Config.SOUNDS.SeasonTier` (now a stand-in).
-- Import batch `assets/sounds/0.4.18.5/` (LobbyMusic, MatchAmbience, CombatMusic, 32-40 s seamless loops) and put the ids in `Config.MUSIC` (silent until then).
-
 ## Playtests
-- 🎮 0.4.18.5 (after the import): lo-fi in the lobby; breeze and birds in the build phase; the cheerful track fading in at combat and out after; volumes against the effects; the new Music setting; whether any loop's seam or repetition stands out.
+- 🎮 0.4.18.5: lo-fi in the lobby; breeze and birds in the build phase; the cheerful track fading in at combat and out after; volumes against the effects; the new Music setting; whether any loop's seam or repetition stands out.
 - 🎮 0.4.18.4: reach a season tier (toast and its sound), the Season bar on the end screen on a phone, the Season kiosk beside Daily Goals.
 - 🎮 Retest the Testing Range with 2+ players (2026-11-05 it seemed glitchy, but a loose ethernet cable may explain it). If it's still glitchy, describe what you saw and Claude checks replication.
 - 🎮 0.4.18.1: listen to each new sound: open/close lobby menus, join a party, unlock a form, earn a daily goal, finish a run that levels up; the Storm Cloud's shower and thunder.
