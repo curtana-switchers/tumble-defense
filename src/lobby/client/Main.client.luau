@@ -26,6 +26,7 @@ local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local Music = require(ReplicatedStorage.Shared.Music)
 local PartyCard = require(script.Parent.PartyCard)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
+local Scenery = require(ReplicatedStorage.Shared.Scenery)
 local SeasonToasts = require(ReplicatedStorage.Shared.SeasonToasts)
 local SettingsMenu = require(ReplicatedStorage.Shared.SettingsMenu)
 local TitleTags = require(ReplicatedStorage.Shared.TitleTags)
@@ -57,6 +58,17 @@ ChatTags.start()
 SettingsMenu.start()
 IconTips.start()
 Music.play({ "LobbyMusic" })
+task.spawn(function()
+	local lobby = workspace:WaitForChild("Lobby") :: Model
+	local grass = lobby:WaitForChild("Grass") :: BasePart
+	local half = Vector2.new(grass.Size.X, grass.Size.Z) / 2
+	local mid = Vector2.new(grass.Position.X, grass.Position.Z)
+	Scenery.around(lobby, {
+		skip = { Grass = true },
+		ground = grass.Position.Y + grass.Size.Y / 2,
+		limit = { lo = mid - half, hi = mid + half },
+	})
+end)
 TrainingController.start(function()
 	return LobbyHud.isMenuOpen() or SettingsMenu.isOpen() or CodexMenu.isOpen() or EmoteWheel.isOpen()
 end)

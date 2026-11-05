@@ -2843,6 +2843,30 @@ Config.MUSIC = {
 -- Seconds a track takes to fade fully in or out.
 Config.MUSIC_FADE = 2.5
 
+-- Decoration around the maps and the lobby, client-side (Scenery). Studs unless noted.
+Config.SCENERY = {
+	margin = 7, -- clear ground between a map's footprint and the first tree
+	band = 40, -- how deep the tree band runs past that
+	spacing = 15, -- least distance between two trees
+	perTree = 13, -- one tree per this many studs of the band's inner edge
+	treeScale = { 1.8, 2.5 }, -- trees' size range, so they show over a map's walls
+	overhang = 2, -- no tree part comes nearer than this to a map's footprint
+	maxTrees = 90,
+	lowShare = 0.5, -- share of trees kept in low detail
+	limitInset = 6, -- trees stay this far inside a given limit (e.g. the lobby's grass edge)
+	groundDrop = 0.3, -- an arena's grass top sits this far under its floor
+	fieldTuck = 1.2, -- the arena grass reaches this far under the outer walls
+	fieldReach = 300, -- and this far out
+	perched = 6, -- birds sitting on treetops
+	leaves = 14, -- drifting leaves (none in low detail)
+	leafFall = { 1.2, 2.2 }, -- leaf fall speed range, studs/s
+	wind = Vector2.new(0.9, 0.4), -- leaf drift, studs/s (X, Z)
+	flockEvery = { 20, 45 }, -- seconds between flocks (doubled in low detail)
+	flock = { 2, 5 }, -- birds per flock
+	flockHeight = { 32, 52 }, -- above the ground
+	flockSpeed = 24, -- studs/s
+}
+
 -- Sound effects (Sounds.play). Our own, made by scripts/gen_sounds.py into assets/sounds/ and uploaded;
 -- "" = silent. Frequent sounds sit quieter.
 Config.SOUNDS = {

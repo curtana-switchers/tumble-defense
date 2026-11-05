@@ -11,6 +11,7 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 - Set the real release Monday in `Config.SEASON.start` (now the placeholder 2026-11-02).
 
 ## Playtests
+- 🎮 0.4.18.9: the trees, birds and leaves around Tinker's Keep, the Testing Range and the lobby (from inside the walls too); a flock flying over now and then; still smooth on a phone.
 - 🎮 0.4.18.7: finish a run and tap Accept on the end screen (phone and PC); let the timer run out once, and leave a run early once: the lobby should then show the Rewards panel.
 - 🎮 0.4.18.5: lo-fi in the lobby; breeze and birds in the build phase; the cheerful track fading in at combat and out after; volumes against the effects; the new Music setting; whether any loop's seam or repetition stands out.
 - 🎮 0.4.18.4: reach a season tier (toast and its sound), the Season bar on the end screen on a phone, the Season kiosk beside Daily Goals.

@@ -29,6 +29,7 @@ local EmoteWheel = require(ReplicatedStorage.Shared.EmoteWheel)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Music = require(ReplicatedStorage.Shared.Music)
+local Scenery = require(ReplicatedStorage.Shared.Scenery)
 local SeasonToasts = require(ReplicatedStorage.Shared.SeasonToasts)
 local SettingsMenu = require(ReplicatedStorage.Shared.SettingsMenu)
 local TitleTags = require(ReplicatedStorage.Shared.TitleTags)
@@ -71,6 +72,17 @@ local function updateMusic()
 end
 updateMusic()
 state:GetAttributeChangedSignal(MatchRules.ATTR.Phase):Connect(updateMusic)
+-- Trees, birds and leaves around each arena, with a grass field under its walls.
+local arenas = workspace:WaitForChild("Arenas")
+local function decorate(arena: Instance)
+	if arena:IsA("Model") then
+		task.defer(Scenery.around, arena, { field = true })
+	end
+end
+arenas.ChildAdded:Connect(decorate)
+for _, arena in arenas:GetChildren() do
+	decorate(arena)
+end
 local function fighting(): boolean
 	return phase() == "Build" or phase() == "Combat"
 end
