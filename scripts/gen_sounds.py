@@ -1092,17 +1092,18 @@ def combat_music(rng):
 
 
 def match_ambience(rng):
-    # Outdoors in the build phase: a soft breeze that rises and falls, rustling leaves, birds now and then.
+    # Outdoors in the build phase: a faint, low breeze under rustling leaves and birds now and then (the breeze
+    # is a bed, not the main sound: playtest 2026-11-05 found it overpowering).
     seconds = 40
     n = length(seconds)
     buf = [0.0] * n
     # Swells repeat a whole number of times per loop, so the level matches at the seam.
-    level = [0.55 + 0.25 * math.sin(2 * math.pi * 2 * i / n) + 0.2 * math.sin(2 * math.pi * 5 * i / n + 1.3)
+    level = [0.6 + 0.25 * math.sin(2 * math.pi * 2 * i / n) + 0.15 * math.sin(2 * math.pi * 5 * i / n + 1.3)
              for i in range(n)]
-    tone_ = [380 + 200 * math.sin(2 * math.pi * 3 * i / n + 0.4) for i in range(n)]
+    tone_ = [260 + 90 * math.sin(2 * math.pi * 3 * i / n + 0.4) for i in range(n)]
     warm = length(1.0)
-    wind = loop_filter(noise(n, rng), lambda x: bandpass(x, tone_[-warm:] + tone_, 0.8), 1.0)
-    place(buf, mul(wind, level), 0, 0.5)
+    wind = loop_filter(noise(n, rng), lambda x: lowpass(bandpass(x, tone_[-warm:] + tone_, 0.6), 600), 1.0)
+    place(buf, mul(wind, level), 0, 0.12)
     t = 0.5
     while t < seconds:  # leaf rustles where the breeze gusts
         m = length(rng.uniform(0.6, 1.4))
