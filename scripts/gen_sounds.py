@@ -916,6 +916,214 @@ def ui_click(rng):
     return mix((tick, 0.6), (tap, 0.4))
 
 
+# Music and ambience loops: rendered into a fixed-length buffer where anything running past the end wraps to
+# the start, so the file loops without a seam (finish_loop, no fades).
+
+
+def midi(m):
+    return 440 * 2 ** ((m - 69) / 12)
+
+
+def place(buf, x, seconds, gain=1.0):
+    # Adds x into buf at `seconds`, wrapping past the end.
+    n, s = len(buf), length(seconds) % len(buf)
+    while x:
+        take = min(len(x), n - s)
+        buf[s:s + take] = [a + b * gain for a, b in zip(buf[s:s + take], x[:take])]
+        x, s = x[take:], 0
+
+
+def loop_filter(x, fn, warm=0.5):
+    # Runs a stateful filter as if the loop had already been playing, so its start matches its end.
+    k = length(warm)
+    return fn(x[-k:] + x)[k:]
+
+
+def finish_loop(x, peak=0.89):
+    top = max(abs(v) for v in x) or 1
+    return [v / top * peak for v in x]
+
+
+NOTE_CACHE = {}
+
+
+def cached(key, make):
+    if key not in NOTE_CACHE:
+        NOTE_CACHE[key] = make()
+    return NOTE_CACHE[key]
+
+
+def keys_note(m, seconds):
+    # Soft electric piano: sine with a little 2nd/3rd harmonic, a slow tape wobble and a long fade.
+    def make():
+        n, f = length(seconds), midi(m)
+        out, phase = [], 0.0
+        for i in range(n):
+            t = i / RATE
+            phase += 2 * math.pi * f * (1 + 0.003 * math.sin(2 * math.pi * 0.6 * t)) / RATE
+            out.append(math.sin(phase) + 0.22 * math.sin(2 * phase) + 0.06 * math.sin(3 * phase))
+        return mul(out, env(n, 0.012, 2.2))
+    return cached(("keys", m, seconds), make)
+
+
+def bell_note(m, seconds):
+    # Mellow bell for the lo-fi melody: two soft partials, quick strike.
+    def make():
+        n = length(seconds)
+        return mul(tone(n, midi(m), ((1, 1.0), (3, 0.08))), env(n, 0.004, 3))
+    return cached(("bell", m, seconds), make)
+
+
+def marimba_note(m, seconds=0.35):
+    # Bright, plucky wooden mallet.
+    def make():
+        n = length(seconds)
+        return mul(tone(n, midi(m), ((1, 1.0), (4, 0.18), (10, 0.04))), env(n, 0.002, 4))
+    return cached(("marimba", m, seconds), make)
+
+
+def bass_note(m, seconds, shape="sine"):
+    def make():
+        n, f = length(seconds), midi(m)
+        body = sweep(n, f, f, 1, shape)
+        if shape != "sine":
+            body = lowpass(body, f * 4)
+        return mul(body, env(n, 0.006, 1.6))
+    return cached(("bass", m, seconds, shape), make)
+
+
+def drum_kick(soft):
+    n = length(0.3)
+    return mul(sweep(n, 120 if soft else 150, 45, 2.5), env(n, 0.002, 3 if soft else 4))
+
+
+def drum_snare(rng, soft):
+    n = length(0.22)
+    body = mul(lowpass(noise(n, rng), 2500 if soft else 6000), env(n, 0.002, 4))
+    knock = mul(sweep(n, 220, 170, 2), env(n, 0.001, 6))
+    return mix((body, 0.8), (knock, 0.4))
+
+
+def drum_hat(rng, seconds=0.05):
+    n = length(seconds)
+    return mul(highpass(noise(n, rng), 7000), env(n, 0.001, 4))
+
+
+def lobby_music(rng):
+    # Lo-fi: 75 BPM, Fmaj7-Em7-Dm7-Cmaj7, soft keys, a sparse bell melody, swung lazy drums, vinyl crackle.
+    beat = 60 / 75
+    bars = 12
+    buf = [0.0] * length(bars * 4 * beat)
+    chords = [(41, (53, 57, 60, 64)), (40, (52, 55, 59, 62)), (38, (50, 53, 57, 60)), (36, (48, 52, 55, 59))]
+    scale = (72, 74, 76, 79, 81, 84)
+    kick, snare = drum_kick(True), drum_snare(rng, True)
+    hats = [drum_hat(rng, 0.04) for _ in range(4)]
+    for bar in range(bars):
+        t0 = bar * 4 * beat
+        root, voicing = chords[bar % 4]
+        for k, m in enumerate(voicing):
+            place(buf, keys_note(m, 3.2), t0 + k * 0.025, 0.16)  # a lazy strum
+            place(buf, keys_note(m + 12 if k == 3 else m, 1.6), t0 + 2.5 * beat, 0.07)
+        place(buf, bass_note(root, 2.4), t0, 0.5)
+        place(buf, bass_note(root + 7, 1.2), t0 + 2.5 * beat, 0.35)
+        for b in (0, 1.5, 2.75):
+            place(buf, kick, t0 + b * beat, 0.55)
+        for b in (1, 3):
+            place(buf, snare, t0 + b * beat + 0.02, 0.3)
+        for e in range(8):
+            swing = 0.14 * beat if e % 2 else 0
+            place(buf, hats[rng.randrange(4)], t0 + e * beat / 2 + swing, 0.07 if e % 2 else 0.11)
+        if bar >= 4:  # the first four bars are just the groove
+            b = 0.0
+            while b < 4:
+                if rng.random() < 0.55:
+                    place(buf, bell_note(rng.choice(scale), 1.4), t0 + b * beat, 0.16)
+                b += rng.choice((0.5, 1.0, 1.0, 1.5))
+    # Vinyl: soft hiss and sparse crackle.
+    n = len(buf)
+    hiss = loop_filter(noise(n, rng), lambda x: bandpass(x, 5000, 0.7))
+    crackle = [rng.uniform(-1, 1) if rng.random() < 0.0004 else 0.0 for _ in range(n)]
+    crackle = loop_filter(crackle, lambda x: highpass(x, 2000))
+    buf = mix((buf, 1.0), (hiss, 0.006), (crackle, 0.25))
+    return loop_filter(buf, lambda x: lowpass(x, 5200))
+
+
+def combat_music(rng):
+    # Cheerful and light: 120 BPM, C-G-Am-F, a marimba tune, offbeat chord bounces, a hopping bass, glockenspiel
+    # sparkles in the second half.
+    beat = 0.5
+    bars = 16
+    buf = [0.0] * length(bars * 4 * beat)
+    chords = [(48, (60, 64, 67)), (43, (59, 62, 67)), (45, (60, 64, 69)), (41, (60, 65, 69))]
+    R = None
+    tune = [
+        (76, R, 79, R, 76, 74, 72, R),
+        (74, R, 79, R, 74, 72, 71, R),
+        (72, R, 76, R, 81, 79, 76, R),
+        (77, 76, 74, 72, 74, R, R, R),
+        (76, R, 79, R, 76, 74, 72, R),
+        (74, R, 79, R, 74, 72, 71, R),
+        (72, 76, 81, 84, 83, 81, 79, R),
+        (77, R, 76, R, 74, R, 72, R),
+    ]
+    kick, snare = drum_kick(False), drum_snare(rng, False)
+    hats = [drum_hat(rng) for _ in range(4)]
+    for bar in range(bars):
+        t0 = bar * 4 * beat
+        root, triad = chords[bar % 4]
+        for e in range(8):
+            t = t0 + e * beat / 2
+            note = tune[bar % 8][e]
+            if note is not None:
+                place(buf, marimba_note(note, 0.45), t, 0.32)
+            if e % 2:  # chord bounce on the offbeats
+                for m in triad:
+                    place(buf, marimba_note(m, 0.18), t, 0.09)
+            place(buf, bass_note(root + (12 if e % 2 else 0), 0.24, "tri"), t, 0.4)
+            place(buf, hats[rng.randrange(4)], t, 0.1 if e % 2 else 0.06)
+        for b in (0, 2):
+            place(buf, kick, t0 + b * beat, 0.6)
+        for b in (1, 3):
+            place(buf, snare, t0 + b * beat, 0.32)
+        if bar >= 8:
+            for k, m in enumerate(triad):
+                place(buf, chime(midi(m + 24), 0.5), t0 + 3.5 * beat + k * 0.06, 0.08)
+    return loop_filter(buf, lambda x: lowpass(x, 9000))
+
+
+def match_ambience(rng):
+    # Outdoors in the build phase: a soft breeze that rises and falls, rustling leaves, birds now and then.
+    seconds = 40
+    n = length(seconds)
+    buf = [0.0] * n
+    # Swells repeat a whole number of times per loop, so the level matches at the seam.
+    level = [0.55 + 0.25 * math.sin(2 * math.pi * 2 * i / n) + 0.2 * math.sin(2 * math.pi * 5 * i / n + 1.3)
+             for i in range(n)]
+    tone_ = [380 + 200 * math.sin(2 * math.pi * 3 * i / n + 0.4) for i in range(n)]
+    warm = length(1.0)
+    wind = loop_filter(noise(n, rng), lambda x: bandpass(x, tone_[-warm:] + tone_, 0.8), 1.0)
+    place(buf, mul(wind, level), 0, 0.5)
+    t = 0.5
+    while t < seconds:  # leaf rustles where the breeze gusts
+        m = length(rng.uniform(0.6, 1.4))
+        rustle = [rng.uniform(-1, 1) if rng.random() < 0.2 else 0.0 for _ in range(m)]
+        place(buf, mul(bandpass(rustle, rng.uniform(3000, 4500), 1.0), swell(m, 0.4)), t, 0.12)
+        t += rng.uniform(1.5, 4)
+    t = 1.0
+    while t < seconds:  # a bird: a few quick chirps
+        f = rng.uniform(2600, 4200)
+        for k in range(rng.randint(2, 5)):
+            m = length(rng.uniform(0.05, 0.1))
+            glide = rng.uniform(1.15, 1.45)
+            chirp = mul(sweep(m, f, f * glide, 0.7), swell(m, 0.3))
+            place(buf, chirp, t + k * rng.uniform(0.09, 0.16), rng.uniform(0.05, 0.12))
+        t += rng.uniform(2.5, 6)
+    return buf
+
+
+LOOPS = {"LobbyMusic", "CombatMusic", "MatchAmbience"}
+
+
 # Each sound and the import batch it belongs to; a batch is one folder, assets/sounds/<batch>/, imported in
 # one go. Keep the order: a sound's seed is its place in this list.
 SOUNDS = {
@@ -992,6 +1200,9 @@ SOUNDS = {
     "PartyJoin": party_join,
     "UiClick": ui_click,
     "SeasonTier": season_tier,
+    "LobbyMusic": lobby_music,
+    "CombatMusic": combat_music,
+    "MatchAmbience": match_ambience,
 }
 FIRST_OF_BATCH = {
     "BlasterShot": "0.1",
@@ -1000,6 +1211,7 @@ FIRST_OF_BATCH = {
     "StormShower": "0.4.0.7",
     "LevelUp": "0.4.18.1",
     "SeasonTier": "0.4.18.4",
+    "LobbyMusic": "0.4.18.5",
 }
 
 
@@ -1015,5 +1227,6 @@ if __name__ == "__main__":
     only = sys.argv[1] if len(sys.argv) > 1 else None
     for i, (name, batch) in enumerate(batches()):
         if only is None or batch == only:
-            save(batch, name, finish(SOUNDS[name](random.Random(i))))
+            done = finish_loop if name in LOOPS else finish
+            save(batch, name, done(SOUNDS[name](random.Random(i))))
             print(f"{batch}/{name}")

@@ -20,6 +20,7 @@ local ON_OFF = { "On", "Off" }
 SettingsRules.LIST = table.freeze({
 	{ id = "UiScale", text = "UI Scale", options = { "Small", "Default", "Large", "Huge" }, default = "Default" },
 	{ id = "Sound", text = "Sound effects", options = { "Off", "25%", "50%", "75%", "100%" }, default = "100%" },
+	{ id = "Music", text = "Music", options = { "Off", "25%", "50%", "75%", "100%" }, default = "100%" },
 	{ id = "Shake", text = "Camera shake", options = ON_OFF, default = "On" },
 	{ id = "DamageNumbers", text = "Damage numbers", options = ON_OFF, default = "On" },
 	{ id = "RouteGhosts", text = "Route ghosts", options = ON_OFF, default = "On" },
@@ -31,7 +32,7 @@ SettingsRules.LIST = table.freeze({
 
 -- Each UI Scale option's multiplier.
 SettingsRules.UI_SCALE = table.freeze({ Small = 0.85, Default = 1, Large = 1.15, Huge = 1.3 } :: { [string]: number })
--- Each Sound effects option's volume multiplier.
+-- Each Sound effects (and Music) option's volume multiplier.
 SettingsRules.SOUND = table.freeze({ Off = 0, ["25%"] = 0.25, ["50%"] = 0.5, ["75%"] = 0.75, ["100%"] = 1 } :: {
 	[string]: number,
 })

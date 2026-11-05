@@ -28,6 +28,7 @@ local DailyToasts = require(ReplicatedStorage.Shared.DailyToasts)
 local EmoteWheel = require(ReplicatedStorage.Shared.EmoteWheel)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local Music = require(ReplicatedStorage.Shared.Music)
 local SeasonToasts = require(ReplicatedStorage.Shared.SeasonToasts)
 local SettingsMenu = require(ReplicatedStorage.Shared.SettingsMenu)
 local TitleTags = require(ReplicatedStorage.Shared.TitleTags)
@@ -64,6 +65,12 @@ local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 local function phase(): unknown
 	return state:GetAttribute(MatchRules.ATTR.Phase)
 end
+-- Ambience the whole match, the cheerful music fading in over it for each combat phase.
+local function updateMusic()
+	Music.play(if phase() == "Combat" then { "MatchAmbience", "CombatMusic" } else { "MatchAmbience" })
+end
+updateMusic()
+state:GetAttributeChangedSignal(MatchRules.ATTR.Phase):Connect(updateMusic)
 local function fighting(): boolean
 	return phase() == "Build" or phase() == "Combat"
 end
