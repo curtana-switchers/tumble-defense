@@ -76,13 +76,12 @@ Queued while the user is away (2026-11-04). Answer inline or in chat; Claude rem
 5. **Paying**: rewards pay automatically as tiers are reached (no claim button); buying the pass mid-season pays every paid tier reached at once. Pass key `Season1` (id 0): make a new pass each season and take the old one off sale when it ends.
 6. **Lobby**: a 9th tile "Season" ([M]); the tile grid is now 5 across. No Season kiosk in the hub yet, and no tier-up toast or end-screen line yet (say if you want them).
 
-### 0.4.18.1 Progress and lobby sounds (defaults)
-1. **Import needed** (Studio only): bulk-import `assets/sounds/0.4.18.1/` (9 files) and `assets/sounds/0.4.0.7/` (2, still waiting) in Asset Manager, drag them into Workspace and tell me, and I'll read the ids into `Config.SOUNDS` (STUDIO_STATE.md has the steps). Until then they play stand-ins from older sounds.
-2. **What plays**: a brass fanfare on an account level-up, a bell run when any form levels up (once per end screen), a lock click and chord on unlocking a form, a short fanfare on each achievement toast, a two-note ding on daily goal, streak and helper toasts, a soft swish opening and closing lobby menus, a bloop when you join a party or someone joins yours, a tick on tutorial hint buttons.
-3. **Not added**: no lobby music/ambience and no season tier-up sound (there's no tier-up moment yet). Say if you want either.
+### 0.4.18.1 Progress and lobby sounds (imported 2026-11-05; these choices are defaults)
+1. **What plays**: a brass fanfare on an account level-up, a bell run when any form levels up (once per end screen), a lock click and chord on unlocking a form, a short fanfare on each achievement toast, a two-note ding on daily goal, streak and helper toasts, a soft swish opening and closing lobby menus, a bloop when you join a party or someone joins yours, a tick on tutorial hint buttons.
+2. **Not added**: no lobby music/ambience and no season tier-up sound (there's no tier-up moment yet). Say if you want either.
 
 ## Playtests
-- 🎮 0.4.18.1 (after the import): listen to each new sound: open/close lobby menus, join a party, unlock a form, earn a daily goal, finish a run that levels up.
+- 🎮 0.4.18.1: listen to each new sound: open/close lobby menus, join a party, unlock a form, earn a daily goal, finish a run that levels up; the Storm Cloud's shower and thunder.
 - 🎮 0.4.18.0: the Season menu on a phone (both tabs, buying the pass), the Hush skins/Core/confetti, the Salute emote, weekly goals filling over a few runs.
 - 🎮 0.4.17.3: the emote wheel on a phone and on PC, each of the 8 emotes in the lobby and with a weapon in a match, buying one in the Shop's Emotes tab.
 - 🎮 0.4.17.2: scroll the Shop's 9 themes on a phone; the six new looks on traps, in hand, as confetti and on the Core.

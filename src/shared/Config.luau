@@ -2850,9 +2850,9 @@ Config.SOUNDS = {
 	GlovePunch = { id = "104789367343768", volume = 0.7, pitch = 1 },
 	BonkerThunk = { id = "104998784598864", volume = 0.8, pitch = 1 },
 	SprinklerSplash = { id = "125644738034888", volume = 0.4, pitch = 1 },
-	-- Storm Cloud (stand-ins until batch 0.4.0.7 is imported: the splash, lower; the zap, low and loud).
-	StormShower = { id = "125644738034888", volume = 0.4, pitch = 0.85 },
-	ThunderCrack = { id = "107689883603961", volume = 0.8, pitch = 0.55 },
+	-- Storm Cloud.
+	StormShower = { id = "137605914793029", volume = 0.45, pitch = 1 },
+	ThunderCrack = { id = "83348860916428", volume = 0.8, pitch = 1 },
 	ZapCrackle = { id = "107689883603961", volume = 0.5, pitch = 1 },
 	MagmaGlob = { id = "129181690098399", volume = 0.6, pitch = 1 },
 	-- Rune traps.
@@ -2924,20 +2924,18 @@ Config.SOUNDS = {
 	PerkDeal = { id = "112354439730834", volume = 0.6, pitch = 1 },
 	PerkPick = { id = "104418602121798", volume = 0.6, pitch = 1 },
 	ComboMultiplier = { id = "100039314718080", volume = 0.6, pitch = 1 },
-	-- Progress and lobby (batch 0.4.18.1; stand-ins until it is imported): an account level-up on the end screen
-	-- (the Combo Multiplier chime, lower), a form level-up there (the wave-cleared arpeggio, higher), a form
-	-- unlocked (the purchase sparkle, lower), an achievement toast (the perk pick, higher), a daily goal or streak
-	-- toast (the offer ding), a lobby menu opening and closing (the offer swish, higher and softer), someone
-	-- joining your party (the perk deal) and a button press (the dart pop, high and soft).
-	LevelUp = { id = "100039314718080", volume = 0.7, pitch = 0.8 },
-	FormLevelUp = { id = "121940693203278", volume = 0.5, pitch = 1.2 },
-	Unlock = { id = "117539850088667", volume = 0.7, pitch = 0.9 },
-	Achievement = { id = "104418602121798", volume = 0.6, pitch = 1.1 },
-	GoalDone = { id = "136850574315143", volume = 0.5, pitch = 1 },
-	MenuOpen = { id = "136850574315143", volume = 0.25, pitch = 1.4 },
-	MenuClose = { id = "136850574315143", volume = 0.2, pitch = 1.1 },
-	PartyJoin = { id = "112354439730834", volume = 0.5, pitch = 1 },
-	UiClick = { id = "134857557009958", volume = 0.25, pitch = 1.5 },
+	-- Progress and lobby: an account level-up and a form level-up on the end screen, a form unlocked, an
+	-- achievement toast, a daily goal or streak toast, a lobby menu opening and closing, someone joining your party
+	-- and a button press.
+	LevelUp = { id = "84746174239559", volume = 0.7, pitch = 1 },
+	FormLevelUp = { id = "126671274003776", volume = 0.55, pitch = 1 },
+	Unlock = { id = "124890851540662", volume = 0.65, pitch = 1 },
+	Achievement = { id = "82704509168773", volume = 0.6, pitch = 1 },
+	GoalDone = { id = "131876460317635", volume = 0.55, pitch = 1 },
+	MenuOpen = { id = "93166044540962", volume = 0.35, pitch = 1 },
+	MenuClose = { id = "78870237814475", volume = 0.3, pitch = 1 },
+	PartyJoin = { id = "116644296377773", volume = 0.5, pitch = 1 },
+	UiClick = { id = "72069736832767", volume = 0.35, pitch = 1 },
 	StatusRooted = { id = "115787760852568", volume = 0.4, pitch = 1 },
 	StatusStaggered = { id = "120568094346034", volume = 0.35, pitch = 1 },
 	StatusSlowed = { id = "77812710200477", volume = 0.4, pitch = 1 },
