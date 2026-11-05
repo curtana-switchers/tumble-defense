@@ -257,6 +257,7 @@ Profiles first, then the progression systems, then the lobby they live in, then 
 - [ ] 0.4.18.5 Lobby music and ambience (user 2026-11-05): background music or ambience in the lobby (source and style with the user first)
 - [ ] 0.4.18.6 Weapon pose only where it's used (playtest 2026-11-05: "Why am I 'praying'?"): in the lobby no held weapon or weapon pose outside the Training yard
 - [ ] 0.4.18.7 Accept your rewards (playtest 2026-11-05: a friend wasn't sure what rewards they got; kids may be confused if they didn't press Accept themselves): end-screen rewards (XP, levels, track items, Cogs) wait for an Accept tap; rewards not yet accepted (e.g. the player left early) show in the lobby, where no timer interrupts. Still saved even if never accepted
+- [ ] 0.4.18.8 Signs instead of floating text (playtest 2026-11-05: floating text flooded the screen in the Testing Range and confused players): the Testing Range lane and station labels and readouts (RangeLanes billboards, seen from 250 studs) and the lobby's floating labels (LobbyMap, LobbySign) become 3D signs in the world (a board or post with an icon and a short title on a SurfaceGui), readable up close and hidden behind walls; per-lane numbers move to the Stats tab or a sign at the lane. Enemy and defense bars and the name/title tags stay billboards
 - [ ] 🎮 Checkpoint: passes, cosmetics, emotes, season pass and the lobby hub
 - [ ] 🤖 AI code review of M4
 - [ ] 🎮 User playtest of M4, then tag
