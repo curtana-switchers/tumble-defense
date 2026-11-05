@@ -11,6 +11,7 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 - Set the real release Monday in `Config.SEASON.start` (now the placeholder 2026-11-02).
 
 ## Playtests
+- 🎮 Retest the Testing Range with 2+ players (2026-11-05 it seemed glitchy, but a loose ethernet cable may explain it). If it's still glitchy, describe what you saw and Claude checks replication.
 - 🎮 0.4.18.1: listen to each new sound: open/close lobby menus, join a party, unlock a form, earn a daily goal, finish a run that levels up; the Storm Cloud's shower and thunder.
 - 🎮 0.4.18.0: the Season menu on a phone (both tabs, buying the pass), the Hush skins/Core/confetti, the Salute emote, weekly goals filling over a few runs.
 - 🎮 0.4.17.3: the emote wheel on a phone and on PC, each of the 8 emotes in the lobby and with a weapon in a match, buying one in the Shop's Emotes tab.

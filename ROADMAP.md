@@ -255,6 +255,8 @@ Profiles first, then the progression systems, then the lobby they live in, then 
 - [ ] 0.4.18.3 Emote key hint (user 2026-11-05): a small [H] key hint on screen for keyboard players, like the other key hints
 - [ ] 0.4.18.4 Season extras (user 2026-11-05): a tier-up toast with its own sound, a season XP and tier line on the end screen, a Season kiosk in the lobby hub
 - [ ] 0.4.18.5 Lobby music and ambience (user 2026-11-05): background music or ambience in the lobby (source and style with the user first)
+- [ ] 0.4.18.6 Weapon pose only where it's used (playtest 2026-11-05: "Why am I 'praying'?"): in the lobby no held weapon or weapon pose outside the Training yard
+- [ ] 0.4.18.7 Accept your rewards (playtest 2026-11-05: a friend wasn't sure what rewards they got; kids may be confused if they didn't press Accept themselves): end-screen rewards (XP, levels, track items, Cogs) wait for an Accept tap; rewards not yet accepted (e.g. the player left early) show in the lobby, where no timer interrupts. Still saved even if never accepted
 - [ ] 🎮 Checkpoint: passes, cosmetics, emotes, season pass and the lobby hub
 - [ ] 🤖 AI code review of M4
 - [ ] 🎮 User playtest of M4, then tag
@@ -270,7 +272,7 @@ Profiles first, then the progression systems, then the lobby they live in, then 
 - Storm Cloud rework (user 2026-11-03): its flashing isn't liked and it doesn't read as a trap; new look ideas together when it's picked up.
 
 ## M5: Maps and runs (to be planned)
-Checkpoints, Castle Keep, Cathedral Gardens, Night Market, multi-map runs, a **priority: an attractive, interesting lobby** (a friend of the user's raised it twice, 2026-11-02; full decoration and things to do, built alongside the maps, not left to M7), the Studio test arena (Tinker's Keep) turned into a flying island as a fourth map (maybe the tutorial map; user 2026-11-02), Flying enemies (design with the user; their rule for Barricades and floor traps, the Skyhunter Specialization; their own route ghosts along their flight path, separate from the ground ones), difficulty tiers, the rest of the roster (Ricochet, Support, Summoning and the remaining forms).
+Checkpoints, Castle Keep, Cathedral Gardens, Night Market, multi-map runs, a **priority: an attractive, interesting lobby** (a friend of the user's raised it twice, 2026-11-02; full decoration and things to do, built alongside the maps, not left to M7), the Studio test arena (Tinker's Keep) turned into a flying island as a fourth map (maybe the tutorial map; user 2026-11-02), Flying enemies (design with the user; their rule for Barricades and floor traps, the Skyhunter Specialization; their own route ghosts along their flight path, separate from the ground ones), difficulty tiers, the rest of the roster (Ricochet, Support, Summoning and the remaining forms). Then a threads redo (playtest 2026-11-05: "I don't really like any of the threads"): more of them, more desirable, designed with the user once every trap is in.
 - [ ] 🤖 AI code review of M5
 - [ ] 🎮 User playtest of M5, then tag
 
@@ -280,6 +282,6 @@ Balanced team queue (1v1 to 6v6), uneven-teams vote with handicap, mirrored maps
 - [ ] 🎮 User playtest of M6, then tag
 
 ## M7: Basic release (to be planned)
-Set `Config.TEST_BUILD` false for the public release (wipes test progress once, removes the test tools from Settings, the Sandbox needs its pass; create the pass first: STUDIO_STATE). Gamepad controls, the rest of the lobby hub (group forming, minigames; decoration is in M5), real Robux products and Managed Pricing (set up by the user), more cosmetics, leaderboards, the first season, art and audio pass, effects, tutorial hints (user 2026-11-02: game tips on screen for certain situations outside the combat phase), balance, performance.
+Set `Config.TEST_BUILD` false for the public release (wipes test progress once, removes the test tools from Settings, the Sandbox needs its pass; create the pass first: STUDIO_STATE). Gamepad controls, the rest of the lobby hub (group forming, minigames; decoration is in M5), real Robux products and Managed Pricing (set up by the user), more cosmetics, leaderboards, the first season, art and audio pass (including a big polish pass on animations and models once everything is in, playtest 2026-11-05), effects, tutorial hints (user 2026-11-02: game tips on screen for certain situations outside the combat phase), balance, performance.
 - [ ] 🤖 AI code review of M7
 - [ ] 🎮 User playtest of M7, then tag
