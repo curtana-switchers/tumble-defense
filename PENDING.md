@@ -10,7 +10,11 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 - Season pass `Season1` (a new pass each season, old one off sale at its end).
 - Set the real release Monday in `Config.SEASON.start` (now the placeholder 2026-11-02).
 
+## To do in Studio
+- Import sound batch `assets/sounds/0.4.18.4/` (SeasonTier) and put its id in `Config.SOUNDS.SeasonTier` (now a stand-in).
+
 ## Playtests
+- 🎮 0.4.18.4: reach a season tier (toast and its sound), the Season bar on the end screen on a phone, the Season kiosk beside Daily Goals.
 - 🎮 Retest the Testing Range with 2+ players (2026-11-05 it seemed glitchy, but a loose ethernet cable may explain it). If it's still glitchy, describe what you saw and Claude checks replication.
 - 🎮 0.4.18.1: listen to each new sound: open/close lobby menus, join a party, unlock a form, earn a daily goal, finish a run that levels up; the Storm Cloud's shower and thunder.
 - 🎮 0.4.18.0: the Season menu on a phone (both tabs, buying the pass), the Hush skins/Core/confetti, the Salute emote, weekly goals filling over a few runs.

@@ -2,7 +2,9 @@
 -- Shows the match result (win, loss or surrender), the wave it ended on, the team's score, the match stats'
 -- highlights (StatsRules.highlights), the account XP and Cogs the match banked (AccountXp: a bar that fills up, and on a
 -- level-up a gold LEVEL UP! line with the reward track's payout and a chime), the form XP the match banked (FormXp: each form's bar, level and XP gained,
--- most gained first; past the cap the bar fills toward the next mastery star; "FORMS x2" with an XP multiplier,
+-- most gained first; past the cap the bar fills toward the next mastery star; above them, while a season runs and
+-- this match gave season XP (SeasonRules.ATTR.Season since the client started), a Season bar: tier, XP into the next
+-- and XP gained, gold when a tier was reached; "FORMS x2" with an XP multiplier,
 -- BoostRules.ATTR.XpMultiplier), a Stats button that opens all the stats (StatsView), and the countdown back to the lobby.
 -- Above that, Robux buttons: Keep It for each Preview form placed this run (BoostRules.ATTR.KeepIt, RequestKeepIt;
 -- "kept" once unlocked) and the XP Boost and Party XP Boost (RequestXpBoost), which count for this run too.
@@ -23,6 +25,7 @@ local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SeasonRules = require(ReplicatedStorage.Shared.SeasonRules)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local StatsView = require(script.Parent.StatsView)
@@ -121,6 +124,12 @@ function EndScreen.start()
 	rewardLabel.TextColor3 = COLOR.Coin
 	-- Shown: the account bar, and the rewards line.
 	local account, rewarded = false, false
+	-- The season bar, under them: its tags start with the Season icon in place of a title.
+	local seasonTrough, seasonFill = Ui.bar(panel, "SeasonXp")
+	seasonTrough.Size = UDim2.fromOffset(COLUMN, XP_HEIGHT)
+	seasonTrough.Visible = false
+	local seasonTags = Icons.barTags(seasonTrough)
+	local seasonShown = false
 	local xpTitle = columnTag("XpTitle", RIGHT_X, XP_Y, XP_TITLE, "Small")
 	xpTitle.set("Xp", "FORMS")
 	xpTitle.label.TextColor3 = COLOR.Brass
@@ -177,9 +186,12 @@ function EndScreen.start()
 	-- Lays out the form XP rows under the account XP (right column), then the return line and Stats button along
 	-- the bottom, under the taller column.
 	local function layoutResult()
-		local formY = XP_Y
+		local seasonY = XP_Y
 			+ (if account then XP_TITLE + XP_HEIGHT + XP_GAP else 0)
 			+ (if account and rewarded then REWARD_HEIGHT else 0)
+		seasonTrough.Position = UDim2.fromOffset(RIGHT_X, seasonY)
+		seasonTrough.Visible = seasonShown
+		local formY = seasonY + if seasonShown then XP_HEIGHT + XP_GAP else 0
 		xpTitle.frame.Position = UDim2.fromOffset(RIGHT_X + COLUMN / 2, formY + XP_TITLE / 2)
 		for i, bar in xpBars do
 			bar.trough.Position = UDim2.fromOffset(RIGHT_X, formY + XP_TITLE + (i - 1) * (XP_HEIGHT + XP_GAP))
@@ -362,6 +374,42 @@ function EndScreen.start()
 		end
 		showXp(valid)
 	end)
+	-- The season XP this match gave: the season and XP when the client started (or the profile first loaded), then
+	-- the bar from the change since, once the match ends. A new season starting counts from 0.
+	local seasonAttr = SeasonRules.ATTR.Season
+	local startN: number?, startXp: number? = nil, nil
+	local function showSeason()
+		local value = player:GetAttribute(seasonAttr)
+		if value == nil then
+			return
+		end
+		local n, xp = SeasonRules.decode(value)
+		if startN == nil then
+			startN, startXp = n, xp
+		end
+		local from = if n == startN then startXp :: number else 0
+		local gained = xp - from
+		local shown = Config.SEASONS[n] ~= nil and gained > 0 and state:GetAttribute(ATTR.Phase) == "Ended"
+		if shown then
+			local before = SeasonRules.tier(from)
+			local tier, into, need = SeasonRules.tier(xp)
+			local rose = tier > before
+			seasonTags.set({
+				{ icon = "Season", text = if rose then `{before} → {tier}` else tostring(tier) },
+				{ text = `{into}/{need}` },
+				{ icon = "Xp", text = `+{gained}` },
+			})
+			seasonFill.BackgroundColor3 = if rose then COLOR.Coin else COLOR.Build
+			seasonFill.Size = UDim2.fromScale(into / need, 1)
+		end
+		if shown ~= seasonShown then
+			seasonShown = shown
+			layoutResult()
+		end
+	end
+	showSeason()
+	player:GetAttributeChangedSignal(seasonAttr):Connect(showSeason)
+	state:GetAttributeChangedSignal(ATTR.Phase):Connect(showSeason)
 	StatsView.onSnapshot(function(snapshot)
 		if state:GetAttribute(ATTR.Phase) == "Ended" then
 			showHighlights(snapshot)

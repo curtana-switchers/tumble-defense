@@ -2,7 +2,7 @@
 -- The lobby (DESIGN: Lobby), built in code when the lobby server starts, as `Workspace.Lobby` (any older copy is
 -- replaced). Shaped like a gear: a round hub (floor top at y 0) walled at RIM, with SPOKES wings as its teeth, each
 -- behind an archway whose sign (LobbySign, drawn by the client) faces the hub. The hub holds the spawn on a brass gear
--- inlay, the loadout stall (LoadoutStall), the unlock and daily goals kiosks (LobbyKiosk) and the leaderboard
+-- inlay, the loadout stall (LoadoutStall), the unlock, daily goals and season kiosks (LobbyKiosk) and the leaderboard
 -- (LeaderboardBoard). A spoke holds a queue pad (QueuePad), the VIP lounge (behind a gold VipGate only VIP pass
 -- owners walk through), the Style and Shop kiosks, the training yard (its
 -- TrainingYard zone and the training dummies, in `Workspace.EnemyVisuals` where weapons aim: TrainingService; the
@@ -66,6 +66,7 @@ local STALLS = {
 	Daily = { counter = look("8C5F37", Enum.Material.Wood), awning = look("4E9A46", Enum.Material.Fabric) },
 	Cosmetics = { counter = look("8C5F37", Enum.Material.Wood), awning = look("9A4EA8", Enum.Material.Fabric) },
 	Shop = { counter = look("8C5F37", Enum.Material.Wood), awning = look("348C54", Enum.Material.Fabric) },
+	Season = { counter = look("8C5F37", Enum.Material.Wood), awning = look("D4A93A", Enum.Material.Fabric) },
 }
 
 type Spoke = {
@@ -458,6 +459,7 @@ local function hub()
 	billboard(stall(model, "LoadoutStall", facing(-22.5, 0), 0, "Loadout", "LoadoutStall"), "LOADOUT", 8.5)
 	billboard(stall(model, "UnlockKiosk", facing(22.5, 0), 0, "Unlocks", "LobbyKiosk"), "UNLOCKS", 8.5)
 	billboard(stall(model, "DailyKiosk", facing(-157.5, 0), 0, "Daily", "LobbyKiosk"), "DAILY GOALS", 8.5)
+	billboard(stall(model, "SeasonKiosk", facing(-112.5, 0), 0, "Season", "LobbyKiosk"), "SEASON PASS", 8.5)
 	local board = part(model, "LeaderboardBoard", facing(157.5, 7), Vector3.new(16, 10, 0.8), BEAM)
 	board.Transparency = 1
 	board.CanCollide, board.CanQuery, board.CanTouch, board.CastShadow = false, false, false, false

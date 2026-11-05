@@ -865,6 +865,21 @@ def goal_done(rng):
     return mix((chime(1047, 0.35), 0.5), (at(chime(1397, 0.7), 0.1), 0.5), (at(sparkle(0.3, rng, 3), 0.1), 0.6))
 
 
+def season_tier(rng):
+    # A season pass tier reached: a rising whoosh into a bell chord climbing a fifth, a soft drum under it.
+    n = length(0.3)
+    whoosh = mul(bandpass(noise(n, rng), ramp(n, 600, 3500), 2.0), swell(n, 0.9))
+    m = length(0.25)
+    drum = mul(sweep(m, 140, 60, 1.5), env(m, 0.003, 3))
+    parts = [(whoosh, 0.35), (at(drum, 0.28), 0.6)]
+    for i, f in enumerate((587, 784, 880)):
+        parts.append((at(chime(f, 0.3), 0.28 + i * 0.07), 0.4))
+    for f in (587, 880, 1175, 1760):
+        parts.append((at(chime(f, 1.0), 0.5), 0.3))
+    parts.append((at(sparkle(0.7, rng, 10), 0.5), 0.9))
+    return clip(mix(*parts), 1.1)
+
+
 def menu_open(rng):
     # A lobby menu opening: a soft rising paper swish and a small pop.
     n = length(0.12)
@@ -976,6 +991,7 @@ SOUNDS = {
     "MenuClose": menu_close,
     "PartyJoin": party_join,
     "UiClick": ui_click,
+    "SeasonTier": season_tier,
 }
 FIRST_OF_BATCH = {
     "BlasterShot": "0.1",
@@ -983,6 +999,7 @@ FIRST_OF_BATCH = {
     "SnapTilesPop": "0.3.5.1",
     "StormShower": "0.4.0.7",
     "LevelUp": "0.4.18.1",
+    "SeasonTier": "0.4.18.4",
 }
 
 

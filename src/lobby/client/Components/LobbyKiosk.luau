@@ -1,10 +1,11 @@
 --!strict
 -- A lobby kiosk (LobbyMap): its prompt (E) opens the lobby menu named by its `Menu` attribute (LobbyHud.open:
--- "Unlocks", "Daily", "Cosmetics" or "Shop"), the same menu as that tile.
+-- "Unlocks", "Daily", "Season", "Cosmetics" or "Shop"), the same menu as that tile.
 local LobbyHud = require(script.Parent.Parent.LobbyHud)
 
 local PROMPT_DISTANCE = 10
-local ACTIONS: { [string]: string } = { Unlocks = "Unlocks", Daily = "Daily goals", Cosmetics = "Style", Shop = "Shop" }
+local ACTIONS: { [string]: string } =
+	{ Unlocks = "Unlocks", Daily = "Daily goals", Season = "Season pass", Cosmetics = "Style", Shop = "Shop" }
 
 return function(kiosk: Instance): () -> ()
 	local menu = kiosk:GetAttribute("Menu")
