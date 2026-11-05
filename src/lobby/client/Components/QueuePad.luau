@@ -1,13 +1,17 @@
 --!strict
--- Shows a lobby QueuePad's mode and parties on its Label billboard (PartyRules.ATTR.Parties).
+-- Shows a lobby QueuePad's parties (PartyRules.ATTR.Parties) as the Note on its sign (`<pad name>Sign` beside it,
+-- a LobbySign; set locally).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 
 return function(pad: Instance): () -> ()
-	local text = pad:WaitForChild("Label"):WaitForChild("Text") :: TextLabel
-	local mode = pad:GetAttribute("Mode")
-	local title = PartyRules.modeTitle(mode)
+	local parent = pad.Parent
+	local sign = parent and parent:WaitForChild(`{pad.Name}Sign`, 10)
+	if not sign then
+		warn(`[QueuePad] {pad:GetFullName()} has no sign`)
+		return function() end
+	end
 
 	local function refresh()
 		local parties = PartyRules.decode(pad:GetAttribute(PartyRules.ATTR.Parties))
@@ -15,12 +19,13 @@ return function(pad: Instance): () -> ()
 		for _, party in parties do
 			players += #party.members
 		end
-		text.Text = if #parties == 0
-			then `{title}\nStep on to play`
-			else `{title}\n{#parties} {if #parties == 1 then "party" else "parties"} · {players} {if players
-					== 1
-				then "player"
-				else "players"}`
+		local note = "Step on to play"
+		if #parties > 0 then
+			local partyWord = if #parties == 1 then "party" else "parties"
+			local playerWord = if players == 1 then "player" else "players"
+			note = `{#parties} {partyWord} · {players} {playerWord}`
+		end
+		sign:SetAttribute("Note", note)
 	end
 	refresh()
 	local connection = pad:GetAttributeChangedSignal(PartyRules.ATTR.Parties):Connect(refresh)

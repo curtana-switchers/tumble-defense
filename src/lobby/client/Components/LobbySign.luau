@@ -1,7 +1,7 @@
 --!strict
--- A lobby spoke's sign (LobbyMap): a board whose front (-Z) faces the hub, drawn with its `Title`, an optional
--- `Icon` (an Icons kind) on the left and an optional `Note` under the title. World text, sized in studs, not a
--- Ui text role.
+-- A lobby sign board (LobbyMap): a part whose front (-Z) is drawn with its `Title`, an optional `Icon` (an Icons
+-- kind) on the left and an optional `Note` under the title (kept live: QueuePad writes it). World text, sized in
+-- studs, not a Ui text role; it shrinks to fit a small board and is hidden behind walls like the board.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Icons = require(ReplicatedStorage.Shared.Icons)
@@ -19,7 +19,6 @@ return function(sign: Instance): () -> ()
 		return function() end
 	end
 	local icon = sign:GetAttribute("Icon")
-	local note = sign:GetAttribute("Note")
 	local width, height = sign.Size.X * PIXELS_PER_STUD, sign.Size.Y * PIXELS_PER_STUD
 
 	local gui = Instance.new("SurfaceGui")
@@ -32,33 +31,54 @@ return function(sign: Instance): () -> ()
 
 	local left = 0
 	if type(icon) == "string" and Icons.has(icon) then
-		local size = height - 40
+		local size = math.min(height - 40, 160)
 		local drawn = Icons.make(gui, icon :: any, size)
 		drawn.Position = UDim2.fromOffset(20 + size / 2, height / 2)
 		left = size + 40
 	end
-	local function text(name: string, value: string, size: number, color: Color3, y: number, tall: number)
+	-- Text up to `size` pixels, smaller when it would not fit its box.
+	local function text(name: string, size: number, color: Color3): TextLabel
 		local label = Instance.new("TextLabel")
 		label.Name = name
 		label.BackgroundTransparency = 1
-		label.Position = UDim2.fromOffset(left, y)
-		label.Size = UDim2.fromOffset(width - left - 20, tall)
 		label.Font = Ui.FONT
-		label.Text = value
-		label.TextSize = size
+		label.TextScaled = true
 		label.TextColor3 = color
 		label.TextXAlignment = if left > 0 then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
+		local limit = Instance.new("UITextSizeConstraint")
+		limit.MaxTextSize = size
+		limit.Parent = label
 		label.Parent = gui
+		return label
 	end
-	if type(note) == "string" then
-		text("Title", title, TITLE_SIZE, Ui.COLOR.Cream, 14, TITLE_SIZE + 10)
-		text("Note", note, NOTE_SIZE, Ui.COLOR.Brass, TITLE_SIZE + 26, NOTE_SIZE + 6)
-	else
-		text("Title", title, TITLE_SIZE, Ui.COLOR.Cream, 0, height)
+	local function place(label: TextLabel, y: number, tall: number)
+		label.Position = UDim2.fromOffset(left, y)
+		label.Size = UDim2.fromOffset(width - left - 20, tall)
 	end
+	local titleLabel = text("Title", TITLE_SIZE, Ui.COLOR.Cream)
+	titleLabel.Text = title
+	local noteLabel = text("Note", NOTE_SIZE, Ui.COLOR.Brass)
+	local function refresh()
+		local note = sign:GetAttribute("Note")
+		if type(note) == "string" and note ~= "" then
+			-- Title and note share the board, the note under it.
+			local titleTall = math.min(TITLE_SIZE + 10, height * 0.6)
+			local top = math.max((height - titleTall - NOTE_SIZE - 16) / 2, 4)
+			place(titleLabel, top, titleTall)
+			place(noteLabel, top + titleTall + 6, math.min(NOTE_SIZE + 6, height - top - titleTall - 10))
+			noteLabel.Text = note
+			noteLabel.Visible = true
+		else
+			place(titleLabel, 10, height - 20)
+			noteLabel.Visible = false
+		end
+	end
+	refresh()
+	local connection = sign:GetAttributeChangedSignal("Note"):Connect(refresh)
 	gui.Parent = sign
 
 	return function()
+		connection:Disconnect()
 		gui:Destroy()
 	end
 end

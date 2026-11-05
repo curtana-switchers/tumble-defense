@@ -1,7 +1,8 @@
 --!strict
 -- The lobby (DESIGN: Lobby), built in code when the lobby server starts, as `Workspace.Lobby` (any older copy is
 -- replaced). Shaped like a gear: a round hub (floor top at y 0) walled at RIM, with SPOKES wings as its teeth, each
--- behind an archway whose sign (LobbySign, drawn by the client) faces the hub. The hub holds the spawn on a brass gear
+-- behind an archway whose sign (LobbySign, drawn by the client) faces the hub. Every label is such a sign board in
+-- the world (no floating text). The hub holds the spawn on a brass gear
 -- inlay, the loadout stall (LoadoutStall), the unlock, daily goals and season kiosks (LobbyKiosk) and the leaderboard
 -- (LeaderboardBoard). A spoke holds a queue pad (QueuePad), the VIP lounge (behind a gold VipGate only VIP pass
 -- owners walk through), the Style and Shop kiosks, the training yard (its
@@ -165,30 +166,38 @@ local function pillar(parent: Instance, name: string, ground: Vector3)
 	)
 end
 
--- A text label over `adornee`, `height` studs up (QueuePad reads its Label.Text).
-local function billboard(adornee: BasePart, text: string, height: number)
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "Label"
-	gui.AlwaysOnTop = true
-	gui.Size = UDim2.fromOffset(240, 60)
-	gui.StudsOffset = Vector3.new(0, height, 0)
-	gui.MaxDistance = 90
-	local label = Instance.new("TextLabel")
-	label.Name = "Text"
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.FredokaOne
-	label.Text = text
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.4
-	label.TextScaled = true
-	label.Parent = gui
-	gui.Parent = adornee
+-- A wooden sign board (LobbySign draws its face, the -Z side): `title`, an optional Icons kind and note. Not
+-- solid to walk into, rays or touches.
+local function signBoard(
+	parent: Instance,
+	name: string,
+	cframe: CFrame,
+	size: Vector3,
+	title: string,
+	icon: string?,
+	note: string?
+): BasePart
+	local board = part(parent, name, cframe, size, SIGN_BOARD)
+	board.CanCollide, board.CanQuery, board.CanTouch = false, false, false
+	board:AddTag("LobbySign")
+	board:SetAttribute("Title", title)
+	board:SetAttribute("Icon", icon)
+	board:SetAttribute("Note", note)
+	return board
 end
 
 -- A stall at `frame` (its -Z toward the players): a counter (the tagged part, its prompt added by the client) on
--- the floor at `floor`, two posts behind it and an awning on them.
-local function stall(parent: Instance, name: string, frame: CFrame, floor: number, kind: string, tag: string)
+-- the floor at `floor`, two posts behind it, an awning on them and a sign with `title` and `icon` on that.
+local function stall(
+	parent: Instance,
+	name: string,
+	frame: CFrame,
+	floor: number,
+	kind: string,
+	tag: string,
+	title: string,
+	icon: string
+)
 	local styles = STALLS[kind]
 	local counter = part(parent, name, frame * CFrame.new(0, floor + 1.5, 0), Vector3.new(10, 3, 4), styles.counter)
 	counter:AddTag(tag)
@@ -199,6 +208,8 @@ local function stall(parent: Instance, name: string, frame: CFrame, floor: numbe
 		part(counter, "Post", frame * CFrame.new(side * 4.5, floor + 4, 1.5), Vector3.new(0.6, 8, 0.6), styles.counter)
 	end
 	part(counter, "Awning", frame * CFrame.new(0, floor + 8.3, 0.5), Vector3.new(11, 0.6, 5), styles.awning)
+	-- Its sign stands on the awning's front half, facing the players.
+	signBoard(counter, "Sign", frame * CFrame.new(0, floor + 9.6, -1), Vector3.new(10, 2, 0.4), title, icon)
 	return counter
 end
 
@@ -213,7 +224,22 @@ local function queuePad(parent: Instance, frame: CFrame, mode: string, color: Co
 	)
 	pad:AddTag("QueuePad")
 	pad:SetAttribute("Mode", mode)
-	billboard(pad, PartyRules.modeTitle(mode), 6)
+	-- Its sign (`<mode>PadSign`, QueuePad writes its Note) on two posts past the pad's far edge, facing the hub,
+	-- high enough to walk under.
+	local back = (out or RIM + LENGTH * 0.55) + 6.5
+	local facingHub = CFrame.Angles(0, math.pi, 0)
+	signBoard(
+		parent,
+		`{mode}PadSign`,
+		at(frame, 0, SPOKE_FLOOR + 7.5, back) * facingHub,
+		Vector3.new(10, 3, 0.4),
+		PartyRules.modeTitle(mode),
+		nil,
+		"Step on to play"
+	)
+	for _, side in { -1, 1 } do
+		part(parent, "SignPost", at(frame, side * 5.3, SPOKE_FLOOR + 4.75, back), Vector3.new(0.6, 9.5, 0.6), BEAM)
+	end
 end
 
 local function vipLounge(parent: Instance, frame: CFrame)
@@ -240,24 +266,26 @@ local function styleWing(parent: Instance, frame: CFrame)
 	local back = RIM + LENGTH
 	-- The Style and Shop kiosks side by side, facing the hub, their awnings a stud apart and a half stud inside the
 	-- side walls; the mirror hangs 0.1 off the end wall.
-	local kiosk = stall(
+	stall(
 		parent,
 		"StyleKiosk",
 		at(frame, -6, 0, back - 14) * CFrame.Angles(0, math.pi, 0),
 		SPOKE_FLOOR,
 		"Cosmetics",
-		"LobbyKiosk"
+		"LobbyKiosk",
+		"STYLE",
+		"Palette"
 	)
-	billboard(kiosk, "STYLE", 8.5)
-	local shop = stall(
+	stall(
 		parent,
 		"ShopKiosk",
 		at(frame, 6, 0, back - 14) * CFrame.Angles(0, math.pi, 0),
 		SPOKE_FLOOR,
 		"Shop",
-		"LobbyKiosk"
+		"LobbyKiosk",
+		"SHOP",
+		"Shop"
 	)
-	billboard(shop, "SHOP", 8.5)
 	-- The frame pokes out round the mirror; its back sits 0.05 off the end wall, the mirror's 0.1.
 	part(parent, "Mirror", at(frame, 0, 5, back - 0.3), Vector3.new(10, 8, 0.4), MIRROR).Reflectance = 0.5
 	part(parent, "MirrorFrame", at(frame, 0, 5, back - 0.15), Vector3.new(11, 9, 0.2), GOLD)
@@ -309,7 +337,6 @@ local function dummy(parent: Instance, spec: typeof(DUMMIES[1]), ground: CFrame)
 	local key = Instance.new("Folder")
 	key.Name = "HitKey"
 	key.Parent = figure
-	billboard(body, spec.label, r * 1.6 + 2)
 	figure.Parent = parent
 end
 
@@ -336,6 +363,14 @@ local function trainingYard(parent: Instance, frame: CFrame, gate: number, back:
 	visuals.Parent = workspace
 	for _, spec in DUMMIES do
 		dummy(visuals, spec, at(frame, spec.side, SPOKE_FLOOR, back - 12))
+		-- Its name on the end wall over it, 0.1 off the wall, facing the gate.
+		signBoard(
+			parent,
+			`{spec.name}Sign`,
+			at(frame, spec.side, 8, back - 0.3) * CFrame.Angles(0, math.pi, 0),
+			Vector3.new(5.5, 1.6, 0.4),
+			spec.label
+		)
 	end
 end
 
@@ -456,10 +491,10 @@ local function hub()
 		local ground = polar(STATION_RADIUS, degrees)
 		return CFrame.lookAt(ground + Vector3.new(0, y, 0), Vector3.new(0, y, 0))
 	end
-	billboard(stall(model, "LoadoutStall", facing(-22.5, 0), 0, "Loadout", "LoadoutStall"), "LOADOUT", 8.5)
-	billboard(stall(model, "UnlockKiosk", facing(22.5, 0), 0, "Unlocks", "LobbyKiosk"), "UNLOCKS", 8.5)
-	billboard(stall(model, "DailyKiosk", facing(-157.5, 0), 0, "Daily", "LobbyKiosk"), "DAILY GOALS", 8.5)
-	billboard(stall(model, "SeasonKiosk", facing(-112.5, 0), 0, "Season", "LobbyKiosk"), "SEASON PASS", 8.5)
+	stall(model, "LoadoutStall", facing(-22.5, 0), 0, "Loadout", "LoadoutStall", "LOADOUT", "Loadout")
+	stall(model, "UnlockKiosk", facing(22.5, 0), 0, "Unlocks", "LobbyKiosk", "UNLOCKS", "Upgrade")
+	stall(model, "DailyKiosk", facing(-157.5, 0), 0, "Daily", "LobbyKiosk", "DAILY GOALS", "Calendar")
+	stall(model, "SeasonKiosk", facing(-112.5, 0), 0, "Season", "LobbyKiosk", "SEASON PASS", "Season")
 	local board = part(model, "LeaderboardBoard", facing(157.5, 7), Vector3.new(16, 10, 0.8), BEAM)
 	board.Transparency = 1
 	board.CanCollide, board.CanQuery, board.CanTouch, board.CastShadow = false, false, false, false
