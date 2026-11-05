@@ -34,7 +34,7 @@ MatchRules.ATTR = table.freeze({
 	ReadyCount = "ReadyCount",
 	CoreHp = "CoreHp",
 	CoreMaxHp = "CoreMaxHp",
-	-- The Core skin (CosmeticRules) the Core wears: the first player here (join order) with one equipped; nil for none.
+	-- The Core skin (CosmeticRules) the Core wears (MatchRules.pickCoreSkin); nil for none.
 	CoreSkin = "CoreSkin",
 	EnemiesLeft = "EnemiesLeft",
 	Score = "Score",
@@ -187,6 +187,23 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 end
 
 -- A nil party lets anyone in (a test match).
+-- The Core skin the team's Core wears: the party leader's (`leader`, the first of MatchSetup.party) if they're here
+-- with one equipped, else the first in `worn` (players here in join order, each with their equipped Core skin or nil)
+-- who has one. Re-picked as players join, leave or change, so a Core with no skin takes a later joiner's.
+function MatchRules.pickCoreSkin(leader: number?, worn: { { userId: number, skin: string? } }): string?
+	for _, entry in worn do
+		if entry.userId == leader and entry.skin then
+			return entry.skin
+		end
+	end
+	for _, entry in worn do
+		if entry.skin then
+			return entry.skin
+		end
+	end
+	return nil
+end
+
 function MatchRules.isInParty(party: { number }?, userId: number): boolean
 	return party == nil or table.find(party, userId) ~= nil
 end

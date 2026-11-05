@@ -606,16 +606,14 @@ end
 
 -- Loads the setup's arena and runs its match. Call once. With `ownSetup`, each player joins with the
 -- setup they arrived with (their weapon and starter traps, and only if its party lists them); without it, with `setup`.
--- The Core wears the first player's (join order) equipped Core skin.
+-- The Core wears the party leader's equipped Core skin, else the first player's (join order; MatchRules.pickCoreSkin).
 local function dressCore()
-	local skin: string? = nil
+	local worn = {}
 	for _, player in Players:GetPlayers() do
-		skin = Cosmetics.equipped(player, CosmeticRules.CORE)
-		if skin then
-			break
-		end
+		table.insert(worn, { userId = player.UserId, skin = Cosmetics.equipped(player, CosmeticRules.CORE) })
 	end
-	state:SetAttribute(MatchRules.ATTR.CoreSkin, skin)
+	local party = match.setup.party
+	state:SetAttribute(MatchRules.ATTR.CoreSkin, MatchRules.pickCoreSkin(party and party[1], worn))
 end
 
 function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Types.MatchSetup?)?)
