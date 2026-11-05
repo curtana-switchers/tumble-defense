@@ -228,6 +228,21 @@ local function tutorialCards(wave: number): string?
 	return if #cards > 0 then table.concat(cards, ",") else nil
 end
 
+-- The Core wears the party leader's equipped Core skin, else a random player's, re-picked each new wave without
+-- repeating (`reroll`; MatchRules.pickCoreSkin).
+local coreWearer: number? = nil
+local coreRandom = Random.new()
+local function dressCore(reroll: boolean?)
+	local worn = {}
+	for _, player in Players:GetPlayers() do
+		table.insert(worn, { userId = player.UserId, skin = Cosmetics.equipped(player, CosmeticRules.CORE) })
+	end
+	local party = match.setup.party
+	local skin
+	coreWearer, skin = MatchRules.pickCoreSkin(party and party[1], worn, coreWearer, coreRandom, reroll)
+	state:SetAttribute(MatchRules.ATTR.CoreSkin, skin)
+end
+
 local function setPhase(phase: Types.MatchPhase, duration: number)
 	match.phase = phase
 	match.phaseEndsAt = if duration > 0 then now() + duration else 0
@@ -241,6 +256,8 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		match.wave += 1
 		if match.wave == 1 then
 			pickRun()
+		else
+			dressCore(true)
 		end
 		PlayerService.healAll()
 		DefenseService.restore()
@@ -606,20 +623,12 @@ end
 
 -- Loads the setup's arena and runs its match. Call once. With `ownSetup`, each player joins with the
 -- setup they arrived with (their weapon and starter traps, and only if its party lists them); without it, with `setup`.
--- The Core wears the party leader's equipped Core skin, else the first player's (join order; MatchRules.pickCoreSkin).
-local function dressCore()
-	local worn = {}
-	for _, player in Players:GetPlayers() do
-		table.insert(worn, { userId = player.UserId, skin = Cosmetics.equipped(player, CosmeticRules.CORE) })
-	end
-	local party = match.setup.party
-	state:SetAttribute(MatchRules.ATTR.CoreSkin, MatchRules.pickCoreSkin(party and party[1], worn))
-end
-
 function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Types.MatchSetup?)?)
-	Cosmetics.onChanged(dressCore)
+	Cosmetics.onChanged(function()
+		dressCore()
+	end)
 	Players.PlayerRemoving:Connect(function()
-		task.defer(dressCore)
+		task.defer(dressCore, false)
 	end)
 	arrivalSetup = ownSetup
 	training = setup.mode == "Training"

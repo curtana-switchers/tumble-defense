@@ -187,21 +187,56 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 end
 
 -- A nil party lets anyone in (a test match).
--- The Core skin the team's Core wears: the party leader's (`leader`, the first of MatchSetup.party) if they're here
--- with one equipped, else the first in `worn` (players here in join order, each with their equipped Core skin or nil)
--- who has one. Re-picked as players join, leave or change, so a Core with no skin takes a later joiner's.
-function MatchRules.pickCoreSkin(leader: number?, worn: { { userId: number, skin: string? } }): string?
-	for _, entry in worn do
-		if entry.userId == leader and entry.skin then
-			return entry.skin
-		end
-	end
+-- Who dresses the team's Core and in which Core skin: the party leader (`leader`, the first of MatchSetup.party) if
+-- they're here with one equipped; else a random one of `worn` (players here, each with their equipped Core skin or nil)
+-- who has one. Without `reroll` the current wearer (`current`) keeps it while they still have one, so joins, leaves and
+-- changes don't reshuffle; with it (each new wave) the pick avoids the current wearer and, where it can, their skin.
+function MatchRules.pickCoreSkin(
+	leader: number?,
+	worn: { { userId: number, skin: string? } },
+	current: number?,
+	random: Random,
+	reroll: boolean?
+): (number?, string?)
+	local options = {}
+	local currentSkin: string? = nil
 	for _, entry in worn do
 		if entry.skin then
-			return entry.skin
+			if entry.userId == leader then
+				return entry.userId, entry.skin
+			end
+			table.insert(options, entry)
+			if entry.userId == current then
+				currentSkin = entry.skin
+			end
 		end
 	end
-	return nil
+	if currentSkin and not reroll then
+		return current, currentSkin
+	end
+	-- Narrows to the options not matching `keep` while any are left.
+	local function avoid(keep: (entry: { userId: number, skin: string? }) -> boolean)
+		local narrowed = {}
+		for _, entry in options do
+			if keep(entry) then
+				table.insert(narrowed, entry)
+			end
+		end
+		if #narrowed > 0 then
+			options = narrowed
+		end
+	end
+	avoid(function(entry)
+		return entry.userId ~= current
+	end)
+	avoid(function(entry)
+		return entry.skin ~= currentSkin
+	end)
+	if #options == 0 then
+		return nil, nil
+	end
+	local entry = options[random:NextInteger(1, #options)]
+	return entry.userId, entry.skin
 end
 
 function MatchRules.isInParty(party: { number }?, userId: number): boolean
