@@ -634,8 +634,10 @@ local function animate(player: Player, now: number, dt: number)
 	if not character or emote(player, character, now) then
 		return
 	end
+	-- No pose without the weapon in hand: the lobby's Weapon attribute is the loadout pick, held only in the yard.
 	local weapon = WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
-	if not weapon then
+	local tool = character:FindFirstChild(WeaponModel.TOOL_NAME)
+	if not weapon or not tool then
 		return
 	end
 	local stats = Config.WEAPONS[weapon]
@@ -693,7 +695,6 @@ local function animate(player: Player, now: number, dt: number)
 		end
 	end
 	local model = WeaponRules.framework(stats).model
-	local tool = character:FindFirstChild(WeaponModel.TOOL_NAME)
 	if model == "Crossbow" and tool and tool:IsA("Tool") then
 		local draw = drawOf(WeaponRules.link(stats, step), sinceAttack)
 		if draw < 1 or draws[player] ~= 1 then
