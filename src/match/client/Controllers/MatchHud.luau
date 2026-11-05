@@ -14,7 +14,7 @@
 -- The Menu button in the top right bar opens the match menu: Perks (key Z, PerksView), Stats (key Tab held,
 -- StatsView), the Codex (CodexMenu: what every icon means) and Surrender (key P), which asks in the confirm box before it starts a vote (RequestSurrender).
 -- With a keyboard (and the Key hints setting on) the same three are listed with their keys in the bottom right
--- corner, as text, so every key shows on screen.
+-- corner, as text, so every key shows on screen, with the emote wheel's (EmoteWheel.keyHint) above Surrender.
 -- Hidden once the match ends (EndScreen takes over). Reads the attributes MatchService sets (MatchRules.ATTR).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,6 +28,7 @@ local CodexMenu = require(ReplicatedStorage.Shared.CodexMenu)
 local Config = require(ReplicatedStorage.Shared.Config)
 local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
+local EmoteWheel = require(ReplicatedStorage.Shared.EmoteWheel)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
@@ -326,11 +327,11 @@ function MatchHud.start()
 	keys.BackgroundTransparency = 1
 	keys.AnchorPoint = Vector2.one
 	keys.Position = UDim2.new(1, -Ui.MARGIN, 1, -Ui.MARGIN)
-	keys.Size = UDim2.fromOffset(KEYS_WIDTH, 3 * KEYS_LINE)
+	keys.Size = UDim2.fromOffset(KEYS_WIDTH, 4 * KEYS_LINE)
 	keys.Parent = gui
 	Ui.scaled(keys)
 	local keyLines: { TextLabel } = {}
-	for index, name in { "Perks", "Stats", "Surrender" } do
+	for index, name in { "Perks", "Stats", "Emotes", "Surrender" } do
 		local line = Ui.label(keys, name)
 		line.Visible = not (inRange and name == "Perks")
 		line.Position = UDim2.fromOffset(0, (index - 1) * KEYS_LINE)
@@ -338,7 +339,7 @@ function MatchHud.start()
 		line.TextXAlignment = Enum.TextXAlignment.Right
 		keyLines[index] = line
 	end
-	local perksKey, statsKey, surrenderKey = keyLines[1], keyLines[2], keyLines[3]
+	local perksKey, statsKey, emotesKey, surrenderKey = keyLines[1], keyLines[2], keyLines[3], keyLines[4]
 	local menuButton = Ui.button(Ui.topRight(), "Menu")
 	menuButton.Size = UDim2.fromOffset(Ui.TOUCH, Ui.TOUCH)
 	menuButton.LayoutOrder = 0
@@ -666,6 +667,10 @@ function MatchHud.start()
 			local usable = not voting and wait == 0
 			perksButton.Text, perksKey.Text = perksText, perksText
 			statsButton.Text, statsKey.Text = statsText, statsText
+			-- Shown while the emote wheel can open (not while placing, down or on the end screen).
+			local emotesText = EmoteWheel.keyHint()
+			emotesKey.Visible = emotesText ~= nil
+			emotesKey.Text = emotesText or ""
 			surrenderButton.Text, surrenderKey.Text = surrenderText, surrenderText
 			Ui.paint(surrenderButton, if usable then COLOR.Bad else COLOR.Off, usable)
 			surrenderButton.AutoButtonColor = usable

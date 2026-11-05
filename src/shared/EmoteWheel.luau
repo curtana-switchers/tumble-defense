@@ -7,7 +7,8 @@
 -- placing, the end screen) or the player is down. While open it counts as a menu for the camera
 -- (CameraController.setMenuOpen "Emotes": the cursor is free). The emote stops when the player moves, jumps or
 -- attacks (WeaponAnimator); the player's own client then tells the server (""). Roblox's own emotes menu is turned
--- off (its catalog emotes would fight these poses).
+-- off (its catalog emotes would fight these poses). With a keyboard, "[H] Emotes" shows while the wheel can open
+-- (`keyHint`).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -30,12 +31,18 @@ local BUTTON = 84
 local RADIUS = 112
 local CLOSE = 72
 local ICON = 0.46
+-- The keyboard hint's line (as MatchHud's key list).
+local HINT_WIDTH = 200
+local HINT_LINE = 22
 
 export type Options = {
 	-- True while the wheel must stay shut (a menu open, placing, an end screen).
 	blocked: () -> boolean,
 	-- Called with a CosmeticId not owned that was tapped (the lobby opens the Shop); nil toasts instead.
 	onLocked: ((id: string) -> ())?,
+	-- True draws the keyboard hint ("[H] Emotes", `keyHint`) in the bottom right corner (the lobby); the match lists
+	-- it with its other keys instead (MatchHud).
+	drawKeyHint: boolean?,
 }
 
 local EmoteWheel = {}
@@ -44,9 +51,16 @@ EmoteWheel.KEY = Enum.KeyCode.H
 
 local open = false
 local started = false
+local usable = false
 
 function EmoteWheel.isOpen(): boolean
 	return open
+end
+
+-- "[H] Emotes" while the wheel can open with a keyboard (key hints on), else nil.
+function EmoteWheel.keyHint(): string?
+	local key = Ui.key(EmoteWheel.KEY.Name)
+	return if usable and key ~= "" then `{key}Emotes` else nil
 end
 
 local function owned(): { string }
@@ -206,12 +220,37 @@ function EmoteWheel.start(options: Options)
 			request:FireServer("")
 		end
 	end)
+	-- The keyboard hint, right-aligned in the bottom right corner like the match's key list.
+	local hint: TextLabel? = nil
+	if options.drawKeyHint then
+		-- Its own screen: the wheel's is off while shut.
+		local hintGui = Ui.screen("EmoteKeyHint")
+		local frame = Instance.new("Frame")
+		frame.Name = "KeyHint"
+		frame.BackgroundTransparency = 1
+		frame.AnchorPoint = Vector2.one
+		frame.Position = UDim2.new(1, -Ui.MARGIN, 1, -Ui.MARGIN)
+		frame.Size = UDim2.fromOffset(HINT_WIDTH, HINT_LINE)
+		frame.Parent = hintGui
+		Ui.scaled(frame)
+		local label = Ui.label(frame, "Emotes")
+		label.Size = UDim2.fromScale(1, 1)
+		label.TextXAlignment = Enum.TextXAlignment.Right
+		hint = label
+		hintGui.Parent = player:WaitForChild("PlayerGui")
+	end
 	RunService.Heartbeat:Connect(function()
 		local blocked = options.blocked() or not alive()
 		if open and blocked then
 			setOpen(false)
 		end
-		touchButton.Visible = not open and not blocked
+		usable = not open and not blocked
+		touchButton.Visible = usable
+		if hint then
+			local text = EmoteWheel.keyHint()
+			hint.Visible = text ~= nil
+			hint.Text = text or ""
+		end
 	end)
 	gui.Parent = player:WaitForChild("PlayerGui")
 	pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.EmotesMenu, false)

@@ -62,6 +62,7 @@ EmoteWheel.start({
 	onLocked = function()
 		LobbyHud.openShop("Emotes")
 	end,
+	drawKeyHint = true,
 })
 Binder.bindFolder(components)
 
