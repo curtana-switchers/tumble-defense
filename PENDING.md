@@ -10,8 +10,6 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 - Season pass `Season1` (a new pass each season, old one off sale at its end).
 - Set the real release Monday in `Config.SEASON.start` (now the placeholder 2026-11-02).
 
-## To do in Studio
-- Import sound batch `assets/sounds/0.4.18.4/` (SeasonTier) and put its id in `Config.SOUNDS.SeasonTier` (now a stand-in).
 ## Playtests
 - 🎮 0.4.18.5: lo-fi in the lobby; breeze and birds in the build phase; the cheerful track fading in at combat and out after; volumes against the effects; the new Music setting; whether any loop's seam or repetition stands out.
 - 🎮 0.4.18.4: reach a season tier (toast and its sound), the Season bar on the end screen on a phone, the Season kiosk beside Daily Goals.

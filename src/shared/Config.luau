@@ -2946,9 +2946,8 @@ Config.SOUNDS = {
 	MenuClose = { id = "78870237814475", volume = 0.3, pitch = 1 },
 	PartyJoin = { id = "116644296377773", volume = 0.5, pitch = 1 },
 	UiClick = { id = "72069736832767", volume = 0.35, pitch = 1 },
-	-- A season pass tier reached (SeasonToasts; stand-in: the achievement fanfare, higher, until batch 0.4.18.4 is
-	-- imported).
-	SeasonTier = { id = "82704509168773", volume = 0.6, pitch = 1.2 },
+	-- A season pass tier reached (SeasonToasts).
+	SeasonTier = { id = "80046877094119", volume = 0.6, pitch = 1 },
 	StatusRooted = { id = "115787760852568", volume = 0.4, pitch = 1 },
 	StatusStaggered = { id = "120568094346034", volume = 0.35, pitch = 1 },
 	StatusSlowed = { id = "77812710200477", volume = 0.4, pitch = 1 },
