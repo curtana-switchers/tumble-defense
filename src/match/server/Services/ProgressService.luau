@@ -4,12 +4,12 @@
 -- match, plus the win, with the run's Cogs (AccountRules.cogs, AccountLevel.bank), and the run's achievement
 -- counters (AchievementRules.RUN_STATS, Achievements.record, also today's goals and the weekly ones: DailyGoals.record, SeasonPass.record), and the run's
 -- stats into their lifetime ones with the run itself as their last run (LifetimeStats.bank). Banked at the end of
--- the match, when the end screen gets it (FormXp, AccountXp), and when they leave or are teleported mid-run
--- (Profiles.onLeaving). Only what wasn't banked yet is added, so a player who leaves and rejoins banks the rest
+-- the match, and when they leave or are teleported mid-run (Profiles.onLeaving). Every bank also goes into the
+-- player's rewards inbox (RewardInbox) with the season XP it gave, which the end screen and the lobby show. Only what wasn't banked yet is added, so a player who leaves and rejoins banks the rest
 -- later. The test range banks nothing. Form XP is multiplied (BoostRules.multiplier: the Double XP pass, the XP Boost
 -- while on or on at any point since the run's combat began, and a lobby ad's doubled run, taken at the first bank
 -- after combat began), each bank topping the run up to its whole XP times the multiplier, so an XP Boost bought on
--- the end screen (XpBoosts.onGranted) banks the rest of the ended run and sends the end screen its new totals. At
+-- the end screen (XpBoosts.onGranted) banks the rest of the ended run into the inbox. At
 -- the end each player gets the Preview forms they may keep (BoostRules.ATTR.KeepIt, Common.KeepIt).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,6 +31,7 @@ local Marketplace = require(ServerScriptService.Common.Marketplace)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Profiles = require(ServerScriptService.Common.Profiles)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
+local RewardInbox = require(ServerScriptService.Common.RewardInbox)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
 local StatsService = require(script.Parent.StatsService)
 local Titles = require(ServerScriptService.Common.Titles)
@@ -43,9 +44,9 @@ local ProgressService = {}
 -- Form XP already banked, by UserId, then form: the run's own, and what was paid for it (times the multiplier).
 local banked: { [number]: { [string]: number } } = {}
 local paid: { [number]: { [string]: number } } = {}
--- Players whose run a watched ad doubles, by UserId; the form XP each ended run's end screen was sent, by form.
+-- Players whose run a watched ad doubles, by UserId; those with a bank in the inbox from this run.
 local adRuns: { [number]: true } = {}
-local sent: { [number]: { [string]: LevelRules.Gain } } = {}
+local inboxed: { [number]: true } = {}
 -- Waves each player was in the match to clear, and the account XP and Cogs already banked, by UserId.
 local cleared: { [number]: number } = {}
 local accountBanked: { [number]: number } = {}
@@ -95,20 +96,29 @@ local function bankForms(player: Player): { LevelRules.Gain }
 	return FormLevels.bank(player, gains)
 end
 
--- Adds `gains` to what `player`'s end screen was sent; returns the totals, to send again.
-local function addSent(player: Player, gains: { LevelRules.Gain }): { LevelRules.Gain }
-	local list: { [string]: LevelRules.Gain } = sent[player.UserId] or {}
-	sent[player.UserId] = list
-	for _, gain in gains do
-		local before = list[gain.form]
-		list[gain.form] =
-			{ form = gain.form, xp = gain.xp, gained = gain.gained + (if before then before.gained else 0) }
+-- The season `player`'s profile is in (0 for none) and its XP.
+local function seasonOf(player: Player): (number, number)
+	local data = Profiles.get(player)
+	return if data then data.season.id else 0, if data then data.season.xp else 0
+end
+
+-- Runs `bank` (it banks for `player` and returns the form and account XP banked) and puts what it gave, with the
+-- season XP, into their rewards inbox.
+local function intoInbox(
+	player: Player,
+	bank: () -> ({ LevelRules.Gain }, AccountRules.Gain?)
+): ({ LevelRules.Gain }, AccountRules.Gain?)
+	local season, from = seasonOf(player)
+	local forms, account = bank()
+	local after, to = seasonOf(player)
+	if after ~= season then
+		from = 0
 	end
-	local totals = {}
-	for _, gain in list do
-		table.insert(totals, gain)
+	RewardInbox.add(player, forms, account, after, from, to, not inboxed[player.UserId])
+	if #forms > 0 or account or to > from then
+		inboxed[player.UserId] = true
 	end
-	return totals
+	return forms, account
 end
 
 -- Banks `player`'s unbanked account XP and Cogs (with the win when `won`). Returns what was banked.
@@ -182,8 +192,11 @@ function ProgressService.bank(player: Player, won: boolean?): ({ LevelRules.Gain
 	if not enabled or not Profiles.get(player) then
 		return {}, nil
 	end
-	local forms, account = bankForms(player), bankAccount(player, won == true)
-	bankCounters(player, won == true)
+	local forms, account = intoInbox(player, function()
+		local formGains, accountGain = bankForms(player), bankAccount(player, won == true)
+		bankCounters(player, won == true)
+		return formGains, accountGain
+	end)
 	bankStats(player, won)
 	-- New kills and achievements may own Champion and award cosmetics.
 	local data = Profiles.get(player)
@@ -200,13 +213,11 @@ function ProgressService.waveCleared(players: { Player })
 	end
 end
 
--- The match ended with a result (`won` for a victory): banks each of `players`' XP and sends it to their end
+-- The match ended with a result (`won` for a victory): banks each of `players`' XP into their inbox for the end
 -- screen.
 function ProgressService.finish(players: { Player }, won: boolean)
 	for _, player in players do
-		local forms, account = ProgressService.bank(player, won)
-		RemoteService.fireClient("FormXp", player, addSent(player, forms))
-		RemoteService.fireClient("AccountXp", player, account)
+		ProgressService.bank(player, won)
 		local record, unlocks = StatsService.record(player.UserId), Unlocks.of(player)
 		if enabled and record and unlocks then
 			player:SetAttribute(BoostRules.ATTR.KeepIt, BoostRules.encode(BoostRules.keepable(record, unlocks)))
@@ -229,6 +240,7 @@ function ProgressService.start(range: boolean)
 		ProgressService.bank(player)
 	end)
 	XpBoosts.start(false)
+	RewardInbox.start()
 	KeepIt.start(function(player)
 		return runEnded[player.UserId] == true
 	end)
@@ -240,7 +252,9 @@ function ProgressService.start(range: boolean)
 	-- An XP Boost bought on the end screen also counts for the run that just ended.
 	XpBoosts.onGranted(function(player)
 		if enabled and runEnded[player.UserId] and player.Parent then
-			RemoteService.fireClient("FormXp", player, addSent(player, bankForms(player)))
+			intoInbox(player, function()
+				return bankForms(player), nil
+			end)
 		end
 	end)
 end

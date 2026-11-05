@@ -111,11 +111,8 @@ Remotes.NAMES = table.freeze({
 	-- Server to client only: (dummy: Model, amount, element, crit, status, knocked) a lobby training dummy took a
 	-- hit of `amount` (0 with only a `status` StatusId or a knock), for its pop-up and wobble (TrainingDummies).
 	"TrainingHit",
-	-- Server to client only: ({ LevelRules.Gain }) the form XP the match banked for this player (end screen).
-	"FormXp",
-	-- Server to client only: (AccountRules.Gain?) the account XP the match banked for this player and the reward
-	-- track levels it paid (end screen); nil when none.
-	"AccountXp",
+	-- () Either place: the player accepted their rewards inbox (RewardRules); it empties.
+	"RequestAcceptRewards",
 } :: { string })
 
 -- Remotes that exist only in a test build (Config.TEST_BUILD).

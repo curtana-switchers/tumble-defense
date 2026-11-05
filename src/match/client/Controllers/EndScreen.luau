@@ -1,11 +1,11 @@
 --!strict
 -- Shows the match result (win, loss or surrender), the wave it ended on, the team's score, the match stats'
--- highlights (StatsRules.highlights), the account XP and Cogs the match banked (AccountXp: a bar that fills up, and on a
--- level-up a gold LEVEL UP! line with the reward track's payout and a chime), the form XP the match banked (FormXp: each form's bar, level and XP gained,
--- most gained first; past the cap the bar fills toward the next mastery star; above them, while a season runs and
--- this match gave season XP (SeasonRules.ATTR.Season since the client started), a Season bar: tier, XP into the next
--- and XP gained, gold when a tier was reached; "FORMS x2" with an XP multiplier,
--- BoostRules.ATTR.XpMultiplier), a Stats button that opens all the stats (StatsView), and the countdown back to the lobby.
+-- highlights (StatsRules.highlights), the rewards (playtest 2026-11-05): the player's rewards inbox (RewardRules.ATTR.
+-- Rewards: this run's banked XP, Cogs and levels, plus any older ones not accepted yet) waits behind an Accept tap
+-- ([E]) that empties it (RequestAcceptRewards) and reveals it (RewardsView; "FORMS x2" with an XP multiplier,
+-- BoostRules.ATTR.XpMultiplier); what banks after that (an XP Boost bought here) is accepted and added to what shows.
+-- Not accepted before the teleport, it shows in the lobby (RewardsPanel). A Stats button opens all the stats
+-- (StatsView), and the countdown back to the lobby.
 -- Above that, Robux buttons: Keep It for each Preview form placed this run (BoostRules.ATTR.KeepIt, RequestKeepIt;
 -- "kept" once unlocked) and the XP Boost and Party XP Boost (RequestXpBoost), which count for this run too.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
@@ -14,20 +14,17 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
-local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local BoostRules = require(ReplicatedStorage.Shared.BoostRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Icons = require(ReplicatedStorage.Shared.Icons)
-local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
-local SeasonRules = require(ReplicatedStorage.Shared.SeasonRules)
+local RewardRules = require(ReplicatedStorage.Shared.RewardRules)
+local RewardsView = require(ReplicatedStorage.Shared.RewardsView)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
-local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local StatsView = require(script.Parent.StatsView)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
@@ -37,6 +34,7 @@ local BOOSTS = { "XpBoost", "PartyXpBoost" }
 local COLOR = Ui.COLOR
 local BUY_KEY = Enum.KeyCode.Y
 local DECLINE_KEY = Enum.KeyCode.N
+local ACCEPT_KEY = Enum.KeyCode.E
 local WIDTH = 720
 -- Each column's width; the left one's lines: title, detail, score, then the highlights.
 local COLUMN = (WIDTH - 2 * Ui.PAD - Ui.GAP) / 2
@@ -49,16 +47,11 @@ local SCORE_Y = DETAIL_Y + DETAIL_HEIGHT
 local SCORE_HEIGHT = 30
 local HIGHLIGHT_Y = SCORE_Y + SCORE_HEIGHT + 4
 local HIGHLIGHT_HEIGHT = 22
--- The right column: the account XP (a title, a bar and on a level-up the rewards line), then the form XP rows: a
--- title, then at most XP_ROWS bars.
+-- The right column: the rewards (RewardsView, at most XP_ROWS form bars), or before Accept their totals over the
+-- Accept button.
 local XP_Y = Ui.PAD
-local REWARD_HEIGHT = 34
--- How long the account bar takes to fill.
-local FILL_TIME = 0.8
-local XP_TITLE = 18
 local XP_ROWS = 4
-local XP_HEIGHT = 22
-local XP_GAP = 4
+local TEASER_HEIGHT = 30
 -- The buy-in offer (title and detail across the panel): its line and buttons under the detail line.
 local OFFER_Y = SCORE_Y + 2
 local OFFER_BUTTONS_Y = OFFER_Y + 30
@@ -113,33 +106,20 @@ function EndScreen.start()
 		highlightTags[i] =
 			columnTag(`Highlight{i}`, Ui.PAD, HIGHLIGHT_Y + (i - 1) * HIGHLIGHT_HEIGHT, HIGHLIGHT_HEIGHT, "Small")
 	end
-	local accountTitle = columnTag("AccountTitle", RIGHT_X, XP_Y, XP_TITLE, "Small")
-	accountTitle.set("Xp", "ACCOUNT")
-	accountTitle.label.TextColor3 = COLOR.Brass
-	local accountTrough, accountFill = Ui.bar(panel, "AccountXp")
-	accountTrough.Position = UDim2.fromOffset(RIGHT_X, XP_Y + XP_TITLE)
-	accountTrough.Size = UDim2.fromOffset(COLUMN, XP_HEIGHT)
-	local accountTags = Icons.barTags(accountTrough)
-	local rewardLabel = columnLine("Rewards", RIGHT_X, XP_Y + XP_TITLE + XP_HEIGHT + XP_GAP, REWARD_HEIGHT, "", "Small")
-	rewardLabel.TextColor3 = COLOR.Coin
-	-- Shown: the account bar, and the rewards line.
-	local account, rewarded = false, false
-	-- The season bar, under them: its tags start with the Season icon in place of a title.
-	local seasonTrough, seasonFill = Ui.bar(panel, "SeasonXp")
-	seasonTrough.Size = UDim2.fromOffset(COLUMN, XP_HEIGHT)
-	seasonTrough.Visible = false
-	local seasonTags = Icons.barTags(seasonTrough)
-	local seasonShown = false
-	local xpTitle = columnTag("XpTitle", RIGHT_X, XP_Y, XP_TITLE, "Small")
-	xpTitle.set("Xp", "FORMS")
-	xpTitle.label.TextColor3 = COLOR.Brass
-	local xpBars = {}
-	for i = 1, XP_ROWS do
-		local trough, fill = Ui.bar(panel, `Xp{i}`)
-		trough.Size = UDim2.fromOffset(COLUMN, XP_HEIGHT)
-		xpBars[i] = { trough = trough, fill = fill, tags = Icons.barTags(trough) }
-	end
-	local xpRows = 0
+	local rewardsView = RewardsView.new(panel, RIGHT_X, XP_Y, COLUMN, XP_ROWS)
+	local teaser = Icons.tagList(panel, "RewardTotals", "Title", true)
+	teaser.frame.Position = UDim2.fromOffset(RIGHT_X, XP_Y)
+	teaser.frame.Size = UDim2.fromOffset(COLUMN, TEASER_HEIGHT)
+	local teaserList = teaser.frame:FindFirstChildOfClass("UIListLayout") :: UIListLayout
+	teaserList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	local acceptButton = Ui.button(panel, "Accept", nil, "Title")
+	Ui.paint(acceptButton, COLOR.Coin)
+	acceptButton.Position = UDim2.fromOffset(RIGHT_X, XP_Y + TEASER_HEIGHT + Ui.GAP)
+	acceptButton.Size = UDim2.fromOffset(COLUMN, Ui.TOUCH)
+	-- The inbox as it arrives, and once accepted what shows (later banks added to it); the right column's height.
+	local inbox = RewardRules.empty()
+	local accepted: RewardRules.Inbox? = nil
+	local rightHeight = 0
 	-- Robux rows over the return line: Keep It buttons (made as forms come), then the two XP Boosts.
 	local requestKeep, requestBoost = Remotes.get("RequestKeepIt"), Remotes.get("RequestXpBoost")
 	local keepForms: { string } = {}
@@ -186,17 +166,7 @@ function EndScreen.start()
 	-- Lays out the form XP rows under the account XP (right column), then the return line and Stats button along
 	-- the bottom, under the taller column.
 	local function layoutResult()
-		local seasonY = XP_Y
-			+ (if account then XP_TITLE + XP_HEIGHT + XP_GAP else 0)
-			+ (if account and rewarded then REWARD_HEIGHT else 0)
-		seasonTrough.Position = UDim2.fromOffset(RIGHT_X, seasonY)
-		seasonTrough.Visible = seasonShown
-		local formY = seasonY + if seasonShown then XP_HEIGHT + XP_GAP else 0
-		xpTitle.frame.Position = UDim2.fromOffset(RIGHT_X + COLUMN / 2, formY + XP_TITLE / 2)
-		for i, bar in xpBars do
-			bar.trough.Position = UDim2.fromOffset(RIGHT_X, formY + XP_TITLE + (i - 1) * (XP_HEIGHT + XP_GAP))
-		end
-		local right = formY + if xpRows > 0 then XP_TITLE + xpRows * (XP_HEIGHT + XP_GAP) else 0
+		local right = XP_Y + rightHeight
 		local rowY = math.max(right, HIGHLIGHT_Y + 3 * HIGHLIGHT_HEIGHT) + Ui.GAP
 		for i, button in keepButtons do
 			button.Visible = keepForms[i] ~= nil
@@ -232,46 +202,6 @@ function EndScreen.start()
 			end
 		end
 	end
-	-- The banked form XP, most gained first.
-	local function showXp(gains: { LevelRules.Gain })
-		table.sort(gains, function(a, b)
-			return a.gained > b.gained
-		end)
-		xpRows = math.min(#gains, XP_ROWS)
-		local anyRaised = false
-		for i, bar in xpBars do
-			local gain = gains[i]
-			bar.trough.Visible = gain ~= nil
-			if gain then
-				local before = LevelRules.level(gain.xp - gain.gained)
-				local after, into, need = LevelRules.level(gain.xp)
-				local levels = if after > before then `{before} → {after}` else tostring(after)
-				local starsBefore = LevelRules.stars(gain.xp - gain.gained)
-				local stars, starInto, starNeed = LevelRules.stars(gain.xp)
-				local tags: { Icons.TagRow } =
-					{ { text = StatsRules.formName(gain.form) }, { icon = "Level", text = levels } }
-				-- Past the cap the bar fills toward the next mastery star instead.
-				local raised = after > before
-				if need == 0 then
-					into, need = starInto, starNeed
-					raised = raised or stars > starsBefore
-					local mark = if stars > starsBefore then `{starsBefore} → {stars}` else tostring(stars)
-					table.insert(tags, { icon = "Star", text = mark .. if starNeed == 0 then " MAX" else "" })
-				end
-				table.insert(tags, { icon = "Xp", text = `+{gain.gained}` })
-				bar.tags.set(tags)
-				bar.fill.Size = UDim2.fromScale(if need == 0 then 1 else into / need, 1)
-				bar.fill.BackgroundColor3 = if raised then COLOR.Coin else COLOR.Build
-				anyRaised = anyRaised or raised
-			end
-		end
-		if anyRaised then
-			Sounds.play("FormLevelUp")
-		end
-		xpTitle.frame.Visible = xpRows > 0
-		layoutResult()
-	end
-	showXp({})
 	-- The Preview forms this run may keep: a button each.
 	local function showKeep()
 		keepForms = BoostRules.decode(player:GetAttribute(BoostRules.ATTR.KeepIt))
@@ -298,118 +228,49 @@ function EndScreen.start()
 	end
 	player:GetAttributeChangedSignal(BoostRules.ATTR.KeepIt):Connect(showKeep)
 	showKeep()
-	-- The banked account XP: the bar fills from where it was (to the top first on a level-up), and a level-up
-	-- shows what the track paid.
-	local function showAccount(gain: AccountRules.Gain?)
-		account = gain ~= nil
-		rewarded = false
-		if gain then
-			local before, intoBefore, needBefore = AccountRules.level(gain.xp - gain.gained)
-			local after, into, need = AccountRules.level(gain.xp)
-			rewarded = after > before
-			local tags: { Icons.TagRow } = if rewarded
-				then { { icon = "Level", text = `{before} → {after}` } }
-				else { { icon = "Level", text = tostring(after) }, { text = `{into}/{need}` } }
-			table.insert(tags, { icon = "Xp", text = `+{gain.gained}` })
-			if gain.cogs > 0 then
-				table.insert(tags, { icon = "Cog", text = `+{gain.cogs}` })
-			end
-			accountTags.set(tags)
-			accountFill.BackgroundColor3 = if rewarded then COLOR.Coin else COLOR.Build
-			accountFill.Size = UDim2.fromScale(intoBefore / needBefore, 1)
-			local info = TweenInfo.new(FILL_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-			if rewarded then
-				local top = TweenService:Create(accountFill, info, { Size = UDim2.fromScale(1, 1) })
-				top.Completed:Connect(function()
-					accountFill.Size = UDim2.fromScale(0, 1)
-					TweenService:Create(accountFill, info, { Size = UDim2.fromScale(into / need, 1) }):Play()
-					local payout = AccountRules.describe(gain.rewards)
-					rewardLabel.Text = if payout ~= "" then `LEVEL UP! {payout}` else "LEVEL UP!"
-					rewardLabel.Rotation = 4
-					TweenService:Create(rewardLabel, TweenInfo.new(0.5, Enum.EasingStyle.Elastic), { Rotation = 0 })
-						:Play()
-					Sounds.play("LevelUp")
-				end)
-				rewardLabel.Text = ""
-				top:Play()
-			else
-				TweenService:Create(accountFill, info, { Size = UDim2.fromScale(into / need, 1) }):Play()
-			end
+	-- The forms' title: "FORMS x2" with an XP multiplier (passes and boosts, ProgressService).
+	local function formsTitle(): string
+		local multiplier = player:GetAttribute(BoostRules.ATTR.XpMultiplier)
+		return if type(multiplier) == "number" and multiplier > 1 then `FORMS x{multiplier}` else "FORMS"
+	end
+	-- Before Accept: the totals over the button (nothing with an empty inbox); after: the rewards.
+	local function showRewards(reveal: boolean)
+		local shown = accepted
+		if shown then
+			rightHeight = rewardsView.show(shown, reveal, formsTitle())
+		elseif RewardRules.isEmpty(inbox) then
+			rightHeight = 0
+		else
+			teaser.set(RewardsView.totals(inbox))
+			rightHeight = TEASER_HEIGHT + Ui.GAP + Ui.TOUCH
 		end
 		layoutResult()
 	end
-	showAccount(nil)
-	Remotes.get("AccountXp").OnClientEvent:Connect(function(gain)
-		local valid: AccountRules.Gain? = nil
-		if type(gain) == "table" and type(gain.xp) == "number" and type(gain.gained) == "number" then
-			local rewards = {}
-			if type(gain.rewards) == "table" then
-				for _, reward in gain.rewards do
-					if type(reward) == "table" and type(reward.level) == "number" and type(reward.cogs) == "number" then
-						table.insert(rewards, reward)
-					end
-				end
-			end
-			local cogs = if type(gain.cogs) == "number" then gain.cogs else 0
-			valid = { xp = gain.xp, gained = gain.gained, cogs = cogs, rewards = rewards }
-		end
-		showAccount(valid)
-	end)
-	Remotes.get("FormXp").OnClientEvent:Connect(function(gains)
-		-- Passes and boosts multiplied it (ProgressService).
-		local multiplier = Players.LocalPlayer:GetAttribute(BoostRules.ATTR.XpMultiplier)
-		xpTitle.set("Xp", if type(multiplier) == "number" and multiplier > 1 then `FORMS x{multiplier}` else "FORMS")
-		local valid = {}
-		if type(gains) == "table" then
-			for _, gain in gains do
-				if
-					type(gain) == "table"
-					and type(gain.form) == "string"
-					and type(gain.xp) == "number"
-					and type(gain.gained) == "number"
-				then
-					table.insert(valid, gain)
-				end
-			end
-		end
-		showXp(valid)
-	end)
-	-- The season XP this match gave: the season and XP when the client started (or the profile first loaded), then
-	-- the bar from the change since, once the match ends. A new season starting counts from 0.
-	local seasonAttr = SeasonRules.ATTR.Season
-	local startN: number?, startXp: number? = nil, nil
-	local function showSeason()
-		local value = player:GetAttribute(seasonAttr)
-		if value == nil then
+	local acceptRemote = Remotes.get("RequestAcceptRewards")
+	local function accept()
+		if accepted or RewardRules.isEmpty(inbox) or not gui.Enabled or state:GetAttribute(ATTR.Phase) ~= "Ended" then
 			return
 		end
-		local n, xp = SeasonRules.decode(value)
-		if startN == nil then
-			startN, startXp = n, xp
-		end
-		local from = if n == startN then startXp :: number else 0
-		local gained = xp - from
-		local shown = Config.SEASONS[n] ~= nil and gained > 0 and state:GetAttribute(ATTR.Phase) == "Ended"
-		if shown then
-			local before = SeasonRules.tier(from)
-			local tier, into, need = SeasonRules.tier(xp)
-			local rose = tier > before
-			seasonTags.set({
-				{ icon = "Season", text = if rose then `{before} → {tier}` else tostring(tier) },
-				{ text = `{into}/{need}` },
-				{ icon = "Xp", text = `+{gained}` },
-			})
-			seasonFill.BackgroundColor3 = if rose then COLOR.Coin else COLOR.Build
-			seasonFill.Size = UDim2.fromScale(into / need, 1)
-		end
-		if shown ~= seasonShown then
-			seasonShown = shown
-			layoutResult()
-		end
+		accepted = inbox
+		acceptRemote:FireServer()
+		showRewards(true)
 	end
-	showSeason()
-	player:GetAttributeChangedSignal(seasonAttr):Connect(showSeason)
-	state:GetAttributeChangedSignal(ATTR.Phase):Connect(showSeason)
+	acceptButton.Activated:Connect(accept)
+	local function onInbox()
+		inbox = RewardRules.decode(player:GetAttribute(RewardRules.ATTR.Rewards))
+		local shown = accepted
+		if shown and not RewardRules.isEmpty(inbox) then
+			-- Banked after Accept (an XP Boost bought here): accepted too, and added to what shows.
+			RewardRules.merge(shown, inbox)
+			acceptRemote:FireServer()
+		end
+		showRewards(false)
+	end
+	player:GetAttributeChangedSignal(RewardRules.ATTR.Rewards):Connect(onInbox)
+	player:GetAttributeChangedSignal(BoostRules.ATTR.XpMultiplier):Connect(function()
+		showRewards(false)
+	end)
+	onInbox()
 	StatsView.onSnapshot(function(snapshot)
 		if state:GetAttribute(ATTR.Phase) == "Ended" then
 			showHighlights(snapshot)
@@ -444,6 +305,8 @@ function EndScreen.start()
 			choose(true)
 		elseif input.KeyCode == DECLINE_KEY then
 			choose(false)
+		elseif input.KeyCode == ACCEPT_KEY then
+			accept()
 		end
 	end)
 
@@ -476,13 +339,11 @@ function EndScreen.start()
 		for _, tag in highlightTags do
 			tag.frame.Visible = not offer and tag.label.Text ~= ""
 		end
-		accountTitle.frame.Visible = not offer and account
-		accountTrough.Visible = not offer and account
-		rewardLabel.Visible = not offer and account and rewarded
-		xpTitle.frame.Visible = not offer and xpRows > 0
-		for i, bar in xpBars do
-			bar.trough.Visible = not offer and i <= xpRows
-		end
+		local teasing = not offer and accepted == nil and not RewardRules.isEmpty(inbox)
+		teaser.frame.Visible = teasing
+		acceptButton.Visible = teasing
+		acceptButton.Text = `{Ui.key(ACCEPT_KEY.Name)}Accept`
+		rewardsView.setVisible(not offer and accepted ~= nil)
 		scoreTag.frame.Visible = not offer
 		local unlocks = UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
 		for i, button in keepButtons do

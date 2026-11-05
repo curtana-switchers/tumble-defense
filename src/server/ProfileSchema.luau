@@ -5,6 +5,7 @@
 -- doesn't touch are filled from the template afterwards (Profile:Reconcile), so adding a key needs no migration.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local RewardRules = require(ReplicatedStorage.Shared.RewardRules)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
 
 export type Data = {
@@ -73,6 +74,8 @@ export type Data = {
 		goals: { string }?,
 		progress: { [string]: number },
 	},
+	-- Banked run rewards not accepted yet (Common.RewardInbox, RewardRules), shown on the end screen or in the lobby.
+	rewards: RewardRules.Inbox,
 }
 
 local ProfileSchema = {}
@@ -113,6 +116,7 @@ function ProfileSchema.template(): Data
 		adXpRun = false,
 		keepIt = "",
 		season = { id = 0, xp = 0, freePaid = 0, paidPaid = 0, week = 0, progress = {} },
+		rewards = RewardRules.empty(),
 	}
 end
 
