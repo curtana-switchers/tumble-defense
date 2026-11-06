@@ -58,6 +58,9 @@ local countsBanked: { [number]: { [string]: number } } = {}
 local statsBanked: { [number]: StatsRules.PlayerRecord } = {}
 local runCounted: { [number]: true } = {}
 local runEnded: { [number]: true } = {}
+-- UserIds whose run already banked as a run (AccountRules.gain: one early level per run, even banked twice
+-- around a rejoin).
+local runBanked: { [number]: true } = {}
 local enabled = false
 
 -- What `player`'s form XP is multiplied by when banked (BoostRules.multiplier), shown to them as XpMultiplier.
@@ -129,7 +132,11 @@ local function bankAccount(player: Player, won: boolean): AccountRules.Gain?
 	local done, cogsDone = accountBanked[userId] or 0, cogsBanked[userId] or 0
 	accountBanked[userId] = math.max(done, xp)
 	cogsBanked[userId] = math.max(cogsDone, cogs)
-	return AccountLevel.bank(player, xp - done, cogs - cogsDone, true)
+	local asRun = not runBanked[userId] and xp - done > 0
+	if asRun then
+		runBanked[userId] = true
+	end
+	return AccountLevel.bank(player, xp - done, cogs - cogsDone, asRun)
 end
 
 -- Banks `player`'s unbanked achievement counters (with the win when `won`).

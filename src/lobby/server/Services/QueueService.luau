@@ -49,8 +49,10 @@ local queues: { Queue } = {}
 -- The queue whose pad each player stood on at the last step (eligible players only).
 local onPad: { [Player]: Queue } = {}
 local handedOff: { [Player]: true } = {}
--- Handed-off players whose live teleport started and has not failed.
-local teleporting: { [Player]: true } = {}
+-- Handed-off players whose live teleport started and has not failed: os.clock() when it started. One still here
+-- after TELEPORT_STUCK failed without Roblox saying so, and may queue again once off the pad.
+local teleporting: { [Player]: number } = {}
+local TELEPORT_STUCK = 60
 -- Whether each player is friends with a UserId, asked once.
 local friends: { [Player]: { [number]: boolean } } = {}
 
@@ -131,7 +133,7 @@ local function handOff(party: { Player }, mode: Types.MatchMode)
 		weapons[tostring(player.UserId)] = LoadoutService.getWeapon(player)
 		traps[tostring(player.UserId)] = LoadoutService.getTraps(player)
 		handedOff[player] = true
-		teleporting[player] = true
+		teleporting[player] = os.clock()
 		onPad[player] = nil
 		player:SetAttribute(ATTR.Pad, 0)
 	end
@@ -157,6 +159,10 @@ local function step()
 				on = queue
 				break
 			end
+		end
+		local started = teleporting[player]
+		if started and now - started >= TELEPORT_STUCK then
+			teleporting[player] = nil
 		end
 		if not on and not teleporting[player] then
 			handedOff[player] = nil

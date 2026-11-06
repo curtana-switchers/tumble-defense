@@ -102,6 +102,12 @@ function SeasonPass.refresh(player: Player)
 		return
 	end
 	if data.season.id ~= n then
+		local old = Config.SEASONS[data.season.id]
+		if old and not Marketplace.passSettled(player, old.pass) and not Marketplace.ownsPass(player, old.pass) then
+			-- The old season's paid tiers are paid before it ends: wait for the pass lookup (the next refresh).
+			mirror(player, data)
+			return
+		end
 		pay(player, data)
 		data.season = { id = n, xp = 0, freePaid = 0, paidPaid = 0, week = 0, progress = {} }
 	end

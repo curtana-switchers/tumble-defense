@@ -43,6 +43,9 @@ local handlers: { [string]: Handler } = {}
 local passHandlers: { [string]: { PassHandler } } = {}
 -- Player -> pass key -> owned, once looked up.
 local passes: { [Player]: { [string]: boolean } } = {}
+-- Player -> pass key -> true once its lookup answered (or gave up after PASS_LOOKUP_TRIES).
+local settled: { [Player]: { [string]: boolean } } = {}
+local PASS_LOOKUP_TRIES = 4
 -- Player -> product key -> os.clock() until which that player's prompt counts as pending.
 local prompts: { [Player]: { [string]: number } } = {}
 -- Player -> product key -> true once bought here and until its receipt is granted (no time limit, unlike `prompts`).
@@ -203,25 +206,46 @@ end
 
 local function lookUpPasses(player: Player)
 	local owned = {}
+	local done = {}
 	passes[player] = owned
+	settled[player] = done
 	for _, key in testPasses() do
 		owned[key] = true
 		player:SetAttribute(Products.passAttr(key), true)
 	end
 	for key, pass in Config.PASSES do
 		if pass.id == 0 then
+			done[key] = true
 			continue
 		end
 		task.spawn(function()
-			local ok, has = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, pass.id)
-			if not ok then
-				warn(`[Marketplace] pass lookup {key} for {player.Name} failed: {has}`)
-			elseif has == true and passes[player] == owned then
-				owned[key] = true
-				player:SetAttribute(Products.passAttr(key), true)
+			-- A failed lookup is tried again (2, 4, 8 s apart): a season rollover waits for it (SeasonPass).
+			for try = 1, PASS_LOOKUP_TRIES do
+				local ok, has =
+					pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, pass.id)
+				if passes[player] ~= owned then
+					return
+				elseif ok then
+					if has == true then
+						owned[key] = true
+						player:SetAttribute(Products.passAttr(key), true)
+					end
+					break
+				end
+				warn(`[Marketplace] pass lookup {key} for {player.Name} failed (try {try}): {has}`)
+				if try < PASS_LOOKUP_TRIES then
+					task.wait(2 ^ try)
+				end
 			end
+			done[key] = true
 		end)
 	end
+end
+
+-- Whether this server's lookup of `player`'s pass `key` is over: answered, or given up after its tries.
+function Marketplace.passSettled(player: Player, key: string): boolean
+	local done = settled[player]
+	return done ~= nil and done[key] == true
 end
 
 -- Whether `player` owns pass `key`, as far as this server knows (false until the lookup lands).
@@ -302,6 +326,7 @@ function Marketplace.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		passes[player] = nil
+		settled[player] = nil
 		prompts[player] = nil
 		unreceipted[player] = nil
 	end)

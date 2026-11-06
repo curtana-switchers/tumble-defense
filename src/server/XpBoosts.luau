@@ -72,8 +72,14 @@ function XpBoosts.start(lobby: boolean)
 	Profiles.onLoaded(mirror)
 	Marketplace.onPurchase("XpBoost", boost)
 	Marketplace.onPurchase("PartyXpBoost", function(player)
+		-- The team is boosted only where it was bought: a receipt Roblox retries elsewhere (its save didn't land
+		-- here) boosts the buyer alone, not a second team.
+		local boughtHere = Marketplace.pending("PartyXpBoost", player)
+			or Marketplace.awaitingReceipt("PartyXpBoost", player)
 		if not boost(player) then
 			return false
+		elseif not boughtHere then
+			return true
 		end
 		for _, other in Players:GetPlayers() do
 			if other ~= player then

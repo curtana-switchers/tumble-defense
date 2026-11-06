@@ -33,6 +33,8 @@ local STEP_WIDTH = Ui.TOUCH
 local PartyCard = {}
 
 local headshots: { [number]: string } = {}
+-- UserId -> the headshot images waiting for that user's fetch in flight.
+local fetching: { [number]: { ImageButton } } = {}
 -- Whether the local player is friends with each UserId, once known.
 local friendWith: { [number]: boolean } = {}
 
@@ -71,16 +73,24 @@ local function headshot(parent: Instance, userId: number, size: number, leader: 
 		end
 		return { icon = "Player", title = member.DisplayName, lines = { { text = `@{member.Name}` } } }
 	end, true)
-	if not headshots[userId] then
+	if not headshots[userId] and fetching[userId] then
+		table.insert(fetching[userId], image)
+	elseif not headshots[userId] then
+		-- One fetch per user at a time; every headshot made meanwhile gets its result.
+		local waiting = { image }
+		fetching[userId] = waiting
 		task.spawn(function()
 			local ok, content = pcall(function()
 				local thumbnail =
 					Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
 				return thumbnail
 			end)
+			fetching[userId] = nil
 			if ok then
 				headshots[userId] = content
-				image.Image = content
+				for _, each in waiting do
+					each.Image = content
+				end
 			end
 		end)
 	end
