@@ -21,6 +21,7 @@ local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 local LobbyClutter = require(script.Parent.LobbyClutter)
 local LobbyDecor = require(script.Parent.LobbyDecor)
 local LobbyPlay = require(script.Parent.LobbyPlay)
+local LobbyWalls = require(script.Parent.LobbyWalls)
 
 local LobbyMap = {}
 
@@ -98,13 +99,31 @@ type Spoke = {
 	icon: string?,
 	note: string?,
 	fill: "Range" | "Vip" | "Style" | "Training" | "Closed",
+	-- The banner over its archway (LobbyWalls): cloth colour and icon (an Icons kind).
+	banner: { color: string, icon: string },
 }
 -- The eight spokes (user 2026-11-04): the maps beside each other in front of the spawn, Versus behind it; the
 -- Training yard away from the VIP lounge (0.5.2.0).
 local SPOKES: { Spoke } = {
 	-- The front spoke is kept for a real map (user 2026-11-06: Tinker's Keep is a test level, its pad in the Range).
-	{ name = "Map1", angle = 0, title = "NEW MAP", icon = "Lock", note = "Coming soon", fill = "Closed" },
-	{ name = "Map2", angle = 45, title = "NEW MAP", icon = "Lock", note = "Coming soon", fill = "Closed" },
+	{
+		name = "Map1",
+		angle = 0,
+		title = "NEW MAP",
+		icon = "Lock",
+		note = "Coming soon",
+		fill = "Closed",
+		banner = { color = "6E7078", icon = "Lock" },
+	},
+	{
+		name = "Map2",
+		angle = 45,
+		title = "NEW MAP",
+		icon = "Lock",
+		note = "Coming soon",
+		fill = "Closed",
+		banner = { color = "6E7078", icon = "Lock" },
+	},
 	{
 		name = "Training",
 		angle = 90,
@@ -112,12 +131,43 @@ local SPOKES: { Spoke } = {
 		icon = "Hurt",
 		note = "Try your weapon",
 		fill = "Training",
+		banner = { color = "B43C32", icon = "Hurt" },
 	},
-	{ name = "Style", angle = 135, title = "STYLE", icon = "Palette", fill = "Style" },
-	{ name = "Versus", angle = 180, title = "VERSUS", icon = "Damage", note = "Coming soon", fill = "Closed" },
-	{ name = "Vip", angle = 225, title = "VIP LOUNGE", fill = "Vip" },
-	{ name = "Range", angle = 270, title = "TEST LEVELS", icon = "Trap", fill = "Range" },
-	{ name = "Map3", angle = 315, title = "NEW MAP", icon = "Lock", note = "Coming soon", fill = "Closed" },
+	{
+		name = "Style",
+		angle = 135,
+		title = "STYLE",
+		icon = "Palette",
+		fill = "Style",
+		banner = { color = "9A4EA8", icon = "Palette" },
+	},
+	{
+		name = "Versus",
+		angle = 180,
+		title = "VERSUS",
+		icon = "Damage",
+		note = "Coming soon",
+		fill = "Closed",
+		banner = { color = "C85A28", icon = "Damage" },
+	},
+	{ name = "Vip", angle = 225, title = "VIP LOUNGE", fill = "Vip", banner = { color = "C9A23A", icon = "Star" } },
+	{
+		name = "Range",
+		angle = 270,
+		title = "TEST LEVELS",
+		icon = "Trap",
+		fill = "Range",
+		banner = { color = "8A5AD7", icon = "Trap" },
+	},
+	{
+		name = "Map3",
+		angle = 315,
+		title = "NEW MAP",
+		icon = "Lock",
+		note = "Coming soon",
+		fill = "Closed",
+		banner = { color = "6E7078", icon = "Lock" },
+	},
 }
 
 local model: Model
@@ -619,6 +669,13 @@ local function spoke(spec: Spoke)
 	)
 	sign:AddTag("LobbySign")
 	sign:SetAttribute("Title", spec.title)
+	-- Its banner hangs on the arch wall's hub face above the beam.
+	LobbyWalls.banner(
+		wing,
+		at(frame, 0, 0, gate - WALL / 2) * CFrame.Angles(0, math.pi, 0),
+		spec.banner.color,
+		spec.banner.icon
+	)
 	if spec.icon then
 		sign:SetAttribute("Icon", spec.icon)
 	end
@@ -654,7 +711,7 @@ end
 -- The hub's wall between spoke `a`'s right gate pillar and spoke `b`'s left one: a window onto the yard tree
 -- between the two wings, a lantern over it. And that tree's spot (Scenery plants it, client side), as big as
 -- fits clear of both wings and the hub ceiling's edge.
-local function rim(a: Spoke, b: Spoke)
+local function rim(a: Spoke, b: Spoke, index: number)
 	local gate = math.sqrt(RIM * RIM - HALF * HALF)
 	local from = at(spokeFrame(a.angle), HALF, 0, gate).Position
 	local to = at(spokeFrame(b.angle), -HALF, 0, gate).Position
@@ -663,6 +720,7 @@ local function rim(a: Spoke, b: Spoke)
 	local middle = (from + to) / 2
 	local inward = -Vector3.new(middle.X, 0, middle.Z).Unit
 	lamp(model, CFrame.lookAlong(middle + inward * (WALL / 2) + Vector3.new(0, HEAD + 3, 0), inward))
+	LobbyWalls.trophies(model, CFrame.lookAlong(middle + inward * (WALL / 2), inward), index)
 
 	local half = math.rad(22.5)
 	local spot = part(
@@ -789,7 +847,7 @@ function LobbyMap.build(): Model
 	hub()
 	for i, spec in SPOKES do
 		spoke(spec)
-		rim(spec, SPOKES[i % #SPOKES + 1])
+		rim(spec, SPOKES[i % #SPOKES + 1], i)
 	end
 	model.Parent = workspace
 	return model
