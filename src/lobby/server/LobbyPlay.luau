@@ -7,6 +7,10 @@
 -- over the hub floor and everything on it only touches it.
 -- Goblin Bowling (0.5.4.1, run by BowlingService): a raised lane in the slot between the Test Levels and Map3 gates,
 -- ten straw goblins at its far end over a pit, a rack (`BowlingRack`) at the foul line and two signs over the pit.
+-- The dome climb (0.5.4.2): in the slot between the Weapon Yard and Style gates, stacks of crates by the wall, then
+-- planks hung from the ceiling on brass rods, each a short easy jump up and in, to a railed perch at the dome's edge.
+-- Every jump rises CLIMB.rise with a small gap; the perch sits low enough under the ceiling that no jump from it
+-- reaches the dome's ring (the only way onto the roof).
 local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -48,6 +52,29 @@ local BOWL = {
 	row = 1.7,
 	across = 1.8,
 }
+local CLIMB_ANGLE = 112.5 -- the free slot between the Weapon Yard and Style gates
+-- The climb: each step's top rises `rise` over the last; a step is `step` square. Steps (in order, centres in studs
+-- out from the centre and right of the slot's middle): crate stacks, then hung planks. The perch spans `perch`
+-- (out, from..to) and `perchWidth` across; the ceiling's underside is at `ceiling`.
+type ClimbStep = { out: number, side: number, crates: number?, rods: number? }
+local CLIMB = {
+	rise = 2.8,
+	step = 3.6,
+	plank = 0.5,
+	steps = {
+		{ out = 60.5, side = 0, crates = 1 },
+		{ out = 56, side = -4, crates = 2 },
+		{ out = 51.5, side = 0, crates = 3 },
+		{ out = 47, side = 4, rods = 1 }, -- rods on its right edge (+1), clear of the jumps on and off
+		{ out = 42.5, side = 0, rods = -1 },
+	} :: { ClimbStep },
+	perch = { 36, 40.3 },
+	perchWidth = 9,
+	rail = 1.1,
+	ceiling = 24,
+}
+LobbyPlay.CLIMB = CLIMB
+
 -- Collision groups: the ball and goblins, and the guard that keeps players (Default) off the lane but not them.
 local BOWLING_GUARD = "BowlingGuard"
 LobbyPlay.PINS_GROUP = "BowlingPins"
@@ -350,6 +377,77 @@ local function bowlingLane(parent: Instance, at: (number, number, number) -> CFr
 	}
 end
 
+-- The dome climb (0.5.4.2). Crates stand on the floor, each turned a little (no two stacked sides share a plane);
+-- planks and the perch hang from the ceiling on brass rods that run into it. The perch's rail is a bar between its
+-- corner rods on every side but the one the last plank comes from.
+local function domeClimb(parent: Instance, at: (number, number, number) -> CFrame)
+	local climb = Instance.new("Model")
+	climb.Name = "DomeClimb"
+	local C = CLIMB
+	local function rod(side: number, out: number, bottom: number, thick: number)
+		local top = C.ceiling + 0.3
+		part(climb, "ClimbRod", at(side, (bottom + top) / 2, out), Vector3.new(thick, top - bottom, thick), BRASS)
+	end
+	for level, spec in C.steps do
+		local top = level * C.rise
+		if spec.crates then
+			local height = top / spec.crates
+			for i = 1, spec.crates do
+				local yaw = math.rad(if (level + i) % 2 == 0 then 2 else -2)
+				part(
+					climb,
+					"ClimbCrate",
+					at(spec.side, height * (i - 0.5), spec.out) * CFrame.Angles(0, yaw, 0),
+					Vector3.new(C.step, height, C.step),
+					if i % 2 == 0 then LANE_LOOK else WOOD
+				)
+			end
+		else
+			part(
+				climb,
+				"ClimbPlank",
+				at(spec.side, top - C.plank / 2, spec.out),
+				Vector3.new(C.step, C.plank, C.step),
+				LANE_LOOK
+			)
+			local edge = C.step / 2 - 0.35
+			for _, along in { -edge, edge } do
+				rod(spec.side + (spec.rods or 1) * edge, spec.out + along, top - C.plank - 0.2, 0.3)
+			end
+		end
+	end
+
+	local top = (#C.steps + 1) * C.rise
+	local from, to = C.perch[1], C.perch[2]
+	local thick = 0.6
+	part(
+		climb,
+		"Perch",
+		at(0, top - thick / 2, (from + to) / 2),
+		Vector3.new(C.perchWidth, thick, to - from),
+		LANE_LOOK
+	)
+	local inset = 0.3
+	local sides = { -(C.perchWidth / 2 - inset), C.perchWidth / 2 - inset }
+	local inner, outer = from + inset, to - inset
+	for _, side in sides do
+		for _, out in { inner, outer } do
+			rod(side, out, top - thick - 0.2, 0.36)
+		end
+		-- Side rails, rod to rod.
+		part(
+			climb,
+			"PerchRail",
+			at(side, top + C.rail, (inner + outer) / 2),
+			Vector3.new(0.22, 0.22, outer - inner),
+			BRASS
+		)
+	end
+	-- The rail on the dome's side.
+	part(climb, "PerchRail", at(0, top + C.rail, inner), Vector3.new(sides[2] - sides[1], 0.22, 0.22), BRASS)
+	climb.Parent = parent
+end
+
 -- Builds the hub's toys into `parent`.
 function LobbyPlay.build(parent: Instance)
 	local corner = Instance.new("Model")
@@ -381,6 +479,7 @@ function LobbyPlay.build(parent: Instance)
 	end
 	PhysicsService:CollisionGroupSetCollidable(LobbyPlay.PINS_GROUP, BOWLING_GUARD, false)
 	LobbyPlay.bowling = bowlingLane(parent, frameAt(BOWLING_ANGLE))
+	domeClimb(parent, frameAt(CLIMB_ANGLE))
 end
 
 return LobbyPlay
