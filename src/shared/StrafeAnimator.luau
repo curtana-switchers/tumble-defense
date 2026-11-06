@@ -21,7 +21,7 @@ local LIFT_HIP = 35
 local KNEE = 60
 -- Degrees the hips turn into a diagonal step.
 local TWIST = 28
--- Share longer each step is on a diagonal (most at 45 degrees), with the cycle slowed to match so the feet keep up.
+-- Share longer each step is on a diagonal (most at 45 degrees), stepped at the same pace as any other direction.
 local DIAGONAL_REACH = 0.45
 -- Studs the body drops with the legs spread.
 local BOB = 0.15
@@ -96,7 +96,7 @@ function StrafeAnimator.animate(player: Player, character: Model, dt: number)
 	weight += (want - weight) * (1 - math.exp(-EASE * dt))
 	weights[player] = weight
 	local reach = 1 + DIAGONAL_REACH * 4 * side * side * ahead * ahead
-	local phase = ((phases[player] or 0) + speed * dt / (STRIDE * reach) * 2 * math.pi) % (2 * math.pi)
+	local phase = ((phases[player] or 0) + speed * dt / STRIDE * 2 * math.pi) % (2 * math.pi)
 	phases[player] = phase
 	if weight < 0.01 then
 		return
