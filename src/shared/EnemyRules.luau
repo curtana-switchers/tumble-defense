@@ -33,6 +33,8 @@ EnemyRules.ATTR = table.freeze({
 	MaxHp = "MaxHp",
 	-- The Types.Element of the latest damage, set just before Hp drops.
 	HitElement = "HitElement",
+	-- The WeaponId of the latest damage when it was a direct weapon hit, else nil; set with HitElement.
+	HitWeapon = "HitWeapon",
 	KnockOrigin = "KnockOrigin",
 	KnockVelocity = "KnockVelocity",
 	KnockAt = "KnockAt",

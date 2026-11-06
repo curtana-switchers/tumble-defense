@@ -1,7 +1,7 @@
 --!strict
 -- A lobby training dummy (LobbyMap, TrainingService): each hit on it (TrainingHit) pops its damage (gold and bigger
--- for a crit) and a burst in the element's colour, a status pops its name, and every hit or knock tilts it back on
--- its post, springing upright again. Only this client moves it; the server's copy stays put.
+-- for a crit), a burst in the element's colour and the weapon's hit sound, a status pops its name, and every hit or
+-- knock tilts it back on its post, springing upright again. Only this client moves it; the server's copy stays put.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -36,7 +36,15 @@ return function(model: Instance): () -> ()
 	local tilt, speed = 0, 0
 
 	local hits = Remotes.get("TrainingHit").OnClientEvent:Connect(
-		function(hit: unknown, amount: unknown, element: unknown, crit: unknown, status: unknown, knocked: unknown)
+		function(
+			hit: unknown,
+			amount: unknown,
+			element: unknown,
+			crit: unknown,
+			status: unknown,
+			knocked: unknown,
+			weaponId: unknown
+		)
 			if typeof(hit) ~= "Instance" or hit ~= figure or typeof(amount) ~= "number" then
 				return
 			end
@@ -54,6 +62,10 @@ return function(model: Instance): () -> ()
 					Effects.damageNumber(center + Vector3.new(0, radius, 0), amount, color, amount >= BIG_HIT)
 				end
 				Effects.burst(center, color, 6, 20, 0.6)
+				local weapon = if typeof(weaponId) == "string" then (Config.WEAPONS :: any)[weaponId] else nil
+				if weapon then
+					Sounds.play(weapon.hitSound, center)
+				end
 				speed += math.min(amount * TILT_PER_DAMAGE, TILT_MAX) * DAMPING
 			end
 			if knocked == true then

@@ -241,10 +241,8 @@ local function flyThrown(character: Model, stats: Types.WeaponStats, aim: Vector
 		local turn = CFrame.Angles(0, -boomerang.time * THROWN_SPIN * math.pi * 2, 0)
 		-- Laid flat (the main part's own axes level), spinning.
 		flying:PivotTo(CFrame.new(position) * turn)
+		-- Its hit sound comes from the enemy it hurt (HitWeapon), for everyone.
 		for _ in hits do
-			if stats.hitSound then
-				Sounds.play(stats.hitSound, position)
-			end
 			Effects.burst(position, stats.color, 6, 15, 0.4)
 		end
 		if caught or not character.Parent then

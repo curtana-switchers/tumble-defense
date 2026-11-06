@@ -1148,6 +1148,91 @@ def bow_loose(rng):
     return mul(bandpass(noise(n, rng), ramp(n, 3200, 1400), 2.0), swell(n, 0.25))
 
 
+# Batch 0.4.19.5: each weapon's hit on an enemy, build mode and placing (playtest 2026-11-05).
+
+
+def bolt_hit(rng):
+    # Crossbow bolt hit: a short, tight thock; quick, since bolts come three at a time.
+    n = length(0.1)
+    thock = mul(sweep(n, 1100, 600, 2, "tri"), env(n, 0.0005, 5))
+    body = mul(sweep(n, 220, 110, 2), env(n, 0.001, 4))
+    tap = mul(bandpass(noise(length(0.015), rng), 4000, 1.5), env(length(0.015), 0.0003, 3))
+    return clip(mix((thock, 0.6), (body, 0.9), (tap, 0.5)), 1.5)
+
+
+def hammer_hit(rng):
+    # War Hammer hit: a heavy, round bonk with a crunch under it.
+    n = length(0.32)
+    bonk = mul(sweep(n, 190, 55, 2.5), env(n, 0.001, 3))
+    wood = mul(mix((sweep(n, 520, 300, 3), 1.0), (sweep(n, 1180, 700, 3), 0.3)), env(n, 0.001, 5))
+    m = length(0.1)
+    crunch = mul(lowpass(noise(m, rng), ramp(m, 4000, 600, 0.5)), env(m, 0.0005, 4))
+    return clip(mix((bonk, 1.2), (wood, 0.5), (crunch, 0.8)), 2.2)
+
+
+def punch_hit(rng):
+    # Unarmed hit: a meaty smack, shorter than the swing's punch so the two don't blur.
+    n = length(0.14)
+    smack = mul(bandpass(noise(n, rng), ramp(n, 2400, 500, 0.4), 1.0), env(n, 0.0005, 6))
+    thump = mul(sweep(n, 140, 55, 2.5), env(n, 0.001, 3))
+    return clip(mix((smack, 1.2), (thump, 1.1)), 2.0)
+
+
+def sword_hit(rng):
+    # Short Sword hit: a crisp slice into a thwack, no ring.
+    n = length(0.08)
+    slice = mul(bandpass(noise(n, rng), ramp(n, 6000, 2500, 0.6), 2.5), env(n, 0.0005, 3))
+    m = length(0.16)
+    thwack = mul(lowpass(noise(m, rng), ramp(m, 2500, 400, 0.5)), env(m, 0.001, 5))
+    body = mul(sweep(m, 200, 80, 2), env(m, 0.001, 4))
+    return clip(mix((slice, 0.8), (at(thwack, 0.01), 1.0), (at(body, 0.01), 0.7)), 1.6)
+
+
+def wand_hit(rng):
+    # Spark Wand hit: a little sparkle pop with a crackle; light, as the stream is quick.
+    n = length(0.14)
+    pop = mul(sweep(n, 900, 2200, 0.5, "tri"), env(n, 0.001, 4))
+    crackle = mul(highpass(noise(n, rng), 3500), env(n, 0.001, 5))
+    crackle = [v if rng.random() < 0.35 else v * 0.15 for v in crackle]
+    return mix((pop, 0.6), (crackle, 0.6))
+
+
+def arrow_hit(rng):
+    # Longbow hit: a solid thwock, the shaft quivering after.
+    n = length(0.3)
+    hit = knock(0.14, 760, rng, 140)
+    quiver = mul(tone(n, 95, ((1, 1.0), (2, 0.4))), env(n, 0.005, 3))
+    quiver = mul(quiver, [0.5 + 0.5 * math.sin(2 * math.pi * 28 * i / RATE) for i in range(n)])
+    return mix((hit, 1.0), (at(quiver, 0.02), 0.35))
+
+
+def build_on(rng):
+    # Build mode on (a trap picked): two quick rising wooden ticks.
+    return mix((knock(0.07, 900, rng, 200), 0.8), (at(knock(0.08, 1250, rng, 260), 0.055), 0.8))
+
+
+def build_off(rng):
+    # Build mode off (put away): the same ticks falling.
+    return mix((knock(0.07, 1150, rng, 240), 0.7), (at(knock(0.09, 820, rng, 180), 0.055), 0.7))
+
+
+def build_tick(rng):
+    # The trap ghost moving onto another tile: a tiny dry tick.
+    n = length(0.025)
+    blip = mul(sweep(n, 2300, 1900, 1, "tri"), env(n, 0.0005, 5))
+    dry = mul(bandpass(noise(n, rng), 3500, 2.0), env(n, 0.0003, 6))
+    return mix((blip, 0.5), (dry, 0.5))
+
+
+def place_set(rng):
+    # A defense placed: a solid wooden thunk landing, then a small click as it settles.
+    n = length(0.3)
+    land = knock(0.24, 380, rng, 75)
+    dust = mul(lowpass(noise(n, rng), 900), env(n, 0.002, 4))
+    click = knock(0.05, 1500, rng, 300)
+    return clip(mix((land, 1.0), (dust, 0.3), (at(click, 0.075), 0.35)), 1.4)
+
+
 LOOPS = {"LobbyMusic", "CombatMusic", "MatchAmbience", "MatchBreeze"}
 
 
@@ -1234,6 +1319,16 @@ SOUNDS = {
     "BowLoose": bow_loose,
     "UiHover": ui_hover,
     "UiTap": ui_tap,
+    "BoltHit": bolt_hit,
+    "HammerHit": hammer_hit,
+    "PunchHit": punch_hit,
+    "SwordHit": sword_hit,
+    "WandHit": wand_hit,
+    "ArrowHit": arrow_hit,
+    "BuildOn": build_on,
+    "BuildOff": build_off,
+    "BuildTick": build_tick,
+    "PlaceSet": place_set,
 }
 FIRST_OF_BATCH = {
     "BlasterShot": "0.1",
@@ -1245,6 +1340,7 @@ FIRST_OF_BATCH = {
     "LobbyMusic": "0.4.18.5",
     "MatchBreeze": "0.4.19.2",
     "UiHover": "0.4.19.4",
+    "BoltHit": "0.4.19.5",
 }
 
 

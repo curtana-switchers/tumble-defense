@@ -573,7 +573,7 @@ Config.DEFENSES = {
 		knockback = 0,
 		lift = 0,
 		push = "None",
-		sound = "PlaceDefense",
+		sound = "PlaceSet",
 		placeSound = "BarricadePlace",
 		shot = "Striker",
 		blocks = true,
@@ -1279,6 +1279,7 @@ Config.WEAPONS = {
 		color = Color3.fromRGB(255, 140, 40),
 		recoil = 0.5,
 		strikeSound = "BlasterShot",
+		hitSound = "BoltHit",
 	},
 	-- Two quick blows, then a wound-up hard blow that Staggers.
 	WarHammer = {
@@ -1310,6 +1311,7 @@ Config.WEAPONS = {
 		recoil = 1.5,
 		startSound = "HammerSwing",
 		strikeSound = "HammerSlam",
+		hitSound = "HammerHit",
 	},
 	-- Weak, quick punches and a sweep kick with a big knock, for fun.
 	Unarmed = {
@@ -1336,6 +1338,7 @@ Config.WEAPONS = {
 		recoil = 1,
 		startSound = "PunchSwing",
 		strikeSound = "Punch",
+		hitSound = "PunchHit",
 	},
 	-- Two quick slashes, then a wider, harder third that Bruises.
 	ShortSword = {
@@ -1367,6 +1370,7 @@ Config.WEAPONS = {
 		color = Color3.fromRGB(90, 200, 255),
 		recoil = 0.8,
 		strikeSound = "SwordSwish", -- a swish only, no ring (playtest 2026-11-05)
+		hitSound = "SwordHit",
 	},
 	-- Quick homing magic missiles that forgive a shaky aim: every bolt carries an Infusion, so statuses build fast.
 	SparkWand = {
@@ -1389,6 +1393,7 @@ Config.WEAPONS = {
 		color = Color3.fromRGB(255, 120, 230),
 		recoil = 0.2,
 		strikeSound = "WandZap",
+		hitSound = "WandHit",
 	},
 	-- Slow, accurate, long arcing shots that Mark: towers shoot Marked enemies first.
 	Longbow = {
@@ -1410,6 +1415,7 @@ Config.WEAPONS = {
 		color = Color3.fromRGB(255, 80, 70),
 		recoil = 1.2,
 		strikeSound = "BowLoose",
+		hitSound = "ArrowHit",
 	},
 	-- Flies out, bounces from enemy to enemy, then back; thrown again once it is back. No knockback.
 	Boomerang = {
@@ -2936,11 +2942,25 @@ Config.SOUNDS = {
 	MortarFire = { id = "105514926543472", volume = 0.9, pitch = 0.6 },
 	-- A boar charging off (stand-in: the wrecking swoosh, a little low).
 	BoarCharge = { id = "84382457044318", volume = 0.9, pitch = 0.8 },
+	-- Each weapon's hit on an enemy (WeaponStats.hitSound, batch 0.4.19.5; stand-ins until it is imported: the
+	-- Barricade knock high, the hammer slam, the punch, the sword whack, a Rune pop high, the cork thunk high).
+	BoltHit = { id = "76379580176167", volume = 0.45, pitch = 1.6 },
+	HammerHit = { id = "70986592231160", volume = 0.5, pitch = 1.2 },
+	PunchHit = { id = "77164777909556", volume = 0.5, pitch = 1.15 },
+	SwordHit = { id = "116848640384306", volume = 0.5, pitch = 1 },
+	WandHit = { id = "121506798540086", volume = 0.35, pitch = 1.5 },
+	ArrowHit = { id = "105514926543472", volume = 0.5, pitch = 1.4 },
+	-- Build mode: picking a trap (the ghost shows), putting it away, and the ghost moving onto another tile
+	-- (batch 0.4.19.5; stand-ins: UiClick up, UiClick down, UiClick high and very faint).
+	BuildOn = { id = "72069736832767", volume = 0.25, pitch = 1.2 },
+	BuildOff = { id = "72069736832767", volume = 0.2, pitch = 0.8 },
+	BuildTick = { id = "72069736832767", volume = 0.04, pitch = 2 },
 	-- A critical weapon hit (stand-in: the shutter clang, higher).
 	Crit = { id = "86486480366295", volume = 0.7, pitch = 1.5 },
 	-- Thorn Hedge pricks.
 	HedgePrick = { id = "76327922661293", volume = 0.4, pitch = 1 },
-	PlaceDefense = { id = "98953938446299", volume = 0.6, pitch = 1 },
+	-- A defense placed (batch 0.4.19.5; stand-in: the old toy-block clunk).
+	PlaceSet = { id = "98953938446299", volume = 0.6, pitch = 1 },
 	SellDefense = { id = "117629454577820", volume = 0.6, pitch = 1 },
 	UpgradeDefense = { id = "93901473406128", volume = 0.7, pitch = 1 },
 	PlaceDenied = { id = "77367358303931", volume = 0.5, pitch = 1 },

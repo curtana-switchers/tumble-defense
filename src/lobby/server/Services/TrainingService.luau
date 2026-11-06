@@ -46,8 +46,16 @@ local function now(): number
 	return workspace:GetServerTimeNow()
 end
 
-local function pop(dummy: Dummy, amount: number, element: Types.Element?, status: Types.StatusId?, knocked: boolean)
-	RemoteService.fireAllClients("TrainingHit", dummy.model, amount, element, dummy.crit, status, knocked)
+-- `weapon` = the weapon whose hit this is (its clients play its hit sound).
+local function pop(
+	dummy: Dummy,
+	amount: number,
+	element: Types.Element?,
+	status: Types.StatusId?,
+	knocked: boolean,
+	weapon: Types.WeaponId?
+)
+	RemoteService.fireAllClients("TrainingHit", dummy.model, amount, element, dummy.crit, status, knocked, weapon)
 end
 
 local targets: WeaponService.Targets = {
@@ -65,7 +73,7 @@ local targets: WeaponService.Targets = {
 	hit = function(instance, amount, element, _piercesArmor, credit)
 		local dummy = dummies[instance]
 		if dummy and amount > 0 then
-			pop(dummy, amount, element, nil, false)
+			pop(dummy, amount, element, nil, false, credit and credit.form)
 			dummy.crit = false
 			WeaponReadout.record(credit, amount)
 		end

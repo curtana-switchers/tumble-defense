@@ -524,7 +524,7 @@ export type DefenseStats = {
 	-- Towers only: the enemies it shoots first, and its damage to them and others (Mage Hunter, Boss Hunter).
 	prey: { PerkPrey }?,
 	sound: string,
-	-- Played when it is placed; Config.SOUNDS.PlaceDefense when nil.
+	-- Played when it is placed; Config.SOUNDS.PlaceSet when nil.
 	placeSound: string?,
 	shot: ShotStyle,
 	splash: number?,
@@ -686,11 +686,11 @@ export type WeaponStats = {
 	color: Color3,
 	-- Camera kick per strike for the attacker, in degrees.
 	recoil: number,
-	-- Config.SOUNDS keys: as the attack starts (nil = none), with each strike, and (Thrown) as the flying
-	-- weapon meets an enemy.
+	-- Config.SOUNDS keys: as the attack starts (nil = none), with each strike, and where it hurts an enemy or a
+	-- training dummy (HitWeapon; in place of EnemyHit).
 	startSound: string?,
 	strikeSound: string,
-	hitSound: string?,
+	hitSound: string,
 }
 
 -- `count` enemies of `kind`, the first `delay` seconds into the wave (default 0), then one every `interval` seconds.

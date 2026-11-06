@@ -24,7 +24,8 @@
 -- repair cost; in full while Fresh). A teammate's defense (owner still here) can only be repaired. The camera stays
 -- still while the menu is open, so the card keeps its defense while the cursor moves to it. The card works in
 -- combat too, where placing doesn't: only for defenses in reach (BuildRules.inReach), not while aiming or for
--- Config.MANAGE_ATTACK_PAUSE after an attack (WeaponController calls `noteAttack`). Sounds: a clunk when one of this player's defenses appears, coins on
+-- Config.MANAGE_ATTACK_PAUSE after an attack (WeaponController calls `noteAttack`). Sounds: a click picking a defense and
+-- another putting it away, a faint tick as the preview moves onto another tile, a clunk when one of this player's defenses appears, coins on
 -- selling, a buzz and a toast with the reason on clicking where it won't fit or upgrading what can't be. The server
 -- checks everything again (BuildRules.canPlace).
 -- On touch screens (TouchControls) a tap on the world aims instead of the crosshair until it's cleared: the
@@ -98,6 +99,8 @@ local PREVIEW_TRANSPARENCY = 0.45
 local HOVER_ZONE_COLOR = COLOR.Coin
 -- How far the aim ray looks for a grid, in studs.
 local RAY_LENGTH = 300
+-- Seconds between preview tile ticks at the least, so a fast sweep doesn't buzz.
+local TICK_GAP = 0.05
 local MENU_KEY = Enum.KeyCode.C
 local ROTATE_KEY = Enum.KeyCode.R
 local CANCEL_KEY = Enum.KeyCode.Q
@@ -681,6 +684,9 @@ function BuildController.start()
 	upgradeButton.Activated:Connect(upgrade)
 	repairButton.Activated:Connect(repair)
 	sellButton.Activated:Connect(sell)
+	-- The pick last sounded (BuildOn/BuildOff), and whether it went away by placing it (the place sound plays).
+	local shownPick: string? = nil
+	local placedPick = false
 	local function place()
 		local from = target and target.from
 		lineStart = nil
@@ -695,12 +701,15 @@ function BuildController.start()
 			end
 		elseif selectedSpot then
 			placeTray:FireServer(selectedSpot, target.grid, target.x, target.z, rotation)
+			placedPick = true
 			choose(nil)
 		elseif from and (from[1] ~= target.x or from[2] ~= target.z) then
 			placeLine:FireServer(selected, target.grid, from[1], from[2], target.x, target.z)
+			placedPick = true
 			choose(nil)
 		else
 			placeDefense:FireServer(selected, target.grid, target.x, target.z, rotation)
+			placedPick = true
 			choose(nil)
 		end
 	end
@@ -892,7 +901,7 @@ function BuildController.start()
 	defenses.ChildAdded:Connect(function(defense)
 		if defense:GetAttribute(ATTR.Owner) == player.UserId and defense:IsA("Model") and defense.PrimaryPart then
 			local stats = Config.DEFENSES[defense:GetAttribute(ATTR.Defense) :: string]
-			Sounds.play(stats and stats.placeSound or "PlaceDefense", defense.PrimaryPart.Position)
+			Sounds.play(stats and stats.placeSound or "PlaceSet", defense.PrimaryPart.Position)
 		end
 	end)
 
@@ -937,6 +946,8 @@ function BuildController.start()
 		return if model and model.Parent == defenses then model else nil
 	end
 
+	-- The cell the preview last snapped to (a tick sounds as it moves to another), nil while it isn't on a grid.
+	local tickCell: string? = nil
 	-- Updates the preview for `id` under the aim ray (at `tier` and already paid for: a tray trap); returns the
 	-- hint to show.
 	local function updatePreview(
@@ -968,6 +979,7 @@ function BuildController.start()
 			end
 			routeLines.Parent = nil
 			target = nil
+			tickCell = nil
 			showZone(false)
 			return `{if Ui.touchOnly() then "Tap" else "Aim at"} a {BuildRules.surfaceText(stats)}`
 		end
@@ -1044,6 +1056,11 @@ function BuildController.start()
 		end
 		local problem = if fitting > 0 then nil else firstProblem
 		local problemText = problem and string.format(PROBLEM_TEXT[problem], BuildRules.surfaceText(stats))
+		local cell = `{gridIndex}:{x}:{z}`
+		if tickCell and cell ~= tickCell then
+			Sounds.playSpaced("BuildTick", TICK_GAP)
+		end
+		tickCell = cell
 		target = {
 			grid = gridIndex,
 			x = x,
@@ -1155,6 +1172,18 @@ function BuildController.start()
 		if not selected then
 			lineStart, dragging = nil, false
 		end
+		-- Build mode on (a pick, or another one) and off (put away, not placed: that has its own sound).
+		local pick = if selected then `{selected}:{selectedSpot or 0}` else nil
+		if pick ~= shownPick then
+			if pick then
+				Sounds.play("BuildOn")
+			elseif not placedPick then
+				Sounds.play("BuildOff")
+			end
+			shownPick = pick
+			tickCell = nil
+		end
+		placedPick = false
 		hovered = nil
 		local zoneShown = false
 		laneTiles.Parent = if selected then workspace else nil

@@ -1,6 +1,7 @@
 --!strict
 -- Draws one enemy and moves it every frame from its motion attributes (EnemyRules.ATTR), tumbling while knocked.
--- It flashes white when hurt (with a damage number colored by HitElement and a burst), lunges forward when it
+-- It flashes white when hurt (with a damage number colored by HitElement, a burst and the hitting weapon's own
+-- sound, HitWeapon, else EnemyHit), lunges forward when it
 -- attacks, bursts into flying parts at 0 HP (EnemyLook.pop) and poofs when it goes another way (a pit or the
 -- Core). Its statuses tint it, change its material, give off particles and show as icons above it (Icons, a stack
 -- count in the corner; Marked too); combos pop their name, Juggles their count and a kill with a Combo
@@ -655,6 +656,12 @@ return function(instance: Instance): Types.Cleanup
 				Effects.damageNumber(center + Vector3.new(0, radius, 0), lost, color, lost >= BIG_HIT)
 			end
 			Effects.burst(center, if newHp < hp then stats.color else ARMOR_COLOR, 6, 20, 0.6)
+			-- A weapon's own hit sound where it hurts (also on the defeating blow); armor still clanks.
+			local weapon = (Config.WEAPONS :: any)[attributes[ATTR.HitWeapon]]
+			local hitSound = if weapon and newHp < hp then weapon.hitSound else nil
+			if hitSound then
+				Sounds.play(hitSound, center)
+			end
 			if newHp <= 0 then
 				defeated = true
 				if auraLook then
@@ -685,7 +692,9 @@ return function(instance: Instance): Types.Cleanup
 				EnemyLook.pop(enemyLook, center, push)
 				return
 			end
-			Sounds.play(if newHp < hp then "EnemyHit" else "ArmorClank", center)
+			if not hitSound then
+				Sounds.play(if newHp < hp then "EnemyHit" else "ArmorClank", center)
+			end
 			-- Recoils along a fresh knock, else away from the camera.
 			local recoil = center - camera.CFrame.Position
 			if knock and knock.at ~= knockSeen and knock.velocity.Magnitude > 0 then

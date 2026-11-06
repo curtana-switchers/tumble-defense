@@ -669,19 +669,22 @@ end
 
 -- Deals `element` damage to an enemy's Ward shield, then its armor (skipped with `piercesArmor`), then its HP,
 -- and removes it at 0. Returns true when this damage defeated it. A defeated enemy's instance stays
--- DEFEAT_LINGER seconds so clients see its last hit (Hp 0). `credit` is who it counts for in the stats.
+-- DEFEAT_LINGER seconds so clients see its last hit (Hp 0). `credit` is who it counts for in the stats; `weapon`
+-- marks a direct weapon hit (HitWeapon: its clients play that weapon's hit sound).
 function EnemyService.damage(
 	instance: Folder,
 	amount: number,
 	element: Types.Element,
 	piercesArmor: boolean?,
-	credit: Types.Credit?
+	credit: Types.Credit?,
+	weapon: Types.WeaponId?
 ): boolean
 	local enemy = enemies[instance]
 	if not enemy or amount <= 0 then
 		return false
 	end
 	local before = toughness(enemy)
+	instance:SetAttribute(ATTR.HitWeapon, weapon)
 	instance:SetAttribute(ATTR.HitElement, element)
 	enemy.hurtAt = now()
 	if enemy.shield > 0 then
@@ -826,13 +829,15 @@ end
 -- Hits an enemy with `amount` of `element` damage, after its statuses' damage multipliers. Sets off the first
 -- matching combo (Config.STATUS_COMBOS) or else adds a stack of the element's status. A `knocksArmor` combo
 -- (Shatter) also knocks off the outermost armor piece. With `piercesArmor` the damage skips armor. Returns true
--- when this hit defeated it. `credit` is who it counts for in the stats.
-function EnemyService.hit(
+-- when this hit defeated it. `credit` is who it counts for in the stats. A hit credited to a weapon is a weapon
+-- hit (HitWeapon), except a slam (`strike` with no weapon).
+local function strike(
 	instance: Folder,
 	amount: number,
 	element: Types.Element,
 	piercesArmor: boolean?,
-	credit: Types.Credit?
+	credit: Types.Credit?,
+	weapon: Types.WeaponId?
 ): boolean
 	local enemy = enemies[instance]
 	if not enemy then
@@ -867,7 +872,19 @@ function EnemyService.hit(
 	if hitListener then
 		hitListener((locate(enemy, time)), element, credit)
 	end
-	return EnemyService.damage(instance, total, element, piercesArmor, credit)
+	return EnemyService.damage(instance, total, element, piercesArmor, credit, weapon)
+end
+
+function EnemyService.hit(
+	instance: Folder,
+	amount: number,
+	element: Types.Element,
+	piercesArmor: boolean?,
+	credit: Types.Credit?
+): boolean
+	local form = credit and credit.form
+	local weapon = if form and Config.WEAPONS[form] then form else nil
+	return strike(instance, amount, element, piercesArmor, credit, weapon)
 end
 
 -- Shows the next hit on an enemy as a critical one (its client pops a crit number). Call before the hit.
@@ -1907,7 +1924,7 @@ function EnemyService.start(
 					StatsService.count(by, "slams")
 				end
 				addStatus(enemy, "Staggered", 1, time, true, by)
-				if EnemyService.hit(instance, EnemyRules.slamDamage(enemy.slamImpact), "Physical", nil, by) then
+				if strike(instance, EnemyRules.slamDamage(enemy.slamImpact), "Physical", nil, by) then
 					continue
 				end
 			end
