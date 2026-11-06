@@ -2942,25 +2942,23 @@ Config.SOUNDS = {
 	MortarFire = { id = "105514926543472", volume = 0.9, pitch = 0.6 },
 	-- A boar charging off (stand-in: the wrecking swoosh, a little low).
 	BoarCharge = { id = "84382457044318", volume = 0.9, pitch = 0.8 },
-	-- Each weapon's hit on an enemy, loud enough to hear from the camera (playtest 2026-11-05) (WeaponStats.hitSound, batch 0.4.19.5; stand-ins until it is imported: the
-	-- Barricade knock high, the hammer slam, the punch, the sword whack, a Rune pop high, the cork thunk high).
-	BoltHit = { id = "76379580176167", volume = 0.8, pitch = 1.6 },
-	HammerHit = { id = "70986592231160", volume = 1.1, pitch = 1.2 },
-	PunchHit = { id = "77164777909556", volume = 1, pitch = 1.15 },
-	SwordHit = { id = "116848640384306", volume = 1.1, pitch = 1 },
-	WandHit = { id = "121506798540086", volume = 0.7, pitch = 1.5 },
-	ArrowHit = { id = "105514926543472", volume = 1, pitch = 1.4 },
-	-- Build mode: picking a trap (the ghost shows), putting it away, and the ghost moving onto another tile
-	-- (batch 0.4.19.5; stand-ins: UiClick up, UiClick down, UiClick high and very faint).
-	BuildOn = { id = "72069736832767", volume = 0.25, pitch = 1.2 },
-	BuildOff = { id = "72069736832767", volume = 0.2, pitch = 0.8 },
-	BuildTick = { id = "72069736832767", volume = 0.04, pitch = 2 },
+	-- Each weapon's hit on an enemy (WeaponStats.hitSound), loud enough to hear from the camera (playtest 2026-11-05).
+	BoltHit = { id = "123489878733814", volume = 0.8, pitch = 1 },
+	HammerHit = { id = "127350242225570", volume = 1.1, pitch = 1 },
+	PunchHit = { id = "121894426907548", volume = 1, pitch = 1 },
+	SwordHit = { id = "116597204661969", volume = 1.1, pitch = 1 },
+	WandHit = { id = "102484375402560", volume = 0.7, pitch = 1 },
+	ArrowHit = { id = "82176100394455", volume = 1, pitch = 1 },
+	-- Build mode: picking a trap (the ghost shows), putting it away, and the ghost moving onto another tile.
+	BuildOn = { id = "115415095520858", volume = 0.25, pitch = 1 },
+	BuildOff = { id = "112710616369164", volume = 0.2, pitch = 1 },
+	BuildTick = { id = "119016921202976", volume = 0.04, pitch = 1 },
 	-- A critical weapon hit (stand-in: the shutter clang, higher).
 	Crit = { id = "86486480366295", volume = 0.7, pitch = 1.5 },
 	-- Thorn Hedge pricks.
 	HedgePrick = { id = "76327922661293", volume = 0.4, pitch = 1 },
-	-- A defense placed (batch 0.4.19.5; stand-in: the old toy-block clunk).
-	PlaceSet = { id = "98953938446299", volume = 1.3, pitch = 1 },
+	-- A defense placed.
+	PlaceSet = { id = "137344078673622", volume = 1.3, pitch = 1 },
 	SellDefense = { id = "117629454577820", volume = 0.6, pitch = 1 },
 	UpgradeDefense = { id = "93901473406128", volume = 0.7, pitch = 1 },
 	PlaceDenied = { id = "77367358303931", volume = 0.5, pitch = 1 },
@@ -2993,10 +2991,9 @@ Config.SOUNDS = {
 	MenuClose = { id = "78870237814475", volume = 0.11, pitch = 1 },
 	PartyJoin = { id = "116644296377773", volume = 0.5, pitch = 1 },
 	UiClick = { id = "72069736832767", volume = 0.22, pitch = 1 },
-	-- UiSounds: the pointer reaching a button, and a click on something that does nothing (batch 0.4.19.4; stand-ins
-	-- are UiClick pitched up and down until it is imported).
-	UiHover = { id = "72069736832767", volume = 0.06, pitch = 1.6 },
-	UiTap = { id = "72069736832767", volume = 0.08, pitch = 0.55 },
+	-- UiSounds: the pointer reaching a button, and a click on something that does nothing.
+	UiHover = { id = "86401212317505", volume = 0.06, pitch = 1 },
+	UiTap = { id = "99284005994838", volume = 0.08, pitch = 1 },
 	-- A season pass tier reached (SeasonToasts).
 	SeasonTier = { id = "80046877094119", volume = 0.6, pitch = 1 },
 	StatusRooted = { id = "115787760852568", volume = 0.4, pitch = 1 },
