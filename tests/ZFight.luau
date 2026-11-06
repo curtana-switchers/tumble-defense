@@ -5,6 +5,8 @@
 -- above the grass and outside OCCLUDERS (carved unions it can't test). Should print "0 visible".
 local ROOTS = { workspace:FindFirstChild("Lobby"), workspace:FindFirstChild("EnemyVisuals"), workspace:FindFirstChild("Scenery") }
 local GROUND = -0.6
+-- Pairs checked by the user and allowed (part names, sorted): the Clerk's stamp mark on his sheet (2026-11-06).
+local ALLOWED = { ["Sheet|StampMark"] = true }
 -- Unions as simple shapes: the lobby's ceiling ring (y 24-25, radius 35.4-69).
 local function occluded(pt: Vector3): boolean
 	local radial = Vector2.new(pt.X, pt.Z).Magnitude
@@ -180,7 +182,9 @@ for _, list in groups do
 						end
 					end
 				end
-				if where then
+				local pair = { a.part.Name, b.part.Name }
+				table.sort(pair)
+				if where and not ALLOWED[`{pair[1]}|{pair[2]}`] then
 					local names = { a.part:GetFullName(), b.part:GetFullName() }
 					table.sort(names)
 					found[`{if same then "SAME" else "GLASS"} {names[1]} | {names[2]}`] =
