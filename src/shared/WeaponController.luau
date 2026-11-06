@@ -721,8 +721,8 @@ function WeaponController.start(options: Options)
 		if sounds.start then
 			Sounds.play(sounds.start, root.Position)
 		end
-		-- Each strike as it lands: a throw, a missile, an arrow, a tracer from the muzzle, or a kick and a flat disc
-		-- one range across.
+		-- Each strike as it lands: a throw, a missile, an arrow, a tracer from the muzzle, or a melee
+		-- swing's sound.
 		local function strike()
 			CameraController.kick(stats.recoil)
 			local hit = WeaponRules.framework(stats).hit
@@ -753,15 +753,8 @@ function WeaponController.start(options: Options)
 					Enum.PartType.Block
 				)
 			else
-				local at = root.Position
-				local center = Vector3.new(at.X, at.Y - 2.5, at.Z) + flat.Unit * link.range / 2
-				strikeSound(at + flat.Unit * link.range / 2)
-				flash(
-					Vector3.new(0.2, link.range, link.range),
-					CFrame.new(center) * CFrame.Angles(0, 0, math.pi / 2),
-					stats.color,
-					Enum.PartType.Cylinder
-				)
+				-- Melee: just the swing's sound (no flash; user 2026-11-05).
+				strikeSound(root.Position + flat.Unit * link.range / 2)
 			end
 		end
 		for _, step in link.strikes do
