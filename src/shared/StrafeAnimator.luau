@@ -2,7 +2,7 @@
 -- Code-driven sidestep and backpedal for every player's character (the shoulder camera keeps them facing ahead, so
 -- they often move sideways or back). Roblox's walk only steps forward, so while a player on the ground moves off
 -- their facing, this takes over the legs and hips with its own walk cycle in the direction they move: the legs
--- swing along it, the lifted foot bends at the knee, sideways steps shuffle (lead foot out, the other closes in,
+-- swing along it, the heel kicks up as each foot leaves the floor and the lifted foot bends at the knee, sideways steps shuffle (lead foot out, the other closes in,
 -- never crossing), diagonals take longer steps with the hips turned into them and the chest held ahead, and the
 -- body bobs.
 -- Walking straight ahead stays Roblox's walk; it fades between the two by how far off ahead the player moves.
@@ -26,6 +26,11 @@ local DIAGONAL_REACH = 0.45
 -- Degrees more the lifted leg's knee bends and its thigh rises on a diagonal (most at 45 degrees).
 local DIAGONAL_KNEE = 30
 local DIAGONAL_LIFT = 15
+-- Degrees the knee bends to kick the heel up as the foot leaves the floor at the back of the step (like Roblox's
+-- run), and how far ahead of the lift that peaks (radians of the cycle). The knee bends at most KNEE_MAX.
+local KICK = 50
+local KICK_LEAD = math.pi / 4
+local KNEE_MAX = 130
 -- Studs the body drops with the legs spread.
 local BOB = 0.15
 -- Studs per second of ground speed above which the player counts as moving.
@@ -73,8 +78,11 @@ local function leg(
 	-- Positive roll puts the foot to the right; never far in past the middle.
 	local roll = SIDE_SWING * swing * side
 	roll = if outward > 0 then math.max(roll, -SIDE_INWARD) else math.min(roll, SIDE_INWARD)
-	local knee = -(KNEE + DIAGONAL_KNEE * diagonal) * lift
-	local ankle = -(pitch + knee) * 0.7
+	local bend = (KNEE + DIAGONAL_KNEE * diagonal) * lift
+	local kick = KICK * math.max(0, math.cos(phase + KICK_LEAD))
+	local knee = -math.min(bend + kick, KNEE_MAX)
+	-- The foot kept level through the step, but left pointing down along the shin through the kick.
+	local ankle = -(pitch - bend) * 0.7
 	return CFrame.Angles(math.rad(pitch), 0, math.rad(roll)),
 		CFrame.Angles(math.rad(knee), 0, 0),
 		CFrame.Angles(math.rad(ankle), 0, math.rad(-roll))
