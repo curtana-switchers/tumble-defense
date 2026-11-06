@@ -1,7 +1,11 @@
 --!strict
 -- A lobby kiosk (LobbyMap): its prompt (E) opens the lobby menu named by its `Menu` attribute (LobbyHud.open:
--- "Unlocks", "Daily", "Season", "Cosmetics" or "Shop"), the same menu as that tile.
+-- "Unlocks", "Daily", "Season", "Cosmetics" or "Shop"), the same menu as that tile. A gnome Shopkeeper tinkers
+-- behind its counter and waves when the player opens it.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local LobbyHud = require(script.Parent.Parent.LobbyHud)
+local Shopkeeper = require(ReplicatedStorage.Shared.Shopkeeper)
 
 local PROMPT_DISTANCE = 10
 local ACTIONS: { [string]: string } =
@@ -19,12 +23,15 @@ return function(kiosk: Instance): () -> ()
 	prompt.MaxActivationDistance = PROMPT_DISTANCE
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = kiosk
+	local keeper, removeKeeper = Shopkeeper.atCounter(kiosk)
 
 	local triggered = prompt.Triggered:Connect(function()
 		LobbyHud.open(menu)
+		keeper.react("Wave")
 	end)
 	return function()
 		triggered:Disconnect()
+		removeKeeper()
 		prompt:Destroy()
 	end
 end

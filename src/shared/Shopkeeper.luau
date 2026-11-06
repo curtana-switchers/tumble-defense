@@ -6,7 +6,12 @@
 -- Idles: breathing, tinkering (taps that spark and light the gizmo's bulb) and looking at the nearest player.
 -- Reactions (react) are for the local player: Wave, Cheer, Shrug and Shake (a head shake). He ducks behind the
 -- counter while `up` is false (the shutter is down) and isn't posed once he's down. Presentation only.
+-- Used by the match's shop stalls (ShopStall) and behind every lobby stall counter (atCounter).
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
 
 export type Reaction = "Wave" | "Cheer" | "Shrug" | "Shake"
 export type Shopkeeper = {
@@ -15,6 +20,8 @@ export type Shopkeeper = {
 	react: (reaction: Reaction) -> (),
 	-- Poses him `dt` seconds on; `up` = stand (the shutter is open), else duck.
 	step: (dt: number, up: boolean) -> (),
+	-- Call every frame: steps him only while he may be on screen, and less often far away (like enemies).
+	tick: (dt: number, up: boolean) -> (),
 }
 
 type Bone = "Body" | "Head" | "ArmL" | "ArmR"
@@ -80,6 +87,11 @@ local HEAD_RATE = 6
 local TINKER_RATE = 5
 local DUCK_RATE = 30
 local RISE_RATE = 8
+-- Studs: his size for view checks.
+local VIEW_RADIUS = 2.5
+-- A lobby counter (atCounter): how far left of its middle and in from its back edge his gizmo stands.
+local COUNTER_X = -1.2
+local COUNTER_BACK = 0.4
 
 local REST: Pose = { armL = Vector3.zero, armR = Vector3.zero, hop = 0, lean = 0, roll = 0, shake = 0 }
 
@@ -131,6 +143,18 @@ local function reactionPose(reaction: Reaction, age: number): Pose
 	end
 	local low = Vector3.new(0.2, 0, 0.25)
 	return { armL = low, armR = low, hop = 0, lean = -0.08, roll = 0, shake = math.sin(age * 16) * 0.5 }
+end
+
+-- True when a body of `radius` around `center` may be in view (the same test as the match's Components/Enemy).
+local function inView(camera: Camera, center: Vector3, radius: number): boolean
+	local point = camera:WorldToViewportPoint(center)
+	if point.Z < -radius * 2 then
+		return false
+	end
+	local size = camera.ViewportSize
+	local scale = size.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2) * math.max(point.Z, 1))
+	local margin = radius * 2 * scale
+	return point.X > -margin and point.X < size.X + margin and point.Y > -margin and point.Y < size.Y + margin
 end
 
 -- The head of `player`'s character, if it has one.
@@ -461,7 +485,41 @@ function Shopkeeper.new(parent: Instance, counter: CFrame, drop: number): Shopke
 		pose(body, head, armL, armR, breathe)
 	end
 
+	-- Seconds of animation not yet posed.
+	local pending = 0
+	function keeper.tick(dt, up)
+		local camera = workspace.CurrentCamera
+		local center = keeper.center()
+		pending += dt
+		if not camera or not inView(camera, center, VIEW_RADIUS) then
+			pending = 0
+		elseif
+			pending >= Config.ENEMY_FAR_ANIM_INTERVAL
+			or (center - camera.CFrame.Position).Magnitude < Config.ENEMY_FAR_ANIM_DISTANCE
+		then
+			keeper.step(pending, up)
+			pending = 0
+		end
+	end
+
 	return keeper
+end
+
+-- One behind a lobby stall's counter (LobbyMap's stall: a box standing on the floor, its -Z toward the players),
+-- always up, on this client. Returns him and a cleanup.
+function Shopkeeper.atCounter(counter: BasePart): (Shopkeeper, () -> ())
+	local top = counter.CFrame * CFrame.new(COUNTER_X, counter.Size.Y / 2, counter.Size.Z / 2 - COUNTER_BACK)
+	local keeper = Shopkeeper.new(counter, top, counter.Size.Y)
+	local model = counter:FindFirstChild("Shopkeeper")
+	local heartbeat = RunService.Heartbeat:Connect(function(dt)
+		keeper.tick(dt, true)
+	end)
+	return keeper, function()
+		heartbeat:Disconnect()
+		if model then
+			model:Destroy()
+		end
+	end
 end
 
 return Shopkeeper

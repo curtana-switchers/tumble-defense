@@ -1,12 +1,14 @@
 --!strict
 -- A lobby loadout stall: its prompt (E) opens the loadout menu (LoadoutMenu), which closes again once the player
--- walks Config.LOADOUT_STALL_RANGE studs away. The prompt hides while the menu is open.
+-- walks Config.LOADOUT_STALL_RANGE studs away. The prompt hides while the menu is open. A gnome Shopkeeper tinkers
+-- behind its counter and waves when the player opens it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
+local Shopkeeper = require(ReplicatedStorage.Shared.Shopkeeper)
 
 local PROMPT_DISTANCE = 10
 
@@ -21,6 +23,7 @@ return function(stall: Instance): () -> ()
 	prompt.MaxActivationDistance = PROMPT_DISTANCE
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = stall
+	local keeper, removeKeeper = Shopkeeper.atCounter(stall)
 
 	local watch: RBXScriptConnection? = nil
 	local function stopWatching()
@@ -34,6 +37,7 @@ return function(stall: Instance): () -> ()
 	local triggered = prompt.Triggered:Connect(function()
 		stopWatching()
 		LoadoutMenu.setOpen(true)
+		keeper.react("Wave")
 		prompt.Enabled = false
 		watch = RunService.Heartbeat:Connect(function()
 			local character = Players.LocalPlayer.Character
@@ -52,6 +56,7 @@ return function(stall: Instance): () -> ()
 
 	return function()
 		triggered:Disconnect()
+		removeKeeper()
 		stopWatching()
 		prompt:Destroy()
 	end

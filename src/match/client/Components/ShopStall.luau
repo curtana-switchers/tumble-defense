@@ -10,10 +10,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local Config = require(ReplicatedStorage.Shared.Config)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local Shopkeeper = require(ReplicatedStorage.Shared.Shopkeeper)
 local ShopMenu = require(script.Parent.Parent.Controllers.ShopMenu)
-local Shopkeeper = require(script.Parent.Parent.Shopkeeper)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -40,11 +39,10 @@ local BOUNCE_TIME = 0.22
 local BOUNCE_HEIGHT = 0.12
 local BOUNCE_SHRINK = 0.5
 -- Where the shopkeeper's gizmo stands on the counter (studs from the stall's center line, + toward the back
--- edge), how open the shutter is before he stands up, and his size for view checks.
+-- edge) and how open the shutter is before he stands up.
 local KEEPER_X = -0.6
 local KEEPER_Z = 1.4
 local KEEPER_UP = 0.6
-local KEEPER_RADIUS = 2.5
 
 local REACTIONS: { [ShopMenu.ShopEvent]: Shopkeeper.Reaction } =
 	{ Open = "Wave", Buy = "Cheer", Reroll = "Shrug", Refused = "Shake" }
@@ -85,18 +83,6 @@ local function slamOpenness(from: number, t: number): (number, boolean)
 		return BOUNCE_HEIGHT * BOUNCE_SHRINK * math.sin(math.pi * b / second), false
 	end
 	return 0, true
-end
-
--- True when a body of `radius` around `center` may be in view (the same test as Components/Enemy).
-local function inView(camera: Camera, center: Vector3, radius: number): boolean
-	local point = camera:WorldToViewportPoint(center)
-	if point.Z < -radius * 2 then
-		return false
-	end
-	local size = camera.ViewportSize
-	local scale = size.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2) * math.max(point.Z, 1))
-	local margin = radius * 2 * scale
-	return point.X > -margin and point.X < size.X + margin and point.Y > -margin and point.Y < size.Y + margin
 end
 
 return function(instance: Instance): Types.Cleanup
@@ -250,9 +236,6 @@ return function(instance: Instance): Types.Cleanup
 			keeper.react(REACTIONS[event])
 		end
 	end)
-	-- Seconds of shopkeeper animation not yet posed.
-	local pending = 0
-
 	-- 0 = shut, 1 = rolled up.
 	local function setOpenness(openness: number)
 		local height = SHUTTER_ROLLED + (shutterSpan - SHUTTER_ROLLED) * (1 - openness)
@@ -304,18 +287,7 @@ return function(instance: Instance): Types.Cleanup
 			prompt.Enabled = usable
 		end
 
-		local camera = workspace.CurrentCamera
-		local center = keeper.center()
-		pending += dt
-		if not inView(camera, center, KEEPER_RADIUS) then
-			pending = 0
-		elseif
-			pending >= Config.ENEMY_FAR_ANIM_INTERVAL
-			or (center - camera.CFrame.Position).Magnitude < Config.ENEMY_FAR_ANIM_DISTANCE
-		then
-			keeper.step(pending, isOpenPhase() and openness >= KEEPER_UP)
-			pending = 0
-		end
+		keeper.tick(dt, isOpenPhase() and openness >= KEEPER_UP)
 
 		if not moving then
 			return
