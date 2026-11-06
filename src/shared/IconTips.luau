@@ -7,6 +7,7 @@
 -- the press ends. A Robux button (a Product attribute: Products.describe) and a hover area (`hold` with `hover`:
 -- the shop's reroll) also show their tip when the mouse rests on them. A press that became a hold never activates the button under it: those buttons are made non-interactable
 -- until it ends, and `wasHold` tells a button's handler too. Icons behind a solid panel are left alone.
+-- `pin` shows a tip over an object on a tap (a form tile) until the next press.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -38,6 +39,10 @@ local ORDER = 50
 
 local IconTips = {}
 
+-- Set by start.
+local pinTip: (object: GuiObject, tip: Tip) -> () = function() end
+local hideTip: () -> () = function() end
+
 local areas: { [GuiObject]: () -> Tip? } = {}
 -- Hold areas that show their tip on hover too.
 local hoverAreas: { [GuiObject]: boolean } = {}
@@ -52,6 +57,16 @@ function IconTips.hold(object: GuiObject, tip: () -> Tip?, hover: boolean?)
 		areas[object] = nil
 		hoverAreas[object] = nil
 	end)
+end
+
+-- Shows `tip` over `object` (a tap on a form tile: LoadoutSwap) until the next press, or until the mouse leaves it.
+function IconTips.pin(object: GuiObject, tip: Tip)
+	pinTip(object, tip)
+end
+
+-- Hides the tip shown now (a drag began).
+function IconTips.hide()
+	hideTip()
 end
 
 -- Product or pass `key`'s tip: its name, what it does and its price (Products).
@@ -238,6 +253,14 @@ function IconTips.start()
 	local pressAt = 0
 	local holding = false
 	local blocked: { GuiButton } = {}
+
+	hideTip = hide
+	pinTip = function(object, tip)
+		local top = object.AbsolutePosition + Vector2.new(object.AbsoluteSize.X / 2, 0)
+		show(tip, top)
+		-- The hover check sees it as already shown over this object.
+		hoverTarget, hoverSince = object, os.clock()
+	end
 
 	local function release()
 		pressing = nil

@@ -12,5 +12,6 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 
 ## Playtests
 - 🎮 0.4.19.6: chase goblins with the Boomerang; a throw up to ~25 degrees off curves onto the goblin; too forgiving, or locking onto the wrong goblin?
+- 🎮 0.4.19.7 shop: do the offer cards read well (name and tags over the picture)? Loadout tab: hover/tap a form for details, drag one onto a slot, tap a slot then a form; on a phone, hold a form then drag it (does the list still scroll normally?)
 - 🎮 M4 playtest (ROADMAP, after 0.4.19.7): everything since 0.4.13.0 not yet seen; the checkpoint list was ticked 2026-11-05 (most checked, fine).
 - 🎮 Retest the Testing Range with 2+ players (2026-11-05 it seemed glitchy, but a loose ethernet cable may explain it). If it's still glitchy, describe what you saw and Claude checks replication.

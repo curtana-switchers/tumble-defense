@@ -1,23 +1,30 @@
 --!strict
 -- Client only, used by both places: the grid that swaps a loadout (phone-first), shown by the lobby's Loadout menu
--- (LoadoutMenu) and the shop's Loadout tab (match ShopMenu), over their loadout bar (LoadoutBar). One slot is
--- picked at a time (rimmed in the bar; tap another to pick it): the grid shows every form that fits it, weapons for
--- the weapon slot and traps for a trap slot, as square pictures (FormTile) over their names in a list that scrolls,
--- with a "more" hint while there is more below. The player's pool (starter forms plus their unlocks,
--- UnlockRules.ATTR.Unlocks) comes first, a form already in a slot badged with that slot's number; then the locked
--- forms, greyed out under a lock with their Cog price (UnlockRules.price), cheapest first. Tapping a pool form
--- equips the weapon (RequestEquipWeapon) or puts the trap in the picked slot (RequestSetTrap; one already in another
--- slot trades places, free), and it flies there; the pick then moves on to the next empty open slot. Tapping a locked
--- one calls `Options.onLocked` (the lobby opens Unlocks on it), or says where to unlock it. Refusals show a toast
--- (Ui.toast) with the reason. In the Studio sandbox (`Options.sandbox`) every form is in the pool
--- (LoadoutRules.pool). Slots the account level hasn't opened (LoadoutRules.openSlots) can't be picked. The server
--- checks everything again.
+-- (LoadoutMenu) and the shop's Loadout tab (match ShopMenu), over their loadout bar (LoadoutBar). Its top row holds
+-- two subtabs, TRAPS and WEAPONS, and a line saying what to do; under it the subtab's forms as square pictures
+-- (FormTile) over their names in a list that scrolls, with a "more" hint while there is more below. The player's
+-- pool (starter forms plus their unlocks, UnlockRules.ATTR.Unlocks) comes first, a form already in a slot badged
+-- with that slot's number; then the locked forms, greyed out under a lock with their Cog price (UnlockRules.price),
+-- cheapest first.
+-- A form's details (IconTips: what it does, where it is or what it costs) show while the mouse rests on it, while a
+-- finger holds it, and on a tap; a tap never assigns by itself. Assigning: drag a form onto a slot of the bar (a
+-- mouse drags at once, a finger after holding it still), or tap a slot (it is picked: rimmed, the subtab follows its
+-- kind; tap it again to let go) and then a form. The weapon equips with RequestEquipWeapon, a trap goes in its slot
+-- with RequestSetTrap (one already in another slot trades places, free), and it flies there; the pick then lets go.
+-- Tapping a locked form calls `Options.onLocked` (the lobby opens Unlocks on it), else shows its details. Refusals
+-- show a toast (Ui.toast) with the reason. In the Studio sandbox (`Options.sandbox`) every form is in the pool
+-- (LoadoutRules.pool). Slots the account level hasn't opened (LoadoutRules.openSlots) can't be picked or dropped
+-- on. The server checks everything again.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
 local FormTile = require(script.Parent.FormTile)
+local IconTips = require(script.Parent.IconTips)
 local LoadoutBar = require(script.Parent.LoadoutBar)
 local LoadoutRules = require(script.Parent.LoadoutRules)
 local Remotes = require(script.Parent.Remotes)
@@ -31,7 +38,7 @@ export type Options = {
 	swapCost: () -> number,
 	-- The Studio sandbox (MatchRules.ATTR.Sandbox): every weapon and trap, every slot.
 	sandbox: boolean?,
-	-- A locked form was tapped (nil: a toast says to unlock it in the lobby).
+	-- A locked form was tapped (nil: its details show, saying to unlock it in the lobby).
 	onLocked: ((id: string) -> ())?,
 	-- A tap was refused (a toast says why), for a sound.
 	onDenied: (() -> ())?,
@@ -39,18 +46,21 @@ export type Options = {
 	onTooPoor: (() -> ())?,
 }
 
+export type Kind = "Traps" | "Weapons"
+
 export type Swap = {
-	-- Places the grid at `x`, `y` in the owner, `width` by `height` panel pixels.
+	-- Places the subtab row and grid at `x`, `y` in the owner, `width` by `height` panel pixels.
 	place: (x: number, y: number, width: number, height: number) -> (),
 	-- Hears a tap on slot `slot` (LoadoutBar.WEAPON for the weapon).
 	onSlot: (slot: number) -> (),
-	-- Paints the grid for this frame; returns the bar's state.
+	-- Paints the grid for this frame; returns the bar's state (its status: what a swap costs).
 	update: () -> LoadoutBar.State,
-	-- Hides the "more" hint (the grid was put away).
+	-- Hides the "more" hint and drops a drag (the grid was put away).
 	reset: () -> (),
-	-- The grid was just shown: the first empty open slot picked (else the last pick), back to the top, the first
-	-- time with a nudge if there is more below.
+	-- The grid was just shown: no slot picked, back to the top, the first time with a nudge if there is more below.
 	opened: () -> (),
+	-- Shows or hides the subtab row and grid.
+	setVisible: (visible: boolean) -> (),
 }
 
 local COLOR = Ui.COLOR
@@ -61,18 +71,30 @@ local TILE_MAX = 76
 local TILE_MIN = 60
 local TILE_SHORT = 40
 local NAME_HEIGHT = 18
-local TITLE_HEIGHT = 20
+-- The subtab row (its buttons TAB_WIDTH wide at most, the hint beside them).
+local ROW_HEIGHT = 34
+local TAB_WIDTH = 112
 local MORE_HEIGHT = 20
 -- Room for the badges hanging over a tile's edges.
 local INSET = 4
 local NUDGE = 60
 local NUDGE_TWEEN = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, 0, true, 0.3)
+-- A press that moves further than this many pixels drags (a mouse) or scrolls (a finger, before HOLD seconds); a
+-- finger held still for HOLD seconds (IconTips shows the details) drags once it moves.
+local SLOP = 12
+local HOLD = 0.45
+
+local KINDS: { Kind } = { "Traps" :: Kind, "Weapons" :: Kind }
 
 local LoadoutSwap = {}
 
 local function nameOf(id: string): string
 	local stats = Config.DEFENSES[id] or Config.WEAPONS[id]
 	return stats.displayName
+end
+
+local function kindOf(slot: number): Kind
+	return if slot == WEAPON then "Weapons" else "Traps"
 end
 
 -- The grid inside `owner` (a scaled menu), flying picks into `bar`.
@@ -96,14 +118,17 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	local more = Ui.label(owner, "More", "▼ more ▼", "Small")
 	more.TextColor3 = COLOR.Brass
 	more.ZIndex = 5
-	local title = Ui.label(list, "GridTitle", nil, "Small")
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.TextColor3 = COLOR.Brass
+	local hint = Ui.label(owner, "SwapHint", nil, "Small")
+	hint.TextXAlignment = Enum.TextXAlignment.Left
+	hint.TextColor3 = COLOR.Brass
+	local kindButtons: { [string]: TextButton } = {}
 
-	-- The slot the grid fills.
-	local picked = 1
+	-- The subtab shown, the slot picked by a tap (nil: none) and how far the grid's laid out.
+	local kind: Kind = "Traps"
+	local picked: number? = nil
 	local width, height, content = 0, 0, 0
 	local nudged = false
+	local layout: () -> ()
 
 	local function deny(text: string)
 		Ui.toast(text)
@@ -124,85 +149,241 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		end
 		return false
 	end
+	-- True when form `id` is in the player's pool.
+	local function owned(id: string): boolean
+		local weapons, traps = LoadoutRules.pool(options.sandbox, unlocks())
+		return table.find(weapons :: { string }, id) ~= nil or table.find(traps :: { string }, id) ~= nil
+	end
 
-	-- The first empty open trap slot, or nil.
-	local function firstEmpty(): number?
-		local slots = LoadoutRules.readSlots(player:GetAttributes())
-		for index = 1, openSlots() do
-			if not slots[index] then
-				return index
+	local function showKind(which: Kind)
+		if which ~= kind then
+			kind = which
+			layout()
+		end
+		list.CanvasPosition = Vector2.zero
+	end
+
+	-- Puts form `id` (in the pool) into slot `slot`, flying it from `from`.
+	local function assign(id: string, slot: number, from: GuiObject)
+		local weapon = WeaponRules.toWeapon(id)
+		if weapon then
+			if slot ~= WEAPON then
+				deny("Weapons go in the W slot")
+			elseif player:GetAttribute(WeaponRules.ATTR.Weapon) == weapon then
+				deny("Already your weapon")
+			elseif not tooPoor(options.swapCost()) then
+				equip:FireServer(weapon)
+				bar.fly(from, weapon, WEAPON)
+				picked = nil
 			end
+			return
 		end
-		return nil
-	end
-
-	type Entry = { tile: FormTile.Tile, name: TextLabel }
-	local entries: { [string]: Entry } = {}
-	local layout: () -> ()
-
-	local function onLocked(id: string)
-		if options.onLocked then
-			options.onLocked(id)
-		else
-			deny(`Unlock {nameOf(id)} in the lobby · {UnlockRules.price(id, bought())} Cogs`)
+		if slot == WEAPON then
+			deny(`Traps go in slots 1-{Config.LOADOUT_SLOTS}`)
+			return
 		end
-	end
-
-	local function tapWeapon(id: Types.WeaponId, from: GuiObject)
-		if player:GetAttribute(WeaponRules.ATTR.Weapon) == id then
-			deny("Already your weapon")
-		elseif not tooPoor(options.swapCost()) then
-			equip:FireServer(id)
-			bar.fly(from, id, WEAPON)
+		if slot > openSlots() then
+			deny(LoadoutRules.closedText(slot))
+			return
 		end
-	end
-
-	local function tapTrap(id: Types.DefenseId, from: GuiObject)
+		local trap = id :: Types.DefenseId
 		local slots = LoadoutRules.readSlots(player:GetAttributes())
-		local held = slots[picked]
-		local new, changed = LoadoutRules.setTrap(slots, picked, id, options.sandbox, unlocks(), openSlots())
+		local held = slots[slot]
+		local new, changed = LoadoutRules.setTrap(slots, slot, trap, options.sandbox, unlocks(), openSlots())
 		if not new then
-			if slots[picked] == id then
-				deny(`{nameOf(id)} is in slot {picked}`)
+			if held == trap then
+				deny(`{nameOf(trap)} is in slot {slot}`)
 			elseif held then
-				deny(`{nameOf(held)} was bought this run · it stays in slot {picked}`)
+				deny(`{nameOf(held)} was bought this run · it stays in slot {slot}`)
 			else
-				deny(`Slot {picked} can't take {nameOf(id)}`)
+				deny(`Slot {slot} can't take {nameOf(trap)}`)
 			end
 			return
 		end
 		if changed and tooPoor(options.swapCost()) then
 			return
 		end
-		setTrap:FireServer(picked, id)
-		bar.fly(from, id, picked)
-		-- On to the next empty slot (this one counts as filled now).
-		for index = 1, openSlots() do
-			if not new[index] then
-				picked = index
-				layout()
-				return
-			end
+		setTrap:FireServer(slot, trap)
+		bar.fly(from, trap, slot)
+		picked = nil
+	end
+
+	-- Form `id`'s details: what it does (IconTips.formTip), then where it is, what unlocks it or how to use it.
+	local function tipFor(id: string): IconTips.Tip?
+		local tip = IconTips.formTip(id)
+		if not tip then
+			return nil
+		end
+		local lines = table.clone(tip.lines)
+		local attributes = player:GetAttributes()
+		local weapon = WeaponRules.toWeapon(id)
+		if not owned(id) then
+			local price = UnlockRules.price(id, bought())
+			local where = if options.onLocked then "tap to unlock it" else "unlock it in the lobby"
+			table.insert(lines, { text = `Locked · {price} Cogs · {where}`, color = COLOR.Brass })
+		elseif weapon and attributes[WeaponRules.ATTR.Weapon] == weapon then
+			table.insert(lines, { text = "Your weapon", color = COLOR.Coin })
+		else
+			local slot = if weapon then nil else LoadoutRules.slotOf(LoadoutRules.readSlots(attributes), id :: any)
+			table.insert(lines, {
+				text = if slot
+					then `In slot {slot}`
+					elseif Ui.touchOnly() then "Hold and drag it onto a slot"
+					else "Drag it onto a slot",
+				color = COLOR.Coin,
+			})
+		end
+		return { icon = tip.icon, title = tip.title, lines = lines }
+	end
+
+	-- Dragging: the press on a tile now (its form and tile, where and when it began), whether a finger has held it
+	-- long enough to drag (and where), the ghost following the pointer and the slot under it.
+	local press: InputObject? = nil
+	local pressId = ""
+	local pressFrom: GuiObject? = nil
+	local pressStart = Vector2.zero
+	local pressAt = 0
+	local holdReady = false
+	local holdPoint = Vector2.zero
+	local ghost: FormTile.Tile? = nil
+	local dropSlot: number? = nil
+	-- The last press became a drag (its tile's Activated is skipped).
+	local dragged = false
+
+	local function pointOf(input: InputObject): Vector2
+		if input.UserInputType == Enum.UserInputType.Touch then
+			return Vector2.new(input.Position.X, input.Position.Y)
+		end
+		return UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+	end
+	-- `point` (screen pixels) in the owner's panel pixels.
+	local function inOwner(point: Vector2): Vector2
+		local scale = if owner.Size.X.Offset > 0 then owner.AbsoluteSize.X / owner.Size.X.Offset else 1
+		return (point - owner.AbsolutePosition) / scale
+	end
+	local function endPress()
+		press, pressFrom = nil, nil
+		holdReady = false
+		dropSlot = nil
+		list.ScrollingEnabled = true
+		if ghost then
+			ghost.button:Destroy()
+			ghost = nil
 		end
 	end
+	local function startDrag(point: Vector2)
+		local from = pressFrom
+		if not from then
+			return
+		end
+		IconTips.hide()
+		dragged = true
+		list.ScrollingEnabled = false
+		local side = from.Size.X.Offset
+		local made = FormTile.new(owner, "DragIcon")
+		made.set(pressId, { level = false, rimmed = true })
+		made.button.Active = false
+		made.button.AnchorPoint = Vector2.new(0.5, 0.5)
+		made.button.Size = UDim2.fromOffset(side, side)
+		made.button.ZIndex = 10
+		local at = inOwner(point)
+		made.button.Position = UDim2.fromOffset(at.X, at.Y)
+		ghost = made
+	end
+	RunService.Heartbeat:Connect(function()
+		local input = press
+		if not input then
+			return
+		end
+		local screen = owner:FindFirstAncestorOfClass("ScreenGui")
+		if not list.Visible or not screen or not screen.Enabled then
+			endPress()
+			return
+		end
+		local point = pointOf(input)
+		if not ghost then
+			if input.UserInputType == Enum.UserInputType.Touch then
+				if not holdReady then
+					if (point - pressStart).Magnitude > SLOP then
+						-- A scroll, not a drag.
+						press = nil
+					elseif os.clock() - pressAt >= HOLD then
+						holdReady, holdPoint = true, point
+						list.ScrollingEnabled = false
+					end
+				elseif (point - holdPoint).Magnitude > SLOP then
+					startDrag(point)
+				end
+			elseif (point - pressStart).Magnitude > SLOP then
+				startDrag(point)
+			end
+		end
+		local shown = ghost
+		if shown then
+			local at = inOwner(point)
+			shown.button.Position = UDim2.fromOffset(at.X, at.Y)
+			dropSlot = bar.slotAt(point)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		local current = press
+		if not current then
+			return
+		end
+		local mouse = Enum.UserInputType.MouseButton1
+		if input ~= current and not (input.UserInputType == mouse and current.UserInputType == mouse) then
+			return
+		end
+		local shown = ghost
+		if shown then
+			local slot = bar.slotAt(pointOf(current))
+			if slot then
+				assign(pressId, slot, shown.button)
+			end
+		end
+		endPress()
+	end)
+
+	type Entry = { tile: FormTile.Tile, name: TextLabel }
+	local entries: { [string]: Entry } = {}
 
 	local function make(id: string)
 		local tile = FormTile.new(list, id)
 		local name = LoadoutBar.caption(list, `{id}Name`)
 		name.Text = nameOf(id)
+		-- Hovered or held: the details.
+		IconTips.hold(tile.button, function()
+			return tipFor(id)
+		end, true)
+		tile.button.InputBegan:Connect(function(input)
+			local type = input.UserInputType
+			if (type == Enum.UserInputType.MouseButton1 or type == Enum.UserInputType.Touch) and owned(id) then
+				endPress()
+				dragged = false
+				press, pressId, pressFrom = input, id, tile.button
+				pressStart, pressAt = pointOf(input), os.clock()
+			end
+		end)
 		tile.button.Activated:Connect(function()
-			local weapons, traps = LoadoutRules.pool(options.sandbox, unlocks())
-			local weapon = WeaponRules.toWeapon(id)
-			if weapon then
-				if table.find(weapons, weapon) then
-					tapWeapon(weapon, tile.button)
+			if dragged or IconTips.wasHold() then
+				return
+			end
+			if not owned(id) then
+				if options.onLocked then
+					options.onLocked(id)
 				else
-					onLocked(id)
+					local tip = tipFor(id)
+					if tip then
+						IconTips.pin(tile.button, tip)
+					end
 				end
-			elseif table.find(traps, id) then
-				tapTrap(id, tile.button)
+			elseif picked ~= nil then
+				assign(id, picked, tile.button)
 			else
-				onLocked(id)
+				local tip = tipFor(id)
+				if tip then
+					IconTips.pin(tile.button, tip)
+				end
 			end
 		end)
 		entries[id] = { tile = tile, name = name }
@@ -214,12 +395,23 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		make(id)
 	end
 
-	-- The forms the picked slot shows, in order: the pool, then the locked ones (cheapest first; none in the
-	-- sandbox), and which are locked.
+	for _, which in KINDS do
+		local button = Ui.button(owner, `{which}Kind`, string.upper(which))
+		button.Activated:Connect(function()
+			if picked ~= nil and kindOf(picked) ~= which then
+				picked = nil
+			end
+			showKind(which :: Kind)
+		end)
+		kindButtons[which] = button
+	end
+
+	-- The forms the subtab shows, in order: the pool, then the locked ones (cheapest first; none in the sandbox),
+	-- and which are locked.
 	local function shownForms(): ({ string }, { [string]: boolean })
 		local weapons, traps = LoadoutRules.pool(options.sandbox, unlocks())
-		local pool: { string } = if picked == WEAPON then weapons else traps
-		local all: { string } = if picked == WEAPON then LoadoutRules.SANDBOX_WEAPONS else LoadoutRules.SANDBOX_TRAPS
+		local pool: { string } = if kind == "Weapons" then weapons else traps
+		local all: { string } = if kind == "Weapons" then LoadoutRules.SANDBOX_WEAPONS else LoadoutRules.SANDBOX_TRAPS
 		local shown = table.clone(pool)
 		local locked: { [string]: boolean } = {}
 		local rest = {}
@@ -241,7 +433,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		return shown, locked
 	end
 
-	-- Lays the picked slot's forms out in as many columns as fit `width`.
+	-- Lays the subtab's forms out in as many columns as fit `width`.
 	function layout()
 		if width <= 0 then
 			return
@@ -255,12 +447,10 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		local inner = width - 2 * Ui.PAD
 		local columns = math.max(1, math.floor((inner + Ui.GAP) / (TILE_MIN + 2 * INSET + Ui.GAP)))
 		local each = (inner - (columns - 1) * Ui.GAP) / columns
-		local fitsHeight = height - TITLE_HEIGHT - INSET - 2 - NAME_HEIGHT
+		local fitsHeight = height - ROW_HEIGHT - Ui.GAP - INSET - 2 - NAME_HEIGHT
 		local tileSize = math.floor(math.max(TILE_SHORT, math.min(TILE_MAX, each - 2 * INSET, fitsHeight)))
 		local row = INSET + tileSize + 2 + NAME_HEIGHT + Ui.GAP
-		title.Position = UDim2.fromOffset(Ui.PAD, 0)
-		title.Size = UDim2.fromOffset(inner, TITLE_HEIGHT)
-		local top = TITLE_HEIGHT + INSET
+		local top = INSET
 		for i, id in shown do
 			local column, at = (i - 1) % columns, (i - 1) // columns
 			local middle = Ui.PAD + column * (each + Ui.GAP) + each / 2
@@ -279,26 +469,32 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	player:GetAttributeChangedSignal(UnlockRules.ATTR.Unlocks):Connect(layout)
 	player:GetAttributeChangedSignal(UnlockRules.ATTR.Bought):Connect(layout)
 
-	local function pick(slot: number)
-		if slot ~= picked then
-			picked = slot
-			layout()
-		end
-		list.CanvasPosition = Vector2.zero
-	end
-
 	local function onSlot(slot: number)
 		if slot ~= WEAPON and slot > openSlots() then
 			deny(LoadoutRules.closedText(slot))
+		elseif picked == slot then
+			picked = nil
 		else
-			pick(slot)
+			picked = slot
+			showKind(kindOf(slot))
 		end
 	end
 
 	local function place(x: number, y: number, w: number, h: number)
-		list.Position = UDim2.fromOffset(x, y)
-		list.Size = UDim2.fromOffset(w, h)
-		more.Position = UDim2.fromOffset(x + Ui.PAD, y + h - MORE_HEIGHT)
+		local tabWidth = math.min(TAB_WIDTH, (w - 2 * Ui.PAD - Ui.GAP) / 3)
+		for index, which in KINDS do
+			local button = kindButtons[which]
+			button.Position = UDim2.fromOffset(x + Ui.PAD + (index - 1) * (tabWidth + Ui.GAP), y)
+			button.Size = UDim2.fromOffset(tabWidth, ROW_HEIGHT)
+		end
+		local hintX = Ui.PAD + 2 * (tabWidth + Ui.GAP) + Ui.GAP
+		hint.Position = UDim2.fromOffset(x + hintX, y)
+		hint.Size = UDim2.fromOffset(w - hintX - Ui.PAD, ROW_HEIGHT)
+		local listY = y + ROW_HEIGHT + Ui.GAP
+		local listHeight = h - ROW_HEIGHT - Ui.GAP
+		list.Position = UDim2.fromOffset(x, listY)
+		list.Size = UDim2.fromOffset(w, listHeight)
+		more.Position = UDim2.fromOffset(x + Ui.PAD, listY + listHeight - MORE_HEIGHT)
 		more.Size = UDim2.fromOffset(w - 2 * Ui.PAD, MORE_HEIGHT)
 		if w ~= width or h ~= height then
 			width, height = w, h
@@ -306,10 +502,25 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		end
 	end
 
+	-- What to do now, by the pick, a drag and the input.
+	local function hintText(): string
+		local noun = if kind == "Weapons" then "weapon" else "trap"
+		if ghost then
+			return if WeaponRules.toWeapon(pressId) then "Drop it on the W slot" else "Drop it on a slot"
+		elseif picked == WEAPON then
+			return "Tap a weapon to equip it"
+		elseif picked then
+			return `Tap a trap for slot {picked}`
+		elseif Ui.touchOnly() then
+			return `Hold and drag a {noun} onto a slot, or tap a slot first`
+		end
+		return `Drag a {noun} onto a slot, or click a slot first`
+	end
+
 	local function update(): LoadoutBar.State
 		local open = openSlots()
-		if picked ~= WEAPON and picked > open then
-			pick(1)
+		if picked ~= nil and picked ~= WEAPON and picked > open then
+			picked = nil
 		end
 		local shownList = list.Visible and list.AbsoluteWindowSize.Y > 0
 		more.Visible = shownList and list.CanvasPosition.Y < list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y - 2
@@ -331,46 +542,62 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 				entry.name.TextTransparency = 0.45
 				continue
 			end
-			local slot: number? = if picked == WEAPON
+			local slot: number? = if kind == "Weapons"
 				then (if id == weapon then WEAPON else nil)
 				else LoadoutRules.slotOf(slots, id :: Types.DefenseId)
-			local here = slot == picked
+			local here = slot ~= nil and slot == picked
 			-- A trade between two slots is free; anything else pays the swap cost.
-			local free = here or (slot ~= nil and picked ~= WEAPON)
+			local free = here or (slot ~= nil and kind == "Traps")
 			entry.tile.set(id, {
 				key = if slot == WEAPON then "W" elseif slot then tostring(slot) else nil,
-				rimmed = here,
+				rimmed = here or (ghost ~= nil and pressId == id),
 				faded = not free and not affordable,
 			})
 			entry.name.TextTransparency = 0
 			entry.name.TextColor3 = if here then COLOR.Coin else COLOR.Cream
 		end
+		for which, button in kindButtons do
+			Ui.paint(button, if which == kind then COLOR.Blue else nil)
+			Ui.highlight(button, which == kind)
+		end
+		hint.Text = hintText()
 
 		local closed: { [number]: boolean } = {}
 		for index = 1, Config.LOADOUT_SLOTS do
 			closed[index] = index > open
 		end
-		title.Text = if picked == WEAPON then "WEAPONS · for your weapon slot" else `TRAPS · for slot {picked}`
-		local held = if picked == WEAPON then weapon else slots[picked]
+		-- While dragging, the slots the form can go in wiggle and the one under it is rimmed.
+		local wiggle: { [number]: boolean }? = nil
+		if ghost then
+			local slotsFor: { [number]: boolean } = {}
+			if WeaponRules.toWeapon(pressId) then
+				slotsFor[WEAPON] = true
+			else
+				for index = 1, open do
+					slotsFor[index] = true
+				end
+			end
+			wiggle = slotsFor
+		end
 		return {
 			weapon = weapon,
 			slots = slots,
-			status = if picked == WEAPON
-				then "Tap a weapon to equip it · or tap a slot"
-				elseif held then `Tap a trap to swap it into slot {picked}`
-				else `Tap a trap to put it in slot {picked}`,
+			status = if cost == 0 then "Swaps are free here" else `Each swap costs {cost} coins`,
 			warn = false,
-			picked = picked,
+			picked = if ghost then dropSlot else picked,
+			wiggle = wiggle,
 			closed = closed,
 		}
 	end
 
 	local function reset()
 		more.Visible = false
+		endPress()
 	end
 
 	local function opened()
-		pick(firstEmpty() or picked)
+		picked = nil
+		list.CanvasPosition = Vector2.zero
 		if not nudged and content > height then
 			nudged = true
 			local scale = if height > 0 then list.AbsoluteWindowSize.Y / height else 1
@@ -379,7 +606,25 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		end
 	end
 
-	return { place = place, onSlot = onSlot, update = update, reset = reset, opened = opened }
+	local function setVisible(visible: boolean)
+		list.Visible = visible
+		hint.Visible = visible
+		for _, button in kindButtons do
+			button.Visible = visible
+		end
+		if not visible then
+			reset()
+		end
+	end
+
+	return {
+		place = place,
+		onSlot = onSlot,
+		update = update,
+		reset = reset,
+		opened = opened,
+		setVisible = setVisible,
+	}
 end
 
 return LoadoutSwap

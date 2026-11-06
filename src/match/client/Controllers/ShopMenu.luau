@@ -3,15 +3,17 @@
 -- (Components/ShopStall) opens the Offers tab, C or the trap bar's weapon slot (BuildController, `toggleLoadout`)
 -- the Loadout tab, and only near a stall (`addStall`, Config.SHOP_RANGE) in the build phase. The header holds the
 -- two tabs, the player's coins and the X; the loadout bar (LoadoutBar) runs along the bottom.
--- Offers: this build phase's one-time traps (ShopRules.readOffers): each the form's square picture (FormTile, its
--- price in a corner, an eye badge on a Preview: a form not unlocked, try it this run), its name (two lines if it
--- needs them) and rows of icon tags (Codex): its family and tier; short offers (a phone) one row of both. Then the
+-- Offers: this build phase's one-time traps (ShopRules.readOffers): each card is the form's picture (FormTile, its
+-- price in a corner, an eye badge on a Preview: a form not unlocked, try it this run) with its name on a dark strip
+-- across its top and rows of icon tags (Codex) across its bottom: its family and tier; short offers (a phone) one
+-- row of both. Then the
 -- Core Patch (the Core icon over its price: once a build phase for the team, ShopRules.patchProblem;
 -- RequestCorePatch) and the reroll button (a die over its coin price, rising each time: ShopRules.rerollCost;
 -- RequestRerollShop). Tapping an offer buys it into the tray (RequestBuyOffer; the trap bar shows the tray,
 -- BuildController); a full tray refuses.
--- Loadout: swaps the weapon and traps (LoadoutSwap) for LoadoutRules.swapCost coins; tapping a slot of the bar
--- on the Offers tab goes there.
+-- Loadout: swaps the weapon and traps (LoadoutSwap: Traps and Weapons subtabs, details on hover or tap, drag onto a
+-- slot or tap a slot then a form) for LoadoutRules.swapCost coins, the cost on the bar's status pill; tapping a
+-- slot of the bar on the Offers tab goes there with that slot picked.
 -- Refusals show a toast (Ui.toast) with the reason. It frees the cursor (CameraController.setMenuOpen) and closes
 -- on its X, C on the Loadout tab, when the build phase ends, the player walks Config.SHOP_RANGE studs from the
 -- stall or dies, or the loadout menu (the sandbox's) opens. While it's open there's no placing (BuildController
@@ -51,12 +53,18 @@ local DICE_MAX = 36
 local REROLL_LINE = 22
 -- Offer buttons are this tall at most (they share the room left between the header and the bar).
 local OFFER_MAX = 130
--- An offer's picture at most.
-local OFFER_TILE_MAX = 96
--- Offers shorter than this get one row of tags under the name (`tagsFor`).
+-- Offers shorter than this get one row of tags (`tagsFor`).
 local COMPACT_BELOW = 90
+-- An offer's picture inside its rim; the strips (name, tags) inside the picture, their shade, the name row, and
+-- the room kept clear on the right for the top right badge (eye, stars) and the price badge.
+local PICTURE_INSET = 3
+local STRIP_INSET = 3
+local STRIP_SHADE = 0.35
+local NAME_ROW = 22
+local EYE_ROOM = 30
+local PRICE_ROOM = 58
 -- A row of tags on an offer, the gap between tags and faded text.
-local TAG_ROW = 22
+local TAG_ROW = 20
 local TAG_GAP = 8
 local OFF_TEXT = 0.45
 
@@ -107,11 +115,27 @@ export type Offer = {
 	-- Shows `item` (nil: bought, `name` alone) with `rows` of tags, the eye badge on a `preview`; faded unless
 	-- `usable`.
 	set: (item: ShopRules.Item?, name: string, rows: { { Tag } }, preview: boolean, usable: boolean) -> (),
-	-- Its picture `icon` across, with room for `rows` rows of tags under the name.
-	layout: (icon: number, rows: number) -> (),
+	-- Room for `rows` rows of tags.
+	layout: (rows: number) -> (),
 }
 
--- An offer button in `panel`; place and size it yourself.
+-- A dark strip over an offer's picture (`picture`), under its badges; holds the name or the tags.
+local function strip(picture: GuiObject, name: string): Frame
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.BackgroundColor3 = COLOR.Ink
+	frame.BackgroundTransparency = STRIP_SHADE
+	frame.BorderSizePixel = 0
+	frame.ZIndex = 4
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 6)
+	corner.Parent = frame
+	frame.Parent = picture
+	return frame
+end
+
+-- An offer button in `panel`; place and size it yourself. Its picture fills it; the name runs across the
+-- picture's top on a dark strip (clear of the eye badge), the tags across its bottom (clear of the price badge).
 local function makeOffer(panel: Instance, name: string): Offer
 	local button = Ui.button(panel, name)
 	local padding = button:FindFirstChildOfClass("UIPadding")
@@ -120,11 +144,20 @@ local function makeOffer(panel: Instance, name: string): Offer
 	end
 	local tile = FormTile.new(button, "Picture")
 	tile.button.Active = false
-	tile.button.AnchorPoint = Vector2.new(0, 0.5)
-	tile.button.Position = UDim2.new(0, 4, 0.5, 0)
-	local title = Ui.label(button, "ItemName", "", "Body")
+	tile.button.Position = UDim2.fromOffset(PICTURE_INSET, PICTURE_INSET)
+	tile.button.Size = UDim2.new(1, -2 * PICTURE_INSET, 1, -2 * PICTURE_INSET)
+	local nameStrip = strip(tile.button, "NameStrip")
+	nameStrip.Position = UDim2.fromOffset(STRIP_INSET, STRIP_INSET)
+	local title = LoadoutBar.caption(nameStrip, "ItemName")
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.TextYAlignment = Enum.TextYAlignment.Top
+	title.Position = UDim2.fromOffset(4, 0)
+	title.Size = UDim2.new(1, -8, 1, 0)
+	title.ZIndex = 4
+	local fit = title:FindFirstChildOfClass("UITextSizeConstraint")
+	if fit then
+		fit.MaxTextSize = Ui.TEXT.Body
+	end
+	local tagStrip = strip(tile.button, "TagStrip")
 	-- Two rows of up to two tags.
 	local rowFrames: { Frame } = {}
 	local tags: { { Icons.Tag } } = {}
@@ -132,13 +165,14 @@ local function makeOffer(panel: Instance, name: string): Offer
 		local frame = Instance.new("Frame")
 		frame.Name = `Tags{row}`
 		frame.BackgroundTransparency = 1
+		frame.ZIndex = 4
 		local list = Instance.new("UIListLayout")
 		list.FillDirection = Enum.FillDirection.Horizontal
 		list.VerticalAlignment = Enum.VerticalAlignment.Center
 		list.Padding = UDim.new(0, TAG_GAP)
 		list.SortOrder = Enum.SortOrder.LayoutOrder
 		list.Parent = frame
-		frame.Parent = button
+		frame.Parent = tagStrip
 		rowFrames[row] = frame
 		tags[row] = {}
 		for column = 1, 2 do
@@ -158,6 +192,7 @@ local function makeOffer(panel: Instance, name: string): Offer
 		title.Text = nameText
 		local faded = if usable then 0 else OFF_TEXT
 		title.TextTransparency = faded
+		tagStrip.Visible = #rows > 0
 		for row, frame in rowFrames do
 			local wanted = rows[row]
 			frame.Visible = wanted ~= nil
@@ -174,14 +209,15 @@ local function makeOffer(panel: Instance, name: string): Offer
 		Ui.paint(button, if usable then nil else COLOR.Off)
 	end
 
-	local function layout(iconSize: number, rows: number)
-		tile.button.Size = UDim2.fromOffset(iconSize, iconSize)
-		local textX = 4 + iconSize + Ui.GAP
-		title.Position = UDim2.fromOffset(textX, 0)
-		title.Size = UDim2.new(1, -textX - 4, 1, -rows * TAG_ROW - 4)
+	-- Room for `rows` rows of tags.
+	local function layout(rows: number)
+		nameStrip.Size = UDim2.new(1, -2 * STRIP_INSET - EYE_ROOM, 0, NAME_ROW)
+		tagStrip.AnchorPoint = Vector2.new(0, 1)
+		tagStrip.Position = UDim2.new(0, STRIP_INSET, 1, -STRIP_INSET)
+		tagStrip.Size = UDim2.new(1, -2 * STRIP_INSET - PRICE_ROOM, 0, rows * TAG_ROW)
 		for row, frame in rowFrames do
-			frame.Position = UDim2.new(0, textX, 1, -(rows - row + 1) * TAG_ROW - 2)
-			frame.Size = UDim2.new(1, -textX - 4, 0, TAG_ROW)
+			frame.Position = UDim2.fromOffset(4, (row - 1) * TAG_ROW)
+			frame.Size = UDim2.new(1, -8, 0, TAG_ROW)
 		end
 	end
 
@@ -456,8 +492,7 @@ function ShopMenu.start()
 		end
 		rerollButton.Visible = offers
 		patchButton.Visible = offers
-		local list = panel:FindFirstChild("Swaps") :: GuiObject
-		list.Visible = not offers
+		swap.setVisible(not offers)
 		if not offers then
 			swap.opened()
 		end
@@ -484,11 +519,9 @@ function ShopMenu.start()
 		local x = width - Ui.PAD - 2 * REROLL_WIDTH - Ui.GAP
 		-- placeInRow insets by PAD: the offers end a gap before the columns (Core Patch, reroll).
 		local offersWidth = x - Ui.GAP + Ui.PAD
-		-- The picture as tall as the offer allows, clear of its rim.
-		local icon = math.min(offerHeight - 8, OFFER_TILE_MAX)
 		for index, item in offerItems do
 			Ui.placeInRow(item.button, offersWidth, index, Config.SHOP_OFFERS, y, offerHeight)
-			item.layout(icon, if compact then 1 else 2)
+			item.layout(if compact then 1 else 2)
 		end
 		local iconSize = math.min(DICE_MAX, offerHeight - REROLL_LINE - 8)
 		local function column(button: GuiObject, picture: GuiObject, index: number)

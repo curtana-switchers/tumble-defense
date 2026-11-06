@@ -55,6 +55,8 @@ export type Bar = {
 	fly: (from: GuiObject, id: string, slot: number) -> (),
 	-- A slot's picture size from the last `layout`, in panel pixels.
 	iconSize: () -> number,
+	-- The slot (its picture or name) under screen point `point` (input coordinates), or nil.
+	slotAt: (point: Vector2) -> number?,
 }
 
 export type Item = {
@@ -305,6 +307,22 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 		tween:Play()
 	end
 
+	local function slotAt(point: Vector2): number?
+		if not frame.Visible then
+			return nil
+		end
+		for slot, tile in tiles do
+			-- The slot's column: its picture's top down to its name's bottom, the name's width.
+			local name = names[slot]
+			local left, right = name.AbsolutePosition.X, name.AbsolutePosition.X + name.AbsoluteSize.X
+			local top, bottom = tile.button.AbsolutePosition.Y, name.AbsolutePosition.Y + name.AbsoluteSize.Y
+			if point.X >= left and point.X <= right and point.Y >= top and point.Y <= bottom then
+				return slot
+			end
+		end
+		return nil
+	end
+
 	return {
 		layout = layout,
 		update = update,
@@ -312,6 +330,7 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 		iconSize = function()
 			return shownIcon
 		end,
+		slotAt = slotAt,
 	}
 end
 
