@@ -5,6 +5,7 @@
 -- match. Leaving the pad leaves the party. The server mirrors each pad's parties in the pad attribute
 -- ATTR.Parties and each player's pad (its ATTR.PadId, 0 for none) in the player attribute ATTR.Pad.
 local Config = require(script.Parent.Config)
+local MapRules = require(script.Parent.MapRules)
 
 export type Party = {
 	-- Members' UserIds, the leader first.
@@ -39,12 +40,13 @@ function PartyRules.new(leader: number): Party
 	return { members = { leader }, size = PartyRules.MAX_SIZE, friendsOnly = false, kicked = {} }
 end
 
--- A pad's mode as players read it: "TESTING RANGE" for mode "Range", its map's name for "Survival" (one map for
--- now: Config.SURVIVAL_MAP), else the mode in capitals.
-function PartyRules.modeTitle(mode: unknown): string
+-- A pad's mode as players read it: "TESTING RANGE" for mode "Range", its map's title for "Survival" (the pad's Map
+-- attribute, MapRules), else the mode in capitals.
+function PartyRules.modeTitle(mode: unknown, map: unknown): string
+	local info = MapRules.get(map)
 	return if mode == "Range"
 		then "TESTING RANGE"
-		elseif mode == "Survival" then "TINKER'S KEEP"
+		elseif mode == "Survival" and info then info.title
 		else string.upper(tostring(mode))
 end
 

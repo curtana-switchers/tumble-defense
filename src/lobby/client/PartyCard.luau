@@ -360,7 +360,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 			return
 		end
 		local mode = pad:GetAttribute("Mode")
-		local modeName = PartyRules.modeTitle(mode)
+		local modeName = PartyRules.modeTitle(mode, pad:GetAttribute("Map"))
 		pass = Products.modePass(tostring(mode))
 		close.Visible = party == nil
 		local height

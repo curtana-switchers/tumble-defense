@@ -35,9 +35,21 @@ Config.REMOTE_RATE_LIMITS = {
 
 -- Maps. Every GridSurface's X and Z size must be a multiple of the cell size.
 Config.GRID_CELL_SIZE = 4
+-- The map Studio Play runs (a Workspace TestMap attribute picks another, STUDIO_STATE).
 Config.SURVIVAL_MAP = "TinkersKeep"
--- Every map a Survival match can be on. Each needs its waves in the match place's SurvivalWaves.
-Config.SURVIVAL_MAPS = table.freeze({ "TinkersKeep" })
+-- Every map a Survival match can be on (MapRules; ROBLOX.md, Maps, says how to add one). `id` names its model in
+-- the match place's ServerStorage.Maps (a file in maps/ or a builder in MapBuilders) and its waves in SurvivalWaves;
+-- `title` is its pad's sign and party card; `spoke` is the lobby spoke its pad stands in: "Map1" to "Map3" open that
+-- map spoke (pad, sign, banner in `color` with `icon`), "Range" puts it in the Test Levels spoke's right bay.
+Config.SURVIVAL_MAPS = table.freeze({
+	table.freeze({
+		id = "TinkersKeep",
+		title = "TINKER'S KEEP",
+		spoke = "Range",
+		color = "4DD966",
+		icon = "Core",
+	} :: Types.MapInfo),
+} :: { Types.MapInfo })
 -- The test range's map (mode "Range", RangeService), and how long a lane's dummy takes to come back after dying.
 Config.RANGE_MAP = "TestRange"
 Config.RANGE_RESPAWN = 1

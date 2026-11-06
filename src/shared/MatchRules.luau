@@ -2,6 +2,7 @@
 -- Pure match rules plus the attribute names MatchService sets for clients. Testable through MCP.
 local Config = require(script.Parent.Config)
 local LoadoutRules = require(script.Parent.LoadoutRules)
+local MapRules = require(script.Parent.MapRules)
 local Types = require(script.Parent.Types)
 local Validate = require(script.Parent.Validate)
 
@@ -147,7 +148,7 @@ local isSetup = Validate.struct({
 })
 
 -- Teleport data that arrived with a player, as a fresh MatchSetup, or nil unless it is one the lobby could
--- have sent: a known mode and its map (the test range and training only on Config.RANGE_MAP), a party of 1 to
+-- have sent: a known mode and its map (the test range and training only on Config.RANGE_MAP, Survival on a MapRules map), a party of 1 to
 -- SURVIVAL_MAX_PLAYERS user ids, a weapon and up to Config.LOADOUT_SLOTS different traps each (locked ones too: the
 -- match checks them against each player's unlocks, LoadoutService.checkUnlocks).
 function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
@@ -163,7 +164,7 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 	}
 	local mapOk = if raw.mode == "Range" or raw.mode == "Training"
 		then raw.map == Config.RANGE_MAP
-		else table.find(Config.SURVIVAL_MAPS, raw.map) ~= nil
+		else MapRules.isSurvival(raw.map)
 	if not mapOk or #raw.party == 0 then
 		return nil
 	end

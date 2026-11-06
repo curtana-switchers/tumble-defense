@@ -1,5 +1,6 @@
 --!strict
--- Match parties on the lobby pads (PartyRules), one pad per Mode: Survival, and Range (the Testing Range). A Range
+-- Match parties on the lobby pads (PartyRules): a Survival pad per map (its Map attribute, MapRules), and Range (the
+-- Testing Range). A Range
 -- party with an owner of its pass in it (Products.modePass; free in private servers, test builds and Studio) gets the
 -- Sandbox (every form, the spawner); one without goes as mode "Training" (the same map with only their own forms);
 -- RequestBuyPass prompts that pass. A player on a pad gets the pad's PadId in the
@@ -16,6 +17,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local LoadoutService = require(script.Parent.LoadoutService)
 local Marketplace = require(ServerScriptService.Common.Marketplace)
+local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 local Products = require(ReplicatedStorage.Shared.Products)
@@ -25,8 +27,6 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 
 local ATTR = PartyRules.ATTR
-local MAPS: { [Types.MatchMode]: string } =
-	{ Survival = Config.SURVIVAL_MAP, Range = Config.RANGE_MAP, Training = Config.RANGE_MAP }
 local MAX_USER_ID = 2 ^ 53
 
 type Entry = {
@@ -37,6 +37,8 @@ type Entry = {
 
 type Queue = {
 	mode: Types.MatchMode,
+	-- The map its matches are on (a Range pad's Training parties too).
+	map: string,
 	pad: BasePart,
 	id: number,
 	parties: { Entry },
@@ -138,7 +140,7 @@ local function show(queue: Queue)
 	end
 end
 
-local function handOff(party: { Player }, mode: Types.MatchMode)
+local function handOff(party: { Player }, mode: Types.MatchMode, map: string)
 	local userIds = {}
 	local weapons: { [string]: Types.WeaponId } = {}
 	local traps: { [string]: { Types.DefenseId } } = {}
@@ -151,7 +153,7 @@ local function handOff(party: { Player }, mode: Types.MatchMode)
 		onPad[player] = nil
 		player:SetAttribute(ATTR.Pad, 0)
 	end
-	local setup: Types.MatchSetup = { mode = mode, map = MAPS[mode], party = userIds, weapons = weapons, traps = traps }
+	local setup: Types.MatchSetup = { mode = mode, map = map, party = userIds, weapons = weapons, traps = traps }
 	task.spawn(function()
 		if not Teleport.toMatch(party, setup) then
 			for _, player in party do
@@ -281,7 +283,7 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 				table.insert(party, memberPlayer)
 			end
 		end
-		handOff(party, mode)
+		handOff(party, mode, queue.map)
 	elseif action == "Cancel" then
 		table.remove(queue.parties, index :: number)
 	end
@@ -295,11 +297,18 @@ function QueueService.start()
 		local mode = tagged:GetAttribute("Mode")
 		if not tagged:IsA("BasePart") or not tagged:IsDescendantOf(lobby) then
 			continue
-		elseif MAPS[mode :: Types.MatchMode] then
+		end
+		local map = if mode == "Range" then Config.RANGE_MAP else tagged:GetAttribute("Map")
+		if mode == "Range" or (mode == "Survival" and MapRules.isSurvival(map)) then
 			local id = #queues + 1
 			tagged:SetAttribute(ATTR.PadId, id)
 			tagged:SetAttribute(ATTR.Parties, "")
-			table.insert(queues, { mode = mode :: Types.MatchMode, pad = tagged, id = id, parties = {}, shown = "" })
+			table.insert(
+				queues,
+				{ mode = mode :: Types.MatchMode, map = map :: string, pad = tagged, id = id, parties = {}, shown = "" }
+			)
+		else
+			warn(`[QueueService] {tagged:GetFullName()}: no mode {mode} pad on map {map}`)
 		end
 	end
 	local survival = false

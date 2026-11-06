@@ -23,7 +23,7 @@ A run is a sequence of **rounds**; each round is a **build phase** then a **comb
 2. **Combat phase** ✓: the shop closes, a wave attacks. Players can still upgrade and sell defenses within `BUILD_RANGE`, but not place new ones.
 3. **Won round** ✓: each player picks 1 of 3 **perk cards** (see Threads and perk cards) in a short Perk phase before the next build phase. No timer solo; in a party the timer starts when the first player picks, and anyone who hasn't picked when it runs out gets a random card (2026-11-04 review). Picks last until the run ends.
 4. Difficulty ramps each round: late waves get tougher enemies ✓, and each extra player adds enemy HP and count ✓. Players scale with perks, threads, upgrades and the shop.
-- For now a run is one map. Later a run is several maps in sequence (arrives with the second map).
+- Maps ✓ (0.5.5.0): a list of Survival maps, each with its own waves, its lobby spoke and pad. For now a run is one map. Later a run is several maps in sequence (arrives with the second map).
 - **Difficulty tiers** (later): challenge levels the party leader picks on the map's pad, each with leaderboards (score, damage, kills, time).
 
 ## Players and modes

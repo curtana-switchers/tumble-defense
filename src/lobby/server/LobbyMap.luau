@@ -16,6 +16,7 @@
 local GeometryService = game:GetService("GeometryService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 
 local LobbyClutter = require(script.Parent.LobbyClutter)
@@ -99,7 +100,7 @@ type Spoke = {
 	title: string,
 	icon: string?,
 	note: string?,
-	fill: "Range" | "Vip" | "Style" | "Training" | "Closed",
+	fill: "Range" | "Vip" | "Style" | "Training" | "Closed" | "Map",
 	-- The banner over its archway (LobbyWalls): cloth colour and icon (an Icons kind).
 	banner: { color: string, icon: string },
 }
@@ -172,6 +173,23 @@ local SPOKES: { Spoke } = {
 }
 
 local model: Model
+
+-- Spoke `spec` as built: a closed map spoke ("Map1" to "Map3") that a Survival map claims (MapRules spoke) opens for
+-- it, with its title, icon and banner.
+local function opened(spec: Spoke): Spoke
+	local info = if spec.fill == "Closed" then MapRules.inSpoke(spec.name)[1] else nil
+	if not info then
+		return spec
+	end
+	return {
+		name = spec.name,
+		angle = spec.angle,
+		title = info.title,
+		icon = info.icon,
+		fill = "Map",
+		banner = { color = info.color, icon = info.icon },
+	}
+end
 
 local function part(
 	parent: Instance,
@@ -387,28 +405,38 @@ local function stall(
 	return counter
 end
 
--- A 12-stud queue pad for `mode`, its centre `side` studs right of the spoke's axis (a bay) and `out` from the
--- hub's centre (default: mid-spoke).
-local function queuePad(parent: Instance, frame: CFrame, mode: string, color: Color3, side: number, out: number?)
+-- A 12-stud queue pad for `mode` (a Survival one for `map`, its Map attribute), its centre `side` studs right of the
+-- spoke's axis (a bay) and `out` from the hub's centre (default: mid-spoke). Named `<map>Pad`, else `<mode>Pad`.
+local function queuePad(
+	parent: Instance,
+	frame: CFrame,
+	mode: string,
+	color: Color3,
+	side: number,
+	out: number?,
+	map: string?
+)
+	local name = `{map or mode}Pad`
 	local pad = part(
 		parent,
-		`{mode}Pad`,
+		name,
 		at(frame, side, SPOKE_FLOOR + 0.5, out or RIM + LENGTH * 0.55),
 		Vector3.new(12, 1, 12),
 		{ color = color, material = Enum.Material.Neon }
 	)
 	pad:AddTag("QueuePad")
 	pad:SetAttribute("Mode", mode)
-	-- Its sign (`<mode>PadSign`, QueuePad writes its Note) on two posts past the pad's far edge, facing the hub,
+	pad:SetAttribute("Map", map)
+	-- Its sign (`<pad name>Sign`, QueuePad writes its Note) on two posts past the pad's far edge, facing the hub,
 	-- high enough to walk under.
 	local back = (out or RIM + LENGTH * 0.55) + 6.5
 	local facingHub = CFrame.Angles(0, math.pi, 0)
 	signBoard(
 		parent,
-		`{mode}PadSign`,
+		`{name}Sign`,
 		at(frame, side, SPOKE_FLOOR + 7.5, back) * facingHub,
 		Vector3.new(10, 3, 0.4),
-		PartyRules.modeTitle(mode),
+		PartyRules.modeTitle(mode, map),
 		nil,
 		"Step on to play"
 	)
@@ -685,9 +713,16 @@ local function spoke(spec: Spoke)
 	end
 
 	if spec.fill == "Range" then
-		-- The test levels: the Testing Range in the left bay, Tinker's Keep (Survival) in the right.
+		-- The test levels: the Testing Range in the left bay, a test map (Tinker's Keep, MapRules spoke "Range") in
+		-- the right.
 		queuePad(wing, frame, "Range", Color3.fromRGB(138, 90, 215), -BAY)
-		queuePad(wing, frame, "Survival", Color3.fromRGB(77, 217, 102), BAY)
+		for _, info in MapRules.inSpoke("Range") do
+			queuePad(wing, frame, "Survival", Color3.fromHex(info.color), BAY, nil, info.id)
+		end
+	elseif spec.fill == "Map" then
+		-- An open map spoke: its map's pad in the middle.
+		local info = MapRules.inSpoke(spec.name)[1]
+		queuePad(wing, frame, "Survival", Color3.fromHex(info.color), 0, nil, info.id)
 	elseif spec.fill == "Vip" then
 		vipLounge(wing, frame)
 		-- The VIP gate, where a closed spoke's gate stands (the lounge's carpet starts behind it).
@@ -847,8 +882,11 @@ function LobbyMap.build(): Model
 	model = Instance.new("Model")
 	model.Name = "Lobby"
 	hub()
+	for _, problem in MapRules.problems() do
+		warn(`[LobbyMap] {problem}`)
+	end
 	for i, spec in SPOKES do
-		spoke(spec)
+		spoke(opened(spec))
 		rim(spec, SPOKES[i % #SPOKES + 1], i)
 	end
 	model.Parent = workspace

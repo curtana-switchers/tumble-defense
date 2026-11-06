@@ -21,6 +21,17 @@ export type MatchPhase = "Idle" | "Build" | "Combat" | "Perk" | "BuyIn" | "Ended
 -- the map's own lane dummies (the lobby's Testing Range pad for a party without its pass).
 export type MatchMode = "Survival" | "Range" | "Training"
 
+-- A Survival map (Config.SURVIVAL_MAPS, MapRules).
+export type MapInfo = {
+	id: string,
+	title: string,
+	-- The lobby spoke its pad stands in: "Map1" to "Map3", or "Range" (the Test Levels spoke's right bay).
+	spoke: "Map1" | "Map2" | "Map3" | "Range",
+	-- Its spoke banner's and pad's colour (hex) and banner icon (an Icons kind).
+	color: string,
+	icon: string,
+}
+
 export type MatchResult = "Won" | "Lost" | "Surrendered"
 
 -- Small, medium and large. See DESIGN.md, Enemies.

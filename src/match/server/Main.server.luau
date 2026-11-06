@@ -18,7 +18,8 @@ local Marketplace = require(ServerScriptService.Common.Marketplace)
 local Profiles = require(ServerScriptService.Common.Profiles)
 local MatchService = require(script.Parent.Services.MatchService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
-local SandboxMap = require(script.Parent.SandboxMap)
+local MapBuilders = require(script.Parent.MapBuilders)
+local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local Teleport = require(ServerScriptService.Common.Teleport)
 local Settings = require(ServerScriptService.Common.Settings)
 local TestTools = require(ServerScriptService.Common.TestTools)
@@ -42,10 +43,14 @@ if not RunService:IsStudio() and not Teleport.isReservedMatch() then
 	return
 end
 
-local setup: Types.MatchSetup = { mode = "Survival", map = Config.SURVIVAL_MAP, party = nil }
+-- Studio: a TestMap attribute (a Survival map id) on Workspace picks the map, TestRange (true) runs the test range
+-- instead, TestTraining (true) training (STUDIO_STATE).
+local testMap = workspace:GetAttribute("TestMap")
+local studioMap = if RunService:IsStudio() and MapRules.isSurvival(testMap)
+	then testMap :: string
+	else Config.SURVIVAL_MAP
+local setup: Types.MatchSetup = { mode = "Survival", map = studioMap, party = nil }
 local ownSetup: ((Player) -> Types.MatchSetup?)? = nil
--- Studio: a TestRange attribute (true) on Workspace runs the test range instead, TestTraining (true) training
--- (STUDIO_STATE).
 if RunService:IsStudio() and workspace:GetAttribute("TestRange") == true then
 	setup = { mode = "Range", map = Config.RANGE_MAP, party = nil }
 elseif RunService:IsStudio() and workspace:GetAttribute("TestTraining") == true then
@@ -69,14 +74,16 @@ Profiles.start()
 Settings.start()
 Marketplace.start()
 Emotes.start()
--- The Sandbox map is built in code (SandboxMap), replacing any copy a project file once synced in.
+-- Maps built in code (MapBuilders), each replacing any copy a project file once synced in.
 local maps = ServerStorage:WaitForChild("Maps")
-local stale = maps:FindFirstChild(Config.RANGE_MAP)
-if stale then
-	stale:Destroy()
+for id, build in MapBuilders do
+	local stale = maps:FindFirstChild(id)
+	if stale then
+		stale:Destroy()
+	end
+	build().Parent = maps
 end
-SandboxMap.build().Parent = maps
-MapService.start()
+MapService.start(require(script.Parent.SurvivalWaves))
 MatchService.start(setup, ownSetup)
 PlayerService.onHurt(Emotes.stop)
 TestTools.start()
