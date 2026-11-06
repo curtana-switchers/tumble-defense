@@ -11,6 +11,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestSetReady = { perSecond = 2, burst = 4 },
 	RequestEquipWeapon = { perSecond = 2, burst = 4 },
 	RequestSetTrap = { perSecond = 3, burst = 5 },
+	RequestBowl = { perSecond = 2, burst = 3 },
 	-- Above the fastest weapon's rate; the weapon cooldown is checked separately.
 	RequestAttack = { perSecond = 15, burst = 15 },
 	RequestPlaceDefense = { perSecond = 4, burst = 6 },
@@ -2885,6 +2886,14 @@ Config.LOBBY_PLAY = {
 	logSpin = 6, -- radians/s of tumble
 	logGap = 1.2, -- seconds before the log can hit you again
 	tumble = 1.1, -- seconds a knocked player stays down
+	-- Goblin Bowling (BowlingRules, BowlingService).
+	bowlRolls = 3, -- rolls in a game (user 2026-11-06)
+	bowlGoblins = 10, -- straw goblins stood up for each roll
+	bowlAim = 12, -- degrees off the lane a roll may aim
+	bowlSpeed = 42, -- studs/s the ball leaves at
+	bowlRollMax = 6, -- seconds a roll may run before it's counted
+	bowlSettle = 1.5, -- seconds the goblins get to land once the ball reaches the pit or stops
+	bowlIdle = 25, -- seconds without a roll before a game is given up (someone else may bowl)
 }
 
 -- Sound effects (Sounds.play). Our own, made by scripts/gen_sounds.py into assets/sounds/ and uploaded;

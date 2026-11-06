@@ -76,6 +76,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 | `LobbySign` | lobby part | A spoke's sign, drawn by the client on its front (-Z): `Title`, optional `Icon` (an Icons kind) and `Note` |
 | `LeaderboardBoard` | lobby marker volume | A leaderboard board, built by the client inside it with its front (-Z) toward players; its bottom 2 studs above the floor (posts reach down) |
 | `BouncePad` | lobby part | A bounce corner pad's trigger box (LobbyPlay), in its Spring Pad model: pops when a player comes in, throws the local player at its `Launch` velocity |
+| `BowlingRack` | lobby part | Goblin Bowling's rack (LobbyPlay): its E prompt (client-made) asks to roll (RequestBowl); the server sets `BowlerId`, `Rolling`, `LastRoll` and `RollCount` on it (BowlingRules.ATTR) |
 | `LobbyLog` | lobby model | The bounce corner's Swinging Log (LobbyPlay): swung by server time on each client, knocks the local player over |
 
 ## Naming
