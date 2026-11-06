@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 
+local LobbyDecor = require(script.Parent.LobbyDecor)
 local LobbyPlay = require(script.Parent.LobbyPlay)
 
 local LobbyMap = {}
@@ -416,7 +417,8 @@ local function vipLounge(parent: Instance, frame: CFrame)
 			part(seat, "Back", seatFrame * CFrame.new(0, SPOKE_FLOOR + 2.5, 1.7), Vector3.new(8, 5, 0.4), SEAT)
 			part(seat, "Trim", seatFrame * CFrame.new(0, SPOKE_FLOOR + 5.15, 1.7), Vector3.new(8.4, 0.3, 0.6), GOLD)
 		end
-	end
+	end -- The Core statue at the far end, on the carpet (its top 0.2 over the floor), facing the hub.
+	LobbyDecor.coreStatue(parent, at(frame, 0, SPOKE_FLOOR + 0.2, LobbyDecor.STATUE_OUT))
 end
 
 local function styleWing(parent: Instance, frame: CFrame)
