@@ -112,7 +112,7 @@ local SPOKES: { Spoke } = {
 	{ name = "Style", angle = 135, title = "STYLE", icon = "Palette", fill = "Style" },
 	{ name = "Versus", angle = 180, title = "VERSUS", icon = "Damage", note = "Coming soon", fill = "Closed" },
 	{ name = "Vip", angle = 225, title = "VIP LOUNGE", fill = "Vip" },
-	{ name = "Range", angle = 270, title = "TESTING RANGE", icon = "Trap", fill = "Range" },
+	{ name = "Range", angle = 270, title = "TEST LEVELS", icon = "Trap", fill = "Range" },
 	{ name = "Map3", angle = 315, title = "NEW MAP", icon = "Lock", note = "Coming soon", fill = "Closed" },
 }
 
