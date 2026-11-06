@@ -75,7 +75,10 @@ local function isFriend(player: Player, userId: number): boolean
 	if cached == nil then
 		local ok, result = pcall(player.IsFriendsWithAsync, player, userId)
 		cached = ok and result == true
-		known[userId] = cached
+		if ok then
+			-- A failed lookup isn't remembered: the next try asks again.
+			known[userId] = cached
+		end
 	end
 	return cached
 end
@@ -215,6 +218,8 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 				if
 					onPad[player] == queue
 					and not findEntry(player)
+					and table.find(queue.parties, other) ~= nil
+					and PartyRules.leader(other.party) == userId
 					and PartyRules.problem(other.party, player.UserId, friend) == nil
 				then
 					table.insert(other.party.members, player.UserId)

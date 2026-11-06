@@ -55,7 +55,8 @@ function DailyGoals.refresh(player: Player)
 	if not data then
 		return
 	end
-	local day = today()
+	-- Never back a day: a server whose clock runs a little behind the last one must not restart the streak.
+	local day = math.max(today(), data.streakDay, data.daily.day)
 	local streak, paid = DailyRules.advance(data.streak, data.streakDay, day)
 	data.streak, data.streakDay = streak, day
 	if data.daily.day ~= day then

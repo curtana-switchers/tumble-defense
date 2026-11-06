@@ -59,6 +59,7 @@ local RangeService = require(script.Parent.RangeService)
 local RouteService = require(script.Parent.RouteService)
 local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
+local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local ShopService = require(script.Parent.ShopService)
 local ProgressService = require(script.Parent.ProgressService)
 local StatsService = require(script.Parent.StatsService)
@@ -394,9 +395,11 @@ local function refreshVote()
 end
 
 -- `player`'s run so far, or nil when they have no loadout.
--- Names the current build phase (each comes before its wave).
+-- Names the current build phase (each comes before its wave). A bought buy-in (once a match) repeats a wave
+-- number, so the builds after it are named apart.
 local function buildKey(): string
-	return `{match.wave}:{match.phase}`
+	local retry = if state:GetAttribute(ATTR.BuyInBy) ~= nil then ":BuyIn" else ""
+	return `{match.wave}:{match.phase}{retry}`
 end
 
 local function saveRun(player: Player): Run?
@@ -456,7 +459,8 @@ local function addPlayer(player: Player)
 		if run then run.weapon else WeaponRules.pick(own.weapons, player.UserId),
 		if run then run.slots else LoadoutRules.startingTraps(own, player.UserId)
 	)
-	if not run and not sandbox then
+	-- A rejoin too: its saved slots may still be unchecked picks from before the first profile load.
+	if not sandbox then
 		LoadoutService.checkUnlocks(player)
 	end
 	-- The tray comes back; back in the same build phase, the same offers and reroll price too.
@@ -546,6 +550,8 @@ local function buyIn(player: Player): boolean
 	match.coreHp = match.waveStartHp
 	state:SetAttribute(ATTR.CoreHp, match.coreHp)
 	state:SetAttribute(ATTR.BuyInBy, player.DisplayName)
+	-- The retried wave's build phase is a new one: the Core Patch is on offer again.
+	state:SetAttribute(ShopRules.ATTR.PatchWave, nil)
 	match.wave -= 1
 	setPhase("Build", 0)
 	return true

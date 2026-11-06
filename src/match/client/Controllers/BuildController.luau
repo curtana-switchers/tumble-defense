@@ -796,7 +796,8 @@ function BuildController.start()
 		repairPrice.frame.Visible = mayRepair
 		local affordable = mayRepair and coins >= repairCost
 		Ui.paint(repairButton, if affordable then COLOR.Good else COLOR.Off, affordable)
-		local fresh = defense:GetAttribute(ATTR.Fresh) == true
+		-- Fresh pays all back to its owner only (DefenseService.sell).
+		local fresh = defense:GetAttribute(ATTR.Fresh) == true and own
 		local spent = defense:GetAttribute(ATTR.Spent) :: number? or 0
 		local bought = defense:GetAttribute(ATTR.Bought) :: number?
 		local refund = BuildRules.refund(spent, hp, maxHp, fresh, bought)

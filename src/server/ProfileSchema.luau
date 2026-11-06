@@ -5,6 +5,7 @@
 -- doesn't touch are filled from the template afterwards (Profile:Reconcile), so adding a key needs no migration.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local RewardRules = require(ReplicatedStorage.Shared.RewardRules)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
 
@@ -62,6 +63,8 @@ export type Data = {
 	adXpRun: boolean,
 	-- The Preview form a Keep It purchase unlocks ("" for none; Common.KeepIt), set just before its prompt.
 	keepIt: string,
+	-- The forms Keep It purchases unlocked: Robux-bought, so a wipe keeps them (and their unlocks).
+	kept: { string },
 	-- The season pass (Common.SeasonPass, SeasonRules): the season this is for (0 for none), its season XP, the last
 	-- tier paid on each track (free counts bonus tiers too), and this week's weekly goals: the week, the goal ids
 	-- (nil until dealt) and each one's progress by id.
@@ -115,6 +118,7 @@ function ProfileSchema.template(): Data
 		xpBoostUntil = 0,
 		adXpRun = false,
 		keepIt = "",
+		kept = {},
 		season = { id = 0, xp = 0, freePaid = 0, paidPaid = 0, week = 0, progress = {} },
 		rewards = RewardRules.empty(),
 	}
@@ -147,10 +151,18 @@ function ProfileSchema.migrate(save: { [string]: any }): boolean
 end
 
 -- Resets `data` in place to a fresh profile (`tested` false), keeping its purchase receipts so no purchase is
--- granted twice, its settings (they aren't progress) and a bought XP Boost's time.
+-- granted twice and what those receipts bought (Shop cosmetics, Keep It forms, an XP Boost's time), and its
+-- settings (they aren't progress).
 function ProfileSchema.wipe(data: Data)
 	local save = data :: { [string]: any }
 	local receipts, settings, boost = data.receipts, data.settings, save.xpBoostUntil
+	local bought = {}
+	for _, id in if type(save.cosmetics) == "table" then save.cosmetics else {} do
+		if type(id) == "string" and CosmeticRules.source(id) == "shop" then
+			table.insert(bought, id)
+		end
+	end
+	local kept = if type(save.kept) == "table" then save.kept else {}
 	for key in table.clone(save) do
 		save[key] = nil
 	end
@@ -160,6 +172,9 @@ function ProfileSchema.wipe(data: Data)
 	save.receipts = receipts
 	save.settings = settings
 	save.xpBoostUntil = if typeof(boost) == "number" then boost else 0
+	save.cosmetics = bought
+	save.kept = table.clone(kept)
+	save.unlocks = table.clone(kept)
 end
 
 -- Records receipt `purchaseId` in `data`, dropping the oldest past RECEIPTS_KEPT.

@@ -18,6 +18,7 @@ local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
+local Unlocks = require(ServerScriptService.Common.Unlocks)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 
 type Item = ShopRules.Item
@@ -41,6 +42,8 @@ export type Run = {
 local ShopService = {}
 
 local shops: { [Player]: Shop } = {}
+-- Player -> the offers rolled before their unlocks loaded (starter forms only), rolled again once they load.
+local blind: { [Player]: { [number]: Item } } = {}
 local random = Random.new()
 -- Wave number of the current build phase (set by `start`).
 local waveOf: () -> number = function()
@@ -62,7 +65,31 @@ end
 -- New offers, avoiding the forms in `avoid` where possible.
 local function roll(player: Player, avoid: { string }): { [number]: Item }
 	local unlocks = UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
-	return ShopRules.roll(avoid, unlocks, Config.SHOP_OFFERS, waveOf(), random)
+	local offers = ShopRules.roll(avoid, unlocks, Config.SHOP_OFFERS, waveOf(), random)
+	if Unlocks.of(player) == nil then
+		local waiting = blind[player] ~= nil
+		blind[player] = offers
+		if waiting then
+			return offers
+		end
+		Unlocks.whenLoaded(player, function()
+			local shop = shops[player]
+			local before = blind[player]
+			blind[player] = nil
+			-- Still the same offers (no reroll or new build phase since): roll the ones not bought yet again.
+			if shop and before == shop.offers then
+				local fresh = roll(player, {})
+				for index in fresh do
+					if not shop.offers[index] then
+						fresh[index] = nil
+					end
+				end
+				shop.offers = fresh
+				publish(player, shop)
+			end
+		end)
+	end
+	return offers
 end
 
 local function cloneItems(items: { [number]: Item }): { [number]: Item }
@@ -96,6 +123,7 @@ function ShopService.add(player: Player, saved: Shop?, sameBuild: boolean?)
 end
 
 function ShopService.remove(player: Player)
+	blind[player] = nil
 	if shops[player] then
 		shops[player] = nil
 		for index = 1, Config.SHOP_OFFERS do

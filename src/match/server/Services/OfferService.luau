@@ -242,8 +242,8 @@ function OfferService.start(context: Match, stateFolder: Folder)
 		if not inMatch(player) then
 			return false
 		end
-		DefenseService.repairAll(player)
-		return true
+		-- Nothing left to fix (coins spent, defenses gone): the receipt waits for a time it fixes something.
+		return DefenseService.repairAll(player) > 0
 	end)
 
 	Marketplace.onPurchase("Overclock", function(player)

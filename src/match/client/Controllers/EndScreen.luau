@@ -119,6 +119,8 @@ function EndScreen.start()
 	-- The inbox as it arrives, and once accepted what shows (later banks added to it); the right column's height.
 	local inbox = RewardRules.empty()
 	local accepted: RewardRules.Inbox? = nil
+	-- False from an Accept until the server empties the inbox (the Accept taken).
+	local cleared = true
 	local rightHeight = 0
 	-- Robux rows over the return line: Keep It buttons (made as forms come), then the two XP Boosts.
 	local requestKeep, requestBoost = Remotes.get("RequestKeepIt"), Remotes.get("RequestXpBoost")
@@ -252,6 +254,7 @@ function EndScreen.start()
 			return
 		end
 		accepted = inbox
+		cleared = false
 		acceptRemote:FireServer()
 		showRewards(true)
 	end
@@ -259,7 +262,13 @@ function EndScreen.start()
 	local function onInbox()
 		inbox = RewardRules.decode(player:GetAttribute(RewardRules.ATTR.Rewards))
 		local shown = accepted
-		if shown and not RewardRules.isEmpty(inbox) then
+		if shown and RewardRules.isEmpty(inbox) then
+			cleared = true
+		elseif shown and not cleared then
+			-- Banked before the server took the Accept: the inbox still holds what shows, so it replaces it.
+			accepted = inbox
+			acceptRemote:FireServer()
+		elseif shown then
 			-- Banked after Accept (an XP Boost bought here): accepted too, and added to what shows.
 			RewardRules.merge(shown, inbox)
 			acceptRemote:FireServer()

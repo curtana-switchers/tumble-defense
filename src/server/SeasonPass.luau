@@ -97,12 +97,16 @@ function SeasonPass.refresh(player: Player)
 	end
 	local time = now()
 	local n, season = SeasonRules.current(time)
+	if data.season.id > n then
+		-- This server's clock runs behind the one that moved the profile on: keep it as it is.
+		return
+	end
 	if data.season.id ~= n then
 		pay(player, data)
 		data.season = { id = n, xp = 0, freePaid = 0, paidPaid = 0, week = 0, progress = {} }
 	end
 	local state = data.season
-	local week = if season then SeasonRules.week(time) else 0
+	local week = if season then math.max(SeasonRules.week(time), state.week) else 0
 	if state.week ~= week then
 		state.week, state.goals, state.progress = week, nil, {}
 	end

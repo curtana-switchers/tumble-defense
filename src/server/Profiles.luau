@@ -231,10 +231,13 @@ function Profiles.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		local profile = profiles[player]
+		if profile then
+			-- Leaving callbacks read the profile through Profiles.get, so it stays registered until they ran.
+			beforeLeaving(player, profile)
+		end
 		profiles[player] = nil
 		leaving[player] = nil
 		if profile then
-			beforeLeaving(player, profile)
 			profile:EndSession()
 		end
 	end)

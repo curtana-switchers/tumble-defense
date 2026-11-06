@@ -28,6 +28,8 @@ local LoadoutService = {}
 
 local slots: { [Player]: { [number]: Types.DefenseId } } = {}
 local sandboxMode = false
+-- Players whose picks (teleport data, through the client) wait for `checkUnlocks`: only starter forms place.
+local unchecked: { [Player]: boolean } = {}
 
 local function setSlots(player: Player, own: { [number]: Types.DefenseId })
 	slots[player] = own
@@ -51,12 +53,19 @@ end
 
 function LoadoutService.remove(player: Player)
 	slots[player] = nil
+	unchecked[player] = nil
 	WeaponService.remove(player)
 end
 
 -- True when `id` is in one of `player`'s slots.
 function LoadoutService.hasTrap(player: Player, id: Types.DefenseId): boolean
 	local own = slots[player]
+	if unchecked[player] then
+		local _, starters = LoadoutRules.pool(false, nil)
+		if not table.find(starters, id) then
+			return false
+		end
+	end
 	return own ~= nil and LoadoutRules.slotOf(own, id) ~= nil
 end
 
@@ -82,11 +91,13 @@ function LoadoutService.checkUnlocks(player: Player)
 		return
 	end
 	local picks = table.clone(own)
+	unchecked[player] = true
 	Unlocks.whenLoaded(player, function(unlocks)
 		local current = slots[player]
 		if not current then
 			return
 		end
+		unchecked[player] = nil
 		if WeaponService.weaponOf(player) == weapon and not UnlockRules.has(unlocks, weapon) then
 			warn(`[LoadoutService] {player.Name} joined with locked weapon {weapon}`)
 			WeaponService.equip(player, Config.DEFAULT_WEAPON)

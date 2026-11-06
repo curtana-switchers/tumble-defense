@@ -136,6 +136,10 @@ function TutorialHints.start()
 			return
 		end
 		lastPair = pair
+		-- Dropped unseen, so they may come again: the Wave change right after Phase would lose this phase's cards.
+		for _, item in queue do
+			queued[item.key] = nil
+		end
 		table.clear(queue)
 		shown = nil
 		panel.Visible = false

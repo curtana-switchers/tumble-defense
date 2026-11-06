@@ -659,7 +659,9 @@ function DefenseService.sell(player: Player, defense: Model): boolean
 	end
 	local owned = defense:GetAttribute(ATTR.Owner) == player.UserId
 	local spent = defense:GetAttribute(ATTR.Spent) :: number
-	local fresh = defense:GetAttribute(ATTR.Fresh) == true
+	-- Fresh pays back all it cost only to its owner: a teammate salvaging a departed player's defense gets its
+	-- sell value, not their payment (a one-time trap's shop price included).
+	local fresh = defense:GetAttribute(ATTR.Fresh) == true and owned
 	local bought = defense:GetAttribute(ATTR.Bought) :: number?
 	local refund = BuildRules.refund(spent, hp, maxHp, fresh, bought)
 	if
@@ -753,7 +755,8 @@ function DefenseService.repairAllCost(player: Player): (number, number)
 		cost += entry.cost
 	end
 	for defense, repair in repairs do
-		if repair.player == player and defense:GetAttribute(ATTR.Owner) == player.UserId then
+		-- By UserId: a repair paid before a rejoin belongs to the old Player object.
+		if repair.player.UserId == player.UserId and defense:GetAttribute(ATTR.Owner) == player.UserId then
 			count += 1
 		end
 	end
@@ -768,7 +771,8 @@ function DefenseService.repairAll(player: Player): number
 	end
 	local fixed = 0
 	for defense, repair in table.clone(repairs) do
-		if repair.player == player and defense:GetAttribute(ATTR.Owner) == player.UserId then
+		-- By UserId: a repair paid before a rejoin belongs to the old Player object.
+		if repair.player.UserId == player.UserId and defense:GetAttribute(ATTR.Owner) == player.UserId then
 			defense:SetAttribute(ATTR.Hp, defense:GetAttribute(ATTR.MaxHp))
 			finishRepair(defense, repair)
 			fixed += 1

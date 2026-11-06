@@ -113,6 +113,7 @@ function PickMenu.new(gui: ScreenGui): Menu
 			-- UnlockMenu toasts the new form.
 			request:FireServer(picked)
 			picked = nil
+			refresh()
 		end
 	end)
 	player:GetAttributeChangedSignal(PickRules.ATTR.Pick):Connect(refresh)

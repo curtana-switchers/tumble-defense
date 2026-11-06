@@ -153,7 +153,7 @@ function WeaponService.equip(player: Player, weapon: Types.WeaponId)
 	end
 	holder.weapon = weapon
 	holder.equips += 1
-	holder.nextAttackAt = 0
+	-- The cooldown carries over: swapping back and forth must not attack faster than the weapons allow.
 	holder.step = nil
 	holder.thrownOut, holder.queued = false, nil
 	player:SetAttribute(WeaponRules.ATTR.Weapon, weapon)

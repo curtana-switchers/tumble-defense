@@ -25,7 +25,9 @@ function KeepIt.start(ended: ((Player) -> boolean)?)
 		end
 		local id = data.keepIt
 		data.keepIt = ""
-		if id == "" or not Unlocks.grant(player, id, "KeepIt") then
+		if id ~= "" and Unlocks.grant(player, id, "KeepIt") then
+			table.insert(data.kept, id)
+		else
 			-- Nothing left to unlock (owned since): the receipt is still taken, so Roblox stops retrying it.
 			warn(`[KeepIt] {player.Name}'s Keep It had nothing to unlock ("{id}")`)
 		end
@@ -42,6 +44,8 @@ function KeepIt.start(ended: ((Player) -> boolean)?)
 			or not table.find(BoostRules.decode(player:GetAttribute(BoostRules.ATTR.KeepIt)), id :: string)
 			or table.find(data.unlocks, id :: string)
 			or Marketplace.pending("KeepIt", player)
+			-- A bought Keep It whose receipt is late still unlocks `keepIt`: don't swap the pick under it.
+			or Marketplace.awaitingReceipt("KeepIt", player)
 		then
 			return
 		end

@@ -45,6 +45,8 @@ local passHandlers: { [string]: { PassHandler } } = {}
 local passes: { [Player]: { [string]: boolean } } = {}
 -- Player -> product key -> os.clock() until which that player's prompt counts as pending.
 local prompts: { [Player]: { [string]: number } } = {}
+-- Player -> product key -> true once bought here and until its receipt is granted (no time limit, unlike `prompts`).
+local unreceipted: { [Player]: { [string]: boolean } } = {}
 local listening = false
 
 local function keyOf(list: { [string]: Types.Product }, id: number): string?
@@ -81,6 +83,9 @@ local function grant(player: Player, key: string, source: Source): boolean
 	end
 	if result == true then
 		hold(player, key, nil)
+		if unreceipted[player] then
+			unreceipted[player][key] = nil
+		end
 		print(`[Marketplace] granted {key} to {player.Name} ({source})`)
 		Analytics.event(player, "ProductGranted", 1, { key, source })
 		player:SetAttribute(Products.GRANTED_AT, workspace:GetServerTimeNow())
@@ -146,6 +151,12 @@ function Marketplace.pending(key: string, player: Player?): boolean
 		end
 	end
 	return false
+end
+
+-- Whether `player` bought product `key` on this server and its receipt hasn't been granted yet (however long
+-- that takes). For products whose receipt reads a choice saved before the prompt (Keep It).
+function Marketplace.awaitingReceipt(key: string, player: Player): boolean
+	return unreceipted[player] ~= nil and unreceipted[player][key] == true
 end
 
 -- Studio only: grants product `key` to `player` shortly, as if a receipt had come in from `source`.
@@ -272,6 +283,10 @@ function Marketplace.start()
 		if player and key and Marketplace.pending(key, player) then
 			hold(player, key, if purchased then Config.PURCHASE_RECEIPT_WAIT else nil)
 		end
+		if player and key and purchased then
+			unreceipted[player] = unreceipted[player] or {}
+			unreceipted[player][key] = true
+		end
 	end)
 	if RunService:IsStudio() then
 		local debugGrant = Instance.new("BindableEvent")
@@ -288,6 +303,7 @@ function Marketplace.start()
 	Players.PlayerRemoving:Connect(function(player)
 		passes[player] = nil
 		prompts[player] = nil
+		unreceipted[player] = nil
 	end)
 end
 
