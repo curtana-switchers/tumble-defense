@@ -1,9 +1,9 @@
 --!strict
 -- The lobby's training yard on this client (TrainingService sets the LocalPlayer's Training attribute while they stand
--- in it): there the match's shoulder camera, crosshair and attacks (CameraController, WeaponController,
--- WeaponAnimator) are on, the cursor free while a lobby menu is open (`menuOpen`), and a WEAPON YARD panel under the top
--- right bar shows the held weapon's readout (RangeRules.weaponAttr: damage, hits, DPS) with Reset
--- (RequestRangeReset) and the cursor hint. Outside it Roblox's own camera is back.
+-- in it): there the cursor locks, the crosshair and attacks (WeaponController, WeaponAnimator) are on, the cursor free
+-- while a lobby menu is open (`menuOpen`), and a WEAPON YARD panel under the top right bar shows the held weapon's
+-- readout (RangeRules.weaponAttr: damage, hits, DPS) with Reset (RequestRangeReset) and the cursor hint. The
+-- match's shoulder camera (CameraController) is on everywhere in the lobby.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -37,7 +37,6 @@ function TrainingController.start(menuOpen: () -> boolean)
 		return player:GetAttribute(ATTR) == true
 	end
 	CameraController.start({
-		enabled = training,
 		lockable = training,
 		aimable = training,
 	})

@@ -1,6 +1,6 @@
 --!strict
--- Third-person camera over the right shoulder (both places; what differs comes in `Options`: the lobby turns it on
--- only in the training yard, and gives Roblox's own camera back outside it). The living character always faces
+-- Third-person camera over the right shoulder, everywhere in both places (what differs comes in `Options`: the
+-- lobby locks the cursor and aims only in the weapon yard). The living character always faces
 -- where the camera looks. While `lockable` (the match: the build and combat phases) the mouse locks to the crosshair at screen center, unless left Ctrl has freed it
 -- (a toggle; Alt opens the Windows menu and beeps) or a menu is open (`setMenuOpen`: BuildController's B menu,
 -- ShopMenu).
@@ -124,8 +124,6 @@ local function weaponStats(player: Player): Types.WeaponStats?
 end
 
 export type Options = {
-	-- False hands the camera, cursor and turning back to Roblox (the lobby outside the yard).
-	enabled: () -> boolean,
 	-- True while the cursor locks to the crosshair unless freed.
 	lockable: () -> boolean,
 	-- True while the touch Aim button shows.
@@ -134,13 +132,9 @@ export type Options = {
 
 function CameraController.start(options: Options)
 	local player = Players.LocalPlayer
-	-- Roblox's own zoom and field of view, given back while disabled.
-	local plain = {
-		min = player.CameraMinZoomDistance,
-		max = player.CameraMaxZoomDistance,
-		fov = workspace.CurrentCamera.FieldOfView,
-	}
-	local on = false
+	-- Never first person: a menu opened there would leave the cursor stuck.
+	player.CameraMinZoomDistance = Config.CAMERA_MIN_ZOOM
+	player.CameraMaxZoomDistance = Config.CAMERA_MAX_ZOOM
 	local blend = 0
 	local aimButton = TouchControls.add("Aim", "Second")
 	aimButton.Text = "AIM"
@@ -159,27 +153,6 @@ function CameraController.start(options: Options)
 		local camera = workspace.CurrentCamera
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local enabled = options.enabled()
-		if enabled ~= on then
-			on = enabled
-			player.CameraMinZoomDistance = if on then Config.CAMERA_MIN_ZOOM else plain.min
-			player.CameraMaxZoomDistance = if on then Config.CAMERA_MAX_ZOOM else plain.max
-			if not on then
-				camera.FieldOfView = plain.fov
-				if humanoid then
-					humanoid.AutoRotate = true
-				end
-				if locked then
-					UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-				end
-				aiming, locked, lockable, blend, touchAim = false, false, false, 0, false
-				kickPitch, kickYaw, appliedPitch, appliedYaw = 0, 0, 0, 0
-				aimButton.Visible = false
-			end
-		end
-		if not on then
-			return
-		end
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local stats = weaponStats(player)
 		local alive = humanoid ~= nil and humanoid.Health > 0 and root ~= nil and root:IsA("BasePart")

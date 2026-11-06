@@ -89,9 +89,6 @@ local function fighting(): boolean
 	return phase() == "Build" or phase() == "Combat"
 end
 CameraController.start({
-	enabled = function()
-		return true
-	end,
 	lockable = fighting,
 	aimable = function()
 		return phase() == "Combat"
