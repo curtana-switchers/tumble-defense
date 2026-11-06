@@ -1,7 +1,7 @@
 --!strict
 -- A lobby loadout stall: its prompt (E) opens the loadout menu (LoadoutMenu), which closes again once the player
--- walks Config.LOADOUT_STALL_RANGE studs away. The prompt hides while the menu is open. A gnome Shopkeeper tinkers
--- behind its counter and waves when the player opens it.
+-- walks Config.LOADOUT_STALL_RANGE studs away. The prompt hides while the menu is open. A gnome Shopkeeper (the
+-- Armorer) sharpens a sword behind its counter and waves when the player opens it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -23,7 +23,7 @@ return function(stall: Instance): () -> ()
 	prompt.MaxActivationDistance = PROMPT_DISTANCE
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = stall
-	local keeper, removeKeeper = Shopkeeper.atCounter(stall)
+	local keeper, removeKeeper = Shopkeeper.atCounter(stall, "Armorer")
 
 	local watch: RBXScriptConnection? = nil
 	local function stopWatching()
