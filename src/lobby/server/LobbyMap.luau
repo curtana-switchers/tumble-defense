@@ -4,7 +4,7 @@
 -- behind an archway whose sign (LobbySign, drawn by the client) faces the hub. Every label is such a sign board in
 -- the world (no floating text). The hub holds the spawn on a brass gear
 -- inlay, the loadout stall (LoadoutStall), the unlock, daily goals and season kiosks (LobbyKiosk) and the leaderboard
--- (LeaderboardBoard). A spoke holds a queue pad (QueuePad), the VIP lounge (behind a gold VipGate only VIP pass
+-- (LeaderboardBoard) and its toys (LobbyPlay). A spoke holds a queue pad (QueuePad), the VIP lounge (behind a gold VipGate only VIP pass
 -- owners walk through), the Style and Shop kiosks, the training yard (its
 -- TrainingYard zone and the training dummies, in `Workspace.EnemyVisuals` where weapons aim: TrainingService), or a
 -- closed gate until its task builds it. Spoke angles run clockwise seen from above, 0 pointing -Z (the way the spawn faces).
@@ -17,6 +17,8 @@ local GeometryService = game:GetService("GeometryService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
+
+local LobbyPlay = require(script.Parent.LobbyPlay)
 
 local LobbyMap = {}
 
@@ -767,6 +769,7 @@ local function hub()
 	board.Transparency = 1
 	board.CanCollide, board.CanQuery, board.CanTouch, board.CastShadow = false, false, false, false
 	board:AddTag("LeaderboardBoard")
+	LobbyPlay.build(model)
 end
 
 -- Builds the lobby into Workspace (call before anything waits for `Workspace.Lobby`).

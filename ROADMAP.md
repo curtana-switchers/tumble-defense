@@ -290,7 +290,14 @@ Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; diff
 - [x] 0.5.2.3 The Testing Range wing's archway sign reads TEST LEVELS (user 2026-11-06: it holds the Testing Range and Tinker's Keep); its pads keep their names. MCP: sign fits, no errors
 - [x] 0.5.3.0 Shopkeepers at each kiosk, in the match shopkeeper's style: the same gnome (Shopkeeper, now shared) behind the loadout stall and every kiosk, waving when opened. MCP: all six clear of counter and awning, animating, 0 z-fights, match stall unchanged, no errors
 - [x] 0.5.3.1 Each kiosk its own shopkeeper variant (user 2026-11-06): colours, hat, hair and a job of his own; the Shop keeps the match's Tinker. MCP: previews of all six, all animate in the lobby, 0 z-fights, match stall unchanged, no errors
-- [ ] 0.5.4.0 Things to do and decoration in the lobby (a friend of the user's raised it twice): ideas with the user first
+- [x] 0.5.4.0 Things to do in the lobby (a friend of the user's raised it twice; user 2026-11-06: all in the hub, none in the wings; gameplay first, then decorate around it): the bounce corner in the free slot between the Map2 and Weapon Yard gates, a Swinging Log on a frame and a chain of Spring Pads into a hay pile, all on the client (tumble the local player, poses timed by server time). MCP: pads chain 33 → 43 → 51 into the hay, the log knocks and tumbles (up again in 1 s), 0 new z-fights, no errors
+- [ ] 0.5.4.1 Goblin Bowling in the free slot between the Test Levels and Map3 gates: knock straw goblins into a pit, best score on a sign
+- [ ] 0.5.4.2 Dome climb from the free slot between the Weapon Yard and Style gates: crates and the dome's ribs up to a perch
+- [ ] 0.5.4.3 Seats: benches, a campfire ring and counter stools players sit on
+- [ ] 0.5.4.4 Decoration: a hub centrepiece (a Core statue with tumbling goblins) round the spawn
+- [ ] 0.5.4.5 Decoration: workshop clutter (crates, barrels, gears, half-built traps), clear of paths and cameras
+- [ ] 0.5.4.6 Decoration: a banner per map over its archway, a trophy wall
+- [ ] 0.5.4.7 Ambient life: goblin sweepers that tumble when bumped, hub sounds
 - [ ] 🎮 Checkpoint: the new lobby
 - [ ] 0.5.5.0 Map framework: several Survival maps (map list, a pad per map spoke, each map's waves and build), ready for Castle Keep
 - [ ] 0.5.6.0 Checkpoints: attackable sub-objectives enemies must destroy before moving on toward the Core (design with the user), first on Tinker's Keep

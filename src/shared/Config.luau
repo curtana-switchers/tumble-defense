@@ -2872,6 +2872,21 @@ Config.SCENERY = {
 	flockSpeed = 24, -- studs/s
 }
 
+-- The lobby's bounce corner (LobbyPlay, BouncePad, LobbyLog): toys that tumble players like the traps tumble
+-- goblins. Studs and studs/s unless noted.
+Config.LOBBY_PLAY = {
+	padGap = 0.4, -- seconds before the same pad launches you again
+	padPop = 0.25, -- seconds a pad's springs take to pop up and settle
+	logPeriod = 3.2, -- seconds for a full swing there and back
+	logAngle = 0.9, -- radians the log swings out each way
+	logReach = 1.6, -- how near the log's surface your middle must come to be hit
+	logPush = 55, -- the knock along the swing
+	logLift = 30, -- and up
+	logSpin = 6, -- radians/s of tumble
+	logGap = 1.2, -- seconds before the log can hit you again
+	tumble = 1.1, -- seconds a knocked player stays down
+}
+
 -- Sound effects (Sounds.play). Our own, made by scripts/gen_sounds.py into assets/sounds/ and uploaded;
 -- "" = silent. Frequent sounds sit quieter.
 -- Every sound effect's volume is scaled by this (playtest 2026-11-05: all effects a little loud).

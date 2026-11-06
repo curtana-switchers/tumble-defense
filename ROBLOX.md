@@ -75,6 +75,8 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 | `LobbyKiosk` | lobby part | Opens the lobby menu in its `Menu` attribute (`Unlocks`, `Daily`, `Cosmetics`, `Shop`; E prompt, client-made) |
 | `LobbySign` | lobby part | A spoke's sign, drawn by the client on its front (-Z): `Title`, optional `Icon` (an Icons kind) and `Note` |
 | `LeaderboardBoard` | lobby marker volume | A leaderboard board, built by the client inside it with its front (-Z) toward players; its bottom 2 studs above the floor (posts reach down) |
+| `BouncePad` | lobby part | A bounce corner pad's trigger box (LobbyPlay), in its Spring Pad model: pops when a player comes in, throws the local player at its `Launch` velocity |
+| `LobbyLog` | lobby model | The bounce corner's Swinging Log (LobbyPlay): swung by server time on each client, knocks the local player over |
 
 ## Naming
 - Modules, components, services, types: PascalCase. Locals and functions: camelCase. Constants: UPPER_SNAKE.
