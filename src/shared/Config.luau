@@ -2836,7 +2836,7 @@ Config.ANALYTICS_STUDIO_LOG = false
 -- Volumes sit under the effects so music never covers them.
 Config.MUSIC = {
 	LobbyMusic = { id = "116965490618868", volume = 0.3 }, -- lo-fi, the lobby
-	MatchAmbience = { id = "80548820131233", volume = 0.35 }, -- breeze, leaves, birds, the whole match
+	MatchAmbience = { id = "76197063670891", volume = 0.35 }, -- breeze and birds (MatchBreeze), the whole match
 	CombatMusic = { id = "126576815637679", volume = 0.28 }, -- cheerful, over the ambience in combat
 } :: { [string]: { id: string, volume: number } }
 -- Seconds a track takes to fade fully in or out.
@@ -2909,8 +2909,8 @@ Config.SOUNDS = {
 	SwordWhack = { id = "116848640384306", volume = 0.6, pitch = 1 },
 	WandZap = { id = "131769328240982", volume = 0.25, pitch = 1 },
 	BowTwang = { id = "90381682846702", volume = 0.5, pitch = 1 },
-	-- Longbow loosing: an airy whoosh only (stand-in: the sword swish, lower, until batch 0.4.19.2 is imported).
-	BowLoose = { id = "90698378197792", volume = 0.45, pitch = 0.7 },
+	-- Longbow loosing: an airy whoosh only.
+	BowLoose = { id = "123227635779639", volume = 0.45, pitch = 1 },
 	-- Goblin Archer arrows (stand-ins: the Longbow's twang, lower; a Barricade knock where one lands).
 	ArcherLoose = { id = "90381682846702", volume = 0.45, pitch = 0.8 },
 	ArrowThunk = { id = "76379580176167", volume = 0.35, pitch = 1.4 },

@@ -1,7 +1,7 @@
 --!strict
 -- Each player's rewards inbox (RewardRules): run rewards banked but not accepted yet, saved in the profile
 -- (`rewards`) and mirrored as RewardRules.ATTR.Rewards. ProgressService adds each bank (`add`); the player's Accept
--- tap (RequestAcceptRewards, both places) empties it. The rewards themselves were saved when banked.
+-- tap in the lobby's rewards panel (RequestAcceptRewards) empties it. The rewards themselves were saved when banked.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)

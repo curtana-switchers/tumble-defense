@@ -5,20 +5,15 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 ## Decisions
 - **Shop fill** (0.4.12.0): a new account owns 1 trap, so offers repeat unlocked forms to fill 3. Bigger roster in M5; decide after some playtesting whether new accounts need more (user 2026-11-05).
 
-- **End screen Accept** (0.4.19.6): drop the Accept button from the match end screen (rewards shown as a notice only) and take them in from the lobby's Rewards panel, or auto-accept on leaving the match? Default if unanswered: no Accept in the match, rewards auto-taken when the end screen closes, the lobby panel only for runs left early.
-
-## To import (Asset Manager, then send Claude the ids)
-- Batch `assets/sounds/0.4.19.2/`: `MatchBreeze` (into `Config.MUSIC.MatchAmbience`) and `BowLoose` (into `Config.SOUNDS.BowLoose`, pitch back to 1).
-
 ## To do on the Creator dashboard (before launch)
 - 51 developer products, ids into `Config.PRODUCTS`: 45 theme products (9 themes x Bundle, Confetti, Core, Weapons, Traps; suggested Confetti 49, Core 79, Weapon Skins 99, Trap Skins 199, Bundle 299) into `themeIds`; 6 emotes (Dance, Bow, Flex, Tumble, Shrug, Laugh; 49 each) into `emoteIds`.
 - Season pass `Season1` (a new pass each season, old one off sale at its end).
 - Set the real release Monday in `Config.SEASON.start` (now the placeholder 2026-11-02).
 
 ## Playtests
+- 🎮 0.4.19.3: the end screen shows your rewards with no Accept; back in the lobby the Rewards panel shows them with Accept, which closes it; the new ambience (no leaves) and bow whoosh.
 - 🎮 0.4.19.2: no attacks outside the Training yard or with the click that places a trap; boomerang at close goblins while strafing; sword and bow sounds, softer effects, no late first sound; the Emote button icon; birds on treetops; "Joining match..." when a party starts; tips hidden behind the shop.
 - 🎮 0.4.18.9: the trees, birds and leaves around Tinker's Keep, the Testing Range and the lobby (from inside the walls too); a flock flying over now and then; still smooth on a phone.
-- 🎮 0.4.18.7: finish a run and tap Accept on the end screen (phone and PC); let the timer run out once, and leave a run early once: the lobby should then show the Rewards panel.
 - 🎮 0.4.18.5: lo-fi in the lobby; breeze and birds in the build phase; the cheerful track fading in at combat and out after; volumes against the effects; the new Music setting; whether any loop's seam or repetition stands out.
 - 🎮 0.4.18.4: reach a season tier (toast and its sound), the Season bar on the end screen on a phone, the Season kiosk beside Daily Goals.
 - 🎮 Retest the Testing Range with 2+ players (2026-11-05 it seemed glitchy, but a loose ethernet cable may explain it). If it's still glitchy, describe what you saw and Claude checks replication.

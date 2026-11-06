@@ -3,7 +3,7 @@
 -- XP (a title, a bar that fills up, and on a level-up a gold LEVEL UP! line with the reward track's payout and a
 -- chime), the season (tier, XP into the next and gained, gold when a tier was reached), then the forms (each form's
 -- bar, level and XP gained, most gained first; past the cap the bar fills toward the next mastery star; a chime when
--- one rose). The end screen and the lobby's rewards panel show it once the player taps Accept.
+-- one rose). The match end screen and the lobby's rewards panel show it.
 local Config = require(script.Parent.Config)
 local Icons = require(script.Parent.Icons)
 local LevelRules = require(script.Parent.LevelRules)
@@ -31,28 +31,6 @@ export type View = {
 }
 
 local RewardsView = {}
-
--- The totals shown before Accept: account XP, form XP and Cogs.
-function RewardsView.totals(inbox: RewardRules.Inbox): { Icons.TagRow }
-	local rows: { Icons.TagRow } = {}
-	if inbox.accountGained > 0 then
-		table.insert(rows, { icon = "Xp", text = `+{inbox.accountGained}` })
-	end
-	local forms = 0
-	for _, gain in inbox.forms do
-		forms += gain.gained
-	end
-	if forms > 0 then
-		table.insert(rows, { icon = "Level", text = `+{forms} form XP` })
-	end
-	if inbox.cogs > 0 then
-		table.insert(rows, { icon = "Cog", text = `+{inbox.cogs}`, color = COLOR.Coin })
-	end
-	if #rows == 0 then
-		table.insert(rows, { icon = "Season", text = `+{inbox.seasonXp - inbox.seasonFrom}` })
-	end
-	return rows
-end
 
 -- Rows shown in a column of `parent` from (`x`, `y`), `width` wide, at most `formRows` form bars.
 function RewardsView.new(parent: Instance, x: number, y: number, width: number, formRows: number): View

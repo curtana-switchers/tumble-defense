@@ -1,9 +1,9 @@
 --!strict
 -- The rewards inbox: what runs banked (form XP, account XP and Cogs with the reward track levels reached, season XP)
--- that the player hasn't accepted yet (playtest 2026-11-05). The rewards are already saved; the inbox only says what
--- to show. Saved in the profile (`rewards`, Common.RewardInbox) and mirrored as the player attribute ATTR.Rewards
--- (JSON). The end screen and the lobby's rewards panel show it behind an Accept tap (RewardsView), which empties it
--- (RequestAcceptRewards). Several runs merge: gains add up, saved totals take the latest. Pure logic.
+-- that the player hasn't seen in the lobby yet (playtest 2026-11-05). The rewards are already saved; the inbox only
+-- says what to show. Saved in the profile (`rewards`, Common.RewardInbox) and mirrored as the player attribute
+-- ATTR.Rewards (JSON). The end screen shows it (RewardsView); the lobby's rewards panel shows it with an Accept, which
+-- empties it (RequestAcceptRewards). Several runs merge: gains add up, saved totals take the latest. Pure logic.
 local HttpService = game:GetService("HttpService")
 
 local AccountRules = require(script.Parent.AccountRules)

@@ -1,11 +1,11 @@
 --!strict
 -- Shows the match result (win, loss or surrender), the wave it ended on, the team's score, the match stats'
--- highlights (StatsRules.highlights), the rewards (playtest 2026-11-05): the player's rewards inbox (RewardRules.ATTR.
--- Rewards: this run's banked XP, Cogs and levels, plus any older ones not accepted yet) waits behind an Accept tap
--- ([E]) that empties it (RequestAcceptRewards) and reveals it (RewardsView; "FORMS x2" with an XP multiplier,
--- BoostRules.ATTR.XpMultiplier); what banks after that (an XP Boost bought here) is accepted and added to what shows.
--- Not accepted before the teleport, it shows in the lobby (RewardsPanel). A Stats button opens all the stats
--- (StatsView), and the countdown back to the lobby.
+-- highlights (StatsRules.highlights), the rewards: the player's rewards inbox (RewardRules.ATTR.Rewards: this run's
+-- banked XP, Cogs and levels, plus any older ones not seen in the lobby yet), already saved, shown straight away
+-- with no Accept (user 2026-11-05; RewardsView, "FORMS x2" with an XP multiplier, BoostRules.ATTR.XpMultiplier),
+-- what banks later (an XP Boost bought here) added as it comes. The lobby's rewards panel (RewardsPanel) shows them
+-- again behind its Accept, which empties the inbox. A Stats button opens all the stats (StatsView), and the
+-- countdown back to the lobby.
 -- Above that, Robux buttons: Keep It for each Preview form placed this run (BoostRules.ATTR.KeepIt, RequestKeepIt;
 -- "kept" once unlocked) and the XP Boost and Party XP Boost (RequestXpBoost), which count for this run too.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
@@ -34,7 +34,6 @@ local BOOSTS = { "XpBoost", "PartyXpBoost" }
 local COLOR = Ui.COLOR
 local BUY_KEY = Enum.KeyCode.Y
 local DECLINE_KEY = Enum.KeyCode.N
-local ACCEPT_KEY = Enum.KeyCode.E
 local WIDTH = 720
 -- Each column's width; the left one's lines: title, detail, score, then the highlights.
 local COLUMN = (WIDTH - 2 * Ui.PAD - Ui.GAP) / 2
@@ -47,11 +46,9 @@ local SCORE_Y = DETAIL_Y + DETAIL_HEIGHT
 local SCORE_HEIGHT = 30
 local HIGHLIGHT_Y = SCORE_Y + SCORE_HEIGHT + 4
 local HIGHLIGHT_HEIGHT = 22
--- The right column: the rewards (RewardsView, at most XP_ROWS form bars), or before Accept their totals over the
--- Accept button.
+-- The right column: the rewards (RewardsView, at most XP_ROWS form bars).
 local XP_Y = Ui.PAD
 local XP_ROWS = 4
-local TEASER_HEIGHT = 30
 -- The buy-in offer (title and detail across the panel): its line and buttons under the detail line.
 local OFFER_Y = SCORE_Y + 2
 local OFFER_BUTTONS_Y = OFFER_Y + 30
@@ -107,20 +104,9 @@ function EndScreen.start()
 			columnTag(`Highlight{i}`, Ui.PAD, HIGHLIGHT_Y + (i - 1) * HIGHLIGHT_HEIGHT, HIGHLIGHT_HEIGHT, "Small")
 	end
 	local rewardsView = RewardsView.new(panel, RIGHT_X, XP_Y, COLUMN, XP_ROWS)
-	local teaser = Icons.tagList(panel, "RewardTotals", "Title", true)
-	teaser.frame.Position = UDim2.fromOffset(RIGHT_X, XP_Y)
-	teaser.frame.Size = UDim2.fromOffset(COLUMN, TEASER_HEIGHT)
-	local teaserList = teaser.frame:FindFirstChildOfClass("UIListLayout") :: UIListLayout
-	teaserList.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	local acceptButton = Ui.button(panel, "Accept", nil, "Title")
-	Ui.paint(acceptButton, COLOR.Coin)
-	acceptButton.Position = UDim2.fromOffset(RIGHT_X, XP_Y + TEASER_HEIGHT + Ui.GAP)
-	acceptButton.Size = UDim2.fromOffset(COLUMN, Ui.TOUCH)
-	-- The inbox as it arrives, and once accepted what shows (later banks added to it); the right column's height.
+	-- The inbox as it arrives; whether its fills have played; the right column's height.
 	local inbox = RewardRules.empty()
-	local accepted: RewardRules.Inbox? = nil
-	-- False from an Accept until the server empties the inbox (the Accept taken).
-	local cleared = true
+	local revealed = false
 	local rightHeight = 0
 	-- Robux rows over the return line: Keep It buttons (made as forms come), then the two XP Boosts.
 	local requestKeep, requestBoost = Remotes.get("RequestKeepIt"), Remotes.get("RequestXpBoost")
@@ -235,50 +221,25 @@ function EndScreen.start()
 		local multiplier = player:GetAttribute(BoostRules.ATTR.XpMultiplier)
 		return if type(multiplier) == "number" and multiplier > 1 then `FORMS x{multiplier}` else "FORMS"
 	end
-	-- Before Accept: the totals over the button (nothing with an empty inbox); after: the rewards.
-	local function showRewards(reveal: boolean)
-		local shown = accepted
-		if shown then
-			rightHeight = rewardsView.show(shown, reveal, formsTitle())
-		elseif RewardRules.isEmpty(inbox) then
+	-- The rewards (nothing with an empty inbox); the fills and chimes play the first time they show at the end.
+	local function showRewards()
+		if RewardRules.isEmpty(inbox) then
 			rightHeight = 0
 		else
-			teaser.set(RewardsView.totals(inbox))
-			rightHeight = TEASER_HEIGHT + Ui.GAP + Ui.TOUCH
+			local reveal = not revealed and state:GetAttribute(ATTR.Phase) == "Ended"
+			revealed = revealed or reveal
+			rightHeight = rewardsView.show(inbox, reveal, formsTitle())
 		end
 		layoutResult()
 	end
-	local acceptRemote = Remotes.get("RequestAcceptRewards")
-	local function accept()
-		if accepted or RewardRules.isEmpty(inbox) or not gui.Enabled or state:GetAttribute(ATTR.Phase) ~= "Ended" then
-			return
-		end
-		accepted = inbox
-		cleared = false
-		acceptRemote:FireServer()
-		showRewards(true)
-	end
-	acceptButton.Activated:Connect(accept)
 	local function onInbox()
 		inbox = RewardRules.decode(player:GetAttribute(RewardRules.ATTR.Rewards))
-		local shown = accepted
-		if shown and RewardRules.isEmpty(inbox) then
-			cleared = true
-		elseif shown and not cleared then
-			-- Banked before the server took the Accept: the inbox still holds what shows, so it replaces it.
-			accepted = inbox
-			acceptRemote:FireServer()
-		elseif shown then
-			-- Banked after Accept (an XP Boost bought here): accepted too, and added to what shows.
-			RewardRules.merge(shown, inbox)
-			acceptRemote:FireServer()
-		end
-		showRewards(false)
+		showRewards()
 	end
 	player:GetAttributeChangedSignal(RewardRules.ATTR.Rewards):Connect(onInbox)
-	player:GetAttributeChangedSignal(BoostRules.ATTR.XpMultiplier):Connect(function()
-		showRewards(false)
-	end)
+	player:GetAttributeChangedSignal(BoostRules.ATTR.XpMultiplier):Connect(showRewards)
+	-- Banked before the phase turned Ended: show (and reveal) them now.
+	state:GetAttributeChangedSignal(ATTR.Phase):Connect(showRewards)
 	onInbox()
 	StatsView.onSnapshot(function(snapshot)
 		if state:GetAttribute(ATTR.Phase) == "Ended" then
@@ -314,8 +275,6 @@ function EndScreen.start()
 			choose(true)
 		elseif input.KeyCode == DECLINE_KEY then
 			choose(false)
-		elseif input.KeyCode == ACCEPT_KEY then
-			accept()
 		end
 	end)
 
@@ -348,11 +307,7 @@ function EndScreen.start()
 		for _, tag in highlightTags do
 			tag.frame.Visible = not offer and tag.label.Text ~= ""
 		end
-		local teasing = not offer and accepted == nil and not RewardRules.isEmpty(inbox)
-		teaser.frame.Visible = teasing
-		acceptButton.Visible = teasing
-		acceptButton.Text = `{Ui.key(ACCEPT_KEY.Name)}Accept`
-		rewardsView.setVisible(not offer and accepted ~= nil)
+		rewardsView.setVisible(not offer and not RewardRules.isEmpty(inbox))
 		scoreTag.frame.Visible = not offer
 		local unlocks = UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
 		for i, button in keepButtons do
