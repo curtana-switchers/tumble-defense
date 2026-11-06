@@ -18,7 +18,7 @@
 -- pitched with the aim like Shoot; the left hand holds the string drawn back with an arrow on it (solved each frame
 -- to reach it, `reachTo`), lets go at each shot, reaches forward for the string, nocks a new arrow and draws again
 -- before the next (WeaponModel.poseBow). While the player moves, the legs and the root's hops,
--- lunges and spins fade back to Roblox's walk; standing still keeps the full-body moves. Emotes (EmoteMoves, from
+-- lunges and spins fade back to Roblox's walk (or StrafeAnimator's sidestep and backpedal); standing still keeps the full-body moves. Emotes (EmoteMoves, from
 -- the player attributes EmoteMoves.ATTR) play over everything instead, the held weapon hidden, for every player
 -- with no weapon too (the lobby); moving, jumping, attacking or going down ends one (`onEmoteEnded` hears the
 -- user's own end).
@@ -29,6 +29,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local EmoteMoves = require(ReplicatedStorage.Shared.EmoteMoves)
 local Poses = require(ReplicatedStorage.Shared.Poses)
+local StrafeAnimator = require(ReplicatedStorage.Shared.StrafeAnimator)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponModel = require(ReplicatedStorage.Shared.WeaponModel)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
@@ -634,6 +635,7 @@ local function animate(player: Player, now: number, dt: number)
 	if not character or emote(player, character, now) then
 		return
 	end
+	StrafeAnimator.animate(player, character, dt)
 	-- No pose without the weapon in hand: the lobby's Weapon attribute is the loadout pick, held only in the yard.
 	local weapon = WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
 	local tool = character:FindFirstChild(WeaponModel.TOOL_NAME)
@@ -741,6 +743,7 @@ function WeaponAnimator.start()
 		walking[player] = nil
 		emoteEnded[player] = nil
 		hiddenTools[player] = nil
+		StrafeAnimator.forget(player)
 	end)
 end
 
