@@ -21,6 +21,7 @@
 -- when their text changes. Enemies off-screen aren't posed, and further ones are posed less often
 -- (Config.ENEMY_NEAR_ANIM_DISTANCE, ENEMY_FAR_ANIM_DISTANCE; closer in low detail, Detail).
 -- The visual is local to this client; the server only has the tagged Folder.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -40,6 +41,7 @@ local EliteLook = require(script.Parent.Parent.EliteLook)
 local EnemyLook = require(script.Parent.Parent.EnemyLook)
 local MatchHud = require(script.Parent.Parent.Controllers.MatchHud)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local WeaponSounds = require(ReplicatedStorage.Shared.WeaponSounds)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local FlowField = require(ReplicatedStorage.Shared.FlowField)
 local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
@@ -658,8 +660,11 @@ return function(instance: Instance): Types.Cleanup
 			Effects.burst(center, if newHp < hp then stats.color else ARMOR_COLOR, 6, 20, 0.6)
 			-- A weapon's own hit sound where it hurts (also on the defeating blow); armor still clanks. A crit plays it
 			-- higher and louder, on armor too.
-			local weapon = (Config.WEAPONS :: any)[attributes[ATTR.HitWeapon]]
-			local hitSound = if weapon and (newHp < hp or crit) then weapon.hitSound else nil
+			local weapon, by = attributes[ATTR.HitWeapon], attributes[ATTR.HitBy]
+			local hitter = if typeof(by) == "number" then Players:GetPlayerByUserId(by) else nil
+			local hitSound = if typeof(weapon) == "string" and (newHp < hp or crit)
+				then WeaponSounds.of(weapon, hitter).hit
+				else nil
 			if hitSound and crit then
 				Sounds.play(hitSound, center, Config.CRIT_SOUND.pitch, Config.CRIT_SOUND.loudness)
 			elseif hitSound then

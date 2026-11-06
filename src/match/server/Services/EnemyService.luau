@@ -685,6 +685,7 @@ function EnemyService.damage(
 	end
 	local before = toughness(enemy)
 	instance:SetAttribute(ATTR.HitWeapon, weapon)
+	instance:SetAttribute(ATTR.HitBy, if weapon and credit then credit.userId else nil)
 	instance:SetAttribute(ATTR.HitElement, element)
 	enemy.hurtAt = now()
 	if enemy.shield > 0 then

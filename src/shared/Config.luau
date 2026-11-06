@@ -1309,8 +1309,7 @@ Config.WEAPONS = {
 		},
 		color = Color3.fromRGB(230, 70, 90),
 		recoil = 1.5,
-		startSound = "HammerSwing",
-		strikeSound = "HammerSlam",
+		strikeSound = "HammerSlam", -- no swing whoosh (playtest 2026-11-05)
 		hitSound = "HammerHit",
 	},
 	-- Weak, quick punches and a sweep kick with a big knock, for fun.
@@ -1336,8 +1335,7 @@ Config.WEAPONS = {
 		},
 		color = Color3.fromRGB(255, 205, 160),
 		recoil = 1,
-		startSound = "PunchSwing",
-		strikeSound = "Punch",
+		startSound = "PunchSwing", -- a whoosh only, no bonk on a miss (playtest 2026-11-05)
 		hitSound = "PunchHit",
 	},
 	-- Two quick slashes, then a wider, harder third that Bruises.

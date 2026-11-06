@@ -46,16 +46,18 @@ local function now(): number
 	return workspace:GetServerTimeNow()
 end
 
--- `weapon` = the weapon whose hit this is (its clients play its hit sound).
+-- `credit` = whose hit this is (a weapon's: its clients play its hit sound, WeaponSounds).
 local function pop(
 	dummy: Dummy,
 	amount: number,
 	element: Types.Element?,
 	status: Types.StatusId?,
 	knocked: boolean,
-	weapon: Types.WeaponId?
+	credit: Types.Credit?
 )
-	RemoteService.fireAllClients("TrainingHit", dummy.model, amount, element, dummy.crit, status, knocked, weapon)
+	local weapon = credit and Config.WEAPONS[credit.form] and credit.form
+	local by = if weapon and credit then credit.userId else nil
+	RemoteService.fireAllClients("TrainingHit", dummy.model, amount, element, dummy.crit, status, knocked, weapon, by)
 end
 
 local targets: WeaponService.Targets = {
@@ -73,7 +75,7 @@ local targets: WeaponService.Targets = {
 	hit = function(instance, amount, element, _piercesArmor, credit)
 		local dummy = dummies[instance]
 		if dummy and amount > 0 then
-			pop(dummy, amount, element, nil, false, credit and credit.form)
+			pop(dummy, amount, element, nil, false, credit)
 			dummy.crit = false
 			WeaponReadout.record(credit, amount)
 		end

@@ -23,6 +23,7 @@ local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Effects)
 local Sounds = require(script.Parent.Sounds)
+local WeaponSounds = require(script.Parent.WeaponSounds)
 local TouchControls = require(script.Parent.TouchControls)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -711,8 +712,14 @@ function WeaponController.start(options: Options)
 		local origin = WeaponRules.aimOrigin(root.Position)
 		requestAttack:FireServer(aim, origin)
 		local flat = Vector3.new(aim.X, 0, aim.Z)
-		if stats.startSound then
-			Sounds.play(stats.startSound, root.Position)
+		local sounds = WeaponSounds.of(weapon, player)
+		local function strikeSound(at: Vector3)
+			if sounds.strike then
+				Sounds.play(sounds.strike, at)
+			end
+		end
+		if sounds.start then
+			Sounds.play(sounds.start, root.Position)
 		end
 		-- Each strike as it lands: a throw, a missile, an arrow, a tracer from the muzzle, or a kick and a flat disc
 		-- one range across.
@@ -720,13 +727,13 @@ function WeaponController.start(options: Options)
 			CameraController.kick(stats.recoil)
 			local hit = WeaponRules.framework(stats).hit
 			if hit == "Thrown" then
-				Sounds.play(stats.strikeSound, origin)
+				strikeSound(origin)
 				flyThrown(character, stats, aim, PerkRules.bounces(threads))
 			elseif hit == "Missile" then
-				Sounds.play(stats.strikeSound, origin)
+				strikeSound(origin)
 				flyMissile(character, stats, aim, (PerkRules.pierce(threads)))
 			elseif hit == "Arrow" then
-				Sounds.play(stats.strikeSound, origin)
+				strikeSound(origin)
 				flyArrow(character, stats, aim, (PerkRules.pierce(threads)))
 			elseif ray then
 				-- A burst follows the enemy aim assist picked, as the server does (WeaponRules.track).
@@ -738,7 +745,7 @@ function WeaponController.start(options: Options)
 				local length = math.min((shotTarget - start).Magnitude, stats.range)
 				local direction = (shotTarget - start).Unit
 				Effects.burst(start, stats.color, 3, 10, 0.4)
-				Sounds.play(stats.strikeSound, start)
+				strikeSound(start)
 				flash(
 					Vector3.new(0.25, 0.25, length),
 					CFrame.lookAt(start, start + direction) * CFrame.new(0, 0, -length / 2),
@@ -748,7 +755,7 @@ function WeaponController.start(options: Options)
 			else
 				local at = root.Position
 				local center = Vector3.new(at.X, at.Y - 2.5, at.Z) + flat.Unit * link.range / 2
-				Sounds.play(stats.strikeSound, at + flat.Unit * link.range / 2)
+				strikeSound(at + flat.Unit * link.range / 2)
 				flash(
 					Vector3.new(0.2, link.range, link.range),
 					CFrame.new(center) * CFrame.Angles(0, 0, math.pi / 2),

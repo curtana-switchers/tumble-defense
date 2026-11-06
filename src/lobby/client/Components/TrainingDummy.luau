@@ -2,6 +2,7 @@
 -- A lobby training dummy (LobbyMap, TrainingService): each hit on it (TrainingHit) pops its damage (gold and bigger
 -- for a crit), a burst in the element's colour and the weapon's hit sound, a status pops its name, and every hit or
 -- knock tilts it back on its post, springing upright again. Only this client moves it; the server's copy stays put.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -9,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(ReplicatedStorage.Shared.Effects)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local WeaponSounds = require(ReplicatedStorage.Shared.WeaponSounds)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 -- Numbers this big pop big (as on enemies).
@@ -43,7 +45,8 @@ return function(model: Instance): () -> ()
 			crit: unknown,
 			status: unknown,
 			knocked: unknown,
-			weaponId: unknown
+			weaponId: unknown,
+			by: unknown
 		)
 			if typeof(hit) ~= "Instance" or hit ~= figure or typeof(amount) ~= "number" then
 				return
@@ -61,11 +64,12 @@ return function(model: Instance): () -> ()
 					Effects.damageNumber(center + Vector3.new(0, radius, 0), amount, color, amount >= BIG_HIT)
 				end
 				Effects.burst(center, color, 6, 20, 0.6)
-				local weapon = if typeof(weaponId) == "string" then (Config.WEAPONS :: any)[weaponId] else nil
-				if weapon and crit == true then
-					Sounds.play(weapon.hitSound, center, Config.CRIT_SOUND.pitch, Config.CRIT_SOUND.loudness)
-				elseif weapon then
-					Sounds.play(weapon.hitSound, center)
+				local hitter = if typeof(by) == "number" then Players:GetPlayerByUserId(by) else nil
+				local hitSound = if typeof(weaponId) == "string" then WeaponSounds.of(weaponId, hitter).hit else nil
+				if hitSound and crit == true then
+					Sounds.play(hitSound, center, Config.CRIT_SOUND.pitch, Config.CRIT_SOUND.loudness)
+				elseif hitSound then
+					Sounds.play(hitSound, center)
 				end
 				speed += math.min(amount * TILT_PER_DAMAGE, TILT_MAX) * DAMPING
 			end

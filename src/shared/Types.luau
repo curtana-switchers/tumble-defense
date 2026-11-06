@@ -686,10 +686,10 @@ export type WeaponStats = {
 	color: Color3,
 	-- Camera kick per strike for the attacker, in degrees.
 	recoil: number,
-	-- Config.SOUNDS keys: as the attack starts (nil = none), with each strike, and where it hurts an enemy or a
-	-- training dummy (HitWeapon; in place of EnemyHit).
+	-- Config.SOUNDS keys: as the attack starts and with each strike (nil = none), and where it hurts an enemy or a
+	-- training dummy (HitWeapon; in place of EnemyHit). Played through WeaponSounds (a skin may swap them).
 	startSound: string?,
-	strikeSound: string,
+	strikeSound: string?,
 	hitSound: string,
 }
 
@@ -967,6 +967,8 @@ export type Cosmetic = {
 	product: string?,
 	-- Season n's (Config.SEASONS): earned on its tracks (saved), never sold.
 	season: number?,
+	-- A weapon skin's own sounds (Config.SOUNDS keys, "" = silent) in place of the weapon's (WeaponSounds).
+	sounds: { start: string?, strike: string?, hit: string? }?,
 }
 -- A cosmetic's particles (Config.SKIN_PARTICLES): `rate` a second from the part, living `lifetime` s, `size` studs,
 -- drifting out at `speed` and rising `rise` studs/s² (negative falls); `light` is the LightEmission.

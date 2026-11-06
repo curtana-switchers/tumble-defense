@@ -51,9 +51,9 @@ for id, stats in Config.WEAPONS do
 	for _, link in chain do
 		check(link.strikes or stats.strikes, link.interval or stats.interval)
 	end
-	assert(Config.SOUNDS[stats.strikeSound], `{id}: unknown strikeSound`)
+	assert(stats.strikeSound == nil or Config.SOUNDS[stats.strikeSound], `{id}: unknown strikeSound`)
 	assert(stats.startSound == nil or Config.SOUNDS[stats.startSound], `{id}: unknown startSound`)
-	assert(stats.hitSound == nil or Config.SOUNDS[stats.hitSound], `{id}: unknown hitSound`)
+	assert(Config.SOUNDS[stats.hitSound], `{id}: unknown hitSound`)
 	if Config.WEAPON_FRAMEWORKS[stats.framework].hit == "Thrown" then
 		assert(#stats.strikes == 1 and stats.chain == nil, `{id}: a Thrown weapon throws once per attack`)
 		assert(stats.bounces and stats.bounceReach, `{id}: a Thrown weapon needs bounces and a bounceReach`)
