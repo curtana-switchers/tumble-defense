@@ -310,9 +310,49 @@ local function nextBounce(
 	return best
 end
 
+-- On the way out, before its first hit: the body `boomerang` hasn't hit nearest its aim across the ground,
+-- within Config.THROWN_SEEK_ANGLE degrees of it (some of the body counts) and the rest of `range`, that `clear`
+-- says it can fly straight to, or nil. Forgiving aim: a throw curves onto a goblin it would just miss.
+local function seek(
+	boomerang: Boomerang,
+	range: number,
+	bodies: { BoomerangBody },
+	clear: (from: Vector3, to: Vector3) -> boolean
+): BoomerangBody?
+	local from = boomerang.position
+	local front = Vector3.new(boomerang.aim.X, 0, boomerang.aim.Z)
+	if front.Magnitude < 1e-3 then
+		return nil
+	end
+	local left = range - boomerang.travelled
+	local maxAngle = math.rad(Config.THROWN_SEEK_ANGLE)
+	local best, bestAngle, bestGap = nil, math.huge, math.huge
+	for _, body in bodies do
+		local offset = body.center - from
+		local across = Vector3.new(offset.X, 0, offset.Z)
+		local gap = offset.Magnitude - body.radius
+		if boomerang.hit[body.key] or gap > left then
+			continue
+		end
+		local angle = 0
+		if across.Magnitude > body.radius then
+			local off = math.acos(math.clamp(across.Unit:Dot(front.Unit), -1, 1))
+			angle = math.max(0, off - math.asin(body.radius / across.Magnitude))
+		end
+		if
+			angle <= maxAngle
+			and (angle < bestAngle or (angle == bestAngle and gap < bestGap))
+			and clear(from, body.center)
+		then
+			best, bestAngle, bestGap = body, angle, gap
+		end
+	end
+	return best
+end
+
 -- Moves `boomerang` on by `dt` seconds and returns the bodies it hit this step and whether it was caught. Out
--- along its aim up to `range` studs (`wall` gives where a move first meets the arena, or nil), it hits the first
--- body within `width` of it, then bounces at `speed` onto the nearest unhit body in sight within `reach`
+-- along its aim up to `range` studs (`wall` gives where a move first meets the arena, or nil), curving onto a
+-- body near the aim (seek), it hits the first body within `width` of it, then bounces at `speed` onto the nearest unhit body in sight within `reach`
 -- (`clear`), chasing it as it moves, up to `bounces` times; once out of range, blocked, out of bounces or of
 -- targets it flies home to `home` (the thrower's shoulders now), through walls, hitting nothing.
 function WeaponRules.boomerangStep(
@@ -339,6 +379,10 @@ function WeaponRules.boomerangStep(
 	end
 
 	local heading = boomerang.aim
+	if boomerang.target == nil and boomerang.hits == 0 then
+		local sought = seek(boomerang, stats.range, bodies, clear)
+		boomerang.target = sought and sought.key
+	end
 	if boomerang.target ~= nil then
 		local chased: BoomerangBody? = nil
 		for _, body in bodies do

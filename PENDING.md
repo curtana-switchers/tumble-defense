@@ -11,5 +11,6 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 - Set the real release Monday in `Config.SEASON.start` (now the placeholder 2026-11-02).
 
 ## Playtests
+- 🎮 0.4.19.6: chase goblins with the Boomerang; a throw up to ~25 degrees off curves onto the goblin; too forgiving, or locking onto the wrong goblin?
 - 🎮 M4 playtest (ROADMAP, after 0.4.19.7): everything since 0.4.13.0 not yet seen; the checkpoint list was ticked 2026-11-05 (most checked, fine).
 - 🎮 Retest the Testing Range with 2+ players (2026-11-05 it seemed glitchy, but a loose ethernet cable may explain it). If it's still glitchy, describe what you saw and Claude checks replication.

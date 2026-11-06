@@ -3337,6 +3337,9 @@ Config.THROWN_QUEUE = 0.4
 Config.THROWN_HOME_SPEED = 2
 Config.THROWN_CATCH = 2
 Config.THROWN_MAX_TIME = 4
+-- Degrees each side of its aim (across the ground) a thrown weapon on its way out curves onto an enemy it hasn't
+-- hit, within the rest of its range (user 2026-11-05: chasing a goblin needed a precise crosshair).
+Config.THROWN_SEEK_ANGLE = 25
 
 -- Magic missiles: seconds a missile takes to curve from its launch onto its target, the degrees each side of the
 -- aim it locks onto an enemy within, and how near (studs) the next target must be once its own is gone.
