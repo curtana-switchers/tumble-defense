@@ -2899,6 +2899,24 @@ Config.LOBBY_PLAY = {
 	fireSize = 4, -- the campfire's flames
 }
 
+-- The hub's goblin sweepers (SweeperRules, 0.5.4.7). Studs and seconds.
+Config.LOBBY_LIFE = {
+	sweepSpeed = 2.5, -- studs/s along its arc
+	sweepTurn = 1.4, -- seconds turning round at each end
+	stride = 2.2, -- steps a second
+	sweepStroke = 1.1, -- broom strokes (there and back) a second
+	bumpReach = 2.8, -- a player's root this near (flat) knocks it over
+	bumpHeight = 5, -- and no further above or below
+	bumpGap = 1, -- seconds after it's walking again before it can be knocked again
+	knock = 4, -- studs it's knocked
+	hop = 2.2, -- studs high it flies
+	tumbleHop = 0.7, -- seconds in the air
+	tumbleDown = 1.6, -- lying dazed
+	tumbleRise = 0.5, -- getting up
+	tumbleBack = 0.9, -- walking back to its arc
+	soundReach = 25, -- the camera this near hears its broom
+}
+
 -- Sound effects (Sounds.play). Our own, made by scripts/gen_sounds.py into assets/sounds/ and uploaded;
 -- "" = silent. Frequent sounds sit quieter.
 -- Every sound effect's volume is scaled by this (playtest 2026-11-05: all effects a little loud).
@@ -2955,6 +2973,12 @@ Config.SOUNDS = {
 	BoomerangThrow = { id = "126113097588570", volume = 0.5, pitch = 1 },
 	BoomerangWhirr = { id = "108798518589868", volume = 0.3, pitch = 1 },
 	BoomerangHit = { id = "124943164372567", volume = 1, pitch = 1 },
+	-- The lobby hub (stand-ins): a sweeper's broom stroke (the frost whoosh, quiet and high), a sweeper bumped (the
+	-- punch, high) and landing (the wall thud, high), and the campfire crackling (the zap crackle, low).
+	BroomSwish = { id = "139117173131230", volume = 0.1, pitch = 1.6 },
+	GoblinBump = { id = "77164777909556", volume = 0.4, pitch = 1.4 },
+	GoblinLand = { id = "116448031856969", volume = 0.4, pitch = 1.3 },
+	FireCrackle = { id = "107689883603961", volume = 0.15, pitch = 0.55 },
 	-- A knocked enemy hitting a wall.
 	WallThud = { id = "116448031856969", volume = 0.5, pitch = 1 },
 	WallSlam = { id = "116448031856969", volume = 0.9, pitch = 0.7 },

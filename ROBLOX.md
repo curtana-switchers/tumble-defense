@@ -80,6 +80,8 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 | `LobbySeat` | lobby Seat | A hub seat (LobbyPlay): unseen, no touch sitting; its E prompt (client-made) sits the local player (`Seat:Sit`), hidden while it's taken or you sit. `Kind`: `Campfire`, `Bench` or `Stool` |
 | `LobbyLog` | lobby model | The bounce corner's Swinging Log (LobbyPlay): swung by server time on each client, knocks the local player over |
 | `LobbyBanner` | lobby part | An archway banner's cloth (LobbyWalls): the client draws its `Icon` (an Icons kind) on its front (-Z) |
+| `LobbySweeper` | lobby model | A hub goblin sweeper (LobbyLife, SweeperRules): the client walks it along its arc by server time and plays the tumbles SweeperService starts |
+| `AmbientSound` | lobby part | Plays its `Sound` (Config.SOUNDS) at itself every `GapMin`-`GapMax` s while the camera is within `Reach` |
 
 ## Naming
 - Modules, components, services, types: PascalCase. Locals and functions: camelCase. Constants: UPPER_SNAKE.

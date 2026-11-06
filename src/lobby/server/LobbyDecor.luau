@@ -78,12 +78,25 @@ local function ear(side: number, at: Vector3, tilt: number): CFrame
 		* CFrame.fromMatrix(Vector3.zero, Vector3.new(0, 0, side), Vector3.yAxis)
 end
 
--- A bronze goblin, the match Goblin's shape (EnemyLook) with arms to its `hands` (-X hand first), in units of its
--- radius, body centre at `body` facing -Z. `grip` (same units) is where its Grip part sits, if it moves.
-local function goblin(parent: Instance, body: CFrame, hands: { Vector3 }, grip: Vector3?, motion: string?): Model
+-- A goblin's size (radius) and looks: skin, belt and legs, eyes, pupils and mouth.
+export type GoblinStyle = { radius: number, skin: Look, cloth: Look, eye: Look, dark: Look }
+local STATUE_STYLE: GoblinStyle = { radius = GOBLIN, skin = BRONZE, cloth = BRONZE, eye = POLISH, dark = DARK }
+
+-- A goblin, the match Goblin's shape (EnemyLook) with arms to its `hands` (-X hand first), in units of its radius,
+-- body centre at `body` facing -Z; bronze unless `looks` says otherwise. `grip` (same units) is where its Grip part
+-- sits, if it moves.
+local function goblin(
+	parent: Instance,
+	body: CFrame,
+	hands: { Vector3 },
+	grip: Vector3?,
+	motion: string?,
+	looks: GoblinStyle?
+): Model
 	local model = Instance.new("Model")
 	model.Name = "Goblin"
-	local r = GOBLIN
+	local s = looks or STATUE_STYLE
+	local r = s.radius
 	local function piece(name: string, shape: Enum.PartType, size: Vector3, at: CFrame, style: Look)
 		local p = part(model, name, body * CFrame.new(at.Position * r) * at.Rotation, size * r, style)
 		p.Shape = shape
@@ -92,15 +105,15 @@ local function goblin(parent: Instance, body: CFrame, hands: { Vector3 }, grip: 
 	local function ball(name: string, diameter: number, at: Vector3, style: Look)
 		piece(name, Enum.PartType.Ball, Vector3.one * diameter, CFrame.new(at), style)
 	end
-	ball("Torso", 0.95, Vector3.new(0, -0.4, 0), BRONZE)
-	piece("Belt", Enum.PartType.Cylinder, Vector3.new(0.14, 0.98, 0.98), CFrame.new(0, -0.55, 0) * VERTICAL, BRONZE)
+	ball("Torso", 0.95, Vector3.new(0, -0.4, 0), s.skin)
+	piece("Belt", Enum.PartType.Cylinder, Vector3.new(0.14, 0.98, 0.98), CFrame.new(0, -0.55, 0) * VERTICAL, s.cloth)
 	for i, side in { -1, 1 } do
 		piece(
 			"Leg",
 			Enum.PartType.Cylinder,
 			Vector3.new(0.35, 0.22, 0.22),
 			CFrame.new(side * 0.22, -0.85, 0) * VERTICAL,
-			BRONZE
+			s.cloth
 		)
 		local shoulder = Vector3.new(side * 0.4, -0.25, 0)
 		local hand = hands[i]
@@ -110,24 +123,24 @@ local function goblin(parent: Instance, body: CFrame, hands: { Vector3 }, grip: 
 			Enum.PartType.Cylinder,
 			Vector3.new((hand - shoulder).Magnitude, 0.14, 0.14),
 			CFrame.lookAt(middle, hand) * CFrame.Angles(0, math.pi / 2, 0),
-			BRONZE
+			s.skin
 		)
-		ball("Hand", 0.28, hand, BRONZE)
+		ball("Hand", 0.28, hand, s.skin)
 		piece(
 			"Ear",
 			Enum.PartType.Wedge,
 			Vector3.new(0.08, 0.32, 0.6),
 			ear(side, Vector3.new(side * 0.72, 0.5, 0), 0.35),
-			BRONZE
+			s.skin
 		)
-		ball("Eye", 0.3, Vector3.new(side * 0.2, 0.52, -0.47), POLISH)
-		ball("Pupil", 0.135, Vector3.new(side * 0.2, 0.52, -0.584), DARK)
+		ball("Eye", 0.3, Vector3.new(side * 0.2, 0.52, -0.47), s.eye)
+		ball("Pupil", 0.135, Vector3.new(side * 0.2, 0.52, -0.584), s.dark)
 	end
-	ball("Head", 1.05, Vector3.new(0, 0.38, -0.05), BRONZE)
-	ball("Nose", 0.24, Vector3.new(0, 0.32, -0.6), BRONZE)
-	piece("Mouth", Enum.PartType.Block, Vector3.new(0.3, 0.05, 0.05), CFrame.new(0, 0.12, -0.5), DARK)
+	ball("Head", 1.05, Vector3.new(0, 0.38, -0.05), s.skin)
+	ball("Nose", 0.24, Vector3.new(0, 0.32, -0.6), s.skin)
+	piece("Mouth", Enum.PartType.Block, Vector3.new(0.3, 0.05, 0.05), CFrame.new(0, 0.12, -0.5), s.dark)
 	if grip and motion then
-		local holder = part(model, "Grip", body * CFrame.new(grip * r), Vector3.one * 0.2, BRONZE)
+		local holder = part(model, "Grip", body * CFrame.new(grip * r), Vector3.one * 0.2, s.skin)
 		holder.Transparency = 1
 		ghost(holder)
 		model.PrimaryPart = holder
@@ -136,6 +149,8 @@ local function goblin(parent: Instance, body: CFrame, hands: { Vector3 }, grip: 
 	model.Parent = parent
 	return model
 end
+
+LobbyDecor.goblin = goblin
 
 local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z).Unit
