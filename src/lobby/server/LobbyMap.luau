@@ -21,22 +21,25 @@ local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 
 local LobbyMap = {}
 
-local RIM = 48 -- the hub wall's middle, from the centre
-local HALF = 13 -- a spoke wall's middle, from the spoke's axis (its floor is 24 wide inside)
-local LENGTH = 42 -- how far a spoke reaches past the rim
+-- 0.5.2.0 (playtest 2026-11-05): a bigger cog, each wing wide enough for two things side by side (its left and
+-- right bays, BAY either side of its axis), room to grow.
+local RIM = 66 -- the hub wall's middle, from the centre
+local HALF = 19 -- a spoke wall's middle, from the spoke's axis (its floor is 36 wide inside)
+local BAY = 9.5 -- a bay's middle, from the spoke's axis
+local LENGTH = 50 -- how far a spoke reaches past the rim
 local WALL = 2 -- wall thickness
-local HEIGHT = 18 -- a spoke's walls and its roof's underside (playtest 2026-11-05: enclosed, no jumping out)
-local HUB_HEIGHT = 22 -- the hub's walls and its ceiling's underside
-local DOME = 30 -- the glass dome's outer radius; the hub ceiling is a ring from it out to the rim
-local SILL, HEAD = 4, 14 -- windows' bottom and top
-local SKYLIGHT = 4 -- half the width of a spoke roof's glass strip
-local WINDOW_OUT = { 57, 79 } -- a spoke's side windows' middles, from the centre
-local YARD_TREE = 78 -- a yard tree between two wings, from the centre
+local HEIGHT = 20 -- a spoke's walls and its roof's underside (playtest 2026-11-05: enclosed, no jumping out)
+local HUB_HEIGHT = 24 -- the hub's walls and its ceiling's underside
+local DOME = 36 -- the glass dome's outer radius; the hub ceiling is a ring from it out to the rim
+local SILL, HEAD = 4, 15 -- windows' bottom and top
+local SKYLIGHT = 5 -- half the width of a spoke roof's glass strip
+local WINDOW_OUT = { 78, 100 } -- a spoke's side windows' middles, from the centre
+local YARD_TREE = 98 -- a yard tree between two wings, from the centre
 local PILLAR = 3
-local PILLAR_HEIGHT = 12 -- a spoke's corner pillars (its gate pillars reach the hub ceiling)
+local PILLAR_HEIGHT = 13 -- a spoke's corner pillars (its gate pillars reach the hub ceiling)
 local SPOKE_FLOOR = -0.2 -- a spoke floor's top
 local GROUND = -0.6 -- the grass outside's top
-local STATION_RADIUS = 30 -- where the hub's stalls and boards stand
+local STATION_RADIUS = 40 -- where the hub's stalls and boards stand
 
 type Look = { color: Color3, material: Enum.Material }
 local function look(hex: string, material: Enum.Material): Look
@@ -68,9 +71,9 @@ local LANTERN = look("FFD9A0", Enum.Material.Neon)
 -- The training dummies, as big as a Goblin, an Orc and an Ogre (Config.ENEMIES sizes), left to right seen from the
 -- gate, and how far right of the yard's middle each stands.
 local DUMMIES = {
-	{ name = "Small", label = "SMALL", radius = 1.25, side = -7 },
+	{ name = "Small", label = "SMALL", radius = 1.25, side = -12 },
 	{ name = "Medium", label = "MEDIUM", radius = 2, side = 0 },
-	{ name = "Large", label = "LARGE", radius = 3.5, side = 7.5 },
+	{ name = "Large", label = "LARGE", radius = 3.5, side = 12 },
 }
 
 -- A stall's counter colour and its awning's, by what it opens.
@@ -91,22 +94,23 @@ type Spoke = {
 	note: string?,
 	fill: "Survival" | "Range" | "Vip" | "Style" | "Training" | "Closed",
 }
--- The eight spokes (user 2026-11-04): the maps beside each other in front of the spawn, Versus behind it.
+-- The eight spokes (user 2026-11-04): the maps beside each other in front of the spawn, Versus behind it; the
+-- Training yard away from the VIP lounge (0.5.2.0).
 local SPOKES: { Spoke } = {
 	{ name = "Survival", angle = 0, title = "TINKER'S KEEP", icon = "Core", note = "Survival", fill = "Survival" },
 	{ name = "Map2", angle = 45, title = "NEW MAP", icon = "Lock", note = "Coming soon", fill = "Closed" },
-	{ name = "Range", angle = 90, title = "TESTING RANGE", icon = "Trap", fill = "Range" },
-	{ name = "Style", angle = 135, title = "STYLE", icon = "Palette", fill = "Style" },
-	{ name = "Versus", angle = 180, title = "VERSUS", icon = "Damage", note = "Coming soon", fill = "Closed" },
-	{ name = "Vip", angle = 225, title = "VIP LOUNGE", fill = "Vip" },
 	{
 		name = "Training",
-		angle = 270,
+		angle = 90,
 		title = "TRAINING",
 		icon = "Hurt",
 		note = "Weapons and traps",
 		fill = "Training",
 	},
+	{ name = "Style", angle = 135, title = "STYLE", icon = "Palette", fill = "Style" },
+	{ name = "Versus", angle = 180, title = "VERSUS", icon = "Damage", note = "Coming soon", fill = "Closed" },
+	{ name = "Vip", angle = 225, title = "VIP LOUNGE", fill = "Vip" },
+	{ name = "Range", angle = 270, title = "TESTING RANGE", icon = "Trap", fill = "Range" },
 	{ name = "Map3", angle = 315, title = "NEW MAP", icon = "Lock", note = "Coming soon", fill = "Closed" },
 }
 
@@ -170,15 +174,15 @@ local function glass(parent: Instance, name: string, cframe: CFrame, size: Vecto
 end
 
 -- A window `width` wide centred `along` studs from a wall's start, in wall frame `base` (-Z along the wall, at
--- ground height): a pane inside the wall's thickness, a cross of mullions (each a different thickness, so no faces
--- share a plane) and a sill sticking out both sides.
+-- ground height): a pane inside the wall's thickness (its edges buried in the wall), a cross of mullions (each a
+-- different size, so no faces share a plane) and a sill sticking out both sides.
 type Window = { along: number, width: number }
 local function window(parent: Instance, base: CFrame, w: Window)
 	local tall = HEAD - SILL
 	local middle = base * CFrame.new(0, (SILL + HEAD) / 2, -w.along)
-	glass(parent, "Window", middle, Vector3.new(0.3, tall, w.width))
+	glass(parent, "Window", middle, Vector3.new(0.3, tall + 0.3, w.width + 0.4))
 	part(parent, "Mullion", middle, Vector3.new(0.6, tall, 0.4), BEAM)
-	part(parent, "Mullion", middle, Vector3.new(0.5, 0.4, w.width), BEAM)
+	part(parent, "Mullion", middle, Vector3.new(0.5, 0.4, w.width + 0.2), BEAM)
 	part(parent, "Sill", base * CFrame.new(0, SILL, -w.along), Vector3.new(WALL + 0.6, 0.4, w.width + 0.6), BEAM)
 end
 
@@ -326,12 +330,13 @@ local function stall(
 	return counter
 end
 
--- A 12-stud queue pad for `mode`, its centre `out` studs from the hub's centre (default: mid-spoke).
-local function queuePad(parent: Instance, frame: CFrame, mode: string, color: Color3, out: number?)
+-- A 12-stud queue pad for `mode`, its centre `side` studs right of the spoke's axis (a bay) and `out` from the
+-- hub's centre (default: mid-spoke).
+local function queuePad(parent: Instance, frame: CFrame, mode: string, color: Color3, side: number, out: number?)
 	local pad = part(
 		parent,
 		`{mode}Pad`,
-		at(frame, 0, SPOKE_FLOOR + 0.5, out or RIM + LENGTH * 0.55),
+		at(frame, side, SPOKE_FLOOR + 0.5, out or RIM + LENGTH * 0.55),
 		Vector3.new(12, 1, 12),
 		{ color = color, material = Enum.Material.Neon }
 	)
@@ -344,14 +349,20 @@ local function queuePad(parent: Instance, frame: CFrame, mode: string, color: Co
 	signBoard(
 		parent,
 		`{mode}PadSign`,
-		at(frame, 0, SPOKE_FLOOR + 7.5, back) * facingHub,
+		at(frame, side, SPOKE_FLOOR + 7.5, back) * facingHub,
 		Vector3.new(10, 3, 0.4),
 		PartyRules.modeTitle(mode),
 		nil,
 		"Step on to play"
 	)
-	for _, side in { -1, 1 } do
-		part(parent, "SignPost", at(frame, side * 5.3, SPOKE_FLOOR + 4.75, back), Vector3.new(0.6, 9.5, 0.6), BEAM)
+	for _, post in { -1, 1 } do
+		part(
+			parent,
+			"SignPost",
+			at(frame, side + post * 5.3, SPOKE_FLOOR + 4.75, back),
+			Vector3.new(0.6, 9.5, 0.6),
+			BEAM
+		)
 	end
 end
 
@@ -360,13 +371,13 @@ local function vipLounge(parent: Instance, frame: CFrame)
 		parent,
 		"Carpet",
 		at(frame, 0, SPOKE_FLOOR + 0.1, RIM + LENGTH / 2 + 4),
-		Vector3.new(12, 0.2, LENGTH - 8),
+		Vector3.new(16, 0.2, LENGTH - 8),
 		CARPET
 	)
 	for _, side in { -1, 1 } do
-		for _, out in { 60, 76 } do
-			-- Seats face the carpet; their backs stand off the wall (inside face at 12).
-			local seatFrame = at(frame, side * 9.5, 0, out) * CFrame.Angles(0, side * math.pi / 2, 0)
+		for _, out in { 80, 98 } do
+			-- Seats face the carpet; their backs stand off the wall (inside face at HALF - 1).
+			local seatFrame = at(frame, side * (HALF - 3.5), 0, out) * CFrame.Angles(0, side * math.pi / 2, 0)
 			local seat =
 				part(parent, "Seat", seatFrame * CFrame.new(0, SPOKE_FLOOR + 1, 0), Vector3.new(8, 2, 3), SEAT, "Seat")
 			part(seat, "Back", seatFrame * CFrame.new(0, SPOKE_FLOOR + 2.5, 1.7), Vector3.new(8, 5, 0.4), SEAT)
@@ -377,12 +388,11 @@ end
 
 local function styleWing(parent: Instance, frame: CFrame)
 	local back = RIM + LENGTH
-	-- The Style and Shop kiosks side by side, facing the hub, their awnings a stud apart and a half stud inside the
-	-- side walls; the mirror hangs 0.1 off the end wall.
+	-- The Style and Shop kiosks in the two bays, facing the hub; the mirror hangs 0.1 off the end wall between them.
 	stall(
 		parent,
 		"StyleKiosk",
-		at(frame, -6, 0, back - 14) * CFrame.Angles(0, math.pi, 0),
+		at(frame, -BAY, 0, back - 14) * CFrame.Angles(0, math.pi, 0),
 		SPOKE_FLOOR,
 		"Cosmetics",
 		"LobbyKiosk",
@@ -392,7 +402,7 @@ local function styleWing(parent: Instance, frame: CFrame)
 	stall(
 		parent,
 		"ShopKiosk",
-		at(frame, 6, 0, back - 14) * CFrame.Angles(0, math.pi, 0),
+		at(frame, BAY, 0, back - 14) * CFrame.Angles(0, math.pi, 0),
 		SPOKE_FLOOR,
 		"Shop",
 		"LobbyKiosk",
@@ -458,7 +468,7 @@ end
 -- facing the gate.
 local function trainingYard(parent: Instance, frame: CFrame, gate: number, back: number)
 	local padOut = gate + 8
-	queuePad(parent, frame, "Training", Color3.fromRGB(230, 150, 60), padOut)
+	queuePad(parent, frame, "Training", Color3.fromRGB(230, 150, 60), -BAY, padOut)
 	-- 1 stud of floor between the pad's far edge and the zone, so standing on the pad never hands out the weapon.
 	local start = padOut + 7
 	local zone = part(
@@ -499,8 +509,8 @@ local function spoke(spec: Spoke)
 	part(
 		wing,
 		"Floor",
-		at(frame, 0, floorTop - 0.5, (RIM - 8 + back + WALL) / 2),
-		Vector3.new(2 * HALF + WALL, 1, back + WALL - (RIM - 8)),
+		at(frame, 0, floorTop - 0.5, (RIM - 8 + back + WALL - 0.2) / 2),
+		Vector3.new(2 * HALF + WALL - 0.2, 1, back + WALL - 0.2 - (RIM - 8)),
 		SPOKE_LOOK
 	)
 	for _, side in { -1, 1 } do
@@ -551,7 +561,7 @@ local function spoke(spec: Spoke)
 		wing,
 		"Skylight",
 		at(frame, 0, HEIGHT + 0.5, (skyFrom + skyTo) / 2),
-		Vector3.new(2 * SKYLIGHT, 0.4, skyTo - skyFrom)
+		Vector3.new(2 * SKYLIGHT + 0.4, 0.4, skyTo - skyFrom + 0.4)
 	)
 	for out = skyFrom + 5, skyTo - 3, 7 do
 		part(wing, "RoofBeam", at(frame, 0, HEIGHT + 0.35, out), Vector3.new(2 * (HALF - WALL / 2), 1.7, 1), BEAM)
@@ -563,12 +573,14 @@ local function spoke(spec: Spoke)
 		at(frame, -(HALF - WALL / 2), 0, back + WALL / 2).Position,
 		at(frame, HALF - WALL / 2, 0, back + WALL / 2).Position
 	)
-	-- The archway's beam rests on the gate pillars; its sign hangs 0.1 in front of it, facing the hub.
-	part(wing, "Arch", at(frame, 0, PILLAR_HEIGHT + 1, gate), Vector3.new(2 * HALF + PILLAR, 2, PILLAR), BEAM)
+	-- The archway's beam runs into the gate pillars, a little thinner than them (no shared faces); its sign hangs 0.1
+	-- in front of it, facing the hub.
+	local beam = PILLAR - 0.4
+	part(wing, "Arch", at(frame, 0, PILLAR_HEIGHT + 1, gate), Vector3.new(2 * HALF + beam, 2, beam), BEAM)
 	local sign = part(
 		wing,
 		"Sign",
-		at(frame, 0, PILLAR_HEIGHT - 0.6, gate - PILLAR / 2 - 0.3) * CFrame.Angles(0, math.pi, 0),
+		at(frame, 0, PILLAR_HEIGHT - 0.6, gate - beam / 2 - 0.3) * CFrame.Angles(0, math.pi, 0),
 		Vector3.new(16, 3.6, 0.4),
 		SIGN_BOARD
 	)
@@ -582,9 +594,10 @@ local function spoke(spec: Spoke)
 	end
 
 	if spec.fill == "Survival" then
-		queuePad(wing, frame, "Survival", Color3.fromRGB(77, 217, 102))
+		-- The left bay; the right one is room to grow.
+		queuePad(wing, frame, "Survival", Color3.fromRGB(77, 217, 102), -BAY)
 	elseif spec.fill == "Range" then
-		queuePad(wing, frame, "Range", Color3.fromRGB(138, 90, 215))
+		queuePad(wing, frame, "Range", Color3.fromRGB(138, 90, 215), -BAY)
 	elseif spec.fill == "Vip" then
 		vipLounge(wing, frame)
 		-- The VIP gate, where a closed spoke's gate stands (the lounge's carpet starts behind it).
@@ -592,7 +605,7 @@ local function spoke(spec: Spoke)
 			wing,
 			"VipGate",
 			at(frame, 0, floorTop + (HEIGHT - 1 - floorTop) / 2, gate + 6),
-			Vector3.new(2 * HALF - WALL, HEIGHT - 1 - floorTop, 1),
+			Vector3.new(2 * HALF - WALL + 0.4, HEIGHT - 1 - floorTop, 1),
 			VIP_GATE
 		)
 		vipGate.Transparency = 0.2
@@ -667,7 +680,7 @@ local function roof()
 	end
 	ring(model, "DomeRing", DOME - 0.8, DOME + 0.8, base, base + 1, BRASS)
 
-	local ribs, segments = 12, 8
+	local ribs, segments = 16, 8
 	local radius = DOME + 0.3
 	local center = Vector3.new(0, base, 0)
 	for i = 0, ribs - 1 do
@@ -683,7 +696,12 @@ local function roof()
 				model,
 				"Rib",
 				CFrame.lookAt(middle, p1, (middle - center).Unit),
-				Vector3.new(0.8, 0.6, (p1 - p0).Magnitude + 0.3),
+				-- Neighbours overlap at their ends, so every other one is a little thinner (no shared side planes).
+				Vector3.new(
+					if k % 2 == 0 then 0.8 else 0.72,
+					if k % 2 == 0 then 0.6 else 0.54,
+					(p1 - p0).Magnitude + 0.3
+				),
 				BRASS
 			)
 			rib.CanCollide, rib.CanQuery = false, false
@@ -695,9 +713,9 @@ local function roof()
 end
 
 local function hub()
-	disc(model, "Floor", RIM + 2, 0, 2, HUB_FLOOR)
+	disc(model, "Floor", RIM + 2, 0, 1.9, HUB_FLOOR)
 	roof()
-	part(model, "Grass", CFrame.new(0, GROUND - 0.5, 0), Vector3.new(320, 1, 320), GRASS)
+	part(model, "Grass", CFrame.new(0, GROUND - 0.5, 0), Vector3.new(380, 1, 380), GRASS)
 	-- The gear inlay round the spawn: a disc and teeth at three heights, so none share a top.
 	disc(model, "Inlay", 10, 0.1, 0.4, BRASS)
 	for i = 0, 7 do

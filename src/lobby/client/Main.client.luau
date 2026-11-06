@@ -19,6 +19,7 @@ script.Parent:WaitForChild("JoiningNotice")
 local AchievementToasts = require(ReplicatedStorage.Shared.AchievementToasts)
 local AdAvailability = require(ReplicatedStorage.Shared.AdAvailability)
 local CodexMenu = require(ReplicatedStorage.Shared.CodexMenu)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Binder = require(ReplicatedStorage.Shared.Binder)
 local DailyToasts = require(ReplicatedStorage.Shared.DailyToasts)
 local EmoteWheel = require(ReplicatedStorage.Shared.EmoteWheel)
@@ -72,6 +73,7 @@ task.spawn(function()
 		skip = { Grass = true },
 		ground = grass.Position.Y + grass.Size.Y / 2,
 		limit = { lo = mid - half, hi = mid + half },
+		flockHeight = Config.SCENERY.lobbyFlockHeight,
 	})
 end)
 TrainingController.start(function()

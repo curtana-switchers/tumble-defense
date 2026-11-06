@@ -256,6 +256,7 @@ function Scenery.around(
 		ground: number?,
 		field: boolean?,
 		limit: { lo: Vector2, hi: Vector2 }?,
+		flockHeight: { number }?, -- in place of S.flockHeight (the lobby's flocks fly over its dome)
 	}
 ): Folder
 	local folder = Instance.new("Folder")
@@ -522,7 +523,8 @@ function Scenery.around(
 			local angle = birdRng:NextNumber(0, 2 * math.pi)
 			local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
 			local side = Vector3.new(-dir.Z, 0, dir.X)
-			local height = birdRng:NextNumber(S.flockHeight[1], S.flockHeight[2])
+			local heights = options.flockHeight or S.flockHeight
+			local height = birdRng:NextNumber(heights[1], heights[2])
 			local from = center
 				- dir * span
 				+ side * birdRng:NextNumber(-span * 0.4, span * 0.4)

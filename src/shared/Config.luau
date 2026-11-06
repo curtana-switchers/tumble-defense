@@ -2868,6 +2868,7 @@ Config.SCENERY = {
 	flockEvery = { 20, 45 }, -- seconds between flocks (doubled in low detail)
 	flock = { 2, 5 }, -- birds per flock
 	flockHeight = { 32, 52 }, -- above the ground
+	lobbyFlockHeight = { 68, 88 }, -- the lobby's, over its dome (top about 61)
 	flockSpeed = 24, -- studs/s
 }
 
