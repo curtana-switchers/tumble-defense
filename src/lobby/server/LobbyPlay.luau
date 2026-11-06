@@ -11,6 +11,10 @@
 -- planks hung from the ceiling on brass rods, each a short easy jump up and in, to a railed perch at the dome's edge.
 -- Every jump rises CLIMB.rise with a small gap; the perch sits low enough under the ceiling that no jump from it
 -- reaches the dome's ring (the only way onto the roof).
+-- Seats (0.5.4.3, user 2026-11-06: spread out, press E to sit): a campfire ring in front of the leaderboard, benches
+-- under the windows behind the Daily and Season counters and a window bar with stools behind the Loadout counter.
+-- Each place to sit is an unseen `LobbySeat` (a Seat, no touch, its top on the visible seat, -Z the way the sitter
+-- faces); its client component adds the Sit prompt.
 local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -75,6 +79,18 @@ local CLIMB = {
 }
 LobbyPlay.CLIMB = CLIMB
 
+-- The seats, in studs out from the centre along their slot (`out`). The rim wall's inner face is at WALL_FACE on a
+-- slot's middle, the gate pillars' corners from about 4.5 to either side near it.
+local WALL_FACE = 64.6
+local FIRE_ANGLE = 157.5 -- the leaderboard's slot (the board at 40, its posts beside it)
+-- The ring: its middle, the logs' distance from it and their angles round it (gaps toward the centre and the board),
+-- the logs' length and thickness, and the gap between a log's two seats.
+local FIRE = { out = 28, logRing = 4.2, logAngles = { 45, 135, 225, 315 }, log = 4.6, thick = 1.4, seatGap = 2.3 }
+local BENCH_ANGLES = { 202.5, 247.5 } -- behind the Daily and Season counters
+local BENCH = { out = 61.6, length = 7, depth = 1.8, top = 1.7, plank = 0.3, seats = { -2.3, 0, 2.3 } }
+local BAR_ANGLE = 337.5 -- behind the Loadout counter
+local BAR = { length = 7, depth = 1.6, top = 3.4, stoolOut = 61.3, stoolTop = 2.5, stools = { -2.3, 0, 2.3 } }
+
 -- Collision groups: the ball and goblins, and the guard that keeps players (Default) off the lane but not them.
 local BOWLING_GUARD = "BowlingGuard"
 LobbyPlay.PINS_GROUP = "BowlingPins"
@@ -105,6 +121,9 @@ local SIGN_LOOK: Look = { color = Color3.fromHex("4A2F1E"), material = Enum.Mate
 local BURLAP: Look = { color = Color3.fromHex("C8A86B"), material = Enum.Material.Fabric }
 local GOBLIN_SKIN: Look = { color = Color3.fromHex("8BA347"), material = Enum.Material.Fabric }
 local STITCH: Look = { color = Color3.fromHex("2B2118"), material = Enum.Material.Fabric }
+local STONE: Look = { color = Color3.fromHex("7D7A74"), material = Enum.Material.Slate }
+local ASH: Look = { color = Color3.fromHex("3A3330"), material = Enum.Material.Sand }
+local EMBER: Look = { color = Color3.fromHex("FF8A3D"), material = Enum.Material.Neon }
 LobbyPlay.BALL_LOOK = BALL_LOOK
 
 local function part(parent: Instance, name: string, cframe: CFrame, size: Vector3, look: Look): Part
@@ -448,6 +467,141 @@ local function domeClimb(parent: Instance, at: (number, number, number) -> CFram
 	climb.Parent = parent
 end
 
+-- A place to sit: `top` is the middle of the seat's top surface, its -Z the way the sitter faces.
+local function seatAt(parent: Instance, kind: string, top: CFrame)
+	local seat = Instance.new("Seat")
+	seat.Name = "LobbySeat"
+	seat.Anchored = true
+	seat.Size = Vector3.new(2, 0.2, 2)
+	seat.CFrame = top * CFrame.new(0, -0.1, 0)
+	seat.Transparency = 1
+	seat.CanCollide, seat.CanTouch, seat.CanQuery, seat.CastShadow = false, false, false, false
+	seat:SetAttribute("Kind", kind)
+	seat:AddTag("LobbySeat")
+	seat.Parent = parent
+end
+
+-- A cylinder `length` long and `thick` across, its axis along `cframe`'s X.
+local function round(parent: Instance, name: string, cframe: CFrame, length: number, thick: number, look: Look): Part
+	local p = part(parent, name, cframe, Vector3.new(length, thick, thick), look)
+	p.Shape = Enum.PartType.Cylinder
+	return p
+end
+
+-- The campfire ring: a bed of ash in a ring of stones, sticks leaning together over embers, a fire and its glow;
+-- four logs round it, each a bench for two facing the fire.
+local function campfire(parent: Instance, at: (number, number, number) -> CFrame)
+	local ring = Instance.new("Model")
+	ring.Name = "Campfire"
+	local F = FIRE
+	local middle = at(0, 0, F.out)
+	local upright = CFrame.Angles(0, 0, math.pi / 2)
+	round(ring, "Ash", middle * CFrame.new(0, 0.03, 0) * upright, 0.1, 3.4, ASH)
+	for i = 0, 8 do
+		local turn = CFrame.Angles(0, math.rad(i * 40), 0)
+		local tilt = CFrame.Angles(math.rad(8 + i % 3 * 5), math.rad(i * 17), 0)
+		local stone = part(
+			ring,
+			"FireStone",
+			middle * turn * CFrame.new(0, 0.25, -2) * tilt,
+			Vector3.new(1.1 + i % 2 * 0.2, 0.7, 0.9),
+			STONE
+		)
+		stone.CastShadow = false
+	end
+	part(ring, "Embers", middle * CFrame.new(0, 0.15, 0) * CFrame.Angles(0, 0.4, 0), Vector3.new(1.3, 0.3, 1.1), EMBER)
+	for i = 0, 3 do
+		local turn = CFrame.Angles(0, math.rad(i * 90 + 20), 0)
+		local foot = (middle * turn * CFrame.new(0, 0, -1.1)).Position
+		local tip = (middle * CFrame.new(0, 1.9, 0)).Position + (foot - middle.Position) * 0.12
+		local along = CFrame.lookAt((foot + tip) / 2, tip) * CFrame.Angles(0, math.pi / 2, 0)
+		local stick = round(ring, "FireStick", along, (tip - foot).Magnitude + 0.2, 0.36, WOOD)
+		stick.CastShadow = false
+	end
+	local flame = part(ring, "Flame", middle * CFrame.new(0, 1, 0), Vector3.one, EMBER)
+	flame.Transparency = 1
+	flame.CanCollide, flame.CanTouch, flame.CanQuery, flame.CastShadow = false, false, false, false
+	local fire = Instance.new("Fire")
+	fire.Size = Config.LOBBY_PLAY.fireSize
+	fire.Heat = 6
+	fire.Parent = flame
+	local light = Instance.new("PointLight")
+	light.Color = EMBER.color
+	light.Range = 16
+	light.Brightness = 1.5
+	light.Parent = flame
+	for _, degrees in F.logAngles do
+		-- On the ring, turned to face the fire; the log's axis runs across.
+		local facing = middle
+			* CFrame.Angles(0, -math.rad(degrees), 0)
+			* CFrame.new(0, 0, -F.logRing)
+			* CFrame.Angles(0, math.pi, 0)
+		round(ring, "SeatLog", facing * CFrame.new(0, F.thick / 2 - 0.05, 0), F.log, F.thick, WOOD)
+		for _, side in { -F.seatGap / 2, F.seatGap / 2 } do
+			seatAt(ring, "Campfire", facing * CFrame.new(side, F.thick - 0.05, 0))
+		end
+	end
+	ring.Parent = parent
+end
+
+-- A bench under the window at the end of a slot: a plank seat for three on four legs, a two-slat back on posts,
+-- facing the hub.
+local function bench(parent: Instance, at: (number, number, number) -> CFrame)
+	local model = Instance.new("Model")
+	model.Name = "Bench"
+	local B = BENCH
+	-- Turned to face the centre: -Z in, +X to the sitter's right.
+	local function bat(side: number, y: number, out: number): CFrame
+		return at(-side, y, out) * CFrame.Angles(0, math.pi, 0)
+	end
+	part(model, "BenchSeat", bat(0, B.top - B.plank / 2, B.out), Vector3.new(B.length, B.plank, B.depth), LANE_LOOK)
+	local legY = (B.top - B.plank + 0.05) / 2
+	local backOut = B.out + B.depth / 2 + 0.25
+	for _, side in { -B.length / 2 + 0.5, B.length / 2 - 0.5 } do
+		for _, along in { -B.depth / 2 + 0.4, B.depth / 2 - 0.4 } do
+			part(model, "BenchLeg", bat(side, legY, B.out + along), Vector3.new(0.4, 2 * legY, 0.4), WOOD)
+		end
+		part(model, "BenchPost", bat(side * 1.05, 1.75, backOut), Vector3.new(0.4, 3.5, 0.4), WOOD)
+	end
+	for _, y in { 2.3, 3.05 } do
+		part(model, "BenchSlat", bat(0, y, backOut), Vector3.new(B.length + 0.2, 0.5, 0.25), LANE_LOOK)
+	end
+	for _, side in B.seats do
+		seatAt(model, "Bench", bat(side, B.top, B.out))
+	end
+	model.Parent = parent
+end
+
+-- The window bar: a counter under the window (clear of its sill) on two side panels, three stools facing out at it.
+local function windowBar(parent: Instance, at: (number, number, number) -> CFrame)
+	local model = Instance.new("Model")
+	model.Name = "WindowBar"
+	local B = BAR
+	local back = WALL_FACE - 0.4
+	local front = back - B.depth
+	part(model, "BarTop", at(0, B.top - 0.15, (front + back) / 2), Vector3.new(B.length, 0.3, B.depth), LANE_LOOK)
+	for _, side in { -1, 1 } do
+		part(
+			model,
+			"BarPanel",
+			at(side * (B.length / 2 - 0.4), (B.top - 0.3 + 0.05) / 2, (front + back) / 2 + 0.1),
+			Vector3.new(0.4, B.top - 0.25, B.depth - 0.4),
+			WOOD
+		)
+	end
+	local upright = CFrame.Angles(0, 0, math.pi / 2)
+	for i, side in B.stools do
+		local ground = at(side, 0, B.stoolOut) * CFrame.Angles(0, math.rad(i * 25), 0)
+		round(model, "StoolFoot", ground * CFrame.new(0, 0.05, 0) * upright, 0.16, 1.3, BRASS)
+		round(model, "StoolLeg", ground * CFrame.new(0, B.stoolTop / 2, 0) * upright, B.stoolTop - 0.2, 0.36, BRASS)
+		round(model, "StoolRing", ground * CFrame.new(0, 0.9, 0) * upright, 0.12, 1.0, BRASS)
+		round(model, "StoolSeat", ground * CFrame.new(0, B.stoolTop - 0.18, 0) * upright, 0.36, 1.6, WOOD)
+		-- Facing the window.
+		seatAt(model, "Stool", at(side, B.stoolTop, B.stoolOut))
+	end
+	model.Parent = parent
+end
+
 -- Builds the hub's toys into `parent`.
 function LobbyPlay.build(parent: Instance)
 	local corner = Instance.new("Model")
@@ -480,6 +634,15 @@ function LobbyPlay.build(parent: Instance)
 	PhysicsService:CollisionGroupSetCollidable(LobbyPlay.PINS_GROUP, BOWLING_GUARD, false)
 	LobbyPlay.bowling = bowlingLane(parent, frameAt(BOWLING_ANGLE))
 	domeClimb(parent, frameAt(CLIMB_ANGLE))
+
+	local seats = Instance.new("Model")
+	seats.Name = "Seats"
+	campfire(seats, frameAt(FIRE_ANGLE))
+	for _, degrees in BENCH_ANGLES do
+		bench(seats, frameAt(degrees))
+	end
+	windowBar(seats, frameAt(BAR_ANGLE))
+	seats.Parent = parent
 end
 
 return LobbyPlay

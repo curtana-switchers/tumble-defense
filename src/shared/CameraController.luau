@@ -1,7 +1,7 @@
 --!strict
 -- Third-person camera over the right shoulder, everywhere in both places (what differs comes in `Options`: the
 -- lobby locks the cursor and aims only in the weapon yard). The living character always faces
--- where the camera looks. While `lockable` (the match: the build and combat phases) the mouse locks to the crosshair at screen center, unless left Ctrl has freed it
+-- where the camera looks (unless seated). While `lockable` (the match: the build and combat phases) the mouse locks to the crosshair at screen center, unless left Ctrl has freed it
 -- (a toggle; Alt opens the Windows menu and beeps) or a menu is open (`setMenuOpen`: BuildController's B menu,
 -- ShopMenu).
 -- Holding right mouse with a ranged weapon aims: the camera pulls in and the mouse locks even then. On touch
@@ -184,7 +184,8 @@ function CameraController.start(options: Options)
 		if humanoid then
 			humanoid.AutoRotate = not alive
 		end
-		if alive and root and root:IsA("BasePart") then
+		-- Not while seated: the seat is welded to the root and would turn with it (on this client only).
+		if alive and root and root:IsA("BasePart") and not (humanoid and humanoid.SeatPart) then
 			local look = camera.CFrame.LookVector
 			local flat = Vector3.new(look.X, 0, look.Z)
 			if flat.Magnitude > 1e-3 then

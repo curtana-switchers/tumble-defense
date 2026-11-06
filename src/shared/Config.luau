@@ -2894,6 +2894,9 @@ Config.LOBBY_PLAY = {
 	bowlRollMax = 6, -- seconds a roll may run before it's counted
 	bowlSettle = 1.5, -- seconds the goblins get to land once the ball reaches the pit or stops
 	bowlIdle = 25, -- seconds without a roll before a game is given up (someone else may bowl)
+	-- Seats (LobbySeat).
+	seatReach = 7, -- studs from a seat its Sit prompt shows
+	fireSize = 4, -- the campfire's flames
 }
 
 -- Sound effects (Sounds.play). Our own, made by scripts/gen_sounds.py into assets/sounds/ and uploaded;
