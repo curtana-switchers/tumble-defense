@@ -281,9 +281,40 @@ Profiles first, then the progression systems, then the lobby they live in, then 
 - Challenge mode (user 2026-11-03): a preset loadout and map built around the day's goals.
 - Storm Cloud rework (user 2026-11-03): its flashing isn't liked and it doesn't read as a trap; new look ideas together when it's picked up.
 
-## M5: Maps and runs (to be planned)
-Lobby notes for the lobby work below (playtest 2026-11-05): an enclosed hub building (no jumping out) with a glass dome over the centre and windows onto the trees and birds, still spacious; a bigger cog with two things per spoke, room to grow; the Training yard and Testing Range swapped so the yard is away from the VIP lounge, its dummies further apart; a shopkeeper at each kiosk in the match shopkeeper's style. Later: a Cog sink (maybe a lobby gamble) once Cogs pile up.
-Checkpoints, Castle Keep, Cathedral Gardens, Night Market, multi-map runs, a **priority: an attractive, interesting lobby** (a friend of the user's raised it twice, 2026-11-02; full decoration and things to do, built alongside the maps, not left to M7), the Studio test arena (Tinker's Keep) turned into a flying island as a fourth map (maybe the tutorial map; user 2026-11-02), Flying enemies (design with the user; their rule for Barricades and floor traps, the Skyhunter Specialization; their own route ghosts along their flight path, separate from the ground ones), difficulty tiers, the rest of the roster (Ricochet, Support, Summoning and the remaining forms). Then a threads redo (playtest 2026-11-05: "I don't really like any of the threads"): more of them, more desirable, designed with the user once every trap is in.
+## M5: Maps and runs
+Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; difficulty tiers and maps per run decided at their tasks). Every new form comes with its icon, Codex entry, unlock and shop entry, threads it fits and TTK rows. Later: a Cog sink (maybe a lobby gamble) once Cogs pile up.
+- [ ] 0.5.1.0 Lobby hub building (playtest 2026-11-05): an enclosed hub (no jumping out) with a glass dome over the centre and windows onto the trees and birds, still spacious
+- [ ] 0.5.2.0 Bigger cog: two things per spoke, room to grow; the Training yard and Testing Range swapped so the yard is away from the VIP lounge, its dummies further apart
+- [ ] 0.5.3.0 Shopkeepers at each kiosk, in the match shopkeeper's style
+- [ ] 0.5.4.0 Things to do and decoration in the lobby (a friend of the user's raised it twice): ideas with the user first
+- [ ] 🎮 Checkpoint: the new lobby
+- [ ] 0.5.5.0 Map framework: several Survival maps (map list, a pad per map spoke, each map's waves and build), ready for Castle Keep
+- [ ] 0.5.6.0 Checkpoints: attackable sub-objectives enemies must destroy before moving on toward the Core (design with the user), first on Tinker's Keep
+- [ ] 0.5.7.0 Castle Keep: castle interior, 2 lanes, 2 spawns, 1 Core, checkpoints per lane, jump-puzzle shortcuts for players
+- [ ] 0.5.8.0 Difficulty tiers: picked by the party leader on the pad card (shape with the user: e.g. Easy / Normal / Hard = 10 / 20 / 30 waves with 1 / 2 / 3 bosses), leaderboards per tier
+- [ ] 🎮 Checkpoint: Castle Keep, checkpoints and difficulty tiers
+- [ ] 0.5.9.0 Flying enemies (design with the user): their rule for Barricades and floor traps, route ghosts along their flight path, the Skyhunter Specialization
+- [ ] 0.5.10.0 Cathedral Gardens: 4 spawns (2 indoor, 2 outdoor), indoor and outdoor main paths up to the 2nd floor that never merge, big open areas, a balcony, the Core on the 2nd floor
+- [ ] 0.5.11.0 Night Market: a lantern-lit town with dense overhead decorations, 3 spawns, 3 paths, 1 Core, alleys as player shortcuts
+- [ ] 0.5.12.0 Flying island: the Studio test arena (Tinker's Keep) as a fourth map on a floating island (maybe the tutorial map)
+- [ ] 0.5.13.0 Multi-map runs: a run as several maps in sequence (maps per run with the user)
+- [ ] 🎮 Checkpoint: the new maps, flying enemies and multi-map runs
+- [ ] 0.5.14.0 Sun Prism (Sentry) and the Ricochet family: Boulder Cannon, Wisp Orb
+- [ ] 0.5.15.0 Rune: Icicle Tiles, Bramble Bed, Lodestone Rune
+- [ ] 0.5.16.0 Jinx Sigil and its Inscriptions
+- [ ] 0.5.17.0 Mechanical: Thornwheel, Chakram Launcher
+- [ ] 0.5.18.0 Support family: Healing Flower, War Banner, Bounty Board, Mana Crystal
+- [ ] 0.5.19.0 Summoning family: Gnome Hut (Brawlers, Slingshot and Jinxer Contracts), Decoy Dummy
+- [ ] 🎮 Checkpoint: the new traps
+- [ ] 0.5.20.0 Polearm framework: Spear, Halberd
+- [ ] 0.5.21.0 Blade: Greatsword, Twin Daggers
+- [ ] 0.5.22.0 Blunt: Maul, Flail
+- [ ] 0.5.23.0 Bow: Shortbow, Volley Bow
+- [ ] 0.5.24.0 Crossbow: Arbalest, Hook Crossbow
+- [ ] 0.5.25.0 Wand: Sunbeam Staff, Jinx Book
+- [ ] 0.5.26.0 Thrown: Alchemist's Bombs
+- [ ] 🎮 Checkpoint: the new weapons
+- [ ] 0.5.27.0 Threads redo (playtest 2026-11-05: "I don't really like any of the threads"): more of them, more desirable, designed with the user now every form is in
 - [ ] 🤖 AI code review of M5
 - [ ] 🎮 User playtest of M5, then tag
 
