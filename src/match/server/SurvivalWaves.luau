@@ -5,7 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Types = require(ReplicatedStorage.Shared.Types)
 
-return {
+local waves: { [string]: { Types.Wave } } = {
 	TinkersKeep = {
 		{ { kind = "Orc", count = 4, interval = 1.5 } },
 		{
@@ -100,4 +100,8 @@ return {
 			{ kind = "Orc", count = 2, interval = 3, delay = 5, aura = "Swift", elite = true },
 		},
 	},
-} :: { [string]: { Types.Wave } }
+}
+-- Castle Keep: Tinker's Keep's waves for now, split between its two gatehouses (tuned at its playtest).
+waves.CastleKeep = waves.TinkersKeep
+
+return waves

@@ -3,7 +3,12 @@
 -- parts under ROOTS that share a plane and overlap, facing the same way (or either side of a see-through part), and
 -- reports those a viewer could see: some sample of the overlap, 0.05 off the face, is outside every opaque part,
 -- above the grass and outside OCCLUDERS (carved unions it can't test). Should print "0 visible".
-local ROOTS = { workspace:FindFirstChild("Lobby"), workspace:FindFirstChild("EnemyVisuals"), workspace:FindFirstChild("Scenery") }
+local ROOTS = {
+	workspace:FindFirstChild("Lobby"),
+	workspace:FindFirstChild("Arenas"),
+	workspace:FindFirstChild("EnemyVisuals"),
+	workspace:FindFirstChild("Scenery"),
+}
 local GROUND = -0.6
 -- Pairs checked by the user and allowed (part names, sorted): the Clerk's stamp mark on his sheet (2026-11-06).
 local ALLOWED = { ["Sheet|StampMark"] = true }

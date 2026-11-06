@@ -5,8 +5,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local CastleKeepMap = require(script.Parent.CastleKeepMap)
 local SandboxMap = require(script.Parent.SandboxMap)
 
 return {
 	[Config.RANGE_MAP] = SandboxMap.build,
+	[CastleKeepMap.ID] = CastleKeepMap.build,
 } :: { [string]: () -> Model }

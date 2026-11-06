@@ -7,7 +7,8 @@
 -- Gameplay reads each player's server-trusted position (`position`, MoveRules), not their client-owned root part;
 -- a character that strays too far from it for too long is snapped back to it.
 -- MatchService adds and removes players.
--- In Studio, ServerStorage.DebugDamagePlayer (BindableEvent: player, amount) calls `damage`, for tests.
+-- In Studio, ServerStorage.DebugDamagePlayer (BindableEvent: player, amount) calls `damage`, for tests;
+-- ServerStorage.DebugTeleportPlayer (BindableEvent: player, CFrame) calls `teleport` (moves the trusted shadow too).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -276,6 +277,14 @@ if RunService:IsStudio() then
 		end
 	end)
 	debugDamage.Parent = ServerStorage
+	local debugTeleport = Instance.new("BindableEvent")
+	debugTeleport.Name = "DebugTeleportPlayer"
+	debugTeleport.Event:Connect(function(player: unknown, cframe: unknown)
+		if typeof(player) == "Instance" and player:IsA("Player") and typeof(cframe) == "CFrame" then
+			PlayerService.teleport(player, cframe)
+		end
+	end)
+	debugTeleport.Parent = ServerStorage
 end
 
 return PlayerService

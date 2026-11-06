@@ -49,6 +49,13 @@ Config.SURVIVAL_MAPS = table.freeze({
 		color = "4DD966",
 		icon = "Core",
 	} :: Types.MapInfo),
+	table.freeze({
+		id = "CastleKeep",
+		title = "CASTLE KEEP",
+		spoke = "Map1",
+		color = "C84B4B",
+		icon = "Shield",
+	} :: Types.MapInfo),
 } :: { Types.MapInfo })
 -- The test range's map (mode "Range", RangeService), and how long a lane's dummy takes to come back after dying.
 Config.RANGE_MAP = "TestRange"
