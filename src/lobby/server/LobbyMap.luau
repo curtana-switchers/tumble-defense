@@ -51,7 +51,9 @@ local PILLAR_LOOK = look("6E655A", Enum.Material.Slate)
 local BEAM = look("6E4A2E", Enum.Material.Wood)
 local GRASS = look("6FA052", Enum.Material.Grass)
 local BRASS = look("CE9C42", Enum.Material.Metal)
-local GATE = look("7A5634", Enum.Material.WoodPlanks)
+-- A closed spoke's roller shutter (user 2026-11-06: like the match shop stall's, ShopStall).
+local SHUTTER = look("969BA5", Enum.Material.DiamondPlate)
+local SHUTTER_BOX = look("969BA5", Enum.Material.Metal)
 local SIGN_BOARD = look("4A2F1E", Enum.Material.Wood)
 local CARPET = look("8E2F3C", Enum.Material.Fabric)
 local GOLD = look("E2B84A", Enum.Material.Metal)
@@ -91,12 +93,13 @@ type Spoke = {
 	title: string,
 	icon: string?,
 	note: string?,
-	fill: "Survival" | "Range" | "Vip" | "Style" | "Training" | "Closed",
+	fill: "Range" | "Vip" | "Style" | "Training" | "Closed",
 }
 -- The eight spokes (user 2026-11-04): the maps beside each other in front of the spawn, Versus behind it; the
 -- Training yard away from the VIP lounge (0.5.2.0).
 local SPOKES: { Spoke } = {
-	{ name = "Survival", angle = 0, title = "TINKER'S KEEP", icon = "Core", note = "Survival", fill = "Survival" },
+	-- The front spoke is kept for a real map (user 2026-11-06: Tinker's Keep is a test level, its pad in the Range).
+	{ name = "Map1", angle = 0, title = "NEW MAP", icon = "Lock", note = "Coming soon", fill = "Closed" },
 	{ name = "Map2", angle = 45, title = "NEW MAP", icon = "Lock", note = "Coming soon", fill = "Closed" },
 	{
 		name = "Training",
@@ -365,6 +368,35 @@ local function queuePad(parent: Instance, frame: CFrame, mode: string, color: Co
 	end
 end
 
+-- A closed spoke's metal roller shutter at `out`, between the side walls' inner faces and under their tops: the
+-- plate, a slat ridge every SLAT studs on its hub side, a bottom rail and the roll's box at its top. No face shares
+-- a plane with another (the box's top sits under the plate's, the rail's foot over the floor).
+local SLAT = 1.5
+local function shutter(parent: Instance, frame: CFrame, floorTop: number, out: number)
+	local width = 2 * HALF - WALL
+	local top = HEIGHT - 1
+	part(
+		parent,
+		"Shutter",
+		at(frame, 0, floorTop + (top - floorTop) / 2, out),
+		Vector3.new(width, top - floorTop, 0.5),
+		SHUTTER
+	)
+	local boxHeight = 1.6
+	local boxTop = top - 0.1
+	for y = floorTop + 1.5, boxTop - boxHeight - 0.4, SLAT do
+		part(parent, "ShutterSlat", at(frame, 0, y, out - 0.3), Vector3.new(width - 0.6, 0.2, 0.2), SHUTTER_BOX)
+	end
+	part(parent, "ShutterRail", at(frame, 0, floorTop + 0.4, out), Vector3.new(width - 0.4, 0.6, 0.9), SHUTTER_BOX)
+	part(
+		parent,
+		"ShutterBox",
+		at(frame, 0, boxTop - boxHeight / 2, out),
+		Vector3.new(width - 0.2, boxHeight, 1.3),
+		SHUTTER_BOX
+	)
+end
+
 local function vipLounge(parent: Instance, frame: CFrame)
 	part(
 		parent,
@@ -589,11 +621,10 @@ local function spoke(spec: Spoke)
 		sign:SetAttribute("Note", spec.note)
 	end
 
-	if spec.fill == "Survival" then
-		-- The left bay; the right one is room to grow.
-		queuePad(wing, frame, "Survival", Color3.fromRGB(77, 217, 102), -BAY)
-	elseif spec.fill == "Range" then
+	if spec.fill == "Range" then
+		-- The test levels: the Testing Range in the left bay, Tinker's Keep (Survival) in the right.
 		queuePad(wing, frame, "Range", Color3.fromRGB(138, 90, 215), -BAY)
+		queuePad(wing, frame, "Survival", Color3.fromRGB(77, 217, 102), BAY)
 	elseif spec.fill == "Vip" then
 		vipLounge(wing, frame)
 		-- The VIP gate, where a closed spoke's gate stands (the lounge's carpet starts behind it).
@@ -611,14 +642,7 @@ local function spoke(spec: Spoke)
 	elseif spec.fill == "Training" then
 		trainingYard(wing, frame, gate, back)
 	else
-		-- A closed gate between the side walls' inner faces, under their tops.
-		part(
-			wing,
-			"Gate",
-			at(frame, 0, floorTop + (HEIGHT - 1 - floorTop) / 2, gate + 6),
-			Vector3.new(2 * HALF - WALL, HEIGHT - 1 - floorTop, 1),
-			GATE
-		)
+		shutter(wing, frame, floorTop, gate + 6)
 	end
 end
 

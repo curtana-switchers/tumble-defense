@@ -39,9 +39,13 @@ function PartyRules.new(leader: number): Party
 	return { members = { leader }, size = PartyRules.MAX_SIZE, friendsOnly = false, kicked = {} }
 end
 
--- A pad's mode as players read it: "TESTING RANGE" for mode "Range", else the mode in capitals ("TRAINING").
+-- A pad's mode as players read it: "TESTING RANGE" for mode "Range", its map's name for "Survival" (one map for
+-- now: Config.SURVIVAL_MAP), else the mode in capitals.
 function PartyRules.modeTitle(mode: unknown): string
-	return if mode == "Range" then "TESTING RANGE" else string.upper(tostring(mode))
+	return if mode == "Range"
+		then "TESTING RANGE"
+		elseif mode == "Survival" then "TINKER'S KEEP"
+		else string.upper(tostring(mode))
 end
 
 function PartyRules.leader(party: Party): number
