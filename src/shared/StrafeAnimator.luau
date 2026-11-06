@@ -3,7 +3,8 @@
 -- they often move sideways or back). Roblox's walk only steps forward, so while a player on the ground moves off
 -- their facing, this takes over the legs and hips with its own walk cycle in the direction they move: the legs
 -- swing along it, the lifted foot bends at the knee, sideways steps shuffle (lead foot out, the other closes in,
--- never crossing), diagonals turn the hips a little into the step with the chest held ahead, and the body bobs.
+-- never crossing), diagonals take longer steps with the hips turned into them and the chest held ahead, and the
+-- body bobs.
 -- Walking straight ahead stays Roblox's walk; it fades between the two by how far off ahead the player moves.
 -- WeaponAnimator runs it each frame before the weapon's poses, which leave a moving player's legs to it.
 local StrafeAnimator = {}
@@ -19,7 +20,9 @@ local SIDE_INWARD = 4
 local LIFT_HIP = 35
 local KNEE = 60
 -- Degrees the hips turn into a diagonal step.
-local TWIST = 20
+local TWIST = 28
+-- Share longer each step is on a diagonal (most at 45 degrees), with the cycle slowed to match so the feet keep up.
+local DIAGONAL_REACH = 0.45
 -- Studs the body drops with the legs spread.
 local BOB = 0.15
 -- Studs per second of ground speed above which the player counts as moving.
@@ -52,9 +55,9 @@ local function blend(target: Joint?, pose: CFrame, weight: number)
 end
 
 -- One leg `phase` into the cycle swinging along (side, ahead) (unit, in the hips' space). `outward` is +1 for the
--- right leg and -1 for the left. Returns the hip, knee and ankle poses.
-local function leg(phase: number, side: number, ahead: number, outward: number): (CFrame, CFrame, CFrame)
-	local swing = math.sin(phase)
+-- right leg and -1 for the left; `reach` scales the step. Returns the hip, knee and ankle poses.
+local function leg(phase: number, side: number, ahead: number, outward: number, reach: number): (CFrame, CFrame, CFrame)
+	local swing = math.sin(phase) * reach
 	local lift = math.max(0, math.cos(phase))
 	local pitch = SWING * swing * ahead + LIFT_HIP * lift * math.abs(side)
 	-- Positive roll puts the foot to the right; never far in past the middle.
@@ -92,7 +95,8 @@ function StrafeAnimator.animate(player: Player, character: Model, dt: number)
 	local weight = weights[player] or 0
 	weight += (want - weight) * (1 - math.exp(-EASE * dt))
 	weights[player] = weight
-	local phase = ((phases[player] or 0) + speed * dt / STRIDE * 2 * math.pi) % (2 * math.pi)
+	local reach = 1 + DIAGONAL_REACH * 4 * side * side * ahead * ahead
+	local phase = ((phases[player] or 0) + speed * dt / (STRIDE * reach) * 2 * math.pi) % (2 * math.pi)
 	phases[player] = phase
 	if weight < 0.01 then
 		return
@@ -104,8 +108,8 @@ function StrafeAnimator.animate(player: Player, character: Model, dt: number)
 	local hipAhead = ahead * math.cos(yaw) - side * math.sin(yaw)
 	local drop = BOB * math.abs(math.sin(phase))
 
-	local rightHip, rightKnee, rightAnkle = leg(phase, hipSide, hipAhead, 1)
-	local leftHip, leftKnee, leftAnkle = leg(phase + math.pi, hipSide, hipAhead, -1)
+	local rightHip, rightKnee, rightAnkle = leg(phase, hipSide, hipAhead, 1, reach)
+	local leftHip, leftKnee, leftAnkle = leg(phase + math.pi, hipSide, hipAhead, -1, reach)
 	blend(joint(character, "RightUpperLeg", "RightHip"), rightHip, weight)
 	blend(joint(character, "RightLowerLeg", "RightKnee"), rightKnee, weight)
 	blend(joint(character, "RightFoot", "RightAnkle"), rightAnkle, weight)
