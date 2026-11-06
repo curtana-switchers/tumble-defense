@@ -9,8 +9,12 @@
 -- TrainingYard zone and the training dummies, in `Workspace.EnemyVisuals` where weapons aim: TrainingService; the
 -- Training queue pad by its archway, outside the zone), or a
 -- closed gate until its task builds it. Spoke angles run clockwise seen from above, 0 pointing -Z (the way the spawn faces).
+-- An enclosed building (0.5.1.0): spokes roofed at HEIGHT with a glass skylight strip, the hub walled to HUB_HEIGHT
+-- under a wooden ring ceiling round a glass dome (carved with GeometryService), windows in every wall onto the yard
+-- trees between the wings (TreeSpot parts, planted by Scenery on the client), wall lanterns.
 -- No two faces share a plane: spoke floors sit 0.2 under the hub's, walls meet inside pillars, and pieces standing
 -- on a floor only touch it.
+local GeometryService = game:GetService("GeometryService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
@@ -21,9 +25,15 @@ local RIM = 48 -- the hub wall's middle, from the centre
 local HALF = 13 -- a spoke wall's middle, from the spoke's axis (its floor is 24 wide inside)
 local LENGTH = 42 -- how far a spoke reaches past the rim
 local WALL = 2 -- wall thickness
-local HEIGHT = 10 -- wall height
+local HEIGHT = 18 -- a spoke's walls and its roof's underside (playtest 2026-11-05: enclosed, no jumping out)
+local HUB_HEIGHT = 22 -- the hub's walls and its ceiling's underside
+local DOME = 30 -- the glass dome's outer radius; the hub ceiling is a ring from it out to the rim
+local SILL, HEAD = 4, 14 -- windows' bottom and top
+local SKYLIGHT = 4 -- half the width of a spoke roof's glass strip
+local WINDOW_OUT = { 57, 79 } -- a spoke's side windows' middles, from the centre
+local YARD_TREE = 78 -- a yard tree between two wings, from the centre
 local PILLAR = 3
-local PILLAR_HEIGHT = 12
+local PILLAR_HEIGHT = 12 -- a spoke's corner pillars (its gate pillars reach the hub ceiling)
 local SPOKE_FLOOR = -0.2 -- a spoke floor's top
 local GROUND = -0.6 -- the grass outside's top
 local STATION_RADIUS = 30 -- where the hub's stalls and boards stand
@@ -51,6 +61,9 @@ local STRAW = look("D9BE84", Enum.Material.Fabric)
 local ROPE = look("8A6A3E", Enum.Material.Fabric)
 local TARGET = look("C0392B", Enum.Material.SmoothPlastic)
 local TARGET_MIDDLE = look("F2E6C8", Enum.Material.SmoothPlastic)
+local GLASS = look("CDE6EE", Enum.Material.Glass)
+local CEILING = look("9A7650", Enum.Material.WoodPlanks)
+local LANTERN = look("FFD9A0", Enum.Material.Neon)
 
 -- The training dummies, as big as a Goblin, an Orc and an Ogre (Config.ENEMIES sizes), left to right seen from the
 -- gate, and how far right of the yard's middle each stands.
@@ -148,22 +161,122 @@ local function at(frame: CFrame, side: number, y: number, out: number): CFrame
 	return frame * CFrame.new(side, y, -out)
 end
 
--- A wall block from `a` to `b` (ground points), from under the floor to HEIGHT.
-local function wallBetween(parent: Instance, name: string, a: Vector3, b: Vector3, height: number?)
-	local top = height or HEIGHT
-	local middle = (a + b) / 2 + Vector3.new(0, (top - 2) / 2, 0)
-	local length = (b - a).Magnitude
-	part(parent, name, CFrame.lookAt(middle, middle + (b - a)), Vector3.new(WALL, top + 2, length), WALL_LOOK)
+-- See-through glass: solid, no shadow (the sun comes through).
+local function glass(parent: Instance, name: string, cframe: CFrame, size: Vector3): BasePart
+	local pane = part(parent, name, cframe, size, GLASS)
+	pane.Transparency = 0.7
+	pane.CastShadow = false
+	return pane
 end
 
-local function pillar(parent: Instance, name: string, ground: Vector3)
+-- A window `width` wide centred `along` studs from a wall's start, in wall frame `base` (-Z along the wall, at
+-- ground height): a pane inside the wall's thickness, a cross of mullions (each a different thickness, so no faces
+-- share a plane) and a sill sticking out both sides.
+type Window = { along: number, width: number }
+local function window(parent: Instance, base: CFrame, w: Window)
+	local tall = HEAD - SILL
+	local middle = base * CFrame.new(0, (SILL + HEAD) / 2, -w.along)
+	glass(parent, "Window", middle, Vector3.new(0.3, tall, w.width))
+	part(parent, "Mullion", middle, Vector3.new(0.6, tall, 0.4), BEAM)
+	part(parent, "Mullion", middle, Vector3.new(0.5, 0.4, w.width), BEAM)
+	part(parent, "Sill", base * CFrame.new(0, SILL, -w.along), Vector3.new(WALL + 0.6, 0.4, w.width + 0.6), BEAM)
+end
+
+-- A wall block from `a` to `b` (ground points), from under the floor to `height` (HEIGHT), with `windows`: then
+-- a strip under them, one over them, and jambs between.
+local function wallBetween(
+	parent: Instance,
+	name: string,
+	a: Vector3,
+	b: Vector3,
+	height: number?,
+	windows: { Window }?
+)
+	local top = height or HEIGHT
+	local length = (b - a).Magnitude
+	local base = CFrame.lookAt(a, b)
+	local function block(blockName: string, from: number, to: number, bottom: number, upper: number)
+		if to - from > 0.01 then
+			part(
+				parent,
+				blockName,
+				base * CFrame.new(0, (bottom + upper) / 2, -(from + to) / 2),
+				Vector3.new(WALL, upper - bottom, to - from),
+				WALL_LOOK
+			)
+		end
+	end
+	if not windows then
+		block(name, 0, length, -2, top)
+		return
+	end
+	block(name, 0, length, -2, SILL)
+	block(`{name}Top`, 0, length, HEAD, top)
+	local from = 0
+	for _, w in windows do
+		block(`{name}Jamb`, from, w.along - w.width / 2, SILL, HEAD)
+		window(parent, base, w)
+		from = w.along + w.width / 2
+	end
+	block(`{name}Jamb`, from, length, SILL, HEAD)
+end
+
+local function pillar(parent: Instance, name: string, ground: Vector3, height: number?)
+	local top = height or PILLAR_HEIGHT
 	part(
 		parent,
 		name,
-		CFrame.new(ground + Vector3.new(0, (PILLAR_HEIGHT - 2) / 2, 0)),
-		Vector3.new(PILLAR, PILLAR_HEIGHT + 2, PILLAR),
+		CFrame.new(ground + Vector3.new(0, (top - 2) / 2, 0)),
+		Vector3.new(PILLAR, top + 2, PILLAR),
 		PILLAR_LOOK
 	)
+end
+
+-- A wall lantern at `frame` (on the wall's face, -Z into the room): a brass bracket and a glowing lamp.
+local function lamp(parent: Instance, frame: CFrame)
+	part(parent, "LampBracket", frame * CFrame.new(0, 0, -0.4), Vector3.new(0.6, 0.6, 0.8), BRASS)
+	local glow = part(parent, "Lamp", frame * CFrame.new(0, -0.3, -1.2), Vector3.new(1, 1.4, 1), LANTERN)
+	glow.CastShadow = false
+	local light = Instance.new("PointLight")
+	light.Color = LANTERN.color
+	light.Range = 24
+	light.Brightness = 1.2
+	light.Parent = glow
+end
+
+-- `whole` minus `cuts` (GeometryService), named, styled and anchored in `parent`; if the cut fails, `whole` uncut
+-- when `keepWhole`, else nothing.
+local function carve(parent: Instance, name: string, whole: BasePart, cuts: { BasePart }, keepWhole: boolean)
+	local ok, result = pcall(function()
+		return GeometryService:SubtractAsync(whole, cuts, { SplitApart = false })
+	end)
+	if ok and result[1] then
+		local carved = result[1] :: BasePart
+		carved.Name = name
+		carved.Anchored = true
+		carved.Color, carved.Material = whole.Color, whole.Material
+		carved.Transparency, carved.CastShadow = whole.Transparency, whole.CastShadow
+		carved.Parent = parent
+	else
+		warn(`LobbyMap: couldn't carve {name}: {result}`)
+		if keepWhole then
+			whole.Parent = parent
+		end
+	end
+	if whole.Parent ~= parent then
+		whole:Destroy()
+	end
+	for _, cut in cuts do
+		cut:Destroy()
+	end
+end
+
+-- A flat ring (a disc with a hole) from `y0` to `y1`.
+-- A flat ring (a disc with a hole) from `y0` to `y1`; a whole disc if it can't be carved.
+local function ring(parent: Instance, name: string, inner: number, outer: number, y0: number, y1: number, style: Look)
+	local whole = disc(Instance.new("Folder"), name, outer, y1, y1 - y0, style)
+	local hole = disc(Instance.new("Folder"), "Hole", inner, y1 + 1, y1 - y0 + 2, style)
+	carve(parent, name, whole, { hole }, true)
 end
 
 -- A wooden sign board (LobbySign draws its face, the -Z side): `title`, an optional Icons kind and note. Not
@@ -391,14 +504,57 @@ local function spoke(spec: Spoke)
 		SPOKE_LOOK
 	)
 	for _, side in { -1, 1 } do
+		-- Two windows a side, onto the yard trees between the wings, and a lantern between them.
 		wallBetween(
 			wing,
 			if side < 0 then "WallLeft" else "WallRight",
 			at(frame, side * HALF, 0, gate).Position,
-			at(frame, side * HALF, 0, back + WALL).Position
+			at(frame, side * HALF, 0, back + WALL).Position,
+			HEIGHT,
+			{ { along = WINDOW_OUT[1] - gate, width = 10 }, { along = WINDOW_OUT[2] - gate, width = 10 } }
 		)
-		pillar(wing, "GatePillar", at(frame, side * HALF, 0, gate).Position)
+		pillar(wing, "GatePillar", at(frame, side * HALF, 0, gate).Position, HUB_HEIGHT)
 		pillar(wing, "CornerPillar", at(frame, side * HALF, 0, back + WALL / 2).Position)
+		local face = at(frame, side * (HALF - WALL / 2), HEAD - 2, (WINDOW_OUT[1] + WINDOW_OUT[2]) / 2)
+		lamp(wing, CFrame.lookAlong(face.Position, frame:VectorToWorldSpace(Vector3.new(-side, 0, 0))))
+	end
+	-- Over the archway, a wall up to the hub ceiling; then the roof, its planks either side of a glass strip with
+	-- cross beams, from inside that wall to the end wall's back.
+	part(
+		wing,
+		"ArchWall",
+		at(frame, 0, (PILLAR_HEIGHT + 2 + HUB_HEIGHT) / 2, gate),
+		Vector3.new(2 * HALF, HUB_HEIGHT - PILLAR_HEIGHT - 2, WALL),
+		WALL_LOOK
+	)
+	local roofFrom, roofTo = gate, back + WALL
+	local outer = HALF + WALL / 2
+	for _, side in { -1, 1 } do
+		part(
+			wing,
+			"Roof",
+			at(frame, side * (outer + SKYLIGHT) / 2, HEIGHT + 0.5, (roofFrom + roofTo) / 2),
+			Vector3.new(outer - SKYLIGHT, 1, roofTo - roofFrom),
+			CEILING
+		)
+	end
+	local skyFrom, skyTo = gate + 3, back - 1
+	part(wing, "Roof", at(frame, 0, HEIGHT + 0.5, (roofFrom + skyFrom) / 2), Vector3.new(2 * SKYLIGHT, 1, 3), CEILING)
+	part(
+		wing,
+		"Roof",
+		at(frame, 0, HEIGHT + 0.5, (skyTo + roofTo) / 2),
+		Vector3.new(2 * SKYLIGHT, 1, roofTo - skyTo),
+		CEILING
+	)
+	glass(
+		wing,
+		"Skylight",
+		at(frame, 0, HEIGHT + 0.5, (skyFrom + skyTo) / 2),
+		Vector3.new(2 * SKYLIGHT, 0.4, skyTo - skyFrom)
+	)
+	for out = skyFrom + 5, skyTo - 3, 7 do
+		part(wing, "RoofBeam", at(frame, 0, HEIGHT + 0.35, out), Vector3.new(2 * (HALF - WALL / 2), 1.7, 1), BEAM)
 	end
 	-- The end wall fits between the side walls' inner faces.
 	wallBetween(
@@ -457,16 +613,90 @@ local function spoke(spec: Spoke)
 	end
 end
 
--- The hub's wall between spoke `a`'s right gate pillar and spoke `b`'s left one.
+-- The hub's wall between spoke `a`'s right gate pillar and spoke `b`'s left one: a window onto the yard tree
+-- between the two wings, a lantern over it. And that tree's spot (Scenery plants it, client side), as big as
+-- fits clear of both wings and the hub ceiling's edge.
 local function rim(a: Spoke, b: Spoke)
 	local gate = math.sqrt(RIM * RIM - HALF * HALF)
 	local from = at(spokeFrame(a.angle), HALF, 0, gate).Position
 	local to = at(spokeFrame(b.angle), -HALF, 0, gate).Position
-	wallBetween(model, `Rim{a.name}`, from, to)
+	local length = (to - from).Magnitude
+	wallBetween(model, `Rim{a.name}`, from, to, HUB_HEIGHT, { { along = length / 2, width = 5 } })
+	local middle = (from + to) / 2
+	local inward = -Vector3.new(middle.X, 0, middle.Z).Unit
+	lamp(model, CFrame.lookAlong(middle + inward * (WALL / 2) + Vector3.new(0, HEAD + 3, 0), inward))
+
+	local half = math.rad(22.5)
+	local spot = part(
+		model,
+		"TreeSpot",
+		CFrame.new(polar(YARD_TREE, a.angle + 22.5) + Vector3.new(0, GROUND, 0)),
+		Vector3.one,
+		GRASS
+	)
+	spot.Transparency = 1
+	spot.CanCollide, spot.CanQuery, spot.CanTouch = false, false, false
+	local clearWings = YARD_TREE * math.sin(half) - (HALF + PILLAR) - 1
+	spot:SetAttribute("Room", math.min(clearWings, YARD_TREE - (RIM + 3) - 1))
+end
+
+-- The hub's roof: a wooden ring ceiling from the rim in to the glass dome (a shell carved from a ball), the dome on
+-- a brass ring, with brass ribs over it meeting at a cap.
+local function roof()
+	local base = HUB_HEIGHT + 1
+	ring(model, "Ceiling", DOME - 0.6, RIM + 3, HUB_HEIGHT, base, CEILING)
+	local function ball(radius: number): BasePart
+		local b = part(Instance.new("Folder"), "Dome", CFrame.new(0, base, 0), Vector3.one * 2 * radius, GLASS);
+		(b :: Part).Shape = Enum.PartType.Ball
+		return b
+	end
+	local shell = ball(DOME)
+	shell.Transparency = 0.75
+	shell.CastShadow = false
+	local below = part(
+		Instance.new("Folder"),
+		"Below",
+		CFrame.new(0, base - DOME, 0),
+		Vector3.new(2 * DOME + 2, 2 * DOME, 2 * DOME + 2),
+		GLASS
+	)
+	carve(model, "Dome", shell, { ball(DOME - 0.6), below }, false)
+	local dome = model:FindFirstChild("Dome") :: BasePart?
+	if dome then
+		dome.CanCollide, dome.CanQuery, dome.CanTouch = false, false, false
+	end
+	ring(model, "DomeRing", DOME - 0.8, DOME + 0.8, base, base + 1, BRASS)
+
+	local ribs, segments = 12, 8
+	local radius = DOME + 0.3
+	local center = Vector3.new(0, base, 0)
+	for i = 0, ribs - 1 do
+		local out = polar(1, i * 360 / ribs)
+		local function point(t: number): Vector3
+			local up = t * math.pi / 2 / segments
+			return center + (out * math.cos(up) + Vector3.yAxis * math.sin(up)) * radius
+		end
+		for k = 0, segments - 1 do
+			local p0, p1 = point(k), point(k + 1)
+			local middle = (p0 + p1) / 2
+			local rib = part(
+				model,
+				"Rib",
+				CFrame.lookAt(middle, p1, (middle - center).Unit),
+				Vector3.new(0.8, 0.6, (p1 - p0).Magnitude + 0.3),
+				BRASS
+			)
+			rib.CanCollide, rib.CanQuery = false, false
+		end
+	end
+	local cap = part(model, "DomeCap", CFrame.new(center + Vector3.yAxis * radius), Vector3.one * 2.4, BRASS);
+	(cap :: Part).Shape = Enum.PartType.Ball
+	cap.CanCollide, cap.CanQuery = false, false
 end
 
 local function hub()
 	disc(model, "Floor", RIM + 2, 0, 2, HUB_FLOOR)
+	roof()
 	part(model, "Grass", CFrame.new(0, GROUND - 0.5, 0), Vector3.new(320, 1, 320), GRASS)
 	-- The gear inlay round the spawn: a disc and teeth at three heights, so none share a top.
 	disc(model, "Inlay", 10, 0.1, 0.4, BRASS)

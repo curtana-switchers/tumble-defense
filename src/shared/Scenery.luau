@@ -370,6 +370,42 @@ function Scenery.around(
 		end
 		tree.Parent = trees
 	end
+	-- Yard trees: each invisible `TreeSpot` part in the map (the lobby's, between its wings) plants a tree there,
+	-- scaled so no part reaches past its `Room` attribute (the clear radius round it); never pushed.
+	local yardRng = Random.new(seed + 2)
+	local yardCrowns: { Crown } = {}
+	for _, spot in model:GetDescendants() do
+		if not (spot:IsA("BasePart") and spot.Name == "TreeSpot") then
+			continue
+		end
+		local base = spot.Position
+		local tree = Instance.new("Model")
+		tree.Name = "Tree"
+		local first = #yardCrowns + 1
+		local kind = yardRng:NextNumber()
+		if kind < 0.5 then
+			oak(tree, base, yardRng, yardCrowns)
+		elseif kind < 0.75 then
+			pine(tree, base, yardRng, yardCrowns)
+		else
+			birch(tree, base, yardRng, yardCrowns)
+		end
+		local tLo, tHi = Scenery.footprint(tree)
+		local reach = 0.1
+		for _, corner in { tLo, tHi, Vector2.new(tLo.X, tHi.Y), Vector2.new(tHi.X, tLo.Y) } do
+			reach = math.max(reach, (corner - Vector2.new(base.X, base.Z)).Magnitude)
+		end
+		local room = spot:GetAttribute("Room")
+		local scale = math.clamp((if type(room) == "number" then room else reach) / reach, 0.8, S.treeScale[2])
+		tree.WorldPivot = CFrame.new(base)
+		tree:ScaleTo(scale)
+		for i = first, #yardCrowns do
+			local crown = yardCrowns[i]
+			crown.center = base + (crown.center - base) * scale
+			crown.radius *= scale
+		end
+		tree.Parent = trees
+	end
 	if low then
 		for _, d in trees:GetDescendants() do
 			if d:IsA("BasePart") then
@@ -382,15 +418,19 @@ function Scenery.around(
 	-- Perched birds on treetops, now and then turning their heads (a quick turn of the whole bird).
 	local perched: { { parts: { BasePart }, at: CFrame, next: number } } = {}
 	local birdRng = Random.new(seed + 1)
-	local free = table.clone(crowns)
-	for _ = 1, math.min(S.perched, #free) do
-		local crown = table.remove(free, birdRng:NextInteger(1, #free)) :: Crown
-		local at = CFrame.new(crown.center + Vector3.new(0, crown.radius + 0.15, 0))
-			* CFrame.Angles(0, birdRng:NextNumber(0, 2 * math.pi), 0)
-		local parts = newBird(folder, birdRng)
-		workspace:BulkMoveTo(parts, birdPose(at, 0, true), Enum.BulkMoveMode.FireCFrameChanged)
-		table.insert(perched, { parts = parts, at = at, next = os.clock() + birdRng:NextNumber(1, 5) })
+	-- Some on the yard trees (seen from the lobby's windows), the rest on the band's.
+	for _, pool in { { crowns = yardCrowns, count = S.yardPerched }, { crowns = crowns, count = S.perched } } do
+		local free = table.clone(pool.crowns)
+		for _ = 1, math.min(pool.count, #free) do
+			local crown = table.remove(free, birdRng:NextInteger(1, #free)) :: Crown
+			local at = CFrame.new(crown.center + Vector3.new(0, crown.radius + 0.15, 0))
+				* CFrame.Angles(0, birdRng:NextNumber(0, 2 * math.pi), 0)
+			local parts = newBird(folder, birdRng)
+			workspace:BulkMoveTo(parts, birdPose(at, 0, true), Enum.BulkMoveMode.FireCFrameChanged)
+			table.insert(perched, { parts = parts, at = at, next = os.clock() + birdRng:NextNumber(1, 5) })
+		end
 	end
+	table.move(yardCrowns, 1, #yardCrowns, #crowns + 1, crowns)
 	local leafy: { Crown } = {}
 	for _, crown in crowns do
 		if crown.leafy then

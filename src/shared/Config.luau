@@ -2861,6 +2861,7 @@ Config.SCENERY = {
 	fieldTuck = 1.2, -- the arena grass reaches this far under the outer walls
 	fieldReach = 300, -- and this far out
 	perched = 6, -- birds sitting on treetops
+	yardPerched = 4, -- more on yard trees (a map's TreeSpot parts, e.g. between the lobby's wings)
 	leaves = 14, -- drifting leaves (none in low detail)
 	leafFall = { 1.2, 2.2 }, -- leaf fall speed range, studs/s
 	wind = Vector2.new(0.9, 0.4), -- leaf drift, studs/s (X, Z)
