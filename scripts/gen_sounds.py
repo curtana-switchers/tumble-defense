@@ -1091,7 +1091,7 @@ def combat_music(rng):
     return loop_filter(buf, lambda x: lowpass(x, 9000))
 
 
-def match_ambience(rng):
+def match_ambience(rng, leaves=True):
     # Outdoors in the build phase: a faint, low breeze under rustling leaves and birds now and then (the breeze
     # is a bed, not the main sound: playtest 2026-11-05 found it overpowering).
     seconds = 40
@@ -1105,7 +1105,7 @@ def match_ambience(rng):
     wind = loop_filter(noise(n, rng), lambda x: lowpass(bandpass(x, tone_[-warm:] + tone_, 0.6), 600), 1.0)
     place(buf, mul(wind, level), 0, 0.12)
     t = 0.5
-    while t < seconds:  # leaf rustles where the breeze gusts
+    while leaves and t < seconds:  # leaf rustles where the breeze gusts
         m = length(rng.uniform(0.6, 1.4))
         rustle = [rng.uniform(-1, 1) if rng.random() < 0.2 else 0.0 for _ in range(m)]
         place(buf, mul(bandpass(rustle, rng.uniform(3000, 4500), 1.0), swell(m, 0.4)), t, 0.12)
@@ -1122,7 +1122,18 @@ def match_ambience(rng):
     return buf
 
 
-LOOPS = {"LobbyMusic", "CombatMusic", "MatchAmbience"}
+def match_breeze(rng):
+    # MatchAmbience without the leaf rustles (playtest 2026-11-05: too noticeable and repetitive): breeze and birds.
+    return match_ambience(rng, leaves=False)
+
+
+def bow_loose(rng):
+    # Longbow loosing: the arrow's airy whoosh only, no string twang (playtest 2026-11-05).
+    n = length(0.28)
+    return mul(bandpass(noise(n, rng), ramp(n, 3200, 1400), 2.0), swell(n, 0.25))
+
+
+LOOPS = {"LobbyMusic", "CombatMusic", "MatchAmbience", "MatchBreeze"}
 
 
 # Each sound and the import batch it belongs to; a batch is one folder, assets/sounds/<batch>/, imported in
@@ -1204,6 +1215,8 @@ SOUNDS = {
     "LobbyMusic": lobby_music,
     "CombatMusic": combat_music,
     "MatchAmbience": match_ambience,
+    "MatchBreeze": match_breeze,
+    "BowLoose": bow_loose,
 }
 FIRST_OF_BATCH = {
     "BlasterShot": "0.1",
@@ -1213,6 +1226,7 @@ FIRST_OF_BATCH = {
     "LevelUp": "0.4.18.1",
     "SeasonTier": "0.4.18.4",
     "LobbyMusic": "0.4.18.5",
+    "MatchBreeze": "0.4.19.2",
 }
 
 

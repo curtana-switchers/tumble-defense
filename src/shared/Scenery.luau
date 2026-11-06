@@ -184,7 +184,9 @@ local function birch(parent: Instance, base: Vector3, rng: Random, crowns: { Cro
 		LEAVES[rng:NextInteger(3, #LEAVES)],
 		Enum.PartType.Ball
 	)
-	table.insert(crowns, { center = center + Vector3.new(0, size * 0.2, 0), radius = size / 2, leafy = true })
+	-- A Ball part is a sphere as wide as its smallest side, so the crown is `size` across (birds hovered over the
+	-- taller box: playtest 2026-11-05).
+	table.insert(crowns, { center = center, radius = size / 2, leafy = true })
 end
 
 local function bush(parent: Instance, base: Vector3, rng: Random)
@@ -383,7 +385,7 @@ function Scenery.around(
 	local free = table.clone(crowns)
 	for _ = 1, math.min(S.perched, #free) do
 		local crown = table.remove(free, birdRng:NextInteger(1, #free)) :: Crown
-		local at = CFrame.new(crown.center + Vector3.new(0, crown.radius * 0.92 + 0.35, 0))
+		local at = CFrame.new(crown.center + Vector3.new(0, crown.radius + 0.15, 0))
 			* CFrame.Angles(0, birdRng:NextNumber(0, 2 * math.pi), 0)
 		local parts = newBird(folder, birdRng)
 		workspace:BulkMoveTo(parts, birdPose(at, 0, true), Enum.BulkMoveMode.FireCFrameChanged)

@@ -1366,8 +1366,7 @@ Config.WEAPONS = {
 		},
 		color = Color3.fromRGB(90, 200, 255),
 		recoil = 0.8,
-		startSound = "SwordSwish",
-		strikeSound = "SwordWhack",
+		strikeSound = "SwordSwish", -- a swish only, no ring (playtest 2026-11-05)
 	},
 	-- Quick homing magic missiles that forgive a shaky aim: every bolt carries an Infusion, so statuses build fast.
 	SparkWand = {
@@ -1410,7 +1409,7 @@ Config.WEAPONS = {
 		marks = 8,
 		color = Color3.fromRGB(255, 80, 70),
 		recoil = 1.2,
-		strikeSound = "BowTwang",
+		strikeSound = "BowLoose",
 	},
 	-- Flies out, bounces from enemy to enemy, then back; thrown again once it is back. No knockback.
 	Boomerang = {
@@ -2869,9 +2868,11 @@ Config.SCENERY = {
 
 -- Sound effects (Sounds.play). Our own, made by scripts/gen_sounds.py into assets/sounds/ and uploaded;
 -- "" = silent. Frequent sounds sit quieter.
+-- Every sound effect's volume is scaled by this (playtest 2026-11-05: all effects a little loud).
+Config.SOUND_GAIN = 0.7
 Config.SOUNDS = {
 	BlasterShot = { id = "136608060616332", volume = 0.4, pitch = 1 },
-	HammerSwing = { id = "115856850294499", volume = 0.5, pitch = 1 },
+	HammerSwing = { id = "115856850294499", volume = 0.25, pitch = 1 },
 	HammerSlam = { id = "70986592231160", volume = 0.7, pitch = 1 },
 	PunchSwing = { id = "77729472078011", volume = 0.5, pitch = 1 },
 	Punch = { id = "77164777909556", volume = 0.7, pitch = 1 },
@@ -2908,6 +2909,8 @@ Config.SOUNDS = {
 	SwordWhack = { id = "116848640384306", volume = 0.6, pitch = 1 },
 	WandZap = { id = "131769328240982", volume = 0.25, pitch = 1 },
 	BowTwang = { id = "90381682846702", volume = 0.5, pitch = 1 },
+	-- Longbow loosing: an airy whoosh only (stand-in: the sword swish, lower, until batch 0.4.19.2 is imported).
+	BowLoose = { id = "90698378197792", volume = 0.45, pitch = 0.7 },
 	-- Goblin Archer arrows (stand-ins: the Longbow's twang, lower; a Barricade knock where one lands).
 	ArcherLoose = { id = "90381682846702", volume = 0.45, pitch = 0.8 },
 	ArrowThunk = { id = "76379580176167", volume = 0.35, pitch = 1.4 },
@@ -2966,8 +2969,8 @@ Config.SOUNDS = {
 	Unlock = { id = "124890851540662", volume = 0.65, pitch = 1 },
 	Achievement = { id = "82704509168773", volume = 0.6, pitch = 1 },
 	GoalDone = { id = "131876460317635", volume = 0.55, pitch = 1 },
-	MenuOpen = { id = "93166044540962", volume = 0.35, pitch = 1 },
-	MenuClose = { id = "78870237814475", volume = 0.3, pitch = 1 },
+	MenuOpen = { id = "93166044540962", volume = 0.2, pitch = 1 },
+	MenuClose = { id = "78870237814475", volume = 0.17, pitch = 1 },
 	PartyJoin = { id = "116644296377773", volume = 0.5, pitch = 1 },
 	UiClick = { id = "72069736832767", volume = 0.35, pitch = 1 },
 	-- A season pass tier reached (SeasonToasts).

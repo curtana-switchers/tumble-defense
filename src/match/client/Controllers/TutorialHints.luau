@@ -3,17 +3,19 @@
 -- player sees their own level's hints, one at a time, each when its wave and phase come up, for SHOW_TIME or until
 -- tapped. In a tutorial run's build phase the cards for what the coming wave brings in (MatchRules.ATTR.TutorialNew,
 -- Config.TUTORIAL_CARDS) go first; tapping a card opens the Codex. A phase change drops what is left of the last
--- phase's hints. They show under the HUD's prompt column (MatchHud.promptSpot), or at the bottom over the perk pick.
+-- phase's hints. Hidden (time paused) while a menu is open. They show under the HUD's prompt column (MatchHud.promptSpot), or at the bottom over the perk pick.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
+local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local CodexMenu = require(ReplicatedStorage.Shared.CodexMenu)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local MatchHud = require(script.Parent.MatchHud)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local SettingsMenu = require(ReplicatedStorage.Shared.SettingsMenu)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
@@ -160,8 +162,15 @@ function TutorialHints.start()
 		nextHint()
 	end)
 
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
 		local clock = os.clock()
+		-- Hidden, its time paused, while a menu is open (it covered the shop: playtest 2026-11-05).
+		if CameraController.isAnyMenuOpen() or SettingsMenu.isOpen() then
+			panel.Visible = false
+			shownAt += dt
+			return
+		end
+		panel.Visible = shown ~= nil
 		if (shown and clock - shownAt > SHOW_TIME) or (not shown and #queue > 0) then
 			nextHint()
 		end

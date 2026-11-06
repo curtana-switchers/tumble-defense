@@ -125,6 +125,11 @@ function EmoteWheel.start(options: Options)
 	closeCorner.Parent = close
 
 	local touchButton = TouchControls.add("Emote", "UpperMain")
+	-- The Emote icon on the round button (it was blank: playtest 2026-11-05).
+	local touchIcon = Icons.make(touchButton, "Emote", 48)
+	touchIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	touchIcon.Position = UDim2.fromScale(0.5, 0.5)
+	touchIcon.Size = UDim2.fromScale(0.62, 0.62)
 
 	local setOpen: (boolean) -> ()
 

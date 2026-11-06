@@ -53,6 +53,19 @@ local handedOff: { [Player]: true } = {}
 -- after TELEPORT_STUCK failed without Roblox saying so, and may queue again once off the pad.
 local teleporting: { [Player]: number } = {}
 local TELEPORT_STUCK = 60
+-- Player attribute (boolean) true while their match teleport is under way, for the client's "Joining match" notice.
+QueueService.JOINING_ATTR = "JoiningMatch"
+
+local function setTeleporting(player: Player, at: number?)
+	if at then
+		teleporting[player] = at
+	else
+		teleporting[player] = nil
+	end
+	if player.Parent then
+		player:SetAttribute(QueueService.JOINING_ATTR, at ~= nil)
+	end
+end
 -- Whether each player is friends with a UserId, asked once.
 local friends: { [Player]: { [number]: boolean } } = {}
 
@@ -133,7 +146,7 @@ local function handOff(party: { Player }, mode: Types.MatchMode)
 		weapons[tostring(player.UserId)] = LoadoutService.getWeapon(player)
 		traps[tostring(player.UserId)] = LoadoutService.getTraps(player)
 		handedOff[player] = true
-		teleporting[player] = os.clock()
+		setTeleporting(player, os.clock())
 		onPad[player] = nil
 		player:SetAttribute(ATTR.Pad, 0)
 	end
@@ -141,7 +154,7 @@ local function handOff(party: { Player }, mode: Types.MatchMode)
 	task.spawn(function()
 		if not Teleport.toMatch(party, setup) then
 			for _, player in party do
-				teleporting[player] = nil
+				setTeleporting(player, nil)
 			end
 		end
 	end)
@@ -162,7 +175,7 @@ local function step()
 		end
 		local started = teleporting[player]
 		if started and now - started >= TELEPORT_STUCK then
-			teleporting[player] = nil
+			setTeleporting(player, nil)
 		end
 		if not on and not teleporting[player] then
 			handedOff[player] = nil
@@ -317,7 +330,7 @@ function QueueService.start()
 	end)
 	Teleport.onFailed(function(player)
 		handedOff[player] = nil
-		teleporting[player] = nil
+		setTeleporting(player, nil)
 	end)
 
 	task.spawn(function()

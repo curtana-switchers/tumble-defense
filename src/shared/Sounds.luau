@@ -2,8 +2,10 @@
 -- Plays the named sound effects from Config.SOUNDS, at a point in the world or (without one) flat in the
 -- ears, at the Sound effects setting's volume (PlayerSettings). A sound with no id is silent, so placeholders can
 -- be filled in later.
+local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -20,6 +22,26 @@ local folder = Instance.new("Folder")
 folder.Name = "Sounds"
 folder.Parent = workspace
 
+-- Fetch every effect up front, so the first swing's sound isn't late while its asset loads (playtest 2026-11-05).
+if RunService:IsClient() then
+	task.spawn(function()
+		local seen: { [string]: boolean } = {}
+		local sounds: { Instance } = {}
+		for _, entry in Config.SOUNDS do
+			if entry.id ~= "" and not seen[entry.id] then
+				seen[entry.id] = true
+				local sound = Instance.new("Sound")
+				sound.SoundId = `rbxassetid://{entry.id}`
+				table.insert(sounds, sound)
+			end
+		end
+		pcall(ContentProvider.PreloadAsync, ContentProvider, sounds)
+		for _, sound in sounds do
+			sound:Destroy()
+		end
+	end)
+end
+
 function Sounds.play(name: string, position: Vector3?)
 	local entry = Config.SOUNDS[name]
 	local volume = SettingsRules.SOUND[PlayerSettings.get("Sound")] or 1
@@ -28,7 +50,7 @@ function Sounds.play(name: string, position: Vector3?)
 	end
 	local sound = Instance.new("Sound")
 	sound.SoundId = `rbxassetid://{entry.id}`
-	sound.Volume = entry.volume * volume
+	sound.Volume = entry.volume * volume * Config.SOUND_GAIN
 	sound.PlaybackSpeed = entry.pitch * (1 + (math.random() * 2 - 1) * PITCH_VARIANCE)
 	local holder: Instance = SoundService
 	if position then

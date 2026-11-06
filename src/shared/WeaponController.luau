@@ -37,6 +37,8 @@ local FLASH_TIME = 0.12
 local THROWN_SPIN = 4
 -- Seconds an arrow stays stuck in a wall or the floor.
 local ARROW_STUCK = 1.5
+-- Seconds after attacking was blocked (placing a defense, a menu) that a new click still doesn't attack.
+local BLOCK_GRACE = 0.2
 
 local WeaponController = {}
 
@@ -611,9 +613,13 @@ function WeaponController.start(options: Options)
 	local tappedAt: number? = nil
 	local nextAttackAt = 0
 	local diedAt: number? = nil
+	-- os.clock() of the last frame attacking was blocked or off: a click that just placed a defense (and so cleared
+	-- the pick before this handler saw it) doesn't also attack.
+	local blockedAt = -math.huge
 
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 and not processed and not options.blocked() then
+		local free = not options.blocked() and options.fighting() and os.clock() - blockedAt > BLOCK_GRACE
+		if input.UserInputType == Enum.UserInputType.MouseButton1 and not processed and free then
 			held, tappedAt = true, os.clock()
 		end
 	end)
@@ -638,18 +644,21 @@ function WeaponController.start(options: Options)
 	-- The unit aim from the shoulders, forward and pitched toward what is under the crosshair
 	-- (WeaponRules.forwardAim), level when `level`, and the first thing that aim meets within `range`. Aim assist
 	-- turns it toward the enemy in sight nearest the crosshair line within `reach` (WeaponRules.assist), returned
-	-- third. CameraController keeps the character facing the camera.
+	-- third. CameraController keeps the character facing the camera. `lead` moves the shoulders to where they will be
+	-- when the strike leaves (a throw, missile or arrow flies from there, so aiming from the click's spot missed
+	-- close enemies while strafing: playtest 2026-11-05).
 	local function takeAim(
 		character: Model,
 		root: BasePart,
 		range: number,
 		reach: number,
-		level: boolean
+		level: boolean,
+		lead: Vector3
 	): (Vector3, Vector3, { part: BasePart, radius: number }?)
 		local camera = workspace.CurrentCamera
 		local center = camera.ViewportSize / 2
 		local ray = camera:ViewportPointToRay(center.X, center.Y)
-		local origin = WeaponRules.aimOrigin(root.Position)
+		local origin = WeaponRules.aimOrigin(root.Position) + lead
 		local target = aimPoint(ray, character, range + (camera.CFrame.Position - origin).Magnitude)
 		local params = arenaParams(character)
 		local targets, parts = {}, {}
@@ -694,7 +703,13 @@ function WeaponController.start(options: Options)
 		local link =
 			PerkRules.weaponLink(WeaponRules.link(stats, WeaponAnimator.attacked(stats.interval)), threads, moving)
 		local reach = if ray then link.range else link.range + Config.MELEE_REACH_FORGIVE
-		local aim, target, picked = takeAim(character, root, stats.range, reach, not ray)
+		local hitShape = WeaponRules.framework(stats).hit
+		local flies = hitShape == "Thrown" or hitShape == "Missile" or hitShape == "Arrow"
+		local velocity = root.AssemblyLinearVelocity
+		local lead = if flies
+			then Vector3.new(velocity.X, 0, velocity.Z) * (link.strikes[1] and link.strikes[1].at or 0)
+			else Vector3.zero
+		local aim, target, picked = takeAim(character, root, stats.range, reach, not ray, lead)
 		local origin = WeaponRules.aimOrigin(root.Position)
 		requestAttack:FireServer(aim, origin)
 		local flat = Vector3.new(aim.X, 0, aim.Z)
@@ -765,8 +780,9 @@ function WeaponController.start(options: Options)
 		local alive = character ~= nil and humanoid ~= nil and humanoid.Health > 0
 		local fighting = options.fighting()
 		local blocked = options.blocked()
-		if blocked then
+		if blocked or not fighting then
 			held, tappedAt = false, nil
+			blockedAt = os.clock()
 		end
 		attackPad.label.Visible = fighting and not blocked
 		-- Attacks and placing both aim at screen center, so show it whenever alive.
@@ -797,7 +813,18 @@ function WeaponController.start(options: Options)
 			tappedAt = nil
 		end
 		local ready = not (character and thrownOut[character])
-		if wantsAttack and ready and alive and weapon and stats and character and root and root:IsA("BasePart") then
+		local allowed = fighting and not blocked
+		if
+			wantsAttack
+			and allowed
+			and ready
+			and alive
+			and weapon
+			and stats
+			and character
+			and root
+			and root:IsA("BasePart")
+		then
 			if options.onAttack then
 				options.onAttack()
 			end
