@@ -1,7 +1,7 @@
 --!strict
 -- The lobby's training yard on this client (TrainingService sets the LocalPlayer's Training attribute while they stand
 -- in it): there the match's shoulder camera, crosshair and attacks (CameraController, WeaponController,
--- WeaponAnimator) are on, the cursor free while a lobby menu is open (`menuOpen`), and a TRAINING panel under the top
+-- WeaponAnimator) are on, the cursor free while a lobby menu is open (`menuOpen`), and a WEAPON YARD panel under the top
 -- right bar shows the held weapon's readout (RangeRules.weaponAttr: damage, hits, DPS) with Reset
 -- (RequestRangeReset) and the cursor hint. Outside it Roblox's own camera is back.
 local Players = game:GetService("Players")
@@ -61,7 +61,7 @@ function TrainingController.start(menuOpen: () -> boolean)
 	end
 	place()
 	Ui.onScale(place)
-	local title = Ui.label(panel, "Title", "TRAINING", "Heading")
+	local title = Ui.label(panel, "Title", "WEAPON YARD", "Heading")
 	title.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
 	title.Size = UDim2.new(1, -2 * Ui.PAD, 0, TITLE)
 	title.TextXAlignment = Enum.TextXAlignment.Left
@@ -98,7 +98,7 @@ function TrainingController.start(menuOpen: () -> boolean)
 		end
 		local weapon = WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
 		local stats = weapon and Config.WEAPONS[weapon]
-		title.Text = if stats then `TRAINING · {string.upper(stats.displayName)}` else "TRAINING"
+		title.Text = if stats then `WEAPON YARD · {string.upper(stats.displayName)}` else "WEAPON YARD"
 		local damage = number(weapon and player:GetAttribute(RangeRules.weaponAttr(weapon, "Damage")))
 		local hits = number(weapon and player:GetAttribute(RangeRules.weaponAttr(weapon, "Hits")))
 		local dps = number(weapon and player:GetAttribute(RangeRules.weaponAttr(weapon, "Dps")))

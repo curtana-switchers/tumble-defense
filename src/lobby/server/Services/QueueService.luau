@@ -1,6 +1,7 @@
 --!strict
--- Match parties on the lobby pads (PartyRules), one pad per Mode: Survival, Training (free: the test range with
--- only your own forms), and Range (the Sandbox: the test range), whose party starts only with an owner of its pass in it (Products.modePass; free in private servers and Studio);
+-- Match parties on the lobby pads (PartyRules), one pad per Mode: Survival, and Range (the Testing Range). A Range
+-- party with an owner of its pass in it (Products.modePass; free in private servers, test builds and Studio) gets the
+-- Sandbox (every form, the spawner); one without goes as mode "Training" (the same map with only their own forms);
 -- RequestBuyPass prompts that pass. A player on a pad gets the pad's PadId in the
 -- player attribute PartyRules.ATTR.Pad; RequestParty creates, joins, leaves and (leader only) sizes, opens to
 -- friends, kicks, starts or cancels a party there. Players off the pad leave their party (a leader hands it to the
@@ -110,8 +111,8 @@ local function findEntry(player: Player): (Entry?, Queue?, number?)
 	return nil, nil, nil
 end
 
--- Whether `queue`'s mode may start with `members` (UserIds): it needs no pass, or one of them owns it.
-local function mayStart(queue: Queue, members: { number }): boolean
+-- Whether `queue`'s full mode is open to `members` (UserIds): it needs no pass, or one of them owns it.
+local function hasPass(queue: Queue, members: { number }): boolean
 	local pass = Products.modePass(queue.mode)
 	if not pass then
 		return true
@@ -269,9 +270,9 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 			entry.kickedAt[userId] = os.clock()
 		end
 	elseif action == "Start" then
-		if not mayStart(queue, entry.party.members) then
-			return
-		end
+		local mode: Types.MatchMode = if queue.mode == "Range" and not hasPass(queue, entry.party.members)
+			then "Training"
+			else queue.mode
 		table.remove(queue.parties, index :: number)
 		local party = {}
 		for _, member in entry.party.members do
@@ -280,7 +281,7 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 				table.insert(party, memberPlayer)
 			end
 		end
-		handOff(party, queue.mode)
+		handOff(party, mode)
 	elseif action == "Cancel" then
 		table.remove(queue.parties, index :: number)
 	end

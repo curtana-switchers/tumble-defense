@@ -10,7 +10,7 @@
 -- per station of the map (RangeRules spots) that moves the player there (RequestSandboxGoTo). Stats (the range only): the
 -- player's damage, hits and DPS with each weapon they hit dummies with (RangeRules weapon attributes), and Start
 -- over (RequestRangeReset: every lane's numbers and their own); each lane's numbers are on its sign (RangeLanes).
--- In training (MatchRules.ATTR.Training) it is titled TRAINING and has Go to and Stats only.
+-- In training (MatchRules.ATTR.Training: the Testing Range without its pass) it has Go to and Stats only.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -128,7 +128,7 @@ function SandboxMenu.start()
 
 	local screen = Ui.screen("SandboxMenu", ORDER)
 	screen.Enabled = false
-	local panel = Ui.menu(screen, "Sandbox", if training then "TRAINING" else "TESTING RANGE")
+	local panel = Ui.menu(screen, "Sandbox", "TESTING RANGE")
 	Ui.scaled(panel)
 	local close = Ui.closeButton(panel)
 
@@ -457,7 +457,7 @@ function SandboxMenu.start()
 	end)
 	-- Under the top right bar (beside it, the top bar would have no room on a small phone).
 	local buttonGui = Ui.screen("SandboxButton", BUTTON_ORDER)
-	local button = Ui.button(buttonGui, "Sandbox", if training then "TRAINING" else "TESTING")
+	local button = Ui.button(buttonGui, "Sandbox", "TESTING")
 	button.AnchorPoint = Vector2.new(1, 0)
 	button.Size = UDim2.fromOffset(BUTTON_WIDTH, Ui.TOUCH)
 	button.Visible = false

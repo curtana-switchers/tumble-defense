@@ -18,7 +18,7 @@ export type RateLimit = { perSecond: number, burst: number }
 export type MatchPhase = "Idle" | "Build" | "Combat" | "Perk" | "BuyIn" | "Ended"
 
 -- "Range": the test range (RangeService), no waves. "Training": the same map with only the players' own forms and
--- the map's own lane dummies (the lobby's free Training pad).
+-- the map's own lane dummies (the lobby's Testing Range pad for a party without its pass).
 export type MatchMode = "Survival" | "Range" | "Training"
 
 export type MatchResult = "Won" | "Lost" | "Surrendered"

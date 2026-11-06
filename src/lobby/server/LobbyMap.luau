@@ -6,8 +6,7 @@
 -- inlay, the loadout stall (LoadoutStall), the unlock, daily goals and season kiosks (LobbyKiosk) and the leaderboard
 -- (LeaderboardBoard). A spoke holds a queue pad (QueuePad), the VIP lounge (behind a gold VipGate only VIP pass
 -- owners walk through), the Style and Shop kiosks, the training yard (its
--- TrainingYard zone and the training dummies, in `Workspace.EnemyVisuals` where weapons aim: TrainingService; the
--- Training queue pad by its archway, outside the zone), or a
+-- TrainingYard zone and the training dummies, in `Workspace.EnemyVisuals` where weapons aim: TrainingService), or a
 -- closed gate until its task builds it. Spoke angles run clockwise seen from above, 0 pointing -Z (the way the spawn faces).
 -- An enclosed building (0.5.1.0): spokes roofed at HEIGHT with a glass skylight strip, the hub walled to HUB_HEIGHT
 -- under a wooden ring ceiling round a glass dome (carved with GeometryService), windows in every wall onto the yard
@@ -102,9 +101,9 @@ local SPOKES: { Spoke } = {
 	{
 		name = "Training",
 		angle = 90,
-		title = "TRAINING",
+		title = "WEAPON YARD",
 		icon = "Hurt",
-		note = "Weapons and traps",
+		note = "Try your weapon",
 		fill = "Training",
 	},
 	{ name = "Style", angle = 135, title = "STYLE", icon = "Palette", fill = "Style" },
@@ -463,14 +462,11 @@ local function dummy(parent: Instance, spec: typeof(DUMMIES[1]), ground: CFrame)
 	figure.Parent = parent
 end
 
--- The training yard: the Training queue pad just past the gate (to the Range map with your own forms), then the
--- TrainingYard zone filling the rest of the wing (in it, players hold their weapon), and the dummies near its end,
--- facing the gate.
+-- The training yard (players read WEAPON YARD; user 2026-11-06: its Training pad went, the Testing Range pad
+-- covers it): the TrainingYard zone filling the wing past the gate (in it, players hold their weapon), and the
+-- dummies near its end, facing the gate.
 local function trainingYard(parent: Instance, frame: CFrame, gate: number, back: number)
-	local padOut = gate + 8
-	queuePad(parent, frame, "Training", Color3.fromRGB(230, 150, 60), -BAY, padOut)
-	-- 1 stud of floor between the pad's far edge and the zone, so standing on the pad never hands out the weapon.
-	local start = padOut + 7
+	local start = gate + 2
 	local zone = part(
 		parent,
 		"TrainingYard",

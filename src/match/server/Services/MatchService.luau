@@ -21,7 +21,7 @@
 -- pay everyone a share) and defenses DefenseService's (placed and sold only in the build phase; they fight
 -- on their own).
 -- The test range (mode "Range", RangeService) has no waves and no Core to lose: it stays in the build phase with
--- the sandbox's loadout and coins, and ends only by surrender. Training (mode "Training", the lobby's free pad) is the
+-- the sandbox's loadout and coins, and ends only by surrender. Training (mode "Training", the Testing Range pad's party without its pass) is the
 -- range with each player's own forms (their unlocks and open slots), the sandbox's coins and free swaps anywhere, and
 -- only the map's own lane dummies (no spawning).
 -- State reaches clients as attributes (MatchRules.ATTR); intents arrive through RemoteService.
