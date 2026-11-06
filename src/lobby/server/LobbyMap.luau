@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 
+local LobbyClutter = require(script.Parent.LobbyClutter)
 local LobbyDecor = require(script.Parent.LobbyDecor)
 local LobbyPlay = require(script.Parent.LobbyPlay)
 
@@ -772,6 +773,7 @@ local function hub()
 	board.CanCollide, board.CanQuery, board.CanTouch, board.CastShadow = false, false, false, false
 	board:AddTag("LeaderboardBoard")
 	LobbyPlay.build(model)
+	LobbyClutter.build(model)
 end
 
 -- Builds the lobby into Workspace (call before anything waits for `Workspace.Lobby`).
