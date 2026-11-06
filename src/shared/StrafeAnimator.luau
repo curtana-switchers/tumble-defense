@@ -23,6 +23,9 @@ local KNEE = 60
 local TWIST = 28
 -- Share longer each step is on a diagonal (most at 45 degrees), stepped at the same pace as any other direction.
 local DIAGONAL_REACH = 0.45
+-- Degrees more the lifted leg's knee bends and its thigh rises on a diagonal (most at 45 degrees).
+local DIAGONAL_KNEE = 30
+local DIAGONAL_LIFT = 15
 -- Studs the body drops with the legs spread.
 local BOB = 0.15
 -- Studs per second of ground speed above which the player counts as moving.
@@ -55,15 +58,22 @@ local function blend(target: Joint?, pose: CFrame, weight: number)
 end
 
 -- One leg `phase` into the cycle swinging along (side, ahead) (unit, in the hips' space). `outward` is +1 for the
--- right leg and -1 for the left; `reach` scales the step. Returns the hip, knee and ankle poses.
-local function leg(phase: number, side: number, ahead: number, outward: number, reach: number): (CFrame, CFrame, CFrame)
-	local swing = math.sin(phase) * reach
+-- right leg and -1 for the left; `diagonal` (0 to 1, 1 at 45 degrees) lengthens the step and lifts it higher.
+-- Returns the hip, knee and ankle poses.
+local function leg(
+	phase: number,
+	side: number,
+	ahead: number,
+	outward: number,
+	diagonal: number
+): (CFrame, CFrame, CFrame)
+	local swing = math.sin(phase) * (1 + DIAGONAL_REACH * diagonal)
 	local lift = math.max(0, math.cos(phase))
-	local pitch = SWING * swing * ahead + LIFT_HIP * lift * math.abs(side)
+	local pitch = SWING * swing * ahead + (LIFT_HIP * math.abs(side) + DIAGONAL_LIFT * diagonal) * lift
 	-- Positive roll puts the foot to the right; never far in past the middle.
 	local roll = SIDE_SWING * swing * side
 	roll = if outward > 0 then math.max(roll, -SIDE_INWARD) else math.min(roll, SIDE_INWARD)
-	local knee = -KNEE * lift
+	local knee = -(KNEE + DIAGONAL_KNEE * diagonal) * lift
 	local ankle = -(pitch + knee) * 0.7
 	return CFrame.Angles(math.rad(pitch), 0, math.rad(roll)),
 		CFrame.Angles(math.rad(knee), 0, 0),
@@ -95,7 +105,7 @@ function StrafeAnimator.animate(player: Player, character: Model, dt: number)
 	local weight = weights[player] or 0
 	weight += (want - weight) * (1 - math.exp(-EASE * dt))
 	weights[player] = weight
-	local reach = 1 + DIAGONAL_REACH * 4 * side * side * ahead * ahead
+	local diagonal = 4 * side * side * ahead * ahead
 	local phase = ((phases[player] or 0) + speed * dt / STRIDE * 2 * math.pi) % (2 * math.pi)
 	phases[player] = phase
 	if weight < 0.01 then
@@ -108,8 +118,8 @@ function StrafeAnimator.animate(player: Player, character: Model, dt: number)
 	local hipAhead = ahead * math.cos(yaw) - side * math.sin(yaw)
 	local drop = BOB * math.abs(math.sin(phase))
 
-	local rightHip, rightKnee, rightAnkle = leg(phase, hipSide, hipAhead, 1, reach)
-	local leftHip, leftKnee, leftAnkle = leg(phase + math.pi, hipSide, hipAhead, -1, reach)
+	local rightHip, rightKnee, rightAnkle = leg(phase, hipSide, hipAhead, 1, diagonal)
+	local leftHip, leftKnee, leftAnkle = leg(phase + math.pi, hipSide, hipAhead, -1, diagonal)
 	blend(joint(character, "RightUpperLeg", "RightHip"), rightHip, weight)
 	blend(joint(character, "RightLowerLeg", "RightKnee"), rightKnee, weight)
 	blend(joint(character, "RightFoot", "RightAnkle"), rightAnkle, weight)
