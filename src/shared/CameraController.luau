@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TouchControls = require(script.Parent.TouchControls)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -80,8 +81,14 @@ function CameraController.cursorHint(): string?
 	return if freed then "[Ctrl] Lock cursor" else "[Ctrl] Free cursor"
 end
 
+-- Menus that play their own open/close sound (the lobby's covered state is LobbyHud's menus).
+local SILENT_MENUS = { Lobby = true }
+
 -- Frees the cursor while menu `name` is open, for clicking it, and hides the touch controls.
 function CameraController.setMenuOpen(name: string, open: boolean)
+	if (openMenus[name] == true) ~= open and not SILENT_MENUS[name] then
+		Sounds.menu(open)
+	end
 	if open then
 		openMenus[name] = true
 	else

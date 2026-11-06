@@ -11,6 +11,7 @@ local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local SettingsRules = require(ReplicatedStorage.Shared.SettingsRules)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TestPanel = require(ReplicatedStorage.Shared.TestPanel)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local Version = require(ReplicatedStorage.Shared.Version)
@@ -34,6 +35,9 @@ local menu: Frame? = nil
 -- Shows or hides the menu.
 function SettingsMenu.setOpen(open: boolean)
 	if menu then
+		if menu.Visible ~= open then
+			Sounds.menu(open)
+		end
 		menu.Visible = open
 	end
 end

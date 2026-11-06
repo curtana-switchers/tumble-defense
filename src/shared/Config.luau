@@ -2969,10 +2969,14 @@ Config.SOUNDS = {
 	Unlock = { id = "124890851540662", volume = 0.65, pitch = 1 },
 	Achievement = { id = "82704509168773", volume = 0.6, pitch = 1 },
 	GoalDone = { id = "131876460317635", volume = 0.55, pitch = 1 },
-	MenuOpen = { id = "93166044540962", volume = 0.2, pitch = 1 },
-	MenuClose = { id = "78870237814475", volume = 0.17, pitch = 1 },
+	MenuOpen = { id = "93166044540962", volume = 0.13, pitch = 1 },
+	MenuClose = { id = "78870237814475", volume = 0.11, pitch = 1 },
 	PartyJoin = { id = "116644296377773", volume = 0.5, pitch = 1 },
-	UiClick = { id = "72069736832767", volume = 0.35, pitch = 1 },
+	UiClick = { id = "72069736832767", volume = 0.22, pitch = 1 },
+	-- UiSounds: the pointer reaching a button, and a click on something that does nothing (batch 0.4.19.4; stand-ins
+	-- are UiClick pitched up and down until it is imported).
+	UiHover = { id = "72069736832767", volume = 0.06, pitch = 1.6 },
+	UiTap = { id = "72069736832767", volume = 0.08, pitch = 0.55 },
 	-- A season pass tier reached (SeasonToasts).
 	SeasonTier = { id = "80046877094119", volume = 0.6, pitch = 1 },
 	StatusRooted = { id = "115787760852568", volume = 0.4, pitch = 1 },

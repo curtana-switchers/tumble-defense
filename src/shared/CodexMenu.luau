@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local IconInfo = require(script.Parent.IconInfo)
 local Icons = require(script.Parent.Icons)
 local LoadoutMenu = require(script.Parent.LoadoutMenu)
+local Sounds = require(script.Parent.Sounds)
 local Ui = require(script.Parent.Ui)
 
 export type Options = {
@@ -216,6 +217,7 @@ function CodexMenu.setOpen(open: boolean)
 		return
 	end
 	screen.Enabled = open
+	Sounds.menu(open)
 	if open then
 		showTab(1)
 	end

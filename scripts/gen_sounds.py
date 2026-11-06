@@ -916,6 +916,21 @@ def ui_click(rng):
     return mix((tick, 0.6), (tap, 0.4))
 
 
+
+def ui_hover(rng):
+    # The pointer reaching a button: a very short, high, soft tick.
+    m = length(0.025)
+    return mul(sweep(m, 2600, 2200, 1, "sine"), env(m, 0.001, 5))
+
+
+def ui_tap(rng):
+    # A click on something that does nothing: a dull, low, felt tap.
+    m = length(0.035)
+    thud = mul(sweep(m, 420, 300, 1, "sine"), env(m, 0.001, 4))
+    felt = mul(lowpass(noise(length(0.02), rng), 900), env(length(0.02), 0.0005, 3))
+    return mix((thud, 0.7), (felt, 0.3))
+
+
 # Music and ambience loops: rendered into a fixed-length buffer where anything running past the end wraps to
 # the start, so the file loops without a seam (finish_loop, no fades).
 
@@ -1217,6 +1232,8 @@ SOUNDS = {
     "MatchAmbience": match_ambience,
     "MatchBreeze": match_breeze,
     "BowLoose": bow_loose,
+    "UiHover": ui_hover,
+    "UiTap": ui_tap,
 }
 FIRST_OF_BATCH = {
     "BlasterShot": "0.1",
@@ -1227,6 +1244,7 @@ FIRST_OF_BATCH = {
     "SeasonTier": "0.4.18.4",
     "LobbyMusic": "0.4.18.5",
     "MatchBreeze": "0.4.19.2",
+    "UiHover": "0.4.19.4",
 }
 
 

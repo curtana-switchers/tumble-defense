@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local COLOR = Ui.COLOR
@@ -54,6 +55,7 @@ local function close(confirmed: boolean)
 	if not options then
 		return
 	end
+	Sounds.menu(false)
 	if confirmed then
 		options.onConfirm()
 	elseif options.onCancel then
@@ -152,6 +154,7 @@ function ConfirmBox.ask(options: Options)
 	view.action.Text = options.action
 	Ui.paint(view.action, options.color or COLOR.Good)
 	view.gui.Enabled = true
+	Sounds.menu(true)
 end
 
 -- Closes an open box as if Cancel was pressed.

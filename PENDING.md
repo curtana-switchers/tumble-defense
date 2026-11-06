@@ -11,6 +11,8 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 - Set the real release Monday in `Config.SEASON.start` (now the placeholder 2026-11-02).
 
 ## Playtests
+- Import sound batch `assets/sounds/0.4.19.4/` (UiHover, UiTap) and give Claude the ids.
+- 🎮 0.4.19.4: softer menu sounds; a faint tick hovering buttons, a soft click pressing them, a duller tap on panels that do nothing; no clicks in combat.
 - 🎮 0.4.19.3: the end screen shows your rewards with no Accept; back in the lobby the Rewards panel shows them with Accept, which closes it; the new ambience (no leaves) and bow whoosh.
 - 🎮 0.4.19.2: no attacks outside the Training yard or with the click that places a trap; boomerang at close goblins while strafing; sword and bow sounds, softer effects, no late first sound; the Emote button icon; birds on treetops; "Joining match..." when a party starts; tips hidden behind the shop.
 - 🎮 0.4.18.9: the trees, birds and leaves around Tinker's Keep, the Testing Range and the lobby (from inside the walls too); a flock flying over now and then; still smooth on a phone.

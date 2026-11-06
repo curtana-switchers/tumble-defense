@@ -359,9 +359,9 @@ function LobbyHud.start()
 			wasOpen = wasOpen or entry.frame.Visible
 		end
 		if opening then
-			Sounds.play("MenuOpen")
+			Sounds.menu(true)
 		elseif not which and wasOpen then
-			Sounds.play("MenuClose")
+			Sounds.menu(false)
 		end
 		for name, entry in menus do
 			entry.frame.Visible = name == which
@@ -390,7 +390,6 @@ function LobbyHud.start()
 		if which == "Loadout" then
 			local open = not LoadoutMenu.isOpen()
 			setOpen(nil)
-			Sounds.play(if open then "MenuOpen" else "MenuClose")
 			LoadoutMenu.setOpen(open)
 		else
 			setOpen(if menus[which].frame.Visible then nil else which)

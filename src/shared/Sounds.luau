@@ -86,4 +86,19 @@ function Sounds.playSpaced(name: string, gap: number, position: Vector3?)
 	Sounds.play(name, position)
 end
 
+-- A menu's own gap: two callers marking the same open (a menu and CameraController.setMenuOpen) play it once.
+local MENU_GAP = 0.15
+local menuAt = -math.huge
+
+-- A menu opening or closing (MenuOpen / MenuClose), once however many places report it.
+function Sounds.menu(open: boolean)
+	menuAt = os.clock()
+	Sounds.playSpaced(if open then "MenuOpen" else "MenuClose", MENU_GAP)
+end
+
+-- os.clock() of the last `menu` call, so a button press that opened a menu skips its own click (UiSounds).
+function Sounds.menuAt(): number
+	return menuAt
+end
+
 return Sounds

@@ -102,6 +102,8 @@ local function screen(): ScreenGui
 		return gui
 	end
 	local made = Ui.screen("TouchControls")
+	-- Attack, jump and build buttons act in the world: no UI clicks (UiSounds).
+	made:SetAttribute("NoUiSound", true)
 	gui = made
 	Ui.onLayout(function(touch)
 		touchLayout = touch

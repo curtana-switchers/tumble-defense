@@ -18,6 +18,7 @@ local LoadoutSwap = require(script.Parent.LoadoutSwap)
 local PresetRules = require(script.Parent.PresetRules)
 local Products = require(script.Parent.Products)
 local Remotes = require(script.Parent.Remotes)
+local Sounds = require(script.Parent.Sounds)
 local Ui = require(script.Parent.Ui)
 
 export type Options = {
@@ -231,6 +232,9 @@ end
 function LoadoutMenu.setOpen(open: boolean)
 	if gui then
 		local opening = open and not gui.Enabled
+		if gui.Enabled ~= open then
+			Sounds.menu(open)
+		end
 		gui.Enabled = open
 		if opening and onOpened then
 			onOpened()
