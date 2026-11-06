@@ -22,8 +22,13 @@ local folder = Instance.new("Folder")
 folder.Name = "Sounds"
 folder.Parent = workspace
 
--- Fetch every effect up front, so the first swing's sound isn't late while its asset loads (playtest 2026-11-05).
+-- Fetch every effect up front and keep one idle Sound per asset for good: an asset no Sound holds is dropped after
+-- a second or two, and the next play then starts ~0.25 s late while it loads again (measured 2026-11-05; with a
+-- held copy ~0.02 s). The first swing's sound was late for the same reason (playtest 2026-11-05).
 if RunService:IsClient() then
+	local held = Instance.new("Folder")
+	held.Name = "HeldSounds"
+	held.Parent = SoundService
 	task.spawn(function()
 		local seen: { [string]: boolean } = {}
 		local sounds: { Instance } = {}
@@ -32,17 +37,17 @@ if RunService:IsClient() then
 				seen[entry.id] = true
 				local sound = Instance.new("Sound")
 				sound.SoundId = `rbxassetid://{entry.id}`
+				sound.Volume = 0
+				sound.Parent = held
 				table.insert(sounds, sound)
 			end
 		end
 		pcall(ContentProvider.PreloadAsync, ContentProvider, sounds)
-		for _, sound in sounds do
-			sound:Destroy()
-		end
 	end)
 end
 
-function Sounds.play(name: string, position: Vector3?)
+-- `pitch` and `loudness` scale the entry's own (a crit plays its weapon's hit higher and louder).
+function Sounds.play(name: string, position: Vector3?, pitch: number?, loudness: number?)
 	local entry = Config.SOUNDS[name]
 	local volume = SettingsRules.SOUND[PlayerSettings.get("Sound")] or 1
 	if not entry or entry.id == "" or volume <= 0 then
@@ -50,8 +55,8 @@ function Sounds.play(name: string, position: Vector3?)
 	end
 	local sound = Instance.new("Sound")
 	sound.SoundId = `rbxassetid://{entry.id}`
-	sound.Volume = entry.volume * volume * Config.SOUND_GAIN
-	sound.PlaybackSpeed = entry.pitch * (1 + (math.random() * 2 - 1) * PITCH_VARIANCE)
+	sound.Volume = entry.volume * volume * Config.SOUND_GAIN * (loudness or 1)
+	sound.PlaybackSpeed = entry.pitch * (pitch or 1) * (1 + (math.random() * 2 - 1) * PITCH_VARIANCE)
 	local holder: Instance = SoundService
 	if position then
 		local part = Instance.new("Part")

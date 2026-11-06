@@ -57,13 +57,14 @@ return function(model: Instance): () -> ()
 				if crit == true then
 					Effects.critNumber(center + Vector3.new(0, radius * 1.4, 0), amount)
 					Effects.burst(center, CRIT_COLOR, 24, 45, radius * 0.45)
-					Sounds.play("Crit", center)
 				else
 					Effects.damageNumber(center + Vector3.new(0, radius, 0), amount, color, amount >= BIG_HIT)
 				end
 				Effects.burst(center, color, 6, 20, 0.6)
 				local weapon = if typeof(weaponId) == "string" then (Config.WEAPONS :: any)[weaponId] else nil
-				if weapon then
+				if weapon and crit == true then
+					Sounds.play(weapon.hitSound, center, Config.CRIT_SOUND.pitch, Config.CRIT_SOUND.loudness)
+				elseif weapon then
 					Sounds.play(weapon.hitSound, center)
 				end
 				speed += math.min(amount * TILT_PER_DAMAGE, TILT_MAX) * DAMPING

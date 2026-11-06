@@ -101,6 +101,8 @@ local HOVER_ZONE_COLOR = COLOR.Coin
 local RAY_LENGTH = 300
 -- Seconds between preview tile ticks at the least, so a fast sweep doesn't buzz.
 local TICK_GAP = 0.05
+-- Seconds a placed defense's parts may take to arrive before its place sound is skipped.
+local PLACE_SOUND_WAIT = 1
 local MENU_KEY = Enum.KeyCode.C
 local ROTATE_KEY = Enum.KeyCode.R
 local CANCEL_KEY = Enum.KeyCode.Q
@@ -898,10 +900,20 @@ function BuildController.start()
 		end
 	end)
 
+	-- A placed defense arrives before its parts (its PrimaryPart a frame later), so the clunk waits for them.
 	defenses.ChildAdded:Connect(function(defense)
-		if defense:GetAttribute(ATTR.Owner) == player.UserId and defense:IsA("Model") and defense.PrimaryPart then
-			local stats = Config.DEFENSES[defense:GetAttribute(ATTR.Defense) :: string]
-			Sounds.play(stats and stats.placeSound or "PlaceSet", defense.PrimaryPart.Position)
+		if defense:GetAttribute(ATTR.Owner) ~= player.UserId or not defense:IsA("Model") then
+			return
+		end
+		local model = defense :: Model
+		local stats = Config.DEFENSES[model:GetAttribute(ATTR.Defense) :: string]
+		local since = os.clock()
+		while not model.PrimaryPart and model.Parent and os.clock() - since < PLACE_SOUND_WAIT do
+			task.wait()
+		end
+		local primary = model.PrimaryPart
+		if primary then
+			Sounds.play(stats and stats.placeSound or "PlaceSet", primary.Position)
 		end
 	end)
 

@@ -647,19 +647,22 @@ return function(instance: Instance): Types.Cleanup
 			local lost = hp + armorHp - newHp - newArmorHp
 			local color = (Config.ELEMENT_COLORS :: any)[attributes[ATTR.HitElement]] or Color3.new(1, 1, 1)
 			local critAt = attributes[ATTR.CritAt]
-			if critAt ~= critSeen then
+			local crit = critAt ~= critSeen
+			if crit then
 				critSeen = critAt
 				Effects.critNumber(center + Vector3.new(0, radius * 1.4, 0), lost)
 				Effects.burst(center, CRIT_COLOR, 24, 45, radius * 0.45)
-				Sounds.play("Crit", center)
 			else
 				Effects.damageNumber(center + Vector3.new(0, radius, 0), lost, color, lost >= BIG_HIT)
 			end
 			Effects.burst(center, if newHp < hp then stats.color else ARMOR_COLOR, 6, 20, 0.6)
-			-- A weapon's own hit sound where it hurts (also on the defeating blow); armor still clanks.
+			-- A weapon's own hit sound where it hurts (also on the defeating blow); armor still clanks. A crit plays it
+			-- higher and louder, on armor too.
 			local weapon = (Config.WEAPONS :: any)[attributes[ATTR.HitWeapon]]
-			local hitSound = if weapon and newHp < hp then weapon.hitSound else nil
-			if hitSound then
+			local hitSound = if weapon and (newHp < hp or crit) then weapon.hitSound else nil
+			if hitSound and crit then
+				Sounds.play(hitSound, center, Config.CRIT_SOUND.pitch, Config.CRIT_SOUND.loudness)
+			elseif hitSound then
 				Sounds.play(hitSound, center)
 			end
 			if newHp <= 0 then

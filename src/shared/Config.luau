@@ -2876,6 +2876,8 @@ Config.SCENERY = {
 -- "" = silent. Frequent sounds sit quieter.
 -- Every sound effect's volume is scaled by this (playtest 2026-11-05: all effects a little loud).
 Config.SOUND_GAIN = 0.7
+-- A critical weapon hit plays that weapon's hit sound this much higher and louder (playtest 2026-11-05: not a gong).
+Config.CRIT_SOUND = { pitch = 1.4, loudness = 1.4 }
 Config.SOUNDS = {
 	BlasterShot = { id = "136608060616332", volume = 0.4, pitch = 1 },
 	HammerSwing = { id = "115856850294499", volume = 0.25, pitch = 1 },
@@ -2953,8 +2955,6 @@ Config.SOUNDS = {
 	BuildOn = { id = "115415095520858", volume = 0.25, pitch = 1 },
 	BuildOff = { id = "112710616369164", volume = 0.2, pitch = 1 },
 	BuildTick = { id = "119016921202976", volume = 0.04, pitch = 1 },
-	-- A critical weapon hit (stand-in: the shutter clang, higher).
-	Crit = { id = "86486480366295", volume = 0.7, pitch = 1.5 },
 	-- Thorn Hedge pricks.
 	HedgePrick = { id = "76327922661293", volume = 0.4, pitch = 1 },
 	-- A defense placed.

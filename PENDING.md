@@ -11,7 +11,7 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 - Set the real release Monday in `Config.SEASON.start` (now the placeholder 2026-11-02).
 
 ## Playtests
-- 🎮 0.4.19.5(.1, louder): hit goblins with each weapon (each its own hit sound, in the Training yard too; traps still the old tick); pick and put away a trap; sweep the ghost across tiles (a faint tick); place one (the new thunk).
+- 🎮 0.4.19.5(.3): sounds start on time; crits are a higher, louder hit; hit goblins with each weapon (each its own hit sound, in the Training yard too; traps still the old tick); pick and put away a trap; sweep the ghost across tiles (a faint tick); place one (the new thunk).
 - 🎮 0.4.19.4: softer menu sounds; a faint tick hovering buttons, a soft click pressing them, a duller tap on panels that do nothing; no clicks in combat.
 - 🎮 0.4.19.3: the end screen shows your rewards with no Accept; back in the lobby the Rewards panel shows them with Accept, which closes it; the new ambience (no leaves) and bow whoosh.
 - 🎮 0.4.19.2: no attacks outside the Training yard or with the click that places a trap; boomerang at close goblins while strafing; sword and bow sounds, softer effects, no late first sound; the Emote button icon; birds on treetops; "Joining match..." when a party starts; tips hidden behind the shop.
