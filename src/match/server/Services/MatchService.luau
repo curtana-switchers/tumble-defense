@@ -4,7 +4,8 @@
 -- falling or a passed surrender vote (MatchRules.surrenderOutcome) loses. Either way the end screen shows, then everyone goes back to the lobby.
 -- The first time the Core falls, the wave is cleared and the team gets the defeat buy-in offer instead (phase
 -- BuyIn, MatchRules.buyInEndsAt): one Config.PRODUCTS.BuyIn purchase (Marketplace) puts the Core back to its HP
--- at the wave's start and retries the wave after a fresh build phase; the offer running out loses.
+-- at the wave's start (and the checkpoint gates, CheckpointService) and retries the wave after a fresh build
+-- phase; the offer running out loses. Each checkpoint gate standing at a wave's clear pays Config.CHECKPOINT.holdCoins.
 -- Each won round but the last opens the Perk phase: every player picks a perk card (PerkService) before the
 -- next build phase, which starts once all have picked or, in a party, Config.PERK_PICK_TIME after the first pick
 -- (MatchRules.perkEndsAt; a perk product's purchase prompt adds some). Everyone ready drops the build timer to 3-2-1. Each run picks a boss (BossRules.pick): its Mini leads the halfway wave and the full
@@ -38,6 +39,7 @@ local Analytics = require(ServerScriptService.Common.Analytics)
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local BossService = require(script.Parent.BossService)
 local BuffService = require(script.Parent.BuffService)
+local CheckpointService = require(script.Parent.CheckpointService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ServerScriptService.Common.Cosmetics)
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
@@ -300,6 +302,8 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		match.combatStartedAt = now()
 		StatsService.begin()
 		match.waveStartHp = match.coreHp
+		CheckpointService.scale(WaveRules.countScale(players))
+		CheckpointService.mark()
 		state:SetAttribute(ATTR.EnemiesLeft, #match.spawns)
 		for _, player in match.players do
 			Analytics.funnel(player, "Run", session, match.wave + 1, `Wave {match.wave}`)
@@ -549,6 +553,7 @@ local function buyIn(player: Player): boolean
 	print(`[MatchService] {player.Name} bought the buy-in; retrying wave {match.wave}`)
 	match.coreHp = match.waveStartHp
 	state:SetAttribute(ATTR.CoreHp, match.coreHp)
+	CheckpointService.restore()
 	state:SetAttribute(ATTR.BuyInBy, player.DisplayName)
 	-- The retried wave's build phase is a new one: the Core Patch is on offer again.
 	state:SetAttribute(ShopRules.ATTR.PatchWave, nil)
@@ -598,8 +603,12 @@ local function step()
 			end
 			if match.wave < #match.waves then
 				local clear = Config.WAVE_CLEAR_COINS.base + Config.WAVE_CLEAR_COINS.perWave * match.wave
+				local held = Config.CHECKPOINT.holdCoins * CheckpointService.standing()
 				for _, player in match.players do
 					EconomyService.give(player, clear, "WaveClear")
+					if held > 0 then
+						EconomyService.give(player, held, "CheckpointHold")
+					end
 				end
 			end
 			if match.wave >= #match.waves then
@@ -764,6 +773,9 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	})
 	EnemyService.start(match.arena, MapService.getPits(match.arena), min, max, onReachedCore)
 	RouteService.start(match.arena)
+	if not range then
+		CheckpointService.start(match.arena)
+	end
 	BossService.start(match.arena)
 	if range then
 		RangeService.start(state, match.arena, function(player)

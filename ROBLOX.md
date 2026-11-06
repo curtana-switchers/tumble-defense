@@ -70,6 +70,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 | `GridSurface` | part | Placeable grid. Defenses mount on its +Y face; X and Z sizes are multiples of `Config.GRID_CELL_SIZE`. Floor/wall/ceiling = UpVector points up/sideways/down |
 | `NoBuild` | marker volume | Grid cells whose middle lies inside it can't be built on (BuildRules.block) |
 | `ShopStall` | marker volume | A shop stall, built by the client inside it with its front (-Z) toward players; also tag it `NoBuild` |
+| `Checkpoint` | marker volume | A checkpoint gate across a lane (CheckpointService), standing on the floor, its width along local X; enemy routes must cross it. Also tag it `NoBuild` |
 | `RouteGoal` | marker | Optional: where routes end instead of beside the Core (the test range: one per lane) |
 | `TestSpot` | marker | Test range: a station's Go to spot, facing into it (`Station`, `Icon`, `Order` attributes); also where MCP tests put players. Range lanes read `Fill`, `Still`, `Count`, `Gap`, `Sign` off their `EnemySpawn` (SandboxMap) |
 | `QueuePad` | lobby part | Match party pad (PartyRules: standing on it opens the party card); `Mode` attribute (`"Survival"`, or `"Range"`: the test range, removed outside private servers) |

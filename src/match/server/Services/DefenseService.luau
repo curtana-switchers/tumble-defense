@@ -37,6 +37,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
+local CheckpointService = require(script.Parent.CheckpointService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ServerScriptService.Common.Cosmetics)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
@@ -833,14 +834,24 @@ function DefenseService.start(
 	end
 	state.Parent = ReplicatedStorage
 	folder.Parent = workspace
-	EnemyService.setDefenses(
-		DefenseService.targets,
-		DefenseService.walls,
-		DefenseService.blockers,
-		DefenseService.attacked,
-		DefenseService.smash,
-		DefenseService.daze
-	)
+	-- Checkpoint gates (CheckpointService) are walls too: every enemy whose route crosses one stops and hits it.
+	EnemyService.setDefenses(DefenseService.targets, function()
+		return CheckpointService.withGates(DefenseService.walls())
+	end, function()
+		return CheckpointService.withGates(DefenseService.blockers())
+	end, function(defense, damage)
+		if CheckpointService.owns(defense) then
+			CheckpointService.hurt(defense, damage)
+		else
+			DefenseService.attacked(defense, damage)
+		end
+	end, function(defense, damage)
+		if CheckpointService.owns(defense) then
+			CheckpointService.hurt(defense, damage)
+		else
+			DefenseService.smash(defense, damage)
+		end
+	end, DefenseService.daze)
 	WeaponService.setNearTrap(DefenseService.nearTrap)
 	-- A new Specialization reaches every one of the player's defenses of that form (PerkRules.ATTR.Specs).
 	-- Its zone and max HP follow first, so Trap and Tower reload both on the Specs change.

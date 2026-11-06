@@ -348,8 +348,8 @@ Agreed 2026-11-02:
 **Map hazard:** a Tumble Pit defeats any enemy that falls in ✓.
 
 ## Maps
-Original layouts and assets. Every map: pits, walls, ceilings, floors, corridors, stairs or ramps, high ledges, player-only paths, ≥2 enemy paths, and **checkpoints** (attackable sub-objectives enemies must destroy before moving on toward the Core). Each map has a Survival layout and a mirrored Versus layout.
-1. **Tinker's Keep** ✓ (current): forked corridor, archway shortcuts, one Core.
+Original layouts and assets. Every map: pits, walls, ceilings, floors, corridors, stairs or ramps, high ledges, player-only paths, ≥2 enemy paths, and **checkpoints** ✓ (0.5.6.0, user 2026-11-06; HP and coins provisional): a gnome palisade gate across the lane, between stone posts and low enough for players to hop. Routes go through it, so every enemy that reaches it stops and hits it (Ogres too; a smashing boss smashes it) until it breaks, then walks on; a broken gate falls flat and stays down for the run (a bought buy-in puts it back as it was at the wave's start). HP 1500 times the team's enemy count scale, a bar over it. Each gate standing when a wave is cleared pays every player 20 coins. Each map has a Survival layout and a mirrored Versus layout.
+1. **Tinker's Keep** ✓ (current): a serpentine corridor (the archways are player-only shortcuts), one Core, a checkpoint gate at each of the path's two turns.
 2. **Castle Keep**: castle interior, 2 lanes, 2 spawns, 1 Core, checkpoints per lane, jump-puzzle shortcuts for players.
 3. **Cathedral Gardens**: 4 spawns (2 indoor, 2 outdoor); the indoor sub-paths merge into an indoor main path and the outdoor ones into an outdoor main path on the way up to the 2nd floor; the two never merge. Big open areas, a balcony, the Core on the 2nd floor.
 4. **Night Market**: a lantern-lit town with dense overhead decorations (good for ceiling traps), 3 spawns, 3 paths, 1 Core, alleys as player shortcuts.

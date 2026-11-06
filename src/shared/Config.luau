@@ -551,6 +551,11 @@ Config.BOSS_ATTACKS = table.freeze({
 Config.START_COINS = 700
 Config.KILL_SHARE_MIN = 0.5
 Config.WAVE_CLEAR_COINS = table.freeze({ base = 150, perWave = 25 })
+-- Checkpoints (map `Checkpoint` markers, CheckpointService; user 2026-11-06): gates across a lane that enemies
+-- stop at and hit until they break, then walk on; gone for the rest of the run. HP: `hp` times
+-- WaveRules.countScale (more players, more enemies). Each one standing when a wave is cleared pays every player
+-- `holdCoins`.
+Config.CHECKPOINT = table.freeze({ hp = 1500, holdCoins = 20 })
 -- Starting coins in the Studio sandbox (MatchRules.ATTR.Sandbox), enough to buy and upgrade anything.
 Config.SANDBOX_COINS = 100000
 -- The most enemies one press of the Sandbox menu's Dummies tab sends (RequestSandboxSpawn).

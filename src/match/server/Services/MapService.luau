@@ -14,7 +14,7 @@ local maps = ServerStorage:WaitForChild("Maps")
 
 local REQUIRED_TAGS = { "EnemySpawn", "Core", "TumblePit", "PlayerSpawn", "GridSurface" }
 -- Marker tags whose parts enemies walk through (they mark places, they aren't solid).
-local MARKER_TAGS = { "EnemySpawn", "PlayerSpawn", "TumblePit", "NoBuild", "RouteGoal" }
+local MARKER_TAGS = { "EnemySpawn", "PlayerSpawn", "TumblePit", "NoBuild", "RouteGoal", "Checkpoint" }
 
 local MapService = {}
 

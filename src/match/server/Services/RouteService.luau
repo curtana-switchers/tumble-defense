@@ -2,7 +2,8 @@
 -- Enemy routes for the arena (FlowField): the walk grid from the map, the cells blocking defenses close, and
 -- the routes from every spawn to the Core, handed to EnemyService whenever a blocking defense comes or goes, with
 -- the smash routes a smashing boss walks (every blocking cell costs only Config.BOSS_SMASH_COST to go through).
--- A breakable one (Thorn Hedge) only makes its cells cost more, so routes may go through it. DefenseService asks
+-- A breakable one (Thorn Hedge) only makes its cells cost more, so routes may go through it; a checkpoint gate
+-- (CheckpointService) is breakable at no extra cost. DefenseService asks
 -- `seals` before placing a closed one (Barricade), so some way to the Core always stays open, if only through
 -- breakable ones. The walk grid
 -- reaches clients as ReplicatedStorage[FlowField.FOLDER] attributes (FlowField.encode), for route previews.
@@ -53,8 +54,8 @@ local function refresh(): boolean
 	local routes = FlowField.routes(grid, spawns, goals, closed, breakable)
 	if routes then
 		local cheap: { [number]: number } = {}
-		for i in breakable do
-			cheap[i] = Config.BOSS_SMASH_COST
+		for i, cost in breakable do
+			cheap[i] = math.min(cost, Config.BOSS_SMASH_COST)
 		end
 		for i in closed do
 			cheap[i] = Config.BOSS_SMASH_COST

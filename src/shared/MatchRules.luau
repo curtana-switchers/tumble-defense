@@ -24,6 +24,8 @@ MatchRules.STATE_FOLDER = "MatchState"
 --     BossNext (in the build phase: the name of the boss leading the coming wave, nil for none), BossNextMini (true
 --     when that is a Mini), Tutorial (the tutorial level this run plays, Config.TUTORIAL_RUNS; nil for a full run),
 --     TutorialNew (in a tutorial run's build phase: Config.TUTORIAL_CARDS ids the coming wave brings in, comma-joined)
+--   A checkpoint gate (Model tagged CheckpointGate in the arena, CheckpointService): CheckpointHp, CheckpointMaxHp,
+--     CheckpointBroken (true once it fell; it stays down for the run)
 --   Player: InMatch, Ready, SurrenderVote (true/false in the running vote, nil = not voted), BuyInDeclined
 -- Times are workspace:GetServerTimeNow() values; 0 means no timer.
 MatchRules.ATTR = table.freeze({
@@ -57,6 +59,9 @@ MatchRules.ATTR = table.freeze({
 	Tutorial = "Tutorial",
 	TutorialNew = "TutorialNew",
 	BuyInDeclined = "BuyInDeclined",
+	CheckpointHp = "CheckpointHp",
+	CheckpointMaxHp = "CheckpointMaxHp",
+	CheckpointBroken = "CheckpointBroken",
 })
 
 -- The build phase ends early when there is at least one player and all of them are ready.
