@@ -2925,7 +2925,7 @@ Config.SOUNDS = {
 	SpellLand = { id = "121506798540086", volume = 0.4, pitch = 0.8 },
 	BoomerangThrow = { id = "126113097588570", volume = 0.5, pitch = 1 },
 	BoomerangWhirr = { id = "108798518589868", volume = 0.3, pitch = 1 },
-	BoomerangHit = { id = "124943164372567", volume = 0.5, pitch = 1 },
+	BoomerangHit = { id = "124943164372567", volume = 1, pitch = 1 },
 	-- A knocked enemy hitting a wall.
 	WallThud = { id = "116448031856969", volume = 0.5, pitch = 1 },
 	WallSlam = { id = "116448031856969", volume = 0.9, pitch = 0.7 },
@@ -2942,14 +2942,14 @@ Config.SOUNDS = {
 	MortarFire = { id = "105514926543472", volume = 0.9, pitch = 0.6 },
 	-- A boar charging off (stand-in: the wrecking swoosh, a little low).
 	BoarCharge = { id = "84382457044318", volume = 0.9, pitch = 0.8 },
-	-- Each weapon's hit on an enemy (WeaponStats.hitSound, batch 0.4.19.5; stand-ins until it is imported: the
+	-- Each weapon's hit on an enemy, loud enough to hear from the camera (playtest 2026-11-05) (WeaponStats.hitSound, batch 0.4.19.5; stand-ins until it is imported: the
 	-- Barricade knock high, the hammer slam, the punch, the sword whack, a Rune pop high, the cork thunk high).
-	BoltHit = { id = "76379580176167", volume = 0.45, pitch = 1.6 },
-	HammerHit = { id = "70986592231160", volume = 0.5, pitch = 1.2 },
-	PunchHit = { id = "77164777909556", volume = 0.5, pitch = 1.15 },
-	SwordHit = { id = "116848640384306", volume = 0.5, pitch = 1 },
-	WandHit = { id = "121506798540086", volume = 0.35, pitch = 1.5 },
-	ArrowHit = { id = "105514926543472", volume = 0.5, pitch = 1.4 },
+	BoltHit = { id = "76379580176167", volume = 0.8, pitch = 1.6 },
+	HammerHit = { id = "70986592231160", volume = 1.1, pitch = 1.2 },
+	PunchHit = { id = "77164777909556", volume = 1, pitch = 1.15 },
+	SwordHit = { id = "116848640384306", volume = 1.1, pitch = 1 },
+	WandHit = { id = "121506798540086", volume = 0.7, pitch = 1.5 },
+	ArrowHit = { id = "105514926543472", volume = 1, pitch = 1.4 },
 	-- Build mode: picking a trap (the ghost shows), putting it away, and the ghost moving onto another tile
 	-- (batch 0.4.19.5; stand-ins: UiClick up, UiClick down, UiClick high and very faint).
 	BuildOn = { id = "72069736832767", volume = 0.25, pitch = 1.2 },
@@ -2960,7 +2960,7 @@ Config.SOUNDS = {
 	-- Thorn Hedge pricks.
 	HedgePrick = { id = "76327922661293", volume = 0.4, pitch = 1 },
 	-- A defense placed (batch 0.4.19.5; stand-in: the old toy-block clunk).
-	PlaceSet = { id = "98953938446299", volume = 0.6, pitch = 1 },
+	PlaceSet = { id = "98953938446299", volume = 1.3, pitch = 1 },
 	SellDefense = { id = "117629454577820", volume = 0.6, pitch = 1 },
 	UpgradeDefense = { id = "93901473406128", volume = 0.7, pitch = 1 },
 	PlaceDenied = { id = "77367358303931", volume = 0.5, pitch = 1 },
@@ -2972,7 +2972,7 @@ Config.SOUNDS = {
 	ShutterLift = { id = "79651879584275", volume = 0.5, pitch = 1 },
 	ShutterClang = { id = "86486480366295", volume = 0.9, pitch = 1 },
 	ShopBuy = { id = "114892929105498", volume = 0.7, pitch = 1 },
-	BarricadePlace = { id = "132375647770790", volume = 0.6, pitch = 1 },
+	BarricadePlace = { id = "132375647770790", volume = 1.1, pitch = 1 },
 	BarricadeHit = { id = "76379580176167", volume = 0.6, pitch = 1 },
 	BarricadeBreak = { id = "101174923832082", volume = 0.8, pitch = 1 },
 	-- Repair (stand-ins: the upgrade chime, lower, on starting; the restore sound on finishing).
