@@ -51,6 +51,8 @@ local REROLL_WIDTH = 96
 -- The die on the reroll button at most, and the price line under it.
 local DICE_MAX = 36
 local REROLL_LINE = 22
+-- Extra room between the offers and the Core Patch and reroll columns.
+local COLUMN_SPACER = 12
 -- Offer buttons are this tall at most (they share the room left between the header and the bar).
 local OFFER_MAX = 130
 -- Offers shorter than this get one row of tags (`tagsFor`).
@@ -517,8 +519,8 @@ function ShopMenu.start()
 		local y = top + math.floor((body - offerHeight) / 2)
 		compact = offerHeight < COMPACT_BELOW
 		local x = width - Ui.PAD - 2 * REROLL_WIDTH - Ui.GAP
-		-- placeInRow insets by PAD: the offers end a gap before the columns (Core Patch, reroll).
-		local offersWidth = x - Ui.GAP + Ui.PAD
+		-- placeInRow insets by PAD: the offers end a gap and a spacer before the columns (Core Patch, reroll).
+		local offersWidth = x - Ui.GAP - COLUMN_SPACER + Ui.PAD
 		for index, item in offerItems do
 			Ui.placeInRow(item.button, offersWidth, index, Config.SHOP_OFFERS, y, offerHeight)
 			item.layout(if compact then 1 else 2)
@@ -528,7 +530,9 @@ function ShopMenu.start()
 			button.Position = UDim2.fromOffset(x + (index - 1) * (REROLL_WIDTH + Ui.GAP), y)
 			button.Size = UDim2.fromOffset(REROLL_WIDTH, offerHeight)
 			picture.Size = UDim2.fromOffset(iconSize, iconSize)
-			picture.Position = UDim2.new(0.5, 0, 0, 2 + iconSize / 2)
+			-- Centred in the button, but kept above the price line.
+			local middle = math.min(offerHeight / 2, offerHeight - REROLL_LINE - 4 - iconSize / 2)
+			picture.Position = UDim2.new(0.5, 0, 0, middle)
 		end
 		column(patchButton, patchIcon, 1)
 		column(rerollButton, dice, 2)
