@@ -65,6 +65,7 @@ Config.SURVIVAL_MAPS = table.freeze({
 		id = "NightMarket",
 		title = "NIGHT MARKET",
 		color = "E89A3C",
+		time = "Night",
 	} :: Types.MapInfo),
 } :: { Types.MapInfo })
 -- The lobby's map spokes in slot order, and the pad slots in each (DESIGN: Maps and progression).
@@ -3018,9 +3019,118 @@ Config.MUSIC = {
 	LobbyMusic = { id = "116965490618868", volume = 0.3 }, -- lo-fi, the lobby
 	MatchAmbience = { id = "76197063670891", volume = 0.35 }, -- breeze and birds (MatchBreeze), the whole match
 	CombatMusic = { id = "126576815637679", volume = 0.28 }, -- cheerful, over the ambience in combat
+	-- Map variant ambiences in place of MatchAmbience (VariantRules.ambience): free Pro Sound Effects loops.
+	RainAmbience = { id = "9112854469", volume = 0.3 }, -- rain on water
+	SnowAmbience = { id = "9113286969", volume = 0.3 }, -- a low howling wind
+	WinterAmbience = { id = "9113286969", volume = 0.14 }, -- the same wind, faint: a clear winter day
+	FogAmbience = { id = "9112832297", volume = 0.35 }, -- distant birds in heavy air
+	NightAmbience = { id = "9112764573", volume = 0.3 }, -- crickets
+	EveningAmbience = { id = "9112777807", volume = 0.35 }, -- wind through vines, light insects: dusk and autumn
 } :: { [string]: { id: string, volume: number } }
 -- Seconds a track takes to fade fully in or out.
 Config.MUSIC_FADE = 2.5
+
+-- Map variants (VariantRules, 0.5.14.2, user 2026-11-07): each Survival match rolls a time of day and a weather by
+-- weight, the season follows the calendar (UTC months) unless `season` forces one. Look only, the waves never change.
+-- Each part sets Lighting properties over the place's own (the project file), then the season, then the weather.
+Config.MAP_VARIANTS = {
+	season = nil :: Types.MapSeason?, -- forces a season everywhere (nil: the calendar)
+	months = { [9] = "Autumn", [10] = "Autumn", [11] = "Autumn", [12] = "Winter", [1] = "Winter", [2] = "Winter" } :: {
+		[number]: Types.MapSeason,
+	}, -- the rest are Summer
+	times = {
+		Morning = {
+			weight = 25,
+			look = {
+				lighting = {
+					ClockTime = 9.3,
+					Brightness = 2.4,
+					ColorShift_Top = Color3.new(1, 0.93, 0.82),
+					OutdoorAmbient = Color3.new(0.56, 0.54, 0.52),
+				},
+			},
+		},
+		Afternoon = { weight = 40, look = {} }, -- the place's own light
+		Dusk = {
+			weight = 25,
+			look = {
+				lighting = {
+					ClockTime = 17.6,
+					Brightness = 2,
+					ColorShift_Top = Color3.new(1, 0.68, 0.42),
+					Ambient = Color3.new(0.47, 0.4, 0.38),
+					OutdoorAmbient = Color3.new(0.58, 0.47, 0.44),
+				},
+				atmosphere = { Color = Color3.new(0.94, 0.7, 0.55), Glare = 0.4 },
+			},
+		},
+		-- Moonlight bright enough to read lanes on maps without lanterns.
+		Night = {
+			weight = 10,
+			look = {
+				lighting = {
+					ClockTime = 21,
+					Brightness = 1.4,
+					ColorShift_Top = Color3.new(0.62, 0.7, 0.9),
+					Ambient = Color3.new(0.36, 0.36, 0.44),
+					OutdoorAmbient = Color3.new(0.45, 0.48, 0.6),
+					ExposureCompensation = 0.25,
+				},
+				atmosphere = { Color = Color3.new(0.4, 0.44, 0.56), Decay = Color3.new(0.2, 0.22, 0.3), Glare = 0 },
+			},
+		},
+	} :: { [Types.MapTime]: { weight: number, look: Types.VariantLook } },
+	-- Weights per season.
+	weathers = {
+		Clear = { weights = { Summer = 60, Autumn = 50, Winter = 40 }, look = {} },
+		Rain = {
+			weights = { Summer = 22, Autumn = 30, Winter = 0 },
+			look = {
+				brightness = 0.7,
+				atmosphere = { Density = 0.36, Color = Color3.new(0.62, 0.66, 0.72), Haze = 1.8, Glare = 0 },
+				correction = { Saturation = 0 },
+			},
+		},
+		Fog = {
+			weights = { Summer = 18, Autumn = 20, Winter = 15 },
+			look = {
+				brightness = 0.85,
+				atmosphere = { Density = 0.42, Color = Color3.new(0.8, 0.81, 0.82), Haze = 2.4, Glare = 0 },
+			},
+		},
+		Snow = {
+			weights = { Summer = 0, Autumn = 0, Winter = 45 },
+			look = {
+				brightness = 0.85,
+				atmosphere = { Density = 0.34, Color = Color3.new(0.86, 0.9, 0.96), Haze = 1.6, Glare = 0 },
+			},
+		},
+	} :: { [Types.MapWeather]: { weights: { [Types.MapSeason]: number }, look: Types.VariantLook } },
+	seasons = {
+		Summer = {},
+		Autumn = { correction = { TintColor = Color3.new(1, 0.94, 0.86), Saturation = 0.16 } },
+		Winter = {
+			lighting = { ColorShift_Top = Color3.new(0.86, 0.92, 1) },
+			atmosphere = { Color = Color3.new(0.84, 0.88, 0.94) },
+			correction = { TintColor = Color3.new(0.95, 0.98, 1) },
+		},
+	} :: { [Types.MapSeason]: Types.VariantLook },
+	-- Grass-material parts (ground, leaves, hedges) per season (SeasonLook): Winter turns them to snow, Autumn turns green
+	-- foliage to these colours and green ground to `autumnGround`.
+	snow = Color3.fromRGB(236, 241, 248),
+	snowShare = 0.82, -- how far a grass colour moves toward `snow`
+	autumnLeaves = {
+		Color3.fromRGB(201, 130, 46),
+		Color3.fromRGB(181, 86, 42),
+		Color3.fromRGB(217, 169, 58),
+		Color3.fromRGB(150, 110, 52),
+	},
+	autumnGround = Color3.fromRGB(168, 140, 68),
+	autumnGroundShare = 0.75,
+	-- Weather particles round the camera (WeatherView): per second (half in low detail), studs, studs/s.
+	rain = { rate = 700, area = 70, height = 34, speed = 75 },
+	snowfall = { rate = 260, area = 70, height = 30, speed = 7 },
+}
 
 -- Decoration around the maps and the lobby, client-side (Scenery). Studs unless noted.
 Config.SCENERY = {

@@ -55,6 +55,7 @@ local EnemyService = require(script.Parent.EnemyService)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local LoadoutService = require(script.Parent.LoadoutService)
 local MapProgress = require(ServerScriptService.Common.MapProgress)
+local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MapService = require(script.Parent.MapService)
 local Marketplace = require(ServerScriptService.Common.Marketplace)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
@@ -78,6 +79,7 @@ local Teleport = require(ServerScriptService.Common.Teleport)
 local TutorialFlag = require(ServerScriptService.Common.TutorialFlag)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local TutorialService = require(script.Parent.TutorialService)
+local VariantRules = require(ReplicatedStorage.Shared.VariantRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local WaveRules = require(ReplicatedStorage.Shared.WaveRules)
@@ -850,6 +852,21 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	state:SetAttribute(ATTR.Training, training)
 	state:SetAttribute(TutorialRules.MATCH_ATTR, if tutorialMode then true else nil)
 	state:SetAttribute(ATTR.EnemiesLeft, 0)
+	-- A Survival match rolls its look (VariantRules); the tutorial and the range keep the place's own. Studio:
+	-- Workspace TestTime, TestWeather and TestSeason force a part (STUDIO_STATE).
+	local variant = VariantRules.PLAIN
+	if setup.mode == "Survival" then
+		local force = if RunService:IsStudio()
+			then {
+				time = workspace:GetAttribute("TestTime"),
+				weather = workspace:GetAttribute("TestWeather"),
+				season = workspace:GetAttribute("TestSeason"),
+			}
+			else nil
+		local month = os.date("!*t").month
+		variant = VariantRules.pick(MapRules.get(setup.map), VariantRules.season(month), Random.new(), force)
+	end
+	MapService.applyVariant(match.arena, variant)
 	local min, max = MapService.getBounds(match.arena)
 	PlayerService.start(match.arena)
 	StatsService.start()

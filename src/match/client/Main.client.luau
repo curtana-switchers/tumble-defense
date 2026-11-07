@@ -17,6 +17,7 @@ script.Parent.Controllers:WaitForChild("SandboxMenu")
 script.Parent.Controllers:WaitForChild("RangeLanes")
 script.Parent.Controllers:WaitForChild("TutorialHints")
 script.Parent.Controllers:WaitForChild("TutorialGuide")
+script.Parent.Controllers:WaitForChild("WeatherView")
 script.Parent:WaitForChild("Components"):WaitForChild("Enemy")
 script.Parent.Components:WaitForChild("Core")
 script.Parent.Components:WaitForChild("Defense")
@@ -32,6 +33,8 @@ local UiSounds = require(ReplicatedStorage.Shared.UiSounds)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Music = require(ReplicatedStorage.Shared.Music)
 local Scenery = require(ReplicatedStorage.Shared.Scenery)
+local SeasonLook = require(ReplicatedStorage.Shared.SeasonLook)
+local VariantRules = require(ReplicatedStorage.Shared.VariantRules)
 local SeasonToasts = require(ReplicatedStorage.Shared.SeasonToasts)
 local SettingsMenu = require(ReplicatedStorage.Shared.SettingsMenu)
 local TitleTags = require(ReplicatedStorage.Shared.TitleTags)
@@ -50,6 +53,7 @@ local ShopMenu = require(script.Parent.Controllers.ShopMenu)
 local StatsView = require(script.Parent.Controllers.StatsView)
 local SurfaceView = require(script.Parent.Controllers.SurfaceView)
 local TutorialGuide = require(script.Parent.Controllers.TutorialGuide)
+local WeatherView = require(script.Parent.Controllers.WeatherView)
 local TutorialHints = require(script.Parent.Controllers.TutorialHints)
 local Version = require(ReplicatedStorage.Shared.Version)
 local WeaponAnimator = require(ReplicatedStorage.Shared.WeaponAnimator)
@@ -70,17 +74,22 @@ local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 local function phase(): unknown
 	return state:GetAttribute(MatchRules.ATTR.Phase)
 end
--- Ambience the whole match, the cheerful music fading in over it for each combat phase.
+-- The map variant's ambience (VariantRules) the whole match, the cheerful music fading in over it for each combat
+-- phase.
 local function updateMusic()
-	Music.play(if phase() == "Combat" then { "MatchAmbience", "CombatMusic" } else { "MatchAmbience" })
+	local ambience = VariantRules.ambience(VariantRules.read(workspace))
+	Music.play(if phase() == "Combat" then { ambience, "CombatMusic" } else { ambience })
 end
 updateMusic()
 state:GetAttributeChangedSignal(MatchRules.ATTR.Phase):Connect(updateMusic)
--- Trees, birds and leaves around each arena, with a grass field under its walls.
+workspace:GetAttributeChangedSignal(VariantRules.ATTR.weather):Connect(updateMusic)
+-- Trees, birds and leaves around each arena, with a grass field under its walls, in the variant's season.
 local arenas = workspace:WaitForChild("Arenas")
 local function decorate(arena: Instance)
 	if arena:IsA("Model") then
-		task.defer(Scenery.around, arena, { field = true })
+		task.defer(function()
+			SeasonLook.apply(Scenery.around(arena, { field = true }), VariantRules.read(workspace).season)
+		end)
 	end
 end
 arenas.ChildAdded:Connect(decorate)
@@ -129,6 +138,7 @@ task.spawn(SandboxMenu.start)
 task.spawn(RangeLanes.start)
 task.spawn(TutorialHints.start)
 task.spawn(TutorialGuide.start)
+WeatherView.start()
 Binder.bindFolder(script.Parent.Components)
 
 print(`[Client] Hello {Players.LocalPlayer.Name}, match version {Version}`)

@@ -9,7 +9,9 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local FlowField = require(ReplicatedStorage.Shared.FlowField)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
+local SeasonLook = require(ReplicatedStorage.Shared.SeasonLook)
 local Types = require(ReplicatedStorage.Shared.Types)
+local VariantRules = require(ReplicatedStorage.Shared.VariantRules)
 
 local maps = ServerStorage:WaitForChild("Maps")
 
@@ -220,6 +222,39 @@ function MapService.loadArena(name: string, origin: CFrame): Model
 	arena:PivotTo(origin * template:GetPivot())
 	arena.Parent = arenas
 	return arena
+end
+
+local function set(target: Instance?, properties: { [string]: any }?)
+	if not (target and properties) then
+		return
+	end
+	for property, value in properties do
+		local ok, problem = pcall(function()
+			(target :: any)[property] = value
+		end)
+		if not ok then
+			warn(`[MapService] variant: {property}: {problem}`)
+		end
+	end
+end
+
+-- Gives the match `variant`'s look (VariantRules): its time, season and weather over Lighting (after the map's own
+-- attributes, loadArena), the season's colours on `arena`, and Workspace's variant attributes for clients (weather,
+-- ambience, scenery colours).
+function MapService.applyVariant(arena: Model, variant: Types.MapVariant)
+	local map = MapRules.get(arena.Name)
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	local correction = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+	for _, look in VariantRules.looks(variant, map) do
+		set(Lighting, look.lighting)
+		set(atmosphere, look.atmosphere)
+		set(correction, look.correction)
+		if look.brightness then
+			Lighting.Brightness *= look.brightness
+		end
+	end
+	SeasonLook.apply(arena, variant.season)
+	VariantRules.write(workspace, variant)
 end
 
 -- Warns about every problem with the maps: the map list's (MapRules), a listed map without a model or waves

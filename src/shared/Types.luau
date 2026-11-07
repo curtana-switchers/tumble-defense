@@ -30,6 +30,22 @@ export type MapInfo = {
 	test: boolean?,
 	-- Its pad's colour (hex).
 	color: string,
+	-- A time of day the map always has (its own Lighting attributes set it), e.g. Night Market's "Night".
+	time: MapTime?,
+}
+
+-- A match's look (VariantRules, 0.5.14.2): the time of day and weather rolled per match, the season from the calendar.
+-- Look only: the waves never change.
+export type MapTime = "Morning" | "Afternoon" | "Dusk" | "Night"
+export type MapWeather = "Clear" | "Rain" | "Fog" | "Snow"
+export type MapSeason = "Summer" | "Autumn" | "Winter"
+export type MapVariant = { time: MapTime, weather: MapWeather, season: MapSeason }
+-- Lighting (and its Atmosphere, ColorCorrection) property values a variant part sets; `brightness` scales Brightness.
+export type VariantLook = {
+	lighting: { [string]: any }?,
+	atmosphere: { [string]: any }?,
+	correction: { [string]: any }?,
+	brightness: number?,
 }
 
 -- A Survival difficulty (Config.DIFFICULTIES).
