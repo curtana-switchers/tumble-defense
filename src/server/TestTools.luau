@@ -1,6 +1,7 @@
 --!strict
 -- Test builds only (Config.TEST_BUILD): runs the Test panel's tools (TestRules, shared TestPanel) for testers,
--- so a published build can be tested on a phone: account XP, Cogs, form XP, a win, today's daily goals, the next
+-- so a published build can be tested on a phone: skipping the tutorial (straight to account level 10 with every
+-- level's rewards; the level picks wait in the lobby), account XP, Cogs, form XP, a win, today's daily goals, the next
 -- day, season XP, the next week, and wiping your own progress (Profiles.wipe; the panel asks for a hold first). Testers are the
 -- experience's owner, Config.TESTERS, and everyone in Studio; each gets the player attribute TestRules.ATTR. The tools
 -- sit at the bottom of the Settings menu (TestPanel). The release build runs none of this and has no
@@ -33,6 +34,8 @@ end
 local function run(player: Player, tool: string)
 	if tool == TestRules.WIPE then
 		Profiles.wipe(player)
+	elseif tool == "SkipTutorial" then
+		AccountLevel.reach(player, Config.ACCOUNT_LEVEL.earlyLevels)
 	elseif tool == "AccountXp" then
 		AccountLevel.bank(player, AMOUNT.accountXp, 0, true)
 	elseif tool == "Cogs" then

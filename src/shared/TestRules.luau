@@ -9,6 +9,8 @@ export type Tool = { id: string, text: string }
 TestRules.ATTR = "Tester"
 -- Each tool, in panel order. Amounts are in AMOUNT.
 TestRules.TOOLS = table.freeze({
+	-- Temporary until the tutorial is settled (user 2026-11-07): straight to the first full run.
+	{ id = "SkipTutorial", text = "Skip tutorial (to level 10, with rewards)" },
 	{ id = "AccountXp", text = "+1,000 account XP (1 level below 10)" },
 	{ id = "Cogs", text = "+500 Cogs" },
 	{ id = "FormXp", text = "+1,500 XP to every form" },

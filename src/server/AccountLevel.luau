@@ -103,6 +103,30 @@ function AccountLevel.bank(player: Player, gained: number, cogs: number, run: bo
 	return { xp = data.accountXp, gained = gained, cogs = cogs, rewards = rewards }
 end
 
+-- Raises `player`'s saved XP to the start of level `level` (none taken away) and pays every level it reaches, as
+-- `bank` does. Test tools: skips the tutorial levels. Returns the Gain (nil when their profile isn't loaded or they
+-- are already there).
+function AccountLevel.reach(player: Player, level: number): AccountRules.Gain?
+	local data = Profiles.get(player)
+	if not data then
+		return nil
+	end
+	local xp = 0
+	for next = 2, level do
+		xp += AccountRules.cost(next)
+	end
+	local gained = xp - data.accountXp
+	if gained <= 0 then
+		return nil
+	end
+	data.accountXp = xp
+	local rewards = pay(player, data)
+	mirror(player, data)
+	Titles.mirror(player, data)
+	Cosmetics.mirror(player, data)
+	return { xp = data.accountXp, gained = gained, cogs = 0, rewards = rewards }
+end
+
 -- Calls `listener` with the player and the XP whenever `bank` is given account XP.
 function AccountLevel.onBanked(listener: (Player, number) -> ())
 	table.insert(banked, listener)
