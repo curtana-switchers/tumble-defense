@@ -89,7 +89,7 @@ export type Data = {
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 3
+ProfileSchema.VERSION = 4
 -- Receipt ids a profile keeps; Roblox only retries a player's few latest unfinished receipts.
 ProfileSchema.RECEIPTS_KEPT = 100
 
@@ -147,6 +147,12 @@ MIGRATIONS[2] = function(save)
 	ProfileSchema.wipe(save :: any)
 end
 
+-- 4: a total reset before the tutorial playtest (user 2026-11-07: "everyone starts as if we never played"): only
+-- purchase receipts stay, so a retried receipt is not granted again; settings, cosmetics, Keep It forms and boosts go.
+MIGRATIONS[3] = function(save)
+	ProfileSchema.reset(save :: any)
+end
+
 -- Brings `save` up to VERSION in place (a save without a version counts as version 1). Returns false, leaving it
 -- untouched, when it was written by a newer version of the game than this server's.
 function ProfileSchema.migrate(save: { [string]: any }): boolean
@@ -189,6 +195,19 @@ function ProfileSchema.wipe(data: Data)
 	save.cosmetics = bought
 	save.kept = table.clone(kept)
 	save.unlocks = table.clone(kept)
+end
+
+-- Resets `data` in place to a fresh profile, keeping nothing but its purchase receipts.
+function ProfileSchema.reset(data: Data)
+	local save = data :: { [string]: any }
+	local receipts = if type(save.receipts) == "table" then save.receipts else {}
+	for key in table.clone(save) do
+		save[key] = nil
+	end
+	for key, value in ProfileSchema.template() :: { [string]: any } do
+		save[key] = value
+	end
+	save.receipts = receipts
 end
 
 -- Records receipt `purchaseId` in `data`, dropping the oldest past RECEIPTS_KEPT.
