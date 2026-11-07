@@ -27,9 +27,8 @@ export type MapInfo = {
 	title: string,
 	-- A test level (its pad in the Test Levels spoke's right bay), not one of the map spokes' maps.
 	test: boolean?,
-	-- Its spoke banner's and pad's colour (hex) and banner icon (an Icons kind).
+	-- Its pad's colour (hex).
 	color: string,
-	icon: string,
 }
 
 export type MatchResult = "Won" | "Lost" | "Surrendered"

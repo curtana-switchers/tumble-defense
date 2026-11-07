@@ -176,24 +176,24 @@ local SPOKES: { Spoke } = {
 
 local model: Model
 
+-- The map spokes' banner, sign icon and colour, the same on all three (user 2026-11-06).
+local MAP_BANNER = { color = "3C5A8C", icon = "Map" }
+
 -- Spoke `spec` as built: a map spoke ("Map1" to "Map3") opens with its pad slots (user 2026-11-06: all three,
--- empty slots locked), titled with its map numbers (MAPS 1-4); its icon and banner are its first map's, or stay
--- locked grey while it holds none.
+-- empty slots locked), titled with its map numbers (MAPS 1-4) under the map banner.
 local function opened(spec: Spoke): Spoke
 	local index = table.find(Config.MAP_SPOKES, spec.name)
 	if not index then
 		return spec
 	end
-	local info = MapRules.inSpoke(spec.name)[1]
 	local first = (index - 1) * Config.MAP_PADS + 1
 	return {
 		name = spec.name,
 		angle = spec.angle,
 		title = `MAPS {first}-{first + Config.MAP_PADS - 1}`,
-		icon = if info then info.icon else spec.icon,
-		note = if info then nil else spec.note,
+		icon = MAP_BANNER.icon,
 		fill = "Map",
-		banner = if info then { color = info.color, icon = info.icon } else spec.banner,
+		banner = MAP_BANNER,
 	}
 end
 

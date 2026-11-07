@@ -38,6 +38,7 @@ export type Kind =
 	| "Chart"
 	| "Loadout"
 	| "Dice"
+	| "Map"
 	-- Trap families (Types.DefenseFamily) and the shop's offer markers.
 	| "Kinetic"
 	| "Elemental"
@@ -987,6 +988,15 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			s(0.56, 0.36, 0.2, 0.2, COLOR.Coin, 0.1),
 			s(0.56, 0.36, 0.2, 0.2, COLOR.Coin, 0.1, 45),
 		},
+	},
+	-- A red flag on a steel pole topped with a gold ball, planted on a green hill (a map; user 2026-11-06).
+	Map = {
+		filled = {
+			s(0.5, 0.8, 0.9, 0.34, COLOR.Good, 0.5),
+			s(0.46, 0.44, 0.07, 0.62, STEEL, 0.5),
+			s(0.62, 0.24, 0.3, 0.22, COLOR.Low, 0.1),
+		},
+		details = { circle(0.46, 0.13, 0.1, COLOR.Coin) },
 	},
 	-- Three brass carets stacked (a defense's tier).
 	Tier = { filled = join(caret(0.5, 0.26, COLOR.Brass), caret(0.5, 0.5, COLOR.Brass), caret(0.5, 0.74, COLOR.Brass)) },

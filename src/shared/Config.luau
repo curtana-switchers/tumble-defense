@@ -39,7 +39,7 @@ Config.GRID_CELL_SIZE = 4
 Config.SURVIVAL_MAP = "TinkersKeep"
 -- Every map a Survival match can be on (MapRules; ROBLOX.md, Maps, says how to add one). `id` names its model in
 -- the match place's ServerStorage.Maps (a file in maps/ or a builder in MapBuilders) and its waves in SurvivalWaves;
--- `title` is its pad's sign and party card, `color` its pad's colour and `icon` (an Icons kind) its spoke banner's.
+-- `title` is its pad's sign and party card, `color` its pad's colour.
 -- A `test` map's pad stands in the Test Levels spoke's right bay; the others, in list order (the unlock order), fill
 -- the map spokes' pad slots (MAP_SPOKES, MAP_PADS each): the first spoke's first slot, its second, and so on.
 Config.SURVIVAL_MAPS = table.freeze({
@@ -48,13 +48,11 @@ Config.SURVIVAL_MAPS = table.freeze({
 		title = "TINKER'S KEEP",
 		test = true,
 		color = "4DD966",
-		icon = "Core",
 	} :: Types.MapInfo),
 	table.freeze({
 		id = "CastleKeep",
 		title = "CASTLE KEEP",
 		color = "C84B4B",
-		icon = "Shield",
 	} :: Types.MapInfo),
 } :: { Types.MapInfo })
 -- The lobby's map spokes in slot order, and the pad slots in each (DESIGN: Maps and progression).
