@@ -481,7 +481,11 @@ function MatchHud.start()
 		elseif phase == "Combat" then
 			banner.Text = `WAVE {wave}`
 			banner.TextColor3 = COLOR.Combat
-			bannerSub.Text = if wave >= waveCount then "Final wave!" else ""
+			local difficulty = state:GetAttribute(ATTR.Difficulty)
+			bannerSub.Text = if wave >= waveCount
+				then "Final wave!"
+				elseif wave == 1 and typeof(difficulty) == "string" then `{difficulty} · {waveCount} waves`
+				else ""
 			Sounds.play("WaveStart")
 		elseif phase == "Build" and wave > 1 then
 			banner.Text = `WAVE {wave - 1} CLEARED`

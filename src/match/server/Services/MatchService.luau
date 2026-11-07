@@ -8,8 +8,10 @@
 -- phase; the offer running out loses. Each checkpoint gate standing at a wave's clear pays Config.CHECKPOINT.holdCoins.
 -- Each won round but the last opens the Perk phase: every player picks a perk card (PerkService) before the
 -- next build phase, which starts once all have picked or, in a party, Config.PERK_PICK_TIME after the first pick
--- (MatchRules.perkEndsAt; a perk product's purchase prompt adds some). Everyone ready drops the build timer to 3-2-1. Each run picks a boss (BossRules.pick): its Mini leads the halfway wave and the full
--- one the last (BossRules.waveBoss, BossService), announced in the build phase before (BossNext). Below account
+-- (MatchRules.perkEndsAt; a perk product's purchase prompt adds some). Everyone ready drops the build timer to 3-2-1.
+-- A Survival run plays its difficulty's waves (MatchRules.waveCount; setup.difficulty) with its enemy HP. A full
+-- boss leads every 10th wave and its Mini the wave 2 before (BossRules.waveBoss), the three bosses in order, then a
+-- random one each 10 waves (BossRules.forBlock, bossAt; BossService), announced in the build phase before (BossNext). Below account
 -- level 10 (the match's highest) the run is a tutorial run (Config.TUTORIAL_RUNS, pickRun): fewer, easier waves,
 -- some bosses left out, and cards for what each wave brings in (TutorialNew, shown by TutorialHints). Contextual
 -- Robux offers are OfferService's. The team's Dares add
@@ -99,8 +101,10 @@ type Match = {
 	wave: number,
 	-- The tutorial level this run plays (Config.TUTORIAL_RUNS, WaveRules.tutorial), or nil for a full run.
 	tutorial: number?,
-	-- The run's boss.
-	boss: Types.BossId,
+	-- The boss of each 10-wave block (BossRules.block) picked so far (bossAt).
+	bosses: { [number]: Types.BossId },
+	-- The run's difficulty (Config.DIFFICULTIES): its waves and enemy HP; a tutorial run ignores it.
+	difficulty: Types.DifficultyInfo,
 	-- The team's score: each kill adds EnemyRules.killScore.
 	score: number,
 	coreHp: number,
@@ -191,6 +195,14 @@ end
 -- Picks the run by the highest account level here (Config.TUTORIAL_RUNS below ACCOUNT_LEVEL.earlyLevels): until
 -- wave 1's combat starts, so party members arriving in the first build phase count. Players whose profile hasn't
 -- loaded yet don't count; with none loaded, it's a full run.
+local function runWaves(level: number?): { Types.Wave }
+	local full = SurvivalWaves[match.setup.map]
+	if level then
+		return WaveRules.tutorialWaves(full, level)
+	end
+	return table.move(full, 1, MatchRules.waveCount(match.difficulty.id, #full), 1, {})
+end
+
 local function pickRun()
 	if range then
 		return
@@ -204,10 +216,18 @@ local function pickRun()
 	end
 	local level = if top and WaveRules.tutorial(top) then top else nil
 	match.tutorial = level
-	local full = SurvivalWaves[match.setup.map]
-	match.waves = if level then WaveRules.tutorialWaves(full, level) else full
+	match.waves = runWaves(level)
 	state:SetAttribute(ATTR.WaveCount, #match.waves)
 	state:SetAttribute(ATTR.Tutorial, level)
+	state:SetAttribute(ATTR.Difficulty, if level then nil else match.difficulty.id)
+end
+
+-- The boss leading wave `wave`'s block (BossRules.forBlock), picked once per block.
+local function bossAt(wave: number): Types.BossId
+	local block = BossRules.block(wave)
+	local boss: Types.BossId = match.bosses[block] or BossRules.forBlock(block) :: Types.BossId
+	match.bosses[block] = boss
+	return boss
 end
 
 -- The boss sizes this run allows (a tutorial run's `bosses`), or nil for all.
@@ -266,7 +286,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		DefenseService.restore()
 		-- Warns the team of the boss leading the coming wave.
 		local size: Types.BossSize? = BossRules.waveBoss(match.wave, #match.waves, bossSizes())
-		state:SetAttribute(ATTR.BossNext, if size then BossRules.displayName(match.boss, size) else nil)
+		state:SetAttribute(ATTR.BossNext, if size then BossRules.displayName(bossAt(match.wave), size) else nil)
 		state:SetAttribute(ATTR.TutorialNew, tutorialCards(match.wave))
 		state:SetAttribute(ATTR.BossNextMini, if size == "Mini" then true else nil)
 		for _, player in match.players do
@@ -282,17 +302,18 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 			pickRun()
 		end
 		local players = #match.players
-		-- Tutorial runs are easier (Config.TUTORIAL_RUNS toughness).
+		-- Tutorial runs are easier (Config.TUTORIAL_RUNS toughness: HP and counts); a full run's difficulty sets HP.
 		local run = match.tutorial and WaveRules.tutorial(match.tutorial)
 		local ramp = if run then run.toughness else 1
+		local hp = if run then run.toughness else match.difficulty.hp
 		match.spawns = WaveRules.schedule(match.waves[match.wave], WaveRules.countScale(players) * ramp)
 		EnemyService.setToughness(
-			WaveRules.hpScale(match.wave, players) * ramp,
-			WaveRules.hpScale(match.wave, players, true) * ramp
+			WaveRules.hpScale(match.wave, players) * hp,
+			WaveRules.hpScale(match.wave, players, true) * hp
 		)
 		local size: Types.BossSize? = BossRules.waveBoss(match.wave, #match.waves, bossSizes())
 		if size then
-			local kind: Types.EnemyKind = Config.BOSSES[match.boss].kind
+			local kind: Types.EnemyKind = Config.BOSSES[bossAt(match.wave)].kind
 			match.spawns = WaveRules.withBoss(match.spawns, kind, size, Config.BOSS_SPAWN_DELAY)
 		end
 		state:SetAttribute(ATTR.BossNext, nil)
@@ -334,7 +355,8 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	end
 	print(`[MatchService] match ended: {result or "abandoned"} on wave {match.wave}`)
 	for _, player in match.players do
-		Analytics.event(player, "RunEnded", match.wave, { (result or "Abandoned") :: string })
+		local run = if range then "Range" elseif match.tutorial then "Tutorial" else match.difficulty.id :: string
+		Analytics.event(player, "RunEnded", match.wave, { (result or "Abandoned") :: string, run })
 	end
 	state:SetAttribute(ATTR.Result, result)
 	StatsService.finish()
@@ -581,7 +603,7 @@ local function step()
 		while match.nextSpawn <= #spawns and time >= match.combatStartedAt + spawns[match.nextSpawn].at do
 			local due = spawns[match.nextSpawn]
 			if due.boss then
-				BossService.spawn(match.boss, due.boss)
+				BossService.spawn(bossAt(match.wave), due.boss)
 			else
 				for _ = 0, PerkService.dareExtra() do
 					local armor, aura, elite, boost = PerkService.dareSpawn(due.armor, due.aura, due.elite)
@@ -649,8 +671,10 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	training = setup.mode == "Training"
 	range = setup.mode == "Range" or training
 	sandbox = setup.mode == "Range" or (not training and RunService:IsStudio() and setup.party == nil)
-	local waves = if range then {} else SurvivalWaves[setup.map]
-	assert(range or (waves and #waves > 0), `No Survival waves for map {setup.map}`)
+	local difficulty = MatchRules.difficulty(setup.difficulty)
+	local full = if range then {} else SurvivalWaves[setup.map]
+	assert(range or (full and #full > 0), `No Survival waves for map {setup.map}`)
+	local waves = table.move(full, 1, MatchRules.waveCount(difficulty.id, #full), 1, {})
 	match = {
 		setup = setup,
 		arena = MapService.loadArena(setup.map, Config.ARENA_ORIGIN),
@@ -659,7 +683,8 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		phaseEndsAt = 0,
 		waves = waves,
 		wave = 0,
-		boss = BossRules.pick(),
+		bosses = {},
+		difficulty = difficulty,
 		score = 0,
 		coreHp = Config.CORE_MAX_HP,
 		waveStartHp = Config.CORE_MAX_HP,
@@ -686,6 +711,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	state:SetAttribute(ATTR.CoreMaxHp, Config.CORE_MAX_HP)
 	state:SetAttribute(ATTR.Score, 0)
 	state:SetAttribute(ATTR.WaveCount, #waves)
+	state:SetAttribute(ATTR.Difficulty, if range then nil else difficulty.id)
 	state:SetAttribute(ATTR.Sandbox, sandbox)
 	state:SetAttribute(ATTR.Range, range)
 	state:SetAttribute(ATTR.Training, training)

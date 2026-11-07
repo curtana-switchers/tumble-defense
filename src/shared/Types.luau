@@ -31,6 +31,10 @@ export type MapInfo = {
 	color: string,
 }
 
+-- A Survival difficulty (Config.DIFFICULTIES).
+export type Difficulty = "Easy" | "Normal" | "Hard"
+export type DifficultyInfo = { id: Difficulty, rounds: number, hp: number }
+
 export type MatchResult = "Won" | "Lost" | "Surrendered"
 
 -- Small, medium and large. See DESIGN.md, Enemies.
@@ -813,6 +817,8 @@ export type MatchSetup = {
 	party: { number }?,
 	weapons: { [string]: WeaponId }?,
 	traps: { [string]: { DefenseId } }?,
+	-- Survival only (Config.DIFFICULTIES); nil plays Config.DEFAULT_DIFFICULTY.
+	difficulty: Difficulty?,
 }
 
 -- A key of Config.PERKS ("Cleave", "HairTrigger"). Plain string, like WeaponId.

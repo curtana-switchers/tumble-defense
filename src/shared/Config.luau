@@ -120,7 +120,47 @@ Config.CORE_MAX_HP = 20
 -- Survival toughness (WaveRules.hpScale/countScale): ordinary enemies spawned in wave i get WAVE_HP[i] times their
 -- max HP (the last entry past the list). Each player past the first adds TEAM_SCALE.hp to every enemy's max HP
 -- (bosses too, which skip WAVE_HP) and TEAM_SCALE.count to every wave group's count.
-Config.WAVE_HP = table.freeze({ 1, 1, 1, 1, 1.1, 1.3, 1.35, 1.4, 1.45, 1.5 })
+Config.WAVE_HP = table.freeze({
+	1,
+	1,
+	1,
+	1,
+	1.1,
+	1.3,
+	1.35,
+	1.4,
+	1.45,
+	1.5, -- 1-10
+	1.55,
+	1.6,
+	1.65,
+	1.7,
+	1.75,
+	1.8,
+	1.85,
+	1.9,
+	1.95,
+	2, -- 11-20
+	2.05,
+	2.1,
+	2.15,
+	2.2,
+	2.25,
+	2.3,
+	2.35,
+	2.4,
+	2.45,
+	2.5, -- 21-30
+})
+-- The Survival difficulties (DESIGN: Maps and progression; MatchRules.waveCount): each plays the map's first `rounds`
+-- waves (so it ends on a boss) with every enemy's max HP times `hp`, on top of WAVE_HP and TEAM_SCALE. In pick order;
+-- a party (PartyRules) and a MatchSetup without one play DEFAULT_DIFFICULTY.
+Config.DIFFICULTIES = table.freeze({
+	{ id = "Easy" :: Types.Difficulty, rounds = 10, hp = 0.8 },
+	{ id = "Normal" :: Types.Difficulty, rounds = 20, hp = 1 },
+	{ id = "Hard" :: Types.Difficulty, rounds = 30, hp = 1.2 },
+} :: { Types.DifficultyInfo })
+Config.DEFAULT_DIFFICULTY = "Normal" :: Types.Difficulty
 Config.TEAM_SCALE = table.freeze({ hp = 0.2, count = 0.15 })
 Config.ENEMIES = {
 	Goblin = {
@@ -403,8 +443,10 @@ Config.ELITE_TRAITS = table.freeze({
 	Vampiric = { displayName = "Vampiric", color = Color3.fromRGB(190, 30, 70), drain = 0.5 },
 } :: { [Types.EliteTrait]: Types.EliteTraitStats })
 
--- Bosses (BossRules, BossService; DESIGN: Bosses). Each run picks one of BOSS_ORDER at random: its Mini leads the
--- halfway wave and the full one the last (BossRules.waveBoss), BOSS_SPAWN_DELAY seconds into the wave.
+-- Bosses (BossRules, BossService; DESIGN: Bosses). A full boss leads every 10th wave and its Mini the wave 2 before
+-- (8, 18, 28, ...; BossRules.waveBoss), BOSS_SPAWN_DELAY seconds into the wave: waves 1-10 bring BOSS_ORDER[1], 11-20
+-- the second, 21-30 the third, and each 10 waves past that a random one (BossRules.forBlock). A tutorial run keeps
+-- BOSS_ORDER[1], its Mini at the halfway wave and the full one on the last.
 Config.BOSSES = table.freeze({
 	SiegeTroll = {
 		displayName = "Siege Troll",

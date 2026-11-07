@@ -6,7 +6,7 @@
 -- RequestBuyPass prompts that pass. A player on a pad gets the pad's PadId in the
 -- player attribute PartyRules.ATTR.Pad; RequestParty creates, joins, leaves and (leader only) sizes, opens to
 -- friends, kicks, starts or cancels a party there. Players off the pad leave their party (a leader hands it to the
--- next member). Starting hands the party to Teleport.toMatch. Handed-off players are skipped until they step off
+-- next member) and, on a Survival pad, picks its difficulty. Starting hands the party to Teleport.toMatch. Handed-off players are skipped until they step off
 -- every pad, so a teleport that does not happen (always, in Studio) cannot requeue them in a loop. While a live
 -- teleport is underway they stay skipped even off the pads; one that fails for good lets them queue again.
 local CollectionService = game:GetService("CollectionService")
@@ -140,7 +140,7 @@ local function show(queue: Queue)
 	end
 end
 
-local function handOff(party: { Player }, mode: Types.MatchMode, map: string)
+local function handOff(party: { Player }, mode: Types.MatchMode, map: string, difficulty: Types.Difficulty?)
 	local userIds = {}
 	local weapons: { [string]: Types.WeaponId } = {}
 	local traps: { [string]: { Types.DefenseId } } = {}
@@ -153,7 +153,8 @@ local function handOff(party: { Player }, mode: Types.MatchMode, map: string)
 		onPad[player] = nil
 		player:SetAttribute(ATTR.Pad, 0)
 	end
-	local setup: Types.MatchSetup = { mode = mode, map = map, party = userIds, weapons = weapons, traps = traps }
+	local setup: Types.MatchSetup =
+		{ mode = mode, map = map, party = userIds, weapons = weapons, traps = traps, difficulty = difficulty }
 	task.spawn(function()
 		if not Teleport.toMatch(party, setup) then
 			for _, player in party do
@@ -260,6 +261,8 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 		return
 	elseif action == "Size" and userId then
 		entry.party.size = PartyRules.clampSize(entry.party, userId)
+	elseif action == "Difficulty" and queue.mode == "Survival" and PartyRules.difficultyAt(userId) then
+		entry.party.difficulty = PartyRules.difficultyAt(userId) :: Types.Difficulty
 	elseif action == "Friends" and userId then
 		entry.party.friendsOnly = userId == 1
 	elseif action == "Kick" and userId and userId ~= player.UserId then
@@ -283,7 +286,7 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 				table.insert(party, memberPlayer)
 			end
 		end
-		handOff(party, mode, queue.map)
+		handOff(party, mode, queue.map, if mode == "Survival" then entry.party.difficulty else nil)
 	elseif action == "Cancel" then
 		table.remove(queue.parties, index :: number)
 	end

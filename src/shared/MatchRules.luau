@@ -23,7 +23,8 @@ MatchRules.STATE_FOLDER = "MatchState"
 --     and the map's lane dummies only; Sandbox is false there),
 --     BossNext (in the build phase: the name of the boss leading the coming wave, nil for none), BossNextMini (true
 --     when that is a Mini), Tutorial (the tutorial level this run plays, Config.TUTORIAL_RUNS; nil for a full run),
---     TutorialNew (in a tutorial run's build phase: Config.TUTORIAL_CARDS ids the coming wave brings in, comma-joined)
+--     TutorialNew (in a tutorial run's build phase: Config.TUTORIAL_CARDS ids the coming wave brings in, comma-joined),
+--     Difficulty (a Survival run's Types.Difficulty; nil in the range and in a tutorial run)
 --   A checkpoint gate (Model tagged CheckpointGate in the arena, CheckpointService): CheckpointHp, CheckpointMaxHp,
 --     CheckpointBroken (true once it fell; it stays down for the run)
 --   Player: InMatch, Ready, SurrenderVote (true/false in the running vote, nil = not voted), BuyInDeclined
@@ -58,6 +59,7 @@ MatchRules.ATTR = table.freeze({
 	BossNextMini = "BossNextMini",
 	Tutorial = "Tutorial",
 	TutorialNew = "TutorialNew",
+	Difficulty = "Difficulty",
 	BuyInDeclined = "BuyInDeclined",
 	CheckpointHp = "CheckpointHp",
 	CheckpointMaxHp = "CheckpointMaxHp",
@@ -136,6 +138,30 @@ function MatchRules.buyInEndsAt(
 	return endsAt
 end
 
+local DIFFICULTY_IDS = {}
+for _, info in Config.DIFFICULTIES do
+	table.insert(DIFFICULTY_IDS, info.id)
+end
+MatchRules.DIFFICULTY_IDS = table.freeze(DIFFICULTY_IDS)
+
+-- Difficulty `id`'s Config.DIFFICULTIES entry; anything else gets Config.DEFAULT_DIFFICULTY's.
+function MatchRules.difficulty(id: unknown): Types.DifficultyInfo
+	local fallback = Config.DIFFICULTIES[1]
+	for _, info in Config.DIFFICULTIES do
+		if info.id == id then
+			return info
+		elseif info.id == Config.DEFAULT_DIFFICULTY then
+			fallback = info
+		end
+	end
+	return fallback
+end
+
+-- The waves a run on difficulty `id` plays of a map with `mapWaves`: its `rounds`, at most every wave the map has.
+function MatchRules.waveCount(id: unknown, mapWaves: number): number
+	return math.min(MatchRules.difficulty(id).rounds, mapWaves)
+end
+
 local isSetup = Validate.struct({
 	mode = Validate.oneOf({ "Survival", "Range", "Training" }),
 	map = Validate.string(64),
@@ -150,12 +176,13 @@ local isSetup = Validate.struct({
 			Config.SURVIVAL_MAX_PLAYERS
 		)
 	),
+	difficulty = Validate.optional(Validate.oneOf(DIFFICULTY_IDS)),
 })
 
 -- Teleport data that arrived with a player, as a fresh MatchSetup, or nil unless it is one the lobby could
 -- have sent: a known mode and its map (the test range and training only on Config.RANGE_MAP, Survival on a MapRules map), a party of 1 to
 -- SURVIVAL_MAX_PLAYERS user ids, a weapon and up to Config.LOADOUT_SLOTS different traps each (locked ones too: the
--- match checks them against each player's unlocks, LoadoutService.checkUnlocks).
+-- match checks them against each player's unlocks, LoadoutService.checkUnlocks), and a known difficulty, if any.
 function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 	if not isSetup(data) then
 		return nil
@@ -166,6 +193,7 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 		party: { number },
 		weapons: { [string]: Types.WeaponId }?,
 		traps: { [string]: { Types.DefenseId } }?,
+		difficulty: Types.Difficulty?,
 	}
 	local mapOk = if raw.mode == "Range" or raw.mode == "Training"
 		then raw.map == Config.RANGE_MAP
@@ -189,6 +217,7 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 		party = table.clone(raw.party),
 		weapons = raw.weapons and table.clone(raw.weapons),
 		traps = traps,
+		difficulty = raw.difficulty,
 	}
 end
 

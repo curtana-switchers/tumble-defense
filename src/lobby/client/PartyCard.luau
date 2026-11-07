@@ -2,8 +2,10 @@
 -- Lobby: the party card (phone-first), shown while the player stands on a queue pad (PartyRules.ATTR.Pad). Not in
 -- a party: the pad's open parties they may join (leader's headshot, name, players, Join; at most MAX_JOIN, the
 -- fullest first) and Create Party; its X hides the card until they step off. In a party: its members' headshots
--- (the leader's rimmed in gold; hold or hover one for their display name and @username) and Leave. Leading it: tap a member's headshot to kick them (ConfirmBox), the size
--- (- and +), Friends only, Cancel and Start (ConfirmBox first when the party isn't full). Every choice goes to the
+-- (the leader's rimmed in gold; hold or hover one for their display name and @username), on a Survival pad its
+-- difficulty, and Leave. Leading it: tap a member's headshot to kick them (ConfirmBox), the difficulty (Survival:
+-- Easy, Normal, Hard; hold one for its rounds and enemy HP), the size (- and +) beside Friends only, Cancel and
+-- Start (ConfirmBox first when the party isn't full). Every choice goes to the
 -- server as RequestParty, which mirrors the pad's parties in PartyRules.ATTR.Parties. A pad whose mode has a pass
 -- (the Testing Range: Products.modePass) tells a party with no owner of it that it goes with only its own unlocks
 -- (mode "Training", QueueService), with a Robux button to buy the pass (RequestBuyPass).
@@ -31,6 +33,9 @@ local MAX_JOIN = 2
 -- A party without the pad's pass goes with its own unlocks only.
 local UNLOCKS_ONLY = "Your own unlocks only. With the pass in the party: every trap and weapon, and a spawner"
 local STEP_WIDTH = Ui.TOUCH
+local SIZE_WIDTH = 48
+-- Each difficulty's button colour when picked (Config.DIFFICULTIES).
+local DIFFICULTY_COLOR: { [string]: Color3 } = { Easy = COLOR.Good, Normal = COLOR.Blue, Hard = COLOR.Bad }
 
 local PartyCard = {}
 
@@ -134,6 +139,8 @@ function PartyCard.start(hidden: (boolean) -> ())
 	local shown = false
 	-- Members in your party at the last refresh (0 out of one).
 	local partySize = 0
+	-- Whether the pad is a Survival map's (parties there pick a difficulty).
+	local survival = false
 	local refresh: () -> ()
 
 	local function send(action: PartyRules.Action, value: number?)
@@ -215,6 +222,51 @@ function PartyCard.start(hidden: (boolean) -> ())
 		return y + HEAD + Ui.GAP
 	end
 
+	-- A difficulty as players read it: "Hard · 30 rounds".
+	local function difficultyText(id: string): string
+		for _, info in Config.DIFFICULTIES do
+			if info.id == id then
+				return `{info.id} · {info.rounds} rounds`
+			end
+		end
+		return id
+	end
+
+	-- The leader's difficulty buttons in a row at `y`, the party's lit; returns the next y.
+	local function difficulties(party: PartyRules.Party, y: number): number
+		local count = #Config.DIFFICULTIES
+		local width = (inner - (count - 1) * Ui.GAP) / count
+		for index, info in Config.DIFFICULTIES do
+			local picked = party.difficulty == info.id
+			local made = button(
+				`Difficulty{info.id}`,
+				info.id,
+				if picked then DIFFICULTY_COLOR[info.id] else nil,
+				y,
+				(index - 1) * (width + Ui.GAP),
+				width
+			)
+			Ui.highlight(made, picked)
+			IconTips.hold(made, function(): IconTips.Tip?
+				return {
+					icon = "Wave",
+					title = info.id :: string,
+					lines = {
+						{ text = `{info.rounds} rounds, a boss to end it` },
+						{ text = `Enemy HP x{info.hp}` },
+					},
+				}
+			end, true)
+			made.Activated:Connect(function()
+				if IconTips.wasHold() or picked then
+					return
+				end
+				send("Difficulty", index)
+			end)
+		end
+		return y + Ui.TOUCH + Ui.GAP
+	end
+
 	-- Browsing: the parties this player may join, then Create Party.
 	local function browse(parties: { PartyRules.Party }): number
 		local open = {}
@@ -241,7 +293,9 @@ function PartyCard.start(hidden: (boolean) -> ())
 			local leader = PartyRules.leader(party)
 			local head = headshot(body, leader, Ui.TOUCH, true)
 			head.Position = UDim2.fromOffset(0, y)
-			local name = Ui.label(body, "Party", `{nameOf(leader)}\n{#party.members}/{party.size} players`, "Body")
+			local players = `{#party.members}/{party.size} players`
+			local line = if survival then `{players} · {party.difficulty}` else players
+			local name = Ui.label(body, "Party", `{nameOf(leader)}\n{line}`, "Body")
 			name.Position = UDim2.fromOffset(Ui.TOUCH + Ui.GAP, y)
 			name.Size = UDim2.fromOffset(inner - Ui.TOUCH - JOIN_WIDTH - 2 * Ui.GAP, Ui.TOUCH)
 			name.TextXAlignment = Enum.TextXAlignment.Left
@@ -269,6 +323,13 @@ function PartyCard.start(hidden: (boolean) -> ())
 		waiting.Position = UDim2.fromOffset(0, y)
 		waiting.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
 		y += LINE_HEIGHT + Ui.GAP
+		if survival then
+			local picked = Ui.label(body, "Difficulty", difficultyText(party.difficulty), "Heading")
+			picked.Position = UDim2.fromOffset(0, y)
+			picked.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
+			picked.TextColor3 = COLOR.Coin
+			y += LINE_HEIGHT + Ui.GAP
+		end
 		if pass and not hasPass(party) then
 			y = passLine(UNLOCKS_ONLY, y)
 			passButton(pass, y, 0, inner)
@@ -292,25 +353,28 @@ function PartyCard.start(hidden: (boolean) -> ())
 		hint.Position = UDim2.fromOffset(0, y)
 		hint.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
 		y += LINE_HEIGHT + Ui.GAP
+		if survival then
+			y = difficulties(party, y)
+		end
+		-- The size (- and +) and Friends only share a row.
 		local less = button("Smaller", "-", nil, y, 0, STEP_WIDTH)
 		Ui.paint(less, nil, party.size > math.max(PartyRules.MIN_SIZE, #party.members))
 		less.Activated:Connect(function()
 			send("Size", party.size - 1)
 		end)
-		local sizeWidth = inner - 2 * STEP_WIDTH - 2 * Ui.GAP
-		local size = Ui.label(body, "Size", `Size {party.size}`, "Heading")
+		local size = Ui.label(body, "Size", tostring(party.size), "Title")
 		size.Position = UDim2.fromOffset(STEP_WIDTH + Ui.GAP, y)
-		size.Size = UDim2.fromOffset(sizeWidth, Ui.TOUCH)
-		local more = button("Bigger", "+", nil, y, STEP_WIDTH + sizeWidth + 2 * Ui.GAP, STEP_WIDTH)
+		size.Size = UDim2.fromOffset(SIZE_WIDTH, Ui.TOUCH)
+		local more = button("Bigger", "+", nil, y, STEP_WIDTH + SIZE_WIDTH + 2 * Ui.GAP, STEP_WIDTH)
 		Ui.paint(more, nil, party.size < PartyRules.MAX_SIZE)
 		more.Activated:Connect(function()
 			send("Size", party.size + 1)
 		end)
-		y += Ui.TOUCH + Ui.GAP
-		local friends = Ui.check(body, "Friends", "Friends only")
+		local friendsX = 2 * STEP_WIDTH + SIZE_WIDTH + 3 * Ui.GAP
+		local friends = Ui.check(body, "Friends", "Friends only", "Body")
 		friends.set(party.friendsOnly)
-		friends.button.Position = UDim2.fromOffset(0, y)
-		friends.button.Size = UDim2.fromOffset(inner, Ui.TOUCH)
+		friends.button.Position = UDim2.fromOffset(friendsX, y)
+		friends.button.Size = UDim2.fromOffset(inner - friendsX, Ui.TOUCH)
 		friends.button.Activated:Connect(function()
 			send("Friends", if party.friendsOnly then 0 else 1)
 		end)
@@ -362,6 +426,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 		local mode = pad:GetAttribute("Mode")
 		local modeName = PartyRules.modeTitle(mode, pad:GetAttribute("Map"))
 		pass = Products.modePass(tostring(mode))
+		survival = mode == "Survival"
 		close.Visible = party == nil
 		local height
 		if not party then

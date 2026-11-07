@@ -7,11 +7,18 @@ local Types = require(script.Parent.Types)
 
 local BossRules = {}
 
--- The boss wave `wave` of `count` sends, if any: the Full boss leads the last wave, its Mini the halfway one
--- (with at least 4 waves, so the two stay apart).
+BossRules.EVERY = 10
+BossRules.MINI_BEFORE = 2
+
+-- The boss wave `wave` of `count` sends, if any. A full run: the Full boss leads every EVERY-th wave (10, 20,
+-- 30, ...) and its Mini the wave MINI_BEFORE before (8, 18, 28, ...). A tutorial run (`sizes`, the sizes it allows):
+-- the Full boss leads the last wave and its Mini the halfway one (with at least 4 waves, so the two stay apart).
 function BossRules.waveBoss(wave: number, count: number, sizes: { Types.BossSize }?): Types.BossSize?
 	local size: Types.BossSize? = nil
-	if wave == count then
+	if not sizes then
+		local step = wave % BossRules.EVERY
+		size = if step == 0 then "Full" elseif step == BossRules.EVERY - BossRules.MINI_BEFORE then "Mini" else nil
+	elseif wave == count then
 		size = "Full"
 	elseif count >= 4 and wave == math.floor(count / 2) then
 		size = "Mini"
@@ -22,10 +29,22 @@ function BossRules.waveBoss(wave: number, count: number, sizes: { Types.BossSize
 	return size
 end
 
--- The run's boss, picked at random from Config.BOSS_ORDER (`roll` in [0, 1), default math.random()).
+-- A boss picked at random from Config.BOSS_ORDER (`roll` in [0, 1), default math.random()).
 function BossRules.pick(roll: number?): Types.BossId
 	local order = Config.BOSS_ORDER
 	return order[math.floor((roll or math.random()) * #order) + 1] or order[1]
+end
+
+-- Which EVERY-wave block `wave` is in: 1 for waves 1-10, 2 for 11-20, ...
+function BossRules.block(wave: number): number
+	return math.max(1, math.ceil(wave / BossRules.EVERY))
+end
+
+-- The boss of block `block` (BossRules.block): Config.BOSS_ORDER in order, then `random()` (default BossRules.pick)
+-- for each block past its end.
+function BossRules.forBlock(block: number, random: (() -> Types.BossId)?): Types.BossId
+	local fixed: Types.BossId? = Config.BOSS_ORDER[block]
+	return fixed or if random then random() else BossRules.pick()
 end
 
 -- The stats of boss enemy `kind` (either phase) in `size`: the Mini is smaller, weaker, pays and hits the Core

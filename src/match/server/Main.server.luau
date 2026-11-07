@@ -20,6 +20,7 @@ local MatchService = require(script.Parent.Services.MatchService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local MapBuilders = require(script.Parent.MapBuilders)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Teleport = require(ServerScriptService.Common.Teleport)
 local Settings = require(ServerScriptService.Common.Settings)
 local TestTools = require(ServerScriptService.Common.TestTools)
@@ -44,12 +45,16 @@ if not RunService:IsStudio() and not Teleport.isReservedMatch() then
 end
 
 -- Studio: a TestMap attribute (a Survival map id) on Workspace picks the map, TestRange (true) runs the test range
--- instead, TestTraining (true) training (STUDIO_STATE).
+-- instead, TestTraining (true) training, TestDifficulty (a Config.DIFFICULTIES id) the difficulty (STUDIO_STATE).
 local testMap = workspace:GetAttribute("TestMap")
 local studioMap = if RunService:IsStudio() and MapRules.isSurvival(testMap)
 	then testMap :: string
 	else Config.SURVIVAL_MAP
-local setup: Types.MatchSetup = { mode = "Survival", map = studioMap, party = nil }
+local testDifficulty = workspace:GetAttribute("TestDifficulty")
+local studioDifficulty: Types.Difficulty? = if RunService:IsStudio() and typeof(testDifficulty) == "string"
+	then MatchRules.difficulty(testDifficulty).id
+	else nil
+local setup: Types.MatchSetup = { mode = "Survival", map = studioMap, party = nil, difficulty = studioDifficulty }
 local ownSetup: ((Player) -> Types.MatchSetup?)? = nil
 if RunService:IsStudio() and workspace:GetAttribute("TestRange") == true then
 	setup = { mode = "Range", map = Config.RANGE_MAP, party = nil }
@@ -93,4 +98,6 @@ if components then
 	Binder.bindFolder(components)
 end
 
-print(`[Server] Tumble Defense match {Version} started ({setup.mode} on {setup.map})`)
+print(
+	`[Server] Tumble Defense match {Version} started ({setup.mode} on {setup.map}, {setup.difficulty or Config.DEFAULT_DIFFICULTY})`
+)

@@ -169,7 +169,7 @@ function Teleport.toMatch(players: { Player }, setup: Types.MatchSetup): boolean
 			table.insert(weapons, `{player.Name}: {weapon or "default"}`)
 		end
 		print(
-			`[Teleport] Studio: would send {names(players)} to a {setup.mode} match on {setup.map}`
+			`[Teleport] Studio: would send {names(players)} to a {setup.mode} match on {setup.map} ({setup.difficulty or "no difficulty"})`
 				.. ` ({table.concat(weapons, ", ")})`
 		)
 		return false
@@ -198,7 +198,9 @@ function Teleport.toMatch(players: { Player }, setup: Types.MatchSetup): boolean
 	local options = Instance.new("TeleportOptions")
 	options.ReservedServerAccessCode = code
 	options:SetTeleportData(setup)
-	print(`[Teleport] sending {names(players)} to a {setup.mode} match on {setup.map}`)
+	print(
+		`[Teleport] sending {names(players)} to a {setup.mode} match on {setup.map} ({setup.difficulty or "no difficulty"})`
+	)
 	return send("TeleportAsync to match", Config.PLACE_IDS.Match, players, options)
 end
 
