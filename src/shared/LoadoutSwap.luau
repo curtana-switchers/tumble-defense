@@ -79,10 +79,14 @@ local MORE_HEIGHT = 20
 local INSET = 4
 local NUDGE = 60
 local NUDGE_TWEEN = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, 0, true, 0.3)
--- A press that moves further than this many pixels drags (a mouse) or scrolls (a finger, before HOLD seconds); a
--- finger held still for HOLD seconds (IconTips shows the details) drags once it moves.
+-- A press that moves further than SLOP pixels drags (a mouse); a finger that moves further than TOUCH_SLOP before
+-- HOLD seconds scrolls. A finger held that long (IconTips shows the details, the tile pops up by HOLD_POP) drags
+-- once it moves HOLD_SLOP (user 2026-11-07: the hold felt too long).
 local SLOP = 12
-local HOLD = 0.45
+local TOUCH_SLOP = 20
+local HOLD = 0.3
+local HOLD_SLOP = 6
+local HOLD_POP = 1.12
 
 local KINDS: { Kind } = { "Traps" :: Kind, "Weapons" :: Kind }
 
@@ -261,7 +265,15 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		local scale = if owner.Size.X.Offset > 0 then owner.AbsoluteSize.X / owner.Size.X.Offset else 1
 		return (point - owner.AbsolutePosition) / scale
 	end
+	local pop: UIScale? = nil
+	local function unpop()
+		if pop then
+			pop:Destroy()
+			pop = nil
+		end
+	end
 	local function endPress()
+		unpop()
 		press, pressFrom = nil, nil
 		holdReady = false
 		dropSlot = nil
@@ -277,6 +289,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 			return
 		end
 		IconTips.hide()
+		unpop()
 		dragged = true
 		list.ScrollingEnabled = false
 		local side = from.Size.X.Offset
@@ -304,14 +317,23 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		if not ghost then
 			if input.UserInputType == Enum.UserInputType.Touch then
 				if not holdReady then
-					if (point - pressStart).Magnitude > SLOP then
+					if (point - pressStart).Magnitude > TOUCH_SLOP then
 						-- A scroll, not a drag.
 						press = nil
 					elseif os.clock() - pressAt >= HOLD then
 						holdReady, holdPoint = true, point
 						list.ScrollingEnabled = false
+						local from = pressFrom
+						if from then
+							unpop()
+							local made = Instance.new("UIScale")
+							made.Name = "HoldPop"
+							made.Scale = HOLD_POP
+							made.Parent = from
+							pop = made
+						end
 					end
-				elseif (point - holdPoint).Magnitude > SLOP then
+				elseif (point - holdPoint).Magnitude > HOLD_SLOP then
 					startDrag(point)
 				end
 			elseif (point - pressStart).Magnitude > SLOP then

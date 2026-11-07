@@ -406,6 +406,12 @@ local function stall(
 		part(counter, "Post", frame * CFrame.new(side * 4.5, floor + 4, 1.5), Vector3.new(0.6, 8, 0.6), styles.counter)
 	end
 	part(counter, "Awning", frame * CFrame.new(0, floor + 8.3, 0.5), Vector3.new(11, 0.6, 5), styles.awning)
+	-- An invisible box from the counter up to the awning, so players can't jump onto the counter beside its gnome
+	-- (user 2026-11-07); nothing queries it, so the prompt and the camera pass through.
+	local blocker =
+		part(counter, "CounterBlocker", frame * CFrame.new(0, floor + 5.5, 0), Vector3.new(10, 5, 4), styles.counter)
+	blocker.Transparency, blocker.CastShadow = 1, false
+	blocker.CanQuery, blocker.CanTouch = false, false
 	-- Its sign stands on the awning's front half, facing the players.
 	signBoard(counter, "Sign", frame * CFrame.new(0, floor + 9.6, -1), Vector3.new(10, 2, 0.4), title, icon)
 	return counter

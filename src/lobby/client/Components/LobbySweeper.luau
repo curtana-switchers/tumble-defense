@@ -1,8 +1,8 @@
 --!strict
 -- A goblin sweeper in the hub (LobbyLife, SweeperRules): walks its arc by server time, stepping, bobbing and
 -- sweeping its broom side to side, a swish each stroke; turns round at the ends. When the server knocks it over it squeaks,
--- flies head over heels away from the bump with its legs flailing, lands on its back with a thud, lies dazed, gets
--- up and walks back. Local to this client (the server's parts stay where they were built); idle while far away.
+-- flies head over heels away from the bump with its legs flailing, bounces with a thud each landing (the small last
+-- one silent) onto its back, lies dazed, gets up and walks back. Local to this client (the server's parts stay where they were built); idle while far away.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -86,7 +86,9 @@ return function(instance: Instance): () -> ()
 		local tumbleAt = number(instance, ATTR.TumbleAt)
 		local walkTau = number(instance, ATTR.WalkTau)
 		local t = now - tumbleAt
-		local tumbling = tumbleAt > 0 and t >= 0 and t < SweeperRules.tumbleTime()
+		local power = number(instance, ATTR.TumblePower)
+		power = if power > 0 then power else 1
+		local tumbling = tumbleAt > 0 and t >= 0 and t < SweeperRules.tumbleTime(power)
 		local tau = SweeperRules.tau(number(instance, ATTR.WalkFrom), walkTau, now)
 		local floor, facing, walking = SweeperRules.walk(path, if tumbling then walkTau else tau)
 		local turn = CFrame.lookAlong(Vector3.zero, facing)
@@ -94,14 +96,21 @@ return function(instance: Instance): () -> ()
 		local legSwing, twist, lift = 0, 0, 0
 		local frame: CFrame
 		if tumbling then
-			local out, height, roll, lie = SweeperRules.tumble(t)
+			local from, to = instance:GetAttribute(ATTR.TumbleFrom), instance:GetAttribute(ATTR.TumbleTo)
+			local under, height, roll, lie = SweeperRules.tumble(
+				if typeof(from) == "Vector3" then from else floor,
+				if typeof(to) == "Vector3" then to else floor,
+				floor,
+				t,
+				power
+			)
 			local dir = instance:GetAttribute(ATTR.TumbleDir)
 			local knock = if typeof(dir) == "Vector3" and dir.Magnitude > 0 then dir.Unit else -facing
-			local centre = floor + knock * out + Vector3.new(0, height + r * (STAND - LIE_DROP * lie), 0)
+			local centre = under + Vector3.new(0, height + r * (STAND - LIE_DROP * lie), 0)
 			frame = CFrame.new(centre) * CFrame.fromAxisAngle(Vector3.new(0, 1, 0):Cross(knock), roll) * turn
-			if t < L.tumbleHop then
+			if SweeperRules.flying(t, power) then
 				legSwing = FLAIL.angle * math.sin(now * FLAIL.rate)
-			elseif t > SweeperRules.tumbleTime() - L.tumbleBack then
+			elseif SweeperRules.walkingBack(t, power) then
 				legSwing = STEP * step
 			end
 		else
@@ -154,11 +163,15 @@ return function(instance: Instance): () -> ()
 				return
 			end
 			Sounds.play("GoblinBump", root.Position)
-			task.delay(math.max(0, at + L.tumbleHop - workspace:GetServerTimeNow()), function()
-				if instance.Parent then
-					Sounds.play("GoblinLand", root.Position)
-				end
-			end)
+			local landings = SweeperRules.landings(number(instance, ATTR.TumblePower))
+			for index = 1, #landings - 1 do
+				task.delay(math.max(0, at + landings[index] - workspace:GetServerTimeNow()), function()
+					-- Not if bumped again before it landed.
+					if instance.Parent and number(instance, ATTR.TumbleAt) == at then
+						Sounds.play("GoblinLand", root.Position)
+					end
+				end)
+			end
 		end),
 	}
 

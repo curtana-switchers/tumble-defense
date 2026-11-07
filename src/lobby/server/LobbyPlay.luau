@@ -525,12 +525,7 @@ local function campfire(parent: Instance, at: (number, number, number) -> CFrame
 	fire.Size = Config.LOBBY_PLAY.fireSize
 	fire.Heat = 6
 	fire.Parent = flame
-	-- Crackles (AmbientSound, 0.5.4.7).
-	flame:SetAttribute("Sound", "FireCrackle")
-	flame:SetAttribute("GapMin", 0.3)
-	flame:SetAttribute("GapMax", 1.4)
-	flame:SetAttribute("Reach", 35)
-	flame:AddTag("AmbientSound")
+	-- Silent: its crackle on loop was annoying (user 2026-11-07).
 	local light = Instance.new("PointLight")
 	light.Color = EMBER.color
 	light.Range = 16

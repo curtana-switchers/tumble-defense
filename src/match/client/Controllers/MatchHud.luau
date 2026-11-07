@@ -298,7 +298,8 @@ function MatchHud.start()
 	local perksRows = if inRange then 0 else 1
 	menu.Size = UDim2.fromOffset(MENU_WIDTH, 2 * Ui.PAD + (4 + perksRows) * menuRow - Ui.GAP + MENU_SPACER)
 	Ui.scaled(menu)
-	Ui.belowTop(menu)
+	-- Centred on the screen: its backdrop hides the top bar (user 2026-11-07).
+	Ui.centred(menu)
 	Ui.backdrop(menu)
 	local menuClose = Ui.closeButton(menu)
 	local perksButton = Ui.rowButton(menu, "Perks", MENU_WIDTH, 1, 1, Ui.PAD + menuRow, Ui.TOUCH)

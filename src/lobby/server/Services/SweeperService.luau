@@ -1,7 +1,7 @@
 --!strict
 -- The hub's goblin sweepers (SweeperRules; LobbyLife builds them). The server keeps each one's walk clock and
--- knocks it over when a player's root comes within bumpReach of it while it walks: the clock stops for the tumble,
--- away from the player, and starts again after. Positions come from the clock, so no client says what was bumped.
+-- knocks it over when a player's root comes within bumpReach of it (walking, or mid-tumble to knock it on): the
+-- clock stops for the tumble, away from the player and harder the faster they were, and starts again after. Positions come from the clock, so no client says what was bumped.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -21,7 +21,6 @@ end
 function SweeperService.start()
 	local ATTR = SweeperRules.ATTR
 	local L = Config.LOBBY_LIFE
-	local tumbleTime = SweeperRules.tumbleTime()
 	local standHeight = LobbyLife.STAND * LobbyLife.RADIUS
 	local since = 0
 	RunService.Heartbeat:Connect(function(dt)
@@ -33,8 +32,13 @@ function SweeperService.start()
 		local now = workspace:GetServerTimeNow()
 		for _, model in LobbyLife.sweepers do
 			local walkFrom = model:GetAttribute(ATTR.WalkFrom) :: number
-			-- Tumbling, or only just up again.
-			if now < walkFrom + L.bumpGap and (model:GetAttribute(ATTR.TumbleAt) :: number) > 0 then
+			local walkTau = model:GetAttribute(ATTR.WalkTau) :: number
+			local tumbleAt = model:GetAttribute(ATTR.TumbleAt) :: number
+			local lastPower = model:GetAttribute(ATTR.TumblePower) :: number? or 1
+			local t = now - tumbleAt
+			local tumbling = tumbleAt > 0 and t < SweeperRules.tumbleTime(lastPower)
+			-- Only just bumped, or only just up again.
+			if tumbling and t < L.juggleGap or not tumbling and tumbleAt > 0 and now < walkFrom + L.bumpGap then
 				continue
 			end
 			local path = {
@@ -42,9 +46,20 @@ function SweeperService.start()
 				from = model:GetAttribute(ATTR.From) :: number,
 				to = model:GetAttribute(ATTR.To) :: number,
 			}
-			local tau = SweeperRules.tau(walkFrom, model:GetAttribute(ATTR.WalkTau) :: number, now)
-			local floor, facing = SweeperRules.walk(path, tau)
-			local middle = floor + Vector3.new(0, standHeight, 0)
+			-- The clock stands still while it tumbles.
+			local tau = if tumbling then walkTau else SweeperRules.tau(walkFrom, walkTau, now)
+			local home, facing = SweeperRules.walk(path, tau)
+			local floor, height = home, 0
+			if tumbling then
+				floor, height = SweeperRules.tumble(
+					model:GetAttribute(ATTR.TumbleFrom) :: Vector3,
+					model:GetAttribute(ATTR.TumbleTo) :: Vector3,
+					home,
+					t,
+					lastPower
+				)
+			end
+			local middle = floor + Vector3.new(0, standHeight + height, 0)
 			for _, player in Players:GetPlayers() do
 				local character = player.Character
 				local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -57,9 +72,15 @@ function SweeperService.start()
 					continue
 				end
 				local dir = if across.Magnitude > 0.05 then across.Unit else -facing
+				-- Faster is harder; a fall or jump onto it counts half its drop speed.
+				local velocity = root.AssemblyLinearVelocity
+				local power = SweeperRules.power(flat(velocity).Magnitude + 0.5 * math.abs(velocity.Y))
 				model:SetAttribute(ATTR.WalkTau, tau)
-				model:SetAttribute(ATTR.WalkFrom, now + tumbleTime)
+				model:SetAttribute(ATTR.WalkFrom, now + SweeperRules.tumbleTime(power))
 				model:SetAttribute(ATTR.TumbleDir, dir)
+				model:SetAttribute(ATTR.TumbleFrom, floor)
+				model:SetAttribute(ATTR.TumbleTo, SweeperRules.landing(floor, dir, power, home))
+				model:SetAttribute(ATTR.TumblePower, power)
 				model:SetAttribute(ATTR.TumbleAt, now)
 				break
 			end

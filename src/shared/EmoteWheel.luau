@@ -29,6 +29,9 @@ local COLOR = Ui.COLOR
 -- Phone-first sizes: each emote's round button, the ring's radius (to the buttons' middles) and the Close button.
 local BUTTON = 84
 local RADIUS = 112
+-- The dim round the wheel: circles this many times the wheel's width, each this transparent.
+local DIM_RINGS = { 1.45, 1.3, 1.15 }
+local DIM_TRANSPARENCY = 0.88
 local CLOSE = 72
 local ICON = 0.46
 -- The keyboard hint's line (as MatchHud's key list).
@@ -81,13 +84,13 @@ function EmoteWheel.start(options: Options)
 
 	local gui = Ui.screen("EmoteWheel", 6)
 	gui.Enabled = false
-	-- A clear backdrop over the whole screen: a tap beside the wheel closes it.
+	-- A clear backdrop over the whole screen: a tap beside the wheel closes it. Only a soft dim round the wheel
+	-- shows (DIM_RINGS; user 2026-11-07: the dark box over the safe area looked odd).
 	local backdrop = Instance.new("TextButton")
 	backdrop.Name = "Backdrop"
 	backdrop.Text = ""
 	backdrop.AutoButtonColor = false
-	backdrop.BackgroundColor3 = COLOR.Ink
-	backdrop.BackgroundTransparency = 0.6
+	backdrop.BackgroundTransparency = 1
 	backdrop.BorderSizePixel = 0
 	backdrop.Size = UDim2.fromScale(1, 1)
 	backdrop.Parent = gui
@@ -100,6 +103,22 @@ function EmoteWheel.start(options: Options)
 	wheel.BackgroundTransparency = 1
 	wheel.Parent = gui
 	Ui.scaled(wheel)
+	-- Circles growing out from the ring, each a faint dim: they stack darkest near the wheel and fade out.
+	for index, grow in DIM_RINGS do
+		local glow = Instance.new("Frame")
+		glow.Name = `Dim{index}`
+		glow.AnchorPoint = Vector2.new(0.5, 0.5)
+		glow.Position = UDim2.fromScale(0.5, 0.5)
+		glow.Size = UDim2.fromOffset(across * grow, across * grow)
+		glow.BackgroundColor3 = COLOR.Ink
+		glow.BackgroundTransparency = DIM_TRANSPARENCY
+		glow.BorderSizePixel = 0
+		glow.ZIndex = 0
+		glow.Parent = wheel
+		local glowCorner = Instance.new("UICorner")
+		glowCorner.CornerRadius = UDim.new(0.5, 0)
+		glowCorner.Parent = glow
+	end
 	local ring = Instance.new("Frame")
 	ring.Name = "Ring"
 	ring.AnchorPoint = Vector2.new(0.5, 0.5)

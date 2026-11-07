@@ -164,6 +164,20 @@ return function(instance: Instance): Types.Cleanup
 		)
 	end
 	local housingBottom = WALL_HEIGHT - 1
+	-- An invisible wall over the counter up to the shutter box, so players can't jump in behind it (user
+	-- 2026-11-07); nothing queries it, so prompts, shots and the camera pass through.
+	local blocker = makePart(
+		model,
+		"CounterBlocker",
+		Vector3.new(width - 2, housingBottom - COUNTER_TOP, 2),
+		base * CFrame.new(0, (housingBottom + COUNTER_TOP) / 2, front + 0.8),
+		WOOD_COLOR,
+		Enum.Material.SmoothPlastic
+	)
+	blocker.Transparency = 1
+	blocker.CanQuery = false
+	blocker.CanTouch = false
+	blocker.CastShadow = false
 	makePart(
 		model,
 		"ShutterBox",

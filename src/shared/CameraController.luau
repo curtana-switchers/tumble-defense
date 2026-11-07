@@ -7,7 +7,8 @@
 -- Holding right mouse with a ranged weapon aims: the camera pulls in and the mouse locks even then. On touch
 -- screens the Aim button (TouchControls, while `aimable`: the combat phase) toggles it instead; touch has no cursor to free.
 -- Roblox's camera still does orbit, zoom and wall pop-in; this shifts its result each frame, plus any kick
--- (recoil and shake) that `kick` adds.
+-- (recoil and shake) that `kick` adds. The shoulder shift is swept from the focus with a small sphere, so it stops
+-- short of a wall instead of poking through it (user 2026-11-07); characters and parts nothing queries don't stop it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -33,6 +34,9 @@ local KICK_MAX = 8
 local FREE_KEY = Enum.KeyCode.LeftControl
 -- A LocalPlayer attribute (boolean) that never locks the cursor, so automated Studio tests leave the mouse free.
 local FREE_TEST = "MouseFreeTest"
+-- The sphere swept to the shifted camera, in studs (keeps the near plane off walls), and the most hits skipped.
+local CLEAR_RADIUS = 0.6
+local CLEAR_TRIES = 4
 
 local CameraController = {}
 
@@ -149,6 +153,39 @@ function CameraController.start(options: Options)
 		end
 	end)
 
+	local clearParams = RaycastParams.new()
+	clearParams.FilterType = Enum.RaycastFilterType.Exclude
+	clearParams.RespectCanCollide = true
+	clearParams.IgnoreWater = true
+	-- `wanted`, pulled back toward `focus` until a sphere there clears every wall (characters and see-through
+	-- parts ignored).
+	local function clear(focus: Vector3, wanted: CFrame): CFrame
+		local offset = wanted.Position - focus
+		local length = offset.Magnitude
+		if length < 1e-3 then
+			return wanted
+		end
+		local skip: { Instance } = {}
+		for _, other in Players:GetPlayers() do
+			if other.Character then
+				table.insert(skip, other.Character)
+			end
+		end
+		for _ = 1, CLEAR_TRIES do
+			clearParams.FilterDescendantsInstances = skip
+			local hit = workspace:Spherecast(focus, CLEAR_RADIUS, offset, clearParams)
+			if not hit then
+				return wanted
+			end
+			local model = hit.Instance:FindFirstAncestorOfClass("Model")
+			if hit.Instance.Transparency < 0.95 and not (model and model:FindFirstChildOfClass("Humanoid")) then
+				return wanted.Rotation + focus + offset.Unit * hit.Distance
+			end
+			table.insert(skip, if model and model:FindFirstChildOfClass("Humanoid") then model else hit.Instance)
+		end
+		return wanted
+	end
+
 	RunService:BindToRenderStep("ShoulderCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 		local camera = workspace.CurrentCamera
 		local character = player.Character
@@ -173,7 +210,7 @@ function CameraController.start(options: Options)
 		camera.FieldOfView = Config.CAMERA_FOV + (Config.CAMERA_AIM_FOV - Config.CAMERA_FOV) * blend
 		if alive then
 			local shoulder = Config.CAMERA_SHOULDER:Lerp(Config.CAMERA_AIM_SHOULDER, blend)
-			camera.CFrame *= CFrame.new(shoulder)
+			camera.CFrame = clear(camera.Focus.Position, camera.CFrame * CFrame.new(shoulder))
 		end
 		local settle = math.exp(-KICK_SETTLE * dt)
 		kickPitch *= settle

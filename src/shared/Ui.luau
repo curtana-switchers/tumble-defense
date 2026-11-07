@@ -13,12 +13,15 @@
 -- UiScaleTest (number, the phone-first scale before the setting) attributes. `toast` says why an action was
 -- refused. While a menu (`menu`, `blurs`) shows, the world behind it is blurred (`setBlur` turns that off).
 -- A place can reserve a band along the top of the screen (`setTopReserve`: the match's top bar); menus placed
--- with `belowTop` are centred and fitted under it, and `fitHeight` leaves it out. A `fullScreen` menu fills the
+-- with `belowTop` are centred and fitted under it, and `fitHeight` leaves it out. Roblox's top bar strip (outside
+-- the safe area) is free between its corner buttons: where a MENU_WIDTH menu clears them, menus too tall for the
+-- safe area reach up into it, their bottoms where they were (user 2026-11-07: taller windows). A `fullScreen` menu fills the
 -- safe area on a phone (over the reserved band and the HUD); on bigger screens it keeps a spacer around it and stops
 -- growing at FULL_MAX (or its own biggest size), so it stays a contained panel. It is told its size in panel pixels
 -- to lay itself out. A menu with a `backdrop` (full-screen ones, Menu, Settings) hides the screens behind it.
 -- Text never scales to its box: every label and button has a role (TEXT) with one size, so the same kind of text
 -- is the same size everywhere whatever its length. Text that doesn't fit wraps, then ends in "...".
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -100,6 +103,8 @@ local FULL_MIN = Vector2.new(PHONE.X - 2 * Ui.MARGIN, PHONE.Y - 2 * Ui.MARGIN - 
 local FULL_SPACER = 40
 local FULL_MAX = Vector2.new(980, 560)
 local BACKDROP_TRANSPARENCY = 0.3
+-- The width every big menu shares (the lobby's, the loadout menu's), in panel pixels, for `above`.
+local MENU_WIDTH = 620
 local BACKDROP_Z = 4
 -- The smallest a touch target should be on screen, in screen pixels.
 local TOUCH_TARGET = 44
@@ -146,7 +151,12 @@ local topReserve: () -> number = function()
 	return 0
 end
 local reserved = 0
+-- Screen pixels of Roblox's top bar strip a centred MENU_WIDTH menu can reach up into (0 where it would touch the
+-- strip's buttons).
+local above = 0
 local belowTopPanels: { [GuiObject]: true } = {}
+-- Menus centred in the whole safe area, over the reserved band (`centred`).
+local centredPanels: { [GuiObject]: true } = {}
 -- Full-screen menus: what to tell when their size changes and their own biggest size (none: FULL_MAX with a
 -- spacer). Menus with a backdrop, and their backdrops.
 local fullPanels: { [GuiObject]: { sized: (size: Vector2) -> (), most: Vector2? } } = {}
@@ -226,7 +236,10 @@ local function fitAll(base: number, floor: number, room: Vector2)
 		local fitted = base
 		local size = object.Size
 		if size.Y.Offset > 0 and size.Y.Scale == 0 then
-			local roomY = if belowTopPanels[object] then room.Y - reserved else room.Y
+			local roomY = if belowTopPanels[object]
+				then room.Y - reserved + (if reserved > 0 then 0 else above)
+				elseif fullPanels[object] then room.Y + above
+				else room.Y
 			fitted = math.min(fitted, math.floor(roomY / size.Y.Offset * 100) / 100)
 		end
 		if size.X.Offset > 0 and size.X.Scale == 0 then
@@ -255,6 +268,21 @@ local function rescale(dt: number)
 	local changed = nextScale ~= scale
 	scale = nextScale
 	reserved = math.max(0, topReserve())
+	above = 0
+	local camera = workspace.CurrentCamera
+	if camera then
+		local free = GuiService.TopbarInset
+		local view = camera.ViewportSize
+		local wide = MENU_WIDTH * scale + 2 * BORDER
+		local left = (view.X - wide) / 2
+		if left >= free.Min.X + Ui.MARGIN and left + wide <= free.Max.X - Ui.MARGIN then
+			above = GuiService:GetGuiInset().Y
+		end
+	end
+	-- How far up a menu `height` screen pixels tall (and its plaque) moves to fit, its bottom staying put.
+	local function lift(height: number, room: number): number
+		return math.floor(math.clamp(height + PLAQUE_OUT * scale + 2 * Ui.MARGIN - room, 0, above) / 2)
+	end
 	-- Centred in the safe area, or under the reserved band (and its plaque under that).
 	-- The plaque's room in screen pixels.
 	local plaqueRoom = PLAQUE_OUT * scale
@@ -263,7 +291,12 @@ local function rescale(dt: number)
 		else math.floor((plaqueRoom + size.Y) / 2)
 	for object in belowTopPanels do
 		object.AnchorPoint = Vector2.new(0.5, 0.5)
-		object.Position = UDim2.new(0.5, 0, 0, middle)
+		local up = if reserved > 0 then 0 else lift(object.AbsoluteSize.Y, size.Y)
+		object.Position = UDim2.new(0.5, 0, 0, middle - up)
+	end
+	for object in centredPanels do
+		object.AnchorPoint = Vector2.new(0.5, 0.5)
+		object.Position = UDim2.new(0.5, 0, 0, math.floor((plaqueRoom + size.Y) / 2))
 	end
 	-- A menu's plaque sticks out above it.
 	local room = Vector2.new(size.X - 2 * Ui.MARGIN, size.Y - 2 * Ui.MARGIN - plaqueRoom)
@@ -279,9 +312,9 @@ local function rescale(dt: number)
 				else math.min(all, math.max(least, all - 2 * FULL_SPACER), biggest)
 		end
 		local cap = most or FULL_MAX
-		local fill = Vector2.new(across(room.X, FULL_MIN.X, cap.X), across(room.Y, FULL_MIN.Y, cap.Y))
+		local fill = Vector2.new(across(room.X, FULL_MIN.X, cap.X), across(room.Y + above, FULL_MIN.Y, cap.Y))
 		object.AnchorPoint = Vector2.new(0.5, 0.5)
-		object.Position = UDim2.new(0.5, 0, 0.5, plaqueRoom / 2)
+		object.Position = UDim2.new(0.5, 0, 0.5, plaqueRoom / 2 - lift(fill.Y * scale, size.Y))
 		if object.Size.X.Offset ~= fill.X or object.Size.Y.Offset ~= fill.Y then
 			object.Size = UDim2.fromOffset(fill.X, fill.Y)
 			task.spawn(full.sized, fill)
@@ -462,6 +495,16 @@ function Ui.belowTop(object: GuiObject)
 	belowTopPanels[object] = true
 	object.Destroying:Connect(function()
 		belowTopPanels[object] = nil
+	end)
+	watchSize()
+end
+
+-- Keeps `object` (a top-level menu with a backdrop, which hides the reserved band's HUD) centred in the whole safe
+-- area, its plaque included.
+function Ui.centred(object: GuiObject)
+	centredPanels[object] = true
+	object.Destroying:Connect(function()
+		centredPanels[object] = nil
 	end)
 	watchSize()
 end
@@ -687,7 +730,7 @@ function Ui.fitHeight(): number
 	if size.Y <= 0 then
 		return math.huge
 	end
-	return math.floor((size.Y - 2 * Ui.MARGIN - reserved) / scale) - PLAQUE_OUT
+	return math.floor((size.Y - 2 * Ui.MARGIN - reserved + (if reserved > 0 then 0 else above)) / scale) - PLAQUE_OUT
 end
 
 -- A vertical list inside a panel that scrolls by drag or wheel once its canvas is taller than it, with a brass

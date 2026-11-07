@@ -111,6 +111,9 @@ local function sweeper(parent: Instance, path: SweeperRules.Path, index: number)
 	model:SetAttribute(ATTR.WalkTau, 0)
 	model:SetAttribute(ATTR.TumbleAt, 0)
 	model:SetAttribute(ATTR.TumbleDir, Vector3.zAxis)
+	model:SetAttribute(ATTR.TumbleFrom, floor)
+	model:SetAttribute(ATTR.TumbleTo, floor)
+	model:SetAttribute(ATTR.TumblePower, 1)
 	model.Parent = parent
 	model:AddTag("LobbySweeper")
 	return model

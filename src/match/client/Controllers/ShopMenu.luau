@@ -2,7 +2,8 @@
 -- The shop menu (phone-first), over the HUD (Ui.fullScreen) at the loadout menu's size, opened at a shop stall: its prompt
 -- (Components/ShopStall) opens the Offers tab, C or the trap bar's weapon slot (BuildController, `toggleLoadout`)
 -- the Loadout tab, and only near a stall (`addStall`, Config.SHOP_RANGE) in the build phase. The header holds the
--- two tabs, the player's coins and the X; the loadout bar (LoadoutBar) runs along the bottom.
+-- two tabs, the tray's spots (bought traps waiting to be placed, their tier top right; user 2026-11-07), the
+-- player's coins and the X; the loadout bar (LoadoutBar) runs along the bottom.
 -- Offers: this build phase's one-time traps (ShopRules.readOffers): each card is the form's picture (FormTile, its
 -- price in a corner, an eye badge on a Preview: a form not unlocked, try it this run) with its name on a dark strip
 -- across its top and rows of icon tags (Codex) across its bottom: its family and tier; short offers (a phone) one
@@ -380,6 +381,16 @@ function ShopMenu.start()
 		end,
 	})
 
+	-- The tray: a touch-sized picture per spot in the header row, after the tabs.
+	local trayTiles: { FormTile.Tile } = {}
+	for spot = 1, Config.SHOP_TRAY do
+		local tile = FormTile.new(panel, `Tray{spot}`)
+		tile.button.Position =
+			UDim2.fromOffset(Ui.PAD + #TABS * (TAB_WIDTH + Ui.GAP) + Ui.GAP + (spot - 1) * (Ui.TOUCH + Ui.GAP), Ui.PAD)
+		tile.button.Size = UDim2.fromOffset(Ui.TOUCH, Ui.TOUCH)
+		trayTiles[spot] = tile
+	end
+
 	for index = 1, Config.SHOP_OFFERS do
 		local item = makeOffer(panel, `Offer{index}`)
 		item.button.Activated:Connect(function()
@@ -573,6 +584,17 @@ function ShopMenu.start()
 		local attributes = player:GetAttributes()
 		local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
 		coinsTag.set("Coin", tostring(coins))
+		local tray = ShopRules.readTray(attributes)
+		for spot, tile in trayTiles do
+			local item = tray[spot]
+			tile.set(if item then item.id else nil, {
+				key = if Ui.touchOnly() then nil else tostring(Config.LOADOUT_SLOTS + spot),
+				mark = if item and item.tier > 0 then `T{item.tier}` else nil,
+				faded = item == nil,
+				level = false,
+				empty = "",
+			})
+		end
 		if tab == "Loadout" then
 			bar.update(swap.update())
 			return
@@ -581,7 +603,6 @@ function ShopMenu.start()
 		local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
 		local slots = LoadoutRules.readSlots(attributes)
 		local offers = ShopRules.readOffers(attributes)
-		local tray = ShopRules.readTray(attributes)
 		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
 		local open = LoadoutRules.openSlots(attributes, sandbox)
 		local full = ShopRules.freeSpot(tray) == nil
