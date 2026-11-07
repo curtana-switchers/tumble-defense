@@ -26,6 +26,11 @@ export type Saved = {
 -- One leaderboard row.
 export type Entry = { userId: number, name: string, value: number }
 
+-- A "Maps" board (Config.MAP_BOARDS): ranks a player's best run on one map and difficulty by `stat`.
+export type MapBoard = { id: string, name: string, stat: string, lowest: boolean? }
+-- A run's numbers for the map boards, by stat (Config.MAP_BOARDS `stat`); 0 or missing ones aren't ranked.
+export type MapRun = { [string]: number }
+
 local LeaderboardRules = {}
 
 LeaderboardRules.FOLDER = "Leaderboards"
@@ -76,6 +81,42 @@ function LeaderboardRules.value(board: Board, saved: Saved): number
 		return 0
 	end
 	return math.max(0, math.floor(value))
+end
+
+-- The "Maps" board with `id`, or nil.
+function LeaderboardRules.mapBoard(id: unknown): MapBoard?
+	for _, board in Config.MAP_BOARDS do
+		if board.id == id then
+			return board
+		end
+	end
+	return nil
+end
+
+-- The key of map board `board` on `map` and `difficulty`: its attribute on FOLDER, and its store's name after
+-- "Leaderboard_".
+function LeaderboardRules.mapKey(map: string, difficulty: string, board: string): string
+	return `Map_{map}_{difficulty}_{board}`
+end
+
+-- Whether `value` beats `old` on `board` (higher wins, or lower for a `lowest` one; 0 or nil is no entry).
+function LeaderboardRules.beats(board: MapBoard, value: number, old: number?): boolean
+	if value <= 0 then
+		return false
+	end
+	if not old or old <= 0 then
+		return true
+	end
+	return if board.lowest then value < old else value > old
+end
+
+-- `value` on a "Maps" board's row: seconds as 12:05 for the time board, else as `format`.
+function LeaderboardRules.formatMap(board: MapBoard, value: number): string
+	if board.stat ~= "time" then
+		return LeaderboardRules.format(value)
+	end
+	local seconds = math.floor(value)
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 
 -- `value` for a board row: 1,234,567.

@@ -56,7 +56,10 @@ local ICONS: { Group } = {
 		title = "MATCH",
 		icons = { "Core", "Wave", "Trophy", "Upgrade", "Repair", "Sell", "Tier", "Broken", "Dazed", "Player" },
 	},
-	{ title = "PROGRESS", icons = { "Xp", "Level", "Star" } },
+	{
+		title = "PROGRESS",
+		icons = { "Xp", "Level", "Star", "EmblemBronze", "EmblemSilver", "EmblemGold", "EmblemCrown" },
+	},
 	{
 		title = "MATCH STATS",
 		icons = { "Slam", "Juggle", "Pit", "Combo", "Status", "Control", "Assist", "Down", "Hurt" },

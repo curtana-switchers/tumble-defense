@@ -357,8 +357,11 @@ function EndScreen.start()
 		end
 		titleLabel.Text = if won then "VICTORY!" elseif result == "Lost" then "DEFEAT" else "SURRENDERED"
 		titleLabel.TextColor3 = if won then COLOR.Health else COLOR.Low
-		detailLabel.Text = if won
-			then `All {wave} waves cleared`
+		-- A new emblem (ProgressService.EMBLEM_ATTR) takes the won run's line.
+		local emblem = player:GetAttribute("EmblemEarned")
+		detailLabel.Text = if won and type(emblem) == "string"
+			then `New: {emblem}!`
+			elseif won then `All {wave} waves cleared`
 			elseif result == "Lost" then `The Core fell on wave {wave}`
 			else `The team gave up on wave {wave}`
 		scoreTag.set("Trophy", tostring(state:GetAttribute(ATTR.Score) or 0))

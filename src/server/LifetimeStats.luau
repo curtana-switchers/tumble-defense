@@ -3,19 +3,22 @@
 -- ProgressService) adds what a run gained to the lifetime record, raises the best run, counts the run once and
 -- keeps a copy of it as the last run. RequestLifetimeStats sends a player their saved stats
 -- (LeaderboardRules.Saved: the lobby's Stats menu). Their board numbers go to Leaderboards as the profile loads,
--- after each bank and as they leave.
+-- after each bank and as they leave. In the lobby, RequestMapBoard reads a "Maps" board (Leaderboards.showMap).
 -- Studio: ServerStorage.DebugLifetimeStats (player, run: StatsRules.Run) banks `run` as if it had just been played
 -- (the player's own record in it as the gain).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local LeaderboardRules = require(ReplicatedStorage.Shared.LeaderboardRules)
+local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local Leaderboards = require(script.Parent.Leaderboards)
 local Profiles = require(script.Parent.Profiles)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 local RemoteService = require(script.Parent.RemoteService)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
+local Validate = require(ReplicatedStorage.Shared.Validate)
 
 local LifetimeStats = {}
 
@@ -80,6 +83,25 @@ function LifetimeStats.start(show: boolean)
 			RemoteService.fireClient("RequestLifetimeStats", player, LifetimeStats.saved(data))
 		end
 	end)
+	if show then
+		local maps, difficulties, boards = {}, {}, {}
+		for _, info in MapRules.campaign() do
+			table.insert(maps, info.id)
+		end
+		for _, difficulty in Config.DIFFICULTIES do
+			table.insert(difficulties, difficulty.id :: string)
+		end
+		for _, board in Config.MAP_BOARDS do
+			table.insert(boards, board.id)
+		end
+		RemoteService.listen(
+			"RequestMapBoard",
+			{ Validate.oneOf(maps), Validate.oneOf(difficulties), Validate.oneOf(boards) },
+			function(_player, map, difficulty, board)
+				Leaderboards.showMap(map :: string, difficulty :: string, board :: string)
+			end
+		)
+	end
 	if RunService:IsStudio() then
 		local debugStats = Instance.new("BindableEvent")
 		debugStats.Name = "DebugLifetimeStats"

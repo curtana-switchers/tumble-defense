@@ -33,7 +33,7 @@ A run is a sequence of **rounds**; each round is a **build phase** then a **comb
 - **Party:** the party leader's unlocks decide which maps and difficulties the party can pick. Every member who clears it earns the emblem.
 - **Emblems** (one per map, shown on that pad's sign, drawn per player), built up piece by piece: Easy = a bronze shield; Normal adds an upright sword behind it, all silver; Hard turns it into two crossed swords behind it, all gold. A **crown** on the shield shows the hardest difficulty cleared solo, coloured on its own: bronze, silver or gold. The ★ stays for form mastery.
 - **Rewards:** every win gives the normal Cogs and XP; the first time a player earns each emblem pays a one-off bonus.
-- Leaderboards per map and difficulty (score, damage, kills, time).
+- Leaderboards per map and difficulty (score, damage, kills, time) ✓ (0.5.10.0: the lobby board's Maps tab). Emblems, unlocks and the one-off bonus (bronze/silver/gold 100/250/500 Cogs, a crown half that) ✓ 0.5.10.0; a tutorial run earns no emblem.
 
 ## Players and modes
 - Two places in one game ✓. The **lobby place** has mode pads, where players create or join a party (its leader sets the size, friends only, kicks and starts ✓); starting teleports the party to a reserved server of the **match place**, which runs one match and sends everyone back when it ends. Started directly (Studio Play), the match place runs a test match.

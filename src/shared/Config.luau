@@ -29,6 +29,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestUnlockForm = { perSecond = 1, burst = 3 },
 	RequestEquipTitle = { perSecond = 2, burst = 4 },
 	RequestLifetimeStats = { perSecond = 1, burst = 3 },
+	RequestMapBoard = { perSecond = 2, burst = 6 },
 	RequestParty = { perSecond = 3, burst = 6 },
 	RequestMarkSeen = { perSecond = 2, burst = 6 },
 } :: { [string]: Types.RateLimit }
@@ -161,6 +162,17 @@ Config.DIFFICULTIES = table.freeze({
 	{ id = "Hard" :: Types.Difficulty, rounds = 30, hp = 1.2 },
 } :: { Types.DifficultyInfo })
 Config.DEFAULT_DIFFICULTY = "Normal" :: Types.Difficulty
+-- Map progress (DESIGN: Maps and progression; EmblemRules, Common.MapProgress): clearing difficulty `open` (by its
+-- place in DIFFICULTIES: Normal) opens the next campaign map, and clearing `hardAfter` opens that map's harder
+-- difficulties; the rest are open from the start. The first time a player earns each emblem tier (by difficulty:
+-- bronze, silver, gold) it pays `bonus` Cogs, and each new crown colour (the hardest solo clear) `crown` Cogs
+-- (user 2026-11-06).
+Config.EMBLEMS = table.freeze({
+	open = 2,
+	hardAfter = 2,
+	bonus = table.freeze({ 100, 250, 500 }),
+	crown = table.freeze({ 50, 125, 250 }),
+})
 Config.TEAM_SCALE = table.freeze({ hp = 0.2, count = 0.15 })
 Config.ENEMIES = {
 	Goblin = {
@@ -2749,7 +2761,17 @@ Config.WEEKLY_GOALS = table.freeze({
 -- after a player survey). Each ranks one number a player's profile gives (`source`, a LeaderboardRules.SOURCES
 -- key) and sits in a `category` (LEADERBOARD_CATEGORIES, the lobby board's tabs, in this order). `id` names its
 -- OrderedDataStore, so renaming one starts it over.
-Config.LEADERBOARD_CATEGORIES = table.freeze({ "Runs", "Combat", "Account" }) :: { string }
+Config.LEADERBOARD_CATEGORIES = table.freeze({ "Runs", "Combat", "Account", "Maps" }) :: { string }
+-- The "Maps" tab's boards (LeaderboardRules.mapBoard): one set per campaign map and difficulty, each ranking a
+-- player's best single run there by `stat` (a run's score, their own kills and damage, or a won run's seconds,
+-- `lowest` first). `id` names its OrderedDataStore with the map and difficulty, so renaming one starts it over.
+-- Read when someone shows them, at most once per LEADERBOARD.refresh.
+Config.MAP_BOARDS = table.freeze({
+	table.freeze({ id = "Score", name = "Best Score", stat = "score" }),
+	table.freeze({ id = "Kills", name = "Kills", stat = "kills" }),
+	table.freeze({ id = "Damage", name = "Damage", stat = "damage" }),
+	table.freeze({ id = "Time", name = "Fastest Clear", stat = "time", lowest = true }),
+}) :: { { id: string, name: string, stat: string, lowest: boolean? } }
 Config.LEADERBOARDS = table.freeze({
 	table.freeze({ id = "BestScore", name = "Best Run Score", category = "Runs", source = "bestScore" }),
 	table.freeze({ id = "Wins", name = "Wins", category = "Runs", source = "wins" }),

@@ -97,6 +97,9 @@ Remotes.NAMES = table.freeze({
 	-- () The server answers on the same remote with the player's saved stats (LeaderboardRules.Saved): lifetime
 	-- record, best run, runs, wins and their last run.
 	"RequestLifetimeStats",
+	-- (map, difficulty, board) Lobby: the leaderboard shows a "Maps" board (LeaderboardRules.mapBoard); the server
+	-- reads it if it hasn't lately and mirrors it in the leaderboard folder's attribute of that key.
+	"RequestMapBoard",
 	-- (action, userId) Lobby, on a queue pad (PartyRules): Create or Join (the party led by `userId`) a party, Leave
 	-- it; its leader only: Size (`userId` = the new size), Friends (`userId` 1 = friends only, 0 = open), Kick
 	-- `userId`, Start the match or Cancel the party.

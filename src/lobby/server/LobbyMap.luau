@@ -958,7 +958,7 @@ local function hub()
 	stall(model, "UnlockKiosk", facing(22.5, 0), 0, "Unlocks", "LobbyKiosk", "UNLOCKS", "Upgrade")
 	stall(model, "DailyKiosk", facing(-157.5, 0), 0, "Daily", "LobbyKiosk", "DAILY GOALS", "Calendar")
 	stall(model, "SeasonKiosk", facing(-112.5, 0), 0, "Season", "LobbyKiosk", "SEASON PASS", "Season")
-	local board = part(model, "LeaderboardBoard", facing(157.5, 7), Vector3.new(16, 10, 0.8), BEAM)
+	local board = part(model, "LeaderboardBoard", facing(157.5, 8), Vector3.new(16, 12, 0.8), BEAM)
 	board.Transparency = 1
 	board.CanCollide, board.CanQuery, board.CanTouch, board.CastShadow = false, false, false, false
 	board:AddTag("LeaderboardBoard")

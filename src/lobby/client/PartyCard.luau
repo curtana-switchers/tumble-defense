@@ -8,14 +8,19 @@
 -- Start (ConfirmBox first when the party isn't full). Every choice goes to the
 -- server as RequestParty, which mirrors the pad's parties in PartyRules.ATTR.Parties. A pad whose mode has a pass
 -- (the Testing Range: Products.modePass) tells a party with no owner of it that it goes with only its own unlocks
--- (mode "Training", QueueService), with a Robux button to buy the pass (RequestBuyPass).
+-- (mode "Training", QueueService), with a Robux button to buy the pass (RequestBuyPass). On a Survival pad the
+-- leader's map progress (EmblemRules.ATTR) gates it as QueueService does: a map you haven't opened shows what opens
+-- it instead of Create Party, and the leader's difficulties past their hardest open one are locked.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
+local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
+local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -222,6 +227,16 @@ function PartyCard.start(hidden: (boolean) -> ())
 		return y + HEAD + Ui.GAP
 	end
 
+	-- The hardest difficulty (its place in Config.DIFFICULTIES) `userId` may lead a party to on this pad (0: closed).
+	local function topFor(userId: number): number
+		if not survival or not pad then
+			return #Config.DIFFICULTIES
+		end
+		local other = Players:GetPlayerByUserId(userId)
+		local progress = EmblemRules.decode(other and other:GetAttribute(EmblemRules.ATTR))
+		return EmblemRules.maxDifficulty(progress, tostring(pad:GetAttribute("Map")))
+	end
+
 	-- A difficulty as players read it: "Hard · 30 rounds".
 	local function difficultyText(id: string): string
 		for _, info in Config.DIFFICULTIES do
@@ -236,29 +251,41 @@ function PartyCard.start(hidden: (boolean) -> ())
 	local function difficulties(party: PartyRules.Party, y: number): number
 		local count = #Config.DIFFICULTIES
 		local width = (inner - (count - 1) * Ui.GAP) / count
+		local top = topFor(player.UserId)
+		local opener = Config.DIFFICULTIES[Config.EMBLEMS.hardAfter].id
 		for index, info in Config.DIFFICULTIES do
 			local picked = party.difficulty == info.id
+			local locked = index > top
 			local made = button(
 				`Difficulty{info.id}`,
 				info.id,
-				if picked then DIFFICULTY_COLOR[info.id] else nil,
+				if picked then DIFFICULTY_COLOR[info.id] elseif locked then COLOR.Grey else nil,
 				y,
 				(index - 1) * (width + Ui.GAP),
 				width
 			)
 			Ui.highlight(made, picked)
+			if locked then
+				made.TextTransparency = 0.4
+				local lock = Icons.make(made, "Lock", Ui.TOUCH * 0.5)
+				lock.Position = UDim2.new(1, -Ui.TOUCH * 0.3, 0.5, 0)
+			end
 			IconTips.hold(made, function(): IconTips.Tip?
-				return {
-					icon = "Wave",
-					title = info.id :: string,
-					lines = {
-						{ text = `{info.rounds} rounds, a boss to end it` },
-						{ text = `Enemy HP x{info.hp}` },
-					},
+				local lines: { { text: string, color: Color3? } } = {
+					{ text = `{info.rounds} rounds, a boss to end it` },
+					{ text = `Enemy HP x{info.hp}` },
 				}
+				if locked then
+					table.insert(lines, { text = `Locked: clear {opener} on this map to open`, color = COLOR.Coin })
+				end
+				return { icon = "Wave", title = info.id :: string, lines = lines }
 			end, true)
 			made.Activated:Connect(function()
 				if IconTips.wasHold() or picked then
+					return
+				end
+				if locked then
+					Ui.toast(`Clear {opener} on this map to open {info.id}`)
 					return
 				end
 				send("Difficulty", index)
@@ -309,6 +336,21 @@ function PartyCard.start(hidden: (boolean) -> ())
 			y = passLine(UNLOCKS_ONLY, y)
 			passButton(pass, y, 0, inner)
 			y += Ui.TOUCH + Ui.GAP
+		end
+		if topFor(player.UserId) == 0 then
+			-- A map you haven't opened: what opens it, no Create Party (you may still join).
+			local opener = MapRules.get(EmblemRules.opener(tostring(pad and pad:GetAttribute("Map"))))
+			local needs = Config.DIFFICULTIES[Config.EMBLEMS.open].id
+			local text = if opener then `Clear {opener.title} on {needs} to open this map` else "Not open yet"
+			local lock = Icons.make(body, "Lock", Ui.TOUCH)
+			lock.Position = UDim2.fromOffset(Ui.TOUCH / 2, y + LINE_HEIGHT)
+			local line = Ui.label(body, "Locked", text, "Body")
+			line.Position = UDim2.fromOffset(Ui.TOUCH + Ui.GAP, y)
+			line.Size = UDim2.fromOffset(inner - Ui.TOUCH - Ui.GAP, 2 * LINE_HEIGHT)
+			line.TextWrapped = true
+			line.TextXAlignment = Enum.TextXAlignment.Left
+			line.TextColor3 = COLOR.Coin
+			return y + 2 * LINE_HEIGHT
 		end
 		button("Create", "Create Party", COLOR.Good, y, 0, inner).Activated:Connect(function()
 			send("Create")
@@ -479,6 +521,8 @@ function PartyCard.start(hidden: (boolean) -> ())
 		for key in Config.PASSES do
 			other:GetAttributeChangedSignal(Products.passAttr(key)):Connect(refresh)
 		end
+		-- Map progress opens maps and difficulties (a leader's gates the party).
+		other:GetAttributeChangedSignal(EmblemRules.ATTR):Connect(refresh)
 	end
 	Players.PlayerAdded:Connect(watchPasses)
 	for _, other in Players:GetPlayers() do

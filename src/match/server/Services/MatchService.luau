@@ -361,7 +361,20 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	state:SetAttribute(ATTR.Result, result)
 	StatsService.finish()
 	if result then
-		ProgressService.finish(match.players, result == "Won")
+		-- A full run on a Survival map earns its emblem when won; solo: one player all along.
+		local party = match.setup.party
+		local full = not range and not match.tutorial and match.setup.mode == "Survival"
+		ProgressService.finish(
+			match.players,
+			result == "Won",
+			if full
+				then {
+					map = match.setup.map,
+					difficulty = match.difficulty.id :: string,
+					solo = #match.players == 1 and (party == nil or #party <= 1),
+				}
+				else nil
+		)
 	end
 	if range then
 		RangeService.stop()
@@ -720,6 +733,19 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	PlayerService.start(match.arena)
 	StatsService.start()
 	ProgressService.start(range)
+	-- Studio: ServerStorage.DebugEndMatch (result: "Won", "Lost" or "Surrendered") ends the match now, its run
+	-- picked as at wave 1 (a test of what a result banks without playing every wave).
+	if RunService:IsStudio() then
+		local debugEnd = Instance.new("BindableEvent")
+		debugEnd.Name = "DebugEndMatch"
+		debugEnd.Event:Connect(function(result: unknown)
+			if result == "Won" or result == "Lost" or result == "Surrendered" then
+				pickRun()
+				MatchService.endMatch(result :: Types.MatchResult)
+			end
+		end)
+		debugEnd.Parent = game:GetService("ServerStorage")
+	end
 	local function canBuild(player: Player): boolean
 		return match.phase == "Build" and table.find(match.players, player) ~= nil
 	end

@@ -39,6 +39,11 @@ export type Kind =
 	| "Loadout"
 	| "Dice"
 	| "Map"
+	-- Map emblems (EmblemRules; Icons.paintEmblem draws any tier and crown).
+	| "EmblemBronze"
+	| "EmblemSilver"
+	| "EmblemGold"
+	| "EmblemCrown"
 	-- Trap families (Types.DefenseFamily) and the shop's offer markers.
 	| "Kinetic"
 	| "Elemental"
@@ -255,8 +260,62 @@ local function join(...: { Shape }): { Shape }
 	return all
 end
 
+-- A map emblem's metals by level (EmblemRules.METALS), a dull one for none yet, and its shield's navy face.
+local METALS = { Color3.fromRGB(205, 127, 50), Color3.fromRGB(214, 220, 230), COLOR.Coin }
+local DULL = Color3.fromRGB(150, 140, 128)
+local EMBLEM_FACE = Color3.fromRGB(38, 50, 92)
+
+-- A map emblem (EmblemRules): a kite shield in tier `tier`'s metal (0: dull, nothing earned yet) with an upright
+-- sword behind it (tier 2) or two crossed swords (tier 3), and on its navy face a crown in level `crown`'s metal
+-- (0: a small boss instead).
+local function emblem(tier: number, crown: number): { filled: { Shape }, details: { Shape } }
+	local metal = METALS[tier] or DULL
+	local filled: { Shape } = {}
+	if tier == 2 then
+		-- Hilt up: pommel, grip and crossguard over the shield's top, the blade behind it.
+		table.insert(filled, circle(0.5, 0.07, 0.12, metal))
+		table.insert(filled, s(0.5, 0.17, 0.09, 0.16, metal, 0.3))
+		table.insert(filled, s(0.5, 0.26, 0.42, 0.09, metal, 0.4))
+	elseif tier >= 3 then
+		for _, side in { -1, 1 } do
+			local turn = -side * 40
+			table.insert(filled, s(0.5, 0.45, 0.11, 0.92, metal, 0.4, turn))
+			table.insert(filled, s(0.5 + side * 0.27, 0.74, 0.28, 0.07, metal, 0.4, turn))
+			table.insert(filled, circle(0.5 + side * 0.33, 0.83, 0.11, metal))
+		end
+	end
+	table.insert(filled, s(0.5, 0.5, 0.56, 0.4, metal, 0.2))
+	table.insert(filled, s(0.5, 0.66, 0.4, 0.4, metal, 0.15, 45))
+	local details: { Shape } = {
+		s(0.5, 0.5, 0.42, 0.28, EMBLEM_FACE, 0.2),
+		s(0.5, 0.65, 0.29, 0.29, EMBLEM_FACE, 0.15, 45),
+	}
+	if crown > 0 then
+		-- The Elite crown, a third of its size.
+		local gold = METALS[crown] or DULL
+		local function at(x: number, y: number, w: number, h: number, round: number?): Shape
+			return s(0.5 + (x - 0.5) * 0.36, 0.6 + (y - 0.5) * 0.36, w * 0.36, h * 0.36, gold, round)
+		end
+		table.insert(details, at(0.22, 0.54, 0.16, 0.38, 0.2))
+		table.insert(details, at(0.5, 0.48, 0.16, 0.5, 0.2))
+		table.insert(details, at(0.78, 0.54, 0.16, 0.38, 0.2))
+		table.insert(details, at(0.22, 0.34, 0.2, 0.2, 0.5))
+		table.insert(details, at(0.5, 0.22, 0.2, 0.2, 0.5))
+		table.insert(details, at(0.78, 0.34, 0.2, 0.2, 0.5))
+		table.insert(details, at(0.5, 0.74, 0.8, 0.26, 0.1))
+	else
+		table.insert(details, circle(0.5, 0.6, 0.12, metal))
+	end
+	return { filled = filled, details = details }
+end
+
 -- Each kind: shapes with an outline, then details drawn over them without one.
 local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
+	-- The Codex's emblems: each tier, and a gold one with its crown (a solo clear).
+	EmblemBronze = emblem(1, 0),
+	EmblemSilver = emblem(2, 0),
+	EmblemGold = emblem(3, 0),
+	EmblemCrown = emblem(3, 3),
 	Coin = {
 		filled = { circle(0.5, 0.5, 0.86, COLOR.Coin) },
 		details = { circle(0.5, 0.5, 0.52, COLOR.BrassDark), circle(0.5, 0.5, 0.4, COLOR.Coin) },
@@ -1148,11 +1207,7 @@ function Icons.family(family: string): Kind?
 	return if Icons.has(family) then family :: any else nil
 end
 
--- Draws `kind` into `icon`, clearing what it showed.
-function Icons.paint(icon: Frame, kind: Kind)
-	icon:ClearAllChildren()
-	icon:SetAttribute("Icon", kind)
-	local drawing = DRAWINGS[kind]
+local function paintDrawing(icon: Frame, drawing: { filled: { Shape }, details: { Shape }? })
 	for _, shape in drawing.filled do
 		draw(icon, shape, 2 * OUTLINE, COLOR.Ink, 0)
 	end
@@ -1163,6 +1218,21 @@ function Icons.paint(icon: Frame, kind: Kind)
 	for _, shape in details do
 		draw(icon, shape, 0, shape.color, 2)
 	end
+end
+
+-- Draws `kind` into `icon`, clearing what it showed.
+function Icons.paint(icon: Frame, kind: Kind)
+	icon:ClearAllChildren()
+	icon:SetAttribute("Icon", kind)
+	paintDrawing(icon, DRAWINGS[kind])
+end
+
+-- Draws a map emblem (EmblemRules) into `icon`, clearing what it showed: tier `tier` (0 for nothing earned yet)
+-- and crown `crown` (0 for none).
+function Icons.paintEmblem(icon: Frame, tier: number, crown: number)
+	icon:ClearAllChildren()
+	icon:SetAttribute("Icon", `Emblem{tier}{crown}`)
+	paintDrawing(icon, emblem(tier, crown))
 end
 
 -- Icon `kind`, `size` pixels across, in `parent`; place it yourself (its AnchorPoint is its middle).

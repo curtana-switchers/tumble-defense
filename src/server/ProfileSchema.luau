@@ -79,6 +79,9 @@ export type Data = {
 	},
 	-- Banked run rewards not accepted yet (Common.RewardInbox, RewardRules), shown on the end screen or in the lobby.
 	rewards: RewardRules.Inbox,
+	-- Map progress (Common.MapProgress, EmblemRules): per campaign map, the hardest difficulty cleared and cleared
+	-- solo; maps with no clear left out.
+	maps: { [string]: { cleared: number, solo: number } },
 }
 
 local ProfileSchema = {}
@@ -121,6 +124,7 @@ function ProfileSchema.template(): Data
 		kept = {},
 		season = { id = 0, xp = 0, freePaid = 0, paidPaid = 0, week = 0, progress = {} },
 		rewards = RewardRules.empty(),
+		maps = {},
 	}
 end
 

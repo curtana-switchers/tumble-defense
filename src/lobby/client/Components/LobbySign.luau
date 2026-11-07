@@ -1,7 +1,9 @@
 --!strict
 -- A lobby sign board (LobbyMap): a part whose front (-Z) is drawn with its `Title`, an optional `Icon` (an Icons
 -- kind) on the left and an optional `Note` under the title (kept live: QueuePad writes it). World text, sized in
--- studs, not a Ui text role; it shrinks to fit a small board and is hidden behind walls like the board.
+-- studs, not a Ui text role; it shrinks to fit a small board and is hidden behind walls like the board. A live
+-- `Emblem` attribute ("tier:crown", EmblemRules; QueuePad sets it locally on a map's signs) draws that map emblem
+-- in the icon's place, and "Lock" the Lock icon.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Icons = require(ReplicatedStorage.Shared.Icons)
@@ -30,12 +32,36 @@ return function(sign: Instance): () -> ()
 	gui.LightInfluence = 0
 
 	local left = 0
+	local iconSize = math.min(height - 40, 160)
+	local drawn: Frame? = nil
 	if type(icon) == "string" and Icons.has(icon) then
-		local size = math.min(height - 40, 160)
-		local drawn = Icons.make(gui, icon :: any, size)
-		drawn.Position = UDim2.fromOffset(20 + size / 2, height / 2)
-		left = size + 40
+		drawn = Icons.make(gui, icon :: any, iconSize)
 	end
+	-- Draws the Emblem attribute in the icon's place (or the Icon again without one); sets `left`.
+	local function paintIcon()
+		local emblem = sign:GetAttribute("Emblem")
+		if type(emblem) == "string" then
+			if not drawn then
+				drawn = Icons.make(gui, "Lock", iconSize)
+			end
+			local tier, crown = string.match(emblem, "^(%d+):(%d+)$")
+			if tier and crown then
+				Icons.paintEmblem(drawn :: Frame, tonumber(tier) :: number, tonumber(crown) :: number)
+			else
+				Icons.paint(drawn :: Frame, "Lock")
+			end
+		elseif drawn and type(icon) == "string" and Icons.has(icon) then
+			Icons.paint(drawn, icon :: any)
+		elseif drawn then
+			drawn:Destroy()
+			drawn = nil
+		end
+		if drawn then
+			drawn.Position = UDim2.fromOffset(20 + iconSize / 2, height / 2)
+		end
+		left = if drawn then iconSize + 40 else 0
+	end
+	paintIcon()
 	-- Text up to `size` pixels, smaller when it would not fit its box.
 	local function text(name: string, size: number, color: Color3): TextLabel
 		local label = Instance.new("TextLabel")
@@ -59,6 +85,9 @@ return function(sign: Instance): () -> ()
 	titleLabel.Text = title
 	local noteLabel = text("Note", NOTE_SIZE, Ui.COLOR.Brass)
 	local function refresh()
+		paintIcon()
+		local align = if left > 0 then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
+		titleLabel.TextXAlignment, noteLabel.TextXAlignment = align, align
 		local note = sign:GetAttribute("Note")
 		if type(note) == "string" and note ~= "" then
 			-- Title and note share the board, the note under it.
@@ -75,10 +104,12 @@ return function(sign: Instance): () -> ()
 	end
 	refresh()
 	local connection = sign:GetAttributeChangedSignal("Note"):Connect(refresh)
+	local emblemConnection = sign:GetAttributeChangedSignal("Emblem"):Connect(refresh)
 	gui.Parent = sign
 
 	return function()
 		connection:Disconnect()
+		emblemConnection:Disconnect()
 		gui:Destroy()
 	end
 end

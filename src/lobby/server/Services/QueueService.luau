@@ -9,13 +9,18 @@
 -- next member) and, on a Survival pad, picks its difficulty. Starting hands the party to Teleport.toMatch. Handed-off players are skipped until they step off
 -- every pad, so a teleport that does not happen (always, in Studio) cannot requeue them in a loop. While a live
 -- teleport is underway they stay skipped even off the pads; one that fails for good lets them queue again.
+-- On a Survival pad the leader's map progress (Common.MapProgress, EmblemRules) gates the party: a player can only
+-- create one on a map they opened, its difficulty stays at or under the leader's hardest open one (clamped when
+-- the lead passes on), and Start needs the leader to have it open. Anyone may join.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local LoadoutService = require(script.Parent.LoadoutService)
+local MapProgress = require(ServerScriptService.Common.MapProgress)
 local Marketplace = require(ServerScriptService.Common.Marketplace)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
@@ -165,6 +170,25 @@ local function handOff(party: { Player }, mode: Types.MatchMode, map: string, di
 end
 
 -- Finds who stands on which pad, drops party members who left theirs, ends kick bans, and shows the parties.
+-- The hardest difficulty (its place in Config.DIFFICULTIES) player `userId` may lead a party to on `queue`'s map: 0
+-- when it's closed to them or their profile isn't loaded; every one off Survival.
+local function maxDifficulty(queue: Queue, userId: number?): number
+	if queue.mode ~= "Survival" then
+		return #Config.DIFFICULTIES
+	end
+	local leader = userId and Players:GetPlayerByUserId(userId)
+	local progress = leader and MapProgress.of(leader)
+	return if progress then EmblemRules.maxDifficulty(progress, queue.map) else 0
+end
+
+-- Lowers `party`'s difficulty to what its leader may pick on `queue` (never under the first).
+local function clampDifficulty(queue: Queue, party: PartyRules.Party)
+	local top = math.max(1, maxDifficulty(queue, PartyRules.leader(party)))
+	if PartyRules.difficultyIndex(party.difficulty) > top then
+		party.difficulty = Config.DIFFICULTIES[top].id
+	end
+end
+
 local function step()
 	local now = os.clock()
 	for _, player in Players:GetPlayers() do
@@ -213,6 +237,8 @@ local function step()
 			end
 			if #members == 0 then
 				table.remove(queue.parties, index)
+			else
+				clampDifficulty(queue, entry.party)
 			end
 		end
 		show(queue)
@@ -226,7 +252,7 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 	end
 	local entry, at, index = findEntry(player)
 	if action == "Create" then
-		if not entry then
+		if not entry and maxDifficulty(queue, player.UserId) > 0 then
 			table.insert(queue.parties, { party = PartyRules.new(player.UserId), kickedAt = {} })
 		end
 	elseif action == "Join" then
@@ -261,7 +287,12 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 		return
 	elseif action == "Size" and userId then
 		entry.party.size = PartyRules.clampSize(entry.party, userId)
-	elseif action == "Difficulty" and queue.mode == "Survival" and PartyRules.difficultyAt(userId) then
+	elseif
+		action == "Difficulty"
+		and queue.mode == "Survival"
+		and PartyRules.difficultyAt(userId)
+		and (userId :: number) <= maxDifficulty(queue, player.UserId)
+	then
 		entry.party.difficulty = PartyRules.difficultyAt(userId) :: Types.Difficulty
 	elseif action == "Friends" and userId then
 		entry.party.friendsOnly = userId == 1
@@ -275,6 +306,10 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 			entry.kickedAt[userId] = os.clock()
 		end
 	elseif action == "Start" then
+		clampDifficulty(queue, entry.party)
+		if maxDifficulty(queue, player.UserId) == 0 then
+			return
+		end
 		local mode: Types.MatchMode = if queue.mode == "Range" and not hasPass(queue, entry.party.members)
 			then "Training"
 			else queue.mode

@@ -10,7 +10,10 @@
 -- while on or on at any point since the run's combat began, and a lobby ad's doubled run, taken at the first bank
 -- after combat began), each bank topping the run up to its whole XP times the multiplier, so an XP Boost bought on
 -- the end screen (XpBoosts.onGranted) banks the rest of the ended run into the inbox. At
--- the end each player gets the Preview forms they may keep (BoostRules.ATTR.KeepIt, Common.KeepIt).
+-- the end each player gets the Preview forms they may keep (BoostRules.ATTR.KeepIt, Common.KeepIt). A won full run
+-- (not a tutorial one) earns each player its map's emblem pieces (Common.MapProgress), their one-off Cogs banked
+-- with the run's and named in the player attribute EMBLEM_ATTR for the end screen; every full run's numbers go to
+-- its map and difficulty's "Maps" leaderboards (Leaderboards.submitRun).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -21,6 +24,10 @@ local AchievementRules = require(ReplicatedStorage.Shared.AchievementRules)
 local BoostRules = require(ReplicatedStorage.Shared.BoostRules)
 local Achievements = require(ServerScriptService.Common.Achievements)
 local Cosmetics = require(ServerScriptService.Common.Cosmetics)
+local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
+local Leaderboards = require(ServerScriptService.Common.Leaderboards)
+local MapProgress = require(ServerScriptService.Common.MapProgress)
+local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 local DailyGoals = require(ServerScriptService.Common.DailyGoals)
 local SeasonPass = require(ServerScriptService.Common.SeasonPass)
 local FormLevels = require(ServerScriptService.Common.FormLevels)
@@ -40,6 +47,12 @@ local Validate = require(ReplicatedStorage.Shared.Validate)
 local XpBoosts = require(ServerScriptService.Common.XpBoosts)
 
 local ProgressService = {}
+
+-- A finished full run, for map progress and the map boards: its map, difficulty and whether one player played it.
+export type Run = { map: string, difficulty: string, solo: boolean }
+
+-- The player attribute naming the emblem pieces a won run just earned (EmblemRules.describe; nil for none).
+ProgressService.EMBLEM_ATTR = "EmblemEarned"
 
 -- Form XP already banked, by UserId, then form: the run's own, and what was paid for it (times the multiplier).
 local banked: { [number]: { [string]: number } } = {}
@@ -61,6 +74,8 @@ local runEnded: { [number]: true } = {}
 -- UserIds whose run already banked as a run (AccountRules.gain: one early level per run, even banked twice
 -- around a rejoin).
 local runBanked: { [number]: true } = {}
+-- The one-off emblem Cogs each player's won run earned (EmblemRules.bonus), banked with the run's, by UserId.
+local emblemCogs: { [number]: number } = {}
 local enabled = false
 
 -- What `player`'s form XP is multiplied by when banked (BoostRules.multiplier), shown to them as XpMultiplier.
@@ -128,7 +143,7 @@ end
 local function bankAccount(player: Player, won: boolean): AccountRules.Gain?
 	local userId = player.UserId
 	local waves = cleared[userId] or 0
-	local xp, cogs = AccountRules.xp(waves, won), AccountRules.cogs(waves, won)
+	local xp, cogs = AccountRules.xp(waves, won), AccountRules.cogs(waves, won) + (emblemCogs[userId] or 0)
 	local done, cogsDone = accountBanked[userId] or 0, cogsBanked[userId] or 0
 	accountBanked[userId] = math.max(done, xp)
 	cogsBanked[userId] = math.max(cogsDone, cogs)
@@ -220,10 +235,35 @@ function ProgressService.waveCleared(players: { Player })
 	end
 end
 
+-- `player`'s numbers from the run that just ended for the map boards (LeaderboardRules.MapRun).
+local function mapRun(player: Player, won: boolean): { [string]: number }
+	local snapshot = StatsService.snapshot()
+	local record = StatsService.record(player.UserId)
+	local total = if record then StatsRules.total(record) else StatsRules.newForm()
+	local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
+	local score = if state then state:GetAttribute(MatchRules.ATTR.Score) else nil
+	return {
+		score = if type(score) == "number" then score else 0,
+		kills = total.kills,
+		damage = StatsRules.damage(total),
+		time = if won then StatsRules.elapsed(snapshot.team, workspace:GetServerTimeNow()) else 0,
+	}
+end
+
 -- The match ended with a result (`won` for a victory): banks each of `players`' XP into their inbox for the end
--- screen.
-function ProgressService.finish(players: { Player }, won: boolean)
+-- screen. `run`: a full run (nil for a tutorial run or the range), which earns emblems when won and goes on the
+-- map boards.
+function ProgressService.finish(players: { Player }, won: boolean, run: Run?)
 	for _, player in players do
+		if enabled and run then
+			local level = PartyRules.difficultyIndex(run.difficulty)
+			local pieces = if won then MapProgress.earn(player, run.map, level, run.solo) else {}
+			if #pieces > 0 then
+				emblemCogs[player.UserId] = EmblemRules.bonus(pieces)
+				player:SetAttribute(ProgressService.EMBLEM_ATTR, EmblemRules.describe(pieces))
+			end
+			Leaderboards.submitRun(player, run.map, run.difficulty, mapRun(player, won))
+		end
 		ProgressService.bank(player, won)
 		local record, unlocks = StatsService.record(player.UserId), Unlocks.of(player)
 		if enabled and record and unlocks then
@@ -243,6 +283,7 @@ function ProgressService.start(range: boolean)
 	DailyGoals.start()
 	SeasonPass.start(false)
 	LifetimeStats.start(false)
+	MapProgress.start()
 	Profiles.onLeaving(function(player)
 		ProgressService.bank(player)
 	end)
