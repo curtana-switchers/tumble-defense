@@ -844,7 +844,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	state:SetAttribute(ATTR.CoreMaxHp, Config.CORE_MAX_HP)
 	state:SetAttribute(ATTR.Score, 0)
 	state:SetAttribute(ATTR.WaveCount, #waves)
-	state:SetAttribute(ATTR.Difficulty, if range then nil else difficulty.id)
+	state:SetAttribute(ATTR.Difficulty, if range or tutorialMode then nil else difficulty.id)
 	state:SetAttribute(ATTR.Sandbox, sandbox)
 	state:SetAttribute(ATTR.Range, range)
 	state:SetAttribute(ATTR.Training, training)
@@ -853,7 +853,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	local min, max = MapService.getBounds(match.arena)
 	PlayerService.start(match.arena)
 	StatsService.start()
-	ProgressService.start(range)
+	ProgressService.start(range, tutorialMode)
 	-- Studio: ServerStorage.DebugEndMatch (result: "Won", "Lost" or "Surrendered") ends the match now, its run
 	-- picked as at wave 1 (a test of what a result banks without playing every wave).
 	if RunService:IsStudio() then

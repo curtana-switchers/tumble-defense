@@ -106,6 +106,6 @@ if components then
 	Binder.bindFolder(components)
 end
 
-print(
-	`[Server] Tumble Defense match {Version} started ({setup.mode} on {setup.map}, {setup.difficulty or Config.DEFAULT_DIFFICULTY})`
-)
+-- Only a Survival run has a difficulty.
+local difficultyText = if setup.mode == "Survival" then ", " .. (setup.difficulty or Config.DEFAULT_DIFFICULTY) else ""
+print(`[Server] Tumble Defense match {Version} started ({setup.mode} on {setup.map}{difficultyText})`)

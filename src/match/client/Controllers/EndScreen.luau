@@ -136,6 +136,10 @@ function EndScreen.start()
 		end)
 		boostButtons[key] = button
 	end
+	-- Whether this is the tutorial match (TutorialRules.MATCH_ATTR).
+	local function tutorial(): boolean
+		return state:GetAttribute(TutorialRules.MATCH_ATTR) == true
+	end
 	-- The choices row: Lobby, the harder retry and Endless, those that apply (`choices`).
 	local endChoice = Remotes.get("RequestEndChoice")
 	local lobbyButton = Ui.button(panel, "Lobby", "Lobby")
@@ -169,7 +173,8 @@ function EndScreen.start()
 		if state:GetAttribute(ATTR.Harder) ~= nil then
 			table.insert(list, harderButton)
 		end
-		if state:GetAttribute(ATTR.Result) == "Won" then
+		-- The tutorial match has no Endless (nor a harder retry: the server offers none).
+		if state:GetAttribute(ATTR.Result) == "Won" and not tutorial() then
 			table.insert(list, endlessButton)
 		end
 		if player:GetAttribute(TutorialRules.ATTR.Offer) == true then
@@ -208,7 +213,7 @@ function EndScreen.start()
 		if #keepForms > 0 then
 			rowY += Ui.TOUCH + Ui.GAP
 		end
-		if state:GetAttribute(ATTR.Range) ~= true then
+		if state:GetAttribute(ATTR.Range) ~= true and not tutorial() then
 			for i, key in BOOSTS do
 				Ui.placeInRow(boostButtons[key], WIDTH, i, #BOOSTS, rowY, Ui.TOUCH)
 			end
@@ -384,8 +389,8 @@ function EndScreen.start()
 				Ui.paint(button, if kept then COLOR.Off else COLOR.Robux, not kept)
 			end
 		end
-		-- The test range and training bank no XP.
-		local banks = state:GetAttribute(ATTR.Range) ~= true
+		-- The test range, training and the tutorial match bank no XP.
+		local banks = state:GetAttribute(ATTR.Range) ~= true and not tutorial()
 		for key, button in boostButtons do
 			button.Visible = not offer and banks
 			local label = if key == "XpBoost" then "XP" else "Party XP"

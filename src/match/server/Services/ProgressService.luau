@@ -77,6 +77,8 @@ local runBanked: { [number]: true } = {}
 -- The one-off emblem Cogs each player's won run earned (EmblemRules.bonus), banked with the run's, by UserId.
 local emblemCogs: { [number]: number } = {}
 local enabled = false
+-- The tutorial match (DESIGN: Tutorial match): it only teaches, so nothing banks but its level 2 lesson (`levelNow`).
+local tutorial = false
 
 -- What `player`'s form XP is multiplied by when banked (BoostRules.multiplier), shown to them as XpMultiplier.
 local function xpMultiplier(player: Player): number
@@ -211,7 +213,7 @@ end
 -- Banks `player`'s unbanked XP, achievement counters and lifetime stats (`won`: the match ended, won or not).
 -- Returns the form XP and account XP banked.
 function ProgressService.bank(player: Player, won: boolean?): ({ LevelRules.Gain }, AccountRules.Gain?)
-	if not enabled or not Profiles.get(player) then
+	if not enabled or tutorial or not Profiles.get(player) then
 		return {}, nil
 	end
 	local forms, account = intoInbox(player, function()
@@ -281,15 +283,16 @@ function ProgressService.finish(players: { Player }, won: boolean, run: Run?)
 		end
 		ProgressService.bank(player, won)
 		local record, unlocks = StatsService.record(player.UserId), Unlocks.of(player)
-		if enabled and record and unlocks then
+		if enabled and not tutorial and record and unlocks then
 			player:SetAttribute(BoostRules.ATTR.KeepIt, BoostRules.encode(BoostRules.keepable(record, unlocks)))
 		end
 	end
 end
 
--- `range`: the test range (nothing banks). Call once.
-function ProgressService.start(range: boolean)
+-- `range`: the test range (nothing banks); `teaching`: the tutorial match (only `levelNow` banks). Call once.
+function ProgressService.start(range: boolean, teaching: boolean?)
 	enabled = not range
+	tutorial = teaching == true
 	FormLevels.start(true)
 	AccountLevel.start()
 	Titles.start()
