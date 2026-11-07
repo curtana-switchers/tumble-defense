@@ -207,10 +207,13 @@ function BuildController.start()
 	local enemyFolder = ReplicatedStorage:WaitForChild(EnemyRules.FOLDER)
 	local field = EnemyRules.readField(enemyFolder:GetAttributes())
 	local routes = field.routes
-	local groundY = EnemyRules.groundY(field)
 	local zonePart = DefenseModel.zonePart()
 	local walkGrid, walkSpawns, walkGoals =
 		FlowField.decode(ReplicatedStorage:WaitForChild(FlowField.FOLDER):GetAttributes())
+	-- The floor top at or under a point (FlowField.groundBelow), what a defense there stands over.
+	local function groundAt(point: Vector3): number
+		return if walkGrid then FlowField.groundBelow(walkGrid, point) else EnemyRules.groundY(field)
+	end
 
 	-- One flat tile per lane cell, shown while placing; rebuilt when the routes change.
 	local laneTiles = Instance.new("Folder")
@@ -558,12 +561,11 @@ function BuildController.start()
 				closed[i] = true
 			end
 		end
-		local y = groundY + 0.3
 		local newRoutes: { FlowField.Route } = FlowField.routes(grid, walkSpawns, walkGoals, closed, breakable) or {}
 		for _, route in newRoutes do
 			for k = 2, #route.points do
 				local a, b = route.points[k - 1], route.points[k]
-				a, b = Vector3.new(a.X, y, a.Z), Vector3.new(b.X, y, b.Z)
+				a, b = a + Vector3.new(0, 0.3, 0), b + Vector3.new(0, 0.3, 0)
 				local length = (b - a).Magnitude
 				if length > 0 then
 					routePart(
@@ -576,7 +578,7 @@ function BuildController.start()
 			for _, i in route.breaks do
 				routeBreaks = true
 				local center = FlowField.center(grid, i)
-				routePart(Vector3.one * 1.2, CFrame.new(center.X, groundY + stats.height + 1, center.Z), BREAK_COLOR)
+				routePart(Vector3.one * 1.2, CFrame.new(center.X, center.Y + stats.height + 1, center.Z), BREAK_COLOR)
 			end
 		end
 		return routeSeals, routeBreaks
@@ -1081,9 +1083,10 @@ function BuildController.start()
 		-- With the player's Specializations for it, as the server places it (reach).
 		local specs = PerkRules.decodeSet(player:GetAttribute(PerkRules.ATTR.Perks)).specs[id] or {}
 		local fitted = PerkRules.specialize(stats, specs)
-		local zone = DefenseRules.zone(grid, fitted, x, z, turns, groundY)
+		local zone = DefenseRules.zone(grid, fitted, x, z, turns, groundAt)
 		local reaches = stats.kind == "Block"
-			or BuildRules.reachesLane(routes, center, fitted.reach) and DefenseRules.reachesGround(zone, groundY)
+			or BuildRules.reachesLane(routes, center, fitted.reach)
+				and DefenseRules.reachesGround(zone, groundAt(center))
 
 		local look = if tier then `{id}:{tier}` else id
 		if previewId ~= look then

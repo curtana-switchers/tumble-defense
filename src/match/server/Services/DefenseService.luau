@@ -69,7 +69,10 @@ local folder = Instance.new("Folder")
 folder.Name = BuildRules.DEFENSES_FOLDER
 
 local grids: { Types.Grid } = {}
-local groundY = 0
+-- The floor top at or under a point (RouteService.groundAt).
+local groundAt: (point: Vector3) -> number = function(_point: Vector3)
+	return 0
+end
 -- Cell key -> the defense covering it.
 local occupied: { [string]: Model } = {}
 -- Every standing defense's body, and the same as a list (built on use, cleared when `placed` changes).
@@ -110,7 +113,7 @@ local function refit(defense: Model, stats: Types.DefenseStats, before: Types.De
 		defense:GetAttribute(ATTR.X) :: number,
 		defense:GetAttribute(ATTR.Z) :: number,
 		defense:GetAttribute(ATTR.Rotation) :: number,
-		groundY
+		groundAt
 	)
 	defense:SetAttribute(ATTR.Zone, zone.cframe)
 	defense:SetAttribute(ATTR.ZoneSize, zone.size)
@@ -197,7 +200,7 @@ function DefenseService.place(
 	then
 		return nil
 	end
-	local zone = DefenseRules.zone(grid, stats, x, z, rotation, groundY)
+	local zone = DefenseRules.zone(grid, stats, x, z, rotation, groundAt)
 	local defense = DefenseModel.build(id, stats, cframe, size, zone, Cosmetics.skin(player, id))
 	defense:SetAttribute(ATTR.Defense, id)
 	defense:SetAttribute(ATTR.Owner, player.UserId)
@@ -594,7 +597,7 @@ end
 -- `position`.
 function DefenseService.leave(defense: Model, stats: Types.DefenseStats, position: Vector3)
 	if stats.leaves then
-		local ground = Vector3.new(position.X, groundY, position.Z)
+		local ground = Vector3.new(position.X, groundAt(position), position.Z)
 		SurfaceService.place(ground, stats.leavesRadius or 0, stats.leaves, DefenseService.credit(defense))
 	end
 end
@@ -808,19 +811,19 @@ function DefenseService.clear()
 	RouteService.clear()
 end
 
--- Uses `arenaGrids` for placement, except cells inside the `noBuild` boxes, over a floor at `floorY`
--- (EnemyRules.groundY). `canBuild(player)` says whether that player may build right now (build phase, in the
+-- Uses `arenaGrids` for placement, except cells inside the `noBuild` boxes, over the floors `floorAt` gives (the
+-- top at or under a point, RouteService.groundAt). `canBuild(player)` says whether that player may build right now (build phase, in the
 -- match), `canManage(player)` whether they may upgrade and sell (build or combat phase); outside the build phase
 -- only defenses in reach (BuildRules.inReach). Call once.
 function DefenseService.start(
 	arenaGrids: { Types.Grid },
 	noBuild: { Types.Box },
-	floorY: number,
+	floorAt: (point: Vector3) -> number,
 	canBuild: (player: Player) -> boolean,
 	canManage: (player: Player) -> boolean
 )
 	grids = arenaGrids
-	groundY = floorY
+	groundAt = floorAt
 	BuildRules.block(grids, noBuild)
 	local state = Instance.new("Folder")
 	state.Name = BuildRules.FOLDER

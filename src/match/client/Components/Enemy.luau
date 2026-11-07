@@ -262,6 +262,12 @@ return function(instance: Instance): Types.Cleanup
 	local walk = ReplicatedStorage:FindFirstChild(FlowField.FOLDER)
 	field.walls = if walk then EnemyRules.readWalls(walk:GetAttributes()) else nil
 	local path = EnemyRules.route(field, instance:GetAttribute(ATTR.Route), instance:GetAttribute(ATTR.Lane))
+	-- The floor point under `position` (it may be in the air).
+	local function groundUnder(position: Vector3): Vector3
+		local walls = field.walls
+		local y = if walls then FlowField.heightAt(walls, position) else EnemyRules.groundY(field)
+		return Vector3.new(position.X, y, position.Z)
+	end
 	-- A flyer moves between air lanes and ground routes (EnemyService): re-read the routes on a change.
 	local function rereadPath()
 		local walls = field.walls
@@ -320,7 +326,6 @@ return function(instance: Instance): Types.Cleanup
 	local auraId = attributes[ATTR.Aura]
 	local aura = if typeof(auraId) == "string" then Config.AURAS[auraId] else nil
 	local auraLook = if aura then AuraLook.build(body, radius, aura, model) else nil
-	local groundY = path.points[1].Y
 	-- Seconds of animation not yet posed (far enemies pose in bigger steps).
 	local pending = 0
 	-- Ranged and bolt Casters: the telegraph line from its bow or staff to what it aims at, hidden unless drawing.
@@ -596,7 +601,7 @@ return function(instance: Instance): Types.Cleanup
 			end
 		end
 		if auraLook then
-			AuraLook.step(auraLook, Vector3.new(position.X, groundY, position.Z), time)
+			AuraLook.step(auraLook, groundUnder(position), time)
 		end
 		if bossLook then
 			BossLook.step(bossLook, attributes, time, center, radius, path, walkDistance)
@@ -609,7 +614,7 @@ return function(instance: Instance): Types.Cleanup
 					or attributes[ATTR.Regen] == true
 					or typeof(chargeUntil) == "number" and time < chargeUntil
 			)
-			EliteLook.step(eliteLook, time, Vector3.new(position.X, groundY, position.Z))
+			EliteLook.step(eliteLook, time, groundUnder(position))
 		end
 
 		local newHp = attributes[ATTR.Hp]

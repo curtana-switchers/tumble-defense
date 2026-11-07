@@ -118,9 +118,14 @@ function RouteService.clear()
 	end
 end
 
--- The floor's height.
-function RouteService.groundY(): number
-	return grid.min.Y
+-- The walk floor's height under `point`.
+function RouteService.heightAt(point: Vector3): number
+	return FlowField.heightAt(grid, point)
+end
+
+-- The top of the floor at or just under `point` (FlowField.groundBelow): what a defense there stands over.
+function RouteService.groundAt(point: Vector3): number
+	return FlowField.groundBelow(grid, point)
 end
 
 -- Reads the walk grid from `arena`, publishes it and sets the first routes. Call once, after EnemyService.start.

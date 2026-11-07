@@ -4,6 +4,7 @@
 -- describe its motion. Server and clients both compute positions from those with `distanceAt` and `sample`,
 -- or `plan` and `planAt` while knocked.
 local Config = require(script.Parent.Config)
+local FlowField = require(script.Parent.FlowField)
 local Types = require(script.Parent.Types)
 
 local EnemyRules = {}
@@ -304,7 +305,22 @@ function EnemyRules.readWalls(attributes: { [string]: unknown }): Types.WalkGrid
 			cells[i] = true
 		end
 	end
-	return { min = min, cell = cell, columns = columns, rows = rows, open = cells }
+	local height: { [number]: number } = {}
+	for i in cells do
+		height[i] = min.Y
+	end
+	local slope, below = {}, {}
+	FlowField.readHeights(attributes, height, slope, below)
+	return {
+		min = min,
+		cell = cell,
+		columns = columns,
+		rows = rows,
+		open = cells,
+		height = height,
+		slope = slope,
+		below = below,
+	}
 end
 
 local function flat(vector: Vector3): Vector3
@@ -428,10 +444,14 @@ function EnemyRules.route(field: Types.EnemyField, route: unknown, lane: unknown
 	return if typeof(lane) == "number" then EnemyRules.lanePath(path, lane) else path
 end
 
--- How far `point` is from the path, ignoring height.
-function EnemyRules.gap(path: Types.EnemyPath, point: Vector3): number
+-- How far `point` is from the path across the ground.
+-- With a `level`, only the stretches of path within FlowField.MAX_STEP + 1 of that height count (a floor cell
+-- under a balcony's lane isn't on it).
+function EnemyRules.gap(path: Types.EnemyPath, point: Vector3, level: number?): number
 	local points = path.points
-	local best = flat(point - points[1]).Magnitude
+	local best = if level and math.abs(points[1].Y - level) > FlowField.MAX_STEP + 1
+		then math.huge
+		else flat(point - points[1]).Magnitude
 	for i = 1, #points - 1 do
 		local a, b = flat(points[i]), flat(points[i + 1])
 		local segment = b - a
@@ -439,7 +459,14 @@ function EnemyRules.gap(path: Types.EnemyPath, point: Vector3): number
 		local alpha = if segment.Magnitude > 1e-6
 			then math.clamp((p - a):Dot(segment) / segment:Dot(segment), 0, 1)
 			else 0
-		best = math.min(best, (p - a:Lerp(b, alpha)).Magnitude)
+		if
+			not (
+				level
+				and math.abs(points[i].Y + (points[i + 1].Y - points[i].Y) * alpha - level) > FlowField.MAX_STEP + 1
+			)
+		then
+			best = math.min(best, (p - a:Lerp(b, alpha)).Magnitude)
+		end
 	end
 	return best
 end
@@ -487,7 +514,7 @@ function EnemyRules.closestDistance(path: Types.EnemyPath, point: Vector3, maxDi
 	return bestDistance
 end
 
--- The floor is flat at the path's height.
+-- The floor's height at the first route's start (where there are no floor heights, the floor is flat there).
 function EnemyRules.groundY(field: Types.EnemyField): number
 	return field.routes[1].points[1].Y
 end
@@ -576,9 +603,19 @@ local function cellCenter(walls: Types.WalkGrid, column: number, row: number): V
 	return walls.min + Vector3.new((column - 0.5) * walls.cell, 0, (row - 0.5) * walls.cell)
 end
 
--- True when a knocked body can't be in the cell at (column, row): off the grid, under a blocking defense, or
--- closed and not over a pit (enemies still fly and skid into pits, whose floor may be missing).
-local function solidCell(field: Types.EnemyField, walls: Types.WalkGrid, column: number, row: number): boolean
+-- How far above or below a knocked body's floor a walk cell must be to stop it like a wall (a ledge).
+local KNOCK_LEDGE = FlowField.MAX_STEP * 1.5
+
+-- True when a knocked body on a floor at `level` can't be in the cell at (column, row): off the grid, under a
+-- blocking defense, a ledge above or below it, or closed and not over a pit (enemies still fly and skid into
+-- pits, whose floor may be missing).
+local function solidCell(
+	field: Types.EnemyField,
+	walls: Types.WalkGrid,
+	column: number,
+	row: number,
+	level: number
+): boolean
 	if column < 1 or row < 1 or column > walls.columns or row > walls.rows then
 		return true
 	end
@@ -587,7 +624,8 @@ local function solidCell(field: Types.EnemyField, walls: Types.WalkGrid, column:
 		return true
 	end
 	if walls.open[i] then
-		return false
+		local height = walls.height and walls.height[i]
+		return height ~= nil and math.abs(height - level) > KNOCK_LEDGE
 	end
 	return EnemyRules.pitAt(field, cellCenter(walls, column, row)) == nil
 end
@@ -665,7 +703,7 @@ local function hitWall(field: Types.EnemyField, a: Vector3, b: Vector3, radius: 
 	-- One ring off the grid is enough: it walls the whole edge.
 	for row = math.max(r1, 0), math.min(r2, walls.rows + 1) do
 		for column = math.max(c1, 0), math.min(c2, walls.columns + 1) do
-			if solidCell(field, walls, column, row) then
+			if solidCell(field, walls, column, row, a.Y) then
 				local low = walls.min
 					+ Vector3.new((column - 1) * walls.cell - reach, 0, (row - 1) * walls.cell - reach)
 				local size = walls.cell + 2 * reach
@@ -754,7 +792,7 @@ local function walkBack(field: Types.EnemyField, from: Vector3, to: Vector3): { 
 	end
 	local columns = walls.columns
 	local function free(column: number, row: number): boolean
-		return not solidCell(field, walls, column, row)
+		return not solidCell(field, walls, column, row, from.Y)
 	end
 	local fc, fr = gridCoords(walls, from)
 	local tc, tr = gridCoords(walls, to)
@@ -825,7 +863,7 @@ function EnemyRules.plan(
 	radius: number
 ): Types.KnockPlan
 	local speed = knock.speed
-	local ground = EnemyRules.groundY(field)
+	local ground = if field.walls then FlowField.heightAt(field.walls, knock.origin) else EnemyRules.groundY(field)
 	local velocity = knock.velocity
 	local airTime = dropTime(velocity.Y, knock.origin.Y - ground)
 	local flight = {}
@@ -906,6 +944,15 @@ function EnemyRules.plan(
 	return plan
 end
 
+-- `point` moved onto the walk floor under it (a ramp's slope), when the field knows the floor's heights.
+local function onFloor(field: Types.EnemyField, point: Vector3): Vector3
+	local walls = field.walls
+	if walls and walls.height then
+		return Vector3.new(point.X, FlowField.heightAt(walls, point), point.Z)
+	end
+	return point
+end
+
 -- Where a knocked enemy is at `now` (ground position, may be in the air), the way it faces, its phase, and
 -- its tumble angle in radians (spin around the axis across its flight).
 function EnemyRules.planAt(
@@ -939,7 +986,10 @@ function EnemyRules.planAt(
 		local t = math.clamp(now - leg.at, 0, skidSpeed / Config.KNOCK_FRICTION)
 		local direction = if skidSpeed > 1e-3 then leg.velocity / skidSpeed else facing
 		local travelled = skidSpeed * t - Config.KNOCK_FRICTION * t * t / 2
-		return EnemyRules.clampBounds(field, leg.start + direction * travelled, plan.radius), facing, "Slide", 0
+		return onFloor(field, EnemyRules.clampBounds(field, leg.start + direction * travelled, plan.radius)),
+			facing,
+			"Slide",
+			0
 	end
 	if now < plan.endsAt then
 		local left = plan.speed * (now - plan.returnAt)
@@ -949,7 +999,10 @@ function EnemyRules.planAt(
 			local gap = toward.Magnitude
 			if left < gap or i == #points - 1 then
 				local alpha = if gap > 1e-3 then math.min(1, left / gap) else 1
-				return points[i]:Lerp(points[i + 1], alpha), if gap > 1e-3 then toward.Unit else facing, "Return", 0
+				return onFloor(field, points[i]:Lerp(points[i + 1], alpha)),
+					if gap > 1e-3 then toward.Unit else facing,
+					"Return",
+					0
 			end
 			left -= gap
 		end

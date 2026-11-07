@@ -56,6 +56,11 @@ Config.SURVIVAL_MAPS = table.freeze({
 		title = "CASTLE KEEP",
 		color = "C84B4B",
 	} :: Types.MapInfo),
+	table.freeze({
+		id = "CathedralGardens",
+		title = "CATHEDRAL GARDENS",
+		color = "6A8CD8",
+	} :: Types.MapInfo),
 } :: { Types.MapInfo })
 -- The lobby's map spokes in slot order, and the pad slots in each (DESIGN: Maps and progression).
 Config.MAP_SPOKES = table.freeze({ "Map1", "Map2", "Map3" })

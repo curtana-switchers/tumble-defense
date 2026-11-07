@@ -772,7 +772,17 @@ export type EnemyField = {
 }
 
 -- A walk grid's cells (FlowField): numbered column + (row - 1) * columns from the cell at `min`.
-export type WalkGrid = { min: Vector3, cell: number, columns: number, rows: number, open: { [number]: true } }
+-- `height`/`slope`/`below`: the floor heights (FlowField.Grid), when known.
+export type WalkGrid = {
+	min: Vector3,
+	cell: number,
+	columns: number,
+	rows: number,
+	open: { [number]: true },
+	height: { [number]: number }?,
+	slope: { [number]: Vector2 }?,
+	below: { [number]: { number } }?,
+}
 
 -- A launch: from `origin` (ground position, may be in the air) with `velocity` at server time `at`.
 -- `rejoinMax` = the furthest path distance the enemy may walk back onto, so knocks never move it forward.

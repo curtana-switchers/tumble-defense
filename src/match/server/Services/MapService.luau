@@ -69,7 +69,7 @@ function MapService.getSolids(map: Instance): { Types.Box }
 			continue
 		end
 		local solid = part.CanCollide
-		if part:HasTag("GridSurface") and part.CFrame.UpVector.Y > 0.9 then
+		if part:HasTag("GridSurface") and part.CFrame.UpVector.Y > 0.9 or part:HasTag("Ramp") then
 			solid = false
 		end
 		for _, tag in MARKER_TAGS do
@@ -87,7 +87,11 @@ end
 -- The arena's walk grid, spawns and goal cells (FlowField): beside the Core, or beside each RouteGoal marker
 -- when the map has any (the test range: each lane ends at its own).
 function MapService.getWalk(map: Instance): (FlowField.Grid, { Vector3 }, { number })
-	local grid = FlowField.newGrid(MapService.getFloors(map), MapService.getSolids(map))
+	local floors = MapService.getFloors(map)
+	for _, ramp in MapService.getTagged(map, "Ramp") do
+		table.insert(floors, { cframe = ramp.CFrame, size = ramp.Size })
+	end
+	local grid = FlowField.newGrid(floors, MapService.getSolids(map))
 	local markers = MapService.getTagged(map, "RouteGoal")
 	if #markers == 0 then
 		return grid, MapService.getSpawns(map), FlowField.goals(grid, MapService.getCore(map))

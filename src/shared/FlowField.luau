@@ -8,6 +8,10 @@
 -- of those before it where it can (Config.ROUTE_ALT_COST), so a map's lanes stay in use. Each route is
 -- smoothed into a few straight lines and carries its free half-width at every point (EnemyRules.lanePath
 -- narrows lanes there). A route that can't reach a goal means the placement sealed it (`seals`).
+-- Floors may sit at different heights (a balcony, a ramp up to it): each cell walks on the highest floor top over
+-- its middle (`height`, with `slope` on a tilted `Ramp`), and enemies only step between neighbours at most
+-- MAX_STEP apart, so a floor's edge over a lower one is a ledge they walk along, never off. Lower floors under a
+-- higher one (`below`) only serve defenses' zones (`groundBelow`).
 -- Breakable cells (Barricades) count as solid for clearance and smoothing, but a route may still go through
 -- one at its extra cost when every way around costs more; the route lists those cells (`breaks`).
 -- RouteService publishes the walk grid as attributes of ReplicatedStorage[FOLDER] (`encode`/`decode`) so
@@ -26,9 +30,17 @@ export type Grid = {
 	columns: number,
 	rows: number,
 	open: { [number]: true },
-	-- Cells to the nearest closed cell (Chebyshev): 1 = beside a wall. Open cells only.
+	-- Cells to the nearest closed cell or ledge (Chebyshev): 1 = beside a wall. Open cells only.
 	clearance: { [number]: number },
+	-- Floor top at the middle of every cell over a floor (open or not), and its rise per stud along X / Z on a
+	-- ramp; the tops of lower floors under it, highest first, where floors stack.
+	height: { [number]: number },
+	slope: { [number]: Vector2 },
+	below: { [number]: { number } },
 }
+
+-- Most a walk may rise or drop between neighbouring cells' middles.
+FlowField.MAX_STEP = 2
 
 -- The extra cells a goal ring reaches past the cell nearest the Core.
 local GOAL_SLACK = 0.75
@@ -38,6 +50,8 @@ local WALK_HEIGHT = 6
 -- Overlap (studs) below which a solid only touches a cell's edge.
 local TOUCH = 0.05
 local SQRT2 = math.sqrt(2)
+-- Most a route's line may stray above or below the floor before it bends there.
+local HEIGHT_FIT = 0.15
 local NEIGHBORS = {
 	{ 1, 0 },
 	{ -1, 0 },
@@ -63,13 +77,63 @@ end
 -- The ground point in the middle of cell `i`.
 function FlowField.center(grid: Grid, i: number): Vector3
 	local column, row = coords(grid, i)
-	return grid.min + Vector3.new((column - 0.5) * grid.cell, 0, (row - 0.5) * grid.cell)
+	local y = grid.height[i]
+	return Vector3.new(
+		grid.min.X + (column - 0.5) * grid.cell,
+		if y then y else grid.min.Y,
+		grid.min.Z + (row - 0.5) * grid.cell
+	)
 end
 
 -- The cell under `point` (any height), or nil off the grid.
-function FlowField.cellAt(grid: Grid, point: Vector3): number?
+function FlowField.cellAt(grid: Types.WalkGrid, point: Vector3): number?
 	local offset = point - grid.min
-	return index(grid, math.floor(offset.X / grid.cell) + 1, math.floor(offset.Z / grid.cell) + 1)
+	local column, row = math.floor(offset.X / grid.cell) + 1, math.floor(offset.Z / grid.cell) + 1
+	if column < 1 or row < 1 or column > grid.columns or row > grid.rows then
+		return nil
+	end
+	return column + (row - 1) * grid.columns
+end
+
+-- The walk floor's height under `point` (on a ramp, exactly), or the grid's height off every floor.
+function FlowField.heightAt(grid: Types.WalkGrid, point: Vector3): number
+	local i = FlowField.cellAt(grid, point)
+	local y = grid.height and i and grid.height[i]
+	if not (y and i) then
+		return grid.min.Y
+	end
+	local slope = grid.slope and grid.slope[i]
+	if slope then
+		local column, row = (i - 1) % grid.columns + 1, (i - 1) // grid.columns + 1
+		y += slope.X * (point.X - (grid.min.X + (column - 0.5) * grid.cell)) + slope.Y * (point.Z - (grid.min.Z + (row - 0.5) * grid.cell))
+	end
+	return y
+end
+
+-- The top of the highest floor at or just under `point` (a defense's floor, for its zone): the walk floor, or a
+-- lower one under it.
+function FlowField.groundBelow(grid: Types.WalkGrid, point: Vector3): number
+	local y = FlowField.heightAt(grid, point)
+	if y <= point.Y + STEP_HEIGHT then
+		return y
+	end
+	local i = FlowField.cellAt(grid, point)
+	local lower = grid.below and i and grid.below[i]
+	if not lower then
+		return y
+	end
+	for _, top in lower do
+		if top <= point.Y + STEP_HEIGHT then
+			return top
+		end
+	end
+	return lower[#lower]
+end
+
+-- True when a walk may step between cells `i` and `n`: their heights are close enough.
+local function climbable(grid: Grid, i: number, n: number): boolean
+	local a, b = grid.height[i], grid.height[n]
+	return a == nil or b == nil or math.abs(a - b) <= FlowField.MAX_STEP
 end
 
 -- A box's world-space bounds.
@@ -92,16 +156,16 @@ end
 function FlowField.cellsIn(grid: Grid, box: Types.Box): { number }
 	local low, high = bounds(box)
 	local cells = {}
-	local floorY = grid.min.Y
-	if high.Y <= floorY + STEP_HEIGHT or low.Y >= floorY + WALK_HEIGHT then
-		return cells
-	end
 	local first = Vector3.new(low.X + TOUCH, 0, low.Z + TOUCH) - grid.min
 	local last = Vector3.new(high.X - TOUCH, 0, high.Z - TOUCH) - grid.min
 	local cell = grid.cell
 	for column = math.max(math.floor(first.X / cell) + 1, 1), math.min(math.floor(last.X / cell) + 1, grid.columns) do
 		for row = math.max(math.floor(first.Z / cell) + 1, 1), math.min(math.floor(last.Z / cell) + 1, grid.rows) do
-			table.insert(cells, column + (row - 1) * grid.columns)
+			local i = column + (row - 1) * grid.columns
+			local floorY = grid.height[i] or grid.min.Y
+			if high.Y > floorY + STEP_HEIGHT and low.Y < floorY + WALK_HEIGHT then
+				table.insert(cells, i)
+			end
 		end
 	end
 	return cells
@@ -118,7 +182,7 @@ local function clearances(grid: Grid, closed: { [number]: true }?): { [number]: 
 		local column, row = coords(grid, i)
 		for _, step in NEIGHBORS do
 			local n = index(grid, column + step[1], row + step[2])
-			if not n or not grid.open[n] or (closed and closed[n]) then
+			if not n or not grid.open[n] or (closed and closed[n]) or not climbable(grid, i, n) then
 				clearance[i] = 1
 				table.insert(frontier, i)
 				break
@@ -133,7 +197,7 @@ local function clearances(grid: Grid, closed: { [number]: true }?): { [number]: 
 			local column, row = coords(grid, i)
 			for _, step in NEIGHBORS do
 				local n = index(grid, column + step[1], row + step[2])
-				if n and grid.open[n] and not clearance[n] and not (closed and closed[n]) then
+				if n and grid.open[n] and not clearance[n] and not (closed and closed[n]) and climbable(grid, i, n) then
 					clearance[n] = level
 					table.insert(nextFrontier, n)
 				end
@@ -144,13 +208,42 @@ local function clearances(grid: Grid, closed: { [number]: true }?): { [number]: 
 	return clearance
 end
 
--- The walk grid over the `floors` (upward faces, cell-aligned with each other), with every cell a `solids`
--- box stands in closed.
+-- A floor's top face: its corners' bounds, its height over (x, z) (nil off the face) and its slope.
+local function topOf(floor: Types.Floor): (Vector3, Vector3, (number, number) -> number?, Vector2)
+	local cframe, half = floor.cframe, floor.size / 2
+	local up = cframe.UpVector
+	local top = cframe.Position + up * half.Y
+	local min, max = Vector3.one * math.huge, Vector3.one * -math.huge
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			local corner = cframe:PointToWorldSpace(Vector3.new(x * half.X, half.Y, z * half.Z))
+			min, max = min:Min(corner), max:Max(corner)
+		end
+	end
+	local slope = Vector2.new(-up.X / up.Y, -up.Z / up.Y)
+	if math.abs(slope.X) < 1e-4 and math.abs(slope.Y) < 1e-4 then
+		slope = Vector2.zero
+	end
+	local function heightAt(x: number, z: number): number?
+		local y = top.Y + slope.X * (x - top.X) + slope.Y * (z - top.Z)
+		local l = cframe:PointToObjectSpace(Vector3.new(x, y, z))
+		if math.abs(l.X) < half.X and math.abs(l.Z) < half.Z then
+			return y
+		end
+		return nil
+	end
+	return min, max, heightAt, slope
+end
+
+-- The walk grid over the `floors` (upward faces, cell-aligned with each other; tilted ones are ramps), with
+-- every cell a `solids` box stands in closed.
 function FlowField.newGrid(floors: { Types.Floor }, solids: { Types.Box }): Grid
 	local cell = Config.GRID_CELL_SIZE
 	local min, max = Vector3.one * math.huge, Vector3.one * -math.huge
-	for _, floor in floors do
-		local low, high = bounds({ cframe = floor.cframe, size = floor.size })
+	local tops = {}
+	for k, floor in floors do
+		local low, high, heightAt, slope = topOf(floor)
+		tops[k] = { heightAt = heightAt, slope = slope }
 		min, max = min:Min(low), max:Max(high)
 	end
 	local columns = math.max(math.floor((max.X - min.X) / cell + 0.5), 0)
@@ -162,13 +255,34 @@ function FlowField.newGrid(floors: { Types.Floor }, solids: { Types.Box }): Grid
 		rows = rows,
 		open = {},
 		clearance = {},
+		height = {},
+		slope = {},
+		below = {},
 	}
-	for _, floor in floors do
-		local low, high = bounds({ cframe = floor.cframe, size = floor.size })
-		for i = 1, columns * rows do
-			local center = FlowField.center(grid, i)
-			if center.X > low.X and center.X < high.X and center.Z > low.Z and center.Z < high.Z then
-				grid.open[i] = true
+	for i = 1, columns * rows do
+		local center = FlowField.center(grid, i)
+		local found: { { y: number, slope: Vector2 } } = {}
+		for _, top in tops do
+			local y = top.heightAt(center.X, center.Z)
+			if y then
+				table.insert(found, { y = y, slope = top.slope })
+			end
+		end
+		if #found > 0 then
+			table.sort(found, function(a, b)
+				return a.y > b.y
+			end)
+			grid.open[i] = true
+			grid.height[i] = found[1].y
+			if found[1].slope ~= Vector2.zero then
+				grid.slope[i] = found[1].slope
+			end
+			for k = 2, #found do
+				-- Floors meeting edge to edge (or a ramp's foot on a floor) are one floor.
+				if found[1].y - found[k].y > STEP_HEIGHT then
+					grid.below[i] = grid.below[i] or {}
+					table.insert(grid.below[i], found[k].y)
+				end
 			end
 		end
 	end
@@ -216,13 +330,22 @@ local function canStep(
 	step: { number },
 	breakable: { [number]: number }?
 ): number?
+	local i = column + (row - 1) * grid.columns
 	local n = index(grid, column + step[1], row + step[2])
-	if not n or not walkable(n) then
+	if not n or not walkable(n) or not climbable(grid, i, n) then
 		return nil
 	end
 	if step[1] ~= 0 and step[2] ~= 0 then
 		local a, b = index(grid, column + step[1], row), index(grid, column, row + step[2])
-		if not a or not b or not walkable(a) or not walkable(b) or (breakable and (breakable[a] or breakable[b])) then
+		if
+			not a
+			or not b
+			or not walkable(a)
+			or not walkable(b)
+			or (breakable and (breakable[a] or breakable[b]))
+			or not climbable(grid, i, a)
+			or not climbable(grid, i, b)
+		then
 			return nil
 		end
 	end
@@ -422,7 +545,7 @@ local function smooth(
 	end
 	local function clearAt(point: Vector3): number
 		local i = FlowField.cellAt(grid, point)
-		if not i or not grid.open[i] then
+		if not i or not grid.open[i] or math.abs(FlowField.heightAt(grid, point) - point.Y) > FlowField.MAX_STEP then
 			return 0
 		elseif solid and solid[i] then
 			return if onRoute[i] then 1 else 0
@@ -434,10 +557,20 @@ local function smooth(
 		local cell = grid.cell
 		local low, high = a:Min(b) - grid.min - Vector3.one * limit, a:Max(b) - grid.min + Vector3.one * limit
 		local best = limit
+		local delta = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+		local length2 = delta:Dot(delta)
+		-- A cell well above or below the line where the line passes it is a ledge.
+		local function ledge(i: number): boolean
+			local center = FlowField.center(grid, i)
+			local t = if length2 > 0
+				then math.clamp(Vector3.new(center.X - a.X, 0, center.Z - a.Z):Dot(delta) / length2, 0, 1)
+				else 0
+			return math.abs(center.Y - (a.Y + (b.Y - a.Y) * t)) > FlowField.MAX_STEP + 1
+		end
 		for row = math.floor(low.Z / cell) + 1, math.floor(high.Z / cell) + 1 do
 			for column = math.floor(low.X / cell) + 1, math.floor(high.X / cell) + 1 do
 				local i = index(grid, column, row)
-				if not i or not grid.open[i] or (solid and solid[i] and not onRoute[i]) then
+				if not i or not grid.open[i] or (solid and solid[i] and not onRoute[i]) or ledge(i) then
 					local corner = grid.min + Vector3.new((column - 1) * cell, 0, (row - 1) * cell)
 					best = math.min(best, segmentBoxGap(a, b, corner, corner + Vector3.new(cell, 0, cell)))
 				end
@@ -505,6 +638,27 @@ local function smooth(
 		widths[k] = math.min(widths[k], gap)
 		widths[k + 1] = math.min(widths[k + 1], gap)
 	end
+
+	-- Heights: a bend wherever the floor under a line strays from it (onto a ramp, off it), so routes keep to the
+	-- floor.
+	local k = 1
+	while k < #result do
+		local a, b = result[k], result[k + 1]
+		local worst, worstPoint = HEIGHT_FIT, nil
+		along(a, b, function(point)
+			local gap = math.abs(FlowField.heightAt(grid, point) - point.Y)
+			if gap > worst then
+				worst, worstPoint = gap, point
+			end
+			return true
+		end)
+		if worstPoint and (worstPoint - a).Magnitude > 0.1 and (worstPoint - b).Magnitude > 0.1 then
+			table.insert(result, k + 1, Vector3.new(worstPoint.X, FlowField.heightAt(grid, worstPoint), worstPoint.Z))
+			table.insert(widths, k + 1, math.min(widths[k], widths[k + 1]))
+		else
+			k += 1
+		end
+	end
 	return result, widths
 end
 
@@ -543,7 +697,7 @@ function FlowField.routes(
 			if not seen[key] then
 				seen[key] = true
 				-- From the spawn's spot on the floor, so the whole route sits at floor height.
-				local from = Vector3.new(spawn.X, grid.min.Y, spawn.Z)
+				local from = Vector3.new(spawn.X, FlowField.heightAt(grid, spawn), spawn.Z)
 				local points, widths = smooth(grid, clearance, solid, from, cells)
 				local breaks = {}
 				for _, i in cells do
@@ -623,10 +777,69 @@ function FlowField.encode(grid: Grid, spawns: { Vector3 }, goals: { number }): {
 		Open = table.concat(open),
 		Goals = FlowField.encodeCells(goals),
 	}
+	-- Heights, only when the floor isn't flat: per cell "" (no floor), "y" or "y:slopeX:slopeZ", then ";top" for
+	-- each lower floor.
+	local flat = true
+	local heights = table.create(grid.columns * grid.rows, "")
+	local function number(value: number): string
+		return string.format("%.5g", value)
+	end
+	for i, y in grid.height do
+		local text = number(y)
+		local slope = grid.slope[i]
+		if slope then
+			text ..= `:{number(slope.X)}:{number(slope.Y)}`
+		end
+		local lower = grid.below[i]
+		if lower then
+			for _, top in lower do
+				text ..= `;{number(top)}`
+			end
+		end
+		heights[i] = text
+		if math.abs(y - grid.min.Y) > 1e-3 or slope or grid.below[i] then
+			flat = false
+		end
+	end
+	if not flat then
+		attributes.Heights = table.concat(heights, ",")
+	end
 	for s, spawn in spawns do
 		attributes[`Spawn{s}`] = spawn
 	end
 	return attributes
+end
+
+-- `encode`'s Heights attribute into `height`, `slope` and `below` (cells it doesn't name keep theirs).
+function FlowField.readHeights(
+	attributes: { [string]: unknown },
+	height: { [number]: number },
+	slope: { [number]: Vector2 },
+	below: { [number]: { number } }
+)
+	local heights = attributes.Heights
+	if typeof(heights) ~= "string" then
+		return
+	end
+	for i, text in string.split(heights, ",") do
+		local levels = string.split(text, ";")
+		local parts = string.split(levels[1], ":")
+		local y = tonumber(parts[1])
+		if y then
+			height[i] = y
+			local sx, sz = tonumber(parts[2]), tonumber(parts[3])
+			if sx and sz then
+				slope[i] = Vector2.new(sx, sz)
+			end
+			for k = 2, #levels do
+				local top = tonumber(levels[k])
+				if top then
+					below[i] = below[i] or {}
+					table.insert(below[i], top)
+				end
+			end
+		end
+	end
 end
 
 -- `encode`'s attributes back as the grid, spawns and goals; a nil grid until they are all there.
@@ -643,12 +856,24 @@ function FlowField.decode(attributes: { [string]: unknown }): (Grid?, { Vector3 
 	then
 		return nil, {}, {}
 	end
-	local grid: Grid = { min = min, cell = cell, columns = columns, rows = rows, open = {}, clearance = {} }
+	local grid: Grid = {
+		min = min,
+		cell = cell,
+		columns = columns,
+		rows = rows,
+		open = {},
+		clearance = {},
+		height = {},
+		slope = {},
+		below = {},
+	}
 	for i = 1, #open do
 		if string.sub(open, i, i) == "1" then
 			grid.open[i] = true
+			grid.height[i] = min.Y
 		end
 	end
+	FlowField.readHeights(attributes, grid.height, grid.slope, grid.below)
 	grid.clearance = clearances(grid, nil)
 	local spawns = {}
 	while typeof(attributes[`Spawn{#spawns + 1}`]) == "Vector3" do

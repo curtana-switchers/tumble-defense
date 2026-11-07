@@ -896,7 +896,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	DefenseService.start(
 		MapService.getGrids(match.arena),
 		MapService.getNoBuild(match.arena),
-		RouteService.groundY(),
+		RouteService.groundAt,
 		canBuild,
 		canManage
 	)

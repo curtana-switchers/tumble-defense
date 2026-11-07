@@ -306,7 +306,7 @@ function BuildRules.laneCells(grids: { Types.Grid }, routes: { Types.EnemyPath }
 			for z = 0, rows - 1 do
 				local cframe = BuildRules.footprintCFrame(grid, x, z, 1, 0)
 				for _, route in routes do
-					if EnemyRules.gap(route, cframe.Position) <= Config.ENEMY_LANE_OFFSET + half then
+					if EnemyRules.gap(route, cframe.Position, cframe.Position.Y) <= Config.ENEMY_LANE_OFFSET + half then
 						table.insert(cells, cframe)
 						break
 					end

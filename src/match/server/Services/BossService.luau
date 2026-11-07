@@ -109,7 +109,7 @@ local function flatGap(a: Vector3, b: Vector3): number
 end
 
 local function ground(point: Vector3): Vector3
-	return Vector3.new(point.X, RouteService.groundY(), point.Z)
+	return Vector3.new(point.X, RouteService.heightAt(point), point.Z)
 end
 
 local function inSight(from: Vector3, to: Vector3): boolean
