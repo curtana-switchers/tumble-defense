@@ -107,6 +107,8 @@ function LoadoutBar.item(parent: Instance, name: string): Item
 	end
 	local tile = FormTile.new(button, "Picture")
 	tile.button.Active = false
+	-- Clicks pass through to the button it sits in (a button inside a button takes them otherwise).
+	tile.button.Interactable = false
 	tile.button.Position = UDim2.fromOffset(3, 3)
 	tile.button.Size = UDim2.new(1, -6, 1, -6)
 	tile.button.SizeConstraint = Enum.SizeConstraint.RelativeYY

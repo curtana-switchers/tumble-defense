@@ -151,6 +151,9 @@ local function makeOffer(panel: Instance, name: string): Offer
 	end
 	local tile = FormTile.new(button, "Picture")
 	tile.button.Active = false
+	-- Clicks pass through to the offer's button (a button inside a button takes them otherwise: the offers
+	-- couldn't be bought, user 2026-11-07).
+	tile.button.Interactable = false
 	tile.button.Position = UDim2.fromOffset(PICTURE_INSET, PICTURE_INSET)
 	tile.button.Size = UDim2.new(1, -2 * PICTURE_INSET, 1, -2 * PICTURE_INSET)
 	local nameStrip = strip(tile.button, "NameStrip")
