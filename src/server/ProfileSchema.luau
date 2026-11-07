@@ -89,7 +89,7 @@ export type Data = {
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 4
+ProfileSchema.VERSION = 5
 -- Receipt ids a profile keeps; Roblox only retries a player's few latest unfinished receipts.
 ProfileSchema.RECEIPTS_KEPT = 100
 
@@ -150,6 +150,11 @@ end
 -- 4: a total reset before the tutorial playtest (user 2026-11-07: "everyone starts as if we never played"): only
 -- purchase receipts stay, so a retried receipt is not granted again; settings, cosmetics, Keep It forms and boosts go.
 MIGRATIONS[3] = function(save)
+	ProfileSchema.reset(save :: any)
+end
+
+-- 5: the same total reset again after Skip got the level 2 lesson (0.5.14.4, user 2026-11-07).
+MIGRATIONS[4] = function(save)
 	ProfileSchema.reset(save :: any)
 end
 

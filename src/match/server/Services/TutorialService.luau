@@ -8,7 +8,8 @@
 -- first try is Config.TUTORIAL_MATCH.rush) and hands over the Core's fall to `coreFell` (no loss: the wave is
 -- retried). The first pick step levels a level 1 player up mid-match (ProgressService.levelNow), whose level pick
 -- (LevelPicks) the guide shows; players already past level 1 skip the pick steps. Finishing or RequestTutorial
--- "Skip" marks the tutorial done in their profile (TutorialFlag); Skip sends them to the lobby.
+-- "Skip" marks the tutorial done in their profile (TutorialFlag); Skip also gives the level 2 lesson finishing would
+-- (a level 1 player levels up, the pick waiting in the lobby) and sends them to the lobby.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -319,6 +320,9 @@ function TutorialService.start(on: boolean, given: Match)
 		end
 		if action == "Skip" then
 			if TutorialFlag.set(player, TutorialFlag.DONE) then
+				-- Skipping leaves them where finishing would: the level 2 lesson (once; its pick waits in the
+				-- lobby's PickMenu and the level up in their reward inbox).
+				ProgressService.levelNow(player)
 				Analytics.event(player, "TutorialSkipped", table.find(TutorialRules.STEPS, own.step :: any) or 0)
 				task.spawn(Teleport.toLobby, { player })
 			end

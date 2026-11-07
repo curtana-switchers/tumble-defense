@@ -28,9 +28,9 @@ type Store = {
 
 local Leaderboards = {}
 
--- Live store names start with this; a new prefix starts every board over (0.5.14.3's total reset, user 2026-11-07: the
--- older "Leaderboard_" and "Leaderboard2_" stores still hold the test boards).
-local PREFIX = "Leaderboard3_"
+-- Live store names start with this; a new prefix starts every board over (0.5.14.4's total reset, user 2026-11-07: the
+-- older "Leaderboard_" to "Leaderboard3_" stores still hold the test boards).
+local PREFIX = "Leaderboard4_"
 
 local stores: { [string]: Store } = {}
 -- What this server last wrote for each player, by UserId, then board id.
