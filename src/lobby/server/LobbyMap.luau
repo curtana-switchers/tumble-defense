@@ -108,9 +108,10 @@ type Spoke = {
 -- The eight spokes (user 2026-11-04): the maps beside each other in front of the spawn, Versus behind it; the
 -- Training yard away from the VIP lounge (0.5.2.0).
 local SPOKES: { Spoke } = {
-	-- The front spoke is kept for a real map (user 2026-11-06: Tinker's Keep is a test level, its pad in the Range).
+	-- The map spokes, left to right seen from the spawn: Map1 (maps 1-4) left of the front, Map2 (5-8) the front,
+	-- Map3 (9-12) right of it (user 2026-11-06; Tinker's Keep is a test level, its pad in the Range).
 	{
-		name = "Map1",
+		name = "Map2",
 		angle = 0,
 		title = "NEW MAP",
 		icon = "Lock",
@@ -119,7 +120,7 @@ local SPOKES: { Spoke } = {
 		banner = { color = "6E7078", icon = "Lock" },
 	},
 	{
-		name = "Map2",
+		name = "Map3",
 		angle = 45,
 		title = "NEW MAP",
 		icon = "Lock",
@@ -163,7 +164,7 @@ local SPOKES: { Spoke } = {
 		banner = { color = "8A5AD7", icon = "Trap" },
 	},
 	{
-		name = "Map3",
+		name = "Map1",
 		angle = 315,
 		title = "NEW MAP",
 		icon = "Lock",
@@ -175,22 +176,24 @@ local SPOKES: { Spoke } = {
 
 local model: Model
 
--- Spoke `spec` as built: a closed map spoke ("Map1" to "Map3") that holds a Survival map (MapRules.inSpoke) opens,
--- titled with its map numbers (MAPS 1-4), its icon and banner its first map's.
+-- Spoke `spec` as built: a map spoke ("Map1" to "Map3") opens with its pad slots (user 2026-11-06: all three,
+-- empty slots locked), titled with its map numbers (MAPS 1-4); its icon and banner are its first map's, or stay
+-- locked grey while it holds none.
 local function opened(spec: Spoke): Spoke
-	local info = if spec.fill == "Closed" then MapRules.inSpoke(spec.name)[1] else nil
 	local index = table.find(Config.MAP_SPOKES, spec.name)
-	if not info or not index then
+	if not index then
 		return spec
 	end
+	local info = MapRules.inSpoke(spec.name)[1]
 	local first = (index - 1) * Config.MAP_PADS + 1
 	return {
 		name = spec.name,
 		angle = spec.angle,
 		title = `MAPS {first}-{first + Config.MAP_PADS - 1}`,
-		icon = info.icon,
+		icon = if info then info.icon else spec.icon,
+		note = if info then nil else spec.note,
 		fill = "Map",
-		banner = { color = info.color, icon = info.icon },
+		banner = if info then { color = info.color, icon = info.icon } else spec.banner,
 	}
 end
 

@@ -5,7 +5,7 @@
 -- its `Launch` velocity) that throw a player from one to the next and into a pile of hay bales by the wall.
 -- The pads and log are the match traps' own models (DefenseModel). No two faces share a plane: the mat sits 0.05
 -- over the hub floor and everything on it only touches it.
--- Goblin Bowling (0.5.4.1, run by BowlingService): a raised lane in the slot between the Test Levels and Map3 gates,
+-- Goblin Bowling (0.5.4.1, run by BowlingService): a raised lane in the slot between the Test Levels and Map1 gates,
 -- ten straw goblins at its far end over a pit, a rack (`BowlingRack`) at the foul line and two signs over the pit.
 -- The dome climb (0.5.4.2): in the slot between the Weapon Yard and Style gates, stacks of crates by the wall, then
 -- planks hung from the ceiling on brass rods, each a short easy jump up and in, to a railed perch at the dome's edge.
@@ -23,7 +23,7 @@ local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 
 local LobbyPlay = {}
 
-local BOUNCE_ANGLE = 67.5 -- the free slot between the Map2 and Weapon Yard gates, clockwise from -Z
+local BOUNCE_ANGLE = 67.5 -- the free slot between the Map3 and Weapon Yard gates, clockwise from -Z
 local MAT = { from = 15, to = 63.5, width = 11, top = 0.05 }
 local LOG = { out = 23, pivot = 12.6, middle = 3.2, width = 9, legSpread = 3.5, side = 6 }
 -- Each pad: how far out, and its launch (studs/s) out along the strip and up. Each throws you onto the next; the
@@ -37,7 +37,7 @@ local PAD_SIZE = 6
 local TRIGGER_HEIGHT = 4 -- a pad's trigger box rises this far off the mat
 local HAY = { out = 60.5, depth = 5, width = 11, height = 2.4 }
 
-local BOWLING_ANGLE = 292.5 -- the free slot between the Test Levels and Map3 gates
+local BOWLING_ANGLE = 292.5 -- the free slot between the Test Levels and Map1 gates
 -- The lane, in studs out from the centre along its slot: the deck's top, its near end (`approach`, steps before
 -- it), the foul line, its far end (`to`, the pit's front) and the pit's back; the deck's width and the lane's
 -- between the rails, the rails' height over the deck, the pit walls' top; the goblins' first row, row spacing and
