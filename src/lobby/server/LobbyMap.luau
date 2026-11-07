@@ -440,9 +440,57 @@ local function padSign(
 	end
 end
 
+-- A map spoke pad slot's signs (user 2026-11-06), for the slot `side` studs right of the axis and `out` from the
+-- centre: `name` across its window, facing in over the pad (on brass brackets into the jambs, clear of the sill),
+-- and `<name>Hang` hanging from the roof on two rods over the pad's near edge, facing the hub (seen from the hub at
+-- eye height, the near ones pass under the far ones' sight lines). QueuePad writes both Notes.
+local function slotSigns(
+	parent: Instance,
+	frame: CFrame,
+	name: string,
+	side: number,
+	out: number,
+	title: string,
+	icon: string?,
+	note: string
+)
+	local wall = math.sign(side)
+	local face = HALF - WALL / 2 -- the side wall's inner face, from the axis
+	local inward = frame:VectorToWorldSpace(Vector3.new(-wall, 0, 0))
+	local y = SPOKE_FLOOR + 7.2
+	local across = CFrame.lookAlong(at(frame, wall * (face - 0.5), y, out).Position, inward)
+	signBoard(parent, name, across, Vector3.new(11, 3, 0.4), title, icon, note)
+	for _, along in { -5.2, 5.2 } do
+		part(parent, "SignBracket", across * CFrame.new(along, 0, 0.375), Vector3.new(0.5, 0.5, 0.45), BRASS)
+	end
+	local near = out - 5
+	local hangY = 12
+	signBoard(
+		parent,
+		`{name}Hang`,
+		at(frame, side, hangY, near) * CFrame.Angles(0, math.pi, 0),
+		Vector3.new(9, 2.6, 0.4),
+		title,
+		icon,
+		note
+	)
+	local rodFrom = hangY + 1.3 - 0.2
+	local rodTo = HEIGHT + 0.2
+	for _, rod in { -3.5, 3.5 } do
+		local p = part(
+			parent,
+			"SignRod",
+			at(frame, side + rod, (rodFrom + rodTo) / 2, near),
+			Vector3.new(0.2, rodTo - rodFrom, 0.2),
+			BRASS
+		)
+		p.CanCollide, p.CanQuery = false, false
+	end
+end
+
 -- A 12-stud queue pad for `mode` (a Survival one for `map`, its Map attribute), its centre `side` studs right of the
 -- spoke's axis (a bay) and `out` from the hub's centre (default: mid-spoke). Named `<map>Pad`, else `<mode>Pad`.
--- Its sign (`<pad name>Sign`) stands past its far edge, or before its near one when `signNear`.
+-- Its sign (`<pad name>Sign`) stands past its far edge, or, `inSlot` (a map spoke's pad slot), the slot's signs.
 local function queuePad(
 	parent: Instance,
 	frame: CFrame,
@@ -451,7 +499,7 @@ local function queuePad(
 	side: number,
 	out: number?,
 	map: string?,
-	signNear: boolean?
+	inSlot: boolean?
 )
 	local name = `{map or mode}Pad`
 	local middle = out or RIM + LENGTH * 0.55
@@ -465,31 +513,27 @@ local function queuePad(
 	pad:AddTag("QueuePad")
 	pad:SetAttribute("Mode", mode)
 	pad:SetAttribute("Map", map)
-	padSign(
-		parent,
-		frame,
-		`{name}Sign`,
-		side,
-		middle + (if signNear then -6.5 else 6.5),
-		PartyRules.modeTitle(mode, map),
-		nil,
-		"Step on to play"
-	)
+	local title = PartyRules.modeTitle(mode, map)
+	if inSlot then
+		slotSigns(parent, frame, `{name}Sign`, side, middle, title, nil, "Step on to play")
+	else
+		padSign(parent, frame, `{name}Sign`, side, middle + 6.5, title, nil, "Step on to play")
+	end
 end
 
 -- Map spoke pad slot `slot` (1 to Config.MAP_PADS): in front of a side window, the near pair first, left before
--- right; its sign before its near edge, facing the hub (seen from the axis, the near signs don't hide the far ones).
+-- right.
 local SLOT_SIDE = HALF - WALL / 2 - 1 - 6 -- a slot's middle from the axis: 1 stud clear of the wall
 local function slotSpot(slot: number): (number, number)
 	local row = math.ceil(slot / 2)
 	return (if slot % 2 == 1 then -1 else 1) * SLOT_SIDE, WINDOW_OUT[row]
 end
 
--- An empty pad slot: a dull slab where a pad will go and a locked "coming soon" sign (no QueuePad).
+-- An empty pad slot: a dull slab where a pad will go and locked "coming soon" signs (no QueuePad).
 local function lockedSlot(parent: Instance, frame: CFrame, slot: number)
 	local side, out = slotSpot(slot)
 	part(parent, `Slot{slot}Locked`, at(frame, side, SPOKE_FLOOR + 0.5, out), Vector3.new(12, 1, 12), PILLAR_LOOK)
-	padSign(parent, frame, `Slot{slot}Sign`, side, out - 6.5, "NEW MAP", "Lock", "Coming soon")
+	slotSigns(parent, frame, `Slot{slot}Sign`, side, out, "NEW MAP", "Lock", "Coming soon")
 end
 
 -- A closed spoke's metal roller shutter at `out`, between the side walls' inner faces and under their tops: the

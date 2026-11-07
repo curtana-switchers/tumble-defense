@@ -1,6 +1,6 @@
 --!strict
 -- Shows a lobby QueuePad's parties (PartyRules.ATTR.Parties) as the Note on its sign (`<pad name>Sign` beside it,
--- a LobbySign; set locally).
+-- a LobbySign; set locally), and on its hanging sign (`<pad name>SignHang`) if it has one.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
@@ -26,6 +26,10 @@ return function(pad: Instance): () -> ()
 			note = `{#parties} {partyWord} · {players} {playerWord}`
 		end
 		sign:SetAttribute("Note", note)
+		local hanging = parent and parent:FindFirstChild(`{pad.Name}SignHang`)
+		if hanging then
+			hanging:SetAttribute("Note", note)
+		end
 	end
 	refresh()
 	local connection = pad:GetAttributeChangedSignal(PartyRules.ATTR.Parties):Connect(refresh)
