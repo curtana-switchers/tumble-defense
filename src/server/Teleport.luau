@@ -150,11 +150,12 @@ function Teleport.notedMode(): string?
 	return if ok and typeof(mode) == "string" then mode else nil
 end
 
--- The MatchSetup a player arrived with, or nil unless they came from the lobby place with valid data.
--- Teleport data passes through the client, so only the player's own entries in it are trusted.
+-- The MatchSetup a player arrived with, or nil unless they came from the lobby place (or a match's end screen,
+-- retrying harder) with valid data. Teleport data passes through the client, so only the player's own entries in
+-- it are trusted.
 function Teleport.arrivalSetup(player: Player): Types.MatchSetup?
 	local join = player:GetJoinData()
-	if join.SourcePlaceId ~= Config.PLACE_IDS.Lobby then
+	if join.SourcePlaceId ~= Config.PLACE_IDS.Lobby and join.SourcePlaceId ~= Config.PLACE_IDS.Match then
 		return nil
 	end
 	return MatchRules.parseSetup(join.TeleportData)

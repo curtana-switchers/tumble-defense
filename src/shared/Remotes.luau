@@ -36,6 +36,9 @@ Remotes.NAMES = table.freeze({
 	-- (buy) While the buy-in is on offer: buy = true prompts the BuyIn Robux product (its receipt saves the
 	-- team), false declines.
 	"RequestBuyIn",
+	-- (choice) Match, on the end screen: "Lobby" goes back now; "Harder" (the leader, MatchRules.ATTR.Leader, after
+	-- a won run that offers MatchRules.ATTR.Harder) sends the team to a new match on that difficulty.
+	"RequestEndChoice",
 	-- (offer) Build phase, at a shop stall: buy shop offer `offer` into the tray (ShopRules.buyProblem).
 	"RequestBuyOffer",
 	-- () Build phase, at a shop stall: new offers for ShopRules.rerollCost coins.

@@ -5,7 +5,9 @@
 -- with no Accept (user 2026-11-05; RewardsView, "FORMS x2" with an XP multiplier, BoostRules.ATTR.XpMultiplier),
 -- what banks later (an XP Boost bought here) added as it comes. The lobby's rewards panel (RewardsPanel) shows them
 -- again behind its Accept, which empties the inbox. A Stats button opens all the stats (StatsView), and the
--- countdown back to the lobby.
+-- countdown back to the lobby, over a row of choices (user 2026-11-06): Lobby (go back now), after a won run on
+-- Easy or Normal a retry on the next difficulty (the leader picks it for the team, MatchRules.ATTR.Harder/Leader,
+-- RequestEndChoice), and after any win Endless (a placeholder for now).
 -- Above that, Robux buttons: Keep It for each Preview form placed this run (BoostRules.ATTR.KeepIt, RequestKeepIt;
 -- "kept" once unlocked) and the XP Boost and Party XP Boost (RequestXpBoost), which count for this run too.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
@@ -132,6 +134,38 @@ function EndScreen.start()
 		end)
 		boostButtons[key] = button
 	end
+	-- The choices row: Lobby, the harder retry and Endless, those that apply (`choices`).
+	local endChoice = Remotes.get("RequestEndChoice")
+	local lobbyButton = Ui.button(panel, "Lobby", "Lobby")
+	lobbyButton.Activated:Connect(function()
+		endChoice:FireServer("Lobby")
+	end)
+	local harderButton = Ui.button(panel, "Harder")
+	harderButton.Activated:Connect(function()
+		local harder = state:GetAttribute(ATTR.Harder)
+		if state:GetAttribute(ATTR.NextRun) ~= nil then
+			return
+		elseif state:GetAttribute(ATTR.Leader) ~= player.UserId then
+			Ui.toast(`Your party leader picks whether to retry on {harder}`)
+		else
+			endChoice:FireServer("Harder")
+		end
+	end)
+	local endlessButton = Ui.button(panel, "Endless", "Endless · Soon")
+	Ui.paint(endlessButton, COLOR.Off, false)
+	endlessButton.Activated:Connect(function()
+		Ui.toast("Endless mode is coming soon")
+	end)
+	local function choices(): { TextButton }
+		local list = { lobbyButton }
+		if state:GetAttribute(ATTR.Harder) ~= nil then
+			table.insert(list, harderButton)
+		end
+		if state:GetAttribute(ATTR.Result) == "Won" then
+			table.insert(list, endlessButton)
+		end
+		return list
+	end
 	local returnLabel = Ui.label(panel, "Return")
 	returnLabel.TextXAlignment = Enum.TextXAlignment.Left
 	local statsButton = Ui.button(panel, "Stats")
@@ -169,6 +203,11 @@ function EndScreen.start()
 			end
 			rowY += Ui.TOUCH + Ui.GAP
 		end
+		local shown = choices()
+		for i, button in shown do
+			Ui.placeInRow(button, WIDTH, i, #shown, rowY, Ui.TOUCH)
+		end
+		rowY += Ui.TOUCH + Ui.GAP
 		returnLabel.Position = UDim2.fromOffset(Ui.PAD, rowY)
 		returnLabel.Size = UDim2.fromOffset(WIDTH - 2 * Ui.PAD - STATS_WIDTH - Ui.GAP, Ui.TOUCH)
 		statsButton.Position = UDim2.fromOffset(WIDTH - Ui.PAD, rowY)
@@ -241,6 +280,9 @@ function EndScreen.start()
 	-- Banked before the phase turned Ended: show (and reveal) them now.
 	state:GetAttributeChangedSignal(ATTR.Phase):Connect(showRewards)
 	onInbox()
+	for _, name in { ATTR.Harder, ATTR.Result } do
+		state:GetAttributeChangedSignal(name):Connect(layoutResult)
+	end
 	StatsView.onSnapshot(function(snapshot)
 		if state:GetAttribute(ATTR.Phase) == "Ended" then
 			showHighlights(snapshot)
@@ -301,6 +343,15 @@ function EndScreen.start()
 		titleLabel.Size = UDim2.fromOffset(lineWidth, TITLE_HEIGHT)
 		detailLabel.Size = UDim2.fromOffset(lineWidth, DETAIL_HEIGHT)
 		returnLabel.Visible = not offer
+		local shown = choices()
+		for _, button in { lobbyButton, harderButton, endlessButton } do
+			button.Visible = not offer and table.find(shown, button) ~= nil
+		end
+		local harder = state:GetAttribute(ATTR.Harder)
+		local sending = state:GetAttribute(ATTR.NextRun)
+		local leads = state:GetAttribute(ATTR.Leader) == player.UserId
+		harderButton.Text = if sending then `Starting {sending}…` else `Retry on {harder}`
+		Ui.paint(harderButton, if leads and not sending then COLOR.Good else COLOR.Off, leads and not sending)
 		statsButton.Visible = not offer
 		statsButton.Text = `{Ui.key(StatsView.KEY.Name)}Stats`
 		Ui.highlight(statsButton, StatsView.isOpen())

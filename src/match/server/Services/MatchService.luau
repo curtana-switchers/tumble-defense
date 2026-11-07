@@ -47,15 +47,18 @@ local Cosmetics = require(ServerScriptService.Common.Cosmetics)
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
+local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.EnemyService)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local LoadoutService = require(script.Parent.LoadoutService)
+local MapProgress = require(ServerScriptService.Common.MapProgress)
 local MapService = require(script.Parent.MapService)
 local Marketplace = require(ServerScriptService.Common.Marketplace)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local OfferService = require(script.Parent.OfferService)
+local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PerkService = require(script.Parent.PerkService)
 local PlayerService = require(script.Parent.PlayerService)
@@ -375,6 +378,15 @@ function MatchService.endMatch(result: Types.MatchResult?)
 				}
 				else nil
 		)
+		-- A won full run on Easy or Normal offers its leader a retry on the next difficulty (RequestEndChoice).
+		local index = PartyRules.difficultyIndex(match.difficulty.id)
+		local harder = Config.DIFFICULTIES[index + 1]
+		if full and result == "Won" and index > 0 and harder and #match.players > 0 then
+			local leader = party and Players:GetPlayerByUserId(party[1])
+			local here = if leader and table.find(match.players, leader) then leader else match.players[1]
+			state:SetAttribute(ATTR.Leader, here.UserId)
+			state:SetAttribute(ATTR.Harder, harder.id)
+		end
 	end
 	if range then
 		RangeService.stop()
@@ -396,10 +408,44 @@ function MatchService.endMatch(result: Types.MatchResult?)
 		for _, player in match.players do
 			player:SetAttribute(ATTR.InMatch, nil)
 		end
-		if #match.players > 0 then
+		-- A team on its way to a harder run (sendHarder) stays out of the lobby unless that teleport fails.
+		if #match.players > 0 and state:GetAttribute(ATTR.NextRun) == nil then
 			Teleport.toLobby(table.clone(match.players))
 		end
 	end)
+end
+
+-- Sends the team to a new match on the same map at difficulty `id` (the end screen's harder retry), with the
+-- loadouts each brought here. Yields. Back to the end screen's countdown (or straight to the lobby, if it ran out)
+-- when the teleport doesn't start (always in Studio, which only logs it).
+local function sendHarder(id: Types.Difficulty)
+	state:SetAttribute(ATTR.NextRun, id)
+	local players = table.clone(match.players)
+	local userIds = {}
+	local weapons: { [string]: Types.WeaponId } = {}
+	local traps: { [string]: { Types.DefenseId } } = {}
+	for i, player in players do
+		local key = tostring(player.UserId)
+		local own = (if arrivalSetup then arrivalSetup(player) else nil) or match.setup
+		userIds[i] = player.UserId
+		weapons[key] = own.weapons and own.weapons[key] :: any
+		traps[key] = own.traps and own.traps[key] :: any
+	end
+	local setup: Types.MatchSetup = {
+		mode = "Survival",
+		map = match.setup.map,
+		party = userIds,
+		weapons = weapons,
+		traps = traps,
+		difficulty = id,
+	}
+	print(`[MatchService] retrying {match.setup.map} on {id}`)
+	if not Teleport.toMatch(players, setup) then
+		state:SetAttribute(ATTR.NextRun, nil)
+		if now() >= match.phaseEndsAt then
+			Teleport.toLobby(players)
+		end
+	end
 end
 
 local function closeVote(passed: boolean)
@@ -878,6 +924,28 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		end
 		player:SetAttribute(ATTR.SurrenderVote, yes :: boolean)
 		refreshVote()
+	end)
+
+	RemoteService.listen("RequestEndChoice", { Validate.oneOf({ "Lobby", "Harder" }) }, function(player, choice)
+		if match.phase ~= "Ended" or not table.find(match.players, player) or state:GetAttribute(ATTR.NextRun) then
+			return
+		end
+		if choice == "Lobby" then
+			task.spawn(Teleport.toLobby, { player })
+			return
+		end
+		local harder = state:GetAttribute(ATTR.Harder)
+		local index = PartyRules.difficultyIndex(harder)
+		local progress = MapProgress.of(player)
+		if
+			player.UserId ~= state:GetAttribute(ATTR.Leader)
+			or index == 0
+			or not progress
+			or EmblemRules.maxDifficulty(progress, match.setup.map) < index
+		then
+			return
+		end
+		sendHarder(harder :: Types.Difficulty)
 	end)
 
 	RemoteService.listen("RequestBuyIn", { Validate.boolean() }, function(player, buy)

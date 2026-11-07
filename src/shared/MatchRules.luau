@@ -24,7 +24,10 @@ MatchRules.STATE_FOLDER = "MatchState"
 --     BossNext (in the build phase: the name of the boss leading the coming wave, nil for none), BossNextMini (true
 --     when that is a Mini), Tutorial (the tutorial level this run plays, Config.TUTORIAL_RUNS; nil for a full run),
 --     TutorialNew (in a tutorial run's build phase: Config.TUTORIAL_CARDS ids the coming wave brings in, comma-joined),
---     Difficulty (a Survival run's Types.Difficulty; nil in the range and in a tutorial run)
+--     Difficulty (a Survival run's Types.Difficulty; nil in the range and in a tutorial run),
+--     Harder (after a won full Survival run on Easy or Normal: the next difficulty, which the end screen offers to
+--     retry on), Leader (the UserId who may pick that: the party's leader, else the first player here),
+--     NextRun (the difficulty the team is being sent to, once the leader picked it)
 --   A checkpoint gate (Model tagged CheckpointGate in the arena, CheckpointService): CheckpointHp, CheckpointMaxHp,
 --     CheckpointBroken (true once it fell; it stays down for the run)
 --   Player: InMatch, Ready, SurrenderVote (true/false in the running vote, nil = not voted), BuyInDeclined
@@ -60,6 +63,9 @@ MatchRules.ATTR = table.freeze({
 	Tutorial = "Tutorial",
 	TutorialNew = "TutorialNew",
 	Difficulty = "Difficulty",
+	Harder = "Harder",
+	Leader = "Leader",
+	NextRun = "NextRun",
 	BuyInDeclined = "BuyInDeclined",
 	CheckpointHp = "CheckpointHp",
 	CheckpointMaxHp = "CheckpointMaxHp",

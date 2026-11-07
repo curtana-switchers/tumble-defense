@@ -252,7 +252,6 @@ function PartyCard.start(hidden: (boolean) -> ())
 		local count = #Config.DIFFICULTIES
 		local width = (inner - (count - 1) * Ui.GAP) / count
 		local top = topFor(player.UserId)
-		local opener = Config.DIFFICULTIES[Config.EMBLEMS.hardAfter].id
 		for index, info in Config.DIFFICULTIES do
 			local picked = party.difficulty == info.id
 			local locked = index > top
@@ -276,7 +275,8 @@ function PartyCard.start(hidden: (boolean) -> ())
 					{ text = `Enemy HP x{info.hp}` },
 				}
 				if locked then
-					table.insert(lines, { text = `Locked: clear {opener} on this map to open`, color = COLOR.Coin })
+					local needs = Config.DIFFICULTIES[index - 1].id
+					table.insert(lines, { text = `Locked: clear {needs} on this map to open`, color = COLOR.Coin })
 				end
 				return { icon = "Wave", title = info.id :: string, lines = lines }
 			end, true)
@@ -285,7 +285,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 					return
 				end
 				if locked then
-					Ui.toast(`Clear {opener} on this map to open {info.id}`)
+					Ui.toast(`Clear {Config.DIFFICULTIES[index - 1].id} on this map to open {info.id}`)
 					return
 				end
 				send("Difficulty", index)
@@ -340,8 +340,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 		if topFor(player.UserId) == 0 then
 			-- A map you haven't opened: what opens it, no Create Party (you may still join).
 			local opener = MapRules.get(EmblemRules.opener(tostring(pad and pad:GetAttribute("Map"))))
-			local needs = Config.DIFFICULTIES[Config.EMBLEMS.open].id
-			local text = if opener then `Clear {opener.title} on {needs} to open this map` else "Not open yet"
+			local text = if opener then `Clear {opener.title} on any difficulty to open this map` else "Not open yet"
 			local lock = Icons.make(body, "Lock", Ui.TOUCH)
 			lock.Position = UDim2.fromOffset(Ui.TOUCH / 2, y + LINE_HEIGHT)
 			local line = Ui.label(body, "Locked", text, "Body")

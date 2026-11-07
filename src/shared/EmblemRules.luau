@@ -3,7 +3,8 @@
 -- player's progress holds, per campaign map, the hardest difficulty they cleared (`cleared`) and the hardest they
 -- cleared solo (`solo`), each by its place in Config.DIFFICULTIES (0 for none). That is their emblem: `cleared`
 -- its tier (bronze shield, silver with a sword, gold with crossed swords), `solo` its crown's colour. The first
--- campaign map is open; a Normal clear opens the next and the map's Hard. Test maps are always open with every
+-- campaign map is open; any clear opens the next map, and a map opens on Easy, each clear opening the next
+-- difficulty. Test maps are always open with every
 -- difficulty and earn nothing. The server (Common.MapProgress) saves it in the profile's `maps` and mirrors it to
 -- the player attribute ATTR (`encode`).
 local Config = require(script.Parent.Config)
@@ -52,23 +53,23 @@ function EmblemRules.isOpen(progress: Progress, map: string): boolean
 	return EmblemRules.entry(progress, previous.id).cleared >= Config.EMBLEMS.open
 end
 
--- The campaign map whose Normal clear opens `map` (nil for the first, a test map or an unknown one).
+-- The campaign map whose clear opens `map` (nil for the first, a test map or an unknown one).
 function EmblemRules.opener(map: string): string?
 	local index = campaignIndex(map)
 	return if index and index > 1 then MapRules.campaign()[index - 1].id else nil
 end
 
 -- The hardest difficulty (its place in Config.DIFFICULTIES) `progress` lets a party on `map` pick: 0 when the map
--- is closed, every one on a test map or once the map was cleared on Config.EMBLEMS.hardAfter, else that one.
+-- is closed, every one on a test map, else the one after the hardest cleared (Easy first, then Normal, then Hard).
 function EmblemRules.maxDifficulty(progress: Progress, map: string): number
 	if not EmblemRules.isOpen(progress, map) then
 		return 0
 	end
 	local info = MapRules.get(map) :: any
-	if info.test or EmblemRules.entry(progress, map).cleared >= Config.EMBLEMS.hardAfter then
+	if info.test then
 		return #Config.DIFFICULTIES
 	end
-	return Config.EMBLEMS.hardAfter
+	return math.min(EmblemRules.entry(progress, map).cleared + 1, #Config.DIFFICULTIES)
 end
 
 -- Records a clear of `map` on difficulty `level` (its place in Config.DIFFICULTIES), `solo` when one player played

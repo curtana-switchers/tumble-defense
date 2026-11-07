@@ -6,7 +6,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage.Shared.Config)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
@@ -39,8 +38,7 @@ return function(pad: Instance): () -> ()
 			else
 				emblem = "Lock"
 				local opener = MapRules.get(EmblemRules.opener(map :: string))
-				local needs = Config.DIFFICULTIES[Config.EMBLEMS.open].id
-				note = if opener then `Clear {opener.title} on {needs}` else "Locked"
+				note = if opener then `Clear {opener.title} to open` else "Locked"
 			end
 		end
 		if #parties > 0 then

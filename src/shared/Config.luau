@@ -30,6 +30,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestEquipTitle = { perSecond = 2, burst = 4 },
 	RequestLifetimeStats = { perSecond = 1, burst = 3 },
 	RequestMapBoard = { perSecond = 2, burst = 6 },
+	RequestEndChoice = { perSecond = 1, burst = 3 },
 	RequestParty = { perSecond = 3, burst = 6 },
 	RequestMarkSeen = { perSecond = 2, burst = 6 },
 } :: { [string]: Types.RateLimit }
@@ -163,13 +164,12 @@ Config.DIFFICULTIES = table.freeze({
 } :: { Types.DifficultyInfo })
 Config.DEFAULT_DIFFICULTY = "Normal" :: Types.Difficulty
 -- Map progress (DESIGN: Maps and progression; EmblemRules, Common.MapProgress): clearing difficulty `open` (by its
--- place in DIFFICULTIES: Normal) opens the next campaign map, and clearing `hardAfter` opens that map's harder
--- difficulties; the rest are open from the start. The first time a player earns each emblem tier (by difficulty:
+-- place in DIFFICULTIES: Easy) opens the next campaign map; a map opens on Easy, and each clear opens the next
+-- difficulty (Normal, then Hard; user 2026-11-06). The first time a player earns each emblem tier (by difficulty:
 -- bronze, silver, gold) it pays `bonus` Cogs, and each new crown colour (the hardest solo clear) `crown` Cogs
 -- (user 2026-11-06).
 Config.EMBLEMS = table.freeze({
-	open = 2,
-	hardAfter = 2,
+	open = 1,
 	bonus = table.freeze({ 100, 250, 500 }),
 	crown = table.freeze({ 50, 125, 250 }),
 })
