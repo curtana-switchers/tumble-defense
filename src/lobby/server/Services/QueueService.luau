@@ -12,6 +12,8 @@
 -- On a Survival pad the leader's map progress (Common.MapProgress, EmblemRules) gates the party: a player can only
 -- create one on a map they opened, its difficulty stays at or under the leader's hardest open one (clamped when
 -- the lead passes on), and Start needs the leader to have it open. Anyone may join.
+-- The tutorial match goes solo (`sendTutorial`): automatically once a player who never played it (TutorialFlag)
+-- loads in, and from the tutorial map's pad (RequestParty "Tutorial").
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,8 +28,10 @@ local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 local Products = require(ReplicatedStorage.Shared.Products)
+local Profiles = require(ServerScriptService.Common.Profiles)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Teleport = require(ServerScriptService.Common.Teleport)
+local TutorialFlag = require(ServerScriptService.Common.TutorialFlag)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 
@@ -169,6 +173,14 @@ local function handOff(party: { Player }, mode: Types.MatchMode, map: string, di
 	end)
 end
 
+-- Sends `player` alone to the tutorial match (TutorialRules), unless a teleport of theirs is already under way.
+function QueueService.sendTutorial(player: Player)
+	if teleporting[player] or player.Parent == nil then
+		return
+	end
+	handOff({ player }, "Tutorial", Config.TUTORIAL_MATCH.map, nil)
+end
+
 -- Finds who stands on which pad, drops party members who left theirs, ends kick bans, and shows the parties.
 -- The hardest difficulty (its place in Config.DIFFICULTIES) player `userId` may lead a party to on `queue`'s map: 0
 -- when it's closed to them or their profile isn't loaded; every one off Survival.
@@ -251,7 +263,12 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 		return
 	end
 	local entry, at, index = findEntry(player)
-	if action == "Create" then
+	if action == "Tutorial" then
+		if not entry and queue.map == Config.TUTORIAL_MATCH.map then
+			QueueService.sendTutorial(player)
+		end
+		return
+	elseif action == "Create" then
 		if not entry and maxDifficulty(queue, player.UserId) > 0 then
 			table.insert(queue.parties, { party = PartyRules.new(player.UserId), kickedAt = {} })
 		end
@@ -370,6 +387,14 @@ function QueueService.start()
 			Marketplace.promptPass(player, pass :: string)
 		end
 	)
+	-- A player who never played the tutorial (TutorialFlag) goes straight to it; Studio only logs the teleport.
+	Profiles.onLoaded(function(player)
+		task.wait(Config.TUTORIAL_MATCH.sendDelay)
+		if TutorialFlag.of(player) == TutorialFlag.NEW then
+			print(`[QueueService] {player.Name} hasn't played the tutorial; sending them to it`)
+			QueueService.sendTutorial(player)
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		handedOff[player] = nil
 		teleporting[player] = nil

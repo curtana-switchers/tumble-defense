@@ -7,7 +7,8 @@
 -- again behind its Accept, which empties the inbox. A Stats button opens all the stats (StatsView), and the
 -- countdown back to the lobby, over a row of choices (user 2026-11-06): Lobby (go back now), after a won run on
 -- Easy or Normal a retry on the next difficulty (the leader picks it for the team, MatchRules.ATTR.Harder/Leader,
--- RequestEndChoice), and after any win Endless (a placeholder for now).
+-- RequestEndChoice), after any win Endless (a placeholder for now), and after a first lost match since the tutorial
+-- Play the tutorial again (TutorialRules.ATTR.Offer).
 -- Above that, Robux buttons: Keep It for each Preview form placed this run (BoostRules.ATTR.KeepIt, RequestKeepIt;
 -- "kept" once unlocked) and the XP Boost and Party XP Boost (RequestXpBoost), which count for this run too.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
@@ -28,6 +29,7 @@ local RewardRules = require(ReplicatedStorage.Shared.RewardRules)
 local RewardsView = require(ReplicatedStorage.Shared.RewardsView)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
 local StatsView = require(script.Parent.StatsView)
+local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 
@@ -151,6 +153,12 @@ function EndScreen.start()
 			endChoice:FireServer("Harder")
 		end
 	end)
+	-- After a first lost match: the tutorial again (TutorialRules.ATTR.Offer, set by the server once).
+	local tutorialButton = Ui.button(panel, "Tutorial", "Play the tutorial again")
+	Ui.paint(tutorialButton, COLOR.Blue)
+	tutorialButton.Activated:Connect(function()
+		endChoice:FireServer("Tutorial")
+	end)
 	local endlessButton = Ui.button(panel, "Endless", "Endless · Soon")
 	Ui.paint(endlessButton, COLOR.Off, false)
 	endlessButton.Activated:Connect(function()
@@ -163,6 +171,9 @@ function EndScreen.start()
 		end
 		if state:GetAttribute(ATTR.Result) == "Won" then
 			table.insert(list, endlessButton)
+		end
+		if player:GetAttribute(TutorialRules.ATTR.Offer) == true then
+			table.insert(list, tutorialButton)
 		end
 		return list
 	end
@@ -283,6 +294,7 @@ function EndScreen.start()
 	for _, name in { ATTR.Harder, ATTR.Result } do
 		state:GetAttributeChangedSignal(name):Connect(layoutResult)
 	end
+	player:GetAttributeChangedSignal(TutorialRules.ATTR.Offer):Connect(layoutResult)
 	StatsView.onSnapshot(function(snapshot)
 		if state:GetAttribute(ATTR.Phase) == "Ended" then
 			showHighlights(snapshot)
@@ -344,7 +356,7 @@ function EndScreen.start()
 		detailLabel.Size = UDim2.fromOffset(lineWidth, DETAIL_HEIGHT)
 		returnLabel.Visible = not offer
 		local shown = choices()
-		for _, button in { lobbyButton, harderButton, endlessButton } do
+		for _, button in { lobbyButton, harderButton, endlessButton, tutorialButton } do
 			button.Visible = not offer and table.find(shown, button) ~= nil
 		end
 		local harder = state:GetAttribute(ATTR.Harder)

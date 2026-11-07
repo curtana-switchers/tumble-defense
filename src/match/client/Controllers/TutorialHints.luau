@@ -3,7 +3,7 @@
 -- player sees their own level's hints, one at a time, each when its wave and phase come up, for SHOW_TIME or until
 -- tapped. In a tutorial run's build phase the cards for what the coming wave brings in (MatchRules.ATTR.TutorialNew,
 -- Config.TUTORIAL_CARDS) go first; tapping a card opens the Codex. A phase change drops what is left of the last
--- phase's hints. Hidden (time paused) while a menu is open. They show under the HUD's prompt column (MatchHud.promptSpot), or at the bottom over the perk pick.
+-- phase's hints. Not in the range, nor the tutorial match (TutorialGuide). Hidden (time paused) while a menu is open. They show under the HUD's prompt column (MatchHud.promptSpot), or at the bottom over the perk pick.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -17,6 +17,7 @@ local MatchHud = require(script.Parent.MatchHud)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local SettingsMenu = require(ReplicatedStorage.Shared.SettingsMenu)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local ATTR = MatchRules.ATTR
@@ -37,7 +38,7 @@ local TutorialHints = {}
 function TutorialHints.start()
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
-	if state:GetAttribute(ATTR.Range) == true then
+	if state:GetAttribute(ATTR.Range) == true or state:GetAttribute(TutorialRules.MATCH_ATTR) == true then
 		return
 	end
 

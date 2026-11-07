@@ -28,6 +28,10 @@ type Store = {
 
 local Leaderboards = {}
 
+-- Live store names start with this; a new prefix starts every board over (0.5.14.0's wipe, user 2026-11-07: the
+-- old "Leaderboard_" stores still hold the test boards).
+local PREFIX = "Leaderboard2_"
+
 local stores: { [string]: Store } = {}
 -- What this server last wrote for each player, by UserId, then board id.
 local written: { [number]: { [string]: number } } = {}
@@ -126,7 +130,7 @@ local function storeFor(key: string, lowest: boolean?): Store
 	if not store then
 		store = if memory
 			then memoryStore(lowest)
-			else dataStore(if studioSaves then `Leaderboard_Studio_{key}` else `Leaderboard_{key}`, lowest)
+			else dataStore(if studioSaves then `Leaderboard_Studio_{key}` else `{PREFIX}{key}`, lowest)
 		mapStores[key] = store
 	end
 	return store
@@ -228,7 +232,7 @@ function Leaderboards.start(show: boolean)
 	for _, board in Config.LEADERBOARDS do
 		stores[board.id] = if memory
 			then memoryStore()
-			else dataStore(if studioSaves then `Leaderboard_Studio_{board.id}` else `Leaderboard_{board.id}`)
+			else dataStore(if studioSaves then `Leaderboard_Studio_{board.id}` else `{PREFIX}{board.id}`)
 	end
 	if not show then
 		return

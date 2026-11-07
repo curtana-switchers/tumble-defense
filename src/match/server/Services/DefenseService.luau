@@ -785,6 +785,19 @@ function DefenseService.repairAll(player: Player): number
 	return fixed
 end
 
+-- Whether `player` owns a defense upgraded at least once (the tutorial's lesson, TutorialService).
+function DefenseService.upgradedBy(player: Player): boolean
+	for defense in placed do
+		if
+			defense:GetAttribute(ATTR.Owner) == player.UserId
+			and UpgradeRules.tier(defense:GetAttribute(ATTR.Tier)) > 0
+		then
+			return true
+		end
+	end
+	return false
+end
+
 -- The defense forms `player` has placed, each once.
 function DefenseService.formsOf(player: Player): { Types.DefenseId }
 	local forms = {}

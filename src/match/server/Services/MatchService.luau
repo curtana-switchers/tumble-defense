@@ -26,7 +26,9 @@
 -- The test range (mode "Range", RangeService) has no waves and no Core to lose: it stays in the build phase with
 -- the sandbox's loadout and coins, and ends only by surrender. Training (mode "Training", the Testing Range pad's party without its pass) is the
 -- range with each player's own forms (their unlocks and open slots), the sandbox's coins and free swaps anywhere, and
--- only the map's own lane dummies (no spawning).
+-- only the map's own lane dummies (no spawning). The tutorial match (mode "Tutorial", TutorialService) plays
+-- Config.TUTORIAL_MATCH's waves with the new player's loadout, free swaps, weak gates and no Robux offers; Ready waits
+-- for TutorialService.mayReady, a held lesson keeps the wave going, and the Core's fall retries the wave (no loss).
 -- State reaches clients as attributes (MatchRules.ATTR); intents arrive through RemoteService.
 -- Analytics: each player's run is a "Run" funnel (1 = joined, then one step per wave reached), plus
 -- RunEnded, Quit and the Second Chance offer's events.
@@ -73,6 +75,9 @@ local StatsService = require(script.Parent.StatsService)
 local SurfaceService = require(script.Parent.SurfaceService)
 local SurvivalWaves = require(script.Parent.Parent.SurvivalWaves)
 local Teleport = require(ServerScriptService.Common.Teleport)
+local TutorialFlag = require(ServerScriptService.Common.TutorialFlag)
+local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
+local TutorialService = require(script.Parent.TutorialService)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local WaveRules = require(ReplicatedStorage.Shared.WaveRules)
@@ -144,6 +149,10 @@ local sandbox = false
 local range = false
 -- Training (MatchRules.ATTR.Training): the range with players' own forms.
 local training = false
+-- The tutorial match (mode "Tutorial", TutorialService): its own waves, no loss, no Robux offers, free swaps.
+local tutorialMode = false
+-- When a held tutorial wave (TutorialService.holds) sends its next enemy.
+local nextHoldAt = 0
 -- Runs of players who left mid-match, by UserId.
 local runs: { [number]: Run } = {}
 
@@ -210,6 +219,13 @@ local function pickRun()
 	if range then
 		return
 	end
+	if tutorialMode then
+		match.tutorial = nil
+		match.waves = Config.TUTORIAL_MATCH.waves
+		state:SetAttribute(ATTR.WaveCount, #match.waves)
+		state:SetAttribute(ATTR.Difficulty, nil)
+		return
+	end
 	local top: number? = nil
 	for _, player in match.players do
 		local xp = player:GetAttribute(AccountRules.ATTR.Xp)
@@ -235,6 +251,9 @@ end
 
 -- The boss sizes this run allows (a tutorial run's `bosses`), or nil for all.
 local function bossSizes(): { Types.BossSize }?
+	if tutorialMode then
+		return {}
+	end
 	local run = match.tutorial and WaveRules.tutorial(match.tutorial)
 	return if run then run.bosses else nil
 end
@@ -296,7 +315,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 			player:SetAttribute(ATTR.Ready, false)
 			ShopService.restock(player)
 		end
-		if not range then
+		if not range and not tutorialMode then
 			OfferService.onBuild(match.players, match.wave, size ~= nil)
 		end
 	elseif phase == "Combat" then
@@ -309,7 +328,13 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		local run = match.tutorial and WaveRules.tutorial(match.tutorial)
 		local ramp = if run then run.toughness else 1
 		local hp = if run then run.toughness else match.difficulty.hp
-		match.spawns = WaveRules.schedule(match.waves[match.wave], WaveRules.countScale(players) * ramp)
+		local wave = match.waves[match.wave]
+		if tutorialMode then
+			-- Its own waves and HP, the rush wave's first try its rush (TutorialService.waveOf).
+			wave, hp = TutorialService.waveOf(match.wave)
+			nextHoldAt = 0
+		end
+		match.spawns = WaveRules.schedule(wave, WaveRules.countScale(players) * ramp)
 		EnemyService.setToughness(
 			WaveRules.hpScale(match.wave, players) * hp,
 			WaveRules.hpScale(match.wave, players, true) * hp
@@ -326,7 +351,10 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		match.combatStartedAt = now()
 		StatsService.begin()
 		match.waveStartHp = match.coreHp
-		CheckpointService.scale(WaveRules.countScale(players))
+		-- The tutorial's gates are weaker, so its few enemies don't stand at one for minutes.
+		CheckpointService.scale(
+			WaveRules.countScale(players) * (if tutorialMode then Config.TUTORIAL_MATCH.gateScale else 1)
+		)
 		CheckpointService.mark()
 		state:SetAttribute(ATTR.EnemiesLeft, #match.spawns)
 		for _, player in match.players do
@@ -358,7 +386,11 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	end
 	print(`[MatchService] match ended: {result or "abandoned"} on wave {match.wave}`)
 	for _, player in match.players do
-		local run = if range then "Range" elseif match.tutorial then "Tutorial" else match.difficulty.id :: string
+		local run = if range
+			then "Range"
+			elseif tutorialMode then "TutorialMatch"
+			elseif match.tutorial then "Tutorial"
+			else match.difficulty.id :: string
 		Analytics.event(player, "RunEnded", match.wave, { (result or "Abandoned") :: string, run })
 	end
 	state:SetAttribute(ATTR.Result, result)
@@ -386,6 +418,16 @@ function MatchService.endMatch(result: Types.MatchResult?)
 			local here = if leader and table.find(match.players, leader) then leader else match.players[1]
 			state:SetAttribute(ATTR.Leader, here.UserId)
 			state:SetAttribute(ATTR.Harder, harder.id)
+		end
+		TutorialService.finish(match.players)
+		-- A player's first real match after the tutorial: lost, the end screen offers it again (once).
+		if match.setup.mode == "Survival" then
+			for _, player in match.players do
+				if TutorialFlag.of(player) == TutorialFlag.DONE then
+					TutorialFlag.set(player, TutorialFlag.OFFERED)
+					player:SetAttribute(TutorialRules.ATTR.Offer, if result ~= "Won" then true else nil)
+				end
+			end
 		end
 	end
 	if range then
@@ -539,11 +581,14 @@ local function addPlayer(player: Player)
 	PlayerService.add(player)
 	StatsService.join(player)
 	EconomyService.add(player, if run then run.coins elseif sandbox or training then Config.SANDBOX_COINS else nil)
-	LoadoutService.add(
-		player,
-		if run then run.weapon else WeaponRules.pick(own.weapons, player.UserId),
-		if run then run.slots else LoadoutRules.startingTraps(own, player.UserId)
-	)
+	-- The tutorial teaches with a new player's loadout (fists and the Arrow Tower), whatever they brought.
+	local weapon = if run then run.weapon else WeaponRules.pick(own.weapons, player.UserId)
+	local traps = if run then run.slots else LoadoutRules.startingTraps(own, player.UserId)
+	if tutorialMode and not run then
+		weapon, traps =
+			Config.DEFAULT_WEAPON :: Types.WeaponId, table.clone(Config.DEFAULT_TRAPS) :: { Types.DefenseId }
+	end
+	LoadoutService.add(player, weapon, traps)
 	-- A rejoin too: its saved slots may still be unchecked picks from before the first profile load.
 	if not sandbox then
 		LoadoutService.checkUnlocks(player)
@@ -556,6 +601,7 @@ local function addPlayer(player: Player)
 		BuffService.restore(player, run.buffs)
 		OfferService.add(player, run.boots)
 	end
+	TutorialService.add(player)
 	if match.phase == "Idle" then
 		setPhase("Build", 0)
 	else
@@ -588,6 +634,7 @@ local function removePlayer(player: Player)
 	LoadoutService.remove(player)
 	PerkService.remove(player)
 	OfferService.remove(player)
+	TutorialService.remove(player)
 	if #match.players == 0 then
 		MatchService.endMatch()
 	else
@@ -605,6 +652,23 @@ local function onReachedCore(damage: number)
 	state:SetAttribute(ATTR.CoreHp, match.coreHp)
 	if match.coreHp > 0 then
 		OfferService.onCoreHp(match.coreHp, Config.CORE_MAX_HP)
+		return
+	end
+	if tutorialMode then
+		-- The tutorial never loses: the Core comes back whole and the wave is retried after a fresh build phase.
+		local wave = match.wave
+		print(`[MatchService] the Core fell on tutorial wave {wave}; retrying it`)
+		EnemyService.clear()
+		BossService.clear()
+		SurfaceService.clear()
+		setVote(0)
+		state:SetAttribute(ATTR.EnemiesLeft, 0)
+		match.coreHp = Config.CORE_MAX_HP
+		state:SetAttribute(ATTR.CoreHp, match.coreHp)
+		CheckpointService.restore()
+		match.wave -= 1
+		setPhase("Build", 0)
+		TutorialService.coreFell(wave)
 		return
 	end
 	if match.buyInOffered then
@@ -673,7 +737,13 @@ local function step()
 		end
 		local left = #spawns - match.nextSpawn + 1 + EnemyService.count()
 		state:SetAttribute(ATTR.EnemiesLeft, left)
-		if left == 0 then
+		-- A held tutorial wave goes on, one more enemy at a time, until its lesson is done.
+		local holding = left == 0 and TutorialService.holds()
+		if holding and time >= nextHoldAt then
+			nextHoldAt = time + Config.TUTORIAL_MATCH.holdGap
+			EnemyService.spawn(Config.TUTORIAL_MATCH.hold)
+		end
+		if left == 0 and not holding then
 			StatsService.waveCleared()
 			ProgressService.waveCleared(match.players)
 			local waveCoins = PerkService.dareWaveCoins()
@@ -728,12 +798,16 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	end)
 	arrivalSetup = ownSetup
 	training = setup.mode == "Training"
+	tutorialMode = setup.mode == "Tutorial"
 	range = setup.mode == "Range" or training
-	sandbox = setup.mode == "Range" or (not training and RunService:IsStudio() and setup.party == nil)
+	sandbox = setup.mode == "Range"
+		or (not training and not tutorialMode and RunService:IsStudio() and setup.party == nil)
 	local difficulty = MatchRules.difficulty(setup.difficulty)
 	local full = if range then {} else SurvivalWaves[setup.map]
 	assert(range or (full and #full > 0), `No Survival waves for map {setup.map}`)
-	local waves = table.move(full, 1, MatchRules.waveCount(difficulty.id, #full), 1, {})
+	local waves = if tutorialMode
+		then Config.TUTORIAL_MATCH.waves
+		else table.move(full, 1, MatchRules.waveCount(difficulty.id, #full), 1, {})
 	match = {
 		setup = setup,
 		arena = MapService.loadArena(setup.map, Config.ARENA_ORIGIN),
@@ -774,6 +848,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	state:SetAttribute(ATTR.Sandbox, sandbox)
 	state:SetAttribute(ATTR.Range, range)
 	state:SetAttribute(ATTR.Training, training)
+	state:SetAttribute(TutorialRules.MATCH_ATTR, if tutorialMode then true else nil)
 	state:SetAttribute(ATTR.EnemiesLeft, 0)
 	local min, max = MapService.getBounds(match.arena)
 	PlayerService.start(match.arena)
@@ -836,7 +911,8 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		return match.phase == "Perk" and table.find(match.players, player) ~= nil
 	end)
 	OfferService.start({
-		range = range,
+		-- No Robux offers in the tutorial either.
+		range = range or tutorialMode,
 		players = function()
 			return match.players
 		end,
@@ -853,7 +929,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		return canBuild(player) and (sandbox or training or ShopService.atStall(player))
 	end, function()
 		return match.wave
-	end, sandbox, sandbox or training)
+	end, sandbox, sandbox or training or tutorialMode)
 	ShopService.start(canBuild, MapService.getShops(match.arena), state, {
 		coreHp = function()
 			return match.coreHp
@@ -900,10 +976,25 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		canBuild,
 		canManage
 	)
+	TutorialService.start(tutorialMode, {
+		phase = function()
+			return match.phase :: string
+		end,
+		wave = function()
+			return match.wave
+		end,
+		players = function()
+			return match.players
+		end,
+	})
 	state.Parent = ReplicatedStorage
 
 	RemoteService.listen("RequestSetReady", { Validate.boolean() }, function(player, ready)
 		if match.phase ~= "Build" or not table.find(match.players, player) then
+			return
+		end
+		-- The tutorial lets a wave start only once its lessons are done (a Ready step).
+		if ready == true and not TutorialService.mayReady(player) then
 			return
 		end
 		player:SetAttribute(ATTR.Ready, ready :: boolean)
@@ -926,27 +1017,45 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		refreshVote()
 	end)
 
-	RemoteService.listen("RequestEndChoice", { Validate.oneOf({ "Lobby", "Harder" }) }, function(player, choice)
-		if match.phase ~= "Ended" or not table.find(match.players, player) or state:GetAttribute(ATTR.NextRun) then
-			return
+	RemoteService.listen(
+		"RequestEndChoice",
+		{ Validate.oneOf({ "Lobby", "Harder", "Tutorial" }) },
+		function(player, choice)
+			if match.phase ~= "Ended" or not table.find(match.players, player) or state:GetAttribute(ATTR.NextRun) then
+				return
+			end
+			if choice == "Lobby" then
+				task.spawn(Teleport.toLobby, { player })
+				return
+			end
+			if choice == "Tutorial" then
+				-- The end screen's offer after a first lost match: the tutorial again, alone.
+				if player:GetAttribute(TutorialRules.ATTR.Offer) == true then
+					player:SetAttribute(TutorialRules.ATTR.Offer, nil)
+					task.spawn(function()
+						local tutorial: Types.MatchSetup =
+							{ mode = "Tutorial", map = Config.TUTORIAL_MATCH.map, party = { player.UserId } }
+						if not Teleport.toMatch({ player }, tutorial) then
+							player:SetAttribute(TutorialRules.ATTR.Offer, true)
+						end
+					end)
+				end
+				return
+			end
+			local harder = state:GetAttribute(ATTR.Harder)
+			local index = PartyRules.difficultyIndex(harder)
+			local progress = MapProgress.of(player)
+			if
+				player.UserId ~= state:GetAttribute(ATTR.Leader)
+				or index == 0
+				or not progress
+				or EmblemRules.maxDifficulty(progress, match.setup.map) < index
+			then
+				return
+			end
+			sendHarder(harder :: Types.Difficulty)
 		end
-		if choice == "Lobby" then
-			task.spawn(Teleport.toLobby, { player })
-			return
-		end
-		local harder = state:GetAttribute(ATTR.Harder)
-		local index = PartyRules.difficultyIndex(harder)
-		local progress = MapProgress.of(player)
-		if
-			player.UserId ~= state:GetAttribute(ATTR.Leader)
-			or index == 0
-			or not progress
-			or EmblemRules.maxDifficulty(progress, match.setup.map) < index
-		then
-			return
-		end
-		sendHarder(harder :: Types.Difficulty)
-	end)
+	)
 
 	RemoteService.listen("RequestBuyIn", { Validate.boolean() }, function(player, buy)
 		if match.phase ~= "BuyIn" or not table.find(match.players, player) then

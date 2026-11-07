@@ -39,6 +39,7 @@ Remotes.NAMES = table.freeze({
 	-- (choice) Match, on the end screen: "Lobby" goes back now; "Harder" (the leader, MatchRules.ATTR.Leader, after
 	-- a won run that offers MatchRules.ATTR.Harder) sends the team to a new match on that difficulty.
 	"RequestEndChoice",
+	"RequestTutorial",
 	-- (offer) Build phase, at a shop stall: buy shop offer `offer` into the tray (ShopRules.buyProblem).
 	"RequestBuyOffer",
 	-- () Build phase, at a shop stall: new offers for ShopRules.rerollCost coins.

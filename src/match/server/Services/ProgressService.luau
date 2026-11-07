@@ -228,6 +228,21 @@ function ProgressService.bank(player: Player, won: boolean?): ({ LevelRules.Gain
 	return forms, account
 end
 
+-- The tutorial match's level up (TutorialService): a level 1 `player` banks this run's one early level now, into
+-- their inbox for the end screen, so its level pick comes mid-match. The run's later banks then only add XP short of
+-- the next level (AccountRules.gain). Returns true when it raised their level.
+function ProgressService.levelNow(player: Player): boolean
+	local data = Profiles.get(player)
+	if not enabled or not data or runBanked[player.UserId] or AccountRules.level(data.accountXp) ~= 1 then
+		return false
+	end
+	runBanked[player.UserId] = true
+	local _, gain = intoInbox(player, function()
+		return {}, AccountLevel.bank(player, 1, 0, true)
+	end)
+	return gain ~= nil
+end
+
 -- A wave was cleared with `players` in the match.
 function ProgressService.waveCleared(players: { Player })
 	for _, player in players do

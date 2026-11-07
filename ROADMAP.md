@@ -318,22 +318,24 @@ Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; diff
 - [x] 0.5.13.4 Fix: shop offers couldn't be bought (user 2026-11-07): the offer's picture (a FormTile button inside the offer button, `Active` off) took the click, so the offer's Activated never fired; it and the level pick items' pictures are `Interactable` false now. MCP in the user's open shop: a real click on the picture fired MouseButton1Click on it and nothing on the offer; with the fix the offer bought an Arrow Tower into tray spot 1
 - [ ] Map variants (user 2026-11-07): theme, time of day, weather per map, maybe changing the waves; options with the user first
 - [ ] 🎮 Checkpoint: the new maps and flying enemies (then decide with the user: more maps toward 12, and when the Endless pad comes)
-- [ ] 0.5.14.0 Sun Prism (Sentry) and the Ricochet family: Boulder Cannon, Wisp Orb
-- [ ] 0.5.15.0 Rune: Icicle Tiles, Bramble Bed, Lodestone Rune
-- [ ] 0.5.16.0 Jinx Sigil and its Inscriptions
-- [ ] 0.5.17.0 Mechanical: Thornwheel, Chakram Launcher
-- [ ] 0.5.18.0 Support family: Healing Flower, War Banner, Bounty Board, Mana Crystal
-- [ ] 0.5.19.0 Summoning family: Gnome Hut (Brawlers, Slingshot and Jinxer Contracts), Decoy Dummy
+- [x] 0.5.14.0 Tutorial match (user 2026-11-07: a new player's first game on Tinker's Keep, 5 quick rounds, hard guidance, the level 2 pick and loadout inside it, skippable at once, replayable from the pad, offered again after a first lost match; every save wiped). Done: mode "Tutorial" (TutorialRules steps, TutorialService checks them on the server, TutorialGuide shows them with an arrow over the Core, a gate, the stall or the pit): moving, the Core, an Arrow Tower, Ready, punching, a perk; coins, a Barricade, gates; a level up mid-match (ProgressService.levelNow) with its pick (PickMenu, now shared), slot 2 in the shop's Loadout tab (free swaps), the new trap by the pit, a pit kill; an upgrade, a shop buy, then a rush that takes the Core ("Oops!", the wave retried smaller); an Ogre, the win. Ready works only on Ready steps, a step already done passes at once (players who know skip it), held combat lessons keep goblins coming (90 s at most), any Core fall retries the round ("The Core broke!"), no Robux offers, weak gates (x0.1), the new player's loadout. Profile `tutorial` (TutorialFlag): the lobby sends a player who never played it there on join; Skip tutorial (ConfirmBox) or the end marks it done; Tinker's Keep's pad has Play the Tutorial (solo); a first real match lost after it offers Play the tutorial again on the end screen, once. Wipe: profile VERSION 3 wipes every save (receipts, what they bought and settings stay), leaderboards in new `Leaderboard2_` stores. MCP: a full run through every step (Move by walking, Next, tower, the Ready lock, punch, perk, Barricade, gate, level 2 + Spring Pad pick, slot 2, pad by the pit, pit kill, upgrade, shop buy, the rush took the Core, Oops, Retry, Ogre); a held wave ended after 90 s; the step order for fresh, lost and no-pick players; the lobby sent a new player and the pad button sent a solo tutorial; parseSetup takes only a solo Tinker's Keep tutorial; bad RequestTutorial args and spammed Next ignored; no errors. Not live-checked: a non-rush Core fall (same retry path as the rush; rules checked), the end screen's replay offer, real teleports and the live wipe (needs a publish)
+- [ ] 🎮 Checkpoint: the tutorial (play it as a new player, on a phone too)
+- [ ] 0.5.15.0 Sun Prism (Sentry) and the Ricochet family: Boulder Cannon, Wisp Orb
+- [ ] 0.5.16.0 Rune: Icicle Tiles, Bramble Bed, Lodestone Rune
+- [ ] 0.5.17.0 Jinx Sigil and its Inscriptions
+- [ ] 0.5.18.0 Mechanical: Thornwheel, Chakram Launcher
+- [ ] 0.5.19.0 Support family: Healing Flower, War Banner, Bounty Board, Mana Crystal
+- [ ] 0.5.20.0 Summoning family: Gnome Hut (Brawlers, Slingshot and Jinxer Contracts), Decoy Dummy
 - [ ] 🎮 Checkpoint: the new traps
-- [ ] 0.5.20.0 Polearm framework: Spear, Halberd
-- [ ] 0.5.21.0 Blade: Greatsword, Twin Daggers
-- [ ] 0.5.22.0 Blunt: Maul, Flail
-- [ ] 0.5.23.0 Bow: Shortbow, Volley Bow
-- [ ] 0.5.24.0 Crossbow: Arbalest, Hook Crossbow
-- [ ] 0.5.25.0 Wand: Sunbeam Staff, Jinx Book
-- [ ] 0.5.26.0 Thrown: Alchemist's Bombs
+- [ ] 0.5.21.0 Polearm framework: Spear, Halberd
+- [ ] 0.5.22.0 Blade: Greatsword, Twin Daggers
+- [ ] 0.5.23.0 Blunt: Maul, Flail
+- [ ] 0.5.24.0 Bow: Shortbow, Volley Bow
+- [ ] 0.5.25.0 Crossbow: Arbalest, Hook Crossbow
+- [ ] 0.5.26.0 Wand: Sunbeam Staff, Jinx Book
+- [ ] 0.5.27.0 Thrown: Alchemist's Bombs
 - [ ] 🎮 Checkpoint: the new weapons
-- [ ] 0.5.27.0 Threads redo (playtest 2026-11-05: "I don't really like any of the threads"): more of them, more desirable, designed with the user now every form is in
+- [ ] 0.5.28.0 Threads redo (playtest 2026-11-05: "I don't really like any of the threads"): more of them, more desirable, designed with the user now every form is in
 - [ ] 🤖 AI code review of M5
 - [ ] 🎮 User playtest of M5, then tag
 

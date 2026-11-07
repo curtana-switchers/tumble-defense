@@ -1,7 +1,7 @@
 --!strict
--- Lobby: the level pick (PickRules, phone-first), a menu with the two forms of the pick waiting in the player
+-- The level pick (PickRules, phone-first; the lobby, and the tutorial match: TutorialGuide), a menu with the two forms of the pick waiting in the player
 -- attribute PickRules.ATTR.Pick side by side. Tapping one picks it; the button under them takes it
--- (RequestLevelPick). Hold a form for what it does (IconTips). It has no close button: LobbyHud opens it whenever a
+-- (RequestLevelPick). Hold a form for what it does (IconTips). It has no close button: LobbyHud (TutorialGuide) opens it whenever a
 -- pick waits and no other menu is open (`new`).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

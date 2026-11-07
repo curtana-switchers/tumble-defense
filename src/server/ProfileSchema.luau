@@ -82,11 +82,14 @@ export type Data = {
 	-- Map progress (Common.MapProgress, EmblemRules): per campaign map, the hardest difficulty cleared and cleared
 	-- solo; maps with no clear left out.
 	maps: { [string]: { cleared: number, solo: number } },
+	-- The tutorial match (TutorialRules, Common.TutorialFlag): 0 = not played (the lobby sends them to it), 1 =
+	-- finished or skipped, 2 = their first match after it is done (the end screen's offer to replay it is used up).
+	tutorial: number,
 }
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 2
+ProfileSchema.VERSION = 3
 -- Receipt ids a profile keeps; Roblox only retries a player's few latest unfinished receipts.
 ProfileSchema.RECEIPTS_KEPT = 100
 
@@ -125,6 +128,7 @@ function ProfileSchema.template(): Data
 		season = { id = 0, xp = 0, freePaid = 0, paidPaid = 0, week = 0, progress = {} },
 		rewards = RewardRules.empty(),
 		maps = {},
+		tutorial = 0,
 	}
 end
 
@@ -134,6 +138,12 @@ local MIGRATIONS: { [number]: (save: { [string]: any }) -> () } = {}
 -- 2: account levels start at 1 with form picks and a 2-form starter pool (0.4.10.0). Every test save starts over
 -- (user 2026-11-04); purchase receipts and settings stay.
 MIGRATIONS[1] = function(save)
+	ProfileSchema.wipe(save :: any)
+end
+
+-- 3: the tutorial match (0.5.14.0). Every test save starts over so everyone plays it (user 2026-11-07); purchase
+-- receipts, what they bought and settings stay (ProfileSchema.wipe).
+MIGRATIONS[2] = function(save)
 	ProfileSchema.wipe(save :: any)
 end
 

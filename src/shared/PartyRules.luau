@@ -21,7 +21,18 @@ export type Party = {
 
 export type Problem = "Full" | "Kicked" | "NotFriend" | "InParty"
 
-export type Action = "Create" | "Join" | "Leave" | "Size" | "Friends" | "Kick" | "Start" | "Cancel" | "Difficulty"
+-- Tutorial: the tutorial match alone, from the tutorial map's pad (Config.TUTORIAL_MATCH.map), out of a party.
+export type Action =
+	"Create"
+	| "Join"
+	| "Leave"
+	| "Size"
+	| "Friends"
+	| "Kick"
+	| "Start"
+	| "Cancel"
+	| "Difficulty"
+	| "Tutorial"
 
 local PartyRules = {}
 
@@ -35,7 +46,7 @@ PartyRules.ATTR = table.freeze({
 })
 
 PartyRules.ACTIONS = table.freeze(
-	{ "Create", "Join", "Leave", "Size", "Friends", "Kick", "Start", "Cancel", "Difficulty" } :: { string }
+	{ "Create", "Join", "Leave", "Size", "Friends", "Kick", "Start", "Cancel", "Difficulty", "Tutorial" } :: { string }
 )
 PartyRules.MIN_SIZE = 1
 PartyRules.MAX_SIZE = Config.SURVIVAL_MAX_PLAYERS

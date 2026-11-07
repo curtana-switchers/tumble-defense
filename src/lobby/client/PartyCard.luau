@@ -10,7 +10,8 @@
 -- (the Testing Range: Products.modePass) tells a party with no owner of it that it goes with only its own unlocks
 -- (mode "Training", QueueService), with a Robux button to buy the pass (RequestBuyPass). On a Survival pad the
 -- leader's map progress (EmblemRules.ATTR) gates it as QueueService does: a map you haven't opened shows what opens
--- it instead of Create Party, and the leader's difficulties past their hardest open one are locked.
+-- it instead of Create Party, and the leader's difficulties past their hardest open one are locked. The tutorial
+-- map's pad adds Play the Tutorial (solo) under Create Party (RequestParty "Tutorial").
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
@@ -354,6 +355,13 @@ function PartyCard.start(hidden: (boolean) -> ())
 		button("Create", "Create Party", COLOR.Good, y, 0, inner).Activated:Connect(function()
 			send("Create")
 		end)
+		-- The tutorial map's pad also plays the tutorial match, alone.
+		if pad and pad:GetAttribute("Map") == Config.TUTORIAL_MATCH.map then
+			y += Ui.TOUCH + Ui.GAP
+			button("Tutorial", "Play the Tutorial (solo)", COLOR.Blue, y, 0, inner).Activated:Connect(function()
+				send("Tutorial")
+			end)
+		end
 		return y + Ui.TOUCH
 	end
 
