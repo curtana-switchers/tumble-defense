@@ -273,7 +273,7 @@ Profiles first, then the progression systems, then the lobby they live in, then 
 ## Ideas to consider (user 2026-11-03, not decided; review when planning the tasks they touch)
 - Unarmed as kicks only, no punching (user 2026-11-05, considering).
 - Victory screen: Continue, Retry; then Endless, Retry Higher Difficulty.
-- 10 maps total (3 for now). Difficulties Easy / Normal / Hard: 10 / 20 / 30 waves with 1 / 2 / 3 bosses.
+- Maps and difficulties: decided 2026-11-06 (DESIGN: Maps and progression). Later: an Endless pad in the hub (a run across maps until the team loses), once several maps exist; Tinker's Keep as the tutorial map (on a flying island?).
 - Independent trap, weapon and player levels: traps and weapons level off kills (decided for 0.4.2.0), players level off victories.
 - Victories grant rewards; currencies spent in the lobby.
 - A pass whose progression ties into player XP and trap/weapon XP, tiers unlocking cosmetics.
@@ -302,14 +302,14 @@ Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; diff
 - [x] 0.5.5.0 Map framework: several Survival maps (map list, a pad per map spoke, each map's waves and build), ready for Castle Keep: `Config.SURVIVAL_MAPS` (id, title, spoke, colour, icon; MapRules), a map claiming spoke Map1-Map3 opens it with its pad, sign and banner, pads carry their map to the match, code-built maps in MapBuilders, startup warns about a map missing its model or waves, Studio picks a map with Workspace `TestMap`. MCP: Tinker's Keep's pad sends its map, unknown maps are refused, moved to Map1 the spoke opens with its pad (no shutter), 0 z-fights, no errors
 - [x] 0.5.6.0 Checkpoints: attackable sub-objectives enemies must destroy before moving on toward the Core, first on Tinker's Keep (user 2026-11-06: a gate across the lane, one per branch, gone for the run once broken, coins for each one standing at a wave's clear). Tinker's Keep has no enemy fork (its archways are player-only), so its two gates stand at the path's two turns. MCP: routes cross both gates, 10-16 enemies stop and break the east gate (~25 s) then the west, the palisade falls and stays down, 0 z-fights standing or fallen, no errors
 - [x] 0.5.7.0 Castle Keep: castle interior, 2 lanes, 2 spawns, 1 Core, checkpoints per lane, jump-puzzle shortcuts for players Done: built in code (`CastleKeepMap`, MapBuilders), in the Map1 spoke (front of the spawn); mirrored halves: a gatehouse spawn in each south corner, a lane up each side past a pit, a roofed turn through its checkpoint gate into the throne hall (Core on a dais, throne, shop stall); the inner ward between the lanes is player-only (archways from the hall's chapel, onto each lane past its pit and into each gatehouse), split by a 12-high ruined wall crossed by crate climbs (three 3-stud steps up either side, both halves); waves are Tinker's Keep's for now. Studio-only `ServerStorage.DebugTeleportPlayer` for tests. MCP: routes from both spawns cross their gate, no enemy cell in the ward, 12 Orcs split 6/6 and break both gates (~45 s), then walk on to the Core; all 15 climb jumps land on both halves, the ruined wall stops walking, every archway passes players; lobby Map1 pad sends CastleKeep; 0 z-fights; no errors
-- [ ] 0.5.8.0 Difficulty tiers: picked by the party leader on the pad card (shape with the user: e.g. Easy / Normal / Hard = 10 / 20 / 30 waves with 1 / 2 / 3 bosses), leaderboards per tier
-- [ ] 🎮 Checkpoint: Castle Keep, checkpoints and difficulty tiers
-- [ ] 0.5.9.0 Flying enemies (design with the user): their rule for Barricades and floor traps, route ghosts along their flight path, the Skyhunter Specialization
-- [ ] 0.5.10.0 Cathedral Gardens: 4 spawns (2 indoor, 2 outdoor), indoor and outdoor main paths up to the 2nd floor that never merge, big open areas, a balcony, the Core on the 2nd floor
-- [ ] 0.5.11.0 Night Market: a lantern-lit town with dense overhead decorations, 3 spawns, 3 paths, 1 Core, alleys as player shortcuts
-- [ ] 0.5.12.0 Flying island: the Studio test arena (Tinker's Keep) as a fourth map on a floating island (maybe the tutorial map)
-- [ ] 0.5.13.0 Multi-map runs: a run as several maps in sequence (maps per run with the user)
-- [ ] 🎮 Checkpoint: the new maps, flying enemies and multi-map runs
+- [ ] 0.5.8.0 Four pads per map spoke (DESIGN: Maps and progression): 4 pad slots along each map spoke's side walls by the windows, the list order is the unlock order, slots with no map show a locked "coming soon" sign; Castle Keep in Map1's first slot
+- [ ] 0.5.9.0 Difficulties: Easy / Normal / Hard = 8 / 10 / 12 rounds of the same map waves, enemy HP x0.8 / 1 / 1.2 on top of party scaling; the leader picks on the pad card; Castle Keep gets its own 12 waves (bosses at 8, 10 and 12 unless the user decides otherwise)
+- [ ] 0.5.10.0 Map progress: save each player's emblems per map, the next map opens after a Normal clear and Hard after Normal, the leader's unlocks gate the party, a one-off Cog bonus per new emblem; emblems (bronze shield, silver sword, gold crossed swords, crown for a solo clear) drawn per player on the pad signs, icons in the approved style; leaderboards per map and difficulty
+- [ ] 🎮 Checkpoint: Castle Keep, checkpoints, the pads, difficulties and emblems
+- [ ] 0.5.11.0 Flying enemies (design with the user): their rule for Barricades and floor traps, route ghosts along their flight path, the Skyhunter Specialization
+- [ ] 0.5.12.0 Cathedral Gardens: 4 spawns (2 indoor, 2 outdoor), indoor and outdoor main paths up to the 2nd floor that never merge, big open areas, a balcony, the Core on the 2nd floor
+- [ ] 0.5.13.0 Night Market: a lantern-lit town with dense overhead decorations, 3 spawns, 3 paths, 1 Core, alleys as player shortcuts
+- [ ] 🎮 Checkpoint: the new maps and flying enemies (then decide with the user: more maps toward 12, and when the Endless pad comes)
 - [ ] 0.5.14.0 Sun Prism (Sentry) and the Ricochet family: Boulder Cannon, Wisp Orb
 - [ ] 0.5.15.0 Rune: Icicle Tiles, Bramble Bed, Lodestone Rune
 - [ ] 0.5.16.0 Jinx Sigil and its Inscriptions

@@ -23,8 +23,17 @@ A run is a sequence of **rounds**; each round is a **build phase** then a **comb
 2. **Combat phase** ✓: the shop closes, a wave attacks. Players can still upgrade and sell defenses within `BUILD_RANGE`, but not place new ones.
 3. **Won round** ✓: each player picks 1 of 3 **perk cards** (see Threads and perk cards) in a short Perk phase before the next build phase. No timer solo; in a party the timer starts when the first player picks, and anyone who hasn't picked when it runs out gets a random card (2026-11-04 review). Picks last until the run ends.
 4. Difficulty ramps each round: late waves get tougher enemies ✓, and each extra player adds enemy HP and count ✓. Players scale with perks, threads, upgrades and the shop.
-- Maps ✓ (0.5.5.0): a list of Survival maps, each with its own waves, its lobby spoke and pad. For now a run is one map. Later a run is several maps in sequence (arrives with the second map).
-- **Difficulty tiers** (later): challenge levels the party leader picks on the map's pad, each with leaderboards (score, damage, kills, time).
+- Maps ✓ (0.5.5.0): a list of Survival maps, each with its own waves, its lobby spoke and pad.
+
+## Maps and progression (user 2026-11-06)
+- **A pad is one map.** Replaying it (retry, or the next difficulty) never changes the map. A run that moves from map to map is the separate **Endless** pad in the hub, built once there are several maps: it goes on until the team loses.
+- **Lobby:** the three map spokes (Map1-Map3) hold 4 pads each, along the side walls by the windows: room for 12 maps, 3 planned for now (Castle Keep, Cathedral Gardens, Night Market). Pads for maps not built yet show a locked sign. Tinker's Keep stays a test level in Test Levels and isn't one of the 12 (later perhaps the tutorial).
+- **Difficulties** Easy / Normal / Hard, played in that order: Hard unlocks after a Normal clear. They use the same map waves, so a given wave always brings the same enemies (perks and Dares can change that), so players can learn what comes when. Easy plays 8 rounds, Normal 10 and Hard 12; enemy HP is x0.8 on Easy, x1 on Normal and x1.2 on Hard. Each extra player still adds HP and count on top ✓. Default (to confirm): a boss at waves 8, 10 and 12.
+- **Unlocks are linear:** players start with the first map, and a Normal clear opens the next one. Hard is an optional challenge.
+- **Party:** the party leader's unlocks decide which maps and difficulties the party can pick. Every member who clears it earns the emblem.
+- **Emblems** (per map, shown on that pad's sign, drawn per player): bronze shield = Easy, silver upright sword = Normal, gold crossed swords = Hard, and a crown in the centre for a solo clear (default: of Hard; to confirm). The ★ stays for form mastery.
+- **Rewards:** every win gives the normal Cogs and XP; the first time a player earns each emblem pays a one-off bonus.
+- Leaderboards per map and difficulty (score, damage, kills, time).
 
 ## Players and modes
 - Two places in one game ✓. The **lobby place** has mode pads, where players create or join a party (its leader sets the size, friends only, kicks and starts ✓); starting teleports the party to a reserved server of the **match place**, which runs one match and sends everyone back when it ends. Started directly (Studio Play), the match place runs a test match.
@@ -35,7 +44,7 @@ A run is a sequence of **rounds**; each round is a **build phase** then a **comb
 
 ## Win / lose
 - **Lose**: the Core's HP reaches 0, or a **surrender** vote passes ✓. The run ends, unless the team takes a **Second Chance** ✓ (see Monetization).
-- **Survival win**: clear every round (N per map, in Config).
+- **Survival win**: clear every round of the chosen difficulty (8 / 10 / 12).
 - **Versus**: waves never end and keep getting harder; the last team standing wins.
 
 ## Loadout and shop
@@ -378,7 +387,7 @@ A decorated social hub: queue pads (Survival ✓, Versus, Testing Range ✓), gr
 
 ## Open
 - Enemy roster for Flying; weak spots per enemy; how Flying enemies treat Barricades and floor traps.
-- Rounds per map, maps per run.
+- Boss waves per difficulty; whether the crown needs a solo Hard clear or any solo clear; how Endless picks its maps.
 - Data layer: a library such as ProfileStore or our own (decided in its task).
 - Versus: a run with perks, or a single match.
 - All numbers (costs, cooldowns, caps, diminishing-returns timings).
