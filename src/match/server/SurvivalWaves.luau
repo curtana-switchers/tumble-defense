@@ -404,18 +404,27 @@ waves.CastleKeep = {
 	},
 }
 
+-- Another map's waves with `factor` times as many in every group (at least 1).
+local function scaled(source: { Types.Wave }, factor: number): { Types.Wave }
+	local list = {}
+	for _, wave in source do
+		local copy = {}
+		for _, group in wave do
+			local more = table.clone(group)
+			more.count = math.max(1, math.floor(group.count * factor + 0.5))
+			table.insert(copy, more)
+		end
+		table.insert(list, copy)
+	end
+	return list
+end
+
 -- Cathedral Gardens (0.5.12.0, provisional until its playtest): Castle Keep's waves with a quarter more of every
 -- group, as its four spawns share them (taken in turn) over two longer paths.
-waves.CathedralGardens = {}
-for _, wave in waves.CastleKeep do
-	local copy = {}
-	for _, group in wave do
-		local scaled = table.clone(group)
-		scaled.count = math.max(1, math.floor(group.count * 1.25 + 0.5))
-		table.insert(copy, scaled)
-	end
-	table.insert(waves.CathedralGardens, copy)
-end
+waves.CathedralGardens = scaled(waves.CastleKeep, 1.25)
+-- Night Market (0.5.13.0, provisional until its playtest): Castle Keep's waves with a fifth more, shared by its
+-- three spawns.
+waves.NightMarket = scaled(waves.CastleKeep, 1.2)
 
 -- Flyers (Config.FLYING, user 2026-11-07): from wave `fromWave` every map's waves get a group of Glider Goblins, a
 -- share of the wave's other enemies growing from `shareFrom` to `shareTo` by wave `toWave` (at least `least`),

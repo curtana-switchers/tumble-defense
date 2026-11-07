@@ -34,13 +34,10 @@ local HEDGE = look("3E6A34", Enum.Material.Grass)
 local BARK = look("6B4A30", Enum.Material.Wood)
 local LEAVES = look("4F8A3C", Enum.Material.Grass)
 local WATER = look("4A8CC8", Enum.Material.Glass)
-local PIT = look("1A141F", Enum.Material.Slate)
-local DOOR = look("1A141F", Enum.Material.SmoothPlastic)
 local IRON = look("3A3A40", Enum.Material.Metal)
 local GOLD = look("E2B84A", Enum.Material.Metal)
 local CANDLE = look("FFD27A", Enum.Material.Neon)
 local CORE = look("5AD8FF", Enum.Material.Neon)
-local PORTAL = look("A659E6", Enum.Material.Neon)
 local GLASS = {
 	look("6A4FC8", Enum.Material.Glass),
 	look("C84A4A", Enum.Material.Glass),
@@ -87,56 +84,6 @@ local function wall(
 	run(u1, y0, tostring(#cuts + 1))
 end
 
--- A Tumble Pit: a hole (x0, z0)..(x1, z1) in a floor whose top is at 0, over a deep shaft.
-local function pit(parent: Instance, name: string, x0: number, z0: number, x1: number, z1: number)
-	local f = folder(parent, name)
-	box(f, "PitBottom", x0, -42, z0, x1, -40, z1, PIT)
-	box(f, "PitWallWest", x0 - 2, -40, z0, x0, -2, z1, PIT)
-	box(f, "PitWallEast", x1, -40, z0, x1 + 2, -2, z1, PIT)
-	box(f, "PitWallSouth", x0 - 2, -40, z0 - 2, x1 + 2, -2, z0, PIT)
-	box(f, "PitWallNorth", x0 - 2, -40, z1, x1 + 2, -2, z1 + 2, PIT)
-	local tumble = ghost(box(f, "TumblePit", x0, -40, z0, x1, -4, z1, MapKit.MARKER))
-	tumble.Transparency, tumble.CastShadow = 1, false
-	tumble:AddTag("TumblePit")
-end
-
--- An enemy gate: a barred doorway on a wall's inner face and the spawn before it. `along` is the wall's run,
--- `face` its inner face's v, `inward` +1/-1 the way into the map, the doorway from u0 to u1.
-local function gate(
-	parent: Instance,
-	name: string,
-	along: string,
-	u0: number,
-	u1: number,
-	face: number,
-	inward: number,
-	spawnU: number
-)
-	local f = folder(parent, `{name}Gate`)
-	local function slabAt(piece: string, a: number, b: number, depth0: number, depth1: number, top: number, style)
-		local v0, v1 = face + inward * depth0, face + inward * depth1
-		local p0 = MapKit.at(along, a, 0, math.min(v0, v1))
-		local p1 = MapKit.at(along, b, top, math.max(v0, v1))
-		return ghost(box(f, piece, p0.X, p0.Y, p0.Z, p1.X, p1.Y, p1.Z, style))
-	end
-	slabAt("Doorway", u0, u1, 0, 0.4, 12, DOOR)
-	local bars = math.floor((u1 - u0) / 2.2)
-	for i = 0, bars - 1 do
-		local u = u0 + 1 + i * 2.2
-		slabAt("Bar", u - 0.2, u + 0.2, 0.4, 0.8, 12, IRON)
-	end
-	for _, y in { 4, 8 } do
-		local v0, v1 = face + inward * 0.45, face + inward * 0.7
-		local p0 = MapKit.at(along, u0, y - 0.2, math.min(v0, v1))
-		local p1 = MapKit.at(along, u1, y + 0.2, math.max(v0, v1))
-		ghost(box(f, "Rail", p0.X, p0.Y, p0.Z, p1.X, p1.Y, p1.Z, IRON))
-	end
-	local spot = MapKit.at(along, spawnU, 0, face + inward * 6)
-	ghost(part(f, "SpawnPortal", spot + Vector3.new(0, 0.1, 0), Vector3.new(7.8, 0.2, 7.8), nil, PORTAL)).CastShadow =
-		false
-	MapKit.marker(parent, `EnemySpawn{name}`, spot + Vector3.new(0, 0.5, 0), Vector3.new(8, 1, 8), { "EnemySpawn" })
-end
-
 -- A tall stained-glass window on a wall face at x = `x`, its middle at z, `out` +1/-1 the way off the wall.
 local function window(parent: Instance, x: number, z: number, out: number, style: MapKit.Look)
 	local x0, x1 = x + out * 0.1, x + out * 0.3
@@ -171,8 +118,8 @@ local function build(model: Model)
 	box(floors, "Arcade", -72, -2, 44, -4, 0, 64, PATH)
 	box(floors, "Aisle", 0, -2, 44, 72, 0, 64, NAVE)
 	box(floors, "Footing", -4, -2, -64, 0, 0, 64, TRIM)
-	pit(garden, "Pond", -48, -28, -40, -12)
-	pit(nave, "Crypt", 32, -36, 40, -20)
+	MapKit.pit(garden, "Pond", -48, -28, -40, -12)
+	MapKit.pit(nave, "Crypt", 32, -36, 40, -20)
 
 	-- The 2nd floor: the balcony (outdoor), the loft and the gallery, and the ramps up to it.
 	MapKit.floor(floors, "Balcony", -72, 44, -4, 64, F2, STONE)
@@ -227,10 +174,10 @@ local function build(model: Model)
 	part(model, "Roof", Vector3.new(36, ROOF + 1, 0), Vector3.new(72, 2, 128), MapKit.DOWN, ROOFS, { "GridSurface" })
 
 	-- Gates and doors: the garden's south and west gates, the cathedral's south and east doors.
-	gate(garden, "OutdoorSouth", "X", -46, -34, -64, 1, -40)
-	gate(garden, "OutdoorWest", "Z", -46, -34, -72, 1, -40)
-	gate(nave, "IndoorSouth", "X", 18, 30, -64, 1, 24)
-	gate(nave, "IndoorEast", "Z", -42, -30, 72, -1, -36)
+	MapKit.gate(garden, "OutdoorSouth", "X", -46, -34, -64, 1, -40)
+	MapKit.gate(garden, "OutdoorWest", "Z", -46, -34, -72, 1, -40)
+	MapKit.gate(nave, "IndoorSouth", "X", 18, 30, -64, 1, 24)
+	MapKit.gate(nave, "IndoorEast", "Z", -42, -30, 72, -1, -36)
 
 	-- The garden: a fountain, hedges, trees and flower beds, leaving it open.
 	local fountain = folder(garden, "Fountain")

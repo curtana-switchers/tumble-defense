@@ -1,6 +1,7 @@
 --!strict
 -- Clones arena maps from ServerStorage.Maps into Workspace.Arenas and reads their tagged markers.
 -- Map tags are listed in ROBLOX.md under Maps.
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -199,10 +200,22 @@ function MapService.validate(map: Instance): { string }
 	return problems
 end
 
--- Clones the named map, moved by `origin` from where it was authored, into Workspace.Arenas.
+-- Clones the named map, moved by `origin` from where it was authored, into Workspace.Arenas. The map's
+-- `Lighting<Property>` attributes set those Lighting properties for the match (Night Market's night).
 function MapService.loadArena(name: string, origin: CFrame): Model
 	local template = maps:FindFirstChild(name)
 	assert(template and template:IsA("Model"), `[MapService] no map named {name}`)
+	for key, value in template:GetAttributes() do
+		local property = string.match(key, "^Lighting(%w+)$")
+		if property then
+			local ok, problem = pcall(function()
+				(Lighting :: any)[property] = value
+			end)
+			if not ok then
+				warn(`[MapService] {name}: {key}: {problem}`)
+			end
+		end
+	end
 	local arena = template:Clone()
 	arena:PivotTo(origin * template:GetPivot())
 	arena.Parent = arenas

@@ -10,6 +10,10 @@ function MapKit.look(hex: string, material: Enum.Material): Look
 end
 
 MapKit.MARKER = MapKit.look("FF00FF", Enum.Material.SmoothPlastic)
+MapKit.PIT = MapKit.look("1A141F", Enum.Material.Slate)
+MapKit.DOOR = MapKit.look("1A141F", Enum.Material.SmoothPlastic)
+MapKit.IRON = MapKit.look("3A3A40", Enum.Material.Metal)
+MapKit.PORTAL = MapKit.look("A659E6", Enum.Material.Neon)
 
 -- Rotations by which way the part's +Y face points. Wall slabs: size (length, 2, height).
 MapKit.UP = CFrame.identity
@@ -226,6 +230,58 @@ function MapKit.slope(
 		then Vector3.new(x1 - x0, high - low, z1 - z0)
 		else Vector3.new(z1 - z0, high - low, x1 - x0)
 	MapKit.part(parent, `{name}Wedge`, center, size, rotation, style, nil, "WedgePart")
+end
+
+-- A Tumble Pit: a hole (x0, z0)..(x1, z1) in a floor whose top is at 0, over a deep shaft.
+function MapKit.pit(parent: Instance, name: string, x0: number, z0: number, x1: number, z1: number)
+	local f = MapKit.folder(parent, name)
+	MapKit.box(f, "PitBottom", x0, -42, z0, x1, -40, z1, MapKit.PIT)
+	MapKit.box(f, "PitWallWest", x0 - 2, -40, z0, x0, -2, z1, MapKit.PIT)
+	MapKit.box(f, "PitWallEast", x1, -40, z0, x1 + 2, -2, z1, MapKit.PIT)
+	MapKit.box(f, "PitWallSouth", x0 - 2, -40, z0 - 2, x1 + 2, -2, z0, MapKit.PIT)
+	MapKit.box(f, "PitWallNorth", x0 - 2, -40, z1, x1 + 2, -2, z1 + 2, MapKit.PIT)
+	local tumble = MapKit.ghost(MapKit.box(f, "TumblePit", x0, -40, z0, x1, -4, z1, MapKit.MARKER))
+	tumble.Transparency, tumble.CastShadow = 1, false
+	tumble:AddTag("TumblePit")
+end
+
+-- An enemy gate: a barred doorway on a wall's inner face and the spawn before it. `along` is the wall's run,
+-- `face` its inner face's v, `inward` +1/-1 the way into the map, the doorway from u0 to u1.
+function MapKit.gate(
+	parent: Instance,
+	name: string,
+	along: string,
+	u0: number,
+	u1: number,
+	face: number,
+	inward: number,
+	spawnU: number
+)
+	local f = MapKit.folder(parent, `{name}Gate`)
+	local function slabAt(piece: string, a: number, b: number, depth0: number, depth1: number, top: number, style)
+		local v0, v1 = face + inward * depth0, face + inward * depth1
+		local p0 = MapKit.at(along, a, 0, math.min(v0, v1))
+		local p1 = MapKit.at(along, b, top, math.max(v0, v1))
+		return MapKit.ghost(MapKit.box(f, piece, p0.X, p0.Y, p0.Z, p1.X, p1.Y, p1.Z, style))
+	end
+	slabAt("Doorway", u0, u1, 0, 0.4, 12, MapKit.DOOR)
+	local bars = math.floor((u1 - u0) / 2.2)
+	for i = 0, bars - 1 do
+		local u = u0 + 1 + i * 2.2
+		slabAt("Bar", u - 0.2, u + 0.2, 0.4, 0.8, 12, MapKit.IRON)
+	end
+	for _, y in { 4, 8 } do
+		local v0, v1 = face + inward * 0.45, face + inward * 0.7
+		local p0 = MapKit.at(along, u0, y - 0.2, math.min(v0, v1))
+		local p1 = MapKit.at(along, u1, y + 0.2, math.max(v0, v1))
+		MapKit.ghost(MapKit.box(f, "Rail", p0.X, p0.Y, p0.Z, p1.X, p1.Y, p1.Z, MapKit.IRON))
+	end
+	local spot = MapKit.at(along, spawnU, 0, face + inward * 6)
+	MapKit.ghost(
+		MapKit.part(f, "SpawnPortal", spot + Vector3.new(0, 0.1, 0), Vector3.new(7.8, 0.2, 7.8), nil, MapKit.PORTAL)
+	).CastShadow =
+		false
+	MapKit.marker(parent, `EnemySpawn{name}`, spot + Vector3.new(0, 0.5, 0), Vector3.new(8, 1, 8), { "EnemySpawn" })
 end
 
 return MapKit
