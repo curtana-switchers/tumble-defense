@@ -73,7 +73,7 @@ function LoadoutMenu.start(options: Options)
 	local close = Ui.closeButton(panel)
 	close.Activated:Connect(options.onClose)
 	local costLabel = Ui.label(panel, "Cost")
-	costLabel.Position = UDim2.fromOffset(Ui.PAD + 4, Ui.PAD)
+	costLabel.Position = UDim2.fromOffset(Ui.PAD + 4, Ui.TAB_Y)
 	costLabel.TextXAlignment = Enum.TextXAlignment.Left
 
 	local swap: LoadoutSwap.Swap
@@ -177,18 +177,18 @@ function LoadoutMenu.start(options: Options)
 		end
 		shownHeight = height
 		-- The header row (the X on its right), the lists, then the bar.
-		local top = Ui.PAD + Ui.TOUCH + Ui.GAP
+		local top = Ui.TAB_HEADER
 		costLabel.Size = UDim2.fromOffset(WIDTH - 2 * Ui.PAD - Ui.TOUCH - 2 * Ui.GAP, Ui.TOUCH)
 		-- The presets row ends left of the X.
 		local right = WIDTH - Ui.PAD - Ui.TOUCH - 2 * Ui.GAP
 		for index = #presetButtons, 1, -1 do
 			right -= Ui.TOUCH
-			presetButtons[index].Position = UDim2.fromOffset(right, Ui.PAD)
+			presetButtons[index].Position = UDim2.fromOffset(right, Ui.TAB_Y)
 			presetButtons[index].Size = UDim2.fromOffset(Ui.TOUCH, Ui.TOUCH)
 			right -= Ui.GAP
 		end
 		if saveButton then
-			saveButton.Position = UDim2.fromOffset(right - SAVE_WIDTH, Ui.PAD)
+			saveButton.Position = UDim2.fromOffset(right - SAVE_WIDTH, Ui.TAB_Y)
 			saveButton.Size = UDim2.fromOffset(SAVE_WIDTH, Ui.TOUCH)
 		end
 		-- No status pill: the grid's title says what a tap does (phones need the room for a row of forms).

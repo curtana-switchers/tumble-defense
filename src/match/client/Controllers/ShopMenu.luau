@@ -2,8 +2,9 @@
 -- The shop menu (phone-first), over the HUD (Ui.fullScreen) at the loadout menu's size, opened at a shop stall: its prompt
 -- (Components/ShopStall) opens the Offers tab, C or the trap bar's weapon slot (BuildController, `toggleLoadout`)
 -- the Loadout tab, and only near a stall (`addStall`, Config.SHOP_RANGE) in the build phase. The header holds the
--- two tabs, the tray's spots (bought traps waiting to be placed, their tier top right; user 2026-11-07), the
--- player's coins and the X; the loadout bar (LoadoutBar) runs along the bottom.
+-- two tabs, the player's coins and the X; the loadout bar (LoadoutBar) runs along the bottom. On the Offers tab the
+-- row over the bar holds the status pill and, at its right, the Tray: its spots (bought traps waiting to be placed,
+-- their tier top right) after a "Tray" label (user 2026-11-07).
 -- Offers: this build phase's one-time traps (ShopRules.readOffers): each card is the form's picture (FormTile, its
 -- price in a corner, an eye badge on a Preview: a form not unlocked, try it this run) with its name on a dark strip
 -- across its top and rows of icon tags (Codex) across its bottom: its family and tier; short offers (a phone) one
@@ -67,6 +68,9 @@ local NAME_ROW = 22
 local EYE_ROOM = 30
 local PRICE_ROOM = 58
 -- A row of tags on an offer, the gap between tags and faded text.
+-- The tray's pictures (only shown, so smaller than a touch target) and its label's width.
+local TRAY_TILE = 40
+local TRAY_LABEL = 46
 local TAG_ROW = 20
 local TAG_GAP = 8
 local OFF_TEXT = 0.45
@@ -334,7 +338,7 @@ function ShopMenu.start()
 	for index = 1, #TABS do
 		local name: Tab = TABS[index]
 		local button = Ui.button(panel, `{name}Tab`, string.upper(name))
-		button.Position = UDim2.fromOffset(Ui.PAD + (index - 1) * (TAB_WIDTH + Ui.GAP), Ui.PAD)
+		button.Position = UDim2.fromOffset(Ui.PAD + (index - 1) * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
 		button.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 		button.Activated:Connect(function()
 			showTab(name)
@@ -381,15 +385,17 @@ function ShopMenu.start()
 		end,
 	})
 
-	-- The tray: a touch-sized picture per spot in the header row, after the tabs.
+	-- The tray: its label and a picture per spot, over the bar's right end (Offers tab).
+	local trayLabel = Ui.label(panel, "TrayLabel", "Tray", "Body")
+	trayLabel.TextXAlignment = Enum.TextXAlignment.Right
 	local trayTiles: { FormTile.Tile } = {}
 	for spot = 1, Config.SHOP_TRAY do
 		local tile = FormTile.new(panel, `Tray{spot}`)
-		tile.button.Position =
-			UDim2.fromOffset(Ui.PAD + #TABS * (TAB_WIDTH + Ui.GAP) + Ui.GAP + (spot - 1) * (Ui.TOUCH + Ui.GAP), Ui.PAD)
-		tile.button.Size = UDim2.fromOffset(Ui.TOUCH, Ui.TOUCH)
+		tile.button.Size = UDim2.fromOffset(TRAY_TILE, TRAY_TILE)
 		trayTiles[spot] = tile
 	end
+	local trayWidth = TRAY_LABEL + Ui.GAP + Config.SHOP_TRAY * (TRAY_TILE + Ui.GAP) - Ui.GAP
+	local layout: () -> () = function() end
 
 	for index = 1, Config.SHOP_OFFERS do
 		local item = makeOffer(panel, `Offer{index}`)
@@ -505,6 +511,11 @@ function ShopMenu.start()
 		end
 		rerollButton.Visible = offers
 		patchButton.Visible = offers
+		trayLabel.Visible = offers
+		for _, tile in trayTiles do
+			tile.button.Visible = offers
+		end
+		layout()
 		swap.setVisible(not offers)
 		if not offers then
 			swap.opened()
@@ -516,13 +527,24 @@ function ShopMenu.start()
 	local size = Vector2.new(736, 276)
 	-- Offers too short for more than one line under the name.
 	local compact = false
-	local function layout()
+	layout = function()
 		local width = size.X
-		coinsTag.frame.Position = UDim2.fromOffset(width - Ui.PAD - Ui.TOUCH - Ui.GAP, Ui.PAD + Ui.TOUCH / 2)
-		local top = Ui.PAD + Ui.TOUCH + Ui.GAP
-		local barHeight = bar.layout(width, 0)
+		coinsTag.frame.Position = UDim2.fromOffset(width - Ui.PAD - Ui.TOUCH - Ui.GAP, Ui.TAB_Y + Ui.TOUCH / 2)
+		local top = Ui.TAB_HEADER
+		-- The Offers tab's status row makes room for the tray at its right.
+		local offersTab = tab == "Offers"
+		local room = if offersTab then trayWidth + Ui.GAP else nil
+		local row = if offersTab then TRAY_TILE else nil
+		local barHeight = bar.layout(width, 0, false, room, row)
 		local barY = size.Y - Ui.PAD - barHeight
-		bar.layout(width, barY)
+		bar.layout(width, barY, false, room, row)
+		local trayX = width - Ui.PAD - trayWidth
+		trayLabel.Position = UDim2.fromOffset(trayX, barY)
+		trayLabel.Size = UDim2.fromOffset(TRAY_LABEL, TRAY_TILE)
+		for spot, tile in trayTiles do
+			tile.button.Position =
+				UDim2.fromOffset(trayX + TRAY_LABEL + Ui.GAP + (spot - 1) * (TRAY_TILE + Ui.GAP), barY)
+		end
 		local body = barY - Ui.GAP - top
 		swap.place(0, top, width, body)
 		-- Offers in a row, then the reroll, a gap apart.

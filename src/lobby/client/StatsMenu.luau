@@ -44,16 +44,16 @@ function StatsMenu.new(gui: ScreenGui): Menu
 	Ui.scaled(menu)
 	local close = Ui.closeButton(menu)
 	local lifetimeTab = Ui.button(menu, "Lifetime", "Lifetime")
-	lifetimeTab.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
+	lifetimeTab.Position = UDim2.fromOffset(Ui.PAD, Ui.TAB_Y)
 	lifetimeTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 	local lastTab = Ui.button(menu, "LastMatch", "Last Match")
-	lastTab.Position = UDim2.fromOffset(Ui.PAD + TAB_WIDTH + Ui.GAP, Ui.PAD)
+	lastTab.Position = UDim2.fromOffset(Ui.PAD + TAB_WIDTH + Ui.GAP, Ui.TAB_Y)
 	lastTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 	local body = Instance.new("Frame")
 	body.Name = "Body"
 	body.BackgroundTransparency = 1
-	body.Position = UDim2.fromOffset(0, Ui.HEADER)
-	body.Size = UDim2.new(1, 0, 1, -Ui.HEADER)
+	body.Position = UDim2.fromOffset(0, Ui.TAB_HEADER)
+	body.Size = UDim2.new(1, 0, 1, -Ui.TAB_HEADER)
 	body.Parent = menu
 	local stats = StatsPanel.new(body)
 

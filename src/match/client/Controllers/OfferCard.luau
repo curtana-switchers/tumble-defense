@@ -1,6 +1,6 @@
 --!strict
--- The contextual offer card (Offers): a small panel on the left edge while the player's Offer attribute shows
--- one, with a button per product (RequestTakeOffer), a bar running down to OfferEndsAt and an X that hides it.
+-- The contextual offer card (Offers): a small panel on the right edge while the player's Offer attribute shows
+-- one in the build phase (never in combat, user 2026-11-07), with a button per product (RequestTakeOffer), a bar running down to OfferEndsAt and an X that hides it.
 -- While the team's Overclock already runs, its offer says so and its button asks for a second press to extend it.
 -- It never takes the cursor or blocks play. Other controllers report the moments an offer may show at
 -- (`report`, RequestOfferMoment); the server decides. Phone-first: the title beside the X, the line under them, the
@@ -100,16 +100,6 @@ local OfferCard = {}
 
 local reportMoment: RemoteEvent? = nil
 local reportedAt: { [string]: number } = {}
--- How far down the HUD's left column reaches, in screen pixels (MatchHud).
-local belowY: () -> number = function()
-	return 0
-end
-
--- The card stays below `getter()` screen pixels from the safe area's top.
-function OfferCard.below(getter: () -> number)
-	belowY = getter
-end
-
 -- Tells the server moment `moment` (an OfferRules.MOMENTS key) just happened.
 function OfferCard.report(moment: string)
 	assert(OfferRules.MOMENTS[moment], `Unknown offer moment {moment}`)
@@ -132,12 +122,13 @@ function OfferCard.start()
 
 	local gui = Ui.screen("OfferCard", 8)
 	gui.Enabled = false
-	-- On the left edge, clear of every menu: the trap bar and defense card are at the bottom, the HUD's top bar top
-	-- centre, the shop and loadout centred (leaving the left edge free at any scale). Left middle, but never over
-	-- the HUD's left column (`below`); on touch screens right under it, above the thumbstick.
+	-- On the right edge, clear of every menu: the trap bar and defense card are at the bottom, the HUD's top bar top
+	-- centre, the shop and loadout centred (leaving the right edge free at any scale). Right middle, but never over
+	-- the top right buttons; on touch screens right under them, above the touch buttons (user 2026-11-07: right side).
 	local spot = Instance.new("Frame")
 	spot.Name = "Spot"
 	spot.BackgroundTransparency = 1
+	spot.AnchorPoint = Vector2.new(1, 0)
 	spot.Parent = gui
 	Ui.scaled(spot)
 	spot.Size = UDim2.fromOffset(WIDTH, 0)
@@ -222,7 +213,7 @@ function OfferCard.start()
 			and left > 0
 			and hidden ~= endsAt
 			and player:GetAttribute(MatchRules.ATTR.InMatch) == true
-			and (phase == "Build" or phase == "Combat")
+			and phase == "Build"
 		if not gui.Enabled or not view then
 			return
 		end
@@ -249,12 +240,12 @@ function OfferCard.start()
 			end
 		end
 		fill.Size = UDim2.fromScale(math.clamp(left / OfferRules.timing(offer).duration, 0, 1), 1)
-		-- Under the HUD's left column (left middle with a mouse), but never past the screen's bottom.
-		local under = belowY() + Ui.GAP
+		-- Under the top right buttons (right middle with a mouse), but never past the screen's bottom.
+		local under = Ui.topRightBottom()
 		local middle = (gui.AbsoluteSize.Y - panel.AbsoluteSize.Y) / 2
 		local lowest = gui.AbsoluteSize.Y - Ui.MARGIN - panel.AbsoluteSize.Y
 		local y = if Ui.touchOnly() then under else math.max(middle, under)
-		spot.Position = UDim2.fromOffset(Ui.MARGIN, math.floor(math.max(0, math.min(y, lowest))))
+		spot.Position = UDim2.new(1, -Ui.MARGIN, 0, math.floor(math.max(0, math.min(y, lowest))))
 	end)
 end
 

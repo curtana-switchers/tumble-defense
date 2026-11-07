@@ -83,13 +83,13 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	Ui.scaled(menu)
 	local close = Ui.closeButton(menu)
 	local themesTab = Ui.button(menu, "Themes", "Themes")
-	themesTab.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
+	themesTab.Position = UDim2.fromOffset(Ui.PAD, Ui.TAB_Y)
 	themesTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 	local emotesTab = Ui.button(menu, "Emotes", "Emotes")
-	emotesTab.Position = UDim2.fromOffset(Ui.PAD + TAB_WIDTH + Ui.GAP, Ui.PAD)
+	emotesTab.Position = UDim2.fromOffset(Ui.PAD + TAB_WIDTH + Ui.GAP, Ui.TAB_Y)
 	emotesTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 	local passesTab = Ui.button(menu, "Passes", "Passes")
-	passesTab.Position = UDim2.fromOffset(Ui.PAD + 2 * (TAB_WIDTH + Ui.GAP), Ui.PAD)
+	passesTab.Position = UDim2.fromOffset(Ui.PAD + 2 * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
 	passesTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 
 	local function owned(): { string }
@@ -116,7 +116,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 
 	-- Themes: one section per theme, a card per product.
 	local themes = Ui.scroller(menu, "ThemeList")
-	themes.Position = UDim2.fromOffset(0, Ui.HEADER)
+	themes.Position = UDim2.fromOffset(0, Ui.TAB_HEADER)
 	type Card = { key: string, button: TextButton }
 	local cards: { Card } = {}
 	local showDetail: (key: string) -> ()
@@ -187,7 +187,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	local detail = Instance.new("Frame")
 	detail.Name = "Detail"
 	detail.BackgroundTransparency = 1
-	detail.Position = UDim2.fromOffset(0, Ui.HEADER)
+	detail.Position = UDim2.fromOffset(0, Ui.TAB_HEADER)
 	detail.Visible = false
 	detail.Parent = menu
 	local back = Ui.button(detail, "Back", "Back", "Body")
@@ -281,7 +281,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 
 	-- Emotes: a card each, EMOTE_COLUMNS to a row.
 	local emoteList = Ui.scroller(menu, "EmoteList")
-	emoteList.Position = UDim2.fromOffset(0, Ui.HEADER)
+	emoteList.Position = UDim2.fromOffset(0, Ui.TAB_HEADER)
 	type EmoteCard = { id: string, button: TextButton }
 	local emoteCards: { EmoteCard } = {}
 	local emoteEach = (WIDTH - 2 * Ui.PAD - (EMOTE_COLUMNS - 1) * Ui.GAP) / EMOTE_COLUMNS
@@ -326,7 +326,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 
 	-- Passes: a row each.
 	local passes = Ui.scroller(menu, "PassList")
-	passes.Position = UDim2.fromOffset(0, Ui.HEADER)
+	passes.Position = UDim2.fromOffset(0, Ui.TAB_HEADER)
 	local passButtons: { [string]: TextButton } = {}
 	for i, key in PASSES do
 		local top = (i - 1) * (PASS_ROW + Ui.GAP)
@@ -437,7 +437,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	local function fit()
 		local height = math.min(MAX_HEIGHT, Ui.fitHeight())
 		menu.Size = UDim2.fromOffset(WIDTH, height)
-		local body = height - Ui.HEADER - Ui.PAD
+		local body = height - Ui.TAB_HEADER - Ui.PAD
 		themes.Size = UDim2.fromOffset(WIDTH, body)
 		passes.Size = UDim2.fromOffset(WIDTH, body)
 		emoteList.Size = UDim2.fromOffset(WIDTH, body)

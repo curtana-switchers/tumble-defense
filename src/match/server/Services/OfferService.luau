@@ -6,6 +6,8 @@
 -- Repair All at a build phase's start to a player with Config.REPAIR_ALL.minDefenses of their own defenses to fix
 -- and the coins for all of them (`onBuild`), the Regen Tonic the first time in a run a player's HP falls to
 -- Config.REGEN_TONIC.low (PlayerService.onHurt).
+-- No offer shows in combat (user 2026-11-07: they interrupt play): one that comes up then waits for the next build
+-- phase (`held`, shown first there), and one still showing closes when combat starts.
 -- RequestTakeOffer prompts one of the showing offer's products (Marketplace); their receipts grant:
 -- CoinPouch coins for the buyer, TeamPouch the same for every player in the match (OfferRules.pouchCoins),
 -- SpeedBoots a Speed buff (Config.SPEED_BOOTS) for the run and the player's SpeedBoots attribute, Overclock
@@ -49,6 +51,8 @@ local overclock = OfferRules.overclock()
 -- True once the Core-low Overclock offer showed this run; the players offered the Regen Tonic this run, by UserId.
 local coreLowOffered = false
 local tonicOffered: { [number]: true } = {}
+-- The offer that came up for a player in combat, shown at the next build phase.
+local held: { [Player]: string } = {}
 -- Bumped by every change to the running timer, so a stale end check does nothing.
 local overclockRun = 0
 
@@ -84,10 +88,15 @@ local function suits(player: Player, key: string): boolean
 	return true
 end
 
-local function showIfSuits(player: Player, key: string)
-	if suits(player, key) then
-		Offers.show(player, key)
+-- Shows offer `key` if it suits `player`, or holds it for the next build phase in combat. True when shown or held.
+local function showIfSuits(player: Player, key: string): boolean
+	if not suits(player, key) then
+		return false
+	elseif match.phase() == "Combat" then
+		held[player] = held[player] or key
+		return true
 	end
+	return Offers.show(player, key)
 end
 
 -- Publishes the Overclock timer and puts its modifier on the defenses while it runs; ends it when it runs out.
@@ -123,6 +132,12 @@ function OfferService.onPhase(phase: Types.MatchPhase)
 	local now = workspace:GetServerTimeNow()
 	if phase == "Combat" then
 		OfferRules.resumeOverclock(overclock, now)
+		for _, player in match.players() do
+			local showing = player:GetAttribute(OfferRules.ATTR.Offer)
+			if typeof(showing) == "string" then
+				Offers.close(player, showing)
+			end
+		end
 	elseif phase == "Ended" then
 		overclock = OfferRules.overclock()
 	else
@@ -134,6 +149,11 @@ end
 -- A new build phase: the first one offers Speed Boots, one before a boss wave (`boss`) Overclock.
 function OfferService.onBuild(players: { Player }, wave: number, boss: boolean)
 	for _, player in players do
+		local waiting = held[player]
+		held[player] = nil
+		if waiting then
+			showIfSuits(player, waiting)
+		end
 		if wave == 1 then
 			showIfSuits(player, "SpeedBoots")
 		elseif boss then
@@ -156,10 +176,10 @@ end
 
 -- `player`'s HP fell to `hp` of `maxHp`: the first time this run it is low, the Regen Tonic is offered.
 local function onHurt(player: Player, hp: number, maxHp: number)
-	if tonicOffered[player.UserId] or hp > maxHp * Config.REGEN_TONIC.low or not suits(player, "RegenTonic") then
+	if tonicOffered[player.UserId] or hp > maxHp * Config.REGEN_TONIC.low then
 		return
 	end
-	if Offers.show(player, "RegenTonic") then
+	if showIfSuits(player, "RegenTonic") then
 		tonicOffered[player.UserId] = true
 	end
 end
@@ -170,6 +190,7 @@ function OfferService.add(player: Player, boots: boolean)
 end
 
 function OfferService.remove(player: Player)
+	held[player] = nil
 	player:SetAttribute(OfferRules.ATTR.SpeedBoots, nil)
 end
 

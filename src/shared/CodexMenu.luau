@@ -157,10 +157,10 @@ function CodexMenu.start(options: Options?)
 	local views: { TabView } = {}
 	for at, tab in TABS do
 		local button = Ui.button(panel, tab.name, tab.name)
-		button.Position = UDim2.fromOffset(Ui.PAD + (at - 1) * (TAB_WIDTH + Ui.GAP), Ui.PAD)
+		button.Position = UDim2.fromOffset(Ui.PAD + (at - 1) * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
 		button.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 		local list = Ui.scroller(panel, `{tab.name}List`)
-		list.Position = UDim2.fromOffset(0, Ui.HEADER)
+		list.Position = UDim2.fromOffset(0, Ui.TAB_HEADER)
 		local view: TabView = { button = button, list = list, titles = {}, entries = {} }
 		for index, group in tab.groups do
 			local title = Ui.label(list, `Group{index}`, group.title, "Small")
@@ -190,7 +190,7 @@ function CodexMenu.start(options: Options?)
 	local function layout(size: Vector2)
 		local each = (size.X - 3 * Ui.PAD - Ui.GAP) / 2
 		for _, view in views do
-			view.list.Size = UDim2.fromOffset(size.X, size.Y - Ui.HEADER - Ui.PAD)
+			view.list.Size = UDim2.fromOffset(size.X, size.Y - Ui.TAB_HEADER - Ui.PAD)
 			local y = 0
 			for index, title in view.titles do
 				title.Position = UDim2.fromOffset(Ui.PAD, y)

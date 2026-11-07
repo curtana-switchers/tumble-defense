@@ -676,6 +676,11 @@ end
 
 -- Where a phone-first menu's content starts: under its header row (the X on its right).
 Ui.HEADER = Ui.PAD + Ui.TOUCH + Ui.GAP
+-- Menus whose header row runs under their title plaque (tabs) start it this much lower, clear of the plaque
+-- (user 2026-11-07): the row's top and the content's top under it.
+Ui.UNDER_PLAQUE = 10
+Ui.TAB_Y = Ui.PAD + Ui.UNDER_PLAQUE
+Ui.TAB_HEADER = Ui.HEADER + Ui.UNDER_PLAQUE
 
 export type Check = {
 	button: TextButton,

@@ -48,8 +48,9 @@ export type State = {
 
 export type Bar = {
 	-- Lays the status pill (none with `noStatus`) and bar out across a menu `width` pixels wide, from `y` down;
-	-- returns their height.
-	layout: (width: number, y: number, noStatus: boolean?) -> number,
+	-- returns their height. The pill's row can keep `statusRoom` pixels free at its right and be `rowHeight` tall
+	-- (the pill centred in it), for the shop's tray.
+	layout: (width: number, y: number, noStatus: boolean?, statusRoom: number?, rowHeight: number?) -> number,
 	update: (state: State) -> (),
 	-- Flies form `id`'s picture from `from` (a button in the same menu) into slot `slot`.
 	fly: (from: GuiObject, id: string, slot: number) -> (),
@@ -219,10 +220,11 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 	end
 
 	local shownIcon = 0
-	local function layout(width: number, y: number, noStatus: boolean?): number
+	local function layout(width: number, y: number, noStatus: boolean?, statusRoom: number?, rowHeight: number?): number
+		local row = math.max(STATUS_HEIGHT, rowHeight or 0)
 		status.Visible = not noStatus
-		status.Position = UDim2.fromOffset(Ui.PAD, y)
-		status.Size = UDim2.new(1, -2 * Ui.PAD, 0, STATUS_HEIGHT)
+		status.Position = UDim2.fromOffset(Ui.PAD, y + math.floor((row - STATUS_HEIGHT) / 2))
+		status.Size = UDim2.new(1, -2 * Ui.PAD - (statusRoom or 0), 0, STATUS_HEIGHT)
 		local groupGap = if Ui.touchOnly() then TOUCH_GROUP_GAP else GROUP_GAP
 		local frameWidth = width - 2 * Ui.PAD
 		local inner = frameWidth - 2 * Ui.PAD
@@ -241,7 +243,7 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 			x += each + Ui.GAP + (if slot == WEAPON then groupGap else 0)
 		end
 		local frameHeight = slotY + iconSize + 2 + NAME_HEIGHT + 2
-		local frameY = y + (if noStatus then 0 else STATUS_HEIGHT + 4)
+		local frameY = y + (if noStatus then 0 else row + 4)
 		frame.Position = UDim2.fromOffset(Ui.PAD, frameY)
 		frame.Size = UDim2.fromOffset(frameWidth, frameHeight)
 		return frameY + frameHeight - y

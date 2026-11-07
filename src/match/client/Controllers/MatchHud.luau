@@ -10,7 +10,9 @@
 -- the build phase when the coming wave brings a boss (BossNext), and in combat the boss's name and HP bar while
 -- one is out, and while the team's Overclock has time left (OfferRules) its combat time left and buyer (paused
 -- outside combat). The shop opens below all that (`bottom`); other menus stay under the top bar (Ui.setTopReserve).
--- A banner announces each wave and each cleared wave.
+-- A banner announces each wave and each cleared wave. The build phase's last Config.BUILD_ALL_READY_COUNTDOWN seconds
+-- count down in big text over it: "Match starting in 3..." before wave 1, "Wave N starting in 3..." later (user
+-- 2026-11-07).
 -- The Menu button in the top right bar opens the match menu: Perks (key Z, PerksView), Stats (key Tab held,
 -- StatsView), the Codex (CodexMenu: what every icon means) and Surrender (key P), which asks in the confirm box before it starts a vote (RequestSurrender).
 -- With a keyboard (and the Key hints setting on) the same three are listed with their keys in the bottom right
@@ -32,7 +34,6 @@ local EmoteWheel = require(ReplicatedStorage.Shared.EmoteWheel)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
-local OfferCard = require(script.Parent.OfferCard)
 local OfferRules = require(ReplicatedStorage.Shared.OfferRules)
 local PerksView = require(script.Parent.PerksView)
 local StatsView = require(script.Parent.StatsView)
@@ -273,6 +274,13 @@ function MatchHud.start()
 	banner.Position = UDim2.fromScale(0.5, 0.42)
 	banner.Size = UDim2.fromOffset(700, 60)
 	Ui.scaled(banner)
+	local countdown = Ui.label(gui, "Countdown", nil, "Hero")
+	countdown.AnchorPoint = Vector2.new(0.5, 0.5)
+	countdown.Position = UDim2.fromScale(0.5, 0.28)
+	countdown.Size = UDim2.fromOffset(700, 60)
+	countdown.TextColor3 = COLOR.Build
+	countdown.Visible = false
+	Ui.scaled(countdown)
 	local bannerSub = Ui.label(banner, "Sub", nil, "Title")
 	bannerSub.Position = UDim2.fromOffset(0, 60)
 	bannerSub.Size = UDim2.new(1, 0, 0, 32)
@@ -283,10 +291,6 @@ function MatchHud.start()
 			return 0
 		end
 		return top.AbsolutePosition.Y + top.AbsoluteSize.Y - gui.AbsolutePosition.Y + Ui.GAP
-	end)
-	-- The offer card goes under the left column.
-	OfferCard.below(function()
-		return if gui.Enabled then left.AbsolutePosition.Y + left.AbsoluteSize.Y - gui.AbsolutePosition.Y else 0
 	end)
 
 	-- The match menu, opened by the Menu button in the top right bar: the close X alone in the header row, Perks
@@ -560,6 +564,17 @@ function MatchHud.start()
 			end
 		else
 			timerTag.set("Skull", tostring(number(state, ATTR.EnemiesLeft)))
+		end
+		local secondsLeft = MatchRules.secondsLeft(endsAt, time)
+		countdown.Visible = isBuild
+			and not inRange
+			and endsAt > 0
+			and secondsLeft > 0
+			and secondsLeft <= Config.BUILD_ALL_READY_COUNTDOWN
+		if countdown.Visible then
+			countdown.Text = if wave <= 1
+				then `Match starting in {secondsLeft}...`
+				else `Wave {wave} starting in {secondsLeft}...`
 		end
 
 		local hp, maxHp = number(state, ATTR.CoreHp), number(state, ATTR.CoreMaxHp)
