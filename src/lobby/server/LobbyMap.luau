@@ -16,6 +16,7 @@
 local GeometryService = game:GetService("GeometryService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 
@@ -174,17 +175,19 @@ local SPOKES: { Spoke } = {
 
 local model: Model
 
--- Spoke `spec` as built: a closed map spoke ("Map1" to "Map3") that a Survival map claims (MapRules spoke) opens for
--- it, with its title, icon and banner.
+-- Spoke `spec` as built: a closed map spoke ("Map1" to "Map3") that holds a Survival map (MapRules.inSpoke) opens,
+-- titled with its map numbers (MAPS 1-4), its icon and banner its first map's.
 local function opened(spec: Spoke): Spoke
 	local info = if spec.fill == "Closed" then MapRules.inSpoke(spec.name)[1] else nil
-	if not info then
+	local index = table.find(Config.MAP_SPOKES, spec.name)
+	if not info or not index then
 		return spec
 	end
+	local first = (index - 1) * Config.MAP_PADS + 1
 	return {
 		name = spec.name,
 		angle = spec.angle,
-		title = info.title,
+		title = `MAPS {first}-{first + Config.MAP_PADS - 1}`,
 		icon = info.icon,
 		fill = "Map",
 		banner = { color = info.color, icon = info.icon },
@@ -405,8 +408,41 @@ local function stall(
 	return counter
 end
 
+-- A pad's sign (`name`, QueuePad writes a queue pad's Note) on two posts `side` studs right of the spoke's axis and
+-- `out` from the hub's centre, facing the hub, high enough to walk under.
+local function padSign(
+	parent: Instance,
+	frame: CFrame,
+	name: string,
+	side: number,
+	out: number,
+	title: string,
+	icon: string?,
+	note: string
+)
+	signBoard(
+		parent,
+		name,
+		at(frame, side, SPOKE_FLOOR + 7.5, out) * CFrame.Angles(0, math.pi, 0),
+		Vector3.new(10, 3, 0.4),
+		title,
+		icon,
+		note
+	)
+	for _, post in { -1, 1 } do
+		part(
+			parent,
+			"SignPost",
+			at(frame, side + post * 5.3, SPOKE_FLOOR + 4.75, out),
+			Vector3.new(0.6, 9.5, 0.6),
+			BEAM
+		)
+	end
+end
+
 -- A 12-stud queue pad for `mode` (a Survival one for `map`, its Map attribute), its centre `side` studs right of the
 -- spoke's axis (a bay) and `out` from the hub's centre (default: mid-spoke). Named `<map>Pad`, else `<mode>Pad`.
+-- Its sign (`<pad name>Sign`) stands past its far edge, or before its near one when `signNear`.
 local function queuePad(
 	parent: Instance,
 	frame: CFrame,
@@ -414,41 +450,46 @@ local function queuePad(
 	color: Color3,
 	side: number,
 	out: number?,
-	map: string?
+	map: string?,
+	signNear: boolean?
 )
 	local name = `{map or mode}Pad`
+	local middle = out or RIM + LENGTH * 0.55
 	local pad = part(
 		parent,
 		name,
-		at(frame, side, SPOKE_FLOOR + 0.5, out or RIM + LENGTH * 0.55),
+		at(frame, side, SPOKE_FLOOR + 0.5, middle),
 		Vector3.new(12, 1, 12),
 		{ color = color, material = Enum.Material.Neon }
 	)
 	pad:AddTag("QueuePad")
 	pad:SetAttribute("Mode", mode)
 	pad:SetAttribute("Map", map)
-	-- Its sign (`<pad name>Sign`, QueuePad writes its Note) on two posts past the pad's far edge, facing the hub,
-	-- high enough to walk under.
-	local back = (out or RIM + LENGTH * 0.55) + 6.5
-	local facingHub = CFrame.Angles(0, math.pi, 0)
-	signBoard(
+	padSign(
 		parent,
+		frame,
 		`{name}Sign`,
-		at(frame, side, SPOKE_FLOOR + 7.5, back) * facingHub,
-		Vector3.new(10, 3, 0.4),
+		side,
+		middle + (if signNear then -6.5 else 6.5),
 		PartyRules.modeTitle(mode, map),
 		nil,
 		"Step on to play"
 	)
-	for _, post in { -1, 1 } do
-		part(
-			parent,
-			"SignPost",
-			at(frame, side + post * 5.3, SPOKE_FLOOR + 4.75, back),
-			Vector3.new(0.6, 9.5, 0.6),
-			BEAM
-		)
-	end
+end
+
+-- Map spoke pad slot `slot` (1 to Config.MAP_PADS): in front of a side window, the near pair first, left before
+-- right; its sign before its near edge, facing the hub (seen from the axis, the near signs don't hide the far ones).
+local SLOT_SIDE = HALF - WALL / 2 - 1 - 6 -- a slot's middle from the axis: 1 stud clear of the wall
+local function slotSpot(slot: number): (number, number)
+	local row = math.ceil(slot / 2)
+	return (if slot % 2 == 1 then -1 else 1) * SLOT_SIDE, WINDOW_OUT[row]
+end
+
+-- An empty pad slot: a dull slab where a pad will go and a locked "coming soon" sign (no QueuePad).
+local function lockedSlot(parent: Instance, frame: CFrame, slot: number)
+	local side, out = slotSpot(slot)
+	part(parent, `Slot{slot}Locked`, at(frame, side, SPOKE_FLOOR + 0.5, out), Vector3.new(12, 1, 12), PILLAR_LOOK)
+	padSign(parent, frame, `Slot{slot}Sign`, side, out - 6.5, "NEW MAP", "Lock", "Coming soon")
 end
 
 -- A closed spoke's metal roller shutter at `out`, between the side walls' inner faces and under their tops: the
@@ -713,16 +754,24 @@ local function spoke(spec: Spoke)
 	end
 
 	if spec.fill == "Range" then
-		-- The test levels: the Testing Range in the left bay, a test map (Tinker's Keep, MapRules spoke "Range") in
+		-- The test levels: the Testing Range in the left bay, a test map (Tinker's Keep, MapRules "Range") in
 		-- the right.
 		queuePad(wing, frame, "Range", Color3.fromRGB(138, 90, 215), -BAY)
 		for _, info in MapRules.inSpoke("Range") do
 			queuePad(wing, frame, "Survival", Color3.fromHex(info.color), BAY, nil, info.id)
 		end
 	elseif spec.fill == "Map" then
-		-- An open map spoke: its map's pad in the middle.
-		local info = MapRules.inSpoke(spec.name)[1]
-		queuePad(wing, frame, "Survival", Color3.fromHex(info.color), 0, nil, info.id)
+		-- An open map spoke: its maps' pads in its slots, in unlock order, the rest locked.
+		local maps = MapRules.inSpoke(spec.name)
+		for slot = 1, Config.MAP_PADS do
+			local info = maps[slot]
+			if info then
+				local side, out = slotSpot(slot)
+				queuePad(wing, frame, "Survival", Color3.fromHex(info.color), side, out, info.id, true)
+			else
+				lockedSlot(wing, frame, slot)
+			end
+		end
 	elseif spec.fill == "Vip" then
 		vipLounge(wing, frame)
 		-- The VIP gate, where a closed spoke's gate stands (the lounge's carpet starts behind it).

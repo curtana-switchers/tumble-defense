@@ -25,8 +25,8 @@ export type MatchMode = "Survival" | "Range" | "Training"
 export type MapInfo = {
 	id: string,
 	title: string,
-	-- The lobby spoke its pad stands in: "Map1" to "Map3", or "Range" (the Test Levels spoke's right bay).
-	spoke: "Map1" | "Map2" | "Map3" | "Range",
+	-- A test level (its pad in the Test Levels spoke's right bay), not one of the map spokes' maps.
+	test: boolean?,
 	-- Its spoke banner's and pad's colour (hex) and banner icon (an Icons kind).
 	color: string,
 	icon: string,
