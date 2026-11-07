@@ -2,9 +2,11 @@
 -- Survival waves per map (Config.SURVIVAL_MAPS). A run plays the first ones its difficulty's rounds ask for
 -- (MatchRules.waveCount: 10 / 20 / 30, at most all of them) and clearing the last of those wins; a campaign map
 -- has 30, the test map 10. Every 10th wave's boss and its Mini 2 before come on top (BossRules.waveBoss), so those
--- waves send a lighter escort. Server-only, so clients can't read what's coming.
+-- waves send a lighter escort. Flyers join from wave Config.FLYING.fromWave (end of file). Server-only, so clients
+-- can't read what's coming.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local waves: { [string]: { Types.Wave } } = {
@@ -401,5 +403,25 @@ waves.CastleKeep = {
 		{ kind = "Orc", count = 1, interval = 0, delay = 10, elite = true },
 	},
 }
+
+-- Flyers (Config.FLYING, user 2026-11-07): from wave `fromWave` every map's waves get a group of Glider Goblins, a
+-- share of the wave's other enemies growing from `shareFrom` to `shareTo` by wave `toWave` (at least `least`),
+-- one every 2 seconds from `delay`.
+local FLYING = Config.FLYING
+for _, list in waves do
+	for index, wave in list do
+		if index < FLYING.fromWave then
+			continue
+		end
+		local others = 0
+		for _, group in wave do
+			others += group.count
+		end
+		local alpha = math.clamp((index - FLYING.fromWave) / (FLYING.toWave - FLYING.fromWave), 0, 1)
+		local share = FLYING.shareFrom + (FLYING.shareTo - FLYING.shareFrom) * alpha
+		local count = math.max(FLYING.least, math.floor(others * share + 0.5))
+		table.insert(wave, { kind = "GliderGoblin", count = count, interval = 2, delay = FLYING.delay })
+	end
+end
 
 return waves

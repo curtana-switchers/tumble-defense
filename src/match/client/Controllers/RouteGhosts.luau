@@ -1,8 +1,9 @@
 --!strict
 -- Route ghosts: in the build phase (not in the test range), see-through ordinary enemies (not bosses, Ranged or Casters) walk each route new enemies take (the Enemies folder's WalkRoutes) from its
 -- spawn to the Core on a loop, one every Config.ROUTE_GHOST_SPACING studs, so players see where enemies will
--- go. They fade in at the spawn and out at the Core, and start over when the routes change. Local only; the
--- Route ghosts setting (PlayerSettings) turns them off.
+-- go. Flyers' air lanes (AirRoutes) get see-through flyers up at their flying height, in their own colour
+-- (Config.ROUTE_GHOST_AIR_COLOR), further apart. They fade in at the spawn and out at the Core, and start over when
+-- the routes change. Local only; the Route ghosts setting (PlayerSettings) turns them off.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -14,16 +15,21 @@ local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Types = require(ReplicatedStorage.Shared.Types)
 
--- The ordinary enemy kinds (no bosses, Ranged or Casters), in a fixed order.
+-- The ordinary enemy kinds (no bosses, Ranged, Casters or flyers) and the flyers, in a fixed order.
 local KINDS: { Types.EnemyKind } = {}
+local FLYERS: { Types.EnemyKind } = {}
 for kind, stats in Config.ENEMIES do
-	if not stats.boss and not stats.bow and not stats.spells then
+	if stats.flying then
+		table.insert(FLYERS, kind :: Types.EnemyKind)
+	elseif not stats.boss and not stats.bow and not stats.spells then
 		table.insert(KINDS, kind :: Types.EnemyKind)
 	end
 end
 table.sort(KINDS)
+table.sort(FLYERS)
 local TURN_RATE = 10
 local NO_ATTRIBUTES: { [string]: unknown } = {}
+local AIRBORNE: { [string]: unknown } = { [EnemyRules.ATTR.Airborne] = true }
 
 type Ghost = {
 	look: EnemyLook.Look,
@@ -36,6 +42,8 @@ type Ghost = {
 	last: number?,
 	parts: { BasePart },
 	fade: number,
+	-- Up on an air lane.
+	air: boolean,
 }
 
 local RouteGhosts = {}
@@ -62,14 +70,16 @@ function RouteGhosts.start()
 		end
 	end
 
-	local function newGhost(path: Types.EnemyPath, offset: number): Ghost
-		local kind: Types.EnemyKind = KINDS[math.random(#KINDS)]
+	local function newGhost(path: Types.EnemyPath, offset: number, air: boolean): Ghost
+		local kinds = if air then FLYERS else KINDS
+		local kind: Types.EnemyKind = kinds[math.random(#kinds)]
 		local stats = (Config.ENEMIES :: any)[kind] :: Types.EnemyStats
 		local look = EnemyLook.build("RouteGhost", kind, stats)
 		local parts = {}
+		local color = if air then Config.ROUTE_GHOST_AIR_COLOR else Config.ROUTE_GHOST_COLOR
 		for _, part in look.model:GetDescendants() do
 			if part:IsA("BasePart") and part ~= look.root then
-				part.Color = if part.Name == "Pupil" then Color3.new(0.2, 0.25, 0.35) else Config.ROUTE_GHOST_COLOR
+				part.Color = if part.Name == "Pupil" then Color3.new(0.2, 0.25, 0.35) else color
 				part.CastShadow = false
 				table.insert(parts, part)
 			end
@@ -85,6 +95,7 @@ function RouteGhosts.start()
 			last = nil,
 			parts = parts,
 			fade = -1,
+			air = air,
 		}
 		setFade(ghost, 0)
 		look.model.Parent = folder
@@ -104,12 +115,18 @@ function RouteGhosts.start()
 		-- Only the routes new ordinary enemies walk: not the smash routes or older enemies' routes.
 		local attributes = enemyFolder:GetAttributes()
 		local routes = EnemyRules.readField(attributes).routes
-		for _, r in EnemyRules.walkRoutes(attributes) do
-			local path = routes[r]
-			if path and path.length > 0 then
-				local count = math.max(1, math.floor(path.length / Config.ROUTE_GHOST_SPACING))
-				for i = 0, count - 1 do
-					table.insert(ghosts, newGhost(path, path.length * i / count))
+		for _, air in { false, true } do
+			if air and #FLYERS == 0 then
+				continue
+			end
+			local spacing = if air then Config.ROUTE_GHOST_AIR_SPACING else Config.ROUTE_GHOST_SPACING
+			for _, r in EnemyRules.walkRoutes(attributes, air) do
+				local path = routes[r]
+				if path and path.length > 0 then
+					local count = math.max(1, math.floor(path.length / spacing))
+					for i = 0, count - 1 do
+						table.insert(ghosts, newGhost(path, path.length * i / count, air))
+					end
 				end
 			end
 		end
@@ -121,6 +138,9 @@ function RouteGhosts.start()
 			local length = ghost.path.length
 			local distance = ((now - startedAt) * Config.ROUTE_GHOST_SPEED + ghost.offset) % length
 			local position, direction = EnemyRules.sample(ghost.path, distance)
+			if ghost.air then
+				position = EnemyRules.lift(position, nil, nil, now)
+			end
 			if ghost.last and distance < ghost.last then
 				ghost.facing = nil -- back at the spawn
 			else
@@ -141,7 +161,7 @@ function RouteGhosts.start()
 				walked = ghost.walked,
 				moving = true,
 				knocked = false,
-				attributes = NO_ATTRIBUTES,
+				attributes = if ghost.air then AIRBORNE else NO_ATTRIBUTES,
 				time = now,
 			})
 		end

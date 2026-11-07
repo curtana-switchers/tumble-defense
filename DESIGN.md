@@ -286,7 +286,7 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 - Rune ✓: **Barbed** (Spike Tiles, Snare: hits also Bruise, less damage).
 - Thorn Hedge ✓: **Ironbark** (more HP, weaker thorns), **Briar** (stronger thorns, less HP).
 - Lightning Spire ✓: **Long Arc** (chains further, less damage), **Overcharge** (more damage, longer cooldown; any Sentry).
-- Sentry: **Piercing** ✓ (Arrow Tower, Ballista: shots go through 1 more enemy, less damage), **Eagle Eye** ✓ (longer range, longer cooldown), **Skyhunter** (prefers flying, better vertical aim, weaker vs ground), **Boss Hunter** ✓ (shoots Elites and bosses first, +30% damage to them, -10% to others), **Mage Hunter** ✓ (the same for Casters and Ranged).
+- Sentry: **Piercing** ✓ (Arrow Tower, Ballista: shots go through 1 more enemy, less damage), **Eagle Eye** ✓ (longer range, longer cooldown), **Skyhunter** ✓ (shoots flyers first, +40% damage to them, -15% to others, its zone reaches 8 studs higher), **Boss Hunter** ✓ (shoots Elites and bosses first, +30% damage to them, -10% to others), **Mage Hunter** ✓ (the same for Casters and Ranged).
 - Ricochet: **Magnet Core** (impacts pull enemies together; less damage, fewer bounces), **Split Shot** (splits into fragments after its last bounce; less main damage).
 - Jinx Sigil Inscriptions (Jinx Sigil only): **Wobble** (Weakened), **Expose** (Exposed), **Hush** (Hushed).
 
@@ -328,6 +328,8 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 | Medium | Orc ✓ | medium | normal | normal | 2 | |
 | Heavy | Ogre ✓ | high | slow | barely moves | 5 | Needs more stacks to Freeze; Dazes defenses within reach |
 
+**Flying** ✓ (0.5.11.0, user 2026-11-07; numbers in Config.FLYING, provisional): the **Glider Goblin** (light, a goblin under a patched hang-glider). Airborne it flies its own **air lane** about 6 studs up, following the ground routes as if nothing blocked them, so it passes over Barricades, Thorn Hedges, checkpoint gates and floor traps and never attacks; weapons, Sentries, ceiling traps and wall traps at its height reach it. Any direct hit or knock **grounds** it: it drops, then walks the ground routes like any enemy (floor traps, Barricades and gates count again), and once it has spent 4 s unhurt on its feet it takes off again onto the nearest air lane. Waves bring a few from wave 5, growing to about 15% of a wave by wave 30; tutorial run 9 introduces them. Route ghosts show air lanes in gold. Later flyers (ideas, user 2026-11-07): a **Wyvern** (medium: takes several hits before it's grounded, lands hard enough to Stagger) and a **Bat swarm** (clusters of tiny bats; splash counters them).
+
 **Armored** ✓ (modifier, any size): armor pieces with their own HP take damage first; Heavy hits and Rusted double their damage; broken pieces tumble away and pay a bit more. While armored, only Shock and Ice statuses get through. Each piece also resists knocks (Shield 25%, Helmet 15%, Chestplate 35%); at 60% or more a knock only Staggers it in place, so stripping armor brings back the tumbling.
 
 **Enchanted** ✓ (modifier, any size): glows and carries one aura in a radius (overlapping auras don't stack; strongest wins), each with signature particles. Hushed switches the aura off.
@@ -340,7 +342,7 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 | Warding ✓ | Nearby enemies resist statuses (shorter) |
 | Gloom ✓ | Nearby players move slower and deal less damage |
 
-Dares raise how often Armored and Enchanted enemies appear. Planned tags: **Flying**, **Elite**, **Caster**, **Ranged**, **Boss** (a boss designed with the user).
+Dares raise how often Armored and Enchanted enemies appear. Planned tags: **Flying** ✓, **Elite**, **Caster**, **Ranged**, **Boss** (a boss designed with the user).
 
 Agreed 2026-11-02:
 - **Goblin Archer** (Ranged, light): stops within ~30 studs of a player, draws (telegraphed), looses a dodgeable arrow, walks on. Shoots players only.
@@ -386,7 +388,7 @@ A decorated social hub: queue pads (Survival ✓, Versus, Testing Range ✓), gr
 7. Crowd-control diminishing returns apply to every source.
 
 ## Open
-- Enemy roster for Flying; weak spots per enemy; how Flying enemies treat Barricades and floor traps.
+- Weak spots per enemy.
 - How Endless picks its maps.
 - Data layer: a library such as ProfileStore or our own (decided in its task).
 - Versus: a run with perks, or a single match.

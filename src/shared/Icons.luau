@@ -94,6 +94,7 @@ export type Kind =
 	| "Shield"
 	| "Caster"
 	| "Ranged"
+	| "Flying"
 	| "AimFirst"
 	| "Stop"
 	-- Enemy traits (Types.TraitId).
@@ -943,6 +944,20 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			s(0.56, 0.5, 0.64, 0.07, STEEL, 0.4),
 			s(0.82, 0.44, 0.18, 0.08, STEEL, 0.4, 40),
 			s(0.82, 0.56, 0.18, 0.08, STEEL, 0.4, -40),
+		},
+	},
+	-- Flying: a white feathered wing, its feathers fanned and edged in sky blue.
+	Flying = {
+		filled = {
+			s(0.36, 0.3, 0.56, 0.2, COLOR.Cream, 0.5, -32),
+			s(0.5, 0.48, 0.74, 0.17, COLOR.Cream, 0.5, -14),
+			s(0.52, 0.64, 0.68, 0.16, COLOR.Cream, 0.5, 2),
+			s(0.5, 0.79, 0.54, 0.15, COLOR.Cream, 0.5, 18),
+		},
+		details = {
+			s(0.56, 0.5, 0.48, 0.04, ICE_DEEP, 0.5, -14),
+			s(0.58, 0.65, 0.44, 0.04, ICE_DEEP, 0.5, 2),
+			s(0.55, 0.8, 0.34, 0.04, ICE_DEEP, 0.5, 18),
 		},
 	},
 	-- AimFirst: a steel crosshair with a red dot (shoots these first).

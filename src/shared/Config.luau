@@ -238,6 +238,22 @@ Config.ENEMIES = {
 			reach = 45,
 		},
 	},
+	-- Flying (DESIGN: Flying, user 2026-11-07): a goblin on a patched hang-glider. Airborne it flies its own air
+	-- lane over Barricades, gates and floor traps; any direct hit or knock grounds it (FLYING).
+	GliderGoblin = {
+		maxHp = 35,
+		speed = 16,
+		coreDamage = 1,
+		size = 2.5,
+		knockback = 1.6,
+		attackDamage = 5,
+		attackReach = 2,
+		attackCooldown = 1,
+		buildUp = 1,
+		reward = 16,
+		color = Color3.fromRGB(150, 200, 85),
+		flying = true,
+	},
 	-- Caster: a robed Orc with a staff; each rolls a school (SPELLS) shown by its robe colour.
 	OrcShaman = {
 		maxHp = 90,
@@ -1290,6 +1306,26 @@ Config.ROUTE_GHOST_SPACING = 40
 Config.ROUTE_GHOST_FADE = 4
 Config.ROUTE_GHOST_TRANSPARENCY = 0.65
 Config.ROUTE_GHOST_COLOR = Color3.fromRGB(190, 225, 255)
+-- Flyers' air lanes show as ghosts in this colour, one every ROUTE_GHOST_AIR_SPACING studs.
+Config.ROUTE_GHOST_AIR_COLOR = Color3.fromRGB(255, 225, 150)
+Config.ROUTE_GHOST_AIR_SPACING = 60
+-- Flying enemies (DESIGN: Flying; EnemyService, EnemyRules.lift). Airborne, a flyer's body floats `height` studs
+-- over its air lane (the walk grid's routes with nothing blocking: over Barricades, hedges and gates). A direct
+-- hit or a knock grounds it: it drops, walks the ground routes like any enemy and flies again once it has walked
+-- `grounded` seconds unhurt, rising over `rise` seconds onto the nearest air lane. Waves (SurvivalWaves) add
+-- flyers from wave `fromWave`: `shareFrom` of the wave's other enemies there, growing to `shareTo` by wave
+-- `toWave`, at least `least`, spread over the wave from `delay` seconds.
+Config.FLYING = table.freeze({
+	height = 6,
+	rise = 0.8,
+	grounded = 4,
+	fromWave = 5,
+	toWave = 30,
+	shareFrom = 0.06,
+	shareTo = 0.15,
+	least = 2,
+	delay = 4,
+})
 
 -- Players.
 Config.PLAYER_MAX_HP = 100
@@ -1740,7 +1776,7 @@ Config.TUTORIAL_RUNS = table.freeze({
 	[9] = {
 		waves = 10,
 		toughness = 0.92,
-		new = {},
+		new = { "GliderGoblin" },
 		bosses = { "Mini", "Full" },
 		hints = {
 			{ wave = 1, phase = "Build", icon = "Trophy", text = "Your last training run: next come the full runs" },
@@ -1755,6 +1791,7 @@ Config.TUTORIAL_CARDS = table.freeze({
 	Shield = { icon = "Armor", text = "New: shields and chestplates · more armor to break" },
 	Swift = { icon = "Aura", text = "New: auras · they help the enemies near them, so kill them first" },
 	OrcShaman = { icon = "Caster", text = "New: Orc Shamans · they cast spells" },
+	GliderGoblin = { icon = "Flying", text = "New: Glider Goblins · they fly over Barricades. Hit one to ground it" },
 	Elite = { icon = "Elite", text = "New: Elites · bigger and tougher, each with a trait" },
 } :: { [string]: Types.TutorialCard })
 -- Titles, by TitleId: their text. One equipped title shows over your head (Common.Titles). Earned from the reward
@@ -3842,6 +3879,15 @@ Config.PERKS = {
 		kind = "Specialization",
 		families = { "Sentry" } :: { Types.DefenseFamily },
 		prey = { tags = { "Elite", "Boss" } :: { Types.EnemyTag }, damage = 1.3, otherwise = 0.9 },
+	},
+	-- Prefers flyers and aims higher (its zone reaches `headroom` studs more), weaker against ground enemies.
+	Skyhunter = {
+		displayName = "Skyhunter",
+		order = 30.3,
+		kind = "Specialization",
+		families = { "Sentry" } :: { Types.DefenseFamily },
+		prey = { tags = { "Flying" } :: { Types.EnemyTag }, damage = 1.4, otherwise = 0.85 },
+		headroom = 8,
 	},
 	Ironbark = {
 		displayName = "Ironbark",

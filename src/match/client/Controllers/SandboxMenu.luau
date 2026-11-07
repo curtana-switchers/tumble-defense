@@ -87,6 +87,9 @@ local function kindIcons(stats: Types.EnemyStats): { Icons.Kind }
 	if stats.bow then
 		table.insert(icons, "Ranged")
 	end
+	if stats.flying then
+		table.insert(icons, "Flying")
+	end
 	if stats.size >= Config.LARGE_ENEMY_SIZE then
 		table.insert(icons, "Big")
 	end

@@ -262,6 +262,13 @@ return function(instance: Instance): Types.Cleanup
 	local walk = ReplicatedStorage:FindFirstChild(FlowField.FOLDER)
 	field.walls = if walk then EnemyRules.readWalls(walk:GetAttributes()) else nil
 	local path = EnemyRules.route(field, instance:GetAttribute(ATTR.Route), instance:GetAttribute(ATTR.Lane))
+	-- A flyer moves between air lanes and ground routes (EnemyService): re-read the routes on a change.
+	local function rereadPath()
+		local walls = field.walls
+		field = EnemyRules.readField(folder:GetAttributes())
+		field.walls = walls
+		path = EnemyRules.route(field, instance:GetAttribute(ATTR.Route), instance:GetAttribute(ATTR.Lane))
+	end
 	local schoolId = instance:GetAttribute(ATTR.School)
 	local spell = if typeof(schoolId) == "string" then (Config.SPELLS :: any)[schoolId] :: Types.SpellStats? else nil
 	local accent = if spell then spell.color elseif bossSize == "Mini" and bossName then stats.color else nil
@@ -423,7 +430,10 @@ return function(instance: Instance): Types.Cleanup
 	local attributeChanged = instance.AttributeChanged:Connect(function(name)
 		local before = attributes[name]
 		attributes[name] = instance:GetAttribute(name)
-		if name == ATTR.Marked then
+		if name == ATTR.Route then
+			rereadPath()
+			planAt = nil
+		elseif name == ATTR.Marked then
 			showStatuses()
 		elseif string.sub(name, 1, 6) == "Status" then
 			showStatuses()
@@ -519,6 +529,15 @@ return function(instance: Instance): Types.Cleanup
 			position, direction = EnemyRules.sample(path, distance)
 			walkDistance = distance
 			phase, spin = "Walk", 0
+			if attributes[ATTR.Airborne] == true then
+				local liftFrom, liftAt = attributes[ATTR.LiftFrom], attributes[ATTR.LiftAt]
+				position = EnemyRules.lift(
+					position,
+					if typeof(liftFrom) == "Vector3" then liftFrom else nil,
+					if typeof(liftAt) == "number" then liftAt else nil,
+					time
+				)
+			end
 		end
 		local walking = phase == "Walk" or phase == "Return"
 		local step = if last then (position - last).Magnitude else 0

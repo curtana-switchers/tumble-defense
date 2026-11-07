@@ -120,8 +120,9 @@ local INFO: { [string]: Info } = {
 	Skull = { name = "Enemies", text = "Any enemy, or a kill" },
 	Caster = { name = "Caster", text = "Casts spells" },
 	Ranged = { name = "Ranged", text = "Shoots from afar" },
+	Flying = { name = "Flying", text = "Flies over Barricades and floor traps until a hit grounds it" },
 	Big = { name = "Big", text = "Large enemies" },
-	Airborne = { name = "Airborne", text = "Flying or sliding from a knock" },
+	Airborne = { name = "Airborne", text = "Flung up or sliding from a knock" },
 	LowHp = { name = "Low HP", text = "Low on health" },
 }
 

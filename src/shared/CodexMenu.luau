@@ -80,7 +80,7 @@ local STATUSES: { Group } = {
 
 local ENEMIES: { Group } = {
 	{ title = "TRAITS", icons = { "Elite", "Boss", "Armor", "Aura", "Marked" } },
-	{ title = "KINDS", icons = { "Skull", "Caster", "Ranged", "Big", "Airborne", "LowHp" } },
+	{ title = "KINDS", icons = { "Skull", "Caster", "Ranged", "Flying", "Big", "Airborne", "LowHp" } },
 }
 
 local TABS: { { name: string, groups: { Group } } } = {

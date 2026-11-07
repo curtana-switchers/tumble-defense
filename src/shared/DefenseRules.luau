@@ -32,8 +32,8 @@ local function flat(vector: Vector3): Vector3
 end
 
 -- The zone of `defense` placed at (x, z) on `grid`, turned `rotation` quarter turns, over a floor at `groundY`.
--- Towers: a cylinder of radius `reach` around the defense, from the floor to Config.TOWER_ZONE_HEADROOM above
--- it. Floor traps: `reach` to each side, Config.TRAP_FLOOR_ZONE_HEIGHT tall. Ceiling traps: `reach` to each
+-- Towers: a cylinder of radius `reach` around the defense, from the floor to Config.TOWER_ZONE_HEADROOM (plus its
+-- `headroom`, Skyhunter) above it. Floor traps: `reach` to each side, Config.TRAP_FLOOR_ZONE_HEIGHT tall. Ceiling traps: `reach` to each
 -- side, down to the floor. Wall traps: the footprint, `reach` straight out of the wall.
 function DefenseRules.zone(
 	grid: Types.Grid,
@@ -47,7 +47,8 @@ function DefenseRules.zone(
 	local across = defense.reach * 2
 	if defense.kind == "Tower" then
 		local center = footprint.Position
-		local low, high = groundY - 1, math.max(center.Y, groundY) + Config.TOWER_ZONE_HEADROOM
+		local low = groundY - 1
+		local high = math.max(center.Y, groundY) + Config.TOWER_ZONE_HEADROOM + (defense.headroom or 0)
 		return {
 			cframe = CFrame.new(center.X, (low + high) / 2, center.Z),
 			size = Vector3.new(across, high - low, across),

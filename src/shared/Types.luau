@@ -44,6 +44,7 @@ export type EnemyKind =
 	| "Ogre"
 	| "GoblinArcher"
 	| "OrcShaman"
+	| "GliderGoblin"
 	| "SiegeTroll"
 	| "WarBoar"
 	| "GoblinWarchief"
@@ -83,6 +84,8 @@ export type EnemyStats = {
 	-- A vehicle (the Siege Engine): knocks don't move it (each Slows it instead), so it is never pitted, and
 	-- statuses never slow it below Config.VEHICLE_MIN_SPEED (stuns and roots only slow it).
 	vehicle: boolean?,
+	-- Flying (Config.FLYING): flies its own air lane until a hit or knock grounds it for a while.
+	flying: boolean?,
 }
 
 -- The bosses (Config.BOSSES; DESIGN: Bosses).
@@ -537,6 +540,8 @@ export type DefenseStats = {
 	stacks: number?,
 	-- Towers only: the enemies it shoots first, and its damage to them and others (Mage Hunter, Boss Hunter).
 	prey: { PerkPrey }?,
+	-- Towers only: studs its zone reaches above Config.TOWER_ZONE_HEADROOM (Skyhunter).
+	headroom: number?,
 	sound: string,
 	-- Played when it is placed; Config.SOUNDS.PlaceSet when nil.
 	placeSound: string?,
@@ -827,7 +832,7 @@ export type PerkId = string
 -- Which slot a perk takes (DESIGN: Threads and perk cards). A weapon holds 1 Technique and 1 Infusion or
 -- Synergy; a trap form holds 2 Specializations; Boons belong to the player and Dares to the team.
 -- What a hunter Specialization looks for (Types.EnemyTag; EnemyRules.tags).
-export type EnemyTag = "Caster" | "Ranged" | "Elite" | "Boss"
+export type EnemyTag = "Caster" | "Ranged" | "Elite" | "Boss" | "Flying"
 
 -- Mage Hunter and Boss Hunter: the tower shoots enemies with any of `tags` first (before Marked ones), dealing
 -- them `damage` times its damage and others `otherwise` times.
@@ -921,6 +926,8 @@ export type PerkStats = {
 	momentum: PerkMomentum?,
 	spellbreak: PerkSpellbreak?,
 	prey: PerkPrey?,
+	-- Skyhunter: studs a tower's zone reaches higher.
+	headroom: number?,
 	buff: { kind: BuffKind, value: number }?,
 	coins: number?,
 	armor: { ArmorId }?,

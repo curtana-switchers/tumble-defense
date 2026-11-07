@@ -1,7 +1,8 @@
 --!strict
 -- Enemy routes for the arena (FlowField): the walk grid from the map, the cells blocking defenses close, and
 -- the routes from every spawn to the Core, handed to EnemyService whenever a blocking defense comes or goes, with
--- the smash routes a smashing boss walks (every blocking cell costs only Config.BOSS_SMASH_COST to go through).
+-- the smash routes a smashing boss walks (every blocking cell costs only Config.BOSS_SMASH_COST to go through)
+-- and the air lanes flyers take (nothing blocks them: Config.FLYING).
 -- A breakable one (Thorn Hedge) only makes its cells cost more, so routes may go through it; a checkpoint gate
 -- (CheckpointService) is breakable at no extra cost. DefenseService asks
 -- `seals` before placing a closed one (Barricade), so some way to the Core always stays open, if only through
@@ -23,6 +24,8 @@ local RouteService = {}
 local grid: FlowField.Grid
 local spawns: { Vector3 } = {}
 local goals: { number } = {}
+-- Flyers' air lanes (Config.FLYING): the routes with nothing blocking, worked out once.
+local airRoutes: { FlowField.Route } = {}
 -- The cells each blocking defense covers and their extra cost (nil = closed).
 local blockers: { [Instance]: { cells: { number }, cost: number? } } = {}
 -- Inside `batch`: routes are rebuilt once at its end, if anything changed.
@@ -60,7 +63,7 @@ local function refresh(): boolean
 		for i in closed do
 			cheap[i] = Config.BOSS_SMASH_COST
 		end
-		EnemyService.setRoutes(routes, FlowField.routes(grid, spawns, goals, nil, cheap))
+		EnemyService.setRoutes(routes, FlowField.routes(grid, spawns, goals, nil, cheap), airRoutes)
 	else
 		warn("[RouteService] no way to the Core")
 	end
@@ -130,6 +133,7 @@ function RouteService.start(arena: Instance)
 	end
 	state.Parent = ReplicatedStorage
 	EnemyService.setWalls(grid)
+	airRoutes = FlowField.routes(grid, spawns, goals) or {}
 	-- A spawn off the walk grid or walled in is a map bug: without routes no enemy could spawn.
 	assert(refresh(), `[RouteService] {arena.Name}: some EnemySpawn has no way to the Core`)
 

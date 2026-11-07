@@ -127,6 +127,9 @@ local function tick(time: number)
 		end
 	end
 	for _, body in EnemyService.bodies(time) do
+		if body.flying then
+			continue -- up over the floor
+		end
 		local cell = SurfaceRules.cellAt(floors, body.position)
 		local slot = if cell then slots[SurfaceRules.key(cell)] else nil
 		if slot then

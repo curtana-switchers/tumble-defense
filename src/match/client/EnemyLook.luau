@@ -14,7 +14,8 @@ local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 -- `material` = its own material when no status overrides it (default SmoothPlastic).
 export type Tinted = { part: Part, color: Color3, material: Enum.Material? }
-export type Bone = "Body" | "Head" | "ArmL" | "ArmR" | "LegL" | "LegR" | "Weapon"
+export type Bone = "Body" | "Head" | "ArmL" | "ArmR" | "LegL" | "LegR" | "Weapon" | "Glider"
+-- `Glider` = where a flyer's glider hinges (spread overhead in flight, folded onto its back on the ground).
 export type Pivots = {
 	Body: Vector3,
 	Head: Vector3,
@@ -23,6 +24,7 @@ export type Pivots = {
 	LegL: Vector3,
 	LegR: Vector3,
 	Weapon: Vector3,
+	Glider: Vector3,
 }
 -- `base` = the part's rest frame in Root space (the motor's Transform at rest; its C0 and C1 stay identity).
 export type Joint = { motor: Motor6D, part: Part, base: CFrame, bone: Bone }
@@ -88,6 +90,7 @@ local NO_PIVOTS: Pivots = {
 	LegL = Vector3.zero,
 	LegR = Vector3.zero,
 	Weapon = Vector3.zero,
+	Glider = Vector3.zero,
 }
 
 -- Part names that move with a bone other than Body; arms and legs pick a side by X.
@@ -120,6 +123,13 @@ local BONE_OF: { [string]: string } = {
 	Branch = "Weapon",
 	Sprout = "Head",
 	Spike = "Weapon",
+	Cap = "Head",
+	Goggle = "Head",
+	Lens = "Head",
+	Wing = "Glider",
+	Patch = "Glider",
+	Spar = "Glider",
+	Strap = "Glider",
 }
 
 -- A cylinder from `from` along `direction` (unit), `length` long; returns its center frame.
@@ -140,6 +150,8 @@ type Builder = {
 	bow: (handR: Vector3, handL: Vector3, aimR: Vector3, drawn: Vector3) -> (),
 	-- Makes the last part built glow (Neon, kept through status looks) with sparkles of its color.
 	glow: () -> (),
+	-- Where the glider (parts named in BONE_OF as "Glider") hinges; call after `pivots`.
+	gliderPivot: (at: Vector3) -> (),
 }
 
 -- Positions and sizes passed to the builder are in units of the body radius.
@@ -213,7 +225,12 @@ local function newBuilder(look: Look, radius: number): Builder
 			LegR = hip * radius,
 			LegL = hip * mirror * radius,
 			Weapon = (weapon or Vector3.zero) * radius,
+			Glider = Vector3.zero,
 		}
+	end
+
+	function builder.gliderPivot(at)
+		look.pivots.Glider = at * radius
 	end
 
 	function builder.glow()
@@ -398,6 +415,118 @@ local BUILDERS: { [Types.EnemyKind]: (b: Builder, skin: Color3, accent: Color3?)
 		b.bow(handR, handL, Vector3.new(0.6, 0.15, -0.85), Vector3.new(0.6, 0.22, -0.1))
 		b.mounts(Vector3.new(0, 0.95, -0.05), Vector3.new(0, -0.35, -0.47), Vector3.new(0, -0.35, -0.8))
 		b.pivots(Vector3.new(0, -0.05, -0.05), Vector3.new(0.4, -0.25, 0), Vector3.new(0.22, -0.68, 0), handR)
+	end,
+
+	-- Small and Flying: a Goblin in a leather cap and goggles with a red scarf, under a patched canvas hang-glider
+	-- (the Glider bone: spread overhead in flight, folded up on its back on the ground; EnemyAnimator).
+	GliderGoblin = function(b, skin)
+		local cloth = Color3.fromRGB(95, 120, 60)
+		local leather = Color3.fromRGB(110, 70, 40)
+		local canvas = Color3.fromRGB(230, 215, 175)
+		local scarf = Color3.fromRGB(200, 55, 45)
+		local patches = { Color3.fromRGB(120, 160, 200), Color3.fromRGB(200, 120, 60), Color3.fromRGB(150, 110, 170) }
+		b.ball("Torso", 0.95, Vector3.new(0, -0.4, 0), cloth)
+		b.part(
+			"Belt",
+			Enum.PartType.Cylinder,
+			Vector3.new(0.14, 0.98, 0.98),
+			CFrame.new(0, -0.55, 0) * VERTICAL,
+			leather
+		)
+		for _, side in { -1, 1 } do
+			b.part(
+				"Leg",
+				Enum.PartType.Cylinder,
+				Vector3.new(0.35, 0.22, 0.22),
+				CFrame.new(side * 0.22, -0.85, 0) * VERTICAL,
+				leather
+			)
+			b.ball("Hand", 0.28, Vector3.new(side * 0.5, -0.45, -0.15), skin)
+			b.part(
+				"Ear",
+				Enum.PartType.Wedge,
+				Vector3.new(0.08, 0.32, 0.6),
+				ear(side, Vector3.new(side * 0.72, 0.5, 0), 0.35),
+				skin
+			)
+		end
+		b.ball("Head", 1.05, Vector3.new(0, 0.38, -0.05), skin)
+		-- A leather cap over the top of the head, goggles pushed up on its brow.
+		b.ball("Cap", 1.0, Vector3.new(0, 0.62, 0.06), leather)
+		b.part("Goggle", Enum.PartType.Block, Vector3.new(0.92, 0.1, 0.12), CFrame.new(0, 0.74, -0.38), leather)
+		for _, side in { -1, 1 } do
+			b.part(
+				"Goggle",
+				Enum.PartType.Cylinder,
+				Vector3.new(0.12, 0.26, 0.26),
+				CFrame.new(side * 0.17, 0.76, -0.45) * CFrame.Angles(0, math.pi / 2, 0),
+				leather
+			)
+			b.part(
+				"Lens",
+				Enum.PartType.Cylinder,
+				Vector3.new(0.04, 0.19, 0.19),
+				CFrame.new(side * 0.17, 0.76, -0.52) * CFrame.Angles(0, math.pi / 2, 0),
+				Color3.fromRGB(150, 210, 230)
+			)
+		end
+		b.ball("Nose", 0.24, Vector3.new(0, 0.32, -0.6), skin)
+		b.part("Mouth", Enum.PartType.Block, Vector3.new(0.3, 0.05, 0.05), CFrame.new(0, 0.12, -0.5), HAIR)
+		b.eyes(Vector3.new(0, 0.5, -0.47), 0.2, 0.3)
+		-- Scarf round the neck, its tail streaming back.
+		b.part("Scarf", Enum.PartType.Cylinder, Vector3.new(0.16, 0.8, 0.8), CFrame.new(0, -0.08, 0) * VERTICAL, scarf)
+		b.part(
+			"Scarf",
+			Enum.PartType.Block,
+			Vector3.new(0.2, 0.06, 0.55),
+			CFrame.new(0.12, -0.1, 0.6) * CFrame.Angles(0.25, 0.2, 0),
+			scarf
+		)
+		-- The glider: two canvas wings swept back in a shallow V, wooden spars along their front edges and the keel,
+		-- patches sewn on, and straps down to the harness on its back.
+		local top = 1.55
+		for _, side in { -1, 1 } do
+			b.part(
+				"Wing",
+				Enum.PartType.Block,
+				Vector3.new(1.75, 0.05, 0.95),
+				CFrame.new(side * 0.85, top - 0.06, 0.32) * CFrame.Angles(0, side * 0.32, side * 0.07),
+				canvas
+			)
+			b.part(
+				"Spar",
+				Enum.PartType.Cylinder,
+				Vector3.new(1.95, 0.09, 0.09),
+				CFrame.new(side * 0.88, top, -0.02) * CFrame.Angles(0, side * 0.32, side * 0.07),
+				WOOD
+			)
+			b.part(
+				"Strap",
+				Enum.PartType.Block,
+				Vector3.new(0.06, 0.95, 0.06),
+				CFrame.new(side * 0.32, 1.02, 0.25) * CFrame.Angles(0, 0, side * 0.35),
+				leather
+			)
+		end
+		b.part(
+			"Spar",
+			Enum.PartType.Cylinder,
+			Vector3.new(1.2, 0.1, 0.1),
+			CFrame.new(0, top + 0.02, 0.3) * CFrame.Angles(0, math.pi / 2, 0),
+			WOOD
+		)
+		for i, at in { Vector3.new(-1.05, 0, 0.42), Vector3.new(0.6, 0, 0.5), Vector3.new(1.3, 0, 0.28) } do
+			b.part(
+				"Patch",
+				Enum.PartType.Block,
+				Vector3.new(0.34, 0.07, 0.3),
+				CFrame.new(at.X, top - 0.04 + math.abs(at.X) * 0.07, at.Z) * CFrame.Angles(0, i * 0.4, 0),
+				patches[i]
+			)
+		end
+		b.mounts(Vector3.new(0, 0.95, -0.05), Vector3.new(0, -0.35, -0.47), Vector3.new(0, -0.35, -0.8))
+		b.pivots(Vector3.new(0, -0.05, -0.05), Vector3.new(0.4, -0.25, 0), Vector3.new(0.22, -0.68, 0))
+		b.gliderPivot(Vector3.new(0, 0.6, 0.45))
 	end,
 
 	-- Medium Caster: an Orc in a hooded robe of its school's color, holding a staff topped with a glowing orb.

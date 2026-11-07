@@ -21,7 +21,7 @@ EnemyRules.TAG = "Enemy"
 -- above 1 (EnemyRules.comboMultiplier). Aura = its AuraId (Enchanted), Elite = true on an Elite, both set at spawn (an Elite's trait attributes: below). Statuses: StatusRules.attr. Armor pieces: ArmorRules.attr.
 -- The Enemies folder holds each route r as Route<r>Waypoint1..N (Vector3, on the ground) with Route<r>Width1..N
 -- (free half-widths, FlowField), WalkRoutes (the indices new ordinary enemies walk, comma-separated: the rest are
--- smash routes and ones older enemies still walk), RoutesVersion (counts route changes), the floor bounds as BoundsMin/BoundsMax and the pits as Pit1..PitN (CFrame) with PitSize1..PitSizeN.
+-- smash routes, air lanes (AirRoutes) and ones older enemies still walk), RoutesVersion (counts route changes), the floor bounds as BoundsMin/BoundsMax and the pits as Pit1..PitN (CFrame) with PitSize1..PitSizeN.
 EnemyRules.ATTR = table.freeze({
 	Kind = "Kind",
 	Route = "Route",
@@ -99,6 +99,13 @@ EnemyRules.ATTR = table.freeze({
 	BoundsMax = "BoundsMax",
 	RoutesVersion = "RoutesVersion",
 	WalkRoutes = "WalkRoutes",
+	-- The Enemies folder: the air lanes new flyers take (comma-separated route indices, like WalkRoutes).
+	AirRoutes = "AirRoutes",
+	-- A flyer (Config.FLYING): Airborne = true while it flies its air lane (its Route); LiftAt = server time it
+	-- took off and LiftFrom = the ground point it took off from (`lift`), nil for one spawned in the air.
+	Airborne = "Airborne",
+	LiftAt = "LiftAt",
+	LiftFrom = "LiftFrom",
 })
 
 -- The attribute holding a boss attack's `index`th landing point (BossTarget for the first; Mortar Barrage has more).
@@ -249,10 +256,25 @@ function EnemyRules.readField(attributes: { [string]: unknown }): Types.EnemyFie
 	}
 end
 
--- The route indices new ordinary enemies walk, from the Enemies folder's WalkRoutes attribute.
-function EnemyRules.walkRoutes(attributes: { [string]: unknown }): { number }
+-- Where an airborne flyer is at `time`, from `ground`, its point on its air lane: Config.FLYING.height above it,
+-- or on the way there over Config.FLYING.rise seconds from `liftFrom` (where it took off at `liftAt`). Server
+-- and clients both use it.
+function EnemyRules.lift(ground: Vector3, liftFrom: Vector3?, liftAt: number?, time: number): Vector3
+	local up = Vector3.new(0, Config.FLYING.height, 0)
+	if not liftFrom or not liftAt then
+		return ground + up
+	end
+	local alpha = math.clamp((time - liftAt) / Config.FLYING.rise, 0, 1)
+	-- Eases out: it leaps off the ground, then settles at its height.
+	local eased = 1 - (1 - alpha) * (1 - alpha)
+	return liftFrom:Lerp(ground, alpha) + up * eased
+end
+
+-- The route indices new ordinary enemies walk, from the Enemies folder's WalkRoutes attribute (or, with `air`,
+-- the air lanes new flyers take, from AirRoutes).
+function EnemyRules.walkRoutes(attributes: { [string]: unknown }, air: boolean?): { number }
 	local list = {}
-	local value = attributes[EnemyRules.ATTR.WalkRoutes]
+	local value = attributes[if air then EnemyRules.ATTR.AirRoutes else EnemyRules.ATTR.WalkRoutes]
 	if typeof(value) == "string" then
 		for index in string.gmatch(value, "%d+") do
 			table.insert(list, tonumber(index) :: number)
@@ -352,6 +374,9 @@ function EnemyRules.tags(stats: Types.EnemyStats, elite: boolean?): { [Types.Ene
 	end
 	if stats.boss then
 		tags["Boss" :: Types.EnemyTag] = true
+	end
+	if stats.flying then
+		tags["Flying" :: Types.EnemyTag] = true
 	end
 	return tags
 end

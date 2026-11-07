@@ -34,6 +34,11 @@
 -- `onBossDown` listener, with where it fell (a dismount spawns its next phase there, `spawnBoss`'s `at`; a crew
 -- tumbles out there, `spawnAt`). A vehicle (the Siege Engine) isn't moved by knocks, which Slow it instead, and
 -- statuses never slow it below Config.VEHICLE_MIN_SPEED.
+-- Flyers (Config.FLYING) spawn on the `setRoutes` air lanes (nothing blocks them) and fly Config.FLYING.height
+-- over them (EnemyRules.lift): floor traps, Barricades and gates pass under, and they don't attack. A direct hit
+-- or a knock grounds one: it drops onto the nearest ground route and walks it like any enemy, until it has gone
+-- Config.FLYING.grounded seconds unhurt and on its feet (not stunned; stopped at a wall is fine), then takes off
+-- again onto the nearest air lane.
 -- Hits, statuses and knocks carry a stats credit (Types.Credit) that StatsService counts: damage over time goes
 -- to whoever applied the status, slams and pit falls to whoever knocked the enemy, a kill to its last credited damage.
 -- Defenses read `snapshot`, every enemy's body built once per frame. `mark` tags an enemy Marked for a while
@@ -139,6 +144,12 @@ type Enemy = {
 	knockedBy: Types.Credit?,
 	statusBy: { [Types.StatusId]: Types.Credit },
 	helpers: { [string]: Types.Credit },
+	-- Flyers: on its air lane (`route` is one); while lifting off, from where (`liftFrom`) and when (`liftAt`).
+	airborne: boolean,
+	liftFrom: Vector3?,
+	liftAt: number?,
+	-- Flyers: server time it last came down (dropped or knocked back onto its feet).
+	groundedAt: number,
 }
 
 -- A Ranged enemy's arrow or a Curse bolt in flight: it is at `from + direction * speed * (time - at)`, up to
@@ -168,6 +179,8 @@ export type EnemyBody = {
 	maxHp: number,
 	marked: boolean,
 	tags: { [Types.EnemyTag]: true },
+	-- A flyer on its air lane: `position` is up in the air (floor surfaces don't reach it).
+	flying: boolean,
 }
 
 -- A player's root counts as in reach up to this far above the top of an enemy's body.
@@ -189,6 +202,10 @@ local wallCells: { [Model]: { number } } = setmetatable({}, { __mode = "k" }) ::
 -- The current routes' indices in field.routes, by spawn, and the next turn of each; the smash routes' by spawn.
 local current: { { number } } = {}
 local currentSmash: { { number } } = {}
+-- The air lanes' indices by spawn (flyers), their next turn each, and every air lane index as a set.
+local currentAir: { { number } } = {}
+local airTurns: { number } = {}
+local airRoutes: { [number]: true } = {}
 local spawnTurn = 0
 local routeTurns: { number } = {}
 local routesVersion = 0
@@ -197,6 +214,7 @@ local looping = false
 -- The routes new enemies get (the last `setRoutes`), set again once no enemy is out to drop old ones.
 local latestRoutes: { FlowField.Route } = {}
 local latestSmash: { FlowField.Route } = {}
+local latestAir: { FlowField.Route } = {}
 -- Max HP multipliers for ordinary enemies and bosses spawned from now on (`setToughness`).
 local hpScale = 1
 local bossHpScale = 1
@@ -240,8 +258,8 @@ local function remove(instance: Folder)
 	frameBodies = nil
 	instance:Destroy()
 	-- The last enemy out: routes kept only for walkers go, and the current ones renumber from 1.
-	if next(enemies) == nil and #field.routes > #latestRoutes + #latestSmash and #latestRoutes > 0 then
-		EnemyService.setRoutes(latestRoutes, latestSmash)
+	if next(enemies) == nil and #field.routes > #latestRoutes + #latestSmash + #latestAir and #latestRoutes > 0 then
+		EnemyService.setRoutes(latestRoutes, latestSmash, latestAir)
 	end
 end
 
@@ -340,6 +358,9 @@ local function locate(enemy: Enemy, time: number): (Vector3, number)
 	end
 	local distance = EnemyRules.distanceAt(enemy.path, enemy.distance, enemy.speed, enemy.startedAt, time)
 	local position = EnemyRules.sample(enemy.path, distance)
+	if enemy.airborne then
+		position = EnemyRules.lift(position, enemy.liftFrom, enemy.liftAt, time)
+	end
 	return position, distance
 end
 
@@ -422,6 +443,8 @@ local function create(
 		tags = EnemyRules.tags(stats),
 		statusBy = {},
 		helpers = {},
+		airborne = stats.flying == true and airRoutes[route] == true,
+		groundedAt = now(),
 	}
 	local instance = Instance.new("Folder")
 	instance.Name = `{kind}{nextId}`
@@ -435,6 +458,7 @@ local function create(
 	instance:SetAttribute(ATTR.MaxHp, stats.maxHp)
 	instance:SetAttribute(ATTR.Aura, aura)
 	instance:SetAttribute(ATTR.School, spell)
+	instance:SetAttribute(ATTR.Airborne, if enemy.airborne then true else nil)
 	for _, piece in armorState do
 		instance:SetAttribute(ArmorRules.attr(piece.id), piece.hp)
 	end
@@ -477,9 +501,17 @@ function EnemyService.spawn(
 		stats = EnemyRules.elite(stats)
 	end
 	spawnTurn = spawnTurn % #current + 1
-	local choices = current[spawnTurn]
-	routeTurns[spawnTurn] = (routeTurns[spawnTurn] or 0) % #choices + 1
-	local instance, enemy = create(kind, boosted(stats, boost), choices[routeTurns[spawnTurn]], 0, armor, aura, spell)
+	local route: number
+	local air = currentAir[spawnTurn]
+	if stats.flying and air and #air > 0 then
+		airTurns[spawnTurn] = (airTurns[spawnTurn] or 0) % #air + 1
+		route = air[airTurns[spawnTurn]]
+	else
+		local choices = current[spawnTurn]
+		routeTurns[spawnTurn] = (routeTurns[spawnTurn] or 0) % #choices + 1
+		route = choices[routeTurns[spawnTurn]]
+	end
+	local instance, enemy = create(kind, boosted(stats, boost), route, 0, armor, aura, spell)
 	enemy.boost = boost
 	if elite then
 		if not (trait and Config.ELITE_TRAITS[trait]) then
@@ -513,18 +545,33 @@ local function spawnOf(r: number): number?
 			return spawn
 		end
 	end
+	for spawn, list in currentAir do
+		if table.find(list, r) then
+			return spawn
+		end
+	end
 	return nil
 end
 
--- The current route (a smash route if `smash` and there is one) of spawn `spawn`, or of any spawn without it,
--- passing closest to `position`, and the distance along it there less `back` studs. Nil with no routes.
-local function spotNear(spawn: number?, position: Vector3, smash: boolean?, back: number?): (number?, number)
+-- The current route (a smash route if `smash` and there is one, an air lane if `air` and there is one) of
+-- spawn `spawn`, or of any spawn without it, passing closest to `position`, and the distance along it there less
+-- `back` studs. Nil with no routes.
+local function spotNear(
+	spawn: number?,
+	position: Vector3,
+	smash: boolean?,
+	back: number?,
+	air: boolean?
+): (number?, number)
 	local best: number?, bestGap = nil, math.huge
 	for s, list in current do
 		if spawn and current[spawn] and s ~= spawn then
 			continue
 		end
-		local choices: { number } = if smash and currentSmash[s] then currentSmash[s] else list
+		local choices: { number } = if smash and currentSmash[s]
+			then currentSmash[s]
+			elseif air and currentAir[s] then currentAir[s]
+			else list
 		for _, r in choices do
 			local gap = EnemyRules.gap(field.routes[r], position)
 			if gap < bestGap then
@@ -832,6 +879,9 @@ end
 -- (Shatter) also knocks off the outermost armor piece. With `piercesArmor` the damage skips armor. Returns true
 -- when this hit defeated it. `credit` is who it counts for in the stats. A hit credited to a weapon is a weapon
 -- hit (HitWeapon), except a slam (`strike` with no weapon).
+-- Grounds an airborne flyer where it is (defined with `knock`).
+local drop: (instance: Folder, enemy: Enemy, time: number) -> ()
+
 local function strike(
 	instance: Folder,
 	amount: number,
@@ -873,7 +923,11 @@ local function strike(
 	if hitListener then
 		hitListener((locate(enemy, time)), element, credit)
 	end
-	return EnemyService.damage(instance, total, element, piercesArmor, credit, weapon)
+	local dead = EnemyService.damage(instance, total, element, piercesArmor, credit, weapon)
+	if not dead and enemy.airborne then
+		drop(instance, enemy, time)
+	end
+	return dead
 end
 
 function EnemyService.hit(
@@ -1281,6 +1335,7 @@ function EnemyService.bodies(time: number): { EnemyBody }
 			maxHp = enemy.stats.maxHp,
 			marked = time < enemy.markedUntil,
 			tags = enemy.tags,
+			flying = enemy.airborne,
 		})
 	end
 	return result
@@ -1297,6 +1352,7 @@ end
 -- True when an enemy may attack at `time`: walking, not held, its cooldown up and not stunned.
 local function mayAttack(enemy: Enemy, time: number): boolean
 	return not enemy.plan
+		and not enemy.airborne
 		and time >= enemy.nextAttackAt
 		and time >= enemy.holdUntil
 		and not StatusRules.stunned(enemy.statuses)
@@ -1636,6 +1692,70 @@ local function blockedCells(): { [number]: true }
 	return blocked
 end
 
+-- Starts `knock` on an enemy: its plan (EnemyRules.plan), wall slam and the attributes clients plan it from.
+local function launch(instance: Folder, enemy: Enemy, knock: Types.Knock)
+	field.blocked = blockedCells()
+	local plan = EnemyRules.plan(field, enemy.path, knock, enemy.stats.size / 2)
+	enemy.plan = plan
+	enemy.slamAt, enemy.slamImpact = EnemyRules.slam(plan)
+	instance:SetAttribute(ATTR.KnockSpeed, knock.speed)
+	instance:SetAttribute(ATTR.KnockOrigin, knock.origin)
+	instance:SetAttribute(ATTR.KnockVelocity, knock.velocity)
+	instance:SetAttribute(ATTR.KnockRejoinMax, knock.rejoinMax)
+	instance:SetAttribute(ATTR.KnockAt, knock.at)
+end
+
+-- Moves an enemy onto route `route` (an index into field.routes), keeping its lane.
+local function reroute(instance: Folder, enemy: Enemy, route: number)
+	enemy.route = field.routes[route]
+	local lane = instance:GetAttribute(ATTR.Lane)
+	enemy.path = EnemyRules.lanePath(enemy.route, if typeof(lane) == "number" then lane else 0)
+	enemy.breaks = routeBreaks[route] or {}
+	enemy.blocker = nil
+	instance:SetAttribute(ATTR.Route, route)
+end
+
+-- Grounds an airborne flyer: it moves onto the nearest ground route of its spawn and drops from where it flies,
+-- rejoining that route where it lands.
+drop = function(instance: Folder, enemy: Enemy, time: number)
+	local origin = locate(enemy, time)
+	local r = instance:GetAttribute(ATTR.Route)
+	local route, distance = spotNear(if typeof(r) == "number" then spawnOf(r) else nil, origin)
+	enemy.airborne, enemy.liftFrom, enemy.liftAt = false, nil, nil
+	enemy.groundedAt = time
+	instance:SetAttribute(ATTR.Airborne, nil)
+	instance:SetAttribute(ATTR.LiftAt, nil)
+	instance:SetAttribute(ATTR.LiftFrom, nil)
+	if route then
+		reroute(instance, enemy, route)
+	else
+		distance = EnemyRules.closestDistance(enemy.path, origin, math.huge)
+	end
+	local speed = enemy.stats.speed * enemy.auraSpeed
+	launch(
+		instance,
+		enemy,
+		{ origin = origin, velocity = Vector3.zero, at = time, rejoinMax = distance, speed = speed }
+	)
+end
+
+-- A grounded flyer takes off from where it walks onto the nearest air lane of its spawn (EnemyRules.lift).
+local function takeOff(instance: Folder, enemy: Enemy, time: number)
+	local position = locate(enemy, time)
+	local r = instance:GetAttribute(ATTR.Route)
+	local route, distance = spotNear(if typeof(r) == "number" then spawnOf(r) else nil, position, false, nil, true)
+	if not route or not airRoutes[route] then
+		enemy.groundedAt = time
+		return
+	end
+	reroute(instance, enemy, route)
+	enemy.airborne, enemy.liftFrom, enemy.liftAt = true, position, time
+	instance:SetAttribute(ATTR.LiftFrom, position)
+	instance:SetAttribute(ATTR.LiftAt, time)
+	instance:SetAttribute(ATTR.Airborne, true)
+	walk(instance, enemy, distance, time)
+end
+
 -- Launches an enemy from where it is with `velocity` (studs per second), scaled by its size's knockback, its
 -- armor (ArmorRules.knockResist) and its resistance to knocks (the sideways part Knockback, the upward part
 -- Launch; StatusRules.resist, weaker still for an Elite and Rebound). Armor that stops knocks (ArmorRules.stopsKnocks) Staggers it in place instead.
@@ -1654,6 +1774,9 @@ function EnemyService.knock(instance: Folder, velocity: Vector3, credit: Types.C
 	end
 	local time = now()
 	cancelDraw(instance, enemy, time)
+	if enemy.airborne then
+		drop(instance, enemy, time)
+	end
 	if enemy.stats.vehicle then
 		addStatus(enemy, "Slowed", 1, time, true)
 		refresh(instance, enemy, time)
@@ -1686,16 +1809,7 @@ function EnemyService.knock(instance: Folder, velocity: Vector3, credit: Types.C
 	enemy.blocker = nil
 	-- A stunned or stopped enemy (speed 0) still walks back, at its unstunned speed, rather than snapping to the path.
 	local speed = if enemy.speed > 0 then enemy.speed else enemy.stats.speed * enemy.auraSpeed
-	local knock: Types.Knock = { origin = origin, velocity = scaled, at = time, rejoinMax = rejoinMax, speed = speed }
-	field.blocked = blockedCells()
-	local plan = EnemyRules.plan(field, enemy.path, knock, enemy.stats.size / 2)
-	enemy.plan = plan
-	enemy.slamAt, enemy.slamImpact = EnemyRules.slam(plan)
-	instance:SetAttribute(ATTR.KnockSpeed, knock.speed)
-	instance:SetAttribute(ATTR.KnockOrigin, knock.origin)
-	instance:SetAttribute(ATTR.KnockVelocity, knock.velocity)
-	instance:SetAttribute(ATTR.KnockRejoinMax, knock.rejoinMax)
-	instance:SetAttribute(ATTR.KnockAt, knock.at)
+	launch(instance, enemy, { origin = origin, velocity = scaled, at = time, rejoinMax = rejoinMax, speed = speed })
 	return true
 end
 
@@ -1749,8 +1863,8 @@ function EnemyService.setToughness(scale: number, bossScale: number)
 	bossHpScale = bossScale
 end
 
-function EnemyService.setRoutes(routes: { FlowField.Route }, smash: { FlowField.Route }?)
-	latestRoutes, latestSmash = routes, smash or {}
+function EnemyService.setRoutes(routes: { FlowField.Route }, smash: { FlowField.Route }?, air: { FlowField.Route }?)
+	latestRoutes, latestSmash, latestAir = routes, smash or {}, air or {}
 	local held: { [number]: true } = {}
 	for instance in enemies do
 		local r = instance:GetAttribute(ATTR.Route)
@@ -1766,8 +1880,12 @@ function EnemyService.setRoutes(routes: { FlowField.Route }, smash: { FlowField.
 	end
 	table.clear(current)
 	table.clear(currentSmash)
+	table.clear(currentAir)
 	local all = table.clone(routes)
 	for _, route in latestSmash do
+		table.insert(all, route)
+	end
+	for _, route in latestAir do
 		table.insert(all, route)
 	end
 	for k, route in all do
@@ -1782,7 +1900,13 @@ function EnemyService.setRoutes(routes: { FlowField.Route }, smash: { FlowField.
 			folder:SetAttribute(EnemyRules.waypointAttr(r, i), point)
 			folder:SetAttribute(EnemyRules.widthAttr(r, i), route.widths[i])
 		end
-		local list = if k <= #routes then current else currentSmash
+		local isAir = k > #routes + #latestSmash
+		if isAir then
+			airRoutes[r] = true
+		else
+			airRoutes[r] = nil
+		end
+		local list = if k <= #routes then current elseif isAir then currentAir else currentSmash
 		list[route.spawn] = list[route.spawn] or {}
 		table.insert(list[route.spawn], r)
 	end
@@ -1791,6 +1915,7 @@ function EnemyService.setRoutes(routes: { FlowField.Route }, smash: { FlowField.
 		clearRoute(r)
 		field.routes[r] = nil
 		routeBreaks[r] = nil
+		airRoutes[r] = nil
 	end
 	local walking = {}
 	for _, list in current do
@@ -1800,8 +1925,17 @@ function EnemyService.setRoutes(routes: { FlowField.Route }, smash: { FlowField.
 	end
 	table.sort(walking)
 	folder:SetAttribute(ATTR.WalkRoutes, table.concat(walking, ","))
+	local flying = {}
+	for _, list in currentAir do
+		for _, r in list do
+			table.insert(flying, r)
+		end
+	end
+	table.sort(flying)
+	folder:SetAttribute(ATTR.AirRoutes, table.concat(flying, ","))
 	spawnTurn = 0
 	table.clear(routeTurns)
+	table.clear(airTurns)
 	routesVersion += 1
 	folder:SetAttribute(ATTR.RoutesVersion, routesVersion)
 end
@@ -1954,6 +2088,7 @@ function EnemyService.start(
 					instance:SetAttribute(ATTR.ChargeUntil, enemy.chargeUntil)
 				end
 				walk(instance, enemy, plan.rejoinDistance, plan.endsAt)
+				enemy.groundedAt = plan.endsAt
 			elseif enemy.chargeUntil > 0 and time >= enemy.chargeUntil then
 				enemy.chargeUntil = 0
 				instance:SetAttribute(ATTR.ChargeUntil, nil)
@@ -1965,6 +2100,17 @@ function EnemyService.start(
 			if enemy.dashUntil > 0 and time >= enemy.dashUntil then
 				enemy.dashUntil = 0
 				rewalk(instance, enemy, time)
+			end
+			if
+				attackTick
+				and enemy.stats.flying
+				and not enemy.airborne
+				and not enemy.plan
+				and time >= enemy.holdUntil
+				and not StatusRules.stunned(enemy.statuses)
+				and time - math.max(enemy.hurtAt, enemy.groundedAt) >= Config.FLYING.grounded
+			then
+				takeOff(instance, enemy, time)
 			end
 			if
 				not enemy.plan

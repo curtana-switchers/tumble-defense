@@ -3,6 +3,8 @@
 -- Walk: legs and arms swing, the body bobs and rolls, by size. Hit: the body tilts away and squashes, then
 -- springs back. Attack: a wind-up before the expected next attack and a swing at the lunge (Ogre club smash,
 -- Orc/Goblin swipe with alternating hands). Knocked: arms flail. Statuses pick a pose (StatusStats.pose).
+-- Flyers (Airborne): arms up on the glider's straps, legs trailing, banking gently; the glider (Glider bone) is
+-- spread overhead in flight and folds up onto the back on the ground.
 -- Bosses pose each attack (BOSS_POSES, or their kind's own in KIND_POSES) while winding it up and swing into its
 -- strike (BossLook draws the rest).
 -- Presentation only; the server never sees any of it.
@@ -23,6 +25,7 @@ local STYLES: { [Types.EnemyKind]: Style } = {
 	Ogre = { stride = 3.5, bob = 0.35, sway = 0.14, leg = 0.45, arm = 0.25, smash = true },
 	GoblinArcher = { stride = 1.4, bob = 0.3, sway = 0.08, leg = 0.8, arm = 0.5, smash = false },
 	OrcShaman = { stride = 2, bob = 0.25, sway = 0.1, leg = 0.5, arm = 0.3, smash = false },
+	GliderGoblin = { stride = 1.4, bob = 0.3, sway = 0.08, leg = 0.8, arm = 0.6, smash = false },
 	SiegeTroll = { stride = 4.5, bob = 0.35, sway = 0.14, leg = 0.4, arm = 0.3, smash = true },
 	-- The boar's front legs are its arms, so arms and legs swing opposite: a trot.
 	WarBoar = { stride = 3.2, bob = 0.25, sway = 0.06, leg = 0.6, arm = 0.6, smash = false },
@@ -37,6 +40,17 @@ local STYLES: { [Types.EnemyKind]: Style } = {
 local RAISE_SHARE = 0.35
 local SHOT_HOLD = 0.15
 local SHOT_LOWER = 0.3
+
+-- Flight (FLY_*): arms raised on the straps, legs swung back, the body leaning into the flight, a slow bank of
+-- FLY_BANK radians every FLY_BANK_TIME seconds, and the blend in and out at FLY_RATE. The glider folds back
+-- GLIDER_FOLD radians around its hinge on the ground.
+local FLY_ARM = Vector3.new(2.7, 0, 0.35)
+local FLY_LEG = 0.55
+local FLY_LEAN = 0.3
+local FLY_BANK = 0.14
+local FLY_BANK_TIME = 3
+local FLY_RATE = 6
+local GLIDER_FOLD = 1.35
 
 -- One attack pose: arm turn (X forward, Y across, Z out to the side, for the +X arm), weapon wrist turn, body
 -- twist (Y) and forward lean (X).
@@ -262,6 +276,8 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 	local caster = stats.spells ~= nil
 	local boss = stats.boss ~= nil
 	local nocked = false
+	-- How far into the flight pose it is (0 walking, 1 flying).
+	local fly = 0
 
 	local animator = {} :: Animator
 
@@ -294,13 +310,17 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 			left -= sub
 		end
 
+		local flying = state.attributes[EnemyRules.ATTR.Airborne] == true and not state.knocked
+		fly += ((if flying then 1 else 0) - fly) * (1 - math.exp(-FLY_RATE * dt))
+
 		-- Walk cycle: one step per stride; legs and arms swing opposite, body bobs per step and rolls side to side.
 		local cycle = state.walked / style.stride * math.pi
-		local swingSize = gait * slowed
+		local swingSize = gait * slowed * (1 - fly)
 		local legSwing = math.sin(cycle) * style.leg * swingSize
 		local armSwing = math.sin(cycle) * style.arm * swingSize
 		local bob = math.abs(math.sin(cycle)) * style.bob * gait
 		local roll = math.sin(cycle) * style.sway * swingSize
+			+ math.sin(clock * 2 * math.pi / FLY_BANK_TIME) * FLY_BANK * fly
 		local breathe = 1 + math.sin(clock * 2.5) * BREATHE * (1 - gait)
 
 		-- Attack.
@@ -382,7 +402,7 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 
 		-- Body: around the feet. Roll, lean from the swing, hit tilt, then status sways.
 		local tilt = Vector3.new(spring.X, 0, spring.Z)
-		local bodyTurn = CFrame.Angles(swing.lean, swing.twist * swingSide, roll)
+		local bodyTurn = CFrame.Angles(swing.lean + FLY_LEAN * fly, swing.twist * swingSide, roll)
 		if tilt.Magnitude > 1e-4 then
 			bodyTurn = CFrame.fromAxisAngle(Vector3.new(tilt.Z, 0, -tilt.X).Unit, tilt.Magnitude) * bodyTurn
 		end
@@ -415,11 +435,14 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 
 		local feet = pivots.Body
 		local body = CFrame.new(offset) * around(feet, bodyTurn)
+		local dangle = math.sin(clock * 3) * 0.15 * fly
 		local bones: { [string]: CFrame } = {
 			Body = CFrame.identity,
-			Head = around(pivots.Head, headTurn),
-			LegL = around(pivots.LegL, CFrame.Angles(legSwing, 0, 0)),
-			LegR = around(pivots.LegR, CFrame.Angles(-legSwing, 0, 0)),
+			Head = around(pivots.Head, headTurn * CFrame.Angles(-FLY_LEAN * 0.7 * fly, 0, 0)),
+			LegL = around(pivots.LegL, CFrame.Angles(legSwing - (FLY_LEG + dangle) * fly, 0, 0)),
+			LegR = around(pivots.LegR, CFrame.Angles(-legSwing - (FLY_LEG - dangle) * fly, 0, 0)),
+			-- Level overhead in flight (against the lean), folded back on the ground.
+			Glider = around(pivots.Glider, CFrame.Angles(-FLY_LEAN * fly + GLIDER_FOLD * (1 - fly), 0, 0)),
 		}
 		-- Caster: the staff goes up overhead (held upright by the wrist) with the other hand out while casting,
 		-- thrusts forward on release, holds, then comes back down.
@@ -462,6 +485,7 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 				euler += bossOff
 			end
 			euler += if side == 1 then castR else castL
+			euler += FLY_ARM * fly
 			bones[if side == 1 then "ArmR" else "ArmL"] =
 				around(if side == 1 then pivots.ArmR else pivots.ArmL, armTurn(euler, side))
 		end

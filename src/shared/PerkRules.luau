@@ -481,6 +481,9 @@ function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }
 		if result.chain and spec.chain then
 			result.chain = math.max(0, result.chain + spec.chain)
 		end
+		if spec.headroom then
+			result.headroom = (result.headroom or 0) + spec.headroom
+		end
 		if spec.prey then
 			local prey = table.clone(result.prey or {})
 			table.insert(prey, spec.prey)
@@ -649,6 +652,7 @@ local function plainRows(stats: PerkStats): { Row }
 	added("Stacks", stats.stacks)
 	added("Pierce", stats.pierce)
 	added("Bounces", stats.bounces)
+	added("Range", stats.headroom, " studs up")
 	return rows
 end
 

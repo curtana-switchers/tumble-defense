@@ -11,6 +11,7 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 - Set the real release Monday in `Config.SEASON.start` (now the placeholder 2026-11-02).
 
 ## Playtests
+- 🎮 0.5.11.0 flyers (Studio Play on Castle Keep from wave 5, or the Studio sandbox spawning Glider Goblins): do they read as flying over your Barricades and floor traps, is "hit one to ground it" clear, does taking off again after 4 s feel fair or annoying, are the gold air-lane route ghosts readable, and is Skyhunter worth a pick? Look of the glider (spread in flight, folded up on its back on the ground).
 - 🎮 0.5.10.0/0.5.10.1 emblems: a new player starts on Easy only; win Castle Keep on Easy (solo for the crown), then Normal opens, then Hard. Does the pad sign's emblem read from a distance, and does the board's Maps tab read well? On the victory screen, does Retry on Normal/Hard take the party to the new match (live only), and is Endless clearly a placeholder? Emblem bonus 100/250/500 (crown half) Cogs.
 - 🎮 0.5.7.0 Castle Keep (Studio Play runs it while Workspace `TestMap` is `CastleKeep`; live: the front spoke's pad): do the two lanes and gates read well, are the ward's archways and the ruined-wall crate climbs a useful shortcut (too easy?), and are Tinker's Keep's waves right with two gatehouses?
 - 🎮 0.5.6.0 checkpoints on Tinker's Keep: two palisade gates at the path's turns. Do they read as "defend this", is 1500 HP (x team scale) too tough or too weak, and are 20 coins per standing gate per wave worth fighting for? Can you hop the gate easily?
