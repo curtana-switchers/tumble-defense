@@ -327,6 +327,7 @@ Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; diff
 - [ ] 0.5.14.6 New traps equip themselves into a free loadout slot (never replacing one; user chose 2026-11-07), the tutorial's pick too; the shop and its one-time traps explain themselves (one placement, lands in the Tray)
 - [ ] 0.5.14.7 Lobby bowling roof (user 2026-11-07: keep the climb): steps back up onto the roof from outside, and a hidden pad in the grass field outside that sends you back to spawn
 - [ ] 0.5.14.8 Rewards wait to be claimed (user chose 2026-11-07): each reward in the inbox has Claim, plus Claim all and a count badge; unclaimed ones stay saved
+- [ ] 0.5.14.9 Lobby buttons fold into a tray on phones (user 2026-11-07): one button top left slides the others out, tapping outside folds them back; PC keeps the full row
 - [ ] 0.5.15.0 Sun Prism (Sentry) and the Ricochet family: Boulder Cannon, Wisp Orb
 - [ ] 0.5.16.0 Rune: Icicle Tiles, Bramble Bed, Lodestone Rune
 - [ ] 0.5.17.0 Jinx Sigil and its Inscriptions
