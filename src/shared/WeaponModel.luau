@@ -189,23 +189,77 @@ function WeaponModel.poseBow(tool: Tool, pull: number, nocked: boolean)
 	end
 end
 
--- A wooden stock under the arm with a magazine of bolts on top, a brass nose (the Muzzle), a bow across the
--- front and a pump lever along its right side, cocked.
+-- A wooden stock under the arm, a brass nose (the Muzzle) and a bow across the front, cocked. On top, the form's
+-- kit: a magazine of bolts and a pump lever (Repeater), one heavy bolt and a winch (Arbalest), or a line spool
+-- and a hook on the nose (Hook).
 local function buildCrossbow(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	handle.Color = DARK_WOOD
 	attach(handle, "Stock", Vector3.new(0.5, 0.45, 3), WOOD, CFrame.new(0, 0.4, -0.5))
 	attach(handle, "Butt", Vector3.new(0.6, 0.7, 0.8), DARK_WOOD, CFrame.new(0, 0.35, 1.2))
-	attach(handle, "Magazine", Vector3.new(0.4, 0.6, 1.1), stats.color, CFrame.new(0, 0.875, -1.05))
-	for _, x in { -0.08, 0.08 } do
-		attach(handle, "Fletching", Vector3.new(0.08, 0.25, 0.3), STRING, CFrame.new(x, 1.2, -0.6))
-	end
 	attach(handle, "Muzzle", Vector3.new(0.6, 0.55, 0.3), BRASS, CFrame.new(0, 0.62, -1.95))
 	attach(handle, "LimbL", LIMB, stats.color, CFrame.identity)
 	attach(handle, "LimbR", LIMB, stats.color, CFrame.identity)
 	attach(handle, "StringL", Vector3.one * STRING_WIDTH, STRING, CFrame.identity)
 	attach(handle, "StringR", Vector3.one * STRING_WIDTH, STRING, CFrame.identity)
-	attach(handle, "Lever", Vector3.new(0.12, 0.12, LEVER_LENGTH), BRASS, CFrame.identity)
-	attach(handle, "LeverGrip", Vector3.new(0.75, 0.14, 0.14), DARK_WOOD, CFrame.identity)
+	if stats.crossbowKit == "Arbalest" then
+		attach(handle, "Bolt", Vector3.new(0.16, 0.16, 2.2), DARK_WOOD, CFrame.new(0, 0.7, -1.1), Enum.Material.Wood)
+		attach(
+			handle,
+			"BoltHead",
+			Vector3.new(0.3, 0.3, 0.4),
+			STEEL,
+			CFrame.new(0, 0.7, -2.35) * CFrame.Angles(0, 0, math.pi / 4),
+			Enum.Material.Metal
+		)
+		attach(handle, "BoltFletch", Vector3.new(0.04, 0.34, 0.4), stats.color, CFrame.new(0, 0.82, -0.15))
+		attach(
+			handle,
+			"Winch",
+			Vector3.new(0.9, 0.36, 0.36),
+			BRASS,
+			CFrame.new(0, 0.78, 0.55),
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		)
+		for _, side in { -1, 1 } do
+			attach(handle, "WinchArm", Vector3.new(0.08, 0.55, 0.12), DARK_WOOD, CFrame.new(side * 0.5, 0.95, 0.55))
+		end
+	elseif stats.crossbowKit == "Hook" then
+		attach(
+			handle,
+			"Spool",
+			Vector3.new(0.5, 0.62, 0.62),
+			stats.color,
+			CFrame.new(0, 0.9, -0.7),
+			Enum.Material.Fabric,
+			Enum.PartType.Cylinder
+		)
+		attach(
+			handle,
+			"HookShank",
+			Vector3.new(0.14, 0.14, 0.95),
+			STEEL,
+			CFrame.new(0, 0.62, -2.5),
+			Enum.Material.Metal
+		)
+		for _, side in { -1, 1 } do
+			attach(
+				handle,
+				"HookBarb",
+				Vector3.new(0.12, 0.13 + side * 0.01, 0.55),
+				STEEL,
+				CFrame.new(side * 0.158, 0.62, -2.75) * CFrame.Angles(0, side * math.rad(35), 0),
+				Enum.Material.Metal
+			)
+		end
+	else
+		attach(handle, "Magazine", Vector3.new(0.4, 0.6, 1.1), stats.color, CFrame.new(0, 0.875, -1.05))
+		for _, x in { -0.08, 0.08 } do
+			attach(handle, "Fletching", Vector3.new(0.08, 0.25, 0.3), STRING, CFrame.new(x, 1.2, -0.6))
+		end
+		attach(handle, "Lever", Vector3.new(0.12, 0.12, LEVER_LENGTH), BRASS, CFrame.identity)
+		attach(handle, "LeverGrip", Vector3.new(0.75, 0.14, 0.14), DARK_WOOD, CFrame.identity)
+	end
 	WeaponModel.poseCrossbow(tool, 1)
 end
 

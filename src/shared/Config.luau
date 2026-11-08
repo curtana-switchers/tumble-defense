@@ -1907,6 +1907,9 @@ Config.WEAPON_FRAMEWORKS = {
 	Unarmed = { displayName = "Unarmed", hit = "Arc", model = "Fists", motion = "Punch" },
 } :: { [Types.WeaponFramework]: Types.FrameworkStats }
 
+-- Launch speed that carries a pulled enemy one stud (Hook Crossbow, WeaponRules.pullKnockback).
+Config.PULL_SPEED_PER_STUD = 1.8
+
 -- Weapon forms (Types.WeaponStats, WeaponRules). `starter` and `price` as for defenses.
 Config.WEAPONS = {
 	-- A 3-shot burst; the last shot of each burst adds a stack of Rusted.
@@ -1928,6 +1931,53 @@ Config.WEAPONS = {
 		recoil = 0.5,
 		strikeSound = "BlasterShot",
 		hitSound = "BoltHit",
+	},
+	-- One slow, heavy bolt through a line of enemies. Heavy breaks armor fast, and Rusted makes it hurt more.
+	Arbalest = {
+		displayName = "Arbalest",
+		order = 1.3,
+		starter = false,
+		price = 250,
+		framework = "Crossbow",
+		element = "Heavy",
+		damage = 120,
+		interval = 2.2,
+		range = 140,
+		arc = 0,
+		knockback = 0,
+		lift = 0,
+		strikes = { { at = 0 } },
+		pierce = 2,
+		crossbowKit = "Arbalest",
+		tracerWidth = 0.5,
+		color = Color3.fromRGB(170, 175, 195),
+		recoil = 2,
+		strikeSound = "ArbalestShot",
+		hitSound = "ArbalestHit",
+	},
+	-- A hook on a line: Slows, and yanks small enemies toward the player (over floor traps); large ones only Slow.
+	HookCrossbow = {
+		displayName = "Hook Crossbow",
+		order = 1.6,
+		starter = false,
+		price = 250,
+		framework = "Crossbow",
+		element = "Physical",
+		damage = 18,
+		interval = 1.3,
+		range = 55,
+		arc = 0,
+		knockback = -40,
+		lift = 8,
+		strikes = { { at = 0, status = "Slowed" } },
+		knocksSmallOnly = true,
+		pullStop = 10,
+		crossbowKit = "Hook",
+		tracerWidth = 0.1,
+		color = Color3.fromRGB(90, 190, 170),
+		recoil = 0.8,
+		strikeSound = "HookShot",
+		hitSound = "HookHit",
 	},
 	-- Two quick blows, then a wound-up hard blow that Staggers.
 	WarHammer = {
@@ -3985,6 +4035,9 @@ Config.SOUNDS = {
 	BowTwang = { id = "90381682846702", volume = 0.5, pitch = 1 },
 	-- Longbow loosing: an airy whoosh only.
 	BowLoose = { id = "123227635779639", volume = 0.45, pitch = 1 },
+	-- Arbalest and Hook Crossbow (stand-ins: the Repeater's shot and hit, pitched).
+	ArbalestShot = { id = "136608060616332", volume = 0.7, pitch = 0.55 },
+	HookShot = { id = "136608060616332", volume = 0.35, pitch = 1.35 },
 	-- Shortbow and Volley Bow (stand-ins: the Longbow's whoosh and hit, pitched).
 	ShortbowLoose = { id = "123227635779639", volume = 0.25, pitch = 1.45 },
 	VolleyLoose = { id = "123227635779639", volume = 0.6, pitch = 0.8 },
@@ -4032,6 +4085,8 @@ Config.SOUNDS = {
 	DaggerHit = { id = "116597204661969", volume = 0.5, pitch = 1.5 },
 	WandHit = { id = "102484375402560", volume = 0.7, pitch = 1 },
 	ArrowHit = { id = "82176100394455", volume = 1, pitch = 1 },
+	ArbalestHit = { id = "123489878733814", volume = 1, pitch = 0.6 },
+	HookHit = { id = "123489878733814", volume = 0.6, pitch = 1.3 },
 	ShortbowHit = { id = "82176100394455", volume = 0.5, pitch = 1.4 },
 	VolleyHit = { id = "82176100394455", volume = 0.4, pitch = 1.15 },
 	-- Build mode: picking a trap (the ghost shows), putting it away, and the ghost moving onto another tile.

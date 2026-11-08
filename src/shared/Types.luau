@@ -845,6 +845,14 @@ export type WeaponStats = {
 	fan: { count: number, spread: number }?,
 	-- Bow model: length of each limb, nil = the standard bow's.
 	bowLimb: number?,
+	-- More enemies each shot goes through, added to Penetration's. Ray only.
+	pierce: number?,
+	-- Pulling (negative knockback): enemies within this many studs of the player aren't pulled, so none overshoot.
+	pullStop: number?,
+	-- Crossbow model: fittings in place of the Repeater's magazine and lever.
+	crossbowKit: ("Arbalest" | "Hook")?,
+	-- Ray: thickness of the shot's tracer, nil = the standard 0.25.
+	tracerWidth: number?,
 	-- Seconds each hit Marks the enemy (a tag towers prefer; EnemyService.mark), nil = none.
 	marks: number?,
 	color: Color3,

@@ -63,6 +63,11 @@ for id, stats in Config.WEAPONS do
 		`{id}: only an Arc weapon hits a single target`
 	)
 	assert((stats.strikeLag or 0) < stats.strikes[1].at or not stats.strikeLag, `{id}: strikeLag past its strike`)
+	assert(
+		(stats.pierce == nil and stats.tracerWidth == nil) or Config.WEAPON_FRAMEWORKS[stats.framework].hit == "Ray",
+		`{id}: only a Ray weapon has a pierce or tracerWidth`
+	)
+	assert(stats.pullStop == nil or stats.knockback < 0, `{id}: pullStop is for a weapon that pulls`)
 	local fan = stats.fan
 	assert(
 		fan == nil or (Config.WEAPON_FRAMEWORKS[stats.framework].hit == "Arrow" and fan.count >= 2 and fan.spread > 0),
@@ -598,6 +603,12 @@ function WeaponRules.arrowLead(origin: Vector3, point: Vector3, velocity: Vector
 		ahead = point + ground * t
 	end
 	return ahead
+end
+
+-- A pull's `knockback` (negative) for an enemy `gap` studs away: eased so it lands about `stop` studs from the
+-- player instead of on them, 0 once it is that close.
+function WeaponRules.pullKnockback(knockback: number, gap: number, stop: number): number
+	return -math.min(-knockback, math.max(gap - stop, 0) * Config.PULL_SPEED_PER_STUD)
 end
 
 -- Launch velocity for a hit: away from `from` across the ground at `knockback`, plus `lift` upward.

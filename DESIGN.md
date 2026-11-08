@@ -264,8 +264,8 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 | | Shortbow ✓ | Fast light arrows, low damage | Fast status application |
 | | Volley Bow ✓ | Fan of arrows, strong close/mid, poor long | Vs groups pulled by Lodestone Rune |
 | Crossbow | Repeater Crossbow ✓ | Short burst per cycle | Light Rusted |
-| | Arbalest | 1 high-penetration bolt, slow reload | Vs Rusted targets |
-| | Hook Crossbow | Tether: Slowed and pulls light enemies; heavy ones resist | Pulls into floor traps |
+| | Arbalest ✓ | 1 high-penetration bolt, slow reload | Vs Rusted targets |
+| | Hook Crossbow ✓ | Tether: Slowed and pulls light enemies; heavy ones resist | Pulls into floor traps |
 | Wand | Spark Wand ✓ | Quick homing magic missiles, very forgiving | Easy status setup |
 | | Sunbeam Staff | Pulse stream while held, long range | Bonus vs debuffed enemies (capped) |
 | | Jinx Book | Slow semi-homing runes, low damage | Applies Exposed |

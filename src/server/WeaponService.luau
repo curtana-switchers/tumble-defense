@@ -334,6 +334,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 	local infusion = PerkRules.infusion(threads)
 	local arcs = PerkRules.arcs(threads)
 	local pierce, pierceFalloff = PerkRules.pierce(threads)
+	pierce += stats.pierce or 0
 	local killbox = PerkRules.killbox(threads)
 	local momentum = PerkRules.momentum(threads)
 	local spellbreak = PerkRules.spellbreak(threads)
@@ -429,9 +430,15 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		if infusion and last and targets.hit(instance, 0, infusion :: Types.Element, nil, credit) then
 			return
 		end
+		local knockback = link.knockback
 		local shrugged = stats.knocksSmallOnly and target.large
-		if not shrugged and (link.knockback > 0 or link.lift > 0) then
-			local velocity = WeaponRules.knockVelocity(from, body.position, aim, link.knockback, link.lift)
+		if stats.pullStop then
+			local gap = Vector3.new(body.position.X - from.X, 0, body.position.Z - from.Z).Magnitude
+			knockback = WeaponRules.pullKnockback(knockback, gap, stats.pullStop)
+			shrugged = shrugged or knockback == 0
+		end
+		if not shrugged and (knockback ~= 0 or link.lift > 0) then
+			local velocity = WeaponRules.knockVelocity(from, body.position, aim, knockback, link.lift)
 			targets.knock(instance, velocity, credit)
 		end
 	end

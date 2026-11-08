@@ -754,7 +754,7 @@ function WeaponController.start(options: Options)
 				Effects.burst(start, stats.color, 3, 10, 0.4)
 				strikeSound(start)
 				flash(
-					Vector3.new(0.25, 0.25, length),
+					Vector3.new(stats.tracerWidth or 0.25, stats.tracerWidth or 0.25, length),
 					CFrame.lookAt(start, start + direction) * CFrame.new(0, 0, -length / 2),
 					stats.color,
 					Enum.PartType.Block

@@ -151,8 +151,14 @@ local function weaponWords(id: Types.WeaponId): Words
 	if stats.fan then
 		table.insert(lines, `Looses a fan of {stats.fan.count} arrows`)
 	end
+	if stats.pierce then
+		table.insert(lines, `Each shot goes through {stats.pierce} more enemies`)
+	end
 	if stats.knocksSmallOnly then
-		table.insert(lines, "Only pushes small enemies back")
+		table.insert(
+			lines,
+			if stats.knockback < 0 then "Only pulls small enemies in" else "Only pushes small enemies back"
+		)
 	end
 	if #link.strikes > 1 then
 		table.insert(lines, `{#link.strikes} hits each attack`)
