@@ -1,5 +1,6 @@
 --!strict
--- Lobby screen (phone-first): a grid of picture tiles in the top left (Rewards, Track, Unlocks, Awards, Style, Shop,
+-- Lobby screen (phone-first): a grid of picture tiles in the top left, folded on touch screens behind one Menu button
+-- (it slides them out; a tap anywhere folds them back) (Rewards, Track, Unlocks, Awards, Style, Shop,
 -- Daily, Season, Stats, Loadout) with red badges (BadgeRules; Rewards: the claims waiting, RewardsPanel), Cogs and the build's version under it, then the XP boosts running (the XP
 -- Boost's minutes left, a watched ad's doubled next run: BoostRules.ATTR) and, while Roblox has a rewarded ad for the
 -- player (AdAvailability) and no doubled run waits, a button watching one (RequestAdXpRun), and the account level and XP bar
@@ -15,6 +16,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
@@ -53,6 +55,7 @@ local SEASON_KEY = Enum.KeyCode.M
 -- The tile grid: COLUMNS across, each tile TILE square.
 local TILE = 72
 local COLUMNS = 5
+local TRAY_TWEEN = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local COGS_HEIGHT = 26
 local VERSION_HEIGHT = 18
 -- Under the version: the boosts line and the ad button.
@@ -107,39 +110,148 @@ function LobbyHud.start()
 
 	local rows = math.ceil(#TILES / COLUMNS)
 	local gridHeight = rows * TILE + (rows - 1) * Ui.GAP
+	local belowHeight = 4 * Ui.GAP + COGS_HEIGHT + VERSION_HEIGHT + BOOST_HEIGHT + Ui.TOUCH
 	local corner = Instance.new("Frame")
 	corner.Name = "Tiles"
 	corner.BackgroundTransparency = 1
 	corner.Position = UDim2.fromOffset(Ui.MARGIN, Ui.MARGIN)
-	corner.Size = UDim2.fromOffset(
-		COLUMNS * TILE + (COLUMNS - 1) * Ui.GAP,
-		gridHeight + 4 * Ui.GAP + COGS_HEIGHT + VERSION_HEIGHT + BOOST_HEIGHT + Ui.TOUCH
-	)
 	corner.Parent = gui
 	Ui.scaled(corner)
+	-- The tray button (touch screens only): its badge adds up the tiles'.
+	local trayTile = Ui.tile(corner, "Tray", "Menu")
+	trayTile.button.Size = UDim2.fromOffset(TILE, TILE)
+	trayTile.button.ZIndex = 3
+	Icons.make(trayTile.picture, "Menu", TILE - 2 * Ui.PAD - 22).Position = UDim2.fromScale(0.5, 0.5)
+	local badges: { [string]: (number | boolean)? } = {}
+	local function badgeTile(name: string, count: (number | boolean)?)
+		badges[name] = count
+		local total = 0
+		local flagged = false
+		for _, value in badges do
+			if type(value) == "number" then
+				total += value
+			elseif value == true then
+				flagged = true
+			end
+		end
+		trayTile.setBadge(if total > 0 then total else flagged)
+	end
 	local tiles: { [string]: Ui.Tile } = {}
-	for index, entry in TILES do
+	for _, entry in TILES do
 		local tile = Ui.tile(corner, entry.name, entry.label)
-		local column, row = (index - 1) % COLUMNS, (index - 1) // COLUMNS
-		tile.button.Position = UDim2.fromOffset(column * (TILE + Ui.GAP), row * (TILE + Ui.GAP))
 		tile.button.Size = UDim2.fromOffset(TILE, TILE)
 		local icon = Icons.make(tile.picture, entry.icon, TILE - 2 * Ui.PAD - 22)
 		icon.Position = UDim2.fromScale(0.5, 0.5)
+		local setBadge = tile.setBadge
+		tile.setBadge = function(count)
+			setBadge(count)
+			badgeTile(entry.name, count)
+		end
 		tiles[entry.name] = tile
 	end
-	local cogs = Icons.tag(corner, "Cogs", "Heading")
-	cogs.frame.Position = UDim2.fromOffset(Ui.PAD, gridHeight + Ui.GAP)
+	-- Under the tiles (under the tray button while the tray is folded): Cogs, the version, the boosts, the ad button.
+	local below = Instance.new("Frame")
+	below.Name = "Below"
+	below.BackgroundTransparency = 1
+	below.Size = UDim2.fromOffset(AD_WIDTH, belowHeight)
+	below.Parent = corner
+
+	-- Touch screens: the tiles sit to the right of the tray button and fold away behind it.
+	local trayMode = false
+	local trayOpen = false
+	local trayTweens: { Tween } = {}
+	local function placeTiles(animated: boolean)
+		for _, tween in trayTweens do
+			tween:Cancel()
+		end
+		table.clear(trayTweens)
+		local spread = not trayMode or trayOpen
+		local function move(object: GuiObject, target: UDim2, hideAfter: boolean)
+			if not animated then
+				object.Position = target
+				object.Visible = not hideAfter
+				return
+			end
+			object.Visible = true
+			local tween = TweenService:Create(object, TRAY_TWEEN, { Position = target })
+			if hideAfter then
+				tween.Completed:Connect(function(state)
+					if state == Enum.PlaybackState.Completed then
+						object.Visible = false
+					end
+				end)
+			end
+			table.insert(trayTweens, tween)
+			tween:Play()
+		end
+		local shift = if trayMode then 1 else 0
+		for index, entry in TILES do
+			local column, row = (index - 1) % COLUMNS + shift, (index - 1) // COLUMNS
+			local slot = UDim2.fromOffset(column * (TILE + Ui.GAP), row * (TILE + Ui.GAP))
+			move(tiles[entry.name].button, if spread then slot else UDim2.fromOffset(0, 0), not spread)
+		end
+		move(below, UDim2.fromOffset(0, if spread then gridHeight else TILE), false)
+	end
+	local function setTray(open: boolean)
+		if trayMode and trayOpen ~= open then
+			trayOpen = open
+			Sounds.menu(open)
+			placeTiles(true)
+		end
+	end
+	Ui.onLayout(function(touch)
+		trayMode = touch
+		trayOpen = false
+		trayTile.button.Visible = touch
+		local columns = COLUMNS + (if touch then 1 else 0)
+		corner.Size = UDim2.fromOffset(columns * TILE + (columns - 1) * Ui.GAP, gridHeight + belowHeight)
+		placeTiles(false)
+	end)
+	trayTile.button.Activated:Connect(function()
+		setTray(not trayOpen)
+	end)
+	-- A press that starts while the tray is out folds it when it lifts, except on the tray button (which toggles); a
+	-- tile's own tap still lands first, and a thumb already on the joystick doesn't count.
+	local trayPresses: { [InputObject]: boolean } = {}
+	local trayPress: InputObject? = nil
+	local function isPress(input: InputObject): boolean
+		return input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1
+	end
+	trayTile.button.InputBegan:Connect(function(input)
+		if isPress(input) then
+			trayPress = input
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input)
+		if trayOpen and isPress(input) then
+			trayPresses[input] = true
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if trayPresses[input] then
+			trayPresses[input] = nil
+			if input ~= trayPress then
+				setTray(false)
+			end
+		end
+		if input == trayPress then
+			trayPress = nil
+		end
+	end)
+
+	local cogs = Icons.tag(below, "Cogs", "Heading")
+	cogs.frame.Position = UDim2.fromOffset(Ui.PAD, Ui.GAP)
 	cogs.label.TextColor3 = COLOR.Brass
-	local version = Ui.label(corner, "Version", `v{Version}`, "Small")
-	version.Position = UDim2.fromOffset(Ui.PAD, gridHeight + 2 * Ui.GAP + COGS_HEIGHT)
+	local version = Ui.label(below, "Version", `v{Version}`, "Small")
+	version.Position = UDim2.fromOffset(Ui.PAD, 2 * Ui.GAP + COGS_HEIGHT)
 	version.Size = UDim2.fromOffset(120, VERSION_HEIGHT)
 	version.TextXAlignment = Enum.TextXAlignment.Left
 	version.TextTransparency = 0.3
-	local boostY = gridHeight + 3 * Ui.GAP + COGS_HEIGHT + VERSION_HEIGHT
-	local boostTag = Icons.tag(corner, "XpBoost", "Small")
+	local boostY = 3 * Ui.GAP + COGS_HEIGHT + VERSION_HEIGHT
+	local boostTag = Icons.tag(below, "XpBoost", "Small")
 	boostTag.frame.Position = UDim2.fromOffset(Ui.PAD, boostY)
 	boostTag.label.TextColor3 = COLOR.Coin
-	local adButton = Ui.button(corner, "AdXpRun", `Watch an ad: next run XP x{Config.AD_XP_RUN}`)
+	local adButton = Ui.button(below, "AdXpRun", `Watch an ad: next run XP x{Config.AD_XP_RUN}`)
 	adButton.Position = UDim2.fromOffset(0, boostY + BOOST_HEIGHT + Ui.GAP)
 	adButton.Size = UDim2.fromOffset(AD_WIDTH, Ui.TOUCH)
 	adButton:SetAttribute("Product", "AdXpRun")
@@ -375,6 +487,7 @@ function LobbyHud.start()
 		if not which then
 			return
 		end
+		setTray(false)
 		LoadoutMenu.setOpen(false)
 		if which == "Track" then
 			-- The next level near the left, with the last reached one before it.
@@ -496,6 +609,7 @@ function LobbyHud.start()
 		corner.Visible = not hidden
 		bottom.Visible = not hidden
 		if hidden then
+			setTray(false)
 			setOpen(nil)
 			LoadoutMenu.setOpen(false)
 		end

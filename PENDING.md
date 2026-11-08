@@ -11,6 +11,7 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 - Set the real release Monday in `Config.SEASON.start` (now the placeholder 2026-11-02).
 
 ## Playtests
+- 🎮 0.5.14.9 lobby tray (on a real phone): the Menu button top left slides the tiles out; tap outside to fold them. While walking on the joystick, can you open it and pick a tile? Does its red count (all the tiles' badges added up) read well?
 - 🎮 0.5.14.8 rewards: after a run, Cogs and level rewards wait in the lobby's new Rewards tile (a chest, red count badge) instead of paying at once. Claim one, then Claim all. Does the chest icon read? Does the panel fit on a phone with many claims (it scrolls past 4)? Is it clear enough that run Cogs need claiming?
 - 🎮 0.5.14.7 lobby roof: fall off the roof outside, find the stone steps up the back of the Testing Range wing (round the corner from the bowling side) back onto the roof. Behind the yard tree outside the bowling lane's window, a mossy stone with a little brass cog sends you back to the spawn: hidden enough, or too hidden?
 - 🎮 0.5.14.6 (after publishing both places): as a new player, take the tutorial's pick: it should sit in slot 2 without visiting the Loadout tab, and still be there back in the lobby and in your next match. Change your loadout in the lobby, rejoin: it stays. In a match shop, does the line "One-time traps: each places once · bought ones wait in your Tray" fit on a phone?
