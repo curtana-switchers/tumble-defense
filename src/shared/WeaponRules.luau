@@ -63,6 +63,11 @@ for id, stats in Config.WEAPONS do
 		`{id}: only an Arc weapon hits a single target`
 	)
 	assert((stats.strikeLag or 0) < stats.strikes[1].at or not stats.strikeLag, `{id}: strikeLag past its strike`)
+	local fan = stats.fan
+	assert(
+		fan == nil or (Config.WEAPON_FRAMEWORKS[stats.framework].hit == "Arrow" and fan.count >= 2 and fan.spread > 0),
+		`{id}: only an Arrow weapon fans, with 2+ arrows over a spread`
+	)
 	if Config.WEAPON_FRAMEWORKS[stats.framework].hit == "Thrown" then
 		assert(#stats.strikes == 1 and stats.chain == nil, `{id}: a Thrown weapon throws once per attack`)
 		assert(stats.bounces and stats.bounceReach, `{id}: a Thrown weapon needs bounces and a bounceReach`)
@@ -310,6 +315,21 @@ function WeaponRules.inLine(
 	local forward = flatAim.Unit
 	local ahead = offset:Dot(forward)
 	return ahead >= -radius and ahead <= range + radius and (offset - forward * ahead).Magnitude <= radius + width
+end
+
+-- The aim of each arrow a shot looses: `aim` alone, or `stats.fan`'s arrows spread evenly around it, turned about
+-- the vertical so the pitch stays the same.
+function WeaponRules.fanAims(stats: Types.WeaponStats, aim: Vector3): { Vector3 }
+	local fan = stats.fan
+	if not fan then
+		return { aim }
+	end
+	local aims = {}
+	for i = 1, fan.count do
+		local yaw = math.rad(fan.spread) * ((i - 1) / (fan.count - 1) - 0.5)
+		aims[i] = CFrame.Angles(0, yaw, 0):VectorToWorldSpace(aim)
+	end
+	return aims
 end
 
 -- A flying thrown weapon, as WeaponRules.newBoomerang starts it. `target` is the enemy key it is bouncing to.

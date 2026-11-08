@@ -512,6 +512,13 @@ local function flyArrow(character: Model, stats: Types.WeaponStats, aim: Vector3
 	end)
 end
 
+-- Every arrow of one shot (a Volley Bow's fan, else the one).
+local function flyArrows(character: Model, stats: Types.WeaponStats, aim: Vector3, pierce: number)
+	for _, arrowAim in WeaponRules.fanAims(stats, aim) do
+		flyArrow(character, stats, arrowAim, pierce)
+	end
+end
+
 -- How many more enemies `player`'s `weapon` shots go through (Penetration).
 local function pierceOf(player: Player, weapon: Types.WeaponId): number
 	local threads = PerkRules.activeThreads(PerkRules.decodeSet(player:GetAttribute(PerkRules.ATTR.Perks)), weapon)
@@ -594,7 +601,7 @@ function WeaponController.start(options: Options)
 					elseif character and hit == "Missile" then
 						flyMissile(character, stats, aim, pierceOf(other, weapon))
 					elseif character then
-						flyArrow(character, stats, aim, pierceOf(other, weapon))
+						flyArrows(character, stats, aim, pierceOf(other, weapon))
 					end
 				end)
 			end
@@ -734,7 +741,7 @@ function WeaponController.start(options: Options)
 				flyMissile(character, stats, aim, (PerkRules.pierce(threads)))
 			elseif hit == "Arrow" then
 				strikeSound(origin)
-				flyArrow(character, stats, aim, (PerkRules.pierce(threads)))
+				flyArrows(character, stats, aim, (PerkRules.pierce(threads)))
 			elseif ray then
 				-- A burst follows the enemy aim assist picked, as the server does (WeaponRules.track).
 				local follow = if picked and picked.part.Parent

@@ -624,21 +624,21 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 	-- straight for
 	-- ARROW_STRAIGHT studs and then falling (WeaponRules.arrowAt), hitting the first enemy it touches (and `pierce`
 	-- more) until a wall or the floor, or ARROW_OVERFLY studs past `range`.
-	local function loose(step: Types.WeaponStrike, origin: Vector3, character: Model)
+	local function loose(step: Types.WeaponStrike, origin: Vector3, character: Model, arrowAim: Vector3)
 		local speed = stats.speed or 0
 		local width = stats.width or 0
 		local params = arenaParams(character)
-		local wall = workspace:Raycast(origin, aim * link.range, params)
+		local wall = workspace:Raycast(origin, arrowAim * link.range, params)
 		local reach = if wall then wall.Distance else link.range
-		local point = origin + aim * reach
+		local point = origin + arrowAim * reach
 		local seen = now() - lag()
 		local aimed: Body? = nil
 		for _, body in targets.bodies(seen) do
 			local center = body.position + Vector3.new(0, body.radius, 0)
-			local distance = WeaponRules.raySphere(origin, aim, center, body.radius + width)
+			local distance = WeaponRules.raySphere(origin, arrowAim, center, body.radius + width)
 			if distance and distance < reach then
 				reach, aimed = distance, body
-				point = origin + aim * math.max(distance, (center - origin):Dot(aim))
+				point = origin + arrowAim * math.max(distance, (center - origin):Dot(arrowAim))
 			end
 		end
 		if aimed then
@@ -649,10 +649,12 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 				end
 			end
 		end
-		local heading = WeaponRules.arrowLoft(origin, point, speed, aim)
+		local heading = WeaponRules.arrowLoft(origin, point, speed, arrowAim)
 		local debug = RunService:IsStudio() and player:GetAttribute("DebugHits") == true
 		if debug then
-			print(`[DebugHits] arrow from {origin} aim {aim}: point {point} ({reach} studs out), heading {heading}`)
+			print(
+				`[DebugHits] arrow from {origin} aim {arrowAim}: point {point} ({reach} studs out), heading {heading}`
+			)
 		end
 		local position = origin
 		local travelled = 0
@@ -721,7 +723,9 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			cast(step, origin, character)
 			return
 		elseif hit == "Arrow" then
-			loose(step, origin, character)
+			for _, arrowAim in WeaponRules.fanAims(stats, aim) do
+				loose(step, origin, character, arrowAim)
+			end
 			return
 		end
 		local seen = now() - lag()

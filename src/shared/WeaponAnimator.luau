@@ -622,7 +622,8 @@ local function drawBow(player: Player, tool: Tool, link: Types.WeaponLink, since
 	local first = link.strikes[1]
 	local cycle = math.max((link.interval - first.at) * BOW_DRAWN, 0.05)
 	local phase = if since < first.at then 1 else math.clamp((since - first.at) / cycle, 0, 1)
-	local rest, drawn = WeaponModel.bowNock(0), WeaponModel.bowNock(1)
+	local limb = WeaponModel.bowLimb(tool)
+	local rest, drawn = WeaponModel.bowNock(0, limb), WeaponModel.bowNock(1, limb)
 	local pull, held, nocked = 0, drawn, false
 	if phase < BOW_LET_GO then
 		held = drawn:Lerp(drawn + BOW_FOLLOW, ease(phase / BOW_LET_GO, "out"))

@@ -148,6 +148,9 @@ local function weaponWords(id: Types.WeaponId): Words
 	if stats.single then
 		table.insert(lines, "Hits only the nearest enemy")
 	end
+	if stats.fan then
+		table.insert(lines, `Looses a fan of {stats.fan.count} arrows`)
+	end
 	if stats.knocksSmallOnly then
 		table.insert(lines, "Only pushes small enemies back")
 	end

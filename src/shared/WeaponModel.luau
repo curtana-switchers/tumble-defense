@@ -44,6 +44,7 @@ local BOW_SWEEP = 0.25
 local BOW_BEND = 0.2
 local BOW_DRAW = 1.1
 local ARROW_LENGTH = 2.8
+local FAN_STEP = 0.03
 local BOW_GRIP_YAW = math.rad(30)
 
 local function darken(color: Color3, amount: number): Color3
@@ -130,20 +131,27 @@ local function bowHinge(side: number, bend: number): CFrame
 end
 
 -- Where a bow's string is pulled to, in the Handle's space, at `pull` (0 = at rest, 1 = fully drawn).
-function WeaponModel.bowNock(pull: number): Vector3
-	local rest = (bowHinge(1, 0) * CFrame.new(0, BOW_LIMB, 0)).Position.Z
+function WeaponModel.bowNock(pull: number, limb: number?): Vector3
+	local rest = (bowHinge(1, 0) * CFrame.new(0, limb or BOW_LIMB, 0)).Position.Z
 	return Vector3.new(0, 0, rest + BOW_DRAW * pull)
+end
+
+-- The length of a bow Tool's limbs.
+function WeaponModel.bowLimb(tool: Tool): number
+	local limb = tool:FindFirstChild("LimbTop")
+	return if limb and limb:IsA("BasePart") then limb.Size.Y else BOW_LIMB
 end
 
 -- Poses a bow Tool: the string pulled back `pull` of a full draw (the limbs bending with it), the arrow on it
 -- when `nocked`.
 function WeaponModel.poseBow(tool: Tool, pull: number, nocked: boolean)
-	local nock = WeaponModel.bowNock(pull)
+	local limb = WeaponModel.bowLimb(tool)
+	local nock = WeaponModel.bowNock(pull, limb)
 	for _, side in { 1, -1 } do
 		local hinge = bowHinge(side, BOW_BEND * pull)
 		local name = if side > 0 then "Top" else "Bottom"
-		place(tool, `Limb{name}`, hinge * CFrame.new(0, side * BOW_LIMB / 2, 0))
-		local tip = (hinge * CFrame.new(0, side * BOW_LIMB, 0)).Position
+		place(tool, `Limb{name}`, hinge * CFrame.new(0, side * limb / 2, 0))
+		local tip = (hinge * CFrame.new(0, side * limb, 0)).Position
 		place(tool, `Nock{name}`, CFrame.new(tip))
 		local length = (nock - tip).Magnitude
 		place(
@@ -158,7 +166,22 @@ function WeaponModel.poseBow(tool: Tool, pull: number, nocked: boolean)
 	place(tool, "ArrowHead", arrow * CFrame.new(0, 0, -ARROW_LENGTH - 0.1) * CFrame.Angles(0, 0, math.pi / 4))
 	place(tool, "FletchA", arrow * CFrame.new(0, 0, -0.35))
 	place(tool, "FletchB", arrow * CFrame.new(0, 0, -0.35))
-	for _, name in { "Arrow", "ArrowHead", "FletchA", "FletchB" } do
+	local names = { "Arrow", "ArrowHead", "FletchA", "FletchB" }
+	-- A Volley Bow's other arrows, fanned from the nock.
+	local i = 1
+	local fanned = tool:FindFirstChild(`Fan{i}`)
+	while fanned do
+		local yaw = fanned:GetAttribute("Yaw") :: number
+		-- Each a little higher, so the shafts' flat faces never share a plane.
+		local side = arrow * CFrame.new(0, i * FAN_STEP, 0) * CFrame.Angles(0, yaw, 0)
+		place(tool, `Fan{i}`, side * CFrame.new(0, 0, -ARROW_LENGTH / 2))
+		place(tool, `FanHead{i}`, side * CFrame.new(0, 0, -ARROW_LENGTH - 0.1) * CFrame.Angles(0, 0, math.pi / 4))
+		table.insert(names, `Fan{i}`)
+		table.insert(names, `FanHead{i}`)
+		i += 1
+		fanned = tool:FindFirstChild(`Fan{i}`)
+	end
+	for _, name in names do
 		local part = tool:FindFirstChild(name)
 		if part and part:IsA("BasePart") then
 			part.Transparency = if nocked then 0 else 1
@@ -282,7 +305,14 @@ local function buildBow(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	attach(handle, "Muzzle", Vector3.new(0.32, 1.4, 0.36), DARK_WOOD, CFrame.new(0, 0, -0.3), Enum.Material.Wood)
 	attach(handle, "Wrap", Vector3.new(0.38, 0.6, 0.42), LEATHER, CFrame.new(0, 0, -0.3), Enum.Material.Fabric)
 	for _, name in { "Top", "Bottom" } do
-		attach(handle, `Limb{name}`, Vector3.new(0.24, BOW_LIMB, 0.24), stats.color, CFrame.new(), Enum.Material.Wood)
+		attach(
+			handle,
+			`Limb{name}`,
+			Vector3.new(0.24, stats.bowLimb or BOW_LIMB, 0.24),
+			stats.color,
+			CFrame.new(),
+			Enum.Material.Wood
+		)
 		attach(handle, `Nock{name}`, Vector3.one * 0.22, BRASS, CFrame.new(), Enum.Material.Metal, Enum.PartType.Ball)
 		attach(handle, `String{name}`, Vector3.one * STRING_WIDTH, STRING, CFrame.new())
 	end
@@ -290,6 +320,26 @@ local function buildBow(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	attach(handle, "ArrowHead", Vector3.new(0.2, 0.2, 0.45), STEEL, CFrame.new(), Enum.Material.Metal)
 	attach(handle, "FletchA", Vector3.new(0.03, 0.3, 0.5), stats.color, CFrame.new(), Enum.Material.Fabric)
 	attach(handle, "FletchB", Vector3.new(0.3, 0.03, 0.46), stats.color, CFrame.new(), Enum.Material.Fabric)
+	local fan = stats.fan
+	if fan then
+		local made = 0
+		for i = 1, fan.count do
+			local share = (i - 1) / (fan.count - 1) - 0.5
+			if math.abs(share) > 1e-3 then
+				made += 1
+				local side = attach(
+					handle,
+					`Fan{made}`,
+					Vector3.new(0.1, 0.1, ARROW_LENGTH),
+					WOOD,
+					CFrame.new(),
+					Enum.Material.Wood
+				)
+				side:SetAttribute("Yaw", math.rad(fan.spread) * share)
+				attach(handle, `FanHead{made}`, Vector3.new(0.2, 0.2, 0.45), STEEL, CFrame.new(), Enum.Material.Metal)
+			end
+		end
+	end
 	WeaponModel.poseBow(tool, 1, true)
 	tool.Grip = CFrame.Angles(0, BOW_GRIP_YAW, 0)
 end

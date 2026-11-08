@@ -279,10 +279,12 @@ function TtkRules.weapon(id: Types.WeaponId, kind: Types.EnemyKind, pieces: { Ty
 			step += 1
 			local link = WeaponRules.link(stats, step)
 			for _, strike in link.strikes do
-				table.insert(
-					queue,
-					{ at = attackAt + strike.at, damage = link.damage, status = strike.status, element = link.element }
-				)
+				table.insert(queue, {
+					at = attackAt + strike.at,
+					damage = link.damage * (if stats.fan then stats.fan.count else 1),
+					status = strike.status,
+					element = link.element,
+				})
 			end
 			attackAt += link.interval
 		end

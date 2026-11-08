@@ -2237,6 +2237,51 @@ Config.WEAPONS = {
 		strikeSound = "BowLoose",
 		hitSound = "ArrowHit",
 	},
+	-- Fast light arrows for little damage: each one carries an Infusion or strike status, so statuses build fast.
+	Shortbow = {
+		displayName = "Shortbow",
+		order = 6.3,
+		starter = false,
+		price = 250,
+		framework = "Bow",
+		element = "Physical",
+		damage = 12,
+		interval = 0.32,
+		range = 90,
+		speed = 130,
+		arc = 0,
+		knockback = 0,
+		lift = 0,
+		strikes = { { at = 0 } },
+		bowLimb = 1.25,
+		color = Color3.fromRGB(120, 215, 110),
+		recoil = 0.25,
+		strikeSound = "ShortbowLoose",
+		hitSound = "ShortbowHit",
+	},
+	-- A fan of arrows: a close enemy or a packed group (a Lodestone Rune's) takes most of it, far away it spreads out.
+	-- No knockback, so a pulled group stays packed.
+	VolleyBow = {
+		displayName = "Volley Bow",
+		order = 6.6,
+		starter = false,
+		price = 250,
+		framework = "Bow",
+		element = "Physical",
+		damage = 13,
+		interval = 1.1,
+		range = 60,
+		speed = 110,
+		arc = 0,
+		knockback = 0,
+		lift = 0,
+		strikes = { { at = 0 } },
+		fan = { count = 5, spread = 36 },
+		color = Color3.fromRGB(255, 170, 60),
+		recoil = 1,
+		strikeSound = "VolleyLoose",
+		hitSound = "VolleyHit",
+	},
 	-- Flies out, bounces from enemy to enemy, then back; thrown again once it is back. No knockback.
 	Boomerang = {
 		displayName = "Boomerang",
@@ -3940,6 +3985,9 @@ Config.SOUNDS = {
 	BowTwang = { id = "90381682846702", volume = 0.5, pitch = 1 },
 	-- Longbow loosing: an airy whoosh only.
 	BowLoose = { id = "123227635779639", volume = 0.45, pitch = 1 },
+	-- Shortbow and Volley Bow (stand-ins: the Longbow's whoosh and hit, pitched).
+	ShortbowLoose = { id = "123227635779639", volume = 0.25, pitch = 1.45 },
+	VolleyLoose = { id = "123227635779639", volume = 0.6, pitch = 0.8 },
 	-- Goblin Archer arrows (stand-ins: the Longbow's twang, lower; a Barricade knock where one lands).
 	ArcherLoose = { id = "90381682846702", volume = 0.45, pitch = 0.8 },
 	ArrowThunk = { id = "76379580176167", volume = 0.35, pitch = 1.4 },
@@ -3984,6 +4032,8 @@ Config.SOUNDS = {
 	DaggerHit = { id = "116597204661969", volume = 0.5, pitch = 1.5 },
 	WandHit = { id = "102484375402560", volume = 0.7, pitch = 1 },
 	ArrowHit = { id = "82176100394455", volume = 1, pitch = 1 },
+	ShortbowHit = { id = "82176100394455", volume = 0.5, pitch = 1.4 },
+	VolleyHit = { id = "82176100394455", volume = 0.4, pitch = 1.15 },
 	-- Build mode: picking a trap (the ghost shows), putting it away, and the ghost moving onto another tile.
 	BuildOn = { id = "115415095520858", volume = 0.25, pitch = 1 },
 	BuildOff = { id = "112710616369164", volume = 0.2, pitch = 1 },

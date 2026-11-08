@@ -261,8 +261,8 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 | | Maul ✓ | Slow overhead on the nearest enemy, Heavy (breaks armor), Staggers | Elite killer |
 | | Flail ✓ | Delayed-impact sweeps, wider than the hammer; the third Staggers | Knocks groups into hazards |
 | Bow | Longbow ✓ | Accurate, moderate rate, long range | Applies Marked |
-| | Shortbow | Fast light arrows, low damage | Fast status application |
-| | Volley Bow | Fan of arrows, strong close/mid, poor long | Vs groups pulled by Lodestone Rune |
+| | Shortbow ✓ | Fast light arrows, low damage | Fast status application |
+| | Volley Bow ✓ | Fan of arrows, strong close/mid, poor long | Vs groups pulled by Lodestone Rune |
 | Crossbow | Repeater Crossbow ✓ | Short burst per cycle | Light Rusted |
 | | Arbalest | 1 high-penetration bolt, slow reload | Vs Rusted targets |
 | | Hook Crossbow | Tether: Slowed and pulls light enemies; heavy ones resist | Pulls into floor traps |

@@ -841,6 +841,10 @@ export type WeaponStats = {
 	-- Override the framework's held model and arm moves for this form.
 	model: WeaponModel?,
 	motion: WeaponMotion?,
+	-- Arrow: looses `count` arrows at once, evenly over `spread` degrees (WeaponRules.fanAims).
+	fan: { count: number, spread: number }?,
+	-- Bow model: length of each limb, nil = the standard bow's.
+	bowLimb: number?,
 	-- Seconds each hit Marks the enemy (a tag towers prefer; EnemyService.mark), nil = none.
 	marks: number?,
 	color: Color3,
