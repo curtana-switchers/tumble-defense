@@ -494,14 +494,23 @@ end
 
 -- A stone tile with five dark holes; spikes poke their tips out of them and shoot up (poseStrike). The shafts
 -- run down into the floor, so they never show their ends.
-local function buildSpikeTiles(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+local function buildSpikes(
+	model: Model,
+	stats: Types.DefenseStats,
+	top: CFrame,
+	size: Vector3,
+	tint: number,
+	tipColor: Color3,
+	shaftColor: Color3,
+	material: Enum.Material
+)
 	local w, h = size.X, size.Y
 	local tileTop = -0.12
 	add(
 		model,
 		"Tile",
 		Vector3.new(w - 0.2, h + tileTop, w - 0.2),
-		STONE:Lerp(stats.color, 0.35),
+		STONE:Lerp(stats.color, tint),
 		top * CFrame.new(0, (-h + tileTop) / 2, 0),
 		Enum.Material.Slate
 	)
@@ -521,9 +530,9 @@ local function buildSpikeTiles(model: Model, stats: Types.DefenseStats, top: CFr
 				model,
 				"SpikeTip",
 				Vector3.new(0.24, 0.3, 0.24),
-				Color3.fromRGB(215, 215, 225),
+				tipColor,
 				top * CFrame.new(spot + Vector3.new(0, tipY, 0)) * turn,
-				Enum.Material.Metal,
+				material,
 				Enum.PartType.Wedge
 			),
 			top
@@ -533,14 +542,41 @@ local function buildSpikeTiles(model: Model, stats: Types.DefenseStats, top: CFr
 				model,
 				"Spike",
 				Vector3.new(0.24, 0.8, 0.24),
-				Color3.fromRGB(180, 180, 190),
+				shaftColor,
 				top * CFrame.new(spot + Vector3.new(0, tipY - 0.15 - 0.4, 0)) * turn,
-				Enum.Material.Metal
+				material
 			),
 			top
 		)
 	end
 	model:SetAttribute("MaxOut", SPIKE_RISE)
+end
+
+local function buildSpikeTiles(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	buildSpikes(
+		model,
+		stats,
+		top,
+		size,
+		0.35,
+		Color3.fromRGB(215, 215, 225),
+		Color3.fromRGB(180, 180, 190),
+		Enum.Material.Metal
+	)
+end
+
+-- Spike Tiles in a frosted stone with icicles for spikes.
+local function buildIcicleTiles(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	buildSpikes(
+		model,
+		stats,
+		top,
+		size,
+		0.75,
+		Color3.fromRGB(225, 245, 255),
+		Color3.fromRGB(170, 225, 250),
+		Enum.Material.Ice
+	)
 end
 
 -- A round wooden plate with a brass trigger peg and stakes round its rim, and a rope loop lying on it that lifts
@@ -668,6 +704,115 @@ local function buildHotCoals(model: Model, stats: Types.DefenseStats, top: CFram
 			)
 		end
 	end
+end
+
+-- A wooden frame of dark soil, overgrown with tilted thorny vines and tufts of leaves.
+local function buildBrambleBed(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w = size.X
+	local scale = w / 7.6
+	buildRim(model, top, size, DARK_WOOD, Enum.Material.Wood)
+	add(
+		model,
+		"Soil",
+		Vector3.new(w - 1.3, 0.1, w - 1.3),
+		Color3.fromRGB(70, 50, 38),
+		top * CFrame.new(0, -0.17, 0),
+		Enum.Material.Ground
+	)
+	local vine, thorn = darken(stats.color, 0.35), Color3.fromRGB(190, 170, 120)
+	-- x, z, turn, tilt and length of each vine.
+	local vines = {
+		{ -1.5, -1.3, 0.4, 0.14, 3.6 },
+		{ 1.4, -1.5, 2.1, -0.12, 3.2 },
+		{ -1.3, 1.5, 1.2, 0.1, 3.4 },
+		{ 1.5, 1.2, 2.8, -0.16, 3.8 },
+		{ 0, 0, 0.9, 0.18, 4.2 },
+		{ 0.2, -0.3, 2.5, -0.2, 3.9 },
+	}
+	for i, v in vines do
+		local along = top
+			* CFrame.new(v[1] * scale, 0.18, v[2] * scale)
+			* CFrame.Angles(0, v[3], 0)
+			* CFrame.Angles(0, 0, v[4])
+		add(
+			model,
+			"Vine",
+			Vector3.new(v[5] * scale, 0.36, 0.36),
+			vine,
+			along,
+			Enum.Material.Wood,
+			Enum.PartType.Cylinder
+		)
+		for k = -1, 1 do
+			add(
+				model,
+				"Thorn",
+				Vector3.new(0.12, 0.34, 0.2),
+				thorn,
+				along * CFrame.new(k * v[5] * scale * 0.3, 0.26, 0) * CFrame.Angles(0, (i + k) * 1.3, 0),
+				Enum.Material.Wood,
+				Enum.PartType.Wedge
+			)
+		end
+		add(
+			model,
+			"Leaves",
+			Vector3.new(1.3, 0.8, 1.3) * scale,
+			stats.color,
+			along * CFrame.new(v[5] * scale * 0.5, 0.05, 0),
+			Enum.Material.Grass,
+			Enum.PartType.Ball
+		)
+	end
+end
+
+-- A round slab of stone with a ring of glowing glyphs, spokes pointing in, and a dark iron lodestone at its middle.
+local function buildLodestoneRune(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w, h = size.X, size.Y
+	add(
+		model,
+		"Slab",
+		Vector3.new(h, w - 0.4, w - 0.4),
+		STONE:Lerp(stats.color, 0.15),
+		top * CFrame.new(0, -h / 2, 0) * VERTICAL,
+		Enum.Material.Slate,
+		Enum.PartType.Cylinder
+	)
+	local ring = w * 0.36
+	for k = 1, 8 do
+		add(
+			model,
+			"Glyph",
+			Vector3.new(w * 0.14, 0.08, 0.26),
+			stats.color,
+			top * CFrame.Angles(0, k * math.pi / 4, 0) * CFrame.new(0, 0.02, -ring),
+			Enum.Material.Neon
+		)
+	end
+	for k = 1, 4 do
+		add(
+			model,
+			"Spoke",
+			Vector3.new(0.2, 0.06, w * 0.12),
+			stats.color,
+			top * CFrame.Angles(0, (k - 0.5) * math.pi / 2, 0) * CFrame.new(0, 0.03, -w * 0.21),
+			Enum.Material.Neon
+		)
+	end
+	local stone = add(
+		model,
+		"Lodestone",
+		Vector3.one * w * 0.24,
+		darken(IRON, 0.25),
+		top * CFrame.new(0, w * 0.07, 0),
+		Enum.Material.Metal,
+		Enum.PartType.Ball
+	)
+	local light = Instance.new("PointLight")
+	light.Color = stats.color
+	light.Range = w * 1.2
+	light.Brightness = 1
+	light.Parent = stone
 end
 
 -- A dark thunderhead: slate puffs heaped toward the ceiling over a charcoal belly toward the floor, with a
@@ -1469,6 +1614,9 @@ end
 local BUILDERS: { [string]: (Model, Types.DefenseStats, CFrame, Vector3) -> () } = {
 	SpringPad = buildSpringPad,
 	SpikeTiles = buildSpikeTiles,
+	IcicleTiles = buildIcicleTiles,
+	BrambleBed = buildBrambleBed,
+	LodestoneRune = buildLodestoneRune,
 	Snare = buildSnare,
 	TarPit = buildTarPit,
 	HotCoals = buildHotCoals,

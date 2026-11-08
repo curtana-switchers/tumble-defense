@@ -115,6 +115,16 @@ function DefenseRules.reachesGround(zone: Types.Zone, groundY: number): boolean
 	return cframe.Position.Y - drop <= groundY + lowest
 end
 
+-- The launch that skids an enemy at `position` along the ground to a stop at `center`, no faster than `speed`.
+function DefenseRules.skidTo(position: Vector3, center: Vector3, speed: number): Vector3
+	local offset = flat(center - position)
+	local gap = offset.Magnitude
+	if gap < 1e-3 then
+		return Vector3.zero
+	end
+	return offset.Unit * math.min(speed, math.sqrt(2 * Config.KNOCK_FRICTION * gap) / Config.KNOCK_SLIDE_KEEP)
+end
+
 -- Launch velocity for an enemy at ground `position` hit by `defense`, whose body has `body` (BuildRules.bodyOf:
 -- LookVector = its arrow, UpVector = out of its surface).
 function DefenseRules.pushVelocity(
@@ -133,6 +143,8 @@ function DefenseRules.pushVelocity(
 		if direction.Magnitude < 1e-3 then
 			direction = flat(body.LookVector)
 		end
+	elseif defense.push == "Inward" then
+		return DefenseRules.skidTo(position, zone.cframe.Position, defense.knockback)
 	else
 		return Vector3.zero
 	end

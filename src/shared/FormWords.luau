@@ -70,6 +70,9 @@ local function defenseWords(id: Types.DefenseId): Words?
 	if stats.contact then
 		table.insert(lines, "Hits each enemy on it every cooldown")
 	end
+	if stats.push == "Inward" then
+		table.insert(lines, "Pulls enemies to its middle")
+	end
 	if stats.smallDamage then
 		table.insert(lines, `Small enemies take {math.floor(stats.smallDamage * 100 + 0.5)}% damage`)
 	end

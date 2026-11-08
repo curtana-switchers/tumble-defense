@@ -11,6 +11,7 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 - Set the real release Monday in `Config.SEASON.start` (now the placeholder 2026-11-02).
 
 ## Playtests
+- 🎮 0.5.16.0 new Rune traps (Cogs unlocks, or the Testing Range): Icicle Tiles (drag a line, enemies get Chilled and then Frozen), Bramble Bed (wide patch, Roots everyone, big enemies only Stagger), Lodestone Rune (pulls everyone in reach to its middle). Is the pull fun with splash next to it, or too strong against the path? Do the three stand-in sounds fit?
 - 🎮 0.5.15.0 new towers (Cogs unlocks, or the Testing Range): Sun Prism (floor or wall, a steady beam, best on big enemies), Boulder Cannon and Wisp Orb (wall only, shots bounce between enemies). Are the bounces easy to follow? Does the Prism's beam read as one beam, and are the stand-in sounds OK at its fire rate? Threads: Magnet Core (is the pull too strong or too weak?), Split Shot. Are the prices and damage right?
 - 🎮 0.5.14.9 lobby tray (on a real phone): the Menu button top left slides the tiles out; tap outside to fold them. While walking on the joystick, can you open it and pick a tile? Does its red count (all the tiles' badges added up) read well?
 - 🎮 0.5.14.8 rewards: after a run, Cogs and level rewards wait in the lobby's new Rewards tile (a chest, red count badge) instead of paying at once. Claim one, then Claim all. Does the chest icon read? Does the panel fit on a phone with many claims (it scrolls past 4)? Is it clear enough that run Cogs need claiming?

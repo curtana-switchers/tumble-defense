@@ -428,8 +428,8 @@ export type TargetMode = "First" | "Strongest" | "Closest"
 export type BuffKind = "Speed" | "Damage" | "Resistance" | "Regen"
 
 -- Which way a defense's hit launches enemies: along its arrow, straight out of its surface, away from its
--- zone's middle, or not at all.
-export type PushMode = "Facing" | "Outward" | "Radial" | "None"
+-- zone's middle, in to its zone's middle (skidding to a stop there, `knockback` the fastest), or not at all.
+export type PushMode = "Facing" | "Outward" | "Radial" | "Inward" | "None"
 
 -- How a defense looks when it fires (the client's Defense component): a plate pushed out of its face across
 -- the zone, a blob dropped to the floor, a straight beam, droplets raining across the zone, a zigzag bolt

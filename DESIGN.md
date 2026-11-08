@@ -157,11 +157,11 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | Rune | Spike Tiles ✓ | F | trap | Pop up under each enemy on them: burst damage |
 | | Hot Coals ✓ | F | trap | Burning patch (Lava surface) |
 | | Tar Pit ✓ | F | trap | Sticky patch: Tarred, a strong slow (Goo surface) |
-| | Icicle Tiles | F | trap | Ice spikes on entry: damage + Chilled |
+| | Icicle Tiles ✓ | F | trap | Ice spikes on entry: damage + Chilled |
 | | Snare ✓ | F | trap | Roots 1 enemy; heavy ones only Staggered |
-| | Bramble Bed | F | trap | Spreading brambles: area Rooted |
+| | Bramble Bed ✓ | F | trap | Spreading brambles: area Rooted; large enemies only Staggered |
 | | Jinx Sigil | F/W/C | trap | Jinx effect set by its Inscription (see threads) |
-| | Lodestone Rune | F | trap | Pulls enemies to its center; low damage, no slow |
+| | Lodestone Rune ✓ | F | trap | Pulls enemies to its center; low damage, no slow |
 | Mechanical | Thornwheel | W | trap | Spinning thorny wheel: sustained contact damage |
 | | Swinging Log ✓ | C | trap | Swings across the lane on an interval |
 | | Chakram Launcher | W | trap | Chakram flies through enemies and comes back (can hit twice) |
@@ -174,7 +174,7 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 
 Contracts: **Brawlers** (2 weak melee gnomes, distract and delay), **Slingshot** (1 fixed ranged gnome, reliable damage, fragile), **Jinxer** (1 caster, periodic Exposed or Hushed, little damage).
 
-Contact traps ✓ (Spike Tiles, Hot Coals, Tar Pit) hit each enemy on them on its own, on stepping on and every cooldown while it stays; other traps fire once per cooldown at whoever is in reach.
+Contact traps ✓ (Spike Tiles, Icicle Tiles, Hot Coals, Tar Pit) hit each enemy on them on its own, on stepping on and every cooldown while it stays; other traps fire once per cooldown at whoever is in reach.
 
 Dropped from the old plan: Dart Wall (→ Arrow Tower), Flame Vent (→ Dragon Head), Goo Spitter (→ Tar Pit), Oil Dripper, Petrify Lantern.
 
