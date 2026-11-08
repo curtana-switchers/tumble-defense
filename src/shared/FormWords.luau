@@ -165,6 +165,12 @@ local function weaponWords(id: Types.WeaponId): Words
 	for _, strike in link.strikes do
 		addOnce(statuses, strike.status)
 	end
+	for _, step in chain do
+		local strikes: { Types.WeaponStrike } = step.strikes or {}
+		for _, strike in strikes do
+			addOnce(statuses, strike.status)
+		end
+	end
 	local added = adds(statuses)
 	if added then
 		table.insert(lines, added)

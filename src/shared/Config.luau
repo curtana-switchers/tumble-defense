@@ -2018,6 +2018,60 @@ Config.WEAPONS = {
 		strikeSound = "SwordSwish", -- a swish only, no ring (playtest 2026-11-05)
 		hitSound = "SwordHit",
 	},
+	-- Slow wide cleaves, held in both hands, that throw enemies away (into hazards); the third hits hardest.
+	Greatsword = {
+		displayName = "Greatsword",
+		order = 4.2,
+		starter = false,
+		price = 250,
+		framework = "Blade",
+		model = "Greatsword",
+		motion = "Sweep",
+		element = "Physical",
+		damage = 38,
+		interval = 0.95,
+		range = 9,
+		arc = 150,
+		knockback = 38,
+		lift = 10,
+		strikes = { { at = 0.42 } },
+		chain = {
+			{},
+			{},
+			{ interval = 1.4, strikes = { { at = 0.6 } }, damage = 60, arc = 180, knockback = 62, lift = 16 },
+		},
+		color = Color3.fromRGB(255, 170, 90),
+		recoil = 1.5,
+		strikeSound = "GreatswordSwing",
+		hitSound = "GreatswordHit",
+	},
+	-- A blur of short stabs, one blade in each hand, and no knockback so enemies stay in reach; the third Exposes.
+	TwinDaggers = {
+		displayName = "Twin Daggers",
+		order = 4.5,
+		starter = false,
+		price = 250,
+		framework = "Blade",
+		model = "Daggers",
+		motion = "Stab",
+		element = "Physical",
+		damage = 6,
+		interval = 0.2,
+		range = 5,
+		arc = 90,
+		knockback = 0,
+		lift = 0,
+		strikes = { { at = 0.06 } },
+		chain = {
+			{},
+			{},
+			{ interval = 0.35, strikes = { { at = 0.12, status = "Exposed" } }, damage = 10 },
+		},
+		color = Color3.fromRGB(255, 110, 150),
+		recoil = 0.3,
+		strikeSound = "DaggerStab",
+		hitSound = "DaggerHit",
+	},
 	-- Quick long thrusts through every enemy on a line; the third reaches further. Pushes small enemies back.
 	Spear = {
 		displayName = "Spear",
@@ -3227,7 +3281,7 @@ Config.DAILY = table.freeze({
 -- `cogs` and `xp` account XP. Provisional (2026-11-03, for the user's review). A goal with `needs` is dealt only to
 -- a player whose forms can do it (2026-11-04 review): `needs` lists ways, and a way is met when the player owns at
 -- least one form of each of its lists (DailyRules.canDo).
-local KNOCKERS = { "SpringPad", "BatteringRam", "SwingingLog", "WarHammer", "Spear", "Halberd" }
+local KNOCKERS = { "SpringPad", "BatteringRam", "SwingingLog", "WarHammer", "Spear", "Halberd", "Greatsword" }
 -- Juggles count hits from different defenses while an enemy flies, so they need a knocking trap.
 local LAUNCHERS = { "SpringPad", "BatteringRam", "SwingingLog" }
 -- Reactions (STATUS_COMBOS): the Storm Cloud's rain and lightning alone, or a Frozen maker with a Heavy or Fire hit.
@@ -3815,6 +3869,9 @@ Config.SOUNDS = {
 	-- Polearms (stand-ins: the sword's swish and hit, pitched).
 	SpearThrust = { id = "90698378197792", volume = 0.45, pitch = 1.35 },
 	HalberdSweep = { id = "90698378197792", volume = 0.6, pitch = 0.7 },
+	-- Greatsword and Twin Daggers (stand-ins: the sword's swish and hit, pitched).
+	GreatswordSwing = { id = "90698378197792", volume = 0.65, pitch = 0.62 },
+	DaggerStab = { id = "90698378197792", volume = 0.25, pitch = 1.6 },
 	SwordWhack = { id = "116848640384306", volume = 0.6, pitch = 1 },
 	WandZap = { id = "131769328240982", volume = 0.25, pitch = 1 },
 	BowTwang = { id = "90381682846702", volume = 0.5, pitch = 1 },
@@ -3858,6 +3915,8 @@ Config.SOUNDS = {
 	SwordHit = { id = "116597204661969", volume = 1.1, pitch = 1 },
 	SpearHit = { id = "116597204661969", volume = 1, pitch = 1.25 },
 	HalberdHit = { id = "116597204661969", volume = 1.2, pitch = 0.75 },
+	GreatswordHit = { id = "116597204661969", volume = 1.25, pitch = 0.65 },
+	DaggerHit = { id = "116597204661969", volume = 0.5, pitch = 1.5 },
 	WandHit = { id = "102484375402560", volume = 0.7, pitch = 1 },
 	ArrowHit = { id = "82176100394455", volume = 1, pitch = 1 },
 	-- Build mode: picking a trap (the ghost shows), putting it away, and the ghost moving onto another tile.

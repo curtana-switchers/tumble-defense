@@ -377,6 +377,7 @@ end
 WeaponModel.LEFT_GRIP = table.freeze({
 	Spear = Vector3.new(0, 0, 2.7),
 	Halberd = Vector3.new(0, 0, 2.7),
+	Greatsword = Vector3.new(0, 0, 0.55),
 } :: { [string]: Vector3 })
 
 -- A long haft with a leather wrap along its back half, a brass socket and band, and a leaf-shaped head at -Z. Its
@@ -478,8 +479,84 @@ local function buildHalberd(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	tool.Grip = CFrame.new(0, 0, 1.5) * CFrame.Angles(math.rad(-90), 0, 0)
 end
 
--- The held Tool for `stats`: a hammer, a crossbow, a sword, a wand, a bow, a boomerang, a spear or a halberd, or
--- nothing for fists.
+-- A two-handed sword: a long leather grip with a brass pommel, a wide brass guard with knobbed ends, and a broad
+-- blade with a darker fuller and a two-wedge point. Held like the sword, the right hand by the guard.
+local function buildGreatsword(tool: Tool, handle: Part, stats: Types.WeaponStats)
+	handle.Size = Vector3.new(0.35, 0.35, 2.2)
+	handle.Color = LEATHER
+	handle.Material = Enum.Material.Fabric
+	attach(handle, "Blade", Vector3.new(0.2, 1.1, 4.8), stats.color, CFrame.new(0, 0, -3.65), Enum.Material.Metal)
+	attach(
+		handle,
+		"Fuller",
+		Vector3.new(0.26, 0.24, 3.8),
+		darken(stats.color, 0.25),
+		CFrame.new(0, 0, -3.4),
+		Enum.Material.Metal
+	)
+	for _, side in { 1, -1 } do
+		attach(
+			handle,
+			"Point",
+			Vector3.new(0.2, 0.55, 0.8),
+			stats.color,
+			CFrame.new(0, side * 0.275, -6.45) * CFrame.Angles(0, 0, if side < 0 then math.pi else 0),
+			Enum.Material.Metal,
+			Enum.PartType.Wedge
+		)
+		attach(
+			handle,
+			"Knob",
+			Vector3.one * 0.5,
+			BRASS,
+			CFrame.new(0, side * 1.45, -1.2),
+			Enum.Material.Metal,
+			Enum.PartType.Ball
+		)
+	end
+	attach(handle, "Guard", Vector3.new(0.6, 2.6, 0.4), BRASS, CFrame.new(0, 0, -1.2), Enum.Material.Metal)
+	attach(handle, "Pommel", Vector3.one * 0.55, BRASS, CFrame.new(0, 0, 1.35), Enum.Material.Metal, Enum.PartType.Ball)
+	tool.Grip = CFrame.new(0, 0, -0.45) * CFrame.Angles(math.rad(-90), 0, 0)
+end
+
+-- One dagger on `root` (a leather grip): a short guard, a pommel and a pointed blade at -Z.
+local function addDagger(root: Part, stats: Types.WeaponStats)
+	root.Color = LEATHER
+	root.Material = Enum.Material.Fabric
+	attach(root, "Blade", Vector3.new(0.12, 0.45, 1.8), stats.color, CFrame.new(0, 0, -1.4), Enum.Material.Metal)
+	for _, side in { 1, -1 } do
+		attach(
+			root,
+			"Point",
+			Vector3.new(0.12, 0.225, 0.5),
+			stats.color,
+			CFrame.new(0, side * 0.1125, -2.55) * CFrame.Angles(0, 0, if side < 0 then math.pi else 0),
+			Enum.Material.Metal,
+			Enum.PartType.Wedge
+		)
+	end
+	attach(root, "Guard", Vector3.new(0.35, 0.9, 0.2), BRASS, CFrame.new(0, 0, -0.5), Enum.Material.Metal)
+	attach(root, "Pommel", Vector3.one * 0.3, BRASS, CFrame.new(0, 0, 0.55), Enum.Material.Metal, Enum.PartType.Ball)
+end
+
+local DAGGER_GRIP = Vector3.new(0.3, 0.3, 0.9)
+
+-- A dagger in each hand, along the forearm so a stab drives it straight out. The second hangs off "OffHand", which
+-- WeaponAnimator keeps in the left hand each frame (`poseOffHand`); until then it sits beside the first.
+local function buildDaggers(tool: Tool, handle: Part, stats: Types.WeaponStats)
+	handle.Size = DAGGER_GRIP
+	addDagger(handle, stats)
+	addDagger(attach(handle, "OffHand", DAGGER_GRIP, LEATHER, CFrame.new(-1.5, 0, 0)), stats)
+	tool.Grip = CFrame.identity
+end
+
+-- Moves the off-hand dagger to `at`, in the Handle's space.
+function WeaponModel.poseOffHand(tool: Tool, at: CFrame)
+	place(tool, "OffHand", at)
+end
+
+-- The held Tool for `stats`: a hammer, a crossbow, a sword, a greatsword, twin daggers, a wand, a bow, a boomerang, a
+-- spear or a halberd, or nothing for fists.
 -- `skin`: a weapon skin's CosmeticId (Skins).
 function WeaponModel.build(stats: Types.WeaponStats, skin: string?): Tool
 	stats = Skins.stats(stats, skin)
@@ -507,6 +584,10 @@ function WeaponModel.build(stats: Types.WeaponStats, skin: string?): Tool
 		buildSpear(tool, handle, stats)
 	elseif model == "Halberd" then
 		buildHalberd(tool, handle, stats)
+	elseif model == "Greatsword" then
+		buildGreatsword(tool, handle, stats)
+	elseif model == "Daggers" then
+		buildDaggers(tool, handle, stats)
 	else
 		buildHammer(tool, handle, stats)
 	end

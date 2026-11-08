@@ -723,8 +723,29 @@ export type WeaponFramework = "Blade" | "Polearm" | "Blunt" | "Bow" | "Crossbow"
 export type WeaponHitShape = "Arc" | "Ray" | "Thrown" | "Missile" | "Arrow"
 
 -- What the hand holds (WeaponService) and how the arms move (WeaponAnimator).
-export type WeaponModel = "Hammer" | "Crossbow" | "Fists" | "Sword" | "Wand" | "Bow" | "Boomerang" | "Spear" | "Halberd"
-export type WeaponMotion = "Overhead" | "Shoot" | "Punch" | "Slash" | "Throw" | "Cast" | "Draw" | "Thrust" | "Sweep"
+export type WeaponModel =
+	"Hammer"
+	| "Crossbow"
+	| "Fists"
+	| "Sword"
+	| "Wand"
+	| "Bow"
+	| "Boomerang"
+	| "Spear"
+	| "Halberd"
+	| "Greatsword"
+	| "Daggers"
+export type WeaponMotion =
+	"Overhead"
+	| "Shoot"
+	| "Punch"
+	| "Slash"
+	| "Throw"
+	| "Cast"
+	| "Draw"
+	| "Thrust"
+	| "Sweep"
+	| "Stab"
 
 export type FrameworkStats = {
 	displayName: string,

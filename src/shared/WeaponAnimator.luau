@@ -6,7 +6,8 @@
 -- squash. Slash: the sword swipes flat right to left, back left to right with the whole body wound around it,
 -- then chops overhead off a hop. Thrust: the spear drawn back at the hip drives straight out along the arm. Sweep:
 -- the Slash swipes with the halberd, the third wound up wider; both polearms keep the left hand on the haft
--- (`holdHaft`). Punch: a boxer's guard with both fists by the chin, then a left jab and a right
+-- (`holdHaft`), as the Greatsword does on the same sweeps. Stab: a dagger in each hand (the second kept in the left
+-- hand by `holdOffHand`), a right stab, a left stab, then both slashing down across the body. Punch: a boxer's guard with both fists by the chin, then a left jab and a right
 -- cross that lunge out at full reach and a low right sweep kick that spins the body around the left foot with
 -- the arms flung out. Throw: the arm cocks back over the shoulder and whips forward. Shoot: the right arm
 -- pitches with the aim (the user's own camera; other players' AimPitch, held for AIM_HOLD seconds after a shot)
@@ -154,6 +155,8 @@ local PIVOT = CFrame.new(-0.5, 0, 0)
 -- back, carrying on past (shoulder and elbow angles solved on an R15 rig for the blade's height, flatness and
 -- heading).
 local SWORD_REST: Pose = { right = Vector3.new(40, 0, 15), elbow = 30, lean = 0, twist = 0 }
+-- Two-handed weapons rest with the right hand in before the body, where the left can reach the grip.
+local SWEEP_REST: Pose = { right = Vector3.new(55, 0, -25), elbow = 55, lean = 0, twist = 0 }
 local SWIPE_RIGHT: Pose = {
 	right = Vector3.new(-179, -36, 86),
 	elbow = 12,
@@ -206,6 +209,51 @@ SWEEP_WIDE.twist = 60
 local SWEEP_WIDE_THROUGH: Pose = crouch(table.clone(SWIPE_LEFT_THROUGH), 10)
 SWEEP_WIDE_THROUGH.twist = 75
 
+-- Both daggers up before the chest. Each stab draws its arm back and drives it straight out, the shoulder turned
+-- in and the other arm pulled back; the third raises both wide and slashes them down across each other.
+local DAGGER_REST: Pose =
+	{ right = Vector3.new(55, 0, 15), elbow = 70, left = Vector3.new(55, 0, -15), leftElbow = 70, lean = 0, twist = 0 }
+local STAB_RIGHT_SET: Pose = table.clone(DAGGER_REST)
+STAB_RIGHT_SET.right, STAB_RIGHT_SET.elbow = Vector3.new(30, 0, 15), 100
+STAB_RIGHT_SET.lean, STAB_RIGHT_SET.twist = -4, -20
+local STAB_RIGHT: Pose = table.clone(DAGGER_REST)
+STAB_RIGHT.right, STAB_RIGHT.elbow = Vector3.new(90, 0, -5), 0
+STAB_RIGHT.left, STAB_RIGHT.leftElbow = Vector3.new(40, 0, -15), 90
+STAB_RIGHT.lean, STAB_RIGHT.twist, STAB_RIGHT.lunge = 15, 30, 0.4
+local STAB_RIGHT_BACK: Pose = table.clone(STAB_RIGHT)
+STAB_RIGHT_BACK.right, STAB_RIGHT_BACK.elbow = Vector3.new(70, 0, 5), 30
+STAB_RIGHT_BACK.twist, STAB_RIGHT_BACK.lunge = 12, 0.15
+local STAB_LEFT_SET: Pose = table.clone(DAGGER_REST)
+STAB_LEFT_SET.left, STAB_LEFT_SET.leftElbow = Vector3.new(30, 0, -15), 100
+STAB_LEFT_SET.lean, STAB_LEFT_SET.twist = -4, 20
+local STAB_LEFT: Pose = table.clone(DAGGER_REST)
+STAB_LEFT.left, STAB_LEFT.leftElbow = Vector3.new(90, 0, 5), 0
+STAB_LEFT.right, STAB_LEFT.elbow = Vector3.new(40, 0, 15), 90
+STAB_LEFT.lean, STAB_LEFT.twist, STAB_LEFT.lunge = 15, -30, 0.4
+local STAB_LEFT_BACK: Pose = table.clone(STAB_LEFT)
+STAB_LEFT_BACK.left, STAB_LEFT_BACK.leftElbow = Vector3.new(70, 0, -5), 30
+STAB_LEFT_BACK.twist, STAB_LEFT_BACK.lunge = -12, 0.15
+local CROSS_CUT_SET: Pose = {
+	right = Vector3.new(130, 0, 30),
+	elbow = 50,
+	left = Vector3.new(130, 0, -30),
+	leftElbow = 50,
+	lean = -8,
+	twist = 0,
+}
+local CROSS_CUT: Pose = {
+	right = Vector3.new(60, 0, -35),
+	elbow = 5,
+	left = Vector3.new(60, 0, 35),
+	leftElbow = 5,
+	lean = 22,
+	twist = 0,
+	lunge = 0.7,
+}
+local CROSS_CUT_THROUGH: Pose = table.clone(CROSS_CUT)
+CROSS_CUT_THROUGH.right, CROSS_CUT_THROUGH.left = Vector3.new(45, 0, -40), Vector3.new(45, 0, 40)
+CROSS_CUT_THROUGH.lean, CROSS_CUT_THROUGH.lunge = 26, 0.5
+
 local THROW_REST: Pose = { right = Vector3.new(15, 0, 10), elbow = 20, lean = 0, twist = 0 }
 local THROW_COCKED: Pose = { right = Vector3.new(160, 0, 15), elbow = 100, lean = -10, twist = -20 }
 local THROW_RELEASE: Pose = { right = Vector3.new(80, 0, 0), elbow = 0, lean = 15, twist = 15 }
@@ -257,9 +305,14 @@ local MOVES: { [string]: { Move } } = {
 		{ set = THRUST_DEEP_SET, land = THRUST_DEEP, over = THRUST_BACK, rest = SPEAR_REST, recover = 0.35 },
 	},
 	Sweep = {
-		{ set = SWIPE_RIGHT, land = SWIPE_LEFT, over = SWIPE_LEFT_THROUGH, rest = SWORD_REST, recover = 0.4 },
-		{ set = BACKHAND_SET, land = BACKHAND, over = BACKHAND_THROUGH, rest = SWORD_REST, recover = 0.4 },
-		{ set = SWEEP_WIDE_SET, land = SWEEP_WIDE, over = SWEEP_WIDE_THROUGH, rest = SWORD_REST, recover = 0.6 },
+		{ set = SWIPE_RIGHT, land = SWIPE_LEFT, over = SWIPE_LEFT_THROUGH, rest = SWEEP_REST, recover = 0.4 },
+		{ set = BACKHAND_SET, land = BACKHAND, over = BACKHAND_THROUGH, rest = SWEEP_REST, recover = 0.4 },
+		{ set = SWEEP_WIDE_SET, land = SWEEP_WIDE, over = SWEEP_WIDE_THROUGH, rest = SWEEP_REST, recover = 0.6 },
+	},
+	Stab = {
+		{ set = STAB_RIGHT_SET, land = STAB_RIGHT, over = STAB_RIGHT_BACK, rest = DAGGER_REST, recover = 0.12 },
+		{ set = STAB_LEFT_SET, land = STAB_LEFT, over = STAB_LEFT_BACK, rest = DAGGER_REST, recover = 0.12 },
+		{ set = CROSS_CUT_SET, land = CROSS_CUT, over = CROSS_CUT_THROUGH, rest = DAGGER_REST, recover = 0.2 },
 	},
 	Throw = { { set = THROW_COCKED, land = THROW_RELEASE, rest = THROW_REST, recover = 0.3 } },
 	Cast = { { set = CAST_SET, land = CAST_FLICK, over = CAST_OVER, rest = CAST_REST, recover = 0.2 } },
@@ -565,20 +618,18 @@ local function drawBow(player: Player, tool: Tool, link: Types.WeaponLink, since
 	reachTo(character, bow * held)
 end
 
--- Puts the left hand on a two-handed weapon's haft, at `at` in the Handle's space, through the right arm as posed.
-local function holdHaft(character: Model, at: Vector3)
-	local shoulder = motor(character, "RightUpperArm", "RightShoulder")
-	local elbow = motor(character, "RightLowerArm", "RightElbow")
-	local wrist = motor(character, "RightHand", "RightWrist")
-	local hand = character:FindFirstChild("RightHand")
-	local grip = hand and hand:FindFirstChild("RightGrip")
-	if not shoulder or not elbow or not wrist or not grip or not grip:IsA("Weld") then
-		return
+-- `side` ("Right" or "Left") hand in the UpperTorso's space, through its arm as posed, or nil on a rig lacking a joint.
+local function handFrame(character: Model, side: string): CFrame?
+	local shoulder = motor(character, `{side}UpperArm`, `{side}Shoulder`)
+	local elbow = motor(character, `{side}LowerArm`, `{side}Elbow`)
+	local wrist = motor(character, `{side}Hand`, `{side}Wrist`)
+	if not shoulder or not elbow or not wrist then
+		return nil
 	end
 	local s0, s1 = offsets(shoulder)
 	local e0, e1 = offsets(elbow)
 	local w0, w1 = offsets(wrist)
-	local handle = s0
+	return s0
 		* shoulder.Transform
 		* s1:Inverse()
 		* e0
@@ -587,9 +638,36 @@ local function holdHaft(character: Model, at: Vector3)
 		* w0
 		* wrist.Transform
 		* w1:Inverse()
-		* grip.C0
-		* grip.C1:Inverse()
-	reachTo(character, handle * at)
+end
+
+-- The held tool's Handle in the UpperTorso's space, through the right arm as posed.
+local function handleFrame(character: Model): CFrame?
+	local hand = character:FindFirstChild("RightHand")
+	local grip = hand and hand:FindFirstChild("RightGrip")
+	local right = handFrame(character, "Right")
+	if not right or not grip or not grip:IsA("Weld") then
+		return nil
+	end
+	return right * grip.C0 * grip.C1:Inverse()
+end
+
+-- Puts the left hand on a two-handed weapon's haft, at `at` in the Handle's space, through the right arm as posed.
+local function holdHaft(character: Model, at: Vector3)
+	local handle = handleFrame(character)
+	if handle then
+		reachTo(character, handle * at)
+	end
+end
+
+-- Puts a Tool's off-hand blade in the left hand as posed, gripped the way the right holds the Handle.
+local function holdOffHand(character: Model, tool: Tool)
+	local handle = handleFrame(character)
+	local left = handFrame(character, "Left")
+	local hand = character:FindFirstChild("LeftHand")
+	local grip = hand and hand:FindFirstChild("LeftGripAttachment")
+	if handle and left and grip and grip:IsA("Attachment") then
+		WeaponModel.poseOffHand(tool, handle:Inverse() * left * grip.CFrame * tool.Grip:Inverse())
+	end
 end
 
 -- Shows or hides `player`'s held tool (only on this client).
@@ -757,6 +835,9 @@ local function animate(player: Player, now: number, dt: number)
 	local leftGrip = WeaponModel.LEFT_GRIP[model]
 	if leftGrip then
 		holdHaft(character, leftGrip)
+	end
+	if model == "Daggers" and tool:IsA("Tool") then
+		holdOffHand(character, tool)
 	end
 	if model == "Crossbow" and tool and tool:IsA("Tool") then
 		local draw = drawOf(WeaponRules.link(stats, step), sinceAttack)
