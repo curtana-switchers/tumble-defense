@@ -13,6 +13,8 @@
 -- Ballista). Swing: the log, resting swung back against its facing, swings through the zone and back (Swinging
 -- Log). Claw: the Arm shoots out across the zone with its jaws open, they snap shut, and it yanks back and opens
 -- again (Iron Claw). Ball: a ball flies from its Muzzle to the Target and hops along each Chain line (Ricochet).
+-- Wheel: the wheel spins while it works and sparks at most once per cooldown (Thornwheel). Chakram: a spinning blade
+-- flies from its Muzzle to the zone's end and back (Chakram Launcher).
 -- Each plays its sound and bursts in its element's color where the hit lands,
 -- timed to land with the windup. While Dazed (DazedUntil) it goes dim and stars circle over its outer face; the
 -- hit that Dazes it bursts and thunks. Static sparks crackle off it while a Jamming aura is over it (Jam). Local
@@ -43,6 +45,11 @@ local BEAM_WIDTH = 0.3
 local BEAM_HOLD = 0.85 -- share of its cooldown a Beam stays up
 local BALL_SIZE = 0.8 -- studs per footprint cell
 local BALL_ARC = 1.5 -- studs a bounce rises
+local WHEEL_SPIN = 7 -- radians per second
+local WHEEL_DRAW_DISTANCE = 150 -- studs from the camera past which it stops spinning
+local CHAKRAM_SIZE = 2.4 -- studs across
+local CHAKRAM_TOOTH = 3.0 -- studs tip to tip
+local CHAKRAM_SPIN = 30 -- radians per second
 local DROP_SIZE = 1.4
 local DROPLETS = 14
 local DROPLET_SIZE = 0.4
@@ -434,7 +441,57 @@ return function(instance: Instance): Types.Cleanup
 		end
 	end
 
+	-- A spinning blade from the Muzzle straight out to the zone's end as the windup ends, and back in another.
+	local function chakram()
+		local from = muzzle()
+		local up = zone.cframe.UpVector
+		local far = (zone.cframe * CFrame.new(0, zone.size.Y / 2, 0)).Position
+		local to = from + up * math.max(MIN_STRIKE, up:Dot(far - from))
+		local disc = makePart("Chakram", Vector3.new(0.2, CHAKRAM_SIZE, CHAKRAM_SIZE), stats.color, workspace)
+		disc.Shape = Enum.PartType.Cylinder
+		disc.Material = Enum.Material.Metal
+		-- A hair apart in thickness, so the crossed teeth share no face plane.
+		local tooth1 = makePart("Tooth", Vector3.new(CHAKRAM_TOOTH, 0.12, 0.5), stats.color, workspace)
+		local tooth2 = makePart("Tooth", Vector3.new(0.5, 0.14, CHAKRAM_TOOTH), stats.color, workspace)
+		local function place(point: Vector3, spun: number)
+			local frame = CFrame.new(point) * CFrame.Angles(0, spun, 0)
+			disc.CFrame = frame * CFrame.Angles(0, 0, math.pi / 2)
+			tooth1.CFrame = frame
+			tooth2.CFrame = frame
+		end
+		local started = os.clock()
+		local function spun(): number
+			return (os.clock() - started) * CHAKRAM_SPIN
+		end
+		place(from, 0)
+		animate(flight, function(alpha)
+			place(from:Lerp(to, alpha), spun())
+		end, function()
+			Effects.burst(to, element, 8, 14, 0.4)
+			Sounds.play(stats.sound, to)
+			animate(flight, function(alpha)
+				place(to:Lerp(from, alpha), spun())
+			end, function()
+				disc:Destroy()
+				tooth1:Destroy()
+				tooth2:Destroy()
+			end)
+		end)
+	end
+
+	local wheelQuietUntil = 0
 	local function fire()
+		if stats.shot == "Wheel" then
+			-- A contact trap fires for each enemy: one rasp and one spray of sparks per cooldown is plenty.
+			local now = os.clock()
+			if now >= wheelQuietUntil then
+				wheelQuietUntil = now + stats.cooldown
+				Sounds.play(stats.sound, bodyPart.Position)
+				local rim = bodyPart.CFrame * CFrame.new(0, bodyPart.Size.Y / 2 + DefenseModel.WHEEL_OUT, 0)
+				Effects.burst(rim.Position, element, 6, 12, 0.3)
+			end
+			return
+		end
 		Sounds.play(stats.sound, bodyPart.Position)
 		if stats.kind == "Block" then
 			-- Thorns: a puff of bits off its sides.
@@ -458,6 +515,9 @@ return function(instance: Instance): Types.Cleanup
 			return
 		elseif stats.shot == "Claw" then
 			claw()
+			return
+		elseif stats.shot == "Chakram" then
+			chakram()
 			return
 		end
 		local struck = defenseModel
@@ -771,6 +831,34 @@ return function(instance: Instance): Types.Cleanup
 		table.insert(connections, instance:GetAttributeChangedSignal(ATTR.MaxHp):Connect(showHp))
 		table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Broken):Connect(showHp))
 		table.insert(connections, instance:GetAttributeChangedSignal(ATTR.RepairEnd):Connect(showRepair))
+	end
+
+	-- Wheel: turns all the time, but not while Dazed or Broken or far from the camera.
+	if stats.shot == "Wheel" and defenseModel then
+		local wheelModel = defenseModel
+		local spin: ((angle: number) -> ())? = nil
+		local angle = 0
+		table.insert(
+			connections,
+			RunService.RenderStepped:Connect(function(delta)
+				local dazed = instance:GetAttribute(ATTR.DazedUntil)
+				if
+					instance:GetAttribute(ATTR.Broken) == true
+					or (typeof(dazed) == "number" and workspace:GetServerTimeNow() < dazed)
+				then
+					return
+				end
+				local camera = workspace.CurrentCamera
+				if not camera or (camera.CFrame.Position - bodyPart.Position).Magnitude > WHEEL_DRAW_DISTANCE then
+					return
+				end
+				spin = spin or DefenseModel.spinner(wheelModel)
+				if spin then
+					angle = (angle + WHEEL_SPIN * delta) % (2 * math.pi)
+					spin(angle)
+				end
+			end)
+		)
 	end
 
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.FiredAt):Connect(fire))

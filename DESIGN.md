@@ -162,9 +162,9 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | | Bramble Bed ✓ | F | trap | Spreading brambles: area Rooted; large enemies only Staggered |
 | | Jinx Sigil ✓ | F/W/C | trap | Little damage; each enemy hit gets the next of Weakened, Exposed, Hushed, until an Inscription (see threads) fixes it to one |
 | | Lodestone Rune ✓ | F | trap | Pulls enemies to its center; low damage, no slow |
-| Mechanical | Thornwheel | W | trap | Spinning thorny wheel: sustained contact damage |
+| Mechanical | Thornwheel ✓ | W | trap | Spinning thorny wheel: sustained contact damage |
 | | Swinging Log ✓ | C | trap | Swings across the lane on an interval |
-| | Chakram Launcher | W | trap | Chakram flies through enemies and comes back (can hit twice) |
+| | Chakram Launcher ✓ | W | trap | Chakram flies through enemies and comes back (can hit twice) |
 | Support | Healing Flower | F | aura | Heals players over time in its radius; no revive; doesn't stack |
 | | War Banner | F | aura | Move speed and/or damage resistance; doesn't stack |
 | | Bounty Board | F | aura | Tags a few enemies per wave with Bounty: bonus coins on kill (elites more), capped per wave |
@@ -174,7 +174,7 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 
 Contracts: **Brawlers** (2 weak melee gnomes, distract and delay), **Slingshot** (1 fixed ranged gnome, reliable damage, fragile), **Jinxer** (1 caster, periodic Exposed or Hushed, little damage).
 
-Contact traps ✓ (Spike Tiles, Icicle Tiles, Hot Coals, Tar Pit) hit each enemy on them on its own, on stepping on and every cooldown while it stays; other traps fire once per cooldown at whoever is in reach.
+Contact traps ✓ (Spike Tiles, Icicle Tiles, Hot Coals, Tar Pit, Thornwheel) hit each enemy on them on its own, on stepping on and every cooldown while it stays; other traps fire once per cooldown at whoever is in reach.
 
 Dropped from the old plan: Dart Wall (→ Arrow Tower), Flame Vent (→ Dragon Head), Goo Spitter (→ Tar Pit), Oil Dripper, Petrify Lantern.
 
@@ -283,7 +283,7 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 - Run boons ✓: Spring Step (speed), Thick Skin (resistance), Coin Purse (coins once).
 
 **Trap Specializations** (more per family as data):
-- Kinetic ✓: **Hair Trigger** (shorter cooldown, less damage; also Rune and Mechanical), **Heavyweight** (launches harder, longer cooldown; also the Swinging Log), **Dizzying** (hits Stagger, less damage; not the Stone Crusher).
+- Kinetic ✓: **Hair Trigger** (shorter cooldown, less damage; also Rune and Mechanical), **Heavyweight** (launches harder, longer cooldown; also the Swinging Log, not the Thornwheel or Chakram Launcher, which don't knock), **Dizzying** (hits Stagger, less damage; not the Stone Crusher).
 - Elemental ✓: **Wide Spill** (wider surface, longer cooldown), **Quick Drip** (shorter cooldown, smaller surface), both also on Hot Coals and Tar Pit; sprayers: **Long Nozzle** ✓ (reaches further, longer cooldown), **Potent** ✓ (2 stacks per hit, shorter reach).
 - Rune ✓: **Barbed** (Spike Tiles, Snare: hits also Bruise, less damage).
 - Thorn Hedge ✓: **Ironbark** (more HP, weaker thorns), **Briar** (stronger thorns, less HP).

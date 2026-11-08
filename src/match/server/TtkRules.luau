@@ -235,8 +235,14 @@ function TtkRules.defense(id: Types.DefenseId, kind: Types.EnemyKind, pieces: { 
 	local elementStatus = Config.ELEMENT_STATUS[stats.element]
 	local surface = if stats.leaves then Config.SURFACES[stats.leaves].statuses else nil
 	local turn = 0
+	-- `returns`: the way back lands its windup after the way out, the next throw a cooldown after that one.
+	local out = true
 	return run(enemy, 0, function(time)
-		return time + stats.cooldown
+		if not stats.returns then
+			return time + stats.cooldown
+		end
+		out = not out
+		return time + if out then stats.cooldown - stats.windup else stats.windup
 	end, function(time)
 		hit(enemy, stats.damage * multiplier, stats.element, stats.piercesArmor, time)
 		if enemy.diedAt then

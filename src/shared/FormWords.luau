@@ -78,6 +78,9 @@ local function defenseWords(id: Types.DefenseId): Words?
 	if stats.statusCycle then
 		table.insert(lines, "One of these per enemy hit, in turn; an Inscription fixes it to one")
 	end
+	if stats.returns then
+		table.insert(lines, "Hits on the way out and again on the way back")
+	end
 	if stats.push == "Inward" then
 		table.insert(lines, "Pulls enemies to its middle")
 	end

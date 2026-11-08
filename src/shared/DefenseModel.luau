@@ -6,7 +6,7 @@
 -- ceiling, out of a wall), -Z the way it faces. The Body part is invisible; the client finds it by name.
 -- Moving parts are posed locally by the client's Defense component through the pose functions here, and the
 -- builders leave them at rest: strikers (poseStrike), the Iron Claw (poseClaw), the Swinging Log (poseSwing),
--- head jaws (poseMouth) and tower crossbows (poseAim). Shots start at a part named "Muzzle" or "Mouth" when the
+-- head jaws (poseMouth), tower crossbows (poseAim) and the Thornwheel (spinner). Shots start at a part named "Muzzle" or "Mouth" when the
 -- model has one.
 -- Non-colliding, so players walk through and shots pass (weapon rays respect CanCollide), except a Block's
 -- body: players stand on Barricades and Thorn Hedges (weapon rays skip the Defenses folder). Parts never share
@@ -61,6 +61,15 @@ local SNARE_LIFT = 1.6
 local SNARE_SEGMENTS = 10
 -- Spike Tiles: how far the spikes rise.
 local SPIKE_RISE = 0.75
+
+-- Thornwheel: the wheel's middle over the body's top face, its radius, and each thorn's base and tip (nested).
+local WHEEL_CENTER = 3.2
+local WHEEL_RADIUS = 1.3
+local WHEEL_THORNS = 8
+local THORN_BASE = Vector3.new(0.4, 0.7, 0.4)
+local THORN_TIP = Vector3.new(0.2, 0.6, 0.2)
+-- Studs from the body's top face to the thorns' tips.
+DefenseModel.WHEEL_OUT = WHEEL_CENTER + WHEEL_RADIUS + 1
 
 local function makePart(name: string, parent: Instance?): Part
 	local part = Instance.new("Part")
@@ -205,6 +214,35 @@ function DefenseModel.poseClaw(model: Model, extend: number, grip: number)
 				* CFrame.Angles(CLAW_BEND, 0, 0)
 				* CFrame.new(0, CLAW_TIP.Y / 2, 0)
 		end
+	end
+end
+
+-- A function that turns a Thornwheel's thorns to `angle` radians round its axle; nil until they have streamed in.
+function DefenseModel.spinner(model: Model): ((angle: number) -> ())?
+	local top = topOf(model)
+	if not top then
+		return nil
+	end
+	local center = top * CFrame.new(0, WHEEL_CENTER, 0)
+	local parts: { BasePart } = {}
+	local rests: { CFrame } = {}
+	for _, part in model:GetChildren() do
+		local rest = part:GetAttribute("SpinRest")
+		if part:IsA("BasePart") and typeof(rest) == "CFrame" then
+			table.insert(parts, part)
+			table.insert(rests, rest)
+		end
+	end
+	if #parts == 0 then
+		return nil
+	end
+	local frames: { CFrame } = table.create(#parts)
+	return function(angle: number)
+		local turned = center * CFrame.Angles(angle, 0, 0)
+		for i, rest in rests do
+			frames[i] = turned * rest
+		end
+		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end
 
@@ -1658,7 +1696,82 @@ local function buildArrowhead(model: Model, size: Vector3, top: CFrame)
 	end
 end
 
+-- A thorny wheel held off a wall plate on a fork, its axle along the wall; its thorns spin (spinner).
+local function buildThornwheel(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w, h = size.X, size.Y
+	add(
+		model,
+		"Plate",
+		Vector3.new(w - 0.4, 0.25, w - 0.4),
+		IRON,
+		top * CFrame.new(0, -h + 0.125, 0),
+		Enum.Material.Metal
+	)
+	local center = top * CFrame.new(0, WHEEL_CENTER, 0)
+	for _, side in { -1, 1 } do
+		add(model, "Fork", Vector3.new(0.3, 5, 0.7), IRON, top * CFrame.new(side * 0.75, 1.1, 0), Enum.Material.Metal)
+	end
+	add(model, "Axle", Vector3.new(2.0, 0.35, 0.35), BRASS, center, Enum.Material.Metal, Enum.PartType.Cylinder)
+	local diameter = WHEEL_RADIUS * 2
+	add(
+		model,
+		"Wheel",
+		Vector3.new(0.8, diameter, diameter),
+		stats.color,
+		center,
+		Enum.Material.Wood,
+		Enum.PartType.Cylinder
+	)
+	add(model, "Hub", Vector3.new(1.1, 1.1, 1.1), BRASS, center, Enum.Material.Metal, Enum.PartType.Cylinder)
+	local thorn = darken(stats.color, 0.45)
+	for k = 1, WHEEL_THORNS do
+		local turn = CFrame.Angles(k * 2 * math.pi / WHEEL_THORNS, 0, 0)
+		local base = turn * CFrame.new(0, WHEEL_RADIUS + 0.25, 0)
+		local tip = turn * CFrame.new(0, WHEEL_RADIUS + 0.7, 0)
+		add(model, `ThornBase{k}`, THORN_BASE, thorn, center * base):SetAttribute("SpinRest", base)
+		add(model, `ThornTip{k}`, THORN_TIP, IVORY, center * tip):SetAttribute("SpinRest", tip)
+	end
+end
+
+-- A plate with a blade resting on a spindle, ready to throw; the thrown blade starts at the Muzzle.
+local function buildChakramLauncher(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w, h = size.X, size.Y
+	add(model, "Plate", Vector3.new(w - 0.3, 0.2, w - 0.3), IRON, top * CFrame.new(0, -h + 0.1, 0), Enum.Material.Metal)
+	add(
+		model,
+		"Base",
+		Vector3.new(2.8, 0.4, 2.8),
+		darken(stats.color, 0.5),
+		top * CFrame.new(0, -0.6, 0),
+		Enum.Material.Metal
+	)
+	add(
+		model,
+		"Spindle",
+		Vector3.new(0.8, 0.5, 0.5),
+		BRASS,
+		top * CFrame.new(0, -0.15, 0) * VERTICAL,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	local blade = top * CFrame.new(0, -0.2, 0)
+	add(
+		model,
+		"Blade",
+		Vector3.new(0.2, 2.4, 2.4),
+		stats.color,
+		blade * VERTICAL,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	add(model, "Tooth1", Vector3.new(3, 0.12, 0.5), stats.color, blade, Enum.Material.Metal)
+	add(model, "Tooth2", Vector3.new(0.5, 0.14, 3), stats.color, blade, Enum.Material.Metal)
+	add(model, "Muzzle", Vector3.one * 0.2, stats.color, blade).Transparency = 1
+end
+
 local BUILDERS: { [string]: (Model, Types.DefenseStats, CFrame, Vector3) -> () } = {
+	Thornwheel = buildThornwheel,
+	ChakramLauncher = buildChakramLauncher,
 	SpringPad = buildSpringPad,
 	SpikeTiles = buildSpikeTiles,
 	IcicleTiles = buildIcicleTiles,

@@ -4,7 +4,8 @@
 -- `prefersLarge`; DefenseService.strike), and
 -- leaves its surface under the zone. A `contact` trap (Spike Tiles, Tar Pit, Hot Coals) instead hits each enemy on it
 -- on its own, as soon as it steps on and again every cooldown while it stays, and leaves its surface at most once
--- per cooldown. FiredAt tells clients to animate it. One with `boltEvery` (Storm Cloud) strikes lightning on its
+-- per cooldown. One with `returns` (Chakram Launcher) hits whoever is in its zone again, its windup after the first
+-- hit. FiredAt tells clients to animate it. One with `boltEvery` (Storm Cloud) strikes lightning on its
 -- `boltEvery`th firing (or the next one with a Wet enemy in its zone): Config.BOLT_DELAY after the hit, `boltDamage`
 -- of Shock on the Wet enemy there with the most HP, so Shock reactions apply; Target and BoltAt tell clients. A Block with `damage` (Thorn Hedge) is a
 -- trap too: its zone is a thin ring round its body, so it pricks every enemy touching it, and it is off while Broken.
@@ -224,6 +225,16 @@ return function(instance: Instance): Types.Cleanup
 			end
 			DefenseService.leave(trap, stats, zone.cframe.Position)
 			charged()
+			if stats.returns then
+				task.delay(stats.windup, function()
+					if not alive or DefenseService.off(trap, workspace:GetServerTimeNow()) then
+						return
+					end
+					for _, enemy in struck(zone, stats) do
+						DefenseService.strike(trap, stats, body, zone, enemy)
+					end
+				end)
+			end
 		end)
 	end)
 

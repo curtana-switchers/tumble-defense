@@ -438,6 +438,8 @@ export type PushMode = "Facing" | "Outward" | "Radial" | "Inward" | "None"
 -- volley, a ball on a rope swinging across the zone along its facing, or a claw shooting out across the zone,
 -- snapping shut and yanking back (its own model, DefenseModel).
 -- Ball: a ball flying to its target and bouncing on along its Chain (the Ricochet family).
+-- Wheel: its wheel spins all the time and sparks when it cuts (Thornwheel). Chakram: a blade flies to the zone's
+-- end and back (Chakram Launcher).
 export type ShotStyle =
 	"Striker"
 	| "Drop"
@@ -450,6 +452,8 @@ export type ShotStyle =
 	| "Swing"
 	| "Claw"
 	| "Ball"
+	| "Wheel"
+	| "Chakram"
 
 -- See DESIGN.md, Defenses: each family keeps its identity.
 -- A stat's icon (Icons, the Codex's STATS group): Damage, Clock (cooldown, attack interval, seconds), Range,
@@ -557,6 +561,8 @@ export type DefenseStats = {
 	-- Traps only: each enemy on it is hit on its own every cooldown while it stays on, instead of the trap firing
 	-- once per cooldown at whoever is on it then.
 	contact: boolean?,
+	-- Traps only: hits whoever is in its zone a second time, its windup after the first hit (the way back).
+	returns: boolean?,
 	-- Towers only; "First" when nil.
 	target: TargetMode?,
 	-- Towers only: each shot also hits this many enemies in range in all, the next ones by its `target` mode.
