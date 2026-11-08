@@ -146,9 +146,9 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | Sentry | Arrow Tower ✓ | F/W | tower | Rapid volleys of arrows vs groups; low damage per hit |
 | | Ballista ✓ | F/W | tower | Slow, accurate, armor-piercing bolts |
 | | Lightning Spire ✓ | F/W | tower | Shocks the strongest enemy, chaining to nearby enemies (more when Wet) |
-| | Sun Prism | F/W | tower | Focused beam vs large single targets |
-| Ricochet | Boulder Cannon | W | tower | Bouncing boulders, impact damage |
-| | Wisp Orb | W | tower | Faster magic bolts, more bounces, less damage per hit |
+| | Sun Prism ✓ | F/W | tower | Focused beam vs large single targets |
+| Ricochet | Boulder Cannon ✓ | W | tower | Bouncing boulders, impact damage |
+| | Wisp Orb ✓ | W | tower | Faster magic bolts, more bounces, less damage per hit |
 | Elemental | Dragon Head ✓ | W | trap | Fire cone: Burning |
 | | Lava Cauldron ✓ | C | trap | Drops lava that leaves Lava spots |
 | | Rust Gargoyle ✓ | W/C | trap | Rusty mist: Rusted |
@@ -289,7 +289,7 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 - Thorn Hedge ✓: **Ironbark** (more HP, weaker thorns), **Briar** (stronger thorns, less HP).
 - Lightning Spire ✓: **Long Arc** (chains further, less damage), **Overcharge** (more damage, longer cooldown; any Sentry).
 - Sentry: **Piercing** ✓ (Arrow Tower, Ballista: shots go through 1 more enemy, less damage), **Eagle Eye** ✓ (longer range, longer cooldown), **Skyhunter** ✓ (shoots flyers first, +40% damage to them, -15% to others, its zone reaches 8 studs higher), **Boss Hunter** ✓ (shoots Elites and bosses first, +30% damage to them, -10% to others), **Mage Hunter** ✓ (the same for Casters and Ranged).
-- Ricochet: **Magnet Core** (impacts pull enemies together; less damage, fewer bounces), **Split Shot** (splits into fragments after its last bounce; less main damage).
+- Ricochet ✓: **Magnet Core** (impacts pull enemies together; less damage, fewer bounces), **Split Shot** (splits into fragments after its last bounce; less main damage).
 - Jinx Sigil Inscriptions (Jinx Sigil only): **Wobble** (Weakened), **Expose** (Exposed), **Hush** (Hushed).
 
 **Weapon Techniques:**

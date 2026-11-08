@@ -1317,6 +1317,138 @@ local function buildBallista(model: Model, stats: Types.DefenseStats, top: CFram
 	buildTurretBow(model, stats.color, top, 2.5, 0.07)
 end
 
+-- A slate plinth and column, a brass collar with three prongs holding a glowing crystal (the Muzzle).
+local function buildSunPrism(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local base = -size.Y
+	add(model, "Plinth", Vector3.new(2.6, 0.5, 2.6), STONE, top * CFrame.new(0, base + 0.25, 0), Enum.Material.Slate)
+	add(
+		model,
+		"Column",
+		Vector3.new(1.1, 1, 1),
+		STONE,
+		top * CFrame.new(0, base + 1, 0) * VERTICAL,
+		Enum.Material.Slate,
+		Enum.PartType.Cylinder
+	)
+	add(
+		model,
+		"Collar",
+		Vector3.new(0.16, 1.5, 1.5),
+		BRASS,
+		top * CFrame.new(0, base + 1.55, 0) * VERTICAL,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	for k = 1, 3 do
+		add(
+			model,
+			"Prong",
+			Vector3.new(0.14, 1, 0.14),
+			BRASS,
+			top
+				* CFrame.Angles(0, k * 2 * math.pi / 3, 0)
+				* CFrame.new(0, base + 2.05, -0.58)
+				* CFrame.Angles(0.2, 0, 0),
+			Enum.Material.Metal
+		)
+	end
+	local crystal = add(
+		model,
+		"Muzzle",
+		Vector3.new(0.7, 1.15, 0.7),
+		stats.color,
+		top * CFrame.new(0, base + 2.3, 0) * CFrame.Angles(0, math.pi / 4, 0),
+		Enum.Material.Neon
+	)
+	local light = Instance.new("PointLight")
+	light.Color = stats.color
+	light.Range = 10
+	light.Parent = crystal
+end
+
+-- A slate wall mount and a banded iron barrel pointing out of the wall, a boulder (the Muzzle) loaded in its mouth.
+local function buildBoulderCannon(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w, base = size.X, -size.Y
+	add(
+		model,
+		"Mount",
+		Vector3.new(w - 1.4, 0.4, w - 1.4),
+		STONE,
+		top * CFrame.new(0, base + 0.2, 0),
+		Enum.Material.Slate
+	)
+	add(
+		model,
+		"Barrel",
+		Vector3.new(1.8, 2.4, 2.4),
+		IRON,
+		top * CFrame.new(0, base + 1.3, 0) * VERTICAL,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	for _, y in { 0.8, 1.9 } do
+		add(
+			model,
+			"Band",
+			Vector3.new(0.2, 2.6, 2.6),
+			BRASS,
+			top * CFrame.new(0, base + y, 0) * VERTICAL,
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		)
+	end
+	add(
+		model,
+		"Muzzle",
+		Vector3.one * 1.5,
+		stats.color,
+		top * CFrame.new(0, base + 2.35, 0),
+		Enum.Material.Slate,
+		Enum.PartType.Ball
+	)
+end
+
+-- A slate wall plate, an iron arm and four brass prongs round a glowing orb (the Muzzle) with three little wisps.
+local function buildWispOrb(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local base = -size.Y
+	add(model, "Plate", Vector3.new(2.2, 0.3, 2.2), STONE, top * CFrame.new(0, base + 0.15, 0), Enum.Material.Slate)
+	add(model, "Arm", Vector3.new(0.4, 1, 0.4), IRON, top * CFrame.new(0, base + 0.75, 0), Enum.Material.Metal)
+	for k = 1, 4 do
+		add(
+			model,
+			"Prong",
+			Vector3.new(0.12, 1, 0.12),
+			BRASS,
+			top * CFrame.Angles(0, k * math.pi / 2, 0) * CFrame.new(0, base + 1.6, -0.72) * CFrame.Angles(-0.25, 0, 0),
+			Enum.Material.Metal
+		)
+	end
+	local orb = add(
+		model,
+		"Muzzle",
+		Vector3.one * 1.1,
+		stats.color,
+		top * CFrame.new(0, base + 1.75, 0),
+		Enum.Material.Neon,
+		Enum.PartType.Ball
+	)
+	for k = 1, 3 do
+		add(
+			model,
+			"Wisp",
+			Vector3.one * 0.25,
+			stats.color,
+			top * CFrame.Angles(0, k * 2 * math.pi / 3 + 0.5, 0) * CFrame.new(0, base + 2.2 - k * 0.15, -1.05),
+			Enum.Material.Neon,
+			Enum.PartType.Ball
+		)
+	end
+	local light = Instance.new("PointLight")
+	light.Color = stats.color
+	light.Range = 8
+	light.Parent = orb
+end
+
 -- The old look for a defense with no model of its own: a block in its color with a white arrowhead on top
 -- pointing the way it faces.
 local function buildArrowhead(model: Model, size: Vector3, top: CFrame)
@@ -1348,6 +1480,9 @@ local BUILDERS: { [string]: (Model, Types.DefenseStats, CFrame, Vector3) -> () }
 	LightningSpire = buildLightningSpire,
 	ArrowTower = buildArrowTower,
 	Ballista = buildBallista,
+	SunPrism = buildSunPrism,
+	BoulderCannon = buildBoulderCannon,
+	WispOrb = buildWispOrb,
 	FrostGargoyle = function(model, stats, top, size)
 		buildHead(model, stats, top, size, "Frost")
 	end,

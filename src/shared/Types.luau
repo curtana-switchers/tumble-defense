@@ -437,7 +437,19 @@ export type PushMode = "Facing" | "Outward" | "Radial" | "None"
 -- of its face and spreading across the zone (sprays and breath), arrows flying to its target and the rest of its
 -- volley, a ball on a rope swinging across the zone along its facing, or a claw shooting out across the zone,
 -- snapping shut and yanking back (its own model, DefenseModel).
-export type ShotStyle = "Striker" | "Drop" | "Beam" | "Shower" | "Bolt" | "Flare" | "Spray" | "Arrow" | "Swing" | "Claw"
+-- Ball: a ball flying to its target and bouncing on along its Chain (the Ricochet family).
+export type ShotStyle =
+	"Striker"
+	| "Drop"
+	| "Beam"
+	| "Shower"
+	| "Bolt"
+	| "Flare"
+	| "Spray"
+	| "Arrow"
+	| "Swing"
+	| "Claw"
+	| "Ball"
 
 -- See DESIGN.md, Defenses: each family keeps its identity.
 -- A stat's icon (Icons, the Codex's STATS group): Damage, Clock (cooldown, attack interval, seconds), Range,
@@ -551,6 +563,14 @@ export type DefenseStats = {
 	piercesArmor: boolean?,
 	-- Towers only: each shot goes on through this many enemies behind the one it hits (DefenseRules.pierce).
 	pierce: number?,
+	-- Towers only (Ricochet): each shot bounces on to this many more enemies within Config.RICOCHET.range, never one
+	-- twice (DefenseRules.bouncePath), each bounce doing `bounceFalloff` of the one before.
+	bounces: number?,
+	bounceFalloff: number?,
+	-- Ricochet (Magnet Core): each impact pulls other enemies near it in, at this many studs per second.
+	magnet: number?,
+	-- Ricochet (Split Shot): after its last bounce the shot splits onto this many more enemies.
+	split: number?,
 	-- One more status every hit gives, on top of `status` or `largeStatuses` (Barbed).
 	extraStatus: StatusId?,
 	-- More stacks of each status a hit gives, element ones too (Potent).
@@ -601,6 +621,7 @@ export type DefenseTier = {
 	splash: number?,
 	chain: number?,
 	volley: number?,
+	bounces: number?,
 	leavesRadius: number?,
 	boltDamage: number?,
 	hp: number?,
@@ -943,6 +964,9 @@ export type PerkStats = {
 	pierce: number?,
 	pierceFalloff: number?,
 	bounces: number?,
+	-- Ricochet Specializations: see DefenseStats.magnet and DefenseStats.split.
+	magnet: number?,
+	split: number?,
 	killbox: PerkKillbox?,
 	momentum: PerkMomentum?,
 	spellbreak: PerkSpellbreak?,

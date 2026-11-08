@@ -12,7 +12,7 @@
 -- from its Muzzle to the Target and the end of each Chain line, then the string recocks (Arrow Tower's volley,
 -- Ballista). Swing: the log, resting swung back against its facing, swings through the zone and back (Swinging
 -- Log). Claw: the Arm shoots out across the zone with its jaws open, they snap shut, and it yanks back and opens
--- again (Iron Claw).
+-- again (Iron Claw). Ball: a ball flies from its Muzzle to the Target and hops along each Chain line (Ricochet).
 -- Each plays its sound and bursts in its element's color where the hit lands,
 -- timed to land with the windup. While Dazed (DazedUntil) it goes dim and stars circle over its outer face; the
 -- hit that Dazes it bursts and thunks. Static sparks crackle off it while a Jamming aura is over it (Jam). Local
@@ -40,6 +40,9 @@ local MIN_OUT_TIME = 0.06
 local BACK_TIME = 0.35
 local BEAM_TIME = 0.12
 local BEAM_WIDTH = 0.3
+local BEAM_HOLD = 0.85 -- share of its cooldown a Beam stays up
+local BALL_SIZE = 0.8 -- studs per footprint cell
+local BALL_ARC = 1.5 -- studs a bounce rises
 local DROP_SIZE = 1.4
 local DROPLETS = 14
 local DROPLET_SIZE = 0.4
@@ -400,6 +403,34 @@ return function(instance: Instance): Types.Cleanup
 		end
 	end
 
+	-- A ball from the Muzzle to `target`, landing as the windup ends, then hopping along `chain`, one hop per
+	-- Config.RICOCHET.gap (fragments leave together: they share a start).
+	local function ball(target: Vector3, chain: { { Vector3 } })
+		local function fly(from: Vector3, to: Vector3, time: number, arc: number)
+			local shot = makePart("Ball", Vector3.one * BALL_SIZE * stats.size, stats.color, workspace)
+			shot.Shape = Enum.PartType.Ball
+			shot.Material = if stats.element == "Magic" then Enum.Material.Neon else Enum.Material.Slate
+			shot.Position = from
+			animate(time, function(alpha)
+				shot.Position = from:Lerp(to, alpha) + Vector3.new(0, arc * math.sin(math.pi * alpha), 0)
+			end, function()
+				shot:Destroy()
+				Effects.burst(to, element, 8, 14, 0.5)
+			end)
+		end
+		fly(muzzle(), target, flight, 0)
+		local gap = Config.RICOCHET.gap
+		local depth = 0
+		local last: Vector3? = nil
+		for _, jump in chain do
+			if jump[1] ~= last then
+				depth += 1
+				last = jump[1]
+			end
+			task.delay(flight + (depth - 1) * gap, fly, jump[1], jump[2], gap, BALL_ARC)
+		end
+	end
+
 	local function fire()
 		Sounds.play(stats.sound, bodyPart.Position)
 		if stats.kind == "Block" then
@@ -455,6 +486,9 @@ return function(instance: Instance): Types.Cleanup
 			end
 			arrows(targets)
 			return
+		elseif stats.shot == "Ball" then
+			ball(target, chain)
+			return
 		end
 		task.delay(stats.windup, function()
 			if not instance.Parent then
@@ -469,12 +503,13 @@ return function(instance: Instance): Types.Cleanup
 				end
 			else
 				local length = (target - from).Magnitude
-				local beam = makePart("Beam", Vector3.new(BEAM_WIDTH, BEAM_WIDTH, length), element, workspace)
+				local beam = makePart("Beam", Vector3.new(BEAM_WIDTH, BEAM_WIDTH, length), stats.color, workspace)
 				beam.Material = Enum.Material.Neon
 				beam.CFrame = CFrame.lookAt(from, target) * CFrame.new(0, 0, -length / 2)
-				Debris:AddItem(beam, BEAM_TIME)
+				-- Held until nearly the next shot, so it reads as one steady beam.
+				Debris:AddItem(beam, math.max(BEAM_TIME, stats.cooldown * BEAM_HOLD))
 			end
-			Effects.burst(target, element, 8, 14, 0.5)
+			Effects.burst(target, if stats.shot == "Beam" then stats.color else element, 8, 14, 0.5)
 		end)
 	end
 

@@ -1175,6 +1175,99 @@ Config.DEFENSES = {
 			{ cost = 320, damage = 100 },
 		},
 	},
+	-- A steady beam at the strongest enemy in range: strong on big enemies, weak on small ones.
+	SunPrism = {
+		displayName = "Sun Prism",
+		order = 16.1,
+		starter = false,
+		price = 270,
+		family = "Sentry",
+		surfaces = { "Floor", "Wall" },
+		kind = "Tower",
+		element = "Magic",
+		cost = 240,
+		size = 1,
+		height = 2.5,
+		reach = 20,
+		color = Color3.fromRGB(255, 205, 90),
+		cooldown = 0.5,
+		windup = 0,
+		damage = 11,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		target = "Strongest",
+		smallDamage = 0.4,
+		sound = "PrismHum",
+		shot = "Beam",
+		upgrades = {
+			{ cost = 145, damage = 15 },
+			{ cost = 200, reach = 23, cooldown = 0.42 },
+			{ cost = 300, damage = 21 },
+		},
+	},
+	-- Fires a heavy boulder that bounces from enemy to enemy, knocking each back.
+	BoulderCannon = {
+		displayName = "Boulder Cannon",
+		order = 16.2,
+		starter = false,
+		price = 280,
+		family = "Ricochet",
+		surfaces = { "Wall" },
+		kind = "Tower",
+		element = "Heavy",
+		cost = 240,
+		size = 2,
+		height = 2,
+		reach = 20,
+		color = Color3.fromRGB(150, 140, 125),
+		cooldown = 3,
+		windup = 0.3,
+		damage = 30,
+		knockback = 8,
+		lift = 5,
+		push = "Radial",
+		bounces = 2,
+		bounceFalloff = 0.75,
+		sound = "CorkThunk",
+		shot = "Ball",
+		upgrades = {
+			{ cost = 145, damage = 40 },
+			{ cost = 200, bounces = 3, cooldown = 2.6 },
+			{ cost = 300, damage = 55, reach = 24 },
+		},
+	},
+	-- Quick magic bolts that bounce further than a boulder but hit softly.
+	WispOrb = {
+		displayName = "Wisp Orb",
+		order = 16.3,
+		starter = false,
+		price = 220,
+		family = "Ricochet",
+		surfaces = { "Wall" },
+		kind = "Tower",
+		element = "Magic",
+		cost = 170,
+		size = 1,
+		height = 2,
+		reach = 18,
+		color = Color3.fromRGB(150, 220, 255),
+		cooldown = 1.6,
+		windup = 0.15,
+		damage = 9,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		bounces = 4,
+		bounceFalloff = 0.9,
+		sound = "WispZip",
+		shot = "Ball",
+		upgrades = {
+			{ cost = 105, damage = 12 },
+			{ cost = 150, bounces = 5, cooldown = 1.35 },
+			{ cost = 230, damage = 16, reach = 21 },
+		},
+	},
 	-- A heavy ball on a rope that swings across the area under it along its arrow, bowling enemies over.
 	SwingingLog = {
 		displayName = "Swinging Log",
@@ -1249,6 +1342,9 @@ Config.TRAP_FLOOR_ZONE_HEIGHT = 2
 Config.TOWER_ZONE_HEADROOM = 8
 -- Studs past its target a piercing tower shot (Piercing) goes on, hitting enemies on that line.
 Config.PIERCE_REACH = 10
+-- Ricochet towers: `range` = studs between bodies a bounce can jump, `gap` = seconds per bounce, `splitDamage` = a
+-- Split Shot fragment's share of the last bounce, `magnetRadius` = studs round an impact Magnet Core pulls from.
+Config.RICOCHET = table.freeze({ range = 12, gap = 0.18, splitDamage = 0.5, magnetRadius = 8 })
 -- An enemy that attacks defenses (Ogres, Jamming carriers) Dazes the one it hits, switching it off for this many
 -- seconds (a new hit restarts it); `smashable` ones (the Thorn Hedge) take the attack's damage instead.
 Config.DEFENSE_DAZE_TIME = 4
@@ -3215,6 +3311,9 @@ Config.SOUNDS = {
 	ClawClamp = { id = "113501244884520", volume = 0.6, pitch = 1 },
 	-- Sentry and Mechanical.
 	DartPop = { id = "134857557009958", volume = 0.35, pitch = 1 },
+	-- Stand-ins from existing sounds: the Sun Prism fires twice a second, so it is quiet.
+	PrismHum = { id = "135999348021850", volume = 0.15, pitch = 1.6 },
+	WispZip = { id = "107689883603961", volume = 0.25, pitch = 1.8 },
 	CorkThunk = { id = "105514926543472", volume = 0.6, pitch = 1 },
 	WreckingSwoosh = { id = "84382457044318", volume = 0.7, pitch = 1 },
 	-- Short Sword, Spark Wand, Longbow and Boomerang.
@@ -4022,6 +4121,23 @@ Config.PERKS = {
 		families = { "Sentry" } :: { Types.DefenseFamily },
 		prey = { tags = { "Flying" } :: { Types.EnemyTag }, damage = 1.4, otherwise = 0.85 },
 		headroom = 8,
+	},
+	MagnetCore = {
+		displayName = "Magnet Core",
+		order = 30.4,
+		kind = "Specialization",
+		families = { "Ricochet" } :: { Types.DefenseFamily },
+		damage = 0.85,
+		bounces = -1,
+		magnet = 16,
+	},
+	SplitShot = {
+		displayName = "Split Shot",
+		order = 30.5,
+		kind = "Specialization",
+		families = { "Ricochet" } :: { Types.DefenseFamily },
+		damage = 0.85,
+		split = 3,
 	},
 	Ironbark = {
 		displayName = "Ironbark",

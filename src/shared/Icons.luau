@@ -50,6 +50,7 @@ export type Kind =
 	| "Elemental"
 	| "Rune"
 	| "Sentry"
+	| "Ricochet"
 	| "Barricade"
 	| "Mechanical"
 	| "Place"
@@ -578,6 +579,16 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			s(0.76, 0.18, 0.16, 0.16, STONE, 0.1),
 		},
 		details = { s(0.5, 0.6, 0.09, 0.26, COLOR.Ink, 0.5) },
+	},
+	-- Ricochet: a boulder bouncing off the ground (shots that bounce between enemies).
+	Ricochet = {
+		filled = {
+			s(0.5, 0.88, 0.84, 0.08, STONE, 0.5),
+			s(0.27, 0.54, 0.57, 0.08, COLOR.Build, 0.5, 58),
+			s(0.61, 0.56, 0.57, 0.08, COLOR.Build, 0.5, -48),
+			circle(0.8, 0.26, 0.34, STONE),
+		},
+		details = { circle(0.74, 0.2, 0.09, COLOR.Ink) },
 	},
 	-- Barricade: two posts and two planks (it blocks and reroutes).
 	Barricade = {

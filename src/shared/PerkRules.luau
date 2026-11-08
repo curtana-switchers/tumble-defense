@@ -475,6 +475,15 @@ function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }
 		if spec.pierce then
 			result.pierce = (result.pierce or 0) + spec.pierce
 		end
+		if result.bounces and spec.bounces then
+			result.bounces = math.max(0, result.bounces + spec.bounces)
+		end
+		if spec.magnet then
+			result.magnet = (result.magnet or 0) + spec.magnet
+		end
+		if spec.split then
+			result.split = (result.split or 0) + spec.split
+		end
 		if result.leavesRadius and spec.leavesRadius then
 			result.leavesRadius = math.max(0, result.leavesRadius + spec.leavesRadius)
 		end
@@ -722,6 +731,12 @@ local function conditionalRows(stats: PerkStats): { Row }
 		if arcs.cooldown > 0 then
 			add("Clock", seconds(arcs.cooldown), "Info", { "Chain" })
 		end
+	end
+	if stats.magnet then
+		add("Knockback", "", "Gain", { "Bounces" }, "pulls enemies in")
+	end
+	if stats.split then
+		add("Damage", share(Config.RICOCHET.splitDamage), "Gain", { "Bounces" }, `{stats.split} fragments`)
 	end
 	local spellbreak = stats.spellbreak
 	if spellbreak then

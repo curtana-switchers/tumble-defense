@@ -31,7 +31,10 @@ local TAB_WIDTH = 116
 -- Each group's icons, their names and lines from IconInfo.
 local ICONS: { Group } = {
 	{ title = "MONEY", icons = { "Coin", "Cog" } },
-	{ title = "TRAP FAMILIES", icons = { "Kinetic", "Elemental", "Rune", "Sentry", "Barricade", "Mechanical" } },
+	{
+		title = "TRAP FAMILIES",
+		icons = { "Kinetic", "Elemental", "Rune", "Sentry", "Ricochet", "Barricade", "Mechanical" },
+	},
 	{
 		title = "STATS",
 		icons = {

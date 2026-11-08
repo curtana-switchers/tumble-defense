@@ -89,6 +89,36 @@ return function(instance: Instance): Types.Cleanup
 		return hits, jumps
 	end
 
+	-- Magnet Core: every enemy near `point`, but `skip`, is pulled toward it.
+	local function pullTo(point: Vector3, skip: Folder?)
+		local speed = stats.magnet
+		if not speed then
+			return
+		end
+		local credit = DefenseService.credit(tower)
+		for _, enemy in EnemyService.snapshot() do
+			local offset = enemy.position - point
+			if
+				enemy.instance ~= skip
+				and Vector3.new(offset.X, 0, offset.Z).Magnitude <= Config.RICOCHET.magnetRadius
+			then
+				EnemyService.knock(enemy.instance, DefenseRules.pull(enemy.position, point, speed), credit)
+			end
+		end
+	end
+
+	-- One bounce landing on `enemy` where it is now, at `share` of a full hit.
+	local function impact(enemy: EnemyService.EnemyBody, share: number)
+		local position = EnemyService.getPosition(enemy.instance)
+		if not alive or not position or DefenseService.off(tower, workspace:GetServerTimeNow()) then
+			return
+		end
+		local moved = table.clone(enemy)
+		moved.position = position
+		DefenseService.strike(tower, DefenseRules.scaled(stats, share), body, zone, moved)
+		pullTo(position, enemy.instance)
+	end
+
 	-- Hits `hits` where they are now, plus anyone within `splash` of the first; leaves the surface under it.
 	-- A Daze during the windup cancels the shot.
 	local function land(hits: { EnemyService.EnemyBody })
@@ -120,6 +150,7 @@ return function(instance: Instance): Types.Cleanup
 			end
 		end
 		DefenseService.leave(tower, stats, first)
+		pullTo(first, hits[1].instance)
 	end
 
 	local connection = RunService.Heartbeat:Connect(function()
@@ -160,6 +191,26 @@ return function(instance: Instance): Types.Cleanup
 					table.insert(hits, bodies[behind])
 					table.insert(jumps, { center(shot), center(bodies[behind]) })
 				end
+			end
+		end
+		-- Ricochet: the bounces after the first hit, each landing Config.RICOCHET.gap after the one before.
+		if (stats.bounces or 0) > 0 or (stats.split or 0) > 0 then
+			local all, start = {}, 1
+			for i, enemy in bodies do
+				all[i] = candidate(enemy)
+				if enemy.instance == target.instance then
+					start = i
+				end
+			end
+			local falloff = stats.bounceFalloff or 1
+			local path =
+				DefenseRules.bouncePath(all, start, stats.bounces or 0, Config.RICOCHET.range, stats.split or 0)
+			for _, bounce in path do
+				local share = if bounce.fragment
+					then falloff ^ (bounce.hop - 1) * Config.RICOCHET.splitDamage
+					else falloff ^ bounce.hop
+				table.insert(jumps, { center(bodies[bounce.from]), center(bodies[bounce.to]) })
+				task.delay(stats.windup + bounce.hop * Config.RICOCHET.gap, impact, bodies[bounce.to], share)
 			end
 		end
 		readyAt = time + DefenseService.cooldown(tower, stats)

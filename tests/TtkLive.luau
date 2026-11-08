@@ -115,7 +115,6 @@ local function batches(): { { [number]: string } }
 	for _, id in TtkRules.DEFENSES do
 		table.insert(if Config.DEFENSES[id].kind == "Tower" then towers else traps, id)
 	end
-	assert(#towers <= #TOWER_LANES, "more towers than tower lanes")
 	local list = {}
 	local spare = #traps % LANES
 	local full = #traps - (if spare <= #SPARE_LANES then spare else 0)
@@ -126,14 +125,18 @@ local function batches(): { { [number]: string } }
 		end
 		table.insert(list, batch)
 	end
+	-- Towers in batches of #TOWER_LANES; the last trap or two run beside the first batch.
 	local last = {}
-	for i, id in towers do
-		last[TOWER_LANES[i]] = id
-	end
 	for i = full + 1, #traps do
 		last[SPARE_LANES[i - full]] = traps[i]
 	end
-	table.insert(list, last)
+	for first = 1, #towers, #TOWER_LANES do
+		local batch = if first == 1 then last else {}
+		for i = 1, math.min(#TOWER_LANES, #towers - first + 1) do
+			batch[TOWER_LANES[i]] = towers[first + i - 1]
+		end
+		table.insert(list, batch)
+	end
 	return list
 end
 

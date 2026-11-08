@@ -73,6 +73,9 @@ local function defenseWords(id: Types.DefenseId): Words?
 	if stats.smallDamage then
 		table.insert(lines, `Small enemies take {math.floor(stats.smallDamage * 100 + 0.5)}% damage`)
 	end
+	if stats.bounceFalloff then
+		table.insert(lines, `Each bounce does {math.floor(stats.bounceFalloff * 100 + 0.5)}% of the last`)
+	end
 	if stats.piercesArmor then
 		table.insert(lines, "Goes through armor")
 	end

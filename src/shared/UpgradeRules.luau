@@ -82,6 +82,13 @@ local SHOWN: { { stat: Types.StatId, note: string?, unit: string, get: (stats: T
 		end,
 	},
 	{
+		stat = "Bounces",
+		unit = "",
+		get = function(s)
+			return s.bounces or 0
+		end,
+	},
+	{
 		stat = "Damage",
 		note = "lightning",
 		unit = "",
@@ -122,6 +129,7 @@ local function apply(stats: Types.DefenseStats, tier: Types.DefenseTier)
 	stats.splash = tier.splash or stats.splash
 	stats.chain = tier.chain or stats.chain
 	stats.volley = tier.volley or stats.volley
+	stats.bounces = tier.bounces or stats.bounces
 	stats.leavesRadius = tier.leavesRadius or stats.leavesRadius
 	stats.boltDamage = tier.boltDamage or stats.boltDamage
 	stats.hp = tier.hp or stats.hp

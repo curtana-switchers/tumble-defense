@@ -12,6 +12,7 @@ local INFO: { [string]: Info } = {
 	Elemental = { name = "Elemental", text = "Fire, frost and storms that burn, chill or soak" },
 	Rune = { name = "Rune", text = "Glyphs on the floor that trigger under enemies" },
 	Sentry = { name = "Sentry", text = "Towers that shoot enemies in range" },
+	Ricochet = { name = "Ricochet", text = "Towers whose shots bounce between enemies" },
 	Barricade = { name = "Barricade", text = "Blocks the way; enemies walk around it" },
 	Mechanical = { name = "Mechanical", text = "Contraptions: wheels, crushers and machines" },
 	-- Stats.

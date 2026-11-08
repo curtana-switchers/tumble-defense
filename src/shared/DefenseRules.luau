@@ -240,6 +240,75 @@ function DefenseRules.pierce(candidates: { Candidate }, target: number, from: Ve
 	return picked
 end
 
+-- One step of a bouncing shot: candidate `to`, reached from candidate `from` on bounce number `hop`.
+export type Bounce = { to: number, from: number, hop: number, fragment: boolean }
+
+-- The nearest candidate not in `seen` whose body gap (ignoring height) to candidate `from` is at most `range`.
+local function nearestUnseen(
+	candidates: { Candidate },
+	from: number,
+	range: number,
+	seen: { [number]: boolean }
+): number?
+	local a = candidates[from]
+	local best, bestGap = nil, math.huge
+	for i, b in candidates do
+		local gap = flat(b.position - a.position).Magnitude - a.radius - b.radius
+		if not seen[i] and gap <= range and gap < bestGap then
+			best, bestGap = i, gap
+		end
+	end
+	return best
+end
+
+-- A bouncing shot's path from candidate `start`: up to `count` bounces, each to the nearest enemy it hasn't hit
+-- within `range`, then up to `fragments` pieces from the last one reached to the nearest others (one hop later).
+function DefenseRules.bouncePath(
+	candidates: { Candidate },
+	start: number,
+	count: number,
+	range: number,
+	fragments: number
+): { Bounce }
+	local path: { Bounce } = {}
+	local seen = { [start] = true }
+	local at, hop = start, 0
+	for _ = 1, count do
+		local nextOne = nearestUnseen(candidates, at, range, seen)
+		if not nextOne then
+			break
+		end
+		hop += 1
+		seen[nextOne] = true
+		table.insert(path, { to = nextOne, from = at, hop = hop, fragment = false })
+		at = nextOne
+	end
+	for _ = 1, fragments do
+		local piece = nearestUnseen(candidates, at, range, seen)
+		if not piece then
+			break
+		end
+		seen[piece] = true
+		table.insert(path, { to = piece, from = at, hop = hop + 1, fragment = true })
+	end
+	return path
+end
+
+-- `stats` with its hit scaled to `share`: damage and launch (a bounce's falloff).
+function DefenseRules.scaled(stats: Types.DefenseStats, share: number): Types.DefenseStats
+	local result = table.clone(stats)
+	result.damage *= share
+	result.knockback *= share
+	result.lift *= share
+	return result
+end
+
+-- The launch that pulls an enemy at `position` straight toward `center` at `speed` (Magnet Core).
+function DefenseRules.pull(position: Vector3, center: Vector3, speed: number): Vector3
+	local direction = flat(center - position)
+	return if direction.Magnitude > 1e-3 then direction.Unit * speed else Vector3.zero
+end
+
 -- The hops a chain makes from candidate `start`: each eligible candidate whose body gap (ignoring height) to an
 -- already reached one is at most `range`, nearest hops first. Returns {to, from} index pairs in the order reached.
 function DefenseRules.chain(
