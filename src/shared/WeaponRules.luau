@@ -54,6 +54,10 @@ for id, stats in Config.WEAPONS do
 	assert(stats.strikeSound == nil or Config.SOUNDS[stats.strikeSound], `{id}: unknown strikeSound`)
 	assert(stats.startSound == nil or Config.SOUNDS[stats.startSound], `{id}: unknown startSound`)
 	assert(Config.SOUNDS[stats.hitSound], `{id}: unknown hitSound`)
+	assert(
+		stats.thrust == nil or Config.WEAPON_FRAMEWORKS[stats.framework].hit == "Arc",
+		`{id}: only an Arc weapon thrusts`
+	)
 	if Config.WEAPON_FRAMEWORKS[stats.framework].hit == "Thrown" then
 		assert(#stats.strikes == 1 and stats.chain == nil, `{id}: a Thrown weapon throws once per attack`)
 		assert(stats.bounces and stats.bounceReach, `{id}: a Thrown weapon needs bounces and a bounceReach`)
@@ -68,6 +72,15 @@ end
 -- The framework a weapon form is built on.
 function WeaponRules.framework(stats: Types.WeaponStats): Types.FrameworkStats
 	return Config.WEAPON_FRAMEWORKS[stats.framework]
+end
+
+-- What a form holds and how its arms move: its own, or its framework's.
+function WeaponRules.modelOf(stats: Types.WeaponStats): Types.WeaponModel
+	return stats.model or WeaponRules.framework(stats).model
+end
+
+function WeaponRules.motionOf(stats: Types.WeaponStats): Types.WeaponMotion
+	return stats.motion or WeaponRules.framework(stats).motion
 end
 
 -- True when the weapon shoots, casts or throws along the aim (and gets the aim camera).
@@ -103,6 +116,7 @@ function WeaponRules.link(stats: Types.WeaponStats, step: number): Types.WeaponL
 		arc = link.arc or stats.arc,
 		knockback = link.knockback or stats.knockback,
 		lift = link.lift or stats.lift,
+		element = link.element or stats.element,
 	}
 end
 
@@ -271,6 +285,26 @@ function WeaponRules.inArc(
 	local slack = math.asin(math.min(1, radius / distance))
 	local angle = math.acos(math.clamp(offset.Unit:Dot(flatAim.Unit), -1, 1))
 	return angle <= math.rad(arc) / 2 + slack
+end
+
+-- True when a body of `radius` at `point` touches the straight thrust from `origin` along `aim`, `range` studs long
+-- and `width` studs to each side. Both ignore height.
+function WeaponRules.inLine(
+	origin: Vector3,
+	aim: Vector3,
+	point: Vector3,
+	radius: number,
+	range: number,
+	width: number
+): boolean
+	local offset = Vector3.new(point.X - origin.X, 0, point.Z - origin.Z)
+	local flatAim = Vector3.new(aim.X, 0, aim.Z)
+	if flatAim.Magnitude < 1e-3 then
+		return offset.Magnitude <= radius + width
+	end
+	local forward = flatAim.Unit
+	local ahead = offset:Dot(forward)
+	return ahead >= -radius and ahead <= range + radius and (offset - forward * ahead).Magnitude <= radius + width
 end
 
 -- A flying thrown weapon, as WeaponRules.newBoomerang starts it. `target` is the enemy key it is bouncing to.

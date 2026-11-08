@@ -142,6 +142,12 @@ local function weaponWords(id: Types.WeaponId): Words
 	number("Knockback", link.knockback, "")
 	number("Launch", link.lift, "")
 	number("Bounces", stats.bounces, "")
+	if stats.thrust then
+		table.insert(lines, "Hits every enemy in a line")
+	end
+	if stats.knocksSmallOnly then
+		table.insert(lines, "Only pushes small enemies back")
+	end
 	if #link.strikes > 1 then
 		table.insert(lines, `{#link.strikes} hits each attack`)
 	end
@@ -150,6 +156,12 @@ local function weaponWords(id: Types.WeaponId): Words
 	end
 	local statuses = {}
 	addOnce(statuses, Config.ELEMENT_STATUS[stats.element])
+	local chain: { Types.WeaponChainStep } = stats.chain or {}
+	for _, step in chain do
+		if step.element then
+			addOnce(statuses, Config.ELEMENT_STATUS[step.element])
+		end
+	end
 	for _, strike in link.strikes do
 		addOnce(statuses, strike.status)
 	end

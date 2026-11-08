@@ -82,6 +82,10 @@ function PerkRules.fitsWeapon(perk: Types.PerkId, weapon: Types.WeaponId): boole
 	if not stats or not weaponStats or not isThread(stats) then
 		return false
 	end
+	-- A thrust is a line, so widening the swing would do nothing.
+	if stats.arc and weaponStats.thrust then
+		return false
+	end
 	return stats.frameworks == nil or table.find(stats.frameworks, weaponStats.framework) ~= nil
 end
 

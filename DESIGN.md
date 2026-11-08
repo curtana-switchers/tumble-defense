@@ -237,7 +237,7 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 ## Weapons
 - One weapon form per loadout. **No specials and no charge attacks**: depth comes from threads. Wind-up and recovery are fine for weight.
 - Input ✓: tap = 1 attack; hold = repeat at the attack interval; release = no new attacks, the current one finishes; aim sets direction. Every melee form is a 3-hit chain (2026-11-02), cycled while held; a burst is one cycle; the Boomerang throws again when it returns; Alchemist's Bombs never reload; the Sunbeam Staff pulses while held.
-- Built on 7 shared **frameworks** ✓ (Blade, Blunt, Bow, Crossbow, Wand, Thrown so far); each form is a data config (model and animations, attack sequence, speed, damage and element, reach or projectile, area, status build-up, knockback/stagger, compatible threads).
+- Built on 7 shared **frameworks** ✓ (Blade, Polearm, Blunt, Bow, Crossbow, Wand, Thrown so far); each form is a data config (model and animations, attack sequence, speed, damage and element, reach or projectile, area, status build-up, knockback/stagger, compatible threads).
 - Third-person camera with an over-the-shoulder aim mode ✓. To consider: ranged shots fly straight from the character; camera shake as a setting on mobile.
 
 | Framework | Shared systems |
@@ -255,8 +255,8 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 | Blade | Short Sword ✓ | 3-hit chain, balanced | Light Bruised (pairs with Rooted) |
 | | Greatsword | Slow wide cleaves | Knocks enemies into hazards |
 | | Twin Daggers | Very fast, short range, low damage per hit | Stacks Exposed |
-| Polearm | Spear | Fast thrusts, long reach, pierces a line | Pushes light enemies back |
-| | Halberd | Slow wide sweeps, cut + impact | Sweeps groups into hazards |
+| Polearm | Spear ✓ | Fast thrusts, long reach, pierces a line | Pushes light enemies back |
+| | Halberd ✓ | Slow wide sweeps, cut + impact (the third is Heavy) | Sweeps groups into hazards |
 | Blunt | War Hammer ✓ | 3-hit chain: two quick blows, then a hard blow that Staggers, knockback | Strong vs Rusted |
 | | Maul | Slow overhead, high single-target and armor damage | Elite killer |
 | | Flail | Delayed-impact sweeps, wider than the hammer | Knocks groups into hazards |

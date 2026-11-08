@@ -4,7 +4,9 @@
 -- past it and a settle, and every melee motion is a three-step chain (WeaponRules.ATTR.AttackStep). Overhead:
 -- two quick blows, then a hard blow that dips, flies up behind the head on a little hop and slams down into a
 -- squash. Slash: the sword swipes flat right to left, back left to right with the whole body wound around it,
--- then chops overhead off a hop. Punch: a boxer's guard with both fists by the chin, then a left jab and a right
+-- then chops overhead off a hop. Thrust: the spear drawn back at the hip drives straight out along the arm. Sweep:
+-- the Slash swipes with the halberd, the third wound up wider; both polearms keep the left hand on the haft
+-- (`holdHaft`). Punch: a boxer's guard with both fists by the chin, then a left jab and a right
 -- cross that lunge out at full reach and a low right sweep kick that spins the body around the left foot with
 -- the arms flung out. Throw: the arm cocks back over the shoulder and whips forward. Shoot: the right arm
 -- pitches with the aim (the user's own camera; other players' AimPitch, held for AIM_HOLD seconds after a shot)
@@ -186,6 +188,24 @@ BACKHAND_THROUGH.right, BACKHAND_THROUGH.lean, BACKHAND_THROUGH.twist = Vector3.
 local CHOP_SLAM: Pose = crouch(table.clone(HAMMER_SLAM), 40)
 CHOP_SLAM.lean = 45
 
+-- The spear along the forearm, level at the hip; drawn back with the body wound away, then driven out with the
+-- arm straight on a lunge. The third draws further and lunges further.
+local SPEAR_REST: Pose = { right = Vector3.new(30, 0, 8), elbow = 60, lean = 0, twist = -10 }
+local THRUST_SET: Pose = { right = Vector3.new(5, 0, 12), elbow = 85, lean = -6, twist = -30 }
+local THRUST: Pose = { right = Vector3.new(90, 0, 0), elbow = 0, lean = 18, twist = 35, lunge = 0.7 }
+local THRUST_BACK: Pose = { right = Vector3.new(65, 0, 5), elbow = 25, lean = 5, twist = 10, lunge = 0.2 }
+local THRUST_HIGH_SET: Pose = { right = Vector3.new(25, 0, 12), elbow = 65, lean = -4, twist = -35 }
+local THRUST_DEEP_SET: Pose = crouch({ right = Vector3.new(-5, 0, 15), elbow = 95, lean = -10, twist = -50 }, 15)
+local THRUST_DEEP: Pose = crouch({ right = Vector3.new(90, 0, 0), elbow = 0, lean = 28, twist = 50, lunge = 1 }, 15)
+
+-- The halberd's biggest sweep starts wound right round, low, and carries further past.
+local SWEEP_WIDE_SET: Pose = crouch(table.clone(SWIPE_RIGHT), 15)
+SWEEP_WIDE_SET.twist, SWEEP_WIDE_SET.lean = -70, -6
+local SWEEP_WIDE: Pose = crouch(table.clone(SWIPE_LEFT), 20)
+SWEEP_WIDE.twist = 60
+local SWEEP_WIDE_THROUGH: Pose = crouch(table.clone(SWIPE_LEFT_THROUGH), 10)
+SWEEP_WIDE_THROUGH.twist = 75
+
 local THROW_REST: Pose = { right = Vector3.new(15, 0, 10), elbow = 20, lean = 0, twist = 0 }
 local THROW_COCKED: Pose = { right = Vector3.new(160, 0, 15), elbow = 100, lean = -10, twist = -20 }
 local THROW_RELEASE: Pose = { right = Vector3.new(80, 0, 0), elbow = 0, lean = 15, twist = 15 }
@@ -231,11 +251,21 @@ local MOVES: { [string]: { Move } } = {
 			recover = 0.4,
 		},
 	},
+	Thrust = {
+		{ set = THRUST_SET, land = THRUST, over = THRUST_BACK, rest = SPEAR_REST, recover = 0.2 },
+		{ set = THRUST_HIGH_SET, land = THRUST, over = THRUST_BACK, rest = SPEAR_REST, recover = 0.2 },
+		{ set = THRUST_DEEP_SET, land = THRUST_DEEP, over = THRUST_BACK, rest = SPEAR_REST, recover = 0.35 },
+	},
+	Sweep = {
+		{ set = SWIPE_RIGHT, land = SWIPE_LEFT, over = SWIPE_LEFT_THROUGH, rest = SWORD_REST, recover = 0.4 },
+		{ set = BACKHAND_SET, land = BACKHAND, over = BACKHAND_THROUGH, rest = SWORD_REST, recover = 0.4 },
+		{ set = SWEEP_WIDE_SET, land = SWEEP_WIDE, over = SWEEP_WIDE_THROUGH, rest = SWORD_REST, recover = 0.6 },
+	},
 	Throw = { { set = THROW_COCKED, land = THROW_RELEASE, rest = THROW_REST, recover = 0.3 } },
 	Cast = { { set = CAST_SET, land = CAST_FLICK, over = CAST_OVER, rest = CAST_REST, recover = 0.2 } },
 }
 for id, stats in Config.WEAPONS do
-	local moves = MOVES[Config.WEAPON_FRAMEWORKS[stats.framework].motion]
+	local moves = MOVES[WeaponRules.motionOf(stats)]
 	local steps = if stats.chain then #stats.chain else 1
 	assert(moves == nil or #moves == 1 or #moves == steps, `{id}: needs a chain of {moves and #moves}`)
 end
@@ -535,6 +565,33 @@ local function drawBow(player: Player, tool: Tool, link: Types.WeaponLink, since
 	reachTo(character, bow * held)
 end
 
+-- Puts the left hand on a two-handed weapon's haft, at `at` in the Handle's space, through the right arm as posed.
+local function holdHaft(character: Model, at: Vector3)
+	local shoulder = motor(character, "RightUpperArm", "RightShoulder")
+	local elbow = motor(character, "RightLowerArm", "RightElbow")
+	local wrist = motor(character, "RightHand", "RightWrist")
+	local hand = character:FindFirstChild("RightHand")
+	local grip = hand and hand:FindFirstChild("RightGrip")
+	if not shoulder or not elbow or not wrist or not grip or not grip:IsA("Weld") then
+		return
+	end
+	local s0, s1 = offsets(shoulder)
+	local e0, e1 = offsets(elbow)
+	local w0, w1 = offsets(wrist)
+	local handle = s0
+		* shoulder.Transform
+		* s1:Inverse()
+		* e0
+		* elbow.Transform
+		* e1:Inverse()
+		* w0
+		* wrist.Transform
+		* w1:Inverse()
+		* grip.C0
+		* grip.C1:Inverse()
+	reachTo(character, handle * at)
+end
+
 -- Shows or hides `player`'s held tool (only on this client).
 local function hideTool(player: Player, character: Model, hide: boolean)
 	local found: Instance? = if hide then character:FindFirstChild(WeaponModel.TOOL_NAME) else hiddenTools[player]
@@ -647,7 +704,7 @@ local function animate(player: Player, now: number, dt: number)
 		then localAttackAt
 		else player:GetAttribute(WeaponRules.ATTR.AttackAt)
 	local sinceAttack = age(attackAt, now)
-	local motion = WeaponRules.framework(stats).motion
+	local motion = WeaponRules.motionOf(stats)
 	local stepValue = if player == Players.LocalPlayer
 		then localStep
 		else player:GetAttribute(WeaponRules.ATTR.AttackStep)
@@ -696,7 +753,11 @@ local function animate(player: Player, now: number, dt: number)
 			waist.Transform *= CFrame.Angles(math.rad(-sampled.lean), math.rad(sampled.twist), 0)
 		end
 	end
-	local model = WeaponRules.framework(stats).model
+	local model = WeaponRules.modelOf(stats)
+	local leftGrip = WeaponModel.LEFT_GRIP[model]
+	if leftGrip then
+		holdHaft(character, leftGrip)
+	end
 	if model == "Crossbow" and tool and tool:IsA("Tool") then
 		local draw = drawOf(WeaponRules.link(stats, step), sinceAttack)
 		if draw < 1 or draws[player] ~= 1 then

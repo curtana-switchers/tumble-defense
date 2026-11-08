@@ -373,7 +373,113 @@ local function buildHammer(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	tool.Grip = CFrame.new(0, 0, -1) * CFrame.fromOrientation(math.rad(-60), math.rad(180), 0)
 end
 
--- The held Tool for `stats`: a hammer, a crossbow, a sword, a wand, a bow or a boomerang, or nothing for fists.
+-- Where each two-handed model's left hand holds its haft, in the Handle's space (WeaponAnimator).
+WeaponModel.LEFT_GRIP = table.freeze({
+	Spear = Vector3.new(0, 0, 2.7),
+	Halberd = Vector3.new(0, 0, 2.7),
+} :: { [string]: Vector3 })
+
+-- A long haft with a leather wrap along its back half, a brass socket and band, and a leaf-shaped head at -Z. Its
+-- line runs under the fist along the forearm, so the arm reaching out drives it straight ahead.
+local function buildSpear(tool: Tool, handle: Part, stats: Types.WeaponStats)
+	handle.Size = Vector3.new(0.3, 0.3, 9)
+	handle.Color = WOOD
+	handle.Material = Enum.Material.Wood
+	attach(
+		handle,
+		"Wrap",
+		Vector3.new(2.2, 0.42, 0.42),
+		LEATHER,
+		CFrame.new(0, 0, 2.6) * ALONG_Z,
+		Enum.Material.Fabric,
+		Enum.PartType.Cylinder
+	)
+	attach(handle, "Butt", Vector3.one * 0.45, BRASS, CFrame.new(0, 0, 4.6), Enum.Material.Metal, Enum.PartType.Ball)
+	attach(
+		handle,
+		"Socket",
+		Vector3.new(1, 0.42, 0.42),
+		BRASS,
+		CFrame.new(0, 0, -4.3) * ALONG_Z,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	attach(
+		handle,
+		"Band",
+		Vector3.new(0.3, 0.52, 0.52),
+		stats.color,
+		CFrame.new(0, 0, -3.5) * ALONG_Z,
+		Enum.Material.Fabric,
+		Enum.PartType.Cylinder
+	)
+	attach(handle, "Blade", Vector3.new(0.14, 0.7, 1.6), stats.color, CFrame.new(0, 0, -5.2), Enum.Material.Metal)
+	for _, side in { 1, -1 } do
+		attach(
+			handle,
+			"Point",
+			Vector3.new(0.14, 0.35, 0.8),
+			stats.color,
+			CFrame.new(0, side * 0.175, -6.4) * CFrame.Angles(0, 0, if side < 0 then math.pi else 0),
+			Enum.Material.Metal,
+			Enum.PartType.Wedge
+		)
+	end
+	tool.Grip = CFrame.new(0, 0.55, 2)
+end
+
+-- A long haft with an axe blade on +Y (its edge darker), a hook on -Y and a spike out the end, held like the sword
+-- so the sweeps carry it flat.
+local function buildHalberd(tool: Tool, handle: Part, stats: Types.WeaponStats)
+	handle.Size = Vector3.new(0.3, 0.3, 8)
+	handle.Color = DARK_WOOD
+	handle.Material = Enum.Material.Wood
+	attach(
+		handle,
+		"Wrap",
+		Vector3.new(2, 0.42, 0.42),
+		LEATHER,
+		CFrame.new(0, 0, 2.1) * ALONG_Z,
+		Enum.Material.Fabric,
+		Enum.PartType.Cylinder
+	)
+	attach(handle, "Pommel", Vector3.one * 0.5, BRASS, CFrame.new(0, 0, 4.1), Enum.Material.Metal, Enum.PartType.Ball)
+	attach(
+		handle,
+		"Collar",
+		Vector3.new(1.9, 0.42, 0.42),
+		BRASS,
+		CFrame.new(0, 0, -3.1) * ALONG_Z,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	attach(handle, "Axe", Vector3.new(0.18, 1.6, 1.8), stats.color, CFrame.new(0, 0.9, -3.1), Enum.Material.Metal)
+	attach(
+		handle,
+		"Edge",
+		Vector3.new(0.24, 0.2, 2),
+		darken(stats.color, 0.3),
+		CFrame.new(0, 1.75, -3.1),
+		Enum.Material.Metal
+	)
+	attach(handle, "Hook", Vector3.new(0.18, 0.6, 0.6), STEEL, CFrame.new(0, -0.35, -3.1), Enum.Material.Metal)
+	attach(handle, "Spike", Vector3.new(0.14, 0.4, 1), STEEL, CFrame.new(0, 0, -4.4), Enum.Material.Metal)
+	for _, side in { 1, -1 } do
+		attach(
+			handle,
+			"Point",
+			Vector3.new(0.14, 0.2, 0.5),
+			STEEL,
+			CFrame.new(0, side * 0.1, -5.15) * CFrame.Angles(0, 0, if side < 0 then math.pi else 0),
+			Enum.Material.Metal,
+			Enum.PartType.Wedge
+		)
+	end
+	tool.Grip = CFrame.new(0, 0, 1.5) * CFrame.Angles(math.rad(-90), 0, 0)
+end
+
+-- The held Tool for `stats`: a hammer, a crossbow, a sword, a wand, a bow, a boomerang, a spear or a halberd, or
+-- nothing for fists.
 -- `skin`: a weapon skin's CosmeticId (Skins).
 function WeaponModel.build(stats: Types.WeaponStats, skin: string?): Tool
 	stats = Skins.stats(stats, skin)
@@ -381,7 +487,7 @@ function WeaponModel.build(stats: Types.WeaponStats, skin: string?): Tool
 	tool.Name = WeaponModel.TOOL_NAME
 	tool.CanBeDropped = false
 	tool.ManualActivationOnly = true
-	local model = WeaponRules.framework(stats).model
+	local model = WeaponRules.modelOf(stats)
 	tool.RequiresHandle = model ~= "Fists"
 	if model == "Fists" then
 		return tool
@@ -397,6 +503,10 @@ function WeaponModel.build(stats: Types.WeaponStats, skin: string?): Tool
 		buildBow(tool, handle, stats)
 	elseif model == "Boomerang" then
 		buildBoomerang(handle, stats)
+	elseif model == "Spear" then
+		buildSpear(tool, handle, stats)
+	elseif model == "Halberd" then
+		buildHalberd(tool, handle, stats)
 	else
 		buildHammer(tool, handle, stats)
 	end

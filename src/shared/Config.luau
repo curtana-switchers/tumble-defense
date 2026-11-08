@@ -1898,6 +1898,7 @@ Config.PLAYER_RESPAWN_TIME = 5
 -- Weapon frameworks (DESIGN: Weapons): the systems their forms share. More arrive with their forms.
 Config.WEAPON_FRAMEWORKS = {
 	Blade = { displayName = "Blade", hit = "Arc", model = "Sword", motion = "Slash" },
+	Polearm = { displayName = "Polearm", hit = "Arc", model = "Spear", motion = "Thrust" },
 	Blunt = { displayName = "Blunt", hit = "Arc", model = "Hammer", motion = "Overhead" },
 	Bow = { displayName = "Bow", hit = "Arrow", model = "Bow", motion = "Draw" },
 	Crossbow = { displayName = "Crossbow", hit = "Ray", model = "Crossbow", motion = "Shoot" },
@@ -2016,6 +2017,68 @@ Config.WEAPONS = {
 		recoil = 0.8,
 		strikeSound = "SwordSwish", -- a swish only, no ring (playtest 2026-11-05)
 		hitSound = "SwordHit",
+	},
+	-- Quick long thrusts through every enemy on a line; the third reaches further. Pushes small enemies back.
+	Spear = {
+		displayName = "Spear",
+		order = 3,
+		starter = false,
+		price = 250,
+		framework = "Polearm",
+		element = "Physical",
+		damage = 15,
+		interval = 0.4,
+		range = 12,
+		thrust = 1.5,
+		arc = 0,
+		knockback = 22,
+		lift = 4,
+		knocksSmallOnly = true,
+		strikes = { { at = 0.12 } },
+		chain = {
+			{},
+			{},
+			{ interval = 0.65, strikes = { { at = 0.22 } }, damage = 26, range = 14, knockback = 40, lift = 8 },
+		},
+		color = Color3.fromRGB(120, 230, 170),
+		recoil = 0.7,
+		strikeSound = "SpearThrust",
+		hitSound = "SpearHit",
+	},
+	-- Slow wide sweeps that cut; the third lands as a Heavy impact that throws groups away, into hazards.
+	Halberd = {
+		displayName = "Halberd",
+		order = 3.5,
+		starter = false,
+		price = 250,
+		framework = "Polearm",
+		model = "Halberd",
+		motion = "Sweep",
+		element = "Physical",
+		damage = 32,
+		interval = 0.9,
+		range = 10,
+		arc = 170,
+		knockback = 28,
+		lift = 8,
+		strikes = { { at = 0.4 } },
+		chain = {
+			{},
+			{},
+			{
+				interval = 1.3,
+				strikes = { { at = 0.55 } },
+				damage = 50,
+				element = "Heavy" :: Types.Element,
+				arc = 200,
+				knockback = 50,
+				lift = 16,
+			},
+		},
+		color = Color3.fromRGB(205, 130, 255),
+		recoil = 1.4,
+		strikeSound = "HalberdSweep",
+		hitSound = "HalberdHit",
 	},
 	-- Quick homing magic missiles that forgive a shaky aim: every bolt carries an Infusion, so statuses build fast.
 	SparkWand = {
@@ -3164,7 +3227,7 @@ Config.DAILY = table.freeze({
 -- `cogs` and `xp` account XP. Provisional (2026-11-03, for the user's review). A goal with `needs` is dealt only to
 -- a player whose forms can do it (2026-11-04 review): `needs` lists ways, and a way is met when the player owns at
 -- least one form of each of its lists (DailyRules.canDo).
-local KNOCKERS = { "SpringPad", "BatteringRam", "SwingingLog", "WarHammer" }
+local KNOCKERS = { "SpringPad", "BatteringRam", "SwingingLog", "WarHammer", "Spear", "Halberd" }
 -- Juggles count hits from different defenses while an enemy flies, so they need a knocking trap.
 local LAUNCHERS = { "SpringPad", "BatteringRam", "SwingingLog" }
 -- Reactions (STATUS_COMBOS): the Storm Cloud's rain and lightning alone, or a Frozen maker with a Heavy or Fire hit.
@@ -3178,6 +3241,7 @@ local REACTIONS = {
 			"StoneCrusher",
 			"SwingingLog",
 			"WarHammer",
+			"Halberd",
 			"DragonHead",
 			"HotCoals",
 			"LavaCauldron",
@@ -3748,6 +3812,9 @@ Config.SOUNDS = {
 	WreckingSwoosh = { id = "84382457044318", volume = 0.7, pitch = 1 },
 	-- Short Sword, Spark Wand, Longbow and Boomerang.
 	SwordSwish = { id = "90698378197792", volume = 0.45, pitch = 1 },
+	-- Polearms (stand-ins: the sword's swish and hit, pitched).
+	SpearThrust = { id = "90698378197792", volume = 0.45, pitch = 1.35 },
+	HalberdSweep = { id = "90698378197792", volume = 0.6, pitch = 0.7 },
 	SwordWhack = { id = "116848640384306", volume = 0.6, pitch = 1 },
 	WandZap = { id = "131769328240982", volume = 0.25, pitch = 1 },
 	BowTwang = { id = "90381682846702", volume = 0.5, pitch = 1 },
@@ -3789,6 +3856,8 @@ Config.SOUNDS = {
 	HammerHit = { id = "127350242225570", volume = 1.1, pitch = 1 },
 	PunchHit = { id = "121894426907548", volume = 1, pitch = 1 },
 	SwordHit = { id = "116597204661969", volume = 1.1, pitch = 1 },
+	SpearHit = { id = "116597204661969", volume = 1, pitch = 1.25 },
+	HalberdHit = { id = "116597204661969", volume = 1.2, pitch = 0.75 },
 	WandHit = { id = "102484375402560", volume = 0.7, pitch = 1 },
 	ArrowHit = { id = "82176100394455", volume = 1, pitch = 1 },
 	-- Build mode: picking a trap (the ghost shows), putting it away, and the ghost moving onto another tile.
@@ -4294,7 +4363,7 @@ Config.PERKS = {
 		displayName = "Cleave",
 		order = 1,
 		kind = "Technique",
-		frameworks = { "Blade", "Blunt", "Unarmed" } :: { Types.WeaponFramework },
+		frameworks = { "Blade", "Polearm", "Blunt", "Unarmed" } :: { Types.WeaponFramework },
 		arc = 40,
 		damage = 0.85,
 	},

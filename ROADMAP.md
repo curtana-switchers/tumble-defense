@@ -332,7 +332,7 @@ Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; diff
 - [x] 0.5.18.0 Mechanical: Thornwheel, Chakram Launcher
 - [x] 0.5.19.0 Support family: Healing Flower, War Banner, Bounty Board, Mana Crystal. Done: new defense kind `Aura` (a round zone, AuraService every Config.AURA_TICK, shot `Pulse`): Flower heals (3 HP/s, the best in reach), Banner +10% speed and 10% resistance (BuffService, the best in reach), Board puts Bounties on its first 3 enemies a wave (+8 coins, elites x3, 12 a wave team-wide; Bounty icon in the Codex and over enemies), Crystal -10% cooldown on traps and towers (each further one half of the last, ModifierRules.crystal). MCP: heal 64.75 → 70 in 2 s, walk speed 22, 40 damage took 36, Arrow Tower 1.4 → 1.267 s with a Crystal, 3 of 7 Orcs tagged, a tagged Orc paid 30 (22 + 8), models captured, no coplanar faces, no errors. Not checked: balance, pulse look, stand-in sounds, an elite's Bounty payout (🎮 at the traps checkpoint)
 - [x] 0.5.20.0 Summoning family: Gnome Hut (Brawlers, Slingshot and Jinxer Contracts), Decoy Dummy
-- [ ] 0.5.21.0 Polearm framework: Spear, Halberd
+- [x] 0.5.21.0 Polearm framework: Spear, Halberd
 - [ ] 0.5.22.0 Blade: Greatsword, Twin Daggers
 - [ ] 0.5.23.0 Blunt: Maul, Flail
 - [ ] 0.5.24.0 Bow: Shortbow, Volley Bow

@@ -707,9 +707,9 @@ export type Cell = { floor: number, x: number, z: number }
 export type WeaponId = string
 
 -- The shared system a weapon form is built on (Config.WEAPON_FRAMEWORKS; DESIGN: Weapons).
-export type WeaponFramework = "Blade" | "Blunt" | "Bow" | "Crossbow" | "Wand" | "Thrown" | "Unarmed"
+export type WeaponFramework = "Blade" | "Polearm" | "Blunt" | "Bow" | "Crossbow" | "Wand" | "Thrown" | "Unarmed"
 
--- How a framework finds its hits. Arc: every enemy within `range` studs and `arc` degrees of the level aim.
+-- How a framework finds its hits. Arc: every enemy within `range` studs and `arc` degrees of the level aim (a form with `thrust`: on a straight line instead).
 -- Ray: the first enemy along the aim ray (within `width` studs of it), up to `range` studs. Thrown: flies out
 -- along the aim at `speed` up to `range` studs (or a wall); the first enemy within `width` of it is hit, and it
 -- bounces on to the nearest enemy in sight within `bounceReach` studs it hasn't hit, `bounces` times, then flies
@@ -723,8 +723,8 @@ export type WeaponFramework = "Blade" | "Blunt" | "Bow" | "Crossbow" | "Wand" | 
 export type WeaponHitShape = "Arc" | "Ray" | "Thrown" | "Missile" | "Arrow"
 
 -- What the hand holds (WeaponService) and how the arms move (WeaponAnimator).
-export type WeaponModel = "Hammer" | "Crossbow" | "Fists" | "Sword" | "Wand" | "Bow" | "Boomerang"
-export type WeaponMotion = "Overhead" | "Shoot" | "Punch" | "Slash" | "Throw" | "Cast" | "Draw"
+export type WeaponModel = "Hammer" | "Crossbow" | "Fists" | "Sword" | "Wand" | "Bow" | "Boomerang" | "Spear" | "Halberd"
+export type WeaponMotion = "Overhead" | "Shoot" | "Punch" | "Slash" | "Throw" | "Cast" | "Draw" | "Thrust" | "Sweep"
 
 export type FrameworkStats = {
 	displayName: string,
@@ -764,6 +764,7 @@ export type WeaponLink = {
 	arc: number,
 	knockback: number,
 	lift: number,
+	element: Element,
 }
 
 -- A step of a chained form (`chain`): the numbers it changes for that attack (nil keeps the form's).
@@ -775,6 +776,7 @@ export type WeaponChainStep = {
 	arc: number?,
 	knockback: number?,
 	lift: number?,
+	element: Element?,
 }
 
 -- A weapon form: its framework plus its own numbers. `order` sorts the picker. An attack (one tap, repeated
@@ -804,6 +806,13 @@ export type WeaponStats = {
 	-- Thrown: times it bounces on to another enemy after the first hit, and how far (studs) it looks for one.
 	bounces: number?,
 	bounceReach: number?,
+	-- Arc: hits every enemy within this many studs of a straight line along the aim, `range` long, instead of the `arc`.
+	thrust: number?,
+	-- True when large enemies (DefenseRules.isLarge) shrug off its knockback.
+	knocksSmallOnly: boolean?,
+	-- Override the framework's held model and arm moves for this form.
+	model: WeaponModel?,
+	motion: WeaponMotion?,
 	-- Seconds each hit Marks the enemy (a tag towers prefer; EnemyService.mark), nil = none.
 	marks: number?,
 	color: Color3,

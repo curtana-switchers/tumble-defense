@@ -239,7 +239,11 @@ local function findHits(
 		for _, body in bodies do
 			local center = body.position + Vector3.new(0, body.radius, 0)
 			local inReach = math.abs(center.Y - origin.Y) <= range + body.radius
-			if inReach and WeaponRules.inArc(origin, aim, center, body.radius, range, link.arc) then
+			local thrust = stats.thrust
+			local inShape = if thrust
+				then WeaponRules.inLine(origin, aim, center, body.radius, range, thrust)
+				else WeaponRules.inArc(origin, aim, center, body.radius, range, link.arc)
+			if inReach and inShape then
 				-- Not through the arena's solid parts: a wall short of the enemy's body blocks the swing.
 				params = params or arenaParams(character)
 				local offset = center - origin
@@ -346,7 +350,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		end
 		if nearest then
 			holder.arcReadyAt[chosen] = at + chosen.cooldown
-			targets.hit(nearest.instance, damage * chosen.share, chosen.element or stats.element, nil, credit)
+			targets.hit(nearest.instance, damage * chosen.share, chosen.element or link.element, nil, credit)
 		end
 	end
 
@@ -387,7 +391,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		if crit then
 			targets.showCrit(instance)
 		end
-		local killed = targets.hit(instance, dealt, stats.element, nil, credit)
+		local killed = targets.hit(instance, dealt, link.element, nil, credit)
 		for _, chosen in arcing do
 			arc(chosen, body, dealt, now())
 		end
@@ -416,7 +420,8 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		if infusion and last and targets.hit(instance, 0, infusion :: Types.Element, nil, credit) then
 			return
 		end
-		if link.knockback > 0 or link.lift > 0 then
+		local shrugged = stats.knocksSmallOnly and target.large
+		if not shrugged and (link.knockback > 0 or link.lift > 0) then
 			local velocity = WeaponRules.knockVelocity(from, body.position, aim, link.knockback, link.lift)
 			targets.knock(instance, velocity, credit)
 		end

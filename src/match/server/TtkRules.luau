@@ -272,14 +272,17 @@ function TtkRules.weapon(id: Types.WeaponId, kind: Types.EnemyKind, pieces: { Ty
 	local stats = Config.WEAPONS[id]
 	local enemy = newEnemy(kind, pieces)
 	-- Every strike to come, in time order: when, and the attack link's damage and the strike's status.
-	local queue: { { at: number, damage: number, status: Types.StatusId? } } = {}
+	local queue: { { at: number, damage: number, status: Types.StatusId?, element: Types.Element } } = {}
 	local step, attackAt = 0, 0
 	local function plan(upTo: number)
 		while attackAt <= upTo do
 			step += 1
 			local link = WeaponRules.link(stats, step)
 			for _, strike in link.strikes do
-				table.insert(queue, { at = attackAt + strike.at, damage = link.damage, status = strike.status })
+				table.insert(
+					queue,
+					{ at = attackAt + strike.at, damage = link.damage, status = strike.status, element = link.element }
+				)
 			end
 			attackAt += link.interval
 		end
@@ -300,11 +303,12 @@ function TtkRules.weapon(id: Types.WeaponId, kind: Types.EnemyKind, pieces: { Ty
 		plan(time + 1)
 		return if queue[1] then queue[1].at else math.huge
 	end, function(time)
-		local strike = table.remove(queue, 1) :: { at: number, damage: number, status: Types.StatusId? }
+		local strike =
+			table.remove(queue, 1) :: { at: number, damage: number, status: Types.StatusId?, element: Types.Element }
 		target.hpShare = enemy.hp / enemy.stats.maxHp
 		local chance, critDamage, otherwise = PerkRules.crit({}, target)
 		local expected = chance * critDamage + (1 - chance) * otherwise
-		hit(enemy, strike.damage * expected, stats.element, nil, time)
+		hit(enemy, strike.damage * expected, strike.element, nil, time)
 		if strike.status and not enemy.diedAt then
 			addStatus(enemy, strike.status, time)
 		end
