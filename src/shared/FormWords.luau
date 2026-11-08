@@ -50,6 +50,11 @@ local function defenseWords(id: Types.DefenseId): Words?
 	end
 	local statuses = {}
 	addOnce(statuses, stats.status)
+	if stats.statusCycle then
+		for _, status in stats.statusCycle do
+			addOnce(statuses, status)
+		end
+	end
 	addOnce(statuses, stats.extraStatus)
 	addOnce(statuses, Config.ELEMENT_STATUS[stats.element])
 	local added = adds(statuses)
@@ -69,6 +74,9 @@ local function defenseWords(id: Types.DefenseId): Words?
 	end
 	if stats.contact then
 		table.insert(lines, "Hits each enemy on it every cooldown")
+	end
+	if stats.statusCycle then
+		table.insert(lines, "One of these per enemy hit, in turn; an Inscription fixes it to one")
 	end
 	if stats.push == "Inward" then
 		table.insert(lines, "Pulls enemies to its middle")

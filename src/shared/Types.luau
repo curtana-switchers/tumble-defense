@@ -544,6 +544,8 @@ export type DefenseStats = {
 	lift: number,
 	push: PushMode,
 	status: StatusId?,
+	-- Instead of `status`: each enemy hit gets the next of these in turn (Jinx Sigil).
+	statusCycle: { StatusId }?,
 	-- Large enemies (Config.LARGE_ENEMY_SIZE) get these instead of `status` (Snare: Staggered, not Rooted).
 	largeStatuses: { StatusId }?,
 	-- Smaller enemies take this share of `damage` (Iron Claw: weak vs small ones); all of it when nil.
@@ -926,7 +928,8 @@ export type DareBoost = { speed: number, hp: number }
 -- `momentum` and `spellbreak` as above; `pierce` (Ray weapons) lets a shot go on through that many more enemies, each taking
 -- `pierceFalloff` times the one before; `bounces` (Thrown weapons) adds that many bounces.
 -- Specializations: `damage`, `cooldown`, `reach` and `hp` multiply, `knockback` multiplies knockback and lift,
--- `status` replaces the hit's status, `extraStatus` adds one more on every hit, `stacks` adds that many more
+-- `status` replaces the hit's status (and its `statusCycle`), `inscription` allows only one such perk per form,
+-- `extraStatus` adds one more on every hit, `stacks` adds that many more
 -- stacks of each status the hit gives, `leavesRadius`, `chain` and `pierce` add, `prey` (towers) is added to
 -- the tower's list.
 -- Boons: `buff` (permanent, BuffService) or `coins` once.
@@ -959,6 +962,7 @@ export type PerkStats = {
 	chain: number?,
 	reach: number?,
 	hp: number?,
+	inscription: boolean?,
 	extraStatus: StatusId?,
 	stacks: number?,
 	pierce: number?,

@@ -84,6 +84,8 @@ local targetList: { Types.DefenseBody }? = nil
 local modifiers: { [Model]: { [string]: ModifierRules.DefenseModifier } } = {}
 -- Each defense's stats credit (DefenseService.credit), made on first use.
 local credits: { [Model]: Types.Credit } = setmetatable({}, { __mode = "k" }) :: any
+-- How many enemies each `statusCycle` defense has hit so far.
+local statusTurns: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 -- Modifiers on every defense, by source (`modifyAll`, Overclock): defenses placed later get them too.
 local teamModifiers: { [string]: ModifierRules.DefenseModifier } = {}
 -- Defenses with `hp` that have fallen over, and the standing breakable blocking ones as a list (built on use,
@@ -281,6 +283,7 @@ local function remove(defense: Model)
 	broken[defense] = nil
 	repairs[defense] = nil
 	credits[defense] = nil
+	statusTurns[defense] = nil
 	wallList = nil
 	RouteService.unblock(defense)
 	defense:Destroy()
@@ -541,6 +544,12 @@ function DefenseService.strike(
 	local statuses: { Types.StatusId } = table.clone(
 		if large and stats.largeStatuses then stats.largeStatuses elseif stats.status then { stats.status } else {}
 	)
+	local cycle = stats.statusCycle
+	if cycle then
+		local turn = statusTurns[defense] or 0
+		statusTurns[defense] = turn + 1
+		table.insert(statuses, cycle[turn % #cycle + 1])
+	end
 	if stats.extraStatus then
 		table.insert(statuses, stats.extraStatus)
 	end
@@ -819,6 +828,7 @@ function DefenseService.clear()
 	table.clear(broken)
 	table.clear(repairs)
 	table.clear(credits)
+	table.clear(statusTurns)
 	placedList, targetList, wallList = nil, nil, nil
 	folder:ClearAllChildren()
 	RouteService.clear()

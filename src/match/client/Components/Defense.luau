@@ -259,13 +259,16 @@ return function(instance: Instance): Types.Cleanup
 				return
 			end
 			local half = zone.size / 2
+			-- Near the floor where enemies walk: the zone's bottom on the floor, its far end from a ceiling, all along
+			-- its depth out of a wall.
+			local up = zone.cframe.UpVector.Y
 			for _ = 1, FLARE_PUFFS do
+				local depth = if up > 0.9
+					then -half.Y + FLARE_LIFT
+					elseif up < -0.9 then half.Y - FLARE_LIFT
+					else (math.random() * 2 - 1) * half.Y
 				local spot = zone.cframe
-					* CFrame.new(
-						(math.random() * 2 - 1) * half.X,
-						-half.Y + FLARE_LIFT,
-						(math.random() * 2 - 1) * half.Z
-					)
+					* CFrame.new((math.random() * 2 - 1) * half.X, depth, (math.random() * 2 - 1) * half.Z)
 				Effects.burst(spot.Position, element, 6, 10, 0.5)
 			end
 		end)

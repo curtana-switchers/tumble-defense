@@ -234,12 +234,18 @@ function TtkRules.defense(id: Types.DefenseId, kind: Types.EnemyKind, pieces: { 
 	local extra = stats.stacks or 0
 	local elementStatus = Config.ELEMENT_STATUS[stats.element]
 	local surface = if stats.leaves then Config.SURFACES[stats.leaves].statuses else nil
+	local turn = 0
 	return run(enemy, 0, function(time)
 		return time + stats.cooldown
 	end, function(time)
 		hit(enemy, stats.damage * multiplier, stats.element, stats.piercesArmor, time)
 		if enemy.diedAt then
 			return
+		end
+		local cycle = stats.statusCycle
+		if cycle then
+			addStatus(enemy, cycle[turn % #cycle + 1], time)
+			turn += 1
 		end
 		for _, status in statuses do
 			addStatus(enemy, status, time)

@@ -160,7 +160,7 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | | Icicle Tiles ✓ | F | trap | Ice spikes on entry: damage + Chilled |
 | | Snare ✓ | F | trap | Roots 1 enemy; heavy ones only Staggered |
 | | Bramble Bed ✓ | F | trap | Spreading brambles: area Rooted; large enemies only Staggered |
-| | Jinx Sigil | F/W/C | trap | Jinx effect set by its Inscription (see threads) |
+| | Jinx Sigil ✓ | F/W/C | trap | Little damage; each enemy hit gets the next of Weakened, Exposed, Hushed, until an Inscription (see threads) fixes it to one |
 | | Lodestone Rune ✓ | F | trap | Pulls enemies to its center; low damage, no slow |
 | Mechanical | Thornwheel | W | trap | Spinning thorny wheel: sustained contact damage |
 | | Swinging Log ✓ | C | trap | Swings across the lane on an interval |
@@ -290,7 +290,7 @@ Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (
 - Lightning Spire ✓: **Long Arc** (chains further, less damage), **Overcharge** (more damage, longer cooldown; any Sentry).
 - Sentry: **Piercing** ✓ (Arrow Tower, Ballista: shots go through 1 more enemy, less damage), **Eagle Eye** ✓ (longer range, longer cooldown), **Skyhunter** ✓ (shoots flyers first, +40% damage to them, -15% to others, its zone reaches 8 studs higher), **Boss Hunter** ✓ (shoots Elites and bosses first, +30% damage to them, -10% to others), **Mage Hunter** ✓ (the same for Casters and Ranged).
 - Ricochet ✓: **Magnet Core** (impacts pull enemies together; less damage, fewer bounces), **Split Shot** (splits into fragments after its last bounce; less main damage).
-- Jinx Sigil Inscriptions (Jinx Sigil only): **Wobble** (Weakened), **Expose** (Exposed), **Hush** (Hushed).
+- Jinx Sigil Inscriptions ✓ (Jinx Sigil only, one per form): **Wobble** (Weakened), **Expose** (Exposed), **Hush** (Hushed).
 
 **Weapon Techniques:**
 

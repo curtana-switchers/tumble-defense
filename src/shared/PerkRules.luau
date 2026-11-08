@@ -115,6 +115,13 @@ function PerkRules.fits(
 			return false
 		end
 		local specs = set.specs[form] or {}
+		if stats.inscription then
+			for _, owned in specs :: { Types.PerkId } do
+				if Config.PERKS[owned].inscription then
+					return false
+				end
+			end
+		end
 		return #specs < Config.PERK_SPECS_PER_FORM and not table.find(specs, card.perk)
 	elseif card.form ~= nil then
 		return false
@@ -468,6 +475,9 @@ function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }
 			result.hp = math.max(1, math.floor(result.hp * spec.hp + 0.5))
 		end
 		result.status = spec.status or result.status
+		if spec.status then
+			result.statusCycle = nil
+		end
 		result.extraStatus = spec.extraStatus or result.extraStatus
 		if spec.stacks then
 			result.stacks = (result.stacks or 0) + spec.stacks
@@ -833,6 +843,10 @@ local function givesStatuses(stats: any): { [Types.StatusId]: true }
 		for key, inner in value do
 			if (key == "status" or key == "extraStatus") and typeof(inner) == "string" then
 				found[inner] = true
+			elseif key == "statusCycle" then
+				for _, status in inner do
+					found[status] = true
+				end
 			elseif key == "element" and Config.ELEMENT_STATUS[inner] then
 				found[Config.ELEMENT_STATUS[inner]] = true
 			else

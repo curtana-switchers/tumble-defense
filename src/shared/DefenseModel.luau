@@ -815,6 +815,53 @@ local function buildLodestoneRune(model: Model, stats: Types.DefenseStats, top: 
 	light.Parent = stone
 end
 
+-- A dark round plate with a ring of glowing glyphs and a glaring eye at its middle.
+local function buildJinxSigil(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w, h = size.X, size.Y
+	add(
+		model,
+		"Plate",
+		Vector3.new(h, w - 0.3, w - 0.3),
+		darken(stats.color, 0.75),
+		top * CFrame.new(0, -h / 2, 0) * VERTICAL,
+		Enum.Material.Slate,
+		Enum.PartType.Cylinder
+	)
+	for k = 1, 6 do
+		add(
+			model,
+			"Glyph",
+			Vector3.new(w * 0.16, 0.08, 0.22),
+			stats.color,
+			top * CFrame.Angles(0, k * math.pi / 3, 0) * CFrame.new(0, 0.02, -w * 0.34),
+			Enum.Material.Neon
+		)
+	end
+	add(
+		model,
+		"Iris",
+		Vector3.new(0.12, w * 0.34, w * 0.34),
+		STONE,
+		top * CFrame.new(0, 0.04, 0) * VERTICAL,
+		Enum.Material.Slate,
+		Enum.PartType.Cylinder
+	)
+	local eye = add(
+		model,
+		"Eye",
+		Vector3.one * w * 0.18,
+		stats.color,
+		top * CFrame.new(0, 0.1, 0),
+		Enum.Material.Neon,
+		Enum.PartType.Ball
+	)
+	local light = Instance.new("PointLight")
+	light.Color = stats.color
+	light.Range = w * 1.5
+	light.Brightness = 1
+	light.Parent = eye
+end
+
 -- A dark thunderhead: slate puffs heaped toward the ceiling over a charcoal belly toward the floor, with a
 -- little neon lightning bolt hanging under it and a Flash light inside (off; the client flickers it).
 local function buildRainCloud(model: Model, _stats: Types.DefenseStats, top: CFrame, size: Vector3)
@@ -1617,6 +1664,7 @@ local BUILDERS: { [string]: (Model, Types.DefenseStats, CFrame, Vector3) -> () }
 	IcicleTiles = buildIcicleTiles,
 	BrambleBed = buildBrambleBed,
 	LodestoneRune = buildLodestoneRune,
+	JinxSigil = buildJinxSigil,
 	Snare = buildSnare,
 	TarPit = buildTarPit,
 	HotCoals = buildHotCoals,
