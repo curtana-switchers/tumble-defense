@@ -69,6 +69,11 @@ local RECOCK_TIME = 0.5
 local MOUTH_SHUT_TIME = 0.3
 local CLAW_SHUT_TIME = 0.06
 local CLAW_OPEN_TIME = 0.25
+-- An aura's ring: its thickness, height over the floor (up to twice this), seconds and starting transparency.
+local PULSE_THICK = 0.08
+local PULSE_LIFT = 0.1
+local PULSE_TIME = 0.9
+local PULSE_FADE = 0.65
 local BOLT_SEGMENTS = 6
 local BOLT_JITTER = 0.8 -- studs
 -- Storm Cloud lightning: its width and how long it stays, its fork's share of the way down, and the cloud's
@@ -479,6 +484,23 @@ return function(instance: Instance): Types.Cleanup
 		end)
 	end
 
+	-- A faint ring spreading from its foot to the zone's edge. Rings from auras side by side sit at different heights.
+	local function pulse()
+		local ground = zone.cframe.Position.Y - zone.size.Y / 2 + 1 + PULSE_LIFT + math.random() * PULSE_LIFT
+		local centre = Vector3.new(zone.cframe.Position.X, ground, zone.cframe.Position.Z)
+		local ring = makePart("Pulse", Vector3.new(PULSE_THICK, 1, 1), stats.color, workspace)
+		ring.Shape = Enum.PartType.Cylinder
+		ring.Material = Enum.Material.Neon
+		ring.CFrame = CFrame.new(centre) * CFrame.Angles(0, 0, math.pi / 2)
+		animate(PULSE_TIME, function(alpha)
+			local across = math.max(zone.size.X * alpha, 1)
+			ring.Size = Vector3.new(PULSE_THICK, across, across)
+			ring.Transparency = PULSE_FADE + (1 - PULSE_FADE) * alpha
+		end, function()
+			ring:Destroy()
+		end)
+	end
+
 	local wheelQuietUntil = 0
 	local function fire()
 		if stats.shot == "Wheel" then
@@ -518,6 +540,9 @@ return function(instance: Instance): Types.Cleanup
 			return
 		elseif stats.shot == "Chakram" then
 			chakram()
+			return
+		elseif stats.shot == "Pulse" then
+			pulse()
 			return
 		end
 		local struck = defenseModel

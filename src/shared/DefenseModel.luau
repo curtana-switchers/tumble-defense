@@ -900,6 +900,209 @@ local function buildJinxSigil(model: Model, stats: Types.DefenseStats, top: CFra
 	light.Parent = eye
 end
 
+-- A flower in a clay pot: a stem, two leaves and a ring of petals round a glowing heart.
+local function buildHealingFlower(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w, h = size.X, size.Y
+	local foot = top * CFrame.new(0, -h, 0)
+	local green = Color3.fromRGB(80, 150, 70)
+	add(
+		model,
+		"Pot",
+		Vector3.new(0.8, w * 0.42, w * 0.42),
+		Color3.fromRGB(170, 95, 60),
+		foot * CFrame.new(0, 0.4, 0) * VERTICAL,
+		Enum.Material.Slate,
+		Enum.PartType.Cylinder
+	)
+	add(
+		model,
+		"Stem",
+		Vector3.new(h - 1, 0.18, 0.18),
+		green,
+		foot * CFrame.new(0, 0.5 + (h - 1) / 2, 0) * VERTICAL,
+		Enum.Material.SmoothPlastic,
+		Enum.PartType.Cylinder
+	)
+	for k = -1, 1, 2 do
+		add(
+			model,
+			"Leaf",
+			Vector3.new(0.7, 0.08, 0.32),
+			green,
+			foot * CFrame.new(k * 0.38, 1.35 + k * 0.15, 0) * CFrame.Angles(0, 0, k * 0.5),
+			Enum.Material.SmoothPlastic
+		)
+	end
+	local head = top * CFrame.new(0, -0.45, 0)
+	for k = 1, 6 do
+		add(
+			model,
+			"Petal",
+			Vector3.one * 0.55,
+			stats.color,
+			head * CFrame.Angles(0, k * math.pi / 3, 0) * CFrame.new(0, 0, -0.45),
+			Enum.Material.SmoothPlastic,
+			Enum.PartType.Ball
+		)
+	end
+	local heart = add(
+		model,
+		"Heart",
+		Vector3.one * 0.55,
+		Color3.fromRGB(255, 225, 120),
+		head * CFrame.new(0, 0.12, 0),
+		Enum.Material.Neon,
+		Enum.PartType.Ball
+	)
+	local light = Instance.new("PointLight")
+	light.Color = stats.color
+	light.Range = w * 1.5
+	light.Brightness = 0.8
+	light.Parent = heart
+end
+
+-- A red flag with a brass diamond, hanging from a crossbar on a pole in a stone foot.
+local function buildWarBanner(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w, h = size.X, size.Y
+	local foot = top * CFrame.new(0, -h, 0)
+	add(
+		model,
+		"Foot",
+		Vector3.new(0.5, w * 0.55, w * 0.55),
+		STONE,
+		foot * CFrame.new(0, 0.25, 0) * VERTICAL,
+		Enum.Material.Slate,
+		Enum.PartType.Cylinder
+	)
+	add(
+		model,
+		"Pole",
+		Vector3.new(h - 0.2, 0.22, 0.22),
+		DARK_WOOD,
+		foot * CFrame.new(0, 0.1 + (h - 0.2) / 2, 0) * VERTICAL,
+		Enum.Material.Wood,
+		Enum.PartType.Cylinder
+	)
+	add(
+		model,
+		"Crossbar",
+		Vector3.new(w * 0.72, 0.14, 0.14),
+		DARK_WOOD,
+		top * CFrame.new(0, -0.4, 0),
+		Enum.Material.Wood
+	)
+	add(
+		model,
+		"Flag",
+		Vector3.new(w * 0.6, h * 0.5, 0.08),
+		stats.color,
+		top * CFrame.new(0, -0.47 - h * 0.25, -0.17),
+		Enum.Material.Fabric
+	)
+	add(
+		model,
+		"Diamond",
+		Vector3.new(w * 0.2, w * 0.2, 0.06),
+		BRASS,
+		top * CFrame.new(0, -0.47 - h * 0.25, -0.24) * CFrame.Angles(0, 0, math.pi / 4),
+		Enum.Material.Metal
+	)
+	add(
+		model,
+		"Finial",
+		Vector3.one * 0.36,
+		BRASS,
+		top * CFrame.new(0, -0.05, 0),
+		Enum.Material.Metal,
+		Enum.PartType.Ball
+	)
+end
+
+-- Two posts holding a plank board under a little roof, a wanted poster and a brass coin nailed on.
+local function buildBountyBoard(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w, h = size.X, size.Y
+	for k = -1, 1, 2 do
+		add(
+			model,
+			"Post",
+			Vector3.new(0.25, h, 0.25),
+			DARK_WOOD,
+			top * CFrame.new(k * w * 0.36, -h / 2, 0),
+			Enum.Material.Wood
+		)
+	end
+	add(
+		model,
+		"Board",
+		Vector3.new(w * 0.9, h * 0.55, 0.16),
+		stats.color,
+		top * CFrame.new(0, -h * 0.38, 0),
+		Enum.Material.Wood
+	)
+	add(model, "Roof", Vector3.new(w, 0.14, 0.6), DARK_WOOD, top * CFrame.new(0, -0.02, 0), Enum.Material.Wood)
+	add(
+		model,
+		"Poster",
+		Vector3.new(w * 0.42, h * 0.42, 0.04),
+		IVORY,
+		top * CFrame.new(0, -h * 0.38, -0.11),
+		Enum.Material.SmoothPlastic
+	)
+	add(
+		model,
+		"Coin",
+		Vector3.new(0.06, w * 0.22, w * 0.22),
+		BRASS,
+		top * CFrame.new(0, -h * 0.36, -0.15) * CFrame.Angles(0, math.pi / 2, 0),
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+end
+
+-- A glowing blue crystal and two shards growing out of a stone foot.
+local function buildManaCrystal(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w, h = size.X, size.Y
+	local foot = top * CFrame.new(0, -h, 0)
+	add(
+		model,
+		"Foot",
+		Vector3.new(0.5, w * 0.6, w * 0.6),
+		STONE,
+		foot * CFrame.new(0, 0.25, 0) * VERTICAL,
+		Enum.Material.Slate,
+		Enum.PartType.Cylinder
+	)
+	local crystal = add(
+		model,
+		"Crystal",
+		Vector3.new(w * 0.26, h * 0.7, w * 0.26),
+		stats.color,
+		foot * CFrame.new(0, 0.4 + h * 0.35, 0) * CFrame.Angles(0, math.pi / 4, 0.06),
+		Enum.Material.Neon
+	)
+	add(
+		model,
+		"Shard",
+		Vector3.new(w * 0.13, h * 0.38, w * 0.13),
+		stats.color,
+		foot * CFrame.new(w * 0.2, 0.55, 0.06) * CFrame.Angles(0.1, 0.5, -0.45),
+		Enum.Material.Neon
+	)
+	add(
+		model,
+		"Shard",
+		Vector3.new(w * 0.11, h * 0.3, w * 0.11),
+		stats.color,
+		foot * CFrame.new(-w * 0.18, 0.5, -0.08) * CFrame.Angles(-0.15, 1.1, 0.5),
+		Enum.Material.Neon
+	)
+	local light = Instance.new("PointLight")
+	light.Color = stats.color
+	light.Range = w * 2
+	light.Brightness = 1.2
+	light.Parent = crystal
+end
+
 -- A dark thunderhead: slate puffs heaped toward the ceiling over a charcoal belly toward the floor, with a
 -- little neon lightning bolt hanging under it and a Flash light inside (off; the client flickers it).
 local function buildRainCloud(model: Model, _stats: Types.DefenseStats, top: CFrame, size: Vector3)
@@ -1778,6 +1981,10 @@ local BUILDERS: { [string]: (Model, Types.DefenseStats, CFrame, Vector3) -> () }
 	BrambleBed = buildBrambleBed,
 	LodestoneRune = buildLodestoneRune,
 	JinxSigil = buildJinxSigil,
+	HealingFlower = buildHealingFlower,
+	WarBanner = buildWarBanner,
+	BountyBoard = buildBountyBoard,
+	ManaCrystal = buildManaCrystal,
 	Snare = buildSnare,
 	TarPit = buildTarPit,
 	HotCoals = buildHotCoals,

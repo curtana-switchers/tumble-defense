@@ -73,6 +73,21 @@ function ModifierRules.prune(buffs: { [string]: Buff }, time: number): boolean
 	return changed
 end
 
+-- The cooldown multiplier of the Mana Crystals' `cuts` over one defense: the biggest in full, each next one
+-- Config.SUPPORT.crystalFalloff of the one before.
+function ModifierRules.crystal(cuts: { number }): number
+	local sorted = table.clone(cuts)
+	table.sort(sorted, function(a, b)
+		return a > b
+	end)
+	local total, share = 0, 1
+	for _, cut in sorted do
+		total += cut * share
+		share *= Config.SUPPORT.crystalFalloff
+	end
+	return 1 - total
+end
+
 -- The cooldown and power multipliers `modifiers` put on a defense at `time`, and whether one switches it off.
 function ModifierRules.defense(modifiers: { [string]: DefenseModifier }, time: number): (number, number, boolean)
 	local cooldown, power, off = 1, 1, false

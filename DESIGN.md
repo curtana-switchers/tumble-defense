@@ -165,10 +165,10 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | Mechanical | Thornwheel ✓ | W | trap | Spinning thorny wheel: sustained contact damage |
 | | Swinging Log ✓ | C | trap | Swings across the lane on an interval |
 | | Chakram Launcher ✓ | W | trap | Chakram flies through enemies and comes back (can hit twice) |
-| Support | Healing Flower | F | aura | Heals players over time in its radius; no revive; doesn't stack |
-| | War Banner | F | aura | Move speed and/or damage resistance; doesn't stack |
-| | Bounty Board | F | aura | Tags a few enemies per wave with Bounty: bonus coins on kill (elites more), capped per wave |
-| | Mana Crystal | F | aura | Small cooldown cut for nearby traps; diminishing stacking; not on itself or other Crystals |
+| Support | Healing Flower ✓ | F | aura | Heals players over time in its radius; no revive; doesn't stack |
+| | War Banner ✓ | F | aura | Move speed and damage resistance; doesn't stack |
+| | Bounty Board ✓ | F | aura | Tags a few enemies per wave with Bounty: bonus coins on kill (elites more), capped per wave |
+| | Mana Crystal ✓ | F | aura | Small cooldown cut for nearby traps; diminishing stacking; not on itself or other Crystals |
 | Summoning | Gnome Hut | F | gate | Periodic gnome helpers per **Contract** (picked at placement); long cooldown, team cap, limited HP and lifespan; can't block or hold bosses for good |
 | | Decoy Dummy | F | gate | Draws melee and ranged attention; limited HP, ~no damage; can't taunt bosses for good |
 
@@ -202,7 +202,7 @@ Everything here is a data table in Config ✓.
 
 Dropped: Stiff, Petrified, Oiled, Slimed (no sources left).
 
-**Tags** (not statuses, not counted by the Combo Multiplier): **Marked** ✓ (sentries prefer it; Longbow, Killbox Mark), **Bounty** (Bounty Board), **Jinxed** (has Exposed or Weakened from a Jinx source).
+**Tags** (not statuses, not counted by the Combo Multiplier): **Marked** ✓ (sentries prefer it; Longbow, Killbox Mark), **Bounty** ✓ (Bounty Board), **Jinxed** (has Exposed or Weakened from a Jinx source).
 
 **Displacement** (not statuses, but crowd control): knockback, launch, pull.
 

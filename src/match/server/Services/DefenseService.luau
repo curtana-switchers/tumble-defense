@@ -272,6 +272,11 @@ function DefenseService.placeLine(
 	return count
 end
 
+-- A placed defense's stats at its tier with its Specs.
+function DefenseService.statsOf(defense: Model): Types.DefenseStats?
+	return statsOf(defense)
+end
+
 -- Frees a defense's cells and destroys it.
 local function remove(defense: Model)
 	for _, key in cellsOf(defense) do

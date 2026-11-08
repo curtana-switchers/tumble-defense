@@ -1102,6 +1102,7 @@ function BuildController.start()
 		local fitted = PerkRules.specialize(stats, specs)
 		local zone = DefenseRules.zone(grid, fitted, x, z, turns, groundAt)
 		local reaches = stats.kind == "Block"
+			or stats.kind == "Aura"
 			or BuildRules.reachesLane(routes, center, fitted.reach)
 				and DefenseRules.reachesGround(zone, groundAt(center))
 

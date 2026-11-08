@@ -81,6 +81,18 @@ local function defenseWords(id: Types.DefenseId): Words?
 	if stats.returns then
 		table.insert(lines, "Hits on the way out and again on the way back")
 	end
+	if stats.heal then
+		table.insert(lines, "Heals players near it; the best one counts")
+	end
+	if stats.speedBuff then
+		table.insert(lines, "Players near it move faster and take less damage; the best one counts")
+	end
+	if stats.bounties then
+		table.insert(lines, "Puts Bounties on the first enemies near it each wave; killing one pays coins, elites more")
+	end
+	if stats.cooldownCut then
+		table.insert(lines, "Traps and towers near it recharge faster; more Crystals add less")
+	end
 	if stats.push == "Inward" then
 		table.insert(lines, "Pulls enemies to its middle")
 	end

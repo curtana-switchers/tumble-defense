@@ -417,7 +417,8 @@ export type DefenseId = string
 
 -- See DESIGN.md, Defenses. A trap fires on enemies in its trigger zone; a tower picks a target in range; a
 -- block only stands in the way (Barricade, Thorn Hedge).
-export type DefenseKind = "Trap" | "Tower" | "Block"
+-- An aura works on whoever is in its zone all the time (AuraService).
+export type DefenseKind = "Trap" | "Tower" | "Block" | "Aura"
 
 -- Which enemy in range a tower attacks: the one furthest along the path, the one with the most HP, or the
 -- nearest.
@@ -439,7 +440,7 @@ export type PushMode = "Facing" | "Outward" | "Radial" | "Inward" | "None"
 -- snapping shut and yanking back (its own model, DefenseModel).
 -- Ball: a ball flying to its target and bouncing on along its Chain (the Ricochet family).
 -- Wheel: its wheel spins all the time and sparks when it cuts (Thornwheel). Chakram: a blade flies to the zone's
--- end and back (Chakram Launcher).
+-- end and back (Chakram Launcher). Pulse: a ring spreads over its zone (auras).
 export type ShotStyle =
 	"Striker"
 	| "Drop"
@@ -454,6 +455,7 @@ export type ShotStyle =
 	| "Ball"
 	| "Wheel"
 	| "Chakram"
+	| "Pulse"
 
 -- See DESIGN.md, Defenses: each family keeps its identity.
 -- A stat's icon (Icons, the Codex's STATS group): Damage, Clock (cooldown, attack interval, seconds), Range,
@@ -476,6 +478,9 @@ export type StatId =
 	| "Volley"
 	| "Coin"
 	| "Trophy"
+	| "Speed"
+	| "Shield"
+	| "Skull"
 
 -- What a perk row's ▸ "when" icons (PerkRules.rows, Icons, the Codex) stand for besides statuses and traits: an
 -- enemy under a share of its HP, a large enemy, one flying or skidding from a knock, a critical hit, a trap, move
@@ -494,7 +499,7 @@ export type ConditionId =
 	| "Stop"
 
 -- An enemy's traits as icons (over its head, perk rows, the Codex).
-export type TraitId = "Elite" | "Boss" | "Armor" | "Aura" | "Marked"
+export type TraitId = "Elite" | "Boss" | "Armor" | "Aura" | "Marked" | "Bounty"
 
 -- Any icon a perk row shows (an Icons kind): a StatId, ConditionId, TraitId or StatusId, Skull (enemies, a kill),
 -- Wave or Synergy (Pairs with). A string, as StatusId is.
@@ -563,6 +568,16 @@ export type DefenseStats = {
 	contact: boolean?,
 	-- Traps only: hits whoever is in its zone a second time, its windup after the first hit (the way back).
 	returns: boolean?,
+	-- Auras only (AuraService); `cooldown` is how often it pulses. HP per second to players in it (Healing Flower).
+	heal: number?,
+	-- Walk speed multiplier and share of damage taken off for players in it (War Banner).
+	speedBuff: number?,
+	resistBuff: number?,
+	-- Share of the cooldown of traps and towers in it cut (Mana Crystal).
+	cooldownCut: number?,
+	-- Enemies it tags per wave, and the coins each pays when killed (Bounty Board).
+	bounties: number?,
+	bountyCoins: number?,
 	-- Towers only; "First" when nil.
 	target: TargetMode?,
 	-- Towers only: each shot also hits this many enemies in range in all, the next ones by its `target` mode.
@@ -633,6 +648,12 @@ export type DefenseTier = {
 	leavesRadius: number?,
 	boltDamage: number?,
 	hp: number?,
+	heal: number?,
+	speedBuff: number?,
+	resistBuff: number?,
+	cooldownCut: number?,
+	bounties: number?,
+	bountyCoins: number?,
 }
 
 -- A placed defense's body (BuildRules.bodyOf), for enemies that attack defenses.

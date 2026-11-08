@@ -40,6 +40,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Analytics = require(ServerScriptService.Common.Analytics)
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
+local AuraService = require(script.Parent.AuraService)
 local BossService = require(script.Parent.BossService)
 local BuffService = require(script.Parent.BuffService)
 local CheckpointService = require(script.Parent.CheckpointService)
@@ -932,8 +933,11 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 			return table.find(match.players, player) ~= nil
 		end, not training)
 	end
-	EnemyService.onDefeated(function(reward, armored, multiplier, enchanted, elite)
+	EnemyService.onDefeated(function(reward, armored, multiplier, enchanted, elite, bounty)
 		EconomyService.payKill(reward, armored, multiplier, match.players)
+		if bounty > 0 then
+			EconomyService.payShared(bounty, match.players, "Bounty")
+		end
 		local dareCoins, dareScore = PerkService.dareReward(armored > 0, enchanted, elite)
 		if dareCoins > 0 then
 			EconomyService.payShared(dareCoins, match.players, "Dare")
@@ -952,6 +956,9 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		canBuild,
 		canManage
 	)
+	AuraService.start(function()
+		return match.wave
+	end)
 	TutorialService.start(tutorialMode, {
 		phase = function()
 			return match.phase :: string

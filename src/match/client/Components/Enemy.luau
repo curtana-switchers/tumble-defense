@@ -362,7 +362,7 @@ return function(instance: Instance): Types.Cleanup
 	local function showStatuses()
 		local shown = readStatuses(attributes)
 		local hushed = false
-		local key = if attributes[ATTR.Marked] then "M" else ""
+		local key = (if attributes[ATTR.Marked] then "M" else "") .. (if attributes[ATTR.Bounty] then "B" else "")
 		for _, entry in shown do
 			hushed = hushed or entry.stats.hushes == true
 			key ..= `|{entry.stats.displayName}{entry.stacks}`
@@ -410,7 +410,11 @@ return function(instance: Instance): Types.Cleanup
 		if attributes[ATTR.Marked] then
 			chip("Marked", 1, -1)
 		end
-		local any = attributes[ATTR.Marked] ~= nil and attributes[ATTR.Marked] ~= false
+		if attributes[ATTR.Bounty] then
+			chip("Bounty", 1, 0)
+		end
+		local any = (attributes[ATTR.Marked] ~= nil and attributes[ATTR.Marked] ~= false)
+			or attributes[ATTR.Bounty] == true
 		for i, entry in shown do
 			chip(entry.status :: Icons.Kind, entry.stacks, i)
 			any = true
@@ -438,7 +442,7 @@ return function(instance: Instance): Types.Cleanup
 		if name == ATTR.Route then
 			rereadPath()
 			planAt = nil
-		elseif name == ATTR.Marked then
+		elseif name == ATTR.Marked or name == ATTR.Bounty then
 			showStatuses()
 		elseif string.sub(name, 1, 6) == "Status" then
 			showStatuses()

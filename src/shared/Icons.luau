@@ -105,6 +105,7 @@ export type Kind =
 	| "Armor"
 	| "Aura"
 	| "Marked"
+	| "Bounty"
 	-- Defenses, progress and match stats.
 	| "Tier"
 	| "Broken"
@@ -1061,6 +1062,15 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			circle(0.5, 0.5, 0.62, COLOR.Cream),
 			circle(0.5, 0.5, 0.36, MARK),
 			circle(0.5, 0.5, 0.12, COLOR.Cream),
+		},
+	},
+	-- Bounty: a wanted poster with a coin on it.
+	Bounty = {
+		filled = { s(0.5, 0.5, 0.74, 0.88, COLOR.Cream, 0.08) },
+		details = {
+			circle(0.5, 0.44, 0.46, COLOR.Coin),
+			circle(0.5, 0.44, 0.26, COLOR.BrassDark),
+			s(0.5, 0.82, 0.44, 0.07, COLOR.Grey, 0.5),
 		},
 	},
 	-- A calendar page with a ticked day (daily goals).

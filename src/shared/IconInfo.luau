@@ -118,6 +118,7 @@ local INFO: { [string]: Info } = {
 	Boss = { name = "Boss", text = "The wave's boss" },
 	Armor = { name = "Armor", text = "Wears armor that takes hits first" },
 	Aura = { name = "Aura", text = "Helps the enemies near it" },
+	Bounty = { name = "Bounty", text = "Pays bonus coins when killed" },
 	Marked = { name = "Marked", text = "Towers shoot it first" },
 	Skull = { name = "Enemies", text = "Any enemy, or a kill" },
 	Caster = { name = "Caster", text = "Casts spells" },

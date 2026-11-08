@@ -36,7 +36,8 @@ local SHOWN: { { stat: Types.StatId, note: string?, unit: string, get: (stats: T
 		stat = "Clock",
 		unit = "s",
 		get = function(s)
-			return s.cooldown
+			-- An aura's cooldown is only how often it pulses.
+			return if s.kind == "Aura" then 0 else s.cooldown
 		end,
 	},
 	{
@@ -118,6 +119,52 @@ local SHOWN: { { stat: Types.StatId, note: string?, unit: string, get: (stats: T
 			return 1 + (s.stacks or 0)
 		end,
 	},
+	{
+		stat = "Heart",
+		note = "healed per second",
+		unit = "",
+		get = function(s)
+			return s.heal or 0
+		end,
+	},
+	{
+		stat = "Speed",
+		unit = "%",
+		get = function(s)
+			return math.floor((s.speedBuff or 1) * 100 - 100 + 0.5)
+		end,
+	},
+	{
+		stat = "Shield",
+		unit = "%",
+		get = function(s)
+			return math.floor((s.resistBuff or 0) * 100 + 0.5)
+		end,
+	},
+	{
+		stat = "Clock",
+		note = "cooldown cut",
+		unit = "%",
+		get = function(s)
+			return math.floor((s.cooldownCut or 0) * 100 + 0.5)
+		end,
+	},
+	{
+		stat = "Skull",
+		note = "per wave",
+		unit = "",
+		get = function(s)
+			return s.bounties or 0
+		end,
+	},
+	{
+		stat = "Coin",
+		note = "per bounty",
+		unit = "",
+		get = function(s)
+			return s.bountyCoins or 0
+		end,
+	},
 }
 
 local function apply(stats: Types.DefenseStats, tier: Types.DefenseTier)
@@ -133,6 +180,12 @@ local function apply(stats: Types.DefenseStats, tier: Types.DefenseTier)
 	stats.leavesRadius = tier.leavesRadius or stats.leavesRadius
 	stats.boltDamage = tier.boltDamage or stats.boltDamage
 	stats.hp = tier.hp or stats.hp
+	stats.heal = tier.heal or stats.heal
+	stats.speedBuff = tier.speedBuff or stats.speedBuff
+	stats.resistBuff = tier.resistBuff or stats.resistBuff
+	stats.cooldownCut = tier.cooldownCut or stats.cooldownCut
+	stats.bounties = tier.bounties or stats.bounties
+	stats.bountyCoins = tier.bountyCoins or stats.bountyCoins
 end
 
 -- Built once per defense: its stats at each tier, 0 to MAX_TIER. One without its own `hp` gets Config.DEFENSE_HP,

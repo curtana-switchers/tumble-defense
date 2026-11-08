@@ -104,6 +104,8 @@ type Enemy = {
 	blocker: Model?,
 	-- Server time its Marked tag ends (0 = never marked).
 	markedUntil: number,
+	-- Coins its Bounty pays when defeated (0 = none).
+	bounty: number,
 	-- Killbox Mark: the bonus the next defense hit gets, until when.
 	killboxBonus: number,
 	killboxUntil: number,
@@ -279,7 +281,14 @@ local function defeated(instance: Folder, enemy: Enemy, pitted: boolean?)
 		instance:SetAttribute(ATTR.Multiplier, multiplier)
 	end
 	if defeatListener then
-		defeatListener(enemy.stats.reward, enemy.armored, multiplier, enemy.aura ~= nil, enemy.trait ~= nil)
+		defeatListener(
+			enemy.stats.reward,
+			enemy.armored,
+			multiplier,
+			enemy.aura ~= nil,
+			enemy.trait ~= nil,
+			enemy.bounty
+		)
 	end
 	local credit = if pitted then enemy.knockedBy or enemy.credit else enemy.credit
 	if credit and credit.userId > 0 then
@@ -426,6 +435,7 @@ local function create(
 		cc = {},
 		juggle = 0,
 		markedUntil = 0,
+		bounty = 0,
 		killboxBonus = 1,
 		killboxUntil = 0,
 		spell = spell,
@@ -970,7 +980,8 @@ export type DefeatListener = (
 	armored: number,
 	multiplier: number,
 	enchanted: boolean,
-	elite: boolean
+	elite: boolean,
+	bounty: number
 ) -> ()
 
 function EnemyService.onDefeated(listener: DefeatListener)
@@ -1046,6 +1057,17 @@ function EnemyService.hasStatus(instance: Folder, status: Types.StatusId): boole
 	local enemy = enemies[instance]
 	local entry = enemy and enemy.statuses[status]
 	return entry ~= nil and now() < entry.expires
+end
+
+-- Puts a Bounty of `coins` on an enemy (elites pay Config.SUPPORT.bountyElite times that). False when it already has one.
+function EnemyService.bounty(instance: Folder, coins: number): boolean
+	local enemy = enemies[instance]
+	if not enemy or enemy.bounty > 0 then
+		return false
+	end
+	enemy.bounty = if enemy.trait ~= nil then coins * Config.SUPPORT.bountyElite else coins
+	instance:SetAttribute(ATTR.Bounty, true)
+	return true
 end
 
 -- Marks an enemy for `seconds` (from now, or longer if it already was).

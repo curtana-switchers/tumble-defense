@@ -95,7 +95,7 @@ local STATUSES: { Group } = {
 }
 
 local ENEMIES: { Group } = {
-	{ title = "TRAITS", icons = { "Elite", "Boss", "Armor", "Aura", "Marked" } },
+	{ title = "TRAITS", icons = { "Elite", "Boss", "Armor", "Aura", "Marked", "Bounty" } },
 	{ title = "KINDS", icons = { "Skull", "Caster", "Ranged", "Flying", "Big", "Airborne", "LowHp" } },
 }
 

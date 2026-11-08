@@ -67,6 +67,8 @@ EnemyRules.ATTR = table.freeze({
 	DrainAt = "DrainAt",
 	-- True while Marked (EnemyService.mark).
 	Marked = "Marked",
+	-- True while it carries a Bounty (EnemyService.bounty).
+	Bounty = "Bounty",
 	-- Ranged (EnemyBow) and Casters (SpellStats): DrawAt = server time it started drawing or casting (nil once
 	-- cut short), AimAt = where it aims (the target's position, kept up meanwhile), ShotAt = when it last
 	-- released, ShotFrom/ShotDirection = where its latest arrow or bolt set off (nil for a Ward).
