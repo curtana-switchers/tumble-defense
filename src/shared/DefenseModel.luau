@@ -1059,6 +1059,100 @@ local function buildBountyBoard(model: Model, stats: Types.DefenseStats, top: CF
 	)
 end
 
+-- A mushroom cottage: a pale stem with a door and a lit window under a tiered red cap.
+local function buildGnomeHut(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w, h = size.X, size.Y
+	local foot = top * CFrame.new(0, -h, 0)
+	local cream = Color3.fromRGB(235, 222, 195)
+	add(
+		model,
+		"Stem",
+		Vector3.new(h * 0.62, w * 0.56, w * 0.56),
+		cream,
+		foot * CFrame.new(0, h * 0.31, 0) * VERTICAL,
+		Enum.Material.SmoothPlastic,
+		Enum.PartType.Cylinder
+	)
+	add(
+		model,
+		"Door",
+		Vector3.new(w * 0.17, h * 0.3, 0.2),
+		Color3.fromRGB(105, 70, 40),
+		foot * CFrame.new(0, h * 0.15, -w * 0.27),
+		Enum.Material.Wood
+	)
+	add(
+		model,
+		"Window",
+		Vector3.new(0.18, h * 0.1, w * 0.12),
+		Color3.fromRGB(255, 215, 120),
+		foot * CFrame.new(w * 0.27, h * 0.38, 0),
+		Enum.Material.Neon
+	)
+	for index, tier in { { 0.6, 1 }, { 0.76, 0.68 }, { 0.92, 0.34 } } do
+		add(
+			model,
+			`Cap{index}`,
+			Vector3.new(h * 0.2, w * tier[2], w * tier[2]),
+			stats.color,
+			foot * CFrame.new(0, h * tier[1], 0) * VERTICAL,
+			Enum.Material.SmoothPlastic,
+			Enum.PartType.Cylinder
+		)
+	end
+end
+
+-- A straw man on a post with a crossbar for arms and a target on its chest.
+local function buildDecoyDummy(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
+	local w, h = size.X, size.Y
+	local foot = top * CFrame.new(0, -h, 0)
+	local wood = Color3.fromRGB(110, 78, 48)
+	add(
+		model,
+		"Post",
+		Vector3.new(h * 0.75, 0.3, 0.3),
+		wood,
+		foot * CFrame.new(0, h * 0.375, 0) * VERTICAL,
+		Enum.Material.Wood,
+		Enum.PartType.Cylinder
+	)
+	add(
+		model,
+		"Arms",
+		Vector3.new(w * 0.8, 0.22, 0.22),
+		wood,
+		foot * CFrame.new(0, h * 0.62, 0),
+		Enum.Material.Wood,
+		Enum.PartType.Cylinder
+	)
+	add(
+		model,
+		"Torso",
+		Vector3.new(w * 0.34, h * 0.36, w * 0.2),
+		stats.color,
+		foot * CFrame.new(0, h * 0.56, 0),
+		Enum.Material.Fabric
+	)
+	add(
+		model,
+		"Target",
+		Vector3.new(0.1, w * 0.22, w * 0.22),
+		Color3.fromRGB(205, 55, 50),
+		foot * CFrame.new(0, h * 0.58, -w * 0.11) * CFrame.Angles(0, math.pi / 2, 0),
+		Enum.Material.SmoothPlastic,
+		Enum.PartType.Cylinder
+	)
+	add(
+		model,
+		"Head",
+		Vector3.new(w * 0.24, w * 0.24, w * 0.24),
+		stats.color,
+		foot * CFrame.new(0, h * 0.86, 0),
+		Enum.Material.Fabric,
+		Enum.PartType.Ball
+	)
+end
+
 -- A glowing blue crystal and two shards growing out of a stone foot.
 local function buildManaCrystal(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
 	local w, h = size.X, size.Y
@@ -1985,6 +2079,8 @@ local BUILDERS: { [string]: (Model, Types.DefenseStats, CFrame, Vector3) -> () }
 	WarBanner = buildWarBanner,
 	BountyBoard = buildBountyBoard,
 	ManaCrystal = buildManaCrystal,
+	GnomeHut = buildGnomeHut,
+	DecoyDummy = buildDecoyDummy,
 	Snare = buildSnare,
 	TarPit = buildTarPit,
 	HotCoals = buildHotCoals,

@@ -21,6 +21,8 @@ Remotes.NAMES = table.freeze({
 	-- (defenseId, grid, x, z, rotation) Build phase: place a defense with its footprint's first cell at (x, z) on
 	-- grid `grid` (BuildRules), turned `rotation` quarter turns.
 	"RequestPlaceDefense",
+	-- (hut, contract) Once, by its owner: the Contract of a placed Gnome Hut (SummonService).
+	"RequestSetContract",
 	-- (defenseId, grid, x1, z1, x2, z2) Build phase: place a line of a `line` defense (size 1) from cell (x1, z1)
 	-- to (x2, z2) on grid `grid` (BuildRules.line), each turned along the line. Cells that don't fit are skipped.
 	"RequestPlaceLine",

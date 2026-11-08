@@ -47,7 +47,7 @@ function DefenseRules.zone(
 	local footprint = BuildRules.footprintCFrame(grid, x, z, defense.size, rotation)
 	local groundY = groundAt(footprint.Position)
 	local across = defense.reach * 2
-	if defense.kind == "Tower" or defense.kind == "Aura" then
+	if defense.kind == "Tower" or defense.kind == "Aura" or defense.kind == "Summon" then
 		local center = footprint.Position
 		local low = groundY - 1
 		local high = math.max(center.Y, groundY) + Config.TOWER_ZONE_HEADROOM + (defense.headroom or 0)

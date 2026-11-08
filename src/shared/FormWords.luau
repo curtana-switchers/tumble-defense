@@ -93,6 +93,12 @@ local function defenseWords(id: Types.DefenseId): Words?
 	if stats.cooldownCut then
 		table.insert(lines, "Traps and towers near it recharge faster; more Crystals add less")
 	end
+	if stats.contracts then
+		table.insert(lines, "Sends out gnomes that last a while; pick their Contract when you place it")
+	end
+	if stats.decoy then
+		table.insert(lines, "Enemies stop to attack it and archers aim at it; bosses only stop briefly")
+	end
 	if stats.push == "Inward" then
 		table.insert(lines, "Pulls enemies to its middle")
 	end

@@ -41,6 +41,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Analytics = require(ServerScriptService.Common.Analytics)
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local AuraService = require(script.Parent.AuraService)
+local SummonService = require(script.Parent.SummonService)
 local BossService = require(script.Parent.BossService)
 local BuffService = require(script.Parent.BuffService)
 local CheckpointService = require(script.Parent.CheckpointService)
@@ -959,6 +960,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	AuraService.start(function()
 		return match.wave
 	end)
+	SummonService.start()
 	TutorialService.start(tutorialMode, {
 		phase = function()
 			return match.phase :: string

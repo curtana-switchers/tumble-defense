@@ -169,8 +169,8 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | | War Banner ✓ | F | aura | Move speed and damage resistance; doesn't stack |
 | | Bounty Board ✓ | F | aura | Tags a few enemies per wave with Bounty: bonus coins on kill (elites more), capped per wave |
 | | Mana Crystal ✓ | F | aura | Small cooldown cut for nearby traps; diminishing stacking; not on itself or other Crystals |
-| Summoning | Gnome Hut | F | gate | Periodic gnome helpers per **Contract** (picked at placement); long cooldown, team cap, limited HP and lifespan; can't block or hold bosses for good |
-| | Decoy Dummy | F | gate | Draws melee and ranged attention; limited HP, ~no damage; can't taunt bosses for good |
+| Summoning | Gnome Hut ✓ | F | gate | Periodic gnome helpers per **Contract** (picked at placement); long cooldown, team cap, limited HP and lifespan; can't block or hold bosses for good |
+| | Decoy Dummy ✓ | F | gate | Draws melee and ranged attention; limited HP, ~no damage; can't taunt bosses for good |
 
 Contracts: **Brawlers** (2 weak melee gnomes, distract and delay), **Slingshot** (1 fixed ranged gnome, reliable damage, fragile), **Jinxer** (1 caster, periodic Exposed or Hushed, little damage).
 

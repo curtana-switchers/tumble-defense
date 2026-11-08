@@ -37,7 +37,7 @@ local SHOWN: { { stat: Types.StatId, note: string?, unit: string, get: (stats: T
 		unit = "s",
 		get = function(s)
 			-- An aura's cooldown is only how often it pulses.
-			return if s.kind == "Aura" then 0 else s.cooldown
+			return if s.kind == "Aura" or s.decoy then 0 else s.cooldown
 		end,
 	},
 	{
@@ -165,6 +165,22 @@ local SHOWN: { { stat: Types.StatId, note: string?, unit: string, get: (stats: T
 			return s.bountyCoins or 0
 		end,
 	},
+	{
+		stat = "Heart",
+		note = "gnome HP",
+		unit = "",
+		get = function(s)
+			return s.gnomeHp or 0
+		end,
+	},
+	{
+		stat = "Clock",
+		note = "gnome lifespan",
+		unit = "s",
+		get = function(s)
+			return s.gnomeLife or 0
+		end,
+	},
 }
 
 local function apply(stats: Types.DefenseStats, tier: Types.DefenseTier)
@@ -186,6 +202,8 @@ local function apply(stats: Types.DefenseStats, tier: Types.DefenseTier)
 	stats.cooldownCut = tier.cooldownCut or stats.cooldownCut
 	stats.bounties = tier.bounties or stats.bounties
 	stats.bountyCoins = tier.bountyCoins or stats.bountyCoins
+	stats.gnomeHp = tier.gnomeHp or stats.gnomeHp
+	stats.gnomeLife = tier.gnomeLife or stats.gnomeLife
 end
 
 -- Built once per defense: its stats at each tier, 0 to MAX_TIER. One without its own `hp` gets Config.DEFENSE_HP,

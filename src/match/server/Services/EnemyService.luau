@@ -102,6 +102,10 @@ type Enemy = {
 	juggledBy: Instance?,
 	-- The wall it stopped at, while it stands.
 	blocker: Model?,
+	-- The Lure it stopped to fight; a boss lets go at lureUntil and ignores Lures until lureReadyAt.
+	lure: Types.Lure?,
+	lureUntil: number,
+	lureReadyAt: number,
 	-- Server time its Marked tag ends (0 = never marked).
 	markedUntil: number,
 	-- Coins its Bounty pays when defeated (0 = none).
@@ -111,7 +115,7 @@ type Enemy = {
 	killboxUntil: number,
 	-- Ranged and Casters: what it is drawing or casting on (a Player, a defense Model, nil for a Ward), since
 	-- when; `cut` = an interrupting status will end it.
-	drawing: { at: number, target: Instance?, cut: boolean? }?,
+	drawing: { at: number, target: Instance?, lure: Types.Lure?, cut: boolean? }?,
 	-- Caster: its school.
 	spell: Types.SpellId?,
 	-- Ward shield HP left and when it runs out.
@@ -239,6 +243,9 @@ end
 local blockerList: () -> { Types.DefenseBody } = function()
 	return {}
 end
+local lureList: () -> { Types.Lure } = function()
+	return {}
+end
 local defenseHit: (defense: Model, damage: number) -> () = function(_defense: Model, _damage: number) end
 local defenseSmash: (defense: Model, damage: number) -> () = function(_defense: Model, _damage: number) end
 local defenseDaze: (defense: Model) -> () = function(_defense: Model) end
@@ -325,7 +332,7 @@ local VAMPIRIC = Config.ELITE_TRAITS["Vampiric" :: Types.EliteTrait]
 -- or it is held.
 local function speedOf(enemy: Enemy): number
 	local time = now()
-	if enemy.blocker or enemy.drawing or time < enemy.holdUntil then
+	if enemy.blocker or enemy.lure or enemy.drawing or time < enemy.holdUntil then
 		return 0
 	end
 	local statusSpeed = StatusRules.speed(enemy.statuses)
@@ -448,6 +455,8 @@ local function create(
 		regenCap = 1,
 		regen = false,
 		holdUntil = 0,
+		lureUntil = 0,
+		lureReadyAt = 0,
 		haste = 1,
 		hasteUntil = 0,
 		dash = 1,
@@ -1208,6 +1217,11 @@ local function tickAuras(time: number)
 	end
 end
 
+-- Sets what enemies may go for besides players (SummonService). The list is shared and read only.
+function EnemyService.setLures(list: () -> { Types.Lure })
+	lureList = list
+end
+
 -- The cooldown multiplier the auras put on a defense at `position` (1 when none reach it).
 function EnemyService.cooldownAt(position: Vector3): number
 	return AuraRules.cooldown(carriers, position)
@@ -1382,6 +1396,55 @@ local function mayAttack(enemy: Enemy, time: number): boolean
 		and not StatusRules.stunned(enemy.statuses)
 end
 
+-- How far up or down a Lure can be and still count as on the same level.
+local LURE_HEIGHT = 8
+
+-- How far a body of `radius` at `position` is from a Lure, over the floor (huge when on another level).
+local function lureGap(lure: Types.Lure, position: Vector3, radius: number): number
+	local offset = lure.position - position
+	if math.abs(offset.Y) > LURE_HEIGHT then
+		return math.huge
+	end
+	return Vector3.new(offset.X, 0, offset.Z).Magnitude - radius - lure.radius
+end
+
+-- A melee enemy on foot stops for the first Lure that stops enemies once one is in its reach, and walks on when
+-- that goes. A boss stands only Config.SUMMON.bossHold seconds, then ignores Lures for a while.
+local function checkLure(instance: Folder, enemy: Enemy, time: number)
+	local stats = enemy.stats
+	local held = enemy.lure
+	if held then
+		local bossDone = stats.boss and time >= enemy.lureUntil
+		if held.dead or bossDone then
+			enemy.lure = nil
+			if bossDone then
+				enemy.lureReadyAt = time + Config.SUMMON.bossGap
+			end
+			refresh(instance, enemy, time)
+		end
+		return
+	end
+	if
+		enemy.blocker
+		or enemy.airborne
+		or stats.bow
+		or enemy.spell
+		or stats.attackDamage <= 0
+		or time < enemy.lureReadyAt
+	then
+		return
+	end
+	local position = locate(enemy, time)
+	for _, lure in lureList() do
+		if not lure.dead and lure.stops and lureGap(lure, position, stats.size / 2) <= stats.attackReach then
+			enemy.lure = lure
+			enemy.lureUntil = time + Config.SUMMON.bossHold
+			refresh(instance, enemy, time)
+			return
+		end
+	end
+end
+
 -- A walking enemy that may attack hits the wall stopping it, else the nearest living player in reach (or defense,
 -- if it attacks defenses).
 local function attack(
@@ -1404,9 +1467,18 @@ local function attack(
 		end
 		return
 	end
+	local lure = enemy.lure
+	if lure then
+		enemy.nextAttackAt = time + stats.attackCooldown
+		instance:SetAttribute(ATTR.AttackAt, time)
+		lure.hit(damage)
+		drain(instance, damage)
+		return
+	end
 	local position = locate(enemy, time)
 	local radius = stats.size / 2
 	local nearest: Player?, nearestDefense: Model?, nearestGap = nil, nil, math.huge
+	local nearestLure: Types.Lure? = nil
 	for _, target in targets do
 		local offset = target.position - position
 		local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - radius
@@ -1424,13 +1496,21 @@ local function attack(
 			end
 		end
 	end
-	if nearest or nearestDefense then
+	for _, other in lureList() do
+		local gap = lureGap(other, position, radius)
+		if not other.dead and not other.stops and gap <= stats.attackReach and gap < nearestGap then
+			nearest, nearestDefense, nearestLure, nearestGap = nil, nil, other, gap
+		end
+	end
+	if nearest or nearestDefense or nearestLure then
 		enemy.nextAttackAt = time + stats.attackCooldown
 		instance:SetAttribute(ATTR.AttackAt, time)
 		if nearest then
 			PlayerService.damage(nearest, damage)
 		elseif nearestDefense then
 			defenseHit(nearestDefense, damage)
+		elseif nearestLure then
+			nearestLure.hit(damage)
 		end
 		drain(instance, damage)
 	end
@@ -1463,6 +1543,11 @@ local function inSight(from: Vector3, to: Vector3): boolean
 	return workspace:Raycast(from, to - from, sightParams) == nil
 end
 
+-- True when nothing of the arena or the defenses is between two points.
+function EnemyService.inSight(from: Vector3, to: Vector3): boolean
+	return inSight(from, to)
+end
+
 -- A Ranged enemy's turn: while drawing it keeps aiming at its target and looses the arrow once the draw is done
 -- (or gives up if it was knocked, stunned or interrupted, or the target is gone); else, with its cooldown up, it
 -- starts drawing on the nearest living player in range and in sight.
@@ -1477,7 +1562,11 @@ local function shoot(
 	local from = EnemyRules.bowPoint((locate(enemy, time)), enemy.stats.size)
 	if drawing then
 		local player = drawing.target
-		local target = if player and player:IsA("Player") then PlayerService.position(player) else nil
+		local lure = drawing.lure
+		local target = if lure
+			then (if lure.dead then nil else lure.position)
+			elseif player and player:IsA("Player") then PlayerService.position(player)
+			else nil
 		if drawing.cut or enemy.plan or StatusRules.stunned(enemy.statuses) or not target then
 			cancelDraw(instance, enemy, time)
 			return
@@ -1487,7 +1576,17 @@ local function shoot(
 			return
 		end
 		local offset = target - from
-		if offset.Magnitude > 1e-3 then
+		if offset.Magnitude > 1e-3 and lure then
+			local damage = bow.damage * StatusRules.damageDealt(enemy.statuses)
+			task.delay(offset.Magnitude / bow.arrowSpeed, function()
+				if not lure.dead then
+					lure.hit(damage)
+				end
+			end)
+			instance:SetAttribute(ATTR.ShotFrom, from)
+			instance:SetAttribute(ATTR.ShotDirection, offset.Unit)
+			instance:SetAttribute(ATTR.ShotAt, time)
+		elseif offset.Magnitude > 1e-3 then
 			table.insert(arrows, {
 				from = from,
 				direction = offset.Unit,
@@ -1507,6 +1606,29 @@ local function shoot(
 		return
 	end
 	if enemy.plan or time < enemy.nextAttackAt or StatusRules.stunned(enemy.statuses) then
+		return
+	end
+	-- A Decoy in range and in sight comes first; sight stops short of its own body.
+	local decoy: Types.Lure?, decoyGap = nil, bow.range
+	for _, lure in lureList() do
+		local offset = lure.position - from
+		local gap = offset.Magnitude
+		if
+			lure.decoy
+			and not lure.dead
+			and gap <= decoyGap
+			and gap > lure.radius + 1
+			and inSight(from, lure.position - offset.Unit * (lure.radius + 1))
+		then
+			decoy, decoyGap = lure, gap
+		end
+	end
+	if decoy then
+		enemy.drawing = { at = time, lure = decoy }
+		enemy.nextAttackAt = time + bow.draw + bow.cooldown
+		instance:SetAttribute(ATTR.DrawAt, time)
+		instance:SetAttribute(ATTR.AimAt, decoy.position)
+		refresh(instance, enemy, time)
 		return
 	end
 	local nearest: PlayerService.Target?, nearestGap = nil, bow.range
@@ -1831,6 +1953,7 @@ function EnemyService.knock(instance: Folder, velocity: Vector3, credit: Types.C
 	end
 	local origin, rejoinMax = locate(enemy, time)
 	enemy.blocker = nil
+	enemy.lure = nil
 	-- A stunned or stopped enemy (speed 0) still walks back, at its unstunned speed, rather than snapping to the path.
 	local speed = if enemy.speed > 0 then enemy.speed else enemy.stats.speed * enemy.auraSpeed
 	launch(instance, enemy, { origin = origin, velocity = scaled, at = time, rejoinMax = rejoinMax, speed = speed })
@@ -2173,6 +2296,9 @@ function EnemyService.start(
 				)
 			elseif attackTick and not enemy.plan then
 				checkWall(instance, enemy, time, walls, standing)
+			end
+			if attackTick and not enemy.plan then
+				checkLure(instance, enemy, time)
 			end
 			-- Ranged enemies shoot players; at a wall they hit it like any other.
 			local bow = enemy.stats.bow

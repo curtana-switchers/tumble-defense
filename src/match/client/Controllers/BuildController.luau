@@ -1103,6 +1103,7 @@ function BuildController.start()
 		local zone = DefenseRules.zone(grid, fitted, x, z, turns, groundAt)
 		local reaches = stats.kind == "Block"
 			or stats.kind == "Aura"
+			or stats.contracts == true
 			or BuildRules.reachesLane(routes, center, fitted.reach)
 				and DefenseRules.reachesGround(zone, groundAt(center))
 

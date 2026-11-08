@@ -39,6 +39,8 @@ BuildRules.ATTR = table.freeze({
 	ZoneSize = "ZoneSize",
 	ZoneRound = "ZoneRound",
 	FiredAt = "FiredAt",
+	-- Gnome Hut: its Types.ContractId, once picked (SummonService).
+	Contract = "Contract",
 	BoltAt = "BoltAt",
 	Target = "Target",
 	Chain = "Chain",

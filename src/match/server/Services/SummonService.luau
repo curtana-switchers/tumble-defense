@@ -1,0 +1,292 @@
+--!strict
+-- The Summoning family (kind "Summon", DefenseService tags them). A Gnome Hut sends out its Contract's gnomes every
+-- `cooldown` while enemies are about (at most one batch per Hut, Config.SUMMON.teamCap for the team); they are plain
+-- data here, drawn by clients from attributes (SummonRules). A gnome stays near its Hut's zone, ends after
+-- `gnomeLife` seconds, at 0 HP or with its Hut. A Hut's owner picks the Contract once (RequestSetContract, the
+-- ContractCard), or it becomes Brawlers after Config.SUMMON.contractWait. Gnomes and Decoy Dummies are Lures to the
+-- enemies (EnemyService.setLures), so they can be attacked; bosses only stop for them briefly.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
+local Config = require(ReplicatedStorage.Shared.Config)
+local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
+local DefenseService = require(script.Parent.DefenseService)
+local EnemyService = require(script.Parent.EnemyService)
+local RemoteService = require(ServerScriptService.Common.RemoteService)
+local RouteService = require(script.Parent.RouteService)
+local SummonRules = require(ReplicatedStorage.Shared.SummonRules)
+local Types = require(ReplicatedStorage.Shared.Types)
+local Validate = require(ReplicatedStorage.Shared.Validate)
+
+local ATTR = BuildRules.ATTR
+local GNOME = SummonRules.ATTR
+local SUMMON = Config.SUMMON
+local SummonService = {}
+
+-- How high over a gnome's feet its body is, for sight and for what hits it; and the biggest floor step it takes.
+local WAIST = Vector3.new(0, 1.5, 0)
+local MAX_STEP = 3
+
+type Gnome = {
+	instance: Folder,
+	hut: Model,
+	contract: Types.ContractStats,
+	zone: Types.Zone,
+	credit: Types.Credit,
+	damage: number,
+	home: Vector3,
+	position: Vector3,
+	hp: number,
+	endsAt: number,
+	nextAttackAt: number,
+	turn: number,
+	lure: Types.Lure,
+}
+
+local folder = Instance.new("Folder")
+folder.Name = SummonRules.FOLDER
+local gnomes: { [Folder]: Gnome } = {}
+local lures: { Types.Lure } = {}
+local decoys: { [Model]: Types.Lure } = setmetatable({}, { __mode = "k" }) :: any
+local nextSpawn: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local placedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+local function remove(gnome: Gnome)
+	gnome.lure.dead = true
+	gnomes[gnome.instance] = nil
+	gnome.instance:Destroy()
+end
+
+local function spawnBatch(
+	hut: Model,
+	body: Types.DefenseBody,
+	stats: Types.DefenseStats,
+	contractId: Types.ContractId,
+	zone: Types.Zone,
+	time: number
+)
+	local contract = Config.CONTRACTS[contractId]
+	local hp = (stats.gnomeHp or 1) * contract.hp
+	local center = body.cframe.Position
+	for index = 1, contract.count do
+		local spot = SummonRules.spot(center, index, contract.count, body.size.X / 2 + SUMMON.spawnGap)
+		local at = Vector3.new(spot.X, RouteService.groundAt(spot), spot.Z)
+		local instance = Instance.new("Folder")
+		instance.Name = contractId
+		instance:SetAttribute(GNOME.Contract, contractId)
+		instance:SetAttribute(GNOME.Position, at)
+		instance:SetAttribute(GNOME.Hp, hp)
+		instance:SetAttribute(GNOME.MaxHp, hp)
+		local gnome: Gnome
+		local lure: Types.Lure = {
+			position = at + WAIST,
+			radius = SUMMON.gnomeRadius,
+			decoy = false,
+			stops = contract.stops,
+			dead = false,
+			hit = function(damage: number)
+				if gnome.lure.dead then
+					return
+				end
+				gnome.hp -= damage
+				instance:SetAttribute(GNOME.Hp, math.max(gnome.hp, 0))
+				if gnome.hp <= 0 then
+					remove(gnome)
+				end
+			end,
+		}
+		gnome = {
+			instance = instance,
+			hut = hut,
+			contract = contract,
+			zone = zone,
+			credit = DefenseService.credit(hut),
+			damage = stats.damage * contract.damage,
+			home = at,
+			position = at,
+			hp = hp,
+			endsAt = time + (stats.gnomeLife or 0),
+			nextAttackAt = time + contract.interval / 2,
+			turn = 0,
+			lure = lure,
+		}
+		gnomes[instance] = gnome
+		instance:AddTag(SummonRules.TAG)
+		instance.Parent = folder
+	end
+	hut:SetAttribute(ATTR.FiredAt, time)
+end
+
+-- Walks a gnome toward `to`, unless something is in the way or the floor there is out of its step.
+local function walk(gnome: Gnome, to: Vector3, stopAt: number)
+	local step = SummonRules.step(gnome.position, to, SUMMON.speed * SUMMON.tick, stopAt)
+	if step == gnome.position then
+		return
+	end
+	local ground = RouteService.groundAt(step + Vector3.new(0, MAX_STEP, 0))
+	local moved = Vector3.new(step.X, ground, step.Z)
+	if
+		math.abs(ground - gnome.position.Y) <= MAX_STEP and EnemyService.inSight(gnome.position + WAIST, moved + WAIST)
+	then
+		gnome.position = moved
+		gnome.lure.position = moved + WAIST
+		gnome.instance:SetAttribute(GNOME.Position, moved)
+	end
+end
+
+local function statusOf(gnome: Gnome): Types.StatusId?
+	local statuses = gnome.contract.statuses
+	return if statuses then statuses[gnome.turn % #statuses + 1] else nil
+end
+
+-- The nearest grounded enemy in its Hut's zone. A caster prefers one without the status it would give.
+local function targetOf(gnome: Gnome): (EnemyService.EnemyBody?, number)
+	local status = statusOf(gnome)
+	local best: EnemyService.EnemyBody?, bestScore, bestGap = nil, math.huge, math.huge
+	for _, enemy in EnemyService.snapshot() do
+		if not enemy.flying and DefenseRules.contains(gnome.zone, enemy.position, enemy.radius) then
+			local offset = enemy.position - gnome.position
+			local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - enemy.radius
+			local score = gap
+				+ (if status and EnemyService.hasStatus(enemy.instance, status) then SUMMON.jinxedAfter else 0)
+			if score < bestScore then
+				best, bestScore, bestGap = enemy, score, gap
+			end
+		end
+	end
+	return best, bestGap
+end
+
+local function act(gnome: Gnome, time: number)
+	local contract = gnome.contract
+	local enemy, gap = targetOf(gnome)
+	if not enemy then
+		if contract.walks then
+			walk(gnome, gnome.home, 0.5)
+		end
+		return
+	end
+	local reach = contract.reach
+	if contract.walks and reach and gap > reach then
+		walk(gnome, enemy.position, enemy.radius + reach * 0.7)
+		return
+	end
+	if
+		time < gnome.nextAttackAt
+		or (reach and gap > reach)
+		or not EnemyService.inSight(gnome.position + WAIST, enemy.position)
+	then
+		return
+	end
+	gnome.nextAttackAt = time + contract.interval
+	gnome.instance:SetAttribute(GNOME.AimAt, enemy.position)
+	gnome.instance:SetAttribute(GNOME.AttackAt, time)
+	local status = statusOf(gnome)
+	gnome.turn += 1
+	if not EnemyService.hit(enemy.instance, gnome.damage, "Physical", nil, gnome.credit) and status then
+		EnemyService.applyStatus(enemy.instance, status, gnome.credit)
+	end
+end
+
+local function step(time: number)
+	-- Gnomes first: the batches below count only those still out.
+	local perHut: { [Model]: number } = {}
+	local total = 0
+	for _, gnome in gnomes do
+		if time >= gnome.endsAt or not gnome.hut.Parent then
+			remove(gnome)
+		else
+			act(gnome, time)
+			if not gnome.lure.dead then
+				perHut[gnome.hut] = (perHut[gnome.hut] or 0) + 1
+				total += 1
+			end
+		end
+	end
+	table.clear(lures)
+	for _, gnome in gnomes do
+		table.insert(lures, gnome.lure)
+	end
+	for _, lure in decoys do
+		lure.dead = true
+	end
+	local active = EnemyService.count() > 0
+	for _, body in DefenseService.bodies() do
+		local defense = body.instance
+		local stats = if defense:HasTag("Summon") then DefenseService.statsOf(defense) else nil
+		if stats and stats.decoy then
+			local lure = decoys[defense]
+			if not lure then
+				lure = {
+					position = body.cframe.Position,
+					radius = body.size.X / 2,
+					decoy = true,
+					stops = true,
+					dead = false,
+					hit = function(damage: number)
+						DefenseService.attacked(defense, damage)
+					end,
+				}
+				decoys[defense] = lure
+			end
+			lure.dead = false
+			table.insert(lures, lure)
+		elseif stats and stats.contracts then
+			placedAt[defense] = placedAt[defense] or time
+			local contractId = defense:GetAttribute(ATTR.Contract)
+			if contractId == nil and time >= placedAt[defense] + SUMMON.contractWait then
+				contractId = SUMMON.defaultContract
+				defense:SetAttribute(ATTR.Contract, contractId)
+			end
+			local zone = DefenseRules.readZone(defense:GetAttributes())
+			if
+				typeof(contractId) == "string"
+				and zone
+				and active
+				and time >= (nextSpawn[defense] or 0)
+				and not perHut[defense]
+				and not DefenseService.off(defense, time)
+				and total + Config.CONTRACTS[contractId :: Types.ContractId].count <= SUMMON.teamCap
+			then
+				nextSpawn[defense] = time + DefenseService.cooldown(defense, stats)
+				spawnBatch(defense, body, stats, contractId :: Types.ContractId, zone, time)
+				total += Config.CONTRACTS[contractId :: Types.ContractId].count
+			end
+		end
+	end
+end
+
+-- Starts the summons. Call after DefenseService.start.
+function SummonService.start()
+	folder.Parent = ReplicatedStorage
+	EnemyService.setLures(function()
+		return lures
+	end)
+	RemoteService.listen("RequestSetContract", {
+		Validate.instance("Model", workspace:WaitForChild(BuildRules.DEFENSES_FOLDER)),
+		Validate.oneOf(SUMMON.contractIds),
+	}, function(player, defense, contract)
+		local hut = defense :: Model
+		local stats = DefenseService.statsOf(hut)
+		if
+			stats
+			and stats.contracts
+			and hut:GetAttribute(ATTR.Owner) == player.UserId
+			and hut:GetAttribute(ATTR.Contract) == nil
+		then
+			hut:SetAttribute(ATTR.Contract, contract)
+		end
+	end)
+	local nextTick = 0
+	RunService.Heartbeat:Connect(function()
+		local time = workspace:GetServerTimeNow()
+		if time >= nextTick then
+			nextTick = time + SUMMON.tick
+			step(time)
+		end
+	end)
+end
+
+return SummonService

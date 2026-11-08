@@ -15,6 +15,7 @@ Config.REMOTE_RATE_LIMITS = {
 	-- Above the fastest weapon's rate; the weapon cooldown is checked separately.
 	RequestAttack = { perSecond = 15, burst = 15 },
 	RequestPlaceDefense = { perSecond = 4, burst = 6 },
+	RequestSetContract = { perSecond = 2, burst = 4 },
 	RequestPlaceLine = { perSecond = 2, burst = 4 },
 	RequestSellDefense = { perSecond = 4, burst = 6 },
 	RequestUpgradeDefense = { perSecond = 4, burst = 6 },
@@ -1083,6 +1084,70 @@ Config.DEFENSES = {
 			{ cost = 240, damage = 10, cooldown = 2.8, knockback = 60 },
 		},
 	},
+	-- Sends out gnomes for its Contract (SummonService).
+	GnomeHut = {
+		displayName = "Gnome Hut",
+		order = 17.9,
+		starter = false,
+		price = 260,
+		family = "Summoning",
+		surfaces = { "Floor" },
+		kind = "Summon",
+		element = "Physical",
+		cost = 180,
+		size = 1,
+		height = 4,
+		reach = 14,
+		color = Color3.fromRGB(190, 75, 60),
+		cooldown = 16,
+		windup = 0,
+		damage = 5,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		sound = "FlowerChime",
+		shot = "Pulse",
+		contracts = true,
+		gnomeHp = 40,
+		gnomeLife = 14,
+		upgrades = {
+			{ cost = 130, damage = 7, gnomeHp = 55 },
+			{ cost = 190, reach = 17, gnomeLife = 18 },
+			{ cost = 280, damage = 10, gnomeHp = 80 },
+		},
+	},
+	-- Enemies stop to hit it and archers aim at it until it breaks.
+	DecoyDummy = {
+		displayName = "Decoy Dummy",
+		order = 17.95,
+		starter = false,
+		price = 160,
+		family = "Summoning",
+		surfaces = { "Floor" },
+		kind = "Summon",
+		element = "Physical",
+		cost = 80,
+		size = 1,
+		height = 4,
+		reach = 5,
+		color = Color3.fromRGB(205, 170, 105),
+		cooldown = 0,
+		windup = 0,
+		damage = 0,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		sound = "FlowerChime",
+		shot = "Pulse",
+		decoy = true,
+		smashable = true,
+		hp = 150,
+		upgrades = {
+			{ cost = 60, hp = 220 },
+			{ cost = 90, hp = 320 },
+			{ cost = 140, hp = 460 },
+		},
+	},
 	-- Curses whoever is in reach: little damage, the three jinxes in turn. An Inscription fixes it to one.
 	JinxSigil = {
 		displayName = "Jinx Sigil",
@@ -1648,6 +1713,58 @@ Config.TOWER_ZONE_HEADROOM = 8
 -- Support auras (AuraService): each further Mana Crystal over a defense counts this much of the one before; a Bounty
 -- on an elite pays `bountyElite` times its coins; at most `bountyWaveCap` enemies carry a Bounty per wave, team-wide.
 Config.SUPPORT = table.freeze({ crystalFalloff = 0.5, bountyElite = 3, bountyWaveCap = 12 })
+-- Summons: `tick` seconds per step, `teamCap` gnomes out for the team, `contractWait` seconds to pick before
+-- `defaultContract`, gnome `speed` and `gnomeRadius`, `spawnGap` studs from the Hut's side, `jinxedAfter` how much
+-- further a Jinxer looks for an enemy without its status. A boss stands for a Lure `bossHold` seconds, then ignores
+-- Lures for `bossGap`.
+Config.SUMMON = table.freeze({
+	tick = 0.25,
+	teamCap = 8,
+	contractWait = 12,
+	defaultContract = "Brawlers" :: Types.ContractId,
+	contractIds = table.freeze({ "Brawlers", "Slingshot", "Jinxer" }) :: { string },
+	speed = 13,
+	gnomeRadius = 1,
+	spawnGap = 2,
+	jinxedAfter = 1000,
+	bossHold = 2.5,
+	bossGap = 10,
+})
+local CONTRACTS: { [string]: Types.ContractStats } = {
+	Brawlers = {
+		displayName = "Brawlers",
+		line = "2 melee gnomes, hold enemies up",
+		count = 2,
+		hp = 1,
+		damage = 1,
+		interval = 0.9,
+		reach = 3,
+		walks = true,
+		stops = true,
+	},
+	Slingshot = {
+		displayName = "Slingshot",
+		line = "1 fragile gnome, steady shots",
+		count = 1,
+		hp = 0.6,
+		damage = 2.5,
+		interval = 1.1,
+		walks = false,
+		stops = false,
+	},
+	Jinxer = {
+		displayName = "Jinxer",
+		line = "1 caster, curses enemies",
+		count = 1,
+		hp = 0.7,
+		damage = 0.3,
+		interval = 4,
+		walks = false,
+		stops = false,
+		statuses = { "Exposed", "Hushed" },
+	},
+}
+Config.CONTRACTS = table.freeze(CONTRACTS)
 -- Studs past its target a piercing tower shot (Piercing) goes on, hitting enemies on that line.
 Config.PIERCE_REACH = 10
 -- Ricochet towers: `range` = studs between bodies a bounce can jump, `gap` = seconds per bounce, `splitDamage` = a

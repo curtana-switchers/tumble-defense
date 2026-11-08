@@ -418,7 +418,36 @@ export type DefenseId = string
 -- See DESIGN.md, Defenses. A trap fires on enemies in its trigger zone; a tower picks a target in range; a
 -- block only stands in the way (Barricade, Thorn Hedge).
 -- An aura works on whoever is in its zone all the time (AuraService).
-export type DefenseKind = "Trap" | "Tower" | "Block" | "Aura"
+-- A summon sends out gnomes or draws enemies' attention (SummonService).
+export type DefenseKind = "Trap" | "Tower" | "Block" | "Aura" | "Summon"
+
+-- A Gnome Hut's job (Config.CONTRACTS): `count` gnomes each batch, with `hp` and `damage` times the Hut's and an
+-- attack every `interval`. `reach` (nil: the Hut's whole zone) is how close they must be, `walks` lets them go to
+-- an enemy, `stops` makes a melee enemy that reaches one stand and fight it, `statuses` are given in turn.
+export type ContractId = "Brawlers" | "Slingshot" | "Jinxer"
+export type ContractStats = {
+	displayName: string,
+	line: string,
+	count: number,
+	hp: number,
+	damage: number,
+	interval: number,
+	reach: number?,
+	walks: boolean,
+	stops: boolean,
+	statuses: { string }?,
+}
+
+-- Something enemies go for instead of players (SummonService): where it is, how wide, whether Ranged enemies aim
+-- at it (`decoy`), whether melee enemies stop for it (`stops`), and what a blow does to it. Shared and changing.
+export type Lure = {
+	position: Vector3,
+	radius: number,
+	decoy: boolean,
+	stops: boolean,
+	dead: boolean,
+	hit: (damage: number) -> (),
+}
 
 -- Which enemy in range a tower attacks: the one furthest along the path, the one with the most HP, or the
 -- nearest.
@@ -578,6 +607,12 @@ export type DefenseStats = {
 	-- Enemies it tags per wave, and the coins each pays when killed (Bounty Board).
 	bounties: number?,
 	bountyCoins: number?,
+	-- Summons only (SummonService). Gnome Hut: picks a Contract; `cooldown` between batches, `damage` per gnome hit.
+	contracts: boolean?,
+	gnomeHp: number?,
+	gnomeLife: number?,
+	-- Decoy Dummy: enemies go for it (give it `smashable` and `hp`).
+	decoy: boolean?,
 	-- Towers only; "First" when nil.
 	target: TargetMode?,
 	-- Towers only: each shot also hits this many enemies in range in all, the next ones by its `target` mode.
@@ -654,6 +689,8 @@ export type DefenseTier = {
 	cooldownCut: number?,
 	bounties: number?,
 	bountyCoins: number?,
+	gnomeHp: number?,
+	gnomeLife: number?,
 }
 
 -- A placed defense's body (BuildRules.bodyOf), for enemies that attack defenses.
