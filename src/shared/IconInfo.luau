@@ -74,6 +74,7 @@ local INFO: { [string]: Info } = {
 	Dare = { name = "Dare", text = "Harder waves for the whole team, for a reward" },
 	-- Menus.
 	Gift = { name = "Reward track", text = "What each account level pays" },
+	Chest = { name = "Rewards", text = "What your runs and levels earned, waiting to be claimed" },
 	Lock = { name = "Unlocks", text = "Unlock weapons and traps for good" },
 	Medal = { name = "Awards", text = "Achievements and titles" },
 	Palette = { name = "Cosmetics", text = "Confetti, Core skins and skins for your weapons and traps" },

@@ -1,14 +1,14 @@
 --!strict
--- Lobby screen (phone-first): a grid of picture tiles in the top left (Track, Unlocks, Awards, Style, Shop, Daily,
--- Season, Stats, Loadout) with red badges (BadgeRules), Cogs and the build's version under it, then the XP boosts running (the XP
+-- Lobby screen (phone-first): a grid of picture tiles in the top left (Rewards, Track, Unlocks, Awards, Style, Shop,
+-- Daily, Season, Stats, Loadout) with red badges (BadgeRules; Rewards: the claims waiting, RewardsPanel), Cogs and the build's version under it, then the XP boosts running (the XP
 -- Boost's minutes left, a watched ad's doubled next run: BoostRules.ATTR) and, while Roblox has a rewarded ad for the
 -- player (AdAvailability) and no doubled run waits, a button watching one (RequestAdXpRun), and the account level and XP bar
 -- along the bottom. Track opens the reward track menu ([R], phone-first): a sideways row of picture tiles, one per
 -- track level with what it pays (a cog, a title's medal, a cosmetic's palette or a pick's gift), the reached ones green and ticked,
 -- the next one rimmed and tagged, opening scrolled to it; the header shows the level and XP. The others open the unlock viewer ([U], UnlockMenu),
 -- achievements and titles ([K], AchievementMenu), cosmetics ([J], CosmeticMenu), the Shop ([B], ShopMenu), daily goals ([G], DailyMenu), the season pass ([M], SeasonMenu), stats ([L], StatsMenu) and the
--- loadout menu (LoadoutMenu); kiosks in the lobby open them too (`open`). Rewards not accepted (RewardsPanel), then the level pick (PickMenu), open by themselves whenever one waits and no other menu is
--- open. A locked form tapped in the loadout menu opens the unlock viewer on it (`openUnlock`). Each menu covers the screen behind it (Ui.backdrop), the tiles and the top right bar
+-- loadout menu (LoadoutMenu); kiosks in the lobby open them too (`open`). The level pick (PickMenu) opens by itself whenever one waits and no
+-- other menu is open. A locked form tapped in the loadout menu opens the unlock viewer on it (`openUnlock`). Each menu covers the screen behind it (Ui.backdrop), the tiles and the top right bar
 -- included. Opening a badged tile tells the server (RequestMarkSeen), which clears its badge.
 -- Reads the player attributes AccountRules.ATTR, BadgeRules.ATTR, UnlockRules.ATTR, AchievementRules.ATTR and
 -- DailyRules.ATTR. It steps aside while the party card shows (`setHidden`). One menu at a time: the loadout menu closes these and they close it.
@@ -73,6 +73,7 @@ local STATE_HEIGHT = 20
 
 -- Each tile: its menu's name, label and icon, left to right, top to bottom.
 local TILES: { { name: string, label: string, icon: Icons.Kind } } = {
+	{ name = "Rewards", label = "Rewards", icon = "Chest" },
 	{ name = "Track", label = "Track", icon = "Gift" },
 	{ name = "Unlocks", label = "Unlocks", icon = "Lock" },
 	{ name = "Achievements", label = "Awards", icon = "Medal" },
@@ -347,7 +348,6 @@ function LobbyHud.start()
 	end
 	-- Menus that open by themselves while they wait, first first.
 	local autoMenus = {
-		{ name = "Rewards", waiting = rewards.waiting },
 		{ name = "Pick", waiting = pick.waiting },
 	}
 
@@ -362,6 +362,9 @@ function LobbyHud.start()
 			Sounds.menu(true)
 		elseif not which and wasOpen then
 			Sounds.menu(false)
+		end
+		if menus.Rewards.frame.Visible and which ~= "Rewards" then
+			rewards.closed()
 		end
 		for name, entry in menus do
 			entry.frame.Visible = name == which
@@ -410,6 +413,7 @@ function LobbyHud.start()
 			daily.close,
 			season.close,
 			statsMenu.close,
+			rewards.close,
 		}
 	do
 		button.Activated:Connect(function()
@@ -454,6 +458,7 @@ function LobbyHud.start()
 			end
 		end
 		Ui.highlight(tiles.Loadout.button, LoadoutMenu.isOpen())
+		tiles.Rewards.setBadge(rewards.badge())
 		local left = number(player:GetAttribute(BoostRules.ATTR.XpBoostUntil)) - workspace:GetServerTimeNow()
 		local adRun = player:GetAttribute(BoostRules.ATTR.AdXpRun) == true
 		local parts = {}

@@ -121,8 +121,10 @@ Remotes.NAMES = table.freeze({
 	-- Server to client only: (dummy: Model, amount, element, crit, status, knocked) a lobby training dummy took a
 	-- hit of `amount` (0 with only a `status` StatusId or a knock), for its pop-up and wobble (TrainingDummies).
 	"TrainingHit",
-	-- () Either place: the player accepted their rewards inbox (RewardRules); it empties.
+	-- () Either place: the player closed their rewards inbox (RewardRules); what it showed is seen, claims stay.
 	"RequestAcceptRewards",
+	-- (id: number?) Either place: claim one waiting payout of the rewards inbox (all for nil; AccountLevel.claim).
+	"RequestClaimRewards",
 } :: { string })
 
 -- Remotes that exist only in a test build (Config.TEST_BUILD).

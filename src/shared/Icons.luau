@@ -28,6 +28,7 @@ export type Kind =
 	| "Boon"
 	| "Dare"
 	| "Gift"
+	| "Chest"
 	| "Lock"
 	| "Medal"
 	| "Palette"
@@ -462,6 +463,23 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			s(0.5, 0.36, 0.86, 0.2, COLOR.Bad, 0.2),
 		},
 		details = { s(0.5, 0.6, 0.14, 0.64, COLOR.Coin), s(0.5, 0.36, 0.86, 0.06, Color3.fromRGB(200, 90, 74)) },
+	},
+	-- A wooden chest with brass bands and a gold lock, gold coins heaped over its lid (the rewards inbox).
+	Chest = {
+		filled = {
+			circle(0.32, 0.3, 0.3, COLOR.Coin),
+			circle(0.56, 0.24, 0.32, COLOR.Coin),
+			circle(0.74, 0.32, 0.26, COLOR.Coin),
+			s(0.5, 0.44, 0.86, 0.22, PLANK, 0.35),
+			s(0.5, 0.7, 0.86, 0.4, PLANK, 0.12),
+		},
+		details = {
+			s(0.26, 0.6, 0.08, 0.6, COLOR.BrassDark),
+			s(0.74, 0.6, 0.08, 0.6, COLOR.BrassDark),
+			s(0.5, 0.54, 0.86, 0.05, COLOR.BrassDark),
+			s(0.5, 0.58, 0.16, 0.2, COLOR.Coin, 0.2),
+			circle(0.5, 0.6, 0.06, COLOR.Ink),
+		},
 	},
 	-- A brass padlock (unlocks).
 	Lock = {

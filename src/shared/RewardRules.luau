@@ -2,12 +2,19 @@
 -- The rewards inbox: what runs banked (form XP, account XP and Cogs with the reward track levels reached, season XP)
 -- that the player hasn't seen in the lobby yet (playtest 2026-11-05). The rewards are already saved; the inbox only
 -- says what to show. Saved in the profile (`rewards`, Common.RewardInbox) and mirrored as the player attribute
--- ATTR.Rewards (JSON). The end screen shows it (RewardsView); the lobby's rewards panel shows it with an Accept, which
--- empties it (RequestAcceptRewards). Several runs merge: gains add up, saved totals take the latest. Pure logic.
+-- ATTR.Rewards (JSON). The end screen shows it (RewardsView); the lobby's rewards panel shows it, and Close there
+-- marks it seen (RequestAcceptRewards: `seen`). Several runs merge: gains add up, saved totals take the latest.
+-- Claims (user chose 2026-11-07): the run Cogs and the reward track's payouts (Cogs, titles, cosmetics) are not paid
+-- when banked but wait in `claims` until the player claims them in the lobby (RequestClaimRewards, AccountLevel);
+-- XP still counts at once. Pure logic.
 local HttpService = game:GetService("HttpService")
 
 local AccountRules = require(script.Parent.AccountRules)
+local Config = require(script.Parent.Config)
 local LevelRules = require(script.Parent.LevelRules)
+
+-- A payout waiting to be claimed: a run's Cogs (`level` nil) or a reward track level's.
+export type Claim = { id: number, cogs: number, level: number?, title: string?, cosmetic: string? }
 
 export type Inbox = {
 	-- Runs merged in (0: empty).
@@ -23,6 +30,9 @@ export type Inbox = {
 	season: number,
 	seasonFrom: number,
 	seasonXp: number,
+	-- Payouts waiting to be claimed, oldest first, and the id the next one gets.
+	claims: { Claim },
+	nextId: number,
 }
 
 local RewardRules = {}
@@ -43,10 +53,85 @@ function RewardRules.empty(): Inbox
 		season = 0,
 		seasonFrom = 0,
 		seasonXp = 0,
+		claims = {},
+		nextId = 1,
 	}
 end
 
--- Nothing to show: no XP, Cogs, levels or season XP gained.
+-- At most this many claims wait; past it the oldest run Cogs merge into the next ones (a save stays small).
+RewardRules.MAX_CLAIMS = 40
+
+-- Adds a payout to `inbox`'s claims (nothing when it pays nothing). Returns it.
+function RewardRules.hold(inbox: Inbox, cogs: number, level: number?, title: string?, cosmetic: string?): Claim?
+	cogs = math.max(0, math.floor(cogs))
+	if cogs <= 0 and not title and not cosmetic then
+		return nil
+	end
+	local claim: Claim = { id = inbox.nextId, cogs = cogs, level = level, title = title, cosmetic = cosmetic }
+	inbox.nextId += 1
+	table.insert(inbox.claims, claim)
+	while #inbox.claims > RewardRules.MAX_CLAIMS do
+		local merged = false
+		for i = 1, #inbox.claims - 1 do
+			local a = inbox.claims[i]
+			if a.level == nil and not a.title and not a.cosmetic then
+				local b = inbox.claims[i + 1]
+				b.cogs += a.cogs
+				table.remove(inbox.claims, i)
+				merged = true
+				break
+			end
+		end
+		if not merged then
+			break
+		end
+	end
+	return claim
+end
+
+-- Takes claim `id` (every claim for nil) out of `inbox`. Returns what was taken.
+function RewardRules.take(inbox: Inbox, id: number?): { Claim }
+	if id == nil then
+		local all = inbox.claims
+		inbox.claims = {}
+		return all
+	end
+	for i, claim in inbox.claims do
+		if claim.id == id then
+			table.remove(inbox.claims, i)
+			return { claim }
+		end
+	end
+	return {}
+end
+
+-- The inbox with what was shown cleared and the claims kept (seen).
+function RewardRules.seen(inbox: Inbox): Inbox
+	local fresh = RewardRules.empty()
+	fresh.claims, fresh.nextId = inbox.claims, inbox.nextId
+	return fresh
+end
+
+-- A claim's heading ("Run" or "Level 5") and what it pays ("120 Cogs · Title: Keep Defender").
+function RewardRules.describe(claim: Claim): (string, string)
+	local parts = {}
+	if claim.cogs > 0 then
+		table.insert(parts, `{claim.cogs} Cogs`)
+	end
+	if claim.title then
+		table.insert(parts, `Title: {Config.TITLES[claim.title] or claim.title}`)
+	end
+	if claim.cosmetic then
+		local cosmetic = Config.COSMETICS[claim.cosmetic]
+		table.insert(
+			parts,
+			if cosmetic then `{Config.COSMETIC_KINDS[cosmetic.kind].name}: {cosmetic.name}` else claim.cosmetic
+		)
+	end
+	return if claim.level then `Level {claim.level}` else "Run", table.concat(parts, " · ")
+end
+
+-- Nothing to show: no XP, Cogs, levels or season XP gained (claims aside).
 function RewardRules.isEmpty(inbox: Inbox): boolean
 	if inbox.accountGained > 0 or inbox.cogs > 0 or #inbox.levels > 0 or inbox.seasonXp > inbox.seasonFrom then
 		return false
@@ -182,12 +267,37 @@ function RewardRules.clean(value: unknown): Inbox
 		end
 	end
 	inbox.season, inbox.seasonFrom, inbox.seasonXp = number(raw.season), number(raw.seasonFrom), number(raw.seasonXp)
+	if type(raw.claims) == "table" then
+		for _, claim in raw.claims :: { unknown } do
+			if type(claim) == "table" then
+				local c = claim :: { [string]: unknown }
+				local id = number(c.id)
+				local level = number(c.level)
+				local held = RewardRules.hold(
+					inbox,
+					number(c.cogs),
+					if level > 0 then level else nil,
+					if type(c.title) == "string" then c.title else nil,
+					if type(c.cosmetic) == "string" then c.cosmetic else nil
+				)
+				if held and id > 0 then
+					held.id = id
+				end
+			end
+		end
+	end
+	-- Ids stay unique: the next one past every kept one.
+	local nextId = math.max(1, number(raw.nextId))
+	for _, claim in inbox.claims do
+		nextId = math.max(nextId, claim.id + 1)
+	end
+	inbox.nextId = nextId
 	return inbox
 end
 
--- For ATTR.Rewards: JSON, or nil when empty.
+-- For ATTR.Rewards: JSON, or nil when empty with nothing to claim.
 function RewardRules.encode(inbox: Inbox): string?
-	return if RewardRules.isEmpty(inbox) then nil else HttpService:JSONEncode(inbox)
+	return if RewardRules.isEmpty(inbox) and #inbox.claims == 0 then nil else HttpService:JSONEncode(inbox)
 end
 
 function RewardRules.decode(value: unknown): Inbox

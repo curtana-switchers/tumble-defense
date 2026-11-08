@@ -1,10 +1,12 @@
 --!strict
 -- Each player's account level (AccountRules) from the XP saved in their profile (Profiles, `accountXp`): mirrored
 -- to clients in the player attributes AccountRules.ATTR.Xp and ATTR.Cogs when the profile loads, and raised by
--- `bank`, which also pays the reward track for every level reached (Cogs, titles, cosmetics). `trackPaid` in the
--- profile is the last level paid, so a level is never paid twice, and a level reached but not paid (e.g. a track
--- entry added later) is paid at the next bank. `bank` also adds the run's Cogs; `grantCogs` adds others
--- (achievements); `spendCogs` takes them (unlocks). A title the track pays is mirrored through Titles, a cosmetic
+-- `bank`, which also puts the reward track's payout for every level reached (Cogs, titles, cosmetics) in the rewards
+-- inbox to claim (RewardInbox.hold; user chose 2026-11-07). `trackPaid` in the profile is the last level held, so a
+-- level is never held twice, and a level reached but not held (e.g. a track entry added later) is held when the
+-- profile loads or at the next bank. `bank` holds the run's Cogs the same way; the lobby's rewards panel claims them
+-- (RequestClaimRewards: one claim's id, or none for all), which pays them (`claim`). `grantCogs` adds other Cogs
+-- at once (achievements, goals); `spendCogs` takes them (unlocks). A title a claim pays is mirrored through Titles, a cosmetic
 -- through Cosmetics. `onBanked` listeners hear the XP each bank was given (before the early levels' rounding), for
 -- the season pass.
 -- Studio: ServerStorage.DebugAccountXp (player, xp, cogs?) banks XP and Cogs as a finished run's.
@@ -13,10 +15,13 @@ local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
+local Validate = require(ReplicatedStorage.Shared.Validate)
 local Analytics = require(script.Parent.Analytics)
 local Cosmetics = require(script.Parent.Cosmetics)
 local Profiles = require(script.Parent.Profiles)
 local ProfileSchema = require(script.Parent.ProfileSchema)
+local RemoteService = require(script.Parent.RemoteService)
+local RewardInbox = require(script.Parent.RewardInbox)
 local Titles = require(script.Parent.Titles)
 
 local AccountLevel = {}
@@ -34,29 +39,19 @@ local function own(list: { string }, id: string?)
 	end
 end
 
--- Pays every track level of `data` past `trackPaid` up to its level. Returns what was paid.
-local function pay(player: Player, data: ProfileSchema.Data): { AccountRules.Reward }
+-- Holds every track level of `data` past `trackPaid` up to its level in the inbox to claim. Returns them.
+local function hold(player: Player, data: ProfileSchema.Data): { AccountRules.Reward }
 	local level = AccountRules.level(data.accountXp)
 	local rewards = AccountRules.rewards(data.trackPaid, level)
 	for _, reward in rewards do
-		data.cogs += reward.cogs
-		own(data.titles, reward.title)
-		own(data.cosmetics, reward.cosmetic)
-		Analytics.cogs(
-			player,
-			Enum.AnalyticsEconomyFlowType.Source,
-			reward.cogs,
-			data.cogs,
-			Enum.AnalyticsEconomyTransactionType.Gameplay,
-			`Level:{reward.level}`
-		)
+		RewardInbox.hold(player, reward.cogs, reward.level, reward.title, reward.cosmetic)
 		Analytics.event(player, "AccountLevel", reward.level)
 	end
 	data.trackPaid = math.max(data.trackPaid, level)
 	return rewards
 end
 
--- Adds `gained` account XP and `cogs` run Cogs to `player`'s profile and pays the levels it reaches. `run`: the XP
+-- Adds `gained` account XP to `player`'s profile and holds `cogs` run Cogs and the levels it reaches to claim. `run`: the XP
 -- is a finished run's, which below the early levels is one whole level (AccountRules.gain). Returns the Gain (nil
 -- when their profile isn't loaded or nothing was gained).
 function AccountLevel.bank(player: Player, gained: number, cogs: number, run: boolean?): AccountRules.Gain?
@@ -76,34 +71,14 @@ function AccountLevel.bank(player: Player, gained: number, cogs: number, run: bo
 	end
 	data.accountXp += gained
 	if cogs > 0 then
-		data.cogs += cogs
-		Analytics.cogs(
-			player,
-			Enum.AnalyticsEconomyFlowType.Source,
-			cogs,
-			data.cogs,
-			Enum.AnalyticsEconomyTransactionType.Gameplay,
-			"Run"
-		)
+		RewardInbox.hold(player, cogs)
 	end
-	local rewards = pay(player, data)
+	local rewards = hold(player, data)
 	mirror(player, data)
-	for _, reward in rewards do
-		if reward.title then
-			Titles.mirror(player, data)
-			break
-		end
-	end
-	for _, reward in rewards do
-		if reward.cosmetic then
-			Cosmetics.mirror(player, data)
-			break
-		end
-	end
 	return { xp = data.accountXp, gained = gained, cogs = cogs, rewards = rewards }
 end
 
--- Raises `player`'s saved XP to the start of level `level` (none taken away) and pays every level it reaches, as
+-- Raises `player`'s saved XP to the start of level `level` (none taken away) and holds every level it reaches, as
 -- `bank` does. Test tools: skips the tutorial levels. Returns the Gain (nil when their profile isn't loaded or they
 -- are already there).
 function AccountLevel.reach(player: Player, level: number): AccountRules.Gain?
@@ -120,11 +95,48 @@ function AccountLevel.reach(player: Player, level: number): AccountRules.Gain?
 		return nil
 	end
 	data.accountXp = xp
-	local rewards = pay(player, data)
+	local rewards = hold(player, data)
 	mirror(player, data)
-	Titles.mirror(player, data)
-	Cosmetics.mirror(player, data)
 	return { xp = data.accountXp, gained = gained, cogs = 0, rewards = rewards }
+end
+
+-- Pays `player`'s claim `id` from their inbox (every claim for nil): Cogs, titles, cosmetics. Returns the Cogs paid.
+function AccountLevel.claim(player: Player, id: number?): number
+	local data = Profiles.get(player)
+	if not data then
+		return 0
+	end
+	local paid, titled, dressed = 0, false, false
+	for _, claim in RewardInbox.take(player, id) do
+		if claim.cogs > 0 then
+			paid += claim.cogs
+			data.cogs += claim.cogs
+			Analytics.cogs(
+				player,
+				Enum.AnalyticsEconomyFlowType.Source,
+				claim.cogs,
+				data.cogs,
+				Enum.AnalyticsEconomyTransactionType.Gameplay,
+				if claim.level then `Level:{claim.level}` else "Run"
+			)
+		end
+		if claim.title then
+			own(data.titles, claim.title)
+			titled = true
+		end
+		if claim.cosmetic then
+			own(data.cosmetics, claim.cosmetic)
+			dressed = true
+		end
+	end
+	mirror(player, data)
+	if titled then
+		Titles.mirror(player, data)
+	end
+	if dressed then
+		Cosmetics.mirror(player, data)
+	end
+	return paid
 end
 
 -- Calls `listener` with the player and the XP whenever `bank` is given account XP.
@@ -174,8 +186,11 @@ end
 -- Call once, after Profiles.start.
 function AccountLevel.start()
 	Profiles.onLoaded(function(player, data)
-		pay(player, data)
+		hold(player, data)
 		mirror(player, data)
+	end)
+	RemoteService.listen("RequestClaimRewards", { Validate.optional(Validate.integer(1, 2 ^ 31)) }, function(player, id)
+		AccountLevel.claim(player, id :: number?)
 	end)
 	if RunService:IsStudio() then
 		local debugXp = Instance.new("BindableEvent")

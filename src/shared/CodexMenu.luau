@@ -67,7 +67,20 @@ local ICONS: { Group } = {
 	{ title = "PERKS", icons = { "Technique", "Infusion", "Synergy", "Specialization", "Boon", "Dare" } },
 	{
 		title = "MENUS",
-		icons = { "Gift", "Lock", "Medal", "Palette", "Calendar", "Season", "Map", "Chart", "Loadout", "Menu", "Gear" },
+		icons = {
+			"Chest",
+			"Gift",
+			"Lock",
+			"Medal",
+			"Palette",
+			"Calendar",
+			"Season",
+			"Map",
+			"Chart",
+			"Loadout",
+			"Menu",
+			"Gear",
+		},
 	},
 }
 
