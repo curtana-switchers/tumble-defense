@@ -258,8 +258,8 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 | Polearm | Spear ✓ | Fast thrusts, long reach, pierces a line | Pushes light enemies back |
 | | Halberd ✓ | Slow wide sweeps, cut + impact (the third is Heavy) | Sweeps groups into hazards |
 | Blunt | War Hammer ✓ | 3-hit chain: two quick blows, then a hard blow that Staggers, knockback | Strong vs Rusted |
-| | Maul | Slow overhead, high single-target and armor damage | Elite killer |
-| | Flail | Delayed-impact sweeps, wider than the hammer | Knocks groups into hazards |
+| | Maul ✓ | Slow overhead on the nearest enemy, Heavy (breaks armor), Staggers | Elite killer |
+| | Flail ✓ | Delayed-impact sweeps, wider than the hammer; the third Staggers | Knocks groups into hazards |
 | Bow | Longbow ✓ | Accurate, moderate rate, long range | Applies Marked |
 | | Shortbow | Fast light arrows, low damage | Fast status application |
 | | Volley Bow | Fan of arrows, strong close/mid, poor long | Vs groups pulled by Lodestone Rune |

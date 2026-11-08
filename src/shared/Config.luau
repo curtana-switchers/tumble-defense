@@ -1960,6 +1960,64 @@ Config.WEAPONS = {
 		strikeSound = "HammerSlam", -- no swing whoosh (playtest 2026-11-05)
 		hitSound = "HammerHit",
 	},
+	-- One slow two-handed slam on the nearest enemy, Heavy so it breaks armor: the Elite killer.
+	Maul = {
+		displayName = "Maul",
+		order = 2.3,
+		starter = false,
+		price = 250,
+		framework = "Blunt",
+		model = "Maul",
+		motion = "Slam",
+		element = "Heavy",
+		damage = 150,
+		interval = 1.8,
+		range = 8,
+		arc = 90,
+		knockback = 10,
+		lift = 6,
+		single = true,
+		strikes = { { at = 0.9, status = "Staggered" } },
+		color = Color3.fromRGB(150, 120, 200),
+		recoil = 2.5,
+		strikeSound = "MaulSlam",
+		hitSound = "MaulHit",
+	},
+	-- Wide sweeps whose ball lands just after the arm has swung, throwing groups (into hazards); the third hits hardest.
+	Flail = {
+		displayName = "Flail",
+		order = 2.6,
+		starter = false,
+		price = 250,
+		framework = "Blunt",
+		model = "Flail",
+		motion = "Sweep",
+		element = "Heavy",
+		damage = 28,
+		interval = 0.9,
+		range = 9,
+		arc = 200,
+		knockback = 34,
+		lift = 12,
+		strikes = { { at = 0.55 } },
+		strikeLag = 0.12,
+		chain = {
+			{},
+			{},
+			{
+				interval = 1.3,
+				strikes = { { at = 0.8, status = "Staggered" } },
+				damage = 48,
+				arc = 240,
+				knockback = 55,
+				lift = 18,
+			},
+		},
+		color = Color3.fromRGB(120, 200, 170),
+		recoil = 1.2,
+		strikeSound = "FlailWhoosh",
+		hitSound = "FlailHit",
+	},
 	-- Weak, quick punches and a sweep kick with a big knock, for fun.
 	Unarmed = {
 		displayName = "Unarmed",
@@ -3281,7 +3339,7 @@ Config.DAILY = table.freeze({
 -- `cogs` and `xp` account XP. Provisional (2026-11-03, for the user's review). A goal with `needs` is dealt only to
 -- a player whose forms can do it (2026-11-04 review): `needs` lists ways, and a way is met when the player owns at
 -- least one form of each of its lists (DailyRules.canDo).
-local KNOCKERS = { "SpringPad", "BatteringRam", "SwingingLog", "WarHammer", "Spear", "Halberd", "Greatsword" }
+local KNOCKERS = { "SpringPad", "BatteringRam", "SwingingLog", "WarHammer", "Spear", "Halberd", "Greatsword", "Flail" }
 -- Juggles count hits from different defenses while an enemy flies, so they need a knocking trap.
 local LAUNCHERS = { "SpringPad", "BatteringRam", "SwingingLog" }
 -- Reactions (STATUS_COMBOS): the Storm Cloud's rain and lightning alone, or a Frozen maker with a Heavy or Fire hit.
@@ -3295,6 +3353,8 @@ local REACTIONS = {
 			"StoneCrusher",
 			"SwingingLog",
 			"WarHammer",
+			"Maul",
+			"Flail",
 			"Halberd",
 			"DragonHead",
 			"HotCoals",
@@ -3872,6 +3932,9 @@ Config.SOUNDS = {
 	-- Greatsword and Twin Daggers (stand-ins: the sword's swish and hit, pitched).
 	GreatswordSwing = { id = "90698378197792", volume = 0.65, pitch = 0.62 },
 	DaggerStab = { id = "90698378197792", volume = 0.25, pitch = 1.6 },
+	-- Maul and Flail (stand-ins: the hammer's slam and hit, the sword's swish, pitched).
+	MaulSlam = { id = "70986592231160", volume = 0.85, pitch = 0.7 },
+	FlailWhoosh = { id = "90698378197792", volume = 0.55, pitch = 0.8 },
 	SwordWhack = { id = "116848640384306", volume = 0.6, pitch = 1 },
 	WandZap = { id = "131769328240982", volume = 0.25, pitch = 1 },
 	BowTwang = { id = "90381682846702", volume = 0.5, pitch = 1 },
@@ -3915,6 +3978,8 @@ Config.SOUNDS = {
 	SwordHit = { id = "116597204661969", volume = 1.1, pitch = 1 },
 	SpearHit = { id = "116597204661969", volume = 1, pitch = 1.25 },
 	HalberdHit = { id = "116597204661969", volume = 1.2, pitch = 0.75 },
+	MaulHit = { id = "127350242225570", volume = 1.3, pitch = 0.7 },
+	FlailHit = { id = "127350242225570", volume = 1, pitch = 0.9 },
 	GreatswordHit = { id = "116597204661969", volume = 1.25, pitch = 0.65 },
 	DaggerHit = { id = "116597204661969", volume = 0.5, pitch = 1.5 },
 	WandHit = { id = "102484375402560", volume = 0.7, pitch = 1 },

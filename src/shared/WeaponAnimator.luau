@@ -7,7 +7,8 @@
 -- then chops overhead off a hop. Thrust: the spear drawn back at the hip drives straight out along the arm. Sweep:
 -- the Slash swipes with the halberd, the third wound up wider; both polearms keep the left hand on the haft
 -- (`holdHaft`), as the Greatsword does on the same sweeps. Stab: a dagger in each hand (the second kept in the left
--- hand by `holdOffHand`), a right stab, a left stab, then both slashing down across the body. Punch: a boxer's guard with both fists by the chin, then a left jab and a right
+-- hand by `holdOffHand`), a right stab, a left stab, then both slashing down across the body. Slam: the War Hammer's
+-- hard blow with both hands on the Maul. The Flail sweeps too, its ball free on the chain (`swingFlail`). Punch: a boxer's guard with both fists by the chin, then a left jab and a right
 -- cross that lunge out at full reach and a low right sweep kick that spins the body around the left foot with
 -- the arms flung out. Throw: the arm cocks back over the shoulder and whips forward. Shoot: the right arm
 -- pitches with the aim (the user's own camera; other players' AimPitch, held for AIM_HOLD seconds after a shot)
@@ -112,6 +113,11 @@ local HAMMER_BOUNCE: Pose = crouch({
 	lean = 15,
 	twist = 5,
 }, 10)
+
+-- The Maul's long haft: raised nearly straight up (the hammer's bent elbow would drop its head behind the back) and
+-- resting with the right hand well in, where the left can reach the wrap.
+local MAUL_RAISED: Pose = crouch({ right = Vector3.new(125, 0, 5), elbow = 10, lean = -20, twist = 0 }, 0, 0.35)
+local MAUL_REST: Pose = { right = Vector3.new(55, 0, -45), elbow = 55, lean = 0, twist = 0 }
 
 -- Fists by the chin, elbows tucked in front of the ribs.
 local GUARD_RIGHT = Vector3.new(50, 30, -45)
@@ -314,6 +320,16 @@ local MOVES: { [string]: { Move } } = {
 		{ set = STAB_LEFT_SET, land = STAB_LEFT, over = STAB_LEFT_BACK, rest = DAGGER_REST, recover = 0.12 },
 		{ set = CROSS_CUT_SET, land = CROSS_CUT, over = CROSS_CUT_THROUGH, rest = DAGGER_REST, recover = 0.2 },
 	},
+	Slam = {
+		{
+			wind = HAMMER_DIP,
+			set = MAUL_RAISED,
+			land = HAMMER_SLAM,
+			over = HAMMER_BOUNCE,
+			rest = MAUL_REST,
+			recover = 0.6,
+		},
+	},
 	Throw = { { set = THROW_COCKED, land = THROW_RELEASE, rest = THROW_REST, recover = 0.3 } },
 	Cast = { { set = CAST_SET, land = CAST_FLICK, over = CAST_OVER, rest = CAST_REST, recover = 0.2 } },
 }
@@ -366,8 +382,15 @@ local ELBOW_MAX = 150
 local MOVING_SPEED = 2
 local LEGS_EASE = 12
 
+-- Share of its speed a Flail's ball keeps each frame, and the longest frame it simulates.
+local FLAIL_KEEP = 0.97
+local FLAIL_MAX_STEP = 1 / 30
+
 local WeaponAnimator = {}
 
+-- Each player's Flail ball, in world space, now and last frame.
+type FlailBall = { ball: Vector3, previous: Vector3 }
+local flails: { [Player]: FlailBall } = {}
 local localAttackAt = -math.huge
 local localStep: number? = nil
 -- Each player's current arm pitch in degrees, eased toward their aim.
@@ -670,6 +693,29 @@ local function holdOffHand(character: Model, tool: Tool)
 	end
 end
 
+-- Swings the ball of `player`'s Flail on its chain: it keeps its speed, falls, and is held at the chain's length from
+-- the handle, so it trails the arm and whips through after it. Client-side only, each client swinging its own copy.
+local function swingFlail(player: Player, tool: Tool, dt: number)
+	local handle = tool:FindFirstChild("Handle")
+	if not handle or not handle:IsA("BasePart") then
+		return
+	end
+	local length = WeaponModel.FLAIL_LENGTH
+	local tip = handle.CFrame * WeaponModel.FLAIL_TIP
+	local start = tip + handle.CFrame.LookVector * length
+	local state: FlailBall = flails[player] or { ball = start, previous = start }
+	flails[player] = state
+	if (state.ball - tip).Magnitude > length * 3 then
+		state.ball, state.previous = start, start
+	end
+	local step = math.min(dt, FLAIL_MAX_STEP)
+	local moved = (state.ball - state.previous) * FLAIL_KEEP + Vector3.new(0, -workspace.Gravity * step * step, 0)
+	state.previous = state.ball
+	local out = state.ball + moved - tip
+	state.ball = tip + (if out.Magnitude > 0 then out.Unit else -Vector3.yAxis) * length
+	WeaponModel.poseFlail(tool, handle.CFrame:PointToObjectSpace(state.ball))
+end
+
 -- Shows or hides `player`'s held tool (only on this client).
 local function hideTool(player: Player, character: Model, hide: boolean)
 	local found: Instance? = if hide then character:FindFirstChild(WeaponModel.TOOL_NAME) else hiddenTools[player]
@@ -798,7 +844,7 @@ local function animate(player: Player, now: number, dt: number)
 		end
 		local keys = byStep[step]
 		if not keys then
-			local windup = WeaponRules.link(stats, step).strikes[1].at
+			local windup = WeaponRules.link(stats, step).strikes[1].at - (stats.strikeLag or 0)
 			keys = keysOf(moves[(step - 1) % #moves + 1], windup)
 			byStep[step] = keys
 		end
@@ -838,6 +884,9 @@ local function animate(player: Player, now: number, dt: number)
 	end
 	if model == "Daggers" and tool:IsA("Tool") then
 		holdOffHand(character, tool)
+	end
+	if model == "Flail" and tool:IsA("Tool") then
+		swingFlail(player, tool, dt)
 	end
 	if model == "Crossbow" and tool and tool:IsA("Tool") then
 		local draw = drawOf(WeaponRules.link(stats, step), sinceAttack)
@@ -882,6 +931,7 @@ function WeaponAnimator.start()
 	Players.PlayerRemoving:Connect(function(player)
 		pitches[player] = nil
 		draws[player] = nil
+		flails[player] = nil
 		walking[player] = nil
 		emoteEnded[player] = nil
 		hiddenTools[player] = nil

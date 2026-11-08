@@ -58,6 +58,11 @@ for id, stats in Config.WEAPONS do
 		stats.thrust == nil or Config.WEAPON_FRAMEWORKS[stats.framework].hit == "Arc",
 		`{id}: only an Arc weapon thrusts`
 	)
+	assert(
+		not stats.single or Config.WEAPON_FRAMEWORKS[stats.framework].hit == "Arc",
+		`{id}: only an Arc weapon hits a single target`
+	)
+	assert((stats.strikeLag or 0) < stats.strikes[1].at or not stats.strikeLag, `{id}: strikeLag past its strike`)
 	if Config.WEAPON_FRAMEWORKS[stats.framework].hit == "Thrown" then
 		assert(#stats.strikes == 1 and stats.chain == nil, `{id}: a Thrown weapon throws once per attack`)
 		assert(stats.bounces and stats.bounceReach, `{id}: a Thrown weapon needs bounces and a bounceReach`)

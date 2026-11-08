@@ -378,6 +378,7 @@ WeaponModel.LEFT_GRIP = table.freeze({
 	Spear = Vector3.new(0, 0, 2.7),
 	Halberd = Vector3.new(0, 0, 2.7),
 	Greatsword = Vector3.new(0, 0, 0.55),
+	Maul = Vector3.new(0, 0, -0.6),
 } :: { [string]: Vector3 })
 
 -- A long haft with a leather wrap along its back half, a brass socket and band, and a leaf-shaped head at -Z. Its
@@ -555,8 +556,109 @@ function WeaponModel.poseOffHand(tool: Tool, at: CFrame)
 	place(tool, "OffHand", at)
 end
 
--- The held Tool for `stats`: a hammer, a crossbow, a sword, a greatsword, twin daggers, a wand, a bow, a boomerang, a
--- spear or a halberd, or nothing for fists.
+-- A long haft with a long leather wrap (both hands) and a brass pommel; a huge iron block at the end, plated on both
+-- striking faces (+-Y, as the hammer). Held at the wrap's lower end at the hammer's angle.
+local function buildMaul(tool: Tool, handle: Part, stats: Types.WeaponStats)
+	handle.Size = Vector3.new(0.4, 0.4, 4.6)
+	handle.Color = DARK_WOOD
+	handle.Material = Enum.Material.Wood
+	attach(
+		handle,
+		"Wrap",
+		Vector3.new(2, 0.6, 0.6),
+		LEATHER,
+		CFrame.new(0, 0, -0.9) * ALONG_Z,
+		Enum.Material.Fabric,
+		Enum.PartType.Cylinder
+	)
+	attach(handle, "Pommel", Vector3.one * 0.6, BRASS, CFrame.new(0, 0, -2.4), Enum.Material.Metal, Enum.PartType.Ball)
+	attach(
+		handle,
+		"Head",
+		Vector3.new(1.8, 2.5, 1.8),
+		darken(stats.color, 0.2),
+		CFrame.new(0, 0, 2),
+		Enum.Material.Metal
+	)
+	for _, side in { -1, 1 } do
+		attach(
+			handle,
+			"Face",
+			Vector3.new(2.1, 0.35, 2.1),
+			stats.color,
+			CFrame.new(0, side * 1.3, 2),
+			Enum.Material.Metal
+		)
+	end
+	attach(handle, "Band", Vector3.new(1.95, 0.3, 1.95), BRASS, CFrame.new(0, 0, 2), Enum.Material.Metal)
+	tool.Grip = CFrame.new(0, 0, -1.4) * CFrame.fromOrientation(math.rad(-60), math.rad(180), 0)
+end
+
+-- Where the Flail's chain starts (the top of its handle, in the Handle's space) and how long it is.
+WeaponModel.FLAIL_TIP = Vector3.new(0, 0, -1.25)
+WeaponModel.FLAIL_LENGTH = 2.4
+local FLAIL_LINKS = 4
+
+-- Moves the Flail's ball to `ball` (in the Handle's space) and strings its chain from the handle to it.
+function WeaponModel.poseFlail(tool: Tool, ball: Vector3)
+	place(tool, "Ball", CFrame.new(ball))
+	local tip = WeaponModel.FLAIL_TIP
+	for i = 1, FLAIL_LINKS do
+		place(tool, `Link{i}`, CFrame.lookAt(tip:Lerp(ball, (i - 0.5) / FLAIL_LINKS), ball))
+	end
+end
+
+-- A leather handle with a brass pommel and ring, a chain, and a spiked iron ball. Held like the sword; the ball
+-- hangs free (WeaponAnimator swings it each frame).
+local function buildFlail(tool: Tool, handle: Part, stats: Types.WeaponStats)
+	handle.Size = Vector3.new(0.32, 0.32, 2.2)
+	handle.Color = LEATHER
+	handle.Material = Enum.Material.Fabric
+	attach(handle, "Pommel", Vector3.one * 0.5, BRASS, CFrame.new(0, 0, 1.15), Enum.Material.Metal, Enum.PartType.Ball)
+	attach(
+		handle,
+		"Ring",
+		Vector3.one * 0.45,
+		BRASS,
+		CFrame.new(WeaponModel.FLAIL_TIP),
+		Enum.Material.Metal,
+		Enum.PartType.Ball
+	)
+	for i = 1, FLAIL_LINKS do
+		attach(
+			handle,
+			`Link{i}`,
+			Vector3.new(0.16, 0.16, WeaponModel.FLAIL_LENGTH / FLAIL_LINKS * 0.85),
+			STEEL,
+			CFrame.identity,
+			Enum.Material.Metal
+		)
+	end
+	local ball = attach(
+		handle,
+		"Ball",
+		Vector3.one * 1.3,
+		darken(stats.color, 0.3),
+		CFrame.identity,
+		Enum.Material.Metal,
+		Enum.PartType.Ball
+	)
+	for _, axis in { Vector3.xAxis, -Vector3.xAxis, Vector3.yAxis, -Vector3.yAxis, Vector3.zAxis, -Vector3.zAxis } do
+		attach(
+			ball,
+			"Spike",
+			Vector3.one * 0.42,
+			stats.color,
+			CFrame.new(axis * 0.68) * CFrame.Angles(math.pi / 4, math.pi / 4, 0),
+			Enum.Material.Metal
+		)
+	end
+	WeaponModel.poseFlail(tool, WeaponModel.FLAIL_TIP + Vector3.new(0, 0, -WeaponModel.FLAIL_LENGTH))
+	tool.Grip = CFrame.new(0, 0, 0.5) * CFrame.Angles(math.rad(-90), 0, 0)
+end
+
+-- The held Tool for `stats`: a hammer, a maul, a flail, a crossbow, a sword, a greatsword, twin daggers, a wand, a
+-- bow, a boomerang, a spear or a halberd, or nothing for fists.
 -- `skin`: a weapon skin's CosmeticId (Skins).
 function WeaponModel.build(stats: Types.WeaponStats, skin: string?): Tool
 	stats = Skins.stats(stats, skin)
@@ -588,6 +690,10 @@ function WeaponModel.build(stats: Types.WeaponStats, skin: string?): Tool
 		buildGreatsword(tool, handle, stats)
 	elseif model == "Daggers" then
 		buildDaggers(tool, handle, stats)
+	elseif model == "Maul" then
+		buildMaul(tool, handle, stats)
+	elseif model == "Flail" then
+		buildFlail(tool, handle, stats)
 	else
 		buildHammer(tool, handle, stats)
 	end

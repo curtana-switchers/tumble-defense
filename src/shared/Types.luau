@@ -735,6 +735,8 @@ export type WeaponModel =
 	| "Halberd"
 	| "Greatsword"
 	| "Daggers"
+	| "Maul"
+	| "Flail"
 export type WeaponMotion =
 	"Overhead"
 	| "Shoot"
@@ -746,6 +748,7 @@ export type WeaponMotion =
 	| "Thrust"
 	| "Sweep"
 	| "Stab"
+	| "Slam"
 
 export type FrameworkStats = {
 	displayName: string,
@@ -829,6 +832,10 @@ export type WeaponStats = {
 	bounceReach: number?,
 	-- Arc: hits every enemy within this many studs of a straight line along the aim, `range` long, instead of the `arc`.
 	thrust: number?,
+	-- Arc: hits only the nearest enemy in the arc.
+	single: boolean?,
+	-- Seconds before its first strike that the arm finishes its swing (a flail's ball lands after the arm).
+	strikeLag: number?,
 	-- True when large enemies (DefenseRules.isLarge) shrug off its knockback.
 	knocksSmallOnly: boolean?,
 	-- Override the framework's held model and arm moves for this form.

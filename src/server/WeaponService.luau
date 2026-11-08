@@ -253,6 +253,15 @@ local function findHits(
 				end
 			end
 		end
+		if stats.single then
+			local nearest: Body? = nil
+			for _, body in hits do
+				if not nearest or (body.position - origin).Magnitude < (nearest.position - origin).Magnitude then
+					nearest = body
+				end
+			end
+			return if nearest then { nearest } else {}
+		end
 		return hits
 	end
 	-- Ray: the nearest enemies along the aim, stopped by the arena's solid parts.
