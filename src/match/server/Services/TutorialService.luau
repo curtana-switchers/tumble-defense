@@ -19,7 +19,6 @@ local Analytics = require(ServerScriptService.Common.Analytics)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
-local LoadoutService = require(script.Parent.LoadoutService)
 local PickRules = require(ReplicatedStorage.Shared.PickRules)
 local PlayerService = require(script.Parent.PlayerService)
 local ProgressService = require(script.Parent.ProgressService)
@@ -128,9 +127,6 @@ local function done(player: Player, own: Progress, step: TutorialRules.Step): bo
 		return placed(player, "Barricade")
 	elseif id == "Pick" then
 		return pickedForm(player) ~= nil and player:GetAttribute(PickRules.ATTR.Pick) == nil
-	elseif id == "Loadout" then
-		local form, slots = pickedForm(player), LoadoutService.slotsOf(player)
-		return form ~= nil and slots ~= nil and table.find(slots, form) ~= nil
 	elseif id == "PlaceNew" then
 		return placed(player, pickedForm(player))
 	elseif id == "PitKill" then

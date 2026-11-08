@@ -4,7 +4,8 @@
 -- to begin with), all from their pool: the starter forms plus their unlocks (Common.Unlocks; none until their
 -- profile loads). Changes are free. QueueService sends both to the match. Loadout Presets pass owners save the
 -- current loadout as a preset and load one back (RequestPreset, PresetRules; saved in the profile, mirrored in
--- PresetRules.ATTR).
+-- PresetRules.ATTR). The loadout is saved (Common.SavedLoadout): loaded with the profile, saved on every change; a
+-- newly owned trap fills the first empty open slot (Unlocks.onGranted), never replacing one.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -15,6 +16,7 @@ local Marketplace = require(ServerScriptService.Common.Marketplace)
 local PresetRules = require(ReplicatedStorage.Shared.PresetRules)
 local Profiles = require(ServerScriptService.Common.Profiles)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
+local SavedLoadout = require(ServerScriptService.Common.SavedLoadout)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Unlocks = require(ServerScriptService.Common.Unlocks)
@@ -47,10 +49,32 @@ function LoadoutService.getTraps(player: Player): { Types.DefenseId }
 	return traps
 end
 
+-- Sets `player`'s slots (and saves the loadout).
 local function setTraps(player: Player, traps: { [number]: Types.DefenseId })
 	for slot = 1, Config.LOADOUT_SLOTS do
 		player:SetAttribute(LoadoutRules.slotAttr(slot), traps[slot])
 	end
+	SavedLoadout.save(player, LoadoutService.getWeapon(player), traps)
+end
+
+local function setWeapon(player: Player, weapon: string)
+	player:SetAttribute(WeaponRules.ATTR.Weapon, weapon)
+	SavedLoadout.save(player, weapon, LoadoutRules.readSlots(player:GetAttributes()))
+end
+
+-- Loads `player`'s saved loadout: only forms they own, in the slots their level opens.
+local function load(player: Player)
+	local saved = SavedLoadout.get(player)
+	local data = Profiles.get(player)
+	if not saved or not data then
+		return
+	end
+	local weapons, pool = LoadoutRules.pool(false, unlocksOf(player))
+	local weapon, traps = PresetRules.apply(saved, function(id)
+		return table.find(weapons, id :: any) ~= nil or table.find(pool, id :: any) ~= nil
+	end, SavedLoadout.openSlots(data))
+	player:SetAttribute(WeaponRules.ATTR.Weapon, weapon or Config.DEFAULT_WEAPON)
+	setTraps(player, traps)
 end
 
 -- Saves `player`'s current loadout as preset `index`, or loads that preset into it.
@@ -82,6 +106,13 @@ end
 function LoadoutService.start()
 	Profiles.onLoaded(function(player, data)
 		player:SetAttribute(PresetRules.ATTR, PresetRules.encode(data.presets))
+		load(player)
+	end)
+	Unlocks.onGranted(function(player, id, open)
+		local new = LoadoutRules.equipNew(LoadoutRules.readSlots(player:GetAttributes()), id :: Types.DefenseId, open)
+		if new then
+			setTraps(player, new)
+		end
 	end)
 	RemoteService.listen(
 		"RequestPreset",
@@ -107,7 +138,7 @@ function LoadoutService.start()
 		{ Validate.oneOf(LoadoutRules.SANDBOX_WEAPONS) },
 		function(player, weapon)
 			if UnlockRules.has(unlocksOf(player), weapon :: string) then
-				player:SetAttribute(WeaponRules.ATTR.Weapon, weapon)
+				setWeapon(player, weapon :: string)
 			end
 		end
 	)

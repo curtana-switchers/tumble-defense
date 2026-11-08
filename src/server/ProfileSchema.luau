@@ -5,6 +5,7 @@
 -- doesn't touch are filled from the template afterwards (Profile:Reconcile), so adding a key needs no migration.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local RewardRules = require(ReplicatedStorage.Shared.RewardRules)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
@@ -58,6 +59,9 @@ export type Data = {
 	seen: { [string]: number },
 	-- Saved loadouts (the Loadout Presets pass, PresetRules), by index as a string; empty ones left out.
 	presets: { [string]: { weapon: string, traps: { string } } },
+	-- The current loadout (Common.SavedLoadout): the weapon and the traps in slot order, no gaps; checked against the
+	-- pool and open slots wherever it's used (PresetRules.apply).
+	loadout: { weapon: string, traps: { string } },
 	-- The XP Boost's end (os.time(); 0 for none) and whether a watched ad doubles the next run (Common.XpBoosts).
 	xpBoostUntil: number,
 	adXpRun: boolean,
@@ -121,6 +125,7 @@ function ProfileSchema.template(): Data
 		settings = {},
 		seen = {},
 		presets = {},
+		loadout = { weapon = Config.DEFAULT_WEAPON, traps = table.clone(Config.DEFAULT_TRAPS) :: { string } },
 		xpBoostUntil = 0,
 		adXpRun = false,
 		keepIt = "",

@@ -3,7 +3,8 @@
 -- player attribute UnlockRules.ATTR.Unlocks when the profile loads. In the lobby (`start(true)`) RequestUnlockForm
 -- buys one with Cogs (AccountLevel.spendCogs); it joins the player's starter pool (LoadoutRules.pool) for good, and
 -- counts toward achievements (Achievements.check). `grant` adds one without Cogs (level picks, Common.LevelPicks;
--- Keep It, Common.KeepIt).
+-- Keep It, Common.KeepIt). A new trap goes into a free slot of the saved loadout (Common.SavedLoadout) and `onGranted`
+-- listeners (each place's LoadoutService) put it in the live one.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AccountLevel = require(script.Parent.AccountLevel)
@@ -12,10 +13,29 @@ local Analytics = require(script.Parent.Analytics)
 local Profiles = require(script.Parent.Profiles)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 local RemoteService = require(script.Parent.RemoteService)
+local SavedLoadout = require(script.Parent.SavedLoadout)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 
 local Unlocks = {}
+
+type Listener = (player: Player, id: string, open: number) -> ()
+local listeners: { Listener } = {}
+
+-- Calls `callback` whenever `player` newly owns form `id` (bought or given), with the slots their level opens.
+function Unlocks.onGranted(callback: Listener)
+	table.insert(listeners, callback)
+end
+
+-- Records `id` as owned in `data` and tells everyone.
+local function own(player: Player, data: ProfileSchema.Data, id: string)
+	table.insert(data.unlocks, id)
+	SavedLoadout.equipNew(data, id)
+	local open = SavedLoadout.openSlots(data)
+	for _, callback in listeners do
+		task.spawn(callback, player, id, open)
+	end
+end
 
 local function mirror(player: Player, data: ProfileSchema.Data)
 	player:SetAttribute(UnlockRules.ATTR.Unlocks, UnlockRules.encode(data.unlocks))
@@ -57,7 +77,7 @@ function Unlocks.unlock(player: Player, id: string): boolean
 	if not AccountLevel.spendCogs(player, UnlockRules.price(id, data.bought), `Unlock:{id}`) then
 		return false
 	end
-	table.insert(data.unlocks, id)
+	own(player, data, id)
 	data.bought += 1
 	mirror(player, data)
 	Analytics.event(player, "Unlock", data.bought, { id })
@@ -72,7 +92,7 @@ function Unlocks.grant(player: Player, id: string, reason: string?): boolean
 	if not data or not UnlockRules.isLockable(id) or table.find(data.unlocks, id) then
 		return false
 	end
-	table.insert(data.unlocks, id)
+	own(player, data, id)
 	mirror(player, data)
 	Analytics.event(player, reason or "LevelPick", #data.unlocks, { id })
 	if reason then

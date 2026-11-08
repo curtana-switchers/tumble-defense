@@ -905,7 +905,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		return canBuild(player) and (sandbox or training or ShopService.atStall(player))
 	end, function()
 		return match.wave
-	end, sandbox, sandbox or training or tutorialMode)
+	end, sandbox, sandbox or training or tutorialMode, not sandbox and not tutorialMode)
 	ShopService.start(canBuild, MapService.getShops(match.arena), state, {
 		coreHp = function()
 			return match.coreHp

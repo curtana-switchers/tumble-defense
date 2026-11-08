@@ -654,7 +654,9 @@ function ShopMenu.start()
 		bar.update({
 			weapon = weapon,
 			slots = slots,
-			status = if full then "Tray full · place a bought trap first" else "Bought traps wait in your tray",
+			status = if full
+				then "Tray full · place a bought trap first"
+				else "One-time traps: each places once · bought ones wait in your Tray",
 			warn = full,
 			closed = closed,
 		})

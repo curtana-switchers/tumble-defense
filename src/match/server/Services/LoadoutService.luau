@@ -7,7 +7,9 @@
 -- or trap goes in any slot for free (LoadoutRules.pool); in training swaps are free but stay in the pool. The shop's one-time traps don't use slots (ShopService).
 -- Picks come from the player's pool: the starter forms plus their unlocks (Common.Unlocks); `checkUnlocks` swaps out locked
 -- picks that arrived in teleport data (which passes through the client) once their profile loads, and empties the
--- slots their account level hasn't opened (LoadoutRules.openSlots).
+-- slots their account level hasn't opened (LoadoutRules.openSlots). Swaps are saved (Common.SavedLoadout) unless
+-- `start`'s `keep` is off (the sandbox, the tutorial); a newly owned trap (the tutorial's pick) fills the first empty
+-- open slot (Unlocks.onGranted), never replacing one.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -17,6 +19,7 @@ local EconomyService = require(script.Parent.EconomyService)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local Profiles = require(ServerScriptService.Common.Profiles)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
+local SavedLoadout = require(ServerScriptService.Common.SavedLoadout)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Unlocks = require(ServerScriptService.Common.Unlocks)
@@ -134,15 +137,31 @@ function LoadoutService.checkUnlocks(player: Player)
 end
 
 -- `canSwap` says whether a player may change their loadout right now; `getWave` is the match's wave number
--- (MatchRules.ATTR.Wave); `sandbox` is MatchRules.ATTR.Sandbox; `free` makes every swap free. Call once.
+-- (MatchRules.ATTR.Wave); `sandbox` is MatchRules.ATTR.Sandbox; `free` makes every swap free; `keep` saves swaps.
+-- Call once.
 function LoadoutService.start(
 	canSwap: (player: Player) -> boolean,
 	getWave: () -> number,
 	sandbox: boolean,
-	free: boolean
+	free: boolean,
+	keep: boolean
 )
 	Unlocks.start(false)
 	sandboxMode = sandbox
+	local function save(player: Player)
+		local weapon, own = WeaponService.weaponOf(player), slots[player]
+		if keep and weapon and own then
+			SavedLoadout.save(player, weapon, own)
+		end
+	end
+	Unlocks.onGranted(function(player, id, open)
+		local own = slots[player]
+		local new = own
+			and LoadoutRules.equipNew(own, id :: Types.DefenseId, if sandbox then Config.LOADOUT_SLOTS else open)
+		if new then
+			setSlots(player, new)
+		end
+	end)
 	-- Whether `id` is in `player`'s starter pool right now (none of their unlocks until their profile loads).
 	local function inPool(player: Player, id: string): boolean
 		return sandbox or UnlockRules.has(Unlocks.of(player) or {}, id)
@@ -171,6 +190,7 @@ function LoadoutService.start(
 			end
 			if pay(player, id) then
 				WeaponService.equip(player, id)
+				save(player)
 			end
 		end
 	)
@@ -188,6 +208,7 @@ function LoadoutService.start(
 				LoadoutRules.setTrap(own, index :: number, id :: Types.DefenseId, sandbox, unlocks, open)
 			if new and (not changed or pay(player, id :: string)) then
 				setSlots(player, new)
+				save(player)
 			end
 		end
 	)

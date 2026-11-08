@@ -139,6 +139,26 @@ function LoadoutRules.slotOf(slots: { [number]: Types.DefenseId }, id: Types.Def
 	return nil
 end
 
+-- `slots` with newly owned trap `id` in the first empty open slot (`open`, from 1), or nil when it's already in a
+-- slot or no open slot is empty: a new trap never replaces one (user 2026-11-07).
+function LoadoutRules.equipNew(
+	slots: { [number]: Types.DefenseId },
+	id: Types.DefenseId,
+	open: number
+): { [number]: Types.DefenseId }?
+	if not Config.DEFENSES[id] or LoadoutRules.slotOf(slots, id) then
+		return nil
+	end
+	for index = 1, math.min(open, Config.LOADOUT_SLOTS) do
+		if not slots[index] then
+			local new = table.clone(slots)
+			new[index] = id
+			return new
+		end
+	end
+	return nil
+end
+
 -- What changing the weapon or a trap costs in match wave `wave` (MatchRules.ATTR.Wave): free until
 -- wave 1 starts (its build phase is wave 1), Config.LOADOUT_SWAP_COST after. The lobby passes nil (always free).
 function LoadoutRules.swapCost(wave: number?): number
