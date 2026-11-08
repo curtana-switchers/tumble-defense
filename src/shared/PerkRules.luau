@@ -86,6 +86,10 @@ function PerkRules.fitsWeapon(perk: Types.PerkId, weapon: Types.WeaponId): boole
 	if stats.arc and (weaponStats.thrust or weaponStats.single) then
 		return false
 	end
+	-- A bomb bursts where it lands, so there is nothing to bounce.
+	if stats.bounces and weaponStats.bomb then
+		return false
+	end
 	return stats.frameworks == nil or table.find(stats.frameworks, weaponStats.framework) ~= nil
 end
 

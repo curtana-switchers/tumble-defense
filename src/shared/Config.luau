@@ -1907,6 +1907,18 @@ Config.WEAPON_FRAMEWORKS = {
 	Unarmed = { displayName = "Unarmed", hit = "Arc", model = "Fists", motion = "Punch" },
 } :: { [Types.WeaponFramework]: Types.FrameworkStats }
 
+-- Alchemist's Bombs (WeaponRules.bombPoint, bombAt): studs a resting bomb's middle sits above the floor, how far
+-- above a spot its floor search starts, and how far down it looks with no target; the arc's height as a share of
+-- the throw (capped, studs); seconds between fuse blinks, the blast's visual and the hand being empty.
+Config.BOMB_REST = 0.75
+Config.BOMB_FLOOR_GAP = 3
+Config.BOMB_DROP = 60
+Config.BOMB_PEAK = 0.3
+Config.BOMB_PEAK_MAX = 14
+Config.BOMB_BLINK = 0.07
+Config.BOMB_BLAST_TIME = 0.3
+Config.BOMB_REGROW = 0.35
+
 -- Launch speed that carries a pulled enemy one stud (Hook Crossbow, WeaponRules.pullKnockback).
 Config.PULL_SPEED_PER_STUD = 1.8
 
@@ -2408,6 +2420,29 @@ Config.WEAPONS = {
 		startSound = "BoomerangThrow",
 		strikeSound = "BoomerangWhirr",
 		hitSound = "BoomerangHit",
+	},
+	-- Lobbed onto the enemy nearest the aim; a short fuse, then a blast that throws everything near it. Never waits
+	-- to come back.
+	AlchemistBombs = {
+		displayName = "Alchemist's Bombs",
+		order = 7.5,
+		starter = false,
+		price = 250,
+		framework = "Thrown",
+		model = "Bomb",
+		element = "Physical",
+		damage = 34,
+		interval = 0.85,
+		range = 45,
+		arc = 0,
+		knockback = 45,
+		lift = 20,
+		strikes = { { at = 0.2 } },
+		bomb = { flight = 0.55, fuse = 0.3, radius = 10, sound = "BombBlast" },
+		color = Color3.fromRGB(235, 110, 40),
+		recoil = 0.5,
+		startSound = "BoomerangThrow",
+		hitSound = "BombHit",
 	},
 } :: { [string]: Types.WeaponStats }
 Config.DEFAULT_WEAPON = "Unarmed"
@@ -4141,6 +4176,9 @@ Config.SOUNDS = {
 	WandHit = { id = "102484375402560", volume = 0.7, pitch = 1 },
 	SunbeamHit = { id = "102484375402560", volume = 0.25, pitch = 1.5 },
 	JinxHit = { id = "102484375402560", volume = 0.7, pitch = 0.65 },
+	-- Alchemist's Bombs (stand-ins: the boulder's landing, pitched, and a quiet Maul slam per enemy).
+	BombBlast = { id = "104998784598864", volume = 1, pitch = 0.9 },
+	BombHit = { id = "70986592231160", volume = 0.25, pitch = 1.3 },
 	ArrowHit = { id = "82176100394455", volume = 1, pitch = 1 },
 	ArbalestHit = { id = "123489878733814", volume = 1, pitch = 0.6 },
 	HookHit = { id = "123489878733814", volume = 0.6, pitch = 1.3 },

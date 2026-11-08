@@ -142,6 +142,10 @@ local function weaponWords(id: Types.WeaponId): Words
 	number("Knockback", link.knockback, "")
 	number("Launch", link.lift, "")
 	number("Bounces", stats.bounces, "")
+	if stats.bomb then
+		number("Area", stats.bomb.radius, " studs")
+		table.insert(lines, "Bursts where it lands, throwing every enemy away from the blast")
+	end
 	if stats.thrust then
 		table.insert(lines, "Hits every enemy in a line")
 	end

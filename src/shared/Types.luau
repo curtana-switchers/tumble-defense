@@ -731,6 +731,7 @@ export type WeaponModel =
 	| "Wand"
 	| "Bow"
 	| "Boomerang"
+	| "Bomb"
 	| "Spear"
 	| "Halberd"
 	| "Greatsword"
@@ -808,6 +809,7 @@ export type WeaponChainStep = {
 -- A weapon form: its framework plus its own numbers. `order` sorts the picker. An attack (one tap, repeated
 -- while held) runs every strike in `strikes`; the next may start `interval` seconds after it. Each hit launches
 -- the enemy away from the player at `knockback` studs per second, plus `lift` upward (both 0 = no knock).
+export type WeaponBomb = { flight: number, fuse: number, radius: number, sound: string }
 export type WeaponStats = {
 	displayName: string,
 	order: number,
@@ -829,6 +831,9 @@ export type WeaponStats = {
 	width: number?,
 	-- Missile, Arrow and Thrown: studs per second it flies.
 	speed: number?,
+	-- Thrown: a lobbed bomb instead of a returning throw: `flight` seconds in the air, `fuse` seconds where it lands,
+	-- then a blast hitting every enemy in sight within `radius` studs, `sound` playing at it (WeaponRules.bombPoint).
+	bomb: WeaponBomb?,
 	-- Thrown: times it bounces on to another enemy after the first hit, and how far (studs) it looks for one.
 	bounces: number?,
 	bounceReach: number?,

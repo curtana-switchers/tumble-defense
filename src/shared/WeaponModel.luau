@@ -482,6 +482,42 @@ local function buildBow(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	tool.Grip = CFrame.Angles(0, BOW_GRIP_YAW, 0)
 end
 
+-- A round flask-bomb held in the palm: a dark glass ball, a coloured band, a cork and a short lit fuse.
+local function buildBomb(handle: Part, stats: Types.WeaponStats)
+	handle.Transparency = 1
+	local dark = Color3.fromRGB(45, 45, 55)
+	local ball, ballSize = Enum.PartType.Ball, Vector3.one * 1.5
+	attach(handle, "Bomb", ballSize, dark, CFrame.new(0, 0.5, -0.3), Enum.Material.Glass, ball)
+	attach(
+		handle,
+		"Band",
+		Vector3.new(0.3, 1.58, 1.58),
+		stats.color,
+		CFrame.new(0, 0.5, -0.3) * ALONG_Y,
+		Enum.Material.SmoothPlastic,
+		Enum.PartType.Cylinder
+	)
+	attach(
+		handle,
+		"Cork",
+		Vector3.new(0.35, 0.5, 0.5),
+		Color3.fromRGB(150, 110, 70),
+		CFrame.new(0, 1.35, -0.3) * ALONG_Y,
+		Enum.Material.Wood,
+		Enum.PartType.Cylinder
+	)
+	attach(
+		handle,
+		"Fuse",
+		Vector3.new(0.45, 0.1, 0.1),
+		Color3.fromRGB(210, 200, 170),
+		CFrame.new(0, 1.73, -0.3) * ALONG_Y,
+		Enum.Material.Fabric,
+		Enum.PartType.Cylinder
+	)
+	attach(handle, "Spark", Vector3.one * 0.22, stats.color, CFrame.new(0, 2, -0.3), Enum.Material.Neon, ball)
+end
+
 -- A flat V with rounded tips and painted stripes. Its "Boomerang" part is what flies (WeaponController).
 local function buildBoomerang(handle: Part, stats: Types.WeaponStats)
 	handle.Transparency = 1
@@ -870,6 +906,8 @@ function WeaponModel.build(stats: Types.WeaponStats, skin: string?): Tool
 		buildBow(tool, handle, stats)
 	elseif model == "Boomerang" then
 		buildBoomerang(handle, stats)
+	elseif model == "Bomb" then
+		buildBomb(handle, stats)
 	elseif model == "Spear" then
 		buildSpear(tool, handle, stats)
 	elseif model == "Halberd" then

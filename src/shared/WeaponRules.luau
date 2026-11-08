@@ -75,11 +75,16 @@ for id, stats in Config.WEAPONS do
 	)
 	if Config.WEAPON_FRAMEWORKS[stats.framework].hit == "Thrown" then
 		assert(#stats.strikes == 1 and stats.chain == nil, `{id}: a Thrown weapon throws once per attack`)
-		assert(stats.bounces and stats.bounceReach, `{id}: a Thrown weapon needs bounces and a bounceReach`)
+		assert(
+			stats.bomb or (stats.bounces and stats.bounceReach),
+			`{id}: a Thrown weapon needs a bomb, or bounces and a bounceReach`
+		)
+	else
+		assert(stats.bomb == nil, `{id}: only a Thrown weapon lobs bombs`)
 	end
 	local hit = Config.WEAPON_FRAMEWORKS[stats.framework].hit
 	if hit == "Missile" or hit == "Arrow" or hit == "Thrown" then
-		local speed = stats.speed
+		local speed = if stats.bomb then 1 else stats.speed
 		assert(speed and speed > 0, `{id}: a {hit} weapon needs a speed`)
 	end
 	assert(
@@ -670,6 +675,45 @@ end
 
 -- Launch velocity for a hit: away from `from` across the ground at `knockback`, plus `lift` upward.
 -- Falls back to `aim` when the enemy is right on top of the player.
+-- Where a bomb thrown from `origin` along `aim` comes to rest. On the enemy in sight nearest the aim
+-- (WeaponRules.missileTarget; `targets` are those in sight), led to where it will be when the fuse ends and put on
+-- the floor just under it, or left at its middle when nothing is that close below (a flying enemy). With no target:
+-- on the floor under the aim, `range` out or short of a wall. `cast` is a world raycast returning the hit point.
+function WeaponRules.bombPoint(
+	origin: Vector3,
+	aim: Vector3,
+	range: number,
+	bomb: { flight: number, fuse: number },
+	targets: { { center: Vector3, radius: number, velocity: Vector3 } },
+	cast: (from: Vector3, move: Vector3) -> Vector3?
+): Vector3
+	local spots = {}
+	for _, target in targets do
+		table.insert(spots, { center = target.center, radius = target.radius })
+	end
+	local pick = WeaponRules.missileTarget(origin, aim, spots, range)
+	if pick then
+		local target = targets[pick]
+		local time = math.min(bomb.flight + bomb.fuse, Config.ARROW_LEAD_MAX)
+		local lead = Vector3.new(target.velocity.X, 0, target.velocity.Z) * time
+		local point = if cast(target.center, lead) then target.center else target.center + lead
+		local floor = cast(point, Vector3.new(0, -(target.radius + Config.BOMB_FLOOR_GAP), 0))
+		return if floor then floor + Vector3.new(0, Config.BOMB_REST, 0) else point
+	end
+	local wall = cast(origin, aim * range)
+	local point = if wall then wall - aim else origin + aim * range
+	local floor = cast(point + Vector3.new(0, Config.BOMB_FLOOR_GAP, 0), Vector3.new(0, -Config.BOMB_DROP, 0))
+	return if floor then floor + Vector3.new(0, Config.BOMB_REST, 0) else point
+end
+
+-- A lobbed bomb `t` seconds into its `flight`: a parabola from `origin` to `point`, peaking BOMB_PEAK of the way's
+-- length above the straight line (at most BOMB_PEAK_MAX studs).
+function WeaponRules.bombAt(origin: Vector3, point: Vector3, flight: number, t: number): Vector3
+	local u = math.clamp(t / flight, 0, 1)
+	local peak = math.min((point - origin).Magnitude * Config.BOMB_PEAK, Config.BOMB_PEAK_MAX)
+	return origin:Lerp(point, u) + Vector3.new(0, 4 * peak * u * (1 - u), 0)
+end
+
 function WeaponRules.knockVelocity(from: Vector3, to: Vector3, aim: Vector3, knockback: number, lift: number): Vector3
 	local away = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
 	if away.Magnitude < 1e-3 then

@@ -523,6 +523,55 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		end)
 	end
 
+	-- Lobbed onto the enemy in sight nearest the aim, or the floor under it (WeaponRules.bombPoint); `flight` plus
+	-- `fuse` seconds later it bursts, hitting every enemy within `radius` that a wall doesn't shelter and knocking
+	-- each away from the blast. Never waits to come back: the next one is ready on the attack clock.
+	local function lob(step: Types.WeaponStrike, origin: Vector3, character: Model, bomb: Types.WeaponBomb)
+		local params = arenaParams(character)
+		local function cast(from: Vector3, move: Vector3): Vector3?
+			local result = workspace:Raycast(from, move, params)
+			return result and result.Position
+		end
+		local seen = now() - lag()
+		local before: { [Folder]: Vector3 } = {}
+		for _, body in targets.bodies(seen - Config.ARROW_LEAD_SAMPLE) do
+			before[body.instance] = body.position
+		end
+		local inSight = {}
+		for _, body in targets.bodies(seen) do
+			local center = body.position + Vector3.new(0, body.radius, 0)
+			local offset = center - origin
+			local wall = workspace:Raycast(origin, offset, params)
+			if not wall or wall.Distance >= offset.Magnitude - body.radius then
+				local was = before[body.instance]
+				local velocity = if was then (body.position - was) / Config.ARROW_LEAD_SAMPLE else Vector3.zero
+				table.insert(inSight, { center = center, radius = body.radius, velocity = velocity })
+			end
+		end
+		local point = WeaponRules.bombPoint(origin, aim, link.range, bomb, inSight, cast)
+		local debug = RunService:IsStudio() and player:GetAttribute("DebugHits") == true
+		task.delay(bomb.flight + bomb.fuse, function()
+			if holders[player] ~= holder then
+				return
+			end
+			local hits = 0
+			for _, body in targets.bodies(now() - lag()) do
+				local center = body.position + Vector3.new(0, body.radius, 0)
+				local offset = center - point
+				if offset.Magnitude <= bomb.radius + body.radius then
+					local wall = workspace:Raycast(point, offset, params)
+					if not wall or wall.Distance >= offset.Magnitude - body.radius then
+						land(body, step, true, point)
+						hits += 1
+					end
+				end
+			end
+			if debug then
+				print(`[DebugHits] bomb burst at {point}, {hits} hits`)
+			end
+		end)
+	end
+
 	-- Locks onto the enemy in sight nearest the aim (WeaponRules.missileTarget), launches off at a random angle
 	-- and curves onto it, hitting the first enemy it touches (and `pierce` more), until a wall or `range` studs of
 	-- flight. Once its target is gone it takes the nearest other within MISSILE_RETARGET studs, else flies on.
@@ -727,7 +776,11 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		end
 		local hit = WeaponRules.framework(stats).hit
 		if hit == "Thrown" then
-			throw(step, origin, character)
+			if stats.bomb then
+				lob(step, origin, character, stats.bomb)
+			else
+				throw(step, origin, character)
+			end
 			return
 		elseif hit == "Missile" then
 			cast(step, origin, character)

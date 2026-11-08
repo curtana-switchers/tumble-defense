@@ -270,7 +270,7 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 | | Sunbeam Staff ✓ | Pulse stream while held, long range | Bonus vs debuffed enemies (capped) |
 | | Jinx Book ✓ | Slow semi-homing runes, low damage | Applies Exposed |
 | Thrown | Boomerang ✓ | Bounces between nearby enemies (3 bounces, 15 studs), no knockback, then back | Groups |
-| | Alchemist's Bombs | Auto-lobbed short-fuse bombs, area | Knockback into hazards |
+| | Alchemist's Bombs ✓ | Auto-lobbed short-fuse bombs, area | Knockback into hazards |
 | — | Unarmed ✓ | Weak punches, knockback, loud satisfying sounds | For fun; levels like any form |
 
 Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (their elements come from Infusion threads).

@@ -21,6 +21,7 @@ local UserInputService = game:GetService("UserInputService")
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
+local TweenService = game:GetService("TweenService")
 local Effects = require(script.Parent.Effects)
 local Sounds = require(script.Parent.Sounds)
 local WeaponSounds = require(script.Parent.WeaponSounds)
@@ -261,6 +262,86 @@ local function flyThrown(character: Model, stats: Types.WeaponStats, aim: Vector
 	end)
 end
 
+-- Each enemy visual's last position and ground velocity, measured over ARROW_LEAD_SAMPLE seconds, for leading
+-- arrows as the server does.
+local tracked: { [Instance]: { position: Vector3, at: number, velocity: Vector3 } } = {}
+
+-- A bomb lobbed by `character` along `aim` onto the point the server picks the same way (WeaponService `lob`): a
+-- dark ball on an arc that sits blinking through its fuse, then a growing fading ball the size of the blast. The
+-- held one is gone from the hand for BOMB_REGROW seconds.
+local function flyBomb(character: Model, stats: Types.WeaponStats, aim: Vector3)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local tool = character:FindFirstChildOfClass("Tool")
+	local bomb = stats.bomb
+	if not root or not root:IsA("BasePart") or not bomb then
+		return
+	end
+	if tool and not hiddenTools[tool] then
+		local parts = {}
+		for _, part in tool:GetDescendants() do
+			if part:IsA("BasePart") then
+				parts[part] = part.Transparency
+				part.Transparency = 1
+			end
+		end
+		hiddenTools[tool] = { count = 1, parts = parts }
+		task.delay(Config.BOMB_REGROW, function()
+			hiddenTools[tool] = nil
+			for part, transparency in parts do
+				part.Transparency = transparency
+			end
+		end)
+	end
+	local origin = WeaponRules.aimOrigin(root.Position)
+	local params = arenaParams(character)
+	local function cast(from: Vector3, move: Vector3): Vector3?
+		local result = workspace:Raycast(from, move, params)
+		return result and result.Position
+	end
+	local inSight = {}
+	for _, body in enemyBodies() do
+		local offset = body.part.Position - origin
+		local wall = workspace:Raycast(origin, offset, params)
+		if not wall or wall.Distance >= offset.Magnitude - body.radius then
+			local seen = tracked[body.model]
+			local velocity = if seen then seen.velocity else Vector3.zero
+			table.insert(inSight, { center = body.part.Position, radius = body.radius, velocity = velocity })
+		end
+	end
+	local point = WeaponRules.bombPoint(origin, aim, stats.range, bomb, inSight, cast)
+	local dark = Color3.fromRGB(45, 45, 55)
+	local ball = makeEffect(Vector3.one * 1.5, CFrame.new(origin), dark, Enum.PartType.Ball)
+	ball.Material = Enum.Material.SmoothPlastic
+	ball.Transparency = 0
+	local startedAt = os.clock()
+	local connection
+	connection = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - startedAt
+		ball.Position = WeaponRules.bombAt(origin, point, bomb.flight, t)
+		if t > bomb.flight then
+			local lit = math.floor((t - bomb.flight) / Config.BOMB_BLINK) % 2 == 0
+			ball.Color = if lit then stats.color else dark
+			ball.Material = if lit then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		end
+		if t < bomb.flight + bomb.fuse then
+			return
+		end
+		connection:Disconnect()
+		ball:Destroy()
+		Sounds.play(bomb.sound, point)
+		Effects.burst(point, stats.color, 24, 35, 0.7)
+		local blast = makeEffect(Vector3.one * 2, CFrame.new(point), stats.color, Enum.PartType.Ball)
+		local tween = TweenService:Create(blast, TweenInfo.new(Config.BOMB_BLAST_TIME, Enum.EasingStyle.Quad), {
+			Size = Vector3.one * bomb.radius * 2,
+			Transparency = 1,
+		})
+		tween.Completed:Once(function()
+			blast:Destroy()
+		end)
+		tween:Play()
+	end)
+end
+
 -- A magic missile cast by `character` along `aim`, flown as the server flies it (WeaponService `cast`): from the
 -- wand's tip, locked onto the enemy in sight nearest the aim, off at its own random angle and curving onto it, a
 -- glowing ball with a sparkling trail that bursts on the first enemy it meets (`pierce` more go through) or a wall.
@@ -372,10 +453,6 @@ local function flyMissile(character: Model, stats: Types.WeaponStats, aim: Vecto
 		end
 	end)
 end
-
--- Each enemy visual's last position and ground velocity, measured over ARROW_LEAD_SAMPLE seconds, for leading
--- arrows as the server does.
-local tracked: { [Instance]: { position: Vector3, at: number, velocity: Vector3 } } = {}
 
 local function trackEnemies()
 	local clock = os.clock()
@@ -597,7 +674,9 @@ function WeaponController.start(options: Options)
 			if weapon and stats and flies and typeof(aim) == "Vector3" then
 				task.delay(stats.strikes[1].at, function()
 					local character = other.Character
-					if character and hit == "Thrown" then
+					if character and stats.bomb then
+						flyBomb(character, stats, aim)
+					elseif character and hit == "Thrown" then
 						flyThrown(character, stats, aim, bouncesOf(other, weapon))
 					elseif character and hit == "Missile" then
 						flyMissile(character, stats, aim, pierceOf(other, weapon))
@@ -734,7 +813,10 @@ function WeaponController.start(options: Options)
 		local function strike()
 			CameraController.kick(stats.recoil)
 			local hit = WeaponRules.framework(stats).hit
-			if hit == "Thrown" then
+			if stats.bomb then
+				strikeSound(origin)
+				flyBomb(character, stats, aim)
+			elseif hit == "Thrown" then
 				strikeSound(origin)
 				flyThrown(character, stats, aim, PerkRules.bounces(threads))
 			elseif hit == "Missile" then

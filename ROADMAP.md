@@ -338,7 +338,7 @@ Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; diff
 - [x] 0.5.24.0 Bow: Shortbow, Volley Bow
 - [x] 0.5.25.0 Crossbow: Arbalest, Hook Crossbow
 - [x] 0.5.26.0 Wand: Sunbeam Staff, Jinx Book
-- [ ] 0.5.27.0 Thrown: Alchemist's Bombs
+- [x] 0.5.27.0 Thrown: Alchemist's Bombs
 - [ ] 🎮 Checkpoint: the new weapons
 - [ ] 🎮 Checkpoint: the new traps
 - [ ] 🎮 Checkpoint: Castle Keep, checkpoints, the pads, difficulties and emblems
