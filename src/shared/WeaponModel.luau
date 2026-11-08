@@ -351,6 +351,90 @@ local function buildWand(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	tool.Grip = CFrame.new(0, 0, 0.35) * CFrame.Angles(math.rad(-90), 0, 0)
 end
 
+-- A long dark staff held out ahead like a lance, a leather grip, a brass collar and a sunburst of brass rays around
+-- a glowing orb at the tip (the Muzzle).
+local function buildStaff(tool: Tool, handle: Part, stats: Types.WeaponStats)
+	handle.Size = Vector3.new(0.3, 0.3, 5)
+	handle.Color = DARK_WOOD
+	handle.Material = Enum.Material.Wood
+	attach(
+		handle,
+		"Wrap",
+		Vector3.new(0.9, 0.44, 0.44),
+		LEATHER,
+		CFrame.new(0, 0, 0.8) * ALONG_Z,
+		Enum.Material.Fabric,
+		Enum.PartType.Cylinder
+	)
+	attach(
+		handle,
+		"Collar",
+		Vector3.new(0.3, 0.5, 0.5),
+		BRASS,
+		CFrame.new(0, 0, -2.35) * ALONG_Z,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	for k = 1, 8 do
+		attach(
+			handle,
+			"Ray",
+			Vector3.new(0.1, 0.65, 0.07),
+			BRASS,
+			CFrame.new(0, 0, -2.85) * CFrame.Angles(0, 0, k * math.pi / 4 + 0.13) * CFrame.new(0, 0.75, 0),
+			Enum.Material.Metal
+		)
+	end
+	attach(
+		handle,
+		"Muzzle",
+		Vector3.one * 0.8,
+		stats.color,
+		CFrame.new(0, 0, -2.85),
+		Enum.Material.Neon,
+		Enum.PartType.Ball
+	)
+	tool.Grip = CFrame.new(0, 0, 0.8)
+end
+
+-- An open book held level on the palm, leather boards, cream pages fanned up from the spine, a brass clasp, and a
+-- glowing rune floating above it (the Muzzle).
+local function buildBook(tool: Tool, handle: Part, stats: Types.WeaponStats)
+	handle.Size = Vector3.new(0.2, 1.5, 0.2)
+	handle.Color = LEATHER
+	handle.Material = Enum.Material.Fabric
+	for side = -1, 1, 2 do
+		local tilt = CFrame.new(side * 0.62, 0, -0.08) * CFrame.Angles(0, side * math.rad(12), 0)
+		attach(
+			handle,
+			"Board",
+			Vector3.new(1.2, 1.6, 0.08),
+			stats.color:Lerp(LEATHER, 0.65),
+			tilt,
+			Enum.Material.Fabric
+		)
+		attach(
+			handle,
+			"Pages",
+			Vector3.new(1.08, 1.42, 0.16),
+			Color3.fromRGB(240, 230, 205),
+			tilt * CFrame.new(0, 0, -0.12),
+			Enum.Material.SmoothPlastic
+		)
+	end
+	attach(handle, "Clasp", Vector3.new(0.3, 0.26, 0.26), BRASS, CFrame.new(0, 0, -0.05), Enum.Material.Metal)
+	attach(
+		handle,
+		"Muzzle",
+		Vector3.one * 0.55,
+		stats.color,
+		CFrame.new(0, 0, -1),
+		Enum.Material.Neon,
+		Enum.PartType.Ball
+	)
+	tool.Grip = CFrame.new(0, 0, 0.3) * CFrame.Angles(math.rad(-90), 0, 0)
+end
+
 -- Held upright in the fist, string toward the player: a dark riser (the Muzzle) with a leather grip, limbs swept
 -- back toward the player with brass nocks, a string from each tip to where it is drawn, and an arrow on it with a
 -- steel head and fletching in the bow's color. Posed fully drawn.
@@ -762,7 +846,7 @@ local function buildFlail(tool: Tool, handle: Part, stats: Types.WeaponStats)
 end
 
 -- The held Tool for `stats`: a hammer, a maul, a flail, a crossbow, a sword, a greatsword, twin daggers, a wand, a
--- bow, a boomerang, a spear or a halberd, or nothing for fists.
+-- staff, a book, a bow, a boomerang, a spear or a halberd, or nothing for fists.
 -- `skin`: a weapon skin's CosmeticId (Skins).
 function WeaponModel.build(stats: Types.WeaponStats, skin: string?): Tool
 	stats = Skins.stats(stats, skin)
@@ -798,6 +882,10 @@ function WeaponModel.build(stats: Types.WeaponStats, skin: string?): Tool
 		buildMaul(tool, handle, stats)
 	elseif model == "Flail" then
 		buildFlail(tool, handle, stats)
+	elseif model == "Staff" then
+		buildStaff(tool, handle, stats)
+	elseif model == "Book" then
+		buildBook(tool, handle, stats)
 	else
 		buildHammer(tool, handle, stats)
 	end

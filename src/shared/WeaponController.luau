@@ -285,7 +285,7 @@ local function flyMissile(character: Model, stats: Types.WeaponStats, aim: Vecto
 	end
 	local pick = WeaponRules.missileTarget(shoulders, aim, candidates, stats.range)
 	local target: Instance? = if pick then inSight[pick].model else nil
-	local launch = WeaponRules.missileLaunch(aim, Random.new(), function(heading)
+	local launch = WeaponRules.missileStart(stats, aim, Random.new(), function(heading)
 		return workspace:Raycast(origin, heading * Config.MISSILE_LAUNCH_CLEAR, params) == nil
 	end)
 	local heading = launch
@@ -294,13 +294,14 @@ local function flyMissile(character: Model, stats: Types.WeaponStats, aim: Vecto
 	local hit: { [Instance]: true } = {}
 	local hits = 0
 
-	local ball = makeEffect(Vector3.one * 0.7, CFrame.new(origin), stats.color, Enum.PartType.Ball)
+	local size = stats.boltSize or 0.7
+	local ball = makeEffect(Vector3.one * size, CFrame.new(origin), stats.color, Enum.PartType.Ball)
 	ball.Transparency = 0
 	local front = Instance.new("Attachment")
-	front.Position = Vector3.new(0, 0.3, 0)
+	front.Position = Vector3.new(0, size * 0.43, 0)
 	front.Parent = ball
 	local back = Instance.new("Attachment")
-	back.Position = Vector3.new(0, -0.3, 0)
+	back.Position = Vector3.new(0, -size * 0.43, 0)
 	back.Parent = ball
 	local trail = Instance.new("Trail")
 	trail.Attachment0, trail.Attachment1 = front, back
@@ -338,7 +339,7 @@ local function flyMissile(character: Model, stats: Types.WeaponStats, aim: Vecto
 		if aimAt and (aimAt - position).Magnitude > 1e-3 then
 			toward = (aimAt - position).Unit
 		end
-		heading = WeaponRules.missileHeading(launch, toward, t)
+		heading = WeaponRules.missileSteer(stats, launch, heading, toward, t, dt)
 		local before = position
 		local move = heading * math.min(speed * dt, stats.range - travelled)
 		local wall = workspace:Raycast(before, move, params)

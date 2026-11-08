@@ -82,6 +82,10 @@ for id, stats in Config.WEAPONS do
 		local speed = stats.speed
 		assert(speed and speed > 0, `{id}: a {hit} weapon needs a speed`)
 	end
+	assert(
+		(stats.turnRate == nil and stats.boltSize == nil) or hit == "Missile",
+		`{id}: only a Missile weapon has a turnRate or boltSize`
+	)
 end
 
 -- The framework a weapon form is built on.
@@ -527,6 +531,59 @@ function WeaponRules.missileHeading(launch: Vector3, toward: Vector3, t: number)
 	local alpha = math.sin(math.pi / 2 * math.clamp(t / Config.MISSILE_TURN_TIME, 0, 1))
 	local mixed = launch:Lerp(toward, alpha)
 	return if mixed.Magnitude > 1e-3 then mixed.Unit else toward
+end
+
+-- Unit `heading` turned toward unit `toward` by at most `maxAngle` radians (a `stats.turnRate` missile).
+function WeaponRules.missileTurn(heading: Vector3, toward: Vector3, maxAngle: number): Vector3
+	local angle = math.acos(math.clamp(heading:Dot(toward), -1, 1))
+	if angle <= maxAngle then
+		return toward
+	end
+	local axis = heading:Cross(toward)
+	return if axis.Magnitude < 1e-3
+		then heading
+		else CFrame.fromAxisAngle(axis.Unit, maxAngle):VectorToWorldSpace(heading).Unit
+end
+
+-- A missile's first heading off `aim`: straight along it with a `stats.turnRate`, else missileLaunch's wide one.
+function WeaponRules.missileStart(
+	stats: Types.WeaponStats,
+	aim: Vector3,
+	random: Random,
+	clear: (heading: Vector3) -> boolean
+): Vector3
+	return if stats.turnRate then aim else WeaponRules.missileLaunch(aim, random, clear)
+end
+
+-- A missile's next heading after `dt` more seconds, `t` after launch along `launch` (see missileHeading, missileTurn).
+function WeaponRules.missileSteer(
+	stats: Types.WeaponStats,
+	launch: Vector3,
+	heading: Vector3,
+	toward: Vector3,
+	t: number,
+	dt: number
+): Vector3
+	local rate = stats.turnRate
+	return if rate
+		then WeaponRules.missileTurn(heading, toward, math.rad(rate) * dt)
+		else WeaponRules.missileHeading(launch, toward, t)
+end
+
+-- The damage multiplier of a hit by `stats` on an enemy, `has` telling which statuses it has: `debuffBonus.per`
+-- more for each, up to `debuffBonus.cap` more.
+function WeaponRules.debuffMultiplier(stats: Types.WeaponStats, has: (status: Types.StatusId) -> boolean): number
+	local bonus = stats.debuffBonus
+	if not bonus then
+		return 1
+	end
+	local count = 0
+	for status in Config.STATUSES do
+		if has(status) then
+			count += 1
+		end
+	end
+	return 1 + math.min(count * bonus.per, bonus.cap)
 end
 
 -- The index of the one of `targets` (body centers and radii, all in sight) a missile cast from `origin` along

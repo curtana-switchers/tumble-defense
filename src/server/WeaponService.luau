@@ -397,7 +397,10 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			critChance = forced
 		end
 		local crit = critRandom:NextNumber() < critChance
-		local dealt = damage * PerkRules.hitBonus(threads, target) * (if crit then critDamage else otherwise)
+		local dealt = damage
+			* PerkRules.hitBonus(threads, target)
+			* WeaponRules.debuffMultiplier(stats, has)
+			* (if crit then critDamage else otherwise)
 		if crit then
 			targets.showCrit(instance)
 		end
@@ -544,7 +547,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		if debug then
 			print(`[DebugHits] missile from {origin} aim {aim}: {#inSight}/{#bodies} in sight, locked {target}`)
 		end
-		local launch = WeaponRules.missileLaunch(aim, Random.new(), function(heading)
+		local launch = WeaponRules.missileStart(stats, aim, Random.new(), function(heading)
 			return workspace:Raycast(origin, heading * Config.MISSILE_LAUNCH_CLEAR, params) == nil
 		end)
 		local heading = launch
@@ -589,7 +592,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			if aimAt and (aimAt - position).Magnitude > 1e-3 then
 				toward = (aimAt - position).Unit
 			end
-			heading = WeaponRules.missileHeading(launch, toward, t)
+			heading = WeaponRules.missileSteer(stats, launch, heading, toward, t, dt)
 			local before = position
 			local move = heading * math.min(speed * dt, link.range - travelled)
 			local wall = workspace:Raycast(before, move, params)

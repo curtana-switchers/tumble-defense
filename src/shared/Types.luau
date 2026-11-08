@@ -737,6 +737,8 @@ export type WeaponModel =
 	| "Daggers"
 	| "Maul"
 	| "Flail"
+	| "Staff"
+	| "Book"
 export type WeaponMotion =
 	"Overhead"
 	| "Shoot"
@@ -853,6 +855,13 @@ export type WeaponStats = {
 	crossbowKit: ("Arbalest" | "Hook")?,
 	-- Ray: thickness of the shot's tracer, nil = the standard 0.25.
 	tracerWidth: number?,
+	-- Missile: leaves straight along the aim and turns toward its target at most this many degrees per second,
+	-- nil = the Spark Wand's wide launch and full homing.
+	turnRate: number?,
+	-- Missile: diameter of the glowing bolt, nil = the standard 0.7.
+	boltSize: number?,
+	-- `per` more damage for each status on the enemy, up to `cap` more (WeaponRules.debuffMultiplier).
+	debuffBonus: { per: number, cap: number }?,
 	-- Seconds each hit Marks the enemy (a tag towers prefer; EnemyService.mark), nil = none.
 	marks: number?,
 	color: Color3,

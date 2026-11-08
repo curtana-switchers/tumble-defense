@@ -154,6 +154,14 @@ local function weaponWords(id: Types.WeaponId): Words
 	if stats.pierce then
 		table.insert(lines, `Each shot goes through {stats.pierce} more enemies`)
 	end
+	if stats.debuffBonus then
+		table.insert(
+			lines,
+			`+{math.round(stats.debuffBonus.per * 100)}% damage per status on the enemy, up to +{math.round(
+				stats.debuffBonus.cap * 100
+			)}%`
+		)
+	end
 	if stats.knocksSmallOnly then
 		table.insert(
 			lines,
