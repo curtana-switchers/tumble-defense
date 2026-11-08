@@ -79,6 +79,23 @@ local CLIMB = {
 }
 LobbyPlay.CLIMB = CLIMB
 
+-- Outside (0.5.14.7, user 2026-11-07: keep the climb onto the roof): stone steps up the Range wing's end wall to its
+-- roof, low end toward the bowling slot, and a hidden pad behind that slot's yard tree that puts you on the spawn.
+-- The grass's top is at GROUND; the wing's end wall's outer face at `wall` out, its roof's top at `roof`. Each step's
+-- top rises `rise` over the last, the first `rise` over the grass; `sides` are their middles across the wall.
+local GROUND = -0.6
+local STEPS_ANGLE = 270 -- the Range wing
+LobbyPlay.STEPS = {
+	wall = 118,
+	roof = 21,
+	rise = 2.8,
+	size = 3.6,
+	gap = 0.7, -- off the wall
+	sides = { 15, 10, 5, 0, -5, -10, -15 },
+}
+local HOME_ANGLE = 292.5 -- the bowling slot; its yard tree stands 98 out
+LobbyPlay.HOME = { out = 113, radius = 2.6, trigger = 4 }
+
 -- The seats, in studs out from the centre along their slot (`out`). The rim wall's inner face is at WALL_FACE on a
 -- slot's middle, the gate pillars' corners from about 4.5 to either side near it.
 local WALL_FACE = 64.6
@@ -123,6 +140,8 @@ local GOBLIN_SKIN: Look = { color = Color3.fromHex("8BA347"), material = Enum.Ma
 local STITCH: Look = { color = Color3.fromHex("2B2118"), material = Enum.Material.Fabric }
 local STONE: Look = { color = Color3.fromHex("7D7A74"), material = Enum.Material.Slate }
 local ASH: Look = { color = Color3.fromHex("3A3330"), material = Enum.Material.Sand }
+local STEP_LOOK: Look = { color = Color3.fromHex("948F86"), material = Enum.Material.Slate }
+local MOSS: Look = { color = Color3.fromHex("6F7F5A"), material = Enum.Material.Slate }
 local EMBER: Look = { color = Color3.fromHex("FF8A3D"), material = Enum.Material.Neon }
 LobbyPlay.BALL_LOOK = BALL_LOOK
 
@@ -467,6 +486,57 @@ local function domeClimb(parent: Instance, at: (number, number, number) -> CFram
 	climb.Parent = parent
 end
 
+-- The roof steps: stone blocks sunk a little into the grass (no face on its plane), a gap between each.
+local function roofSteps(parent: Instance, at: (number, number, number) -> CFrame)
+	local steps = Instance.new("Model")
+	steps.Name = "RoofSteps"
+	local S = LobbyPlay.STEPS
+	local bottom = GROUND - 0.4
+	local out = S.wall + S.gap + S.size / 2
+	for i, side in S.sides do
+		local top = GROUND + i * S.rise
+		part(
+			steps,
+			"RoofStep",
+			at(side, (bottom + top) / 2, out),
+			Vector3.new(S.size, top - bottom, S.size),
+			if i % 2 == 0 then STONE else STEP_LOOK
+		)
+	end
+	steps.Parent = parent
+end
+
+-- The way home: a mossy stone just over the grass with a little brass cog on it (the spawn's inlay), and an unseen
+-- `HomePad` box over it (its client component moves the local player onto the spawn).
+local function homePad(parent: Instance, at: (number, number, number) -> CFrame)
+	local pad = Instance.new("Model")
+	pad.Name = "HomePad"
+	local H = LobbyPlay.HOME
+	local function disc(name: string, radius: number, from: number, to: number, look: Look)
+		local p = part(
+			pad,
+			name,
+			at(0, (from + to) / 2, H.out) * CFrame.Angles(0, 0, math.pi / 2),
+			Vector3.new(to - from, 2 * radius, 2 * radius),
+			look
+		)
+		p.Shape = Enum.PartType.Cylinder
+	end
+	disc("Stone", H.radius, GROUND - 0.3, GROUND + 0.12, MOSS)
+	disc("Cog", 0.8, GROUND + 0.1, GROUND + 0.18, BRASS)
+	local trigger = part(
+		pad,
+		"Trigger",
+		at(0, GROUND + H.trigger / 2, H.out),
+		Vector3.new(2 * H.radius, H.trigger, 2 * H.radius),
+		MOSS
+	)
+	trigger.Transparency = 1
+	trigger.CanCollide, trigger.CanTouch, trigger.CanQuery, trigger.CastShadow = false, false, false, false
+	trigger:AddTag("HomePad")
+	pad.Parent = parent
+end
+
 -- A place to sit: `top` is the middle of the seat's top surface, its -Z the way the sitter faces.
 local function seatAt(parent: Instance, kind: string, top: CFrame)
 	local seat = Instance.new("Seat")
@@ -635,6 +705,8 @@ function LobbyPlay.build(parent: Instance)
 	PhysicsService:CollisionGroupSetCollidable(LobbyPlay.PINS_GROUP, BOWLING_GUARD, false)
 	LobbyPlay.bowling = bowlingLane(parent, frameAt(BOWLING_ANGLE))
 	domeClimb(parent, frameAt(CLIMB_ANGLE))
+	roofSteps(parent, frameAt(STEPS_ANGLE))
+	homePad(parent, frameAt(HOME_ANGLE))
 
 	local seats = Instance.new("Model")
 	seats.Name = "Seats"
