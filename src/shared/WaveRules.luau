@@ -72,56 +72,6 @@ function WaveRules.countScale(players: number): number
 	return 1 + Config.TEAM_SCALE.count * math.max(0, players - 1)
 end
 
--- The tutorial run (Config.TUTORIAL_RUNS) for a match whose highest account level is `level`, or nil for a full run.
-function WaveRules.tutorial(level: number): Types.TutorialRun?
-	return Config.TUTORIAL_RUNS[level]
-end
-
--- Everything tutorial level `level` has brought in so far (its `new` and every earlier level's), as a set.
-function WaveRules.tutorialAllowed(level: number): { [string]: true }
-	local allowed: { [string]: true } = {}
-	for at = 1, level do
-		local run = Config.TUTORIAL_RUNS[at]
-		if run then
-			for _, id in run.new do
-				allowed[id] = true
-			end
-		end
-	end
-	return allowed
-end
-
--- `waves` cut down for tutorial level `level` (Config.TUTORIAL_RUNS): the first `waves` of them, without groups of
--- kinds, auras or Elites not brought in yet, and without armor pieces not brought in yet.
-function WaveRules.tutorialWaves(waves: { Types.Wave }, level: number): { Types.Wave }
-	local run = Config.TUTORIAL_RUNS[level]
-	local allowed = WaveRules.tutorialAllowed(level)
-	local result: { Types.Wave } = {}
-	for index = 1, math.min(run.waves, #waves) do
-		local wave: Types.Wave = {}
-		for _, group in waves[index] do
-			local keep = allowed[group.kind]
-				and (group.aura == nil or allowed[group.aura])
-				and (not group.elite or allowed.Elite)
-			if keep then
-				local copy = table.clone(group)
-				if group.armor then
-					local armor = {}
-					for _, piece in group.armor do
-						if allowed[piece] then
-							table.insert(armor, piece)
-						end
-					end
-					copy.armor = if #armor > 0 then armor else nil
-				end
-				table.insert(wave, copy)
-			end
-		end
-		table.insert(result, wave)
-	end
-	return result
-end
-
 -- The things in `wave` (kinds, armor pieces, auras, "Elite") not in any of `before`, in group order.
 function WaveRules.firstSeen(wave: Types.Wave, before: { Types.Wave }): { string }
 	local function things(group: Types.WaveGroup): { string }

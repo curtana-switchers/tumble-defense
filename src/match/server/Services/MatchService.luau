@@ -11,9 +11,9 @@
 -- (MatchRules.perkEndsAt; a perk product's purchase prompt adds some). Everyone ready drops the build timer to 3-2-1.
 -- A Survival run plays its difficulty's waves (MatchRules.waveCount; setup.difficulty) with its enemy HP. A full
 -- boss leads every 10th wave and its Mini the wave 2 before (BossRules.waveBoss), the three bosses in order, then a
--- random one each 10 waves (BossRules.forBlock, bossAt; BossService), announced in the build phase before (BossNext). Below account
--- level 10 (the match's highest) the run is a tutorial run (Config.TUTORIAL_RUNS, pickRun): fewer, easier waves,
--- some bosses left out, and cards for what each wave brings in (TutorialNew, shown by TutorialHints). Contextual
+-- random one each 10 waves (BossRules.forBlock, bossAt; BossService), announced in the build phase before (BossNext).
+-- Each build phase names what the coming wave brings in first (TutorialNew; TutorialHints shows the cards to
+-- players below account level 10). Contextual
 -- Robux offers are OfferService's. The team's Dares add
 -- armor and auras to spawns and pay for their kills.
 -- The match starts when the first party member arrives; others join as they arrive, and until then (or
@@ -38,7 +38,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local Analytics = require(ServerScriptService.Common.Analytics)
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local BossService = require(script.Parent.BossService)
@@ -109,11 +108,9 @@ type Match = {
 	phaseEndsAt: number,
 	waves: { Types.Wave },
 	wave: number,
-	-- The tutorial level this run plays (Config.TUTORIAL_RUNS, WaveRules.tutorial), or nil for a full run.
-	tutorial: number?,
 	-- The boss of each 10-wave block (BossRules.block) picked so far (bossAt).
 	bosses: { [number]: Types.BossId },
-	-- The run's difficulty (Config.DIFFICULTIES): its waves and enemy HP; a tutorial run ignores it.
+	-- The run's difficulty (Config.DIFFICULTIES): its waves and enemy HP.
 	difficulty: Types.DifficultyInfo,
 	-- The team's score: each kill adds EnemyRules.killScore.
 	score: number,
@@ -206,41 +203,22 @@ local function refreshCounts()
 	end
 end
 
--- Picks the run by the highest account level here (Config.TUTORIAL_RUNS below ACCOUNT_LEVEL.earlyLevels): until
--- wave 1's combat starts, so party members arriving in the first build phase count. Players whose profile hasn't
--- loaded yet don't count; with none loaded, it's a full run.
-local function runWaves(level: number?): { Types.Wave }
-	local full = SurvivalWaves[match.setup.map]
-	if level then
-		return WaveRules.tutorialWaves(full, level)
-	end
-	return table.move(full, 1, MatchRules.waveCount(match.difficulty.id, #full), 1, {})
-end
-
+-- Sets the run's waves: the tutorial match's own, else the map's for the difficulty (training runs dropped
+-- 2026-11-07: every Survival run is a full run, so a new player's clear earns its emblem).
 local function pickRun()
 	if range then
 		return
 	end
 	if tutorialMode then
-		match.tutorial = nil
 		match.waves = Config.TUTORIAL_MATCH.waves
 		state:SetAttribute(ATTR.WaveCount, #match.waves)
 		state:SetAttribute(ATTR.Difficulty, nil)
 		return
 	end
-	local top: number? = nil
-	for _, player in match.players do
-		local xp = player:GetAttribute(AccountRules.ATTR.Xp)
-		if typeof(xp) == "number" then
-			top = math.max(top or 1, (AccountRules.level(xp)))
-		end
-	end
-	local level = if top and WaveRules.tutorial(top) then top else nil
-	match.tutorial = level
-	match.waves = runWaves(level)
+	local full = SurvivalWaves[match.setup.map]
+	match.waves = table.move(full, 1, MatchRules.waveCount(match.difficulty.id, #full), 1, {})
 	state:SetAttribute(ATTR.WaveCount, #match.waves)
-	state:SetAttribute(ATTR.Tutorial, level)
-	state:SetAttribute(ATTR.Difficulty, if level then nil else match.difficulty.id)
+	state:SetAttribute(ATTR.Difficulty, match.difficulty.id)
 end
 
 -- The boss leading wave `wave`'s block (BossRules.forBlock), picked once per block.
@@ -251,24 +229,19 @@ local function bossAt(wave: number): Types.BossId
 	return boss
 end
 
--- The boss sizes this run allows (a tutorial run's `bosses`), or nil for all.
+-- The boss sizes this run allows: none in the tutorial match, else nil for all.
 local function bossSizes(): { Types.BossSize }?
-	if tutorialMode then
-		return {}
-	end
-	local run = match.tutorial and WaveRules.tutorial(match.tutorial)
-	return if run then run.bosses else nil
+	return if tutorialMode then {} else nil
 end
 
--- The tutorial cards (Config.TUTORIAL_CARDS) for what wave `wave` brings in that this run's level introduces.
+-- The cards (Config.TUTORIAL_CARDS) for what wave `wave` brings in first this run; nil outside Survival runs.
 local function tutorialCards(wave: number): string?
-	local run = match.tutorial and WaveRules.tutorial(match.tutorial)
-	if not run or not match.waves[wave] then
+	if range or tutorialMode or not match.waves[wave] then
 		return nil
 	end
 	local cards = {}
 	for _, id in WaveRules.firstSeen(match.waves[wave], table.move(match.waves, 1, wave - 1, 1, {})) do
-		if Config.TUTORIAL_CARDS[id] and table.find(run.new, id) then
+		if Config.TUTORIAL_CARDS[id] then
 			table.insert(cards, id)
 		end
 	end
@@ -326,17 +299,15 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 			pickRun()
 		end
 		local players = #match.players
-		-- Tutorial runs are easier (Config.TUTORIAL_RUNS toughness: HP and counts); a full run's difficulty sets HP.
-		local run = match.tutorial and WaveRules.tutorial(match.tutorial)
-		local ramp = if run then run.toughness else 1
-		local hp = if run then run.toughness else match.difficulty.hp
+		-- The run's difficulty sets enemy HP.
+		local hp = match.difficulty.hp
 		local wave = match.waves[match.wave]
 		if tutorialMode then
 			-- Its own waves and HP, the rush wave's first try its rush (TutorialService.waveOf).
 			wave, hp = TutorialService.waveOf(match.wave)
 			nextHoldAt = 0
 		end
-		match.spawns = WaveRules.schedule(wave, WaveRules.countScale(players) * ramp)
+		match.spawns = WaveRules.schedule(wave, WaveRules.countScale(players))
 		EnemyService.setToughness(
 			WaveRules.hpScale(match.wave, players) * hp,
 			WaveRules.hpScale(match.wave, players, true) * hp
@@ -388,11 +359,7 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	end
 	print(`[MatchService] match ended: {result or "abandoned"} on wave {match.wave}`)
 	for _, player in match.players do
-		local run = if range
-			then "Range"
-			elseif tutorialMode then "TutorialMatch"
-			elseif match.tutorial then "Tutorial"
-			else match.difficulty.id :: string
+		local run = if range then "Range" elseif tutorialMode then "TutorialMatch" else match.difficulty.id :: string
 		Analytics.event(player, "RunEnded", match.wave, { (result or "Abandoned") :: string, run })
 	end
 	state:SetAttribute(ATTR.Result, result)
@@ -400,7 +367,7 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	if result then
 		-- A full run on a Survival map earns its emblem when won; solo: one player all along.
 		local party = match.setup.party
-		local full = not range and not match.tutorial and match.setup.mode == "Survival"
+		local full = not range and match.setup.mode == "Survival"
 		ProgressService.finish(
 			match.players,
 			result == "Won",
@@ -566,14 +533,6 @@ local function addPlayer(player: Player)
 	table.insert(match.players, player)
 	match.awaiting[player.UserId] = nil
 	player:SetAttribute(ATTR.InMatch, true)
-	-- The run follows the highest level here until wave 1's combat (pickRun), and profiles load after arrival.
-	local function repick()
-		if match.wave <= 1 and (match.phase == "Build" or match.phase == "Idle") then
-			pickRun()
-		end
-	end
-	player:GetAttributeChangedSignal(AccountRules.ATTR.Xp):Connect(repick)
-	repick()
 	if run then
 		print(`[MatchService] {player.Name} rejoined on wave {match.wave}`)
 		Analytics.event(player, "Rejoined", match.wave)
@@ -1004,6 +963,12 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 			return match.players
 		end,
 	})
+	if tutorialMode then
+		-- Nothing left to chance in the tutorial: set shop offers and a safe perk pool.
+		ShopService.curate(TutorialService.offers)
+		EnemyService.setPace(Config.TUTORIAL_MATCH.pace)
+		PerkService.curate(Config.TUTORIAL_MATCH.perks)
+	end
 	state.Parent = ReplicatedStorage
 
 	RemoteService.listen("RequestSetReady", { Validate.boolean() }, function(player, ready)

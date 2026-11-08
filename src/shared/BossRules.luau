@@ -11,7 +11,7 @@ BossRules.EVERY = 10
 BossRules.MINI_BEFORE = 2
 
 -- The boss wave `wave` of `count` sends, if any. A full run: the Full boss leads every EVERY-th wave (10, 20,
--- 30, ...) and its Mini the wave MINI_BEFORE before (8, 18, 28, ...). A tutorial run (`sizes`, the sizes it allows):
+-- 30, ...) and its Mini the wave MINI_BEFORE before (8, 18, 28, ...). A short run given `sizes` (the sizes it allows):
 -- the Full boss leads the last wave and its Mini the halfway one (with at least 4 waves, so the two stay apart).
 function BossRules.waveBoss(wave: number, count: number, sizes: { Types.BossSize }?): Types.BossSize?
 	local size: Types.BossSize? = nil

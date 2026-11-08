@@ -20,9 +20,14 @@ export type Step = {
 	text: string,
 	-- Said instead of `text` on a touch-only screen.
 	touch: string?,
+	-- A Task's short instruction, on screen over the loadout bar once its window is closed (`hintTouch` on a
+	-- touch-only screen).
+	hint: string?,
+	hintTouch: string?,
 	-- A map tag (CollectionService) the guide points an arrow at.
 	marker: string?,
-	-- Coins the player is topped up to when the step comes up, so the lesson is always affordable.
+	-- Coins the player is kept topped up to while the step is up, so the lesson is always affordable (spending
+	-- them on something else can't leave the player stuck).
 	coins: number?,
 	-- A Ready step: the only kind where Ready works, so nobody starts a wave before the lesson; passed when the
 	-- wave starts.
@@ -59,12 +64,20 @@ TutorialRules.ATTR = table.freeze({
 TutorialRules.MATCH_ATTR = "TutorialMatch"
 
 -- RequestTutorial's actions: Next (an Info step is read), Skip (leave the tutorial for good).
-TutorialRules.ACTIONS = table.freeze({ "Next", "Skip" })
+TutorialRules.ACTIONS = table.freeze({ "Next", "Skip", "Pass" })
+-- Whether `step` may be passed with the guide's Skip step (RequestTutorial "Pass"), so no lesson can trap a player
+-- (playtest 2026-11-07: stuck short of coins; user: a Skip step button). Not Ready steps nor the perk pick, which
+-- always work.
+function TutorialRules.passable(step: Step): boolean
+	return step.kind == "Task" and not step.ready and step.phase ~= "Perk"
+end
 
 TutorialRules.STEPS = table.freeze({
 	-- Round 1: moving, the Core, a tower, Ready, punching, a perk.
 	{
 		id = "Move",
+		hint = "Walk to the glowing Core (W A S D)",
+		hintTouch = "Walk to the glowing Core (stick, bottom left)",
 		wave = 1,
 		phase = "Build",
 		kind = "Task",
@@ -86,6 +99,8 @@ TutorialRules.STEPS = table.freeze({
 	},
 	{
 		id = "Tower",
+		hint = "Press 1, then click beside the path",
+		hintTouch = "Tap the Arrow Tower, then tap beside the path",
 		wave = 1,
 		phase = "Build",
 		kind = "Task",
@@ -97,6 +112,8 @@ TutorialRules.STEPS = table.freeze({
 	},
 	{
 		id = "Ready1",
+		hint = "Press F (or click Ready) to start",
+		hintTouch = "Tap Ready to start",
 		ready = true,
 		wave = 1,
 		phase = "Build",
@@ -108,6 +125,8 @@ TutorialRules.STEPS = table.freeze({
 	},
 	{
 		id = "Punch",
+		hint = "Click to punch a goblin",
+		hintTouch = "Tap Attack to punch a goblin",
 		wave = 1,
 		phase = "Combat",
 		kind = "Task",
@@ -119,6 +138,7 @@ TutorialRules.STEPS = table.freeze({
 	},
 	{
 		id = "Perk",
+		hint = "Pick a perk card",
 		wave = 1,
 		phase = "Perk",
 		kind = "Task",
@@ -139,6 +159,8 @@ TutorialRules.STEPS = table.freeze({
 	},
 	{
 		id = "Barricade",
+		hint = "Press G, then drag across the path",
+		hintTouch = "Tap the Barricade, then drag across the path",
 		wave = 2,
 		phase = "Build",
 		kind = "Task",
@@ -146,6 +168,7 @@ TutorialRules.STEPS = table.freeze({
 		title = "Barricades",
 		text = "Press G for the Barricade, then drag across the path. Enemies walk around it, the long way past your tower.",
 		touch = "Tap the Barricade on your bar, then drag across the path. Enemies walk around it, the long way past your tower.",
+		coins = 100,
 	},
 	{
 		id = "Gate",
@@ -159,6 +182,8 @@ TutorialRules.STEPS = table.freeze({
 	},
 	{
 		id = "Ready2",
+		hint = "Press F (or click Ready)",
+		hintTouch = "Tap Ready",
 		ready = true,
 		wave = 2,
 		phase = "Build",
@@ -181,6 +206,7 @@ TutorialRules.STEPS = table.freeze({
 	},
 	{
 		id = "Pick",
+		hint = "Pick one of the two traps",
 		wave = 3,
 		phase = "Build",
 		kind = "Task",
@@ -191,6 +217,7 @@ TutorialRules.STEPS = table.freeze({
 	},
 	{
 		id = "Loadout",
+		hint = "At the shop stall: Loadout tab, new trap into slot 2",
 		wave = 3,
 		phase = "Build",
 		kind = "Task",
@@ -202,6 +229,8 @@ TutorialRules.STEPS = table.freeze({
 	},
 	{
 		id = "PlaceNew",
+		hint = "Place your new trap by the pit, aimed at it (R turns)",
+		hintTouch = "Place your new trap by the pit, aimed at it",
 		wave = 3,
 		phase = "Build",
 		kind = "Task",
@@ -215,6 +244,8 @@ TutorialRules.STEPS = table.freeze({
 	},
 	{
 		id = "Ready3",
+		hint = "Press F (or click Ready)",
+		hintTouch = "Tap Ready",
 		ready = true,
 		wave = 3,
 		phase = "Build",
@@ -226,6 +257,7 @@ TutorialRules.STEPS = table.freeze({
 	},
 	{
 		id = "PitKill",
+		hint = "Knock a goblin into the pit",
 		wave = 3,
 		phase = "Combat",
 		kind = "Task",
@@ -239,6 +271,8 @@ TutorialRules.STEPS = table.freeze({
 	-- Round 4: upgrades, the shop, then a rush that takes the Core.
 	{
 		id = "Upgrade",
+		hint = "Point at your Arrow Tower and press T",
+		hintTouch = "Tap your Arrow Tower, then Upgrade",
 		wave = 4,
 		phase = "Build",
 		kind = "Task",
@@ -250,6 +284,7 @@ TutorialRules.STEPS = table.freeze({
 	},
 	{
 		id = "Shop",
+		hint = "At the shop stall: buy a one-time trap",
 		wave = 4,
 		phase = "Build",
 		kind = "Task",
@@ -261,6 +296,8 @@ TutorialRules.STEPS = table.freeze({
 	},
 	{
 		id = "Ready4",
+		hint = "Place what you bought, then press F",
+		hintTouch = "Place what you bought, then tap Ready",
 		ready = true,
 		wave = 4,
 		phase = "Build",
@@ -283,6 +320,8 @@ TutorialRules.STEPS = table.freeze({
 	},
 	{
 		id = "Retry",
+		hint = "Build up, then press F",
+		hintTouch = "Build up, then tap Ready",
 		ready = true,
 		wave = 4,
 		phase = "Build",
@@ -302,8 +341,9 @@ TutorialRules.STEPS = table.freeze({
 		kind = "Info",
 		icon = "Core",
 		title = "The Core broke!",
-		text = "In a real match, that's a loss. Let's try this round again: build more, upgrade, and fight alongside your towers.",
+		text = "In a real match, that's a loss. Let's try this round again, a little easier: build more, upgrade, and fight alongside your towers.",
 		marker = "Core",
+		coins = 300,
 		retry = true,
 	},
 	{
@@ -328,6 +368,8 @@ TutorialRules.STEPS = table.freeze({
 	},
 	{
 		id = "Ready5",
+		hint = "Press F (or click Ready)",
+		hintTouch = "Tap Ready",
 		ready = true,
 		wave = 5,
 		phase = "Build",

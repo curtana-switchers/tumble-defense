@@ -3,7 +3,8 @@
 -- at a time, checked here on the server and mirrored in player attributes (TutorialRules.ATTR) for TutorialGuide.
 -- A step comes up when the match reaches its wave and phase; a Task passes once its check holds (at once when the
 -- player already did it), an Info step on RequestTutorial "Next", and any step whose phase has gone by is passed.
--- Coming up, a step tops the player's coins up to its `coins`. MatchService asks `mayReady` before a Ready, `holds`
+-- While a step is up, the player's coins are kept topped up to its `coins` (the shop step's to its cheapest offer
+-- too), and a Task can be passed with RequestTutorial "Pass" (the guide's Skip step). MatchService asks `mayReady` before a Ready, `holds`
 -- before ending a wave (a held combat Task keeps enemies coming), `waveOf` for each wave's enemies (the rush wave's
 -- first try is Config.TUTORIAL_MATCH.rush) and hands over the Core's fall to `coreFell` (no loss: the wave is
 -- retried). The first pick step levels a level 1 player up mid-match (ProgressService.levelNow), whose level pick
@@ -66,6 +67,9 @@ local match: Match
 local progress: { [Player]: Progress } = {}
 -- Whether the rush took the Core: nil until the rush wave is over.
 local lost: boolean? = nil
+-- Wave -> how many times the Core fell in it (besides the rush): each fall halves its enemies' HP for the retry,
+-- so a struggling player can't loop a round forever.
+local falls: { [number]: number } = {}
 
 -- The form `player` picked at level 2 (Config.LEVEL_PICKS[2]), if they own one.
 local function pickedForm(player: Player): Types.DefenseId?
@@ -163,6 +167,24 @@ local function advance(player: Player, own: Progress)
 	mirror(player, own)
 end
 
+-- Keeps `player`'s coins up to what step `step` needs: its `coins`, and on the shop step the cheapest offer too.
+local function topUp(player: Player, step: TutorialRules.Step)
+	local need = step.coins or 0
+	if step.id == "Shop" then
+		local cheapest = math.huge
+		for _, offer in ShopRules.readOffers(player:GetAttributes()) do
+			cheapest = math.min(cheapest, ShopRules.price(offer.id, offer.tier))
+		end
+		if cheapest < math.huge then
+			need = math.max(need, cheapest)
+		end
+	end
+	local short = need - EconomyService.get(player)
+	if short > 0 then
+		EconomyService.give(player, short, "Tutorial")
+	end
+end
+
 -- The step comes up for `player`: tops up their coins, and the first pick step decides whether they get a level.
 -- Returns false when the step was passed instead (no pick for them).
 local function enter(player: Player, own: Progress, step: TutorialRules.Step): boolean
@@ -173,12 +195,7 @@ local function enter(player: Player, own: Progress, step: TutorialRules.Step): b
 			return false
 		end
 	end
-	if step.coins then
-		local short = step.coins - EconomyService.get(player)
-		if short > 0 then
-			EconomyService.give(player, short, "Tutorial")
-		end
-	end
+	topUp(player, step)
 	return true
 end
 
@@ -211,10 +228,24 @@ local function update(player: Player, own: Progress)
 			if step.kind == "Task" and done(player, own, step) then
 				advance(player, own)
 			else
+				-- A lesson's Task keeps its coins topped up until it's done; Info and Ready steps pay once.
+				if step.kind == "Task" and not step.ready then
+					topUp(player, step)
+				end
 				return
 			end
 		end
 	end
+end
+
+-- `player`'s set shop offers (ShopService.curate): an Arrow Tower, their picked trap (else another Arrow Tower)
+-- and an upgraded Arrow Tower, all cheap enough for the shop step's coins.
+function TutorialService.offers(player: Player): { [number]: ShopRules.Item }
+	return {
+		{ id = "ArrowTower", tier = 0 },
+		{ id = pickedForm(player) or "ArrowTower", tier = 0 },
+		{ id = "ArrowTower", tier = 1 },
+	}
 end
 
 -- Whether the match is the tutorial.
@@ -271,16 +302,18 @@ function TutorialService.waveOf(wave: number): (Types.Wave, number)
 	if wave == TutorialRules.RUSH_WAVE and lost == nil then
 		return tutorial.rush, tutorial.rushToughness
 	end
-	return tutorial.waves[wave] or {}, tutorial.toughness
+	return tutorial.waves[wave] or {}, tutorial.toughness * 0.5 ^ (falls[wave] or 0)
 end
 
 -- The Core fell in wave `wave`, and MatchService has already put the team back in that wave's build phase (the
--- tutorial never loses). The rush's fall brings up the Oops step; any other, the Again step and then that wave's
--- Ready step.
+-- tutorial never loses). The rush's fall brings up the Oops step; any other, the Again step (its retry easier:
+-- `falls`) and then that wave's Ready step.
 function TutorialService.coreFell(wave: number)
 	local rush = wave == TutorialRules.RUSH_WAVE and lost == nil
 	if rush then
 		lost = true
+	else
+		falls[wave] = (falls[wave] or 0) + 1
 	end
 	for player, own in progress do
 		own.step = TutorialRules.get(if rush then "Oops" else "Again")
@@ -329,7 +362,15 @@ function TutorialService.start(on: boolean, given: Match)
 			return
 		end
 		local step = own.step
-		if step and step.kind == "Info" and own.entered == step then
+		if not step or own.entered ~= step then
+			return
+		end
+		-- "Pass": the guide's Skip step on a Task.
+		local stuck = action == "Pass" and TutorialRules.passable(step)
+		if (action == "Next" and step.kind == "Info") or stuck then
+			if stuck then
+				Analytics.event(player, "TutorialStepPassed", table.find(TutorialRules.STEPS, step) or 0, { step.id })
+			end
 			advance(player, own)
 			update(player, own)
 		end

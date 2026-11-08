@@ -159,6 +159,22 @@ local managing = false
 local attackedAt = -math.huge
 
 -- True while a defense is picked for placing (left mouse places instead of attacking).
+-- The top of the loadout bar's stack on screen (the bar, a defense card, the hint) and its centre's X, or nil
+-- while none shows.
+local bottomFrame: Frame? = nil
+function BuildController.barTop(): (number?, number)
+	local frame = bottomFrame
+	if not frame then
+		return nil, 0
+	end
+	for _, child in frame:GetChildren() do
+		if child:IsA("GuiObject") and child.Visible then
+			return frame.AbsolutePosition.Y, frame.AbsolutePosition.X + frame.AbsoluteSize.X / 2
+		end
+	end
+	return nil, 0
+end
+
 function BuildController.isPlacing(): boolean
 	return selected ~= nil
 end
@@ -258,6 +274,7 @@ function BuildController.start()
 	bottom.Size = UDim2.fromOffset(BAR_WIDTH, BAR_HEIGHT)
 	bottom.Parent = gui
 	Ui.scaled(bottom)
+	bottomFrame = bottom
 	local panel = Ui.panel(bottom, "Traps")
 	panel.AnchorPoint = Vector2.new(0, 1)
 	panel.Size = UDim2.fromOffset(BAR_WIDTH, BAR_HEIGHT)

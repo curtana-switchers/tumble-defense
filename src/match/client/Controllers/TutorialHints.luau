@@ -1,8 +1,8 @@
 --!strict
--- Tutorial hints (DESIGN: Tutorial runs, Config.TUTORIAL_RUNS): below account level ACCOUNT_LEVEL.earlyLevels the
--- player sees their own level's hints, one at a time, each when its wave and phase come up, for SHOW_TIME or until
--- tapped. In a tutorial run's build phase the cards for what the coming wave brings in (MatchRules.ATTR.TutorialNew,
--- Config.TUTORIAL_CARDS) go first; tapping a card opens the Codex. A phase change drops what is left of the last
+-- New player hints (DESIGN: New player hints, Config.NEW_PLAYER_HINTS): below account level
+-- ACCOUNT_LEVEL.earlyLevels the player sees their own level's hints, one at a time, each when its wave and phase come
+-- up, for SHOW_TIME or until tapped. In a build phase the cards for what the coming wave brings in first
+-- (MatchRules.ATTR.TutorialNew, Config.TUTORIAL_CARDS) go first, for those players too; tapping a card opens the Codex. A phase change drops what is left of the last
 -- phase's hints. Not in the range, nor the tutorial match (TutorialGuide). Hidden (time paused) while a menu is open. They show under the HUD's prompt column (MatchHud.promptSpot), or at the bottom over the perk pick.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -96,10 +96,17 @@ function TutorialHints.start()
 		return state:GetAttribute(ATTR.Phase) :: string? or ""
 	end
 
-	-- The cards for what the coming wave brings in.
+	-- The player's account level, or nil while their profile loads.
+	local function level(): number?
+		local xp = player:GetAttribute(AccountRules.ATTR.Xp)
+		return if typeof(xp) == "number" then AccountRules.level(xp) else nil
+	end
+
+	-- The cards for what the coming wave brings in, below account level ACCOUNT_LEVEL.earlyLevels.
 	local function pushCards()
 		local ids = state:GetAttribute(ATTR.TutorialNew)
-		if phase() ~= "Build" or typeof(ids) ~= "string" then
+		local mine = level()
+		if phase() ~= "Build" or typeof(ids) ~= "string" or not mine or mine >= Config.ACCOUNT_LEVEL.earlyLevels then
 			return
 		end
 		-- Cards go first, before this phase's hints.
@@ -118,15 +125,14 @@ function TutorialHints.start()
 	-- This phase's hints for the player's level (again once the profile loads: queued ones aren't repeated).
 	local function pushHints()
 		local now, wave = phase(), state:GetAttribute(ATTR.Wave) :: number? or 0
-		local xp = player:GetAttribute(AccountRules.ATTR.Xp)
-		local level = if typeof(xp) == "number" then AccountRules.level(xp) else nil
-		local run = level and Config.TUTORIAL_RUNS[level]
+		local at = level()
+		local run = at and Config.NEW_PLAYER_HINTS[at]
 		if not run then
 			return
 		end
 		for index, hint in run.hints do
 			if hint.wave == wave and hint.phase == now then
-				push({ key = `{level}:{index}:{wave}`, icon = hint.icon, text = hint.text, codex = false })
+				push({ key = `{at}:{index}:{wave}`, icon = hint.icon, text = hint.text, codex = false })
 			end
 		end
 	end
@@ -153,7 +159,10 @@ function TutorialHints.start()
 	state:GetAttributeChangedSignal(ATTR.Phase):Connect(onPhase)
 	state:GetAttributeChangedSignal(ATTR.Wave):Connect(onPhase)
 	state:GetAttributeChangedSignal(ATTR.TutorialNew):Connect(pushCards)
-	player:GetAttributeChangedSignal(AccountRules.ATTR.Xp):Connect(pushHints)
+	player:GetAttributeChangedSignal(AccountRules.ATTR.Xp):Connect(function()
+		pushCards()
+		pushHints()
+	end)
 	onPhase()
 
 	tap.Activated:Connect(function()

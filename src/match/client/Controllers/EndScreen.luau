@@ -143,7 +143,16 @@ function EndScreen.start()
 	-- The choices row: Lobby, the harder retry and Endless, those that apply (`choices`).
 	local endChoice = Remotes.get("RequestEndChoice")
 	local lobbyButton = Ui.button(panel, "Lobby", "Lobby")
+	-- Pressed Lobby: the teleport takes a few seconds, so say it's on its way instead of the countdown
+	-- (playtest 2026-11-07: it looked like the button waited for the timer).
+	local leaving = false
 	lobbyButton.Activated:Connect(function()
+		if leaving then
+			return
+		end
+		leaving = true
+		lobbyButton.Text = "Going..."
+		Ui.paint(lobbyButton, COLOR.Grey)
 		endChoice:FireServer("Lobby")
 	end)
 	local harderButton = Ui.button(panel, "Harder")
@@ -433,7 +442,7 @@ function EndScreen.start()
 			elseif result == "Lost" then `The Core fell on wave {wave}`
 			else `The team gave up on wave {wave}`
 		scoreTag.set("Trophy", tostring(state:GetAttribute(ATTR.Score) or 0))
-		returnLabel.Text = `Back to the lobby in {left}`
+		returnLabel.Text = if leaving then "Going to the lobby..." else `Back to the lobby in {left}`
 	end)
 end
 

@@ -45,6 +45,8 @@ local shops: { [Player]: Shop } = {}
 -- Player -> the offers rolled before their unlocks loaded (starter forms only), rolled again once they load.
 local blind: { [Player]: { [number]: Item } } = {}
 local random = Random.new()
+-- Set offers instead of random ones (the tutorial match: TutorialService.offers), or nil.
+local curated: ((Player) -> { [number]: Item })? = nil
 -- Wave number of the current build phase (set by `start`).
 local waveOf: () -> number = function()
 	return 1
@@ -64,6 +66,9 @@ end
 
 -- New offers, avoiding the forms in `avoid` where possible.
 local function roll(player: Player, avoid: { string }): { [number]: Item }
+	if curated then
+		return curated(player)
+	end
 	local unlocks = UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
 	local offers = ShopRules.roll(avoid, unlocks, Config.SHOP_OFFERS, waveOf(), random)
 	if Unlocks.of(player) == nil then
@@ -134,6 +139,12 @@ function ShopService.remove(player: Player)
 		end
 		player:SetAttribute(ShopRules.ATTR.Rerolls, nil)
 	end
+end
+
+-- Every shop offers `offers(player)` from now on instead of random ones (the tutorial match: nothing left to
+-- chance). Call before players join.
+function ShopService.curate(offers: (Player) -> { [number]: Item })
+	curated = offers
 end
 
 -- Fresh offers and rerolls for a new build phase (the tray stays).

@@ -41,6 +41,8 @@ local PerkService = {}
 local holders: { [Player]: Holder } = {}
 local dares: { Types.PerkId } = {}
 local random = Random.new()
+-- The only perks dealt (the tutorial match: Config.TUTORIAL_MATCH.perks), or nil for all.
+local pool: { Types.PerkId }? = nil
 local state: Instance
 local loadoutOf: Loadout
 local roundOf: () -> number
@@ -132,7 +134,20 @@ local function rollFor(player: Player, holder: Holder): { Types.PerkCard }
 	if not weapon then
 		return {}
 	end
-	return PerkRules.roll(holder.set, dares, weapon, traps, random, skipFor(player))
+	local skip = skipFor(player)
+	if pool then
+		for _, perk in PerkRules.IDS do
+			if not table.find(pool, perk) then
+				table.insert(skip, perk)
+			end
+		end
+	end
+	return PerkRules.roll(holder.set, dares, weapon, traps, random, skip)
+end
+
+-- Deals only perks in `perks` from now on (the tutorial match: safe, plain choices). Call before the first deal.
+function PerkService.curate(perks: { Types.PerkId })
+	pool = perks
 end
 
 -- Deals each of `players` their cards for this round. A player with nothing left to take gets none and counts

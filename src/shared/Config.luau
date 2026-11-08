@@ -484,8 +484,7 @@ Config.ELITE_TRAITS = table.freeze({
 
 -- Bosses (BossRules, BossService; DESIGN: Bosses). A full boss leads every 10th wave and its Mini the wave 2 before
 -- (8, 18, 28, ...; BossRules.waveBoss), BOSS_SPAWN_DELAY seconds into the wave: waves 1-10 bring BOSS_ORDER[1], 11-20
--- the second, 21-30 the third, and each 10 waves past that a random one (BossRules.forBlock). A tutorial run keeps
--- BOSS_ORDER[1], its Mini at the halfway wave and the full one on the last.
+-- the second, 21-30 the third, and each 10 waves past that a random one (BossRules.forBlock).
 Config.BOSSES = table.freeze({
 	SiegeTroll = {
 		displayName = "Siege Troll",
@@ -1630,18 +1629,11 @@ Config.LEVEL_PICKS = table.freeze({
 	[9] = table.freeze({ "Snare", "HotCoals" }),
 	[10] = table.freeze({ "Ballista", "FrostGargoyle" }),
 } :: { [number]: { string } })
--- Tutorial runs (DESIGN: Tutorial runs; user 2026-11-04, numbers provisional): while the highest account level in
--- a match is below ACCOUNT_LEVEL.earlyLevels, the run is TUTORIAL_RUNS[that level] (WaveRules.tutorialWaves): the
--- map's first `waves` waves, keeping only the enemy kinds, armor pieces, auras and Elites (`"Elite"`) brought in
--- by this level's `new` or an earlier one's, enemy HP and counts times `toughness`, and only the boss sizes in
--- `bosses`. A `new` thing with a TUTORIAL_CARDS entry gets a card the build phase before the wave it first comes
--- in. Each player sees their own level's `hints`, each in the build, combat or perk phase of wave `wave`, in order.
-Config.TUTORIAL_RUNS = table.freeze({
+-- New player hints (DESIGN: New player hints; user 2026-11-04, training runs dropped 2026-11-07): below account
+-- level ACCOUNT_LEVEL.earlyLevels each player sees their own level's `hints`, each in the build, combat or perk
+-- phase of wave `wave`, in order (TutorialHints).
+Config.NEW_PLAYER_HINTS = table.freeze({
 	[1] = {
-		waves = 4,
-		toughness = 0.6,
-		new = { "Goblin", "Orc" },
-		bosses = {},
 		hints = {
 			{
 				wave = 1,
@@ -1663,10 +1655,6 @@ Config.TUTORIAL_RUNS = table.freeze({
 		},
 	},
 	[2] = {
-		waves = 5,
-		toughness = 0.65,
-		new = { "Ogre" },
-		bosses = {},
 		hints = {
 			{ wave = 1, phase = "Build", icon = "Trap", text = "A new slot: your new trap is in the trap bar" },
 			{
@@ -1676,13 +1664,15 @@ Config.TUTORIAL_RUNS = table.freeze({
 				text = "Knock enemies into pits and walls for big damage",
 			},
 			{ wave = 2, phase = "Build", icon = "Launch", text = "Put knocks where they throw enemies into a pit" },
+			{
+				wave = 3,
+				phase = "Build",
+				icon = "Trophy",
+				text = "Clear a map to earn its emblem and open the next one",
+			},
 		},
 	},
 	[3] = {
-		waves = 5,
-		toughness = 0.7,
-		new = {},
-		bosses = {},
 		hints = {
 			{ wave = 1, phase = "Build", icon = "Wet", text = "Traps and weapons put statuses on enemies" },
 			{
@@ -1700,10 +1690,6 @@ Config.TUTORIAL_RUNS = table.freeze({
 		},
 	},
 	[4] = {
-		waves = 6,
-		toughness = 0.75,
-		new = { "Helmet" },
-		bosses = { "Mini" },
 		hints = {
 			{
 				wave = 1,
@@ -1727,10 +1713,6 @@ Config.TUTORIAL_RUNS = table.freeze({
 		},
 	},
 	[5] = {
-		waves = 6,
-		toughness = 0.8,
-		new = { "GoblinArcher", "Shield", "Chestplate" },
-		bosses = { "Mini" },
 		hints = {
 			{
 				wave = 1,
@@ -1742,10 +1724,6 @@ Config.TUTORIAL_RUNS = table.freeze({
 		},
 	},
 	[6] = {
-		waves = 7,
-		toughness = 0.85,
-		new = { "Swift", "Jamming" },
-		bosses = { "Mini" },
 		hints = {
 			{
 				wave = 1,
@@ -1757,10 +1735,6 @@ Config.TUTORIAL_RUNS = table.freeze({
 		},
 	},
 	[7] = {
-		waves = 8,
-		toughness = 0.88,
-		new = { "OrcShaman", "Elite" },
-		bosses = { "Mini", "Full" },
 		hints = {
 			{
 				wave = 1,
@@ -1771,10 +1745,6 @@ Config.TUTORIAL_RUNS = table.freeze({
 		},
 	},
 	[8] = {
-		waves = 9,
-		toughness = 0.9,
-		new = { "Mending", "Warding", "Gloom" },
-		bosses = { "Mini", "Full" },
 		hints = {
 			{
 				wave = 1,
@@ -1784,17 +1754,9 @@ Config.TUTORIAL_RUNS = table.freeze({
 			},
 		},
 	},
-	[9] = {
-		waves = 10,
-		toughness = 0.92,
-		new = { "GliderGoblin" },
-		bosses = { "Mini", "Full" },
-		hints = {
-			{ wave = 1, phase = "Build", icon = "Trophy", text = "Your last training run: next come the full runs" },
-		},
-	},
-} :: { [number]: Types.TutorialRun })
--- The cards for things a tutorial run brings in (TUTORIAL_RUNS `new`): an Icons kind and a short line.
+} :: { [number]: Types.NewPlayerHints })
+-- The cards for things a run brings in: the build phase before the wave a thing first comes in (WaveRules.firstSeen),
+-- players below ACCOUNT_LEVEL.earlyLevels see its card (TutorialHints): an Icons kind and a short line.
 Config.TUTORIAL_CARDS = table.freeze({
 	Ogre = { icon = "Big", text = "New: Ogres · big, tough and hard to knock" },
 	Helmet = { icon = "Armor", text = "New: armor · takes hits before the enemy does" },
@@ -1821,27 +1783,33 @@ Config.TUTORIAL_MATCH = table.freeze({
 	holdMax = 90,
 	-- Checkpoint gate HP x this (Config.CHECKPOINT.hp), so a few goblins break one in seconds, not minutes.
 	gateScale = 0.1,
+	-- Enemies walk this much faster (EnemyService.setPace), so rounds stay short (user 2026-11-07: under 3 minutes
+	-- in all).
+	pace = 1.5,
+	-- Nothing left to chance (user 2026-11-07): the only perks dealt (each always helps, none changes the rules),
+	-- and the shop's set offers (TutorialService.offers: the Arrow Tower plain and upgraded, the picked trap).
+	perks = { "Piercing", "Dizzying", "ThickSkin", "SpringStep", "CoinPurse" } :: { Types.PerkId },
 	waves = {
-		{ { kind = "Goblin", count = 4, interval = 2 } },
+		{ { kind = "Goblin", count = 4, interval = 1 } },
 		{
-			{ kind = "Goblin", count = 5, interval = 1.2 },
-			{ kind = "Orc", count = 2, interval = 2, delay = 4 },
+			{ kind = "Goblin", count = 4, interval = 1 },
+			{ kind = "Orc", count = 1, interval = 0, delay = 2 },
 		},
-		{ { kind = "Goblin", count = 8, interval = 1 } },
+		{ { kind = "Goblin", count = 6, interval = 0.8 } },
 		{
-			{ kind = "Goblin", count = 6, interval = 1 },
-			{ kind = "Orc", count = 4, interval = 1.5, delay = 3 },
+			{ kind = "Goblin", count = 5, interval = 0.8 },
+			{ kind = "Orc", count = 2, interval = 1, delay = 2 },
 		},
 		{
-			{ kind = "Goblin", count = 6, interval = 1 },
-			{ kind = "Orc", count = 2, interval = 2, delay = 2 },
-			{ kind = "Ogre", count = 1, interval = 0, delay = 6 },
+			{ kind = "Goblin", count = 4, interval = 0.8 },
+			{ kind = "Orc", count = 1, interval = 0, delay = 1 },
+			{ kind = "Ogre", count = 1, interval = 0, delay = 2 },
 		},
 	} :: { Types.Wave },
 	rush = {
-		{ kind = "Goblin", count = 20, interval = 0.4 },
-		{ kind = "Orc", count = 10, interval = 0.8, delay = 2 },
-		{ kind = "Ogre", count = 4, interval = 2, delay = 4 },
+		{ kind = "Goblin", count = 20, interval = 0.3 },
+		{ kind = "Orc", count = 8, interval = 0.5, delay = 1 },
+		{ kind = "Ogre", count = 3, interval = 1, delay = 2 },
 	} :: Types.Wave,
 })
 -- Titles, by TitleId: their text. One equipped title shows over your head (Common.Titles). Earned from the reward

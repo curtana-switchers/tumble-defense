@@ -217,6 +217,8 @@ local latestSmash: { FlowField.Route } = {}
 local latestAir: { FlowField.Route } = {}
 -- Max HP multipliers for ordinary enemies and bosses spawned from now on (`setToughness`).
 local hpScale = 1
+-- Every enemy's walking speed x this (`setPace`: the tutorial's quicker rounds).
+local pace = 1
 local bossHpScale = 1
 local nextId = 0
 local nextStatusTick = 0
@@ -321,7 +323,7 @@ local function speedOf(enemy: Enemy): number
 	if enemy.stats.vehicle then
 		statusSpeed = math.max(statusSpeed, Config.VEHICLE_MIN_SPEED)
 	end
-	local speed = enemy.stats.speed * statusSpeed * enemy.auraSpeed
+	local speed = enemy.stats.speed * statusSpeed * enemy.auraSpeed * pace
 	if time < enemy.hasteUntil then
 		speed *= enemy.haste
 	end
@@ -410,7 +412,7 @@ local function create(
 		path = path,
 		breaks = routeBreaks[route] or {},
 		distance = math.clamp(distance, 0, path.length),
-		speed = stats.speed,
+		speed = stats.speed * pace,
 		startedAt = now(),
 		hp = stats.maxHp,
 		armor = armorState,
@@ -1858,6 +1860,12 @@ end
 -- indices no enemy walks, then go after the rest, and unused ones at the end are dropped.
 -- Multiplies the max HP of ordinary enemies spawned from now on by `scale` and of bosses by `bossScale`
 -- (WaveRules.hpScale).
+-- Multiplies every enemy's walking speed by `scale` (the tutorial match: Config.TUTORIAL_MATCH.pace). Call before
+-- the first spawn.
+function EnemyService.setPace(scale: number)
+	pace = scale
+end
+
 function EnemyService.setToughness(scale: number, bossScale: number)
 	hpScale = scale
 	bossHpScale = bossScale

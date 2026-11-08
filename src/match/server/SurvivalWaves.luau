@@ -106,7 +106,7 @@ local waves: { [string]: { Types.Wave } } = {
 	},
 }
 -- Castle Keep (0.5.9.0, numbers provisional until its playtest): 30 waves split between its two gatehouses. 1-10
--- bring everything in about as the tutorial runs do (Goblins and Orcs, Ogres, helmets, archers and the rest of the
+-- bring everything in in steps (Goblins and Orcs, Ogres, helmets, archers and the rest of the
 -- armor, Swift and Jamming, Shamans and Elites, the other auras); 11-20 armor up and bring casters and archers in
 -- numbers; 21-30 send big mixed hosts, fully armored, with several Elites. 8/18/28 and 10/20/30 are boss waves.
 waves.CastleKeep = {

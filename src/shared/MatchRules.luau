@@ -22,9 +22,10 @@ MatchRules.STATE_FOLDER = "MatchState"
 --     Training (true in mode "Training": the range with the players' own forms, free swaps anywhere, SANDBOX_COINS,
 --     and the map's lane dummies only; Sandbox is false there),
 --     BossNext (in the build phase: the name of the boss leading the coming wave, nil for none), BossNextMini (true
---     when that is a Mini), Tutorial (the tutorial level this run plays, Config.TUTORIAL_RUNS; nil for a full run),
---     TutorialNew (in a tutorial run's build phase: Config.TUTORIAL_CARDS ids the coming wave brings in, comma-joined),
---     Difficulty (a Survival run's Types.Difficulty; nil in the range and in a tutorial run),
+--     when that is a Mini),
+--     TutorialNew (in a Survival run's build phase: Config.TUTORIAL_CARDS ids the coming wave brings in first,
+--     comma-joined; players below ACCOUNT_LEVEL.earlyLevels see their cards),
+--     Difficulty (a Survival run's Types.Difficulty; nil in the range and in the tutorial match),
 --     Harder (after a won full Survival run on Easy or Normal: the next difficulty, which the end screen offers to
 --     retry on), Leader (the UserId who may pick that: the party's leader, else the first player here),
 --     NextRun (the difficulty the team is being sent to, once the leader picked it)
@@ -60,7 +61,6 @@ MatchRules.ATTR = table.freeze({
 	Training = "Training",
 	BossNext = "BossNext",
 	BossNextMini = "BossNextMini",
-	Tutorial = "Tutorial",
 	TutorialNew = "TutorialNew",
 	Difficulty = "Difficulty",
 	Harder = "Harder",

@@ -89,7 +89,7 @@ export type Data = {
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 5
+ProfileSchema.VERSION = 6
 -- Receipt ids a profile keeps; Roblox only retries a player's few latest unfinished receipts.
 ProfileSchema.RECEIPTS_KEPT = 100
 
@@ -155,6 +155,12 @@ end
 
 -- 5: the same total reset again after Skip got the level 2 lesson (0.5.14.4, user 2026-11-07).
 MIGRATIONS[4] = function(save)
+	ProfileSchema.reset(save :: any)
+end
+
+-- 6: the same total reset again to test the curated tutorial and full runs for new players (0.5.14.5, user
+-- 2026-11-07).
+MIGRATIONS[5] = function(save)
 	ProfileSchema.reset(save :: any)
 end
 

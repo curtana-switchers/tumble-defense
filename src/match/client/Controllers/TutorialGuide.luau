@@ -1,38 +1,45 @@
 --!strict
--- The tutorial match's guide (TutorialRules, TutorialService): a panel under the top bar with the player's current
--- step (its icon, title and what to do, said for touch screens where that differs), the step count, Next on an
--- Info step (RequestTutorial "Next") and Skip tutorial (ConfirmBox, RequestTutorial "Skip"). A gold arrow bobs over
--- the step's `marker` (the first part with that tag in the arena). The panel steps aside while a menu is open. On
--- the Pick step the level pick (PickMenu) opens by itself. Only in the tutorial match (TutorialRules.MATCH_ATTR).
+-- The tutorial match's guide (TutorialRules, TutorialService; user 2026-11-07: prominent, but the player must see
+-- what they're doing). Each new step opens a window in the middle of the screen: its icon, title and what to do
+-- (said for touch screens where that differs), the step count, Skip tutorial (ConfirmBox, RequestTutorial "Skip")
+-- and Okay (on an Info step RequestTutorial "Next"; on a Task it just closes the window). With the window closed, a
+-- Task's short instruction (`hint`) sits over the loadout bar (BuildController.barTop) with Skip step (a passable
+-- Task: RequestTutorial "Pass"). The window stays closed until the step is done or skipped (user 2026-11-07). A gold arrow bobs over the step's
+-- `marker` (the first part with that tag in the arena). Both step aside while a menu is open. On the Pick step the
+-- level pick (PickMenu) opens by itself instead of the window. Only in the tutorial match (TutorialRules.MATCH_ATTR).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local BuildController = require(script.Parent.BuildController)
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
 local Icons = require(ReplicatedStorage.Shared.Icons)
-local MatchHud = require(script.Parent.MatchHud)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PickMenu = require(ReplicatedStorage.Shared.PickMenu)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SettingsMenu = require(ReplicatedStorage.Shared.SettingsMenu)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
-local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local ATTR = TutorialRules.ATTR
 local COLOR = Ui.COLOR
--- In panel pixels.
+-- The window, in panel pixels.
 local WIDTH = 460
 local ICON = 40
 local TITLE_HEIGHT = 26
-local TEXT_HEIGHT = 58
-local SKIP_WIDTH = 150
-local NEXT_WIDTH = 150
+local TEXT_HEIGHT = 78
+local BUTTON_WIDTH = 160
 local TEXT_X = 2 * Ui.PAD + ICON
 local ROW_Y = Ui.PAD + TITLE_HEIGHT + TEXT_HEIGHT + Ui.GAP
 local HEIGHT = ROW_Y + Ui.TOUCH + Ui.PAD
+-- The instruction over the loadout bar, in panel pixels.
+local STRIP_WIDTH = 460
+local STRIP_ICON = 28
+local STRIP_SKIP = 120
+local STRIP_HEIGHT = Ui.TOUCH + 2 * Ui.PAD
 -- Over the HUD and offer cards, under menus.
 local ORDER = 9
 -- The arrow over a marker: its size in pixels, studs over the part's top, and its bob.
@@ -54,41 +61,66 @@ function TutorialGuide.start()
 	local request = Remotes.get("RequestTutorial")
 
 	local gui = Ui.screen("TutorialGuide", ORDER)
-	local panel = Ui.panel(gui, "Guide")
-	panel.AnchorPoint = Vector2.new(0.5, 0)
-	panel.Size = UDim2.fromOffset(WIDTH, HEIGHT)
-	panel.BackgroundColor3 = COLOR.Ink
-	panel.Visible = false
+
+	-- The step's window, in the middle of the screen.
+	local window = Ui.panel(gui, "Guide")
+	window.AnchorPoint = Vector2.new(0.5, 0.5)
+	window.Position = UDim2.fromScale(0.5, 0.5)
+	window.Size = UDim2.fromOffset(WIDTH, HEIGHT)
+	window.BackgroundColor3 = COLOR.Ink
+	window.Visible = false
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = COLOR.Coin
 	stroke.Thickness = 2
-	stroke.Parent = panel
-	Ui.scaled(panel)
-	local icon = Icons.make(panel, "Player", ICON)
+	stroke.Parent = window
+	Ui.scaled(window)
+	local icon = Icons.make(window, "Player", ICON)
 	icon.Position = UDim2.fromOffset(Ui.PAD + ICON / 2, Ui.PAD + ICON / 2)
-	local title = Ui.label(panel, "Title", "", "Heading")
+	local title = Ui.label(window, "Title", "", "Heading")
 	title.Position = UDim2.fromOffset(TEXT_X, Ui.PAD)
 	title.Size = UDim2.fromOffset(WIDTH - TEXT_X - Ui.PAD - 70, TITLE_HEIGHT)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextColor3 = COLOR.Coin
-	local count = Ui.label(panel, "Count", "", "Small")
+	local count = Ui.label(window, "Count", "", "Small")
 	count.Position = UDim2.fromOffset(WIDTH - Ui.PAD - 70, Ui.PAD)
 	count.Size = UDim2.fromOffset(70, TITLE_HEIGHT)
 	count.TextXAlignment = Enum.TextXAlignment.Right
-	local text = Ui.label(panel, "Text", "", "Body")
+	local text = Ui.label(window, "Text", "", "Body")
 	text.Position = UDim2.fromOffset(TEXT_X, Ui.PAD + TITLE_HEIGHT)
 	text.Size = UDim2.fromOffset(WIDTH - TEXT_X - Ui.PAD, TEXT_HEIGHT)
 	text.TextXAlignment = Enum.TextXAlignment.Left
 	text.TextYAlignment = Enum.TextYAlignment.Top
 	text.TextWrapped = true
-	local skip = Ui.button(panel, "Skip", "Skip tutorial", "Small")
+	local skip = Ui.button(window, "Skip", "Skip tutorial", "Small")
 	Ui.paint(skip, COLOR.Grey)
 	skip.Position = UDim2.fromOffset(Ui.PAD, ROW_Y)
-	skip.Size = UDim2.fromOffset(SKIP_WIDTH, Ui.TOUCH)
-	local nextButton = Ui.button(panel, "Next", "Next", "Heading")
-	Ui.paint(nextButton, COLOR.Good)
-	nextButton.Position = UDim2.fromOffset(WIDTH - Ui.PAD - NEXT_WIDTH, ROW_Y)
-	nextButton.Size = UDim2.fromOffset(NEXT_WIDTH, Ui.TOUCH)
+	skip.Size = UDim2.fromOffset(BUTTON_WIDTH, Ui.TOUCH)
+	local okay = Ui.button(window, "Okay", "Okay", "Heading")
+	Ui.paint(okay, COLOR.Good)
+	okay.Position = UDim2.fromOffset(WIDTH - Ui.PAD - BUTTON_WIDTH, ROW_Y)
+	okay.Size = UDim2.fromOffset(BUTTON_WIDTH, Ui.TOUCH)
+
+	-- The Task's instruction over the loadout bar, with Skip step.
+	local strip = Ui.panel(gui, "Instruction")
+	strip.AnchorPoint = Vector2.new(0.5, 1)
+	strip.Size = UDim2.fromOffset(STRIP_WIDTH, STRIP_HEIGHT)
+	strip.BackgroundColor3 = COLOR.Ink
+	strip.Visible = false
+	local stripStroke = Instance.new("UIStroke")
+	stripStroke.Color = COLOR.Coin
+	stripStroke.Thickness = 2
+	stripStroke.Parent = strip
+	Ui.scaled(strip)
+	local stripIcon = Icons.make(strip, "Player", STRIP_ICON)
+	stripIcon.Position = UDim2.fromOffset(Ui.PAD + STRIP_ICON / 2, STRIP_HEIGHT / 2)
+	local stripText = Ui.label(strip, "Text", "", "Body")
+	stripText.Position = UDim2.fromOffset(2 * Ui.PAD + STRIP_ICON, 0)
+	stripText.TextXAlignment = Enum.TextXAlignment.Left
+	stripText.TextWrapped = true
+	local skipStep = Ui.button(strip, "SkipStep", "Skip step", "Small")
+	Ui.paint(skipStep, COLOR.Grey)
+	skipStep.Size = UDim2.fromOffset(STRIP_SKIP, Ui.TOUCH)
+	skipStep.Position = UDim2.fromOffset(STRIP_WIDTH - Ui.PAD - STRIP_SKIP, Ui.PAD)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	-- The level pick, opened by itself on the Pick step.
@@ -115,6 +147,8 @@ function TutorialGuide.start()
 	local arrowLift = 0
 
 	local current: TutorialRules.Step? = nil
+	-- Whether the current step's window is open (each new step opens it; Okay closes it on a Task).
+	local windowOpen = false
 
 	-- What the arrow points at for marker tag `tag`, and its height: a checkpoint gate still standing (broken ones
 	-- stay down), else the first part with the tag in the arena.
@@ -140,16 +174,28 @@ function TutorialGuide.start()
 		local changed = step ~= current
 		current = step
 		if not step then
-			panel.Visible = false
+			windowOpen = false
 			arrow.Enabled = false
 			return
 		end
+		if changed then
+			-- The level pick is its own window.
+			windowOpen = step.id ~= "Pick"
+			Sounds.play("UiClick")
+		end
+		local touch = Ui.touchOnly()
 		Icons.paint(icon, step.icon :: any)
+		Icons.paint(stripIcon, step.icon :: any)
 		title.Text = step.title
-		text.Text = if Ui.touchOnly() and step.touch then step.touch else step.text
+		text.Text = if touch and step.touch then step.touch else step.text
+		stripText.Text = (if touch and step.hintTouch then step.hintTouch else step.hint) or step.title
 		local index, total = player:GetAttribute(ATTR.Index), player:GetAttribute(ATTR.Count)
 		count.Text = if typeof(index) == "number" and typeof(total) == "number" then `{index}/{total}` else ""
-		nextButton.Visible = step.kind == "Info"
+		okay.Text = if step.kind == "Info" then "Next" else "Okay"
+		local passable = TutorialRules.passable(step)
+		skipStep.Visible = passable
+		local textWidth = STRIP_WIDTH - 3 * Ui.PAD - STRIP_ICON - (if passable then STRIP_SKIP + Ui.GAP else 0)
+		stripText.Size = UDim2.fromOffset(textWidth, STRIP_HEIGHT)
 		local target, height = nil, 0
 		if step.marker then
 			target, height = markerOf(step.marker)
@@ -157,9 +203,6 @@ function TutorialGuide.start()
 		(arrow :: any).Adornee = target
 		arrow.Enabled = target ~= nil
 		arrowLift = height / 2 + ARROW_UP
-		if changed then
-			Sounds.play("UiClick")
-		end
 	end
 
 	skip.Activated:Connect(function()
@@ -174,9 +217,19 @@ function TutorialGuide.start()
 			end,
 		})
 	end)
-	nextButton.Activated:Connect(function()
-		if current and current.kind == "Info" then
+	okay.Activated:Connect(function()
+		if not current then
+			return
+		end
+		if current.kind == "Info" then
 			request:FireServer("Next")
+		else
+			windowOpen = false
+		end
+	end)
+	skipStep.Activated:Connect(function()
+		if current and TutorialRules.passable(current) then
+			request:FireServer("Pass")
 		end
 	end)
 	for _, name in { ATTR.Step, ATTR.Index, ATTR.Count } do
@@ -198,25 +251,25 @@ function TutorialGuide.start()
 			end
 		end
 		arrow.StudsOffsetWorldSpace = Vector3.new(0, arrowLift + BOB * math.sin(os.clock() * BOB_SPEED), 0)
-		-- Out of the way of open menus (the shop sits under the top bar too), unless it's the pick.
+		-- Out of the way of open menus (the shop), unless it's the pick.
 		local menu = (CameraController.isAnyMenuOpen() and not pickOpen) or SettingsMenu.isOpen()
-		panel.Visible = current ~= nil and not menu
-		if not panel.Visible then
+		window.Visible = current ~= nil and windowOpen and not menu and not pickOpen
+		strip.Visible = current ~= nil and current.kind == "Task" and not window.Visible and not (menu and not pickOpen)
+		if not strip.Visible then
 			return
 		end
+		-- Over the loadout bar's stack (centred on it: it moves left of the touch controls), else at the bottom.
 		local offset = gui.AbsolutePosition
-		if pickOpen then
-			-- Under the pick menu, at the bottom.
-			panel.AnchorPoint = Vector2.new(0.5, 1)
-			panel.Position = UDim2.new(0.5, 0, 1, -Ui.MARGIN)
-		else
-			local spot = MatchHud.promptSpot()
-			panel.AnchorPoint = Vector2.new(0.5, 0)
-			panel.Position = UDim2.fromOffset(
-				spot.AbsolutePosition.X + spot.AbsoluteSize.X / 2 - offset.X,
-				spot.AbsolutePosition.Y + spot.AbsoluteSize.Y + Ui.GAP - offset.Y
-			)
-		end
+		local size = gui.AbsoluteSize
+		local barTop, barMiddle = BuildController.barTop()
+		local over = barTop ~= nil and not pickOpen
+		local bottom = if over then (barTop :: number) - Ui.GAP else offset.Y + size.Y - Ui.MARGIN
+		local middle = if over then barMiddle - offset.X else size.X / 2
+		-- Never past the screen's edges.
+		local half = strip.AbsoluteSize.X / 2
+		middle =
+			math.clamp(middle, math.min(half + Ui.MARGIN, size.X / 2), math.max(size.X - half - Ui.MARGIN, size.X / 2))
+		strip.Position = UDim2.fromOffset(middle, bottom - offset.Y)
 	end)
 end
 

@@ -268,7 +268,7 @@ local function mapRun(player: Player, won: boolean): { [string]: number }
 end
 
 -- The match ended with a result (`won` for a victory): banks each of `players`' XP into their inbox for the end
--- screen. `run`: a full run (nil for a tutorial run or the range), which earns emblems when won and goes on the
+-- screen. `run`: a full Survival run (nil for the tutorial match or the range), which earns emblems when won and goes on the
 -- map boards.
 function ProgressService.finish(players: { Player }, won: boolean, run: Run?)
 	for _, player in players do
