@@ -349,11 +349,19 @@ Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; diff
 - [x] 0.5.27.4 Punted goblins get up where they land and sweep on from there
 - [x] 0.5.27.3 Build in combat with a 3 s build time; enemy lanes open by difficulty and wave; lobby goblins get punted, harder after a loss
 - [x] 0.5.27.2 Playtest notes 2026-11-08: changeable thread picks, phone Confirm, Contract cursor, roofed weather, Night Market surfaces, trap bodies can't overlap across surfaces, lighter Barricade preview, enemy cap and phone savings
+- [ ] 0.5.28.0 Playtest bugs (notes 2026-11-08; one step per chat through 0.5.33.0): players falling through the second floor and ramp (likely MoveRules snapping to a shadow on the storey below when the player is over 8 studs away sideways), Range Clear lane also removes that lane's bosses, Thornwheel half-spin, Sun Prism's zone, emotes continue uninterrupted while moving
+- [ ] 0.5.29.0 Quality of life: R repairs when hovering a trap (still rotates while holding a ghost), upgrading a trap repairs it for free, current map on the HUD, new-lane warning impossible to miss (black outlined text), lobby captures the cursor and offers unlock like the match, Menu tray on PC in the lobby, freed-cursor placement works like mobile (at the cursor)
+- [ ] 0.5.30.0 Weapon pass: Spear grip; Halberd blade end forward and the purple part metal; Daggers face down and attacks swipe; Sunbeam Staff held upright, head tilts forward to cast, hits explode on several enemies; Jinx Book explodes on impact
+- [ ] 0.5.31.0 Trap pass: floor traps and snares never provoke Ogres, other defenses still do; grab traps (Iron Claw and others) reach over most pits; cannonballs bounce and pierce; War Banner boosted to about +20% speed and 15% resistance, details say it doesn't stack, its covered area clear and noticeable so players spread them out, active buffs shown on screen; pillars and structures buildable; Range gets roofs at both ends of each lane, a mid-lane pit and a buildable wall behind it
+- [ ] 0.5.32.0 Shop, teamwork, minions, Codex: shop preview on screen each build, offers heavily weighted to traps the player doesn't own; buy traps for the loadout mid-match with Cogs (with a confirm); upgrade other players' traps (on sale each player gets back the share they paid, only the owner sells); hold a key while hovering to repair or upgrade, designed so it can be free, a product or a game pass (user decides later, with the game pass and other products); minions' stats raised; Codex Strategies tab (counters for armored, auras, flying and other enemy types)
+- [ ] 0.5.33.0 Lobby fun: harder goblin kick, a hard kick flings them into walls and such; goblins use the swinging log and jump pads, 2-3 goblins playing at the sets (no rewards, see lobby activity rule); players can jump onto the bowling lane, the ball ignores them and knocks them out of the area
+- [ ] 0.5.34.0 Overhaul of the three maps with the user: expand and redesign them to fit traps better, including 2x2 wall spots on Night Market (these replace loosening the decoration rules)
 - [ ] 🎮 Checkpoint: the new weapons
 - [ ] 🎮 Checkpoint: the new traps
 - [ ] 🎮 Checkpoint: Castle Keep, checkpoints, the pads, difficulties and emblems
 - [ ] 🎮 Checkpoint: the new maps and flying enemies (then decide with the user: more maps toward 12, and when the Endless pad comes)
-- [ ] 0.5.28.0 Threads redo (playtest 2026-11-05: "I don't really like any of the threads"): more of them, more desirable, designed with the user now every form is in
+- [ ] 0.5.35.0 Threads redo (playtest 2026-11-05: "I don't really like any of the threads"): more of them, more desirable, designed with the user now every form is in; include minion upgrades such as armor and auras
+- [ ] 0.5.36.0 Review which traps need rotation; fix the rest to one orientation (after Threads, user 2026-11-08)
 - [ ] 🤖 AI code review of M5
 - [ ] 🎮 User playtest of M5, then tag
 
