@@ -890,7 +890,8 @@ function DefenseService.start(
 		local specs = PerkService.specs(player, form)
 		for defense in placed do
 			if defense:GetAttribute(ATTR.Owner) == player.UserId and defense:GetAttribute(ATTR.Defense) == form then
-				local stats = statsOf(defense, nil, specs)
+				-- "" = none now (cheat mode removes them); nil would mean its current Specs.
+				local stats = statsOf(defense, nil, specs or "")
 				if stats then
 					refit(defense, stats, statsOf(defense))
 				end

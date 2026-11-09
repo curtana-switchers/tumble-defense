@@ -12,6 +12,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Binder = require(ReplicatedStorage.Shared.Binder)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Emotes = require(ServerScriptService.Common.Emotes)
+local EconomyService = require(script.Parent.Services.EconomyService)
 local MapService = require(script.Parent.Services.MapService)
 local PlayerService = require(script.Parent.Services.PlayerService)
 local Marketplace = require(ServerScriptService.Common.Marketplace)
@@ -99,7 +100,12 @@ if setup.mode == "Tutorial" then
 	LevelPicks.start(true)
 end
 PlayerService.onHurt(Emotes.stop)
-TestTools.start()
+-- Turning cheat mode on tops the player's coins up to the sandbox's, so anything can be placed.
+TestTools.start(function(player, on)
+	if on then
+		EconomyService.give(player, math.max(Config.SANDBOX_COINS - EconomyService.get(player), 0), "Cheat")
+	end
+end)
 
 local components = script.Parent:FindFirstChild("Components")
 if components then

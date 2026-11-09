@@ -22,6 +22,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local EconomyService = require(script.Parent.EconomyService)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
+local TestRules = require(ReplicatedStorage.Shared.TestRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 
@@ -255,6 +256,22 @@ function PerkService.start(
 			take(player, holder, card)
 		end
 	end)
+	-- Cheat mode's Threads tab (SandboxMenu).
+	if Config.TEST_BUILD then
+		RemoteService.listen("RequestCheatPerk", { Validate.string(64, 1) }, function(player, text)
+			local holder, card = holders[player], PerkRules.decodeCard(text :: string)
+			local weapon = loadoutOf(player)
+			if not holder or not card or not weapon or not TestRules.cheating(player) then
+				return
+			end
+			if PerkRules.toggle(holder.set, card, weapon) then
+				show(player, holder)
+				if card.form and specsListener then
+					specsListener(player, card.form)
+				end
+			end
+		end)
+	end
 
 	if RunService:IsStudio() then
 		local debugGive = Instance.new("BindableEvent")

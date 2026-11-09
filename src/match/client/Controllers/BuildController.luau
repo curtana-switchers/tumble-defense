@@ -59,6 +59,7 @@ local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local TestRules = require(ReplicatedStorage.Shared.TestRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local OfferCard = require(script.Parent.OfferCard)
@@ -300,9 +301,12 @@ function BuildController.start()
 	LoadoutMenu.start({
 		swapCost = function()
 			local wave = state:GetAttribute(MatchRules.ATTR.Wave)
-			return if free then 0 else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
+			return if free or TestRules.cheating(player)
+				then 0
+				else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
 		end,
-		freeHint = if training or sandbox then "Testing Range · every swap free" else "Free until wave 1 starts",
+		-- This menu opens only when free, or under cheat mode (toggleKit).
+		freeHint = if training or sandbox then "Testing Range · every swap free" else "Cheat mode · every swap free",
 		sandbox = sandbox,
 		onClose = function()
 			setMenu(false)
@@ -336,7 +340,7 @@ function BuildController.start()
 
 	-- C: the sandbox's (and training's) loadout menu, else the shop's Loadout tab.
 	local function toggleKit()
-		if free then
+		if free or TestRules.cheating(player) then
 			setMenu(not menuOpen)
 		else
 			ShopMenu.toggleLoadout()

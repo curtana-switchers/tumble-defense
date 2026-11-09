@@ -120,6 +120,9 @@ Remotes.NAMES = table.freeze({
 	"RequestMarkSeen",
 	-- (tool) Test builds, testers only (TestRules): use Test panel tool `tool` (a TestRules.TOOLS id or WIPE).
 	"RequestTestTool",
+	-- (card: PerkRules.encodeCard) Test builds, match, cheat mode only: adds a weapon thread or Specialization, or
+	-- removes it if the player has it (PerkRules.toggle).
+	"RequestCheatPerk",
 	-- Server to client only: (dummy: Model, amount, element, crit, status, knocked) a lobby training dummy took a
 	-- hit of `amount` (0 with only a `status` StatusId or a knock), for its pop-up and wobble (TrainingDummies).
 	"TrainingHit",
@@ -130,7 +133,7 @@ Remotes.NAMES = table.freeze({
 } :: { string })
 
 -- Remotes that exist only in a test build (Config.TEST_BUILD).
-Remotes.TEST_ONLY = table.freeze({ "RequestTestTool" } :: { string })
+Remotes.TEST_ONLY = table.freeze({ "RequestTestTool", "RequestCheatPerk" } :: { string })
 
 -- Waits for a remote the server created.
 function Remotes.get(name: string): RemoteEvent

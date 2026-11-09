@@ -81,6 +81,7 @@ local TutorialFlag = require(ServerScriptService.Common.TutorialFlag)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local TutorialService = require(script.Parent.TutorialService)
 local VariantRules = require(ReplicatedStorage.Shared.VariantRules)
+local TestRules = require(ReplicatedStorage.Shared.TestRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local WaveRules = require(ReplicatedStorage.Shared.WaveRules)
@@ -904,7 +905,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	-- Swaps happen in the shop (its Loadout tab), so at a stall; the sandbox's and training's loadout menu works
 	-- anywhere, for free.
 	LoadoutService.start(function(player)
-		return canBuild(player) and (sandbox or training or ShopService.atStall(player))
+		return canBuild(player) and (sandbox or training or TestRules.cheating(player) or ShopService.atStall(player))
 	end, function()
 		return match.wave
 	end, sandbox, sandbox or training or tutorialMode, not sandbox and not tutorialMode)
@@ -1084,7 +1085,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		Validate.integer(1, Config.SANDBOX_SPAWN_MAX),
 		Validate.oneOf({ "Mini", "Full" }),
 	}, function(player, what, armor, aura, elite, count, size)
-		if not sandbox or not table.find(match.players, player) then
+		if not (sandbox or TestRules.cheating(player)) or not table.find(match.players, player) then
 			return
 		end
 		if (Config.BOSSES :: any)[what] then

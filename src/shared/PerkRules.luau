@@ -204,6 +204,45 @@ function PerkRules.take(set: PerkSet, card: PerkCard)
 	end
 end
 
+-- Cheat mode: removes `card` from `set` if it's there, else adds it, making room in its slot (a thread replaces the
+-- one in its slot, a Specialization the form's oldest, an Inscription the form's Inscription). False when it doesn't
+-- fit `weapon` or its form.
+function PerkRules.toggle(set: PerkSet, card: PerkCard, weapon: Types.WeaponId): boolean
+	local stats = Config.PERKS[card.perk]
+	local form = card.form
+	if stats.kind == "Specialization" and form and PerkRules.fitsForm(card.perk, form) then
+		local specs = set.specs[form] or {}
+		set.specs[form] = specs
+		local at = table.find(specs, card.perk)
+		if at then
+			table.remove(specs, at)
+			return true
+		end
+		for index = #specs, 1, -1 do
+			if stats.inscription and Config.PERKS[specs[index]].inscription then
+				table.remove(specs, index)
+			end
+		end
+		if #specs >= Config.PERK_SPECS_PER_FORM then
+			table.remove(specs, 1)
+		end
+		table.insert(specs, card.perk)
+		return true
+	elseif form == nil and PerkRules.fitsWeapon(card.perk, weapon) then
+		local had = table.find(set.threads, card.perk) ~= nil
+		for index = #set.threads, 1, -1 do
+			if threadSlot(Config.PERKS[set.threads[index]]) == threadSlot(stats) then
+				table.remove(set.threads, index)
+			end
+		end
+		if not had then
+			table.insert(set.threads, card.perk)
+		end
+		return true
+	end
+	return false
+end
+
 -- "Cleave" or "HairTrigger@SpringPad".
 function PerkRules.encodeCard(card: PerkCard): string
 	return if card.form then `{card.perk}@{card.form}` else card.perk

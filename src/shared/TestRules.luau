@@ -1,12 +1,25 @@
 --!strict
 -- The test tools of a test build (Config.TEST_BUILD), at the bottom of Settings: its tools (TestTools runs them, TestPanel shows them) and
 -- the player attribute that marks a tester.
+local Config = require(script.Parent.Config)
+
 local TestRules = {}
 
 export type Tool = { id: string, text: string }
 
 -- True on a tester (TestTools sets it).
 TestRules.ATTR = "Tester"
+-- Cheat mode, match place only: on a tester, false = off, true = on (only the server sets it). Nil elsewhere.
+TestRules.CHEATS = "Cheats"
+-- The tool that flips it.
+TestRules.CHEAT = "Cheat"
+
+-- True while `player` has cheat mode on: any weapon or trap in any slot, swaps free and anywhere in a build phase,
+-- the Testing menu with enemy spawns and threads. Loadouts changed under it aren't saved.
+function TestRules.cheating(player: Player): boolean
+	return Config.TEST_BUILD and player:GetAttribute(TestRules.CHEATS) == true
+end
+
 -- Each tool, in panel order. Amounts are in AMOUNT.
 TestRules.TOOLS = table.freeze({
 	-- Temporary until the tutorial is settled (user 2026-11-07): straight to the first full run.

@@ -28,6 +28,7 @@ local IconTips = require(script.Parent.IconTips)
 local LoadoutBar = require(script.Parent.LoadoutBar)
 local LoadoutRules = require(script.Parent.LoadoutRules)
 local Remotes = require(script.Parent.Remotes)
+local TestRules = require(script.Parent.TestRules)
 local Types = require(script.Parent.Types)
 local Ui = require(script.Parent.Ui)
 local UnlockRules = require(script.Parent.UnlockRules)
@@ -114,8 +115,12 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		local count = player:GetAttribute(UnlockRules.ATTR.Bought)
 		return if type(count) == "number" then count else 0
 	end
+	-- Every form in the pool: the sandbox, or the player's cheat mode (TestRules.cheating), which can flip any time.
+	local function every(): boolean
+		return options.sandbox == true or TestRules.cheating(player)
+	end
 	local function openSlots(): number
-		return LoadoutRules.openSlots(player:GetAttributes(), options.sandbox)
+		return LoadoutRules.openSlots(player:GetAttributes(), every())
 	end
 
 	local list = Ui.scroller(owner, "Swaps")
@@ -133,6 +138,9 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	local width, height, content = 0, 0, 0
 	local nudged = false
 	local layout: () -> ()
+	player:GetAttributeChangedSignal(TestRules.CHEATS):Connect(function()
+		layout()
+	end)
 
 	local function deny(text: string)
 		Ui.toast(text)
@@ -155,7 +163,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	end
 	-- True when form `id` is in the player's pool.
 	local function owned(id: string): boolean
-		local weapons, traps = LoadoutRules.pool(options.sandbox, unlocks())
+		local weapons, traps = LoadoutRules.pool(every(), unlocks())
 		return table.find(weapons :: { string }, id) ~= nil or table.find(traps :: { string }, id) ~= nil
 	end
 
@@ -193,7 +201,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		local trap = id :: Types.DefenseId
 		local slots = LoadoutRules.readSlots(player:GetAttributes())
 		local held = slots[slot]
-		local new, changed = LoadoutRules.setTrap(slots, slot, trap, options.sandbox, unlocks(), openSlots())
+		local new, changed = LoadoutRules.setTrap(slots, slot, trap, every(), unlocks(), openSlots())
 		if not new then
 			if held == trap then
 				deny(`{nameOf(trap)} is in slot {slot}`)
@@ -431,7 +439,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	-- The forms the subtab shows, in order: the pool, then the locked ones (cheapest first; none in the sandbox),
 	-- and which are locked.
 	local function shownForms(): ({ string }, { [string]: boolean })
-		local weapons, traps = LoadoutRules.pool(options.sandbox, unlocks())
+		local weapons, traps = LoadoutRules.pool(every(), unlocks())
 		local pool: { string } = if kind == "Weapons" then weapons else traps
 		local all: { string } = if kind == "Weapons" then LoadoutRules.SANDBOX_WEAPONS else LoadoutRules.SANDBOX_TRAPS
 		local shown = table.clone(pool)

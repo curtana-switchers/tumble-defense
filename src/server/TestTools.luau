@@ -67,22 +67,33 @@ local function run(player: Player, tool: string)
 end
 
 -- Call once per place, after the progress modules (AccountLevel, Achievements, DailyGoals, FormLevels, SeasonPass)
--- start.
-function TestTools.start()
+-- start. `onCheat` (the match place only) offers cheat mode (TestRules.CHEATS) and hears each tester's flip.
+function TestTools.start(onCheat: ((player: Player, on: boolean) -> ())?)
 	if not Config.TEST_BUILD then
 		return
 	end
-	local ids = { TestRules.WIPE }
+	local ids = { TestRules.WIPE, TestRules.CHEAT }
 	for _, tool in TestRules.TOOLS do
 		table.insert(ids, tool.id)
 	end
 	RemoteService.listen("RequestTestTool", { Validate.oneOf(ids) }, function(player, tool)
-		if isTester(player) then
+		if not isTester(player) then
+			return
+		end
+		if tool ~= TestRules.CHEAT then
 			run(player, tool :: string)
+		elseif onCheat then
+			local on = not TestRules.cheating(player)
+			player:SetAttribute(TestRules.CHEATS, on)
+			onCheat(player, on)
 		end
 	end)
 	local function onPlayerAdded(player: Player)
 		if isTester(player) then
+			-- Before ATTR: the panel builds once, on ATTR.
+			if onCheat then
+				player:SetAttribute(TestRules.CHEATS, false)
+			end
 			player:SetAttribute(TestRules.ATTR, true)
 		end
 	end

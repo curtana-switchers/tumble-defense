@@ -40,6 +40,7 @@ local OfferCard = require(script.Parent.OfferCard)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local TestRules = require(ReplicatedStorage.Shared.TestRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
@@ -376,7 +377,9 @@ function ShopMenu.start()
 	swap = LoadoutSwap.new(panel, bar, {
 		swapCost = function()
 			local wave = state:GetAttribute(MatchRules.ATTR.Wave)
-			return if free then 0 else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
+			return if free or TestRules.cheating(player)
+				then 0
+				else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
 		end,
 		sandbox = sandbox,
 		onDenied = function()
@@ -629,7 +632,7 @@ function ShopMenu.start()
 		local slots = LoadoutRules.readSlots(attributes)
 		local offers = ShopRules.readOffers(attributes)
 		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
-		local open = LoadoutRules.openSlots(attributes, sandbox)
+		local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheating(player))
 		local full = ShopRules.freeSpot(tray) == nil
 
 		for index, item in offerItems do

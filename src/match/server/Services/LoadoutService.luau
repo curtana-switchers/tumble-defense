@@ -20,6 +20,7 @@ local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local Profiles = require(ServerScriptService.Common.Profiles)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local SavedLoadout = require(ServerScriptService.Common.SavedLoadout)
+local TestRules = require(ReplicatedStorage.Shared.TestRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Unlocks = require(ServerScriptService.Common.Unlocks)
@@ -33,6 +34,8 @@ local slots: { [Player]: { [number]: Types.DefenseId } } = {}
 local sandboxMode = false
 -- Players whose picks (teleport data, through the client) wait for `checkUnlocks`: only starter forms place.
 local unchecked: { [Player]: boolean } = {}
+-- Players who changed their loadout under cheat mode this match: their slots may hold locked forms, so no more saves.
+local cheated: { [Player]: boolean } = {}
 
 local function setSlots(player: Player, own: { [number]: Types.DefenseId })
 	slots[player] = own
@@ -57,6 +60,7 @@ end
 function LoadoutService.remove(player: Player)
 	slots[player] = nil
 	unchecked[player] = nil
+	cheated[player] = nil
 	WeaponService.remove(player)
 end
 
@@ -80,7 +84,7 @@ end
 
 -- How many of `player`'s slots (from 1) are open (LoadoutRules.openSlots; all in the sandbox).
 function LoadoutService.openSlots(player: Player): number
-	return LoadoutRules.openSlots(player:GetAttributes(), sandboxMode)
+	return LoadoutRules.openSlots(player:GetAttributes(), sandboxMode or TestRules.cheating(player))
 end
 
 -- Once `player`'s profile loads, replaces the starting weapon and starter traps they joined with (still where they
@@ -150,7 +154,10 @@ function LoadoutService.start(
 	sandboxMode = sandbox
 	local function save(player: Player)
 		local weapon, own = WeaponService.weaponOf(player), slots[player]
-		if keep and weapon and own then
+		if TestRules.cheating(player) then
+			cheated[player] = true
+		end
+		if keep and weapon and own and not cheated[player] then
 			SavedLoadout.save(player, weapon, own)
 		end
 	end
@@ -164,12 +171,12 @@ function LoadoutService.start(
 	end)
 	-- Whether `id` is in `player`'s starter pool right now (none of their unlocks until their profile loads).
 	local function inPool(player: Player, id: string): boolean
-		return sandbox or UnlockRules.has(Unlocks.of(player) or {}, id)
+		return sandbox or TestRules.cheating(player) or UnlockRules.has(Unlocks.of(player) or {}, id)
 	end
 
 	-- Pays this swap's cost; false when the player can't.
 	local function pay(player: Player, id: string): boolean
-		local cost = if free then 0 else LoadoutRules.swapCost(getWave())
+		local cost = if free or TestRules.cheating(player) then 0 else LoadoutRules.swapCost(getWave())
 		return cost == 0
 			or EconomyService.spend(player, cost, Enum.AnalyticsEconomyTransactionType.Gameplay, `Swap:{id}`)
 	end
@@ -202,10 +209,10 @@ function LoadoutService.start(
 			if not own or not canSwap(player) then
 				return
 			end
-			local unlocks = if sandbox then nil else Unlocks.of(player)
+			local every = sandbox or TestRules.cheating(player)
+			local unlocks = if every then nil else Unlocks.of(player)
 			local open = LoadoutService.openSlots(player)
-			local new, changed =
-				LoadoutRules.setTrap(own, index :: number, id :: Types.DefenseId, sandbox, unlocks, open)
+			local new, changed = LoadoutRules.setTrap(own, index :: number, id :: Types.DefenseId, every, unlocks, open)
 			if new and (not changed or pay(player, id :: string)) then
 				setSlots(player, new)
 				save(player)

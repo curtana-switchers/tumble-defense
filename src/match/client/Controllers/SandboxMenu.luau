@@ -11,6 +11,9 @@
 -- player's damage, hits and DPS with each weapon they hit dummies with (RangeRules weapon attributes), and Start
 -- over (RequestRangeReset: every lane's numbers and their own); each lane's numbers are on its sign (RangeLanes).
 -- In training (MatchRules.ATTR.Training: the Testing Range without its pass) it has Go to and Stats only.
+-- Cheat mode (TestRules.cheating) opens this menu in any match (its Dummies tab sends from the portal) and shows a
+-- Threads tab: every weapon thread and Specialization that fits the held weapon and the traps in the slots, a tap
+-- adding or removing one (RequestCheatPerk, PerkRules.toggle).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -20,12 +23,16 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyLook = require(script.Parent.Parent.EnemyLook)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
+local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local TestRules = require(ReplicatedStorage.Shared.TestRules)
 local Thumbnail = require(ReplicatedStorage.Shared.Thumbnail)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
+local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local ATTR = MatchRules.ATTR
 local COLOR = Ui.COLOR
@@ -53,6 +60,8 @@ local BOSS_PICTURE = 96
 local RESET_CHIP = 150
 -- The Go to tab: a station's chip.
 local SPOT_CHIP = 200
+-- The Threads tab: a thread's chip.
+local PERK_CHIP = 176
 -- How long Go to waits for the character to arrive before turning the camera, in seconds.
 local GO_TO_WAIT = 2
 local STATS_LINE = 26
@@ -398,6 +407,11 @@ function SandboxMenu.start()
 		table.insert(yours.items, text)
 		statsText = text
 	end
+	-- Shown only under cheat mode.
+	local threads: Tab? = if Config.TEST_BUILD then addTab("Threads") else nil
+	if threads then
+		threads.button.Visible = false
+	end
 	-- Training keeps the map's own dummies: no Dummies tab.
 	if training then
 		local dropped = table.remove(tabs, 1) :: Tab
@@ -409,7 +423,9 @@ function SandboxMenu.start()
 	end
 
 	-- Lays it out `size` panel pixels big.
+	local laidOut = LoadoutMenu.SIZE
 	local function layout(size: Vector2)
+		laidOut = size
 		-- Room on the right for the scroll bar.
 		local width = size.X - Ui.PAD
 		for _, tab in tabs do
@@ -438,6 +454,75 @@ function SandboxMenu.start()
 			tab.list.CanvasSize = UDim2.fromOffset(0, y)
 		end
 	end
+	-- Rebuilds the Threads tab when the weapon, the slots or the perks changed.
+	local threadsShown = ""
+	local function refreshThreads(tab: Tab)
+		local attributes = player:GetAttributes()
+		local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
+		local slots = LoadoutRules.readSlots(attributes)
+		local forms: { Types.DefenseId } = {}
+		for index = 1, Config.LOADOUT_SLOTS do
+			local form = slots[index]
+			if form then
+				table.insert(forms, form)
+			end
+		end
+		local perks = attributes[PerkRules.ATTR.Perks]
+		local now = `{weapon}|{table.concat(forms, ",")}|{perks}`
+		if now == threadsShown then
+			return
+		end
+		threadsShown = now
+		for _, group in tab.groups do
+			group.title:Destroy()
+			for _, item in group.items do
+				item:Destroy()
+			end
+		end
+		tab.groups = {}
+		local set = PerkRules.decodeSet(perks)
+		local function add(text: string, cards: { Types.PerkCard })
+			if #cards == 0 then
+				return
+			end
+			local group = addGroup(tab, text)
+			for _, card in cards do
+				local code = PerkRules.encodeCard(card)
+				local button = chip(group, code, Config.PERKS[card.perk].displayName, PERK_CHIP)
+				local owned = if card.form then set.specs[card.form] or {} else set.threads
+				if table.find(owned, card.perk) then
+					Ui.paint(button, COLOR.Good)
+					Ui.highlight(button, true)
+				end
+				button.Activated:Connect(function()
+					Remotes.get("RequestCheatPerk"):FireServer(code)
+				end)
+			end
+		end
+		if weapon then
+			local technique: { Types.PerkCard } = {}
+			local element: { Types.PerkCard } = {}
+			for _, perk in PerkRules.IDS do
+				if PerkRules.fitsWeapon(perk, weapon) then
+					table.insert(if Config.PERKS[perk].kind == "Technique" then technique else element, { perk = perk })
+				end
+			end
+			local name = Config.WEAPONS[weapon].displayName
+			add(`{name} · TECHNIQUE · tap to add or remove, one at a time`, technique)
+			add(`{name} · INFUSION OR SYNERGY · one at a time`, element)
+		end
+		for _, form in forms do
+			local cards: { Types.PerkCard } = {}
+			for _, perk in PerkRules.IDS do
+				if PerkRules.fitsForm(perk, form) then
+					table.insert(cards, { perk = perk, form = form })
+				end
+			end
+			add(`{Config.DEFENSES[form].displayName} · up to {Config.PERK_SPECS_PER_FORM}`, cards)
+		end
+		layout(laidOut)
+	end
+
 	layout(LoadoutMenu.SIZE)
 	Ui.fullScreen(panel, layout, LoadoutMenu.SIZE)
 	for at, tab in tabs do
@@ -479,12 +564,21 @@ function SandboxMenu.start()
 	screen.Parent = player:WaitForChild("PlayerGui")
 	RunService.Heartbeat:Connect(function()
 		local phase = state:GetAttribute(ATTR.Phase)
-		local shown = (state:GetAttribute(ATTR.Sandbox) == true or training)
+		local cheating = TestRules.cheating(player)
+		local shown = (state:GetAttribute(ATTR.Sandbox) == true or training or cheating)
 			and player:GetAttribute(ATTR.InMatch) == true
 			and (phase == "Build" or phase == "Combat")
 		button.Visible = shown
 		if not shown then
 			setOpen(false)
+		end
+		if threads then
+			threads.button.Visible = cheating
+			if not cheating and threads.list.Visible then
+				showTab(1)
+			elseif cheating and screen.Enabled then
+				refreshThreads(threads)
+			end
 		end
 		if statsText and screen.Enabled then
 			local lines: { string } = {}
