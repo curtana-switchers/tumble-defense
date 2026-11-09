@@ -2075,6 +2075,7 @@ Config.WEAPONS = {
 		lift = 6,
 		single = true,
 		strikes = { { at = 0.9, status = "Staggered" } },
+		chain = { {}, {} }, -- each swing the other way
 		color = Color3.fromRGB(150, 120, 200),
 		recoil = 2.5,
 		strikeSound = "MaulSlam",
@@ -2181,7 +2182,7 @@ Config.WEAPONS = {
 		price = 250,
 		framework = "Blade",
 		model = "Greatsword",
-		motion = "Sweep",
+		motion = "GreatSweep",
 		element = "Physical",
 		damage = 38,
 		interval = 0.95,
@@ -2211,16 +2212,16 @@ Config.WEAPONS = {
 		motion = "Stab",
 		element = "Physical",
 		damage = 6,
-		interval = 0.2,
+		interval = 0.25,
 		range = 5,
 		arc = 90,
 		knockback = 0,
 		lift = 0,
-		strikes = { { at = 0.06 } },
+		strikes = { { at = 0.12 } },
 		chain = {
 			{},
 			{},
-			{ interval = 0.35, strikes = { { at = 0.12, status = "Exposed" } }, damage = 10 },
+			{ interval = 0.42, strikes = { { at = 0.18, status = "Exposed" } }, damage = 10 },
 		},
 		color = Color3.fromRGB(255, 110, 150),
 		recoil = 0.3,
@@ -2312,7 +2313,7 @@ Config.WEAPONS = {
 		strikeSound = "WandZap",
 		hitSound = "WandHit",
 	},
-	-- A stream of quick pulses while held, reaching far; each bursts on a few enemies around what it hits, and hits
+	-- A steady beam while held, reaching far; each tick bursts on a few enemies around what it hits, and hits
 	-- harder the more statuses the enemy has. Barely homes.
 	SunbeamStaff = {
 		displayName = "Sunbeam Staff",
@@ -2332,8 +2333,7 @@ Config.WEAPONS = {
 		knockback = 0,
 		lift = 0,
 		strikes = { { at = 0 } },
-		turnRate = 60,
-		boltSize = 0.45,
+		beam = true,
 		burst = { radius = 6, share = 0.5, max = 3 },
 		debuffBonus = { per = 0.2, cap = 0.6 },
 		color = Color3.fromRGB(255, 225, 110),
@@ -5908,7 +5908,7 @@ Config.PERKS = {
 		weapons = { "SunbeamStaff" },
 		status = "Burning",
 		big = "Burns",
-		line = "Every pulse sets enemies Burning",
+		line = "The beam sets enemies Burning",
 	},
 	PrismBeam = {
 		displayName = "Prism Beam",
@@ -5916,7 +5916,7 @@ Config.PERKS = {
 		weapons = { "SunbeamStaff" },
 		arcs = { share = 0.5, radius = 12, cooldown = 0, count = 2 },
 		big = "+2 hits",
-		line = "Each pulse also jumps to 2 nearby enemies",
+		line = "The beam also jumps to 2 nearby enemies",
 	},
 	CurseChain = {
 		displayName = "Curse Chain",

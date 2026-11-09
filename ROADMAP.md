@@ -35,7 +35,6 @@ Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; diff
 - [ ] 🎮 Checkpoint: the new traps
 - [ ] 🎮 Checkpoint: Castle Keep, checkpoints, the pads, difficulties and emblems
 - [ ] 🎮 Checkpoint: the new maps and flying enemies (then decide with the user: more maps toward 12, and when the Endless pad comes)
-- [ ] 0.5.37.0 🎮 Weapon animation fixes, approved visually by the user before ticking (playtest 2026-11-09): Spear and Halberd left hand is inside the body; Greatsword left hand isn't on the sword; Twin Daggers' swipes aren't good; Maul swings sideways (inspired by a big side-to-side hammer swing); Sunbeam Staff fires an actual beam instead of pulses
 - [ ] 0.5.38.0 🎮 Castle Keep rework, direction from and approved visually by the user (playtest 2026-11-09: all the maps need work)
 - [ ] 0.5.39.0 🎮 Cathedral Gardens rework, direction from and approved visually by the user
 - [ ] 0.5.40.0 🎮 Night Market rework, direction from and approved visually by the user

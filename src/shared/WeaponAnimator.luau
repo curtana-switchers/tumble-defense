@@ -4,11 +4,12 @@
 -- past it and a settle, and every melee motion is a three-step chain (WeaponRules.ATTR.AttackStep). Overhead:
 -- two quick blows, then a hard blow that dips, flies up behind the head on a little hop and slams down into a
 -- squash. Slash: the sword swipes flat right to left, back left to right with the whole body wound around it,
--- then chops overhead off a hop. Thrust: the spear drawn back at the hip drives straight out along the arm. Sweep:
--- the Slash swipes with the halberd, the third wound up wider; both polearms keep the left hand on the haft
--- (`holdHaft`), as the Greatsword does on the same sweeps. Stab: a dagger in each hand (the second kept in the left
--- hand by `holdOffHand`) held reversed, blades down: a right swipe, a left swipe, then both swiped in across the body. Channel: the Sunbeam Staff held upright, its head tilting forward while it pulses. Slam: the War Hammer's
--- hard blow with both hands on the Maul. The Flail sweeps too, its ball free on the chain (`swingFlail`). Punch: a boxer's guard with both fists by the chin, then a left jab and a right
+-- then chops overhead off a hop. Thrust: the spear drawn back by the ribs drives out along its own line. Sweep:
+-- flat two-handed swipes carried by the turning body, the third wound up wider; two-handed weapons keep the left hand
+-- on the haft (`holdHaft`). Stab: a dagger in each hand (the second kept in the left hand by `holdOffHand`) held
+-- blades up: a right stab, a left stab, then both driven forward together. Channel: the Sunbeam Staff held
+-- upright, its head tilting forward while its beam burns. Slam: the Maul swung flat side to side, each attack the other
+-- way. The Flail sweeps too, its ball free on the chain (`swingFlail`). Punch: a boxer's guard with both fists by the chin, then a left jab and a right
 -- cross that lunge out at full reach and a low right sweep kick that spins the body around the left foot with
 -- the arms flung out. Throw: the arm cocks back over the shoulder and whips forward. Shoot: the right arm
 -- pitches with the aim (the user's own camera; other players' AimPitch, held for AIM_HOLD seconds after a shot)
@@ -51,6 +52,7 @@ local JOINTS: { [string]: { part: string, name: string } } = {
 	wrist = { part = "RightHand", name = "RightWrist" },
 	left = { part = "LeftUpperArm", name = "LeftShoulder" },
 	leftElbow = { part = "LeftLowerArm", name = "LeftElbow" },
+	leftWrist = { part = "LeftHand", name = "LeftWrist" },
 	hip = { part = "RightUpperLeg", name = "RightHip" },
 	knee = { part = "RightLowerLeg", name = "RightKnee" },
 	ankle = { part = "RightFoot", name = "RightAnkle" },
@@ -114,10 +116,21 @@ local HAMMER_BOUNCE: Pose = crouch({
 	twist = 5,
 }, 10)
 
--- The Maul's long haft: raised nearly straight up (the hammer's bent elbow would drop its head behind the back) and
--- resting with the right hand well in, where the left can reach the wrap.
-local MAUL_RAISED: Pose = crouch({ right = Vector3.new(125, 0, 5), elbow = 10, lean = -20, twist = 0 }, 0, 0.35)
-local MAUL_REST: Pose = { right = Vector3.new(55, 0, -45), elbow = 55, lean = 0, twist = 0 }
+-- The Maul: both hands before the chest, swung flat from one side to the other and back by the whole body turning,
+-- head raised on the wind-up (angles solved on an R15 rig for the hands' place and the haft's heading).
+local MAUL_REST: Pose = { right = Vector3.new(32, 23, -42), elbow = 0, wrist = 47, lean = 0, twist = 0 }
+local MAUL_SET: Pose =
+	crouch({ right = Vector3.new(10, 5, -74), elbow = 52, wrist = 36, lean = -8, twist = -65, spin = -25 }, 10)
+local MAUL_SWING: Pose =
+	crouch({ right = Vector3.new(6, -44, -77), elbow = 0, wrist = -38, lean = 15, twist = 50, spin = 20 }, 20)
+local MAUL_THROUGH: Pose =
+	crouch({ right = Vector3.new(6, -39, -83), elbow = 1, wrist = -57, lean = 12, twist = 70, spin = 35 }, 15)
+local MAUL_BACK_SET: Pose =
+	crouch({ right = Vector3.new(-1, -33, -95), elbow = 14, wrist = -71, lean = -8, twist = 65, spin = 25 }, 10)
+local MAUL_BACK_SWING: Pose =
+	crouch({ right = Vector3.new(-3, -40, -83), elbow = 13, wrist = 1, lean = 15, twist = -50, spin = -20 }, 20)
+local MAUL_BACK_THROUGH: Pose =
+	crouch({ right = Vector3.new(-1, -19, -81), elbow = 39, wrist = 22, lean = 12, twist = -70, spin = -35 }, 15)
 
 -- Fists by the chin, elbows tucked in front of the ribs.
 local GUARD_RIGHT = Vector3.new(50, 30, -45)
@@ -197,73 +210,104 @@ BACKHAND_THROUGH.right, BACKHAND_THROUGH.lean, BACKHAND_THROUGH.twist = Vector3.
 local CHOP_SLAM: Pose = crouch(table.clone(HAMMER_SLAM), 40)
 CHOP_SLAM.lean = 45
 
--- The spear runs through the fist, tipped up 30 degrees from the forearm (WeaponModel), so every pose slopes the
--- forearm down 30 degrees (shoulder plus elbow 60, with any lean added) to hold it level at the hip; drawn back with
--- the body wound away, then driven out with the arm straight on a lunge. The third draws further and lunges further.
-local SPEAR_REST: Pose = { right = Vector3.new(25, 0, -15), elbow = 35, lean = 0, twist = 0 }
-local THRUST_SET: Pose = { right = Vector3.new(-26, 0, 12), elbow = 80, lean = -6, twist = -30 }
-local THRUST: Pose = { right = Vector3.new(78, 0, 0), elbow = 0, lean = 18, twist = 35, lunge = 0.7 }
-local THRUST_BACK: Pose = { right = Vector3.new(45, 0, 5), elbow = 20, lean = 5, twist = 10, lunge = 0.2 }
-local THRUST_HIGH_SET: Pose = { right = Vector3.new(-9, 0, 12), elbow = 65, lean = -4, twist = -35 }
-local THRUST_DEEP_SET: Pose = crouch({ right = Vector3.new(-40, 0, 15), elbow = 90, lean = -10, twist = -50 }, 15)
-local THRUST_DEEP: Pose = crouch({ right = Vector3.new(88, 0, 0), elbow = 0, lean = 28, twist = 50, lunge = 1 }, 15)
+-- The spear in both hands in a left-foot-forward stance: the chest stays turned right so the haft crosses before it
+-- and the left hand can hold it, drawn back by the ribs and driven out along its own line on a lunge. The third draws
+-- further and lunges further. Angles solved on an R15 rig for the hand's place and the haft's heading.
+local SPEAR_REST: Pose = { right = Vector3.new(-17, 35, -22), elbow = 60, wrist = 22, lean = 0, twist = -25 }
+local THRUST_SET: Pose = { right = Vector3.new(-59, 40, 14), elbow = 78, wrist = 30, lean = -6, twist = -35 }
+local THRUST: Pose = { right = Vector3.new(28, 13, -46), elbow = 23, wrist = 3, lean = 14, twist = -35, lunge = 0.7 }
+local THRUST_BACK: Pose =
+	{ right = Vector3.new(-5, 34, -31), elbow = 60, wrist = 7, lean = 5, twist = -30, lunge = 0.2 }
+local THRUST_HIGH_SET: Pose = { right = Vector3.new(-89, 42, 25), elbow = 119, wrist = 6, lean = -4, twist = -35 }
+local THRUST_DEEP_SET: Pose =
+	crouch({ right = Vector3.new(-74, 41, 37), elbow = 60, wrist = 53, lean = -10, twist = -50 }, 15)
+local THRUST_DEEP: Pose =
+	crouch({ right = Vector3.new(49, 26, -45), elbow = 0, wrist = 15, lean = 20, twist = -50, lunge = 1 }, 15)
 
--- The halberd at rest with its head forward, about 35 degrees above level, the axe's edge facing away.
-local HALBERD_REST: Pose = { right = Vector3.new(45, 0, -25), elbow = 25, wrist = -35, lean = 0, twist = 0 }
+-- Two-handed sweeps (Greatsword, Halberd): both hands stay before the chest where the left can hold on, and the body
+-- turning carries the blade flat from one side to the other. Angles solved on an R15 rig.
+local GREATSWORD_REST: Pose = { right = Vector3.new(39, 19, -48), elbow = 35, wrist = -18, lean = 0, twist = 0 }
+-- The halberd at rest with its head forward and raised, the chest a little turned so the haft crosses it.
+local HALBERD_REST: Pose = { right = Vector3.new(2, 36, -28), elbow = 54, wrist = -22, lean = 0, twist = -20 }
+local TWO_SET: Pose = { right = Vector3.new(-3, -13, -80), elbow = 49, wrist = -12, lean = -4, twist = -55 }
+local TWO_LAND: Pose = { right = Vector3.new(13, -48, -75), elbow = 0, wrist = -74, lean = 12, twist = 45 }
+local TWO_THROUGH: Pose = { right = Vector3.new(17, -40, -73), elbow = 0, wrist = -80, lean = 15, twist = 60 }
+local TWO_BACK_SET: Pose = { right = Vector3.new(18, -40, -74), elbow = 0, wrist = -84, lean = -4, twist = 55 }
+local TWO_BACK_LAND: Pose = { right = Vector3.new(2, -44, -79), elbow = 13, wrist = -26, lean = 12, twist = -45 }
+local TWO_BACK_THROUGH: Pose = { right = Vector3.new(-4, -25, -83), elbow = 43, wrist = -23, lean = 15, twist = -60 }
 
--- The halberd's biggest sweep starts wound right round, low, and carries further past.
-local SWEEP_WIDE_SET: Pose = crouch(table.clone(SWIPE_RIGHT), 15)
+-- The biggest sweep starts wound right round, low, and carries further past.
+local SWEEP_WIDE_SET: Pose = crouch(table.clone(TWO_SET), 15)
 SWEEP_WIDE_SET.twist, SWEEP_WIDE_SET.lean = -70, -6
-local SWEEP_WIDE: Pose = crouch(table.clone(SWIPE_LEFT), 20)
+local SWEEP_WIDE: Pose = crouch(table.clone(TWO_LAND), 20)
 SWEEP_WIDE.twist = 60
-local SWEEP_WIDE_THROUGH: Pose = crouch(table.clone(SWIPE_LEFT_THROUGH), 10)
+local SWEEP_WIDE_THROUGH: Pose = crouch(table.clone(TWO_THROUGH), 10)
 SWEEP_WIDE_THROUGH.twist = 75
 
--- Both daggers before the chest, reversed in the fist with the blades pointing down (forearms level). Each swipe
--- flings its arm out to the side and sweeps it level across the body, the other arm pulled in; the third opens both
--- wide and swipes them in across each other, the right a little above the left.
-local DAGGER_REST: Pose =
-	{ right = Vector3.new(50, 0, 15), elbow = 40, left = Vector3.new(50, 0, -15), leftElbow = 40, lean = 0, twist = 0 }
-local SWIPE_R_SET: Pose = table.clone(DAGGER_REST)
-SWIPE_R_SET.right, SWIPE_R_SET.elbow = Vector3.new(90, 0, 65), 25
-SWIPE_R_SET.lean, SWIPE_R_SET.twist = -4, -25
-local SWIPE_R: Pose = table.clone(DAGGER_REST)
-SWIPE_R.right, SWIPE_R.elbow = Vector3.new(90, 0, -40), 15
-SWIPE_R.left, SWIPE_R.leftElbow = Vector3.new(40, 0, -15), 60
-SWIPE_R.lean, SWIPE_R.twist, SWIPE_R.lunge = 12, 30, 0.4
-local SWIPE_R_THROUGH: Pose = table.clone(SWIPE_R)
-SWIPE_R_THROUGH.right, SWIPE_R_THROUGH.elbow = Vector3.new(85, 0, -55), 20
-SWIPE_R_THROUGH.lean, SWIPE_R_THROUGH.twist, SWIPE_R_THROUGH.lunge = 10, 38, 0.15
-local SWIPE_L_SET: Pose = table.clone(DAGGER_REST)
-SWIPE_L_SET.left, SWIPE_L_SET.leftElbow = Vector3.new(90, 0, -65), 25
-SWIPE_L_SET.lean, SWIPE_L_SET.twist = -4, 25
-local SWIPE_L: Pose = table.clone(DAGGER_REST)
-SWIPE_L.left, SWIPE_L.leftElbow = Vector3.new(90, 0, 40), 15
-SWIPE_L.right, SWIPE_L.elbow = Vector3.new(40, 0, 15), 60
-SWIPE_L.lean, SWIPE_L.twist, SWIPE_L.lunge = 12, -30, 0.4
-local SWIPE_L_THROUGH: Pose = table.clone(SWIPE_L)
-SWIPE_L_THROUGH.left, SWIPE_L_THROUGH.leftElbow = Vector3.new(85, 0, 55), 20
-SWIPE_L_THROUGH.lean, SWIPE_L_THROUGH.twist, SWIPE_L_THROUGH.lunge = 10, -38, 0.15
-local CROSS_SWIPE_SET: Pose = {
-	right = Vector3.new(90, 0, 70),
-	elbow = 30,
-	left = Vector3.new(90, 0, -70),
-	leftElbow = 30,
-	lean = -6,
+-- The Flail's one-handed biggest sweep, on the sword's swipes.
+local FLAIL_WIDE_SET: Pose = crouch(table.clone(SWIPE_RIGHT), 15)
+FLAIL_WIDE_SET.twist, FLAIL_WIDE_SET.lean = -70, -6
+local FLAIL_WIDE: Pose = crouch(table.clone(SWIPE_LEFT), 20)
+FLAIL_WIDE.twist = 60
+local FLAIL_WIDE_THROUGH: Pose = crouch(table.clone(SWIPE_LEFT_THROUGH), 10)
+FLAIL_WIDE_THROUGH.twist = 75
+
+-- Both daggers before the chest, blades up (forearms level). Each stab tips its blade forward at the wrist, swings the hand back behind the torso as far as the thrust goes forward, drives it
+-- straight out on a lunge with the body turning behind it and the other hand pulled in as a guard, pulls it back still
+-- pointing forward (`back`), and only then tips it up again; the third does all that with both.
+local STAB_WRIST = -80
+local DAGGER_REST: Pose = {
+	right = Vector3.new(50, 0, 15),
+	elbow = 40,
+	wrist = 0,
+	left = Vector3.new(50, 0, -15),
+	leftElbow = 40,
+	leftWrist = 0,
+	lean = 0,
 	twist = 0,
 }
-local CROSS_SWIPE: Pose = {
-	right = Vector3.new(100, 0, -30),
-	elbow = 10,
-	left = Vector3.new(80, 0, 30),
-	leftElbow = 10,
-	lean = 20,
-	twist = 0,
-	lunge = 0.7,
-}
-local CROSS_SWIPE_THROUGH: Pose = table.clone(CROSS_SWIPE)
-CROSS_SWIPE_THROUGH.right, CROSS_SWIPE_THROUGH.left = Vector3.new(100, 0, -45), Vector3.new(80, 0, 45)
-CROSS_SWIPE_THROUGH.lean, CROSS_SWIPE_THROUGH.lunge = 24, 0.5
+local STAB_R_SET: Pose = table.clone(DAGGER_REST)
+STAB_R_SET.wrist = STAB_WRIST
+local STAB_R_DRAW: Pose = table.clone(STAB_R_SET)
+STAB_R_DRAW.right, STAB_R_DRAW.elbow, STAB_R_DRAW.wrist = Vector3.new(-85, 0, 18), 5, 56
+STAB_R_DRAW.lean, STAB_R_DRAW.twist, STAB_R_DRAW.lunge = -30, -30, -0.25
+local STAB_R: Pose = table.clone(DAGGER_REST)
+STAB_R.right, STAB_R.elbow, STAB_R.wrist = Vector3.new(85, 0, 22), 5, -59
+STAB_R.left, STAB_R.leftElbow = Vector3.new(35, 0, -15), 95
+STAB_R.lean, STAB_R.twist, STAB_R.lunge = 28, 25, 0.2
+local STAB_R_THROUGH: Pose = table.clone(STAB_R)
+STAB_R_THROUGH.right, STAB_R_THROUGH.elbow = Vector3.new(90, 0, 28), 0
+STAB_R_THROUGH.lean, STAB_R_THROUGH.twist, STAB_R_THROUGH.lunge = 30, 30, 0.25
+STAB_R_THROUGH.wrist = -57
+local STAB_L_SET: Pose = table.clone(DAGGER_REST)
+STAB_L_SET.leftWrist = STAB_WRIST
+local STAB_L_DRAW: Pose = table.clone(STAB_L_SET)
+STAB_L_DRAW.left, STAB_L_DRAW.leftElbow, STAB_L_DRAW.leftWrist = Vector3.new(-85, 0, -18), 5, 56
+STAB_L_DRAW.lean, STAB_L_DRAW.twist, STAB_L_DRAW.lunge = -30, 30, -0.25
+local STAB_L: Pose = table.clone(DAGGER_REST)
+STAB_L.left, STAB_L.leftElbow, STAB_L.leftWrist = Vector3.new(85, 0, -22), 5, -59
+STAB_L.right, STAB_L.elbow = Vector3.new(35, 0, 15), 95
+STAB_L.lean, STAB_L.twist, STAB_L.lunge = 28, -25, 0.2
+local STAB_L_THROUGH: Pose = table.clone(STAB_L)
+STAB_L_THROUGH.left, STAB_L_THROUGH.leftElbow = Vector3.new(90, 0, -28), 0
+STAB_L_THROUGH.lean, STAB_L_THROUGH.twist, STAB_L_THROUGH.lunge = 30, -30, 0.25
+STAB_L_THROUGH.leftWrist = -57
+local STAB_BOTH_SET: Pose = table.clone(DAGGER_REST)
+STAB_BOTH_SET.wrist, STAB_BOTH_SET.leftWrist = STAB_WRIST, STAB_WRIST
+local STAB_BOTH_DRAW: Pose = table.clone(STAB_BOTH_SET)
+STAB_BOTH_DRAW.right, STAB_BOTH_DRAW.elbow, STAB_BOTH_DRAW.wrist = Vector3.new(-85, 0, 18), 5, 52
+STAB_BOTH_DRAW.left, STAB_BOTH_DRAW.leftElbow, STAB_BOTH_DRAW.leftWrist = Vector3.new(-85, 0, -18), 5, 52
+STAB_BOTH_DRAW.lean, STAB_BOTH_DRAW.lunge = -35, -0.3
+local STAB_BOTH: Pose = table.clone(STAB_BOTH_SET)
+STAB_BOTH.right, STAB_BOTH.elbow = Vector3.new(85, 0, -6), 5
+STAB_BOTH.left, STAB_BOTH.leftElbow = Vector3.new(85, 0, 6), 5
+STAB_BOTH.lean, STAB_BOTH.lunge = 32, 0.25
+STAB_BOTH.wrist, STAB_BOTH.leftWrist = -55, -55
+local STAB_BOTH_THROUGH: Pose = table.clone(STAB_BOTH)
+STAB_BOTH_THROUGH.right, STAB_BOTH_THROUGH.elbow = Vector3.new(90, 0, -8), 0
+STAB_BOTH_THROUGH.left, STAB_BOTH_THROUGH.leftElbow = Vector3.new(90, 0, 8), 0
+STAB_BOTH_THROUGH.lean, STAB_BOTH_THROUGH.lunge = 34, 0.3
+STAB_BOTH_THROUGH.wrist, STAB_BOTH_THROUGH.leftWrist = -53, -53
 
 local THROW_REST: Pose = { right = Vector3.new(15, 0, 10), elbow = 20, lean = 0, twist = 0 }
 local THROW_COCKED: Pose = { right = Vector3.new(160, 0, 15), elbow = 100, lean = -10, twist = -20 }
@@ -276,13 +320,13 @@ local CAST_SET: Pose = { right = Vector3.new(60, 0, 10), elbow = 55, wrist = 30,
 local CAST_FLICK: Pose = { right = Vector3.new(75, 0, 5), elbow = 15, wrist = -60, lean = 5, twist = 5 }
 local CAST_OVER: Pose = { right = Vector3.new(72, 0, 5), elbow = 18, wrist = -70, lean = 6, twist = 5 }
 
--- The Sunbeam Staff upright before the chest, its head tilting forward while it pulses (`channels`).
+-- The Sunbeam Staff upright before the chest, its head tilting forward while its beam burns (`channels`).
 local STAFF_REST: Pose = { right = Vector3.new(45, 0, 12), elbow = 45, wrist = 0, lean = 0, twist = 0 }
 local STAFF_CAST: Pose = { right = Vector3.new(50, 0, 10), elbow = 40, wrist = -45, lean = 4, twist = 0 }
 
 -- One attack: an optional anticipation, the set-up pose, where it lands, an optional follow-through past it, the
 -- pose it starts from and returns to, and the seconds it takes to get back.
-type Move = { wind: Pose?, set: Pose, land: Pose, over: Pose?, rest: Pose, recover: number }
+type Move = { wind: Pose?, set: Pose, land: Pose, over: Pose?, back: Pose?, rest: Pose, recover: number }
 -- Each motion's moves, one per chain step in turn; idle holds the first one's rest. Melee motions have three.
 local MOVES: { [string]: { Move } } = {
 	Overhead = {
@@ -322,27 +366,50 @@ local MOVES: { [string]: { Move } } = {
 	Sweep = {
 		{ set = SWIPE_RIGHT, land = SWIPE_LEFT, over = SWIPE_LEFT_THROUGH, rest = SWEEP_REST, recover = 0.4 },
 		{ set = BACKHAND_SET, land = BACKHAND, over = BACKHAND_THROUGH, rest = SWEEP_REST, recover = 0.4 },
-		{ set = SWEEP_WIDE_SET, land = SWEEP_WIDE, over = SWEEP_WIDE_THROUGH, rest = SWEEP_REST, recover = 0.6 },
+		{ set = FLAIL_WIDE_SET, land = FLAIL_WIDE, over = FLAIL_WIDE_THROUGH, rest = SWEEP_REST, recover = 0.6 },
+	},
+	GreatSweep = {
+		{ set = TWO_SET, land = TWO_LAND, over = TWO_THROUGH, rest = GREATSWORD_REST, recover = 0.4 },
+		{ set = TWO_BACK_SET, land = TWO_BACK_LAND, over = TWO_BACK_THROUGH, rest = GREATSWORD_REST, recover = 0.4 },
+		{ set = SWEEP_WIDE_SET, land = SWEEP_WIDE, over = SWEEP_WIDE_THROUGH, rest = GREATSWORD_REST, recover = 0.6 },
 	},
 	HalberdSweep = {
-		{ set = SWIPE_RIGHT, land = SWIPE_LEFT, over = SWIPE_LEFT_THROUGH, rest = HALBERD_REST, recover = 0.4 },
-		{ set = BACKHAND_SET, land = BACKHAND, over = BACKHAND_THROUGH, rest = HALBERD_REST, recover = 0.4 },
+		{ set = TWO_SET, land = TWO_LAND, over = TWO_THROUGH, rest = HALBERD_REST, recover = 0.4 },
+		{ set = TWO_BACK_SET, land = TWO_BACK_LAND, over = TWO_BACK_THROUGH, rest = HALBERD_REST, recover = 0.4 },
 		{ set = SWEEP_WIDE_SET, land = SWEEP_WIDE, over = SWEEP_WIDE_THROUGH, rest = HALBERD_REST, recover = 0.6 },
 	},
 	Stab = {
-		{ set = SWIPE_R_SET, land = SWIPE_R, over = SWIPE_R_THROUGH, rest = DAGGER_REST, recover = 0.12 },
-		{ set = SWIPE_L_SET, land = SWIPE_L, over = SWIPE_L_THROUGH, rest = DAGGER_REST, recover = 0.12 },
-		{ set = CROSS_SWIPE_SET, land = CROSS_SWIPE, over = CROSS_SWIPE_THROUGH, rest = DAGGER_REST, recover = 0.2 },
+		{
+			wind = STAB_R_SET,
+			set = STAB_R_DRAW,
+			land = STAB_R,
+			over = STAB_R_THROUGH,
+			back = STAB_R_SET,
+			rest = DAGGER_REST,
+			recover = 0.13,
+		},
+		{
+			wind = STAB_L_SET,
+			set = STAB_L_DRAW,
+			land = STAB_L,
+			over = STAB_L_THROUGH,
+			back = STAB_L_SET,
+			rest = DAGGER_REST,
+			recover = 0.13,
+		},
+		{
+			wind = STAB_BOTH_SET,
+			set = STAB_BOTH_DRAW,
+			land = STAB_BOTH,
+			over = STAB_BOTH_THROUGH,
+			back = STAB_BOTH_SET,
+			rest = DAGGER_REST,
+			recover = 0.24,
+		},
 	},
 	Slam = {
-		{
-			wind = HAMMER_DIP,
-			set = MAUL_RAISED,
-			land = HAMMER_SLAM,
-			over = HAMMER_BOUNCE,
-			rest = MAUL_REST,
-			recover = 0.6,
-		},
+		{ set = MAUL_SET, land = MAUL_SWING, over = MAUL_THROUGH, rest = MAUL_REST, recover = 0.6 },
+		{ set = MAUL_BACK_SET, land = MAUL_BACK_SWING, over = MAUL_BACK_THROUGH, rest = MAUL_REST, recover = 0.6 },
 	},
 	Throw = { { set = THROW_COCKED, land = THROW_RELEASE, rest = THROW_REST, recover = 0.3 } },
 	Cast = { { set = CAST_SET, land = CAST_FLICK, over = CAST_OVER, rest = CAST_REST, recover = 0.2 } },
@@ -354,7 +421,7 @@ for id, stats in Config.WEAPONS do
 end
 
 -- Dips early in the windup (if the move has a wind), sets up over most of the rest, then snaps out to land at
--- `windup`; overshoots early in the recovery and settles back.
+-- `windup`; overshoots early in the recovery and settles back (by way of `back`, if the move has one).
 local function keysOf(move: Move, windup: number): { Key }
 	local keys: { Key } = { { at = 0, pose = move.rest } }
 	if move.wind then
@@ -364,6 +431,9 @@ local function keysOf(move: Move, windup: number): { Key }
 	table.insert(keys, { at = windup, pose = move.land, curve = "in" })
 	if move.over then
 		table.insert(keys, { at = windup + move.recover * 0.35, pose = move.over, curve = "out" })
+	end
+	if move.back then
+		table.insert(keys, { at = windup + move.recover * 0.7, pose = move.back })
 	end
 	table.insert(keys, { at = windup + move.recover, pose = move.rest })
 	return keys
@@ -391,6 +461,12 @@ local BOW_FOLLOW = Vector3.new(-0.3, 0.1, 0.5)
 local BOW_ELBOW = Vector3.new(-1, -0.4, 0.5)
 -- Degrees the drawing elbow bends at most.
 local ELBOW_MAX = 150
+-- A left hand on a haft: studs each sample slides along it, least studs between the two hands, studs it keeps off the
+-- torso, and the share of the arm's length it uses at most.
+local HAFT_STEP = 0.1
+local HAFT_HANDS_APART = 0.55
+local HAFT_BODY_CLEAR = 0.15
+local HAFT_REACH_SHARE = 0.98
 -- Studs per second of ground speed above which a player counts as moving, and how fast the legs fade between
 -- the pose and the walk (higher is faster).
 local MOVING_SPEED = 2
@@ -489,6 +565,7 @@ local function mix(a: Pose, b: Pose, alpha: number): Sampled
 	number("wrist", a.wrist, b.wrist)
 	vector("left", a.left, b.left)
 	number("leftElbow", a.leftElbow, b.leftElbow)
+	number("leftWrist", a.leftWrist, b.leftWrist)
 	vector("hip", a.hip, b.hip)
 	number("knee", a.knee, b.knee)
 	number("ankle", a.ankle, b.ankle)
@@ -532,6 +609,9 @@ end
 -- Degrees a player's right arm should pitch: the user's own camera, or another player's last shot.
 local function aimPitch(player: Player, sinceAttack: number): number
 	if player == Players.LocalPlayer then
+		if player:GetAttribute("InspectCamera") == true then
+			return 0 -- the Studio inspect camera orbits; the arm must not follow it
+		end
 		return WeaponRules.pitch(workspace.CurrentCamera.CFrame.LookVector)
 	end
 	local pitch = player:GetAttribute(WeaponRules.ATTR.AimPitch)
@@ -695,12 +775,59 @@ local function handleFrame(character: Model): CFrame?
 	return right * grip.C0 * grip.C1:Inverse()
 end
 
--- Puts the left hand on a two-handed weapon's haft, at `at` in the Handle's space, through the right arm as posed.
-local function holdHaft(character: Model, at: Vector3)
+-- Puts the left hand on a two-handed weapon's haft, through the right arm as posed: at its favourite spot or, sliding
+-- along the haft, the nearest one the arm reaches outside the torso (the least bad one if there's none).
+local function holdHaft(character: Model, grip: WeaponModel.LeftGrip)
 	local handle = handleFrame(character)
-	if handle then
-		reachTo(character, handle * at)
+	local shoulder = motor(character, "LeftUpperArm", "LeftShoulder")
+	local elbow = motor(character, "LeftLowerArm", "LeftElbow")
+	local wrist = motor(character, "LeftHand", "LeftWrist")
+	local hand = character:FindFirstChild("LeftHand")
+	local gripAttachment = hand and hand:FindFirstChild("LeftGripAttachment")
+	local torso = character:FindFirstChild("UpperTorso")
+	if
+		not handle
+		or not shoulder
+		or not elbow
+		or not wrist
+		or not gripAttachment
+		or not gripAttachment:IsA("Attachment")
+		or not torso
+		or not torso:IsA("BasePart")
+	then
+		return
 	end
+	local s0, s1 = offsets(shoulder)
+	local e0, e1 = offsets(elbow)
+	local w0, w1 = offsets(wrist)
+	local reach = (s1:Inverse() * e0).Position.Magnitude
+		+ (e1:Inverse() * w0 * w1:Inverse() * gripAttachment.CFrame).Position.Magnitude
+	local sideOut = torso.Size.X / 2 + HAFT_BODY_CLEAR
+	local frontOut = -(torso.Size.Z / 2 + HAFT_BODY_CLEAR)
+	local function badness(point: Vector3): number
+		local over = math.max((point - s0.Position).Magnitude - reach * HAFT_REACH_SHARE, 0)
+		local inside = math.min(sideOut - math.abs(point.X), point.Z - frontOut, torso.Size.Y / 2 - math.abs(point.Y))
+		return over + math.max(inside, 0)
+	end
+	local best, bestBadness = handle * Vector3.new(0, 0, grip.at), math.huge
+	for step = 0, math.ceil((grip.high - grip.low) / HAFT_STEP) do
+		local done = false
+		for _, side in { 1, -1 } do
+			local z = grip.at + side * step * HAFT_STEP
+			if z >= grip.low and z <= grip.high and math.abs(z - grip.right) >= HAFT_HANDS_APART then
+				local point = handle * Vector3.new(0, 0, z)
+				local bad = badness(point)
+				if bad < bestBadness then
+					best, bestBadness = point, bad
+				end
+				done = done or bad <= 0
+			end
+		end
+		if done then
+			break
+		end
+	end
+	reachTo(character, best)
 end
 
 -- Puts a Tool's off-hand blade in the left hand as posed, gripped the way the right holds the Handle.

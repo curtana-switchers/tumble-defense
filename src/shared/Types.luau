@@ -778,6 +778,7 @@ export type WeaponMotion =
 	| "Stab"
 	| "Slam"
 	| "Channel"
+	| "GreatSweep"
 
 export type FrameworkStats = {
 	displayName: string,
@@ -892,6 +893,8 @@ export type WeaponStats = {
 	turnRate: number?,
 	-- Missile: diameter of the glowing bolt, nil = the standard 0.7.
 	boltSize: number?,
+	-- Missile: instead of flying, each strike lands at once along the aim, drawn as one held beam (Sunbeam Staff).
+	beam: boolean?,
 	-- Missile: bursts where it stops on an enemy or a wall, hitting up to `max` other enemies in sight within `radius`
 	-- studs for `share` of the damage, nearest first; `sound` plays at the burst.
 	burst: WeaponBurst?,

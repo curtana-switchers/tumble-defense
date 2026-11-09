@@ -694,6 +694,39 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 				print(`[DebugHits] missile burst at {at}, {math.min(#inReach, burst.max)} more hits`)
 			end
 		end
+		-- A beam lands at once, straight along the aim: the first enemy before any wall (and `pierce` more), bursting
+		-- where it ends.
+		if stats.beam then
+			local wall = workspace:Raycast(origin, aim * link.range, params)
+			local reach = if wall then wall.Distance else link.range
+			local along: { { body: Body, distance: number } } = {}
+			for _, body in bodies do
+				local center = body.position + Vector3.new(0, body.radius, 0)
+				local distance = WeaponRules.raySphere(origin, aim, center, body.radius + width)
+				if distance and distance < reach then
+					table.insert(along, { body = body, distance = distance })
+				end
+			end
+			table.sort(along, function(a, b)
+				return a.distance < b.distance
+			end)
+			local last: Body? = nil
+			for i = 1, math.min(#along, pierce + 1) do
+				local body = along[i].body
+				hit[body.instance] = true
+				land(body, step, true, origin, pierceFalloff ^ (i - 1))
+				last = body
+			end
+			if last then
+				explode(last.position + Vector3.new(0, last.radius, 0), bodies)
+			elseif wall then
+				explode(wall.Position - aim * Config.MISSILE_BURST_BACK, bodies)
+			end
+			if debug then
+				print(`[DebugHits] beam from {origin}: {math.min(#along, pierce + 1)} hits, reach {reach}`)
+			end
+			return
+		end
 		local connection
 		connection = RunService.Heartbeat:Connect(function()
 			local current = now()

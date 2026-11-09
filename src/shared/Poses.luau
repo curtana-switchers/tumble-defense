@@ -14,6 +14,7 @@ export type Pose = {
 	wrist: number?,
 	left: Vector3?,
 	leftElbow: number?,
+	leftWrist: number?,
 	lean: number?,
 	twist: number?,
 	hip: Vector3?,

@@ -469,6 +469,58 @@ local function flyMissile(character: Model, stats: Types.WeaponStats, aim: Vecto
 	end)
 end
 
+-- Each character's Sunbeam beam: a neon core and a soft glow from the staff's tip along its eased heading, kept up by
+-- each tick (`fireBeam`) and shrinking away once the ticks stop.
+type HeldBeam = { core: Part, glow: Part, heading: Vector3, aim: Vector3, stats: Types.WeaponStats, lastAt: number }
+local beams: { [Model]: HeldBeam } = {}
+local BEAM_CORE = 0.3
+local BEAM_GLOW = 0.9
+local BEAM_EASE = 30 -- higher turns to a new aim faster
+local BEAM_HOLD = 0.08 -- seconds past the next tick it stays up
+local BEAM_FADE = 0.12 -- seconds it takes to shrink away
+
+local function fireBeam(character: Model, stats: Types.WeaponStats, aim: Vector3)
+	local beam = beams[character]
+	if not beam then
+		local core = makeEffect(Vector3.one, CFrame.identity, Color3.new(1, 1, 1), Enum.PartType.Cylinder)
+		core.Transparency = 0
+		local glow = makeEffect(Vector3.one, CFrame.identity, stats.color, Enum.PartType.Cylinder)
+		glow.Transparency = 0.55
+		beam = { core = core, glow = glow, heading = aim, aim = aim, stats = stats, lastAt = 0 }
+		beams[character] = beam
+	end
+	beam.aim, beam.stats, beam.lastAt = aim, stats, os.clock()
+end
+
+local function drawBeams(dt: number)
+	local clock = os.clock()
+	for character, beam in beams do
+		local age = clock - beam.lastAt - beam.stats.interval - BEAM_HOLD
+		local start = if character.Parent then muzzle(character, beam.aim) else nil
+		if not start or age >= BEAM_FADE then
+			beam.core:Destroy()
+			beam.glow:Destroy()
+			beams[character] = nil
+			continue
+		end
+		beam.heading = beam.heading:Lerp(beam.aim, 1 - math.exp(-BEAM_EASE * dt)).Unit
+		local stop = aimPoint(Ray.new(start, beam.heading), character, beam.stats.range)
+		local length = math.max((stop - start).Magnitude, 0.1)
+		-- A cylinder runs along its X axis; a slight shimmer keeps it alive.
+		local place = CFrame.lookAt(start, start + beam.heading)
+			* CFrame.new(0, 0, -length / 2)
+			* CFrame.Angles(0, math.pi / 2, 0)
+		local thin = 1 - math.clamp(age / BEAM_FADE, 0, 1)
+		local shimmer = 1 + 0.12 * math.sin(clock * 40)
+		beam.core.Size = Vector3.new(length, BEAM_CORE * thin, BEAM_CORE * thin)
+		beam.glow.Size = Vector3.new(length, BEAM_GLOW * thin * shimmer, BEAM_GLOW * thin * shimmer)
+		beam.core.CFrame, beam.glow.CFrame = place, place
+		if math.random() < 0.5 then
+			Effects.burst(stop, beam.stats.color, 2, 10, 0.25)
+		end
+	end
+end
+
 local function trackEnemies()
 	local clock = os.clock()
 	local alive: { [Instance]: true } = {}
@@ -691,6 +743,8 @@ function WeaponController.start(options: Options)
 					local character = other.Character
 					if character and stats.bomb then
 						flyBomb(character, stats, aim)
+					elseif character and stats.beam then
+						fireBeam(character, stats, aim)
 					elseif character and hit == "Thrown" then
 						flyThrown(character, stats, aim, bouncesOf(other, weapon))
 					elseif character and hit == "Missile" then
@@ -760,7 +814,10 @@ function WeaponController.start(options: Options)
 		local center = camera.ViewportSize / 2
 		local ray = camera:ViewportPointToRay(center.X, center.Y)
 		local origin = WeaponRules.aimOrigin(root.Position) + lead
-		local target = aimPoint(ray, character, range + (camera.CFrame.Position - origin).Magnitude)
+		-- The Studio inspect camera can look from anywhere, so attacks go where the body faces.
+		local target = if player:GetAttribute("InspectCamera") == true
+			then origin + root.CFrame.LookVector * range
+			else aimPoint(ray, character, range + (camera.CFrame.Position - origin).Magnitude)
 		local params = arenaParams(character)
 		local targets, parts = {}, {}
 		for _, body in enemyBodies() do
@@ -831,6 +888,9 @@ function WeaponController.start(options: Options)
 			if stats.bomb then
 				strikeSound(origin)
 				flyBomb(character, stats, aim)
+			elseif stats.beam then
+				strikeSound(origin)
+				fireBeam(character, stats, aim)
 			elseif hit == "Thrown" then
 				strikeSound(origin)
 				flyThrown(character, stats, aim, PerkRules.bounces(threads))
@@ -872,8 +932,9 @@ function WeaponController.start(options: Options)
 		return link.interval
 	end
 
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
 		trackEnemies()
+		drawBeams(dt)
 		crosshairGui.Enabled = options.showCrosshair()
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")

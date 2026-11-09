@@ -598,13 +598,15 @@ local function buildHammer(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	tool.Grip = CFrame.new(0, 0, -1) * CFrame.fromOrientation(math.rad(-60), math.rad(180), 0)
 end
 
--- Where each two-handed model's left hand holds its haft, in the Handle's space (WeaponAnimator).
+-- Where each two-handed model's left hand holds its haft, along the Handle's Z: its favourite spot, the stretch it may
+-- slide along to stay reachable and out of the body, and where the right hand is (WeaponAnimator).
+export type LeftGrip = { at: number, low: number, high: number, right: number }
 WeaponModel.LEFT_GRIP = table.freeze({
-	Spear = Vector3.new(0, 0, 3.4),
-	Halberd = Vector3.new(0, 0, 2.7),
-	Greatsword = Vector3.new(0, 0, 0.55),
-	Maul = Vector3.new(0, 0, -0.6),
-} :: { [string]: Vector3 })
+	Spear = { at = 0.8, low = 0, high = 3.6, right = 2 },
+	Halberd = { at = 2.5, low = -0.5, high = 3.2, right = 1.5 },
+	Greatsword = { at = 0.55, low = 0.1, high = 1, right = -0.45 },
+	Maul = { at = -0.6, low = -1.9, high = 0.1, right = -1.4 },
+} :: { [string]: LeftGrip })
 
 -- A long haft with a leather wrap along its back half, a brass socket and band, and a leaf-shaped head at -Z. Its
 -- line runs under the fist along the forearm, so the arm reaching out drives it straight ahead.
@@ -771,14 +773,14 @@ end
 
 local DAGGER_GRIP = Vector3.new(0.3, 0.3, 0.9)
 
--- A dagger in each hand, held reversed: the blade points down out of the bottom of the fist with the forearm level,
--- for swipes across the body. The second hangs off "OffHand", which WeaponAnimator keeps in the left hand each frame
+-- A dagger in each hand, the blade pointing up out of the top of the fist with the forearm level; stabs tip it
+-- forward at the wrist. The second hangs off "OffHand", which WeaponAnimator keeps in the left hand each frame
 -- (`poseOffHand`); until then it sits beside the first.
 local function buildDaggers(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	handle.Size = DAGGER_GRIP
 	addDagger(handle, stats)
 	addDagger(attach(handle, "OffHand", DAGGER_GRIP, LEATHER, CFrame.new(-1.5, 0, 0)), stats)
-	tool.Grip = CFrame.Angles(math.rad(90), 0, 0)
+	tool.Grip = CFrame.Angles(math.rad(-90), 0, 0)
 end
 
 -- Moves the off-hand dagger to `at`, in the Handle's space.

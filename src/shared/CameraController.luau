@@ -10,6 +10,8 @@
 -- (recoil and shake) that `kick` adds. The lobby's cursor locks too, but aiming is only in its weapon yard (`canAim`).
 -- The shoulder shift is swept from the focus with a small sphere, so it stops
 -- short of a wall instead of poking through it (user 2026-11-07); characters and parts nothing queries don't stop it.
+-- Studio only: F2 is the inspect camera. The body stops turning and attacks go where it faces, while the mouse
+-- orbits the camera around it, for watching animations from any side.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -35,6 +37,9 @@ local KICK_MAX = 8
 local FREE_KEY = Enum.KeyCode.LeftControl
 -- A LocalPlayer attribute (boolean) that never locks the cursor, so automated Studio tests leave the mouse free.
 local FREE_TEST = "MouseFreeTest"
+-- Toggles the inspect camera (Studio only), and the LocalPlayer attribute (boolean) that tells the weapon code.
+local INSPECT_KEY = Enum.KeyCode.F2
+local INSPECT_ATTR = "InspectCamera"
 -- The sphere swept to the shifted camera, in studs (keeps the near plane off walls), and the most hits skipped.
 local CLEAR_RADIUS = 0.6
 local CLEAR_TRIES = 4
@@ -54,6 +59,8 @@ local kickPitch, kickYaw = 0, 0
 -- The kick already in the camera: Roblox's camera starts each frame from the last one's look, so only the
 -- change is applied, and the aim drifts back as the kick settles.
 local appliedPitch, appliedYaw = 0, 0
+-- The flat direction the body is held to while the inspect camera is on.
+local inspectFacing: Vector3? = nil
 
 -- Turns the camera round its focus to look along `direction` (flat), keeping its pitch and distance; the
 -- character turns with it. For the Sandbox's Go to.
@@ -153,6 +160,16 @@ function CameraController.start(options: Options)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if input.KeyCode == FREE_KEY and not processed then
 			freed = not freed
+		elseif input.KeyCode == INSPECT_KEY and not processed and RunService:IsStudio() then
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if inspectFacing then
+				CameraController.face(inspectFacing)
+				inspectFacing = nil
+			elseif root and root:IsA("BasePart") then
+				local look = root.CFrame.LookVector
+				inspectFacing = Vector3.new(look.X, 0, look.Z).Unit
+			end
+			player:SetAttribute(INSPECT_ATTR, inspectFacing ~= nil)
 		end
 	end)
 
@@ -207,14 +224,14 @@ function CameraController.start(options: Options)
 		lockable = alive and options.lockable()
 		-- Not over an open menu or outside Build/Combat (the perk pick), where it would grab the cursor.
 		local wantsAim = touchAim or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
-		aiming = canAim and lockable and not menuOpen and wantsAim
+		aiming = canAim and lockable and not menuOpen and wantsAim and inspectFacing == nil
 		locked = alive
 			and player:GetAttribute(FREE_TEST) ~= true
-			and (aiming or (lockable and not freed and not menuOpen))
+			and (aiming or (inspectFacing ~= nil and not menuOpen) or (lockable and not freed and not menuOpen))
 
 		blend += ((if aiming then 1 else 0) - blend) * (1 - math.exp(-EASE_RATE * dt))
 		camera.FieldOfView = Config.CAMERA_FOV + (Config.CAMERA_AIM_FOV - Config.CAMERA_FOV) * blend
-		if alive then
+		if alive and not inspectFacing then
 			local shoulder = Config.CAMERA_SHOULDER:Lerp(Config.CAMERA_AIM_SHOULDER, blend)
 			camera.CFrame = clear(camera.Focus.Position, camera.CFrame * CFrame.new(shoulder))
 		end
@@ -229,7 +246,7 @@ function CameraController.start(options: Options)
 		end
 		-- Not while seated: the seat is welded to the root and would turn with it (on this client only).
 		if alive and root and root:IsA("BasePart") and not (humanoid and humanoid.SeatPart) then
-			local look = camera.CFrame.LookVector
+			local look = inspectFacing or camera.CFrame.LookVector
 			local flat = Vector3.new(look.X, 0, look.Z)
 			if flat.Magnitude > 1e-3 then
 				root.CFrame = CFrame.lookAt(root.Position, root.Position + flat)
