@@ -19,6 +19,10 @@ local REQUIRED_TAGS = { "EnemySpawn", "Core", "TumblePit", "PlayerSpawn", "GridS
 -- Marker tags whose parts enemies walk through (they mark places, they aren't solid).
 local MARKER_TAGS = { "EnemySpawn", "PlayerSpawn", "TumblePit", "NoBuild", "RouteGoal", "Checkpoint" }
 
+-- Decoration thinner than this never blocks a build cell: cords, and doors, windows and banners, which hug a wall but
+-- reach along the floor or ceiling beside it.
+local MIN_DECOR = 0.6
+
 local MapService = {}
 
 local arenas = Instance.new("Folder")
@@ -154,6 +158,22 @@ function MapService.getPits(map: Instance): { Types.Pit }
 		table.insert(pits, { cframe = part.CFrame, size = part.Size })
 	end
 	return pits
+end
+
+-- Every piece of see-only decoration's box (BuildRules.blockDecor): visible, not solid, not hair-thin.
+function MapService.getDecor(map: Instance): { Types.Box }
+	local boxes = {}
+	for _, part in map:GetDescendants() do
+		if
+			part:IsA("BasePart")
+			and not part.CanCollide
+			and part.Transparency < 1
+			and math.min(part.Size.X, part.Size.Y, part.Size.Z) >= MIN_DECOR
+		then
+			table.insert(boxes, { cframe = part.CFrame, size = part.Size })
+		end
+	end
+	return boxes
 end
 
 -- Every NoBuild marker's box: grid cells inside one can't be built on (BuildRules.block).

@@ -215,6 +215,10 @@ local function readGrids(state: Instance): { Types.Grid }
 		table.insert(boxes, { cframe = cframe, size = size })
 	end
 	BuildRules.block(grids, boxes)
+	-- Decoration's cells too: worked out once by the server.
+	for index, grid in grids do
+		BuildRules.decodeBlocked(grid, state:GetAttribute(BuildRules.gridBlockedAttr(index)))
+	end
 	return grids
 end
 

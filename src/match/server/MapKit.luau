@@ -13,7 +13,8 @@ MapKit.MARKER = MapKit.look("FF00FF", Enum.Material.SmoothPlastic)
 MapKit.PIT = MapKit.look("1A141F", Enum.Material.Slate)
 MapKit.DOOR = MapKit.look("1A141F", Enum.Material.SmoothPlastic)
 MapKit.IRON = MapKit.look("3A3A40", Enum.Material.Metal)
-MapKit.PORTAL = MapKit.look("A659E6", Enum.Material.Neon)
+-- How far no traps go before a gate, in studs each way (4 cells).
+local GATE_CLEAR = 16
 
 -- Rotations by which way the part's +Y face points. Wall slabs: size (length, 2, height).
 MapKit.UP = CFrame.identity
@@ -277,11 +278,16 @@ function MapKit.gate(
 		MapKit.ghost(MapKit.box(f, "Rail", p0.X, p0.Y, p0.Z, p1.X, p1.Y, p1.Z, MapKit.IRON))
 	end
 	local spot = MapKit.at(along, spawnU, 0, face + inward * 6)
-	MapKit.ghost(
-		MapKit.part(f, "SpawnPortal", spot + Vector3.new(0, 0.1, 0), Vector3.new(7.8, 0.2, 7.8), nil, MapKit.PORTAL)
-	).CastShadow =
-		false
 	MapKit.marker(parent, `EnemySpawn{name}`, spot + Vector3.new(0, 0.5, 0), Vector3.new(8, 1, 8), { "EnemySpawn" })
+	MapKit.gateNoBuild(parent, `{name}GateNoBuild`, along, (u0 + u1) / 2, face, inward)
+end
+
+-- No traps in the GATE_CLEAR-cell cube before a gate, on its floor, walls or ceiling (user 2026-11-08): centred on the
+-- doorway at `middle`, from just behind the wall's face `face` into the map (`inward`).
+function MapKit.gateNoBuild(parent: Instance, name: string, along: string, middle: number, face: number, inward: number)
+	local center = MapKit.at(along, middle, GATE_CLEAR / 2 - 1, face + inward * (GATE_CLEAR / 2 - 1))
+	local size = MapKit.at(along, GATE_CLEAR, GATE_CLEAR + 2, GATE_CLEAR + 2)
+	MapKit.marker(parent, name, center, size, { "NoBuild" })
 end
 
 return MapKit

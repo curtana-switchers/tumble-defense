@@ -9,6 +9,7 @@
 -- Interior x -64..64, z -56..56 (z +north); floors' tops at 0, walls WALL high. Lane walls are a walk cell thick:
 -- two back-to-back GridSurface slabs, so traps mount on either face.
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local MapKit = require(script.Parent.MapKit)
 
 local ID = "CastleKeep"
 local WALL = 20
@@ -37,7 +38,6 @@ local BANNER = look("A8323A", Enum.Material.Fabric)
 local GOLD = look("E2B84A", Enum.Material.Metal)
 local THRONE = look("6B3E26", Enum.Material.Wood)
 local CORE = look("5AD8FF", Enum.Material.Neon)
-local PORTAL = look("A659E6", Enum.Material.Neon)
 local MARKER = look("FF00FF", Enum.Material.SmoothPlastic)
 
 -- Rotations by which way the part's +Y face points. Wall slabs: size (length, 2, height).
@@ -312,9 +312,8 @@ local function side(s: number)
 	for _, y in { 4, 8 } do
 		ghost(box(gate, "Rail", d0, y - 0.2, -55.55, d1, y + 0.2, -55.3, IRON))
 	end
-	ghost(part(gate, "SpawnPortal", Vector3.new(x(-52), 0.1, -49), Vector3.new(7.8, 0.2, 7.8), UP, PORTAL)).CastShadow =
-		false
 	marker(`EnemySpawn{tag}`, Vector3.new(x(-52), 0.5, -49), Vector3.new(8, 1, 8), { "EnemySpawn" })
+	MapKit.gateNoBuild(gate, `{tag}GateNoBuild`, "X", x(-52), -56, 1)
 
 	-- The jump puzzle: crate climbs up either side of the ruined wall, three steps of RISE each, CRATE square with
 	-- gaps of 2 between them and 3 to the wall.

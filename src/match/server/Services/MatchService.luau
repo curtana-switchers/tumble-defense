@@ -969,6 +969,8 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	DefenseService.start(
 		MapService.getGrids(match.arena),
 		MapService.getNoBuild(match.arena),
+		-- The test range's stations are laid out around its signs.
+		if range then {} else MapService.getDecor(match.arena),
 		RouteService.groundAt,
 		canBuild,
 		canManage

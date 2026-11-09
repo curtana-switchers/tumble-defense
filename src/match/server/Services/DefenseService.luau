@@ -878,6 +878,7 @@ end
 function DefenseService.start(
 	arenaGrids: { Types.Grid },
 	noBuild: { Types.Box },
+	decor: { Types.Box },
 	floorAt: (point: Vector3) -> number,
 	canBuild: (player: Player) -> boolean,
 	canManage: (player: Player) -> boolean
@@ -885,11 +886,13 @@ function DefenseService.start(
 	grids = arenaGrids
 	groundAt = floorAt
 	BuildRules.block(grids, noBuild)
+	BuildRules.blockDecor(grids, decor)
 	local state = Instance.new("Folder")
 	state.Name = BuildRules.FOLDER
 	for index, grid in grids do
 		state:SetAttribute(BuildRules.gridAttr(index), grid.cframe)
 		state:SetAttribute(BuildRules.gridSizeAttr(index), grid.size)
+		state:SetAttribute(BuildRules.gridBlockedAttr(index), BuildRules.encodeBlocked(grid))
 	end
 	for index, box in noBuild do
 		state:SetAttribute(BuildRules.noBuildAttr(index), box.cframe)

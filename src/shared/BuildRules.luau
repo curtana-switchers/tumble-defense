@@ -62,6 +62,11 @@ BuildRules.ATTR = table.freeze({
 -- Upper bounds for remote arguments.
 -- Bodies overlapping by less than this only touch (hitsBody).
 local BODY_TOUCH = 0.05
+-- blockDecor: how far decoration must stick out to block a cell, how near the face it must start, and how much it
+-- must overlap a cell along the face (studs).
+local DECOR_PROUD = 0.6
+local DECOR_REACH = 2
+local DECOR_INSET = 0.2
 BuildRules.MAX_GRIDS = 512
 BuildRules.MAX_CELLS = 1024
 
@@ -86,6 +91,11 @@ end
 
 function BuildRules.gridSizeAttr(index: number): string
 	return `GridSize{index}`
+end
+
+-- A grid's blocked cells (`encodeBlocked`).
+function BuildRules.gridBlockedAttr(index: number): string
+	return `GridBlocked{index}`
 end
 
 function BuildRules.noBuildAttr(index: number): string
@@ -260,6 +270,54 @@ function BuildRules.hitsBody(cframe: CFrame, size: Vector3, bodies: { { cframe: 
 		end
 	end
 	return false
+end
+
+-- Blocks each grid cell a piece of `decor` (boxes of see-only map decoration) stands in: anything sticking out at
+-- least DECOR_PROUD off the face within DECOR_REACH of it. Flat dressing (windows, doors, banners) leaves cells free.
+function BuildRules.blockDecor(grids: { Types.Grid }, decor: { Types.Box })
+	local cell = Config.GRID_CELL_SIZE
+	for _, grid in grids do
+		local columns, rows = BuildRules.cellCount(grid)
+		local half = grid.size / 2
+		for _, box in decor do
+			local inGrid = grid.cframe:ToObjectSpace(box.cframe)
+			local reach = reachOf(inGrid, box.size)
+			local center = inGrid.Position
+			local top, bottom = center.Y + reach.Y - half.Y, center.Y - reach.Y - half.Y
+			if top < DECOR_PROUD or bottom > DECOR_REACH then
+				continue
+			end
+			local x0 = math.max(math.floor((center.X - reach.X + half.X + DECOR_INSET) / cell), 0)
+			local x1 = math.min(math.ceil((center.X + reach.X + half.X - DECOR_INSET) / cell) - 1, columns - 1)
+			local z0 = math.max(math.floor((center.Z - reach.Z + half.Z + DECOR_INSET) / cell), 0)
+			local z1 = math.min(math.ceil((center.Z + reach.Z + half.Z - DECOR_INSET) / cell) - 1, rows - 1)
+			for x = x0, x1 do
+				for z = z0, z1 do
+					grid.blocked = grid.blocked or {}
+					(grid.blocked :: { [string]: true })[`{x}_{z}`] = true
+				end
+			end
+		end
+	end
+end
+
+-- A grid's blocked cells as an attribute's text, and back onto a grid.
+function BuildRules.encodeBlocked(grid: Types.Grid): string
+	local keys = {}
+	local blocked: { [string]: true } = grid.blocked or {}
+	for key in blocked do
+		table.insert(keys, key)
+	end
+	return table.concat(keys, ",")
+end
+
+function BuildRules.decodeBlocked(grid: Types.Grid, text: unknown)
+	if typeof(text) == "string" and text ~= "" then
+		grid.blocked = grid.blocked or {}
+		for _, key in string.split(text, ",") do
+			(grid.blocked :: { [string]: true })[key] = true
+		end
+	end
 end
 
 -- True when a player at `from` may build at, or manage a defense at, `center` (Config.BUILD_RANGE).

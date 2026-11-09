@@ -341,6 +341,8 @@ Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; diff
 - [x] 0.5.27.0 Thrown: Alchemist's Bombs
 - [x] 0.5.27.1 Cheat mode for the checkpoints below (user 2026-11-08): testers, test builds, in a match, from Settings
 - [ ] Build stages' looks (base, framing, structure; the 3 s timing is in, user 2026-11-08)
+- [ ] Funnel-into-one-lane option near the Core on 2+ lane maps (user 2026-11-08; with the new maps)
+- [x] 0.5.27.5 Enemy gates replace the portal pads; no traps in the 4x4x4 cube before a gate; decoration that sticks out blocks its cells
 - [x] 0.5.27.4 Punted goblins get up where they land and sweep on from there
 - [x] 0.5.27.3 Build in combat with a 3 s build time; enemy lanes open by difficulty and wave; lobby goblins get punted, harder after a loss
 - [x] 0.5.27.2 Playtest notes 2026-11-08: changeable thread picks, phone Confirm, Contract cursor, roofed weather, Night Market surfaces, trap bodies can't overlap across surfaces, lighter Barricade preview, enemy cap and phone savings
