@@ -19,20 +19,17 @@ local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local CourseRules = require(ReplicatedStorage.Shared.CourseRules)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 
 local LobbyPlay = {}
 
 local BOUNCE_ANGLE = 67.5 -- the free slot between the Map3 and Weapon Yard gates, clockwise from -Z
 local MAT = { from = 15, to = 63.5, width = 11, top = 0.05 }
-local LOG = { out = 23, pivot = 12.6, middle = 3.2, width = 9, legSpread = 3.5, side = 6 }
+local LOG = { out = CourseRules.LOG_OUT, pivot = 12.6, middle = 3.2, width = 9, legSpread = 3.5, side = 6 }
 -- Each pad: how far out, and its launch (studs/s) out along the strip and up. Each throws you onto the next; the
 -- last into the hay.
-local PADS = {
-	{ out = 33, along = 18, up = 55 },
-	{ out = 43, along = 18, up = 55 },
-	{ out = 53, along = 13, up = 58 },
-}
+local PADS = CourseRules.PADS
 local PAD_SIZE = 6
 local TRIGGER_HEIGHT = 4 -- a pad's trigger box rises this far off the mat
 local HAY = { out = 60.5, depth = 5, width = 11, height = 2.4 }
@@ -108,9 +105,10 @@ local BENCH = { out = 61.6, length = 7, depth = 1.8, top = 1.7, plank = 0.3, sea
 local BAR_ANGLE = 337.5 -- behind the Loadout counter
 local BAR = { length = 7, depth = 1.6, top = 3.4, stoolOut = 61.3, stoolTop = 2.5, stools = { -2.3, 0, 2.3 } }
 
--- Collision groups: the ball and goblins, and the guard that keeps players (Default) off the lane but not them.
-local BOWLING_GUARD = "BowlingGuard"
+-- Collision groups: the ball and goblins, and players' characters (BowlingService), which pass through them.
 LobbyPlay.PINS_GROUP = "BowlingPins"
+LobbyPlay.PLAYERS_GROUP = "LobbyPlayers"
+LobbyPlay.courseFrame = nil :: CFrame?
 
 -- What BowlingService needs: the lane model, its rack, the goblins' folder, the two signs (LobbySign Notes) and the
 -- lane's frame (at the deck's top on the centre line, -Z out along the lane, +X to the bowler's right).
@@ -201,7 +199,8 @@ end
 local function springPad(
 	parent: Instance,
 	at: (number, number, number) -> CFrame,
-	spec: { out: number, along: number, up: number }
+	spec: { out: number, along: number, up: number },
+	index: number
 )
 	local stats = Config.DEFENSES.SpringPad
 	local size = Vector3.new(PAD_SIZE, stats.height, PAD_SIZE)
@@ -218,6 +217,7 @@ local function springPad(
 	trigger.CanCollide, trigger.CanTouch, trigger.CanQuery, trigger.CastShadow = false, false, false, false
 	local out = at(0, 0, 1).Position - at(0, 0, 0).Position
 	trigger:SetAttribute("Launch", out * spec.along + Vector3.yAxis * spec.up)
+	trigger:SetAttribute("Pad", index)
 	trigger:AddTag("BouncePad")
 	pad.Parent = parent
 end
@@ -294,8 +294,8 @@ end
 
 -- The lane: a raised wooden deck (steps up its near end, the approach, then a brass foul line), rails along it, the
 -- straw goblins in a triangle near its far end, and the pit below that end (hay bed, plank walls). Two signs over
--- the pit, the best game and the game on. An unseen guard over the lane and pit keeps players off (it blocks the
--- Default group, not the ball's and goblins' BowlingPins group). Faces never share a plane: steps run into the
+-- the pit, the best game and the game on. Players may climb on (0.5.33.0): the ball and goblins pass through
+-- them (LobbyPlayers group) and the ball throws them off (BowlingBall). Faces never share a plane: steps run into the
 -- deck, the hay into the deck's end, the rails stop short of it.
 local function bowlingLane(parent: Instance, at: (number, number, number) -> CFrame): Bowling
 	local lane = Instance.new("Model")
@@ -376,17 +376,6 @@ local function bowlingLane(parent: Instance, at: (number, number, number) -> CFr
 			WOOD
 		)
 	end
-
-	local guard = part(
-		lane,
-		"BowlingGuard",
-		at(0, 7, (L.foul + L.pitBack) / 2),
-		Vector3.new(L.width + 1.6, 14, L.pitBack - L.foul),
-		WOOD
-	)
-	guard.Transparency = 1
-	guard.CanQuery, guard.CanTouch, guard.CastShadow = false, false, false
-	guard.CollisionGroup = BOWLING_GUARD
 
 	-- The goblins in a triangle, its point toward the bowler; rows of 1 to 4.
 	local pins = Instance.new("Folder")
@@ -691,18 +680,19 @@ function LobbyPlay.build(parent: Instance)
 		)
 	end
 	swingingLog(corner, at)
-	for _, spec in PADS do
-		springPad(corner, at, spec)
+	for index, spec in PADS do
+		springPad(corner, at, spec, index)
 	end
+	LobbyPlay.courseFrame = at(0, MAT.top, 0)
 	hayPile(corner, at)
 	corner.Parent = parent
 
-	for _, group in { LobbyPlay.PINS_GROUP, BOWLING_GUARD } do
+	for _, group in { LobbyPlay.PINS_GROUP, LobbyPlay.PLAYERS_GROUP } do
 		if not PhysicsService:IsCollisionGroupRegistered(group) then
 			PhysicsService:RegisterCollisionGroup(group)
 		end
 	end
-	PhysicsService:CollisionGroupSetCollidable(LobbyPlay.PINS_GROUP, BOWLING_GUARD, false)
+	PhysicsService:CollisionGroupSetCollidable(LobbyPlay.PINS_GROUP, LobbyPlay.PLAYERS_GROUP, false)
 	LobbyPlay.bowling = bowlingLane(parent, frameAt(BOWLING_ANGLE))
 	domeClimb(parent, frameAt(CLIMB_ANGLE))
 	roofSteps(parent, frameAt(STEPS_ANGLE))

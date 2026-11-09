@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local CourseRules = require(ReplicatedStorage.Shared.CourseRules)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 
@@ -27,6 +28,8 @@ return function(trigger: Instance): () -> ()
 	local half = trigger.Size / 2
 	local lastLaunch = -math.huge
 	local popAt = -math.huge
+	local padIndex = trigger:GetAttribute("Pad")
+	local padClock: number? = nil
 	local posed = 0
 	-- While thrown: Roblox's air control brakes a player's sideways speed, so it's held at the throw's until they
 	-- land (or FLIGHT_MAX seconds pass).
@@ -83,6 +86,20 @@ return function(trigger: Instance): () -> ()
 		for character in inside do
 			if not character.Parent then
 				inside[character] = nil
+			end
+		end
+		-- A course goblin bouncing off this pad (CourseRules: one comes round every SHARE seconds).
+		local padTime = if type(padIndex) == "number" then CourseRules.PAD_TIMES[padIndex] else nil
+		if padTime then
+			local t = workspace:GetServerTimeNow() % CourseRules.SHARE
+			local last = padClock
+			padClock = t
+			if last and CourseRules.crossed(last, t, padTime, CourseRules.SHARE) then
+				popAt = now
+				local camera = workspace.CurrentCamera
+				if camera and (camera.CFrame.Position - trigger.Position).Magnitude < Config.LOBBY_LIFE.soundReach then
+					Sounds.play("SpringBoing", trigger.Position)
+				end
 			end
 		end
 		-- Springs up fast, then eases back down.

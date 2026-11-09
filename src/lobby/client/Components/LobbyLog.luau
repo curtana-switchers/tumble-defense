@@ -8,19 +8,8 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
+local LobbyKnock = require(script.Parent.Parent.LobbyKnock)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
-
-local function knock(humanoid: Humanoid, root: BasePart, velocity: Vector3, spin: Vector3)
-	local tune = Config.LOBBY_PLAY
-	humanoid:ChangeState(Enum.HumanoidStateType.FallingDown)
-	root.AssemblyLinearVelocity = velocity
-	root.AssemblyAngularVelocity = spin
-	task.delay(tune.tumble, function()
-		if humanoid.Parent and humanoid:GetState() == Enum.HumanoidStateType.FallingDown then
-			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
-		end
-	end)
-end
 
 return function(model: Instance): () -> ()
 	local log = model:FindFirstChild("Log")
@@ -58,7 +47,7 @@ return function(model: Instance): () -> ()
 		end
 		lastHit = os.clock()
 		local push = moving.Unit
-		knock(
+		LobbyKnock.knock(
 			humanoid,
 			root,
 			push * tune.logPush + Vector3.yAxis * tune.logLift,

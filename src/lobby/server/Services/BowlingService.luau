@@ -5,6 +5,7 @@
 -- (network owner nil), and the server counts the goblins in the pit, so no score comes from a client. A game is
 -- bowlRolls rolls by one player; others wait until it ends, its bowler leaves or bowlIdle seconds pass without a
 -- roll. The best game is kept for this server only (user 2026-11-06), on the big sign.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -100,6 +101,9 @@ function BowlingService.start()
 		ball.CFrame = origin * CFrame.new(side, BALL_SIZE / 2 + 0.05, -(BOWL.foul + BALL_SIZE / 2 + 0.3))
 		ball.Parent = lane.lane
 		ball:SetNetworkOwner(nil)
+		ball:SetAttribute("Lane", origin)
+		ball:SetAttribute("LaneHalf", BOWL.width / 2 + 0.5)
+		ball:AddTag("BowlingBall")
 		ball.AssemblyLinearVelocity = aim * tune.bowlSpeed
 		-- Rolling, not sliding.
 		ball.AssemblyAngularVelocity = Vector3.new(0, 1, 0):Cross(aim) * (tune.bowlSpeed / (BALL_SIZE / 2))
@@ -202,6 +206,29 @@ function BowlingService.start()
 			end
 		end
 	end)
+
+	-- Players walk through the ball and goblins, so nobody on the lane can block a roll or change a score.
+	local function groupPart(part: Instance)
+		if part:IsA("BasePart") then
+			part.CollisionGroup = LobbyPlay.PLAYERS_GROUP
+		end
+	end
+	local function watchCharacter(character: Model)
+		for _, part in character:GetDescendants() do
+			groupPart(part)
+		end
+		character.DescendantAdded:Connect(groupPart)
+	end
+	local function watchPlayer(player: Player)
+		player.CharacterAdded:Connect(watchCharacter)
+		if player.Character then
+			watchCharacter(player.Character)
+		end
+	end
+	Players.PlayerAdded:Connect(watchPlayer)
+	for _, player in Players:GetPlayers() do
+		watchPlayer(player)
+	end
 
 	standGoblins()
 	show()

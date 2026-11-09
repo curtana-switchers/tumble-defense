@@ -136,7 +136,12 @@ return function(instance: Instance): () -> ()
 		local t = now - tumbleAt
 		local power = number(instance, ATTR.TumblePower)
 		power = if power > 0 then power else 1
-		local tumbling = tumbleAt > 0 and t >= 0 and t < SweeperRules.tumbleTime(power)
+		local from, to = instance:GetAttribute(ATTR.TumbleFrom), instance:GetAttribute(ATTR.TumbleTo)
+		local slamHome = instance:GetAttribute(ATTR.TumbleHome)
+		local slam = if typeof(to) == "Vector3" and typeof(slamHome) == "Vector3"
+			then SweeperRules.slamOf(number(instance, ATTR.TumbleSlam), to, slamHome)
+			else nil
+		local tumbling = tumbleAt > 0 and t >= 0 and t < SweeperRules.tumbleTime(power, slam)
 		local tau = SweeperRules.tau(number(instance, ATTR.WalkFrom), walkTau, now)
 		local floor, facing, walking = SweeperRules.walk(path, if tumbling then walkTau else tau)
 		local turn = CFrame.lookAlong(Vector3.zero, facing)
@@ -144,18 +149,27 @@ return function(instance: Instance): () -> ()
 		local legSwing, twist, lift = 0, 0, 0
 		local frame: CFrame
 		if tumbling then
-			local from, to = instance:GetAttribute(ATTR.TumbleFrom), instance:GetAttribute(ATTR.TumbleTo)
 			local under, height, roll, lie = SweeperRules.tumble(
 				if typeof(from) == "Vector3" then from else floor,
 				if typeof(to) == "Vector3" then to else floor,
 				t,
-				power
+				power,
+				slam
 			)
 			local dir = instance:GetAttribute(ATTR.TumbleDir)
 			local knock = if typeof(dir) == "Vector3" and dir.Magnitude > 0 then dir.Unit else -facing
 			local centre = under + Vector3.new(0, height + r * (STAND - LIE_DROP * lie), 0)
+			if slam then
+				-- Face first into the wall, then facing the way it walks back.
+				local back = slam.home - slam.wall
+				local home = SweeperRules.walkingBack(t, slam)
+				turn = CFrame.lookAlong(Vector3.zero, if home and back.Magnitude > 0.05 then back.Unit else knock)
+				if home then
+					legSwing = STEP * step
+				end
+			end
 			frame = CFrame.new(centre) * CFrame.fromAxisAngle(Vector3.new(0, 1, 0):Cross(knock), roll) * turn
-			if SweeperRules.flying(t, power) then
+			if SweeperRules.flying(t, power, slam) then
 				legSwing = FLAIL.angle * math.sin(now * FLAIL.rate)
 			end
 		else
@@ -213,12 +227,16 @@ return function(instance: Instance): () -> ()
 			if kicker and kicker.Character then
 				punt(kicker.Character, number(instance, ATTR.TumblePower) >= L.puntHard)
 			end
-			local landings = SweeperRules.landings(number(instance, ATTR.TumblePower))
+			local to, slamHome = instance:GetAttribute(ATTR.TumbleTo), instance:GetAttribute(ATTR.TumbleHome)
+			local slam = if typeof(to) == "Vector3" and typeof(slamHome) == "Vector3"
+				then SweeperRules.slamOf(number(instance, ATTR.TumbleSlam), to, slamHome)
+				else nil
+			local landings = SweeperRules.landings(number(instance, ATTR.TumblePower), slam)
 			for index = 1, #landings - 1 do
 				task.delay(math.max(0, at + landings[index] - workspace:GetServerTimeNow()), function()
 					-- Not if bumped again before it landed.
 					if instance.Parent and number(instance, ATTR.TumbleAt) == at then
-						Sounds.play("GoblinLand", root.Position)
+						Sounds.play(if slam and index == 1 then "WallThud" else "GoblinLand", root.Position)
 					end
 				end)
 			end

@@ -4068,6 +4068,12 @@ Config.LOBBY_PLAY = {
 	bowlRollMax = 6, -- seconds a roll may run before it's counted
 	bowlSettle = 1.5, -- seconds the goblins get to land once the ball reaches the pit or stops
 	bowlIdle = 25, -- seconds without a roll before a game is given up (someone else may bowl)
+	-- A player on the lane in the ball's way (BowlingBall): thrown out over the rail. Studs and studs/s.
+	bowlKnockReach = 3.6, -- the ball's middle this near yours
+	bowlKnockSide = 60, -- the throw out to the side
+	bowlKnockUp = 40, -- and up
+	bowlKnockSpin = 8, -- radians/s of tumble
+	bowlKnockMoved = 3, -- the ball must have rolled this far first (spares the bowler)
 	-- Seats (LobbySeat).
 	seatReach = 7, -- studs from a seat its Sit prompt shows
 	fireSize = 4, -- the campfire's flames
@@ -4082,20 +4088,35 @@ Config.LOBBY_LIFE = {
 	bumpReach = 2.8, -- a player's root this near (flat) knocks it over
 	bumpHeight = 5, -- and no further above or below
 	bumpGap = 1, -- seconds after it's walking again before it can be knocked again
-	knock = 5, -- studs it's knocked at power 1
+	knock = 6, -- studs it's knocked at power 1
 	hop = 3, -- studs high its first hop flies at power 1
 	bounces = { 0.35, 0.12 }, -- each bounce after it, as a share of the first hop's height
 	tumbleHop = 0.75, -- seconds of the first hop at power 1
-	puntLight = 1, -- an ordinary punt's power
-	puntHard = 2.4, -- the punt of a player whose last run was lost
-	flipPower = 1.3, -- this hard or more: an extra flip
-	maxAway = 9, -- studs from its arc it can land at most
-	hardAway = 15, -- the same for a hard punt
+	puntLight = 1.5, -- an ordinary punt's power
+	puntHard = 3.2, -- the punt of a player whose last run was lost
+	flipPower = 2, -- this hard or more: an extra flip
+	maxAway = 13, -- studs from its arc it can land at most
+	hardAway = 22, -- the same for a hard punt
+	-- A hard punt with a wall (or anything solid) ahead flings it there: it flies straight, sticks, slides down, lies
+	-- dazed, then walks back.
+	flingRange = 45, -- studs ahead it looks for something to hit
+	flingMin = 6, -- nothing nearer than this counts (it just tumbles)
+	flingRise = 0.2, -- studs up per stud along the flight
+	flingStandoff = 1.1, -- studs off the wall its middle stops
+	flingTime = 0.45, -- seconds in the air
+	slamStick = 0.4, -- seconds stuck to the wall
+	slamSlide = 0.45, -- seconds sliding down it
+	slamWalk = 6, -- studs/s walking back to its arc
 	juggleGap = 0.35, -- seconds after a bump before a bump mid-tumble knocks it on
 	tumbleDown = 1.6, -- lying dazed
 	tumbleRise = 0.5, -- getting up
 	puntedMinRadius = 14, -- a punted sweeper's new arc stays at least this far from the hub's centre
 	soundReach = 25, -- the camera this near hears its broom
+	-- The goblins playing at the bounce corner (CourseRules, LobbyCourseGoblin).
+	courseGoblins = 3,
+	courseRun = 8, -- studs/s running at the toys
+	courseWalk = 5, -- studs/s walking back
+	courseRadius = 1.3, -- body size
 }
 
 -- Sound effects (Sounds.play). Our own, made by scripts/gen_sounds.py into assets/sounds/ and uploaded;

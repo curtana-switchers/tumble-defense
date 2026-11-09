@@ -6,7 +6,10 @@
 -- disagree with the server's. SweeperService knocks them over when players bump them; the client poses them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
+local CourseRules = require(ReplicatedStorage.Shared.CourseRules)
 local LobbyDecor = require(script.Parent.LobbyDecor)
+local LobbyPlay = require(script.Parent.LobbyPlay)
 local SweeperRules = require(ReplicatedStorage.Shared.SweeperRules)
 
 local LobbyLife = {}
@@ -36,6 +39,7 @@ local PATHS: { SweeperRules.Path } = {
 
 -- The broom's handle in goblin units (radius), body middle at 0 facing -Z: its top, its bristles' middle on the
 -- floor; the hands hold it at these shares down it.
+local HANDS_OUT = { Vector3.new(-0.75, -0.45, -0.1), Vector3.new(0.75, -0.45, -0.1) } -- a course goblin's hands
 local TOP = Vector3.new(-0.2, -0.1, -0.55)
 local FOOT = Vector3.new(0, -0.83, -1.45)
 local GRIPS = { 0.2, 0.5 }
@@ -114,9 +118,31 @@ local function sweeper(parent: Instance, path: SweeperRules.Path, index: number)
 	model:SetAttribute(ATTR.TumbleFrom, floor)
 	model:SetAttribute(ATTR.TumbleTo, floor)
 	model:SetAttribute(ATTR.TumblePower, 1)
+	model:SetAttribute(ATTR.TumbleSlam, 0)
+	model:SetAttribute(ATTR.TumbleHome, floor)
 	model.Parent = parent
 	model:AddTag("LobbySweeper")
 	return model
+end
+
+-- A goblin playing at the bounce corner (CourseRules, LobbyCourseGoblin): built at the strip's origin, posed by each
+-- client. `Frame` is the strip's frame, its `Index` picks its place in the rota.
+local function courseGoblin(parent: Instance, frame: CFrame, index: number)
+	local r = Config.LOBBY_LIFE.courseRadius
+	local style = table.clone(STYLE)
+	style.radius = r
+	local model = Instance.new("Model")
+	model.Name = `CourseGoblin{index}`
+	local body = frame * CFrame.new(0, LobbyLife.STAND * r, 0)
+	local root = ghost(model, "Root", Enum.PartType.Block, frame, Vector3.one * 0.2, style.skin)
+	root.Transparency = 1
+	model.PrimaryPart = root
+	local goblin = LobbyDecor.goblin(model, body, HANDS_OUT, nil, nil, style)
+	goblin.Name = "Goblin"
+	model:SetAttribute("Frame", frame)
+	model:SetAttribute("Index", index)
+	model.Parent = parent
+	model:AddTag("LobbyCourseGoblin")
 end
 
 LobbyLife.RADIUS = STYLE.radius
@@ -129,6 +155,15 @@ function LobbyLife.build(parent: Instance)
 	table.clear(LobbyLife.sweepers)
 	for i, path in PATHS do
 		table.insert(LobbyLife.sweepers, sweeper(folder, path, i))
+	end
+	local frame = LobbyPlay.courseFrame
+	if frame then
+		local course = Instance.new("Folder")
+		course.Name = "CourseGoblins"
+		course.Parent = parent
+		for i = 1, CourseRules.count() do
+			courseGoblin(course, frame, i)
+		end
 	end
 end
 

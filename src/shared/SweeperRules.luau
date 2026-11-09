@@ -29,9 +29,20 @@ SweeperRules.ATTR = table.freeze({
 	TumblePower = "TumblePower",
 	-- The UserId of the player who punted it last.
 	PuntBy = "PuntBy",
+	-- A fling into a wall: its height there over the sweeper's middle (0: an ordinary tumble) and the floor point it
+	-- walks back to.
+	TumbleSlam = "TumbleSlam",
+	TumbleHome = "TumbleHome",
 })
 
 export type Path = { radius: number, from: number, to: number }
+-- A fling: the height it hits the wall at (over its standing middle), the floor point under that and the one it
+-- walks back to.
+export type Slam = { height: number, wall: Vector3, home: Vector3 }
+
+local SLAM_SPIN = 4 * math.pi -- two flips in the air, ending upright against the wall
+local SLAM_FLOP = 0.25 -- seconds falling away from the wall once down
+local SLAM_ARC = 1.5 -- studs its flight bows up
 
 local function polar(radius: number, degrees: number): Vector3
 	local a = math.rad(degrees)
@@ -98,14 +109,46 @@ local function airTime(power: number): number
 	return total
 end
 
--- Seconds a tumble at `power` lasts, from the bump to walking again.
-function SweeperRules.tumbleTime(power: number): number
+-- The fling these attributes describe, if any.
+function SweeperRules.slamOf(height: number, wall: Vector3, home: Vector3): Slam?
+	if height <= 0 then
+		return nil
+	end
+	return { height = height, wall = wall, home = home }
+end
+
+-- Seconds a fling takes to walk back from the wall.
+local function walkBack(slam: Slam): number
+	return (slam.home - slam.wall).Magnitude / Config.LOBBY_LIFE.slamWalk
+end
+
+-- Seconds into a fling when it's up and walking back.
+local function slamUp(): number
 	local L = Config.LOBBY_LIFE
+	return L.flingTime + L.slamStick + L.slamSlide + L.tumbleDown + L.tumbleRise
+end
+
+-- Seconds a tumble at `power` (or a fling) lasts, from the bump to walking again.
+function SweeperRules.tumbleTime(power: number, slam: Slam?): number
+	local L = Config.LOBBY_LIFE
+	if slam then
+		return slamUp() + walkBack(slam)
+	end
 	return airTime(power) + L.tumbleDown + L.tumbleRise
 end
 
+-- True when a fling `t` seconds in has it on its feet walking back.
+function SweeperRules.walkingBack(t: number, slam: Slam?): boolean
+	return slam ~= nil and t >= slamUp()
+end
+
 -- Seconds into a tumble at `power` when it hits the floor, one per flight.
-function SweeperRules.landings(power: number): { number }
+function SweeperRules.landings(power: number, slam: Slam?): { number }
+	local L = Config.LOBBY_LIFE
+	if slam then
+		local down = L.flingTime + L.slamStick + L.slamSlide
+		return { L.flingTime, down, down + L.tumbleDown }
+	end
 	local at, times = 0, {}
 	for _, time in flights(power) do
 		at += time
@@ -120,14 +163,47 @@ local function landRoll(power: number): number
 end
 
 -- True while it's in the air `t` seconds into a tumble at `power`.
-function SweeperRules.flying(t: number, power: number): boolean
-	return t < airTime(power)
+function SweeperRules.flying(t: number, power: number, slam: Slam?): boolean
+	return t < (if slam then Config.LOBBY_LIFE.flingTime else airTime(power))
 end
 
 -- `t` seconds into a tumble at `power` from floor point `from` to `to`: the floor point under it, its height over
 -- that, the roll (radians round the knock's side axis) and how far it lies down (0 standing, 1 flat).
-function SweeperRules.tumble(from: Vector3, to: Vector3, t: number, power: number): (Vector3, number, number, number)
+function SweeperRules.tumble(
+	from: Vector3,
+	to: Vector3,
+	t: number,
+	power: number,
+	slam: Slam?
+): (Vector3, number, number, number)
 	local L = Config.LOBBY_LIFE
+	if slam then
+		if t < L.flingTime then
+			local u = t / L.flingTime
+			return from:Lerp(to, u), slam.height * u + SLAM_ARC * 4 * u * (1 - u), SLAM_SPIN * (1 - (1 - u) ^ 2), 0
+		end
+		t -= L.flingTime
+		if t < L.slamStick then
+			return to, slam.height, SLAM_SPIN, 0
+		end
+		t -= L.slamStick
+		if t < L.slamSlide then
+			local u = t / L.slamSlide
+			return to, slam.height * (1 - u * u), SLAM_SPIN, 0
+		end
+		t -= L.slamSlide
+		if t < L.tumbleDown then
+			local u = smooth(t / SLAM_FLOP)
+			return to, 0, SLAM_SPIN - 0.5 * math.pi * u, u
+		end
+		t -= L.tumbleDown
+		if t < L.tumbleRise then
+			local u = smooth(t / L.tumbleRise)
+			return to, 0, SLAM_SPIN - 0.5 * math.pi * (1 - u), 1 - u
+		end
+		t -= L.tumbleRise
+		return to:Lerp(slam.home, math.clamp(t / math.max(walkBack(slam), 1e-3), 0, 1)), 0, SLAM_SPIN, 0
+	end
 	local air = airTime(power)
 	local roll = landRoll(power)
 	if t < air then
