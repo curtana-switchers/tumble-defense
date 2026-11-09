@@ -29,14 +29,13 @@ Open tasks carry no number, so they can be added or moved freely. A task gets it
 
 ## M5: Maps and runs
 Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; difficulty tiers and maps per run decided at their tasks). Every new form comes with its icon, Codex entry, unlock and shop entry, threads it fits and TTK rows. Later: a Cog sink (maybe a lobby gamble) once Cogs pile up.
-- [ ] Funnel-into-one-lane option near the Core on 2+ lane maps (user 2026-11-08; with the new maps)
 - [ ] 🎮 Checkpoint: the new weapons
 - [ ] 🎮 Checkpoint: the new traps
 - [ ] 🎮 Checkpoint: Castle Keep, checkpoints, the pads, difficulties and emblems
 - [ ] 🎮 Checkpoint: the new maps and flying enemies (then decide with the user: more maps toward 12, and when the Endless pad comes)
-- [ ] 🎮 Castle Keep rework, direction from and approved visually by the user (playtest 2026-11-09: all the maps need work)
-- [ ] 🎮 Cathedral Gardens rework, direction from and approved visually by the user
-- [ ] 🎮 Night Market rework, direction from and approved visually by the user
+- [ ] 🎮 Castle Keep rework (with a funnel-into-one-lane spot near the Core if it has 2+ lanes, DESIGN: Lanes and map tiers), direction from and approved visually by the user (playtest 2026-11-09: all the maps need work)
+- [ ] 🎮 Cathedral Gardens rework (with a funnel-into-one-lane spot near the Core if it has 2+ lanes, DESIGN: Lanes and map tiers), direction from and approved visually by the user
+- [ ] 🎮 Night Market rework (with a funnel-into-one-lane spot near the Core if it has 2+ lanes, DESIGN: Lanes and map tiers), direction from and approved visually by the user
 - [ ] 🎮 Lobby goblins redone (user 2026-11-09, after weapons and maps): every goblin in the lobby equally kickable, behaving with physics as enemies do in a match; no rewards, as with other lobby toys
 - [ ] 🎮 Sound pass with the user: go through the stand-in sounds for weapons and traps
 - [ ] Thread offers (playtest 2026-11-09): always 3 good offers, each one flippable to a Dare (Dares always an option, also for a card that's a fallback); a way to always have 3 offers (ask the user: threads for what's in the loadout bar once there are empty slots, many more general threads, or both); a click already held when the cards open can't pick one by accident
