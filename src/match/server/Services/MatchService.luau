@@ -900,9 +900,16 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		buff = BuffService.get,
 		position = PlayerService.position,
 	})
-	-- Trap threads are only dealt for forms the player has placed.
+	-- Trap threads are dealt for forms the player has placed, then for the rest of their loadout bar to fill a hand.
 	PerkService.start(state, function(player)
-		return WeaponService.weaponOf(player), DefenseService.formsOf(player)
+		local bar: { Types.DefenseId } = {}
+		local slots = LoadoutService.slotsOf(player)
+		if slots then
+			for _, form in slots do
+				table.insert(bar, form)
+			end
+		end
+		return WeaponService.weaponOf(player), DefenseService.formsOf(player), bar
 	end, function()
 		return match.wave
 	end, function(player)

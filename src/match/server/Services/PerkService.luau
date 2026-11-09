@@ -1,9 +1,10 @@
 --!strict
 -- Each match player's perks for the run (PerkRules) and the team's Dares. After a won round MatchService opens
--- the Perk phase and `deal`s every player Config.PERK_CARDS threads that fit their weapon or a defense form they placed,
--- each card with a random Dare on its back (so a player is offered six things); RequestPickPerk chooses one side of one
+-- the Perk phase and `deal`s every player Config.PERK_CARDS threads that fit their weapon or a defense form they placed
+-- (filled up from loadout-bar forms not placed yet, then Coin Purse: PerkRules.hand), each card with a random Dare on
+-- its back (so a player is offered six things; a Dare stacks up to Config.DARE_STACKS times per team); RequestPickPerk chooses one side of one
 -- card (again to change it), and `finish` takes each choice, a random thread for anyone who didn't (never a Dare), or
--- that card's thread when a teammate took the same Dare first. A player's own Common applies at once (a permanent
+-- that card's thread when teammates filled that Dare's stacks first. A player's own Common applies at once (a permanent
 -- BuffService buff, or coins), a Dare joins the team's list (`dareSpawn`, `dareReward`), a weapon thread changes attacks
 -- (`threads`, WeaponService) and a trap thread every one of the player's defenses of that form (`specs`, `onSpecs` for
 -- DefenseService). One of the player's own Commons whose buff wouldn't raise theirs (Speed Boots beat Spring Step) isn't dealt.
@@ -40,8 +41,9 @@ type Holder = {
 	choiceBack: boolean,
 }
 
--- The player's weapon and placed defense forms (WeaponService, DefenseService.formsOf), and the match's round for analytics.
-export type Loadout = (Player) -> (Types.WeaponId?, { Types.DefenseId })
+-- The player's weapon, placed defense forms (WeaponService, DefenseService.formsOf) and loadout-bar forms
+-- (LoadoutService.slotsOf); the match's round for analytics.
+export type Loadout = (Player) -> (Types.WeaponId?, { Types.DefenseId }, { Types.DefenseId })
 
 local PerkService = {}
 
@@ -87,9 +89,20 @@ function PerkService.setOf(player: Player): Types.PerkSet?
 end
 
 -- Takes `card` for `player` if it still fits, applying it. False when it doesn't.
+-- The forms `player` can take trap threads for: placed ones and the rest of their loadout bar.
+local function formsFor(placed: { Types.DefenseId }, bar: { Types.DefenseId }): { Types.DefenseId }
+	local forms = table.clone(placed)
+	for _, form in bar do
+		if not table.find(forms, form) then
+			table.insert(forms, form)
+		end
+	end
+	return forms
+end
+
 local function take(player: Player, holder: Holder, card: Types.PerkCard): boolean
-	local weapon, traps = loadoutOf(player)
-	if not weapon or not PerkRules.fits(holder.set, dares, card, weapon, traps) then
+	local weapon, placed, bar = loadoutOf(player)
+	if not weapon or not PerkRules.fits(holder.set, dares, card, weapon, formsFor(placed, bar)) then
 		return false
 	end
 	local stats = Config.PERKS[card.perk]
@@ -134,7 +147,7 @@ end
 
 -- New threads for `player`, and the Dares for their backs.
 local function rollFor(player: Player, holder: Holder): ({ Types.PerkCard }, { Types.PerkCard })
-	local weapon, traps = loadoutOf(player)
+	local weapon, placed, bar = loadoutOf(player)
 	if not weapon then
 		return {}, {}
 	end
@@ -146,7 +159,7 @@ local function rollFor(player: Player, holder: Holder): ({ Types.PerkCard }, { T
 			end
 		end
 	end
-	local offers = PerkRules.roll(holder.set, dares, weapon, traps, random, skip)
+	local offers = PerkRules.hand(holder.set, dares, weapon, placed, bar, random, skip)
 	return offers, PerkRules.rollDares(dares, random, skip, #offers)
 end
 
@@ -156,7 +169,7 @@ function PerkService.curate(perks: { Types.PerkId })
 end
 
 -- Deals each of `players` their cards for this round (a Dare can sit on more than one player's card; the first to
--- take it gets it). A player with nothing left to take gets none and counts
+-- take it while it has a free stack gets it). A player with nothing left to take gets none and counts
 -- as picked.
 function PerkService.deal(players: { Player })
 	for _, holder in holders do
@@ -187,8 +200,8 @@ function PerkService.pickedCount(players: { Player }): number
 end
 
 -- Ends the round's picks: each player takes the card they chose, anyone who didn't (or whose choice no longer fits) a
--- random thread of theirs that still fits (never a Dare). A chosen Dare a teammate already took falls back to that card's
--- thread.
+-- random thread of theirs that still fits (never a Dare). A chosen Dare whose stacks teammates filled first falls back
+-- to that card's thread.
 function PerkService.finish(players: { Player })
 	for _, player in players do
 		local holder = holders[player]

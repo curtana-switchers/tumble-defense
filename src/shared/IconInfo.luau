@@ -68,10 +68,13 @@ local INFO: { [string]: Info } = {
 	Hurt = { name = "Damage taken", text = "Damage you took" },
 	-- Perks.
 	Synergy = { name = "Synergy", text = "Stronger against a status; pairs with the traps and weapons shown" },
-	Boon = { name = "Boon", text = "For you this run: speed, toughness or coins" },
+	Boon = { name = "Boon", text = "For you this run: speed, toughness, damage, healing or coins" },
 	Common = { name = "Common", text = "A thread: a plain upgrade for a trap, your weapon or you, no downside" },
 	Rare = { name = "Rare", text = "A thread that changes how one trap or weapon plays, no downside" },
-	Dare = { name = "Dare", text = "Harder waves for the whole team, for a reward. On the back of every card" },
+	Dare = {
+		name = "Dare",
+		text = "Harder waves for the whole team, for a reward. On the back of every card; stacks up to 3 times",
+	},
 	-- Menus.
 	Gift = { name = "Reward track", text = "What each account level pays" },
 	Chest = { name = "Rewards", text = "What your runs and levels earned, waiting to be claimed" },

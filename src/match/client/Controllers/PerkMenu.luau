@@ -4,7 +4,8 @@
 -- its slots, a picture, a big number, a plain sentence and the numbers it changes on that item, before and after.
 -- Touch screens and short ones get horizontal cards; a mouse with room gets vertical trading cards.
 -- Each card's Flip button turns it over to the Dare on its back (PerkBacks) and back again; a card with no Dare left
--- has no button. A pick takes the side showing. Click or tap a card, or press 1-3 (RequestPickPerk); on a touch screen
+-- has no button (a Dare the team already holds shows how many times). A pick takes the side showing. Click or tap a
+-- card, or press 1-3 (RequestPickPerk); only a press that starts after the cards open counts; on a touch screen
 -- a tap only marks a card and a Confirm button picks it. After the pick it shows the chosen card, "Waiting for other
 -- players" and who is still picking (their PerkPicked attribute); picking another card or side changes the choice
 -- until the others are done or the timer ends. A timer bar shows how long is left (a random thread is taken then) and
@@ -230,10 +231,16 @@ local function arrange(view: CardView, width: number, height: number, vertical: 
 end
 
 -- What a card goes on and its slot text, for a player with `set` and `weapon`.
-local function describe(card: Types.PerkCard, set: Types.PerkSet, weapon: Types.WeaponId?): (string, string)
+local function describe(
+	card: Types.PerkCard,
+	set: Types.PerkSet,
+	weapon: Types.WeaponId?,
+	dares: { Types.PerkId }
+): (string, string)
 	local stats = Config.PERKS[card.perk]
 	if stats.kind == "Dare" then
-		return "Everyone faces it", "Team"
+		local held = PerkRules.stacks(dares, card.perk)
+		return if held > 0 then `Team has it ×{held}, stacks` else "Everyone faces it", "Team"
 	elseif stats.applies == "You" then
 		return "For you", "Whole run"
 	end
@@ -387,6 +394,15 @@ function PerkMenu.start()
 	local chosenAt = 0
 	-- The card a tap marked, waiting for Confirm (touch screens).
 	local marked: number? = nil
+	-- False until a click or touch starts after the cards open, so a button already held then can't pick on release.
+	local armed = false
+	UserInputService.InputBegan:Connect(function(input)
+		local press = input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		if press and gui.Enabled then
+			armed = true
+		end
+	end)
 
 	-- The card or Dare showing on card `index`, if any.
 	local function shownOn(index: number): (Types.PerkCard?, boolean)
@@ -437,7 +453,7 @@ function PerkMenu.start()
 	local shownRows: { { PerkRules.Row } } = {}
 	for index, view in cards do
 		view.button.Activated:Connect(function()
-			if IconTips.wasHold() then
+			if IconTips.wasHold() or not armed then
 				return
 			end
 			if Ui.touchOnly() then
@@ -480,11 +496,12 @@ function PerkMenu.start()
 		local phase = state:GetAttribute(ATTR.Phase)
 		gui.Enabled = player:GetAttribute(ATTR.InMatch) == true and phase == "Perk"
 		if not gui.Enabled then
-			chosen, marked, chosenBack = nil, nil, false
+			chosen, marked, chosenBack, armed = nil, nil, false, false
 			flipped = {}
 			return
 		end
 		local set = PerkRules.decodeSet(player:GetAttribute(PERK.Perks))
+		local dares = PerkRules.decodeIds(state:GetAttribute(PERK.Dares))
 		local weapon = WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
 		local picked = player:GetAttribute(PERK.PerkPicked) == true
 		if chosen and not picked and os.clock() - chosenAt > PICK_CONFIRM_TIME then
@@ -521,7 +538,7 @@ function PerkMenu.start()
 				continue
 			end
 			local stats = Config.PERKS[card.perk]
-			local target, slot = describe(card, set, weapon)
+			local target, slot = describe(card, set, weapon, dares)
 			view.ribbon.Text = `{Ui.key(tostring(index))}{KIND_WORD[stats.kind]}`
 			view.ribbon.BackgroundColor3 = KIND_COLOR[stats.kind]
 			view.ribbon.TextColor3 = if stats.kind == "Rare" then COLOR.Ink else COLOR.Cream

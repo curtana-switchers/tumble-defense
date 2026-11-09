@@ -4742,11 +4742,15 @@ Config.KILL_SCORE = 10
 
 -- Threads and perk cards (PerkRules, PerkService; DESIGN: Threads and perk cards). After each won round but the last,
 -- every player is dealt PERK_CARDS threads, each with a random Dare on its back, and picks one side of one card.
+-- A hand short of threads for the weapon and placed traps is filled with threads for loadout-bar traps not placed yet,
+-- then with `repeats` cards (Coin Purse), so it always has PERK_CARDS.
 -- Solo there is no timer; in a party the rest have PERK_PICK_TIME seconds from the first pick (then a random thread
 -- of theirs is taken, never a Dare; MatchRules.perkEndsAt). A card is Rare with chance THREAD_RARE_CHANCE.
 -- Every trap form and the held weapon hold THREAD_SLOTS threads, Common or Rare; no thread twice on one item.
 -- Commons and Rares never have a downside. Only Dares trade risk for reward. Fields: Types.PerkStats.
 Config.PERK_CARDS = 3
+-- A Dare can be taken this many times per team; each time adds its risk and its pay again.
+Config.DARE_STACKS = 3
 Config.PERK_PICK_TIME = 25
 Config.THREAD_SLOTS = 3
 Config.THREAD_RARE_CHANCE = 0.3
@@ -5092,6 +5096,23 @@ Config.PERKS = {
 		coins = 150,
 		big = "+150",
 		line = "Coins right now",
+		repeats = true,
+	},
+	Whetstone = {
+		displayName = "Whetstone",
+		kind = "Common",
+		applies = "You",
+		buff = { kind = "Damage", value = 1.1 },
+		big = "+10%",
+		line = "Your weapon hits harder for the whole run",
+	},
+	HeartyStew = {
+		displayName = "Hearty Stew",
+		kind = "Common",
+		applies = "You",
+		buff = { kind = "Regen", value = 1 },
+		big = "+1/s",
+		line = "You heal over time for the whole run",
 	},
 
 	-- Rares: each changes how one item plays. Traps.
@@ -6065,6 +6086,32 @@ Config.PERKS = {
 		coins = 15,
 		score = 20,
 		line = "More Elites appear, and pay for it",
+	},
+	Shieldwall = {
+		displayName = "Shieldwall",
+		kind = "Dare",
+		armor = { "Shield" },
+		armorChance = 0.3,
+		coins = 8,
+		score = 10,
+		line = "More enemies carry shields, and pay for it",
+	},
+	Mob = {
+		displayName = "Mob",
+		kind = "Dare",
+		extraChance = 0.15,
+		coins = 3,
+		score = 5,
+		line = "More enemies each wave, and every one pays",
+	},
+	Juggernaut = {
+		displayName = "Juggernaut",
+		kind = "Dare",
+		hp = 1.15,
+		speed = 1.08,
+		coins = 9,
+		score = 15,
+		line = "Every enemy is tougher and faster, and pays well for it",
 	},
 } :: { [Types.PerkId]: Types.PerkStats }
 

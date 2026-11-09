@@ -67,8 +67,15 @@ local function sectionsFor(set: Types.PerkSet, dares: { Types.PerkId }, weapon: 
 			)
 		end
 	end
+	-- A stacked Dare is one row with its count.
+	local listed: { Types.PerkId } = {}
 	for _, perk in dares do
-		table.insert(team, { perk = perk, target = "Everyone faces it", idle = false })
+		if not table.find(listed, perk) then
+			table.insert(listed, perk)
+			local count = PerkRules.stacks(dares, perk)
+			local target = if count > 1 then `Everyone faces it ×{count}` else "Everyone faces it"
+			table.insert(team, { perk = perk, target = target, idle = false })
+		end
 	end
 	local sections = {}
 	for _, section in

@@ -1127,7 +1127,8 @@ export type DareBoost = { speed: number, hp: number }
 -- multiply, `resistBuff`, `cooldownCut`, `bounties` add, `damageBuff`, `crystalPower` set. Summons: `gnomeArmor` and
 -- `gnomeExtra` add, `gnomeLife` adds seconds, `gnomeAura` is damage per nearby gnome, `gnomeStatus`, `gnomeBlast`,
 -- `decoyPulse`, `decoyBlast` as above.
--- You: `buff` (permanent, BuffService) or `coins` once.
+-- You: `buff` (permanent, BuffService) or `coins` once; `repeats` can be taken any number of times and is dealt only
+-- to fill a short hand (PerkRules.hand).
 -- Dares (whole team): enemies without armor get `armor` with chance `armorChance`, ones without an aura one of
 -- `auras` with chance `auraChance`, ones that aren't Elites become Elites with chance `eliteChance`; every
 -- enemy moves `speed` times as fast and has `hp` times its HP, and each spawn brings another copy with chance
@@ -1207,6 +1208,7 @@ export type PerkStats = {
 	headroom: number?,
 	buff: { kind: BuffKind, value: number }?,
 	coins: number?,
+	repeats: boolean?,
 	armor: { ArmorId }?,
 	armorChance: number?,
 	auras: { AuraId }?,

@@ -2,7 +2,7 @@
 -- Pure perk card rules plus the attribute names PerkService sets for clients. Testable through MCP.
 -- A player's perks are a Types.PerkSet. Threads are Common or Rare: `roll` deals them from what `fits` the player's weapon
 -- or placed traps (Commons on any item they can change, Rares on the one item they name) with a Dare on each card's back
--- (`rollDares`), and `take` adds them. Weapon threads change an attack through `weaponLink`, `strikeStatuses`,
+-- (`rollDares`; a Dare stacks up to Config.DARE_STACKS times, `stacks`), `hand` fills a short hand, and `take` adds them. Weapon threads change an attack through `weaponLink`, `strikeStatuses`,
 -- `infusion`, `hitBonus`, `arcs`, `pierce`, `killbox`, `momentum`, `spellbreak`, `blasts`, `killBlast`, `echo`,
 -- `nthDamage`, `trails` and `killHeal`; `specialize` puts trap threads into a form's stats (`bonusFor`, a hunter's
 -- `prey`: `isPrey`, `preyDamage`); `effects` lists a card's numbers before and after for the card itself, `rows` its
@@ -166,8 +166,20 @@ local function weaponCount(set: PerkSet, weapon: Types.WeaponId): number
 	return count
 end
 
+-- How many times the team's `dares` hold `perk`.
+function PerkRules.stacks(dares: { Types.PerkId }, perk: Types.PerkId): number
+	local count = 0
+	for _, owned in dares do
+		if owned == perk then
+			count += 1
+		end
+	end
+	return count
+end
+
 -- True when `set` can take `card` now: it fits the `weapon` or a trap form in `traps`, its item has a free slot, and
--- nobody (for a Dare, the team in `dares`) has it already.
+-- nobody has it already (a Dare: the team in `dares` holds it fewer than Config.DARE_STACKS times; a `repeats` card
+-- always fits).
 function PerkRules.fits(
 	set: PerkSet,
 	dares: { Types.PerkId },
@@ -179,9 +191,9 @@ function PerkRules.fits(
 	if not stats then
 		return false
 	elseif stats.kind == "Dare" then
-		return card.form == nil and not table.find(dares, card.perk)
+		return card.form == nil and PerkRules.stacks(dares, card.perk) < Config.DARE_STACKS
 	elseif stats.applies == "You" then
-		return card.form == nil and not table.find(set.boons, card.perk)
+		return card.form == nil and (stats.repeats == true or not table.find(set.boons, card.perk))
 	end
 	local form = card.form
 	if form then
@@ -198,7 +210,7 @@ end
 
 -- Up to `count` (default Config.PERK_CARDS) thread cards for `set`, each a different thread that `fits`: each card is
 -- Rare with chance Config.THREAD_RARE_CHANCE (a Common when no Rare fits, and the other way round), then a thread is
--- drawn evenly and a place for it among the items it fits. Perks in `skip` are left out.
+-- drawn evenly and a place for it among the items it fits. Perks in `skip` and `repeats` cards are left out.
 function PerkRules.roll(
 	set: PerkSet,
 	dares: { Types.PerkId },
@@ -212,7 +224,7 @@ function PerkRules.roll(
 	local rares: { { PerkCard } } = {}
 	for _, perk in ids do
 		local stats = Config.PERKS[perk]
-		if stats.kind == "Dare" or (skip and table.find(skip, perk)) then
+		if stats.kind == "Dare" or stats.repeats or (skip and table.find(skip, perk)) then
 			continue
 		end
 		local cards: { PerkCard } = {}
@@ -239,7 +251,54 @@ function PerkRules.roll(
 	return hand
 end
 
--- Up to `count` different Dares for the backs of a hand: those the team doesn't have yet, not in `skip`, drawn evenly.
+-- Config.PERK_CARDS cards for `set` (fewer only when nothing at all fits): `roll` for the `weapon` and `placed` trap
+-- forms; if that's short, threads for the loadout-bar forms in `bar` not placed yet; then `repeats` cards (Coin Purse,
+-- the same one again if need be). Perks in `skip` are left out.
+function PerkRules.hand(
+	set: PerkSet,
+	dares: { Types.PerkId },
+	weapon: Types.WeaponId,
+	placed: { Types.DefenseId },
+	bar: { Types.DefenseId },
+	random: Random,
+	skip: { Types.PerkId }?
+): { PerkCard }
+	local hand = PerkRules.roll(set, dares, weapon, placed, random, skip)
+	local want = Config.PERK_CARDS
+	if #hand < want then
+		-- Every thread for the placed forms is dealt already, so the rest only fit the forms not placed yet.
+		local all, without = table.clone(placed), table.clone(skip or {})
+		for _, form in bar do
+			if not table.find(all, form) then
+				table.insert(all, form)
+			end
+		end
+		for _, card in hand do
+			table.insert(without, card.perk)
+		end
+		for _, card in PerkRules.roll(set, dares, weapon, all, random, without, want - #hand) do
+			table.insert(hand, card)
+		end
+	end
+	local fillers: { Types.PerkId } = {}
+	for _, perk in ids do
+		local listed = skip ~= nil and table.find(skip, perk) ~= nil
+		if
+			Config.PERKS[perk].repeats
+			and not listed
+			and PerkRules.fits(set, dares, { perk = perk }, weapon, placed)
+		then
+			table.insert(fillers, perk)
+		end
+	end
+	while #hand < want and #fillers > 0 do
+		table.insert(hand, { perk = fillers[(#hand % #fillers) + 1] })
+	end
+	return hand
+end
+
+-- Up to `count` different Dares for the backs of a hand: those the team holds fewer than Config.DARE_STACKS times,
+-- not in `skip`, drawn evenly.
 function PerkRules.rollDares(
 	dares: { Types.PerkId },
 	random: Random,
@@ -249,7 +308,7 @@ function PerkRules.rollDares(
 	local free: { Types.PerkId } = {}
 	for _, perk in ids do
 		local listed = skip ~= nil and table.find(skip, perk) ~= nil
-		if Config.PERKS[perk].kind == "Dare" and not table.find(dares, perk) and not listed then
+		if Config.PERKS[perk].kind == "Dare" and PerkRules.stacks(dares, perk) < Config.DARE_STACKS and not listed then
 			table.insert(free, perk)
 		end
 	end
@@ -266,7 +325,9 @@ function PerkRules.take(set: PerkSet, card: PerkCard)
 	if stats.kind == "Dare" then
 		return
 	elseif stats.applies == "You" then
-		table.insert(set.boons, card.perk)
+		if not table.find(set.boons, card.perk) then
+			table.insert(set.boons, card.perk)
+		end
 	elseif card.form then
 		local specs = set.specs[card.form] or {}
 		set.specs[card.form] = specs
@@ -1059,6 +1120,10 @@ local function conditionalRows(stats: PerkStats): { Row }
 		add("Speed", percent(buff.value), "Gain")
 	elseif buff and buff.kind == "Resistance" then
 		add("Shield", `+{share(buff.value)}`, "Gain")
+	elseif buff and buff.kind == "Damage" then
+		add("Damage", percent(buff.value), "Gain")
+	elseif buff and buff.kind == "Regen" then
+		add("Heart", `+{UpgradeRules.short(buff.value)}/s`, "Gain")
 	end
 	if stats.applies == "You" and stats.coins then
 		add("Coin", plus(stats.coins), "Gain")
