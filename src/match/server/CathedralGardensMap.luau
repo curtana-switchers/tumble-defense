@@ -1,29 +1,25 @@
 --!strict
--- Cathedral Gardens (DESIGN: Maps), built in code when the match server starts: a walled garden in the west and a
--- cathedral's nave in the east, split by the cathedral's west wall, with the Core in the choir loft on the 2nd
--- floor (F2 high, against the north wall). Four spawns: two garden gates (south, west) and two cathedral doors
--- (south, east). The outdoor path crosses the open garden past the pond, climbs the terrace ramp along the west
--- wall onto the balcony and walks it east through the cathedral wall into the loft; the indoor path crosses the
--- nave past the crypt pit, climbs the grand stair onto the gallery and walks it west into the loft. The two never
--- meet before the Core: the cathedral wall parts them below (only players pass its archway, whose floor is no
--- walk floor), the loft above. Under the balcony and the gallery are an arcade and an aisle for players only
--- (FlowField: a cell walks its highest floor).
--- Interior x -72..72, z -64..64; ground floors' tops at 0, the 2nd floor's at F2.
+-- Cathedral Gardens (DESIGN: Maps), built in code when the match server starts. A cross-shaped cathedral stands in
+-- a ring of gardens, the Core on its raised choir at the west end. Four gates in the garden wall: east, north, south
+-- and west. The east gate's path crosses the East Garden through the Great Door down the nave; the north and south paths come
+-- in by the transept doors; the west gate's path rounds the cloister to join one of those. All climb the nave's
+-- ramp to the choir. Players' shortcuts (plain floors): a stair from the cloister through the west wall onto the
+-- choir, and stairs from the choir up onto the two side galleries, whose floors take towers over the nave.
+-- x -80..80, z -72..72 (z +north). Layout: MapPlan, read the rows below as a top-down picture.
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local MapKit = require(script.Parent.MapKit)
+local MapPlan = require(script.Parent.MapPlan)
 
 local ID = "CathedralGardens"
-local F2 = 12 -- the 2nd floor's top
-local ROOF = 30 -- the cathedral's ceiling underside
-local TALL = 32 -- the cathedral's walls
-local GARDEN = 16 -- the garden's south and west walls
-local HIGH = 28 -- the west wall beside the ramp and the balcony
-local RAIL = 3 -- railings and ramp parapets above their floor
+local CHOIR = 8 -- the choir's floor
+local GALLERY = 12 -- the side galleries' floors
+local CHURCH_WALL = 36 -- the cathedral's walls
+local GARDEN_WALL = 20 -- the garden wall
+local ROOF = 20 -- the nave's ceiling underside (the transepts and the choir too)
 
 local look = MapKit.look
 local GRASS = look("5E7A44", Enum.Material.Grass)
 local PATH = look("A39A86", Enum.Material.Pebble)
-local STONE = look("B8B2A6", Enum.Material.Limestone)
 local NAVE = look("8C8478", Enum.Material.Slate)
 local MARBLE = look("D8D2C8", Enum.Material.Marble)
 local WALLS = look("A8A092", Enum.Material.Brick)
@@ -31,9 +27,9 @@ local CHURCH = look("C2BBAE", Enum.Material.Limestone)
 local TRIM = look("7C766C", Enum.Material.Slate)
 local ROOFS = look("5A4636", Enum.Material.WoodPlanks)
 local HEDGE = look("3E6A34", Enum.Material.Grass)
+local WATER = look("4A8CC8", Enum.Material.Glass)
 local BARK = look("6B4A30", Enum.Material.Wood)
 local LEAVES = look("4F8A3C", Enum.Material.Grass)
-local WATER = look("4A8CC8", Enum.Material.Glass)
 local IRON = look("3A3A40", Enum.Material.Metal)
 local GOLD = look("E2B84A", Enum.Material.Metal)
 local CANDLE = look("FFD27A", Enum.Material.Neon)
@@ -42,222 +38,167 @@ local GLASS = {
 	look("6A4FC8", Enum.Material.Glass),
 	look("C84A4A", Enum.Material.Glass),
 	look("3C8AD0", Enum.Material.Glass),
-	look("E0B040", Enum.Material.Glass),
 }
-local FLOWERS = { look("E86A8A", Enum.Material.Grass), look("F2D25A", Enum.Material.Grass) }
 
-local part, ghost, box, folder = MapKit.part, MapKit.ghost, MapKit.box, MapKit.folder
+local KEYS: { [string]: MapPlan.Key } = {
+	W = { kind = "Solid", top = GARDEN_WALL, look = WALLS, cap = TRIM },
+	["#"] = { kind = "Solid", top = CHURCH_WALL, look = CHURCH, cap = TRIM },
+	K = { kind = "Solid", top = GALLERY + 4, look = CHURCH, cap = TRIM }, -- beside the nave ramp
+	P = { kind = "Solid", top = CHURCH_WALL, look = TRIM },
+	h = { kind = "Solid", top = 6, look = HEDGE },
+	g = { kind = "Floor", top = 0, look = GRASS },
+	["."] = { kind = "Floor", top = 0, look = NAVE },
+	["="] = { kind = "Floor", top = CHOIR, look = MARBLE },
+	B = { kind = "Floor", top = GALLERY, look = MARBLE },
+	_ = { kind = "Plain", top = 0, look = PATH },
+	u = { kind = "Plain", top = CHOIR, look = PATH },
+	o = { kind = "Pit", top = 0 },
+	r = { kind = "Ramp", top = 0, look = NAVE },
+}
+
+-- col 0         1         2         3
+--     0123456789012345678901234567890123456789
+local ROWS = {
+	"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW", -- 0
+	"WggggggggggggggggggggggggggggggggggggggW", -- 1  the North Garden
+	"WggggggggggggggggggggggggggggggggggggggW", -- 2
+	"WggggggggggghhhhhhhhgggggggggggggggggggW", -- 3
+	"WggggggggggghhhhhhhhgggggggggggggggggggW", -- 4
+	"WggggggggggggggggggggggggggggggggggggggW", -- 5
+	"WggggggggggggggggggggggggggggggggggggggW", -- 6
+	"Wgggggg################....####ggggggggW", -- 7  the north transept door
+	"Wgggggg###############.....####ggggggggW", -- 8  the north transept
+	"Wgggggg###############.....####ggggggggW", -- 9
+	"Wgggggg###############.....####ggggggggW", -- 10
+	"Wgggggg###############.....####ggooggggW", -- 11 the East Garden's pond
+	"Wgggggg#=======__BBBBB.....####ggooggggW", -- 12 the choir and the north gallery
+	"Wgggggg#=======__BBBBB.....####ggggggggW", -- 13
+	"Wgggggg#=======KKKKKK......PP##ggggggggW", -- 14 the nave
+	"Wgggggg#=======KKKKKK......PP##ggggggggW", -- 15
+	"Wgggggg#=======rrrrrr...oo.....ggggggggW", -- 16 the choir's ramp, the Great Door
+	"Wgg____u=======rrrrrr...oo.....ggggggggW", -- 17 the cloister stair (west), the crypt pit
+	"Wgg____u=======rrrrrr..........ggggggggW", -- 18
+	"Wgggggg#=======rrrrrr..........ggggggggW", -- 19
+	"Wgggggg#=======KKKKKK......PP##ggggggggW", -- 20
+	"Wgggggg#=======KKKKKK......PP##ggggggggW", -- 21
+	"Wgggggg#=======__BBBBB.....####ggggggggW", -- 22 the south gallery
+	"Wgggggg#=======__BBBBB.....####ggggggggW", -- 23
+	"Wgggggg###############.....####ggggggggW", -- 24 the south transept
+	"Wgggggg###############.....####ggggggggW", -- 25
+	"Wgggggg###############.....####ggggggggW", -- 26
+	"Wgggggg###############.....####ggggggggW", -- 27
+	"Wgggggg################....####ggggggggW", -- 28 the south transept door
+	"WggggggggggggggggggggggggggggggggggggggW", -- 29 the South Garden
+	"WggggggggggggggggggggggggggggggggggggggW", -- 30
+	"WgggggggggggggggggggggghhhhhhhhggggggggW", -- 31
+	"WgggggggggggggggggggggghhhhhhhhggggggggW", -- 32
+	"WggggggggggggggggggggggggggggggggggggggW", -- 33
+	"WggggggggggggggggggggggggggggggggggggggW", -- 34
+	"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW", -- 35
+}
 
 local CathedralGardensMap = {}
 
--- A wall a walk cell thick along `along` from u0 to u1, its faces at v0 and v1 (v0 < v1), both GridSurfaces,
--- from y0 to y1, with each of `doors` { u0, u1, top } open from y0 up to its top.
-local function wall(
-	parent: Instance,
-	name: string,
-	along: string,
-	u0: number,
-	u1: number,
-	v0: number,
-	v1: number,
-	y0: number,
-	y1: number,
-	style: MapKit.Look,
-	doors: { { number } }?
-)
-	local cuts = table.clone(doors or {})
-	table.sort(cuts, function(a: { number }, b: { number }): boolean
-		return a[1] < b[1]
-	end)
-	local from = u0
-	local function run(to: number, low: number, piece: string)
-		if to > from then
-			MapKit.slab(parent, `{name}{piece}A`, along, from, to, v0, -1, low, y1, style)
-			MapKit.slab(parent, `{name}{piece}B`, along, from, to, v1, 1, low, y1, style)
-		end
-		from = to
-	end
-	for i, door in cuts do
-		run(door[1], y0, tostring(i))
-		run(door[2], door[3], `Lintel{i}`)
-	end
-	run(u1, y0, tostring(#cuts + 1))
-end
-
--- A tall stained-glass window on a wall face at x = `x`, its middle at z, `out` +1/-1 the way off the wall.
-local function window(parent: Instance, x: number, z: number, out: number, style: MapKit.Look)
-	local x0, x1 = x + out * 0.1, x + out * 0.3
-	local pane = ghost(box(parent, "Window", math.min(x0, x1), 15, z - 3, math.max(x0, x1), 26, z + 3, style))
-	pane.Transparency = 0.15
-	local f0, f1 = x + out * 0.3, x + out * 0.5
-	ghost(box(parent, "WindowSill", math.min(f0, f1), 14.4, z - 3.6, math.max(f0, f1), 15, z + 3.6, TRIM))
-	ghost(box(parent, "WindowArch", math.min(f0, f1), 26, z - 3.6, math.max(f0, f1), 26.6, z + 3.6, TRIM))
-end
-
--- A hanging chandelier with a warm light.
 local function chandelier(parent: Instance, x: number, z: number, y: number)
-	ghost(box(parent, "ChandelierChain", x - 0.15, y + 1, z - 0.15, x + 0.15, ROOF, z + 0.15, IRON))
-	ghost(box(parent, "ChandelierRing", x - 2.5, y, z - 2.5, x + 2.5, y + 0.5, z + 2.5, GOLD))
-	local candle = ghost(box(parent, "ChandelierCandles", x - 1.5, y + 0.5, z - 1.5, x + 1.5, y + 1, z + 1.5, CANDLE))
+	MapKit.ghost(MapKit.box(parent, "ChandelierChain", x - 0.15, y + 1, z - 0.15, x + 0.15, ROOF, z + 0.15, IRON))
+	MapKit.ghost(MapKit.box(parent, "ChandelierRing", x - 2.5, y, z - 2.5, x + 2.5, y + 0.5, z + 2.5, GOLD))
+	local candle = MapKit.ghost(
+		MapKit.box(parent, "ChandelierCandles", x - 1.5, y + 0.5, z - 1.5, x + 1.5, y + 1, z + 1.5, CANDLE)
+	)
 	local light = Instance.new("PointLight")
 	light.Range, light.Brightness, light.Color = 40, 1.4, Color3.fromRGB(255, 214, 160)
 	light.Parent = candle
 end
 
+local function tree(parent: Instance, x: number, z: number)
+	MapKit.box(parent, "TreeTrunk", x - 1, 0, z - 1, x + 1, 8, z + 1, BARK)
+	local crown =
+		MapKit.ghost(MapKit.part(parent, "TreeCrown", Vector3.new(x, 10, z), Vector3.one * 9, nil, LEAVES)) :: Part
+	crown.Shape = Enum.PartType.Ball
+end
+
 local function build(model: Model)
-	local floors = folder(model, "Floor")
-	local walls = folder(model, "Walls")
-	local garden = folder(model, "Garden")
-	local nave = folder(model, "Nave")
-	local upper = folder(model, "Upper")
+	local plan = MapPlan.build(model, -80, 72, ROWS, KEYS, {
+		{ 8, 12, 28, 23, ROOF }, -- the choir, the nave and the galleries
+		{ 22, 8, 26, 11, ROOF }, -- the north transept
+		{ 22, 24, 26, 27, ROOF }, -- the south transept
+		{ 23, 7, 26, 7, ROOF }, -- the transept doors
+		{ 23, 28, 26, 28, ROOF },
+		{ 29, 16, 30, 19, ROOF }, -- the Great Door
+	}, ROOFS)
 
-	-- Ground floors: the garden and the nave (each round its pit), and plain floors players walk where enemies
-	-- never do (the arcade under the balcony, the aisle under the gallery, the cathedral wall's footing).
-	MapKit.floorAround(floors, "Garden", -72, -64, -4, 44, 0, GRASS, { -48, -28, -40, -12 })
-	MapKit.floorAround(floors, "Nave", 0, -64, 72, 44, 0, NAVE, { 32, -36, 40, -20 })
-	box(floors, "Arcade", -72, -2, 44, -4, 0, 64, PATH)
-	box(floors, "Aisle", 0, -2, 44, 72, 0, 64, NAVE)
-	box(floors, "Footing", -4, -2, -64, 0, 0, 64, TRIM)
-	MapKit.pit(garden, "Pond", -48, -28, -40, -12)
-	MapKit.pit(nave, "Crypt", 32, -36, 40, -20)
+	local nave = MapKit.folder(model, "Nave")
+	local gardens = MapKit.folder(model, "Gardens")
 
-	-- The 2nd floor: the balcony (outdoor), the loft and the gallery, and the ramps up to it.
-	MapKit.floor(floors, "Balcony", -72, 44, -4, 64, F2, STONE)
-	MapKit.floor(floors, "Loft", -4, 44, 24, 64, F2, MARBLE)
-	MapKit.floor(floors, "Gallery", 24, 44, 72, 64, F2, MARBLE)
-	MapKit.ramp(floors, "TerraceRamp", -72, 12, -56, 44, 0, F2, "N", PATH)
-	MapKit.ramp(floors, "GrandStair", 44, 12, 60, 44, 0, F2, "N", MARBLE)
-	-- Parapets beside the ramps, RAIL over their slope.
-	MapKit.slope(garden, "TerraceParapet", -56, 12, -54, 44, 0, RAIL, F2 + RAIL, "N", WALLS)
-	MapKit.slope(nave, "StairParapetWest", 42, 12, 44, 44, 0, RAIL, F2 + RAIL, "N", CHURCH)
-	MapKit.slope(nave, "StairParapetEast", 60, 12, 62, 44, 0, RAIL, F2 + RAIL, "N", CHURCH)
-	-- Railings along the 2nd floor's south edge (the ramps' tops left open).
-	box(upper, "BalconyRail", -56, F2, 44, -4, F2 + RAIL, 44.6, TRIM)
-	box(upper, "LoftRail", 0, F2, 44, 24, F2 + RAIL, 44.6, TRIM)
-	box(upper, "GalleryRailWest", 28, F2, 44, 42, F2 + RAIL, 44.6, TRIM)
-	box(upper, "GalleryRailEast", 62, F2, 44, 72, F2 + RAIL, 44.6, TRIM)
-	for _, x in { -64, -48, -32, -16 } do
-		box(garden, "ArcadeColumn", x - 1, 0, 45, x + 1, F2 - 2, 47, STONE)
-	end
-	for _, x in { 8, 20, 36, 68 } do
-		box(nave, "AisleColumn", x - 1, 0, 45, x + 1, F2 - 2, 47, CHURCH)
+	-- The nave's ramp, up to the choir at its west end.
+	MapPlan.ramp(plan, "ChoirRamp", 15, 16, 20, 19, CHOIR, 0, "E", MARBLE)
+
+	-- Players' stairs: from the cloister through the west wall, and from the choir onto each gallery.
+	local x0, z0, x1, z1 = MapPlan.rect(plan, 3, 17, 6, 18)
+	MapKit.slope(model, "CloisterStair", x0, z0, x1, z1, 0, 0, CHOIR, "E", PATH)
+	for _, r in { 12, 22 } do
+		x0, z0, x1, z1 = MapPlan.rect(plan, 15, r, 16, r + 1)
+		MapKit.slope(model, `GalleryStair{r}`, x0, z0, x1, z1, 0, CHOIR, GALLERY, "E", MARBLE)
 	end
 
-	-- Outer walls (inward GridSurfaces) and corner posts.
-	MapKit.slab(walls, "GardenSouth", "X", -72, -4, -64, 1, 0, GARDEN, WALLS)
-	MapKit.slab(walls, "NaveSouth", "X", 0, 72, -64, 1, 0, TALL, CHURCH)
-	MapKit.slab(walls, "GardenWest", "Z", -64, 12, -72, 1, 0, GARDEN, WALLS)
-	MapKit.slab(walls, "TerraceWest", "Z", 12, 64, -72, 1, 0, HIGH, WALLS)
-	MapKit.slab(walls, "NaveEast", "Z", -64, 64, 72, -1, 0, TALL, CHURCH)
-	MapKit.slab(walls, "GardenNorth", "X", -72, -4, 64, -1, 0, HIGH, WALLS)
-	MapKit.slab(walls, "NaveNorth", "X", -4, 72, 64, -1, 0, TALL, CHURCH)
-	box(walls, "CornerSouthWest", -74, 0, -66, -72, GARDEN, -64, WALLS)
-	box(walls, "CornerNorthWest", -74, 0, 64, -72, HIGH, 66, WALLS)
-	box(walls, "CornerSouthEast", 72, 0, -66, 74, TALL, -64, CHURCH)
-	box(walls, "CornerNorthEast", 72, 0, 64, 74, TALL, 66, CHURCH)
-	box(walls, "CornerWestWall", -4, 0, -66, 0, TALL, -64, CHURCH)
-	-- Copings over the garden's walls.
-	box(walls, "GardenSouthCoping", -74.2, GARDEN - 0.25, -66.2, -3.8, GARDEN + 1.2, -63.8, TRIM)
-	box(walls, "GardenWestCoping", -74.2, GARDEN - 0.25, -63.8, -71.8, GARDEN + 1.2, 12, TRIM)
-	box(walls, "TerraceWestCoping", -74.2, HIGH - 0.25, 11.8, -71.8, HIGH + 1.2, 66.2, TRIM)
-	box(walls, "GardenNorthCoping", -71.8, HIGH - 0.25, 63.8, -4, HIGH + 1.2, 66.2, TRIM)
+	-- Gates, numbered in the order they open (Config.LANE_WAVES).
+	local gates = MapKit.folder(model, "Gates")
+	MapKit.gate(gates, "Lane1East", "Z", -6, 6, 76, -1, 0)
+	MapKit.gate(gates, "Lane2North", "X", 34, 46, 68, -1, 40)
+	MapKit.gate(gates, "Lane3South", "X", -38, -26, -68, 1, -32)
+	MapKit.gate(gates, "Lane4West", "Z", 34, 46, -76, 1, 40)
 
-	-- The cathedral's west wall: full height beside the ground floors, with the players' archway between garden
-	-- and nave; under the loft, then above it round the balcony's doorway into the loft.
-	wall(walls, "CathedralWest", "Z", -64, 44, -4, 0, 0, TALL, CHURCH, { { -28, -20, F2 } })
-	box(walls, "CathedralWestFooting", -4, 0, 44, 0, F2 - 2, 64, CHURCH)
-	wall(walls, "CathedralWestUpper", "Z", 44, 64, -4, 0, F2, TALL, CHURCH, { { 48, 60, F2 + 12 } })
-	-- The loft's east wall, round the gallery's doorway.
-	wall(walls, "LoftEast", "Z", 44, 64, 24, 28, F2, ROOF - 2, CHURCH, { { 48, 60, F2 + 12 } })
-	box(walls, "LoftEastTop", 24, ROOF - 2, 44, 28, ROOF, 64, TRIM)
-	-- The cathedral's roof: a ceiling grid.
-	part(model, "Roof", Vector3.new(36, ROOF + 1, 0), Vector3.new(72, 2, 128), MapKit.DOWN, ROOFS, { "GridSurface" })
+	local quarter = CFrame.Angles(0, math.pi / 2, 0)
+	local stay = Vector3.new(15.8, 6, 4)
+	MapKit.marker(model, "CheckpointGreatDoor", Vector3.new(40, 3, 0), stay, { "Checkpoint", "NoBuild" }, quarter)
+	MapKit.marker(model, "CheckpointNorth", Vector3.new(20, 3, 42), stay, { "Checkpoint", "NoBuild" })
+	MapKit.marker(model, "CheckpointSouth", Vector3.new(20, 3, -42), stay, { "Checkpoint", "NoBuild" })
 
-	-- Gates and doors: the garden's south and west gates, the cathedral's south and east doors.
-	-- Numbered in the order lanes open (Config.LANE_WAVES): one indoor and one outdoor path first.
-	MapKit.gate(nave, "Lane1IndoorEast", "Z", -42, -30, 72, -1, -36)
-	MapKit.gate(garden, "Lane2OutdoorSouth", "X", -46, -34, -64, 1, -40)
-	MapKit.gate(nave, "Lane3IndoorSouth", "X", 18, 30, -64, 1, 24)
-	MapKit.gate(garden, "Lane4OutdoorWest", "Z", -46, -34, -72, 1, -40)
-
-	-- The garden: a fountain, hedges, trees and flower beds, leaving it open.
-	local fountain = folder(garden, "Fountain")
-	box(fountain, "RimSouth", -28, 0, -8, -16, 1.6, -7, STONE)
-	box(fountain, "RimNorth", -28, 0, 3, -16, 1.6, 4, STONE)
-	box(fountain, "RimWest", -28, 0, -7, -27, 1.6, 3, STONE)
-	box(fountain, "RimEast", -17, 0, -7, -16, 1.6, 3, STONE)
-	ghost(box(fountain, "Water", -27, 0, -7, -17, 1.2, 3, WATER)).Transparency = 0.3
-	box(fountain, "Column", -23, 0, -3, -21, 5, -1, STONE)
-	box(fountain, "Bowl", -24.5, 5, -4.5, -19.5, 5.6, 0.5, STONE)
-	box(garden, "HedgeSouth", -24, 0, -44, -8, 4, -40, HEDGE)
-	box(garden, "HedgeNorth", -36, 0, 24, -28, 4, 28, HEDGE)
-	for _, spot in { Vector2.new(-12, -56), Vector2.new(-28, 34) } do
-		box(garden, "TreeTrunk", spot.X - 1, 0, spot.Y - 1, spot.X + 1, 8, spot.Y + 1, BARK)
-		local crown = ghost(part(garden, "TreeCrown", Vector3.new(spot.X, 10, spot.Y), Vector3.one * 9, nil, LEAVES))
-		local crownPart = crown :: Part
-		crownPart.Shape = Enum.PartType.Ball
-	end
-	for i, bed in { { -64, -60, -56, -52 }, { -20, 12, -12, 20 }, { -60, -4, -56, 4 } } do
-		ghost(box(garden, "FlowerBed", bed[1], 0, bed[2], bed[3], 0.4, bed[4], FLOWERS[(i - 1) % 2 + 1]))
-	end
-
-	-- The nave: two rows of pillars, stained glass, chandeliers.
-	for _, x in { 16, 56 } do
-		for _, z in { -48, -32, -16, 0 } do
-			box(nave, "Pillar", x, 0, z - 2, x + 4, ROOF, z + 2, CHURCH)
-			MapKit.gridFaces(nave, "PillarGrid", x, z - 2, x + 4, z + 2, 0, ROOF)
-		end
-	end
-	for i, z in { -48, -12, 24 } do
-		window(nave, -4, z, -1, GLASS[i])
-		window(nave, 0, z, 1, GLASS[i + 1])
-		window(nave, 72, z, -1, GLASS[(i + 1) % 4 + 1])
-	end
-	for _, z in { -40, -8, 22 } do
-		chandelier(nave, 36, z, 22)
-	end
-	chandelier(upper, 12, 54, 24)
-	chandelier(upper, 48, 54, 24)
-
-	-- The loft: the Core on its dais before the rose window; players start here. The shop at the gallery's end.
-	box(upper, "Dais", 6, F2, 56, 14, F2 + 2, 62, TRIM)
-	local rose = ghost(
-		part(
-			upper,
-			"RoseWindow",
-			Vector3.new(10, 23, 63.7),
-			Vector3.new(0.2, 13, 13),
-			CFrame.Angles(0, math.pi / 2, 0),
-			GLASS[1]
-		)
-	)
-	local rosePart = rose :: Part
-	rosePart.Shape = Enum.PartType.Cylinder
+	-- The choir: the Core on its dais before the rose window (flat on the west wall).
+	MapKit.box(nave, "Dais", -46, CHOIR, -6, -34, CHOIR + 2, 6, TRIM)
+	local rose = MapKit.ghost(
+		MapKit.part(nave, "RoseWindow", Vector3.new(-47.7, CHOIR + 9, 0), Vector3.new(0.2, 11, 11), nil, GLASS[1])
+	) :: Part
+	rose.Shape = Enum.PartType.Cylinder
 	rose.Transparency = 0.1
-	local roseHeart = ghost(
-		part(
-			upper,
-			"RoseHeart",
-			Vector3.new(10, 23, 63.45),
-			Vector3.new(0.2, 5, 5),
-			CFrame.Angles(0, math.pi / 2, 0),
-			GLASS[4]
-		)
-	)
-	local roseHeartPart = roseHeart :: Part
-	roseHeartPart.Shape = Enum.PartType.Cylinder
-	part(model, "Core", Vector3.new(10, F2 + 6, 59), Vector3.new(6, 6, 6), nil, CORE, { "Core" }).CanCollide = false
-	MapKit.marker(model, "PlayerSpawn", Vector3.new(12, F2 + 0.5, 50), Vector3.new(8, 1, 8), { "PlayerSpawn" })
-	local front = CFrame.Angles(0, math.pi / 2, 0) -- its front (-Z) toward -X, along the gallery
+	local heart = MapKit.ghost(
+		MapKit.part(nave, "RoseHeart", Vector3.new(-47.45, CHOIR + 9, 0), Vector3.new(0.2, 4, 4), nil, GLASS[2])
+	) :: Part
+	heart.Shape = Enum.PartType.Cylinder
+	MapKit.part(model, "Core", Vector3.new(-40, CHOIR + 6, 0), Vector3.new(6, 6, 6), nil, CORE, { "Core" }).CanCollide =
+		false
+	MapKit.marker(model, "PlayerSpawn", Vector3.new(-24, CHOIR + 0.5, 0), Vector3.new(8, 1, 8), { "PlayerSpawn" })
+	local front = CFrame.Angles(0, -math.pi / 2, 0) -- its front (-Z) toward +X
 	MapKit.marker(
 		model,
 		"ShopStall",
-		Vector3.new(67, F2 + 5.5, 56),
+		Vector3.new(-42, CHOIR + 5.5, 20),
 		Vector3.new(9, 11, 7),
 		{ "ShopStall", "NoBuild" },
 		front
 	)
-	MapKit.marker(model, "ShopStallNoBuild", Vector3.new(68, F2 + 5.5, 56), Vector3.new(12, 11, 12), { "NoBuild" })
+	MapKit.marker(model, "ShopStallNoBuild", Vector3.new(-41, CHOIR + 5.5, 20), Vector3.new(12, 11, 12), { "NoBuild" })
+	for _, x in { -18, 4, 24 } do
+		chandelier(nave, x, 0, 13)
+	end
+
+	-- Windows on the choir's side walls, flat so wall traps still fit.
+	for i, x in { -42, -28 } do
+		local north =
+			MapKit.ghost(MapKit.box(nave, "Window", x - 3, CHOIR + 2, 23.7, x + 3, CHOIR + 10, 24, GLASS[i])) :: Part
+		north.Transparency = 0.2
+		local south =
+			MapKit.ghost(MapKit.box(nave, "Window", x - 3, CHOIR + 2, -24, x + 3, CHOIR + 10, -23.7, GLASS[i])) :: Part
+		south.Transparency = 0.2
+	end
+
+	-- The gardens: trees, and water down in the East Garden's pond.
+	tree(gardens, 52, 44)
+	tree(gardens, -60, 54)
+	tree(gardens, 60, -54)
+	tree(gardens, -60, -60)
+	local water = MapKit.ghost(MapKit.box(gardens, "PondWater", 52, -3.4, 20, 60, -3, 28, WATER)) :: Part
+	water.Transparency = 0.3
 end
 
 function CathedralGardensMap.build(): Model

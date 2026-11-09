@@ -340,7 +340,8 @@ function MapKit.gateNoBuild(
 )
 	local tall = height or GATE_CLEAR
 	local center = MapKit.at(along, middle, tall / 2 - 1, face + inward * (GATE_CLEAR / 2 - 1))
-	local size = MapKit.at(along, GATE_CLEAR, tall + 2, GATE_CLEAR + 2)
+	-- A hair over GATE_CLEAR wide, so a side wall exactly at its edge is inside it.
+	local size = MapKit.at(along, GATE_CLEAR + 0.2, tall + 2, GATE_CLEAR + 2)
 	MapKit.marker(parent, name, center, size, { "NoBuild" })
 end
 
