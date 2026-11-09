@@ -12,7 +12,7 @@
 -- over (RequestRangeReset: every lane's numbers and their own); each lane's numbers are on its sign (RangeLanes).
 -- In training (MatchRules.ATTR.Training: the Testing Range without its pass) it has Go to and Stats only.
 -- Cheat mode (TestRules.cheating) opens this menu in any match (its Dummies tab sends from the portal) and shows a
--- Threads tab: every weapon thread and Specialization that fits the held weapon and the traps in the slots, a tap
+-- Threads tab: every weapon and trap thread that fits the held weapon and the traps in the slots, a tap
 -- adding or removing one (RequestCheatPerk, PerkRules.toggle).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -500,16 +500,16 @@ function SandboxMenu.start()
 			end
 		end
 		if weapon then
-			local technique: { Types.PerkCard } = {}
-			local element: { Types.PerkCard } = {}
+			local common: { Types.PerkCard } = {}
+			local rare: { Types.PerkCard } = {}
 			for _, perk in PerkRules.IDS do
 				if PerkRules.fitsWeapon(perk, weapon) then
-					table.insert(if Config.PERKS[perk].kind == "Technique" then technique else element, { perk = perk })
+					table.insert(if Config.PERKS[perk].kind == "Rare" then rare else common, { perk = perk })
 				end
 			end
 			local name = Config.WEAPONS[weapon].displayName
-			add(`{name} · TECHNIQUE · tap to add or remove, one at a time`, technique)
-			add(`{name} · INFUSION OR SYNERGY · one at a time`, element)
+			add(`{name} · COMMON · tap to add or remove, up to {Config.THREAD_SLOTS}`, common)
+			add(`{name} · RARE`, rare)
 		end
 		for _, form in forms do
 			local cards: { Types.PerkCard } = {}
@@ -518,7 +518,7 @@ function SandboxMenu.start()
 					table.insert(cards, { perk = perk, form = form })
 				end
 			end
-			add(`{Config.DEFENSES[form].displayName} · up to {Config.PERK_SPECS_PER_FORM}`, cards)
+			add(`{Config.DEFENSES[form].displayName} · up to {Config.THREAD_SLOTS}`, cards)
 		end
 		layout(laidOut)
 	end

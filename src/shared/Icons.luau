@@ -21,10 +21,9 @@ export type Kind =
 	| "Sell"
 	| "Wave"
 	| "Player"
-	| "Technique"
-	| "Infusion"
 	| "Synergy"
-	| "Specialization"
+	| "Common"
+	| "Rare"
 	| "Boon"
 	| "Dare"
 	| "Gift"
@@ -423,31 +422,9 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 	Player = {
 		filled = { circle(0.5, 0.3, 0.42, COLOR.Cream), s(0.5, 0.78, 0.72, 0.42, COLOR.Cream, 0.5) },
 	},
-	Technique = {
-		filled = {
-			s(0.5, 0.5, 0.16, 0.86, COLOR.Cream, 0.3, 45),
-			s(0.5, 0.5, 0.16, 0.86, COLOR.Cream, 0.3, -45),
-			circle(0.2, 0.8, 0.2, COLOR.Brass),
-			circle(0.8, 0.8, 0.2, COLOR.Brass),
-		},
-	},
-	Infusion = {
-		filled = { s(0.5, 0.42, 0.42, 0.42, COLOR.Cream, 0.08, 45), circle(0.5, 0.62, 0.58, COLOR.Cream) },
-		details = { circle(0.42, 0.66, 0.16, COLOR.Combat) },
-	},
 	Synergy = {
 		filled = { circle(0.34, 0.5, 0.56, COLOR.Cream), circle(0.66, 0.5, 0.56, COLOR.Cream) },
 		details = { circle(0.34, 0.5, 0.26, COLOR.Ink), circle(0.66, 0.5, 0.26, COLOR.Ink) },
-	},
-	Specialization = {
-		filled = {
-			s(0.5, 0.5, 0.2, 0.9, COLOR.Cream, 0.15),
-			s(0.5, 0.5, 0.2, 0.9, COLOR.Cream, 0.15, 45),
-			s(0.5, 0.5, 0.2, 0.9, COLOR.Cream, 0.15, 90),
-			s(0.5, 0.5, 0.2, 0.9, COLOR.Cream, 0.15, 135),
-			circle(0.5, 0.5, 0.62, COLOR.Cream),
-		},
-		details = { circle(0.5, 0.5, 0.24, COLOR.Ink) },
 	},
 	Boon = {
 		filled = { s(0.5, 0.5, 0.6, 0.6, COLOR.Cream, 0.1), s(0.5, 0.5, 0.6, 0.6, COLOR.Cream, 0.1, 45) },
@@ -455,6 +432,19 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 	},
 	Dare = {
 		filled = { s(0.5, 0.36, 0.22, 0.54, COLOR.Cream, 0.4), circle(0.5, 0.83, 0.22, COLOR.Cream) },
+	},
+	-- A spool of cream thread (a Common), and a gold gem with a bright facet (a Rare).
+	Common = {
+		filled = {
+			s(0.5, 0.18, 0.6, 0.14, COLOR.Brass, 0.3),
+			s(0.5, 0.82, 0.6, 0.14, COLOR.Brass, 0.3),
+			s(0.5, 0.5, 0.42, 0.56, COLOR.Cream, 0.15),
+		},
+		details = { s(0.5, 0.42, 0.42, 0.06, COLOR.Brass), s(0.5, 0.58, 0.42, 0.06, COLOR.Brass) },
+	},
+	Rare = {
+		filled = { s(0.5, 0.5, 0.62, 0.62, COLOR.Coin, 0.1, 45) },
+		details = { s(0.42, 0.42, 0.18, 0.18, COLOR.Cream, 0.05, 45) },
 	},
 	-- The lobby tiles. A red gift with a gold ribbon (the reward track).
 	Gift = {

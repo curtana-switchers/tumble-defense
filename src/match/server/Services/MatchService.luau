@@ -891,12 +891,16 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 			primeKillbox = EnemyService.primeKillbox,
 			interrupt = EnemyService.interrupt,
 			knock = EnemyService.knock,
+			leave = function(position, surface, radius, credit)
+				local ground = Vector3.new(position.X, RouteService.groundAt(position), position.Z)
+				SurfaceService.place(ground, radius, surface, credit)
+			end,
 		},
 		threads = PerkService.threads,
 		buff = BuffService.get,
 		position = PlayerService.position,
 	})
-	-- Specializations are only dealt for forms the player has placed.
+	-- Trap threads are only dealt for forms the player has placed.
 	PerkService.start(state, function(player)
 		return WeaponService.weaponOf(player), DefenseService.formsOf(player)
 	end, function()

@@ -43,6 +43,11 @@ type Gnome = {
 	nextAttackAt: number,
 	turn: number,
 	lure: Types.Lure,
+	-- Threads on its Hut (Types.DefenseStats): armor share, damage per nearby gnome, a status, a blast when it falls.
+	armor: number,
+	aura: number,
+	status: Types.StatusId?,
+	blast: Types.PerkDeathBlast?,
 }
 
 local folder = Instance.new("Folder")
@@ -52,6 +57,19 @@ local lures: { Types.Lure } = {}
 local decoys: { [Model]: Types.Lure } = setmetatable({}, { __mode = "k" }) :: any
 local nextSpawn: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local placedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local nextPulse: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+local function blastAt(position: Vector3, blast: Types.PerkDeathBlast, damage: number, credit: Types.Credit)
+	local count = 0
+	for _, enemy in EnemyService.snapshot() do
+		local offset = enemy.position - position
+		local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - enemy.radius
+		if gap <= blast.radius and count < Config.THREAD_BLAST_MAX then
+			count += 1
+			EnemyService.hit(enemy.instance, damage, "Physical", nil, credit)
+		end
+	end
+end
 
 local function remove(gnome: Gnome)
 	gnome.lure.dead = true
@@ -70,8 +88,9 @@ local function spawnBatch(
 	local contract = Config.CONTRACTS[contractId]
 	local hp = (stats.gnomeHp or 1) * contract.hp
 	local center = body.cframe.Position
-	for index = 1, contract.count do
-		local spot = SummonRules.spot(center, index, contract.count, body.size.X / 2 + SUMMON.spawnGap)
+	local count = contract.count + (stats.gnomeExtra or 0)
+	for index = 1, count do
+		local spot = SummonRules.spot(center, index, count, body.size.X / 2 + SUMMON.spawnGap)
 		local at = Vector3.new(spot.X, RouteService.groundAt(spot), spot.Z)
 		local instance = Instance.new("Folder")
 		instance.Name = contractId
@@ -90,9 +109,13 @@ local function spawnBatch(
 				if gnome.lure.dead then
 					return
 				end
-				gnome.hp -= damage
+				gnome.hp -= damage * (1 - gnome.armor)
 				instance:SetAttribute(GNOME.Hp, math.max(gnome.hp, 0))
 				if gnome.hp <= 0 then
+					local blast = gnome.blast
+					if blast then
+						blastAt(gnome.position, blast, gnome.damage * blast.damage, gnome.credit)
+					end
 					remove(gnome)
 				end
 			end,
@@ -111,6 +134,10 @@ local function spawnBatch(
 			nextAttackAt = time + contract.interval / 2,
 			turn = 0,
 			lure = lure,
+			armor = stats.gnomeArmor or 0,
+			aura = stats.gnomeAura or 0,
+			status = stats.gnomeStatus,
+			blast = stats.gnomeBlast,
 		}
 		gnomes[instance] = gnome
 		instance:AddTag(SummonRules.TAG)
@@ -185,8 +212,24 @@ local function act(gnome: Gnome, time: number)
 	gnome.instance:SetAttribute(GNOME.AttackAt, time)
 	local status = statusOf(gnome)
 	gnome.turn += 1
-	if not EnemyService.hit(enemy.instance, gnome.damage, "Physical", nil, gnome.credit) and status then
-		EnemyService.applyStatus(enemy.instance, status, gnome.credit)
+	-- War Drums: more damage per other gnome close by.
+	local damage = gnome.damage
+	if gnome.aura > 0 then
+		local near = 0
+		for _, other in gnomes do
+			if other ~= gnome and (other.position - gnome.position).Magnitude <= Config.THREAD_GNOME_AURA_RADIUS then
+				near += 1
+			end
+		end
+		damage *= 1 + gnome.aura * math.min(near, 4)
+	end
+	if not EnemyService.hit(enemy.instance, damage, "Physical", nil, gnome.credit) then
+		if status then
+			EnemyService.applyStatus(enemy.instance, status, gnome.credit)
+		end
+		if gnome.status then
+			EnemyService.applyStatus(enemy.instance, gnome.status, gnome.credit)
+		end
 	end
 end
 
@@ -226,13 +269,35 @@ local function step(time: number)
 					stops = true,
 					dead = false,
 					hit = function(damage: number)
+						local was = DefenseService.off(defense, workspace:GetServerTimeNow())
 						DefenseService.attacked(defense, damage)
+						-- Boom Dummy: it broke with this blow.
+						local current = DefenseService.statsOf(defense)
+						local blast = current and current.decoyBlast
+						if blast and not was and DefenseService.off(defense, workspace:GetServerTimeNow()) then
+							blastAt(body.cframe.Position, blast, blast.damage, DefenseService.credit(defense))
+						end
 					end,
 				}
 				decoys[defense] = lure
 			end
 			lure.dead = false
 			table.insert(lures, lure)
+			local pulse = stats.decoyPulse
+			if pulse and time >= (nextPulse[defense] or 0) and not DefenseService.off(defense, time) then
+				nextPulse[defense] = time + Config.THREAD_DECOY_PULSE
+				local credit = DefenseService.credit(defense)
+				for _, enemy in EnemyService.snapshot() do
+					local offset = enemy.position - body.cframe.Position
+					if Vector3.new(offset.X, 0, offset.Z).Magnitude - enemy.radius <= pulse.radius then
+						local killed = pulse.damage > 0
+							and EnemyService.hit(enemy.instance, pulse.damage, "Physical", nil, credit)
+						if not killed and pulse.status then
+							EnemyService.applyStatus(enemy.instance, pulse.status, credit)
+						end
+					end
+				end
+			end
 		elseif stats and stats.contracts then
 			placedAt[defense] = placedAt[defense] or time
 			local contractId = defense:GetAttribute(ATTR.Contract)
@@ -248,11 +313,12 @@ local function step(time: number)
 				and time >= (nextSpawn[defense] or 0)
 				and not perHut[defense]
 				and not DefenseService.off(defense, time)
-				and total + Config.CONTRACTS[contractId :: Types.ContractId].count <= SUMMON.teamCap
+				and total + Config.CONTRACTS[contractId :: Types.ContractId].count + (stats.gnomeExtra or 0)
+					<= SUMMON.teamCap
 			then
 				nextSpawn[defense] = time + DefenseService.cooldown(defense, stats)
 				spawnBatch(defense, body, stats, contractId :: Types.ContractId, zone, time)
-				total += Config.CONTRACTS[contractId :: Types.ContractId].count
+				total += Config.CONTRACTS[contractId :: Types.ContractId].count + (stats.gnomeExtra or 0)
 			end
 		end
 	end

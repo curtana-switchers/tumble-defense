@@ -38,17 +38,30 @@ local function pulse(defense: Model, stats: Types.DefenseStats, time: number)
 	end
 end
 
-type Hero = { player: Player, humanoid: Humanoid, position: Vector3, heal: number, speed: number, resist: number }
+type Hero = {
+	player: Player,
+	humanoid: Humanoid,
+	position: Vector3,
+	heal: number,
+	speed: number,
+	resist: number,
+	damage: number,
+}
 
 local function heroes(): { Hero }
 	local list = {}
 	for _, player in Players:GetPlayers() do
 		local humanoid, root = PlayerService.getAlive(player)
 		if humanoid and root then
-			table.insert(
-				list,
-				{ player = player, humanoid = humanoid, position = root.Position, heal = 0, speed = 1, resist = 0 }
-			)
+			table.insert(list, {
+				player = player,
+				humanoid = humanoid,
+				position = root.Position,
+				heal = 0,
+				speed = 1,
+				resist = 0,
+				damage = 1,
+			})
 		end
 	end
 	return list
@@ -79,7 +92,7 @@ local function step(wave: number, time: number)
 		givenTotal = 0
 	end
 	local list = heroes()
-	local crystals: { { zone: Types.Zone, cut: number } } = {}
+	local crystals: { { zone: Types.Zone, cut: number, power: number? } } = {}
 	local bodies = DefenseService.bodies()
 	for _, body in bodies do
 		local defense = body.instance
@@ -89,7 +102,7 @@ local function step(wave: number, time: number)
 			continue
 		end
 		if stats.cooldownCut then
-			table.insert(crystals, { zone = zone, cut = stats.cooldownCut })
+			table.insert(crystals, { zone = zone, cut = stats.cooldownCut, power = stats.crystalPower })
 		elseif stats.bounties then
 			postBounties(defense, stats, zone, time)
 		end
@@ -103,8 +116,13 @@ local function step(wave: number, time: number)
 				end
 				if stats.speedBuff then
 					hero.speed = math.max(hero.speed, stats.speedBuff)
-					hero.resist = math.max(hero.resist, stats.resistBuff or 0)
 					pulse(defense, stats, time)
+				end
+				if stats.resistBuff then
+					hero.resist = math.max(hero.resist, stats.resistBuff)
+				end
+				if stats.damageBuff then
+					hero.damage = math.max(hero.damage, stats.damageBuff)
 				end
 			end
 		end
@@ -120,20 +138,25 @@ local function step(wave: number, time: number)
 		if hero.resist > 0 then
 			BuffService.add(hero.player, "WarBannerResistance", "Resistance", hero.resist, BUFF_HOLD)
 		end
+		if hero.damage > 1 then
+			BuffService.add(hero.player, "WarBannerDamage", "Damage", hero.damage, BUFF_HOLD)
+		end
 	end
 	for _, body in bodies do
 		local defense = body.instance
 		if defense:HasTag("Trap") or defense:HasTag("Tower") then
 			local cuts = {}
+			local power = 1
 			for _, crystal in crystals do
 				if DefenseRules.touches(crystal.zone, body.cframe.Position, 0) then
 					table.insert(cuts, crystal.cut)
+					power = math.max(power, crystal.power or 1)
 				end
 			end
 			DefenseService.modify(
 				defense,
 				"ManaCrystal",
-				if #cuts > 0 then { cooldown = ModifierRules.crystal(cuts) } else nil
+				if #cuts > 0 then { cooldown = ModifierRules.crystal(cuts), power = power } else nil
 			)
 		end
 	end

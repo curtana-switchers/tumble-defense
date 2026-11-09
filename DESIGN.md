@@ -21,7 +21,7 @@ A full 6-player late wave (~130 enemies) must run on phones ✓: enemies are pos
 A run is a sequence of **rounds**; each round is a **build phase** then a **combat phase**.
 1. **Build phase** (no timer until someone readies up; then a short countdown, cut to 3 s (3-2-1) once everyone is ready, never skipped; 2026-11-04 review) ✓: place, upgrade and sell defenses, shop, change your loadout.
 2. **Combat phase** ✓: the shop closes, a wave attacks. Players can still upgrade and sell defenses within `BUILD_RANGE`, but not place new ones.
-3. **Won round** ✓: each player picks 1 of 3 **perk cards** (see Threads and perk cards) in a short Perk phase before the next build phase. No timer solo; in a party the timer starts when the first player picks, and anyone who hasn't picked when it runs out gets a random card (2026-11-04 review). Picks last until the run ends.
+3. **Won round** ✓: each player picks 1 of 3 **perk cards** (see Threads and perk cards), or the Dare on a card's back, in a short Perk phase before the next build phase. No timer solo; in a party the timer starts when the first player picks, and anyone who hasn't picked when it runs out gets a random thread (2026-11-04 review). Picks last until the run ends.
 4. Difficulty ramps each round: late waves get tougher enemies ✓, and each extra player adds enemy HP and count ✓. Players scale with perks, threads, upgrades and the shop.
 - Maps ✓ (0.5.5.0): a list of Survival maps, each with its own waves, its lobby spoke and pad.
 
@@ -160,7 +160,7 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | | Icicle Tiles ✓ | F | trap | Ice spikes on entry: damage + Chilled |
 | | Snare ✓ | F | trap | Roots 1 enemy; heavy ones only Staggered |
 | | Bramble Bed ✓ | F | trap | Spreading brambles: area Rooted; large enemies only Staggered |
-| | Jinx Sigil ✓ | F/W/C | trap | Little damage; each enemy hit gets the next of Weakened, Exposed, Hushed, until an Inscription (see threads) fixes it to one |
+| | Jinx Sigil ✓ | F/W/C | trap | Little damage; each enemy hit gets the next of Weakened, Exposed, Hushed, until a Hex thread fixes it to one |
 | | Lodestone Rune ✓ | F | trap | Pulls enemies to its center; low damage, no slow |
 | Mechanical | Thornwheel ✓ | W | trap | Spinning thorny wheel: sustained contact damage |
 | | Swinging Log ✓ | C | trap | Swings across the lane on an interval |
@@ -276,52 +276,15 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 Dropped from the old plan: Zap Gloves, Frost Spear, Splash Launcher, Ember Bow (their elements come from Infusion threads).
 
 ## Threads and perk cards
-- **Perk cards:** after each won round, each player picks 1 of 3 from a pool of trap threads, weapon threads, run boons and **Dares**. A Dare makes the run harder for a reward (bonus coins or score): **Ironclad** ✓ (more Armored enemies), **Glowing** ✓ (more Enchanted enemies), **Horde** ✓ (more enemies, coins per wave cleared), **Hasty** ✓ (faster enemies), **Thick Hide** ✓ (tougher enemies), **Crowned** ✓ (more Elites). Everything lasts until the run ends.
-- Data-driven: a new thread is a Config entry, not a new system. Each thread lists compatible families or forms; incompatible ones never appear for that player. Weapon threads are dealt for the weapon held, Specializations only for trap forms the player has placed ✓. Cards say what they do in plain words and show each number they change, before → after, for that weapon or placed trap ✓ (the defense card does the same for upgrades). No duplicate thread on one item.
-- Slots ✓: a trap form takes up to 2 **Specializations**; a weapon takes 1 **Technique** + 1 **Infusion or Synergy**. Weapon threads belong to the player: after a weapon swap, ones the new weapon can't use go dormant (still holding their slot).
-- Dares ✓ are team-wide: one player's pick changes everyone's waves and pays the team; once taken it leaves every pool.
-- Run boons ✓: Spring Step (speed), Thick Skin (resistance), Coin Purse (coins once).
+- **Perk cards ✓:** after each won round each player is dealt 3 threads (Common or Rare), each a trading card with a random **Dare** on its back: six offers in all. Any card can be flipped to read its Dare and flipped back. A player takes exactly 1 pick a round: a thread, or the Dare on a flipped card. A timed-out player gets a random thread, never a Dare. Everything lasts until the run ends.
+- **No thread has a downside.** Every Common and Rare is a pure improvement; tradeoffs and risk live only on Dares. Cards say the gain in plain words with a big number, and the numbers it changes on that item.
+- Data-driven ✓: a new thread is a Config entry (`Config.PERKS`, `Types.PerkStats`), not a new system. A Rare names its `forms` or `weapons`; a Common has `applies` and only goes on an item it can change (`PerkRules.fitsForm`, `fitsWeapon`).
+- **Commons** ✓: general stat upgrades for any trap or weapon, or the player. **Rares** ✓: behaviour changes for one item (about 2 per trap and weapon, more for minions and special traps), so each item has at least two ways to play.
+- Slots ✓: every trap form and the held weapon hold 3 threads (`Config.THREAD_SLOTS`), any mix of Common and Rare, no thread twice on one item. Weapon threads belong to the player: after a weapon swap, ones the new weapon can't use go dormant and free their slot. The Barricade takes none (nothing about it can change).
+- A card is Rare with chance `Config.THREAD_RARE_CHANCE`. Weapon threads are dealt for the weapon held, trap threads only for forms the player has placed ✓.
+- **Dares** ✓ are team-wide: one player's pick changes everyone's waves and pays the team; once taken it leaves every pool. **Ironclad** (more Armored enemies), **Glowing** (more Enchanted enemies), **Horde** (more enemies, coins per wave cleared), **Hasty** (faster enemies), **Thick Hide** (tougher enemies), **Crowned** (more Elites).
 
-**Trap Specializations** (more per family as data):
-- Kinetic ✓: **Hair Trigger** (shorter cooldown, less damage; also Rune and Mechanical), **Heavyweight** (launches harder, longer cooldown; also the Swinging Log, not the Thornwheel or Chakram Launcher, which don't knock), **Dizzying** (hits Stagger, less damage; not the Stone Crusher).
-- Elemental ✓: **Wide Spill** (wider surface, longer cooldown), **Quick Drip** (shorter cooldown, smaller surface), both also on Hot Coals and Tar Pit; sprayers: **Long Nozzle** ✓ (reaches further, longer cooldown), **Potent** ✓ (2 stacks per hit, shorter reach).
-- Rune ✓: **Barbed** (Spike Tiles, Snare: hits also Bruise, less damage).
-- Thorn Hedge ✓: **Ironbark** (more HP, weaker thorns), **Briar** (stronger thorns, less HP).
-- Lightning Spire ✓: **Long Arc** (chains further, less damage), **Overcharge** (more damage, longer cooldown; any Sentry).
-- Sentry: **Piercing** ✓ (Arrow Tower, Ballista: shots go through 1 more enemy, less damage), **Eagle Eye** ✓ (longer range, longer cooldown), **Skyhunter** ✓ (shoots flyers first, +40% damage to them, -15% to others, its zone reaches 8 studs higher), **Boss Hunter** ✓ (shoots Elites and bosses first, +30% damage to them, -10% to others), **Mage Hunter** ✓ (the same for Casters and Ranged).
-- Ricochet ✓: **Magnet Core** (impacts pull enemies together; less damage, fewer bounces), **Split Shot** (splits into fragments after its last bounce; less main damage).
-- Jinx Sigil Inscriptions ✓ (Jinx Sigil only, one per form): **Wobble** (Weakened), **Expose** (Exposed), **Hush** (Hushed).
-
-**Weapon Techniques:**
-
-| Thread | Effect | Tradeoff |
-|:-|:-|:-|
-| Cleave ✓ | Wider arc or spread | Less single-target damage |
-| Penetration ✓ | Hits pass through more enemies | Falloff per hit |
-| Concussive ✓ | More knockback and Staggered | Less damage |
-| Finisher ✓ | Bonus damage below an HP threshold | None vs healthy enemies |
-| Spellbreaker ✓ | Hits cut casts and bow draws short | Once every 3 s per player |
-| Rapid Tempo ✓ | Faster attacks | Less damage per attack |
-| Precision ✓ | +20% crit chance, crits deal 2x | Less damage on other hits |
-| Heavy Impact ✓ | Bonus vs large enemies | Less vs small |
-| Bruiser ✓ | Applies Bruised | Less immediate damage |
-| Ricochet ✓ | Projectiles bounce to a nearby enemy | Falloff per bounce |
-| Rebound ✓ | Thrown weapons bounce to 2 more enemies | Less damage |
-
-**Weapon Infusions** (milder than traps: weapons build statuses up, traps apply them strongly over areas): **Cinder** (Burning), **Frost** (Chilled → Frozen), **Storm** (Shock; reacts with Wet), **Rust** (stacking Rusted, capped), **Jinx** (Exposed or Weakened).
-
-**Weapon Synergies** (each works without its matching trap if the condition is met another way):
-
-| Thread | Effect | Pairs with |
-|:-|:-|:-|
-| Shatterpoint ✓ | Bonus vs Chilled/Frozen | Frost Gargoyle, Frost |
-| Livewire ✓ | Hitting a Wet enemy arcs to 1 nearby (internal cooldown) | Storm Cloud, Storm |
-| Rust Buster ✓ | Bonus vs Rusted | Rust Gargoyle + Arbalest / Maul |
-| Snare Hunter ✓ | Bonus vs Rooted | Bramble Bed, Snare + melee |
-| Jinx Collector | Killing a Jinxed enemy passes a weaker jinx to 1 nearby | Jinx Sigil + Jinx Book |
-| Pinball ✓ | Bonus impact damage on launched or knocked enemies | Kinetic + blunt |
-| Killbox Mark ✓ | Hits apply Marked; the next defense hit on it consumes it for a small bonus | Any damage trap |
-| Finisher's Momentum ✓ | A kill near an active trap gives brief attack speed | Any trap build |
+**Thread mechanics** (each a Config field): shots split or chain (`arcs`), burst (`blast`, `killBlast`), trigger twice (`returns`, `echo`), every Nth attack hits harder (`everyNth`), leave zones (`leaves`, `trail`), add statuses, change element, pierce, bounce. Minions: armor (`gnomeArmor`), more per batch (`gnomeExtra`), auras (`gnomeAura`, `decoyPulse`), a status (`gnomeStatus`), blasts when they fall (`gnomeBlast`, `decoyBlast`). The full list is `Config.PERKS`.
 
 ## Enemies
 | Size | Enemy | HP | Speed | Knockback | Core damage | Other |

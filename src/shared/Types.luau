@@ -670,6 +670,21 @@ export type DefenseStats = {
 	always: boolean?,
 	-- May be placed as a line of copies in one go (dragging, RequestPlaceLine).
 	line: boolean?,
+	-- Threads (PerkRules.specialize). Bonus damage on some hits (PerkRules.bonusFor), and a kill's burst.
+	bonuses: { PerkBonus }?,
+	killBlast: PerkBlast?,
+	-- War Banner: damage multiplier for players in it. Mana Crystal: power multiplier for traps in it.
+	damageBuff: number?,
+	crystalPower: number?,
+	-- Gnome Hut: share of damage armor takes off a gnome, extra gnomes per batch, damage per nearby gnome, a status
+	-- its gnomes give, and a gnome's blast when it falls. Decoy Dummy: its pulse and its blast when it breaks.
+	gnomeArmor: number?,
+	gnomeExtra: number?,
+	gnomeAura: number?,
+	gnomeStatus: StatusId?,
+	gnomeBlast: PerkDeathBlast?,
+	decoyPulse: PerkPulse?,
+	decoyBlast: PerkDeathBlast?,
 	-- Exactly UpgradeRules.MAX_TIER, in order, or none (never upgrades).
 	upgrades: { DefenseTier },
 }
@@ -1013,9 +1028,9 @@ export type MatchSetup = {
 -- A key of Config.PERKS ("Cleave", "HairTrigger"). Plain string, like WeaponId.
 export type PerkId = string
 
--- Which slot a perk takes (DESIGN: Threads and perk cards). A weapon holds 1 Technique and 1 Infusion or
--- Synergy; a trap form holds 2 Specializations; Boons belong to the player and Dares to the team.
--- What a hunter Specialization looks for (Types.EnemyTag; EnemyRules.tags).
+-- A thread is Common or Rare (DESIGN: Threads and perk cards): each trap form and the held weapon hold
+-- Config.THREAD_SLOTS of them; `You` Commons belong to the player and Dares to the team.
+-- What a hunter thread looks for (Types.EnemyTag; EnemyRules.tags).
 export type EnemyTag = "Caster" | "Ranged" | "Elite" | "Boss" | "Flying"
 
 -- Mage Hunter and Boss Hunter: the tower shoots enemies with any of `tags` first (before Marked ones), dealing
@@ -1026,7 +1041,10 @@ export type PerkPrey = { tags: { EnemyTag }, damage: number, otherwise: number }
 -- seconds per player.
 export type PerkSpellbreak = { cooldown: number }
 
-export type PerkKind = "Technique" | "Infusion" | "Synergy" | "Specialization" | "Boon" | "Dare"
+export type PerkKind = "Common" | "Rare" | "Dare"
+
+-- What a Common goes on: a trap form, the held weapon, either, or the player.
+export type PerkApplies = "Trap" | "Weapon" | "Both" | "You"
 
 -- What a weapon thread's bonus damage needs from the enemy it hits (PerkRules.hitBonus): HP at most
 -- `threshold` of its max (LowHp), any of `statuses`, flying or skidding from a knock (Knocked), or being a large
@@ -1046,7 +1064,34 @@ export type PerkCrit = { chance: number, damage: number, otherwise: number }
 -- Livewire and Ricochet: hitting an enemy (one with `needs`, if set) arcs `share` of the hit as `element` damage
 -- (the weapon's when nil) to the nearest other enemy within `radius` studs, at most once every `cooldown` seconds
 -- per player.
-export type PerkArc = { needs: StatusId?, share: number, radius: number, cooldown: number, element: Element? }
+export type PerkArc = {
+	needs: StatusId?,
+	share: number,
+	radius: number,
+	cooldown: number,
+	element: Element?,
+	-- How many enemies it jumps to (default 1): Split Arrow and the like.
+	count: number?,
+}
+
+-- Hit and kill blasts: `share` of the hit to every other enemy within `radius` studs (Config.THREAD_BLAST_MAX at
+-- most), at most once every `cooldown` seconds per player for a weapon's hit blast.
+export type PerkBlast = { radius: number, share: number, cooldown: number? }
+
+-- A weapon's hit lands again `delay` seconds later for `share` of its damage.
+export type PerkEcho = { share: number, delay: number }
+
+-- Every `count`th attack deals `damage` times as much.
+export type PerkNth = { count: number, damage: number }
+
+-- A weapon leaves `surface` of `radius` studs under what it hits, at most once every `cooldown` seconds.
+export type PerkTrail = { surface: SurfaceKind, radius: number, cooldown: number }
+
+-- A gnome's or decoy's blast on death: `damage` (a gnome's: times its own hit) to enemies within `radius`.
+export type PerkDeathBlast = { radius: number, damage: number }
+
+-- A decoy's pulse every Config.THREAD_DECOY_PULSE seconds: `damage` and `status` to enemies within `radius`.
+export type PerkPulse = { radius: number, damage: number, status: StatusId? }
 
 -- Killbox Mark: weapon hits Mark the enemy for `seconds`; the next defense hit on it while that lasts deals
 -- `bonus` times its damage and uses it up (EnemyService.primeKillbox).
@@ -1059,20 +1104,25 @@ export type PerkMomentum = { radius: number, interval: number, seconds: number }
 -- What the team's Dares do to one spawn (PerkRules.dareSpawn): its speed and max HP multipliers.
 export type DareBoost = { speed: number, hp: number }
 
--- One perk card (Config.PERKS, PerkRules), shown as icon rows only (PerkRules.rows, built from the numbers below).
--- What it fits: weapon threads list `frameworks` (nil = every weapon); Specializations list `families` and
--- optionally narrow them to `forms`. Effects (nil = none):
--- Weapon threads: `damage` and `interval` multiply, `arc` adds degrees to Arc weapons, `knockback` multiplies then
--- `knockbackAdd` and `lift` add, `status` adds a stack with every strike, `element` makes the attack's last strike
--- also hit with that element (one stack of its status, can set off reactions), `bonus`, `arcs`, `killbox`,
--- `momentum` and `spellbreak` as above; `pierce` (Ray weapons) lets a shot go on through that many more enemies, each taking
--- `pierceFalloff` times the one before; `bounces` (Thrown weapons) adds that many bounces.
--- Specializations: `damage`, `cooldown`, `reach` and `hp` multiply, `knockback` multiplies knockback and lift,
--- `status` replaces the hit's status (and its `statusCycle`), `inscription` allows only one such perk per form,
--- `extraStatus` adds one more on every hit, `stacks` adds that many more
--- stacks of each status the hit gives, `leavesRadius`, `chain` and `pierce` add, `prey` (towers) is added to
--- the tower's list.
--- Boons: `buff` (permanent, BuffService) or `coins` once.
+-- One perk card (Config.PERKS, PerkRules): `big` and `line` say what it does in plain words (Dares have only `line`
+-- and show their rows); PerkRules.rows adds the numbers for the item it goes on.
+-- What it fits: a Common has `applies` (and optional weapon `frameworks`), and only goes on an item it can change
+-- (PerkRules.fitsForm, fitsWeapon); a Rare lists its `forms` or `weapons`. Effects (nil = none):
+-- On weapons: `damage` and `interval` multiply (`cooldown` too, for Commons on traps and weapons), `reach` multiplies
+-- range, `arc` adds degrees to Arc weapons, `knockback` multiplies then `knockbackAdd` and `lift` add, `status` adds
+-- a stack with every strike, `element` makes the attack's last strike also hit with that element, `bonus`, `arcs`,
+-- `killbox`, `momentum`, `spellbreak`, `blast`, `killBlast`, `echo`, `everyNth`, `trail` and `killHeal` (HP per kill)
+-- as above; `pierce` lets a shot go through that many more enemies; `bounces` (Thrown) adds bounces.
+-- On traps: `damage`, `cooldown`, `reach`, `hp` multiply, `knockback` multiplies knockback and lift, `status` replaces
+-- the hit's status (and its `statusCycle`), `extraStatus` adds one more on every hit, `stacks` adds that many more
+-- stacks of each status, `leavesRadius`, `chain` and `pierce` add, `leaves` sets its surface, `element` its element,
+-- `chainAny` lets a chain jump to anyone, `volley`, `splash`, `targets`, `bounces`, `boltEvery` and `magnet` add,
+-- `split` adds, `boltDamage` multiplies, `returns` fires it twice, `fullSmall` removes its small-enemy penalty,
+-- `bonus` and `killBlast` work as on weapons, `prey` (towers) adds to the tower's list. Auras: `heal`, `bountyCoins`
+-- multiply, `resistBuff`, `cooldownCut`, `bounties` add, `damageBuff`, `crystalPower` set. Summons: `gnomeArmor` and
+-- `gnomeExtra` add, `gnomeLife` adds seconds, `gnomeAura` is damage per nearby gnome, `gnomeStatus`, `gnomeBlast`,
+-- `decoyPulse`, `decoyBlast` as above.
+-- You: `buff` (permanent, BuffService) or `coins` once.
 -- Dares (whole team): enemies without armor get `armor` with chance `armorChance`, ones without an aura one of
 -- `auras` with chance `auraChance`, ones that aren't Elites become Elites with chance `eliteChance`; every
 -- enemy moves `speed` times as fast and has `hp` times its HP, and each spawn brings another copy with chance
@@ -1081,8 +1131,12 @@ export type DareBoost = { speed: number, hp: number }
 -- `waveCoins` are paid to everyone for each wave cleared.
 export type PerkStats = {
 	displayName: string,
-	order: number,
 	kind: PerkKind,
+	-- Plain words for the card, and its headline number (Dares have no `big`).
+	line: string,
+	big: string?,
+	applies: PerkApplies?,
+	weapons: { WeaponId }?,
 	frameworks: { WeaponFramework }?,
 	families: { DefenseFamily }?,
 	forms: { DefenseId }?,
@@ -1102,13 +1156,42 @@ export type PerkStats = {
 	chain: number?,
 	reach: number?,
 	hp: number?,
-	inscription: boolean?,
 	extraStatus: StatusId?,
+	leaves: SurfaceKind?,
+	chainAny: boolean?,
+	volley: number?,
+	splash: number?,
+	targets: number?,
+	returns: boolean?,
+	boltEvery: number?,
+	boltDamage: number?,
+	fullSmall: boolean?,
+	killBlast: PerkBlast?,
+	blast: PerkBlast?,
+	echo: PerkEcho?,
+	everyNth: PerkNth?,
+	trail: PerkTrail?,
+	killHeal: number?,
+	heal: number?,
+	resistBuff: number?,
+	damageBuff: number?,
+	cooldownCut: number?,
+	crystalPower: number?,
+	bounties: number?,
+	bountyCoins: number?,
+	gnomeArmor: number?,
+	gnomeExtra: number?,
+	gnomeLife: number?,
+	gnomeAura: number?,
+	gnomeStatus: StatusId?,
+	gnomeBlast: PerkDeathBlast?,
+	decoyPulse: PerkPulse?,
+	decoyBlast: PerkDeathBlast?,
 	stacks: number?,
 	pierce: number?,
 	pierceFalloff: number?,
 	bounces: number?,
-	-- Ricochet Specializations: see DefenseStats.magnet and DefenseStats.split.
+	-- Ricochet threads: see DefenseStats.magnet and DefenseStats.split.
 	magnet: number?,
 	split: number?,
 	killbox: PerkKillbox?,
@@ -1130,11 +1213,11 @@ export type PerkStats = {
 	score: number?,
 }
 
--- A perk card on offer: the perk and, for a Specialization, the trap form it goes on.
+-- A perk card on offer: the perk and, for a thread on a trap, the trap form it goes on.
 export type PerkCard = { perk: PerkId, form: DefenseId? }
 
 -- One player's perks for the run (PerkRules): weapon threads (kept across weapon swaps, dormant when the
--- weapon doesn't fit them), Specializations per trap form, and Boons.
+-- weapon doesn't fit them), threads per trap form (`specs`), and the player's own Commons (`boons`).
 export type PerkSet = { threads: { PerkId }, specs: { [DefenseId]: { PerkId } }, boons: { PerkId } }
 
 -- A key of Config.COSMETICS ("BrassConfetti", "GoldArrowTower"). Plain string, like WeaponId.

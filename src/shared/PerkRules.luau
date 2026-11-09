@@ -1,11 +1,12 @@
 --!strict
 -- Pure perk card rules plus the attribute names PerkService sets for clients. Testable through MCP.
--- A player's perks are a Types.PerkSet; cards are dealt from the perks that fit their weapon or placed traps and still have a
--- free slot (`fits`, `roll`), and taken with `take`. Weapon threads change an attack through `weaponLink`,
--- `strikeStatuses`, `infusion`, `hitBonus`, `arcs`, `pierce`, `killbox`, `momentum` and `spellbreak`; `effects`
--- lists a card's numbers before and after for the card itself, `rows` its icon rows;
--- Specializations change a trap's stats through `specialize` (a hunter's `prey`: `isPrey`, `preyDamage`); Dares change spawns through `dareSpawn` and `dareExtra` and pay through
--- `dareReward` and `dareWaveCoins`.
+-- A player's perks are a Types.PerkSet. Threads are Common or Rare: `roll` deals them from what `fits` the player's weapon
+-- or placed traps (Commons on any item they can change, Rares on the one item they name) with a Dare on each card's back
+-- (`rollDares`), and `take` adds them. Weapon threads change an attack through `weaponLink`, `strikeStatuses`,
+-- `infusion`, `hitBonus`, `arcs`, `pierce`, `killbox`, `momentum`, `spellbreak`, `blasts`, `killBlast`, `echo`,
+-- `nthDamage`, `trails` and `killHeal`; `specialize` puts trap threads into a form's stats (`bonusFor`, a hunter's
+-- `prey`: `isPrey`, `preyDamage`); `effects` lists a card's numbers before and after for the card itself, `rows` its
+-- rows; Dares change spawns through `dareSpawn` and `dareExtra` and pay through `dareReward` and `dareWaveCoins`.
 local Config = require(script.Parent.Config)
 local IconInfo = require(script.Parent.IconInfo)
 local Types = require(script.Parent.Types)
@@ -18,26 +19,35 @@ type PerkSet = Types.PerkSet
 type PerkCard = Types.PerkCard
 type PerkStats = Types.PerkStats
 
--- Player: Perks (`encodeSet`), PerkOffers (the dealt cards, `encodeCards`; nil = none), PerkPicked (true once
---   they took one this round).
+-- Player: Perks (`encodeSet`), PerkOffers (the dealt threads, `encodeCards`; nil = none), PerkBacks (the Dare on the
+--   back of each, `encodeBacks`), PerkPicked (true once they took one this round).
 -- MatchState: Dares (the team's, comma-separated PerkIds), PerkPicks (players who picked this round).
--- Defense Model: Specs (its owner's Specializations for its form, comma-separated PerkIds).
+-- Defense Model: Specs (its owner's threads for its form, comma-separated PerkIds).
 PerkRules.ATTR = table.freeze({
 	Perks = "Perks",
 	PerkOffers = "PerkOffers",
+	PerkBacks = "PerkBacks",
 	PerkPicked = "PerkPicked",
 	Dares = "Dares",
 	PerkPicks = "PerkPicks",
 	Specs = "Specs",
 })
 
--- Every perk id, in card order.
+-- Every perk id: Commons, Rares, then Dares, each by name.
+local RANK: { [Types.PerkKind]: number } = { Common = 1, Rare = 2, Dare = 3 }
 local ids: { Types.PerkId } = {}
 for id, stats in Config.PERKS do
 	table.insert(ids, id)
+	assert(stats.line ~= "", `{id}: no line`)
+	assert(stats.kind == "Dare" or stats.big ~= nil, `{id}: no big`)
+	assert(stats.kind ~= "Common" or stats.applies ~= nil, `{id}: a Common needs applies`)
+	assert(stats.kind ~= "Rare" or stats.forms ~= nil or stats.weapons ~= nil, `{id}: a Rare needs forms or weapons`)
 	assert(stats.status == nil or Config.STATUSES[stats.status], `{id}: unknown status`)
 	assert(stats.extraStatus == nil or Config.STATUSES[stats.extraStatus], `{id}: unknown extraStatus`)
-	assert(stats.families == nil or stats.kind == "Specialization", `{id}: families on a non-Specialization`)
+	assert(stats.gnomeStatus == nil or Config.STATUSES[stats.gnomeStatus], `{id}: unknown gnomeStatus`)
+	assert(stats.leaves == nil or Config.SURFACES[stats.leaves], `{id}: unknown surface`)
+	assert(stats.trail == nil or Config.SURFACES[stats.trail.surface], `{id}: unknown surface`)
+	assert(stats.element == nil or Config.ELEMENT_COLORS[stats.element], `{id}: unknown element`)
 	local function check(list: { string }?, known: (string) -> boolean, what: string)
 		for _, name in list or {} :: { string } do
 			assert(known(name), `{id}: unknown {what} {name}`)
@@ -46,6 +56,9 @@ for id, stats in Config.PERKS do
 	check(stats.forms, function(name)
 		return Config.DEFENSES[name] ~= nil
 	end, "form")
+	check(stats.weapons, function(name)
+		return Config.WEAPONS[name] ~= nil
+	end, "weapon")
 	check(stats.auras, function(name)
 		return Config.AURAS[name] ~= nil
 	end, "aura")
@@ -59,7 +72,11 @@ for id, stats in Config.PERKS do
 	check(stats.arcs and stats.arcs.needs and { stats.arcs.needs }, isStatus, "status")
 end
 table.sort(ids, function(a, b)
-	return Config.PERKS[a].order < Config.PERKS[b].order
+	local one, two = Config.PERKS[a], Config.PERKS[b]
+	if one.kind ~= two.kind then
+		return RANK[one.kind] < RANK[two.kind]
+	end
+	return one.displayName < two.displayName
 end)
 PerkRules.IDS = table.freeze(ids)
 
@@ -67,45 +84,89 @@ function PerkRules.newSet(): PerkSet
 	return { threads = {}, specs = {}, boons = {} }
 end
 
-local function isThread(stats: PerkStats): boolean
-	return stats.kind == "Technique" or stats.kind == "Infusion" or stats.kind == "Synergy"
+-- True for a thread that goes on a weapon: a Common for weapons, or a Rare that names any.
+local function onWeapon(stats: PerkStats): boolean
+	return if stats.kind == "Common"
+		then stats.applies == "Weapon" or stats.applies == "Both"
+		else stats.kind == "Rare" and stats.weapons ~= nil
 end
 
--- The weapon slot a thread takes: Techniques have their own, Infusions and Synergies share one.
-local function threadSlot(stats: PerkStats): string
-	return if stats.kind == "Technique" then "Technique" else "Element"
+-- True for a thread that goes on a trap.
+local function onTrap(stats: PerkStats): boolean
+	return if stats.kind == "Common"
+		then stats.applies == "Trap" or stats.applies == "Both"
+		else stats.kind == "Rare" and stats.forms ~= nil
 end
 
--- True when a weapon thread works on `weapon`.
+-- True when a weapon thread works on `weapon`: a Rare names it, a Common fits any weapon it would change.
 function PerkRules.fitsWeapon(perk: Types.PerkId, weapon: Types.WeaponId): boolean
 	local stats, weaponStats = Config.PERKS[perk], Config.WEAPONS[weapon]
-	if not stats or not weaponStats or not isThread(stats) then
+	if not stats or not weaponStats or not onWeapon(stats) then
 		return false
+	elseif stats.kind == "Rare" then
+		return table.find(stats.weapons or {}, weapon) ~= nil
 	end
-	-- A thrust is a line and a single-target blow picks one enemy, so widening the swing would do nothing.
-	if stats.arc and (weaponStats.thrust or weaponStats.single) then
+	-- Only a swing has an arc to widen; a thrust is a line and a single-target blow picks one enemy.
+	if stats.arc and (WeaponRules.framework(weaponStats).hit ~= "Arc" or weaponStats.thrust or weaponStats.single) then
 		return false
 	end
 	-- A bomb bursts where it lands, so there is nothing to bounce.
 	if stats.bounces and weaponStats.bomb then
 		return false
 	end
+	-- Nothing to multiply on a weapon that doesn't push (Concussive adds its own, so it still fits).
+	-- A pull (Hook Crossbow) isn't a knock: pushing harder would weaken it.
+	local knockback = WeaponRules.link(weaponStats, 1).knockback
+	if stats.knockback and (knockback < 0 or (knockback == 0 and not stats.knockbackAdd)) then
+		return false
+	end
 	return stats.frameworks == nil or table.find(stats.frameworks, weaponStats.framework) ~= nil
 end
 
--- True when a Specialization fits trap form `form`.
+-- True when a thread fits trap form `form`: a Rare names it, a Common fits any form it would change.
 function PerkRules.fitsForm(perk: Types.PerkId, form: Types.DefenseId): boolean
 	local stats, defense = Config.PERKS[perk], Config.DEFENSES[form]
-	if not stats or not defense or stats.kind ~= "Specialization" then
+	if not stats or not defense or not onTrap(stats) then
+		return false
+	elseif stats.kind == "Rare" then
+		return table.find(stats.forms or {}, form) ~= nil
+	end
+	local tower = defense.kind == "Tower"
+	local striker = defense.damage > 0
+	local summon = defense.kind == "Summon"
+	if
+		(stats.damage and not striker)
+		or (stats.bonus and (not striker or summon))
+		or (stats.cooldown and (defense.cooldown <= 0 or defense.kind == "Aura" or defense.decoy))
+		or (stats.reach and (defense.reach <= 0 or defense.kind == "Block" or defense.decoy))
+		or (stats.knockback and defense.knockback <= 0)
+		or (stats.hp and not defense.smashable)
+		or (stats.leavesRadius and not defense.leaves)
+		or ((stats.pierce or stats.prey or stats.headroom) and not tower)
+	then
 		return false
 	end
-	if stats.families and not table.find(stats.families, defense.family) then
-		return false
+	if stats.stacks then
+		local gives = defense.status ~= nil
+			or defense.statusCycle ~= nil
+			or Config.ELEMENT_STATUS[defense.element] ~= nil
+		return gives and striker
 	end
-	return stats.forms == nil or table.find(stats.forms, form) ~= nil
+	return true
 end
 
--- True when `set` can take `card` now: it fits the `weapon` or a trap form in `traps`, its slot is free, and
+-- How many of `set`'s weapon threads work on `weapon`. Others go dormant and free their slot until swapped back.
+local function weaponCount(set: PerkSet, weapon: Types.WeaponId): number
+	local count = 0
+	for _, owned in set.threads do
+		if PerkRules.fitsWeapon(owned, weapon) then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- True when `set` can take `card` now: it fits the `weapon` or a trap form in `traps`, its item has a free slot, and
 -- nobody (for a Dare, the team in `dares`) has it already.
 function PerkRules.fits(
 	set: PerkSet,
@@ -117,42 +178,27 @@ function PerkRules.fits(
 	local stats = Config.PERKS[card.perk]
 	if not stats then
 		return false
-	elseif stats.kind == "Specialization" then
-		local form = card.form
-		if form == nil or not table.find(traps, form) or not PerkRules.fitsForm(card.perk, form) then
+	elseif stats.kind == "Dare" then
+		return card.form == nil and not table.find(dares, card.perk)
+	elseif stats.applies == "You" then
+		return card.form == nil and not table.find(set.boons, card.perk)
+	end
+	local form = card.form
+	if form then
+		if not table.find(traps, form) or not PerkRules.fitsForm(card.perk, form) then
 			return false
 		end
 		local specs = set.specs[form] or {}
-		if stats.inscription then
-			for _, owned in specs :: { Types.PerkId } do
-				if Config.PERKS[owned].inscription then
-					return false
-				end
-			end
-		end
-		return #specs < Config.PERK_SPECS_PER_FORM and not table.find(specs, card.perk)
-	elseif card.form ~= nil then
-		return false
-	elseif stats.kind == "Boon" then
-		return not table.find(set.boons, card.perk)
-	elseif stats.kind == "Dare" then
-		return not table.find(dares, card.perk)
+		return #specs < Config.THREAD_SLOTS and not table.find(specs, card.perk)
 	end
-	if not PerkRules.fitsWeapon(card.perk, weapon) then
-		return false
-	end
-	-- Dormant threads (from another weapon) still hold their slot.
-	for _, owned in set.threads do
-		if threadSlot(Config.PERKS[owned]) == threadSlot(stats) then
-			return false
-		end
-	end
-	return true
+	return PerkRules.fitsWeapon(card.perk, weapon)
+		and not table.find(set.threads, card.perk)
+		and weaponCount(set, weapon) < Config.THREAD_SLOTS
 end
 
--- Up to `count` (default Config.PERK_CARDS) cards for `set`, each a different perk that `fits`: perks are drawn
--- evenly, then a Specialization's trap form among the ones it fits. Perks in `skip` are left out (Dares already
--- dealt to a teammate this round, cards already in hand).
+-- Up to `count` (default Config.PERK_CARDS) thread cards for `set`, each a different thread that `fits`: each card is
+-- Rare with chance Config.THREAD_RARE_CHANCE (a Common when no Rare fits, and the other way round), then a thread is
+-- drawn evenly and a place for it among the items it fits. Perks in `skip` are left out.
 function PerkRules.roll(
 	set: PerkSet,
 	dares: { Types.PerkId },
@@ -162,55 +208,79 @@ function PerkRules.roll(
 	skip: { Types.PerkId }?,
 	count: number?
 ): { PerkCard }
-	local options: { { PerkCard } } = {}
+	local commons: { { PerkCard } } = {}
+	local rares: { { PerkCard } } = {}
 	for _, perk in ids do
-		if skip and table.find(skip, perk) then
+		local stats = Config.PERKS[perk]
+		if stats.kind == "Dare" or (skip and table.find(skip, perk)) then
 			continue
 		end
 		local cards: { PerkCard } = {}
-		if Config.PERKS[perk].kind == "Specialization" then
-			for _, form in traps do
-				local card = { perk = perk, form = form }
-				if PerkRules.fits(set, dares, card, weapon, traps) then
-					table.insert(cards, card)
-				end
+		for _, form in traps do
+			local card = { perk = perk, form = form }
+			if PerkRules.fits(set, dares, card, weapon, traps) then
+				table.insert(cards, card)
 			end
-		elseif PerkRules.fits(set, dares, { perk = perk }, weapon, traps) then
+		end
+		if PerkRules.fits(set, dares, { perk = perk }, weapon, traps) then
 			table.insert(cards, { perk = perk })
 		end
 		if #cards > 0 then
-			table.insert(options, cards)
+			table.insert(if stats.kind == "Rare" then rares else commons, cards)
 		end
 	end
-	local hand = {}
-	while #hand < (count or Config.PERK_CARDS) and #options > 0 do
-		local cards = table.remove(options, random:NextInteger(1, #options)) :: { PerkCard }
+	local hand: { PerkCard } = {}
+	while #hand < (count or Config.PERK_CARDS) and (#commons > 0 or #rares > 0) do
+		local wantRare = random:NextNumber() < Config.THREAD_RARE_CHANCE
+		local from = if (wantRare and #rares > 0) or #commons == 0 then rares else commons
+		local cards = table.remove(from, random:NextInteger(1, #from)) :: { PerkCard }
 		table.insert(hand, cards[random:NextInteger(1, #cards)])
 	end
 	return hand
 end
 
+-- Up to `count` different Dares for the backs of a hand: those the team doesn't have yet, not in `skip`, drawn evenly.
+function PerkRules.rollDares(
+	dares: { Types.PerkId },
+	random: Random,
+	skip: { Types.PerkId }?,
+	count: number
+): { PerkCard }
+	local free: { Types.PerkId } = {}
+	for _, perk in ids do
+		local listed = skip ~= nil and table.find(skip, perk) ~= nil
+		if Config.PERKS[perk].kind == "Dare" and not table.find(dares, perk) and not listed then
+			table.insert(free, perk)
+		end
+	end
+	local backs: { PerkCard } = {}
+	while #backs < count and #free > 0 do
+		table.insert(backs, { perk = table.remove(free, random:NextInteger(1, #free)) :: Types.PerkId })
+	end
+	return backs
+end
+
 -- Adds `card` to `set` (call `fits` first). Dares go to the team, not the set.
 function PerkRules.take(set: PerkSet, card: PerkCard)
 	local stats = Config.PERKS[card.perk]
-	if stats.kind == "Specialization" and card.form then
+	if stats.kind == "Dare" then
+		return
+	elseif stats.applies == "You" then
+		table.insert(set.boons, card.perk)
+	elseif card.form then
 		local specs = set.specs[card.form] or {}
 		set.specs[card.form] = specs
 		table.insert(specs, card.perk)
-	elseif stats.kind == "Boon" then
-		table.insert(set.boons, card.perk)
-	elseif isThread(stats) then
+	else
 		table.insert(set.threads, card.perk)
 	end
 end
 
--- Cheat mode: removes `card` from `set` if it's there, else adds it, making room in its slot (a thread replaces the
--- one in its slot, a Specialization the form's oldest, an Inscription the form's Inscription). False when it doesn't
--- fit `weapon` or its form.
+-- Cheat mode: removes `card` from `set` if it's there, else adds it, making room on its item (the oldest thread there
+-- goes). False when it doesn't fit `weapon` or its form.
 function PerkRules.toggle(set: PerkSet, card: PerkCard, weapon: Types.WeaponId): boolean
-	local stats = Config.PERKS[card.perk]
 	local form = card.form
-	if stats.kind == "Specialization" and form and PerkRules.fitsForm(card.perk, form) then
+	if form and PerkRules.fitsForm(card.perk, form) then
 		local specs = set.specs[form] or {}
 		set.specs[form] = specs
 		local at = table.find(specs, card.perk)
@@ -218,47 +288,48 @@ function PerkRules.toggle(set: PerkSet, card: PerkCard, weapon: Types.WeaponId):
 			table.remove(specs, at)
 			return true
 		end
-		for index = #specs, 1, -1 do
-			if stats.inscription and Config.PERKS[specs[index]].inscription then
-				table.remove(specs, index)
-			end
-		end
-		if #specs >= Config.PERK_SPECS_PER_FORM then
+		if #specs >= Config.THREAD_SLOTS then
 			table.remove(specs, 1)
 		end
 		table.insert(specs, card.perk)
 		return true
 	elseif form == nil and PerkRules.fitsWeapon(card.perk, weapon) then
-		local had = table.find(set.threads, card.perk) ~= nil
-		for index = #set.threads, 1, -1 do
-			if threadSlot(Config.PERKS[set.threads[index]]) == threadSlot(stats) then
-				table.remove(set.threads, index)
+		local at = table.find(set.threads, card.perk)
+		if at then
+			table.remove(set.threads, at)
+			return true
+		end
+		if weaponCount(set, weapon) >= Config.THREAD_SLOTS then
+			for index, owned in set.threads do
+				if PerkRules.fitsWeapon(owned, weapon) then
+					table.remove(set.threads, index)
+					break
+				end
 			end
 		end
-		if not had then
-			table.insert(set.threads, card.perk)
-		end
+		table.insert(set.threads, card.perk)
 		return true
 	end
 	return false
 end
 
--- "Cleave" or "HairTrigger@SpringPad".
+-- "Sharpened" or "Sharpened@SpringPad".
 function PerkRules.encodeCard(card: PerkCard): string
 	return if card.form then `{card.perk}@{card.form}` else card.perk
 end
 
--- The card `text` names, or nil unless it is a known perk (with a known trap form for a Specialization only).
+-- The card `text` names, or nil unless it is a known perk (with a known trap form only for a thread that goes on one).
 function PerkRules.decodeCard(text: string): PerkCard?
 	local perk, form = string.match(text, "^([%w]+)@([%w]+)$")
 	perk = perk or string.match(text, "^[%w]+$")
 	local stats = perk and Config.PERKS[perk]
 	if not perk or not stats then
 		return nil
-	elseif (stats.kind == "Specialization") ~= (form ~= nil) or (form and not Config.DEFENSES[form]) then
-		return nil
+	elseif form then
+		return if Config.DEFENSES[form] and onTrap(stats) then { perk = perk, form = form } else nil
 	end
-	return { perk = perk, form = form }
+	local plain = stats.kind == "Dare" or stats.applies == "You" or onWeapon(stats)
+	return if plain then { perk = perk } else nil
 end
 
 function PerkRules.encodeCards(cards: { PerkCard }): string
@@ -283,7 +354,29 @@ function PerkRules.decodeCards(value: unknown): { PerkCard }
 	return cards
 end
 
--- Every perk in `set` as cards, threads first, then Specializations by form, then Boons.
+-- The backs of `count` cards from an attribute, by card (nil where a card has no Dare on its back).
+function PerkRules.decodeBacks(value: unknown, count: number): { [number]: PerkCard }
+	local parts = if typeof(value) == "string" then string.split(value, ",") else {}
+	local backs: { [number]: PerkCard } = {}
+	for index = 1, count do
+		local card = parts[index] and PerkRules.decodeCard(parts[index])
+		if card and Config.PERKS[card.perk].kind == "Dare" then
+			backs[index] = card
+		end
+	end
+	return backs
+end
+
+-- Backs for an attribute (a blank where a card has none, so places line up).
+function PerkRules.encodeBacks(backs: { PerkCard }, count: number): string
+	local parts = {}
+	for index = 1, count do
+		parts[index] = if backs[index] then PerkRules.encodeCard(backs[index]) else ""
+	end
+	return table.concat(parts, ",")
+end
+
+-- Every perk in `set` as cards, threads first, then trap threads by form, then the player's own Commons.
 function PerkRules.cardsOf(set: PerkSet): { PerkCard }
 	local cards = {}
 	for _, perk in set.threads do
@@ -330,25 +423,26 @@ function PerkRules.decodeIds(value: unknown): { Types.PerkId }
 	return list
 end
 
--- The threads in `set` that work on `weapon` (the rest stay dormant).
+-- The threads in `set` that work on `weapon` (the rest stay dormant), at most Config.THREAD_SLOTS of them.
 function PerkRules.activeThreads(set: PerkSet, weapon: Types.WeaponId): { PerkStats }
 	local active = {}
 	for _, perk in set.threads do
-		if PerkRules.fitsWeapon(perk, weapon) then
+		if PerkRules.fitsWeapon(perk, weapon) and #active < Config.THREAD_SLOTS then
 			table.insert(active, Config.PERKS[perk])
 		end
 	end
 	return active
 end
 
--- An attack's numbers after `threads`: damage and interval multiplied, Arc weapons (`arc` > 0) wider,
+-- An attack's numbers after `threads`: damage, interval (by `interval` and `cooldown`) and range multiplied, Arc weapons (`arc` > 0) wider,
 -- knockback multiplied then raised, lift raised. Strike times stay. While `moving` (Finisher's Momentum is on),
 -- its thread shortens the interval too.
 function PerkRules.weaponLink(link: Types.WeaponLink, threads: { PerkStats }, moving: boolean?): Types.WeaponLink
 	local result = table.clone(link)
 	for _, thread in threads do
 		result.damage *= thread.damage or 1
-		result.interval *= thread.interval or 1
+		result.interval *= (thread.interval or 1) * (thread.cooldown or 1)
+		result.range *= thread.reach or 1
 		if moving and thread.momentum then
 			result.interval *= thread.momentum.interval
 		end
@@ -372,7 +466,7 @@ function PerkRules.strikeStatuses(threads: { PerkStats }): { Types.StatusId }
 	return list
 end
 
--- The element an Infusion adds to an attack's last strike, if any.
+-- The element thread's element, added to an attack's last strike, if any.
 function PerkRules.infusion(threads: { PerkStats }): Types.Element?
 	for _, thread in threads do
 		if thread.element then
@@ -386,30 +480,40 @@ end
 -- or skidding and whether it is large (DefenseRules.isLarge).
 export type HitTarget = { hpShare: number, has: (Types.StatusId) -> boolean, knocked: boolean, large: boolean }
 
--- The damage multiplier `threads` give a hit on `target`.
-function PerkRules.hitBonus(threads: { PerkStats }, target: HitTarget): number
+local function bonusApplies(bonus: Types.PerkBonus, target: HitTarget): boolean
+	if bonus.against == "LowHp" then
+		return target.hpShare <= (bonus.threshold or 0)
+	elseif bonus.against == "Knocked" then
+		return target.knocked
+	elseif bonus.against == "Large" then
+		return target.large
+	end
+	for _, status in bonus.statuses or {} :: { Types.StatusId } do
+		if target.has(status) then
+			return true
+		end
+	end
+	return false
+end
+
+-- The damage multiplier `bonuses` give a hit on `target` (a trap's `bonuses`; `hitBonus` for a weapon's).
+function PerkRules.bonusFor(bonuses: { Types.PerkBonus }?, target: HitTarget): number
 	local multiplier = 1
-	for _, thread in threads do
-		local bonus = thread.bonus
-		if not bonus then
-			continue
-		end
-		local applies = false
-		if bonus.against == "LowHp" then
-			applies = target.hpShare <= (bonus.threshold or 0)
-		elseif bonus.against == "Knocked" then
-			applies = target.knocked
-		elseif bonus.against == "Large" then
-			applies = target.large
-		else
-			local statuses: { Types.StatusId } = bonus.statuses or {}
-			for _, status in statuses do
-				applies = applies or target.has(status)
-			end
-		end
-		multiplier *= if applies then bonus.value else bonus.otherwise or 1
+	for _, bonus in bonuses or {} :: { Types.PerkBonus } do
+		multiplier *= if bonusApplies(bonus, target) then bonus.value else bonus.otherwise or 1
 	end
 	return multiplier
+end
+
+-- The damage multiplier `threads` give a hit on `target`.
+function PerkRules.hitBonus(threads: { PerkStats }, target: HitTarget): number
+	local bonuses = {}
+	for _, thread in threads do
+		if thread.bonus then
+			table.insert(bonuses, thread.bonus)
+		end
+	end
+	return PerkRules.bonusFor(bonuses, target)
 end
 
 -- A weapon hit's crit chance on `target` with `threads` (Config.CRIT, Precision), the damage multiplier a crit
@@ -497,9 +601,72 @@ function PerkRules.momentum(threads: { PerkStats }): Types.PerkMomentum?
 	return nil
 end
 
--- A trap's stats after its Specializations `specs`: damage, cooldown, reach and HP multiplied, knockback and
--- lift multiplied, its status replaced, an extra status and stacks added, surface radius, chain reach and pierce
--- raised (never below 0). A copy.
+-- Every hit blast `threads` have.
+function PerkRules.blasts(threads: { PerkStats }): { Types.PerkBlast }
+	local list = {}
+	for _, thread in threads do
+		if thread.blast then
+			table.insert(list, thread.blast)
+		end
+	end
+	return list
+end
+
+-- The first kill blast in `threads`, if any.
+function PerkRules.killBlast(threads: { PerkStats }): Types.PerkBlast?
+	for _, thread in threads do
+		if thread.killBlast then
+			return thread.killBlast
+		end
+	end
+	return nil
+end
+
+-- The first echo in `threads`, if any.
+function PerkRules.echo(threads: { PerkStats }): Types.PerkEcho?
+	for _, thread in threads do
+		if thread.echo then
+			return thread.echo
+		end
+	end
+	return nil
+end
+
+-- The damage multiplier of attack number `count` (from 1) under `threads`' every-nth bonuses.
+function PerkRules.nthDamage(threads: { PerkStats }, count: number): number
+	local multiplier = 1
+	for _, thread in threads do
+		local nth = thread.everyNth
+		if nth and count % nth.count == 0 then
+			multiplier *= nth.damage
+		end
+	end
+	return multiplier
+end
+
+-- Every surface trail `threads` have.
+function PerkRules.trails(threads: { PerkStats }): { Types.PerkTrail }
+	local list = {}
+	for _, thread in threads do
+		if thread.trail then
+			table.insert(list, thread.trail)
+		end
+	end
+	return list
+end
+
+-- The HP `threads` heal the player per kill.
+function PerkRules.killHeal(threads: { PerkStats }): number
+	local heal = 0
+	for _, thread in threads do
+		heal += thread.killHeal or 0
+	end
+	return heal
+end
+
+-- A trap's stats after its threads `specs`: damage, cooldown, reach and HP multiplied, knockback and lift
+-- multiplied, its status replaced or added to, stacks, surface, chains, shots and the thread behaviours (Types.PerkStats
+-- says each) added. A copy.
 function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }): Types.DefenseStats
 	if #specs == 0 then
 		return stats
@@ -512,7 +679,7 @@ function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }
 		end
 		result.damage *= spec.damage or 1
 		if result.boltDamage then
-			result.boltDamage *= spec.damage or 1
+			result.boltDamage *= (spec.damage or 1) * (spec.boltDamage or 1)
 		end
 		result.cooldown *= spec.cooldown or 1
 		result.knockback *= spec.knockback or 1
@@ -541,12 +708,72 @@ function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }
 		if spec.split then
 			result.split = (result.split or 0) + spec.split
 		end
-		if result.leavesRadius and spec.leavesRadius then
+		if spec.leaves then
+			result.leaves = spec.leaves
+			result.leavesRadius = math.max(result.leavesRadius or 0, spec.leavesRadius or 4)
+		elseif result.leavesRadius and spec.leavesRadius then
 			result.leavesRadius = math.max(0, result.leavesRadius + spec.leavesRadius)
 		end
-		if result.chain and spec.chain then
-			result.chain = math.max(0, result.chain + spec.chain)
+		if spec.chain then
+			result.chain = math.max(0, (result.chain or 0) + spec.chain)
 		end
+		if spec.chainAny then
+			result.chainNeeds = nil
+		end
+		if spec.element then
+			result.element = spec.element
+		end
+		if spec.volley then
+			result.volley = (result.volley or 1) + spec.volley
+		end
+		if spec.splash then
+			result.splash = (result.splash or 0) + spec.splash
+		end
+		if result.targets and spec.targets then
+			result.targets += spec.targets
+		end
+		if spec.returns then
+			result.returns = true
+		end
+		if result.boltEvery and spec.boltEvery then
+			result.boltEvery = math.max(1, result.boltEvery + spec.boltEvery)
+		end
+		if spec.fullSmall then
+			result.smallDamage = nil
+		end
+		if spec.bonus then
+			local bonuses = table.clone(result.bonuses or {})
+			table.insert(bonuses, spec.bonus)
+			result.bonuses = bonuses
+		end
+		result.killBlast = spec.killBlast or result.killBlast
+		if result.heal and spec.heal then
+			result.heal *= spec.heal
+		end
+		if result.bounties and spec.bounties then
+			result.bounties += spec.bounties
+		end
+		if result.bountyCoins and spec.bountyCoins then
+			result.bountyCoins *= spec.bountyCoins
+		end
+		if spec.resistBuff then
+			result.resistBuff = (result.resistBuff or 0) + spec.resistBuff
+		end
+		if result.cooldownCut and spec.cooldownCut then
+			result.cooldownCut += spec.cooldownCut
+		end
+		result.damageBuff = spec.damageBuff or result.damageBuff
+		result.crystalPower = spec.crystalPower or result.crystalPower
+		if result.gnomeLife and spec.gnomeLife then
+			result.gnomeLife += spec.gnomeLife
+		end
+		result.gnomeArmor = spec.gnomeArmor or result.gnomeArmor
+		result.gnomeExtra = (result.gnomeExtra or 0) + (spec.gnomeExtra or 0)
+		result.gnomeAura = spec.gnomeAura or result.gnomeAura
+		result.gnomeStatus = spec.gnomeStatus or result.gnomeStatus
+		result.gnomeBlast = spec.gnomeBlast or result.gnomeBlast
+		result.decoyPulse = spec.decoyPulse or result.decoyPulse
+		result.decoyBlast = spec.decoyBlast or result.decoyBlast
 		if spec.headroom then
 			result.headroom = (result.headroom or 0) + spec.headroom
 		end
@@ -583,6 +810,13 @@ local WEAPON_SHOWN: { { stat: Types.StatId, unit: string, get: (link: Types.Weap
 		end,
 	},
 	{
+		stat = "Range",
+		unit = "",
+		get = function(link)
+			return link.range
+		end,
+	},
+	{
 		stat = "Knockback",
 		unit = "",
 		get = function(link)
@@ -599,7 +833,7 @@ local WEAPON_SHOWN: { { stat: Types.StatId, unit: string, get: (link: Types.Weap
 }
 
 -- The numbers `card` changes, before and after (UpgradeRules.value each): a thread on `weapon`'s first attack,
--- a Specialization on its trap form at `tier` with the player's `specs` for it already in. Boons, Dares and
+-- or on its trap form at `tier` with the player's `specs` for it already in. Your own Commons, Dares and
 -- conditional bonuses list none (`rows` adds theirs).
 function PerkRules.effects(
 	card: PerkCard,
@@ -608,7 +842,7 @@ function PerkRules.effects(
 	tier: number?
 ): { UpgradeRules.Change }
 	local stats = Config.PERKS[card.perk]
-	if stats.kind == "Specialization" and card.form then
+	if card.form then
 		local base = UpgradeRules.stats(card.form, tier or 0)
 		if not base then
 			return {}
@@ -619,7 +853,7 @@ function PerkRules.effects(
 		return UpgradeRules.diff(PerkRules.specialize(base, had), PerkRules.specialize(base, with))
 	end
 	local weaponStats = weapon and Config.WEAPONS[weapon]
-	if not isThread(stats) or not weaponStats then
+	if not onWeapon(stats) or not weaponStats then
 		return {}
 	end
 	local link = WeaponRules.link(weaponStats, 1)
@@ -703,15 +937,15 @@ local function plainRows(stats: PerkStats): { Row }
 	multiplied("Damage", stats.damage)
 	multiplied("Clock", stats.interval, true)
 	multiplied("Clock", stats.cooldown, true)
+	multiplied("Range", stats.reach)
 	added("Swing", stats.arc, "°")
 	multiplied("Knockback", stats.knockback)
-	-- A Specialization's knockback multiplies its lift too.
-	if stats.kind == "Specialization" then
+	-- A trap thread's knockback multiplies its lift too.
+	if stats.applies == "Trap" or stats.forms then
 		multiplied("Launch", stats.knockback)
 	end
 	added("Knockback", stats.knockbackAdd)
 	added("Launch", stats.lift)
-	multiplied("Range", stats.reach)
 	multiplied("Heart", stats.hp)
 	added("Area", stats.leavesRadius, if math.abs(stats.leavesRadius or 0) == 1 then " stud" else " studs")
 	added("Chain", stats.chain, " studs")
@@ -722,7 +956,7 @@ local function plainRows(stats: PerkStats): { Row }
 	return rows
 end
 
--- The statuses a perk adds (every strike or hit, or an Infusion's last hit) and what they lead to: a status that
+-- The statuses a perk adds (every strike or hit, or an element thread's last hit) and what they lead to: a status that
 -- becomes another at full stacks (Chilled to Frozen) and the combos its element sets off.
 local function statusRows(stats: PerkStats): { Row }
 	local rows: { Row } = {}
@@ -748,7 +982,7 @@ local function statusRows(stats: PerkStats): { Row }
 	return rows
 end
 
--- What a perk does only sometimes (bonuses, crits, hunters, arcs, marks), a Boon's buff and coins and a Dare's
+-- What a perk does only sometimes (bonuses, crits, hunters, arcs, marks), your own Commons' buff and coins and a Dare's
 -- cost and pay.
 local function conditionalRows(stats: PerkStats): { Row }
 	local rows: { Row } = {}
@@ -819,7 +1053,6 @@ local function conditionalRows(stats: PerkStats): { Row }
 		end
 		add("Damage", percent(prey.damage), "Gain", tags)
 		add("AimFirst", "", "Gain", tags)
-		add("Damage", percent(prey.otherwise), "Cost", nil, "others")
 	end
 	local buff = stats.buff
 	if buff and buff.kind == "Speed" then
@@ -827,7 +1060,7 @@ local function conditionalRows(stats: PerkStats): { Row }
 	elseif buff and buff.kind == "Resistance" then
 		add("Shield", `+{share(buff.value)}`, "Gain")
 	end
-	if stats.kind == "Boon" and stats.coins then
+	if stats.applies == "You" and stats.coins then
 		add("Coin", plus(stats.coins), "Gain")
 	elseif stats.kind == "Dare" then
 		-- What the enemies get, a Skull before each.
@@ -953,9 +1186,18 @@ end
 
 local TONE_ORDER: { [RowTone]: number } = { Gain = 1, Cost = 2, Info = 3 }
 
+-- The numbers a thread card changes on its item, before and after, as rows (empty when it has none to show).
+function PerkRules.changeRows(card: PerkCard, weapon: Types.WeaponId?, specs: { Types.PerkId }?, tier: number?): { Row }
+	local rows: { Row } = {}
+	for _, change in PerkRules.effects(card, weapon, specs, tier) do
+		table.insert(rows, row(change.stat, UpgradeRules.value(change), "Gain"))
+	end
+	return rows
+end
+
 -- A card's rows: what it changes on `weapon` or its trap form (`effects`, before and after) when there's one to
 -- show it on, else its plain changes as percentages and amounts; the statuses it adds; what it does only
--- sometimes; a Boon's buff and coins and a Dare's cost and pay; sorted gains, costs (a Dare's first), info, then
+-- sometimes; your own Commons' buff and coins and a Dare's cost and pay; sorted gains, costs (a Dare's first), info, then
 -- Pairs.
 function PerkRules.rows(card: PerkCard, weapon: Types.WeaponId?, specs: { Types.PerkId }?, tier: number?): { Row }
 	local stats = Config.PERKS[card.perk]
@@ -966,7 +1208,7 @@ function PerkRules.rows(card: PerkCard, weapon: Types.WeaponId?, specs: { Types.
 			local tone: RowTone = if UpgradeRules.helps(change) then "Gain" else "Cost"
 			table.insert(rows, row(change.stat, UpgradeRules.value(change), tone))
 		end
-	elseif stats.kind ~= "Boon" and stats.kind ~= "Dare" then
+	elseif stats.kind ~= "Dare" and stats.applies ~= "You" then
 		rows = plainRows(stats)
 	end
 	for _, list in { statusRows(stats), conditionalRows(stats) } do

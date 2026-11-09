@@ -11,7 +11,7 @@
 -- Workspace[BuildRules.DEFENSES_FOLDER] with BuildRules.ATTR, tagged DefenseRules.TAG and their kind, which
 -- binds their behavior (Components/Trap, Components/Tower; a Block with `damage` is also a Trap, pricking enemies
 -- that touch it; hits go through `strike`, surfaces left behind through
--- `leave`). A defense's Specs (its owner's Specializations for its form, PerkService) change its stats in
+-- `leave`). A defense's Specs (its owner's threads for its form, PerkService) change its stats in
 -- the components (PerkRules.specialize) and here, its zone and max HP too. `nearTrap` finds working traps
 -- (Finisher's Momentum). Every change to a defense's cooldown or power is a defense modifier by source (`modify`,
 -- or `modifyAll` for every defense: Overclock; ModifierRules), read through `cooldown`, `off` and `strike`. Enemies that attack defenses find them through `targets` (never blocking ones)
@@ -577,10 +577,34 @@ function DefenseService.strike(
 		multiplier *= stats.smallDamage or 1
 	end
 	multiplier *= PerkRules.preyDamage(stats.prey, enemy.tags)
+	if stats.bonuses then
+		multiplier *= PerkRules.bonusFor(stats.bonuses, {
+			hpShare = enemy.hp / enemy.maxHp,
+			has = function(status: Types.StatusId): boolean
+				return EnemyService.hasStatus(enemy.instance, status)
+			end,
+			knocked = EnemyService.isKnocked(enemy.instance),
+			large = large,
+		})
+	end
 	if stats.damage > 0 then
 		multiplier *= EnemyService.takeKillbox(enemy.instance)
 	end
-	if EnemyService.hit(enemy.instance, stats.damage * multiplier, stats.element, stats.piercesArmor, credit) then
+	local dealt = stats.damage * multiplier
+	if EnemyService.hit(enemy.instance, dealt, stats.element, stats.piercesArmor, credit) then
+		-- A thread's kill blast: part of the hit to whoever stands around it.
+		local blast = stats.killBlast
+		if blast then
+			local count = 0
+			for _, other in EnemyService.snapshot() do
+				local offset = other.position - enemy.position
+				local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - other.radius
+				if other.instance ~= enemy.instance and gap <= blast.radius and count < Config.THREAD_BLAST_MAX then
+					count += 1
+					EnemyService.hit(other.instance, dealt * blast.share, stats.element, stats.piercesArmor, credit)
+				end
+			end
+		end
 		return
 	end
 	local statuses: { Types.StatusId } = table.clone(
@@ -966,7 +990,7 @@ function DefenseService.start(
 		end
 	end, DefenseService.daze)
 	WeaponService.setNearTrap(DefenseService.nearTrap)
-	-- A new Specialization reaches every one of the player's defenses of that form (PerkRules.ATTR.Specs).
+	-- A new thread reaches every one of the player's defenses of that form (PerkRules.ATTR.Specs).
 	-- Its zone and max HP follow first, so Trap and Tower reload both on the Specs change.
 	PerkService.onSpecs(function(player, form)
 		local specs = PerkService.specs(player, form)

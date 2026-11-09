@@ -51,7 +51,7 @@ Remotes.NAMES = table.freeze({
 	"RequestPlaceTray",
 	-- () Build phase, at a shop stall: buy the team's Core Patch (ShopRules.patchProblem).
 	"RequestCorePatch",
-	-- (card) Perk phase: take card `card` (1 to Config.PERK_CARDS) of the ones dealt to you (PerkService).
+	-- (card, back) Perk phase: take card `card` (1 to Config.PERK_CARDS) dealt to you, its Dare if `back` (PerkService).
 	"RequestPickPerk",
 	-- (moment) Report a moment an offer may show at (OfferRules.MOMENTS); the server decides whether it does.
 	"RequestOfferMoment",
@@ -122,7 +122,7 @@ Remotes.NAMES = table.freeze({
 	"RequestMarkSeen",
 	-- (tool) Test builds, testers only (TestRules): use Test panel tool `tool` (a TestRules.TOOLS id or WIPE).
 	"RequestTestTool",
-	-- (card: PerkRules.encodeCard) Test builds, match, cheat mode only: adds a weapon thread or Specialization, or
+	-- (card: PerkRules.encodeCard) Test builds, match, cheat mode only: adds a weapon or trap thread, or
 	-- removes it if the player has it (PerkRules.toggle).
 	"RequestCheatPerk",
 	-- Server to client only: (dummy: Model, amount, element, crit, status, knocked) a lobby training dummy took a

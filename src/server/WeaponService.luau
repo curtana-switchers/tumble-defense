@@ -11,7 +11,7 @@
 -- enemy its first one hit (WeaponRules.track). Damage is raised by the player's Damage buff (BuffService) and the weapon's level (FormLevels); a
 -- strike's status goes on every enemy it hits.
 -- The player's weapon threads (PerkService, PerkRules) change the attack's numbers, add statuses to every
--- strike, an Infusion's element hit to the last one, bonus damage per enemy, Livewire's and Ricochet's arcs,
+-- strike, an element thread's hit to the last one, bonus damage per enemy, Livewire's and Ricochet's arcs,
 -- Penetration (a Ray shot goes on through more enemies), Killbox Mark (targets.primeKillbox), Spellbreaker
 -- (targets.interrupt, once per its cooldown) and Finisher's Momentum (a kill near a working trap,
 -- `setNearTrap`, speeds attacks up; MomentumUntil). A Thrown weapon's strike flies out, bounces from enemy to
@@ -68,6 +68,8 @@ export type Targets = {
 	primeKillbox: (instance: Folder, seconds: number, bonus: number) -> (),
 	interrupt: (instance: Folder) -> boolean,
 	knock: (instance: Folder, velocity: Vector3, credit: Types.Credit?) -> boolean,
+	-- Leaves a surface under a point (the match's SurfaceService; none in the lobby).
+	leave: ((position: Vector3, surface: Types.SurfaceKind, radius: number, credit: Types.Credit?) -> ())?,
 }
 
 export type Hooks = {
@@ -89,8 +91,12 @@ type Holder = {
 	-- The last attack's chain step and server time (WeaponRules.chainStep).
 	step: number?,
 	attackedAt: number,
-	-- When each arc (PerkRules.arcs) may arc again.
+	-- When each arc (PerkRules.arcs), hit blast and surface trail may go again.
 	arcReadyAt: { [Types.PerkArc]: number },
+	blastReadyAt: { [Types.PerkBlast]: number },
+	trailReadyAt: { [Types.PerkTrail]: number },
+	-- Counts the attacks made, for an every-nth thread.
+	attackCount: number,
 	-- Server time Finisher's Momentum ends.
 	momentumUntil: number,
 	-- Server time Spellbreaker may cut a cast short again.
@@ -172,6 +178,9 @@ function WeaponService.add(player: Player, weapon: Types.WeaponId)
 		nextAttackAt = 0,
 		attackedAt = 0,
 		arcReadyAt = {},
+		blastReadyAt = {},
+		trailReadyAt = {},
+		attackCount = 0,
 		momentumUntil = 0,
 		spellbreakAt = 0,
 		thrownOut = false,
@@ -338,6 +347,13 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 	local killbox = PerkRules.killbox(threads)
 	local momentum = PerkRules.momentum(threads)
 	local spellbreak = PerkRules.spellbreak(threads)
+	local blasts = PerkRules.blasts(threads)
+	local killBlast = PerkRules.killBlast(threads)
+	local echo = PerkRules.echo(threads)
+	local trails = PerkRules.trails(threads)
+	local killHeal = PerkRules.killHeal(threads)
+	holder.attackCount += 1
+	local nthDamage = PerkRules.nthDamage(threads, holder.attackCount)
 	holder.step, holder.attackedAt = chainStep, time
 	-- Counted from the schedule, not the arrival, so early packets never raise the rate.
 	holder.nextAttackAt = math.max(holder.nextAttackAt, time) + link.interval
@@ -351,16 +367,34 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		if at < (holder.arcReadyAt[chosen] or 0) then
 			return
 		end
-		local nearest: Body?, nearestDistance = nil, chosen.radius
+		local nearby: { { body: Body, distance: number } } = {}
 		for _, body in targets.bodies(at) do
 			local distance = (body.position - from.position).Magnitude - body.radius - from.radius
-			if body.instance ~= from.instance and distance <= nearestDistance then
-				nearest, nearestDistance = body, distance
+			if body.instance ~= from.instance and distance <= chosen.radius then
+				table.insert(nearby, { body = body, distance = distance })
 			end
 		end
-		if nearest then
+		table.sort(nearby, function(a, b)
+			return a.distance < b.distance
+		end)
+		for index = 1, math.min(#nearby, chosen.count or 1) do
 			holder.arcReadyAt[chosen] = at + chosen.cooldown
-			targets.hit(nearest.instance, damage * chosen.share, chosen.element or link.element, nil, credit)
+			targets.hit(nearby[index].body.instance, damage * chosen.share, chosen.element or link.element, nil, credit)
+		end
+	end
+
+	-- A blast at `from`: `damage` shared to the others within `radius` (at most Config.THREAD_BLAST_MAX).
+	local function blastAround(from: Body, damage: number, blast: Types.PerkBlast, at: number)
+		local count = 0
+		for _, body in targets.bodies(at) do
+			local distance = (body.position - from.position).Magnitude - body.radius
+			if body.instance ~= from.instance and distance <= blast.radius then
+				count += 1
+				if count > Config.THREAD_BLAST_MAX then
+					return
+				end
+				targets.hit(body.instance, damage * blast.share, link.element, nil, credit)
+			end
 		end
 	end
 
@@ -375,7 +409,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 	-- One enemy hit by a strike, knocked away from `from`, taking `share` of the damage (Penetration).
 	local function land(body: Body, step: Types.WeaponStrike, last: boolean, from: Vector3, share: number?)
 		local instance = body.instance
-		local damage = link.damage * hooks.buff(player, "Damage") * level * (share or 1)
+		local damage = link.damage * hooks.buff(player, "Damage") * level * nthDamage * (share or 1)
 		local function has(status: Types.StatusId): boolean
 			return targets.hasStatus(instance, status)
 		end
@@ -405,15 +439,43 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			targets.showCrit(instance)
 		end
 		local killed = targets.hit(instance, dealt, link.element, nil, credit)
+		local hitAt = now()
 		for _, chosen in arcing do
-			arc(chosen, body, dealt, now())
+			arc(chosen, body, dealt, hitAt)
+		end
+		for _, blast in blasts do
+			if hitAt >= (holder.blastReadyAt[blast] or 0) then
+				holder.blastReadyAt[blast] = hitAt + (blast.cooldown or 0)
+				blastAround(body, dealt, blast, hitAt)
+			end
+		end
+		for _, trail in trails do
+			local leave = targets.leave
+			if leave and hitAt >= (holder.trailReadyAt[trail] or 0) then
+				holder.trailReadyAt[trail] = hitAt + trail.cooldown
+				leave(body.position, trail.surface, trail.radius, credit)
+			end
 		end
 		if killed then
+			if killBlast then
+				blastAround(body, dealt, killBlast, hitAt)
+			end
+			if killHeal > 0 and player.Character then
+				local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+				if humanoid and humanoid.Health > 0 then
+					humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + killHeal)
+				end
+			end
 			if momentum and nearTrap(body.position, momentum.radius) then
 				holder.momentumUntil = now() + momentum.seconds
 				player:SetAttribute(WeaponRules.ATTR.MomentumUntil, holder.momentumUntil)
 			end
 			return
+		end
+		if echo then
+			task.delay(echo.delay, function()
+				targets.hit(instance, dealt * echo.share, link.element, nil, credit)
+			end)
 		end
 		if stats.marks then
 			targets.mark(instance, stats.marks)

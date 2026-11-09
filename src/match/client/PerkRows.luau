@@ -32,9 +32,12 @@ local ROW_GAP = 3
 
 local PerkRows = {}
 
--- A held card's tip: its icon and name over its rows as sentences.
-function PerkRows.tip(icon: string, title: string, rows: { PerkRules.Row }): IconTips.Tip
+-- A held card's tip: its icon and name over its plain `line` (if given) and its rows as sentences.
+function PerkRows.tip(icon: string, title: string, rows: { PerkRules.Row }, line: string?): IconTips.Tip
 	local lines = {}
+	if line then
+		table.insert(lines, { text = line, color = COLOR.Cream })
+	end
 	for _, row in rows do
 		table.insert(lines, { text = `• {PerkRules.sentence(row)}`, color = TONE_COLOR[row.tone] })
 	end

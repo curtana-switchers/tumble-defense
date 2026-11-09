@@ -1,8 +1,8 @@
 --!strict
 -- The perks view: every perk the player holds for the run, in the build and combat phases: shown while Z is held,
 -- or toggled by the match menu's Perks button (MatchHud) and closed the same way or on its Close button.
--- A scrolling list in sections: the weapon's threads (Techniques, Infusions, Synergies; ones the current weapon
--- can't use marked idle), trap Specializations by form, run Boons, and the team's Dares (MatchState). Each row
+-- A scrolling list in sections: the weapon's threads (ones the current weapon can't use marked idle), trap threads,
+-- the player's own Commons, and the team's Dares (MatchState). Each row
 -- has its kind's badge (PerkMenu.KIND_COLOR, Icons), name, what it goes on and its rows (PerkRules.rows
 -- as percentages, in words with icons by PerkRows as on the perk cards; held, all of them: IconTips). It frees the
 -- cursor while opened by its button (CameraController.setMenuOpen; held, it doesn't) and closes when the HUD hides.
@@ -54,10 +54,10 @@ local function sectionsFor(set: Types.PerkSet, dares: { Types.PerkId }, weapon: 
 	local weaponName = if weapon then Config.WEAPONS[weapon].displayName else "Weapon"
 	local threads, specs, boons, team = {}, {}, {}, {}
 	for _, card in PerkRules.cardsOf(set) do
-		local kind = Config.PERKS[card.perk].kind
+		local stats = Config.PERKS[card.perk]
 		if card.form then
 			table.insert(specs, { perk = card.perk, target = Config.DEFENSES[card.form].displayName, idle = false })
-		elseif kind == "Boon" then
+		elseif stats.applies == "You" then
 			table.insert(boons, { perk = card.perk, target = "You", idle = false })
 		else
 			local idle = weapon ~= nil and not PerkRules.fitsWeapon(card.perk, weapon)
@@ -75,7 +75,7 @@ local function sectionsFor(set: Types.PerkSet, dares: { Types.PerkId }, weapon: 
 		{
 			{ title = `Weapon · {weaponName}`, entries = threads },
 			{ title = "Traps", entries = specs },
-			{ title = "Run boons", entries = boons },
+			{ title = "You", entries = boons },
 			{ title = "Team Dares", entries = team },
 		}
 	do
@@ -178,10 +178,16 @@ local function makeRow(list: Instance, order: number, entry: Entry)
 	stack.Parent = row
 	local rows = PerkRows.new(stack, "Rows")
 	rows.frame.Size = UDim2.fromScale(1, 0)
+	rows.frame.LayoutOrder = 2
+	local sentence = Ui.label(stack, "Line", stats.line, "Small")
+	sentence.Size = UDim2.fromScale(1, 0)
+	sentence.AutomaticSize = Enum.AutomaticSize.Y
+	sentence.TextXAlignment = Enum.TextXAlignment.Left
+	sentence.LayoutOrder = 1
 	local perkRows = PerkRules.rows({ perk = entry.perk })
 	rows.set(perkRows)
 	IconTips.hold(row, function()
-		return PerkRows.tip(stats.kind, stats.displayName, perkRows)
+		return PerkRows.tip(stats.kind, stats.displayName, perkRows, stats.line)
 	end)
 	row.Parent = list
 end

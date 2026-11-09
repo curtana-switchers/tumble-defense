@@ -1,11 +1,12 @@
 --!strict
 -- Each match player's perks for the run (PerkRules) and the team's Dares. After a won round MatchService opens
--- the Perk phase and `deal`s every player Config.PERK_CARDS cards that fit their weapon or a defense form they placed (no two players get
--- the same Dare in one round); RequestPickPerk chooses one (again to change it), and `finish` takes each choice, a
--- random card for anyone who didn't. A Boon applies at once (a permanent BuffService buff, or coins), a Dare joins the team's list
--- (`dareSpawn`, `dareReward`), a weapon thread changes attacks (`threads`, WeaponService) and a Specialization
--- every one of the player's defenses of that form (`specs`, `onSpecs` for DefenseService). A Boon whose buff
--- wouldn't raise the player's (Speed Boots beat Spring Step) isn't dealt.
+-- the Perk phase and `deal`s every player Config.PERK_CARDS threads that fit their weapon or a defense form they placed,
+-- each card with a random Dare on its back (so a player is offered six things); RequestPickPerk chooses one side of one
+-- card (again to change it), and `finish` takes each choice, a random thread for anyone who didn't (never a Dare), or
+-- that card's thread when a teammate took the same Dare first. A player's own Common applies at once (a permanent
+-- BuffService buff, or coins), a Dare joins the team's list (`dareSpawn`, `dareReward`), a weapon thread changes attacks
+-- (`threads`, WeaponService) and a trap thread every one of the player's defenses of that form (`specs`, `onSpecs` for
+-- DefenseService). One of the player's own Commons whose buff wouldn't raise theirs (Speed Boots beat Spring Step) isn't dealt.
 -- No perk rerolls or extra cards are sold (2026-11-04 review).
 -- Clients read the Perks, PerkOffers and PerkPicked player attributes and MatchState's
 -- Dares (PerkRules.ATTR).
@@ -30,10 +31,13 @@ local ATTR = PerkRules.ATTR
 
 type Holder = {
 	set: Types.PerkSet,
+	-- The threads on the cards' fronts, and the Dare on the back of each (fewer once Dares run out).
 	offers: { Types.PerkCard },
+	backs: { Types.PerkCard },
 	picked: boolean,
-	-- The offer chosen so far: taken by `finish`, so it can be changed until then.
+	-- The card chosen so far and whether its back (Dare): taken by `finish`, so it can be changed until then.
 	choice: number?,
+	choiceBack: boolean,
 }
 
 -- The player's weapon and placed defense forms (WeaponService, DefenseService.formsOf), and the match's round for analytics.
@@ -53,6 +57,10 @@ local specsListener: ((player: Player, form: Types.DefenseId) -> ())?
 
 local function show(player: Player, holder: Holder)
 	player:SetAttribute(ATTR.Perks, PerkRules.encodeSet(holder.set))
+	player:SetAttribute(
+		ATTR.PerkBacks,
+		if #holder.offers > 0 then PerkRules.encodeBacks(holder.backs, #holder.offers) else nil
+	)
 	player:SetAttribute(ATTR.PerkOffers, if #holder.offers > 0 then PerkRules.encodeCards(holder.offers) else nil)
 	player:SetAttribute(ATTR.PerkPicked, if holder.picked then true else nil)
 end
@@ -63,7 +71,7 @@ function PerkService.add(player: Player, set: Types.PerkSet?)
 		return
 	end
 	-- Joining mid-pick: no cards this round, so they count as picked (`deal` and `finish` reset it).
-	local holder = { set = set or PerkRules.newSet(), offers = {}, picked = true }
+	local holder = { set = set or PerkRules.newSet(), offers = {}, backs = {}, picked = true, choiceBack = false }
 	holders[player] = holder
 	show(player, holder)
 end
@@ -94,11 +102,11 @@ local function take(player: Player, holder: Holder, card: Types.PerkCard): boole
 	if stats.buff then
 		BuffService.add(player, `Perk:{card.perk}`, stats.buff.kind, stats.buff.value)
 	end
-	if stats.coins and stats.kind == "Boon" then
+	if stats.coins and stats.applies == "You" then
 		EconomyService.give(player, stats.coins, `Perk:{card.perk}`)
 	end
 	holder.picked = true
-	holder.offers = {}
+	holder.offers, holder.backs = {}, {}
 	show(player, holder)
 	if card.form and specsListener then
 		specsListener(player, card.form)
@@ -108,20 +116,13 @@ local function take(player: Player, holder: Holder, card: Types.PerkCard): boole
 	return true
 end
 
--- Perks not to deal `player`: Dares in a teammate's hand and Boons their buffs already match.
+-- Perks not to deal `player`: their own Commons whose buffs they already match.
 local function skipFor(player: Player): { Types.PerkId }
 	local skip = {}
-	for other, holder in holders do
-		for _, card in holder.offers do
-			if other ~= player and Config.PERKS[card.perk].kind == "Dare" then
-				table.insert(skip, card.perk)
-			end
-		end
-	end
 	for _, perk in PerkRules.IDS do
 		local stats = Config.PERKS[perk]
 		if
-			stats.kind == "Boon"
+			stats.applies == "You"
 			and stats.buff
 			and BuffService.strongest(player, stats.buff.kind) >= stats.buff.value
 		then
@@ -131,11 +132,11 @@ local function skipFor(player: Player): { Types.PerkId }
 	return skip
 end
 
--- New cards for `player`.
-local function rollFor(player: Player, holder: Holder): { Types.PerkCard }
+-- New threads for `player`, and the Dares for their backs.
+local function rollFor(player: Player, holder: Holder): ({ Types.PerkCard }, { Types.PerkCard })
 	local weapon, traps = loadoutOf(player)
 	if not weapon then
-		return {}
+		return {}, {}
 	end
 	local skip = skipFor(player)
 	if pool then
@@ -145,7 +146,8 @@ local function rollFor(player: Player, holder: Holder): { Types.PerkCard }
 			end
 		end
 	end
-	return PerkRules.roll(holder.set, dares, weapon, traps, random, skip)
+	local offers = PerkRules.roll(holder.set, dares, weapon, traps, random, skip)
+	return offers, PerkRules.rollDares(dares, random, skip, #offers)
 end
 
 -- Deals only perks in `perks` from now on (the tutorial match: safe, plain choices). Call before the first deal.
@@ -153,20 +155,21 @@ function PerkService.curate(perks: { Types.PerkId })
 	pool = perks
 end
 
--- Deals each of `players` their cards for this round. A player with nothing left to take gets none and counts
+-- Deals each of `players` their cards for this round (a Dare can sit on more than one player's card; the first to
+-- take it gets it). A player with nothing left to take gets none and counts
 -- as picked.
 function PerkService.deal(players: { Player })
 	for _, holder in holders do
-		holder.offers = {}
+		holder.offers, holder.backs = {}, {}
 	end
 	for _, player in players do
 		local holder = holders[player]
 		if not holder then
 			continue
 		end
-		holder.offers = rollFor(player, holder)
+		holder.offers, holder.backs = rollFor(player, holder)
 		holder.picked = #holder.offers == 0
-		holder.choice = nil
+		holder.choice, holder.choiceBack = nil, false
 		show(player, holder)
 	end
 end
@@ -184,7 +187,8 @@ function PerkService.pickedCount(players: { Player }): number
 end
 
 -- Ends the round's picks: each player takes the card they chose, anyone who didn't (or whose choice no longer fits) a
--- random card of theirs that still fits.
+-- random thread of theirs that still fits (never a Dare). A chosen Dare a teammate already took falls back to that card's
+-- thread.
 function PerkService.finish(players: { Player })
 	for _, player in players do
 		local holder = holders[player]
@@ -192,14 +196,19 @@ function PerkService.finish(players: { Player })
 			continue
 		end
 		local offers = holder.offers
-		local choice = holder.choice and offers[holder.choice]
-		holder.choice = nil
-		local done = choice ~= nil and take(player, holder, choice)
+		local index = holder.choice
+		local front = index and offers[index]
+		local back = if index and holder.choiceBack then holder.backs[index] else nil
+		holder.choice, holder.choiceBack = nil, false
+		local done = back ~= nil and take(player, holder, back)
+		if not done and front then
+			done = take(player, holder, front)
+		end
 		while not done and #offers > 0 do
 			local card = table.remove(offers, random:NextInteger(1, #offers)) :: Types.PerkCard
 			done = take(player, holder, card)
 		end
-		holder.offers = {}
+		holder.offers, holder.backs = {}, {}
 		holder.picked = false
 		show(player, holder)
 	end
@@ -211,14 +220,14 @@ function PerkService.threads(player: Player, weapon: Types.WeaponId): { Types.Pe
 	return if holder then PerkRules.activeThreads(holder.set, weapon) else {}
 end
 
--- `player`'s Specializations on trap form `form`, comma-separated (nil = none), for a defense's Specs.
+-- `player`'s threads on trap form `form`, comma-separated (nil = none), for a defense's Specs.
 function PerkService.specs(player: Player, form: Types.DefenseId): string?
 	local holder = holders[player]
 	local specs = holder and holder.set.specs[form]
 	return if specs and #specs > 0 then table.concat(specs, ",") else nil
 end
 
--- Calls `listener` when `player` takes a Specialization for `form`.
+-- Calls `listener` when `player` takes a thread for `form`.
 function PerkService.onSpecs(listener: (player: Player, form: Types.DefenseId) -> ())
 	specsListener = listener
 end
@@ -256,14 +265,19 @@ function PerkService.start(
 )
 	state, loadoutOf, roundOf = matchState, loadout, round
 	state:SetAttribute(ATTR.Dares, "")
-	RemoteService.listen("RequestPickPerk", { Validate.integer(1, Config.PERK_CARDS) }, function(player, index)
-		local holder = holders[player]
-		local card = holder and holder.offers[index :: number]
-		if holder and card and canPick(player) then
-			holder.choice, holder.picked = index :: number, true
-			show(player, holder)
+	-- A card and which side of it; the back needs a Dare there.
+	RemoteService.listen(
+		"RequestPickPerk",
+		{ Validate.integer(1, Config.PERK_CARDS), Validate.boolean() },
+		function(player, index, back)
+			local holder = holders[player]
+			local card = holder and holder.offers[index :: number]
+			if holder and card and canPick(player) and (not back or holder.backs[index :: number] ~= nil) then
+				holder.choice, holder.choiceBack, holder.picked = index :: number, back :: boolean, true
+				show(player, holder)
+			end
 		end
-	end)
+	)
 	-- Cheat mode's Threads tab (SandboxMenu).
 	if Config.TEST_BUILD then
 		RemoteService.listen("RequestCheatPerk", { Validate.string(64, 1) }, function(player, text)

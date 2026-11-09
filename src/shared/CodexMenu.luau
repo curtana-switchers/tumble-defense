@@ -69,7 +69,7 @@ local ICONS: { Group } = {
 		title = "MATCH STATS",
 		icons = { "Slam", "Juggle", "Pit", "Combo", "Status", "Control", "Assist", "Down", "Hurt" },
 	},
-	{ title = "PERKS", icons = { "Technique", "Infusion", "Synergy", "Specialization", "Boon", "Dare" } },
+	{ title = "PERKS", icons = { "Common", "Rare", "Dare", "Boon", "Synergy" } },
 	{
 		title = "MENUS",
 		icons = {
@@ -187,7 +187,7 @@ local STRATEGIES: { Group } = {
 			{
 				icon = "Skull",
 				name = "Swarms",
-				text = "Many small enemies. Area traps, Cleave and knocks into pits clear them cheaply",
+				text = "Many small enemies. Area traps, wide swings and knocks into pits clear them cheaply",
 			},
 		},
 	},

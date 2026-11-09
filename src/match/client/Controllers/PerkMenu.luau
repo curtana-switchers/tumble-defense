@@ -1,19 +1,20 @@
 --!strict
--- The perk card pick (phase Perk), full screen (phone-first, Ui.fullScreen): the cards PerkService dealt this
--- player (PerkOffers), side by side, each with
--- its kind (named on its ribbon, drawn on its badge: Icons), what it goes on, the slot it takes and its rows in
--- words with icons (PerkRules.rows drawn by PerkRows: numbers before and after for the player's weapon or their highest tier of
--- that trap; gains, costs, info, then what it pairs with). Click or tap a card, or press 1-3
--- (RequestPickPerk); on a touch screen a tap only marks a card and a Confirm button picks it. After the pick it shows
--- the chosen card, "Waiting for other players" and who is still picking (their PerkPicked attribute); picking
--- another card changes the choice until the others are done or the timer ends. A timer bar shows how
--- long is left (a random card is taken then) and how many have picked; the bottom row lists the player's perks.
--- Nothing is sold here (2026-11-04 review). A card's lines stack from its top and are cut at its bottom on a short
--- screen. Holding a card shows all its rows (IconTips; the hold doesn't pick it); while picking, the bottom row
--- says so over the player's perks.
+-- The perk card pick (phase Perk), full screen (phone-first, Ui.fullScreen): the threads PerkService dealt this player
+-- (PerkOffers) as trading cards, each with its rarity (Common or Rare: the ribbon, rim and colour), what it goes on and
+-- its slots, a picture, a big number, a plain sentence and the numbers it changes on that item, before and after.
+-- Touch screens and short ones get horizontal cards; a mouse with room gets vertical trading cards.
+-- Each card's Flip button turns it over to the Dare on its back (PerkBacks) and back again; a card with no Dare left
+-- has no button. A pick takes the side showing. Click or tap a card, or press 1-3 (RequestPickPerk); on a touch screen
+-- a tap only marks a card and a Confirm button picks it. After the pick it shows the chosen card, "Waiting for other
+-- players" and who is still picking (their PerkPicked attribute); picking another card or side changes the choice
+-- until the others are done or the timer ends. A timer bar shows how long is left (a random thread is taken then) and
+-- how many have picked; the bottom row lists the player's perks. Nothing is sold here (2026-11-04 review). A card's
+-- lines stack from its top and are cut at its bottom on a short screen. Holding a card shows all of it (IconTips; the
+-- hold doesn't pick it).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
@@ -30,6 +31,7 @@ local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local PerkRows = require(script.Parent.Parent.PerkRows)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local Thumbnail = require(ReplicatedStorage.Shared.Thumbnail)
 
 local ATTR = MatchRules.ATTR
 local PERK = PerkRules.ATTR
@@ -44,21 +46,34 @@ local TITLE_Y = 18
 local TITLE_HEIGHT = 24
 local TIMER_HEIGHT = 18
 local CARDS_Y = TITLE_Y + TITLE_HEIGHT + TIMER_HEIGHT + 8
-local RIBBON = 22
-local BADGE = 36
+local RIBBON = 24
+-- The horizontal card's picture, and how much of a vertical card's height its picture takes.
+local ART = 40
+local ART_VERTICAL = 0.3
+-- The Flip button: down the right of a horizontal card, across the bottom of a vertical one.
+local FLIP = 46
+-- A vertical card's width over its height, and the least height that gets vertical cards.
+local VERTICAL_ASPECT = 0.72
+local VERTICAL_MIN_HEIGHT = 250
 -- Room kept at a card's bottom for its "…".
 local MORE_HEIGHT = 18
 -- The touch screen's Confirm button, at the bottom row's right end.
 local CONFIRM_WIDTH = 150
+-- Half a flip, seconds.
+local FLIP_TIME = 0.1
 
+-- Each rarity's ribbon and badge colour; a card's own colour and the words on its ribbon.
 local KIND_COLOR: { [Types.PerkKind]: Color3 } = {
-	Technique = COLOR.Blue,
-	Infusion = COLOR.Combat,
-	Synergy = Color3.fromRGB(120, 80, 160),
-	Specialization = COLOR.Good,
-	Boon = COLOR.BrassDark,
+	Common = COLOR.Blue,
+	Rare = COLOR.Coin,
 	Dare = COLOR.Bad,
 }
+local CARD_COLOR: { [Types.PerkKind]: Color3 } = {
+	Common = COLOR.Wood,
+	Rare = Color3.fromRGB(104, 76, 24),
+	Dare = Color3.fromRGB(86, 34, 28),
+}
+local KIND_WORD: { [Types.PerkKind]: string } = { Common = "COMMON", Rare = "★ RARE", Dare = "DARE" }
 
 type CardView = {
 	button: TextButton,
@@ -66,11 +81,19 @@ type CardView = {
 	more: TextLabel,
 	ribbon: TextLabel,
 	slot: TextLabel,
-	badge: Frame,
+	art: Frame,
+	picture: ViewportFrame,
 	icon: Frame,
 	name: TextLabel,
 	target: TextLabel,
+	big: TextLabel,
+	line: TextLabel,
+	flip: TextButton,
 	rows: PerkRows.View,
+	-- Its place from the last layout, to come back to after a flip.
+	place: UDim2,
+	size: UDim2,
+	vertical: boolean,
 }
 
 local PerkMenu = {}
@@ -97,74 +120,134 @@ local function makeCard(panel: Frame, index: number): CardView
 	local slot = Ui.label(ribbon, "Slot", nil, "Small")
 	slot.AnchorPoint = Vector2.new(1, 0)
 	slot.Position = UDim2.new(1, -8, 0, 0)
-	slot.Size = UDim2.fromScale(0.5, 1)
+	slot.Size = UDim2.fromScale(0.6, 1)
 	slot.TextXAlignment = Enum.TextXAlignment.Right
-	local badge = Instance.new("Frame")
-	badge.Name = "Badge"
-	badge.Position = UDim2.fromOffset(Ui.PAD, RIBBON + 4)
-	badge.Size = UDim2.fromOffset(BADGE, BADGE)
-	badge.BackgroundColor3 = COLOR.WoodLight
-	badge.Parent = button
+	local art = Instance.new("Frame")
+	art.Name = "Art"
+	art.BackgroundColor3 = COLOR.WoodLight
+	art.Parent = button
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(1, 0)
-	corner.Parent = badge
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = art
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = COLOR.Brass
 	stroke.Thickness = 2
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = badge
-	local icon = Icons.make(badge, "Boon", 26)
+	stroke.Parent = art
+	local picture = Thumbnail.new(art)
+	picture.AnchorPoint = Vector2.new(0.5, 0.5)
+	picture.Position = UDim2.fromScale(0.5, 0.5)
+	picture.Size = UDim2.fromScale(1, 1)
+	local icon = Icons.make(art, "Common", 26)
 	icon.Position = UDim2.fromScale(0.5, 0.5)
-	-- Beside the badge: the name over what it goes on and the slot it takes.
-	local besideX = Ui.PAD + BADGE + Ui.GAP
 	local name = Ui.label(button, "Name", nil, "Heading")
-	name.Position = UDim2.fromOffset(besideX, RIBBON + 2)
-	name.Size = UDim2.new(1, -besideX - 4, 0, 22)
-	name.TextXAlignment = Enum.TextXAlignment.Left
 	name.TextWrapped = false
 	local target = Ui.label(button, "Target", nil, "Small")
-	target.Position = UDim2.fromOffset(besideX, RIBBON + 23)
-	target.Size = UDim2.new(1, -besideX - 4, 0, 18)
-	target.TextXAlignment = Enum.TextXAlignment.Left
 	target.TextWrapped = false
 	target.TextColor3 = COLOR.Brass
-	-- Under them, its rows.
+	local big = Ui.label(button, "Big", nil, "Title")
+	big.TextColor3 = COLOR.Coin
+	big.TextWrapped = false
+	local line = Ui.label(button, "Line", nil, "Small")
+	line.TextYAlignment = Enum.TextYAlignment.Top
+	line.TextXAlignment = Enum.TextXAlignment.Left
 	local rows = PerkRows.new(button, "Rows")
-	rows.frame.Position = UDim2.fromOffset(Ui.PAD, RIBBON + BADGE + 4)
-	rows.frame.Size = UDim2.new(1, -2 * Ui.PAD, 0, 0)
 	local more = Ui.label(button, "More", "…", "Heading")
 	more.AnchorPoint = Vector2.new(1, 1)
-	more.Position = UDim2.new(1, -Ui.PAD, 1, 0)
 	more.Size = UDim2.fromOffset(30, MORE_HEIGHT)
 	more.TextColor3 = COLOR.Brass
 	more.TextXAlignment = Enum.TextXAlignment.Right
+	local flip = Ui.button(button, "Flip", "Flip")
+	Ui.text(flip, "Small")
 	return {
 		button = button,
 		more = more,
 		ribbon = ribbon,
 		slot = slot,
-		badge = badge,
+		art = art,
+		picture = picture,
 		icon = icon,
 		name = name,
 		target = target,
+		big = big,
+		line = line,
+		flip = flip,
 		rows = rows,
+		place = UDim2.new(),
+		size = UDim2.new(),
+		vertical = false,
 	}
 end
 
--- What a card goes on and the slot line under it, for a player with `set` and `weapon`.
-local function describe(card: Types.PerkCard, set: Types.PerkSet, weapon: Types.WeaponId?): (string, string, string)
-	local stats = Config.PERKS[card.perk]
-	local weaponStats = weapon and Config.WEAPONS[weapon]
-	if stats.kind == "Specialization" and card.form then
-		local count = #(set.specs[card.form] or {})
-		return "Trap", Config.DEFENSES[card.form].displayName, `Specializations {count}/{Config.PERK_SPECS_PER_FORM}`
-	elseif stats.kind == "Boon" then
-		return "You", "Run boon", "Lasts the run"
-	elseif stats.kind == "Dare" then
-		return "Team", "Everyone faces it", "Lasts the run"
+-- A card's insides for `width` x `height`, sideways (phones) or as a tall trading card.
+local function arrange(view: CardView, width: number, height: number, vertical: boolean)
+	local pad = Ui.PAD
+	local top = RIBBON + 4
+	if vertical then
+		local artHeight = math.floor(height * ART_VERTICAL)
+		local artWidth = math.min(width - 2 * pad, artHeight * 1.6)
+		view.art.Position = UDim2.new(0.5, -artWidth / 2, 0, top)
+		view.art.Size = UDim2.fromOffset(artWidth, artHeight)
+		local y = top + artHeight + 4
+		for _, entry in { { view.name, 24 }, { view.target, 18 }, { view.big, 34 } } :: { { any } } do
+			local label = entry[1] :: TextLabel
+			label.Position = UDim2.fromOffset(pad, y)
+			label.Size = UDim2.new(1, -2 * pad, 0, entry[2])
+			label.TextXAlignment = Enum.TextXAlignment.Center
+			y += entry[2]
+		end
+		view.line.Position = UDim2.fromOffset(pad, y)
+		view.line.Size = UDim2.new(1, -2 * pad, 0, 36)
+		view.line.TextXAlignment = Enum.TextXAlignment.Center
+		view.rows.frame.Position = UDim2.fromOffset(pad, y + 38)
+		view.rows.frame.Size = UDim2.new(1, -2 * pad, 0, 0)
+		view.flip.Position = UDim2.new(0, pad, 1, -FLIP - pad)
+		view.flip.Size = UDim2.new(1, -2 * pad, 0, FLIP)
+		view.more.Position = UDim2.new(1, -pad, 1, -FLIP - pad)
+		return
 	end
-	local slot = if stats.kind == "Technique" then "Technique slot" else "Infusion or Synergy slot"
-	return "Weapon", if weaponStats then weaponStats.displayName else "Weapon", slot
+	local right = FLIP + pad
+	view.art.Position = UDim2.fromOffset(pad, top)
+	view.art.Size = UDim2.fromOffset(ART, ART)
+	local besideX = pad + ART + Ui.GAP
+	view.name.Position = UDim2.fromOffset(besideX, top - 2)
+	view.name.Size = UDim2.new(1, -besideX - right, 0, 22)
+	view.name.TextXAlignment = Enum.TextXAlignment.Left
+	view.target.Position = UDim2.fromOffset(besideX, top + 20)
+	view.target.Size = UDim2.new(1, -besideX - right, 0, 18)
+	view.target.TextXAlignment = Enum.TextXAlignment.Left
+	view.big.Position = UDim2.fromOffset(pad, top + ART + 2)
+	view.big.Size = UDim2.new(1, -pad - right, 0, 28)
+	view.big.TextXAlignment = Enum.TextXAlignment.Left
+	view.line.Position = UDim2.fromOffset(pad, top + ART + 30)
+	view.line.Size = UDim2.new(1, -pad - right, 0, 34)
+	view.line.TextXAlignment = Enum.TextXAlignment.Left
+	view.rows.frame.Position = UDim2.fromOffset(pad, top + ART + 66)
+	view.rows.frame.Size = UDim2.new(1, -pad - right, 0, 0)
+	view.flip.Position = UDim2.new(1, -FLIP - 4, 0, RIBBON + 4)
+	view.flip.Size = UDim2.new(0, FLIP, 1, -RIBBON - 8)
+	view.more.Position = UDim2.new(1, -right, 1, 0)
+end
+
+-- What a card goes on and its slot text, for a player with `set` and `weapon`.
+local function describe(card: Types.PerkCard, set: Types.PerkSet, weapon: Types.WeaponId?): (string, string)
+	local stats = Config.PERKS[card.perk]
+	if stats.kind == "Dare" then
+		return "Everyone faces it", "Team"
+	elseif stats.applies == "You" then
+		return "For you", "Whole run"
+	end
+	local slots = Config.THREAD_SLOTS
+	if card.form then
+		return Config.DEFENSES[card.form].displayName, `{#(set.specs[card.form] or {})}/{slots} slots`
+	end
+	local used = 0
+	for _, owned in set.threads do
+		if weapon and PerkRules.fitsWeapon(owned, weapon) then
+			used += 1
+		end
+	end
+	return if weapon then Config.WEAPONS[weapon].displayName else "Weapon", `{used}/{slots} slots`
 end
 
 -- The highest tier of this player's placed defenses of `form` (0 = none placed).
@@ -183,11 +266,20 @@ local function placedTier(form: Types.DefenseId): number
 	return best
 end
 
--- A card's rows for this player.
-local function cardRows(card: Types.PerkCard, set: Types.PerkSet, weapon: Types.WeaponId?): { PerkRules.Row }
+-- A card's rows for this player: all of them for its hold tip, and the ones the card itself shows (a thread's numbers
+-- before and after, a Dare's costs and pay).
+local function cardRows(
+	card: Types.PerkCard,
+	set: Types.PerkSet,
+	weapon: Types.WeaponId?
+): ({ PerkRules.Row }, { PerkRules.Row })
 	local specs = card.form and set.specs[card.form]
 	local tier = if card.form then placedTier(card.form) else nil
-	return PerkRules.rows(card, weapon, specs, tier)
+	local all = PerkRules.rows(card, weapon, specs, tier)
+	local shown = if Config.PERKS[card.perk].kind == "Dare"
+		then all
+		else PerkRules.changeRows(card, weapon, specs, tier)
+	return all, shown
 end
 
 -- The player's perks in a line; threads their weapon can't use are marked idle.
@@ -198,7 +290,7 @@ local function perkLine(set: Types.PerkSet, weapon: Types.WeaponId?): string
 		local name = stats.displayName
 		if card.form then
 			name = `{name} ({Config.DEFENSES[card.form].displayName})`
-		elseif weapon and stats.kind ~= "Boon" and not PerkRules.fitsWeapon(card.perk, weapon) then
+		elseif weapon and stats.applies ~= "You" and not PerkRules.fitsWeapon(card.perk, weapon) then
 			name = `{name} (idle)`
 		end
 		table.insert(names, name)
@@ -237,7 +329,8 @@ function PerkMenu.start()
 	Ui.paint(confirm, COLOR.Good)
 	confirm.Visible = false
 
-	-- Lays the panel out (`size` panel pixels) for `count` cards.
+	-- Lays the panel out (`size` panel pixels) for `count` cards: vertical trading cards with a mouse and room, else
+	-- horizontal ones.
 	local size = Vector2.new(736, 276)
 	local laidOut = 0
 	local function layout(count: number)
@@ -247,7 +340,16 @@ function PerkMenu.start()
 		local cardHeight = rowY - Ui.GAP - CARDS_Y
 		trough.Size = UDim2.fromOffset(width - 2 * Ui.PAD, TIMER_HEIGHT)
 		for index, view in cards do
-			Ui.placeInRow(view.button, width, index, count, CARDS_Y, cardHeight)
+			local vertical = not Ui.touchOnly() and cardHeight >= VERTICAL_MIN_HEIGHT
+			local each = (width - 2 * Ui.PAD - (count - 1) * Ui.GAP) / count
+			local cardWidth = if vertical then math.min(each, cardHeight * VERTICAL_ASPECT) else each
+			local rowWidth = count * cardWidth + (count - 1) * Ui.GAP
+			local x = (width - rowWidth) / 2 + (index - 1) * (cardWidth + Ui.GAP)
+			view.place = UDim2.fromOffset(x, CARDS_Y)
+			view.size = UDim2.fromOffset(cardWidth, cardHeight)
+			view.button.Position, view.button.Size = view.place, view.size
+			view.vertical = vertical
+			arrange(view, cardWidth, cardHeight, vertical)
 		end
 		waiting.Position = UDim2.fromOffset(Ui.PAD, CARDS_Y)
 		waiting.Size = UDim2.fromOffset(width - 2 * Ui.PAD, cardHeight)
@@ -267,23 +369,41 @@ function PerkMenu.start()
 		layout(laidOut)
 	end)
 	layout(Config.PERK_CARDS)
+	-- A mouse plugged into a phone (or the reverse) switches the cards' shape.
+	Ui.onLayout(function()
+		layout(laidOut)
+	end)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- The cards last dealt (kept after a pick, which clears PerkOffers), the round they were for, and the one
-	-- this player chose.
+	-- The cards last dealt and the Dares on their backs (kept after a pick, which clears PerkOffers), the round they were
+	-- for, the card and side this player chose, and which cards show their backs.
 	local dealt: { Types.PerkCard } = {}
+	local backs: { [number]: Types.PerkCard } = {}
+	local flipped: { [number]: boolean } = {}
 	local dealtWave = 0
 	local chosen: number? = nil
+	local chosenBack = false
 	local chosenAt = 0
 	-- The card a tap marked, waiting for Confirm (touch screens).
 	local marked: number? = nil
 
+	-- The card or Dare showing on card `index`, if any.
+	local function shownOn(index: number): (Types.PerkCard?, boolean)
+		local back = backs[index]
+		if flipped[index] and back then
+			return back, true
+		end
+		return dealt[index], false
+	end
+
+	-- Picks the side showing on card `index`.
 	local function choose(index: number)
 		local wave = state:GetAttribute(ATTR.Wave) :: number? or 0
-		if gui.Enabled and dealtWave == wave and dealt[index] and chosen ~= index then
-			chosen, chosenAt = index, os.clock()
-			pickPerk:FireServer(index)
+		local card, back = shownOn(index)
+		if gui.Enabled and dealtWave == wave and card and (chosen ~= index or chosenBack ~= back) then
+			chosen, chosenBack, chosenAt = index, back, os.clock()
+			pickPerk:FireServer(index, back)
 			Sounds.play("PerkPick")
 		end
 	end
@@ -293,6 +413,26 @@ function PerkMenu.start()
 			marked = nil
 		end
 	end)
+	-- Turns card `index` over with a quick squeeze.
+	local function flipCard(index: number)
+		local view = cards[index]
+		if not backs[index] then
+			return
+		end
+		Sounds.play("PerkDeal")
+		local half = TweenInfo.new(FLIP_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		local place, wide = view.place, view.size
+		local thin = TweenService:Create(view.button, half, {
+			Position = place + UDim2.fromOffset(wide.X.Offset / 2, 0),
+			Size = UDim2.fromOffset(0, wide.Y.Offset),
+		})
+		thin.Completed:Once(function()
+			flipped[index] = not flipped[index]
+			TweenService:Create(view.button, TweenInfo.new(FLIP_TIME), { Position = view.place, Size = view.size })
+				:Play()
+		end)
+		thin:Play()
+	end
 	-- Each card's rows as last drawn, for its hold tip.
 	local shownRows: { { PerkRules.Row } } = {}
 	for index, view in cards do
@@ -301,18 +441,21 @@ function PerkMenu.start()
 				return
 			end
 			if Ui.touchOnly() then
-				marked = if index ~= chosen then index else nil
+				marked = if index ~= chosen or flipped[index] ~= chosenBack then index else nil
 			else
 				choose(index)
 			end
 		end)
+		view.flip.Activated:Connect(function()
+			flipCard(index)
+		end)
 		IconTips.hold(view.button, function()
-			local card = dealt[index]
+			local card = shownOn(index)
 			if not card then
 				return nil
 			end
 			local stats = Config.PERKS[card.perk]
-			return PerkRows.tip(stats.kind, stats.displayName, shownRows[index] or {})
+			return PerkRows.tip(stats.kind, stats.displayName, shownRows[index] or {}, stats.line)
 		end)
 	end
 	UserInputService.InputBegan:Connect(function(input, processed)
@@ -321,11 +464,14 @@ function PerkMenu.start()
 			choose(index)
 		end
 	end)
+	-- A new hand: all cards face up. (PerkBacks is set first, with PerkOffers just after.)
 	player:GetAttributeChangedSignal(PERK.PerkOffers):Connect(function()
 		local offers = PerkRules.decodeCards(player:GetAttribute(PERK.PerkOffers))
 		if #offers > 0 then
 			dealt, dealtWave, chosen = offers, state:GetAttribute(ATTR.Wave) :: number? or 0, nil
-			marked = nil
+			backs = PerkRules.decodeBacks(player:GetAttribute(PERK.PerkBacks), #offers)
+			flipped = {}
+			chosenBack, marked = false, nil
 			Sounds.play("PerkDeal")
 		end
 	end)
@@ -334,7 +480,8 @@ function PerkMenu.start()
 		local phase = state:GetAttribute(ATTR.Phase)
 		gui.Enabled = player:GetAttribute(ATTR.InMatch) == true and phase == "Perk"
 		if not gui.Enabled then
-			chosen, marked = nil, nil
+			chosen, marked, chosenBack = nil, nil, false
+			flipped = {}
 			return
 		end
 		local set = PerkRules.decodeSet(player:GetAttribute(PERK.Perks))
@@ -346,13 +493,20 @@ function PerkMenu.start()
 		local wave = state:GetAttribute(ATTR.Wave) :: number? or 0
 		local current = #dealt > 0 and dealtWave == wave
 		local done = picked or chosen ~= nil
-		local chosenCard = if chosen and current then dealt[chosen] else nil
-		local markedCard = if marked and current then dealt[marked] else nil
+		local chosenCard = nil
+		if chosen and current then
+			local back = backs[chosen]
+			chosenCard = if chosenBack and back then back else dealt[chosen]
+		end
+		local markedCard = nil
+		if marked and current then
+			markedCard = shownOn(marked)
+		end
 		title.Text = if markedCard
 			then `Tap Confirm to pick {Config.PERKS[markedCard.perk].displayName}`
 			elseif chosenCard then `You picked {Config.PERKS[chosenCard.perk].displayName}! Pick another to change it`
 			elseif done then "Waiting for other players"
-			else `Round {wave} cleared! Pick a perk for the rest of the run`
+			else `Round {wave} cleared! Pick a thread, or flip a card for its Dare`
 		local hasCards = current and (chosen ~= nil or not picked)
 		local count = math.max(#dealt, Config.PERK_CARDS)
 		if count ~= laidOut then
@@ -360,32 +514,62 @@ function PerkMenu.start()
 		end
 		hint.Visible = hasCards and not done
 		confirm.Visible = markedCard ~= nil and hasCards
-		local rimmed = marked or chosen
 		for index, view in cards do
-			local card = dealt[index]
+			local card, onBack = shownOn(index)
 			view.button.Visible = hasCards and card ~= nil
 			if not card or not hasCards then
 				continue
 			end
 			local stats = Config.PERKS[card.perk]
-			local side, target, slot = describe(card, set, weapon)
-			view.ribbon.Text = `{Ui.key(tostring(index))}{stats.kind}`
+			local target, slot = describe(card, set, weapon)
+			view.ribbon.Text = `{Ui.key(tostring(index))}{KIND_WORD[stats.kind]}`
 			view.ribbon.BackgroundColor3 = KIND_COLOR[stats.kind]
-			view.slot.Text = side
-			if view.icon:GetAttribute("Icon") ~= stats.kind then
-				Icons.paint(view.icon, stats.kind)
+			view.ribbon.TextColor3 = if stats.kind == "Rare" then COLOR.Ink else COLOR.Cream
+			view.slot.Text = slot
+			view.slot.TextColor3 = view.ribbon.TextColor3
+			-- A trap or weapon shows its picture; a Dare or a card for the player its icon.
+			local itemId = card.form or (if stats.applies ~= "You" and not onBack then weapon else nil)
+			view.picture.Visible = itemId ~= nil and Thumbnail.has(itemId)
+			if view.picture:GetAttribute("Shown") ~= itemId then
+				view.picture:SetAttribute("Shown", itemId)
+				if itemId then
+					Thumbnail.show(view.picture, itemId)
+				end
 			end
-			view.badge.BackgroundColor3 = KIND_COLOR[stats.kind]
+			view.icon.Visible = not view.picture.Visible
+			local icon: Icons.Kind = if stats.applies == "You" then "Boon" else stats.kind
+			if view.icon:GetAttribute("Icon") ~= icon then
+				Icons.paint(view.icon, icon)
+			end
 			view.name.Text = stats.displayName
-			view.target.Text = `{target} · {slot}`
-			shownRows[index] = cardRows(card, set, weapon)
-			view.rows.set(shownRows[index])
+			view.target.Text = target
+			view.big.Text = stats.big or "DARE"
+			view.big.TextColor3 = if onBack then COLOR.Warn else COLOR.Coin
+			view.line.Text = stats.line
+			-- A short card's back has no room for both: its costs and pay are the Dare's numbers.
+			local compact = onBack and not view.vertical
+			view.big.Visible = not compact
+			view.line.Visible = not compact
+			if not view.vertical then
+				view.rows.frame.Position = UDim2.fromOffset(Ui.PAD, RIBBON + 4 + ART + (if compact then 2 else 66))
+			end
+			local all, shown = cardRows(card, set, weapon)
+			shownRows[index] = all
+			view.rows.set(shown)
 			local bottom = view.button.AbsolutePosition.Y + view.button.AbsoluteSize.Y
 			view.more.Visible = view.rows.fit(bottom - view.more.AbsoluteSize.Y)
-			local isChosen = rimmed == index
-			Ui.highlight(view.button, isChosen)
-			view.button.BackgroundColor3 = if isChosen then COLOR.WoodLight else COLOR.Wood
-			view.button.BackgroundTransparency = if rimmed and not isChosen then 0.5 else 0
+			-- The Flip button says what's on the other side.
+			view.flip.Visible = backs[index] ~= nil
+			view.flip.Text = if onBack then "Back" else "Flip\nDare"
+			Ui.paint(view.flip, if onBack then COLOR.WoodLight else COLOR.Bad)
+			-- The marked or chosen side gets the bright rim and the others fade.
+			local isMarked = marked == index
+			local isChosen = chosen == index and chosenBack == onBack
+			local rim = isMarked or isChosen
+			local anyRim = marked ~= nil or chosen ~= nil
+			Ui.highlight(view.button, rim)
+			view.button.BackgroundColor3 = if rim then COLOR.WoodLight else CARD_COLOR[stats.kind]
+			view.button.BackgroundTransparency = if anyRim and not rim then 0.5 else 0
 		end
 		waiting.Visible = not hasCards
 		waiting.Text = if current then "Waiting for other players..." else "Nothing left to pick this round"

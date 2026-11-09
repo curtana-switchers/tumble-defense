@@ -1248,7 +1248,7 @@ function BuildController.start()
 			problem = problemText,
 		}
 		local center = BuildRules.footprintCFrame(grid, x, z, stats.size, 0).Position
-		-- With the player's Specializations for it, as the server places it (reach).
+		-- With the player's threads for it, as the server places it (reach).
 		local specs = PerkRules.decodeSet(player:GetAttribute(PerkRules.ATTR.Perks)).specs[id] or {}
 		local fitted = PerkRules.specialize(stats, specs)
 		local zone = DefenseRules.zone(grid, fitted, x, z, turns, groundAt)

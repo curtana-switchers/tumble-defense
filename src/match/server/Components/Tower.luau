@@ -40,7 +40,7 @@ end
 
 return function(instance: Instance): Types.Cleanup
 	local id = instance:GetAttribute(ATTR.Defense) :: string
-	-- Its tier's stats with its owner's Specializations (PerkRules.specialize).
+	-- Its tier's stats with its owner's threads (PerkRules.specialize).
 	local function load(): Types.DefenseStats?
 		local base = UpgradeRules.stats(id, UpgradeRules.tier(instance:GetAttribute(ATTR.Tier)))
 		return base and PerkRules.specialize(base, PerkRules.decodeIds(instance:GetAttribute(PerkRules.ATTR.Specs)))
@@ -51,7 +51,7 @@ return function(instance: Instance): Types.Cleanup
 		warn(`[Tower] {instance:GetFullName()} is not a placed defense`)
 		return function() end
 	end
-	-- Its stats and zone, reloaded on an upgrade or a new Specialization.
+	-- Its stats and zone, reloaded on an upgrade or a new thread.
 	local stats: Types.DefenseStats, zone: Types.Zone = foundStats, foundZone
 	local upgraded = instance:GetAttributeChangedSignal(ATTR.Tier):Connect(function()
 		stats = load() or stats
