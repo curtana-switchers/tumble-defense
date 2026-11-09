@@ -29,7 +29,6 @@ Each finished task bumps the version and gets a commit. Each verified milestone 
 
 ## M5: Maps and runs
 Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; difficulty tiers and maps per run decided at their tasks). Every new form comes with its icon, Codex entry, unlock and shop entry, threads it fits and TTK rows. Later: a Cog sink (maybe a lobby gamble) once Cogs pile up.
-- [ ] Build stages' looks (base, framing, structure; the 3 s timing is in, user 2026-11-08)
 - [ ] Funnel-into-one-lane option near the Core on 2+ lane maps (user 2026-11-08; with the new maps)
 - [ ] 🎮 Checkpoint: the new weapons
 - [ ] 🎮 Checkpoint: the new traps

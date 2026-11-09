@@ -27,6 +27,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
+local BuildStages = require(script.Parent.Parent.BuildStages)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
@@ -102,7 +103,6 @@ local HP_BAR_SIZE = UDim2.fromOffset(60, 8)
 local HP_COLOR = Color3.fromRGB(110, 220, 90)
 local HP_LOW_COLOR = Color3.fromRGB(240, 90, 60)
 local BROKEN_TRANSPARENCY = 0.55
-local BUILDING_TRANSPARENCY = 0.6
 -- How far a broken one tips over (radians) and how long that takes.
 local BROKEN_TILT = 1.35
 local BROKEN_TIME = 0.35
@@ -192,21 +192,13 @@ return function(instance: Instance): Types.Cleanup
 	end
 	local zone: Types.Zone = foundZone
 	local bodyPart = body
-	-- See-through while it builds (Config.BUILD_TIME; a stand-in until the build stages get their own look).
+	-- Base, framing and structure while it builds (Config.BUILD_TIME).
+	local stopBuilding: (() -> ())? = nil
 	local buildEnd = instance:GetAttribute(ATTR.BuildEnd)
-	local buildLeft = if typeof(buildEnd) == "number" then buildEnd - workspace:GetServerTimeNow() else 0
-	if buildLeft > 0 then
-		local solid: { [BasePart]: number } = {}
-		for _, part in instance:GetDescendants() do
-			if part:IsA("BasePart") and part.Transparency < BUILDING_TRANSPARENCY then
-				solid[part] = part.Transparency
-				part.Transparency = BUILDING_TRANSPARENCY
-			end
-		end
-		task.delay(buildLeft, function()
-			for part, transparency in solid do
-				part.Transparency = transparency
-			end
+	if typeof(buildEnd) == "number" and buildEnd > workspace:GetServerTimeNow() then
+		stopBuilding = BuildStages.play(instance, bodyPart, buildEnd, function(part, solid)
+			local faded = instance:GetAttribute(ATTR.Broken) == true and part.Name ~= "Pip"
+			return if faded then math.max(solid, BROKEN_TRANSPARENCY) else solid
 		end)
 	end
 	local element = Config.ELEMENT_COLORS[stats.element]
@@ -893,7 +885,8 @@ return function(instance: Instance): Types.Cleanup
 				for _, part in model:GetDescendants() do
 					if part:IsA("BasePart") and part ~= bodyPart and part.Name ~= "Pip" then
 						if clear[part] == nil then
-							clear[part] = part.Transparency
+							local solid = part:GetAttribute(BuildStages.SOLID)
+							clear[part] = if typeof(solid) == "number" then solid else part.Transparency
 						end
 						part.Transparency = if isBroken then math.max(clear[part], BROKEN_TRANSPARENCY) else clear[part]
 					end
@@ -963,6 +956,9 @@ return function(instance: Instance): Types.Cleanup
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Jam):Connect(showJam))
 
 	return function()
+		if stopBuilding then
+			stopBuilding()
+		end
 		for _, connection in connections do
 			connection:Disconnect()
 		end
