@@ -211,6 +211,26 @@ function BuildRules.footprintCFrame(grid: Types.Grid, x: number, z: number, size
 		* CFrame.Angles(0, rotation * math.pi / 2, 0)
 end
 
+-- The quarter turns `defense` is really placed at on `grid`: `rotation` for a form that `turns`, else one fixed
+-- orientation: on a wall its top (-Z, the way a head's brow points) as near straight up as the grid allows, so
+-- models stand upright; on floors and ceilings the grid's own.
+function BuildRules.placedRotation(grid: Types.Grid, defense: Types.DefenseStats, rotation: number): number
+	if defense.turns then
+		return rotation
+	end
+	if grid.surface ~= "Wall" then
+		return 0
+	end
+	local best, bestUp = 0, -math.huge
+	for turns = 0, 3 do
+		local up = (grid.cframe * CFrame.Angles(0, turns * math.pi / 2, 0)).LookVector.Y
+		if up > bestUp + 1e-3 then
+			best, bestUp = turns, up
+		end
+	end
+	return best
+end
+
 -- The defense's body: its CFrame (centered, standing off the face) and size.
 function BuildRules.bodyOf(
 	grid: Types.Grid,

@@ -670,6 +670,8 @@ export type DefenseStats = {
 	always: boolean?,
 	-- May be placed as a line of copies in one go (dragging, RequestPlaceLine).
 	line: boolean?,
+	-- The player picks its facing (Config.DEFENSES); otherwise BuildRules.placedRotation fixes it.
+	turns: boolean?,
 	-- Threads (PerkRules.specialize). Bonus damage on some hits (PerkRules.bonusFor), and a kill's burst.
 	bonuses: { PerkBonus }?,
 	killBlast: PerkBlast?,

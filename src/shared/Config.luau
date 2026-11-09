@@ -671,6 +671,8 @@ Config.MANAGE_ATTACK_PAUSE = 1
 -- effect reaches sideways from the footprint's middle, in studs. `upgrades` = tiers I-III (UpgradeRules): each
 -- one's cost and the stats it changes. `starter` = in the starter pool (LoadoutRules), else locked until unlocked.
 -- `price` = the base of its Cog unlock price (UNLOCK_PRICE), apart from `cost` in coins to place it. A defense with no `upgrades` never upgrades.
+-- `turns` = the player chooses which way it faces; only for forms whose facing changes what they hit. The rest
+-- place at one fixed orientation (BuildRules.placedRotation).
 Config.DEFENSES = {
 	-- Always in the loadout (no slot). Blocks and reroutes enemies; never attacked (no upgrades).
 	Barricade = {
@@ -721,6 +723,7 @@ Config.DEFENSES = {
 		knockback = 30,
 		lift = 50,
 		push = "Facing",
+		turns = true,
 		sound = "SpringBoing",
 		shot = "Striker",
 		upgrades = {
@@ -1492,6 +1495,7 @@ Config.DEFENSES = {
 		knockback = 55,
 		lift = 18,
 		push = "Facing",
+		turns = true,
 		sound = "WreckingSwoosh",
 		shot = "Swing",
 		upgrades = {

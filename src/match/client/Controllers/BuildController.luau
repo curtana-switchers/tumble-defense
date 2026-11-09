@@ -838,7 +838,9 @@ function BuildController.start()
 		end
 	end
 	local function turn(by: number)
-		rotation = (rotation + by) % 4
+		if selected and Config.DEFENSES[selected].turns then
+			rotation = (rotation + by) % 4
+		end
 	end
 	-- Starts a line at the aimed cell (or drops the one started).
 	local function startLine()
@@ -1167,6 +1169,7 @@ function BuildController.start()
 		if start then
 			pieces, turns = BuildRules.line(start.x, start.z, x, z, Config.LINE_MAX)
 		end
+		turns = BuildRules.placedRotation(grid, stats, turns)
 		-- Each piece's problem, paying for the ones before it that fit; the blocking ones' walk cells.
 		local problems: { [number]: Types.PlaceProblem } = {}
 		local walkCells: { number } = {}
@@ -1301,11 +1304,14 @@ function BuildController.start()
 			end
 			return if reaches then "Tap a spot, then Place" else "Won't reach the path · place anyway"
 		elseif stats.line then
-			return `{warning}Click to place · drag for a line · [R] turn`
+			return `{warning}Click to place · drag for a line`
 		end
-		return if reaches
+		if not reaches then
+			return "Won't reach the path · click to place anyway"
+		end
+		return if stats.turns
 			then "Click to place · [R] turn · [Q]/right-click cancel"
-			else "Won't reach the path · click to place anyway"
+			else "Click to place · [Q]/right-click cancel"
 	end
 
 	RunService.RenderStepped:Connect(function()
@@ -1489,7 +1495,7 @@ function BuildController.start()
 		end
 		hintLabel.Text = Ui.hint(hint)
 		placeButton.Visible = building and selected ~= nil
-		turnButton.Visible = placeButton.Visible
+		turnButton.Visible = placeButton.Visible and selected ~= nil and Config.DEFENSES[selected].turns == true
 		cancelButton.Visible = placeButton.Visible
 		lineButton.Visible = placeButton.Visible
 			and selectedSpot == nil

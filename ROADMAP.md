@@ -361,7 +361,7 @@ Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; diff
 - [ ] 🎮 Checkpoint: Castle Keep, checkpoints, the pads, difficulties and emblems
 - [ ] 🎮 Checkpoint: the new maps and flying enemies (then decide with the user: more maps toward 12, and when the Endless pad comes)
 - [x] 0.5.35.0 Threads redo (playtest 2026-11-05: "I don't really like any of the threads"): more of them, more desirable, designed with the user now every form is in; include minion upgrades such as armor and auras
-- [ ] 0.5.36.0 Review which traps need rotation; fix the rest to one orientation (after Threads, user 2026-11-08)
+- [x] 0.5.36.0 Review which traps need rotation; fix the rest to one orientation (after Threads, user 2026-11-08). Done: `turns` flag per form (Spring Pad, Swinging Log); `BuildRules.placedRotation` fixes the rest, upright on walls
 - [ ] 🤖 AI code review of M5
 - [ ] 🎮 User playtest of M5, then tag
 

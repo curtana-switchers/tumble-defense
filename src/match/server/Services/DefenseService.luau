@@ -187,6 +187,7 @@ function DefenseService.place(
 	if problem or not grid then
 		return nil
 	end
+	rotation = BuildRules.placedRotation(grid, stats, rotation)
 	local cframe, size = BuildRules.bodyOf(grid, stats, x, z, rotation)
 	local bodies = {}
 	for _, body in placed do
