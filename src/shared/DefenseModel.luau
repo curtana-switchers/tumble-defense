@@ -233,7 +233,8 @@ function DefenseModel.spinner(model: Model): ((angle: number) -> ())?
 			table.insert(rests, rest)
 		end
 	end
-	if #parts == 0 then
+	-- All or none: the model's parts can replicate over several frames, and a spinner built early turns only some.
+	if #parts < WHEEL_THORNS * 2 then
 		return nil
 	end
 	local frames: { CFrame } = table.create(#parts)

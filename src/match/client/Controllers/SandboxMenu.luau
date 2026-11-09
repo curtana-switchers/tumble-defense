@@ -5,7 +5,7 @@
 -- Studio sandbox how many instead: 1, 5 or 10), the armor worn (with the Armor icon), Elite, the aura (the Aura
 -- icon in its colour); then the enemy kinds as picture tiles (their real model, name and Caster, Ranged or Big
 -- icons) and the bosses with Mini and Full. In the range a tile sets the picked lane's dummy, which walks it on
--- repeat, Clear lane empties it and a boss walks it once (RequestRangeDummy); in the Studio sandbox they send
+-- repeat, Clear lane empties it (bosses too) and a boss walks it once (RequestRangeDummy); in the Studio sandbox they send
 -- enemies from the portal (RequestSandboxSpawn; the server checks it's a sandbox). Go to (the range only): a chip
 -- per station of the map (RangeRules spots) that moves the player there (RequestSandboxGoTo). Stats (the range only): the
 -- player's damage, hits and DPS with each weapon they hit dummies with (RangeRules weapon attributes), and Start

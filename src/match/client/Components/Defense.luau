@@ -881,6 +881,12 @@ return function(instance: Instance): Types.Cleanup
 		local wheelModel = defenseModel
 		local spin: ((angle: number) -> ())? = nil
 		local angle = 0
+		-- Its parts can arrive or change after the spinner was made.
+		local function respin()
+			spin = nil
+		end
+		table.insert(connections, wheelModel.ChildAdded:Connect(respin))
+		table.insert(connections, wheelModel.ChildRemoved:Connect(respin))
 		table.insert(
 			connections,
 			RunService.RenderStepped:Connect(function(delta)

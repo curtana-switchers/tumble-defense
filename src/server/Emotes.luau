@@ -1,7 +1,7 @@
 --!strict
 -- Emotes (Config.EMOTES, EmoteMoves) in both places: RequestEmote plays an emote the player owns (their mirrored
 -- CosmeticRules.ATTR.Owned) by setting the player attributes EmoteMoves.ATTR.Emote and EmoteAt, which every
--- client plays (WeaponAnimator); "" stops it. Clients stop it themselves when the player moves, jumps or attacks
+-- client plays (WeaponAnimator); "" stops it. Clients stop it themselves when the player attacks or jumps out of a loop
 -- (the player's own client then sends ""); `stop` ends it from the server (a hit in a match). A respawn clears it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

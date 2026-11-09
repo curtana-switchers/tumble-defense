@@ -178,6 +178,10 @@ end
 local function setLanes(index: number, dummy: RangeRules.Dummy?)
 	if index ~= 0 then
 		set(index, dummy)
+		if not dummy then
+			-- Clear lane: bosses and anything else walking it, not only its dummies.
+			EnemyService.despawnSpawn(index)
+		end
 		return
 	end
 	for i in lanes do

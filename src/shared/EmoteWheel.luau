@@ -5,8 +5,8 @@
 -- closes the wheel; one not owned is dimmed under a lock and goes to `onLocked` (the lobby opens the Shop on its
 -- Emotes tab) or toasts that it's in the lobby's Shop. The wheel and the button stay away while `blocked` (a menu,
 -- placing, the end screen) or the player is down. While open it counts as a menu for the camera
--- (CameraController.setMenuOpen "Emotes": the cursor is free). The emote stops when the player moves, jumps or
--- attacks (WeaponAnimator); the player's own client then tells the server (""). Roblox's own emotes menu is turned
+-- (CameraController.setMenuOpen "Emotes": the cursor is free). The emote stops when the player attacks or jumps
+-- out of a looping one (WeaponAnimator); the player's own client then tells the server (""). Roblox's own emotes menu is turned
 -- off (its catalog emotes would fight these poses). With a keyboard, "[H] Emotes" shows while the wheel can open
 -- (`keyHint`).
 local Players = game:GetService("Players")

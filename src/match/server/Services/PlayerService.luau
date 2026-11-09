@@ -236,6 +236,10 @@ function PlayerService.start(matchArena: Model)
 					humanoid.WalkSpeed = speed
 				end
 				if MoveRules.step(entry.shadow, root.Position, dt, speed, cast) then
+					if Config.TEST_BUILD then
+						-- For the next report of a fall through a floor: F9 shows whether a snap caused it.
+						print(`[Move] {player.Name} snapped from {root.Position} to {entry.shadow.position}`)
+					end
 					root.AssemblyLinearVelocity = Vector3.zero
 					entry.character:PivotTo(root.CFrame.Rotation + entry.shadow.position)
 				end

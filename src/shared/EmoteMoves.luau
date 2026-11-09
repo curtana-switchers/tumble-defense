@@ -2,7 +2,7 @@
 -- The emotes' code-driven moves (Config.EMOTES; user 2026-11-04: code poses, not animation assets), played by
 -- WeaponAnimator on every client from the player attributes ATTR.Emote and ATTR.EmoteAt (Common.Emotes sets them).
 -- Each move is keys of Poses (angles as Poses explains) over `length` seconds; a `loop` repeats until the player
--- moves, so its last key matches its first. Every key of a move sets the same joints, and the player fades into
+-- jumps or attacks, so its last key matches its first. Every key of a move sets the same joints, and the player fades into
 -- and out of it over FADE seconds. Looks provisional (PENDING.md).
 local Poses = require(script.Parent.Poses)
 

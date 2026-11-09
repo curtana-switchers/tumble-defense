@@ -1969,6 +1969,16 @@ function EnemyService.despawn(instance: Folder)
 	end
 end
 
+-- Takes away, without a defeat, every enemy walking a route from spawn `index` (the test range's Clear lane).
+function EnemyService.despawnSpawn(index: number)
+	for instance in enemies do
+		local route = instance:GetAttribute(ATTR.Route)
+		if typeof(route) == "number" and spawnOf(route) == index then
+			remove(instance)
+		end
+	end
+end
+
 -- On (the test range): enemies walk their routes on a loop and never reach the Core.
 function EnemyService.setLooping(on: boolean)
 	looping = on

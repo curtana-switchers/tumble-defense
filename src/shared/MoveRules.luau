@@ -5,7 +5,8 @@
 --   MOVE_BURST_TIME seconds of walk speed) so a packet burst after a lag spike still catches up;
 -- - upward at most MOVE_RISE_SPEED and no higher than a jump above the last floor it stood on, downward freely;
 -- - not through solid parts (`cast`), though it may hop walls up to MOVE_HOP_HEIGHT tall, as a jump would;
--- - with no floor within MOVE_FLOOR_DISTANCE for MOVE_AIR_TIME, it stops rising and sinks at MOVE_FALL_SPEED.
+-- - with no floor within MOVE_FLOOR_DISTANCE for MOVE_AIR_TIME (looking under the body's feet, not just its middle,
+--   and under the body when it's close), it stops rising and sinks at MOVE_FALL_SPEED.
 -- When the root part stays over MOVE_SNAP_DISTANCE from the shadow for MOVE_SNAP_TIME, `step` asks the caller to
 -- snap the character back (rubber-band). Gameplay checks use the shadow.
 local Config = require(script.Parent.Config)
@@ -43,6 +44,30 @@ local function travel(cast: Cast, from: Vector3, to: Vector3): Vector3
 	return hit - direction.Unit * back
 end
 
+-- Where the body's feet can rest around its middle: a character stands on a ledge with its root past the edge, so
+-- a ray straight down alone misses the ledge (and a ramp's side, or a seam).
+local FOOT_RING: { Vector3 } = {}
+for k = 1, 8 do
+	local angle = k * math.pi / 4
+	FOOT_RING[k] = Vector3.new(math.cos(angle), 0, math.sin(angle)) * Config.MOVE_FOOT_RADIUS
+end
+
+-- The floor under a body at `at` within MOVE_FLOOR_DISTANCE: straight down, or else the highest under its feet.
+local function floorUnder(cast: Cast, at: Vector3): Vector3?
+	local down = Vector3.new(0, -Config.MOVE_FLOOR_DISTANCE, 0)
+	local floor = cast(at, down)
+	if floor then
+		return floor
+	end
+	for _, offset in FOOT_RING do
+		local hit = cast(at + offset, down)
+		if hit and (not floor or hit.Y > floor.Y) then
+			floor = hit
+		end
+	end
+	return floor
+end
+
 -- Moves `shadow` after `dt` seconds of following the root part at `actual`, for a player walking at
 -- `walkSpeed`. Returns true when the character should snap back to the shadow.
 function MoveRules.step(shadow: Shadow, actual: Vector3, dt: number, walkSpeed: number, cast: Cast): boolean
@@ -60,7 +85,11 @@ function MoveRules.step(shadow: Shadow, actual: Vector3, dt: number, walkSpeed: 
 		flat = flat.Unit * (allowance + extra)
 	end
 
-	local floor = cast(from, Vector3.new(0, -Config.MOVE_FLOOR_DISTANCE, 0))
+	-- The shadow trails the body round corners, so it counts as held up by a floor under the body close by too.
+	local floor = floorUnder(cast, from)
+	if not floor and distance <= Config.MOVE_SNAP_DISTANCE then
+		floor = floorUnder(cast, actual)
+	end
 	if floor then
 		shadow.floorY = floor.Y
 		shadow.airTime = 0
@@ -87,10 +116,19 @@ function MoveRules.step(shadow: Shadow, actual: Vector3, dt: number, walkSpeed: 
 		shadow.budget = 0
 		local gap = actual - shadow.position
 		local above = gap.Y > 0 and gap.Y <= Config.MOVE_REJOIN_RISE
-		local standing = cast(actual, Vector3.new(0, -Config.MOVE_FLOOR_DISTANCE, 0))
-		if above and standing and Vector3.new(gap.X, 0, gap.Z).Magnitude <= Config.MOVE_SNAP_DISTANCE then
+		local standing = floorUnder(cast, actual)
+		-- A shadow a storey down may be far off sideways too; a speed cheat on one floor still snaps back.
+		local storey = gap.Y >= Config.MOVE_FLOOR_DISTANCE
+		local reach = if storey then Config.MOVE_REJOIN_SIDE else Config.MOVE_SNAP_DISTANCE
+		if above and standing and Vector3.new(gap.X, 0, gap.Z).Magnitude <= reach then
 			shadow.position, shadow.floorY, shadow.airTime = actual, standing.Y, 0
 			return false
+		end
+		-- Standing height, or the snap would put the body's legs through a thin floor.
+		local under = floorUnder(cast, shadow.position)
+		if under then
+			local y = math.max(shadow.position.Y, under.Y + Config.MOVE_STAND_HEIGHT)
+			shadow.position = Vector3.new(shadow.position.X, y, shadow.position.Z)
 		end
 		return true
 	end

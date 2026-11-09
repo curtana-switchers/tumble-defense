@@ -24,7 +24,7 @@
 -- before the next (WeaponModel.poseBow). While the player moves, the legs and the root's hops,
 -- lunges and spins fade back to Roblox's walk (or StrafeAnimator's sidestep and backpedal); standing still keeps the full-body moves. Emotes (EmoteMoves, from
 -- the player attributes EmoteMoves.ATTR) play over everything instead, the held weapon hidden, for every player
--- with no weapon too (the lobby); moving, jumping, attacking or going down ends one (`onEmoteEnded` hears the
+-- with no weapon too (the lobby); moving leaves the legs to the walk, attacking, going down or jumping out of a loop ends one (`onEmoteEnded` hears the
 -- user's own end).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -736,19 +736,25 @@ local function hideTool(player: Player, character: Model, hide: boolean)
 	end
 end
 
--- Whether `player` has stopped emoting: moving, jumping, down, or attacked after `at`.
-local function emoteBroken(player: Player, character: Model, at: number): boolean
+-- How much of `player`'s legs is left to Roblox's walk (1 while moving), eased so they don't snap.
+local function walkShare(player: Player, character: Model, dt: number): number
+	local rootPart = character:FindFirstChild("HumanoidRootPart")
+	local velocity = if rootPart and rootPart:IsA("BasePart") then rootPart.AssemblyLinearVelocity else Vector3.zero
+	local moving = if Vector3.new(velocity.X, 0, velocity.Z).Magnitude > MOVING_SPEED then 1 else 0
+	local walk = walking[player] or moving
+	walk += (moving - walk) * (1 - math.exp(-LEGS_EASE * dt))
+	walking[player] = walk
+	return walk
+end
+
+-- Whether `player` has stopped emoting: down, attacked after `at`, or jumped out of a looping emote (the way to
+-- end one where there's nothing to attack with).
+local function emoteBroken(player: Player, character: Model, at: number, loop: boolean): boolean
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if not humanoid or humanoid.Health <= 0 then
 		return true
 	end
-	local state = humanoid:GetState()
-	if state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall then
-		return true
-	end
-	local rootPart = character:FindFirstChild("HumanoidRootPart")
-	local velocity = if rootPart and rootPart:IsA("BasePart") then rootPart.AssemblyLinearVelocity else Vector3.zero
-	if Vector3.new(velocity.X, 0, velocity.Z).Magnitude > MOVING_SPEED then
+	if loop and humanoid:GetState() == Enum.HumanoidStateType.Jumping then
 		return true
 	end
 	local attackAt = if player == Players.LocalPlayer
@@ -758,7 +764,7 @@ local function emoteBroken(player: Player, character: Model, at: number): boolea
 end
 
 -- Plays `player`'s emote, if one is on: true when it did (the weapon's poses then wait).
-local function emote(player: Player, character: Model, now: number): boolean
+local function emote(player: Player, character: Model, now: number, dt: number): boolean
 	local id = player:GetAttribute(EmoteMoves.ATTR.Emote)
 	local at = player:GetAttribute(EmoteMoves.ATTR.EmoteAt)
 	local move = if typeof(id) == "string" then EmoteMoves.MOVES[id] else nil
@@ -768,7 +774,7 @@ local function emote(player: Player, character: Model, now: number): boolean
 	end
 	local since = now - at
 	local over = not move.loop and since > move.length
-	if over or (since > EmoteMoves.GRACE and emoteBroken(player, character, at)) then
+	if over or (since > EmoteMoves.GRACE and emoteBroken(player, character, at, move.loop)) then
 		emoteEnded[player] = at
 		hideTool(player, character, false)
 		if player == Players.LocalPlayer and emoteEndedListener then
@@ -784,10 +790,12 @@ local function emote(player: Player, character: Model, now: number): boolean
 	if not move.loop then
 		fade = math.min(fade, math.clamp((move.length - since) / EmoteMoves.FADE, 0, 1))
 	end
+	-- A moving player keeps emoting from the waist up, the legs walking.
+	local walk = walkShare(player, character, dt)
 	for name, target in sampled.joints do
 		local where = JOINTS[name]
 		local joint = motor(character, where.part, where.name)
-		local weight = sampled.weight[name] * fade
+		local weight = sampled.weight[name] * fade * (if LEG_JOINTS[name] then 1 - walk else 1)
 		if joint and weight > 0 then
 			joint.Transform = if weight >= 1 then target else joint.Transform:Lerp(target, weight)
 		end
@@ -814,10 +822,13 @@ end
 
 local function animate(player: Player, now: number, dt: number)
 	local character = player.Character
-	if not character or emote(player, character, now) then
+	if not character then
 		return
 	end
 	StrafeAnimator.animate(player, character, dt)
+	if emote(player, character, now, dt) then
+		return
+	end
 	-- No pose without the weapon in hand: the lobby's Weapon attribute is the loadout pick, held only in the yard.
 	local weapon = WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
 	local tool = character:FindFirstChild(WeaponModel.TOOL_NAME)
@@ -856,12 +867,7 @@ local function animate(player: Player, now: number, dt: number)
 		end
 	end
 
-	local rootPart = character:FindFirstChild("HumanoidRootPart")
-	local velocity = if rootPart and rootPart:IsA("BasePart") then rootPart.AssemblyLinearVelocity else Vector3.zero
-	local moving = if Vector3.new(velocity.X, 0, velocity.Z).Magnitude > MOVING_SPEED then 1 else 0
-	local walk = walking[player] or moving
-	walk += (moving - walk) * (1 - math.exp(-LEGS_EASE * dt))
-	walking[player] = walk
+	local walk = walkShare(player, character, dt)
 
 	if sampled then
 		-- Each joint `weight` of the way from Roblox's animation to the pose; a moving player's legs less so.

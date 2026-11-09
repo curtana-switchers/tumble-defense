@@ -1398,6 +1398,7 @@ Config.DEFENSES = {
 		smallDamage = 0.4,
 		sound = "PrismHum",
 		shot = "Beam",
+		frontZone = true,
 		upgrades = {
 			{ cost = 145, damage = 15 },
 			{ cost = 200, reach = 23, cooldown = 0.42 },
@@ -1908,6 +1909,13 @@ Config.MOVE_SNAP_TIME = 0.75
 -- shadow can't pass through a floor, so a launch or lag can leave it on the storey below (snapping would drop the
 -- player under the floor).
 Config.MOVE_REJOIN_RISE = 40
+-- How far off to the side that may be, for a shadow at least a storey (MOVE_FLOOR_DISTANCE) below; on one floor it's
+-- MOVE_SNAP_DISTANCE, so speed cheats still snap.
+Config.MOVE_REJOIN_SIDE = 40
+-- How far round its middle the shadow looks for a floor: a body stands on a ledge with its root past the edge.
+Config.MOVE_FOOT_RADIUS = 2
+-- A snap back puts the root at least this high over the floor (its standing height), so legs stay out of thin floors.
+Config.MOVE_STAND_HEIGHT = 3
 -- Seconds from a player going down to their respawn.
 Config.PLAYER_RESPAWN_TIME = 5
 
