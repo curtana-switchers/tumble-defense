@@ -462,6 +462,10 @@ function PartyCard.start(hidden: (boolean) -> ())
 		if count > partySize then
 			Sounds.play("PartyJoin")
 		end
+		-- An open box's text was written at the old count ("Party not full · 1/6"): ask again if it still applies.
+		if count ~= partySize and ConfirmBox.isOpen() then
+			ConfirmBox.cancel()
+		end
 		partySize = count
 		local visible = pad ~= nil and (party ~= nil or not dismissed)
 		card.Visible = visible

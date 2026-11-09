@@ -4,8 +4,9 @@
 -- its kind (named on its ribbon, drawn on its badge: Icons), what it goes on, the slot it takes and its rows in
 -- words with icons (PerkRules.rows drawn by PerkRows: numbers before and after for the player's weapon or their highest tier of
 -- that trap; gains, costs, info, then what it pairs with). Click or tap a card, or press 1-3
--- (RequestPickPerk). After the pick it shows the chosen card, "Waiting for other players" and who is still
--- picking (their PerkPicked attribute). A timer bar shows how
+-- (RequestPickPerk); on a touch screen a tap only marks a card and a Confirm button picks it. After the pick it shows
+-- the chosen card, "Waiting for other players" and who is still picking (their PerkPicked attribute); picking
+-- another card changes the choice until the others are done or the timer ends. A timer bar shows how
 -- long is left (a random card is taken then) and how many have picked; the bottom row lists the player's perks.
 -- Nothing is sold here (2026-11-04 review). A card's lines stack from its top and are cut at its bottom on a short
 -- screen. Holding a card shows all its rows (IconTips; the hold doesn't pick it); while picking, the bottom row
@@ -47,6 +48,8 @@ local RIBBON = 22
 local BADGE = 36
 -- Room kept at a card's bottom for its "…".
 local MORE_HEIGHT = 18
+-- The touch screen's Confirm button, at the bottom row's right end.
+local CONFIRM_WIDTH = 150
 
 local KIND_COLOR: { [Types.PerkKind]: Color3 } = {
 	Technique = COLOR.Blue,
@@ -230,6 +233,9 @@ function PerkMenu.start()
 	hint.TextColor3 = COLOR.Brass
 	local stillPicking = Ui.label(panel, "StillPicking", nil, "Small")
 	stillPicking.TextColor3 = COLOR.Coin
+	local confirm = Ui.button(panel, "Confirm", "Confirm")
+	Ui.paint(confirm, COLOR.Good)
+	confirm.Visible = false
 
 	-- Lays the panel out (`size` panel pixels) for `count` cards.
 	local size = Vector2.new(736, 276)
@@ -245,13 +251,16 @@ function PerkMenu.start()
 		end
 		waiting.Position = UDim2.fromOffset(Ui.PAD, CARDS_Y)
 		waiting.Size = UDim2.fromOffset(width - 2 * Ui.PAD, cardHeight)
-		-- The perks line, and the hint or who is still picking over it.
+		-- The perks line, and the hint or who is still picking over it, clear of Confirm.
+		local lineWidth = width - 2 * Ui.PAD - (if Ui.touchOnly() then CONFIRM_WIDTH + Ui.GAP else 0)
 		hint.Position = UDim2.fromOffset(Ui.PAD, rowY)
-		hint.Size = UDim2.fromOffset(width - 2 * Ui.PAD, Ui.TOUCH / 2)
+		hint.Size = UDim2.fromOffset(lineWidth, Ui.TOUCH / 2)
 		owned.Position = UDim2.fromOffset(Ui.PAD, rowY + Ui.TOUCH / 2)
-		owned.Size = UDim2.fromOffset(width - 2 * Ui.PAD, Ui.TOUCH / 2)
+		owned.Size = UDim2.fromOffset(lineWidth, Ui.TOUCH / 2)
 		stillPicking.Position = UDim2.fromOffset(Ui.PAD, rowY)
-		stillPicking.Size = UDim2.fromOffset(width - 2 * Ui.PAD, Ui.TOUCH / 2)
+		stillPicking.Size = UDim2.fromOffset(lineWidth, Ui.TOUCH / 2)
+		confirm.Position = UDim2.fromOffset(width - Ui.PAD - CONFIRM_WIDTH, rowY)
+		confirm.Size = UDim2.fromOffset(CONFIRM_WIDTH, Ui.TOUCH)
 	end
 	Ui.fullScreen(panel, function(room)
 		size = room
@@ -267,26 +276,33 @@ function PerkMenu.start()
 	local dealtWave = 0
 	local chosen: number? = nil
 	local chosenAt = 0
+	-- The card a tap marked, waiting for Confirm (touch screens).
+	local marked: number? = nil
 
 	local function choose(index: number)
 		local wave = state:GetAttribute(ATTR.Wave) :: number? or 0
-		if
-			gui.Enabled
-			and dealtWave == wave
-			and dealt[index]
-			and not chosen
-			and player:GetAttribute(PERK.PerkPicked) ~= true
-		then
+		if gui.Enabled and dealtWave == wave and dealt[index] and chosen ~= index then
 			chosen, chosenAt = index, os.clock()
 			pickPerk:FireServer(index)
 			Sounds.play("PerkPick")
 		end
 	end
+	confirm.Activated:Connect(function()
+		if marked then
+			choose(marked)
+			marked = nil
+		end
+	end)
 	-- Each card's rows as last drawn, for its hold tip.
 	local shownRows: { { PerkRules.Row } } = {}
 	for index, view in cards do
 		view.button.Activated:Connect(function()
-			if not IconTips.wasHold() then
+			if IconTips.wasHold() then
+				return
+			end
+			if Ui.touchOnly() then
+				marked = if index ~= chosen then index else nil
+			else
 				choose(index)
 			end
 		end)
@@ -309,6 +325,7 @@ function PerkMenu.start()
 		local offers = PerkRules.decodeCards(player:GetAttribute(PERK.PerkOffers))
 		if #offers > 0 then
 			dealt, dealtWave, chosen = offers, state:GetAttribute(ATTR.Wave) :: number? or 0, nil
+			marked = nil
 			Sounds.play("PerkDeal")
 		end
 	end)
@@ -317,7 +334,7 @@ function PerkMenu.start()
 		local phase = state:GetAttribute(ATTR.Phase)
 		gui.Enabled = player:GetAttribute(ATTR.InMatch) == true and phase == "Perk"
 		if not gui.Enabled then
-			chosen = nil
+			chosen, marked = nil, nil
 			return
 		end
 		local set = PerkRules.decodeSet(player:GetAttribute(PERK.Perks))
@@ -330,8 +347,10 @@ function PerkMenu.start()
 		local current = #dealt > 0 and dealtWave == wave
 		local done = picked or chosen ~= nil
 		local chosenCard = if chosen and current then dealt[chosen] else nil
-		title.Text = if chosenCard
-			then `You picked {Config.PERKS[chosenCard.perk].displayName}! Waiting for other players`
+		local markedCard = if marked and current then dealt[marked] else nil
+		title.Text = if markedCard
+			then `Tap Confirm to pick {Config.PERKS[markedCard.perk].displayName}`
+			elseif chosenCard then `You picked {Config.PERKS[chosenCard.perk].displayName}! Pick another to change it`
 			elseif done then "Waiting for other players"
 			else `Round {wave} cleared! Pick a perk for the rest of the run`
 		local hasCards = current and (chosen ~= nil or not picked)
@@ -340,6 +359,8 @@ function PerkMenu.start()
 			layout(count)
 		end
 		hint.Visible = hasCards and not done
+		confirm.Visible = markedCard ~= nil and hasCards
+		local rimmed = marked or chosen
 		for index, view in cards do
 			local card = dealt[index]
 			view.button.Visible = hasCards and card ~= nil
@@ -361,11 +382,10 @@ function PerkMenu.start()
 			view.rows.set(shownRows[index])
 			local bottom = view.button.AbsolutePosition.Y + view.button.AbsoluteSize.Y
 			view.more.Visible = view.rows.fit(bottom - view.more.AbsoluteSize.Y)
-			local isChosen = chosen == index
+			local isChosen = rimmed == index
 			Ui.highlight(view.button, isChosen)
 			view.button.BackgroundColor3 = if isChosen then COLOR.WoodLight else COLOR.Wood
-			view.button.BackgroundTransparency = if chosen and not isChosen then 0.5 else 0
-			view.button.AutoButtonColor = chosen == nil
+			view.button.BackgroundTransparency = if rimmed and not isChosen then 0.5 else 0
 		end
 		waiting.Visible = not hasCards
 		waiting.Text = if current then "Waiting for other players..." else "Nothing left to pick this round"

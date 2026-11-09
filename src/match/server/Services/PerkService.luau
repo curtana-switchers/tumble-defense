@@ -1,8 +1,8 @@
 --!strict
 -- Each match player's perks for the run (PerkRules) and the team's Dares. After a won round MatchService opens
 -- the Perk phase and `deal`s every player Config.PERK_CARDS cards that fit their weapon or a defense form they placed (no two players get
--- the same Dare in one round); RequestPickPerk takes one, and `finish` takes a random one for anyone who
--- didn't. A Boon applies at once (a permanent BuffService buff, or coins), a Dare joins the team's list
+-- the same Dare in one round); RequestPickPerk chooses one (again to change it), and `finish` takes each choice, a
+-- random card for anyone who didn't. A Boon applies at once (a permanent BuffService buff, or coins), a Dare joins the team's list
 -- (`dareSpawn`, `dareReward`), a weapon thread changes attacks (`threads`, WeaponService) and a Specialization
 -- every one of the player's defenses of that form (`specs`, `onSpecs` for DefenseService). A Boon whose buff
 -- wouldn't raise the player's (Speed Boots beat Spring Step) isn't dealt.
@@ -32,6 +32,8 @@ type Holder = {
 	set: Types.PerkSet,
 	offers: { Types.PerkCard },
 	picked: boolean,
+	-- The offer chosen so far: taken by `finish`, so it can be changed until then.
+	choice: number?,
 }
 
 -- The player's weapon and placed defense forms (WeaponService, DefenseService.formsOf), and the match's round for analytics.
@@ -164,6 +166,7 @@ function PerkService.deal(players: { Player })
 		end
 		holder.offers = rollFor(player, holder)
 		holder.picked = #holder.offers == 0
+		holder.choice = nil
 		show(player, holder)
 	end
 end
@@ -180,7 +183,8 @@ function PerkService.pickedCount(players: { Player }): number
 	return count
 end
 
--- Ends the round's picks: anyone who hasn't picked takes a random card of theirs that still fits.
+-- Ends the round's picks: each player takes the card they chose, anyone who didn't (or whose choice no longer fits) a
+-- random card of theirs that still fits.
 function PerkService.finish(players: { Player })
 	for _, player in players do
 		local holder = holders[player]
@@ -188,9 +192,12 @@ function PerkService.finish(players: { Player })
 			continue
 		end
 		local offers = holder.offers
-		while not holder.picked and #offers > 0 do
+		local choice = holder.choice and offers[holder.choice]
+		holder.choice = nil
+		local done = choice ~= nil and take(player, holder, choice)
+		while not done and #offers > 0 do
 			local card = table.remove(offers, random:NextInteger(1, #offers)) :: Types.PerkCard
-			take(player, holder, card)
+			done = take(player, holder, card)
 		end
 		holder.offers = {}
 		holder.picked = false
@@ -252,8 +259,9 @@ function PerkService.start(
 	RemoteService.listen("RequestPickPerk", { Validate.integer(1, Config.PERK_CARDS) }, function(player, index)
 		local holder = holders[player]
 		local card = holder and holder.offers[index :: number]
-		if holder and card and not holder.picked and canPick(player) then
-			take(player, holder, card)
+		if holder and card and canPick(player) then
+			holder.choice, holder.picked = index :: number, true
+			show(player, holder)
 		end
 	end)
 	-- Cheat mode's Threads tab (SandboxMenu).

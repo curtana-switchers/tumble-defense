@@ -85,6 +85,13 @@ function MoveRules.step(shadow: Shadow, actual: Vector3, dt: number, walkSpeed: 
 	if shadow.gapTime >= Config.MOVE_SNAP_TIME then
 		shadow.gapTime = 0
 		shadow.budget = 0
+		local gap = actual - shadow.position
+		local above = gap.Y > 0 and gap.Y <= Config.MOVE_REJOIN_RISE
+		local standing = cast(actual, Vector3.new(0, -Config.MOVE_FLOOR_DISTANCE, 0))
+		if above and standing and Vector3.new(gap.X, 0, gap.Z).Magnitude <= Config.MOVE_SNAP_DISTANCE then
+			shadow.position, shadow.floorY, shadow.airTime = actual, standing.Y, 0
+			return false
+		end
 		return true
 	end
 	return false

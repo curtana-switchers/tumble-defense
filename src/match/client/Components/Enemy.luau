@@ -322,6 +322,8 @@ return function(instance: Instance): Types.Cleanup
 	local lastCenter: Vector3? = nil
 	local tags, emitter = buildStatusLook(body, radius)
 	local tint: Color3? = nil
+	-- The status material on the body now (nil: its own).
+	local shownMaterial: Enum.Material? = nil
 	local wasHurt = false
 	local auraId = attributes[ATTR.Aura]
 	local aura = if typeof(auraId) == "string" then Config.AURAS[auraId] else nil
@@ -426,8 +428,11 @@ return function(instance: Instance): Types.Cleanup
 		local top = shown[1]
 		tint = if top then top.stats.color else nil
 		local material = if top then top.stats.material else nil
-		for _, entry in enemyLook.tinted do
-			entry.part.Material = material or entry.material or Enum.Material.SmoothPlastic
+		if material ~= shownMaterial then
+			shownMaterial = material
+			for _, entry in enemyLook.tinted do
+				entry.part.Material = material or entry.material or Enum.Material.SmoothPlastic
+			end
 		end
 		paint(0)
 		emitter.Enabled = top ~= nil

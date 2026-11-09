@@ -95,6 +95,8 @@ local LANE_TRANSPARENCY = 0.75
 local BLOCKED_COLOR = Color3.fromRGB(240, 70, 70)
 local ROUTE_COLOR = Color3.fromRGB(255, 255, 255)
 local ROUTE_WIDTH = 0.35
+-- How long a preview must rest on a spot before its routes are worked out, in seconds.
+local ROUTE_PREVIEW_REST = 0.12
 local BREAK_COLOR = Color3.fromRGB(255, 60, 60)
 local PREVIEW_TRANSPARENCY = 0.45
 local HOVER_ZONE_COLOR = COLOR.Coin
@@ -521,6 +523,8 @@ function BuildController.start()
 	local routeLines = Instance.new("Folder")
 	routeLines.Name = "RoutePreview"
 	local routeKey = ""
+	-- The spot the preview last moved to, and when.
+	local routeWanted, routeWantedAt = "", 0
 	local routeSeals = false
 	local routeBreaks = false
 	local function routePart(size: Vector3, cframe: CFrame, color: Color3): Part
@@ -567,6 +571,13 @@ function BuildController.start()
 		if key == routeKey then
 			return routeSeals, routeBreaks
 		end
+		-- Flow fields are heavy on a big map: only once the preview rests on a spot, not for each cell swept over.
+		if key ~= routeWanted then
+			routeWanted, routeWantedAt = key, os.clock()
+		end
+		if os.clock() - routeWantedAt < ROUTE_PREVIEW_REST then
+			return routeSeals, routeBreaks
+		end
 		routeKey = key
 		routeLines:ClearAllChildren()
 		local closed, breakable = blockedCells()
@@ -582,7 +593,7 @@ function BuildController.start()
 				closed[i] = true
 			end
 		end
-		local newRoutes: { FlowField.Route } = FlowField.routes(grid, walkSpawns, walkGoals, closed, breakable) or {}
+		local newRoutes: { FlowField.Route } = FlowField.routes(grid, walkSpawns, walkGoals, closed, breakable, 1) or {}
 		for _, route in newRoutes do
 			for k = 2, #route.points do
 				local a, b = route.points[k - 1], route.points[k]
@@ -951,10 +962,13 @@ function BuildController.start()
 	end
 	defenses.ChildAdded:Connect(forgetCells)
 	defenses.ChildRemoved:Connect(forgetCells)
+	-- Every placed defense's body (BuildRules.hitsBody), made with the occupied cells.
+	local placedBodies: { { cframe: CFrame, size: Vector3 } } = {}
 	local function occupiedCells(): { [string]: boolean }
 		local cells = placedCells
 		if not cells then
 			local made: { [string]: boolean } = {}
+			table.clear(placedBodies)
 			for _, defense in defenses:GetChildren() do
 				local placed = Config.DEFENSES[defense:GetAttribute(ATTR.Defense) :: string]
 				local index, px, pz =
@@ -963,6 +977,15 @@ function BuildController.start()
 					for _, key in BuildRules.cellKeys(index, px, pz, placed.size) do
 						made[key] = true
 					end
+					local facing = defense:GetAttribute(ATTR.Rotation)
+					local cframe, size = BuildRules.bodyOf(
+						grids[index],
+						placed,
+						px,
+						pz,
+						if typeof(facing) == "number" then facing else 0
+					)
+					table.insert(placedBodies, { cframe = cframe, size = size })
 				end
 			end
 			placedCells = made
@@ -1050,6 +1073,12 @@ function BuildController.start()
 				coins - fitting * stats.cost,
 				root and root.Position
 			)
+			if not problem then
+				local cframe, size = BuildRules.bodyOf(grid, stats, piece[1], piece[2], turns)
+				if BuildRules.hitsBody(cframe, size, placedBodies) then
+					problem = "Blocked"
+				end
+			end
 			if not problem and #roots > 0 then
 				local cframe, size = BuildRules.bodyOf(grid, stats, piece[1], piece[2], turns)
 				if BuildRules.holdsPlayer(stats, cframe, size, roots) then

@@ -1,11 +1,13 @@
 --!strict
 -- The card that opens when the local player places a Gnome Hut: one button per Contract (RequestSetContract). It
--- never takes the cursor or blocks play, and goes when one is picked, the Hut goes or the server picks Brawlers
--- (Config.SUMMON.contractWait). Placing another Hut moves the card to it; the earlier one becomes Brawlers.
+-- frees the cursor while open (CameraController.setMenuOpen; closing puts it back as the player had it), and goes
+-- when one is picked, the Hut goes or the server picks Brawlers (Config.SUMMON.contractWait). Placing another Hut
+-- moves the card to it; the earlier one becomes Brawlers.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
+local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -39,6 +41,7 @@ function ContractCard.start()
 	local function close()
 		hut = nil
 		panel.Visible = false
+		CameraController.setMenuOpen("Contract", false)
 		if watch then
 			watch:Disconnect()
 			watch = nil
@@ -63,6 +66,7 @@ function ContractCard.start()
 		close()
 		hut = model
 		panel.Visible = true
+		CameraController.setMenuOpen("Contract", true)
 		watch = model:GetAttributeChangedSignal(ATTR.Contract):Connect(close)
 		local placed = model
 		model.Destroying:Once(function()

@@ -85,7 +85,7 @@ Config.ARENA_ORIGIN = CFrame.new()
 -- no test progress ships.
 Config.TEST_BUILD = true
 -- Testers besides the experience's owner (UserIds). Everyone is a tester in Studio.
-Config.TESTERS = table.freeze({} :: { number })
+Config.TESTERS = table.freeze({ 67852162 } :: { number })
 
 -- Place ids of the published game (Studio: Asset Manager > Places > right-click > Copy ID).
 Config.PLACE_IDS = table.freeze({ Lobby = 121236392765023, Match = 113892069936240 })
@@ -647,6 +647,8 @@ Config.WAVE_CLEAR_COINS = table.freeze({ base = 150, perWave = 25 })
 Config.CHECKPOINT = table.freeze({ hp = 1500, holdCoins = 20 })
 -- Starting coins in the Studio sandbox (MatchRules.ATTR.Sandbox), enough to buy and upgrade anything.
 Config.SANDBOX_COINS = 100000
+-- The most ordinary enemies alive at once in a wave (MatchService); the rest of the wave waits for room.
+Config.MAX_LIVE_ENEMIES = 100
 -- The most enemies one press of the Sandbox menu's Dummies tab sends (RequestSandboxSpawn).
 Config.SANDBOX_SPAWN_MAX = 10
 Config.SELL_REFUND = 0.75
@@ -1892,6 +1894,10 @@ Config.MOVE_FALL_SPEED = 40
 -- A root part that stays over MOVE_SNAP_DISTANCE studs from it for MOVE_SNAP_TIME seconds is snapped back to it.
 Config.MOVE_SNAP_DISTANCE = 8
 Config.MOVE_SNAP_TIME = 0.75
+-- Instead of snapping, the shadow rejoins a root part standing on a floor right above it, up to this many studs: the
+-- shadow can't pass through a floor, so a launch or lag can leave it on the storey below (snapping would drop the
+-- player under the floor).
+Config.MOVE_REJOIN_RISE = 40
 -- Seconds from a player going down to their respawn.
 Config.PLAYER_RESPAWN_TIME = 5
 

@@ -171,6 +171,8 @@ local function newBuilder(look: Look, radius: number): Builder
 		part.CanQuery = false
 		part.CanTouch = false
 		part.Massless = true
+		-- Many small moving parts: shadows cost a lot on phones and barely show.
+		part.CastShadow = false
 		local motor = Instance.new("Motor6D")
 		motor.Part0 = look.root
 		motor.Part1 = part

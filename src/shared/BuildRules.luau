@@ -58,7 +58,9 @@ BuildRules.ATTR = table.freeze({
 })
 
 -- Upper bounds for remote arguments.
-BuildRules.MAX_GRIDS = 128
+-- Bodies overlapping by less than this only touch (hitsBody).
+local BODY_TOUCH = 0.05
+BuildRules.MAX_GRIDS = 512
 BuildRules.MAX_CELLS = 1024
 
 -- How far above a grid's +Y face a point still counts as on it (path strips sit just above floors).
@@ -221,6 +223,37 @@ function BuildRules.holdsPlayer(defense: Types.DefenseStats, cframe: CFrame, siz
 			and at.Y - Config.PLAYER_BODY_BELOW < half.Y - 0.1
 			and at.Y + Config.PLAYER_BODY_ABOVE > -half.Y
 		then
+			return true
+		end
+	end
+	return false
+end
+
+-- How far each half of a body reaches along the world's axes (bodies are square to them, or turned by 90 degrees).
+local function reachOf(cframe: CFrame, size: Vector3): Vector3
+	local half = size / 2
+	return Vector3.new(
+		math.abs(cframe.RightVector.X * half.X)
+			+ math.abs(cframe.UpVector.X * half.Y)
+			+ math.abs(cframe.LookVector.X * half.Z),
+		math.abs(cframe.RightVector.Y * half.X)
+			+ math.abs(cframe.UpVector.Y * half.Y)
+			+ math.abs(cframe.LookVector.Y * half.Z),
+		math.abs(cframe.RightVector.Z * half.X)
+			+ math.abs(cframe.UpVector.Z * half.Y)
+			+ math.abs(cframe.LookVector.Z * half.Z)
+	)
+end
+
+-- True when a body `cframe`, `size` runs into one of `bodies`: traps on different surfaces meeting in a corner (a
+-- floor trap by the wall and a wall trap over it, a wall trap by the ceiling, two walls' traps at a corner) have free
+-- cells but would stand in each other.
+function BuildRules.hitsBody(cframe: CFrame, size: Vector3, bodies: { { cframe: CFrame, size: Vector3 } }): boolean
+	local reach = reachOf(cframe, size)
+	for _, body in bodies do
+		local gap = body.cframe.Position - cframe.Position
+		local both = reach + reachOf(body.cframe, body.size) - Vector3.one * BODY_TOUCH
+		if math.abs(gap.X) < both.X and math.abs(gap.Y) < both.Y and math.abs(gap.Z) < both.Z then
 			return true
 		end
 	end

@@ -10,13 +10,15 @@
 -- CANOPY) and lantern strings across the streets; the houses' walls are wall grids.
 -- Interior x -64..64, z -64..64 (z +north); floors' tops at 0. Coordinates below are the west half's (x < 0), mirrored
 -- for the east; the main street, square and plaza span the middle.
+local CollectionService = game:GetService("CollectionService")
+
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local MapKit = require(script.Parent.MapKit)
 
 local ID = "NightMarket"
 local CANOPY = 16 -- canopies' undersides
 local RISE = 4 -- house roofs' rise
-local POST = 4 -- house corner posts' footprint
+local POST = 2 -- house corner posts' footprint (thin: a post's width is wall no trap can go on)
 
 local look = MapKit.look
 local STREET = look("6E6A66", Enum.Material.Cobblestone)
@@ -300,9 +302,12 @@ local function house(parent: Instance, name: string, r: { number }, seed: number
 	}
 	for i, face in faces do
 		if face.u1 > face.u0 then
-			MapKit.slab(f, face.name, face.along, face.u0, face.u1, face.v, face.out, 0, h, style)
+			local wall = MapKit.slab(f, face.name, face.along, face.u0, face.u1, face.v, face.out, 0, h, style)
 			if isOpen(face.past.X, face.past.Y) then
 				front(f, face.along, face.v, face.out, face.u0, face.u1, h, seed + i)
+			else
+				-- Backing onto another house: nobody can reach it, so it's no grid.
+				CollectionService:RemoveTag(wall, "GridSurface")
 			end
 		end
 	end

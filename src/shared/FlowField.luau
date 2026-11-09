@@ -674,7 +674,8 @@ function FlowField.routes(
 	spawns: { Vector3 },
 	goals: { number },
 	closed: { [number]: true }?,
-	breakable: { [number]: number }?
+	breakable: { [number]: number }?,
+	perSpawn: number?
 ): { Route }?
 	local solid = solids(closed, breakable)
 	local clearance = if solid then clearances(grid, solid) else grid.clearance
@@ -688,7 +689,8 @@ function FlowField.routes(
 		end
 		local seen: { [string]: true } = {}
 		local extra: { [number]: number } = {}
-		for r = 1, Config.ROUTES_PER_SPAWN do
+		-- Each route past the first is a whole flow field more (`perSpawn` lowers it: the build preview's every move).
+		for r = 1, perSpawn or Config.ROUTES_PER_SPAWN do
 			if r > 1 then
 				local distance = FlowField.distances(grid, goals, closed, extra, breakable)
 				cells = descend(grid, distance, start :: number, breakable) :: { number }

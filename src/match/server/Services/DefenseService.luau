@@ -181,6 +181,13 @@ function DefenseService.place(
 		return nil
 	end
 	local cframe, size = BuildRules.bodyOf(grid, stats, x, z, rotation)
+	local bodies = {}
+	for _, body in placed do
+		table.insert(bodies, { cframe = body.cframe, size = body.size })
+	end
+	if BuildRules.hitsBody(cframe, size, bodies) then
+		return nil
+	end
 	local cells = if stats.blocks then RouteService.cellsIn({ cframe = cframe, size = size }) else {}
 	if stats.blocks and not stats.smashable and RouteService.seals(cells) then
 		problem = "Seals"

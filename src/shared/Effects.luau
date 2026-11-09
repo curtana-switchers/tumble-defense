@@ -23,6 +23,10 @@ local HUGE_SIZE = 90
 local HUGE_TIME = 1.6
 local HUGE_RISE = 5
 local BURST_LIFETIME = 0.5
+-- The most hit bursts started per second (phones' low detail: fewer).
+local BURSTS_PER_SECOND = 40
+local BURSTS_PER_SECOND_LOW = 15
+local burstSecond, burstsThisSecond = 0, 0
 -- Confetti: flakes per burst (over all its colours), their life, fall and flutter.
 local CONFETTI_COUNT = 24
 local CONFETTI_LIFETIME = 1.3
@@ -151,6 +155,15 @@ end
 
 -- `count` particles flying out of `position` at up to `speed` studs per second.
 function Effects.burst(position: Vector3, color: Color3, count: number, speed: number, size: number)
+	-- Each burst is three new instances: past the budget a busy wave's are skipped.
+	local second = math.floor(os.clock())
+	if second ~= burstSecond then
+		burstSecond, burstsThisSecond = second, 0
+	end
+	if burstsThisSecond >= (if Detail.low() then BURSTS_PER_SECOND_LOW else BURSTS_PER_SECOND) then
+		return
+	end
+	burstsThisSecond += 1
 	local part = anchor(position)
 	local attachment = Instance.new("Attachment")
 	attachment.Parent = part

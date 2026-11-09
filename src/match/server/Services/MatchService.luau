@@ -687,8 +687,12 @@ local function step()
 		end
 	elseif match.phase == "Combat" then
 		local spawns = match.spawns
+		-- Past the cap the rest wait for room, still counted in EnemiesLeft; bosses never wait.
 		while match.nextSpawn <= #spawns and time >= match.combatStartedAt + spawns[match.nextSpawn].at do
 			local due = spawns[match.nextSpawn]
+			if not due.boss and EnemyService.count() >= Config.MAX_LIVE_ENEMIES then
+				break
+			end
 			if due.boss then
 				BossService.spawn(bossAt(match.wave), due.boss)
 			else
