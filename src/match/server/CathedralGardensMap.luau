@@ -174,10 +174,11 @@ local function build(model: Model)
 	part(model, "Roof", Vector3.new(36, ROOF + 1, 0), Vector3.new(72, 2, 128), MapKit.DOWN, ROOFS, { "GridSurface" })
 
 	-- Gates and doors: the garden's south and west gates, the cathedral's south and east doors.
-	MapKit.gate(garden, "OutdoorSouth", "X", -46, -34, -64, 1, -40)
-	MapKit.gate(garden, "OutdoorWest", "Z", -46, -34, -72, 1, -40)
-	MapKit.gate(nave, "IndoorSouth", "X", 18, 30, -64, 1, 24)
-	MapKit.gate(nave, "IndoorEast", "Z", -42, -30, 72, -1, -36)
+	-- Numbered in the order lanes open (Config.LANE_WAVES): one indoor and one outdoor path first.
+	MapKit.gate(nave, "Lane1IndoorEast", "Z", -42, -30, 72, -1, -36)
+	MapKit.gate(garden, "Lane2OutdoorSouth", "X", -46, -34, -64, 1, -40)
+	MapKit.gate(nave, "Lane3IndoorSouth", "X", 18, 30, -64, 1, 24)
+	MapKit.gate(garden, "Lane4OutdoorWest", "Z", -46, -34, -72, 1, -40)
 
 	-- The garden: a fountain, hedges, trees and flower beds, leaving it open.
 	local fountain = folder(garden, "Fountain")

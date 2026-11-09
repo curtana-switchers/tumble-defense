@@ -213,6 +213,8 @@ local currentAir: { { number } } = {}
 local airTurns: { number } = {}
 local airRoutes: { [number]: true } = {}
 local spawnTurn = 0
+-- How many of the first spawns send enemies (`setOpenSpawns`; lanes open as the game goes on).
+local openSpawns = math.huge
 local routeTurns: { number } = {}
 local routesVersion = 0
 -- The test range (`setLooping`): an enemy at the end of its route starts it again instead of reaching the Core.
@@ -521,7 +523,7 @@ function EnemyService.spawn(
 	if elite then
 		stats = EnemyRules.elite(stats)
 	end
-	spawnTurn = spawnTurn % #current + 1
+	spawnTurn = spawnTurn % math.min(openSpawns, #current) + 1
 	local route: number
 	local air = currentAir[spawnTurn]
 	if stats.flying and air and #air > 0 then
@@ -622,7 +624,7 @@ function EnemyService.spawnBoss(
 		route, distance = spotNear(at.spawn, at.position, stats.smash)
 	end
 	if not route then
-		spawnTurn = spawnTurn % #current + 1
+		spawnTurn = spawnTurn % math.min(openSpawns, #current) + 1
 		local choices = if stats.smash and currentSmash[spawnTurn] then currentSmash[spawnTurn] else current[spawnTurn]
 		route = choices[math.random(#choices)]
 	end
@@ -2016,6 +2018,37 @@ function EnemyService.setToughness(scale: number, bossScale: number)
 	bossHpScale = bossScale
 end
 
+-- Tells clients the open spawns' routes (route ghosts show only those).
+local function publishRoutes()
+	local function publish(lists: { [number]: { number } }, attribute: string)
+		local routes = {}
+		for spawn, list in lists do
+			if spawn <= openSpawns then
+				table.move(list, 1, #list, #routes + 1, routes)
+			end
+		end
+		table.sort(routes)
+		folder:SetAttribute(attribute, table.concat(routes, ","))
+	end
+	publish(current, ATTR.WalkRoutes)
+	publish(currentAir, ATTR.AirRoutes)
+end
+
+-- How many enemy spawns there are.
+function EnemyService.spawnCount(): number
+	return #current
+end
+
+-- Only the first `count` spawns (MapService.getSpawns order) send enemies from now on.
+function EnemyService.setOpenSpawns(count: number)
+	if count ~= openSpawns then
+		openSpawns = count
+		publishRoutes()
+		routesVersion += 1
+		folder:SetAttribute(ATTR.RoutesVersion, routesVersion)
+	end
+end
+
 function EnemyService.setRoutes(routes: { FlowField.Route }, smash: { FlowField.Route }?, air: { FlowField.Route }?)
 	latestRoutes, latestSmash, latestAir = routes, smash or {}, air or {}
 	local held: { [number]: true } = {}
@@ -2070,22 +2103,7 @@ function EnemyService.setRoutes(routes: { FlowField.Route }, smash: { FlowField.
 		routeBreaks[r] = nil
 		airRoutes[r] = nil
 	end
-	local walking = {}
-	for _, list in current do
-		for _, r in list do
-			table.insert(walking, r)
-		end
-	end
-	table.sort(walking)
-	folder:SetAttribute(ATTR.WalkRoutes, table.concat(walking, ","))
-	local flying = {}
-	for _, list in currentAir do
-		for _, r in list do
-			table.insert(flying, r)
-		end
-	end
-	table.sort(flying)
-	folder:SetAttribute(ATTR.AirRoutes, table.concat(flying, ","))
+	publishRoutes()
 	spawnTurn = 0
 	table.clear(routeTurns)
 	table.clear(airTurns)

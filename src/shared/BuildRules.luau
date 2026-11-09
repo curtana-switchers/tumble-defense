@@ -55,6 +55,8 @@ BuildRules.ATTR = table.freeze({
 	Bought = "Bought",
 	BoughtTier = "BoughtTier",
 	Cells = "Cells",
+	-- Server time a defense finishes building (Config.BUILD_TIME); nil once it has or for one placed by the server.
+	BuildEnd = "BuildEnd",
 })
 
 -- Upper bounds for remote arguments.

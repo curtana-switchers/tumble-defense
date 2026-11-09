@@ -248,6 +248,11 @@ function MatchHud.start()
 	bossWarning.Size = UDim2.fromOffset(420, 42)
 	bossWarning.TextColor3 = BOSS_COLOR
 	bossWarning.LayoutOrder = 3
+	-- In the build phase before a wave that opens a new enemy lane (NewLane).
+	local laneWarning = Ui.label(prompt, "LaneWarning", "A new enemy path opens this wave · check the routes")
+	laneWarning.Size = UDim2.fromOffset(420, 30)
+	laneWarning.TextColor3 = BOSS_COLOR
+	laneWarning.LayoutOrder = 4
 	-- In combat while a boss is out.
 	local bossPanel = Ui.panel(prompt, "Boss")
 	bossPanel.Size = UDim2.fromOffset(340, 62)
@@ -617,6 +622,7 @@ function MatchHud.start()
 
 		local bossNext = state:GetAttribute(ATTR.BossNext)
 		bossWarning.Visible = isBuild and typeof(bossNext) == "string"
+		laneWarning.Visible = isBuild and state:GetAttribute(ATTR.NewLane) == true
 		bossWarning.Text = if state:GetAttribute(ATTR.BossNextMini)
 			then `{bossNext} leads the next wave · watch the ground for its attacks`
 			else `{bossNext} leads the next wave · it smashes through Barricades`

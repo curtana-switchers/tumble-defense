@@ -36,6 +36,8 @@ export type Run = {
 	coreHp: () -> number,
 	coreMaxHp: () -> number,
 	healCore: (amount: number) -> (),
+	-- Whether a player may place a tray trap now (build or combat phase).
+	canPlace: (player: Player) -> boolean,
 	wave: () -> number,
 }
 
@@ -272,7 +274,7 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 	}, function(player, spot, gridIndex, x, z, rotation)
 		local shop = shops[player]
 		local item = shop and shop.tray[spot :: number]
-		if not shop or not item or not canShop(player) then
+		if not shop or not item or not run.canPlace(player) then
 			return
 		end
 		local placed = DefenseService.place(

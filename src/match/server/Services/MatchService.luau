@@ -289,6 +289,15 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		state:SetAttribute(ATTR.BossNext, if size then BossRules.displayName(bossAt(match.wave), size) else nil)
 		state:SetAttribute(ATTR.TutorialNew, tutorialCards(match.wave))
 		state:SetAttribute(ATTR.BossNextMini, if size == "Mini" then true else nil)
+		-- Lanes open at a build phase, so the team sees the new route (and the warning) before its wave.
+		if not range and not tutorialMode then
+			local total = EnemyService.spawnCount()
+			local open = MatchRules.openLanes(match.difficulty.id, match.wave, total)
+			EnemyService.setOpenSpawns(open)
+			state:SetAttribute(ATTR.OpenLanes, open)
+			local newLane = match.wave > 1 and open > MatchRules.openLanes(match.difficulty.id, match.wave - 1, total)
+			state:SetAttribute(ATTR.NewLane, if newLane then true else nil)
+		end
 		for _, player in match.players do
 			player:SetAttribute(ATTR.Ready, false)
 			ShopService.restock(player)
@@ -322,6 +331,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		end
 		state:SetAttribute(ATTR.BossNext, nil)
 		state:SetAttribute(ATTR.BossNextMini, nil)
+		state:SetAttribute(ATTR.NewLane, nil)
 		state:SetAttribute(ATTR.TutorialNew, nil)
 		match.nextSpawn = 1
 		match.combatStartedAt = now()
@@ -924,6 +934,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 			match.coreHp = math.min(match.coreHp + amount, Config.CORE_MAX_HP)
 			state:SetAttribute(ATTR.CoreHp, match.coreHp)
 		end,
+		canPlace = canManage,
 		wave = function()
 			return match.wave
 		end,

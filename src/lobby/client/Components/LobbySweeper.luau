@@ -3,6 +3,7 @@
 -- sweeping its broom side to side, a swish each stroke; turns round at the ends. When the server knocks it over it squeaks,
 -- flies head over heels away from the bump with its legs flailing, bounces with a thud each landing (the small last
 -- one silent) onto its back, lies dazed, gets up and walks back. Local to this client (the server's parts stay where they were built); idle while far away.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -19,11 +20,57 @@ local TWIST = math.rad(22) -- the arms and broom turn this far each way
 local FLAIL = { angle = math.rad(55), rate = 18 }
 local FAR = 160 -- studs from the camera past which it stops
 local FRESH = 0.5 -- a tumble this old when seen is played with its sounds (not one from before joining)
+-- The punt: seconds winding back, kicking through and setting the leg down; hip angles back and through, knee bend.
+local KICK_BACK = 0.07
+local KICK_THROUGH = 0.12
+local KICK_DOWN = 0.2
+local KICK_WIND = math.rad(-35)
+local KICK_BEND = math.rad(-65)
+local KICK_LIGHT = math.rad(70)
+local KICK_HARD = math.rad(105)
 
 type Group = { parts: { BasePart }, offsets: { CFrame } }
 
 local function group(): Group
 	return { parts = {}, offsets = {} }
+end
+
+-- A rig joint with a Transform (a Motor6D, or an AnimationConstraint on avatars with the newer joints).
+local function joint(character: Model, part: string, name: string): any
+	local holder = character:FindFirstChild(part)
+	local found = holder and holder:FindFirstChild(name)
+	return if found and (found:IsA("Motor6D") or found:IsA("AnimationConstraint")) then found else nil
+end
+
+-- `character` swings its right leg back, kicks through and sets it down, over its walk (Stepped runs after the
+-- Animator). A positive hip angle swings the leg forward, a negative knee bends it.
+local function punt(character: Model, hard: boolean)
+	local hip, knee = joint(character, "RightUpperLeg", "RightHip"), joint(character, "RightLowerLeg", "RightKnee")
+	if not hip or not knee then
+		return
+	end
+	local kick = if hard then KICK_HARD else KICK_LIGHT
+	local started = os.clock()
+	local connection: RBXScriptConnection
+	connection = RunService.Stepped:Connect(function()
+		local t = os.clock() - started
+		local hipAngle, kneeAngle
+		if t < KICK_BACK then
+			local u = t / KICK_BACK
+			hipAngle, kneeAngle = KICK_WIND * u, KICK_BEND * u
+		elseif t < KICK_BACK + KICK_THROUGH then
+			local u = (t - KICK_BACK) / KICK_THROUGH
+			hipAngle, kneeAngle = KICK_WIND + (kick - KICK_WIND) * u, KICK_BEND * (1 - u)
+		elseif t < KICK_BACK + KICK_THROUGH + KICK_DOWN then
+			local u = (t - KICK_BACK - KICK_THROUGH) / KICK_DOWN
+			hipAngle, kneeAngle = kick * (1 - u), 0
+		else
+			connection:Disconnect()
+			return
+		end
+		hip.Transform *= CFrame.Angles(hipAngle, 0, 0)
+		knee.Transform *= CFrame.Angles(kneeAngle, 0, 0)
+	end)
 end
 
 local function number(instance: Instance, name: string): number
@@ -163,6 +210,11 @@ return function(instance: Instance): () -> ()
 				return
 			end
 			Sounds.play("GoblinBump", root.Position)
+			local puntBy = number(instance, ATTR.PuntBy)
+			local kicker = Players:GetPlayerByUserId(puntBy)
+			if kicker and kicker.Character then
+				punt(kicker.Character, number(instance, ATTR.TumblePower) >= L.puntHard)
+			end
 			local landings = SweeperRules.landings(number(instance, ATTR.TumblePower))
 			for index = 1, #landings - 1 do
 				task.delay(math.max(0, at + landings[index] - workspace:GetServerTimeNow()), function()

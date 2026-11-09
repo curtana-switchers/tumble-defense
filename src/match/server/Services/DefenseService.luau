@@ -1,5 +1,5 @@
 --!strict
--- Placing, upgrading and selling defenses on the arena's grids (BuildRules), in the build phase only. Only traps in
+-- Placing, upgrading and selling defenses on the arena's grids (BuildRules), in the build and combat phases; a placed one takes Config.BUILD_TIME to build, doing nothing till then. Only traps in
 -- the player's loadout, and ones that are `always` there (Barricade), can be placed (LoadoutService); `line` ones also
 -- as a whole line (RequestPlaceLine, BuildRules.line). Placing
 -- and upgrading (UpgradeRules: Tier and Zone change) spend coins (EconomyService); selling refunds part
@@ -77,6 +77,12 @@ end
 local occupied: { [string]: Model } = {}
 -- Every standing defense's body, and the same as a list (built on use, cleared when `placed` changes).
 local placed: { [Model]: Types.DefenseBody } = {}
+-- Defenses still building (Config.BUILD_TIME): they stand but do nothing.
+local building: { [Model]: boolean } = {}
+-- Whether the match is in its build phase for a player (`start`'s canBuild).
+local inBuildPhase: (player: Player) -> boolean = function(_player)
+	return true
+end
 local placedList: { Types.DefenseBody }? = nil
 -- The ones enemies may hit in reach (`targets`), cleared with placedList.
 local targetList: { Types.DefenseBody }? = nil
@@ -196,6 +202,12 @@ function DefenseService.place(
 	for _, target in PlayerService.targets() do
 		table.insert(roots, target.position)
 	end
+	-- Combat building: nor on an enemy (its ground point, raised to where a player's root would be).
+	if stats.kind == "Block" then
+		for _, body in EnemyService.bodies(workspace:GetServerTimeNow()) do
+			table.insert(roots, body.position + Vector3.new(0, Config.PLAYER_BODY_BELOW, 0))
+		end
+	end
 	if BuildRules.holdsPlayer(stats, cframe, size, roots) then
 		problem = "PlayerInside"
 	end
@@ -219,7 +231,8 @@ function DefenseService.place(
 	defense:SetAttribute(ATTR.Z, z)
 	defense:SetAttribute(ATTR.Rotation, rotation)
 	defense:SetAttribute(ATTR.Spent, if bought then bought.price else stats.cost)
-	defense:SetAttribute(ATTR.Fresh, if free then nil else true)
+	-- Combat-built ones never sell for all they cost.
+	defense:SetAttribute(ATTR.Fresh, if free or not inBuildPhase(player) then nil else true)
 	defense:SetAttribute(ATTR.Tier, tier)
 	defense:SetAttribute(ATTR.Bought, if bought then bought.price else nil)
 	defense:SetAttribute(ATTR.BoughtTier, if bought then bought.tier else nil)
@@ -246,6 +259,16 @@ function DefenseService.place(
 	defense.Parent = folder
 	if stats.blocks then
 		block(defense, stats)
+	end
+	if not free then
+		building[defense] = true
+		defense:SetAttribute(ATTR.BuildEnd, workspace:GetServerTimeNow() + Config.BUILD_TIME)
+		task.delay(Config.BUILD_TIME, function()
+			if building[defense] then
+				building[defense] = nil
+				defense:SetAttribute(ATTR.BuildEnd, nil)
+			end
+		end)
 	end
 	return defense
 end
@@ -290,6 +313,7 @@ local function remove(defense: Model)
 		occupied[key] = nil
 	end
 	placed[defense] = nil
+	building[defense] = nil
 	placedList, targetList = nil, nil
 	modifiers[defense] = nil
 	broken[defense] = nil
@@ -332,10 +356,10 @@ function DefenseService.daze(defense: Model)
 	end
 end
 
--- True while `defense` is Broken or a modifier switches it off at server time `time` (Dazed).
+-- True while `defense` is building, Broken or a modifier switches it off at server time `time` (Dazed).
 function DefenseService.off(defense: Model, time: number): boolean
 	local _, _, off = ModifierRules.defense(modifiers[defense] or {}, time)
-	return off or broken[defense] == true
+	return off or broken[defense] == true or building[defense] == true
 end
 
 -- Every standing defense's body (not fallen ones). Shared, read only.
@@ -835,6 +859,7 @@ end
 function DefenseService.clear()
 	table.clear(occupied)
 	table.clear(placed)
+	table.clear(building)
 	table.clear(modifiers)
 	table.clear(teamModifiers)
 	table.clear(broken)
@@ -922,6 +947,7 @@ function DefenseService.start(
 		end
 	end)
 
+	inBuildPhase = canBuild
 	RemoteService.listen("RequestPlaceDefense", {
 		Validate.oneOf(BuildRules.IDS),
 		Validate.integer(1, BuildRules.MAX_GRIDS),
@@ -929,7 +955,7 @@ function DefenseService.start(
 		Validate.integer(0, BuildRules.MAX_CELLS),
 		Validate.integer(0, 3),
 	}, function(player, id, gridIndex, x, z, rotation)
-		if canBuild(player) then
+		if canManage(player) then
 			DefenseService.place(
 				player,
 				id :: string,
@@ -949,7 +975,7 @@ function DefenseService.start(
 		Validate.integer(0, BuildRules.MAX_CELLS),
 		Validate.integer(0, BuildRules.MAX_CELLS),
 	}, function(player, id, gridIndex, x1, z1, x2, z2)
-		if canBuild(player) then
+		if canManage(player) then
 			DefenseService.placeLine(
 				player,
 				id :: string,

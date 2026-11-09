@@ -342,6 +342,10 @@ function BuildController.start()
 
 	-- C: the sandbox's (and training's) loadout menu, else the shop's Loadout tab.
 	local function toggleKit()
+		-- Loadouts change only in a build phase.
+		if state:GetAttribute(MatchRules.ATTR.Phase) ~= "Build" then
+			return
+		end
 		if free or TestRules.cheating(player) then
 			setMenu(not menuOpen)
 		else
@@ -593,7 +597,12 @@ function BuildController.start()
 				closed[i] = true
 			end
 		end
-		local newRoutes: { FlowField.Route } = FlowField.routes(grid, walkSpawns, walkGoals, closed, breakable, 1) or {}
+		-- Seals looks at every spawn (a lane opening later must have a way through); this shows the open ones.
+		local open = state:GetAttribute(MatchRules.ATTR.OpenLanes)
+		local openSpawns = if typeof(open) == "number"
+			then table.move(walkSpawns, 1, math.min(open, #walkSpawns), 1, {})
+			else walkSpawns
+		local newRoutes: { FlowField.Route } = FlowField.routes(grid, openSpawns, walkGoals, closed, breakable, 1) or {}
 		for _, route in newRoutes do
 			for k = 2, #route.points do
 				local a, b = route.points[k - 1], route.points[k]
@@ -880,7 +889,9 @@ function BuildController.start()
 		elseif input.KeyCode == REPAIR_KEY then
 			repair()
 			return
-		elseif state:GetAttribute(MatchRules.ATTR.Phase) ~= "Build" then
+		end
+		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
+		if phase ~= "Build" and phase ~= "Combat" then
 			return
 		end
 		local number = table.find(NUMBER_KEYS, input.KeyCode)
@@ -1194,8 +1205,10 @@ function BuildController.start()
 		local inMatch = player:GetAttribute(MatchRules.ATTR.InMatch) == true
 		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
 		gui.Enabled = inMatch and phase ~= "Ended" and phase ~= "BuyIn" and phase ~= "Perk"
-		local building = gui.Enabled and phase == "Build"
+		local buildPhase = gui.Enabled and phase == "Build"
 		local combat = gui.Enabled and phase == "Combat"
+		-- Defenses can be placed in both.
+		local building = buildPhase or combat
 		panel.Visible = building
 		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
 		local trayItem = selectedSpot and tray[selectedSpot]
@@ -1267,7 +1280,7 @@ function BuildController.start()
 		else
 			clearPreview()
 			-- On touch screens only a tapped defense gets its card (looking at one doesn't).
-			if (building or (combat and not fighting)) and (tapRay ~= nil or not Ui.touchOnly()) then
+			if (buildPhase or (combat and not fighting)) and (tapRay ~= nil or not Ui.touchOnly()) then
 				hovered = sellableAt(ray)
 				local position = if root and root:IsA("BasePart") then root.Position else nil
 				if

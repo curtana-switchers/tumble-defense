@@ -61,6 +61,9 @@ MatchRules.ATTR = table.freeze({
 	Training = "Training",
 	BossNext = "BossNext",
 	BossNextMini = "BossNextMini",
+	-- How many enemy spawns are open (nil: all), and true in the build phase before a wave that opens a new one.
+	OpenLanes = "OpenLanes",
+	NewLane = "NewLane",
 	TutorialNew = "TutorialNew",
 	Difficulty = "Difficulty",
 	Harder = "Harder",
@@ -73,6 +76,24 @@ MatchRules.ATTR = table.freeze({
 })
 
 -- The build phase ends early when there is at least one player and all of them are ready.
+-- How many of a map's `total` enemy spawns are open on wave `wave` at difficulty `id` (Config.LANE_WAVES).
+function MatchRules.openLanes(id: string, wave: number, total: number): number
+	local lanes = (Config.LANE_WAVES :: any)[id]
+	if not lanes then
+		return total
+	end
+	local count = 0
+	for _, at in lanes.waves do
+		if wave >= at then
+			count += 1
+		end
+	end
+	if lanes.rest and count == #lanes.waves then
+		return total
+	end
+	return math.min(count, total)
+end
+
 function MatchRules.allReady(readyCount: number, playerCount: number): boolean
 	return playerCount > 0 and readyCount >= playerCount
 end

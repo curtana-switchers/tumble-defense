@@ -340,6 +340,8 @@ Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; diff
 - [x] 0.5.26.0 Wand: Sunbeam Staff, Jinx Book
 - [x] 0.5.27.0 Thrown: Alchemist's Bombs
 - [x] 0.5.27.1 Cheat mode for the checkpoints below (user 2026-11-08): testers, test builds, in a match, from Settings
+- [ ] Build stages' looks (base, framing, structure; the 3 s timing is in, user 2026-11-08)
+- [x] 0.5.27.3 Build in combat with a 3 s build time; enemy lanes open by difficulty and wave; lobby goblins get punted, harder after a loss
 - [x] 0.5.27.2 Playtest notes 2026-11-08: changeable thread picks, phone Confirm, Contract cursor, roofed weather, Night Market surfaces, trap bodies can't overlap across surfaces, lighter Barricade preview, enemy cap and phone savings
 - [ ] 🎮 Checkpoint: the new weapons
 - [ ] 🎮 Checkpoint: the new traps

@@ -3,9 +3,9 @@
 -- them). A sweeper walks back and forth along an arc round the hub's centre, turning round at each end. Its walk is
 -- a clock `tau` (seconds of walking) the server keeps on the model as attributes, so every client places it the
 -- same from server time; a bump stops the clock for a tumble (knocked away, head over heels, bouncing twice onto its
--- back, up again, back to its arc) and starts it again after. A harder bump (a faster player: `power`) knocks it
--- further and higher, with an extra flip; a bump mid-tumble knocks it on from where it is (user 2026-11-07: more
--- tumble and bouncing, no rewards).
+-- back, up again, back to its arc) and starts it again after. Players punt them (user 2026-11-08): a light kick, or
+-- a hard one (`power` puntHard: further, higher, an extra flip) from a player whose last run was lost; a punt
+-- mid-tumble knocks it on from where it is (no rewards).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -27,6 +27,8 @@ SweeperRules.ATTR = table.freeze({
 	TumbleFrom = "TumbleFrom",
 	TumbleTo = "TumbleTo",
 	TumblePower = "TumblePower",
+	-- The UserId of the player who punted it last.
+	PuntBy = "PuntBy",
 })
 
 export type Path = { radius: number, from: number, to: number }
@@ -74,12 +76,6 @@ function SweeperRules.walk(path: Path, tau: number): (Vector3, Vector3, boolean)
 	end
 	local turn = CFrame.Angles(0, math.pi * smooth((m - 2 * leg - pause) / pause), 0)
 	return polar(path.radius, path.from), turn:VectorToWorldSpace(-tangent(path.from) * sign), false
-end
-
--- A bump's power from the player's speed (studs/s).
-function SweeperRules.power(speed: number): number
-	local L = Config.LOBBY_LIFE
-	return math.clamp(speed / L.powerSpeed, L.powerMin, L.powerMax)
 end
 
 -- Each flight's seconds at `power`: the first hop, then one per bounce (shorter, as each is lower).
@@ -180,8 +176,9 @@ end
 function SweeperRules.landing(from: Vector3, dir: Vector3, power: number, home: Vector3): Vector3
 	local L = Config.LOBBY_LIFE
 	local away = from + dir * L.knock * power - home
-	if away.Magnitude > L.maxAway then
-		away = away.Unit * L.maxAway
+	local reach = if power >= L.puntHard then L.hardAway else L.maxAway
+	if away.Magnitude > reach then
+		away = away.Unit * reach
 	end
 	return home + away
 end

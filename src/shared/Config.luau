@@ -38,6 +38,16 @@ Config.REMOTE_RATE_LIMITS = {
 
 -- Maps. Every GridSurface's X and Z size must be a multiple of the cell size.
 Config.GRID_CELL_SIZE = 4
+-- Seconds a placed defense takes to build, doing nothing until then (user 2026-11-08). Blockers block at once.
+Config.BUILD_TIME = 3
+-- When each difficulty's enemy lanes open (user 2026-11-08), by wave: the map's first spawn from the first entry, the
+-- next from the next. `rest`: the last entry opens every spawn left. Lanes are EnemySpawn markers in name order, so a
+-- map names them in the order they should open.
+Config.LANE_WAVES = table.freeze({
+	Easy = table.freeze({ waves = table.freeze({ 1 }) }),
+	Normal = table.freeze({ waves = table.freeze({ 1, 8 }) }),
+	Hard = table.freeze({ waves = table.freeze({ 1, 8, 16 }), rest = true }),
+})
 -- The map Studio Play runs (a Workspace TestMap attribute picks another, STUDIO_STATE).
 Config.SURVIVAL_MAP = "TinkersKeep"
 -- Every map a Survival match can be on (MapRules; ROBLOX.md, Maps, says how to add one). `id` names its model in
@@ -4052,11 +4062,11 @@ Config.LOBBY_LIFE = {
 	hop = 3, -- studs high its first hop flies at power 1
 	bounces = { 0.35, 0.12 }, -- each bounce after it, as a share of the first hop's height
 	tumbleHop = 0.75, -- seconds of the first hop at power 1
-	powerSpeed = 16, -- a player this fast (studs/s) bumps at power 1 (a walk)
-	powerMin = 0.8, -- the softest bump
-	powerMax = 1.7, -- the hardest (a jump or a fall onto it)
+	puntLight = 1, -- an ordinary punt's power
+	puntHard = 2.4, -- the punt of a player whose last run was lost
 	flipPower = 1.3, -- this hard or more: an extra flip
 	maxAway = 9, -- studs from its arc it can land at most
+	hardAway = 15, -- the same for a hard punt
 	juggleGap = 0.35, -- seconds after a bump before a bump mid-tumble knocks it on
 	tumbleDown = 1.6, -- lying dazed
 	tumbleRise = 0.5, -- getting up

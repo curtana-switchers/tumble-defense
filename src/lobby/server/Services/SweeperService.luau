@@ -1,13 +1,15 @@
 --!strict
 -- The hub's goblin sweepers (SweeperRules; LobbyLife builds them). The server keeps each one's walk clock and
--- knocks it over when a player's root comes within bumpReach of it (walking, or mid-tumble to knock it on): the
--- clock stops for the tumble, away from the player and harder the faster they were, and starts again after. Positions come from the clock, so no client says what was bumped.
+-- has a player punt it when their root comes within bumpReach of it (walking, or mid-tumble to knock it on): the
+-- clock stops for the tumble, away from the player, hard if their last run was lost, and starts again after. Positions come from the clock, so no client says what was bumped.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local LobbyLife = require(script.Parent.Parent.LobbyLife)
+local Profiles = require(ServerScriptService.Common.Profiles)
 local SweeperRules = require(ReplicatedStorage.Shared.SweeperRules)
 
 local CHECK_GAP = 0.1 -- seconds between bump checks
@@ -72,9 +74,9 @@ function SweeperService.start()
 					continue
 				end
 				local dir = if across.Magnitude > 0.05 then across.Unit else -facing
-				-- Faster is harder; a fall or jump onto it counts half its drop speed.
-				local velocity = root.AssemblyLinearVelocity
-				local power = SweeperRules.power(flat(velocity).Magnitude + 0.5 * math.abs(velocity.Y))
+				local data = Profiles.get(player)
+				local power = if data and data.lastRun.result == "Lost" then L.puntHard else L.puntLight
+				model:SetAttribute(ATTR.PuntBy, player.UserId)
 				model:SetAttribute(ATTR.WalkTau, tau)
 				model:SetAttribute(ATTR.WalkFrom, now + SweeperRules.tumbleTime(power))
 				model:SetAttribute(ATTR.TumbleDir, dir)

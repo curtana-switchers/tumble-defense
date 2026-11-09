@@ -102,6 +102,7 @@ local HP_BAR_SIZE = UDim2.fromOffset(60, 8)
 local HP_COLOR = Color3.fromRGB(110, 220, 90)
 local HP_LOW_COLOR = Color3.fromRGB(240, 90, 60)
 local BROKEN_TRANSPARENCY = 0.55
+local BUILDING_TRANSPARENCY = 0.6
 -- How far a broken one tips over (radians) and how long that takes.
 local BROKEN_TILT = 1.35
 local BROKEN_TIME = 0.35
@@ -184,6 +185,23 @@ return function(instance: Instance): Types.Cleanup
 	end
 	local zone: Types.Zone = foundZone
 	local bodyPart = body
+	-- See-through while it builds (Config.BUILD_TIME; a stand-in until the build stages get their own look).
+	local buildEnd = instance:GetAttribute(ATTR.BuildEnd)
+	local buildLeft = if typeof(buildEnd) == "number" then buildEnd - workspace:GetServerTimeNow() else 0
+	if buildLeft > 0 then
+		local solid: { [BasePart]: number } = {}
+		for _, part in instance:GetDescendants() do
+			if part:IsA("BasePart") and part.Transparency < BUILDING_TRANSPARENCY then
+				solid[part] = part.Transparency
+				part.Transparency = BUILDING_TRANSPARENCY
+			end
+		end
+		task.delay(buildLeft, function()
+			for part, transparency in solid do
+				part.Transparency = transparency
+			end
+		end)
+	end
 	local element = Config.ELEMENT_COLORS[stats.element]
 	local connections: { RBXScriptConnection } = {}
 
