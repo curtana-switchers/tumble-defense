@@ -18,6 +18,7 @@ local MapKit = require(script.Parent.MapKit)
 local ID = "NightMarket"
 local CANOPY = 16 -- canopies' undersides
 local RISE = 4 -- house roofs' rise
+local AWNING = 5 -- an awning's width, just over its door (it blocks the wall cells it covers)
 local POST = 2 -- house corner posts' footprint (thin: a post's width is wall no trap can go on)
 
 local look = MapKit.look
@@ -240,7 +241,7 @@ local function front(
 	onFace(parent, "Door", along, v, out, mid - 1.5, mid + 1.5, 0, 6, 0.1, 0.3, DOORS)
 	local normal = MapKit.at(along, 0, 0, out)
 	local awning = MapKit.at(along, mid, 7.25, v + out * 1.25)
-	wedge(parent, "Awning", awning, Vector3.new(length, 1.5, 2.5), normal, CLOTH[seed % #CLOTH + 1])
+	wedge(parent, "Awning", awning, Vector3.new(math.min(length, AWNING), 1.5, 2.5), normal, CLOTH[seed % #CLOTH + 1])
 	local rows: { number } = if height >= 16 then { 9, 13.5 } else { 9 }
 	for r, y in rows do
 		for k = 0, math.floor(length / 4) - 1 do
