@@ -146,6 +146,13 @@ local function weaponWords(id: Types.WeaponId): Words
 		number("Area", stats.bomb.radius, " studs")
 		table.insert(lines, "Bursts where it lands, throwing every enemy away from the blast")
 	end
+	if stats.burst then
+		number("Area", stats.burst.radius, " studs")
+		table.insert(
+			lines,
+			`Explodes on impact: up to {stats.burst.max} more enemies take {math.round(stats.burst.share * 100)}% damage`
+		)
+	end
 	if stats.thrust then
 		table.insert(lines, "Hits every enemy in a line")
 	end

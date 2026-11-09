@@ -267,8 +267,8 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 | | Arbalest ✓ | 1 high-penetration bolt, slow reload | Vs Rusted targets |
 | | Hook Crossbow ✓ | Tether: Slowed and pulls light enemies; heavy ones resist | Pulls into floor traps |
 | Wand | Spark Wand ✓ | Quick homing magic missiles, very forgiving | Easy status setup |
-| | Sunbeam Staff ✓ | Pulse stream while held, long range | Bonus vs debuffed enemies (capped) |
-| | Jinx Book ✓ | Slow semi-homing runes, low damage | Applies Exposed |
+| | Sunbeam Staff ✓ | Pulse stream while held, long range, each hit bursts on a few enemies | Bonus vs debuffed enemies (capped) |
+| | Jinx Book ✓ | Slow semi-homing runes, low damage, explode on impact | Applies Exposed |
 | Thrown | Boomerang ✓ | Bounces between nearby enemies (3 bounces, 15 studs), no knockback, then back | Groups |
 | | Alchemist's Bombs ✓ | Auto-lobbed short-fuse bombs, area | Knockback into hazards |
 | — | Unarmed ✓ | Weak punches, knockback, loud satisfying sounds | For fun; levels like any form |

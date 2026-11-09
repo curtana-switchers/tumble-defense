@@ -1934,6 +1934,8 @@ Config.WEAPON_FRAMEWORKS = {
 -- Alchemist's Bombs (WeaponRules.bombPoint, bombAt): studs a resting bomb's middle sits above the floor, how far
 -- above a spot its floor search starts, and how far down it looks with no target; the arc's height as a share of
 -- the throw (capped, studs); seconds between fuse blinks, the blast's visual and the hand being empty.
+-- Studs back along its flight a bursting missile explodes from when it hits a wall, so the wall doesn't shelter its own side.
+Config.MISSILE_BURST_BACK = 0.5
 Config.BOMB_REST = 0.75
 Config.BOMB_FLOOR_GAP = 3
 Config.BOMB_DROP = 60
@@ -2251,7 +2253,7 @@ Config.WEAPONS = {
 		price = 250,
 		framework = "Polearm",
 		model = "Halberd",
-		motion = "Sweep",
+		motion = "HalberdSweep",
 		element = "Physical",
 		damage = 32,
 		interval = 0.9,
@@ -2301,7 +2303,8 @@ Config.WEAPONS = {
 		strikeSound = "WandZap",
 		hitSound = "WandHit",
 	},
-	-- A stream of quick pulses while held, reaching far; hits harder the more statuses the enemy has. Barely homes.
+	-- A stream of quick pulses while held, reaching far; each bursts on a few enemies around what it hits, and hits
+	-- harder the more statuses the enemy has. Barely homes.
 	SunbeamStaff = {
 		displayName = "Sunbeam Staff",
 		order = 5.3,
@@ -2309,7 +2312,7 @@ Config.WEAPONS = {
 		price = 250,
 		framework = "Wand",
 		model = "Staff",
-		motion = "Shoot",
+		motion = "Channel",
 		element = "Magic",
 		damage = 6,
 		interval = 0.16,
@@ -2322,13 +2325,14 @@ Config.WEAPONS = {
 		strikes = { { at = 0 } },
 		turnRate = 60,
 		boltSize = 0.45,
+		burst = { radius = 6, share = 0.5, max = 3 },
 		debuffBonus = { per = 0.2, cap = 0.6 },
 		color = Color3.fromRGB(255, 225, 110),
 		recoil = 0.04,
 		strikeSound = "SunbeamPulse",
 		hitSound = "SunbeamHit",
 	},
-	-- Big slow runes that drift toward their target for little damage; each one Exposes what it hits.
+	-- Big slow runes that drift toward their target for little damage and explode on impact, Exposing all they hit.
 	JinxBook = {
 		displayName = "Jinx Book",
 		order = 5.6,
@@ -2348,6 +2352,7 @@ Config.WEAPONS = {
 		strikes = { { at = 0.08, status = "Exposed" } },
 		turnRate = 70,
 		boltSize = 1.3,
+		burst = { radius = 10, share = 1, max = 6, sound = "JinxBlast" },
 		color = Color3.fromRGB(170, 90, 235),
 		recoil = 0.5,
 		strikeSound = "JinxCast",
@@ -4202,6 +4207,8 @@ Config.SOUNDS = {
 	JinxHit = { id = "102484375402560", volume = 0.7, pitch = 0.65 },
 	-- Alchemist's Bombs (stand-ins: the boulder's landing, pitched, and a quiet Maul slam per enemy).
 	BombBlast = { id = "104998784598864", volume = 1, pitch = 0.9 },
+	-- Jinx Book's rune exploding (stand-in: the bomb's blast, pitched and quieter).
+	JinxBlast = { id = "104998784598864", volume = 0.5, pitch = 1.4 },
 	BombHit = { id = "70986592231160", volume = 0.25, pitch = 1.3 },
 	ArrowHit = { id = "82176100394455", volume = 1, pitch = 1 },
 	ArbalestHit = { id = "123489878733814", volume = 1, pitch = 0.6 },

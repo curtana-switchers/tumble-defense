@@ -606,6 +606,32 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		local lastAt = startedAt
 		local hit: { [Folder]: true } = {}
 		local hits = 0
+		-- A bursting missile's explosion at `at`: the nearest others in reach that no wall shelters.
+		local function explode(at: Vector3, near: { Body })
+			local burst = stats.burst
+			if not burst then
+				return
+			end
+			local inReach: { { body: Body, distance: number } } = {}
+			for _, body in near do
+				local offset = body.position + Vector3.new(0, body.radius, 0) - at
+				if not hit[body.instance] and offset.Magnitude <= burst.radius + body.radius then
+					local blocked = workspace:Raycast(at, offset, params)
+					if not blocked or blocked.Distance >= offset.Magnitude - body.radius then
+						table.insert(inReach, { body = body, distance = offset.Magnitude })
+					end
+				end
+			end
+			table.sort(inReach, function(a, b)
+				return a.distance < b.distance
+			end)
+			for i = 1, math.min(#inReach, burst.max) do
+				land(inReach[i].body, step, false, at, burst.share)
+			end
+			if debug then
+				print(`[DebugHits] missile burst at {at}, {math.min(#inReach, burst.max)} more hits`)
+			end
+		end
 		local connection
 		connection = RunService.Heartbeat:Connect(function()
 			local current = now()
@@ -664,12 +690,16 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 					end
 					if hits > pierce then
 						connection:Disconnect()
+						explode(center, seenBodies)
 						return
 					end
 				end
 			end
 			if wall or travelled >= link.range then
 				connection:Disconnect()
+				if wall then
+					explode(position - heading * Config.MISSILE_BURST_BACK, seenBodies)
+				end
 				if debug then
 					local why = if wall then `wall {wall.Instance:GetFullName()}` else "range"
 					print(`[DebugHits] missile ended at {position} after {travelled} studs: {why}, target {target}`)

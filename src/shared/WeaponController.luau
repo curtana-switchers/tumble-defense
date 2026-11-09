@@ -266,6 +266,19 @@ end
 -- arrows as the server does.
 local tracked: { [Instance]: { position: Vector3, at: number, velocity: Vector3 } } = {}
 
+-- A growing, fading ball at `point`, `radius` studs at its end.
+local function blastBall(point: Vector3, color: Color3, radius: number)
+	local blast = makeEffect(Vector3.one * 2, CFrame.new(point), color, Enum.PartType.Ball)
+	local tween = TweenService:Create(blast, TweenInfo.new(Config.BOMB_BLAST_TIME, Enum.EasingStyle.Quad), {
+		Size = Vector3.one * radius * 2,
+		Transparency = 1,
+	})
+	tween.Completed:Once(function()
+		blast:Destroy()
+	end)
+	tween:Play()
+end
+
 -- A bomb lobbed by `character` along `aim` onto the point the server picks the same way (WeaponService `lob`): a
 -- dark ball on an arc that sits blinking through its fuse, then a growing fading ball the size of the blast. The
 -- held one is gone from the hand for BOMB_REGROW seconds.
@@ -330,15 +343,7 @@ local function flyBomb(character: Model, stats: Types.WeaponStats, aim: Vector3)
 		ball:Destroy()
 		Sounds.play(bomb.sound, point)
 		Effects.burst(point, stats.color, 24, 35, 0.7)
-		local blast = makeEffect(Vector3.one * 2, CFrame.new(point), stats.color, Enum.PartType.Ball)
-		local tween = TweenService:Create(blast, TweenInfo.new(Config.BOMB_BLAST_TIME, Enum.EasingStyle.Quad), {
-			Size = Vector3.one * bomb.radius * 2,
-			Transparency = 1,
-		})
-		tween.Completed:Once(function()
-			blast:Destroy()
-		end)
-		tween:Play()
+		blastBall(point, stats.color, bomb.radius)
 	end)
 end
 
@@ -429,6 +434,7 @@ local function flyMissile(character: Model, stats: Types.WeaponStats, aim: Vecto
 		-- The trail's edge lies across the flight.
 		ball.CFrame = CFrame.lookAt(position, position + heading) * CFrame.Angles(0, 0, math.pi / 2)
 		local done = wall ~= nil or travelled >= stats.range
+		local impact: Vector3? = if wall then position - heading * Config.MISSILE_BURST_BACK else nil
 		for _, body in bodies do
 			local center = body.part.Position
 			if not hit[body.model] and WeaponRules.segmentDistance(before, position, center) <= body.radius + width then
@@ -440,6 +446,7 @@ local function flyMissile(character: Model, stats: Types.WeaponStats, aim: Vecto
 				end
 				if hits > pierce then
 					done = true
+					impact = center
 					break
 				end
 			end
@@ -447,6 +454,14 @@ local function flyMissile(character: Model, stats: Types.WeaponStats, aim: Vecto
 		if done then
 			connection:Disconnect()
 			Effects.burst(position, stats.color, 6, 10, 0.3)
+			local burst = stats.burst
+			if burst and impact then
+				if burst.sound then
+					Sounds.play(burst.sound, impact)
+				end
+				Effects.burst(impact, stats.color, math.round(burst.radius * 1.5), burst.radius * 3, 0.45)
+				blastBall(impact, stats.color, burst.radius)
+			end
 			ball.Transparency = 1
 			-- Let the trail fade out behind it.
 			task.delay(trail.Lifetime, ball.Destroy, ball)

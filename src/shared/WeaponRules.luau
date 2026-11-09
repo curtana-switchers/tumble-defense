@@ -91,6 +91,7 @@ for id, stats in Config.WEAPONS do
 		(stats.turnRate == nil and stats.boltSize == nil) or hit == "Missile",
 		`{id}: only a Missile weapon has a turnRate or boltSize`
 	)
+	assert(stats.burst == nil or hit == "Missile", `{id}: only a Missile weapon bursts`)
 end
 
 -- The framework a weapon form is built on.

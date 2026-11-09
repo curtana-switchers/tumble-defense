@@ -752,8 +752,10 @@ export type WeaponMotion =
 	| "Draw"
 	| "Thrust"
 	| "Sweep"
+	| "HalberdSweep"
 	| "Stab"
 	| "Slam"
+	| "Channel"
 
 export type FrameworkStats = {
 	displayName: string,
@@ -812,6 +814,7 @@ export type WeaponChainStep = {
 -- while held) runs every strike in `strikes`; the next may start `interval` seconds after it. Each hit launches
 -- the enemy away from the player at `knockback` studs per second, plus `lift` upward (both 0 = no knock).
 export type WeaponBomb = { flight: number, fuse: number, radius: number, sound: string }
+export type WeaponBurst = { radius: number, share: number, max: number, sound: string? }
 export type WeaponStats = {
 	displayName: string,
 	order: number,
@@ -867,6 +870,9 @@ export type WeaponStats = {
 	turnRate: number?,
 	-- Missile: diameter of the glowing bolt, nil = the standard 0.7.
 	boltSize: number?,
+	-- Missile: bursts where it stops on an enemy or a wall, hitting up to `max` other enemies in sight within `radius`
+	-- studs for `share` of the damage, nearest first; `sound` plays at the burst.
+	burst: WeaponBurst?,
 	-- `per` more damage for each status on the enemy, up to `cap` more (WeaponRules.debuffMultiplier).
 	debuffBonus: { per: number, cap: number }?,
 	-- Seconds each hit Marks the enemy (a tag towers prefer; EnemyService.mark), nil = none.

@@ -21,6 +21,7 @@ local STRING = Color3.fromRGB(245, 245, 235)
 local LEATHER = Color3.fromRGB(70, 45, 30)
 local PALE_WOOD = Color3.fromRGB(220, 200, 170)
 local STEEL = Color3.fromRGB(190, 195, 200)
+local POLISHED_STEEL = Color3.fromRGB(230, 235, 240)
 local ALONG_Z = CFrame.Angles(0, math.pi / 2, 0) -- turns a Cylinder's X axis along the Handle's Z
 local ALONG_Y = CFrame.Angles(0, 0, math.pi / 2) -- and along its Y
 
@@ -351,8 +352,8 @@ local function buildWand(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	tool.Grip = CFrame.new(0, 0, 0.35) * CFrame.Angles(math.rad(-90), 0, 0)
 end
 
--- A long dark staff held out ahead like a lance, a leather grip, a brass collar and a sunburst of brass rays around
--- a glowing orb at the tip (the Muzzle).
+-- A long dark staff held upright in the fist (WeaponAnimator tilts its head forward to cast), a leather grip, a brass
+-- collar and a sunburst of brass rays around a glowing orb at the tip (the Muzzle).
 local function buildStaff(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	handle.Size = Vector3.new(0.3, 0.3, 5)
 	handle.Color = DARK_WOOD
@@ -394,7 +395,7 @@ local function buildStaff(tool: Tool, handle: Part, stats: Types.WeaponStats)
 		Enum.Material.Neon,
 		Enum.PartType.Ball
 	)
-	tool.Grip = CFrame.new(0, 0, 0.8)
+	tool.Grip = CFrame.new(0, 0, 0.8) * CFrame.Angles(math.rad(-90), 0, 0)
 end
 
 -- An open book held level on the palm, leather boards, cream pages fanned up from the spine, a brass clasp, and a
@@ -599,7 +600,7 @@ end
 
 -- Where each two-handed model's left hand holds its haft, in the Handle's space (WeaponAnimator).
 WeaponModel.LEFT_GRIP = table.freeze({
-	Spear = Vector3.new(0, 0, 2.7),
+	Spear = Vector3.new(0, 0, 3.4),
 	Halberd = Vector3.new(0, 0, 2.7),
 	Greatsword = Vector3.new(0, 0, 0.55),
 	Maul = Vector3.new(0, 0, -0.6),
@@ -651,11 +652,13 @@ local function buildSpear(tool: Tool, handle: Part, stats: Types.WeaponStats)
 			Enum.PartType.Wedge
 		)
 	end
-	tool.Grip = CFrame.new(0, 0.55, 2)
+	-- The haft runs through the fist, tipped up 30 degrees from the forearm so the butt passes under the arm; the
+	-- poses slope the forearm down by as much, which levels the spear.
+	tool.Grip = CFrame.new(0, 0, 2) * CFrame.Angles(math.rad(-30), 0, 0)
 end
 
--- A long haft with an axe blade on +Y (its edge darker), a hook on -Y and a spike out the end, held like the sword
--- so the sweeps carry it flat.
+-- A long haft with a steel axe blade on -Y (the side away from the player when held up; its edge polished), a hook on
+-- +Y, a spike out the end and a band in the weapon's colour, held like the sword so the sweeps carry it flat.
 local function buildHalberd(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	handle.Size = Vector3.new(0.3, 0.3, 8)
 	handle.Color = DARK_WOOD
@@ -679,16 +682,18 @@ local function buildHalberd(tool: Tool, handle: Part, stats: Types.WeaponStats)
 		Enum.Material.Metal,
 		Enum.PartType.Cylinder
 	)
-	attach(handle, "Axe", Vector3.new(0.18, 1.6, 1.8), stats.color, CFrame.new(0, 0.9, -3.1), Enum.Material.Metal)
 	attach(
 		handle,
-		"Edge",
-		Vector3.new(0.24, 0.2, 2),
-		darken(stats.color, 0.3),
-		CFrame.new(0, 1.75, -3.1),
-		Enum.Material.Metal
+		"Band",
+		Vector3.new(0.25, 0.5, 0.5),
+		stats.color,
+		CFrame.new(0, 0, -1.95) * ALONG_Z,
+		Enum.Material.Fabric,
+		Enum.PartType.Cylinder
 	)
-	attach(handle, "Hook", Vector3.new(0.18, 0.6, 0.6), STEEL, CFrame.new(0, -0.35, -3.1), Enum.Material.Metal)
+	attach(handle, "Axe", Vector3.new(0.18, 1.6, 1.8), STEEL, CFrame.new(0, -0.9, -3.1), Enum.Material.Metal)
+	attach(handle, "Edge", Vector3.new(0.24, 0.2, 2), POLISHED_STEEL, CFrame.new(0, -1.75, -3.1), Enum.Material.Metal)
+	attach(handle, "Hook", Vector3.new(0.18, 0.6, 0.6), STEEL, CFrame.new(0, 0.35, -3.1), Enum.Material.Metal)
 	attach(handle, "Spike", Vector3.new(0.14, 0.4, 1), STEEL, CFrame.new(0, 0, -4.4), Enum.Material.Metal)
 	for _, side in { 1, -1 } do
 		attach(
@@ -766,13 +771,14 @@ end
 
 local DAGGER_GRIP = Vector3.new(0.3, 0.3, 0.9)
 
--- A dagger in each hand, along the forearm so a stab drives it straight out. The second hangs off "OffHand", which
--- WeaponAnimator keeps in the left hand each frame (`poseOffHand`); until then it sits beside the first.
+-- A dagger in each hand, held reversed: the blade points down out of the bottom of the fist with the forearm level,
+-- for swipes across the body. The second hangs off "OffHand", which WeaponAnimator keeps in the left hand each frame
+-- (`poseOffHand`); until then it sits beside the first.
 local function buildDaggers(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	handle.Size = DAGGER_GRIP
 	addDagger(handle, stats)
 	addDagger(attach(handle, "OffHand", DAGGER_GRIP, LEATHER, CFrame.new(-1.5, 0, 0)), stats)
-	tool.Grip = CFrame.identity
+	tool.Grip = CFrame.Angles(math.rad(90), 0, 0)
 end
 
 -- Moves the off-hand dagger to `at`, in the Handle's space.

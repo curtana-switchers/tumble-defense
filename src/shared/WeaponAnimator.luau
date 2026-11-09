@@ -7,7 +7,7 @@
 -- then chops overhead off a hop. Thrust: the spear drawn back at the hip drives straight out along the arm. Sweep:
 -- the Slash swipes with the halberd, the third wound up wider; both polearms keep the left hand on the haft
 -- (`holdHaft`), as the Greatsword does on the same sweeps. Stab: a dagger in each hand (the second kept in the left
--- hand by `holdOffHand`), a right stab, a left stab, then both slashing down across the body. Slam: the War Hammer's
+-- hand by `holdOffHand`) held reversed, blades down: a right swipe, a left swipe, then both swiped in across the body. Channel: the Sunbeam Staff held upright, its head tilting forward while it pulses. Slam: the War Hammer's
 -- hard blow with both hands on the Maul. The Flail sweeps too, its ball free on the chain (`swingFlail`). Punch: a boxer's guard with both fists by the chin, then a left jab and a right
 -- cross that lunge out at full reach and a low right sweep kick that spins the body around the left foot with
 -- the arms flung out. Throw: the arm cocks back over the shoulder and whips forward. Shoot: the right arm
@@ -197,15 +197,19 @@ BACKHAND_THROUGH.right, BACKHAND_THROUGH.lean, BACKHAND_THROUGH.twist = Vector3.
 local CHOP_SLAM: Pose = crouch(table.clone(HAMMER_SLAM), 40)
 CHOP_SLAM.lean = 45
 
--- The spear along the forearm, level at the hip; drawn back with the body wound away, then driven out with the
--- arm straight on a lunge. The third draws further and lunges further.
-local SPEAR_REST: Pose = { right = Vector3.new(30, 0, 8), elbow = 60, lean = 0, twist = -10 }
-local THRUST_SET: Pose = { right = Vector3.new(5, 0, 12), elbow = 85, lean = -6, twist = -30 }
-local THRUST: Pose = { right = Vector3.new(90, 0, 0), elbow = 0, lean = 18, twist = 35, lunge = 0.7 }
-local THRUST_BACK: Pose = { right = Vector3.new(65, 0, 5), elbow = 25, lean = 5, twist = 10, lunge = 0.2 }
-local THRUST_HIGH_SET: Pose = { right = Vector3.new(25, 0, 12), elbow = 65, lean = -4, twist = -35 }
-local THRUST_DEEP_SET: Pose = crouch({ right = Vector3.new(-5, 0, 15), elbow = 95, lean = -10, twist = -50 }, 15)
-local THRUST_DEEP: Pose = crouch({ right = Vector3.new(90, 0, 0), elbow = 0, lean = 28, twist = 50, lunge = 1 }, 15)
+-- The spear runs through the fist, tipped up 30 degrees from the forearm (WeaponModel), so every pose slopes the
+-- forearm down 30 degrees (shoulder plus elbow 60, with any lean added) to hold it level at the hip; drawn back with
+-- the body wound away, then driven out with the arm straight on a lunge. The third draws further and lunges further.
+local SPEAR_REST: Pose = { right = Vector3.new(25, 0, -15), elbow = 35, lean = 0, twist = 0 }
+local THRUST_SET: Pose = { right = Vector3.new(-26, 0, 12), elbow = 80, lean = -6, twist = -30 }
+local THRUST: Pose = { right = Vector3.new(78, 0, 0), elbow = 0, lean = 18, twist = 35, lunge = 0.7 }
+local THRUST_BACK: Pose = { right = Vector3.new(45, 0, 5), elbow = 20, lean = 5, twist = 10, lunge = 0.2 }
+local THRUST_HIGH_SET: Pose = { right = Vector3.new(-9, 0, 12), elbow = 65, lean = -4, twist = -35 }
+local THRUST_DEEP_SET: Pose = crouch({ right = Vector3.new(-40, 0, 15), elbow = 90, lean = -10, twist = -50 }, 15)
+local THRUST_DEEP: Pose = crouch({ right = Vector3.new(88, 0, 0), elbow = 0, lean = 28, twist = 50, lunge = 1 }, 15)
+
+-- The halberd at rest with its head forward, about 35 degrees above level, the axe's edge facing away.
+local HALBERD_REST: Pose = { right = Vector3.new(45, 0, -25), elbow = 25, wrist = -35, lean = 0, twist = 0 }
 
 -- The halberd's biggest sweep starts wound right round, low, and carries further past.
 local SWEEP_WIDE_SET: Pose = crouch(table.clone(SWIPE_RIGHT), 15)
@@ -215,50 +219,51 @@ SWEEP_WIDE.twist = 60
 local SWEEP_WIDE_THROUGH: Pose = crouch(table.clone(SWIPE_LEFT_THROUGH), 10)
 SWEEP_WIDE_THROUGH.twist = 75
 
--- Both daggers up before the chest. Each stab draws its arm back and drives it straight out, the shoulder turned
--- in and the other arm pulled back; the third raises both wide and slashes them down across each other.
+-- Both daggers before the chest, reversed in the fist with the blades pointing down (forearms level). Each swipe
+-- flings its arm out to the side and sweeps it level across the body, the other arm pulled in; the third opens both
+-- wide and swipes them in across each other, the right a little above the left.
 local DAGGER_REST: Pose =
-	{ right = Vector3.new(55, 0, 15), elbow = 70, left = Vector3.new(55, 0, -15), leftElbow = 70, lean = 0, twist = 0 }
-local STAB_RIGHT_SET: Pose = table.clone(DAGGER_REST)
-STAB_RIGHT_SET.right, STAB_RIGHT_SET.elbow = Vector3.new(30, 0, 15), 100
-STAB_RIGHT_SET.lean, STAB_RIGHT_SET.twist = -4, -20
-local STAB_RIGHT: Pose = table.clone(DAGGER_REST)
-STAB_RIGHT.right, STAB_RIGHT.elbow = Vector3.new(90, 0, -5), 0
-STAB_RIGHT.left, STAB_RIGHT.leftElbow = Vector3.new(40, 0, -15), 90
-STAB_RIGHT.lean, STAB_RIGHT.twist, STAB_RIGHT.lunge = 15, 30, 0.4
-local STAB_RIGHT_BACK: Pose = table.clone(STAB_RIGHT)
-STAB_RIGHT_BACK.right, STAB_RIGHT_BACK.elbow = Vector3.new(70, 0, 5), 30
-STAB_RIGHT_BACK.twist, STAB_RIGHT_BACK.lunge = 12, 0.15
-local STAB_LEFT_SET: Pose = table.clone(DAGGER_REST)
-STAB_LEFT_SET.left, STAB_LEFT_SET.leftElbow = Vector3.new(30, 0, -15), 100
-STAB_LEFT_SET.lean, STAB_LEFT_SET.twist = -4, 20
-local STAB_LEFT: Pose = table.clone(DAGGER_REST)
-STAB_LEFT.left, STAB_LEFT.leftElbow = Vector3.new(90, 0, 5), 0
-STAB_LEFT.right, STAB_LEFT.elbow = Vector3.new(40, 0, 15), 90
-STAB_LEFT.lean, STAB_LEFT.twist, STAB_LEFT.lunge = 15, -30, 0.4
-local STAB_LEFT_BACK: Pose = table.clone(STAB_LEFT)
-STAB_LEFT_BACK.left, STAB_LEFT_BACK.leftElbow = Vector3.new(70, 0, -5), 30
-STAB_LEFT_BACK.twist, STAB_LEFT_BACK.lunge = -12, 0.15
-local CROSS_CUT_SET: Pose = {
-	right = Vector3.new(130, 0, 30),
-	elbow = 50,
-	left = Vector3.new(130, 0, -30),
-	leftElbow = 50,
-	lean = -8,
+	{ right = Vector3.new(50, 0, 15), elbow = 40, left = Vector3.new(50, 0, -15), leftElbow = 40, lean = 0, twist = 0 }
+local SWIPE_R_SET: Pose = table.clone(DAGGER_REST)
+SWIPE_R_SET.right, SWIPE_R_SET.elbow = Vector3.new(90, 0, 65), 25
+SWIPE_R_SET.lean, SWIPE_R_SET.twist = -4, -25
+local SWIPE_R: Pose = table.clone(DAGGER_REST)
+SWIPE_R.right, SWIPE_R.elbow = Vector3.new(90, 0, -40), 15
+SWIPE_R.left, SWIPE_R.leftElbow = Vector3.new(40, 0, -15), 60
+SWIPE_R.lean, SWIPE_R.twist, SWIPE_R.lunge = 12, 30, 0.4
+local SWIPE_R_THROUGH: Pose = table.clone(SWIPE_R)
+SWIPE_R_THROUGH.right, SWIPE_R_THROUGH.elbow = Vector3.new(85, 0, -55), 20
+SWIPE_R_THROUGH.lean, SWIPE_R_THROUGH.twist, SWIPE_R_THROUGH.lunge = 10, 38, 0.15
+local SWIPE_L_SET: Pose = table.clone(DAGGER_REST)
+SWIPE_L_SET.left, SWIPE_L_SET.leftElbow = Vector3.new(90, 0, -65), 25
+SWIPE_L_SET.lean, SWIPE_L_SET.twist = -4, 25
+local SWIPE_L: Pose = table.clone(DAGGER_REST)
+SWIPE_L.left, SWIPE_L.leftElbow = Vector3.new(90, 0, 40), 15
+SWIPE_L.right, SWIPE_L.elbow = Vector3.new(40, 0, 15), 60
+SWIPE_L.lean, SWIPE_L.twist, SWIPE_L.lunge = 12, -30, 0.4
+local SWIPE_L_THROUGH: Pose = table.clone(SWIPE_L)
+SWIPE_L_THROUGH.left, SWIPE_L_THROUGH.leftElbow = Vector3.new(85, 0, 55), 20
+SWIPE_L_THROUGH.lean, SWIPE_L_THROUGH.twist, SWIPE_L_THROUGH.lunge = 10, -38, 0.15
+local CROSS_SWIPE_SET: Pose = {
+	right = Vector3.new(90, 0, 70),
+	elbow = 30,
+	left = Vector3.new(90, 0, -70),
+	leftElbow = 30,
+	lean = -6,
 	twist = 0,
 }
-local CROSS_CUT: Pose = {
-	right = Vector3.new(60, 0, -35),
-	elbow = 5,
-	left = Vector3.new(60, 0, 35),
-	leftElbow = 5,
-	lean = 22,
+local CROSS_SWIPE: Pose = {
+	right = Vector3.new(100, 0, -30),
+	elbow = 10,
+	left = Vector3.new(80, 0, 30),
+	leftElbow = 10,
+	lean = 20,
 	twist = 0,
 	lunge = 0.7,
 }
-local CROSS_CUT_THROUGH: Pose = table.clone(CROSS_CUT)
-CROSS_CUT_THROUGH.right, CROSS_CUT_THROUGH.left = Vector3.new(45, 0, -40), Vector3.new(45, 0, 40)
-CROSS_CUT_THROUGH.lean, CROSS_CUT_THROUGH.lunge = 26, 0.5
+local CROSS_SWIPE_THROUGH: Pose = table.clone(CROSS_SWIPE)
+CROSS_SWIPE_THROUGH.right, CROSS_SWIPE_THROUGH.left = Vector3.new(100, 0, -45), Vector3.new(80, 0, 45)
+CROSS_SWIPE_THROUGH.lean, CROSS_SWIPE_THROUGH.lunge = 24, 0.5
 
 local THROW_REST: Pose = { right = Vector3.new(15, 0, 10), elbow = 20, lean = 0, twist = 0 }
 local THROW_COCKED: Pose = { right = Vector3.new(160, 0, 15), elbow = 100, lean = -10, twist = -20 }
@@ -270,6 +275,10 @@ local CAST_REST: Pose = { right = Vector3.new(50, 0, 10), elbow = 40, wrist = 0,
 local CAST_SET: Pose = { right = Vector3.new(60, 0, 10), elbow = 55, wrist = 30, lean = -3, twist = 0 }
 local CAST_FLICK: Pose = { right = Vector3.new(75, 0, 5), elbow = 15, wrist = -60, lean = 5, twist = 5 }
 local CAST_OVER: Pose = { right = Vector3.new(72, 0, 5), elbow = 18, wrist = -70, lean = 6, twist = 5 }
+
+-- The Sunbeam Staff upright before the chest, its head tilting forward while it pulses (`channels`).
+local STAFF_REST: Pose = { right = Vector3.new(45, 0, 12), elbow = 45, wrist = 0, lean = 0, twist = 0 }
+local STAFF_CAST: Pose = { right = Vector3.new(50, 0, 10), elbow = 40, wrist = -45, lean = 4, twist = 0 }
 
 -- One attack: an optional anticipation, the set-up pose, where it lands, an optional follow-through past it, the
 -- pose it starts from and returns to, and the seconds it takes to get back.
@@ -315,10 +324,15 @@ local MOVES: { [string]: { Move } } = {
 		{ set = BACKHAND_SET, land = BACKHAND, over = BACKHAND_THROUGH, rest = SWEEP_REST, recover = 0.4 },
 		{ set = SWEEP_WIDE_SET, land = SWEEP_WIDE, over = SWEEP_WIDE_THROUGH, rest = SWEEP_REST, recover = 0.6 },
 	},
+	HalberdSweep = {
+		{ set = SWIPE_RIGHT, land = SWIPE_LEFT, over = SWIPE_LEFT_THROUGH, rest = HALBERD_REST, recover = 0.4 },
+		{ set = BACKHAND_SET, land = BACKHAND, over = BACKHAND_THROUGH, rest = HALBERD_REST, recover = 0.4 },
+		{ set = SWEEP_WIDE_SET, land = SWEEP_WIDE, over = SWEEP_WIDE_THROUGH, rest = HALBERD_REST, recover = 0.6 },
+	},
 	Stab = {
-		{ set = STAB_RIGHT_SET, land = STAB_RIGHT, over = STAB_RIGHT_BACK, rest = DAGGER_REST, recover = 0.12 },
-		{ set = STAB_LEFT_SET, land = STAB_LEFT, over = STAB_LEFT_BACK, rest = DAGGER_REST, recover = 0.12 },
-		{ set = CROSS_CUT_SET, land = CROSS_CUT, over = CROSS_CUT_THROUGH, rest = DAGGER_REST, recover = 0.2 },
+		{ set = SWIPE_R_SET, land = SWIPE_R, over = SWIPE_R_THROUGH, rest = DAGGER_REST, recover = 0.12 },
+		{ set = SWIPE_L_SET, land = SWIPE_L, over = SWIPE_L_THROUGH, rest = DAGGER_REST, recover = 0.12 },
+		{ set = CROSS_SWIPE_SET, land = CROSS_SWIPE, over = CROSS_SWIPE_THROUGH, rest = DAGGER_REST, recover = 0.2 },
 	},
 	Slam = {
 		{
@@ -382,6 +396,10 @@ local ELBOW_MAX = 150
 local MOVING_SPEED = 2
 local LEGS_EASE = 12
 
+-- Channel: seconds after the last pulse's clock the staff stays tilted, and how fast it tilts (higher is faster).
+local CHANNEL_HOLD = 0.15
+local CHANNEL_EASE = 16
+
 -- Share of its speed a Flail's ball keeps each frame, and the longest frame it simulates.
 local FLAIL_KEEP = 0.97
 local FLAIL_MAX_STEP = 1 / 30
@@ -395,6 +413,8 @@ local localAttackAt = -math.huge
 local localStep: number? = nil
 -- Each player's current arm pitch in degrees, eased toward their aim.
 local pitches: { [Player]: number } = {}
+-- Each player's staff tilt (0 upright, 1 tipped forward to cast), eased so a stream of pulses holds it steady.
+local channels: { [Player]: number } = {}
 -- Each player's crossbow or bow draw last posed (1 = cocked or drawn), so a ready one isn't posed every frame.
 local draws: { [Player]: number } = {}
 -- Each player's legs' share left to Roblox's walk (1 while moving), eased so they don't snap.
@@ -865,6 +885,12 @@ local function animate(player: Player, now: number, dt: number)
 			sampled = idles[motion] or mix(moves[1].rest, moves[1].rest, 0)
 			idles[motion] = sampled
 		end
+	elseif motion == "Channel" then
+		local goal = if sinceAttack < stats.interval + CHANNEL_HOLD then 1 else 0
+		local tilt = channels[player] or 0
+		tilt += (goal - tilt) * (1 - math.exp(-CHANNEL_EASE * dt))
+		channels[player] = tilt
+		sampled = mix(STAFF_REST, STAFF_CAST, tilt)
 	end
 
 	local walk = walkShare(player, character, dt)
@@ -903,7 +929,7 @@ local function animate(player: Player, now: number, dt: number)
 		end
 	end
 	local right = motor(character, "RightUpperArm", "RightShoulder")
-	if (motion == "Shoot" or motion == "Cast" or motion == "Draw") and right then
+	if (motion == "Shoot" or motion == "Cast" or motion == "Channel" or motion == "Draw") and right then
 		local current = pitches[player] or 0
 		current += (aimPitch(player, sinceAttack) - current) * (1 - math.exp(-AIM_EASE * dt))
 		pitches[player] = current
@@ -912,7 +938,7 @@ local function animate(player: Player, now: number, dt: number)
 				drawBow(player, tool, WeaponRules.link(stats, step), sinceAttack, current)
 			end
 			return
-		elseif motion == "Cast" then
+		elseif motion == "Cast" or motion == "Channel" then
 			right.Transform *= CFrame.Angles(math.rad(current * CAST_PITCH_SHARE), 0, 0)
 			return
 		end
@@ -937,6 +963,7 @@ function WeaponAnimator.start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		pitches[player] = nil
+		channels[player] = nil
 		draws[player] = nil
 		flails[player] = nil
 		walking[player] = nil
