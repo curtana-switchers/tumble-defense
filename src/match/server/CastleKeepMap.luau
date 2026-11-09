@@ -278,9 +278,8 @@ local function side(s: number)
 		Vector3.new((g0 + g1) / 2, ROOF + 1, -48),
 		Vector3.new(g1 - g0, 2, 16),
 		DOWN,
-		ROOFS,
-		{ "GridSurface" }
-	)
+		ROOFS
+	) -- no grid: the gate's no-trap zone would leave only a 1-cell strip down each side
 	local r0, r1 = xs(-64, -36)
 	part(
 		roofs,

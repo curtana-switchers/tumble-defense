@@ -18,6 +18,7 @@ local MapKit = require(script.Parent.MapKit)
 local ID = "NightMarket"
 local CANOPY = 16 -- canopies' undersides
 local RISE = 4 -- house roofs' rise
+local GATE_WALL = 20 -- the walls round the gates: their no-trap zones reach the top, leaving no lone row above
 local AWNING = 5 -- an awning's width, just over its door (it blocks the wall cells it covers)
 local POST = 2 -- house corner posts' footprint (thin: a post's width is wall no trap can go on)
 
@@ -105,13 +106,13 @@ local HOUSES = {
 	{ -16, 8, -8, 24, 20 },
 }
 -- Canopies over the paths, per side: the gate street's mouth, the side street, the lane.
-local SIDE_CANOPIES = { { -64, -52, -48, -36 }, { -56, -24, -40, -8 }, { -40, 24, -20, 40 } }
+local SIDE_CANOPIES = { { -48, -52, -40, -36 }, { -56, -24, -40, -8 }, { -40, 24, -20, 40 } }
 -- The middle: the main street south and north of the square.
 local MAIN_STREET = { -8, -64, 8, -24 }
 local SQUARE_AREA = { -28, -24, 28, 8 }
 local NORTH_STREET = { -8, 8, 8, 24 }
 local PLAZA_AREA = { -20, 24, 20, 64 }
-local MID_CANOPIES = { { -8, -52, 8, -40 }, { -8, 8, 8, 24 } }
+local MID_CANOPIES = { { -8, -48, 8, -36 }, { -8, 8, 8, 24 } }
 local CELLAR = { -4, -12, 4, -4 }
 local STALLS = { { -24, -20, -16, -16 }, { -24, 0, -16, 4 } }
 
@@ -445,11 +446,11 @@ local function build(model: Model)
 			19.75,
 			-52.2,
 			math.max(s * 66.2, s * 63.8),
-			21,
+			21.05, -- just over the houses' caps it overlaps
 			-35.8,
 			TRIM
 		)
-		MapKit.gate(walls, tag, "Z", -50, -38, s * 64, -s, -44)
+		MapKit.gate(walls, tag, "Z", -50, -38, s * 64, -s, -44, GATE_WALL)
 		MapKit.marker(
 			model,
 			`Checkpoint{tag}`,
@@ -484,7 +485,7 @@ local function build(model: Model)
 	-- The main street's gate wall and gate, its checkpoint between the houses past the canopy.
 	MapKit.slab(walls, "SouthGateWall", "X", -8, 8, -64, 1, 0, 20, WALLS)
 	box(walls, "SouthGateWallCoping", -8.2, 19.75, -66.2, 8.2, 21, -63.8, TRIM)
-	MapKit.gate(walls, "South", "X", -6, 6, -64, 1, 0)
+	MapKit.gate(walls, "South", "X", -6, 6, -64, 1, 0, GATE_WALL)
 	MapKit.marker(
 		model,
 		"CheckpointSouth",

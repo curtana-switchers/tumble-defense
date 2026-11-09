@@ -256,7 +256,8 @@ function MapKit.gate(
 	u1: number,
 	face: number,
 	inward: number,
-	spawnU: number
+	spawnU: number,
+	clearHeight: number?
 )
 	local f = MapKit.folder(parent, `{name}Gate`)
 	local function slabAt(piece: string, a: number, b: number, depth0: number, depth1: number, top: number, style)
@@ -279,14 +280,24 @@ function MapKit.gate(
 	end
 	local spot = MapKit.at(along, spawnU, 0, face + inward * 6)
 	MapKit.marker(parent, `EnemySpawn{name}`, spot + Vector3.new(0, 0.5, 0), Vector3.new(8, 1, 8), { "EnemySpawn" })
-	MapKit.gateNoBuild(parent, `{name}GateNoBuild`, along, (u0 + u1) / 2, face, inward)
+	MapKit.gateNoBuild(parent, `{name}GateNoBuild`, along, (u0 + u1) / 2, face, inward, clearHeight)
 end
 
 -- No traps in the GATE_CLEAR-cell cube before a gate, on its floor, walls or ceiling (user 2026-11-08): centred on the
--- doorway at `middle`, from just behind the wall's face `face` into the map (`inward`).
-function MapKit.gateNoBuild(parent: Instance, name: string, along: string, middle: number, face: number, inward: number)
-	local center = MapKit.at(along, middle, GATE_CLEAR / 2 - 1, face + inward * (GATE_CLEAR / 2 - 1))
-	local size = MapKit.at(along, GATE_CLEAR, GATE_CLEAR + 2, GATE_CLEAR + 2)
+-- doorway at `middle`, from just behind the wall's face `face` into the map (`inward`). `height` (default GATE_CLEAR)
+-- raises it to the top of a wall that would otherwise keep one lone row of cells above it.
+function MapKit.gateNoBuild(
+	parent: Instance,
+	name: string,
+	along: string,
+	middle: number,
+	face: number,
+	inward: number,
+	height: number?
+)
+	local tall = height or GATE_CLEAR
+	local center = MapKit.at(along, middle, tall / 2 - 1, face + inward * (GATE_CLEAR / 2 - 1))
+	local size = MapKit.at(along, GATE_CLEAR, tall + 2, GATE_CLEAR + 2)
 	MapKit.marker(parent, name, center, size, { "NoBuild" })
 end
 
