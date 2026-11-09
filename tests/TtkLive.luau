@@ -73,8 +73,8 @@ local function spotFor(id: string, lane: number): (number?, number?, number?)
 	local stats = Config.DEFENSES[id]
 	local x0 = (lane - 1) * 16
 	local spots = {
-		Floor = { name = `Lane{lane}Floor`, at = Vector3.new(x0 + 6, 0, 32) },
-		Ceiling = { name = `Lane{lane}Roof`, at = Vector3.new(x0 + 6, 16, 48) },
+		Floor = { name = `Lane{lane}Floor`, at = Vector3.new(x0 + 6, 0, 16) },
+		Ceiling = { name = `Lane{lane}Roof`, at = Vector3.new(x0 + 6, 16, 56) },
 		Wall = { name = if lane == 1 then "WestWall" else `Divider{lane - 1}East`, at = Vector3.new(x0, 2, 32) },
 	}
 	local order = if stats.kind == "Tower" then { "Wall", "Floor", "Ceiling" } else { "Floor", "Ceiling", "Wall" }

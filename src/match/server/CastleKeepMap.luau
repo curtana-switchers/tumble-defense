@@ -374,6 +374,7 @@ local function build()
 	-- The ward's ruined wall: players only cross it by the climbs.
 	local ward = folder("Ward")
 	box(ward, "RuinedWall", -36, 0, -24, 36, RUIN, -20, RUINS)
+	MapKit.gridFaces(ward, "RuinedWallGrid", -36, -24, 36, -20, 0, RUIN)
 
 	-- The throne hall: the Core on its dais, the throne behind it, pillars and banners.
 	local hall = folder("Hall")
@@ -382,7 +383,8 @@ local function build()
 	box(hall, "ThroneSeat", -3, 0, 51.5, 3, 3, 53, THRONE)
 	for _, px in { -48, 48 } do
 		for _, pz in { 40, 50 } do
-			box(hall, "Pillar", px - 1.5, 0, pz - 1.5, px + 1.5, WALL, pz + 1.5, TRIM)
+			box(hall, "Pillar", px - 2, 0, pz - 2, px + 2, WALL, pz + 2, TRIM)
+			MapKit.gridFaces(hall, "PillarGrid", px - 2, pz - 2, px + 2, pz + 2, 0, WALL)
 		end
 	end
 	for _, bx in { -24, -12, 12, 24 } do

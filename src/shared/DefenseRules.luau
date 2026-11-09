@@ -285,15 +285,18 @@ end
 
 -- A bouncing shot's path from candidate `start`: up to `count` bounces, each to the nearest enemy it hasn't hit
 -- within `range`, then up to `fragments` pieces from the last one reached to the nearest others (one hop later).
+-- Candidates in `already` (a shot's pierced enemies) count as hit.
 function DefenseRules.bouncePath(
 	candidates: { Candidate },
 	start: number,
 	count: number,
 	range: number,
-	fragments: number
+	fragments: number,
+	already: { [number]: boolean }?
 ): { Bounce }
 	local path: { Bounce } = {}
-	local seen = { [start] = true }
+	local seen: { [number]: boolean } = if already then table.clone(already) else {}
+	seen[start] = true
 	local at, hop = start, 0
 	for _ = 1, count do
 		local nextOne = nearestUnseen(candidates, at, range, seen)

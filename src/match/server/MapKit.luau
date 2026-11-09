@@ -1,6 +1,10 @@
 --!strict
 -- Part helpers for code-built maps (MapBuilders; ROBLOX.md, Maps). Every helper takes its parent; positions are
 -- the map's own (authored at the origin), z +north.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
 local MapKit = {}
 
 export type Look = { color: Color3, material: Enum.Material }
@@ -231,6 +235,45 @@ function MapKit.slope(
 		then Vector3.new(x1 - x0, high - low, z1 - z0)
 		else Vector3.new(z1 - z0, high - low, x1 - x0)
 	MapKit.part(parent, `{name}Wedge`, center, size, rotation, style, nil, "WedgePart")
+end
+
+-- Trap grids on the sides of a solid block (a pillar) from (x0, z0) to (x1, z1) and y0 to y1: an invisible
+-- GridSurface a hair off each side at least a cell long, in whole cells from the bottom up.
+function MapKit.gridFaces(
+	parent: Instance,
+	name: string,
+	x0: number,
+	z0: number,
+	x1: number,
+	z1: number,
+	y0: number,
+	y1: number
+)
+	local cell, lift = Config.GRID_CELL_SIZE, 0.02
+	local height = math.floor((y1 - y0) / cell) * cell
+	local x, z, y = (x0 + x1) / 2, (z0 + z1) / 2, y0 + height / 2
+	local faces: { { name: string, rotation: CFrame, at: Vector3, long: number } } = {
+		{ name = "North", rotation = MapKit.FACE_N, at = Vector3.new(x, y, z1 + lift - 0.5), long = x1 - x0 },
+		{ name = "South", rotation = MapKit.FACE_S, at = Vector3.new(x, y, z0 - lift + 0.5), long = x1 - x0 },
+		{ name = "East", rotation = MapKit.FACE_E, at = Vector3.new(x1 + lift - 0.5, y, z), long = z1 - z0 },
+		{ name = "West", rotation = MapKit.FACE_W, at = Vector3.new(x0 - lift + 0.5, y, z), long = z1 - z0 },
+	}
+	for _, face in faces do
+		local length = math.floor(face.long / cell) * cell
+		if length >= cell and height >= cell then
+			local surface = MapKit.part(
+				parent,
+				`{name}{face.name}`,
+				face.at,
+				Vector3.new(length, 1, height),
+				face.rotation,
+				MapKit.MARKER,
+				{ "GridSurface" }
+			)
+			surface.Transparency, surface.CastShadow = 1, false
+			surface.CanCollide, surface.CanTouch = false, false
+		end
+	end
 end
 
 -- A Tumble Pit: a hole (x0, z0)..(x1, z1) in a floor whose top is at 0, over a deep shaft.

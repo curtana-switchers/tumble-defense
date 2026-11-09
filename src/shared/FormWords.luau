@@ -85,7 +85,8 @@ local function defenseWords(id: Types.DefenseId): Words?
 		table.insert(lines, "Heals players near it; the best one counts")
 	end
 	if stats.speedBuff then
-		table.insert(lines, "Players near it move faster and take less damage; the best one counts")
+		table.insert(lines, "Players in its area move faster and take less damage")
+		table.insert(lines, "Doesn't stack: only the best one in reach counts, so spread them out")
 	end
 	if stats.bounties then
 		table.insert(lines, "Puts Bounties on the first enemies near it each wave; killing one pays coins, elites more")

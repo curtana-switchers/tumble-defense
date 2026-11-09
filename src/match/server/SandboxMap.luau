@@ -13,15 +13,23 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local MapKit = require(script.Parent.MapKit)
 local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local LANES = 8
+local GRID_STEP = 4 -- a grid cell, for laying out the lane pits
 local PITCH = 16 -- lane floor (12) + divider (4)
 local WIDTH = 12
 local LENGTH = 64
 local HEIGHT = 16
-local ROOF = { 40, 56 } -- z span of each lane's roof
+local ROOFS: { [string]: { number } } = { South = { 0, 16 }, North = { 48, 64 } } -- z spans of each lane's two roofs
+-- Each lane's pit, two cells of its width over MID_PIT's z span, and the wall behind it (BACK_WALL's z span,
+-- BACK_HEIGHT tall, a grid on both faces): a grab trap on the wall reaches enemies across the pit. The third cell
+-- stays open to walk.
+local MID_PIT = { 24, 32 }
+local BACK_WALL = { 32, 36 }
+local BACK_HEIGHT = 8
 local PIT = { 20, 44 } -- z span of lane 8's pit trench
 local HALL_EAST = 510
 -- How high a lane's sign floats over its mouth (RangeLanes puts lanes 1-8's there by default).
@@ -38,6 +46,7 @@ local DOWN = CFrame.new(0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0, -1)
 local EAST = CFrame.new(0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0) -- faces +X; size = (length along Z, 2, height)
 local WEST = CFrame.new(0, 0, 0, 0, -1, 0, 0, 0, 1, -1, 0, 0) -- faces -X
 local SOUTH = CFrame.new(0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -1, 0) -- faces -Z; size = (length along X, 2, height)
+local FACE_NORTH = CFrame.new(0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 1, 0) -- faces +Z; size = (length along X, 2, height)
 -- Markers face north (+Z), into their station.
 local NORTH = CFrame.Angles(0, math.pi, 0)
 
@@ -173,14 +182,19 @@ local function spot(station: string, icon: string, at: Vector3)
 end
 
 -- Distance marks across floor x0..x1 every grid cell from z0, and `numbers` (studs from z0) written beside them.
-local function marks(x0: number, x1: number, z0: number, z1: number, numbers: { number }?)
+-- Between z `gap`[1] and `gap`[2] they only cross x `gap`[3]..`gap`[4] (the way past a lane's pit).
+local function marks(x0: number, x1: number, z0: number, z1: number, numbers: { number }?, gap: { number }?)
 	local cell = Config.GRID_CELL_SIZE
 	for z = z0 + cell, z1 - cell, cell do
+		local from, to = x0, x1
+		if gap and z >= gap[1] and z <= gap[2] then
+			from, to = gap[3], gap[4]
+		end
 		local stripe = ghost(
 			part(
 				"Mark",
-				Vector3.new((x0 + x1) / 2, MARK_SIZE.X / 2, z),
-				Vector3.new(x1 - x0 - 2 * MARK_INSET, MARK_SIZE.X, MARK_SIZE.Y),
+				Vector3.new((from + to) / 2, MARK_SIZE.X / 2, z),
+				Vector3.new(to - from - 2 * MARK_INSET, MARK_SIZE.X, MARK_SIZE.Y),
 				UP,
 				MARK
 			)
@@ -246,24 +260,71 @@ local function ruler(at: Vector3, height: number)
 	gui.Parent = post
 end
 
--- Lanes 1-8: walled lanes with floor, wall and ceiling grids; lane 8 beside a Tumble Pit trench.
+-- One lane's mid-lane pit over x px0..px1 with the wall behind it, and the floors around them (way past: x0..x1 minus
+-- the pit). Lane{n}Floor stays the piece the lane starts on (tests/TtkLive.luau).
+local function lanePit(n: number, x0: number, px0: number, px1: number)
+	local z0, z1, wall0, wall1 = MID_PIT[1], MID_PIT[2], BACK_WALL[1], BACK_WALL[2]
+	local x1 = x0 + WIDTH
+	floor(`Lane{n}Floor`, x0, 0, x1, z0)
+	floor(`Lane{n}FloorNorth`, x0, wall1, x1, LENGTH)
+	if px0 > x0 then
+		floor(`Lane{n}FloorSide`, x0, z0, px0, wall1)
+	end
+	if px1 < x1 then
+		floor(`Lane{n}FloorSide`, px1, z0, x1, wall1)
+	end
+	local xMid, zMid = (px0 + px1) / 2, (z0 + z1) / 2
+	marker(`Lane{n}Pit`, Vector3.new(xMid, -22, zMid), Vector3.new(px1 - px0, 36, z1 - z0), { "TumblePit" })
+	block(`Lane{n}PitWest`, px0 - 2, z0, px0, z1, -2, -40, PIT_LOOK)
+	block(`Lane{n}PitEast`, px1, z0, px1 + 2, z1, -2, -40, PIT_LOOK)
+	block(`Lane{n}PitSouth`, px0 - 2, z0 - 2, px1 + 2, z0, -2, -40, PIT_LOOK)
+	block(`Lane{n}PitNorth`, px0 - 2, z1, px1 + 2, z1 + 2, -2, -40, PIT_LOOK)
+	-- The wall stands on this, in place of floor (it takes no floor traps), with a grid on each face.
+	block(`Lane{n}BackBase`, px0, wall0, px1, wall1, 0, -2, FLOOR)
+	local y, length = BACK_HEIGHT / 2, px1 - px0
+	part(
+		`Lane{n}BackSouth`,
+		Vector3.new(xMid, y, wall0 + 1),
+		Vector3.new(length, 2, BACK_HEIGHT),
+		SOUTH,
+		WALL,
+		{ "GridSurface" }
+	)
+	part(
+		`Lane{n}BackNorth`,
+		Vector3.new(xMid, y, wall1 - 1),
+		Vector3.new(length, 2, BACK_HEIGHT),
+		FACE_NORTH,
+		WALL,
+		{ "GridSurface" }
+	)
+end
+
+-- Lanes 1-8: walled lanes with floor, wall and ceiling grids, a roof at each end and a pit mid-lane with a wall
+-- behind it; lane 8 beside a Tumble Pit trench too.
 local LANE_FILL = { "Goblin", "Goblin", "Orc", "Ogre" }
 local function trapLanes()
 	for i = 0, LANES - 1 do
 		local x0 = i * PITCH
 		local mid = x0 + WIDTH / 2
 		local n = i + 1
-		floor(`Lane{n}Floor`, x0, 0, x0 + WIDTH, LENGTH)
-		part(
-			`Lane{n}Roof`,
-			Vector3.new(mid, HEIGHT + 1, (ROOF[1] + ROOF[2]) / 2),
-			Vector3.new(WIDTH, 2, ROOF[2] - ROOF[1]),
-			DOWN,
-			ROOF_LOOK,
-			{ "GridSurface" }
-		)
+		-- Lane 8's pit keeps clear of the trench on its east side.
+		local px0 = if n == LANES then x0 else x0 + GRID_STEP
+		local px1 = px0 + 2 * GRID_STEP
+		lanePit(n, x0, px0, px1)
+		for side, span in ROOFS do
+			part(
+				if side == "North" then `Lane{n}Roof` else `Lane{n}Roof{side}`,
+				Vector3.new(mid, HEIGHT + 1, (span[1] + span[2]) / 2),
+				Vector3.new(WIDTH, 2, span[2] - span[1]),
+				DOWN,
+				ROOF_LOOK,
+				{ "GridSurface" }
+			)
+		end
 		lane(Vector3.new(mid, 0, 6), Vector3.new(mid, 0, LENGTH - 4), { Fill = LANE_FILL[n] })
-		marks(x0, x0 + WIDTH, 0, LENGTH)
+		local way0, way1 = if px0 > x0 then x0 else px1, if px0 > x0 then px0 else x0 + WIDTH
+		marks(x0, x0 + WIDTH, 0, LENGTH, nil, { MID_PIT[1], BACK_WALL[2], way0, way1 })
 		if i < LANES - 1 then
 			-- The divider: one grid face toward each lane, its top a 4-stud walkway.
 			part(
@@ -440,6 +501,9 @@ local function duel()
 	walls("Duel", x0, x1, length)
 	block("DuelCoverWest", 302, 18, 306, 22, 8, 0, STONE)
 	block("DuelCoverEast", 326, 18, 330, 22, 8, 0, STONE)
+	-- Pillars take traps (MapKit.gridFaces): these show it in the Sandbox.
+	MapKit.gridFaces(model, "DuelCoverWestGrid", 302, 18, 306, 22, 0, 8)
+	MapKit.gridFaces(model, "DuelCoverEastGrid", 326, 18, 330, 22, 0, 8)
 	walkIn(Vector3.new(316, 0, 6), Vector3.new(316, 0, 36), { Fill = "GoblinArcher" })
 	spot("Duel", "Hurt", Vector3.new(316, 0, -6))
 end

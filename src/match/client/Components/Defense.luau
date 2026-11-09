@@ -111,6 +111,13 @@ local HP_TAG_HEIGHT = 14
 local REPAIR_COLOR = Color3.fromRGB(90, 190, 255)
 local SMOKE_COLOR = Color3.fromRGB(70, 70, 70)
 local SMOKE_RATE = 6 -- per second, while Broken
+-- War Banner's area on the ground: studs over the floor and how thick, the rim's width, and how see-through the
+-- disc and the rim are.
+local AREA_LIFT = 0.2
+local AREA_HEIGHT = 0.05
+local AREA_RIM = 0.6
+local AREA_FILL = 0.82
+local AREA_EDGE = 0.15
 
 local function makePart(name: string, size: Vector3, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -519,6 +526,42 @@ return function(instance: Instance): Types.Cleanup
 		end)
 	end
 
+	-- War Banner: its zone drawn on the ground all the time, a see-through disc with a bright rim. Handle adornments,
+	-- so nothing lies on the floor's plane (and overlapping ones don't flicker).
+	local area: { CylinderHandleAdornment } = {}
+	local function placeArea()
+		local radius = zone.size.X / 2
+		local ground = zone.cframe.Position.Y - zone.size.Y / 2 + 1 + AREA_LIFT
+		local spot = bodyPart.CFrame:ToObjectSpace(
+			CFrame.new(zone.cframe.Position.X, ground, zone.cframe.Position.Z) * CFrame.Angles(math.pi / 2, 0, 0)
+		)
+		for i, ring in area do
+			ring.CFrame = spot
+			ring.Radius = radius
+			ring.InnerRadius = if i == 1 then 0 else math.max(radius - AREA_RIM, 0)
+		end
+	end
+	local function showArea()
+		local hidden = instance:GetAttribute(ATTR.Broken) == true
+		for i, ring in area do
+			ring.Transparency = if hidden then 1 elseif i == 1 then AREA_FILL else AREA_EDGE
+		end
+	end
+	if stats.showsArea then
+		for _ = 1, 2 do
+			local ring = Instance.new("CylinderHandleAdornment")
+			ring.Name = "Area"
+			ring.Adornee = bodyPart
+			ring.Height = AREA_HEIGHT
+			ring.Color3 = stats.color
+			ring.Parent = bodyPart
+			table.insert(area, ring)
+		end
+		placeArea()
+		showArea()
+	end
+	local areaBroken = instance:GetAttributeChangedSignal(ATTR.Broken):Connect(showArea)
+
 	local wheelQuietUntil = 0
 	local function fire()
 		if stats.shot == "Wheel" then
@@ -748,6 +791,9 @@ return function(instance: Instance): Types.Cleanup
 			pip.CFrame = bodyPart.CFrame * CFrame.new(x, size.Y / 2 + PIP_SIZE / 2, size.Z * 0.46)
 		end
 		zone = DefenseRules.readZone(instance:GetAttributes()) or zone
+		if #area > 0 then
+			placeArea()
+		end
 		aimStriker()
 		aimClaw()
 		if not swinging then
@@ -924,6 +970,10 @@ return function(instance: Instance): Types.Cleanup
 			task.cancel(flickers)
 		end
 		endDaze()
+		areaBroken:Disconnect()
+		for _, ring in area do
+			ring:Destroy()
+		end
 		jamAttachment:Destroy()
 		pips:Destroy()
 		if hpBar then

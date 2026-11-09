@@ -205,6 +205,7 @@ local function build(model: Model)
 	for _, x in { 16, 56 } do
 		for _, z in { -48, -32, -16, 0 } do
 			box(nave, "Pillar", x, 0, z - 2, x + 4, ROOF, z + 2, CHURCH)
+			MapKit.gridFaces(nave, "PillarGrid", x, z - 2, x + 4, z + 2, 0, ROOF)
 		end
 	end
 	for i, z in { -48, -12, 24 } do

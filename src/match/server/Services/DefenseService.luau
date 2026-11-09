@@ -248,7 +248,12 @@ function DefenseService.place(
 	for _, key in cellsOf(defense) do
 		occupied[key] = defense
 	end
-	placed[defense] = { instance = defense, cframe = cframe, size = size }
+	placed[defense] = {
+		instance = defense,
+		cframe = cframe,
+		size = size,
+		floorTrap = stats.kind == "Trap" and grid.surface == "Floor",
+	}
 	placedList, targetList = nil, nil
 	modifiers[defense] = table.clone(teamModifiers)
 	defense:AddTag(DefenseRules.TAG)

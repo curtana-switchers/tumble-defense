@@ -236,6 +236,7 @@ Config.ENEMIES = {
 		reward = 90,
 		color = Color3.fromRGB(175, 125, 200),
 		attacksDefenses = true,
+		sparesFloorTraps = true,
 	},
 	-- Ranged: stops to shoot players it can see, a telegraphed draw, then an arrow they can sidestep.
 	GoblinArcher = {
@@ -1291,7 +1292,8 @@ Config.DEFENSES = {
 		cost = 170,
 		size = 2,
 		height = 1.5,
-		reach = 8,
+		-- Past the widest pit (12 studs): from the wall behind one it grabs enemies on the far side.
+		reach = 14,
 		color = Color3.fromRGB(120, 130, 150),
 		cooldown = 4,
 		windup = 0.2,
@@ -1308,7 +1310,7 @@ Config.DEFENSES = {
 		shot = "Claw",
 		upgrades = {
 			{ cost = 120, damage = 65 },
-			{ cost = 170, reach = 10, cooldown = 3.5 },
+			{ cost = 170, reach = 16, cooldown = 3.5 },
 			{ cost = 260, damage = 90, cooldown = 3 },
 		},
 	},
@@ -1405,7 +1407,7 @@ Config.DEFENSES = {
 			{ cost = 300, damage = 21 },
 		},
 	},
-	-- Fires a heavy boulder that bounces from enemy to enemy, knocking each back.
+	-- Fires a heavy boulder that goes through the first enemy it hits and bounces on from it, knocking each back.
 	BoulderCannon = {
 		displayName = "Boulder Cannon",
 		order = 16.2,
@@ -1428,12 +1430,13 @@ Config.DEFENSES = {
 		push = "Radial",
 		bounces = 2,
 		bounceFalloff = 0.75,
+		pierce = 1,
 		sound = "CorkThunk",
 		shot = "Ball",
 		upgrades = {
 			{ cost = 145, damage = 40 },
 			{ cost = 200, bounces = 3, cooldown = 2.6 },
-			{ cost = 300, damage = 55, reach = 24 },
+			{ cost = 300, damage = 55, reach = 24, pierce = 2 },
 		},
 	},
 	-- Quick magic bolts that bounce further than a boulder but hit softly.
@@ -1610,12 +1613,13 @@ Config.DEFENSES = {
 		push = "None",
 		sound = "BannerFlap",
 		shot = "Pulse",
-		speedBuff = 1.1,
-		resistBuff = 0.1,
+		speedBuff = 1.2,
+		resistBuff = 0.15,
+		showsArea = true,
 		upgrades = {
-			{ cost = 90, speedBuff = 1.15 },
-			{ cost = 130, resistBuff = 0.15 },
-			{ cost = 190, speedBuff = 1.2, resistBuff = 0.2, reach = 14 },
+			{ cost = 90, speedBuff = 1.25 },
+			{ cost = 130, resistBuff = 0.2 },
+			{ cost = 190, speedBuff = 1.3, resistBuff = 0.25, reach = 14 },
 		},
 	},
 	-- Tags the first enemies to pass it each wave: killing one pays extra coins (elites more, Config.SUPPORT).

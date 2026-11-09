@@ -35,6 +35,7 @@ local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local OfferRules = require(ReplicatedStorage.Shared.OfferRules)
 local PerksView = require(script.Parent.PerksView)
 local StatsView = require(script.Parent.StatsView)
@@ -76,6 +77,15 @@ local TOP_MAX = 440
 local WAVE_WIDTH = 78
 local TIMER_WIDTH = 92
 local PURSE_WIDTH = 136
+-- The active buffs row (under the HP): each kind's icon, its size and the width of one entry.
+local BUFF_ICON = 22
+local BUFF_WIDTH = 62
+local BUFF_ICONS: { { buff: Types.BuffKind, icon: Icons.Kind } } = {
+	{ buff = "Speed", icon = "Speed" },
+	{ buff = "Resistance", icon = "Shield" },
+	{ buff = "Damage", icon = "Damage" },
+	{ buff = "Regen", icon = "Heart" },
+}
 -- The vote prompt's width and the width of its text.
 local VOTE_WIDTH = 380
 local VOTE_TEXT = 176
@@ -219,11 +229,52 @@ function MatchHud.start()
 	health.LayoutOrder = 1
 	health.Parent = left
 	healthFrame = health
+	-- Active buffs under the HP: one icon and amount per kind (ModifierRules, strongest counts); debuffs in red.
+	local buffRow = Instance.new("Frame")
+	buffRow.Name = "Buffs"
+	buffRow.BackgroundTransparency = 1
+	buffRow.Size = UDim2.fromScale(1, 0)
+	buffRow.AutomaticSize = Enum.AutomaticSize.Y
+	buffRow.LayoutOrder = 2
+	buffRow.Parent = left
+	local buffLayout = Instance.new("UIListLayout")
+	buffLayout.FillDirection = Enum.FillDirection.Horizontal
+	buffLayout.Wraps = true
+	buffLayout.Padding = UDim.new(0, Ui.GAP)
+	buffLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	buffLayout.Parent = buffRow
+	for order, kind in BUFF_ICONS do
+		local tag = Instance.new("Frame")
+		tag.Name = kind.buff
+		tag.BackgroundTransparency = 1
+		tag.Size = UDim2.fromOffset(BUFF_WIDTH, BUFF_ICON)
+		tag.LayoutOrder = order
+		tag.Visible = false
+		tag.Parent = buffRow
+		Icons.make(tag, kind.icon, BUFF_ICON)
+		local amount = Ui.label(tag, "Amount", nil, "Small")
+		amount.Position = UDim2.fromOffset(BUFF_ICON + 2, 0)
+		amount.Size = UDim2.new(1, -(BUFF_ICON + 2), 1, 0)
+		amount.TextXAlignment = Enum.TextXAlignment.Left
+		amount.TextWrapped = false
+		local name = ModifierRules.ATTR[kind.buff]
+		local function show()
+			local value = player:GetAttribute(name)
+			tag.Visible = typeof(value) == "number"
+			if typeof(value) == "number" then
+				local percent = math.floor((if kind.buff == "Resistance" then value else value - 1) * 100 + 0.5)
+				amount.Text = `{if percent >= 0 then "+" else ""}{percent}%`
+				amount.TextColor3 = if percent >= 0 then COLOR.Cream else COLOR.Low
+			end
+		end
+		show()
+		player:GetAttributeChangedSignal(name):Connect(show)
+	end
 	local comboLabel = Ui.label(left, "Combo", nil, "Heading")
 	comboLabel.Size = UDim2.new(1, 60, 0, 26)
 	comboLabel.TextXAlignment = Enum.TextXAlignment.Left
 	comboLabel.TextColor3 = COLOR.Coin
-	comboLabel.LayoutOrder = 2
+	comboLabel.LayoutOrder = 3
 	-- Grows a combo's line as it lands.
 	local comboGrow = Instance.new("UIScale")
 	comboGrow.Parent = comboLabel

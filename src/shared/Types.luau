@@ -87,6 +87,8 @@ export type EnemyStats = {
 	color: Color3,
 	-- Also hits defenses in reach (Dazing them), not just players.
 	attacksDefenses: boolean?,
+	-- Of those it leaves floor traps alone (Ogres: Snares and tiles under its feet don't provoke it).
+	sparesFloorTraps: boolean?,
 	-- Ranged: shoots players with a bow instead of hitting them (it still hits walls it stops at).
 	bow: EnemyBow?,
 	-- Caster: each one rolls one of these schools at spawn and casts it instead of hitting players.
@@ -602,6 +604,8 @@ export type DefenseStats = {
 	-- Walk speed multiplier and share of damage taken off for players in it (War Banner).
 	speedBuff: number?,
 	resistBuff: number?,
+	-- Draws its zone on the ground all the time, for players to see where its effect ends (War Banner).
+	showsArea: boolean?,
 	-- Share of the cooldown of traps and towers in it cut (Mana Crystal).
 	cooldownCut: number?,
 	-- Enemies it tags per wave, and the coins each pays when killed (Bounty Board).
@@ -682,6 +686,7 @@ export type DefenseTier = {
 	chain: number?,
 	volley: number?,
 	bounces: number?,
+	pierce: number?,
 	leavesRadius: number?,
 	boltDamage: number?,
 	hp: number?,
@@ -696,7 +701,7 @@ export type DefenseTier = {
 }
 
 -- A placed defense's body (BuildRules.bodyOf), for enemies that attack defenses.
-export type DefenseBody = { instance: Model, cframe: CFrame, size: Vector3 }
+export type DefenseBody = { instance: Model, cframe: CFrame, size: Vector3, floorTrap: boolean? }
 
 -- Why a placement fails (nil = it fits). See BuildRules.canPlace.
 export type PlaceProblem = "WrongSurface" | "Blocked" | "TooFar" | "TooPoor" | "Seals" | "PlayerInside"

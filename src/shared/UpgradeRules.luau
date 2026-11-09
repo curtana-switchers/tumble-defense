@@ -193,6 +193,7 @@ local function apply(stats: Types.DefenseStats, tier: Types.DefenseTier)
 	stats.chain = tier.chain or stats.chain
 	stats.volley = tier.volley or stats.volley
 	stats.bounces = tier.bounces or stats.bounces
+	stats.pierce = tier.pierce or stats.pierce
 	stats.leavesRadius = tier.leavesRadius or stats.leavesRadius
 	stats.boltDamage = tier.boltDamage or stats.boltDamage
 	stats.hp = tier.hp or stats.hp

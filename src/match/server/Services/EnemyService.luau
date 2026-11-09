@@ -1493,7 +1493,12 @@ local function attack(
 		for _, defense in defenses do
 			local distance, height = DefenseRules.bodyGap(defense.cframe, defense.size, position, stats.size)
 			local gap = distance - radius
-			if gap <= stats.attackReach and height <= stats.size + ATTACK_HEIGHT and gap < nearestGap then
+			if
+				gap <= stats.attackReach
+				and height <= stats.size + ATTACK_HEIGHT
+				and gap < nearestGap
+				and not (stats.sparesFloorTraps and defense.floorTrap)
+			then
 				nearest, nearestDefense, nearestGap = nil, defense.instance, gap
 			end
 		end

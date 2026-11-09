@@ -179,6 +179,7 @@ return function(instance: Instance): Types.Cleanup
 			table.insert(hits, enemy)
 			table.insert(jumps, { body.Position, center(enemy) })
 		end
+		local pierced: { [number]: boolean } = {}
 		if (stats.pierce or 0) > 0 then
 			local all, index = {}, {}
 			for i, enemy in bodies do
@@ -188,6 +189,7 @@ return function(instance: Instance): Types.Cleanup
 			for _, pick in picks do
 				local shot = inRange[pick]
 				for _, behind in DefenseRules.pierce(all, index[shot.instance], body.Position, stats.pierce or 0) do
+					pierced[behind] = true
 					table.insert(hits, bodies[behind])
 					table.insert(jumps, { center(shot), center(bodies[behind]) })
 				end
@@ -203,8 +205,14 @@ return function(instance: Instance): Types.Cleanup
 				end
 			end
 			local falloff = stats.bounceFalloff or 1
-			local path =
-				DefenseRules.bouncePath(all, start, stats.bounces or 0, Config.RICOCHET.range, stats.split or 0)
+			local path = DefenseRules.bouncePath(
+				all,
+				start,
+				stats.bounces or 0,
+				Config.RICOCHET.range,
+				stats.split or 0,
+				pierced
+			)
 			for _, bounce in path do
 				local share = if bounce.fragment
 					then falloff ^ (bounce.hop - 1) * Config.RICOCHET.splitDamage
