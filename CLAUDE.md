@@ -6,7 +6,7 @@ Roblox game. Code rules: [ROBLOX.md](ROBLOX.md). Concept: [DESIGN.md](DESIGN.md)
 - User gives ideas and playtests. Claude owns code, structure, logic and automated testing.
 - One roadmap task per chat. Start from the next open task in ROADMAP.md; read only the files that task needs.
 - Ask before big decisions (architecture, data model, new dependency, anything hard to undo). Give options with a recommendation, one reason for and one reason against.
-- Finishing a task: `check.ps1` prints CHECK OK, MCP playtest output has no errors, tick it in ROADMAP.md, bump `src/shared/Version.luau`, commit. Stop at 🎮 checkpoints for the user's playtest.
+- Finishing a task: `check.ps1` prints CHECK OK, MCP playtest output has no errors, tick it and move its line from ROADMAP.md to the end of `roadmap_completed/M<n>.md`, bump `src/shared/Version.luau`, commit. Stop at 🎮 checkpoints for the user's playtest.
 - Minimal tokens: short docs, link instead of repeating, no re-reading files you don't need, concise replies.
 - Files are the source of truth. Anything that can only live in Studio goes in STUDIO_STATE.md.
 - Local git only; never add a remote. Commit per task; tag `v<version>` after each verified milestone.
