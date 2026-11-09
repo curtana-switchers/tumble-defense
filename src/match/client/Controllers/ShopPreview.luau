@@ -1,0 +1,85 @@
+--!strict
+-- A small panel on the right edge, under the top right buttons, showing this build phase's shop offers
+-- (ShopRules.readOffers) so a player knows what's on sale before walking to a stall: each one's picture, its coin
+-- price, an eye on a Preview (a form they don't own). Only shown, never pressed; it leaves touches through. Hidden
+-- outside the build phase, under any menu, while the offer card has that spot (OfferCard) and once nothing's left.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local CameraController = require(ReplicatedStorage.Shared.CameraController)
+local Config = require(ReplicatedStorage.Shared.Config)
+local FormTile = require(ReplicatedStorage.Shared.FormTile)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local OfferCard = require(script.Parent.OfferCard)
+local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
+local Ui = require(ReplicatedStorage.Shared.Ui)
+local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
+
+local TILE = 54
+local TILE_GAP = 4
+local TITLE_HEIGHT = 20
+
+local ShopPreview = {}
+
+-- Builds the panel. Call once.
+function ShopPreview.start()
+	local player = Players.LocalPlayer
+	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
+	local gui = Ui.screen("ShopPreview")
+	gui.Enabled = false
+
+	local width = 2 * Ui.PAD + Config.SHOP_OFFERS * TILE + (Config.SHOP_OFFERS - 1) * TILE_GAP
+	local height = 2 * Ui.PAD + TITLE_HEIGHT + TILE
+	local spot = Instance.new("Frame")
+	spot.Name = "Spot"
+	spot.BackgroundTransparency = 1
+	spot.AnchorPoint = Vector2.new(1, 0)
+	spot.Size = UDim2.fromOffset(width, height)
+	spot.Parent = gui
+	Ui.scaled(spot)
+	local panel = Ui.panel(spot, "Offers")
+	panel.Size = UDim2.fromOffset(width, height)
+	local title = Ui.label(panel, "Title", "In the shop", "Small")
+	title.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
+	title.Size = UDim2.fromOffset(width - 2 * Ui.PAD, TITLE_HEIGHT)
+	local tiles: { FormTile.Tile } = {}
+	for index = 1, Config.SHOP_OFFERS do
+		local tile = FormTile.new(panel, `Offer{index}`)
+		tile.button.Position = UDim2.fromOffset(Ui.PAD + (index - 1) * (TILE + TILE_GAP), Ui.PAD + TITLE_HEIGHT)
+		tile.button.Size = UDim2.fromOffset(TILE, TILE)
+		tile.button.Active = false
+		tile.button.Interactable = false
+		tiles[index] = tile
+	end
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	RunService.Heartbeat:Connect(function()
+		local attributes = player:GetAttributes()
+		local offers = ShopRules.readOffers(attributes)
+		gui.Enabled = next(offers) ~= nil
+			and state:GetAttribute(MatchRules.ATTR.Phase) == "Build"
+			and attributes[MatchRules.ATTR.InMatch] == true
+			and not CameraController.isAnyMenuOpen()
+			and not OfferCard.isShowing()
+		if not gui.Enabled then
+			return
+		end
+		spot.Position = UDim2.new(1, -Ui.MARGIN, 0, Ui.topRightBottom())
+		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
+		for index, tile in tiles do
+			local offer = offers[index]
+			tile.set(if offer then offer.id else nil, {
+				preview = offer ~= nil and not UnlockRules.has(unlocks, offer.id),
+				price = if offer
+					then { icon = "Coin", text = tostring(ShopRules.price(offer.id, offer.tier)) }
+					else nil,
+				faded = offer == nil,
+				level = false,
+				empty = "",
+			})
+		end
+	end)
+end
+
+return ShopPreview

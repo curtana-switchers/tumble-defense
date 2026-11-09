@@ -6,7 +6,9 @@
 -- team's Core Patch (RequestCorePatch: once a build phase, ShopRules.patchCost rising each one this run; state folder
 -- ShopRules.ATTR.Patches/PatchWave), paying coins (EconomyService). Anywhere in the build phase a player places a
 -- tray trap (RequestPlaceTray, DefenseService.place with it `bought`); a Fresh one sold goes back to the tray
--- (DefenseService.setTrayReturn). No reroll is sold for Robux, and no weapons are sold.
+-- (DefenseService.setTrayReturn). No reroll is sold for Robux, and no weapons are sold. At a stall a player may also
+-- buy a locked trap for good with Cogs (RequestBuyUnlock, Common.Unlocks: saved in the profile); it goes in their
+-- loadout (LoadoutService.equipBought). Not in the range, training or the tutorial (ShopRules.ATTR.SellsUnlocks).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -14,6 +16,8 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
+local LoadoutService = require(script.Parent.LoadoutService)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
@@ -107,6 +111,12 @@ local function cloneItems(items: { [number]: Item }): { [number]: Item }
 	return copy
 end
 
+-- Whether this match sells permanent trap unlocks.
+local function sellsUnlocks(): boolean
+	local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
+	return curated == nil and not (state and state:GetAttribute(MatchRules.ATTR.Range) == true)
+end
+
 -- A copy of `player`'s shop (to keep for a rejoin), or nil.
 function ShopService.saved(player: Player): Shop?
 	local shop = shops[player]
@@ -126,6 +136,7 @@ function ShopService.add(player: Player, saved: Shop?, sameBuild: boolean?)
 		}
 		shops[player] = shop
 		publish(player, shop)
+		player:SetAttribute(ShopRules.ATTR.SellsUnlocks, sellsUnlocks())
 	end
 end
 
@@ -219,6 +230,12 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		end
 		shop.offers[index :: number] = nil
 		intoTray(player, offer.id, offer.tier)
+	end)
+
+	RemoteService.listen("RequestBuyUnlock", { Validate.oneOf(ShopRules.UNLOCKABLE) }, function(player, id)
+		if shops[player] and sellsUnlocks() and atStall(player) and Unlocks.unlock(player, id :: string) then
+			LoadoutService.equipBought(player, id :: string)
+		end
 	end)
 
 	RemoteService.listen("RequestRerollShop", {}, function(player)

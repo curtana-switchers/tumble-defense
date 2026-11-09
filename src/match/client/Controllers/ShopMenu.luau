@@ -12,7 +12,8 @@
 -- Core Patch (the Core icon over its price: once a build phase for the team, ShopRules.patchProblem;
 -- RequestCorePatch) and the reroll button (a die over its coin price, rising each time: ShopRules.rerollCost;
 -- RequestRerollShop). Tapping an offer buys it into the tray (RequestBuyOffer; the trap bar shows the tray,
--- BuildController); a full tray refuses.
+-- BuildController); a full tray refuses. Tapping a Preview (where the match sells unlocks) asks first (ConfirmBox):
+-- buy it once, or unlock it for good with Cogs into the loadout (RequestBuyUnlock); the header shows the Cogs.
 -- Loadout: swaps the weapon and traps (LoadoutSwap: Traps and Weapons subtabs, details on hover or tap, drag onto a
 -- slot or tap a slot then a form) for LoadoutRules.swapCost coins, the cost on the bar's status pill; tapping a
 -- slot of the bar on the Offers tab goes there with that slot picked.
@@ -26,8 +27,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
+local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
+local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
 local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
@@ -73,6 +76,8 @@ local PRICE_ROOM = 58
 local TRAY_TILE = 40
 local TRAY_LABEL = 46
 local TAG_ROW = 20
+-- The Cog counter's room left of the coins.
+local COGS_ROOM = 110
 local TAG_GAP = 8
 local OFF_TEXT = 0.45
 
@@ -352,6 +357,9 @@ function ShopMenu.start()
 	local coinsTag = Icons.tag(panel, "Coins", "Heading")
 	coinsTag.frame.AnchorPoint = Vector2.new(1, 0.5)
 	coinsTag.label.TextColor3 = COLOR.Coin
+	local cogsTag = Icons.tag(panel, "Cogs", "Heading")
+	cogsTag.frame.AnchorPoint = Vector2.new(1, 0.5)
+	cogsTag.label.TextColor3 = COLOR.Brass
 
 	local function deny(text: string)
 		Ui.toast(text)
@@ -364,6 +372,7 @@ function ShopMenu.start()
 	end
 
 	local offerItems: { Offer } = {}
+	local buyUnlock = Remotes.get("RequestBuyUnlock")
 	local swap: LoadoutSwap.Swap
 	local bar: LoadoutBar.Bar
 
@@ -405,7 +414,8 @@ function ShopMenu.start()
 
 	for index = 1, Config.SHOP_OFFERS do
 		local item = makeOffer(panel, `Offer{index}`)
-		item.button.Activated:Connect(function()
+		-- One placement into the tray, for coins.
+		local function buyOnce()
 			local attributes = player:GetAttributes()
 			local offer = ShopRules.readOffers(attributes)[index]
 			local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
@@ -421,6 +431,45 @@ function ShopMenu.start()
 				Sounds.play("ShopBuy")
 				emit("Buy")
 			end
+		end
+		-- The trap for good, for Cogs.
+		local function unlockIt(id: string, cost: number)
+			local attributes = player:GetAttributes()
+			local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
+			local bought = attributes[UnlockRules.ATTR.Bought] :: number? or 0
+			local cogs = attributes[AccountRules.ATTR.Cogs] :: number? or 0
+			if UnlockRules.problem(id, unlocks, cogs, bought) == "TooPoor" then
+				deny(`Not enough Cogs · need {cost}`)
+			else
+				buyUnlock:FireServer(id)
+				Sounds.play("ShopBuy")
+				emit("Buy")
+			end
+		end
+		item.button.Activated:Connect(function()
+			local attributes = player:GetAttributes()
+			local offer = ShopRules.readOffers(attributes)[index]
+			local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
+			if not offer or attributes[ShopRules.ATTR.SellsUnlocks] ~= true or UnlockRules.has(unlocks, offer.id) then
+				buyOnce()
+				return
+			end
+			local cost = UnlockRules.price(offer.id, attributes[UnlockRules.ATTR.Bought] :: number? or 0)
+			local slots = LoadoutRules.readSlots(attributes)
+			local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheating(player))
+			local replaced = LoadoutRules.replacedSlot(slots, open)
+			local out = replaced and slots[replaced]
+			ConfirmBox.ask({
+				icon = "Cog",
+				title = ShopRules.displayName(offer.id),
+				text = `Buy once: {ShopRules.price(offer.id, offer.tier)} coins. Unlock for good: {cost} Cogs, `
+					.. (if out then `replacing {ShopRules.displayName(out)}` else "into your loadout"),
+				action = "Unlock",
+				alt = { text = "Buy once", onPick = buyOnce },
+				onConfirm = function()
+					unlockIt(offer.id, cost)
+				end,
+			})
 		end)
 		offerItems[index] = item
 	end
@@ -536,6 +585,8 @@ function ShopMenu.start()
 	layout = function()
 		local width = size.X
 		coinsTag.frame.Position = UDim2.fromOffset(width - Ui.PAD - Ui.TOUCH - Ui.GAP, Ui.TAB_Y + Ui.TOUCH / 2)
+		cogsTag.frame.Position =
+			UDim2.fromOffset(width - Ui.PAD - Ui.TOUCH - Ui.GAP - COGS_ROOM, Ui.TAB_Y + Ui.TOUCH / 2)
 		local top = Ui.TAB_HEADER
 		-- The Offers tab's status row makes room for the tray at its right.
 		local offersTab = tab == "Offers"
@@ -612,6 +663,11 @@ function ShopMenu.start()
 		local attributes = player:GetAttributes()
 		local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
 		coinsTag.set("Coin", tostring(coins))
+		local cogs = attributes[AccountRules.ATTR.Cogs]
+		cogsTag.frame.Visible = typeof(cogs) == "number"
+		if typeof(cogs) == "number" then
+			cogsTag.set("Cog", tostring(cogs))
+		end
 		local tray = ShopRules.readTray(attributes)
 		for spot, tile in trayTiles do
 			local item = tray[spot]

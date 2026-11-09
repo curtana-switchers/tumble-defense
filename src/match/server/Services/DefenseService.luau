@@ -4,7 +4,8 @@
 -- as a whole line (RequestPlaceLine, BuildRules.line). Placing
 -- and upgrading (UpgradeRules: Tier and Zone change) spend coins (EconomyService); selling refunds part
 -- of all that was spent, less its repair cost, or all of it in the build phase it was placed in (Fresh, until
--- `settle`). Upgrades and sales are for the owner or, once they left, anyone; anyone may repair any. Blocking defenses (`blocks`) reroute enemies (RouteService); closed ones (not `smashable`) are refused
+-- `settle`). Anyone may upgrade or repair any; a sale is for the owner or, once they left, anyone, and every teammate
+-- who paid for upgrades on it gets their share back (BuildRules.refundShares; ATTR.Paid). Blocking defenses (`blocks`) reroute enemies (RouteService); closed ones (not `smashable`) are refused
 -- where they would seal every route.
 -- Grids reach clients as ReplicatedStorage[BuildRules.FOLDER] attributes; placed defenses are Models in
 -- Workspace[BuildRules.DEFENSES_FOLDER] with BuildRules.ATTR, tagged DefenseRules.TAG and their kind, which
@@ -652,8 +653,8 @@ function DefenseService.leave(defense: Model, stats: Types.DefenseStats, positio
 	end
 end
 
--- True when `player` may upgrade or sell `defense`: it stands and is theirs, or its owner left.
-local function mayManage(player: Player, defense: Model): boolean
+-- True when `player` may sell `defense`: it stands and is theirs, or its owner left.
+local function maySell(player: Player, defense: Model): boolean
 	local owner = defense:GetAttribute(ATTR.Owner)
 	return placed[defense] ~= nil and (owner == player.UserId or not Players:GetPlayerByUserId(owner :: number))
 end
@@ -661,7 +662,7 @@ end
 -- Buys `defense`'s next tier for `player`. Its zone follows its new reach, and it comes out at full HP, free: the
 -- part of a repair under way still to climb goes back to whoever paid it. True when upgraded.
 function DefenseService.upgrade(player: Player, defense: Model): boolean
-	if not mayManage(player, defense) then
+	if not placed[defense] then
 		return false
 	end
 	local id = defense:GetAttribute(ATTR.Defense) :: string
@@ -692,6 +693,12 @@ function DefenseService.upgrade(player: Player, defense: Model): boolean
 		finishRepair(defense, repair)
 	end
 	defense:SetAttribute(ATTR.Spent, (defense:GetAttribute(ATTR.Spent) :: number) + nextTier.cost)
+	-- A teammate's coins: they get their share back on a sale.
+	if defense:GetAttribute(ATTR.Owner) ~= player.UserId then
+		local paid = BuildRules.decodePaid(defense:GetAttribute(ATTR.Paid))
+		paid[player.UserId] = (paid[player.UserId] or 0) + nextTier.cost
+		defense:SetAttribute(ATTR.Paid, BuildRules.encodePaid(paid))
+	end
 	refit(defense, stats, statsOf(defense, tier))
 	local maxHp = defense:GetAttribute(ATTR.MaxHp)
 	if typeof(maxHp) == "number" then
@@ -713,9 +720,10 @@ end
 -- Sells `defense` for `player` (its owner, or anyone once the owner left; their stats count it as earned, not
 -- a refund); for all it cost while Fresh. A Fresh one-time trap its owner sells goes back to their tray when
 -- there's room (only the upgrades put on it come back as coins). The share of a repair still to climb goes back to
--- whoever paid it. True when sold.
+-- whoever paid it. Teammates who paid for upgrades get their share of the refund; a share whose payer left goes to
+-- the seller. True when sold.
 function DefenseService.sell(player: Player, defense: Model): boolean
-	if not mayManage(player, defense) then
+	if not maySell(player, defense) then
 		return false
 	end
 	local id = defense:GetAttribute(ATTR.Defense)
@@ -733,6 +741,8 @@ function DefenseService.sell(player: Player, defense: Model): boolean
 	local fresh = defense:GetAttribute(ATTR.Fresh) == true and owned
 	local bought = defense:GetAttribute(ATTR.Bought) :: number?
 	local refund = BuildRules.refund(spent, hp, maxHp, fresh, bought)
+	-- The coins the refund is out of: back in the tray, only the upgrades come back.
+	local base = spent
 	if
 		bought
 		and fresh
@@ -740,9 +750,19 @@ function DefenseService.sell(player: Player, defense: Model): boolean
 		and toTray(player, id :: string, UpgradeRules.tier(defense:GetAttribute(ATTR.BoughtTier)))
 	then
 		refund = spent - bought
+		base = refund
 	end
-	if refund > 0 then
-		EconomyService.give(player, refund, if owned then `Sell:{id}` else `Salvage:{id}`)
+	local shares, rest = BuildRules.refundShares(refund, base, BuildRules.decodePaid(defense:GetAttribute(ATTR.Paid)))
+	for userId, share in shares do
+		local payer = Players:GetPlayerByUserId(userId)
+		if payer and payer ~= player then
+			EconomyService.give(payer, share, `UpgradeShare:{id}`)
+		else
+			rest += share
+		end
+	end
+	if rest > 0 then
+		EconomyService.give(player, rest, if owned then `Sell:{id}` else `Salvage:{id}`)
 	end
 	local credit = DefenseService.credit(defense)
 	StatsService.form(credit.userId, credit.form, "sold")
@@ -891,6 +911,13 @@ function DefenseService.clear()
 	RouteService.clear()
 end
 
+-- Whether `player` may hold the repair or upgrade key to sweep over defenses. The one place a future product or game
+-- pass plugs in (user decides later, PENDING.md): it only adds a convenience over RequestRepairDefense and
+-- RequestUpgradeDefense, which stay open to everyone.
+function DefenseService.holdAccess(_player: Player): boolean
+	return Config.HOLD_MANAGE.access == "Free"
+end
+
 -- Uses `arenaGrids` for placement, except cells inside the `noBuild` boxes, over the floors `floorAt` gives (the
 -- top at or under a point, RouteService.groundAt). `canBuild(player)` says whether that player may build right now (build phase, in the
 -- match), `canManage(player)` whether they may upgrade and sell (build or combat phase); outside the build phase
@@ -971,6 +998,13 @@ function DefenseService.start(
 	end)
 
 	inBuildPhase = canBuild
+	local function shareHoldAccess(player: Player)
+		player:SetAttribute(ATTR.HoldManage, DefenseService.holdAccess(player))
+	end
+	Players.PlayerAdded:Connect(shareHoldAccess)
+	for _, player in Players:GetPlayers() do
+		shareHoldAccess(player)
+	end
 	RemoteService.listen("RequestPlaceDefense", {
 		Validate.oneOf(BuildRules.IDS),
 		Validate.integer(1, BuildRules.MAX_GRIDS),

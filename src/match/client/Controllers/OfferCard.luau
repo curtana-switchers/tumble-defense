@@ -110,6 +110,12 @@ function OfferCard.report(moment: string)
 	end
 end
 
+-- True while the card shows (it takes the right-edge spot the shop preview uses).
+local shownGui: ScreenGui? = nil
+function OfferCard.isShowing(): boolean
+	return shownGui ~= nil and shownGui.Enabled
+end
+
 function OfferCard.start()
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
@@ -197,6 +203,7 @@ function OfferCard.start()
 		hidden = shownEndsAt
 	end)
 
+	shownGui = gui
 	gui.Parent = player:WaitForChild("PlayerGui")
 	-- Every Robux purchase (offers, shop, buy-in, perks) chimes when it is granted.
 	player:GetAttributeChangedSignal(Products.GRANTED_AT):Connect(function()

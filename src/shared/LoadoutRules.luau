@@ -159,6 +159,18 @@ function LoadoutRules.equipNew(
 	return nil
 end
 
+-- The slot a trap bought mid-match replaces when `slots` has no empty open slot (`open`): the last open one; nil
+-- when it fits in an empty one.
+function LoadoutRules.replacedSlot(slots: { [number]: Types.DefenseId }, open: number): number?
+	local last = math.clamp(open, 1, Config.LOADOUT_SLOTS)
+	for index = 1, last do
+		if not slots[index] then
+			return nil
+		end
+	end
+	return last
+end
+
 -- What changing the weapon or a trap costs in match wave `wave` (MatchRules.ATTR.Wave): free until
 -- wave 1 starts (its build phase is wave 1), Config.LOADOUT_SWAP_COST after. The lobby passes nil (always free).
 function LoadoutRules.swapCost(wave: number?): number

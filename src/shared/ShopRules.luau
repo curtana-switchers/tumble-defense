@@ -1,8 +1,8 @@
 --!strict
 -- Pure shop rules plus the attribute names ShopService sets for clients. Testable through MCP.
 -- The shop sells one-time traps (DESIGN: Loadout and shop, 0.4.12.0): an offer is one placement of a trap form
--- (any but the `always` ones; a form the player hasn't unlocked is a Preview, at most one a roll) at an upgrade
--- tier drawn from Config.SHOP_TIER_ODDS. A bought one waits in the player's tray (Config.SHOP_TRAY spots) until
+-- (any but the `always` ones; a form the player hasn't unlocked is a Preview, and those come up
+-- Config.SHOP_UNOWNED_WEIGHT times as often, user 2026-11-08) at an upgrade tier drawn from Config.SHOP_TIER_ODDS. A bought one waits in the player's tray (Config.SHOP_TRAY spots) until
 -- placed. No weapons. Each build phase a player gets Config.SHOP_OFFERS offers (different forms where it can, `roll`) and may reroll
 -- them for coins, the price rising each time (rerollCost; no Robux rerolls, 2026-11-04 review). Goods: the team's
 -- Core Patch (patchCost, patchProblem), once a build phase.
@@ -25,6 +25,8 @@ ShopRules.ATTR = table.freeze({
 	Rerolls = "ShopRerolls",
 	Patches = "CorePatches",
 	PatchWave = "CorePatchWave",
+	-- Player: true when this match sells permanent trap unlocks (not the range, training or the tutorial).
+	SellsUnlocks = "ShopSellsUnlocks",
 })
 
 function ShopRules.offerAttr(index: number): string
@@ -46,6 +48,15 @@ table.sort(pool, function(a, b)
 	return Config.DEFENSES[a].order < Config.DEFENSES[b].order
 end)
 ShopRules.POOL = table.freeze(pool)
+
+-- The traps a player may buy for good with Cogs at a stall (RequestBuyUnlock): the locked traps, no weapons.
+local unlockable: { string } = {}
+for _, id in UnlockRules.LOCKED do
+	if Config.DEFENSES[id] then
+		table.insert(unlockable, id)
+	end
+end
+ShopRules.UNLOCKABLE = table.freeze(unlockable)
 
 -- "id:tier".
 function ShopRules.encode(item: Item): string
@@ -111,42 +122,35 @@ function ShopRules.rollTier(id: Types.DefenseId, wave: number, random: Random): 
 	return top
 end
 
--- The forms a roll can pick from, split into fresh ones and ones in `avoid`. Of the previews (forms not in
--- `unlocks`) at most one joins, picked at random from the fresh ones, else from the avoided ones; the rest stay out
--- (user 2026-11-03: at most one preview a roll).
-local function candidates(avoid: { string }, unlocks: { string }, random: Random): ({ string }, { string })
-	local fresh, avoided, freshPreviews, avoidedPreviews = {}, {}, {}, {}
-	for _, id in pool do
-		local previewing = not UnlockRules.has(unlocks, id)
-		local list = if table.find(avoid, id)
-			then (if previewing then avoidedPreviews else avoided)
-			else (if previewing then freshPreviews else fresh)
-		table.insert(list, id)
+-- Takes one form out of `list` at random, each owned one (in `unlocks`) weighing 1 and each other
+-- Config.SHOP_UNOWNED_WEIGHT.
+local function draw(list: { string }, unlocks: { string }, random: Random): string
+	local total = 0
+	for _, id in list do
+		total += if UnlockRules.has(unlocks, id) then 1 else Config.SHOP_UNOWNED_WEIGHT
 	end
-	local function pick(previews: { string }): string
-		return previews[random:NextInteger(1, #previews)]
+	local pick = random:NextNumber() * total
+	for index, id in list do
+		pick -= if UnlockRules.has(unlocks, id) then 1 else Config.SHOP_UNOWNED_WEIGHT
+		if pick < 0 then
+			return table.remove(list, index) :: string
+		end
 	end
-	if #freshPreviews > 0 then
-		table.insert(fresh, pick(freshPreviews))
-	elseif #avoidedPreviews > 0 then
-		table.insert(avoided, pick(avoidedPreviews))
-	end
-	return fresh, avoided
+	return table.remove(list) :: string
 end
 
--- `count` offers in random order, each at a tier for `wave` (rollTier), with at most one preview (a form not in
--- `unlocks`). Different forms first; forms in `avoid` (the offers being rerolled) only fill in when there aren't
--- enough others, and with too few forms (a new account) unlocked ones repeat, each at its own tier.
+-- `count` offers, each at a tier for `wave` (rollTier), forms the player doesn't own (not in `unlocks`) heavily
+-- favoured (`draw`). Different forms first; forms in `avoid` (the offers being rerolled) only fill in when there
+-- aren't enough others, and with too few forms unlocked ones repeat, each at its own tier.
 function ShopRules.roll(avoid: { string }, unlocks: { string }, count: number, wave: number, random: Random): { Item }
-	local fresh, avoided = candidates(avoid, unlocks, random)
-	random:Shuffle(fresh)
-	random:Shuffle(avoided)
+	local fresh, avoided = {}, {}
+	for _, id in pool do
+		table.insert(if table.find(avoid, id) then avoided else fresh, id)
+	end
 	local offers: { Item } = {}
 	for _, list in { fresh, avoided } do
-		for _, id in list do
-			if #offers >= count then
-				return offers
-			end
+		while #offers < count and #list > 0 do
+			local id = draw(list, unlocks, random)
 			table.insert(offers, { id = id, tier = ShopRules.rollTier(id, wave, random) })
 		end
 	end

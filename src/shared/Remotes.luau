@@ -82,6 +82,8 @@ Remotes.NAMES = table.freeze({
 	-- (formId) Lobby: unlock a locked weapon or trap for its Cog price (UnlockRules.problem); it joins your
 	-- starter pool for good.
 	"RequestUnlockForm",
+	-- (formId) Match, at a shop stall: buy a locked trap for good, for its Cog price, into the loadout.
+	"RequestBuyUnlock",
 	-- (formId) Lobby: take one of the two forms of the level pick waiting for you (PickRules, Common.LevelPicks).
 	"RequestLevelPick",
 	-- (titleId) Lobby or match: wear an owned title over your head ("" for none; TitleRules.canEquip).

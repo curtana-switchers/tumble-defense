@@ -28,6 +28,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestCorePatch = { perSecond = 2, burst = 3 },
 	RequestPickPerk = { perSecond = 2, burst = 3 },
 	RequestUnlockForm = { perSecond = 1, burst = 3 },
+	RequestBuyUnlock = { perSecond = 1, burst = 3 },
 	RequestEquipTitle = { perSecond = 2, burst = 4 },
 	RequestLifetimeStats = { perSecond = 1, burst = 3 },
 	RequestMapBoard = { perSecond = 2, burst = 6 },
@@ -1114,19 +1115,19 @@ Config.DEFENSES = {
 		color = Color3.fromRGB(190, 75, 60),
 		cooldown = 16,
 		windup = 0,
-		damage = 5,
+		damage = 7,
 		knockback = 0,
 		lift = 0,
 		push = "None",
 		sound = "FlowerChime",
 		shot = "Pulse",
 		contracts = true,
-		gnomeHp = 40,
-		gnomeLife = 14,
+		gnomeHp = 60,
+		gnomeLife = 18,
 		upgrades = {
-			{ cost = 130, damage = 7, gnomeHp = 55 },
-			{ cost = 190, reach = 17, gnomeLife = 18 },
-			{ cost = 280, damage = 10, gnomeHp = 80 },
+			{ cost = 130, damage = 10, gnomeHp = 85 },
+			{ cost = 190, reach = 17, gnomeLife = 22 },
+			{ cost = 280, damage = 14, gnomeHp = 120 },
 		},
 	},
 	-- Enemies stop to hit it and archers aim at it until it breaks.
@@ -3758,6 +3759,11 @@ Config.UNLOCK_PRICE = table.freeze({
 	scales = table.freeze({ 2, 2, 2, 2.5, 2.5, 2.5, 3 }) :: { number },
 	round = 50,
 })
+-- Holding the repair or upgrade key (or a card's button) while sweeping over defenses (BuildController). `access`:
+-- "Free" for everyone, "Off" for no one; DefenseService.holdAccess is the one place a future product or pass plugs
+-- in. `delay` seconds before a held key starts acting, `gap` between two defenses swept over, `sameGap` between two
+-- actions on one defense.
+Config.HOLD_MANAGE = table.freeze({ access = "Free" :: "Free" | "Off", delay = 0.3, gap = 0.25, sameGap = 0.6 })
 -- Coins for each weapon or starter trap swap in the loadout menu (C) once wave 1 has started.
 Config.LOADOUT_SWAP_COST = 75
 -- How far (studs) a lobby player may walk from a loadout stall before its menu closes.
@@ -3765,7 +3771,7 @@ Config.LOADOUT_STALL_RANGE = 14
 
 -- The shop (ShopRules, 0.4.12.0; prices await the user's review, PENDING.md): a stall on the map, open in the
 -- build phase. Each build phase every player gets SHOP_OFFERS one-time traps (one placement of a trap form at an
--- upgrade tier, any form, at most one a Preview) and any number of rerolls: SHOP_REROLL_COST coins, plus
+-- upgrade tier, any form; forms the player doesn't own weigh SHOP_UNOWNED_WEIGHT times an owned one) and any number of rerolls: SHOP_REROLL_COST coins, plus
 -- SHOP_REROLL_STEP for each one already used that build phase. An offer costs SHOP_MARKUP times its place cost and
 -- the upgrades up to its tier, rounded to SHOP_ROUND. Its tier is drawn from the SHOP_TIER_ODDS row for the wave
 -- (the last row whose `wave` it has reached; weights for tiers 0 to 3). Bought traps wait in a tray of SHOP_TRAY
@@ -3775,6 +3781,7 @@ Config.LOADOUT_STALL_RANGE = 14
 -- Buying needs the player's trusted position within SHOP_RANGE studs of the stall marker's middle (the menu closes
 -- past it too).
 Config.SHOP_OFFERS = 3
+Config.SHOP_UNOWNED_WEIGHT = 8
 Config.SHOP_REROLL_COST = 50
 Config.SHOP_REROLL_STEP = 25
 Config.SHOP_RANGE = 14

@@ -23,7 +23,8 @@ BuildRules.DEFENSES_FOLDER = "Defenses"
 --   doesn't fire before then), Hp, MaxHp, Broken (true at 0 HP until repaired), RepairStart/RepairEnd (server
 --   times of the repair under way, nil when none), Fresh (true from being placed until its build phase's wave
 --   starts: sells for all it cost), Bought (a one-time shop trap: the coins its shop price came to, part of Spent,
---   ShopRules) and BoughtTier (the tier it was bought at). Blocking ones: Cells (the
+--   ShopRules) and BoughtTier (the tier it was bought at), Paid (`encodePaid`: coins teammates put into its upgrades,
+--   part of Spent). Blocking ones: Cells (the
 --   walk-grid cells it stands in, FlowField.encodeCells).
 BuildRules.ATTR = table.freeze({
 	Coins = "Coins",
@@ -54,6 +55,9 @@ BuildRules.ATTR = table.freeze({
 	Fresh = "Fresh",
 	Bought = "Bought",
 	BoughtTier = "BoughtTier",
+	Paid = "Paid",
+	-- Player: true when holding the repair or upgrade key sweeps over defenses (DefenseService.holdAccess).
+	HoldManage = "HoldManage",
 	Cells = "Cells",
 	-- Server time a defense finishes building (Config.BUILD_TIME); nil once it has or for one placed by the server.
 	BuildEnd = "BuildEnd",
@@ -466,6 +470,48 @@ function BuildRules.refund(spent: number, hp: number?, maxHp: number?, fresh: bo
 	local repair = if hp and maxHp then BuildRules.repairCost(spent, hp, maxHp) else 0
 	local share = math.floor((spent - shop) * Config.SELL_REFUND + shop * Config.SHOP_SELL_REFUND)
 	return math.max(share - repair, math.floor(spent * Config.SELL_MIN_REFUND))
+end
+
+-- "userId:coins,userId:coins" for the coins each teammate put into a defense's upgrades.
+function BuildRules.encodePaid(paid: { [number]: number }): string?
+	local parts = {}
+	for userId, coins in paid do
+		table.insert(parts, `{userId}:{coins}`)
+	end
+	table.sort(parts)
+	return if #parts > 0 then table.concat(parts, ",") else nil
+end
+
+-- The table in a Paid attribute; anything else reads as none.
+function BuildRules.decodePaid(value: unknown): { [number]: number }
+	local paid: { [number]: number } = {}
+	if typeof(value) == "string" then
+		for userId, coins in string.gmatch(value, "(%-?%d+):(%d+)") do
+			paid[tonumber(userId) :: number] = tonumber(coins) :: number
+		end
+	end
+	return paid
+end
+
+-- Splits `refund` coins of a sale: each teammate in `paid` gets the share of `base` (the coins the refund is out of)
+-- they paid, rounded down; the owner or seller gets `rest`, so no coin is lost or made.
+function BuildRules.refundShares(
+	refund: number,
+	base: number,
+	paid: { [number]: number }
+): ({ [number]: number }, number)
+	local shares: { [number]: number } = {}
+	local rest = refund
+	if base > 0 then
+		for userId, coins in paid do
+			local share = math.min(math.floor(refund * math.min(coins, base) / base), rest)
+			if share > 0 then
+				shares[userId] = share
+				rest -= share
+			end
+		end
+	end
+	return shares, rest
 end
 
 -- The walk cells of every standing blocking defense (Barricades, Thorn Hedges) among `defenses` (each placed

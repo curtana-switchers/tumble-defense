@@ -21,7 +21,9 @@
 -- its zone and its card at the bottom (tier, HP and state, kills, what the next tier changes and costs): T or the card's
 -- button upgrades it (RequestUpgradeDefense; not while Broken; it also fully repairs it for free), R or the card's button repairs it when damaged
 -- (RequestRepairDefense, BuildRules.repairCost), X or the card's button sells it (RequestSellDefense, less its
--- repair cost; in full while Fresh). A teammate's defense (owner still here) can only be repaired. The camera stays
+-- repair cost; in full while Fresh). A teammate's defense (owner still here) can be upgraded and repaired, not sold;
+-- its Sell button shows the share you'd get back. Holding T or R (or a card's button; BuildRules.ATTR.HoldManage,
+-- Config.HOLD_MANAGE) keeps upgrading or repairing whatever the aim sweeps over, quietly. The camera stays
 -- still while the menu is open, so the card keeps its defense while the cursor moves to it. The card works in
 -- combat too, where placing doesn't: only for defenses in reach (BuildRules.inReach), not while aiming or for
 -- Config.MANAGE_ATTACK_PAUSE after an attack (WeaponController calls `noteAttack`). Sounds: a click picking a defense and
@@ -655,7 +657,7 @@ function BuildController.start()
 		routeLines.Parent = nil
 	end
 
-	-- True when this player may upgrade and sell `defense`: it's theirs, or its owner left.
+	-- True when this player may sell `defense`: it's theirs, or its owner left.
 	local function mine(defense: Model): boolean
 		local owner = defense:GetAttribute(ATTR.Owner)
 		return owner == player.UserId or typeof(owner) ~= "number" or Players:GetPlayerByUserId(owner) == nil
@@ -663,7 +665,7 @@ function BuildController.start()
 
 	local function sell()
 		if hovered and not mine(hovered) then
-			Ui.toast("A teammate's · only repairs")
+			Ui.toast("A teammate's · only they can sell it")
 			Sounds.play("PlaceDenied")
 		elseif hovered then
 			sellDefense:FireServer(hovered)
@@ -679,8 +681,9 @@ function BuildController.start()
 		return hp, maxHp, cost, defense:GetAttribute(ATTR.RepairEnd) ~= nil
 	end
 
-	local function repair()
-		local defense = hovered
+	-- Repairs `defense` (default the hovered one); `quiet` (a held key sweeping over it) says nothing when it can't.
+	local function repair(on: Model?, quiet: boolean?)
+		local defense = on or hovered
 		if not defense then
 			return
 		end
@@ -691,7 +694,9 @@ function BuildController.start()
 			elseif hp >= maxHp then "Not damaged"
 			elseif coins < cost then `Not enough coins · need {cost}`
 			else nil
-		if problem then
+		if problem and quiet then
+			return
+		elseif problem then
 			Ui.toast(problem)
 			Sounds.play("PlaceDenied")
 			if coins < cost and state:GetAttribute(MatchRules.ATTR.Phase) == "Build" then
@@ -703,16 +708,16 @@ function BuildController.start()
 		end
 	end
 
-	local function upgrade()
-		local defense = hovered
+	-- Upgrades `defense` (default the hovered one); `quiet` as for `repair`.
+	local function upgrade(on: Model?, quiet: boolean?)
+		local defense = on or hovered
 		if not defense then
 			return
 		end
-		if not mine(defense) then
-			Ui.toast("A teammate's · only repairs")
-			Sounds.play("PlaceDenied")
-			return
-		elseif defense:GetAttribute(ATTR.Broken) == true then
+		if defense:GetAttribute(ATTR.Broken) == true then
+			if quiet then
+				return
+			end
 			Ui.toast("Broken · repair it first")
 			Sounds.play("PlaceDenied")
 			return
@@ -721,7 +726,9 @@ function BuildController.start()
 		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
 		local id = defense:GetAttribute(ATTR.Defense) :: string
 		local problem = UpgradeRules.problem(id, tier, coins)
-		if problem then
+		if problem and quiet then
+			return
+		elseif problem then
 			local nextTier = UpgradeRules.nextTier(id, tier)
 			Ui.toast(
 				if problem == "TooPoor" and nextTier
@@ -736,8 +743,70 @@ function BuildController.start()
 			upgradeDefense:FireServer(defense)
 		end
 	end
-	upgradeButton.Activated:Connect(upgrade)
-	repairButton.Activated:Connect(repair)
+	-- The held key or card button (Config.HOLD_MANAGE): what it does, when it started, the defense it last acted on
+	-- and when, and whether a held card button acted (its release then doesn't act again).
+	local holding: "Upgrade" | "Repair" | nil = nil
+	local holdSince, holdLast = 0, 0
+	local holdTarget: Model? = nil
+	local holdActed = false
+	local function startHold(kind: "Upgrade" | "Repair")
+		if player:GetAttribute(ATTR.HoldManage) == true then
+			holding = kind
+			holdSince, holdLast = os.clock(), os.clock()
+			holdTarget = hovered
+			holdActed = false
+		end
+	end
+	local function stopHold()
+		holding = nil
+	end
+	-- Acts on `defense` for the held key once its delay and gaps allow.
+	local function stepHold(defense: Model?)
+		local now = os.clock()
+		local hold = Config.HOLD_MANAGE
+		if not holding or not defense or now - holdSince < hold.delay then
+			return
+		elseif now - holdLast < (if defense == holdTarget then hold.sameGap else hold.gap) then
+			return
+		end
+		holdTarget, holdLast, holdActed = defense, now, true
+		if holding == "Upgrade" then
+			upgrade(defense, true)
+		else
+			repair(defense, true)
+		end
+	end
+	-- A card button: a tap acts on release, holding it repeats (a release after that doesn't act again).
+	local function holdButton(button: TextButton, kind: "Upgrade" | "Repair", act: () -> ())
+		button.InputBegan:Connect(function(input)
+			if
+				input.UserInputType == Enum.UserInputType.Touch
+				or input.UserInputType == Enum.UserInputType.MouseButton1
+			then
+				startHold(kind)
+			end
+		end)
+		button.InputEnded:Connect(function(input)
+			if
+				input.UserInputType == Enum.UserInputType.Touch
+				or input.UserInputType == Enum.UserInputType.MouseButton1
+			then
+				stopHold()
+			end
+		end)
+		button.Activated:Connect(function()
+			if not holdActed then
+				act()
+			end
+			holdActed = false
+		end)
+	end
+	holdButton(upgradeButton, "Upgrade", function()
+		upgrade()
+	end)
+	holdButton(repairButton, "Repair", function()
+		repair()
+	end)
 	sellButton.Activated:Connect(sell)
 	-- The pick last sounded (BuildOn/BuildOff), and whether it went away by placing it (the place sound plays).
 	local shownPick: string? = nil
@@ -852,7 +921,7 @@ function BuildController.start()
 		end
 		upgradePrice.frame.Visible = nextTier ~= nil
 		local own = mine(defense)
-		local able = own and UpgradeRules.problem(id, tier, coins) == nil and not broken
+		local able = UpgradeRules.problem(id, tier, coins) == nil and not broken
 		Ui.paint(upgradeButton, if able then COLOR.Good else COLOR.Off, able)
 		local mayRepair = hp < maxHp and not repairing
 		repairWords.Text = if repairing
@@ -879,8 +948,13 @@ function BuildController.start()
 			elseif backToTray then `{Ui.key(SELL_KEY.Name)}To tray`
 			elseif fresh then `{Ui.key(SELL_KEY.Name)}Sell (full)`
 			else `{Ui.key(SELL_KEY.Name)}Sell`
-		sellPrice.set("Coin", tostring(refund))
-		sellPrice.frame.Visible = own
+		local base = if backToTray then refund else spent
+		local shares, rest =
+			BuildRules.refundShares(refund, base, BuildRules.decodePaid(defense:GetAttribute(ATTR.Paid)))
+		-- Yours of a sale: all but teammates' shares if you sell it, your share if a teammate does.
+		local mineOfIt = if own then rest + (shares[player.UserId] or 0) else shares[player.UserId] or 0
+		sellPrice.set("Coin", tostring(mineOfIt))
+		sellPrice.frame.Visible = own or mineOfIt > 0
 		Ui.paint(sellButton, if own then COLOR.Sell else COLOR.Off, own)
 		-- Faded with their button.
 		for _, button in { upgradeButton, repairButton, sellButton } do
@@ -910,9 +984,11 @@ function BuildController.start()
 			return
 		elseif input.KeyCode == UPGRADE_KEY then
 			upgrade()
+			startHold("Upgrade")
 			return
 		elseif input.KeyCode == REPAIR_KEY and not selected then
 			repair()
+			startHold("Repair")
 			return
 		end
 		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
@@ -957,6 +1033,9 @@ function BuildController.start()
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
+		if input.KeyCode == UPGRADE_KEY or input.KeyCode == REPAIR_KEY then
+			stopHold()
+		end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 and dragging then
 			dragging = false
 			place()
@@ -1338,9 +1417,10 @@ function BuildController.start()
 					tapRay = nil
 				end
 				if hovered then
+					local sweep = if player:GetAttribute(ATTR.HoldManage) == true then " · hold to sweep" else ""
 					hint = if mine(hovered)
-						then `[{UPGRADE_KEY.Name}] upgrade · [{REPAIR_KEY.Name}] repair · [{SELL_KEY.Name}] sell`
-						else `[{REPAIR_KEY.Name}] repair`
+						then `[{UPGRADE_KEY.Name}] upgrade · [{REPAIR_KEY.Name}] repair · [{SELL_KEY.Name}] sell{sweep}`
+						else `[{UPGRADE_KEY.Name}] upgrade · [{REPAIR_KEY.Name}] repair{sweep}`
 					showCard(hovered, coins)
 					local zone = DefenseRules.readZone(hovered:GetAttributes())
 					if zone then
@@ -1352,6 +1432,15 @@ function BuildController.start()
 		end
 		showZone(zoneShown)
 		managing = hovered ~= nil
+		-- A held key acts on what the aim is on: the hovered one, or the one under a free cursor.
+		if holding and (selected or CameraController.isAnyMenuOpen() or not building) then
+			holding = nil
+		end
+		local sweeping = hovered
+		if not sweeping and cursorOnDefense and (buildPhase or not fighting) then
+			sweeping = aimedDefense
+		end
+		stepHold(sweeping)
 		-- From the bottom up: the bar (unless the card takes its place on a short screen), the card, the hint.
 		local stacked = Ui.fitHeight() >= STACK_ROOM
 		-- Nothing of it over an open menu.

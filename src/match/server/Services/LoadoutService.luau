@@ -9,7 +9,8 @@
 -- picks that arrived in teleport data (which passes through the client) once their profile loads, and empties the
 -- slots their account level hasn't opened (LoadoutRules.openSlots). Swaps are saved (Common.SavedLoadout) unless
 -- `start`'s `keep` is off (the sandbox, the tutorial); a newly owned trap (the tutorial's pick) fills the first empty
--- open slot (Unlocks.onGranted), never replacing one.
+-- open slot (Unlocks.onGranted), never replacing one; a trap bought for good at a stall (`equipBought`) does replace
+-- the last open slot if none is empty, for free (the confirm box names it).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -36,6 +37,8 @@ local sandboxMode = false
 local unchecked: { [Player]: boolean } = {}
 -- Players who changed their loadout under cheat mode this match: their slots may hold locked forms, so no more saves.
 local cheated: { [Player]: boolean } = {}
+-- Saves a player's loadout, when this match keeps swaps (set by `start`).
+local saveLoadout: (player: Player) -> () = function(_player) end
 
 local function setSlots(player: Player, own: { [number]: Types.DefenseId })
 	slots[player] = own
@@ -140,6 +143,22 @@ function LoadoutService.checkUnlocks(player: Player)
 	end)
 end
 
+-- Puts trap `id`, just bought for good at a stall, in `player`'s loadout: Unlocks.onGranted has used an empty open
+-- slot if there was one, otherwise it replaces the last open slot (LoadoutRules.replacedSlot), free.
+function LoadoutService.equipBought(player: Player, id: Types.DefenseId)
+	local own = slots[player]
+	if not own or LoadoutRules.slotOf(own, id) then
+		return
+	end
+	local slot = LoadoutRules.replacedSlot(own, LoadoutService.openSlots(player))
+	if slot then
+		local new = table.clone(own)
+		new[slot] = id
+		setSlots(player, new)
+		saveLoadout(player)
+	end
+end
+
 -- `canSwap` says whether a player may change their loadout right now; `getWave` is the match's wave number
 -- (MatchRules.ATTR.Wave); `sandbox` is MatchRules.ATTR.Sandbox; `free` makes every swap free; `keep` saves swaps.
 -- Call once.
@@ -161,6 +180,7 @@ function LoadoutService.start(
 			SavedLoadout.save(player, weapon, own)
 		end
 	end
+	saveLoadout = save
 	Unlocks.onGranted(function(player, id, open)
 		local own = slots[player]
 		local new = own

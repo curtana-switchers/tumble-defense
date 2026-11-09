@@ -1,6 +1,7 @@
 --!strict
 -- Client only, used by both places: the standard confirm box (phone-first). The screen dims and blurs, and a box
--- shows an icon, a title, one line and two buttons: the action (green, or `color`) and a grey Cancel. Tapping the
+-- shows an icon, a title, one line and two buttons: the action (green, or `color`) and a grey Cancel, with an
+-- optional third between them (`alt`: a second choice, as in the shop's buy once or unlock). Tapping the
 -- dimmed screen cancels too. One box at a time: asking again replaces the open one (cancelling it).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +16,8 @@ local ICON_SIZE = 44
 local TITLE_HEIGHT = 30
 local TEXT_HEIGHT = 44
 local BUTTON_WIDTH = 170
+-- With three buttons each.
+local NARROW_WIDTH = 132
 -- Over every menu, under the toast.
 local ORDER = 18
 local DIM = 0.45
@@ -30,6 +33,8 @@ export type Options = {
 	color: Color3?,
 	onConfirm: () -> (),
 	onCancel: (() -> ())?,
+	-- A second choice between Cancel and the action: its text and what it does.
+	alt: { text: string, onPick: () -> () }?,
 }
 
 local ConfirmBox = {}
@@ -41,6 +46,8 @@ type Built = {
 	title: TextLabel,
 	text: TextLabel,
 	action: TextButton,
+	cancel: TextButton,
+	alt: TextButton,
 }
 
 local built: Built? = nil
@@ -123,6 +130,23 @@ local function build(): Built
 	action.Activated:Connect(function()
 		close(true)
 	end)
+	local alt = Ui.button(box, "Alt", "", "Heading")
+	alt.Visible = false
+	alt.AnchorPoint = Vector2.new(0.5, 0)
+	alt.Position = UDim2.new(0.5, 0, 0, buttonY)
+	alt.Size = UDim2.fromOffset(NARROW_WIDTH, Ui.TOUCH)
+	Ui.paint(alt, COLOR.Blue)
+	alt.Activated:Connect(function()
+		local options = current
+		current = nil
+		if built then
+			built.gui.Enabled = false
+		end
+		Sounds.menu(false)
+		if options and options.alt then
+			options.alt.onPick()
+		end
+	end)
 
 	-- The box's screen shows with the dim's.
 	gui:GetPropertyChangedSignal("Enabled"):Connect(function()
@@ -132,7 +156,8 @@ local function build(): Built
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	gui.Parent = playerGui
 	safe.Parent = playerGui
-	local view: Built = { gui = gui, box = box, icon = icon, title = title, text = text, action = action }
+	local view: Built =
+		{ gui = gui, box = box, icon = icon, title = title, text = text, action = action, cancel = cancel, alt = alt }
 	built = view
 	return view
 end
@@ -153,6 +178,16 @@ function ConfirmBox.ask(options: Options)
 	view.text.Text = options.text
 	view.action.Text = options.action
 	Ui.paint(view.action, options.color or COLOR.Good)
+	-- Three buttons sit a row of narrower ones; the side ones move out to make room for the middle one.
+	local three = options.alt ~= nil
+	local width = if three then NARROW_WIDTH else BUTTON_WIDTH
+	local side = (if three then NARROW_WIDTH / 2 + Ui.GAP else Ui.GAP / 2)
+	view.alt.Visible = three
+	view.alt.Text = if options.alt then options.alt.text else ""
+	view.cancel.Size = UDim2.fromOffset(width, Ui.TOUCH)
+	view.cancel.Position = UDim2.new(0.5, -side, 0, view.cancel.Position.Y.Offset)
+	view.action.Size = UDim2.fromOffset(width, Ui.TOUCH)
+	view.action.Position = UDim2.new(0.5, side, 0, view.action.Position.Y.Offset)
 	view.gui.Enabled = true
 	Sounds.menu(true)
 end

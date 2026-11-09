@@ -1,8 +1,8 @@
 --!strict
 -- Client only, used by both places (the match opens it from its menu): the Codex, what every icon means (names
--- and lines from IconInfo, as the tooltips). Three tabs in the header row left of the X: Icons (money, families,
--- stats, perk conditions, shop, match, progress, match stats, perks, menus), Statuses (all 17, by what they do)
--- and Enemies (traits and kinds); each a scrolling list of groups of entries in two columns, each an icon, its
+-- and lines from IconInfo, as the tooltips). Four tabs in the header row left of the X: Icons (money, families,
+-- stats, perk conditions, shop, match, progress, match stats, perks, menus), Statuses (all 17, by what they do),
+-- Enemies (traits and kinds) and Strategies (how to beat each kind of enemy); each a scrolling list of groups of entries in two columns, each an icon, its
 -- name and a line. The shop's size (Ui.fullScreen, LoadoutMenu.SIZE) over a backdrop, the X inside its corner.
 local Players = game:GetService("Players")
 
@@ -17,8 +17,10 @@ export type Options = {
 	onOpen: ((open: boolean) -> ())?,
 }
 
-type Entry = { icon: Icons.Kind, name: string, text: string }
-type Group = { title: string, icons: { string } }
+-- `icon`: an Icons kind.
+type Entry = { icon: string, name: string, text: string }
+-- `icons` take their names and lines from IconInfo; a strategy's `entries` carry their own.
+type Group = { title: string, icons: { string }, entries: { Entry }? }
 
 local COLOR = Ui.COLOR
 -- Over the match menu (7), under the confirm box.
@@ -99,10 +101,103 @@ local ENEMIES: { Group } = {
 	{ title = "KINDS", icons = { "Skull", "Caster", "Ranged", "Flying", "Big", "Airborne", "LowHp" } },
 }
 
+-- What beats each kind of enemy: its icon, what it is, and a two-line answer.
+local STRATEGIES: { Group } = {
+	{
+		title = "TOUGH ONES",
+		icons = {},
+		entries = {
+			{
+				icon = "Armor",
+				name = "Armored",
+				text = "Pieces soak hits. Rusted and Heavy hits (Arbalest, Maul) strip them fast",
+			},
+			{
+				icon = "Elite",
+				name = "Elite",
+				text = "Resists holds and knocks. Focus damage and stack statuses, don't rely on pits",
+			},
+			{
+				icon = "Boss",
+				name = "Boss",
+				text = "Smashes through walls in its way. Spread traps along its route and repair after",
+			},
+			{
+				icon = "Big",
+				name = "Ogres and big ones",
+				text = "Barely knocked, and Daze defenses. Floor traps are safe from Ogres",
+			},
+		},
+	},
+	{
+		title = "AURAS",
+		icons = {},
+		entries = {
+			{
+				icon = "Aura",
+				name = "Any aura",
+				text = "Kill the carrier first. Hushed turns its aura off: Jinx Sigil, Jinx Book",
+			},
+			{
+				icon = "Dazed",
+				name = "Jamming",
+				text = "Slows your defenses nearby and hits them. Keep repairs handy, burst it down",
+			},
+			{
+				icon = "Heart",
+				name = "Mending",
+				text = "Heals the pack. Big single hits beat it better than chip damage",
+			},
+			{
+				icon = "Shield",
+				name = "Warding",
+				text = "Shields the enemies around it. Pull them apart, or Hush the carrier",
+			},
+			{
+				icon = "Speed",
+				name = "Swift",
+				text = "The pack runs faster. Slow them early and place traps deeper in the lane",
+			},
+			{
+				icon = "Hurt",
+				name = "Gloom",
+				text = "Weakens players close to it. Fight the carrier from range with towers",
+			},
+		},
+	},
+	{
+		title = "ON THE MOVE",
+		icons = {},
+		entries = {
+			{
+				icon = "Flying",
+				name = "Flying",
+				text = "Floats over floor traps. Hit one to ground it; walls, ceilings and towers reach them",
+			},
+			{
+				icon = "Ranged",
+				name = "Ranged",
+				text = "Shoots from afar. Put a Decoy Dummy in front of them, or use towers",
+			},
+			{
+				icon = "Caster",
+				name = "Casters",
+				text = "They ignore Decoys. Hit them first with towers; Hushed stops their auras",
+			},
+			{
+				icon = "Skull",
+				name = "Swarms",
+				text = "Many small enemies. Area traps, Cleave and knocks into pits clear them cheaply",
+			},
+		},
+	},
+}
+
 local TABS: { { name: string, groups: { Group } } } = {
 	{ name = "Icons", groups = ICONS },
 	{ name = "Statuses", groups = STATUSES },
 	{ name = "Enemies", groups = ENEMIES },
+	{ name = "Strategies", groups = STRATEGIES },
 }
 
 local CodexMenu = {}
@@ -114,7 +209,7 @@ local showTab: (index: number) -> () = function() end
 -- Icon `kind` as an entry: its name and line (IconInfo).
 local function entryOf(kind: string): Entry
 	local info = IconInfo.get(kind)
-	return { icon = kind :: any, name = IconInfo.name(kind), text = if info then info.text else "" }
+	return { icon = kind, name = IconInfo.name(kind), text = if info then info.text else "" }
 end
 
 -- Every entry the Codex lists (tests: each icon has a drawing and a meaning).
@@ -124,6 +219,10 @@ function CodexMenu.entries(): { Entry }
 		for _, group in tab.groups do
 			for _, kind in group.icons do
 				table.insert(all, entryOf(kind))
+			end
+			local own: { Entry } = group.entries or {}
+			for _, entry in own do
+				table.insert(all, entry)
 			end
 		end
 	end
@@ -140,7 +239,7 @@ local function makeEntry(list: Instance, entry: Entry): Frame
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 8)
 	corner.Parent = frame
-	local icon = Icons.make(frame, entry.icon, ICON)
+	local icon = Icons.make(frame, entry.icon :: any, ICON)
 	icon.Position = UDim2.new(0, Ui.PAD + ICON / 2, 0.5, 0)
 	local textX = ICON + 2 * Ui.PAD
 	local name = Ui.label(frame, "Name", entry.name, "Body")
@@ -186,6 +285,10 @@ function CodexMenu.start(options: Options?)
 			view.entries[index] = {}
 			for _, kind in group.icons do
 				table.insert(view.entries[index], makeEntry(list, entryOf(kind)))
+			end
+			local own: { Entry } = group.entries or {}
+			for _, entry in own do
+				table.insert(view.entries[index], makeEntry(list, entry))
 			end
 		end
 		button.Activated:Connect(function()
