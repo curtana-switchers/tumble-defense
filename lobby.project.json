@@ -43,8 +43,8 @@
       "Bloom": {
         "$className": "BloomEffect",
         "$properties": {
-          "Intensity": 0.7,
-          "Size": 28,
+          "Intensity": 0.3,
+          "Size": 20,
           "Threshold": 1.4
         }
       },
