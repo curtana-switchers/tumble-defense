@@ -653,7 +653,8 @@ local function mayManage(player: Player, defense: Model): boolean
 	return placed[defense] ~= nil and (owner == player.UserId or not Players:GetPlayerByUserId(owner :: number))
 end
 
--- Buys `defense`'s next tier for `player`. Its zone follows its new reach. True when upgraded.
+-- Buys `defense`'s next tier for `player`. Its zone follows its new reach, and it comes out at full HP, free: the
+-- part of a repair under way still to climb goes back to whoever paid it. True when upgraded.
 function DefenseService.upgrade(player: Player, defense: Model): boolean
 	if not mayManage(player, defense) then
 		return false
@@ -675,8 +676,22 @@ function DefenseService.upgrade(player: Player, defense: Model): boolean
 	then
 		return false
 	end
+	local repair = repairs[defense]
+	if repair then
+		if repair.missing > 0 then
+			local hp = defense:GetAttribute(ATTR.Hp) :: number? or 0
+			local max = defense:GetAttribute(ATTR.MaxHp) :: number? or 0
+			local left = math.clamp((max - hp) / repair.missing, 0, 1)
+			EconomyService.refund(repair.player, math.floor(repair.cost * left), `RepairRefund:{id}`)
+		end
+		finishRepair(defense, repair)
+	end
 	defense:SetAttribute(ATTR.Spent, (defense:GetAttribute(ATTR.Spent) :: number) + nextTier.cost)
 	refit(defense, stats, statsOf(defense, tier))
+	local maxHp = defense:GetAttribute(ATTR.MaxHp)
+	if typeof(maxHp) == "number" then
+		defense:SetAttribute(ATTR.Hp, maxHp)
+	end
 	-- Last: Trap, Tower and clients reload stats and zone when it changes.
 	defense:SetAttribute(ATTR.Tier, tier + 1)
 	return true

@@ -52,7 +52,12 @@ LoadoutMenu.start({
 })
 AdAvailability.start()
 LobbyHud.start()
-PartyCard.start(LobbyHud.setHidden)
+-- The party card has buttons: the cursor is free while it shows.
+local partyShown = false
+PartyCard.start(function(hidden)
+	partyShown = hidden
+	LobbyHud.setHidden(hidden)
+end)
 AchievementToasts.start()
 DailyToasts.start()
 SeasonToasts.start()
@@ -76,7 +81,7 @@ task.spawn(function()
 	})
 end)
 TrainingController.start(function()
-	return LobbyHud.isMenuOpen() or SettingsMenu.isOpen() or CodexMenu.isOpen() or EmoteWheel.isOpen()
+	return partyShown or LobbyHud.isMenuOpen() or SettingsMenu.isOpen() or CodexMenu.isOpen() or EmoteWheel.isOpen()
 end)
 EmoteWheel.start({
 	blocked = function()

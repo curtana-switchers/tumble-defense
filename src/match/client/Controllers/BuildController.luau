@@ -19,7 +19,7 @@
 -- (FlowField over the server's walk grid, FlowField.decode), red cubes mark Barricades they would smash through,
 -- and spots that would seal every route are refused. With nothing picked, aiming at a defense highlights it, shows
 -- its zone and its card at the bottom (tier, HP and state, kills, what the next tier changes and costs): T or the card's
--- button upgrades it (RequestUpgradeDefense; not while Broken), V or the card's button repairs it when damaged
+-- button upgrades it (RequestUpgradeDefense; not while Broken; it also fully repairs it for free), R or the card's button repairs it when damaged
 -- (RequestRepairDefense, BuildRules.repairCost), X or the card's button sells it (RequestSellDefense, less its
 -- repair cost; in full while Fresh). A teammate's defense (owner still here) can only be repaired. The camera stays
 -- still while the menu is open, so the card keeps its defense while the cursor moves to it. The card works in
@@ -32,6 +32,8 @@
 -- preview moves to the tapped cell (Place, Turn and Cancel buttons; Line starts a line at it for a `line` defense,
 -- then taps pick its end), or a tapped defense gets its card (tapping
 -- off it closes it; only a tap shows a card, never the crosshair, and in combat an attack clears it).
+-- With a keyboard and the cursor free (Ctrl) it works the same way, at the cursor: the preview follows it, a click
+-- places, a click on a defense gets its card and doesn't swing the weapon (`isCursorOnDefense`).
 -- Layout (phone-first): the trap bar along the bottom: the equipped weapon (C or a tap opens the shop's Loadout
 -- tab), then a fingertip-sized square picture per trap (FormTile) and, set apart, the always-there defenses (each
 -- with its place cost and, with a keyboard, its key in corners), with the hint over it; centred, or on touch screens kept left of the touch
@@ -111,7 +113,8 @@ local ROTATE_KEY = Enum.KeyCode.R
 local CANCEL_KEY = Enum.KeyCode.Q
 local SELL_KEY = Enum.KeyCode.X
 local UPGRADE_KEY = Enum.KeyCode.T
-local REPAIR_KEY = Enum.KeyCode.V
+-- The same key: it turns while a defense is picked and repairs otherwise.
+local REPAIR_KEY = ROTATE_KEY
 -- One per defense that is always in the loadout, in menu order.
 local ALWAYS_KEYS = { Enum.KeyCode.G }
 local NUMBER_KEYS = {
@@ -160,6 +163,7 @@ local selected: Types.DefenseId? = nil
 local selectedSpot: number? = nil
 local managing = false
 local attackedAt = -math.huge
+local cursorOnDefense = false
 
 -- True while a defense is picked for placing (left mouse places instead of attacking).
 -- The top of the loadout bar's stack on screen (the bar, a defense card, the hint) and its centre's X, or nil
@@ -185,6 +189,11 @@ end
 -- True while the card of a defense shows.
 function BuildController.isManaging(): boolean
 	return managing
+end
+
+-- True while a free cursor is over a defense a click would open the card of (the click doesn't attack).
+function BuildController.isCursorOnDefense(): boolean
+	return cursorOnDefense
 end
 
 -- This player just attacked: the card stays away for a moment in combat.
@@ -831,6 +840,9 @@ function BuildController.start()
 					color = if UpgradeRules.helps(change) then COLOR.Health else COLOR.Warn,
 				})
 			end
+			if hp < maxHp and not broken then
+				table.insert(rows, { icon = "Repair", text = "free", color = COLOR.Health })
+			end
 			cardNext.set(rows)
 			upgradeWords.Text = `{Ui.key(UPGRADE_KEY.Name)}Upgrade`
 			upgradePrice.set("Coin", tostring(nextTier.cost))
@@ -881,6 +893,15 @@ function BuildController.start()
 		end
 	end
 
+	-- The ray under a free mouse cursor, or nil while it's locked or on touch screens.
+	local function cursorRay(): Ray?
+		if Ui.touchOnly() or CameraController.isMouseLocked() then
+			return nil
+		end
+		local at = UserInputService:GetMouseLocation()
+		return workspace.CurrentCamera:ViewportPointToRay(at.X, at.Y)
+	end
+
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed or not gui.Enabled then
 			return
@@ -890,7 +911,7 @@ function BuildController.start()
 		elseif input.KeyCode == UPGRADE_KEY then
 			upgrade()
 			return
-		elseif input.KeyCode == REPAIR_KEY then
+		elseif input.KeyCode == REPAIR_KEY and not selected then
 			repair()
 			return
 		end
@@ -923,7 +944,10 @@ function BuildController.start()
 				or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
 			turn(if shift then -1 else 1)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
-			if selected and Config.DEFENSES[selected].line and target then
+			local cursor = cursorRay()
+			if cursor and not selected then
+				tapRay = cursor
+			elseif selected and Config.DEFENSES[selected].line and target then
 				-- Placed on release, as a line if the aim moved.
 				dragging = true
 				lineStart = { grid = target.grid, x = target.x, z = target.z }
@@ -1242,13 +1266,28 @@ function BuildController.start()
 			setMenu(false)
 		end
 
-		if tapRay and (not Ui.touchOnly() or (not selected and not sellableAt(tapRay))) then
+		-- A free cursor aims like a finger: the preview follows it and only a click shows a card.
+		local cursor = cursorRay()
+		local pointing = Ui.touchOnly() or cursor ~= nil
+		if tapRay and (not pointing or (not selected and not sellableAt(tapRay))) then
 			tapRay = nil
 		end
 		local camera = workspace.CurrentCamera
-		local ray = tapRay or camera:ViewportPointToRay(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
+		local ray = (if selected then cursor else nil)
+			or tapRay
+			or camera:ViewportPointToRay(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local aimedDefense = if cursor and building and not selected then sellableAt(cursor) else nil
+		cursorOnDefense = aimedDefense ~= nil
+			and (
+				not combat
+				or (
+					root ~= nil
+					and root:IsA("BasePart")
+					and BuildRules.inReach(aimedDefense:GetPivot().Position, root.Position)
+				)
+			)
 
 		if not selected then
 			lineStart, dragging = nil, false
@@ -1270,6 +1309,9 @@ function BuildController.start()
 		laneTiles.Parent = if selected then workspace else nil
 		local hint = if Ui.touchOnly()
 			then "Pick a defense · tap one you placed to manage it"
+			elseif
+				cursor
+			then `Click a placed trap to manage · [1-{Config.LOADOUT_SLOTS}] · [{MENU_KEY.Name}] loadout`
 			else `Pick a defense · [1-{Config.LOADOUT_SLOTS}] · [{MENU_KEY.Name}] loadout`
 		if selected then
 			local item = selectedSpot and tray[selectedSpot]
@@ -1283,8 +1325,8 @@ function BuildController.start()
 			zoneShown = zonePart.Parent ~= nil
 		else
 			clearPreview()
-			-- On touch screens only a tapped defense gets its card (looking at one doesn't).
-			if (buildPhase or (combat and not fighting)) and (tapRay ~= nil or not Ui.touchOnly()) then
+			-- On touch screens and with a free cursor only a tapped or clicked defense gets its card.
+			if (buildPhase or (combat and not fighting)) and (tapRay ~= nil or not pointing) then
 				hovered = sellableAt(ray)
 				local position = if root and root:IsA("BasePart") then root.Position else nil
 				if

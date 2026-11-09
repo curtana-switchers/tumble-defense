@@ -1,10 +1,10 @@
 --!strict
--- Lobby screen (phone-first): a grid of picture tiles in the top left, folded on touch screens behind one Menu button
+-- Lobby screen (phone-first): a grid of picture tiles in the top left, folded (on every device) behind one Menu button
 -- (it slides them out; a tap anywhere folds them back) (Rewards, Track, Unlocks, Awards, Style, Shop,
 -- Daily, Season, Stats, Loadout) with red badges (BadgeRules; Rewards: the claims waiting, RewardsPanel), Cogs and the build's version under it, then the XP boosts running (the XP
 -- Boost's minutes left, a watched ad's doubled next run: BoostRules.ATTR) and, while Roblox has a rewarded ad for the
 -- player (AdAvailability) and no doubled run waits, a button watching one (RequestAdXpRun), and the account level and XP bar
--- along the bottom. Track opens the reward track menu ([R], phone-first): a sideways row of picture tiles, one per
+-- along the bottom, with the cursor hint (CameraController.cursorHint) over it. Track opens the reward track menu ([R], phone-first): a sideways row of picture tiles, one per
 -- track level with what it pays (a cog, a title's medal, a cosmetic's palette or a pick's gift), the reached ones green and ticked,
 -- the next one rimmed and tagged, opening scrolled to it; the header shows the level and XP. The others open the unlock viewer ([U], UnlockMenu),
 -- achievements and titles ([K], AchievementMenu), cosmetics ([J], CosmeticMenu), the Shop ([B], ShopMenu), daily goals ([G], DailyMenu), the season pass ([M], SeasonMenu), stats ([L], StatsMenu) and the
@@ -23,6 +23,7 @@ local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local AchievementMenu = require(script.Parent.AchievementMenu)
 local AchievementRules = require(ReplicatedStorage.Shared.AchievementRules)
 local AdAvailability = require(ReplicatedStorage.Shared.AdAvailability)
+local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local BoostRules = require(ReplicatedStorage.Shared.BoostRules)
 local CosmeticMenu = require(script.Parent.CosmeticMenu)
 local BadgeRules = require(ReplicatedStorage.Shared.BadgeRules)
@@ -58,6 +59,9 @@ local COLUMNS = 5
 local TRAY_TWEEN = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local COGS_HEIGHT = 26
 local VERSION_HEIGHT = 18
+-- The cursor hint's height and width, over the bottom bar.
+local CURSOR_HINT_HEIGHT = 20
+local CURSOR_HINT_WIDTH = 240
 -- Under the version: the boosts line and the ad button.
 local BOOST_HEIGHT = 20
 local AD_WIDTH = 260
@@ -117,7 +121,7 @@ function LobbyHud.start()
 	corner.Position = UDim2.fromOffset(Ui.MARGIN, Ui.MARGIN)
 	corner.Parent = gui
 	Ui.scaled(corner)
-	-- The tray button (touch screens only): its badge adds up the tiles'.
+	-- The tray button: its badge adds up the tiles'.
 	local trayTile = Ui.tile(corner, "Tray", "Menu")
 	trayTile.button.Size = UDim2.fromOffset(TILE, TILE)
 	trayTile.button.ZIndex = 3
@@ -156,8 +160,7 @@ function LobbyHud.start()
 	below.Size = UDim2.fromOffset(AD_WIDTH, belowHeight)
 	below.Parent = corner
 
-	-- Touch screens: the tiles sit to the right of the tray button and fold away behind it.
-	local trayMode = false
+	-- The tiles sit to the right of the tray button and fold away behind it.
 	local trayOpen = false
 	local trayTweens: { Tween } = {}
 	local function placeTiles(animated: boolean)
@@ -165,7 +168,7 @@ function LobbyHud.start()
 			tween:Cancel()
 		end
 		table.clear(trayTweens)
-		local spread = not trayMode or trayOpen
+		local spread = trayOpen
 		local function move(object: GuiObject, target: UDim2, hideAfter: boolean)
 			if not animated then
 				object.Position = target
@@ -184,29 +187,22 @@ function LobbyHud.start()
 			table.insert(trayTweens, tween)
 			tween:Play()
 		end
-		local shift = if trayMode then 1 else 0
 		for index, entry in TILES do
-			local column, row = (index - 1) % COLUMNS + shift, (index - 1) // COLUMNS
+			local column, row = (index - 1) % COLUMNS + 1, (index - 1) // COLUMNS
 			local slot = UDim2.fromOffset(column * (TILE + Ui.GAP), row * (TILE + Ui.GAP))
 			move(tiles[entry.name].button, if spread then slot else UDim2.fromOffset(0, 0), not spread)
 		end
 		move(below, UDim2.fromOffset(0, if spread then gridHeight else TILE), false)
 	end
 	local function setTray(open: boolean)
-		if trayMode and trayOpen ~= open then
+		if trayOpen ~= open then
 			trayOpen = open
 			Sounds.menu(open)
 			placeTiles(true)
 		end
 	end
-	Ui.onLayout(function(touch)
-		trayMode = touch
-		trayOpen = false
-		trayTile.button.Visible = touch
-		local columns = COLUMNS + (if touch then 1 else 0)
-		corner.Size = UDim2.fromOffset(columns * TILE + (columns - 1) * Ui.GAP, gridHeight + belowHeight)
-		placeTiles(false)
-	end)
+	corner.Size = UDim2.fromOffset((COLUMNS + 1) * TILE + COLUMNS * Ui.GAP, gridHeight + belowHeight)
+	placeTiles(false)
 	trayTile.button.Activated:Connect(function()
 		setTray(not trayOpen)
 	end)
@@ -279,6 +275,10 @@ function LobbyHud.start()
 	trough.Size = UDim2.fromOffset(BAR_WIDTH, BAR_HEIGHT)
 	fill.BackgroundColor3 = COLOR.Build
 	local barTags = Icons.barTags(trough)
+	local cursorHint = Ui.label(bottom, "CursorHint", nil, "Small")
+	cursorHint.AnchorPoint = Vector2.new(0.5, 1)
+	cursorHint.Position = UDim2.new(0.5, 0, 0, -2)
+	cursorHint.Size = UDim2.fromOffset(CURSOR_HINT_WIDTH, CURSOR_HINT_HEIGHT)
 
 	local menuGui = Ui.screen("LobbyMenus", MENU_ORDER)
 	local menu = Ui.menu(menuGui, "RewardTrack", "REWARD TRACK")
@@ -583,6 +583,10 @@ function LobbyHud.start()
 		end
 		boostTag.set(if #parts > 0 then "Xp" else nil, table.concat(parts, " · "))
 		adButton.Visible = not adRun and AdAvailability.available()
+		-- The weapon yard's panel shows its own.
+		local hint = CameraController.cursorHint()
+		cursorHint.Visible = hint ~= nil and not Ui.touchOnly() and player:GetAttribute("Training") ~= true
+		cursorHint.Text = hint or ""
 	end)
 
 	anyMenuOpen = function()

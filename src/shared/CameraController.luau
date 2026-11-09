@@ -7,7 +7,8 @@
 -- Holding right mouse with a ranged weapon aims: the camera pulls in and the mouse locks even then. On touch
 -- screens the Aim button (TouchControls, while `aimable`: the combat phase) toggles it instead; touch has no cursor to free.
 -- Roblox's camera still does orbit, zoom and wall pop-in; this shifts its result each frame, plus any kick
--- (recoil and shake) that `kick` adds. The shoulder shift is swept from the focus with a small sphere, so it stops
+-- (recoil and shake) that `kick` adds. The lobby's cursor locks too, but aiming is only in its weapon yard (`canAim`).
+-- The shoulder shift is swept from the focus with a small sphere, so it stops
 -- short of a wall instead of poking through it (user 2026-11-07); characters and parts nothing queries don't stop it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -132,6 +133,8 @@ export type Options = {
 	lockable: () -> boolean,
 	-- True while the touch Aim button shows.
 	aimable: () -> boolean,
+	-- True while holding right mouse (or the Aim button) may aim; defaults to always.
+	canAim: (() -> boolean)?,
 }
 
 function CameraController.start(options: Options)
@@ -194,7 +197,10 @@ function CameraController.start(options: Options)
 		local stats = weaponStats(player)
 		local alive = humanoid ~= nil and humanoid.Health > 0 and root ~= nil and root:IsA("BasePart")
 		local wasLocked = locked
-		local canAim = alive and stats ~= nil and WeaponRules.aims(stats)
+		local canAim = alive
+			and stats ~= nil
+			and WeaponRules.aims(stats)
+			and (if options.canAim then options.canAim() else true)
 		aimButton.Visible = canAim and options.aimable()
 		touchAim = touchAim and aimButton.Visible and Ui.touchOnly()
 		Ui.highlight(aimButton, touchAim)

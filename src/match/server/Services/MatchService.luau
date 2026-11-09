@@ -823,6 +823,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	state:SetAttribute(ATTR.Score, 0)
 	state:SetAttribute(ATTR.WaveCount, #waves)
 	state:SetAttribute(ATTR.Difficulty, if range or tutorialMode then nil else difficulty.id)
+	state:SetAttribute(ATTR.Map, setup.map)
 	state:SetAttribute(ATTR.Sandbox, sandbox)
 	state:SetAttribute(ATTR.Range, range)
 	state:SetAttribute(ATTR.Training, training)

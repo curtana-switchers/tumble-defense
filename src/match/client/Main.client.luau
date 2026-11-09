@@ -110,7 +110,7 @@ CameraController.start({
 WeaponController.start({
 	fighting = fighting,
 	blocked = function()
-		return BuildController.isPlacing() or CameraController.isMenuOpen("Shop")
+		return BuildController.isPlacing() or BuildController.isCursorOnDefense() or CameraController.isMenuOpen("Shop")
 	end,
 	showCrosshair = function()
 		return phase() ~= "Ended" and phase() ~= "BuyIn"

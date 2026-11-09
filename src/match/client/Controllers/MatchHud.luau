@@ -4,7 +4,7 @@
 -- on hits), the phase over the build countdown (clock) or enemies left (skull) on the right. Left of it the purse:
 -- coins with a "+N" pop on gains, and the team's score, which turns gold with a "COMBO xN +score" line in the left
 -- column under it on Combo Multiplier kills (the first one of a match also shows a hint under the top bar). The
--- left column also holds the player's HP (`healthSpot`, WeaponController). Under the top bar, a small prompt
+-- left column also holds the current map's name and the player's HP (`healthSpot`, WeaponController). Under the top bar, a small prompt
 -- stack: the Ready button (with the ready count, key F; on touch screens the big Ready touch control
 -- instead, not while placing), the surrender vote's tally and time left with Yes/No (keys Y and N), a warning in
 -- the build phase when the coming wave brings a boss (BossNext), and in combat the boss's name and HP bar while
@@ -33,6 +33,7 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local EmoteWheel = require(ReplicatedStorage.Shared.EmoteWheel)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local OfferRules = require(ReplicatedStorage.Shared.OfferRules)
 local PerksView = require(script.Parent.PerksView)
@@ -54,6 +55,14 @@ local COMBO_TIME = 2
 local COMBO_SOUND_GAP = 0.15
 local HINT_TIME = 6
 local BOSS_COLOR = Color3.fromRGB(255, 120, 60)
+-- The new-lane warning: its width (the top bar's), height, text size and black outline, and how long it pops.
+local LANE_WIDTH = 440
+local LANE_HEIGHT = 40
+-- Narrower than this, the warning takes two lines.
+local LANE_ONE_LINE = 400
+local LANE_TEXT = 28
+local LANE_OUTLINE = 3
+local LANE_POP = 0.5
 -- How often the HUD looks for a boss while none is known.
 local BOSS_SCAN = 0.5
 local READY_KEY = Enum.KeyCode.F
@@ -189,6 +198,19 @@ function MatchHud.start()
 	leftLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	leftLayout.Padding = UDim.new(0, Ui.GAP)
 	leftLayout.Parent = left
+	local mapLabel = Ui.label(left, "Map", nil, "Small")
+	mapLabel.Size = UDim2.new(1, 20, 0, 18)
+	mapLabel.TextXAlignment = Enum.TextXAlignment.Left
+	mapLabel.TextWrapped = false
+	mapLabel.TextColor3 = COLOR.Brass
+	mapLabel.LayoutOrder = 0
+	local function showMap()
+		local map = if inRange then nil else MapRules.get(state:GetAttribute(ATTR.Map))
+		mapLabel.Visible = map ~= nil
+		mapLabel.Text = if map then map.title else ""
+	end
+	showMap()
+	state:GetAttributeChangedSignal(ATTR.Map):Connect(showMap)
 	local health = Instance.new("Frame")
 	health.Name = "Health"
 	health.BackgroundTransparency = 1
@@ -249,10 +271,20 @@ function MatchHud.start()
 	bossWarning.TextColor3 = BOSS_COLOR
 	bossWarning.LayoutOrder = 3
 	-- In the build phase before a wave that opens a new enemy lane (NewLane).
-	local laneWarning = Ui.label(prompt, "LaneWarning", "A new enemy path opens this wave · check the routes")
-	laneWarning.Size = UDim2.fromOffset(420, 30)
-	laneWarning.TextColor3 = BOSS_COLOR
-	laneWarning.LayoutOrder = 4
+	local laneWarning = Ui.label(prompt, "LaneWarning", "NEW ENEMY PATH NEXT WAVE!", "Title")
+	laneWarning.Size = UDim2.fromOffset(LANE_WIDTH, LANE_HEIGHT)
+	laneWarning.TextSize = LANE_TEXT
+	laneWarning.TextColor3 = COLOR.Coin
+	-- A heavy black outline in place of the thin text stroke.
+	laneWarning.TextStrokeTransparency = 1
+	local laneOutline = Instance.new("UIStroke")
+	laneOutline.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	laneOutline.Color = Color3.new(0, 0, 0)
+	laneOutline.Thickness = LANE_OUTLINE
+	laneOutline.Parent = laneWarning
+	local laneGrow = Instance.new("UIScale")
+	laneGrow.Parent = laneWarning
+	laneWarning.LayoutOrder = 0
 	-- In combat while a boss is out.
 	local bossPanel = Ui.panel(prompt, "Boss")
 	bossPanel.Size = UDim2.fromOffset(340, 62)
@@ -451,6 +483,9 @@ function MatchHud.start()
 		local wanted = math.clamp(math.floor(2 * half), TOP_MIN, TOP_MAX)
 		if top.Size.X.Offset ~= wanted then
 			top.Size = UDim2.fromOffset(wanted, TOP_HEIGHT)
+			-- As wide as the top bar, so it clears the left column: two lines on the narrowest phones.
+			laneWarning.Size =
+				UDim2.fromOffset(wanted, if wanted < LANE_ONE_LINE then 2 * LANE_HEIGHT - 4 else LANE_HEIGHT)
 		end
 	end
 
@@ -502,12 +537,21 @@ function MatchHud.start()
 			banner.TextColor3 = COLOR.Build
 			bannerSub.Text = if state:GetAttribute(ATTR.BossNext)
 				then "Build phase · A boss is coming!"
+				elseif state:GetAttribute(ATTR.NewLane) then "Build phase · A new enemy path is opening!"
 				else "Build phase"
 			Sounds.play("WaveCleared")
 		else
 			return
 		end
 		bannerAt = os.clock()
+	end)
+
+	local laneAt = -math.huge
+	state:GetAttributeChangedSignal(ATTR.NewLane):Connect(function()
+		if state:GetAttribute(ATTR.NewLane) == true then
+			laneAt = os.clock()
+			Sounds.play("BossWarn")
+		end
 	end)
 
 	-- The boss out now (its enemy Folder), and when to look for one next while there is none.
@@ -623,6 +667,8 @@ function MatchHud.start()
 		local bossNext = state:GetAttribute(ATTR.BossNext)
 		bossWarning.Visible = isBuild and typeof(bossNext) == "string"
 		laneWarning.Visible = isBuild and state:GetAttribute(ATTR.NewLane) == true
+		-- Pops in, then keeps pulsing.
+		laneGrow.Scale = 1 + 0.35 * math.max(0, 1 - (clock - laneAt) / LANE_POP) + 0.04 * math.abs(math.sin(clock * 4))
 		bossWarning.Text = if state:GetAttribute(ATTR.BossNextMini)
 			then `{bossNext} leads the next wave · watch the ground for its attacks`
 			else `{bossNext} leads the next wave · it smashes through Barricades`

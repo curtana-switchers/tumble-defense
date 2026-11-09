@@ -1,7 +1,7 @@
 --!strict
--- The lobby's training yard on this client (TrainingService sets the LocalPlayer's Training attribute while they stand
--- in it): there the cursor locks, the crosshair and attacks (WeaponController, WeaponAnimator) are on, the cursor free
--- while a lobby menu is open (`menuOpen`), and a WEAPON YARD panel under the top right bar shows the held weapon's
+-- The lobby's camera and training yard on this client (TrainingService sets the LocalPlayer's Training attribute while
+-- they stand in it). The cursor locks everywhere in the lobby, as in a match (Ctrl frees it; free while a lobby menu is
+-- open, `menuOpen`). In the yard the crosshair, aiming and attacks (WeaponController, WeaponAnimator) are on and a WEAPON YARD panel under the top right bar shows the held weapon's
 -- readout (RangeRules.weaponAttr: damage, hits, DPS) with Reset (RequestRangeReset) and the cursor hint. The
 -- match's shoulder camera (CameraController) is on everywhere in the lobby.
 local Players = game:GetService("Players")
@@ -37,8 +37,11 @@ function TrainingController.start(menuOpen: () -> boolean)
 		return player:GetAttribute(ATTR) == true
 	end
 	CameraController.start({
-		lockable = training,
+		lockable = function()
+			return true
+		end,
 		aimable = training,
+		canAim = training,
 	})
 	WeaponController.start({
 		fighting = training,
