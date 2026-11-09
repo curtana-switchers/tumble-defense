@@ -2,7 +2,7 @@
 -- A goblin sweeper in the hub (LobbyLife, SweeperRules): walks its arc by server time, stepping, bobbing and
 -- sweeping its broom side to side, a swish each stroke; turns round at the ends. When the server knocks it over it squeaks,
 -- flies head over heels away from the bump with its legs flailing, bounces with a thud each landing (the small last
--- one silent) onto its back, lies dazed, gets up and walks back. Local to this client (the server's parts stay where they were built); idle while far away.
+-- one silent) onto its back, lies dazed, gets up and sweeps on from where it landed. Local to this client (the server's parts stay where they were built); idle while far away.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -88,11 +88,6 @@ return function(instance: Instance): () -> ()
 	end
 	local ATTR = SweeperRules.ATTR
 	local L = Config.LOBBY_LIFE
-	local path: SweeperRules.Path = {
-		radius = number(instance, ATTR.Radius),
-		from = number(instance, ATTR.From),
-		to = number(instance, ATTR.To),
-	}
 	local rest = root.CFrame
 	-- The goblin's radius, from its torso (0.95 radii across).
 	local torso = goblin:FindFirstChild("Torso")
@@ -130,6 +125,12 @@ return function(instance: Instance): () -> ()
 	local lastStroke = 0
 	local function pose()
 		local now = workspace:GetServerTimeNow()
+		-- A punt moves its arc to where it lands.
+		local path: SweeperRules.Path = {
+			radius = number(instance, ATTR.Radius),
+			from = number(instance, ATTR.From),
+			to = number(instance, ATTR.To),
+		}
 		local tumbleAt = number(instance, ATTR.TumbleAt)
 		local walkTau = number(instance, ATTR.WalkTau)
 		local t = now - tumbleAt
@@ -147,7 +148,6 @@ return function(instance: Instance): () -> ()
 			local under, height, roll, lie = SweeperRules.tumble(
 				if typeof(from) == "Vector3" then from else floor,
 				if typeof(to) == "Vector3" then to else floor,
-				floor,
 				t,
 				power
 			)
@@ -157,8 +157,6 @@ return function(instance: Instance): () -> ()
 			frame = CFrame.new(centre) * CFrame.fromAxisAngle(Vector3.new(0, 1, 0):Cross(knock), roll) * turn
 			if SweeperRules.flying(t, power) then
 				legSwing = FLAIL.angle * math.sin(now * FLAIL.rate)
-			elseif SweeperRules.walkingBack(t, power) then
-				legSwing = STEP * step
 			end
 		else
 			if walking then

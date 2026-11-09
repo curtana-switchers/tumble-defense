@@ -3,7 +3,7 @@
 -- them). A sweeper walks back and forth along an arc round the hub's centre, turning round at each end. Its walk is
 -- a clock `tau` (seconds of walking) the server keeps on the model as attributes, so every client places it the
 -- same from server time; a bump stops the clock for a tumble (knocked away, head over heels, bouncing twice onto its
--- back, up again, back to its arc) and starts it again after. Players punt them (user 2026-11-08): a light kick, or
+-- back, up again where it landed) and starts it again after, on its arc moved to the landing spot (`moved`). Players punt them (user 2026-11-08): a light kick, or
 -- a hard one (`power` puntHard: further, higher, an extra flip) from a player whose last run was lost; a punt
 -- mid-tumble knocks it on from where it is (no rewards).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -101,7 +101,7 @@ end
 -- Seconds a tumble at `power` lasts, from the bump to walking again.
 function SweeperRules.tumbleTime(power: number): number
 	local L = Config.LOBBY_LIFE
-	return airTime(power) + L.tumbleDown + L.tumbleRise + L.tumbleBack
+	return airTime(power) + L.tumbleDown + L.tumbleRise
 end
 
 -- Seconds into a tumble at `power` when it hits the floor, one per flight.
@@ -119,26 +119,14 @@ local function landRoll(power: number): number
 	return 2.5 * math.pi + (if power >= Config.LOBBY_LIFE.flipPower then 2 * math.pi else 0)
 end
 
--- True while it walks back to its arc `t` seconds into a tumble at `power`.
-function SweeperRules.walkingBack(t: number, power: number): boolean
-	return t > SweeperRules.tumbleTime(power) - Config.LOBBY_LIFE.tumbleBack
-end
-
 -- True while it's in the air `t` seconds into a tumble at `power`.
 function SweeperRules.flying(t: number, power: number): boolean
 	return t < airTime(power)
 end
 
--- `t` seconds into a tumble at `power` from floor point `from` to `to`, walking back to `home` (its arc) at the end:
--- the floor point under it, its height over that, the roll (radians round the knock's side axis) and how far it
--- lies down (0 standing, 1 flat).
-function SweeperRules.tumble(
-	from: Vector3,
-	to: Vector3,
-	home: Vector3,
-	t: number,
-	power: number
-): (Vector3, number, number, number)
+-- `t` seconds into a tumble at `power` from floor point `from` to `to`: the floor point under it, its height over
+-- that, the roll (radians round the knock's side axis) and how far it lies down (0 standing, 1 flat).
+function SweeperRules.tumble(from: Vector3, to: Vector3, t: number, power: number): (Vector3, number, number, number)
 	local L = Config.LOBBY_LIFE
 	local air = airTime(power)
 	local roll = landRoll(power)
@@ -163,12 +151,33 @@ function SweeperRules.tumble(
 		return to, 0, roll, 1
 	end
 	t -= L.tumbleDown
-	if t < L.tumbleRise then
-		local u = smooth(t / L.tumbleRise)
-		return to, 0, roll - 0.5 * math.pi * u, 1 - u
+	local u = smooth(t / L.tumbleRise)
+	return to, 0, roll - 0.5 * math.pi * u, 1 - u
+end
+
+-- `path` moved so the sweeper at walk clock `tau` stands on floor point `at`: the same arc, turned round the centre
+-- and at `at`'s radius, and the clock on it that keeps it at the same point of its walk (a wider arc takes longer).
+function SweeperRules.moved(path: Path, tau: number, at: Vector3): (Path, number)
+	local function angle(point: Vector3): number
+		return math.deg(math.atan2(point.X, -point.Z))
 	end
-	t -= L.tumbleRise
-	return to:Lerp(home, smooth(t / L.tumbleBack)), 0, roll - 0.5 * math.pi, 0
+	local here = SweeperRules.walk(path, tau)
+	local turn = (angle(at) - angle(here) + 180) % 360 - 180
+	local new = { radius = Vector3.new(at.X, 0, at.Z).Magnitude, from = path.from + turn, to = path.to + turn }
+	local pause = Config.LOBBY_LIFE.sweepTurn
+	local leg, newLeg = SweeperRules.legTime(path), SweeperRules.legTime(new)
+	local m = tau % (2 * (leg + pause))
+	local newM
+	if m < leg then
+		newM = m / leg * newLeg
+	elseif m < leg + pause then
+		newM = newLeg + (m - leg)
+	elseif m < 2 * leg + pause then
+		newM = newLeg + pause + (m - leg - pause) / leg * newLeg
+	else
+		newM = 2 * newLeg + pause + (m - 2 * leg - pause)
+	end
+	return new, newM
 end
 
 -- Where a knock along `dir` (flat unit) at `power` from floor point `from` lands: `knock` x power studs on, kept

@@ -14,7 +14,34 @@ local SweeperRules = require(ReplicatedStorage.Shared.SweeperRules)
 
 local CHECK_GAP = 0.1 -- seconds between bump checks
 
+-- Shares of a punt's distance tried, longest first, for a landing whose arc is clear.
+local SHARES = { 1, 0.75, 0.5, 0.25 }
+-- Spots checked along an arc, and the box a sweeper needs there (over the floor, under head height).
+local ARC_SAMPLES = 12
+local CLEAR_SIZE = Vector3.new(3, 4, 3)
+local CLEAR_Y = 3
+
 local SweeperService = {}
+
+local overlap = OverlapParams.new()
+overlap.FilterType = Enum.RaycastFilterType.Include
+overlap.RespectCanCollide = true
+
+-- True when a sweeper can walk all of `path` without meeting anything solid in `lobby`.
+local function arcClear(path: SweeperRules.Path, lobby: Instance): boolean
+	if path.radius < Config.LOBBY_LIFE.puntedMinRadius then
+		return false
+	end
+	overlap.FilterDescendantsInstances = { lobby }
+	for i = 0, ARC_SAMPLES do
+		local a = math.rad(path.from + (path.to - path.from) * i / ARC_SAMPLES)
+		local at = Vector3.new(path.radius * math.sin(a), CLEAR_Y, -path.radius * math.cos(a))
+		if #workspace:GetPartBoundsInBox(CFrame.new(at), CLEAR_SIZE, overlap) > 0 then
+			return false
+		end
+	end
+	return true
+end
 
 local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
@@ -56,7 +83,6 @@ function SweeperService.start()
 				floor, height = SweeperRules.tumble(
 					model:GetAttribute(ATTR.TumbleFrom) :: Vector3,
 					model:GetAttribute(ATTR.TumbleTo) :: Vector3,
-					home,
 					t,
 					lastPower
 				)
@@ -76,12 +102,27 @@ function SweeperService.start()
 				local dir = if across.Magnitude > 0.05 then across.Unit else -facing
 				local data = Profiles.get(player)
 				local power = if data and data.lastRun.result == "Lost" then L.puntHard else L.puntLight
+				-- Gets up where it lands and walks on from there: the longest punt whose new arc is clear of the hub's
+				-- counters and toys, else it drops back on the spot it was knocked from.
+				local landing, newPath, newTau = home, path, tau
+				for _, share in SHARES do
+					local spot = SweeperRules.landing(floor, dir, power * share, home)
+					local moved, movedTau = SweeperRules.moved(path, tau, spot)
+					if arcClear(moved, (model.Parent :: Instance).Parent :: Instance) then
+						landing, newPath, newTau = spot, moved, movedTau
+						break
+					end
+				end
+				tau = newTau
+				model:SetAttribute(ATTR.Radius, newPath.radius)
+				model:SetAttribute(ATTR.From, newPath.from)
+				model:SetAttribute(ATTR.To, newPath.to)
 				model:SetAttribute(ATTR.PuntBy, player.UserId)
 				model:SetAttribute(ATTR.WalkTau, tau)
 				model:SetAttribute(ATTR.WalkFrom, now + SweeperRules.tumbleTime(power))
 				model:SetAttribute(ATTR.TumbleDir, dir)
 				model:SetAttribute(ATTR.TumbleFrom, floor)
-				model:SetAttribute(ATTR.TumbleTo, SweeperRules.landing(floor, dir, power, home))
+				model:SetAttribute(ATTR.TumbleTo, landing)
 				model:SetAttribute(ATTR.TumblePower, power)
 				model:SetAttribute(ATTR.TumbleAt, now)
 				break

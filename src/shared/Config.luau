@@ -4070,7 +4070,7 @@ Config.LOBBY_LIFE = {
 	juggleGap = 0.35, -- seconds after a bump before a bump mid-tumble knocks it on
 	tumbleDown = 1.6, -- lying dazed
 	tumbleRise = 0.5, -- getting up
-	tumbleBack = 0.9, -- walking back to its arc
+	puntedMinRadius = 14, -- a punted sweeper's new arc stays at least this far from the hub's centre
 	soundReach = 25, -- the camera this near hears its broom
 }
 
