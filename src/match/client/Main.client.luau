@@ -33,6 +33,7 @@ local DailyToasts = require(ReplicatedStorage.Shared.DailyToasts)
 local EmoteWheel = require(ReplicatedStorage.Shared.EmoteWheel)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local UiSounds = require(ReplicatedStorage.Shared.UiSounds)
+local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Music = require(ReplicatedStorage.Shared.Music)
 local Scenery = require(ReplicatedStorage.Shared.Scenery)
@@ -87,12 +88,18 @@ end
 updateMusic()
 state:GetAttributeChangedSignal(MatchRules.ATTR.Phase):Connect(updateMusic)
 workspace:GetAttributeChangedSignal(VariantRules.ATTR.weather):Connect(updateMusic)
--- Trees, birds and leaves around each arena, with a grass field under its walls, in the variant's season.
+-- Trees, birds and leaves around each arena, with a grass field under its walls, in the variant's season and the
+-- map's scenery style (Cathedral Gardens' spooky wood).
 local arenas = workspace:WaitForChild("Arenas")
 local function decorate(arena: Instance)
 	if arena:IsA("Model") then
 		task.defer(function()
-			SeasonLook.apply(Scenery.around(arena, { field = true }), VariantRules.read(workspace).season)
+			local info = MapRules.get(arena.Name)
+			local style = if info then info.scenery else nil
+			SeasonLook.apply(
+				Scenery.around(arena, { field = true, style = style }),
+				VariantRules.read(workspace).season
+			)
 		end)
 	end
 end

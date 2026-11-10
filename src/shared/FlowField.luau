@@ -642,7 +642,9 @@ local function smooth(
 	-- Heights: a bend wherever the floor under a line strays from it (onto a ramp, off it), so routes keep to the
 	-- floor.
 	local k = 1
-	while k < #result do
+	-- A hard stop, so a case the bends never settle on can't hang the server.
+	local bendsLeft = 50 * #cells + 100
+	while k < #result and bendsLeft > 0 do
 		local a, b = result[k], result[k + 1]
 		local worst, worstPoint = HEIGHT_FIT, nil
 		along(a, b, function(point)
@@ -652,9 +654,18 @@ local function smooth(
 			end
 			return true
 		end)
-		if worstPoint and (worstPoint - a).Magnitude > 0.1 and (worstPoint - b).Magnitude > 0.1 then
+		-- Apart on the ground, not just in height: at a sudden drop (a ramp's side) a 3D gap never shrinks, and the
+		-- bends would pile up forever.
+		local function apart(p: Vector3, q: Vector3): boolean
+			return Vector3.new(p.X - q.X, 0, p.Z - q.Z).Magnitude > 0.1
+		end
+		if worstPoint and apart(worstPoint, a) and apart(worstPoint, b) then
 			table.insert(result, k + 1, Vector3.new(worstPoint.X, FlowField.heightAt(grid, worstPoint), worstPoint.Z))
 			table.insert(widths, k + 1, math.min(widths[k], widths[k + 1]))
+			bendsLeft -= 1
+			if bendsLeft == 0 then
+				warn(`[FlowField] route height bends didn't settle near {worstPoint}`)
+			end
 		else
 			k += 1
 		end

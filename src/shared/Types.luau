@@ -32,7 +32,10 @@ export type MapInfo = {
 	color: string,
 	-- A time of day the map always has (its own Lighting attributes set it), e.g. Night Market's "Night".
 	time: MapTime?,
+	-- The wood round the map (Scenery): "Spooky" for dead trees and crows; else the leafy default.
+	scenery: SceneryStyle?,
 }
+export type SceneryStyle = "Spooky"
 
 -- A match's look (VariantRules, 0.5.14.2): the time of day and weather rolled per match, the season from the calendar.
 -- Look only: the waves never change.

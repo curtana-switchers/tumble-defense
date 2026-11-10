@@ -6,7 +6,9 @@
 -- get a grass field around them (`field`), so their walls stand on something. Every part ignores collisions, touches
 -- and raycasts (weapons, building, Roblox's camera pop-in). Low detail (Detail): fewer trees, no shadows, no
 -- drifting leaves, no perched birds turning, rarer flocks. Placement is seeded by the map's name, so every player
--- sees the same trees. Config.SCENERY holds the numbers.
+-- sees the same trees. Config.SCENERY holds the numbers. The "Spooky" style (a map's `scenery`) grows a deeper,
+-- denser wood of bare dead trees and near-black pines on dark ground, with crows, dead leaves and drifting
+-- will-o'-wisps.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -41,6 +43,14 @@ local BIRD_COLORS = {
 	{ "A8452E", "6E2E20", "E0B48C" },
 }
 local BEAK = Color3.fromHex("E0A030")
+-- The Spooky style's.
+local SPOOKY_GROUND = look("3A4A30", Enum.Material.Grass)
+local DEAD_BARK = { look("2F2721", Enum.Material.Wood), look("4A443E", Enum.Material.Wood) }
+local DARK_PINE = { look("1F3326", Enum.Material.Grass), look("26392B", Enum.Material.Grass) }
+local DARK_ROCK = look("55524D", Enum.Material.Slate)
+local CROWS = { { "1C1C20", "121216", "2A2A30" } }
+local DEAD_LEAVES = { "6B4A2A", "7E5A30", "5A4630", "8A6A3A" }
+local WISP = look("C8F5E0", Enum.Material.Neon)
 
 local function part(parent: Instance, name: string, cframe: CFrame, size: Vector3, style: Look, shape: Enum.PartType?)
 	local p = Instance.new("Part")
@@ -88,11 +98,20 @@ function Scenery.footprint(model: Instance, skip: { [string]: boolean }?): (Vect
 	return lo, hi
 end
 
--- Tree spots (XZ) in the band from S.margin to S.margin + S.band outside the box (lo, hi), at least S.spacing
--- apart, within `limit` (an XZ box) if given; at most `count`.
-function Scenery.spots(lo: Vector2, hi: Vector2, rng: Random, count: number, limit: { lo: Vector2, hi: Vector2 }?)
+-- Tree spots (XZ) in the band from S.margin to S.margin + `band` (default S.band) outside the box (lo, hi), at
+-- least `spacing` (default S.spacing) apart, within `limit` (an XZ box) if given; at most `count`.
+function Scenery.spots(
+	lo: Vector2,
+	hi: Vector2,
+	rng: Random,
+	count: number,
+	limit: { lo: Vector2, hi: Vector2 }?,
+	band: number?,
+	spacing: number?
+)
+	local apart = spacing or S.spacing
 	local inLo, inHi = lo - Vector2.one * S.margin, hi + Vector2.one * S.margin
-	local outLo, outHi = inLo - Vector2.one * S.band, inHi + Vector2.one * S.band
+	local outLo, outHi = inLo - Vector2.one * (band or S.band), inHi + Vector2.one * (band or S.band)
 	if limit then
 		local edge = Vector2.one * S.limitInset
 		outLo = Vector2.new(math.max(outLo.X, limit.lo.X + edge.X), math.max(outLo.Y, limit.lo.Y + edge.Y))
@@ -111,7 +130,7 @@ function Scenery.spots(lo: Vector2, hi: Vector2, rng: Random, count: number, lim
 		local ok = not inside
 		if ok then
 			for _, q in spots do
-				if (q - p).Magnitude < S.spacing then
+				if (q - p).Magnitude < apart then
 					ok = false
 					break
 				end
@@ -155,12 +174,13 @@ local function oak(parent: Instance, base: Vector3, rng: Random, crowns: { Crown
 	end
 end
 
-local function pine(parent: Instance, base: Vector3, rng: Random, crowns: { Crown })
+local function pine(parent: Instance, base: Vector3, rng: Random, crowns: { Crown }, needles: { Look }?, bark: Look?)
 	local tiers = rng:NextInteger(3, 4)
 	local width = rng:NextNumber(8, 10)
-	post(parent, "Trunk", base - Vector3.new(0, 0.5, 0), 4, 1.2, BARK)
+	post(parent, "Trunk", base - Vector3.new(0, 0.5, 0), 4, 1.2, bark or BARK)
 	local y = 2.5
-	local style = PINE[rng:NextInteger(1, #PINE)]
+	local palette = needles or PINE
+	local style = palette[rng:NextInteger(1, #palette)]
 	for i = 1, tiers do
 		local w = width * (1 - (i - 1) / (tiers + 0.5))
 		-- Tiers overlap by 0.4 so no two faces share a plane.
@@ -189,6 +209,46 @@ local function birch(parent: Instance, base: Vector3, rng: Random, crowns: { Cro
 	table.insert(crowns, { center = center, radius = size / 2, leafy = true })
 end
 
+-- A bare dead tree: a leaning trunk and crooked branches (some forked), all one dark bark. A crow can sit on its
+-- top.
+local function deadTree(parent: Instance, base: Vector3, rng: Random, crowns: { Crown })
+	local height = rng:NextNumber(6, 9)
+	local width = rng:NextNumber(0.9, 1.3)
+	local bark = DEAD_BARK[rng:NextInteger(1, #DEAD_BARK)]
+	local lean = CFrame.Angles(rng:NextNumber(-0.12, 0.12), 0, rng:NextNumber(-0.12, 0.12))
+	local foot = CFrame.new(base - Vector3.new(0, 0.5, 0)) * lean
+	part(
+		parent,
+		"Trunk",
+		foot * CFrame.new(0, (height + 0.5) / 2, 0) * CFrame.Angles(0, 0, math.pi / 2),
+		Vector3.new(height + 0.5, width, width),
+		bark,
+		Enum.PartType.Cylinder
+	)
+	local function branch(from: CFrame, length: number, thick: number, depth: number)
+		-- `from` points the branch's way along its +Y.
+		part(parent, "Branch", from * CFrame.new(0, length / 2, 0), Vector3.new(thick, length, thick), bark)
+		if depth > 0 then
+			local tip = from * CFrame.new(0, length * rng:NextNumber(0.55, 0.85), 0)
+			for _ = 1, 2 do
+				local turn = CFrame.Angles(0, rng:NextNumber(0, 2 * math.pi), 0)
+					* CFrame.Angles(rng:NextNumber(0.4, 0.8), 0, 0)
+				branch(tip * turn, length * rng:NextNumber(0.45, 0.65), thick * 0.65, depth - 1)
+			end
+		end
+	end
+	local count = rng:NextInteger(3, 5)
+	for i = 1, count do
+		local y = height * (0.45 + 0.5 * i / count)
+		local yaw = (i / count) * 2 * math.pi + rng:NextNumber(-0.5, 0.5)
+		local tilt = rng:NextNumber(0.5, 1.1)
+		local at = foot * CFrame.new(0, y, 0) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(tilt, 0, 0)
+		branch(at, rng:NextNumber(2.5, 4.5), width * 0.45, if rng:NextNumber() < 0.6 then 1 else 0)
+	end
+	local top = foot * CFrame.new(0, height + 0.5, 0)
+	table.insert(crowns, { center = top.Position, radius = 0.1, leafy = false })
+end
+
 local function bush(parent: Instance, base: Vector3, rng: Random)
 	for _ = 1, rng:NextInteger(1, 3) do
 		local s = rng:NextNumber(2.5, 4)
@@ -197,15 +257,16 @@ local function bush(parent: Instance, base: Vector3, rng: Random)
 	end
 end
 
-local function rock(parent: Instance, base: Vector3, rng: Random)
+local function rock(parent: Instance, base: Vector3, rng: Random, style: Look?)
 	local s = Vector3.new(rng:NextNumber(1.5, 3.5), rng:NextNumber(1, 2), rng:NextNumber(1.5, 3))
 	local tilt = CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6.28), rng:NextNumber(-0.3, 0.3))
-	part(parent, "Rock", CFrame.new(base + Vector3.new(0, s.Y * 0.3, 0)) * tilt, s, ROCK)
+	part(parent, "Rock", CFrame.new(base + Vector3.new(0, s.Y * 0.3, 0)) * tilt, s, style or ROCK)
 end
 
 -- A small bird, parts in the order bird() poses them: body, head, beak, left wing, right wing.
-local function newBird(parent: Instance, rng: Random): { BasePart }
-	local c = BIRD_COLORS[rng:NextInteger(1, #BIRD_COLORS)]
+local function newBird(parent: Instance, rng: Random, palette: { { string } }?): { BasePart }
+	local colors = palette or BIRD_COLORS
+	local c = colors[rng:NextInteger(1, #colors)]
 	local model = Instance.new("Model")
 	model.Name = "Bird"
 	local function piece(name: string, size: Vector3, hex: string | Color3, shape: Enum.PartType?)
@@ -257,8 +318,11 @@ function Scenery.around(
 		field: boolean?,
 		limit: { lo: Vector2, hi: Vector2 }?,
 		flockHeight: { number }?, -- in place of S.flockHeight (the lobby's flocks fly over its dome)
+		style: string?, -- "Spooky" (a map's `scenery`), else the leafy default
 	}
 ): Folder
+	local spooky = options.style == "Spooky"
+	local SP = S.spooky
 	local folder = Instance.new("Folder")
 	folder.Name = "Scenery"
 	local lo, hi = Scenery.footprint(model, options.skip)
@@ -297,7 +361,13 @@ function Scenery.around(
 		local function slab(aLo: Vector2, aHi: Vector2)
 			local size = aHi - aLo
 			local mid = (aLo + aHi) / 2
-			local p = part(folder, "Grass", CFrame.new(mid.X, y, mid.Y), Vector3.new(size.X, thick, size.Y), GRASS)
+			local p = part(
+				folder,
+				"Grass",
+				CFrame.new(mid.X, y, mid.Y),
+				Vector3.new(size.X, thick, size.Y),
+				if spooky then SPOOKY_GROUND else GRASS
+			)
 			p.CastShadow = false
 		end
 		slab(Vector2.new(oLo.X, oLo.Y), Vector2.new(oHi.X, iLo.Y))
@@ -309,14 +379,18 @@ function Scenery.around(
 
 	-- Trees: one per S.perTree studs of the band's inner edge, capped.
 	local perimeter = 2 * ((hi.X - lo.X) + (hi.Y - lo.Y)) + 8 * S.margin
-	local count = math.min(S.maxTrees, math.floor(perimeter / S.perTree))
+	local count = if spooky
+		then math.min(SP.maxTrees, math.floor(perimeter / SP.perTree))
+		else math.min(S.maxTrees, math.floor(perimeter / S.perTree))
+	local treeScale = if spooky then SP.treeScale else S.treeScale
 	if low then
 		count = math.floor(count * S.lowShare)
 	end
 	local trees = Instance.new("Folder")
 	trees.Name = "Trees"
 	local crowns: { Crown } = {}
-	for _, spot in Scenery.spots(lo, hi, rng, count, limit) do
+	local band, spacing = if spooky then SP.band else nil, if spooky then SP.spacing else nil
+	for _, spot in Scenery.spots(lo, hi, rng, count, limit, band, spacing) do
 		local base = Vector3.new(spot.X, ground, spot.Y)
 		local kind = rng:NextNumber()
 		local tree = Instance.new("Model")
@@ -324,14 +398,20 @@ function Scenery.around(
 		if kind < 0.85 then
 			-- Trees are built small, then scaled about their base so they show over a map's walls.
 			local first = #crowns + 1
-			if kind < 0.45 then
+			if spooky then
+				if kind < 0.55 then
+					deadTree(tree, base, rng, crowns)
+				else
+					pine(tree, base, rng, crowns, DARK_PINE, DEAD_BARK[1])
+				end
+			elseif kind < 0.45 then
 				oak(tree, base, rng, crowns)
 			elseif kind < 0.7 then
 				pine(tree, base, rng, crowns)
 			else
 				birch(tree, base, rng, crowns)
 			end
-			local scale = rng:NextNumber(S.treeScale[1], S.treeScale[2])
+			local scale = rng:NextNumber(treeScale[1], treeScale[2])
 			tree.WorldPivot = CFrame.new(base)
 			tree:ScaleTo(scale)
 			-- A crown reaching over the map would hang into its space (and the camera's): push the tree out.
@@ -355,18 +435,18 @@ function Scenery.around(
 				crown.radius *= scale
 			end
 			base += shift
-		elseif kind < 0.95 then
+		elseif kind < 0.95 and not spooky then
 			bush(tree, base, rng)
 		else
-			rock(tree, base, rng)
+			rock(tree, base, rng, if spooky then DARK_ROCK else nil)
 		end
-		-- A bush or rock beside some trees.
+		-- A bush or rock beside some trees (only rocks in a spooky wood).
 		if kind < 0.85 and rng:NextNumber() < 0.3 then
 			local side = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)).Unit * rng:NextNumber(4.5, 7)
-			if rng:NextNumber() < 0.7 then
+			if rng:NextNumber() < 0.7 and not spooky then
 				bush(tree, base + side, rng)
 			else
-				rock(tree, base + side, rng)
+				rock(tree, base + side, rng, if spooky then DARK_ROCK else nil)
 			end
 		end
 		tree.Parent = trees
@@ -407,6 +487,66 @@ function Scenery.around(
 		end
 		tree.Parent = trees
 	end
+	-- The Spooky wall: staggered rows of big trees round the band, close enough that their crowns overlap and the view
+	-- out ends in forest. Never casts shadows (it is far out and many parts); no birds on it.
+	if spooky then
+		local W = SP.wall
+		local wallRng = Random.new(seed + 4)
+		local wall = Instance.new("Folder")
+		wall.Name = "Wall"
+		local unused: { Crown } = {}
+		for row = 0, W.rows - 1 do
+			local d = S.margin + SP.band + W.gap + row * W.rowGap
+			local rLo, rHi = lo - Vector2.one * d, hi + Vector2.one * d
+			local corners = { rLo, Vector2.new(rHi.X, rLo.Y), rHi, Vector2.new(rLo.X, rHi.Y) }
+			for side = 1, 4 do
+				local a, b = corners[side], corners[side % 4 + 1]
+				local length = (b - a).Magnitude
+				local dir = (b - a).Unit
+				-- Every other row starts half a step along, so the rows fill each other's gaps.
+				local t = if row % 2 == 1 then W.step / 2 else 0
+				while t < length do
+					local jitter = Vector2.new(wallRng:NextNumber(-1, 1), wallRng:NextNumber(-1, 1)) * W.jitter
+					local spot = a + dir * t + jitter
+					local base = Vector3.new(spot.X, ground, spot.Y)
+					local tree = Instance.new("Model")
+					tree.Name = "Tree"
+					if wallRng:NextNumber() < W.deadShare then
+						deadTree(tree, base, wallRng, unused)
+					else
+						pine(tree, base, wallRng, unused, DARK_PINE, DEAD_BARK[1])
+					end
+					tree.WorldPivot = CFrame.new(base)
+					tree:ScaleTo(wallRng:NextNumber(W.scale[1], W.scale[2]))
+					tree.Parent = wall
+					t += W.step
+				end
+			end
+		end
+		-- The black backing: four slabs round the last row, overlapping at the corners.
+		local d = S.margin + SP.band + W.gap + (W.rows - 1) * W.rowGap + W.backing
+		local bLo, bHi = lo - Vector2.one * d, hi + Vector2.one * d
+		local thick, tall = 2, W.backingHeight
+		local black = look("000000", Enum.Material.SmoothPlastic)
+		local y = ground - 1 + (tall + 1) / 2
+		local width, depth = bHi.X - bLo.X + thick, bHi.Y - bLo.Y + thick
+		for _, slab in
+			{
+				{ Vector3.new((bLo.X + bHi.X) / 2, y, bLo.Y), Vector3.new(width, tall + 1, thick) },
+				{ Vector3.new((bLo.X + bHi.X) / 2, y, bHi.Y), Vector3.new(width, tall + 1, thick) },
+				{ Vector3.new(bLo.X, y, (bLo.Y + bHi.Y) / 2), Vector3.new(thick, tall + 1, depth - thick * 2) },
+				{ Vector3.new(bHi.X, y, (bLo.Y + bHi.Y) / 2), Vector3.new(thick, tall + 1, depth - thick * 2) },
+			}
+		do
+			part(wall, "Backing", CFrame.new(slab[1]), slab[2], black)
+		end
+		for _, p in wall:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.CastShadow = false
+			end
+		end
+		wall.Parent = trees
+	end
 	if low then
 		for _, d in trees:GetDescendants() do
 			if d:IsA("BasePart") then
@@ -426,7 +566,7 @@ function Scenery.around(
 			local crown = table.remove(free, birdRng:NextInteger(1, #free)) :: Crown
 			local at = CFrame.new(crown.center + Vector3.new(0, crown.radius + 0.15, 0))
 				* CFrame.Angles(0, birdRng:NextNumber(0, 2 * math.pi), 0)
-			local parts = newBird(folder, birdRng)
+			local parts = newBird(folder, birdRng, if spooky then CROWS else nil)
 			workspace:BulkMoveTo(parts, birdPose(at, 0, true), Enum.BulkMoveMode.FireCFrameChanged)
 			table.insert(perched, { parts = parts, at = at, next = os.clock() + birdRng:NextNumber(1, 5) })
 		end
@@ -443,6 +583,7 @@ function Scenery.around(
 	type Leaf = { part: BasePart, from: Vector3, t: number, speed: number, sway: number, phase: number }
 	local leaves: { Leaf } = {}
 	local leafRng = Random.new()
+	local leafColors = if spooky then DEAD_LEAVES else LEAF_COLORS
 	local function relaunch(leaf: Leaf)
 		local crown = leafy[leafRng:NextInteger(1, #leafy)]
 		local offset = Vector3.new(leafRng:NextNumber(-1, 1), leafRng:NextNumber(-0.6, 0), leafRng:NextNumber(-1, 1))
@@ -459,7 +600,7 @@ function Scenery.around(
 				"Leaf",
 				CFrame.identity,
 				Vector3.new(0.5, 0.05, 0.35),
-				look(LEAF_COLORS[leafRng:NextInteger(1, #LEAF_COLORS)], Enum.Material.SmoothPlastic)
+				look(leafColors[leafRng:NextInteger(1, #leafColors)], Enum.Material.SmoothPlastic)
 			)
 			p.CastShadow = false
 			local leaf: Leaf = { part = p, from = Vector3.zero, t = 0, speed = 1, sway = 1, phase = 0 }
@@ -484,9 +625,39 @@ function Scenery.around(
 	local nextFlock = os.clock() + birdRng:NextNumber(S.flockEvery[1] * 0.3, S.flockEvery[1])
 	local wind = Vector3.new(S.wind.X, 0, S.wind.Y)
 
+	-- Will-o'-wisps (Spooky): pale lights low among the trees, bobbing and drifting a little (still in low detail).
+	type Wisp = { part: BasePart, home: Vector3, phase: number }
+	local wisps: { Wisp } = {}
+	if spooky then
+		local wispRng = Random.new(seed + 3)
+		for _, spot in Scenery.spots(lo, hi, wispRng, SP.wisps, limit, SP.band, SP.spacing * 2) do
+			local y = ground + wispRng:NextNumber(SP.wispHeight[1], SP.wispHeight[2])
+			local home = Vector3.new(spot.X, y, spot.Y)
+			local p = part(folder, "Wisp", CFrame.new(home), Vector3.one * 1.6, WISP, Enum.PartType.Ball)
+			p.CastShadow = false
+			local light = Instance.new("PointLight")
+			light.Range, light.Brightness, light.Color = 16, 1.6, WISP.color
+			light.Parent = p
+			local wisp: Wisp = { part = p :: BasePart, home = home, phase = wispRng:NextNumber(0, 2 * math.pi) }
+			table.insert(wisps, wisp)
+		end
+	end
+
 	local connection = RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
 		local lowNow = Detail.low()
+		if #wisps > 0 and not lowNow then
+			local list, frames = {}, {}
+			for _, w in wisps do
+				local t = now * 0.6 + w.phase
+				table.insert(list, w.part)
+				table.insert(
+					frames,
+					CFrame.new(w.home + Vector3.new(math.sin(t) * 2, math.sin(t * 1.7) * 0.8, math.cos(t * 0.8) * 2))
+				)
+			end
+			workspace:BulkMoveTo(list, frames, Enum.BulkMoveMode.FireCFrameChanged)
+		end
 		if not lowNow then
 			for _, bird in perched do
 				if now >= bird.next then
@@ -536,10 +707,11 @@ function Scenery.around(
 				local offset = -dir * row * 2.2
 					+ side * row * 1.8 * (if i % 2 == 0 then 1 else -1)
 					+ Vector3.new(0, birdRng:NextNumber(-0.6, 0.6), 0)
-				table.insert(
-					birds,
-					{ parts = newBird(folder, birdRng), offset = offset, phase = birdRng:NextNumber(0, 6.28) }
-				)
+				table.insert(birds, {
+					parts = newBird(folder, birdRng, if spooky then CROWS else nil),
+					offset = offset,
+					phase = birdRng:NextNumber(0, 6.28),
+				})
 			end
 			flock = { birds = birds, from = from, dir = dir, t = 0, length = span * 2 + 10 }
 		end

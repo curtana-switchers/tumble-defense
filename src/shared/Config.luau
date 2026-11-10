@@ -74,6 +74,7 @@ Config.SURVIVAL_MAPS = table.freeze({
 		id = "CathedralGardens",
 		title = "CATHEDRAL GARDENS",
 		color = "6A8CD8",
+		scenery = "Spooky",
 	} :: Types.MapInfo),
 	table.freeze({
 		id = "NightMarket",
@@ -4051,6 +4052,33 @@ Config.SCENERY = {
 	flockHeight = { 32, 52 }, -- above the ground
 	lobbyFlockHeight = { 68, 88 }, -- the lobby's, over its dome (top about 61)
 	flockSpeed = 24, -- studs/s
+	-- The "Spooky" style (a map's `scenery`, Cathedral Gardens): a deeper, denser wood of dead trees and dark pines,
+	-- crows for birds, and will-o'-wisps.
+	spooky = {
+		band = 70,
+		spacing = 10,
+		perTree = 6,
+		maxTrees = 170,
+		treeScale = { 2, 3 },
+		wisps = 12,
+		wispHeight = { 3, 9 },
+		-- A wall of big dark pines just past the band, so the view out ends in trees (user 2026-11-10): `rows`
+		-- staggered rows `rowGap` apart, starting `gap` past the band, a tree every `step` studs (jittered by up to
+		-- `jitter`), `deadShare` of them dead trees, scaled within `scale`.
+		-- Behind its last row, a black backing `backing` studs further out and `backingHeight` tall: over the trunks,
+		-- under the crowns, so no light shows between them (user 2026-11-10).
+		wall = {
+			gap = 4,
+			rows = 3,
+			rowGap = 9,
+			step = 11,
+			jitter = 3,
+			deadShare = 0.15,
+			scale = { 3, 4 },
+			backing = 6,
+			backingHeight = 10,
+		},
+	},
 }
 
 -- The lobby's bounce corner (LobbyPlay, BouncePad, LobbyLog): toys that tumble players like the traps tumble
