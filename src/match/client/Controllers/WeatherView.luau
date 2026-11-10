@@ -1,10 +1,10 @@
 --!strict
 -- Weather round the camera (0.5.14.2): rain streaks or snowflakes for the match's variant (Workspace MapWeather,
 -- VariantRules), falling from a square of invisible emitter tiles that follows the camera, snapped to a world grid.
--- Each tile looks at the arena once for where it stands: with a roof over it, it stays off, so no rain falls indoors;
--- otherwise its drops live only as long as the fall to whatever is under it, so they stop on roofs and floors. Local
--- only and look only; half as many in low detail (Detail). Both use the built-in soft smoke puff: rain stretched
--- along its fall into streaks, snow as flakes.
+-- Each tile looks at the arena once for where it stands (down from the sky at its middle and corners): with a roof
+-- over any of them, it stays off, so no rain falls indoors; otherwise its drops live only as long as the shortest fall
+-- to whatever is under it, so they stop on roofs and floors. Local only and look only; half as many in low detail
+-- (Detail). Both use the built-in soft smoke puff: rain stretched along its fall into streaks, snow as flakes.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -117,16 +117,35 @@ local function hit(origin: Vector3, direction: Vector3): number?
 	return nil
 end
 
--- The lifetime of drops from a tile at `at`, 0 when a roof is over it.
+-- Where a tile looks from: its middle and near each corner, so a tile half under a roof's edge counts the roof.
+local SPOTS = {
+	Vector3.zero,
+	Vector3.new(-0.45, 0, -0.45) * TILE,
+	Vector3.new(0.45, 0, -0.45) * TILE,
+	Vector3.new(-0.45, 0, 0.45) * TILE,
+	Vector3.new(0.45, 0, 0.45) * TILE,
+}
+
+-- The lifetime of drops from a tile at `at`: 0 when any of its spots has something over the tile's bottom, else the
+-- shortest fall under it, at the fastest drop speed, so drops never pass a roof below the tile. Each spot looks down
+-- from the sky: a look up from the tile would miss a roof the tile sits in (the steps can land on a ceiling).
 local function look(at: Vector3, fall: { height: number, speed: number }): number
 	local known = looks[at]
 	if known then
 		return known
 	end
-	local found = 0
-	if not hit(at, Vector3.new(0, SKY, 0)) then
-		local drop = hit(at, Vector3.new(0, -fall.height * 1.15, 0)) or fall.height * 1.15
-		found = drop / fall.speed
+	local reach = fall.height * 1.15
+	local found = math.huge
+	for _, offset in SPOTS do
+		local sky = at + offset + Vector3.new(0, SKY, 0)
+		local distance = hit(sky, Vector3.new(0, -(SKY + reach), 0))
+		local landY = if distance then sky.Y - distance else nil
+		if landY and landY > at.Y - 1 then
+			found = 0
+			break
+		end
+		local drop = if landY then at.Y + 0.5 - landY else reach
+		found = math.min(found, drop / (fall.speed * 1.1))
 	end
 	looks[at] = found
 	return found

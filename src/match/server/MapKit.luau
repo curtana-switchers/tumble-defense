@@ -300,13 +300,15 @@ function MapKit.gate(
 	face: number,
 	inward: number,
 	spawnU: number,
-	clearHeight: number?
+	clearHeight: number?,
+	floor: number? -- the floor's height at the gate (0 by default)
 )
+	local base = floor or 0
 	local f = MapKit.folder(parent, `{name}Gate`)
 	local function slabAt(piece: string, a: number, b: number, depth0: number, depth1: number, top: number, style)
 		local v0, v1 = face + inward * depth0, face + inward * depth1
-		local p0 = MapKit.at(along, a, 0, math.min(v0, v1))
-		local p1 = MapKit.at(along, b, top, math.max(v0, v1))
+		local p0 = MapKit.at(along, a, base, math.min(v0, v1))
+		local p1 = MapKit.at(along, b, base + top, math.max(v0, v1))
 		return MapKit.ghost(MapKit.box(f, piece, p0.X, p0.Y, p0.Z, p1.X, p1.Y, p1.Z, style))
 	end
 	slabAt("Doorway", u0, u1, 0, 0.4, 12, MapKit.DOOR)
@@ -317,13 +319,13 @@ function MapKit.gate(
 	end
 	for _, y in { 4, 8 } do
 		local v0, v1 = face + inward * 0.45, face + inward * 0.7
-		local p0 = MapKit.at(along, u0, y - 0.2, math.min(v0, v1))
-		local p1 = MapKit.at(along, u1, y + 0.2, math.max(v0, v1))
+		local p0 = MapKit.at(along, u0, base + y - 0.2, math.min(v0, v1))
+		local p1 = MapKit.at(along, u1, base + y + 0.2, math.max(v0, v1))
 		MapKit.ghost(MapKit.box(f, "Rail", p0.X, p0.Y, p0.Z, p1.X, p1.Y, p1.Z, MapKit.IRON))
 	end
-	local spot = MapKit.at(along, spawnU, 0, face + inward * 6)
+	local spot = MapKit.at(along, spawnU, base, face + inward * 6)
 	MapKit.marker(parent, `EnemySpawn{name}`, spot + Vector3.new(0, 0.5, 0), Vector3.new(8, 1, 8), { "EnemySpawn" })
-	MapKit.gateNoBuild(parent, `{name}GateNoBuild`, along, (u0 + u1) / 2, face, inward, clearHeight)
+	MapKit.gateNoBuild(parent, `{name}GateNoBuild`, along, (u0 + u1) / 2, face, inward, clearHeight, base)
 end
 
 -- No traps in the GATE_CLEAR-cell cube before a gate, on its floor, walls or ceiling (user 2026-11-08): centred on the
@@ -336,10 +338,11 @@ function MapKit.gateNoBuild(
 	middle: number,
 	face: number,
 	inward: number,
-	height: number?
+	height: number?,
+	floor: number?
 )
 	local tall = height or GATE_CLEAR
-	local center = MapKit.at(along, middle, tall / 2 - 1, face + inward * (GATE_CLEAR / 2 - 1))
+	local center = MapKit.at(along, middle, (floor or 0) + tall / 2 - 1, face + inward * (GATE_CLEAR / 2 - 1))
 	-- A hair over GATE_CLEAR wide, so a side wall exactly at its edge is inside it.
 	local size = MapKit.at(along, GATE_CLEAR + 0.2, tall + 2, GATE_CLEAR + 2)
 	MapKit.marker(parent, name, center, size, { "NoBuild" })

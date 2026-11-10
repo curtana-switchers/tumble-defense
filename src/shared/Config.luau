@@ -41,6 +41,8 @@ Config.REMOTE_RATE_LIMITS = {
 Config.GRID_CELL_SIZE = 4
 -- Seconds a placed defense takes to build, doing nothing until then (user 2026-11-08). Blockers block at once.
 Config.BUILD_TIME = 3
+-- Seconds a sold defense takes to come down (doing nothing, still in place; the refund comes at the end).
+Config.SELL_TIME = 1.5
 -- When each difficulty's enemy lanes open (user 2026-11-08), by wave: the map's first spawn from the first entry, the
 -- next from the next. `rest`: the last entry opens every spawn left. Lanes are EnemySpawn markers in name order, so a
 -- map names them in the order they should open.

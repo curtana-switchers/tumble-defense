@@ -109,8 +109,23 @@ function RouteGhosts.start()
 		table.clear(ghosts)
 	end
 
+	-- Rebuilds the ghosts for the current routes, reusing the ones already standing (building a ghost's model is the
+	-- slow part, and routes change on every blocking placement or sale).
 	local function build()
-		clear()
+		local spare: { [boolean]: { Ghost } } = { [false] = {}, [true] = {} }
+		for _, ghost in ghosts do
+			table.insert(spare[ghost.air], ghost)
+		end
+		table.clear(ghosts)
+		local function ghostFor(path: Types.EnemyPath, offset: number, air: boolean): Ghost
+			local ghost = table.remove(spare[air])
+			if not ghost then
+				return newGhost(path, offset, air)
+			end
+			ghost.path, ghost.offset, ghost.walked, ghost.facing, ghost.last = path, offset, 0, nil, nil
+			setFade(ghost, 0)
+			return ghost
+		end
 		startedAt = os.clock()
 		-- Only the routes new ordinary enemies walk: not the smash routes or older enemies' routes.
 		local attributes = enemyFolder:GetAttributes()
@@ -125,9 +140,14 @@ function RouteGhosts.start()
 				if path and path.length > 0 then
 					local count = math.max(1, math.floor(path.length / spacing))
 					for i = 0, count - 1 do
-						table.insert(ghosts, newGhost(path, path.length * i / count, air))
+						table.insert(ghosts, ghostFor(path, path.length * i / count, air))
 					end
 				end
+			end
+		end
+		for _, list in spare do
+			for _, ghost in list do
+				ghost.look.model:Destroy()
 			end
 		end
 	end

@@ -148,6 +148,8 @@ local BAR_WIDTH = 2 * Ui.PAD
 local TRAY_WIDTH = 2 * Ui.PAD + Config.SHOP_TRAY * SLOT + (Config.SHOP_TRAY - 1) * SLOT_GAP
 -- A right-click shorter than this cancels placing; a longer one is aiming.
 local CANCEL_CLICK = 0.25
+-- Most time per frame spent working out the lane tiles after a route change, in seconds.
+local LANE_BUDGET = 0.004
 
 local PROBLEM_TEXT: { [string]: string } = {
 	WrongSurface = "Goes on a %s",
@@ -252,22 +254,50 @@ function BuildController.start()
 	-- One flat tile per lane cell, shown while placing; rebuilt when the routes change.
 	local laneTiles = Instance.new("Folder")
 	laneTiles.Name = "LaneTiles"
+	-- Lays the lane tiles, moving the ones already there before making more. Working out the cells checks every floor
+	-- cell against every route, so it runs a few grids per frame (LANE_BUDGET) and starts over if the routes change
+	-- again meanwhile; routes change on every blocking placement or sale.
+	local laneGeneration = 0
 	local function buildLaneTiles()
-		laneTiles:ClearAllChildren()
-		for _, cframe in BuildRules.laneCells(grids, routes) do
-			local tile = Instance.new("Part")
-			tile.Anchored = true
-			tile.CanCollide = false
-			tile.CanQuery = false
-			tile.CanTouch = false
-			tile.CastShadow = false
-			tile.Material = Enum.Material.SmoothPlastic
-			tile.Color = LANE_COLOR
-			tile.Transparency = LANE_TRANSPARENCY
-			tile.Size = Vector3.new(Config.GRID_CELL_SIZE - 0.3, 0.05, Config.GRID_CELL_SIZE - 0.3)
-			tile.CFrame = cframe * CFrame.new(0, 0.14, 0)
-			tile.Parent = laneTiles
-		end
+		laneGeneration += 1
+		local generation = laneGeneration
+		local lanes = routes
+		task.spawn(function()
+			local cells: { CFrame } = {}
+			local started = os.clock()
+			for _, grid in grids do
+				if os.clock() - started > LANE_BUDGET then
+					task.wait()
+					if generation ~= laneGeneration then
+						return
+					end
+					started = os.clock()
+				end
+				table.move(BuildRules.laneCells({ grid }, lanes), 1, -1, #cells + 1, cells)
+			end
+			local spare = laneTiles:GetChildren()
+			for _, cframe in cells do
+				local tile = table.remove(spare) :: BasePart?
+				if not tile then
+					local part = Instance.new("Part")
+					part.Anchored = true
+					part.CanCollide = false
+					part.CanQuery = false
+					part.CanTouch = false
+					part.CastShadow = false
+					part.Material = Enum.Material.SmoothPlastic
+					part.Color = LANE_COLOR
+					part.Transparency = LANE_TRANSPARENCY
+					part.Size = Vector3.new(Config.GRID_CELL_SIZE - 0.3, 0.05, Config.GRID_CELL_SIZE - 0.3)
+					part.Parent = laneTiles
+					tile = part
+				end
+				(tile :: BasePart).CFrame = cframe * CFrame.new(0, 0.14, 0)
+			end
+			for _, extra in spare do
+				extra:Destroy()
+			end
+		end)
 	end
 	buildLaneTiles()
 	-- The server sets every route's attributes before bumping RoutesVersion.

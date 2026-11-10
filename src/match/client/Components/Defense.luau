@@ -203,6 +203,21 @@ return function(instance: Instance): Types.Cleanup
 	end
 	local element = Config.ELEMENT_COLORS[stats.element]
 	local connections: { RBXScriptConnection } = {}
+	-- Sold: the build stages backwards until it's gone (Config.SELL_TIME).
+	local function startSelling()
+		local sellEnd = instance:GetAttribute(ATTR.SellEnd)
+		if typeof(sellEnd) ~= "number" then
+			return
+		end
+		if stopBuilding then
+			stopBuilding()
+		end
+		stopBuilding = BuildStages.play(instance, bodyPart, sellEnd, function(_, solid)
+			return solid
+		end, true)
+	end
+	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.SellEnd):Connect(startSelling))
+	startSelling()
 
 	local defenseModel: Model? = if instance:IsA("Model") then instance else nil
 

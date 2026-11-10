@@ -2007,13 +2007,22 @@ function EnemyService.clear()
 	frameBodies = nil
 end
 
--- Removes route `r`'s waypoint and width attributes.
-local function clearRoute(r: number)
-	for name in folder:GetAttributes() do
-		local index = string.match(name, "^Route(%d+)%a")
-		if index and tonumber(index) == r then
-			folder:SetAttribute(name, nil)
-		end
+-- How many waypoints (and widths) each route has published on the folder.
+local routePoints: { [number]: number } = {}
+
+-- Removes route `r`'s published waypoints and widths past `keep` (all of them by default). By index, never by
+-- scanning the folder's attributes: with every route's points there it took a quarter second per route change.
+local function clearRoute(r: number, keep: number?)
+	local count = routePoints[r] or 0
+	local kept = math.min(keep or 0, count)
+	for i = kept + 1, count do
+		folder:SetAttribute(EnemyRules.waypointAttr(r, i), nil)
+		folder:SetAttribute(EnemyRules.widthAttr(r, i), nil)
+	end
+	if kept > 0 then
+		routePoints[r] = kept
+	else
+		routePoints[r] = nil
 	end
 end
 
@@ -2091,7 +2100,7 @@ function EnemyService.setRoutes(routes: { FlowField.Route }, smash: { FlowField.
 	end
 	for k, route in all do
 		local r = table.remove(free, 1) or #field.routes + 1
-		clearRoute(r)
+		clearRoute(r, #route.points)
 		field.routes[r] = EnemyRules.newPath(route.points, route.widths)
 		routeBreaks[r] = {}
 		for _, i in route.breaks do
@@ -2101,6 +2110,7 @@ function EnemyService.setRoutes(routes: { FlowField.Route }, smash: { FlowField.
 			folder:SetAttribute(EnemyRules.waypointAttr(r, i), point)
 			folder:SetAttribute(EnemyRules.widthAttr(r, i), route.widths[i])
 		end
+		routePoints[r] = #route.points
 		local isAir = k > #routes + #latestSmash
 		if isAir then
 			airRoutes[r] = true

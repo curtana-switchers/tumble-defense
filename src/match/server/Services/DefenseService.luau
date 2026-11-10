@@ -1,5 +1,5 @@
 --!strict
--- Placing, upgrading and selling defenses on the arena's grids (BuildRules), in the build and combat phases; a placed one takes Config.BUILD_TIME to build, doing nothing till then. Only traps in
+-- Placing, upgrading and selling defenses on the arena's grids (BuildRules), in the build and combat phases; a placed one takes Config.BUILD_TIME to build and a sold one Config.SELL_TIME to come down, doing nothing meanwhile. Only traps in
 -- the player's loadout, and ones that are `always` there (Barricade), can be placed (LoadoutService); `line` ones also
 -- as a whole line (RequestPlaceLine, BuildRules.line). Placing
 -- and upgrading (UpgradeRules: Tier and Zone change) spend coins (EconomyService); selling refunds part
@@ -80,6 +80,8 @@ local occupied: { [string]: Model } = {}
 local placed: { [Model]: Types.DefenseBody } = {}
 -- Defenses still building (Config.BUILD_TIME): they stand but do nothing.
 local building: { [Model]: boolean } = {}
+-- Sold defenses coming down (Config.SELL_TIME): they still stand and block, but do nothing.
+local selling: { [Model]: true } = {}
 -- Whether the match is in its build phase for a player (`start`'s canBuild).
 local inBuildPhase: (player: Player) -> boolean = function(_player)
 	return true
@@ -321,6 +323,7 @@ local function remove(defense: Model)
 	end
 	placed[defense] = nil
 	building[defense] = nil
+	selling[defense] = nil
 	placedList, targetList = nil, nil
 	modifiers[defense] = nil
 	broken[defense] = nil
@@ -363,10 +366,10 @@ function DefenseService.daze(defense: Model)
 	end
 end
 
--- True while `defense` is building, Broken or a modifier switches it off at server time `time` (Dazed).
+-- True while `defense` is building or being sold, Broken or a modifier switches it off at server time `time` (Dazed).
 function DefenseService.off(defense: Model, time: number): boolean
 	local _, _, off = ModifierRules.defense(modifiers[defense] or {}, time)
-	return off or broken[defense] == true or building[defense] == true
+	return off or broken[defense] == true or building[defense] == true or selling[defense] == true
 end
 
 -- Every standing defense's body (not fallen ones). Shared, read only.
@@ -681,13 +684,15 @@ end
 -- True when `player` may sell `defense`: it stands and is theirs, or its owner left.
 local function maySell(player: Player, defense: Model): boolean
 	local owner = defense:GetAttribute(ATTR.Owner)
-	return placed[defense] ~= nil and (owner == player.UserId or not Players:GetPlayerByUserId(owner :: number))
+	return placed[defense] ~= nil
+		and not selling[defense]
+		and (owner == player.UserId or not Players:GetPlayerByUserId(owner :: number))
 end
 
 -- Buys `defense`'s next tier for `player`. Its zone follows its new reach, and it comes out at full HP, free: the
 -- part of a repair under way still to climb goes back to whoever paid it. True when upgraded.
 function DefenseService.upgrade(player: Player, defense: Model): boolean
-	if not placed[defense] then
+	if not placed[defense] or selling[defense] then
 		return false
 	end
 	local id = defense:GetAttribute(ATTR.Defense) :: string
@@ -746,11 +751,9 @@ end
 -- a refund); for all it cost while Fresh. A Fresh one-time trap its owner sells goes back to their tray when
 -- there's room (only the upgrades put on it come back as coins). The share of a repair still to climb goes back to
 -- whoever paid it. Teammates who paid for upgrades get their share of the refund; a share whose payer left goes to
--- the seller. True when sold.
-function DefenseService.sell(player: Player, defense: Model): boolean
-	if not maySell(player, defense) then
-		return false
-	end
+-- the seller. The sale takes Config.SELL_TIME: the defense stops working at once, still stands (and blocks) while
+-- it comes down, and pays out and goes at the end; a seller who left by then forfeits their part. True when started.
+local function finishSale(player: Player, defense: Model)
 	local id = defense:GetAttribute(ATTR.Defense)
 	local hp = defense:GetAttribute(ATTR.Hp) :: number? or 0
 	local maxHp = defense:GetAttribute(ATTR.MaxHp) :: number? or 0
@@ -786,12 +789,25 @@ function DefenseService.sell(player: Player, defense: Model): boolean
 			rest += share
 		end
 	end
-	if rest > 0 then
+	if rest > 0 and player.Parent then
 		EconomyService.give(player, rest, if owned then `Sell:{id}` else `Salvage:{id}`)
 	end
 	local credit = DefenseService.credit(defense)
 	StatsService.form(credit.userId, credit.form, "sold")
 	remove(defense)
+end
+
+function DefenseService.sell(player: Player, defense: Model): boolean
+	if not maySell(player, defense) then
+		return false
+	end
+	selling[defense] = true
+	defense:SetAttribute(ATTR.SellEnd, workspace:GetServerTimeNow() + Config.SELL_TIME)
+	task.delay(Config.SELL_TIME, function()
+		if selling[defense] and placed[defense] then
+			finishSale(player, defense)
+		end
+	end)
 	return true
 end
 
@@ -799,7 +815,7 @@ end
 -- BuildRules.repairTime. Refused when it is whole or already repairing, or when it is a broken closed blocking one
 -- that would seal every route standing again. True when started.
 function DefenseService.repair(player: Player, defense: Model): boolean
-	if not placed[defense] or repairs[defense] then
+	if not placed[defense] or repairs[defense] or selling[defense] then
 		return false
 	end
 	local stats = statsOf(defense)

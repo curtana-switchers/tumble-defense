@@ -3,6 +3,8 @@
 -- its footprint. Framing: corner posts rise and beams join them. Structure: the model's own parts appear from the
 -- surface outward while the pad fades; the frame comes off in a puff of dust when it's done. Works from the body's
 -- outward axis, so floors, walls and ceilings are alike. Local to this client; joining mid-build starts part way.
+-- A sold defense plays them backwards over Config.SELL_TIME (`reverse`): the frame goes up round it, the model
+-- vanishes into the surface, the frame comes down, the pad shrinks away, and a puff of dust as it's gone.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -60,13 +62,15 @@ local function reach(part: BasePart, origin: Vector3, up: Vector3): number
 	return (part.Position - origin):Dot(up) + extent
 end
 
--- Plays the stages on `instance` until `buildEnd` (server time). `finished` gives the Transparency a part ends on, from
--- the one it was built with. Returns a function that stops and clears it all (a defense gone before it's done).
+-- Plays the stages on `instance` until `buildEnd` (server time), or backwards until then when `reverse` (a sale).
+-- `finished` gives the Transparency a part ends on, from the one it was built with. Returns a function that stops and
+-- clears it all (a defense gone before it's done).
 function BuildStages.play(
 	instance: Instance,
 	body: BasePart,
 	buildEnd: number,
-	finished: (part: BasePart, solid: number) -> number
+	finished: (part: BasePart, solid: number) -> number,
+	reverse: boolean?
 ): () -> ()
 	local base = body.CFrame * CFrame.new(0, -body.Size.Y / 2, 0)
 	local origin, up = base.Position, base.UpVector
@@ -182,14 +186,25 @@ function BuildStages.play(
 	end
 
 	local function progressNow(): number
+		if reverse then
+			return (buildEnd - workspace:GetServerTimeNow()) / Config.SELL_TIME
+		end
 		return 1 - (buildEnd - workspace:GetServerTimeNow()) / Config.BUILD_TIME
 	end
 
 	show(clamp01(progressNow()))
 	stepping = RunService.RenderStepped:Connect(function()
 		local progress = progressNow()
-		if progress >= 1 then
+		if not reverse and progress >= 1 then
 			stop()
+			Effects.burst(origin + up * height / 2, DUST_COLOR, 14, 10, 0.6)
+		elseif reverse and progress <= 0 then
+			-- Gone: the server removes the model; it stays hidden till then.
+			show(0)
+			over = true
+			stepping:Disconnect()
+			added:Disconnect()
+			frame:Destroy()
 			Effects.burst(origin + up * height / 2, DUST_COLOR, 14, 10, 0.6)
 		else
 			show(clamp01(progress))

@@ -14,6 +14,7 @@ local GRID_REACH = 16
 local LIFT = 0.02 -- how far an invisible wall grid stands off its wall
 
 -- Floor: a walk floor and build grid. Plain: a floor enemies don't walk (ROBLOX.md, Maps), for players' shortcuts.
+-- Floor `top` above 0 stands on a base in `cap` (a raised floor's sides), or in its own look.
 -- Solid: a block to `top`. Pit: a Tumble Pit (floors round it at 0). Ramp: left to the map's `ramp` call.
 export type Kind = "Floor" | "Plain" | "Solid" | "Pit" | "Ramp"
 export type Key = { kind: Kind, top: number, look: MapKit.Look?, cap: MapKit.Look?, merlons: boolean? }
@@ -131,7 +132,7 @@ local function buildCells(plan: Plan, parent: Instance)
 			if key.kind == "Floor" then
 				MapKit.floor(parent, name, x0, z0, x1, z1, key.top, style)
 				if key.top > 0 then
-					MapKit.box(parent, `{name}Base`, x0, -2, z0, x1, key.top - 2, z1, style)
+					MapKit.box(parent, `{name}Base`, x0, -2, z0, x1, key.top - 2, z1, key.cap or style)
 				end
 			elseif key.kind == "Plain" then
 				MapKit.box(parent, name, x0, -2, z0, x1, key.top, z1, style)

@@ -8,6 +8,9 @@
 -- `seals` before placing a closed one (Barricade), so some way to the Core always stays open, if only through
 -- breakable ones. The walk grid
 -- reaches clients as ReplicatedStorage[FlowField.FOLDER] attributes (FlowField.encode), for route previews.
+-- A change (block, unblock, clear, a batch's end) doesn't rebuild at once: changes in the same frame merge into one
+-- rebuild, which runs over the next frames, a spawn's routes per frame, and starts over if more changes come in
+-- meanwhile (well inside a defense's build time), so placing or selling many never stalls the server.
 -- In Studio, ServerStorage.DebugBreakCost (BindableEvent: cost) sets every breakable blocker's cost, for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -47,27 +50,86 @@ local function blocked(): ({ [number]: true }, { [number]: number })
 	return closed, breakable
 end
 
--- False when some spawn has no way to the Core.
-local function refresh(): boolean
+-- A rebuild is waiting, and one is running (over several frames).
+local pending = false
+local running = false
+
+-- Every spawn's routes for `closed` and `breakable` (FlowField.routes, spawns in order), a spawn at a time with
+-- `step()` between them: when it returns true the work is stale and stops. Returns the routes, or nil when some spawn
+-- has no way to the Core, and whether it stopped.
+local function routesFor(
+	closed: { [number]: true }?,
+	breakable: { [number]: number }?,
+	step: (() -> boolean)?
+): ({ FlowField.Route }?, boolean)
+	local all: { FlowField.Route } = {}
+	for s, spawn in spawns do
+		if s > 1 and step and step() then
+			return nil, true
+		end
+		local list = FlowField.routes(grid, { spawn }, goals, closed, breakable)
+		if not list then
+			return nil, false
+		end
+		for _, route in list do
+			route.spawn = s
+			table.insert(all, route)
+		end
+	end
+	return all, false
+end
+
+-- Works out the walking and smash routes for the blockers as they are and hands them to EnemyService. Returns false
+-- when some spawn has no way to the Core, nil when `step` said the work went stale.
+local function rebuild(step: (() -> boolean)?): boolean?
+	local closed, breakable = blocked()
+	local routes, stopped = routesFor(closed, breakable, step)
+	if stopped then
+		return nil
+	elseif not routes then
+		warn("[RouteService] no way to the Core")
+		return false
+	end
+	local cheap: { [number]: number } = {}
+	for i, cost in breakable do
+		cheap[i] = math.min(cost, Config.BOSS_SMASH_COST)
+	end
+	for i in closed do
+		cheap[i] = Config.BOSS_SMASH_COST
+	end
+	if step and step() then
+		return nil
+	end
+	local smash, smashStopped = routesFor(nil, cheap, step)
+	if smashStopped then
+		return nil
+	end
+	EnemyService.setRoutes(routes, smash, airRoutes)
+	return true
+end
+
+-- Asks for a rebuild: it starts next frame, runs a spawn per frame, and starts over while changes keep coming.
+local function refresh()
 	if batching then
 		stale = true
-		return true
+		return
 	end
-	local closed, breakable = blocked()
-	local routes = FlowField.routes(grid, spawns, goals, closed, breakable)
-	if routes then
-		local cheap: { [number]: number } = {}
-		for i, cost in breakable do
-			cheap[i] = math.min(cost, Config.BOSS_SMASH_COST)
-		end
-		for i in closed do
-			cheap[i] = Config.BOSS_SMASH_COST
-		end
-		EnemyService.setRoutes(routes, FlowField.routes(grid, spawns, goals, nil, cheap), airRoutes)
-	else
-		warn("[RouteService] no way to the Core")
+	pending = true
+	if running then
+		return
 	end
-	return routes ~= nil
+	running = true
+	task.spawn(function()
+		while pending do
+			pending = false
+			task.wait()
+			rebuild(function(): boolean
+				task.wait()
+				return pending
+			end)
+		end
+		running = false
+	end)
 end
 
 -- Runs `changes` (blocks and unblocks), then rebuilds the routes once. `seals` still sees each change.
@@ -139,8 +201,9 @@ function RouteService.start(arena: Instance)
 	state.Parent = ReplicatedStorage
 	EnemyService.setWalls(grid)
 	airRoutes = FlowField.routes(grid, spawns, goals) or {}
-	-- A spawn off the walk grid or walled in is a map bug: without routes no enemy could spawn.
-	assert(refresh(), `[RouteService] {arena.Name}: some EnemySpawn has no way to the Core`)
+	-- A spawn off the walk grid or walled in is a map bug: without routes no enemy could spawn. The first routes are
+	-- worked out at once, so they're there before any enemy.
+	assert(rebuild(), `[RouteService] {arena.Name}: some EnemySpawn has no way to the Core`)
 
 	if RunService:IsStudio() then
 		local debugCost = Instance.new("BindableEvent")
