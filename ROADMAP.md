@@ -29,7 +29,6 @@ Open tasks carry no number, so they can be added or moved freely. A task gets it
 
 ## M5: Maps and runs
 Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; difficulty tiers and maps per run decided at their tasks). Every new form comes with its icon, Codex entry, unlock and shop entry, threads it fits and TTK rows. Later: a Cog sink (maybe a lobby gamble) once Cogs pile up.
-- [ ] 🎮 Night Market rework (with a funnel-into-one-lane spot near the Core if it has 2+ lanes, DESIGN: Lanes and map tiers), direction from and approved visually by the user
 - [ ] 🎮 Lobby goblins redone (user 2026-11-09, after weapons and maps): every goblin in the lobby equally kickable, behaving with physics as enemies do in a match; no rewards, as with other lobby toys
 - [ ] 🎮 Sound pass with the user: go through the stand-in sounds for weapons and traps
 - [ ] 🎮 Thread card layout (playtest 2026-11-09): cards at a 5:3 aspect ratio, scaling across 360p, 480p, 720p, 1080p and up, small window to large; Flip is a separate button under the cards, not on them; the "Pick a perk" window extends upward like other menus to cover more of the screen
