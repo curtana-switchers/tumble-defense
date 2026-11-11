@@ -64,7 +64,10 @@ for _, root in ROOTS do
 					local corners = {}
 					for i = 0, 15 do
 						local a = i / 16 * 2 * math.pi
-						table.insert(corners, cf:PointToWorldSpace(c + Vector3.new(0, math.cos(a) * r, math.sin(a) * r)))
+						table.insert(
+							corners,
+							cf:PointToWorldSpace(c + Vector3.new(0, math.cos(a) * r, math.sin(a) * r))
+						)
 					end
 					addFace(p, cf:VectorToWorldSpace(Vector3.xAxis * sg), cf:PointToWorldSpace(c), corners)
 				end
