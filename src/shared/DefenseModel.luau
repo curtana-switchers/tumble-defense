@@ -1898,6 +1898,17 @@ end
 -- swings from straight out.
 local CANNON_PIVOT = 1.75
 local CANNON_SWING = math.rad(70)
+-- Its pistons: the housing's length, how far up the barrel (from the pivot) and out from its axis they grip it, and
+-- how far the rod reaches back into the housing.
+local PISTON_HOUSING = 1.3
+local PISTON_BAND = 1.6
+local PISTON_GRIP = 1.15
+local PISTON_TUCK = 0.4
+-- Its piston posts: how far over the pivot's height they reach, and how thick they are.
+local PISTON_RISE = 1.4
+local PISTON_POST = 0.45
+local PISTON_FOOT = 0.15
+local STEEL = Color3.fromRGB(185, 190, 200)
 
 -- A slate wall plate with an iron socket holding a wooden ball pivot, and a banded iron barrel set in the ball, a
 -- boulder (the Muzzle) loaded in its mouth. The ball, barrel and all on it swing to aim (poseCannon).
@@ -2032,6 +2043,65 @@ local function buildBoulderCannon(model: Model, stats: Types.DefenseStats, top: 
 		),
 		true
 	)
+	-- Four pistons from posts on iron feet just outside the frame's corners (clear of the barrel's swing), topped
+	-- over the pivot ball so they never cut through it, to the barrel's back band; poseCannon slides their rods in
+	-- and out as the barrel swings.
+	local postTop = CANNON_PIVOT + PISTON_RISE
+	local postBottom = PISTON_FOOT
+	local out = outer / 2 + (PISTON_POST + 0.2) / 2 + 0.03
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			local corner = Vector3.new(x * out, 0, z * out)
+			add(
+				model,
+				"PostFoot",
+				Vector3.new(PISTON_POST + 0.2, PISTON_FOOT, PISTON_POST + 0.2),
+				IRON,
+				top * CFrame.new(corner + Vector3.new(0, base + PISTON_FOOT / 2, 0)),
+				Enum.Material.Metal
+			)
+			add(
+				model,
+				"PistonPost",
+				Vector3.new(PISTON_POST, postTop - postBottom, PISTON_POST),
+				DARK_WOOD,
+				top * CFrame.new(corner + Vector3.new(0, base + (postTop + postBottom) / 2, 0)),
+				Enum.Material.Wood
+			)
+			add(
+				model,
+				"PostCap",
+				Vector3.new(PISTON_POST + 0.1, 0.2, PISTON_POST + 0.1),
+				IRON,
+				top * CFrame.new(corner + Vector3.new(0, base + postTop - 0.15, 0)),
+				Enum.Material.Metal
+			)
+			local housing = add(
+				model,
+				"PistonHousing",
+				Vector3.new(PISTON_HOUSING, 0.42, 0.42),
+				IRON,
+				top,
+				Enum.Material.Metal,
+				Enum.PartType.Cylinder
+			)
+			local key = `Piston{x}{z}`
+			housing:SetAttribute("PistonAnchor", corner + Vector3.new(0, base + postTop - 0.15, 0))
+			housing:SetAttribute("PistonEnd", Vector3.new(x, 0, z).Unit * PISTON_GRIP + Vector3.new(0, PISTON_BAND, 0))
+			housing:SetAttribute("PistonKey", key)
+			local rod = add(
+				model,
+				"PistonRod",
+				Vector3.new(1, 0.22, 0.22),
+				STEEL,
+				top,
+				Enum.Material.Metal,
+				Enum.PartType.Cylinder
+			)
+			rod:SetAttribute("PistonOf", key)
+		end
+	end
+	DefenseModel.poseCannon(model, nil, 0, true)
 end
 
 -- Swings a Boulder Cannon's barrel to point at `target` (nil: where it last aimed; at most CANNON_SWING from
@@ -2066,6 +2136,33 @@ function DefenseModel.poseCannon(model: Model, target: Vector3?, kick: number, l
 			part.CFrame = pivot * turn * back * rest
 			if part.Name == "Muzzle" then
 				part.LocalTransparencyModifier = if loaded then 0 else 1
+			end
+		end
+	end
+	-- Pistons: each housing points from its mount at its grip on the barrel, its rod from the grip back into it.
+	local rods: { [string]: BasePart } = {}
+	for _, part in model:GetChildren() do
+		local key = part:GetAttribute("PistonOf")
+		if part:IsA("BasePart") and typeof(key) == "string" then
+			rods[key] = part
+		end
+	end
+	local back = CFrame.new(0, -kick, 0)
+	for _, housing in model:GetChildren() do
+		local anchor, grip = housing:GetAttribute("PistonAnchor"), housing:GetAttribute("PistonEnd")
+		local rod = rods[tostring(housing:GetAttribute("PistonKey"))]
+		if housing:IsA("BasePart") and typeof(anchor) == "Vector3" and typeof(grip) == "Vector3" and rod then
+			local from = top:PointToWorldSpace(anchor)
+			local to = (pivot * turn * back):PointToWorldSpace(grip)
+			local length = (to - from).Magnitude
+			if length > 1e-3 then
+				local along = (to - from) / length
+				local shell = math.min(PISTON_HOUSING, length - 0.1)
+				local reach = math.max(0.1, length - PISTON_TUCK)
+				housing.Size = Vector3.new(shell, housing.Size.Y, housing.Size.Z)
+				housing.CFrame = CFrame.lookAt(from + along * shell / 2, to) * CFrame.Angles(0, math.pi / 2, 0)
+				rod.Size = Vector3.new(reach, rod.Size.Y, rod.Size.Z)
+				rod.CFrame = CFrame.lookAt(to - along * reach / 2, to) * CFrame.Angles(0, math.pi / 2, 0)
 			end
 		end
 	end
