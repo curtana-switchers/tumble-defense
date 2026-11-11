@@ -4168,11 +4168,11 @@ Config.SOUNDS = {
 	GooSquelch = { id = "115488568861793", volume = 0.5, pitch = 1 },
 	CoalsFlare = { id = "115493668763851", volume = 0.5, pitch = 1 },
 	MouseTrapSnap = { id = "96027629777632", volume = 0.6, pitch = 1 },
-	-- Stand-ins from existing sounds.
-	IcicleCrack = { id = "121506798540086", volume = 0.5, pitch = 1.35 },
-	BrambleSnag = { id = "96027629777632", volume = 0.5, pitch = 0.7 },
-	LodestoneHum = { id = "107689883603961", volume = 0.4, pitch = 0.5 },
-	JinxChime = { id = "107689883603961", volume = 0.4, pitch = 1.5 },
+	-- Icicle Tiles, Bramble Bed, Lodestone Rune and Jinx Sigil.
+	IcicleCrack = { id = "105429581905989", volume = 0.5, pitch = 1 },
+	BrambleSnag = { id = "105774161121756", volume = 0.5, pitch = 1 },
+	LodestoneHum = { id = "74531380870764", volume = 0.4, pitch = 1 },
+	JinxChime = { id = "97946251432520", volume = 0.4, pitch = 1 },
 	-- Elemental and Kinetic traps.
 	FrostWhoosh = { id = "139117173131230", volume = 0.4, pitch = 1 },
 	FlameWhoosh = { id = "135999348021850", volume = 0.5, pitch = 1 },
@@ -4180,46 +4180,46 @@ Config.SOUNDS = {
 	ClawClamp = { id = "113501244884520", volume = 0.6, pitch = 1 },
 	-- Sentry and Mechanical.
 	DartPop = { id = "134857557009958", volume = 0.35, pitch = 1 },
-	-- Stand-ins from existing sounds: the Sun Prism fires twice a second, so it is quiet.
-	PrismHum = { id = "135999348021850", volume = 0.15, pitch = 1.6 },
-	WispZip = { id = "107689883603961", volume = 0.25, pitch = 1.8 },
+	-- The Sun Prism fires twice a second, so it is quiet.
+	PrismHum = { id = "134416523135523", volume = 0.15, pitch = 1 },
+	WispZip = { id = "126330324468511", volume = 0.25, pitch = 1 },
 	CorkThunk = { id = "105514926543472", volume = 0.6, pitch = 1 },
-	-- Boulder Cannon, Gnome Hut and Decoy Dummy (stand-ins until batch 0.5.43.0 is imported).
-	CannonBoom = { id = "105514926543472", volume = 0.8, pitch = 0.6 },
-	GnomeHorn = { id = "119016921202976", volume = 0.15, pitch = 1.6 },
-	DecoyTaunt = { id = "119016921202976", volume = 0.15, pitch = 1.6 },
+	-- Boulder Cannon, Gnome Hut and Decoy Dummy.
+	CannonBoom = { id = "136292660295682", volume = 0.8, pitch = 1 },
+	GnomeHorn = { id = "116386466349850", volume = 0.4, pitch = 1 },
+	DecoyTaunt = { id = "137276364065488", volume = 0.4, pitch = 1 },
 	WreckingSwoosh = { id = "84382457044318", volume = 0.7, pitch = 1 },
 	-- Short Sword, Spark Wand, Longbow and Boomerang.
 	SwordSwish = { id = "90698378197792", volume = 0.45, pitch = 1 },
-	-- Polearms (stand-ins: the sword's swish and hit, pitched).
-	SpearThrust = { id = "90698378197792", volume = 0.45, pitch = 1.35 },
-	HalberdSweep = { id = "90698378197792", volume = 0.6, pitch = 0.7 },
-	-- Greatsword and Twin Daggers (stand-ins: the sword's swish and hit, pitched).
-	GreatswordSwing = { id = "90698378197792", volume = 0.65, pitch = 0.62 },
-	DaggerStab = { id = "90698378197792", volume = 0.25, pitch = 1.6 },
-	-- Maul and Flail (stand-ins: the hammer's slam and hit, the sword's swish, pitched).
-	MaulSlam = { id = "70986592231160", volume = 0.85, pitch = 0.7 },
-	FlailWhoosh = { id = "90698378197792", volume = 0.55, pitch = 0.8 },
+	-- Polearms.
+	SpearThrust = { id = "96918617233420", volume = 0.45, pitch = 1 },
+	HalberdSweep = { id = "126379491818423", volume = 0.6, pitch = 1 },
+	-- Greatsword and Twin Daggers.
+	GreatswordSwing = { id = "88362518046894", volume = 0.65, pitch = 1 },
+	DaggerStab = { id = "70520646326558", volume = 0.25, pitch = 1 },
+	-- Maul and Flail.
+	MaulSlam = { id = "89871010776754", volume = 0.85, pitch = 1 },
+	FlailWhoosh = { id = "83023215661424", volume = 0.55, pitch = 1 },
 	SwordWhack = { id = "116848640384306", volume = 0.6, pitch = 1 },
 	WandZap = { id = "131769328240982", volume = 0.25, pitch = 1 },
-	-- Sunbeam Staff and Jinx Book (stand-ins: the Spark Wand's zap and hit, pitched).
-	SunbeamPulse = { id = "131769328240982", volume = 0.1, pitch = 1.6 },
-	JinxCast = { id = "131769328240982", volume = 0.35, pitch = 0.6 },
+	-- Sunbeam Staff and Jinx Book.
+	SunbeamPulse = { id = "88296594765476", volume = 0.1, pitch = 1 },
+	JinxCast = { id = "96976834851406", volume = 0.35, pitch = 1 },
 	BowTwang = { id = "90381682846702", volume = 0.5, pitch = 1 },
 	-- Longbow loosing: an airy whoosh only.
 	BowLoose = { id = "123227635779639", volume = 0.45, pitch = 1 },
-	-- Arbalest and Hook Crossbow (stand-ins: the Repeater's shot and hit, pitched).
-	ArbalestShot = { id = "136608060616332", volume = 0.7, pitch = 0.55 },
-	HookShot = { id = "136608060616332", volume = 0.35, pitch = 1.35 },
-	-- Shortbow and Volley Bow (stand-ins: the Longbow's whoosh and hit, pitched).
-	ShortbowLoose = { id = "123227635779639", volume = 0.25, pitch = 1.45 },
-	VolleyLoose = { id = "123227635779639", volume = 0.6, pitch = 0.8 },
-	-- Goblin Archer arrows (stand-ins: the Longbow's twang, lower; a Barricade knock where one lands).
-	ArcherLoose = { id = "90381682846702", volume = 0.45, pitch = 0.8 },
-	ArrowThunk = { id = "76379580176167", volume = 0.35, pitch = 1.4 },
-	-- Orc Shaman spells (stand-ins: the Spark Wand zap, lower; a Rune pop where a bolt lands).
-	ShamanCast = { id = "131769328240982", volume = 0.45, pitch = 0.7 },
-	SpellLand = { id = "121506798540086", volume = 0.4, pitch = 0.8 },
+	-- Arbalest and Hook Crossbow.
+	ArbalestShot = { id = "98681493006131", volume = 0.7, pitch = 1 },
+	HookShot = { id = "102289449394527", volume = 0.35, pitch = 1 },
+	-- Shortbow and Volley Bow.
+	ShortbowLoose = { id = "140272399484692", volume = 0.25, pitch = 1 },
+	VolleyLoose = { id = "138256024146951", volume = 0.6, pitch = 1 },
+	-- Goblin Archer arrows: the loose and where one lands.
+	ArcherLoose = { id = "99105433310120", volume = 0.45, pitch = 1 },
+	ArrowThunk = { id = "112333301067766", volume = 0.35, pitch = 1 },
+	-- Orc Shaman spells: the cast and where a bolt lands.
+	ShamanCast = { id = "119882855255316", volume = 0.45, pitch = 1 },
+	SpellLand = { id = "122692257847434", volume = 0.4, pitch = 1 },
 	BoomerangThrow = { id = "126113097588570", volume = 0.5, pitch = 1 },
 	BoomerangWhirr = { id = "108798518589868", volume = 0.3, pitch = 1 },
 	BoomerangHit = { id = "124943164372567", volume = 1, pitch = 1 },
@@ -4231,62 +4231,61 @@ Config.SOUNDS = {
 	FireCrackle = { id = "107689883603961", volume = 0.15, pitch = 0.55 },
 	-- A knocked enemy hitting a wall.
 	WallThud = { id = "116448031856969", volume = 0.5, pitch = 1 },
-	WallSlam = { id = "116448031856969", volume = 0.9, pitch = 0.7 },
-	-- Bosses (stand-ins): a wind-up warning (the shutter clang, low), the slam (the hammer slam, lower), a roar
-	-- (the Core hit, low), a throw (the boomerang throw, low), a boulder landing (the bonker thunk, low) and a
-	-- rolling log (the wrecking swoosh, low).
-	BossWarn = { id = "86486480366295", volume = 0.6, pitch = 0.55 },
-	BossSlam = { id = "70986592231160", volume = 1, pitch = 0.6 },
-	BossRoar = { id = "100963425303025", volume = 0.9, pitch = 0.5 },
-	BossThrow = { id = "126113097588570", volume = 0.7, pitch = 0.6 },
-	BoulderLand = { id = "104998784598864", volume = 0.9, pitch = 0.6 },
-	LogRoll = { id = "84382457044318", volume = 0.8, pitch = 0.55 },
-	-- A mortar firing (stand-in: the cork thunk, low).
-	MortarFire = { id = "105514926543472", volume = 0.9, pitch = 0.6 },
-	-- A boar charging off (stand-in: the wrecking swoosh, a little low).
-	BoarCharge = { id = "84382457044318", volume = 0.9, pitch = 0.8 },
+	WallSlam = { id = "89439342676707", volume = 0.9, pitch = 1 },
+	-- Bosses: a wind-up warning (also the new-lane warning), the slam, a roar, a throw, a boulder landing and a
+	-- rolling log.
+	BossWarn = { id = "134109582599676", volume = 0.6, pitch = 1 },
+	BossSlam = { id = "135985172651187", volume = 1, pitch = 1 },
+	BossRoar = { id = "76111630634717", volume = 0.9, pitch = 1 },
+	BossThrow = { id = "135695293682477", volume = 0.7, pitch = 1 },
+	BoulderLand = { id = "136858860953057", volume = 0.9, pitch = 1 },
+	LogRoll = { id = "76871020017278", volume = 0.8, pitch = 1 },
+	-- A mortar firing.
+	MortarFire = { id = "120592103804892", volume = 0.9, pitch = 1 },
+	-- A boar charging off.
+	BoarCharge = { id = "138232616487734", volume = 0.9, pitch = 1 },
 	-- Each weapon's hit on an enemy (WeaponStats.hitSound), loud enough to hear from the camera (playtest 2026-11-05).
 	BoltHit = { id = "123489878733814", volume = 0.8, pitch = 1 },
 	HammerHit = { id = "127350242225570", volume = 1.1, pitch = 1 },
 	PunchHit = { id = "121894426907548", volume = 1, pitch = 1 },
 	SwordHit = { id = "116597204661969", volume = 1.1, pitch = 1 },
-	SpearHit = { id = "116597204661969", volume = 1, pitch = 1.25 },
-	HalberdHit = { id = "116597204661969", volume = 1.2, pitch = 0.75 },
-	MaulHit = { id = "127350242225570", volume = 1.3, pitch = 0.7 },
-	FlailHit = { id = "127350242225570", volume = 1, pitch = 0.9 },
-	GreatswordHit = { id = "116597204661969", volume = 1.25, pitch = 0.65 },
-	DaggerHit = { id = "116597204661969", volume = 0.5, pitch = 1.5 },
+	SpearHit = { id = "77438833977889", volume = 1, pitch = 1 },
+	HalberdHit = { id = "120470429939496", volume = 1.2, pitch = 1 },
+	MaulHit = { id = "113404931345712", volume = 1.3, pitch = 1 },
+	FlailHit = { id = "135390457592112", volume = 1, pitch = 1 },
+	GreatswordHit = { id = "123840179387258", volume = 1.25, pitch = 1 },
+	DaggerHit = { id = "76162870063205", volume = 0.5, pitch = 1 },
 	WandHit = { id = "102484375402560", volume = 0.7, pitch = 1 },
-	SunbeamHit = { id = "102484375402560", volume = 0.25, pitch = 1.5 },
-	JinxHit = { id = "102484375402560", volume = 0.7, pitch = 0.65 },
-	-- Alchemist's Bombs (stand-ins: the boulder's landing, pitched, and a quiet Maul slam per enemy).
-	-- Alchemist's Bombs thrown (stand-in: the boomerang throw).
-	BombToss = { id = "126113097588570", volume = 0.5, pitch = 1 },
-	BombBlast = { id = "104998784598864", volume = 1, pitch = 0.9 },
-	-- Jinx Book's rune exploding (stand-in: the bomb's blast, pitched and quieter).
-	JinxBlast = { id = "104998784598864", volume = 0.5, pitch = 1.4 },
-	BombHit = { id = "70986592231160", volume = 0.25, pitch = 1.3 },
+	SunbeamHit = { id = "98461633535130", volume = 0.25, pitch = 1 },
+	JinxHit = { id = "132596650874639", volume = 0.7, pitch = 1 },
+	-- Alchemist's Bombs: the blast, and a quiet thump per enemy.
+	-- Alchemist's Bombs thrown.
+	BombToss = { id = "106609271510837", volume = 0.5, pitch = 1 },
+	BombBlast = { id = "82290374382476", volume = 1, pitch = 1 },
+	-- Jinx Book's rune exploding.
+	JinxBlast = { id = "96285864850884", volume = 0.5, pitch = 1 },
+	BombHit = { id = "88177324568142", volume = 0.25, pitch = 1 },
 	ArrowHit = { id = "82176100394455", volume = 1, pitch = 1 },
-	ArbalestHit = { id = "123489878733814", volume = 1, pitch = 0.6 },
-	HookHit = { id = "123489878733814", volume = 0.6, pitch = 1.3 },
-	ShortbowHit = { id = "82176100394455", volume = 0.5, pitch = 1.4 },
-	VolleyHit = { id = "82176100394455", volume = 0.4, pitch = 1.15 },
+	ArbalestHit = { id = "115750268144402", volume = 1, pitch = 1 },
+	HookHit = { id = "103863703992382", volume = 0.6, pitch = 1 },
+	ShortbowHit = { id = "90517069873280", volume = 0.5, pitch = 1 },
+	VolleyHit = { id = "77186607316716", volume = 0.4, pitch = 1 },
 	-- Build mode: picking a trap (the ghost shows), putting it away, and the ghost moving onto another tile.
 	BuildOn = { id = "115415095520858", volume = 0.25, pitch = 1 },
 	BuildOff = { id = "112710616369164", volume = 0.2, pitch = 1 },
 	BuildTick = { id = "119016921202976", volume = 0.04, pitch = 1 },
-	-- Build stages (BuildStages): the frame going up and the trap finished (silent until batch 0.5.43.0 is imported).
-	BuildFrame = { id = "", volume = 0.5, pitch = 1 },
-	BuildDone = { id = "", volume = 0.5, pitch = 1 },
+	-- Build stages (BuildStages): the frame going up and the trap finished.
+	BuildFrame = { id = "96798334054495", volume = 0.5, pitch = 1 },
+	BuildDone = { id = "105546907385022", volume = 0.5, pitch = 1 },
 	-- Thorn Hedge pricks.
 	HedgePrick = { id = "76327922661293", volume = 0.4, pitch = 1 },
-	-- Stand-ins from existing sounds.
-	ThornwheelRasp = { id = "76327922661293", volume = 0.35, pitch = 1.3 },
-	ChakramWhirr = { id = "108798518589868", volume = 0.45, pitch = 1.2 },
-	FlowerChime = { id = "119016921202976", volume = 0.15, pitch = 1.6 },
-	BannerFlap = { id = "119016921202976", volume = 0.08, pitch = 0.7 },
-	BountyTag = { id = "119016921202976", volume = 0.3, pitch = 1.2 },
-	CrystalHum = { id = "119016921202976", volume = 0.08, pitch = 1.9 },
+	-- Thornwheel, Chakram Launcher and the support traps.
+	ThornwheelRasp = { id = "75544349860016", volume = 0.35, pitch = 1 },
+	ChakramWhirr = { id = "100425099261948", volume = 0.45, pitch = 1 },
+	FlowerChime = { id = "124683773224301", volume = 0.25, pitch = 1 },
+	BannerFlap = { id = "126609825329977", volume = 0.25, pitch = 1 },
+	BountyTag = { id = "95119092734589", volume = 0.3, pitch = 1 },
+	CrystalHum = { id = "138707582283084", volume = 0.15, pitch = 1 },
 	-- A defense placed.
 	PlaceSet = { id = "137344078673622", volume = 1.3, pitch = 1 },
 	SellDefense = { id = "117629454577820", volume = 0.6, pitch = 1 },
@@ -4303,9 +4302,9 @@ Config.SOUNDS = {
 	BarricadePlace = { id = "132375647770790", volume = 1.1, pitch = 1 },
 	BarricadeHit = { id = "76379580176167", volume = 0.6, pitch = 1 },
 	BarricadeBreak = { id = "101174923832082", volume = 0.8, pitch = 1 },
-	-- Repair (stand-ins: the upgrade chime, lower, on starting; the restore sound on finishing).
-	RepairStart = { id = "93901473406128", volume = 0.5, pitch = 0.8 },
-	RepairDone = { id = "100482662506308", volume = 0.6, pitch = 1.1 },
+	-- Repair: starting and finishing.
+	RepairStart = { id = "126956372469141", volume = 0.5, pitch = 1 },
+	RepairDone = { id = "129973884481865", volume = 0.6, pitch = 1 },
 	PerkDeal = { id = "112354439730834", volume = 0.6, pitch = 1 },
 	PerkPick = { id = "104418602121798", volume = 0.6, pitch = 1 },
 	ComboMultiplier = { id = "100039314718080", volume = 0.6, pitch = 1 },
