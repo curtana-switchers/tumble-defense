@@ -2005,7 +2005,8 @@ Config.WEAPONS = {
 		strikeSound = "ArbalestShot",
 		hitSound = "ArbalestHit",
 	},
-	-- A hook on a line: Slows, and yanks small enemies toward the player (over floor traps); large ones only Slow.
+	-- A hook on a line: Slows, and yanks enemies toward the player (over floor traps). Heavy ones come a shorter way
+	-- (their `knockback`), and a pull on a large one adds `largePullReload` seconds to the next shot.
 	HookCrossbow = {
 		displayName = "Hook Crossbow",
 		order = 1.6,
@@ -2020,8 +2021,8 @@ Config.WEAPONS = {
 		knockback = -40,
 		lift = 8,
 		strikes = { { at = 0, status = "Slowed" } },
-		knocksSmallOnly = true,
 		pullStop = 10,
+		largePullReload = 1,
 		crossbowKit = "Hook",
 		tracerWidth = 0.1,
 		color = Color3.fromRGB(90, 190, 170),
@@ -4728,6 +4729,9 @@ Config.AIM_ASSIST_TOUCH = table.freeze({ near = 25, far = 5 })
 Config.AIM_ASSIST_MAX_YAW = 45
 -- Studs of extra reach melee (Arc) swings get, so enemies at the very edge still count.
 Config.MELEE_REACH_FORGIVE = 0.5
+-- A melee (Arc) hit puts off the enemy's next attack by this many seconds (less its `ccResist`), once per attack, so
+-- the player who hits first takes fewer blows (playtest 2026-11-09: melee was too punishing).
+Config.MELEE_HIT_DELAY = 0.75
 
 -- Fake physics (EnemyRules.plan). Studs and seconds.
 Config.KNOCK_GRAVITY = 120
@@ -5069,6 +5073,15 @@ Config.PERKS = {
 		arcs = { needs = "Wet", share = 0.5, radius = 12, cooldown = 1, element = "Shock" },
 		big = "50%",
 		line = "Hitting a Wet enemy arcs Shock to another",
+	},
+	Bloodthirst = {
+		displayName = "Bloodthirst",
+		kind = "Common",
+		applies = "Weapon",
+		frameworks = { "Blade", "Blunt", "Polearm", "Unarmed" } :: { Types.WeaponFramework },
+		lifesteal = 0.15,
+		big = "15%",
+		line = "Heal 15% of the damage you deal",
 	},
 	Spellbreaker = {
 		displayName = "Spellbreaker",

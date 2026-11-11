@@ -95,6 +95,8 @@ type Enemy = {
 	slamAt: number?,
 	slamImpact: number,
 	nextAttackAt: number,
+	-- The `nextAttackAt` a melee hit already put off (EnemyService.delayAttack), so each attack is put off once.
+	delayedAttackAt: number?,
 	statuses: Types.StatusState,
 	cc: Types.CcState,
 	-- Juggle count and the defense that hit it last (EnemyRules.juggleCount).
@@ -1534,6 +1536,17 @@ end
 
 -- Spellbreaker: cuts short the bow draw or cast `instance` is in (as a knock would), with a pop for clients.
 -- True when there was one to cut.
+-- A melee hit: puts off its next attack by Config.MELEE_HIT_DELAY (less its `ccResist`), once per attack.
+function EnemyService.delayAttack(instance: Folder)
+	local enemy = enemies[instance]
+	if not enemy or enemy.delayedAttackAt == enemy.nextAttackAt then
+		return
+	end
+	local delay = Config.MELEE_HIT_DELAY * (1 - (enemy.stats.ccResist or 0))
+	enemy.nextAttackAt = math.max(enemy.nextAttackAt, now()) + delay
+	enemy.delayedAttackAt = enemy.nextAttackAt
+end
+
 function EnemyService.interrupt(instance: Folder): boolean
 	local enemy = enemies[instance]
 	local drawing = enemy and enemy.drawing

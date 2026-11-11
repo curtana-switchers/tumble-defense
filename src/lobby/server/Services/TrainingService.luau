@@ -107,6 +107,7 @@ local targets: WeaponService.Targets = {
 	interrupt = function(_instance)
 		return false
 	end,
+	delayAttack = function(_instance) end,
 	knock = function(instance, _velocity, _credit)
 		local dummy = dummies[instance]
 		if dummy then

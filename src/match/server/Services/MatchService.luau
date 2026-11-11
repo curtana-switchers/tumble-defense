@@ -890,6 +890,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 			mark = EnemyService.mark,
 			primeKillbox = EnemyService.primeKillbox,
 			interrupt = EnemyService.interrupt,
+			delayAttack = EnemyService.delayAttack,
 			knock = EnemyService.knock,
 			leave = function(position, surface, radius, credit)
 				local ground = Vector3.new(position.X, RouteService.groundAt(position), position.Z)

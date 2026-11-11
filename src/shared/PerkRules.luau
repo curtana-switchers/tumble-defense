@@ -717,6 +717,15 @@ function PerkRules.trails(threads: { PerkStats }): { Types.PerkTrail }
 end
 
 -- The HP `threads` heal the player per kill.
+-- Share of each hit's damage the player heals (Bloodthirst).
+function PerkRules.lifesteal(threads: { PerkStats }): number
+	local share = 0
+	for _, thread in threads do
+		share += thread.lifesteal or 0
+	end
+	return share
+end
+
 function PerkRules.killHeal(threads: { PerkStats }): number
 	local heal = 0
 	for _, thread in threads do

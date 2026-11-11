@@ -265,7 +265,7 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 | | Volley Bow ✓ | Fan of arrows, strong close/mid, poor long | Vs groups pulled by Lodestone Rune |
 | Crossbow | Repeater Crossbow ✓ | Short burst per cycle | Light Rusted |
 | | Arbalest ✓ | 1 high-penetration bolt, slow reload | Vs Rusted targets |
-| | Hook Crossbow ✓ | Tether: Slowed and pulls light enemies; heavy ones resist | Pulls into floor traps |
+| | Hook Crossbow ✓ | Tether: Slowed and pulls every size, heavy ones a shorter way; pulling a large one slows the reload (2026-11-11) | Pulls into floor traps |
 | Wand | Spark Wand ✓ | Quick homing magic missiles, very forgiving | Easy status setup |
 | | Sunbeam Staff ✓ | Pulse stream while held, long range, each hit bursts on a few enemies | Bonus vs debuffed enemies (capped) |
 | | Jinx Book ✓ | Slow semi-homing runes, low damage, explode on impact | Applies Exposed |
@@ -348,7 +348,7 @@ A decorated social hub: queue pads (Survival ✓, Versus, Testing Range ✓), gr
 
 ## Design rules
 1. Damage ≠ utility: slow or heavy weapons don't automatically do the most damage; stagger, armor damage and debuffs are their value.
-2. Ranged pays for range: melee gets better damage efficiency or stronger crowd control.
+2. Ranged pays for range: melee gets better damage efficiency or stronger crowd control. A melee hit puts off the enemy's next attack, once per attack (2026-11-11); the Bloodthirst thread heals melee forms off damage dealt.
 3. No mandatory combos: traps enhance weapons, never complete them. Any weapon with unrelated traps must be viable.
 4. Weapon threads change what the weapon does to enemies, not trap power (Killbox Mark is the small, consumed exception).
 5. Healing, income, player-wide buffs and summons live in Support and Summoning forms, not weapons.

@@ -67,6 +67,8 @@ export type Targets = {
 	mark: (instance: Folder, seconds: number) -> (),
 	primeKillbox: (instance: Folder, seconds: number, bonus: number) -> (),
 	interrupt: (instance: Folder) -> boolean,
+	-- A melee hit puts off the enemy's next attack (EnemyService.delayAttack).
+	delayAttack: (instance: Folder) -> (),
 	knock: (instance: Folder, velocity: Vector3, credit: Types.Credit?) -> boolean,
 	-- Leaves a surface under a point (the match's SurfaceService; none in the lobby).
 	leave: ((position: Vector3, surface: Types.SurfaceKind, radius: number, credit: Types.Credit?) -> ())?,
@@ -352,6 +354,8 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 	local echo = PerkRules.echo(threads)
 	local trails = PerkRules.trails(threads)
 	local killHeal = PerkRules.killHeal(threads)
+	local lifesteal = PerkRules.lifesteal(threads)
+	local melee = Config.WEAPON_FRAMEWORKS[stats.framework].hit == "Arc"
 	holder.attackCount += 1
 	local nthDamage = PerkRules.nthDamage(threads, holder.attackCount)
 	holder.step, holder.attackedAt = chainStep, time
@@ -406,6 +410,15 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		return math.min(player:GetNetworkPing() / 2, Config.HIT_REWIND_MAX)
 	end
 
+	-- Heals the player `amount` HP (lifesteal, kill heals).
+	local function heal(amount: number)
+		local character = player.Character
+		local humanoid = if amount > 0 and character then character:FindFirstChildOfClass("Humanoid") else nil
+		if humanoid and humanoid.Health > 0 then
+			humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
+		end
+	end
+
 	-- One enemy hit by a strike, knocked away from `from`, taking `share` of the damage (Penetration).
 	local function land(body: Body, step: Types.WeaponStrike, last: boolean, from: Vector3, share: number?)
 		local instance = body.instance
@@ -439,6 +452,10 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			targets.showCrit(instance)
 		end
 		local killed = targets.hit(instance, dealt, link.element, nil, credit)
+		heal(dealt * lifesteal)
+		if melee and not killed then
+			targets.delayAttack(instance)
+		end
 		local hitAt = now()
 		for _, chosen in arcing do
 			arc(chosen, body, dealt, hitAt)
@@ -460,12 +477,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			if killBlast then
 				blastAround(body, dealt, killBlast, hitAt)
 			end
-			if killHeal > 0 and player.Character then
-				local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
-				if humanoid and humanoid.Health > 0 then
-					humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + killHeal)
-				end
-			end
+			heal(killHeal)
 			if momentum and nearTrap(body.position, momentum.radius) then
 				holder.momentumUntil = now() + momentum.seconds
 				player:SetAttribute(WeaponRules.ATTR.MomentumUntil, holder.momentumUntil)
@@ -504,7 +516,14 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		end
 		if not shrugged and (knockback ~= 0 or link.lift > 0) then
 			local velocity = WeaponRules.knockVelocity(from, body.position, aim, knockback, link.lift)
-			targets.knock(instance, velocity, credit)
+			if
+				targets.knock(instance, velocity, credit)
+				and knockback < 0
+				and target.large
+				and stats.largePullReload
+			then
+				holder.nextAttackAt += stats.largePullReload
+			end
 		end
 	end
 

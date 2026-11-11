@@ -180,6 +180,9 @@ local function weaponWords(id: Types.WeaponId): Words
 			if stats.knockback < 0 then "Only pulls small enemies in" else "Only pushes small enemies back"
 		)
 	end
+	if stats.largePullReload then
+		table.insert(lines, `Pulling a large enemy adds {stats.largePullReload}s to the reload`)
+	end
 	if #link.strikes > 1 then
 		table.insert(lines, `{#link.strikes} hits each attack`)
 	end

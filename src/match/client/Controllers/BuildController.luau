@@ -35,7 +35,9 @@
 -- then taps pick its end), or a tapped defense gets its card (tapping
 -- off it closes it; only a tap shows a card, never the crosshair, and in combat an attack clears it).
 -- With a keyboard and the cursor free (Ctrl) it works the same way, at the cursor: the preview follows it, a click
--- places, a click on a defense gets its card and doesn't swing the weapon (`isCursorOnDefense`).
+-- places, and in the build phase a click on a defense gets its card and doesn't swing the weapon
+-- (`isCursorOnDefense`). In combat a click always attacks (playtest 2026-11-09): the cursor works like the crosshair,
+-- the defense under it gets its card (keys act on it) unless this player just attacked.
 -- Layout (phone-first): the trap bar along the bottom: the equipped weapon (C or a tap opens the shop's Loadout
 -- tab), then a fingertip-sized square picture per trap (FormTile) and, set apart, the always-there defenses (each
 -- with its place cost and, with a keyboard, its key in corners), with the hint over it; centred, or on touch screens kept left of the touch
@@ -1054,7 +1056,10 @@ function BuildController.start()
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			local cursor = cursorRay()
 			if cursor and not selected then
-				tapRay = cursor
+				-- In combat the click attacks; the cursor shows cards by hovering.
+				if state:GetAttribute(MatchRules.ATTR.Phase) ~= "Combat" then
+					tapRay = cursor
+				end
 			elseif selected and Config.DEFENSES[selected].line and target then
 				-- Placed on release, as a line if the aim moved.
 				dragging = true
@@ -1388,21 +1393,25 @@ function BuildController.start()
 			tapRay = nil
 		end
 		local camera = workspace.CurrentCamera
-		local ray = (if selected then cursor else nil)
+		local ray = (if selected or combat then cursor else nil)
 			or tapRay
 			or camera:ViewportPointToRay(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local aimedDefense = if cursor and building and not selected then sellableAt(cursor) else nil
-		cursorOnDefense = aimedDefense ~= nil
-			and (
-				not combat
-				or (
-					root ~= nil
-					and root:IsA("BasePart")
-					and BuildRules.inReach(aimedDefense:GetPivot().Position, root.Position)
-				)
+		if
+			aimedDefense
+			and combat
+			and not (
+				root ~= nil
+				and root:IsA("BasePart")
+				and BuildRules.inReach(aimedDefense:GetPivot().Position, root.Position)
 			)
+		then
+			aimedDefense = nil
+		end
+		-- In combat a click attacks even over a defense.
+		cursorOnDefense = aimedDefense ~= nil and buildPhase
 
 		if not selected then
 			lineStart, dragging = nil, false
@@ -1441,7 +1450,8 @@ function BuildController.start()
 		else
 			clearPreview()
 			-- On touch screens and with a free cursor only a tapped or clicked defense gets its card.
-			if (buildPhase or (combat and not fighting)) and (tapRay ~= nil or not pointing) then
+			local tapped = tapRay ~= nil or not pointing
+			if (buildPhase and tapped) or (combat and not fighting and (tapped or cursor ~= nil)) then
 				hovered = sellableAt(ray)
 				local position = if root and root:IsA("BasePart") then root.Position else nil
 				if
@@ -1473,7 +1483,7 @@ function BuildController.start()
 			holding = nil
 		end
 		local sweeping = hovered
-		if not sweeping and cursorOnDefense and (buildPhase or not fighting) then
+		if not sweeping and aimedDefense and (buildPhase or not fighting) then
 			sweeping = aimedDefense
 		end
 		stepHold(sweeping)

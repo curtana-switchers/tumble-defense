@@ -887,6 +887,8 @@ export type WeaponStats = {
 	pierce: number?,
 	-- Pulling (negative knockback): enemies within this many studs of the player aren't pulled, so none overshoot.
 	pullStop: number?,
+	-- Pulling: seconds added before the next attack after pulling a large enemy (DefenseRules.isLarge).
+	largePullReload: number?,
 	-- Crossbow model: fittings in place of the Repeater's magazine and lever.
 	crossbowKit: ("Arbalest" | "Hook")?,
 	-- Ray: thickness of the shot's tracer, nil = the standard 0.25.
@@ -1181,6 +1183,8 @@ export type PerkStats = {
 	everyNth: PerkNth?,
 	trail: PerkTrail?,
 	killHeal: number?,
+	-- Share of the damage a hit deals that heals the player.
+	lifesteal: number?,
 	heal: number?,
 	resistBuff: number?,
 	damageBuff: number?,
