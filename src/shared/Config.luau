@@ -1125,7 +1125,7 @@ Config.DEFENSES = {
 		knockback = 0,
 		lift = 0,
 		push = "None",
-		sound = "FlowerChime",
+		sound = "GnomeHorn",
 		shot = "Pulse",
 		contracts = true,
 		gnomeHp = 60,
@@ -1157,7 +1157,7 @@ Config.DEFENSES = {
 		knockback = 0,
 		lift = 0,
 		push = "None",
-		sound = "FlowerChime",
+		sound = "DecoyTaunt",
 		shot = "Pulse",
 		decoy = true,
 		smashable = true,
@@ -1438,7 +1438,7 @@ Config.DEFENSES = {
 		bounces = 2,
 		bounceFalloff = 0.75,
 		pierce = 1,
-		sound = "CorkThunk",
+		sound = "CannonBoom",
 		shot = "Ball",
 		upgrades = {
 			{ cost = 145, damage = 40 },
@@ -2482,7 +2482,7 @@ Config.WEAPONS = {
 		bomb = { flight = 0.55, fuse = 0.3, radius = 10, sound = "BombBlast" },
 		color = Color3.fromRGB(235, 110, 40),
 		recoil = 0.5,
-		startSound = "BoomerangThrow",
+		startSound = "BombToss",
 		hitSound = "BombHit",
 	},
 } :: { [string]: Types.WeaponStats }
@@ -4184,6 +4184,10 @@ Config.SOUNDS = {
 	PrismHum = { id = "135999348021850", volume = 0.15, pitch = 1.6 },
 	WispZip = { id = "107689883603961", volume = 0.25, pitch = 1.8 },
 	CorkThunk = { id = "105514926543472", volume = 0.6, pitch = 1 },
+	-- Boulder Cannon, Gnome Hut and Decoy Dummy (stand-ins until batch 0.5.43.0 is imported).
+	CannonBoom = { id = "105514926543472", volume = 0.8, pitch = 0.6 },
+	GnomeHorn = { id = "119016921202976", volume = 0.15, pitch = 1.6 },
+	DecoyTaunt = { id = "119016921202976", volume = 0.15, pitch = 1.6 },
 	WreckingSwoosh = { id = "84382457044318", volume = 0.7, pitch = 1 },
 	-- Short Sword, Spark Wand, Longbow and Boomerang.
 	SwordSwish = { id = "90698378197792", volume = 0.45, pitch = 1 },
@@ -4256,6 +4260,8 @@ Config.SOUNDS = {
 	SunbeamHit = { id = "102484375402560", volume = 0.25, pitch = 1.5 },
 	JinxHit = { id = "102484375402560", volume = 0.7, pitch = 0.65 },
 	-- Alchemist's Bombs (stand-ins: the boulder's landing, pitched, and a quiet Maul slam per enemy).
+	-- Alchemist's Bombs thrown (stand-in: the boomerang throw).
+	BombToss = { id = "126113097588570", volume = 0.5, pitch = 1 },
 	BombBlast = { id = "104998784598864", volume = 1, pitch = 0.9 },
 	-- Jinx Book's rune exploding (stand-in: the bomb's blast, pitched and quieter).
 	JinxBlast = { id = "104998784598864", volume = 0.5, pitch = 1.4 },
@@ -4269,6 +4275,9 @@ Config.SOUNDS = {
 	BuildOn = { id = "115415095520858", volume = 0.25, pitch = 1 },
 	BuildOff = { id = "112710616369164", volume = 0.2, pitch = 1 },
 	BuildTick = { id = "119016921202976", volume = 0.04, pitch = 1 },
+	-- Build stages (BuildStages): the frame going up and the trap finished (silent until batch 0.5.43.0 is imported).
+	BuildFrame = { id = "", volume = 0.5, pitch = 1 },
+	BuildDone = { id = "", volume = 0.5, pitch = 1 },
 	-- Thorn Hedge pricks.
 	HedgePrick = { id = "76327922661293", volume = 0.4, pitch = 1 },
 	-- Stand-ins from existing sounds.

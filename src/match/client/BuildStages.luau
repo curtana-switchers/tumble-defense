@@ -5,11 +5,13 @@
 -- outward axis, so floors, walls and ceilings are alike. Local to this client; joining mid-build starts part way.
 -- A sold defense plays them backwards over Config.SELL_TIME (`reverse`): the frame goes up round it, the model
 -- vanishes into the surface, the frame comes down, the pad shrinks away, and a puff of dust as it's gone.
+-- Sounds (building only, not when joining past them): hammer knocks as the frame starts, a ding when it's done.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(ReplicatedStorage.Shared.Effects)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 
 local BuildStages = {}
 
@@ -192,12 +194,18 @@ function BuildStages.play(
 		return 1 - (buildEnd - workspace:GetServerTimeNow()) / Config.BUILD_TIME
 	end
 
+	local framed = reverse or progressNow() >= FRAMING_START
 	show(clamp01(progressNow()))
 	stepping = RunService.RenderStepped:Connect(function()
 		local progress = progressNow()
+		if not framed and progress >= FRAMING_START then
+			framed = true
+			Sounds.play("BuildFrame", origin)
+		end
 		if not reverse and progress >= 1 then
 			stop()
 			Effects.burst(origin + up * height / 2, DUST_COLOR, 14, 10, 0.6)
+			Sounds.play("BuildDone", origin)
 		elseif reverse and progress <= 0 then
 			-- Gone: the server removes the model; it stays hidden till then.
 			show(0)

@@ -1233,6 +1233,532 @@ def place_set(rng):
     return clip(mix((land, 1.0), (dust, 0.3), (at(click, 0.075), 0.35)), 1.4)
 
 
+# Batch 0.5.43.0: own sounds for every weapon, trap and enemy stand-in (the M5 sound pass), build stages and repair.
+
+
+def jingle(seconds, rng, count=6, lo=2200, hi=4200):
+    # Chain links rattling: short bright metal ticks scattered over `seconds`.
+    parts = [([0.0], 0)]
+    for _ in range(count):
+        m = length(0.05)
+        f = rng.uniform(lo, hi)
+        tick = mul(tone(m, f, ((1, 1.0), (2.3, 0.4))), env(m, 0.0005, 5))
+        parts.append((at(tick, rng.uniform(0, seconds)), rng.uniform(0.15, 0.3)))
+    return mix(*parts)
+
+
+def growl(seconds, f0, f1, rng, rough=0.5):
+    # A throaty growl: a jittery buzz through two shifting vowel bands.
+    n = length(seconds)
+    out, phase = [], 0.0
+    for i in range(n):
+        t = i / max(n - 1, 1)
+        f = (f0 + (f1 - f0) * t) * (1 + rough * (rng.random() - 0.5))
+        phase += f / RATE
+        out.append(2 * (phase % 1) - 1)
+    vowel = mix((bandpass(out, ramp(n, 500, 800), 3.0), 1.0), (bandpass(out, ramp(n, 1100, 1300), 4.0), 0.5))
+    return mul(vowel, swell(n, 0.25))
+
+
+def string_thrum(seconds, f, wobble=22):
+    # A plucked bowstring: harmonics fading with a little flutter.
+    n = length(seconds)
+    s = mul(tone(n, f, ((1, 1.0), (2, 0.6), (3, 0.3), (4, 0.15))), env(n, 0.001, 3))
+    return mul(s, [1 + 0.2 * math.sin(2 * math.pi * wobble * i / RATE) for i in range(n)])
+
+
+def thunk(seconds, f0, f1, rng, crunch=0.6):
+    # A heavy body impact: a falling low sine under a short crunch of noise.
+    n = length(seconds)
+    body = mul(sweep(n, f0, f1, 2.5), env(n, 0.001, 3))
+    m = length(min(seconds, 0.1))
+    grit = mul(lowpass(noise(m, rng), ramp(m, 4000, 500, 0.5)), env(m, 0.0005, 4))
+    return mix((body, 1.0), (grit, crunch))
+
+
+def slice_(seconds, f0, f1, rng, q=2.5):
+    # A blade cutting: a fast falling band of noise.
+    n = length(seconds)
+    return mul(bandpass(noise(n, rng), ramp(n, f0, f1, 0.6), q), env(n, 0.0005, 3))
+
+
+def ice_shards(seconds, rng, count=7):
+    # Glassy tinkles of ice or glass breaking.
+    parts = [([0.0], 0)]
+    for _ in range(count):
+        parts.append((at(chime(rng.uniform(3000, 5200), 0.18), rng.uniform(0, seconds)), rng.uniform(0.12, 0.25)))
+    return mix(*parts)
+
+
+def wobble(n, rate, depth):
+    return [1 + depth * math.sin(2 * math.pi * rate * i / RATE) for i in range(n)]
+
+
+# Traps.
+
+
+def icicle_crack(rng):
+    # Icicle Tiles: ice spikes stabbing up, a crisp crack and glassy tinkles.
+    n = length(0.08)
+    crack = mul(highpass(noise(n, rng), 2500), env(n, 0.0003, 3))
+    m = length(0.2)
+    crunch = mul(bandpass(noise(m, rng), ramp(m, 5000, 2500), 2.0), env(m, 0.001, 3))
+    return mix((crack, 0.9), (crunch, 0.5), (at(ice_shards(0.25, rng), 0.02), 1.0))
+
+
+def bramble_snag(rng):
+    # Bramble Bed: thorny vines whipping up, a woody creak and twig snaps.
+    n = length(0.35)
+    lash = whoosh(length(0.15), 800, 2500, rng, 2.5, 0.7)
+    vine = mul(creak(length(0.2), 180, 120, rng, 0.5), env(length(0.2), 0.01, 1.5))
+    parts = [(lash, 0.6), (at(vine, 0.08), 0.5)]
+    for start in (0.1, 0.14, 0.21):
+        parts.append((at(knock(0.05, rng.uniform(1600, 2200), rng, 400), start), 0.35))
+    rustle = [rng.uniform(-1, 1) if rng.random() < 0.2 else 0.0 for _ in range(n)]
+    parts.append((mul(bandpass(rustle, 3000, 1.0), swell(n, 0.3)), 0.6))
+    return mix(*parts)
+
+
+def lodestone_hum(rng):
+    # Lodestone Rune: a deep magnetic throb that swells as it pulls.
+    n = length(0.7)
+    hum = mix((sweep(n, 70, 95, 1), 1.0), (sweep(n, 140, 190, 1), 0.4), (sweep(n, 211, 285, 1, "tri"), 0.15))
+    throb = [0.6 + 0.4 * math.sin(2 * math.pi * 9 * i / RATE) for i in range(n)]
+    shimmer = mul(bandpass(noise(n, rng), ramp(n, 600, 1400), 6.0), swell(n, 0.6))
+    return clip(mix((mul(hum, throb, swell(n, 0.45)), 1.0), (shimmer, 0.25)), 1.3)
+
+
+def jinx_chime(rng):
+    # Jinx Sigil: a crooked bell, two notes clashing a semitone apart, with a dark hiss.
+    n = length(0.6)
+    hiss = mul(bandpass(noise(n, rng), 1800, 1.5), swell(n, 0.2))
+    low = mul(sweep(n, 185, 175, 1, "tri"), env(n, 0.01, 2))
+    return mix((chime(740, 0.7), 0.5), (at(chime(784, 0.7), 0.03), 0.4), (hiss, 0.25), (low, 0.3))
+
+
+def gnome_horn(rng):
+    # Gnome Hut sending gnomes: a tiny toy horn, toot-toot.
+    return mix((brass(587, 0.1, 0.005), 0.7), (at(brass(784, 0.18, 0.005), 0.13), 0.7))
+
+
+def decoy_taunt(rng):
+    # Decoy Dummy: a wooden rattle and a squeaky toy squeeze to draw enemies in.
+    parts = []
+    for k in range(4):
+        parts.append((at(knock(0.05, 1100 + 120 * (k % 2), rng, 250), k * 0.045), 0.5))
+    n = length(0.22)
+    squeak = mul(sweep(n, 900, 1500, 0.5, "tri"), swell(n, 0.4), wobble(n, 30, 0.15))
+    return mix(*parts, (at(squeak, 0.2), 0.45))
+
+
+def cannon_boom(rng):
+    # Boulder Cannon: a deep, round cannon boom with a smoky tail.
+    n = length(0.8)
+    boom = mul(sweep(n, 120, 40, 3), env(n, 0.002, 2.5))
+    blast = mul(lowpass(noise(n, rng), ramp(n, 2500, 200, 0.4)), env(n, 0.002, 2.5))
+    crack = mul(highpass(noise(length(0.03), rng), 1500), env(length(0.03), 0.0003, 2))
+    return clip(mix((boom, 1.0), (blast, 1.0), (crack, 0.5)), 1.8)
+
+
+def prism_hum(rng):
+    # Sun Prism: a short soft shimmer of light; it fires twice a second, so it's gentle.
+    n = length(0.18)
+    glow = mul(tone(n, 1320, ((1, 1.0), (1.5, 0.4), (2, 0.2))), swell(n, 0.15))
+    air = mul(bandpass(noise(n, rng), 5000, 2.0), swell(n, 0.3))
+    return mix((glow, 0.6), (air, 0.25))
+
+
+def wisp_zip(rng):
+    # Wisp Orb: a ghostly whistle zipping past.
+    n = length(0.3)
+    whistle = mul(sweep(n, 1400, 2200, 0.7), swell(n, 0.35), wobble(n, 11, 0.25))
+    return mix((whistle, 0.4), (whoosh(n, 1500, 3500, rng, 3.0, 0.4), 0.6))
+
+
+def thornwheel_rasp(rng):
+    # Thornwheel: a spinning spiked wheel grinding and ticking.
+    n = length(0.35)
+    pulse = [0.5 + 0.5 * math.sin(2 * math.pi * 24 * i / RATE) for i in range(n)]
+    grind = mul(bandpass(noise(n, rng), 1300, 2.0), pulse, swell(n, 0.3))
+    parts = [(grind, 0.8)]
+    for k in range(7):
+        parts.append((at(knock(0.03, 1900, rng, 500), k * 0.042), 0.25))
+    return mix(*parts)
+
+
+def chakram_whirr(rng):
+    # Chakram Launcher hit: a ringing steel disc slicing, "shing".
+    n = length(0.4)
+    ring = mul(tone(n, 2100, ((1, 1.0), (1.47, 0.5), (2.9, 0.2))), env(n, 0.001, 3), wobble(n, 18, 0.3))
+    return mix((slice_(0.1, 7000, 3000, rng), 0.7), (ring, 0.35))
+
+
+def flower_chime(rng):
+    # Healing Flower: a soft, warm two-note chime.
+    return mix((chime(1047, 0.6), 0.4), (at(chime(1319, 0.6), 0.07), 0.35), (at(sparkle(0.3, rng, 4), 0.05), 0.5))
+
+
+def banner_flap(rng):
+    # War Banner: cloth snapping in the wind, two flaps.
+    parts = []
+    for start, f in ((0.0, 900), (0.12, 700)):
+        m = length(0.1)
+        flutter = [0.6 + 0.4 * math.sin(2 * math.pi * 60 * i / RATE) for i in range(m)]
+        flap = mul(lowpass(noise(m, rng), ramp(m, 2500, f, 0.5)), env(m, 0.002, 3), flutter)
+        parts.append((at(flap, start), 1.0))
+    return mix(*parts)
+
+
+def bounty_tag(rng):
+    # Bounty Board marking an enemy: a pin knock and a coin clink.
+    return mix((knock(0.06, 1300, rng, 300), 0.5), (at(chime(2637, 0.3), 0.05), 0.35), (at(chime(3520, 0.3), 0.1), 0.3))
+
+
+def crystal_hum(rng):
+    # Mana Crystal: a soft glassy hum with a bright ring.
+    n = length(0.6)
+    sway = [0.75 + 0.25 * math.sin(2 * math.pi * 6 * i / RATE) for i in range(n)]
+    hum = mul(tone(n, 880, ((1, 1.0), (2.01, 0.4), (3.02, 0.15))), swell(n, 0.3), sway)
+    return mix((hum, 0.6), (sparkle(0.4, rng, 4, 3500, 5000), 0.6))
+
+
+# Weapons: strikes.
+
+
+def arbalest_shot(rng):
+    # Arbalest: a heavy crank release, a deep string thrum and a thick bolt launching.
+    n = length(0.2)
+    release = mul(lowpass(noise(n, rng), ramp(n, 3000, 400, 0.5)), env(n, 0.0005, 4))
+    thrum = lowpass(string_thrum(0.35, 85), 1200)
+    zip_ = mul(bandpass(noise(n, rng), ramp(n, 2500, 900), 2.5), env(n, 0.002, 2))
+    return clip(mix((release, 0.8), (thrum, 1.0), (zip_, 0.4), (knock(0.15, 260, rng, 80), 0.6)), 1.6)
+
+
+def hook_shot(rng):
+    # Hook Crossbow: a snappy shot and the chain paying out behind the hook.
+    n = length(0.12)
+    shot = mul(sweep(n, 600, 220, 2.5, "tri"), env(n, 0.001, 4))
+    puff = mul(bandpass(noise(n, rng), ramp(n, 3000, 900), 1.5), env(n, 0.001, 3))
+    return mix((shot, 0.7), (puff, 0.7), (at(jingle(0.25, rng, 7), 0.03), 1.0))
+
+
+def maul_slam(rng):
+    # Maul: a slow, very heavy whoosh down.
+    n = length(0.45)
+    return mix((whoosh(n, 180, 900, rng, 2.0, 0.7), 1.0), (mul(lowpass(noise(n, rng), 200), swell(n, 0.7)), 0.8))
+
+
+def flail_whoosh(rng):
+    # Flail: the spiked ball whirring round on its chain.
+    n = length(0.4)
+    air = bandpass(noise(n, rng), ramp(n, 500, 1300, 0.8), 2.5)
+    spin = [0.4 + 0.6 * math.sin(2 * math.pi * 7 * i / RATE) ** 2 for i in range(n)]
+    return mix((mul(air, spin, swell(n, 0.6)), 1.0), (jingle(0.35, rng, 5, 1800, 3200), 0.7))
+
+
+def greatsword_swing(rng):
+    # Greatsword: a long, broad blade sweep.
+    n = length(0.42)
+    return mix((whoosh(n, 450, 2200, rng, 2.5, 0.6), 1.0), (whoosh(n, 200, 600, rng, 2.0, 0.6), 0.5))
+
+
+def dagger_stab(rng):
+    # Twin Daggers: a tiny quick flick of a blade; very short at their pace.
+    return whoosh(length(0.09), 2500, 6000, rng, 4.0, 0.5)
+
+
+def spear_thrust(rng):
+    # Spear: a sharp forward jab of air.
+    n = length(0.15)
+    return mul(bandpass(noise(n, rng), ramp(n, 900, 3200, 0.5), 3.0), env(n, 0.03, 2.5))
+
+
+def halberd_sweep(rng):
+    # Halberd: a wide, weighty sweep with a faint metal edge.
+    n = length(0.38)
+    edge = mul(tone(n, 1650, ((1, 1.0), (2.7, 0.3))), swell(n, 0.6))
+    return mix((whoosh(n, 350, 1600, rng, 2.5, 0.6), 1.0), (edge, 0.04))
+
+
+def sunbeam_pulse(rng):
+    # Sunbeam Staff: a short warm blip of light; six a second, so it's soft and tiny.
+    n = length(0.07)
+    blip = mul(tone(n, 1760, ((1, 1.0), (1.5, 0.3))), env(n, 0.004, 2.5))
+    return mix((blip, 0.6), (mul(bandpass(noise(n, rng), 6000, 2.0), env(n, 0.002, 3)), 0.25))
+
+
+def jinx_cast(rng):
+    # Jinx Book: a page flip and a dark, wobbling spell leaving.
+    n = length(0.4)
+    flip = mul(bandpass(noise(length(0.06), rng), 3500, 1.0), env(length(0.06), 0.002, 2))
+    spell = mul(sweep(n, 330, 220, 1, "tri"), swell(n, 0.25), wobble(n, 7, 0.3))
+    return mix((flip, 0.5), (at(spell, 0.03), 0.5), (at(whoosh(n, 400, 1200, rng, 3.0, 0.3), 0.03), 0.6))
+
+
+def shortbow_loose(rng):
+    # Shortbow: a light, quick string snap and a small whiff.
+    n = length(0.12)
+    snap = mul(sweep(n, 520, 380, 2, "tri"), env(n, 0.0005, 5))
+    return mix((snap, 0.5), (mul(bandpass(noise(n, rng), ramp(n, 4000, 2000), 2.5), swell(n, 0.2)), 0.7))
+
+
+def volley_loose(rng):
+    # Volley Bow: one string and five arrows hissing out together.
+    parts = [(lowpass(string_thrum(0.25, 150), 1500), 0.5)]
+    for k in range(5):
+        m = length(0.25)
+        f = 2600 + 350 * k
+        parts.append((at(mul(bandpass(noise(m, rng), ramp(m, f, f * 0.5), 2.5), swell(m, 0.25)), k * 0.012), 0.35))
+    return mix(*parts)
+
+
+# Weapons: hits.
+
+
+def arbalest_hit(rng):
+    # Arbalest hit: a heavy bolt punching through with a thick thock.
+    return clip(mix((thunk(0.3, 200, 60, rng, 0.9), 1.0), (knock(0.12, 600, rng, 120), 0.6)), 2.0)
+
+
+def hook_hit(rng):
+    # Hook Crossbow hit: the hook biting in, a clink and a tug.
+    m = length(0.15)
+    clink = mul(tone(m, 2400, ((1, 1.0), (2.6, 0.3))), env(m, 0.0005, 4))
+    return mix((thunk(0.12, 260, 120, rng, 0.5), 0.8), (clink, 0.35), (at(jingle(0.1, rng, 3), 0.03), 0.6))
+
+
+def maul_hit(rng):
+    # Maul hit: an enormous crunching bonk.
+    n = length(0.5)
+    rumble = mul(lowpass(noise(n, rng), 300), env(n, 0.002, 2.5))
+    return clip(mix((thunk(0.45, 150, 35, rng, 1.2), 1.3), (rumble, 1.0), (knock(0.2, 300, rng, 60), 0.5)), 2.4)
+
+
+def flail_hit(rng):
+    # Flail hit: a spiked ball thudding in with the chain rattling.
+    return clip(mix((thunk(0.25, 180, 60, rng, 0.9), 1.1), (at(jingle(0.15, rng, 5), 0.01), 0.8)), 2.0)
+
+
+def greatsword_hit(rng):
+    # Greatsword hit: a heavy chop.
+    return clip(mix((slice_(0.1, 5000, 1800, rng), 0.9), (at(thunk(0.3, 170, 55, rng, 1.0), 0.01), 1.1)), 2.0)
+
+
+def dagger_hit(rng):
+    # Twin Daggers hit: a tiny quick slice and tick.
+    return mix((slice_(0.05, 7500, 3500, rng, 3.0), 0.9), (at(thunk(0.06, 300, 160, rng, 0.4), 0.005), 0.5))
+
+
+def spear_hit(rng):
+    # Spear hit: a sharp piercing thock.
+    return clip(mix((slice_(0.04, 6000, 4000, rng, 3.0), 0.6), (at(knock(0.12, 820, rng, 150), 0.01), 1.0)), 1.5)
+
+
+def halberd_hit(rng):
+    # Halberd hit: an axe chopping in.
+    chop = at(knock(0.2, 420, rng, 90), 0.01)
+    body = at(thunk(0.25, 160, 60, rng, 0.6), 0.01)
+    return clip(mix((slice_(0.08, 4500, 1500, rng), 0.8), (chop, 1.0), (body, 0.8)), 2.0)
+
+
+def sunbeam_hit(rng):
+    # Sunbeam Staff hit: a tiny sizzle; quiet, many a second.
+    n = length(0.08)
+    sizzle = mul(highpass(noise(n, rng), 4000), env(n, 0.001, 3))
+    sizzle = [v if rng.random() < 0.4 else v * 0.1 for v in sizzle]
+    return mix((sizzle, 0.7), (mul(sweep(n, 1500, 2400, 0.5), env(n, 0.001, 4)), 0.3))
+
+
+def jinx_hit(rng):
+    # Jinx Book hit: a hollow, eerie pop.
+    n = length(0.25)
+    pop = mul(sweep(n, 500, 180, 2, "tri"), env(n, 0.002, 3))
+    return mix((pop, 0.8), (at(chime(1480, 0.3), 0.01), 0.15), (chime(1568, 0.3), 0.12))
+
+
+def shortbow_hit(rng):
+    # Shortbow hit: a small, light thwock.
+    return knock(0.08, 1050, rng, 200)
+
+
+def volley_hit(rng):
+    # Volley Bow hit: a short soft thwock; five can land at once.
+    return mix((knock(0.07, 900, rng, 180), 1.0), (slice_(0.02, 5000, 3000, rng), 0.3))
+
+
+def bomb_toss(rng):
+    # Alchemist's Bombs: a bottle flung, glass clinking and liquid sloshing.
+    n = length(0.25)
+    slosh = mul(bandpass(noise(n, rng), ramp(n, 400, 900), 4.0), swell(n, 0.4))
+    return mix((whoosh(length(0.22), 600, 1600, rng, 3.0, 0.6), 0.7), (slosh, 0.6), (chime(2900, 0.15), 0.12))
+
+
+def bomb_blast(rng):
+    # Alchemist's Bombs: glass shattering into a fizzy boom.
+    n = length(0.7)
+    boom = mul(sweep(n, 110, 40, 3), env(n, 0.002, 2.5))
+    blast = mul(lowpass(noise(n, rng), ramp(n, 3000, 250, 0.4)), env(n, 0.002, 2.2))
+    fizz = mul(bandpass(noise(n, rng), 4500, 1.0), env(n, 0.05, 1.5))
+    fizz = [v if rng.random() < 0.3 else 0.0 for v in fizz]
+    return clip(mix((ice_shards(0.12, rng, 6), 1.0), (boom, 1.0), (blast, 1.0), (fizz, 0.5)), 1.8)
+
+
+def bomb_hit(rng):
+    # A bomb's blast hitting one enemy: a quick soft thump.
+    return thunk(0.12, 220, 90, rng, 0.4)
+
+
+def jinx_blast(rng):
+    # Jinx Book's rune exploding: a dark arcane whump with a clashing ring.
+    n = length(0.6)
+    whump = mul(sweep(n, 160, 50, 2.5), env(n, 0.003, 2.5))
+    air = mul(lowpass(noise(n, rng), ramp(n, 2000, 300, 0.5)), env(n, 0.003, 2.5))
+    return clip(mix((whump, 1.0), (air, 0.8), (chime(740, 0.5), 0.25), (chime(784, 0.5), 0.2)), 1.6)
+
+
+# Enemies and bosses.
+
+
+def archer_loose(rng):
+    # Goblin Archer: a crude, slack bow twang.
+    n = length(0.2)
+    hiss = mul(bandpass(noise(n, rng), ramp(n, 3000, 1500), 2.5), env(n, 0.005, 2))
+    return mix((lowpass(string_thrum(0.3, 120, 14), 1500), 0.8), (at(hiss, 0.02), 0.35))
+
+
+def arrow_thunk(rng):
+    # An enemy arrow landing in wood or the ground.
+    n = length(0.25)
+    shake = [0.5 + 0.5 * math.sin(2 * math.pi * 32 * i / RATE) for i in range(n)]
+    quiver = mul(tone(n, 110, ((1, 1.0), (2, 0.3))), env(n, 0.005, 3), shake)
+    return mix((knock(0.12, 600, rng, 110), 1.0), (at(quiver, 0.02), 0.3))
+
+
+def shaman_cast(rng):
+    # Orc Shaman: a guttural grunt and a sickly spell whooshing off.
+    n = length(0.4)
+    spell = mul(sweep(n, 280, 420, 1, "tri"), swell(n, 0.3), wobble(n, 9, 0.35))
+    air = whoosh(length(0.35), 600, 1800, rng)
+    return mix((growl(0.25, 110, 90, rng), 0.6), (at(spell, 0.1), 0.4), (at(air, 0.1), 0.6))
+
+
+def spell_land(rng):
+    # An Orc Shaman's bolt landing: a fizzing magic splash.
+    n = length(0.35)
+    splash = mul(bandpass(noise(n, rng), ramp(n, 2500, 700), 1.5), env(n, 0.002, 2.5))
+    pop = mul(sweep(length(0.15), 600, 200, 2, "tri"), env(length(0.15), 0.001, 3))
+    return mix((splash, 0.8), (pop, 0.6), (at(sparkle(0.2, rng, 5, 1500, 3000), 0.02), 0.6))
+
+
+def boss_warn(rng):
+    # A boss winding up (and the new-lane warning): a low war horn blast.
+    n = length(0.9)
+    horn = mix((brass(110, 0.9, 0.08), 1.0), (brass(165, 0.9, 0.1), 0.5))
+    rasp = mul(bandpass(noise(n, rng), 700, 2.0), swell(n, 0.2))
+    return clip(mix((horn, 1.0), (rasp, 0.15)), 1.5)
+
+
+def boss_slam(rng):
+    # A boss slamming the ground: a massive boom, cracking stone and rumble.
+    n = length(1.0)
+    boom = mul(sweep(n, 90, 28, 3), env(n, 0.002, 2.5))
+    rumble = mul(lowpass(noise(n, rng), 180), env(n, 0.01, 1.6))
+    crack = mul(bandpass(noise(length(0.12), rng), 1500, 1.0), env(length(0.12), 0.0005, 2))
+    parts = [(boom, 1.2), (rumble, 2.0), (crack, 0.6)]
+    for _ in range(6):
+        parts.append((at(knock(0.06, rng.uniform(500, 900), rng, 200), rng.uniform(0.1, 0.5)), 0.2))
+    return clip(mix(*parts), 2.0)
+
+
+def boss_roar(rng):
+    # A boss roaring.
+    n = length(1.0)
+    breath = mul(bandpass(noise(n, rng), 900, 1.0), swell(n, 0.25))
+    return clip(mix((growl(1.0, 95, 70, rng, 0.7), 1.0), (growl(1.0, 142, 105, rng, 0.7), 0.5), (breath, 0.4)), 1.8)
+
+
+def boss_throw(rng):
+    # A boss hurling something: a heavy grunt and a big whoosh.
+    return mix((growl(0.2, 120, 100, rng), 0.5), (at(whoosh(length(0.45), 200, 900, rng, 2.0, 0.5), 0.08), 1.0))
+
+
+def boulder_land(rng):
+    # A boulder crashing down: a heavy thud and rocks scattering.
+    n = length(0.5)
+    parts = [(thunk(0.5, 110, 35, rng, 1.2), 1.2), (mul(lowpass(noise(n, rng), 400), env(n, 0.002, 2.5)), 0.9)]
+    for _ in range(8):
+        parts.append((at(knock(0.05, rng.uniform(700, 1400), rng, 250), rng.uniform(0.05, 0.4)), 0.2))
+    return clip(mix(*parts), 2.0)
+
+
+def log_roll(rng):
+    # A rolling log: a low rumble with wooden knocks as it turns.
+    n = length(0.9)
+    parts = [(mul(lowpass(noise(n, rng), 160), swell(n, 0.3)), 1.6)]
+    for k in range(6):
+        parts.append((at(knock(0.1, 260, rng, 70), 0.05 + k * 0.13), 0.35))
+    return clip(mix(*parts), 1.5)
+
+
+def mortar_fire(rng):
+    # A mortar firing: a deep hollow "foomp".
+    n = length(0.45)
+    foomp = mul(sweep(n, 140, 60, 2), env(n, 0.005, 2.5))
+    air = mul(lowpass(noise(n, rng), ramp(n, 1500, 200, 0.5)), env(n, 0.003, 3))
+    return clip(mix((foomp, 1.0), (air, 0.9)), 1.6)
+
+
+def boar_charge(rng):
+    # A boar charging off: a snort and scrabbling hooves.
+    n = length(0.2)
+    snort = mul(bandpass(noise(n, rng), 600, 1.5), swell(n, 0.3), [0.6 + 0.4 * math.sin(2 * math.pi * 40 * i / RATE) for i in range(n)])
+    parts = [(snort, 1.0), (at(growl(0.15, 160, 120, rng), 0.05), 0.4)]
+    for k in range(6):
+        parts.append((at(knock(0.05, 500, rng, 100), 0.2 + k * 0.07), 0.4))
+    return mix(*parts)
+
+
+def wall_slam(rng):
+    # A hard knock into a wall: a heavy body slam with crumbling bits.
+    n = length(0.4)
+    slam = mul(sweep(n, 100, 35, 2), env(n, 0.001, 3))
+    body = mul(lowpass(noise(n, rng), 800), env(n, 0.001, 3))
+    parts = [(slam, 1.2), (body, 1.0)]
+    for _ in range(4):
+        parts.append((at(knock(0.04, rng.uniform(900, 1500), rng, 300), rng.uniform(0.05, 0.25)), 0.15))
+    return clip(mix(*parts), 2.0)
+
+
+# Building and repair.
+
+
+def build_frame(rng):
+    # A trap's frame going up: three quick hammer knocks.
+    return mix(*((at(knock(0.09, f, rng, 140), k * 0.16), 0.8) for k, f in enumerate((520, 560, 500))))
+
+
+def build_done(rng):
+    # A trap finished: a dusty poof and a bright little ding.
+    n = length(0.35)
+    poof = mul(lowpass(noise(n, rng), ramp(n, 1500, 300, 0.5)), env(n, 0.01, 2.5))
+    return mix((poof, 0.7), (at(chime(1568, 0.5), 0.04), 0.35), (at(chime(2093, 0.5), 0.09), 0.25))
+
+
+def repair_start(rng):
+    # Repair under way: a wrench ratcheting.
+    parts = []
+    for k in range(5):
+        m = length(0.02)
+        parts.append((at(mul(bandpass(noise(m, rng), 3000, 2.0), env(m, 0.0005, 3)), k * 0.05), 0.5))
+        parts.append((at(knock(0.03, 1400, rng, 400), k * 0.05), 0.25))
+    return mix(*parts)
+
+
+def repair_done(rng):
+    # Repair finished: a firm tap and a rising two-note ding.
+    return mix((knock(0.1, 700, rng, 150), 0.7), (at(chime(1319, 0.45), 0.08), 0.3), (at(chime(1760, 0.5), 0.16), 0.3))
+
+
 LOOPS = {"LobbyMusic", "CombatMusic", "MatchAmbience", "MatchBreeze"}
 
 
@@ -1329,6 +1855,66 @@ SOUNDS = {
     "BuildOff": build_off,
     "BuildTick": build_tick,
     "PlaceSet": place_set,
+    "IcicleCrack": icicle_crack,
+    "BrambleSnag": bramble_snag,
+    "LodestoneHum": lodestone_hum,
+    "JinxChime": jinx_chime,
+    "GnomeHorn": gnome_horn,
+    "DecoyTaunt": decoy_taunt,
+    "CannonBoom": cannon_boom,
+    "PrismHum": prism_hum,
+    "WispZip": wisp_zip,
+    "ThornwheelRasp": thornwheel_rasp,
+    "ChakramWhirr": chakram_whirr,
+    "FlowerChime": flower_chime,
+    "BannerFlap": banner_flap,
+    "BountyTag": bounty_tag,
+    "CrystalHum": crystal_hum,
+    "ArbalestShot": arbalest_shot,
+    "HookShot": hook_shot,
+    "MaulSlam": maul_slam,
+    "FlailWhoosh": flail_whoosh,
+    "GreatswordSwing": greatsword_swing,
+    "DaggerStab": dagger_stab,
+    "SpearThrust": spear_thrust,
+    "HalberdSweep": halberd_sweep,
+    "SunbeamPulse": sunbeam_pulse,
+    "JinxCast": jinx_cast,
+    "ShortbowLoose": shortbow_loose,
+    "VolleyLoose": volley_loose,
+    "ArbalestHit": arbalest_hit,
+    "HookHit": hook_hit,
+    "MaulHit": maul_hit,
+    "FlailHit": flail_hit,
+    "GreatswordHit": greatsword_hit,
+    "DaggerHit": dagger_hit,
+    "SpearHit": spear_hit,
+    "HalberdHit": halberd_hit,
+    "SunbeamHit": sunbeam_hit,
+    "JinxHit": jinx_hit,
+    "ShortbowHit": shortbow_hit,
+    "VolleyHit": volley_hit,
+    "BombToss": bomb_toss,
+    "BombBlast": bomb_blast,
+    "BombHit": bomb_hit,
+    "JinxBlast": jinx_blast,
+    "ArcherLoose": archer_loose,
+    "ArrowThunk": arrow_thunk,
+    "ShamanCast": shaman_cast,
+    "SpellLand": spell_land,
+    "BossWarn": boss_warn,
+    "BossSlam": boss_slam,
+    "BossRoar": boss_roar,
+    "BossThrow": boss_throw,
+    "BoulderLand": boulder_land,
+    "LogRoll": log_roll,
+    "MortarFire": mortar_fire,
+    "BoarCharge": boar_charge,
+    "WallSlam": wall_slam,
+    "BuildFrame": build_frame,
+    "BuildDone": build_done,
+    "RepairStart": repair_start,
+    "RepairDone": repair_done,
 }
 FIRST_OF_BATCH = {
     "BlasterShot": "0.1",
@@ -1341,6 +1927,7 @@ FIRST_OF_BATCH = {
     "MatchBreeze": "0.4.19.2",
     "UiHover": "0.4.19.4",
     "BoltHit": "0.4.19.5",
+    "IcicleCrack": "0.5.43.0",
 }
 
 

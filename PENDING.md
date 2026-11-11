@@ -7,6 +7,9 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 
 - **Hold to repair/upgrade pricing** (0.5.32.0): ships free for everyone. `Config.HOLD_MANAGE.access` and `DefenseService.holdAccess` are the one place to make it a product or game pass; decide with the game pass and other products.
 
+## To do in Studio
+- **Import sound batch 0.5.43.0** (sound pass): bulk-import `assets/sounds/0.5.43.0/` (60 files) with the Asset Manager, then tell Claude; Claude reads the ids and fills `Config.SOUNDS`. Until then the old stand-ins play, and the build stages' hammer knocks and finish ding are silent.
+
 ## To do on the Creator dashboard (before launch)
 - 51 developer products, ids into `Config.PRODUCTS`: 45 theme products (9 themes x Bundle, Confetti, Core, Weapons, Traps; suggested Confetti 49, Core 79, Weapon Skins 99, Trap Skins 199, Bundle 299) into `themeIds`; 6 emotes (Dance, Bow, Flex, Tumble, Shrug, Laugh; 49 each) into `emoteIds`.
 - Season pass `Season1` (a new pass each season, old one off sale at its end).
