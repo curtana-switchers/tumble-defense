@@ -1911,6 +1911,60 @@ local function buildBoulderCannon(model: Model, stats: Types.DefenseStats, top: 
 		top * CFrame.new(0, base + 0.2, 0),
 		Enum.Material.Slate
 	)
+	-- A dark timber frame round the plate (the side beams fit between the long ones), iron corner brackets with
+	-- brass bolts, and four low iron braces from the socket out to the corners, under the barrel's swing.
+	local outer, beam, depth = w - 1, 0.6, 0.5
+	local edge = outer / 2 - beam / 2
+	for _, side in { -1, 1 } do
+		add(
+			model,
+			"Beam",
+			Vector3.new(outer, depth, beam),
+			DARK_WOOD,
+			top * CFrame.new(0, base + depth / 2, side * edge),
+			Enum.Material.Wood
+		)
+		add(
+			model,
+			"Beam",
+			Vector3.new(beam, depth, outer - 2 * beam),
+			DARK_WOOD,
+			top * CFrame.new(side * edge, base + depth / 2, 0),
+			Enum.Material.Wood
+		)
+	end
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			add(
+				model,
+				"Bracket",
+				Vector3.new(0.9, 0.12, 0.9),
+				IRON,
+				top * CFrame.new(x * edge, base + depth + 0.06, z * edge),
+				Enum.Material.Metal
+			)
+			add(
+				model,
+				"Bolt",
+				Vector3.one * 0.26,
+				BRASS,
+				top * CFrame.new(x * edge, base + depth + 0.12, z * edge),
+				Enum.Material.Metal,
+				Enum.PartType.Ball
+			)
+			local from = Vector3.new(x * 0.8, base + 0.55, z * 0.8)
+			local to = Vector3.new(x * (edge - 0.1), base + 0.4, z * (edge - 0.1))
+			local length = (to - from).Magnitude
+			add(
+				model,
+				"Brace",
+				Vector3.new(0.26, 0.26, length),
+				IRON,
+				top * CFrame.lookAt((from + to) / 2, to),
+				Enum.Material.Metal
+			)
+		end
+	end
 	add(
 		model,
 		"Socket",
