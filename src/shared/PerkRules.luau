@@ -780,6 +780,12 @@ function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }
 		if spec.split then
 			result.split = (result.split or 0) + spec.split
 		end
+		if spec.ballHop and result.ballHop then
+			result.ballHop *= spec.ballHop
+		end
+		if spec.hopLength and result.hopLength then
+			result.hopLength *= spec.hopLength
+		end
 		if spec.leaves then
 			result.leaves = spec.leaves
 			result.leavesRadius = math.max(result.leavesRadius or 0, spec.leavesRadius or 4)

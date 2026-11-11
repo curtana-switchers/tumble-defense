@@ -121,6 +121,7 @@ return function(instance: Instance): Types.Cleanup
 		starts: { number },
 		shares: { number },
 		hit: { { [Folder]: boolean } },
+		hops: { { DefenseRules.Hop } },
 		at: number,
 		last: number,
 		speed: number,
@@ -179,8 +180,7 @@ return function(instance: Instance): Types.Cleanup
 				local p, q = leg[1] + heading * a, leg[1] + heading * b
 				local list = bodies or EnemyService.snapshot()
 				bodies = list
-				-- The first leg flies straight out; the rest hop with `ballHop`.
-				local hop = if i > 1 then stats.ballHop else nil
+				local hops = ball.hops[i]
 				local push = DefenseRules.scaled(stats, ball.shares[i])
 				if push.push ~= "None" then
 					push.push = "Facing"
@@ -191,7 +191,7 @@ return function(instance: Instance): Types.Cleanup
 					if
 						not ball.hit[i][enemy.instance]
 						and EnemyRules.segmentGap(p, q, feet) <= enemy.radius + radius
-						and (not hop or DefenseRules.hopHeight((feet - leg[1]):Dot(heading), length, hop) <= enemy.radius * 2)
+						and DefenseRules.hopHeight((feet - leg[1]):Dot(heading), hops) <= enemy.radius * 2
 						and not DefenseService.off(tower, time)
 					then
 						ball.hit[i][enemy.instance] = true
@@ -213,7 +213,8 @@ return function(instance: Instance): Types.Cleanup
 	local function launch(target: EnemyService.EnemyBody, time: number): { { Vector3 } }
 		local aim = center(target)
 		local from = Vector3.new(body.Position.X, aim.Y, body.Position.Z)
-		local direction = aim - from
+		-- Wisp Orb: straight out of its face, whatever it targets.
+		local direction = if stats.fireStraight then body.UpVector else aim - from
 		if Vector3.new(direction.X, 0, direction.Z).Magnitude < 1e-3 then
 			direction = body.LookVector
 		end
@@ -255,6 +256,7 @@ return function(instance: Instance): Types.Cleanup
 		end
 		local speed = stats.ballSpeed or Config.RICOCHET.speed
 		table.insert(balls, {
+			hops = DefenseRules.legHops(legs, stats),
 			legs = legs,
 			starts = DefenseRules.legStarts(legs, speed),
 			shares = shares,

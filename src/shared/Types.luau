@@ -631,11 +631,15 @@ export type DefenseStats = {
 	-- Towers only (Ricochet): each shot is a ball flying straight through enemies (hitting each once per leg) and
 	-- bouncing off walls and Barricades this many times (DefenseRules.ricochetLegs), each leg doing
 	-- `bounceFalloff` of the one before. `ballSpeed` = studs per second (Config.RICOCHET.speed if unset); with
-	-- `ballHop` the legs after the first hop along the floor in arcs this many studs high (Boulder Cannon).
+	-- `ballHop` the legs after the first hop along the floor, the first hop this many studs high and `hopLength`
+	-- long, each next one lower and shorter (DefenseRules.hops; Boulder Cannon). `fireStraight`: it fires straight
+	-- out of its face, not at its target (Wisp Orb).
 	bounces: number?,
 	bounceFalloff: number?,
 	ballSpeed: number?,
 	ballHop: number?,
+	hopLength: number?,
+	fireStraight: boolean?,
 	-- Ricochet (Magnet Core): each wall bounce pulls enemies near it in, at this many studs per second.
 	magnet: number?,
 	-- Ricochet (Split Shot): after its last bounce the ball splits into this many fragments fanning out.
@@ -1208,8 +1212,11 @@ export type PerkStats = {
 	pierce: number?,
 	pierceFalloff: number?,
 	bounces: number?,
-	-- Ricochet threads: see DefenseStats.magnet and DefenseStats.split.
+	-- Ricochet threads: see DefenseStats.magnet and DefenseStats.split. `ballHop` and `hopLength` scale a hopping
+	-- ball's hops (DefenseStats.ballHop, hopLength).
 	magnet: number?,
+	ballHop: number?,
+	hopLength: number?,
 	split: number?,
 	killbox: PerkKillbox?,
 	momentum: PerkMomentum?,

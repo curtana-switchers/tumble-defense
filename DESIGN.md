@@ -147,8 +147,8 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | | Ballista ✓ | F/W | tower | Slow, accurate, armor-piercing bolts |
 | | Lightning Spire ✓ | F/W | tower | Shocks the strongest enemy, chaining to nearby enemies (more when Wet) |
 | | Sun Prism ✓ | F/W | tower | Focused beam vs large single targets |
-| Ricochet | Boulder Cannon ✓ | W | tower | A boulder flies straight through enemies, knocking them along, bounces off walls and Barricades and hops back in arcs |
-| | Wisp Orb ✓ | W | tower | A faster magic orb through enemies, straight back and forth between walls; more bounces, less damage per hit |
+| Ricochet | Boulder Cannon ✓ | W | tower | A barrel on a wooden ball pivot aims and fires a boulder straight through enemies, knocking them along; it bounces off walls and Barricades and comes back in heavy, shrinking hops |
+| | Wisp Orb ✓ | W | tower | 2x2. Fires a faster magic orb straight out of its wall, through enemies and back and forth across the gap; more bounces, less damage per hit |
 | Elemental | Dragon Head ✓ | W | trap | Fire cone: Burning |
 | | Lava Cauldron ✓ | C | trap | Drops lava that leaves Lava spots |
 | | Rust Gargoyle ✓ | W/C | trap | Rusty mist: Rusted |

@@ -374,11 +374,55 @@ function DefenseRules.splitLegs(
 	return legs
 end
 
--- How high (studs) a hopping ball is `along` studs into a leg `length` long: arcs of about Config.RICOCHET.hopLength
--- (a whole number of them per leg) peaking at `height`.
-function DefenseRules.hopHeight(along: number, length: number, height: number): number
-	local hops = math.max(1, math.floor(length / Config.RICOCHET.hopLength + 0.5))
-	return height * math.abs(math.sin(math.pi * hops * math.clamp(along / math.max(length, 1e-3), 0, 1)))
+-- A hopping ball's hops along a leg `length` long, as {start, length, height} (studs along the leg): the first
+-- `height` high and `hopLength` long, each next Config.RICOCHET.hopDecay as high and as long as a thrown ball's
+-- (the square root of that), until one would be under Config.RICOCHET.hopMin; then it rolls. A leg too short for
+-- them all squeezes them in, lower too.
+export type Hop = { start: number, length: number, height: number }
+function DefenseRules.hops(length: number, height: number, hopLength: number): { Hop }
+	local list: { Hop } = {}
+	local decay = Config.RICOCHET.hopDecay
+	local h, l, total = height, hopLength, 0
+	while h >= Config.RICOCHET.hopMin and l > 0 and #list < 16 do
+		table.insert(list, { start = total, length = l, height = h })
+		total += l
+		h *= decay
+		l *= math.sqrt(decay)
+	end
+	if total > length and total > 0 then
+		local squeeze = length / total
+		for _, hop in list do
+			hop.start *= squeeze
+			hop.length *= squeeze
+			hop.height *= squeeze
+		end
+	end
+	return list
+end
+
+-- How high (studs) a hopping ball is `along` studs into its leg with `hops` (DefenseRules.hops): on a parabola
+-- within a hop, on the floor between and after them.
+function DefenseRules.hopHeight(along: number, hops: { Hop }): number
+	for _, hop in hops do
+		local u = (along - hop.start) / hop.length
+		if u >= 0 and u <= 1 then
+			return hop.height * 4 * u * (1 - u)
+		end
+	end
+	return 0
+end
+
+-- Each of a ball's `legs`' hops (DefenseRules.hops): none on the first (it flies straight out), or without
+-- `ballHop`. Clients and the server share it.
+function DefenseRules.legHops(legs: { { Vector3 } }, stats: Types.DefenseStats): { { Hop } }
+	local result = {}
+	for i, leg in legs do
+		local height = stats.ballHop
+		result[i] = if i > 1 and height
+			then DefenseRules.hops((leg[2] - leg[1]).Magnitude, height, stats.hopLength or height * 2)
+			else {}
+	end
+	return result
 end
 
 -- When each of a ball's legs starts, in seconds after it sets off at `speed`: one after another, but a leg

@@ -1414,8 +1414,8 @@ Config.DEFENSES = {
 			{ cost = 300, damage = 21 },
 		},
 	},
-	-- Fires a heavy boulder straight through every enemy in its way, knocking each along; it bounces off walls and
-	-- Barricades and comes back hopping in arcs.
+	-- An iron barrel on a wooden ball pivot swings to aim and fires a heavy boulder straight through every enemy in
+	-- its way, knocking each along; it bounces off walls and Barricades and comes back in heavy, shrinking hops.
 	BoulderCannon = {
 		displayName = "Boulder Cannon",
 		order = 16.2,
@@ -1439,7 +1439,8 @@ Config.DEFENSES = {
 		bounces = 2,
 		bounceFalloff = 0.75,
 		ballSpeed = 30,
-		ballHop = 2.5,
+		ballHop = 3,
+		hopLength = 7,
 		sound = "CannonBoom",
 		shot = "Ball",
 		upgrades = {
@@ -1448,8 +1449,8 @@ Config.DEFENSES = {
 			{ cost = 300, damage = 55, reach = 24 },
 		},
 	},
-	-- Quick magic orbs flying straight through enemies and back and forth between walls, more often than a
-	-- boulder but hitting softly.
+	-- Fires quick magic orbs straight out of its wall, through enemies and back and forth across the gap, bouncing
+	-- more often than a boulder but hitting softly.
 	WispOrb = {
 		displayName = "Wisp Orb",
 		order = 16.3,
@@ -1460,7 +1461,7 @@ Config.DEFENSES = {
 		kind = "Tower",
 		element = "Magic",
 		cost = 170,
-		size = 1,
+		size = 2,
 		height = 2,
 		reach = 18,
 		color = Color3.fromRGB(150, 220, 255),
@@ -1473,6 +1474,7 @@ Config.DEFENSES = {
 		bounces = 4,
 		bounceFalloff = 0.9,
 		ballSpeed = 45,
+		fireStraight = true,
 		sound = "WispZip",
 		shot = "Ball",
 		upgrades = {
@@ -1797,14 +1799,16 @@ Config.CONTRACTS = table.freeze(CONTRACTS)
 -- Studs past its target a piercing tower shot (Piercing) goes on, hitting enemies on that line.
 Config.PIERCE_REACH = 10
 -- Ricochet towers' balls (DefenseRules.ricochetLegs): `speed` = studs per second unless the form sets `ballSpeed`,
--- `reach` = the longest leg before it fades, `ballSize` = its width per footprint cell, `hopLength` = studs per
--- arc of a hopping ball (`ballHop`), Split Shot's fragments fan `splitSpread` degrees, fly `splitReach` studs and
--- do `splitDamage` of the last leg, `magnetRadius` = studs round a wall bounce Magnet Core pulls from.
+-- `reach` = the longest leg before it fades, `ballSize` = its width per footprint cell; a hopping ball's (`ballHop`)
+-- every hop is `hopDecay` of the one before's height until one would be under `hopMin` studs, then it rolls
+-- (DefenseRules.hops). Split Shot's fragments fan `splitSpread` degrees, fly `splitReach` studs and do
+-- `splitDamage` of the last leg, `magnetRadius` = studs round a wall bounce Magnet Core pulls from.
 Config.RICOCHET = table.freeze({
 	speed = 36,
 	reach = 160,
 	ballSize = 0.8,
-	hopLength = 6,
+	hopDecay = 0.55,
+	hopMin = 0.3,
 	splitSpread = 60,
 	splitReach = 20,
 	splitDamage = 0.5,

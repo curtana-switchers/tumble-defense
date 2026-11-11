@@ -56,6 +56,9 @@ local DROPLET_SIZE = 0.4
 -- Seconds between droplets leaving; each takes the windup to arrive.
 local DROPLET_GAP = 0.02
 local MIN_FLIGHT = 0.15
+local CANNON_KICK = 0.6 -- studs a Boulder Cannon's barrel recoils
+local CANNON_RECOIL_TIME = 0.45
+local HOP_DUST = Color3.fromRGB(150, 135, 115)
 local FLARE_PUFFS = 6
 local FLARE_LIFT = 0.3 -- studs over the zone's floor
 local SPRAY_PUFFS = 18
@@ -449,32 +452,61 @@ return function(instance: Instance): Types.Cleanup
 		end
 	end
 
-	-- A ball setting off as the windup ends and rolling along `legs` (the first from the Muzzle) at its speed,
-	-- hopping in arcs after the first with `ballHop`, bursting where each leg ends (Split Shot's fragments leave
-	-- together: DefenseRules.legStarts).
+	-- A ball setting off as the windup ends and flying along `legs` (the first from the Muzzle) at its speed,
+	-- hopping after the first with `ballHop` (DefenseRules.legHops), thudding and puffing dust where each hop lands,
+	-- bursting where each leg ends (Split Shot's fragments leave together: DefenseRules.legStarts). A cannon swings
+	-- its barrel onto the first leg over the windup, kicks back as it fires and reloads.
 	local function ball(legs: { { Vector3 } })
 		local speed = stats.ballSpeed or Config.RICOCHET.speed
 		local starts = DefenseRules.legStarts(legs, speed)
+		local hopsOf = DefenseRules.legHops(legs, stats)
+		local cannon = if defenseModel and defenseModel:GetAttribute("CannonPivot") then defenseModel else nil
+		if cannon and legs[1] then
+			local aim, was = legs[1][2], muzzle()
+			animate(math.max(stats.windup, MIN_FLIGHT), function(alpha)
+				DefenseModel.poseCannon(cannon, was:Lerp(aim, alpha * alpha * (3 - 2 * alpha)), 0, true)
+			end, function()
+				animate(CANNON_RECOIL_TIME, function(alpha)
+					DefenseModel.poseCannon(cannon, aim, CANNON_KICK * (1 - alpha) ^ 2, false)
+				end, function()
+					task.delay(math.min(stats.cooldown * 0.5, 1), function()
+						if cannon.Parent then
+							DefenseModel.poseCannon(cannon, nil, 0, true)
+						end
+					end)
+				end)
+			end)
+		end
+		local delay = if cannon then math.max(stats.windup, MIN_FLIGHT) else stats.windup
 		for i, leg in legs do
-			local from, to = if i == 1 then muzzle() else leg[1], leg[2]
 			local length = (leg[2] - leg[1]).Magnitude
-			local hop = if i > 1 then stats.ballHop else nil
-			task.delay(stats.windup + starts[i], function()
+			local hops = hopsOf[i]
+			task.delay(delay + starts[i], function()
 				if not instance.Parent then
 					return
 				end
+				local from, to = if i == 1 then muzzle() else leg[1], leg[2]
 				local shot =
 					makePart("Ball", Vector3.one * Config.RICOCHET.ballSize * stats.size, stats.color, workspace)
 				shot.Shape = Enum.PartType.Ball
 				shot.Material = if stats.element == "Magic" then Enum.Material.Neon else Enum.Material.Slate
 				shot.Position = from
 				animate(math.max(length / speed, 0.03), function(alpha)
-					local lift = if hop then DefenseRules.hopHeight(alpha * length, length, hop) else 0
+					local lift = DefenseRules.hopHeight(alpha * length, hops)
 					shot.Position = from:Lerp(to, alpha) + Vector3.new(0, lift, 0)
 				end, function()
 					shot:Destroy()
 					Effects.burst(to, element, 8, 14, 0.5)
 				end)
+				for _, hop in hops do
+					local along = hop.start + hop.length
+					task.delay(along / speed, function()
+						local landed = from:Lerp(to, along / length)
+							- Vector3.new(0, Config.RICOCHET.ballSize * stats.size / 2, 0)
+						Effects.burst(landed, HOP_DUST, 6, 6 + hop.height * 2, 0.5)
+						Sounds.play("WallThud", landed, 0.7, math.clamp(hop.height / 2, 0.3, 1.2))
+					end)
+				end
 			end)
 		end
 	end

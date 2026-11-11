@@ -1894,86 +1894,170 @@ local function buildSunPrism(model: Model, stats: Types.DefenseStats, top: CFram
 	light.Parent = crystal
 end
 
--- A slate wall mount and a banded iron barrel pointing out of the wall, a boulder (the Muzzle) loaded in its mouth.
+-- Boulder Cannon: studs from its face's wall side to the pivot ball's middle, and how far (radians) the barrel
+-- swings from straight out.
+local CANNON_PIVOT = 1.75
+local CANNON_SWING = math.rad(70)
+
+-- A slate wall plate with an iron socket holding a wooden ball pivot, and a banded iron barrel set in the ball, a
+-- boulder (the Muzzle) loaded in its mouth. The ball, barrel and all on it swing to aim (poseCannon).
 local function buildBoulderCannon(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
 	local w, base = size.X, -size.Y
 	add(
 		model,
 		"Mount",
-		Vector3.new(w - 1.4, 0.4, w - 1.4),
+		Vector3.new(w - 2.4, 0.4, w - 2.4),
 		STONE,
 		top * CFrame.new(0, base + 0.2, 0),
 		Enum.Material.Slate
 	)
 	add(
 		model,
-		"Barrel",
-		Vector3.new(1.8, 2.4, 2.4),
+		"Socket",
+		Vector3.new(0.6, 2.3, 2.3),
 		IRON,
-		top * CFrame.new(0, base + 1.3, 0) * VERTICAL,
+		top * CFrame.new(0, base + 0.65, 0) * VERTICAL,
 		Enum.Material.Metal,
 		Enum.PartType.Cylinder
 	)
-	for _, y in { 0.8, 1.9 } do
+	local pivotAt = CFrame.new(0, base + CANNON_PIVOT, 0)
+	local pivot = top * pivotAt
+	model:SetAttribute("CannonPivot", pivotAt)
+	local function swings(part: Part, recoils: boolean)
+		part:SetAttribute("CannonRest", pivot:ToObjectSpace(part.CFrame))
+		part:SetAttribute("Recoils", recoils)
+	end
+	swings(add(model, "Pivot", Vector3.one * 2.8, WOOD, pivot, Enum.Material.Wood, Enum.PartType.Ball), false)
+	swings(
 		add(
 			model,
-			"Band",
-			Vector3.new(0.2, 2.6, 2.6),
-			BRASS,
-			top * CFrame.new(0, base + y, 0) * VERTICAL,
+			"Barrel",
+			Vector3.new(3.3, 2.2, 2.2),
+			IRON,
+			pivot * CFrame.new(0, 1.95, 0) * VERTICAL,
 			Enum.Material.Metal,
 			Enum.PartType.Cylinder
+		),
+		true
+	)
+	for _, y in { 1.6, 3.3 } do
+		swings(
+			add(
+				model,
+				"Band",
+				Vector3.new(0.25, 2.45, 2.45),
+				BRASS,
+				pivot * CFrame.new(0, y, 0) * VERTICAL,
+				Enum.Material.Metal,
+				Enum.PartType.Cylinder
+			),
+			true
 		)
 	end
-	add(
-		model,
-		"Muzzle",
-		Vector3.one * 1.5,
-		stats.color,
-		top * CFrame.new(0, base + 2.35, 0),
-		Enum.Material.Slate,
-		Enum.PartType.Ball
+	swings(
+		add(
+			model,
+			"Bore",
+			Vector3.new(0.1, 1.75, 1.75),
+			Color3.fromRGB(20, 20, 22),
+			pivot * CFrame.new(0, 3.6, 0) * VERTICAL,
+			Enum.Material.SmoothPlastic,
+			Enum.PartType.Cylinder
+		),
+		true
+	)
+	swings(
+		add(
+			model,
+			"Muzzle",
+			Vector3.one * 1.6,
+			stats.color,
+			pivot * CFrame.new(0, 3.35, 0),
+			Enum.Material.Slate,
+			Enum.PartType.Ball
+		),
+		true
 	)
 end
 
--- A slate wall plate, an iron arm and four brass prongs round a glowing orb (the Muzzle) with three little wisps.
+-- Swings a Boulder Cannon's barrel to point at `target` (nil: where it last aimed; at most CANNON_SWING from
+-- straight out), pushed back `kick` studs along itself (recoil; the pivot ball stays), with its loaded boulder
+-- shown or not. Returns its Muzzle's position.
+function DefenseModel.poseCannon(model: Model, target: Vector3?, kick: number, loaded: boolean): Vector3?
+	local top = topOf(model)
+	local pivotAt = model:GetAttribute("CannonPivot")
+	if not top or typeof(pivotAt) ~= "CFrame" then
+		return nil
+	end
+	local pivot = top * pivotAt
+	local aim = model:GetAttribute("CannonAim")
+	local dir = if typeof(aim) == "Vector3" then aim else Vector3.yAxis
+	if target then
+		local offset = pivot:PointToObjectSpace(target)
+		if offset.Magnitude > 0.1 then
+			dir = offset.Unit
+			local side = Vector3.new(dir.X, 0, dir.Z)
+			if math.acos(math.clamp(dir.Y, -1, 1)) > CANNON_SWING and side.Magnitude > 1e-3 then
+				dir = Vector3.yAxis * math.cos(CANNON_SWING) + side.Unit * math.sin(CANNON_SWING)
+			end
+			model:SetAttribute("CannonAim", dir)
+		end
+	end
+	-- The turn taking straight out (Y) to `dir`: none at rest.
+	local turn = CFrame.lookAt(Vector3.zero, dir, Vector3.zAxis) * CFrame.Angles(-math.pi / 2, 0, 0)
+	for _, part in model:GetChildren() do
+		local rest = part:GetAttribute("CannonRest")
+		if part:IsA("BasePart") and typeof(rest) == "CFrame" then
+			local back = if part:GetAttribute("Recoils") then CFrame.new(0, -kick, 0) else CFrame.identity
+			part.CFrame = pivot * turn * back * rest
+			if part.Name == "Muzzle" then
+				part.LocalTransparencyModifier = if loaded then 0 else 1
+			end
+		end
+	end
+	local muzzle = model:FindFirstChild("Muzzle")
+	return if muzzle and muzzle:IsA("BasePart") then muzzle.Position else nil
+end
+
+-- A slate wall plate, an iron arm and four brass prongs round a glowing orb (the Muzzle) with three little wisps,
+-- all scaled to its footprint.
 local function buildWispOrb(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
 	local base = -size.Y
-	add(model, "Plate", Vector3.new(2.2, 0.3, 2.2), STONE, top * CFrame.new(0, base + 0.15, 0), Enum.Material.Slate)
-	add(model, "Arm", Vector3.new(0.4, 1, 0.4), IRON, top * CFrame.new(0, base + 0.75, 0), Enum.Material.Metal)
-	for k = 1, 4 do
+	local k = (size.X + 0.4) / 4
+	local function at(y: number): CFrame
+		return top * CFrame.new(0, base + y * k, 0)
+	end
+	add(model, "Plate", Vector3.new(2.2, 0.3, 2.2) * k, STONE, at(0.15), Enum.Material.Slate)
+	add(model, "Arm", Vector3.new(0.4, 1, 0.4) * k, IRON, at(0.75), Enum.Material.Metal)
+	for n = 1, 4 do
 		add(
 			model,
 			"Prong",
-			Vector3.new(0.12, 1, 0.12),
+			Vector3.new(0.12, 1, 0.12) * k,
 			BRASS,
-			top * CFrame.Angles(0, k * math.pi / 2, 0) * CFrame.new(0, base + 1.6, -0.72) * CFrame.Angles(-0.25, 0, 0),
+			top
+				* CFrame.Angles(0, n * math.pi / 2, 0)
+				* CFrame.new(0, base + 1.6 * k, -0.72 * k)
+				* CFrame.Angles(-0.25, 0, 0),
 			Enum.Material.Metal
 		)
 	end
-	local orb = add(
-		model,
-		"Muzzle",
-		Vector3.one * 1.1,
-		stats.color,
-		top * CFrame.new(0, base + 1.75, 0),
-		Enum.Material.Neon,
-		Enum.PartType.Ball
-	)
-	for k = 1, 3 do
+	local orb =
+		add(model, "Muzzle", Vector3.one * 1.1 * k, stats.color, at(1.75), Enum.Material.Neon, Enum.PartType.Ball)
+	for n = 1, 3 do
 		add(
 			model,
 			"Wisp",
-			Vector3.one * 0.25,
+			Vector3.one * 0.25 * k,
 			stats.color,
-			top * CFrame.Angles(0, k * 2 * math.pi / 3 + 0.5, 0) * CFrame.new(0, base + 2.2 - k * 0.15, -1.05),
+			top * CFrame.Angles(0, n * 2 * math.pi / 3 + 0.5, 0) * CFrame.new(0, base + (2.2 - n * 0.15) * k, -1.05 * k),
 			Enum.Material.Neon,
 			Enum.PartType.Ball
 		)
 	end
 	local light = Instance.new("PointLight")
 	light.Color = stats.color
-	light.Range = 8
+	light.Range = 8 * k
 	light.Parent = orb
 end
 
