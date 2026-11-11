@@ -213,6 +213,15 @@ return function(instance: Instance): Types.Cleanup
 	local function launch(target: EnemyService.EnemyBody, time: number): { { Vector3 } }
 		local aim = center(target)
 		local from = Vector3.new(body.Position.X, aim.Y, body.Position.Z)
+		-- Led to where the target will be when the ball gets there (windup, then the flight), so a ball fired across
+		-- a corridor still meets a quick Goblin; twice, as the lead changes the flight.
+		local speed = stats.ballSpeed or Config.RICOCHET.speed
+		for _ = 1, 2 do
+			local ahead = EnemyService.predict(target.instance, stats.windup + (aim - from).Magnitude / speed)
+			if ahead then
+				aim = ahead + Vector3.new(0, target.radius, 0)
+			end
+		end
 		-- Wisp Orb: straight out of its face, whatever it targets.
 		local direction = if stats.fireStraight then body.UpVector else aim - from
 		if Vector3.new(direction.X, 0, direction.Z).Magnitude < 1e-3 then
@@ -254,7 +263,6 @@ return function(instance: Instance): Types.Cleanup
 				table.insert(hit, {})
 			end
 		end
-		local speed = stats.ballSpeed or Config.RICOCHET.speed
 		table.insert(balls, {
 			hops = DefenseRules.legHops(legs, stats),
 			legs = legs,

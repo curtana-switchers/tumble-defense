@@ -1322,6 +1322,15 @@ function EnemyService.pathAhead(instance: Folder, length: number, step: number):
 	return points
 end
 
+-- Where an enemy will be `seconds` from now if its walk (or knock) carries on as it is; nil once it is gone.
+function EnemyService.predict(instance: Folder, seconds: number): Vector3?
+	local enemy = enemies[instance]
+	if not enemy then
+		return nil
+	end
+	return (locate(enemy, now() + seconds))
+end
+
 -- Sets the one listener told of each boss defeated by damage: its instance and kind, the spawn its route came
 -- from (nil once that route is gone) and where it fell.
 function EnemyService.onBossDown(

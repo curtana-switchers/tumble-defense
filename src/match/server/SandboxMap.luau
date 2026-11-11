@@ -259,7 +259,7 @@ local function ruler(at: Vector3, height: number)
 end
 
 -- One lane's mid-lane pit over x px0..px1 with the wall behind it, and the floors around them (way past: x0..x1 minus
--- the pit). Lane{n}Floor stays the piece the lane starts on (tests/TtkLive.luau).
+-- the pit). Lane{n}Floor stays the piece the lane starts on, Lane{n}FloorNorth the one past the pit (tests/TtkLive.luau).
 local function lanePit(n: number, x0: number, px0: number, px1: number)
 	local z0, z1, wall0, wall1 = MID_PIT[1], MID_PIT[2], BACK_WALL[1], BACK_WALL[2]
 	local x1 = x0 + WIDTH

@@ -303,7 +303,11 @@ function TtkRules.weapon(id: Types.WeaponId, kind: Types.EnemyKind, pieces: { Ty
 	}
 	return run(enemy, queue[1].at, function(time)
 		plan(time + 1)
-		return if queue[1] then queue[1].at else math.huge
+		-- An attack slower than the look-ahead (Arbalest, Volley Bow) still plans its next one.
+		if not queue[1] then
+			plan(attackAt)
+		end
+		return queue[1].at
 	end, function(time)
 		local strike =
 			table.remove(queue, 1) :: { at: number, damage: number, status: Types.StatusId?, element: Types.Element }
