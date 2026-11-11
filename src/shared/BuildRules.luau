@@ -536,11 +536,26 @@ function BuildRules.refundShares(
 	return shares, rest
 end
 
+-- MatchRules.ATTR.CheckpointBroken (MatchRules can't be required here: it would loop back through LoadoutRules).
+local GATE_BROKEN = "CheckpointBroken"
+
 -- The walk cells of every standing blocking defense (Barricades, Thorn Hedges) among `defenses` (each placed
--- defense's attributes), which knocked enemies bounce off (EnemyField.blocked). Server and clients both read
--- Workspace[DEFENSES_FOLDER], so they agree.
-function BuildRules.blockedCells(defenses: { { [string]: unknown } }): { [number]: true }
+-- defense's attributes) and every standing checkpoint gate among `gates` (each gate Model's attributes), which
+-- knocked enemies bounce off (EnemyField.blocked), so none is knocked into one. Server and clients both read
+-- Workspace[DEFENSES_FOLDER] and the CheckpointGate tag, so they agree.
+function BuildRules.blockedCells(
+	defenses: { { [string]: unknown } },
+	gates: { { [string]: unknown } }?
+): { [number]: true }
 	local cells: { [number]: true } = {}
+	local gateList: { { [string]: unknown } } = gates or {}
+	for _, attributes in gateList do
+		if attributes[GATE_BROKEN] ~= true then
+			for _, i in FlowField.decodeCells(attributes[BuildRules.ATTR.Cells]) do
+				cells[i] = true
+			end
+		end
+	end
 	for _, attributes in defenses do
 		local id = attributes[BuildRules.ATTR.Defense]
 		local stats = if typeof(id) == "string" then Config.DEFENSES[id] else nil

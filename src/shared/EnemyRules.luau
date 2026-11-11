@@ -193,14 +193,16 @@ end
 local BLOCK_STEP = 0.5
 
 -- The first of `walls` an enemy of body `radius` at `distance` on `path` walks into within `ahead` studs: a point
--- of the path ahead brings its body over the wall's footprint. Nil when none does.
+-- of the path ahead brings its body over the wall's footprint. Nil when none does. Also returns how far along the
+-- path its body just touches that wall, at most `distance`: further back when it is already over the footprint
+-- (it walked on past its last check, or a knock left it there), so it never stops inside a wall.
 function EnemyRules.blockedBy(
 	path: Types.EnemyPath,
 	distance: number,
 	radius: number,
 	ahead: number,
 	walls: { Types.DefenseBody }
-): Types.DefenseBody?
+): (Types.DefenseBody?, number)
 	local here = EnemyRules.sample(path, distance)
 	local near = {}
 	for _, wall in walls do
@@ -211,11 +213,10 @@ function EnemyRules.blockedBy(
 		end
 	end
 	if #near == 0 then
-		return nil
+		return nil, distance
 	end
-	local steps = math.max(math.ceil(ahead / BLOCK_STEP), 1)
-	for k = 1, steps do
-		local point = EnemyRules.sample(path, math.min(distance + ahead * k / steps, path.length))
+	local function over(d: number): Types.DefenseBody?
+		local point = EnemyRules.sample(path, d)
 		for _, wall in near do
 			local inWall = wall.cframe:PointToObjectSpace(point)
 			local half = wall.size / 2
@@ -223,8 +224,26 @@ function EnemyRules.blockedBy(
 				return wall
 			end
 		end
+		return nil
 	end
-	return nil
+	local wall = over(distance)
+	if wall then
+		-- Already over it: back along the path to where the body clears it (no further than the wall is deep).
+		local back = distance
+		local limit = math.max(0, distance - 2 * radius - math.max(wall.size.X, wall.size.Z))
+		while back > limit and over(back) do
+			back = math.max(limit, back - BLOCK_STEP)
+		end
+		return wall, back
+	end
+	local steps = math.max(math.ceil(ahead / BLOCK_STEP), 1)
+	for k = 1, steps do
+		wall = over(math.min(distance + ahead * k / steps, path.length))
+		if wall then
+			return wall, distance
+		end
+	end
+	return nil, distance
 end
 
 -- Rebuilds the field from the Enemies folder's attributes (`folder:GetAttributes()`).

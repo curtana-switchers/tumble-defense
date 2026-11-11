@@ -49,6 +49,7 @@
 -- one, ServerStorage.DebugStatusEnemy (enemy Folder, status) adds a stack of a status and
 -- ServerStorage.DebugSpawnEnemy (kind, comma-separated armor pieces, aura or "", a Caster's SpellId or "", true or
 -- an EliteTrait for an Elite) spawns one, for tests.
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -1852,7 +1853,7 @@ local function stepArrows(time: number, previous: number)
 	end
 end
 
--- The cells of the standing blocking defenses, for knocks to bounce off (BuildRules.blockedCells): built on the
+-- The cells of the standing blocking defenses and checkpoint gates, for knocks to bounce off (BuildRules.blockedCells): built on the
 -- frame's first knock and kept for the rest of it (a slam can knock dozens).
 local frameBlocked: { [number]: true }? = nil
 local function blockedCells(): { [number]: true }
@@ -1865,7 +1866,11 @@ local function blockedCells(): { [number]: true }
 	for _, defense in children do
 		table.insert(list, defense:GetAttributes())
 	end
-	local blocked = BuildRules.blockedCells(list)
+	local gates = {}
+	for _, gate in CollectionService:GetTagged("CheckpointGate") do
+		table.insert(gates, gate:GetAttributes())
+	end
+	local blocked = BuildRules.blockedCells(list, gates)
 	frameBlocked = blocked
 	return blocked
 end
@@ -2176,8 +2181,9 @@ local function breaksThrough(enemy: Enemy, wall: Model): boolean
 	return false
 end
 
--- Stops a walking enemy at the first wall its route breaks through, on its lane just ahead, or lets it walk on
--- once that wall is gone (not in `standing`). Other walls only redirect it, so it never stops at them.
+-- Stops a walking enemy at the first wall its route breaks through, on its lane just ahead (never inside it:
+-- EnemyRules.blockedBy), or lets it walk on once that wall is gone (not in `standing`). Other walls only redirect
+-- it, so it never stops at them.
 local function checkWall(
 	instance: Folder,
 	enemy: Enemy,
@@ -2206,9 +2212,13 @@ local function checkWall(
 	end
 	local distance = EnemyRules.distanceAt(enemy.path, enemy.distance, enemy.speed, enemy.startedAt, time)
 	local ahead = enemy.speed * Config.ENEMY_ATTACK_TICK + Config.WALL_LOOKAHEAD
-	local wall = EnemyRules.blockedBy(enemy.path, distance, enemy.stats.size / 2, ahead, mine)
+	local wall, stopAt = EnemyRules.blockedBy(enemy.path, distance, enemy.stats.size / 2, ahead, mine)
 	if wall then
 		enemy.blocker = wall.instance
+		-- Stops where its body meets the wall, stepping back out if it walked into it since the last check.
+		if stopAt < distance then
+			walk(instance, enemy, stopAt, time)
+		end
 		refresh(instance, enemy, time)
 	end
 end
