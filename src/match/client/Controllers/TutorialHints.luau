@@ -3,17 +3,19 @@
 -- ACCOUNT_LEVEL.earlyLevels the player sees their own level's hints, one at a time, each when its wave and phase come
 -- up, for SHOW_TIME or until tapped. In a build phase the cards for what the coming wave brings in first
 -- (MatchRules.ATTR.TutorialNew, Config.TUTORIAL_CARDS) go first, for those players too; tapping a card opens the Codex. A phase change drops what is left of the last
--- phase's hints. Not in the range, nor the tutorial match (TutorialGuide). Hidden (time paused) while a menu is open. They show under the HUD's prompt column (MatchHud.promptSpot), or at the bottom over the perk pick.
+-- phase's hints. Not in the range, nor the tutorial match (TutorialGuide). Hidden (time paused) while a menu is open. They show just over the
+-- loadout bar's stack, clear of its text (BuildController.barTop; at the top they were in the way: user 2026-11-11),
+-- else at the bottom (over the perk pick too).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
+local BuildController = require(script.Parent.BuildController)
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local CodexMenu = require(ReplicatedStorage.Shared.CodexMenu)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Icons = require(ReplicatedStorage.Shared.Icons)
-local MatchHud = require(script.Parent.MatchHud)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local SettingsMenu = require(ReplicatedStorage.Shared.SettingsMenu)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -191,19 +193,20 @@ function TutorialHints.start()
 		panel.BackgroundTransparency = 0.1 + 0.9 * (1 - fade)
 		label.TextTransparency = 1 - fade
 		stroke.Transparency = 1 - fade
-		-- Under the prompt column, or near the bottom over the full-screen perk pick.
-		local offset = gui.AbsolutePosition
-		if phase() == "Perk" then
-			panel.AnchorPoint = Vector2.new(0.5, 1)
-			panel.Position = UDim2.new(0.5, 0, 1, -Ui.MARGIN)
-		else
-			local spot = MatchHud.promptSpot()
-			panel.AnchorPoint = Vector2.new(0.5, 0)
-			panel.Position = UDim2.fromOffset(
-				spot.AbsolutePosition.X + spot.AbsoluteSize.X / 2 - offset.X,
-				spot.AbsolutePosition.Y + spot.AbsoluteSize.Y + Ui.GAP - offset.Y
-			)
-		end
+		-- Over the loadout bar's stack (centred on it: it moves left of the touch controls), else at the bottom
+		-- (over the full-screen perk pick too). Never past the screen's edges.
+		local offset, size = gui.AbsolutePosition, gui.AbsoluteSize
+		local barTop, barMiddle = BuildController.barTop()
+		local over = barTop ~= nil and phase() ~= "Perk"
+		local bottom = if over then (barTop :: number) - Ui.GAP else offset.Y + size.Y - Ui.MARGIN
+		local half = panel.AbsoluteSize.X / 2
+		local middle = math.clamp(
+			if over then barMiddle - offset.X else size.X / 2,
+			math.min(half + Ui.MARGIN, size.X / 2),
+			math.max(size.X - half - Ui.MARGIN, size.X / 2)
+		)
+		panel.AnchorPoint = Vector2.new(0.5, 1)
+		panel.Position = UDim2.fromOffset(middle, bottom - offset.Y)
 	end)
 end
 

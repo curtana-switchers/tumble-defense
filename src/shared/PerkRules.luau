@@ -1107,6 +1107,12 @@ local function conditionalRows(stats: PerkStats): { Row }
 	if stats.split then
 		add("Damage", share(Config.RICOCHET.splitDamage), "Gain", { "Bounces" }, `{stats.split} fragments`)
 	end
+	if stats.ballHop then
+		add("Launch", percent(stats.ballHop), "Info", { "Bounces" }, "hop height")
+	end
+	if stats.hopLength then
+		add("Range", percent(stats.hopLength), "Info", { "Bounces" }, "hop length")
+	end
 	local spellbreak = stats.spellbreak
 	if spellbreak then
 		add("Stop", "", "Gain", { "Caster", "Ranged" })
