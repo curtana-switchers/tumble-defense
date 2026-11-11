@@ -262,61 +262,140 @@ function DefenseRules.pierce(candidates: { Candidate }, target: number, from: Ve
 	return picked
 end
 
--- One step of a bouncing shot: candidate `to`, reached from candidate `from` on bounce number `hop`.
-export type Bounce = { to: number, from: number, hop: number, fragment: boolean }
+-- Where a flat move from `from` to `to` first meets something, and that surface's normal; nil if nothing is in
+-- the way. Ricochet towers pass the arena's walls and the Barricades (Tower).
+export type WallCast = (from: Vector3, to: Vector3) -> (Vector3?, Vector3?)
 
--- The nearest candidate not in `seen` whose body gap (ignoring height) to candidate `from` is at most `range`.
-local function nearestUnseen(
-	candidates: { Candidate },
-	from: number,
-	range: number,
-	seen: { [number]: boolean }
-): number?
-	local a = candidates[from]
-	local best, bestGap = nil, math.huge
-	for i, b in candidates do
-		local gap = flat(b.position - a.position).Magnitude - a.radius - b.radius
-		if not seen[i] and gap <= range and gap < bestGap then
-			best, bestGap = i, gap
-		end
+-- `direction` mirrored off a surface with `normal`, kept flat (nil when the normal is flat-less: a floor).
+function DefenseRules.reflect(direction: Vector3, normal: Vector3): Vector3?
+	local n = flat(normal)
+	if n.Magnitude < 1e-3 then
+		return nil
 	end
-	return best
+	n = n.Unit
+	local out = flat(direction - n * 2 * direction:Dot(n))
+	return if out.Magnitude > 1e-3 then out.Unit else nil
 end
 
--- A bouncing shot's path from candidate `start`: up to `count` bounces, each to the nearest enemy it hasn't hit
--- within `range`, then up to `fragments` pieces from the last one reached to the nearest others (one hop later).
--- Candidates in `already` (a shot's pierced enemies) count as hit.
-function DefenseRules.bouncePath(
-	candidates: { Candidate },
-	start: number,
+-- Where the flat segment `a`-`b` enters the box `cframe`/`size` (its height ignored), as a share of the way
+-- (0-1), and the face's normal; nil if it misses or starts inside.
+function DefenseRules.boxHit(a: Vector3, b: Vector3, cframe: CFrame, size: Vector3): (number?, Vector3?)
+	local la, lb = cframe:PointToObjectSpace(a), cframe:PointToObjectSpace(b)
+	local half = size / 2
+	local enter, leave, axis, sign = 0, 1, "", 0
+	for _, key in { "X", "Z" } do
+		local p = if key == "X" then la.X else la.Z
+		local d = (if key == "X" then lb.X else lb.Z) - p
+		local h = if key == "X" then half.X else half.Z
+		if math.abs(d) < 1e-6 then
+			if p < -h or p > h then
+				return nil
+			end
+		else
+			local t1, t2 = (-h - p) / d, (h - p) / d
+			local s = -1
+			if t1 > t2 then
+				t1, t2, s = t2, t1, 1
+			end
+			if t1 > enter then
+				enter, axis, sign = t1, key, s
+			end
+			leave = math.min(leave, t2)
+			if enter > leave then
+				return nil
+			end
+		end
+	end
+	if axis == "" then
+		return nil
+	end
+	local localNormal = if axis == "X" then Vector3.new(sign, 0, 0) else Vector3.new(0, 0, sign)
+	return enter, cframe:VectorToWorldSpace(localNormal)
+end
+
+-- A Ricochet ball's legs (from, to point pairs): straight from `from` along flat `direction` until `cast` meets
+-- a wall (stopping `radius` short of it) or `reach` studs pass, then mirrored off it, `bounces` times at most.
+-- Returns the legs and the direction it was going at the end (for Split Shot's fragments).
+function DefenseRules.ricochetLegs(
+	from: Vector3,
+	direction: Vector3,
+	bounces: number,
+	reach: number,
+	radius: number,
+	cast: WallCast
+): ({ { Vector3 } }, Vector3, boolean)
+	local legs: { { Vector3 } } = {}
+	local at, heading = from, flat(direction)
+	heading = if heading.Magnitude > 1e-3 then heading.Unit else Vector3.new(0, 0, -1)
+	local walled = false
+	for _ = 0, bounces do
+		local hit, normal = cast(at, at + heading * reach)
+		if not hit or not normal then
+			table.insert(legs, { at, at + heading * reach })
+			walled = false
+			break
+		end
+		local stop = Vector3.new(hit.X, at.Y, hit.Z) - heading * radius
+		if (stop - at):Dot(heading) < 0 then
+			stop = at
+		end
+		table.insert(legs, { at, stop })
+		walled = true
+		local mirrored = DefenseRules.reflect(heading, normal)
+		if not mirrored then
+			break
+		end
+		at, heading = stop, mirrored
+	end
+	return legs, heading, walled
+end
+
+-- Split Shot: `count` fragments from `at`, fanned `spread` degrees in all around flat `direction`, each flying
+-- straight until `cast` meets a wall or `reach` studs pass.
+function DefenseRules.splitLegs(
+	at: Vector3,
+	direction: Vector3,
 	count: number,
-	range: number,
-	fragments: number,
-	already: { [number]: boolean }?
-): { Bounce }
-	local path: { Bounce } = {}
-	local seen: { [number]: boolean } = if already then table.clone(already) else {}
-	seen[start] = true
-	local at, hop = start, 0
-	for _ = 1, count do
-		local nextOne = nearestUnseen(candidates, at, range, seen)
-		if not nextOne then
-			break
+	spread: number,
+	reach: number,
+	radius: number,
+	cast: WallCast
+): { { Vector3 } }
+	local legs = {}
+	for i = 1, count do
+		local angle = if count > 1 then math.rad(spread) * ((i - 1) / (count - 1) - 0.5) else 0
+		local heading = CFrame.Angles(0, angle, 0):VectorToWorldSpace(direction)
+		local hit = cast(at, at + heading * reach)
+		local stop = if hit then Vector3.new(hit.X, at.Y, hit.Z) - heading * radius else at + heading * reach
+		if (stop - at):Dot(heading) > 0 then
+			table.insert(legs, { at, stop })
 		end
-		hop += 1
-		seen[nextOne] = true
-		table.insert(path, { to = nextOne, from = at, hop = hop, fragment = false })
-		at = nextOne
 	end
-	for _ = 1, fragments do
-		local piece = nearestUnseen(candidates, at, range, seen)
-		if not piece then
-			break
+	return legs
+end
+
+-- How high (studs) a hopping ball is `along` studs into a leg `length` long: arcs of about Config.RICOCHET.hopLength
+-- (a whole number of them per leg) peaking at `height`.
+function DefenseRules.hopHeight(along: number, length: number, height: number): number
+	local hops = math.max(1, math.floor(length / Config.RICOCHET.hopLength + 0.5))
+	return height * math.abs(math.sin(math.pi * hops * math.clamp(along / math.max(length, 1e-3), 0, 1)))
+end
+
+-- When each of a ball's legs starts, in seconds after it sets off at `speed`: one after another, but a leg
+-- starting where the one before started (Split Shot's fragments) leaves with it. Clients and the server share it.
+function DefenseRules.legStarts(legs: { { Vector3 } }, speed: number): { number }
+	local starts = {}
+	local clock = 0
+	for i, leg in legs do
+		local before = legs[i - 1]
+		if before and (leg[1] - before[1]).Magnitude < 0.2 then
+			starts[i] = starts[i - 1]
+		else
+			starts[i] = clock
 		end
-		seen[piece] = true
-		table.insert(path, { to = piece, from = at, hop = hop + 1, fragment = true })
+		clock = starts[i] + (leg[2] - leg[1]).Magnitude / speed
 	end
-	return path
+	return starts
 end
 
 -- `stats` with its hit scaled to `share`: damage and launch (a bounce's falloff).

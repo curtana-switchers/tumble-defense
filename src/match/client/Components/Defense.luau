@@ -12,7 +12,8 @@
 -- from its Muzzle to the Target and the end of each Chain line, then the string recocks (Arrow Tower's volley,
 -- Ballista). Swing: the log, resting swung back against its facing, swings through the zone and back (Swinging
 -- Log). Claw: the Arm shoots out across the zone with its jaws open, they snap shut, and it yanks back and opens
--- again (Iron Claw). Ball: a ball flies from its Muzzle to the Target and hops along each Chain line (Ricochet).
+-- again (Iron Claw). Ball: a ball flies from its Muzzle along each Chain line in turn, through enemies and off
+-- walls (Ricochet).
 -- Wheel: the wheel spins while it works and sparks at most once per cooldown (Thornwheel). Chakram: a spinning blade
 -- flies from its Muzzle to the zone's end and back (Chakram Launcher).
 -- Each plays its sound and bursts in its element's color where the hit lands,
@@ -44,8 +45,6 @@ local BACK_TIME = 0.35
 local BEAM_TIME = 0.12
 local BEAM_WIDTH = 0.3
 local BEAM_HOLD = 0.85 -- share of its cooldown a Beam stays up
-local BALL_SIZE = 0.8 -- studs per footprint cell
-local BALL_ARC = 1.5 -- studs a bounce rises
 local WHEEL_SPIN = 7 -- radians per second
 local WHEEL_DRAW_DISTANCE = 150 -- studs from the camera past which it stops spinning
 local CHAKRAM_SIZE = 2.4 -- studs across
@@ -450,31 +449,33 @@ return function(instance: Instance): Types.Cleanup
 		end
 	end
 
-	-- A ball from the Muzzle to `target`, landing as the windup ends, then hopping along `chain`, one hop per
-	-- Config.RICOCHET.gap (fragments leave together: they share a start).
-	local function ball(target: Vector3, chain: { { Vector3 } })
-		local function fly(from: Vector3, to: Vector3, time: number, arc: number)
-			local shot = makePart("Ball", Vector3.one * BALL_SIZE * stats.size, stats.color, workspace)
-			shot.Shape = Enum.PartType.Ball
-			shot.Material = if stats.element == "Magic" then Enum.Material.Neon else Enum.Material.Slate
-			shot.Position = from
-			animate(time, function(alpha)
-				shot.Position = from:Lerp(to, alpha) + Vector3.new(0, arc * math.sin(math.pi * alpha), 0)
-			end, function()
-				shot:Destroy()
-				Effects.burst(to, element, 8, 14, 0.5)
+	-- A ball setting off as the windup ends and rolling along `legs` (the first from the Muzzle) at its speed,
+	-- hopping in arcs after the first with `ballHop`, bursting where each leg ends (Split Shot's fragments leave
+	-- together: DefenseRules.legStarts).
+	local function ball(legs: { { Vector3 } })
+		local speed = stats.ballSpeed or Config.RICOCHET.speed
+		local starts = DefenseRules.legStarts(legs, speed)
+		for i, leg in legs do
+			local from, to = if i == 1 then muzzle() else leg[1], leg[2]
+			local length = (leg[2] - leg[1]).Magnitude
+			local hop = if i > 1 then stats.ballHop else nil
+			task.delay(stats.windup + starts[i], function()
+				if not instance.Parent then
+					return
+				end
+				local shot =
+					makePart("Ball", Vector3.one * Config.RICOCHET.ballSize * stats.size, stats.color, workspace)
+				shot.Shape = Enum.PartType.Ball
+				shot.Material = if stats.element == "Magic" then Enum.Material.Neon else Enum.Material.Slate
+				shot.Position = from
+				animate(math.max(length / speed, 0.03), function(alpha)
+					local lift = if hop then DefenseRules.hopHeight(alpha * length, length, hop) else 0
+					shot.Position = from:Lerp(to, alpha) + Vector3.new(0, lift, 0)
+				end, function()
+					shot:Destroy()
+					Effects.burst(to, element, 8, 14, 0.5)
+				end)
 			end)
-		end
-		fly(muzzle(), target, flight, 0)
-		local gap = Config.RICOCHET.gap
-		local depth = 0
-		local last: Vector3? = nil
-		for _, jump in chain do
-			if jump[1] ~= last then
-				depth += 1
-				last = jump[1]
-			end
-			task.delay(flight + (depth - 1) * gap, fly, jump[1], jump[2], gap, BALL_ARC)
 		end
 	end
 
@@ -643,7 +644,7 @@ return function(instance: Instance): Types.Cleanup
 			arrows(targets)
 			return
 		elseif stats.shot == "Ball" then
-			ball(target, chain)
+			ball(chain)
 			return
 		end
 		task.delay(stats.windup, function()

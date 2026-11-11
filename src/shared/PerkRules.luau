@@ -143,6 +143,8 @@ function PerkRules.fitsForm(perk: Types.PerkId, form: Types.DefenseId): boolean
 		or (stats.hp and not defense.smashable)
 		or (stats.leavesRadius and not defense.leaves)
 		or ((stats.pierce or stats.prey or stats.headroom) and not tower)
+		-- A Ricochet ball already goes through every enemy in its way.
+		or (stats.pierce and defense.bounces)
 	then
 		return false
 	end

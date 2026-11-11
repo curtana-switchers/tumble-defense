@@ -9,6 +9,11 @@
 -- (DefenseService.strike), and leaves its surface under the target. Target and Chain, then FiredAt, tell clients
 -- what it shot. Its modifiers (DefenseService) scale its
 -- cooldown (Jamming) and power; while one switches it off (Dazed) it doesn't fire. An upgrade (Tier) reloads its stats and zone.
+-- Ricochet (`bounces`): instead the shot is a ball flying from it straight through its target, worked out as it
+-- fires (DefenseRules.ricochetLegs, off the arena's walls and the Barricades): every enemy it passes through takes a
+-- hit at that leg's share (`bounceFalloff` per bounce), once per leg, knocked along its flight; a hopping ball
+-- (`ballHop`) passes over enemies shorter than it is high. At each wall bounce `splash` bursts and `magnet` pulls;
+-- after the last, `split` fragments fan out. Chain carries the legs to clients.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -16,6 +21,7 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local DefenseService = require(script.Parent.Parent.Services.DefenseService)
+local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.Parent.Services.EnemyService)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -107,16 +113,159 @@ return function(instance: Instance): Types.Cleanup
 		end
 	end
 
-	-- One bounce landing on `enemy` where it is now, at `share` of a full hit.
-	local function impact(enemy: EnemyService.EnemyBody, share: number)
-		local position = EnemyService.getPosition(enemy.instance)
-		if not alive or not position or DefenseService.off(tower, workspace:GetServerTimeNow()) then
+	-- Ricochet balls in flight: their legs, when each starts (seconds after `at`), each leg's share of a hit, the
+	-- enemies each leg has hit, how far along (seconds) it was last step, its speed, the wall bounces that have
+	-- burst so far and how many legs end at a wall bounce.
+	type Ball = {
+		legs: { { Vector3 } },
+		starts: { number },
+		shares: { number },
+		hit: { { [Folder]: boolean } },
+		at: number,
+		last: number,
+		speed: number,
+		burst: number,
+		bounces: number,
+	}
+	local balls: { Ball } = {}
+
+	-- The wall a ball meets first between `from` and `to`: the arena's, or a standing Barricade's.
+	local function cast(from: Vector3, to: Vector3): (Vector3?, Vector3?)
+		local hit, normal = EnemyService.castWall(from, to)
+		local best = if hit then (hit - from).Magnitude / math.max((to - from).Magnitude, 1e-3) else math.huge
+		for _, blocker in DefenseService.blockers() do
+			local share, face = DefenseRules.boxHit(from, to, blocker.cframe, blocker.size)
+			if share and share < best then
+				best, hit, normal = share, from:Lerp(to, share), face
+			end
+		end
+		return hit, normal
+	end
+
+	-- A wall bounce: Scattershot bursts and Magnet Core pulls round `point`.
+	local function bounceAt(point: Vector3, share: number)
+		if not alive or DefenseService.off(tower, workspace:GetServerTimeNow()) then
 			return
 		end
-		local moved = table.clone(enemy)
-		moved.position = position
-		DefenseService.strike(tower, DefenseRules.scaled(stats, share), body, zone, moved)
-		pullTo(position, enemy.instance)
+		local splash = stats.splash
+		if splash then
+			local burst = DefenseRules.scaled(stats, share)
+			for _, enemy in EnemyService.snapshot() do
+				local offset = enemy.position - point
+				if Vector3.new(offset.X, 0, offset.Z).Magnitude - enemy.radius <= splash then
+					DefenseService.strike(tower, burst, body, zone, enemy)
+				end
+			end
+		end
+		pullTo(point)
+	end
+
+	-- Moves `ball` on to `time`, hitting every enemy its legs passed through since its last step. False once done.
+	local function stepBall(ball: Ball, time: number): boolean
+		local now = time - ball.at
+		local radius = Config.RICOCHET.ballSize * stats.size / 2
+		local done = true
+		local bodies: { EnemyService.EnemyBody }? = nil
+		for i, leg in ball.legs do
+			local length = (leg[2] - leg[1]).Magnitude
+			local from, to = ball.starts[i], ball.starts[i] + length / ball.speed
+			if now < to then
+				done = false
+			end
+			if ball.last < to and now > from and length > 1e-3 then
+				local heading = (leg[2] - leg[1]) / length
+				local a = math.max(0, (ball.last - from) * ball.speed)
+				local b = math.min(length, (now - from) * ball.speed)
+				local p, q = leg[1] + heading * a, leg[1] + heading * b
+				local list = bodies or EnemyService.snapshot()
+				bodies = list
+				-- The first leg flies straight out; the rest hop with `ballHop`.
+				local hop = if i > 1 then stats.ballHop else nil
+				local push = DefenseRules.scaled(stats, ball.shares[i])
+				if push.push ~= "None" then
+					push.push = "Facing"
+				end
+				local facing = CFrame.lookAt(p, p + heading)
+				for _, enemy in list do
+					local feet = Vector3.new(enemy.position.X, p.Y, enemy.position.Z)
+					if
+						not ball.hit[i][enemy.instance]
+						and EnemyRules.segmentGap(p, q, feet) <= enemy.radius + radius
+						and (not hop or DefenseRules.hopHeight((feet - leg[1]):Dot(heading), length, hop) <= enemy.radius * 2)
+						and not DefenseService.off(tower, time)
+					then
+						ball.hit[i][enemy.instance] = true
+						DefenseService.strike(tower, push, facing, zone, enemy)
+					end
+				end
+			end
+			-- The wall at the end of a leg that bounces.
+			if i <= ball.bounces and i > ball.burst and now >= to then
+				ball.burst = i
+				bounceAt(leg[2], ball.shares[i])
+			end
+		end
+		ball.last = now
+		return not done
+	end
+
+	-- A Ricochet shot at `target`, setting off from the tower as the windup ends; returns its legs for clients.
+	local function launch(target: EnemyService.EnemyBody, time: number): { { Vector3 } }
+		local aim = center(target)
+		local from = Vector3.new(body.Position.X, aim.Y, body.Position.Z)
+		local direction = aim - from
+		if Vector3.new(direction.X, 0, direction.Z).Magnitude < 1e-3 then
+			direction = body.LookVector
+		end
+		local radius = Config.RICOCHET.ballSize * stats.size / 2
+		local legs, heading, walled =
+			DefenseRules.ricochetLegs(from, direction, stats.bounces or 0, Config.RICOCHET.reach, radius, cast)
+		-- A hopping ball rests on the floor under its target (it flies at its target's middle otherwise).
+		if stats.ballHop then
+			local drop = Vector3.new(0, target.position.Y + radius - aim.Y, 0)
+			for _, leg in legs do
+				leg[1], leg[2] = leg[1] + drop, leg[2] + drop
+			end
+		end
+		local falloff = stats.bounceFalloff or 1
+		local shares, hit = {}, {}
+		for i in legs do
+			shares[i] = falloff ^ (i - 1)
+			hit[i] = {}
+		end
+		-- Every leg but the last ends at a bounce; the last too when it ended at a wall.
+		local bounces = if walled then #legs else #legs - 1
+		-- A ball that fades in the open, not at a wall, doesn't split.
+		if (stats.split or 0) > 0 and walled then
+			local share = shares[#legs] * Config.RICOCHET.splitDamage
+			local fragments = DefenseRules.splitLegs(
+				legs[#legs][2],
+				heading,
+				stats.split or 0,
+				Config.RICOCHET.splitSpread,
+				Config.RICOCHET.splitReach,
+				radius,
+				cast
+			)
+			for _, fragment in fragments do
+				table.insert(legs, fragment)
+				table.insert(shares, share)
+				table.insert(hit, {})
+			end
+		end
+		local speed = stats.ballSpeed or Config.RICOCHET.speed
+		table.insert(balls, {
+			legs = legs,
+			starts = DefenseRules.legStarts(legs, speed),
+			shares = shares,
+			hit = hit,
+			at = time + stats.windup,
+			last = 0,
+			speed = speed,
+			burst = 0,
+			bounces = bounces,
+		})
+		return legs
 	end
 
 	-- Hits `hits` where they are now, plus anyone within `splash` of the first; leaves the surface under it.
@@ -155,6 +304,11 @@ return function(instance: Instance): Types.Cleanup
 
 	local connection = RunService.Heartbeat:Connect(function()
 		local time = workspace:GetServerTimeNow()
+		for i = #balls, 1, -1 do
+			if time >= balls[i].at and not stepBall(balls[i], time) then
+				table.remove(balls, i)
+			end
+		end
 		if time < nextCheck or time < readyAt or DefenseService.off(tower, time) then
 			return
 		end
@@ -173,13 +327,20 @@ return function(instance: Instance): Types.Cleanup
 			return
 		end
 		local target = inRange[picks[1]]
+		-- Ricochet: the ball does its own hitting as it flies.
+		if (stats.bounces or 0) > 0 then
+			readyAt = time + DefenseService.cooldown(tower, stats)
+			tower:SetAttribute(ATTR.Target, center(target))
+			tower:SetAttribute(ATTR.Chain, DefenseRules.encodeChain(launch(target, time)))
+			tower:SetAttribute(ATTR.FiredAt, time)
+			return
+		end
 		local hits, jumps = chainFrom(bodies, target)
 		for i = 2, #picks do
 			local enemy = inRange[picks[i]]
 			table.insert(hits, enemy)
 			table.insert(jumps, { body.Position, center(enemy) })
 		end
-		local pierced: { [number]: boolean } = {}
 		if (stats.pierce or 0) > 0 then
 			local all, index = {}, {}
 			for i, enemy in bodies do
@@ -189,36 +350,9 @@ return function(instance: Instance): Types.Cleanup
 			for _, pick in picks do
 				local shot = inRange[pick]
 				for _, behind in DefenseRules.pierce(all, index[shot.instance], body.Position, stats.pierce or 0) do
-					pierced[behind] = true
 					table.insert(hits, bodies[behind])
 					table.insert(jumps, { center(shot), center(bodies[behind]) })
 				end
-			end
-		end
-		-- Ricochet: the bounces after the first hit, each landing Config.RICOCHET.gap after the one before.
-		if (stats.bounces or 0) > 0 or (stats.split or 0) > 0 then
-			local all, start = {}, 1
-			for i, enemy in bodies do
-				all[i] = candidate(enemy)
-				if enemy.instance == target.instance then
-					start = i
-				end
-			end
-			local falloff = stats.bounceFalloff or 1
-			local path = DefenseRules.bouncePath(
-				all,
-				start,
-				stats.bounces or 0,
-				Config.RICOCHET.range,
-				stats.split or 0,
-				pierced
-			)
-			for _, bounce in path do
-				local share = if bounce.fragment
-					then falloff ^ (bounce.hop - 1) * Config.RICOCHET.splitDamage
-					else falloff ^ bounce.hop
-				table.insert(jumps, { center(bodies[bounce.from]), center(bodies[bounce.to]) })
-				task.delay(stats.windup + bounce.hop * Config.RICOCHET.gap, impact, bodies[bounce.to], share)
 			end
 		end
 		readyAt = time + DefenseService.cooldown(tower, stats)

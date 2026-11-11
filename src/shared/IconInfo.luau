@@ -12,7 +12,7 @@ local INFO: { [string]: Info } = {
 	Elemental = { name = "Elemental", text = "Fire, frost and storms that burn, chill or soak" },
 	Rune = { name = "Rune", text = "Glyphs on the floor that trigger under enemies" },
 	Sentry = { name = "Sentry", text = "Towers that shoot enemies in range" },
-	Ricochet = { name = "Ricochet", text = "Towers whose shots bounce between enemies" },
+	Ricochet = { name = "Ricochet", text = "Towers whose shots fly through enemies and bounce off walls" },
 	Barricade = { name = "Barricade", text = "Blocks the way; enemies walk around it" },
 	Mechanical = { name = "Mechanical", text = "Contraptions: wheels, crushers and machines" },
 	-- Stats.
@@ -24,7 +24,7 @@ local INFO: { [string]: Info } = {
 	Heart = { name = "Health", text = "How much you or a defense can take" },
 	Swing = { name = "Swing width", text = "How wide a swing reaches" },
 	Pierce = { name = "Pierce", text = "Enemies one shot goes through" },
-	Bounces = { name = "Bounces", text = "Enemies a throw bounces on to" },
+	Bounces = { name = "Bounces", text = "Times a throw or shot bounces on" },
 	Area = { name = "Area", text = "Blast or puddle size" },
 	Chain = { name = "Chain", text = "How far lightning or a hit jumps on" },
 	Stacks = { name = "Stacks", text = "Status stacks each hit adds" },

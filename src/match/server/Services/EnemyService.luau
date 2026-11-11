@@ -1563,6 +1563,18 @@ local function inSight(from: Vector3, to: Vector3): boolean
 	return workspace:Raycast(from, to - from, sightParams) == nil
 end
 
+-- Where the line from `from` to `to` first meets the arena (not defenses), with that surface's normal.
+local wallParams = RaycastParams.new()
+wallParams.FilterType = Enum.RaycastFilterType.Include
+wallParams.RespectCanCollide = true
+function EnemyService.castWall(from: Vector3, to: Vector3): (Vector3?, Vector3?)
+	local result = workspace:Raycast(from, to - from, wallParams)
+	if result then
+		return result.Position, result.Normal
+	end
+	return nil, nil
+end
+
 -- True when nothing of the arena or the defenses is between two points.
 function EnemyService.inSight(from: Vector3, to: Vector3): boolean
 	return inSight(from, to)
@@ -2218,6 +2230,7 @@ function EnemyService.start(
 	onReachedCore: (damage: number) -> ()
 )
 	field.pits, field.min, field.max = pits, min, max
+	wallParams.FilterDescendantsInstances = { arena }
 	for i, pit in pits do
 		folder:SetAttribute(EnemyRules.pitAttr(i), pit.cframe)
 		folder:SetAttribute(EnemyRules.pitSizeAttr(i), pit.size)

@@ -1414,7 +1414,8 @@ Config.DEFENSES = {
 			{ cost = 300, damage = 21 },
 		},
 	},
-	-- Fires a heavy boulder that goes through the first enemy it hits and bounces on from it, knocking each back.
+	-- Fires a heavy boulder straight through every enemy in its way, knocking each along; it bounces off walls and
+	-- Barricades and comes back hopping in arcs.
 	BoulderCannon = {
 		displayName = "Boulder Cannon",
 		order = 16.2,
@@ -1437,16 +1438,18 @@ Config.DEFENSES = {
 		push = "Radial",
 		bounces = 2,
 		bounceFalloff = 0.75,
-		pierce = 1,
+		ballSpeed = 30,
+		ballHop = 2.5,
 		sound = "CannonBoom",
 		shot = "Ball",
 		upgrades = {
 			{ cost = 145, damage = 40 },
 			{ cost = 200, bounces = 3, cooldown = 2.6 },
-			{ cost = 300, damage = 55, reach = 24, pierce = 2 },
+			{ cost = 300, damage = 55, reach = 24 },
 		},
 	},
-	-- Quick magic bolts that bounce further than a boulder but hit softly.
+	-- Quick magic orbs flying straight through enemies and back and forth between walls, more often than a
+	-- boulder but hitting softly.
 	WispOrb = {
 		displayName = "Wisp Orb",
 		order = 16.3,
@@ -1469,6 +1472,7 @@ Config.DEFENSES = {
 		push = "None",
 		bounces = 4,
 		bounceFalloff = 0.9,
+		ballSpeed = 45,
 		sound = "WispZip",
 		shot = "Ball",
 		upgrades = {
@@ -1792,9 +1796,20 @@ local CONTRACTS: { [string]: Types.ContractStats } = {
 Config.CONTRACTS = table.freeze(CONTRACTS)
 -- Studs past its target a piercing tower shot (Piercing) goes on, hitting enemies on that line.
 Config.PIERCE_REACH = 10
--- Ricochet towers: `range` = studs between bodies a bounce can jump, `gap` = seconds per bounce, `splitDamage` = a
--- Split Shot fragment's share of the last bounce, `magnetRadius` = studs round an impact Magnet Core pulls from.
-Config.RICOCHET = table.freeze({ range = 12, gap = 0.18, splitDamage = 0.5, magnetRadius = 8 })
+-- Ricochet towers' balls (DefenseRules.ricochetLegs): `speed` = studs per second unless the form sets `ballSpeed`,
+-- `reach` = the longest leg before it fades, `ballSize` = its width per footprint cell, `hopLength` = studs per
+-- arc of a hopping ball (`ballHop`), Split Shot's fragments fan `splitSpread` degrees, fly `splitReach` studs and
+-- do `splitDamage` of the last leg, `magnetRadius` = studs round a wall bounce Magnet Core pulls from.
+Config.RICOCHET = table.freeze({
+	speed = 36,
+	reach = 160,
+	ballSize = 0.8,
+	hopLength = 6,
+	splitSpread = 60,
+	splitReach = 20,
+	splitDamage = 0.5,
+	magnetRadius = 8,
+})
 -- An enemy that attacks defenses (Ogres, Jamming carriers) Dazes the one it hits, switching it off for this many
 -- seconds (a new hit restarts it); `smashable` ones (the Thorn Hedge) take the attack's damage instead.
 Config.DEFENSE_DAZE_TIME = 4
@@ -5563,7 +5578,7 @@ Config.PERKS = {
 		forms = { "BoulderCannon", "WispOrb" },
 		magnet = 16,
 		big = "Pulls",
-		line = "Each impact pulls nearby enemies together",
+		line = "Each wall bounce pulls nearby enemies in",
 	},
 	SplitShot = {
 		displayName = "Split Shot",
@@ -5579,7 +5594,7 @@ Config.PERKS = {
 		forms = { "WispOrb" },
 		bounces = 3,
 		big = "+3",
-		line = "Wisps bounce to 3 more enemies",
+		line = "Wisps bounce off walls 3 more times",
 	},
 	Scattershot = {
 		displayName = "Scattershot",
@@ -5587,7 +5602,7 @@ Config.PERKS = {
 		forms = { "BoulderCannon" },
 		splash = 6,
 		big = "6 studs",
-		line = "Boulders burst, hitting everyone around the target",
+		line = "Boulders burst at each wall, hitting everyone around",
 	},
 	RustingBriars = {
 		displayName = "Rusting Briars",

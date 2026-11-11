@@ -628,13 +628,17 @@ export type DefenseStats = {
 	piercesArmor: boolean?,
 	-- Towers only: each shot goes on through this many enemies behind the one it hits (DefenseRules.pierce).
 	pierce: number?,
-	-- Towers only (Ricochet): each shot bounces on to this many more enemies within Config.RICOCHET.range, never one
-	-- twice (DefenseRules.bouncePath), each bounce doing `bounceFalloff` of the one before.
+	-- Towers only (Ricochet): each shot is a ball flying straight through enemies (hitting each once per leg) and
+	-- bouncing off walls and Barricades this many times (DefenseRules.ricochetLegs), each leg doing
+	-- `bounceFalloff` of the one before. `ballSpeed` = studs per second (Config.RICOCHET.speed if unset); with
+	-- `ballHop` the legs after the first hop along the floor in arcs this many studs high (Boulder Cannon).
 	bounces: number?,
 	bounceFalloff: number?,
-	-- Ricochet (Magnet Core): each impact pulls other enemies near it in, at this many studs per second.
+	ballSpeed: number?,
+	ballHop: number?,
+	-- Ricochet (Magnet Core): each wall bounce pulls enemies near it in, at this many studs per second.
 	magnet: number?,
-	-- Ricochet (Split Shot): after its last bounce the shot splits onto this many more enemies.
+	-- Ricochet (Split Shot): after its last bounce the ball splits into this many fragments fanning out.
 	split: number?,
 	-- One more status every hit gives, on top of `status` or `largeStatuses` (Barbed).
 	extraStatus: StatusId?,
