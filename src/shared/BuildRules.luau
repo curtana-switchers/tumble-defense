@@ -42,11 +42,10 @@ BuildRules.ATTR = table.freeze({
 	FiredAt = "FiredAt",
 	-- Gnome Hut: its Types.ContractId, once picked (SummonService).
 	Contract = "Contract",
-	-- Decoy Dummy: its thread looks ("Spiked", "Jinxed", "Boom", comma-separated; DecoyLook), and the server time
-	-- and reach of its last pulse and of its blast when it broke (reach set first).
+	-- Decoy Dummy: its thread looks (comma-separated "Spiked:<reach>", "Jinxed:<reach>", "Boom"; DecoyLook), the
+	-- server time of its last pulse, and the time and reach of its blast when it broke (reach set first).
 	DecoyLook = "DecoyLook",
 	PulseAt = "PulseAt",
-	PulseRadius = "PulseRadius",
 	BlastAt = "BlastAt",
 	BlastRadius = "BlastRadius",
 	BoltAt = "BoltAt",

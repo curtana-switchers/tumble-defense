@@ -700,7 +700,8 @@ export type DefenseStats = {
 	gnomeAura: number?,
 	gnomeStatus: StatusId?,
 	gnomeBlast: PerkDeathBlast?,
-	decoyPulse: PerkPulse?,
+	-- Every pulse its threads give it, each on its own.
+	decoyPulses: { PerkPulse }?,
 	decoyBlast: PerkDeathBlast?,
 	-- Exactly UpgradeRules.MAX_TIER, in order, or none (never upgrades).
 	upgrades: { DefenseTier },
@@ -1143,7 +1144,7 @@ export type DareBoost = { speed: number, hp: number }
 -- `bonus` and `killBlast` work as on weapons, `prey` (towers) adds to the tower's list. Auras: `heal`, `bountyCoins`
 -- multiply, `resistBuff`, `cooldownCut`, `bounties` add, `damageBuff`, `crystalPower` set. Summons: `gnomeArmor` and
 -- `gnomeExtra` add, `gnomeLife` adds seconds, `gnomeAura` is damage per nearby gnome, `gnomeStatus`, `gnomeBlast`,
--- `decoyPulse`, `decoyBlast` as above.
+-- `decoyBlast` as above; each `decoyPulse` joins the decoy's `decoyPulses`.
 -- You: `buff` (permanent, BuffService) or `coins` once; `repeats` can be taken any number of times and is dealt only
 -- to fill a short hand (PerkRules.hand).
 -- Dares (whole team): enemies without armor get `armor` with chance `armorChance`, ones without an aura one of

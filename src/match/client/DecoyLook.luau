@@ -2,7 +2,7 @@
 -- A Decoy Dummy's thread looks (BuildRules.ATTR DecoyLook), local to this client, built onto its server model:
 -- Spiked: iron spikes out of its torso, shoulders and head that jab out on each pulse (PulseAt), with a red ring
 -- out to the pulse's reach. Jinxed: a voodoo doll, pins stuck in its torso and head, button eyes, a pink glow and
--- wisps; each pulse rings out in Exposed's colour. Boom: a powder keg strapped to its back with a sparking fuse;
+-- wisps; each pulse rings out in Exposed's colour. A dummy with both wears both. Boom: a powder keg strapped to its back with a sparking fuse;
 -- when it breaks (BlastAt) a fireball fills the blast's reach with a bang, and the keg is gone until it is repaired.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -90,7 +90,8 @@ function DecoyLook.attach(instance: Instance, model: Model, body: BasePart): () 
 	local effects = workspace:FindFirstChild("EnemyVisuals") or workspace
 	local extras: { Extra } = {}
 	local holders: { Instance } = {}
-	local looks: { [string]: boolean } = {}
+	-- Each look shown, with its pulse's reach (0 for Boom).
+	local looks: { [string]: number } = {}
 	local jabAt = -math.huge
 
 	-- A part placed by `cframe` in the torso's frame (or `on`'s), kept there.
@@ -140,8 +141,11 @@ function DecoyLook.attach(instance: Instance, model: Model, body: BasePart): () 
 		table.clear(looks)
 		local text = instance:GetAttribute(ATTR.DecoyLook)
 		if typeof(text) == "string" then
-			for _, look in string.split(text, ",") do
-				looks[look] = true
+			for _, entry in string.split(text, ",") do
+				local name, reach = string.match(entry, "^(%a+):?([%d%.]*)$")
+				if name then
+					looks[name] = tonumber(reach) or 0
+				end
 			end
 		end
 		local size = torso.Size / 2
@@ -171,15 +175,20 @@ function DecoyLook.attach(instance: Instance, model: Model, body: BasePart): () 
 					at = Vector3.new(-size.X * 0.75, size.Y * 0.7, -size.Z),
 					dir = Vector3.new(-0.4, 0.3, -1),
 				},
-				{
+				-- Off to the side of the Boom keg on its back.
+				{ on = torso, at = Vector3.new(size.X * 0.8, size.Y * 0.55, size.Z), dir = Vector3.new(0.3, 0.4, 1) },
+				-- Between the Spiked head spikes.
+				{ on = head, at = Vector3.new(-0.4, 0.6, -0.7).Unit * headRadius, dir = Vector3.new(-0.4, 0.6, -0.7) },
+				{ on = head, at = Vector3.new(0.7, -0.1, 0.7).Unit * headRadius, dir = Vector3.new(0.7, -0.1, 0.7) },
+			}
+			-- Where Spiked's front spikes aren't.
+			if not looks.Spiked then
+				table.insert(pins, {
 					on = torso,
 					at = Vector3.new(size.X * 0.75, -size.Y * 0.65, -size.Z),
 					dir = Vector3.new(0.5, -0.2, -1),
-				},
-				{ on = torso, at = Vector3.new(size.X * 0.4, size.Y * 0.2, size.Z), dir = Vector3.new(0.3, 0.4, 1) },
-				{ on = head, at = Vector3.new(-0.5, 0.7, -0.2).Unit * headRadius, dir = Vector3.new(-0.5, 0.8, -0.2) },
-				{ on = head, at = Vector3.new(0.9, 0.1, 0.3).Unit * headRadius, dir = Vector3.new(1, 0.2, 0.3) },
-			}
+				})
+			end
 			for index, pin in pins do
 				local unit = pin.dir.Unit
 				local root = facing(pin.at, unit)
@@ -270,16 +279,14 @@ function DecoyLook.attach(instance: Instance, model: Model, body: BasePart): () 
 	end
 
 	local function pulsed()
-		local radius = instance:GetAttribute(ATTR.PulseRadius)
-		if typeof(radius) ~= "number" then
-			return
-		end
 		local floor = body.Position - Vector3.new(0, body.Size.Y / 2, 0)
-		if looks.Spiked then
+		local spiked, jinxed = looks.Spiked, looks.Jinxed
+		if spiked then
 			jabAt = os.clock()
-			ring(floor, radius, SPIKE_RED, effects)
-		elseif looks.Jinxed then
-			ring(floor, radius, JINX, effects)
+			ring(floor, spiked, SPIKE_RED, effects)
+		end
+		if jinxed then
+			ring(floor, jinxed, JINX, effects)
 			Effects.burst(torso.Position, JINX, 6, 6, 0.25)
 		end
 	end

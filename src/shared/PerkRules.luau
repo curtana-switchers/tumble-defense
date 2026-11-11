@@ -850,7 +850,11 @@ function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }
 		result.gnomeAura = spec.gnomeAura or result.gnomeAura
 		result.gnomeStatus = spec.gnomeStatus or result.gnomeStatus
 		result.gnomeBlast = spec.gnomeBlast or result.gnomeBlast
-		result.decoyPulse = spec.decoyPulse or result.decoyPulse
+		if spec.decoyPulse then
+			local pulses = table.clone(result.decoyPulses or {})
+			table.insert(pulses, spec.decoyPulse)
+			result.decoyPulses = pulses
+		end
 		result.decoyBlast = spec.decoyBlast or result.decoyBlast
 		if spec.headroom then
 			result.headroom = (result.headroom or 0) + spec.headroom

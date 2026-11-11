@@ -299,30 +299,43 @@ local function step(time: number)
 			end
 			lure.dead = false
 			table.insert(lures, lure)
-			local pulse = stats.decoyPulse
+			-- Every pulse works on its own: statuses first, so a Jinxed Doll's Exposed is on before its spikes land.
+			local pulses = table.clone(stats.decoyPulses or {})
+			table.sort(pulses, function(a, b)
+				return a.status ~= nil and b.status == nil
+			end)
 			local looks = {}
-			if pulse then
-				table.insert(looks, if pulse.damage > 0 then "Spiked" else "Jinxed")
+			for _, pulse in pulses do
+				if pulse.status then
+					table.insert(looks, `Jinxed:{pulse.radius}`)
+				end
+				if pulse.damage > 0 then
+					table.insert(looks, `Spiked:{pulse.radius}`)
+				end
 			end
 			if stats.decoyBlast then
 				table.insert(looks, "Boom")
 			end
 			defense:SetAttribute(ATTR.DecoyLook, table.concat(looks, ","))
-			if pulse and time >= (nextPulse[defense] or 0) and not DefenseService.off(defense, time) then
+			if #pulses > 0 and time >= (nextPulse[defense] or 0) and not DefenseService.off(defense, time) then
 				nextPulse[defense] = time + Config.THREAD_DECOY_PULSE
 				-- Drawn only while enemies are about, so a quiet build phase stays quiet.
 				if active then
-					defense:SetAttribute(ATTR.PulseRadius, pulse.radius)
 					defense:SetAttribute(ATTR.PulseAt, time)
 				end
 				local credit = DefenseService.credit(defense)
 				for _, enemy in EnemyService.snapshot() do
 					local offset = enemy.position - body.cframe.Position
-					if Vector3.new(offset.X, 0, offset.Z).Magnitude - enemy.radius <= pulse.radius then
-						local killed = pulse.damage > 0
-							and EnemyService.hit(enemy.instance, pulse.damage, "Physical", nil, credit)
-						if not killed and pulse.status then
-							EnemyService.applyStatus(enemy.instance, pulse.status, credit)
+					local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - enemy.radius
+					for _, pulse in pulses do
+						if gap <= pulse.radius then
+							local killed = pulse.damage > 0
+								and EnemyService.hit(enemy.instance, pulse.damage, "Physical", nil, credit)
+							if killed then
+								break
+							elseif pulse.status then
+								EnemyService.applyStatus(enemy.instance, pulse.status, credit)
+							end
 						end
 					end
 				end
