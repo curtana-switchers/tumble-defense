@@ -510,9 +510,9 @@ function MatchHud.start()
 			toggleReady()
 		elseif input.KeyCode == SURRENDER_KEY and not votePanel.Visible and not ConfirmBox.isOpen() then
 			pressSurrender()
-		elseif input.KeyCode == YES_KEY and votePanel.Visible then
+		elseif input.KeyCode == YES_KEY and yesButton.Visible and votePanel.Visible then
 			castVote(true)
-		elseif input.KeyCode == NO_KEY and votePanel.Visible then
+		elseif input.KeyCode == NO_KEY and noButton.Visible and votePanel.Visible then
 			castVote(false)
 		end
 	end)
@@ -764,6 +764,11 @@ function MatchHud.start()
 			voteLabel.Text = `Yes {number(state, ATTR.SurrenderYes)}/{MatchRules.surrenderNeeded(
 				number(state, ATTR.PlayerCount)
 			)} · No {number(state, ATTR.SurrenderNo)} · {MatchRules.secondsLeft(voteEndsAt, time)}s`
+			-- The proposer's yes is already in: no buttons, just the tally.
+			local proposer = state:GetAttribute(ATTR.SurrenderBy) == player.UserId
+			yesButton.Visible, noButton.Visible = not proposer, not proposer
+			votePanel.Size =
+				UDim2.fromOffset(if proposer then VOTE_TEXT + 2 * Ui.PAD else VOTE_WIDTH, Ui.TOUCH + 2 * Ui.PAD)
 			yesButton.Text = `{Ui.key(YES_KEY.Name)}YES`
 			noButton.Text = `{Ui.key(NO_KEY.Name)}NO`
 			Ui.paint(yesButton, if vote == true then COLOR.Bad else nil)

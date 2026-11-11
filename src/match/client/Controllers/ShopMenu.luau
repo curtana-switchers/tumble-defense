@@ -15,7 +15,8 @@
 -- BuildController); a full tray refuses. Tapping a Preview (where the match sells unlocks) asks first (ConfirmBox):
 -- buy it once, or unlock it for good with Cogs into the loadout (RequestBuyUnlock); the header shows the Cogs.
 -- Loadout: swaps the weapon and traps (LoadoutSwap: Traps and Weapons subtabs, details on hover or tap, drag onto a
--- slot or tap a slot then a form) for LoadoutRules.swapCost coins, the cost on the bar's status pill; tapping a
+-- slot or tap a slot then a form) for LoadoutRules.swapCost coins; tapping a locked trap asks to unlock it for good
+-- with Cogs (same confirm, RequestBuyUnlock; elsewhere a toast sends to the lobby), the cost on the bar's status pill; tapping a
 -- slot of the bar on the Offers tab goes there with that slot picked.
 -- Refusals show a toast (Ui.toast) with the reason. It frees the cursor (CameraController.setMenuOpen) and closes
 -- on its X, C on the Loadout tab, when the build phase ends, the player walks Config.SHOP_RANGE studs from the
@@ -373,6 +374,40 @@ function ShopMenu.start()
 
 	local offerItems: { Offer } = {}
 	local buyUnlock = Remotes.get("RequestBuyUnlock")
+	-- The trap for good, for Cogs.
+	local function unlockIt(id: string, cost: number)
+		local attributes = player:GetAttributes()
+		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
+		local bought = attributes[UnlockRules.ATTR.Bought] :: number? or 0
+		local cogs = attributes[AccountRules.ATTR.Cogs] :: number? or 0
+		if UnlockRules.problem(id, unlocks, cogs, bought) == "TooPoor" then
+			deny(`Not enough Cogs · need {cost}`)
+		else
+			buyUnlock:FireServer(id)
+			Sounds.play("ShopBuy")
+			emit("Buy")
+		end
+	end
+	-- Asks before unlocking `id` for good (`lead` before the Cog price; `buyOnce`: the offer's other choice).
+	local function askUnlock(id: string, lead: string, buyOnce: (() -> ())?)
+		local attributes = player:GetAttributes()
+		local cost = UnlockRules.price(id, attributes[UnlockRules.ATTR.Bought] :: number? or 0)
+		local slots = LoadoutRules.readSlots(attributes)
+		local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheating(player))
+		local replaced = LoadoutRules.replacedSlot(slots, open)
+		local out = replaced and slots[replaced]
+		ConfirmBox.ask({
+			icon = "Cog",
+			title = ShopRules.displayName(id),
+			text = `{lead}Unlock for good: {cost} Cogs, `
+				.. (if out then `replacing {ShopRules.displayName(out)}` else "into your loadout"),
+			action = "Unlock",
+			alt = if buyOnce then { text = "Buy once", onPick = buyOnce } else nil,
+			onConfirm = function()
+				unlockIt(id, cost)
+			end,
+		})
+	end
 	local swap: LoadoutSwap.Swap
 	local bar: LoadoutBar.Bar
 
@@ -391,6 +426,14 @@ function ShopMenu.start()
 				else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
 		end,
 		sandbox = sandbox,
+		-- A locked trap: unlock it for good with Cogs, where the match sells unlocks (user 2026-11-09).
+		onLocked = function(id)
+			if player:GetAttribute(ShopRules.ATTR.SellsUnlocks) ~= true or not table.find(ShopRules.UNLOCKABLE, id) then
+				deny("Unlock it in the lobby")
+			else
+				askUnlock(id, "")
+			end
+		end,
 		onDenied = function()
 			Sounds.play("PlaceDenied")
 		end,
@@ -432,20 +475,6 @@ function ShopMenu.start()
 				emit("Buy")
 			end
 		end
-		-- The trap for good, for Cogs.
-		local function unlockIt(id: string, cost: number)
-			local attributes = player:GetAttributes()
-			local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
-			local bought = attributes[UnlockRules.ATTR.Bought] :: number? or 0
-			local cogs = attributes[AccountRules.ATTR.Cogs] :: number? or 0
-			if UnlockRules.problem(id, unlocks, cogs, bought) == "TooPoor" then
-				deny(`Not enough Cogs · need {cost}`)
-			else
-				buyUnlock:FireServer(id)
-				Sounds.play("ShopBuy")
-				emit("Buy")
-			end
-		end
 		item.button.Activated:Connect(function()
 			local attributes = player:GetAttributes()
 			local offer = ShopRules.readOffers(attributes)[index]
@@ -454,22 +483,7 @@ function ShopMenu.start()
 				buyOnce()
 				return
 			end
-			local cost = UnlockRules.price(offer.id, attributes[UnlockRules.ATTR.Bought] :: number? or 0)
-			local slots = LoadoutRules.readSlots(attributes)
-			local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheating(player))
-			local replaced = LoadoutRules.replacedSlot(slots, open)
-			local out = replaced and slots[replaced]
-			ConfirmBox.ask({
-				icon = "Cog",
-				title = ShopRules.displayName(offer.id),
-				text = `Buy once: {ShopRules.price(offer.id, offer.tier)} coins. Unlock for good: {cost} Cogs, `
-					.. (if out then `replacing {ShopRules.displayName(out)}` else "into your loadout"),
-				action = "Unlock",
-				alt = { text = "Buy once", onPick = buyOnce },
-				onConfirm = function()
-					unlockIt(offer.id, cost)
-				end,
-			})
+			askUnlock(offer.id, `Buy once: {ShopRules.price(offer.id, offer.tier)} coins. `, buyOnce)
 		end)
 		offerItems[index] = item
 	end

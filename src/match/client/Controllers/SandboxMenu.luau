@@ -552,7 +552,7 @@ function SandboxMenu.start()
 	Ui.paint(button, COLOR.Blue)
 	Ui.scaled(button)
 	local function place()
-		button.Position = UDim2.new(1, -Ui.MARGIN, 0, Ui.topRightBottom())
+		button.Position = UDim2.new(1, -Ui.MARGIN, 0, Ui.topRightBottom(true))
 	end
 	place()
 	Ui.onScale(place)
@@ -569,6 +569,8 @@ function SandboxMenu.start()
 			and player:GetAttribute(ATTR.InMatch) == true
 			and (phase == "Build" or phase == "Combat")
 		button.Visible = shown
+		-- Right-edge panels (shop preview, offer card) go below it.
+		Ui.setUnderTopRight(if shown then Ui.TOUCH + Ui.GAP else 0)
 		if not shown then
 			setOpen(false)
 		end

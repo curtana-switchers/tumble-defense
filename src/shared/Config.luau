@@ -4806,6 +4806,8 @@ Config.PERK_CARDS = 3
 -- A Dare can be taken this many times per team; each time adds its risk and its pay again.
 Config.DARE_STACKS = 3
 Config.PERK_PICK_TIME = 25
+-- Seconds after everyone (solo too) has picked before the picks are taken; a pick can still change (PerkLockAt).
+Config.PERK_LOCK_TIME = 3
 Config.THREAD_SLOTS = 3
 Config.THREAD_RARE_CHANCE = 0.3
 -- Kill blasts and hit blasts hit at most this many other enemies.

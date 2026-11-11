@@ -15,7 +15,7 @@ MatchRules.STATE_FOLDER = "MatchState"
 --   ReplicatedStorage.MatchState: Phase, PhaseEndsAt, Wave, WaveCount (waves to win), PlayerCount (incl. party
 --     members still arriving, Config.PARTY_JOIN_TIMEOUT), ReadyCount,
 --     CoreHp, CoreMaxHp, EnemiesLeft (to spawn + alive), Score (the team's, EnemyRules.killScore), Result (Types.MatchResult, set when the match ends),
---     SurrenderEndsAt (the running vote's end), SurrenderYes, SurrenderNo, SurrenderReadyAt (when a new vote may start),
+--     SurrenderEndsAt (the running vote's end), SurrenderYes, SurrenderNo, SurrenderBy (UserId of who started it; their yes is locked in), SurrenderReadyAt (when a new vote may start),
 --     BuyInDeclines (players who declined the running buy-in offer), BuyInBy (display name of who bought it),
 --     Sandbox (true in a Studio test match and the test range: LoadoutRules.pool, Config.SANDBOX_COINS; set before it replicates),
 --     Range (true in the test range, modes "Range" and "Training"; its lanes are RangeRules attributes here),
@@ -53,6 +53,7 @@ MatchRules.ATTR = table.freeze({
 	SurrenderEndsAt = "SurrenderEndsAt",
 	SurrenderYes = "SurrenderYes",
 	SurrenderNo = "SurrenderNo",
+	SurrenderBy = "SurrenderBy",
 	SurrenderReadyAt = "SurrenderReadyAt",
 	SurrenderVote = "SurrenderVote",
 	BuyInDeclines = "BuyInDeclines",
@@ -130,6 +131,12 @@ function MatchRules.perkEndsAt(
 		return endsAt
 	end
 	return if playerCount > 1 and picked > 0 then now + pickTime else 0
+end
+
+-- When the perk pick ends once everyone has picked: `lockTime` from now to change their minds (user 2026-11-11:
+-- accidental clicks), or sooner if the party timer `endsAt` runs out first.
+function MatchRules.perkLockEndsAt(endsAt: number, now: number, lockTime: number): number
+	return if endsAt > 0 then math.min(endsAt, now + lockTime) else now + lockTime
 end
 
 -- Yes votes a surrender needs: more than half the players.

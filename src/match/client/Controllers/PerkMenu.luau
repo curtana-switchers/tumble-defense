@@ -8,7 +8,9 @@
 -- card, or press 1-3 (RequestPickPerk); only a press that starts after the cards open counts; on a touch screen
 -- a tap only marks a card and a Confirm button picks it. After the pick it shows the chosen card, "Waiting for other
 -- players" and who is still picking (their PerkPicked attribute); picking another card or side changes the choice
--- until the others are done or the timer ends. A timer bar shows how long is left (a random thread is taken then) and
+-- until the timer ends: once everyone has picked (solo too) a Config.PERK_LOCK_TIME countdown shows in the title and
+-- the timer bar (PerkLockAt) before the picks are taken. When a party's timer runs out first, the server picks a
+-- random thread for whoever hasn't (PerkChoice) and it shows as their pick, changeable in that countdown. A timer bar shows how long is left (a random thread is taken then) and
 -- how many have picked; the bottom row lists the player's perks. Nothing is sold here (2026-11-04 review). A card's
 -- lines stack from its top and are cut at its bottom on a short screen. Holding a card shows all of it (IconTips; the
 -- hold doesn't pick it).
@@ -507,6 +509,13 @@ function PerkMenu.start()
 		if chosen and not picked and os.clock() - chosenAt > PICK_CONFIRM_TIME then
 			chosen = nil
 		end
+		-- A pick made for this player (the party timer ran out): show it as theirs, its side face up.
+		local serverChoice = player:GetAttribute(PERK.PerkChoice)
+		if picked and chosen == nil and typeof(serverChoice) == "number" and dealt[math.abs(serverChoice)] then
+			local index = math.abs(serverChoice)
+			chosen, chosenBack, chosenAt = index, serverChoice < 0, os.clock()
+			flipped[index] = serverChoice < 0
+		end
 		local wave = state:GetAttribute(ATTR.Wave) :: number? or 0
 		local current = #dealt > 0 and dealtWave == wave
 		local done = picked or chosen ~= nil
@@ -519,9 +528,16 @@ function PerkMenu.start()
 		if marked and current then
 			markedCard = shownOn(marked)
 		end
+		-- Everyone has picked: the picks are taken at PerkLockAt, until then any can change.
+		local lockAt = state:GetAttribute(PERK.PerkLockAt) :: number? or 0
+		local lockLeft = if lockAt > 0 then math.max(0, lockAt - workspace:GetServerTimeNow()) else nil
 		title.Text = if markedCard
 			then `Tap Confirm to pick {Config.PERKS[markedCard.perk].displayName}`
+			elseif chosenCard and lockLeft then `Locking in {Config.PERKS[chosenCard.perk].displayName} in {math.ceil(
+				lockLeft
+			)}... Pick another to change it`
 			elseif chosenCard then `You picked {Config.PERKS[chosenCard.perk].displayName}! Pick another to change it`
+			elseif done and lockLeft then `Locking in picks in {math.ceil(lockLeft)}...`
 			elseif done then "Waiting for other players"
 			else `Round {wave} cleared! Pick a thread, or flip a card for its Dare`
 		local hasCards = current and (chosen ~= nil or not picked)
@@ -609,8 +625,11 @@ function PerkMenu.start()
 		local endsAt = state:GetAttribute(ATTR.PhaseEndsAt) :: number? or 0
 		local picks = state:GetAttribute(PERK.PerkPicks) :: number? or 0
 		local players = state:GetAttribute(ATTR.PlayerCount) :: number? or 0
-		trough.Visible = players > 1
-		if endsAt > 0 then
+		trough.Visible = players > 1 or lockLeft ~= nil
+		if lockLeft then
+			fill.Size = UDim2.fromScale(math.clamp(lockLeft / Config.PERK_LOCK_TIME, 0, 1), 1)
+			timerLabel.Text = `Locking in · {math.ceil(lockLeft)}s`
+		elseif endsAt > 0 then
 			local left = math.max(0, endsAt - workspace:GetServerTimeNow())
 			fill.Size = UDim2.fromScale(math.clamp(left / Config.PERK_PICK_TIME, 0, 1), 1)
 			timerLabel.Text = `{math.ceil(left)}s · Picked {picks}/{players}`

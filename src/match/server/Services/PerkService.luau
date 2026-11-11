@@ -65,6 +65,8 @@ local function show(player: Player, holder: Holder)
 	)
 	player:SetAttribute(ATTR.PerkOffers, if #holder.offers > 0 then PerkRules.encodeCards(holder.offers) else nil)
 	player:SetAttribute(ATTR.PerkPicked, if holder.picked then true else nil)
+	local choice = if holder.picked then holder.choice else nil
+	player:SetAttribute(ATTR.PerkChoice, if choice then (if holder.choiceBack then -choice else choice) else nil)
 end
 
 -- Gives `player` no perks yet, or `set`, the ones they had before (rejoining).
@@ -187,6 +189,18 @@ function PerkService.deal(players: { Player })
 	end
 end
 
+-- The party timer ran out: anyone who hasn't picked gets a random thread of theirs as their choice (never a Dare),
+-- shown on their cards so they can still change it in the lock-in countdown (user 2026-11-11).
+function PerkService.autoPick(players: { Player })
+	for _, player in players do
+		local holder = holders[player]
+		if holder and not holder.picked and #holder.offers > 0 then
+			holder.choice, holder.choiceBack, holder.picked = random:NextInteger(1, #holder.offers), false, true
+			show(player, holder)
+		end
+	end
+end
+
 -- How many of `players` have picked (or had nothing to pick) this round.
 function PerkService.pickedCount(players: { Player }): number
 	local count = 0
@@ -199,7 +213,7 @@ function PerkService.pickedCount(players: { Player }): number
 	return count
 end
 
--- Ends the round's picks: each player takes the card they chose, anyone who didn't (or whose choice no longer fits) a
+-- Ends the round's picks: each player takes the card they chose (`autoPick` chose for the late ones), anyone who didn't (or whose choice no longer fits) a
 -- random thread of theirs that still fits (never a Dare). A chosen Dare whose stacks teammates filled first falls back
 -- to that card's thread.
 function PerkService.finish(players: { Player })

@@ -7,8 +7,9 @@
 -- at the wave's start (and the checkpoint gates, CheckpointService) and retries the wave after a fresh build
 -- phase; the offer running out loses. Each checkpoint gate standing at a wave's clear pays Config.CHECKPOINT.holdCoins.
 -- Each won round but the last opens the Perk phase: every player picks a perk card (PerkService) before the
--- next build phase, which starts once all have picked or, in a party, Config.PERK_PICK_TIME after the first pick
--- (MatchRules.perkEndsAt; a perk product's purchase prompt adds some). Everyone ready drops the build timer to 3-2-1.
+-- next build phase, which starts Config.PERK_LOCK_TIME after all have picked (MatchRules.perkLockEndsAt). In a
+-- party the rest have Config.PERK_PICK_TIME after the first pick (MatchRules.perkEndsAt; a perk product's purchase
+-- prompt adds some), then get a random thread (PerkService.autoPick) they can change in that same countdown. Everyone ready drops the build timer to 3-2-1.
 -- A Survival run plays its difficulty's waves (MatchRules.waveCount; setup.difficulty) with its enemy HP. A full
 -- boss leads every 10th wave and its Mini the wave 2 before (BossRules.waveBoss), the three bosses in order, then a
 -- random one each 10 waves (BossRules.forBlock, bossAt; BossService), announced in the build phase before (BossNext).
@@ -355,8 +356,9 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 end
 
 -- Opens (endsAt > 0) or closes the surrender vote, clearing every vote.
-local function setVote(endsAt: number)
+local function setVote(endsAt: number, by: Player?)
 	match.surrenderEndsAt = endsAt
+	state:SetAttribute(ATTR.SurrenderBy, if by then by.UserId else nil)
 	state:SetAttribute(ATTR.SurrenderEndsAt, endsAt)
 	state:SetAttribute(ATTR.SurrenderReadyAt, match.surrenderReadyAt)
 	for _, player in match.players do
@@ -751,12 +753,23 @@ local function step()
 		local picked = PerkService.pickedCount(match.players)
 		state:SetAttribute(PerkRules.ATTR.PerkPicks, picked)
 		local endsAt = MatchRules.perkEndsAt(match.phaseEndsAt, picked, headcount(), time, Config.PERK_PICK_TIME)
+		-- Everyone picked: a short countdown to change their minds before the picks are taken.
+		local everyone = picked >= #match.players
+		if not everyone and endsAt > 0 and time >= endsAt then
+			-- The party timer ran out: the late ones get a random thread, then the same countdown to change it.
+			PerkService.autoPick(match.players)
+			everyone = true
+			endsAt = time + Config.PERK_LOCK_TIME
+		elseif everyone then
+			endsAt = MatchRules.perkLockEndsAt(endsAt, time, Config.PERK_LOCK_TIME)
+		end
+		state:SetAttribute(PerkRules.ATTR.PerkLockAt, if everyone then endsAt else nil)
 		if endsAt ~= match.phaseEndsAt then
 			match.phaseEndsAt = endsAt
 			state:SetAttribute(ATTR.PhaseEndsAt, endsAt)
 		end
-		local timedOut = endsAt > 0 and time >= endsAt
-		if picked >= #match.players or timedOut then
+		if endsAt > 0 and time >= endsAt then
+			state:SetAttribute(PerkRules.ATTR.PerkLockAt, nil)
 			PerkService.finish(match.players)
 			setPhase("Build", 0)
 		end
@@ -1033,7 +1046,10 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 				return
 			end
 			print(`[MatchService] {player.Name} started a surrender vote`)
-			setVote(now() + Config.SURRENDER_VOTE_TIME)
+			setVote(now() + Config.SURRENDER_VOTE_TIME, player)
+		elseif state:GetAttribute(ATTR.SurrenderBy) == player.UserId then
+			-- Proposing counts as your yes and stays one.
+			return
 		end
 		player:SetAttribute(ATTR.SurrenderVote, yes :: boolean)
 		refreshVote()

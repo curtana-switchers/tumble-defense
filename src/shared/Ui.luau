@@ -831,10 +831,16 @@ function Ui.topRight(): Frame
 	return bar
 end
 
+-- Panel pixels taken right under the top right bar by a button there (the Testing Range's TESTING).
+local underTopRight = 0
+function Ui.setUnderTopRight(height: number)
+	underTopRight = height
+end
+
 -- How far down from the safe area's top the top right bar reaches, in screen pixels (panels on the right edge
--- go below it; `onScale` says when it changes).
-function Ui.topRightBottom(): number
-	return Ui.MARGIN + Ui.TOUCH * scale + Ui.GAP
+-- go below it; `onScale` says when it changes), plus what sits right under it (setUnderTopRight) unless `barOnly`.
+function Ui.topRightBottom(barOnly: boolean?): number
+	return Ui.MARGIN + (Ui.TOUCH + (if barOnly then 0 else underTopRight)) * scale + Ui.GAP
 end
 
 export type Tile = {
