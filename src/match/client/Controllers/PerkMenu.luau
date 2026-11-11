@@ -2,17 +2,19 @@
 -- The perk card pick (phase Perk), full screen (phone-first, Ui.fullScreen): the threads PerkService dealt this player
 -- (PerkOffers) as trading cards, each with its rarity (Common or Rare: the ribbon, rim and colour), what it goes on and
 -- its slots, a picture, a big number, a plain sentence and the numbers it changes on that item, before and after.
--- Touch screens and short ones get horizontal cards; a mouse with room gets vertical trading cards.
--- Each card's Flip button turns it over to the Dare on its back (PerkBacks) and back again; a card with no Dare left
--- has no button (a Dare the team already holds shows how many times). A pick takes the side showing. Click or tap a
--- card, or press 1-3 (RequestPickPerk); only a press that starts after the cards open counts; on a touch screen
--- a tap only marks a card and a Confirm button picks it. After the pick it shows the chosen card, "Waiting for other
+-- Every card is CARD_ASPECT (5:3, playtest 2026-11-09) at every screen size, as wide as the window allows (or as
+-- tall); bigger cards show more of their rows. The window fills the screen like the other full-screen menus.
+-- The Flip button under each card turns it over to the Dare on its back (PerkBacks) and back again; a card with no
+-- Dare left has none (a Dare the team already holds shows how many times). A pick takes the side showing. Click or
+-- tap a card, or press 1-3 (RequestPickPerk); only a press that starts after the cards open counts; on a touch
+-- screen a tap only marks a card and a Confirm button beside its Flip picks it. After the pick it shows the chosen card, "Waiting for other
 -- players" and who is still picking (their PerkPicked attribute); picking another card or side changes the choice
 -- until the timer ends: once everyone has picked (solo too) a Config.PERK_LOCK_TIME countdown shows in the title and
 -- the timer bar (PerkLockAt) before the picks are taken. When a party's timer runs out first, the server picks a
 -- random thread for whoever hasn't (PerkChoice) and it shows as their pick, changeable in that countdown. A timer bar shows how long is left (a random thread is taken then) and
--- how many have picked; the bottom row lists the player's perks. Nothing is sold here (2026-11-04 review). A card's
--- lines stack from its top and are cut at its bottom on a short screen. Holding a card shows all of it (IconTips; the
+-- how many have picked; the bottom row lists the player's perks when there's room for it under the cards (not on a
+-- phone). Nothing is sold here (2026-11-04 review). A card's
+-- lines stack from its top and are cut at its bottom on a small card. Holding a card shows all of it (IconTips; the
 -- hold doesn't pick it).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -50,18 +52,15 @@ local TITLE_HEIGHT = 24
 local TIMER_HEIGHT = 18
 local CARDS_Y = TITLE_Y + TITLE_HEIGHT + TIMER_HEIGHT + 8
 local RIBBON = 24
--- The horizontal card's picture, and how much of a vertical card's height its picture takes.
+-- A card's picture.
 local ART = 40
-local ART_VERTICAL = 0.3
--- The Flip button: down the right of a horizontal card, across the bottom of a vertical one.
-local FLIP = 46
--- A vertical card's width over its height, and the least height that gets vertical cards.
-local VERTICAL_ASPECT = 0.72
-local VERTICAL_MIN_HEIGHT = 250
+-- A card's height over its width (5:3).
+local CARD_ASPECT = 3 / 5
+-- The window's biggest size, in panel pixels: the default full-screen cap, without its spacer (so it reaches as high
+-- as the other full-screen menus).
+local MOST = Vector2.new(980, 560)
 -- Room kept at a card's bottom for its "…".
 local MORE_HEIGHT = 18
--- The touch screen's Confirm button, at the bottom row's right end.
-local CONFIRM_WIDTH = 150
 -- Half a flip, seconds.
 local FLIP_TIME = 0.1
 
@@ -96,7 +95,6 @@ type CardView = {
 	-- Its place from the last layout, to come back to after a flip.
 	place: UDim2,
 	size: UDim2,
-	vertical: boolean,
 }
 
 local PerkMenu = {}
@@ -160,8 +158,8 @@ local function makeCard(panel: Frame, index: number): CardView
 	more.Size = UDim2.fromOffset(30, MORE_HEIGHT)
 	more.TextColor3 = COLOR.Brass
 	more.TextXAlignment = Enum.TextXAlignment.Right
-	local flip = Ui.button(button, "Flip", "Flip")
-	Ui.text(flip, "Small")
+	-- Under the card, in the window (so it isn't squeezed by a flip and a press on it never picks the card).
+	local flip = Ui.button(panel, `Flip{index}`, "Flip")
 	return {
 		button = button,
 		more = more,
@@ -178,38 +176,15 @@ local function makeCard(panel: Frame, index: number): CardView
 		rows = rows,
 		place = UDim2.new(),
 		size = UDim2.new(),
-		vertical = false,
 	}
 end
 
--- A card's insides for `width` x `height`, sideways (phones) or as a tall trading card.
-local function arrange(view: CardView, width: number, height: number, vertical: boolean)
+-- A card's insides, laid out once (they stretch with the card): the picture with the name and what it goes on beside
+-- it, then the big number, the sentence and the rows, cut at the card's bottom.
+local function arrange(view: CardView)
 	local pad = Ui.PAD
 	local top = RIBBON + 4
-	if vertical then
-		local artHeight = math.floor(height * ART_VERTICAL)
-		local artWidth = math.min(width - 2 * pad, artHeight * 1.6)
-		view.art.Position = UDim2.new(0.5, -artWidth / 2, 0, top)
-		view.art.Size = UDim2.fromOffset(artWidth, artHeight)
-		local y = top + artHeight + 4
-		for _, entry in { { view.name, 24 }, { view.target, 18 }, { view.big, 34 } } :: { { any } } do
-			local label = entry[1] :: TextLabel
-			label.Position = UDim2.fromOffset(pad, y)
-			label.Size = UDim2.new(1, -2 * pad, 0, entry[2])
-			label.TextXAlignment = Enum.TextXAlignment.Center
-			y += entry[2]
-		end
-		view.line.Position = UDim2.fromOffset(pad, y)
-		view.line.Size = UDim2.new(1, -2 * pad, 0, 36)
-		view.line.TextXAlignment = Enum.TextXAlignment.Center
-		view.rows.frame.Position = UDim2.fromOffset(pad, y + 38)
-		view.rows.frame.Size = UDim2.new(1, -2 * pad, 0, 0)
-		view.flip.Position = UDim2.new(0, pad, 1, -FLIP - pad)
-		view.flip.Size = UDim2.new(1, -2 * pad, 0, FLIP)
-		view.more.Position = UDim2.new(1, -pad, 1, -FLIP - pad)
-		return
-	end
-	local right = FLIP + pad
+	local right = pad
 	view.art.Position = UDim2.fromOffset(pad, top)
 	view.art.Size = UDim2.fromOffset(ART, ART)
 	local besideX = pad + ART + Ui.GAP
@@ -227,8 +202,6 @@ local function arrange(view: CardView, width: number, height: number, vertical: 
 	view.line.TextXAlignment = Enum.TextXAlignment.Left
 	view.rows.frame.Position = UDim2.fromOffset(pad, top + ART + 66)
 	view.rows.frame.Size = UDim2.new(1, -pad - right, 0, 0)
-	view.flip.Position = UDim2.new(1, -FLIP - 4, 0, RIBBON + 4)
-	view.flip.Size = UDim2.new(0, FLIP, 1, -RIBBON - 8)
 	view.more.Position = UDim2.new(1, -right, 1, 0)
 end
 
@@ -320,7 +293,9 @@ function PerkMenu.start()
 	title.TextColor3 = COLOR.Coin
 	local cards: { CardView } = {}
 	for index = 1, MAX_CARDS do
-		table.insert(cards, makeCard(panel, index))
+		local view = makeCard(panel, index)
+		arrange(view)
+		table.insert(cards, view)
 	end
 	local waiting = Ui.label(panel, "Waiting", nil, "Heading")
 	local trough, fill, timerLabel = Ui.bar(panel, "Timer")
@@ -338,50 +313,56 @@ function PerkMenu.start()
 	Ui.paint(confirm, COLOR.Good)
 	confirm.Visible = false
 
-	-- Lays the panel out (`size` panel pixels) for `count` cards: vertical trading cards with a mouse and room, else
-	-- horizontal ones.
-	local size = Vector2.new(736, 276)
+	-- Lays the panel out (`size` panel pixels) for `count` 5:3 cards in a row, each with its Flip button under it: as
+	-- wide as the window allows, or as tall when that's shorter. The bottom row (the player's perks) shows only when
+	-- the cards have their full width with room to spare; the cards and Flips sit in the middle of what's left.
+	local size = Vector2.new(736, 268)
 	local laidOut = 0
+	-- Whether the bottom row has room.
+	local rowRoom = false
 	local function layout(count: number)
 		laidOut = count
 		local width = size.X
-		local rowY = size.Y - Ui.PAD - Ui.TOUCH
-		local cardHeight = rowY - Ui.GAP - CARDS_Y
+		local flipRow = Ui.GAP + Ui.TOUCH
+		local bottomRow = Ui.GAP + Ui.TOUCH
+		local free = size.Y - CARDS_Y - Ui.PAD - flipRow
+		local cardWidth = (width - 2 * Ui.PAD - (count - 1) * Ui.GAP) / count
+		local cardHeight = cardWidth * CARD_ASPECT
+		rowRoom = cardHeight + bottomRow <= free
+		if not rowRoom then
+			cardHeight = math.min(cardHeight, free)
+			cardWidth = cardHeight / CARD_ASPECT
+		end
+		cardWidth, cardHeight = math.floor(cardWidth), math.floor(cardHeight)
+		local block = if rowRoom then free - bottomRow else free
+		local cardsY = CARDS_Y + math.floor((block - cardHeight) / 2)
 		trough.Size = UDim2.fromOffset(width - 2 * Ui.PAD, TIMER_HEIGHT)
+		local rowWidth = count * cardWidth + (count - 1) * Ui.GAP
 		for index, view in cards do
-			local vertical = not Ui.touchOnly() and cardHeight >= VERTICAL_MIN_HEIGHT
-			local each = (width - 2 * Ui.PAD - (count - 1) * Ui.GAP) / count
-			local cardWidth = if vertical then math.min(each, cardHeight * VERTICAL_ASPECT) else each
-			local rowWidth = count * cardWidth + (count - 1) * Ui.GAP
-			local x = (width - rowWidth) / 2 + (index - 1) * (cardWidth + Ui.GAP)
-			view.place = UDim2.fromOffset(x, CARDS_Y)
+			local x = math.floor((width - rowWidth) / 2 + (index - 1) * (cardWidth + Ui.GAP))
+			view.place = UDim2.fromOffset(x, cardsY)
 			view.size = UDim2.fromOffset(cardWidth, cardHeight)
 			view.button.Position, view.button.Size = view.place, view.size
-			view.vertical = vertical
-			arrange(view, cardWidth, cardHeight, vertical)
+			view.flip.Position = UDim2.fromOffset(x, cardsY + cardHeight + Ui.GAP)
+			view.flip.Size = UDim2.fromOffset(cardWidth, Ui.TOUCH)
 		end
 		waiting.Position = UDim2.fromOffset(Ui.PAD, CARDS_Y)
-		waiting.Size = UDim2.fromOffset(width - 2 * Ui.PAD, cardHeight)
-		-- The perks line, and the hint or who is still picking over it, clear of Confirm.
-		local lineWidth = width - 2 * Ui.PAD - (if Ui.touchOnly() then CONFIRM_WIDTH + Ui.GAP else 0)
+		waiting.Size = UDim2.fromOffset(width - 2 * Ui.PAD, block)
+		-- The perks line, and the hint or who is still picking over it.
+		local rowY = size.Y - Ui.PAD - Ui.TOUCH
+		local lineWidth = width - 2 * Ui.PAD
 		hint.Position = UDim2.fromOffset(Ui.PAD, rowY)
 		hint.Size = UDim2.fromOffset(lineWidth, Ui.TOUCH / 2)
 		owned.Position = UDim2.fromOffset(Ui.PAD, rowY + Ui.TOUCH / 2)
 		owned.Size = UDim2.fromOffset(lineWidth, Ui.TOUCH / 2)
 		stillPicking.Position = UDim2.fromOffset(Ui.PAD, rowY)
 		stillPicking.Size = UDim2.fromOffset(lineWidth, Ui.TOUCH / 2)
-		confirm.Position = UDim2.fromOffset(width - Ui.PAD - CONFIRM_WIDTH, rowY)
-		confirm.Size = UDim2.fromOffset(CONFIRM_WIDTH, Ui.TOUCH)
 	end
 	Ui.fullScreen(panel, function(room)
 		size = room
 		layout(laidOut)
-	end)
+	end, MOST)
 	layout(Config.PERK_CARDS)
-	-- A mouse plugged into a phone (or the reverse) switches the cards' shape.
-	Ui.onLayout(function()
-		layout(laidOut)
-	end)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -545,13 +526,26 @@ function PerkMenu.start()
 		if count ~= laidOut then
 			layout(count)
 		end
-		hint.Visible = hasCards and not done
+		hint.Visible = rowRoom and hasCards and not done
+		owned.Visible = rowRoom
 		confirm.Visible = markedCard ~= nil and hasCards
 		for index, view in cards do
 			local card, onBack = shownOn(index)
 			view.button.Visible = hasCards and card ~= nil
+			view.flip.Visible = view.button.Visible and backs[index] ~= nil
 			if not card or not hasCards then
 				continue
+			end
+			-- Under the marked card, Confirm shares the row with Flip (or takes it).
+			local under = view.place + UDim2.fromOffset(0, view.size.Y.Offset + Ui.GAP)
+			local width = view.size.X.Offset
+			local half = math.floor((width - Ui.GAP) / 2)
+			local confirming = confirm.Visible and marked == index
+			view.flip.Size = UDim2.fromOffset(if confirming then half else width, Ui.TOUCH)
+			if confirming then
+				local beside = if view.flip.Visible then width - half else 0
+				confirm.Position = under + UDim2.fromOffset(beside, 0)
+				confirm.Size = UDim2.fromOffset(width - beside, Ui.TOUCH)
 			end
 			local stats = Config.PERKS[card.perk]
 			local target, slot = describe(card, set, weapon, dares)
@@ -579,21 +573,17 @@ function PerkMenu.start()
 			view.big.Text = stats.big or "DARE"
 			view.big.TextColor3 = if onBack then COLOR.Warn else COLOR.Coin
 			view.line.Text = stats.line
-			-- A short card's back has no room for both: its costs and pay are the Dare's numbers.
-			local compact = onBack and not view.vertical
-			view.big.Visible = not compact
-			view.line.Visible = not compact
-			if not view.vertical then
-				view.rows.frame.Position = UDim2.fromOffset(Ui.PAD, RIBBON + 4 + ART + (if compact then 2 else 66))
-			end
+			-- A Dare's back shows its costs and pay (its numbers) in place of the big number and sentence.
+			view.big.Visible = not onBack
+			view.line.Visible = not onBack
+			view.rows.frame.Position = UDim2.fromOffset(Ui.PAD, RIBBON + 4 + ART + (if onBack then 2 else 66))
 			local all, shown = cardRows(card, set, weapon)
 			shownRows[index] = all
 			view.rows.set(shown)
 			local bottom = view.button.AbsolutePosition.Y + view.button.AbsoluteSize.Y
 			view.more.Visible = view.rows.fit(bottom - view.more.AbsoluteSize.Y)
 			-- The Flip button says what's on the other side.
-			view.flip.Visible = backs[index] ~= nil
-			view.flip.Text = if onBack then "Back" else "Flip\nDare"
+			view.flip.Text = if onBack then "Flip back" else "Flip to Dare"
 			Ui.paint(view.flip, if onBack then COLOR.WoodLight else COLOR.Bad)
 			-- The marked or chosen side gets the bright rim and the others fade.
 			local isMarked = marked == index
@@ -619,7 +609,7 @@ function PerkMenu.start()
 			end
 			table.sort(names)
 		end
-		stillPicking.Visible = #names > 0
+		stillPicking.Visible = rowRoom and #names > 0
 		stillPicking.Text = `Still picking: {table.concat(names, ", ")}`
 		-- No timer solo; in a party it starts at the first pick (MatchRules.perkEndsAt).
 		local endsAt = state:GetAttribute(ATTR.PhaseEndsAt) :: number? or 0
