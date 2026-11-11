@@ -161,7 +161,7 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | | Snare ✓ | F | trap | Roots 1 enemy; heavy ones only Staggered |
 | | Bramble Bed ✓ | F | trap | Spreading brambles: area Rooted; large enemies only Staggered |
 | | Jinx Sigil ✓ | F/W/C | trap | Little damage; each enemy hit gets the next of Weakened, Exposed, Hushed, until a Hex thread fixes it to one |
-| | Lodestone Rune ✓ | F | trap | Pulls enemies to its center; low damage, no slow |
+| | Lodestone Rune ✓ | F | trap | Pulls enemies toward its center, weaker further out; low damage, no slow |
 | Mechanical | Thornwheel ✓ | W | trap | Spinning thorny wheel: sustained contact damage |
 | | Swinging Log ✓ | C | trap | Swings across the lane on an interval |
 | | Chakram Launcher ✓ | W | trap | Chakram flies through enemies and comes back (can hit twice) |

@@ -586,6 +586,8 @@ export type DefenseStats = {
 	knockback: number,
 	lift: number,
 	push: PushMode,
+	-- "Inward" only: share of the pull lost at the edge of its reach, less toward the middle (Lodestone Rune).
+	pullFalloff: number?,
 	status: StatusId?,
 	-- Instead of `status`: each enemy hit gets the next of these in turn (Jinx Sigil).
 	statusCycle: { StatusId }?,
@@ -607,8 +609,10 @@ export type DefenseStats = {
 	-- Walk speed multiplier and share of damage taken off for players in it (War Banner).
 	speedBuff: number?,
 	resistBuff: number?,
-	-- Draws its zone on the ground all the time, for players to see where its effect ends (War Banner).
-	showsArea: boolean?,
+	-- Draws its zone on the ground all the time, for players to see where its effect ends: "Players" for an aura on
+	-- players (War Banner, a solid rim in its colour), "Defenses" for one on other traps (Mana Crystal, a dashed rim
+	-- in Config.DEFENSE_AREA_COLOR).
+	showsArea: ("Players" | "Defenses")?,
 	-- Share of the cooldown of traps and towers in it cut (Mana Crystal).
 	cooldownCut: number?,
 	-- Enemies it tags per wave, and the coins each pays when killed (Bounty Board).

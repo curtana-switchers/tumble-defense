@@ -154,7 +154,10 @@ function DefenseRules.pushVelocity(
 			direction = flat(body.LookVector)
 		end
 	elseif defense.push == "Inward" then
-		return DefenseRules.skidTo(position, zone.cframe.Position, defense.knockback)
+		-- Weaker the further out: up to `pullFalloff` of the pull lost at the edge of its reach.
+		local gap = flat(zone.cframe.Position - position).Magnitude
+		local falloff = (defense.pullFalloff or 0) * math.clamp(gap / math.max(defense.reach, 1), 0, 1)
+		return DefenseRules.skidTo(position, zone.cframe.Position, defense.knockback * (1 - falloff))
 	else
 		return Vector3.zero
 	end

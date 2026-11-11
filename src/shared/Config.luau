@@ -463,6 +463,9 @@ Config.AURAS = {
 } :: { [Types.AuraId]: Types.AuraStats }
 -- Seconds between aura updates (who is in which aura).
 Config.AURA_TICK = 0.25
+-- The dashed rim of an aura on other traps drawn on the ground (`showsArea` "Defenses", Mana Crystal), unlike
+-- the solid rim in its own colour of one on players (War Banner).
+Config.DEFENSE_AREA_COLOR = Color3.fromRGB(70, 225, 215)
 
 -- Elite (EnemyRules.elite, any kind): its body is `size` times bigger, it has `hp` times the HP, pays `coins`
 -- times the reward, deals `coreDamage` times the Core damage and resists `ccResist` of every crowd control
@@ -1075,7 +1078,8 @@ Config.DEFENSES = {
 			{ cost = 270, damage = 12, cooldown = 5 },
 		},
 	},
-	-- Drags everyone in reach to its middle, where splash and other floor traps wait. Little damage, no slow.
+	-- Drags everyone in reach toward its middle, where splash and other floor traps wait: the pull weakens with
+	-- distance (`pullFalloff` of it lost at the edge of reach). Little damage, no slow.
 	LodestoneRune = {
 		displayName = "Lodestone Rune",
 		order = 10.3,
@@ -1088,20 +1092,21 @@ Config.DEFENSES = {
 		cost = 150,
 		size = 2,
 		height = 0.4,
-		reach = 5,
+		reach = 8,
 		color = Color3.fromRGB(140, 90, 215),
 		cooldown = 3.5,
 		windup = 0.25,
 		damage = 4,
-		knockback = 50,
+		knockback = 85,
+		pullFalloff = 0.45,
 		lift = 0,
 		push = "Inward",
 		sound = "LodestoneHum",
 		shot = "Flare",
 		upgrades = {
 			{ cost = 105, damage = 7 },
-			{ cost = 160, reach = 6, knockback = 55 },
-			{ cost = 240, damage = 10, cooldown = 2.8, knockback = 60 },
+			{ cost = 160, reach = 10, knockback = 95 },
+			{ cost = 240, damage = 10, cooldown = 2.8, knockback = 105 },
 		},
 	},
 	-- Sends out gnomes for its Contract (SummonService).
@@ -1121,19 +1126,19 @@ Config.DEFENSES = {
 		color = Color3.fromRGB(190, 75, 60),
 		cooldown = 16,
 		windup = 0,
-		damage = 7,
+		damage = 10,
 		knockback = 0,
 		lift = 0,
 		push = "None",
 		sound = "GnomeHorn",
 		shot = "Pulse",
 		contracts = true,
-		gnomeHp = 60,
+		gnomeHp = 80,
 		gnomeLife = 18,
 		upgrades = {
-			{ cost = 130, damage = 10, gnomeHp = 85 },
+			{ cost = 130, damage = 13, gnomeHp = 105 },
 			{ cost = 190, reach = 17, gnomeLife = 22 },
-			{ cost = 280, damage = 14, gnomeHp = 120 },
+			{ cost = 280, damage = 17, gnomeHp = 140 },
 		},
 	},
 	-- Enemies stop to hit it and archers aim at it until it breaks.
@@ -1299,8 +1304,8 @@ Config.DEFENSES = {
 		cost = 170,
 		size = 2,
 		height = 1.5,
-		-- Past the widest pit (12 studs): from the wall behind one it grabs enemies on the far side.
-		reach = 14,
+		-- Well past the widest pit (12 studs): from the wall behind one it grabs enemies across it and beyond.
+		reach = 28,
 		color = Color3.fromRGB(120, 130, 150),
 		cooldown = 4,
 		windup = 0.2,
@@ -1317,7 +1322,7 @@ Config.DEFENSES = {
 		shot = "Claw",
 		upgrades = {
 			{ cost = 120, damage = 65 },
-			{ cost = 170, reach = 16, cooldown = 3.5 },
+			{ cost = 170, reach = 32, cooldown = 3.5 },
 			{ cost = 260, damage = 90, cooldown = 3 },
 		},
 	},
@@ -1629,11 +1634,11 @@ Config.DEFENSES = {
 		shot = "Pulse",
 		speedBuff = 1.2,
 		resistBuff = 0.15,
-		showsArea = true,
+		showsArea = "Players",
 		upgrades = {
-			{ cost = 90, speedBuff = 1.25 },
-			{ cost = 130, resistBuff = 0.2 },
-			{ cost = 190, speedBuff = 1.3, resistBuff = 0.25, reach = 14 },
+			{ cost = 90, speedBuff = 1.25, reach = 12.5 },
+			{ cost = 130, resistBuff = 0.2, reach = 14 },
+			{ cost = 190, speedBuff = 1.3, resistBuff = 0.25, reach = 16 },
 		},
 	},
 	-- Tags the first enemies to pass it each wave: killing one pays extra coins (elites more, Config.SUPPORT).
@@ -1692,6 +1697,7 @@ Config.DEFENSES = {
 		shot = "Pulse",
 		headroom = 12,
 		cooldownCut = 0.1,
+		showsArea = "Defenses",
 		upgrades = {
 			{ cost = 100, cooldownCut = 0.13 },
 			{ cost = 150, reach = 13 },
@@ -1747,7 +1753,8 @@ Config.SUPPORT = table.freeze({ crystalFalloff = 0.5, bountyElite = 3, bountyWav
 -- Summons: `tick` seconds per step, `teamCap` gnomes out for the team, `contractWait` seconds to pick before
 -- `defaultContract`, gnome `speed` and `gnomeRadius`, `spawnGap` studs from the Hut's side, `jinxedAfter` how much
 -- further a Jinxer looks for an enemy without its status. A boss stands for a Lure `bossHold` seconds, then ignores
--- Lures for `bossGap`.
+-- Lures for `bossGap`. Every blow on a gnome loses `block` damage (at least `blockFloor` gets through), so the
+-- small, quick hitters (Goblins) barely scratch them while Ogres still crush them (user 2026-11-09).
 Config.SUMMON = table.freeze({
 	tick = 0.25,
 	teamCap = 8,
@@ -1758,6 +1765,8 @@ Config.SUMMON = table.freeze({
 	gnomeRadius = 1,
 	spawnGap = 2,
 	jinxedAfter = 1000,
+	block = 3,
+	blockFloor = 1,
 	bossHold = 2.5,
 	bossGap = 10,
 })
@@ -1768,7 +1777,7 @@ local CONTRACTS: { [string]: Types.ContractStats } = {
 		count = 2,
 		hp = 1,
 		damage = 1,
-		interval = 0.9,
+		interval = 1,
 		reach = 3,
 		walks = true,
 		stops = true,
@@ -1778,7 +1787,7 @@ local CONTRACTS: { [string]: Types.ContractStats } = {
 		line = "1 fragile gnome, steady shots",
 		count = 1,
 		hp = 0.6,
-		damage = 2.5,
+		damage = 2,
 		interval = 1.1,
 		walks = false,
 		stops = false,

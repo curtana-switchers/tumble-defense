@@ -640,7 +640,7 @@ function DefenseService.strike(
 	end
 	local velocity = DefenseRules.pushVelocity(stats, body, zone, enemy.position)
 	if velocity.Magnitude > 0 then
-		EnemyService.knock(enemy.instance, velocity, credit)
+		EnemyService.knock(enemy.instance, velocity, credit, stats.push == "Inward")
 	end
 end
 

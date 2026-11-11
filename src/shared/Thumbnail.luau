@@ -21,10 +21,11 @@ local VIEWS: { [string]: Vector3 } = {
 	Ceiling = Vector3.new(0.55, -0.2, -1).Unit,
 }
 local WEAPON_VIEW = Vector3.new(1, 0.25, 0.15).Unit
--- How a floor-built trap turns to show its surface: a wall trap's +Y toward the camera, a ceiling trap's down.
+-- How a floor-built trap turns to show its surface: a wall trap's +Y toward the camera with its top (-Z) up, as
+-- placed (BuildRules.placedRotation), a ceiling trap's down.
 local TURNS: { [string]: CFrame } = {
 	Floor = CFrame.identity,
-	Wall = CFrame.Angles(-math.pi / 2, 0, 0),
+	Wall = CFrame.Angles(-math.pi / 2, 0, 0) * CFrame.Angles(0, math.pi, 0),
 	Ceiling = CFrame.Angles(0, 0, math.pi),
 }
 -- A weapon tilts up this far from pointing right.

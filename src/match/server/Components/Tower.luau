@@ -108,7 +108,7 @@ return function(instance: Instance): Types.Cleanup
 				enemy.instance ~= skip
 				and Vector3.new(offset.X, 0, offset.Z).Magnitude <= Config.RICOCHET.magnetRadius
 			then
-				EnemyService.knock(enemy.instance, DefenseRules.pull(enemy.position, point, speed), credit)
+				EnemyService.knock(enemy.instance, DefenseRules.pull(enemy.position, point, speed), credit, true)
 			end
 		end
 	end

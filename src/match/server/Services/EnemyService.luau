@@ -196,6 +196,8 @@ export type EnemyBody = {
 local ATTACK_HEIGHT = 4
 -- Seconds a defeated enemy's instance stays, so its final Hp replicates before it goes.
 local DEFEAT_LINGER = 0.2
+-- Studs past its skid a pulled enemy may rejoin its path (EnemyService.knock).
+local PULL_REJOIN_SLACK = 1
 
 local EnemyService = {}
 
@@ -1944,8 +1946,9 @@ end
 -- Launch; StatusRules.resist, weaker still for an Elite and Rebound). Armor that stops knocks (ArmorRules.stopsKnocks) Staggers it in place instead.
 -- It flies, skids, then walks back to the path, never further along than it was. Returns false if the
 -- enemy is gone or already falling into a pit. Counts for `credit`, which its slam and pit fall go to (a knock
--- without one, as a boss throwing its own, takes that away).
-function EnemyService.knock(instance: Folder, velocity: Vector3, credit: Types.Credit?): boolean
+-- without one, as a boss throwing its own, takes that away). A `pull` (Lodestone Rune, Magnet Core) drags toward a
+-- spot: light enemies go no further than it aims, and one dragged along its path walks on from where it stops.
+function EnemyService.knock(instance: Folder, velocity: Vector3, credit: Types.Credit?, pull: boolean?): boolean
 	local enemy = enemies[instance]
 	if not enemy or (enemy.plan and enemy.plan.pitted) or velocity.Magnitude ~= velocity.Magnitude then
 		return false
@@ -1985,10 +1988,16 @@ function EnemyService.knock(instance: Folder, velocity: Vector3, credit: Types.C
 		scaled *= REBOUND.knock or 1
 		enemy.charge = true
 	end
-	if scaled.Magnitude > Config.KNOCK_MAX_SPEED then
-		scaled = scaled.Unit * Config.KNOCK_MAX_SPEED
+	local cap = if pull then math.min(velocity.Magnitude, Config.KNOCK_MAX_SPEED) else Config.KNOCK_MAX_SPEED
+	if scaled.Magnitude > cap then
+		scaled = scaled.Unit * cap
 	end
 	local origin, rejoinMax = locate(enemy, time)
+	if pull then
+		-- It may rejoin as far along as it slides (no lift, so it skids from where it stands).
+		local skid = scaled.Magnitude * Config.KNOCK_SLIDE_KEEP
+		rejoinMax += skid * skid / (2 * Config.KNOCK_FRICTION) + PULL_REJOIN_SLACK
+	end
 	enemy.blocker = nil
 	enemy.lure = nil
 	-- A stunned or stopped enemy (speed 0) still walks back, at its unstunned speed, rather than snapping to the path.

@@ -113,13 +113,19 @@ local HP_TAG_HEIGHT = 14
 local REPAIR_COLOR = Color3.fromRGB(90, 190, 255)
 local SMOKE_COLOR = Color3.fromRGB(70, 70, 70)
 local SMOKE_RATE = 6 -- per second, while Broken
--- War Banner's area on the ground: studs over the floor and how thick, the rim's width, and how see-through the
--- disc and the rim are.
+-- A `showsArea` aura's area on the ground: studs over the floor and how thick, the rim's width, and how see-through
+-- the disc and the rim are. A dashed rim ("Defenses") has a dash about every AREA_DASH_STEP studs round, at least
+-- AREA_DASH_MIN, each AREA_DASH_SHARE of its step long and a little thicker than the disc, so their faces never
+-- share a plane.
 local AREA_LIFT = 0.2
 local AREA_HEIGHT = 0.05
 local AREA_RIM = 0.6
 local AREA_FILL = 0.82
 local AREA_EDGE = 0.15
+local AREA_DASH_STEP = 2.4
+local AREA_DASH_MIN = 12
+local AREA_DASH_SHARE = 0.55
+local AREA_DASH_HEIGHT = 0.09
 
 local function makePart(name: string, size: Vector3, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -566,39 +572,65 @@ return function(instance: Instance): Types.Cleanup
 		end)
 	end
 
-	-- War Banner: its zone drawn on the ground all the time, a see-through disc with a bright rim. Handle adornments,
-	-- so nothing lies on the floor's plane (and overlapping ones don't flicker).
-	local area: { CylinderHandleAdornment } = {}
-	local function placeArea()
-		local radius = zone.size.X / 2
-		local ground = zone.cframe.Position.Y - zone.size.Y / 2 + 1 + AREA_LIFT
-		local spot = bodyPart.CFrame:ToObjectSpace(
-			CFrame.new(zone.cframe.Position.X, ground, zone.cframe.Position.Z) * CFrame.Angles(math.pi / 2, 0, 0)
-		)
-		for i, ring in area do
-			ring.CFrame = spot
-			ring.Radius = radius
-			ring.InnerRadius = if i == 1 then 0 else math.max(radius - AREA_RIM, 0)
-		end
-	end
+	-- `showsArea`: its zone drawn on the ground all the time, a see-through disc with a bright rim: solid in its own
+	-- colour for an aura on players (War Banner), dashed in Config.DEFENSE_AREA_COLOR for one on other traps (Mana
+	-- Crystal). Handle adornments, so nothing lies on the floor's plane (and overlapping ones don't flicker). The
+	-- disc is area[1], the rim or the dashes the rest.
+	local dashed = stats.showsArea == "Defenses"
+	local areaColor = if dashed then Config.DEFENSE_AREA_COLOR else stats.color
+	local area: { HandleAdornment } = {}
 	local function showArea()
 		local hidden = instance:GetAttribute(ATTR.Broken) == true
 		for i, ring in area do
 			ring.Transparency = if hidden then 1 elseif i == 1 then AREA_FILL else AREA_EDGE
 		end
 	end
+	local function addArea(ring: HandleAdornment)
+		ring.Name = "Area"
+		ring.Adornee = bodyPart
+		ring.Color3 = areaColor
+		ring.Parent = bodyPart
+		table.insert(area, ring)
+	end
+	local function placeArea()
+		local radius = zone.size.X / 2
+		local ground = zone.cframe.Position.Y - zone.size.Y / 2 + 1 + AREA_LIFT
+		-- Its local Z points straight up: the disc lies in its X-Y plane.
+		local spot = bodyPart.CFrame:ToObjectSpace(
+			CFrame.new(zone.cframe.Position.X, ground, zone.cframe.Position.Z) * CFrame.Angles(math.pi / 2, 0, 0)
+		)
+		if dashed then
+			for i = #area, 2, -1 do
+				area[i]:Destroy()
+				area[i] = nil
+			end
+			local count = math.max(AREA_DASH_MIN, math.floor(2 * math.pi * radius / AREA_DASH_STEP))
+			local length = 2 * math.pi * radius / count * AREA_DASH_SHARE
+			for i = 1, count do
+				local dash = Instance.new("BoxHandleAdornment")
+				dash.Size = Vector3.new(length, AREA_RIM, AREA_DASH_HEIGHT)
+				dash.CFrame = spot
+					* CFrame.Angles(0, 0, (i - 1) / count * 2 * math.pi)
+					* CFrame.new(0, math.max(radius - AREA_RIM / 2, 0), 0)
+				addArea(dash)
+			end
+		end
+		for i, ring in area do
+			if ring:IsA("CylinderHandleAdornment") then
+				ring.CFrame = spot
+				ring.Radius = radius
+				ring.InnerRadius = if i == 1 then 0 else math.max(radius - AREA_RIM, 0)
+			end
+		end
+		showArea()
+	end
 	if stats.showsArea then
-		for _ = 1, 2 do
+		for _ = 1, if dashed then 1 else 2 do
 			local ring = Instance.new("CylinderHandleAdornment")
-			ring.Name = "Area"
-			ring.Adornee = bodyPart
 			ring.Height = AREA_HEIGHT
-			ring.Color3 = stats.color
-			ring.Parent = bodyPart
-			table.insert(area, ring)
+			addArea(ring)
 		end
 		placeArea()
-		showArea()
 	end
 	local areaBroken = instance:GetAttributeChangedSignal(ATTR.Broken):Connect(showArea)
 

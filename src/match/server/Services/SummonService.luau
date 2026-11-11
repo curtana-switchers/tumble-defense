@@ -109,7 +109,7 @@ local function spawnBatch(
 				if gnome.lure.dead then
 					return
 				end
-				gnome.hp -= damage * (1 - gnome.armor)
+				gnome.hp -= math.max(damage - SUMMON.block, math.min(damage, SUMMON.blockFloor)) * (1 - gnome.armor)
 				instance:SetAttribute(GNOME.Hp, math.max(gnome.hp, 0))
 				if gnome.hp <= 0 then
 					local blast = gnome.blast

@@ -101,7 +101,7 @@ local function defenseWords(id: Types.DefenseId): Words?
 		table.insert(lines, "Enemies stop to attack it and archers aim at it; bosses only stop briefly")
 	end
 	if stats.push == "Inward" then
-		table.insert(lines, "Pulls enemies to its middle")
+		table.insert(lines, "Pulls enemies toward its middle, harder the closer they are")
 	end
 	if stats.smallDamage then
 		table.insert(lines, `Small enemies take {math.floor(stats.smallDamage * 100 + 0.5)}% damage`)
