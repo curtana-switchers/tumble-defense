@@ -34,6 +34,7 @@ Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; diff
 - [ ] Thread card layout (playtest 2026-11-09): cards at a 5:3 aspect ratio, scaling across 360p, 480p, 720p, 1080p and up, small window to large; Flip is a separate button under the cards, not on them; the "Pick a perk" window extends upward like other menus to cover more of the screen
 - [ ] Testing Range layout (playtest 2026-11-09): roofs span the whole lane; remove lane 8's side pit; lanes 1-8 are four spaces wide instead of three
 - [ ] 🎮 Checkpoint: the rest of the 2026-11-09 playtest list, verified after the steps above (the Ricochet rework: the ball's look, wall bounces and pass-through damage balance; the sound pass: listen to the 0.5.43.0 sounds and say which to redo, louder or quieter; the thread card layout and Testing Range layout; the new weapons, traps, maps and flying enemies, checkpoints, pads, difficulties and emblems, thread builds, party and Dare races, shop panel and Preview, Codex, lobby extras, real phone, 2+ players, new account; then decide with the user: more maps toward 12, and when the Endless pad comes)
+- [ ] Gnome types, only if gnomes still feel like a sure win after the checkpoint above (user 2026-11-11): each gnome rolls a visible type when it spawns (e.g. Scrawny, Sturdy, Champion; shown by size, hat or an icon) within about ±20% of the tuned stats; Hut upgrades shift the odds toward the better types. Otherwise drop this line
 - [ ] 🤖 AI code review of M5
 - [ ] 🎮 User playtest of M5, then tag
 
