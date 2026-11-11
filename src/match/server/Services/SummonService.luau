@@ -289,6 +289,8 @@ local function step(time: number)
 						local current = DefenseService.statsOf(defense)
 						local blast = current and current.decoyBlast
 						if blast and not was and DefenseService.off(defense, workspace:GetServerTimeNow()) then
+							defense:SetAttribute(ATTR.BlastRadius, blast.radius)
+							defense:SetAttribute(ATTR.BlastAt, workspace:GetServerTimeNow())
 							blastAt(body.cframe.Position, blast, blast.damage, DefenseService.credit(defense))
 						end
 					end,
@@ -298,8 +300,21 @@ local function step(time: number)
 			lure.dead = false
 			table.insert(lures, lure)
 			local pulse = stats.decoyPulse
+			local looks = {}
+			if pulse then
+				table.insert(looks, if pulse.damage > 0 then "Spiked" else "Jinxed")
+			end
+			if stats.decoyBlast then
+				table.insert(looks, "Boom")
+			end
+			defense:SetAttribute(ATTR.DecoyLook, table.concat(looks, ","))
 			if pulse and time >= (nextPulse[defense] or 0) and not DefenseService.off(defense, time) then
 				nextPulse[defense] = time + Config.THREAD_DECOY_PULSE
+				-- Drawn only while enemies are about, so a quiet build phase stays quiet.
+				if active then
+					defense:SetAttribute(ATTR.PulseRadius, pulse.radius)
+					defense:SetAttribute(ATTR.PulseAt, time)
+				end
 				local credit = DefenseService.credit(defense)
 				for _, enemy in EnemyService.snapshot() do
 					local offset = enemy.position - body.cframe.Position

@@ -22,7 +22,8 @@
 -- to this client. Gold pips on its back edge show its upgrade tier (Tier); an upgrade sparkles and chimes, and a
 -- Striker's reach follows its new zone. Every one shows an HP bar over it while hurt (Durability) and throws
 -- splinters and thunks on each hit; while Broken it is faded, smokes and is tagged BROKEN (a Block also lies
--- tipped over), and while repairing (RepairEnd) the bar turns blue under a REPAIRING tag.
+-- tipped over), and while repairing (RepairEnd) the bar turns blue under a REPAIRING tag. A Decoy Dummy wears its
+-- threads once built (DecoyLook).
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -30,6 +31,7 @@ local RunService = game:GetService("RunService")
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local BuildStages = require(script.Parent.Parent.BuildStages)
 local Config = require(ReplicatedStorage.Shared.Config)
+local DecoyLook = require(script.Parent.Parent.DecoyLook)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local Effects = require(ReplicatedStorage.Shared.Effects)
@@ -1029,6 +1031,18 @@ return function(instance: Instance): Types.Cleanup
 		)
 	end
 
+	-- Decoy Dummy: its thread looks, once it stands built.
+	local stopDecoy: (() -> ())? = nil
+	local decoyWait: thread? = nil
+	if stats.decoy and defenseModel then
+		local decoyModel = defenseModel
+		local wait = if typeof(buildEnd) == "number" then buildEnd - workspace:GetServerTimeNow() else 0
+		decoyWait = task.delay(math.max(wait, 0), function()
+			decoyWait = nil
+			stopDecoy = DecoyLook.attach(instance, decoyModel, bodyPart)
+		end)
+	end
+
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.FiredAt):Connect(fire))
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.BoltAt):Connect(strike))
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Tier):Connect(showTier))
@@ -1044,6 +1058,12 @@ return function(instance: Instance): Types.Cleanup
 		end
 		if flickers then
 			task.cancel(flickers)
+		end
+		if decoyWait then
+			task.cancel(decoyWait)
+		end
+		if stopDecoy then
+			stopDecoy()
 		end
 		endDaze()
 		areaBroken:Disconnect()
