@@ -14,6 +14,10 @@ SummonRules.ATTR = table.freeze({
 	-- Server time of its last attack, and where that attack went (set first).
 	AimAt = "AimAt",
 	AttackAt = "AttackAt",
+	-- Iron Caps: the share of each blow its armor takes off (unset without it).
+	Armor = "Armor",
+	-- War Drums: how many other gnomes boost it now, 0 to 4 (unset without the thread).
+	Beat = "Beat",
 })
 
 -- Where gnome `index` of `count` stands: evenly round `center`, `radius` studs out.

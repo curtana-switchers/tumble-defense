@@ -98,6 +98,12 @@ local function spawnBatch(
 		instance:SetAttribute(GNOME.Position, at)
 		instance:SetAttribute(GNOME.Hp, hp)
 		instance:SetAttribute(GNOME.MaxHp, hp)
+		if (stats.gnomeArmor or 0) > 0 then
+			instance:SetAttribute(GNOME.Armor, stats.gnomeArmor)
+		end
+		if (stats.gnomeAura or 0) > 0 then
+			instance:SetAttribute(GNOME.Beat, 0)
+		end
 		local gnome: Gnome
 		local lure: Types.Lure = {
 			position = at + WAIST,
@@ -186,6 +192,17 @@ local function targetOf(gnome: Gnome): (EnemyService.EnemyBody?, number)
 	return best, bestGap
 end
 
+-- War Drums: how many other gnomes are close enough to boost it (at most 4).
+local function nearCount(gnome: Gnome): number
+	local near = 0
+	for _, other in gnomes do
+		if other ~= gnome and (other.position - gnome.position).Magnitude <= Config.THREAD_GNOME_AURA_RADIUS then
+			near += 1
+		end
+	end
+	return math.min(near, 4)
+end
+
 local function act(gnome: Gnome, time: number)
 	local contract = gnome.contract
 	local enemy, gap = targetOf(gnome)
@@ -215,13 +232,7 @@ local function act(gnome: Gnome, time: number)
 	-- War Drums: more damage per other gnome close by.
 	local damage = gnome.damage
 	if gnome.aura > 0 then
-		local near = 0
-		for _, other in gnomes do
-			if other ~= gnome and (other.position - gnome.position).Magnitude <= Config.THREAD_GNOME_AURA_RADIUS then
-				near += 1
-			end
-		end
-		damage *= 1 + gnome.aura * math.min(near, 4)
+		damage *= 1 + gnome.aura * nearCount(gnome)
 	end
 	if not EnemyService.hit(enemy.instance, damage, "Physical", nil, gnome.credit) then
 		if status then
@@ -251,6 +262,9 @@ local function step(time: number)
 	table.clear(lures)
 	for _, gnome in gnomes do
 		table.insert(lures, gnome.lure)
+		if gnome.aura > 0 then
+			gnome.instance:SetAttribute(GNOME.Beat, nearCount(gnome))
+		end
 	end
 	for _, lure in decoys do
 		lure.dead = true

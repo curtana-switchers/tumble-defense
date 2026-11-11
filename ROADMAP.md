@@ -29,7 +29,6 @@ Open tasks carry no number, so they can be added or moved freely. A task gets it
 
 ## M5: Maps and runs
 Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; difficulty tiers and maps per run decided at their tasks). Every new form comes with its icon, Codex entry, unlock and shop entry, threads it fits and TTK rows. Later: a Cog sink (maybe a lobby gamble) once Cogs pile up.
-- [ ] Gnome armor and auras get visuals (playtest 2026-11-09)
 - [ ] UI fixes (playtest 2026-11-09): the on-screen shop offer sits under the TESTING button in the Range; proposing a surrender counts as your yes, no vote buttons for the proposer; a trap is bought with Cogs in the Loadout tab, unlocking it for good (the user meant this, not the shop box of 0.5.32.0)
 - [ ] Thread card layout (playtest 2026-11-09): cards at a 5:3 aspect ratio, scaling across 360p, 480p, 720p, 1080p and up, small window to large; Flip is a separate button under the cards, not on them; the "Pick a perk" window extends upward like other menus to cover more of the screen
 - [ ] Testing Range layout (playtest 2026-11-09): roofs span the whole lane; remove lane 8's side pit; lanes 1-8 are four spaces wide instead of three
