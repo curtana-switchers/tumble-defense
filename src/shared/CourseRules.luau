@@ -4,6 +4,9 @@
 -- is knocked back by it, gets up, runs under it at the top of its swing, bounces up the three Spring Pads into the
 -- hay, climbs off and walks back round the side. The log swings by server time too (LobbyLog), so the loop is a
 -- whole number of swings and the goblins take turns a whole number of swings apart.
+-- Waiting for its turn it wanders round the start spot (`wander`: short strolls, pauses, looking about), back on the
+-- spot when its turn comes. A punted goblin (LobbyGoblinRules) walks back to its start spot and wanders there until
+-- its routine next has it on the spot (`resumeAt`), so it never meets the log out of turn.
 -- Positions are in the strip's frame: `out` from the hub's centre along it, `side` to its right, height over the mat.
 local Config = require(script.Parent.Config)
 
@@ -64,6 +67,8 @@ type Segment = {
 	flailing: boolean,
 	facing: Vector2,
 	knock: Vector2,
+	-- Standing at the start spot waiting its turn: posed by `wander` instead.
+	wait: boolean?,
 }
 
 local segments: { Segment } = {}
@@ -202,6 +207,139 @@ function CourseRules.timeOf(index: number, now: number): number
 	return (now + (index - 1) * share) % cycle
 end
 
+-- The routine's stretches standing still at the start spot, as { from, to } routine times; `wander` poses them.
+local waits: { { number } } = {}
+for _, segment in segments do
+	if
+		segment.from == START
+		and segment.to == START
+		and segment.h0 == 0
+		and segment.h1 == 0
+		and segment.hop == 0
+		and segment.lie0 == 0
+		and segment.lie1 == 0
+		and segment.time > 0
+	then
+		segment.wait = true
+		table.insert(waits, { segment.start, segment.start + segment.time })
+	end
+end
+assert(#waits > 0, "CourseRules: the routine never stands at its start")
+
+-- The earliest server time from `after` when goblin `index`'s routine has it on the start spot: the end of the
+-- wait it's in, else the start of the next.
+function CourseRules.resumeAt(index: number, after: number): number
+	local t = CourseRules.timeOf(index, after)
+	for _, wait in waits do
+		if t >= wait[1] and t < wait[2] then
+			return after + wait[2] - t
+		elseif wait[1] >= t then
+			return after + wait[1] - t
+		end
+	end
+	return after + cycle - t + waits[1][1]
+end
+
+-- Wandering (`wander`): the area round the start spot (side, out), its pace, and the pauses between strolls.
+local WANDER_MIN = Vector2.new(-5, 11)
+local WANDER_MAX = Vector2.new(5, 18)
+local WANDER_SPEED = 2.5
+local PAUSE_MIN, PAUSE_MAX = 0.6, 2.2
+local LOOK = math.rad(70) -- how far it may look aside while pausing
+
+type Stroll = { start: number, time: number, from: Vector2, to: Vector2, facing: Vector2, walking: boolean }
+local wanderCache: { [string]: { Stroll } } = {}
+local cached = 0
+
+-- The strolls of a wander `length` seconds long from `seed`: from `from` and back to the start spot at the end.
+local function strolls(length: number, seed: number, from: Vector2): { Stroll }
+	local key = `{length}:{seed}:{from.X}:{from.Y}`
+	local found = wanderCache[key]
+	if found then
+		return found
+	end
+	local rng = Random.new(seed)
+	local list: { Stroll } = {}
+	local at, time, look = from, 0, Vector2.new(0, 1)
+	local function stroll(duration: number, to: Vector2, walking: boolean, way: Vector2)
+		table.insert(list, { start = time, time = duration, from = at, to = to, facing = way, walking = walking })
+		time += duration
+		at = to
+	end
+	while true do
+		local pause = rng:NextNumber(PAUSE_MIN, PAUSE_MAX)
+		local target =
+			Vector2.new(rng:NextNumber(WANDER_MIN.X, WANDER_MAX.X), rng:NextNumber(WANDER_MIN.Y, WANDER_MAX.Y))
+		local walk = (target - at).Magnitude / WANDER_SPEED
+		local back = (START - target).Magnitude / WANDER_SPEED
+		if time + pause + walk + back > length then
+			break
+		end
+		-- Pauses, glancing aside, then strolls on.
+		local turn = rng:NextNumber(-LOOK, LOOK)
+		local glance = Vector2.new(
+			look.X * math.cos(turn) - look.Y * math.sin(turn),
+			look.X * math.sin(turn) + look.Y * math.cos(turn)
+		)
+		stroll(pause, at, false, glance)
+		look = if (target - at).Magnitude > 0.05 then (target - at).Unit else look
+		stroll(walk, target, true, look)
+	end
+	local back = (START - at).Magnitude / WANDER_SPEED
+	if back > 0 and time + back <= length then
+		stroll(math.max(0, length - time - back), at, false, look)
+		stroll(back, START, true, if back > 0.02 then (START - at).Unit else look)
+	end
+	stroll(math.max(0, length - time), START, false, CourseRules.HOME_FACING)
+	-- Kept small: a knock's wander is only ever seen once.
+	cached += 1
+	if cached > 64 then
+		table.clear(wanderCache)
+		cached = 1
+	end
+	wanderCache[key] = list
+	return list
+end
+
+-- A goblin `t` seconds into a wander `length` seconds long round the start spot, from `seed`: from `from` (the
+-- start spot if nil) and on the spot at the end. Server and clients get the same from the same numbers.
+function CourseRules.wander(t: number, length: number, seed: number, from: Vector2?): Pose
+	local list = strolls(length, seed, from or START)
+	local chosen = list[#list]
+	for _, stroll in list do
+		if t < stroll.start + stroll.time then
+			chosen = stroll
+			break
+		end
+	end
+	local u = if chosen.time > 0 then math.clamp((t - chosen.start) / chosen.time, 0, 1) else 1
+	return {
+		at = chosen.from:Lerp(chosen.to, u),
+		height = 0,
+		roll = 0,
+		lie = 0,
+		facing = chosen.facing,
+		knock = chosen.facing,
+		walking = chosen.walking,
+		flailing = false,
+	}
+end
+
+-- Where punted goblin `index` walks back to: beside the start spot, each its own side, so two never meet on it.
+function CourseRules.homeOf(index: number): Vector2
+	return START + Vector2.new(if index % 2 == 1 then -2.5 else 2.5, 0)
+end
+
+-- Punted goblin `index` wandering round the start spot at server time `now`, between walking back (`homeOf`) at
+-- `backAt` (its knock plan's end) and rejoining its routine at `resumeAt`; `knockAt` seeds it.
+function CourseRules.waiting(index: number, now: number, backAt: number, resumeAt: number, knockAt: number): Pose
+	return CourseRules.wander(now - backAt, resumeAt - backAt, math.floor(knockAt * 10), CourseRules.homeOf(index))
+end
+
+-- The start spot (side, out) and the way it faces there.
+CourseRules.HOME = START
+CourseRules.HOME_FACING = Vector2.new(0, 1)
+
 CourseRules.CYCLE = cycle
 CourseRules.SHARE = share
 CourseRules.EVENTS = table.freeze(events)
@@ -224,6 +362,10 @@ function CourseRules.pose(t: number): Pose
 			chosen = segment
 			break
 		end
+	end
+	if chosen.wait then
+		-- Seeded by where it is in the loop, so each wait wanders its own way.
+		return CourseRules.wander(t - chosen.start, chosen.time, math.floor(chosen.start * 10))
 	end
 	local u = if chosen.time > 0 then math.clamp((t - chosen.start) / chosen.time, 0, 1) else 1
 	return {

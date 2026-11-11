@@ -4122,32 +4122,16 @@ Config.LOBBY_LIFE = {
 	bumpReach = 2.8, -- a player's root this near (flat) knocks it over
 	bumpHeight = 5, -- and no further above or below
 	bumpGap = 1, -- seconds after it's walking again before it can be knocked again
-	knock = 6, -- studs it's knocked at power 1
-	hop = 3, -- studs high its first hop flies at power 1
-	bounces = { 0.35, 0.12 }, -- each bounce after it, as a share of the first hop's height
-	tumbleHop = 0.75, -- seconds of the first hop at power 1
-	puntLight = 1.5, -- an ordinary punt's power
-	puntHard = 3.2, -- the punt of a player whose last run was lost
-	flipPower = 2, -- this hard or more: an extra flip
-	maxAway = 13, -- studs from its arc it can land at most
-	hardAway = 22, -- the same for a hard punt
-	-- A hard punt with a wall (or anything solid) ahead flings it there: it flies straight, sticks, slides down, lies
-	-- dazed, then walks back.
-	flingRange = 45, -- studs ahead it looks for something to hit
-	flingMin = 6, -- nothing nearer than this counts (it just tumbles)
-	flingRise = 0.2, -- studs up per stud along the flight
-	flingStandoff = 1.1, -- studs off the wall its middle stops
-	flingTime = 0.45, -- seconds in the air
-	slamStick = 0.4, -- seconds stuck to the wall
-	slamSlide = 0.45, -- seconds sliding down it
-	slamWalk = 6, -- studs/s walking back to its arc
-	juggleGap = 0.35, -- seconds after a bump before a bump mid-tumble knocks it on
-	tumbleDown = 1.6, -- lying dazed
-	tumbleRise = 0.5, -- getting up
+	-- Punts (LobbyGoblinRules): launch speeds out and up (studs/s), knocked as in a match (Config.KNOCK_*).
+	punt = { out = 35, up = 22 },
+	puntHard = { out = 70, up = 30 }, -- a player whose last run was lost
+	returnSpeed = 6, -- studs/s walking back after a knock
+	juggleGap = 0.35, -- seconds after a punt before another knocks it on
+	spacing = 1, -- goblins keep their middles at least this x their two radii apart (LobbyGoblinRules.spread)
 	puntedMinRadius = 14, -- a punted sweeper's new arc stays at least this far from the hub's centre
 	soundReach = 25, -- the camera this near hears its broom
 	-- The goblins playing at the bounce corner (CourseRules, LobbyCourseGoblin).
-	courseGoblins = 3,
+	courseGoblins = 2, -- (user 2026-11-10: two, less queueing)
 	courseRun = 8, -- studs/s running at the toys
 	courseWalk = 5, -- studs/s walking back
 	courseRadius = 1.3, -- body size

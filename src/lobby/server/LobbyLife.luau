@@ -3,7 +3,7 @@
 -- spawn where the floor is clear (between the bounce corner, the dome climb, the campfire and the bowling lane),
 -- each a `LobbySweeper` model in green skin and a brown tunic, pushing a broom. A Model with an unseen PrimaryPart
 -- `Root` at the body's middle, its goblin's parts and a `Broom` model; nothing collides, so the client's poses never
--- disagree with the server's. SweeperService knocks them over when players bump them; the client poses them.
+-- disagree with the server's. GoblinService knocks them (and the bounce corner's) over when players bump them; the client poses them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -113,13 +113,6 @@ local function sweeper(parent: Instance, path: SweeperRules.Path, index: number)
 	model:SetAttribute(ATTR.To, path.to)
 	model:SetAttribute(ATTR.WalkFrom, 0)
 	model:SetAttribute(ATTR.WalkTau, 0)
-	model:SetAttribute(ATTR.TumbleAt, 0)
-	model:SetAttribute(ATTR.TumbleDir, Vector3.zAxis)
-	model:SetAttribute(ATTR.TumbleFrom, floor)
-	model:SetAttribute(ATTR.TumbleTo, floor)
-	model:SetAttribute(ATTR.TumblePower, 1)
-	model:SetAttribute(ATTR.TumbleSlam, 0)
-	model:SetAttribute(ATTR.TumbleHome, floor)
 	model.Parent = parent
 	model:AddTag("LobbySweeper")
 	return model
@@ -143,10 +136,14 @@ local function courseGoblin(parent: Instance, frame: CFrame, index: number)
 	model:SetAttribute("Index", index)
 	model.Parent = parent
 	model:AddTag("LobbyCourseGoblin")
+	return model
 end
 
 LobbyLife.RADIUS = STYLE.radius
 LobbyLife.sweepers = {} :: { Model }
+LobbyLife.courseGoblins = {} :: { Model }
+-- The bounce corner strip's frame, when built.
+LobbyLife.courseFrame = nil :: CFrame?
 
 function LobbyLife.build(parent: Instance)
 	local folder = Instance.new("Folder")
@@ -156,13 +153,15 @@ function LobbyLife.build(parent: Instance)
 	for i, path in PATHS do
 		table.insert(LobbyLife.sweepers, sweeper(folder, path, i))
 	end
+	table.clear(LobbyLife.courseGoblins)
 	local frame = LobbyPlay.courseFrame
+	LobbyLife.courseFrame = frame
 	if frame then
 		local course = Instance.new("Folder")
 		course.Name = "CourseGoblins"
 		course.Parent = parent
 		for i = 1, CourseRules.count() do
-			courseGoblin(course, frame, i)
+			table.insert(LobbyLife.courseGoblins, courseGoblin(course, frame, i))
 		end
 	end
 end

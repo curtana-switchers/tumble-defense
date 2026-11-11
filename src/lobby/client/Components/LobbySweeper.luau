@@ -1,76 +1,29 @@
 --!strict
 -- A goblin sweeper in the hub (LobbyLife, SweeperRules): walks its arc by server time, stepping, bobbing and
--- sweeping its broom side to side, a swish each stroke; turns round at the ends. When the server knocks it over it squeaks,
--- flies head over heels away from the bump with its legs flailing, bounces with a thud each landing (the small last
--- one silent) onto its back, lies dazed, gets up and sweeps on from where it landed. Local to this client (the server's parts stay where they were built); idle while far away.
-local Players = game:GetService("Players")
+-- sweeping its broom side to side, a swish each stroke; turns round at the ends. Punted (GoblinService), it's knocked
+-- like a match enemy (GoblinKnock): flips through the air with its legs flailing, skids, bounces off or slams into
+-- walls, walks back with its broom and sweeps on. Kept clear of the other goblins (GoblinCrowd). Local to this client (the server's parts stay where they were
+-- built); idle while far away.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local GoblinCrowd = require(script.Parent.Parent.GoblinCrowd)
+local GoblinKnock = require(script.Parent.Parent.GoblinKnock)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local SweeperRules = require(ReplicatedStorage.Shared.SweeperRules)
 
 local STAND = 1.03 -- the body's middle over the floor, in radii (LobbyLife.STAND)
-local LIE_DROP = 0.55 -- how much lower it is lying on its back, in radii
 local HIP = Vector3.new(0.22, -0.68, 0) -- the +X hip, in radii (EnemyLook's leg pivot)
 local STEP = math.rad(30) -- legs swing this far each way
 local BOB = 0.05 -- radii up at each step
 local TWIST = math.rad(22) -- the arms and broom turn this far each way
 local FLAIL = { angle = math.rad(55), rate = 18 }
 local FAR = 160 -- studs from the camera past which it stops
-local FRESH = 0.5 -- a tumble this old when seen is played with its sounds (not one from before joining)
--- The punt: seconds winding back, kicking through and setting the leg down; hip angles back and through, knee bend.
-local KICK_BACK = 0.07
-local KICK_THROUGH = 0.12
-local KICK_DOWN = 0.2
-local KICK_WIND = math.rad(-35)
-local KICK_BEND = math.rad(-65)
-local KICK_LIGHT = math.rad(70)
-local KICK_HARD = math.rad(105)
-
 type Group = { parts: { BasePart }, offsets: { CFrame } }
 
 local function group(): Group
 	return { parts = {}, offsets = {} }
-end
-
--- A rig joint with a Transform (a Motor6D, or an AnimationConstraint on avatars with the newer joints).
-local function joint(character: Model, part: string, name: string): any
-	local holder = character:FindFirstChild(part)
-	local found = holder and holder:FindFirstChild(name)
-	return if found and (found:IsA("Motor6D") or found:IsA("AnimationConstraint")) then found else nil
-end
-
--- `character` swings its right leg back, kicks through and sets it down, over its walk (Stepped runs after the
--- Animator). A positive hip angle swings the leg forward, a negative knee bends it.
-local function punt(character: Model, hard: boolean)
-	local hip, knee = joint(character, "RightUpperLeg", "RightHip"), joint(character, "RightLowerLeg", "RightKnee")
-	if not hip or not knee then
-		return
-	end
-	local kick = if hard then KICK_HARD else KICK_LIGHT
-	local started = os.clock()
-	local connection: RBXScriptConnection
-	connection = RunService.Stepped:Connect(function()
-		local t = os.clock() - started
-		local hipAngle, kneeAngle
-		if t < KICK_BACK then
-			local u = t / KICK_BACK
-			hipAngle, kneeAngle = KICK_WIND * u, KICK_BEND * u
-		elseif t < KICK_BACK + KICK_THROUGH then
-			local u = (t - KICK_BACK) / KICK_THROUGH
-			hipAngle, kneeAngle = KICK_WIND + (kick - KICK_WIND) * u, KICK_BEND * (1 - u)
-		elseif t < KICK_BACK + KICK_THROUGH + KICK_DOWN then
-			local u = (t - KICK_BACK - KICK_THROUGH) / KICK_DOWN
-			hipAngle, kneeAngle = kick * (1 - u), 0
-		else
-			connection:Disconnect()
-			return
-		end
-		hip.Transform *= CFrame.Angles(hipAngle, 0, 0)
-		knee.Transform *= CFrame.Angles(kneeAngle, 0, 0)
-	end)
 end
 
 local function number(instance: Instance, name: string): number
@@ -122,6 +75,8 @@ return function(instance: Instance): () -> ()
 	end
 	local cframes: { CFrame } = table.create(#allParts)
 
+	local knocks = GoblinKnock.new(instance, r)
+	local line, lineKey = SweeperRules.path({ radius = 1, from = 0, to = 1 }), ""
 	local lastStroke = 0
 	local function pose()
 		local now = workspace:GetServerTimeNow()
@@ -131,48 +86,28 @@ return function(instance: Instance): () -> ()
 			from = number(instance, ATTR.From),
 			to = number(instance, ATTR.To),
 		}
-		local tumbleAt = number(instance, ATTR.TumbleAt)
-		local walkTau = number(instance, ATTR.WalkTau)
-		local t = now - tumbleAt
-		local power = number(instance, ATTR.TumblePower)
-		power = if power > 0 then power else 1
-		local from, to = instance:GetAttribute(ATTR.TumbleFrom), instance:GetAttribute(ATTR.TumbleTo)
-		local slamHome = instance:GetAttribute(ATTR.TumbleHome)
-		local slam = if typeof(to) == "Vector3" and typeof(slamHome) == "Vector3"
-			then SweeperRules.slamOf(number(instance, ATTR.TumbleSlam), to, slamHome)
-			else nil
-		local tumbling = tumbleAt > 0 and t >= 0 and t < SweeperRules.tumbleTime(power, slam)
-		local tau = SweeperRules.tau(number(instance, ATTR.WalkFrom), walkTau, now)
-		local floor, facing, walking = SweeperRules.walk(path, if tumbling then walkTau else tau)
-		local turn = CFrame.lookAlong(Vector3.zero, facing)
+		local camera = workspace.CurrentCamera
+		local near = if camera then (camera.CFrame.Position - root.Position).Magnitude < L.soundReach else false
+		local key = `{path.radius},{path.from},{path.to}`
+		if key ~= lineKey then
+			line, lineKey = SweeperRules.path(path), key
+		end
+		local knocked = knocks.step(line, now, near)
 		local step = math.sin(now * L.stride * math.pi)
 		local legSwing, twist, lift = 0, 0, 0
 		local frame: CFrame
-		if tumbling then
-			local under, height, roll, lie = SweeperRules.tumble(
-				if typeof(from) == "Vector3" then from else floor,
-				if typeof(to) == "Vector3" then to else floor,
-				t,
-				power,
-				slam
-			)
-			local dir = instance:GetAttribute(ATTR.TumbleDir)
-			local knock = if typeof(dir) == "Vector3" and dir.Magnitude > 0 then dir.Unit else -facing
-			local centre = under + Vector3.new(0, height + r * (STAND - LIE_DROP * lie), 0)
-			if slam then
-				-- Face first into the wall, then facing the way it walks back.
-				local back = slam.home - slam.wall
-				local home = SweeperRules.walkingBack(t, slam)
-				turn = CFrame.lookAlong(Vector3.zero, if home and back.Magnitude > 0.05 then back.Unit else knock)
-				if home then
-					legSwing = STEP * step
-				end
-			end
-			frame = CFrame.new(centre) * CFrame.fromAxisAngle(Vector3.new(0, 1, 0):Cross(knock), roll) * turn
-			if SweeperRules.flying(t, power, slam) then
+		if knocked then
+			knocked.at += GoblinCrowd.place(instance, knocked.at, r)
+			frame = GoblinKnock.frame(knocked, r * STAND)
+			if knocked.phase == "Air" then
 				legSwing = FLAIL.angle * math.sin(now * FLAIL.rate)
+			elseif knocked.phase == "Return" then
+				legSwing = STEP * step
 			end
 		else
+			local tau = SweeperRules.tau(number(instance, ATTR.WalkFrom), number(instance, ATTR.WalkTau), now)
+			local floor, facing, walking = SweeperRules.walk(path, tau)
+			floor += GoblinCrowd.place(instance, floor, r)
 			if walking then
 				legSwing = STEP * step
 				lift = BOB * math.abs(step)
@@ -182,13 +117,12 @@ return function(instance: Instance): () -> ()
 				local side = if stroke > 0.95 then 1 elseif stroke < -0.95 then -1 else 0
 				if side ~= 0 and side ~= lastStroke then
 					lastStroke = side
-					local camera = workspace.CurrentCamera
-					if side == 1 and camera and (camera.CFrame.Position - floor).Magnitude < L.soundReach then
+					if side == 1 and near then
 						Sounds.play("BroomSwish", floor)
 					end
 				end
 			end
-			frame = CFrame.new(floor + Vector3.new(0, r * (STAND + lift), 0)) * turn
+			frame = CFrame.new(floor + Vector3.new(0, r * (STAND + lift), 0)) * CFrame.lookAlong(Vector3.zero, facing)
 		end
 		local n = 0
 		local function place(g: Group, around: CFrame)
@@ -215,31 +149,6 @@ return function(instance: Instance): () -> ()
 				return
 			end
 			pose()
-		end),
-		instance:GetAttributeChangedSignal(ATTR.TumbleAt):Connect(function()
-			local at = number(instance, ATTR.TumbleAt)
-			if workspace:GetServerTimeNow() - at > FRESH then
-				return
-			end
-			Sounds.play("GoblinBump", root.Position)
-			local puntBy = number(instance, ATTR.PuntBy)
-			local kicker = Players:GetPlayerByUserId(puntBy)
-			if kicker and kicker.Character then
-				punt(kicker.Character, number(instance, ATTR.TumblePower) >= L.puntHard)
-			end
-			local to, slamHome = instance:GetAttribute(ATTR.TumbleTo), instance:GetAttribute(ATTR.TumbleHome)
-			local slam = if typeof(to) == "Vector3" and typeof(slamHome) == "Vector3"
-				then SweeperRules.slamOf(number(instance, ATTR.TumbleSlam), to, slamHome)
-				else nil
-			local landings = SweeperRules.landings(number(instance, ATTR.TumblePower), slam)
-			for index = 1, #landings - 1 do
-				task.delay(math.max(0, at + landings[index] - workspace:GetServerTimeNow()), function()
-					-- Not if bumped again before it landed.
-					if instance.Parent and number(instance, ATTR.TumbleAt) == at then
-						Sounds.play(if slam and index == 1 then "WallThud" else "GoblinLand", root.Position)
-					end
-				end)
-			end
 		end),
 	}
 
