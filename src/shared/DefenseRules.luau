@@ -4,6 +4,8 @@
 -- tags TAG (client visuals) and their kind ("Trap" or "Tower", server behavior).
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
+local EnemyRules = require(script.Parent.EnemyRules)
+local FlowField = require(script.Parent.FlowField)
 local Types = require(script.Parent.Types)
 
 local DefenseRules = {}
@@ -377,55 +379,202 @@ function DefenseRules.splitLegs(
 	return legs
 end
 
--- A hopping ball's hops along a leg `length` long, as {start, length, height} (studs along the leg): the first
--- `height` high and `hopLength` long, each next Config.RICOCHET.hopDecay as high and as long as a thrown ball's
--- (the square root of that), until one would be under Config.RICOCHET.hopMin; then it rolls. A leg too short for
--- them all squeezes them in, lower too.
-export type Hop = { start: number, length: number, height: number }
-function DefenseRules.hops(length: number, height: number, hopLength: number): { Hop }
-	local list: { Hop } = {}
-	local decay = Config.RICOCHET.hopDecay
-	local h, l, total = height, hopLength, 0
-	while h >= Config.RICOCHET.hopMin and l > 0 and #list < 16 do
-		table.insert(list, { start = total, length = l, height = h })
-		total += l
-		h *= decay
-		l *= math.sqrt(decay)
-	end
-	if total > length and total > 0 then
-		local squeeze = length / total
-		for _, hop in list do
-			hop.start *= squeeze
-			hop.length *= squeeze
-			hop.height *= squeeze
-		end
-	end
-	return list
+-- What a hopping ball (`ballHop`) rolls on under `point`: the top of the floor at or just under height `y` (nil
+-- off every floor), and the pit there, if any (it falls in). See DefenseRules.ballGround.
+export type BallGround = (point: Vector3, y: number) -> (number?, Types.Pit?)
+
+local function pitHolds(pit: Types.Pit, point: Vector3): boolean
+	local l = pit.cframe:PointToObjectSpace(point)
+	return math.abs(l.X) <= pit.size.X / 2 and math.abs(l.Z) <= pit.size.Z / 2
 end
 
--- How high (studs) a hopping ball is `along` studs into its leg with `hops` (DefenseRules.hops): on a parabola
--- within a hop, on the floor between and after them.
-function DefenseRules.hopHeight(along: number, hops: { Hop }): number
-	for _, hop in hops do
-		local u = (along - hop.start) / hop.length
-		if u >= 0 and u <= 1 then
-			return hop.height * 4 * u * (1 - u)
+-- The BallGround over the walk grid `walls` (FlowField; nil = no floors known) and the arena's `pits`. Clients and
+-- the server build it from the same replicated attributes (EnemyRules.readWalls, readField), so balls agree.
+function DefenseRules.ballGround(walls: Types.WalkGrid?, pits: { Types.Pit }): BallGround
+	return function(point: Vector3, y: number): (number?, Types.Pit?)
+		for _, pit in pits do
+			if pitHolds(pit, point) then
+				return nil, pit
+			end
 		end
+		if not walls then
+			return nil, nil
+		end
+		local i = FlowField.cellAt(walls, point)
+		if not (i and walls.height and walls.height[i]) then
+			return nil, nil
+		end
+		return FlowField.groundBelow(walls, Vector3.new(point.X, y, point.Z)), nil
 	end
-	return 0
 end
 
--- Each of a ball's `legs`' hops (DefenseRules.hops): none on the first (it flies straight out), or without
--- `ballHop`. Clients and the server share it.
-function DefenseRules.legHops(legs: { { Vector3 } }, stats: Types.DefenseStats): { { Hop } }
-	local result = {}
+-- The arena's BallGround, read once from ReplicatedStorage's walk grid (FlowField.FOLDER) and Enemies folders
+-- (the map never changes in a match); flat and pitless until both are there.
+local readGround: BallGround? = nil
+function DefenseRules.arenaBallGround(): BallGround
+	if readGround then
+		return readGround
+	end
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local walk = ReplicatedStorage:FindFirstChild(FlowField.FOLDER)
+	local enemies = ReplicatedStorage:FindFirstChild(EnemyRules.FOLDER)
+	local walls = if walk then EnemyRules.readWalls(walk:GetAttributes()) else nil
+	local ground =
+		DefenseRules.ballGround(walls, if enemies then EnemyRules.readField(enemies:GetAttributes()).pits else {})
+	if walls and enemies then
+		readGround = ground
+	end
+	return ground
+end
+
+-- The top of a pit's volume (the floor round it) and its bottom.
+function DefenseRules.pitTop(pit: Types.Pit): number
+	return pit.cframe.Position.Y + pit.size.Y / 2
+end
+local function pitBottom(pit: Types.Pit): number
+	return pit.cframe.Position.Y - pit.size.Y / 2
+end
+
+-- Studs between a ball track's height samples.
+local TRACK_STEP = 0.25
+
+-- A hopping ball's way along one leg (DefenseRules.ballTracks): its centre's height every `step` studs along the
+-- leg (ys[1] at its start), how far it gets (`length`, flat studs: short of the leg's end when it drops into a pit,
+-- `pitted`), where it touches down (`at` studs along, falling from `height` studs above) and, on the first leg,
+-- how far it flies straight out of the barrel before its first touchdown (`flight`).
+export type Track = {
+	step: number,
+	ys: { number },
+	length: number,
+	pitted: boolean,
+	landings: { { at: number, height: number } },
+	flight: number,
+}
+
+-- A leg's flat length (balls travel at a flat speed).
+function DefenseRules.legLength(leg: { Vector3 }): number
+	return flat(leg[2] - leg[1]).Magnitude
+end
+
+-- The tracks of a hopping ball (`ballHop`) along `legs` over `ground`, faked but consistent physics: the first leg
+-- flies straight from legs[1][1] along the line to legs[1][2] (aimed at its target's feet) until it meets the
+-- floor; each wall bounce after kicks it up `ballHop` high. In the air it falls with the gravity that makes a
+-- `ballHop` high hop `hopLength` long; landing it bounces back up Config.RICOCHET.hopDecay as high, rolling once
+-- that is under hopMin. Rolling it follows the floor up ramps and steps and drops off ledges; over a pit it falls
+-- in and is gone (the tracks end there). Clients and the server share it.
+function DefenseRules.ballTracks(legs: { { Vector3 } }, stats: Types.DefenseStats, ground: BallGround): { Track }
+	local tracks: { Track } = {}
+	local first = legs[1]
+	if not first then
+		return tracks
+	end
+	local radius = Config.RICOCHET.ballSize * stats.size / 2
+	local hop = math.max(stats.ballHop or 0, 0.05)
+	local span = math.max(stats.hopLength or hop * 2, 0.1)
+	-- Gravity per stud travelled, squared (the speed is flat and steady, so time never enters).
+	local gravity = 8 * hop / (span * span)
+	local kick = math.sqrt(2 * gravity * hop)
+	local keep = math.sqrt(Config.RICOCHET.hopDecay)
+	local y, rise, rolling = first[1].Y, 0, false
+	local lastFloor: number? = nil
+	local starts: { { y: number, rise: number, rolling: boolean, lastFloor: number? } } = {}
 	for i, leg in legs do
-		local height = stats.ballHop
-		result[i] = if i > 1 and height
-			then DefenseRules.hops((leg[2] - leg[1]).Magnitude, height, stats.hopLength or height * 2)
-			else {}
+		local before = legs[i - 1]
+		if before and (leg[1] - before[1]).Magnitude < 0.2 then
+			-- Split Shot's fragments leave together, as the one before did.
+			local was = starts[i - 1]
+			y, rise, rolling, lastFloor = was.y, was.rise, was.rolling, was.lastFloor
+		elseif i > 1 then
+			rise, rolling = math.max(rise, kick), false
+		end
+		starts[i] = { y = y, rise = rise, rolling = rolling, lastFloor = lastFloor }
+		local length = DefenseRules.legLength(leg)
+		local heading = if length > 1e-3 then flat(leg[2] - leg[1]) / length else Vector3.zero
+		-- The first leg's straight flight, as height per stud (only downward: up, it simply falls).
+		local straight: number? = nil
+		if i == 1 and length > 1e-3 then
+			local slope = (leg[2].Y - leg[1].Y) / length
+			if slope < 0 then
+				straight = slope
+			else
+				rise = slope
+			end
+		end
+		local track: Track =
+			{ step = TRACK_STEP, ys = { y }, length = length, pitted = false, landings = {}, flight = 0 }
+		local function land(base: number, at: number)
+			local height = rise * rise / (2 * gravity)
+			table.insert(track.landings, { at = at, height = math.max(height, y - radius - base) })
+			y = base + radius
+			local out = keep * math.abs(rise)
+			if out * out / (2 * gravity) < Config.RICOCHET.hopMin then
+				rise, rolling = 0, true
+			else
+				rise = out
+			end
+		end
+		local along = 0
+		while along < length - 1e-6 do
+			local step = math.min(TRACK_STEP, length - along)
+			along += step
+			local point = leg[1] + heading * along
+			local floor, pit = ground(point, y)
+			if floor then
+				lastFloor = floor
+			end
+			local base = if pit then pitBottom(pit) else floor or lastFloor or (y - radius)
+			if straight then
+				y += straight * step
+				if y - radius <= base then
+					track.flight = along
+					rise, straight = straight, nil
+					land(base, along)
+				end
+			elseif rolling then
+				if base + radius < y - step then
+					rolling, rise = false, 0
+				else
+					y = base + radius
+				end
+			end
+			if not straight and not rolling then
+				local was = rise
+				rise -= gravity * step
+				y += (was + rise) / 2 * step
+				if y - radius <= base then
+					land(base, along)
+				end
+			end
+			if step < TRACK_STEP then
+				-- The leg's last, short step: keep samples evenly spaced by stretching it onto the grid.
+				if step > 0.01 then
+					local last = track.ys[#track.ys]
+					table.insert(track.ys, last + (y - last) * TRACK_STEP / step)
+				end
+			else
+				table.insert(track.ys, y)
+			end
+			-- Wholly below the floor at the pit's edge: it's gone.
+			if pit and y + radius < (lastFloor or DefenseRules.pitTop(pit)) then
+				track.pitted, track.length = true, along
+				break
+			end
+		end
+		tracks[i] = track
+		if track.pitted then
+			break
+		end
 	end
-	return result
+	return tracks
+end
+
+-- A hopping ball's centre height `along` studs into a leg with `track` (DefenseRules.ballTracks).
+function DefenseRules.trackY(track: Track, along: number): number
+	local ys = track.ys
+	local u = math.clamp(along, 0, track.length) / track.step
+	local k = math.floor(u)
+	local a, b = ys[k + 1] or ys[#ys], ys[k + 2] or ys[#ys]
+	return a + (b - a) * (u - k)
 end
 
 -- When each of a ball's legs starts, in seconds after it sets off at `speed`: one after another, but a leg
@@ -440,7 +589,7 @@ function DefenseRules.legStarts(legs: { { Vector3 } }, speed: number): { number 
 		else
 			starts[i] = clock
 		end
-		clock = starts[i] + (leg[2] - leg[1]).Magnitude / speed
+		clock = starts[i] + DefenseRules.legLength(leg) / speed
 	end
 	return starts
 end

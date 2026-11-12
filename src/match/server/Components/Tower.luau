@@ -12,7 +12,8 @@
 -- Ricochet (`bounces`): instead the shot is a ball flying from it straight through its target, worked out as it
 -- fires (DefenseRules.ricochetLegs, off the arena's walls and the Barricades): every enemy it passes through takes a
 -- hit at that leg's share (`bounceFalloff` per bounce), once per leg, knocked along its flight; a hopping ball
--- (`ballHop`) passes over enemies shorter than it is high. At each wall bounce `splash` bursts and `magnet` pulls;
+-- (`ballHop`, Boulder Cannon) follows the floor instead (DefenseRules.ballTracks): it drops off ledges and into pits,
+-- where it's gone, and passes over enemies shorter than it is high. At each wall bounce `splash` bursts and `magnet` pulls;
 -- after the last, `split` fragments fan out. Chain carries the legs to clients.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -28,6 +29,10 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 
 local ATTR = BuildRules.ATTR
+-- A rolling ball's wall check (castOver): studs per step, and how far over the floor it looks, just over the
+-- highest step it climbs (FlowField.MAX_STEP).
+local CAST_STEP = 2
+local CAST_CLEAR = 2.1
 
 local function candidate(enemy: EnemyService.EnemyBody, prey: { Types.PerkPrey }?): DefenseRules.Candidate
 	return {
@@ -121,7 +126,7 @@ return function(instance: Instance): Types.Cleanup
 		starts: { number },
 		shares: { number },
 		hit: { { [Folder]: boolean } },
-		hops: { { DefenseRules.Hop } },
+		tracks: { DefenseRules.Track }?,
 		at: number,
 		last: number,
 		speed: number,
@@ -141,6 +146,36 @@ return function(instance: Instance): Types.Cleanup
 			end
 		end
 		return hit, normal
+	end
+
+	-- `cast` for a ball rolling along the floor (`ballHop`): in short steps, each a little over the floor under it
+	-- (the last floor over a pit or gap), so it climbs ramps and walkable steps and goes off ledges, but meets the
+	-- higher walls.
+	local function castOver(from: Vector3, to: Vector3): (Vector3?, Vector3?)
+		local ground = DefenseRules.arenaBallGround()
+		local radius = Config.RICOCHET.ballSize * stats.size / 2
+		local offset = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
+		local length = offset.Magnitude
+		if length < 1e-3 then
+			return nil, nil
+		end
+		local heading = offset / length
+		local y, along = from.Y, 0
+		while along < length do
+			local step = math.min(CAST_STEP, length - along)
+			local point = from + heading * along
+			local floor = ground(point, y)
+			if floor then
+				y = floor + radius
+			end
+			local a = Vector3.new(point.X, y - radius + CAST_CLEAR, point.Z)
+			local hit, normal = cast(a, a + heading * step)
+			if hit then
+				return Vector3.new(hit.X, from.Y, hit.Z), normal
+			end
+			along += step
+		end
+		return nil, nil
 	end
 
 	-- A wall bounce: Scattershot bursts and Magnet Core pulls round `point`.
@@ -168,19 +203,19 @@ return function(instance: Instance): Types.Cleanup
 		local done = true
 		local bodies: { EnemyService.EnemyBody }? = nil
 		for i, leg in ball.legs do
-			local length = (leg[2] - leg[1]).Magnitude
+			local length = DefenseRules.legLength(leg)
 			local from, to = ball.starts[i], ball.starts[i] + length / ball.speed
 			if now < to then
 				done = false
 			end
 			if ball.last < to and now > from and length > 1e-3 then
-				local heading = (leg[2] - leg[1]) / length
+				local heading = Vector3.new(leg[2].X - leg[1].X, 0, leg[2].Z - leg[1].Z) / length
 				local a = math.max(0, (ball.last - from) * ball.speed)
 				local b = math.min(length, (now - from) * ball.speed)
 				local p, q = leg[1] + heading * a, leg[1] + heading * b
 				local list = bodies or EnemyService.snapshot()
 				bodies = list
-				local hops = ball.hops[i]
+				local track = ball.tracks and ball.tracks[i]
 				local push = DefenseRules.scaled(stats, ball.shares[i])
 				if push.push ~= "None" then
 					push.push = "Facing"
@@ -188,10 +223,13 @@ return function(instance: Instance): Types.Cleanup
 				local facing = CFrame.lookAt(p, p + heading)
 				for _, enemy in list do
 					local feet = Vector3.new(enemy.position.X, p.Y, enemy.position.Z)
+					-- A rolling or hopping ball passes over enemies shorter than its lift, and misses ones on
+					-- another floor.
+					local y = if track then DefenseRules.trackY(track, (feet - leg[1]):Dot(heading)) else nil
 					if
 						not ball.hit[i][enemy.instance]
 						and EnemyRules.segmentGap(p, q, feet) <= enemy.radius + radius
-						and DefenseRules.hopHeight((feet - leg[1]):Dot(heading), hops) <= enemy.radius * 2
+						and (not y or (y - radius <= enemy.position.Y + enemy.radius * 2 and y + radius >= enemy.position.Y - 0.5))
 						and not DefenseService.off(tower, time)
 					then
 						ball.hit[i][enemy.instance] = true
@@ -228,13 +266,34 @@ return function(instance: Instance): Types.Cleanup
 			direction = body.LookVector
 		end
 		local radius = Config.RICOCHET.ballSize * stats.size / 2
-		local legs, heading, walled =
-			DefenseRules.ricochetLegs(from, direction, stats.bounces or 0, Config.RICOCHET.reach, radius, cast)
-		-- A hopping ball rests on the floor under its target (it flies at its target's middle otherwise).
-		if stats.ballHop then
-			local drop = Vector3.new(0, target.position.Y + radius - aim.Y, 0)
-			for _, leg in legs do
-				leg[1], leg[2] = leg[1] + drop, leg[2] + drop
+		local hopping = stats.ballHop ~= nil
+		local legs, heading, walled = DefenseRules.ricochetLegs(
+			from,
+			direction,
+			stats.bounces or 0,
+			Config.RICOCHET.reach,
+			radius,
+			if hopping then castOver else cast
+		)
+		-- A hopping ball leaves the barrel straight at its target's feet (the first leg's line, from the tower's
+		-- height: DefenseRules.ballTracks), then rolls and hops on along the floor. Into a pit, it's gone.
+		if hopping then
+			local first = legs[1]
+			local reach = math.max(Vector3.new(aim.X - from.X, 0, aim.Z - from.Z).Magnitude, 1)
+			local slope = (target.position.Y + radius - body.Position.Y) / reach
+			local length = DefenseRules.legLength(first)
+			first[1] = Vector3.new(first[1].X, body.Position.Y, first[1].Z)
+			first[2] = Vector3.new(first[2].X, body.Position.Y + slope * length, first[2].Z)
+			for k, track in DefenseRules.ballTracks(legs, stats, DefenseRules.arenaBallGround()) do
+				if track.pitted then
+					local leg = legs[k]
+					leg[2] = leg[1] + (leg[2] - leg[1]) * (track.length / math.max(DefenseRules.legLength(leg), 1e-3))
+					for _ = k + 1, #legs do
+						table.remove(legs)
+					end
+					walled = false
+					break
+				end
 			end
 		end
 		local falloff = stats.bounceFalloff or 1
@@ -264,7 +323,7 @@ return function(instance: Instance): Types.Cleanup
 			end
 		end
 		table.insert(balls, {
-			hops = DefenseRules.legHops(legs, stats),
+			tracks = if hopping then DefenseRules.ballTracks(legs, stats, DefenseRules.arenaBallGround()) else nil,
 			legs = legs,
 			starts = DefenseRules.legStarts(legs, speed),
 			shares = shares,

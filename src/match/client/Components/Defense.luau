@@ -461,13 +461,17 @@ return function(instance: Instance): Types.Cleanup
 	end
 
 	-- A ball setting off as the windup ends and flying along `legs` (the first from the Muzzle) at its speed,
-	-- hopping after the first with `ballHop` (DefenseRules.legHops), thudding and puffing dust where each hop lands,
-	-- bursting where each leg ends (Split Shot's fragments leave together: DefenseRules.legStarts). A cannon swings
-	-- its barrel onto the first leg over the windup, kicks back as it fires and reloads.
+	-- bursting where each leg ends (Split Shot's fragments leave together: DefenseRules.legStarts). With `ballHop`
+	-- it follows the floor (DefenseRules.ballTracks, as the server does): rolling, hopping and dropping off ledges,
+	-- thudding and puffing dust where it lands, gone into a pit. A cannon swings its barrel onto the first leg over
+	-- the windup, kicks back as it fires and reloads.
 	local function ball(legs: { { Vector3 } })
 		local speed = stats.ballSpeed or Config.RICOCHET.speed
 		local starts = DefenseRules.legStarts(legs, speed)
-		local hopsOf = DefenseRules.legHops(legs, stats)
+		local tracks = if stats.ballHop
+			then DefenseRules.ballTracks(legs, stats, DefenseRules.arenaBallGround())
+			else nil
+		local radius = Config.RICOCHET.ballSize * stats.size / 2
 		local cannon = if defenseModel and defenseModel:GetAttribute("CannonPivot") then defenseModel else nil
 		if cannon and legs[1] then
 			local aim, was = legs[1][2], muzzle()
@@ -487,8 +491,11 @@ return function(instance: Instance): Types.Cleanup
 		end
 		local delay = if cannon then math.max(stats.windup, MIN_FLIGHT) else stats.windup
 		for i, leg in legs do
-			local length = (leg[2] - leg[1]).Magnitude
-			local hops = hopsOf[i]
+			local track = tracks and tracks[i]
+			if tracks and not track then
+				break
+			end
+			local length = if track then track.length else DefenseRules.legLength(leg)
 			task.delay(delay + starts[i], function()
 				if not instance.Parent then
 					return
@@ -499,21 +506,45 @@ return function(instance: Instance): Types.Cleanup
 				shot.Shape = Enum.PartType.Ball
 				shot.Material = if stats.element == "Magic" then Enum.Material.Neon else Enum.Material.Slate
 				shot.Position = from
+				-- Where a floor-following ball is `along` studs into the leg: on its track, the first leg easing in
+				-- from the Muzzle over its straight flight.
+				local flatWay = Vector3.new(leg[2].X - leg[1].X, 0, leg[2].Z - leg[1].Z)
+				local heading = if flatWay.Magnitude > 1e-3 then flatWay.Unit else Vector3.zero
+				local spinAxis = Vector3.new(0, 1, 0):Cross(heading)
+				local function onTrack(along: number): Vector3
+					local way = track :: DefenseRules.Track
+					local here = leg[1] + heading * along
+					local point = Vector3.new(here.X, DefenseRules.trackY(way, along), here.Z)
+					if i == 1 then
+						point += (from - leg[1]) * math.max(0, 1 - along / math.max(way.flight, 2))
+					end
+					return point
+				end
+				local finish = if track then onTrack(length) else to
 				animate(math.max(length / speed, 0.03), function(alpha)
-					local lift = DefenseRules.hopHeight(alpha * length, hops)
-					shot.Position = from:Lerp(to, alpha) + Vector3.new(0, lift, 0)
+					if track then
+						local along = alpha * length
+						shot.CFrame = CFrame.new(onTrack(along))
+							* (
+								if spinAxis.Magnitude > 1e-3
+									then CFrame.fromAxisAngle(spinAxis.Unit, along / radius)
+									else CFrame.identity
+							)
+					else
+						shot.Position = from:Lerp(to, alpha)
+					end
 				end, function()
 					shot:Destroy()
-					Effects.burst(to, element, 8, 14, 0.5)
+					Effects.burst(finish, element, 8, 14, 0.5)
 				end)
-				for _, hop in hops do
-					local along = hop.start + hop.length
-					task.delay(along / speed, function()
-						local landed = from:Lerp(to, along / length)
-							- Vector3.new(0, Config.RICOCHET.ballSize * stats.size / 2, 0)
-						Effects.burst(landed, HOP_DUST, 6, 6 + hop.height * 2, 0.5)
-						Sounds.play("WallThud", landed, 0.7, math.clamp(hop.height / 2, 0.3, 1.2))
-					end)
+				if track then
+					for _, landing in track.landings do
+						task.delay(landing.at / speed, function()
+							local landed = onTrack(landing.at) - Vector3.new(0, radius, 0)
+							Effects.burst(landed, HOP_DUST, 6, 6 + landing.height * 2, 0.5)
+							Sounds.play("WallThud", landed, 0.7, math.clamp(landing.height / 2, 0.3, 1.2))
+						end)
+					end
 				end
 			end)
 		end

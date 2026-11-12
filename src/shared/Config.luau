@@ -1811,9 +1811,9 @@ Config.CONTRACTS = table.freeze(CONTRACTS)
 -- Studs past its target a piercing tower shot (Piercing) goes on, hitting enemies on that line.
 Config.PIERCE_REACH = 10
 -- Ricochet towers' balls (DefenseRules.ricochetLegs): `speed` = studs per second unless the form sets `ballSpeed`,
--- `reach` = the longest leg before it fades, `ballSize` = its width per footprint cell; a hopping ball's (`ballHop`)
--- every hop is `hopDecay` of the one before's height until one would be under `hopMin` studs, then it rolls
--- (DefenseRules.hops). Split Shot's fragments fan `splitSpread` degrees, fly `splitReach` studs and do
+-- `reach` = the longest leg before it fades, `ballSize` = its width per footprint cell; a hopping ball (`ballHop`)
+-- follows the floor, each bounce `hopDecay` of the height it fell until one would be under `hopMin` studs, then it
+-- rolls (DefenseRules.ballTracks). Split Shot's fragments fan `splitSpread` degrees, fly `splitReach` studs and do
 -- `splitDamage` of the last leg, `magnetRadius` = studs round a wall bounce Magnet Core pulls from.
 Config.RICOCHET = table.freeze({
 	speed = 36,

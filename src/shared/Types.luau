@@ -658,8 +658,8 @@ export type DefenseStats = {
 	-- Towers only (Ricochet): each shot is a ball flying straight through enemies (hitting each once per leg) and
 	-- bouncing off walls and Barricades this many times (DefenseRules.ricochetLegs), each leg doing
 	-- `bounceFalloff` of the one before. `ballSpeed` = studs per second (Config.RICOCHET.speed if unset); with
-	-- `ballHop` the legs after the first hop along the floor, the first hop this many studs high and `hopLength`
-	-- long, each next one lower and shorter (DefenseRules.hops; Boulder Cannon). `fireStraight`: it fires straight
+	-- `ballHop` it follows the floor, dropping off ledges and into pits: each wall bounce kicks it this many studs
+	-- up, falling with the gravity that makes that hop `hopLength` long (DefenseRules.ballTracks; Boulder Cannon). `fireStraight`: it fires straight
 	-- out of its face, not at its target (Wisp Orb).
 	bounces: number?,
 	bounceFalloff: number?,
