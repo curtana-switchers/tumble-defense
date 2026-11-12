@@ -201,6 +201,21 @@ local function clampDifficulty(queue: Queue, party: PartyRules.Party)
 	end
 end
 
+-- A party is led by someone its map is open to. When the lead falls to a member it's closed to (they may join, not
+-- lead: Start would do nothing), it passes to the first member who can lead; false when nobody can.
+local function fixLeader(queue: Queue, party: PartyRules.Party): boolean
+	for at, userId in party.members do
+		if maxDifficulty(queue, userId) > 0 then
+			if at > 1 then
+				table.remove(party.members, at)
+				table.insert(party.members, 1, userId)
+			end
+			return true
+		end
+	end
+	return false
+end
+
 local function step()
 	local now = os.clock()
 	for _, player in Players:GetPlayers() do
@@ -247,7 +262,7 @@ local function step()
 					table.remove(entry.party.kicked, table.find(entry.party.kicked, userId) :: number)
 				end
 			end
-			if #members == 0 then
+			if #members == 0 or not fixLeader(queue, entry.party) then
 				table.remove(queue.parties, index)
 			else
 				clampDifficulty(queue, entry.party)
@@ -297,7 +312,7 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 		return
 	elseif action == "Leave" then
 		table.remove(entry.party.members, table.find(entry.party.members, player.UserId) :: number)
-		if #entry.party.members == 0 then
+		if #entry.party.members == 0 or not fixLeader(queue, entry.party) then
 			table.remove(queue.parties, index :: number)
 		end
 	elseif PartyRules.leader(entry.party) ~= player.UserId then

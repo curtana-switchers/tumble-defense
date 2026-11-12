@@ -276,6 +276,10 @@ local function lanePit(n: number, x0: number, px0: number, px1: number)
 	marker(`Lane{n}Pit`, Vector3.new(xMid, -22, zMid), Vector3.new(px1 - px0, 36, z1 - z0), { "TumblePit" })
 	block(`Lane{n}PitWest`, px0 - 2, z0, px0, z1, -2, -40, PIT_LOOK)
 	block(`Lane{n}PitEast`, px1, z0, px1 + 2, z1, -2, -40, PIT_LOOK)
+	if px1 >= x1 and n < LANES then
+		-- A pit up against the divider: closes the slit under it (the dividers start at 0, with no floor below).
+		block(`Lane{n}PitLip`, px1, z0, px1 + PITCH - WIDTH, z1, 0, -2, PIT_LOOK)
+	end
 	block(`Lane{n}PitSouth`, px0 - 2, z0 - 2, px1 + 2, z0, -2, -40, PIT_LOOK)
 	block(`Lane{n}PitNorth`, px0 - 2, z1, px1 + 2, z1 + 2, -2, -40, PIT_LOOK)
 	-- The wall stands on this, in place of floor (it takes no floor traps), with a grid on each face.

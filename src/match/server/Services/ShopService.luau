@@ -326,17 +326,9 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		if not good or not stats then
 			return
 		end
-		-- Whose defenses its repair fixes: the player's, or every match player's.
-		local owners: { Player } = if stats.repair == "Team" then {} else { player }
-		if stats.repair == "Team" then
-			for other in shops do
-				table.insert(owners, other)
-			end
-		end
-		local repairable = 0
-		for _, owner in owners do
-			repairable += DefenseService.repairAllCost(owner)
-		end
+		-- Whose defenses its repair fixes: the player's, or the whole team's (a departed player's too).
+		local team = stats.repair == "Team"
+		local repairable = if stats.repair then (DefenseService.repairAllCost(player, team)) else 0
 		local buff = stats.buff
 		local strongest = if buff then BuffService.strongest(player, buff.kind, ModifierRules.groupOf(good)) else 0
 		if ShopRules.useProblem(good, humanoid.Health, humanoid.MaxHealth, repairable, strongest) then
@@ -351,9 +343,7 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 			BuffService.add(player, good, buff.kind, buff.value, nil, buff.lasts == "Round")
 		end
 		if stats.repair then
-			for _, owner in owners do
-				DefenseService.repairAll(owner, true)
-			end
+			DefenseService.repairAll(player, true, team)
 		end
 		if stats.barricades then
 			DefenseService.giveFreeBarricades(player, stats.barricades)

@@ -103,12 +103,16 @@ local teamModifiers: { [string]: ModifierRules.DefenseModifier } = {}
 -- cleared when either changes).
 local broken: { [Model]: true } = {}
 local wallList: { Types.DefenseBody }? = nil
+-- Every standing blocking one as a list (`blockers`), cleared with wallList.
+local blockerList: { Types.DefenseBody }? = nil
 -- Repairs under way: who paid what, when it ends, HP per second and the fraction of a point not yet added.
 -- `missing`: the HP it had to climb back.
 type Repair = { player: Player, cost: number, missing: number, endsAt: number, rate: number, carry: number }
 local repairs: { [Model]: Repair } = {}
 -- UserId -> Barricades that player may still place for nothing (kept through a rejoin).
 local freeBarricades: { [number]: number } = {}
+-- Barricades placed for nothing (a Barricade Bundle): undoing one (a Fresh sale) gives it back.
+local gifted: { [Model]: true } = {}
 
 local function showFree(player: Player)
 	local count = freeBarricades[player.UserId]
@@ -166,7 +170,7 @@ end
 local function block(defense: Model, stats: Types.DefenseStats)
 	local cells = FlowField.decodeCells(defense:GetAttribute(ATTR.Cells))
 	RouteService.block(defense, cells, if stats.smashable then Config.HEDGE_ROUTE_COST else nil)
-	wallList = nil
+	wallList, blockerList = nil, nil
 end
 
 local function cellsOf(defense: Model): { string }
@@ -255,6 +259,9 @@ function DefenseService.place(
 	end
 	local zone = DefenseRules.zone(grid, stats, x, z, rotation, groundAt)
 	local defense = DefenseModel.build(id, stats, cframe, size, zone, Cosmetics.skin(player, id))
+	if gift then
+		gifted[defense] = true
+	end
 	defense:SetAttribute(ATTR.Defense, id)
 	defense:SetAttribute(ATTR.Owner, player.UserId)
 	StatsService.form(player.UserId, id, "placed")
@@ -354,9 +361,10 @@ local function remove(defense: Model)
 	modifiers[defense] = nil
 	broken[defense] = nil
 	repairs[defense] = nil
+	gifted[defense] = nil
 	credits[defense] = nil
 	statusTurns[defense] = nil
-	wallList = nil
+	wallList, blockerList = nil, nil
 	RouteService.unblock(defense)
 	defense:Destroy()
 end
@@ -455,7 +463,7 @@ local function hurt(defense: Model, damage: number)
 	defense:SetAttribute(ATTR.Hp, hp)
 	if hp <= 0 then
 		broken[defense] = true
-		placedList, targetList, wallList = nil, nil, nil
+		placedList, targetList, wallList, blockerList = nil, nil, nil, nil
 		defense:SetAttribute(ATTR.Broken, true)
 		RouteService.unblock(defense)
 	end
@@ -478,8 +486,11 @@ function DefenseService.smash(defense: Model, damage: number)
 	hurt(defense, damage)
 end
 
--- Every standing blocking defense's body (Barricades too), which a smashing boss stops at.
+-- Every standing blocking defense's body (Barricades too), which a smashing boss stops at. Shared, read only.
 function DefenseService.blockers(): { Types.DefenseBody }
+	if blockerList then
+		return blockerList
+	end
 	local list = {}
 	for defense, body in placed do
 		local stats = statsOf(defense)
@@ -487,6 +498,7 @@ function DefenseService.blockers(): { Types.DefenseBody }
 			table.insert(list, body)
 		end
 	end
+	blockerList = list
 	return list
 end
 
@@ -551,7 +563,7 @@ local function finishRepair(defense: Model, repair: Repair)
 		return
 	end
 	broken[defense] = nil
-	placedList, targetList, wallList = nil, nil, nil
+	placedList, targetList, wallList, blockerList = nil, nil, nil, nil
 	defense:SetAttribute(ATTR.Broken, nil)
 	if stats.blocks then
 		block(defense, stats)
@@ -770,7 +782,8 @@ end
 -- a refund); for all it cost while Fresh. The share of a repair still to climb goes back to whoever paid it. Teammates who paid for upgrades get their share of the refund; a share whose payer left goes to
 -- the seller. The sale takes Config.SELL_TIME: the defense stops working at once, still stands (and blocks) while
 -- it comes down, and pays out and goes at the end; a seller who left by then forfeits their part. True when started.
-local function finishSale(player: Player, defense: Model)
+-- `wasFresh`: whether it was Fresh when the sale started (a wave starting meanwhile doesn't lower the refund).
+local function finishSale(player: Player, defense: Model, wasFresh: boolean)
 	local id = defense:GetAttribute(ATTR.Defense)
 	local hp = defense:GetAttribute(ATTR.Hp) :: number? or 0
 	local maxHp = defense:GetAttribute(ATTR.MaxHp) :: number? or 0
@@ -783,8 +796,11 @@ local function finishSale(player: Player, defense: Model)
 	local spent = defense:GetAttribute(ATTR.Spent) :: number
 	-- Fresh pays back all it cost only to its owner: a teammate salvaging a departed player's defense gets its
 	-- sell value, not their payment.
-	local fresh = defense:GetAttribute(ATTR.Fresh) == true and owned
+	local fresh = wasFresh and owned
 	local refund = BuildRules.refund(spent, hp, maxHp, fresh)
+	if fresh and gifted[defense] then
+		DefenseService.giveFreeBarricades(player, 1)
+	end
 	local shares, rest = BuildRules.refundShares(refund, spent, BuildRules.decodePaid(defense:GetAttribute(ATTR.Paid)))
 	for userId, share in shares do
 		local payer = Players:GetPlayerByUserId(userId)
@@ -807,10 +823,11 @@ function DefenseService.sell(player: Player, defense: Model): boolean
 		return false
 	end
 	selling[defense] = true
+	local fresh = defense:GetAttribute(ATTR.Fresh) == true
 	defense:SetAttribute(ATTR.SellEnd, workspace:GetServerTimeNow() + Config.SELL_TIME)
 	task.delay(Config.SELL_TIME, function()
 		if selling[defense] and placed[defense] then
-			finishSale(player, defense)
+			finishSale(player, defense, fresh)
 		end
 	end)
 	return true
@@ -856,15 +873,17 @@ function DefenseService.repair(player: Player, defense: Model, free: boolean?): 
 	return true
 end
 
--- `player`'s own defenses that a repair could start on now (damaged or broken, not repairing, not a broken closed
--- blocking one that would seal every route standing), each with its repair cost, cheapest first.
-local function repairable(player: Player): { { defense: Model, cost: number } }
+-- `player`'s own defenses (with `team`: anyone's, a departed player's too) that a repair could start on now (damaged
+-- or broken, not repairing or being sold, not a broken closed blocking one that would seal every route standing),
+-- each with its repair cost, cheapest first.
+local function repairable(player: Player, team: boolean?): { { defense: Model, cost: number } }
 	local list = {}
 	for defense in placed do
 		local stats = statsOf(defense)
 		local hp = defense:GetAttribute(ATTR.Hp) :: number? or 0
 		local maxHp = defense:GetAttribute(ATTR.MaxHp) :: number? or 0
-		if defense:GetAttribute(ATTR.Owner) ~= player.UserId or repairs[defense] or not stats or hp >= maxHp then
+		local own = team or defense:GetAttribute(ATTR.Owner) == player.UserId
+		if not own or repairs[defense] or selling[defense] or not stats or hp >= maxHp then
 			continue
 		end
 		if broken[defense] and stats.blocks and not stats.smashable then
@@ -881,17 +900,22 @@ local function repairable(player: Player): { { defense: Model, cost: number } }
 	return list
 end
 
+-- Whether Repair All for `player` finishes `repair` on `defense`: one they paid for on their own (with `team`: any).
+local function repairsFor(player: Player, defense: Model, repair: Repair, team: boolean?): boolean
+	-- By UserId: a repair paid before a rejoin belongs to the old Player object.
+	return team == true or (repair.player.UserId == player.UserId and defense:GetAttribute(ATTR.Owner) == player.UserId)
+end
+
 -- How many of `player`'s own defenses Repair All would fix (repairs they already paid for included) and the coins
--- it would cost.
-function DefenseService.repairAllCost(player: Player): (number, number)
+-- it would cost. With `team`: of everyone's defenses (the Team Repair Kit).
+function DefenseService.repairAllCost(player: Player, team: boolean?): (number, number)
 	local count, cost = 0, 0
-	for _, entry in repairable(player) do
+	for _, entry in repairable(player, team) do
 		count += 1
 		cost += entry.cost
 	end
 	for defense, repair in repairs do
-		-- By UserId: a repair paid before a rejoin belongs to the old Player object.
-		if repair.player.UserId == player.UserId and defense:GetAttribute(ATTR.Owner) == player.UserId then
+		if repairsFor(player, defense, repair, team) then
 			count += 1
 		end
 	end
@@ -900,15 +924,14 @@ end
 
 -- Repair All (a product): starts a repair on each of `player`'s own defenses they can pay for, cheapest first
 -- (coins still paid; none with `free`, the Repair Kit), then finishes every repair they paid for on their own at
--- once. Returns how many it fixed.
-function DefenseService.repairAll(player: Player, free: boolean?): number
-	for _, entry in repairable(player) do
+-- once. With `team`: every defense, whoever owns it or paid for its repair. Returns how many it fixed.
+function DefenseService.repairAll(player: Player, free: boolean?, team: boolean?): number
+	for _, entry in repairable(player, team) do
 		DefenseService.repair(player, entry.defense, free)
 	end
 	local fixed = 0
 	for defense, repair in table.clone(repairs) do
-		-- By UserId: a repair paid before a rejoin belongs to the old Player object.
-		if repair.player.UserId == player.UserId and defense:GetAttribute(ATTR.Owner) == player.UserId then
+		if repairsFor(player, defense, repair, team) then
 			defense:SetAttribute(ATTR.Hp, defense:GetAttribute(ATTR.MaxHp))
 			finishRepair(defense, repair)
 			fixed += 1
@@ -953,7 +976,7 @@ function DefenseService.clear()
 	table.clear(repairs)
 	table.clear(credits)
 	table.clear(statusTurns)
-	placedList, targetList, wallList = nil, nil, nil
+	placedList, targetList, wallList, blockerList = nil, nil, nil, nil
 	folder:ClearAllChildren()
 	RouteService.clear()
 end

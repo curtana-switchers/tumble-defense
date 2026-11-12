@@ -29,9 +29,14 @@ local TestTools = require(ServerScriptService.Common.TestTools)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Version = require(ReplicatedStorage.Shared.Version)
 
--- A player who can't get back to the lobby has nowhere to go on this server.
-Teleport.onFailed(function(player)
-	player:Kick("Couldn't get back to the lobby. Please rejoin Tumble Defense.")
+-- A player who can't get back to the lobby has nowhere to go on this server. One whose teleport to another match
+-- failed (the end screen's harder retry or tutorial) goes to the lobby instead.
+Teleport.onFailed(function(player, toLobby)
+	if toLobby then
+		player:Kick("Couldn't get back to the lobby. Please rejoin Tumble Defense.")
+	else
+		Teleport.toLobby({ player })
+	end
 end)
 
 if not RunService:IsStudio() and not Teleport.isReservedMatch() then

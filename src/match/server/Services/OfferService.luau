@@ -88,13 +88,14 @@ local function suits(player: Player, key: string): boolean
 	return true
 end
 
--- Shows offer `key` if it suits `player`, or holds it for the next build phase in combat. True when shown or held.
+-- Shows offer `key` if it suits `player`, or holds it for the next build phase in combat (one at a time: false
+-- while another is held, so its trigger can raise it again). True when shown or held.
 local function showIfSuits(player: Player, key: string): boolean
 	if not suits(player, key) then
 		return false
 	elseif match.phase() == "Combat" then
 		held[player] = held[player] or key
-		return true
+		return held[player] == key
 	end
 	return Offers.show(player, key)
 end

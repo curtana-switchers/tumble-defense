@@ -470,14 +470,24 @@ local function flyMissile(character: Model, stats: Types.WeaponStats, aim: Vecto
 end
 
 -- Each character's Sunbeam beam: a neon core and a soft glow from the staff's tip along its eased heading, kept up by
--- each tick (`fireBeam`) and shrinking away once the ticks stop.
-type HeldBeam = { core: Part, glow: Part, heading: Vector3, aim: Vector3, stats: Types.WeaponStats, lastAt: number }
+-- each tick (`fireBeam`) and shrinking away once the ticks stop; sparks fly from its end (one lasting emitter, so a
+-- beam never uses up Effects.burst's budget).
+type HeldBeam = {
+	core: Part,
+	glow: Part,
+	sparks: Part,
+	heading: Vector3,
+	aim: Vector3,
+	stats: Types.WeaponStats,
+	lastAt: number,
+}
 local beams: { [Model]: HeldBeam } = {}
 local BEAM_CORE = 0.3
 local BEAM_GLOW = 0.9
 local BEAM_EASE = 30 -- higher turns to a new aim faster
 local BEAM_HOLD = 0.08 -- seconds past the next tick it stays up
 local BEAM_FADE = 0.12 -- seconds it takes to shrink away
+local BEAM_SPARKS = 60 -- particles a second at its end
 
 local function fireBeam(character: Model, stats: Types.WeaponStats, aim: Vector3)
 	local beam = beams[character]
@@ -486,7 +496,8 @@ local function fireBeam(character: Model, stats: Types.WeaponStats, aim: Vector3
 		core.Transparency = 0
 		local glow = makeEffect(Vector3.one, CFrame.identity, stats.color, Enum.PartType.Cylinder)
 		glow.Transparency = 0.55
-		beam = { core = core, glow = glow, heading = aim, aim = aim, stats = stats, lastAt = 0 }
+		local sparks = Effects.sparks(core.Position, stats.color, BEAM_SPARKS, 10, 0.25)
+		beam = { core = core, glow = glow, sparks = sparks, heading = aim, aim = aim, stats = stats, lastAt = 0 }
 		beams[character] = beam
 	end
 	beam.aim, beam.stats, beam.lastAt = aim, stats, os.clock()
@@ -500,6 +511,7 @@ local function drawBeams(dt: number)
 		if not start or age >= BEAM_FADE then
 			beam.core:Destroy()
 			beam.glow:Destroy()
+			Effects.stopSparks(beam.sparks)
 			beams[character] = nil
 			continue
 		end
@@ -515,9 +527,7 @@ local function drawBeams(dt: number)
 		beam.core.Size = Vector3.new(length, BEAM_CORE * thin, BEAM_CORE * thin)
 		beam.glow.Size = Vector3.new(length, BEAM_GLOW * thin * shimmer, BEAM_GLOW * thin * shimmer)
 		beam.core.CFrame, beam.glow.CFrame = place, place
-		if math.random() < 0.5 then
-			Effects.burst(stop, beam.stats.color, 2, 10, 0.25)
-		end
+		beam.sparks.Position = stop
 	end
 end
 

@@ -833,6 +833,8 @@ function BuildController.start()
 	local holdSince, holdLast = 0, 0
 	local holdTarget: Model? = nil
 	local holdActed = false
+	-- The press holding a card button down (nil for a held key): the hold ends when it does, wherever that is.
+	local holdInput: InputObject? = nil
 	local function startHold(kind: "Upgrade" | "Repair")
 		if player:GetAttribute(ATTR.HoldManage) == true then
 			holding = kind
@@ -867,6 +869,7 @@ function BuildController.start()
 				input.UserInputType == Enum.UserInputType.Touch
 				or input.UserInputType == Enum.UserInputType.MouseButton1
 			then
+				holdInput = input
 				startHold(kind)
 			end
 		end)
@@ -1053,6 +1056,16 @@ function BuildController.start()
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed or not gui.Enabled then
 			return
+		elseif
+			CameraController.isAnyMenuOpen()
+			and (
+				input.KeyCode == SELL_KEY
+				or input.KeyCode == UPGRADE_KEY
+				or (input.KeyCode == REPAIR_KEY and not selected)
+			)
+		then
+			-- The card is hidden under a menu: its keys rest with it.
+			return
 		elseif input.KeyCode == SELL_KEY then
 			sell()
 			return
@@ -1109,6 +1122,21 @@ function BuildController.start()
 	end)
 	UserInputService.InputEnded:Connect(function(input)
 		if input.KeyCode == UPGRADE_KEY or input.KeyCode == REPAIR_KEY then
+			stopHold()
+		end
+		-- A card button's press let go off the button: its own InputEnded never hears that.
+		local pressed = holdInput
+		if
+			pressed
+			and (
+				input == pressed
+				or (
+					input.UserInputType == Enum.UserInputType.MouseButton1
+					and pressed.UserInputType == Enum.UserInputType.MouseButton1
+				)
+			)
+		then
+			holdInput = nil
 			stopHold()
 		end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 and dragging then
@@ -1412,6 +1440,10 @@ function BuildController.start()
 			if menuOpen then
 				setMenu(false)
 			end
+		end
+		-- The free loadout menu goes with the build phase (swaps are refused outside it).
+		if menuOpen and not (gui.Enabled and phase == "Build") then
+			setMenu(false)
 		end
 		-- The shop puts the picked defense away: no placing while it's open.
 		if selected and CameraController.isMenuOpen("Shop") then

@@ -296,6 +296,14 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 	-- A wave's combat is over: round-long buffs (shop potions) end.
 	if match.phase == "Combat" and phase ~= "Combat" then
 		BuffService.endRound()
+		-- Also for players away now: theirs don't come back with them.
+		for _, run in runs do
+			for source, buff in run.buffs do
+				if buff.round then
+					run.buffs[source] = nil
+				end
+			end
+		end
 	end
 	local fromPerk = match.phase == "Perk"
 	match.phase = phase
@@ -328,6 +336,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		end
 	elseif phase == "Combat" then
 		DefenseService.settle()
+		AuraService.newWave()
 		if match.wave == 1 then
 			pickRun()
 		end
@@ -463,7 +472,8 @@ end
 
 -- Sends the team to a new match on the same map at difficulty `id` (the end screen's harder retry), with the
 -- loadouts each brought here. Yields. Back to the end screen's countdown (or straight to the lobby, if it ran out)
--- when the teleport doesn't start (always in Studio, which only logs it).
+-- when the teleport doesn't start (always in Studio, which only logs it; live, a failed one also sends each player
+-- to the lobby: Main's Teleport.onFailed).
 local function sendHarder(id: Types.Difficulty)
 	state:SetAttribute(ATTR.NextRun, id)
 	local players = table.clone(match.players)
@@ -643,7 +653,8 @@ local function removePlayer(player: Player)
 	PerkService.remove(player)
 	OfferService.remove(player)
 	TutorialService.remove(player)
-	if #match.players == 0 then
+	-- Not abandoned while party members are still on their way (`step` ends it if none of them makes it).
+	if headcount() == 0 then
 		MatchService.endMatch()
 	else
 		refreshCounts()
@@ -719,6 +730,10 @@ local function step()
 	local time = now()
 	if match.awaitUntil > 0 and time >= match.awaitUntil then
 		match.awaitUntil = 0
+		if #match.players == 0 and match.phase ~= "Ended" then
+			MatchService.endMatch()
+			return
+		end
 		refreshCounts()
 		refreshVote()
 	end
@@ -1035,9 +1050,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		canBuild,
 		canManage
 	)
-	AuraService.start(function()
-		return match.wave
-	end)
+	AuraService.start()
 	SummonService.start()
 	TutorialService.start(tutorialMode, {
 		phase = function()

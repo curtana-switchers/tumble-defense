@@ -2,7 +2,8 @@
 -- Every teleport between the lobby and match places goes through here. Studio cannot teleport, so there it
 -- only logs. Live, a party goes to a fresh reserved match server with its MatchSetup as teleport data, and
 -- players go back to a public lobby server. A failed call, or a teleport that fails for one player on the
--- way (TeleportInitFailed), is retried up to Config.TELEPORT_ATTEMPTS times; after that, onFailed hears it.
+-- way (TeleportInitFailed), is retried up to Config.TELEPORT_ATTEMPTS times; after that, onFailed hears it and
+-- whether it was a teleport to the lobby.
 -- Teleport data passes through the client, so a test-range or training match is also noted server to server: the
 -- lobby writes its reserved server's mode to a MemoryStore map, and the match runs that mode only if the note says so.
 -- Players being sent are marked as leaving (Profiles.setLeaving), which saves their profiles for the next server.
@@ -25,7 +26,7 @@ local Teleport = {}
 local pending: { [Player]: Pending } = {}
 -- Reserved servers' modes by PrivateServerId, written for every mode but Survival.
 local MODE_NOTES = "MatchModes"
-local failedCallbacks: { (Player) -> () } = {}
+local failedCallbacks: { (Player, boolean) -> () } = {}
 local listening = false
 
 local function names(players: { Player }): string
@@ -36,11 +37,11 @@ local function names(players: { Player }): string
 	return table.concat(list, ", ")
 end
 
-local function fail(player: Player)
+local function fail(player: Player, placeId: number)
 	pending[player] = nil
 	Profiles.setLeaving(player, false)
 	for _, callback in failedCallbacks do
-		task.spawn(callback, player)
+		task.spawn(callback, player, placeId == Config.PLACE_IDS.Lobby)
 	end
 end
 
@@ -67,7 +68,7 @@ local function onInitFailed(player: Player, result: Enum.TeleportResult, message
 	end
 	warn(`[Teleport] {player.Name}: {result.Name} ({message})`)
 	if entry.attempts >= Config.TELEPORT_ATTEMPTS or result == Enum.TeleportResult.GameEnded then
-		fail(player)
+		fail(player, entry.placeId)
 		return
 	end
 	task.wait(Config.TELEPORT_RETRY_DELAY * entry.attempts)
@@ -115,25 +116,26 @@ local function send(label: string, placeId: number, players: { Player }, options
 	end)
 	if not ok then
 		for _, player in present(players) do
-			fail(player)
+			fail(player, placeId)
 		end
 	end
 	return ok
 end
 
-local function unpublished(players: { Player }): boolean
+local function unpublished(players: { Player }, placeId: number): boolean
 	if Config.PLACE_IDS.Lobby ~= 0 and Config.PLACE_IDS.Match ~= 0 then
 		return false
 	end
 	warn("[Teleport] Config.PLACE_IDS is not filled in")
 	for _, player in players do
-		fail(player)
+		fail(player, placeId)
 	end
 	return true
 end
 
--- Calls `callback` for each player whose live teleport failed for good. Retrying is up to the caller.
-function Teleport.onFailed(callback: (Player) -> ())
+-- Calls `callback` for each player whose live teleport failed for good, with whether it was one to the lobby.
+-- Retrying is up to the caller.
+function Teleport.onFailed(callback: (player: Player, toLobby: boolean) -> ())
 	table.insert(failedCallbacks, callback)
 end
 
@@ -175,7 +177,7 @@ function Teleport.toMatch(players: { Player }, setup: Types.MatchSetup): boolean
 		)
 		return false
 	end
-	if unpublished(players) then
+	if unpublished(players, Config.PLACE_IDS.Match) then
 		return false
 	end
 	local reserved, server = retry("ReserveServer", function()
@@ -191,7 +193,7 @@ function Teleport.toMatch(players: { Player }, setup: Types.MatchSetup): boolean
 	end
 	if not noted or not server then
 		for _, player in players do
-			fail(player)
+			fail(player, Config.PLACE_IDS.Match)
 		end
 		return false
 	end
@@ -211,7 +213,7 @@ function Teleport.toLobby(players: { Player }): boolean
 		print(`[Teleport] Studio: would send {names(players)} back to the lobby`)
 		return false
 	end
-	if unpublished(players) then
+	if unpublished(players, Config.PLACE_IDS.Lobby) then
 		return false
 	end
 	print(`[Teleport] sending {names(players)} back to the lobby`)

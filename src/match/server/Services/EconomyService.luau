@@ -4,6 +4,7 @@
 -- Every coin in and out is an Analytics economy event. Kill and Juggle shares come too often to log one by
 -- one, so they add up per player and go out on `flush` (each wave's end) or before that player's next spend.
 -- Coins in and out also go to the match stats (StatsService); sell and repair refunds count as less spent.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -108,6 +109,8 @@ end
 -- Gives `player` back `coins` they paid for `sku` (a repair that didn't happen): now, or when they rejoin if they
 -- left.
 function EconomyService.refund(player: Player, coins: number, sku: string)
+	-- A payer who left and came back is a new Player object.
+	player = Players:GetPlayerByUserId(player.UserId) or player
 	if coins > 0 and not EconomyService.give(player, coins, sku) then
 		local owed = owedRefunds[player.UserId] or {}
 		owed[sku] = (owed[sku] or 0) + coins

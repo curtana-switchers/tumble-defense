@@ -24,6 +24,8 @@ script.Parent:WaitForChild("Components"):WaitForChild("Enemy")
 script.Parent.Components:WaitForChild("Core")
 script.Parent.Components:WaitForChild("Defense")
 script.Parent.Components:WaitForChild("ShopStall")
+script.Parent.Components:WaitForChild("Gnome")
+script.Parent.Components:WaitForChild("CheckpointGate")
 
 local AchievementToasts = require(ReplicatedStorage.Shared.AchievementToasts)
 local AdAvailability = require(ReplicatedStorage.Shared.AdAvailability)
@@ -115,8 +117,9 @@ end
 CameraController.start({
 	-- The Perk phase too (in `fighting`), so the cursor goes back to how the player had it when the pick menu closes.
 	lockable = fighting,
+	-- Not while placing: Turn takes Aim's touch slot then, and taps move the preview.
 	aimable = function()
-		return phase() == "Combat"
+		return phase() == "Combat" and not BuildController.isPlacing()
 	end,
 })
 WeaponController.start({

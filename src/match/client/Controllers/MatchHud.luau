@@ -484,6 +484,13 @@ function MatchHud.start()
 	-- Asks in the confirm box, then starts the vote (in the test range: leaves).
 	local function pressSurrender()
 		setMenu(false)
+		-- The server takes a vote only in a build or combat phase (not the thread pick).
+		local phase = state:GetAttribute(ATTR.Phase)
+		if phase ~= "Build" and phase ~= "Combat" then
+			Ui.toast("Can't surrender right now")
+			Sounds.play("PlaceDenied")
+			return
+		end
 		local wait = MatchRules.secondsLeft(number(state, ATTR.SurrenderReadyAt), workspace:GetServerTimeNow())
 		if number(state, ATTR.SurrenderEndsAt) > 0 then
 			return
@@ -778,7 +785,8 @@ function MatchHud.start()
 		end
 
 		local ready = player:GetAttribute(ATTR.Ready) == true
-		readyButton.Visible = isBuild and not inRange and not Ui.touchOnly()
+		-- Not in the Perk phase: the wave readies up in its build phase only.
+		readyButton.Visible = phase == "Build" and not inRange and not Ui.touchOnly()
 		local readyWord = if ready then "UNREADY" else "READY"
 		readyButton.Text =
 			`{Ui.key(READY_KEY.Name)}{readyWord} {number(state, ATTR.ReadyCount)}/{number(state, ATTR.PlayerCount)}`

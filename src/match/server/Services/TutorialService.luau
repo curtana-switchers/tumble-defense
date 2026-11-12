@@ -144,7 +144,9 @@ end
 local function mirror(player: Player, own: Progress)
 	local step = own.step
 	local list = TutorialRules.steps(own.picked ~= false, lost)
-	player:SetAttribute(ATTR.Step, if step then step.id else "")
+	-- Shown only once it has come up (`update` enters it in its wave and phase): a step passed early doesn't open
+	-- the next one's window ahead of time.
+	player:SetAttribute(ATTR.Step, if step and own.entered == step then step.id else "")
 	player:SetAttribute(ATTR.Index, if step then table.find(list, step) or #list else #list)
 	player:SetAttribute(ATTR.Count, #list)
 	player:SetAttribute(ATTR.Form, pickedForm(player))

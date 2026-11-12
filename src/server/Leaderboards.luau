@@ -31,6 +31,9 @@ local Leaderboards = {}
 -- Live store names start with this; a new prefix starts every board over (0.5.14.5's total reset, user 2026-11-07: the
 -- older "Leaderboard_" to "Leaderboard4_" stores still hold the test boards).
 local PREFIX = "Leaderboard5_"
+-- Studio's own stores (Workspace StudioSaves). Short: a store name holds at most 50 characters, and a map board's
+-- key (LeaderboardRules.mapKey) is already over 30.
+local STUDIO_PREFIX = "LbStudio_"
 
 local stores: { [string]: Store } = {}
 -- What this server last wrote for each player, by UserId, then board id.
@@ -130,7 +133,7 @@ local function storeFor(key: string, lowest: boolean?): Store
 	if not store then
 		store = if memory
 			then memoryStore(lowest)
-			else dataStore(if studioSaves then `Leaderboard_Studio_{key}` else `{PREFIX}{key}`, lowest)
+			else dataStore(if studioSaves then `{STUDIO_PREFIX}{key}` else `{PREFIX}{key}`, lowest)
 		mapStores[key] = store
 	end
 	return store
@@ -146,10 +149,10 @@ function Leaderboards.submitRun(player: Player, map: string, difficulty: string,
 		local value = math.floor(run[board.stat] or 0)
 		if value > 0 then
 			local key = LeaderboardRules.mapKey(map, difficulty, board.id)
-			local store = storeFor(key, board.lowest)
 			task.spawn(function()
+				-- Making the store can fail too (a bad name): a board never stops the run's banking.
 				local ok, problem = pcall(function()
-					store.raise(player.UserId, value, board)
+					storeFor(key, board.lowest).raise(player.UserId, value, board)
 				end)
 				if not ok then
 					warn(`[Leaderboards] couldn't write {key}: {problem}`)
@@ -219,8 +222,21 @@ function Leaderboards.showMap(map: string, difficulty: string, boardId: string)
 	if last and os.clock() - last < wait then
 		return
 	end
+	-- Every board shares one read budget: a client flipping through the map boards never takes the reads the
+	-- main boards' refresh needs (it asks again when it shows the board next).
+	if not memory then
+		local budget = DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.GetSortedAsync)
+		if budget <= #Config.LEADERBOARDS then
+			return
+		end
+	end
+	local made, store = pcall(storeFor, key, board.lowest)
+	if not made then
+		warn(`[Leaderboards] couldn't open {key}: {store}`)
+		return
+	end
 	mapRead[key] = os.clock()
-	task.spawn(readInto, folder, key, storeFor(key, board.lowest))
+	task.spawn(readInto, folder, key, store)
 end
 
 -- Call once per place. `show`: the lobby, which reads and mirrors the boards.
@@ -232,7 +248,7 @@ function Leaderboards.start(show: boolean)
 	for _, board in Config.LEADERBOARDS do
 		stores[board.id] = if memory
 			then memoryStore()
-			else dataStore(if studioSaves then `Leaderboard_Studio_{board.id}` else `{PREFIX}{board.id}`)
+			else dataStore(if studioSaves then `{STUDIO_PREFIX}{board.id}` else `{PREFIX}{board.id}`)
 	end
 	if not show then
 		return

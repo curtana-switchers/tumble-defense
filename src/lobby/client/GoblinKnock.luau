@@ -27,6 +27,9 @@ local KICK_HARD = math.rad(105)
 
 local GoblinKnock = {}
 
+-- Each character's punt under way: a new one replaces it (two at once would add up on the same leg).
+local punting: { [Model]: RBXScriptConnection } = {}
+
 -- A rig joint with a Transform (a Motor6D, or an AnimationConstraint on avatars with the newer joints).
 local function joint(character: Model, part: string, name: string): any
 	local holder = character:FindFirstChild(part)
@@ -43,6 +46,10 @@ local function punt(character: Model, hard: boolean)
 	end
 	local kick = if hard then KICK_HARD else KICK_LIGHT
 	local started = os.clock()
+	local running = punting[character]
+	if running then
+		running:Disconnect()
+	end
 	local connection: RBXScriptConnection
 	connection = RunService.Stepped:Connect(function()
 		local t = os.clock() - started
@@ -58,11 +65,15 @@ local function punt(character: Model, hard: boolean)
 			hipAngle, kneeAngle = kick * (1 - u), 0
 		else
 			connection:Disconnect()
+			if punting[character] == connection then
+				punting[character] = nil
+			end
 			return
 		end
 		hip.Transform *= CFrame.Angles(hipAngle, 0, 0)
 		knee.Transform *= CFrame.Angles(kneeAngle, 0, 0)
 	end)
+	punting[character] = connection
 end
 
 local field: Types.EnemyField? = nil

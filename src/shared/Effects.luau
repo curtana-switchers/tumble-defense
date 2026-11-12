@@ -179,20 +179,8 @@ function Effects.critNumber(position: Vector3, amount: number)
 	tag.TextStrokeColor3 = CRIT_STROKE
 end
 
--- `count` particles flying out of `position` at up to `speed` studs per second.
-function Effects.burst(position: Vector3, color: Color3, count: number, speed: number, size: number)
-	-- Each burst is three new instances: past the budget a busy wave's are skipped.
-	local second = math.floor(os.clock())
-	if second ~= burstSecond then
-		burstSecond, burstsThisSecond = second, 0
-	end
-	if burstsThisSecond >= (if Detail.low() then BURSTS_PER_SECOND_LOW else BURSTS_PER_SECOND) then
-		return
-	end
-	burstsThisSecond += 1
-	local part = anchor(position)
-	local attachment = Instance.new("Attachment")
-	attachment.Parent = part
+-- A burst's particles: flying out of `parent` at up to `speed` studs per second, emitted by the caller.
+local function sparkEmitter(parent: Instance, color: Color3, speed: number, size: number): ParticleEmitter
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Rate = 0
 	emitter.Color = ColorSequence.new(color)
@@ -207,7 +195,44 @@ function Effects.burst(position: Vector3, color: Color3, count: number, speed: n
 		NumberSequenceKeypoint.new(1, 0),
 	})
 	emitter.Transparency = NumberSequence.new(0.1)
-	emitter.Parent = attachment
+	emitter.Parent = parent
+	return emitter
+end
+
+-- A lasting source of burst particles (a held beam's end): `rate` a second (LOW_DETAIL_BURST of it in low detail)
+-- from the returned part, which the caller moves. One emitter, so it stays outside the burst budget. End it with
+-- `stopSparks`.
+function Effects.sparks(position: Vector3, color: Color3, rate: number, speed: number, size: number): Part
+	local part = anchor(position)
+	local emitter = sparkEmitter(part, color, speed, size)
+	emitter.Rate = if Detail.low() then rate * Config.LOW_DETAIL_BURST else rate
+	return part
+end
+
+-- Stops a `sparks` part's particles and removes it once the last ones are gone.
+function Effects.stopSparks(part: Part)
+	local emitter = part:FindFirstChildOfClass("ParticleEmitter")
+	if emitter then
+		emitter.Enabled = false
+	end
+	Debris:AddItem(part, BURST_LIFETIME + 0.2)
+end
+
+-- `count` particles flying out of `position` at up to `speed` studs per second.
+function Effects.burst(position: Vector3, color: Color3, count: number, speed: number, size: number)
+	-- Each burst is three new instances: past the budget a busy wave's are skipped.
+	local second = math.floor(os.clock())
+	if second ~= burstSecond then
+		burstSecond, burstsThisSecond = second, 0
+	end
+	if burstsThisSecond >= (if Detail.low() then BURSTS_PER_SECOND_LOW else BURSTS_PER_SECOND) then
+		return
+	end
+	burstsThisSecond += 1
+	local part = anchor(position)
+	local attachment = Instance.new("Attachment")
+	attachment.Parent = part
+	local emitter = sparkEmitter(attachment, color, speed, size)
 	emitter:Emit(if Detail.low() then math.max(1, math.round(count * Config.LOW_DETAIL_BURST)) else count)
 	Debris:AddItem(part, BURST_LIFETIME + 0.2)
 end

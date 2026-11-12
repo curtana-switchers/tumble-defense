@@ -29,7 +29,6 @@ local nextPulse: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 -- Bounties each Board has given this wave and the team's total.
 local given: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local givenTotal = 0
-local lastWave: number? = nil
 
 local function pulse(defense: Model, stats: Types.DefenseStats, time: number)
 	if time >= (nextPulse[defense] or 0) then
@@ -85,12 +84,7 @@ local function postBounties(defense: Model, stats: Types.DefenseStats, zone: Typ
 	end
 end
 
-local function step(wave: number, time: number)
-	if wave ~= lastWave then
-		lastWave = wave
-		table.clear(given)
-		givenTotal = 0
-	end
+local function step(time: number)
 	local list = heroes()
 	local crystals: { { zone: Types.Zone, cut: number, power: number? } } = {}
 	local bodies = DefenseService.bodies()
@@ -162,14 +156,19 @@ local function step(wave: number, time: number)
 	end
 end
 
--- Starts the auras; `wave` gives the current wave (Bounties are counted per wave).
-function AuraService.start(wave: () -> number)
+-- A wave's combat starts (a retried wave's too): the Bounty Boards have their Bounties to give again.
+function AuraService.newWave()
+	table.clear(given)
+	givenTotal = 0
+end
+
+function AuraService.start()
 	local nextTick = 0
 	RunService.Heartbeat:Connect(function()
 		local time = workspace:GetServerTimeNow()
 		if time >= nextTick then
 			nextTick = time + Config.AURA_TICK
-			step(wave(), time)
+			step(time)
 		end
 	end)
 end

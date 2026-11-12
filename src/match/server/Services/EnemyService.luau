@@ -1433,6 +1433,8 @@ end
 
 -- How far up or down a Lure can be and still count as on the same level.
 local LURE_HEIGHT = 8
+-- How far past its attack reach (studs) a held enemy lets its Lure get before it walks on.
+local LURE_SLACK = 2
 
 -- How far a body of `radius` at `position` is from a Lure, over the floor (huge when on another level).
 local function lureGap(lure: Types.Lure, position: Vector3, radius: number): number
@@ -1450,7 +1452,9 @@ local function checkLure(instance: Folder, enemy: Enemy, time: number)
 	local held = enemy.lure
 	if held then
 		local bossDone = stats.boss and time >= enemy.lureUntil
-		if held.dead or bossDone then
+		-- A Lure that walked off (a gnome going home) or that it was knocked away from no longer holds it.
+		local gone = lureGap(held, locate(enemy, time), stats.size / 2) > stats.attackReach + LURE_SLACK
+		if held.dead or bossDone or gone then
 			enemy.lure = nil
 			if bossDone then
 				enemy.lureReadyAt = time + Config.SUMMON.bossGap
@@ -1962,6 +1966,8 @@ local function takeOff(instance: Folder, enemy: Enemy, time: number)
 		return
 	end
 	reroute(instance, enemy, route)
+	-- In the air nothing holds it (a Lure it stood at would keep its speed at 0).
+	enemy.lure = nil
 	enemy.airborne, enemy.liftFrom, enemy.liftAt = true, position, time
 	instance:SetAttribute(ATTR.LiftFrom, position)
 	instance:SetAttribute(ATTR.LiftAt, time)
@@ -2051,7 +2057,8 @@ end
 function EnemyService.despawnSpawn(index: number)
 	for instance in enemies do
 		local route = instance:GetAttribute(ATTR.Route)
-		if typeof(route) == "number" and spawnOf(route) == index then
+		-- madeFor first: a detour or a route dropped since is in no spawn's current list.
+		if typeof(route) == "number" and (madeFor[route] or spawnOf(route)) == index then
 			remove(instance)
 		end
 	end
@@ -2072,9 +2079,13 @@ end
 -- Runs `spawn` at the next resumption point (outside the frame's loops); until then it counts in `count`.
 function EnemyService.defer(spawn: () -> ())
 	pending += 1
+	local generation = clears
 	task.defer(function()
 		pending -= 1
-		spawn()
+		-- Not once the field was cleared meanwhile (the Core fell or the match ended in the same frame).
+		if clears == generation then
+			spawn()
+		end
 	end)
 end
 
@@ -2306,8 +2317,13 @@ local function detour(time: number)
 		for k, instance in batch.instances do
 			local route, enemy = routes[k], enemies[instance]
 			if route and enemy then
+				local old = instance:GetAttribute(ATTR.Route)
 				local r = #field.routes + 1
 				putRoute(r, route)
+				-- Made from where the enemy stood, not from a spawn: it keeps the spawn of the route it left.
+				if typeof(old) == "number" and madeFor[old] then
+					madeFor[r] = madeFor[old]
+				end
 				instance:SetAttribute(ATTR.Lane, 0)
 				reroute(instance, enemy, r)
 				walk(instance, enemy, 0, time)

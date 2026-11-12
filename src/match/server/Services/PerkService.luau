@@ -39,6 +39,9 @@ type Holder = {
 	-- The card chosen so far and whether its back (Dare): taken by `finish`, so it can be changed until then.
 	choice: number?,
 	choiceBack: boolean,
+	-- The trap forms the cards were dealt for: a card stays takeable if its form left the loadout since (a rental
+	-- into its slot, its last trap sold).
+	forms: { Types.DefenseId },
 }
 
 -- The player's weapon, placed defense forms (WeaponService, DefenseService.formsOf) and loadout-bar forms
@@ -77,7 +80,8 @@ function PerkService.add(player: Player, set: Types.PerkSet?)
 		return
 	end
 	-- Joining mid-pick: no cards this round, so they count as picked (`deal` and `finish` reset it).
-	local holder = { set = set or PerkRules.newSet(), offers = {}, backs = {}, picked = true, choiceBack = false }
+	local holder: Holder =
+		{ set = set or PerkRules.newSet(), offers = {}, backs = {}, picked = true, choiceBack = false, forms = {} }
 	holders[player] = holder
 	show(player, holder)
 end
@@ -106,7 +110,8 @@ end
 
 local function take(player: Player, holder: Holder, card: Types.PerkCard): boolean
 	local weapon, placed, bar = loadoutOf(player)
-	if not weapon or not PerkRules.fits(holder.set, dares, card, weapon, formsFor(placed, bar)) then
+	local forms = formsFor(formsFor(placed, bar), holder.forms)
+	if not weapon or not PerkRules.fits(holder.set, dares, card, weapon, forms) then
 		return false
 	end
 	local stats = Config.PERKS[card.perk]
@@ -164,6 +169,7 @@ local function rollFor(player: Player, holder: Holder): ({ Types.PerkCard }, { T
 			end
 		end
 	end
+	holder.forms = formsFor(placed, bar)
 	local offers = PerkRules.hand(holder.set, dares, weapon, placed, bar, random, skip)
 	return offers, PerkRules.rollDares(dares, random, skip, #offers)
 end

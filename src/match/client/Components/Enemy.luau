@@ -99,6 +99,38 @@ local SHIELD_EXPIRY_SLACK = 0.3
 
 type Shown = { status: Types.StatusId, stats: Types.StatusStats, stacks: number }
 
+-- The routes and pits (the Enemies folder's attributes) with the walk grid, decoded once and shared by every
+-- enemy, read only: a wave's hundreds would each parse the whole grid as they spawn. The routes are read again
+-- after any of them changes (enemies made before keep the ones they started with); the grid never changes in a
+-- match.
+local sharedField: Types.EnemyField? = nil
+local sharedWalls: Types.WalkGrid? = nil
+local fieldFolder: Instance? = nil
+local function fieldOf(folder: Instance): Types.EnemyField
+	if fieldFolder ~= folder then
+		fieldFolder, sharedField = folder, nil
+		folder.AttributeChanged:Connect(function()
+			if fieldFolder == folder then
+				sharedField = nil
+			end
+		end)
+	end
+	local walls = sharedWalls
+	if not walls then
+		local walk = ReplicatedStorage:FindFirstChild(FlowField.FOLDER)
+		walls = if walk then EnemyRules.readWalls(walk:GetAttributes()) else nil
+		sharedWalls = walls
+	end
+	local shared = sharedField
+	if shared and shared.walls == walls then
+		return shared
+	end
+	local field = EnemyRules.readField(folder:GetAttributes())
+	field.walls = walls
+	sharedField = field
+	return field
+end
+
 local ARMOR_ATTRS: { [string]: string } = {}
 for id in Config.ARMOR do
 	ARMOR_ATTRS[id] = ArmorRules.attr(id)
@@ -260,9 +292,7 @@ return function(instance: Instance): Types.Cleanup
 		then (Config.ELITE_TRAITS :: any)[traitId] :: Types.EliteTraitStats?
 		else nil
 
-	local field = EnemyRules.readField(folder:GetAttributes())
-	local walk = ReplicatedStorage:FindFirstChild(FlowField.FOLDER)
-	field.walls = if walk then EnemyRules.readWalls(walk:GetAttributes()) else nil
+	local field = fieldOf(folder)
 	local path = EnemyRules.route(field, instance:GetAttribute(ATTR.Route), instance:GetAttribute(ATTR.Lane))
 	-- The floor point under `position` (it may be in the air).
 	local function groundUnder(position: Vector3): Vector3
@@ -272,9 +302,7 @@ return function(instance: Instance): Types.Cleanup
 	end
 	-- A flyer moves between air lanes and ground routes (EnemyService): re-read the routes on a change.
 	local function rereadPath()
-		local walls = field.walls
-		field = EnemyRules.readField(folder:GetAttributes())
-		field.walls = walls
+		field = fieldOf(folder)
 		path = EnemyRules.route(field, instance:GetAttribute(ATTR.Route), instance:GetAttribute(ATTR.Lane))
 	end
 	local schoolId = instance:GetAttribute(ATTR.School)

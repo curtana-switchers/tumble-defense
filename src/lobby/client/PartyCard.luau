@@ -252,7 +252,8 @@ function PartyCard.start(hidden: (boolean) -> ())
 	local function difficulties(party: PartyRules.Party, y: number): number
 		local count = #Config.DIFFICULTIES
 		local width = (inner - (count - 1) * Ui.GAP) / count
-		local top = topFor(player.UserId)
+		-- Never under the first: the server keeps the lead with someone the map is open to (QueueService.fixLeader).
+		local top = math.max(1, topFor(player.UserId))
 		for index, info in Config.DIFFICULTIES do
 			local picked = party.difficulty == info.id
 			local locked = index > top

@@ -67,7 +67,8 @@ local KEYS: { [string]: MapPlan.Key } = {
 	e = { kind = "Floor", top = 0, look = ENTRANCE },
 	G = { kind = "Floor", top = RAISE, look = GARDEN, cap = COBBLE },
 	h = { kind = "Solid", top = HEDGE, look = HEDGES },
-	o = { kind = "Pit", top = 0 },
+	-- Every pit here is cut into the raised floor: the walls beside it take their grids from that floor's top.
+	o = { kind = "Pit", top = RAISE },
 	r = { kind = "Ramp", top = 0, look = PATH },
 }
 

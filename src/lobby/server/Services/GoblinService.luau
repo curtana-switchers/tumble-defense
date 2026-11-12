@@ -23,9 +23,10 @@ local Profiles = require(ServerScriptService.Common.Profiles)
 local SweeperRules = require(ReplicatedStorage.Shared.SweeperRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 
--- Spots checked along a moved arc, and the box a Normal goblin needs there (over the floor, under head height),
--- scaled with a goblin's radius.
+-- Spots checked along a moved arc at least (a long arc gets more: its boxes overlap, so no wall slips between two),
+-- and the box a Normal goblin needs there (over the floor, under head height), scaled with a goblin's radius.
 local ARC_SAMPLES = 12
+local ARC_OVERLAP = 0.75
 local CLEAR_SIZE = Vector3.new(3, 4, 3)
 local CLEAR_Y = 3
 
@@ -59,8 +60,10 @@ local function arcClear(path: SweeperRules.Path, lobby: Instance, scale: number)
 		return false
 	end
 	overlap.FilterDescendantsInstances = { lobby }
-	for i = 0, ARC_SAMPLES do
-		local a = math.rad(path.from + (path.to - path.from) * i / ARC_SAMPLES)
+	local length = path.radius * math.rad(math.abs(path.to - path.from))
+	local samples = math.max(ARC_SAMPLES, math.ceil(length / (CLEAR_SIZE.X * scale * ARC_OVERLAP)))
+	for i = 0, samples do
+		local a = math.rad(path.from + (path.to - path.from) * i / samples)
 		local at = Vector3.new(path.radius * math.sin(a), CLEAR_Y * scale, -path.radius * math.cos(a))
 		if #workspace:GetPartBoundsInBox(CFrame.new(at), CLEAR_SIZE * scale, overlap) > 0 then
 			return false

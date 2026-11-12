@@ -93,6 +93,8 @@ local showTab: (tab: Tab) -> () = function() end
 local tab: Tab = "Offers"
 -- The stall marker the menu was opened at, and every stall on the map.
 local stall: BasePart? = nil
+-- True while the menu's own confirm box (Unlock or Rent) is up: it closes with the menu.
+local asking = false
 local stalls: { [BasePart]: true } = {}
 local listeners: { Listener } = {}
 
@@ -277,6 +279,10 @@ function ShopMenu.close()
 		gui.Enabled = false
 	end
 	stall = nil
+	if asking then
+		asking = false
+		ConfirmBox.cancel()
+	end
 	CameraController.setMenuOpen("Shop", false)
 end
 
@@ -404,15 +410,28 @@ function ShopMenu.start()
 		local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheating(player))
 		local replaced = LoadoutRules.replacedSlot(slots, open)
 		local out = replaced and slots[replaced]
+		asking = true
 		ConfirmBox.ask({
 			icon = "Cog",
 			title = ShopRules.displayName(id),
 			text = `{lead}Unlock for good: {cost} Cogs, `
 				.. (if out then `replacing {ShopRules.displayName(out)}` else "into your loadout"),
 			action = "Unlock",
-			alt = if rent then { text = "Rent", onPick = rent } else nil,
+			alt = if rent
+				then {
+					text = "Rent",
+					onPick = function()
+						asking = false
+						rent()
+					end,
+				}
+				else nil,
 			onConfirm = function()
+				asking = false
 				unlockIt(id, cost)
+			end,
+			onCancel = function()
+				asking = false
 			end,
 		})
 	end
@@ -592,6 +611,8 @@ function ShopMenu.start()
 		if coins < cost then
 			short(cost)
 		else
+			-- The offer picked for renting is about to be another one.
+			renting = nil
 			reroll:FireServer()
 			emit("Reroll")
 		end

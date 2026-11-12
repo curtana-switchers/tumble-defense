@@ -19,6 +19,8 @@ local BRASS = Color3.fromRGB(206, 156, 66)
 local IRON = Color3.fromRGB(62, 62, 68)
 local WOOD = { Color3.fromRGB(156, 104, 58), Color3.fromRGB(138, 90, 50) }
 local POST = Vector3.new(1, 5.4, 1.2)
+-- How long (seconds) the component waits for a gate Model's marker to arrive.
+local MARKER_WAIT = 5
 -- Gap left between the posts and the marker's ends (the walls beside it).
 local POST_INSET = 0.05
 local PLANK_WIDTH = 0.8
@@ -57,11 +59,20 @@ local function makePart(name: string, size: Vector3, color: Color3, material: En
 end
 
 return function(instance: Instance): Types.Cleanup
-	local marker = if instance:IsA("Model") then instance.PrimaryPart else nil
-	if not marker then
+	if not instance:IsA("Model") then
 		return function() end
 	end
 	local model = instance :: Model
+	-- The Model can arrive before its marker (its PrimaryPart): wait for it a little.
+	local marker = model.PrimaryPart
+	local waited = 0
+	while not marker and model.Parent and waited < MARKER_WAIT do
+		waited += task.wait()
+		marker = model.PrimaryPart
+	end
+	if not marker then
+		return function() end
+	end
 	local folder = Instance.new("Folder")
 	folder.Name = "Look"
 	local width = marker.Size.X

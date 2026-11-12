@@ -1001,11 +1001,13 @@ local function animate(player: Player, now: number, dt: number)
 			byStep = {}
 			motionKeys[weapon] = byStep
 		end
-		local keys = byStep[step]
+		-- The step counts up for as long as a chain is kept going; its keys repeat with the chain and the moves.
+		local slot = (step - 1) % ((if stats.chain then #stats.chain else 1) * #moves) + 1
+		local keys = byStep[slot]
 		if not keys then
-			local windup = WeaponRules.link(stats, step).strikes[1].at - (stats.strikeLag or 0)
-			keys = keysOf(moves[(step - 1) % #moves + 1], windup)
-			byStep[step] = keys
+			local windup = WeaponRules.link(stats, slot).strikes[1].at - (stats.strikeLag or 0)
+			keys = keysOf(moves[(slot - 1) % #moves + 1], windup)
+			byStep[slot] = keys
 		end
 		sampled = sample(keys, sinceAttack)
 		if not sampled then
