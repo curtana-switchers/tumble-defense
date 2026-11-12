@@ -102,6 +102,7 @@ local targets: WeaponService.Targets = {
 			dummy.crit = true
 		end
 	end,
+	showEcho = function(_instance) end,
 	mark = function(_instance, _seconds) end,
 	primeKillbox = function(_instance, _seconds, _bonus) end,
 	interrupt = function(_instance)

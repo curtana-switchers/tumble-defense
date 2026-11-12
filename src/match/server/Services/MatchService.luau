@@ -932,6 +932,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 			hasStatus = EnemyService.hasStatus,
 			isKnocked = EnemyService.isKnocked,
 			showCrit = EnemyService.showCrit,
+			showEcho = EnemyService.showEcho,
 			mark = EnemyService.mark,
 			primeKillbox = EnemyService.primeKillbox,
 			interrupt = EnemyService.interrupt,

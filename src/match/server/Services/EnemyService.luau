@@ -989,6 +989,13 @@ function EnemyService.showCrit(instance: Folder)
 	end
 end
 
+-- Shows the next hit on an enemy as an Echo thread's second landing (its client ripples). Call before the hit.
+function EnemyService.showEcho(instance: Folder)
+	if enemies[instance] then
+		instance:SetAttribute(ATTR.EchoAt, now())
+	end
+end
+
 -- Calls `listener` with the ground position, element and stats credit of every hit.
 function EnemyService.onHit(listener: (position: Vector3, element: Types.Element, credit: Types.Credit?) -> ())
 	hitListener = listener

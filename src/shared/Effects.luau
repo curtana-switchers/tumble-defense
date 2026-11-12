@@ -3,7 +3,7 @@
 -- Damage numbers past Config.DETAIL_NUMBERS on screen (LOW_DETAIL_NUMBERS in low detail, Detail) are skipped, and
 -- low detail bursts fewer particles. `confetti` bursts a defeating player's equipped confetti (CosmeticRules).
 -- `blastArea` shows a thread's blast (the ThreadBlast remote, started by `listenBlasts`) as a disc on the floor
--- the size of its reach.
+-- the size of its reach. `echoRipple` marks an Echo thread's second landing on an enemy.
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -60,6 +60,14 @@ local BLAST_DROP = 20
 local BLASTS_PER_SECOND = 12
 local BLASTS_PER_SECOND_LOW = 5
 local blastSecond, blastsThisSecond = 0, 0
+-- Echo ripples: ECHO_SHELLS shimmering shells, ECHO_GAP seconds apart, each growing from ECHO_FROM to ECHO_TO times
+-- the enemy's radius over ECHO_TIME as it fades (one shell in low detail).
+local ECHO_SHELLS = 2
+local ECHO_GAP = 0.08
+local ECHO_TIME = 0.3
+local ECHO_FROM = 1.1
+local ECHO_TO = 2.2
+local ECHO_START = 0.2
 
 local Effects = {}
 
@@ -204,14 +212,21 @@ function Effects.burst(position: Vector3, color: Color3, count: number, speed: n
 	Debris:AddItem(part, BURST_LIFETIME + 0.2)
 end
 
-local function effectPart(size: Vector3, cframe: CFrame, color: Color3, shape: Enum.PartType, transparency: number)
+local function effectPart(
+	size: Vector3,
+	cframe: CFrame,
+	color: Color3,
+	shape: Enum.PartType,
+	transparency: number,
+	material: Enum.Material?
+)
 	local part = Instance.new("Part")
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CastShadow = false
-	part.Material = Enum.Material.Neon
+	part.Material = material or Enum.Material.Neon
 	part.Shape = shape
 	part.Color = color
 	part.Transparency = transparency
@@ -286,6 +301,32 @@ function Effects.blastArea(point: Vector3, radius: number, color: Color3)
 		tween:Play()
 	end
 	Effects.burst(point, color, 10, radius * 3, 0.5)
+end
+
+-- An Echo thread's second landing on an enemy at `center`, `radius` studs round: shimmering shells ripple out of it.
+function Effects.echoRipple(center: Vector3, radius: number, color: Color3)
+	local shells = if Detail.low() then 1 else ECHO_SHELLS
+	for i = 1, shells do
+		task.delay((i - 1) * ECHO_GAP, function()
+			local shell = effectPart(
+				Vector3.one * radius * 2 * ECHO_FROM,
+				CFrame.new(center),
+				color,
+				Enum.PartType.Ball,
+				ECHO_START,
+				Enum.Material.ForceField
+			)
+			local tween = TweenService:Create(
+				shell,
+				TweenInfo.new(ECHO_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ Size = Vector3.one * radius * 2 * ECHO_TO, Transparency = 1 }
+			)
+			tween.Completed:Once(function()
+				shell:Destroy()
+			end)
+			tween:Play()
+		end)
+	end
 end
 
 -- Shows every thread blast the server sends (ThreadBlast).

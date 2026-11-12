@@ -320,6 +320,8 @@ return function(instance: Instance): Types.Cleanup
 	local hurtAt = -math.huge
 	-- The CritAt last shown; a hit that comes with a new one pops as a crit.
 	local critSeen = attributes[ATTR.CritAt]
+	-- The same for an Echo thread's second landing (EchoAt).
+	local echoSeen = attributes[ATTR.EchoAt]
 	local defeated = false
 	local lastCenter: Vector3? = nil
 	local tags, emitter = buildStatusLook(body, radius)
@@ -702,6 +704,15 @@ return function(instance: Instance): Types.Cleanup
 				Effects.damageNumber(center + Vector3.new(0, radius, 0), lost, color, lost >= BIG_HIT)
 			end
 			Effects.burst(center, if newHp < hp then stats.color else ARMOR_COLOR, 6, 20, 0.6)
+			local echoAt = attributes[ATTR.EchoAt]
+			local echo = echoAt ~= echoSeen
+			if echo then
+				echoSeen = echoAt
+			end
+			local weaponStats = Config.WEAPONS[attributes[ATTR.HitWeapon] :: any]
+			if echo then
+				Effects.echoRipple(center, radius, if weaponStats then weaponStats.color else color)
+			end
 			-- A weapon's own hit sound where it hurts (also on the defeating blow); armor still clanks. A crit plays it
 			-- higher and louder, on armor too.
 			local weapon, by = attributes[ATTR.HitWeapon], attributes[ATTR.HitBy]
@@ -711,6 +722,9 @@ return function(instance: Instance): Types.Cleanup
 				else nil
 			if hitSound and crit then
 				Sounds.play(hitSound, center, Config.CRIT_SOUND.pitch, Config.CRIT_SOUND.loudness)
+			elseif hitSound and echo then
+				-- An echo rings again, lower and softer.
+				Sounds.play(hitSound, center, Config.ECHO_SOUND.pitch, Config.ECHO_SOUND.loudness)
 			elseif hitSound then
 				Sounds.play(hitSound, center)
 			end

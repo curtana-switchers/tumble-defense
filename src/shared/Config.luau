@@ -4310,6 +4310,8 @@ Config.LOBBY_LIFE = {
 Config.SOUND_GAIN = 0.7
 -- A critical weapon hit plays that weapon's hit sound this much higher and louder (playtest 2026-11-05: not a gong).
 Config.CRIT_SOUND = { pitch = 1.4, loudness = 1.4 }
+-- An Echo thread's second landing plays the hit sound again this much lower and quieter.
+Config.ECHO_SOUND = { pitch = 0.8, loudness = 0.6 }
 Config.SOUNDS = {
 	BlasterShot = { id = "136608060616332", volume = 0.4, pitch = 1 },
 	HammerSwing = { id = "115856850294499", volume = 0.25, pitch = 1 },

@@ -64,6 +64,8 @@ export type Targets = {
 	hasStatus: (instance: Folder, status: Types.StatusId) -> boolean,
 	isKnocked: (instance: Folder) -> boolean,
 	showCrit: (instance: Folder) -> (),
+	-- Shows the next hit as an Echo thread's second landing (EnemyService.showEcho).
+	showEcho: (instance: Folder) -> (),
 	mark: (instance: Folder, seconds: number) -> (),
 	primeKillbox: (instance: Folder, seconds: number, bonus: number) -> (),
 	interrupt: (instance: Folder) -> boolean,
@@ -487,6 +489,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		end
 		if echo then
 			task.delay(echo.delay, function()
+				targets.showEcho(instance)
 				targets.hit(instance, dealt * echo.share, link.element, nil, credit)
 			end)
 		end
