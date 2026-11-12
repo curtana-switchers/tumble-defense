@@ -1,8 +1,9 @@
 --!strict
 -- The hub's walking goblins (LobbyGoblinRules): the sweepers (SweeperRules) and the bounce corner's (CourseRules),
 -- both built by LobbyLife. On start it builds the hub's walk grid for knocks (the hub floor and the wings' floors,
--- every collidable part of the lobby standing in the way) and publishes it. Every CHECK_GAP it has a player punt a
--- goblin when their root comes within bumpReach of it: a match knock away from the player, hard if their last run
+-- every collidable part of the lobby standing in the way) and publishes it. Every frame it has a player punt a
+-- goblin when their root comes within bumpReach of it anywhere along its path since the last frame, led by its
+-- velocity x ping plus replication lag (where their client sees it), so every contact kicks (user 2026-11-11): a match knock away from the player, hard if their last run
 -- was lost. A punted sweeper's clock stands still for the knock and starts where it rejoins its arc, which moves to
 -- where it landed when that arc is clear of the hub's counters and toys; a bounce-corner goblin walks back to its
 -- start spot and wanders there until its turn (CourseRules.resumeAt, CourseRules.waiting). Positions come from attributes and server time,
@@ -21,8 +22,6 @@ local LobbyLife = require(script.Parent.Parent.LobbyLife)
 local Profiles = require(ServerScriptService.Common.Profiles)
 local SweeperRules = require(ReplicatedStorage.Shared.SweeperRules)
 local Types = require(ReplicatedStorage.Shared.Types)
-
-local CHECK_GAP = 0.1 -- seconds between bump checks
 
 -- Spots checked along a moved arc, and the box a sweeper needs there (over the floor, under head height).
 local ARC_SAMPLES = 12
@@ -87,7 +86,7 @@ local function flat(v: Vector3): Vector3
 end
 
 -- A goblin's state for bump checks: where it stands now (ground point, may be in the air), the way it faces, and
--- whether it was only just punted or only just up again.
+-- whether it was only just punted.
 type Goblin = {
 	model: Model,
 	radius: number,
@@ -133,7 +132,7 @@ local function sweeper(model: Model, field: Types.EnemyField, lobby: Instance): 
 			return at, facing, now - plan.knock.at < L.juggleGap
 		end
 		local at, facing = SweeperRules.walk(path, clock(now))
-		return at, facing, plan ~= nil and now < plan.endsAt + L.bumpGap
+		return at, facing, false
 	end
 	local function punt(now: number, from: Vector3, dir: Vector3, hard: boolean)
 		local path = arc()
@@ -182,13 +181,12 @@ local function courseGoblin(model: Model, field: Types.EnemyField, frame: CFrame
 			return at, facing, now - plan.knock.at < L.juggleGap
 		end
 		local resumeAt = model:GetAttribute(LobbyGoblinRules.ATTR.ResumeAt) :: number? or 0
-		local fresh = plan ~= nil and now < plan.endsAt + L.bumpGap
 		local pose = if plan and now < resumeAt
 			then CourseRules.waiting(index, now, plan.endsAt, resumeAt, plan.knock.at)
 			else CourseRules.pose(CourseRules.timeOf(index, now))
 		local at = frame:PointToWorldSpace(Vector3.new(pose.at.X, pose.height, -pose.at.Y))
 		local facing = frame:VectorToWorldSpace(Vector3.new(pose.facing.X, 0, -pose.facing.Y))
-		return at, facing, fresh
+		return at, facing, false
 	end
 	local function punt(now: number, from: Vector3, dir: Vector3, hard: boolean)
 		local knock: Types.Knock = {
@@ -236,14 +234,41 @@ function GoblinService.start()
 		goblin.model:SetAttribute(EnemyRules.ATTR.KnockAt, 0)
 	end
 
-	local since = 0
-	RunService.Heartbeat:Connect(function(dt)
-		since += dt
-		if since < CHECK_GAP then
+	-- Each player's led root at the last check: this frame's check covers the path from there.
+	local lastRoot: { [Player]: Vector3 } = {}
+	Players.PlayerRemoving:Connect(function(player)
+		lastRoot[player] = nil
+	end)
+	RunService.Heartbeat:Connect(function()
+		local now = workspace:GetServerTimeNow()
+		-- Each player's path since the last check (ending where their client sees them) and run direction.
+		local sweeps: { { player: Player, from: Vector3, to: Vector3, run: Vector3 } } = {}
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if not root or not root:IsA("BasePart") then
+				lastRoot[player] = nil
+				continue
+			end
+			local velocity = root.AssemblyLinearVelocity
+			local to = root.Position + velocity * math.min(player:GetNetworkPing() + L.bumpLag, L.bumpLead)
+			local from = lastRoot[player] or to
+			-- A respawn or teleport isn't a path.
+			if (to - from).Magnitude > 20 then
+				from = to
+			end
+			lastRoot[player] = to
+			local run = flat(velocity)
+			table.insert(sweeps, {
+				player = player,
+				from = from,
+				to = to,
+				run = if run.Magnitude > 0.5 then run.Unit else Vector3.zero,
+			})
+		end
+		if #sweeps == 0 then
 			return
 		end
-		since = 0
-		local now = workspace:GetServerTimeNow()
 		-- Where each stands, spread apart as clients show them (GoblinCrowd).
 		local spots: { { at: Vector3, facing: Vector3, resting: boolean } } = {}
 		local points, radii = {}, {}
@@ -260,18 +285,26 @@ function GoblinService.start()
 			end
 			local at, facing = spot.at + offsets[i], spot.facing
 			local middle = at + Vector3.new(0, LobbyLife.STAND * goblin.radius, 0)
-			for _, player in Players:GetPlayers() do
-				local character = player.Character
-				local root = character and character:FindFirstChild("HumanoidRootPart")
-				if not root or not root:IsA("BasePart") then
-					continue
+			for _, sweep in sweeps do
+				local player = sweep.player
+				-- The nearest point of the path to its middle (flat).
+				local path = flat(sweep.to - sweep.from)
+				local length = path.Magnitude
+				local nearest = sweep.to
+				if length > 1e-3 then
+					local t = math.clamp(flat(middle - sweep.from):Dot(path) / (length * length), 0, 1)
+					nearest = sweep.from + (sweep.to - sweep.from) * t
 				end
-				local offset = middle - root.Position
+				local offset = middle - nearest
 				local across = flat(offset)
 				if across.Magnitude > L.bumpReach or math.abs(offset.Y) > L.bumpHeight then
 					continue
 				end
-				local dir = if across.Magnitude > 0.05 then across.Unit else -facing
+				-- Away from the player, or along their run when they went straight through its middle.
+				local dir = if across.Magnitude > 0.3
+					then across.Unit
+					elseif sweep.run.Magnitude > 0 then sweep.run
+					else -facing
 				local data = Profiles.get(player)
 				local lost = data and data.lastRun.result == "Lost"
 				local hard = lost == true or RunService:IsStudio() and player:GetAttribute("PuntHardTest") == true

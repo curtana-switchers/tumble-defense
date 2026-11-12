@@ -4286,14 +4286,17 @@ Config.LOBBY_LIFE = {
 	sweepTurn = 1.4, -- seconds turning round at each end
 	stride = 2.2, -- steps a second
 	sweepStroke = 1.1, -- broom strokes (there and back) a second
-	bumpReach = 2.8, -- a player's root this near (flat) knocks it over
+	bumpReach = 2.8, -- a player's root this near (flat) knocks it over, checked along its path since the last frame
 	bumpHeight = 5, -- and no further above or below
-	bumpGap = 1, -- seconds after it's walking again before it can be knocked again
+	-- A player's root is led by its velocity x (ping + bumpLag), at most bumpLead s: where their client sees it
+	-- (the server gets a moving root about 0.1 s late even at no ping).
+	bumpLag = 0.1,
+	bumpLead = 0.35,
 	-- Punts (LobbyGoblinRules): launch speeds out and up (studs/s), knocked as in a match (Config.KNOCK_*).
 	punt = { out = 35, up = 22 },
 	puntHard = { out = 70, up = 30 }, -- a player whose last run was lost
 	returnSpeed = 6, -- studs/s walking back after a knock
-	juggleGap = 0.35, -- seconds after a punt before another knocks it on
+	juggleGap = 0.12, -- seconds after a punt before another knocks it on (only so one contact isn't two kicks)
 	spacing = 1, -- goblins keep their middles at least this x their two radii apart (LobbyGoblinRules.spread)
 	puntedMinRadius = 14, -- a punted sweeper's new arc stays at least this far from the hub's centre
 	soundReach = 25, -- the camera this near hears its broom
@@ -4391,9 +4394,9 @@ Config.SOUNDS = {
 	BoomerangWhirr = { id = "108798518589868", volume = 0.3, pitch = 1 },
 	BoomerangHit = { id = "124943164372567", volume = 1, pitch = 1 },
 	-- The lobby hub (stand-ins): a sweeper's broom stroke (the frost whoosh, quiet and high), a sweeper bumped (the
-	-- punch, high) and landing (the wall thud, high), and the campfire crackling (the zap crackle, low).
+	-- punch, a little high and quiet) and landing (the wall thud, high), and the campfire crackling (the zap crackle, low).
 	BroomSwish = { id = "139117173131230", volume = 0.1, pitch = 1.6 },
-	GoblinBump = { id = "77164777909556", volume = 0.4, pitch = 1.4 },
+	GoblinBump = { id = "77164777909556", volume = 0.22, pitch = 1.1 }, -- softened (user 2026-11-11: too harsh)
 	GoblinLand = { id = "116448031856969", volume = 0.4, pitch = 1.3 },
 	FireCrackle = { id = "107689883603961", volume = 0.15, pitch = 0.55 },
 	-- A knocked enemy hitting a wall.
