@@ -2,8 +2,8 @@
 -- Pure modifier layers, testable through MCP. Every change to a player's speed, damage or resistance is a buff
 -- (BuffService) and every change to a defense's cooldown or power is a defense modifier (DefenseService). Both
 -- are kept per source (a string such as "Jamming" or "SpeedBoots"): the same source replaces its own entry.
--- Buffs come in groups by source (`groupOf`, user 2026-11-11): shop potions, gear (Speed Boots, Regen Tonic) and
--- everything else (traps such as the War Banner, threads). Within a group buffs of the same kind don't stack (the
+-- Buffs come in groups by source (`groupOf`, user 2026-11-11): round-long shop potions, run-long (Enduring)
+-- potions, gear (Speed Boots, Regen Tonic) and everything else (traps such as the War Banner, threads). Within a group buffs of the same kind don't stack (the
 -- strongest wins); the groups' strongest stack with each other (multiplied; Resistance added, capped). Debuffs (a
 -- value below neutral, such as Gloom) don't stack: the strongest debuff applies on top. Defense modifiers from
 -- different sources multiply, and any one that switches the defense off (Dazed) does.
@@ -39,13 +39,15 @@ local function neutral(kind: BuffKind): number
 	return if kind == "Resistance" then 0 else 1
 end
 
-export type BuffGroup = "Potion" | "Gear" | "Other"
-local GROUPS: { BuffGroup } = { "Potion", "Gear", "Other" }
+export type BuffGroup = "Potion" | "Enduring" | "Gear" | "Other"
+local GROUPS: { BuffGroup } = { "Potion", "Enduring", "Gear", "Other" }
 
--- Buff source `source`'s group: a shop good is a potion, a product (Speed Boots, Regen Tonic) gear, the rest other.
+-- Buff source `source`'s group: a shop good is a potion (Enduring when it lasts the run), a product (Speed Boots,
+-- Regen Tonic) gear, the rest other.
 function ModifierRules.groupOf(source: string): BuffGroup
-	if Config.GOODS[source] then
-		return "Potion"
+	local good = Config.GOODS[source]
+	if good then
+		return if good.buff and good.buff.lasts == "Run" then "Enduring" else "Potion"
 	elseif (Config.PRODUCTS :: any)[source] then
 		return "Gear"
 	end

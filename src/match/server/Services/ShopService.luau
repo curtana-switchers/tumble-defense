@@ -22,6 +22,7 @@ local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
 local LoadoutService = require(script.Parent.LoadoutService)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
@@ -37,6 +38,8 @@ export type Shop = {
 	rerolls: number,
 	-- Tray slot -> good; empty ones are nil.
 	tray: { [number]: string },
+	-- Run-long goods bought this run: never offered to this player again.
+	once: { string },
 }
 
 -- What the shop needs from the match: the Core's HP and max HP, healing it, the wave whose build phase it is, and
@@ -79,8 +82,16 @@ local function roll(player: Player, avoid: { string }): Offers
 		return curated(player)
 	end
 	local unlocks = UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
-	local offers =
-		ShopRules.roll(avoid, unlocks, LoadoutService.slotsOf(player) or {}, Config.SHOP_OFFERS, random, coreHurt())
+	local own = shops[player]
+	local offers = ShopRules.roll(
+		avoid,
+		unlocks,
+		LoadoutService.slotsOf(player) or {},
+		Config.SHOP_OFFERS,
+		random,
+		coreHurt(),
+		if own then own.once else {}
+	)
 	if Unlocks.of(player) == nil then
 		local waiting = blind[player] ~= nil
 		blind[player] = offers
@@ -117,7 +128,12 @@ end
 function ShopService.saved(player: Player): Shop?
 	local shop = shops[player]
 	return if shop
-		then { offers = table.clone(shop.offers), rerolls = shop.rerolls, tray = table.clone(shop.tray) }
+		then {
+			offers = table.clone(shop.offers),
+			rerolls = shop.rerolls,
+			tray = table.clone(shop.tray),
+			once = table.clone(shop.once),
+		}
 		else nil
 end
 
@@ -129,6 +145,7 @@ function ShopService.add(player: Player, saved: Shop?, sameBuild: boolean?)
 			offers = if saved and sameBuild then table.clone(saved.offers) else {},
 			rerolls = if saved and sameBuild then saved.rerolls else 0,
 			tray = if saved then table.clone(saved.tray) else {},
+			once = if saved then table.clone(saved.once) else {},
 		}
 		shops[player] = shop
 		publish(player, shop)
@@ -290,6 +307,10 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 			run.healCore(Config.CORE_PATCH.hp)
 		else
 			shop.tray[ShopRules.freeTraySlot(shop.tray) :: number] = offer
+			local buff = Config.GOODS[offer].buff
+			if buff and buff.lasts == "Run" then
+				table.insert(shop.once, offer)
+			end
 		end
 		publish(player, shop)
 	end)
@@ -317,7 +338,7 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 			repairable += DefenseService.repairAllCost(owner)
 		end
 		local buff = stats.buff
-		local strongest = if buff then BuffService.strongest(player, buff.kind, "Potion") else 0
+		local strongest = if buff then BuffService.strongest(player, buff.kind, ModifierRules.groupOf(good)) else 0
 		if ShopRules.useProblem(good, humanoid.Health, humanoid.MaxHealth, repairable, strongest) then
 			return
 		end

@@ -96,7 +96,8 @@ function ShopRules.price(id: string, patches: number): number
 	return if good then good.cost else Config.SHOP_RENT_COST
 end
 
--- `count` offers, at random: each a good with Config.SHOP_GOOD_CHANCE (the Core Patch only when `coreHurt`), else a
+-- `count` offers, at random: each a good with Config.SHOP_GOOD_CHANCE (the Core Patch only when `coreHurt`, none
+-- in `bought`: the run-long ones the player already bought), else a
 -- trap form not in `unlocks` and not in `slots`; all different, falling back on the other kind when one runs out.
 -- Offers in `avoid` (the ones being rerolled) only fill in when there aren't enough others. Fewer when there
 -- aren't enough of either.
@@ -106,7 +107,8 @@ function ShopRules.roll(
 	slots: { [number]: Types.DefenseId },
 	count: number,
 	random: Random,
-	coreHurt: boolean
+	coreHurt: boolean,
+	bought: { string }
 ): { string }
 	local function lists(candidates: { string }, allowed: (string) -> boolean): { { string } }
 		local fresh, avoided = {}, {}
@@ -121,7 +123,7 @@ function ShopRules.roll(
 		return not UnlockRules.has(unlocks, id) and not LoadoutRules.slotOf(slots, id)
 	end)
 	local wares = lists(goods, function(id)
-		return id ~= "CorePatch" or coreHurt
+		return (id ~= "CorePatch" or coreHurt) and not table.find(bought, id)
 	end)
 	local function draw(from: { { string } }): string?
 		for _, list in from do
@@ -227,8 +229,9 @@ end
 
 -- Why `good` (nil = an empty slot) can't be used now by a player at `hp` of `maxHp`, with `repairable` defenses
 -- its repair would fix (theirs, or the team's for a Team kit) and `strongest` their strongest active potion buff
--- of its kind (ModifierRules.strongest, group "Potion"; neutral for none), or nil when it can. Potions stack with
--- other buffs, not with each other: one isn't drunk while a potion at least as strong is active (itself included).
+-- of its kind in its group (ModifierRules.strongest and groupOf: round-long or Enduring; neutral for none), or nil
+-- when it can. One round-long and one Enduring potion of a kind stack, with other buffs too; a potion isn't drunk
+-- while one of its own group at least as strong is active (itself included).
 function ShopRules.useProblem(
 	good: string?,
 	hp: number,

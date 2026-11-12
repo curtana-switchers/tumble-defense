@@ -118,7 +118,9 @@ local TOUCH_TARGET = 44
 local TOUCH_TEST = "UiTouchTest"
 local SCALE_TEST = "UiScaleTest"
 local testing = RunService:IsStudio()
--- The toast: seconds it stays up, then fades; its screen is over every menu.
+-- The toast: seconds it stays up, then fades; its screen is over every menu. It sits TOAST_ABOVE screen pixels
+-- over the screen's middle (the crosshair).
+local TOAST_ABOVE = 48
 local TOAST_TIME = 2
 local TOAST_FADE = 0.3
 local TOAST_ORDER = 20
@@ -915,15 +917,15 @@ local toasts = 0
 -- The running fade of the last toast.
 local toastFades: { Tween } = {}
 
--- Shows `text` (why an action was refused: "Not enough coins · need 90") in a red pill at the top of the screen
--- for a moment, over every menu, with a little shake; a new one replaces it. `color` paints good news instead.
+-- Shows `text` (why an action was refused: "Not enough coins · need 90") in a red pill in the middle of the screen,
+-- just above the crosshair (user 2026-11-11: not over the Core's HP at the top), for a moment, over every menu, with a little shake; a new one replaces it. `color` paints good news instead.
 function Ui.toast(text: string, color: Color3?)
 	local label = toastLabel
 	if not label then
 		local gui = Ui.screen("Toast", TOAST_ORDER)
 		local made = Ui.label(gui, "Toast")
-		made.AnchorPoint = Vector2.new(0.5, 0)
-		made.Position = UDim2.new(0.5, 0, 0, Ui.MARGIN)
+		made.AnchorPoint = Vector2.new(0.5, 1)
+		made.Position = UDim2.new(0.5, 0, 0.5, -TOAST_ABOVE)
 		made.Size = UDim2.fromOffset(0, TOAST_HEIGHT)
 		made.AutomaticSize = Enum.AutomaticSize.X
 		made.TextSize = Ui.TEXT.Heading

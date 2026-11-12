@@ -129,9 +129,9 @@ export type Kind =
 	| "RepairKit"
 	| "BarricadeBundle"
 	| "GreaterDraught"
-	| "GreaterSwiftness"
-	| "GreaterStrength"
-	| "GreaterIronSkin"
+	| "EnduringSwiftness"
+	| "EnduringStrength"
+	| "EnduringIronSkin"
 	| "TeamRepairKit"
 	| "BarricadeCrate"
 
@@ -1304,9 +1304,9 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 -- The stronger goods: their plain one with a gold cork and a gold "+" sparkle in the top right corner.
 local GREATER: { [string]: string } = {
 	GreaterDraught = "Draught",
-	GreaterSwiftness = "Swiftness",
-	GreaterStrength = "Strength",
-	GreaterIronSkin = "IronSkin",
+	EnduringSwiftness = "Swiftness",
+	EnduringStrength = "Strength",
+	EnduringIronSkin = "IronSkin",
 	TeamRepairKit = "RepairKit",
 	BarricadeCrate = "BarricadeBundle",
 }
