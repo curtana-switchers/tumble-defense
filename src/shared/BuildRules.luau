@@ -107,6 +107,11 @@ function BuildRules.gridBlockedAttr(index: number): string
 	return `GridBlocked{index}`
 end
 
+-- A merged grid's holes (`merge`), encoded like its blocked cells.
+function BuildRules.gridHolesAttr(index: number): string
+	return `GridHoles{index}`
+end
+
 function BuildRules.noBuildAttr(index: number): string
 	return `NoBuild{index}`
 end
@@ -125,14 +130,108 @@ function BuildRules.newGrid(cframe: CFrame, size: Vector3): Types.Grid
 	return { cframe = cframe, size = size, surface = BuildRules.surfaceOf(cframe) }
 end
 
+-- How near two grids' frames must agree to merge (studs, and 1 - dot for axes).
+local MERGE_EPSILON = 0.01
+
+-- `grids` with every set lying on one plane, facing the same way, turned the same and cell-aligned, merged into one
+-- grid over their bounds (playtest 2026-11-12: a map's floor is cut into rectangles, and a footprint couldn't cross
+-- the seam between two, so a 2x2 trap wouldn't go on a strip one cell deep). A merged grid's cells under none of its
+-- pieces are holes: blocked, and in Types.Grid.holes. A lone grid comes back as it was. Merge before anything
+-- blocks cells.
+function BuildRules.merge(grids: { Types.Grid }): { Types.Grid }
+	local cell = Config.GRID_CELL_SIZE
+	local function whole(value: number): boolean
+		return math.abs(value - math.floor(value / cell + 0.5) * cell) < MERGE_EPSILON
+	end
+	local function fits(base: Types.Grid, grid: Types.Grid): boolean
+		local a, b = base.cframe, grid.cframe
+		if
+			base.surface ~= grid.surface
+			or a.RightVector:Dot(b.RightVector) < 1 - MERGE_EPSILON
+			or a.UpVector:Dot(b.UpVector) < 1 - MERGE_EPSILON
+		then
+			return false
+		end
+		-- The same face plane, with corners a whole number of cells apart.
+		local faceA = a * Vector3.new(0, base.size.Y / 2, 0)
+		local faceB = b * Vector3.new(0, grid.size.Y / 2, 0)
+		local offset = a:VectorToObjectSpace(faceB - faceA)
+		return math.abs(offset.Y) < MERGE_EPSILON
+			and whole(offset.X - grid.size.X / 2 + base.size.X / 2)
+			and whole(offset.Z - grid.size.Z / 2 + base.size.Z / 2)
+	end
+	local groups: { { Types.Grid } } = {}
+	for _, grid in grids do
+		local home: { Types.Grid }? = nil
+		for _, group in groups do
+			if fits(group[1], grid) then
+				home = group
+				break
+			end
+		end
+		if home then
+			table.insert(home, grid)
+		else
+			table.insert(groups, { grid })
+		end
+	end
+	local merged: { Types.Grid } = {}
+	for _, group in groups do
+		local base = group[1]
+		if #group == 1 then
+			table.insert(merged, base)
+			continue
+		end
+		-- Each piece's rectangle and the bounds, in the base grid's face frame.
+		local face = base.cframe * CFrame.new(0, base.size.Y / 2, 0)
+		local low, high = Vector3.one * math.huge, -Vector3.one * math.huge
+		local rects: { { low: Vector3, high: Vector3 } } = {}
+		for _, grid in group do
+			local center = face:PointToObjectSpace(grid.cframe * Vector3.new(0, grid.size.Y / 2, 0))
+			local half = Vector3.new(grid.size.X / 2, 0, grid.size.Z / 2)
+			table.insert(rects, { low = center - half, high = center + half })
+			low, high = low:Min(center - half), high:Max(center + half)
+		end
+		local middle = (low + high) / 2
+		local grid = BuildRules.newGrid(
+			face * CFrame.new(middle.X, -base.size.Y / 2, middle.Z),
+			Vector3.new(high.X - low.X, base.size.Y, high.Z - low.Z)
+		)
+		local holes: { [string]: true } = {}
+		local columns, rows = BuildRules.cellCount(grid)
+		for x = 0, columns - 1 do
+			for z = 0, rows - 1 do
+				local px, pz = low.X + (x + 0.5) * cell, low.Z + (z + 0.5) * cell
+				local covered = false
+				for _, rect in rects do
+					if px > rect.low.X and px < rect.high.X and pz > rect.low.Z and pz < rect.high.Z then
+						covered = true
+						break
+					end
+				end
+				if not covered then
+					holes[`{x}_{z}`] = true
+				end
+			end
+		end
+		if next(holes) then
+			grid.holes = holes
+			grid.blocked = table.clone(holes)
+		end
+		table.insert(merged, grid)
+	end
+	return merged
+end
+
 -- Columns (along X) and rows (along Z) of cells on a grid.
 function BuildRules.cellCount(grid: Types.Grid): (number, number)
 	local cell = Config.GRID_CELL_SIZE
 	return math.floor(grid.size.X / cell + 0.5), math.floor(grid.size.Z / cell + 0.5)
 end
 
--- The grid whose +Y face `position` lies on (a raycast hit), or nil.
+-- The grid whose +Y face `position` lies on (a raycast hit), or nil. A merged grid's holes aren't its face.
 function BuildRules.gridAt(grids: { Types.Grid }, position: Vector3): number?
+	local cell = Config.GRID_CELL_SIZE
 	for index, grid in grids do
 		local localPos = grid.cframe:PointToObjectSpace(position)
 		local height = localPos.Y - grid.size.Y / 2
@@ -142,6 +241,15 @@ function BuildRules.gridAt(grids: { Types.Grid }, position: Vector3): number?
 			and math.abs(localPos.X) <= grid.size.X / 2 + 0.05
 			and math.abs(localPos.Z) <= grid.size.Z / 2 + 0.05
 		then
+			local holes = grid.holes
+			if holes then
+				local columns, rows = BuildRules.cellCount(grid)
+				local x = math.clamp(math.floor((localPos.X + grid.size.X / 2) / cell), 0, columns - 1)
+				local z = math.clamp(math.floor((localPos.Z + grid.size.Z / 2) / cell), 0, rows - 1)
+				if holes[`{x}_{z}`] then
+					continue
+				end
+			end
 			return index
 		end
 	end
@@ -330,21 +438,30 @@ function BuildRules.blockDecor(grids: { Types.Grid }, decor: { Types.Box })
 	end
 end
 
--- A grid's blocked cells as an attribute's text, and back onto a grid.
-function BuildRules.encodeBlocked(grid: Types.Grid): string
+-- A grid's blocked cells (its `holes` when `holes`) as an attribute's text, and back onto a grid (into blocked, and
+-- into holes too when `holes`).
+function BuildRules.encodeBlocked(grid: Types.Grid, holes: boolean?): string
 	local keys = {}
-	local blocked: { [string]: true } = grid.blocked or {}
+	local blocked: { [string]: true } = (if holes then grid.holes else grid.blocked) or {}
 	for key in blocked do
 		table.insert(keys, key)
 	end
 	return table.concat(keys, ",")
 end
 
-function BuildRules.decodeBlocked(grid: Types.Grid, text: unknown)
+function BuildRules.decodeBlocked(grid: Types.Grid, text: unknown, holes: boolean?)
 	if typeof(text) == "string" and text ~= "" then
-		grid.blocked = grid.blocked or {}
+		local blocked: { [string]: true } = grid.blocked or {}
+		local holeSet: { [string]: true } = grid.holes or {}
 		for _, key in string.split(text, ",") do
-			(grid.blocked :: { [string]: true })[key] = true
+			blocked[key] = true
+			if holes then
+				holeSet[key] = true
+			end
+		end
+		grid.blocked = blocked
+		if holes then
+			grid.holes = holeSet
 		end
 	end
 end
@@ -418,16 +535,24 @@ end
 
 -- Every floor cell enemies can walk over: its center lies within the lane offset plus half a cell of a route.
 -- Returned as each cell's top-center CFrame.
-function BuildRules.laneCells(grids: { Types.Grid }, routes: { Types.EnemyPath }): { CFrame }
+-- `pause`, when given, is called before each column (a merged grid is big): it may yield, and true stops early.
+function BuildRules.laneCells(grids: { Types.Grid }, routes: { Types.EnemyPath }, pause: (() -> boolean)?): { CFrame }
 	local cells = {}
 	local half = Config.GRID_CELL_SIZE / 2
 	for _, grid in grids do
 		if grid.surface ~= "Floor" then
 			continue
 		end
+		local holes: { [string]: true } = grid.holes or {}
 		local columns, rows = BuildRules.cellCount(grid)
 		for x = 0, columns - 1 do
+			if pause and pause() then
+				return cells
+			end
 			for z = 0, rows - 1 do
+				if holes[`{x}_{z}`] then
+					continue
+				end
 				local cframe = BuildRules.footprintCFrame(grid, x, z, 1, 0)
 				for _, route in routes do
 					if EnemyRules.gap(route, cframe.Position, cframe.Position.Y) <= Config.ENEMY_LANE_OFFSET + half then

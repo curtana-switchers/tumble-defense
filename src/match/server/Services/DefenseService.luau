@@ -1000,7 +1000,7 @@ function DefenseService.start(
 	canBuild: (player: Player) -> boolean,
 	canManage: (player: Player) -> boolean
 )
-	grids = arenaGrids
+	grids = BuildRules.merge(arenaGrids)
 	groundAt = floorAt
 	BuildRules.block(grids, noBuild)
 	BuildRules.blockDecor(grids, decor)
@@ -1010,6 +1010,7 @@ function DefenseService.start(
 		state:SetAttribute(BuildRules.gridAttr(index), grid.cframe)
 		state:SetAttribute(BuildRules.gridSizeAttr(index), grid.size)
 		state:SetAttribute(BuildRules.gridBlockedAttr(index), BuildRules.encodeBlocked(grid))
+		state:SetAttribute(BuildRules.gridHolesAttr(index), BuildRules.encodeBlocked(grid, true))
 	end
 	for index, box in noBuild do
 		state:SetAttribute(BuildRules.noBuildAttr(index), box.cframe)

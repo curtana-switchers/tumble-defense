@@ -97,7 +97,8 @@ local function slabs(plan: Plan, char: string, byColumn: boolean): { { number } 
 	return result
 end
 
--- How many cells of `rects` lie in 1-wide rectangles (trap footprints can't cross a seam, so those fit nothing wider).
+-- How many cells of `rects` lie in 1-wide rectangles (fewer, thinner parts; footprints cross seams since
+-- BuildRules.merge).
 local function thinCells(rects: { { number } }): number
 	local cells = 0
 	for _, r in rects do

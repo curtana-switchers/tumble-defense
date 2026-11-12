@@ -228,9 +228,10 @@ local function readGrids(state: Instance): { Types.Grid }
 		table.insert(boxes, { cframe = cframe, size = size })
 	end
 	BuildRules.block(grids, boxes)
-	-- Decoration's cells too: worked out once by the server.
+	-- Decoration's cells and merged grids' holes too: worked out once by the server.
 	for index, grid in grids do
 		BuildRules.decodeBlocked(grid, state:GetAttribute(BuildRules.gridBlockedAttr(index)))
+		BuildRules.decodeBlocked(grid, state:GetAttribute(BuildRules.gridHolesAttr(index)), true)
 	end
 	return grids
 end
@@ -265,15 +266,17 @@ function BuildController.start()
 		task.spawn(function()
 			local cells: { CFrame } = {}
 			local started = os.clock()
-			for _, grid in grids do
+			-- Yields when over budget (a merged grid is big); true once the routes changed again.
+			local function pause(): boolean
 				if os.clock() - started > LANE_BUDGET then
 					task.wait()
-					if generation ~= laneGeneration then
-						return
-					end
 					started = os.clock()
 				end
-				table.move(BuildRules.laneCells({ grid }, lanes), 1, -1, #cells + 1, cells)
+				return generation ~= laneGeneration
+			end
+			cells = BuildRules.laneCells(grids, lanes, pause)
+			if generation ~= laneGeneration then
+				return
 			end
 			local spare = laneTiles:GetChildren()
 			for _, cframe in cells do

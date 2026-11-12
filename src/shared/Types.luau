@@ -412,7 +412,14 @@ export type GridSurface = "Floor" | "Wall" | "Ceiling"
 
 -- Any GridSurface: its CFrame, size and kind. Defenses snap to Config.GRID_CELL_SIZE cells on its +Y face.
 -- `blocked` = cells nothing may be placed on ("x_z" keys, BuildRules.block), from NoBuild markers.
-export type Grid = { cframe: CFrame, size: Vector3, surface: GridSurface, blocked: { [string]: true }? }
+-- `holes`: a merged grid's cells under none of its pieces (BuildRules.merge), also in `blocked`.
+export type Grid = {
+	cframe: CFrame,
+	size: Vector3,
+	surface: GridSurface,
+	blocked: { [string]: true }?,
+	holes: { [string]: true }?,
+}
 
 -- A box volume in the world, such as a NoBuild marker.
 export type Box = { cframe: CFrame, size: Vector3 }
