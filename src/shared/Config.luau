@@ -1122,7 +1122,7 @@ Config.DEFENSES = {
 		cost = 250, -- 180 until 0.5.49.0 (user: strongest trap vs armor, so it costs more)
 		size = 1,
 		height = 4,
-		reach = 14,
+		reach = 18, -- 14 until 0.5.55.1 (user: a bigger zone)
 		color = Color3.fromRGB(190, 75, 60),
 		cooldown = 16,
 		windup = 0,
@@ -1137,7 +1137,7 @@ Config.DEFENSES = {
 		gnomeLife = 18,
 		upgrades = {
 			{ cost = 175, damage = 13, gnomeHp = 105 },
-			{ cost = 250, reach = 17, gnomeLife = 22 },
+			{ cost = 250, reach = 22, gnomeLife = 22 },
 			{ cost = 375, damage = 17, gnomeHp = 140 },
 		},
 	},
@@ -4949,7 +4949,8 @@ Config.THREAD_RARE_CHANCE = 0.3
 Config.THREAD_BLAST_MAX = 8
 -- Seconds between a decoy's pulses (its `decoyPulse`), and most HP a gnome's armor can take off a blow.
 Config.THREAD_DECOY_PULSE = 1
-Config.THREAD_GNOME_AURA_RADIUS = 14
+-- War Drums: how close (studs) another gnome must be to boost one; grows with the Hut's reach (14 until 0.5.55.1).
+Config.THREAD_GNOME_AURA_RADIUS = 17
 
 -- The status bonus shared by the Commons below.
 local function against(value: number, statuses: { Types.StatusId }): Types.PerkBonus
