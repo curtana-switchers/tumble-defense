@@ -3,7 +3,7 @@
 -- both built by LobbyLife. On start it builds the hub's walk grid for knocks (the hub floor and the wings' floors,
 -- every collidable part of the lobby standing in the way) and publishes it. Every frame it has a player punt a
 -- goblin when their root comes within bumpReach of it anywhere along its path since the last frame, led by its
--- velocity x ping plus replication lag (where their client sees it), so every contact kicks (user 2026-11-11): a match knock away from the player, hard if their last run
+-- velocity x ping plus replication lag (where their client sees it), so every contact kicks (user 2026-11-11): a match knock forward, along the player's run (or the way they face when still: user 2026-11-11, no juggling it back over them), hard if their last run
 -- was lost. A punted sweeper's clock stands still for the knock and starts where it rejoins its arc, which moves to
 -- where it landed when that arc is clear of the hub's counters and toys; a bounce-corner goblin walks back to its
 -- start spot and wanders there until its turn (CourseRules.resumeAt, CourseRules.waiting). Positions come from attributes and server time,
@@ -241,8 +241,8 @@ function GoblinService.start()
 	end)
 	RunService.Heartbeat:Connect(function()
 		local now = workspace:GetServerTimeNow()
-		-- Each player's path since the last check (ending where their client sees them) and run direction.
-		local sweeps: { { player: Player, from: Vector3, to: Vector3, run: Vector3 } } = {}
+		-- Each player's path since the last check (ending where their client sees them) and the way a kick sends a goblin.
+		local sweeps: { { player: Player, from: Vector3, to: Vector3, forward: Vector3 } } = {}
 		for _, player in Players:GetPlayers() do
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -258,12 +258,15 @@ function GoblinService.start()
 				from = to
 			end
 			lastRoot[player] = to
-			local run = flat(velocity)
+			local run, look = flat(velocity), flat(root.CFrame.LookVector)
 			table.insert(sweeps, {
 				player = player,
 				from = from,
 				to = to,
-				run = if run.Magnitude > 0.5 then run.Unit else Vector3.zero,
+				forward = if run.Magnitude > 2
+					then run.Unit
+					elseif look.Magnitude > 0.1 then look.Unit
+					else Vector3.new(0, 0, -1),
 			})
 		end
 		if #sweeps == 0 then
@@ -283,7 +286,7 @@ function GoblinService.start()
 			if spot.resting then
 				continue
 			end
-			local at, facing = spot.at + offsets[i], spot.facing
+			local at = spot.at + offsets[i]
 			local middle = at + Vector3.new(0, LobbyLife.STAND * goblin.radius, 0)
 			for _, sweep in sweeps do
 				local player = sweep.player
@@ -300,11 +303,7 @@ function GoblinService.start()
 				if across.Magnitude > L.bumpReach or math.abs(offset.Y) > L.bumpHeight then
 					continue
 				end
-				-- Away from the player, or along their run when they went straight through its middle.
-				local dir = if across.Magnitude > 0.3
-					then across.Unit
-					elseif sweep.run.Magnitude > 0 then sweep.run
-					else -facing
+				local dir = sweep.forward
 				local data = Profiles.get(player)
 				local lost = data and data.lastRun.result == "Lost"
 				local hard = lost == true or RunService:IsStudio() and player:GetAttribute("PuntHardTest") == true
