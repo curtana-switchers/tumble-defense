@@ -102,6 +102,10 @@ local MOVES: { [string]: Move } = {
 local BOOT = Color3.fromRGB(80, 55, 35)
 local WOOD = Color3.fromRGB(110, 75, 45)
 local DIRT = Color3.fromRGB(120, 95, 65)
+local CLOVER = Color3.fromRGB(70, 190, 80)
+local CHARM_GOLD = Color3.fromRGB(255, 215, 90)
+local SHARD = Color3.fromRGB(150, 150, 150)
+local RIPPLE_TIME = 0.5
 local SKIN = Color3.fromRGB(240, 200, 170)
 local BEARD = Color3.fromRGB(235, 235, 230)
 
@@ -215,6 +219,36 @@ return function(instance: Instance): Types.Cleanup
 	end
 	model.PrimaryPart = root
 
+	-- Lucky Charm: a four-leaf clover pinned to a Jinxer's chest; a blessed gnome sparkles gold while it lasts.
+	local charmRadius = instance:GetAttribute(ATTR.CharmRadius) :: number?
+	if charmRadius then
+		for index = 0, 3 do
+			local angle = index * math.pi / 2 + math.pi / 4
+			piece(
+				Vector3.new(0.17, 0.17, 0.17),
+				CLOVER,
+				CFrame.new(-0.25 + math.cos(angle) * 0.08, 0.85 + math.sin(angle) * 0.08, -0.6),
+				ball,
+				Enum.Material.SmoothPlastic
+			)
+		end
+	end
+	local blessing = Instance.new("ParticleEmitter")
+	blessing.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	blessing.Color = ColorSequence.new(CHARM_GOLD, CLOVER)
+	blessing.LightEmission = 1
+	blessing.LightInfluence = 0
+	blessing.Rate = 8
+	blessing.Lifetime = NumberRange.new(0.5, 0.8)
+	blessing.Speed = NumberRange.new(1, 2)
+	blessing.SpreadAngle = Vector2.new(180, 180)
+	blessing.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.3),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	blessing.Enabled = false
+	blessing.Parent = root
+
 	-- War Drums: a wooden drum slung on its back, pale heads top and bottom.
 	local drum: Part?, glow: PointLight?, embers: ParticleEmitter? = nil, nil, nil
 	if instance:GetAttribute(ATTR.Beat) ~= nil then
@@ -292,6 +326,33 @@ return function(instance: Instance): Types.Cleanup
 		tween:Play()
 	end
 
+	-- A flat ring spreading from `at` (feet) to `radius` studs and fading.
+	local function ripple(at: Vector3, radius: number)
+		local ring = Instance.new("Part")
+		ring.Shape = Enum.PartType.Cylinder
+		ring.Size = Vector3.new(0.1, 1, 1)
+		ring.Color = CHARM_GOLD
+		ring.Material = Enum.Material.Neon
+		ring.Transparency = 0.5
+		ring.Anchored = true
+		ring.CanCollide = false
+		ring.CanQuery = false
+		ring.CanTouch = false
+		ring.CastShadow = false
+		-- Cylinders stand along X: lie it flat, a little over the floor.
+		ring.CFrame = CFrame.new(at + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+		ring.Parent = model.Parent
+		local tween = TweenService:Create(
+			ring,
+			TweenInfo.new(RIPPLE_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Size = Vector3.new(0.1, radius * 2, radius * 2), Transparency = 1 }
+		)
+		tween.Completed:Once(function()
+			ring:Destroy()
+		end)
+		tween:Play()
+	end
+
 	local bar = Instance.new("BillboardGui")
 	bar.Size = UDim2.fromOffset(34, 5)
 	bar.StudsOffset = Vector3.new(0, 2.6, 0)
@@ -342,10 +403,12 @@ return function(instance: Instance): Types.Cleanup
 			return
 		end
 		if contract == "Slingshot" then
+			-- Sharp Stones: a sharp pebble is bigger and white, and sparks where it lands.
+			local sharp = instance:GetAttribute(ATTR.CritAt) == instance:GetAttribute(ATTR.AttackAt)
 			local pebble = Instance.new("Part")
 			pebble.Shape = Enum.PartType.Ball
-			pebble.Size = Vector3.new(0.3, 0.3, 0.3)
-			pebble.Color = Color3.fromRGB(130, 130, 130)
+			pebble.Size = if sharp then Vector3.new(0.45, 0.45, 0.45) else Vector3.new(0.3, 0.3, 0.3)
+			pebble.Color = if sharp then Color3.fromRGB(235, 240, 250) else Color3.fromRGB(130, 130, 130)
 			pebble.Anchored = true
 			pebble.CanCollide = false
 			pebble.CanQuery = false
@@ -353,8 +416,16 @@ return function(instance: Instance): Types.Cleanup
 			pebble.Position = if tool then tool.Position else position + Vector3.new(0, 1.2, 0)
 			pebble.Parent = model.Parent
 			local tween = TweenService:Create(pebble, TweenInfo.new(PEBBLE_TIME), { Position = aim })
+			-- Scatter Shot: it bursts into shards over the enemies round its target.
+			local scatter = instance:GetAttribute(ATTR.Scatter) :: number?
 			tween.Completed:Once(function()
 				pebble:Destroy()
+				if sharp then
+					Effects.burst(aim, SPARK, 10, 14, 0.2)
+				end
+				if scatter then
+					Effects.burst(aim, SHARD, 12, scatter * 2.5, 0.25)
+				end
 			end)
 			tween:Play()
 		elseif contract == "Jinxer" then
@@ -366,6 +437,12 @@ return function(instance: Instance): Types.Cleanup
 		instance:GetAttributeChangedSignal(ATTR.Hp):Connect(showHp),
 		instance:GetAttributeChangedSignal(ATTR.AttackAt):Connect(attacked),
 		instance:GetAttributeChangedSignal(ATTR.Beat):Connect(showBeat),
+		-- Lucky Charm: a gold ring ripples out to the blessing's reach.
+		instance:GetAttributeChangedSignal(ATTR.CharmAt):Connect(function()
+			if charmRadius and not Detail.low() then
+				ripple(position, charmRadius)
+			end
+		end),
 		-- Brawlers: a bonk thumps and kicks up a ring of dust as the enemies round it fly back.
 		instance:GetAttributeChangedSignal(ATTR.BonkAt):Connect(function()
 			Sounds.play("WallThud", position)
@@ -434,6 +511,8 @@ return function(instance: Instance): Types.Cleanup
 				Left = base * CFrame.new(0, math.max(step, 0) * STEP_LIFT, -step * STEP_REACH),
 				Right = base * CFrame.new(0, math.max(-step, 0) * STEP_LIFT, step * STEP_REACH),
 			}
+			local charmUntil = instance:GetAttribute(ATTR.CharmUntil)
+			blessing.Enabled = typeof(charmUntil) == "number" and workspace:GetServerTimeNow() < charmUntil
 			for _, item in pieces do
 				local frame = if item.group == "Body"
 					then body

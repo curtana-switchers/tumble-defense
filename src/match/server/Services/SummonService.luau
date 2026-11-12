@@ -33,6 +33,7 @@ local MAX_STEP = 3
 type Gnome = {
 	instance: Folder,
 	hut: Model,
+	kind: Types.ContractId,
 	contract: Types.ContractStats,
 	zone: Types.Zone,
 	credit: Types.Credit,
@@ -40,6 +41,10 @@ type Gnome = {
 	home: Vector3,
 	position: Vector3,
 	hp: number,
+	maxHp: number,
+	-- Lucky Charm on it: the share of damage it is spared until `wardUntil`.
+	ward: number,
+	wardUntil: number,
 	endsAt: number,
 	nextAttackAt: number,
 	turn: number,
@@ -49,6 +54,10 @@ type Gnome = {
 	aura: number,
 	status: Types.StatusId?,
 	blast: Types.PerkDeathBlast?,
+	-- Contract threads: a Jinxer's blessing, a Slingshot's shatter and sharp pebbles (each nil on other contracts).
+	charm: Types.PerkCharm?,
+	scatter: Types.PerkScatter?,
+	crit: Types.PerkNth?,
 }
 
 local folder = Instance.new("Folder")
@@ -111,6 +120,14 @@ local function spawnBatch(
 		if (stats.gnomeAura or 0) > 0 then
 			instance:SetAttribute(GNOME.Beat, 0)
 		end
+		local charm = if contractId == "Jinxer" then stats.gnomeCharm else nil
+		local scatter = if contractId == "Slingshot" then stats.gnomeScatter else nil
+		if charm then
+			instance:SetAttribute(GNOME.CharmRadius, charm.radius)
+		end
+		if scatter then
+			instance:SetAttribute(GNOME.Scatter, scatter.radius)
+		end
 		local gnome: Gnome
 		local lure: Types.Lure = {
 			position = at + WAIST,
@@ -122,7 +139,8 @@ local function spawnBatch(
 				if gnome.lure.dead then
 					return
 				end
-				gnome.hp -= math.max(damage - SUMMON.block, math.min(damage, SUMMON.blockFloor)) * (1 - gnome.armor)
+				local ward = if workspace:GetServerTimeNow() < gnome.wardUntil then gnome.ward else 0
+				gnome.hp -= math.max(damage - SUMMON.block, math.min(damage, SUMMON.blockFloor)) * (1 - gnome.armor) * (1 - ward)
 				instance:SetAttribute(GNOME.Hp, math.max(gnome.hp, 0))
 				if gnome.hp <= 0 then
 					local blast = gnome.blast
@@ -136,6 +154,7 @@ local function spawnBatch(
 		gnome = {
 			instance = instance,
 			hut = hut,
+			kind = contractId,
 			contract = contract,
 			zone = zone,
 			credit = DefenseService.credit(hut),
@@ -143,6 +162,9 @@ local function spawnBatch(
 			home = at,
 			position = at,
 			hp = hp,
+			maxHp = hp,
+			ward = 0,
+			wardUntil = 0,
 			endsAt = time + (stats.gnomeLife or 0),
 			nextAttackAt = time + contract.interval / 2,
 			turn = 0,
@@ -151,6 +173,9 @@ local function spawnBatch(
 			aura = stats.gnomeAura or 0,
 			status = stats.gnomeStatus,
 			blast = stats.gnomeBlast,
+			charm = charm,
+			scatter = scatter,
+			crit = if contractId == "Slingshot" then stats.gnomeCrit else nil,
 		}
 		gnomes[instance] = gnome
 		instance:AddTag(SummonRules.TAG)
@@ -210,6 +235,38 @@ local function nearCount(gnome: Gnome): number
 	return math.min(near, 4)
 end
 
+-- Lucky Charm: blesses every gnome within the charm's reach of a Jinxer, itself too.
+local function bless(jinxer: Gnome, charm: Types.PerkCharm, time: number)
+	for _, gnome in gnomes do
+		if not gnome.lure.dead and (gnome.position - jinxer.position).Magnitude <= charm.radius then
+			gnome.hp = math.min(gnome.hp + gnome.maxHp * charm.heal, gnome.maxHp)
+			gnome.ward = math.max(if time < gnome.wardUntil then gnome.ward else 0, charm.ward)
+			gnome.wardUntil = time + charm.time
+			gnome.instance:SetAttribute(GNOME.Hp, gnome.hp)
+			gnome.instance:SetAttribute(GNOME.CharmUntil, gnome.wardUntil)
+		end
+	end
+	jinxer.instance:SetAttribute(GNOME.CharmAt, time)
+end
+
+-- Scatter Shot: the pebble's shards hit up to `scatter.count` other enemies near the one it hit.
+local function scatterFrom(gnome: Gnome, scatter: Types.PerkScatter, target: Folder, at: Vector3, damage: number)
+	local near: { { enemy: EnemyService.EnemyBody, gap: number } } = {}
+	for _, enemy in EnemyService.snapshot() do
+		local offset = enemy.position - at
+		local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - enemy.radius
+		if enemy.instance ~= target and not enemy.flying and gap <= scatter.radius then
+			table.insert(near, { enemy = enemy, gap = gap })
+		end
+	end
+	table.sort(near, function(a, b)
+		return a.gap < b.gap
+	end)
+	for i = 1, math.min(#near, scatter.count) do
+		EnemyService.hit(near[i].enemy.instance, damage * scatter.damage, "Physical", nil, gnome.credit)
+	end
+end
+
 -- Brawlers: knocks back the nearest grounded, non-boss enemies in its reach, away from it.
 local function bonkAround(
 	gnome: Gnome,
@@ -260,8 +317,6 @@ local function act(gnome: Gnome, time: number)
 		return
 	end
 	gnome.nextAttackAt = time + contract.interval
-	gnome.instance:SetAttribute(GNOME.AimAt, enemy.position)
-	gnome.instance:SetAttribute(GNOME.AttackAt, time)
 	local status = statusOf(gnome)
 	gnome.turn += 1
 	-- War Drums: more damage per other gnome close by.
@@ -269,7 +324,23 @@ local function act(gnome: Gnome, time: number)
 	if gnome.aura > 0 then
 		damage *= 1 + gnome.aura * nearCount(gnome)
 	end
-	if not EnemyService.hit(enemy.instance, damage, "Physical", nil, gnome.credit) then
+	-- Sharp Stones: every Nth pebble hits harder, through armor.
+	local crit = gnome.crit
+	local sharp = crit ~= nil and gnome.turn % crit.count == 0
+	if crit and sharp then
+		gnome.instance:SetAttribute(GNOME.CritAt, time)
+	end
+	gnome.instance:SetAttribute(GNOME.AimAt, enemy.position)
+	gnome.instance:SetAttribute(GNOME.AttackAt, time)
+	local hitDamage = if crit and sharp then damage * crit.damage else damage
+	local scatter = gnome.scatter
+	if scatter then
+		scatterFrom(gnome, scatter, enemy.instance, enemy.position, damage)
+	end
+	if gnome.charm then
+		bless(gnome, gnome.charm, time)
+	end
+	if not EnemyService.hit(enemy.instance, hitDamage, "Physical", if sharp then true else nil, gnome.credit) then
 		if status then
 			EnemyService.applyStatus(enemy.instance, status, gnome.credit)
 		end

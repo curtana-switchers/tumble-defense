@@ -723,6 +723,10 @@ export type DefenseStats = {
 	gnomeAura: number?,
 	gnomeStatus: StatusId?,
 	gnomeBlast: PerkDeathBlast?,
+	-- Lucky Charm (Jinxers), Scatter Shot and Sharp Stones (Slingshots).
+	gnomeCharm: PerkCharm?,
+	gnomeScatter: PerkScatter?,
+	gnomeCrit: PerkNth?,
 	-- Every pulse its threads give it, each on its own.
 	decoyPulses: { PerkPulse }?,
 	decoyBlast: PerkDeathBlast?,
@@ -1136,6 +1140,14 @@ export type PerkTrail = { surface: SurfaceKind, radius: number, cooldown: number
 -- A gnome's or decoy's blast on death: `damage` (a gnome's: times its own hit) to enemies within `radius`.
 export type PerkDeathBlast = { radius: number, damage: number }
 
+-- Lucky Charm: each Jinxer cast blesses every gnome within `radius` studs (any Hut's, itself too): heals `heal` of
+-- its max HP and cuts the damage it takes by `ward` for `time` seconds.
+export type PerkCharm = { radius: number, heal: number, ward: number, time: number }
+
+-- Scatter Shot: a Slingshot pebble also hits up to `count` other enemies within `radius` studs of its target, for
+-- `damage` times its hit.
+export type PerkScatter = { count: number, radius: number, damage: number }
+
 -- A decoy's pulse every Config.THREAD_DECOY_PULSE seconds: `damage` and `status` to enemies within `radius`.
 export type PerkPulse = { radius: number, damage: number, status: StatusId? }
 
@@ -1167,7 +1179,8 @@ export type DareBoost = { speed: number, hp: number }
 -- `bonus` and `killBlast` work as on weapons, `prey` (towers) adds to the tower's list. Auras: `heal`, `bountyCoins`
 -- multiply, `resistBuff`, `cooldownCut`, `bounties` add, `damageBuff`, `crystalPower` set. Summons: `gnomeArmor` and
 -- `gnomeExtra` add, `gnomeLife` adds seconds, `gnomeAura` is damage per nearby gnome, `gnomeStatus`, `gnomeBlast`,
--- `decoyBlast` as above; each `decoyPulse` joins the decoy's `decoyPulses`.
+-- `gnomeCharm`, `gnomeScatter`, `gnomeCrit` (Sharp Stones: every `count`th Slingshot pebble deals `damage` times
+-- and ignores armor), `decoyBlast` as above; each `decoyPulse` joins the decoy's `decoyPulses`.
 -- You: `buff` (permanent, BuffService) or `coins` once; `repeats` can be taken any number of times and is dealt only
 -- to fill a short hand (PerkRules.hand).
 -- Dares (whole team): enemies without armor get `armor` with chance `armorChance`, ones without an aura one of
@@ -1234,6 +1247,9 @@ export type PerkStats = {
 	gnomeAura: number?,
 	gnomeStatus: StatusId?,
 	gnomeBlast: PerkDeathBlast?,
+	gnomeCharm: PerkCharm?,
+	gnomeScatter: PerkScatter?,
+	gnomeCrit: PerkNth?,
 	decoyPulse: PerkPulse?,
 	decoyBlast: PerkDeathBlast?,
 	stacks: number?,

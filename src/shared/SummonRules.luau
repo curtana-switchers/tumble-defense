@@ -16,6 +16,15 @@ SummonRules.ATTR = table.freeze({
 	AttackAt = "AttackAt",
 	-- Brawlers: server time of its last bonk (an attack that also knocked enemies back).
 	BonkAt = "BonkAt",
+	-- Lucky Charm: server time its last blessing ends (on a blessed gnome), and of its last blessing cast (on the
+	-- Jinxer), with the blessing's reach (studs) on the Jinxer from its spawn.
+	CharmUntil = "CharmUntil",
+	CharmAt = "CharmAt",
+	CharmRadius = "CharmRadius",
+	-- Scatter Shot: its pebbles' shatter reach (studs, from its spawn). Sharp Stones: server time of its last
+	-- sharp pebble (set before AttackAt).
+	Scatter = "Scatter",
+	CritAt = "CritAt",
 	-- Iron Caps: the share of each blow its armor takes off (unset without it).
 	Armor = "Armor",
 	-- War Drums: how many other gnomes boost it now, 0 to 4 (unset without the thread).

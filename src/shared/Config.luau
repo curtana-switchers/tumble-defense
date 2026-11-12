@@ -5843,6 +5843,31 @@ Config.PERKS = {
 		big = "×3",
 		line = "A gnome that falls blows up around itself",
 	},
+	-- Contract Rares: each works only for that contract's gnomes, so it steers the Hut's pick.
+	LuckyCharm = {
+		displayName = "Lucky Charm",
+		kind = "Rare",
+		forms = { "GnomeHut" },
+		gnomeCharm = { radius = 12, heal = 0.25, ward = 0.3, time = 4 },
+		big = "-30%",
+		line = "Jinxers bless nearby gnomes: heal them and cut damage they take",
+	},
+	ScatterShot = {
+		displayName = "Scatter Shot",
+		kind = "Rare",
+		forms = { "GnomeHut" },
+		gnomeScatter = { count = 2, radius = 6, damage = 0.6 },
+		big = "+2",
+		line = "Slingshot pebbles shatter into 2 more enemies nearby",
+	},
+	SharpStones = {
+		displayName = "Sharp Stones",
+		kind = "Rare",
+		forms = { "GnomeHut" },
+		gnomeCrit = { count = 3, damage = 3 },
+		big = "×3",
+		line = "Every 3rd Slingshot pebble hits ×3 through armor",
+	},
 	SpikedDummy = {
 		displayName = "Spiked Dummy",
 		kind = "Rare",
