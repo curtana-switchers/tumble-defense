@@ -4,7 +4,8 @@
 -- every collidable part of the lobby standing in the way) and publishes it. Every frame it has a player punt a
 -- goblin when their root comes within bumpReach of it anywhere along its path since the last frame, led by its
 -- velocity x ping plus replication lag (where their client sees it), so every contact kicks (user 2026-11-11): a match knock forward, along the player's run (or the way they face when still: user 2026-11-11, no juggling it back over them), hard if their last run
--- was lost. A punted sweeper's clock stands still for the knock and starts where it rejoins its arc, which moves to
+-- was lost or it's a running jump kick (user 2026-11-12: runKickSpeed or faster with their feet off the ground, reaching
+-- runKickHeight; a jump that reaches the server within ping + runKickGrace of a light kick kicks it on, hard). A punted sweeper's clock stands still for the knock and starts where it rejoins its arc, which moves to
 -- where it landed when that arc is clear of the hub's counters and toys; a bounce-corner goblin walks back to its
 -- start spot and wanders there until its turn (CourseRules.resumeAt, CourseRules.waiting). Positions come from attributes and server time,
 -- so no client says what was bumped; goblins are spread apart as clients show them (LobbyGoblinRules.spread). In Studio a player's PuntHardTest attribute forces hard punts.
@@ -238,6 +239,32 @@ local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
+local airRay = RaycastParams.new()
+airRay.FilterType = Enum.RaycastFilterType.Exclude
+
+-- True when `character`'s feet are more than Config.LOBBY_LIFE.airGap over whatever is under its root led to `at`
+-- (where its client sees it: a jump just started has lifted there, not yet on the server). Never led downward, so
+-- a fall about to land still counts. From the replicated root, so no client says it jumped.
+local function airborne(character: Model, root: BasePart, at: Vector3): boolean
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return false
+	end
+	local standing = humanoid.HipHeight + root.Size.Y / 2
+	local reach = standing + Config.LOBBY_LIFE.airGap
+	-- Not the goblins: a jump over one is still a jump.
+	local skip: { Instance } = { character }
+	for _, model in LobbyLife.sweepers do
+		table.insert(skip, model)
+	end
+	for _, model in LobbyLife.courseGoblins do
+		table.insert(skip, model)
+	end
+	airRay.FilterDescendantsInstances = skip
+	local from = Vector3.new(at.X, math.max(at.Y, root.Position.Y), at.Z)
+	return workspace:Raycast(from, Vector3.new(0, -reach, 0), airRay) == nil
+end
+
 -- A goblin's state for bump checks: where it stands now (ground point, may be in the air), the way it faces, and
 -- whether it was only just punted.
 type Goblin = {
@@ -392,8 +419,20 @@ function GoblinService.start()
 	local lastRoot: { [Player]: Vector3 } = {}
 	-- Each goblin's last kick: who, when, and whether it has since got clear of them.
 	local lastKick: { [Goblin]: { player: Player, at: number, clear: boolean } } = {}
+	-- A running kicker's light kick, kept a moment in case their jump shows up.
+	local pending: { [Goblin]: { player: Player, at: number, dir: Vector3 } } = {}
+	local function puntBy(goblin: Goblin, at: number, from: Vector3, dir: Vector3, player: Player, hard: boolean)
+		goblin.model:SetAttribute(LobbyGoblinRules.ATTR.PuntBy, player.UserId)
+		goblin.model:SetAttribute(LobbyGoblinRules.ATTR.PuntHard, hard)
+		goblin.punt(at, from, dir, hard)
+	end
 	Players.PlayerRemoving:Connect(function(player)
 		lastRoot[player] = nil
+		for goblin, held in pending do
+			if held.player == player then
+				pending[goblin] = nil
+			end
+		end
 		for goblin, kick in lastKick do
 			if kick.player == player then
 				lastKick[goblin] = nil
@@ -403,7 +442,8 @@ function GoblinService.start()
 	RunService.Heartbeat:Connect(function()
 		local now = workspace:GetServerTimeNow()
 		-- Each player's path since the last check (ending where their client sees them) and the way a kick sends a goblin.
-		local sweeps: { { player: Player, from: Vector3, to: Vector3, forward: Vector3 } } = {}
+		local sweeps: { { player: Player, from: Vector3, to: Vector3, running: boolean, airborne: boolean, forward: Vector3 } } =
+			{}
 		for _, player in Players:GetPlayers() do
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -424,6 +464,8 @@ function GoblinService.start()
 				player = player,
 				from = from,
 				to = to,
+				running = run.Magnitude >= L.runKickSpeed,
+				airborne = airborne(character :: Model, root, to),
 				forward = if run.Magnitude > 2
 					then run.Unit
 					elseif look.Magnitude > 0.1 then look.Unit
@@ -432,6 +474,21 @@ function GoblinService.start()
 		end
 		if #sweeps == 0 then
 			return
+		end
+		-- A running kicker's jump reaches the server a while after their client kicked in the air: a light kick
+		-- they turn out to have jumped for within ping + runKickGrace is kicked on, hard, from where it is now.
+		for goblin, held in pending do
+			if now - held.at > held.player:GetNetworkPing() + L.runKickGrace then
+				pending[goblin] = nil
+				continue
+			end
+			for _, sweep in sweeps do
+				if sweep.player == held.player and sweep.airborne then
+					pending[goblin] = nil
+					puntBy(goblin, now, (goblin.locate(now)), held.dir, held.player, true)
+					break
+				end
+			end
 		end
 		-- Where each stands, spread apart as clients show them (GoblinCrowd).
 		local spots: { { at: Vector3, facing: Vector3, resting: boolean } } = {}
@@ -461,7 +518,8 @@ function GoblinService.start()
 				end
 				local offset = middle - nearest
 				local across = flat(offset)
-				local touching = across.Magnitude <= L.bumpReach and math.abs(offset.Y) <= L.bumpHeight
+				local height = if sweep.running and sweep.airborne then L.runKickHeight else L.bumpHeight
+				local touching = across.Magnitude <= L.bumpReach and math.abs(offset.Y) <= height
 				-- Its last kicker kicks it again only once it has got clear of them (rearmMin on), or after
 				-- rearmMax: no kicking it over and over while it's pinned against them or bouncing straight back.
 				local last = lastKick[goblin]
@@ -481,10 +539,14 @@ function GoblinService.start()
 				local dir = sweep.forward
 				local data = Profiles.get(player)
 				local lost = data and data.lastRun.result == "Lost"
-				local hard = lost == true or RunService:IsStudio() and player:GetAttribute("PuntHardTest") == true
-				goblin.model:SetAttribute(LobbyGoblinRules.ATTR.PuntBy, player.UserId)
-				goblin.model:SetAttribute(LobbyGoblinRules.ATTR.PuntHard, hard)
-				goblin.punt(now, at, dir, hard)
+				local hard = lost == true
+					or sweep.running and sweep.airborne
+					or RunService:IsStudio() and player:GetAttribute("PuntHardTest") == true
+				pending[goblin] = nil
+				if sweep.running and not hard then
+					pending[goblin] = { player = player, at = now, dir = dir }
+				end
+				puntBy(goblin, now, at, dir, player, hard)
 				break
 			end
 		end

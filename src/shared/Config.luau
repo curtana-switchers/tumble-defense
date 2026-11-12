@@ -4295,7 +4295,15 @@ Config.LOBBY_LIFE = {
 	bumpLead = 0.35,
 	-- Punts (LobbyGoblinRules): launch speeds out and up (studs/s), knocked as in a match (Config.KNOCK_*).
 	punt = { out = 35, up = 22 },
-	puntHard = { out = 70, up = 30 }, -- a player whose last run was lost
+	puntHard = { out = 70, up = 30 }, -- a player whose last run was lost, or a running jump kick
+	-- A running jump kick (user 2026-11-12): the kicker moving at least runKickSpeed (flat studs/s) with their feet
+	-- more than airGap over whatever is under them.
+	runKickSpeed = 10,
+	airGap = 1,
+	runKickHeight = 8, -- bumpHeight in a running jump: one over a goblin's head still kicks it (a jump peaks ~7 up)
+	-- A running kicker's jump reaches the server late: one seen within ping + runKickGrace of a light kick kicks
+	-- the goblin on, hard.
+	runKickGrace = 0.3,
 	returnSpeed = 6, -- studs/s walking back after a knock
 	-- Kicked into a wall (a solid reaching wallTop or more over the hub floor: walls, windows, pillars, gates) a
 	-- goblin slams as in a match at slamSpeed or more; anything lower is a prop it bounces off like a kickball,

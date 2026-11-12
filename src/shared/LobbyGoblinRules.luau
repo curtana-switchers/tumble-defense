@@ -5,7 +5,7 @@
 -- one at speed and is pinned there a moment, skids to a stop and walks back, round anything in the way. The walls
 -- are a walk grid of the hub (FlowField) that GoblinService builds and publishes as ReplicatedStorage[FOLDER]'s
 -- attributes, so server and clients plan the same knock from the same attributes. A punt is a light kick, or a hard
--- one from a player whose last run was lost (no rewards: lobby activity rule).
+-- one from a player whose last run was lost or who kicks it in a running jump (no rewards: lobby activity rule).
 -- On a goblin model: EnemyRules.ATTR's KnockOrigin, KnockVelocity, KnockAt, KnockRejoinMax and KnockSpeed (the
 -- knock), plus ATTR below.
 local Config = require(script.Parent.Config)
