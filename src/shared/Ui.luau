@@ -15,7 +15,8 @@
 -- A place can reserve a band along the top of the screen (`setTopReserve`: the match's top bar); menus placed
 -- with `belowTop` are centred and fitted under it, and `fitHeight` leaves it out. Roblox's top bar strip (outside
 -- the safe area) is free between its corner buttons: where a MENU_WIDTH menu clears them, menus too tall for the
--- safe area reach up into it, their bottoms where they were (user 2026-11-07: taller windows). A `fullScreen` menu fills the
+-- safe area reach up into it, their bottoms where they were (user 2026-11-07: taller windows); where only a plaque
+-- clears them (phones), the plaques go up into it instead (user 2026-11-11). A `fullScreen` menu fills the
 -- safe area on a phone (over the reserved band and the HUD); on bigger screens it keeps a spacer around it and stops
 -- growing at FULL_MAX (or its own biggest size), so it stays a contained panel. It is told its size in panel pixels
 -- to lay itself out. A menu with a `backdrop` (full-screen ones, Menu, Settings) hides the screens behind it.
@@ -100,6 +101,9 @@ local MIN_SCALE = MIN_TEXT / Ui.TEXT.Small
 local PLAQUE_HEIGHT = 34
 local PLAQUE_IN = 6
 local PLAQUE_OUT = PLAQUE_HEIGHT - PLAQUE_IN
+-- The widest plaque (a long title, TESTING RANGE), in panel pixels, that must clear the top bar strip's buttons
+-- for plaques to go up into it.
+local PLAQUE_CLEAR = 240
 -- Full-screen menus: the room a phone gives them (never less), the spacer kept around them on bigger screens and
 -- their biggest size, in panel pixels; the backdrop's darkness.
 local FULL_MIN = Vector2.new(PHONE.X - 2 * Ui.MARGIN, PHONE.Y - 2 * Ui.MARGIN - PLAQUE_OUT)
@@ -154,8 +158,8 @@ local topReserve: () -> number = function()
 	return 0
 end
 local reserved = 0
--- Screen pixels of Roblox's top bar strip a centred MENU_WIDTH menu can reach up into (0 where it would touch the
--- strip's buttons).
+-- Screen pixels of Roblox's top bar strip a centred menu can reach up into: all of it where a MENU_WIDTH menu
+-- clears the strip's buttons, else its plaque's height where a PLAQUE_CLEAR plaque does, else 0.
 local above = 0
 local belowTopPanels: { [GuiObject]: true } = {}
 -- Menus centred in the whole safe area, over the reserved band (`centred`).
@@ -276,10 +280,16 @@ local function rescale(dt: number)
 	if camera then
 		local free = GuiService.TopbarInset
 		local view = camera.ViewportSize
-		local wide = MENU_WIDTH * scale + 2 * BORDER
-		local left = (view.X - wide) / 2
-		if left >= free.Min.X + Ui.MARGIN and left + wide <= free.Max.X - Ui.MARGIN then
-			above = GuiService:GetGuiInset().Y
+		local function clears(width: number): boolean
+			local from = (view.X - width) / 2
+			return from >= free.Min.X + Ui.MARGIN and from + width <= free.Max.X - Ui.MARGIN
+		end
+		local inset = GuiService:GetGuiInset().Y
+		if clears(MENU_WIDTH * scale + 2 * BORDER) then
+			above = inset
+		elseif clears(PLAQUE_CLEAR * scale) then
+			-- Only the plaque fits between the buttons (phones): it goes up into the strip, the menu under it.
+			above = math.min(PLAQUE_OUT * scale, inset)
 		end
 	end
 	-- How far up a menu `height` screen pixels tall (and its plaque) moves to fit, its bottom staying put.
