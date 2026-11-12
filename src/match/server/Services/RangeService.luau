@@ -7,7 +7,12 @@
 -- the last RequestRangeReset; each player's weapon readout (damage their weapon hits dealt to any enemy here,
 -- from EnemyService.onDamage) goes on the Player. A lane's EnemySpawn (SandboxMap) can fill it on arrival (Fill),
 -- stand its dummies where they spawn (Still: EnemyService.standAt) and hold several at once (Count, Gap studs
--- apart along it); each comes back on its own. The map's TestSpots are published for Go to (RequestSandboxGoTo).
+-- apart along it; each comes back on its own), send a walking pack (Pack: they come back together, Config.RANGE_PACK_GAP
+-- apart, once the whole pack is down), or let its dummies reach its end (Reach: the Core stand-in, counting Leaks and
+-- CoreDamage). A dummy's Dares change each spawn (PerkRules.dareSpawn) and add extras to each pack (dareExtra).
+-- Checkpoint gates (CheckpointService) stand again Config.RANGE_GATE_BACK after one breaks, and on a reset.
+-- RequestRangeLevel (with `spawner`, the pass) pins every form of the player's at one level (FormLevels.pin).
+-- The map's TestSpots are published for Go to (RequestSandboxGoTo).
 -- In Studio, ServerStorage.DebugRangeDummy (BindableEvent: lane or 0 for every lane, kind or "" to empty it,
 -- armor pieces) sets lane dummies and ServerStorage.DebugRangeReset clears every lane's readout, for tests
 -- (tests/TtkLive.luau).
@@ -18,10 +23,13 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
 local BossService = require(script.Parent.BossService)
+local CheckpointService = require(script.Parent.CheckpointService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.EnemyService)
+local FormLevels = require(ServerScriptService.Common.FormLevels)
 local MapService = require(script.Parent.MapService)
+local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PlayerService = require(script.Parent.PlayerService)
 local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
@@ -31,8 +39,7 @@ local Validate = require(ReplicatedStorage.Shared.Validate)
 local WeaponReadout = require(ServerScriptService.Common.WeaponReadout)
 
 local TICK = 0.1
--- The most dummies one lane may hold (its spawn's Count).
-local MAX_COUNT = 12
+local MAX_COUNT = RangeRules.MAX_COUNT
 
 -- A lane's readout since the last reset (RangeRules.FIELDS).
 type Stats = {
@@ -46,19 +53,24 @@ type Stats = {
 	slow: number,
 	knocks: number,
 	statuses: { [string]: number },
+	leaks: number,
+	coreDamage: number,
 }
-
--- One player's readout for one weapon (RangeRules.activeTime).
 
 -- One of a lane's dummies.
 type Slot = {
-	-- The dummy out now, its HP plus armor when it spawned, and when it was first hurt or knocked (0 = not yet).
+	-- The dummy out now, the armor it wears, its HP plus armor when it spawned, and when it was first hurt or
+	-- knocked (0 = not yet).
 	instance: Folder?,
+	armor: { Types.ArmorId },
 	full: number,
 	hitAt: number,
 	-- When its HP hit 0 (0 = not yet): a defeated enemy lingers a moment before it is removed.
 	diedAt: number,
-	-- When the next dummy may spawn.
+	-- It reached the lane's end (a leak, not a kill).
+	leaked: boolean,
+	-- A dummy is due at `respawnAt`.
+	armed: boolean,
 	respawnAt: number,
 	connection: RBXScriptConnection?,
 }
@@ -66,9 +78,15 @@ type Slot = {
 type Lane = {
 	dummy: RangeRules.Dummy?,
 	stats: Stats,
-	-- Its dummies stand where they spawn, slot k `gap` * (k - 1) studs along the lane.
+	-- Its dummies stand where they spawn, slot k `gap` * (k - 1) studs along the lane: `count` of them, each
+	-- back on its own.
 	still: boolean,
 	gap: number,
+	count: number,
+	-- A walking lane's pack size when its dummy names none.
+	pack: number,
+	-- Its dummies reach its end (the Core stand-in).
+	reach: boolean,
 	slots: { Slot },
 }
 
@@ -79,6 +97,12 @@ local state: Folder
 local lastStep = 0
 -- The match ended (`stop`): no more respawns.
 local ended = false
+local random = Random.new()
+-- When a checkpoint gate was first seen down (0 = all stand).
+local gateDownAt = 0
+-- The readout fields `show` writes.
+local SHOWN =
+	{ "Kills", "TtkAvg", "Damage", "Dps", "Stun", "Knocked", "Slow", "Knocks", "Statuses", "Leaks", "CoreDamage" }
 -- Status attribute names to their display names.
 local statusAttrs: { [string]: string } = {}
 for status, stats in Config.STATUSES do
@@ -89,10 +113,10 @@ local function now(): number
 	return workspace:GetServerTimeNow()
 end
 
--- `instance`'s HP plus what its armor has left.
-local function toughness(instance: Folder, dummy: RangeRules.Dummy): number
+-- `instance`'s HP plus what its `armor` has left.
+local function toughness(instance: Folder, armor: { Types.ArmorId }): number
 	local total = instance:GetAttribute(EnemyRules.ATTR.Hp) :: number? or 0
-	for _, piece in dummy.armor do
+	for _, piece in armor do
 		total += instance:GetAttribute(ArmorRules.attr(piece)) :: number? or 0
 	end
 	return total
@@ -109,6 +133,8 @@ local function newStats(): Stats
 		slow = 0,
 		knocks = 0,
 		statuses = {},
+		leaks = 0,
+		coreDamage = 0,
 	}
 end
 
@@ -118,7 +144,24 @@ local function tenths(value: number): number
 end
 
 local function newSlot(): Slot
-	return { full = 0, hitAt = 0, diedAt = 0, respawnAt = 0 }
+	return { armor = {}, full = 0, hitAt = 0, diedAt = 0, leaked = false, armed = false, respawnAt = 0 }
+end
+
+-- How many walk lane `lane` at once.
+local function packOf(lane: Lane): number
+	local dummy = lane.dummy
+	return if lane.still then lane.count else math.clamp(dummy and dummy.pack or lane.pack, 1, MAX_COUNT)
+end
+
+-- Arms `count` slots of `lane` (more made as needed), the first at `from`, a walking pack's next ones
+-- Config.RANGE_PACK_GAP apart.
+local function arm(lane: Lane, count: number, from: number)
+	for at = 1, math.min(count, MAX_COUNT) do
+		local slot = lane.slots[at] or newSlot()
+		lane.slots[at] = slot
+		slot.armed = true
+		slot.respawnAt = from + if lane.still then 0 else (at - 1) * Config.RANGE_PACK_GAP
+	end
 end
 
 -- Writes lane `index`'s readout attributes.
@@ -138,8 +181,10 @@ local function show(index: number, lane: Lane, time: number)
 		Slow = tenths(stats.slow),
 		Knocks = stats.knocks,
 		Statuses = RangeRules.statusText(stats.statuses),
+		Leaks = if lane.reach then stats.leaks else nil,
+		CoreDamage = if lane.reach then stats.coreDamage else nil,
 	}
-	for _, field in { "Kills", "TtkAvg", "Damage", "Dps", "Stun", "Knocked", "Slow", "Knocks", "Statuses" } do
+	for _, field in SHOWN do
 		state:SetAttribute(RangeRules.laneAttr(index, field), values[field])
 	end
 end
@@ -154,13 +199,16 @@ local function drop(lane: Lane)
 			EnemyService.despawn(slot.instance)
 			slot.instance = nil
 		end
-		slot.respawnAt = 0
+		slot.armed = false
 	end
 end
 
 -- Empties lane `index`'s readout and time to kill; its next dummies come at once.
 local function restart(index: number, lane: Lane)
 	drop(lane)
+	if lane.dummy then
+		arm(lane, packOf(lane), now())
+	end
 	lane.stats = newStats()
 	state:SetAttribute(RangeRules.laneAttr(index, "Ttk"), nil)
 	state:SetAttribute(RangeRules.laneAttr(index, "TtkAt"), nil)
@@ -170,7 +218,10 @@ end
 local function set(index: number, dummy: RangeRules.Dummy?)
 	local lane = lanes[index]
 	lane.dummy = dummy
-	state:SetAttribute(RangeRules.laneAttr(index, "Dummy"), if dummy then RangeRules.label(dummy) else nil)
+	state:SetAttribute(
+		RangeRules.laneAttr(index, "Dummy"),
+		if dummy then RangeRules.label(dummy, packOf(lane)) else nil
+	)
 	restart(index, lane)
 end
 
@@ -192,10 +243,25 @@ local function setLanes(index: number, dummy: RangeRules.Dummy?)
 	end
 end
 
--- Clears every lane's readout; walking dummies start over, so no time to kill is cut short.
+-- Clears every lane's readout; walking dummies start over, so no time to kill is cut short. Broken gates stand again.
 local function resetLanes()
 	for index, lane in lanes do
 		restart(index, lane)
+	end
+	CheckpointService.restore()
+	gateDownAt = 0
+end
+
+-- A dummy reached its lane's end (only a Reach lane's do): a leak.
+local function onReached(instance: Folder, damage: number)
+	for _, lane in lanes do
+		for _, slot in lane.slots do
+			if slot.instance == instance then
+				slot.leaked = true
+				lane.stats.leaks += 1
+				lane.stats.coreDamage += damage
+			end
+		end
 	end
 end
 
@@ -211,16 +277,20 @@ local function onDamage(instance: Folder, dealt: number, credit: Types.Credit?)
 	WeaponReadout.record(credit, dealt)
 end
 
--- Spawns slot `at` of lane `index`'s dummies.
+-- Spawns slot `at` of lane `index`'s dummies, with its Dares.
 local function spawn(index: number, lane: Lane, at: number, dummy: RangeRules.Dummy)
 	local slot = lane.slots[at]
 	EnemyService.setSpawnTurn(index)
-	local instance = EnemyService.spawn(dummy.kind, dummy.armor, dummy.aura, nil, nil, dummy.elite)
+	local armor, aura, elite, boost =
+		PerkRules.dareSpawn(dummy.dares, if #dummy.armor > 0 then dummy.armor else nil, dummy.aura, dummy.elite, random)
+	local pieces = RangeRules.armorSet(armor or {})
+	local instance = EnemyService.spawn(dummy.kind, pieces, aura, boost, nil, elite)
 	if lane.still then
 		EnemyService.standAt(instance, lane.gap * (at - 1))
 	end
-	slot.instance, slot.hitAt, slot.diedAt = instance, 0, 0
-	slot.full = toughness(instance, dummy)
+	slot.instance, slot.armor, slot.hitAt, slot.diedAt = instance, pieces, 0, 0
+	slot.leaked, slot.armed = false, false
+	slot.full = toughness(instance, pieces)
 	-- Each status's stacks last seen, so only added stacks count.
 	local stacks: { [string]: number } = {}
 	slot.connection = instance.AttributeChanged:Connect(function(name)
@@ -229,7 +299,7 @@ local function spawn(index: number, lane: Lane, at: number, dummy: RangeRules.Du
 		end
 		-- Set on a knock, cleared when it ends.
 		local knocked = name == EnemyRules.ATTR.KnockAt and instance:GetAttribute(name) ~= nil
-		if slot.hitAt == 0 and (knocked or toughness(instance, dummy) < slot.full) then
+		if slot.hitAt == 0 and (knocked or toughness(instance, pieces) < slot.full) then
 			slot.hitAt = now()
 		end
 		if knocked then
@@ -260,11 +330,12 @@ local function step()
 			continue
 		end
 		local stats = lane.stats
+		local out = false
 		for at, slot in lane.slots do
 			local instance = slot.instance
 			if instance and instance.Parent == nil then
-				-- Died (or fell in the pit).
-				if slot.hitAt > 0 then
+				-- Died (or fell in the pit), or leaked.
+				if slot.hitAt > 0 and not slot.leaked then
 					local ttk = (if slot.diedAt > 0 then slot.diedAt else time) - slot.hitAt
 					state:SetAttribute(RangeRules.laneAttr(index, "Ttk"), ttk)
 					state:SetAttribute(RangeRules.laneAttr(index, "TtkAt"), time)
@@ -277,8 +348,9 @@ local function step()
 					slot.connection = nil
 				end
 				slot.instance = nil
-				slot.respawnAt = time + Config.RANGE_RESPAWN
-			elseif not instance and time >= slot.respawnAt then
+				-- A still dummy comes back on its own; a walking pack once all of it is down.
+				slot.armed, slot.respawnAt = lane.still, time + Config.RANGE_RESPAWN
+			elseif not instance and slot.armed and time >= slot.respawnAt then
 				spawn(index, lane, at, dummy)
 			elseif instance then
 				local held, knocked, slowed = EnemyService.crowdControl(instance)
@@ -286,8 +358,29 @@ local function step()
 				stats.knocked += if knocked then elapsed else 0
 				stats.slow += if slowed then elapsed else 0
 			end
+			out = out or slot.instance ~= nil or slot.armed
+		end
+		if not out then
+			-- The whole pack is down: the next, with its Dares' extras (Horde, Mob).
+			local pack = packOf(lane)
+			local extra = 0
+			for _ = 1, pack do
+				extra += PerkRules.dareExtra(dummy.dares, random)
+			end
+			arm(lane, pack + extra, time + Config.RANGE_RESPAWN)
 		end
 		show(index, lane, time)
+	end
+	-- Broken checkpoint gates stand again a while after.
+	if CheckpointService.standing() < CheckpointService.count() then
+		if gateDownAt == 0 then
+			gateDownAt = time
+		elseif time - gateDownAt >= Config.RANGE_GATE_BACK then
+			CheckpointService.restore()
+			gateDownAt = 0
+		end
+	else
+		gateDownAt = 0
 	end
 end
 
@@ -301,20 +394,24 @@ end
 -- and RouteService start.
 function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player: Player) -> boolean, spawner: boolean)
 	state = stateFolder
-	EnemyService.setLooping(true)
 	local markers = MapService.getSpawnMarkers(arena)
+	local reaching: { [number]: true } = {}
 	for index, point in MapService.getSpawns(arena) do
 		local marker = markers[index]
 		local count, gap, sign = marker:GetAttribute("Count"), marker:GetAttribute("Gap"), marker:GetAttribute("Sign")
-		local slots = {}
-		for at = 1, if typeof(count) == "number" then math.clamp(math.floor(count), 1, MAX_COUNT) else 1 do
-			slots[at] = newSlot()
+		local pack = marker:GetAttribute("Pack")
+		local reach = marker:GetAttribute("Reach") == true
+		if reach then
+			reaching[index] = true
 		end
 		lanes[index] = {
 			stats = newStats(),
 			still = marker:GetAttribute("Still") == true,
 			gap = if typeof(gap) == "number" then gap else 0,
-			slots = slots,
+			count = if typeof(count) == "number" then math.clamp(math.floor(count), 1, MAX_COUNT) else 1,
+			pack = if typeof(pack) == "number" then math.clamp(math.floor(pack), 1, MAX_COUNT) else 1,
+			reach = reach,
+			slots = {},
 		}
 		state:SetAttribute(RangeRules.laneAttr(index, "At"), point)
 		if typeof(sign) == "Vector3" then
@@ -323,6 +420,9 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 		show(index, lanes[index], now())
 	end
 	state:SetAttribute(RangeRules.ATTR.Lanes, #lanes)
+	EnemyService.setLooping(true, reaching)
+	EnemyService.onReachedEnd(onReached)
+	CheckpointService.mark()
 
 	-- The stations, in their order, for Go to.
 	local spots = MapService.getTagged(arena, RangeRules.SPOT_TAG)
@@ -348,7 +448,7 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 	local what = table.clone(ids.kinds)
 	table.insert(what, "")
 	table.move(ids.bosses, 1, #ids.bosses, #what + 1, what)
-	local armorIds, auraIds = ids.armor, ids.auras
+	local armorIds, auraIds, dareIds = ids.armor, ids.auras, RangeRules.dareIds()
 	RemoteService.listen("RequestRangeDummy", {
 		Validate.integer(0, #lanes),
 		Validate.oneOf(what),
@@ -356,7 +456,9 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 		Validate.oneOf(auraIds),
 		Validate.boolean(),
 		Validate.oneOf({ "Mini", "Full" }),
-	}, function(player, lane, kind, armor, aura, elite, size)
+		Validate.array(Validate.oneOf(dareIds), #dareIds * Config.DARE_STACKS),
+		Validate.integer(0, MAX_COUNT),
+	}, function(player, lane, kind, armor, aura, elite, size, dares, pack)
 		if not spawner or not inRange(player) then
 			return
 		end
@@ -374,8 +476,20 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 				armor = pieces,
 				aura = if aura ~= "" then aura :: Types.AuraId else nil,
 				elite = elite :: boolean,
+				dares = RangeRules.dareSet(dares :: { Types.PerkId }),
+				-- 0 = the lane's own.
+				pack = if pack ~= 0 then pack :: number else nil,
 			}
 		setLanes(index, dummy)
+	end)
+	-- -1 = the player's own levels again.
+	RemoteService.listen("RequestRangeLevel", { Validate.integer(-1, Config.FORM_LEVEL.cap) }, function(player, level)
+		if not spawner or not inRange(player) then
+			return
+		end
+		local pinned = if level :: number >= 0 then level :: number else nil
+		FormLevels.pin(player, pinned)
+		player:SetAttribute(RangeRules.ATTR.Level, pinned)
 	end)
 	-- Clears every lane's readout (walking dummies start over, so no time to kill is cut short) and the caller's
 	-- weapon readout.
@@ -398,7 +512,9 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 			local known = (Config.ENEMIES :: any)[kind] and not Config.ENEMIES[kind :: Types.EnemyKind].boss
 			setLanes(
 				lane,
-				if known then { kind = kind :: Types.EnemyKind, armor = pieces, aura = nil, elite = false } else nil
+				if known
+					then { kind = kind :: Types.EnemyKind, armor = pieces, aura = nil, elite = false, dares = {} }
+					else nil
 			)
 		end)
 		debugDummy.Parent = ServerStorage
@@ -412,7 +528,7 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 		local fill = marker:GetAttribute("Fill")
 		local stats = if typeof(fill) == "string" then (Config.ENEMIES :: any)[fill] :: Types.EnemyStats? else nil
 		if stats and not stats.boss then
-			set(index, { kind = fill :: Types.EnemyKind, armor = {}, aura = nil, elite = false })
+			set(index, { kind = fill :: Types.EnemyKind, armor = {}, aura = nil, elite = false, dares = {} })
 		end
 	end
 

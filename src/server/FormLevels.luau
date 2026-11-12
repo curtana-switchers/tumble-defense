@@ -2,10 +2,11 @@
 -- Each player's form levels (LevelRules) from the XP saved in their profile (Profiles, `forms`): read when the
 -- profile loads, mirrored to clients in the player attributes LevelRules.ATTR.Levels and ATTR.Stars (mastery
 -- stars), and raised by `bank`. A level raises its form's damage (`damage`, read by the match's weapons and
--- defenses).
+-- defenses). In the Testing Range `pin` makes every form of a player's count as one level (damage and attribute).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
 local Profiles = require(script.Parent.Profiles)
 
@@ -13,6 +14,8 @@ local FormLevels = {}
 
 -- Levels by UserId, then form.
 local levels: { [number]: { [string]: number } } = {}
+-- The one level every form counts as, by UserId (`pin`).
+local pinned: { [number]: number? } = {}
 
 local function refresh(player: Player, forms: { [string]: number })
 	local own, stars = {}, {}
@@ -21,14 +24,37 @@ local function refresh(player: Player, forms: { [string]: number })
 		stars[form] = (LevelRules.stars(xp))
 	end
 	levels[player.UserId] = own
-	player:SetAttribute(LevelRules.ATTR.Levels, LevelRules.encode(own))
+	local shown = own
+	local pin = pinned[player.UserId]
+	if pin then
+		shown = {}
+		for _, ids in { Config.DEFENSES, Config.WEAPONS } :: { { [string]: any } } do
+			for form in ids do
+				if pin > 0 then
+					shown[form] = pin
+				end
+			end
+		end
+	end
+	player:SetAttribute(LevelRules.ATTR.Levels, LevelRules.encode(shown))
 	player:SetAttribute(LevelRules.ATTR.Stars, LevelRules.encode(stars))
 end
 
 -- The damage multiplier `form`'s level gives the player with `userId` (1 when unknown).
 function FormLevels.damage(userId: number, form: string): number
+	local pin = pinned[userId]
+	if pin then
+		return LevelRules.damage(pin)
+	end
 	local own = levels[userId]
 	return LevelRules.damage(own and own[form] or 0)
+end
+
+-- The Testing Range: every form of `player`'s counts as `level` (nil = their own levels again).
+function FormLevels.pin(player: Player, level: number?)
+	pinned[player.UserId] = level
+	local data = Profiles.get(player)
+	refresh(player, if data then data.forms else {})
 end
 
 -- Adds each form's XP in `gains` (form -> XP, positive) to `player`'s profile. Returns what was banked (empty
@@ -59,6 +85,7 @@ function FormLevels.start(keepLeavers: boolean)
 	if not keepLeavers then
 		Players.PlayerRemoving:Connect(function(player)
 			levels[player.UserId] = nil
+			pinned[player.UserId] = nil
 		end)
 	end
 end

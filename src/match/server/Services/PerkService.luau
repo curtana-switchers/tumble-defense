@@ -56,6 +56,8 @@ local state: Instance
 local loadoutOf: Loadout
 local roundOf: () -> number
 local specsListener: ((player: Player, form: Types.DefenseId) -> ())?
+-- Players who may use the Threads tab without cheat mode (the Testing Range: `openThreads`).
+local threadsOpen: ((player: Player) -> boolean)?
 
 local function show(player: Player, holder: Holder)
 	player:SetAttribute(ATTR.Perks, PerkRules.encodeSet(holder.set))
@@ -255,6 +257,11 @@ function PerkService.specs(player: Player, form: Types.DefenseId): string?
 	return if specs and #specs > 0 then table.concat(specs, ",") else nil
 end
 
+-- The Testing Range: players `allowed` says are in it add and remove threads and Boons freely (RequestRangePerk).
+function PerkService.openThreads(allowed: (player: Player) -> boolean)
+	threadsOpen = allowed
+end
+
 -- Calls `listener` when `player` takes a thread for `form`.
 function PerkService.onSpecs(listener: (player: Player, form: Types.DefenseId) -> ())
 	specsListener = listener
@@ -306,20 +313,56 @@ function PerkService.start(
 			end
 		end
 	)
-	-- Cheat mode's Threads tab (SandboxMenu).
-	if Config.TEST_BUILD then
-		RemoteService.listen("RequestCheatPerk", { Validate.string(64, 1) }, function(player, text)
-			local holder, card = holders[player], PerkRules.decodeCard(text :: string)
-			local weapon = loadoutOf(player)
-			if not holder or not card or not weapon or not TestRules.cheating(player) then
-				return
-			end
-			if PerkRules.toggle(holder.set, card, weapon) then
-				show(player, holder)
-				if card.form and specsListener then
-					specsListener(player, card.form)
+	-- The Threads tab (SandboxMenu): cheat mode anywhere, or the Testing Range (`openThreads`).
+	local function toggle(player: Player, text: unknown)
+		local holder, card = holders[player], PerkRules.decodeCard(text :: string)
+		local weapon = loadoutOf(player)
+		if not holder or not card or not weapon then
+			return
+		end
+		if not TestRules.cheating(player) and not (threadsOpen and threadsOpen(player)) then
+			return
+		end
+		if PerkRules.toggle(holder.set, card, weapon) then
+			local stats = Config.PERKS[card.perk]
+			if PerkRules.isBoon(card.perk) and stats.buff then
+				if table.find(holder.set.boons, card.perk) then
+					BuffService.add(player, `Perk:{card.perk}`, stats.buff.kind, stats.buff.value)
+				else
+					BuffService.remove(player, `Perk:{card.perk}`)
 				end
 			end
+			show(player, holder)
+			if card.form and specsListener then
+				specsListener(player, card.form)
+			end
+		end
+	end
+	RemoteService.listen("RequestRangePerk", { Validate.string(64, 1) }, toggle)
+	if Config.TEST_BUILD then
+		RemoteService.listen("RequestCheatPerk", { Validate.string(64, 1) }, toggle)
+		-- Adds a stack of a team Dare, or takes all of its stacks away when it has Config.DARE_STACKS.
+		local dareIds: { string } = {}
+		for _, perk in PerkRules.IDS do
+			if Config.PERKS[perk].kind == "Dare" then
+				table.insert(dareIds, perk)
+			end
+		end
+		RemoteService.listen("RequestCheatDare", { Validate.oneOf(dareIds) }, function(player, perk)
+			if not TestRules.cheating(player) then
+				return
+			end
+			local id = perk :: Types.PerkId
+			if PerkRules.stacks(dares, id) < Config.DARE_STACKS then
+				table.insert(dares, id)
+			else
+				for at = #dares, 1, -1 do
+					if dares[at] == id then
+						table.remove(dares, at)
+					end
+				end
+			end
+			state:SetAttribute(ATTR.Dares, table.concat(dares, ","))
 		end)
 	end
 

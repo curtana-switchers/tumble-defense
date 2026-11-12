@@ -4,16 +4,20 @@
 -- header row left of the X. Dummies: picked chips for the lane (in the range: 1 to RangeLanes, or All; in the
 -- Studio sandbox how many instead: 1, 5 or 10), the armor worn (with the Armor icon), Elite, the aura (the Aura
 -- icon in its colour); then the enemy kinds as picture tiles (their real model, name and Caster, Ranged or Big
--- icons) and the bosses with Mini and Full. In the range a tile sets the picked lane's dummy, which walks it on
--- repeat, Clear lane empties it (bosses too) and a boss walks it once (RequestRangeDummy); in the Studio sandbox they send
+-- icons) and the bosses with Mini and Full. In the range also how many walk at once (PACK: the lane's own or
+-- RangeRules.PACKS) and the Dares on them (a chip each, a tap adding a stack up to Config.DARE_STACKS, then none);
+-- a tile sets the picked lane's dummy, which walks it on repeat, Clear lane empties it (bosses too) and a boss walks it
+-- once (RequestRangeDummy); in the Studio sandbox they send
 -- enemies from the portal (RequestSandboxSpawn; the server checks it's a sandbox). Go to (the range only): a chip
 -- per station of the map (RangeRules spots) that moves the player there (RequestSandboxGoTo). Stats (the range only): the
 -- player's damage, hits and DPS with each weapon they hit dummies with (RangeRules weapon attributes), and Start
 -- over (RequestRangeReset: every lane's numbers and their own); each lane's numbers are on its sign (RangeLanes).
--- In training (MatchRules.ATTR.Training: the Testing Range without its pass) it has Go to and Stats only.
--- Cheat mode (TestRules.cheating) opens this menu in any match (its Dummies tab sends from the portal) and shows a
--- Threads tab: every weapon and trap thread that fits the held weapon and the traps in the slots, a tap
--- adding or removing one (RequestCheatPerk, PerkRules.toggle).
+-- With the pass it also picks the level every form of yours counts as (RequestRangeLevel: yours, 0, 5 or the cap).
+-- In training (MatchRules.ATTR.Training: the Testing Range without its pass) it has Go to, Stats and Threads only.
+-- Threads (the range, or cheat mode, TestRules.cheating, which opens this menu in any match with its Dummies tab
+-- sending from the portal): every weapon and trap thread that fits the held weapon and the traps in the slots and
+-- the Boons (PerkRules.isBoon), a tap adding or removing one (RequestRangePerk in the range, else RequestCheatPerk;
+-- PerkRules.toggle); cheat mode outside the range also stacks the team's Dares there (RequestCheatDare).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -60,8 +64,11 @@ local BOSS_PICTURE = 96
 local RESET_CHIP = 150
 -- The Go to tab: a station's chip.
 local SPOT_CHIP = 200
--- The Threads tab: a thread's chip.
+-- The Threads tab: a thread's chip. The Dummies tab: a pack's and a Dare's chip. The Stats tab: a level's.
 local PERK_CHIP = 176
+local PACK_CHIP = 88
+local DARE_CHIP = 176
+local LEVEL_CHIP = 100
 -- How long Go to waits for the character to arrive before turning the camera, in seconds.
 local GO_TO_WAIT = 2
 local STATS_LINE = 26
@@ -122,6 +129,7 @@ function SandboxMenu.start()
 	local inRange = state:GetAttribute(ATTR.Range) == true
 	local training = state:GetAttribute(ATTR.Training) == true
 	local laneCount = state:GetAttribute(RangeRules.ATTR.Lanes) :: number? or 0
+	local dareIds = RangeRules.dareIds()
 
 	local kinds: { Types.EnemyKind } = {}
 	for kind, stats in Config.ENEMIES do
@@ -198,8 +206,9 @@ function SandboxMenu.start()
 
 	-- Dummies: what to send, then who.
 	local dummies = addTab("Dummies")
-	-- `lane` 0 = every lane.
-	local armor, aura, elite, count, lane = 1, 1, false, 1, 1
+	-- `lane` 0 = every lane; `pack` 0 = the lane's own; `dares` a Dare id once per stack.
+	local armor, aura, elite, count, lane, pack = 1, 1, false, 1, 1, 0
+	local dares: { Types.PerkId } = {}
 
 	local where = addGroup(dummies, if inRange then "LANE" else "HOW MANY")
 	local whereChips: { TextButton } = {}
@@ -234,7 +243,7 @@ function SandboxMenu.start()
 	if inRange then
 		local clear = chip(where, "Clear", "Clear lane", CLEAR_CHIP)
 		clear.Activated:Connect(function()
-			setDummy:FireServer(lane, "", {}, "", false, "Full")
+			setDummy:FireServer(lane, "", {}, "", false, "Full", {}, 0)
 		end)
 	end
 
@@ -284,6 +293,67 @@ function SandboxMenu.start()
 	end
 	pick(auraChips, aura)
 
+	-- "Thick Hide ×2" for `perk` held `stacks` times.
+	local function stacked(perk: Types.PerkId, stacks: number): string
+		local name = Config.PERKS[perk].displayName
+		return if stacks > 1 then `{name} ×{stacks}` else name
+	end
+	-- A chip per Dare in `group`: green while it has a stack, its name with them; a tap calls `tap`.
+	local function dareChips(group: Group, tap: (perk: Types.PerkId) -> ()): (stacks: (Types.PerkId) -> number) -> ()
+		local buttons: { [Types.PerkId]: TextButton } = {}
+		for _, perk in dareIds do
+			local button = chip(group, `Dare{perk}`, Config.PERKS[perk].displayName, DARE_CHIP, "Dare")
+			button.Activated:Connect(function()
+				tap(perk)
+			end)
+			buttons[perk] = button
+		end
+		return function(stacks)
+			for perk, button in buttons do
+				local held = stacks(perk)
+				button.Text = stacked(perk, math.max(held, 1))
+				Ui.paint(button, if held > 0 then COLOR.Good else nil)
+				Ui.highlight(button, held > 0)
+			end
+		end
+	end
+
+	if inRange then
+		local packs = addGroup(dummies, "PACK · how many walk at once")
+		local packChips: { TextButton } = {}
+		local packValues = { 0 }
+		table.move(RangeRules.PACKS, 1, #RangeRules.PACKS, 2, packValues)
+		for at, value in packValues do
+			local button = chip(packs, `Pack{value}`, if value == 0 then "Lane's" else tostring(value), PACK_CHIP)
+			button.Activated:Connect(function()
+				pack = value
+				pick(packChips, at)
+			end)
+			packChips[at] = button
+		end
+		pick(packChips, 1)
+
+		local dareGroup = addGroup(dummies, `DARES · tap to stack, up to {Config.DARE_STACKS}`)
+		local paintDares
+		paintDares = dareChips(dareGroup, function(perk)
+			if PerkRules.stacks(dares, perk) < Config.DARE_STACKS then
+				table.insert(dares, perk)
+			else
+				for at = #dares, 1, -1 do
+					if dares[at] == perk then
+						table.remove(dares, at)
+					end
+				end
+			end
+			paintDares(function(id)
+				return PerkRules.stacks(dares, id)
+			end)
+		end)
+		paintDares(function(id)
+			return PerkRules.stacks(dares, id)
+		end)
+	end
+
 	local enemies = addGroup(dummies, if inRange then "ENEMIES · walk the lane" else "ENEMIES · from the portal")
 	for _, kind: Types.EnemyKind in kinds do
 		local stats = Config.ENEMIES[kind]
@@ -297,7 +367,7 @@ function SandboxMenu.start()
 		end
 		tile.button.Activated:Connect(function()
 			if inRange then
-				setDummy:FireServer(lane, kind, ARMOR_SETS[armor].pieces, auras[aura], elite, "Full")
+				setDummy:FireServer(lane, kind, ARMOR_SETS[armor].pieces, auras[aura], elite, "Full", dares, pack)
 			else
 				spawn:FireServer(kind, ARMOR_SETS[armor].pieces, auras[aura], elite, COUNTS[count], "Full")
 			end
@@ -337,7 +407,7 @@ function SandboxMenu.start()
 			button.Size = UDim2.fromOffset(each, ROW)
 			button.Activated:Connect(function()
 				if inRange then
-					setDummy:FireServer(lane, id, {}, "", false, size)
+					setDummy:FireServer(lane, id, {}, "", false, size, {}, 0)
 				else
 					spawn:FireServer(id, {}, "", false, 1, size)
 				end
@@ -406,11 +476,35 @@ function SandboxMenu.start()
 		wide[text] = STATS_LINE * #weapons
 		table.insert(yours.items, text)
 		statsText = text
+		if not training then
+			local levels = addGroup(stats, "FORM LEVELS · every form of yours counts as")
+			local levelChips: { TextButton } = {}
+			local levelValues = { -1, 0, 5, Config.FORM_LEVEL.cap }
+			for at, value in levelValues do
+				local button = chip(
+					levels,
+					`Level{value}`,
+					if value < 0 then "Yours" else `Lv {value}`,
+					LEVEL_CHIP,
+					if value < 0 then "Player" else "Level"
+				)
+				button.Activated:Connect(function()
+					Remotes.get("RequestRangeLevel"):FireServer(value)
+				end)
+				levelChips[at] = button
+			end
+			local function refreshLevel()
+				local level = player:GetAttribute(RangeRules.ATTR.Level)
+				pick(levelChips, table.find(levelValues, if typeof(level) == "number" then level else -1) or 1)
+			end
+			refreshLevel()
+			player:GetAttributeChangedSignal(RangeRules.ATTR.Level):Connect(refreshLevel)
+		end
 	end
-	-- Shown only under cheat mode.
-	local threads: Tab? = if Config.TEST_BUILD then addTab("Threads") else nil
+	-- The range's, or shown only under cheat mode.
+	local threads: Tab? = if Config.TEST_BUILD or inRange then addTab("Threads") else nil
 	if threads then
-		threads.button.Visible = false
+		threads.button.Visible = inRange
 	end
 	-- Training keeps the map's own dummies: no Dummies tab.
 	if training then
@@ -468,7 +562,9 @@ function SandboxMenu.start()
 			end
 		end
 		local perks = attributes[PerkRules.ATTR.Perks]
-		local now = `{weapon}|{table.concat(forms, ",")}|{perks}`
+		-- The team's Dares: cheat mode outside the range only.
+		local teamDares = if inRange then nil else state:GetAttribute(PerkRules.ATTR.Dares)
+		local now = `{weapon}|{table.concat(forms, ",")}|{perks}|{teamDares}`
 		if now == threadsShown then
 			return
 		end
@@ -489,14 +585,23 @@ function SandboxMenu.start()
 			for _, card in cards do
 				local code = PerkRules.encodeCard(card)
 				local button = chip(group, code, Config.PERKS[card.perk].displayName, PERK_CHIP)
-				local owned = if card.form then set.specs[card.form] or {} else set.threads
+				local owned = if card.form
+					then set.specs[card.form] or {}
+					elseif PerkRules.isBoon(card.perk) then set.boons
+					else set.threads
 				if table.find(owned, card.perk) then
 					Ui.paint(button, COLOR.Good)
 					Ui.highlight(button, true)
 				end
 				button.Activated:Connect(function()
-					Remotes.get("RequestCheatPerk"):FireServer(code)
+					Remotes.get(if inRange then "RequestRangePerk" else "RequestCheatPerk"):FireServer(code)
 				end)
+			end
+		end
+		local boons: { Types.PerkCard } = {}
+		for _, perk in PerkRules.IDS do
+			if PerkRules.isBoon(perk) then
+				table.insert(boons, { perk = perk })
 			end
 		end
 		if weapon then
@@ -519,6 +624,18 @@ function SandboxMenu.start()
 				end
 			end
 			add(`{Config.DEFENSES[form].displayName} · up to {Config.THREAD_SLOTS}`, cards)
+		end
+		add("BOONS · for you", boons)
+		if typeof(teamDares) == "string" then
+			local held = PerkRules.decodeIds(teamDares)
+			dareChips(
+				addGroup(tab, `TEAM DARES · the waves · tap to stack, up to {Config.DARE_STACKS}`),
+				function(perk)
+					Remotes.get("RequestCheatDare"):FireServer(perk)
+				end
+			)(function(perk)
+				return PerkRules.stacks(held, perk)
+			end)
 		end
 		layout(laidOut)
 	end
@@ -575,10 +692,11 @@ function SandboxMenu.start()
 			setOpen(false)
 		end
 		if threads then
-			threads.button.Visible = cheating
-			if not cheating and threads.list.Visible then
+			local open = cheating or inRange
+			threads.button.Visible = open
+			if not open and threads.list.Visible then
 				showTab(1)
-			elseif cheating and screen.Enabled then
+			elseif open and screen.Enabled then
 				refreshThreads(threads)
 			end
 		end

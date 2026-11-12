@@ -126,6 +126,14 @@ Remotes.NAMES = table.freeze({
 	-- (card: PerkRules.encodeCard) Test builds, match, cheat mode only: adds a weapon or trap thread, or
 	-- removes it if the player has it (PerkRules.toggle).
 	"RequestCheatPerk",
+	-- (card: PerkRules.encodeCard) Match, the Testing Range only: the same as RequestCheatPerk, Boons too.
+	"RequestRangePerk",
+	-- (perk: a Dare's PerkId) Test builds, match, cheat mode only: adds a stack of a team Dare, or removes all of
+	-- its stacks when it has Config.DARE_STACKS.
+	"RequestCheatDare",
+	-- (level: -1 = your own, else 0 to Config.FORM_LEVEL.cap) Match, the Testing Range with its pass: every form
+	-- of yours counts as that level (FormLevels.pin, RangeRules.ATTR.Level).
+	"RequestRangeLevel",
 	-- Server to client only: (dummy: Model, amount, element, crit, status, knocked) a lobby training dummy took a
 	-- hit of `amount` (0 with only a `status` StatusId or a knock), for its pop-up and wobble (TrainingDummies).
 	"TrainingHit",
@@ -136,7 +144,7 @@ Remotes.NAMES = table.freeze({
 } :: { string })
 
 -- Remotes that exist only in a test build (Config.TEST_BUILD).
-Remotes.TEST_ONLY = table.freeze({ "RequestTestTool", "RequestCheatPerk" } :: { string })
+Remotes.TEST_ONLY = table.freeze({ "RequestTestTool", "RequestCheatPerk", "RequestCheatDare" } :: { string })
 
 -- Waits for a remote the server created.
 function Remotes.get(name: string): RemoteEvent

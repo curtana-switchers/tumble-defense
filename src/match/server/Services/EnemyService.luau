@@ -226,9 +226,14 @@ local spawnTurn = 0
 -- How many of the first spawns send enemies (`setOpenSpawns`; lanes open as the game goes on).
 local openSpawns = math.huge
 local routeTurns: { number } = {}
+-- The spawn each route index was made for (kept while an enemy still walks it after `setRoutes` dropped it).
+local madeFor: { [number]: number } = {}
 local routesVersion = 0
 -- The test range (`setLooping`): an enemy at the end of its route starts it again instead of reaching the Core.
 local looping = false
+-- Spawns whose enemies still reach their end while looping (`setLooping`), and who hears of each that does.
+local reachingSpawns: { [number]: true } = {}
+local reachListener: ((instance: Folder, damage: number) -> ())? = nil
 -- The routes new enemies get (the last `setRoutes`), set again once no enemy is out to drop old ones.
 local latestRoutes: { FlowField.Route } = {}
 local latestSmash: { FlowField.Route } = {}
@@ -2045,9 +2050,16 @@ function EnemyService.despawnSpawn(index: number)
 	end
 end
 
--- On (the test range): enemies walk their routes on a loop and never reach the Core.
-function EnemyService.setLooping(on: boolean)
+-- On (the test range): enemies walk their routes on a loop and never reach the Core, except those from the
+-- spawns in `reaching` (the Core stand-in), which reach their route's end as in a match.
+function EnemyService.setLooping(on: boolean, reaching: { [number]: true }?)
 	looping = on
+	reachingSpawns = reaching or {}
+end
+
+-- Calls `listener` with each enemy that reaches its route's end and the Core damage it brings, before it goes.
+function EnemyService.onReachedEnd(listener: (instance: Folder, damage: number) -> ())
+	reachListener = listener
 end
 
 -- Runs `spawn` at the next resumption point (outside the frame's loops); until then it counts in `count`.
@@ -2149,6 +2161,7 @@ local function putRoute(r: number, route: FlowField.Route)
 	clearRoute(r, #route.points)
 	field.routes[r] = EnemyRules.newPath(route.points, route.widths)
 	routeBreaks[r] = {}
+	madeFor[r] = route.spawn
 	for _, i in route.breaks do
 		routeBreaks[r][i] = true
 	end
@@ -2480,9 +2493,22 @@ function EnemyService.start(
 				and EnemyRules.distanceAt(enemy.path, enemy.distance, enemy.speed, enemy.startedAt, time)
 					>= enemy.path.length
 			then
-				if looping then
+				local route = instance:GetAttribute(ATTR.Route)
+				local spawn = if typeof(route) == "number" then madeFor[route] else nil
+				if looping and not (spawn and reachingSpawns[spawn]) then
+					-- Each lap on its spawn's current route, so blockers and gates placed since count.
+					local choices = spawn
+						and (if enemy.stats.smash and currentSmash[spawn] then currentSmash[spawn] else current[spawn])
+					if spawn and choices and #choices > 0 and not enemy.airborne then
+						local turn = (routeTurns[spawn] or 0) % #choices + 1
+						routeTurns[spawn] = turn
+						reroute(instance, enemy, choices[turn])
+					end
 					walk(instance, enemy, 0, time)
 				else
+					if reachListener then
+						reachListener(instance, enemy.stats.coreDamage)
+					end
 					remove(instance)
 					onReachedCore(enemy.stats.coreDamage)
 					continue

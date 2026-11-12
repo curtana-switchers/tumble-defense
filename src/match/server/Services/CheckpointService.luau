@@ -130,6 +130,11 @@ function CheckpointService.standing(): number
 	return count
 end
 
+-- How many gates there are.
+function CheckpointService.count(): number
+	return #order
+end
+
 -- Notes every gate's HP (a wave's start).
 function CheckpointService.mark()
 	for _, gate in order do

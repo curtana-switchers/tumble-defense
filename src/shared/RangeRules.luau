@@ -5,26 +5,36 @@
 -- dummy's first hit to its death) and TtkAt (when that dummy died). Since the last reset (RequestRangeReset):
 -- Kills, TtkAvg (their average time to kill), Damage (toughness taken off, no overkill), Dps (Damage over the
 -- dummies' time from first hit to death, the walking one's so far), Stun/Knocked/Slow (seconds held in place,
--- flying or skidding, slowed by statuses), Knocks (how many) and Statuses ("Wet 5 · Burning 2": stacks added).
+-- flying or skidding, slowed by statuses), Knocks (how many), Statuses ("Wet 5 · Burning 2": stacks added) and, on a
+-- lane whose dummies reach its end (the Core stand-in), Leaks and CoreDamage (what they would have done to the Core).
 -- Each player's weapon readout is on the Player, `weaponAttr(weapon, field)` for every weapon they hit a dummy
 -- with since their last reset: Damage, Hits and Dps (RangeRules.activeTime). The map's stations (SandboxMap) are
 -- RangeSpots (how many) and per spot `spotAttr(spot, field)` with Station (its name), Icon (an Icons kind) and At
--- (CFrame: where Go to puts players, RequestSandboxGoTo). Testable through MCP.
+-- (CFrame: where Go to puts players, RequestSandboxGoTo). A player's picked form level is their ATTR.Level (nil =
+-- their own levels; RequestRangeLevel). Testable through MCP.
 local ArmorRules = require(script.Parent.ArmorRules)
 local Config = require(script.Parent.Config)
+local PerkRules = require(script.Parent.PerkRules)
 local Types = require(script.Parent.Types)
 
 local RangeRules = {}
 
--- What walks a lane on repeat.
+-- What walks a lane on repeat: `pack` of them at once (nil = the lane's own), each spawn changed by `dares` (a Dare
+-- id once per stack: PerkRules.dareSpawn, and Horde's and Mob's extras per pack, PerkRules.dareExtra).
 export type Dummy = {
 	kind: Types.EnemyKind,
 	armor: { Types.ArmorId },
 	aura: Types.AuraId?,
 	elite: boolean,
+	dares: { Types.PerkId },
+	pack: number?,
 }
 
-RangeRules.ATTR = table.freeze({ Lanes = "RangeLanes", Spots = "RangeSpots" })
+RangeRules.ATTR = table.freeze({ Lanes = "RangeLanes", Spots = "RangeSpots", Level = "RangeLevel" })
+-- The pack sizes the Dummies tab offers, and the most dummies one lane may hold (a pack plus its Dares' extras, or a
+-- spawn's Count).
+RangeRules.PACKS = table.freeze({ 1, 3, 6, 10 })
+RangeRules.MAX_COUNT = 16
 -- The map's station markers (SandboxMap).
 RangeRules.SPOT_TAG = "TestSpot"
 RangeRules.FIELDS = table.freeze({
@@ -42,6 +52,8 @@ RangeRules.FIELDS = table.freeze({
 	"Slow",
 	"Knocks",
 	"Statuses",
+	"Leaks",
+	"CoreDamage",
 })
 RangeRules.WEAPON_FIELDS = table.freeze({ "Damage", "Hits", "Dps" })
 
@@ -85,9 +97,27 @@ function RangeRules.statusText(counts: { [string]: number }): string
 	return table.concat(parts, " · ")
 end
 
--- "Elite Orc · Shield, Helmet · Swift".
-function RangeRules.label(dummy: Dummy): string
-	local parts = { if dummy.elite then `Elite {dummy.kind}` else dummy.kind }
+-- "Thick Hide ×2, Hasty": each Dare in `dares` once, with its stacks past one, in the order first held.
+function RangeRules.dareText(dares: { Types.PerkId }): string
+	local order: { Types.PerkId } = {}
+	for _, perk in dares do
+		if not table.find(order, perk) then
+			table.insert(order, perk)
+		end
+	end
+	local parts = {}
+	for _, perk in order do
+		local stacks = PerkRules.stacks(dares, perk)
+		local name = Config.PERKS[perk].displayName
+		table.insert(parts, if stacks > 1 then `{name} ×{stacks}` else name)
+	end
+	return table.concat(parts, ", ")
+end
+
+-- "3× Elite Orc · Shield, Helmet · Swift · Thick Hide ×2" (`pack` = how many walk it at once).
+function RangeRules.label(dummy: Dummy, pack: number): string
+	local name = if dummy.elite then `Elite {dummy.kind}` else dummy.kind
+	local parts = { if pack > 1 then `{pack}× {name}` else name }
 	if #dummy.armor > 0 then
 		table.insert(parts, table.concat(dummy.armor, ", "))
 	end
@@ -95,7 +125,32 @@ function RangeRules.label(dummy: Dummy): string
 	if aura then
 		table.insert(parts, aura.displayName)
 	end
+	if #dummy.dares > 0 then
+		table.insert(parts, RangeRules.dareText(dummy.dares))
+	end
 	return table.concat(parts, " · ")
+end
+
+-- Every Dare id, by name (the Dummies tab's chips and RequestRangeDummy's check).
+function RangeRules.dareIds(): { Types.PerkId }
+	local ids = {}
+	for _, perk in PerkRules.IDS do
+		if Config.PERKS[perk].kind == "Dare" then
+			table.insert(ids, perk)
+		end
+	end
+	return ids
+end
+
+-- `dares` cut to Config.DARE_STACKS of each.
+function RangeRules.dareSet(dares: { Types.PerkId }): { Types.PerkId }
+	local set: { Types.PerkId } = {}
+	for _, perk in dares do
+		if PerkRules.stacks(set, perk) < Config.DARE_STACKS then
+			table.insert(set, perk)
+		end
+	end
+	return set
 end
 
 -- What the Sandbox menu's Dummies tab (SandboxMenu: the sandbox's spawns, the range's lane dummies) may ask for:

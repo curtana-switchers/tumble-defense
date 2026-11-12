@@ -343,11 +343,26 @@ function PerkRules.take(set: PerkSet, card: PerkCard)
 	end
 end
 
--- Cheat mode: removes `card` from `set` if it's there, else adds it, making room on its item (the oldest thread there
--- goes). False when it doesn't fit `weapon` or its form.
+-- A Boon the Threads tab can add or remove (`toggle`): one of your own Commons with a buff (not Coin Purse).
+function PerkRules.isBoon(perk: Types.PerkId): boolean
+	local stats = Config.PERKS[perk]
+	return stats ~= nil and stats.applies == "You" and stats.buff ~= nil and not stats.repeats
+end
+
+-- The Threads tab (cheat mode, the Testing Range): removes `card` from `set` if it's there, else adds it, making
+-- room on its item (the oldest thread there goes). A Boon (`isBoon`) goes in `set.boons`. False when it doesn't fit
+-- `weapon` or its form.
 function PerkRules.toggle(set: PerkSet, card: PerkCard, weapon: Types.WeaponId): boolean
 	local form = card.form
-	if form and PerkRules.fitsForm(card.perk, form) then
+	if form == nil and PerkRules.isBoon(card.perk) then
+		local at = table.find(set.boons, card.perk)
+		if at then
+			table.remove(set.boons, at)
+		else
+			table.insert(set.boons, card.perk)
+		end
+		return true
+	elseif form and PerkRules.fitsForm(card.perk, form) then
 		local specs = set.specs[form] or {}
 		set.specs[form] = specs
 		local at = table.find(specs, card.perk)

@@ -89,6 +89,9 @@ Config.MAP_PADS = 4
 -- The test range's map (mode "Range", RangeService), and how long a lane's dummy takes to come back after dying.
 Config.RANGE_MAP = "TestRange"
 Config.RANGE_RESPAWN = 1
+-- Seconds between a walking pack's dummies as they spawn, and how long a broken checkpoint gate stays down there.
+Config.RANGE_PACK_GAP = 0.35
+Config.RANGE_GATE_BACK = 5
 -- The range's weapon readout (RangeRules.activeTime): a pause between hits longer than this stops the DPS clock.
 Config.RANGE_IDLE = 2
 Config.ARENA_ORIGIN = CFrame.new()

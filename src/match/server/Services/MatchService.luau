@@ -1000,14 +1000,14 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	})
 	EnemyService.start(match.arena, MapService.getPits(match.arena), min, max, onReachedCore)
 	RouteService.start(match.arena)
-	if not range then
-		CheckpointService.start(match.arena)
-	end
+	CheckpointService.start(match.arena)
 	BossService.start(match.arena)
 	if range then
-		RangeService.start(state, match.arena, function(player)
+		local function inRange(player: Player): boolean
 			return table.find(match.players, player) ~= nil
-		end, not training)
+		end
+		RangeService.start(state, match.arena, inRange, not training)
+		PerkService.openThreads(inRange)
 	end
 	EnemyService.onDefeated(function(reward, armored, multiplier, enchanted, elite, bounty)
 		EconomyService.payKill(reward, armored, multiplier, match.players)

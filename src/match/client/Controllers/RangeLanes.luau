@@ -50,12 +50,16 @@ local function signLines(state: Instance, lane: number): { string }
 	end
 	local ttk = get("Ttk")
 	local statuses = get("Statuses")
+	local leaks = get("Leaks")
 	return {
 		if typeof(ttk) == "number" then `{dummy} · TTK {seconds(ttk)}` else dummy,
 		`{number(get("Kills"))} kills · avg TTK {seconds(get("TtkAvg"))}`,
 		`{number(get("Damage"))} damage · {string.format("%.1f", number(get("Dps")))} DPS`,
 		`Stun {seconds(get("Stun"))} · Knocked {seconds(get("Knocked"))} ({number(get("Knocks"))})`,
-		`Slowed {seconds(get("Slow"))}`,
+		-- The Core stand-in's lane: what got through.
+		if typeof(leaks) == "number"
+			then `Slowed {seconds(get("Slow"))} · {leaks} leaked · Core -{number(get("CoreDamage"))}`
+			else `Slowed {seconds(get("Slow"))}`,
 		if typeof(statuses) == "string" and statuses ~= "" then statuses else "no statuses",
 	}
 end

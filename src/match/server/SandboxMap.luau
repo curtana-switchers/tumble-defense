@@ -6,7 +6,8 @@
 -- measured); every station after them walks toward it (`walkIn`), so its dummies come at the players.
 -- Lanes are the EnemySpawn markers, taken by name (Spawn01, Spawn02, ...). A spawn's attributes tell RangeService
 -- how to run it: Fill (the enemy kind walking it on arrival), Still (its dummies stand where they spawn), Count
--- (how many at once, Gap studs apart along the lane) and Sign (where its sign floats, from the spawn).
+-- (how many at once, Gap studs apart along the lane), Pack (how many walk it together), Reach (its dummies reach its
+-- end: the Core stand-in, walked away from the hall) and Sign (where its sign floats, from the spawn).
 -- Each station has a TestSpot marker (attributes Station, Icon, Order) facing into it: where the Sandbox menu's
 -- Go to and MCP tests put players. Lanes 1-8 and their part names never move: tests/TtkLive.luau places
 -- defenses by them.
@@ -29,7 +30,7 @@ local HEIGHT = 16
 local MID_PIT = { 24, 32 }
 local BACK_WALL = { 32, 36 }
 local BACK_HEIGHT = 8
-local HALL_EAST = 526
+local HALL_EAST = 646
 -- How high a lane's sign floats over its mouth (RangeLanes puts lanes 1-8's there by default).
 local SIGN_HEIGHT = Vector3.new(0, 22, 0)
 -- A distance mark: how thick and wide, and how far short of the floor's sides (so its ends never meet a wall).
@@ -496,6 +497,76 @@ local function tightLanes()
 	spot("Tight lanes", "Place", Vector3.new(474, 0, -6))
 end
 
+-- x 528..544: a pack of dummies walking together (Pack), for splash, pulls and knocks.
+local function packLane()
+	local x0, x1 = 528, 544
+	floor("PackFloor", x0, 0, x1, LENGTH)
+	walls("Pack", x0, x1, LENGTH)
+	walkIn(Vector3.new(536, 0, 4), Vector3.new(536, 0, 60), { Fill = "Goblin", Pack = 6 })
+	marks(x0, x1, 0, LENGTH)
+	spot("Pack lane", "Wave", Vector3.new(536, 0, -6))
+end
+
+-- x 548..564: a checkpoint gate across the lane (CheckpointService): the pack stops at it and hits it; it stands again
+-- Config.RANGE_GATE_BACK after it breaks (RangeService).
+local function gateLane()
+	local x0, x1 = 548, 564
+	floor("GateFloor", x0, 0, x1, LENGTH)
+	walls("Gate", x0, x1, LENGTH)
+	marker("GateCheckpoint", Vector3.new(556, 3, 26), Vector3.new(15.8, 6, 4), { "Checkpoint", "NoBuild" })
+	walkIn(Vector3.new(556, 0, 4), Vector3.new(556, 0, 60), { Fill = "Goblin", Pack = 3 })
+	spot("Checkpoint", "Stop", Vector3.new(556, 0, -6))
+end
+
+-- x 568..584: walked away from the hall to a Core stand-in, which its dummies reach (Reach: they leak, and the
+-- lane's sign counts them and the Core damage they bring; the stand-in is only a look, enemies walk through it).
+local function coreLane()
+	local x0, x1 = 568, 584
+	floor("CoreLaneFloor", x0, 0, x1, LENGTH)
+	walls("CoreLane", x0, x1, LENGTH)
+	lane(Vector3.new(576, 0, 6), Vector3.new(576, 0, LENGTH - 4), { Fill = "Goblin", Pack = 3, Reach = true })
+	ghost(part("CoreStandInBase", Vector3.new(576, 1, 58), Vector3.new(8, 2, 8), UP, STONE))
+	ghost(part("CoreStandIn", Vector3.new(576, 5, 58), Vector3.new(5, 5, 5), UP, look("5AD7FF", Enum.Material.Neon)))
+	marks(x0, x1, 0, LENGTH)
+	spot("Core", "Core", Vector3.new(576, 0, -6))
+end
+
+-- x 588..604: flyers over a floor grid, with grids on both side walls: floor traps miss them until a hit grounds one.
+local function flyerLane()
+	local x0, x1 = 588, 604
+	floor("FlyerFloor", x0, 0, x1, LENGTH)
+	part(
+		"FlyerWallWest",
+		Vector3.new(x0 - 1, HEIGHT / 2, LENGTH / 2),
+		Vector3.new(LENGTH, 2, HEIGHT),
+		EAST,
+		WALL,
+		{ "GridSurface" }
+	)
+	part(
+		"FlyerWallEast",
+		Vector3.new(x1 + 1, HEIGHT / 2, LENGTH / 2),
+		Vector3.new(LENGTH, 2, HEIGHT),
+		WEST,
+		WALL,
+		{ "GridSurface" }
+	)
+	block("FlyerNorth", x0 - 2, LENGTH, x1 + 2, LENGTH + 2)
+	walkIn(Vector3.new(596, 0, 4), Vector3.new(596, 0, 60), { Fill = "GliderGoblin", Pack = 3 })
+	marks(x0, x1, 0, LENGTH)
+	spot("Flyers", "Flying", Vector3.new(596, 0, -6))
+end
+
+-- x 608..644: two ways round a wall in the middle, walked by a pack: a Barricade on one sends it round the other.
+local function forkLane()
+	local x0, x1 = 608, 644
+	floor("ForkFloor", x0, 0, x1, LENGTH)
+	walls("Fork", x0, x1, LENGTH)
+	block("ForkMiddle", 624, 16, 628, 48, HEIGHT, 0)
+	walkIn(Vector3.new(626, 0, 4), Vector3.new(626, 0, 60), { Fill = "Goblin", Pack = 6 })
+	spot("Fork", "Map", Vector3.new(626, 0, -6))
+end
+
 -- The hall, x -16..HALL_EAST, z -28..0, with the balcony over the lane mouths, the Core and the player spawn.
 local function hall()
 	part("HallFloor", Vector3.new((HALL_EAST - 16) / 2, -1, -14), Vector3.new(HALL_EAST + 16, 2, 28), UP, HALL)
@@ -503,8 +574,8 @@ local function hall()
 	part("HallWest", Vector3.new(-17, 8, -14), Vector3.new(2, 16, 28), UP, TRIM)
 	part("HallEast", Vector3.new(HALL_EAST + 1, 8, -14), Vector3.new(2, 16, 28), UP, TRIM)
 	part("RailWest", Vector3.new(-9, 2, 1), Vector3.new(14, 4, 2), UP, TRIM)
-	-- Past the corner lane to the hall's east wall.
-	part("RailEnd", Vector3.new((498 + HALL_EAST) / 2, 2, 1), Vector3.new(HALL_EAST - 498, 4, 2), UP, TRIM)
+	-- Past the corner lane to the pack lane.
+	part("RailEnd", Vector3.new((498 + 526) / 2, 2, 1), Vector3.new(526 - 498, 4, 2), UP, TRIM)
 	-- Balcony over the lane mouths at wall-top height, and the ramp up to it.
 	part("Balcony", Vector3.new(71, HEIGHT - 1, -2), Vector3.new(174, 2, 4), UP, TRIM)
 	part("Ramp", Vector3.new(-12, HEIGHT / 2, -16), Vector3.new(8, HEIGHT, 24), UP, TRIM, nil, "WedgePart")
@@ -529,6 +600,11 @@ function SandboxMap.build(): Model
 	bossPad()
 	mazeLane()
 	tightLanes()
+	packLane()
+	gateLane()
+	coreLane()
+	flyerLane()
+	forkLane()
 	hall()
 	model.WorldPivot = CFrame.identity
 	return model
