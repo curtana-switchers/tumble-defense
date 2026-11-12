@@ -494,7 +494,10 @@ function ShopMenu.start()
 			offer,
 			ShopRules.readTray(attributes),
 			attributes[BuildRules.ATTR.Coins] :: number? or 0,
-			state:GetAttribute(MatchRules.ATTR.Wave) :: number? or 0,
+			MatchRules.buildWave(
+				state:GetAttribute(MatchRules.ATTR.Phase),
+				state:GetAttribute(MatchRules.ATTR.Wave) :: number? or 0
+			),
 			state:GetAttribute(ShopRules.ATTR.PatchWave) :: number?,
 			state:GetAttribute(MatchRules.ATTR.CoreHp) :: number? or 0,
 			state:GetAttribute(MatchRules.ATTR.CoreMaxHp) :: number? or 0,
@@ -673,7 +676,7 @@ function ShopMenu.start()
 			and (root.Position - stall.Position).Magnitude <= Config.SHOP_RANGE
 		local alive = humanoid ~= nil and humanoid.Health > 0
 		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
-		local building = phase == "Build" and player:GetAttribute(MatchRules.ATTR.InMatch) == true
+		local building = MatchRules.isBuildTime(phase) and player:GetAttribute(MatchRules.ATTR.InMatch) == true
 		if not near or not alive or not building or LoadoutMenu.isOpen() then
 			ShopMenu.close()
 			if phase == "Combat" and alive then

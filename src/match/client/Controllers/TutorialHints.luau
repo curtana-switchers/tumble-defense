@@ -17,6 +17,7 @@ local CodexMenu = require(ReplicatedStorage.Shared.CodexMenu)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local PerkMenu = require(script.Parent.PerkMenu)
 local SettingsMenu = require(ReplicatedStorage.Shared.SettingsMenu)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
@@ -197,7 +198,12 @@ function TutorialHints.start()
 		-- (over the full-screen perk pick too). Never past the screen's edges.
 		local offset, size = gui.AbsolutePosition, gui.AbsoluteSize
 		local barTop, barMiddle = BuildController.barTop()
-		local over = barTop ~= nil and phase() ~= "Perk"
+		local over = barTop ~= nil and not CameraController.isMenuOpen("Perk")
+		-- Over the perk pick's bar too while it shows over the loadout bar.
+		local perkTop = PerkMenu.barTop()
+		if over and perkTop then
+			barTop = math.min(barTop :: number, perkTop)
+		end
 		local bottom = if over then (barTop :: number) - Ui.GAP else offset.Y + size.Y - Ui.MARGIN
 		local half = panel.AbsoluteSize.X / 2
 		local middle = math.clamp(

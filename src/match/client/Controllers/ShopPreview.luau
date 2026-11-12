@@ -58,7 +58,7 @@ function ShopPreview.start()
 		local attributes = player:GetAttributes()
 		local offers = ShopRules.readOffers(attributes)
 		gui.Enabled = next(offers) ~= nil
-			and state:GetAttribute(MatchRules.ATTR.Phase) == "Build"
+			and MatchRules.isBuildTime(state:GetAttribute(MatchRules.ATTR.Phase))
 			and attributes[MatchRules.ATTR.InMatch] == true
 			and not CameraController.isAnyMenuOpen()
 			and not OfferCard.isShowing()

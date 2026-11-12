@@ -269,47 +269,61 @@ local function dressCore(reroll: boolean?)
 	state:SetAttribute(MatchRules.ATTR.CoreSkin, skin)
 end
 
+-- The build time before wave `wave` starts (its Build phase, or the Perk phase before it): players healed, defenses
+-- restored, fresh shop offers, and the team warned of the wave's boss and new lane.
+local function prepareWave(wave: number)
+	PlayerService.healAll()
+	DefenseService.restore()
+	local size: Types.BossSize? = BossRules.waveBoss(wave, #match.waves, bossSizes())
+	state:SetAttribute(ATTR.BossNext, if size then BossRules.displayName(bossAt(wave), size) else nil)
+	state:SetAttribute(ATTR.TutorialNew, tutorialCards(wave))
+	state:SetAttribute(ATTR.BossNextMini, if size == "Mini" then true else nil)
+	-- Lanes open with the build time, so the team sees the new route (and the warning) before its wave.
+	if not range and not tutorialMode then
+		local total = EnemyService.spawnCount()
+		local open = MatchRules.openLanes(match.difficulty.id, wave, total)
+		EnemyService.setOpenSpawns(open)
+		state:SetAttribute(ATTR.OpenLanes, open)
+		local newLane = wave > 1 and open > MatchRules.openLanes(match.difficulty.id, wave - 1, total)
+		state:SetAttribute(ATTR.NewLane, if newLane then true else nil)
+	end
+	for _, player in match.players do
+		ShopService.restock(player)
+	end
+end
+
 local function setPhase(phase: Types.MatchPhase, duration: number)
 	-- A wave's combat is over: round-long buffs (shop potions) end.
 	if match.phase == "Combat" and phase ~= "Combat" then
 		BuffService.endRound()
 	end
+	local fromPerk = match.phase == "Perk"
 	match.phase = phase
 	match.phaseEndsAt = if duration > 0 then now() + duration else 0
 	for _, player in match.players do
 		player:SetAttribute(ATTR.BuyInDeclined, nil)
 	end
-	if phase == "Build" or phase == "Ended" then
+	if phase == "Build" or phase == "Perk" or phase == "Ended" then
 		EconomyService.flush()
 	end
-	if phase == "Build" then
+	if phase == "Perk" then
+		-- Building goes on while the thread pick waits (user 2026-11-11), so the coming wave's build time starts now.
+		prepareWave(match.wave + 1)
+	elseif phase == "Build" then
 		match.wave += 1
 		if match.wave == 1 then
 			pickRun()
 		else
 			dressCore(true)
 		end
-		PlayerService.healAll()
-		DefenseService.restore()
-		-- Warns the team of the boss leading the coming wave.
-		local size: Types.BossSize? = BossRules.waveBoss(match.wave, #match.waves, bossSizes())
-		state:SetAttribute(ATTR.BossNext, if size then BossRules.displayName(bossAt(match.wave), size) else nil)
-		state:SetAttribute(ATTR.TutorialNew, tutorialCards(match.wave))
-		state:SetAttribute(ATTR.BossNextMini, if size == "Mini" then true else nil)
-		-- Lanes open at a build phase, so the team sees the new route (and the warning) before its wave.
-		if not range and not tutorialMode then
-			local total = EnemyService.spawnCount()
-			local open = MatchRules.openLanes(match.difficulty.id, match.wave, total)
-			EnemyService.setOpenSpawns(open)
-			state:SetAttribute(ATTR.OpenLanes, open)
-			local newLane = match.wave > 1 and open > MatchRules.openLanes(match.difficulty.id, match.wave - 1, total)
-			state:SetAttribute(ATTR.NewLane, if newLane then true else nil)
+		if not fromPerk then
+			prepareWave(match.wave)
 		end
 		for _, player in match.players do
 			player:SetAttribute(ATTR.Ready, false)
-			ShopService.restock(player)
 		end
 		if not range and not tutorialMode then
+			local size: Types.BossSize? = BossRules.waveBoss(match.wave, #match.waves, bossSizes())
 			OfferService.onBuild(match.players, match.wave, size ~= nil)
 		end
 	elseif phase == "Combat" then
@@ -514,9 +528,20 @@ end
 -- `player`'s run so far, or nil when they have no loadout.
 -- Names the current build phase (each comes before its wave). A bought buy-in (once a match) repeats a wave
 -- number, so the builds after it are named apart.
+-- Whether players may build, sell and shop now: the build phase, or the Perk phase before it (user 2026-11-11).
+local function buildTime(): boolean
+	return MatchRules.isBuildTime(match.phase)
+end
+
+-- The wave whose build time it is (the Perk phase belongs to the next one's), else the current wave.
+local function buildWave(): number
+	return MatchRules.buildWave(match.phase, match.wave)
+end
+
 local function buildKey(): string
 	local retry = if state:GetAttribute(ATTR.BuyInBy) ~= nil then ":BuyIn" else ""
-	return `{match.wave}:{match.phase}{retry}`
+	local phase = if buildTime() then "Build" else match.phase
+	return `{buildWave()}:{phase}{retry}`
 end
 
 local function saveRun(player: Player): Run?
@@ -577,7 +602,7 @@ local function addPlayer(player: Player)
 		LoadoutService.checkUnlocks(player)
 	end
 	-- Back in the same build phase: the same offers and reroll price.
-	local sameShop = run ~= nil and match.phase == "Build" and run.shopFor == buildKey()
+	local sameShop = run ~= nil and buildTime() and run.shopFor == buildKey()
 	ShopService.add(player, run and run.shop, sameShop)
 	PerkService.add(player, run and run.perks)
 	if run then
@@ -588,7 +613,7 @@ local function addPlayer(player: Player)
 	if match.phase == "Idle" then
 		setPhase("Build", 0)
 	else
-		if match.phase == "Build" and not sameShop then
+		if buildTime() and not sameShop then
 			ShopService.restock(player)
 		end
 		player:SetAttribute(ATTR.Ready, false)
@@ -882,10 +907,10 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		debugEnd.Parent = game:GetService("ServerStorage")
 	end
 	local function canBuild(player: Player): boolean
-		return match.phase == "Build" and table.find(match.players, player) ~= nil
+		return buildTime() and table.find(match.players, player) ~= nil
 	end
 	local function canManage(player: Player): boolean
-		return (match.phase == "Build" or match.phase == "Combat") and table.find(match.players, player) ~= nil
+		return (buildTime() or match.phase == "Combat") and table.find(match.players, player) ~= nil
 	end
 	WeaponService.start({
 		targets = {
@@ -951,8 +976,11 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 	}, state)
 	-- Swaps happen in the shop (its Loadout tab), so at a stall; the sandbox's and training's loadout menu works
 	-- anywhere, for free.
+	-- Not in the Perk phase: its trap threads were dealt for the loadout as it stands.
 	LoadoutService.start(function(player)
-		return canBuild(player) and (sandbox or training or TestRules.cheating(player) or ShopService.atStall(player))
+		return match.phase == "Build"
+			and canBuild(player)
+			and (sandbox or training or TestRules.cheating(player) or ShopService.atStall(player))
 	end, function()
 		return match.wave
 	end, sandbox, sandbox or training or tutorialMode, not sandbox and not tutorialMode)
@@ -967,9 +995,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 			match.coreHp = math.min(match.coreHp + amount, Config.CORE_MAX_HP)
 			state:SetAttribute(ATTR.CoreHp, match.coreHp)
 		end,
-		wave = function()
-			return match.wave
-		end,
+		wave = buildWave,
 		canUse = canManage,
 	})
 	EnemyService.start(match.arena, MapService.getPits(match.arena), min, max, onReachedCore)

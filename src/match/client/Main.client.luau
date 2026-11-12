@@ -107,14 +107,13 @@ arenas.ChildAdded:Connect(decorate)
 for _, arena in arenas:GetChildren() do
 	decorate(arena)
 end
+-- The Perk phase too: the team builds while the thread pick waits.
 local function fighting(): boolean
-	return phase() == "Build" or phase() == "Combat"
+	return MatchRules.isBuildTime(phase()) or phase() == "Combat"
 end
 CameraController.start({
-	-- The Perk phase too, so the cursor goes back to how the player had it when the pick menu closes.
-	lockable = function()
-		return fighting() or phase() == "Perk"
-	end,
+	-- The Perk phase too (in `fighting`), so the cursor goes back to how the player had it when the pick menu closes.
+	lockable = fighting,
 	aimable = function()
 		return phase() == "Combat"
 	end,
@@ -122,7 +121,10 @@ CameraController.start({
 WeaponController.start({
 	fighting = fighting,
 	blocked = function()
-		return BuildController.isPlacing() or BuildController.isCursorOnDefense() or CameraController.isMenuOpen("Shop")
+		return BuildController.isPlacing()
+			or BuildController.isCursorOnDefense()
+			or CameraController.isMenuOpen("Shop")
+			or CameraController.isMenuOpen("Perk")
 	end,
 	showCrosshair = function()
 		return phase() ~= "Ended" and phase() ~= "BuyIn"

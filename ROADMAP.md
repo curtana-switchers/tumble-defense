@@ -30,7 +30,6 @@ Open tasks carry no number, so they can be added or moved freely. A task gets it
 
 ## M5: Maps and runs
 Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; difficulty tiers and maps per run decided at their tasks). Every new form comes with its icon, Codex entry, unlock and shop entry, threads it fits and TTK rows. Later: a Cog sink (maybe a lobby gamble) once Cogs pile up.
-- [ ] Build while the thread pick waits (user 2026-11-11): place, upgrade, sell and shop during the Perk phase.
 - [ ] Knockback for every enemy (user 2026-11-11): weight and size only shorten it (heavy enemies still move a little); bosses get a short Stagger instead. Replaces "heavy resist displacement" and armor's knock-to-Stagger rule.
 - [ ] Boulder Cannon boulders follow the ground (user 2026-11-11): they fall into pits instead of flying over them and never hang in the air; real-looking hops and drops (faked physics, as everywhere).
 - [ ] Cathedral Gardens: the passage through the South Door takes traps above the doorway (ceiling, user 2026-11-11).

@@ -189,7 +189,7 @@ function RouteGhosts.start()
 
 	local function update()
 		-- The test range's dummies already walk every lane.
-		local building = state:GetAttribute(MatchRules.ATTR.Phase) == "Build"
+		local building = MatchRules.isBuildTime(state:GetAttribute(MatchRules.ATTR.Phase))
 			and state:GetAttribute(MatchRules.ATTR.Range) ~= true
 			and PlayerSettings.get("RouteGhosts") == "On"
 		if building and not connection then

@@ -119,6 +119,17 @@ function MatchRules.buildEndsAt(
 	return if MatchRules.allReady(readyCount, playerCount) then math.min(ends, now + allCountdown) else ends
 end
 
+-- Whether players may build, sell and shop in `phase`: the build phase, or the Perk phase before it (the thread
+-- pick waits while the team builds; user 2026-11-11).
+function MatchRules.isBuildTime(phase: unknown): boolean
+	return phase == "Build" or phase == "Perk"
+end
+
+-- The wave whose build time it is in `phase` at wave `wave`: the Perk phase belongs to the next wave's.
+function MatchRules.buildWave(phase: unknown, wave: number): number
+	return if phase == "Perk" then wave + 1 else wave
+end
+
 -- When the perk pick ends (0 = no timer): never solo; in a party, `pickTime` from the first pick, then kept.
 function MatchRules.perkEndsAt(
 	endsAt: number,

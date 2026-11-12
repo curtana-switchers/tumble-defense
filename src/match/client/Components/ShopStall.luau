@@ -258,7 +258,7 @@ return function(instance: Instance): Types.Cleanup
 	end
 
 	local function isOpenPhase(): boolean
-		return state:GetAttribute(MatchRules.ATTR.Phase) == "Build"
+		return MatchRules.isBuildTime(state:GetAttribute(MatchRules.ATTR.Phase))
 	end
 
 	local openness = if isOpenPhase() then 1 else 0

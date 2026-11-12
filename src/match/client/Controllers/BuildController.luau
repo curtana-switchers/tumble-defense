@@ -368,7 +368,7 @@ function BuildController.start()
 	local seenAttack = attackedAt
 	TouchControls.onTap(function(position)
 		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
-		if gui.Enabled and (phase == "Build" or phase == "Combat") then
+		if gui.Enabled and (MatchRules.isBuildTime(phase) or phase == "Combat") then
 			tapRay = workspace.CurrentCamera:ScreenPointToRay(position.X, position.Y)
 		end
 	end)
@@ -1066,7 +1066,7 @@ function BuildController.start()
 			return
 		end
 		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
-		if phase ~= "Build" and phase ~= "Combat" then
+		if not MatchRules.isBuildTime(phase) and phase ~= "Combat" then
 			return
 		end
 		local traySlot = table.find(TRAY_KEYS, input.KeyCode)
@@ -1391,8 +1391,12 @@ function BuildController.start()
 	RunService.RenderStepped:Connect(function()
 		local inMatch = player:GetAttribute(MatchRules.ATTR.InMatch) == true
 		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
-		gui.Enabled = inMatch and phase ~= "Ended" and phase ~= "BuyIn" and phase ~= "Perk"
-		local buildPhase = gui.Enabled and phase == "Build"
+		-- The Perk phase builds too once its full-screen pick is closed (user 2026-11-11).
+		gui.Enabled = inMatch
+			and phase ~= "Ended"
+			and phase ~= "BuyIn"
+			and not (phase == "Perk" and CameraController.isMenuOpen("Perk"))
+		local buildPhase = gui.Enabled and MatchRules.isBuildTime(phase)
 		local combat = gui.Enabled and phase == "Combat"
 		-- Defenses can be placed in both.
 		local building = buildPhase or combat

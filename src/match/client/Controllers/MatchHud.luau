@@ -662,7 +662,9 @@ function MatchHud.start()
 
 	RunService.Heartbeat:Connect(function()
 		local phase = state:GetAttribute(ATTR.Phase)
-		gui.Enabled = player:GetAttribute(ATTR.InMatch) == true and (phase == "Build" or phase == "Combat")
+		-- The Perk phase too once its full-screen pick is closed: the team builds while it waits.
+		gui.Enabled = player:GetAttribute(ATTR.InMatch) == true
+			and (phase == "Build" or phase == "Combat" or (phase == "Perk" and not CameraController.isMenuOpen("Perk")))
 		menuButton.Visible = gui.Enabled
 		if not gui.Enabled then
 			setMenu(false)
@@ -674,9 +676,11 @@ function MatchHud.start()
 		fitTop()
 		local time = workspace:GetServerTimeNow()
 		local clock = os.clock()
-		local wave, waveCount = number(state, ATTR.Wave), number(state, ATTR.WaveCount)
+		local waveCount = number(state, ATTR.WaveCount)
+		local wave = MatchRules.buildWave(phase, number(state, ATTR.Wave))
 		local endsAt = number(state, ATTR.PhaseEndsAt)
-		local isBuild = phase == "Build"
+		local isBuild = MatchRules.isBuildTime(phase)
+		local picking = phase == "Perk"
 
 		waveTag.frame.Visible = not inRange
 		waveTag.set("Wave", `{wave}/{waveCount}`)
@@ -692,13 +696,14 @@ function MatchHud.start()
 			if endsAt > 0 then
 				timerTag.set("Clock", MatchRules.formatTime(MatchRules.secondsLeft(endsAt, time)))
 			else
-				timerTag.set(nil, "Ready up!")
+				timerTag.set(nil, if picking then "Picking threads" else "Ready up!")
 			end
 		else
 			timerTag.set("Skull", tostring(number(state, ATTR.EnemiesLeft)))
 		end
 		local secondsLeft = MatchRules.secondsLeft(endsAt, time)
 		countdown.Visible = isBuild
+			and not picking
 			and not inRange
 			and endsAt > 0
 			and secondsLeft > 0

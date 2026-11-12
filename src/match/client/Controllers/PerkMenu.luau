@@ -18,7 +18,8 @@
 -- hold doesn't pick it).
 -- The menu closes once a pick is made (checkpoint playtest 2026-11-11), leaving a bar at the bottom with the pick and
 -- the time left; its Change button (or REOPEN_KEY) opens the menu again until the picks are taken, and clicking the
--- chosen card again (or the key) closes it. The character can't move or jump while the menu is open (the default
+-- chosen card again (or the key) closes it. While it is closed the team builds, sells and shops (user 2026-11-11):
+-- the bar sits over the loadout bar. The character can't move or jump while the menu is open (the default
 -- PlayerModule's controls are off), so nobody walks into a pit behind it. The open menu frees the cursor
 -- (CameraController.setMenuOpen); closing it puts the cursor back locked or free, as the player had it.
 local Players = game:GetService("Players")
@@ -40,6 +41,7 @@ local Ui = require(ReplicatedStorage.Shared.Ui)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
+local BuildController = require(script.Parent.BuildController)
 local PerkRows = require(script.Parent.Parent.PerkRows)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Thumbnail = require(ReplicatedStorage.Shared.Thumbnail)
@@ -108,6 +110,19 @@ type CardView = {
 }
 
 local PerkMenu = {}
+
+-- The bottom bar left while the menu is closed (set by `start`).
+local barFrame: Frame? = nil
+
+-- The top of the bottom bar on screen while it shows (the menu closed in the Perk phase), else nil.
+function PerkMenu.barTop(): number?
+	local frame = barFrame
+	local screen = frame and frame:FindFirstAncestorOfClass("ScreenGui")
+	if frame and screen and screen.Enabled then
+		return frame.AbsolutePosition.Y
+	end
+	return nil
+end
 
 -- Each perk kind's colour, for its ribbon and badge (PerksView too).
 PerkMenu.KIND_COLOR = KIND_COLOR
@@ -420,6 +435,7 @@ function PerkMenu.start()
 	reopen.Size = UDim2.fromOffset(BAR_BUTTON, Ui.TOUCH)
 	Ui.paint(reopen, COLOR.Blue)
 	barGui.Parent = gui.Parent
+	barFrame = bar
 
 	-- The cards last dealt and the Dares on their backs (kept after a pick, which clears PerkOffers), the round they were
 	-- for, the card and side this player chose, and which cards show their backs.
@@ -564,6 +580,14 @@ function PerkMenu.start()
 		local inPerk = player:GetAttribute(ATTR.InMatch) == true and phase == "Perk"
 		gui.Enabled = inPerk and not shut
 		barGui.Enabled = inPerk and shut
+		-- Over the loadout bar's stack while the team builds (centred on it), else at the bottom.
+		local barTop, barMiddle = BuildController.barTop()
+		if barGui.Enabled and barTop then
+			local offset = barGui.AbsolutePosition
+			bar.Position = UDim2.fromOffset(barMiddle - offset.X, barTop - Ui.GAP - offset.Y)
+		else
+			bar.Position = UDim2.new(0.5, 0, 1, -Ui.MARGIN)
+		end
 		if CameraController.isMenuOpen("Perk") ~= gui.Enabled then
 			CameraController.setMenuOpen("Perk", gui.Enabled)
 		end
