@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local TestRules = require(ReplicatedStorage.Shared.TestRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -158,6 +159,16 @@ function TestPanel.section(parent: Instance, changed: () -> ()): Frame
 			cheat.button.Activated:Connect(function()
 				remote:FireServer(TestRules.CHEAT)
 			end)
+			-- Not in the Testing Range, which has no result.
+			local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
+			local inRange = state ~= nil and state:GetAttribute(MatchRules.ATTR.Range) == true
+			local tools: { TestRules.Tool } = if inRange then {} else TestRules.MATCH_TOOLS
+			for _, tool in tools do
+				add(tool.id, tool.text).Activated:Connect(function()
+					remote:FireServer(tool.id)
+					Ui.toast(tool.text, COLOR.Good)
+				end)
+			end
 		end
 		for _, tool in TestRules.TOOLS do
 			add(tool.id, tool.text).Activated:Connect(function()

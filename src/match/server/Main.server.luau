@@ -105,10 +105,15 @@ if setup.mode == "Tutorial" then
 	LevelPicks.start(true)
 end
 PlayerService.onHurt(Emotes.stop)
--- Turning cheat mode on tops the player's coins up to the sandbox's, so anything can be placed.
+-- Turning cheat mode on tops the player's coins up to the sandbox's, so anything can be placed. The match tools
+-- (TestRules.MATCH_TOOLS) act on this match.
 TestTools.start(function(player, on)
 	if on then
 		EconomyService.give(player, math.max(Config.SANDBOX_COINS - EconomyService.get(player), 0), "Cheat")
+	end
+end, function(player, tool)
+	if tool == "WinMatch" then
+		MatchService.testEnd(player, "Won")
 	end
 end)
 

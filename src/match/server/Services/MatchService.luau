@@ -828,6 +828,24 @@ local function step()
 	end
 end
 
+-- Ends the match now with `result`, its run picked as at wave 1 (a test of what a result banks without playing every
+-- wave). Not in the range, which has no result, nor once ended.
+local function endNow(result: Types.MatchResult)
+	if range or match.phase == "Ended" then
+		return
+	end
+	pickRun()
+	MatchService.endMatch(result)
+end
+
+-- A tester's test tool (TestTools, test builds only): ends the match now with `result` if `player` is in it.
+function MatchService.testEnd(player: Player, result: Types.MatchResult)
+	if table.find(match.players, player) then
+		print(`[MatchService] {player.Name} ended the match with a test tool: {result}`)
+		endNow(result)
+	end
+end
+
 -- Loads the setup's arena and runs its match. Call once. Each player joins with their weapon and starter traps in
 -- `setup`, and only if its party (if any) lists them.
 function MatchService.start(setup: Types.MatchSetup)
@@ -908,15 +926,13 @@ function MatchService.start(setup: Types.MatchSetup)
 	PlayerService.start(match.arena)
 	StatsService.start()
 	ProgressService.start(range, tutorialMode)
-	-- Studio: ServerStorage.DebugEndMatch (result: "Won", "Lost" or "Surrendered") ends the match now, its run
-	-- picked as at wave 1 (a test of what a result banks without playing every wave).
+	-- Studio: ServerStorage.DebugEndMatch (result: "Won", "Lost" or "Surrendered") ends the match now, as testEnd.
 	if RunService:IsStudio() then
 		local debugEnd = Instance.new("BindableEvent")
 		debugEnd.Name = "DebugEndMatch"
 		debugEnd.Event:Connect(function(result: unknown)
 			if result == "Won" or result == "Lost" or result == "Surrendered" then
-				pickRun()
-				MatchService.endMatch(result :: Types.MatchResult)
+				endNow(result :: Types.MatchResult)
 			end
 		end)
 		debugEnd.Parent = game:GetService("ServerStorage")

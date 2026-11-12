@@ -2,7 +2,7 @@
 -- Test builds only (Config.TEST_BUILD): runs the Test panel's tools (TestRules, shared TestPanel) for testers,
 -- so a published build can be tested on a phone: skipping the tutorial (straight to account level 10 with every
 -- level's rewards; the level picks wait in the lobby), account XP, Cogs, form XP, a win, today's daily goals, the next
--- day, season XP, the next week, and wiping your own progress (Profiles.wipe; the panel asks for a hold first). Testers are the
+-- day, season XP, the next week, winning the match being played (match place, not the range), and wiping your own progress (Profiles.wipe; the panel asks for a hold first). Testers are the
 -- experience's owner, Config.TESTERS, and everyone in Studio; each gets the player attribute TestRules.ATTR. The tools
 -- sit at the bottom of the Settings menu (TestPanel). The release build runs none of this and has no
 -- RequestTestTool remote.
@@ -67,8 +67,12 @@ local function run(player: Player, tool: string)
 end
 
 -- Call once per place, after the progress modules (AccountLevel, Achievements, DailyGoals, FormLevels, SeasonPass)
--- start. `onCheat` (the match place only) offers cheat mode (TestRules.CHEATS) and hears each tester's flip.
-function TestTools.start(onCheat: ((player: Player, on: boolean) -> ())?)
+-- start. `onCheat` (the match place only) offers cheat mode (TestRules.CHEATS) and hears each tester's flip;
+-- `onMatchTool` (the match place only) runs TestRules.MATCH_TOOLS.
+function TestTools.start(
+	onCheat: ((player: Player, on: boolean) -> ())?,
+	onMatchTool: ((player: Player, tool: string) -> ())?
+)
 	if not Config.TEST_BUILD then
 		return
 	end
@@ -76,11 +80,18 @@ function TestTools.start(onCheat: ((player: Player, on: boolean) -> ())?)
 	for _, tool in TestRules.TOOLS do
 		table.insert(ids, tool.id)
 	end
+	for _, tool in TestRules.MATCH_TOOLS do
+		table.insert(ids, tool.id)
+	end
 	RemoteService.listen("RequestTestTool", { Validate.oneOf(ids) }, function(player, tool)
 		if not isTester(player) then
 			return
 		end
-		if tool ~= TestRules.CHEAT then
+		if TestRules.matchTool(tool :: string) then
+			if onMatchTool then
+				onMatchTool(player, tool :: string)
+			end
+		elseif tool ~= TestRules.CHEAT then
 			run(player, tool :: string)
 		elseif onCheat then
 			local on = not TestRules.cheating(player)

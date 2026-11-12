@@ -33,6 +33,19 @@ TestRules.TOOLS = table.freeze({
 	{ id = "SeasonXp", text = "+1,500 season XP (one tier)" },
 	{ id = "NextWeek", text = "Next week (new weekly goals)" },
 } :: { Tool })
+-- The match place's tools (shown with the cheat box): win the match being played, now.
+TestRules.MATCH_TOOLS = table.freeze({
+	{ id = "WinMatch", text = "Win this match now (end screen, rewards, next stage)" },
+} :: { Tool })
+-- True for an id in MATCH_TOOLS.
+function TestRules.matchTool(id: string): boolean
+	for _, tool in TestRules.MATCH_TOOLS do
+		if tool.id == id then
+			return true
+		end
+	end
+	return false
+end
 TestRules.AMOUNT = table.freeze({ accountXp = 1000, cogs = 500, formXp = 1500, seasonXp = 1500 })
 -- The wipe tool's id, and how long its button must be held, in seconds.
 TestRules.WIPE = "Wipe"
