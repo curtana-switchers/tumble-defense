@@ -3,7 +3,8 @@
 -- directed by the user): flat colours, no dressing yet.
 -- The Cathedral (blue, roofed) stands in the middle of spacious lawns, ringed by tall iron fences instead of walls.
 -- Its only way in is the wide South Door; inside, well-spaced pews (brown) stand in the nave and two side ramps climb
--- to the raised Stage (orange) holding the Core, the shop in the apse behind it.
+-- to the raised Stage (orange) holding the Core, the shop in the apse behind it. A low gallery over the door's inner
+-- side deepens its passage so ceiling traps of any size fit above the doorway.
 -- The Graveyard fills the north (laid out by the user): grave fields (dark green turf, spaced headstones) on the grass,
 -- a cobblestone path from each north gate straight down to its fence gap, and one across between them. Short fences
 -- run from the Cathedral's sides to the border fence, each with one gap: the chokepoints between the Graveyard and the
@@ -30,6 +31,7 @@ local PEW = 3 -- the pews' top (too low for a trap grid)
 local GRAVE_TOP = 1 -- a grave plot's raised turf (too low for a trap grid)
 local CELLAR = 14 -- a gate cellar's top
 local CORE_Z = 36
+local DOOR_TOP = 18 -- the South Door's opening; its passage (lintel and gallery) has a 2-deep ceiling grid there
 
 -- Looks: pale limestone Cathedral with a dark slate roof, marble chancel, oak pews; dusky lawns, mossy grave turf.
 local look = MapKit.look
@@ -149,7 +151,7 @@ local ROWS = {
 local ROOFS_AT = {
 	{ 19, 16, 40, 44, NAVE_ROOF }, -- the nave
 	{ 28, 12, 31, 15, NAVE_ROOF }, -- the apse (the shop)
-	{ 23, 45, 36, 45, NAVE_ROOF }, -- the South Door
+	{ 23, 44, 36, 45, DOOR_TOP }, -- the South Door's passage: under the lintel and the gallery just inside it
 }
 
 -- The gates' openings: the north ones at x ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â±(GATE_N0..GATE_N1), the side ones at z GATE_S0..GATE_S1.
@@ -550,9 +552,11 @@ local function dressCathedral(parent: Instance)
 	-- Behind the shop, in the apse.
 	window(f, "X", 0, 11, 72, -1, GLASS[3])
 
-	-- The South Door: a lintel 18 studs up, a rose window over it.
-	decor(f, "DoorLintel", -28.2, 18, -64.2, 28.2, top + 4, -59.8, CHURCH)
+	-- The South Door: a lintel over the passage's ceiling grid (its 2-thick slab, DOOR_TOP up), a rose window over it.
+	decor(f, "DoorLintel", -28.2, DOOR_TOP + 2, -64.2, 28.2, top + 4, -59.8, CHURCH)
 	decor(f, "LintelCornice", -29, top + 4, -64.6, 29, top + 5, -59.4, TRIM)
+	-- The gallery over the door's inner side (its slab is the passage's ceiling grid): a balustrade on its edge.
+	decor(f, "GalleryRail", -28, DOOR_TOP + 2, -56.5, 28, DOOR_TOP + 5, -56, TRIM)
 	local rose = CFrame.new(0, top - 2, -64.3) * CFrame.Angles(0, math.pi / 2, 0)
 	shape(f, "RoseFrame", rose, Vector3.new(0.3, 12, 12), TRIM, "Part", Enum.PartType.Cylinder)
 	shape(f, "Rose", rose * CFrame.new(0.2, 0, 0), Vector3.new(0.2, 10, 10), GLASS[2], "Part", Enum.PartType.Cylinder)
@@ -566,7 +570,7 @@ local function dressCathedral(parent: Instance)
 		Enum.PartType.Cylinder
 	)
 	for _, x in { -28.8, 28.2 } do
-		decor(f, "DoorJamb", x, 0, -64.5, x + 0.6, 18, -64, TRIM)
+		decor(f, "DoorJamb", x, 0, -64.5, x + 0.6, DOOR_TOP, -64, TRIM)
 	end
 
 	-- Bell towers on the front corners, standing on the walls (above the roof).

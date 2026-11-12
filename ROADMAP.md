@@ -30,7 +30,6 @@ Open tasks carry no number, so they can be added or moved freely. A task gets it
 
 ## M5: Maps and runs
 Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; difficulty tiers and maps per run decided at their tasks). Every new form comes with its icon, Codex entry, unlock and shop entry, threads it fits and TTK rows. Later: a Cog sink (maybe a lobby gamble) once Cogs pile up.
-- [ ] Cathedral Gardens: the passage through the South Door takes traps above the doorway (ceiling, user 2026-11-11).
 - [ ] 🎮 Checkpoint: the rest of the 2026-11-09 playtest list, verified after the steps above (the Ricochet rework: the ball's look, wall bounces and pass-through damage balance; the sound pass: listen to the 0.5.43.0 sounds and say which to redo, louder or quieter; the thread card layout and Testing Range layout; the new weapons, traps, maps and flying enemies, checkpoints, pads, difficulties and emblems, thread builds, party and Dare races, shop panel and Preview, Codex, lobby extras, real phone, 2+ players, new account; then decide with the user: more maps toward 12, and when the Endless pad comes)
 - [ ] 🤖 AI code review of M5
 - [ ] 🎮 User playtest of M5, then tag
