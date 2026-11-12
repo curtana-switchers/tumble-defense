@@ -236,9 +236,9 @@ local function topOf(floor: Types.Floor): (Vector3, Vector3, (number, number) ->
 end
 
 -- The walk grid over the `floors` (upward faces, cell-aligned with each other; tilted ones are ramps), with
--- every cell a `solids` box stands in closed.
-function FlowField.newGrid(floors: { Types.Floor }, solids: { Types.Box }): Grid
-	local cell = Config.GRID_CELL_SIZE
+-- every cell a `solids` box stands in closed. Cells are `cellSize` studs (Config.GRID_CELL_SIZE when nil).
+function FlowField.newGrid(floors: { Types.Floor }, solids: { Types.Box }, cellSize: number?): Grid
+	local cell = cellSize or Config.GRID_CELL_SIZE
 	local min, max = Vector3.one * math.huge, Vector3.one * -math.huge
 	local tops = {}
 	for k, floor in floors do

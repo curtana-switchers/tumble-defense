@@ -69,6 +69,7 @@ function LobbyGoblinRules.field(walls: Types.WalkGrid, attributes: { [string]: u
 		slamSpeed = L.slamSpeed,
 		propKeep = L.propKeep,
 		slamSlide = L.slamSlide,
+		fullReach = true,
 	}
 end
 

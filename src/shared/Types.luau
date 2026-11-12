@@ -1013,6 +1013,8 @@ export type EnemyField = {
 	propKeep: number?,
 	-- Seconds a body slammed in the air sticks to the wall, turning upright and sliding down it (nil: it falls).
 	slamSlide: number?,
+	-- A knocked body keeps its whole radius from walls (a fine grid; a match's coarse one caps it, WALL_REACH).
+	fullReach: boolean?,
 }
 
 -- A walk grid's cells (FlowField): numbered column + (row - 1) * columns from the cell at `min`.

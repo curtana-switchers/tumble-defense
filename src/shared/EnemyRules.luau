@@ -736,7 +736,7 @@ local function hitWall(field: Types.EnemyField, a: Vector3, b: Vector3, radius: 
 		box(-far, far, field.max.Z - radius, far)
 		return best, normal
 	end
-	local reach = math.min(radius, walls.cell * WALL_REACH)
+	local reach = if field.fullReach then radius else math.min(radius, walls.cell * WALL_REACH)
 	local c1, r1 = gridCoords(walls, a:Min(b) - Vector3.one * (reach + walls.cell))
 	local c2, r2 = gridCoords(walls, a:Max(b) + Vector3.one * (reach + walls.cell))
 	-- One ring off the grid is enough: it walls the whole edge.

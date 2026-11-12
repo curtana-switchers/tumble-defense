@@ -4275,7 +4275,7 @@ Config.LOBBY_LIFE = {
 	-- and grows with the radius.
 	kinds = {
 		Normal = { radius = 1.3, weight = 1, girth = 1 },
-		Fat = { radius = 1.75, weight = 3.5, girth = 1.35 }, -- barely moves when kicked
+		Fat = { radius = 1.75, weight = 1.8, girth = 1.35 }, -- flies about half as far (3.5 barely moved: playtest 2026-11-12)
 		Tiny = { radius = 0.8, weight = 0.55, girth = 1 }, -- flies far
 	},
 	-- A running jump kick (user 2026-11-12): the kicker moving at least runKickSpeed (flat studs/s) with their feet
@@ -4294,6 +4294,9 @@ Config.LOBBY_LIFE = {
 	slamSpeed = 6,
 	propKeep = 0.8,
 	slamSlide = 0.6, -- seconds a goblin slammed in the air sticks to the wall, sliding down it
+	-- The hub's knock grid's cell (studs): fine, so a kicked goblin meets the wall itself, not the edge of a coarse
+	-- cell a wall only clips (playtest 2026-11-12: they stopped short of the walls).
+	knockCell = 1,
 	juggleGap = 0.12, -- seconds after a punt before another knocks it on (only so one contact isn't two kicks)
 	-- The same player kicks a goblin again once it has got clear of them and rearmMin has passed, or after rearmMax
 	-- anyway (user 2026-11-11: not over and over while it's pinned or bounces straight back).

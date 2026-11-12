@@ -151,7 +151,7 @@ local function walkGrid(lobby: Instance): (FlowField.Grid, { number })
 			table.insert(propBoxes, box)
 		end
 	end
-	local grid = FlowField.newGrid(floors, solids)
+	local grid = FlowField.newGrid(floors, solids, Config.LOBBY_LIFE.knockCell)
 	-- The closed cells each box really stands in (sampled through its shape at body height: the grid closes
 	-- cells by bounding boxes, which a rotated prop spills well past). A cell a wall stands in is a wall's.
 	local low, high = floorTop + BODY_LOW, floorTop + BODY_HIGH
