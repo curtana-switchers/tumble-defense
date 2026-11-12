@@ -3,14 +3,14 @@
 -- a party: the pad's open parties they may join (leader's headshot, name, players, Join; at most MAX_JOIN, the
 -- fullest first) and Create Party; its X hides the card until they step off. In a party: its members' headshots
 -- (the leader's rimmed in gold; hold or hover one for their display name and @username), on a Survival pad its
--- difficulty, and Leave. Leading it: tap a member's headshot to kick them (ConfirmBox), the difficulty (Survival:
--- Easy, Normal, Hard; hold one for its rounds and enemy HP), the size (- and +) beside Friends only, Cancel and
+-- stage, and Leave. Leading it: tap a member's headshot to kick them (ConfirmBox), the stage (Survival: - and +
+-- through stages 1-10 on one row, so the card keeps a phone's height; hold the stage for its rounds and enemy HP), the size (- and +) beside Friends only, Cancel and
 -- Start (ConfirmBox first when the party isn't full). Every choice goes to the
 -- server as RequestParty, which mirrors the pad's parties in PartyRules.ATTR.Parties. A pad whose mode has a pass
 -- (the Testing Range: Products.modePass) tells a party with no owner of it that it goes with only its own unlocks
 -- (mode "Training", QueueService), with a Robux button to buy the pass (RequestBuyPass). On a Survival pad the
 -- leader's map progress (EmblemRules.ATTR) gates it as QueueService does: a map you haven't opened shows what opens
--- it instead of Create Party, and the leader's difficulties past their hardest open one are locked. The tutorial
+-- it instead of Create Party, and the leader's stages past their highest open one are locked. The tutorial
 -- map's pad adds Play the Tutorial (solo) under Create Party (RequestParty "Tutorial").
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -40,8 +40,11 @@ local MAX_JOIN = 2
 local UNLOCKS_ONLY = "Your own unlocks only. With the pass in the party: every trap and weapon, and a spawner"
 local STEP_WIDTH = Ui.TOUCH
 local SIZE_WIDTH = 48
--- Each difficulty's button colour when picked (Config.DIFFICULTIES).
-local DIFFICULTY_COLOR: { [string]: Color3 } = { Easy = COLOR.Good, Normal = COLOR.Blue, Hard = COLOR.Bad }
+
+-- A stage's colour: green for the first ones, then blue, then red.
+local function stageColor(stage: number): Color3
+	return if stage <= 3 then COLOR.Good elseif stage <= 6 then COLOR.Blue else COLOR.Bad
+end
 
 local PartyCard = {}
 
@@ -145,7 +148,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 	local shown = false
 	-- Members in your party at the last refresh (0 out of one).
 	local partySize = 0
-	-- Whether the pad is a Survival map's (parties there pick a difficulty).
+	-- Whether the pad is a Survival map's (parties there pick a stage).
 	local survival = false
 	local refresh: () -> ()
 
@@ -228,71 +231,68 @@ function PartyCard.start(hidden: (boolean) -> ())
 		return y + HEAD + Ui.GAP
 	end
 
-	-- The hardest difficulty (its place in Config.DIFFICULTIES) `userId` may lead a party to on this pad (0: closed).
+	-- The highest stage `userId` may lead a party to on this pad (0: closed).
 	local function topFor(userId: number): number
 		if not survival or not pad then
-			return #Config.DIFFICULTIES
+			return #Config.STAGES
 		end
 		local other = Players:GetPlayerByUserId(userId)
 		local progress = EmblemRules.decode(other and other:GetAttribute(EmblemRules.ATTR))
-		return EmblemRules.maxDifficulty(progress, tostring(pad:GetAttribute("Map")))
+		return EmblemRules.maxStage(progress, tostring(pad:GetAttribute("Map")))
 	end
 
-	-- A difficulty as players read it: "Hard · 30 rounds".
-	local function difficultyText(id: string): string
-		for _, info in Config.DIFFICULTIES do
-			if info.id == id then
-				return `{info.id} · {info.rounds} rounds`
-			end
-		end
-		return id
+	-- A stage as players read it: "Stage 3/10 · 30 rounds".
+	local function stageText(stage: number): string
+		return `Stage {stage}/{#Config.STAGES} · {Config.STAGES[stage].rounds} rounds`
 	end
 
-	-- The leader's difficulty buttons in a row at `y`, the party's lit; returns the next y.
-	local function difficulties(party: PartyRules.Party, y: number): number
-		local count = #Config.DIFFICULTIES
-		local width = (inner - (count - 1) * Ui.GAP) / count
+	-- The leader's stage picker in a row at `y`: - and + round the party's stage (hold it for its rounds and enemy
+	-- HP); + past the leader's highest open stage shows a lock. Returns the next y.
+	local function stagePicker(party: PartyRules.Party, y: number): number
 		-- Never under the first: the server keeps the lead with someone the map is open to (QueueService.fixLeader).
 		local top = math.max(1, topFor(player.UserId))
-		for index, info in Config.DIFFICULTIES do
-			local picked = party.difficulty == info.id
-			local locked = index > top
-			local made = button(
-				`Difficulty{info.id}`,
-				info.id,
-				if picked then DIFFICULTY_COLOR[info.id] elseif locked then COLOR.Grey else nil,
-				y,
-				(index - 1) * (width + Ui.GAP),
-				width
-			)
-			Ui.highlight(made, picked)
-			if locked then
-				made.TextTransparency = 0.4
-				local lock = Icons.make(made, "Lock", Ui.TOUCH * 0.5)
-				lock.Position = UDim2.new(1, -Ui.TOUCH * 0.3, 0.5, 0)
+		local stage = party.stage
+		local info = Config.STAGES[stage]
+		local less = button("StageDown", "-", nil, y, 0, STEP_WIDTH)
+		Ui.paint(less, nil, stage > 1)
+		less.Activated:Connect(function()
+			if stage > 1 then
+				send("Stage", stage - 1)
 			end
-			IconTips.hold(made, function(): IconTips.Tip?
-				local lines: { { text: string, color: Color3? } } = {
-					{ text = `{info.rounds} rounds, a boss to end it` },
-					{ text = `Enemy HP x{info.hp}` },
-				}
-				if locked then
-					local needs = Config.DIFFICULTIES[index - 1].id
-					table.insert(lines, { text = `Locked: clear {needs} on this map to open`, color = COLOR.Coin })
-				end
-				return { icon = "Wave", title = info.id :: string, lines = lines }
-			end, true)
-			made.Activated:Connect(function()
-				if IconTips.wasHold() or picked then
-					return
-				end
-				if locked then
-					Ui.toast(`Clear {Config.DIFFICULTIES[index - 1].id} on this map to open {info.id}`)
-					return
-				end
-				send("Difficulty", index)
-			end)
+		end)
+		local middle = button(
+			"Stage",
+			stageText(stage),
+			stageColor(stage),
+			y,
+			STEP_WIDTH + Ui.GAP,
+			inner - 2 * (STEP_WIDTH + Ui.GAP)
+		)
+		middle.AutoButtonColor = false
+		IconTips.hold(middle, function(): IconTips.Tip?
+			return {
+				icon = "Wave",
+				title = `Stage {stage}`,
+				lines = { { text = `{info.rounds} rounds, a boss to end it` }, { text = `Enemy HP x{info.hp}` } },
+			}
+		end, true)
+		local nextLocked = stage < #Config.STAGES and stage + 1 > top
+		local more = button("StageUp", "+", nil, y, inner - STEP_WIDTH, STEP_WIDTH)
+		Ui.paint(more, if nextLocked then COLOR.Grey else nil, stage < #Config.STAGES)
+		if nextLocked then
+			more.TextTransparency = 0.4
+			local lock = Icons.make(more, "Lock", Ui.TOUCH * 0.5)
+			lock.Position = UDim2.new(1, -Ui.TOUCH * 0.25, 0, Ui.TOUCH * 0.25)
 		end
+		more.Activated:Connect(function()
+			if stage >= #Config.STAGES then
+				return
+			elseif nextLocked then
+				Ui.toast(`Clear stage {top} on this map to open stage {top + 1}`)
+				return
+			end
+			send("Stage", stage + 1)
+		end)
 		return y + Ui.TOUCH + Ui.GAP
 	end
 
@@ -323,7 +323,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 			local head = headshot(body, leader, Ui.TOUCH, true)
 			head.Position = UDim2.fromOffset(0, y)
 			local players = `{#party.members}/{party.size} players`
-			local line = if survival then `{players} · {party.difficulty}` else players
+			local line = if survival then `{players} · Stage {party.stage}` else players
 			local name = Ui.label(body, "Party", `{nameOf(leader)}\n{line}`, "Body")
 			name.Position = UDim2.fromOffset(Ui.TOUCH + Ui.GAP, y)
 			name.Size = UDim2.fromOffset(inner - Ui.TOUCH - JOIN_WIDTH - 2 * Ui.GAP, Ui.TOUCH)
@@ -342,7 +342,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 		if topFor(player.UserId) == 0 then
 			-- A map you haven't opened: what opens it, no Create Party (you may still join).
 			local opener = MapRules.get(EmblemRules.opener(tostring(pad and pad:GetAttribute("Map"))))
-			local text = if opener then `Clear {opener.title} on any difficulty to open this map` else "Not open yet"
+			local text = if opener then `Clear {opener.title} stage 1 to open this map` else "Not open yet"
 			local lock = Icons.make(body, "Lock", Ui.TOUCH)
 			lock.Position = UDim2.fromOffset(Ui.TOUCH / 2, y + LINE_HEIGHT)
 			local line = Ui.label(body, "Locked", text, "Body")
@@ -374,7 +374,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 		waiting.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
 		y += LINE_HEIGHT + Ui.GAP
 		if survival then
-			local picked = Ui.label(body, "Difficulty", difficultyText(party.difficulty), "Heading")
+			local picked = Ui.label(body, "Stage", stageText(party.stage), "Heading")
 			picked.Position = UDim2.fromOffset(0, y)
 			picked.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
 			picked.TextColor3 = COLOR.Coin
@@ -404,7 +404,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 		hint.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
 		y += LINE_HEIGHT + Ui.GAP
 		if survival then
-			y = difficulties(party, y)
+			y = stagePicker(party, y)
 		end
 		-- The size (- and +) and Friends only share a row.
 		local less = button("Smaller", "-", nil, y, 0, STEP_WIDTH)
@@ -533,7 +533,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 		for key in Config.PASSES do
 			other:GetAttributeChangedSignal(Products.passAttr(key)):Connect(refresh)
 		end
-		-- Map progress opens maps and difficulties (a leader's gates the party).
+		-- Map progress opens maps and stages (a leader's gates the party).
 		other:GetAttributeChangedSignal(EmblemRules.ATTR):Connect(refresh)
 	end
 	Players.PlayerAdded:Connect(watchPasses)

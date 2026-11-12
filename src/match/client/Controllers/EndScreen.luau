@@ -5,8 +5,8 @@
 -- with no Accept (user 2026-11-05; RewardsView, "FORMS x2" with an XP multiplier, BoostRules.ATTR.XpMultiplier),
 -- what banks later (an XP Boost bought here) added as it comes. The lobby's rewards panel (RewardsPanel) shows them
 -- again behind its Accept, which empties the inbox. A Stats button opens all the stats (StatsView), and the
--- countdown back to the lobby, over a row of choices (user 2026-11-06): Lobby (go back now), after a won run on
--- Easy or Normal a retry on the next difficulty (the leader picks it for the team, MatchRules.ATTR.Harder/Leader,
+-- countdown back to the lobby, over a row of choices (user 2026-11-06): Lobby (go back now), after a won run below
+-- the last stage the next stage (the leader picks it for the team, MatchRules.ATTR.NextStage/Leader,
 -- RequestEndChoice), after any win Endless (a placeholder for now), and after a first lost match since the tutorial
 -- Play the tutorial again (TutorialRules.ATTR.Offer).
 -- Above that, Robux buttons: Keep It for each rented form placed this run (BoostRules.ATTR.KeepIt, RequestKeepIt;
@@ -140,7 +140,7 @@ function EndScreen.start()
 	local function tutorial(): boolean
 		return state:GetAttribute(TutorialRules.MATCH_ATTR) == true
 	end
-	-- The choices row: Lobby, the harder retry and Endless, those that apply (`choices`).
+	-- The choices row: Lobby, the next stage and Endless, those that apply (`choices`).
 	local endChoice = Remotes.get("RequestEndChoice")
 	local lobbyButton = Ui.button(panel, "Lobby", "Lobby")
 	-- Pressed Lobby: the teleport takes a few seconds, so say it's on its way instead of the countdown
@@ -155,15 +155,15 @@ function EndScreen.start()
 		Ui.paint(lobbyButton, COLOR.Grey)
 		endChoice:FireServer("Lobby")
 	end)
-	local harderButton = Ui.button(panel, "Harder")
-	harderButton.Activated:Connect(function()
-		local harder = state:GetAttribute(ATTR.Harder)
+	local nextButton = Ui.button(panel, "NextStage")
+	nextButton.Activated:Connect(function()
+		local nextStage = state:GetAttribute(ATTR.NextStage)
 		if state:GetAttribute(ATTR.NextRun) ~= nil then
 			return
 		elseif state:GetAttribute(ATTR.Leader) ~= player.UserId then
-			Ui.toast(`Your party leader picks whether to retry on {harder}`)
+			Ui.toast(`Your party leader picks whether to play stage {nextStage}`)
 		else
-			endChoice:FireServer("Harder")
+			endChoice:FireServer("NextStage")
 		end
 	end)
 	-- After a first lost match: the tutorial again (TutorialRules.ATTR.Offer, set by the server once).
@@ -179,10 +179,10 @@ function EndScreen.start()
 	end)
 	local function choices(): { TextButton }
 		local list = { lobbyButton }
-		if state:GetAttribute(ATTR.Harder) ~= nil then
-			table.insert(list, harderButton)
+		if state:GetAttribute(ATTR.NextStage) ~= nil then
+			table.insert(list, nextButton)
 		end
-		-- The tutorial match has no Endless (nor a harder retry: the server offers none).
+		-- The tutorial match has no Endless (nor a next stage: the server offers none).
 		if state:GetAttribute(ATTR.Result) == "Won" and not tutorial() then
 			table.insert(list, endlessButton)
 		end
@@ -305,7 +305,7 @@ function EndScreen.start()
 	-- Banked before the phase turned Ended: show (and reveal) them now.
 	state:GetAttributeChangedSignal(ATTR.Phase):Connect(showRewards)
 	onInbox()
-	for _, name in { ATTR.Harder, ATTR.Result } do
+	for _, name in { ATTR.NextStage, ATTR.Result } do
 		state:GetAttributeChangedSignal(name):Connect(layoutResult)
 	end
 	player:GetAttributeChangedSignal(TutorialRules.ATTR.Offer):Connect(layoutResult)
@@ -370,14 +370,14 @@ function EndScreen.start()
 		detailLabel.Size = UDim2.fromOffset(lineWidth, DETAIL_HEIGHT)
 		returnLabel.Visible = not offer
 		local shown = choices()
-		for _, button in { lobbyButton, harderButton, endlessButton, tutorialButton } do
+		for _, button in { lobbyButton, nextButton, endlessButton, tutorialButton } do
 			button.Visible = not offer and table.find(shown, button) ~= nil
 		end
-		local harder = state:GetAttribute(ATTR.Harder)
+		local nextStage = state:GetAttribute(ATTR.NextStage)
 		local sending = state:GetAttribute(ATTR.NextRun)
 		local leads = state:GetAttribute(ATTR.Leader) == player.UserId
-		harderButton.Text = if sending then `Starting {sending}…` else `Retry on {harder}`
-		Ui.paint(harderButton, if leads and not sending then COLOR.Good else COLOR.Off, leads and not sending)
+		nextButton.Text = if sending then `Starting stage {sending}…` else `Try stage {nextStage}`
+		Ui.paint(nextButton, if leads and not sending then COLOR.Good else COLOR.Off, leads and not sending)
 		statsButton.Visible = not offer
 		statsButton.Text = `{Ui.key(StatsView.KEY.Name)}Stats`
 		Ui.highlight(statsButton, StatsView.isOpen())

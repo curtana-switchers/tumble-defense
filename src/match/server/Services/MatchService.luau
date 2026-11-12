@@ -10,7 +10,7 @@
 -- next build phase, which starts Config.PERK_LOCK_TIME after all have picked (MatchRules.perkLockEndsAt). In a
 -- party the rest have Config.PERK_PICK_TIME after the first pick (MatchRules.perkEndsAt; a perk product's purchase
 -- prompt adds some), then get a random thread (PerkService.autoPick) they can change in that same countdown. Everyone ready drops the build timer to 3-2-1.
--- A Survival run plays its difficulty's waves (MatchRules.waveCount; setup.difficulty) with its enemy HP. A full
+-- A Survival run plays its stage's waves (MatchRules.waveCount; setup.stage) with its enemy HP. A full
 -- boss leads every 10th wave and its Mini the wave 2 before (BossRules.waveBoss), the three bosses in order, then a
 -- random one each 10 waves (BossRules.forBlock, bossAt; BossService), announced in the build phase before (BossNext).
 -- Each build phase names what the coming wave brings in first (TutorialNew; TutorialHints shows the cards to
@@ -63,7 +63,6 @@ local Marketplace = require(ServerScriptService.Common.Marketplace)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local OfferService = require(script.Parent.OfferService)
-local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PerkService = require(script.Parent.PerkService)
 local PlayerService = require(script.Parent.PlayerService)
@@ -116,8 +115,8 @@ type Match = {
 	wave: number,
 	-- The boss of each 10-wave block (BossRules.block) picked so far (bossAt).
 	bosses: { [number]: Types.BossId },
-	-- The run's difficulty (Config.DIFFICULTIES): its waves and enemy HP.
-	difficulty: Types.DifficultyInfo,
+	-- The run's stage (Config.STAGES): its waves, lanes and enemy HP.
+	stage: number,
 	-- The team's score: each kill adds EnemyRules.killScore.
 	score: number,
 	coreHp: number,
@@ -207,7 +206,7 @@ local function refreshCounts()
 	end
 end
 
--- Sets the run's waves: the tutorial match's own, else the map's for the difficulty (training runs dropped
+-- Sets the run's waves: the tutorial match's own, else the map's for the stage (training runs dropped
 -- 2026-11-07: every Survival run is a full run, so a new player's clear earns its emblem).
 local function pickRun()
 	if range then
@@ -216,13 +215,13 @@ local function pickRun()
 	if tutorialMode then
 		match.waves = Config.TUTORIAL_MATCH.waves
 		state:SetAttribute(ATTR.WaveCount, #match.waves)
-		state:SetAttribute(ATTR.Difficulty, nil)
+		state:SetAttribute(ATTR.Stage, nil)
 		return
 	end
 	local full = SurvivalWaves[match.setup.map]
-	match.waves = table.move(full, 1, MatchRules.waveCount(match.difficulty.id, #full), 1, {})
+	match.waves = table.move(full, 1, MatchRules.waveCount(match.stage, #full), 1, {})
 	state:SetAttribute(ATTR.WaveCount, #match.waves)
-	state:SetAttribute(ATTR.Difficulty, match.difficulty.id)
+	state:SetAttribute(ATTR.Stage, match.stage)
 end
 
 -- The boss leading wave `wave`'s block (BossRules.forBlock), picked once per block.
@@ -279,10 +278,10 @@ local function prepareWave(wave: number)
 	-- Lanes open with the build time, so the team sees the new route (and the warning) before its wave.
 	if not range and not tutorialMode then
 		local total = EnemyService.spawnCount()
-		local open = MatchRules.openLanes(match.difficulty.id, wave, total)
+		local open = MatchRules.openLanes(match.stage, wave, total)
 		EnemyService.setOpenSpawns(open)
 		state:SetAttribute(ATTR.OpenLanes, open)
-		local newLane = wave > 1 and open > MatchRules.openLanes(match.difficulty.id, wave - 1, total)
+		local newLane = wave > 1 and open > MatchRules.openLanes(match.stage, wave - 1, total)
 		state:SetAttribute(ATTR.NewLane, if newLane then true else nil)
 	end
 	for _, player in match.players do
@@ -339,8 +338,8 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 			pickRun()
 		end
 		local players = #match.players
-		-- The run's difficulty sets enemy HP.
-		local hp = match.difficulty.hp
+		-- The run's stage sets enemy HP.
+		local hp = MatchRules.stage(match.stage).hp
 		local wave = match.waves[match.wave]
 		if tutorialMode then
 			-- Its own waves and HP, the rush wave's first try its rush (TutorialService.waveOf).
@@ -401,7 +400,7 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	end
 	print(`[MatchService] match ended: {result or "abandoned"} on wave {match.wave}`)
 	for _, player in match.players do
-		local run = if range then "Range" elseif tutorialMode then "TutorialMatch" else match.difficulty.id :: string
+		local run = if range then "Range" elseif tutorialMode then "TutorialMatch" else `Stage{match.stage}`
 		Analytics.event(player, "RunEnded", match.wave, { (result or "Abandoned") :: string, run })
 	end
 	state:SetAttribute(ATTR.Result, result)
@@ -416,19 +415,18 @@ function MatchService.endMatch(result: Types.MatchResult?)
 			if full
 				then {
 					map = match.setup.map,
-					difficulty = match.difficulty.id :: string,
+					stage = match.stage,
 					solo = #match.players == 1 and (party == nil or #party <= 1),
 				}
 				else nil
 		)
-		-- A won full run on Easy or Normal offers its leader a retry on the next difficulty (RequestEndChoice).
-		local index = PartyRules.difficultyIndex(match.difficulty.id)
-		local harder = Config.DIFFICULTIES[index + 1]
-		if full and result == "Won" and index > 0 and harder and #match.players > 0 then
+		-- A won full run below the last stage offers its leader the next stage (RequestEndChoice).
+		local nextStage = match.stage + 1
+		if full and result == "Won" and MatchRules.isStage(nextStage) and #match.players > 0 then
 			local leader = party and Players:GetPlayerByUserId(party[1])
 			local here = if leader and table.find(match.players, leader) then leader else match.players[1]
 			state:SetAttribute(ATTR.Leader, here.UserId)
-			state:SetAttribute(ATTR.Harder, harder.id)
+			state:SetAttribute(ATTR.NextStage, nextStage)
 		end
 		TutorialService.finish(match.players)
 		-- A player's first real match after the tutorial: lost, the end screen offers it again (once).
@@ -461,19 +459,19 @@ function MatchService.endMatch(result: Types.MatchResult?)
 		for _, player in match.players do
 			player:SetAttribute(ATTR.InMatch, nil)
 		end
-		-- A team on its way to a harder run (sendHarder) stays out of the lobby unless that teleport fails.
+		-- A team on its way to the next stage (sendNextStage) stays out of the lobby unless that teleport fails.
 		if #match.players > 0 and state:GetAttribute(ATTR.NextRun) == nil then
 			Teleport.toLobby(table.clone(match.players))
 		end
 	end)
 end
 
--- Sends the team to a new match on the same map at difficulty `id` (the end screen's harder retry), with the
+-- Sends the team to a new match on the same map at stage `stage` (the end screen's next stage), with the
 -- loadouts each brought here. Yields. Back to the end screen's countdown (or straight to the lobby, if it ran out)
 -- when the teleport doesn't start (always in Studio, which only logs it; live, a failed one also sends each player
 -- to the lobby: Main's Teleport.onFailed).
-local function sendHarder(id: Types.Difficulty)
-	state:SetAttribute(ATTR.NextRun, id)
+local function sendNextStage(stage: number)
+	state:SetAttribute(ATTR.NextRun, stage)
 	local players = table.clone(match.players)
 	local userIds = {}
 	local weapons: { [string]: Types.WeaponId } = {}
@@ -491,9 +489,9 @@ local function sendHarder(id: Types.Difficulty)
 		party = userIds,
 		weapons = weapons,
 		traps = traps,
-		difficulty = id,
+		stage = stage,
 	}
-	print(`[MatchService] retrying {match.setup.map} on {id}`)
+	print(`[MatchService] sending the team to {match.setup.map} stage {stage}`)
 	if not Teleport.toMatch(players, setup) then
 		state:SetAttribute(ATTR.NextRun, nil)
 		if now() >= match.phaseEndsAt then
@@ -837,12 +835,12 @@ function MatchService.start(setup: Types.MatchSetup)
 	range = setup.mode == "Range" or training
 	sandbox = setup.mode == "Range"
 		or (not training and not tutorialMode and RunService:IsStudio() and setup.party == nil)
-	local difficulty = MatchRules.difficulty(setup.difficulty)
+	local stage = if MatchRules.isStage(setup.stage) then setup.stage :: number else Config.DEFAULT_STAGE
 	local full = if range then {} else SurvivalWaves[setup.map]
 	assert(range or (full and #full > 0), `No Survival waves for map {setup.map}`)
 	local waves = if tutorialMode
 		then Config.TUTORIAL_MATCH.waves
-		else table.move(full, 1, MatchRules.waveCount(difficulty.id, #full), 1, {})
+		else table.move(full, 1, MatchRules.waveCount(stage, #full), 1, {})
 	match = {
 		setup = setup,
 		arena = MapService.loadArena(setup.map, Config.ARENA_ORIGIN),
@@ -852,7 +850,7 @@ function MatchService.start(setup: Types.MatchSetup)
 		waves = waves,
 		wave = 0,
 		bosses = {},
-		difficulty = difficulty,
+		stage = stage,
 		score = 0,
 		coreHp = Config.CORE_MAX_HP,
 		waveStartHp = Config.CORE_MAX_HP,
@@ -879,7 +877,7 @@ function MatchService.start(setup: Types.MatchSetup)
 	state:SetAttribute(ATTR.CoreMaxHp, Config.CORE_MAX_HP)
 	state:SetAttribute(ATTR.Score, 0)
 	state:SetAttribute(ATTR.WaveCount, #waves)
-	state:SetAttribute(ATTR.Difficulty, if range or tutorialMode then nil else difficulty.id)
+	state:SetAttribute(ATTR.Stage, if range or tutorialMode then nil else stage)
 	state:SetAttribute(ATTR.Map, setup.map)
 	state:SetAttribute(ATTR.Sandbox, sandbox)
 	state:SetAttribute(ATTR.Range, range)
@@ -1101,7 +1099,7 @@ function MatchService.start(setup: Types.MatchSetup)
 
 	RemoteService.listen(
 		"RequestEndChoice",
-		{ Validate.oneOf({ "Lobby", "Harder", "Tutorial" }) },
+		{ Validate.oneOf({ "Lobby", "NextStage", "Tutorial" }) },
 		function(player, choice)
 			if match.phase ~= "Ended" or not table.find(match.players, player) or state:GetAttribute(ATTR.NextRun) then
 				return
@@ -1124,18 +1122,17 @@ function MatchService.start(setup: Types.MatchSetup)
 				end
 				return
 			end
-			local harder = state:GetAttribute(ATTR.Harder)
-			local index = PartyRules.difficultyIndex(harder)
+			local nextStage = state:GetAttribute(ATTR.NextStage)
 			local progress = MapProgress.of(player)
 			if
 				player.UserId ~= state:GetAttribute(ATTR.Leader)
-				or index == 0
+				or not MatchRules.isStage(nextStage)
 				or not progress
-				or EmblemRules.maxDifficulty(progress, match.setup.map) < index
+				or EmblemRules.maxStage(progress, match.setup.map) < (nextStage :: number)
 			then
 				return
 			end
-			sendHarder(harder :: Types.Difficulty)
+			sendNextStage(nextStage :: number)
 		end
 	)
 

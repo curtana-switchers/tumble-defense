@@ -143,7 +143,7 @@ function Teleport.isReservedMatch(): boolean
 	return not RunService:IsStudio() and game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0
 end
 
--- The MatchSetup noted for this reserved server (by the lobby, or a match's end screen retrying harder), or nil
+-- The MatchSetup noted for this reserved server (by the lobby, or a match's end screen sending the team to the next stage), or nil
 -- when there is none or it can't be read. Yields.
 function Teleport.notedSetup(): Types.MatchSetup?
 	local ok, note = retry("Reading the setup note", function()
@@ -164,7 +164,7 @@ function Teleport.toMatch(players: { Player }, setup: Types.MatchSetup): boolean
 			table.insert(weapons, `{player.Name}: {weapon or "default"}`)
 		end
 		print(
-			`[Teleport] Studio: would send {names(players)} to a {setup.mode} match on {setup.map} ({setup.difficulty or "no difficulty"})`
+			`[Teleport] Studio: would send {names(players)} to a {setup.mode} match on {setup.map} (stage {setup.stage or "none"})`
 				.. ` ({table.concat(weapons, ", ")})`
 		)
 		return false
@@ -192,9 +192,7 @@ function Teleport.toMatch(players: { Player }, setup: Types.MatchSetup): boolean
 	local code = server.code
 	local options = Instance.new("TeleportOptions")
 	options.ReservedServerAccessCode = code
-	print(
-		`[Teleport] sending {names(players)} to a {setup.mode} match on {setup.map} ({setup.difficulty or "no difficulty"})`
-	)
+	print(`[Teleport] sending {names(players)} to a {setup.mode} match on {setup.map} (stage {setup.stage or "none"})`)
 	return send("TeleportAsync to match", Config.PLACE_IDS.Match, players, options)
 end
 

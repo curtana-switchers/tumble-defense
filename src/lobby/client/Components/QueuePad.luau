@@ -34,7 +34,7 @@ return function(pad: Instance): () -> ()
 			local progress = EmblemRules.decode(player:GetAttribute(EmblemRules.ATTR))
 			if EmblemRules.isOpen(progress, map :: string) then
 				local entry = EmblemRules.entry(progress, map :: string)
-				emblem = `{entry.cleared}:{entry.solo}`
+				emblem = `{EmblemRules.tier(entry.cleared)}:{EmblemRules.tier(entry.solo)}`
 			else
 				emblem = "Lock"
 				local opener = MapRules.get(EmblemRules.opener(map :: string))

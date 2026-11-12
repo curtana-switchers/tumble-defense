@@ -26,7 +26,7 @@ export type Saved = {
 -- One leaderboard row.
 export type Entry = { userId: number, name: string, value: number }
 
--- A "Maps" board (Config.MAP_BOARDS): ranks a player's best run on one map and difficulty by `stat`.
+-- A "Maps" board (Config.MAP_BOARDS): ranks a player's best run on one map and stage by `stat`.
 export type MapBoard = { id: string, name: string, stat: string, lowest: boolean? }
 -- A run's numbers for the map boards, by stat (Config.MAP_BOARDS `stat`); 0 or missing ones aren't ranked.
 export type MapRun = { [string]: number }
@@ -93,10 +93,13 @@ function LeaderboardRules.mapBoard(id: unknown): MapBoard?
 	return nil
 end
 
--- The key of map board `board` on `map` and `difficulty`: its attribute on FOLDER, and its store's name after
+-- Stages 1-3 keep the stores of the difficulties they replaced (Config.STAGES).
+local OLD_STAGE_NAMES = { "Easy", "Normal", "Hard" }
+
+-- The key of map board `board` on `map` and `stage`: its attribute on FOLDER, and its store's name after
 -- "Leaderboard_".
-function LeaderboardRules.mapKey(map: string, difficulty: string, board: string): string
-	return `Map_{map}_{difficulty}_{board}`
+function LeaderboardRules.mapKey(map: string, stage: number, board: string): string
+	return `Map_{map}_{OLD_STAGE_NAMES[stage] or `S{stage}`}_{board}`
 end
 
 -- Whether `value` beats `old` on `board` (higher wins, or lower for a `lowest` one; 0 or nil is no entry).

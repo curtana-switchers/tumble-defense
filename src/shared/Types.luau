@@ -28,6 +28,8 @@ export type MapInfo = {
 	title: string,
 	-- A test level (its pad in the Test Levels spoke's right bay), not one of the map spokes' maps.
 	test: boolean?,
+	-- Its group (Config.MAP_GROUPS).
+	group: MapGroup,
 	-- Its pad's colour (hex).
 	color: string,
 	-- A time of day the map always has (its own Lighting attributes set it), e.g. Night Market's "Night".
@@ -51,9 +53,13 @@ export type VariantLook = {
 	brightness: number?,
 }
 
--- A Survival difficulty (Config.DIFFICULTIES).
-export type Difficulty = "Easy" | "Normal" | "Hard"
-export type DifficultyInfo = { id: Difficulty, rounds: number, hp: number }
+-- A Survival map's group (Config.MAP_GROUPS, user 2026-11-11): easy maps have one lane, normal several, hard ones
+-- are larger with sub-cores.
+export type MapGroup = "Easy" | "Normal" | "Hard"
+-- A Survival stage (Config.STAGES, 1 to its count): the run's waves (`rounds` of the map's), enemy HP times `hp`, and
+-- when its enemy lanes open: the map's first spawn from wave `lanes[1]`, the next from the next; `rest` opens every
+-- spawn left with the last one.
+export type StageInfo = { rounds: number, hp: number, lanes: { number }, rest: boolean? }
 
 export type MatchResult = "Won" | "Lost" | "Surrendered"
 
@@ -1090,8 +1096,8 @@ export type MatchSetup = {
 	party: { number }?,
 	weapons: { [string]: WeaponId }?,
 	traps: { [string]: { DefenseId } }?,
-	-- Survival only (Config.DIFFICULTIES); nil plays Config.DEFAULT_DIFFICULTY.
-	difficulty: Difficulty?,
+	-- Survival only: the stage (Config.STAGES); nil plays Config.DEFAULT_STAGE.
+	stage: number?,
 }
 
 -- A key of Config.PERKS ("Cleave", "HairTrigger"). Plain string, like WeaponId.

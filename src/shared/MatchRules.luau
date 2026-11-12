@@ -25,11 +25,11 @@ MatchRules.STATE_FOLDER = "MatchState"
 --     when that is a Mini),
 --     TutorialNew (in a Survival run's build phase: Config.TUTORIAL_CARDS ids the coming wave brings in first,
 --     comma-joined; players below ACCOUNT_LEVEL.earlyLevels see their cards),
---     Difficulty (a Survival run's Types.Difficulty; nil in the range and in the tutorial match),
+--     Stage (a Survival run's stage, Config.STAGES; nil in the range and in the tutorial match),
 --     Map (the arena's id; MapRules.get gives a Survival map's title),
---     Harder (after a won full Survival run on Easy or Normal: the next difficulty, which the end screen offers to
---     retry on), Leader (the UserId who may pick that: the party's leader, else the first player here),
---     NextRun (the difficulty the team is being sent to, once the leader picked it)
+--     NextStage (after a won full Survival run below the last stage: the next stage, which the end screen offers to
+--     play), Leader (the UserId who may pick that: the party's leader, else the first player here),
+--     NextRun (the stage the team is being sent to, once the leader picked it)
 --   A checkpoint gate (Model tagged CheckpointGate in the arena, CheckpointService): CheckpointHp, CheckpointMaxHp,
 --     CheckpointBroken (true once it fell; it stays down for the run)
 --   Player: InMatch, Ready, SurrenderVote (true/false in the running vote, nil = not voted), BuyInDeclined
@@ -67,9 +67,9 @@ MatchRules.ATTR = table.freeze({
 	OpenLanes = "OpenLanes",
 	NewLane = "NewLane",
 	TutorialNew = "TutorialNew",
-	Difficulty = "Difficulty",
+	Stage = "Stage",
 	Map = "Map",
-	Harder = "Harder",
+	NextStage = "NextStage",
 	Leader = "Leader",
 	NextRun = "NextRun",
 	BuyInDeclined = "BuyInDeclined",
@@ -79,19 +79,26 @@ MatchRules.ATTR = table.freeze({
 })
 
 -- The build phase ends early when there is at least one player and all of them are ready.
--- How many of a map's `total` enemy spawns are open on wave `wave` at difficulty `id` (Config.LANE_WAVES).
-function MatchRules.openLanes(id: string, wave: number, total: number): number
-	local lanes = (Config.LANE_WAVES :: any)[id]
-	if not lanes then
-		return total
-	end
+-- Whether `value` is a stage (a whole number from 1 to #Config.STAGES).
+function MatchRules.isStage(value: unknown): boolean
+	return type(value) == "number" and value == math.floor(value) and value >= 1 and value <= #Config.STAGES
+end
+
+-- Stage `stage`'s Config.STAGES entry; anything else gets Config.DEFAULT_STAGE's.
+function MatchRules.stage(stage: unknown): Types.StageInfo
+	return Config.STAGES[if MatchRules.isStage(stage) then stage :: number else Config.DEFAULT_STAGE]
+end
+
+-- How many of a map's `total` enemy spawns are open on wave `wave` of stage `stage` (Config.STAGES `lanes`).
+function MatchRules.openLanes(stage: number, wave: number, total: number): number
+	local info = MatchRules.stage(stage)
 	local count = 0
-	for _, at in lanes.waves do
+	for _, at in info.lanes do
 		if wave >= at then
 			count += 1
 		end
 	end
-	if lanes.rest and count == #lanes.waves then
+	if info.rest and count == #info.lanes then
 		return total
 	end
 	return math.min(count, total)
@@ -185,28 +192,9 @@ function MatchRules.buyInEndsAt(
 	return endsAt
 end
 
-local DIFFICULTY_IDS = {}
-for _, info in Config.DIFFICULTIES do
-	table.insert(DIFFICULTY_IDS, info.id)
-end
-MatchRules.DIFFICULTY_IDS = table.freeze(DIFFICULTY_IDS)
-
--- Difficulty `id`'s Config.DIFFICULTIES entry; anything else gets Config.DEFAULT_DIFFICULTY's.
-function MatchRules.difficulty(id: unknown): Types.DifficultyInfo
-	local fallback = Config.DIFFICULTIES[1]
-	for _, info in Config.DIFFICULTIES do
-		if info.id == id then
-			return info
-		elseif info.id == Config.DEFAULT_DIFFICULTY then
-			fallback = info
-		end
-	end
-	return fallback
-end
-
--- The waves a run on difficulty `id` plays of a map with `mapWaves`: its `rounds`, at most every wave the map has.
-function MatchRules.waveCount(id: unknown, mapWaves: number): number
-	return math.min(MatchRules.difficulty(id).rounds, mapWaves)
+-- The waves a run on stage `stage` plays of a map with `mapWaves`: its `rounds`, at most every wave the map has.
+function MatchRules.waveCount(stage: unknown, mapWaves: number): number
+	return math.min(MatchRules.stage(stage).rounds, mapWaves)
 end
 
 local isSetup = Validate.struct({
@@ -223,14 +211,14 @@ local isSetup = Validate.struct({
 			Config.SURVIVAL_MAX_PLAYERS
 		)
 	),
-	difficulty = Validate.optional(Validate.oneOf(DIFFICULTY_IDS)),
+	stage = Validate.optional(Validate.integer(1, #Config.STAGES)),
 })
 
 -- A reserved server's setup note (Common.Teleport), as a fresh MatchSetup, or nil unless it is one the lobby could
 -- have written: a known mode and its map (the test range and training only on Config.RANGE_MAP, the tutorial solo on
 -- Config.TUTORIAL_MATCH.map, Survival on a MapRules map), a party of 1 to
 -- SURVIVAL_MAX_PLAYERS user ids, a weapon and up to Config.LOADOUT_SLOTS different traps each (locked ones too: the
--- match checks them against each player's unlocks, LoadoutService.checkUnlocks), and a known difficulty, if any.
+-- match checks them against each player's unlocks, LoadoutService.checkUnlocks), and a stage, if any.
 function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 	if not isSetup(data) then
 		return nil
@@ -241,7 +229,7 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 		party: { number },
 		weapons: { [string]: Types.WeaponId }?,
 		traps: { [string]: { Types.DefenseId } }?,
-		difficulty: Types.Difficulty?,
+		stage: number?,
 	}
 	local mapOk = if raw.mode == "Range" or raw.mode == "Training"
 		then raw.map == Config.RANGE_MAP
@@ -266,7 +254,7 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 		party = table.clone(raw.party),
 		weapons = raw.weapons and table.clone(raw.weapons),
 		traps = traps,
-		difficulty = raw.difficulty,
+		stage = raw.stage,
 	}
 end
 

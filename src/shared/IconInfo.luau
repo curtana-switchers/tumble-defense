@@ -103,7 +103,7 @@ local INFO: { [string]: Info } = {
 	Emote = { name = "Emotes", text = "Your emote wheel: wave, cheer, dance and more" },
 	Calendar = { name = "Daily", text = "Today's goals and your login streak" },
 	Season = { name = "Season", text = "The season pass: tiers of rewards, free and paid, and this week's goals" },
-	Map = { name = "Maps", text = "The Survival maps: clear one on any difficulty to open the next" },
+	Map = { name = "Maps", text = "The Survival maps: clear stage 1 of one to open the next" },
 	EmblemBronze = {
 		name = "Bronze emblem",
 		text = "You cleared this map on Easy: the next map and this one's Normal open",

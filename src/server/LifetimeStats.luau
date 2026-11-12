@@ -84,21 +84,18 @@ function LifetimeStats.start(show: boolean)
 		end
 	end)
 	if show then
-		local maps, difficulties, boards = {}, {}, {}
+		local maps, boards = {}, {}
 		for _, info in MapRules.campaign() do
 			table.insert(maps, info.id)
-		end
-		for _, difficulty in Config.DIFFICULTIES do
-			table.insert(difficulties, difficulty.id :: string)
 		end
 		for _, board in Config.MAP_BOARDS do
 			table.insert(boards, board.id)
 		end
 		RemoteService.listen(
 			"RequestMapBoard",
-			{ Validate.oneOf(maps), Validate.oneOf(difficulties), Validate.oneOf(boards) },
-			function(_player, map, difficulty, board)
-				Leaderboards.showMap(map :: string, difficulty :: string, board :: string)
+			{ Validate.oneOf(maps), Validate.integer(1, #Config.STAGES), Validate.oneOf(boards) },
+			function(_player, map, stage, board)
+				Leaderboards.showMap(map :: string, stage :: number, board :: string)
 			end
 		)
 	end

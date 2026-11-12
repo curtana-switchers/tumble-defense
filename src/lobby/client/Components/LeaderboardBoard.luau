@@ -3,7 +3,7 @@
 -- on two posts under a brass trim, with a SurfaceGui (in PlayerGui, so its buttons take clicks and taps). Tabs for
 -- the categories (Config.LEADERBOARD_CATEGORIES), then for the boards in the picked one, then the picked board's
 -- top entries (LeaderboardRules, read from the attributes on ReplicatedStorage's LeaderboardRules.FOLDER), your
--- own row in gold. The "Maps" category instead picks a campaign map (tap it for the next), a difficulty and a
+-- own row in gold. The "Maps" category instead picks a campaign map (tap it for the next), a stage (- and +) and a
 -- Config.MAP_BOARDS board on two rows, asks the server to read it (RequestMapBoard, again every MAP_POLL seconds
 -- while shown) and shows its attribute (LeaderboardRules.mapKey).
 local Players = game:GetService("Players")
@@ -28,7 +28,7 @@ local VALUE_WIDTH = 110
 local MAX_DISTANCE = 60
 local MAPS = "Maps"
 local MAP_POLL = 30
--- The Maps tab's map button's share of its row (the difficulties share the rest).
+-- The Maps tab's map button's share of its row (the stage picker has the rest).
 local MAP_SHARE = 0.4
 
 local function part(
@@ -115,7 +115,7 @@ return function(marker: Instance): () -> ()
 	boardRow.Name = "Boards"
 	boardRow.Position = UDim2.fromOffset(Ui.PAD, 30 + 2 * Ui.PAD + TAB_HEIGHT + Ui.GAP)
 	boardRow.Parent = gui
-	-- The Maps tab's stat tabs, under its map and difficulty row.
+	-- The Maps tab's stat tabs, under its map and stage row.
 	local statRow = categoryRow:Clone()
 	statRow.Name = "MapBoards"
 	statRow.Position = UDim2.fromOffset(Ui.PAD, 30 + 2 * Ui.PAD + 2 * (TAB_HEIGHT + Ui.GAP))
@@ -161,10 +161,10 @@ return function(marker: Instance): () -> ()
 	local folder: Instance? = nil
 	local categoryButtons: { [string]: TextButton } = {}
 	local boardButtons: { TextButton } = {}
-	-- The Maps tab's picks: the campaign map (by index), the difficulty and the board.
+	-- The Maps tab's picks: the campaign map (by index), the stage and the board.
 	local campaign = MapRules.campaign()
 	local mapIndex = 1
-	local difficulty = Config.DEFAULT_DIFFICULTY :: string
+	local stage = Config.DEFAULT_STAGE
 	local mapBoard = Config.MAP_BOARDS[1]
 	local remote = Remotes.get("RequestMapBoard")
 
@@ -174,12 +174,12 @@ return function(marker: Instance): () -> ()
 		if category ~= MAPS or not info then
 			return nil
 		end
-		return LeaderboardRules.mapKey(info.id, difficulty, mapBoard.id)
+		return LeaderboardRules.mapKey(info.id, stage, mapBoard.id)
 	end
 	local function askMap()
 		local info = campaign[mapIndex]
 		if category == MAPS and info then
-			remote:FireServer(info.id, difficulty, mapBoard.id)
+			remote:FireServer(info.id, stage, mapBoard.id)
 		end
 	end
 
@@ -196,11 +196,11 @@ return function(marker: Instance): () -> ()
 		local board = if category == MAPS then nil else current()
 		local key = mapKey()
 		for _, button in boardButtons do
-			local on = if category == MAPS
-				then button.Name == difficulty or button.Name == mapBoard.id or button.Name == "Map"
-				else board ~= nil and button.Name == board.id
-			Ui.highlight(button, on and button.Name ~= "Map")
-			Ui.paint(button, if button.Name == "Map" then COLOR.Blue elseif on then COLOR.Good else COLOR.WoodLight)
+			-- The map and stage are picks, not tabs: always blue, never rimmed.
+			local pick = category == MAPS and (button.Name == "Map" or button.Name == "Stage")
+			local on = if category == MAPS then button.Name == mapBoard.id else board ~= nil and button.Name == board.id
+			Ui.highlight(button, on)
+			Ui.paint(button, if pick then COLOR.Blue elseif on then COLOR.Good else COLOR.WoodLight)
 		end
 		local shown = key or (board and board.id)
 		local entries = if shown and folder then LeaderboardRules.decode(folder:GetAttribute(shown)) else {}
@@ -236,7 +236,7 @@ return function(marker: Instance): () -> ()
 		end
 		table.clear(boardButtons)
 		if category == MAPS then
-			-- The map (tap for the next) and the difficulties on one row, the boards on the next.
+			-- The map (tap for the next) and the stage (- and +) on one row, the boards on the next.
 			local rowWidth = width - 2 * Ui.PAD
 			local mapWidth = math.floor(rowWidth * MAP_SHARE)
 			local info = campaign[mapIndex]
@@ -251,14 +251,27 @@ return function(marker: Instance): () -> ()
 			end)
 			table.insert(boardButtons, mapButton)
 			local rest = rowWidth - mapWidth - Ui.GAP
-			for i, info2 in Config.DIFFICULTIES do
-				local button = Ui.button(boardRow, info2.id, info2.id, "Small")
-				Ui.placeInRow(button, rest, i, #Config.DIFFICULTIES, 0, TAB_HEIGHT)
-				button.Position += UDim2.fromOffset(mapWidth + Ui.GAP, 0)
+			local steps: { { name: string, text: string, change: number } } = {
+				{ name = "StageDown", text = "-", change = -1 },
+				{ name = "Stage", text = `Stage {stage}`, change = 0 },
+				{ name = "StageUp", text = "+", change = 1 },
+			}
+			local stepWidth = TAB_HEIGHT * 1.5
+			-- Lined up with the stat tabs below (Ui.placeInRow's padding).
+			local x = Ui.PAD + mapWidth + Ui.GAP
+			for _, step in steps do
+				local name, text, change = step.name, step.text, step.change
+				local each = if change == 0 then rest - 2 * Ui.PAD - 2 * (stepWidth + Ui.GAP) else stepWidth
+				local button = Ui.button(boardRow, name, text, "Small")
+				button.Position = UDim2.fromOffset(x, 0)
+				button.Size = UDim2.fromOffset(each, TAB_HEIGHT)
+				x += each + Ui.GAP
 				button.Activated:Connect(function()
-					difficulty = info2.id
-					askMap()
-					refresh()
+					local wanted = math.clamp(stage + change, 1, #Config.STAGES)
+					if wanted ~= stage then
+						stage = wanted
+						layoutBoards()
+					end
 				end)
 				table.insert(boardButtons, button)
 			end

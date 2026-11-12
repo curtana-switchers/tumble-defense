@@ -6,7 +6,7 @@
 -- seconds into an attribute per board id on ReplicatedStorage's LeaderboardRules.FOLDER (LeaderboardBoard draws
 -- them). Studio never touches the live boards: they live in memory (this server's players only), or, with the
 -- Workspace attribute StudioSaves on, in separate Studio stores.
--- The "Maps" boards (Config.MAP_BOARDS, one store per map, difficulty and board) keep each player's best run:
+-- The "Maps" boards (Config.MAP_BOARDS, one store per map, stage and board) keep each player's best run:
 -- `submitRun` raises a player's entry where a run beats it (an UpdateAsync, so no profile copy is needed). The
 -- lobby reads one only when a client shows it (RequestMapBoard), at most once per Config.LEADERBOARD.refresh, into
 -- the folder attribute LeaderboardRules.mapKey.
@@ -139,8 +139,8 @@ local function storeFor(key: string, lowest: boolean?): Store
 	return store
 end
 
--- Raises `player`'s entries on `map`'s `difficulty` boards to `run`'s numbers where they beat them. Doesn't yield.
-function Leaderboards.submitRun(player: Player, map: string, difficulty: string, run: LeaderboardRules.MapRun)
+-- Raises `player`'s entries on `map`'s `stage` boards to `run`'s numbers where they beat them. Doesn't yield.
+function Leaderboards.submitRun(player: Player, map: string, stage: number, run: LeaderboardRules.MapRun)
 	if not started or player.UserId <= 0 then
 		return
 	end
@@ -148,7 +148,7 @@ function Leaderboards.submitRun(player: Player, map: string, difficulty: string,
 	for _, board in Config.MAP_BOARDS do
 		local value = math.floor(run[board.stat] or 0)
 		if value > 0 then
-			local key = LeaderboardRules.mapKey(map, difficulty, board.id)
+			local key = LeaderboardRules.mapKey(map, stage, board.id)
 			task.spawn(function()
 				-- Making the store can fail too (a bad name): a board never stops the run's banking.
 				local ok, problem = pcall(function()
@@ -209,14 +209,14 @@ local function refresh(folder: Folder)
 	end
 end
 
--- Lobby: a client shows map board `boardId` on `map` and `difficulty`; reads it unless it was read lately.
-function Leaderboards.showMap(map: string, difficulty: string, boardId: string)
+-- Lobby: a client shows map board `boardId` on `map` and `stage`; reads it unless it was read lately.
+function Leaderboards.showMap(map: string, stage: number, boardId: string)
 	local board = LeaderboardRules.mapBoard(boardId)
 	local folder = mapFolder
 	if not board or not folder then
 		return
 	end
-	local key = LeaderboardRules.mapKey(map, difficulty, board.id)
+	local key = LeaderboardRules.mapKey(map, stage, board.id)
 	local wait = if memory then 5 else Config.LEADERBOARD.refresh
 	local last = mapRead[key]
 	if last and os.clock() - last < wait then

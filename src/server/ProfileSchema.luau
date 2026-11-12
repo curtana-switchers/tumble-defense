@@ -83,8 +83,9 @@ export type Data = {
 	},
 	-- Banked run rewards not accepted yet (Common.RewardInbox, RewardRules), shown on the end screen or in the lobby.
 	rewards: RewardRules.Inbox,
-	-- Map progress (Common.MapProgress, EmblemRules): per campaign map, the hardest difficulty cleared and cleared
-	-- solo; maps with no clear left out.
+	-- Map progress (Common.MapProgress, EmblemRules): per campaign map, the highest stage cleared and cleared solo
+	-- (Config.STAGES; before 0.6 these were Easy/Normal/Hard as 1-3, which are stages 1-3 now); maps with no clear
+	-- left out.
 	maps: { [string]: { cleared: number, solo: number } },
 	-- The tutorial match (TutorialRules, Common.TutorialFlag): 0 = not played (the lobby sends them to it), 1 =
 	-- finished or skipped, 2 = their first match after it is done (the end screen's offer to replay it is used up).

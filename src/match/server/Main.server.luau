@@ -30,7 +30,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Version = require(ReplicatedStorage.Shared.Version)
 
 -- A player who can't get back to the lobby has nowhere to go on this server. One whose teleport to another match
--- failed (the end screen's harder retry or tutorial) goes to the lobby instead.
+-- failed (the end screen's next stage or tutorial) goes to the lobby instead.
 Teleport.onFailed(function(player, toLobby)
 	if toLobby then
 		player:Kick("Couldn't get back to the lobby. Please rejoin Tumble Defense.")
@@ -57,17 +57,17 @@ if not RunService:IsStudio() and not Teleport.isReservedMatch() then
 end
 
 -- Studio: a TestMap attribute (a Survival map id) on Workspace picks the map, TestRange (true) runs the test range
--- instead, TestTutorial (true) the tutorial match, TestTraining (true) training, TestDifficulty (a Config.DIFFICULTIES
--- id) the difficulty (STUDIO_STATE).
+-- instead, TestTutorial (true) the tutorial match, TestTraining (true) training, TestStage (a Config.STAGES
+-- number) the stage (STUDIO_STATE).
 local testMap = workspace:GetAttribute("TestMap")
 local studioMap = if RunService:IsStudio() and MapRules.isSurvival(testMap)
 	then testMap :: string
 	else Config.SURVIVAL_MAP
-local testDifficulty = workspace:GetAttribute("TestDifficulty")
-local studioDifficulty: Types.Difficulty? = if RunService:IsStudio() and typeof(testDifficulty) == "string"
-	then MatchRules.difficulty(testDifficulty).id
+local testStage = workspace:GetAttribute("TestStage")
+local studioStage: number? = if RunService:IsStudio() and MatchRules.isStage(testStage)
+	then testStage :: number
 	else nil
-local setup: Types.MatchSetup = { mode = "Survival", map = studioMap, party = nil, difficulty = studioDifficulty }
+local setup: Types.MatchSetup = { mode = "Survival", map = studioMap, party = nil, stage = studioStage }
 if RunService:IsStudio() and workspace:GetAttribute("TestRange") == true then
 	setup = { mode = "Range", map = Config.RANGE_MAP, party = nil }
 elseif RunService:IsStudio() and workspace:GetAttribute("TestTutorial") == true then
@@ -117,6 +117,6 @@ if components then
 	Binder.bindFolder(components)
 end
 
--- Only a Survival run has a difficulty.
-local difficultyText = if setup.mode == "Survival" then ", " .. (setup.difficulty or Config.DEFAULT_DIFFICULTY) else ""
-print(`[Server] Tumble Defense match {Version} started ({setup.mode} on {setup.map}{difficultyText})`)
+-- Only a Survival run has a stage.
+local stageText = if setup.mode == "Survival" then `, stage {setup.stage or Config.DEFAULT_STAGE}` else ""
+print(`[Server] Tumble Defense match {Version} started ({setup.mode} on {setup.map}{stageText})`)

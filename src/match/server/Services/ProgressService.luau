@@ -13,7 +13,7 @@
 -- the end each player gets the rented forms they may keep (BoostRules.ATTR.KeepIt, Common.KeepIt). A won full run
 -- (not a tutorial one) earns each player its map's emblem pieces (Common.MapProgress), their one-off Cogs banked
 -- with the run's and named in the player attribute EMBLEM_ATTR for the end screen; every full run's numbers go to
--- its map and difficulty's "Maps" leaderboards (Leaderboards.submitRun).
+-- its map and stage's "Maps" leaderboards (Leaderboards.submitRun).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -27,7 +27,6 @@ local Cosmetics = require(ServerScriptService.Common.Cosmetics)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local Leaderboards = require(ServerScriptService.Common.Leaderboards)
 local MapProgress = require(ServerScriptService.Common.MapProgress)
-local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 local DailyGoals = require(ServerScriptService.Common.DailyGoals)
 local SeasonPass = require(ServerScriptService.Common.SeasonPass)
 local FormLevels = require(ServerScriptService.Common.FormLevels)
@@ -48,8 +47,8 @@ local XpBoosts = require(ServerScriptService.Common.XpBoosts)
 
 local ProgressService = {}
 
--- A finished full run, for map progress and the map boards: its map, difficulty and whether one player played it.
-export type Run = { map: string, difficulty: string, solo: boolean }
+-- A finished full run, for map progress and the map boards: its map, stage and whether one player played it.
+export type Run = { map: string, stage: number, solo: boolean }
 
 -- The player attribute naming the emblem pieces a won run just earned (EmblemRules.describe; nil for none).
 ProgressService.EMBLEM_ATTR = "EmblemEarned"
@@ -273,13 +272,12 @@ end
 function ProgressService.finish(players: { Player }, won: boolean, run: Run?)
 	for _, player in players do
 		if enabled and run then
-			local level = PartyRules.difficultyIndex(run.difficulty)
-			local pieces = if won then MapProgress.earn(player, run.map, level, run.solo) else {}
+			local pieces = if won then MapProgress.earn(player, run.map, run.stage, run.solo) else {}
 			if #pieces > 0 then
 				emblemCogs[player.UserId] = EmblemRules.bonus(pieces)
 				player:SetAttribute(ProgressService.EMBLEM_ATTR, EmblemRules.describe(pieces))
 			end
-			Leaderboards.submitRun(player, run.map, run.difficulty, mapRun(player, won))
+			Leaderboards.submitRun(player, run.map, run.stage, mapRun(player, won))
 		end
 		ProgressService.bank(player, won)
 		local record, unlocks = StatsService.record(player.UserId), Unlocks.of(player)

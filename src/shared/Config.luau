@@ -42,19 +42,11 @@ Config.GRID_CELL_SIZE = 4
 Config.BUILD_TIME = 3
 -- Seconds a sold defense takes to come down (doing nothing, still in place; the refund comes at the end).
 Config.SELL_TIME = 1.5
--- When each difficulty's enemy lanes open (user 2026-11-08), by wave: the map's first spawn from the first entry, the
--- next from the next. `rest`: the last entry opens every spawn left. Lanes are EnemySpawn markers in name order, so a
--- map names them in the order they should open.
-Config.LANE_WAVES = table.freeze({
-	Easy = table.freeze({ waves = table.freeze({ 1 }) }),
-	Normal = table.freeze({ waves = table.freeze({ 1, 8 }) }),
-	Hard = table.freeze({ waves = table.freeze({ 1, 8, 16 }), rest = true }),
-})
 -- The map Studio Play runs (a Workspace TestMap attribute picks another, STUDIO_STATE).
 Config.SURVIVAL_MAP = "TinkersKeep"
 -- Every map a Survival match can be on (MapRules; ROBLOX.md, Maps, says how to add one). `id` names its model in
 -- the match place's ServerStorage.Maps (a file in maps/ or a builder in MapBuilders) and its waves in SurvivalWaves;
--- `title` is its pad's sign and party card, `color` its pad's colour.
+-- `title` is its pad's sign and party card, `group` its MAP_GROUPS group, `color` its pad's colour.
 -- A `test` map's pad stands in the Test Levels spoke's right bay; the others, in list order (the unlock order), fill
 -- the map spokes' pad slots (MAP_SPOKES, MAP_PADS each): the first spoke's first slot, its second, and so on.
 Config.SURVIVAL_MAPS = table.freeze({
@@ -62,26 +54,33 @@ Config.SURVIVAL_MAPS = table.freeze({
 		id = "TinkersKeep",
 		title = "TINKER'S KEEP",
 		test = true,
+		group = "Normal",
 		color = "4DD966",
 	} :: Types.MapInfo),
 	table.freeze({
 		id = "CastleKeep",
 		title = "CASTLE KEEP",
+		group = "Normal",
 		color = "C84B4B",
 	} :: Types.MapInfo),
 	table.freeze({
 		id = "CathedralGardens",
 		title = "CATHEDRAL GARDENS",
+		group = "Hard",
 		color = "6A8CD8",
 		scenery = "Spooky",
 	} :: Types.MapInfo),
 	table.freeze({
 		id = "NightMarket",
 		title = "NIGHT MARKET",
+		group = "Normal",
 		color = "E89A3C",
 		time = "Night",
 	} :: Types.MapInfo),
 } :: { Types.MapInfo })
+-- The map groups (user 2026-11-11, DESIGN: Maps and progression): 12 maps in 3 groups of 4 in time; easy maps have
+-- one lane, normal several, hard ones are larger with sub-cores.
+Config.MAP_GROUPS = table.freeze({ "Easy", "Normal", "Hard" } :: { Types.MapGroup })
 -- The lobby's map spokes in slot order, and the pad slots in each (DESIGN: Maps and progression).
 Config.MAP_SPOKES = table.freeze({ "Map1", "Map2", "Map3" })
 Config.MAP_PADS = 4
@@ -182,20 +181,32 @@ Config.WAVE_HP = table.freeze({
 	2.92,
 	3, -- 21-30
 })
--- The Survival difficulties (DESIGN: Maps and progression; MatchRules.waveCount): each plays the map's first `rounds`
--- waves (so it ends on a boss) with every enemy's max HP times `hp`, on top of WAVE_HP and TEAM_SCALE. In pick order;
--- a party (PartyRules) and a MatchSetup without one play DEFAULT_DIFFICULTY.
-Config.DIFFICULTIES = table.freeze({
-	{ id = "Easy" :: Types.Difficulty, rounds = 10, hp = 0.8 },
-	{ id = "Normal" :: Types.Difficulty, rounds = 20, hp = 1 },
-	{ id = "Hard" :: Types.Difficulty, rounds = 30, hp = 1.2 },
-} :: { Types.DifficultyInfo })
-Config.DEFAULT_DIFFICULTY = "Normal" :: Types.Difficulty
--- Map progress (DESIGN: Maps and progression; EmblemRules, Common.MapProgress): clearing difficulty `open` (by its
--- place in DIFFICULTIES: Easy) opens the next campaign map; a map opens on Easy, and each clear opens the next
--- difficulty (Normal, then Hard; user 2026-11-06). The first time a player earns each emblem tier (by difficulty:
--- bronze, silver, gold) it pays `bonus` Cogs, and each new crown colour (the hardest solo clear) `crown` Cogs
--- (user 2026-11-06).
+-- The Survival stages, 1 to 10 per map (DESIGN: Maps and progression; MatchRules.stage, Types.StageInfo; user
+-- 2026-11-11, replacing Easy/Normal/Hard): each plays the map's first `rounds` waves (so it ends on a boss) with
+-- every enemy's max HP times `hp`, on top of WAVE_HP and TEAM_SCALE, its lanes opening at `lanes`' waves (lanes are
+-- EnemySpawn markers in name order, so a map names them in the order they should open). Stages 1-3 are the old Easy,
+-- Normal and Hard, so old clears carry over as stages 1-3 (user 2026-11-12). Placeholder past that until the stage
+-- waves task (ROADMAP M6) sets rounds by map group and the stage scaling. A party (PartyRules) starts on its
+-- leader's newest open stage; a MatchSetup without one plays DEFAULT_STAGE.
+local STAGES: { Types.StageInfo } = {
+	{ rounds = 10, hp = 0.8, lanes = { 1 } },
+	{ rounds = 20, hp = 1, lanes = { 1, 8 } },
+	{ rounds = 30, hp = 1.2, lanes = { 1, 8, 16 }, rest = true },
+}
+for stage = 4, 10 do
+	table.insert(STAGES, { rounds = 30, hp = (9 + stage) / 10, lanes = { 1, 8, 16 }, rest = true })
+end
+for _, info in STAGES do
+	table.freeze(info.lanes)
+	table.freeze(info)
+end
+Config.STAGES = table.freeze(STAGES)
+Config.DEFAULT_STAGE = 1
+-- Map progress (DESIGN: Maps and progression; EmblemRules, Common.MapProgress): clearing stage `open` opens the next
+-- campaign map; a map opens on stage 1, and each clear opens the next stage. Until the emblem task spreads the tiers
+-- over 10 stages (ROADMAP M6), stage 1 earns the bronze tier, 2 silver and 3 or higher gold (EmblemRules.tier). The
+-- first time a player earns each emblem tier it pays `bonus` Cogs, and each new crown colour (the hardest solo clear)
+-- `crown` Cogs (user 2026-11-06).
 Config.EMBLEMS = table.freeze({
 	open = 1,
 	bonus = table.freeze({ 100, 250, 500 }),
@@ -3772,9 +3783,9 @@ Config.WEEKLY_GOALS = table.freeze({
 -- key) and sits in a `category` (LEADERBOARD_CATEGORIES, the lobby board's tabs, in this order). `id` names its
 -- OrderedDataStore, so renaming one starts it over.
 Config.LEADERBOARD_CATEGORIES = table.freeze({ "Runs", "Combat", "Account", "Maps" }) :: { string }
--- The "Maps" tab's boards (LeaderboardRules.mapBoard): one set per campaign map and difficulty, each ranking a
+-- The "Maps" tab's boards (LeaderboardRules.mapBoard): one set per campaign map and stage, each ranking a
 -- player's best single run there by `stat` (a run's score, their own kills and damage, or a won run's seconds,
--- `lowest` first). `id` names its OrderedDataStore with the map and difficulty, so renaming one starts it over.
+-- `lowest` first). `id` names its OrderedDataStore with the map and stage, so renaming one starts it over.
 -- Read when someone shows them, at most once per LEADERBOARD.refresh.
 Config.MAP_BOARDS = table.freeze({
 	table.freeze({ id = "Score", name = "Best Score", stat = "score" }),

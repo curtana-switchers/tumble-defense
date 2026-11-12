@@ -1,18 +1,17 @@
 --!strict
 -- Map progress and emblems (DESIGN: Maps and progression; Config.EMBLEMS). Pure logic, testable through MCP. A
--- player's progress holds, per campaign map, the hardest difficulty they cleared (`cleared`) and the hardest they
--- cleared solo (`solo`), each by its place in Config.DIFFICULTIES (0 for none). That is their emblem: `cleared`
--- its tier (bronze shield, silver with a sword, gold with crossed swords), `solo` its crown's colour. The first
--- campaign map is open; any clear opens the next map, and a map opens on Easy, each clear opening the next
--- difficulty. Test maps are always open with every
--- difficulty and earn nothing. The server (Common.MapProgress) saves it in the profile's `maps` and mirrors it to
+-- player's progress holds, per campaign map, the highest stage they cleared (`cleared`) and the highest they
+-- cleared solo (`solo`), each a Config.STAGES stage (0 for none; old Easy/Normal/Hard clears are stages 1-3). That
+-- is their emblem: `cleared` gives its tier (`tier`: bronze shield, silver with a sword, gold with crossed swords),
+-- `solo` its crown's colour. The first campaign map is open; a stage 1 clear opens the next map, and a map opens on
+-- stage 1, each clear opening the next stage. Test maps are always open with every stage and earn nothing. The server (Common.MapProgress) saves it in the profile's `maps` and mirrors it to
 -- the player attribute ATTR (`encode`).
 local Config = require(script.Parent.Config)
 local MapRules = require(script.Parent.MapRules)
 
 export type Entry = { cleared: number, solo: number }
 export type Progress = { [string]: Entry }
--- A newly earned emblem piece: its tier or its crown, at `level` (1 bronze, 2 silver, 3 gold).
+-- A newly earned emblem piece: its tier or its crown, at `level` (1 bronze, 2 silver, 3 gold; EmblemRules.tier).
 export type Piece = { kind: "Tier" | "Crown", level: number }
 
 local EmblemRules = {}
@@ -30,13 +29,19 @@ local function campaignIndex(map: string): number?
 	return nil
 end
 
+-- The emblem tier (or crown colour) a clear of stage `stage` shows: 0 for none, else its METALS level. Placeholder
+-- until the emblem task spreads the tiers over 10 stages (ROADMAP M6): stage 1 bronze, 2 silver, 3 and up gold.
+function EmblemRules.tier(stage: number): number
+	return math.clamp(stage, 0, #EmblemRules.METALS)
+end
+
 -- `map`'s entry in `progress` (zeros when it has none).
 function EmblemRules.entry(progress: Progress, map: string): Entry
 	return progress[map] or { cleared = 0, solo = 0 }
 end
 
 -- Whether `progress` opens `map`: a test map, the first campaign map, or one whose previous map was cleared on
--- Config.EMBLEMS.open or harder.
+-- stage Config.EMBLEMS.open or higher.
 function EmblemRules.isOpen(progress: Progress, map: string): boolean
 	local info = MapRules.get(map)
 	if not info then
@@ -59,37 +64,36 @@ function EmblemRules.opener(map: string): string?
 	return if index and index > 1 then MapRules.campaign()[index - 1].id else nil
 end
 
--- The hardest difficulty (its place in Config.DIFFICULTIES) `progress` lets a party on `map` pick: 0 when the map
--- is closed, every one on a test map, else the one after the hardest cleared (Easy first, then Normal, then Hard).
-function EmblemRules.maxDifficulty(progress: Progress, map: string): number
+-- The highest stage `progress` lets a party on `map` pick: 0 when the map is closed, every one on a test map, else the
+-- one after the highest cleared.
+function EmblemRules.maxStage(progress: Progress, map: string): number
 	if not EmblemRules.isOpen(progress, map) then
 		return 0
 	end
 	local info = MapRules.get(map) :: any
 	if info.test then
-		return #Config.DIFFICULTIES
+		return #Config.STAGES
 	end
-	return math.min(EmblemRules.entry(progress, map).cleared + 1, #Config.DIFFICULTIES)
+	return math.min(EmblemRules.entry(progress, map).cleared + 1, #Config.STAGES)
 end
 
--- Records a clear of `map` on difficulty `level` (its place in Config.DIFFICULTIES), `solo` when one player played
--- it, into `progress`. Returns the new pieces (nothing for a test map or an unknown one). Clearing a harder
--- difficulty earns every tier up to it.
-function EmblemRules.earn(progress: Progress, map: string, level: number, solo: boolean): { Piece }
+-- Records a clear of `map` on stage `stage`, `solo` when one player played it, into `progress`. Returns the new
+-- pieces (nothing for a test map or an unknown one). Clearing a higher stage earns every tier up to its own.
+function EmblemRules.earn(progress: Progress, map: string, stage: number, solo: boolean): { Piece }
 	local pieces: { Piece } = {}
-	if not campaignIndex(map) or level < 1 or level > #Config.DIFFICULTIES then
+	if not campaignIndex(map) or stage < 1 or stage > #Config.STAGES or stage ~= math.floor(stage) then
 		return pieces
 	end
 	local entry = table.clone(EmblemRules.entry(progress, map))
-	for tier = entry.cleared + 1, level do
+	for tier = EmblemRules.tier(entry.cleared) + 1, EmblemRules.tier(stage) do
 		table.insert(pieces, { kind = "Tier", level = tier })
 	end
-	entry.cleared = math.max(entry.cleared, level)
+	entry.cleared = math.max(entry.cleared, stage)
 	if solo then
-		for crown = entry.solo + 1, level do
+		for crown = EmblemRules.tier(entry.solo) + 1, EmblemRules.tier(stage) do
 			table.insert(pieces, { kind = "Crown", level = crown })
 		end
-		entry.solo = math.max(entry.solo, level)
+		entry.solo = math.max(entry.solo, stage)
 	end
 	progress[map] = entry
 	return pieces
@@ -112,7 +116,7 @@ function EmblemRules.clean(progress: unknown): Progress
 	if type(progress) ~= "table" then
 		return result
 	end
-	local top = #Config.DIFFICULTIES
+	local top = #Config.STAGES
 	for map, entry in progress :: { [any]: any } do
 		if type(map) == "string" and campaignIndex(map) and type(entry) == "table" then
 			local cleared = if type(entry.cleared) == "number" then math.clamp(math.floor(entry.cleared), 0, top) else 0

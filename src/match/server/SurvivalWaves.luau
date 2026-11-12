@@ -1,6 +1,6 @@
 --!strict
--- Survival waves per map (Config.SURVIVAL_MAPS). A run plays the first ones its difficulty's rounds ask for
--- (MatchRules.waveCount: 10 / 20 / 30, at most all of them) and clearing the last of those wins; a campaign map
+-- Survival waves per map (Config.SURVIVAL_MAPS). A run plays the first ones its stage's rounds ask for
+-- (MatchRules.waveCount: Config.STAGES, at most all of them) and clearing the last of those wins; a campaign map
 -- has 30, the test map 10. Every 10th wave's boss and its Mini 2 before come on top (BossRules.waveBoss), so those
 -- waves send a lighter escort. Flyers join from wave Config.FLYING.fromWave (end of file). Server-only, so clients
 -- can't read what's coming.

@@ -38,8 +38,8 @@ Remotes.NAMES = table.freeze({
 	-- (buy) While the buy-in is on offer: buy = true prompts the BuyIn Robux product (its receipt saves the
 	-- team), false declines.
 	"RequestBuyIn",
-	-- (choice) Match, on the end screen: "Lobby" goes back now; "Harder" (the leader, MatchRules.ATTR.Leader, after
-	-- a won run that offers MatchRules.ATTR.Harder) sends the team to a new match on that difficulty.
+	-- (choice) Match, on the end screen: "Lobby" goes back now; "NextStage" (the leader, MatchRules.ATTR.Leader, after
+	-- a won run that offers MatchRules.ATTR.NextStage) sends the team to a new match on that stage.
 	"RequestEndChoice",
 	"RequestTutorial",
 	-- (offer, slot) Build phase, at a shop stall: rent shop offer `offer` into loadout slot `slot` for the run
@@ -103,7 +103,7 @@ Remotes.NAMES = table.freeze({
 	-- () The server answers on the same remote with the player's saved stats (LeaderboardRules.Saved): lifetime
 	-- record, best run, runs, wins and their last run.
 	"RequestLifetimeStats",
-	-- (map, difficulty, board) Lobby: the leaderboard shows a "Maps" board (LeaderboardRules.mapBoard); the server
+	-- (map, stage, board) Lobby: the leaderboard shows a "Maps" board (LeaderboardRules.mapBoard); the server
 	-- reads it if it hasn't lately and mirrors it in the leaderboard folder's attribute of that key.
 	"RequestMapBoard",
 	-- (action, userId) Lobby, on a queue pad (PartyRules): Create or Join (the party led by `userId`) a party, Leave
