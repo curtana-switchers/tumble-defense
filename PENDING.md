@@ -11,4 +11,4 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 - Set the real release Monday in `Config.SEASON.start` (now the placeholder 2026-11-02).
 
 ## Playtests
-- None open. The 2026-11-09 list was played at the 2026-11-12 checkpoint and Claude's defaults were kept, apart from the ROADMAP tasks marked "checkpoint 2026-11-12". What needs a real phone, 2+ players or a new account is on the M5 user playtest line in ROADMAP.
+- None open. The 2026-11-09 list was played at the 2026-11-12 checkpoint and Claude's defaults were kept, apart from the ROADMAP tasks marked "checkpoint 2026-11-12". The new-account check and two 2-player edge cases are on the M5 user playtest line in ROADMAP.

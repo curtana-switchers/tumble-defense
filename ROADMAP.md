@@ -39,7 +39,7 @@ Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; diff
 - [ ] Running jump kicks fling lobby goblins (checkpoint 2026-11-12): a kick while running and jumping counts as a hard kick (the wall fling), as well as any kick after a lost run (`Config.LOBBY_LIFE`).
 - [ ] Thread effect visuals (checkpoint 2026-11-12), in this order: blasts (show the blast's area), gnome auras and armor, Echo. Split into one task each if it runs long.
 - [ ] 🤖 AI code review of M5
-- [ ] 🎮 User playtest of M5, then tag. Also needs a real phone, 2+ players and a new account (not covered at the 2026-11-12 checkpoint): the lobby tray on a phone (0.5.14.9), the tutorial pick as a new player after publishing (0.5.14.6), party thread picks and Dare races, shop helper refund splits, the Testing Range with 2+ players.
+- [ ] 🎮 User playtest of M5, then tag. A real phone and a full 2-player match were covered by 2026-11-12. Still to check: a new account (the tutorial pick after publishing, 0.5.14.6), and two edge cases a normal match may not hit: selling a trap a teammate upgraded (the refund split) and the Testing Range with 2+ players.
 
 ## M6: Difficulty stages and map groups (to be planned; user 2026-11-11, replaces Easy/Normal/Hard)
 - **Map groups:** 12 maps in 3 groups of 4. M6 builds the stages on the 3 current maps plus one new easy one-lane map; the rest come After launch (decided 2026-11-12). Easy maps have one lane; normal maps several (like the current three); hard maps are larger, with **sub-cores**.
