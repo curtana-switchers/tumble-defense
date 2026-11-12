@@ -50,9 +50,14 @@ local update: () -> () = function() end
 type Entry = { perk: Types.PerkId, target: string, idle: boolean }
 type Section = { title: string, entries: { Entry } }
 
-local function sectionsFor(set: Types.PerkSet, dares: { Types.PerkId }, weapon: Types.WeaponId?): { Section }
+local function sectionsFor(
+	set: Types.PerkSet,
+	dares: { Types.PerkId },
+	weapon: Types.WeaponId?,
+	stageDares: { Types.PerkId }
+): { Section }
 	local weaponName = if weapon then Config.WEAPONS[weapon].displayName else "Weapon"
-	local threads, specs, boons, team = {}, {}, {}, {}
+	local threads, specs, boons, team, stage = {}, {}, {}, {}, {}
 	for _, card in PerkRules.cardsOf(set) do
 		local stats = Config.PERKS[card.perk]
 		if card.form then
@@ -77,6 +82,9 @@ local function sectionsFor(set: Types.PerkSet, dares: { Types.PerkId }, weapon: 
 			table.insert(team, { perk = perk, target = target, idle = false })
 		end
 	end
+	for _, perk in stageDares do
+		table.insert(stage, { perk = perk, target = "Always on this stage", idle = false })
+	end
 	local sections = {}
 	for _, section in
 		{
@@ -84,6 +92,7 @@ local function sectionsFor(set: Types.PerkSet, dares: { Types.PerkId }, weapon: 
 			{ title = "Traps", entries = specs },
 			{ title = "You", entries = boons },
 			{ title = "Team Dares", entries = team },
+			{ title = "Stage Dares", entries = stage },
 		}
 	do
 		if #section.entries > 0 then
@@ -93,29 +102,31 @@ local function sectionsFor(set: Types.PerkSet, dares: { Types.PerkId }, weapon: 
 	return sections
 end
 
-local function heldNow(): (Types.PerkSet, { Types.PerkId }, Types.WeaponId?)
+local function heldNow(): (Types.PerkSet, { Types.PerkId }, Types.WeaponId?, { Types.PerkId })
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
 	local set = PerkRules.decodeSet(player:GetAttribute(PERK.Perks))
 	local dares = PerkRules.decodeIds(state and state:GetAttribute(PERK.Dares))
-	return set, dares, WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
+	local stageDares = PerkRules.decodeIds(state and state:GetAttribute(PERK.StageDares))
+	return set, dares, WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon)), stageDares
 end
 
 -- The last count and the attributes it was decoded from (the HUD asks every frame).
-local counted: { perks: unknown, dares: unknown, count: number }? = nil
+local counted: { perks: unknown, dares: unknown, stageDares: unknown, count: number }? = nil
 
--- How many perks the player holds, the team's Dares included, for the HUD button.
+-- How many perks the player holds, the team's and the stage's Dares included, for the HUD button.
 function PerksView.count(): number
 	local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
 	local perks = Players.LocalPlayer:GetAttribute(PERK.Perks)
 	local dares = state and state:GetAttribute(PERK.Dares)
+	local stageDares = state and state:GetAttribute(PERK.StageDares)
 	local last = counted
-	if last and last.perks == perks and last.dares == dares then
+	if last and last.perks == perks and last.dares == dares and last.stageDares == stageDares then
 		return last.count
 	end
-	local set, teamDares = heldNow()
-	local count = #PerkRules.cardsOf(set) + #teamDares
-	counted = { perks = perks, dares = dares, count = count }
+	local set, teamDares, _, onStage = heldNow()
+	local count = #PerkRules.cardsOf(set) + #teamDares + #onStage
+	counted = { perks = perks, dares = dares, stageDares = stageDares, count = count }
 	return count
 end
 
@@ -253,8 +264,8 @@ function PerksView.start()
 			end
 		end
 		local order = 0
-		local set, dares, weapon = heldNow()
-		local sections = sectionsFor(set, dares, weapon)
+		local set, dares, weapon, stageDares = heldNow()
+		local sections = sectionsFor(set, dares, weapon, stageDares)
 		for _, section in sections do
 			order += 1
 			makeHeader(list, order, section.title)
@@ -301,6 +312,7 @@ function PerksView.start()
 	player:GetAttributeChangedSignal(PERK.Perks):Connect(refresh)
 	player:GetAttributeChangedSignal(WeaponRules.ATTR.Weapon):Connect(refresh)
 	state:GetAttributeChangedSignal(PERK.Dares):Connect(refresh)
+	state:GetAttributeChangedSignal(PERK.StageDares):Connect(refresh)
 	RunService.Heartbeat:Connect(function()
 		if PerksView.isOpen() and not inPlay() then
 			update()

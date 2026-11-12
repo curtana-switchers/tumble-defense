@@ -98,7 +98,7 @@ for id, build in MapBuilders do
 	end
 	build().Parent = maps
 end
-MapService.start(require(script.Parent.SurvivalWaves))
+MapService.start()
 MatchService.start(setup)
 -- The tutorial levels a new player up mid-match, so its level pick is taken here (RequestLevelPick).
 if setup.mode == "Tutorial" then

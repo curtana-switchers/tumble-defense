@@ -137,6 +137,18 @@ local function number(instance: Instance, name: string): number
 	return if typeof(value) == "number" then value else 0
 end
 
+-- Wave 1's banner line: the stage, its waves and its Dares always on (Config.STAGES; the perks view lists them).
+local function stageLine(stage: number, waveCount: number): string
+	local info = Config.STAGES[stage]
+	local dares: { Types.PerkId } = if info then info.dares else {}
+	local names = {}
+	for _, perk in dares do
+		table.insert(names, Config.PERKS[perk].displayName)
+	end
+	local line = `Stage {stage} · {waveCount} waves`
+	return if #names > 0 then `{line} · {table.concat(names, ", ")}` else line
+end
+
 function MatchHud.start()
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
@@ -619,7 +631,7 @@ function MatchHud.start()
 			local stage = state:GetAttribute(ATTR.Stage)
 			bannerSub.Text = if wave >= waveCount
 				then "Final wave!"
-				elseif wave == 1 and type(stage) == "number" then `Stage {stage} · {waveCount} waves`
+				elseif wave == 1 and type(stage) == "number" then stageLine(stage, waveCount)
 				else ""
 			Sounds.play("WaveStart")
 		elseif phase == "Build" and wave > 1 then

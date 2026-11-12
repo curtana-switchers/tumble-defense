@@ -670,7 +670,7 @@ local function build(model: Model)
 	MapPlan.ramp(plan, "StageWestRamp", 19, 27, 21, 29, 0, STAGE, "N", STAGE_LOOK, CHURCH)
 	MapPlan.ramp(plan, "StageEastRamp", 38, 27, 40, 29, 0, STAGE, "N", STAGE_LOOK, CHURCH)
 
-	-- Gates, numbered in the order they open (Config.LANE_WAVES): the two north ones are the primary lanes.
+	-- Gates, numbered in the order they open (Config.MAP_GROUP_RUNS `lanes`): the two north ones are the primary lanes.
 	local gates = MapKit.folder(model, "Gates")
 	local face, mid = EDGE - 4, EDGE - 2
 	local nMid, sMid = (GATE_N0 + GATE_N1) / 2, (GATE_S0 + GATE_S1) / 2

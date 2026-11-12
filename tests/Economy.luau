@@ -22,8 +22,9 @@ local GOAL_RUNS = 2 -- runs a day it takes to finish the day's goals
 local DAYS = 400
 local SCENARIOS = { { perDay = 1, winRate = 0.5 }, { perDay = 3, winRate = 0.5 }, { perDay = 5, winRate = 0.7 } }
 
--- The run's waves, toughness and boss sizes (every run is a full run; `level` kept for the callers).
-local waves = SurvivalWaves[Config.SURVIVAL_MAP]
+-- The run's waves, toughness and boss sizes (every run is a full stage 1 run on the first campaign map; `level`
+-- kept for the callers).
+local waves = SurvivalWaves.build(Config.SURVIVAL_MAPS[2].id, 1)
 local function runOf(_level: number?): ({ any }, number, { any }?)
 	return waves, 1, nil
 end

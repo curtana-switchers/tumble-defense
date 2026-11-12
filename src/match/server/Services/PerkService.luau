@@ -52,6 +52,8 @@ local PerkService = {}
 
 local holders: { [Player]: Holder } = {}
 local dares: { Types.PerkId } = {}
+-- The stage's Dares, always on (Config.STAGES `dares`): their risk and score, no coins (user 2026-11-12).
+local stageDares: { Types.PerkId } = {}
 local random = Random.new()
 -- The only perks dealt (the tutorial match: Config.TUTORIAL_MATCH.perks), or nil for all.
 local pool: { Types.PerkId }? = nil
@@ -273,18 +275,32 @@ function PerkService.onSpecs(listener: (player: Player, form: Types.DefenseId) -
 	specsListener = listener
 end
 
--- The armor, aura, Elite flag and boost a spawn gets under the team's Dares (PerkRules.dareSpawn).
+-- The team's Dares and the stage's together.
+local function allDares(): { Types.PerkId }
+	if #stageDares == 0 then
+		return dares
+	end
+	return table.move(stageDares, 1, #stageDares, #dares + 1, table.clone(dares))
+end
+
+-- Sets the stage's Dares (MatchState StageDares for the HUD).
+function PerkService.setStageDares(list: { Types.PerkId })
+	stageDares = table.clone(list)
+	state:SetAttribute(ATTR.StageDares, if #list > 0 then table.concat(list, ",") else nil)
+end
+
+-- The armor, aura, Elite flag and boost a spawn gets under the team's and the stage's Dares (PerkRules.dareSpawn).
 function PerkService.dareSpawn(
 	armor: { Types.ArmorId }?,
 	aura: Types.AuraId?,
 	elite: boolean?
 ): ({ Types.ArmorId }?, Types.AuraId?, boolean?, Types.DareBoost)
-	return PerkRules.dareSpawn(dares, armor, aura, elite, random)
+	return PerkRules.dareSpawn(allDares(), armor, aura, elite, random)
 end
 
--- How many more copies of a spawn the team's Dares bring (PerkRules.dareExtra).
+-- How many more copies of a spawn the team's and the stage's Dares bring (PerkRules.dareExtra).
 function PerkService.dareExtra(): number
-	return PerkRules.dareExtra(dares, random)
+	return PerkRules.dareExtra(allDares(), random)
 end
 
 -- The coins the team's Dares pay each player for a cleared wave (PerkRules.dareWaveCoins).
@@ -292,9 +308,11 @@ function PerkService.dareWaveCoins(): number
 	return PerkRules.dareWaveCoins(dares)
 end
 
--- The coins and score the team's Dares pay for a kill (PerkRules.dareReward).
+-- The coins and score the team's Dares pay for a kill, plus the stage's Dares' score (PerkRules.dareReward).
 function PerkService.dareReward(armored: boolean, enchanted: boolean, elite: boolean): (number, number)
-	return PerkRules.dareReward(dares, armored, enchanted, elite)
+	local coins, score = PerkRules.dareReward(dares, armored, enchanted, elite)
+	local _, stageScore = PerkRules.dareReward(stageDares, armored, enchanted, elite)
+	return coins, score + stageScore
 end
 
 -- Call once. `matchState` = MatchState (for Dares); `canPick` = the Perk phase is on and the player is in it.

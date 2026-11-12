@@ -281,18 +281,15 @@ function MapService.applyVariant(arena: Model, variant: Types.MapVariant)
 	VariantRules.write(workspace, variant)
 end
 
--- Warns about every problem with the maps: the map list's (MapRules), a listed map without a model or waves
--- (`waves`: SurvivalWaves), and each model's markers.
-function MapService.start(waves: { [string]: { Types.Wave } })
+-- Warns about every problem with the maps: the map list's (MapRules), a listed map without a model, and each model's
+-- markers.
+function MapService.start()
 	for _, problem in MapRules.problems() do
 		warn(`[MapService] {problem}`)
 	end
 	for _, info in Config.SURVIVAL_MAPS do
 		if not maps:FindFirstChild(info.id) then
 			warn(`[MapService] {info.id}: no model in ServerStorage.Maps`)
-		end
-		if not waves[info.id] or #waves[info.id] == 0 then
-			warn(`[MapService] {info.id}: no waves in SurvivalWaves`)
 		end
 	end
 	for _, map in maps:GetChildren() do

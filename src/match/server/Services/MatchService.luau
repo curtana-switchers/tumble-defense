@@ -10,9 +10,9 @@
 -- next build phase, which starts Config.PERK_LOCK_TIME after all have picked (MatchRules.perkLockEndsAt). In a
 -- party the rest have Config.PERK_PICK_TIME after the first pick (MatchRules.perkEndsAt; a perk product's purchase
 -- prompt adds some), then get a random thread (PerkService.autoPick) they can change in that same countdown. Everyone ready drops the build timer to 3-2-1.
--- A Survival run plays its stage's waves (MatchRules.waveCount; setup.stage) with its enemy HP. A full
--- boss leads every 10th wave and its Mini the wave 2 before (BossRules.waveBoss), the three bosses in order, then a
--- random one each 10 waves (BossRules.forBlock, bossAt; BossService), announced in the build phase before (BossNext).
+-- A Survival run plays its map's waves for its stage (SurvivalWaves.build; setup.stage) with the stage's enemy HP
+-- and its Dares always on (PerkService.setStageDares). The stage's boss (MatchRules.stageBoss; BossService) leads the
+-- last wave and its Mini the wave 2 before (BossRules.waveBoss), announced in the build phase before (BossNext).
 -- Each build phase names what the coming wave brings in first (TutorialNew; TutorialHints shows the cards to
 -- players below account level 10). Contextual
 -- Robux offers are OfferService's. The team's Dares add
@@ -113,9 +113,7 @@ type Match = {
 	phaseEndsAt: number,
 	waves: { Types.Wave },
 	wave: number,
-	-- The boss of each 10-wave block (BossRules.block) picked so far (bossAt).
-	bosses: { [number]: Types.BossId },
-	-- The run's stage (Config.STAGES): its waves, lanes and enemy HP.
+	-- The run's stage (Config.STAGES): its waves' counts, enemy HP and Dares.
 	stage: number,
 	-- The team's score: each kill adds EnemyRules.killScore.
 	score: number,
@@ -218,18 +216,14 @@ local function pickRun()
 		state:SetAttribute(ATTR.Stage, nil)
 		return
 	end
-	local full = SurvivalWaves[match.setup.map]
-	match.waves = table.move(full, 1, MatchRules.waveCount(match.stage, #full), 1, {})
+	match.waves = SurvivalWaves.build(match.setup.map, match.stage)
 	state:SetAttribute(ATTR.WaveCount, #match.waves)
 	state:SetAttribute(ATTR.Stage, match.stage)
 end
 
--- The boss leading wave `wave`'s block (BossRules.forBlock), picked once per block.
-local function bossAt(wave: number): Types.BossId
-	local block = BossRules.block(wave)
-	local boss: Types.BossId = match.bosses[block] or BossRules.forBlock(block) :: Types.BossId
-	match.bosses[block] = boss
-	return boss
+-- The run's boss (the stage's, MatchRules.stageBoss), for its boss waves.
+local function bossAt(_wave: number): Types.BossId
+	return MatchRules.stageBoss(match.setup.map, match.stage)
 end
 
 -- The boss sizes this run allows: none in the tutorial match, else nil for all.
@@ -278,10 +272,10 @@ local function prepareWave(wave: number)
 	-- Lanes open with the build time, so the team sees the new route (and the warning) before its wave.
 	if not range and not tutorialMode then
 		local total = EnemyService.spawnCount()
-		local open = MatchRules.openLanes(match.stage, wave, total)
+		local open = MatchRules.openLanes(match.setup.map, wave, total)
 		EnemyService.setOpenSpawns(open)
 		state:SetAttribute(ATTR.OpenLanes, open)
-		local newLane = wave > 1 and open > MatchRules.openLanes(match.stage, wave - 1, total)
+		local newLane = wave > 1 and open > MatchRules.openLanes(match.setup.map, wave - 1, total)
 		state:SetAttribute(ATTR.NewLane, if newLane then true else nil)
 	end
 	for _, player in match.players do
@@ -836,11 +830,10 @@ function MatchService.start(setup: Types.MatchSetup)
 	sandbox = setup.mode == "Range"
 		or (not training and not tutorialMode and RunService:IsStudio() and setup.party == nil)
 	local stage = if MatchRules.isStage(setup.stage) then setup.stage :: number else Config.DEFAULT_STAGE
-	local full = if range then {} else SurvivalWaves[setup.map]
-	assert(range or (full and #full > 0), `No Survival waves for map {setup.map}`)
-	local waves = if tutorialMode
-		then Config.TUTORIAL_MATCH.waves
-		else table.move(full, 1, MatchRules.waveCount(stage, #full), 1, {})
+	local waves = if range
+		then {}
+		elseif tutorialMode then Config.TUTORIAL_MATCH.waves
+		else SurvivalWaves.build(setup.map, stage)
 	match = {
 		setup = setup,
 		arena = MapService.loadArena(setup.map, Config.ARENA_ORIGIN),
@@ -849,7 +842,6 @@ function MatchService.start(setup: Types.MatchSetup)
 		phaseEndsAt = 0,
 		waves = waves,
 		wave = 0,
-		bosses = {},
 		stage = stage,
 		score = 0,
 		coreHp = Config.CORE_MAX_HP,
@@ -972,6 +964,7 @@ function MatchService.start(setup: Types.MatchSetup)
 	end, function(player)
 		return match.phase == "Perk" and table.find(match.players, player) ~= nil
 	end)
+	PerkService.setStageDares(if range or tutorialMode then {} else MatchRules.stage(match.stage).dares)
 	OfferService.start({
 		-- No Robux offers in the tutorial either.
 		range = range or tutorialMode,

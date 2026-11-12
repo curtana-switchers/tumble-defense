@@ -89,16 +89,36 @@ function MatchRules.stage(stage: unknown): Types.StageInfo
 	return Config.STAGES[if MatchRules.isStage(stage) then stage :: number else Config.DEFAULT_STAGE]
 end
 
--- How many of a map's `total` enemy spawns are open on wave `wave` of stage `stage` (Config.STAGES `lanes`).
-function MatchRules.openLanes(stage: number, wave: number, total: number): number
-	local info = MatchRules.stage(stage)
+-- Map `map`'s group run (Config.MAP_GROUP_RUNS); an unknown map gets the Normal group's.
+function MatchRules.groupRun(map: unknown): Types.GroupRun
+	local info = MapRules.get(map)
+	local group: Types.MapGroup = if info then info.group else "Normal"
+	return Config.MAP_GROUP_RUNS[group]
+end
+
+-- How many waves every stage of map `map` plays (its group's `rounds`).
+function MatchRules.rounds(map: unknown): number
+	return MatchRules.groupRun(map).rounds
+end
+
+-- The boss that ends stage `stage` of map `map` (its group's `bosses`).
+function MatchRules.stageBoss(map: unknown, stage: unknown): Types.BossId
+	local bosses = MatchRules.groupRun(map).bosses
+	local index = if MatchRules.isStage(stage) then stage :: number else Config.DEFAULT_STAGE
+	return bosses[math.min(index, #bosses)]
+end
+
+-- How many of map `map`'s `total` enemy spawns are open on wave `wave` (its group's `lanes`; the last entry opens
+-- every spawn left).
+function MatchRules.openLanes(map: unknown, wave: number, total: number): number
+	local lanes = MatchRules.groupRun(map).lanes
 	local count = 0
-	for _, at in info.lanes do
+	for _, at in lanes do
 		if wave >= at then
 			count += 1
 		end
 	end
-	if info.rest and count == #info.lanes then
+	if count == #lanes then
 		return total
 	end
 	return math.min(count, total)
@@ -190,11 +210,6 @@ function MatchRules.buyInEndsAt(
 		return math.min(endsAt, now + Config.BUY_IN_DECLINE_TIME)
 	end
 	return endsAt
-end
-
--- The waves a run on stage `stage` plays of a map with `mapWaves`: its `rounds`, at most every wave the map has.
-function MatchRules.waveCount(stage: unknown, mapWaves: number): number
-	return math.min(MatchRules.stage(stage).rounds, mapWaves)
 end
 
 local isSetup = Validate.struct({

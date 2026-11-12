@@ -487,7 +487,7 @@ local function build(model: Model)
 	dressEntrance(dressing)
 
 	local gates = MapKit.folder(model, "Gates")
-	-- Numbered in the order they open (Config.LANE_WAVES).
+	-- Numbered in the order they open (Config.MAP_GROUP_RUNS `lanes`).
 	MapKit.gate(gates, "Lane1North", "X", -6, 6, 62, -1, 0)
 	MapKit.gate(gates, "Lane2West", "Z", 12, 24, -76, 1, 18, nil, RAISE)
 	MapKit.gate(gates, "Lane3East", "Z", -20, -8, 76, -1, -14, nil, RAISE)

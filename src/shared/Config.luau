@@ -46,7 +46,8 @@ Config.SELL_TIME = 1.5
 Config.SURVIVAL_MAP = "TinkersKeep"
 -- Every map a Survival match can be on (MapRules; ROBLOX.md, Maps, says how to add one). `id` names its model in
 -- the match place's ServerStorage.Maps (a file in maps/ or a builder in MapBuilders) and its waves in SurvivalWaves;
--- `title` is its pad's sign and party card, `group` its MAP_GROUPS group, `color` its pad's colour.
+-- `title` is its pad's sign and party card, `group` its MAP_GROUPS group (its runs: MAP_GROUP_RUNS), `color` its
+-- pad's colour, `crowd` its waves' enemy counts times this (more lanes sharing them; default 1).
 -- A `test` map's pad stands in the Test Levels spoke's right bay; the others, in list order (the unlock order), fill
 -- the map spokes' pad slots (MAP_SPOKES, MAP_PADS each): the first spoke's first slot, its second, and so on.
 Config.SURVIVAL_MAPS = table.freeze({
@@ -69,6 +70,7 @@ Config.SURVIVAL_MAPS = table.freeze({
 		group = "Hard",
 		color = "6A8CD8",
 		scenery = "Spooky",
+		crowd = 1.25,
 	} :: Types.MapInfo),
 	table.freeze({
 		id = "NightMarket",
@@ -76,6 +78,7 @@ Config.SURVIVAL_MAPS = table.freeze({
 		group = "Normal",
 		color = "E89A3C",
 		time = "Night",
+		crowd = 1.2,
 	} :: Types.MapInfo),
 } :: { Types.MapInfo })
 -- The map groups (user 2026-11-11, DESIGN: Maps and progression): 12 maps in 3 groups of 4 in time; easy maps have
@@ -181,23 +184,95 @@ Config.WAVE_HP = table.freeze({
 	2.92,
 	3, -- 21-30
 })
--- The Survival stages, 1 to 10 per map (DESIGN: Maps and progression; MatchRules.stage, Types.StageInfo; user
--- 2026-11-11, replacing Easy/Normal/Hard): each plays the map's first `rounds` waves (so it ends on a boss) with
--- every enemy's max HP times `hp`, on top of WAVE_HP and TEAM_SCALE, its lanes opening at `lanes`' waves (lanes are
--- EnemySpawn markers in name order, so a map names them in the order they should open). Stages 1-3 are the old Easy,
--- Normal and Hard, so old clears carry over as stages 1-3 (user 2026-11-12). Placeholder past that until the stage
--- waves task (ROADMAP M6) sets rounds by map group and the stage scaling. A party (PartyRules) starts on its
--- leader's newest open stage; a MatchSetup without one plays DEFAULT_STAGE.
-local STAGES: { Types.StageInfo } = {
-	{ rounds = 10, hp = 0.8, lanes = { 1 } },
-	{ rounds = 20, hp = 1, lanes = { 1, 8 } },
-	{ rounds = 30, hp = 1.2, lanes = { 1, 8, 16 }, rest = true },
+-- The things a run brings in, one new per wave at most, in this order (user 2026-11-12; SurvivalWaves): each enemy
+-- kind, or what its TUTORIAL_CARDS card stands for ("Helmet" armor, "Shield" shields and chestplates, "Swift" every
+-- aura, "Elite" Elites).
+Config.WAVE_TYPES = table.freeze({
+	"Goblin",
+	"Orc",
+	"Ogre",
+	"Helmet",
+	"GoblinArcher",
+	"Shield",
+	"Swift",
+	"OrcShaman",
+	"GliderGoblin",
+	"Elite",
+})
+-- Each map group's runs (Types.GroupRun; user 2026-11-12, DESIGN: Maps and progression). Every stage of a map plays
+-- its group's rounds: one wave per WAVE_TYPES entry, plus the boss's Mini and the boss (BossRules.waveBoss), plus
+-- `extra` (easy maps bring everything in as fast as they can; normal ones 5 more waves, hard ones 10). Lanes are
+-- EnemySpawn markers in name order (a map names them in the order they should open): the first from wave `lanes[1]`,
+-- and so on; the last entry opens every spawn left. `bosses[stage]` ends each stage, its Mini 2 waves before: easy
+-- maps and low stages lead with the Siege Troll, harder ones bring in the Warchief and the Siege Engine.
+local BOSS_T: Types.BossId, BOSS_W: Types.BossId, BOSS_E: Types.BossId =
+	"SiegeTroll", "GoblinWarchief", "OgreSiegeEngine"
+local GROUP_RUNS: { [Types.MapGroup]: Types.GroupRun } = {
+	Easy = {
+		extra = 0,
+		rounds = 0,
+		lanes = { 1 },
+		bosses = { BOSS_T, BOSS_T, BOSS_T, BOSS_T, BOSS_W, BOSS_T, BOSS_W, BOSS_E, BOSS_W, BOSS_E },
+	},
+	Normal = {
+		extra = 5,
+		rounds = 0,
+		lanes = { 1, 6, 11 },
+		bosses = { BOSS_T, BOSS_T, BOSS_W, BOSS_T, BOSS_W, BOSS_E, BOSS_T, BOSS_W, BOSS_E, BOSS_E },
+	},
+	Hard = {
+		extra = 10,
+		rounds = 0,
+		lanes = { 1, 6, 11, 16 },
+		bosses = { BOSS_T, BOSS_W, BOSS_E, BOSS_T, BOSS_W, BOSS_E, BOSS_T, BOSS_W, BOSS_E, BOSS_E },
+	},
 }
-for stage = 4, 10 do
-	table.insert(STAGES, { rounds = 30, hp = (9 + stage) / 10, lanes = { 1, 8, 16 }, rest = true })
+for _, run in GROUP_RUNS do
+	run.rounds = #Config.WAVE_TYPES + 2 + run.extra
+	table.freeze(run.lanes)
+	table.freeze(run.bosses)
+	table.freeze(run)
 end
+Config.MAP_GROUP_RUNS = table.freeze(GROUP_RUNS)
+-- How SurvivalWaves builds a wave (numbers provisional until the stage checkpoint). A wave sends `size.first` enemies
+-- on wave 1 and `size.perWave` more each wave after (times the stage's `count`, the map's `crowd` and TEAM_SCALE;
+-- flyers come on top, Config.FLYING), shared out by `mix` among the kinds brought in so far; a boss wave sends
+-- `escort` of that besides its boss. A kind's first wave sends just `intro` of it. From the armor's first wave a
+-- growing share of the armorable kinds' enemies (`armor.from` to `armor.to` by the run's end) wear it; from the
+-- auras' first wave `auras.from` to `auras.to` enemies carry one, and from the Elites' `elites.from` to `elites.to`
+-- are Elites. A group spreads its enemies over `spread.from` seconds on wave 1 to `spread.to` on the last.
+Config.WAVE_BUILD = table.freeze({
+	size = table.freeze({ first = 7, perWave = 2.4 }),
+	escort = table.freeze({ Full = 0.6, Mini = 0.8 }),
+	mix = table.freeze({ Goblin = 4, Orc = 3.5, Ogre = 1, GoblinArcher = 1.2, OrcShaman = 0.6 }),
+	intro = table.freeze({ Ogre = 1, GoblinArcher = 2, OrcShaman = 1, GliderGoblin = 2 }),
+	armorable = table.freeze({ "Goblin", "Orc", "Ogre", "GoblinArcher" }),
+	armor = table.freeze({ from = 0.15, to = 0.6 }),
+	auras = table.freeze({ from = 1, to = 4 }),
+	elites = table.freeze({ from = 1, to = 3 }),
+	spread = table.freeze({ from = 8, to = 16 }),
+})
+-- The Survival stages, 1 to 10 per map (DESIGN: Maps and progression; MatchRules.stage, Types.StageInfo; user
+-- 2026-11-11, replacing Easy/Normal/Hard; scaling user 2026-11-12: HP and Dares). Each multiplies every enemy's max
+-- HP by `hp` (on top of WAVE_HP and TEAM_SCALE, bosses too) and its waves' counts by `count`, and from stage 4 some
+-- Dares are always on (`dares`: they add their risk and score but no coins; picked ones stack on top). Old Easy,
+-- Normal and Hard clears carry over as stages 1-3 (user 2026-11-12). Numbers provisional until the stage 7-10 tuning
+-- (ROADMAP M6). A party (PartyRules) starts on its leader's newest open stage; a MatchSetup without one plays
+-- DEFAULT_STAGE.
+local STAGES: { Types.StageInfo } = {
+	{ hp = 0.8, count = 1, dares = {} },
+	{ hp = 0.9, count = 1.05, dares = {} },
+	{ hp = 1, count = 1.1, dares = {} },
+	{ hp = 1.1, count = 1.15, dares = { "Ironclad" } },
+	{ hp = 1.2, count = 1.2, dares = { "Hasty" } },
+	{ hp = 1.3, count = 1.25, dares = { "Ironclad", "Glowing" } },
+	{ hp = 1.4, count = 1.3, dares = { "Shieldwall", "Hasty" } },
+	{ hp = 1.5, count = 1.35, dares = { "Ironclad", "Glowing", "Crowned" } },
+	{ hp = 1.6, count = 1.4, dares = { "ThickHide", "Shieldwall", "Hasty" } },
+	{ hp = 1.7, count = 1.45, dares = { "Juggernaut", "Ironclad", "Glowing", "Crowned" } },
+}
 for _, info in STAGES do
-	table.freeze(info.lanes)
+	table.freeze(info.dares)
 	table.freeze(info)
 end
 Config.STAGES = table.freeze(STAGES)
@@ -513,9 +588,8 @@ Config.ELITE_TRAITS = table.freeze({
 	Vampiric = { displayName = "Vampiric", color = Color3.fromRGB(190, 30, 70), drain = 0.5 },
 } :: { [Types.EliteTrait]: Types.EliteTraitStats })
 
--- Bosses (BossRules, BossService; DESIGN: Bosses). A full boss leads every 10th wave and its Mini the wave 2 before
--- (8, 18, 28, ...; BossRules.waveBoss), BOSS_SPAWN_DELAY seconds into the wave: waves 1-10 bring BOSS_ORDER[1], 11-20
--- the second, 21-30 the third, and each 10 waves past that a random one (BossRules.forBlock).
+-- Bosses (BossRules, BossService; DESIGN: Bosses). A full boss leads a run's last wave and its Mini the wave 2 before
+-- (BossRules.waveBoss), BOSS_SPAWN_DELAY seconds into the wave; which boss is the stage's (MAP_GROUP_RUNS `bosses`).
 Config.BOSSES = table.freeze({
 	SiegeTroll = {
 		displayName = "Siege Troll",
@@ -1912,14 +1986,12 @@ Config.ROUTE_GHOST_AIR_SPACING = 60
 -- over its air lane (the walk grid's routes with nothing blocking: over Barricades, hedges and gates). A direct
 -- hit or a knock grounds it: it drops, walks the ground routes like any enemy and flies again once it has walked
 -- `grounded` seconds unhurt, rising over `rise` seconds onto the nearest air lane. Waves (SurvivalWaves) add
--- flyers from wave `fromWave`: `shareFrom` of the wave's other enemies there, growing to `shareTo` by wave
--- `toWave`, at least `least`, spread over the wave from `delay` seconds.
+-- flyers after the wave they come in (WAVE_TYPES, WAVE_BUILD `intro`): `shareFrom` of the wave's other enemies,
+-- growing to `shareTo` by the run's last wave, at least `least`, spread over the wave from `delay` seconds.
 Config.FLYING = table.freeze({
 	height = 6,
 	rise = 0.8,
 	grounded = 4,
-	fromWave = 5,
-	toWave = 30,
 	shareFrom = 0.06,
 	shareTo = 0.15,
 	least = 2,

@@ -20,12 +20,14 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local COLOR = Ui.COLOR
@@ -241,9 +243,32 @@ function PartyCard.start(hidden: (boolean) -> ())
 		return EmblemRules.maxStage(progress, tostring(pad:GetAttribute("Map")))
 	end
 
-	-- A stage as players read it: "Stage 3/10 · 30 rounds".
+	-- How many rounds every stage on this pad plays (its map's group, MatchRules.rounds).
+	local function rounds(): number
+		return MatchRules.rounds(pad and pad:GetAttribute("Map"))
+	end
+
+	-- A stage as players read it: "Stage 3/10 · 17 rounds".
 	local function stageText(stage: number): string
-		return `Stage {stage}/{#Config.STAGES} · {Config.STAGES[stage].rounds} rounds`
+		return `Stage {stage}/{#Config.STAGES} · {rounds()} rounds`
+	end
+
+	-- A stage's hold tip lines: its rounds and boss, enemy HP and numbers, and its Dares always on.
+	local function stageLines(stage: number, info: Types.StageInfo): { { text: string, color: Color3? } }
+		local map = pad and pad:GetAttribute("Map")
+		local boss = Config.BOSSES[MatchRules.stageBoss(map, stage)].displayName
+		local lines: { { text: string, color: Color3? } } = {
+			{ text = `{rounds()} rounds, the {boss} to end it` },
+			{ text = `Enemy HP x{info.hp} · numbers x{info.count}` },
+		}
+		if #info.dares > 0 then
+			local names = {}
+			for _, perk in info.dares do
+				table.insert(names, Config.PERKS[perk].displayName)
+			end
+			table.insert(lines, { text = `Dares always on: {table.concat(names, ", ")}` })
+		end
+		return lines
 	end
 
 	-- The leader's stage picker in a row at `y`: - and + round the party's stage (hold it for its rounds and enemy
@@ -273,7 +298,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 			return {
 				icon = "Wave",
 				title = `Stage {stage}`,
-				lines = { { text = `{info.rounds} rounds, a boss to end it` }, { text = `Enemy HP x{info.hp}` } },
+				lines = stageLines(stage, info),
 			}
 		end, true)
 		local nextLocked = stage < #Config.STAGES and stage + 1 > top

@@ -22,7 +22,7 @@ type PerkStats = Types.PerkStats
 -- Player: Perks (`encodeSet`), PerkOffers (the dealt threads, `encodeCards`; nil = none), PerkBacks (the Dare on the
 --   back of each, `encodeBacks`), PerkPicked (true once they took one this round), PerkChoice (the card picked so far,
 --   negative for its back; MatchService's autoPick sets it too).
--- MatchState: Dares (the team's, comma-separated PerkIds), PerkPicks (players who picked this round), PerkLockAt
+-- MatchState: Dares (the team's, comma-separated PerkIds), StageDares (the stage's, always on; nil = none), PerkPicks (players who picked this round), PerkLockAt
 --   (set once everyone has picked: when the picks are taken, Config.PERK_LOCK_TIME on).
 -- Defense Model: Specs (its owner's threads for its form, comma-separated PerkIds).
 PerkRules.ATTR = table.freeze({
@@ -32,6 +32,7 @@ PerkRules.ATTR = table.freeze({
 	PerkPicked = "PerkPicked",
 	PerkChoice = "PerkChoice",
 	Dares = "Dares",
+	StageDares = "StageDares",
 	PerkPicks = "PerkPicks",
 	PerkLockAt = "PerkLockAt",
 	Specs = "Specs",

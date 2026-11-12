@@ -1,449 +1,201 @@
 --!strict
--- Survival waves per map (Config.SURVIVAL_MAPS). A run plays the first ones its stage's rounds ask for
--- (MatchRules.waveCount: Config.STAGES, at most all of them) and clearing the last of those wins; a campaign map
--- has 30, the test map 10. Every 10th wave's boss and its Mini 2 before come on top (BossRules.waveBoss), so those
--- waves send a lighter escort. Flyers join from wave Config.FLYING.fromWave (end of file). Server-only, so clients
--- can't read what's coming.
+-- Survival waves (user 2026-11-12, replacing the hand-written lists): `build` makes a run's waves from its map's
+-- group (Config.MAP_GROUP_RUNS: how many) and its stage (Config.STAGES: counts), the same every time, so players can
+-- learn what comes when. Each wave brings in at most one new thing (Config.WAVE_TYPES), spread over the waves that
+-- send no boss; the run ends on its boss with the Mini 2 waves before (BossRules.waveBoss), whose waves send a
+-- lighter escort. Config.WAVE_BUILD sets the sizes and shares. Server-only, so clients can't read what's coming.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local MapRules = require(ReplicatedStorage.Shared.MapRules)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 
-local waves: { [string]: { Types.Wave } } = {
-	TinkersKeep = {
-		{ { kind = "Orc", count = 4, interval = 1.5 } },
-		{
-			{ kind = "Goblin", count = 6, interval = 0.8 },
-			{ kind = "Orc", count = 4, interval = 1.5, delay = 3 },
-		},
-		{
-			{ kind = "Orc", count = 6, interval = 1.2 },
-			{ kind = "Goblin", count = 6, interval = 0.8, delay = 4 },
-			{ kind = "Orc", count = 2, interval = 2, delay = 6, armor = { "Helmet" } },
-			{ kind = "Ogre", count = 1, interval = 0, delay = 8 },
-		},
-		{
-			{ kind = "Goblin", count = 10, interval = 0.6 },
-			{ kind = "Orc", count = 6, interval = 1 },
-			{ kind = "Orc", count = 3, interval = 2, delay = 4, armor = { "Shield", "Helmet" } },
-			{ kind = "Ogre", count = 2, interval = 5, delay = 6, armor = { "Helmet" } },
-			{ kind = "Orc", count = 1, interval = 0, delay = 3, aura = "Swift" },
-			{ kind = "Orc", count = 1, interval = 0, delay = 8, aura = "Jamming" },
-			{ kind = "GoblinArcher", count = 2, interval = 3, delay = 5 },
-			{ kind = "Orc", count = 1, interval = 0, delay = 10, elite = true },
-		},
-		{
-			{ kind = "Ogre", count = 3, interval = 4, armor = { "Helmet", "Chestplate" } },
-			{ kind = "Orc", count = 10, interval = 0.8, delay = 2 },
-			{ kind = "Goblin", count = 6, interval = 0.5, delay = 6 },
-			{ kind = "Goblin", count = 6, interval = 0.8, delay = 9, armor = { "Shield", "Helmet", "Chestplate" } },
-			{ kind = "Ogre", count = 1, interval = 0, delay = 1, aura = "Swift" },
-			{ kind = "Orc", count = 2, interval = 5, delay = 4, armor = { "Helmet" }, aura = "Jamming" },
-			{ kind = "GoblinArcher", count = 3, interval = 2.5, delay = 5 },
-			{ kind = "OrcShaman", count = 1, interval = 4, delay = 8 },
-			{ kind = "Ogre", count = 1, interval = 0, delay = 12, elite = true },
-		},
-		{
-			{ kind = "Goblin", count = 14, interval = 0.5 },
-			{ kind = "Orc", count = 8, interval = 1, delay = 3, armor = { "Helmet" } },
-			{ kind = "Goblin", count = 4, interval = 1.5, delay = 5, aura = "Swift" },
-			{ kind = "Orc", count = 1, interval = 0, delay = 6, aura = "Mending" },
-			{ kind = "Ogre", count = 2, interval = 4, delay = 8, armor = { "Shield", "Helmet" } },
-			{ kind = "GoblinArcher", count = 4, interval = 2, delay = 4 },
-			{ kind = "OrcShaman", count = 1, interval = 4, delay = 7 },
-			{ kind = "Goblin", count = 2, interval = 3, delay = 6, elite = true },
-		},
-		{
-			{ kind = "Orc", count = 12, interval = 0.8, armor = { "Shield" } },
-			{ kind = "Ogre", count = 3, interval = 3, delay = 4, armor = { "Helmet", "Chestplate" } },
-			{ kind = "Goblin", count = 10, interval = 0.5, delay = 7, armor = { "Helmet" } },
-			{ kind = "Orc", count = 2, interval = 4, delay = 5, aura = "Jamming" },
-			{ kind = "Ogre", count = 1, interval = 0, delay = 10, aura = "Swift" },
-			{ kind = "Orc", count = 1, interval = 0, delay = 8, aura = "Warding" },
-			{ kind = "GoblinArcher", count = 4, interval = 2, delay = 6, armor = { "Helmet" } },
-			{ kind = "OrcShaman", count = 2, interval = 4, delay = 6 },
-			{ kind = "Orc", count = 2, interval = 5, delay = 8, armor = { "Helmet" }, elite = true },
-		},
-		{
-			{ kind = "Goblin", count = 12, interval = 0.4, armor = { "Shield", "Helmet" } },
-			{ kind = "Orc", count = 12, interval = 0.7, delay = 2, armor = { "Helmet", "Chestplate" } },
-			{ kind = "Ogre", count = 4, interval = 3, delay = 6, armor = { "Helmet" } },
-			{ kind = "Orc", count = 3, interval = 3, delay = 3, aura = "Swift" },
-			{ kind = "Ogre", count = 1, interval = 0, delay = 9, armor = { "Helmet" }, aura = "Jamming" },
-			{ kind = "Orc", count = 1, interval = 0, delay = 6, aura = "Gloom" },
-			{ kind = "GoblinArcher", count = 5, interval = 1.5, delay = 4 },
-			{ kind = "OrcShaman", count = 2, interval = 4, delay = 5 },
-			{ kind = "Ogre", count = 1, interval = 0, delay = 10, elite = true },
-			{ kind = "GoblinArcher", count = 1, interval = 0, delay = 7, elite = true },
-		},
-		{
-			{ kind = "Ogre", count = 5, interval = 2.5, armor = { "Shield", "Helmet", "Chestplate" } },
-			{ kind = "Orc", count = 14, interval = 0.6, delay = 2, armor = { "Shield", "Helmet" } },
-			{ kind = "Goblin", count = 16, interval = 0.35, delay = 5 },
-			{ kind = "Goblin", count = 4, interval = 2, delay = 6, aura = "Swift" },
-			{ kind = "Orc", count = 3, interval = 4, delay = 4, armor = { "Helmet" }, aura = "Jamming" },
-			{ kind = "Ogre", count = 1, interval = 0, delay = 8, aura = "Mending" },
-			{ kind = "Orc", count = 1, interval = 0, delay = 10, aura = "Warding" },
-			{ kind = "GoblinArcher", count = 6, interval = 1.5, delay = 5, armor = { "Helmet" } },
-			{ kind = "OrcShaman", count = 3, interval = 4, delay = 4 },
-			{ kind = "Orc", count = 2, interval = 4, delay = 6, armor = { "Shield" }, elite = true },
-			{ kind = "OrcShaman", count = 1, interval = 0, delay = 9, elite = true },
-		},
-		{
-			{ kind = "Goblin", count = 20, interval = 0.3, armor = { "Helmet" } },
-			{ kind = "Orc", count = 16, interval = 0.5, delay = 2, armor = { "Shield", "Helmet", "Chestplate" } },
-			{ kind = "Ogre", count = 6, interval = 2, delay = 5, armor = { "Shield", "Helmet", "Chestplate" } },
-			{ kind = "Ogre", count = 2, interval = 6, delay = 3, aura = "Swift" },
-			{ kind = "Orc", count = 4, interval = 3, delay = 4, armor = { "Helmet" }, aura = "Jamming" },
-			{ kind = "Goblin", count = 6, interval = 1, delay = 12, aura = "Swift" },
-			{ kind = "Orc", count = 2, interval = 6, delay = 6, aura = "Gloom" },
-			{ kind = "Ogre", count = 1, interval = 0, delay = 9, armor = { "Helmet" }, aura = "Warding" },
-			{ kind = "GoblinArcher", count = 8, interval = 1.2, delay = 4, armor = { "Shield" } },
-			{ kind = "OrcShaman", count = 3, interval = 4, delay = 4 },
-			{ kind = "Ogre", count = 2, interval = 6, delay = 8, armor = { "Helmet", "Chestplate" }, elite = true },
-			{ kind = "Orc", count = 2, interval = 3, delay = 5, aura = "Swift", elite = true },
-		},
-	},
-}
--- Castle Keep (0.5.9.0, numbers provisional until its playtest): 30 waves split between its two gatehouses. 1-10
--- bring everything in in steps (Goblins and Orcs, Ogres, helmets, archers and the rest of the
--- armor, Swift and Jamming, Shamans and Elites, the other auras); 11-20 armor up and bring casters and archers in
--- numbers; 21-30 send big mixed hosts, fully armored, with several Elites. 8/18/28 and 10/20/30 are boss waves.
-waves.CastleKeep = {
-	-- 1-10
-	{ { kind = "Goblin", count = 6, interval = 1 }, { kind = "Orc", count = 2, interval = 2, delay = 4 } },
-	{
-		{ kind = "Orc", count = 6, interval = 1.2 },
-		{ kind = "Goblin", count = 6, interval = 0.8, delay = 3 },
-	},
-	{
-		{ kind = "Goblin", count = 8, interval = 0.7 },
-		{ kind = "Orc", count = 6, interval = 1, delay = 2 },
-		{ kind = "Ogre", count = 1, interval = 0, delay = 7 },
-		{ kind = "Orc", count = 2, interval = 2, delay = 5, armor = { "Helmet" } },
-	},
-	{
-		{ kind = "Orc", count = 8, interval = 0.9 },
-		{ kind = "Goblin", count = 8, interval = 0.6, delay = 3, armor = { "Helmet" } },
-		{ kind = "Ogre", count = 2, interval = 5, delay = 5 },
-		{ kind = "GoblinArcher", count = 2, interval = 3, delay = 4 },
-		{ kind = "Orc", count = 2, interval = 4, delay = 6, armor = { "Shield", "Helmet" } },
-	},
-	{
-		{ kind = "Goblin", count = 12, interval = 0.5 },
-		{ kind = "Orc", count = 8, interval = 0.9, delay = 2, armor = { "Helmet" } },
-		{ kind = "Ogre", count = 2, interval = 4, delay = 6, armor = { "Helmet", "Chestplate" } },
-		{ kind = "GoblinArcher", count = 3, interval = 2.5, delay = 4 },
-		{ kind = "Orc", count = 1, interval = 0, delay = 5, aura = "Swift" },
-		{ kind = "Goblin", count = 4, interval = 1, delay = 9, armor = { "Shield" } },
-	},
-	{
-		{ kind = "Orc", count = 10, interval = 0.8, armor = { "Shield" } },
-		{ kind = "Goblin", count = 10, interval = 0.5, delay = 3 },
-		{ kind = "Ogre", count = 2, interval = 4, delay = 5, armor = { "Helmet" } },
-		{ kind = "GoblinArcher", count = 4, interval = 2, delay = 4 },
-		{ kind = "Orc", count = 1, interval = 0, delay = 4, aura = "Jamming" },
-		{ kind = "Goblin", count = 2, interval = 3, delay = 7, aura = "Swift" },
-	},
-	{
-		{ kind = "Goblin", count = 14, interval = 0.45, armor = { "Helmet" } },
-		{ kind = "Orc", count = 10, interval = 0.8, delay = 2, armor = { "Helmet", "Chestplate" } },
-		{ kind = "Ogre", count = 3, interval = 3, delay = 5 },
-		{ kind = "GoblinArcher", count = 4, interval = 2, delay = 3 },
-		{ kind = "OrcShaman", count = 1, interval = 0, delay = 7 },
-		{ kind = "Orc", count = 2, interval = 4, delay = 6, aura = "Jamming" },
-		{ kind = "Orc", count = 1, interval = 0, delay = 10, elite = true },
-	},
-	-- 8: the Mini boss leads.
-	{
-		{ kind = "Goblin", count = 10, interval = 0.6 },
-		{ kind = "Orc", count = 8, interval = 1, delay = 3, armor = { "Shield" } },
-		{ kind = "GoblinArcher", count = 3, interval = 2.5, delay = 6 },
-		{ kind = "OrcShaman", count = 1, interval = 0, delay = 8 },
-		{ kind = "Orc", count = 1, interval = 0, delay = 6, aura = "Mending" },
-	},
-	{
-		{ kind = "Ogre", count = 4, interval = 2.5, armor = { "Shield", "Helmet" } },
-		{ kind = "Orc", count = 12, interval = 0.6, delay = 2, armor = { "Shield", "Helmet" } },
-		{ kind = "Goblin", count = 14, interval = 0.4, delay = 5 },
-		{ kind = "GoblinArcher", count = 5, interval = 1.5, delay = 4, armor = { "Helmet" } },
-		{ kind = "OrcShaman", count = 2, interval = 4, delay = 5 },
-		{ kind = "Goblin", count = 4, interval = 1.5, delay = 6, aura = "Swift" },
-		{ kind = "Orc", count = 1, interval = 0, delay = 8, aura = "Warding" },
-		{ kind = "Ogre", count = 1, interval = 0, delay = 10, aura = "Gloom" },
-		{ kind = "GoblinArcher", count = 1, interval = 0, delay = 7, elite = true },
-	},
-	-- 10: the Siege Troll leads.
-	{
-		{ kind = "Orc", count = 10, interval = 0.8, armor = { "Helmet" } },
-		{ kind = "Goblin", count = 10, interval = 0.5, delay = 3, armor = { "Shield" } },
-		{ kind = "Ogre", count = 2, interval = 5, delay = 6, armor = { "Helmet" } },
-		{ kind = "GoblinArcher", count = 4, interval = 2, delay = 5 },
-		{ kind = "OrcShaman", count = 1, interval = 0, delay = 9 },
-		{ kind = "Orc", count = 2, interval = 4, delay = 7, aura = "Jamming" },
-	},
-	-- 11-20
-	{
-		{ kind = "Orc", count = 14, interval = 0.6, armor = { "Shield", "Helmet" } },
-		{ kind = "Goblin", count = 16, interval = 0.35, delay = 3, armor = { "Helmet" } },
-		{ kind = "Ogre", count = 4, interval = 3, delay = 5, armor = { "Helmet", "Chestplate" } },
-		{ kind = "GoblinArcher", count = 6, interval = 1.5, delay = 4 },
-		{ kind = "OrcShaman", count = 2, interval = 4, delay = 6 },
-		{ kind = "Orc", count = 2, interval = 5, delay = 5, aura = "Swift" },
-		{ kind = "Ogre", count = 1, interval = 0, delay = 9, aura = "Mending" },
-		{ kind = "Orc", count = 2, interval = 4, delay = 8, elite = true },
-	},
-	{
-		{ kind = "Goblin", count = 20, interval = 0.3 },
-		{ kind = "Orc", count = 12, interval = 0.7, delay = 2, armor = { "Helmet", "Chestplate" } },
-		{ kind = "Ogre", count = 4, interval = 3, delay = 6, armor = { "Shield", "Helmet" } },
-		{ kind = "GoblinArcher", count = 6, interval = 1.5, delay = 3, armor = { "Helmet" } },
-		{ kind = "OrcShaman", count = 2, interval = 4, delay = 5 },
-		{ kind = "Goblin", count = 4, interval = 1.5, delay = 8, aura = "Swift" },
-		{ kind = "Orc", count = 2, interval = 5, delay = 6, aura = "Jamming" },
-		{ kind = "Ogre", count = 1, interval = 0, delay = 12, elite = true },
-	},
-	{
-		{ kind = "Ogre", count = 6, interval = 2.5, armor = { "Helmet", "Chestplate" } },
-		{ kind = "Orc", count = 14, interval = 0.6, delay = 2, armor = { "Shield", "Helmet" } },
-		{ kind = "Goblin", count = 12, interval = 0.4, delay = 6, armor = { "Shield", "Helmet" } },
-		{ kind = "GoblinArcher", count = 6, interval = 1.5, delay = 4 },
-		{ kind = "OrcShaman", count = 3, interval = 3, delay = 5 },
-		{ kind = "Orc", count = 1, interval = 0, delay = 7, aura = "Warding" },
-		{ kind = "Ogre", count = 1, interval = 0, delay = 10, aura = "Swift" },
-		{ kind = "GoblinArcher", count = 2, interval = 4, delay = 8, elite = true },
-	},
-	{
-		{ kind = "Goblin", count = 18, interval = 0.3, armor = { "Helmet" } },
-		{ kind = "GoblinArcher", count = 10, interval = 1, delay = 2, armor = { "Shield" } },
-		{ kind = "Orc", count = 12, interval = 0.7, delay = 4, armor = { "Helmet", "Chestplate" } },
-		{ kind = "OrcShaman", count = 4, interval = 3, delay = 3 },
-		{ kind = "Ogre", count = 3, interval = 4, delay = 8, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "Orc", count = 2, interval = 5, delay = 5, aura = "Gloom" },
-		{ kind = "Goblin", count = 6, interval = 1, delay = 10, aura = "Swift" },
-		{ kind = "OrcShaman", count = 1, interval = 0, delay = 9, elite = true },
-	},
-	{
-		{ kind = "Orc", count = 18, interval = 0.5, armor = { "Shield", "Helmet" } },
-		{ kind = "Ogre", count = 5, interval = 2.5, delay = 3, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "Goblin", count = 16, interval = 0.35, delay = 6, armor = { "Helmet", "Chestplate" } },
-		{ kind = "GoblinArcher", count = 6, interval = 1.5, delay = 4, armor = { "Helmet" } },
-		{ kind = "OrcShaman", count = 3, interval = 4, delay = 5 },
-		{ kind = "Orc", count = 3, interval = 4, delay = 6, aura = "Jamming" },
-		{ kind = "Ogre", count = 1, interval = 0, delay = 9, aura = "Mending" },
-		{ kind = "Orc", count = 2, interval = 4, delay = 8, armor = { "Helmet" }, elite = true },
-		{ kind = "Ogre", count = 1, interval = 0, delay = 14, elite = true },
-	},
-	{
-		{ kind = "Goblin", count = 24, interval = 0.25 },
-		{ kind = "Orc", count = 14, interval = 0.6, delay = 2, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "Ogre", count = 5, interval = 3, delay = 5, armor = { "Helmet", "Chestplate" } },
-		{ kind = "GoblinArcher", count = 8, interval = 1.2, delay = 4 },
-		{ kind = "OrcShaman", count = 3, interval = 3, delay = 6 },
-		{ kind = "Goblin", count = 6, interval = 1, delay = 8, aura = "Swift" },
-		{ kind = "Orc", count = 2, interval = 5, delay = 7, aura = "Warding" },
-		{ kind = "Ogre", count = 1, interval = 0, delay = 11, aura = "Gloom" },
-		{ kind = "GoblinArcher", count = 2, interval = 3, delay = 9, elite = true },
-	},
-	{
-		{ kind = "Ogre", count = 8, interval = 2, armor = { "Shield", "Helmet" } },
-		{ kind = "Orc", count = 16, interval = 0.5, delay = 2, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "Goblin", count = 14, interval = 0.4, delay = 5, armor = { "Shield", "Helmet" } },
-		{ kind = "GoblinArcher", count = 8, interval = 1.2, delay = 4, armor = { "Helmet" } },
-		{ kind = "OrcShaman", count = 4, interval = 3, delay = 5 },
-		{ kind = "Orc", count = 3, interval = 4, delay = 6, aura = "Swift" },
-		{ kind = "Ogre", count = 2, interval = 6, delay = 8, aura = "Jamming" },
-		{ kind = "Orc", count = 3, interval = 4, delay = 7, elite = true },
-	},
-	-- 18: the Mini boss leads.
-	{
-		{ kind = "Orc", count = 14, interval = 0.6, armor = { "Shield", "Helmet" } },
-		{ kind = "Goblin", count = 14, interval = 0.4, delay = 3, armor = { "Helmet" } },
-		{ kind = "Ogre", count = 3, interval = 4, delay = 6, armor = { "Helmet", "Chestplate" } },
-		{ kind = "GoblinArcher", count = 6, interval = 1.5, delay = 5 },
-		{ kind = "OrcShaman", count = 2, interval = 4, delay = 7 },
-		{ kind = "Goblin", count = 4, interval = 1.5, delay = 9, aura = "Swift" },
-	},
-	{
-		{ kind = "Goblin", count = 26, interval = 0.25, armor = { "Shield", "Helmet" } },
-		{ kind = "Orc", count = 18, interval = 0.5, delay = 2, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "Ogre", count = 6, interval = 2.5, delay = 5, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "GoblinArcher", count = 10, interval = 1, delay = 3, armor = { "Shield" } },
-		{ kind = "OrcShaman", count = 4, interval = 3, delay = 4 },
-		{ kind = "Ogre", count = 2, interval = 6, delay = 7, aura = "Swift" },
-		{ kind = "Orc", count = 3, interval = 4, delay = 5, aura = "Jamming" },
-		{ kind = "Orc", count = 2, interval = 5, delay = 9, aura = "Gloom" },
-		{ kind = "Ogre", count = 1, interval = 0, delay = 11, aura = "Warding" },
-		{ kind = "Ogre", count = 2, interval = 6, delay = 10, elite = true },
-		{ kind = "OrcShaman", count = 1, interval = 0, delay = 8, elite = true },
-	},
-	-- 20: the Goblin Warchief leads.
-	{
-		{ kind = "Orc", count = 14, interval = 0.6, armor = { "Helmet", "Chestplate" } },
-		{ kind = "Goblin", count = 16, interval = 0.35, delay = 3, armor = { "Shield" } },
-		{ kind = "Ogre", count = 3, interval = 4, delay = 6, armor = { "Shield", "Helmet" } },
-		{ kind = "GoblinArcher", count = 6, interval = 1.5, delay = 4, armor = { "Helmet" } },
-		{ kind = "OrcShaman", count = 2, interval = 4, delay = 6 },
-		{ kind = "Orc", count = 2, interval = 5, delay = 8, aura = "Mending" },
-	},
-	-- 21-30
-	{
-		{ kind = "Ogre", count = 8, interval = 2, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "Orc", count = 20, interval = 0.45, delay = 2, armor = { "Shield", "Helmet" } },
-		{ kind = "Goblin", count = 20, interval = 0.3, delay = 5, armor = { "Helmet", "Chestplate" } },
-		{ kind = "GoblinArcher", count = 10, interval = 1, delay = 4, armor = { "Helmet" } },
-		{ kind = "OrcShaman", count = 4, interval = 3, delay = 5 },
-		{ kind = "Goblin", count = 6, interval = 1, delay = 9, aura = "Swift" },
-		{ kind = "Orc", count = 3, interval = 4, delay = 6, aura = "Warding" },
-		{ kind = "Ogre", count = 2, interval = 6, delay = 8, aura = "Mending" },
-		{ kind = "Orc", count = 3, interval = 4, delay = 7, armor = { "Shield" }, elite = true },
-	},
-	{
-		{ kind = "Goblin", count = 30, interval = 0.2, armor = { "Shield", "Helmet" } },
-		{ kind = "GoblinArcher", count = 12, interval = 0.9, delay = 2, armor = { "Shield", "Helmet" } },
-		{ kind = "Orc", count = 16, interval = 0.5, delay = 4, armor = { "Helmet", "Chestplate" } },
-		{ kind = "OrcShaman", count = 5, interval = 2.5, delay = 3 },
-		{ kind = "Ogre", count = 5, interval = 3, delay = 7, armor = { "Helmet", "Chestplate" } },
-		{ kind = "Orc", count = 3, interval = 4, delay = 5, aura = "Jamming" },
-		{ kind = "Goblin", count = 8, interval = 0.8, delay = 10, aura = "Swift" },
-		{ kind = "GoblinArcher", count = 2, interval = 3, delay = 8, elite = true },
-		{ kind = "OrcShaman", count = 1, interval = 0, delay = 12, elite = true },
-	},
-	{
-		{ kind = "Ogre", count = 10, interval = 1.8, armor = { "Shield", "Helmet" } },
-		{ kind = "Orc", count = 22, interval = 0.4, delay = 2, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "Goblin", count = 18, interval = 0.3, delay = 6 },
-		{ kind = "GoblinArcher", count = 8, interval = 1.2, delay = 4, armor = { "Helmet" } },
-		{ kind = "OrcShaman", count = 4, interval = 3, delay = 5 },
-		{ kind = "Ogre", count = 2, interval = 6, delay = 7, aura = "Swift" },
-		{ kind = "Orc", count = 2, interval = 5, delay = 6, aura = "Gloom" },
-		{ kind = "Orc", count = 2, interval = 5, delay = 9, aura = "Warding" },
-		{ kind = "Ogre", count = 2, interval = 6, delay = 10, elite = true },
-	},
-	{
-		{ kind = "Goblin", count = 32, interval = 0.2, armor = { "Helmet", "Chestplate" } },
-		{ kind = "Orc", count = 20, interval = 0.45, delay = 2, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "Ogre", count = 6, interval = 2.5, delay = 5, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "GoblinArcher", count = 12, interval = 0.9, delay = 3, armor = { "Shield" } },
-		{ kind = "OrcShaman", count = 5, interval = 2.5, delay = 4 },
-		{ kind = "Goblin", count = 8, interval = 0.8, delay = 8, aura = "Swift" },
-		{ kind = "Orc", count = 3, interval = 4, delay = 6, aura = "Jamming" },
-		{ kind = "Ogre", count = 1, interval = 0, delay = 11, aura = "Mending" },
-		{ kind = "Orc", count = 3, interval = 4, delay = 7, armor = { "Helmet" }, elite = true },
-		{ kind = "GoblinArcher", count = 2, interval = 4, delay = 9, elite = true },
-	},
-	{
-		{ kind = "Ogre", count = 12, interval = 1.6, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "Orc", count = 22, interval = 0.4, delay = 2, armor = { "Shield", "Helmet" } },
-		{ kind = "Goblin", count = 22, interval = 0.25, delay = 5, armor = { "Shield", "Helmet" } },
-		{ kind = "GoblinArcher", count = 10, interval = 1, delay = 4, armor = { "Helmet" } },
-		{ kind = "OrcShaman", count = 5, interval = 2.5, delay = 5 },
-		{ kind = "Orc", count = 3, interval = 4, delay = 6, aura = "Swift" },
-		{ kind = "Ogre", count = 2, interval = 6, delay = 8, aura = "Warding" },
-		{ kind = "Orc", count = 2, interval = 5, delay = 10, aura = "Gloom" },
-		{ kind = "Ogre", count = 2, interval = 6, delay = 9, armor = { "Helmet" }, elite = true },
-		{ kind = "Orc", count = 2, interval = 4, delay = 12, aura = "Swift", elite = true },
-	},
-	{
-		{ kind = "Goblin", count = 36, interval = 0.18, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "Orc", count = 22, interval = 0.4, delay = 2, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "Ogre", count = 8, interval = 2, delay = 5, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "GoblinArcher", count = 12, interval = 0.9, delay = 3, armor = { "Shield", "Helmet" } },
-		{ kind = "OrcShaman", count = 6, interval = 2, delay = 4 },
-		{ kind = "Goblin", count = 8, interval = 0.8, delay = 9, aura = "Swift" },
-		{ kind = "Orc", count = 3, interval = 4, delay = 6, aura = "Jamming" },
-		{ kind = "Ogre", count = 2, interval = 6, delay = 8, aura = "Mending" },
-		{ kind = "OrcShaman", count = 2, interval = 5, delay = 10, elite = true },
-		{ kind = "Orc", count = 3, interval = 4, delay = 7, armor = { "Shield" }, elite = true },
-	},
-	{
-		{ kind = "Ogre", count = 14, interval = 1.5, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "Orc", count = 24, interval = 0.35, delay = 2, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "Goblin", count = 24, interval = 0.25, delay = 5, armor = { "Helmet", "Chestplate" } },
-		{ kind = "GoblinArcher", count = 12, interval = 0.9, delay = 4, armor = { "Shield", "Helmet" } },
-		{ kind = "OrcShaman", count = 6, interval = 2, delay = 5 },
-		{ kind = "Ogre", count = 2, interval = 6, delay = 7, aura = "Swift" },
-		{ kind = "Orc", count = 3, interval = 4, delay = 6, aura = "Warding" },
-		{ kind = "Orc", count = 3, interval = 4, delay = 9, aura = "Gloom" },
-		{ kind = "Ogre", count = 1, interval = 0, delay = 11, aura = "Jamming" },
-		{ kind = "Ogre", count = 3, interval = 5, delay = 8, elite = true },
-		{ kind = "GoblinArcher", count = 2, interval = 4, delay = 10, elite = true },
-	},
-	-- 28: the Mini boss leads.
-	{
-		{ kind = "Orc", count = 18, interval = 0.5, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "Goblin", count = 18, interval = 0.3, delay = 3, armor = { "Shield", "Helmet" } },
-		{ kind = "Ogre", count = 4, interval = 3, delay = 6, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "GoblinArcher", count = 8, interval = 1.2, delay = 5, armor = { "Helmet" } },
-		{ kind = "OrcShaman", count = 3, interval = 3, delay = 7 },
-		{ kind = "Orc", count = 2, interval = 5, delay = 9, aura = "Mending" },
-	},
-	{
-		{ kind = "Goblin", count = 40, interval = 0.16, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "Orc", count = 26, interval = 0.35, delay = 2, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "Ogre", count = 12, interval = 1.6, delay = 4, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "GoblinArcher", count = 14, interval = 0.8, delay = 3, armor = { "Shield", "Helmet" } },
-		{ kind = "OrcShaman", count = 6, interval = 2, delay = 4 },
-		{ kind = "Goblin", count = 10, interval = 0.7, delay = 8, aura = "Swift" },
-		{ kind = "Orc", count = 4, interval = 3, delay = 5, aura = "Jamming" },
-		{ kind = "Ogre", count = 2, interval = 6, delay = 9, aura = "Warding" },
-		{ kind = "Orc", count = 2, interval = 5, delay = 10, aura = "Gloom" },
-		{ kind = "Ogre", count = 3, interval = 5, delay = 8, armor = { "Helmet" }, elite = true },
-		{ kind = "Orc", count = 3, interval = 4, delay = 11, aura = "Swift", elite = true },
-		{ kind = "OrcShaman", count = 1, interval = 0, delay = 12, elite = true },
-	},
-	-- 30: the Ogre Siege Engine leads.
-	{
-		{ kind = "Orc", count = 18, interval = 0.5, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "Goblin", count = 20, interval = 0.3, delay = 3, armor = { "Helmet", "Chestplate" } },
-		{ kind = "Ogre", count = 4, interval = 3, delay = 6, armor = { "Shield", "Helmet", "Chestplate" } },
-		{ kind = "GoblinArcher", count = 8, interval = 1.2, delay = 4, armor = { "Shield" } },
-		{ kind = "OrcShaman", count = 3, interval = 3, delay = 6 },
-		{ kind = "Orc", count = 2, interval = 5, delay = 8, aura = "Warding" },
-		{ kind = "Orc", count = 1, interval = 0, delay = 10, elite = true },
-	},
-}
+local SurvivalWaves = {}
 
--- Another map's waves with `factor` times as many in every group (at least 1).
-local function scaled(source: { Types.Wave }, factor: number): { Types.Wave }
-	local list = {}
-	for _, wave in source do
-		local copy = {}
-		for _, group in wave do
-			local more = table.clone(group)
-			more.count = math.max(1, math.floor(group.count * factor + 0.5))
-			table.insert(copy, more)
-		end
-		table.insert(list, copy)
-	end
-	return list
-end
-
--- Cathedral Gardens (0.5.12.0, provisional until its playtest): Castle Keep's waves with a quarter more of every
--- group, as its four spawns share them (taken in turn) over two longer paths.
-waves.CathedralGardens = scaled(waves.CastleKeep, 1.25)
--- Night Market (0.5.13.0, provisional until its playtest): Castle Keep's waves with a fifth more, shared by its
--- three spawns.
-waves.NightMarket = scaled(waves.CastleKeep, 1.2)
-
--- Flyers (Config.FLYING, user 2026-11-07): from wave `fromWave` every map's waves get a group of Glider Goblins, a
--- share of the wave's other enemies growing from `shareFrom` to `shareTo` by wave `toWave` (at least `least`),
--- one every 2 seconds from `delay`.
+local BUILD = Config.WAVE_BUILD
 local FLYING = Config.FLYING
-for _, list in waves do
-	for index, wave in list do
-		if index < FLYING.fromWave then
-			continue
-		end
-		local others = 0
-		for _, group in wave do
-			others += group.count
-		end
-		local alpha = math.clamp((index - FLYING.fromWave) / (FLYING.toWave - FLYING.fromWave), 0, 1)
-		local share = FLYING.shareFrom + (FLYING.shareTo - FLYING.shareFrom) * alpha
-		local count = math.max(FLYING.least, math.floor(others * share + 0.5))
-		table.insert(wave, { kind = "GliderGoblin", count = count, interval = 2, delay = FLYING.delay })
-	end
+-- The kinds `mix` shares a wave among, in group order.
+local KINDS: { Types.EnemyKind } = { "Goblin", "Orc", "Ogre", "GoblinArcher", "OrcShaman" }
+-- Seconds into the wave each kind's group starts; its armored group comes ARMOR_LATER after.
+local DELAY: { [string]: number } = { Goblin = 0, Orc = 2, Ogre = 5, GoblinArcher = 4, OrcShaman = 6 }
+local ARMOR_LATER = 3
+-- Auras in the order they come in after the first (one more each wave), and the armor sets worn once shields are
+-- in, lightest first.
+local AURAS: { Types.AuraId } = { "Swift", "Jamming", "Mending", "Warding", "Gloom" }
+local ARMOR_SETS: { { Types.ArmorId } } = {
+	{ "Helmet" },
+	{ "Shield", "Helmet" },
+	{ "Helmet", "Chestplate" },
+	{ "Shield", "Helmet", "Chestplate" },
+}
+-- The kinds aura carriers and Elites are, taken in turn from those already in.
+local CARRIERS: { Types.EnemyKind } = { "Orc", "Goblin", "Ogre" }
+local ELITES: { Types.EnemyKind } = { "Orc", "Ogre", "GoblinArcher", "OrcShaman", "Goblin" }
+
+local function round(value: number): number
+	return math.floor(value + 0.5)
 end
 
-return waves
+local function lerp(from: number, to: number, alpha: number): number
+	return from + (to - from) * alpha
+end
+
+-- How far wave `wave` is from wave `from` to the run's last (`rounds`), 0 to 1.
+local function along(wave: number, from: number, rounds: number): number
+	if rounds <= from then
+		return 1
+	end
+	return math.clamp((wave - from) / (rounds - from), 0, 1)
+end
+
+-- The wave each Config.WAVE_TYPES entry comes in on in a run of `rounds` waves: spread evenly over the waves that
+-- send no boss, in order, the first on wave 1.
+function SurvivalWaves.introWaves(rounds: number): { [string]: number }
+	local slots = {}
+	for wave = 1, rounds do
+		if not BossRules.waveBoss(wave, rounds) then
+			table.insert(slots, wave)
+		end
+	end
+	local types = Config.WAVE_TYPES
+	local result = {}
+	for index, id in types do
+		result[id] = slots[math.min(math.floor((index - 1) * #slots / #types) + 1, #slots)]
+	end
+	return result
+end
+
+-- Stage `stage`'s waves on map `map` (its group's rounds; an unknown stage plays Config.DEFAULT_STAGE).
+function SurvivalWaves.build(map: string, stage: number): { Types.Wave }
+	local rounds = MatchRules.rounds(map)
+	local info = MapRules.get(map)
+	local scale = MatchRules.stage(stage).count * (info and info.crowd or 1)
+	local intro = SurvivalWaves.introWaves(rounds)
+	local waves: { Types.Wave } = {}
+	for wave = 1, rounds do
+		local function has(id: string): boolean
+			return intro[id] ~= nil and intro[id] <= wave
+		end
+		local function isNew(id: string): boolean
+			return intro[id] == wave
+		end
+		local boss = BossRules.waveBoss(wave, rounds)
+		local spread = lerp(BUILD.spread.from, BUILD.spread.to, along(wave, 1, rounds))
+		local list: Types.Wave = {}
+		local function add(kind: Types.EnemyKind, count: number, delay: number, extra: { [string]: any }?)
+			if count < 1 then
+				return
+			end
+			local group: Types.WaveGroup = {
+				kind = kind,
+				count = count,
+				interval = if count > 1 then math.floor(spread / count * 20 + 0.5) / 20 else 0,
+				delay = delay,
+			}
+			if extra then
+				group.armor = extra.armor
+				group.aura = extra.aura
+				group.elite = extra.elite
+			end
+			table.insert(list, group)
+		end
+
+		-- The kinds in so far share the wave's size by `mix`; a kind's first wave sends just its `intro`.
+		local size = (BUILD.size.first + BUILD.size.perWave * (wave - 1))
+			* scale
+			* (if boss then BUILD.escort[boss] else 1)
+		local counts: { [string]: number } = {}
+		local weights, fixed = 0, 0
+		for _, kind in KINDS do
+			if not has(kind) then
+				continue
+			elseif isNew(kind) and BUILD.intro[kind] then
+				counts[kind] = BUILD.intro[kind]
+				fixed += counts[kind]
+			else
+				weights += BUILD.mix[kind]
+			end
+		end
+		for _, kind in KINDS do
+			if has(kind) and not counts[kind] then
+				counts[kind] = math.max(1, round(math.max(size - fixed, 1) * BUILD.mix[kind] / weights))
+			end
+		end
+
+		-- Armor: from its first wave a growing share of each armorable kind wears it, Helmets alone until shields
+		-- come in, then heavier sets as the run goes on (the shields' first wave puts them on the Orcs).
+		local armorShare = if has("Helmet")
+			then lerp(BUILD.armor.from, BUILD.armor.to, along(wave, intro.Helmet, rounds))
+			else 0
+		local others = 0
+		for index, kind in KINDS do
+			local count = counts[kind]
+			if not count then
+				continue
+			end
+			local armored = 0
+			if armorShare > 0 and table.find(BUILD.armorable, kind) and not isNew(kind) then
+				armored = round(count * armorShare)
+				if kind == "Orc" and count >= 2 and (isNew("Helmet") or isNew("Shield")) then
+					armored = math.max(armored, 1)
+				end
+			end
+			add(kind :: Types.EnemyKind, count - armored, DELAY[kind])
+			if armored > 0 then
+				local set = ARMOR_SETS[1]
+				if kind == "Orc" and isNew("Shield") then
+					set = ARMOR_SETS[2]
+				elseif has("Shield") then
+					local sets = math.min(#ARMOR_SETS, 2 + wave - intro.Shield)
+					set = ARMOR_SETS[(index + wave) % sets + 1]
+				end
+				add(kind :: Types.EnemyKind, armored, DELAY[kind] + ARMOR_LATER, { armor = table.clone(set) })
+			end
+			others += count
+		end
+
+		-- One-off carriers: auras (only Swift on their first wave, one more aura each wave after) and Elites.
+		local function inTurn(kinds: { Types.EnemyKind }, turn: number): Types.EnemyKind
+			local open: { Types.EnemyKind } = {}
+			for _, kind in kinds do
+				if has(kind) then
+					table.insert(open, kind)
+				end
+			end
+			return open[turn % #open + 1]
+		end
+		if has("Swift") then
+			local count = if isNew("Swift")
+				then 1
+				else round(lerp(BUILD.auras.from, BUILD.auras.to, along(wave, intro.Swift, rounds)))
+			local known = math.min(#AURAS, 1 + wave - intro.Swift)
+			for turn = 1, count do
+				local aura = if isNew("Swift") then AURAS[1] else AURAS[(wave + turn) % known + 1]
+				add(inTurn(CARRIERS, wave + turn), 1, math.min(3 + turn * 2.5, spread), { aura = aura })
+			end
+		end
+		if has("Elite") then
+			local count = if isNew("Elite")
+				then 1
+				else round(lerp(BUILD.elites.from, BUILD.elites.to, along(wave, intro.Elite, rounds)))
+			for turn = 1, count do
+				add(inTurn(ELITES, wave + turn), 1, math.min(6 + turn * 3, spread), { elite = true })
+			end
+		end
+
+		-- Flyers on top: a share of the others growing over the run (Config.FLYING).
+		if has("GliderGoblin") then
+			local share = lerp(FLYING.shareFrom, FLYING.shareTo, along(wave, intro.GliderGoblin, rounds))
+			local count = if isNew("GliderGoblin")
+				then BUILD.intro.GliderGoblin
+				else math.max(FLYING.least, round(others * share))
+			table.insert(list, { kind = "GliderGoblin", count = count, interval = 2, delay = FLYING.delay })
+		end
+		table.insert(waves, list)
+	end
+	return waves
+end
+
+return SurvivalWaves

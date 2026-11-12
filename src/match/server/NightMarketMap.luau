@@ -769,7 +769,7 @@ local function build(model: Model)
 	dressWalls(plan, folder(model, "WallDressing"))
 	dressPlaza(folder(model, "Market"))
 
-	-- Gates, numbered in the order they open (Config.LANE_WAVES).
+	-- Gates, numbered in the order they open (Config.MAP_GROUP_RUNS `lanes`).
 	local gates = folder(model, "Gates")
 	MapKit.gate(gates, "Lane1North", "X", -6, 6, NORTH - 4, -1, 0, nil, COURT)
 	MapKit.gate(gates, "Lane2West", "Z", 2, 14, WEST + 4, 1, 8, nil, UPPER)

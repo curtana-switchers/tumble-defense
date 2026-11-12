@@ -36,6 +36,8 @@ export type MapInfo = {
 	time: MapTime?,
 	-- The wood round the map (Scenery): "Spooky" for dead trees and crows; else the leafy default.
 	scenery: SceneryStyle?,
+	-- Its waves' enemy counts times this (SurvivalWaves; default 1), for maps whose lanes share them.
+	crowd: number?,
 }
 export type SceneryStyle = "Spooky"
 
@@ -56,10 +58,12 @@ export type VariantLook = {
 -- A Survival map's group (Config.MAP_GROUPS, user 2026-11-11): easy maps have one lane, normal several, hard ones
 -- are larger with sub-cores.
 export type MapGroup = "Easy" | "Normal" | "Hard"
--- A Survival stage (Config.STAGES, 1 to its count): the run's waves (`rounds` of the map's), enemy HP times `hp`, and
--- when its enemy lanes open: the map's first spawn from wave `lanes[1]`, the next from the next; `rest` opens every
--- spawn left with the last one.
-export type StageInfo = { rounds: number, hp: number, lanes: { number }, rest: boolean? }
+-- A Survival stage (Config.STAGES, 1 to its count): enemy max HP times `hp` and wave counts times `count`, and the
+-- Dares always on (score only, no coins: PerkService).
+export type StageInfo = { hp: number, count: number, dares: { PerkId } }
+-- A map group's run (Config.MAP_GROUP_RUNS): every stage plays `rounds` waves, the map's first enemy spawn open from
+-- wave `lanes[1]`, the next from the next, the last of them opening every spawn left; `bosses[stage]` ends the stage.
+export type GroupRun = { extra: number, rounds: number, lanes: { number }, bosses: { BossId } }
 
 export type MatchResult = "Won" | "Lost" | "Surrendered"
 
