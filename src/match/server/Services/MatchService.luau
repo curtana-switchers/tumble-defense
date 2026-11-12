@@ -1017,7 +1017,8 @@ function MatchService.start(setup: Types.MatchSetup)
 	end, function()
 		return match.wave
 	end, sandbox, sandbox or training or tutorialMode, not sandbox and not tutorialMode)
-	ShopService.start(canBuild, MapService.getShops(match.arena), state, {
+	-- The shop is open all run (MatchRules.isShopTime): canManage's phases.
+	ShopService.start(canManage, MapService.getShops(match.arena), state, {
 		coreHp = function()
 			return match.coreHp
 		end,

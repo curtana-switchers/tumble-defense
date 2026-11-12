@@ -1,9 +1,10 @@
 --!strict
 -- The shop menu (phone-first), over the HUD (Ui.fullScreen) at the loadout menu's size, opened at a shop stall: its prompt
 -- (Components/ShopStall) opens the Offers tab, C or the trap bar's weapon slot (BuildController, `toggleLoadout`)
--- the Loadout tab, and only near a stall (`addStall`, Config.SHOP_RANGE) in the build phase. The header holds the
+-- the Loadout tab, and only near a stall (`addStall`, Config.SHOP_RANGE), all run (MatchRules.isShopTime; the Loadout
+-- tab's swaps in the build phase only). The header holds the
 -- two tabs, the player's coins and the X; the loadout bar (LoadoutBar) runs along the bottom, its status pill over it.
--- Offers: this build phase's offers (ShopRules.readOffers), each a trap rental (a form the player doesn't own) or a
+-- Offers: this round's offers (ShopRules.readOffers), each a trap rental (a form the player doesn't own) or a
 -- good (Config.GOODS: a potion or kit for the tray, or the team's Core Patch): each card is its picture (FormTile,
 -- the price in a corner, an eye badge on a rental: try it this run) with its name on a dark strip across its top
 -- and rows of icon tags (Codex) across its bottom: a rental's family and "This run", a good's kind and where it
@@ -13,13 +14,13 @@
 -- Where the match sells unlocks the tap asks first (ConfirmBox): rent it, or unlock it for good with Cogs into the
 -- loadout (RequestBuyUnlock); the header shows the Cogs. Tapping a good buys it (RequestBuyGood,
 -- ShopRules.goodProblem): a potion or kit flies into the tray (BuildController's trap bar, keys 7-8), the Core
--- Patch heals the Core at once (once a build phase for the team).
+-- Patch heals the Core at once (once a round for the team).
 -- Loadout: swaps the weapon and traps (LoadoutSwap: Traps and Weapons subtabs, details on hover or tap, drag onto a
 -- slot or tap a slot then a form) for LoadoutRules.swapCost coins; tapping a locked trap asks to unlock it for good
 -- with Cogs (same confirm, RequestBuyUnlock; elsewhere a toast sends to the lobby), the cost on the bar's status pill; tapping a
 -- slot of the bar on the Offers tab goes there with that slot picked.
 -- Refusals show a toast (Ui.toast) with the reason. It frees the cursor (CameraController.setMenuOpen) and closes
--- on its X, C on the Loadout tab, when the build phase ends, the player walks Config.SHOP_RANGE studs from the
+-- on its X, C on the Loadout tab, when the run's shop time ends (a buy-in or the end), the player walks Config.SHOP_RANGE studs from the
 -- stall or dies, or the loadout menu (the sandbox's) opens. While it's open there's no placing (BuildController
 -- puts the picked defense away) and no attacking (WeaponController). The server checks everything again.
 -- Listeners (onEvent) hear what happens at the menu, for the stall's shopkeeper.
@@ -97,6 +98,17 @@ local stall: BasePart? = nil
 local asking = false
 local stalls: { [BasePart]: true } = {}
 local listeners: { Listener } = {}
+
+-- True outside combat (the Loadout tab's swaps are build-phase only); else a toast says so.
+local function swapTime(): boolean
+	local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
+	if state and state:GetAttribute(MatchRules.ATTR.Phase) == "Combat" then
+		Ui.toast("Swap your loadout in the build phase")
+		Sounds.play("PlaceDenied")
+		return false
+	end
+	return true
+end
 
 local function emit(event: ShopEvent)
 	local at = stall
@@ -365,6 +377,9 @@ function ShopMenu.start()
 		button.Position = UDim2.fromOffset(Ui.PAD + (index - 1) * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
 		button.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 		button.Activated:Connect(function()
+			if name == "Loadout" and not swapTime() then
+				return
+			end
 			showTab(name)
 		end)
 		tabButtons[name] = button
@@ -474,6 +489,9 @@ function ShopMenu.start()
 		end
 		renting = nil
 		if tab ~= "Loadout" then
+			if not swapTime() then
+				return
+			end
 			showTab("Loadout")
 		end
 		swap.onSlot(slot)
@@ -533,7 +551,7 @@ function ShopMenu.start()
 		elseif problem == "TrayFull" then
 			deny("Your tray is full · use something first")
 		elseif problem == "Patched" then
-			deny("The Core was patched this build phase")
+			deny("The Core was patched this round")
 		elseif problem == "FullHp" then
 			deny("The Core is at full HP")
 		elseif problem == "TooPoor" then
@@ -609,7 +627,7 @@ function ShopMenu.start()
 			lines = {
 				{ text = "New random offers in the shop" },
 				{ text = `Next reroll: {cost} coins`, color = COLOR.Coin },
-				{ text = `Each one costs {Config.SHOP_REROLL_STEP} more this build phase` },
+				{ text = `Each one costs {Config.SHOP_REROLL_STEP} more this round` },
 			},
 		}
 	end, true)
@@ -708,13 +726,15 @@ function ShopMenu.start()
 			and (root.Position - stall.Position).Magnitude <= Config.SHOP_RANGE
 		local alive = humanoid ~= nil and humanoid.Health > 0
 		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
-		local building = MatchRules.isBuildTime(phase) and player:GetAttribute(MatchRules.ATTR.InMatch) == true
-		if not near or not alive or not building or LoadoutMenu.isOpen() then
+		local shopping = MatchRules.isShopTime(phase) and player:GetAttribute(MatchRules.ATTR.InMatch) == true
+		if not near or not alive or not shopping or LoadoutMenu.isOpen() then
 			ShopMenu.close()
-			if phase == "Combat" and alive then
-				Ui.toast("Shop closed · the wave started")
-			end
 			return
+		end
+		-- Swaps are build-phase only: a wave starting moves the Loadout tab to the Offers.
+		if tab == "Loadout" and phase == "Combat" then
+			showTab("Offers")
+			Ui.toast("Swap your loadout in the build phase")
 		end
 
 		local attributes = player:GetAttributes()

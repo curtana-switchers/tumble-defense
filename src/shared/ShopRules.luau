@@ -199,7 +199,7 @@ function ShopRules.freeOffers(rerolls: number, count: number): { [number]: strin
 	return offers
 end
 
--- Why the team can't buy a Core Patch in wave `wave`'s build phase (`patchWave`: the wave of the last one, `hp` of
+-- Why the team can't buy a Core Patch in wave `wave`'s round (its build phase and combat: `patchWave`, the wave of the last one, `hp` of
 -- `maxHp` the Core's), paying with `coins` after `patches` this run, or nil when it can.
 function ShopRules.patchProblem(
 	wave: number,

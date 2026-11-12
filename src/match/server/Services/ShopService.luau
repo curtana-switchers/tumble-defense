@@ -1,9 +1,9 @@
 --!strict
 -- Each match player's shop (ShopRules): Config.SHOP_OFFERS offers per build phase (`restock`), each a trap rental or
--- a good, set as player attributes (ShopRules.offerAttr, ShopRules.ATTR.Rerolls). At a shop stall in the build phase
--- a player rents a trap offer into a loadout slot of theirs for the rest of the run (RequestRentOffer,
+-- a good, set as player attributes (ShopRules.offerAttr, ShopRules.ATTR.Rerolls). At a shop stall, any time in the
+-- run but a buy-in or the end (combat too), a player rents a trap offer into a loadout slot of theirs for the rest of the run (RequestRentOffer,
 -- LoadoutService.rent), buys a good offer (RequestBuyGood: a potion or kit into their tray, ShopRules.trayAttr; the
--- Core Patch heals the team's Core at once, once a build phase, ShopRules.patchCost rising each one this run; state
+-- Core Patch heals the team's Core at once, once a round (a build phase and its wave), ShopRules.patchCost rising each one this run; state
 -- folder ShopRules.ATTR.Patches/PatchWave) or rerolls the offers (RequestRerollShop, ShopRules.rerollCost rising
 -- each time), paying coins (EconomyService). Any time they fight or build (Run.canUse), alive, they use a good from
 -- their tray (RequestUseGood, ShopRules.useProblem): a potion heals or buffs (BuffService: until the current
@@ -198,7 +198,7 @@ function ShopService.atStall(player: Player): boolean
 	return atStall(player)
 end
 
--- `canShop(player)` says whether a player may shop right now (build phase, in the match); `stalls` are the shop
+-- `canShop(player)` says whether a player may shop right now (build time or combat, in the match); `stalls` are the shop
 -- stalls' middles (MapService.getShops); `state` the match state folder; `run` the Core and wave. Call once.
 function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vector3 }, state: Instance, run: Run)
 	local patches = 0

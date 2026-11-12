@@ -163,6 +163,12 @@ function MatchRules.isBuildTime(phase: unknown): boolean
 	return phase == "Build" or phase == "Perk"
 end
 
+-- Whether the shop is open in `phase`: all run, combat too (playtest 2026-11-12: reaching the stall was cut short
+-- when others readied up early). Loadout swaps stay in the build phase.
+function MatchRules.isShopTime(phase: unknown): boolean
+	return MatchRules.isBuildTime(phase) or phase == "Combat"
+end
+
 -- The wave whose build time it is in `phase` at wave `wave`: the Perk phase belongs to the next wave's.
 function MatchRules.buildWave(phase: unknown, wave: number): number
 	return if phase == "Perk" then wave + 1 else wave
