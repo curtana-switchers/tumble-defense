@@ -35,7 +35,8 @@ local BACK_HEIGHT = 8
 -- The hall: x HALL_WEST..HALL_EAST, z -HALL_DEPTH..0; the plaza over x PLAZA[1]..PLAZA[2].
 local HALL_WEST = -16
 local HALL_EAST = 396
-local HALL_DEPTH = 28
+-- 40 deep (28 before, user 2026-11-12): room all round the Core in the plaza.
+local HALL_DEPTH = 40
 local PLAZA = { 158, 206 }
 -- RangeLanes' default sign offset from a lane's spawn (its SIGN_OFFSET), turned round for a south station.
 local SOUTH_SIGN = Vector3.new(0, 22, 6)
@@ -673,11 +674,11 @@ local function hall(north: { { number } }, south: { { number } })
 	part("Ramp", Vector3.new(-12, HEIGHT / 2, -16), Vector3.new(8, HEIGHT, 24), UP, TRIM, nil, "WedgePart")
 
 	local plaza = (PLAZA[1] + PLAZA[2]) / 2
-	marker("PlayerSpawn", Vector3.new(plaza - 6, 0.5, -16), Vector3.new(8, 1, 8), { "PlayerSpawn" })
-	part("CorePedestal", Vector3.new(plaza + 14, 1, -18), Vector3.new(10, 2, 10), UP, STONE)
+	marker("PlayerSpawn", Vector3.new(plaza - 12, 0.5, -HALL_DEPTH / 2), Vector3.new(8, 1, 8), { "PlayerSpawn" })
+	part("CorePedestal", Vector3.new(plaza + 12, 1, -HALL_DEPTH / 2), Vector3.new(10, 2, 10), UP, STONE)
 	part(
 		"Core",
-		Vector3.new(plaza + 14, 5, -18),
+		Vector3.new(plaza + 12, 5, -HALL_DEPTH / 2),
 		Vector3.new(6, 6, 6),
 		UP,
 		look("5AD7FF", Enum.Material.Neon),
