@@ -43,7 +43,7 @@ export type Options = {
 local COLOR = Ui.COLOR
 -- The panel's size at most, in panel pixels (narrow enough that its X clears the top right bar's gear).
 local WIDTH = 620
-local MAX_HEIGHT = 560
+local MAX_HEIGHT = Ui.MENU_HEIGHT
 -- The presets row's Save button width, in panel pixels.
 local SAVE_WIDTH = 96
 local PRESET_PASS = "LoadoutPresets"

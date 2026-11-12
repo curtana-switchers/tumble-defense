@@ -20,7 +20,7 @@ local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 
 local COLOR = Ui.COLOR
 local WIDTH = 620
-local MAX_HEIGHT = 480
+local MAX_HEIGHT = Ui.MENU_HEIGHT
 -- A tile's picture at most and at least (as many columns as fit), the name line under it, room for its badges.
 local TILE_MAX = 76
 local TILE_MIN = 60

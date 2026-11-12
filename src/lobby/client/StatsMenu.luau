@@ -15,7 +15,7 @@ local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local COLOR = Ui.COLOR
 local WIDTH = 620
-local MAX_HEIGHT = 520
+local MAX_HEIGHT = Ui.MENU_HEIGHT
 local TAB_WIDTH = 150
 local RESULTS = { Won = "Victory", Lost = "Defeat", Left = "Left early" }
 

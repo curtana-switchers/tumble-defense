@@ -22,7 +22,7 @@ local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local COLOR = Ui.COLOR
 local WIDTH = 620
-local MAX_HEIGHT = 480
+local MAX_HEIGHT = Ui.MENU_HEIGHT
 -- A tile at most and at least (as many columns as fit), the name line under it, room for its badges.
 local TILE_MAX = 76
 local TILE_MIN = 60

@@ -15,7 +15,7 @@ local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local COLOR = Ui.COLOR
 local WIDTH = 620
-local MAX_HEIGHT = 440
+local MAX_HEIGHT = Ui.MENU_HEIGHT
 -- A day tile: its name, icon, Cogs and XP lines from the top.
 local DAY_HEIGHT = 96
 local DAY_ICON = 30

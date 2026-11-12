@@ -58,7 +58,7 @@ local ART = 40
 local CARD_ASPECT = 3 / 5
 -- The window's biggest size, in panel pixels: the default full-screen cap, without its spacer (so it reaches as high
 -- as the other full-screen menus).
-local MOST = Vector2.new(980, 560)
+local MOST = Vector2.new(980, Ui.MENU_HEIGHT)
 -- Room kept at a card's bottom for its "…".
 local MORE_HEIGHT = 18
 -- Half a flip, seconds.

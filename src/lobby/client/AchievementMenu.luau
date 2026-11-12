@@ -16,7 +16,7 @@ local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local COLOR = Ui.COLOR
 local WIDTH = 620
-local MAX_HEIGHT = 480
+local MAX_HEIGHT = Ui.MENU_HEIGHT
 local TITLE_COLUMNS = 3
 local ROW = 66
 local BAR_WIDTH = 130

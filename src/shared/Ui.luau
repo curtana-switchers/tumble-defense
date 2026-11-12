@@ -76,6 +76,9 @@ Ui.MARGIN = 12
 -- Inner padding of panels and gap between buttons, in panel pixels.
 Ui.PAD = 8
 Ui.GAP = 6
+-- The tallest a big menu (full-screen or the lobby's) grows on a big screen, in panel pixels: tall enough that it
+-- fills the height a PC gives it (user 2026-11-11: no unused room above the shop), short of a thin tower on 4K.
+Ui.MENU_HEIGHT = 800
 
 local COLOR = Ui.COLOR
 local RADIUS = UDim.new(0, 12)
@@ -101,7 +104,7 @@ local PLAQUE_OUT = PLAQUE_HEIGHT - PLAQUE_IN
 -- their biggest size, in panel pixels; the backdrop's darkness.
 local FULL_MIN = Vector2.new(PHONE.X - 2 * Ui.MARGIN, PHONE.Y - 2 * Ui.MARGIN - PLAQUE_OUT)
 local FULL_SPACER = 40
-local FULL_MAX = Vector2.new(980, 560)
+local FULL_MAX = Vector2.new(980, Ui.MENU_HEIGHT)
 local BACKDROP_TRANSPARENCY = 0.3
 -- The width every big menu shares (the lobby's, the loadout menu's), in panel pixels, for `above`.
 local MENU_WIDTH = 620

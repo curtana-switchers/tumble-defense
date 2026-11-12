@@ -24,7 +24,7 @@ local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local COLOR = Ui.COLOR
 local WIDTH = 620
-local MAX_HEIGHT = 480
+local MAX_HEIGHT = Ui.MENU_HEIGHT
 local TAB_WIDTH = 120
 -- A product card: its picture at most PICTURE across, the name line, then its button.
 local PICTURE = 76
