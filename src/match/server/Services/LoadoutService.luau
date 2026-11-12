@@ -8,7 +8,7 @@
 -- rented at the shop (`rent`, ShopService) takes a slot for the rest of the run (LoadoutRules.ATTR.Rented): no swap
 -- changes that slot, and saves keep what the slot held before.
 -- Picks come from the player's pool: the starter forms plus their unlocks (Common.Unlocks); `checkUnlocks` swaps out locked
--- picks that arrived in teleport data (which passes through the client) once their profile loads, and empties the
+-- picks noted in the match's setup (checked here again) once their profile loads, and empties the
 -- slots their account level hasn't opened (LoadoutRules.openSlots). Swaps are saved (Common.SavedLoadout) unless
 -- `start`'s `keep` is off (the sandbox, the tutorial); a newly owned trap (the tutorial's pick) fills the first empty
 -- open slot (Unlocks.onGranted), never replacing one; a trap bought for good at a stall (`equipBought`) does replace
@@ -37,7 +37,7 @@ local slots: { [Player]: { [number]: Types.DefenseId } } = {}
 -- Player -> rented slot -> what that slot held before the first rental there ("": empty).
 local rentals: { [Player]: { [number]: Types.DefenseId } } = {}
 local sandboxMode = false
--- Players whose picks (teleport data, through the client) wait for `checkUnlocks`: only starter forms place.
+-- Players whose picks (the match's setup) wait for `checkUnlocks`: only starter forms place.
 local unchecked: { [Player]: boolean } = {}
 -- Players who changed their loadout under cheat mode this match: their slots may hold locked forms, so no more saves.
 local cheated: { [Player]: boolean } = {}

@@ -1,11 +1,10 @@
 --!strict
 -- Every teleport between the lobby and match places goes through here. Studio cannot teleport, so there it
--- only logs. Live, a party goes to a fresh reserved match server with its MatchSetup as teleport data, and
--- players go back to a public lobby server. A failed call, or a teleport that fails for one player on the
--- way (TeleportInitFailed), is retried up to Config.TELEPORT_ATTEMPTS times; after that, onFailed hears it and
--- whether it was a teleport to the lobby.
--- Teleport data passes through the client, so a test-range or training match is also noted server to server: the
--- lobby writes its reserved server's mode to a MemoryStore map, and the match runs that mode only if the note says so.
+-- only logs. Live, a party goes to a fresh reserved match server, and players go back to a public lobby server. A
+-- failed call, or a teleport that fails for one player on the way (TeleportInitFailed), is retried up to
+-- Config.TELEPORT_ATTEMPTS times; after that, onFailed hears it and whether it was a teleport to the lobby.
+-- Teleport data passes through the client, so none is sent: the sender writes the reserved server's whole MatchSetup
+-- to a MemoryStore map (server to server), and the match runs what that note says (`notedSetup`) or nothing.
 -- Players being sent are marked as leaving (Profiles.setLeaving), which saves their profiles for the next server.
 local MemoryStoreService = game:GetService("MemoryStoreService")
 local Players = game:GetService("Players")
@@ -24,8 +23,8 @@ local Teleport = {}
 
 -- Players whose teleport is underway, with what to retry it with.
 local pending: { [Player]: Pending } = {}
--- Reserved servers' modes by PrivateServerId, written for every mode but Survival.
-local MODE_NOTES = "MatchModes"
+-- Reserved servers' MatchSetups by PrivateServerId.
+local SETUP_NOTES = "MatchSetups"
 local failedCallbacks: { (Player, boolean) -> () } = {}
 local listening = false
 
@@ -144,23 +143,16 @@ function Teleport.isReservedMatch(): boolean
 	return not RunService:IsStudio() and game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0
 end
 
--- The mode the lobby noted for this reserved server ("Range", "Training"), or nil. Yields.
-function Teleport.notedMode(): string?
-	local ok, mode = retry("Reading the mode note", function()
-		return MemoryStoreService:GetHashMap(MODE_NOTES):GetAsync(game.PrivateServerId)
+-- The MatchSetup noted for this reserved server (by the lobby, or a match's end screen retrying harder), or nil
+-- when there is none or it can't be read. Yields.
+function Teleport.notedSetup(): Types.MatchSetup?
+	local ok, note = retry("Reading the setup note", function()
+		local found = MemoryStoreService:GetHashMap(SETUP_NOTES):GetAsync(game.PrivateServerId)
+		-- Looked for again, like a failed read: without it the whole party goes back.
+		assert(found ~= nil, "none found")
+		return found
 	end)
-	return if ok and typeof(mode) == "string" then mode else nil
-end
-
--- The MatchSetup a player arrived with, or nil unless they came from the lobby place (or a match's end screen,
--- retrying harder) with valid data. Teleport data passes through the client, so only the player's own entries in
--- it are trusted.
-function Teleport.arrivalSetup(player: Player): Types.MatchSetup?
-	local join = player:GetJoinData()
-	if join.SourcePlaceId ~= Config.PLACE_IDS.Lobby and join.SourcePlaceId ~= Config.PLACE_IDS.Match then
-		return nil
-	end
-	return MatchRules.parseSetup(join.TeleportData)
+	return if ok then MatchRules.parseSetup(note) else nil
 end
 
 -- Sends a party to a new reserved match server. Yields. Returns true when the teleport started.
@@ -185,9 +177,9 @@ function Teleport.toMatch(players: { Player }, setup: Types.MatchSetup): boolean
 		return { code = code, id = id }
 	end)
 	local noted = reserved and server ~= nil
-	if noted and server and setup.mode ~= "Survival" then
-		noted = retry("Noting the mode", function()
-			MemoryStoreService:GetHashMap(MODE_NOTES):SetAsync(server.id, setup.mode, Config.RANGE_NOTE_TIME)
+	if noted and server then
+		noted = retry("Noting the setup", function()
+			MemoryStoreService:GetHashMap(SETUP_NOTES):SetAsync(server.id, setup, Config.SETUP_NOTE_TIME)
 			return true
 		end)
 	end
@@ -200,7 +192,6 @@ function Teleport.toMatch(players: { Player }, setup: Types.MatchSetup): boolean
 	local code = server.code
 	local options = Instance.new("TeleportOptions")
 	options.ReservedServerAccessCode = code
-	options:SetTeleportData(setup)
 	print(
 		`[Teleport] sending {names(players)} to a {setup.mode} match on {setup.map} ({setup.difficulty or "no difficulty"})`
 	)

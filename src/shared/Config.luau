@@ -109,8 +109,8 @@ Config.PLACE_IDS = table.freeze({ Lobby = 121236392765023, Match = 1138920699362
 -- times in all, waiting TELEPORT_RETRY_DELAY seconds times the attempt number in between.
 Config.TELEPORT_ATTEMPTS = 3
 Config.TELEPORT_RETRY_DELAY = 2
--- Seconds the lobby's note of a reserved test-range server's mode is kept (MemoryStore), for it to start.
-Config.RANGE_NOTE_TIME = 600
+-- Seconds the note of a reserved match server's setup is kept (MemoryStore, Common.Teleport), for it to start.
+Config.SETUP_NOTE_TIME = 600
 
 -- Match flow. Times are in seconds.
 Config.MATCH_TICK = 0.1

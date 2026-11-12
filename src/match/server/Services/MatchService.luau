@@ -146,8 +146,6 @@ state.Name = MatchRules.STATE_FOLDER
 local match: Match
 -- Groups this match's funnel steps (one match per server).
 local session = HttpService:GenerateGUID(false)
--- The setup each arriving player brought (Teleport.arrivalSetup), or nil to use the match's setup for all.
-local arrivalSetup: ((Player) -> Types.MatchSetup?)?
 -- A test match in Studio (MatchRules.ATTR.Sandbox): any loadout, swaps free, Config.SANDBOX_COINS.
 local sandbox = false
 -- The test range (MatchRules.ATTR.Range): a sandbox, or training.
@@ -482,7 +480,7 @@ local function sendHarder(id: Types.Difficulty)
 	local traps: { [string]: { Types.DefenseId } } = {}
 	for i, player in players do
 		local key = tostring(player.UserId)
-		local own = (if arrivalSetup then arrivalSetup(player) else nil) or match.setup
+		local own = match.setup
 		userIds[i] = player.UserId
 		weapons[key] = own.weapons and own.weapons[key] :: any
 		traps[key] = own.traps and own.traps[key] :: any
@@ -577,11 +575,11 @@ local function addPlayer(player: Player)
 	if table.find(match.players, player) then
 		return
 	end
-	-- Someone coming back was let in before, whatever teleport data (if any) they bring now.
+	-- Someone coming back was let in before; anyone else has to be in the setup's party.
 	local run = runs[player.UserId]
-	local own = if run then match.setup elseif arrivalSetup then arrivalSetup(player) else match.setup
-	local allowed = run ~= nil or (own ~= nil and MatchRules.isInParty(own.party, player.UserId))
-	if match.phase == "Ended" or not own or not allowed then
+	local own = match.setup
+	local allowed = run ~= nil or MatchRules.isInParty(own.party, player.UserId)
+	if match.phase == "Ended" or not allowed then
 		warn(`[MatchService] {player.Name} can't join this match; sending them to the lobby`)
 		task.spawn(Teleport.toLobby, { player })
 		return
@@ -825,16 +823,15 @@ local function step()
 	end
 end
 
--- Loads the setup's arena and runs its match. Call once. With `ownSetup`, each player joins with the
--- setup they arrived with (their weapon and starter traps, and only if its party lists them); without it, with `setup`.
-function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Types.MatchSetup?)?)
+-- Loads the setup's arena and runs its match. Call once. Each player joins with their weapon and starter traps in
+-- `setup`, and only if its party (if any) lists them.
+function MatchService.start(setup: Types.MatchSetup)
 	Cosmetics.onChanged(function()
 		dressCore()
 	end)
 	Players.PlayerRemoving:Connect(function()
 		task.defer(dressCore, false)
 	end)
-	arrivalSetup = ownSetup
 	training = setup.mode == "Training"
 	tutorialMode = setup.mode == "Tutorial"
 	range = setup.mode == "Range" or training
@@ -869,8 +866,8 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		awaiting = {},
 		awaitUntil = 0,
 	}
-	-- Only a reserved server has a real party on its way; a test match is open to whoever is here.
-	if ownSetup and setup.party then
+	-- Only a reserved server has a party, on its way; a test match is open to whoever is here.
+	if setup.party then
 		for _, userId in setup.party do
 			match.awaiting[userId] = true
 		end

@@ -1,7 +1,7 @@
 --!strict
 -- Match place: runs exactly one match, then sends everyone back to the lobby.
--- A live server the lobby reserved takes its setup from the first arrival's teleport data, and each player
--- joins with their own (Teleport.arrivalSetup). Any other live server sends whoever lands there to the lobby.
+-- A live server the lobby reserved takes its setup from the lobby's note of it (Teleport.notedSetup), never from
+-- its players. Any other live server, or one without its note, sends whoever lands there to the lobby.
 -- Started in Studio, it runs a test match open to everyone (or the test range, see below).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -39,8 +39,9 @@ Teleport.onFailed(function(player, toLobby)
 	end
 end)
 
-if not RunService:IsStudio() and not Teleport.isReservedMatch() then
-	print(`[Server] Tumble Defense match {Version}: not a reserved server, sending players to the lobby`)
+-- No match runs here: everyone who lands goes to the lobby.
+local function turnAway(why: string)
+	warn(`[Server] Tumble Defense match {Version}: {why}, sending players to the lobby`)
 	local function bounce(player: Player)
 		Teleport.toLobby({ player })
 	end
@@ -48,6 +49,10 @@ if not RunService:IsStudio() and not Teleport.isReservedMatch() then
 	for _, player in Players:GetPlayers() do
 		task.spawn(bounce, player)
 	end
+end
+
+if not RunService:IsStudio() and not Teleport.isReservedMatch() then
+	turnAway("not a reserved server")
 	return
 end
 
@@ -63,7 +68,6 @@ local studioDifficulty: Types.Difficulty? = if RunService:IsStudio() and typeof(
 	then MatchRules.difficulty(testDifficulty).id
 	else nil
 local setup: Types.MatchSetup = { mode = "Survival", map = studioMap, party = nil, difficulty = studioDifficulty }
-local ownSetup: ((Player) -> Types.MatchSetup?)? = nil
 if RunService:IsStudio() and workspace:GetAttribute("TestRange") == true then
 	setup = { mode = "Range", map = Config.RANGE_MAP, party = nil }
 elseif RunService:IsStudio() and workspace:GetAttribute("TestTutorial") == true then
@@ -72,16 +76,12 @@ elseif RunService:IsStudio() and workspace:GetAttribute("TestTraining") == true 
 	setup = { mode = "Training", map = Config.RANGE_MAP, party = nil }
 end
 if Teleport.isReservedMatch() then
-	local first = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
-	-- Bad data from the first arrival keeps the default setup; MatchService then turns that player away.
-	setup = Teleport.arrivalSetup(first) or setup
-	-- A range or training match only with the lobby's own note of it: edited teleport data gets a Survival match.
-	if setup.mode ~= "Survival" and Teleport.notedMode() ~= setup.mode then
-		local survival = table.clone(setup)
-		survival.mode, survival.map = "Survival", Config.SURVIVAL_MAP
-		setup = survival
+	local noted = Teleport.notedSetup()
+	if not noted then
+		turnAway("no setup note for this server")
+		return
 	end
-	ownSetup = Teleport.arrivalSetup
+	setup = noted
 end
 
 RemoteService.start()
@@ -99,7 +99,7 @@ for id, build in MapBuilders do
 	build().Parent = maps
 end
 MapService.start(require(script.Parent.SurvivalWaves))
-MatchService.start(setup, ownSetup)
+MatchService.start(setup)
 -- The tutorial levels a new player up mid-match, so its level pick is taken here (RequestLevelPick).
 if setup.mode == "Tutorial" then
 	LevelPicks.start(true)

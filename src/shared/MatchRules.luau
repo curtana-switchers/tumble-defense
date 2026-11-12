@@ -226,8 +226,8 @@ local isSetup = Validate.struct({
 	difficulty = Validate.optional(Validate.oneOf(DIFFICULTY_IDS)),
 })
 
--- Teleport data that arrived with a player, as a fresh MatchSetup, or nil unless it is one the lobby could
--- have sent: a known mode and its map (the test range and training only on Config.RANGE_MAP, the tutorial solo on
+-- A reserved server's setup note (Common.Teleport), as a fresh MatchSetup, or nil unless it is one the lobby could
+-- have written: a known mode and its map (the test range and training only on Config.RANGE_MAP, the tutorial solo on
 -- Config.TUTORIAL_MATCH.map, Survival on a MapRules map), a party of 1 to
 -- SURVIVAL_MAX_PLAYERS user ids, a weapon and up to Config.LOADOUT_SLOTS different traps each (locked ones too: the
 -- match checks them against each player's unlocks, LoadoutService.checkUnlocks), and a known difficulty, if any.
