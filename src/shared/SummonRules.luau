@@ -14,6 +14,8 @@ SummonRules.ATTR = table.freeze({
 	-- Server time of its last attack, and where that attack went (set first).
 	AimAt = "AimAt",
 	AttackAt = "AttackAt",
+	-- Brawlers: server time of its last bonk (an attack that also knocked enemies back).
+	BonkAt = "BonkAt",
 	-- Iron Caps: the share of each blow its armor takes off (unset without it).
 	Armor = "Armor",
 	-- War Drums: how many other gnomes boost it now, 0 to 4 (unset without the thread).

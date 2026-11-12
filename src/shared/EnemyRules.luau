@@ -189,6 +189,19 @@ function EnemyRules.sample(path: Types.EnemyPath, distance: number): (Vector3, V
 	return a:Lerp(b, alpha), direction
 end
 
+-- `position` (a walking enemy's point on its lane) on the walk floor under it. A route's line is fitted to the floor
+-- along its middle only, so a lane shifted sideways (lanePath) can sit under or over the floor beside it, e.g. where
+-- a street drops to a ramp: a crowd held there would stand sunk. A floor more than FlowField.MAX_STEP away is
+-- another level (a balcony over it, a ledge below), so that keeps the lane's own height.
+function EnemyRules.ground(field: Types.EnemyField, position: Vector3): Vector3
+	local walls = field.walls
+	if not walls then
+		return position
+	end
+	local y = FlowField.heightAt(walls, position)
+	return if math.abs(y - position.Y) <= FlowField.MAX_STEP then Vector3.new(position.X, y, position.Z) else position
+end
+
 -- Studs between samples when looking ahead for walls (`blockedBy`).
 local BLOCK_STEP = 0.5
 

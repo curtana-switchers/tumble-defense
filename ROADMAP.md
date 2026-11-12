@@ -29,7 +29,6 @@ Open tasks carry no number, so they can be added or moved freely. A task gets it
 
 ## M5: Maps and runs
 Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; difficulty tiers and maps per run decided at their tasks). Every new form comes with its icon, Codex entry, unlock and shop entry, threads it fits and TTK rows. Later: a Cog sink (maybe a lobby gamble) once Cogs pile up.
-- [ ] Gnomes (checkpoint playtest 2026-11-11): attack and other animations (procedural); bug: enemies near gnomes sink underground
 - [ ] Enemy health bar when you hover over an enemy (checkpoint playtest 2026-11-11)
 - [ ] Free cursor (checkpoint playtest 2026-11-11): clicking a trap toggles its card (upgrade, sell...) instead of attacking, in combat too (0.5.44.0 made combat clicks always attack; the crosshair keeps attacking)
 - [ ] HUD shop offer panel: a gap between it and the Menu and Settings buttons (checkpoint playtest 2026-11-11)

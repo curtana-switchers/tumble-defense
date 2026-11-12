@@ -1773,7 +1773,7 @@ Config.SUMMON = table.freeze({
 local CONTRACTS: { [string]: Types.ContractStats } = {
 	Brawlers = {
 		displayName = "Brawlers",
-		line = "2 melee gnomes, hold enemies up",
+		line = "2 melee gnomes, hold and bonk enemies back",
 		count = 2,
 		hp = 1,
 		damage = 1,
@@ -1781,6 +1781,7 @@ local CONTRACTS: { [string]: Types.ContractStats } = {
 		reach = 3,
 		walks = true,
 		stops = true,
+		bonk = { every = 3, speed = 26, lift = 16, most = 3 },
 	},
 	Slingshot = {
 		displayName = "Slingshot",

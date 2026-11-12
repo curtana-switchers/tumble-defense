@@ -1,14 +1,18 @@
 --!strict
--- Draws a gnome (a Folder tagged Gnome, SummonRules) from its attributes: a little body glided to Position, a lunge
--- and a pebble or spark on each attack, a small HP bar, and a puff when it goes. Iron Caps (Armor) give it an iron
+-- Draws a gnome (a Folder tagged Gnome, SummonRules) from its attributes: a little body glided to Position, a small
+-- HP bar, and procedural moves: it pops up out of the ground, waddles on stepping boots, breathes when still, winds
+-- up before each expected attack and strikes (Brawlers smash a club, Slingshots draw and snap a pebble off, Jinxers
+-- raise their orb and thrust it), flinches when hit, and topples over into a puff when it goes. Iron Caps (Armor) give it an iron
 -- helmet that sparks when hit; War Drums (Beat) a drum on its back that thumps in time with every boosted gnome,
 -- with embers and a glow that grow with its boost.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Detail = require(ReplicatedStorage.Shared.Detail)
 local Effects = require(ReplicatedStorage.Shared.Effects)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local SummonRules = require(ReplicatedStorage.Shared.SummonRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -32,6 +36,72 @@ local SHOCK_TIME = 0.35
 local SHOCK_SIZE = 3
 local GLOW_PER_BEAT = 0.6
 local EMBERS_PER_BEAT = 3
+-- Moves (studs, radians, seconds). The attack timeline runs from AttackAt: wind (finishing any pre-wind), strike,
+-- hold, recover; the pre-wind starts PREWIND before the next expected attack (every contract `interval`) and gives
+-- up PREWIND_LATE after it.
+local WIND_TIME = 0.06
+local STRIKE_TIME = 0.1
+local HOLD_TIME = 0.1
+local RECOVER_TIME = 0.3
+local PREWIND = 0.35
+local PREWIND_LATE = 0.25
+local STRIDE = 1.1 -- studs per step
+local STEP_BOB = 0.14
+local STEP_ROLL = 0.14
+local STEP_LIFT = 0.22
+local STEP_REACH = 0.22
+local GAIT_RATE = 10
+local BREATHE = 0.035
+local FLINCH = 0.35
+local FLINCH_TIME = 0.25
+local RISE = 1.6 -- how far under the floor it starts
+local RISE_TIME = 0.35
+local TOPPLE_TIME = 0.3
+local HAND = Vector3.new(0.75, 1, -0.3)
+local BACK_EDGE = CFrame.new(0, 0, 0.6)
+-- Per contract: the tool's turn about the hand (X: + tips it back) and lift at full wind-up and at the strike, and
+-- the body's lean (X: + leans back) and hop.
+type Move = {
+	windTurn: number,
+	strikeTurn: number,
+	windLift: number,
+	strikeLift: number,
+	windLean: number,
+	strikeLean: number,
+	hop: number,
+}
+local MOVES: { [string]: Move } = {
+	Brawlers = {
+		windTurn = 1.4,
+		strikeTurn = -1.3,
+		windLift = 0.25,
+		strikeLift = -0.1,
+		windLean = 0.2,
+		strikeLean = -0.35,
+		hop = 0.12,
+	},
+	Slingshot = {
+		windTurn = -1.2,
+		strikeTurn = -1,
+		windLift = 0.2,
+		strikeLift = 0.2,
+		windLean = 0.25,
+		strikeLean = -0.1,
+		hop = 0,
+	},
+	Jinxer = {
+		windTurn = 0,
+		strikeTurn = -0.6,
+		windLift = 0.9,
+		strikeLift = 0.3,
+		windLean = 0.15,
+		strikeLean = -0.25,
+		hop = 0.25,
+	},
+}
+local BOOT = Color3.fromRGB(80, 55, 35)
+local WOOD = Color3.fromRGB(110, 75, 45)
+local DIRT = Color3.fromRGB(120, 95, 65)
 local SKIN = Color3.fromRGB(240, 200, 170)
 local BEARD = Color3.fromRGB(235, 235, 230)
 local COAT: { [string]: Color3 } = {
@@ -40,11 +110,21 @@ local COAT: { [string]: Color3 } = {
 	Jinxer = Color3.fromRGB(120, 70, 190),
 }
 
-type Piece = { part: Part, offset: CFrame }
+-- Body pieces follow the body's pose, Tool pieces the hand's on top of it, Left/Right boots step on the ground.
+type Group = "Body" | "Tool" | "Left" | "Right"
+type Piece = { part: Part, offset: CFrame, group: Group }
+
+local function smooth(t: number): number
+	t = math.clamp(t, 0, 1)
+	return t * t * (3 - 2 * t)
+end
 
 return function(instance: Instance): Types.Cleanup
 	local contract = instance:GetAttribute(ATTR.Contract) :: string? or "Brawlers"
 	local coat = COAT[contract] or COAT.Brawlers
+	local move = MOVES[contract] or MOVES.Brawlers
+	local contractStats = (Config.CONTRACTS :: any)[contract] :: Types.ContractStats?
+	local interval = if contractStats then contractStats.interval else 1
 	local model = Instance.new("Model")
 	model.Name = "Gnome"
 	local pieces: { Piece } = {}
@@ -54,7 +134,8 @@ return function(instance: Instance): Types.Cleanup
 		color: Color3,
 		offset: CFrame,
 		shape: Enum.PartType?,
-		material: Enum.Material?
+		material: Enum.Material?,
+		group: Group?
 	): BasePart
 		local part = Instance.new("Part")
 		part.Size = size
@@ -67,12 +148,24 @@ return function(instance: Instance): Types.Cleanup
 		part.CanTouch = false
 		part.CastShadow = false
 		part.Parent = model
-		table.insert(pieces, { part = part, offset = offset })
+		table.insert(pieces, { part = part, offset = offset, group = group or "Body" })
 		return part
 	end
 
 	local ball = Enum.PartType.Ball
 	local root = piece(Vector3.new(1.3, 1.3, 1.3), coat, CFrame.new(0, 0.75, 0), ball)
+	-- Boots, each stepping on its own; a hand holding the tool.
+	for _, side in { -1, 1 } do
+		piece(
+			Vector3.new(0.38, 0.3, 0.52),
+			BOOT,
+			CFrame.new(side * 0.33, 0.2, -0.12),
+			nil,
+			nil,
+			if side < 0 then "Left" else "Right"
+		)
+	end
+	piece(Vector3.new(0.32, 0.32, 0.32), SKIN, CFrame.new(HAND), ball, nil, "Tool")
 	piece(Vector3.new(0.9, 0.9, 0.9), SKIN, CFrame.new(0, 1.65, 0), ball)
 	piece(Vector3.new(0.7, 0.7, 0.7), BEARD, CFrame.new(0, 1.4, -0.3), ball)
 	-- Iron Caps: the hat is iron plate, with a brass-riveted rim round its base.
@@ -104,20 +197,26 @@ return function(instance: Instance): Types.Cleanup
 			)
 		end
 	end
+	-- The Slingshot's stick, where its pebbles start.
+	local tool: BasePart? = nil
 	if contract == "Jinxer" then
-		piece(Vector3.new(0.45, 0.45, 0.45), coat, CFrame.new(0.75, 1.2, -0.4), ball, Enum.Material.Neon)
+		piece(Vector3.new(0.45, 0.45, 0.45), coat, CFrame.new(0.75, 1.2, -0.4), ball, Enum.Material.Neon, "Tool")
 	elseif contract == "Slingshot" then
-		piece(
-			Vector3.new(0.14, 0.8, 0.14),
-			Color3.fromRGB(110, 75, 45),
-			CFrame.new(0.75, 1, -0.4) * CFrame.Angles(0.2, 0, 0.2)
-		)
+		local stick = CFrame.new(0.75, 1, -0.4) * CFrame.Angles(0.2, 0, 0.2)
+		tool = piece(Vector3.new(0.14, 0.8, 0.14), WOOD, stick, nil, nil, "Tool")
+		-- The fork's two prongs.
+		for _, side in { -1, 1 } do
+			piece(
+				Vector3.new(0.1, 0.36, 0.1),
+				WOOD,
+				stick * CFrame.new(side * 0.09, 0.5, 0) * CFrame.Angles(0, 0, -side * 0.45),
+				nil,
+				nil,
+				"Tool"
+			)
+		end
 	else
-		piece(
-			Vector3.new(0.3, 1.2, 0.3),
-			Color3.fromRGB(110, 75, 45),
-			CFrame.new(0.8, 1, -0.3) * CFrame.Angles(0.5, 0, 0.3)
-		)
+		piece(Vector3.new(0.3, 1.2, 0.3), WOOD, CFrame.new(0.8, 1, -0.3) * CFrame.Angles(0.5, 0, 0.3), nil, nil, "Tool")
 	end
 	model.PrimaryPart = root
 
@@ -218,14 +317,18 @@ return function(instance: Instance): Types.Cleanup
 	model.Parent = workspace:FindFirstChild("EnemyVisuals") or workspace
 	local position = instance:GetAttribute(ATTR.Position) :: Vector3? or Vector3.zero
 
+	local flinchAt = -math.huge
 	local lastHp = instance:GetAttribute(ATTR.Hp) :: number? or 0
 	local function showHp()
 		local hp = instance:GetAttribute(ATTR.Hp) :: number? or 0
 		local maxHp = math.max(instance:GetAttribute(ATTR.MaxHp) :: number? or 1, 1)
 		fill.Size = UDim2.fromScale(math.clamp(hp / maxHp, 0, 1), 1)
-		-- Iron Caps: a blow rings off the helmet in sparks.
-		if armored and hp < lastHp and hp > 0 then
-			Effects.burst(position + Vector3.new(0, 2.2, 0), SPARK, 6, 10, 0.15)
+		if hp < lastHp and hp > 0 then
+			flinchAt = os.clock()
+			-- Iron Caps: a blow rings off the helmet in sparks.
+			if armored then
+				Effects.burst(position + Vector3.new(0, 2.2, 0), SPARK, 6, 10, 0.15)
+			end
 		end
 		lastHp = hp
 	end
@@ -233,6 +336,9 @@ return function(instance: Instance): Types.Cleanup
 	showBeat()
 	local facing = -Vector3.zAxis
 	local lungeAt = -math.huge
+	local bornAt = os.clock()
+	local gait, walked, windFrom = 0, 0, 0
+	Effects.burst(position + Vector3.new(0, 0.3, 0), DIRT, 8, 8, 0.4)
 
 	local function attacked()
 		lungeAt = os.clock()
@@ -249,7 +355,7 @@ return function(instance: Instance): Types.Cleanup
 			pebble.CanCollide = false
 			pebble.CanQuery = false
 			pebble.CanTouch = false
-			pebble.Position = position + Vector3.new(0, 1.2, 0)
+			pebble.Position = if tool then tool.Position else position + Vector3.new(0, 1.2, 0)
 			pebble.Parent = model.Parent
 			local tween = TweenService:Create(pebble, TweenInfo.new(PEBBLE_TIME), { Position = aim })
 			tween.Completed:Once(function()
@@ -265,6 +371,11 @@ return function(instance: Instance): Types.Cleanup
 		instance:GetAttributeChangedSignal(ATTR.Hp):Connect(showHp),
 		instance:GetAttributeChangedSignal(ATTR.AttackAt):Connect(attacked),
 		instance:GetAttributeChangedSignal(ATTR.Beat):Connect(showBeat),
+		-- Brawlers: a bonk thumps and kicks up a ring of dust as the enemies round it fly back.
+		instance:GetAttributeChangedSignal(ATTR.BonkAt):Connect(function()
+			Sounds.play("WallThud", position)
+			Effects.burst(position + Vector3.new(0, 0.3, 0), DIRT, 16, 16, 0.8)
+		end),
 		RunService.RenderStepped:Connect(function(dt: number)
 			local goal = instance:GetAttribute(ATTR.Position) :: Vector3? or position
 			local before = position
@@ -275,11 +386,65 @@ return function(instance: Instance): Types.Cleanup
 			if flat.Magnitude > 1e-3 then
 				facing = flat.Unit
 			end
-			local alpha = (os.clock() - lungeAt) / LUNGE_TIME
+			local clock = os.clock()
+			local alpha = (clock - lungeAt) / LUNGE_TIME
 			local lunge = if alpha < 1 then math.sin(alpha * math.pi) * LUNGE else 0
-			local base = CFrame.lookAt(position, position + facing) * CFrame.new(0, 0, -lunge)
+
+			-- Waddle: steps by distance walked, easing in and out; breathing when still.
+			local moved = Vector3.new(position.X - before.X, 0, position.Z - before.Z).Magnitude
+			local moving = dt > 0 and moved / dt > 0.5
+			gait += ((if moving then 1 else 0) - gait) * (1 - math.exp(-GAIT_RATE * dt))
+			walked += moved
+			local phase = walked / STRIDE * math.pi
+			local bob = math.abs(math.sin(phase)) * STEP_BOB * gait + (math.sin(clock * 2.5) + 1) * BREATHE * (1 - gait)
+			local roll = math.sin(phase) * STEP_ROLL * gait
+
+			-- Attack: wind-up and strike shares (0..1) along the timeline from AttackAt.
+			local wind, strike = 0, 0
+			local attackAt = instance:GetAttribute(ATTR.AttackAt)
+			if typeof(attackAt) == "number" then
+				local age = workspace:GetServerTimeNow() - attackAt
+				if age < WIND_TIME then
+					wind = windFrom + (1 - windFrom) * math.max(age, 0) / WIND_TIME
+				elseif age < WIND_TIME + STRIKE_TIME then
+					strike = 1 - (1 - (age - WIND_TIME) / STRIKE_TIME) ^ 2
+					wind = 1 - strike
+				elseif age < WIND_TIME + STRIKE_TIME + HOLD_TIME then
+					strike = 1
+				else
+					strike = 1 - smooth((age - WIND_TIME - STRIKE_TIME - HOLD_TIME) / RECOVER_TIME)
+					local untilNext = attackAt + interval - workspace:GetServerTimeNow()
+					if untilNext < PREWIND and untilNext > -PREWIND_LATE then
+						wind = smooth(1 - untilNext / PREWIND) * (1 - strike)
+					end
+					windFrom = wind
+				end
+			end
+			local turn = move.windTurn * wind + move.strikeTurn * strike
+			local lift = move.windLift * wind + move.strikeLift * strike
+			local hop = move.hop * (wind + strike * 0.5)
+			local flinch = math.max(1 - (clock - flinchAt) / FLINCH_TIME, 0)
+			local lean = move.windLean * wind + move.strikeLean * strike + FLINCH * flinch * flinch
+
+			-- Pops up out of the ground when it arrives.
+			local rise = -RISE * (1 - smooth((clock - bornAt) / RISE_TIME))
+			local base = CFrame.lookAt(position, position + facing) * CFrame.new(0, rise, 0)
+			local body = base * CFrame.new(0, bob + hop, -lunge) * CFrame.Angles(lean, 0, roll)
+			local hand = body
+				* CFrame.new(HAND + Vector3.new(0, lift, 0))
+				* CFrame.Angles(turn, 0, 0)
+				* CFrame.new(-HAND)
+			local step = math.sin(phase) * gait
+			local feet = {
+				Left = base * CFrame.new(0, math.max(step, 0) * STEP_LIFT, -step * STEP_REACH),
+				Right = base * CFrame.new(0, math.max(-step, 0) * STEP_LIFT, step * STEP_REACH),
+			}
 			for _, item in pieces do
-				item.part.CFrame = base * item.offset
+				local frame = if item.group == "Body"
+					then body
+					elseif item.group == "Tool" then hand
+					else feet[item.group]
+				item.part.CFrame = frame * item.offset
 			end
 			-- War Drums: on each shared beat while boosted, the drum swells, the glow flares and a shock puffs out.
 			if drum then
@@ -309,7 +474,28 @@ return function(instance: Instance): Types.Cleanup
 		for _, connection in connections do
 			connection:Disconnect()
 		end
-		Effects.burst(position + Vector3.new(0, 1, 0), coat, 10, 10, 0.3)
-		model:Destroy()
+		-- Topples over backwards about its feet, then goes up in a puff.
+		bar.Enabled = false
+		local pivot = CFrame.lookAt(position, position + facing)
+		local rest: { [BasePart]: CFrame } = {}
+		for _, item in pieces do
+			rest[item.part] = pivot:ToObjectSpace(item.part.CFrame)
+		end
+		local start = os.clock()
+		local topple: RBXScriptConnection
+		topple = RunService.RenderStepped:Connect(function()
+			local t = (os.clock() - start) / TOPPLE_TIME
+			if t >= 1 or not model.Parent then
+				topple:Disconnect()
+				Effects.burst(position + Vector3.new(0, 0.6, 0), coat, 10, 10, 0.3)
+				model:Destroy()
+				return
+			end
+			-- About its back edge, so it lies down on the floor rather than into it.
+			local turned = pivot * BACK_EDGE * CFrame.Angles(1.4 * t * t, 0, 0) * BACK_EDGE:Inverse()
+			for part, frame in rest do
+				part.CFrame = turned * frame
+			end
+		end)
 	end
 end

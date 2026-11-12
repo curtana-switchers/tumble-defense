@@ -172,7 +172,7 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | Summoning | Gnome Hut ✓ | F | gate | Periodic gnome helpers per **Contract** (picked at placement); long cooldown, team cap, limited HP and lifespan; can't block or hold bosses for good |
 | | Decoy Dummy ✓ | F | gate | Draws melee and ranged attention; limited HP, ~no damage; can't taunt bosses for good |
 
-Contracts: **Brawlers** (2 weak melee gnomes, distract and delay), **Slingshot** (1 fixed ranged gnome, reliable damage, fragile), **Jinxer** (1 caster, periodic Exposed or Hushed, little damage).
+Contracts: **Brawlers** (2 weak melee gnomes, distract and delay; every 3rd blow bonks up to 3 non-boss enemies in reach back, `bonk`), **Slingshot** (1 fixed ranged gnome, reliable damage, fragile), **Jinxer** (1 caster, periodic Exposed or Hushed, little damage).
 
 Contact traps ✓ (Spike Tiles, Icicle Tiles, Hot Coals, Tar Pit, Thornwheel) hit each enemy on them on its own, on stepping on and every cooldown while it stays; other traps fire once per cooldown at whoever is in reach.
 

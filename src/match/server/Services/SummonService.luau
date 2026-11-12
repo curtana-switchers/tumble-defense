@@ -203,6 +203,34 @@ local function nearCount(gnome: Gnome): number
 	return math.min(near, 4)
 end
 
+-- Brawlers: knocks back the nearest grounded, non-boss enemies in its reach, away from it.
+local function bonkAround(
+	gnome: Gnome,
+	bonk: { every: number, speed: number, lift: number, most: number },
+	reach: number,
+	time: number
+)
+	local near: { { enemy: EnemyService.EnemyBody, gap: number } } = {}
+	for _, enemy in EnemyService.snapshot() do
+		local offset = enemy.position - gnome.position
+		local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - enemy.radius
+		if not enemy.flying and not enemy.tags["Boss" :: Types.EnemyTag] and gap <= reach then
+			table.insert(near, { enemy = enemy, gap = gap })
+		end
+	end
+	table.sort(near, function(a, b)
+		return a.gap < b.gap
+	end)
+	for i = 1, math.min(#near, bonk.most) do
+		local enemy = near[i].enemy
+		local offset = enemy.position - gnome.position
+		local flat = Vector3.new(offset.X, 0, offset.Z)
+		local away = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.zAxis
+		EnemyService.knock(enemy.instance, away * bonk.speed + Vector3.new(0, bonk.lift, 0), gnome.credit)
+	end
+	gnome.instance:SetAttribute(GNOME.BonkAt, time)
+end
+
 local function act(gnome: Gnome, time: number)
 	local contract = gnome.contract
 	local enemy, gap = targetOf(gnome)
@@ -241,6 +269,10 @@ local function act(gnome: Gnome, time: number)
 		if gnome.status then
 			EnemyService.applyStatus(enemy.instance, gnome.status, gnome.credit)
 		end
+	end
+	local bonk = contract.bonk
+	if bonk and reach and gnome.turn % bonk.every == 0 then
+		bonkAround(gnome, bonk, reach, time)
 	end
 end
 

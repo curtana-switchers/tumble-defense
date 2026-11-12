@@ -385,6 +385,8 @@ local function locate(enemy: Enemy, time: number): (Vector3, number)
 	local position = EnemyRules.sample(enemy.path, distance)
 	if enemy.airborne then
 		position = EnemyRules.lift(position, enemy.liftFrom, enemy.liftAt, time)
+	else
+		position = EnemyRules.ground(field, position)
 	end
 	return position, distance
 end

@@ -551,6 +551,8 @@ return function(instance: Instance): Types.Cleanup
 					if typeof(liftAt) == "number" then liftAt else nil,
 					time
 				)
+			else
+				position = EnemyRules.ground(field, position)
 			end
 		end
 		local walking = phase == "Walk" or phase == "Return"

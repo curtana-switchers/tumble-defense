@@ -441,6 +441,9 @@ export type ContractStats = {
 	walks: boolean,
 	stops: boolean,
 	statuses: { string }?,
+	-- Brawlers: every `every`th blow knocks back up to `most` grounded, non-boss enemies in its reach, away from it
+	-- at `speed` studs per second sideways and `lift` up (before each enemy's knock resistances).
+	bonk: { every: number, speed: number, lift: number, most: number }?,
 }
 
 -- Something enemies go for instead of players (SummonService): where it is, how wide, whether Ranged enemies aim
