@@ -75,9 +75,6 @@ Remotes.NAMES = table.freeze({
 	-- () Test range: clears every lane's readout (walking dummies start over) and the caller's weapon readout.
 	-- Lobby, in the training yard: clears the caller's weapon readout (TrainingService).
 	"RequestRangeReset",
-	-- (look: unit Vector3) Lobby: roll a Goblin Bowling ball the way the camera looks, standing at the lane's foul
-	-- line (BowlingService; starts a game when none is on).
-	"RequestBowl",
 	-- (spot) Test range only: moves the caller to the map's station `spot` (RangeRules spot attributes).
 	"RequestSandboxGoTo",
 	-- (formId) Lobby: unlock a locked weapon or trap for its Cog price (UnlockRules.problem); it joins your

@@ -1,6 +1,7 @@
 --!strict
--- A goblin sweeper in the hub (LobbyLife, SweeperRules): walks its arc by server time, stepping, bobbing and
--- sweeping its broom side to side, a swish each stroke; turns round at the ends. Punted (GoblinService), it's knocked
+-- A goblin sweeper or wanderer in the hub (LobbyLife, SweeperRules): walks its arc by server time, stepping, bobbing
+-- and sweeping its broom side to side, a swish each stroke (a wanderer, with no broom, swings its arms); turns round at
+-- the ends. Punted (GoblinService), it's knocked
 -- like a match enemy (GoblinKnock): flips through the air with its legs flailing, skids, bounces off or slams into
 -- walls, walks back with its broom and sweeps on. Kept clear of the other goblins (GoblinCrowd). Local to this client (the server's parts stay where they were
 -- built); idle while far away.
@@ -18,6 +19,8 @@ local HIP = Vector3.new(0.22, -0.68, 0) -- the +X hip, in radii (EnemyLook's leg
 local STEP = math.rad(30) -- legs swing this far each way
 local BOB = 0.05 -- radii up at each step
 local TWIST = math.rad(22) -- the arms and broom turn this far each way
+local SHOULDER = Vector3.new(0.4, -0.25, 0) -- the +X shoulder, in radii (LobbyDecor.goblin's)
+local ARM_SWING = math.rad(28) -- a wanderer's arms swing this far each way
 local FLAIL = { angle = math.rad(55), rate = 18 }
 local FAR = 160 -- studs from the camera past which it stops
 type Group = { parts: { BasePart }, offsets: { CFrame } }
@@ -35,8 +38,8 @@ return function(instance: Instance): () -> ()
 	local root = if instance:IsA("Model") then instance.PrimaryPart else nil
 	local goblin = instance:FindFirstChild("Goblin")
 	local broom = instance:FindFirstChild("Broom")
-	if not root or not goblin or not broom then
-		warn(`[LobbySweeper] {instance:GetFullName()} needs a Root, a Goblin and a Broom`)
+	if not root or not goblin then
+		warn(`[LobbySweeper] {instance:GetFullName()} needs a Root and a Goblin`)
 		return function() end
 	end
 	local ATTR = SweeperRules.ATTR
@@ -48,6 +51,7 @@ return function(instance: Instance): () -> ()
 
 	local body, sweep = group(), group()
 	local legs = { [-1] = group(), [1] = group() }
+	local arms = { [-1] = group(), [1] = group() }
 	local function add(g: Group, p: BasePart)
 		table.insert(g.parts, p)
 		table.insert(g.offsets, rest:ToObjectSpace(p.CFrame))
@@ -58,19 +62,21 @@ return function(instance: Instance): () -> ()
 			if p.Name == "Leg" then
 				add(legs[if offset.X < 0 then -1 else 1], p)
 			elseif p.Name == "Arm" or p.Name == "Hand" then
-				add(sweep, p)
+				add(if broom then sweep else arms[if offset.X < 0 then -1 else 1], p)
 			else
 				add(body, p)
 			end
 		end
 	end
-	for _, p in broom:GetDescendants() do
-		if p:IsA("BasePart") then
-			add(sweep, p)
+	if broom then
+		for _, p in broom:GetDescendants() do
+			if p:IsA("BasePart") then
+				add(sweep, p)
+			end
 		end
 	end
 	local allParts: { BasePart } = {}
-	for _, g in { body, sweep, legs[-1], legs[1] } do
+	for _, g in { body, sweep, legs[-1], legs[1], arms[-1], arms[1] } do
 		table.move(g.parts, 1, #g.parts, #allParts + 1, allParts)
 	end
 	local cframes: { CFrame } = table.create(#allParts)
@@ -111,7 +117,7 @@ return function(instance: Instance): () -> ()
 			if walking then
 				legSwing = STEP * step
 				lift = BOB * math.abs(step)
-				local stroke = math.sin(now * L.sweepStroke * 2 * math.pi)
+				local stroke = if broom then math.sin(now * L.sweepStroke * 2 * math.pi) else 0
 				twist = TWIST * stroke
 				-- A swish once a stroke, at its right-hand end.
 				local side = if stroke > 0.95 then 1 elseif stroke < -0.95 then -1 else 0
@@ -136,6 +142,12 @@ return function(instance: Instance): () -> ()
 		for _, side in { -1, 1 } do
 			local hip = Vector3.new(side * HIP.X, HIP.Y, HIP.Z) * r
 			place(legs[side], frame * CFrame.new(hip) * CFrame.Angles(side * legSwing, 0, 0) * CFrame.new(-hip))
+		end
+		-- A wanderer's arms swing against its legs (flailing with them in the air); in allParts' order.
+		for _, side in { -1, 1 } do
+			local shoulder = Vector3.new(side * SHOULDER.X, SHOULDER.Y, SHOULDER.Z) * r
+			local armSwing = -side * legSwing / STEP * ARM_SWING
+			place(arms[side], frame * CFrame.new(shoulder) * CFrame.Angles(armSwing, 0, 0) * CFrame.new(-shoulder))
 		end
 		workspace:BulkMoveTo(allParts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
 		-- The (unseen) root follows, for the distance check.

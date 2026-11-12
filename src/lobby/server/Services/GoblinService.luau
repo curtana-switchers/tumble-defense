@@ -1,21 +1,20 @@
 --!strict
--- The hub's walking goblins (LobbyGoblinRules): the sweepers (SweeperRules) and the bounce corner's (CourseRules),
--- both built by LobbyLife. On start it builds the hub's walk grid for knocks (the hub floor and the wings' floors,
+-- The hub's walking goblins (LobbyGoblinRules): the sweepers and wanderers (SweeperRules), built by LobbyLife. On start it builds the hub's walk grid for knocks (the hub floor and the wings' floors,
 -- every collidable part of the lobby standing in the way) and publishes it. Every frame it has a player punt a
 -- goblin when their root comes within bumpReach of it anywhere along its path since the last frame, led by its
 -- velocity x ping plus replication lag (where their client sees it), so every contact kicks (user 2026-11-11): a match knock forward, along the player's run (or the way they face when still: user 2026-11-11, no juggling it back over them), hard if their last run
 -- was lost or it's a running jump kick (user 2026-11-12: runKickSpeed or faster with their feet off the ground, reaching
--- runKickHeight; a jump that reaches the server within ping + runKickGrace of a light kick kicks it on, hard). A punted sweeper's clock stands still for the knock and starts where it rejoins its arc, which moves to
--- where it landed when that arc is clear of the hub's counters and toys; a bounce-corner goblin walks back to its
--- start spot and wanders there until its turn (CourseRules.resumeAt, CourseRules.waiting). Positions come from attributes and server time,
--- so no client says what was bumped; goblins are spread apart as clients show them (LobbyGoblinRules.spread). In Studio a player's PuntHardTest attribute forces hard punts.
+-- runKickHeight; a jump that reaches the server within ping + runKickGrace of a light kick kicks it on, hard). A punted goblin's clock stands still for the knock and starts where it rejoins its arc, which moves to
+-- where it landed when that arc is clear of the hub's counters and toys. Positions come from attributes and server
+-- time, so no client says what was bumped; goblins are spread apart as clients show them (LobbyGoblinRules.spread).
+-- In Studio a player's PuntHardTest attribute forces hard punts, and the FOLDER's StepMs attribute shows the
+-- average milliseconds a frame's check takes.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local CourseRules = require(ReplicatedStorage.Shared.CourseRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local FlowField = require(ReplicatedStorage.Shared.FlowField)
 local LobbyGoblinRules = require(ReplicatedStorage.Shared.LobbyGoblinRules)
@@ -44,6 +43,8 @@ local SAMPLE = 0.5
 local NEIGHBOURS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
 -- How far past bumpReach (studs) a kicked goblin must get from its kicker to count as clear of them.
 local REARM_CLEAR = 1
+-- Frames averaged for the Studio StepMs readout.
+local STEP_FRAMES = 120
 
 local GoblinService = {}
 
@@ -188,7 +189,7 @@ local function walkGrid(lobby: Instance): (FlowField.Grid, { number })
 	for _, box in propBoxes do
 		mark(box, propSeen)
 	end
-	-- A floor cell closed only by a rotated part's bounding box (the bowling lane's spills across the hub) opens
+	-- A floor cell closed only by a rotated part's bounding box (a turned crate's spills past it) opens
 	-- again: nothing is there to bounce off or walk round.
 	for i in grid.height do
 		if not grid.open[i] and not wallSeen[i] and not propSeen[i] then
@@ -254,10 +255,7 @@ local function airborne(character: Model, root: BasePart, at: Vector3): boolean
 	local reach = standing + Config.LOBBY_LIFE.airGap
 	-- Not the goblins: a jump over one is still a jump.
 	local skip: { Instance } = { character }
-	for _, model in LobbyLife.sweepers do
-		table.insert(skip, model)
-	end
-	for _, model in LobbyLife.courseGoblins do
+	for _, model in LobbyLife.goblins do
 		table.insert(skip, model)
 	end
 	airRay.FilterDescendantsInstances = skip
@@ -347,43 +345,6 @@ local function sweeper(model: Model, field: Types.EnemyField, lobby: Instance): 
 	return { model = model, radius = LobbyLife.RADIUS, locate = locate, punt = punt }
 end
 
-local function courseGoblin(model: Model, field: Types.EnemyField, frame: CFrame): Goblin
-	local L = Config.LOBBY_LIFE
-	local index = model:GetAttribute("Index") :: number
-	local spot = CourseRules.homeOf(index)
-	local home = frame:PointToWorldSpace(Vector3.new(spot.X, 0, -spot.Y))
-	local line = LobbyGoblinRules.spot(home)
-	local plan: Types.KnockPlan? = nil
-	local function locate(now: number): (Vector3, Vector3, boolean)
-		plan = LobbyGoblinRules.plan(field, model:GetAttributes(), line, L.courseRadius, plan)
-		if plan and now < plan.endsAt then
-			local at, facing = EnemyRules.planAt(field, plan, now)
-			return at, facing, now - plan.knock.at < L.juggleGap
-		end
-		local resumeAt = model:GetAttribute(LobbyGoblinRules.ATTR.ResumeAt) :: number? or 0
-		local pose = if plan and now < resumeAt
-			then CourseRules.waiting(index, now, plan.endsAt, resumeAt, plan.knock.at)
-			else CourseRules.pose(CourseRules.timeOf(index, now))
-		local at = frame:PointToWorldSpace(Vector3.new(pose.at.X, pose.height, -pose.at.Y))
-		local facing = frame:VectorToWorldSpace(Vector3.new(pose.facing.X, 0, -pose.facing.Y))
-		return at, facing, false
-	end
-	local function punt(now: number, from: Vector3, dir: Vector3, hard: boolean)
-		local knock: Types.Knock = {
-			origin = from,
-			velocity = LobbyGoblinRules.launch(dir, hard),
-			at = now,
-			rejoinMax = line.length,
-			speed = L.returnSpeed,
-		}
-		local newPlan = EnemyRules.plan(field, line, knock, L.courseRadius)
-		model:SetAttribute(LobbyGoblinRules.ATTR.ResumeAt, CourseRules.resumeAt(index, newPlan.endsAt))
-		setKnock(model, knock)
-		plan = newPlan
-	end
-	return { model = model, radius = L.courseRadius, locate = locate, punt = punt }
-end
-
 function GoblinService.start()
 	local L = Config.LOBBY_LIFE
 	local lobby = workspace:WaitForChild("Lobby")
@@ -402,14 +363,8 @@ function GoblinService.start()
 	local field = LobbyGoblinRules.field(walls, attributes)
 
 	local goblins: { Goblin } = {}
-	for _, model in LobbyLife.sweepers do
+	for _, model in LobbyLife.goblins do
 		table.insert(goblins, sweeper(model, field, lobby))
-	end
-	local frame = LobbyLife.courseFrame
-	if frame then
-		for _, model in LobbyLife.courseGoblins do
-			table.insert(goblins, courseGoblin(model, field, frame))
-		end
 	end
 	for _, goblin in goblins do
 		goblin.model:SetAttribute(EnemyRules.ATTR.KnockAt, 0)
@@ -439,7 +394,7 @@ function GoblinService.start()
 			end
 		end
 	end)
-	RunService.Heartbeat:Connect(function()
+	local function check()
 		local now = workspace:GetServerTimeNow()
 		-- Each player's path since the last check (ending where their client sees them) and the way a kick sends a goblin.
 		local sweeps: { { player: Player, from: Vector3, to: Vector3, running: boolean, airborne: boolean, forward: Vector3 } } =
@@ -549,6 +504,22 @@ function GoblinService.start()
 				puntBy(goblin, now, at, dir, player, hard)
 				break
 			end
+		end
+	end
+	if not RunService:IsStudio() then
+		RunService.Heartbeat:Connect(check)
+		return
+	end
+	-- Studio: the check's average cost over the last STEP_FRAMES frames, on the FOLDER.
+	local spent, frames = 0, 0
+	RunService.Heartbeat:Connect(function()
+		local started = os.clock()
+		check()
+		spent += os.clock() - started
+		frames += 1
+		if frames >= STEP_FRAMES then
+			folder:SetAttribute("StepMs", math.round(spent / frames * 1e5) / 100)
+			spent, frames = 0, 0
 		end
 	end)
 end

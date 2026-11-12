@@ -11,7 +11,6 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestSetReady = { perSecond = 2, burst = 4 },
 	RequestEquipWeapon = { perSecond = 2, burst = 4 },
 	RequestSetTrap = { perSecond = 3, burst = 5 },
-	RequestBowl = { perSecond = 2, burst = 3 },
 	-- Above the fastest weapon's rate; the weapon cooldown is checked separately.
 	RequestAttack = { perSecond = 15, burst = 15 },
 	RequestPlaceDefense = { perSecond = 4, burst = 6 },
@@ -4249,33 +4248,8 @@ Config.SCENERY = {
 	},
 }
 
--- The lobby's bounce corner (LobbyPlay, BouncePad, LobbyLog): toys that tumble players like the traps tumble
--- goblins. Studs and studs/s unless noted.
+-- The lobby's toys (LobbyPlay). Studs.
 Config.LOBBY_PLAY = {
-	padGap = 0.4, -- seconds before the same pad launches you again
-	padPop = 0.25, -- seconds a pad's springs take to pop up and settle
-	logPeriod = 3.2, -- seconds for a full swing there and back
-	logAngle = 0.9, -- radians the log swings out each way
-	logReach = 1.6, -- how near the log's surface your middle must come to be hit
-	logPush = 55, -- the knock along the swing
-	logLift = 30, -- and up
-	logSpin = 6, -- radians/s of tumble
-	logGap = 1.2, -- seconds before the log can hit you again
-	tumble = 1.1, -- seconds a knocked player stays down
-	-- Goblin Bowling (BowlingRules, BowlingService).
-	bowlRolls = 3, -- rolls in a game (user 2026-11-06)
-	bowlGoblins = 10, -- straw goblins stood up for each roll
-	bowlAim = 12, -- degrees off the lane a roll may aim
-	bowlSpeed = 42, -- studs/s the ball leaves at
-	bowlRollMax = 6, -- seconds a roll may run before it's counted
-	bowlSettle = 1.5, -- seconds the goblins get to land once the ball reaches the pit or stops
-	bowlIdle = 25, -- seconds without a roll before a game is given up (someone else may bowl)
-	-- A player on the lane in the ball's way (BowlingBall): thrown out over the rail. Studs and studs/s.
-	bowlKnockReach = 3.6, -- the ball's middle this near yours
-	bowlKnockSide = 60, -- the throw out to the side
-	bowlKnockUp = 40, -- and up
-	bowlKnockSpin = 8, -- radians/s of tumble
-	bowlKnockMoved = 3, -- the ball must have rolled this far first (spares the bowler)
 	-- Seats (LobbySeat).
 	seatReach = 7, -- studs from a seat its Sit prompt shows
 	fireSize = 4, -- the campfire's flames
@@ -4320,11 +4294,6 @@ Config.LOBBY_LIFE = {
 	spacing = 1, -- goblins keep their middles at least this x their two radii apart (LobbyGoblinRules.spread)
 	puntedMinRadius = 14, -- a punted sweeper's new arc stays at least this far from the hub's centre
 	soundReach = 25, -- the camera this near hears its broom
-	-- The goblins playing at the bounce corner (CourseRules, LobbyCourseGoblin).
-	courseGoblins = 2, -- (user 2026-11-10: two, less queueing)
-	courseRun = 8, -- studs/s running at the toys
-	courseWalk = 5, -- studs/s walking back
-	courseRadius = 1.3, -- body size
 }
 
 -- Sound effects (Sounds.play). Our own, made by scripts/gen_sounds.py into assets/sounds/ and uploaded;

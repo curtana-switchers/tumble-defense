@@ -1,6 +1,6 @@
 --!strict
 -- Kicking the lobby's goblins (user 2026-11-09: every goblin equally kickable, with the physics enemies have in a
--- match). Every walking goblin in the hub, the sweepers (SweeperRules) and the bounce corner's (CourseRules), is
+-- match). Every walking goblin in the hub, the sweepers and wanderers (SweeperRules), is
 -- knocked with the match's own knock (EnemyRules.plan): it flies with whole flips, bounces off walls or slams into
 -- one at speed and is pinned there a moment, skids to a stop and walks back, round anything in the way. The walls
 -- are a walk grid of the hub (FlowField) that GoblinService builds and publishes as ReplicatedStorage[FOLDER]'s
@@ -24,8 +24,6 @@ LobbyGoblinRules.ATTR = table.freeze({
 	-- The UserId of the player who punted it last, and whether that was a hard punt.
 	PuntBy = "PuntBy",
 	PuntHard = "PuntHard",
-	-- A bounce-corner goblin: the server time it's back in its routine (CourseRules.resumeAt).
-	ResumeAt = "ResumeAt",
 })
 
 -- The knock field over walk grid `walls`: no routes or pits, just walls to slam into and props to bounce off
@@ -53,11 +51,6 @@ end
 function LobbyGoblinRules.launch(dir: Vector3, hard: boolean): Vector3
 	local punt = if hard then Config.LOBBY_LIFE.puntHard else Config.LOBBY_LIFE.punt
 	return dir * punt.out + Vector3.new(0, punt.up, 0)
-end
-
--- A path that is just ground point `point`, for a goblin that walks back to one spot.
-function LobbyGoblinRules.spot(point: Vector3): Types.EnemyPath
-	return EnemyRules.newPath({ point, point + Vector3.new(0.01, 0, 0) })
 end
 
 -- The knock on `model`'s attributes and its plan onto `path`, reusing `cached` while it's the same knock. Nil when

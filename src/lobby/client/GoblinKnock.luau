@@ -1,5 +1,5 @@
 --!strict
--- A lobby goblin's knocks on this client (LobbyGoblinRules), for LobbySweeper and LobbyCourseGoblin: plans each
+-- A lobby goblin's knocks on this client (LobbyGoblinRules), for LobbySweeper: plans each
 -- knock from the model's attributes over the published hub walk grid, as the server does, and plays it as a match
 -- enemy's: a squeak and the kicker's leg swinging through, whole flips in the air, a thud on landing, a thud and
 -- dust off each wall bounce, a slam and more dust when it hits one hard.
