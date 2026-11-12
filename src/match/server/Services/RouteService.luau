@@ -2,7 +2,8 @@
 -- Enemy routes for the arena (FlowField): the walk grid from the map, the cells blocking defenses close, and
 -- the routes from every spawn to the Core, handed to EnemyService whenever a blocking defense comes or goes, with
 -- the smash routes a smashing boss walks (every blocking cell costs only Config.BOSS_SMASH_COST to go through)
--- and the air lanes flyers take (nothing blocks them: Config.FLYING).
+-- and the air lanes flyers take (nothing blocks them: Config.FLYING). Enemies a new closed blocker cuts off get
+-- detours from where they are (`detours`, EnemyService.setDetours).
 -- A breakable one (Thorn Hedge) only makes its cells cost more, so routes may go through it; a checkpoint gate
 -- (CheckpointService) is breakable at no extra cost. DefenseService asks
 -- `seals` before placing a closed one (Barricade), so some way to the Core always stays open, if only through
@@ -79,6 +80,18 @@ local function routesFor(
 	return all, false
 end
 
+-- What every blocking cell costs a smashing boss to go through.
+local function smashCosts(closed: { [number]: true }, breakable: { [number]: number }): { [number]: number }
+	local cheap: { [number]: number } = {}
+	for i, cost in breakable do
+		cheap[i] = math.min(cost, Config.BOSS_SMASH_COST)
+	end
+	for i in closed do
+		cheap[i] = Config.BOSS_SMASH_COST
+	end
+	return cheap
+end
+
 -- Works out the walking and smash routes for the blockers as they are and hands them to EnemyService. Returns false
 -- when some spawn has no way to the Core, nil when `step` said the work went stale.
 local function rebuild(step: (() -> boolean)?): boolean?
@@ -90,22 +103,35 @@ local function rebuild(step: (() -> boolean)?): boolean?
 		warn("[RouteService] no way to the Core")
 		return false
 	end
-	local cheap: { [number]: number } = {}
-	for i, cost in breakable do
-		cheap[i] = math.min(cost, Config.BOSS_SMASH_COST)
-	end
-	for i in closed do
-		cheap[i] = Config.BOSS_SMASH_COST
-	end
 	if step and step() then
 		return nil
 	end
-	local smash, smashStopped = routesFor(nil, cheap, step)
+	local smash, smashStopped = routesFor(nil, smashCosts(closed, breakable), step)
 	if smashStopped then
 		return nil
 	end
-	EnemyService.setRoutes(routes, smash, airRoutes)
+	EnemyService.setRoutes(routes, smash, airRoutes, closed)
 	return true
+end
+
+-- A route from each of `from` (enemies' spots) to the Core for the blockers as they are (smash routes for a
+-- smashing boss), nil for a spot with no way there. One flow field for all of them.
+local function detours(from: { Vector3 }, smash: boolean): { FlowField.Route? }
+	local closed: { [number]: true }?, breakable = blocked()
+	if smash then
+		closed, breakable = nil, smashCosts(closed :: { [number]: true }, breakable)
+	end
+	local all = FlowField.routes(grid, from, goals, closed, breakable, 1)
+	if all then
+		return all :: any
+	end
+	-- Some spot is walled in: the rest still get theirs.
+	local result: { FlowField.Route? } = {}
+	for k, point in from do
+		local one = FlowField.routes(grid, { point }, goals, closed, breakable, 1)
+		result[k] = if one then one[1] else nil
+	end
+	return result
 end
 
 -- Asks for a rebuild: it starts next frame, runs a spawn per frame, and starts over while changes keep coming.
@@ -200,6 +226,7 @@ function RouteService.start(arena: Instance)
 	end
 	state.Parent = ReplicatedStorage
 	EnemyService.setWalls(grid)
+	EnemyService.setDetours(detours)
 	airRoutes = FlowField.routes(grid, spawns, goals) or {}
 	-- A spawn off the walk grid or walled in is a map bug: without routes no enemy could spawn. The first routes are
 	-- worked out at once, so they're there before any enemy.

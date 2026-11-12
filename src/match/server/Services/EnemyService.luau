@@ -19,7 +19,9 @@
 -- near it) or Vampiric (heals off its hits). Ogres and some auras' carriers also hit defenses in reach (the `setDefenses` list and hit function, which Dazes them
 -- or damages ones with HP; never blocking ones), checked every Config.ENEMY_ATTACK_TICK. Walls (Barricades, the
 -- `setDefenses` walls) only redirect enemies: one is attacked only by an enemy whose route breaks through it
--- (FlowField route `breaks`), which stops on reaching it and attacks it until it is gone, then walks on.
+-- (FlowField route `breaks`), which stops on reaching it and attacks it until it is gone, then walks on. A wall
+-- placed in front of enemies already walking puts each one it cuts off on a route of its own from where it is
+-- (`setDetours`).
 -- Ranged enemies (EnemyBow) don't hit players: in sight and range of one they stop and draw (DrawAt, AimAt),
 -- then loose an arrow (ShotAt/ShotFrom/ShotDirection) that flies straight, run here every frame, until it hits
 -- a player, a wall or its reach. A knock, stun or interrupting status cuts the draw short.
@@ -2123,8 +2125,41 @@ function EnemyService.setOpenSpawns(count: number)
 	end
 end
 
-function EnemyService.setRoutes(routes: { FlowField.Route }, smash: { FlowField.Route }?, air: { FlowField.Route }?)
+-- Publishes `route` as route index `r` (its waypoints and widths, then its breaks).
+local function putRoute(r: number, route: FlowField.Route)
+	clearRoute(r, #route.points)
+	field.routes[r] = EnemyRules.newPath(route.points, route.widths)
+	routeBreaks[r] = {}
+	for _, i in route.breaks do
+		routeBreaks[r][i] = true
+	end
+	for i, point in route.points do
+		folder:SetAttribute(EnemyRules.waypointAttr(r, i), point)
+		folder:SetAttribute(EnemyRules.widthAttr(r, i), route.widths[i])
+	end
+	routePoints[r] = #route.points
+end
+
+-- A route change closes cells (`closed`): every enemy then on the ground gets checked once it walks (`detour`).
+local closedCells: { [number]: true } = {}
+local unchecked: { [Folder]: true } = {}
+-- Works out routes from walking enemies' spots to the Core with the blockers as they are (RouteService:
+-- `setDetours`); nil where none is found.
+local detourFrom: ((from: { Vector3 }, smash: boolean) -> { FlowField.Route? })? = nil
+
+-- `closed`: the cells closed (unbreakable) blockers stand in now, which enemies already walking may still have on
+-- their routes (`detour`).
+function EnemyService.setRoutes(
+	routes: { FlowField.Route },
+	smash: { FlowField.Route }?,
+	air: { FlowField.Route }?,
+	closed: { [number]: true }?
+)
 	latestRoutes, latestSmash, latestAir = routes, smash or {}, air or {}
+	closedCells = closed or {}
+	for instance in enemies do
+		unchecked[instance] = true
+	end
 	local held: { [number]: true } = {}
 	for instance in enemies do
 		local r = instance:GetAttribute(ATTR.Route)
@@ -2150,17 +2185,7 @@ function EnemyService.setRoutes(routes: { FlowField.Route }, smash: { FlowField.
 	end
 	for k, route in all do
 		local r = table.remove(free, 1) or #field.routes + 1
-		clearRoute(r, #route.points)
-		field.routes[r] = EnemyRules.newPath(route.points, route.widths)
-		routeBreaks[r] = {}
-		for _, i in route.breaks do
-			routeBreaks[r][i] = true
-		end
-		for i, point in route.points do
-			folder:SetAttribute(EnemyRules.waypointAttr(r, i), point)
-			folder:SetAttribute(EnemyRules.widthAttr(r, i), route.widths[i])
-		end
-		routePoints[r] = #route.points
+		putRoute(r, route)
 		local isAir = k > #routes + #latestSmash
 		if isAir then
 			airRoutes[r] = true
@@ -2184,6 +2209,72 @@ function EnemyService.setRoutes(routes: { FlowField.Route }, smash: { FlowField.
 	table.clear(airTurns)
 	routesVersion += 1
 	folder:SetAttribute(ATTR.RoutesVersion, routesVersion)
+end
+
+-- Uses `from` for detours (see `detourFrom`). Call before the first spawn.
+function EnemyService.setDetours(from: (from: { Vector3 }, smash: boolean) -> { FlowField.Route? })
+	detourFrom = from
+end
+
+-- True when `enemy`'s path ahead of `distance` crosses a closed cell its route doesn't break through: a blocker
+-- placed after it set off.
+local function cutOff(enemy: Enemy, distance: number): boolean
+	local grid = field.walls
+	if not grid or next(closedCells) == nil then
+		return false
+	end
+	local step = grid.cell / 2
+	local path = enemy.path
+	local at = distance
+	while at < path.length do
+		local i = FlowField.cellAt(grid, (EnemyRules.sample(path, at)))
+		if i and closedCells[i] and not enemy.breaks[i] then
+			return true
+		end
+		at += step
+	end
+	return false
+end
+
+-- Puts every enemy checked since the last route change and cut off by a new blocker on a route of its own from
+-- where it walks (on that route's middle lane), so none walks through a Barricade placed while it
+-- was on its way. Knocked ones are checked once they walk again; flyers in the air pass over.
+local function detour(time: number)
+	if not detourFrom or next(unchecked) == nil then
+		return
+	end
+	local batches: { [boolean]: { instances: { Folder }, from: { Vector3 } } } = {}
+	for instance in unchecked do
+		local enemy = enemies[instance]
+		if not enemy or enemy.airborne then
+			unchecked[instance] = nil
+			continue
+		elseif enemy.plan then
+			continue
+		end
+		unchecked[instance] = nil
+		local distance = EnemyRules.distanceAt(enemy.path, enemy.distance, enemy.speed, enemy.startedAt, time)
+		if cutOff(enemy, distance) then
+			local smash = enemy.stats.smash == true
+			local batch = batches[smash] or { instances = {}, from = {} }
+			batches[smash] = batch
+			table.insert(batch.instances, instance)
+			table.insert(batch.from, (EnemyRules.sample(enemy.path, distance)))
+		end
+	end
+	for smash, batch in batches do
+		local routes = (detourFrom :: any)(batch.from, smash)
+		for k, instance in batch.instances do
+			local route, enemy = routes[k], enemies[instance]
+			if route and enemy then
+				local r = #field.routes + 1
+				putRoute(r, route)
+				instance:SetAttribute(ATTR.Lane, 0)
+				reroute(instance, enemy, r)
+				walk(instance, enemy, 0, time)
+			end
+		end
+	end
 end
 
 -- True when `wall` stands in a cell `enemy`'s route breaks through.
@@ -2276,6 +2367,7 @@ function EnemyService.start(
 	RunService.Heartbeat:Connect(function()
 		frameBlocked = nil
 		local time = now()
+		detour(time)
 		local defenses = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)
 		sightParams.FilterDescendantsInstances = if defenses then { arena, defenses } else { arena }
 		stepArrows(time, lastStep)
