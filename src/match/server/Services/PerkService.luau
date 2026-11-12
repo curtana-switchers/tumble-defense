@@ -131,7 +131,8 @@ local function take(player: Player, holder: Holder, card: Types.PerkCard): boole
 	return true
 end
 
--- Perks not to deal `player`: their own Commons whose buffs they already match.
+-- Perks not to deal `player`: their own Commons whose buffs they already match (among buffs they wouldn't stack
+-- with: ModifierRules.groupOf "Other").
 local function skipFor(player: Player): { Types.PerkId }
 	local skip = {}
 	for _, perk in PerkRules.IDS do
@@ -139,7 +140,7 @@ local function skipFor(player: Player): { Types.PerkId }
 		if
 			stats.applies == "You"
 			and stats.buff
-			and BuffService.strongest(player, stats.buff.kind) >= stats.buff.value
+			and BuffService.strongest(player, stats.buff.kind, "Other") >= stats.buff.value
 		then
 			table.insert(skip, perk)
 		end

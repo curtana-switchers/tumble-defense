@@ -317,7 +317,7 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 			repairable += DefenseService.repairAllCost(owner)
 		end
 		local buff = stats.buff
-		local strongest = if buff then BuffService.strongest(player, buff.kind) else 0
+		local strongest = if buff then BuffService.strongest(player, buff.kind, "Potion") else 0
 		if ShopRules.useProblem(good, humanoid.Health, humanoid.MaxHealth, repairable, strongest) then
 			return
 		end

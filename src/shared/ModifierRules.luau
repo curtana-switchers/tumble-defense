@@ -2,9 +2,11 @@
 -- Pure modifier layers, testable through MCP. Every change to a player's speed, damage or resistance is a buff
 -- (BuffService) and every change to a defense's cooldown or power is a defense modifier (DefenseService). Both
 -- are kept per source (a string such as "Jamming" or "SpeedBoots"): the same source replaces its own entry.
--- Buffs of the same kind don't stack: the strongest wins. Debuffs (a value below neutral, such as Gloom) don't
--- stack either: the strongest buff and the strongest debuff of a kind both apply. Defense modifiers from different sources multiply,
--- and any one that switches the defense off (Dazed) does.
+-- Buffs come in groups by source (`groupOf`, user 2026-11-11): shop potions, gear (Speed Boots, Regen Tonic) and
+-- everything else (traps such as the War Banner, threads). Within a group buffs of the same kind don't stack (the
+-- strongest wins); the groups' strongest stack with each other (multiplied; Resistance added, capped). Debuffs (a
+-- value below neutral, such as Gloom) don't stack: the strongest debuff applies on top. Defense modifiers from
+-- different sources multiply, and any one that switches the defense off (Dazed) does.
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
 
@@ -37,29 +39,59 @@ local function neutral(kind: BuffKind): number
 	return if kind == "Resistance" then 0 else 1
 end
 
--- The active `kind` among `buffs` at server time `time`: the strongest buff with the strongest debuff (neutral
--- when there are neither).
+export type BuffGroup = "Potion" | "Gear" | "Other"
+local GROUPS: { BuffGroup } = { "Potion", "Gear", "Other" }
+
+-- Buff source `source`'s group: a shop good is a potion, a product (Speed Boots, Regen Tonic) gear, the rest other.
+function ModifierRules.groupOf(source: string): BuffGroup
+	if Config.GOODS[source] then
+		return "Potion"
+	elseif (Config.PRODUCTS :: any)[source] then
+		return "Gear"
+	end
+	return "Other"
+end
+
+-- The strongest active `kind` buff among `buffs` at server time `time` in each group, debuffs left out.
+local function groupBests(buffs: { [string]: Buff }, kind: BuffKind, time: number): { [string]: number }
+	local base = neutral(kind)
+	local bests: { [string]: number } = {}
+	for source, buff in buffs do
+		if buff.kind == kind and time < buff.untilTime and buff.value > base then
+			local group = ModifierRules.groupOf(source)
+			bests[group] = math.max(bests[group] or base, buff.value)
+		end
+	end
+	return bests
+end
+
+-- The active `kind` among `buffs` at server time `time`: each group's strongest buff stacked, with the strongest
+-- debuff (neutral when there are neither).
 function ModifierRules.buff(buffs: { [string]: Buff }, kind: BuffKind, time: number): number
 	local base = neutral(kind)
-	local best, worst = base, base
+	local worst = base
 	for _, buff in buffs do
 		if buff.kind == kind and time < buff.untilTime then
-			best = math.max(best, buff.value)
 			worst = math.min(worst, buff.value)
 		end
 	end
-	if kind == "Resistance" then
-		return math.min(best, Config.BUFF_MAX_RESISTANCE) + worst
+	local total = base
+	for _, best in groupBests(buffs, kind, time) do
+		total = if kind == "Resistance" then total + best else total * best
 	end
-	return best * worst
+	if kind == "Resistance" then
+		return math.min(total, Config.BUFF_MAX_RESISTANCE) + worst
+	end
+	return total * worst
 end
 
--- The strongest active `kind` buff among `buffs` at server time `time`, debuffs left out (neutral when none).
-function ModifierRules.strongest(buffs: { [string]: Buff }, kind: BuffKind, time: number): number
+-- The strongest active `kind` buff among `buffs` at server time `time`, debuffs left out (neutral when none); only
+-- group `group`'s when given.
+function ModifierRules.strongest(buffs: { [string]: Buff }, kind: BuffKind, time: number, group: BuffGroup?): number
 	local best = neutral(kind)
-	for _, buff in buffs do
-		if buff.kind == kind and time < buff.untilTime then
-			best = math.max(best, buff.value)
+	for source, value in groupBests(buffs, kind, time) do
+		if group == nil or source == group then
+			best = math.max(best, value)
 		end
 	end
 	return best
@@ -149,26 +181,34 @@ function ModifierRules.lastsText(lead: Lead, time: number): string
 	return `{math.max(math.ceil(lead.untilTime - time), 0)}s left`
 end
 
--- The strongest buff and the strongest debuff of `kind` among `buffs` at `time`, by source (none, one or both).
+-- The buffs of `kind` among `buffs` that count at `time`, by source: each group's strongest (potion, gear, other),
+-- then the strongest debuff.
 function ModifierRules.leads(buffs: { [string]: Buff }, kind: BuffKind, time: number): { Lead }
 	local base = neutral(kind)
-	local best: Lead?, worst: Lead? = nil, nil
+	local best: { [string]: Lead } = {}
+	local worst: Lead? = nil
 	for source, buff in buffs do
 		if buff.kind ~= kind or time >= buff.untilTime then
 			continue
 		end
 		local lead = { source = source, value = buff.value, untilTime = buff.untilTime, round = buff.round == true }
-		if buff.value > base and (not best or buff.value > best.value) then
-			best = lead
+		local group = ModifierRules.groupOf(source)
+		local current = best[group]
+		if buff.value > base and (not current or buff.value > current.value) then
+			best[group] = lead
 		elseif buff.value < base and (not worst or buff.value < worst.value) then
 			worst = lead
 		end
 	end
-	local list = {}
-	for _, lead in { best, worst } :: { Lead? } do
+	local list: { Lead } = {}
+	for _, group in GROUPS do
+		local lead = best[group]
 		if lead then
 			table.insert(list, lead)
 		end
+	end
+	if worst then
+		table.insert(list, worst)
 	end
 	return list
 end

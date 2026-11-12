@@ -1,5 +1,5 @@
 --!strict
--- Player buffs (ModifierRules): each match player's buffs by source, the strongest of each kind mirrored to the
+-- Player buffs (ModifierRules): each match player's buffs by source, each kind's total (groups stacked) mirrored to the
 -- player's ModifierRules.ATTR attributes for clients. PlayerService reads `get` for walk speed (and the movement
 -- check), resistance and HP regen, WeaponService for damage. Buffs last until their time runs out or `remove`; a
 -- `round` one (shop potions) also ends when a wave's combat does (`endRound`); `clear` drops a player's buffs when
@@ -83,9 +83,10 @@ function BuffService.get(player: Player, kind: Types.BuffKind): number
 	return ModifierRules.buff(buffs[player] or {}, kind, workspace:GetServerTimeNow())
 end
 
--- `player`'s strongest active `kind` buff, ignoring debuffs (ModifierRules.strongest).
-function BuffService.strongest(player: Player, kind: Types.BuffKind): number
-	return ModifierRules.strongest(buffs[player] or {}, kind, workspace:GetServerTimeNow())
+-- `player`'s strongest active `kind` buff, ignoring debuffs (ModifierRules.strongest); only group `group`'s when
+-- given.
+function BuffService.strongest(player: Player, kind: Types.BuffKind, group: ModifierRules.BuffGroup?): number
+	return ModifierRules.strongest(buffs[player] or {}, kind, workspace:GetServerTimeNow(), group)
 end
 
 -- A copy of `player`'s buffs by source.

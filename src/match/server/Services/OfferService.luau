@@ -72,9 +72,9 @@ local function suits(player: Player, key: string): boolean
 	if match.range or not inMatch(player) then
 		return false
 	elseif key == "Overclock" or key == "RegenTonic" then
-		-- Also mid-combat. Not for anyone healing as fast already.
+		-- Also mid-combat. Not for anyone whose gear heals as fast already (other buffs stack with it).
 		return (phase == "Build" or phase == "Combat")
-			and (key ~= "RegenTonic" or BuffService.strongest(player, "Regen") < Config.REGEN_TONIC.regen)
+			and (key ~= "RegenTonic" or BuffService.strongest(player, "Regen", "Gear") < Config.REGEN_TONIC.regen)
 	elseif phase ~= "Build" then
 		return false
 	elseif key == "RepairAll" then
@@ -82,8 +82,8 @@ local function suits(player: Player, key: string): boolean
 		local count, cost = DefenseService.repairAllCost(player)
 		return count >= Config.REPAIR_ALL.minDefenses and EconomyService.get(player) >= cost
 	elseif key == "SpeedBoots" then
-		-- Not for anyone already as fast (boots on, or a stronger Speed buff).
-		return not wearsBoots(player) and BuffService.get(player, "Speed") < Config.SPEED_BOOTS
+		-- Not for anyone already wearing them (other Speed buffs stack with them).
+		return not wearsBoots(player) and BuffService.strongest(player, "Speed", "Gear") < Config.SPEED_BOOTS
 	end
 	return true
 end

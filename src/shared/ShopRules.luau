@@ -226,9 +226,9 @@ function ShopRules.goodProblem(
 end
 
 -- Why `good` (nil = an empty slot) can't be used now by a player at `hp` of `maxHp`, with `repairable` defenses
--- its repair would fix (theirs, or the team's for a Team kit) and `strongest` their strongest active buff of its
--- potion's kind (ModifierRules.strongest; neutral for none), or nil when it can. A potion isn't wasted on a buff
--- that wouldn't count: one at least as strong is already active (the same potion included).
+-- its repair would fix (theirs, or the team's for a Team kit) and `strongest` their strongest active potion buff
+-- of its kind (ModifierRules.strongest, group "Potion"; neutral for none), or nil when it can. Potions stack with
+-- other buffs, not with each other: one isn't drunk while a potion at least as strong is active (itself included).
 function ShopRules.useProblem(
 	good: string?,
 	hp: number,

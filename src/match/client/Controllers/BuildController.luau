@@ -503,12 +503,12 @@ function BuildController.start()
 				end
 			end
 		end
-		-- The strongest active buff of its potion's kind (ModifierRules.detailAttr), and where it's from.
+		-- The strongest active potion buff of its kind (ModifierRules.detailAttr), and which potion.
 		local buff = stats.buff
 		local strongest, from = if buff and buff.kind == "Resistance" then 0 else 1, nil
 		if buff then
 			for _, lead in ModifierRules.decodeLeads(player:GetAttribute(ModifierRules.detailAttr(buff.kind))) do
-				if lead.value > strongest then
+				if lead.value > strongest and ModifierRules.groupOf(lead.source) == "Potion" then
 					strongest, from = lead.value, lead.source
 				end
 			end
