@@ -19,6 +19,10 @@ MapKit.DOOR = MapKit.look("1A141F", Enum.Material.SmoothPlastic)
 MapKit.IRON = MapKit.look("3A3A40", Enum.Material.Metal)
 -- How far no traps go before a gate, in studs each way (4 cells).
 local GATE_CLEAR = 16
+-- How far a ramp's fill sits under its walk surface (inside the ramp's 1-stud thickness) and behind each of its
+-- sides (the ramp's own are 0.05 in): no face of the two shares a plane.
+local FILL_DROP = 0.5
+local FILL_INSET = 0.1
 
 -- Rotations by which way the part's +Y face points. Wall slabs: size (length, 2, height).
 MapKit.UP = CFrame.identity
@@ -177,7 +181,9 @@ function MapKit.slab(
 end
 
 -- A walk-only `Ramp` from (x0, z0) to (x1, z1) rising from y0 to y1 toward `toward` ("N" +Z or "E" +X), its top
--- the walk surface (1 thick below it). Inset 0.05 at the sides, so its edges never meet a wall face.
+-- the walk surface (1 thick below it). Inset 0.05 at the sides, so its edges never meet a wall face. With `fill` (a
+-- ramp with an open side), the space under it is closed in that look: a wedge standing on the lower end's ground
+-- (which must be solid FILL_DROP down), solid to players and skipped by enemy paths (`RampFill`).
 function MapKit.ramp(
 	parent: Instance,
 	name: string,
@@ -188,7 +194,8 @@ function MapKit.ramp(
 	y0: number,
 	y1: number,
 	toward: string,
-	style: Look
+	style: Look,
+	fill: Look?
 ): BasePart
 	local run = if toward == "N" then Vector3.zAxis else Vector3.xAxis
 	local across = if toward == "N" then x1 - x0 else z1 - z0
@@ -207,6 +214,21 @@ function MapKit.ramp(
 	p.Color, p.Material = style.color, style.material
 	p:AddTag("Ramp")
 	p.Parent = parent
+	if fill then
+		local rise = math.abs(y1 - y0)
+		-- A wedge's full height is at its back (+Z): turn its back toward the high end.
+		local turn = (if toward == "N" then 0 else math.pi / 2) + (if y1 < y0 then math.pi else 0)
+		MapKit.part(
+			parent,
+			`{name}Fill`,
+			Vector3.new(top.X, math.min(y0, y1) - FILL_DROP + rise / 2, top.Z),
+			Vector3.new(across - FILL_INSET * 2, rise, length),
+			CFrame.Angles(0, turn, 0),
+			fill,
+			{ "RampFill" },
+			"WedgePart"
+		)
+	end
 	return p
 end
 

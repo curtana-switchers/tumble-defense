@@ -68,6 +68,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 | `Core` | part | The Core (exactly one per arena) |
 | `TumblePit` | marker volume | Enemies inside it are defeated |
 | `Ramp` | part | A walk-only tilted floor between floor heights (not a build grid); its X/Z footprint cell-aligned, slope at most `FlowField.MAX_STEP` per cell |
+| `RampFill` | part | The solid under an open-sided `Ramp` (`MapKit.ramp`'s `fill`): players collide with it, enemy paths ignore it |
 | `PlayerSpawn` | marker | Where players appear in the arena |
 | `GridSurface` | part | Placeable grid. Defenses mount on its +Y face; X and Z sizes are multiples of `Config.GRID_CELL_SIZE`. Floor/wall/ceiling = UpVector points up/sideways/down |
 | `NoBuild` | marker volume | Grid cells whose middle lies inside it can't be built on (BuildRules.block) |

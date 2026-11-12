@@ -76,7 +76,11 @@ function MapService.getSolids(map: Instance): { Types.Box }
 			continue
 		end
 		local solid = part.CanCollide
-		if part:HasTag("GridSurface") and part.CFrame.UpVector.Y > 0.9 or part:HasTag("Ramp") then
+		if
+			part:HasTag("GridSurface") and part.CFrame.UpVector.Y > 0.9
+			or part:HasTag("Ramp")
+			or part:HasTag("RampFill")
+		then
 			solid = false
 		end
 		for _, tag in MARKER_TAGS do

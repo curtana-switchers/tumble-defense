@@ -306,7 +306,8 @@ function MapPlan.build(
 end
 
 -- A walk-only ramp over cells c0..c1, r0..r1 (they should be a Ramp key), rising from y0 to y1 toward "N" or "E" (y0
--- may be the higher: then it falls that way).
+-- may be the higher: then it falls that way). `fill`: the look closing the space under it (MapKit.ramp), for a ramp
+-- with an open side.
 function MapPlan.ramp(
 	plan: Plan,
 	name: string,
@@ -317,10 +318,11 @@ function MapPlan.ramp(
 	y0: number,
 	y1: number,
 	toward: string,
-	style: MapKit.Look
+	style: MapKit.Look,
+	fill: MapKit.Look?
 )
 	local x0, z0, x1, z1 = MapPlan.rect(plan, c0, r0, c1, r1)
-	MapKit.ramp(plan.parent, name, x0, z0, x1, z1, y0, y1, toward, style)
+	MapKit.ramp(plan.parent, name, x0, z0, x1, z1, y0, y1, toward, style, fill)
 end
 
 return MapPlan

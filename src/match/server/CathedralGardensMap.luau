@@ -666,9 +666,9 @@ local function build(model: Model)
 	dressPits(dressing)
 	dressGrounds(dressing)
 
-	-- The Stage's two ramps, up the nave's side aisles.
-	MapPlan.ramp(plan, "StageWestRamp", 19, 27, 21, 29, 0, STAGE, "N", STAGE_LOOK)
-	MapPlan.ramp(plan, "StageEastRamp", 38, 27, 40, 29, 0, STAGE, "N", STAGE_LOOK)
+	-- The Stage's two ramps, up the nave's side aisles: open toward the nave, so closed underneath like the Stage.
+	MapPlan.ramp(plan, "StageWestRamp", 19, 27, 21, 29, 0, STAGE, "N", STAGE_LOOK, CHURCH)
+	MapPlan.ramp(plan, "StageEastRamp", 38, 27, 40, 29, 0, STAGE, "N", STAGE_LOOK, CHURCH)
 
 	-- Gates, numbered in the order they open (Config.LANE_WAVES): the two north ones are the primary lanes.
 	local gates = MapKit.folder(model, "Gates")

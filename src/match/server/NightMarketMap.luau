@@ -755,7 +755,8 @@ local function build(model: Model)
 	MapPlan.ramp(plan, "ArcadeRamp", 1, 33, 5, 34, 0, UPPER, "N", ARCADE)
 	MapPlan.ramp(plan, "MainStairs", 14, 28, 25, 30, 0, UPPER, "N", STREET)
 	MapPlan.ramp(plan, "EastRamp", 37, 32, 40, 34, 0, UPPER, "N", STREET)
-	MapPlan.ramp(plan, "StageRamp", 16, 37, 25, 38, STAGE, 0, "N", STAGE_LOOK)
+	-- Open on both sides: closed underneath like the Stage.
+	MapPlan.ramp(plan, "StageRamp", 16, 37, 25, 38, STAGE, 0, "N", STAGE_LOOK, TRIM)
 
 	local town = folder(model, "Town")
 	homes(town, Random.new(20261110))
