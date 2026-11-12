@@ -111,7 +111,10 @@ local function fighting(): boolean
 	return phase() == "Build" or phase() == "Combat"
 end
 CameraController.start({
-	lockable = fighting,
+	-- The Perk phase too, so the cursor goes back to how the player had it when the pick menu closes.
+	lockable = function()
+		return fighting() or phase() == "Perk"
+	end,
 	aimable = function()
 		return phase() == "Combat"
 	end,

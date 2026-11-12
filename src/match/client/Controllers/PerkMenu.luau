@@ -19,7 +19,8 @@
 -- The menu closes once a pick is made (checkpoint playtest 2026-11-11), leaving a bar at the bottom with the pick and
 -- the time left; its Change button (or REOPEN_KEY) opens the menu again until the picks are taken, and clicking the
 -- chosen card again (or the key) closes it. The character can't move or jump while the menu is open (the default
--- PlayerModule's controls are off), so nobody walks into a pit behind it.
+-- PlayerModule's controls are off), so nobody walks into a pit behind it. The open menu frees the cursor
+-- (CameraController.setMenuOpen); closing it puts the cursor back locked or free, as the player had it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -27,6 +28,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
+local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
@@ -562,6 +564,9 @@ function PerkMenu.start()
 		local inPerk = player:GetAttribute(ATTR.InMatch) == true and phase == "Perk"
 		gui.Enabled = inPerk and not shut
 		barGui.Enabled = inPerk and shut
+		if CameraController.isMenuOpen("Perk") ~= gui.Enabled then
+			CameraController.setMenuOpen("Perk", gui.Enabled)
+		end
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local freeze = gui.Enabled and humanoid ~= nil and humanoid.Health > 0

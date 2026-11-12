@@ -1,7 +1,7 @@
 --!strict
 -- Third-person camera over the right shoulder, everywhere in both places (what differs comes in `Options`: the
 -- lobby locks the cursor and aims only in the weapon yard). The living character always faces
--- where the camera looks (unless seated). While `lockable` (the match: the build and combat phases) the mouse locks to the crosshair at screen center, unless left Ctrl has freed it
+-- where the camera looks (unless seated). While `lockable` (the match: the build, combat and perk phases) the mouse locks to the crosshair at screen center, unless left Ctrl has freed it
 -- (a toggle; Alt opens the Windows menu and beeps) or a menu is open (`setMenuOpen`: BuildController's B menu,
 -- ShopMenu).
 -- Holding right mouse with a ranged weapon aims: the camera pulls in and the mouse locks even then. On touch
@@ -94,7 +94,7 @@ function CameraController.cursorHint(): string?
 end
 
 -- Menus that play their own open/close sound (the lobby's covered state is LobbyHud's menus).
-local SILENT_MENUS = { Lobby = true }
+local SILENT_MENUS = { Lobby = true, Perk = true }
 
 -- Frees the cursor while menu `name` is open, for clicking it, and hides the touch controls.
 function CameraController.setMenuOpen(name: string, open: boolean)
@@ -222,7 +222,7 @@ function CameraController.start(options: Options)
 		touchAim = touchAim and aimButton.Visible and Ui.touchOnly()
 		Ui.highlight(aimButton, touchAim)
 		lockable = alive and options.lockable()
-		-- Not over an open menu or outside Build/Combat (the perk pick), where it would grab the cursor.
+		-- Not over an open menu (the perk pick too) or outside Build/Combat/Perk, where it would grab the cursor.
 		local wantsAim = touchAim or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
 		aiming = canAim and lockable and not menuOpen and wantsAim and inspectFacing == nil
 		locked = alive
