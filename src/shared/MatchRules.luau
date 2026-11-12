@@ -28,7 +28,7 @@ MatchRules.STATE_FOLDER = "MatchState"
 --     Stage (a Survival run's stage, Config.STAGES; nil in the range and in the tutorial match),
 --     Map (the arena's id; MapRules.get gives a Survival map's title),
 --     NextStage (after a won full Survival run below the last stage: the next stage, which the end screen offers to
---     play), Leader (the UserId who may pick that: the party's leader, else the first player here),
+--     play), Leader (the UserId who may pick that: the first party member still here, else the first player here),
 --     NextRun (the stage the team is being sent to, once the leader picked it)
 --   A checkpoint gate (Model tagged CheckpointGate in the arena, CheckpointService): CheckpointHp, CheckpointMaxHp,
 --     CheckpointBroken (true once it fell; it stays down for the run)

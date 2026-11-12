@@ -77,6 +77,13 @@ function EmblemRules.maxStage(progress: Progress, map: string): number
 	return math.min(EmblemRules.entry(progress, map).cleared + 1, #Config.STAGES)
 end
 
+-- Whether `progress` opens Endless on `map` (ROADMAP M6, a placeholder until the Endless pad): a campaign map cleared
+-- on the last stage.
+function EmblemRules.endlessOpen(progress: Progress, map: string): boolean
+	local info = MapRules.get(map)
+	return info ~= nil and not info.test and EmblemRules.entry(progress, map).cleared >= #Config.STAGES
+end
+
 -- Records a clear of `map` on stage `stage`, `solo` when one player played it, into `progress`. Returns the new
 -- pieces (nothing for a test map or an unknown one). Clearing a higher stage earns every tier up to its own.
 function EmblemRules.earn(progress: Progress, map: string, stage: number, solo: boolean): { Piece }

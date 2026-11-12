@@ -38,7 +38,6 @@ Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; diff
 
 ## M6: Difficulty stages and map groups (user 2026-11-11, replaces Easy/Normal/Hard; planned 2026-11-12)
 Stages first (a 🎮 checkpoint on the 3 current maps), then the new maps' features, then the long-play goals, Endless last. Map groups: 12 maps in 3 groups of 4 (easy: 1 lane; normal: several; hard: larger, with sub-cores). M6 has the new easy map, Castle Keep and Night Market as normal maps and Cathedral Gardens as the hard map (user 2026-11-12); the rest come After launch.
-- [ ] Victory flow: the victory screen offers "Try next stage" (restarts the match at that stage); after stage 10 it offers Endless, open on that map from then on (a placeholder until the Endless pad). No forced return (playtest 2026-11-12): once the screen offers a choice, drop the timer that sends players to the lobby; players follow the host into the next match or leave for the lobby.
 - [ ] Emblems, leaderboards and rewards for stages: emblem tiers over 10 stages (with the solo crown), the first-clear bonuses, leaderboards per map by stage, achievements and goals that read difficulties.
 - [ ] Coins by stage (playtest 2026-11-12): pay past wave 5 is fine on easy stages but too much on hard ones, so kill pay falls as the stage rises. Tune the wave-clear pay too, with a way to try it in the Testing Range.
 - [ ] 🎮 Checkpoint: stages 1-10 on Castle Keep, Cathedral Gardens and Night Market (pad card, unlocks, next stage, bosses, coins).

@@ -7,8 +7,9 @@
 -- again behind its Accept, which empties the inbox. A Stats button opens all the stats (StatsView), and the
 -- countdown back to the lobby, over a row of choices (user 2026-11-06): Lobby (go back now), after a won run below
 -- the last stage the next stage (the leader picks it for the team, MatchRules.ATTR.NextStage/Leader,
--- RequestEndChoice), after any win Endless (a placeholder for now), and after a first lost match since the tutorial
--- Play the tutorial again (TutorialRules.ATTR.Offer).
+-- RequestEndChoice; no countdown then, playtest 2026-11-12: players follow the leader or leave), after a win on a
+-- map whose last stage the player cleared Endless (EmblemRules.endlessOpen; a placeholder until the Endless pad),
+-- and after a first lost match since the tutorial Play the tutorial again (TutorialRules.ATTR.Offer).
 -- Above that, Robux buttons: Keep It for each rented form placed this run (BoostRules.ATTR.KeepIt, RequestKeepIt;
 -- "kept" once unlocked) and the XP Boost and Party XP Boost (RequestXpBoost), which count for this run too.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
@@ -21,6 +22,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local BoostRules = require(ReplicatedStorage.Shared.BoostRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Products = require(ReplicatedStorage.Shared.Products)
@@ -182,8 +184,14 @@ function EndScreen.start()
 		if state:GetAttribute(ATTR.NextStage) ~= nil then
 			table.insert(list, nextButton)
 		end
-		-- The tutorial match has no Endless (nor a next stage: the server offers none).
-		if state:GetAttribute(ATTR.Result) == "Won" and not tutorial() then
+		-- Endless opens on a map once its last stage is cleared (the tutorial match and the range have no stage).
+		local map = state:GetAttribute(ATTR.Map)
+		if
+			state:GetAttribute(ATTR.Result) == "Won"
+			and state:GetAttribute(ATTR.Stage) ~= nil
+			and type(map) == "string"
+			and EmblemRules.endlessOpen(EmblemRules.decode(player:GetAttribute(EmblemRules.ATTR)), map)
+		then
 			table.insert(list, endlessButton)
 		end
 		if player:GetAttribute(TutorialRules.ATTR.Offer) == true then
@@ -309,6 +317,7 @@ function EndScreen.start()
 		state:GetAttributeChangedSignal(name):Connect(layoutResult)
 	end
 	player:GetAttributeChangedSignal(TutorialRules.ATTR.Offer):Connect(layoutResult)
+	player:GetAttributeChangedSignal(EmblemRules.ATTR):Connect(layoutResult)
 	StatsView.onSnapshot(function(snapshot)
 		if state:GetAttribute(ATTR.Phase) == "Ended" then
 			showHighlights(snapshot)
@@ -442,7 +451,14 @@ function EndScreen.start()
 			elseif result == "Lost" then `The Core fell on wave {wave}`
 			else `The team gave up on wave {wave}`
 		scoreTag.set("Trophy", tostring(state:GetAttribute(ATTR.Score) or 0))
-		returnLabel.Text = if leaving then "Going to the lobby..." else `Back to the lobby in {left}`
+		-- With the next stage on offer there's no countdown: say who picks it.
+		local leader = Players:GetPlayerByUserId(state:GetAttribute(ATTR.Leader) :: number? or 0)
+		returnLabel.Text = if leaving
+			then "Going to the lobby..."
+			elseif sending then "Off to the next stage..."
+			elseif nextStage == nil then `Back to the lobby in {left}`
+			elseif leads then "Play on or head back"
+			else `{if leader then leader.DisplayName else "The leader"} picks the next stage`
 	end)
 end
 

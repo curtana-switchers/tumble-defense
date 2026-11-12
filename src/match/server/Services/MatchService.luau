@@ -386,8 +386,22 @@ local function setVote(endsAt: number, by: Player?)
 	end
 end
 
+-- Who picks the next stage: the first party member (in party order) still here, else the first player here. Needs
+-- at least one player.
+local function nextLeader(): Player
+	local party: { number } = match.setup.party or {}
+	for _, userId in party do
+		local member = Players:GetPlayerByUserId(userId)
+		if member and table.find(match.players, member) then
+			return member
+		end
+	end
+	return match.players[1]
+end
+
 -- Ends the match. With a result, players see the end screen for Config.END_SCREEN_DURATION and then go
--- back to the lobby. `result` is nil when everyone left.
+-- back to the lobby, unless it offers the next stage: then it stays until each player leaves or the leader picks it
+-- (playtest 2026-11-12: no forced return). `result` is nil when everyone left.
 function MatchService.endMatch(result: Types.MatchResult?)
 	if match.phase == "Ended" then
 		return
@@ -417,9 +431,7 @@ function MatchService.endMatch(result: Types.MatchResult?)
 		-- A won full run below the last stage offers its leader the next stage (RequestEndChoice).
 		local nextStage = match.stage + 1
 		if full and result == "Won" and MatchRules.isStage(nextStage) and #match.players > 0 then
-			local leader = party and Players:GetPlayerByUserId(party[1])
-			local here = if leader and table.find(match.players, leader) then leader else match.players[1]
-			state:SetAttribute(ATTR.Leader, here.UserId)
+			state:SetAttribute(ATTR.Leader, nextLeader().UserId)
 			state:SetAttribute(ATTR.NextStage, nextStage)
 		end
 		TutorialService.finish(match.players)
@@ -444,8 +456,9 @@ function MatchService.endMatch(result: Types.MatchResult?)
 		player:SetAttribute(ATTR.Ready, nil)
 	end
 	setVote(0)
-	setPhase("Ended", if result then Config.END_SCREEN_DURATION else 0)
-	if not result then
+	local offered = state:GetAttribute(ATTR.NextStage) ~= nil
+	setPhase("Ended", if result and not offered then Config.END_SCREEN_DURATION else 0)
+	if not result or offered then
 		return
 	end
 	task.delay(Config.END_SCREEN_DURATION, function()
@@ -461,9 +474,8 @@ function MatchService.endMatch(result: Types.MatchResult?)
 end
 
 -- Sends the team to a new match on the same map at stage `stage` (the end screen's next stage), with the
--- loadouts each brought here. Yields. Back to the end screen's countdown (or straight to the lobby, if it ran out)
--- when the teleport doesn't start (always in Studio, which only logs it; live, a failed one also sends each player
--- to the lobby: Main's Teleport.onFailed).
+-- loadouts each brought here. Yields. Back to the end screen's choices when the teleport doesn't start (always in
+-- Studio, which only logs it; live, a failed one also sends each player to the lobby: Main's Teleport.onFailed).
 local function sendNextStage(stage: number)
 	state:SetAttribute(ATTR.NextRun, stage)
 	local players = table.clone(match.players)
@@ -488,9 +500,6 @@ local function sendNextStage(stage: number)
 	print(`[MatchService] sending the team to {match.setup.map} stage {stage}`)
 	if not Teleport.toMatch(players, setup) then
 		state:SetAttribute(ATTR.NextRun, nil)
-		if now() >= match.phaseEndsAt then
-			Teleport.toLobby(players)
-		end
 	end
 end
 
@@ -643,6 +652,10 @@ local function removePlayer(player: Player)
 	PerkService.remove(player)
 	OfferService.remove(player)
 	TutorialService.remove(player)
+	-- The next stage's pick passes on when its leader leaves for the lobby: to the next party member still here.
+	if match.phase == "Ended" and state:GetAttribute(ATTR.Leader) == player.UserId and #match.players > 0 then
+		state:SetAttribute(ATTR.Leader, nextLeader().UserId)
+	end
 	-- Not abandoned while party members are still on their way (`step` ends it if none of them makes it).
 	if headcount() == 0 then
 		MatchService.endMatch()
