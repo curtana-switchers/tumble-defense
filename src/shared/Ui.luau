@@ -854,8 +854,9 @@ end
 
 -- How far down from the safe area's top the top right bar reaches, in screen pixels (panels on the right edge
 -- go below it; `onScale` says when it changes), plus what sits right under it (setUnderTopRight) unless `barOnly`.
+-- The panel below keeps a visible MARGIN clear: both borders draw outside their boxes, so they are added on top.
 function Ui.topRightBottom(barOnly: boolean?): number
-	return Ui.MARGIN + (Ui.TOUCH + (if barOnly then 0 else underTopRight)) * scale + Ui.GAP
+	return Ui.MARGIN + (Ui.TOUCH + (if barOnly then 0 else underTopRight) + BUTTON_BORDER + BORDER) * scale + Ui.MARGIN
 end
 
 export type Tile = {
