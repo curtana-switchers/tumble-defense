@@ -30,6 +30,9 @@ ShopRules.ATTR = table.freeze({
 	SellsUnlocks = "ShopSellsUnlocks",
 	-- Player: Barricades they may still place for nothing (a Barricade Bundle), nil for none.
 	FreeBarricades = "FreeBarricades",
+	-- State folder: true in the test range (playtest 2026-11-12): the shop offers goods only, in order, each free
+	-- and never sold out, and a reroll is free and shows the next ones (`freeOffers`).
+	Free = "ShopFree",
 })
 
 function ShopRules.offerAttr(index: number): string
@@ -87,9 +90,12 @@ function ShopRules.patchCost(patches: number): number
 	return Config.CORE_PATCH.cost + Config.CORE_PATCH.step * patches
 end
 
--- Coins offer `id` costs: a trap's rent, a good's price, the Core Patch's after `patches` this run.
-function ShopRules.price(id: string, patches: number): number
-	if id == "CorePatch" then
+-- Coins offer `id` costs: a trap's rent, a good's price, the Core Patch's after `patches` this run (nothing when
+-- the shop is `free`).
+function ShopRules.price(id: string, patches: number, free: boolean?): number
+	if free then
+		return 0
+	elseif id == "CorePatch" then
 		return ShopRules.patchCost(patches)
 	end
 	local good = Config.GOODS[id]
@@ -169,8 +175,28 @@ end
 
 -- Coins the next reroll costs after `rerolls` this build phase: SHOP_REROLL_COST, plus SHOP_REROLL_STEP for each
 -- one already used.
-function ShopRules.rerollCost(rerolls: number): number
+-- Nothing when the shop is `free`.
+function ShopRules.rerollCost(rerolls: number, free: boolean?): number
+	if free then
+		return 0
+	end
 	return Config.SHOP_REROLL_COST + Config.SHOP_REROLL_STEP * rerolls
+end
+
+-- A free shop's offers after `rerolls` (ATTR.Free): `count` goods in menu order, the next ones each reroll,
+-- round and round. No Core Patch (the range's Core never falls).
+function ShopRules.freeOffers(rerolls: number, count: number): { [number]: string }
+	local kept: { string } = {}
+	for _, id in ShopRules.GOODS do
+		if id ~= "CorePatch" then
+			table.insert(kept, id)
+		end
+	end
+	local offers: { [number]: string } = {}
+	for index = 1, math.min(count, #kept) do
+		offers[index] = kept[(rerolls * count + index - 1) % #kept + 1]
+	end
+	return offers
 end
 
 -- Why the team can't buy a Core Patch in wave `wave`'s build phase (`patchWave`: the wave of the last one, `hp` of

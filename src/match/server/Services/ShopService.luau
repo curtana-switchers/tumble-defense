@@ -60,6 +60,8 @@ local blind: { [Player]: Offers } = {}
 local random = Random.new()
 -- Set offers instead of random ones (the tutorial match: TutorialService.offers), or nil.
 local curated: ((Player) -> Offers)? = nil
+-- The test range's shop: goods only, free, never sold out (ShopRules.ATTR.Free; set by `start`).
+local free = false
 -- Whether the Core is hurt now (set by `start`), so the Core Patch may be offered.
 local coreHurt: () -> boolean = function()
 	return false
@@ -80,6 +82,10 @@ end
 local function roll(player: Player, avoid: { string }): Offers
 	if curated then
 		return curated(player)
+	end
+	if free then
+		local own = shops[player]
+		return ShopRules.freeOffers(if own then own.rerolls else 0, Config.SHOP_OFFERS)
 	end
 	local unlocks = UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
 	local own = shops[player]
@@ -197,6 +203,8 @@ end
 function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vector3 }, state: Instance, run: Run)
 	local patches = 0
 	state:SetAttribute(ShopRules.ATTR.Patches, patches)
+	free = state:GetAttribute(MatchRules.ATTR.Range) == true
+	state:SetAttribute(ShopRules.ATTR.Free, free)
 	coreHurt = function()
 		return run.coreHp() < run.coreMaxHp()
 	end
@@ -253,7 +261,7 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 
 	RemoteService.listen("RequestRerollShop", {}, function(player)
 		local shop = shops[player]
-		local cost = shop and ShopRules.rerollCost(shop.rerolls)
+		local cost = shop and ShopRules.rerollCost(shop.rerolls, free)
 		if
 			not shop
 			or not cost
@@ -266,8 +274,9 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		for _, offer in shop.offers do
 			table.insert(current, offer)
 		end
-		shop.offers = roll(player, current)
+		-- Counted first: a free shop's next offers go by it.
 		shop.rerolls += 1
+		shop.offers = roll(player, current)
 		publish(player, shop)
 	end)
 
@@ -283,7 +292,7 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 			or ShopRules.goodProblem(
 				offer,
 				shop.tray,
-				EconomyService.get(player),
+				if free then math.huge else EconomyService.get(player),
 				wave,
 				state:GetAttribute(ShopRules.ATTR.PatchWave) :: number?,
 				run.coreHp(),
@@ -292,14 +301,16 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 			)
 			or not EconomyService.spend(
 				player,
-				ShopRules.price(offer, patches),
+				ShopRules.price(offer, patches, free),
 				Enum.AnalyticsEconomyTransactionType.Shop,
 				`Good:{offer}`
 			)
 		then
 			return
 		end
-		shop.offers[index :: number] = nil
+		if not free then
+			shop.offers[index :: number] = nil
+		end
 		if offer == "CorePatch" then
 			patches += 1
 			state:SetAttribute(ShopRules.ATTR.Patches, patches)

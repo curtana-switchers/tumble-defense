@@ -124,7 +124,13 @@ local function buildSigns(state: Instance)
 		end
 		local signAt = state:GetAttribute(RangeRules.laneAttr(lane, "Sign"))
 		local position = if typeof(signAt) == "Vector3" then signAt else at + SIGN_OFFSET
-		local part = board(folder, `Lane{lane}`, CFrame.new(position) * turn, SIGN_SIZE)
+		-- A sign set off from its spawn toward the hall faces the hall (a station on the hall's south side faces
+		-- north); one straight over its spawn (a still dummy's) takes the stations' way.
+		local away = position.Z - at.Z
+		local facing = if math.abs(away) > 0.5
+			then CFrame.lookAlong(Vector3.zero, Vector3.new(0, 0, math.sign(away)))
+			else turn
+		local part = board(folder, `Lane{lane}`, CFrame.new(position) * facing, SIGN_SIZE)
 		local width, height = SIGN_SIZE.X * PIXELS_PER_STUD, SIGN_SIZE.Y * PIXELS_PER_STUD
 		-- Its number and dummy, read from afar.
 		local titleFace = face(part, "Title", TITLE_DISTANCE)
@@ -151,7 +157,13 @@ local function buildSigns(state: Instance)
 		if typeof(at) ~= "CFrame" or typeof(name) ~= "string" then
 			continue
 		end
-		local part = board(folder, `Station{spot}`, CFrame.new(at.Position + STATION_OFFSET) * turn, STATION_SIZE)
+		-- Facing out of its station, to the hall.
+		local part = board(
+			folder,
+			`Station{spot}`,
+			CFrame.new(at.Position + STATION_OFFSET) * CFrame.lookAlong(Vector3.zero, -at.LookVector),
+			STATION_SIZE
+		)
 		local gui = face(part, "Name", TITLE_DISTANCE)
 		local width, height = STATION_SIZE.X * PIXELS_PER_STUD, STATION_SIZE.Y * PIXELS_PER_STUD
 		local left = 12

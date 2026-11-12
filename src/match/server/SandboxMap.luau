@@ -1,8 +1,10 @@
 --!strict
 -- The Sandbox map (Config.RANGE_MAP, mode "Range"; DESIGN: Test range), built in code when the match server
--- starts so it can grow with the game: each station below is one function on its own fixed slot along the hall,
--- its mouth on the hall (z 0) and its floor running north. Floors sit 4 studs apart behind walls, so each
--- station's dummies only reach their own RouteGoal. Lanes 1-8 walk away from the hall (as the TTK tables were
+-- starts so it can grow with the game: each station below is one function, authored with its mouth on the hall
+-- (z 0) and its floor running north, then moved to its slot (STATIONS): along the hall's north side as authored,
+-- or along its south side turned round, so the hall is half as long (playtest 2026-11-12). The spawn, the Core and a
+-- free shop stand in a plaza in the hall's middle with no station mouth beside it, out of every dummy's reach.
+-- Floors sit 4 studs apart behind walls, so each station's dummies only reach their own RouteGoal. Lanes 1-8 walk away from the hall (as the TTK tables were
 -- measured); every station after them walks toward it (`walkIn`), so its dummies come at the players.
 -- Lanes are the EnemySpawn markers, taken by name (Spawn01, Spawn02, ...). A spawn's attributes tell RangeService
 -- how to run it: Fill (the enemy kind walking it on arrival), Still (its dummies stand where they spawn), Count
@@ -30,7 +32,13 @@ local HEIGHT = 16
 local MID_PIT = { 24, 32 }
 local BACK_WALL = { 32, 36 }
 local BACK_HEIGHT = 8
-local HALL_EAST = 646
+-- The hall: x HALL_WEST..HALL_EAST, z -HALL_DEPTH..0; the plaza over x PLAZA[1]..PLAZA[2].
+local HALL_WEST = -16
+local HALL_EAST = 396
+local HALL_DEPTH = 28
+local PLAZA = { 158, 206 }
+-- RangeLanes' default sign offset from a lane's spawn (its SIGN_OFFSET), turned round for a south station.
+local SOUTH_SIGN = Vector3.new(0, 22, 6)
 -- How high a lane's sign floats over its mouth (RangeLanes puts lanes 1-8's there by default).
 local SIGN_HEIGHT = Vector3.new(0, 22, 0)
 -- A distance mark: how thick and wide, and how far short of the floor's sides (so its ends never meet a wall).
@@ -353,14 +361,22 @@ local function trapLanes()
 		WALL,
 		{ "GridSurface" }
 	)
-	part(
-		"NorthWall",
-		Vector3.new(east / 2, HEIGHT / 2, LENGTH + 1),
-		Vector3.new(east + 4, 2, HEIGHT),
-		SOUTH,
-		WALL,
-		{ "GridSurface" }
-	)
+	-- The far wall: a grid across each lane's end, cell for cell with its floor (one wall across all eight sat
+	-- half a cell off, its cells straddling the dividers, so they took no trap), and plain wall between them.
+	for i = 0, LANES - 1 do
+		local x0 = i * PITCH
+		part(
+			`Lane{i + 1}End`,
+			Vector3.new(x0 + WIDTH / 2, HEIGHT / 2, LENGTH + 1),
+			Vector3.new(WIDTH, 2, HEIGHT),
+			SOUTH,
+			WALL,
+			{ "GridSurface" }
+		)
+		local x1 = if i < LANES - 1 then x0 + PITCH else x0 + WIDTH + 2
+		block(`NorthWall{i + 1}`, x0 + WIDTH, LENGTH, x1, LENGTH + 2, HEIGHT, 0, WALL)
+	end
+	block("NorthWall0", -2, LENGTH, 0, LENGTH + 2, HEIGHT, 0, WALL)
 	part(
 		"EastWall",
 		Vector3.new(east + 1, HEIGHT / 2, LENGTH / 2),
@@ -498,6 +514,8 @@ local function tightLanes()
 	block("CornerSouth", 496, 34, 522, 36)
 	block("CornerEnd", 520, 36, 522, 48)
 	walkIn(Vector3.new(490, 0, 4), Vector3.new(516, 0, 42), { Fill = "Goblin" })
+	-- Across the open mouth east of the corner lane's.
+	block("TightRail", 498, 0, 522, 2, 4, 0)
 	spot("Tight lanes", "Place", Vector3.new(474, 0, -6))
 end
 
@@ -571,22 +589,102 @@ local function forkLane()
 	spot("Fork", "Map", Vector3.new(626, 0, -6))
 end
 
--- The hall, x -16..HALL_EAST, z -28..0, with the balcony over the lane mouths, the Core and the player spawn.
-local function hall()
-	part("HallFloor", Vector3.new((HALL_EAST - 16) / 2, -1, -14), Vector3.new(HALL_EAST + 16, 2, 28), UP, HALL)
-	part("HallSouth", Vector3.new((HALL_EAST - 16) / 2, 8, -29), Vector3.new(HALL_EAST + 20, 16, 2), UP, TRIM)
-	part("HallWest", Vector3.new(-17, 8, -14), Vector3.new(2, 16, 28), UP, TRIM)
-	part("HallEast", Vector3.new(HALL_EAST + 1, 8, -14), Vector3.new(2, 16, 28), UP, TRIM)
+-- Where each station goes: its authored x span (walls included), its side of the hall and the x its span starts at
+-- there. The plaza is kept clear of mouths; the archer's duel and the boss pad sit at the far ends.
+type Slot = { build: () -> (), from: number, to: number, side: "North" | "South", at: number }
+local STATIONS: { Slot } = {
+	{ build = weaponRange, from = 158, to = 194, side = "North", at = 206 },
+	{ build = crowdPen, from = 194, to = 222, side = "North", at = 242 },
+	{ build = knockYard, from = 222, to = 274, side = "North", at = 270 },
+	{ build = heightTower, from = 274, to = 310, side = "North", at = 322 },
+	{ build = duel, from = 310, to = 354, side = "South", at = 350 },
+	{ build = bossPad, from = 354, to = 422, side = "South", at = 14 },
+	{ build = mazeLane, from = 422, to = 458, side = "South", at = 82 },
+	{ build = tightLanes, from = 458, to = 522, side = "South", at = 246 },
+	{ build = packLane, from = 526, to = 546, side = "South", at = 138 },
+	{ build = gateLane, from = 546, to = 566, side = "South", at = 118 },
+	{ build = coreLane, from = 566, to = 586, side = "South", at = 206 },
+	{ build = flyerLane, from = 586, to = 606, side = "South", at = 226 },
+	{ build = forkLane, from = 606, to = 646, side = "South", at = 310 },
+}
+
+-- Builds `slot`'s station in a Model of its own and moves it there: a south one turned round, so its mouth is on
+-- the hall's south side, its signs' offsets turned with it. Returns the hall span it covers.
+local function placeStation(slot: Slot, name: string): { number }
+	local main = model
+	local station = Instance.new("Model")
+	station.Name = name
+	model = station
+	slot.build()
+	model = main
+	local width = slot.to - slot.from
+	local move = if slot.side == "North"
+		then CFrame.new(slot.at - slot.from, 0, 0)
+		else CFrame.new(slot.at + slot.to, 0, -HALL_DEPTH) * CFrame.Angles(0, math.pi, 0)
+	station.WorldPivot = CFrame.identity
+	station:PivotTo(move)
+	if slot.side == "South" then
+		for _, spawn in station:GetDescendants() do
+			if spawn:HasTag("EnemySpawn") then
+				local sign = spawn:GetAttribute("Sign")
+				spawn:SetAttribute(
+					"Sign",
+					if typeof(sign) == "Vector3" then move:VectorToWorldSpace(sign) else SOUTH_SIGN
+				)
+			end
+		end
+	end
+	station.WorldPivot = CFrame.identity
+	station.Parent = main
+	return { slot.at, slot.at + width }
+end
+
+-- A wall along a hall side (z0..z1) over every x stretch of the hall that `covered` (station spans) leaves open.
+local function hallWall(name: string, covered: { { number } }, from: number, z0: number, z1: number, height: number)
+	table.sort(covered, function(a, b)
+		return a[1] < b[1]
+	end)
+	local x = from
+	local function wall(to: number)
+		if to > x then
+			block(name, x, z0, to, z1, height, 0, TRIM)
+		end
+	end
+	for _, span in covered do
+		wall(span[1])
+		x = math.max(x, span[2])
+	end
+	wall(HALL_EAST)
+end
+
+-- The hall, with the balcony over the lane mouths, its walls between the stations and, in the plaza, the Core,
+-- the player spawn and the shop.
+local function hall(north: { { number } }, south: { { number } })
+	local length, middle = HALL_EAST - HALL_WEST, (HALL_WEST + HALL_EAST) / 2
+	part("HallFloor", Vector3.new(middle, -1, -HALL_DEPTH / 2), Vector3.new(length, 2, HALL_DEPTH), UP, HALL)
+	part("HallWest", Vector3.new(HALL_WEST - 1, 8, -HALL_DEPTH / 2), Vector3.new(2, 16, HALL_DEPTH), UP, TRIM)
+	part("HallEast", Vector3.new(HALL_EAST + 1, 8, -HALL_DEPTH / 2), Vector3.new(2, 16, HALL_DEPTH), UP, TRIM)
+	-- West of lane 1: a rail under the balcony.
 	part("RailWest", Vector3.new(-9, 2, 1), Vector3.new(14, 4, 2), UP, TRIM)
-	-- Past the corner lane to the pack lane.
-	part("RailEnd", Vector3.new((498 + 526) / 2, 2, 1), Vector3.new(526 - 498, 4, 2), UP, TRIM)
-	-- Balcony over the lane mouths at wall-top height, and the ramp up to it.
+	hallWall("HallNorth", north, -2, 0, 2, HEIGHT)
+	hallWall("HallSouth", south, HALL_WEST, -HALL_DEPTH - 2, -HALL_DEPTH, HEIGHT)
+	-- Balcony over lanes 1-8's mouths at wall-top height, and the ramp up to it.
 	part("Balcony", Vector3.new(71, HEIGHT - 1, -2), Vector3.new(174, 2, 4), UP, TRIM)
 	part("Ramp", Vector3.new(-12, HEIGHT / 2, -16), Vector3.new(8, HEIGHT, 24), UP, TRIM, nil, "WedgePart")
 
-	part("CorePedestal", Vector3.new(148, 1, -16), Vector3.new(10, 2, 10), UP, STONE)
-	part("Core", Vector3.new(148, 5, -16), Vector3.new(6, 6, 6), UP, look("5AD7FF", Enum.Material.Neon), { "Core" })
-	marker("PlayerSpawn", Vector3.new(78, 0.5, -16), Vector3.new(8, 1, 8), { "PlayerSpawn" })
+	local plaza = (PLAZA[1] + PLAZA[2]) / 2
+	marker("PlayerSpawn", Vector3.new(plaza - 6, 0.5, -16), Vector3.new(8, 1, 8), { "PlayerSpawn" })
+	part("CorePedestal", Vector3.new(plaza + 14, 1, -18), Vector3.new(10, 2, 10), UP, STONE)
+	part(
+		"Core",
+		Vector3.new(plaza + 14, 5, -18),
+		Vector3.new(6, 6, 6),
+		UP,
+		look("5AD7FF", Enum.Material.Neon),
+		{ "Core" }
+	)
+	-- The shop against the plaza's north wall, its front (-Z) toward the hall: every good free (ShopService).
+	marker("ShopStall", Vector3.new(plaza, 5.5, -4.5), Vector3.new(9, 11, 7), { "ShopStall", "NoBuild" })
 end
 
 -- Builds the map as a Model named Config.RANGE_MAP, authored at the origin.
@@ -594,22 +692,16 @@ function SandboxMap.build(): Model
 	model = Instance.new("Model")
 	model.Name = Config.RANGE_MAP
 	spawnCount, spotCount = 0, 0
-	-- Stations in lane order: their spawns are numbered as they are made.
+	-- Stations in lane order: their spawns are numbered as they are made. Lanes 1-8 stay where they were built
+	-- (tests/TtkLive.luau finds their parts by name and place).
 	trapLanes()
-	weaponRange()
-	crowdPen()
-	knockYard()
-	heightTower()
-	duel()
-	bossPad()
-	mazeLane()
-	tightLanes()
-	packLane()
-	gateLane()
-	coreLane()
-	flyerLane()
-	forkLane()
-	hall()
+	local north: { { number } } = { { -2, PLAZA[1] } }
+	local south: { { number } } = {}
+	for i, slot in STATIONS do
+		local span = placeStation(slot, `Station{i}`)
+		table.insert(if slot.side == "North" then north else south, span)
+	end
+	hall(north, south)
 	model.WorldPivot = CFrame.identity
 	return model
 end

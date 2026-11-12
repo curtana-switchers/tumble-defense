@@ -68,11 +68,14 @@ function ShopPreview.start()
 		spot.Position = UDim2.new(1, -Ui.MARGIN, 0, Ui.topRightBottom())
 		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
 		local patches = state:GetAttribute(ShopRules.ATTR.Patches) :: number? or 0
+		local free = state:GetAttribute(ShopRules.ATTR.Free) == true
 		for index, tile in tiles do
 			local offer = offers[index]
 			tile.set(offer, {
 				preview = offer ~= nil and not ShopRules.isGood(offer) and not UnlockRules.has(unlocks, offer),
-				price = if offer then { icon = "Coin", text = tostring(ShopRules.price(offer, patches)) } else nil,
+				price = if offer
+					then { icon = "Coin", text = tostring(ShopRules.price(offer, patches, free)) }
+					else nil,
 				faded = offer == nil,
 				level = false,
 				empty = "",

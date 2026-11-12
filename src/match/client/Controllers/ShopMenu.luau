@@ -509,10 +509,11 @@ function ShopMenu.start()
 	local function goodState(offer: string?): (ShopRules.GoodProblem?, number)
 		local attributes = player:GetAttributes()
 		local patches = state:GetAttribute(ShopRules.ATTR.Patches) :: number? or 0
+		local freeShop = state:GetAttribute(ShopRules.ATTR.Free) == true
 		local problem: ShopRules.GoodProblem? = ShopRules.goodProblem(
 			offer,
 			ShopRules.readTray(attributes),
-			attributes[BuildRules.ATTR.Coins] :: number? or 0,
+			if freeShop then math.huge else attributes[BuildRules.ATTR.Coins] :: number? or 0,
 			MatchRules.buildWave(
 				state:GetAttribute(MatchRules.ATTR.Phase),
 				state:GetAttribute(MatchRules.ATTR.Wave) :: number? or 0
@@ -522,7 +523,7 @@ function ShopMenu.start()
 			state:GetAttribute(MatchRules.ATTR.CoreMaxHp) :: number? or 0,
 			patches
 		)
-		return problem, if offer then ShopRules.price(offer, patches) else 0
+		return problem, if offer then ShopRules.price(offer, patches, freeShop) else 0
 	end
 	-- Buys good offer `index`: a potion or kit into the tray, the Core Patch on the Core.
 	local function buyIt(index: number, offer: string)
@@ -591,6 +592,16 @@ function ShopMenu.start()
 	local rerollPrice = Icons.tag(rerollButton, "Price", "Body")
 	-- Hovered or held: what a reroll does and what the next one costs.
 	IconTips.hold(rerollButton, function()
+		if state:GetAttribute(ShopRules.ATTR.Free) == true then
+			return {
+				icon = "Dice",
+				title = "Reroll",
+				lines = {
+					{ text = "The next goods in the shop" },
+					{ text = "Free in the Testing Range", color = COLOR.Coin },
+				},
+			}
+		end
 		local cost = ShopRules.rerollCost(player:GetAttribute(ShopRules.ATTR.Rerolls) :: number? or 0)
 		return {
 			icon = "Dice",
@@ -606,7 +617,7 @@ function ShopMenu.start()
 	rerollPrice.frame.Position = UDim2.new(0.5, 0, 1, -2)
 	rerollButton.Activated:Connect(function()
 		local rerolls = player:GetAttribute(ShopRules.ATTR.Rerolls) :: number? or 0
-		local cost = ShopRules.rerollCost(rerolls)
+		local cost = ShopRules.rerollCost(rerolls, state:GetAttribute(ShopRules.ATTR.Free) == true)
 		local coins = player:GetAttribute(BuildRules.ATTR.Coins) :: number? or 0
 		if coins < cost then
 			short(cost)
@@ -772,7 +783,10 @@ function ShopMenu.start()
 			closed = closed,
 		})
 
-		local cost = ShopRules.rerollCost(attributes[ShopRules.ATTR.Rerolls] :: number? or 0)
+		local cost = ShopRules.rerollCost(
+			attributes[ShopRules.ATTR.Rerolls] :: number? or 0,
+			state:GetAttribute(ShopRules.ATTR.Free) == true
+		)
 		rerollPrice.set("Coin", tostring(cost))
 		rerollPrice.label.TextColor3 = COLOR.Coin
 		local canReroll = coins >= cost
