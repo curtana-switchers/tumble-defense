@@ -20,6 +20,7 @@
 -- Attributes are mirrored into a table on change rather than read every frame, and the labels are only rebuilt
 -- when their text changes. Enemies off-screen aren't posed, and further ones are posed less often
 -- (Config.ENEMY_NEAR_ANIM_DISTANCE, ENEMY_FAR_ANIM_DISTANCE; closer in low detail, Detail).
+-- Its HP shows in a bar while the pointer is on it (EnemyHover).
 -- The visual is local to this client; the server only has the tagged Folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -36,6 +37,7 @@ local Detail = require(ReplicatedStorage.Shared.Detail)
 local Effects = require(ReplicatedStorage.Shared.Effects)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local EnemyArrows = require(script.Parent.Parent.EnemyArrows)
+local EnemyHover = require(script.Parent.Parent.EnemyHover)
 local EnemyAnimator = require(script.Parent.Parent.EnemyAnimator)
 local EliteLook = require(script.Parent.Parent.EliteLook)
 local EnemyLook = require(script.Parent.Parent.EnemyLook)
@@ -321,6 +323,13 @@ return function(instance: Instance): Types.Cleanup
 	local defeated = false
 	local lastCenter: Vector3? = nil
 	local tags, emitter = buildStatusLook(body, radius)
+	-- The hover health bar's numbers: HP, max HP, and armor plus a Ward shield.
+	local untrackHover = EnemyHover.track(body, radius, function()
+		local now, most, shield = attributes[ATTR.Hp], attributes[ATTR.MaxHp], attributes[ATTR.Shield]
+		return if typeof(now) == "number" then now else 0,
+			if typeof(most) == "number" then most else 0,
+			armorLeft() + (if typeof(shield) == "number" then shield else 0)
+	end)
 	local tint: Color3? = nil
 	-- The status material on the body now (nil: its own).
 	local shownMaterial: Enum.Material? = nil
@@ -783,6 +792,7 @@ return function(instance: Instance): Types.Cleanup
 	return function()
 		connection:Disconnect()
 		attributeChanged:Disconnect()
+		untrackHover()
 		model:Destroy()
 		if not defeated and lastCenter then
 			Effects.burst(lastCenter, stats.color, 16, 25, radius * 0.4)
