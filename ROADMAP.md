@@ -18,15 +18,19 @@ Open tasks carry no number, so they can be added or moved freely. A task gets it
 
 ## Ideas to consider (user 2026-11-03, not decided; review when planning the tasks they touch)
 - Unarmed as kicks only, no punching (user 2026-11-05, considering).
-- Maps and difficulties: being reworked in M6 (user 2026-11-11). Later: an Endless pad in the hub (a run across maps until the team loses), once several maps exist; Tinker's Keep as the tutorial map (on a flying island?).
+- Maps and difficulties: being reworked in M6 (user 2026-11-11), with the Endless pad; Tinker's Keep as the tutorial map (on a flying island?) in M7.
 - Independent trap, weapon and player levels: traps and weapons level off kills (decided for 0.4.2.0), players level off victories.
 - Victories grant rewards; currencies spent in the lobby.
 - A pass whose progression ties into player XP and trap/weapon XP, tiers unlocking cosmetics.
 - Each map has a Spawn Room near the Core for safe respawns; the shop near the Core too.
-- Challenge mode (user 2026-11-03): a preset loadout and map built around the day's goals.
 - Storm Cloud rework (user 2026-11-03): its flashing isn't liked and it doesn't read as a trap; new look ideas together when it's picked up.
 - Prestige / New Game+ (user 2026-11-11, undecided): players restart their progress for titles and cosmetics.
 - A VIP room on each map (user 2026-11-11, undecided).
+
+## After launch (user 2026-11-12)
+- **Versus**, only if player counts can fill its queues: the design stays in DESIGN (Players and modes). Cut from M7 because it needs many players queued at once, is unfair with form levels and threads unless normalized, doubles enemies per server (a 6v6 late wave is about 260, phones handle 130) and is at least a milestone of work. The weekly Challenge and Endless leaderboards give competition meanwhile.
+- **Subscription**, if the experience qualifies: monthly value such as the VIP daily chest (M8) and a monthly cosmetic.
+- **New maps** are the first content to add once M6's stages are in: 100 hours on 3 maps will feel repetitive.
 
 ## M5: Maps and runs
 Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; difficulty tiers and maps per run decided at their tasks). Every new form comes with its icon, Codex entry, unlock and shop entry, threads it fits and TTK rows. Later: a Cog sink (maybe a lobby gamble) once Cogs pile up.
@@ -42,16 +46,28 @@ Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; diff
 - **Waves:** each wave brings in at most one new enemy type, spread out over the run.
 - Rework emblems, unlocks, leaderboards, the pad card and saved clears for stages; update DESIGN (Maps and progression, lanes and map tiers). Ask before the data model change.
 - **Wall and ceiling structures** (trap idea, user 2026-11-11): placeable wall and ceiling pieces so wall and ceiling traps work where the map has none.
+- **Endless pad** in the hub (moved from Ideas, user 2026-11-12): a run across maps until the team loses, with leaderboards.
+- **Weekly Challenge** (user 2026-11-12, replaces the daily Challenge idea and Versus as the competitive hook): one map, a preset loadout and Dares as mutators, the same for everyone that week, with a leaderboard race.
+- **100+ hours from current content** (user 2026-11-12; estimates in the 2026-11-12 review: stages ~20-30 h, all unlocks ~13 h, account level 30 ~33 h, every form to 5 ★ ~70 h, in parallel): stages 7-10 tuned to need levelled forms and good threads; tiered achievements (16 → about 60, from stats already tracked); Codex discovery goals; daily goals that rotate forms ("win with X"). Rerun `tests/Economy.luau` for the new pacing.
+- [ ] Levels on show (user 2026-11-12; form XP and account levels already exist): your account level over your head and in the player list, a placed trap's form level and ★ on its card, the XP gained so far at each wave's end.
 - [ ] 🤖 AI code review of M6
 - [ ] 🎮 User playtest of M6, then tag
 
-## M7: Versus (to be planned)
-Balanced team queue (1v1 to 6v6), uneven-teams vote with handicap, mirrored maps, synced phases, endless scaling waves, sending enemies, team surrender, last team standing.
+## M7: New-player experience (to be planned; user 2026-11-12, replaces Versus, which moved After launch)
+Rebuild the tutorial match (DESIGN: Saved progression, Tutorial match). Goals from the user:
+- **As short as possible**: the shorter the better; 10 minutes is the ceiling, not the target. Exciting in the first minute.
+- **No text**, or as close to none as can be: world arrows, a single valid ghost tile, a hand or key glyph, slow motion on key moments, icon cards (the icon language). Forced actions guide every step; teach by tricking the player into doing it where possible (goblins walking a pit's edge get punched in before the lesson asks).
+- **Covers everything major**: placing, the Core, Ready, fighting, coins, Barricade funnels and checkpoints, knocks into pits, a floor/wall/ceiling kill box with a reaction (Storm Cloud + Lightning), perk cards, upgrades, the shop, counters (Heavy ignores knocks, flyers grounded by a hit, armor and rust), a boss, **how to win** and **how to lose**.
+- **Fills the loadout**: bank account levels 2-6 in the tutorial (5 picks, all 6 slots). Reorder the level pick pairs so both cards of a pair teach the same lesson.
+- **Skip** always in a corner (one confirm); a skipper gets the same 5 picks in the lobby.
+- Draft beats (compress where possible): the hook (a top-tier kill box and a big weapon tearing through a horde, then a Siege Troll smashes the Core, grey screen, rewind: this is also the loss lesson); basics (Arrow Tower on the one glowing tile, Ready, punch); a ghost Barricade line; knock pick by the pit; Storm Cloud + Lightning picks and a perk card; an Ogre shrugging off knocks, its counter pick and the shop; a glider and armored enemies; a boss wave, the win and an emblem.
+- Pays like a first win (Cogs, XP), not nothing as today. Ask before the data model change.
 - [ ] 🤖 AI code review of M7
 - [ ] 🎮 User playtest of M7, then tag
 
 ## M8: Basic release (to be planned)
 Set `Config.TEST_BUILD` false for the public release (wipes test progress once, removes the test tools from Settings, the Sandbox needs its pass; create the pass first: STUDIO_STATE). Gamepad controls, the rest of the lobby hub (group forming, minigames; decoration is in M5), real Robux products and Managed Pricing (set up by the user), more cosmetics, leaderboards, the first season, art and audio pass (including a big polish pass on animations and models once everything is in, playtest 2026-11-05), effects, tutorial hints (user 2026-11-02: game tips on screen for certain situations outside the combat phase), balance, performance.
+- [ ] Monetization restructure (user 2026-11-12; DESIGN: Monetization, Plan): VIP becomes the headline pass (boosts folded in), Robux unlocks per form, a Starter Pack, Double XP and Extra Starter Pick passes retired. The user reviews each offer before it's built.
 - [ ] Consumable stock (with the other products; user 2026-11-11): a saved inventory of potions and kits, bought as Robux products or earned (Cogs, daily goals or level rewards); bring at most 2 into a run, in the tray; none in Versus. Ask before the data model change
 - [ ] Redo the key bindings (user 2026-11-11; with the gamepad controls): go over every action's key with the user first.
 - [ ] VIP extras (user 2026-11-11): a VIP-only daily chest (fancy, colourful, over the top, fun); a DJ booth in the VIP lounge that changes the lobby music for everyone; a VIP match pad holding every mode, which can invite anyone in the lobby to the party without them walking over. Ask before the chest's rewards and data.
