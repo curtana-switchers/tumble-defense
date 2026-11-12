@@ -694,7 +694,7 @@ local function build(model: Model)
 	})
 
 	-- The Core on the Stage, the shop in the apse behind it (its front, -Z, toward the nave).
-	MapKit.box(model, "Dais", -6, STAGE, CORE_Z - 6, 6, STAGE + 2, CORE_Z + 6, TRIM)
+	MapKit.coreDais(model, 0, STAGE, CORE_Z, 1, TRIM)
 	MapKit.part(model, "Core", Vector3.new(0, STAGE + 8, CORE_Z), Vector3.new(6, 6, 6), nil, CORE, { "Core" }).CanCollide =
 		false
 	MapKit.marker(

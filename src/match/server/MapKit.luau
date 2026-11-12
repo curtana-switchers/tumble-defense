@@ -17,6 +17,9 @@ MapKit.MARKER = MapKit.look("FF00FF", Enum.Material.SmoothPlastic)
 MapKit.PIT = MapKit.look("1A141F", Enum.Material.Slate)
 MapKit.DOOR = MapKit.look("1A141F", Enum.Material.SmoothPlastic)
 MapKit.IRON = MapKit.look("3A3A40", Enum.Material.Metal)
+-- Stage banners (MapKit.stageBanner): a deep crimson cloth under the emblem's navy shield, on dark wooden posts.
+local BANNER_CLOTH = MapKit.look("8C2A34", Enum.Material.Fabric)
+local POST = MapKit.look("4A3626", Enum.Material.Wood)
 -- How far no traps go before a gate, in studs each way (4 cells).
 local GATE_CLEAR = 16
 -- How far a ramp's fill sits under its walk surface (inside the ramp's 1-stud thickness) and behind each of its
@@ -311,8 +314,71 @@ function MapKit.pit(parent: Instance, name: string, x0: number, z0: number, x1: 
 	tumble:AddTag("TumblePit")
 end
 
+-- A hanging stage banner (ROADMAP M6, Stage on show), every part a ghost: a cloth `width` by `height` centred at
+-- `center`, its front (-Z) toward the horizontal `facing`, on an iron rod with knobs and a fringe at its foot. The
+-- client draws the run's stage emblem on the cloth (StageBanner) and turns the knobs and fringe its metal (StageTrim).
+function MapKit.stageBanner(
+	parent: Instance,
+	name: string,
+	center: Vector3,
+	facing: Vector3,
+	width: number,
+	height: number
+)
+	local turn = CFrame.lookAt(center, center + facing).Rotation
+	local function piece(suffix: string, offset: Vector3, size: Vector3, style: Look, tag: string?)
+		local p = MapKit.part(parent, `{name}{suffix}`, center + turn:VectorToWorldSpace(offset), size, turn, style)
+		if tag then
+			p:AddTag(tag)
+		end
+		return MapKit.ghost(p)
+	end
+	piece("Cloth", Vector3.zero, Vector3.new(width, height, 0.1), BANNER_CLOTH, "StageBanner")
+	-- 0.1 lower than the cloth and a hair wider and thicker, so no face of the two shares a plane.
+	piece("Fringe", Vector3.new(0, 0.15 - height / 2, 0), Vector3.new(width + 0.1, 0.5, 0.14), MapKit.IRON, "StageTrim")
+	piece("Rod", Vector3.new(0, height / 2 + 0.15, 0), Vector3.new(width + 1, 0.3, 0.2), MapKit.IRON)
+	for _, side in { -1, 1 } do
+		local knob = Vector3.new(side * (width / 2 + 0.5), height / 2 + 0.15, 0)
+		piece("Knob", knob, Vector3.new(0.4, 0.4, 0.4), MapKit.IRON, "StageTrim")
+	end
+end
+
+-- The Core's dais (ROADMAP M6, Stage on show): a 12-stud square box in `style` from `floor` to 2 above it, centred
+-- on (x, z) under the Core; a ring round its top edge the client turns the stage's metal (StageTrim); two stage
+-- banners on posts at its back corners (`back` +1/-1 along z: the side away from the lanes, where the shop stands),
+-- facing forward and clear of the spinning Core.
+function MapKit.coreDais(parent: Instance, x: number, floor: number, z: number, back: number, style: Look)
+	local top = floor + 2
+	local f = MapKit.folder(parent, "CoreDais")
+	MapKit.box(f, "Dais", x - 6, floor, z - 6, x + 6, top, z + 6, style)
+	-- The ring: proud of the dais's sides and top, the east and west strips between the north and south ones so no
+	-- two share a face.
+	local out, inner = 6.08, 5.3
+	local function ring(x0: number, z0: number, x1: number, z1: number)
+		MapKit.ghost(MapKit.box(f, "Trim", x + x0, top - 0.5, z + z0, x + x1, top + 0.12, z + z1, MapKit.IRON, {
+			"StageTrim",
+		}))
+	end
+	ring(-out, -out, out, -inner)
+	ring(-out, inner, out, out)
+	ring(-out, -inner, -inner, inner)
+	ring(inner, -inner, out, inner)
+	-- Posts on the ring's back corners, each with a banner just in front of it, hung outward (`reach`) so the Core
+	-- hides less of it from the front.
+	local post, width, height, reach = 5.5, 3, 5.4, 0.9
+	for _, side in { -1, 1 } do
+		local px, pz = x + side * post, z + back * post
+		MapKit.ghost(
+			MapKit.box(f, "BannerPost", px - 0.25, top + 0.12, pz - 0.25, px + 0.25, top + 10, pz + 0.25, POST)
+		)
+		local center = Vector3.new(px + side * reach, top + 9.4 - 0.15 - height / 2, pz - back * 0.35)
+		MapKit.stageBanner(f, "CoreBanner", center, Vector3.new(0, 0, -back), width, height)
+	end
+end
+
 -- An enemy gate: a barred doorway on a wall's inner face and the spawn before it. `along` is the wall's run,
--- `face` its inner face's v, `inward` +1/-1 the way into the map, the doorway from u0 to u1.
+-- `face` its inner face's v, `inward` +1/-1 the way into the map, the doorway from u0 to u1. The stage's banner
+-- hangs on the bars' inner side (MapKit.stageBanner).
 function MapKit.gate(
 	parent: Instance,
 	name: string,
@@ -345,6 +411,9 @@ function MapKit.gate(
 		local p1 = MapKit.at(along, u1, base + y + 0.2, math.max(v0, v1))
 		MapKit.ghost(MapKit.box(f, "Rail", p0.X, p0.Y, p0.Z, p1.X, p1.Y, p1.Z, MapKit.IRON))
 	end
+	-- Its rod's back (0.85 in) clear of the bars' and rails' faces.
+	local into = MapKit.at(along, 0, 0, inward)
+	MapKit.stageBanner(f, "Banner", MapKit.at(along, (u0 + u1) / 2, base + 7.6, face + inward * 0.95), into, 4, 6.4)
 	local spot = MapKit.at(along, spawnU, base, face + inward * 6)
 	MapKit.marker(parent, `EnemySpawn{name}`, spot + Vector3.new(0, 0.5, 0), Vector3.new(8, 1, 8), { "EnemySpawn" })
 	MapKit.gateNoBuild(parent, `{name}GateNoBuild`, along, (u0 + u1) / 2, face, inward, clearHeight, base)

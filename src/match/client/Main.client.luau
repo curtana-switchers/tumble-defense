@@ -26,6 +26,8 @@ script.Parent.Components:WaitForChild("Defense")
 script.Parent.Components:WaitForChild("ShopStall")
 script.Parent.Components:WaitForChild("Gnome")
 script.Parent.Components:WaitForChild("CheckpointGate")
+script.Parent.Components:WaitForChild("StageBanner")
+script.Parent.Components:WaitForChild("StageTrim")
 
 local AchievementToasts = require(ReplicatedStorage.Shared.AchievementToasts)
 local AdAvailability = require(ReplicatedStorage.Shared.AdAvailability)

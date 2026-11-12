@@ -1418,6 +1418,11 @@ end
 
 -- Draws a map emblem (EmblemRules) into `icon`, clearing what it showed: level `tier` (the stage cleared, 0 for
 -- nothing earned yet) and crown level `crown` (0 for none).
+-- The metal emblem level `level` is drawn in (EmblemRules.metal; dull for 0), for things trimmed to match it.
+function Icons.emblemColor(level: number): Color3
+	return METALS[EmblemRules.metal(level)] or DULL
+end
+
 function Icons.paintEmblem(icon: Frame, tier: number, crown: number)
 	icon:ClearAllChildren()
 	icon:SetAttribute("Icon", `Emblem{tier}:{crown}`)

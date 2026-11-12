@@ -513,7 +513,7 @@ local function build(model: Model)
 	end
 	MapKit.marker(model, "CheckpointCore", Vector3.new(0, RAISE + 3, -20), stay, { "Checkpoint", "NoBuild" })
 
-	MapKit.box(model, "Dais", -6, RAISE, -52, 6, RAISE + 2, -40, TRIM)
+	MapKit.coreDais(model, 0, RAISE, CORE_Z, -1, TRIM)
 	MapKit.part(model, "Core", Vector3.new(0, RAISE + 8, -46), Vector3.new(6, 6, 6), nil, CORE, { "Core" }).CanCollide =
 		false
 	MapKit.marker(model, "PlayerSpawn", Vector3.new(0, RAISE + 0.5, -30), Vector3.new(8, 1, 8), { "PlayerSpawn" })

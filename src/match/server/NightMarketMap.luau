@@ -783,7 +783,7 @@ local function build(model: Model)
 	MapKit.marker(model, "CheckpointEast", Vector3.new(72, UPPER + 3, -22), Vector3.new(15.8, stay, 4), tags)
 
 	-- The Core on the Stage, the shop behind it (its front, -Z, turned to face the plaza).
-	box(model, "Dais", -6, STAGE, CORE_Z - 6, 6, STAGE + 2, CORE_Z + 6, TRIM)
+	MapKit.coreDais(model, 0, STAGE, CORE_Z, -1, TRIM)
 	part(model, "Core", Vector3.new(0, STAGE + 8, CORE_Z), Vector3.new(6, 6, 6), nil, CORE, { "Core" }).CanCollide =
 		false
 	MapKit.marker(model, "PlayerSpawn", Vector3.new(-14, STAGE + 0.5, -80), Vector3.new(8, 1, 8), { "PlayerSpawn" })
