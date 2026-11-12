@@ -1,7 +1,7 @@
 --!strict
 -- Client only, used by both places: the standard confirm box (phone-first). The screen dims and blurs, and a box
 -- shows an icon, a title, one line and two buttons: the action (green, or `color`) and a grey Cancel, with an
--- optional third between them (`alt`: a second choice, as in the shop's buy once or unlock). Tapping the
+-- optional third between them (`alt`: a second choice, as in the shop's rent or unlock). Tapping the
 -- dimmed screen cancels too. One box at a time: asking again replaces the open one (cancelling it).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

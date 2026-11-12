@@ -1,5 +1,5 @@
 --!strict
--- Keep It: on the end screen, a player may buy one of the Preview forms they placed this run (BoostRules.keepable,
+-- Keep It: on the end screen, a player may buy one of the rented forms they placed this run (BoostRules.keepable,
 -- the player attribute BoostRules.ATTR.KeepIt that ProgressService sets) for good. RequestKeepIt (match only, after
 -- the match ended) saves the pick in the profile (`keepIt`) and prompts the product, so its receipt unlocks that
 -- form wherever it lands (both places register the handler: Unlocks.grant).

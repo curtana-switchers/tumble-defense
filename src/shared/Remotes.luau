@@ -42,13 +42,11 @@ Remotes.NAMES = table.freeze({
 	-- a won run that offers MatchRules.ATTR.Harder) sends the team to a new match on that difficulty.
 	"RequestEndChoice",
 	"RequestTutorial",
-	-- (offer) Build phase, at a shop stall: buy shop offer `offer` into the tray (ShopRules.buyProblem).
-	"RequestBuyOffer",
+	-- (offer, slot) Build phase, at a shop stall: rent shop offer `offer` into loadout slot `slot` for the run
+	-- (ShopRules.rentProblem).
+	"RequestRentOffer",
 	-- () Build phase, at a shop stall: new offers for ShopRules.rerollCost coins.
 	"RequestRerollShop",
-	-- (spot, grid, x, z, rotation) Build phase: place the tray's trap in `spot` (already paid for) like
-	-- RequestPlaceDefense.
-	"RequestPlaceTray",
 	-- () Build phase, at a shop stall: buy the team's Core Patch (ShopRules.patchProblem).
 	"RequestCorePatch",
 	-- (card, back) Perk phase: take card `card` (1 to Config.PERK_CARDS) dealt to you, its Dare if `back` (PerkService).
@@ -59,7 +57,7 @@ Remotes.NAMES = table.freeze({
 	"RequestTakeOffer",
 	-- ("XpBoost" | "PartyXpBoost") Match, once the player's run ended (end screen): prompt that XP Boost product.
 	"RequestXpBoost",
-	-- (defenseId) Match, once the player's run ended: buy Keep It for a Preview form they placed (Common.KeepIt).
+	-- (defenseId) Match, once the player's run ended: buy Keep It for a rented form they placed (Common.KeepIt).
 	"RequestKeepIt",
 	-- () Lobby: watch a rewarded ad that doubles the next run's form XP (Common.XpBoosts).
 	"RequestAdXpRun",

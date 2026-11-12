@@ -2,8 +2,8 @@
 -- Pure loadout rules plus the attribute names LoadoutService sets for clients. Testable through MCP.
 -- A loadout is a weapon (WeaponRules.ATTR.Weapon) and Config.LOADOUT_SLOTS trap slots, which keys 1-6 place.
 -- The weapon and every slot are picks from the player's pool: the starter forms plus the ones they unlocked
--- (UnlockRules). Only the slots their account level opens (`openSlots`) hold anything. Shop traps (one-time, a
--- Preview too) wait in the shop's tray, never in a slot (ShopRules).
+-- (UnlockRules). Only the slots their account level opens (`openSlots`) hold anything. A trap rented at the shop
+-- (ShopRules) sits in a slot for the rest of the run, even one the player doesn't own; it isn't saved.
 local AccountRules = require(script.Parent.AccountRules)
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
@@ -16,6 +16,34 @@ local LoadoutRules = {}
 -- Player: Slot1 to Slot<LOADOUT_SLOTS> (Types.DefenseId, nil = empty), set by the server in both places.
 function LoadoutRules.slotAttr(index: number): string
 	return `Slot{index}`
+end
+
+-- Player: the slots holding a rented trap ("2,5"; nil = none), set by the match server.
+LoadoutRules.ATTR = table.freeze({ Rented = "RentedSlots" })
+
+-- The rented slots in a player's attributes: slot index -> true.
+function LoadoutRules.readRented(attributes: { [string]: unknown }): { [number]: boolean }
+	local rented = {}
+	local value = attributes[LoadoutRules.ATTR.Rented]
+	if typeof(value) == "string" then
+		for _, text in string.split(value, ",") do
+			local slot = tonumber(text)
+			if slot then
+				rented[slot] = true
+			end
+		end
+	end
+	return rented
+end
+
+-- The attribute value for rented slots `rented` (slot index -> anything), nil when there are none.
+function LoadoutRules.encodeRented(rented: { [number]: any }): string?
+	local list = {}
+	for slot in rented do
+		table.insert(list, slot)
+	end
+	table.sort(list)
+	return if #list > 0 then table.concat(list, ",") else nil
 end
 
 -- The starter forms (the starter pool before unlocks), in menu order.

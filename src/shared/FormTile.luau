@@ -3,7 +3,7 @@
 -- tile is the button: a trap's or weapon's model (Thumbnail; initials for one without) filling a square tinted
 -- the form's colour, no button frame around it, a trap's thick dark edge showing its surface (bottom floor, left
 -- wall, top ceiling). Badges sit in fixed corners: top left a key or slot number (brass), top right the local
--- player's mastery stars (LevelRules.ATTR.Stars) or a mark (an eye on a Preview, a ✓), bottom left their form
+-- player's mastery stars (LevelRules.ATTR.Stars) or a mark (an eye on a form the player is trying out: a shop rental, a ✓), bottom left their form
 -- level once past 0 (LevelRules.ATTR.Levels), bottom right a price after its coin or Cog. A faded tile is dimmed, a
 -- locked one dimmed under a lock, a rimmed one (picked, held) rimmed in cream. Every tile, its picture and its dim
 -- carry the form as their Form attribute, so holding one reads it in words (IconTips). Callers size the button

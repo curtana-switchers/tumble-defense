@@ -22,9 +22,8 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestRepairDefense = { perSecond = 4, burst = 6 },
 	RequestSurrender = { perSecond = 2, burst = 4 },
 	RequestEmote = { perSecond = 2, burst = 4 },
-	RequestBuyOffer = { perSecond = 3, burst = 5 },
+	RequestRentOffer = { perSecond = 3, burst = 5 },
 	RequestRerollShop = { perSecond = 2, burst = 3 },
-	RequestPlaceTray = { perSecond = 4, burst = 6 },
 	RequestCorePatch = { perSecond = 2, burst = 3 },
 	RequestPickPerk = { perSecond = 2, burst = 3 },
 	RequestUnlockForm = { perSecond = 1, burst = 3 },
@@ -2649,7 +2648,7 @@ Config.NEW_PLAYER_HINTS = table.freeze({
 				wave = 1,
 				phase = "Build",
 				icon = "Trap",
-				text = "The shop stall sells one-time traps: they wait in your tray",
+				text = "The shop stall rents traps you don't own: one goes in a slot for the run",
 			},
 			{ wave = 2, phase = "Build", icon = "Dice", text = "Nothing you like in the shop? Reroll it for coins" },
 			{
@@ -3805,31 +3804,18 @@ Config.LOADOUT_SWAP_COST = 75
 -- How far (studs) a lobby player may walk from a loadout stall before its menu closes.
 Config.LOADOUT_STALL_RANGE = 14
 
--- The shop (ShopRules, 0.4.12.0; prices await the user's review, PENDING.md): a stall on the map, open in the
--- build phase. Each build phase every player gets SHOP_OFFERS one-time traps (one placement of a trap form at an
--- upgrade tier, any form; forms the player doesn't own weigh SHOP_UNOWNED_WEIGHT times an owned one) and any number of rerolls: SHOP_REROLL_COST coins, plus
--- SHOP_REROLL_STEP for each one already used that build phase. An offer costs SHOP_MARKUP times its place cost and
--- the upgrades up to its tier, rounded to SHOP_ROUND. Its tier is drawn from the SHOP_TIER_ODDS row for the wave
--- (the last row whose `wave` it has reached; weights for tiers 0 to 3). Bought traps wait in a tray of SHOP_TRAY
--- until placed; selling a placed one refunds SHOP_SELL_REFUND of its price (upgrades bought on it later the usual
--- SELL_REFUND), and selling it in the build phase it was placed in puts it back in the tray. CORE_PATCH: the team
+-- The shop (ShopRules; trap rentals, user 2026-11-11): a stall on the map, open in the build phase. Each build phase
+-- every player gets SHOP_OFFERS trap rentals (forms they don't own and don't have in a slot) and any number of
+-- rerolls: SHOP_REROLL_COST coins, plus SHOP_REROLL_STEP for each one already used that build phase. Renting one puts
+-- it in a loadout slot the player picks for the rest of the run, for SHOP_RENT_COST coins. CORE_PATCH: the team
 -- may buy one a build phase, restoring `hp` Core HP for `cost` coins plus `step` for each one bought this run.
 -- Buying needs the player's trusted position within SHOP_RANGE studs of the stall marker's middle (the menu closes
 -- past it too).
 Config.SHOP_OFFERS = 3
-Config.SHOP_UNOWNED_WEIGHT = 8
+Config.SHOP_RENT_COST = 100
 Config.SHOP_REROLL_COST = 50
 Config.SHOP_REROLL_STEP = 25
 Config.SHOP_RANGE = 14
-Config.SHOP_TRAY = 2
-Config.SHOP_MARKUP = 1.2
-Config.SHOP_ROUND = 5
-Config.SHOP_SELL_REFUND = 0.5
-Config.SHOP_TIER_ODDS = table.freeze({
-	table.freeze({ wave = 1, weights = table.freeze({ 70, 30 }) }),
-	table.freeze({ wave = 4, weights = table.freeze({ 40, 35, 25 }) }),
-	table.freeze({ wave = 7, weights = table.freeze({ 25, 30, 25, 20 }) }),
-}) :: { { wave: number, weights: { number } } }
 Config.CORE_PATCH = table.freeze({ hp = 5, cost = 100, step = 75 })
 
 -- Robux developer products and game passes (Marketplace): ids only, since Managed Pricing sets the prices
@@ -3839,7 +3825,7 @@ Config.CORE_PATCH = table.freeze({ hp = 5, cost = 100, step = 75 })
 -- team's defenses (OfferService). RegenTonic: REGEN_TONIC regen for the run. RepairAll: every damaged defense of the
 -- buyer's repaired at once, coins still paid (OfferService). XpBoost / PartyXpBoost: XP_BOOST for the buyer / every
 -- player in the server (Common.XpBoosts). AdXpRun: a rewarded ad's reward in the lobby, AD_XP_RUN on the next run.
--- KeepIt: unlocks the Preview form the player picked on the end screen (Common.KeepIt).
+-- KeepIt: unlocks the rented form the player picked on the end screen (Common.KeepIt).
 -- The theme products (Config.THEME_PRODUCTS) are added after these, as "<Theme><suffix>" ("FrostBundle"), and the
 -- sold emotes (Config.EMOTES) as "Emote<id>".
 Config.PRODUCTS = table.freeze((function()
@@ -3889,7 +3875,7 @@ Config.REPAIR_ALL = table.freeze({ minDefenses = 2 })
 Config.XP_BOOST = table.freeze({ multiplier = 2, seconds = 1800 })
 -- The lobby's rewarded ad: the player's next run's form XP times this (multiplies with the other boosts).
 Config.AD_XP_RUN = 2
--- End screen: at most this many Keep It buttons (Preview forms used this run, most placed first).
+-- End screen: at most this many Keep It buttons (rented forms used this run, most placed first).
 Config.KEEP_IT_SHOWN = 2
 -- Coins a Coin Pouch (or each player's Team Pouch share) pays: base + perWave times the match's wave.
 Config.COIN_POUCH = table.freeze({ base = 100, perWave = 50 })

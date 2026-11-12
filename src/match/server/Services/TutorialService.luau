@@ -19,6 +19,7 @@ local Analytics = require(ServerScriptService.Common.Analytics)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
+local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local PickRules = require(ReplicatedStorage.Shared.PickRules)
 local PlayerService = require(script.Parent.PlayerService)
 local ProgressService = require(script.Parent.ProgressService)
@@ -55,7 +56,7 @@ type Progress = {
 	picked: boolean?,
 	-- Where they first stood, for the Move step.
 	origin: Vector3?,
-	-- Whether they ever had a one-time trap from the shop.
+	-- Whether they ever rented a trap at the shop.
 	bought: boolean,
 }
 
@@ -163,16 +164,13 @@ local function advance(player: Player, own: Progress)
 	mirror(player, own)
 end
 
--- Keeps `player`'s coins up to what step `step` needs: its `coins`, and on the shop step the cheapest offer too.
+-- Keeps `player`'s coins up to what step `step` needs: its `coins`, and on the shop step a rental and placing the
+-- dearest offer too.
 local function topUp(player: Player, step: TutorialRules.Step)
 	local need = step.coins or 0
 	if step.id == "Shop" then
-		local cheapest = math.huge
 		for _, offer in ShopRules.readOffers(player:GetAttributes()) do
-			cheapest = math.min(cheapest, ShopRules.price(offer.id, offer.tier))
-		end
-		if cheapest < math.huge then
-			need = math.max(need, cheapest)
+			need = math.max(need, Config.SHOP_RENT_COST + Config.DEFENSES[offer].cost)
 		end
 	end
 	local short = need - EconomyService.get(player)
@@ -199,10 +197,8 @@ end
 local function update(player: Player, own: Progress)
 	local phase, wave = match.phase(), match.wave()
 	for _ = 1, #TutorialRules.STEPS do
-		for index = 1, Config.SHOP_TRAY do
-			if player:GetAttribute(ShopRules.trayAttr(index)) ~= nil then
-				own.bought = true
-			end
+		if next(LoadoutRules.readRented(player:GetAttributes())) then
+			own.bought = true
 		end
 		local step = own.step
 		if not step then
@@ -234,14 +230,22 @@ local function update(player: Player, own: Progress)
 	end
 end
 
--- `player`'s set shop offers (ShopService.curate): an Arrow Tower, their picked trap (else another Arrow Tower)
--- and an upgraded Arrow Tower, all cheap enough for the shop step's coins.
-function TutorialService.offers(player: Player): { [number]: ShopRules.Item }
-	return {
-		{ id = "ArrowTower", tier = 0 },
-		{ id = pickedForm(player) or "ArrowTower", tier = 0 },
-		{ id = "ArrowTower", tier = 1 },
-	}
+-- `player`'s set shop offers (ShopService.curate): the cheapest Config.SHOP_OFFERS traps they don't own and don't
+-- have in a slot.
+function TutorialService.offers(player: Player): { [number]: Types.DefenseId }
+	local unlocks = UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
+	local slots = LoadoutRules.readSlots(player:GetAttributes())
+	local forms = {}
+	for _, id in ShopRules.POOL do
+		if not UnlockRules.has(unlocks, id) and not LoadoutRules.slotOf(slots, id) then
+			table.insert(forms, id)
+		end
+	end
+	table.sort(forms, function(a, b)
+		local costA, costB = Config.DEFENSES[a].cost, Config.DEFENSES[b].cost
+		return if costA ~= costB then costA < costB else Config.DEFENSES[a].order < Config.DEFENSES[b].order
+	end)
+	return table.move(forms, 1, math.min(#forms, Config.SHOP_OFFERS), 1, {})
 end
 
 -- Whether the match is the tutorial.

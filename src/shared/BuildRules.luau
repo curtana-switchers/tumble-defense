@@ -22,8 +22,7 @@ BuildRules.DEFENSES_FOLDER = "Defenses"
 --   Jam (cooldown multiplier from a Jamming aura, nil when none), DazedUntil (server time its Daze ends; it
 --   doesn't fire before then), Hp, MaxHp, Broken (true at 0 HP until repaired), RepairStart/RepairEnd (server
 --   times of the repair under way, nil when none), Fresh (true from being placed until its build phase's wave
---   starts: sells for all it cost), Bought (a one-time shop trap: the coins its shop price came to, part of Spent,
---   ShopRules) and BoughtTier (the tier it was bought at), Paid (`encodePaid`: coins teammates put into its upgrades,
+--   starts: sells for all it cost), Paid (`encodePaid`: coins teammates put into its upgrades,
 --   part of Spent). Blocking ones: Cells (the
 --   walk-grid cells it stands in, FlowField.encodeCells).
 BuildRules.ATTR = table.freeze({
@@ -59,8 +58,6 @@ BuildRules.ATTR = table.freeze({
 	RepairStart = "RepairStart",
 	RepairEnd = "RepairEnd",
 	Fresh = "Fresh",
-	Bought = "Bought",
-	BoughtTier = "BoughtTier",
 	Paid = "Paid",
 	-- Player: true when holding the repair or upgrade key sweeps over defenses (DefenseService.holdAccess).
 	HoldManage = "HoldManage",
@@ -486,17 +483,15 @@ function BuildRules.repairTime(hp: number, maxHp: number): number
 	return missing(hp, maxHp) * Config.REPAIR_TIME
 end
 
--- Coins back for selling a defense that `spent` coins went into, `bought` of them its shop price (a one-time
--- trap, default 0), at `hp` of `maxHp` (whole when left out): Config.SELL_REFUND of the rest and
--- Config.SHOP_SELL_REFUND of the shop price, minus its repair cost, never below Config.SELL_MIN_REFUND of `spent`;
--- all of it when `fresh` (placed this build phase; a fresh shop trap goes back to the tray instead when there's room).
-function BuildRules.refund(spent: number, hp: number?, maxHp: number?, fresh: boolean?, bought: number?): number
+-- Coins back for selling a defense that `spent` coins went into, at `hp` of `maxHp` (whole when left out):
+-- Config.SELL_REFUND of it, minus its repair cost, never below Config.SELL_MIN_REFUND of `spent`; all of it when
+-- `fresh` (placed this build phase).
+function BuildRules.refund(spent: number, hp: number?, maxHp: number?, fresh: boolean?): number
 	if fresh then
 		return spent
 	end
-	local shop = math.min(bought or 0, spent)
 	local repair = if hp and maxHp then BuildRules.repairCost(spent, hp, maxHp) else 0
-	local share = math.floor((spent - shop) * Config.SELL_REFUND + shop * Config.SHOP_SELL_REFUND)
+	local share = math.floor(spent * Config.SELL_REFUND)
 	return math.max(share - repair, math.floor(spent * Config.SELL_MIN_REFUND))
 end
 

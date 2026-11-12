@@ -1,7 +1,7 @@
 --!strict
 -- A small panel on the right edge, under the top right buttons, showing this build phase's shop offers
 -- (ShopRules.readOffers) so a player knows what's on sale before walking to a stall: each one's picture, its coin
--- price, an eye on a Preview (a form they don't own). Only shown, never pressed; it leaves touches through. Hidden
+-- rent price, an eye on a form they don't own. Only shown, never pressed; it leaves touches through. Hidden
 -- outside the build phase, under any menu, while the offer card has that spot (OfferCard) and once nothing's left.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -69,11 +69,9 @@ function ShopPreview.start()
 		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
 		for index, tile in tiles do
 			local offer = offers[index]
-			tile.set(if offer then offer.id else nil, {
-				preview = offer ~= nil and not UnlockRules.has(unlocks, offer.id),
-				price = if offer
-					then { icon = "Coin", text = tostring(ShopRules.price(offer.id, offer.tier)) }
-					else nil,
+			tile.set(offer, {
+				preview = offer ~= nil and not UnlockRules.has(unlocks, offer),
+				price = if offer then { icon = "Coin", text = tostring(Config.SHOP_RENT_COST) } else nil,
 				faded = offer == nil,
 				level = false,
 				empty = "",

@@ -206,7 +206,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 			if held == trap then
 				deny(`{nameOf(trap)} is in slot {slot}`)
 			elseif held then
-				deny(`{nameOf(held)} was bought this run · it stays in slot {slot}`)
+				deny(`{nameOf(held)} is rented this run · it stays in slot {slot}`)
 			else
 				deny(`Slot {slot} can't take {nameOf(trap)}`)
 			end

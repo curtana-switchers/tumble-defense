@@ -1,38 +1,33 @@
 --!strict
--- Each match player's shop (ShopRules): Config.SHOP_OFFERS one-time trap offers per build phase (`restock`, tiers
--- for the coming wave) and a tray of Config.SHOP_TRAY bought ones, set as player attributes (ShopRules.offerAttr,
--- ShopRules.trayAttr, ShopRules.ATTR.Rerolls). At a shop stall in the build phase a player buys an offer into the
--- tray (RequestBuyOffer), rerolls them (RequestRerollShop, ShopRules.rerollCost rising each time) or buys the
--- team's Core Patch (RequestCorePatch: once a build phase, ShopRules.patchCost rising each one this run; state folder
--- ShopRules.ATTR.Patches/PatchWave), paying coins (EconomyService). Anywhere in the build phase a player places a
--- tray trap (RequestPlaceTray, DefenseService.place with it `bought`); a Fresh one sold goes back to the tray
--- (DefenseService.setTrayReturn). No reroll is sold for Robux, and no weapons are sold. At a stall a player may also
+-- Each match player's shop (ShopRules): Config.SHOP_OFFERS trap rentals per build phase (`restock`), set as player
+-- attributes (ShopRules.offerAttr, ShopRules.ATTR.Rerolls). At a shop stall in the build phase a player rents an
+-- offer into a loadout slot of theirs for the rest of the run (RequestRentOffer, LoadoutService.rent), rerolls the
+-- offers (RequestRerollShop, ShopRules.rerollCost rising each time) or buys the team's Core Patch (RequestCorePatch:
+-- once a build phase, ShopRules.patchCost rising each one this run; state folder ShopRules.ATTR.Patches/PatchWave),
+-- paying coins (EconomyService). No reroll is sold for Robux, and no weapons are sold. At a stall a player may also
 -- buy a locked trap for good with Cogs (RequestBuyUnlock, Common.Unlocks: saved in the profile); it goes in their
 -- loadout (LoadoutService.equipBought). Not in the range, training or the tutorial (ShopRules.ATTR.SellsUnlocks).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
-local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
 local LoadoutService = require(script.Parent.LoadoutService)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
+local Types = require(ReplicatedStorage.Shared.Types)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Unlocks = require(ServerScriptService.Common.Unlocks)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 
-type Item = ShopRules.Item
+type Offers = { [number]: Types.DefenseId }
 
 export type Shop = {
-	-- Offer index -> item; bought ones are nil.
-	offers: { [number]: Item },
+	-- Offer index -> trap form; rented ones are nil.
+	offers: Offers,
 	rerolls: number,
-	-- Tray spot -> item; empty ones are nil.
-	tray: { [number]: Item },
 }
 
 -- What the shop needs from the match: the Core's HP and max HP, healing it, and the wave whose build phase it is.
@@ -40,8 +35,6 @@ export type Run = {
 	coreHp: () -> number,
 	coreMaxHp: () -> number,
 	healCore: (amount: number) -> (),
-	-- Whether a player may place a tray trap now (build or combat phase).
-	canPlace: (player: Player) -> boolean,
 	wave: () -> number,
 }
 
@@ -49,34 +42,26 @@ local ShopService = {}
 
 local shops: { [Player]: Shop } = {}
 -- Player -> the offers rolled before their unlocks loaded (starter forms only), rolled again once they load.
-local blind: { [Player]: { [number]: Item } } = {}
+local blind: { [Player]: Offers } = {}
 local random = Random.new()
 -- Set offers instead of random ones (the tutorial match: TutorialService.offers), or nil.
-local curated: ((Player) -> { [number]: Item })? = nil
--- Wave number of the current build phase (set by `start`).
-local waveOf: () -> number = function()
-	return 1
-end
+local curated: ((Player) -> Offers)? = nil
 
 local function publish(player: Player, shop: Shop)
 	for index = 1, Config.SHOP_OFFERS do
 		local offer = shop.offers[index]
-		player:SetAttribute(ShopRules.offerAttr(index), if offer then ShopRules.encode(offer) else nil)
-	end
-	for index = 1, Config.SHOP_TRAY do
-		local item = shop.tray[index]
-		player:SetAttribute(ShopRules.trayAttr(index), if item then ShopRules.encode(item) else nil)
+		player:SetAttribute(ShopRules.offerAttr(index), offer)
 	end
 	player:SetAttribute(ShopRules.ATTR.Rerolls, shop.rerolls)
 end
 
 -- New offers, avoiding the forms in `avoid` where possible.
-local function roll(player: Player, avoid: { string }): { [number]: Item }
+local function roll(player: Player, avoid: { string }): Offers
 	if curated then
 		return curated(player)
 	end
 	local unlocks = UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
-	local offers = ShopRules.roll(avoid, unlocks, Config.SHOP_OFFERS, waveOf(), random)
+	local offers = ShopRules.roll(avoid, unlocks, LoadoutService.slotsOf(player) or {}, Config.SHOP_OFFERS, random)
 	if Unlocks.of(player) == nil then
 		local waiting = blind[player] ~= nil
 		blind[player] = offers
@@ -87,7 +72,7 @@ local function roll(player: Player, avoid: { string }): { [number]: Item }
 			local shop = shops[player]
 			local before = blind[player]
 			blind[player] = nil
-			-- Still the same offers (no reroll or new build phase since): roll the ones not bought yet again.
+			-- Still the same offers (no reroll or new build phase since): roll the ones not rented yet again.
 			if shop and before == shop.offers then
 				local fresh = roll(player, {})
 				for index in fresh do
@@ -103,14 +88,6 @@ local function roll(player: Player, avoid: { string }): { [number]: Item }
 	return offers
 end
 
-local function cloneItems(items: { [number]: Item }): { [number]: Item }
-	local copy = {}
-	for index, item in items do
-		copy[index] = { id = item.id, tier = item.tier }
-	end
-	return copy
-end
-
 -- Whether this match sells permanent trap unlocks.
 local function sellsUnlocks(): boolean
 	local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
@@ -120,19 +97,16 @@ end
 -- A copy of `player`'s shop (to keep for a rejoin), or nil.
 function ShopService.saved(player: Player): Shop?
 	local shop = shops[player]
-	return if shop
-		then { offers = cloneItems(shop.offers), rerolls = shop.rerolls, tray = cloneItems(shop.tray) }
-		else nil
+	return if shop then { offers = table.clone(shop.offers), rerolls = shop.rerolls } else nil
 end
 
--- Gives `player` an empty shop, or the tray of the `saved` one they had (and its offers and rerolls too when
--- `sameBuild`: back in the same build phase); stock it with `restock` otherwise. Call after LoadoutService.add.
+-- Gives `player` an empty shop, or the offers and rerolls of the `saved` one they had when `sameBuild` (back in
+-- the same build phase); stock it with `restock` otherwise. Call after LoadoutService.add.
 function ShopService.add(player: Player, saved: Shop?, sameBuild: boolean?)
 	if not shops[player] then
 		local shop: Shop = {
-			offers = if saved and sameBuild then cloneItems(saved.offers) else {},
+			offers = if saved and sameBuild then table.clone(saved.offers) else {},
 			rerolls = if saved and sameBuild then saved.rerolls else 0,
-			tray = if saved then cloneItems(saved.tray) else {},
 		}
 		shops[player] = shop
 		publish(player, shop)
@@ -147,20 +121,17 @@ function ShopService.remove(player: Player)
 		for index = 1, Config.SHOP_OFFERS do
 			player:SetAttribute(ShopRules.offerAttr(index), nil)
 		end
-		for index = 1, Config.SHOP_TRAY do
-			player:SetAttribute(ShopRules.trayAttr(index), nil)
-		end
 		player:SetAttribute(ShopRules.ATTR.Rerolls, nil)
 	end
 end
 
 -- Every shop offers `offers(player)` from now on instead of random ones (the tutorial match: nothing left to
 -- chance). Call before players join.
-function ShopService.curate(offers: (Player) -> { [number]: Item })
+function ShopService.curate(offers: (Player) -> Offers)
 	curated = offers
 end
 
--- Fresh offers and rerolls for a new build phase (the tray stays).
+-- Fresh offers and rerolls for a new build phase.
 function ShopService.restock(player: Player)
 	local shop = shops[player]
 	if shop then
@@ -168,18 +139,6 @@ function ShopService.restock(player: Player)
 		shop.rerolls = 0
 		publish(player, shop)
 	end
-end
-
--- Puts `id` at `tier` in a free tray spot of `player`'s; true when there was one.
-local function intoTray(player: Player, id: string, tier: number): boolean
-	local shop = shops[player]
-	local spot = shop and ShopRules.freeSpot(shop.tray)
-	if not shop or not spot then
-		return false
-	end
-	shop.tray[spot] = { id = id, tier = tier }
-	publish(player, shop)
-	return true
 end
 
 -- True when `player` may use a stall now: shopping is open and they are near one (false before `start`).
@@ -193,7 +152,6 @@ end
 -- `canShop(player)` says whether a player may shop right now (build phase, in the match); `stalls` are the shop
 -- stalls' middles (MapService.getShops); `state` the match state folder; `run` the Core and wave. Call once.
 function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vector3 }, state: Instance, run: Run)
-	waveOf = run.wave
 	local patches = 0
 	state:SetAttribute(ShopRules.ATTR.Patches, patches)
 	atStall = function(player: Player): boolean
@@ -208,28 +166,37 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		end
 		return false
 	end
-	DefenseService.setTrayReturn(intoTray)
-
-	RemoteService.listen("RequestBuyOffer", { Validate.integer(1, Config.SHOP_OFFERS) }, function(player, index)
+	RemoteService.listen("RequestRentOffer", {
+		Validate.integer(1, Config.SHOP_OFFERS),
+		Validate.integer(1, Config.LOADOUT_SLOTS),
+	}, function(player, index, slot)
 		local shop = shops[player]
-		if not shop or not atStall(player) then
+		local own = LoadoutService.slotsOf(player)
+		if not shop or not own or not atStall(player) then
 			return
 		end
 		local offer = shop.offers[index :: number]
 		if
-			ShopRules.buyProblem(offer, shop.tray, EconomyService.get(player))
+			ShopRules.rentProblem(
+				offer,
+				own,
+				slot :: number,
+				LoadoutService.openSlots(player),
+				EconomyService.get(player)
+			)
 			or not offer
 			or not EconomyService.spend(
 				player,
-				ShopRules.price(offer.id, offer.tier),
+				Config.SHOP_RENT_COST,
 				Enum.AnalyticsEconomyTransactionType.Shop,
-				`Shop:{offer.id}:{offer.tier}`
+				`Rent:{offer}`
 			)
 		then
 			return
 		end
 		shop.offers[index :: number] = nil
-		intoTray(player, offer.id, offer.tier)
+		publish(player, shop)
+		LoadoutService.rent(player, slot :: number, offer)
 	end)
 
 	RemoteService.listen("RequestBuyUnlock", { Validate.oneOf(ShopRules.UNLOCKABLE) }, function(player, id)
@@ -251,7 +218,7 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		end
 		local current = {}
 		for _, offer in shop.offers do
-			table.insert(current, offer.id)
+			table.insert(current, offer)
 		end
 		shop.offers = roll(player, current)
 		shop.rerolls += 1
@@ -280,34 +247,6 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		state:SetAttribute(ShopRules.ATTR.Patches, patches)
 		state:SetAttribute(ShopRules.ATTR.PatchWave, wave)
 		run.healCore(Config.CORE_PATCH.hp)
-	end)
-
-	RemoteService.listen("RequestPlaceTray", {
-		Validate.integer(1, Config.SHOP_TRAY),
-		Validate.integer(1, BuildRules.MAX_GRIDS),
-		Validate.integer(0, BuildRules.MAX_CELLS),
-		Validate.integer(0, BuildRules.MAX_CELLS),
-		Validate.integer(0, 3),
-	}, function(player, spot, gridIndex, x, z, rotation)
-		local shop = shops[player]
-		local item = shop and shop.tray[spot :: number]
-		if not shop or not item or not run.canPlace(player) then
-			return
-		end
-		local placed = DefenseService.place(
-			player,
-			item.id,
-			gridIndex :: number,
-			x :: number,
-			z :: number,
-			rotation :: number,
-			nil,
-			{ tier = item.tier, price = ShopRules.price(item.id, item.tier) }
-		)
-		if placed then
-			shop.tray[spot :: number] = nil
-			publish(player, shop)
-		end
 	end)
 end
 

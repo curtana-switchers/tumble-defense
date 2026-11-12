@@ -10,7 +10,7 @@
 -- while on or on at any point since the run's combat began, and a lobby ad's doubled run, taken at the first bank
 -- after combat began), each bank topping the run up to its whole XP times the multiplier, so an XP Boost bought on
 -- the end screen (XpBoosts.onGranted) banks the rest of the ended run into the inbox. At
--- the end each player gets the Preview forms they may keep (BoostRules.ATTR.KeepIt, Common.KeepIt). A won full run
+-- the end each player gets the rented forms they may keep (BoostRules.ATTR.KeepIt, Common.KeepIt). A won full run
 -- (not a tutorial one) earns each player its map's emblem pieces (Common.MapProgress), their one-off Cogs banked
 -- with the run's and named in the player attribute EMBLEM_ATTR for the end screen; every full run's numbers go to
 -- its map and difficulty's "Maps" leaderboards (Leaderboards.submitRun).

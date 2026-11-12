@@ -4,7 +4,9 @@
 -- (DefenseService.place); defenses already placed stay put when a slot changes. In the build phase the shop's
 -- Loadout tab (at a stall, MatchService's `canSwap`) swaps the weapon (RequestEquipWeapon) or a trap in any open
 -- slot (RequestSetTrap) for LoadoutRules.swapCost coins: free until wave 1 starts. In the Studio sandbox any weapon
--- or trap goes in any slot for free (LoadoutRules.pool); in training swaps are free but stay in the pool. The shop's one-time traps don't use slots (ShopService).
+-- or trap goes in any slot for free (LoadoutRules.pool); in training swaps are free but stay in the pool. A trap
+-- rented at the shop (`rent`, ShopService) takes a slot for the rest of the run (LoadoutRules.ATTR.Rented): no swap
+-- changes that slot, and saves keep what the slot held before.
 -- Picks come from the player's pool: the starter forms plus their unlocks (Common.Unlocks); `checkUnlocks` swaps out locked
 -- picks that arrived in teleport data (which passes through the client) once their profile loads, and empties the
 -- slots their account level hasn't opened (LoadoutRules.openSlots). Swaps are saved (Common.SavedLoadout) unless
@@ -32,6 +34,8 @@ local WeaponService = require(ServerScriptService.Common.WeaponService)
 local LoadoutService = {}
 
 local slots: { [Player]: { [number]: Types.DefenseId } } = {}
+-- Player -> rented slot -> what that slot held before the first rental there ("": empty).
+local rentals: { [Player]: { [number]: Types.DefenseId } } = {}
 local sandboxMode = false
 -- Players whose picks (teleport data, through the client) wait for `checkUnlocks`: only starter forms place.
 local unchecked: { [Player]: boolean } = {}
@@ -45,10 +49,40 @@ local function setSlots(player: Player, own: { [number]: Types.DefenseId })
 	for index = 1, Config.LOADOUT_SLOTS do
 		player:SetAttribute(LoadoutRules.slotAttr(index), own[index])
 	end
+	local rented: { [number]: Types.DefenseId } = rentals[player] or {}
+	for slot in rented do
+		-- A rented form unlocked since, or replaced: an ordinary slot again.
+		local id = own[slot]
+		if not id or UnlockRules.has(Unlocks.of(player) or {}, id) then
+			rented[slot] = nil
+		end
+	end
+	player:SetAttribute(LoadoutRules.ATTR.Rented, LoadoutRules.encodeRented(rented))
 end
 
--- Gives `player` `weapon` and `traps` in their slots (slot index -> defense id), the rest empty.
-function LoadoutService.add(player: Player, weapon: Types.WeaponId, traps: { [number]: Types.DefenseId })
+-- `own` as it's saved: each rented slot back to what it held before (unless that form is in another slot now).
+function LoadoutService.toSave(
+	own: { [number]: Types.DefenseId },
+	rented: { [number]: Types.DefenseId }
+): { [number]: Types.DefenseId }
+	local saved = table.clone(own)
+	for slot, before in rented do
+		saved[slot] = nil
+		if before ~= "" and not LoadoutRules.slotOf(saved, before) then
+			saved[slot] = before
+		end
+	end
+	return saved
+end
+
+-- Gives `player` `weapon` and `traps` in their slots (slot index -> defense id), the rest empty; `rented` are the
+-- rentals among them (a rejoin: `rentalsOf`).
+function LoadoutService.add(
+	player: Player,
+	weapon: Types.WeaponId,
+	traps: { [number]: Types.DefenseId },
+	rented: { [number]: Types.DefenseId }?
+)
 	if slots[player] then
 		return
 	end
@@ -56,12 +90,14 @@ function LoadoutService.add(player: Player, weapon: Types.WeaponId, traps: { [nu
 	for index = 1, Config.LOADOUT_SLOTS do
 		own[index] = traps[index]
 	end
+	rentals[player] = if rented then table.clone(rented) else {}
 	setSlots(player, own)
 	WeaponService.add(player, weapon)
 end
 
 function LoadoutService.remove(player: Player)
 	slots[player] = nil
+	rentals[player] = nil
 	unchecked[player] = nil
 	cheated[player] = nil
 	WeaponService.remove(player)
@@ -83,6 +119,28 @@ end
 function LoadoutService.slotsOf(player: Player): { [number]: Types.DefenseId }?
 	local own = slots[player]
 	return own and table.clone(own)
+end
+
+-- A copy of `player`'s rentals (rented slot -> what it held before, "": empty), or nil.
+function LoadoutService.rentalsOf(player: Player): { [number]: Types.DefenseId }?
+	local rented = rentals[player]
+	return rented and table.clone(rented)
+end
+
+-- Puts trap `id` in `player`'s slot `slot` for the rest of the run (paid for by ShopService:
+-- ShopRules.rentProblem checked); true when it went in.
+function LoadoutService.rent(player: Player, slot: number, id: Types.DefenseId): boolean
+	local own, rented = slots[player], rentals[player]
+	if not own or not rented or slot > LoadoutService.openSlots(player) or LoadoutRules.slotOf(own, id) then
+		return false
+	end
+	if rented[slot] == nil then
+		rented[slot] = own[slot] or ""
+	end
+	local new = table.clone(own)
+	new[slot] = id
+	setSlots(player, new)
+	return true
 end
 
 -- How many of `player`'s slots (from 1) are open (LoadoutRules.openSlots; all in the sandbox).
@@ -116,7 +174,8 @@ function LoadoutService.checkUnlocks(player: Player)
 		local changed = false
 		for index = 1, Config.LOADOUT_SLOTS do
 			local id = picks[index]
-			if id and new[index] == id and not UnlockRules.has(unlocks, id) then
+			local rented = rentals[player] and rentals[player][index] ~= nil
+			if id and not rented and new[index] == id and not UnlockRules.has(unlocks, id) then
 				warn(`[LoadoutService] {player.Name} joined with locked trap {id}`)
 				new[index] = nil
 				for _, list in { Config.DEFAULT_TRAPS, LoadoutRules.STARTER_TRAPS } do
@@ -132,7 +191,7 @@ function LoadoutService.checkUnlocks(player: Player)
 		local data = Profiles.get(player)
 		local open = math.clamp((AccountRules.level(if data then data.accountXp else 0)), 1, Config.LOADOUT_SLOTS)
 		for index = open + 1, Config.LOADOUT_SLOTS do
-			if new[index] then
+			if new[index] and not (rentals[player] and rentals[player][index] ~= nil) then
 				new[index] = nil
 				changed = true
 			end
@@ -147,7 +206,12 @@ end
 -- slot if there was one, otherwise it replaces the last open slot (LoadoutRules.replacedSlot), free.
 function LoadoutService.equipBought(player: Player, id: Types.DefenseId)
 	local own = slots[player]
-	if not own or LoadoutRules.slotOf(own, id) then
+	if not own then
+		return
+	elseif LoadoutRules.slotOf(own, id) then
+		-- Its rental (if it was one) ends: it's theirs now, saved where it is.
+		setSlots(player, own)
+		saveLoadout(player)
 		return
 	end
 	local slot = LoadoutRules.replacedSlot(own, LoadoutService.openSlots(player))
@@ -177,7 +241,7 @@ function LoadoutService.start(
 			cheated[player] = true
 		end
 		if keep and weapon and own and not cheated[player] then
-			SavedLoadout.save(player, weapon, own)
+			SavedLoadout.save(player, weapon, LoadoutService.toSave(own, rentals[player] or {}))
 		end
 	end
 	saveLoadout = save
@@ -234,6 +298,13 @@ function LoadoutService.start(
 			local open = LoadoutService.openSlots(player)
 			local new, changed = LoadoutRules.setTrap(own, index :: number, id :: Types.DefenseId, every, unlocks, open)
 			if new and (not changed or pay(player, id :: string)) then
+				-- A swap over a rented slot (the sandbox's and cheat mode's every-form pool) ends that rental.
+				local rented = rentals[player]
+				for slot = 1, Config.LOADOUT_SLOTS do
+					if rented and new[slot] ~= own[slot] then
+						rented[slot] = nil
+					end
+				end
 				setSlots(player, new)
 				save(player)
 			end

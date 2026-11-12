@@ -65,7 +65,7 @@ export type Data = {
 	-- The XP Boost's end (os.time(); 0 for none) and whether a watched ad doubles the next run (Common.XpBoosts).
 	xpBoostUntil: number,
 	adXpRun: boolean,
-	-- The Preview form a Keep It purchase unlocks ("" for none; Common.KeepIt), set just before its prompt.
+	-- The rented form a Keep It purchase unlocks ("" for none; Common.KeepIt), set just before its prompt.
 	keepIt: string,
 	-- The forms Keep It purchases unlocked: Robux-bought, so a wipe keeps them (and their unlocks).
 	kept: { string },

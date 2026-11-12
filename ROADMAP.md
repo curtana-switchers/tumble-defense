@@ -29,7 +29,6 @@ Open tasks carry no number, so they can be added or moved freely. A task gets it
 
 ## M5: Maps and runs
 Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; difficulty tiers and maps per run decided at their tasks). Every new form comes with its icon, Codex entry, unlock and shop entry, threads it fits and TTK rows. Later: a Cog sink (maybe a lobby gamble) once Cogs pile up.
-- [ ] Trap rentals replace one-time traps (user 2026-11-11: nobody used one-time traps): a shop offer rents a trap form into a loadout slot for this run (a swap into a form you may not own, leaning to unowned forms); Keep It still unlocks a rented form for good with Cogs. Remove one-time traps and their tray use (DESIGN: Loadout and shop)
 - [ ] Potions and kits (user 2026-11-11): random shop offers sell consumables for coins, held in the match tray (keys 7-8) and used any time, also in combat, on touch too; potions (e.g. Healing Draught, Swiftness, Strength, Iron Skin; through the one buff system) and kits used on buying (e.g. Repair Kit, Barricade Bundle); Core Patch stays
 - [ ] Thread pick (checkpoint playtest 2026-11-11): the menu closes once you confirm, and can be reopened while the timer or lock-in countdown runs; your character can't move while it's open (no walking into pits)
 - [ ] Gnomes (checkpoint playtest 2026-11-11): attack and other animations (procedural); bug: enemies near gnomes sink underground

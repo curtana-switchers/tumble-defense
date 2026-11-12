@@ -96,6 +96,8 @@ type Run = {
 	coins: number,
 	weapon: Types.WeaponId,
 	slots: { [number]: Types.DefenseId },
+	-- Their rented slots (LoadoutService.rentalsOf).
+	rentals: { [number]: Types.DefenseId },
 	perks: Types.PerkSet,
 	buffs: { [string]: ModifierRules.Buff },
 	boots: boolean,
@@ -523,6 +525,7 @@ local function saveRun(player: Player): Run?
 		coins = EconomyService.get(player),
 		weapon = weapon,
 		slots = slots,
+		rentals = LoadoutService.rentalsOf(player) or {},
 		perks = perks,
 		buffs = BuffService.buffsOf(player),
 		boots = OfferService.wearsBoots(player),
@@ -564,12 +567,12 @@ local function addPlayer(player: Player)
 		weapon, traps =
 			Config.DEFAULT_WEAPON :: Types.WeaponId, table.clone(Config.DEFAULT_TRAPS) :: { Types.DefenseId }
 	end
-	LoadoutService.add(player, weapon, traps)
+	LoadoutService.add(player, weapon, traps, run and run.rentals)
 	-- A rejoin too: its saved slots may still be unchecked picks from before the first profile load.
 	if not sandbox then
 		LoadoutService.checkUnlocks(player)
 	end
-	-- The tray comes back; back in the same build phase, the same offers and reroll price too.
+	-- Back in the same build phase: the same offers and reroll price.
 	local sameShop = run ~= nil and match.phase == "Build" and run.shopFor == buildKey()
 	ShopService.add(player, run and run.shop, sameShop)
 	PerkService.add(player, run and run.perks)
@@ -960,7 +963,6 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 			match.coreHp = math.min(match.coreHp + amount, Config.CORE_MAX_HP)
 			state:SetAttribute(ATTR.CoreHp, match.coreHp)
 		end,
-		canPlace = canManage,
 		wave = function()
 			return match.wave
 		end,

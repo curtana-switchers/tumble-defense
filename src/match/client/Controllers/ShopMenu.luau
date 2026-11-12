@@ -2,18 +2,16 @@
 -- The shop menu (phone-first), over the HUD (Ui.fullScreen) at the loadout menu's size, opened at a shop stall: its prompt
 -- (Components/ShopStall) opens the Offers tab, C or the trap bar's weapon slot (BuildController, `toggleLoadout`)
 -- the Loadout tab, and only near a stall (`addStall`, Config.SHOP_RANGE) in the build phase. The header holds the
--- two tabs, the player's coins and the X; the loadout bar (LoadoutBar) runs along the bottom. On the Offers tab the
--- row over the bar holds the status pill and, at its right, the Tray: its spots (bought traps waiting to be placed,
--- their tier top right) after a "Tray" label (user 2026-11-07).
--- Offers: this build phase's one-time traps (ShopRules.readOffers): each card is the form's picture (FormTile, its
--- price in a corner, an eye badge on a Preview: a form not unlocked, try it this run) with its name on a dark strip
--- across its top and rows of icon tags (Codex) across its bottom: its family and tier; short offers (a phone) one
--- row of both. Then the
--- Core Patch (the Core icon over its price: once a build phase for the team, ShopRules.patchProblem;
--- RequestCorePatch) and the reroll button (a die over its coin price, rising each time: ShopRules.rerollCost;
--- RequestRerollShop). Tapping an offer buys it into the tray (RequestBuyOffer; the trap bar shows the tray,
--- BuildController); a full tray refuses. Tapping a Preview (where the match sells unlocks) asks first (ConfirmBox):
--- buy it once, or unlock it for good with Cogs into the loadout (RequestBuyUnlock); the header shows the Cogs.
+-- two tabs, the player's coins and the X; the loadout bar (LoadoutBar) runs along the bottom, its status pill over it.
+-- Offers: this build phase's trap rentals (ShopRules.readOffers, forms the player doesn't own): each card is the
+-- form's picture (FormTile, the rent price in a corner, an eye badge: try it this run) with its name on a dark strip
+-- across its top and rows of icon tags (Codex) across its bottom: its family and "This run"; short offers (a phone)
+-- one row of both. Then the Core Patch (the Core icon over its price: once a build phase for the team,
+-- ShopRules.patchProblem; RequestCorePatch) and the reroll button (a die over its coin price, rising each time:
+-- ShopRules.rerollCost; RequestRerollShop). Tapping an offer starts a rental: the open slots wiggle and tapping one
+-- rents the form into it for the run (RequestRentOffer, ShopRules.rentProblem); tapping the offer again cancels.
+-- Where the match sells unlocks the tap asks first (ConfirmBox): rent it, or unlock it for good with Cogs into the
+-- loadout (RequestBuyUnlock); the header shows the Cogs.
 -- Loadout: swaps the weapon and traps (LoadoutSwap: Traps and Weapons subtabs, details on hover or tap, drag onto a
 -- slot or tap a slot then a form) for LoadoutRules.swapCost coins; tapping a locked trap asks to unlock it for good
 -- with Cogs (same confirm, RequestBuyUnlock; elsewhere a toast sends to the lobby), the cost on the bar's status pill; tapping a
@@ -47,7 +45,6 @@ local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TestRules = require(ReplicatedStorage.Shared.TestRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
-local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local COLOR = Ui.COLOR
@@ -73,9 +70,6 @@ local NAME_ROW = 22
 local EYE_ROOM = 30
 local PRICE_ROOM = 58
 -- A row of tags on an offer, the gap between tags and faded text.
--- The tray's pictures (only shown, so smaller than a touch target) and its label's width.
-local TRAY_TILE = 40
-local TRAY_LABEL = 46
 local TAG_ROW = 20
 -- The Cog counter's room left of the coins.
 local COGS_ROOM = 110
@@ -84,7 +78,7 @@ local OFF_TEXT = 0.45
 
 local ShopMenu = {}
 
--- Opened; a buy, reroll or Core Patch sent; one refused for lack of coins.
+-- Opened; a rental, reroll or Core Patch sent; one refused for lack of coins.
 export type ShopEvent = "Open" | "Buy" | "Reroll" | "Refused"
 export type Tab = "Offers" | "Loadout"
 type Listener = (at: BasePart, event: ShopEvent) -> ()
@@ -112,23 +106,23 @@ end
 -- An icon tag on an offer: its icon (none: text alone), text and colour (default cream).
 type Tag = { icon: Icons.Kind?, text: string, color: Color3? }
 
--- An offer's tag rows (its price is on its picture), top to bottom: full, its family over its tier; `compact`,
--- one row: the family icon and the tier.
-local function tagsFor(item: ShopRules.Item, compact: boolean): { { Tag } }
-	local family = Config.DEFENSES[item.id].family
+-- An offer's tag rows (its price is on its picture), top to bottom: full, its family over "This run"; `compact`,
+-- one row of both, the family as its icon.
+local function tagsFor(id: string, compact: boolean): { { Tag } }
+	local family = Config.DEFENSES[id].family
 	local familyIcon: Icons.Kind? = Icons.family(family)
-	local tier: Tag = { icon = "Tier", text = `{item.tier}/{UpgradeRules.MAX_TIER}`, color = COLOR.Brass }
+	local term: Tag = { text = "This run", color = COLOR.Brass }
 	if compact then
-		return { { { icon = familyIcon, text = if familyIcon then "" else family }, tier } }
+		return { { { icon = familyIcon, text = if familyIcon then "" else family }, term } }
 	end
-	return { { { icon = familyIcon, text = family } }, { tier } }
+	return { { { icon = familyIcon, text = family } }, { term } }
 end
 
 export type Offer = {
 	button: TextButton,
-	-- Shows `item` (nil: bought, `name` alone) with `rows` of tags, the eye badge on a `preview`; faded unless
+	-- Shows trap form `item` (nil: rented, `name` alone) with `rows` of tags, the eye badge on a `preview`; faded unless
 	-- `usable`.
-	set: (item: ShopRules.Item?, name: string, rows: { { Tag } }, preview: boolean, usable: boolean) -> (),
+	set: (item: string?, name: string, rows: { { Tag } }, preview: boolean, usable: boolean) -> (),
 	-- Room for `rows` rows of tags.
 	layout: (rows: number) -> (),
 }
@@ -198,9 +192,9 @@ local function makeOffer(panel: Instance, name: string): Offer
 			tags[row][column] = tag
 		end
 	end
-	local function set(item: ShopRules.Item?, nameText: string, rows: { { Tag } }, preview: boolean, usable: boolean)
-		local price = if item then ShopRules.price(item.id, item.tier) else nil
-		tile.set(if item then item.id else nil, {
+	local function set(item: string?, nameText: string, rows: { { Tag } }, preview: boolean, usable: boolean)
+		local price = if item then Config.SHOP_RENT_COST else nil
+		tile.set(item, {
 			preview = preview,
 			price = if price then { icon = "Coin", text = tostring(price) } else nil,
 			faded = not usable,
@@ -329,7 +323,7 @@ end
 function ShopMenu.start()
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
-	local buyOffer = Remotes.get("RequestBuyOffer")
+	local rentOffer = Remotes.get("RequestRentOffer")
 	local reroll = Remotes.get("RequestRerollShop")
 	local corePatch = Remotes.get("RequestCorePatch")
 	local sandbox = state:GetAttribute(MatchRules.ATTR.Sandbox) == true
@@ -388,8 +382,8 @@ function ShopMenu.start()
 			emit("Buy")
 		end
 	end
-	-- Asks before unlocking `id` for good (`lead` before the Cog price; `buyOnce`: the offer's other choice).
-	local function askUnlock(id: string, lead: string, buyOnce: (() -> ())?)
+	-- Asks before unlocking `id` for good (`lead` before the Cog price; `rent`: the offer's other choice).
+	local function askUnlock(id: string, lead: string, rent: (() -> ())?)
 		local attributes = player:GetAttributes()
 		local cost = UnlockRules.price(id, attributes[UnlockRules.ATTR.Bought] :: number? or 0)
 		local slots = LoadoutRules.readSlots(attributes)
@@ -402,7 +396,7 @@ function ShopMenu.start()
 			text = `{lead}Unlock for good: {cost} Cogs, `
 				.. (if out then `replacing {ShopRules.displayName(out)}` else "into your loadout"),
 			action = "Unlock",
-			alt = if buyOnce then { text = "Buy once", onPick = buyOnce } else nil,
+			alt = if rent then { text = "Rent", onPick = rent } else nil,
 			onConfirm = function()
 				unlockIt(id, cost)
 			end,
@@ -410,9 +404,42 @@ function ShopMenu.start()
 	end
 	local swap: LoadoutSwap.Swap
 	local bar: LoadoutBar.Bar
+	-- The offer being rented (waiting for a slot), or nil.
+	local renting: number? = nil
 
-	-- Any slot tapped: the Loadout tab, swapping that slot.
+	-- Rents offer `renting` into slot `slot`.
+	local function rentInto(slot: number)
+		local index = renting :: number
+		renting = nil
+		local attributes = player:GetAttributes()
+		local offer = ShopRules.readOffers(attributes)[index]
+		local slots = LoadoutRules.readSlots(attributes)
+		local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheating(player))
+		local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
+		local problem = ShopRules.rentProblem(offer, slots, slot, open, coins)
+		if problem == "Sold" or not offer then
+			deny("Already rented")
+		elseif problem == "InLoadout" then
+			deny(`{ShopRules.displayName(offer)} is already in your loadout`)
+		elseif problem == "Closed" then
+			deny(LoadoutRules.closedText(slot))
+		elseif problem == "TooPoor" then
+			short(Config.SHOP_RENT_COST)
+		else
+			rentOffer:FireServer(index, slot)
+			bar.fly(offerItems[index].button, offer, slot)
+			Sounds.play("ShopBuy")
+			emit("Buy")
+		end
+	end
+
+	-- Any slot tapped: renting into it, or the Loadout tab, swapping that slot.
 	bar = LoadoutBar.new(panel, function(slot)
+		if renting and tab == "Offers" and slot ~= LoadoutBar.WEAPON then
+			rentInto(slot)
+			return
+		end
+		renting = nil
 		if tab ~= "Loadout" then
 			showTab("Loadout")
 		end
@@ -443,47 +470,41 @@ function ShopMenu.start()
 		end,
 	})
 
-	-- The tray: its label and a picture per spot, over the bar's right end (Offers tab).
-	local trayLabel = Ui.label(panel, "TrayLabel", "Tray", "Body")
-	trayLabel.TextXAlignment = Enum.TextXAlignment.Right
-	local trayTiles: { FormTile.Tile } = {}
-	for spot = 1, Config.SHOP_TRAY do
-		local tile = FormTile.new(panel, `Tray{spot}`)
-		tile.button.Size = UDim2.fromOffset(TRAY_TILE, TRAY_TILE)
-		trayTiles[spot] = tile
-	end
-	local trayWidth = TRAY_LABEL + Ui.GAP + Config.SHOP_TRAY * (TRAY_TILE + Ui.GAP) - Ui.GAP
 	local layout: () -> () = function() end
 
 	for index = 1, Config.SHOP_OFFERS do
 		local item = makeOffer(panel, `Offer{index}`)
-		-- One placement into the tray, for coins.
-		local function buyOnce()
+		-- Waits for a slot to rent into; a second tap on the same offer cancels.
+		local function startRent()
+			if renting == index then
+				renting = nil
+				return
+			end
 			local attributes = player:GetAttributes()
-			local offer = ShopRules.readOffers(attributes)[index]
 			local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
-			local problem = ShopRules.buyProblem(offer, ShopRules.readTray(attributes), coins)
-			if problem == "Sold" or not offer then
-				deny("Already bought")
-			elseif problem == "TrayFull" then
-				deny("Tray full · place a bought trap first")
-			elseif problem == "TooPoor" then
-				short(ShopRules.price(offer.id, offer.tier))
+			if not ShopRules.readOffers(attributes)[index] then
+				deny("Already rented")
+			elseif coins < Config.SHOP_RENT_COST then
+				short(Config.SHOP_RENT_COST)
 			else
-				buyOffer:FireServer(index)
-				Sounds.play("ShopBuy")
-				emit("Buy")
+				renting = index
+				Sounds.play("UiClick")
 			end
 		end
 		item.button.Activated:Connect(function()
 			local attributes = player:GetAttributes()
 			local offer = ShopRules.readOffers(attributes)[index]
 			local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
-			if not offer or attributes[ShopRules.ATTR.SellsUnlocks] ~= true or UnlockRules.has(unlocks, offer.id) then
-				buyOnce()
+			if
+				renting == index
+				or not offer
+				or attributes[ShopRules.ATTR.SellsUnlocks] ~= true
+				or UnlockRules.has(unlocks, offer)
+			then
+				startRent()
 				return
 			end
-			askUnlock(offer.id, `Buy once: {ShopRules.price(offer.id, offer.tier)} coins. `, buyOnce)
+			askUnlock(offer, `Rent for this run: {Config.SHOP_RENT_COST} coins. `, startRent)
 		end)
 		offerItems[index] = item
 	end
@@ -569,6 +590,7 @@ function ShopMenu.start()
 	end)
 	showTab = function(which: Tab)
 		swap.reset()
+		renting = nil
 		tab = which
 		for name, button in tabButtons do
 			Ui.paint(button, if name == which then COLOR.Blue else nil)
@@ -580,10 +602,6 @@ function ShopMenu.start()
 		end
 		rerollButton.Visible = offers
 		patchButton.Visible = offers
-		trayLabel.Visible = offers
-		for _, tile in trayTiles do
-			tile.button.Visible = offers
-		end
 		layout()
 		swap.setVisible(not offers)
 		if not offers then
@@ -602,20 +620,9 @@ function ShopMenu.start()
 		cogsTag.frame.Position =
 			UDim2.fromOffset(width - Ui.PAD - Ui.TOUCH - Ui.GAP - COGS_ROOM, Ui.TAB_Y + Ui.TOUCH / 2)
 		local top = Ui.TAB_HEADER
-		-- The Offers tab's status row makes room for the tray at its right.
-		local offersTab = tab == "Offers"
-		local room = if offersTab then trayWidth + Ui.GAP else nil
-		local row = if offersTab then TRAY_TILE else nil
-		local barHeight = bar.layout(width, 0, false, room, row)
+		local barHeight = bar.layout(width, 0)
 		local barY = size.Y - Ui.PAD - barHeight
-		bar.layout(width, barY, false, room, row)
-		local trayX = width - Ui.PAD - trayWidth
-		trayLabel.Position = UDim2.fromOffset(trayX, barY)
-		trayLabel.Size = UDim2.fromOffset(TRAY_LABEL, TRAY_TILE)
-		for spot, tile in trayTiles do
-			tile.button.Position =
-				UDim2.fromOffset(trayX + TRAY_LABEL + Ui.GAP + (spot - 1) * (TRAY_TILE + Ui.GAP), barY)
-		end
+		bar.layout(width, barY)
 		local body = barY - Ui.GAP - top
 		swap.place(0, top, width, body)
 		-- Offers in a row, then the reroll, a gap apart.
@@ -654,6 +661,7 @@ function ShopMenu.start()
 	RunService.Heartbeat:Connect(function()
 		if not screen.Enabled then
 			swap.reset()
+			renting = nil
 			return
 		end
 		local character = player.Character
@@ -682,17 +690,6 @@ function ShopMenu.start()
 		if typeof(cogs) == "number" then
 			cogsTag.set("Cog", tostring(cogs))
 		end
-		local tray = ShopRules.readTray(attributes)
-		for spot, tile in trayTiles do
-			local item = tray[spot]
-			tile.set(if item then item.id else nil, {
-				key = if Ui.touchOnly() then nil else tostring(Config.LOADOUT_SLOTS + spot),
-				mark = if item and item.tier > 0 then `T{item.tier}` else nil,
-				faded = item == nil,
-				level = false,
-				empty = "",
-			})
-		end
 		if tab == "Loadout" then
 			bar.update(swap.update())
 			return
@@ -703,34 +700,41 @@ function ShopMenu.start()
 		local offers = ShopRules.readOffers(attributes)
 		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
 		local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheating(player))
-		local full = ShopRules.freeSpot(tray) == nil
+		if renting and not offers[renting] then
+			renting = nil
+		end
 
 		for index, item in offerItems do
 			local offer = offers[index]
 			if not offer then
-				item.set(nil, "Bought", {}, false, false)
+				item.set(nil, "Rented", {}, false, false)
 				continue
 			end
 			item.set(
 				offer,
-				ShopRules.displayName(offer.id),
+				ShopRules.displayName(offer),
 				tagsFor(offer, compact),
-				not UnlockRules.has(unlocks, offer.id),
-				ShopRules.buyProblem(offer, tray, coins) == nil
+				not UnlockRules.has(unlocks, offer),
+				coins >= Config.SHOP_RENT_COST and (renting == nil or renting == index)
 			)
+			Ui.highlight(item.button, renting == index)
 		end
 
 		local closed: { [number]: boolean } = {}
+		local wiggle: { [number]: boolean } = {}
 		for index = 1, Config.LOADOUT_SLOTS do
 			closed[index] = index > open
+			wiggle[index] = renting ~= nil and index <= open
 		end
+		local pick = renting and offers[renting]
 		bar.update({
 			weapon = weapon,
 			slots = slots,
-			status = if full
-				then "Tray full · place a bought trap first"
-				else "One-time traps: each places once · bought ones wait in your Tray",
-			warn = full,
+			status = if pick
+				then `Tap a slot for {ShopRules.displayName(pick)} · it stays there this run`
+				else "Rent a trap you don't own for this run · tap it, then a slot",
+			warn = false,
+			wiggle = wiggle,
 			closed = closed,
 		})
 

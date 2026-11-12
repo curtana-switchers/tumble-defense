@@ -1,6 +1,6 @@
 --!strict
 -- XP boosts and Keep It as pure rules (Common.XpBoosts, Common.KeepIt, ProgressService): what multiplies a run's
--- form XP, how a purchase extends the XP Boost, and which Preview forms a run may keep. Times are server time
+-- form XP, how a purchase extends the XP Boost, and which rented forms a run may keep. Times are server time
 -- (workspace:GetServerTimeNow()). Testable through MCP.
 local Config = require(script.Parent.Config)
 local StatsRules = require(script.Parent.StatsRules)
@@ -9,7 +9,7 @@ local UnlockRules = require(script.Parent.UnlockRules)
 local BoostRules = {}
 
 -- Player attributes: the XP Boost's end (nil = none), true while a watched ad doubles the next run, the multiplier
--- the run's form XP banked at (ProgressService, for the end screen), and the Preview forms this run may keep
+-- the run's form XP banked at (ProgressService, for the end screen), and the rented forms this run may keep
 -- (comma-separated, end screen).
 BoostRules.ATTR = table.freeze({
 	XpBoostUntil = "XpBoostUntil",
@@ -36,7 +36,7 @@ function BoostRules.multiplier(doubleXp: boolean, boosted: boolean, adRun: boole
 		* (if adRun then Config.AD_XP_RUN else 1)
 end
 
--- The Preview forms a run's `record` may keep: locked forms not in `unlocks` that were placed, most placed first,
+-- The rented forms a run's `record` may keep: locked forms not in `unlocks` that were placed, most placed first,
 -- at most Config.KEEP_IT_SHOWN.
 function BoostRules.keepable(record: StatsRules.PlayerRecord, unlocks: { string }): { string }
 	local forms = {}

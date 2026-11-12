@@ -9,7 +9,7 @@
 -- Easy or Normal a retry on the next difficulty (the leader picks it for the team, MatchRules.ATTR.Harder/Leader,
 -- RequestEndChoice), after any win Endless (a placeholder for now), and after a first lost match since the tutorial
 -- Play the tutorial again (TutorialRules.ATTR.Offer).
--- Above that, Robux buttons: Keep It for each Preview form placed this run (BoostRules.ATTR.KeepIt, RequestKeepIt;
+-- Above that, Robux buttons: Keep It for each rented form placed this run (BoostRules.ATTR.KeepIt, RequestKeepIt;
 -- "kept" once unlocked) and the XP Boost and Party XP Boost (RequestXpBoost), which count for this run too.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
 -- or decline ([N]), the declines so far and the offer's timer. Reads the attributes MatchService sets (MatchRules.ATTR).
@@ -254,7 +254,7 @@ function EndScreen.start()
 			end
 		end
 	end
-	-- The Preview forms this run may keep: a button each.
+	-- The rented forms this run may keep: a button each.
 	local function showKeep()
 		keepForms = BoostRules.decode(player:GetAttribute(BoostRules.ATTR.KeepIt))
 		for i, form in keepForms do

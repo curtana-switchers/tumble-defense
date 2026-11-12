@@ -155,8 +155,7 @@ local function cellsOf(defense: Model): { string }
 end
 
 -- Places `id` for `player` if it is in their loadout, fits and they can pay. Returns the new defense, or nil.
--- `free` (Studio tests only) skips the loadout, reach and cost. `bought` (a one-time shop trap from the tray,
--- ShopService) places it at its tier, already paid `price`, whatever the loadout holds.
+-- `free` (Studio tests only) skips the loadout, reach and cost.
 function DefenseService.place(
 	player: Player,
 	id: Types.DefenseId,
@@ -164,15 +163,14 @@ function DefenseService.place(
 	x: number,
 	z: number,
 	rotation: number,
-	free: boolean?,
-	bought: { tier: number, price: number }?
+	free: boolean?
 ): Model?
 	local specs = PerkService.specs(player, id)
-	local tier = if bought then bought.tier else 0
+	local tier = 0
 	local base = UpgradeRules.stats(id, tier)
 	local stats = base and PerkRules.specialize(base, PerkRules.decodeIds(specs))
 	local position = PlayerService.position(player)
-	if not stats or not position or not (free or bought or stats.always or LoadoutService.hasTrap(player, id)) then
+	if not stats or not position or not (free or stats.always or LoadoutService.hasTrap(player, id)) then
 		return nil
 	end
 	local problem = BuildRules.canPlace(
@@ -182,7 +180,7 @@ function DefenseService.place(
 		gridIndex,
 		x,
 		z,
-		if free or bought then math.huge else EconomyService.get(player),
+		if free then math.huge else EconomyService.get(player),
 		if free then nil else position
 	)
 	local grid = grids[gridIndex]
@@ -219,7 +217,6 @@ function DefenseService.place(
 		problem
 		or not (
 			free
-			or bought
 			or EconomyService.spend(player, stats.cost, Enum.AnalyticsEconomyTransactionType.Gameplay, `Place:{id}`)
 		)
 	then
@@ -234,12 +231,10 @@ function DefenseService.place(
 	defense:SetAttribute(ATTR.X, x)
 	defense:SetAttribute(ATTR.Z, z)
 	defense:SetAttribute(ATTR.Rotation, rotation)
-	defense:SetAttribute(ATTR.Spent, if bought then bought.price else stats.cost)
+	defense:SetAttribute(ATTR.Spent, stats.cost)
 	-- Combat-built ones never sell for all they cost.
 	defense:SetAttribute(ATTR.Fresh, if free or not inBuildPhase(player) then nil else true)
 	defense:SetAttribute(ATTR.Tier, tier)
-	defense:SetAttribute(ATTR.Bought, if bought then bought.price else nil)
-	defense:SetAttribute(ATTR.BoughtTier, if bought then bought.tier else nil)
 	defense:SetAttribute(PerkRules.ATTR.Specs, specs)
 	defense:SetAttribute(ATTR.Zone, zone.cframe)
 	defense:SetAttribute(ATTR.ZoneSize, zone.size)
@@ -739,18 +734,8 @@ function DefenseService.upgrade(player: Player, defense: Model): boolean
 	return true
 end
 
--- Puts a Fresh one-time trap its owner sold back in their tray (ShopService); true when it went.
-local toTray: (player: Player, id: Types.DefenseId, tier: number) -> boolean = function(_, _, _)
-	return false
-end
-function DefenseService.setTrayReturn(callback: (player: Player, id: Types.DefenseId, tier: number) -> boolean)
-	toTray = callback
-end
-
 -- Sells `defense` for `player` (its owner, or anyone once the owner left; their stats count it as earned, not
--- a refund); for all it cost while Fresh. A Fresh one-time trap its owner sells goes back to their tray when
--- there's room (only the upgrades put on it come back as coins). The share of a repair still to climb goes back to
--- whoever paid it. Teammates who paid for upgrades get their share of the refund; a share whose payer left goes to
+-- a refund); for all it cost while Fresh. The share of a repair still to climb goes back to whoever paid it. Teammates who paid for upgrades get their share of the refund; a share whose payer left goes to
 -- the seller. The sale takes Config.SELL_TIME: the defense stops working at once, still stands (and blocks) while
 -- it comes down, and pays out and goes at the end; a seller who left by then forfeits their part. True when started.
 local function finishSale(player: Player, defense: Model)
@@ -765,22 +750,10 @@ local function finishSale(player: Player, defense: Model)
 	local owned = defense:GetAttribute(ATTR.Owner) == player.UserId
 	local spent = defense:GetAttribute(ATTR.Spent) :: number
 	-- Fresh pays back all it cost only to its owner: a teammate salvaging a departed player's defense gets its
-	-- sell value, not their payment (a one-time trap's shop price included).
+	-- sell value, not their payment.
 	local fresh = defense:GetAttribute(ATTR.Fresh) == true and owned
-	local bought = defense:GetAttribute(ATTR.Bought) :: number?
-	local refund = BuildRules.refund(spent, hp, maxHp, fresh, bought)
-	-- The coins the refund is out of: back in the tray, only the upgrades come back.
-	local base = spent
-	if
-		bought
-		and fresh
-		and owned
-		and toTray(player, id :: string, UpgradeRules.tier(defense:GetAttribute(ATTR.BoughtTier)))
-	then
-		refund = spent - bought
-		base = refund
-	end
-	local shares, rest = BuildRules.refundShares(refund, base, BuildRules.decodePaid(defense:GetAttribute(ATTR.Paid)))
+	local refund = BuildRules.refund(spent, hp, maxHp, fresh)
+	local shares, rest = BuildRules.refundShares(refund, spent, BuildRules.decodePaid(defense:GetAttribute(ATTR.Paid)))
 	for userId, share in shares do
 		local payer = Players:GetPlayerByUserId(userId)
 		if payer and payer ~= player then
