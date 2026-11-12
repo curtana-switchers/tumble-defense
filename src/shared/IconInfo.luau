@@ -42,9 +42,9 @@ local INFO: { [string]: Info } = {
 	Preview = { name = "Rental", text = "A trap you don't own, rented for this run" },
 	Dice = { name = "Reroll", text = "New offers in the shop" },
 	Draught = { name = "Healing Draught", text = "A potion for your tray: restores HP" },
-	Swiftness = { name = "Swiftness", text = "A potion for your tray: run faster for a while" },
-	Strength = { name = "Strength", text = "A potion for your tray: your weapon hits harder for a while" },
-	IronSkin = { name = "Iron Skin", text = "A potion for your tray: take less damage for a while" },
+	Swiftness = { name = "Swiftness", text = "A potion for your tray: run faster for one wave" },
+	Strength = { name = "Strength", text = "A potion for your tray: your weapon hits harder for one wave" },
+	IronSkin = { name = "Iron Skin", text = "A potion for your tray: take less damage for one wave" },
 	RepairKit = { name = "Repair Kit", text = "A kit for your tray: repairs all your defenses at once, free" },
 	BarricadeBundle = { name = "Barricade Bundle", text = "A kit for your tray: your next Barricades are free" },
 	-- Match.

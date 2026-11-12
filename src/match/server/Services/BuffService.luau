@@ -1,8 +1,9 @@
 --!strict
 -- Player buffs (ModifierRules): each match player's buffs by source, the strongest of each kind mirrored to the
 -- player's ModifierRules.ATTR attributes for clients. PlayerService reads `get` for walk speed (and the movement
--- check), resistance and HP regen, WeaponService for damage. Buffs last until their time runs out or `remove`; `clear`
--- drops a player's buffs when they leave the match.
+-- check), resistance and HP regen, WeaponService for damage. Buffs last until their time runs out or `remove`; a
+-- `round` one (shop potions) also ends when a wave's combat does (`endRound`); `clear` drops a player's buffs when
+-- they leave the match. Each kind's strongest buff and debuff sources go to ModifierRules.detailAttr for the HUD.
 -- In Studio, ServerStorage.DebugBuffPlayer (BindableEvent: player, source, kind, value, seconds) adds one, for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -31,6 +32,8 @@ local function refresh(player: Player)
 			ModifierRules.ATTR[kind],
 			if value ~= ModifierRules.buff({}, kind, time) then value else nil
 		)
+		local detail = ModifierRules.encodeLeads(ModifierRules.leads(list or {}, kind, time))
+		player:SetAttribute(ModifierRules.detailAttr(kind), if detail ~= "" then detail else nil)
 	end
 	mirror("Speed")
 	mirror("Damage")
@@ -39,14 +42,22 @@ local function refresh(player: Player)
 end
 
 -- Gives `player` a `kind` buff of `value` from `source` for `duration` seconds (nil = until removed), replacing
--- that source's previous buff.
-function BuffService.add(player: Player, source: string, kind: Types.BuffKind, value: number, duration: number?)
+-- that source's previous buff; a `round` one also ends with the current or next wave's combat (`endRound`).
+function BuffService.add(
+	player: Player,
+	source: string,
+	kind: Types.BuffKind,
+	value: number,
+	duration: number?,
+	round: boolean?
+)
 	local list = buffs[player] or {}
 	buffs[player] = list
 	list[source] = {
 		kind = kind,
 		value = value,
 		untilTime = if duration then workspace:GetServerTimeNow() + duration else math.huge,
+		round = if round then true else nil,
 	}
 	refresh(player)
 	if duration then
@@ -92,8 +103,25 @@ function BuffService.restore(player: Player, list: { [string]: ModifierRules.Buf
 				source,
 				buff.kind,
 				buff.value,
-				if buff.untilTime < math.huge then buff.untilTime - time else nil
+				if buff.untilTime < math.huge then buff.untilTime - time else nil,
+				buff.round
 			)
+		end
+	end
+end
+
+-- A wave's combat ended: drops every `round` buff.
+function BuffService.endRound()
+	for player, list in buffs do
+		local changed = false
+		for source, buff in list do
+			if buff.round then
+				list[source] = nil
+				changed = true
+			end
+		end
+		if changed then
+			refresh(player)
 		end
 	end
 end

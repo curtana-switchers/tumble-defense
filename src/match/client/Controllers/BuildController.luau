@@ -131,7 +131,7 @@ local NUMBER_KEYS = {
 	Enum.KeyCode.Six,
 }
 assert(#NUMBER_KEYS >= Config.LOADOUT_SLOTS, "BuildController needs a number key per loadout slot")
--- One per tray slot (ShopRules.trayAttr), after the trap slots' keys.
+-- One per tray slot (ShopRules.trayAttr), after the trap slots' keys (shown as their numbers).
 local TRAY_KEYS = { Enum.KeyCode.Seven, Enum.KeyCode.Eight }
 assert(#TRAY_KEYS >= Config.TRAY_SLOTS, "BuildController needs a key per tray slot")
 local TRAY_WIDTH = 2 * Ui.PAD + Config.TRAY_SLOTS * SLOT + (Config.TRAY_SLOTS - 1) * SLOT_GAP
@@ -1581,7 +1581,10 @@ function BuildController.start()
 			})
 		end
 		for slot, tile in trayTiles do
-			tile.set(tray[slot], { key = if keys then TRAY_KEYS[slot].Name else nil, level = false, empty = "" })
+			tile.set(
+				tray[slot],
+				{ key = if keys then tostring(Config.LOADOUT_SLOTS + slot) else nil, level = false, empty = "" }
+			)
 		end
 	end)
 end

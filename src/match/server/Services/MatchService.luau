@@ -270,6 +270,10 @@ local function dressCore(reroll: boolean?)
 end
 
 local function setPhase(phase: Types.MatchPhase, duration: number)
+	-- A wave's combat is over: round-long buffs (shop potions) end.
+	if match.phase == "Combat" and phase ~= "Combat" then
+		BuffService.endRound()
+	end
 	match.phase = phase
 	match.phaseEndsAt = if duration > 0 then now() + duration else 0
 	for _, player in match.players do

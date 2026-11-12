@@ -474,7 +474,7 @@ export type Good = {
 	cost: number,
 	text: string,
 	heal: number?,
-	buff: { kind: BuffKind, value: number, seconds: number }?,
+	buff: { kind: BuffKind, value: number }?,
 	barricades: number?,
 }
 

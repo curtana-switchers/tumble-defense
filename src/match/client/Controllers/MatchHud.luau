@@ -32,6 +32,8 @@ local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local EmoteWheel = require(ReplicatedStorage.Shared.EmoteWheel)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
+local IconInfo = require(ReplicatedStorage.Shared.IconInfo)
+local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
@@ -240,9 +242,14 @@ function MatchHud.start()
 	local buffLayout = Instance.new("UIListLayout")
 	buffLayout.FillDirection = Enum.FillDirection.Horizontal
 	buffLayout.Wraps = true
-	buffLayout.Padding = UDim.new(0, Ui.GAP)
+	buffLayout.Padding = UDim.new(0, Ui.PAD)
 	buffLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	buffLayout.Parent = buffRow
+	-- Room between the row and the HP above and the combo line below.
+	local buffPad = Instance.new("UIPadding")
+	buffPad.PaddingTop = UDim.new(0, Ui.GAP)
+	buffPad.PaddingBottom = UDim.new(0, Ui.GAP)
+	buffPad.Parent = buffRow
 	for order, kind in BUFF_ICONS do
 		local tag = Instance.new("Frame")
 		tag.Name = kind.buff
@@ -269,6 +276,31 @@ function MatchHud.start()
 		end
 		show()
 		player:GetAttributeChangedSignal(name):Connect(show)
+		-- Hovered or held: the kind, then each source behind it (strongest buff, strongest debuff) and how long it
+		-- lasts (ModifierRules.detailAttr).
+		IconTips.hold(tag, function()
+			local info = IconInfo.get(kind.icon)
+			local lines: { { text: string, color: Color3? } } = {}
+			if info then
+				table.insert(lines, { text = info.text })
+			end
+			local time = workspace:GetServerTimeNow()
+			for _, lead in ModifierRules.decodeLeads(player:GetAttribute(ModifierRules.detailAttr(kind.buff))) do
+				local percent =
+					math.floor((if kind.buff == "Resistance" then lead.value else lead.value - 1) * 100 + 0.5)
+				table.insert(lines, {
+					text = `{ModifierRules.sourceName(lead.source)}: {if percent >= 0 then "+" else ""}{percent}%`,
+					color = if percent >= 0 then COLOR.Health else COLOR.Low,
+				})
+				table.insert(lines, { text = ModifierRules.lastsText(lead, time) })
+			end
+			local tip: IconTips.Tip = {
+				icon = kind.icon :: string,
+				title = `{if info then info.name else kind.buff} {amount.Text}`,
+				lines = lines,
+			}
+			return tip
+		end, true)
 	end
 	local comboLabel = Ui.label(left, "Combo", nil, "Heading")
 	comboLabel.Size = UDim2.new(1, 60, 0, 26)

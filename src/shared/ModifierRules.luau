@@ -12,8 +12,12 @@ local ModifierRules = {}
 
 type BuffKind = Types.BuffKind
 
--- One source's buff, active until server time `untilTime` (math.huge = until removed).
-export type Buff = { kind: BuffKind, value: number, untilTime: number }
+-- One source's buff, active until server time `untilTime` (math.huge = until removed); a `round` one also ends
+-- when the current wave's combat does (BuffService.endRound: shop potions).
+export type Buff = { kind: BuffKind, value: number, untilTime: number, round: boolean? }
+
+-- What the HUD's buff tooltip needs about one source: its strongest buff or debuff of a kind.
+export type Lead = { source: string, value: number, untilTime: number, round: boolean }
 
 -- One source's change to a defense, active until server time `untilTime` (nil = until removed). `cooldown`
 -- and `power` multiply its cooldown and damage; `off` stops it firing.
@@ -99,6 +103,105 @@ function ModifierRules.defense(modifiers: { [string]: DefenseModifier }, time: n
 		end
 	end
 	return cooldown, power, off
+end
+
+-- Player attribute with the sources behind kind `kind`'s value (encodeLeads), for the HUD's tooltip.
+function ModifierRules.detailAttr(kind: BuffKind): string
+	return `{ATTR[kind]}Detail`
+end
+
+-- Sources whose buffs last while the player stays in reach (refreshed every tick), by source prefix.
+local NEARBY = { "WarBanner", "Gloom:" }
+
+-- A buff source in words: a shop good's or perk's name, a product's, an aura's. Pure.
+function ModifierRules.sourceName(source: string): string
+	local good = Config.GOODS[source]
+	if good then
+		return good.displayName
+	end
+	local perk = string.match(source, "^Perk:(.+)$")
+	local perkStats = if perk then (Config.PERKS :: any)[perk] else nil
+	if perkStats then
+		return perkStats.displayName
+	end
+	local product = (Config.PRODUCTS :: any)[source]
+	if product then
+		return product.name
+	end
+	if string.sub(source, 1, 9) == "WarBanner" then
+		return "War Banner"
+	end
+	return (string.match(source, "^(%a+):") or source)
+end
+
+-- How long `lead` lasts, in words, at server time `time`.
+function ModifierRules.lastsText(lead: Lead, time: number): string
+	for _, prefix in NEARBY do
+		if string.sub(lead.source, 1, #prefix) == prefix then
+			return "While you're in its reach"
+		end
+	end
+	if lead.round then
+		return "Until this round's wave ends"
+	elseif lead.untilTime == math.huge then
+		return "For this run"
+	end
+	return `{math.max(math.ceil(lead.untilTime - time), 0)}s left`
+end
+
+-- The strongest buff and the strongest debuff of `kind` among `buffs` at `time`, by source (none, one or both).
+function ModifierRules.leads(buffs: { [string]: Buff }, kind: BuffKind, time: number): { Lead }
+	local base = neutral(kind)
+	local best: Lead?, worst: Lead? = nil, nil
+	for source, buff in buffs do
+		if buff.kind ~= kind or time >= buff.untilTime then
+			continue
+		end
+		local lead = { source = source, value = buff.value, untilTime = buff.untilTime, round = buff.round == true }
+		if buff.value > base and (not best or buff.value > best.value) then
+			best = lead
+		elseif buff.value < base and (not worst or buff.value < worst.value) then
+			worst = lead
+		end
+	end
+	local list = {}
+	for _, lead in { best, worst } :: { Lead? } do
+		if lead then
+			table.insert(list, lead)
+		end
+	end
+	return list
+end
+
+-- `leads` as one attribute string ("" for none): "source,value,until,round" joined by ";" (until -1 for none).
+function ModifierRules.encodeLeads(leads: { Lead }): string
+	local parts = {}
+	for _, lead in leads do
+		local untilTime = if lead.untilTime == math.huge then -1 else math.floor(lead.untilTime * 10) / 10
+		table.insert(parts, `{lead.source},{lead.value},{untilTime},{if lead.round then 1 else 0}`)
+	end
+	return table.concat(parts, ";")
+end
+
+-- The leads in an encodeLeads string (anything else gives none).
+function ModifierRules.decodeLeads(raw: unknown): { Lead }
+	local leads = {}
+	if typeof(raw) ~= "string" then
+		return leads
+	end
+	for _, part in string.split(raw, ";") do
+		local source, value, untilTime, round = string.match(part, "^([^,]+),([^,]+),([^,]+),([01])$")
+		local number, ends = tonumber(value), tonumber(untilTime)
+		if source and number and ends then
+			table.insert(leads, {
+				source = source,
+				value = number,
+				untilTime = if ends < 0 then math.huge else ends,
+				round = round == "1",
+			})
+		end
+	end
+	return leads
 end
 
 return ModifierRules

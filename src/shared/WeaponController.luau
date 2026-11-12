@@ -952,7 +952,8 @@ function WeaponController.start(options: Options)
 		-- Attacks and placing both aim at screen center, so show it whenever alive.
 		crosshair.Visible = CameraController.isMouseLocked() or alive
 		local hint = CameraController.cursorHint()
-		cursorHint.Visible = hint ~= nil and not Ui.touchOnly()
+		-- Its line stays (blank) while aiming, so what's under it doesn't jump.
+		cursorHint.Visible = not Ui.touchOnly()
 		cursorHint.Text = hint or ""
 
 		if humanoid and alive then

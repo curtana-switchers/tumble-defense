@@ -6,7 +6,8 @@
 -- Core Patch heals the team's Core at once, once a build phase, ShopRules.patchCost rising each one this run; state
 -- folder ShopRules.ATTR.Patches/PatchWave) or rerolls the offers (RequestRerollShop, ShopRules.rerollCost rising
 -- each time), paying coins (EconomyService). Any time they fight or build (Run.canUse), alive, they use a good from
--- their tray (RequestUseGood, ShopRules.useProblem): a potion heals or buffs (BuffService), the Repair Kit repairs
+-- their tray (RequestUseGood, ShopRules.useProblem): a potion heals or buffs (BuffService: until the current
+-- wave's combat ends, or the next one's in a build phase), the Repair Kit repairs
 -- their defenses for nothing (DefenseService.repairAll), the Barricade Bundle makes their next Barricades free
 -- (DefenseService.giveFreeBarricades). The tray is kept through a rejoin. No reroll is sold for Robux, and no
 -- weapons are sold. At a stall a player may also buy a locked trap for good with Cogs (RequestBuyUnlock,
@@ -312,7 +313,7 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		end
 		local buff = stats.buff
 		if buff then
-			BuffService.add(player, good, buff.kind, buff.value, buff.seconds)
+			BuffService.add(player, good, buff.kind, buff.value, nil, true)
 		end
 		if good == "RepairKit" then
 			DefenseService.repairAll(player, true)

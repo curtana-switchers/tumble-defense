@@ -3822,7 +3822,8 @@ Config.CORE_PATCH = table.freeze({ hp = 5, cost = 100, step = 75 })
 -- each with SHOP_GOOD_CHANCE (different goods on one roll; the Core Patch only while the Core is hurt). Potions and
 -- kits go into the player's tray (TRAY_SLOTS slots, keys 7-8, tappable on the trap bar) and are used from there any
 -- time in the run, also in combat. The Core Patch is used on buying, for the whole team (CORE_PATCH). A potion's
--- `heal` restores HP, its `buff` lasts `seconds` (BuffService, so the strongest of a kind wins). RepairKit repairs
+-- `heal` restores HP, its `buff` lasts one round: until the current wave ends, or the next one when drunk in a build
+-- phase (BuffService `round`, so the strongest of a kind wins). RepairKit repairs
 -- every damaged or broken defense of the player's at once, for nothing; BarricadeBundle makes their next
 -- `barricades` Barricades free. `cost` in coins (CorePatch's comes from CORE_PATCH). Provisional.
 Config.SHOP_GOOD_CHANCE = 0.4
@@ -3846,8 +3847,8 @@ Config.GOODS = table.freeze((function()
 			icon = "Swiftness",
 			color = Color3.fromRGB(90, 190, 110),
 			cost = 50,
-			buff = { kind = "Speed", value = 1.3, seconds = 30 },
-			text = "30% faster for 30s",
+			buff = { kind = "Speed", value = 1.3 },
+			text = "30% faster until the wave ends",
 		},
 		Strength = {
 			displayName = "Strength",
@@ -3856,8 +3857,8 @@ Config.GOODS = table.freeze((function()
 			icon = "Strength",
 			color = Color3.fromRGB(235, 140, 50),
 			cost = 70,
-			buff = { kind = "Damage", value = 1.3, seconds = 30 },
-			text = "30% more weapon damage for 30s",
+			buff = { kind = "Damage", value = 1.3 },
+			text = "30% more weapon damage until the wave ends",
 		},
 		IronSkin = {
 			displayName = "Iron Skin",
@@ -3866,8 +3867,8 @@ Config.GOODS = table.freeze((function()
 			icon = "IronSkin",
 			color = Color3.fromRGB(150, 165, 185),
 			cost = 50,
-			buff = { kind = "Resistance", value = 0.4, seconds = 30 },
-			text = "Take 40% less damage for 30s",
+			buff = { kind = "Resistance", value = 0.4 },
+			text = "Take 40% less damage until the wave ends",
 		},
 		RepairKit = {
 			displayName = "Repair Kit",
