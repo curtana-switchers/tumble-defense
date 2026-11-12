@@ -35,9 +35,8 @@
 -- then taps pick its end), or a tapped defense gets its card (tapping
 -- off it closes it; only a tap shows a card, never the crosshair, and in combat an attack clears it).
 -- With a keyboard and the cursor free (Ctrl) it works the same way, at the cursor: the preview follows it, a click
--- places, and in the build phase a click on a defense gets its card and doesn't swing the weapon
--- (`isCursorOnDefense`). In combat a click always attacks (playtest 2026-11-09): the cursor works like the crosshair,
--- the defense under it gets its card (keys act on it) unless this player just attacked.
+-- places, and a click on a defense in reach toggles its card and doesn't swing the weapon (`isCursorOnDefense`),
+-- in combat too (playtest 2026-11-11); a click anywhere else attacks and closes it. The crosshair always attacks.
 -- Layout (phone-first): the trap bar along the bottom: the equipped weapon (C or a tap opens the shop's Loadout
 -- tab), then a fingertip-sized square picture per trap (FormTile) and, set apart, the always-there defenses (each
 -- with its place cost and, with a keyboard, its key in corners), with the hint over it; centred, or on touch screens kept left of the touch
@@ -364,6 +363,9 @@ function BuildController.start()
 
 	-- The ray of the last tap on the world (touch screens), aimed along instead of the crosshair while set.
 	local tapRay: Ray? = nil
+	-- A free cursor's click, resolved next frame: opens the card under it, or closes it when it's already open.
+	local clickRay: Ray? = nil
+	local seenAttack = attackedAt
 	TouchControls.onTap(function(position)
 		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
 		if gui.Enabled and (phase == "Build" or phase == "Combat") then
@@ -1095,10 +1097,7 @@ function BuildController.start()
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			local cursor = cursorRay()
 			if cursor and not selected then
-				-- In combat the click attacks; the cursor shows cards by hovering.
-				if state:GetAttribute(MatchRules.ATTR.Phase) ~= "Combat" then
-					tapRay = cursor
-				end
+				clickRay = cursor
 			elseif selected and Config.DEFENSES[selected].line and target then
 				-- Placed on release, as a line if the aim moved.
 				dragging = true
@@ -1415,10 +1414,18 @@ function BuildController.start()
 			choose(nil)
 			dragging, lineStart = false, nil
 		end
-		-- In combat: never right after an attack or while aiming, and on touch screens only for a tap.
+		-- In combat the crosshair shows no card right after an attack or while aiming; an attack or aiming closes a
+		-- tapped or clicked one.
 		local fighting = CameraController.isAiming() or os.clock() - attackedAt < Config.MANAGE_ATTACK_PAUSE
-		if combat and fighting then
+		if combat and (CameraController.isAiming() or attackedAt ~= seenAttack) then
 			tapRay = nil
+		end
+		seenAttack = attackedAt
+		if clickRay then
+			-- A second click on the open card's defense closes it.
+			local same = tapRay ~= nil and hovered ~= nil and sellableAt(clickRay) == hovered
+			tapRay = if same then nil else clickRay
+			clickRay = nil
 		end
 		if menuOpen and not LoadoutMenu.isOpen() then
 			setMenu(false)
@@ -1431,7 +1438,7 @@ function BuildController.start()
 			tapRay = nil
 		end
 		local camera = workspace.CurrentCamera
-		local ray = (if selected or combat then cursor else nil)
+		local ray = (if selected then cursor else nil)
 			or tapRay
 			or camera:ViewportPointToRay(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
 		local character = player.Character
@@ -1448,8 +1455,7 @@ function BuildController.start()
 		then
 			aimedDefense = nil
 		end
-		-- In combat a click attacks even over a defense.
-		cursorOnDefense = aimedDefense ~= nil and buildPhase
+		cursorOnDefense = aimedDefense ~= nil
 
 		if not selected then
 			lineStart, dragging = nil, false
@@ -1481,8 +1487,7 @@ function BuildController.start()
 		else
 			clearPreview()
 			-- On touch screens and with a free cursor only a tapped or clicked defense gets its card.
-			local tapped = tapRay ~= nil or not pointing
-			if (buildPhase and tapped) or (combat and not fighting and (tapped or cursor ~= nil)) then
+			if tapRay ~= nil or (not pointing and (buildPhase or not fighting)) then
 				hovered = sellableAt(ray)
 				local position = if root and root:IsA("BasePart") then root.Position else nil
 				if
