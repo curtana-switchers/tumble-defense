@@ -145,6 +145,7 @@ local function spawnBatch(
 				if gnome.hp <= 0 then
 					local blast = gnome.blast
 					if blast then
+						RemoteService.fireAllClients("ThreadBlast", gnome.position, blast.radius, "Heavy")
 						blastAt(gnome.position, blast, gnome.damage * blast.damage, gnome.credit)
 					end
 					remove(gnome)

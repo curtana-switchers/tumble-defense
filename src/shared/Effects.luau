@@ -2,14 +2,18 @@
 -- Local "juice": floating damage numbers and combo names and particle bursts. Everything here is cosmetic and cleans itself up.
 -- Damage numbers past Config.DETAIL_NUMBERS on screen (LOW_DETAIL_NUMBERS in low detail, Detail) are skipped, and
 -- low detail bursts fewer particles. `confetti` bursts a defeating player's equipped confetti (CosmeticRules).
+-- `blastArea` shows a thread's blast (the ThreadBlast remote, started by `listenBlasts`) as a disc on the floor
+-- the size of its reach.
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local Detail = require(script.Parent.Detail)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Skins = require(ReplicatedStorage.Shared.Skins)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -42,6 +46,20 @@ local CRIT_PUNCH = 1.2 -- extra scale at the start
 local CRIT_SHAKE = 14 -- degrees of wobble while it punches in
 local CRIT_COLOR = Color3.fromRGB(255, 214, 60)
 local CRIT_STROKE = Color3.fromRGB(150, 20, 10)
+-- Thread blasts: the floor disc grows to the blast's reach in BLAST_GROW seconds, then fades out by BLAST_TIME; a
+-- dome over it fades faster. Each disc sits a random BLAST_LIFT over the floor so two never share a plane. The floor
+-- is looked for up to BLAST_DROP studs under the blast. At most this many a second (phones' low detail: fewer).
+local BLAST_GROW = 0.12
+local BLAST_TIME = 0.5
+local BLAST_DOME_TIME = 0.25
+local BLAST_LIFT = NumberRange.new(0.08, 0.2)
+local BLAST_DISC = 0.05
+local BLAST_START = 0.45
+local BLAST_DOME_START = 0.75
+local BLAST_DROP = 20
+local BLASTS_PER_SECOND = 12
+local BLASTS_PER_SECOND_LOW = 5
+local blastSecond, blastsThisSecond = 0, 0
 
 local Effects = {}
 
@@ -184,6 +202,101 @@ function Effects.burst(position: Vector3, color: Color3, count: number, speed: n
 	emitter.Parent = attachment
 	emitter:Emit(if Detail.low() then math.max(1, math.round(count * Config.LOW_DETAIL_BURST)) else count)
 	Debris:AddItem(part, BURST_LIFETIME + 0.2)
+end
+
+local function effectPart(size: Vector3, cframe: CFrame, color: Color3, shape: Enum.PartType, transparency: number)
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Shape = shape
+	part.Color = color
+	part.Transparency = transparency
+	part.Size = size
+	part.CFrame = cframe
+	part.Parent = folder
+	return part
+end
+
+-- The floor under `point` (its point and normal), skipping characters, enemy visuals and effects.
+local function floorUnder(point: Vector3): (Vector3, Vector3)
+	local skip: { Instance } = { folder }
+	for _, name in { "EnemyVisuals", "Scatter" } do
+		local found = workspace:FindFirstChild(name)
+		if found then
+			table.insert(skip, found)
+		end
+	end
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(skip, player.Character)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = skip
+	local result = workspace:Raycast(point + Vector3.new(0, 1, 0), Vector3.new(0, -BLAST_DROP, 0), params)
+	if result then
+		return result.Position, result.Normal
+	end
+	return point, Vector3.yAxis
+end
+
+-- A thread's blast at `point`, `radius` studs round: a disc on the floor under it grows to that size and fades,
+-- under a quick fading dome, with a burst of sparks.
+function Effects.blastArea(point: Vector3, radius: number, color: Color3)
+	local second = math.floor(os.clock())
+	if second ~= blastSecond then
+		blastSecond, blastsThisSecond = second, 0
+	end
+	if blastsThisSecond >= (if Detail.low() then BLASTS_PER_SECOND_LOW else BLASTS_PER_SECOND) then
+		return
+	end
+	blastsThisSecond += 1
+	local floor, normal = floorUnder(point)
+	local lift = BLAST_LIFT.Min + math.random() * (BLAST_LIFT.Max - BLAST_LIFT.Min)
+	-- A Cylinder's round faces are along its X axis: X along the floor's normal.
+	local side = if math.abs(normal.Y) > 0.9 then Vector3.zAxis else Vector3.yAxis
+	local across = normal:Cross(side).Unit
+	local frame = CFrame.fromMatrix(floor + normal * lift, normal, across)
+	local disc = effectPart(Vector3.new(BLAST_DISC, 1, 1), frame, color, Enum.PartType.Cylinder, BLAST_START)
+	local full = Vector3.new(BLAST_DISC, radius * 2, radius * 2)
+	local grow = TweenService:Create(disc, TweenInfo.new(BLAST_GROW, Enum.EasingStyle.Quad), { Size = full })
+	grow.Completed:Once(function()
+		local fade = TweenService:Create(disc, TweenInfo.new(BLAST_TIME - BLAST_GROW), { Transparency = 1 })
+		fade.Completed:Once(function()
+			disc:Destroy()
+		end)
+		fade:Play()
+	end)
+	grow:Play()
+	if not Detail.low() then
+		local dome = effectPart(Vector3.one, CFrame.new(point), color, Enum.PartType.Ball, BLAST_DOME_START)
+		local tween = TweenService:Create(
+			dome,
+			TweenInfo.new(BLAST_DOME_TIME, Enum.EasingStyle.Quad),
+			{ Size = Vector3.one * radius * 2, Transparency = 1 }
+		)
+		tween.Completed:Once(function()
+			dome:Destroy()
+		end)
+		tween:Play()
+	end
+	Effects.burst(point, color, 10, radius * 3, 0.5)
+end
+
+-- Shows every thread blast the server sends (ThreadBlast).
+function Effects.listenBlasts()
+	Remotes.get("ThreadBlast").OnClientEvent:Connect(function(point: unknown, radius: unknown, element: unknown)
+		if typeof(point) ~= "Vector3" or typeof(radius) ~= "number" or radius <= 0 then
+			return
+		end
+		local color = Config.ELEMENT_COLORS[element :: any] or Config.ELEMENT_COLORS["Physical" :: any]
+		Effects.blastArea(point, radius, color)
+	end)
 end
 
 -- Bursts the equipped confetti of the player with `userId` (nothing for none, or when they've left) out of

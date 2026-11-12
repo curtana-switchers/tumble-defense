@@ -134,6 +134,9 @@ Remotes.NAMES = table.freeze({
 	-- Server to client only: (dummy: Model, amount, element, crit, status, knocked) a lobby training dummy took a
 	-- hit of `amount` (0 with only a `status` StatusId or a knock), for its pop-up and wobble (TrainingDummies).
 	"TrainingHit",
+	-- Server to client only: (point, radius, element) a thread's blast (hit, kill or fallen gnome's) went off at
+	-- `point`, hitting enemies within `radius` studs, for its area on the floor (Effects.blastArea).
+	"ThreadBlast",
 	-- () Either place: the player closed their rewards inbox (RewardRules); what it showed is seen, claims stay.
 	"RequestAcceptRewards",
 	-- (id: number?) Either place: claim one waiting payout of the rewards inbox (all for nil; AccountLevel.claim).

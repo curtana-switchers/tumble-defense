@@ -389,6 +389,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 
 	-- A blast at `from`: `damage` shared to the others within `radius` (at most Config.THREAD_BLAST_MAX).
 	local function blastAround(from: Body, damage: number, blast: Types.PerkBlast, at: number)
+		RemoteService.fireAllClients("ThreadBlast", from.position, blast.radius, link.element)
 		local count = 0
 		for _, body in targets.bodies(at) do
 			local distance = (body.position - from.position).Magnitude - body.radius

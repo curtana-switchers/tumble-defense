@@ -30,6 +30,7 @@ local AdAvailability = require(ReplicatedStorage.Shared.AdAvailability)
 local Binder = require(ReplicatedStorage.Shared.Binder)
 local ContractCard = require(script.Parent.Controllers.ContractCard)
 local DailyToasts = require(ReplicatedStorage.Shared.DailyToasts)
+local Effects = require(ReplicatedStorage.Shared.Effects)
 local EmoteWheel = require(ReplicatedStorage.Shared.EmoteWheel)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local UiSounds = require(ReplicatedStorage.Shared.UiSounds)
@@ -133,6 +134,7 @@ WeaponController.start({
 	healthSpot = MatchHud.healthSpot(),
 })
 WeaponAnimator.start()
+Effects.listenBlasts()
 EmoteWheel.start({
 	-- The wheel counts as a menu itself, so another menu only blocks it while it's shut.
 	blocked = function()

@@ -625,6 +625,7 @@ function DefenseService.strike(
 		-- A thread's kill blast: part of the hit to whoever stands around it.
 		local blast = stats.killBlast
 		if blast then
+			RemoteService.fireAllClients("ThreadBlast", enemy.position, blast.radius, stats.element)
 			local count = 0
 			for _, other in EnemyService.snapshot() do
 				local offset = other.position - enemy.position
