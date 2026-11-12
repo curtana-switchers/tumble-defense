@@ -4304,6 +4304,10 @@ Config.LOBBY_LIFE = {
 	propKeep = 0.8,
 	slamSlide = 0.6, -- seconds a goblin slammed in the air sticks to the wall, sliding down it
 	juggleGap = 0.12, -- seconds after a punt before another knocks it on (only so one contact isn't two kicks)
+	-- The same player kicks a goblin again once it has got clear of them and rearmMin has passed, or after rearmMax
+	-- anyway (user 2026-11-11: not over and over while it's pinned or bounces straight back).
+	rearmMin = 0.4,
+	rearmMax = 1.2,
 	spacing = 1, -- goblins keep their middles at least this x their two radii apart (LobbyGoblinRules.spread)
 	puntedMinRadius = 14, -- a punted sweeper's new arc stays at least this far from the hub's centre
 	soundReach = 25, -- the camera this near hears its broom

@@ -35,6 +35,14 @@ local WALL_LOW = 5
 -- How near (studs) a low solid must come to a wall to count as part of it.
 local TOUCH_GAP = 0.4
 local TOUCH_TALL = 3
+-- Classifying cells: the band over the floor where a solid blocks a cell (FlowField's walk band), the sampling
+-- step through a part (studs), and the four neighbours of a cell.
+local BODY_LOW = 1
+local BODY_HIGH = 6
+local SAMPLE = 0.5
+local NEIGHBOURS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+-- How far past bumpReach (studs) a kicked goblin must get from its kicker to count as clear of them.
+local REARM_CLEAR = 1
 
 local GoblinService = {}
 
@@ -63,6 +71,8 @@ end
 -- that isn't a wall, for a kicked goblin to bounce off instead of slamming. A wall is upright, WALL_WIDE across,
 -- starts within WALL_LOW of the hub floor and reaches Config.LOBBY_LIFE.wallTop over it; it walls its cells from
 -- the floor up (a window over a low wall walls the low wall's cells), and so does a solid touching one (a sill).
+-- Cells go by what really stands in them: a floor cell nothing stands in opens, and a closed cell off the
+-- floors takes its nearest such cell's kind.
 local function walkGrid(lobby: Instance): (FlowField.Grid, { number })
 	local floors: { Types.Floor } = {}
 	local isFloor: { [Instance]: true } = {}
@@ -136,22 +146,91 @@ local function walkGrid(lobby: Instance): (FlowField.Grid, { number })
 		end
 	end
 	local grid = FlowField.newGrid(floors, solids)
-	local isWall: { [number]: true } = {}
-	for _, box in walls do
-		for _, i in FlowField.cellsIn(grid, box) do
-			isWall[i] = true
+	-- The closed cells each box really stands in (sampled through its shape at body height: the grid closes
+	-- cells by bounding boxes, which a rotated prop spills well past). A cell a wall stands in is a wall's.
+	local low, high = floorTop + BODY_LOW, floorTop + BODY_HIGH
+	local function mark(box: Types.Box, into: { [number]: true })
+		local cf, size = box.cframe, box.size
+		local reach = math.abs(cf.RightVector.Y) * size.X
+			+ math.abs(cf.UpVector.Y) * size.Y
+			+ math.abs(cf.LookVector.Y) * size.Z
+		if cf.Position.Y + reach / 2 < low or cf.Position.Y - reach / 2 > high then
+			return
 		end
-	end
-	local seen: { [number]: true } = {}
-	local propCells: { number } = {}
-	for _, box in propBoxes do
-		for _, i in FlowField.cellsIn(grid, box) do
-			if not seen[i] and not isWall[i] and not grid.open[i] then
-				seen[i] = true
-				table.insert(propCells, i)
+		local nx, ny, nz =
+			math.ceil(size.X / SAMPLE) + 1, math.ceil(size.Y / SAMPLE) + 1, math.ceil(size.Z / SAMPLE) + 1
+		for ix = 0, nx - 1 do
+			for iy = 0, ny - 1 do
+				for iz = 0, nz - 1 do
+					local offset = Vector3.new(
+						(ix / math.max(nx - 1, 1) - 0.5) * size.X,
+						(iy / math.max(ny - 1, 1) - 0.5) * size.Y,
+						(iz / math.max(nz - 1, 1) - 0.5) * size.Z
+					)
+					local point = cf:PointToWorldSpace(offset)
+					if point.Y >= low and point.Y <= high then
+						local i = FlowField.cellAt(grid, point)
+						if i and not grid.open[i] then
+							into[i] = true
+						end
+					end
+				end
 			end
 		end
 	end
+	local class: { [number]: "Wall" | "Prop" } = {}
+	local wallSeen: { [number]: true } = {}
+	for _, box in walls do
+		mark(box, wallSeen)
+	end
+	local propSeen: { [number]: true } = {}
+	for _, box in propBoxes do
+		mark(box, propSeen)
+	end
+	-- A floor cell closed only by a rotated part's bounding box (the bowling lane's spills across the hub) opens
+	-- again: nothing is there to bounce off or walk round.
+	for i in grid.height do
+		if not grid.open[i] and not wallSeen[i] and not propSeen[i] then
+			grid.open[i] = true
+		end
+	end
+	-- Spread to the closed cells nothing really stands in (spill, the floor's edge): each takes its nearest
+	-- marked cell's kind, walls first.
+	local queue: { number } = {}
+	for i in wallSeen do
+		class[i] = "Wall"
+		table.insert(queue, i)
+	end
+	for i in propSeen do
+		if not class[i] then
+			class[i] = "Prop"
+			table.insert(queue, i)
+		end
+	end
+	local columns, rows = grid.columns, grid.rows
+	local head = 1
+	while head <= #queue do
+		local i = queue[head]
+		head += 1
+		local column, row = (i - 1) % columns + 1, (i - 1) // columns + 1
+		for _, step in NEIGHBOURS do
+			local c, w = column + step[1], row + step[2]
+			if c >= 1 and w >= 1 and c <= columns and w <= rows then
+				local j = c + (w - 1) * columns
+				if not grid.open[j] and not class[j] then
+					class[j] = class[i]
+					table.insert(queue, j)
+				end
+			end
+		end
+	end
+	local propCells: { number } = {}
+	for i, kind in class do
+		if kind == "Prop" then
+			table.insert(propCells, i)
+		end
+	end
+	table.sort(propCells)
 	return grid, propCells
 end
 
@@ -311,8 +390,15 @@ function GoblinService.start()
 
 	-- Each player's led root at the last check: this frame's check covers the path from there.
 	local lastRoot: { [Player]: Vector3 } = {}
+	-- Each goblin's last kick: who, when, and whether it has since got clear of them.
+	local lastKick: { [Goblin]: { player: Player, at: number, clear: boolean } } = {}
 	Players.PlayerRemoving:Connect(function(player)
 		lastRoot[player] = nil
+		for goblin, kick in lastKick do
+			if kick.player == player then
+				lastKick[goblin] = nil
+			end
+		end
 	end)
 	RunService.Heartbeat:Connect(function()
 		local now = workspace:GetServerTimeNow()
@@ -375,9 +461,23 @@ function GoblinService.start()
 				end
 				local offset = middle - nearest
 				local across = flat(offset)
-				if across.Magnitude > L.bumpReach or math.abs(offset.Y) > L.bumpHeight then
+				local touching = across.Magnitude <= L.bumpReach and math.abs(offset.Y) <= L.bumpHeight
+				-- Its last kicker kicks it again only once it has got clear of them (rearmMin on), or after
+				-- rearmMax: no kicking it over and over while it's pinned against them or bouncing straight back.
+				local last = lastKick[goblin]
+				if last and last.player == player then
+					local since = now - last.at
+					if not touching and across.Magnitude > L.bumpReach + REARM_CLEAR then
+						last.clear = true
+					end
+					if since < L.rearmMax and not (last.clear and since >= L.rearmMin) then
+						continue
+					end
+				end
+				if not touching then
 					continue
 				end
+				lastKick[goblin] = { player = player, at = now, clear = false }
 				local dir = sweep.forward
 				local data = Profiles.get(player)
 				local lost = data and data.lastRun.result == "Lost"
