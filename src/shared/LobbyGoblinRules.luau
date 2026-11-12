@@ -10,11 +10,15 @@
 -- knock), plus ATTR below.
 local Config = require(script.Parent.Config)
 local EnemyRules = require(script.Parent.EnemyRules)
+local FlowField = require(script.Parent.FlowField)
 local Types = require(script.Parent.Types)
 
 local LobbyGoblinRules = {}
 
 LobbyGoblinRules.FOLDER = "LobbyWalk"
+-- The FOLDER attribute listing the walk cells that are props (FlowField.encodeCells): a kicked goblin bounces off
+-- them like a kickball; into anything else solid (walls, the edge of the floor) it slams.
+LobbyGoblinRules.PROP_CELLS = "PropCells"
 
 LobbyGoblinRules.ATTR = table.freeze({
 	-- The UserId of the player who punted it last, and whether that was a hard punt.
@@ -24,14 +28,24 @@ LobbyGoblinRules.ATTR = table.freeze({
 	ResumeAt = "ResumeAt",
 })
 
--- The knock field over walk grid `walls`: no routes or pits, just walls to bounce off.
-function LobbyGoblinRules.field(walls: Types.WalkGrid): Types.EnemyField
+-- The knock field over walk grid `walls`: no routes or pits, just walls to slam into and props to bounce off
+-- (the cells in FOLDER attributes `attributes`' PROP_CELLS).
+function LobbyGoblinRules.field(walls: Types.WalkGrid, attributes: { [string]: unknown }): Types.EnemyField
+	local propCells: { [number]: true } = {}
+	for _, i in FlowField.decodeCells(attributes[LobbyGoblinRules.PROP_CELLS]) do
+		propCells[i] = true
+	end
+	local L = Config.LOBBY_LIFE
 	return {
 		routes = {},
 		pits = {},
 		min = walls.min,
 		max = walls.min + Vector3.new(walls.columns * walls.cell, 0, walls.rows * walls.cell),
 		walls = walls,
+		propCells = propCells,
+		slamSpeed = L.slamSpeed,
+		propKeep = L.propKeep,
+		slamSlide = L.slamSlide,
 	}
 end
 

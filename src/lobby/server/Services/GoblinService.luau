@@ -28,6 +28,14 @@ local ARC_SAMPLES = 12
 local CLEAR_SIZE = Vector3.new(3, 4, 3)
 local CLEAR_Y = 3
 
+-- How wide (studs) a tall solid must be to count as a wall a kicked goblin slams into, and how far over the hub
+-- floor it must start (a window over a low wall does; a beam or sign overhead doesn't).
+local WALL_WIDE = 3
+local WALL_LOW = 5
+-- How near (studs) a low solid must come to a wall to count as part of it.
+local TOUCH_GAP = 0.4
+local TOUCH_TALL = 3
+
 local GoblinService = {}
 
 local overlap = OverlapParams.new()
@@ -51,14 +59,19 @@ local function arcClear(path: SweeperRules.Path, lobby: Instance): boolean
 end
 
 -- The hub's walk grid: the round hub floor (as the square round it; the hub wall closes the corners) and every
--- wing's Floor, with every other collidable part of `lobby` as a solid.
-local function walkGrid(lobby: Instance): FlowField.Grid
+-- wing's Floor, with every other collidable part of `lobby` as a solid. Also the prop cells: closed by a solid
+-- that isn't a wall, for a kicked goblin to bounce off instead of slamming. A wall is upright, WALL_WIDE across,
+-- starts within WALL_LOW of the hub floor and reaches Config.LOBBY_LIFE.wallTop over it; it walls its cells from
+-- the floor up (a window over a low wall walls the low wall's cells), and so does a solid touching one (a sill).
+local function walkGrid(lobby: Instance): (FlowField.Grid, { number })
 	local floors: { Types.Floor } = {}
 	local isFloor: { [Instance]: true } = {}
 	local hub = lobby:FindFirstChild("Floor")
+	local floorTop = 0
 	if hub and hub:IsA("BasePart") then
 		-- A disc: its axis (X) points up.
 		local top = hub.Position.Y + hub.Size.X / 2
+		floorTop = top
 		local width = math.max(hub.Size.Y, hub.Size.Z)
 		table.insert(floors, {
 			cframe = CFrame.new(hub.Position.X, top - 0.5, hub.Position.Z),
@@ -73,12 +86,73 @@ local function walkGrid(lobby: Instance): FlowField.Grid
 		end
 	end
 	local solids: { Types.Box } = {}
+	local walls: { Types.Box } = {}
+	local wallParts: { Instance } = {}
+	local props: { { part: BasePart, top: number } } = {}
+	local wallTop = floorTop + Config.LOBBY_LIFE.wallTop
 	for _, part in lobby:GetDescendants() do
 		if part:IsA("BasePart") and part.CanCollide and not isFloor[part] then
 			table.insert(solids, { cframe = part.CFrame, size = part.Size })
+			local cf, size = part.CFrame, part.Size
+			local tall = math.abs(cf.RightVector.Y) * size.X
+				+ math.abs(cf.UpVector.Y) * size.Y
+				+ math.abs(cf.LookVector.Y) * size.Z
+			local top, bottom = part.Position.Y + tall / 2, part.Position.Y - tall / 2
+			-- Upright, at least WALL_WIDE across (not a post, rod or leaning leg) and starting low (not a beam overhead).
+			if
+				top >= wallTop
+				and bottom <= floorTop + WALL_LOW
+				and cf.UpVector.Y > 0.99
+				and math.max(size.X, size.Z) >= WALL_WIDE
+			then
+				-- Stretched down to the floor.
+				local down = math.max(0, bottom - floorTop)
+				table.insert(walls, {
+					cframe = cf * CFrame.new(0, -down / 2, 0),
+					size = size + Vector3.new(0, down, 0),
+				})
+				table.insert(wallParts, part)
+			else
+				table.insert(props, { part = part, top = top })
+			end
 		end
 	end
-	return FlowField.newGrid(floors, solids)
+	-- A solid TOUCH_TALL or more over the floor touching a wall (a window sill, a bar under a window) is part of it;
+	-- a step (a map pad) isn't.
+	local touch = OverlapParams.new()
+	touch.FilterType = Enum.RaycastFilterType.Include
+	touch.FilterDescendantsInstances = wallParts
+	local propBoxes: { Types.Box } = {}
+	for _, prop in props do
+		local part = prop.part
+		local box = { cframe = part.CFrame, size = part.Size }
+		if
+			prop.top >= floorTop + TOUCH_TALL
+			and #workspace:GetPartBoundsInBox(part.CFrame, part.Size + Vector3.one * TOUCH_GAP, touch) > 0
+		then
+			table.insert(walls, box)
+		else
+			table.insert(propBoxes, box)
+		end
+	end
+	local grid = FlowField.newGrid(floors, solids)
+	local isWall: { [number]: true } = {}
+	for _, box in walls do
+		for _, i in FlowField.cellsIn(grid, box) do
+			isWall[i] = true
+		end
+	end
+	local seen: { [number]: true } = {}
+	local propCells: { number } = {}
+	for _, box in propBoxes do
+		for _, i in FlowField.cellsIn(grid, box) do
+			if not seen[i] and not isWall[i] and not grid.open[i] then
+				seen[i] = true
+				table.insert(propCells, i)
+			end
+		end
+	end
+	return grid, propCells
 end
 
 local function flat(v: Vector3): Vector3
@@ -207,10 +281,11 @@ end
 function GoblinService.start()
 	local L = Config.LOBBY_LIFE
 	local lobby = workspace:WaitForChild("Lobby")
-	local grid = walkGrid(lobby)
+	local grid, propCells = walkGrid(lobby)
 	local folder = Instance.new("Folder")
 	folder.Name = LobbyGoblinRules.FOLDER
 	local attributes = FlowField.encode(grid, {}, {})
+	attributes[LobbyGoblinRules.PROP_CELLS] = FlowField.encodeCells(propCells)
 	for name, value in attributes do
 		folder:SetAttribute(name, value)
 	end
@@ -218,7 +293,7 @@ function GoblinService.start()
 	-- Planned from the published grid, as clients do, so both get the same knocks.
 	local walls = EnemyRules.readWalls(attributes)
 	assert(walls, "GoblinService: the lobby walk grid didn't encode")
-	local field = LobbyGoblinRules.field(walls)
+	local field = LobbyGoblinRules.field(walls, attributes)
 
 	local goblins: { Goblin } = {}
 	for _, model in LobbyLife.sweepers do

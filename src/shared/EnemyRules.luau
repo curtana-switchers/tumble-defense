@@ -133,6 +133,8 @@ end
 
 -- Spins per second while tumbling through the air.
 local TUMBLE_SPINS = 1.5
+-- The share of a slam's slide down the wall (EnemyField.slamSlide) spent turning upright.
+local SLAM_UPRIGHT = 0.3
 
 function EnemyRules.waypointAttr(route: number, index: number): string
 	return `Route{route}Waypoint{index}`
@@ -665,13 +667,15 @@ local function solidCell(
 end
 
 -- Where the ground segment a -> b first brings a center of `radius` against a wall: how far along (0..1, more
--- than 1 when it doesn't) and the wall's normal, or nil. Walls are the solid walk cells (solidCell) grown by
+-- than 1 when it doesn't), the wall's normal, or nil, and the walk cell hit (nil off the grid or without one). Walls are the solid walk cells (solidCell) grown by
 -- `radius`, or without a walk grid the floor bounds. A segment that starts inside a wall (a body pressed against
 -- a Barricade overlaps its grown cell) hits it at once through the nearest face when it heads deeper, and is let
 -- out when it heads away.
-local function hitWall(field: Types.EnemyField, a: Vector3, b: Vector3, radius: number): (number, Vector3?)
+local function hitWall(field: Types.EnemyField, a: Vector3, b: Vector3, radius: number): (number, Vector3?, number?)
 	local delta = flat(b - a)
 	local best, normal: Vector3? = math.huge, nil
+	-- The cell `box` is testing, and the one hit.
+	local current: number?, hit: number? = nil, nil
 	local function box(lowX: number, highX: number, lowZ: number, highZ: number)
 		if a.X > lowX and a.X < highX and a.Z > lowZ and a.Z < highZ then
 			-- The face nearest the center.
@@ -682,7 +686,7 @@ local function hitWall(field: Types.EnemyField, a: Vector3, b: Vector3, radius: 
 				elseif depth == a.Z - lowZ then Vector3.new(0, 0, -1)
 				else Vector3.new(0, 0, 1)
 			if delta:Dot(face) < 0 and 0 < best then
-				best, normal = 0, face
+				best, normal, hit = 0, face, current
 			end
 			return
 		end
@@ -717,7 +721,7 @@ local function hitWall(field: Types.EnemyField, a: Vector3, b: Vector3, radius: 
 			leave = math.min(leave, far)
 		end
 		if face and enter >= 0 and enter < leave and enter < best then
-			best, normal = enter, face
+			best, normal, hit = enter, face, current
 		end
 	end
 
@@ -738,6 +742,8 @@ local function hitWall(field: Types.EnemyField, a: Vector3, b: Vector3, radius: 
 	for row = math.max(r1, 0), math.min(r2, walls.rows + 1) do
 		for column = math.max(c1, 0), math.min(c2, walls.columns + 1) do
 			if solidCell(field, walls, column, row, a.Y) then
+				local onGrid = column >= 1 and row >= 1 and column <= walls.columns and row <= walls.rows
+				current = if onGrid then column + (row - 1) * walls.columns else nil
 				local low = walls.min
 					+ Vector3.new((column - 1) * walls.cell - reach, 0, (row - 1) * walls.cell - reach)
 				local size = walls.cell + 2 * reach
@@ -745,13 +751,14 @@ local function hitWall(field: Types.EnemyField, a: Vector3, b: Vector3, radius: 
 			end
 		end
 	end
-	return best, normal
+	return best, normal, hit
 end
 
 -- Traces a flight (`friction` 0, for `duration` seconds) or a skid (slowing by `friction` until it stops) from
 -- ground point `start` at server time `at` with horizontal `velocity`, bouncing off walls (hitWall) up to
 -- `bounces` times; past that a wall stops it. Hitting one head-on at Config.KNOCK_SLAM_SPEED or more is a slam:
--- it stops there (the leg's `slam` is that speed). Appends its legs to `legs` and returns where and when it ends
+-- it stops there (the leg's `slam` is that speed). A field's propCells/slamSpeed/propKeep change that: props
+-- always bounce, keeping propKeep, and other solids slam at its speed. Appends its legs to `legs` and returns where and when it ends
 -- and the bounces left.
 local function trace(
 	field: Types.EnemyField,
@@ -775,7 +782,7 @@ local function trace(
 		end
 		local length = speed * time - friction * time * time / 2
 		local direction = velocity / speed
-		local alpha, normal = hitWall(field, start, start + direction * length, radius)
+		local alpha, normal, cell = hitWall(field, start, start + direction * length, radius)
 		if not normal then
 			return start + direction * length, at + time, bounces
 		end
@@ -787,10 +794,12 @@ local function trace(
 		at += t
 		local hitVelocity = direction * (speed - friction * t)
 		local impact = -hitVelocity:Dot(normal)
-		if impact >= Config.KNOCK_SLAM_SPEED then
+		local prop = cell ~= nil and field.propCells ~= nil and field.propCells[cell] == true
+		if not prop and impact >= (field.slamSpeed or Config.KNOCK_SLAM_SPEED) then
 			velocity, slam = Vector3.zero, impact
 		elseif bounces > 0 then
-			velocity = (hitVelocity - normal * 2 * hitVelocity:Dot(normal)) * Config.KNOCK_BOUNCE_KEEP
+			local keep = if prop then field.propKeep or Config.KNOCK_BOUNCE_KEEP else Config.KNOCK_BOUNCE_KEEP
+			velocity = (hitVelocity - normal * 2 * hitVelocity:Dot(normal)) * keep
 			bounces -= 1
 		else
 			velocity = Vector3.zero
@@ -905,6 +914,19 @@ function EnemyRules.plan(
 	local landing, landAt, bounces =
 		trace(field, flight, start, flat(velocity), knock.at, airTime, 0, radius, Config.KNOCK_BOUNCES)
 	local landVelocity = flight[#flight].velocity + Vector3.new(0, velocity.Y - Config.KNOCK_GRAVITY * airTime, 0)
+	-- Stuck to a wall it slammed into, it slides down it and lands later.
+	local slamAt: number?, slamHeight: number?, airEnd: number? = nil, nil, nil
+	local slamSlide = field.slamSlide
+	if slamSlide then
+		for _, leg in flight do
+			if leg.slam then
+				slamAt, airEnd = leg.at, landAt
+				slamHeight = ballistic(knock.origin, velocity, leg.at - knock.at).Y
+				landAt = math.max(landAt, leg.at + slamSlide)
+				break
+			end
+		end
+	end
 
 	local plan: Types.KnockPlan = {
 		knock = knock,
@@ -919,6 +941,9 @@ function EnemyRules.plan(
 		rejoinDistance = 0,
 		pitted = false,
 		endsAt = landAt,
+		slamAt = slamAt,
+		slamHeight = slamHeight,
+		airEnd = airEnd,
 	}
 	local function fall(pit: Types.Pit, at: number, from: Vector3, fallVelocity: Vector3)
 		plan.pit, plan.fallAt, plan.fallStart, plan.fallVelocity = pit, at, from, fallVelocity
@@ -1006,11 +1031,23 @@ function EnemyRules.planAt(
 	end
 	if now < plan.landAt then
 		local t = math.max(0, now - knock.at)
-		local airTime = plan.landAt - knock.at
+		local airTime = (plan.airEnd or plan.landAt) - knock.at
 		-- Whole turns only, so it lands upright. It keeps facing its launch, so a bounce sends it flying backwards.
 		local turns = math.max(1, math.floor(airTime * TUMBLE_SPINS + 0.5))
 		local leg = legAt(plan.flight, now)
 		local point = leg.start + leg.velocity * math.max(0, now - leg.at)
+		local slamAt, slamHeight = plan.slamAt, plan.slamHeight
+		if slamAt and slamHeight and now >= slamAt then
+			-- Stuck to the wall: turns upright over the first SLAM_UPRIGHT of the slide and slides down it, faster
+			-- as it goes.
+			local u = math.clamp((now - slamAt) / math.max(plan.landAt - slamAt, 1e-3), 0, 1)
+			local ground = plan.slide[1].start.Y
+			local stuck = 2 * math.pi * turns * (slamAt - knock.at) / airTime
+			local upright = 2 * math.pi * math.floor(stuck / (2 * math.pi) + 0.5)
+			local spin = stuck + (upright - stuck) * math.min(1, u / SLAM_UPRIGHT)
+			point = Vector3.new(point.X, slamHeight + (ground - slamHeight) * u * u, point.Z)
+			return EnemyRules.clampBounds(field, point, plan.radius), facing, "Air", spin
+		end
 		point = Vector3.new(point.X, ballistic(knock.origin, knock.velocity, t).Y, point.Z)
 		return EnemyRules.clampBounds(field, point, plan.radius), facing, "Air", 2 * math.pi * turns * t / airTime
 	end

@@ -4296,6 +4296,13 @@ Config.LOBBY_LIFE = {
 	punt = { out = 35, up = 22 },
 	puntHard = { out = 70, up = 30 }, -- a player whose last run was lost
 	returnSpeed = 6, -- studs/s walking back after a knock
+	-- Kicked into a wall (a solid reaching wallTop or more over the hub floor: walls, windows, pillars, gates) a
+	-- goblin slams as in a match at slamSpeed or more; anything lower is a prop it bounces off like a kickball,
+	-- keeping propKeep of its speed (user 2026-11-11).
+	wallTop = 12,
+	slamSpeed = 6,
+	propKeep = 0.8,
+	slamSlide = 0.6, -- seconds a goblin slammed in the air sticks to the wall, sliding down it
 	juggleGap = 0.12, -- seconds after a punt before another knocks it on (only so one contact isn't two kicks)
 	spacing = 1, -- goblins keep their middles at least this x their two radii apart (LobbyGoblinRules.spread)
 	puntedMinRadius = 14, -- a punted sweeper's new arc stays at least this far from the hub's centre

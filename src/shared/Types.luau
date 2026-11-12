@@ -1008,6 +1008,13 @@ export type EnemyField = {
 	max: Vector3,
 	walls: WalkGrid?,
 	blocked: { [number]: true }?,
+	-- Knock tuning (the lobby's; a match leaves them nil): a hit on one of `propCells` (a prop) never slams and
+	-- bounces keeping `propKeep`; any other solid slams at `slamSpeed` or more.
+	propCells: { [number]: true }?,
+	slamSpeed: number?,
+	propKeep: number?,
+	-- Seconds a body slammed in the air sticks to the wall, turning upright and sliding down it (nil: it falls).
+	slamSlide: number?,
 }
 
 -- A walk grid's cells (FlowField): numbered column + (row - 1) * columns from the cell at `min`.
@@ -1059,6 +1066,11 @@ export type KnockPlan = {
 	pit: Pit?,
 	pitted: boolean,
 	endsAt: number,
+	-- A slam in the air on a field with slamSlide: when it hit, the height it stuck at, and when it would have
+	-- landed without sliding (the flight's spin keeps that pace).
+	slamAt: number?,
+	slamHeight: number?,
+	airEnd: number?,
 }
 
 -- What a match place runs. The lobby sends it as teleport data. `party` lists the user IDs allowed in;

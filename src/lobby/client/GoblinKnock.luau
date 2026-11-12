@@ -73,9 +73,13 @@ local function getField(): Types.EnemyField?
 		return field
 	end
 	local folder = ReplicatedStorage:FindFirstChild(LobbyGoblinRules.FOLDER)
-	local walls = folder and EnemyRules.readWalls(folder:GetAttributes())
+	if not folder then
+		return nil
+	end
+	local attributes = folder:GetAttributes()
+	local walls = EnemyRules.readWalls(attributes)
 	if walls then
-		field = LobbyGoblinRules.field(walls)
+		field = LobbyGoblinRules.field(walls, attributes)
 	end
 	return field
 end
