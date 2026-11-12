@@ -207,6 +207,9 @@ local folder = Instance.new("Folder")
 folder.Name = EnemyRules.FOLDER
 
 local enemies: { [Folder]: Enemy } = {}
+-- Spawns queued for the next resumption point (a Splitter's copies, a boss's crew and next phase). They count as
+-- alive, so a wave can't end in the gap between the last enemy's defeat and what it leaves behind.
+local pending = 0
 local field: Types.EnemyField = { routes = {}, pits = {}, min = Vector3.zero, max = Vector3.zero }
 -- Each of field.routes' broken-through walk cells, by index.
 local routeBreaks: { { [number]: true } } = {}
@@ -674,7 +677,7 @@ local function splitUp(instance: Folder, enemy: Enemy)
 		state.boost = enemy.boost
 		copy:SetAttribute(ATTR.Split, true)
 		local generation = clears
-		task.defer(function()
+		EnemyService.defer(function()
 			if clears == generation then
 				add(copy, state)
 			else
@@ -2041,8 +2044,18 @@ function EnemyService.setLooping(on: boolean)
 	looping = on
 end
 
+-- Runs `spawn` at the next resumption point (outside the frame's loops); until then it counts in `count`.
+function EnemyService.defer(spawn: () -> ())
+	pending += 1
+	task.defer(function()
+		pending -= 1
+		spawn()
+	end)
+end
+
+-- Live enemies, plus the deferred spawns not yet in (EnemyService.defer).
 function EnemyService.count(): number
-	local count = 0
+	local count = pending
 	for _ in enemies do
 		count += 1
 	end

@@ -480,7 +480,7 @@ function BossService.start(arena: Model)
 		if boss and crew and kind == Config.BOSSES[boss.id].kind then
 			local crewKind: Types.EnemyKind = crew.kind
 			local count = if boss.size == "Mini" then crew.miniCount else crew.count
-			task.defer(function()
+			EnemyService.defer(function()
 				for i = 1, count do
 					local member = EnemyService.spawnAt(crewKind, spawn, position, (i - 1) * CREW_GAP)
 					if member then
@@ -496,7 +496,7 @@ function BossService.start(arena: Model)
 			return
 		end
 		local riderKind: Types.EnemyKind = nextKind
-		task.defer(function()
+		EnemyService.defer(function()
 			local rider = spawnPhase(boss.id, boss.size, riderKind, true, { spawn = spawn, position = position })
 			local angle = math.random() * 2 * math.pi
 			local throw = Config.BOSS_DISMOUNT_KNOCK
