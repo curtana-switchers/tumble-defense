@@ -78,8 +78,9 @@ local function ear(side: number, at: Vector3, tilt: number): CFrame
 		* CFrame.fromMatrix(Vector3.zero, Vector3.new(0, 0, side), Vector3.yAxis)
 end
 
--- A goblin's size (radius) and looks: skin, belt and legs, eyes, pupils and mouth.
-export type GoblinStyle = { radius: number, skin: Look, cloth: Look, eye: Look, dark: Look }
+-- A goblin's size (radius) and looks: skin, belt and legs, eyes, pupils and mouth; `girth` > 1 rounds its belly
+-- (a bigger torso sitting a little higher, the belt round it, the legs apart under it).
+export type GoblinStyle = { radius: number, skin: Look, cloth: Look, eye: Look, dark: Look, girth: number? }
 local STATUE_STYLE: GoblinStyle = { radius = GOBLIN, skin = BRONZE, cloth = BRONZE, eye = POLISH, dark = DARK }
 
 -- A goblin, the match Goblin's shape (EnemyLook) with arms to its `hands` (-X hand first), in units of its radius,
@@ -105,14 +106,20 @@ local function goblin(
 	local function ball(name: string, diameter: number, at: Vector3, style: Look)
 		piece(name, Enum.PartType.Ball, Vector3.one * diameter, CFrame.new(at), style)
 	end
-	ball("Torso", 0.95, Vector3.new(0, -0.4, 0), s.skin)
-	piece("Belt", Enum.PartType.Cylinder, Vector3.new(0.14, 0.98, 0.98), CFrame.new(0, -0.55, 0) * VERTICAL, s.cloth)
+	-- The belly: a girth-1 goblin's torso is 0.95 across at -0.4, its belt 0.15 under the torso's middle.
+	local girth = s.girth or 1
+	local torso = 0.95 * girth
+	local torsoY = -0.4 + (girth - 1) * 0.3
+	local beltY = torsoY - 0.15
+	local belt = 2 * math.sqrt((torso / 2) ^ 2 - 0.15 ^ 2) + 0.08
+	ball("Torso", torso, Vector3.new(0, torsoY, 0), s.skin)
+	piece("Belt", Enum.PartType.Cylinder, Vector3.new(0.14, belt, belt), CFrame.new(0, beltY, 0) * VERTICAL, s.cloth)
 	for i, side in { -1, 1 } do
 		piece(
 			"Leg",
 			Enum.PartType.Cylinder,
 			Vector3.new(0.35, 0.22, 0.22),
-			CFrame.new(side * 0.22, -0.85, 0) * VERTICAL,
+			CFrame.new(side * 0.22 * girth, -0.85, 0) * VERTICAL,
 			s.cloth
 		)
 		local shoulder = Vector3.new(side * 0.4, -0.25, 0)

@@ -23,7 +23,8 @@ local Profiles = require(ServerScriptService.Common.Profiles)
 local SweeperRules = require(ReplicatedStorage.Shared.SweeperRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 
--- Spots checked along a moved arc, and the box a sweeper needs there (over the floor, under head height).
+-- Spots checked along a moved arc, and the box a Normal goblin needs there (over the floor, under head height),
+-- scaled with a goblin's radius.
 local ARC_SAMPLES = 12
 local CLEAR_SIZE = Vector3.new(3, 4, 3)
 local CLEAR_Y = 3
@@ -52,16 +53,16 @@ local overlap = OverlapParams.new()
 overlap.FilterType = Enum.RaycastFilterType.Include
 overlap.RespectCanCollide = true
 
--- True when a sweeper can walk all of `path` without meeting anything solid in `lobby`.
-local function arcClear(path: SweeperRules.Path, lobby: Instance): boolean
+-- True when a goblin `scale` x a Normal one's size can walk all of `path` without meeting anything solid in `lobby`.
+local function arcClear(path: SweeperRules.Path, lobby: Instance, scale: number): boolean
 	if path.radius < Config.LOBBY_LIFE.puntedMinRadius then
 		return false
 	end
 	overlap.FilterDescendantsInstances = { lobby }
 	for i = 0, ARC_SAMPLES do
 		local a = math.rad(path.from + (path.to - path.from) * i / ARC_SAMPLES)
-		local at = Vector3.new(path.radius * math.sin(a), CLEAR_Y, -path.radius * math.cos(a))
-		if #workspace:GetPartBoundsInBox(CFrame.new(at), CLEAR_SIZE, overlap) > 0 then
+		local at = Vector3.new(path.radius * math.sin(a), CLEAR_Y * scale, -path.radius * math.cos(a))
+		if #workspace:GetPartBoundsInBox(CFrame.new(at), CLEAR_SIZE * scale, overlap) > 0 then
 			return false
 		end
 	end
@@ -268,6 +269,7 @@ end
 type Goblin = {
 	model: Model,
 	radius: number,
+	reach: number, -- LobbyGoblinRules.reach
 	-- Where it is at `now`, and its plan while knocked.
 	locate: (now: number) -> (Vector3, Vector3, boolean),
 	-- Punts it along `dir` at `now` from ground point `from`.
@@ -287,6 +289,9 @@ end
 local function sweeper(model: Model, field: Types.EnemyField, lobby: Instance): Goblin
 	local ATTR = SweeperRules.ATTR
 	local L = Config.LOBBY_LIFE
+	local kind = LobbyGoblinRules.kind(model:GetAttribute(LobbyGoblinRules.ATTR.Kind))
+	local radius = kind.radius
+	local scale = radius / L.kinds.Normal.radius
 	local plan: Types.KnockPlan? = nil
 	local function arc(): SweeperRules.Path
 		return {
@@ -304,7 +309,7 @@ local function sweeper(model: Model, field: Types.EnemyField, lobby: Instance): 
 	end
 	local function locate(now: number): (Vector3, Vector3, boolean)
 		local path = arc()
-		plan = LobbyGoblinRules.plan(field, model:GetAttributes(), SweeperRules.path(path), LobbyLife.RADIUS, plan)
+		plan = LobbyGoblinRules.plan(field, model:GetAttributes(), SweeperRules.path(path), radius, plan)
 		if plan and now < plan.endsAt then
 			local at, facing = EnemyRules.planAt(field, plan, now)
 			return at, facing, now - plan.knock.at < L.juggleGap
@@ -321,18 +326,18 @@ local function sweeper(model: Model, field: Types.EnemyField, lobby: Instance): 
 		local line = SweeperRules.path(path)
 		local knock: Types.Knock = {
 			origin = from,
-			velocity = LobbyGoblinRules.launch(dir, hard),
+			velocity = LobbyGoblinRules.launch(dir, hard, kind.weight),
 			at = now,
 			rejoinMax = line.length,
 			speed = L.returnSpeed,
 		}
-		local first = EnemyRules.plan(field, line, knock, LobbyLife.RADIUS)
+		local first = EnemyRules.plan(field, line, knock, radius)
 		-- Sweeps on from where it stops when it can.
 		local moved = SweeperRules.moved(path, tau, first.returnPath[1])
 		local newPlan = first
-		if arcClear(moved, lobby) then
+		if arcClear(moved, lobby, scale) then
 			path, line = moved, SweeperRules.path(moved)
-			newPlan = EnemyRules.plan(field, line, knock, LobbyLife.RADIUS)
+			newPlan = EnemyRules.plan(field, line, knock, radius)
 		end
 		model:SetAttribute(ATTR.Radius, path.radius)
 		model:SetAttribute(ATTR.From, path.from)
@@ -342,7 +347,7 @@ local function sweeper(model: Model, field: Types.EnemyField, lobby: Instance): 
 		setKnock(model, knock)
 		plan = newPlan
 	end
-	return { model = model, radius = LobbyLife.RADIUS, locate = locate, punt = punt }
+	return { model = model, radius = radius, reach = LobbyGoblinRules.reach(radius), locate = locate, punt = punt }
 end
 
 function GoblinService.start()
@@ -474,13 +479,13 @@ function GoblinService.start()
 				local offset = middle - nearest
 				local across = flat(offset)
 				local height = if sweep.running and sweep.airborne then L.runKickHeight else L.bumpHeight
-				local touching = across.Magnitude <= L.bumpReach and math.abs(offset.Y) <= height
+				local touching = across.Magnitude <= goblin.reach and math.abs(offset.Y) <= height
 				-- Its last kicker kicks it again only once it has got clear of them (rearmMin on), or after
 				-- rearmMax: no kicking it over and over while it's pinned against them or bouncing straight back.
 				local last = lastKick[goblin]
 				if last and last.player == player then
 					local since = now - last.at
-					if not touching and across.Magnitude > L.bumpReach + REARM_CLEAR then
+					if not touching and across.Magnitude > goblin.reach + REARM_CLEAR then
 						last.clear = true
 					end
 					if since < L.rearmMax and not (last.clear and since >= L.rearmMin) then

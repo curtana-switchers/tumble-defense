@@ -24,7 +24,32 @@ LobbyGoblinRules.ATTR = table.freeze({
 	-- The UserId of the player who punted it last, and whether that was a hard punt.
 	PuntBy = "PuntBy",
 	PuntHard = "PuntHard",
+	-- Its kind (Config.LOBBY_LIFE.kinds) and job (Job), set when built.
+	Kind = "Kind",
+	Job = "Job",
 })
+
+export type Kind = { radius: number, weight: number, girth: number }
+-- What a goblin does as it walks (LobbyLife builds what it holds, LobbySweeper animates it): pushes a broom, hauls a
+-- crate, waves a feather duster overhead or carries a tray of mugs.
+export type Job = "Sweep" | "Carry" | "Dust" | "Serve"
+
+-- The job named by attribute value `name` (Sweep when it isn't one).
+function LobbyGoblinRules.job(name: unknown): Job
+	return if name == "Carry" or name == "Dust" or name == "Serve" then name else "Sweep"
+end
+
+-- The kind named by attribute value `name` (Normal when it isn't one).
+function LobbyGoblinRules.kind(name: unknown): Kind
+	local kinds = Config.LOBBY_LIFE.kinds :: { [string]: Kind }
+	return (type(name) == "string" and kinds[name]) or kinds.Normal
+end
+
+-- How near (flat studs) a player's root must come to a goblin of `radius` to kick it.
+function LobbyGoblinRules.reach(radius: number): number
+	local L = Config.LOBBY_LIFE
+	return L.bumpReach + radius - L.kinds.Normal.radius
+end
 
 -- The knock field over walk grid `walls`: no routes or pits, just walls to slam into and props to bounce off
 -- (the cells in FOLDER attributes `attributes`' PROP_CELLS).
@@ -47,10 +72,10 @@ function LobbyGoblinRules.field(walls: Types.WalkGrid, attributes: { [string]: u
 	}
 end
 
--- A punt's launch along `dir` (flat unit).
-function LobbyGoblinRules.launch(dir: Vector3, hard: boolean): Vector3
+-- A punt's launch along `dir` (flat unit) on a goblin of `weight`: a heavy one barely moves, a light one flies.
+function LobbyGoblinRules.launch(dir: Vector3, hard: boolean, weight: number): Vector3
 	local punt = if hard then Config.LOBBY_LIFE.puntHard else Config.LOBBY_LIFE.punt
-	return dir * punt.out + Vector3.new(0, punt.up, 0)
+	return (dir * punt.out + Vector3.new(0, punt.up, 0)) / weight
 end
 
 -- The knock on `model`'s attributes and its plan onto `path`, reusing `cached` while it's the same knock. Nil when

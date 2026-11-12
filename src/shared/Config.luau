@@ -4270,6 +4270,14 @@ Config.LOBBY_LIFE = {
 	-- Punts (LobbyGoblinRules): launch speeds out and up (studs/s), knocked as in a match (Config.KNOCK_*).
 	punt = { out = 35, up = 22 },
 	puntHard = { out = 70, up = 30 }, -- a player whose last run was lost, or a running jump kick
+	-- Goblin kinds (user 2026-11-12; LobbyGoblinRules.kind): a punt's launch is divided by `weight`; `radius` is
+	-- its size (studs) and `girth` how round its belly is (1 = the match Goblin's). bumpReach is for a Normal one
+	-- and grows with the radius.
+	kinds = {
+		Normal = { radius = 1.3, weight = 1, girth = 1 },
+		Fat = { radius = 1.75, weight = 3.5, girth = 1.35 }, -- barely moves when kicked
+		Tiny = { radius = 0.8, weight = 0.55, girth = 1 }, -- flies far
+	},
 	-- A running jump kick (user 2026-11-12): the kicker moving at least runKickSpeed (flat studs/s) with their feet
 	-- more than airGap over whatever is under them.
 	runKickSpeed = 10,
