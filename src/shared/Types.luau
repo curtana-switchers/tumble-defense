@@ -463,7 +463,8 @@ export type TargetMode = "First" | "Strongest" | "Closest"
 export type BuffKind = "Speed" | "Damage" | "Resistance" | "Regen"
 
 -- A shop good (Config.GOODS, ShopRules): a Potion or Kit goes into the tray to use later, a Patch works on buying.
--- `icon` is an Icons kind; `heal`, `buff` and `barricades` say what using it does.
+-- `icon` is an Icons kind; `heal`, `buff` (lasting a round or the run), `repair` (own or the team's defenses) and
+-- `barricades` say what using it does.
 export type GoodKind = "Potion" | "Kit" | "Patch"
 export type Good = {
 	displayName: string,
@@ -474,7 +475,8 @@ export type Good = {
 	cost: number,
 	text: string,
 	heal: number?,
-	buff: { kind: BuffKind, value: number }?,
+	buff: { kind: BuffKind, value: number, lasts: "Round" | "Run" }?,
+	repair: ("Own" | "Team")?,
 	barricades: number?,
 }
 

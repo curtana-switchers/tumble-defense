@@ -66,6 +66,7 @@ local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local TestRules = require(ReplicatedStorage.Shared.TestRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
@@ -485,14 +486,15 @@ function BuildController.start()
 		if not humanoid or humanoid.Health <= 0 then
 			return
 		end
-		-- Own defenses a Repair Kit would fix.
+		local stats = Config.GOODS[good]
+		-- Defenses its repair would fix: own, or anyone's for a Team kit.
 		local repairable = 0
-		if good == "RepairKit" then
+		if stats.repair then
 			for _, defense in defenses:GetChildren() do
 				local hp = defense:GetAttribute(ATTR.Hp)
 				local maxHp = defense:GetAttribute(ATTR.MaxHp)
 				if
-					defense:GetAttribute(ATTR.Owner) == player.UserId
+					(stats.repair == "Team" or defense:GetAttribute(ATTR.Owner) == player.UserId)
 					and typeof(hp) == "number"
 					and typeof(maxHp) == "number"
 					and hp < maxHp
@@ -501,12 +503,33 @@ function BuildController.start()
 				end
 			end
 		end
-		local problem = ShopRules.useProblem(good, humanoid.Health, humanoid.MaxHealth, repairable)
+		-- The strongest active buff of its potion's kind (ModifierRules.detailAttr), and where it's from.
+		local buff = stats.buff
+		local strongest, from = if buff and buff.kind == "Resistance" then 0 else 1, nil
+		if buff then
+			for _, lead in ModifierRules.decodeLeads(player:GetAttribute(ModifierRules.detailAttr(buff.kind))) do
+				if lead.value > strongest then
+					strongest, from = lead.value, lead.source
+				end
+			end
+		end
+		local problem = ShopRules.useProblem(good, humanoid.Health, humanoid.MaxHealth, repairable, strongest)
 		if problem == "FullHp" then
 			Ui.toast("You're at full HP")
 			Sounds.play("PlaceDenied")
 		elseif problem == "NothingToRepair" then
-			Ui.toast("None of your defenses need a repair")
+			Ui.toast(
+				if stats.repair == "Team" then "No defense needs a repair" else "None of your defenses need a repair"
+			)
+			Sounds.play("PlaceDenied")
+		elseif problem == "BuffActive" and buff and from then
+			local word = string.lower(buff.kind)
+			Ui.toast(
+				if from == good
+					then `{stats.displayName} is already active`
+					elseif strongest > buff.value then `{ModifierRules.sourceName(from)} already gives more {word}`
+					else `{ModifierRules.sourceName(from)} already gives as much {word}`
+			)
 			Sounds.play("PlaceDenied")
 		elseif problem == nil then
 			useGood:FireServer(slot)

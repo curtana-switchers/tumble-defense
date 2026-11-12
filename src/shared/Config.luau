@@ -3822,10 +3822,11 @@ Config.CORE_PATCH = table.freeze({ hp = 5, cost = 100, step = 75 })
 -- each with SHOP_GOOD_CHANCE (different goods on one roll; the Core Patch only while the Core is hurt). Potions and
 -- kits go into the player's tray (TRAY_SLOTS slots, keys 7-8, tappable on the trap bar) and are used from there any
 -- time in the run, also in combat. The Core Patch is used on buying, for the whole team (CORE_PATCH). A potion's
--- `heal` restores HP, its `buff` lasts one round: until the current wave ends, or the next one when drunk in a build
--- phase (BuffService `round`, so the strongest of a kind wins). RepairKit repairs
--- every damaged or broken defense of the player's at once, for nothing; BarricadeBundle makes their next
--- `barricades` Barricades free. `cost` in coins (CorePatch's comes from CORE_PATCH). Provisional.
+-- `heal` restores HP; its `buff` (BuffService, the strongest of a kind wins) `lasts` one "Round" (until the current
+-- wave ends, or the next one when drunk in a build phase) or the whole "Run" (the dearer Greater ones); a potion
+-- isn't drunk while a buff of its kind at least as strong is active (ShopRules.useProblem). A kit's `repair` fixes
+-- every damaged or broken defense of the player's ("Own") or everyone's ("Team") at once, for nothing; `barricades`
+-- makes their next that many Barricades free. `cost` in coins (CorePatch's comes from CORE_PATCH). Provisional.
 Config.SHOP_GOOD_CHANCE = 0.4
 Config.TRAY_SLOTS = 2
 Config.GOODS = table.freeze((function()
@@ -3840,59 +3841,120 @@ Config.GOODS = table.freeze((function()
 			heal = 50,
 			text = "Restores 50 HP",
 		},
+		GreaterHealingDraught = {
+			displayName = "Greater Healing Draught",
+			kind = "Potion",
+			order = 2,
+			icon = "GreaterDraught",
+			color = Color3.fromRGB(215, 70, 70),
+			cost = 90,
+			heal = 100,
+			text = "Restores all your HP",
+		},
 		Swiftness = {
 			displayName = "Swiftness",
 			kind = "Potion",
-			order = 2,
+			order = 3,
 			icon = "Swiftness",
 			color = Color3.fromRGB(90, 190, 110),
 			cost = 50,
-			buff = { kind = "Speed", value = 1.3 },
+			buff = { kind = "Speed", value = 1.3, lasts = "Round" },
 			text = "30% faster until the wave ends",
+		},
+		GreaterSwiftness = {
+			displayName = "Greater Swiftness",
+			kind = "Potion",
+			order = 4,
+			icon = "GreaterSwiftness",
+			color = Color3.fromRGB(90, 190, 110),
+			cost = 180,
+			buff = { kind = "Speed", value = 1.4, lasts = "Run" },
+			text = "40% faster for the rest of the run",
 		},
 		Strength = {
 			displayName = "Strength",
 			kind = "Potion",
-			order = 3,
+			order = 5,
 			icon = "Strength",
 			color = Color3.fromRGB(235, 140, 50),
 			cost = 70,
-			buff = { kind = "Damage", value = 1.3 },
+			buff = { kind = "Damage", value = 1.3, lasts = "Round" },
 			text = "30% more weapon damage until the wave ends",
+		},
+		GreaterStrength = {
+			displayName = "Greater Strength",
+			kind = "Potion",
+			order = 6,
+			icon = "GreaterStrength",
+			color = Color3.fromRGB(235, 140, 50),
+			cost = 250,
+			buff = { kind = "Damage", value = 1.4, lasts = "Run" },
+			text = "40% more weapon damage for the rest of the run",
 		},
 		IronSkin = {
 			displayName = "Iron Skin",
 			kind = "Potion",
-			order = 4,
+			order = 7,
 			icon = "IronSkin",
 			color = Color3.fromRGB(150, 165, 185),
 			cost = 50,
-			buff = { kind = "Resistance", value = 0.4 },
+			buff = { kind = "Resistance", value = 0.4, lasts = "Round" },
 			text = "Take 40% less damage until the wave ends",
+		},
+		GreaterIronSkin = {
+			displayName = "Greater Iron Skin",
+			kind = "Potion",
+			order = 8,
+			icon = "GreaterIronSkin",
+			color = Color3.fromRGB(150, 165, 185),
+			cost = 180,
+			buff = { kind = "Resistance", value = 0.5, lasts = "Run" },
+			text = "Take 50% less damage for the rest of the run",
 		},
 		RepairKit = {
 			displayName = "Repair Kit",
 			kind = "Kit",
-			order = 5,
+			order = 9,
 			icon = "RepairKit",
 			color = Color3.fromRGB(190, 70, 55),
 			cost = 90,
+			repair = "Own",
 			text = "Repairs all your damaged and broken defenses at once, free",
+		},
+		TeamRepairKit = {
+			displayName = "Team Repair Kit",
+			kind = "Kit",
+			order = 10,
+			icon = "TeamRepairKit",
+			color = Color3.fromRGB(190, 70, 55),
+			cost = 160,
+			repair = "Team",
+			text = "Repairs every damaged and broken defense of the team at once, free",
 		},
 		BarricadeBundle = {
 			displayName = "Barricade Bundle",
 			kind = "Kit",
-			order = 6,
+			order = 11,
 			icon = "BarricadeBundle",
 			color = Color3.fromRGB(196, 140, 84),
 			cost = 60,
 			barricades = 5,
 			text = "Your next 5 Barricades are free",
 		},
+		BarricadeCrate = {
+			displayName = "Barricade Crate",
+			kind = "Kit",
+			order = 12,
+			icon = "BarricadeCrate",
+			color = Color3.fromRGB(196, 140, 84),
+			cost = 110,
+			barricades = 12,
+			text = "Your next 12 Barricades are free",
+		},
 		CorePatch = {
 			displayName = "Core Patch",
 			kind = "Patch",
-			order = 7,
+			order = 13,
 			icon = "Core",
 			color = Color3.fromRGB(90, 225, 245),
 			cost = 0,

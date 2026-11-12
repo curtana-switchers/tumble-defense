@@ -128,6 +128,12 @@ export type Kind =
 	| "IronSkin"
 	| "RepairKit"
 	| "BarricadeBundle"
+	| "GreaterDraught"
+	| "GreaterSwiftness"
+	| "GreaterStrength"
+	| "GreaterIronSkin"
+	| "TeamRepairKit"
+	| "BarricadeCrate"
 
 export type Tag = {
 	frame: Frame,
@@ -1294,6 +1300,35 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 		},
 	},
 }
+
+-- The stronger goods: their plain one with a gold cork and a gold "+" sparkle in the top right corner.
+local GREATER: { [string]: string } = {
+	GreaterDraught = "Draught",
+	GreaterSwiftness = "Swiftness",
+	GreaterStrength = "Strength",
+	GreaterIronSkin = "IronSkin",
+	TeamRepairKit = "RepairKit",
+	BarricadeCrate = "BarricadeBundle",
+}
+for kind, base in GREATER do
+	local plain = DRAWINGS[base :: Kind]
+	local filled = {}
+	for _, shape in plain.filled do
+		local copy = table.clone(shape)
+		if copy.color == CORK then
+			copy.color = COLOR.Coin
+		end
+		table.insert(filled, copy)
+	end
+	-- The sparkle: outlined with the rest, filled again over the details so nothing covers it.
+	local sparkle = { s(0.85, 0.15, 0.08, 0.28, COLOR.Coin, 0.5), s(0.85, 0.15, 0.28, 0.08, COLOR.Coin, 0.5) }
+	local details = table.clone(plain.details or {})
+	for _, shape in sparkle do
+		table.insert(filled, shape)
+		table.insert(details, shape)
+	end
+	DRAWINGS[kind :: Kind] = { filled = filled, details = details }
+end
 
 local function draw(icon: Frame, shape: Shape, grow: number, color: Color3, order: number)
 	local part = Instance.new("Frame")

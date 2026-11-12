@@ -15,7 +15,7 @@ local UnlockRules = require(script.Parent.UnlockRules)
 export type RentProblem = "Sold" | "InLoadout" | "Closed" | "TooPoor"
 export type PatchProblem = "Patched" | "FullHp" | "TooPoor"
 export type GoodProblem = "Sold" | "TrayFull" | PatchProblem
-export type UseProblem = "Empty" | "FullHp" | "NothingToRepair"
+export type UseProblem = "Empty" | "FullHp" | "NothingToRepair" | "BuffActive"
 
 local ShopRules = {}
 
@@ -225,16 +225,26 @@ function ShopRules.goodProblem(
 	return nil
 end
 
--- Why `good` (nil = an empty slot) can't be used now by a player at `hp` of `maxHp` with `repairable` of their
--- defenses damaged or broken, or nil when it can.
-function ShopRules.useProblem(good: string?, hp: number, maxHp: number, repairable: number): UseProblem?
+-- Why `good` (nil = an empty slot) can't be used now by a player at `hp` of `maxHp`, with `repairable` defenses
+-- its repair would fix (theirs, or the team's for a Team kit) and `strongest` their strongest active buff of its
+-- potion's kind (ModifierRules.strongest; neutral for none), or nil when it can. A potion isn't wasted on a buff
+-- that wouldn't count: one at least as strong is already active (the same potion included).
+function ShopRules.useProblem(
+	good: string?,
+	hp: number,
+	maxHp: number,
+	repairable: number,
+	strongest: number
+): UseProblem?
 	local stats = if good then Config.GOODS[good] else nil
 	if not stats or stats.kind == "Patch" then
 		return "Empty" :: UseProblem
 	elseif stats.heal and hp >= maxHp then
 		return "FullHp" :: UseProblem
-	elseif good == "RepairKit" and repairable <= 0 then
+	elseif stats.repair and repairable <= 0 then
 		return "NothingToRepair" :: UseProblem
+	elseif stats.buff and strongest >= stats.buff.value then
+		return "BuffActive" :: UseProblem
 	end
 	return nil
 end

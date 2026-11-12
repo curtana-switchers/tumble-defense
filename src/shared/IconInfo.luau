@@ -47,6 +47,18 @@ local INFO: { [string]: Info } = {
 	IronSkin = { name = "Iron Skin", text = "A potion for your tray: take less damage for one wave" },
 	RepairKit = { name = "Repair Kit", text = "A kit for your tray: repairs all your defenses at once, free" },
 	BarricadeBundle = { name = "Barricade Bundle", text = "A kit for your tray: your next Barricades are free" },
+	GreaterDraught = { name = "Greater Healing Draught", text = "A potion for your tray: restores all your HP" },
+	GreaterSwiftness = { name = "Greater Swiftness", text = "A potion for your tray: run faster for the whole run" },
+	GreaterStrength = {
+		name = "Greater Strength",
+		text = "A potion for your tray: your weapon hits harder for the whole run",
+	},
+	GreaterIronSkin = {
+		name = "Greater Iron Skin",
+		text = "A potion for your tray: take less damage for the whole run",
+	},
+	TeamRepairKit = { name = "Team Repair Kit", text = "A kit for your tray: repairs every defense of the team, free" },
+	BarricadeCrate = { name = "Barricade Crate", text = "A kit for your tray: your next 12 Barricades are free" },
 	-- Match.
 	Core = { name = "Core", text = "Defend it: the run is lost when it breaks" },
 	Wave = { name = "Wave", text = "The wave you're on" },

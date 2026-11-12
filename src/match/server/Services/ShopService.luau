@@ -7,8 +7,8 @@
 -- folder ShopRules.ATTR.Patches/PatchWave) or rerolls the offers (RequestRerollShop, ShopRules.rerollCost rising
 -- each time), paying coins (EconomyService). Any time they fight or build (Run.canUse), alive, they use a good from
 -- their tray (RequestUseGood, ShopRules.useProblem): a potion heals or buffs (BuffService: until the current
--- wave's combat ends, or the next one's in a build phase), the Repair Kit repairs
--- their defenses for nothing (DefenseService.repairAll), the Barricade Bundle makes their next Barricades free
+-- wave's combat ends, or the next one's in a build phase; Greater ones for the run), a Repair Kit repairs their
+-- (or the team's) defenses for nothing (DefenseService.repairAll), the Barricade Bundle makes their next Barricades free
 -- (DefenseService.giveFreeBarricades). The tray is kept through a rejoin. No reroll is sold for Robux, and no
 -- weapons are sold. At a stall a player may also buy a locked trap for good with Cogs (RequestBuyUnlock,
 -- Common.Unlocks: saved in the profile); it goes in their loadout (LoadoutService.equipBought). Not in the range,
@@ -301,22 +301,38 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 			return
 		end
 		local good = shop.tray[slot :: number]
-		local repairable = DefenseService.repairAllCost(player)
-		if not good or ShopRules.useProblem(good, humanoid.Health, humanoid.MaxHealth, repairable) then
+		local stats = if good then Config.GOODS[good] else nil
+		if not good or not stats then
 			return
 		end
-		local stats = Config.GOODS[good]
+		-- Whose defenses its repair fixes: the player's, or every match player's.
+		local owners: { Player } = if stats.repair == "Team" then {} else { player }
+		if stats.repair == "Team" then
+			for other in shops do
+				table.insert(owners, other)
+			end
+		end
+		local repairable = 0
+		for _, owner in owners do
+			repairable += DefenseService.repairAllCost(owner)
+		end
+		local buff = stats.buff
+		local strongest = if buff then BuffService.strongest(player, buff.kind) else 0
+		if ShopRules.useProblem(good, humanoid.Health, humanoid.MaxHealth, repairable, strongest) then
+			return
+		end
 		shop.tray[slot :: number] = nil
 		publish(player, shop)
 		if stats.heal then
 			humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + stats.heal)
 		end
-		local buff = stats.buff
 		if buff then
-			BuffService.add(player, good, buff.kind, buff.value, nil, true)
+			BuffService.add(player, good, buff.kind, buff.value, nil, buff.lasts == "Round")
 		end
-		if good == "RepairKit" then
-			DefenseService.repairAll(player, true)
+		if stats.repair then
+			for _, owner in owners do
+				DefenseService.repairAll(owner, true)
+			end
 		end
 		if stats.barricades then
 			DefenseService.giveFreeBarricades(player, stats.barricades)
