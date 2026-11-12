@@ -462,6 +462,22 @@ export type TargetMode = "First" | "Strongest" | "Closest"
 -- Resistance the share of incoming damage taken off.
 export type BuffKind = "Speed" | "Damage" | "Resistance" | "Regen"
 
+-- A shop good (Config.GOODS, ShopRules): a Potion or Kit goes into the tray to use later, a Patch works on buying.
+-- `icon` is an Icons kind; `heal`, `buff` and `barricades` say what using it does.
+export type GoodKind = "Potion" | "Kit" | "Patch"
+export type Good = {
+	displayName: string,
+	kind: GoodKind,
+	order: number,
+	icon: string,
+	color: Color3,
+	cost: number,
+	text: string,
+	heal: number?,
+	buff: { kind: BuffKind, value: number, seconds: number }?,
+	barricades: number?,
+}
+
 -- Which way a defense's hit launches enemies: along its arrow, straight out of its surface, away from its
 -- zone's middle, in to its zone's middle (skidding to a stop there, `knockback` the fastest), or not at all.
 export type PushMode = "Facing" | "Outward" | "Radial" | "Inward" | "None"

@@ -41,7 +41,10 @@
 -- Layout (phone-first): the trap bar along the bottom: the equipped weapon (C or a tap opens the shop's Loadout
 -- tab), then a fingertip-sized square picture per trap (FormTile) and, set apart, the always-there defenses (each
 -- with its place cost and, with a keyboard, its key in corners), with the hint over it; centred, or on touch screens kept left of the touch
--- controls; a slot holding a trap rented at the shop (LoadoutRules.readRented) shows an eye. It hides while a
+-- controls; a slot holding a trap rented at the shop (LoadoutRules.readRented) shows an eye; free Barricades left
+-- (a Barricade Bundle, ShopRules.ATTR.FreeBarricades) show as a count and a 0 price. While the player holds shop
+-- goods, the tray (ShopRules.readTray) sits beside the bar (over its right end where that won't fit): 7-8 or a tap uses
+-- one (RequestUseGood), in combat too. It hides while a
 -- menu is open (the shop, the loadout ...). Placing a defense puts the pick away; a
 -- quick right-click cancels, holding it (to aim) doesn't. The card takes the bar's place on short screens and sits
 -- over it on tall ones. Roblox's player list is off (Tab shows the match stats).
@@ -65,6 +68,7 @@ local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local TestRules = require(ReplicatedStorage.Shared.TestRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local OfferCard = require(script.Parent.OfferCard)
 local ShopMenu = require(script.Parent.ShopMenu)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
@@ -127,6 +131,10 @@ local NUMBER_KEYS = {
 	Enum.KeyCode.Six,
 }
 assert(#NUMBER_KEYS >= Config.LOADOUT_SLOTS, "BuildController needs a number key per loadout slot")
+-- One per tray slot (ShopRules.trayAttr), after the trap slots' keys.
+local TRAY_KEYS = { Enum.KeyCode.Seven, Enum.KeyCode.Eight }
+assert(#TRAY_KEYS >= Config.TRAY_SLOTS, "BuildController needs a key per tray slot")
+local TRAY_WIDTH = 2 * Ui.PAD + Config.TRAY_SLOTS * SLOT + (Config.TRAY_SLOTS - 1) * SLOT_GAP
 local ALWAYS: { Types.DefenseId } = {}
 for _, id in BuildRules.IDS do
 	if Config.DEFENSES[id].always then
@@ -458,6 +466,62 @@ function BuildController.start()
 			pickTile(index)
 		end)
 		tiles[index] = tile
+	end
+
+	-- The tray (shop goods held for later, ShopRules.readTray): a tile per slot, its key top left; tapped or keyed,
+	-- it's used (RequestUseGood). Beside the bar, or over its right end on touch screens.
+	local useGood = Remotes.get("RequestUseGood")
+	local trayPanel = Ui.panel(bottom, "Tray")
+	trayPanel.AnchorPoint = Vector2.new(0, 1)
+	trayPanel.Size = UDim2.fromOffset(TRAY_WIDTH, BAR_HEIGHT)
+	-- Uses the good in tray slot `slot`, or says why not.
+	local function useTray(slot: number)
+		local good = ShopRules.readTray(player:GetAttributes())[slot]
+		if not good then
+			return
+		end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not humanoid or humanoid.Health <= 0 then
+			return
+		end
+		-- Own defenses a Repair Kit would fix.
+		local repairable = 0
+		if good == "RepairKit" then
+			for _, defense in defenses:GetChildren() do
+				local hp = defense:GetAttribute(ATTR.Hp)
+				local maxHp = defense:GetAttribute(ATTR.MaxHp)
+				if
+					defense:GetAttribute(ATTR.Owner) == player.UserId
+					and typeof(hp) == "number"
+					and typeof(maxHp) == "number"
+					and hp < maxHp
+				then
+					repairable += 1
+				end
+			end
+		end
+		local problem = ShopRules.useProblem(good, humanoid.Health, humanoid.MaxHealth, repairable)
+		if problem == "FullHp" then
+			Ui.toast("You're at full HP")
+			Sounds.play("PlaceDenied")
+		elseif problem == "NothingToRepair" then
+			Ui.toast("None of your defenses need a repair")
+			Sounds.play("PlaceDenied")
+		elseif problem == nil then
+			useGood:FireServer(slot)
+			Sounds.play("PerkPick")
+		end
+	end
+	local trayTiles: { FormTile.Tile } = {}
+	for slot = 1, Config.TRAY_SLOTS do
+		local tile = FormTile.new(trayPanel, `Tray{slot}`)
+		tile.button.Position = UDim2.fromOffset(Ui.PAD + (slot - 1) * (SLOT + SLOT_GAP), Ui.PAD)
+		tile.button.Size = UDim2.fromOffset(SLOT, SLOT)
+		tile.button.Activated:Connect(function()
+			useTray(slot)
+		end)
+		trayTiles[slot] = tile
 	end
 
 	-- The managed defense's card: title and HP on top, its kills, what the next tier changes, then Upgrade, Repair
@@ -979,6 +1043,11 @@ function BuildController.start()
 		if phase ~= "Build" and phase ~= "Combat" then
 			return
 		end
+		local traySlot = table.find(TRAY_KEYS, input.KeyCode)
+		if traySlot and traySlot <= Config.TRAY_SLOTS then
+			useTray(traySlot)
+			return
+		end
 		local number = table.find(NUMBER_KEYS, input.KeyCode)
 		local always = table.find(ALWAYS_KEYS, input.KeyCode)
 		local tile = if number and number <= Config.LOADOUT_SLOTS
@@ -1105,6 +1174,12 @@ function BuildController.start()
 	-- The cell the preview last snapped to (a tick sounds as it moves to another), nil while it isn't on a grid.
 	local tickCell: string? = nil
 	-- Updates the preview for `id` under the aim ray; returns the hint to show.
+	-- How many `id` this player may still place for nothing (a Barricade Bundle).
+	local function freeCount(id: Types.DefenseId?): number
+		local count = player:GetAttribute(ShopRules.ATTR.FreeBarricades)
+		return if id == "Barricade" and typeof(count) == "number" then count else 0
+	end
+
 	local function updatePreview(id: Types.DefenseId, ray: Ray, character: Model?, root: BasePart?): string
 		local stats = Config.DEFENSES[id]
 		local ignore: { Instance } = { defenses }
@@ -1138,7 +1213,9 @@ function BuildController.start()
 		end
 
 		local occupied = occupiedCells()
-		local coins = player:GetAttribute(ATTR.Coins) :: number? or 0
+		-- Free ones (a Barricade Bundle) cost nothing: count them as coins to spare.
+		local gifts = freeCount(id)
+		local coins = (player:GetAttribute(ATTR.Coins) :: number? or 0) + gifts * stats.cost
 		local pieces, turns = { { x, z } }, rotation
 		if start then
 			pieces, turns = BuildRules.line(start.x, start.z, x, z, Config.LINE_MAX)
@@ -1271,7 +1348,7 @@ function BuildController.start()
 		end
 		local warning = if breaks then "Enemies will smash through · " else ""
 		if #pieces > 1 then
-			return `{warning}Line of {fitting} · {fitting * stats.cost} coins`
+			return `{warning}Line of {fitting} · {math.max(fitting - gifts, 0) * stats.cost} coins`
 		elseif Ui.touchOnly() then
 			if stats.line then
 				return `{warning}Tap a spot, then Place or Line`
@@ -1424,17 +1501,31 @@ function BuildController.start()
 		panel.Visible = building and (stacked or not managing) and not covered
 		card.Visible = managing and not covered
 		hintLabel.Visible = building and not managing and not covered
+		-- The tray, while it holds something: beside the bar, or over its right end on touch screens with no room
+		-- beside it left of the touch controls (small phones).
+		local tray = ShopRules.readTray(player:GetAttributes())
+		trayPanel.Visible = panel.Visible and next(tray) ~= nil
+		local beside = trayPanel.Visible
+		if beside and Ui.touchOnly() then
+			local scale = bottom.AbsoluteSize.X / math.max(bottom.Size.X.Offset, 1)
+			local room = TouchControls.leftEdge() - Ui.GAP - Ui.MARGIN
+			beside = (BAR_WIDTH + Ui.GAP + TRAY_WIDTH) * scale <= room
+		end
 		local height = 0
-		local stack: { GuiObject } = { panel, card, hintLabel }
+		local stack: { GuiObject } = { panel, trayPanel, card, hintLabel }
 		for _, object in stack do
-			if object.Visible then
-				object.Position = UDim2.new(0, 0, 1, -height)
+			if object == trayPanel and beside then
+				trayPanel.Position = UDim2.new(0, BAR_WIDTH + Ui.GAP, 1, 0)
+			elseif object.Visible then
+				local x = if object == trayPanel then BAR_WIDTH - TRAY_WIDTH else 0
+				object.Position = UDim2.new(0, x, 1, -height)
 				height += object.Size.Y.Offset + Ui.GAP
 			end
 		end
 		height = math.max(height - Ui.GAP, 1)
-		if bottom.Size.Y.Offset ~= height then
-			bottom.Size = UDim2.fromOffset(BAR_WIDTH, height)
+		local bottomWidth = if beside then BAR_WIDTH + Ui.GAP + TRAY_WIDTH else BAR_WIDTH
+		if bottom.Size.Y.Offset ~= height or bottom.Size.X.Offset ~= bottomWidth then
+			bottom.Size = UDim2.fromOffset(bottomWidth, height)
 		end
 		-- Centred, or left of the touch controls (never past the left margin).
 		if Ui.touchOnly() then
@@ -1472,19 +1563,25 @@ function BuildController.start()
 		for index, tile in tiles do
 			local id = entry(index)
 			local stats = id and Config.DEFENSES[id]
-			local affordable = stats ~= nil and coins >= stats.cost
+			-- Free ones left (a Barricade Bundle): no price, their count in the top right.
+			local gifts = freeCount(id)
+			local cost = if stats and gifts == 0 then stats.cost else 0
 			tile.set(id, {
 				key = if not keys
 					then nil
 					elseif index <= Config.LOADOUT_SLOTS then tostring(index)
 					else ALWAYS_KEYS[index - Config.LOADOUT_SLOTS].Name,
-				price = if stats then { icon = "Coin", text = tostring(stats.cost) } else nil,
-				faded = stats ~= nil and not affordable,
+				price = if stats then { icon = "Coin", text = tostring(cost) } else nil,
+				mark = if gifts > 0 then `×{gifts}` else nil,
+				faded = stats ~= nil and coins < cost,
 				rimmed = stats ~= nil and id == selected,
 				preview = rented[index] == true,
 				level = false,
 				empty = "",
 			})
+		end
+		for slot, tile in trayTiles do
+			tile.set(tray[slot], { key = if keys then TRAY_KEYS[slot].Name else nil, level = false, empty = "" })
 		end
 	end)
 end

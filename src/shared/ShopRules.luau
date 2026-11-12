@@ -3,9 +3,10 @@
 -- The shop rents traps (DESIGN: Loadout and shop, user 2026-11-11): an offer is a trap form (any but the `always`
 -- ones) the player doesn't own and doesn't have in a slot; renting it puts it in a loadout slot of their choice for
 -- this run for Config.SHOP_RENT_COST coins (LoadoutService.rent). No weapons. Each build phase a player gets
--- Config.SHOP_OFFERS offers (different forms, `roll`) and may reroll them for coins, the price rising each time
--- (rerollCost; no Robux rerolls, 2026-11-04 review). Goods: the team's Core Patch (patchCost, patchProblem), once a
--- build phase.
+-- Config.SHOP_OFFERS offers (all different, `roll`) and may reroll them for coins, the price rising each time
+-- (rerollCost; no Robux rerolls, 2026-11-04 review). Any offer may be a good instead (Config.GOODS, user
+-- 2026-11-11): a potion or kit bought into the player's tray (goodProblem) and used from it any time in the run
+-- (useProblem), or the team's Core Patch, used on buying (patchCost, patchProblem; once a build phase).
 local Config = require(script.Parent.Config)
 local LoadoutRules = require(script.Parent.LoadoutRules)
 local Types = require(script.Parent.Types)
@@ -13,22 +14,30 @@ local UnlockRules = require(script.Parent.UnlockRules)
 
 export type RentProblem = "Sold" | "InLoadout" | "Closed" | "TooPoor"
 export type PatchProblem = "Patched" | "FullHp" | "TooPoor"
+export type GoodProblem = "Sold" | "TrayFull" | PatchProblem
+export type UseProblem = "Empty" | "FullHp" | "NothingToRepair"
 
 local ShopRules = {}
 
--- Player: ShopOffer1 to ShopOffer<SHOP_OFFERS> (a defense id, nil = rented), ShopRerolls (rerolls used this build
--- phase). Match state folder: CorePatches (Core Patches bought this run), CorePatchWave (the wave whose build phase
--- last had one).
+-- Player: ShopOffer1 to ShopOffer<SHOP_OFFERS> (a defense or good id, nil = bought), ShopRerolls (rerolls used
+-- this build phase), Tray1 to Tray<TRAY_SLOTS> (a good id, nil = empty). Match state folder: CorePatches (Core
+-- Patches bought this run), CorePatchWave (the wave whose build phase last had one).
 ShopRules.ATTR = table.freeze({
 	Rerolls = "ShopRerolls",
 	Patches = "CorePatches",
 	PatchWave = "CorePatchWave",
 	-- Player: true when this match sells permanent trap unlocks (not the range, training or the tutorial).
 	SellsUnlocks = "ShopSellsUnlocks",
+	-- Player: Barricades they may still place for nothing (a Barricade Bundle), nil for none.
+	FreeBarricades = "FreeBarricades",
 })
 
 function ShopRules.offerAttr(index: number): string
 	return `ShopOffer{index}`
+end
+
+function ShopRules.trayAttr(slot: number): string
+	return `Tray{slot}`
 end
 
 -- Every trap form the shop can offer, in menu order.
@@ -43,6 +52,16 @@ table.sort(pool, function(a, b)
 end)
 ShopRules.POOL = table.freeze(pool)
 
+-- Every good, in menu order.
+local goods: { string } = {}
+for id in Config.GOODS do
+	table.insert(goods, id)
+end
+table.sort(goods, function(a, b)
+	return Config.GOODS[a].order < Config.GOODS[b].order
+end)
+ShopRules.GOODS = table.freeze(goods)
+
 -- The traps a player may buy for good with Cogs at a stall (RequestBuyUnlock): the locked traps, no weapons.
 local unlockable: { string } = {}
 for _, id in UnlockRules.LOCKED do
@@ -52,30 +71,75 @@ for _, id in UnlockRules.LOCKED do
 end
 ShopRules.UNLOCKABLE = table.freeze(unlockable)
 
-function ShopRules.displayName(id: Types.DefenseId): string
-	return Config.DEFENSES[id].displayName
+-- True when `id` is a shop good (Config.GOODS).
+function ShopRules.isGood(id: string): boolean
+	return Config.GOODS[id] ~= nil
 end
 
--- `count` offers of different forms, at random: forms not in `unlocks` and not in `slots`; forms in `avoid` (the
--- offers being rerolled) only fill in when there aren't enough others. Fewer when there aren't enough forms.
+-- A trap form's or good's name.
+function ShopRules.displayName(id: string): string
+	local good = Config.GOODS[id]
+	return if good then good.displayName else Config.DEFENSES[id].displayName
+end
+
+-- Coins the next Core Patch costs after `patches` this run.
+function ShopRules.patchCost(patches: number): number
+	return Config.CORE_PATCH.cost + Config.CORE_PATCH.step * patches
+end
+
+-- Coins offer `id` costs: a trap's rent, a good's price, the Core Patch's after `patches` this run.
+function ShopRules.price(id: string, patches: number): number
+	if id == "CorePatch" then
+		return ShopRules.patchCost(patches)
+	end
+	local good = Config.GOODS[id]
+	return if good then good.cost else Config.SHOP_RENT_COST
+end
+
+-- `count` offers, at random: each a good with Config.SHOP_GOOD_CHANCE (the Core Patch only when `coreHurt`), else a
+-- trap form not in `unlocks` and not in `slots`; all different, falling back on the other kind when one runs out.
+-- Offers in `avoid` (the ones being rerolled) only fill in when there aren't enough others. Fewer when there
+-- aren't enough of either.
 function ShopRules.roll(
 	avoid: { string },
 	unlocks: { string },
 	slots: { [number]: Types.DefenseId },
 	count: number,
-	random: Random
-): { Types.DefenseId }
-	local fresh, avoided = {}, {}
-	for _, id in pool do
-		if not UnlockRules.has(unlocks, id) and not LoadoutRules.slotOf(slots, id) then
-			table.insert(if table.find(avoid, id) then avoided else fresh, id)
+	random: Random,
+	coreHurt: boolean
+): { string }
+	local function lists(candidates: { string }, allowed: (string) -> boolean): { { string } }
+		local fresh, avoided = {}, {}
+		for _, id in candidates do
+			if allowed(id) then
+				table.insert(if table.find(avoid, id) then avoided else fresh, id)
+			end
 		end
+		return { fresh, avoided }
 	end
-	local offers: { Types.DefenseId } = {}
-	for _, list in { fresh, avoided } do
-		while #offers < count and #list > 0 do
-			table.insert(offers, table.remove(list, random:NextInteger(1, #list)) :: string)
+	local traps = lists(pool, function(id)
+		return not UnlockRules.has(unlocks, id) and not LoadoutRules.slotOf(slots, id)
+	end)
+	local wares = lists(goods, function(id)
+		return id ~= "CorePatch" or coreHurt
+	end)
+	local function draw(from: { { string } }): string?
+		for _, list in from do
+			if #list > 0 then
+				return table.remove(list, random:NextInteger(1, #list))
+			end
 		end
+		return nil
+	end
+	local offers: { string } = {}
+	while #offers < count do
+		local id = if random:NextNumber() < Config.SHOP_GOOD_CHANCE
+			then draw(wares) or draw(traps)
+			else draw(traps) or draw(wares)
+		if not id then
+			break
+		end
+		table.insert(offers, id)
 	end
 	return offers
 end
@@ -89,7 +153,7 @@ function ShopRules.rentProblem(
 	open: number,
 	coins: number
 ): RentProblem?
-	if offer == nil then
+	if offer == nil or not Config.DEFENSES[offer] then
 		return "Sold" :: RentProblem
 	elseif LoadoutRules.slotOf(slots, offer) then
 		return "InLoadout" :: RentProblem
@@ -105,11 +169,6 @@ end
 -- one already used.
 function ShopRules.rerollCost(rerolls: number): number
 	return Config.SHOP_REROLL_COST + Config.SHOP_REROLL_STEP * rerolls
-end
-
--- Coins the next Core Patch costs after `patches` this run.
-function ShopRules.patchCost(patches: number): number
-	return Config.CORE_PATCH.cost + Config.CORE_PATCH.step * patches
 end
 
 -- Why the team can't buy a Core Patch in wave `wave`'s build phase (`patchWave`: the wave of the last one, `hp` of
@@ -132,17 +191,80 @@ function ShopRules.patchProblem(
 	return nil
 end
 
--- The offers in a player's attributes: offer index -> defense id, rented or missing ones left out.
-function ShopRules.readOffers(attributes: { [string]: unknown }): { [number]: Types.DefenseId }
+-- The first empty tray slot, or nil when it's full.
+function ShopRules.freeTraySlot(tray: { [number]: string }): number?
+	for slot = 1, Config.TRAY_SLOTS do
+		if not tray[slot] then
+			return slot
+		end
+	end
+	return nil
+end
+
+-- Why good offer `offer` (nil = already bought) can't be bought into `tray` with `coins`, or nil when it can. The
+-- Core Patch asks patchProblem with the rest (`wave`, `patchWave`, `hp`, `maxHp`, `patches`).
+function ShopRules.goodProblem(
+	offer: string?,
+	tray: { [number]: string },
+	coins: number,
+	wave: number,
+	patchWave: number?,
+	hp: number,
+	maxHp: number,
+	patches: number
+): GoodProblem?
+	if offer == nil or not Config.GOODS[offer] then
+		return "Sold" :: GoodProblem
+	elseif offer == "CorePatch" then
+		return ShopRules.patchProblem(wave, patchWave, hp, maxHp, coins, patches)
+	elseif ShopRules.freeTraySlot(tray) == nil then
+		return "TrayFull" :: GoodProblem
+	elseif coins < Config.GOODS[offer].cost then
+		return "TooPoor" :: GoodProblem
+	end
+	return nil
+end
+
+-- Why `good` (nil = an empty slot) can't be used now by a player at `hp` of `maxHp` with `repairable` of their
+-- defenses damaged or broken, or nil when it can.
+function ShopRules.useProblem(good: string?, hp: number, maxHp: number, repairable: number): UseProblem?
+	local stats = if good then Config.GOODS[good] else nil
+	if not stats or stats.kind == "Patch" then
+		return "Empty" :: UseProblem
+	elseif stats.heal and hp >= maxHp then
+		return "FullHp" :: UseProblem
+	elseif good == "RepairKit" and repairable <= 0 then
+		return "NothingToRepair" :: UseProblem
+	end
+	return nil
+end
+
+-- The offers in a player's attributes: offer index -> defense or good id, bought or missing ones left out.
+function ShopRules.readOffers(attributes: { [string]: unknown }): { [number]: string }
 	local offers = {}
 	for index = 1, Config.SHOP_OFFERS do
 		local id = attributes[ShopRules.offerAttr(index)]
-		local stats = if typeof(id) == "string" then Config.DEFENSES[id] else nil
-		if stats and not stats.always then
-			offers[index] = id :: string
+		if typeof(id) ~= "string" then
+			continue
+		end
+		local stats = Config.DEFENSES[id]
+		if (stats and not stats.always) or Config.GOODS[id] then
+			offers[index] = id
 		end
 	end
 	return offers
+end
+
+-- The tray in a player's attributes: slot -> good id, empty slots left out.
+function ShopRules.readTray(attributes: { [string]: unknown }): { [number]: string }
+	local tray = {}
+	for slot = 1, Config.TRAY_SLOTS do
+		local id = attributes[ShopRules.trayAttr(slot)]
+		if typeof(id) == "string" and Config.GOODS[id] and Config.GOODS[id].kind ~= "Patch" then
+			tray[slot] = id
+		end
+	end
+	return tray
 end
 
 return ShopRules

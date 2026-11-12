@@ -22,7 +22,8 @@
 -- falls over (Broken): off, no body, no route block, no upgrades, until a repair (`repair`, RequestRepairDefense:
 -- paid up front, HP climbs back over BuildRules.repairTime; a broken one stands up when it ends, unless a closed
 -- one would now seal every route, which refunds it; `repairAll` fixes all of a player's own at once, the Repair All
--- product). When a build phase starts, `restore` raises standing ones
+-- product, or for nothing with the shop's Repair Kit). A Barricade Bundle (`giveFreeBarricades`) makes a player's
+-- next Barricades free (ShopRules.ATTR.FreeBarricades). When a build phase starts, `restore` raises standing ones
 -- to Config.DEFENSE_RESTORE of their max HP.
 -- Breakable blocking ones that stand are `walls`, which stop walking enemies. Every Config.AURA_TICK the Jamming auras
 -- over each defense (EnemyService.cooldownAt) set its "Jamming" cooldown modifier (Jam for clients).
@@ -58,6 +59,7 @@ local RouteService = require(script.Parent.RouteService)
 local StatsService = require(script.Parent.StatsService)
 local SurfaceService = require(script.Parent.SurfaceService)
 local Types = require(ReplicatedStorage.Shared.Types)
+local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local WeaponService = require(ServerScriptService.Common.WeaponService)
@@ -105,6 +107,29 @@ local wallList: { Types.DefenseBody }? = nil
 -- `missing`: the HP it had to climb back.
 type Repair = { player: Player, cost: number, missing: number, endsAt: number, rate: number, carry: number }
 local repairs: { [Model]: Repair } = {}
+-- UserId -> Barricades that player may still place for nothing (kept through a rejoin).
+local freeBarricades: { [number]: number } = {}
+
+local function showFree(player: Player)
+	local count = freeBarricades[player.UserId]
+	player:SetAttribute(ShopRules.ATTR.FreeBarricades, if count and count > 0 then count else nil)
+end
+
+-- Whether `player` places `id` for nothing now (a Barricade Bundle).
+local function freeFor(player: Player, id: Types.DefenseId): boolean
+	return id == "Barricade" and (freeBarricades[player.UserId] or 0) > 0
+end
+
+-- Lets `player` place `count` more Barricades for nothing.
+function DefenseService.giveFreeBarricades(player: Player, count: number)
+	freeBarricades[player.UserId] = (freeBarricades[player.UserId] or 0) + count
+	showFree(player)
+end
+
+-- Shows `player` the free Barricades they still have (on joining or rejoining).
+function DefenseService.showFree(player: Player)
+	showFree(player)
+end
 
 -- Its stats at `tier` (default its own) with its Specs (`specs`, default its own).
 local function statsOf(defense: Model, tier: number?, specs: unknown?): Types.DefenseStats?
@@ -173,6 +198,7 @@ function DefenseService.place(
 	if not stats or not position or not (free or stats.always or LoadoutService.hasTrap(player, id)) then
 		return nil
 	end
+	local gift = not free and freeFor(player, id)
 	local problem = BuildRules.canPlace(
 		grids,
 		occupied,
@@ -180,7 +206,7 @@ function DefenseService.place(
 		gridIndex,
 		x,
 		z,
-		if free then math.huge else EconomyService.get(player),
+		if free or gift then math.huge else EconomyService.get(player),
 		if free then nil else position
 	)
 	local grid = grids[gridIndex]
@@ -217,10 +243,15 @@ function DefenseService.place(
 		problem
 		or not (
 			free
+			or gift
 			or EconomyService.spend(player, stats.cost, Enum.AnalyticsEconomyTransactionType.Gameplay, `Place:{id}`)
 		)
 	then
 		return nil
+	end
+	if gift then
+		freeBarricades[player.UserId] -= 1
+		showFree(player)
 	end
 	local zone = DefenseRules.zone(grid, stats, x, z, rotation, groundAt)
 	local defense = DefenseModel.build(id, stats, cframe, size, zone, Cosmetics.skin(player, id))
@@ -231,7 +262,7 @@ function DefenseService.place(
 	defense:SetAttribute(ATTR.X, x)
 	defense:SetAttribute(ATTR.Z, z)
 	defense:SetAttribute(ATTR.Rotation, rotation)
-	defense:SetAttribute(ATTR.Spent, stats.cost)
+	defense:SetAttribute(ATTR.Spent, if gift then 0 else stats.cost)
 	-- Combat-built ones never sell for all they cost.
 	defense:SetAttribute(ATTR.Fresh, if free or not inBuildPhase(player) then nil else true)
 	defense:SetAttribute(ATTR.Tier, tier)
@@ -296,7 +327,7 @@ function DefenseService.placeLine(
 	local count = 0
 	RouteService.batch(function()
 		for _, cell in cells do
-			if EconomyService.get(player) < stats.cost then
+			if EconomyService.get(player) < stats.cost and not freeFor(player, id) then
 				break
 			elseif DefenseService.place(player, id, gridIndex, cell[1], cell[2], rotation) then
 				count += 1
@@ -787,7 +818,7 @@ end
 -- Starts repairing `defense` (anyone's) for `player`, paid up front (BuildRules.repairCost): its HP climbs back to full over
 -- BuildRules.repairTime. Refused when it is whole or already repairing, or when it is a broken closed blocking one
 -- that would seal every route standing again. True when started.
-function DefenseService.repair(player: Player, defense: Model): boolean
+function DefenseService.repair(player: Player, defense: Model, free: boolean?): boolean
 	if not placed[defense] or repairs[defense] or selling[defense] then
 		return false
 	end
@@ -802,7 +833,7 @@ function DefenseService.repair(player: Player, defense: Model): boolean
 		return false
 	end
 	local id = defense:GetAttribute(ATTR.Defense) :: string
-	local cost = BuildRules.repairCost(defense:GetAttribute(ATTR.Spent) :: number, hp, maxHp)
+	local cost = if free then 0 else BuildRules.repairCost(defense:GetAttribute(ATTR.Spent) :: number, hp, maxHp)
 	if
 		cost > 0
 		and not EconomyService.spend(player, cost, Enum.AnalyticsEconomyTransactionType.Gameplay, `Repair:{id}`)
@@ -867,10 +898,11 @@ function DefenseService.repairAllCost(player: Player): (number, number)
 end
 
 -- Repair All (a product): starts a repair on each of `player`'s own defenses they can pay for, cheapest first
--- (coins still paid), then finishes every repair they paid for on their own at once. Returns how many it fixed.
-function DefenseService.repairAll(player: Player): number
+-- (coins still paid; none with `free`, the Repair Kit), then finishes every repair they paid for on their own at
+-- once. Returns how many it fixed.
+function DefenseService.repairAll(player: Player, free: boolean?): number
 	for _, entry in repairable(player) do
-		DefenseService.repair(player, entry.defense)
+		DefenseService.repair(player, entry.defense, free)
 	end
 	local fixed = 0
 	for defense, repair in table.clone(repairs) do

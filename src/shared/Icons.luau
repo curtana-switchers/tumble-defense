@@ -121,6 +121,13 @@ export type Kind =
 	| "Assist"
 	| "Down"
 	| "Hurt"
+	-- Shop goods (Config.GOODS `icon`).
+	| "Draught"
+	| "Swiftness"
+	| "Strength"
+	| "IronSkin"
+	| "RepairKit"
+	| "BarricadeBundle"
 
 export type Tag = {
 	frame: Frame,
@@ -253,6 +260,20 @@ local function star(color: Color3): { Shape }
 		)
 	end
 	return shapes
+end
+
+-- The shop goods' colours: brews, the toolbox, rope and a glass glint.
+local DRAUGHT = Color3.fromRGB(215, 70, 70)
+local SWIFT = Color3.fromRGB(90, 190, 110)
+local STRENGTH = Color3.fromRGB(235, 140, 50)
+local KIT_RED = Color3.fromRGB(190, 70, 55)
+local ROPE = Color3.fromRGB(226, 204, 150)
+local CORK = Color3.fromRGB(150, 100, 60)
+local GLINT = Color3.fromRGB(255, 245, 230)
+
+-- A potion bottle's cork and neck, over a body drawn after it.
+local function bottleTop(): { Shape }
+	return { s(0.5, 0.12, 0.24, 0.12, CORK, 0.25), s(0.5, 0.25, 0.18, 0.18, Color3.fromRGB(205, 225, 235), 0.1) }
 end
 
 local function join(...: { Shape }): { Shape }
@@ -1211,6 +1232,66 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			s(0.44, 0.8, 0.09, 0.17, COLOR.Brass, 0.4, 30),
 		},
 		details = { s(0.36, 0.52, 0.08, 0.42, COLOR.Coin), s(0.36, 0.44, 0.28, 0.08, COLOR.Coin) },
+	},
+	-- Shop goods (Config.GOODS). Potions: a corked bottle of a coloured brew with a mark on it.
+	-- A round red flask with a cream cross (Healing Draught).
+	Draught = {
+		filled = join(bottleTop(), { circle(0.5, 0.62, 0.66, DRAUGHT) }),
+		details = {
+			s(0.5, 0.64, 0.3, 0.09, COLOR.Cream, 0.3),
+			s(0.5, 0.64, 0.09, 0.3, COLOR.Cream, 0.3),
+			circle(0.34, 0.5, 0.1, GLINT),
+		},
+	},
+	-- A tall green vial with a cream chevron (Swiftness).
+	Swiftness = {
+		filled = join(bottleTop(), { s(0.5, 0.6, 0.42, 0.66, SWIFT, 0.35) }),
+		details = {
+			s(0.5, 0.56, 0.08, 0.2, COLOR.Cream, 0.4, -40),
+			s(0.5, 0.68, 0.08, 0.2, COLOR.Cream, 0.4, 40),
+			s(0.38, 0.5, 0.06, 0.24, GLINT, 0.5),
+		},
+	},
+	-- A round orange flask with a cream bolt (Strength).
+	Strength = {
+		filled = join(bottleTop(), { circle(0.5, 0.62, 0.66, STRENGTH) }),
+		details = join(bolt(0.52, 0.64, 0.6, COLOR.Cream), { circle(0.34, 0.5, 0.1, GLINT) }),
+	},
+	-- A square steel-blue bottle with a blue shield (Iron Skin).
+	IronSkin = {
+		filled = join(bottleTop(), { s(0.5, 0.62, 0.6, 0.58, STEEL, 0.18) }),
+		details = {
+			s(0.5, 0.6, 0.28, 0.2, COLOR.Blue, 0.2),
+			s(0.5, 0.68, 0.2, 0.2, COLOR.Blue, 0.15, 45),
+			s(0.32, 0.56, 0.06, 0.3, GLINT, 0.5),
+		},
+	},
+	-- A red toolbox with a steel handle and a brass clasp (Repair Kit).
+	RepairKit = {
+		filled = {
+			s(0.5, 0.3, 0.38, 0.1, STEEL_DARK, 0.3),
+			s(0.34, 0.37, 0.08, 0.16, STEEL_DARK, 0.3),
+			s(0.66, 0.37, 0.08, 0.16, STEEL_DARK, 0.3),
+			s(0.5, 0.64, 0.86, 0.5, KIT_RED, 0.14),
+		},
+		details = {
+			s(0.5, 0.52, 0.86, 0.05, COLOR.Ink),
+			s(0.5, 0.54, 0.16, 0.12, COLOR.Coin, 0.2),
+		},
+	},
+	-- Three planks tied with rope (Barricade Bundle).
+	BarricadeBundle = {
+		filled = {
+			s(0.5, 0.32, 0.86, 0.17, PLANK, 0.25),
+			s(0.5, 0.52, 0.86, 0.17, PLANK, 0.25),
+			s(0.5, 0.72, 0.86, 0.17, PLANK, 0.25),
+		},
+		details = {
+			s(0.3, 0.52, 0.08, 0.6, ROPE, 0.3),
+			s(0.7, 0.52, 0.08, 0.6, ROPE, 0.3),
+			s(0.62, 0.32, 0.12, 0.04, POST),
+			s(0.4, 0.72, 0.12, 0.04, POST),
+		},
 	},
 }
 

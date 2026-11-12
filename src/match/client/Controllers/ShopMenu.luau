@@ -3,15 +3,17 @@
 -- (Components/ShopStall) opens the Offers tab, C or the trap bar's weapon slot (BuildController, `toggleLoadout`)
 -- the Loadout tab, and only near a stall (`addStall`, Config.SHOP_RANGE) in the build phase. The header holds the
 -- two tabs, the player's coins and the X; the loadout bar (LoadoutBar) runs along the bottom, its status pill over it.
--- Offers: this build phase's trap rentals (ShopRules.readOffers, forms the player doesn't own): each card is the
--- form's picture (FormTile, the rent price in a corner, an eye badge: try it this run) with its name on a dark strip
--- across its top and rows of icon tags (Codex) across its bottom: its family and "This run"; short offers (a phone)
--- one row of both. Then the Core Patch (the Core icon over its price: once a build phase for the team,
--- ShopRules.patchProblem; RequestCorePatch) and the reroll button (a die over its coin price, rising each time:
--- ShopRules.rerollCost; RequestRerollShop). Tapping an offer starts a rental: the open slots wiggle and tapping one
+-- Offers: this build phase's offers (ShopRules.readOffers), each a trap rental (a form the player doesn't own) or a
+-- good (Config.GOODS: a potion or kit for the tray, or the team's Core Patch): each card is its picture (FormTile,
+-- the price in a corner, an eye badge on a rental: try it this run) with its name on a dark strip across its top
+-- and rows of icon tags (Codex) across its bottom: a rental's family and "This run", a good's kind and where it
+-- goes; short offers (a phone) one row of both. Then the reroll button (a die over its coin price, rising each
+-- time: ShopRules.rerollCost; RequestRerollShop). Tapping a rental starts it: the open slots wiggle and tapping one
 -- rents the form into it for the run (RequestRentOffer, ShopRules.rentProblem); tapping the offer again cancels.
 -- Where the match sells unlocks the tap asks first (ConfirmBox): rent it, or unlock it for good with Cogs into the
--- loadout (RequestBuyUnlock); the header shows the Cogs.
+-- loadout (RequestBuyUnlock); the header shows the Cogs. Tapping a good buys it (RequestBuyGood,
+-- ShopRules.goodProblem): a potion or kit flies into the tray (BuildController's trap bar, keys 7-8), the Core
+-- Patch heals the Core at once (once a build phase for the team).
 -- Loadout: swaps the weapon and traps (LoadoutSwap: Traps and Weapons subtabs, details on hover or tap, drag onto a
 -- slot or tap a slot then a form) for LoadoutRules.swapCost coins; tapping a locked trap asks to unlock it for good
 -- with Cogs (same confirm, RequestBuyUnlock; elsewhere a toast sends to the lobby), the cost on the bar's status pill; tapping a
@@ -55,7 +57,7 @@ local REROLL_WIDTH = 96
 -- The die on the reroll button at most, and the price line under it.
 local DICE_MAX = 36
 local REROLL_LINE = 22
--- Extra room between the offers and the Core Patch and reroll columns.
+-- Extra room between the offers and the reroll column.
 local COLUMN_SPACER = 12
 -- Offer buttons are this tall at most (they share the room left between the header and the bar).
 local OFFER_MAX = 130
@@ -78,7 +80,7 @@ local OFF_TEXT = 0.45
 
 local ShopMenu = {}
 
--- Opened; a rental, reroll or Core Patch sent; one refused for lack of coins.
+-- Opened; a rental, good or reroll sent; one refused for lack of coins.
 export type ShopEvent = "Open" | "Buy" | "Reroll" | "Refused"
 export type Tab = "Offers" | "Loadout"
 type Listener = (at: BasePart, event: ShopEvent) -> ()
@@ -106,9 +108,15 @@ end
 -- An icon tag on an offer: its icon (none: text alone), text and colour (default cream).
 type Tag = { icon: Icons.Kind?, text: string, color: Color3? }
 
--- An offer's tag rows (its price is on its picture), top to bottom: full, its family over "This run"; `compact`,
--- one row of both, the family as its icon.
+-- An offer's tag rows (its price is on its picture), top to bottom: full, a rental's family over "This run" (a
+-- good's kind over where it goes); `compact`, one row of both, a rental's family as its icon.
 local function tagsFor(id: string, compact: boolean): { { Tag } }
+	local good = Config.GOODS[id]
+	if good then
+		local kind: Tag = { text = good.kind }
+		local term: Tag = { text = if good.kind == "Patch" then "Whole team" else "To tray", color = COLOR.Brass }
+		return if compact then { { term } } else { { kind }, { term } }
+	end
 	local family = Config.DEFENSES[id].family
 	local familyIcon: Icons.Kind? = Icons.family(family)
 	local term: Tag = { text = "This run", color = COLOR.Brass }
@@ -120,9 +128,9 @@ end
 
 export type Offer = {
 	button: TextButton,
-	-- Shows trap form `item` (nil: rented, `name` alone) with `rows` of tags, the eye badge on a `preview`; faded unless
-	-- `usable`.
-	set: (item: string?, name: string, rows: { { Tag } }, preview: boolean, usable: boolean) -> (),
+	-- Shows trap form or good `item` (nil: bought, `name` alone) at `price` coins with `rows` of tags, the eye badge
+	-- on a `preview`; faded unless `usable`.
+	set: (item: string?, name: string, rows: { { Tag } }, preview: boolean, usable: boolean, price: number?) -> (),
 	-- Room for `rows` rows of tags.
 	layout: (rows: number) -> (),
 }
@@ -192,8 +200,14 @@ local function makeOffer(panel: Instance, name: string): Offer
 			tags[row][column] = tag
 		end
 	end
-	local function set(item: string?, nameText: string, rows: { { Tag } }, preview: boolean, usable: boolean)
-		local price = if item then Config.SHOP_RENT_COST else nil
+	local function set(
+		item: string?,
+		nameText: string,
+		rows: { { Tag } },
+		preview: boolean,
+		usable: boolean,
+		price: number?
+	)
 		tile.set(item, {
 			preview = preview,
 			price = if price then { icon = "Coin", text = tostring(price) } else nil,
@@ -325,7 +339,7 @@ function ShopMenu.start()
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	local rentOffer = Remotes.get("RequestRentOffer")
 	local reroll = Remotes.get("RequestRerollShop")
-	local corePatch = Remotes.get("RequestCorePatch")
+	local buyGood = Remotes.get("RequestBuyGood")
 	local sandbox = state:GetAttribute(MatchRules.ATTR.Sandbox) == true
 	-- Swaps cost nothing in the sandbox and in training.
 	local free = sandbox or state:GetAttribute(MatchRules.ATTR.Training) == true
@@ -472,6 +486,42 @@ function ShopMenu.start()
 
 	local layout: () -> () = function() end
 
+	-- Why good offer `offer` can't be bought now (ShopRules.goodProblem), and its price.
+	local function goodState(offer: string?): (ShopRules.GoodProblem?, number)
+		local attributes = player:GetAttributes()
+		local patches = state:GetAttribute(ShopRules.ATTR.Patches) :: number? or 0
+		local problem: ShopRules.GoodProblem? = ShopRules.goodProblem(
+			offer,
+			ShopRules.readTray(attributes),
+			attributes[BuildRules.ATTR.Coins] :: number? or 0,
+			state:GetAttribute(MatchRules.ATTR.Wave) :: number? or 0,
+			state:GetAttribute(ShopRules.ATTR.PatchWave) :: number?,
+			state:GetAttribute(MatchRules.ATTR.CoreHp) :: number? or 0,
+			state:GetAttribute(MatchRules.ATTR.CoreMaxHp) :: number? or 0,
+			patches
+		)
+		return problem, if offer then ShopRules.price(offer, patches) else 0
+	end
+	-- Buys good offer `index`: a potion or kit into the tray, the Core Patch on the Core.
+	local function buyIt(index: number, offer: string)
+		local problem, cost = goodState(offer)
+		if problem == "Sold" then
+			deny("Already bought")
+		elseif problem == "TrayFull" then
+			deny("Your tray is full · use something first")
+		elseif problem == "Patched" then
+			deny("The Core was patched this build phase")
+		elseif problem == "FullHp" then
+			deny("The Core is at full HP")
+		elseif problem == "TooPoor" then
+			short(cost)
+		else
+			buyGood:FireServer(index)
+			Sounds.play("ShopBuy")
+			emit("Buy")
+		end
+	end
+
 	for index = 1, Config.SHOP_OFFERS do
 		local item = makeOffer(panel, `Offer{index}`)
 		-- Waits for a slot to rent into; a second tap on the same offer cancels.
@@ -483,7 +533,7 @@ function ShopMenu.start()
 			local attributes = player:GetAttributes()
 			local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
 			if not ShopRules.readOffers(attributes)[index] then
-				deny("Already rented")
+				deny("Already bought")
 			elseif coins < Config.SHOP_RENT_COST then
 				short(Config.SHOP_RENT_COST)
 			else
@@ -495,6 +545,11 @@ function ShopMenu.start()
 			local attributes = player:GetAttributes()
 			local offer = ShopRules.readOffers(attributes)[index]
 			local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
+			if offer and ShopRules.isGood(offer) then
+				renting = nil
+				buyIt(index, offer)
+				return
+			end
 			if
 				renting == index
 				or not offer
@@ -508,56 +563,6 @@ function ShopMenu.start()
 		end)
 		offerItems[index] = item
 	end
-
-	-- The Core Patch: the Core icon over its price.
-	local patchButton = Ui.button(panel, "CorePatch")
-	local patchIcon = Icons.make(patchButton, "Core", DICE_MAX)
-	local patchPrice = Icons.tag(patchButton, "Price", "Body")
-	patchPrice.frame.AnchorPoint = Vector2.new(0.5, 1)
-	patchPrice.frame.Position = UDim2.new(0.5, 0, 1, -2)
-	local function patchState(): (ShopRules.PatchProblem?, number)
-		local patches = state:GetAttribute(ShopRules.ATTR.Patches) :: number? or 0
-		local wave = state:GetAttribute(MatchRules.ATTR.Wave) :: number? or 0
-		local problem: ShopRules.PatchProblem? = ShopRules.patchProblem(
-			wave,
-			state:GetAttribute(ShopRules.ATTR.PatchWave) :: number?,
-			state:GetAttribute(MatchRules.ATTR.CoreHp) :: number? or 0,
-			state:GetAttribute(MatchRules.ATTR.CoreMaxHp) :: number? or 0,
-			player:GetAttribute(BuildRules.ATTR.Coins) :: number? or 0,
-			patches
-		)
-		return problem, ShopRules.patchCost(patches)
-	end
-	IconTips.hold(patchButton, function()
-		local problem, cost = patchState()
-		return {
-			icon = "Core",
-			title = "Core Patch",
-			lines = {
-				{ text = `Restores {Config.CORE_PATCH.hp} Core HP` },
-				{ text = `{cost} coins · {Config.CORE_PATCH.step} more each one this run`, color = COLOR.Coin },
-				{
-					text = if problem == "Patched"
-						then "Already patched this build phase"
-						else "Once a build phase, for the whole team",
-				},
-			},
-		}
-	end, true)
-	patchButton.Activated:Connect(function()
-		local problem, cost = patchState()
-		if problem == "Patched" then
-			deny("The Core was patched this build phase")
-		elseif problem == "FullHp" then
-			deny("The Core is at full HP")
-		elseif problem == "TooPoor" then
-			short(cost)
-		else
-			corePatch:FireServer()
-			Sounds.play("ShopBuy")
-			emit("Buy")
-		end
-	end)
 
 	local rerollButton = Ui.button(panel, "Reroll")
 	local dice = Icons.make(rerollButton, "Dice", DICE_MAX)
@@ -601,7 +606,6 @@ function ShopMenu.start()
 			item.button.Visible = offers
 		end
 		rerollButton.Visible = offers
-		patchButton.Visible = offers
 		layout()
 		swap.setVisible(not offers)
 		if not offers then
@@ -629,24 +633,20 @@ function ShopMenu.start()
 		local offerHeight = math.min(OFFER_MAX, body)
 		local y = top + math.floor((body - offerHeight) / 2)
 		compact = offerHeight < COMPACT_BELOW
-		local x = width - Ui.PAD - 2 * REROLL_WIDTH - Ui.GAP
-		-- placeInRow insets by PAD: the offers end a gap and a spacer before the columns (Core Patch, reroll).
+		local x = width - Ui.PAD - REROLL_WIDTH
+		-- placeInRow insets by PAD: the offers end a gap and a spacer before the reroll column.
 		local offersWidth = x - Ui.GAP - COLUMN_SPACER + Ui.PAD
 		for index, item in offerItems do
 			Ui.placeInRow(item.button, offersWidth, index, Config.SHOP_OFFERS, y, offerHeight)
 			item.layout(if compact then 1 else 2)
 		end
 		local iconSize = math.min(DICE_MAX, offerHeight - REROLL_LINE - 8)
-		local function column(button: GuiObject, picture: GuiObject, index: number)
-			button.Position = UDim2.fromOffset(x + (index - 1) * (REROLL_WIDTH + Ui.GAP), y)
-			button.Size = UDim2.fromOffset(REROLL_WIDTH, offerHeight)
-			picture.Size = UDim2.fromOffset(iconSize, iconSize)
-			-- Centred in the button, but kept above the price line.
-			local middle = math.min(offerHeight / 2, offerHeight - REROLL_LINE - 4 - iconSize / 2)
-			picture.Position = UDim2.new(0.5, 0, 0, middle)
-		end
-		column(patchButton, patchIcon, 1)
-		column(rerollButton, dice, 2)
+		rerollButton.Position = UDim2.fromOffset(x, y)
+		rerollButton.Size = UDim2.fromOffset(REROLL_WIDTH, offerHeight)
+		dice.Size = UDim2.fromOffset(iconSize, iconSize)
+		-- Centred in the button, but kept above the price line.
+		local middle = math.min(offerHeight / 2, offerHeight - REROLL_LINE - 4 - iconSize / 2)
+		dice.Position = UDim2.new(0.5, 0, 0, middle)
 	end
 	Ui.fullScreen(panel, function(fill)
 		size = fill
@@ -707,15 +707,25 @@ function ShopMenu.start()
 		for index, item in offerItems do
 			local offer = offers[index]
 			if not offer then
-				item.set(nil, "Rented", {}, false, false)
+				item.set(nil, "Bought", {}, false, false)
 				continue
+			end
+			local good = ShopRules.isGood(offer)
+			local usable, price
+			if good then
+				local problem, cost = goodState(offer)
+				usable, price = problem == nil and renting == nil, cost
+			else
+				usable = coins >= Config.SHOP_RENT_COST and (renting == nil or renting == index)
+				price = Config.SHOP_RENT_COST
 			end
 			item.set(
 				offer,
 				ShopRules.displayName(offer),
 				tagsFor(offer, compact),
-				not UnlockRules.has(unlocks, offer),
-				coins >= Config.SHOP_RENT_COST and (renting == nil or renting == index)
+				not good and not UnlockRules.has(unlocks, offer),
+				usable,
+				price
 			)
 			Ui.highlight(item.button, renting == index)
 		end
@@ -732,16 +742,11 @@ function ShopMenu.start()
 			slots = slots,
 			status = if pick
 				then `Tap a slot for {ShopRules.displayName(pick)} · it stays there this run`
-				else "Rent a trap you don't own for this run · tap it, then a slot",
+				else "Rent a trap for this run, or buy a potion or kit for your tray",
 			warn = false,
 			wiggle = wiggle,
 			closed = closed,
 		})
-
-		local patchProblem, patchCost = patchState()
-		patchPrice.set("Coin", tostring(patchCost))
-		patchPrice.label.TextColor3 = COLOR.Coin
-		Ui.paint(patchButton, if patchProblem then COLOR.Off else COLOR.Good, patchProblem == nil)
 
 		local cost = ShopRules.rerollCost(attributes[ShopRules.ATTR.Rerolls] :: number? or 0)
 		rerollPrice.set("Coin", tostring(cost))

@@ -966,6 +966,7 @@ function MatchService.start(setup: Types.MatchSetup, ownSetup: ((Player) -> Type
 		wave = function()
 			return match.wave
 		end,
+		canUse = canManage,
 	})
 	EnemyService.start(match.arena, MapService.getPits(match.arena), min, max, onReachedCore)
 	RouteService.start(match.arena)

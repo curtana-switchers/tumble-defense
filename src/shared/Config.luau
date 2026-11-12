@@ -24,7 +24,8 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestEmote = { perSecond = 2, burst = 4 },
 	RequestRentOffer = { perSecond = 3, burst = 5 },
 	RequestRerollShop = { perSecond = 2, burst = 3 },
-	RequestCorePatch = { perSecond = 2, burst = 3 },
+	RequestBuyGood = { perSecond = 3, burst = 5 },
+	RequestUseGood = { perSecond = 3, burst = 5 },
 	RequestPickPerk = { perSecond = 2, burst = 3 },
 	RequestUnlockForm = { perSecond = 1, burst = 3 },
 	RequestBuyUnlock = { perSecond = 1, burst = 3 },
@@ -3817,6 +3818,88 @@ Config.SHOP_REROLL_COST = 50
 Config.SHOP_REROLL_STEP = 25
 Config.SHOP_RANGE = 14
 Config.CORE_PATCH = table.freeze({ hp = 5, cost = 100, step = 75 })
+-- Goods (ShopRules, user 2026-11-11): any of the shop's SHOP_OFFERS cards may be a good instead of a trap rental,
+-- each with SHOP_GOOD_CHANCE (different goods on one roll; the Core Patch only while the Core is hurt). Potions and
+-- kits go into the player's tray (TRAY_SLOTS slots, keys 7-8, tappable on the trap bar) and are used from there any
+-- time in the run, also in combat. The Core Patch is used on buying, for the whole team (CORE_PATCH). A potion's
+-- `heal` restores HP, its `buff` lasts `seconds` (BuffService, so the strongest of a kind wins). RepairKit repairs
+-- every damaged or broken defense of the player's at once, for nothing; BarricadeBundle makes their next
+-- `barricades` Barricades free. `cost` in coins (CorePatch's comes from CORE_PATCH). Provisional.
+Config.SHOP_GOOD_CHANCE = 0.4
+Config.TRAY_SLOTS = 2
+Config.GOODS = table.freeze((function()
+	local goods: { [string]: Types.Good } = {
+		HealingDraught = {
+			displayName = "Healing Draught",
+			kind = "Potion",
+			order = 1,
+			icon = "Draught",
+			color = Color3.fromRGB(215, 70, 70),
+			cost = 50,
+			heal = 50,
+			text = "Restores 50 HP",
+		},
+		Swiftness = {
+			displayName = "Swiftness",
+			kind = "Potion",
+			order = 2,
+			icon = "Swiftness",
+			color = Color3.fromRGB(90, 190, 110),
+			cost = 50,
+			buff = { kind = "Speed", value = 1.3, seconds = 30 },
+			text = "30% faster for 30s",
+		},
+		Strength = {
+			displayName = "Strength",
+			kind = "Potion",
+			order = 3,
+			icon = "Strength",
+			color = Color3.fromRGB(235, 140, 50),
+			cost = 70,
+			buff = { kind = "Damage", value = 1.3, seconds = 30 },
+			text = "30% more weapon damage for 30s",
+		},
+		IronSkin = {
+			displayName = "Iron Skin",
+			kind = "Potion",
+			order = 4,
+			icon = "IronSkin",
+			color = Color3.fromRGB(150, 165, 185),
+			cost = 50,
+			buff = { kind = "Resistance", value = 0.4, seconds = 30 },
+			text = "Take 40% less damage for 30s",
+		},
+		RepairKit = {
+			displayName = "Repair Kit",
+			kind = "Kit",
+			order = 5,
+			icon = "RepairKit",
+			color = Color3.fromRGB(190, 70, 55),
+			cost = 90,
+			text = "Repairs all your damaged and broken defenses at once, free",
+		},
+		BarricadeBundle = {
+			displayName = "Barricade Bundle",
+			kind = "Kit",
+			order = 6,
+			icon = "BarricadeBundle",
+			color = Color3.fromRGB(196, 140, 84),
+			cost = 60,
+			barricades = 5,
+			text = "Your next 5 Barricades are free",
+		},
+		CorePatch = {
+			displayName = "Core Patch",
+			kind = "Patch",
+			order = 7,
+			icon = "Core",
+			color = Color3.fromRGB(90, 225, 245),
+			cost = 0,
+			text = `Restores {Config.CORE_PATCH.hp} Core HP for the whole team, once a build phase`,
+		},
+	}
+	return goods
+end)())
 
 -- Robux developer products and game passes (Marketplace): ids only, since Managed Pricing sets the prices
 -- (Products reads them). id 0 = not created yet: faked as bought in Studio, refused live. Nothing random is sold

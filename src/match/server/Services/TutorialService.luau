@@ -170,7 +170,10 @@ local function topUp(player: Player, step: TutorialRules.Step)
 	local need = step.coins or 0
 	if step.id == "Shop" then
 		for _, offer in ShopRules.readOffers(player:GetAttributes()) do
-			need = math.max(need, Config.SHOP_RENT_COST + Config.DEFENSES[offer].cost)
+			local stats = Config.DEFENSES[offer]
+			if stats then
+				need = math.max(need, Config.SHOP_RENT_COST + stats.cost)
+			end
 		end
 	end
 	local short = need - EconomyService.get(player)

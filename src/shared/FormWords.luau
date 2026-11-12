@@ -216,9 +216,19 @@ local function weaponWords(id: Types.WeaponId): Words
 	return { title = stats.displayName, lines = lines }
 end
 
--- Form `id` (a DefenseId or WeaponId) in words, or nil when it's neither.
+-- A shop good in words: what it does, then how it's used.
+local function goodWords(good: Types.Good): Words
+	local how = if good.kind == "Patch"
+		then "Used on buying"
+		else "Goes in your tray: use it any time this run, also in a wave"
+	return { icon = good.icon, title = good.displayName, lines = { good.text, how } }
+end
+
+-- Form `id` (a DefenseId, WeaponId or shop good) in words, or nil when it's none of them.
 function FormWords.of(id: string): Words?
-	if (Config.DEFENSES :: any)[id] then
+	if Config.GOODS[id] then
+		return goodWords(Config.GOODS[id])
+	elseif (Config.DEFENSES :: any)[id] then
 		return defenseWords(id :: any)
 	elseif (Config.WEAPONS :: any)[id] then
 		return weaponWords(id :: any)

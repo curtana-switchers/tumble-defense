@@ -1,7 +1,7 @@
 --!strict
 -- Client only, used by both places: a form's square picture tile (DESIGN: Loadout and shop, Square icons). The
--- tile is the button: a trap's or weapon's model (Thumbnail; initials for one without) filling a square tinted
--- the form's colour, no button frame around it, a trap's thick dark edge showing its surface (bottom floor, left
+-- tile is the button: a trap's or weapon's model (Thumbnail; initials for one without; a shop good's icon,
+-- Config.GOODS) filling a square tinted the form's colour, no button frame around it, a trap's thick dark edge showing its surface (bottom floor, left
 -- wall, top ceiling). Badges sit in fixed corners: top left a key or slot number (brass), top right the local
 -- player's mastery stars (LevelRules.ATTR.Stars) or a mark (an eye on a form the player is trying out: a shop rental, a ✓), bottom left their form
 -- level once past 0 (LevelRules.ATTR.Levels), bottom right a price after its coin or Cog. A faded tile is dimmed, a
@@ -29,6 +29,8 @@ local CORNER = 0.16
 local BADGE = 17
 local OVERHANG = 3
 local LOCK = 0.5
+-- A shop good's icon, as a share of the tile.
+local GOOD_ICON = 0.72
 local DIM = 0.45
 local LOCK_DIM = 0.3
 
@@ -66,7 +68,7 @@ local function statsOf(id: string?): { displayName: string, color: Color3 }?
 	if not id then
 		return nil
 	end
-	return Config.DEFENSES[id] or Config.WEAPONS[id]
+	return Config.DEFENSES[id] or Config.WEAPONS[id] or Config.GOODS[id]
 end
 
 -- "SP" for Spring Pad, "Sn" for Snare.
@@ -158,6 +160,13 @@ function FormTile.new(parent: Instance, name: string): Tile
 	text.Size = UDim2.fromScale(1, 1)
 	text.TextStrokeTransparency = 1
 	text.ZIndex = 2
+	-- A shop good's icon in place of a model.
+	local goodIcon = Icons.make(button, "Core", 24)
+	goodIcon.Position = UDim2.fromScale(0.5, 0.5)
+	goodIcon.Size = UDim2.fromScale(GOOD_ICON, GOOD_ICON)
+	goodIcon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	goodIcon.ZIndex = 2
+	goodIcon.Visible = false
 	local dim = Instance.new("Frame")
 	dim.Name = "Dim"
 	dim.BorderSizePixel = 0
@@ -239,14 +248,20 @@ function FormTile.new(parent: Instance, name: string): Tile
 		end
 		local stats = statsOf(id)
 		local defense = id and Config.DEFENSES[id]
+		local good = id and Config.GOODS[id]
 		local modelled = Thumbnail.has(id)
 		button.BackgroundTransparency = if stats then 0 else 0.4
 		button.BackgroundColor3 = if not stats
 			then COLOR.WoodDark
-			elseif modelled then stats.color:Lerp(COLOR.WoodDark, TILE_DARK)
+			elseif modelled or good then stats.color:Lerp(COLOR.WoodDark, TILE_DARK)
 			else stats.color
 		Thumbnail.show(view, if modelled then id else nil, skin)
-		text.Visible = not modelled
+		text.Visible = not modelled and not good
+		goodIcon.Visible = good ~= nil
+		if good then
+			-- Its parts sit over the tile (Icons.paint stacks them on the icon's ZIndex).
+			Icons.paint(goodIcon, good.icon :: Icons.Kind)
+		end
 		text.TextColor3 = if stats then COLOR.Ink else COLOR.BrassDark
 		edge.Visible = defense ~= nil
 		if defense then

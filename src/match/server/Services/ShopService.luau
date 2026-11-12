@@ -1,41 +1,51 @@
 --!strict
--- Each match player's shop (ShopRules): Config.SHOP_OFFERS trap rentals per build phase (`restock`), set as player
--- attributes (ShopRules.offerAttr, ShopRules.ATTR.Rerolls). At a shop stall in the build phase a player rents an
--- offer into a loadout slot of theirs for the rest of the run (RequestRentOffer, LoadoutService.rent), rerolls the
--- offers (RequestRerollShop, ShopRules.rerollCost rising each time) or buys the team's Core Patch (RequestCorePatch:
--- once a build phase, ShopRules.patchCost rising each one this run; state folder ShopRules.ATTR.Patches/PatchWave),
--- paying coins (EconomyService). No reroll is sold for Robux, and no weapons are sold. At a stall a player may also
--- buy a locked trap for good with Cogs (RequestBuyUnlock, Common.Unlocks: saved in the profile); it goes in their
--- loadout (LoadoutService.equipBought). Not in the range, training or the tutorial (ShopRules.ATTR.SellsUnlocks).
+-- Each match player's shop (ShopRules): Config.SHOP_OFFERS offers per build phase (`restock`), each a trap rental or
+-- a good, set as player attributes (ShopRules.offerAttr, ShopRules.ATTR.Rerolls). At a shop stall in the build phase
+-- a player rents a trap offer into a loadout slot of theirs for the rest of the run (RequestRentOffer,
+-- LoadoutService.rent), buys a good offer (RequestBuyGood: a potion or kit into their tray, ShopRules.trayAttr; the
+-- Core Patch heals the team's Core at once, once a build phase, ShopRules.patchCost rising each one this run; state
+-- folder ShopRules.ATTR.Patches/PatchWave) or rerolls the offers (RequestRerollShop, ShopRules.rerollCost rising
+-- each time), paying coins (EconomyService). Any time they fight or build (Run.canUse), alive, they use a good from
+-- their tray (RequestUseGood, ShopRules.useProblem): a potion heals or buffs (BuffService), the Repair Kit repairs
+-- their defenses for nothing (DefenseService.repairAll), the Barricade Bundle makes their next Barricades free
+-- (DefenseService.giveFreeBarricades). The tray is kept through a rejoin. No reroll is sold for Robux, and no
+-- weapons are sold. At a stall a player may also buy a locked trap for good with Cogs (RequestBuyUnlock,
+-- Common.Unlocks: saved in the profile); it goes in their loadout (LoadoutService.equipBought). Not in the range,
+-- training or the tutorial (ShopRules.ATTR.SellsUnlocks).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local BuffService = require(script.Parent.BuffService)
 local Config = require(ReplicatedStorage.Shared.Config)
+local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
 local LoadoutService = require(script.Parent.LoadoutService)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
-local Types = require(ReplicatedStorage.Shared.Types)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Unlocks = require(ServerScriptService.Common.Unlocks)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 
-type Offers = { [number]: Types.DefenseId }
+type Offers = { [number]: string }
 
 export type Shop = {
-	-- Offer index -> trap form; rented ones are nil.
+	-- Offer index -> trap form or good; bought ones are nil.
 	offers: Offers,
 	rerolls: number,
+	-- Tray slot -> good; empty ones are nil.
+	tray: { [number]: string },
 }
 
--- What the shop needs from the match: the Core's HP and max HP, healing it, and the wave whose build phase it is.
+-- What the shop needs from the match: the Core's HP and max HP, healing it, the wave whose build phase it is, and
+-- whether a player may use a good now (fighting or building, in the match).
 export type Run = {
 	coreHp: () -> number,
 	coreMaxHp: () -> number,
 	healCore: (amount: number) -> (),
 	wave: () -> number,
+	canUse: (player: Player) -> boolean,
 }
 
 local ShopService = {}
@@ -46,6 +56,10 @@ local blind: { [Player]: Offers } = {}
 local random = Random.new()
 -- Set offers instead of random ones (the tutorial match: TutorialService.offers), or nil.
 local curated: ((Player) -> Offers)? = nil
+-- Whether the Core is hurt now (set by `start`), so the Core Patch may be offered.
+local coreHurt: () -> boolean = function()
+	return false
+end
 
 local function publish(player: Player, shop: Shop)
 	for index = 1, Config.SHOP_OFFERS do
@@ -53,15 +67,19 @@ local function publish(player: Player, shop: Shop)
 		player:SetAttribute(ShopRules.offerAttr(index), offer)
 	end
 	player:SetAttribute(ShopRules.ATTR.Rerolls, shop.rerolls)
+	for slot = 1, Config.TRAY_SLOTS do
+		player:SetAttribute(ShopRules.trayAttr(slot), shop.tray[slot])
+	end
 end
 
--- New offers, avoiding the forms in `avoid` where possible.
+-- New offers, avoiding the ones in `avoid` where possible.
 local function roll(player: Player, avoid: { string }): Offers
 	if curated then
 		return curated(player)
 	end
 	local unlocks = UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
-	local offers = ShopRules.roll(avoid, unlocks, LoadoutService.slotsOf(player) or {}, Config.SHOP_OFFERS, random)
+	local offers =
+		ShopRules.roll(avoid, unlocks, LoadoutService.slotsOf(player) or {}, Config.SHOP_OFFERS, random, coreHurt())
 	if Unlocks.of(player) == nil then
 		local waiting = blind[player] ~= nil
 		blind[player] = offers
@@ -72,7 +90,7 @@ local function roll(player: Player, avoid: { string }): Offers
 			local shop = shops[player]
 			local before = blind[player]
 			blind[player] = nil
-			-- Still the same offers (no reroll or new build phase since): roll the ones not rented yet again.
+			-- Still the same offers (no reroll or new build phase since): roll the ones not bought yet again.
 			if shop and before == shop.offers then
 				local fresh = roll(player, {})
 				for index in fresh do
@@ -97,20 +115,24 @@ end
 -- A copy of `player`'s shop (to keep for a rejoin), or nil.
 function ShopService.saved(player: Player): Shop?
 	local shop = shops[player]
-	return if shop then { offers = table.clone(shop.offers), rerolls = shop.rerolls } else nil
+	return if shop
+		then { offers = table.clone(shop.offers), rerolls = shop.rerolls, tray = table.clone(shop.tray) }
+		else nil
 end
 
 -- Gives `player` an empty shop, or the offers and rerolls of the `saved` one they had when `sameBuild` (back in
--- the same build phase); stock it with `restock` otherwise. Call after LoadoutService.add.
+-- the same build phase; its tray in any case); stock it with `restock` otherwise. Call after LoadoutService.add.
 function ShopService.add(player: Player, saved: Shop?, sameBuild: boolean?)
 	if not shops[player] then
 		local shop: Shop = {
 			offers = if saved and sameBuild then table.clone(saved.offers) else {},
 			rerolls = if saved and sameBuild then saved.rerolls else 0,
+			tray = if saved then table.clone(saved.tray) else {},
 		}
 		shops[player] = shop
 		publish(player, shop)
 		player:SetAttribute(ShopRules.ATTR.SellsUnlocks, sellsUnlocks())
+		DefenseService.showFree(player)
 	end
 end
 
@@ -122,6 +144,9 @@ function ShopService.remove(player: Player)
 			player:SetAttribute(ShopRules.offerAttr(index), nil)
 		end
 		player:SetAttribute(ShopRules.ATTR.Rerolls, nil)
+		for slot = 1, Config.TRAY_SLOTS do
+			player:SetAttribute(ShopRules.trayAttr(slot), nil)
+		end
 	end
 end
 
@@ -154,6 +179,9 @@ end
 function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vector3 }, state: Instance, run: Run)
 	local patches = 0
 	state:SetAttribute(ShopRules.ATTR.Patches, patches)
+	coreHurt = function()
+		return run.coreHp() < run.coreMaxHp()
+	end
 	atStall = function(player: Player): boolean
 		local position = PlayerService.position(player)
 		if not position or not canShop(player) then
@@ -225,28 +253,73 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		publish(player, shop)
 	end)
 
-	RemoteService.listen("RequestCorePatch", {}, function(player)
-		if not shops[player] or not atStall(player) then
+	RemoteService.listen("RequestBuyGood", { Validate.integer(1, Config.SHOP_OFFERS) }, function(player, index)
+		local shop = shops[player]
+		if not shop or not atStall(player) then
 			return
 		end
+		local offer = shop.offers[index :: number]
 		local wave = run.wave()
-		local cost = ShopRules.patchCost(patches)
 		if
-			ShopRules.patchProblem(
+			not offer
+			or ShopRules.goodProblem(
+				offer,
+				shop.tray,
+				EconomyService.get(player),
 				wave,
 				state:GetAttribute(ShopRules.ATTR.PatchWave) :: number?,
 				run.coreHp(),
 				run.coreMaxHp(),
-				EconomyService.get(player),
 				patches
-			) or not EconomyService.spend(player, cost, Enum.AnalyticsEconomyTransactionType.Shop, "CorePatch")
+			)
+			or not EconomyService.spend(
+				player,
+				ShopRules.price(offer, patches),
+				Enum.AnalyticsEconomyTransactionType.Shop,
+				`Good:{offer}`
+			)
 		then
 			return
 		end
-		patches += 1
-		state:SetAttribute(ShopRules.ATTR.Patches, patches)
-		state:SetAttribute(ShopRules.ATTR.PatchWave, wave)
-		run.healCore(Config.CORE_PATCH.hp)
+		shop.offers[index :: number] = nil
+		if offer == "CorePatch" then
+			patches += 1
+			state:SetAttribute(ShopRules.ATTR.Patches, patches)
+			state:SetAttribute(ShopRules.ATTR.PatchWave, wave)
+			run.healCore(Config.CORE_PATCH.hp)
+		else
+			shop.tray[ShopRules.freeTraySlot(shop.tray) :: number] = offer
+		end
+		publish(player, shop)
+	end)
+
+	RemoteService.listen("RequestUseGood", { Validate.integer(1, Config.TRAY_SLOTS) }, function(player, slot)
+		local shop = shops[player]
+		local humanoid = PlayerService.getAlive(player)
+		if not shop or not humanoid or not run.canUse(player) then
+			return
+		end
+		local good = shop.tray[slot :: number]
+		local repairable = DefenseService.repairAllCost(player)
+		if not good or ShopRules.useProblem(good, humanoid.Health, humanoid.MaxHealth, repairable) then
+			return
+		end
+		local stats = Config.GOODS[good]
+		shop.tray[slot :: number] = nil
+		publish(player, shop)
+		if stats.heal then
+			humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + stats.heal)
+		end
+		local buff = stats.buff
+		if buff then
+			BuffService.add(player, good, buff.kind, buff.value, buff.seconds)
+		end
+		if good == "RepairKit" then
+			DefenseService.repairAll(player, true)
+		end
+		if stats.barricades then
+			DefenseService.giveFreeBarricades(player, stats.barricades)
+		end
 	end)
 end
 

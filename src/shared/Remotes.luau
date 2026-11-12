@@ -47,8 +47,11 @@ Remotes.NAMES = table.freeze({
 	"RequestRentOffer",
 	-- () Build phase, at a shop stall: new offers for ShopRules.rerollCost coins.
 	"RequestRerollShop",
-	-- () Build phase, at a shop stall: buy the team's Core Patch (ShopRules.patchProblem).
-	"RequestCorePatch",
+	-- (offer) Build phase, at a shop stall: buy shop offer `offer`, a good (ShopRules.goodProblem): a potion or kit
+	-- into the tray, the Core Patch on the Core.
+	"RequestBuyGood",
+	-- (slot) In the match, any phase you fight or build in: use the good in tray slot `slot` (ShopRules.useProblem).
+	"RequestUseGood",
 	-- (card, back) Perk phase: take card `card` (1 to Config.PERK_CARDS) dealt to you, its Dare if `back` (PerkService).
 	"RequestPickPerk",
 	-- (moment) Report a moment an offer may show at (OfferRules.MOMENTS); the server decides whether it does.
