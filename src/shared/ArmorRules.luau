@@ -78,11 +78,6 @@ function ArmorRules.knockResist(state: Types.ArmorState): number
 	return math.min(1, total)
 end
 
--- True when the pieces left in `state` stop knocks outright (Config.ARMOR_KNOCK_STUN): Staggered instead.
-function ArmorRules.stopsKnocks(state: Types.ArmorState): boolean
-	return ArmorRules.knockResist(state) >= Config.ARMOR_KNOCK_STUN
-end
-
 -- What a kill pays: `reward` plus Config.ARMOR_REWARD of it per piece the enemy spawned with.
 function ArmorRules.reward(reward: number, pieces: number): number
 	return math.round(reward * (1 + Config.ARMOR_REWARD * pieces))

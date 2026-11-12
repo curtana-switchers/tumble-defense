@@ -501,7 +501,7 @@ function BossService.start(arena: Model)
 			local angle = math.random() * 2 * math.pi
 			local throw = Config.BOSS_DISMOUNT_KNOCK
 			local out = Vector3.new(math.cos(angle), 0, math.sin(angle)) * throw.out
-			EnemyService.knock(rider, out + Vector3.new(0, throw.up, 0))
+			EnemyService.knock(rider, out + Vector3.new(0, throw.up, 0), nil, nil, true)
 			rider:SetAttribute(ATTR.Dismounted, true)
 		end)
 	end)

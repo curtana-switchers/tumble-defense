@@ -1957,14 +1957,21 @@ local function takeOff(instance: Folder, enemy: Enemy, time: number)
 	walk(instance, enemy, distance, time)
 end
 
--- Launches an enemy from where it is with `velocity` (studs per second), scaled by its size's knockback, its
--- armor (ArmorRules.knockResist) and its resistance to knocks (the sideways part Knockback, the upward part
--- Launch; StatusRules.resist, weaker still for an Elite and Rebound). Armor that stops knocks (ArmorRules.stopsKnocks) Staggers it in place instead.
+-- Launches an enemy from where it is with `velocity` (studs per second), scaled by its weight and size's knockback
+-- and its armor (ArmorRules.knockResist), never below Config.KNOCK_MIN_SHARE of it, and by its resistance to
+-- knocks (the sideways part Knockback, the upward part Launch; StatusRules.resist, weaker still for an Elite and
+-- Rebound). A boss is Staggered in place instead, unless `thrown` (its own scripted throw, as a dismount).
 -- It flies, skids, then walks back to the path, never further along than it was. Returns false if the
 -- enemy is gone or already falling into a pit. Counts for `credit`, which its slam and pit fall go to (a knock
 -- without one, as a boss throwing its own, takes that away). A `pull` (Lodestone Rune, Magnet Core) drags toward a
 -- spot: light enemies go no further than it aims, and one dragged along its path walks on from where it stops.
-function EnemyService.knock(instance: Folder, velocity: Vector3, credit: Types.Credit?, pull: boolean?): boolean
+function EnemyService.knock(
+	instance: Folder,
+	velocity: Vector3,
+	credit: Types.Credit?,
+	pull: boolean?,
+	thrown: boolean?
+): boolean
 	local enemy = enemies[instance]
 	if not enemy or (enemy.plan and enemy.plan.pitted) or velocity.Magnitude ~= velocity.Magnitude then
 		return false
@@ -1984,7 +1991,7 @@ function EnemyService.knock(instance: Folder, velocity: Vector3, credit: Types.C
 		refresh(instance, enemy, time)
 		return true
 	end
-	if ArmorRules.stopsKnocks(enemy.armor) then
+	if enemy.stats.boss and not thrown then
 		addStatus(enemy, "Staggered", 1, time, true)
 		refresh(instance, enemy, time)
 		return true
@@ -1997,9 +2004,8 @@ function EnemyService.knock(instance: Folder, velocity: Vector3, credit: Types.C
 		then velocity.Y * StatusRules.resist(enemy.cc, "Launch", time, enemy.stats.ccResist)
 		else velocity.Y
 	local scaled = (sideways + Vector3.new(0, up, 0))
-		* enemy.stats.knockback
+		* math.max(enemy.stats.knockback * (1 - ArmorRules.knockResist(enemy.armor)), Config.KNOCK_MIN_SHARE)
 		* StatusRules.knockback(enemy.statuses)
-		* (1 - ArmorRules.knockResist(enemy.armor))
 	if enemy.trait == "Rebound" then
 		scaled *= REBOUND.knock or 1
 		enemy.charge = true

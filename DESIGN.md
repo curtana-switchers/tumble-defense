@@ -206,7 +206,7 @@ Dropped: Stiff, Petrified, Oiled, Slimed (no sources left).
 
 **Displacement** (not statuses, but crowd control): knockback, launch, pull.
 
-**Crowd-control diminishing returns** ✓ (replaces Steady): Frozen, Shocked, Rooted, Staggered, knockback, launch and pull from any source build short-term resistance to that effect. Heavy enemies resist displacement; bosses heavily resist all of it.
+**Crowd-control diminishing returns** ✓ (replaces Steady): Frozen, Shocked, Rooted, Staggered, knockback, launch and pull from any source build short-term resistance to that effect. Every enemy can be knocked: weight, size and armor only shorten it (heavy ones still move a little); bosses take a short Stagger instead of a knock, and heavily resist all of it.
 
 **Surfaces** ✓ sit on floor cells; an enemy standing on one gets its status every tick, and it fades over time. A new surface replaces the old one unless they combo; every element hit on an enemy also hits its cell.
 

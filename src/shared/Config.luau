@@ -414,8 +414,8 @@ Config.SPELLS = {
 -- Armored (ArmorRules): pieces an enemy can wear. Damage goes to the pieces first, outermost (lowest `order`)
 -- first, and carries over into the next piece and then HP. Heavy hits do ARMOR_HEAVY times damage to armor
 -- (Rusted doubles it again). While any piece is left the enemy only takes ARMOR_STATUSES (Shock and Ice get
--- through the metal, and rust eats it). Each piece worn also takes `knockResist` off every knock; at
--- ARMOR_KNOCK_STUN or more in all the enemy doesn't fly at all, it's Staggered in place like a large one.
+-- through the metal, and rust eats it). Each piece worn also takes `knockResist` off every knock (never below
+-- KNOCK_MIN_SHARE of it with weight and size; user 2026-11-11).
 Config.ARMOR = {
 	Shield = { mount = "Front", hpShare = 0.4, order = 1, color = Color3.fromRGB(150, 110, 70), knockResist = 0.25 },
 	Helmet = { mount = "Head", hpShare = 0.3, order = 2, color = Color3.fromRGB(175, 180, 190), knockResist = 0.15 },
@@ -427,7 +427,6 @@ Config.ARMOR = {
 		knockResist = 0.35,
 	},
 } :: { [Types.ArmorId]: Types.ArmorStats }
-Config.ARMOR_KNOCK_STUN = 0.6
 Config.ARMOR_HEAVY = 2
 Config.ARMOR_STATUSES = { "Shocked", "Electrocuted", "Chilled", "Frozen", "Rusted" } :: { Types.StatusId }
 -- Coins a kill pays on top of the enemy's reward, per piece it spawned with.
@@ -4921,6 +4920,10 @@ Config.KNOCK_SLIDE_KEEP = 0.5
 Config.KNOCK_FRICTION = 60
 -- Launch speed cap, after knockback scaling.
 Config.KNOCK_MAX_SPEED = 160
+-- Every enemy can be knocked (user 2026-11-11): its weight and size (`knockback`) and armor only shorten a knock,
+-- never below this share of it, so heavy enemies still move a little. Bosses take a Stagger instead
+-- (EnemyService.knock), cut short by their ccResist.
+Config.KNOCK_MIN_SHARE = 0.12
 -- Knocked enemies bounce off walls and floor edges, keeping this share of horizontal speed each time, up to
 -- KNOCK_BOUNCES times; after that a wall stops them dead.
 Config.KNOCK_BOUNCE_KEEP = 0.6
