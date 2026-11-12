@@ -19,6 +19,7 @@ local AccountLevel = require(script.Parent.AccountLevel)
 local Analytics = require(script.Parent.Analytics)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DailyRules = require(ReplicatedStorage.Shared.DailyRules)
+local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local Profiles = require(script.Parent.Profiles)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 
@@ -63,7 +64,8 @@ function DailyGoals.refresh(player: Player)
 		data.daily = { day = day, progress = {}, helped = 0 }
 	end
 	if not data.daily.goals then
-		data.daily.goals = DailyRules.deal(day, player.UserId, data.unlocks)
+		local climbing = EmblemRules.climbing(EmblemRules.clean(data.maps))
+		data.daily.goals = DailyRules.deal(day, player.UserId, data.unlocks, climbing)
 	end
 	mirror(player, data)
 	if paid then

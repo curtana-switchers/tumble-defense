@@ -278,14 +278,14 @@ end
 Config.STAGES = table.freeze(STAGES)
 Config.DEFAULT_STAGE = 1
 -- Map progress (DESIGN: Maps and progression; EmblemRules, Common.MapProgress): clearing stage `open` opens the next
--- campaign map; a map opens on stage 1, and each clear opens the next stage. Until the emblem task spreads the tiers
--- over 10 stages (ROADMAP M6), stage 1 earns the bronze tier, 2 silver and 3 or higher gold (EmblemRules.tier). The
--- first time a player earns each emblem tier it pays `bonus` Cogs, and each new crown colour (the hardest solo clear)
--- `crown` Cogs (user 2026-11-06).
+-- campaign map; a map opens on stage 1, and each clear opens the next stage. Each stage cleared is an emblem level
+-- (EmblemRules: bronze 1-3, silver 4-6, gold 7-9, laurel 10; user 2026-11-12). The first clear of each stage pays
+-- `bonus[stage]` Cogs, and the first solo clear (the crown) `crown[stage]` (user 2026-11-06). Provisional until the
+-- stage 7-10 economy rerun (ROADMAP M6).
 Config.EMBLEMS = table.freeze({
 	open = 1,
-	bonus = table.freeze({ 100, 250, 500 }),
-	crown = table.freeze({ 50, 125, 250 }),
+	bonus = table.freeze({ 100, 150, 200, 250, 300, 350, 400, 500, 600, 1000 }),
+	crown = table.freeze({ 50, 75, 100, 125, 150, 175, 200, 250, 300, 500 }),
 })
 Config.TEAM_SCALE = table.freeze({ hp = 0.2, count = 0.15 })
 Config.ENEMIES = {
@@ -2869,6 +2869,9 @@ Config.TITLES = table.freeze({
 	Collector = "Collector",
 	Craftsman = "Craftsman",
 	Starsmith = "Starsmith",
+	Climber = "Stage Climber",
+	PeakKeeper = "Peak Keeper",
+	LoneWarden = "Lone Warden",
 	-- Season 1's tracks (Config.SEASONS).
 	QuietKeeper = "Quiet Keeper",
 	Hushbringer = "Hushbringer",
@@ -3014,6 +3017,50 @@ Config.ACHIEVEMENTS = table.freeze({
 		goal = 5,
 		cogs = 300,
 		title = "Starsmith",
+	},
+	-- Stages (map progress): the highest stage on any map, the highest solo, and every map's stages added up.
+	{
+		id = "Stage3",
+		name = "Getting Harder",
+		text = "Clear stage 3 on any map",
+		stat = "topStage",
+		goal = 3,
+		cogs = 150,
+	},
+	{
+		id = "Stage5",
+		name = "Halfway Up",
+		text = "Clear stage 5 on any map",
+		stat = "topStage",
+		goal = 5,
+		cogs = 250,
+		title = "Climber",
+	},
+	{
+		id = "Stage10",
+		name = "Top of the Keep",
+		text = "Clear stage 10 on any map",
+		stat = "topStage",
+		goal = 10,
+		cogs = 600,
+		title = "PeakKeeper",
+	},
+	{
+		id = "Solo5",
+		name = "On My Own",
+		text = "Clear stage 5 on any map alone",
+		stat = "topSolo",
+		goal = 5,
+		cogs = 300,
+		title = "LoneWarden",
+	},
+	{
+		id = "Stages15",
+		name = "Map Hopper",
+		text = "Clear 15 stages, adding up every map",
+		stat = "stages",
+		goal = 15,
+		cogs = 300,
 	},
 } :: {
 	{
@@ -3677,7 +3724,8 @@ Config.DAILY = table.freeze({
 -- The daily goal pool: reach `goal` on run counter `stat` (AchievementRules.RUN_STATS) over the day's runs to earn
 -- `cogs` and `xp` account XP. Provisional (2026-11-03, for the user's review). A goal with `needs` is dealt only to
 -- a player whose forms can do it (2026-11-04 review): `needs` lists ways, and a way is met when the player owns at
--- least one form of each of its lists (DailyRules.canDo).
+-- least one form of each of its lists (DailyRules.canDo). A `climb` goal (a new stage) is dealt only while the player
+-- has a stage left to clear (EmblemRules.climbing).
 local KNOCKERS = { "SpringPad", "BatteringRam", "SwingingLog", "WarHammer", "Spear", "Halberd", "Greatsword", "Flail" }
 -- Juggles count hits from different defenses while an enemy flies, so they need a knocking trap.
 local LAUNCHERS = { "SpringPad", "BatteringRam", "SwingingLog" }
@@ -3701,50 +3749,69 @@ local REACTIONS = {
 		},
 	},
 }
-Config.DAILY_GOALS =
+Config.DAILY_GOALS = table.freeze({
+	table.freeze({ id = "Kills", text = "Defeat 200 enemies", stat = "kills", goal = 200, cogs = 40, xp = 75 }),
+	table.freeze({ id = "Waves", text = "Clear 12 waves", stat = "waves", goal = 12, cogs = 40, xp = 75 }),
+	table.freeze({ id = "Win", text = "Win a run", stat = "wins", goal = 1, cogs = 60, xp = 120 }),
+	table.freeze({ id = "Elites", text = "Defeat 8 Elites", stat = "eliteKills", goal = 8, cogs = 40, xp = 75 }),
+	table.freeze({ id = "Boss", text = "Defeat a boss", stat = "bossKills", goal = 1, cogs = 50, xp = 100 }),
 	table.freeze({
-		table.freeze({ id = "Kills", text = "Defeat 200 enemies", stat = "kills", goal = 200, cogs = 40, xp = 75 }),
-		table.freeze({ id = "Waves", text = "Clear 12 waves", stat = "waves", goal = 12, cogs = 40, xp = 75 }),
-		table.freeze({ id = "Win", text = "Win a run", stat = "wins", goal = 1, cogs = 60, xp = 120 }),
-		table.freeze({ id = "Elites", text = "Defeat 8 Elites", stat = "eliteKills", goal = 8, cogs = 40, xp = 75 }),
-		table.freeze({ id = "Boss", text = "Defeat a boss", stat = "bossKills", goal = 1, cogs = 50, xp = 100 }),
-		table.freeze({
-			id = "Pits",
-			text = "Knock 30 enemies into pits",
-			stat = "pitKills",
-			goal = 30,
-			cogs = 40,
-			xp = 75,
-			needs = { { KNOCKERS } },
-		}),
-		table.freeze({
-			id = "Slams",
-			text = "Slam enemies into walls 40 times",
-			stat = "slams",
-			goal = 40,
-			cogs = 40,
-			xp = 75,
-			needs = { { KNOCKERS } },
-		}),
-		table.freeze({
-			id = "Juggles",
-			text = "Juggle enemies 10 times",
-			stat = "juggles",
-			goal = 10,
-			cogs = 40,
-			xp = 75,
-			needs = { { LAUNCHERS } },
-		}),
-		table.freeze({
-			id = "Combos",
-			text = "Set off 30 element reactions",
-			stat = "combos",
-			goal = 30,
-			cogs = 40,
-			xp = 75,
-			needs = REACTIONS,
-		}),
-	}) :: { { id: string, text: string, stat: string, goal: number, cogs: number, xp: number, needs: { { { string } } }? } }
+		id = "Stage",
+		text = "Clear a stage you haven't cleared before",
+		stat = "newStages",
+		goal = 1,
+		cogs = 60,
+		xp = 120,
+		climb = true,
+	}),
+	table.freeze({
+		id = "Pits",
+		text = "Knock 30 enemies into pits",
+		stat = "pitKills",
+		goal = 30,
+		cogs = 40,
+		xp = 75,
+		needs = { { KNOCKERS } },
+	}),
+	table.freeze({
+		id = "Slams",
+		text = "Slam enemies into walls 40 times",
+		stat = "slams",
+		goal = 40,
+		cogs = 40,
+		xp = 75,
+		needs = { { KNOCKERS } },
+	}),
+	table.freeze({
+		id = "Juggles",
+		text = "Juggle enemies 10 times",
+		stat = "juggles",
+		goal = 10,
+		cogs = 40,
+		xp = 75,
+		needs = { { LAUNCHERS } },
+	}),
+	table.freeze({
+		id = "Combos",
+		text = "Set off 30 element reactions",
+		stat = "combos",
+		goal = 30,
+		cogs = 40,
+		xp = 75,
+		needs = REACTIONS,
+	}),
+}) :: {
+	{
+		id: string,
+		text: string,
+		stat: string,
+		goal: number,
+		cogs: number,
+		xp: number,
+		needs: { { { string } } }?,
+		climb: boolean?,
+	}
+}
 -- The season pass (SeasonRules, Common.SeasonPass, DESIGN: Season pass; user 2026-11-04). Seasons run back to back
 -- from `start` (unix time, a Monday 00:00 UTC), each `weeks` long: season n is SEASONS[n] (past the list none runs).
 -- Season XP is every account XP point banked (runs, daily goals, streaks) plus the weekly goals'; each `tierXp` of
@@ -3817,6 +3884,14 @@ Config.WEEKLY_GOALS = table.freeze({
 	table.freeze({ id = "Elites", text = "Defeat 50 Elites", stat = "eliteKills", goal = 50, xp = 600 }),
 	table.freeze({ id = "Bosses", text = "Defeat 4 bosses", stat = "bossKills", goal = 4, xp = 700 }),
 	table.freeze({ id = "Flawless", text = "Win a run without Core damage", stat = "flawless", goal = 1, xp = 800 }),
+	table.freeze({
+		id = "Stages",
+		text = "Clear 3 stages you haven't cleared before",
+		stat = "newStages",
+		goal = 3,
+		xp = 800,
+		climb = true,
+	}),
 	table.freeze({
 		id = "Pits",
 		text = "Knock 200 enemies into pits",

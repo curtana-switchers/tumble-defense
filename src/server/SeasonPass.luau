@@ -18,6 +18,7 @@ local AccountLevel = require(script.Parent.AccountLevel)
 local Analytics = require(script.Parent.Analytics)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(script.Parent.Cosmetics)
+local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local Marketplace = require(script.Parent.Marketplace)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Profiles = require(script.Parent.Profiles)
@@ -117,7 +118,8 @@ function SeasonPass.refresh(player: Player)
 		state.week, state.goals, state.progress = week, nil, {}
 	end
 	if season and not state.goals then
-		state.goals = SeasonRules.deal(week, player.UserId, data.unlocks)
+		state.goals =
+			SeasonRules.deal(week, player.UserId, data.unlocks, EmblemRules.climbing(EmblemRules.clean(data.maps)))
 	end
 	pay(player, data)
 	mirror(player, data)

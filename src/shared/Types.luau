@@ -1396,7 +1396,14 @@ export type CosmeticTheme = {
 export type SeasonTier = { cogs: number, title: string?, cosmetics: { string } }
 -- A weekly goal (Config.WEEKLY_GOALS): reach `goal` on run counter `stat` over a week's runs for `xp` season XP;
 -- `needs` as a daily goal's.
-export type WeeklyGoal =
-	{ id: string, text: string, stat: string, goal: number, xp: number, needs: { { { string } } }? }
+export type WeeklyGoal = {
+	id: string,
+	text: string,
+	stat: string,
+	goal: number,
+	xp: number,
+	needs: { { { string } } }?,
+	climb: boolean?,
+}
 
 return {}

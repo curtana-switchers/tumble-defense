@@ -46,7 +46,7 @@ do
 		)
 		assert(not weeklyById[goal.id], `Weekly goal {goal.id} twice`)
 		weeklyById[goal.id] = goal
-		anyone += if goal.needs then 0 else 1
+		anyone += if goal.needs or goal.climb then 0 else 1
 		local needs: { { { string } } } = goal.needs or {}
 		for _, way in needs do
 			for _, forms in way do
@@ -176,11 +176,11 @@ function SeasonRules.byIds(ids: { string }): { Types.WeeklyGoal }
 end
 
 -- The ids of `week`'s goals for the player with `userId` who owns `unlocks`, in pool order: a shuffle of the ones
--- their forms can do (DailyRules.canDo).
-function SeasonRules.deal(week: number, userId: number, unlocks: { string }): { string }
+-- their forms can do (DailyRules.canDo, with `climbing`).
+function SeasonRules.deal(week: number, userId: number, unlocks: { string }, climbing: boolean?): { string }
 	local indices = {}
 	for index, goal in Config.WEEKLY_GOALS do
-		if DailyRules.canDo(goal, unlocks) then
+		if DailyRules.canDo(goal, unlocks, climbing) then
 			table.insert(indices, index)
 		end
 	end

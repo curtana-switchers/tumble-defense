@@ -63,7 +63,7 @@ local ICONS: { Group } = {
 	},
 	{
 		title = "PROGRESS",
-		icons = { "Xp", "Level", "Star", "EmblemBronze", "EmblemSilver", "EmblemGold", "EmblemCrown" },
+		icons = { "Xp", "Level", "Star", "EmblemBronze", "EmblemSilver", "EmblemGold", "EmblemLaurel", "EmblemCrown" },
 	},
 	{
 		title = "MATCH STATS",

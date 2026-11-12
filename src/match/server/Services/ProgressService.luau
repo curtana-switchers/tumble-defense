@@ -75,6 +75,8 @@ local runEnded: { [number]: true } = {}
 local runBanked: { [number]: true } = {}
 -- The one-off emblem Cogs each player's won run earned (EmblemRules.bonus), banked with the run's, by UserId.
 local emblemCogs: { [number]: number } = {}
+-- Stages each player's won run cleared for the first time (the `newStages` counter), by UserId.
+local newStages: { [number]: number } = {}
 local enabled = false
 -- The tutorial match (DESIGN: Tutorial match): it only teaches, so nothing banks but its level 2 lesson (`levelNow`).
 local tutorial = false
@@ -167,6 +169,7 @@ local function bankCounters(player: Player, won: boolean)
 	counts.waves = cleared[userId] or 0
 	counts.wins = if won then 1 else 0
 	counts.flawless = if won and StatsService.snapshot().team.coreDamage == 0 then 1 else 0
+	counts.newStages = newStages[userId] or 0
 	local done = countsBanked[userId] or {}
 	countsBanked[userId] = done
 	local gains = {}
@@ -272,9 +275,16 @@ end
 function ProgressService.finish(players: { Player }, won: boolean, run: Run?)
 	for _, player in players do
 		if enabled and run then
-			local pieces = if won then MapProgress.earn(player, run.map, run.stage, run.solo) else {}
+			local pieces: { EmblemRules.Piece } = if won
+				then MapProgress.earn(player, run.map, run.stage, run.solo)
+				else {}
 			if #pieces > 0 then
 				emblemCogs[player.UserId] = EmblemRules.bonus(pieces)
+				local firsts = 0
+				for _, piece in pieces do
+					firsts += if piece.kind == "Tier" then 1 else 0
+				end
+				newStages[player.UserId] = firsts
 				player:SetAttribute(ProgressService.EMBLEM_ATTR, EmblemRules.describe(pieces))
 			end
 			Leaderboards.submitRun(player, run.map, run.stage, mapRun(player, won))

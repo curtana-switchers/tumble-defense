@@ -19,6 +19,7 @@ export type Goal = {
 	cogs: number,
 	xp: number,
 	needs: { { { string } } }?,
+	climb: boolean?,
 }
 
 export type Reward = { cogs: number, xp: number }
@@ -53,7 +54,7 @@ for _, goal in Config.DAILY_GOALS do
 end
 local anyone = 0
 for _, goal in Config.DAILY_GOALS do
-	anyone += if goal.needs then 0 else 1
+	anyone += if goal.needs or goal.climb then 0 else 1
 end
 assert(anyone >= Config.DAILY.goals, "Fewer daily goals anyone can do than a day picks")
 
@@ -72,8 +73,15 @@ function DailyRules.secondsLeft(time: number): number
 end
 
 -- True when the player with `unlocks` (UnlockRules: starter forms count) owns forms that can do `goal` (a daily or
--- weekly goal).
-function DailyRules.canDo(goal: { needs: { { { string } } }? }, unlocks: { string }): boolean
+-- weekly goal) and, for a `climb` goal, is `climbing` (has a stage left to clear, EmblemRules.climbing).
+function DailyRules.canDo(
+	goal: { needs: { { { string } } }?, climb: boolean? },
+	unlocks: { string },
+	climbing: boolean?
+): boolean
+	if goal.climb and climbing ~= true then
+		return false
+	end
 	if not goal.needs then
 		return true
 	end
@@ -93,12 +101,12 @@ function DailyRules.canDo(goal: { needs: { { { string } } }? }, unlocks: { strin
 	return false
 end
 
--- The ids of `day`'s goals for the player with `userId` who owns `unlocks`, in pool order: a shuffle of the goals
--- they can do.
-function DailyRules.deal(day: number, userId: number, unlocks: { string }): { string }
+-- The ids of `day`'s goals for the player with `userId` who owns `unlocks` (`climbing`: DailyRules.canDo), in pool
+-- order: a shuffle of the goals they can do.
+function DailyRules.deal(day: number, userId: number, unlocks: { string }, climbing: boolean?): { string }
 	local indices = {}
 	for index, goal in Config.DAILY_GOALS do
-		if DailyRules.canDo(goal, unlocks) then
+		if DailyRules.canDo(goal, unlocks, climbing) then
 			table.insert(indices, index)
 		end
 	end

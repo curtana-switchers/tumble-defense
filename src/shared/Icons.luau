@@ -4,6 +4,7 @@
 -- icon keeps its look. Filled shapes get an Ink silhouette under them as their outline, so overlapping shapes
 -- read as one. The perk kinds' icons are cream, for their coloured badges. `tag` puts an icon before a label,
 -- for prices, counters and stats; `tagList` lines several up (perk card rows, a defense's next tier).
+local EmblemRules = require(script.Parent.EmblemRules)
 local Ui = require(script.Parent.Ui)
 
 export type Kind =
@@ -43,6 +44,7 @@ export type Kind =
 	| "EmblemBronze"
 	| "EmblemSilver"
 	| "EmblemGold"
+	| "EmblemLaurel"
 	| "EmblemCrown"
 	-- Trap families (Types.DefenseFamily) and the shop's offer markers.
 	| "Kinetic"
@@ -295,12 +297,29 @@ local METALS = { Color3.fromRGB(205, 127, 50), Color3.fromRGB(214, 220, 230), CO
 local DULL = Color3.fromRGB(150, 140, 128)
 local EMBLEM_FACE = Color3.fromRGB(38, 50, 92)
 
--- A map emblem (EmblemRules): a kite shield in tier `tier`'s metal (0: dull, nothing earned yet) with an upright
--- sword behind it (tier 2) or two crossed swords (tier 3), and on its navy face a crown in level `crown`'s metal
--- (0: a small boss instead).
-local function emblem(tier: number, crown: number): { filled: { Shape }, details: { Shape } }
-	local metal = METALS[tier] or DULL
+local LAUREL = Color3.fromRGB(96, 170, 72)
+local GEM = Color3.fromRGB(220, 50, 80)
+
+-- A map emblem (EmblemRules) at level `tier` (the stage cleared, 0: dull, nothing earned yet): a kite shield in its
+-- metal (EmblemRules.metal) with an upright sword behind it (EmblemRules.swords 2) or two crossed swords (3); the
+-- last stage adds a laurel wreath round it and a gem on its top (EmblemRules.laurel). On its navy face a crown in
+-- level `crown`'s metal (a gem on it for the last stage; 0: a small boss instead).
+local function emblem(level: number, crownLevel: number): { filled: { Shape }, details: { Shape } }
+	local metal = METALS[EmblemRules.metal(level)] or DULL
+	local tier = EmblemRules.swords(level)
 	local filled: { Shape } = {}
+	if EmblemRules.laurel(level) then
+		-- A branch of leaves up each side, above the pommels, under the swords and shield: each leaf along the curve,
+		-- leaning a little outward.
+		for _, side in { -1, 1 } do
+			for step = 0, 3 do
+				local angle = 62 + step * 24
+				local x = 0.5 + side * 0.44 * math.sin(math.rad(angle))
+				local y = 0.5 + 0.44 * math.cos(math.rad(angle))
+				table.insert(filled, s(x, y, 0.1, 0.19, LAUREL, 0.5, side * (90 - angle + 25)))
+			end
+		end
+	end
 	if tier == 2 then
 		-- Hilt up: pommel, grip and crossguard over the shield's top, the blade behind it.
 		table.insert(filled, circle(0.5, 0.07, 0.12, metal))
@@ -316,13 +335,19 @@ local function emblem(tier: number, crown: number): { filled: { Shape }, details
 	end
 	table.insert(filled, s(0.5, 0.5, 0.56, 0.4, metal, 0.2))
 	table.insert(filled, s(0.5, 0.66, 0.4, 0.4, metal, 0.15, 45))
+	if EmblemRules.laurel(level) then
+		table.insert(filled, s(0.5, 0.3, 0.15, 0.15, GEM, 0.15, 45))
+	end
 	local details: { Shape } = {
 		s(0.5, 0.5, 0.42, 0.28, EMBLEM_FACE, 0.2),
 		s(0.5, 0.65, 0.29, 0.29, EMBLEM_FACE, 0.15, 45),
 	}
-	if crown > 0 then
+	if EmblemRules.laurel(level) then
+		table.insert(details, s(0.475, 0.285, 0.04, 0.04, Color3.new(1, 1, 1), 0.5))
+	end
+	if crownLevel > 0 then
 		-- The Elite crown, a third of its size.
-		local gold = METALS[crown] or DULL
+		local gold = METALS[EmblemRules.metal(crownLevel)] or DULL
 		local function at(x: number, y: number, w: number, h: number, round: number?): Shape
 			return s(0.5 + (x - 0.5) * 0.36, 0.6 + (y - 0.5) * 0.36, w * 0.36, h * 0.36, gold, round)
 		end
@@ -333,6 +358,9 @@ local function emblem(tier: number, crown: number): { filled: { Shape }, details
 		table.insert(details, at(0.5, 0.22, 0.2, 0.2, 0.5))
 		table.insert(details, at(0.78, 0.34, 0.2, 0.2, 0.5))
 		table.insert(details, at(0.5, 0.74, 0.8, 0.26, 0.1))
+		if EmblemRules.laurel(crownLevel) then
+			table.insert(details, s(0.5, 0.6 + 0.24 * 0.36, 0.07, 0.07, GEM, 0.5))
+		end
 	else
 		table.insert(details, circle(0.5, 0.6, 0.12, metal))
 	end
@@ -341,11 +369,12 @@ end
 
 -- Each kind: shapes with an outline, then details drawn over them without one.
 local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
-	-- The Codex's emblems: each tier, and a gold one with its crown (a solo clear).
-	EmblemBronze = emblem(1, 0),
-	EmblemSilver = emblem(2, 0),
-	EmblemGold = emblem(3, 0),
-	EmblemCrown = emblem(3, 3),
+	-- The Codex's emblems: each metal (its middle stage), the laurel, and a gold one with a silver crown.
+	EmblemBronze = emblem(2, 0),
+	EmblemSilver = emblem(5, 0),
+	EmblemGold = emblem(8, 0),
+	EmblemLaurel = emblem(10, 0),
+	EmblemCrown = emblem(9, 6),
 	Coin = {
 		filled = { circle(0.5, 0.5, 0.86, COLOR.Coin) },
 		details = { circle(0.5, 0.5, 0.52, COLOR.BrassDark), circle(0.5, 0.5, 0.4, COLOR.Coin) },
@@ -1387,11 +1416,11 @@ function Icons.paint(icon: Frame, kind: Kind)
 	paintDrawing(icon, DRAWINGS[kind])
 end
 
--- Draws a map emblem (EmblemRules) into `icon`, clearing what it showed: tier `tier` (0 for nothing earned yet)
--- and crown `crown` (0 for none).
+-- Draws a map emblem (EmblemRules) into `icon`, clearing what it showed: level `tier` (the stage cleared, 0 for
+-- nothing earned yet) and crown level `crown` (0 for none).
 function Icons.paintEmblem(icon: Frame, tier: number, crown: number)
 	icon:ClearAllChildren()
-	icon:SetAttribute("Icon", `Emblem{tier}{crown}`)
+	icon:SetAttribute("Icon", `Emblem{tier}:{crown}`)
 	paintDrawing(icon, emblem(tier, crown))
 end
 

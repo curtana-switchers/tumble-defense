@@ -2,23 +2,27 @@
 -- Map progress and emblems (DESIGN: Maps and progression; Config.EMBLEMS). Pure logic, testable through MCP. A
 -- player's progress holds, per campaign map, the highest stage they cleared (`cleared`) and the highest they
 -- cleared solo (`solo`), each a Config.STAGES stage (0 for none; old Easy/Normal/Hard clears are stages 1-3). That
--- is their emblem: `cleared` gives its tier (`tier`: bronze shield, silver with a sword, gold with crossed swords),
--- `solo` its crown's colour. The first campaign map is open; a stage 1 clear opens the next map, and a map opens on
--- stage 1, each clear opening the next stage. Test maps are always open with every stage and earn nothing. The server (Common.MapProgress) saves it in the profile's `maps` and mirrors it to
--- the player attribute ATTR (`encode`).
+-- is their emblem: `cleared` is its level (`tier`, one per stage), `solo` its crown's. A level is drawn as a shield
+-- in its `metal` (bronze for stages 1-3, silver 4-6, gold 7-9) with `swords` pieces (1 the shield alone, 2 an
+-- upright sword behind it, 3 two crossed swords), and the last stage adds a laurel wreath and a gem (`laurel`). The
+-- first campaign map is open; a stage 1 clear opens the next map, and a map opens on stage 1, each clear opening the
+-- next stage. Test maps are always open with every stage and earn nothing. The server (Common.MapProgress) saves it
+-- in the profile's `maps` and mirrors it to the player attribute ATTR (`encode`).
 local Config = require(script.Parent.Config)
 local MapRules = require(script.Parent.MapRules)
 
 export type Entry = { cleared: number, solo: number }
 export type Progress = { [string]: Entry }
--- A newly earned emblem piece: its tier or its crown, at `level` (1 bronze, 2 silver, 3 gold; EmblemRules.tier).
+-- A newly earned emblem piece: its level or its crown's, `level` being the stage it stands for (EmblemRules.tier).
 export type Piece = { kind: "Tier" | "Crown", level: number }
 
 local EmblemRules = {}
 
 EmblemRules.ATTR = "MapProgress"
--- The metals by level, for icons and words.
+-- The metals (EmblemRules.metal) for icons and words, stages per metal, and the last stage's name.
 EmblemRules.METALS = table.freeze({ "Bronze", "Silver", "Gold" })
+EmblemRules.PER_METAL = 3
+EmblemRules.LAUREL = "Laurel"
 
 local function campaignIndex(map: string): number?
 	for index, info in MapRules.campaign() do
@@ -29,10 +33,41 @@ local function campaignIndex(map: string): number?
 	return nil
 end
 
--- The emblem tier (or crown colour) a clear of stage `stage` shows: 0 for none, else its METALS level. Placeholder
--- until the emblem task spreads the tiers over 10 stages (ROADMAP M6): stage 1 bronze, 2 silver, 3 and up gold.
+-- The emblem level (or crown level) a clear of stage `stage` shows: 0 for none, else the stage.
 function EmblemRules.tier(stage: number): number
-	return math.clamp(stage, 0, #EmblemRules.METALS)
+	return math.clamp(stage, 0, #Config.STAGES)
+end
+
+-- The METALS index level `level` is drawn in (0 for none): 1-3 bronze, 4-6 silver, 7 and up gold.
+function EmblemRules.metal(level: number): number
+	if level <= 0 then
+		return 0
+	end
+	return math.min((level - 1) // EmblemRules.PER_METAL + 1, #EmblemRules.METALS)
+end
+
+-- The pieces level `level` shows in its metal (0 for none): 1 the shield alone, 2 an upright sword behind it, 3 two
+-- crossed swords; past the last metal's third it stays 3.
+function EmblemRules.swords(level: number): number
+	if level <= 0 then
+		return 0
+	elseif level > EmblemRules.PER_METAL * #EmblemRules.METALS then
+		return EmblemRules.PER_METAL
+	end
+	return (level - 1) % EmblemRules.PER_METAL + 1
+end
+
+-- Whether level `level` adds the laurel wreath and gem: the last stage.
+function EmblemRules.laurel(level: number): boolean
+	return level >= #Config.STAGES
+end
+
+-- Level `level`'s name in words: its metal, or LAUREL on the last stage ("" for none).
+function EmblemRules.name(level: number): string
+	if EmblemRules.laurel(level) then
+		return EmblemRules.LAUREL
+	end
+	return EmblemRules.METALS[EmblemRules.metal(level)] or ""
 end
 
 -- `map`'s entry in `progress` (zeros when it has none).
@@ -85,7 +120,7 @@ function EmblemRules.endlessOpen(progress: Progress, map: string): boolean
 end
 
 -- Records a clear of `map` on stage `stage`, `solo` when one player played it, into `progress`. Returns the new
--- pieces (nothing for a test map or an unknown one). Clearing a higher stage earns every tier up to its own.
+-- pieces (nothing for a test map or an unknown one): one per stage newly cleared, and one per stage newly cleared solo.
 function EmblemRules.earn(progress: Progress, map: string, stage: number, solo: boolean): { Piece }
 	local pieces: { Piece } = {}
 	if not campaignIndex(map) or stage < 1 or stage > #Config.STAGES or stage ~= math.floor(stage) then
@@ -106,7 +141,7 @@ function EmblemRules.earn(progress: Progress, map: string, stage: number, solo: 
 	return pieces
 end
 
--- The one-off Cogs `pieces` pay.
+-- The one-off Cogs `pieces` pay (Config.EMBLEMS, by the stage each stands for).
 function EmblemRules.bonus(pieces: { Piece }): number
 	local total = 0
 	for _, piece in pieces do
@@ -114,6 +149,29 @@ function EmblemRules.bonus(pieces: { Piece }): number
 		total += amounts[piece.level] or 0
 	end
 	return total
+end
+
+-- Totals over the campaign maps in `progress` (EmblemRules.clean first): the highest stage cleared, the highest
+-- cleared solo, and every map's cleared stages added up. Achievements read them (AchievementRules).
+function EmblemRules.totals(progress: unknown): (number, number, number)
+	local top, solo, stages = 0, 0, 0
+	for _, entry in EmblemRules.clean(progress) do
+		top = math.max(top, entry.cleared)
+		solo = math.max(solo, entry.solo)
+		stages += entry.cleared
+	end
+	return top, solo, stages
+end
+
+-- Whether `progress` leaves a stage to clear: a campaign map below the last stage (an unopened one counts). Goals
+-- that ask for a new stage are only dealt then (DailyRules.canDo).
+function EmblemRules.climbing(progress: Progress): boolean
+	for _, info in MapRules.campaign() do
+		if EmblemRules.entry(progress, info.id).cleared < #Config.STAGES then
+			return true
+		end
+	end
+	return false
 end
 
 -- `progress` cleaned of anything malformed: known campaign maps only, levels whole and in range, solo never past
@@ -160,7 +218,7 @@ function EmblemRules.decode(text: unknown): Progress
 	return EmblemRules.clean(raw)
 end
 
--- A short line for `pieces` ("Silver emblem · Bronze crown"), for the end screen and toasts.
+-- A short line for `pieces` ("Stage 5 emblem + crown", "Stage 5 emblem · stage 3 crown"), for the end screen.
 function EmblemRules.describe(pieces: { Piece }): string
 	local tier, crown = 0, 0
 	for _, piece in pieces do
@@ -170,14 +228,16 @@ function EmblemRules.describe(pieces: { Piece }): string
 			crown = math.max(crown, piece.level)
 		end
 	end
-	local words = {}
-	if tier > 0 then
-		table.insert(words, `{EmblemRules.METALS[tier]} emblem`)
+	if tier > 0 and crown == tier then
+		return `Stage {tier} emblem + crown`
+	elseif tier > 0 and crown > 0 then
+		return `Stage {tier} emblem · stage {crown} crown`
+	elseif tier > 0 then
+		return `Stage {tier} emblem`
+	elseif crown > 0 then
+		return `Stage {crown} solo crown`
 	end
-	if crown > 0 then
-		table.insert(words, `{EmblemRules.METALS[crown]} crown`)
-	end
-	return table.concat(words, " · ")
+	return ""
 end
 
 return EmblemRules

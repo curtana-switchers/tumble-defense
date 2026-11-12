@@ -1,11 +1,13 @@
 --!strict
 -- Achievements (Config.ACHIEVEMENTS, DESIGN: Saved progression): each reaches a goal on one counter and pays Cogs
 -- and maybe a title, once. Run counters (RUN_STATS) add up over every run in the profile's `counters`; the profile
--- counters (`level`, `unlocks`, `mastered`, `stars`) are read from the rest of the profile (`profileCounts`).
+-- counters (`level`, `unlocks`, `mastered`, `stars`, and the stage ones from map progress) are read from the rest of
+-- the profile (`profileCounts`).
 -- Pure logic, testable through MCP. The server (Common.Achievements) mirrors a player's earned achievements and
 -- counters in the player attributes ATTR.Earned and ATTR.Counters.
 local AccountRules = require(script.Parent.AccountRules)
 local Config = require(script.Parent.Config)
+local EmblemRules = require(script.Parent.EmblemRules)
 local LevelRules = require(script.Parent.LevelRules)
 
 export type Achievement = {
@@ -19,7 +21,7 @@ export type Achievement = {
 }
 
 -- The parts of a saved profile the profile counters read.
-export type ProfileView = { accountXp: number, bought: number, forms: { [string]: number } }
+export type ProfileView = { accountXp: number, bought: number, forms: { [string]: number }, maps: unknown }
 
 local AchievementRules = {}
 
@@ -31,7 +33,8 @@ AchievementRules.ATTR = table.freeze({
 })
 
 -- Counters a run adds to: the run's form stats (StatsRules.FormRecord) of these names, plus `waves` cleared while
--- in the match, `wins`, and `flawless` (wins with no Core damage).
+-- in the match, `wins`, `flawless` (wins with no Core damage) and `newStages` (stages cleared for the first time,
+-- EmblemRules.earn; for goals, as achievements read map progress itself).
 AchievementRules.FORM_STATS =
 	table.freeze({ "kills", "eliteKills", "bossKills", "pitKills", "slams", "juggles", "combos" })
 AchievementRules.RUN_STATS = table.freeze({
@@ -45,9 +48,13 @@ AchievementRules.RUN_STATS = table.freeze({
 	"waves",
 	"wins",
 	"flawless",
+	"newStages",
 })
--- Counters read from the profile: account level, unlocked forms, forms at the level cap, mastery stars.
-AchievementRules.PROFILE_STATS = table.freeze({ "level", "unlocks", "mastered", "stars" })
+-- Counters read from the profile: account level, unlocked forms, forms at the level cap, mastery stars, and from map
+-- progress (EmblemRules.totals) the highest stage cleared on any map, the highest cleared solo, and every map's
+-- cleared stages added up.
+AchievementRules.PROFILE_STATS =
+	table.freeze({ "level", "unlocks", "mastered", "stars", "topStage", "topSolo", "stages" })
 
 local byId: { [string]: Achievement } = {}
 for _, achievement in Config.ACHIEVEMENTS do
@@ -73,11 +80,15 @@ function AchievementRules.profileCounts(data: ProfileView): { [string]: number }
 		end
 		stars += (LevelRules.stars(xp))
 	end
+	local topStage, topSolo, stages = EmblemRules.totals(data.maps)
 	return {
 		level = (AccountRules.level(data.accountXp)),
 		unlocks = data.bought,
 		mastered = mastered,
 		stars = stars,
+		topStage = topStage,
+		topSolo = topSolo,
+		stages = stages,
 	}
 end
 
