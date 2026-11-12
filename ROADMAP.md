@@ -34,6 +34,7 @@ Open tasks carry no number, so they can be added or moved freely. A task gets it
 
 ## M5: Maps and runs
 Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; difficulty tiers and maps per run decided at their tasks). Every new form comes with its icon, Codex entry, unlock and shop entry, threads it fits and TTK rows. Later: a Cog sink (maybe a lobby gamble) once Cogs pile up.
+- [ ] Lobby: goblins over toys (user 2026-11-12, a friend's idea: the play sets aren't much fun, kicking goblins is). Remove Goblin Bowling and the bounce corner (Swinging Log, Spring Pads, hay bales); keep the dome climb (Claude's pick, easy to cut later). The bounce corner's goblins become wanderers (`CourseRules` goes), and the hub gets about 10 goblins in all, kept out of the way of the pads and counters (avoid-annoyances rule); check the server's per-frame cost at that count. Ask the user the count and the dome before starting. Later, a separate task: goblin kinds with different weights (a fat one barely moves, a tiny one flies far).
 - [ ] Thread effect visuals (checkpoint 2026-11-12), in this order: blasts (show the blast's area), gnome auras and armor, Echo. Split into one task each if it runs long.
 - [ ] 🤖 AI code review of M5
 - [ ] 🎮 User playtest of M5, then tag. A real phone and a full 2-player match were covered by 2026-11-12. Still to check: a new account (the tutorial pick after publishing, 0.5.14.6), and two edge cases a normal match may not hit: selling a trap a teammate upgraded (the refund split) and the Testing Range with 2+ players.
