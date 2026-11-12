@@ -11,7 +11,9 @@
 -- with since their last reset: Damage, Hits and Dps (RangeRules.activeTime). The map's stations (SandboxMap) are
 -- RangeSpots (how many) and per spot `spotAttr(spot, field)` with Station (its name), Icon (an Icons kind) and At
 -- (CFrame: where Go to puts players, RequestSandboxGoTo). A player's picked form level is their ATTR.Level (nil =
--- their own levels; RequestRangeLevel). Testable through MCP.
+-- their own levels; RequestRangeLevel). Kills here pay as on the stage in MatchState's ATTR.Pay (nil = stage 1;
+-- RequestRangePay, MatchRules.killCoins), and each player's ATTR.Coins is the kill coins they got since their last
+-- reset. Testable through MCP.
 local ArmorRules = require(script.Parent.ArmorRules)
 local Config = require(script.Parent.Config)
 local PerkRules = require(script.Parent.PerkRules)
@@ -30,7 +32,13 @@ export type Dummy = {
 	pack: number?,
 }
 
-RangeRules.ATTR = table.freeze({ Lanes = "RangeLanes", Spots = "RangeSpots", Level = "RangeLevel" })
+RangeRules.ATTR = table.freeze({
+	Lanes = "RangeLanes",
+	Spots = "RangeSpots",
+	Level = "RangeLevel",
+	Pay = "RangePay",
+	Coins = "RangeCoins",
+})
 -- The pack sizes the Dummies tab offers, and the most dummies one lane may hold (a pack plus its Dares' extras, or a
 -- spawn's Count).
 RangeRules.PACKS = table.freeze({ 1, 3, 6, 10 })

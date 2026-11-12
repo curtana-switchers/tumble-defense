@@ -38,7 +38,6 @@ Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; diff
 
 ## M6: Difficulty stages and map groups (user 2026-11-11, replaces Easy/Normal/Hard; planned 2026-11-12)
 Stages first (a 🎮 checkpoint on the 3 current maps), then the new maps' features, then the long-play goals, Endless last. Map groups: 12 maps in 3 groups of 4 (easy: 1 lane; normal: several; hard: larger, with sub-cores). M6 has the new easy map, Castle Keep and Night Market as normal maps and Cathedral Gardens as the hard map (user 2026-11-12); the rest come After launch.
-- [ ] Coins by stage (playtest 2026-11-12): pay past wave 5 is fine on easy stages but too much on hard ones, so kill pay falls as the stage rises. Tune the wave-clear pay too, with a way to try it in the Testing Range.
 - [ ] 🎮 Checkpoint: stages 1-10 on Castle Keep, Cathedral Gardens and Night Market (pad card, unlocks, next stage, bosses, coins).
 - [ ] New easy map, one lane (user directs the layout, Claude builds it, like the 0.5.39-0.5.41 reworks): its pad on the easy spoke, first in the unlock order. Consider a Spawn Room near the Core (Ideas).
 - [ ] Sub-cores on Cathedral Gardens (the hard map, user 2026-11-12): each sub-core holds one or more lanes closed. If it's destroyed, its lanes open from the next wave on and bring extra, tougher enemies. Players choose to defend it or let it fall. Its HP bar, a warning when it falls, the route shown. Cathedral's rounds move to the hard count.

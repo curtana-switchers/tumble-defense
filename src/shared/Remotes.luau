@@ -131,6 +131,9 @@ Remotes.NAMES = table.freeze({
 	-- (level: -1 = your own, else 0 to Config.FORM_LEVEL.cap) Match, the Testing Range with its pass: every form
 	-- of yours counts as that level (FormLevels.pin, RangeRules.ATTR.Level).
 	"RequestRangeLevel",
+	-- (stage: 1 to #Config.STAGES) Match, the Testing Range with its pass: kills here pay as on that stage
+	-- (RangeRules.ATTR.Pay).
+	"RequestRangePay",
 	-- Server to client only: (dummy: Model, amount, element, crit, status, knocked) a lobby training dummy took a
 	-- hit of `amount` (0 with only a `status` StatusId or a knock), for its pop-up and wobble (TrainingDummies).
 	"TrainingHit",

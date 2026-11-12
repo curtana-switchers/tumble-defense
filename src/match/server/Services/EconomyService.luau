@@ -12,6 +12,7 @@ local Analytics = require(ServerScriptService.Common.Analytics)
 local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Products = require(ReplicatedStorage.Shared.Products)
 local StatsService = require(script.Parent.StatsService)
 
@@ -138,10 +139,11 @@ function EconomyService.spend(
 end
 
 -- Pays every player in `players` their share of `coins` for `sku` ("Kills", "Juggle"), logged on `flush`.
-function EconomyService.payShared(coins: number, players: { Player }, sku: string)
+-- Returns the share.
+function EconomyService.payShared(coins: number, players: { Player }, sku: string): number
 	local share = BuildRules.share(coins, #players)
 	if share <= 0 then
-		return
+		return 0
 	end
 	for _, player in players do
 		if wallets[player] then
@@ -152,12 +154,20 @@ function EconomyService.payShared(coins: number, players: { Player }, sku: strin
 			owed[sku] = (owed[sku] or 0) + share
 		end
 	end
+	return share
 end
 
 -- Pays every player in `players` their share of a kill worth `reward` (its EnemyStats.reward) that spawned with
--- `armored` armor pieces, raised by its Combo Multiplier.
-function EconomyService.payKill(reward: number, armored: number, multiplier: number, players: { Player })
-	EconomyService.payShared(math.round(ArmorRules.reward(reward, armored) * multiplier), players, "Kills")
+-- `armored` armor pieces, raised by its Combo Multiplier, on stage `stage` (MatchRules.killCoins). Returns the share.
+function EconomyService.payKill(
+	reward: number,
+	armored: number,
+	multiplier: number,
+	stage: number,
+	players: { Player }
+): number
+	local coins = MatchRules.killCoins(ArmorRules.reward(reward, armored) * multiplier, stage)
+	return EconomyService.payShared(coins, players, "Kills")
 end
 
 -- Logs every player's shared coins not logged yet.

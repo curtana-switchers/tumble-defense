@@ -256,20 +256,29 @@ Config.WAVE_BUILD = table.freeze({
 -- 2026-11-11, replacing Easy/Normal/Hard; scaling user 2026-11-12: HP and Dares). Each multiplies every enemy's max
 -- HP by `hp` (on top of WAVE_HP and TEAM_SCALE, bosses too) and its waves' counts by `count`, and from stage 4 some
 -- Dares are always on (`dares`: they add their risk and score but no coins; picked ones stack on top). Old Easy,
--- Normal and Hard clears carry over as stages 1-3 (user 2026-11-12). Numbers provisional until the stage 7-10 tuning
--- (ROADMAP M6). A party (PartyRules) starts on its leader's newest open stage; a MatchSetup without one plays
--- DEFAULT_STAGE.
+-- Normal and Hard clears carry over as stages 1-3 (user 2026-11-12). Kills pay `killPay` times their coins and
+-- wave clears `clearPay` times WAVE_CLEAR_COINS (playtest 2026-11-12: late pay was too much on hard stages). More
+-- enemies and the armor Dares raise a run's kill coins by about 40% from stage 1 to 10, so `killPay` falls faster
+-- than that: stage 10's run pays about 85% of stage 1's kill coins, 80% of its clear coins. Numbers provisional
+-- until the stage 7-10 tuning (ROADMAP M6). A party (PartyRules) starts on its leader's newest open stage; a
+-- MatchSetup without one plays DEFAULT_STAGE.
 local STAGES: { Types.StageInfo } = {
-	{ hp = 0.8, count = 1, dares = {} },
-	{ hp = 0.9, count = 1.05, dares = {} },
-	{ hp = 1, count = 1.1, dares = {} },
-	{ hp = 1.1, count = 1.15, dares = { "Ironclad" } },
-	{ hp = 1.2, count = 1.2, dares = { "Hasty" } },
-	{ hp = 1.3, count = 1.25, dares = { "Ironclad", "Glowing" } },
-	{ hp = 1.4, count = 1.3, dares = { "Shieldwall", "Hasty" } },
-	{ hp = 1.5, count = 1.35, dares = { "Ironclad", "Glowing", "Crowned" } },
-	{ hp = 1.6, count = 1.4, dares = { "ThickHide", "Shieldwall", "Hasty" } },
-	{ hp = 1.7, count = 1.45, dares = { "Juggernaut", "Ironclad", "Glowing", "Crowned" } },
+	{ hp = 0.8, count = 1, dares = {}, killPay = 1, clearPay = 1 },
+	{ hp = 0.9, count = 1.05, dares = {}, killPay = 0.95, clearPay = 1 },
+	{ hp = 1, count = 1.1, dares = {}, killPay = 0.9, clearPay = 0.95 },
+	{ hp = 1.1, count = 1.15, dares = { "Ironclad" }, killPay = 0.85, clearPay = 0.95 },
+	{ hp = 1.2, count = 1.2, dares = { "Hasty" }, killPay = 0.8, clearPay = 0.9 },
+	{ hp = 1.3, count = 1.25, dares = { "Ironclad", "Glowing" }, killPay = 0.76, clearPay = 0.9 },
+	{ hp = 1.4, count = 1.3, dares = { "Shieldwall", "Hasty" }, killPay = 0.72, clearPay = 0.85 },
+	{ hp = 1.5, count = 1.35, dares = { "Ironclad", "Glowing", "Crowned" }, killPay = 0.68, clearPay = 0.85 },
+	{ hp = 1.6, count = 1.4, dares = { "ThickHide", "Shieldwall", "Hasty" }, killPay = 0.64, clearPay = 0.8 },
+	{
+		hp = 1.7,
+		count = 1.45,
+		dares = { "Juggernaut", "Ironclad", "Glowing", "Crowned" },
+		killPay = 0.6,
+		clearPay = 0.8,
+	},
 }
 for _, info in STAGES do
 	table.freeze(info.dares)
@@ -737,8 +746,9 @@ Config.BOSS_ATTACKS = table.freeze({
 } :: { [Types.BossAttack]: Types.BossAttackStats })
 
 -- Economy and placement (BuildRules). Each player starts with START_COINS; kills pay Config.ENEMIES[kind].reward,
--- each player getting an equal share but at least KILL_SHARE_MIN of it (BuildRules.share). Each cleared wave but
--- the last pays every player WAVE_CLEAR_COINS: base + perWave times the wave. Selling refunds SELL_REFUND of what
+-- times the stage's `killPay` (STAGES), each player getting an equal share but at least KILL_SHARE_MIN of it
+-- (BuildRules.share). Each cleared wave but the last pays every player WAVE_CLEAR_COINS: base + perWave times the
+-- wave, times the stage's `clearPay` (MatchRules.clearCoins). Selling refunds SELL_REFUND of what
 -- was spent. Defenses are placed within BUILD_RANGE studs, and upgraded and sold within it in combat (any distance
 -- in the build phase). In combat the defense card waits MANAGE_ATTACK_PAUSE seconds after this player's last attack.
 Config.START_COINS = 700

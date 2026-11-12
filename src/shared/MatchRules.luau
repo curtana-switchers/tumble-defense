@@ -89,6 +89,17 @@ function MatchRules.stage(stage: unknown): Types.StageInfo
 	return Config.STAGES[if MatchRules.isStage(stage) then stage :: number else Config.DEFAULT_STAGE]
 end
 
+-- What a kill worth `coins` (armor and Combo Multiplier in) pays on stage `stage`, before the team's shares.
+function MatchRules.killCoins(coins: number, stage: unknown): number
+	return math.round(coins * MatchRules.stage(stage).killPay)
+end
+
+-- What clearing wave `wave` pays each player on stage `stage` (Config.WAVE_CLEAR_COINS times its `clearPay`).
+function MatchRules.clearCoins(wave: number, stage: unknown): number
+	local clear = Config.WAVE_CLEAR_COINS
+	return math.round((clear.base + clear.perWave * wave) * MatchRules.stage(stage).clearPay)
+end
+
 -- Map `map`'s group run (Config.MAP_GROUP_RUNS); an unknown map gets the Normal group's.
 function MatchRules.groupRun(map: unknown): Types.GroupRun
 	local info = MapRules.get(map)

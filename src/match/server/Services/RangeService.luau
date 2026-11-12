@@ -12,6 +12,8 @@
 -- CoreDamage). A dummy's Dares change each spawn (PerkRules.dareSpawn) and add extras to each pack (dareExtra).
 -- Checkpoint gates (CheckpointService) stand again Config.RANGE_GATE_BACK after one breaks, and on a reset.
 -- RequestRangeLevel (with `spawner`, the pass) pins every form of the player's at one level (FormLevels.pin).
+-- RequestRangePay (with the pass) picks the stage the range's kills pay as (payStage); each player's kill coins
+-- since their reset are their RangeRules.ATTR.Coins (`paid`).
 -- The map's TestSpots are published for Go to (RequestSandboxGoTo).
 -- In Studio, ServerStorage.DebugRangeDummy (BindableEvent: lane or 0 for every lane, kind or "" to empty it,
 -- armor pieces) sets lane dummies and ServerStorage.DebugRangeReset clears every lane's readout, for tests
@@ -29,6 +31,7 @@ local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.EnemyService)
 local FormLevels = require(ServerScriptService.Common.FormLevels)
 local MapService = require(script.Parent.MapService)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PlayerService = require(script.Parent.PlayerService)
 local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
@@ -384,6 +387,23 @@ local function step()
 	end
 end
 
+-- The stage the range's kills pay as (RequestRangePay; Config.DEFAULT_STAGE until one is picked).
+function RangeService.payStage(): number
+	local stage = state and state:GetAttribute(RangeRules.ATTR.Pay)
+	return if MatchRules.isStage(stage) then stage :: number else Config.DEFAULT_STAGE
+end
+
+-- Adds a kill's `share` of coins to each of `players`' kill coins since their reset.
+function RangeService.paid(players: { Player }, share: number)
+	if share <= 0 then
+		return
+	end
+	for _, player in players do
+		local coins = player:GetAttribute(RangeRules.ATTR.Coins)
+		player:SetAttribute(RangeRules.ATTR.Coins, (if typeof(coins) == "number" then coins else 0) + share)
+	end
+end
+
 -- The match ended: lanes stop respawning their dummies.
 function RangeService.stop()
 	ended = true
@@ -491,6 +511,12 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 		FormLevels.pin(player, pinned)
 		player:SetAttribute(RangeRules.ATTR.Level, pinned)
 	end)
+	RemoteService.listen("RequestRangePay", { Validate.integer(1, #Config.STAGES) }, function(player, stage)
+		if not spawner or not inRange(player) then
+			return
+		end
+		state:SetAttribute(RangeRules.ATTR.Pay, stage)
+	end)
 	-- Clears every lane's readout (walking dummies start over, so no time to kill is cut short) and the caller's
 	-- weapon readout.
 	RemoteService.listen("RequestRangeReset", {}, function(player)
@@ -499,6 +525,7 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 		end
 		resetLanes()
 		WeaponReadout.reset(player)
+		player:SetAttribute(RangeRules.ATTR.Coins, nil)
 	end)
 	EnemyService.onDamage(onDamage)
 	if RunService:IsStudio() then

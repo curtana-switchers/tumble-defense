@@ -59,8 +59,9 @@ export type VariantLook = {
 -- are larger with sub-cores.
 export type MapGroup = "Easy" | "Normal" | "Hard"
 -- A Survival stage (Config.STAGES, 1 to its count): enemy max HP times `hp` and wave counts times `count`, and the
--- Dares always on (score only, no coins: PerkService).
-export type StageInfo = { hp: number, count: number, dares: { PerkId } }
+-- Dares always on (score only, no coins: PerkService). Kills pay `killPay` times their coins and each cleared wave
+-- `clearPay` times its coins (MatchRules.killCoins, clearCoins).
+export type StageInfo = { hp: number, count: number, dares: { PerkId }, killPay: number, clearPay: number }
 -- A map group's run (Config.MAP_GROUP_RUNS): every stage plays `rounds` waves, the map's first enemy spawn open from
 -- wave `lanes[1]`, the next from the next, the last of them opening every spawn left; `bosses[stage]` ends the stage.
 export type GroupRun = { extra: number, rounds: number, lanes: { number }, bosses: { BossId } }

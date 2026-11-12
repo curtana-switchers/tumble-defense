@@ -13,6 +13,8 @@
 -- player's damage, hits and DPS with each weapon they hit dummies with (RangeRules weapon attributes), and Start
 -- over (RequestRangeReset: every lane's numbers and their own); each lane's numbers are on its sign (RangeLanes).
 -- With the pass it also picks the level every form of yours counts as (RequestRangeLevel: yours, 0, 5 or the cap).
+-- and the stage the range's kills pay as (RequestRangePay: a chip per stage), with that stage's kill and wave-clear
+-- pay and the player's kill coins since Start over (RangeRules.ATTR.Pay, Coins).
 -- In training (MatchRules.ATTR.Training: the Testing Range without its pass) it has Go to, Stats and Threads only.
 -- Threads (the range, or cheat mode, TestRules.cheating, which opens this menu in any match with its Dummies tab
 -- sending from the portal): every weapon and trap thread that fits the held weapon and the traps in the slots and
@@ -69,6 +71,9 @@ local PERK_CHIP = 176
 local PACK_CHIP = 88
 local DARE_CHIP = 176
 local LEVEL_CHIP = 100
+-- The Stats tab: a pay stage's chip, and the waves whose clear pay it shows.
+local PAY_CHIP = 56
+local PAY_WAVES = { 5, 10, 15 }
 -- How long Go to waits for the character to arrive before turning the camera, in seconds.
 local GO_TO_WAIT = 2
 local STATS_LINE = 26
@@ -456,6 +461,8 @@ function SandboxMenu.start()
 	-- Items as wide as the list, by their height.
 	local wide: { [GuiObject]: number } = {}
 	local statsText: TextLabel? = nil
+	-- The picked stage's pay and the player's kill coins (the pass only).
+	local payText: TextLabel? = nil
 	local weapons: { Types.WeaponId } = {}
 	if inRange then
 		for weapon in Config.WEAPONS do
@@ -499,6 +506,29 @@ function SandboxMenu.start()
 			end
 			refreshLevel()
 			player:GetAttributeChangedSignal(RangeRules.ATTR.Level):Connect(refreshLevel)
+
+			local pay = addGroup(stats, "COINS · kills here pay as on stage")
+			local payChips: { TextButton } = {}
+			for stage = 1, #Config.STAGES do
+				local button = chip(pay, `Pay{stage}`, tostring(stage), PAY_CHIP)
+				button.Activated:Connect(function()
+					Remotes.get("RequestRangePay"):FireServer(stage)
+				end)
+				payChips[stage] = button
+			end
+			local payLines = Ui.label(stats.list, "Pay", nil, "Body")
+			payLines.TextXAlignment = Enum.TextXAlignment.Left
+			payLines.TextYAlignment = Enum.TextYAlignment.Top
+			payLines.TextWrapped = true
+			wide[payLines] = STATS_LINE * 3
+			table.insert(pay.items, payLines)
+			payText = payLines
+			local function refreshPay()
+				local stage = state:GetAttribute(RangeRules.ATTR.Pay)
+				pick(payChips, if MatchRules.isStage(stage) then stage :: number else Config.DEFAULT_STAGE)
+			end
+			refreshPay()
+			state:GetAttributeChangedSignal(RangeRules.ATTR.Pay):Connect(refreshPay)
 		end
 	end
 	-- The range's, or shown only under cheat mode.
@@ -712,6 +742,20 @@ function SandboxMenu.start()
 				end
 			end
 			statsText.Text = if #lines > 0 then table.concat(lines, "\n") else "Hit a dummy to see your numbers here."
+		end
+		if payText and screen.Enabled then
+			local stage = state:GetAttribute(RangeRules.ATTR.Pay)
+			local info = MatchRules.stage(stage)
+			local clears = {}
+			for _, wave in PAY_WAVES do
+				table.insert(clears, `wave {wave} +{MatchRules.clearCoins(wave, stage)}`)
+			end
+			payText.Text = table.concat({
+				`Kills pay x{info.killPay} · your kill coins since Start over: {number(
+					player:GetAttribute(RangeRules.ATTR.Coins)
+				)}`,
+				`Wave clears pay x{info.clearPay}: {table.concat(clears, " · ")}`,
+			}, "\n")
 		end
 	end)
 end

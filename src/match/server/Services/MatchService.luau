@@ -783,7 +783,7 @@ local function step()
 				end
 			end
 			if match.wave < #match.waves then
-				local clear = Config.WAVE_CLEAR_COINS.base + Config.WAVE_CLEAR_COINS.perWave * match.wave
+				local clear = MatchRules.clearCoins(match.wave, match.stage)
 				local held = Config.CHECKPOINT.holdCoins * CheckpointService.standing()
 				for _, player in match.players do
 					EconomyService.give(player, clear, "WaveClear")
@@ -1027,7 +1027,12 @@ function MatchService.start(setup: Types.MatchSetup)
 		PerkService.openThreads(inRange)
 	end
 	EnemyService.onDefeated(function(reward, armored, multiplier, enchanted, elite, bounty)
-		EconomyService.payKill(reward, armored, multiplier, match.players)
+		-- The range pays as on its picked stage (RangeService.payStage).
+		local payStage = if range then RangeService.payStage() else match.stage
+		local share = EconomyService.payKill(reward, armored, multiplier, payStage, match.players)
+		if range then
+			RangeService.paid(match.players, share)
+		end
 		if bounty > 0 then
 			EconomyService.payShared(bounty, match.players, "Bounty")
 		end

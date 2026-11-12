@@ -253,13 +253,14 @@ function PartyCard.start(hidden: (boolean) -> ())
 		return `Stage {stage}/{#Config.STAGES} · {rounds()} rounds`
 	end
 
-	-- A stage's hold tip lines: its rounds and boss, enemy HP and numbers, and its Dares always on.
+	-- A stage's hold tip lines: its rounds and boss, enemy HP and numbers, its coin pay and its Dares always on.
 	local function stageLines(stage: number, info: Types.StageInfo): { { text: string, color: Color3? } }
 		local map = pad and pad:GetAttribute("Map")
 		local boss = Config.BOSSES[MatchRules.stageBoss(map, stage)].displayName
 		local lines: { { text: string, color: Color3? } } = {
 			{ text = `{rounds()} rounds, the {boss} to end it` },
 			{ text = `Enemy HP x{info.hp} · numbers x{info.count}` },
+			{ text = `Kill coins x{info.killPay} · wave clear coins x{info.clearPay}` },
 		}
 		if #info.dares > 0 then
 			local names = {}
