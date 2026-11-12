@@ -34,7 +34,6 @@ Open tasks carry no number, so they can be added or moved freely. A task gets it
 
 ## M5: Maps and runs
 Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; difficulty tiers and maps per run decided at their tasks). Every new form comes with its icon, Codex entry, unlock and shop entry, threads it fits and TTK rows. Later: a Cog sink (maybe a lobby gamble) once Cogs pile up.
-- [ ] Wall towers cover only in front of their wall (checkpoint 2026-11-12): every wall-mounted tower gets the Sun Prism's `frontZone` (20 studs each side, straight out) instead of a circle half behind the wall. Rerun `tests/TtkLive` for them and note the change in docs/ttk-tables.md.
 - [ ] Running jump kicks fling lobby goblins (checkpoint 2026-11-12): a kick while running and jumping counts as a hard kick (the wall fling), as well as any kick after a lost run (`Config.LOBBY_LIFE`).
 - [ ] Thread effect visuals (checkpoint 2026-11-12), in this order: blasts (show the blast's area), gnome auras and armor, Echo. Split into one task each if it runs long.
 - [ ] 🤖 AI code review of M5

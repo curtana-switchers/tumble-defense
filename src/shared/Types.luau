@@ -679,8 +679,6 @@ export type DefenseStats = {
 	prey: { PerkPrey }?,
 	-- Towers only: studs its zone reaches above Config.TOWER_ZONE_HEADROOM (Skyhunter).
 	headroom: number?,
-	-- Towers only: on a wall, its zone covers only the side in front of the wall (DefenseRules.zone).
-	frontZone: boolean?,
 	sound: string,
 	-- Played when it is placed; Config.SOUNDS.PlaceSet when nil.
 	placeSound: string?,

@@ -84,7 +84,7 @@ Towers ran in their own batch on lanes 1, 4 and 7, because they shoot over lane 
 | Spring Pad | - / 9.0 | 5.3 / 9.0 | 5.6 / 12.0 | ~12 / 24.0 | ~38 / 27.0 | ~273 / 87.0 | ~32 / 33.0 | ~33 / 39.0 | ~63 / 45.0 |
 | Storm Cloud | ~27 / 20.0 | ~25 / 22.5 | ~35 / 27.5 | ~20 / 55.0 | ~25 / 60.0 | ~600 / >120 | ~118 / 80.0 | ~155 / 105.0 | ~200 / >120 |
 | Battering Ram | 0.1 / 2.5 | 0.1 / 2.5 | 0.1 / 2.5 | ~10 / 7.5 | 8.5 / 7.5 | - / 27.5 | ~14 / 10.0 | ~11 / 12.5 | ~25 / 15.0 |
-| Lightning Spire | 3.0 / 3.0 | 5.3 / 4.5 | 5.9 / 4.5 | ~13 / 10.5 | ~15 / 12.0 | ~71 / 36.0 | ~17 / 15.0 | ~23 / 21.0 | ~33 / 27.0 |
+| Lightning Spire | 3.0 / 3.0 | 5.3 / 4.5 | 4.5 / 4.5 | 12.0 / 10.5 | ~15 / 12.0 | ~73 / 36.0 | ~18 / 15.0 | ~23 / 21.0 | ~29 / 27.0 |
 | Stone Crusher | 1 hit / 1 hit | 1 hit / 1 hit | 4.8 / 4.0 | ~11 / 8.0 | ~13 / 8.0 | ~61 / 28.0 | ~14 / 8.0 | ~15 / 12.0 | ~17 / 12.0 |
 | Lava Cauldron | 2.3 / 2.5 | - / 3.0 | 3.7 / 3.0 | 9.0 / 6.0 | - / 7.0 | ~43 / 22.5 | ~22 / 11.5 | ~59 / 20.0 | ~76 / 29.5 |
 | Spike Tiles | - / 1.5 | 2.9 / 1.5 | 7.0 / 3.0 | ~22 / 6.0 | - / 6.0 | ~59 / 19.5 | - / 7.5 | ~28 / 10.5 | ~37 / 13.5 |
@@ -99,11 +99,11 @@ Towers ran in their own batch on lanes 1, 4 and 7, because they shoot over lane 
 | Dragon Head | 2.8 / 2.5 | 2.9 / 2.5 | 3.5 / 3.0 | ~12 / 7.0 | 10.7 / 7.5 | - / 22.5 | ~41 / 14.5 | ~53 / 22.5 | ~69 / 32.5 |
 | Rust Gargoyle | ~27 / 24.0 | ~25 / 27.0 | ~35 / 33.0 | ~112 / 66.0 | ~91 / 72.0 | ~600 / >120 | ~59 / 84.0 | ~77 / 99.0 | ~100 / 117.0 |
 | Iron Claw | ~14 / 8.0 | 8.9 / 8.0 | ~13 / 8.0 | - / 20.0 | ~36 / 24.0 | - / 24.0 | ~31 / 32.0 | ~61 / 40.0 | ~79 / 52.0 |
-| Arrow Tower | 6.9 / 5.6 | ~15 / 7.0 | ~13 / 8.4 | ~30 / 16.8 | ~29 / 19.6 | ~115 / 58.8 | ~36 / 25.2 | ~50 / 33.6 | ~65 / 43.4 |
-| Ballista | 1 hit / 1 hit | 1 hit / 1 hit | 1 hit / 1 hit | 6.2 / 3.5 | 3.5 / 3.5 | ~35 / 17.5 | 3.7 / 3.5 | 4.8 / 3.5 | 4.2 / 3.5 |
-| Sun Prism | 4.6 / 3.5 | 6.8 / 4.5 | 8.0 / 5.0 | ~15 / 10.0 | ~16 / 11.0 | ~29 / 13.5 | ~23 / 14.5 | ~29 / 19.0 | ~38 / 24.5 |
-| Boulder Cannon | 4.1 / 3.0 | 3.3 / 3.0 | 2.7 / 3.0 | - / 6.0 | ~14 / 9.0 | ~56 / 27.0 | ~15 / 9.0 | ~17 / 12.0 | ~18 / 15.0 |
-| Wisp Orb | ~6 / 4.8 | ~14 / 6.4 | ~20 / 6.4 | ~28 / 14.4 | ~25 / 17.6 | - / 52.8 | ~34 / 22.4 | ~68 / 28.8 | ~36 / 38.4 |
+| Arrow Tower | 6.8 / 5.6 | 11.6 / 7.0 | ~13 / 8.4 | ~24 / 16.8 | ~29 / 19.6 | ~115 / 58.8 | ~35 / 25.2 | ~50 / 33.6 | ~65 / 43.4 |
+| Ballista | 1 hit / 1 hit | 1 hit / 1 hit | 1 hit / 1 hit | 3.5 / 3.5 | 3.5 / 3.5 | ~35 / 17.5 | 3.7 / 3.5 | 4.7 / 3.5 | 4.2 / 3.5 |
+| Sun Prism | 4.6 / 3.5 | 6.4 / 4.5 | 7.9 / 5.0 | ~15 / 10.0 | ~17 / 11.0 | ~26 / 13.5 | ~23 / 14.5 | ~29 / 19.0 | ~38 / 24.5 |
+| Boulder Cannon | - / 3.0 | 3.2 / 3.0 | 2.8 / 3.0 | - / 6.0 | ~14 / 9.0 | ~57 / 27.0 | 10.9 / 9.0 | ~17 / 12.0 | ~18 / 15.0 |
+| Wisp Orb | ~35 / 4.8 | ~14 / 6.4 | ~20 / 6.4 | ~28 / 14.4 | ~40 / 17.6 | - / 52.8 | ~30 / 22.4 | ~71 / 28.8 | ~69 / 38.4 |
 | Swinging Log | 0.6 / 1 hit | 1 hit / 1 hit | 0.1 / 4.5 | 8.6 / 9.0 | 7.1 / 9.0 | ~59 / 31.5 | 7.0 / 9.0 | ~12 / 13.5 | ~14 / 13.5 |
 | Thornwheel | ~58 / 2.8 | ~16 / 2.8 | ~22 / 3.5 | ~64 / 7.7 | ~24 / 8.4 | - / 25.9 | ~31 / 11.2 | ~49 / 14.7 | ~52 / 18.9 |
 | Chakram Launcher | - / 3.5 | - / 3.5 | - / 3.5 | ~15 / 7.3 | ~17 / 10.5 | - / 31.5 | ~22 / 14.0 | ~28 / 17.5 | ~37 / 21.4 |
@@ -111,6 +111,7 @@ Towers ran in their own batch on lanes 1, 4 and 7, because they shoot over lane 
 | Thorn Hedge | - / 11.0 | ~44 / 13.0 | ~30 / 14.0 | ~82 / 29.0 | ~77 / 33.0 | ~231 / 99.0 | ~118 / 43.0 | ~131 / 56.0 | ~200 / 73.0 |
 
 ## What the gaps show
+- **Wall towers cover only in front of their wall** (0.5.69.0): every tower on a wall gets a box `reach` to each side and `reach` straight out, nothing behind it (was a circle, half wasted behind the wall; the Sun Prism had it first). Their live rows are a 0.5.69.0 rerun; they hit as before in the range's lanes, since the dummies walk in front of the wall. Gliders and Shamans showed "-" against the Boulder Cannon this run (~4 / ~13 the run before), within run-to-run spread.
 - **Ballista** matches the math against every Orc set (3.5-4.8 s): it pierces armor, so it's the armor answer at 260 coins.
 - **Gnome Hut** is the strongest trap against armor and big enemies live (armored Orc ~11 s, Ogre ~21 s; the math can't see gnomes). Brawlers deal 2 x 10 a second and hold enemies in place, which also helps every other trap. 0.5.49.0 raises its price to 250 instead of touching the gnomes (user 2026-11-11); whether it's still a sure win is for the playtest.
 - **Knocks kill light enemies early** by slamming them into the lane walls (Battering Ram, Swinging Log, Spring Pad on Goblins and Archers). Against Orcs they now line up with the math, since the spots are past the pits.

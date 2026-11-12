@@ -1414,7 +1414,6 @@ Config.DEFENSES = {
 		smallDamage = 0.4,
 		sound = "PrismHum",
 		shot = "Beam",
-		frontZone = true,
 		upgrades = {
 			{ cost = 145, damage = 15 },
 			{ cost = 200, reach = 23, cooldown = 0.42 },

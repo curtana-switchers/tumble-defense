@@ -36,8 +36,8 @@ end
 -- The zone of `defense` placed at (x, z) on `grid`, turned `rotation` quarter turns, over the floor `groundAt`
 -- gives under its footprint (the floor top at or under a point).
 -- Towers and auras: a cylinder of radius `reach` around the defense, from the floor to Config.TOWER_ZONE_HEADROOM (plus its
--- `headroom`, Skyhunter) above it; a `frontZone` tower on a wall: that height, `reach` to each side and straight out,
--- so nothing behind the wall. Floor traps: `reach` to each side, Config.TRAP_FLOOR_ZONE_HEIGHT tall. Ceiling traps: `reach` to each
+-- `headroom`, Skyhunter) above it; a tower on a wall: that height, `reach` to each side and straight out, so
+-- nothing behind the wall. Floor traps: `reach` to each side, Config.TRAP_FLOOR_ZONE_HEIGHT tall. Ceiling traps: `reach` to each
 -- side, down to the floor. Wall traps: the footprint, `reach` straight out of the wall.
 function DefenseRules.zone(
 	grid: Types.Grid,
@@ -54,7 +54,7 @@ function DefenseRules.zone(
 		local center = footprint.Position
 		local low = groundY - 1
 		local high = math.max(center.Y, groundY) + Config.TOWER_ZONE_HEADROOM + (defense.headroom or 0)
-		if defense.frontZone and grid.surface == "Wall" then
+		if defense.kind == "Tower" and grid.surface == "Wall" then
 			local out = flat(footprint.UpVector).Unit
 			local middle = Vector3.new(center.X, (low + high) / 2, center.Z) + out * (defense.reach / 2)
 			return {

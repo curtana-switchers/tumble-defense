@@ -25,6 +25,14 @@ local LANES = 7
 local TOWER_LANES = { 1, 4, 7 }
 local SPARE_LANES = { 2 }
 local ROUND_TIME = 15
+-- Defense ids to run, or nil for all of them (e.g. { "SunPrism" } to rerun one).
+local ONLY: { string }? = nil
+local DEFENSES = {}
+for _, id in TtkRules.DEFENSES do
+	if not ONLY or table.find(ONLY, id) then
+		table.insert(DEFENSES, id)
+	end
+end
 local CONFIGS: { { name: string, kind: string, pieces: { string } } } = {}
 for _, kind in TtkRules.KINDS do
 	table.insert(CONFIGS, { name = kind, kind = kind, pieces = {} })
@@ -112,7 +120,7 @@ local started = os.clock()
 -- Each batch: lane to defense.
 local function batches(): { { [number]: string } }
 	local traps, towers = {}, {}
-	for _, id in TtkRules.DEFENSES do
+	for _, id in DEFENSES do
 		table.insert(if Config.DEFENSES[id].kind == "Tower" then towers else traps, id)
 	end
 	local list = {}
@@ -141,7 +149,7 @@ local function batches(): { { [number]: string } }
 end
 
 local function run()
-	local defenses = TtkRules.DEFENSES
+	local defenses = DEFENSES
 	for b, batch in batches() do
 		ServerStorage.DebugClearDefenses:Fire()
 		ServerStorage.DebugRangeDummy:Fire(0, "", {})
