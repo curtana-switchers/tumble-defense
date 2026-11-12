@@ -441,6 +441,8 @@ export type ContractStats = {
 	walks: boolean,
 	stops: boolean,
 	statuses: { string }?,
+	-- Its gnomes' coat, and the Hut's roof once picked.
+	color: Color3,
 	-- Brawlers: every `every`th blow knocks back up to `most` grounded, non-boss enemies in its reach, away from it
 	-- at `speed` studs per second sideways and `lift` up (before each enemy's knock resistances).
 	bonk: { every: number, speed: number, lift: number, most: number }?,

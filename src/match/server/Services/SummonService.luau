@@ -11,6 +11,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local DefenseService = require(script.Parent.DefenseService)
 local EnemyService = require(script.Parent.EnemyService)
@@ -58,6 +59,12 @@ local decoys: { [Model]: Types.Lure } = setmetatable({}, { __mode = "k" }) :: an
 local nextSpawn: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local placedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local nextPulse: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Sets a Hut's Contract, its roof taking that contract's colour.
+local function setContract(hut: Model, contractId: Types.ContractId)
+	hut:SetAttribute(ATTR.Contract, contractId)
+	DefenseModel.tintHut(hut, Config.CONTRACTS[contractId].color)
+end
 
 local function blastAt(position: Vector3, blast: Types.PerkDeathBlast, damage: number, credit: Types.Credit)
 	local count = 0
@@ -377,7 +384,7 @@ local function step(time: number)
 			local contractId = defense:GetAttribute(ATTR.Contract)
 			if contractId == nil and time >= placedAt[defense] + SUMMON.contractWait then
 				contractId = SUMMON.defaultContract
-				defense:SetAttribute(ATTR.Contract, contractId)
+				setContract(defense, SUMMON.defaultContract)
 			end
 			local zone = DefenseRules.readZone(defense:GetAttributes())
 			if
@@ -416,7 +423,7 @@ function SummonService.start()
 			and hut:GetAttribute(ATTR.Owner) == player.UserId
 			and hut:GetAttribute(ATTR.Contract) == nil
 		then
-			hut:SetAttribute(ATTR.Contract, contract)
+			setContract(hut, contract :: Types.ContractId)
 		end
 	end)
 	local nextTick = 0

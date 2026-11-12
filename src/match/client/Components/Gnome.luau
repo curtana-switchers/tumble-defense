@@ -104,11 +104,6 @@ local WOOD = Color3.fromRGB(110, 75, 45)
 local DIRT = Color3.fromRGB(120, 95, 65)
 local SKIN = Color3.fromRGB(240, 200, 170)
 local BEARD = Color3.fromRGB(235, 235, 230)
-local COAT: { [string]: Color3 } = {
-	Brawlers = Color3.fromRGB(190, 70, 60),
-	Slingshot = Color3.fromRGB(70, 140, 80),
-	Jinxer = Color3.fromRGB(120, 70, 190),
-}
 
 -- Body pieces follow the body's pose, Tool pieces the hand's on top of it, Left/Right boots step on the ground.
 type Group = "Body" | "Tool" | "Left" | "Right"
@@ -121,9 +116,9 @@ end
 
 return function(instance: Instance): Types.Cleanup
 	local contract = instance:GetAttribute(ATTR.Contract) :: string? or "Brawlers"
-	local coat = COAT[contract] or COAT.Brawlers
 	local move = MOVES[contract] or MOVES.Brawlers
 	local contractStats = (Config.CONTRACTS :: any)[contract] :: Types.ContractStats?
+	local coat = if contractStats then contractStats.color else Config.CONTRACTS.Brawlers.color
 	local interval = if contractStats then contractStats.interval else 1
 	local model = Instance.new("Model")
 	model.Name = "Gnome"

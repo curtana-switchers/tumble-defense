@@ -1773,6 +1773,7 @@ Config.SUMMON = table.freeze({
 local CONTRACTS: { [string]: Types.ContractStats } = {
 	Brawlers = {
 		displayName = "Brawlers",
+		color = Color3.fromRGB(190, 70, 60),
 		line = "2 melee gnomes, hold and bonk enemies back",
 		count = 2,
 		hp = 1,
@@ -1785,6 +1786,7 @@ local CONTRACTS: { [string]: Types.ContractStats } = {
 	},
 	Slingshot = {
 		displayName = "Slingshot",
+		color = Color3.fromRGB(70, 140, 80),
 		line = "1 fragile gnome, steady shots",
 		count = 1,
 		hp = 0.6,
@@ -1795,6 +1797,7 @@ local CONTRACTS: { [string]: Types.ContractStats } = {
 	},
 	Jinxer = {
 		displayName = "Jinxer",
+		color = Color3.fromRGB(120, 70, 190),
 		line = "1 caster, curses enemies",
 		count = 1,
 		hp = 0.7,

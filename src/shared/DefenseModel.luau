@@ -1103,6 +1103,16 @@ local function buildGnomeHut(model: Model, stats: Types.DefenseStats, top: CFram
 	end
 end
 
+-- A Gnome Hut's roof in its Contract's colour (Config.CONTRACTS), so it shows which gnomes it sends.
+function DefenseModel.tintHut(model: Model, color: Color3)
+	for index = 1, 3 do
+		local cap = model:FindFirstChild(`Cap{index}`, true)
+		if cap and cap:IsA("BasePart") then
+			cap.Color = color
+		end
+	end
+end
+
 -- A straw man on a post with a crossbar for arms and a target on its chest.
 local function buildDecoyDummy(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
 	local w, h = size.X, size.Y
