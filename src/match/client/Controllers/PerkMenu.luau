@@ -16,6 +16,10 @@
 -- phone). Nothing is sold here (2026-11-04 review). A card's
 -- lines stack from its top and are cut at its bottom on a small card. Holding a card shows all of it (IconTips; the
 -- hold doesn't pick it).
+-- The menu closes once a pick is made (checkpoint playtest 2026-11-11), leaving a bar at the bottom with the pick and
+-- the time left; its Change button (or REOPEN_KEY) opens the menu again until the picks are taken, and clicking the
+-- chosen card again (or the key) closes it. The character can't move or jump while the menu is open (the default
+-- PlayerModule's controls are off), so nobody walks into a pit behind it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -42,6 +46,10 @@ local ATTR = MatchRules.ATTR
 local PERK = PerkRules.ATTR
 local COLOR = Ui.COLOR
 local KEYS = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three }
+local REOPEN_KEY = Enum.KeyCode.V
+-- The bottom bar's size, in panel pixels.
+local BAR_SIZE = Vector2.new(360, Ui.TOUCH + 2 * Ui.PAD)
+local BAR_BUTTON = 120
 local MAX_CARDS = Config.PERK_CARDS
 -- A pick the server hasn't confirmed (PerkPicked) this long after sending can be made again.
 local PICK_CONFIRM_TIME = 1.5
@@ -280,6 +288,32 @@ local function perkLine(set: Types.PerkSet, weapon: Types.WeaponId?): string
 	return if #names > 0 then `Your perks: {table.concat(names, " · ")}` else "Your perks: none yet"
 end
 
+-- Turns the default character controls (moving and jumping, keys and touch) on or off; false when they can't be
+-- reached (a custom PlayerModule).
+local controls: any = nil
+local function setControls(on: boolean): boolean
+	if controls == nil then
+		local scripts = Players.LocalPlayer:FindFirstChildOfClass("PlayerScripts")
+		local module = scripts and scripts:FindFirstChild("PlayerModule")
+		if not (module and module:IsA("ModuleScript")) then
+			return false
+		end
+		local ok, found = pcall(function()
+			return (require :: any)(module):GetControls()
+		end)
+		if not ok or found == nil then
+			return false
+		end
+		controls = found
+	end
+	if on then
+		controls:Enable()
+	else
+		controls:Disable()
+	end
+	return true
+end
+
 function PerkMenu.start()
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
@@ -366,6 +400,25 @@ function PerkMenu.start()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
+	-- The bar left at the bottom once the menu closes on a pick: the pick and time left, and Change to reopen it.
+	local barGui = Ui.screen("PerkBar", 7)
+	barGui.Enabled = false
+	local bar = Ui.panel(barGui, "Bar")
+	bar.AnchorPoint = Vector2.new(0.5, 1)
+	bar.Position = UDim2.new(0.5, 0, 1, -Ui.MARGIN)
+	bar.Size = UDim2.fromOffset(BAR_SIZE.X, BAR_SIZE.Y)
+	Ui.scaled(bar)
+	local barText = Ui.label(bar, "Pick", nil, "Small")
+	barText.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
+	barText.Size = UDim2.fromOffset(BAR_SIZE.X - 3 * Ui.PAD - BAR_BUTTON, Ui.TOUCH)
+	barText.TextXAlignment = Enum.TextXAlignment.Left
+	local reopen = Ui.button(bar, "Change", "Change")
+	reopen.AnchorPoint = Vector2.new(1, 0)
+	reopen.Position = UDim2.new(1, -Ui.PAD, 0, Ui.PAD)
+	reopen.Size = UDim2.fromOffset(BAR_BUTTON, Ui.TOUCH)
+	Ui.paint(reopen, COLOR.Blue)
+	barGui.Parent = gui.Parent
+
 	-- The cards last dealt and the Dares on their backs (kept after a pick, which clears PerkOffers), the round they were
 	-- for, the card and side this player chose, and which cards show their backs.
 	local dealt: { Types.PerkCard } = {}
@@ -377,6 +430,21 @@ function PerkMenu.start()
 	local chosenAt = 0
 	-- The card a tap marked, waiting for Confirm (touch screens).
 	local marked: number? = nil
+	-- True once the menu closed on a pick (the bottom bar shows); a new hand opens it again.
+	local shut = false
+	-- Whether the controls are off for the open menu.
+	local frozen = false
+	local function setShut(on: boolean)
+		if shut ~= on then
+			shut, marked = on, nil
+			if not on then
+				Sounds.menu(true)
+			end
+		end
+	end
+	reopen.Activated:Connect(function()
+		setShut(false)
+	end)
 	-- False until a click or touch starts after the cards open, so a button already held then can't pick on release.
 	local armed = false
 	UserInputService.InputBegan:Connect(function(input)
@@ -404,6 +472,11 @@ function PerkMenu.start()
 			chosen, chosenBack, chosenAt = index, back, os.clock()
 			pickPerk:FireServer(index, back)
 			Sounds.play("PerkPick")
+			setShut(true)
+		elseif gui.Enabled and chosen == index and chosenBack == back then
+			-- The pick already made, again: keep it and close.
+			setShut(true)
+			Sounds.menu(false)
 		end
 	end
 	confirm.Activated:Connect(function()
@@ -439,8 +512,8 @@ function PerkMenu.start()
 			if IconTips.wasHold() or not armed then
 				return
 			end
-			if Ui.touchOnly() then
-				marked = if index ~= chosen or flipped[index] ~= chosenBack then index else nil
+			if Ui.touchOnly() and (index ~= chosen or (flipped[index] == true) ~= chosenBack) then
+				marked = index
 			else
 				choose(index)
 			end
@@ -459,8 +532,17 @@ function PerkMenu.start()
 	end
 	UserInputService.InputBegan:Connect(function(input, processed)
 		local index = table.find(KEYS, input.KeyCode)
-		if not processed and index then
+		if processed then
+			return
+		elseif index then
 			choose(index)
+		elseif input.KeyCode == REOPEN_KEY and state:GetAttribute(ATTR.Phase) == "Perk" then
+			if shut then
+				setShut(false)
+			elseif chosen ~= nil or player:GetAttribute(PERK.PerkPicked) == true then
+				setShut(true)
+				Sounds.menu(false)
+			end
 		end
 	end)
 	-- A new hand: all cards face up. (PerkBacks is set first, with PerkOffers just after.)
@@ -470,16 +552,27 @@ function PerkMenu.start()
 			dealt, dealtWave, chosen = offers, state:GetAttribute(ATTR.Wave) :: number? or 0, nil
 			backs = PerkRules.decodeBacks(player:GetAttribute(PERK.PerkBacks), #offers)
 			flipped = {}
-			chosenBack, marked = false, nil
+			chosenBack, marked, shut = false, nil, false
 			Sounds.play("PerkDeal")
 		end
 	end)
 
 	RunService.Heartbeat:Connect(function()
 		local phase = state:GetAttribute(ATTR.Phase)
-		gui.Enabled = player:GetAttribute(ATTR.InMatch) == true and phase == "Perk"
+		local inPerk = player:GetAttribute(ATTR.InMatch) == true and phase == "Perk"
+		gui.Enabled = inPerk and not shut
+		barGui.Enabled = inPerk and shut
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local freeze = gui.Enabled and humanoid ~= nil and humanoid.Health > 0
+		if freeze ~= frozen and setControls(not freeze) then
+			frozen = freeze
+		end
 		if not gui.Enabled then
-			chosen, marked, chosenBack, armed = nil, nil, false, false
+			armed = false
+		end
+		if not inPerk then
+			chosen, marked, chosenBack, shut = nil, nil, false, false
 			flipped = {}
 			return
 		end
@@ -521,6 +614,21 @@ function PerkMenu.start()
 			elseif done and lockLeft then `Locking in picks in {math.ceil(lockLeft)}...`
 			elseif done then "Waiting for other players"
 			else `Round {wave} cleared! Pick a thread, or flip a card for its Dare`
+		-- No timer solo; in a party it starts at the first pick (MatchRules.perkEndsAt).
+		local endsAt = state:GetAttribute(ATTR.PhaseEndsAt) :: number? or 0
+		local time = if lockLeft
+			then `locking in {math.ceil(lockLeft)}s`
+			elseif endsAt > 0 then `{math.ceil(math.max(0, endsAt - workspace:GetServerTimeNow()))}s left`
+			elseif (state:GetAttribute(ATTR.PlayerCount) :: number? or 0) > 1 then "waiting for others"
+			else "locking in"
+		barText.Text = if chosenCard
+			then `Picked {Config.PERKS[chosenCard.perk].displayName} · {time}`
+			elseif done then `Picked · {time}`
+			else "Pick a thread"
+		reopen.Text = `{Ui.key(REOPEN_KEY.Name)}{if done then "Change" else "Pick"}`
+		if shut then
+			return
+		end
 		local hasCards = current and (chosen ~= nil or not picked)
 		local count = math.max(#dealt, Config.PERK_CARDS)
 		if count ~= laidOut then
@@ -611,8 +719,6 @@ function PerkMenu.start()
 		end
 		stillPicking.Visible = rowRoom and #names > 0
 		stillPicking.Text = `Still picking: {table.concat(names, ", ")}`
-		-- No timer solo; in a party it starts at the first pick (MatchRules.perkEndsAt).
-		local endsAt = state:GetAttribute(ATTR.PhaseEndsAt) :: number? or 0
 		local picks = state:GetAttribute(PERK.PerkPicks) :: number? or 0
 		local players = state:GetAttribute(ATTR.PlayerCount) :: number? or 0
 		trough.Visible = players > 1 or lockLeft ~= nil
