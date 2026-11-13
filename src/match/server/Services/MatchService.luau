@@ -1309,6 +1309,10 @@ function MatchService.start(setup: Types.MatchSetup)
 				end
 				return bodies
 			end,
+			-- The Practice Yard: a private lane's enemies are its owner's alone.
+			canHit = function(player, instance)
+				return not practice or PracticeService.canHit(player, instance)
+			end,
 			hit = EnemyService.hit,
 			applyStatus = EnemyService.applyStatus,
 			hasStatus = EnemyService.hasStatus,

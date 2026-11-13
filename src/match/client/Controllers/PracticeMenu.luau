@@ -6,8 +6,9 @@
 -- toggle), the armor set and the aura. Every tap sends the whole lane spec (RequestPracticeEnemies) and the lane starts
 -- over with it; what the lane sends now is lit. Pack sizes and presets that would put the server over
 -- Config.PRACTICE.maxEnemies are greyed out. Enemies your Codex hasn't found show as ??? (and presets of them), and
--- can't be picked (the first kind always can). Reset lane (both tabs) clears what you built and starts its enemies
--- over (RequestPracticeReset, after a confirm). Closes on X, or once you walk away from the post.
+-- can't be picked (the first kind always can). Under both tabs: a toggle for who may hit the lane's enemies (anyone,
+-- or only you: RequestPracticePrivate; user 2026-11-13) and Reset lane, which clears what you built and starts its
+-- enemies over (RequestPracticeReset, after a confirm). Closes on X, or once you walk away from the post.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -81,6 +82,7 @@ function PracticeMenu.start()
 	local player = Players.LocalPlayer
 	local setEnemies = Remotes.get("RequestPracticeEnemies")
 	local reset = Remotes.get("RequestPracticeReset")
+	local setPrivate = Remotes.get("RequestPracticePrivate")
 
 	local gui = Ui.screen(MENU, 20)
 	local menu = Ui.menu(gui, MENU, "MY LANE")
@@ -207,9 +209,11 @@ function PracticeMenu.start()
 		auraButtons[aura] = chip
 	end
 
+	-- The bottom row, both tabs: who may hit the lane's enemies (shared or yours only), and Reset lane.
+	local privateButton = Ui.button(menu, "Private", "", "Body")
+	Ui.placeInRow(privateButton, WIDTH, 1, 2, RESET_Y, Ui.TOUCH)
 	local resetButton = Ui.button(menu, "Reset", "Reset lane", "Body")
-	resetButton.Position = UDim2.fromOffset(Ui.PAD, RESET_Y)
-	resetButton.Size = UDim2.fromOffset(WIDTH - 2 * Ui.PAD, Ui.TOUCH)
+	Ui.placeInRow(resetButton, WIDTH, 2, 2, RESET_Y, Ui.TOUCH)
 	Ui.paint(resetButton, COLOR.Bad)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -300,6 +304,9 @@ function PracticeMenu.start()
 		for aura, button in auraButtons do
 			Ui.paint(button, if aura == spec.aura then COLOR.Good else nil)
 		end
+		local private = lane ~= nil and state:GetAttribute(PracticeRules.laneAttr(lane, "Private")) == true
+		privateButton.Text = if private then "Only you hit it" else "Anyone can hit it"
+		Ui.paint(privateButton, if private then COLOR.Good else nil)
 	end
 	local function setOpen(open: boolean)
 		menu.Visible = open
@@ -370,6 +377,12 @@ function PracticeMenu.start()
 			end
 		end)
 	end
+	privateButton.Activated:Connect(function()
+		local lane = myLane()
+		if lane then
+			setPrivate:FireServer(state:GetAttribute(PracticeRules.laneAttr(lane, "Private")) ~= true)
+		end
+	end)
 	resetButton.Activated:Connect(function()
 		CameraController.setMenuOpen("Confirm", true)
 		ConfirmBox.ask({

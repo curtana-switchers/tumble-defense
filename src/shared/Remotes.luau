@@ -79,6 +79,8 @@ Remotes.NAMES = table.freeze({
 	"RequestRangeReset",
 	-- () Practice Yard, your own lane only: removes everything you built there and sends its enemies again.
 	"RequestPracticeReset",
+	-- (private) Practice Yard, your own lane only: true = no one else's weapon touches its enemies, false = shared.
+	"RequestPracticePrivate",
 	-- (kind, pack, armor, aura, elite) Practice Yard, your own lane only: what walks it (a PracticeRules.Spec: a
 	-- Config.PRACTICE kind your Codex has found, a pack size, an armor set index, an aura or "", Elite; refused past
 	-- Config.PRACTICE.maxEnemies).

@@ -6,7 +6,8 @@
 -- again (RangeService.restartLane), RequestPracticeEnemies sets what walks it (a Config.PRACTICE kind their Codex has
 -- found, in a pack; refused when the lanes together would keep more than Config.PRACTICE.maxEnemies out, and lane
 -- spawns wait at that cap: RangeService.capEnemies). Leaving clears the lane, puts its enemies back to the default and
--- frees it for the next arrival. Touching the PracticeExit pad sends a player back to the lobby. The weapon dummies
+-- frees it for the next arrival. RequestPracticePrivate makes the lane private (user 2026-11-13: no one else's weapon
+-- touches its enemies, `canHit`; its Private attribute) or shared again (the default; leaving makes it shared). Touching the PracticeExit pad sends a player back to the lobby. The weapon dummies
 -- (the map's Still lanes, in alcoves) face the nearest player within FACE_RANGE, else the spawn (EnemyRules.ATTR.FaceAt;
 -- user 2026-11-13); the button in front of each (a PracticeDummyButton's prompt, anyone's) turns it to the next of
 -- Config.PRACTICE.kinds, then rests Config.PRACTICE.dummyCooldown seconds (its prompt off meanwhile).
@@ -50,6 +51,15 @@ local function laneOf(player: Player): number?
 		end
 	end
 	return nil
+end
+
+-- Whether `player`'s weapon may touch enemy `instance`: always, unless it walks a private lane someone else owns.
+function PracticeService.canHit(player: Player, instance: Folder): boolean
+	local lane = EnemyService.spawnIndexOf(instance)
+	if not lane or not state or state:GetAttribute(PracticeRules.laneAttr(lane, "Private")) ~= true then
+		return true
+	end
+	return owners[lane] == player
 end
 
 local function setOwner(lane: number, player: Player?)
@@ -114,6 +124,7 @@ local function release(player: Player)
 		return
 	end
 	setOwner(lane, nil)
+	state:SetAttribute(PracticeRules.laneAttr(lane, "Private"), nil)
 	DefenseService.removeOwned(player.UserId)
 	setDefault(lane)
 	-- Someone who arrived to full lanes takes the free one.
@@ -147,6 +158,13 @@ function PracticeService.start(stateFolder: Folder, arena: Model)
 	for lane = 1, laneCount do
 		setDefault(lane)
 	end
+	RemoteService.listen("RequestPracticePrivate", { Validate.boolean() }, function(player, private)
+		local lane = laneOf(player)
+		if lane then
+			state:SetAttribute(PracticeRules.laneAttr(lane, "Private"), if private then true else nil)
+			print(`[PracticeService] {player.Name} made lane {lane} {if private then "private" else "shared"}`)
+		end
+	end)
 	RemoteService.listen("RequestPracticeReset", {}, function(player)
 		local lane = laneOf(player)
 		if lane then

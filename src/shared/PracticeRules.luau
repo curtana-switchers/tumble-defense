@@ -3,7 +3,7 @@
 -- trap lane and builds only inside it. MatchState carries ATTR.Practice (true there) and per lane `laneAttr(lane,
 -- field)` with Box (CFrame: the lane's build box's middle), Size (Vector3: its size), Owner (UserId, nil = free),
 -- Kind (the enemy kind walking it), Pack (how many at once), Armor (an index into Config.PRACTICE.armor), Aura (nil =
--- none) and Elite (true or nil): its `Spec`; ATTR.Planned is how many dummies every lane together
+-- none) and Elite (true or nil): its `Spec`; Private (true or nil: only its owner's weapon touches its enemies); ATTR.Planned is how many dummies every lane together
 -- keeps out (RangeService.planned). A player's lane is their ATTR.Lane (nil = none: every lane taken). The lane menu
 -- (PracticeMenu) asks RequestPracticeReset and RequestPracticeEnemies. Testable through MCP.
 local Config = require(script.Parent.Config)
@@ -26,7 +26,7 @@ local EDGE = 0.5
 
 function PracticeRules.laneAttr(
 	lane: number,
-	field: "Box" | "Size" | "Owner" | "Kind" | "Pack" | "Armor" | "Aura" | "Elite"
+	field: "Box" | "Size" | "Owner" | "Kind" | "Pack" | "Armor" | "Aura" | "Elite" | "Private"
 ): string
 	return `PracticeLane{lane}{field}`
 end

@@ -628,6 +628,12 @@ local function spawnOf(r: number): number?
 	return nil
 end
 
+-- The spawn `instance` came from (by its route; a Splitter's copies share it), or nil.
+function EnemyService.spawnIndexOf(instance: Folder): number?
+	local r = instance:GetAttribute(ATTR.Route)
+	return if typeof(r) == "number" then spawnOf(r) else nil
+end
+
 -- The current route (a smash route if `smash` and there is one, an air lane if `air` and there is one) of
 -- spawn `spawn`, or of any spawn without it, passing closest to `position`, and the distance along it there less
 -- `back` studs. Nil with no routes.

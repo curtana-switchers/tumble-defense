@@ -53,6 +53,9 @@ export type Body = {
 -- What strikes hit (the match's EnemyService, the lobby's dummies).
 export type Targets = {
 	bodies: (time: number) -> { Body },
+	-- Whether `player`'s weapon may touch enemy `instance` at all (nil = every enemy; the Practice Yard's private
+	-- lanes).
+	canHit: ((player: Player, instance: Folder) -> boolean)?,
 	hit: (
 		instance: Folder,
 		amount: number,
@@ -233,9 +236,26 @@ local function arenaParams(character: Model): RaycastParams
 	return params
 end
 
--- The enemies a weapon hits when swung or fired from `origin` toward `aim` at server time `time`. A Ray shot hits
+-- Every enemy body at server time `time` that `player`'s weapon may touch (Targets.canHit).
+local function bodiesFor(player: Player, time: number): { Body }
+	local all = targets.bodies(time)
+	local can = targets.canHit
+	if not can then
+		return all
+	end
+	local out = {}
+	for _, body in all do
+		if can(player, body.instance) then
+			table.insert(out, body)
+		end
+	end
+	return out
+end
+
+-- The enemies `player`'s weapon hits when swung or fired from `origin` toward `aim` at server time `time`. A Ray shot hits
 -- the nearest enemy along the aim and `pierce` more behind it, nearest first.
 local function findHits(
+	player: Player,
 	stats: Types.WeaponStats,
 	link: Types.WeaponLink,
 	character: Model,
@@ -244,7 +264,7 @@ local function findHits(
 	time: number,
 	pierce: number
 ): { Body }
-	local bodies = targets.bodies(time)
+	local bodies = bodiesFor(player, time)
 	local hits = {}
 	if WeaponRules.framework(stats).hit == "Arc" then
 		local range = link.range + Config.MELEE_REACH_FORGIVE
@@ -282,8 +302,7 @@ local function findHits(
 	local reach = if wall then wall.Distance else link.range
 	local along: { { body: Body, distance: number } } = {}
 	local width = stats.width or 0
-	local player = Players:GetPlayerFromCharacter(character)
-	local debug = RunService:IsStudio() and player ~= nil and player:GetAttribute("DebugHits") == true
+	local debug = RunService:IsStudio() and player:GetAttribute("DebugHits") == true
 	if debug then
 		print(
 			`[DebugHits] origin {origin} aim {aim} wall {if wall then wall.Instance:GetFullName() else "-"} at {reach}`
@@ -374,7 +393,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			return
 		end
 		local nearby: { { body: Body, distance: number } } = {}
-		for _, body in targets.bodies(at) do
+		for _, body in bodiesFor(player, at) do
 			local distance = (body.position - from.position).Magnitude - body.radius - from.radius
 			if body.instance ~= from.instance and distance <= chosen.radius then
 				table.insert(nearby, { body = body, distance = distance })
@@ -393,7 +412,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 	local function blastAround(from: Body, damage: number, blast: Types.PerkBlast, at: number)
 		RemoteService.fireAllClients("ThreadBlast", from.position, blast.radius, link.element)
 		local count = 0
-		for _, body in targets.bodies(at) do
+		for _, body in bodiesFor(player, at) do
 			local distance = (body.position - from.position).Magnitude - body.radius
 			if body.instance ~= from.instance and distance <= blast.radius then
 				count += 1
@@ -575,7 +594,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 				return
 			end
 			local bodies: { WeaponRules.BoomerangBody }, byKey: { [unknown]: Body } = {}, {}
-			for _, body in targets.bodies(current - lag()) do
+			for _, body in bodiesFor(player, current - lag()) do
 				local center = body.position + Vector3.new(0, body.radius, 0)
 				table.insert(bodies, { key = body.instance, center = center, radius = body.radius })
 				byKey[body.instance] = body
@@ -619,11 +638,11 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		end
 		local seen = now() - lag()
 		local before: { [Folder]: Vector3 } = {}
-		for _, body in targets.bodies(seen - Config.ARROW_LEAD_SAMPLE) do
+		for _, body in bodiesFor(player, seen - Config.ARROW_LEAD_SAMPLE) do
 			before[body.instance] = body.position
 		end
 		local inSight = {}
-		for _, body in targets.bodies(seen) do
+		for _, body in bodiesFor(player, seen) do
 			local center = body.position + Vector3.new(0, body.radius, 0)
 			local offset = center - origin
 			local wall = workspace:Raycast(origin, offset, params)
@@ -640,7 +659,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 				return
 			end
 			local hits = 0
-			for _, body in targets.bodies(now() - lag()) do
+			for _, body in bodiesFor(player, now() - lag()) do
 				local center = body.position + Vector3.new(0, body.radius, 0)
 				local offset = center - point
 				if offset.Magnitude <= bomb.radius + body.radius then
@@ -664,7 +683,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		local speed = stats.speed or 0
 		local width = stats.width or 0
 		local params = arenaParams(character)
-		local bodies = targets.bodies(now() - lag())
+		local bodies = bodiesFor(player, now() - lag())
 		local inSight, candidates = {}, {}
 		for _, body in bodies do
 			local center = body.position + Vector3.new(0, body.radius, 0)
@@ -759,7 +778,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 				connection:Disconnect()
 				return
 			end
-			local seenBodies = targets.bodies(current - lag())
+			local seenBodies = bodiesFor(player, current - lag())
 			local aimAt: Vector3? = nil
 			if target then
 				for _, body in seenBodies do
@@ -840,7 +859,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		local point = origin + arrowAim * reach
 		local seen = now() - lag()
 		local aimed: Body? = nil
-		for _, body in targets.bodies(seen) do
+		for _, body in bodiesFor(player, seen) do
 			local center = body.position + Vector3.new(0, body.radius, 0)
 			local distance = WeaponRules.raySphere(origin, arrowAim, center, body.radius + width)
 			if distance and distance < reach then
@@ -849,7 +868,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			end
 		end
 		if aimed then
-			for _, body in targets.bodies(seen - Config.ARROW_LEAD_SAMPLE) do
+			for _, body in bodiesFor(player, seen - Config.ARROW_LEAD_SAMPLE) do
 				if body.instance == aimed.instance then
 					local velocity = (aimed.position - body.position) / Config.ARROW_LEAD_SAMPLE
 					point = WeaponRules.arrowLead(origin, point, velocity, speed)
@@ -880,7 +899,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			local blocked = workspace:Raycast(before, after - before, params)
 			position = if blocked then blocked.Position else after
 			travelled += (position - before).Magnitude
-			for _, body in targets.bodies(current - lag()) do
+			for _, body in bodiesFor(player, current - lag()) do
 				local center = body.position + Vector3.new(0, body.radius, 0)
 				if
 					not hit[body.instance]
@@ -942,14 +961,14 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		local seen = now() - lag()
 		local strikeAim = aim
 		if hit == "Ray" and tracked then
-			for _, body in targets.bodies(seen) do
+			for _, body in bodiesFor(player, seen) do
 				if body.instance == tracked then
 					local center = body.position + Vector3.new(0, body.radius, 0)
 					strikeAim = WeaponRules.track(origin, aim, center, body.radius) or aim
 				end
 			end
 		end
-		for i, body in findHits(stats, link, character, origin, strikeAim, seen, pierce) do
+		for i, body in findHits(player, stats, link, character, origin, strikeAim, seen, pierce) do
 			tracked = tracked or body.instance
 			land(body, step, last, origin, pierceFalloff ^ (i - 1))
 		end
