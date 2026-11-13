@@ -35,7 +35,10 @@ Open tasks carry no number, so they can be added or moved freely. A task gets it
 
 ## M6: Difficulty stages and map groups (user 2026-11-11, replaces Easy/Normal/Hard; planned 2026-11-12)
 Stages first, then the new maps' features, then the long-play goals, Endless last. Map groups: 12 maps in 3 groups of 4 (easy: 1 lane; normal: several; hard: larger, with sub-cores). M6 has the new easy map, Castle Keep and Night Market as normal maps and Cathedral Gardens as the hard map (user 2026-11-12); the rest come After launch.
-- [ ] 🎮 User check of the 2026-11-13 notes, then tag
+- [ ] Practice Yard loadout menu (user 2026-11-13): C, and a button on mobile, opens the loadout menu there (free swaps), so players change their loadout without going back to the lobby; whether a swap also saves it to the profile (their saved loadout) is asked at the task.
+- [ ] Lane menu private toggle as a checkbox (user 2026-11-13): "Anyone can hit it" / "Only you hit it" becomes one checkbox row, so it's clear which is on.
+- [ ] Lobby goblins over the Practice Yard stairwell (user 2026-11-13: kicked goblins float over it): the stairwell's cells are open floor in GoblinService's walk grid. Pick at the task: a fall (the knock's pits: tumble in, fade, walk back on its arc) or an elevator (the pad at floor level; the Practice Yard's exit stairs too).
+- [ ] 🎮 User check of these Practice Yard notes, then tag
 
 ## M7: New-player experience (to be planned; user 2026-11-12, replaces Versus, which moved After launch)
 Rebuild the tutorial match (DESIGN: Saved progression, Tutorial match). Goals from the user:
