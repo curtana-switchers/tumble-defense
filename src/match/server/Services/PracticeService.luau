@@ -7,8 +7,9 @@
 -- found, in a pack; refused when the lanes together would keep more than Config.PRACTICE.maxEnemies out, and lane
 -- spawns wait at that cap: RangeService.capEnemies). Leaving clears the lane, puts its enemies back to the default and
 -- frees it for the next arrival. Touching the PracticeExit pad sends a player back to the lobby. The weapon dummies
--- (the map's Still lanes) face the nearest player within FACE_RANGE, else the spawn (EnemyRules.ATTR.FaceAt; user
--- 2026-11-13).
+-- (the map's Still lanes, in alcoves) face the nearest player within FACE_RANGE, else the spawn (EnemyRules.ATTR.FaceAt;
+-- user 2026-11-13); the button in front of each (a PracticeDummyButton's prompt, anyone's) turns it to the next of
+-- Config.PRACTICE.kinds, then rests Config.PRACTICE.dummyCooldown seconds (its prompt off meanwhile).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -197,6 +198,41 @@ function PracticeService.start(stateFolder: Folder, arena: Model)
 					task.wait(3)
 					leaving[player] = nil
 				end
+			end)
+		end)
+	end
+
+	-- The weapon dummies' buttons: the next enemy, then a rest.
+	for _, button in MapService.getTagged(arena, "PracticeDummyButton") do
+		local lane = button:GetAttribute("Lane")
+		if typeof(lane) ~= "number" then
+			continue
+		end
+		local kinds = Config.PRACTICE.kinds
+		local first = button:GetAttribute("Kind")
+		local at = if typeof(first) == "string" then table.find(kinds, first) or 1 else 1
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "DummyPrompt"
+		prompt.ActionText = "Next enemy"
+		prompt.HoldDuration = 0
+		prompt.RequiresLineOfSight = false
+		prompt.MaxActivationDistance = 10
+		prompt.Parent = button
+		local function next()
+			return kinds[at % #kinds + 1]
+		end
+		prompt.ObjectText = CodexRules.ENEMIES[next()].name
+		prompt.Triggered:Connect(function(player)
+			if not prompt.Enabled then
+				return
+			end
+			at = at % #kinds + 1
+			RangeService.setLane(lane, kinds[at] :: Types.EnemyKind, 1, {}, nil, false)
+			print(`[PracticeService] {player.Name} turned dummy {lane} to {kinds[at]}`)
+			prompt.Enabled = false
+			task.delay(Config.PRACTICE.dummyCooldown, function()
+				prompt.ObjectText = CodexRules.ENEMIES[next()].name
+				prompt.Enabled = true
 			end)
 		end)
 	end

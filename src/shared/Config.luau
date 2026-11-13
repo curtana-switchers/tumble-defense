@@ -117,6 +117,8 @@ Config.PRACTICE = table.freeze({
 	kinds = table.freeze({ "Goblin", "Orc", "Ogre", "GoblinArcher", "GliderGoblin", "OrcShaman" }),
 	packs = table.freeze({ 1, 3, 6, 10 }),
 	pack = 3,
+	-- Seconds after a weapon dummy's button turns it to the next of `kinds` before anyone can turn it again.
+	dummyCooldown = 3,
 	armor = table.freeze({
 		{ label = "None", pieces = {} },
 		{ label = "Helmet", pieces = { "Helmet" } },

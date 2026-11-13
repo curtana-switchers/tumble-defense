@@ -11,8 +11,11 @@
 -- its pit in a recess of its outer wall (open to the ceiling, PIT along it, a wall grid across it for grab traps and a
 -- ceiling grid over it), and a PracticeLane marker (attribute Lane) filling it and the recess: the box its owner builds in (PracticeService, PracticeRules). A
 -- PracticeReset post by each mouth opens the lane menu (PracticeMenu). The
--- hub's floor is a grid only so the dummies stand on walk cells; a NoBuild box covers it. The weapon dummies are Still
--- lanes 7-9. The PracticeExit pad at the top of the stairs sends a player back to the lobby. The Core sits out of
+-- hub's floor is a grid only so walk cells reach the alcoves; a NoBuild box covers it. The weapon dummies (user
+-- 2026-11-13) stand in two alcoves in the south wall either side of the stairs (Still lanes 7 and 8, their boards
+-- on the wall over each), each with a PracticeDummyButton post in front (attributes Lane, Kind: its first enemy) that
+-- cycles its enemy
+-- (PracticeService). The PracticeExit pad at the top of the stairs sends a player back to the lobby. The Core sits out of
 -- sight under the floor (every map needs one; nothing walks to it).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -39,6 +42,13 @@ local STAIR_START = HUB + 2
 local SPOKE_END = HUB + LANE_LENGTH
 local STAIR_END = HUB + 40
 local LIGHT_RANGE = 36
+-- The weapon dummies' alcoves in the south wall: centred ALCOVE_X either side of the stairs, ALCOVE_HALF wide each
+-- way, ALCOVE_DEEP behind the wall, ALCOVE_HEIGHT tall; their first enemies.
+local ALCOVE_X = 21
+local ALCOVE_HALF = 6
+local ALCOVE_DEEP = 10
+local ALCOVE_HEIGHT = 12
+local ALCOVE_FILL = { "Goblin", "Ogre" }
 
 -- Rotations by which way the part's +Y face points, in a side's frame.
 local DOWN = CFrame.new(0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0, -1)
@@ -71,6 +81,8 @@ local PIT_LOOK = look("1A141F", Enum.Material.Slate)
 local BRASS = look("8A6A34", Enum.Material.Metal)
 local EXIT = look("5AE07A", Enum.Material.Neon)
 local RESET = look("E0A040", Enum.Material.Neon)
+-- The weapon dummies' buttons, apart from the lanes' posts.
+local DUMMY_BUTTON = look("5AB4FF", Enum.Material.Neon)
 local LAMP = look("FFE0A0", Enum.Material.Neon)
 local MARKER = look("FF00FF", Enum.Material.Plastic)
 
@@ -261,8 +273,8 @@ local function lane(f: CFrame, n: number, x0: number, x1: number, outer: number)
 	local spawn = marker(`Spawn{id}`, f * CFrame.new(mid, 0.5, z1 - 4), Vector3.new(8, 1, 8), { "EnemySpawn" })
 	spawn:SetAttribute("Fill", Config.PRACTICE.kinds[1])
 	spawn:SetAttribute("Pack", Config.PRACTICE.pack)
-	-- Its readout board (RangeLanes) over the mouth, on the hub side.
-	spawn:SetAttribute("Sign", f:VectorToWorldSpace(Vector3.new(0, 20, HUB - 2 - (z1 - 4))))
+	-- Its readout board (RangeLanes, 0.4 thick, 5.5 tall) on the hub wall over the mouth, 0.1 off it.
+	spawn:SetAttribute("Sign", f:VectorToWorldSpace(Vector3.new(0, 21, HUB - 0.3 - (z1 - 4))))
 	marker(`Goal{id}`, f * CFrame.new(mid, 0.5, z0 + 3), Vector3.new(8, 1, 4), { "RouteGoal" })
 	-- The box its owner builds in: the floor up to the ceiling, wall to wall, out to the pit's far wall.
 	local bx0, bx1 = math.min(x0, far), math.max(x1, far)
@@ -347,8 +359,84 @@ end
 -- The south side: stairs up to a landing with the exit pad, under its own ceiling.
 local function exitSide(f: CFrame)
 	local z1 = STAIR_END
-	block(f, "HubWallSouthLeft", -HUB, -STAIR_HALF - WALL, 0, HUB_HEIGHT, HUB, HUB + WALL, STONE)
-	block(f, "HubWallSouthRight", STAIR_HALF + WALL, HUB, 0, HUB_HEIGHT, HUB, HUB + WALL, STONE)
+	-- The hub wall either side of the stairs, round each dummy alcove's opening.
+	local a0, a1 = ALCOVE_X - ALCOVE_HALF, ALCOVE_X + ALCOVE_HALF
+	for _, side in { -1, 1 } do
+		local function span(x0: number, x1: number): (number, number)
+			return math.min(side * x0, side * x1), math.max(side * x0, side * x1)
+		end
+		local ox0, ox1 = span(a1, HUB)
+		local ix0, ix1 = span(STAIR_HALF + WALL, a0)
+		block(f, "HubWallSouthOuter", ox0, ox1, 0, HUB_HEIGHT, HUB, HUB + WALL, STONE)
+		block(f, "HubWallSouthInner", ix0, ix1, 0, HUB_HEIGHT, HUB, HUB + WALL, STONE)
+		-- The alcove: a lintel over its opening, its floor (a grid only for walk cells; NoBuild), sides, back and
+		-- ceiling; its standing dummy with its board on the lintel, the button post in front, a light.
+		local cx = side * ALCOVE_X
+		local back = HUB + WALL + ALCOVE_DEEP
+		block(f, "AlcoveLintel", cx - ALCOVE_HALF, cx + ALCOVE_HALF, ALCOVE_HEIGHT, HUB_HEIGHT, HUB, HUB + WALL, STONE)
+		block(f, "AlcoveFloor", cx - ALCOVE_HALF, cx + ALCOVE_HALF, -2, 0, HUB, back, HUB_FLOOR, { "GridSurface" })
+		for _, edge in { -1, 1 } do
+			local x = cx + edge * ALCOVE_HALF
+			block(
+				f,
+				"AlcoveSide",
+				math.min(x, x + edge * WALL),
+				math.max(x, x + edge * WALL),
+				0,
+				ALCOVE_HEIGHT,
+				HUB + WALL,
+				back,
+				STONE
+			)
+		end
+		local outer = ALCOVE_HALF + WALL
+		block(f, "AlcoveBack", cx - outer, cx + outer, 0, ALCOVE_HEIGHT, back, back + WALL, STONE)
+		block(
+			f,
+			"AlcoveCeiling",
+			cx - outer,
+			cx + outer,
+			ALCOVE_HEIGHT,
+			ALCOVE_HEIGHT + 2,
+			HUB + WALL,
+			back + WALL,
+			STONE
+		)
+		local middle = (HUB + back) / 2
+		marker(
+			"AlcoveNoBuild",
+			f * CFrame.new(cx, ALCOVE_HEIGHT / 2, middle),
+			Vector3.new(2 * ALCOVE_HALF, ALCOVE_HEIGHT + 4, back - HUB),
+			{ "NoBuild" }
+		)
+		spawnCount += 1
+		local id = string.format("%02d", spawnCount)
+		local dummy = marker(`Spawn{id}`, f * CFrame.new(cx, 0.5, middle + 1), Vector3.new(4, 1, 4), { "EnemySpawn" })
+		local fill = ALCOVE_FILL[if side < 0 then 1 else 2]
+		dummy:SetAttribute("Fill", fill)
+		dummy:SetAttribute("Still", true)
+		-- Its board (RangeLanes, 0.4 thick) 0.1 off the lintel's hub face.
+		dummy:SetAttribute("Sign", f:VectorToWorldSpace(Vector3.new(0, 18, HUB - 0.3 - (middle + 1))))
+		-- The button post stands in the alcove's opening on the stairs' side (user 2026-11-13: away from the lane
+		-- posts), clear of the line from the hub to the dummy.
+		local postX, postZ = cx - side * (ALCOVE_HALF - 1.5), HUB + 1
+		block(f, "DummyPost", postX - 0.6, postX + 0.6, 0, 3, postZ - 0.6, postZ + 0.6, TRIM).CanQuery = false
+		local button = block(
+			f,
+			"DummyButton",
+			postX - 0.9,
+			postX + 0.9,
+			3,
+			3.6,
+			postZ - 0.9,
+			postZ + 0.9,
+			DUMMY_BUTTON,
+			{ "PracticeDummyButton" }
+		)
+		button:SetAttribute("Lane", spawnCount)
+		button:SetAttribute("Kind", fill)
+		light("AlcoveLight", (f * CFrame.new(cx, ALCOVE_HEIGHT - 2, middle)).Position, 16, 1.2)
+	end
 	block(f, "HubWallSouthOver", -STAIR_HALF, STAIR_HALF, 18, HUB_HEIGHT, HUB, HUB + WALL, STONE)
 	for _, side in { -1, 1 } do
 		local x0 = if side < 0 then -STAIR_HALF - WALL else STAIR_HALF
@@ -402,15 +490,6 @@ local function hub()
 		light("HubLight", at + Vector3.new(0, HUB_HEIGHT - 4, 0), LIGHT_RANGE, 1.6)
 	end
 	marker("PlayerSpawn", CFrame.new(0, 0.5, -HUB + 10), Vector3.new(8, 1, 8), { "PlayerSpawn" })
-	-- The weapon dummies: a Goblin, an Orc and an Ogre standing north of the middle, facing the spawn.
-	for i, kind in { "Goblin", "Orc", "Ogre" } do
-		spawnCount += 1
-		local id = string.format("%02d", spawnCount)
-		local dummy = marker(`Spawn{id}`, CFrame.new((i - 2) * 12, 0.5, 12), Vector3.new(4, 1, 4), { "EnemySpawn" })
-		dummy:SetAttribute("Fill", kind)
-		dummy:SetAttribute("Still", true)
-		dummy:SetAttribute("Sign", Vector3.new(0, 10, 0))
-	end
 	part("Core", CFrame.new(0, -PIT_DEPTH - 10, 0), Vector3.new(4, 4, 4), STONE, { "Core" }).Transparency = 1
 end
 
