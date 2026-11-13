@@ -66,6 +66,10 @@ BuildRules.ATTR = table.freeze({
 	BuildEnd = "BuildEnd",
 	-- Server time a sold defense finishes coming down (Config.SELL_TIME) and is gone.
 	SellEnd = "SellEnd",
+	-- A mount (`mount`): the indices of the grids its faces give, comma-separated (encodeGrids).
+	Grids = "Grids",
+	-- A defense on a mount's face: true while that mount is broken (it is off meanwhile).
+	Unmounted = "Unmounted",
 })
 
 -- Upper bounds for remote arguments.
@@ -287,6 +291,69 @@ function BuildRules.cellKeys(gridIndex: number, x: number, z: number, size: numb
 	return keys
 end
 
+-- The occupancy keys `defense` takes at (x, z): its footprint's cells, except a Canopy's (`mount` "Ceiling"),
+-- which only keep other Canopies off them and leave the floor under it free.
+function BuildRules.keysOf(defense: Types.DefenseStats, gridIndex: number, x: number, z: number): { string }
+	local keys = BuildRules.cellKeys(gridIndex, x, z, defense.size)
+	if defense.mount == "Ceiling" then
+		for i, key in keys do
+			keys[i] = `Roof{key}`
+		end
+	end
+	return keys
+end
+
+-- How thick a mount's grids are; their +Y face is the surface, on the body's face.
+local MOUNT_GRID = 0.2
+
+-- The grids (GridSurface frames) a mount with body `cframe`, `size` (bodyOf) gives: a Wall Block's four sides, each
+-- as wide and tall as its footprint; a Canopy's roof underside, facing down. Grid sizes are whole cells, so a face
+-- may reach a margin past the body's edge.
+function BuildRules.mountFaces(defense: Types.DefenseStats, cframe: CFrame, size: Vector3): { Types.Box }
+	local cell = Config.GRID_CELL_SIZE
+	local span = defense.size * cell
+	local faces: { Types.Box } = {}
+	if defense.mount == "Wall" then
+		local rows = math.max(1, math.floor(size.Y / cell + 0.5)) * cell
+		for turn = 0, 3 do
+			local side = cframe * CFrame.Angles(0, turn * math.pi / 2, 0)
+			local out = side.LookVector
+			local at = side.Position + out * (size.Z / 2 - MOUNT_GRID / 2)
+			-- +Y out of the side, X along it, Z up or down it.
+			table.insert(faces, {
+				cframe = CFrame.fromMatrix(at, side.RightVector, out),
+				size = Vector3.new(span, MOUNT_GRID, rows),
+			})
+		end
+	elseif defense.mount == "Ceiling" then
+		local at = cframe.Position - cframe.UpVector * (size.Y / 2 - MOUNT_GRID / 2)
+		table.insert(faces, {
+			cframe = CFrame.new(at) * cframe.Rotation * CFrame.Angles(math.pi, 0, 0),
+			size = Vector3.new(span, MOUNT_GRID, span),
+		})
+	end
+	return faces
+end
+
+-- A mount's grid indices as ATTR.Grids, and back.
+function BuildRules.encodeGrids(indices: { number }): string
+	local parts = {}
+	for _, index in indices do
+		table.insert(parts, tostring(index))
+	end
+	return table.concat(parts, ",")
+end
+
+function BuildRules.decodeGrids(value: unknown): { number }
+	local indices = {}
+	if typeof(value) == "string" then
+		for part in string.gmatch(value, "%d+") do
+			table.insert(indices, tonumber(part) :: number)
+		end
+	end
+	return indices
+end
+
 -- Blocks every grid cell whose middle (on the face) lies inside one of `boxes` (Types.Grid.blocked).
 function BuildRules.block(grids: { Types.Grid }, boxes: { Types.Box })
 	for _, grid in grids do
@@ -353,14 +420,19 @@ function BuildRules.bodyOf(
 	rotation: number
 ): (CFrame, Vector3)
 	local width = defense.size * Config.GRID_CELL_SIZE - MARGIN * 2
-	local cframe = BuildRules.footprintCFrame(grid, x, z, defense.size, rotation) * CFrame.new(0, defense.height / 2, 0)
-	return cframe, Vector3.new(width, defense.height, width)
+	local base = BuildRules.footprintCFrame(grid, x, z, defense.size, rotation)
+	if defense.mount == "Ceiling" then
+		-- A Canopy's body is its roof slab, `height` up: the space under it stays free for enemies and floor traps.
+		local roof = Config.CANOPY_ROOF
+		return base * CFrame.new(0, defense.height - roof / 2, 0), Vector3.new(width, roof, width)
+	end
+	return base * CFrame.new(0, defense.height / 2, 0), Vector3.new(width, defense.height, width)
 end
 
 -- True when a solid defense (a Block) with body `cframe` and `size` would be placed on a player whose root part is
 -- at one of `roots` (Config.PLAYER_BODY_*); standing on top doesn't count. Placing it there would shove them out.
 function BuildRules.holdsPlayer(defense: Types.DefenseStats, cframe: CFrame, size: Vector3, roots: { Vector3 }): boolean
-	if defense.kind ~= "Block" then
+	if defense.kind ~= "Block" or defense.mount == "Ceiling" then
 		return false
 	end
 	local half = size / 2
@@ -499,7 +571,7 @@ function BuildRules.canPlace(
 	if not BuildRules.fits(grid, x, z, defense.size) then
 		return "Blocked"
 	end
-	for _, key in BuildRules.cellKeys(gridIndex, x, z, defense.size) do
+	for _, key in BuildRules.keysOf(defense, gridIndex, x, z) do
 		if occupied[key] ~= nil then
 			return "Blocked"
 		end

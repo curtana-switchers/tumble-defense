@@ -7,7 +7,11 @@
 -- `settle`). Anyone may upgrade or repair any; a sale is for the owner or, once they left, anyone, and every teammate
 -- who paid for upgrades on it gets their share back (BuildRules.refundShares; ATTR.Paid). Blocking defenses (`blocks`) reroute enemies (RouteService); closed ones (not `smashable`) are refused
 -- where they would seal every route.
--- Grids reach clients as ReplicatedStorage[BuildRules.FOLDER] attributes; placed defenses are Models in
+-- Mounts (`mount`: Stone Wall, Canopy) give traps wall or ceiling grids where the map has none: placing one adds
+-- its face grids (BuildRules.mountFaces, ATTR.Grids), selling it drops them, and it can't be sold while traps stand
+-- on it. It takes damage like any defense; while it is broken its grids are shut and the defenses on it are off
+-- (ATTR.Unmounted) until it is repaired.
+-- Grids reach clients as ReplicatedStorage[BuildRules.FOLDER] attributes, mount grids as they come and go; placed defenses are Models in
 -- Workspace[BuildRules.DEFENSES_FOLDER] with BuildRules.ATTR, tagged DefenseRules.TAG and their kind, which
 -- binds their behavior (Components/Trap, Components/Tower; a Block with `damage` is also a Trap, pricking enemies
 -- that touch it; hits go through `strike`, surfaces left behind through
@@ -113,6 +117,117 @@ local repairs: { [Model]: Repair } = {}
 local freeBarricades: { [number]: number } = {}
 -- Barricades placed for nothing (a Barricade Bundle): undoing one (a Fresh sale) gives it back.
 local gifted: { [Model]: true } = {}
+-- Mounts (stats.mount): the grids each one's faces give (after the arena's own, 1..arenaGridCount), and each such
+-- grid's mount. A sold mount's indices are freed and reused (gridCount: the highest used). `buildState` carries the
+-- grids to clients; `noBuildBoxes` keep their cells inside NoBuild markers blocked.
+local mountGrids: { [Model]: { number } } = {}
+local gridMount: { [number]: Model } = {}
+local freeGrids: { number } = {}
+local arenaGridCount = 0
+local gridCount = 0
+local buildState: Folder? = nil
+local noBuildBoxes: { Types.Box } = {}
+
+-- Publishes grid `index` to clients (BuildRules.gridAttr...), or clears it when there is none.
+local function publishGrid(index: number)
+	local state = buildState
+	if not state then
+		return
+	end
+	local grid = grids[index]
+	state:SetAttribute(BuildRules.gridAttr(index), grid and grid.cframe)
+	state:SetAttribute(BuildRules.gridSizeAttr(index), grid and grid.size)
+	state:SetAttribute(BuildRules.gridBlockedAttr(index), grid and BuildRules.encodeBlocked(grid))
+	state:SetAttribute(BuildRules.gridHolesAttr(index), grid and BuildRules.encodeBlocked(grid, true))
+end
+
+-- Blocks a mount's grid cells: all of them while it is `shut` (broken or being sold), else just NoBuild ones.
+local function shutMount(mount: Model, shut: boolean)
+	local indices: { number } = mountGrids[mount] or {}
+	for _, index in indices do
+		local grid = grids[index]
+		if grid then
+			grid.blocked = nil
+			BuildRules.block({ grid }, noBuildBoxes)
+			if shut then
+				local blocked: { [string]: true } = {}
+				local columns, rows = BuildRules.cellCount(grid)
+				for x = 0, columns - 1 do
+					for z = 0, rows - 1 do
+						blocked[`{x}_{z}`] = true
+					end
+				end
+				grid.blocked = blocked
+			end
+			publishGrid(index)
+		end
+	end
+end
+
+-- The mount `defense` stands on, if any.
+local function mountOf(defense: Model): Model?
+	local index = defense:GetAttribute(ATTR.Grid)
+	return if typeof(index) == "number" then gridMount[index] else nil
+end
+
+-- True when a defense stands on one of `mount`'s faces.
+local function holdsTraps(mount: Model): boolean
+	for defense in placed do
+		if mountOf(defense) == mount then
+			return true
+		end
+	end
+	return false
+end
+
+-- Switches the defenses on `mount`'s faces off while it is broken (`down`), and back on.
+local function unmount(mount: Model, down: boolean)
+	for defense in placed do
+		if mountOf(defense) == mount then
+			defense:SetAttribute(ATTR.Unmounted, if down then true else nil)
+			local list = modifiers[defense]
+			local source = "Unmounted"
+			if list and down then
+				list[source] = { off = true }
+			elseif list then
+				list[source] = nil
+			end
+		end
+	end
+end
+
+-- Gives a newly placed mount its grids (`place` checked there are indices free).
+local function addMountGrids(mount: Model, stats: Types.DefenseStats, cframe: CFrame, size: Vector3)
+	local faces = BuildRules.mountFaces(stats, cframe, size)
+	local indices: { number } = {}
+	for _, face in faces do
+		local reused = table.remove(freeGrids)
+		if not reused then
+			gridCount += 1
+		end
+		local index: number = reused or gridCount
+		local grid = BuildRules.newGrid(face.cframe, face.size)
+		BuildRules.block({ grid }, noBuildBoxes)
+		grids[index] = grid
+		gridMount[index] = mount
+		table.insert(indices, index)
+		publishGrid(index)
+	end
+	mountGrids[mount] = indices
+	mount:SetAttribute(ATTR.Grids, BuildRules.encodeGrids(indices))
+end
+
+-- Frees a mount's grids for reuse.
+local function dropMountGrids(mount: Model)
+	local indices: { number } = mountGrids[mount] or {}
+	for _, index in indices do
+		grids[index] = nil
+		gridMount[index] = nil
+		table.insert(freeGrids, index)
+		publishGrid(index)
+	end
+	mountGrids[mount] = nil
+end
 
 local function showFree(player: Player)
 	local count = freeBarricades[player.UserId]
@@ -175,11 +290,11 @@ end
 
 local function cellsOf(defense: Model): { string }
 	local stats = Config.DEFENSES[defense:GetAttribute(ATTR.Defense) :: string]
-	return BuildRules.cellKeys(
+	return BuildRules.keysOf(
+		stats,
 		defense:GetAttribute(ATTR.Grid) :: number,
 		defense:GetAttribute(ATTR.X) :: number,
-		defense:GetAttribute(ATTR.Z) :: number,
-		stats.size
+		defense:GetAttribute(ATTR.Z) :: number
 	)
 end
 
@@ -243,6 +358,10 @@ function DefenseService.place(
 	if BuildRules.holdsPlayer(stats, cframe, size, roots) then
 		problem = "PlayerInside"
 	end
+	-- A mount needs free grid indices for its faces.
+	if stats.mount and #BuildRules.mountFaces(stats, cframe, size) - #freeGrids > BuildRules.MAX_GRIDS - gridCount then
+		problem = "Blocked"
+	end
 	if
 		problem
 		or not (
@@ -301,6 +420,9 @@ function DefenseService.place(
 	defense.Parent = folder
 	if stats.blocks then
 		block(defense, stats)
+	end
+	if stats.mount then
+		addMountGrids(defense, stats, cframe, size)
 	end
 	if not free then
 		building[defense] = true
@@ -366,6 +488,7 @@ local function remove(defense: Model)
 	statusTurns[defense] = nil
 	wallList, blockerList = nil, nil
 	RouteService.unblock(defense)
+	dropMountGrids(defense)
 	defense:Destroy()
 end
 
@@ -430,7 +553,7 @@ function DefenseService.targets(): { Types.DefenseBody }
 	local list = {}
 	for _, body in DefenseService.bodies() do
 		local stats = statsOf(body.instance)
-		if stats and not stats.blocks then
+		if stats and not stats.blocks and not stats.mount then
 			table.insert(list, body)
 		end
 	end
@@ -466,6 +589,10 @@ local function hurt(defense: Model, damage: number)
 		placedList, targetList, wallList, blockerList = nil, nil, nil, nil
 		defense:SetAttribute(ATTR.Broken, true)
 		RouteService.unblock(defense)
+		if mountGrids[defense] then
+			shutMount(defense, true)
+			unmount(defense, true)
+		end
 	end
 end
 
@@ -567,6 +694,10 @@ local function finishRepair(defense: Model, repair: Repair)
 	defense:SetAttribute(ATTR.Broken, nil)
 	if stats.blocks then
 		block(defense, stats)
+	end
+	if mountGrids[defense] then
+		shutMount(defense, selling[defense] == true)
+		unmount(defense, false)
 	end
 end
 
@@ -819,10 +950,14 @@ local function finishSale(player: Player, defense: Model, wasFresh: boolean)
 end
 
 function DefenseService.sell(player: Player, defense: Model): boolean
-	if not maySell(player, defense) then
+	-- A mount holding traps stays until they are sold (BuildController says so).
+	if not maySell(player, defense) or (mountGrids[defense] and holdsTraps(defense)) then
 		return false
 	end
 	selling[defense] = true
+	if mountGrids[defense] then
+		shutMount(defense, true)
+	end
 	local fresh = defense:GetAttribute(ATTR.Fresh) == true
 	defense:SetAttribute(ATTR.SellEnd, workspace:GetServerTimeNow() + Config.SELL_TIME)
 	task.delay(Config.SELL_TIME, function()
@@ -977,6 +1112,9 @@ function DefenseService.clear()
 	table.clear(credits)
 	table.clear(statusTurns)
 	placedList, targetList, wallList, blockerList = nil, nil, nil, nil
+	for mount in mountGrids do
+		dropMountGrids(mount)
+	end
 	folder:ClearAllChildren()
 	RouteService.clear()
 end
@@ -1001,10 +1139,14 @@ function DefenseService.start(
 	canManage: (player: Player) -> boolean
 )
 	grids = BuildRules.merge(arenaGrids)
+	arenaGridCount = #grids
+	gridCount = arenaGridCount
+	noBuildBoxes = noBuild
 	groundAt = floorAt
 	BuildRules.block(grids, noBuild)
 	BuildRules.blockDecor(grids, decor)
 	local state = Instance.new("Folder")
+	buildState = state
 	state.Name = BuildRules.FOLDER
 	for index, grid in grids do
 		state:SetAttribute(BuildRules.gridAttr(index), grid.cframe)

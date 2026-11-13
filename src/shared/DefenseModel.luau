@@ -474,6 +474,69 @@ local function buildCrate(model: Model, stats: Types.DefenseStats, cframe: CFram
 	end
 end
 
+-- Stone Wall (a Wall mount): a cobbled block under a slate cap, its sides flush with the body's (they are its wall
+-- grids, BuildRules.mountFaces), so nothing sticks out where wall traps go.
+local WALL_CAP = 0.6
+local function buildStoneWall(model: Model, stats: Types.DefenseStats, cframe: CFrame, size: Vector3)
+	local inset = Vector3.new(0.04, 0, 0.04)
+	add(
+		model,
+		"Stone",
+		Vector3.new(size.X, size.Y - WALL_CAP, size.Z) - inset,
+		stats.color,
+		cframe * CFrame.new(0, -WALL_CAP / 2, 0),
+		Enum.Material.Cobblestone
+	)
+	add(
+		model,
+		"Cap",
+		Vector3.new(size.X, WALL_CAP, size.Z) - inset,
+		darken(stats.color, 0.3),
+		cframe * CFrame.new(0, size.Y / 2 - WALL_CAP / 2, 0),
+		Enum.Material.Slate
+	)
+end
+
+-- Canopy (a Ceiling mount): its body is the plank roof (BuildRules.bodyOf); a rim of beams on top, and four thin
+-- posts down to the floor at the corners. Nothing hangs under the roof, where ceiling traps go.
+local CANOPY_POST = 0.5
+local CANOPY_RIM = Vector3.new(0, 0.35, 0.4) -- height and width of the rim beams
+local function buildCanopy(model: Model, stats: Types.DefenseStats, cframe: CFrame, size: Vector3)
+	local dark = darken(stats.color, 0.35)
+	add(model, "Roof", size - Vector3.one * 0.04, stats.color, cframe, Enum.Material.WoodPlanks)
+	local half = size.X / 2
+	for side = 0, 1 do
+		local turn = cframe * CFrame.Angles(0, side * math.pi / 2, 0)
+		-- The second pair runs between the first, a hair lower, so their tops never meet.
+		local length = if side == 0 then size.X else size.X - 2 * CANOPY_RIM.Z
+		local height = CANOPY_RIM.Y - side * 0.03
+		for _, sign in { -1, 1 } do
+			add(
+				model,
+				"Rim",
+				Vector3.new(length, height, CANOPY_RIM.Z),
+				dark,
+				-- Its bottom a hundredth into the roof.
+				turn * CFrame.new(0, size.Y / 2 - 0.03 + height / 2, sign * (half - CANOPY_RIM.Z / 2)),
+				Enum.Material.Wood
+			)
+		end
+	end
+	local drop = stats.height - size.Y
+	for _, corner in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
+		-- Its top a hundredth into the roof; its outer faces a little proud of the roof's.
+		local length = drop + 0.03
+		add(
+			model,
+			"Post",
+			Vector3.new(CANOPY_POST, length, CANOPY_POST),
+			dark,
+			cframe * CFrame.new(corner * (half - CANOPY_POST / 2)) * CFrame.new(0, -size.Y / 2 + 0.03 - length / 2, 0),
+			Enum.Material.Wood
+		)
+	end
+end
+
 -- A padded plate on four coil springs over a plank base; the Pad, its brass corner caps and badge hop out
 -- (poseStrike) and the springs stretch after it.
 local function buildSpringPad(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
@@ -2378,7 +2441,11 @@ function DefenseModel.build(
 	local top = cframe * CFrame.new(0, size.Y / 2, 0)
 	if stats.kind == "Block" then
 		body.CanCollide = true
-		if stats.smashable then
+		if stats.mount == "Wall" then
+			buildStoneWall(model, stats, cframe, size)
+		elseif stats.mount == "Ceiling" then
+			buildCanopy(model, stats, cframe, size)
+		elseif stats.smashable then
 			buildHedge(model, stats, cframe, size)
 		else
 			buildCrate(model, stats, cframe, size)

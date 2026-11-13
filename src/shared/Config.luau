@@ -818,6 +818,70 @@ Config.DEFENSES = {
 		line = true,
 		upgrades = {},
 	},
+	-- Mounts (user 2026-11-12): wall and ceiling surfaces where the map has none, on the Barricade's tile (G cycles).
+	-- They take damage like any defense; while one is broken the traps on it are off. Numbers provisional.
+	-- A 2x2 stone block, 2 cells tall, that blocks like a Barricade; each side is a 2x2 wall grid.
+	WallBlock = {
+		displayName = "Stone Wall",
+		order = 0.1,
+		starter = false,
+		always = true,
+		under = "Barricade",
+		mount = "Wall",
+		price = 0,
+		family = "Barricade",
+		surfaces = { "Floor" },
+		kind = "Block",
+		element = "Physical",
+		cost = 60,
+		size = 2,
+		height = 8,
+		reach = 0,
+		hp = 300,
+		color = Color3.fromRGB(150, 146, 138),
+		cooldown = 0,
+		windup = 0,
+		damage = 0,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		sound = "PlaceSet",
+		placeSound = "BarricadePlace",
+		shot = "Striker",
+		blocks = true,
+		upgrades = {},
+	},
+	-- A 2x2 plank roof on four thin corner posts; enemies walk under it and floor traps fit beneath. Its underside
+	-- (CANOPY_ROOF under `height`) is a 2x2 ceiling grid.
+	Canopy = {
+		displayName = "Canopy",
+		order = 0.2,
+		starter = false,
+		always = true,
+		under = "Barricade",
+		mount = "Ceiling",
+		price = 0,
+		family = "Barricade",
+		surfaces = { "Floor" },
+		kind = "Block",
+		element = "Physical",
+		cost = 60,
+		size = 2,
+		height = 13,
+		reach = 0,
+		hp = 200,
+		color = Color3.fromRGB(150, 100, 60),
+		cooldown = 0,
+		windup = 0,
+		damage = 0,
+		knockback = 0,
+		lift = 0,
+		push = "None",
+		sound = "PlaceSet",
+		placeSound = "BarricadePlace",
+		shot = "Striker",
+		upgrades = {},
+	},
 	SpringPad = {
 		displayName = "Spring Pad",
 		order = 1,
@@ -1956,6 +2020,8 @@ Config.SELL_MIN_REFUND = 0.1
 Config.HEDGE_ROUTE_COST = 30
 -- Most copies one drag places (RequestPlaceLine).
 Config.LINE_MAX = 12
+-- A Canopy's roof slab, in studs (Config.DEFENSES.Canopy): its underside is the ceiling grid.
+Config.CANOPY_ROOF = 1
 -- A walking enemy stops at a wall on its lane when one is this many studs past where it will be at its next check.
 Config.WALL_LOOKAHEAD = 0.5
 -- Seconds between a defense's checks for enemies in its zone.

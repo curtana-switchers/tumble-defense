@@ -726,6 +726,11 @@ export type DefenseStats = {
 	smashable: boolean?,
 	-- In every loadout without a slot (Barricade): never a starter pick or a shop offer.
 	always: boolean?,
+	-- Shares the build bar tile of that `always` defense: its key cycles through them (Wall Block, Canopy).
+	under: DefenseId?,
+	-- A mount: a piece that gives traps this surface where the map has none (BuildRules.mountFaces). "Wall": its
+	-- four sides; "Ceiling": the underside of a roof `height` up on corner posts, over floor cells it leaves free.
+	mount: GridSurface?,
 	-- May be placed as a line of copies in one go (dragging, RequestPlaceLine).
 	line: boolean?,
 	-- The player picks its facing (Config.DEFENSES); otherwise BuildRules.placedRotation fixes it.

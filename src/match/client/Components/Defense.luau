@@ -18,7 +18,8 @@
 -- flies from its Muzzle to the zone's end and back (Chakram Launcher).
 -- Each plays its sound and bursts in its element's color where the hit lands,
 -- timed to land with the windup. While Dazed (DazedUntil) it goes dim and stars circle over its outer face; the
--- hit that Dazes it bursts and thunks. Static sparks crackle off it while a Jamming aura is over it (Jam). Local
+-- hit that Dazes it bursts and thunks. It is dim too while the mount it stands on is broken (Unmounted), and a broken
+-- mount stays upright. Static sparks crackle off it while a Jamming aura is over it (Jam). Local
 -- to this client. Gold pips on its back edge show its upgrade tier (Tier); an upgrade sparkles and chimes, and a
 -- Striker's reach follows its new zone. Every one shows an HP bar over it while hurt (Durability) and throws
 -- splinters and thunks on each hit; while Broken it is faded, smokes and is tagged BROKEN (a Block also lies
@@ -956,7 +957,8 @@ return function(instance: Instance): Types.Cleanup
 		emitter.Rate = 0
 		emitter.Parent = bodyPart
 		smoke = emitter
-		local tips = stats.kind == "Block"
+		-- A broken mount stays upright: the traps on it would float.
+		local tips = stats.kind == "Block" and not stats.mount
 		local standing = model:GetPivot()
 		-- Each part's own transparency, to fade from and back to.
 		local clear: { [BasePart]: number } = {}
@@ -1080,7 +1082,20 @@ return function(instance: Instance): Types.Cleanup
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.DazedUntil):Connect(showDaze))
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Jam):Connect(showJam))
 
+	-- Off while the mount it stands on is broken (Unmounted): dimmed like a Dazed one, without the stars.
+	local unmountedDim = Instance.new("Highlight")
+	unmountedDim.FillColor = Color3.new(0, 0, 0)
+	unmountedDim.FillTransparency = DAZE_DIM
+	unmountedDim.OutlineTransparency = 1
+	unmountedDim.Adornee = instance
+	local function showUnmounted()
+		unmountedDim.Parent = if instance:GetAttribute(ATTR.Unmounted) == true then instance else nil
+	end
+	showUnmounted()
+	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Unmounted):Connect(showUnmounted))
+
 	return function()
+		unmountedDim:Destroy()
 		if stopBuilding then
 			stopBuilding()
 		end

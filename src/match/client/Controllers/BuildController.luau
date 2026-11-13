@@ -7,7 +7,9 @@
 -- number keys and slot buttons don't pick a defense: a toast (Ui.toast) says to close it first. Opening the shop
 -- puts away the defense being placed.
 -- The menu lists the loadout's trap slots (LoadoutRules.slotAttr), then the defenses always in it (the Barricade, key
--- G). Pick a defense (button or key) and a
+-- G; its tile also holds the mounts `under` it, Stone Wall and Canopy: G or a tap again steps to the next, and after the
+-- last puts it away). Grids follow the server's as mounts add, shut and drop theirs; wall and ceiling traps aim at
+-- mounts' faces, and a mount holding traps won't sell (a toast says so). Pick a defense (button or key) and a
 -- see-through preview (with an arrow over it for a defense that pushes the way it faces) snaps to the grid
 -- under the crosshair: green
 -- where it fits, yellow where its reach misses every enemy lane (still placeable), red with the reason where
@@ -136,9 +138,19 @@ local TRAY_KEYS = { Enum.KeyCode.Seven, Enum.KeyCode.Eight }
 assert(#TRAY_KEYS >= Config.TRAY_SLOTS, "BuildController needs a key per tray slot")
 local TRAY_WIDTH = 2 * Ui.PAD + Config.TRAY_SLOTS * SLOT + (Config.TRAY_SLOTS - 1) * SLOT_GAP
 local ALWAYS: { Types.DefenseId } = {}
+-- Each always-there tile's pieces, its own first, then the ones `under` it (the mounts), in menu order.
+local CYCLE: { [Types.DefenseId]: { Types.DefenseId } } = {}
 for _, id in BuildRules.IDS do
-	if Config.DEFENSES[id].always then
+	local stats = Config.DEFENSES[id]
+	if stats.always and not stats.under then
 		table.insert(ALWAYS, id)
+		CYCLE[id] = { id }
+	end
+end
+for _, id in BuildRules.IDS do
+	local under = Config.DEFENSES[id].under
+	if under then
+		table.insert(CYCLE[under], id)
 	end
 end
 assert(#ALWAYS <= #ALWAYS_KEYS, "BuildController needs a key per defense that is always in the loadout")
@@ -205,18 +217,24 @@ function BuildController.noteAttack()
 	attackedAt = os.clock()
 end
 
--- The grids DefenseService published, with their NoBuild cells blocked.
-local function readGrids(state: Instance): { Types.Grid }
-	local grids = {}
-	while true do
-		local index = #grids + 1
-		local cframe = state:GetAttribute(BuildRules.gridAttr(index))
-		local size = state:GetAttribute(BuildRules.gridSizeAttr(index))
-		if typeof(cframe) ~= "CFrame" or typeof(size) ~= "Vector3" then
-			break
-		end
-		table.insert(grids, BuildRules.newGrid(cframe, size))
+-- Grid `index` as DefenseService published it, its cells inside `boxes` (NoBuild) blocked, or nil when there is none.
+local function readGrid(state: Instance, index: number, boxes: { Types.Box }): Types.Grid?
+	local cframe = state:GetAttribute(BuildRules.gridAttr(index))
+	local size = state:GetAttribute(BuildRules.gridSizeAttr(index))
+	if typeof(cframe) ~= "CFrame" or typeof(size) ~= "Vector3" then
+		return nil
 	end
+	local grid = BuildRules.newGrid(cframe, size)
+	BuildRules.block({ grid }, boxes)
+	-- Decoration's cells and merged grids' holes too (a shut mount's whole face): worked out by the server.
+	BuildRules.decodeBlocked(grid, state:GetAttribute(BuildRules.gridBlockedAttr(index)))
+	BuildRules.decodeBlocked(grid, state:GetAttribute(BuildRules.gridHolesAttr(index)), true)
+	return grid
+end
+
+-- The grids DefenseService published, with their NoBuild cells blocked, kept up to date as mounts add, shut and
+-- drop theirs (so the table may have gaps).
+local function watchGrids(state: Instance): { Types.Grid }
 	local boxes: { Types.Box } = {}
 	while true do
 		local index = #boxes + 1
@@ -227,19 +245,27 @@ local function readGrids(state: Instance): { Types.Grid }
 		end
 		table.insert(boxes, { cframe = cframe, size = size })
 	end
-	BuildRules.block(grids, boxes)
-	-- Decoration's cells and merged grids' holes too: worked out once by the server.
-	for index, grid in grids do
-		BuildRules.decodeBlocked(grid, state:GetAttribute(BuildRules.gridBlockedAttr(index)))
-		BuildRules.decodeBlocked(grid, state:GetAttribute(BuildRules.gridHolesAttr(index)), true)
+	local grids: { Types.Grid } = {}
+	for name in state:GetAttributes() do
+		local index = tonumber(string.match(name, "^Grid(%d+)$"))
+		if index then
+			grids[index] = readGrid(state, index, boxes) :: Types.Grid
+		end
 	end
+	-- Grid12, GridSize12, GridBlocked12, GridHoles12; nil (a dropped mount's) leaves a gap.
+	state.AttributeChanged:Connect(function(name)
+		local index = tonumber(string.match(name, "^Grid%a*(%d+)$"))
+		if index then
+			grids[index] = readGrid(state, index, boxes) :: Types.Grid
+		end
+	end)
 	return grids
 end
 
 function BuildController.start()
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
-	local grids = readGrids(ReplicatedStorage:WaitForChild(BuildRules.FOLDER))
+	local grids = watchGrids(ReplicatedStorage:WaitForChild(BuildRules.FOLDER))
 	local defenses = workspace:WaitForChild(BuildRules.DEFENSES_FOLDER)
 	local enemyFolder = ReplicatedStorage:WaitForChild(EnemyRules.FOLDER)
 	local field = EnemyRules.readField(enemyFolder:GetAttributes())
@@ -274,7 +300,8 @@ function BuildController.start()
 				end
 				return generation ~= laneGeneration
 			end
-			cells = BuildRules.laneCells(grids, lanes, pause)
+			-- A copy: mounts may add grids while it yields.
+			cells = BuildRules.laneCells(table.clone(grids), lanes, pause)
 			if generation ~= laneGeneration then
 				return
 			end
@@ -423,12 +450,14 @@ function BuildController.start()
 		end
 	end)
 
-	-- Button `index`'s defense: a slot's, then the ones always in the loadout.
+	-- Button `index`'s defense: a slot's, then the ones always in the loadout (of a tile shared with mounts, the one
+	-- picked, else its first).
 	local function entry(index: number): Types.DefenseId?
 		if index <= Config.LOADOUT_SLOTS then
 			return slots[index]
 		end
-		return ALWAYS[index - Config.LOADOUT_SLOTS]
+		local group = CYCLE[ALWAYS[index - Config.LOADOUT_SLOTS]]
+		return if group and selected and table.find(group, selected) then selected elseif group then group[1] else nil
 	end
 	-- Column `column`'s x (1 the weapon, then the trap slots and the always-there defenses).
 	local function slotAt(column: number): number
@@ -438,9 +467,17 @@ function BuildController.start()
 		return Ui.PAD + (column - 1) * SLOT + gaps
 	end
 	-- Picks tile `index`'s defense.
+	-- A shared tile (the Barricade's) steps to its next piece, putting it away after the last.
 	local function pickTile(index: number)
 		local id = entry(index)
-		if id and not menuBlocks() then
+		if not id or menuBlocks() then
+			return
+		end
+		local group = if index > Config.LOADOUT_SLOTS then CYCLE[ALWAYS[index - Config.LOADOUT_SLOTS]] else nil
+		local at = group and selected and table.find(group, selected)
+		if group and at and group[at + 1] then
+			choose(group[at + 1])
+		else
 			choose(id)
 		end
 	end
@@ -750,9 +787,26 @@ function BuildController.start()
 		return owner == player.UserId or typeof(owner) ~= "number" or Players:GetPlayerByUserId(owner) == nil
 	end
 
+	-- True when a defense stands on one of `mount`'s faces (it can't be sold before them, DefenseService).
+	local function holdsTraps(mount: Model): boolean
+		local faces = BuildRules.decodeGrids(mount:GetAttribute(ATTR.Grids))
+		if #faces == 0 then
+			return false
+		end
+		for _, defense in defenses:GetChildren() do
+			if table.find(faces, defense:GetAttribute(ATTR.Grid) :: number) and defense ~= mount then
+				return true
+			end
+		end
+		return false
+	end
+
 	local function sell()
 		if hovered and not mine(hovered) then
 			Ui.toast("A teammate's · only they can sell it")
+			Sounds.play("PlaceDenied")
+		elseif hovered and holdsTraps(hovered) then
+			Ui.toast("Sell the traps on it first")
 			Sounds.play("PlaceDenied")
 		elseif hovered then
 			sellDefense:FireServer(hovered)
@@ -1197,8 +1251,14 @@ function BuildController.start()
 				local placed = Config.DEFENSES[defense:GetAttribute(ATTR.Defense) :: string]
 				local index, px, pz =
 					defense:GetAttribute(ATTR.Grid), defense:GetAttribute(ATTR.X), defense:GetAttribute(ATTR.Z)
-				if placed and typeof(index) == "number" and typeof(px) == "number" and typeof(pz) == "number" then
-					for _, key in BuildRules.cellKeys(index, px, pz, placed.size) do
+				if
+					placed
+					and typeof(index) == "number"
+					and typeof(px) == "number"
+					and typeof(pz) == "number"
+					and grids[index]
+				then
+					for _, key in BuildRules.keysOf(placed, index, px, pz) do
 						made[key] = true
 					end
 					local facing = defense:GetAttribute(ATTR.Rotation)
@@ -1237,6 +1297,15 @@ function BuildController.start()
 	local function updatePreview(id: Types.DefenseId, ray: Ray, character: Model?, root: BasePart?): string
 		local stats = Config.DEFENSES[id]
 		local ignore: { Instance } = { defenses }
+		-- Wall and ceiling traps aim at mounts' faces too (Stone Wall, Canopy); the rest see through every defense.
+		if table.find(stats.surfaces, "Wall") or table.find(stats.surfaces, "Ceiling") then
+			ignore = {}
+			for _, defense in defenses:GetChildren() do
+				if defense:GetAttribute(ATTR.Grids) == nil then
+					table.insert(ignore, defense)
+				end
+			end
+		end
 		if character then
 			table.insert(ignore, character)
 		end
