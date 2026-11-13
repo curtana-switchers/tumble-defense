@@ -10,7 +10,7 @@
 -- touches its enemies, `canHit`; its Private attribute) or shared again (the default; leaving makes it shared). Touching the PracticeExit pad sends a player back to the lobby. The weapon dummies
 -- (the map's Still lanes, in alcoves) face the nearest player within FACE_RANGE, else the spawn (EnemyRules.ATTR.FaceAt;
 -- user 2026-11-13); the button in front of each (a PracticeDummyButton's prompt, anyone's) turns it to the next of
--- Config.PRACTICE.kinds, then rests Config.PRACTICE.dummyCooldown seconds (its prompt off meanwhile).
+-- Config.PRACTICE.kinds (the boss dummy's PracticeBossButton, of Config.PRACTICE.bosses), then rests Config.PRACTICE.dummyCooldown seconds (its prompt off meanwhile).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -220,39 +220,63 @@ function PracticeService.start(stateFolder: Folder, arena: Model)
 		end)
 	end
 
-	-- The weapon dummies' buttons: the next enemy, then a rest.
-	for _, button in MapService.getTagged(arena, "PracticeDummyButton") do
-		local lane = button:GetAttribute("Lane")
-		if typeof(lane) ~= "number" then
-			continue
-		end
-		local kinds = Config.PRACTICE.kinds
-		local first = button:GetAttribute("Kind")
-		local at = if typeof(first) == "string" then table.find(kinds, first) or 1 else 1
+	-- A dummy's button (anyone's): turns it to the next of `count` choices (`name`d on the prompt, `apply`d to the
+	-- lane), starting from `first`, then rests Config.PRACTICE.dummyCooldown with its prompt off.
+	local function cycler(
+		button: BasePart,
+		count: number,
+		first: number,
+		name: (index: number) -> string,
+		apply: (index: number) -> ()
+	)
+		local at = first
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "DummyPrompt"
 		prompt.ActionText = "Next enemy"
 		prompt.HoldDuration = 0
 		prompt.RequiresLineOfSight = false
 		prompt.MaxActivationDistance = 10
+		prompt.ObjectText = name(at % count + 1)
 		prompt.Parent = button
-		local function next()
-			return kinds[at % #kinds + 1]
-		end
-		prompt.ObjectText = CodexRules.ENEMIES[next()].name
 		prompt.Triggered:Connect(function(player)
 			if not prompt.Enabled then
 				return
 			end
-			at = at % #kinds + 1
-			RangeService.setLane(lane, kinds[at] :: Types.EnemyKind, 1, {}, nil, false)
-			print(`[PracticeService] {player.Name} turned dummy {lane} to {kinds[at]}`)
+			at = at % count + 1
+			apply(at)
+			print(`[PracticeService] {player.Name} turned {button.Name} to {name(at)}`)
 			prompt.Enabled = false
 			task.delay(Config.PRACTICE.dummyCooldown, function()
-				prompt.ObjectText = CodexRules.ENEMIES[next()].name
+				prompt.ObjectText = name(at % count + 1)
 				prompt.Enabled = true
 			end)
 		end)
+	end
+	-- The weapon dummies' buttons: the next enemy kind.
+	local kinds = Config.PRACTICE.kinds
+	for _, button in MapService.getTagged(arena, "PracticeDummyButton") do
+		local lane = button:GetAttribute("Lane")
+		local first = button:GetAttribute("Kind")
+		if typeof(lane) == "number" then
+			cycler(button, #kinds, if typeof(first) == "string" then table.find(kinds, first) or 1 else 1, function(i)
+				return CodexRules.ENEMIES[kinds[i]].name
+			end, function(i)
+				RangeService.setLane(lane, kinds[i] :: Types.EnemyKind, 1, {}, nil, false)
+			end)
+		end
+	end
+	-- The boss dummy's button: the next boss, Mini then Full.
+	local bosses = Config.PRACTICE.bosses
+	for _, button in MapService.getTagged(arena, "PracticeBossButton") do
+		local lane = button:GetAttribute("Lane")
+		local first = button:GetAttribute("Index")
+		if typeof(lane) == "number" then
+			cycler(button, #bosses, if typeof(first) == "number" then first else 1, function(i)
+				return RangeRules.bossName(bosses[i].kind, bosses[i].size)
+			end, function(i)
+				RangeService.setBoss(lane, bosses[i].kind :: Types.EnemyKind, bosses[i].size)
+			end)
+		end
 	end
 
 	-- The weapon dummies face the nearest player, else the spawn.

@@ -289,7 +289,10 @@ local function spawn(index: number, lane: Lane, at: number, dummy: RangeRules.Du
 	local armor, aura, elite, boost =
 		PerkRules.dareSpawn(dummy.dares, if #dummy.armor > 0 then dummy.armor else nil, dummy.aura, dummy.elite, random)
 	local pieces = RangeRules.armorSet(armor or {})
-	local instance = EnemyService.spawn(dummy.kind, pieces, aura, boost, nil, elite)
+	-- A boss dummy is only its body: never registered with BossService, so no attacks, crew or next phase.
+	local instance = if dummy.boss
+		then EnemyService.spawnBoss(dummy.kind, dummy.boss)
+		else EnemyService.spawn(dummy.kind, pieces, aura, boost, nil, elite)
 	if lane.still then
 		-- A standing dummy is a target only: it never attacks (user 2026-11-13).
 		EnemyService.standAt(instance, lane.gap * (at - 1))
@@ -440,6 +443,14 @@ function RangeService.stillDummies(): { Folder }
 		end
 	end
 	return out
+end
+
+-- Sets Still lane `index`'s dummy to boss phase `kind` standing in `size` (the Practice Yard's boss dummy).
+function RangeService.setBoss(index: number, kind: Types.EnemyKind, size: Types.BossSize)
+	local lane = lanes[index]
+	if lane and lane.still then
+		set(index, { kind = kind, armor = {}, aura = nil, elite = false, dares = {}, boss = size })
+	end
 end
 
 -- Lane `index`'s pack size now (0 when it has no dummy).
@@ -624,7 +635,17 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 	for index, marker in markers do
 		local fill = marker:GetAttribute("Fill")
 		local stats = if typeof(fill) == "string" then (Config.ENEMIES :: any)[fill] :: Types.EnemyStats? else nil
-		if stats and not stats.boss then
+		local size = marker:GetAttribute("Boss")
+		if stats and stats.boss and lanes[index].still and (size == "Mini" or size == "Full") then
+			set(index, {
+				kind = fill :: Types.EnemyKind,
+				armor = {},
+				aura = nil,
+				elite = false,
+				dares = {},
+				boss = size :: Types.BossSize,
+			})
+		elseif stats and not stats.boss then
 			set(index, { kind = fill :: Types.EnemyKind, armor = {}, aura = nil, elite = false, dares = {} })
 		end
 	end

@@ -49,6 +49,9 @@ local ALCOVE_HALF = 6
 local ALCOVE_DEEP = 10
 local ALCOVE_HEIGHT = 12
 local ALCOVE_FILL = { "Goblin", "Ogre" }
+-- The boss dummy's board hangs this high over the gear's middle; its button post stands BOSS_POST south of it.
+local BOSS_SIGN_Y = 19
+local BOSS_POST = 12
 
 -- Rotations by which way the part's +Y face points, in a side's frame.
 local DOWN = CFrame.new(0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0, -1)
@@ -490,6 +493,36 @@ local function hub()
 		light("HubLight", at + Vector3.new(0, HUB_HEIGHT - 4, 0), LIGHT_RANGE, 1.6)
 	end
 	marker("PlayerSpawn", CFrame.new(0, 0.5, -HUB + 10), Vector3.new(8, 1, 8), { "PlayerSpawn" })
+	-- The boss dummy on the gear (user 2026-11-13): Still lane 9, a boss standing (Config.PRACTICE.bosses, attribute
+	-- Boss its size); its board hangs from the ceiling on two brass rods; a PracticeBossButton post in front of the
+	-- gear (attributes Lane, Index into the bosses) turns it to the next.
+	spawnCount += 1
+	local first = 2
+	local boss = Config.PRACTICE.bosses[first]
+	local bossSpawn = marker(`Spawn{string.format("%02d", spawnCount)}`, CFrame.new(0, 0.5, 0), Vector3.new(4, 1, 4), {
+		"EnemySpawn",
+	})
+	bossSpawn:SetAttribute("Fill", boss.kind)
+	bossSpawn:SetAttribute("Boss", boss.size)
+	bossSpawn:SetAttribute("Still", true)
+	bossSpawn:SetAttribute("Sign", Vector3.new(0, BOSS_SIGN_Y, 0))
+	local boardTop = BOSS_SIGN_Y + 5.5 / 2 -- RangeLanes' board is 5.5 tall
+	for _, x in { -4, 4 } do
+		part(
+			"BossSignRod",
+			CFrame.new(x, (boardTop + HUB_HEIGHT) / 2, 0),
+			Vector3.new(0.3, HUB_HEIGHT - boardTop, 0.3),
+			BRASS
+		).CanCollide =
+			false
+	end
+	local postZ = -BOSS_POST
+	part("BossPost", CFrame.new(0, 1.5, postZ), Vector3.new(1.2, 3, 1.2), TRIM).CanQuery = false
+	local button = part("BossButton", CFrame.new(0, 3.3, postZ), Vector3.new(1.8, 0.6, 1.8), DUMMY_BUTTON, {
+		"PracticeBossButton",
+	})
+	button:SetAttribute("Lane", spawnCount)
+	button:SetAttribute("Index", first)
 	part("Core", CFrame.new(0, -PIT_DEPTH - 10, 0), Vector3.new(4, 4, 4), STONE, { "Core" }).Transparency = 1
 end
 

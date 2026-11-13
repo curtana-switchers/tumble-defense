@@ -30,6 +30,8 @@ export type Dummy = {
 	elite: boolean,
 	dares: { Types.PerkId },
 	pack: number?,
+	-- A boss phase `kind` standing in this size (the Practice Yard's boss dummy: only on a Still lane).
+	boss: Types.BossSize?,
 }
 
 RangeRules.ATTR = table.freeze({
@@ -122,8 +124,21 @@ function RangeRules.dareText(dares: { Types.PerkId }): string
 	return table.concat(parts, ", ")
 end
 
+-- Boss phase `kind`'s boss's name in `size`: "Siege Troll", or its Mini's ("Young Siege Troll").
+function RangeRules.bossName(kind: string, size: Types.BossSize): string
+	local stats = (Config.ENEMIES :: any)[kind] :: Types.EnemyStats?
+	local boss = stats and stats.boss and Config.BOSSES[stats.boss]
+	if not boss then
+		return kind
+	end
+	return if size == "Mini" then boss.mini.displayName else boss.displayName
+end
+
 -- "3× Elite Orc · Shield, Helmet · Swift · Thick Hide ×2" (`pack` = how many walk it at once).
 function RangeRules.label(dummy: Dummy, pack: number): string
+	if dummy.boss then
+		return RangeRules.bossName(dummy.kind, dummy.boss)
+	end
 	local name = if dummy.elite then `Elite {dummy.kind}` else dummy.kind
 	local parts = { if pack > 1 then `{pack}× {name}` else name }
 	if #dummy.armor > 0 then

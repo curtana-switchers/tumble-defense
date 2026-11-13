@@ -117,8 +117,18 @@ Config.PRACTICE = table.freeze({
 	kinds = table.freeze({ "Goblin", "Orc", "Ogre", "GoblinArcher", "GliderGoblin", "OrcShaman" }),
 	packs = table.freeze({ 1, 3, 6, 10 }),
 	pack = 3,
-	-- Seconds after a weapon dummy's button turns it to the next of `kinds` before anyone can turn it again.
+	-- Seconds after a weapon dummy's button turns it to the next of `kinds` (the boss dummy's, of `bosses`) before
+	-- anyone can turn it again.
 	dummyCooldown = 1,
+	-- The boss dummy's turns (user 2026-11-13): each boss's first phase, as its Mini then Full.
+	bosses = table.freeze({
+		{ kind = "SiegeTroll", size = "Mini" },
+		{ kind = "SiegeTroll", size = "Full" },
+		{ kind = "WarBoar", size = "Mini" },
+		{ kind = "WarBoar", size = "Full" },
+		{ kind = "SiegeEngine", size = "Mini" },
+		{ kind = "SiegeEngine", size = "Full" },
+	} :: { { kind: string, size: Types.BossSize } }),
 	armor = table.freeze({
 		{ label = "None", pieces = {} },
 		{ label = "Helmet", pieces = { "Helmet" } },
