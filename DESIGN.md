@@ -164,7 +164,7 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | | Lava Cauldron ✓ | C | trap | Drops lava that leaves Lava spots |
 | | Rust Gargoyle ✓ | W/C | trap | Rusty mist: Rusted |
 | | Frost Gargoyle ✓ | C | trap | Freezing air: Chilled → Frozen |
-| | Storm Cloud ✓ | C | trap | Dark thunderhead (was Rain Cloud). Soaks an area: Wet, leaves Puddles; every 4th shower a lightning bolt (Shock, 20/28/28/40 by tier) strikes the Wet enemy under it with the most HP, so Electrocuted spreads and Puddles charge |
+| | Storm Cloud ✓ | C | trap | Dark thunderhead (was Rain Cloud), 2x2 on the ceiling (0.6.26.0, was 1x1). Soaks an area: Wet, leaves Puddles; every 4th shower a lightning bolt (Shock, 20/28/28/40 by tier) strikes the Wet enemy under it with the most HP, so Electrocuted spreads and Puddles charge |
 | Rune | Spike Tiles ✓ | F | trap | Pop up under each enemy on them: burst damage |
 | | Hot Coals ✓ | F | trap | Burning patch (Lava surface) |
 | | Tar Pit ✓ | F | trap | Sticky patch: Tarred, a strong slow (Goo surface) |

@@ -49,7 +49,7 @@ output.Parent = ServerStorage
 local player = game:GetService("Players"):GetPlayers()[1]
 assert(player, "no player")
 
--- Grid index of the arena part `name` (matched by its CFrame on the Build folder's grid attributes).
+-- Grid index of the arena part `name` (the Build folder's grid attributes whose rect holds it).
 local build = ReplicatedStorage:WaitForChild(BuildRules.FOLDER)
 local grids: { Types.Grid } = {}
 local index = 1
@@ -68,8 +68,10 @@ local function gridOf(name: string): number?
 	if not part or not part:IsA("BasePart") then
 		return nil
 	end
+	-- Coplanar parts can share one merged grid (the lane roofs do), so match the grid whose rect holds the part.
 	for i, grid in grids do
-		if (grid.cframe.Position - part.Position).Magnitude < 0.01 then
+		local at = grid.cframe:PointToObjectSpace(part.Position)
+		if math.abs(at.Y) < 0.01 and math.abs(at.X) <= grid.size.X / 2 and math.abs(at.Z) <= grid.size.Z / 2 then
 			return i
 		end
 	end

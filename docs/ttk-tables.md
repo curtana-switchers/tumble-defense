@@ -110,6 +110,9 @@ Towers ran in their own batch on lanes 1, 4 and 7, because they shoot over lane 
 | Gnome Hut | - / 48.0 | 2.7 / 48.0 | 10.7 / 64.0 | ~26 / >120 | 5.2 / >120 | ~21 / >120 | ~13 / >120 | 8.3 / >120 | 10.7 / >120 |
 | Thorn Hedge | - / 11.0 | ~44 / 13.0 | ~30 / 14.0 | ~82 / 29.0 | ~77 / 33.0 | ~231 / 99.0 | ~118 / 43.0 | ~131 / 56.0 | ~200 / 73.0 |
 
+## Storm Cloud 2x2 (0.6.26.0)
+Now 2x2 on the ceiling (was 1x1): reach 7 (tier 2: 8, was 5 and 6), so its rain zone is 14 studs across (was 10), about twice the area; puddles 6/7/8 studs (was 4/5/6); body 3.2 tall so the bigger puffs stay under the ceiling; cost 175 (was 150) for the area. Damage, cooldown and bolts are unchanged, so its math row stands, and the live rerun in all 7 lanes matched the old row (Glider ~27, Goblin ~25, Orc ~26 in most lanes; Orc Helmet ~118, Shield and Helmet ~155, Full ~200; Ogre ~600). The gain is more enemies Wet at once and longer in its rain, which a one-dummy lane can't show.
+
 ## What the gaps show
 - **Wall towers cover only in front of their wall** (0.5.69.0): every tower on a wall gets a box `reach` to each side and `reach` straight out, nothing behind it (was a circle, half wasted behind the wall; the Sun Prism had it first). Their live rows are a 0.5.69.0 rerun; they hit as before in the range's lanes, since the dummies walk in front of the wall. Gliders and Shamans showed "-" against the Boulder Cannon this run (~4 / ~13 the run before), within run-to-run spread.
 - **Ballista** matches the math against every Orc set (3.5-4.8 s): it pierces armor, so it's the armor answer at 260 coins.

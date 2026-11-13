@@ -1320,7 +1320,8 @@ local function buildRainCloud(model: Model, _stats: Types.DefenseStats, top: CFr
 	local light = Instance.new("PointLight")
 	light.Name = "Flash"
 	light.Color = Color3.fromRGB(220, 230, 255)
-	light.Range = 14 * scale
+	-- Capped so the 2x2 cloud's flash lights no wider than about the old 1x1's (its flashing isn't liked).
+	light.Range = 14 * math.min(scale, 1.4)
 	light.Enabled = false
 	local glow = add(model, "Glow", Vector3.one * 0.2, belly, top * CFrame.new(0, -0.3 * h / 1.5, 0))
 	glow.Transparency = 1

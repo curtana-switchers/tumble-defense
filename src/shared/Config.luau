@@ -951,7 +951,7 @@ Config.DEFENSES = {
 			{ cost = 200, damage = 25, cooldown = 2, reach = 5 },
 		},
 	},
-	-- Rains on the area under it; every few showers lightning strikes a Wet enemy under it.
+	-- Rains on the area under it; every few showers lightning strikes a Wet enemy under it. 2x2 (0.6.26.0, was 1x1).
 	RainCloud = {
 		displayName = "Storm Cloud",
 		order = 2,
@@ -961,10 +961,10 @@ Config.DEFENSES = {
 		surfaces = { "Ceiling" },
 		kind = "Trap",
 		element = "Water",
-		cost = 150,
-		size = 1,
-		height = 1.5,
-		reach = 5,
+		cost = 175,
+		size = 2,
+		height = 3.2,
+		reach = 7,
 		color = Color3.fromRGB(80, 170, 255),
 		cooldown = 2.5,
 		windup = 0.35,
@@ -975,13 +975,13 @@ Config.DEFENSES = {
 		sound = "StormShower",
 		shot = "Shower",
 		leaves = "Puddle",
-		leavesRadius = 4,
+		leavesRadius = 6,
 		boltEvery = 4,
 		boltDamage = 20,
 		upgrades = {
 			{ cost = 100, damage = 6, boltDamage = 28 },
-			{ cost = 150, reach = 6, leavesRadius = 5, cooldown = 2.1 },
-			{ cost = 225, damage = 9, leavesRadius = 6, cooldown = 1.8, boltDamage = 40 },
+			{ cost = 150, reach = 8, leavesRadius = 7, cooldown = 2.1 },
+			{ cost = 225, damage = 9, leavesRadius = 8, cooldown = 1.8, boltDamage = 40 },
 		},
 	},
 	BatteringRam = {
