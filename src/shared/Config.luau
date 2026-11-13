@@ -598,6 +598,11 @@ Config.AURAS = {
 		playerDamage = 0.75,
 	},
 } :: { [Types.AuraId]: Types.AuraStats }
+-- The most HP a second the auras heal any enemy (AuraRules.healRate), times the HP scale it spawned with (stage,
+-- wave and team; Elite and Mini sizes left out). 0.6.25.0: a stage 10 Siege Troll in a Mending pack heals 35 HP/s
+-- solo (52 uncapped at its 1.5%; 210 before at 6%), a stage 10 wave 20 Elite Ogre 77 (was 166); ordinary
+-- enemies stay under it (docs/ttk-tables.md, Mending on big enemies).
+Config.AURA_HEAL_CAP = 25
 -- Seconds between aura updates (who is in which aura).
 Config.AURA_TICK = 0.25
 -- The dashed rim of an aura on other traps drawn on the ground (`showsArea` "Defenses", Mana Crystal), unlike

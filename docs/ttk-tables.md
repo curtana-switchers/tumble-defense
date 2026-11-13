@@ -156,3 +156,19 @@ A solo run's toughness (HP with WAVE_HP, the stage's `hp` and `count`, armor HP,
 0.6.19.0 (M6 code review): the model had left out the extra kill pay of the stage Dares' armor and Elites, so the real curve was flatter from stage 4 (stage 10 at 3.1x, no harder per coin than stage 9, its kill coins 100% of stage 1's instead of about 85%). The model counts it now and `killPay` fell on stages 4 and 6-10 (0.8, 0.8, 0.7, 0.65, 0.6, 0.6, 0.5) to give the rows above; stage 10's run pays 84% of stage 1's kill coins.
 
 The target: stages 1-6 rise about x1.17 a stage on skill alone (stage 5 sits low since Glowing's auras aren't counted); 7-10 about x1.13 a stage, so stage 10 is about 1.6x stage 6, what level 10 forms (+20%) and well-picked threads (about +30% over random ones) add. Before, stage 10 was 2.3x stage 6, more than levels and threads give, and the Dares made lumps (x1.03 into stage 6, x1.48 into stage 9 from Thick Hide with Hasty).
+
+## Mending on big enemies (0.6.25.0)
+Mending heals 6% of max HP a second to every enemy near its carrier (same-kind auras don't stack). Bosses and Minis heal at (1 - ccResist) of that, and no enemy heals more than `Config.AURA_HEAL_CAP` (25) HP a second times the HP scale it spawned with (stage, wave, team; not Elite or Mini sizes). Stage 10, wave 20, HP/s healed now (before):
+
+| Enemy | Solo | 6 players |
+| --- | ---: | ---: |
+| Siege Troll | 35 (210) | 70 (420) |
+| Young Siege Troll (Mini) | 21 (84) | 42 (168) |
+| War Boar | 34 (134) | 67 (269) |
+| Goblin Warchief | 35 (76) | 70 (151) |
+| Siege Engine | 35 (218) | 70 (437) |
+| Elite Ogre | 77 (166) | 154 (333) |
+| Ogre | 55 (55) | 111 (111) |
+| Goblin | 7 (7) | 15 (15) |
+
+Against the tables: one tier 0 Arrow Tower on an Ogre (300 HP in 58.8 s) is about 5 DPS and a Ballista about 17, so a lone early defense still can't beat a mended Troll; a stage 10 kill zone with a weapon (40-90 DPS) plus several upgraded defenses outdamages 35 HP/s many times over. Before, a mended Troll's 210 HP/s outpaced any single weapon. Live (Studio, HP scale 1): a Full Siege Troll among Mending Goblins healed 25.0 HP/s, the cap.

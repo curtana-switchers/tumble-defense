@@ -56,6 +56,19 @@ function AuraRules.heal(carriers: { Carrier }, position: Vector3): number
 	end, 0)
 end
 
+-- HP a second an enemy of `stats` heals at `share` of its max HP a second (AuraRules.heal): a boss or Mini heals
+-- at (1 - its ccResist) of it, and never more than `cap` HP a second (EnemyService: Config.AURA_HEAL_CAP times
+-- its spawn HP scale), so a Mending pack can't outheal the damage on a big enemy.
+function AuraRules.healRate(share: number, stats: Types.EnemyStats, cap: number): number
+	if share <= 0 then
+		return 0
+	end
+	if stats.boss then
+		share *= 1 - (stats.ccResist or 0)
+	end
+	return math.min(stats.maxHp * share, cap)
+end
+
 -- Share cut off the duration of statuses landing on an enemy at `position` (Warding; 0 when none).
 function AuraRules.ward(carriers: { Carrier }, position: Vector3): number
 	return strongest(carriers, position, function(stats)

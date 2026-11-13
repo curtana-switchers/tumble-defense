@@ -92,6 +92,8 @@ type Enemy = {
 	auraSpeed: number,
 	-- Share cut off its statuses' durations by the auras it stands in (AuraRules.ward).
 	ward: number,
+	-- The most HP a second the auras may heal it (Config.AURA_HEAL_CAP times the HP scale it spawned with).
+	healCap: number,
 	-- Set while knocked; walking resumes when it ends.
 	plan: Types.KnockPlan?,
 	-- When the plan's wall slam lands (EnemyRules.slam) and how hard, until it does.
@@ -472,6 +474,7 @@ local function create(
 		aura = aura,
 		auraSpeed = 1,
 		ward = 0,
+		healCap = Config.AURA_HEAL_CAP * scale,
 		slamImpact = 0,
 		nextAttackAt = 0,
 		statuses = {},
@@ -1249,9 +1252,9 @@ local function tickAuras(time: number)
 	for instance, enemy in enemies do
 		local position = positions[instance]
 		enemy.ward = AuraRules.ward(carriers, position)
-		local heal = AuraRules.heal(carriers, position)
+		local heal = AuraRules.healRate(AuraRules.heal(carriers, position), enemy.stats, enemy.healCap)
 		if heal > 0 and enemy.hp < enemy.stats.maxHp then
-			enemy.hp = math.min(enemy.stats.maxHp, enemy.hp + enemy.stats.maxHp * heal * Config.AURA_TICK)
+			enemy.hp = math.min(enemy.stats.maxHp, enemy.hp + heal * Config.AURA_TICK)
 			instance:SetAttribute(ATTR.Hp, enemy.hp)
 		end
 		local auraSpeed = AuraRules.speed(carriers, position)
