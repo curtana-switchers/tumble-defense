@@ -2,7 +2,7 @@
 -- Cathedral Gardens (DESIGN: Maps), built in code when the match server starts. BLOCKOUT 3 (rework 2026-11-10,
 -- directed by the user): flat colours, no dressing yet.
 -- The Cathedral (blue, roofed) stands in the middle of spacious lawns, ringed by tall iron fences instead of walls.
--- Its only way in is the wide South Door; inside, well-spaced pews (brown) stand in the nave and two side ramps climb
+-- Its only way in is the South Door (24 studs wide, narrowed 2026-11-12); inside, well-spaced pews (brown) stand in the nave and two side ramps climb
 -- to the raised Stage (orange) holding the Core, the shop in the apse behind it. A low gallery over the door's inner
 -- side deepens its passage so ceiling traps of any size fit above the doorway.
 -- The Graveyard fills the north (laid out by the user): grave fields (dark green turf, spaced headstones) on the grass,
@@ -14,9 +14,9 @@
 -- Each gate has a tomb entrance behind it. Tumble Pits run along both sides of the Cathedral from the short fences
 -- to its south end; two pillars stand on the Stage either side of the Core (both marked by the user).
 -- The sub-core (user 2026-11-12; redesigned the same day: was a solid crypt the crystal floated on, too high to hit)
--- is a crystal over a waist-high pedestal just before the South Door: the old crypt's knee-high ruined walls close the
--- door's front but for a 4-cell gap, and every route passes the pedestal at the gap's mouth, where melee enemies stop
--- to hit the crystal. It holds lanes 3 and 4 shut until they shatter it.
+-- is a crystal over a low pedestal just before the South Door: two hedges a row out from the Cathedral's front (so its
+-- wall stays buildable) close the lawn but for a 4-cell gap, and every route passes the pedestal at the gap's mouth,
+-- where melee enemies stop to hit the crystal. It holds lanes 3 and 4 shut until they shatter it.
 -- x -120..120, z -120..120 (z +north). Layout: MapPlan, read the rows below as a top-down picture.
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local MapKit = require(script.Parent.MapKit)
@@ -37,7 +37,7 @@ local CELLAR = 14 -- a gate cellar's top
 local CORE_Z = 36
 local DOOR_TOP = 18 -- the South Door's opening; its passage (lintel and gallery) has a 2-deep ceiling grid there
 local PLINTH = 2 -- the sub-core's pedestal top: low, so the crystal over it floats at enemy height (a Goblin's head)
-local RUIN = 3 -- the old crypt's ruined walls before the South Door (too low for a trap grid)
+local HEDGE = 4 -- the hedges before the South Door (one row of wall grid on each side)
 
 -- Looks: pale limestone Cathedral with a dark slate roof, marble chancel, oak pews; dusky lawns, mossy grave turf.
 local look = MapKit.look
@@ -50,6 +50,7 @@ local ROOFS = look("4A4F58", Enum.Material.Slate)
 local TRIM = look("7A746C", Enum.Material.Slate)
 local CORE = look("5AD8FF", Enum.Material.Neon)
 local CRYPT_LOOK = look("5C5866", Enum.Material.Slate)
+local HEDGES = look("3D6B2C", Enum.Material.LeafyGrass)
 local GRAVE = look("3E5E35", Enum.Material.LeafyGrass)
 local GRASS = look("587E46", Enum.Material.Grass)
 local PATH = look("8E8A84", Enum.Material.Cobblestone)
@@ -88,7 +89,7 @@ local KEYS: { [string]: MapPlan.Key } = {
 	o = { kind = "Pit", top = 0 },
 	P = { kind = "Solid", top = NAVE_ROOF, look = STONE }, -- a pillar, up to the roof
 	a = { kind = "Solid", top = PLINTH, look = CRYPT_LOOK }, -- the sub-core's pedestal
-	R = { kind = "Solid", top = RUIN, look = CRYPT_LOOK }, -- the old crypt's ruined walls
+	H = { kind = "Solid", top = HEDGE, look = HEDGES }, -- the hedges before the South Door
 }
 
 -- col 0         1         2         3         4         5
@@ -139,9 +140,9 @@ local ROWS = {
 	"Fggggggggggggggooo+kkkkkkkkkkkkkkkkkkkkkk+oooggggggggggggggF", -- 42
 	"Fggggggggggggggooo+kkkkkkkkkkkkkkkkkkkkkk+oooggggggggggggggF", -- 43
 	"Fggggggggggggggooo+kkkkkkkkkkkkkkkkkkkkkk+oooggggggggggggggF", -- 44
-	"Fggggggggggggggooo+++++kkkkkkkkkkkkkk+++++oooggggggggggggggF", -- 45
-	"FggggggggggggggoooRRRRRRRRRRggggRRRRRRRRRRoooggggggggggggggF", -- 46
-	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 47
+	"Fggggggggggggggooo+++++++++kkkkkk+++++++++oooggggggggggggggF", -- 45
+	"FggggggggggggggoooggggggggggggggggggggggggoooggggggggggggggF", -- 46
+	"FgggggggggggggggggHHHHHHHHHHggggHHHHHHHHHHgggggggggggggggggF", -- 47
 	"FggggggggggggggggggggggggggggaaggggggggggggggggggggggggggggF", -- 48
 	"FggggggggggggggggggggggggggggaaggggggggggggggggggggggggggggF", -- 49
 	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 50
@@ -160,7 +161,7 @@ local ROWS = {
 local ROOFS_AT = {
 	{ 19, 16, 40, 44, NAVE_ROOF }, -- the nave
 	{ 28, 12, 31, 15, NAVE_ROOF }, -- the apse (the shop)
-	{ 23, 44, 36, 45, DOOR_TOP }, -- the South Door's passage: under the lintel and the gallery just inside it
+	{ 27, 44, 32, 45, DOOR_TOP }, -- the South Door's passage: under the lintel and the gallery just inside it
 }
 
 -- The gates' openings: the north ones at x ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â±(GATE_N0..GATE_N1), the side ones at z GATE_S0..GATE_S1.
@@ -534,7 +535,7 @@ local function window(
 end
 
 -- The Cathedral: flat pilasters with pinnacles above the wall top along its sides, stained-glass windows inside and
--- out, a carved lintel and rose window over the wide South Door, a bell tower on each front corner, and inside a red
+-- out, a carved lintel and rose window over the South Door, a bell tower on each front corner, and inside a red
 -- carpet up the aisle to the Stage, pew backs, chandeliers, candle stands and trims round the pillars and the dais.
 local function dressCathedral(parent: Instance)
 	local f = MapKit.folder(parent, "Cathedral")
@@ -562,10 +563,10 @@ local function dressCathedral(parent: Instance)
 	window(f, "X", 0, 11, 72, -1, GLASS[3])
 
 	-- The South Door: a lintel over the passage's ceiling grid (its 2-thick slab, DOOR_TOP up), a rose window over it.
-	decor(f, "DoorLintel", -28.2, DOOR_TOP + 2, -64.2, 28.2, top + 4, -59.8, CHURCH)
-	decor(f, "LintelCornice", -29, top + 4, -64.6, 29, top + 5, -59.4, TRIM)
+	decor(f, "DoorLintel", -12.2, DOOR_TOP + 2, -64.2, 12.2, top + 4, -59.8, CHURCH)
+	decor(f, "LintelCornice", -13, top + 4, -64.6, 13, top + 5, -59.4, TRIM)
 	-- The gallery over the door's inner side (its slab is the passage's ceiling grid): a balustrade on its edge.
-	decor(f, "GalleryRail", -28, DOOR_TOP + 2, -56.5, 28, DOOR_TOP + 5, -56, TRIM)
+	decor(f, "GalleryRail", -12, DOOR_TOP + 2, -56.5, 12, DOOR_TOP + 5, -56, TRIM)
 	local rose = CFrame.new(0, top - 2, -64.3) * CFrame.Angles(0, math.pi / 2, 0)
 	shape(f, "RoseFrame", rose, Vector3.new(0.3, 12, 12), TRIM, "Part", Enum.PartType.Cylinder)
 	shape(f, "Rose", rose * CFrame.new(0.2, 0, 0), Vector3.new(0.2, 10, 10), GLASS[2], "Part", Enum.PartType.Cylinder)
@@ -578,7 +579,7 @@ local function dressCathedral(parent: Instance)
 		"Part",
 		Enum.PartType.Cylinder
 	)
-	for _, x in { -28.8, 28.2 } do
+	for _, x in { -12.8, 12.2 } do
 		decor(f, "DoorJamb", x, 0, -64.5, x + 0.6, DOOR_TOP, -64, TRIM)
 	end
 
@@ -624,7 +625,7 @@ local function dressCathedral(parent: Instance)
 	candelabra(f, 12, CORE_Z - 6)
 end
 
--- A stone lip round each Tumble Pit's open sides (the Cathedral's wall and the crypt's ruins close the rest).
+-- A stone lip round each Tumble Pit's open sides (the Cathedral's wall closes the rest).
 local function dressPits(parent: Instance)
 	local f = MapKit.folder(parent, "PitLips")
 	for side = -1, 1, 2 do
@@ -634,26 +635,27 @@ local function dressPits(parent: Instance)
 		decor(f, "PitLip", outerLip, 0, -68.6, outerLip + 0.6, 0.3, 0.6, TRIM)
 		decor(f, "PitLip", lo, 0, 0, hi, 0.3, 0.6, TRIM)
 		decor(f, "PitLip", lo, 0, -68.6, hi, 0.3, -68, TRIM)
+		local innerLip = if side < 0 then inner else inner - 0.6
+		decor(f, "PitLip", innerLip, 0, -68, innerLip + 0.6, 0.3, -64, TRIM)
 	end
 end
 
--- The old crypt's ruins before the South Door (rows `R`, x 8..48 each side, z -68..-64): broken stones of uneven
--- heights along their tops, set in from the faces; and the sub-core's pedestal (`a`, x -4..4, z -80..-72) gets a
--- slate cap set in from its edges and a step round its foot. All see-only, so lanes and building are untouched.
+-- The hedges before the South Door (rows `H`, x 8..48 each side, z -72..-68): a clipped topiary ball on each end,
+-- inside its footprint; and the sub-core's pedestal (`a`, x -4..4, z -80..-72) gets a slate cap set in from its edges
+-- and a step round its foot. All see-only, so lanes and building are untouched.
 local function dressSubCore(parent: Instance)
-	local f = MapKit.folder(parent, "Ruins")
-	local random = Random.new(1206)
+	local f = MapKit.folder(parent, "SubCoreGrounds")
 	for side = -1, 1, 2 do
-		local x = 8
-		while x < 48 do
-			local width = random:NextNumber(2.5, 5)
-			local x1 = math.min(x + width, 47.7)
-			local rise = random:NextNumber(0.4, 1.8)
-			if random:NextNumber() < 0.75 then
-				local a, b = side * (x + 0.3), side * x1
-				decor(f, "RuinStone", math.min(a, b), RUIN, -67.6, math.max(a, b), RUIN + rise, -64.4, TRIM)
-			end
-			x = x1 + random:NextNumber(0.3, 1.5)
+		for _, x in { 10, 46 } do
+			shape(
+				f,
+				"Topiary",
+				CFrame.new(side * x, HEDGE + 1, -70),
+				Vector3.one * 2.6,
+				HEDGES,
+				"Part",
+				Enum.PartType.Ball
+			)
 		end
 	end
 	decor(f, "PlinthCap", -3.6, PLINTH, -79.6, 3.6, PLINTH + 0.3, -72.4, TRIM)
@@ -719,13 +721,13 @@ local function build(model: Model)
 	cellar(gates, "Z", GATE_S0, GATE_S1, EDGE, 1)
 
 	-- A checkpoint in the South Door, the Cathedral's only way in.
-	MapKit.marker(model, "CheckpointSouthDoor", Vector3.new(0, 3, -62), Vector3.new(55.8, 6, 4), {
+	MapKit.marker(model, "CheckpointSouthDoor", Vector3.new(0, 3, -62), Vector3.new(23.8, 6, 4), {
 		"Checkpoint",
 		"NoBuild",
 	})
 
 	-- The sub-core (Config.SUB_CORE) on its pedestal: it holds lanes 3 and 4 shut until it falls. Every route passes
-	-- it on the way through the ruins' gap to the South Door, where melee enemies stop to hit its crystal.
+	-- it on the way through the hedges' gap to the South Door, where melee enemies stop to hit its crystal.
 	MapKit.marker(model, "SubCoreCrypt", Vector3.new(0, PLINTH / 2, -76), Vector3.new(8, PLINTH, 8), { "SubCore" })
 		:SetAttribute("Holds", 2)
 
