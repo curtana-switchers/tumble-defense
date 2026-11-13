@@ -24,6 +24,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
+local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local BossService = require(script.Parent.BossService)
 local CheckpointService = require(script.Parent.CheckpointService)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -76,6 +77,8 @@ type Slot = {
 	armed: boolean,
 	respawnAt: number,
 	connection: RBXScriptConnection?,
+	-- A boss dummy's second stage (its next phase or its crew): never comes back on its own.
+	stage: boolean?,
 }
 
 type Lane = {
@@ -91,6 +94,8 @@ type Lane = {
 	-- Its dummies reach its end (the Core stand-in).
 	reach: boolean,
 	slots: { Slot },
+	-- A boss dummy fell and its second stage is out: the boss comes back once all of it is down.
+	staging: boolean?,
 }
 
 local RangeService = {}
@@ -211,6 +216,12 @@ end
 -- Empties lane `index`'s readout and time to kill; its next dummies come at once.
 local function restart(index: number, lane: Lane)
 	drop(lane)
+	for at = #lane.slots, 1, -1 do
+		if lane.slots[at].stage then
+			table.remove(lane.slots, at)
+		end
+	end
+	lane.staging = nil
 	if lane.dummy then
 		arm(lane, packOf(lane), now())
 	end
@@ -282,6 +293,8 @@ local function onDamage(instance: Folder, dealt: number, credit: Types.Credit?)
 	WeaponReadout.record(credit, dealt)
 end
 
+local track: (lane: Lane, slot: Slot, instance: Folder, pieces: { Types.ArmorId }) -> ()
+
 -- Spawns slot `at` of lane `index`'s dummies, with its Dares.
 local function spawn(index: number, lane: Lane, at: number, dummy: RangeRules.Dummy)
 	local slot = lane.slots[at]
@@ -298,6 +311,11 @@ local function spawn(index: number, lane: Lane, at: number, dummy: RangeRules.Du
 		EnemyService.standAt(instance, lane.gap * (at - 1))
 		EnemyService.setHarmless(instance)
 	end
+	track(lane, slot, instance, pieces)
+end
+
+-- Fills `slot` with `instance` (wearing `pieces`) and follows it for the lane's readout.
+function track(lane: Lane, slot: Slot, instance: Folder, pieces: { Types.ArmorId })
 	slot.instance, slot.armor, slot.hitAt, slot.diedAt = instance, pieces, 0, 0
 	slot.leaked, slot.armed = false, false
 	slot.full = toughness(instance, pieces)
@@ -327,6 +345,45 @@ local function spawn(index: number, lane: Lane, at: number, dummy: RangeRules.Du
 	end)
 end
 
+-- A boss dummy on lane `index` just fell: its second stage stands where it stood, harmless (user 2026-11-13): a
+-- boss with a dismount its next phase (the Warchief on foot), one with a crew its crew (the Siege Engine's Ogres).
+-- True when anything came out.
+local STAGE_GAP = 5
+local function spawnStage(index: number, lane: Lane): boolean
+	local dummy = lane.dummy
+	local id = dummy and dummy.boss and Config.ENEMIES[dummy.kind].boss
+	local at = state:GetAttribute(RangeRules.laneAttr(index, "At"))
+	if not dummy or not dummy.boss or not id or typeof(at) ~= "Vector3" then
+		return false
+	end
+	local boss = Config.BOSSES[id :: Types.BossId]
+	local made: { Folder } = {}
+	local nextKind = BossRules.nextPhase(dummy.kind)
+	if nextKind then
+		table.insert(
+			made,
+			EnemyService.spawnBoss(nextKind :: Types.EnemyKind, dummy.boss, { spawn = index, position = at :: Vector3 })
+		)
+	elseif boss.crew and dummy.kind == boss.kind then
+		local count = if dummy.boss == "Mini" then boss.crew.miniCount else boss.crew.count
+		for _ = 1, count do
+			local member = EnemyService.spawnAt(boss.crew.kind :: Types.EnemyKind, index, at :: Vector3, 0)
+			if member then
+				table.insert(made, member)
+			end
+		end
+	end
+	for i, instance in made do
+		EnemyService.standAt(instance, STAGE_GAP * (i - 1))
+		EnemyService.setHarmless(instance)
+		local slot = newSlot()
+		slot.stage = true
+		table.insert(lane.slots, slot)
+		track(lane, slot, instance, {})
+	end
+	return #made > 0
+end
+
 local function step()
 	if ended then
 		return
@@ -341,6 +398,8 @@ local function step()
 		end
 		local stats = lane.stats
 		local out = false
+		-- A boss dummy that fell this step (its second stage comes out after the loop).
+		local fell: Slot? = nil
 		for at, slot in lane.slots do
 			local instance = slot.instance
 			if instance and instance.Parent == nil then
@@ -358,8 +417,13 @@ local function step()
 					slot.connection = nil
 				end
 				slot.instance = nil
-				-- A still dummy comes back on its own; a walking pack once all of it is down.
-				slot.armed, slot.respawnAt = lane.still, time + Config.RANGE_RESPAWN
+				-- A still dummy comes back on its own; a walking pack once all of it is down. A boss dummy's second
+				-- stage never does; a boss dummy that fell waits for its own (`fell`).
+				slot.armed, slot.respawnAt = lane.still and not slot.stage, time + Config.RANGE_RESPAWN
+				if dummy.boss and not slot.stage and slot.diedAt > 0 and not slot.leaked then
+					slot.armed = false
+					fell = slot
+				end
 			elseif not instance and slot.armed and time >= slot.respawnAt and EnemyService.count() < enemyCap then
 				spawn(index, lane, at, dummy)
 			elseif instance then
@@ -369,6 +433,34 @@ local function step()
 				stats.slow += if slowed then elapsed else 0
 			end
 			out = out or slot.instance ~= nil or slot.armed
+		end
+		if fell then
+			if spawnStage(index, lane) then
+				lane.staging = true
+			else
+				fell.armed = true
+			end
+			out = true
+		end
+		if lane.staging then
+			-- The boss comes back once its second stage is all down.
+			local left = false
+			for _, slot in lane.slots do
+				left = left or (slot.stage == true and slot.instance ~= nil)
+			end
+			if not left then
+				lane.staging = nil
+				for at = #lane.slots, 1, -1 do
+					if lane.slots[at].stage then
+						table.remove(lane.slots, at)
+					end
+				end
+				local first = lane.slots[1]
+				if first then
+					first.armed, first.respawnAt = true, time + Config.RANGE_RESPAWN
+				end
+			end
+			out = true
 		end
 		if not out then
 			-- The whole pack is down: the next, with its Dares' extras (Horde, Mob).
