@@ -631,11 +631,12 @@ local function practiceStairs(parent: Instance, frame: CFrame, back: number)
 		out1: number,
 		style: Look
 	): BasePart
+		-- Either side may come first (the left side's are mirrored).
 		return part(
 			parent,
 			name,
 			at(frame, (side0 + side1) / 2, (y0 + y1) / 2, (out0 + out1) / 2),
-			Vector3.new(side1 - side0, y1 - y0, out1 - out0),
+			Vector3.new(math.abs(side1 - side0), y1 - y0, out1 - out0),
 			style
 		)
 	end
