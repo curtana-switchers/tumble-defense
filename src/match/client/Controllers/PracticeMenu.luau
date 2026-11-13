@@ -6,8 +6,8 @@
 -- toggle), the armor set and the aura. Every tap sends the whole lane spec (RequestPracticeEnemies) and the lane starts
 -- over with it; what the lane sends now is lit. Pack sizes and presets that would put the server over
 -- Config.PRACTICE.maxEnemies are greyed out. Enemies your Codex hasn't found show as ??? (and presets of them), and
--- can't be picked (the first kind always can). Under both tabs: a toggle for who may hit the lane's enemies (anyone,
--- or only you: RequestPracticePrivate; user 2026-11-13) and Reset lane, which clears what you built and starts its
+-- can't be picked (the first kind always can). Under both tabs: an "Only you hit it" check box (off: anyone may hit
+-- the lane's enemies; RequestPracticePrivate; user 2026-11-13) and Reset lane, which clears what you built and starts its
 -- enemies over (RequestPracticeReset, after a confirm). Closes on X, or once you walk away from the post.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -209,8 +209,10 @@ function PracticeMenu.start()
 		auraButtons[aura] = chip
 	end
 
-	-- The bottom row, both tabs: who may hit the lane's enemies (shared or yours only), and Reset lane.
-	local privateButton = Ui.button(menu, "Private", "", "Body")
+	-- The bottom row, both tabs: a check box for whether only you may hit the lane's enemies (user 2026-11-13), and
+	-- Reset lane.
+	local privateCheck = Ui.check(menu, "Private", "Only you hit it", "Body")
+	local privateButton = privateCheck.button
 	Ui.placeInRow(privateButton, WIDTH, 1, 2, RESET_Y, Ui.TOUCH)
 	local resetButton = Ui.button(menu, "Reset", "Reset lane", "Body")
 	Ui.placeInRow(resetButton, WIDTH, 2, 2, RESET_Y, Ui.TOUCH)
@@ -305,8 +307,7 @@ function PracticeMenu.start()
 			Ui.paint(button, if aura == spec.aura then COLOR.Good else nil)
 		end
 		local private = lane ~= nil and state:GetAttribute(PracticeRules.laneAttr(lane, "Private")) == true
-		privateButton.Text = if private then "Only you hit it" else "Anyone can hit it"
-		Ui.paint(privateButton, if private then COLOR.Good else nil)
+		privateCheck.set(private)
 	end
 	local function setOpen(open: boolean)
 		menu.Visible = open
