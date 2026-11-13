@@ -2757,8 +2757,9 @@ Config.FORM_LEVEL = table.freeze({
 	assist = 4,
 })
 -- Account level (AccountRules, DESIGN: Saved progression): a won run earns account XP, `wave` for each wave the
--- player was there to clear and `win` more; a run that isn't won (lost or left) pays a flat `loss` once the player
--- was there to clear `lossWaves` waves, else nothing (user 2026-11-03: no farming quick losses). Banked at the end
+-- player was there to clear and `win` more; a run that isn't won (lost or left) pays its waves without the win
+-- (user 2026-11-13; a flat 50 before) once the player was there to clear `lossWaves` waves, else nothing (user
+-- 2026-11-03: no farming quick losses). Banked at the end
 -- of a run or on leaving. A new account is level 1. Levels 2 to `earlyLevels` cost `early` XP each and come one
 -- per finished run (2026-11-04 review): below `earlyLevels`, a run that pays any XP (a win, or `lossWaves` waves)
 -- pays exactly what is left of the bar, and any other XP (daily goals) fills it to just short. Past that, level n
@@ -2770,7 +2771,6 @@ Config.ACCOUNT_LEVEL = table.freeze({
 	early = 100,
 	wave = 15,
 	win = 150,
-	loss = 50,
 	lossWaves = 3,
 	first = 300,
 	step = 50,
@@ -3919,7 +3919,8 @@ Config.REWARD_TRACK = table.freeze((function()
 	return track
 end)() :: { { cogs: number, title: string?, cosmetic: string? } })
 -- Cogs each run pays (AccountRules.cogs), banked with the account XP: a won run `wave` for each wave the player was
--- there to clear and `win` more; any other a flat `loss` from ACCOUNT_LEVEL.lossWaves waves. Provisional: a 10-wave
+-- there to clear and `win` more; any other a flat `loss` from ACCOUNT_LEVEL.lossWaves waves (Cogs stay flat; account
+-- XP pays a lost run's waves since 0.6.20.0). Provisional: a 10-wave
 -- win is 100 Cogs.
 Config.RUN_COGS = table.freeze({ wave = 5, win = 50, loss = 25 })
 -- Daily goals and the login streak (DailyRules, DESIGN: Saved progression): each UTC day each player gets their own

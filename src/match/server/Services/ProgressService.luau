@@ -301,7 +301,7 @@ function ProgressService.waveCleared(players: { Player })
 		cleared[player.UserId] = waves
 		if enabled and not tutorial then
 			player:SetAttribute(LevelRules.ATTR.RunXp, formXpSoFar(player))
-			player:SetAttribute(AccountRules.ATTR.RunXp, AccountRules.waveXp(waves))
+			player:SetAttribute(AccountRules.ATTR.RunXp, AccountRules.xp(waves, false))
 		end
 	end
 end

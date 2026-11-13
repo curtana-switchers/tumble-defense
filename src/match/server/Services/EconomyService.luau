@@ -30,6 +30,8 @@ local pending: { [Player]: { [string]: number } } = {}
 local owedRefunds: { [number]: { [string]: number } } = {}
 -- Players paid the VIP pass's run-start coins this run, by UserId.
 local vipPaid: { [number]: true } = {}
+-- Whether this match pays VIP start coins (`noVipCoins`).
+local vipCoins = true
 
 local function set(player: Player, coins: number)
 	wallets[player] = coins
@@ -47,9 +49,14 @@ local function flushPlayer(player: Player)
 	end
 end
 
+-- This match pays no VIP start coins (a Weekly Challenge run: the same for everyone). Call before players join.
+function EconomyService.noVipCoins()
+	vipCoins = false
+end
+
 -- Opens `player`'s wallet with Config.START_COINS, or with `coins` they had before (rejoining), plus any refunds
 -- owed since they left. A VIP pass owner starting the run gets Config.VIP_COINS more, once a run, also when the pass
--- lookup lands or the pass is bought later (Products.passAttr, set by Marketplace).
+-- lookup lands or the pass is bought later (Products.passAttr, set by Marketplace); not after `noVipCoins`.
 function EconomyService.add(player: Player, coins: number?)
 	if coins then
 		set(player, coins)
@@ -62,6 +69,9 @@ function EconomyService.add(player: Player, coins: number?)
 	end
 	set(player, Config.START_COINS)
 	Analytics.coins(player, SOURCE, Config.START_COINS, Config.START_COINS, GAMEPLAY, "StartCoins")
+	if not vipCoins then
+		return
+	end
 	local attr = Products.passAttr("Vip")
 	local function payVip()
 		if player:GetAttribute(attr) == true and not vipPaid[player.UserId] and wallets[player] then

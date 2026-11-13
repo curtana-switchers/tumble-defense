@@ -282,7 +282,7 @@ local function cardRows(
 ): ({ PerkRules.Row }, { PerkRules.Row })
 	local specs = card.form and set.specs[card.form]
 	local tier = if card.form then placedTier(card.form) else nil
-	local all = PerkRules.rows(card, weapon, specs, tier)
+	local all = PerkRules.rows(card, weapon, specs, tier, PerkRows.killPay())
 	local shown = if Config.PERKS[card.perk].kind == "Dare"
 		then all
 		else PerkRules.changeRows(card, weapon, specs, tier)

@@ -9,7 +9,7 @@
 -- The menu lists the loadout's trap slots (LoadoutRules.slotAttr), then the defenses always in it (the Barricade, key
 -- G; its tile also holds the mounts `under` it, Stone Wall and Canopy: G or a tap again steps to the next, and after the
 -- last puts it away). Grids follow the server's as mounts add, shut and drop theirs; wall and ceiling traps aim at
--- mounts' faces, and a mount holding traps won't sell (a toast says so). Pick a defense (button or key) and a
+-- mounts' faces, and a mount holding traps sells with them after a confirm (each trap's coins to its owner). Pick a defense (button or key) and a
 -- see-through preview (with an arrow over it for a defense that pushes the way it faces) snaps to the grid
 -- under the crosshair: green
 -- where it fits, yellow where its reach misses every enemy lane (still placeable), red with the reason where
@@ -57,6 +57,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
+local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
 local Config = require(ReplicatedStorage.Shared.Config)
 local FlowField = require(ReplicatedStorage.Shared.FlowField)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
@@ -789,31 +790,54 @@ function BuildController.start()
 		return owner == player.UserId or typeof(owner) ~= "number" or Players:GetPlayerByUserId(owner) == nil
 	end
 
-	-- True when a defense stands on one of `mount`'s faces (it can't be sold before them, DefenseService).
-	local function holdsTraps(mount: Model): boolean
+	-- How many defenses stand on `mount`'s faces (they are sold with it, DefenseService.sell).
+	local function trapsOn(mount: Model): number
 		local faces = BuildRules.decodeGrids(mount:GetAttribute(ATTR.Grids))
-		if #faces == 0 then
-			return false
-		end
+		local count = 0
 		for _, defense in defenses:GetChildren() do
-			if table.find(faces, defense:GetAttribute(ATTR.Grid) :: number) and defense ~= mount then
-				return true
+			if defense ~= mount and table.find(faces, defense:GetAttribute(ATTR.Grid) :: number) then
+				count += 1
 			end
 		end
-		return false
+		return count
 	end
 
 	local function sell()
-		if hovered and not mine(hovered) then
+		local defense = hovered
+		if not defense then
+			return
+		end
+		if not mine(defense) then
 			Ui.toast("A teammate's · only they can sell it")
 			Sounds.play("PlaceDenied")
-		elseif hovered and holdsTraps(hovered) then
-			Ui.toast("Sell the traps on it first")
-			Sounds.play("PlaceDenied")
-		elseif hovered then
-			sellDefense:FireServer(hovered)
-			Sounds.play("SellDefense")
+			return
 		end
+		local traps = trapsOn(defense)
+		if traps == 0 then
+			sellDefense:FireServer(defense)
+			Sounds.play("SellDefense")
+			return
+		end
+		-- A mount takes the traps on it along: ask first.
+		CameraController.setMenuOpen("Confirm", true)
+		local function closed()
+			CameraController.setMenuOpen("Confirm", false)
+		end
+		ConfirmBox.ask({
+			icon = "Sell",
+			title = if traps == 1 then "Sell it with the trap on it?" else `Sell it with the {traps} traps on it?`,
+			text = "Each trap is sold too, its coins going to its owner.",
+			action = "Sell all",
+			color = COLOR.Bad,
+			onConfirm = function()
+				closed()
+				if defense.Parent then
+					sellDefense:FireServer(defense)
+					Sounds.play("SellDefense")
+				end
+			end,
+			onCancel = closed,
+		})
 	end
 
 	-- A defense's HP and max HP, the coins a repair would cost and whether one is under way.

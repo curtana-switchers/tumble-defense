@@ -9,7 +9,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
+local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
 local Thumbnail = require(ReplicatedStorage.Shared.Thumbnail)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
@@ -31,6 +33,17 @@ local ICON_GAP = 2
 local ROW_GAP = 3
 
 local PerkRows = {}
+
+-- The kill pay a picked Dare's coins follow now (PerkRules.dareCoins, for PerkRules.rows): the run's stage's, in the
+-- range its picked pay stage's.
+function PerkRows.killPay(): number
+	local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
+	if not state then
+		return 1
+	end
+	local inRange = state:GetAttribute(MatchRules.ATTR.Range) == true
+	return MatchRules.stage(state:GetAttribute(if inRange then RangeRules.ATTR.Pay else MatchRules.ATTR.Stage)).killPay
+end
 
 -- A held card's tip: its icon and name over its plain `line` (if given) and its rows as sentences.
 function PerkRows.tip(icon: string, title: string, rows: { PerkRules.Row }, line: string?): IconTips.Tip

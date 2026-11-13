@@ -1179,6 +1179,8 @@ function MatchService.start(setup: Types.MatchSetup)
 	if setup.mode == "Survival" and setup.challenge then
 		local week = ChallengeRules.roll(setup.challenge)
 		challenge = week
+		-- The same for everyone: no VIP start coins (user 2026-11-13).
+		EconomyService.noVipCoins()
 		setup.map = week.map
 		setup.stage = week.stage
 	end
@@ -1407,7 +1409,8 @@ function MatchService.start(setup: Types.MatchSetup)
 		if bounty > 0 then
 			EconomyService.payShared(bounty, match.players, "Bounty")
 		end
-		local dareCoins, dareScore = PerkService.dareReward(armored > 0, enchanted, elite)
+		local dareCoins, dareScore =
+			PerkService.dareReward(armored > 0, enchanted, elite, MatchRules.stage(payStage).killPay)
 		if dareCoins > 0 then
 			EconomyService.payShared(dareCoins, match.players, "Dare")
 		end

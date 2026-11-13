@@ -1087,9 +1087,15 @@ local function statusRows(stats: PerkStats): { Row }
 	return rows
 end
 
+-- What a Dare's `coins` a kill pay on a stage whose kills pay `killPay` times theirs (user 2026-11-13: a hard stage's
+-- own Dares make most kills armored or Elite, so a picked Dare paid twice as much there as on stage 1).
+function PerkRules.dareCoins(coins: number, killPay: number?): number
+	return math.round(coins * (killPay or 1))
+end
+
 -- What a perk does only sometimes (bonuses, crits, hunters, arcs, marks), your own Commons' buff and coins and a Dare's
--- cost and pay.
-local function conditionalRows(stats: PerkStats): { Row }
+-- cost and pay (its kill coins times `killPay`, `dareCoins`).
+local function conditionalRows(stats: PerkStats, killPay: number?): { Row }
 	local rows: { Row } = {}
 	local function add(icon: Types.RowIcon, text: string, tone: RowTone, when: { Types.RowIcon }?, after: string?)
 		table.insert(rows, row(icon, text, tone, when, after))
@@ -1206,8 +1212,9 @@ local function conditionalRows(stats: PerkStats): { Row }
 		end
 		-- The pay per kill: coins and score on one row.
 		local pay: { RowPart } = {}
-		if stats.coins then
-			table.insert(pay, { icon = "Coin", text = plus(stats.coins) })
+		local coins = PerkRules.dareCoins(stats.coins or 0, killPay)
+		if coins > 0 then
+			table.insert(pay, { icon = "Coin", text = plus(coins) })
 		end
 		if stats.score then
 			table.insert(pay, { icon = "Trophy", text = plus(stats.score) })
@@ -1313,8 +1320,15 @@ end
 -- A card's rows: what it changes on `weapon` or its trap form (`effects`, before and after) when there's one to
 -- show it on, else its plain changes as percentages and amounts; the statuses it adds; what it does only
 -- sometimes; your own Commons' buff and coins and a Dare's cost and pay; sorted gains, costs (a Dare's first), info, then
--- Pairs.
-function PerkRules.rows(card: PerkCard, weapon: Types.WeaponId?, specs: { Types.PerkId }?, tier: number?): { Row }
+-- Pairs. `killPay`: the stage's kill pay (MatchRules.stage), which a Dare's kill coins follow; 0 for a stage's own
+-- Dare, which pays none.
+function PerkRules.rows(
+	card: PerkCard,
+	weapon: Types.WeaponId?,
+	specs: { Types.PerkId }?,
+	tier: number?,
+	killPay: number?
+): { Row }
 	local stats = Config.PERKS[card.perk]
 	local rows: { Row } = {}
 	local changes = PerkRules.effects(card, weapon, specs, tier)
@@ -1326,7 +1340,7 @@ function PerkRules.rows(card: PerkCard, weapon: Types.WeaponId?, specs: { Types.
 	elseif stats.kind ~= "Dare" and stats.applies ~= "You" then
 		rows = plainRows(stats)
 	end
-	for _, list in { statusRows(stats), conditionalRows(stats) } do
+	for _, list in { statusRows(stats), conditionalRows(stats, killPay) } do
 		table.move(list, 1, #list, #rows + 1, rows)
 	end
 	-- Each row's place: its tone's rank, then where it was (rows keep their order within a tone).
@@ -1516,19 +1530,21 @@ function PerkRules.dareWaveCoins(dares: { Types.PerkId }): number
 end
 
 -- The coins and score the team's `dares` pay for a kill of an enemy that spawned `armored`, `enchanted` and/or
--- `elite`. A Dare without `armor`, `auras` or `eliteChance` pays for every kill.
+-- `elite`, the coins by the stage's `killPay` (`dareCoins`). A Dare without `armor`, `auras` or `eliteChance` pays
+-- for every kill.
 function PerkRules.dareReward(
 	dares: { Types.PerkId },
 	armored: boolean,
 	enchanted: boolean,
-	elite: boolean
+	elite: boolean,
+	killPay: number?
 ): (number, number)
 	local coins, score = 0, 0
 	for _, perk in dares do
 		local dare = Config.PERKS[perk]
 		local every = dare.armor == nil and dare.auras == nil and dare.eliteChance == nil
 		if every or (dare.armor and armored) or (dare.auras and enchanted) or (dare.eliteChance and elite) then
-			coins += dare.coins or 0
+			coins += PerkRules.dareCoins(dare.coins or 0, killPay)
 			score += dare.score or 0
 		end
 	end

@@ -47,7 +47,8 @@ local toggled = false
 local update: () -> () = function() end
 
 -- What the player holds, in view order.
-type Entry = { perk: Types.PerkId, target: string, idle: boolean }
+-- `stage`: a stage's own Dare, which pays no coins.
+type Entry = { perk: Types.PerkId, target: string, idle: boolean, stage: boolean? }
 type Section = { title: string, entries: { Entry } }
 
 local function sectionsFor(
@@ -83,7 +84,7 @@ local function sectionsFor(
 		end
 	end
 	for _, perk in stageDares do
-		table.insert(stage, { perk = perk, target = "Always on this run", idle = false })
+		table.insert(stage, { perk = perk, target = "Always on this run", idle = false, stage = true })
 	end
 	local sections = {}
 	for _, section in
@@ -202,7 +203,7 @@ local function makeRow(list: Instance, order: number, entry: Entry)
 	sentence.AutomaticSize = Enum.AutomaticSize.Y
 	sentence.TextXAlignment = Enum.TextXAlignment.Left
 	sentence.LayoutOrder = 1
-	local perkRows = PerkRules.rows({ perk = entry.perk })
+	local perkRows = PerkRules.rows({ perk = entry.perk }, nil, nil, nil, if entry.stage then 0 else PerkRows.killPay())
 	rows.set(perkRows)
 	IconTips.hold(row, function()
 		return PerkRows.tip(stats.kind, stats.displayName, perkRows, stats.line)

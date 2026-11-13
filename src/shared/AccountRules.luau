@@ -21,24 +21,19 @@ AccountRules.ATTR = table.freeze({
 	Xp = "AccountXp",
 	-- Saved Cogs (number).
 	Cogs = "Cogs",
-	-- Match: the account XP the waves cleared so far earn this run (`waveXp`, set at each wave's end; nil before).
+	-- Match: the account XP the waves cleared so far earn this run (`xp` without the win, set at each wave's end; nil before).
 	RunXp = "RunAccountXp",
 })
 -- Levels on the track; every level past it pays Config.ACCOUNT_LEVEL.pastTrack Cogs.
 AccountRules.TRACK_LEVELS = #TRACK
 
--- The XP for clearing `waves` waves and winning when `won`; a run not won pays a flat Config.ACCOUNT_LEVEL.loss
--- from `lossWaves` waves, else nothing.
+-- The XP for clearing `waves` waves, and Config.ACCOUNT_LEVEL.win more when `won`; a run not won pays nothing under
+-- `lossWaves` waves. With `won` false it is what leaving now would bank (shown at each wave's end).
 function AccountRules.xp(waves: number, won: boolean): number
-	if won then
-		return math.max(0, waves) * LEVEL.wave + LEVEL.win
+	if not won and waves < LEVEL.lossWaves then
+		return 0
 	end
-	return if waves >= LEVEL.lossWaves then LEVEL.loss else 0
-end
-
--- The account XP `waves` cleared waves earn, before the win (shown at each wave's end).
-function AccountRules.waveXp(waves: number): number
-	return math.max(0, waves) * LEVEL.wave
+	return math.max(0, waves) * LEVEL.wave + (if won then LEVEL.win else 0)
 end
 
 -- The Cogs a run pays for clearing `waves` waves and winning when `won` (a run not won as in `xp`).

@@ -328,9 +328,10 @@ function PerkService.dareWaveCoins(): number
 	return PerkRules.dareWaveCoins(dares)
 end
 
--- The coins and score the team's Dares pay for a kill, plus the stage's Dares' score (PerkRules.dareReward).
-function PerkService.dareReward(armored: boolean, enchanted: boolean, elite: boolean): (number, number)
-	local coins, score = PerkRules.dareReward(dares, armored, enchanted, elite)
+-- The coins and score the team's Dares pay for a kill, the coins by the stage's `killPay`, plus the stage's Dares'
+-- score (PerkRules.dareReward).
+function PerkService.dareReward(armored: boolean, enchanted: boolean, elite: boolean, killPay: number): (number, number)
+	local coins, score = PerkRules.dareReward(dares, armored, enchanted, elite, killPay)
 	local _, stageScore = PerkRules.dareReward(stageDares, armored, enchanted, elite)
 	return coins, score + stageScore
 end

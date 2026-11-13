@@ -644,10 +644,10 @@ function MatchHud.start()
 			bannerXp.set({})
 			return
 		end
-		bannerXp.set({
-			{ icon = "Xp", text = `Account +{math.floor(account)}`, color = COLOR.Health },
-			{ icon = "Xp", text = `Forms +{math.floor(forms)}`, color = COLOR.Health },
-		})
+		-- The account's is what leaving now would bank: nothing yet in a run's first waves (ACCOUNT_LEVEL.lossWaves).
+		local formsRow: Icons.TagRow = { icon = "Xp", text = `Forms +{math.floor(forms)}`, color = COLOR.Health }
+		local accountRow: Icons.TagRow = { icon = "Xp", text = `Account +{math.floor(account)}`, color = COLOR.Health }
+		bannerXp.set(if account > 0 then { accountRow, formsRow } else { formsRow })
 	end
 	player:GetAttributeChangedSignal(AccountRules.ATTR.RunXp):Connect(setXp)
 	player:GetAttributeChangedSignal(LevelRules.ATTR.RunXp):Connect(setXp)

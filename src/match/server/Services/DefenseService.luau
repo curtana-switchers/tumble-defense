@@ -8,8 +8,8 @@
 -- who paid for upgrades on it gets their share back (BuildRules.refundShares; ATTR.Paid). Blocking defenses (`blocks`) reroute enemies (RouteService); closed ones (not `smashable`) are refused
 -- where they would seal every route.
 -- Mounts (`mount`: Stone Wall, Canopy) give traps wall or ceiling grids where the map has none: placing one adds
--- its face grids (BuildRules.mountFaces, ATTR.Grids), selling it drops them, and it can't be sold while traps stand
--- on it. It takes damage like any defense; while it is broken its grids are shut and the defenses on it are off
+-- its face grids (BuildRules.mountFaces, ATTR.Grids), selling it drops them and sells the traps standing
+-- on it with it, each for its owner. It takes damage like any defense; while it is broken its grids are shut and the defenses on it are off
 -- (ATTR.Unmounted) until it is repaired.
 -- Grids reach clients as ReplicatedStorage[BuildRules.FOLDER] attributes, mount grids as they come and go; placed defenses are Models in
 -- Workspace[BuildRules.DEFENSES_FOLDER] with BuildRules.ATTR, tagged DefenseRules.TAG and their kind, which
@@ -170,14 +170,15 @@ local function mountOf(defense: Model): Model?
 	return if typeof(index) == "number" then gridMount[index] else nil
 end
 
--- True when a defense stands on one of `mount`'s faces.
-local function holdsTraps(mount: Model): boolean
+-- The defenses standing on `mount`'s faces.
+local function trapsOn(mount: Model): { Model }
+	local traps = {}
 	for defense in placed do
 		if mountOf(defense) == mount then
-			return true
+			table.insert(traps, defense)
 		end
 	end
-	return false
+	return traps
 end
 
 -- Switches the defenses on `mount`'s faces off while it is broken (`down`), and back on.
@@ -950,17 +951,39 @@ local function finishSale(player: Player, defense: Model, wasFresh: boolean)
 end
 
 function DefenseService.sell(player: Player, defense: Model): boolean
-	-- A mount holding traps stays until they are sold (BuildController says so).
-	if not maySell(player, defense) or (mountGrids[defense] and holdsTraps(defense)) then
+	if not maySell(player, defense) then
 		return false
 	end
-	selling[defense] = true
+	local endsAt = workspace:GetServerTimeNow() + Config.SELL_TIME
+	-- A mount goes with the traps on its faces (user 2026-11-13: a teammate's trap no longer pins it): each is sold
+	-- with it by the usual rules, for its own owner, or for the mount's seller when that owner left. BuildController
+	-- asks first.
+	local riders: { { trap: Model, seller: Player, fresh: boolean } } = {}
 	if mountGrids[defense] then
+		for _, trap in trapsOn(defense) do
+			if not selling[trap] then
+				local owner = trap:GetAttribute(ATTR.Owner)
+				local seller = if typeof(owner) == "number" then Players:GetPlayerByUserId(owner) else nil
+				selling[trap] = true
+				trap:SetAttribute(ATTR.SellEnd, endsAt)
+				table.insert(
+					riders,
+					{ trap = trap, seller = seller or player, fresh = trap:GetAttribute(ATTR.Fresh) == true }
+				)
+			end
+		end
 		shutMount(defense, true)
 	end
+	selling[defense] = true
 	local fresh = defense:GetAttribute(ATTR.Fresh) == true
-	defense:SetAttribute(ATTR.SellEnd, workspace:GetServerTimeNow() + Config.SELL_TIME)
+	defense:SetAttribute(ATTR.SellEnd, endsAt)
 	task.delay(Config.SELL_TIME, function()
+		-- The traps first: none may stand on a face that is gone.
+		for _, rider in riders do
+			if selling[rider.trap] and placed[rider.trap] then
+				finishSale(rider.seller, rider.trap, rider.fresh)
+			end
+		end
 		if selling[defense] and placed[defense] then
 			finishSale(player, defense, fresh)
 		end
