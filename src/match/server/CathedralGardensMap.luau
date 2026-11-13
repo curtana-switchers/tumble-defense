@@ -13,8 +13,10 @@
 -- round to the South Door. 3 (west gate) and 4 (east gate), low on the side fences, join them on the south lawns.
 -- Each gate has a tomb entrance behind it. Tumble Pits run along both sides of the Cathedral from the short fences
 -- to its south end; two pillars stand on the Stage either side of the Core (both marked by the user).
--- The Crypt (the sub-core, user 2026-11-12) lies on the south lawn before the South Door, leaving a 12-stud walk
--- along the Cathedral's front that every route takes: it holds lanes 3 and 4 shut until enemies batter it down.
+-- The sub-core (user 2026-11-12; redesigned the same day: was a solid crypt the crystal floated on, too high to hit)
+-- is a crystal over a waist-high pedestal just before the South Door: the old crypt's knee-high ruined walls close the
+-- door's front but for a 4-cell gap, and every route passes the pedestal at the gap's mouth, where melee enemies stop
+-- to hit the crystal. It holds lanes 3 and 4 shut until they shatter it.
 -- x -120..120, z -120..120 (z +north). Layout: MapPlan, read the rows below as a top-down picture.
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local MapKit = require(script.Parent.MapKit)
@@ -34,7 +36,8 @@ local GRAVE_TOP = 1 -- a grave plot's raised turf (too low for a trap grid)
 local CELLAR = 14 -- a gate cellar's top
 local CORE_Z = 36
 local DOOR_TOP = 18 -- the South Door's opening; its passage (lintel and gallery) has a 2-deep ceiling grid there
-local CRYPT = 8 -- the Crypt's top (the sub-core: a wall grid on every side)
+local PLINTH = 2 -- the sub-core's pedestal top: low, so the crystal over it floats at enemy height (a Goblin's head)
+local RUIN = 3 -- the old crypt's ruined walls before the South Door (too low for a trap grid)
 
 -- Looks: pale limestone Cathedral with a dark slate roof, marble chancel, oak pews; dusky lawns, mossy grave turf.
 local look = MapKit.look
@@ -84,7 +87,8 @@ local KEYS: { [string]: MapPlan.Key } = {
 	r = { kind = "Ramp", top = 0, look = STAGE_LOOK },
 	o = { kind = "Pit", top = 0 },
 	P = { kind = "Solid", top = NAVE_ROOF, look = STONE }, -- a pillar, up to the roof
-	c = { kind = "Solid", top = CRYPT, look = CRYPT_LOOK }, -- the Crypt (the sub-core)
+	a = { kind = "Solid", top = PLINTH, look = CRYPT_LOOK }, -- the sub-core's pedestal
+	R = { kind = "Solid", top = RUIN, look = CRYPT_LOOK }, -- the old crypt's ruined walls
 }
 
 -- col 0         1         2         3         4         5
@@ -136,13 +140,13 @@ local ROWS = {
 	"Fggggggggggggggooo+kkkkkkkkkkkkkkkkkkkkkk+oooggggggggggggggF", -- 43
 	"Fggggggggggggggooo+kkkkkkkkkkkkkkkkkkkkkk+oooggggggggggggggF", -- 44
 	"Fggggggggggggggooo+++++kkkkkkkkkkkkkk+++++oooggggggggggggggF", -- 45
-	"FggggggggggggggoooggggggggggggggggggggggggoooggggggggggggggF", -- 46
+	"FggggggggggggggoooRRRRRRRRRRggggRRRRRRRRRRoooggggggggggggggF", -- 46
 	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 47
-	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 48
-	"FggggggggggggggggggggccccccccccccccccccggggggggggggggggggggF", -- 49
-	"FggggggggggggggggggggccccccccccccccccccggggggggggggggggggggF", -- 50
-	"FggggggggggggggggggggccccccccccccccccccggggggggggggggggggggF", -- 51
-	"FggggggggggggggggggggccccccccccccccccccggggggggggggggggggggF", -- 52
+	"FggggggggggggggggggggggggggggaaggggggggggggggggggggggggggggF", -- 48
+	"FggggggggggggggggggggggggggggaaggggggggggggggggggggggggggggF", -- 49
+	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 50
+	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 51
+	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 52
 	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 53
 	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 54
 	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 55
@@ -620,7 +624,7 @@ local function dressCathedral(parent: Instance)
 	candelabra(f, 12, CORE_Z - 6)
 end
 
--- A stone lip round each Tumble Pit's open sides (the Cathedral's wall closes the rest).
+-- A stone lip round each Tumble Pit's open sides (the Cathedral's wall and the crypt's ruins close the rest).
 local function dressPits(parent: Instance)
 	local f = MapKit.folder(parent, "PitLips")
 	for side = -1, 1, 2 do
@@ -630,9 +634,30 @@ local function dressPits(parent: Instance)
 		decor(f, "PitLip", outerLip, 0, -68.6, outerLip + 0.6, 0.3, 0.6, TRIM)
 		decor(f, "PitLip", lo, 0, 0, hi, 0.3, 0.6, TRIM)
 		decor(f, "PitLip", lo, 0, -68.6, hi, 0.3, -68, TRIM)
-		local innerLip = if side < 0 then inner else inner - 0.6
-		decor(f, "PitLip", innerLip, 0, -68, innerLip + 0.6, 0.3, -64, TRIM)
 	end
+end
+
+-- The old crypt's ruins before the South Door (rows `R`, x 8..48 each side, z -68..-64): broken stones of uneven
+-- heights along their tops, set in from the faces; and the sub-core's pedestal (`a`, x -4..4, z -80..-72) gets a
+-- slate cap set in from its edges and a step round its foot. All see-only, so lanes and building are untouched.
+local function dressSubCore(parent: Instance)
+	local f = MapKit.folder(parent, "Ruins")
+	local random = Random.new(1206)
+	for side = -1, 1, 2 do
+		local x = 8
+		while x < 48 do
+			local width = random:NextNumber(2.5, 5)
+			local x1 = math.min(x + width, 47.7)
+			local rise = random:NextNumber(0.4, 1.8)
+			if random:NextNumber() < 0.75 then
+				local a, b = side * (x + 0.3), side * x1
+				decor(f, "RuinStone", math.min(a, b), RUIN, -67.6, math.max(a, b), RUIN + rise, -64.4, TRIM)
+			end
+			x = x1 + random:NextNumber(0.3, 1.5)
+		end
+	end
+	decor(f, "PlinthCap", -3.6, PLINTH, -79.6, 3.6, PLINTH + 0.3, -72.4, TRIM)
+	decor(f, "PlinthStep", -4.6, 0, -80.6, 4.6, 0.4, -71.4, STONE)
 end
 
 -- Graveyard and lawn props: dead trees, lamp posts by the paths and the door, stone urns on the gate posts.
@@ -643,7 +668,7 @@ local function dressGrounds(parent: Instance)
 		deadTree(f, side * 100, -108, if side < 0 then 1.3 else 1.3 + math.pi)
 		lampPost(f, side * 74, 82)
 		lampPost(f, side * 74, 10)
-		lampPost(f, side * 30, -96) -- behind the Crypt, clear of the walk before the South Door
+		lampPost(f, side * 30, -96) -- out on the south lawn, clear of the way to the South Door
 	end
 end
 
@@ -670,6 +695,7 @@ local function build(model: Model)
 	dressCathedral(dressing)
 	dressPits(dressing)
 	dressGrounds(dressing)
+	dressSubCore(dressing)
 
 	-- The Stage's two ramps, up the nave's side aisles: open toward the nave, so closed underneath like the Stage.
 	MapPlan.ramp(plan, "StageWestRamp", 19, 27, 21, 29, 0, STAGE, "N", STAGE_LOOK, CHURCH)
@@ -698,9 +724,9 @@ local function build(model: Model)
 		"NoBuild",
 	})
 
-	-- The Crypt, the sub-core (Config.SUB_CORE): it holds lanes 3 and 4 shut until it falls. Every route squeezes
-	-- between it and the Cathedral's front, where melee enemies stop to batter it.
-	MapKit.marker(model, "SubCoreCrypt", Vector3.new(0, CRYPT / 2, -84), Vector3.new(72, CRYPT, 16), { "SubCore" })
+	-- The sub-core (Config.SUB_CORE) on its pedestal: it holds lanes 3 and 4 shut until it falls. Every route passes
+	-- it on the way through the ruins' gap to the South Door, where melee enemies stop to hit its crystal.
+	MapKit.marker(model, "SubCoreCrypt", Vector3.new(0, PLINTH / 2, -76), Vector3.new(8, PLINTH, 8), { "SubCore" })
 		:SetAttribute("Holds", 2)
 
 	-- The Core on the Stage, the shop in the apse behind it (its front, -Z, toward the nave).

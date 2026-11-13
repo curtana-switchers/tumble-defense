@@ -653,7 +653,7 @@ function MatchHud.start()
 		if typeof(state:GetAttribute(ATTR.SubCoreFell)) ~= "number" then
 			return
 		end
-		banner.Text = "THE CRYPT FELL"
+		banner.Text = "THE CRYSTAL SHATTERED"
 		banner.TextColor3 = COLOR.Combat
 		bannerSub.Text = "More enemy paths open next wave!"
 		Sounds.play("BossWarn")

@@ -765,13 +765,13 @@ Config.WAVE_CLEAR_COINS = table.freeze({ base = 150, perWave = 25 })
 -- WaveRules.countScale (more players, more enemies). Each one standing when a wave is cleared pays every player
 -- `holdCoins`.
 Config.CHECKPOINT = table.freeze({ hp = 1500, holdCoins = 20 })
--- Sub-cores (a map's `SubCore` marker, SubCoreService; hard maps, user 2026-11-12, numbers provisional): a crypt
+-- Sub-cores (a map's `SubCore` marker, SubCoreService; hard maps, user 2026-11-12, numbers provisional): a crystal
 -- that holds the map's last `Holds` lanes closed. Melee enemies passing within their attack reach plus `reach`
 -- studs stop and batter it (Ranged and Casters walk past) until it falls; then every lane opens from the next wave
 -- and each ordinary spawn brings `extra` more on the freed lanes (fractions add up), with `extraHp` times the HP.
 -- HP: `hp` times WaveRules.countScale, never healed (a buy-in puts it back as it was at the wave's start); standing
 -- at a wave's clear it pays every player `holdCoins`.
-Config.SUB_CORE = table.freeze({ hp = 6000, reach = 7, extra = 0.5, extraHp = 1.3, holdCoins = 40 })
+Config.SUB_CORE = table.freeze({ hp = 6000, reach = 1.5, extra = 0.5, extraHp = 1.3, holdCoins = 40 })
 -- Starting coins in the Studio sandbox (MatchRules.ATTR.Sandbox), enough to buy and upgrade anything.
 Config.SANDBOX_COINS = 100000
 -- The most ordinary enemies alive at once in a wave (MatchService); the rest of the wave waits for room.

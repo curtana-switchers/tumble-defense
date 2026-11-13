@@ -1,8 +1,8 @@
 --!strict
--- Draws a sub-core (SubCoreService) over its crypt: a violet crystal like the Core's, floating on a corner over
--- the crypt's middle, slowly turning and bobbing, lighting the crypt. An HP bar floats over it while it stands;
--- each hit flashes it white with a thud and sparks; at 0 (SubCoreFallen) it shatters with a crash and its shards
--- lie dark on the crypt's roof for the rest of the run (a buy-in that puts it back makes it whole again). Reads
+-- Draws a sub-core (SubCoreService) over its pedestal (the marker's top): a violet crystal like the Core's, floating
+-- low on a corner over its middle at enemy height, slowly turning and bobbing, lighting the ground round it. An HP bar
+-- floats over it while it stands; each hit flashes it white with a thud and sparks; at 0 (SubCoreFallen) it shatters
+-- with a crash and its shards lie dark on the pedestal for the rest of the run (a buy-in that puts it back makes it whole again). Reads
 -- MatchRules.ATTR SubCoreHp, SubCoreMaxHp and SubCoreFallen on the Model. Local to this client.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -18,9 +18,11 @@ local CRYSTAL = Color3.fromRGB(176, 110, 255)
 local DAMAGED = Color3.fromRGB(70, 30, 90)
 local DARK = Color3.fromRGB(46, 40, 52)
 local FLASH = Color3.new(1, 1, 1)
-local SIZE = 4
--- Gap from the crypt's roof to the crystal's lowest corner at the low point of the bob.
-local FLOAT_GAP = 1.5
+local SIZE = 3
+-- Gap from the pedestal's top to the crystal's lowest corner at the low point of the bob (over its cap).
+local FLOAT_GAP = 0.6
+-- A pedestal's cap (map dressing) on its top: the shards lie on that.
+local CAP = 0.3
 local BOB_HEIGHT = 0.6
 local BOB_PERIOD = 3.2
 local SPIN_SPEED = math.rad(30)
@@ -33,10 +35,10 @@ local MARKER_WAIT = 5
 local HP_BAR_SIZE = UDim2.fromOffset(160, 14)
 local HP_COLOR = Color3.fromRGB(176, 110, 255)
 local HP_LOW_COLOR = Color3.fromRGB(240, 90, 60)
--- The fallen crystal's shards on the roof: how many, their size range and how far they scatter.
+-- The fallen crystal's shards on the pedestal: how many, their size range and how far they scatter (inside its cap).
 local SHARDS = 7
-local SHARD_MIN, SHARD_MAX = 0.6, 1.4
-local SHARD_SCATTER = 5
+local SHARD_MIN, SHARD_MAX = 0.5, 1.1
+local SHARD_SCATTER = 2.6
 
 local function makePart(name: string, size: Vector3, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -90,7 +92,7 @@ return function(instance: Instance): Types.Cleanup
 		local shard = makePart("Shard", Vector3.new(size, size * 0.6, size), DARK, folder)
 		shard.Material = Enum.Material.Glass
 		local x, z = random:NextNumber(-SHARD_SCATTER, SHARD_SCATTER), random:NextNumber(-SHARD_SCATTER, SHARD_SCATTER)
-		shard.CFrame = CFrame.new(roof + Vector3.new(x, size * 0.3 + 0.02 * i, z))
+		shard.CFrame = CFrame.new(roof + Vector3.new(x, CAP + size * 0.3 + 0.02 * i, z))
 			* CFrame.Angles(random:NextNumber(-0.3, 0.3), random:NextNumber(0, math.pi), random:NextNumber(-0.3, 0.3))
 		shard.Transparency = 1
 		table.insert(shards, shard)
