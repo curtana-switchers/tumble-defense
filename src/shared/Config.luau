@@ -59,6 +59,12 @@ Config.SURVIVAL_MAPS = table.freeze({
 		color = "4DD966",
 	} :: Types.MapInfo),
 	table.freeze({
+		id = "MillbrookFarm",
+		title = "MILLBROOK FARM",
+		group = "Easy",
+		color = "E6C34A",
+	} :: Types.MapInfo),
+	table.freeze({
 		id = "CastleKeep",
 		title = "CASTLE KEEP",
 		group = "Normal",

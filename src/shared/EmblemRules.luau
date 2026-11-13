@@ -75,8 +75,9 @@ function EmblemRules.entry(progress: Progress, map: string): Entry
 	return progress[map] or { cleared = 0, solo = 0 }
 end
 
--- Whether `progress` opens `map`: a test map, the first campaign map, or one whose previous map was cleared on
--- stage Config.EMBLEMS.open or higher.
+-- Whether `progress` opens `map`: a test map, the first campaign map, one whose previous map was cleared on stage
+-- Config.EMBLEMS.open or higher, or one already cleared (it stays open when a new map joins the order before it, as
+-- Millbrook Farm did in 0.6.9.0).
 function EmblemRules.isOpen(progress: Progress, map: string): boolean
 	local info = MapRules.get(map)
 	if not info then
@@ -86,7 +87,7 @@ function EmblemRules.isOpen(progress: Progress, map: string): boolean
 		return true
 	end
 	local index = campaignIndex(map) :: number
-	if index == 1 then
+	if index == 1 or EmblemRules.entry(progress, map).cleared > 0 then
 		return true
 	end
 	local previous = MapRules.campaign()[index - 1]
