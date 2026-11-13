@@ -11,7 +11,7 @@
 -- controls. A device with both touch and a keyboard switches with the last input it got.
 -- Studio tests can force the touch layout and the scale with the LocalPlayer's UiTouchTest (boolean) and
 -- UiScaleTest (number, the phone-first scale before the setting) attributes. `toast` says why an action was
--- refused. While a menu (`menu`, `blurs`) shows, the world behind it is blurred (`setBlur` turns that off).
+-- refused, mid-screen; `newsToast` shows good news over the match's loadout bar (`setNewsAnchor`). While a menu (`menu`, `blurs`) shows, the world behind it is blurred (`setBlur` turns that off).
 -- A place can reserve a band along the top of the screen (`setTopReserve`: the match's top bar); menus placed
 -- with `belowTop` are centred and fitted under it, and `fitHeight` leaves it out. Roblox's top bar strip (outside
 -- the safe area) is free between its corner buttons: where a MENU_WIDTH menu clears them, menus too tall for the
@@ -914,50 +914,61 @@ function Ui.tile(parent: Instance, name: string, text: string): Tile
 	return { button = button, picture = picture, label = label, setBadge = setBadge }
 end
 
-local toastLabel: TextLabel? = nil
--- Counts toasts, so an old one's fade-out leaves a newer one alone.
-local toasts = 0
--- The running fade of the last toast.
-local toastFades: { Tween } = {}
+-- A toast's pill: `count` counts its toasts, so an old one's fade-out leaves a newer one alone; `fades` is the
+-- running fade of the last one.
+type Toast = { label: TextLabel, stroke: UIStroke, count: number, fades: { Tween } }
 
--- Shows `text` (why an action was refused: "Not enough coins · need 90") in a red pill in the middle of the screen,
--- just above the crosshair (user 2026-11-11: not over the Core's HP at the top), for a moment, over every menu, with a little shake; a new one replaces it. `color` paints good news instead.
-function Ui.toast(text: string, color: Color3?)
-	local label = toastLabel
-	if not label then
-		local gui = Ui.screen("Toast", TOAST_ORDER)
-		local made = Ui.label(gui, "Toast")
-		made.AnchorPoint = Vector2.new(0.5, 1)
-		made.Position = UDim2.new(0.5, 0, 0.5, -TOAST_ABOVE)
-		made.Size = UDim2.fromOffset(0, TOAST_HEIGHT)
-		made.AutomaticSize = Enum.AutomaticSize.X
-		made.TextSize = Ui.TEXT.Heading
-		made.TextWrapped = false
-		made.TextTruncate = Enum.TextTruncate.None
-		made.BackgroundColor3 = COLOR.Bad
-		made.Visible = false
-		addCorner(made, UDim.new(0.5, 0))
-		addStroke(made, COLOR.Brass, BUTTON_BORDER)
-		local padding = Instance.new("UIPadding")
-		padding.PaddingLeft = UDim.new(0, 18)
-		padding.PaddingRight = UDim.new(0, 18)
-		padding.Parent = made
-		Ui.scaled(made)
-		gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-		toastLabel = made
-		label = made
+local toastScreen: ScreenGui? = nil
+local refusalToast: Toast? = nil
+local newsToast: Toast? = nil
+-- Where news toasts sit (`setNewsAnchor`).
+local newsAnchor: (() -> (number?, number))? = nil
+
+-- The toasts' screen, over every menu.
+local function toastGui(): ScreenGui
+	local gui = toastScreen
+	if not gui then
+		local made = Ui.screen("Toast", TOAST_ORDER)
+		made.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+		toastScreen = made
+		gui = made
 	end
-	local shown = label :: TextLabel
-	local stroke = shown:FindFirstChildOfClass("UIStroke") :: UIStroke
-	toasts += 1
-	local mine = toasts
+	return gui :: ScreenGui
+end
+
+local function makeToast(name: string): Toast
+	local label = Ui.label(toastGui(), name)
+	label.AnchorPoint = Vector2.new(0.5, 1)
+	label.Position = UDim2.new(0.5, 0, 0.5, -TOAST_ABOVE)
+	label.Size = UDim2.fromOffset(0, TOAST_HEIGHT)
+	label.AutomaticSize = Enum.AutomaticSize.X
+	label.TextSize = Ui.TEXT.Heading
+	label.TextWrapped = false
+	label.TextTruncate = Enum.TextTruncate.None
+	label.BackgroundColor3 = COLOR.Bad
+	label.Visible = false
+	addCorner(label, UDim.new(0.5, 0))
+	local stroke = addStroke(label, COLOR.Brass, BUTTON_BORDER)
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 18)
+	padding.PaddingRight = UDim.new(0, 18)
+	padding.Parent = label
+	Ui.scaled(label)
+	return { label = label, stroke = stroke, count = 0, fades = {} }
+end
+
+-- Shows `text` on `toast` in `color` for a moment, with a little shake; a new one replaces it.
+local function showToast(toast: Toast, text: string, color: Color3)
+	local shown, stroke = toast.label, toast.stroke
+	toast.count += 1
+	local mine = toast.count
 	-- A fade still running from the last toast would hide this one.
-	for _, tween in toastFades do
+	for _, tween in toast.fades do
 		tween:Cancel()
 	end
-	table.clear(toastFades)
+	table.clear(toast.fades)
 	shown.Text = text
-	shown.BackgroundColor3 = color or COLOR.Bad
+	shown.BackgroundColor3 = color
 	shown.Visible = true
 	shown.BackgroundTransparency = 0
 	shown.TextTransparency = 0
@@ -966,11 +977,11 @@ function Ui.toast(text: string, color: Color3?)
 	shown.Rotation = 4
 	TweenService:Create(shown, TweenInfo.new(0.4, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
 	task.delay(TOAST_TIME, function()
-		if toasts ~= mine then
+		if toast.count ~= mine then
 			return
 		end
 		local fade = TweenInfo.new(TOAST_FADE)
-		toastFades = {
+		toast.fades = {
 			TweenService:Create(
 				shown,
 				fade,
@@ -978,15 +989,68 @@ function Ui.toast(text: string, color: Color3?)
 			),
 			TweenService:Create(stroke, fade, { Transparency = 1 }),
 		}
-		for _, tween in toastFades do
+		for _, tween in toast.fades do
 			tween:Play()
 		end
 		task.delay(TOAST_FADE, function()
-			if toasts == mine then
+			if toast.count == mine then
 				shown.Visible = false
 			end
 		end)
 	end)
+end
+
+-- Shows `text` (why an action was refused: "Not enough coins · need 90") in a red pill in the middle of the screen,
+-- just above the crosshair (user 2026-11-11: not over the Core's HP at the top), for a moment, over every menu, with a little shake; a new one replaces it. `color` paints good news instead.
+function Ui.toast(text: string, color: Color3?)
+	local toast = refusalToast or makeToast("Toast")
+	refusalToast = toast
+	showToast(toast, text, color or COLOR.Bad)
+end
+
+-- Where news toasts sit: `anchor` gives the screen Y they sit just over and the X they centre on (the match's
+-- loadout bar stack), or nil to fall back to the middle.
+function Ui.setNewsAnchor(anchor: (() -> (number?, number))?)
+	newsAnchor = anchor
+end
+
+-- Shows good news (an achievement, a Codex find: AchievementToasts) in a pill of `color`, like `toast` but its own:
+-- over the news anchor (`setNewsAnchor`; mid-screen it blocked the fight: 2026-11-13 checkpoint), else just over
+-- where a refusal toast shows.
+function Ui.newsToast(text: string, color: Color3)
+	local toast = newsToast
+	if not toast then
+		local made = makeToast("NewsToast")
+		local label = made.label
+		local gui = toastGui()
+		RunService.RenderStepped:Connect(function()
+			if not label.Visible then
+				return
+			end
+			local top, middle = nil, 0
+			if newsAnchor then
+				top, middle = newsAnchor()
+			end
+			local offset, size = gui.AbsolutePosition, gui.AbsoluteSize
+			if top then
+				-- Never past the screen's edges.
+				local half = label.AbsoluteSize.X / 2
+				local x = math.clamp(
+					middle - offset.X,
+					math.min(half + Ui.MARGIN, size.X / 2),
+					math.max(size.X - half - Ui.MARGIN, size.X / 2)
+				)
+				label.Position = UDim2.fromOffset(x, top - Ui.GAP - offset.Y)
+			else
+				local refusal = refusalToast
+				local lift = if refusal and refusal.label.Visible then refusal.label.AbsoluteSize.Y + Ui.GAP else 0
+				label.Position = UDim2.new(0.5, 0, 0.5, -TOAST_ABOVE - lift)
+			end
+		end)
+		newsToast = made
+		toast = made
+	end
+	showToast(toast :: Toast, text, color)
 end
 
 return Ui

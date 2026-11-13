@@ -38,6 +38,18 @@ type Hint = { key: string, icon: string, text: string, codex: boolean }
 
 local TutorialHints = {}
 
+-- The hint (set by `start`).
+local hintPanel: Frame? = nil
+
+-- The top of the hint on screen while it shows, else nil.
+function TutorialHints.top(): number?
+	local frame = hintPanel
+	if frame and frame.Visible then
+		return frame.AbsolutePosition.Y
+	end
+	return nil
+end
+
 function TutorialHints.start()
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
@@ -51,6 +63,7 @@ function TutorialHints.start()
 	panel.Size = UDim2.fromOffset(WIDTH, HEIGHT)
 	panel.BackgroundColor3 = COLOR.Ink
 	panel.Visible = false
+	hintPanel = panel
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = COLOR.Coin
 	stroke.Thickness = 2

@@ -66,10 +66,25 @@ local SurfaceView = require(script.Parent.Controllers.SurfaceView)
 local TutorialGuide = require(script.Parent.Controllers.TutorialGuide)
 local WeatherView = require(script.Parent.Controllers.WeatherView)
 local TutorialHints = require(script.Parent.Controllers.TutorialHints)
+local Ui = require(ReplicatedStorage.Shared.Ui)
 local Version = require(ReplicatedStorage.Shared.Version)
 local WeaponAnimator = require(ReplicatedStorage.Shared.WeaponAnimator)
 local WeaponController = require(ReplicatedStorage.Shared.WeaponController)
 
+-- News toasts (achievements, Codex finds) just over the loadout bar's stack, clear of its text and of the
+-- tutorial's hint and the perk pick's bar (2026-11-13 checkpoint: mid-screen they blocked the fight).
+Ui.setNewsAnchor(function()
+	local top, middle = BuildController.barTop()
+	if not top then
+		middle = workspace.CurrentCamera.ViewportSize.X / 2
+	end
+	for _, other in
+		{ PerkMenu.barTop() or math.huge, TutorialHints.top() or math.huge, TutorialGuide.top() or math.huge }
+	do
+		top = math.min(top or math.huge, other)
+	end
+	return if top == math.huge then nil else top, middle
+end)
 AdAvailability.start()
 MatchHud.start()
 EndScreen.start()

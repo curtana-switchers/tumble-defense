@@ -52,6 +52,18 @@ local GATE_TAG = "CheckpointGate"
 
 local TutorialGuide = {}
 
+-- The Task's instruction strip (set by `start`).
+local stripPanel: Frame? = nil
+
+-- The top of the Task's instruction on screen while it shows, else nil.
+function TutorialGuide.top(): number?
+	local frame = stripPanel
+	if frame and frame.Visible then
+		return frame.AbsolutePosition.Y
+	end
+	return nil
+end
+
 function TutorialGuide.start()
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
@@ -106,6 +118,7 @@ function TutorialGuide.start()
 	strip.Size = UDim2.fromOffset(STRIP_WIDTH, STRIP_HEIGHT)
 	strip.BackgroundColor3 = COLOR.Ink
 	strip.Visible = false
+	stripPanel = strip
 	local stripStroke = Instance.new("UIStroke")
 	stripStroke.Color = COLOR.Coin
 	stripStroke.Thickness = 2

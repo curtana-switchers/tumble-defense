@@ -2,7 +2,8 @@
 -- Client only, used by both places: a green toast for each achievement the local player earns (a new id in
 -- AchievementRules.ATTR.Earned, Common.Achievements), one after another. The value the profile loads with shows
 -- nothing. Codex finds (CodexRules.ATTR.Found) get a brass toast, a few at once sharing one. `push` queues other
--- progress toasts (DailyToasts) in the same line, so none hides another.
+-- progress toasts (DailyToasts) in the same line, so none hides another. They show as news toasts (Ui.newsToast):
+-- over the loadout bar in a match.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -29,7 +30,7 @@ local function showNext()
 		return
 	end
 	showing = true
-	Ui.toast(toast.text, toast.color)
+	Ui.newsToast(toast.text, toast.color)
 	Sounds.play(toast.sound)
 	task.delay(SPACING, showNext)
 end
