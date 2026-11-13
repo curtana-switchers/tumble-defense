@@ -620,6 +620,15 @@ local function passLead()
 	task.delay(Config.END_SCREEN_DURATION, returnToLobby)
 end
 
+-- Sends `player` back to the lobby alone: out of the team's next run from now, and the next stage's pick passes on.
+local function leaveAlone(player: Player)
+	leavingAlone[player] = true
+	if match.phase == "Ended" and state:GetAttribute(ATTR.Leader) == player.UserId then
+		passLead()
+	end
+	task.spawn(Teleport.toLobby, { player })
+end
+
 -- Ends the match. With a result, players see the end screen for Config.END_SCREEN_DURATION and then go
 -- back to the lobby, unless it offers the next stage or Endless: then it stays until each player leaves or the leader
 -- picks (playtest 2026-11-12: no forced return). A cleared Endless leg shows the next map for Config.ENDLESS.pause and
@@ -1482,6 +1491,16 @@ function MatchService.start(setup: Types.MatchSetup)
 		refreshVote()
 	end)
 
+	-- The match menu's Leave, any time: the team plays on without them. Their run's XP banks as the teleport marks them
+	-- leaving (Profiles.setLeaving), as if they had quit the game.
+	RemoteService.listen("RequestLeave", {}, function(player)
+		if leavingAlone[player] or not table.find(match.players, player) then
+			return
+		end
+		print(`[MatchService] {player.Name} left for the lobby on wave {match.wave}`)
+		leaveAlone(player)
+	end)
+
 	RemoteService.listen(
 		"RequestEndChoice",
 		{ Validate.oneOf({ "Lobby", "NextStage", "Endless", "Tutorial" }) },
@@ -1493,12 +1512,7 @@ function MatchService.start(setup: Types.MatchSetup)
 				return
 			end
 			if choice == "Lobby" then
-				-- Out of the team's next run from now, and the next stage's pick passes on.
-				leavingAlone[player] = true
-				if state:GetAttribute(ATTR.Leader) == player.UserId then
-					passLead()
-				end
-				task.spawn(Teleport.toLobby, { player })
+				leaveAlone(player)
 				return
 			end
 			if choice == "Tutorial" then

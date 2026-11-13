@@ -35,6 +35,8 @@ Remotes.NAMES = table.freeze({
 	"RequestRepairDefense",
 	-- (yes) Build or combat phase: vote in the running surrender vote, or start one with yes = true.
 	"RequestSurrender",
+	-- () Match, any phase: back to the lobby alone; the team plays on (it counts as leaving the run).
+	"RequestLeave",
 	-- (buy) While the buy-in is on offer: buy = true prompts the BuyIn Robux product (its receipt saves the
 	-- team), false declines.
 	"RequestBuyIn",

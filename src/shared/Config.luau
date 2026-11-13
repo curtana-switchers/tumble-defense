@@ -20,6 +20,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestUpgradeDefense = { perSecond = 4, burst = 6 },
 	RequestRepairDefense = { perSecond = 4, burst = 6 },
 	RequestSurrender = { perSecond = 2, burst = 4 },
+	RequestLeave = { perSecond = 1, burst = 2 },
 	RequestEmote = { perSecond = 2, burst = 4 },
 	RequestRentOffer = { perSecond = 3, burst = 5 },
 	RequestRerollShop = { perSecond = 2, burst = 3 },

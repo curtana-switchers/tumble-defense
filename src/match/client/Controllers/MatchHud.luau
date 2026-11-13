@@ -15,7 +15,8 @@
 -- count down in big text over it: "Match starting in 3..." before wave 1, "Wave N starting in 3..." later (user
 -- 2026-11-07).
 -- The Menu button in the top right bar opens the match menu: Perks (key Z, PerksView), Stats (key Tab held,
--- StatsView), the Codex (CodexMenu: what every icon means) and Surrender (key P), which asks in the confirm box before it starts a vote (RequestSurrender).
+-- StatsView), the Codex (CodexMenu: what every icon means), Surrender (key P), which asks in the confirm box before it
+-- starts a vote (RequestSurrender), and Leave match (no key), which asks once and goes back to the lobby (RequestLeave).
 -- With a keyboard (and the Key hints setting on) the same three are listed with their keys in the bottom right
 -- corner, as text, so every key shows on screen, with the emote wheel's (EmoteWheel.keyHint) above Surrender.
 -- Hidden once the match ends (EndScreen takes over). Reads the attributes MatchService sets (MatchRules.ATTR).
@@ -171,6 +172,7 @@ function MatchHud.start()
 	end
 	local setReady = Remotes.get("RequestSetReady")
 	local surrender = Remotes.get("RequestSurrender")
+	local leave = Remotes.get("RequestLeave")
 
 	local gui = Ui.screen("MatchHud")
 	gui.Enabled = false
@@ -457,7 +459,9 @@ function MatchHud.start()
 	local menu = Ui.menu(menuGui, "Menu", "MENU")
 	local menuRow = Ui.TOUCH + Ui.GAP
 	local perksRows = if inRange then 0 else 1
-	menu.Size = UDim2.fromOffset(MENU_WIDTH, 2 * Ui.PAD + (4 + perksRows) * menuRow - Ui.GAP + MENU_SPACER)
+	-- No Leave row in the range, whose Surrender already leaves.
+	local leaveRows = if inRange then 0 else 1
+	menu.Size = UDim2.fromOffset(MENU_WIDTH, 2 * Ui.PAD + (4 + perksRows + leaveRows) * menuRow - Ui.GAP + MENU_SPACER)
 	Ui.scaled(menu)
 	-- Centred on the screen: its backdrop hides the top bar (user 2026-11-07).
 	Ui.centred(menu)
@@ -470,6 +474,10 @@ function MatchHud.start()
 	codexButton.Text = "Codex"
 	local surrenderButton =
 		Ui.rowButton(menu, "Surrender", MENU_WIDTH, 1, 1, Ui.PAD + (3 + perksRows) * menuRow + MENU_SPACER, Ui.TOUCH)
+	local leaveButton =
+		Ui.rowButton(menu, "Leave", MENU_WIDTH, 1, 1, Ui.PAD + (4 + perksRows) * menuRow + MENU_SPACER, Ui.TOUCH)
+	leaveButton.Text = "Leave match"
+	leaveButton.Visible = not inRange
 	CodexMenu.start({
 		onOpen = function(open)
 			CameraController.setMenuOpen("Codex", open)
@@ -553,6 +561,32 @@ function MatchHud.start()
 			onCancel = closed,
 		})
 	end
+	-- Back to the lobby alone after one confirm, any time (a refused surrender no longer traps anyone).
+	local leaving = false
+	local function pressLeave()
+		setMenu(false)
+		if leaving then
+			return
+		end
+		CameraController.setMenuOpen("Confirm", true)
+		local function closed()
+			CameraController.setMenuOpen("Confirm", false)
+		end
+		ConfirmBox.ask({
+			icon = "Xp",
+			title = "Leave the match?",
+			text = "Back to the lobby. Your team plays on, and you keep this run's XP so far.",
+			action = "Leave",
+			color = COLOR.Bad,
+			onConfirm = function()
+				closed()
+				leaving = true
+				leaveButton.Text = "Leaving..."
+				leave:FireServer()
+			end,
+			onCancel = closed,
+		})
+	end
 	local function castVote(yes: boolean)
 		surrender:FireServer(yes)
 	end
@@ -560,6 +594,7 @@ function MatchHud.start()
 	local touchReady = TouchControls.add("Ready", "UpperSecond")
 	touchReady.Activated:Connect(toggleReady)
 	surrenderButton.Activated:Connect(pressSurrender)
+	leaveButton.Activated:Connect(pressLeave)
 	perksButton.Activated:Connect(function()
 		setMenu(false)
 		PerksView.toggle()
