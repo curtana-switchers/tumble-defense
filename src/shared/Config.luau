@@ -105,9 +105,9 @@ Config.RANGE_GATE_BACK = 5
 Config.RANGE_IDLE = 2
 Config.ARENA_ORIGIN = CFrame.new()
 
--- A test build (published playtests, TestTools): testers get the test tools (at the bottom of Settings), and the Sandbox
--- is open to everyone without its pass (Products.modePass). Set false for the public release: the Sandbox needs
--- its pass, the panel and its remote are gone, and each profile a test build saved is wiped once as it loads (Profiles), so
+-- A test build (published playtests, TestTools): testers get the test tools (at the bottom of Settings), and its
+-- private servers get the Testing Range's pad (LobbyMap). Set false for the public release: the Testing Range is
+-- Studio's only, the panel and its remote are gone, and each profile a test build saved is wiped once as it loads (Profiles), so
 -- no test progress ships.
 Config.TEST_BUILD = true
 -- Testers besides the experience's owner (UserIds). Everyone is a tester in Studio.
@@ -4425,7 +4425,7 @@ Config.SPEED_BOOTS = 1.2
 -- each purchase adds `seconds`). Offered in the build phase before a boss wave, and once per run in combat when
 -- the Core falls to `coreLow` of its max HP or less.
 Config.OVERCLOCK = table.freeze({ cooldown = 0.7, seconds = 90, coreLow = 0.35 })
--- Passes from DESIGN (Monetization). VIP: VIP_COINS more coins at a run's start (the Sandbox and Training excepted), a
+-- Passes from DESIGN (Monetization). VIP: VIP_COINS more coins at a run's start (the Testing Range excepted), a
 -- gold VIP line over the head (TitleTags) and [VIP] in chat (ChatTags), the VIP lounge (VipGate) and VIP Confetti.
 -- Double XP: form XP times DOUBLE_XP (ProgressService; other XP boosts multiply with it). Loadout Presets:
 -- LOADOUT_PRESETS saved loadouts at the lobby's loadout menu (PresetRules). ExtraStarterPick grants nothing yet.
@@ -4437,7 +4437,6 @@ Config.PASSES = table.freeze({
 	DoubleXp = { id = 0, name = "Double XP" },
 	LoadoutPresets = { id = 0, name = "Loadout Presets" },
 	ExtraStarterPick = { id = 0, name = "Extra Starter Pick" },
-	Sandbox = { id = 0, name = "Testing Range" },
 	-- Each season's paid track (Config.SEASONS `pass`): a new pass each season, off sale once it ends.
 	Season1 = { id = 0, name = "Season 1 Pass" },
 } :: { [string]: Types.Product })

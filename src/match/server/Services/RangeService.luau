@@ -11,7 +11,7 @@
 -- apart, once the whole pack is down), or let its dummies reach its end (Reach: the Core stand-in, counting Leaks and
 -- CoreDamage). A dummy's Dares change each spawn (PerkRules.dareSpawn) and add extras to each pack (dareExtra).
 -- Checkpoint gates (CheckpointService) stand again Config.RANGE_GATE_BACK after one breaks, and on a reset.
--- RequestRangeLevel (with `spawner`, the pass) pins every form of the player's at one level (FormLevels.pin).
+-- RequestRangeLevel pins every form of the player's at one level (FormLevels.pin).
 -- RequestRangePay (with the pass) picks the stage the range's kills pay as (payStage); each player's kill coins
 -- since their reset are their RangeRules.ATTR.Coins (`paid`).
 -- The map's TestSpots are published for Go to (RequestSandboxGoTo).
@@ -409,10 +409,9 @@ function RangeService.stop()
 	ended = true
 end
 
--- Runs the range's lanes on `arena`'s spawns; RequestRangeDummy (only with `spawner`: training keeps the map's own
--- lane dummies) and RequestRangeReset are taken from players `inRange` says are in it. Call once, after EnemyService
+-- Runs the range's lanes on `arena`'s spawns; RequestRangeDummy and RequestRangeReset are taken from players `inRange` says are in it. Call once, after EnemyService
 -- and RouteService start.
-function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player: Player) -> boolean, spawner: boolean)
+function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player: Player) -> boolean)
 	state = stateFolder
 	local markers = MapService.getSpawnMarkers(arena)
 	local reaching: { [number]: true } = {}
@@ -479,7 +478,7 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 		Validate.array(Validate.oneOf(dareIds), #dareIds * Config.DARE_STACKS),
 		Validate.integer(0, MAX_COUNT),
 	}, function(player, lane, kind, armor, aura, elite, size, dares, pack)
-		if not spawner or not inRange(player) then
+		if not inRange(player) then
 			return
 		end
 		local index = lane :: number
@@ -504,7 +503,7 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 	end)
 	-- -1 = the player's own levels again.
 	RemoteService.listen("RequestRangeLevel", { Validate.integer(-1, Config.FORM_LEVEL.cap) }, function(player, level)
-		if not spawner or not inRange(player) then
+		if not inRange(player) then
 			return
 		end
 		local pinned = if level :: number >= 0 then level :: number else nil
@@ -512,7 +511,7 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 		player:SetAttribute(RangeRules.ATTR.Level, pinned)
 	end)
 	RemoteService.listen("RequestRangePay", { Validate.integer(1, #Config.STAGES) }, function(player, stage)
-		if not spawner or not inRange(player) then
+		if not inRange(player) then
 			return
 		end
 		state:SetAttribute(RangeRules.ATTR.Pay, stage)

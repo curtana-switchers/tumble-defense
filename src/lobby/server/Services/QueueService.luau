@@ -1,9 +1,6 @@
 --!strict
 -- Match parties on the lobby pads (PartyRules): a Survival pad per map (its Map attribute, MapRules), and Range (the
--- Testing Range). A Range
--- party with an owner of its pass in it (Products.modePass; free in private servers, test builds and Studio) gets the
--- Sandbox (every form, the spawner); one without goes as mode "Training" (the same map with only their own forms);
--- RequestBuyPass prompts that pass. A player on a pad gets the pad's PadId in the
+-- Testing Range, whose pad LobbyMap builds only for development). RequestBuyPass prompts a pass. A player on a pad gets the pad's PadId in the
 -- player attribute PartyRules.ATTR.Pad; RequestParty creates, joins, leaves and (leader only) sizes, opens to
 -- friends, kicks, starts or cancels a party there. Players off the pad leave their party (a leader hands it to the
 -- next member) and, on a Survival pad, picks its stage. Starting hands the party to Teleport.toMatch. Handed-off players are skipped until they step off
@@ -33,7 +30,6 @@ local Marketplace = require(ServerScriptService.Common.Marketplace)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
-local Products = require(ReplicatedStorage.Shared.Products)
 local Profiles = require(ServerScriptService.Common.Profiles)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Teleport = require(ServerScriptService.Common.Teleport)
@@ -56,7 +52,7 @@ type Queue = {
 	challenge: boolean,
 	-- The Endless pad (mode Survival, map "": the run's first leg's at Start).
 	endless: boolean,
-	-- The map its matches are on (a Range pad's Training parties too).
+	-- The map its matches are on.
 	map: string,
 	pad: BasePart,
 	id: number,
@@ -130,21 +126,6 @@ local function findEntry(player: Player): (Entry?, Queue?, number?)
 		end
 	end
 	return nil, nil, nil
-end
-
--- Whether `queue`'s full mode is open to `members` (UserIds): it needs no pass, or one of them owns it.
-local function hasPass(queue: Queue, members: { number }): boolean
-	local pass = Products.modePass(queue.mode)
-	if not pass then
-		return true
-	end
-	for _, userId in members do
-		local member = Players:GetPlayerByUserId(userId)
-		if member and Marketplace.ownsPass(member, pass) then
-			return true
-		end
-	end
-	return false
 end
 
 local function show(queue: Queue)
@@ -377,9 +358,7 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 		if maxStage(queue, player.UserId) == 0 then
 			return
 		end
-		local mode: Types.MatchMode = if queue.mode == "Range" and not hasPass(queue, entry.party.members)
-			then "Training"
-			else queue.mode
+		local mode: Types.MatchMode = queue.mode
 		table.remove(queue.parties, index :: number)
 		local party = {}
 		for _, member in entry.party.members do
@@ -407,7 +386,6 @@ end
 
 function QueueService.start()
 	local lobby = workspace:WaitForChild("Lobby")
-	workspace:SetAttribute(Products.PRIVATE_ATTR, game.PrivateServerOwnerId ~= 0)
 	for _, tagged in CollectionService:GetTagged("QueuePad") do
 		local mode = tagged:GetAttribute("Mode")
 		if not tagged:IsA("BasePart") or not tagged:IsDescendantOf(lobby) then
@@ -453,7 +431,7 @@ function QueueService.start()
 	-- From the Shop's Passes tab (ShopMenu), a mode's pad, the VIP lounge gate and the loadout menu.
 	RemoteService.listen(
 		"RequestBuyPass",
-		{ Validate.oneOf({ "Sandbox", "Vip", "LoadoutPresets", "DoubleXp" }) },
+		{ Validate.oneOf({ "Vip", "LoadoutPresets", "DoubleXp" }) },
 		function(player, pass)
 			Marketplace.promptPass(player, pass :: string)
 		end

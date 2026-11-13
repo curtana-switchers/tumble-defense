@@ -15,6 +15,7 @@
 -- on a floor only touch it.
 local GeometryService = game:GetService("GeometryService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
@@ -808,8 +809,11 @@ local function spoke(spec: Spoke)
 
 	if spec.fill == "Range" then
 		-- The test levels: the Testing Range in the left bay, a test map (Tinker's Keep, MapRules "Range") in
-		-- the right.
-		queuePad(wing, frame, "Range", Color3.fromRGB(138, 90, 215), -BAY)
+		-- the right. The Testing Range is for development (user 2026-11-13: new players found it confusing): its
+		-- pad only in Studio and in a test build's private servers.
+		if RunService:IsStudio() or Config.TEST_BUILD and game.PrivateServerOwnerId ~= 0 then
+			queuePad(wing, frame, "Range", Color3.fromRGB(138, 90, 215), -BAY)
+		end
 		for _, info in MapRules.inSpoke("Range") do
 			queuePad(wing, frame, "Survival", Color3.fromHex(info.color), BAY, nil, info.id)
 		end

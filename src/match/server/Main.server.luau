@@ -59,7 +59,7 @@ if not RunService:IsStudio() and not Teleport.isReservedMatch() then
 end
 
 -- Studio: a TestMap attribute (a Survival map id) on Workspace picks the map, TestRange (true) runs the test range
--- instead, TestTutorial (true) the tutorial match, TestTraining (true) training, TestStage (a Config.STAGES
+-- instead, TestTutorial (true) the tutorial match, TestStage (a Config.STAGES
 -- number) the stage, TestChallenge (true) this week's Weekly Challenge, TestEndless (a leg number) that Endless leg
 -- of a run with seed 1 (STUDIO_STATE).
 local testMap = workspace:GetAttribute("TestMap")
@@ -86,8 +86,6 @@ if RunService:IsStudio() and workspace:GetAttribute("TestRange") == true then
 	setup = { mode = "Range", map = Config.RANGE_MAP, party = nil }
 elseif RunService:IsStudio() and workspace:GetAttribute("TestTutorial") == true then
 	setup = { mode = "Tutorial", map = Config.TUTORIAL_MATCH.map, party = nil }
-elseif RunService:IsStudio() and workspace:GetAttribute("TestTraining") == true then
-	setup = { mode = "Training", map = Config.RANGE_MAP, party = nil }
 end
 if Teleport.isReservedMatch() then
 	local noted = Teleport.notedSetup()

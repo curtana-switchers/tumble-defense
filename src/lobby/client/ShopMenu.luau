@@ -4,8 +4,8 @@
 -- Bundle, Confetti, Core, Weapon Skins, Trap Skins), each a picture over its name and a Robux button
 -- (RequestBuyCosmetic; "Owned" once every cosmetic in it is). Tapping a picture shows what the product gives, as a
 -- grid (owned ones ticked) with its own Buy button and Back. Emotes: every emote (Config.EMOTES) as a card with its
--- button ("Free" for the free ones, "Owned", or its price); tapping a card says what it is. Passes: VIP, Double XP, Loadout Presets and the
--- Testing Range, each a row with what it does and its button (RequestBuyPass; "Owned" while the player attribute
+-- button ("Free" for the free ones, "Owned", or its price); tapping a card says what it is. Passes: VIP, Double XP and Loadout Presets,
+-- each a row with what it does and its button (RequestBuyPass; "Owned" while the player attribute
 -- Products.passAttr is true). Prices come from Products (Managed Pricing), looked up while the menu is open.
 -- LobbyHud opens and closes it (`new`).
 local Players = game:GetService("Players")
@@ -37,7 +37,7 @@ local DETAIL_TOP = 84
 local PASS_ROW = 76
 local BUTTON_WIDTH = 120
 -- The passes the Passes tab sells, in order.
-local PASSES = { "Vip", "DoubleXp", "LoadoutPresets", "Sandbox" }
+local PASSES = { "Vip", "DoubleXp", "LoadoutPresets" }
 -- Emote cards to a row.
 local EMOTE_COLUMNS = 4
 -- Seconds between price refreshes while open (lookups land in the background).

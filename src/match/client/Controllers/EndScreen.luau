@@ -414,7 +414,7 @@ function EndScreen.start()
 				Ui.paint(button, if kept then COLOR.Off else COLOR.Robux, not kept)
 			end
 		end
-		-- The test range, training and the tutorial match bank no XP.
+		-- The test range and the tutorial match bank no XP.
 		local banks = state:GetAttribute(ATTR.Range) ~= true and not tutorial()
 		for key, button in boostButtons do
 			button.Visible = not offer and banks

@@ -12,7 +12,7 @@
 -- (DefenseService.giveFreeBarricades). The tray is kept through a rejoin. No reroll is sold for Robux, and no
 -- weapons are sold. At a stall a player may also buy a locked trap for good with Cogs (RequestBuyUnlock,
 -- Common.Unlocks: saved in the profile); it goes in their loadout (LoadoutService.equipBought). Not in the range,
--- training, the tutorial or a Weekly Challenge (ShopRules.ATTR.SellsUnlocks), whose shop sells goods only.
+-- the tutorial or a Weekly Challenge (ShopRules.ATTR.SellsUnlocks), whose shop sells goods only.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 

@@ -357,8 +357,8 @@ function ShopMenu.start()
 	local reroll = Remotes.get("RequestRerollShop")
 	local buyGood = Remotes.get("RequestBuyGood")
 	local sandbox = state:GetAttribute(MatchRules.ATTR.Sandbox) == true
-	-- Swaps cost nothing in the sandbox and in training.
-	local free = sandbox or state:GetAttribute(MatchRules.ATTR.Training) == true
+	-- Swaps cost nothing in the sandbox.
+	local free = sandbox
 
 	local screen = Ui.screen("ShopMenu", ORDER)
 	screen.Enabled = false

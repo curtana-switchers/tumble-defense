@@ -12,10 +12,9 @@
 -- per station of the map (RangeRules spots) that moves the player there (RequestSandboxGoTo). Stats (the range only): the
 -- player's damage, hits and DPS with each weapon they hit dummies with (RangeRules weapon attributes), and Start
 -- over (RequestRangeReset: every lane's numbers and their own); each lane's numbers are on its sign (RangeLanes).
--- With the pass it also picks the level every form of yours counts as (RequestRangeLevel: yours, 0, 5 or the cap).
+-- It also picks the level every form of yours counts as (RequestRangeLevel: yours, 0, 5 or the cap).
 -- and the stage the range's kills pay as (RequestRangePay: a chip per stage), with that stage's kill and wave-clear
 -- pay and the player's kill coins since Start over (RangeRules.ATTR.Pay, Coins).
--- In training (MatchRules.ATTR.Training: the Testing Range without its pass) it has Go to, Stats and Threads only.
 -- Threads (the range, or cheat mode, TestRules.cheating, which opens this menu in any match with its Dummies tab
 -- sending from the portal): every weapon and trap thread that fits the held weapon and the traps in the slots and
 -- the Boons (PerkRules.isBoon), a tap adding or removing one (RequestRangePerk in the range, else RequestCheatPerk;
@@ -132,7 +131,6 @@ function SandboxMenu.start()
 	local spawn = Remotes.get("RequestSandboxSpawn")
 	local setDummy = Remotes.get("RequestRangeDummy")
 	local inRange = state:GetAttribute(ATTR.Range) == true
-	local training = state:GetAttribute(ATTR.Training) == true
 	local laneCount = state:GetAttribute(RangeRules.ATTR.Lanes) :: number? or 0
 	local dareIds = RangeRules.dareIds()
 
@@ -483,7 +481,7 @@ function SandboxMenu.start()
 		wide[text] = STATS_LINE * #weapons
 		table.insert(yours.items, text)
 		statsText = text
-		if not training then
+		do
 			local levels = addGroup(stats, "FORM LEVELS · every form of yours counts as")
 			local levelChips: { TextButton } = {}
 			local levelValues = { -1, 0, 5, Config.FORM_LEVEL.cap }
@@ -535,15 +533,6 @@ function SandboxMenu.start()
 	local threads: Tab? = if Config.TEST_BUILD or inRange then addTab("Threads") else nil
 	if threads then
 		threads.button.Visible = inRange
-	end
-	-- Training keeps the map's own dummies: no Dummies tab.
-	if training then
-		local dropped = table.remove(tabs, 1) :: Tab
-		dropped.button:Destroy()
-		dropped.list:Destroy()
-		for at, tab in tabs do
-			tab.button.Position = UDim2.fromOffset(Ui.PAD + (at - 1) * (TAB_WIDTH + Ui.GAP), Ui.PAD)
-		end
 	end
 
 	-- Lays it out `size` panel pixels big.
@@ -712,7 +701,7 @@ function SandboxMenu.start()
 	RunService.Heartbeat:Connect(function()
 		local phase = state:GetAttribute(ATTR.Phase)
 		local cheating = TestRules.cheating(player)
-		local shown = (state:GetAttribute(ATTR.Sandbox) == true or training or cheating)
+		local shown = (state:GetAttribute(ATTR.Sandbox) == true or cheating)
 			and player:GetAttribute(ATTR.InMatch) == true
 			and (phase == "Build" or phase == "Combat")
 		button.Visible = shown

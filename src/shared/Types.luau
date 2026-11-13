@@ -17,10 +17,8 @@ export type RateLimit = { perSecond: number, burst: number }
 -- BuyIn: the Core fell and the defeat buy-in is on offer. Perk: a won round's perk card pick (PerkService).
 export type MatchPhase = "Idle" | "Build" | "Combat" | "Perk" | "BuyIn" | "Ended"
 
--- "Range": the test range (RangeService), no waves. "Training": the same map with only the players' own forms and
--- the map's own lane dummies (the lobby's Testing Range pad for a party without its pass). "Tutorial": the
--- tutorial match (TutorialRules), solo on Config.TUTORIAL_MATCH.map.
-export type MatchMode = "Survival" | "Range" | "Training" | "Tutorial"
+-- "Range": the test range (RangeService), no waves. "Tutorial": the tutorial match (TutorialRules), solo on Config.TUTORIAL_MATCH.map.
+export type MatchMode = "Survival" | "Range" | "Tutorial"
 
 -- A Survival map (Config.SURVIVAL_MAPS, MapRules).
 export type MapInfo = {

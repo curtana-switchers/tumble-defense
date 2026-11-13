@@ -33,9 +33,7 @@
 -- pay everyone a share) and defenses DefenseService's (placed and sold only in the build phase; they fight
 -- on their own).
 -- The test range (mode "Range", RangeService) has no waves and no Core to lose: it stays in the build phase with
--- the sandbox's loadout and coins, and ends only by surrender. Training (mode "Training", the Testing Range pad's party without its pass) is the
--- range with each player's own forms (their unlocks and open slots), the sandbox's coins and free swaps anywhere, and
--- only the map's own lane dummies (no spawning). The tutorial match (mode "Tutorial", TutorialService) plays
+-- the sandbox's loadout and coins, and ends only by surrender. The tutorial match (mode "Tutorial", TutorialService) plays
 -- Config.TUTORIAL_MATCH's waves with the new player's loadout, free swaps, weak gates and no Robux offers; Ready waits
 -- for TutorialService.mayReady, a held lesson keeps the wave going, and the Core's fall retries the wave (no loss).
 -- State reaches clients as attributes (MatchRules.ATTR); intents arrive through RemoteService.
@@ -158,10 +156,8 @@ local match: Match
 local session = HttpService:GenerateGUID(false)
 -- A test match in Studio (MatchRules.ATTR.Sandbox): any loadout, swaps free, Config.SANDBOX_COINS.
 local sandbox = false
--- The test range (MatchRules.ATTR.Range): a sandbox, or training.
+-- The test range (MatchRules.ATTR.Range), a sandbox.
 local range = false
--- Training (MatchRules.ATTR.Training): the range with players' own forms.
-local training = false
 -- The tutorial match (mode "Tutorial", TutorialService): its own waves, no loss, no Robux offers, free swaps.
 local tutorialMode = false
 -- A Weekly Challenge run (setup.challenge, ChallengeRules): the week's map, stage, Dares and loadout at one form
@@ -868,7 +864,7 @@ local function addPlayer(player: Player)
 		player,
 		if run
 			then run.coins
-			elseif sandbox or training then Config.SANDBOX_COINS
+			elseif sandbox then Config.SANDBOX_COINS
 			elseif carried then carried.coins + Config.ENDLESS.legCoins
 			elseif endless then Config.ENDLESS.startCoins
 			else nil
@@ -1180,11 +1176,9 @@ function MatchService.start(setup: Types.MatchSetup)
 	Players.PlayerRemoving:Connect(function()
 		task.defer(dressCore, false)
 	end)
-	training = setup.mode == "Training"
 	tutorialMode = setup.mode == "Tutorial"
-	range = setup.mode == "Range" or training
-	sandbox = setup.mode == "Range"
-		or (not training and not tutorialMode and RunService:IsStudio() and setup.party == nil)
+	range = setup.mode == "Range"
+	sandbox = range or (not tutorialMode and RunService:IsStudio() and setup.party == nil)
 	if setup.mode == "Survival" and setup.challenge then
 		local week = ChallengeRules.roll(setup.challenge)
 		challenge = week
@@ -1246,7 +1240,6 @@ function MatchService.start(setup: Types.MatchSetup)
 	state:SetAttribute(EndlessRules.ATTR.Waves, if endless then endless.waves else nil)
 	state:SetAttribute(ATTR.Sandbox, sandbox)
 	state:SetAttribute(ATTR.Range, range)
-	state:SetAttribute(ATTR.Training, training)
 	state:SetAttribute(TutorialRules.MATCH_ATTR, if tutorialMode then true else nil)
 	state:SetAttribute(ATTR.EnemiesLeft, 0)
 	-- A Survival match rolls its look (VariantRules); the tutorial and the range keep the place's own. Studio:
@@ -1359,25 +1352,18 @@ function MatchService.start(setup: Types.MatchSetup)
 			return match.wave
 		end,
 	}, state)
-	-- Swaps happen in the shop (its Loadout tab), so at a stall; the sandbox's and training's loadout menu works
+	-- Swaps happen in the shop (its Loadout tab), so at a stall; the sandbox's loadout menu works
 	-- anywhere, for free.
 	-- Not in the Perk phase: its trap threads were dealt for the loadout as it stands.
 	-- The Weekly Challenge's loadout is the week's: no swaps (but under cheat mode), nothing saved.
-	LoadoutService.start(
-		function(player)
-			return match.phase == "Build"
-				and canBuild(player)
-				and (challenge == nil or TestRules.cheating(player))
-				and (sandbox or training or TestRules.cheating(player) or ShopService.atStall(player))
-		end,
-		function()
-			return match.wave
-		end,
-		sandbox,
-		sandbox or training or tutorialMode,
-		not sandbox and not tutorialMode and challenge == nil,
-		challenge ~= nil
-	)
+	LoadoutService.start(function(player)
+		return match.phase == "Build"
+			and canBuild(player)
+			and (challenge == nil or TestRules.cheating(player))
+			and (sandbox or TestRules.cheating(player) or ShopService.atStall(player))
+	end, function()
+		return match.wave
+	end, sandbox, sandbox or tutorialMode, not sandbox and not tutorialMode and challenge == nil, challenge ~= nil)
 	-- The shop is open all run (MatchRules.isShopTime): canManage's phases.
 	ShopService.start(canManage, MapService.getShops(match.arena), state, {
 		coreHp = function()
@@ -1405,7 +1391,7 @@ function MatchService.start(setup: Types.MatchSetup)
 		local function inRange(player: Player): boolean
 			return table.find(match.players, player) ~= nil
 		end
-		RangeService.start(state, match.arena, inRange, not training)
+		RangeService.start(state, match.arena, inRange)
 		PerkService.openThreads(inRange)
 	end
 	EnemyService.onDefeated(function(reward, armored, multiplier, enchanted, elite, bounty)

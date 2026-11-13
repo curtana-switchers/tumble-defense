@@ -35,7 +35,6 @@ Open tasks carry no number, so they can be added or moved freely. A task gets it
 
 ## M6: Difficulty stages and map groups (user 2026-11-11, replaces Easy/Normal/Hard; planned 2026-11-12)
 Stages first, then the new maps' features, then the long-play goals, Endless last. Map groups: 12 maps in 3 groups of 4 (easy: 1 lane; normal: several; hard: larger, with sub-cores). M6 has the new easy map, Castle Keep and Night Market as normal maps and Cathedral Gardens as the hard map (user 2026-11-12); the rest come After launch.
-- [ ] Testing Range for development only (user 2026-11-13: a friend found it overwhelming and confusing): its pad shows only in Studio and private test servers; the Testing Range pass leaves the store plan (DESIGN Passes, M8); Training mode's pad gone with it. Claude keeps using it for balance.
 - [ ] Practice Yard (user 2026-11-13, replaces the Weapon Yard): stairs from the spoke down into an underground room, sized to hold everything: the weapon dummies, and a short lane of walking goblin dummies where you place traps from your own loadout for free (floor, wall and ceiling cells), with a reset. Simple, no menus beyond the trap bar; ask before the layout if it needs a choice.
 - [ ] 🎮 User check of the 2026-11-13 notes, then tag
 

@@ -3,7 +3,7 @@
 -- Config.PASSES, read from Roblox (Managed Pricing sets them, and regional
 -- pricing means each player sees their own, so clients read their own). Lookups start on first use and
 -- are cached; until one lands (or for a placeholder id 0) there is no price. Also names the player
--- attributes Marketplace sets for owned passes, and which lobby modes need a pass (`modePass`).
+-- attributes Marketplace sets for owned passes.
 local MarketplaceService = game:GetService("MarketplaceService")
 local RunService = game:GetService("RunService")
 
@@ -69,7 +69,6 @@ local DESCRIPTIONS: { [string]: string } = {
 	Vip = `A gold VIP line over your head and [VIP] in chat, the VIP lounge, VIP Confetti and {Config.VIP_COINS} more coins at the start of every run`,
 	DoubleXp = `Your weapons and traps earn {Config.DOUBLE_XP}x XP for good`,
 	LoadoutPresets = `Save {Config.LOADOUT_PRESETS} loadouts and switch between them with one tap in the lobby`,
-	Sandbox = "Play the Testing Range for good: every trap and weapon, free swaps, coins and a spawner. Your party comes too. Nothing counts toward progress",
 }
 
 -- The theme products' (Config.THEME_PRODUCTS): what each part of a theme gives.
@@ -124,25 +123,6 @@ end
 function Products.describe(key: string): (string, string)
 	local item = Config.PRODUCTS[key] or Config.PASSES[key]
 	return if item then item.name else key, DESCRIPTIONS[key] or ""
-end
-
--- The pass a lobby mode's party needs one owner of to start (the Sandbox: mode "Range"), or nil when it's free
--- here: private servers, whose owner pays Roblox for them, and test builds (Config.TEST_BUILD: open to all until
--- release) and Studio, unless the Workspace attribute SandboxPassTest is true, to test the gate (STUDIO_STATE). Clients can't read the private server owner, so
--- the lobby server marks a private server with the Workspace attribute PRIVATE_ATTR (QueueService).
-Products.PRIVATE_ATTR = "PrivateServer"
-local MODE_PASSES: { [string]: string } = { Range = "Sandbox" }
-function Products.modePass(mode: string): string?
-	local pass = MODE_PASSES[mode]
-	local private = if RunService:IsServer()
-		then game.PrivateServerOwnerId ~= 0
-		else workspace:GetAttribute(Products.PRIVATE_ATTR) == true
-	if not pass or private then
-		return nil
-	elseif (Config.TEST_BUILD or RunService:IsStudio()) and workspace:GetAttribute("SandboxPassTest") ~= true then
-		return nil
-	end
-	return pass
 end
 
 -- The price for buttons: the Robux glyph (U+E002, drawn by every Roblox font) and the price, or "Robux" while

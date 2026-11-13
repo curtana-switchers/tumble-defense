@@ -26,7 +26,7 @@ ShopRules.ATTR = table.freeze({
 	Rerolls = "ShopRerolls",
 	Patches = "CorePatches",
 	PatchWave = "CorePatchWave",
-	-- Player: true when this match sells permanent trap unlocks (not the range, training or the tutorial).
+	-- Player: true when this match sells permanent trap unlocks (not the range or the tutorial).
 	SellsUnlocks = "ShopSellsUnlocks",
 	-- Player: Barricades they may still place for nothing (a Barricade Bundle), nil for none.
 	FreeBarricades = "FreeBarricades",

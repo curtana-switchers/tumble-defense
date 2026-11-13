@@ -369,9 +369,7 @@ function BuildController.start()
 	end
 	-- Set before the state folder replicates.
 	local sandbox = state:GetAttribute(MatchRules.ATTR.Sandbox) == true
-	-- Training: the sandbox's free loadout menu, with only the player's own forms.
-	local training = state:GetAttribute(MatchRules.ATTR.Training) == true
-	local free = sandbox or training
+	local free = sandbox
 	LoadoutMenu.start({
 		swapCost = function()
 			local wave = state:GetAttribute(MatchRules.ATTR.Wave)
@@ -380,7 +378,7 @@ function BuildController.start()
 				else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
 		end,
 		-- This menu opens only when free, or under cheat mode (toggleKit).
-		freeHint = if training or sandbox then "Testing Range · every swap free" else "Cheat mode · every swap free",
+		freeHint = if sandbox then "Testing Range · every swap free" else "Cheat mode · every swap free",
 		sandbox = sandbox,
 		onClose = function()
 			setMenu(false)
@@ -415,7 +413,7 @@ function BuildController.start()
 		return menu ~= nil
 	end
 
-	-- C: the sandbox's (and training's) loadout menu, else the shop's Loadout tab.
+	-- C: the sandbox's loadout menu, else the shop's Loadout tab.
 	local function toggleKit()
 		-- Loadouts change only in a build phase.
 		if state:GetAttribute(MatchRules.ATTR.Phase) ~= "Build" then

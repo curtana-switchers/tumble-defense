@@ -119,8 +119,7 @@ Remotes.NAMES = table.freeze({
 	-- it; its leader only: Size (`userId` = the new size), Friends (`userId` 1 = friends only, 0 = open), Kick
 	-- `userId`, Start the match or Cancel the party.
 	"RequestParty",
-	-- (pass) Lobby: show the purchase prompt for pass `pass` (a lobby mode's pass from its pad: Products.modePass;
-	-- Vip; LoadoutPresets).
+	-- (pass) Lobby: show the purchase prompt for pass `pass` (Vip, DoubleXp, LoadoutPresets).
 	"RequestBuyPass",
 	-- (action, index) Lobby, Loadout Presets pass owners: Save the current loadout as preset `index`, or Load it
 	-- (PresetRules).
@@ -137,10 +136,10 @@ Remotes.NAMES = table.freeze({
 	-- (perk: a Dare's PerkId) Test builds, match, cheat mode only: adds a stack of a team Dare, or removes all of
 	-- its stacks when it has Config.DARE_STACKS.
 	"RequestCheatDare",
-	-- (level: -1 = your own, else 0 to Config.FORM_LEVEL.cap) Match, the Testing Range with its pass: every form
+	-- (level: -1 = your own, else 0 to Config.FORM_LEVEL.cap) Match, the Testing Range: every form
 	-- of yours counts as that level (FormLevels.pin, RangeRules.ATTR.Level).
 	"RequestRangeLevel",
-	-- (stage: 1 to #Config.STAGES) Match, the Testing Range with its pass: kills here pay as on that stage
+	-- (stage: 1 to #Config.STAGES) Match, the Testing Range: kills here pay as on that stage
 	-- (RangeRules.ATTR.Pay).
 	"RequestRangePay",
 	-- Server to client only: (dummy: Model, amount, element, crit, status, knocked) a lobby training dummy took a

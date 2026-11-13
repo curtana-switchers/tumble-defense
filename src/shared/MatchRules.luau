@@ -19,9 +19,7 @@ MatchRules.STATE_FOLDER = "MatchState"
 --     SurrenderEndsAt (the running vote's end), SurrenderYes, SurrenderNo, SurrenderBy (UserId of who started it; their yes is locked in), SurrenderReadyAt (when a new vote may start),
 --     BuyInDeclines (players who declined the running buy-in offer), BuyInBy (display name of who bought it),
 --     Sandbox (true in a Studio test match and the test range: LoadoutRules.pool, Config.SANDBOX_COINS; set before it replicates),
---     Range (true in the test range, modes "Range" and "Training"; its lanes are RangeRules attributes here),
---     Training (true in mode "Training": the range with the players' own forms, free swaps anywhere, SANDBOX_COINS,
---     and the map's lane dummies only; Sandbox is false there),
+--     Range (true in the test range, mode "Range"; its lanes are RangeRules attributes here),
 --     BossNext (in the build phase: the name of the boss leading the coming wave, nil for none), BossNextMini (true
 --     when that is a Mini),
 --     TutorialNew (in a Survival run's build phase: Config.TUTORIAL_CARDS ids the coming wave brings in first,
@@ -64,7 +62,6 @@ MatchRules.ATTR = table.freeze({
 	BuyInBy = "BuyInBy",
 	Sandbox = "Sandbox",
 	Range = "Range",
-	Training = "Training",
 	BossNext = "BossNext",
 	BossNextMini = "BossNextMini",
 	-- How many enemy spawns are open (nil: all), and true in the build phase before a wave that opens a new one.
@@ -245,7 +242,7 @@ function MatchRules.buyInEndsAt(
 end
 
 local isSetup = Validate.struct({
-	mode = Validate.oneOf({ "Survival", "Range", "Training", "Tutorial" }),
+	mode = Validate.oneOf({ "Survival", "Range", "Tutorial" }),
 	map = Validate.string(64),
 	party = Validate.array(Validate.integer(1, 2 ^ 53), Config.SURVIVAL_MAX_PLAYERS),
 	weapons = Validate.optional(
@@ -267,7 +264,7 @@ local isSetup = Validate.struct({
 })
 
 -- A reserved server's setup note (Common.Teleport), as a fresh MatchSetup, or nil unless it is one the lobby could
--- have written: a known mode and its map (the test range and training only on Config.RANGE_MAP, the tutorial solo on
+-- have written: a known mode and its map (the test range only on Config.RANGE_MAP, the tutorial solo on
 -- Config.TUTORIAL_MATCH.map, Survival on a MapRules map), a party of 1 to
 -- SURVIVAL_MAX_PLAYERS user ids, a weapon and up to Config.LOADOUT_SLOTS different traps each (locked ones too: the
 -- match checks them against each player's unlocks, LoadoutService.checkUnlocks), and a stage, if any, and a Weekly
@@ -290,7 +287,7 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 	if raw.endless ~= nil and not endless then
 		return nil
 	end
-	local mapOk = if raw.mode == "Range" or raw.mode == "Training"
+	local mapOk = if raw.mode == "Range"
 		then raw.map == Config.RANGE_MAP
 		elseif raw.mode == "Tutorial" then raw.map == Config.TUTORIAL_MATCH.map and #raw.party == 1
 		else MapRules.isSurvival(raw.map)
