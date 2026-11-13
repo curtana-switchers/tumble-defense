@@ -2965,6 +2965,23 @@ Config.TITLES = table.freeze({
 	Climber = "Stage Climber",
 	PeakKeeper = "Peak Keeper",
 	LoneWarden = "Lone Warden",
+	-- Top tiers of the achievement tracks (2026-11-12).
+	Legend = "Keep Legend",
+	Untouchable = "Untouchable",
+	TideTurner = "Tide Turner",
+	Unstoppable = "Unstoppable",
+	EliteBane = "Elite Bane",
+	TitanToppler = "Titan Toppler",
+	Bottomless = "Bottomless",
+	WreckingBall = "Wrecking Ball",
+	Ringmaster = "Ringmaster",
+	Stormcaller = "Stormcaller",
+	ArmyOfOne = "Army of One",
+	EmblemKeeper = "Emblem Keeper",
+	Curator = "Curator",
+	OldHand = "Old Hand",
+	Mastersmith = "Mastersmith",
+	StarForger = "Star Forger",
 	-- Season 1's tracks (Config.SEASONS).
 	QuietKeeper = "Quiet Keeper",
 	Hushbringer = "Hushbringer",
@@ -2972,200 +2989,266 @@ Config.TITLES = table.freeze({
 -- The equipped title over a player's head (Common.Titles): its height above the head's middle and its size in
 -- studs, and how far away it still shows.
 Config.TITLE_TAG = table.freeze({ height = 3.4, width = 8, tall = 0.8, range = 80 })
--- Achievements (AchievementRules), in menu order: reach `goal` on counter `stat` (AchievementRules.STATS) to earn
--- `cogs` and maybe a TitleId. Run counters add up over every run (banked with the run's XP); the rest are read
--- from the profile. Provisional (2026-11-03, for the user's review).
-Config.ACHIEVEMENTS = table.freeze({
+-- Achievements (AchievementRules) in tracks (user 2026-11-12: about 60 in tiers, 100+ hours): each track counts one
+-- counter (`stat`, AchievementRules.RUN_STATS or PROFILE_STATS) and climbs tiers in order, each tier its own
+-- achievement: reach `goal` to earn `cogs` and maybe a TitleId. `text` is the track's ask with `{n}` for the goal
+-- (a tier's own `text` replaces it). Run counters add up over every run (banked with the run's XP); the rest are
+-- read from the profile. Ids are saved (the profile's `achievements`): never rename one. Goals and rewards
+-- provisional (2026-11-12, aimed at about 300 runs in 100 hours).
+Config.ACHIEVEMENT_TRACKS = table.freeze({
 	{
-		id = "FirstWin",
-		name = "First Victory",
-		text = "Win a run",
+		id = "Wins",
 		stat = "wins",
-		goal = 1,
-		cogs = 100,
-		title = "Victor",
-	},
-	{
-		id = "Wins10",
-		name = "Seasoned Keeper",
-		text = "Win 10 runs",
-		stat = "wins",
-		goal = 10,
-		cogs = 250,
-		title = "Warden",
-	},
-	{
-		id = "Wins50",
-		name = "Unbreakable Keep",
-		text = "Win 50 runs",
-		stat = "wins",
-		goal = 50,
-		cogs = 500,
-		title = "Bulwark",
+		text = "Win {n} runs",
+		tiers = {
+			{ id = "FirstWin", name = "First Victory", goal = 1, cogs = 100, title = "Victor", text = "Win a run" },
+			{ id = "Wins10", name = "Seasoned Keeper", goal = 10, cogs = 250, title = "Warden" },
+			{ id = "Wins50", name = "Unbreakable Keep", goal = 50, cogs = 500, title = "Bulwark" },
+			{ id = "Wins150", name = "Keep Legend", goal = 150, cogs = 1000, title = "Legend" },
+		},
 	},
 	{
 		id = "Flawless",
-		name = "Not a Scratch",
-		text = "Win a run without the Core taking damage",
 		stat = "flawless",
-		goal = 1,
-		cogs = 300,
-		title = "Flawless",
+		text = "Win {n} runs without the Core taking damage",
+		tiers = {
+			{
+				id = "Flawless",
+				name = "Not a Scratch",
+				goal = 1,
+				cogs = 300,
+				title = "Flawless",
+				text = "Win a run without the Core taking damage",
+			},
+			{ id = "Flawless10", name = "Spotless", goal = 10, cogs = 500 },
+			{ id = "Flawless50", name = "Untouchable", goal = 50, cogs = 1000, title = "Untouchable" },
+		},
 	},
-	{ id = "Waves100", name = "Wave Breaker", text = "Clear 100 waves", stat = "waves", goal = 100, cogs = 150 },
 	{
-		id = "Kills1000",
-		name = "Thousand Tumbles",
-		text = "Defeat 1,000 enemies",
+		id = "Waves",
+		stat = "waves",
+		text = "Clear {n} waves",
+		tiers = {
+			{ id = "Waves100", name = "Wave Breaker", goal = 100, cogs = 150 },
+			{ id = "Waves500", name = "Breakwater", goal = 500, cogs = 300 },
+			{ id = "Waves1500", name = "Sea Wall", goal = 1500, cogs = 600 },
+			{ id = "Waves3000", name = "Tide Turner", goal = 3000, cogs = 1000, title = "TideTurner" },
+		},
+	},
+	{
+		id = "Kills",
 		stat = "kills",
-		goal = 1000,
-		cogs = 150,
+		text = "Defeat {n} enemies",
+		tiers = {
+			{ id = "Kills100", name = "First Tumbles", goal = 100, cogs = 50 },
+			{ id = "Kills1000", name = "Thousand Tumbles", goal = 1000, cogs = 150 },
+			{ id = "Kills10000", name = "Endless Tumbles", goal = 10000, cogs = 400, title = "TumbleLord" },
+			{ id = "Kills25000", name = "Tumble Storm", goal = 25000, cogs = 600 },
+			{ id = "Kills50000", name = "Unstoppable", goal = 50000, cogs = 1000, title = "Unstoppable" },
+		},
 	},
 	{
-		id = "Kills10000",
-		name = "Endless Tumbles",
-		text = "Defeat 10,000 enemies",
-		stat = "kills",
-		goal = 10000,
-		cogs = 400,
-		title = "TumbleLord",
-	},
-	{
-		id = "Elites100",
-		name = "Elite Hunter",
-		text = "Defeat 100 Elites",
+		id = "Elites",
 		stat = "eliteKills",
-		goal = 100,
-		cogs = 200,
-		title = "EliteHunter",
+		text = "Defeat {n} Elites",
+		tiers = {
+			{ id = "Elites10", name = "Elite Spotter", goal = 10, cogs = 75 },
+			{ id = "Elites100", name = "Elite Hunter", goal = 100, cogs = 200, title = "EliteHunter" },
+			{ id = "Elites500", name = "Elite Tracker", goal = 500, cogs = 400 },
+			{ id = "Elites1500", name = "Elite Bane", goal = 1500, cogs = 800, title = "EliteBane" },
+		},
 	},
 	{
-		id = "Bosses10",
-		name = "Giant Slayer",
-		text = "Defeat 10 bosses",
+		id = "Bosses",
 		stat = "bossKills",
-		goal = 10,
-		cogs = 250,
-		title = "GiantSlayer",
+		text = "Defeat {n} bosses",
+		tiers = {
+			{ id = "Bosses1", name = "Big One Down", goal = 1, cogs = 75, text = "Defeat a boss" },
+			{ id = "Bosses10", name = "Giant Slayer", goal = 10, cogs = 250, title = "GiantSlayer" },
+			{ id = "Bosses50", name = "Giant Feller", goal = 50, cogs = 500 },
+			{ id = "Bosses150", name = "Titan Toppler", goal = 150, cogs = 900, title = "TitanToppler" },
+		},
 	},
 	{
-		id = "Pits250",
-		name = "Down the Hole",
-		text = "Knock 250 enemies into pits",
+		id = "Pits",
 		stat = "pitKills",
-		goal = 250,
-		cogs = 200,
-		title = "PitBoss",
+		text = "Knock {n} enemies into pits",
+		tiers = {
+			{ id = "Pits25", name = "Mind the Gap", goal = 25, cogs = 75 },
+			{ id = "Pits250", name = "Down the Hole", goal = 250, cogs = 200, title = "PitBoss" },
+			{ id = "Pits1000", name = "Long Way Down", goal = 1000, cogs = 400 },
+			{ id = "Pits5000", name = "Bottomless", goal = 5000, cogs = 800, title = "Bottomless" },
+		},
 	},
 	{
-		id = "Slams500",
-		name = "Wall Smasher",
-		text = "Slam enemies into walls 500 times",
+		id = "Slams",
 		stat = "slams",
-		goal = 500,
-		cogs = 200,
-		title = "SlamArtist",
+		text = "Slam enemies into walls {n} times",
+		tiers = {
+			{ id = "Slams50", name = "Splat", goal = 50, cogs = 75 },
+			{ id = "Slams500", name = "Wall Smasher", goal = 500, cogs = 200, title = "SlamArtist" },
+			{ id = "Slams2500", name = "Brick Breaker", goal = 2500, cogs = 400 },
+			{ id = "Slams10000", name = "Wrecking Ball", goal = 10000, cogs = 800, title = "WreckingBall" },
+		},
 	},
 	{
-		id = "Juggles100",
-		name = "Keep It Up",
-		text = "Juggle enemies 100 times",
+		id = "Juggles",
 		stat = "juggles",
-		goal = 100,
-		cogs = 200,
-		title = "Juggler",
+		text = "Juggle enemies {n} times",
+		tiers = {
+			{ id = "Juggles10", name = "Up We Go", goal = 10, cogs = 75 },
+			{ id = "Juggles100", name = "Keep It Up", goal = 100, cogs = 200, title = "Juggler" },
+			{ id = "Juggles500", name = "Sky Circus", goal = 500, cogs = 400 },
+			{ id = "Juggles2000", name = "Ringmaster", goal = 2000, cogs = 800, title = "Ringmaster" },
+		},
 	},
 	{
-		id = "Combos500",
-		name = "Chain Reaction",
-		text = "Set off 500 element reactions",
+		id = "Combos",
 		stat = "combos",
-		goal = 500,
-		cogs = 200,
-		title = "Alchemist",
-	},
-	{
-		id = "Unlocks5",
-		name = "Collector",
-		text = "Unlock 5 forms",
-		stat = "unlocks",
-		goal = 5,
-		cogs = 150,
-		title = "Collector",
-	},
-	{
-		id = "Mastered1",
-		name = "Craftsman",
-		text = "Take a weapon or trap to level 10",
-		stat = "mastered",
-		goal = 1,
-		cogs = 250,
-		title = "Craftsman",
-	},
-	{
-		id = "Stars5",
-		name = "Starsmith",
-		text = "Earn 5 mastery stars",
-		stat = "stars",
-		goal = 5,
-		cogs = 300,
-		title = "Starsmith",
+		text = "Set off {n} element reactions",
+		tiers = {
+			{ id = "Combos50", name = "Spark", goal = 50, cogs = 75 },
+			{ id = "Combos500", name = "Chain Reaction", goal = 500, cogs = 200, title = "Alchemist" },
+			{ id = "Combos2500", name = "Elemental", goal = 2500, cogs = 400 },
+			{ id = "Combos10000", name = "Stormcaller", goal = 10000, cogs = 800, title = "Stormcaller" },
+		},
 	},
 	-- Stages (map progress): the highest stage on any map, the highest solo, and every map's stages added up.
 	{
-		id = "Stage3",
-		name = "Getting Harder",
-		text = "Clear stage 3 on any map",
+		id = "Stage",
 		stat = "topStage",
-		goal = 3,
-		cogs = 150,
+		text = "Clear stage {n} on any map",
+		tiers = {
+			{ id = "Stage3", name = "Getting Harder", goal = 3, cogs = 150 },
+			{ id = "Stage5", name = "Halfway Up", goal = 5, cogs = 250, title = "Climber" },
+			{ id = "Stage10", name = "Top of the Keep", goal = 10, cogs = 600, title = "PeakKeeper" },
+		},
 	},
 	{
-		id = "Stage5",
-		name = "Halfway Up",
-		text = "Clear stage 5 on any map",
-		stat = "topStage",
-		goal = 5,
-		cogs = 250,
-		title = "Climber",
-	},
-	{
-		id = "Stage10",
-		name = "Top of the Keep",
-		text = "Clear stage 10 on any map",
-		stat = "topStage",
-		goal = 10,
-		cogs = 600,
-		title = "PeakKeeper",
-	},
-	{
-		id = "Solo5",
-		name = "On My Own",
-		text = "Clear stage 5 on any map alone",
+		id = "Solo",
 		stat = "topSolo",
-		goal = 5,
-		cogs = 300,
-		title = "LoneWarden",
+		text = "Clear stage {n} on any map alone",
+		tiers = {
+			{ id = "Solo3", name = "Going It Alone", goal = 3, cogs = 150 },
+			{ id = "Solo5", name = "On My Own", goal = 5, cogs = 300, title = "LoneWarden" },
+			{ id = "Solo10", name = "Army of One", goal = 10, cogs = 800, title = "ArmyOfOne" },
+		},
 	},
 	{
-		id = "Stages15",
-		name = "Map Hopper",
-		text = "Clear 15 stages, adding up every map",
+		id = "Stages",
 		stat = "stages",
-		goal = 15,
-		cogs = 300,
+		text = "Clear {n} stages, adding up every map",
+		tiers = {
+			{ id = "Stages15", name = "Map Hopper", goal = 15, cogs = 300 },
+			{ id = "Stages25", name = "Globetrotter", goal = 25, cogs = 500 },
+			{ id = "Stages40", name = "Every Emblem", goal = 40, cogs = 1000, title = "EmblemKeeper" },
+		},
+	},
+	-- The profile: forms unlocked with Cogs, account level, forms at the level cap, mastery stars.
+	{
+		id = "Unlocks",
+		stat = "unlocks",
+		text = "Unlock {n} forms with Cogs",
+		tiers = {
+			{ id = "Unlocks1", name = "First Find", goal = 1, cogs = 50, text = "Unlock a form with Cogs" },
+			{ id = "Unlocks5", name = "Collector", goal = 5, cogs = 150, title = "Collector" },
+			{ id = "Unlocks15", name = "Hoarder", goal = 15, cogs = 300 },
+			{ id = "Unlocks30", name = "Curator", goal = 30, cogs = 600, title = "Curator" },
+		},
+	},
+	{
+		id = "Level",
+		stat = "level",
+		text = "Reach account level {n}",
+		tiers = {
+			{ id = "Level5", name = "Finding Your Feet", goal = 5, cogs = 100 },
+			{ id = "Level10", name = "Settling In", goal = 10, cogs = 200 },
+			{ id = "Level20", name = "Regular", goal = 20, cogs = 400 },
+			{ id = "Level30", name = "Old Hand", goal = 30, cogs = 600, title = "OldHand" },
+		},
+	},
+	{
+		id = "Mastered",
+		stat = "mastered",
+		text = "Take {n} weapons or traps to level 10",
+		tiers = {
+			{
+				id = "Mastered1",
+				name = "Craftsman",
+				goal = 1,
+				cogs = 250,
+				title = "Craftsman",
+				text = "Take a weapon or trap to level 10",
+			},
+			{ id = "Mastered5", name = "Artisan", goal = 5, cogs = 500 },
+			{ id = "Mastered15", name = "Mastersmith", goal = 15, cogs = 900, title = "Mastersmith" },
+		},
+	},
+	{
+		id = "Stars",
+		stat = "stars",
+		text = "Earn {n} mastery stars",
+		tiers = {
+			{ id = "Stars5", name = "Starsmith", goal = 5, cogs = 300, title = "Starsmith" },
+			{ id = "Stars25", name = "Starry Eyed", goal = 25, cogs = 500 },
+			{ id = "Stars75", name = "Constellation", goal = 75, cogs = 800 },
+			{ id = "Stars150", name = "Star Forger", goal = 150, cogs = 1200, title = "StarForger" },
+		},
 	},
 } :: {
 	{
 		id: string,
-		name: string,
-		text: string,
 		stat: string,
-		goal: number,
-		cogs: number,
-		title: string?,
+		text: string,
+		tiers: { { id: string, name: string, goal: number, cogs: number, title: string?, text: string? } },
 	}
 })
+-- Every tier of Config.ACHIEVEMENT_TRACKS as its own achievement, in menu order (track by track, tiers in order):
+-- its `track` id and `tier` number, and the ask with the goal filled in ("Defeat 10,000 enemies").
+do
+	local function grouped(n: number): string
+		local text = tostring(n)
+		while true do
+			local changed
+			text, changed = string.gsub(text, "^(%d+)(%d%d%d)", "%1,%2")
+			if changed == 0 then
+				return text
+			end
+		end
+	end
+	local list = {}
+	for _, track in Config.ACHIEVEMENT_TRACKS do
+		for tier, entry in track.tiers do
+			table.insert(
+				list,
+				table.freeze({
+					id = entry.id,
+					name = entry.name,
+					text = entry.text or (string.gsub(track.text, "{n}", grouped(entry.goal))),
+					stat = track.stat,
+					goal = entry.goal,
+					cogs = entry.cogs,
+					title = entry.title,
+					track = track.id,
+					tier = tier,
+				})
+			)
+		end
+	end
+	Config.ACHIEVEMENTS = table.freeze(list) :: {
+		{
+			id: string,
+			name: string,
+			text: string,
+			stat: string,
+			goal: number,
+			cogs: number,
+			title: string?,
+			track: string,
+			tier: number,
+		}
+	}
+end
 -- Cosmetic kinds (Types.CosmeticKind): their name in menus and the equip slot (CosmeticRules.slotOf; a skin's
 -- slot is its form), in menu order.
 Config.COSMETIC_KINDS = table.freeze({

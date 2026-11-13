@@ -1,6 +1,6 @@
 --!strict
 -- Achievements (Config.ACHIEVEMENTS, DESIGN: Saved progression): each reaches a goal on one counter and pays Cogs
--- and maybe a title, once. Run counters (RUN_STATS) add up over every run in the profile's `counters`; the profile
+-- and maybe a title, once. They come in tracks (Config.ACHIEVEMENT_TRACKS), one counter each, whose tiers climb. Run counters (RUN_STATS) add up over every run in the profile's `counters`; the profile
 -- counters (`level`, `unlocks`, `mastered`, `stars`, and the stage ones from map progress) are read from the rest of
 -- the profile (`profileCounts`).
 -- Pure logic, testable through MCP. The server (Common.Achievements) mirrors a player's earned achievements and
@@ -18,6 +18,9 @@ export type Achievement = {
 	goal: number,
 	cogs: number,
 	title: string?,
+	-- Its track (Config.ACHIEVEMENT_TRACKS id) and tier there (1 first).
+	track: string,
+	tier: number,
 }
 
 -- The parts of a saved profile the profile counters read.
@@ -57,7 +60,15 @@ AchievementRules.PROFILE_STATS =
 	table.freeze({ "level", "unlocks", "mastered", "stars", "topStage", "topSolo", "stages" })
 
 local byId: { [string]: Achievement } = {}
+-- Each track's tiers in order, by track id.
+local byTrack: { [string]: { Achievement } } = {}
 for _, achievement in Config.ACHIEVEMENTS do
+	assert(not byId[achievement.id], `Achievement {achievement.id} listed twice`)
+	local tiers = byTrack[achievement.track] or {}
+	local below = tiers[#tiers]
+	assert(not below or below.goal < achievement.goal, `Achievement {achievement.id}: goal not above its last tier`)
+	table.insert(tiers, achievement)
+	byTrack[achievement.track] = tiers
 	assert(
 		table.find(AchievementRules.RUN_STATS, achievement.stat)
 			or table.find(AchievementRules.PROFILE_STATS, achievement.stat),
@@ -69,6 +80,26 @@ end
 
 function AchievementRules.get(id: string): Achievement?
 	return byId[id]
+end
+
+-- `track`'s tiers in order (Config.ACHIEVEMENT_TRACKS id; empty for an unknown one).
+function AchievementRules.tiers(track: string): { Achievement }
+	return byTrack[track] or {}
+end
+
+-- The tier of `track` a menu shows to a player who earned `earned`: the first one not earned, or the last when all
+-- are, and how many of its tiers are earned.
+function AchievementRules.current(track: string, earned: { string }): (Achievement, number)
+	local tiers = byTrack[track]
+	local count, shown = 0, nil
+	for _, achievement in tiers do
+		if table.find(earned, achievement.id) then
+			count += 1
+		elseif not shown then
+			shown = achievement
+		end
+	end
+	return shown or tiers[#tiers], count
 end
 
 -- The profile counters of `data`.

@@ -1,7 +1,8 @@
 --!strict
 -- Lobby: the achievements menu. On top, the player's titles: tap one to wear it over your head (RequestEquipTitle),
--- tap the worn one or None to take it off. Under them every achievement (Config.ACHIEVEMENTS) with what it asks,
--- what it pays and a progress bar, earned ones in green. Phone-first: how many are earned in the header row,
+-- tap the worn one or None to take it off. Under them a row per achievement track (Config.ACHIEVEMENT_TRACKS): its
+-- next tier with what it asks, what it pays and a progress bar, a pip per tier under the bar (gold once earned),
+-- and the row green once every tier is. Phone-first: how many are earned in the header row,
 -- one list scrolling under it. Reads the player attributes TitleRules.ATTR and AchievementRules.ATTR. LobbyHud
 -- opens and closes it (`new`).
 local Players = game:GetService("Players")
@@ -20,6 +21,7 @@ local MAX_HEIGHT = Ui.MENU_HEIGHT
 local TITLE_COLUMNS = 3
 local ROW = 66
 local BAR_WIDTH = 130
+local PIP = 14
 
 export type Menu = {
 	menu: Frame,
@@ -74,11 +76,20 @@ function AchievementMenu.new(gui: ScreenGui): Menu
 		titleButtons[id] = button
 	end
 
-	type Row = { frame: Frame, stroke: UIStroke, fill: Frame, bar: TextLabel }
+	type Row = {
+		frame: Frame,
+		stroke: UIStroke,
+		name: TextLabel,
+		text: TextLabel,
+		reward: Icons.TagList,
+		fill: Frame,
+		bar: TextLabel,
+		pips: { Frame },
+	}
 	local rows: { [string]: Row } = {}
-	for _, achievement in Config.ACHIEVEMENTS do
+	for _, track in Config.ACHIEVEMENT_TRACKS do
 		local frame = Instance.new("Frame")
-		frame.Name = achievement.id
+		frame.Name = track.id
 		frame.BackgroundColor3 = COLOR.WoodLight
 		frame.BorderSizePixel = 0
 		local corner = Instance.new("UICorner")
@@ -88,26 +99,55 @@ function AchievementMenu.new(gui: ScreenGui): Menu
 		stroke.Color = COLOR.BrassDark
 		stroke.Thickness = 2
 		stroke.Parent = frame
-		local name = Ui.label(frame, "Name", achievement.name, "Body")
+		local name = Ui.label(frame, "Name", "", "Body")
 		name.Position = UDim2.fromOffset(Ui.PAD, 4)
 		name.Size = UDim2.new(1, -BAR_WIDTH - 3 * Ui.PAD, 0, 20)
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		local text = Ui.label(frame, "Text", achievement.text, "Small")
+		local text = Ui.label(frame, "Text", "", "Small")
 		text.Position = UDim2.fromOffset(Ui.PAD, 24)
 		text.Size = UDim2.new(1, -BAR_WIDTH - 3 * Ui.PAD, 0, 18)
 		text.TextXAlignment = Enum.TextXAlignment.Left
 		local reward = Icons.tagList(frame, "Reward", "Small", true)
 		reward.frame.Position = UDim2.fromOffset(Ui.PAD, 42)
 		reward.frame.Size = UDim2.new(1, -BAR_WIDTH - 3 * Ui.PAD, 0, 0)
-		reward.set(AchievementRules.tags(achievement) :: any)
 		local trough, fill, bar = Ui.bar(frame, "Progress")
-		trough.AnchorPoint = Vector2.new(1, 0.5)
-		trough.Position = UDim2.new(1, -Ui.PAD, 0.5, 0)
+		trough.AnchorPoint = Vector2.new(1, 0)
+		trough.Position = UDim2.new(1, -Ui.PAD, 0, 8)
 		trough.Size = UDim2.fromOffset(BAR_WIDTH, 22)
 		fill.BackgroundColor3 = COLOR.Build
 		Ui.text(bar, "Small")
+		-- The tier pips, centred under the bar.
+		local pips = {}
+		local count = #track.tiers
+		local span = count * PIP + (count - 1) * Ui.GAP
+		for i = 1, count do
+			local pip = Instance.new("Frame")
+			pip.Name = `Tier{i}`
+			pip.BorderSizePixel = 0
+			pip.AnchorPoint = Vector2.new(1, 0)
+			pip.Position = UDim2.new(1, -Ui.PAD - (BAR_WIDTH - span) / 2 - (count - i) * (PIP + Ui.GAP), 0, 36)
+			pip.Size = UDim2.fromOffset(PIP, PIP)
+			local round = Instance.new("UICorner")
+			round.CornerRadius = UDim.new(0.5, 0)
+			round.Parent = pip
+			local edge = Instance.new("UIStroke")
+			edge.Color = COLOR.BrassDark
+			edge.Thickness = 1.5
+			edge.Parent = pip
+			pip.Parent = frame
+			table.insert(pips, pip)
+		end
 		frame.Parent = list
-		rows[achievement.id] = { frame = frame, stroke = stroke, fill = fill, bar = bar }
+		rows[track.id] = {
+			frame = frame,
+			stroke = stroke,
+			name = name,
+			text = text,
+			reward = reward,
+			fill = fill,
+			bar = bar,
+			pips = pips,
+		}
 	end
 
 	local function refresh()
@@ -125,12 +165,19 @@ function AchievementMenu.new(gui: ScreenGui): Menu
 		local earned = AchievementRules.decode(player:GetAttribute(AchievementRules.ATTR.Earned))
 		local counts = AchievementRules.decodeCounts(player:GetAttribute(AchievementRules.ATTR.Counters))
 		summary.Text = `{#earned} of {#Config.ACHIEVEMENTS} earned`
-		for _, achievement in Config.ACHIEVEMENTS do
-			local row = rows[achievement.id]
-			local done = table.find(earned, achievement.id) ~= nil
+		for _, track in Config.ACHIEVEMENT_TRACKS do
+			local row = rows[track.id]
+			local achievement, tiersEarned = AchievementRules.current(track.id, earned)
+			local done = tiersEarned == #row.pips
 			local reached, goal = AchievementRules.progress(achievement, counts)
 			if done then
 				reached = goal
+			end
+			row.name.Text = achievement.name
+			row.text.Text = achievement.text
+			row.reward.set(AchievementRules.tags(achievement) :: any)
+			for i, pip in row.pips do
+				pip.BackgroundColor3 = if i <= tiersEarned then COLOR.Coin else COLOR.WoodDark
 			end
 			row.frame.BackgroundColor3 = if done then COLOR.Good else COLOR.WoodLight
 			row.stroke.Color = if done then COLOR.Brass else COLOR.BrassDark
@@ -177,8 +224,8 @@ function AchievementMenu.new(gui: ScreenGui): Menu
 		y += 6
 		achievementHeading.Position = UDim2.fromOffset(Ui.PAD, y)
 		y += 18
-		for _, achievement in Config.ACHIEVEMENTS do
-			local frame = rows[achievement.id].frame
+		for _, track in Config.ACHIEVEMENT_TRACKS do
+			local frame = rows[track.id].frame
 			frame.Position = UDim2.fromOffset(Ui.PAD, y)
 			frame.Size = UDim2.fromOffset(WIDTH - 3 * Ui.PAD, ROW - 4)
 			y += ROW
