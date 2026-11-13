@@ -713,8 +713,8 @@ function WeaponController.start(options: Options)
 	crosshairStroke.Parent = crosshair
 	crosshairGui.Parent = player:WaitForChild("PlayerGui")
 
-	-- In the HUD's left column, top to bottom: the player's display name (cut short with "..."), the HP bar, the
-	-- cursor hint (unshown without a spot).
+	-- In the HUD's left column, top to bottom: the player's display name (cut short with "..."), the melee shield
+	-- bar (while there is one), the HP bar, the cursor hint (unshown without a spot).
 	local bars = options.healthSpot or Instance.new("Frame")
 	local barsLayout = Instance.new("UIListLayout")
 	barsLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -726,16 +726,22 @@ function WeaponController.start(options: Options)
 	nameLabel.TextWrapped = false
 	nameLabel.TextColor3 = COLOR.Health
 	nameLabel.LayoutOrder = 1
+	local shieldBar, shieldFill, shieldLabel = Ui.bar(bars, "Shield")
+	shieldBar.Size = UDim2.new(1, 0, 0, 10)
+	shieldBar.LayoutOrder = 2
+	shieldBar.Visible = false
+	shieldFill.BackgroundColor3 = COLOR.Shield
+	shieldLabel.Visible = false
 	local bar, fill, barLabel = Ui.bar(bars, "Health")
 	bar.Size = UDim2.new(1, 0, 0, 26)
-	bar.LayoutOrder = 2
+	bar.LayoutOrder = 3
 	fill.BackgroundColor3 = COLOR.Health
 	-- How to free or relock the cursor.
 	local cursorHint = Ui.label(bars, "CursorHint", nil, "Small")
 	cursorHint.Size = UDim2.new(1, 40, 0, 20)
 	cursorHint.TextXAlignment = Enum.TextXAlignment.Left
 	cursorHint.TextTransparency = 0.2
-	cursorHint.LayoutOrder = 3
+	cursorHint.LayoutOrder = 4
 
 	-- Other players' thrown weapons, missiles and arrows, from the aim of each attack.
 	local function watch(other: Player)
@@ -966,9 +972,19 @@ function WeaponController.start(options: Options)
 		cursorHint.Visible = not Ui.touchOnly()
 		cursorHint.Text = hint or ""
 
+		local shieldAttr = player:GetAttribute(WeaponRules.ATTR.Shield)
+		local shieldMaxAttr = player:GetAttribute(WeaponRules.ATTR.ShieldMax)
+		local shield = if typeof(shieldAttr) == "number" then shieldAttr else 0
+		local shieldMax = if typeof(shieldMaxAttr) == "number" then shieldMaxAttr else 0
+		local shielded = alive and shieldMax > 0
+		shieldBar.Visible = shielded
+		if shielded then
+			shieldFill.Size = UDim2.fromScale(math.clamp(shield / shieldMax, 0, 1), 1)
+		end
 		if humanoid and alive then
 			fill.Size = UDim2.fromScale(math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1), 1)
-			barLabel.Text = `{math.ceil(humanoid.Health)}/{humanoid.MaxHealth}`
+			local extra = if shielded and shield >= 1 then ` +{math.floor(shield)}` else ""
+			barLabel.Text = `{math.ceil(humanoid.Health)}/{humanoid.MaxHealth}{extra}`
 		else
 			fill.Size = UDim2.fromScale(0, 1)
 			local left = if diedAt then Config.PLAYER_RESPAWN_TIME - (os.clock() - diedAt) else 0

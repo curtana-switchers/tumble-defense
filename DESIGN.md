@@ -357,7 +357,7 @@ A decorated social hub: queue pads (Survival ✓, Endless, weekly Challenge, Tes
 
 ## Design rules
 1. Damage ≠ utility: slow or heavy weapons don't automatically do the most damage; stagger, armor damage and debuffs are their value.
-2. Ranged pays for range: melee gets better damage efficiency or stronger crowd control. A melee hit puts off the enemy's next attack, once per attack (2026-11-11); the Bloodthirst thread heals melee forms off damage dealt.
+2. Ranged pays for range: melee gets better damage efficiency or stronger crowd control. A melee hit puts off the enemy's next attack, once per attack (2026-11-11); the Bloodthirst thread heals melee forms off damage dealt. **Melee shield** ✓ 0.6.12.0 (playtest 2026-11-12): while a melee form is in hand, a 40-point shield over HP soaks hits first and refills in 1.5 s after 3 s unhurt (Config.MELEE_SHIELD); swapping to a melee form mid-fight starts it empty.
 3. No mandatory combos: traps enhance weapons, never complete them. Any weapon with unrelated traps must be viable.
 4. Weapon threads change what the weapon does to enemies, not trap power (Killbox Mark is the small, consumed exception).
 5. Healing, income, player-wide buffs and summons live in Support and Summoning forms, not weapons.

@@ -12,6 +12,7 @@ local WeaponRules = {}
 -- AttackStep (number) = the last attack's place in its chain (1, 2, 3...; `chainStep`), for their animations.
 -- Aim (Vector3) = the last attack's unit aim, for drawing their thrown weapons.
 -- MomentumUntil (number) = server time Finisher's Momentum ends, so the client attacks as fast as the server allows.
+-- MeleeShield, MeleeShieldMax (numbers) = the melee shield left and its full size, unset without one (PlayerService).
 -- The attribute on a hittable body's visual model (EnemyVisuals: enemies, training dummies) holding its radius, for aiming.
 WeaponRules.RADIUS_ATTR = "Radius"
 WeaponRules.ATTR = table.freeze({
@@ -21,6 +22,8 @@ WeaponRules.ATTR = table.freeze({
 	AimPitch = "AimPitch",
 	AttackStep = "AttackStep",
 	MomentumUntil = "MomentumUntil",
+	Shield = "MeleeShield",
+	ShieldMax = "MeleeShieldMax",
 })
 
 -- Height above the root part that attacks start from (about the shoulders).
@@ -98,6 +101,28 @@ end
 -- The framework a weapon form is built on.
 function WeaponRules.framework(stats: Types.WeaponStats): Types.FrameworkStats
 	return Config.WEAPON_FRAMEWORKS[stats.framework]
+end
+
+-- Whether a weapon is melee (its framework hits in an arc): melee forms carry the shield (Config.MELEE_SHIELD).
+function WeaponRules.isMelee(weapon: Types.WeaponId?): boolean
+	local stats = if weapon then Config.WEAPONS[weapon] else nil
+	return stats ~= nil and WeaponRules.framework(stats).hit == "Arc"
+end
+
+-- Splits `amount` of damage between a melee shield and HP: the shield left and the damage that reaches HP.
+function WeaponRules.absorb(shield: number, amount: number): (number, number)
+	local soaked = math.clamp(amount, 0, math.max(shield, 0))
+	return shield - soaked, amount - soaked
+end
+
+-- A melee shield after `dt` seconds, `quiet` seconds since it was last hit or since a melee weapon came out
+-- (Config.MELEE_SHIELD): it refills from empty in `refill` seconds once `quiet` reaches `delay`.
+function WeaponRules.shieldStep(shield: number, dt: number, quiet: number): number
+	local stats = Config.MELEE_SHIELD
+	if quiet < stats.delay then
+		return shield
+	end
+	return math.min(stats.max, shield + stats.max / stats.refill * dt)
 end
 
 -- What a form holds and how its arms move: its own, or its framework's.

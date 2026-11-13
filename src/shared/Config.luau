@@ -2093,6 +2093,10 @@ Config.PLAYER_MAX_HP = 100
 -- times their Regen buff (products speed it up).
 Config.PLAYER_REGEN_DELAY = 5
 Config.PLAYER_REGEN = 0.04
+-- The melee shield (playtest 2026-11-12, WeaponRules.shieldStep): while a melee weapon is in hand, `max` shield HP
+-- over the player's HP soaks damage first; after `delay` seconds unhurt (or since a melee weapon came out) it refills
+-- from empty in `refill` seconds. Spawning and each wave's heal fill it.
+Config.MELEE_SHIELD = table.freeze({ max = 40, delay = 3, refill = 1.5 })
 -- Above the fastest enemy's speed, so melee players can catch Goblins.
 Config.PLAYER_WALK_SPEED = 20
 -- Player buffs (ModifierRules): a Resistance buff takes off at most this share of incoming damage.

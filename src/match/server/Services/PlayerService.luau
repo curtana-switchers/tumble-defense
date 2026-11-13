@@ -4,6 +4,9 @@
 -- seconds unhurt it regenerates Config.PLAYER_REGEN of max HP per second times the Regen buff), sets walk
 -- speed (Config.PLAYER_WALK_SPEED times the Speed buff, BuffService) and respawns downed players after
 -- Config.PLAYER_RESPAWN_TIME. A player whose root part drops into a Tumble Pit volume goes down at once.
+-- While a melee weapon is in hand a shield over HP soaks damage first (Config.MELEE_SHIELD, WeaponRules.shieldStep;
+-- mirrored in the player's MeleeShield attributes): full on spawn and at each wave's heal, empty when a melee weapon
+-- comes out mid-fight (swapping isn't a free refill), gone with any other weapon.
 -- Gameplay reads each player's server-trusted position (`position`, MoveRules), not their client-owned root part;
 -- a character that strays too far from it for too long is snapped back to it.
 -- MatchService adds and removes players.
@@ -21,6 +24,7 @@ local MapService = require(script.Parent.MapService)
 local MoveRules = require(ReplicatedStorage.Shared.MoveRules)
 local StatsService = require(script.Parent.StatsService)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 -- Seconds between pit checks.
 local PIT_CHECK_INTERVAL = 0.1
@@ -39,6 +43,9 @@ local trusted: { [Player]: { character: Model, shadow: MoveRules.Shadow } } = {}
 local hurtCallbacks: { (Player, number, number) -> () } = {}
 -- Server time each player last lost HP, for regen.
 local hurtAt: { [Player]: number } = {}
+-- Each player's melee shield: HP left, the weapon it was last checked with, and the server time it was last hit or
+-- a melee weapon came out (its refill waits from then).
+local shields: { [Player]: { hp: number, weapon: Types.WeaponId?, quietFrom: number } } = {}
 
 -- The Humanoid and root part of a match player's living character, or nil.
 function PlayerService.getAlive(player: Player): (Humanoid?, BasePart?)
@@ -83,14 +90,54 @@ function PlayerService.onHurt(callback: (player: Player, hp: number, maxHp: numb
 	table.insert(hurtCallbacks, callback)
 end
 
--- Lowers a living player's HP by `amount`, less their Resistance buff. A spawn ForceField blocks it.
+-- The weapon in a player's hand.
+local function weaponOf(player: Player): Types.WeaponId?
+	return WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
+end
+
+-- Sets a player's melee shield HP and mirrors it: the attributes go while there is no melee weapon in hand.
+local function setShield(player: Player, hp: number)
+	local weapon = weaponOf(player)
+	local entry = shields[player]
+	if entry then
+		entry.hp = hp
+		entry.weapon = weapon
+	else
+		shields[player] = { hp = hp, weapon = weapon, quietFrom = -math.huge }
+	end
+	local melee = WeaponRules.isMelee(weapon)
+	player:SetAttribute(WeaponRules.ATTR.Shield, if melee then hp else nil)
+	player:SetAttribute(WeaponRules.ATTR.ShieldMax, if melee then Config.MELEE_SHIELD.max else nil)
+end
+
+-- Fills a player's melee shield (spawning, a wave's heal); none without a melee weapon.
+local function fillShield(player: Player)
+	setShield(player, if WeaponRules.isMelee(weaponOf(player)) then Config.MELEE_SHIELD.max else 0)
+end
+
+-- Lowers a living player's HP by `amount`, less their Resistance buff; a melee shield soaks it first. A spawn
+-- ForceField blocks it.
 function PlayerService.damage(player: Player, amount: number)
 	local humanoid = PlayerService.getAlive(player)
-	if humanoid and amount > 0 then
+	local character = player.Character
+	if humanoid and character and amount > 0 and not character:FindFirstChildOfClass("ForceField") then
 		local before = humanoid.Health
-		humanoid:TakeDamage(amount * (1 - BuffService.get(player, "Resistance")))
+		local taken = amount * (1 - BuffService.get(player, "Resistance"))
+		local time = workspace:GetServerTimeNow()
+		local shield = shields[player]
+		if shield and shield.hp > 0 and WeaponRules.isMelee(weaponOf(player)) then
+			local left, rest = WeaponRules.absorb(shield.hp, taken)
+			setShield(player, left)
+			taken = rest
+		end
+		if shield then
+			shield.quietFrom = time
+		end
+		if taken > 0 then
+			humanoid:TakeDamage(taken)
+		end
 		if humanoid.Health < before then
-			hurtAt[player] = workspace:GetServerTimeNow()
+			hurtAt[player] = time
 			StatsService.add(player, "damageTaken", before - humanoid.Health)
 			if humanoid.Health <= 0 then
 				StatsService.add(player, "downs", 1)
@@ -108,6 +155,7 @@ function PlayerService.healAll()
 		local humanoid = PlayerService.getAlive(player)
 		if humanoid then
 			humanoid.Health = humanoid.MaxHealth
+			fillShield(player)
 		end
 	end
 end
@@ -124,6 +172,7 @@ local function placeInArena(player: Player)
 	local slot = index - 1
 	character:PivotTo(spawn.CFrame * CFrame.new((slot % 3 - 1) * 4, 3, slot // 3 * 4))
 	trusted[player] = { character = character, shadow = MoveRules.new(character:GetPivot().Position) }
+	fillShield(player)
 end
 
 -- Moves a match player's character to `cframe` (the test range's Go to), its trusted position with it.
@@ -188,6 +237,9 @@ function PlayerService.remove(player: Player)
 	end
 	trusted[player] = nil
 	hurtAt[player] = nil
+	shields[player] = nil
+	player:SetAttribute(WeaponRules.ATTR.Shield, nil)
+	player:SetAttribute(WeaponRules.ATTR.ShieldMax, nil)
 	BuffService.clear(player)
 end
 
@@ -255,6 +307,27 @@ function PlayerService.start(matchArena: Model)
 			then
 				local heal = humanoid.MaxHealth * Config.PLAYER_REGEN * BuffService.get(player, "Regen") * dt
 				humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + heal)
+			end
+			local shield = shields[player]
+			if shield then
+				local weapon = weaponOf(player)
+				if not humanoid then
+					if shield.hp > 0 then
+						setShield(player, 0)
+					end
+				elseif weapon ~= shield.weapon and shield.weapon == nil then
+					-- The first weapon handed out, after the character was placed.
+					fillShield(player)
+				elseif weapon ~= shield.weapon then
+					-- A weapon swapped in mid-fight: a melee one starts empty and waits out the delay.
+					shield.quietFrom = time
+					setShield(player, 0)
+				elseif WeaponRules.isMelee(weapon) then
+					local hp = WeaponRules.shieldStep(shield.hp, dt, time - shield.quietFrom)
+					if hp ~= shield.hp then
+						setShield(player, hp)
+					end
+				end
 			end
 		end
 	end)

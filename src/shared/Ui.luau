@@ -54,6 +54,8 @@ Ui.COLOR = table.freeze({
 	Warn = Color3.fromRGB(255, 140, 110),
 	Health = Color3.fromRGB(125, 210, 95),
 	Low = Color3.fromRGB(235, 70, 60),
+	-- The melee shield over a player's HP.
+	Shield = Color3.fromRGB(150, 190, 235),
 	Core = Color3.fromRGB(90, 225, 245),
 	-- Cancel and other quiet buttons.
 	Grey = Color3.fromRGB(104, 96, 88),
