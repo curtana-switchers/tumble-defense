@@ -2,7 +2,8 @@
 -- The match stats overlay (StatsRules, from StatsService): shown while Tab is held, or toggled by the HUD's Stats
 -- button (MatchHud) and the end screen's (EndScreen), closed the same way or on its Close button. While it shows
 -- it asks the server for the stats every StatsRules.REFRESH seconds (RequestStats).
--- Drawn by StatsPanel: on top the wave, score, run time and Core damage taken, then the team table and your forms.
+-- Drawn by StatsPanel: on top the wave, score, run time and Core damage taken, then the team table (each player's
+-- account level before their name) and your forms.
 -- Opened by its button it frees the cursor (CameraController.setMenuOpen); held, it doesn't. Phone-first: the
 -- shop's size (Ui.fullScreen, LoadoutMenu.SIZE) over a backdrop that hides the HUD, the X inside its corner, the
 -- summary beside it.
@@ -11,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
@@ -86,6 +88,19 @@ function StatsView.start()
 	local stats = StatsPanel.new(body)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
+	-- `players` with each one still here named after their account level ("Lv12 Name").
+	local function withLevels(players: { StatsRules.PlayerEntry }): { StatsRules.PlayerEntry }
+		local named = {}
+		for i, entry in players do
+			local here = Players:GetPlayerByUserId(entry.userId)
+			local xp = if here then here:GetAttribute(AccountRules.ATTR.Xp) else nil
+			named[i] = if typeof(xp) == "number"
+				then { userId = entry.userId, name = `Lv{AccountRules.level(xp)} {entry.name}`, record = entry.record }
+				else entry
+		end
+		return named
+	end
+
 	local function render(snapshot: StatsRules.Snapshot)
 		local team = snapshot.team
 		local wave = state:GetAttribute(ATTR.Wave) :: number? or 0
@@ -97,7 +112,7 @@ function StatsView.start()
 				{ icon = "Clock", text = StatsRules.clock(StatsRules.elapsed(team, workspace:GetServerTimeNow())) },
 				{ icon = "Core", text = `{StatsRules.short(team.coreDamage)} Core damage taken` },
 			},
-			players = snapshot.players,
+			players = withLevels(snapshot.players),
 			team = true,
 			userId = player.UserId,
 			formsTitle = "Your forms",

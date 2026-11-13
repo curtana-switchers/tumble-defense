@@ -1,6 +1,7 @@
 --!strict
 -- Each player's account level (AccountRules) from the XP saved in their profile (Profiles, `accountXp`): mirrored
--- to clients in the player attributes AccountRules.ATTR.Xp and ATTR.Cogs when the profile loads, and raised by
+-- to clients in the player attributes AccountRules.ATTR.Xp and ATTR.Cogs (and the level in `leaderstats` for Roblox's
+-- player list) when the profile loads, and raised by
 -- `bank`, which also puts the reward track's payout for every level reached (Cogs, titles, cosmetics) in the rewards
 -- inbox to claim (RewardInbox.hold; user chose 2026-11-07). `trackPaid` in the profile is the last level held, so a
 -- level is never held twice, and a level reached but not held (e.g. a track entry added later) is held when the
@@ -31,6 +32,21 @@ local banked: { (Player, number) -> () } = {}
 local function mirror(player: Player, data: ProfileSchema.Data)
 	player:SetAttribute(AccountRules.ATTR.Xp, data.accountXp)
 	player:SetAttribute(AccountRules.ATTR.Cogs, data.cogs)
+	local stats = player:FindFirstChild("leaderstats")
+	if not stats then
+		local made = Instance.new("Folder")
+		made.Name = "leaderstats"
+		made.Parent = player
+		stats = made
+	end
+	local level = (stats :: Instance):FindFirstChild("Level") :: IntValue?
+	if not level then
+		local made = Instance.new("IntValue")
+		made.Name = "Level"
+		made.Parent = stats
+		level = made
+	end
+	(level :: IntValue).Value = (AccountRules.level(data.accountXp))
 end
 
 local function own(list: { string }, id: string?)

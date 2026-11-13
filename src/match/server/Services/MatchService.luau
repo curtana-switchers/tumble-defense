@@ -382,9 +382,10 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 			Analytics.funnel(player, "Run", session, match.wave + 1, `Wave {match.wave}`)
 		end
 	end
+	-- The wave first: clients' Phase handlers read it (MatchHud's "WAVE N CLEARED").
+	state:SetAttribute(ATTR.Wave, match.wave)
 	state:SetAttribute(ATTR.Phase, phase)
 	state:SetAttribute(ATTR.PhaseEndsAt, match.phaseEndsAt)
-	state:SetAttribute(ATTR.Wave, match.wave)
 	refreshCounts()
 	OfferService.onPhase(phase)
 end

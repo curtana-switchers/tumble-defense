@@ -18,6 +18,8 @@ LevelRules.ATTR = table.freeze({
 	Levels = "FormLevels",
 	-- "Form=stars,Form=stars", forms with a star only.
 	Stars = "FormStars",
+	-- Match: the form XP the run earned so far over all forms, times the XP multiplier (set at each wave's end).
+	RunXp = "RunFormXp",
 })
 
 -- The XP `record`'s kills and assists are worth.

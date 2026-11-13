@@ -10,7 +10,8 @@
 -- the build phase when the coming wave brings a boss (BossNext), and in combat the boss's name and HP bar while
 -- one is out, and while the team's Overclock has time left (OfferRules) its combat time left and buyer (paused
 -- outside combat). The shop opens below all that (`bottom`); other menus stay under the top bar (Ui.setTopReserve).
--- A banner announces each wave and each cleared wave. The build phase's last Config.BUILD_ALL_READY_COUNTDOWN seconds
+-- A banner announces each wave and each cleared wave, the cleared one with the run's account and form XP so far
+-- (AccountRules.ATTR.RunXp, LevelRules.ATTR.RunXp, ProgressService) under it. The build phase's last Config.BUILD_ALL_READY_COUNTDOWN seconds
 -- count down in big text over it: "Match starting in 3..." before wave 1, "Wave N starting in 3..." later (user
 -- 2026-11-07).
 -- The Menu button in the top right bar opens the match menu: Perks (key Z, PerksView), Stats (key Tab held,
@@ -23,6 +24,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local BuildController = require(script.Parent.BuildController)
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
@@ -35,6 +37,7 @@ local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local IconInfo = require(ReplicatedStorage.Shared.IconInfo)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
@@ -416,6 +419,14 @@ function MatchHud.start()
 	local bannerSub = Ui.label(banner, "Sub", nil, "Title")
 	bannerSub.Position = UDim2.fromOffset(0, 60)
 	bannerSub.Size = UDim2.new(1, 0, 0, 32)
+	-- A cleared wave's XP so far, centred under the sub line; shown while the banner is mostly opaque.
+	local bannerXp = Icons.tagList(banner, "Xp", "Heading", true)
+	bannerXp.frame.Position = UDim2.fromOffset(0, 94)
+	bannerXp.frame.Size = UDim2.fromScale(1, 0)
+	local bannerXpList = bannerXp.frame:FindFirstChildOfClass("UIListLayout") :: UIListLayout
+	bannerXpList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	bannerXpList.Padding = UDim.new(0, 18)
+	local showXp = false
 
 	-- Menus stay under the top bar while it shows.
 	Ui.setTopReserve(function()
@@ -612,11 +623,28 @@ function MatchHud.start()
 		end
 		lastCoins = coins
 	end)
+	-- Fills the XP row from the run's XP so far (none before the first wave's end, the tutorial or the range).
+	local function setXp()
+		local account, forms = player:GetAttribute(AccountRules.ATTR.RunXp), player:GetAttribute(LevelRules.ATTR.RunXp)
+		if typeof(account) ~= "number" or typeof(forms) ~= "number" then
+			bannerXp.set({})
+			return
+		end
+		bannerXp.set({
+			{ icon = "Xp", text = `Account +{math.floor(account)}`, color = COLOR.Health },
+			{ icon = "Xp", text = `Forms +{math.floor(forms)}`, color = COLOR.Health },
+		})
+	end
+	player:GetAttributeChangedSignal(AccountRules.ATTR.RunXp):Connect(setXp)
+	player:GetAttributeChangedSignal(LevelRules.ATTR.RunXp):Connect(setXp)
+	setXp()
+
 	state:GetAttributeChangedSignal(ATTR.Phase):Connect(function()
 		local phase = state:GetAttribute(ATTR.Phase)
 		local wave, waveCount = number(state, ATTR.Wave), number(state, ATTR.WaveCount)
 		local wasBuyIn = lastPhase == "BuyIn"
 		lastPhase = phase
+		showXp = false
 		if phase == "Build" and wasBuyIn then
 			local by = state:GetAttribute(ATTR.BuyInBy)
 			banner.Text = "SECOND CHANCE"
@@ -641,6 +669,7 @@ function MatchHud.start()
 				then "Build phase · A boss is coming!"
 				elseif state:GetAttribute(ATTR.NewLane) then "Build phase · A new enemy path is opening!"
 				else "Build phase"
+			showXp = true
 			Sounds.play("WaveCleared")
 		else
 			return
@@ -656,6 +685,7 @@ function MatchHud.start()
 		banner.Text = "THE CRYSTAL SHATTERED"
 		banner.TextColor3 = COLOR.Combat
 		bannerSub.Text = "More enemy paths open next wave!"
+		showXp = false
 		Sounds.play("BossWarn")
 		bannerAt = os.clock()
 	end)
@@ -824,6 +854,7 @@ function MatchHud.start()
 		banner.TextStrokeTransparency = 0.35 + 0.65 * fade
 		bannerSub.TextTransparency = fade
 		bannerSub.TextStrokeTransparency = 0.35 + 0.65 * fade
+		bannerXp.frame.Visible = showXp and fade < 0.6
 
 		local voteEndsAt = number(state, ATTR.SurrenderEndsAt)
 		local voting = voteEndsAt > 0

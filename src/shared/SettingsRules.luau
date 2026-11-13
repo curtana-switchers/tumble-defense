@@ -25,7 +25,7 @@ SettingsRules.LIST = table.freeze({
 	{ id = "DamageNumbers", text = "Damage numbers", options = ON_OFF, default = "On" },
 	{ id = "RouteGhosts", text = "Route ghosts", options = ON_OFF, default = "On" },
 	{ id = "Detail", text = "Detail", options = { "Auto", "Low", "High" }, default = "Auto" },
-	{ id = "Titles", text = "Titles over heads", options = ON_OFF, default = "On" },
+	{ id = "Titles", text = "Head tags", options = ON_OFF, default = "On" },
 	{ id = "Blur", text = "Menu blur", options = ON_OFF, default = "On" },
 	{ id = "KeyHints", text = "Key hints", options = ON_OFF, default = "On", keyboard = true },
 } :: { Setting })

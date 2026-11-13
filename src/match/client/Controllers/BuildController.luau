@@ -65,6 +65,7 @@ local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
+local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
@@ -607,7 +608,8 @@ function BuildController.start()
 	cardState.frame.Size = UDim2.fromOffset(BAR_WIDTH - CARD_TITLE_WIDTH - 2 * Ui.PAD, 0)
 	local stateList = cardState.frame:FindFirstChildOfClass("UIListLayout") :: UIListLayout
 	stateList.HorizontalAlignment = Enum.HorizontalAlignment.Right
-	-- Its tier and own match stats (StatsService): kills and damage.
+	-- Its tier, its owner's level and mastery stars in its form (FormLevels), and its own match stats
+	-- (StatsService): kills and damage.
 	local cardStats = Icons.tagList(card, "Stats", "Small", true)
 	cardStats.frame.Position = UDim2.fromOffset(Ui.PAD, 34)
 	cardStats.frame.Size = UDim2.new(1, -2 * Ui.PAD, 0, 0)
@@ -1036,6 +1038,16 @@ function BuildController.start()
 		local tags: { Icons.TagRow } = {}
 		if upgradable then
 			table.insert(tags, { icon = "Tier", text = `{tier}/{UpgradeRules.MAX_TIER}`, color = COLOR.Brass })
+		end
+		local ownerId = defense:GetAttribute(ATTR.Owner)
+		local placer = if typeof(ownerId) == "number" then Players:GetPlayerByUserId(ownerId) else nil
+		if placer then
+			local formLevel = LevelRules.decode(placer:GetAttribute(LevelRules.ATTR.Levels))[id] or 0
+			local stars = LevelRules.decodeStars(placer:GetAttribute(LevelRules.ATTR.Stars))[id] or 0
+			table.insert(tags, { icon = "Level", text = tostring(formLevel), color = COLOR.Brass })
+			if stars > 0 then
+				table.insert(tags, { icon = "Star", text = tostring(stars), color = COLOR.Coin })
+			end
 		end
 		table.insert(tags, { icon = "Skull", text = tostring(kills), color = COLOR.Brass })
 		table.insert(tags, { icon = "Damage", text = StatsRules.short(damage), color = COLOR.Brass })

@@ -247,10 +247,29 @@ function ProgressService.levelNow(player: Player): boolean
 	return gain ~= nil
 end
 
--- A wave was cleared with `players` in the match.
+-- The form XP `player`'s run earned so far over all forms, times xpMultiplier (not yet banked or not).
+local function formXpSoFar(player: Player): number
+	local record = StatsService.record(player.UserId)
+	if not record then
+		return 0
+	end
+	local xp = 0
+	for _, formRecord in record.forms do
+		xp += LevelRules.xp(formRecord)
+	end
+	return xp * xpMultiplier(player)
+end
+
+-- A wave was cleared with `players` in the match. Shows each the run's XP so far (AccountRules.ATTR.RunXp,
+-- LevelRules.ATTR.RunXp) for the wave's end banner.
 function ProgressService.waveCleared(players: { Player })
 	for _, player in players do
-		cleared[player.UserId] = (cleared[player.UserId] or 0) + 1
+		local waves = (cleared[player.UserId] or 0) + 1
+		cleared[player.UserId] = waves
+		if enabled and not tutorial then
+			player:SetAttribute(LevelRules.ATTR.RunXp, formXpSoFar(player))
+			player:SetAttribute(AccountRules.ATTR.RunXp, AccountRules.waveXp(waves))
+		end
 	end
 end
 
