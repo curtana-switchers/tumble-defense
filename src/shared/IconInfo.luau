@@ -15,6 +15,8 @@ local INFO: { [string]: Info } = {
 	Ricochet = { name = "Ricochet", text = "Towers whose shots fly through enemies and bounce off walls" },
 	Barricade = { name = "Barricade", text = "Blocks the way; enemies walk around it" },
 	Mechanical = { name = "Mechanical", text = "Contraptions: wheels, crushers and machines" },
+	Support = { name = "Support", text = "Auras that heal you or boost the defenses and coins near them" },
+	Summoning = { name = "Summoning", text = "Gnomes that fight for you and decoys that draw enemies off" },
 	-- Stats.
 	Damage = { name = "Damage", text = "Damage per hit, or damage dealt" },
 	Clock = { name = "Time", text = "Cooldown between hits (less is faster), time left, or how long" },

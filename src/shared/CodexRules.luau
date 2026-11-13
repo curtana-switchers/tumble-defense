@@ -72,7 +72,8 @@ local STATUS_GROUPS = {
 }
 
 -- Trap families in the Codex's order.
-local FAMILIES = { "Kinetic", "Elemental", "Rune", "Sentry", "Ricochet", "Mechanical", "Barricade" }
+local FAMILIES =
+	{ "Kinetic", "Elemental", "Rune", "Sentry", "Ricochet", "Mechanical", "Barricade", "Support", "Summoning" }
 
 local groups: { Group } = {}
 table.insert(groups, { title = "BESTIARY", tab = "Enemies", ids = ENEMY_ORDER })

@@ -58,7 +58,17 @@ local ICONS: { Group } = {
 	{ title = "MONEY", icons = { "Coin", "Cog" } },
 	{
 		title = "TRAP FAMILIES",
-		icons = { "Kinetic", "Elemental", "Rune", "Sentry", "Ricochet", "Barricade", "Mechanical" },
+		icons = {
+			"Kinetic",
+			"Elemental",
+			"Rune",
+			"Sentry",
+			"Ricochet",
+			"Barricade",
+			"Mechanical",
+			"Support",
+			"Summoning",
+		},
 	},
 	{
 		title = "STATS",

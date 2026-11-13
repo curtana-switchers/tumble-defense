@@ -54,6 +54,8 @@ export type Kind =
 	| "Ricochet"
 	| "Barricade"
 	| "Mechanical"
+	| "Support"
+	| "Summoning"
 	| "Place"
 	| "Swap"
 	| "Preview"
@@ -187,6 +189,9 @@ local STONE = Color3.fromRGB(160, 156, 150)
 local PLANK = Color3.fromRGB(196, 140, 84)
 local POST = Color3.fromRGB(96, 60, 34)
 local FLAME_CORE = Color3.fromRGB(255, 226, 120)
+local GNOME_HAT = Color3.fromRGB(214, 62, 52)
+local GNOME_SKIN = Color3.fromRGB(240, 192, 150)
+local GNOME_NOSE = Color3.fromRGB(226, 140, 120)
 
 local function circle(x: number, y: number, d: number, color: Color3): Shape
 	return s(x, y, d, d, color, 0.5)
@@ -657,6 +662,30 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			s(0.61, 0.86, 0.2, 0.09, STEEL, 0.2),
 		},
 		details = { circle(0.33, 0.28, 0.16, COLOR.Ink), circle(0.67, 0.28, 0.16, COLOR.Ink) },
+	},
+	-- Support: a blue banner hung from a brass rod, a cream plus on it (auras that help what stands near).
+	Support = {
+		filled = {
+			s(0.5, 0.48, 0.6, 0.66, COLOR.Blue, 0.06),
+			s(0.35, 0.8, 0.21, 0.21, COLOR.Blue, 0.05, 45),
+			s(0.65, 0.8, 0.21, 0.21, COLOR.Blue, 0.05, 45),
+			s(0.5, 0.13, 0.82, 0.09, COLOR.Brass, 0.5),
+			circle(0.11, 0.13, 0.14, COLOR.Brass),
+			circle(0.89, 0.13, 0.14, COLOR.Brass),
+		},
+		details = { s(0.5, 0.47, 0.36, 0.12, COLOR.Cream, 0.3), s(0.5, 0.47, 0.12, 0.36, COLOR.Cream, 0.3) },
+	},
+	-- Summoning: a gnome's head, red pointed hat and cream beard (sends out helpers and decoys).
+	Summoning = {
+		filled = {
+			s(0.5, 0.4, 0.44, 0.44, GNOME_HAT, 0.08, 45),
+			circle(0.5, 0.54, 0.36, GNOME_SKIN),
+			s(0.5, 0.4, 0.68, 0.12, GNOME_HAT, 0.5),
+			circle(0.5, 0.73, 0.44, COLOR.Cream),
+			s(0.5, 0.62, 0.48, 0.14, COLOR.Cream, 0.5),
+			circle(0.5, 0.57, 0.15, GNOME_NOSE),
+		},
+		details = { circle(0.39, 0.5, 0.07, COLOR.Ink), circle(0.61, 0.5, 0.07, COLOR.Ink) },
 	},
 	-- The shop. Place: a hammer (what a trap costs to place).
 	Place = {
