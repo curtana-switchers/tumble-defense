@@ -26,30 +26,24 @@ Open tasks carry no number, so they can be added or moved freely. A task gets it
 - Storm Cloud rework (user 2026-11-03): its flashing isn't liked and it doesn't read as a trap; new look ideas together when it's picked up.
 - Prestige / New Game+ (user 2026-11-11, undecided): players restart their progress for titles and cosmetics.
 - A VIP room on each map (user 2026-11-11, undecided).
+- A Cog sink (maybe a lobby gamble) once Cogs pile up (from M5's plan).
 
 ## After launch (user 2026-11-12)
 - **Versus**, only if player counts can fill its queues: the design stays in DESIGN (Players and modes). Cut from M7 because it needs many players queued at once, is unfair with form levels and threads unless normalized, doubles enemies per server (a 6v6 late wave is about 260, phones handle 130) and is at least a milestone of work. The weekly Challenge and Endless leaderboards give competition meanwhile.
 - **Subscription**, if the experience qualifies: monthly value such as the VIP daily chest (M8) and a monthly cosmetic.
 - **New maps** toward 12 (3 groups of 4) are the first content to add once M6's stages are in, at a steady pace: 100 hours on 4 maps will feel repetitive.
 
-## M5: Maps and runs
-Planned 2026-11-05 (user: lobby first; the whole roster, traps and weapons; difficulty tiers and maps per run decided at their tasks). Every new form comes with its icon, Codex entry, unlock and shop entry, threads it fits and TTK rows. Later: a Cog sink (maybe a lobby gamble) once Cogs pile up.
-- [ ] 🎮 User playtest of M5: merged into the combined M5 + M6 checkpoint at the end of M6 (user 2026-11-13).
-
 ## M6: Difficulty stages and map groups (user 2026-11-11, replaces Easy/Normal/Hard; planned 2026-11-12)
 Stages first, then the new maps' features, then the long-play goals, Endless last. Map groups: 12 maps in 3 groups of 4 (easy: 1 lane; normal: several; hard: larger, with sub-cores). M6 has the new easy map, Castle Keep and Night Market as normal maps and Cathedral Gardens as the hard map (user 2026-11-12); the rest come After launch.
-- [ ] 🎮 Combined playtest of M5 and M6, then tag (user 2026-11-13: merges the M5 playtest, the stages checkpoint and the M6 playtest). Already fine 2026-11-12: stage ramps, the harder retry, surrender, match pads, the pad card, unlocks, the next stage offer, emblems. Still to play:
-  - Stages: rounds and bosses, stage 4+ Dares, coins, the stage banners and dais trim (0.6.8.0). Stages 7-10 (0.6.16.0): a full stage 10 run with levelled forms; hard but winnable, do 7-9 step up from 6? Kill pay retune (0.6.19.0: stages 4 and 6-10 pay fewer kill coins, stage 10 x0.5; picked Dares' coins lower on hard stages, 0.6.20.0): still winnable?
-  - Maps: Millbrook Farm, the new easy map (0.6.9.0). Cathedral's sub-core (0.6.11.1-0.6.11.2: a crystal on a pedestal between hedges before the narrowed South Door; hold it or let it fall; does it read, are its HP, coins and extra enemies fair).
-  - Building: Stone Wall and Canopy (0.6.11.0: G cycles the Barricade tile; wall and ceiling traps on them; looks, height, costs). Trap rentals at the trap's own cost (100-260). Traps across floor seams (0.5.79.0). Selling a mount with traps on it asks, then sells them all (0.6.20.0).
-  - Combat: the melee shield (0.6.12.0: is 40 enough, does the bar over the HP read).
-  - Progress on show: "Lv" over heads, in the lobby player list and Tab table, the trap card's level and ★, the XP row under "WAVE N CLEARED" (0.6.13.0); "Account +N" on the wave banner is what a loss would bank, hidden under 3 waves (0.6.20.0); tiered achievements in [K] on a phone, names, goals, the 16 new titles (0.6.14.0); Codex discovery (0.6.15.0: Enemies and Forms tabs' silhouettes and models, brass find toasts mid-run, the "Win a run with a kill by X" daily goal).
-  - Weekly Challenge (0.6.17.0): the Modes wing's pad behind the spawn, its card on a phone, a run with the preset at level 5; are stages 3-7, 2 extra Dares and 400 Cogs + 300 XP right; is no Second Chance or Robux boosts fair.
-  - Endless (0.6.18.0, live only: Studio can't teleport between legs): the violet pad and its card on a phone, a run over 2+ maps; does the next map's load feel OK, do coins, threads and Dares arrive; are 8-wave legs, 2,500 starting coins and the stage climb fair; the Endless board tab; the Endless button after a stage 10 win.
-  - Lobby: the goblins (0.5.78.0); the two-sided Testing Range with its free shop (0.5.80.0).
-  - With a friend: selling a trap a teammate upgraded (the refund split); the Testing Range with 2+ players.
-  - On a new account after publishing: the tutorial pick (0.5.14.6).
-- [ ] Summoning and Support family icons (the icon language: both families show their name for want of one), then their 6 traps (Gnome Hut, Decoy Dummy, Healing Flower, War Banner, Bounty Board, Mana Crystal) into the Codex's Forms tab (CodexRules.FAMILIES asserts an icon per family): 82 entries; Armsmaster stays with those who have it. From the 0.6.19.0 code review; after the combined playtest, its look checked at M7's playtest.
+- [ ] Summoning and Support family icons (the icon language: both families show their name for want of one), then their 6 traps (Gnome Hut, Decoy Dummy, Healing Flower, War Banner, Bounty Board, Mana Crystal) into the Codex's Forms tab (CodexRules.FAMILIES asserts an icon per family): 82 entries; Armsmaster stays with those who have it. From the 0.6.19.0 code review; its look checked at the 2026-11-13 notes' check.
+- [ ] Leave a match any time (2026-11-13 checkpoint: a refused surrender traps you): a Leave button beside Surrender, one confirm, back to the lobby; it counts as leaving the run (banks its waves' account XP, 0.6.20.0) and the team plays on.
+- [ ] Map spokes by group (2026-11-13 checkpoint): Map1 is "EASY MAPS", Map2 "NORMAL MAPS", Map3 "HARD MAPS" (banner titles, signs), and each map's pad moves to its group's spoke (Config.MAP_GROUPS: Millbrook Farm easy; Castle Keep, Night Market normal; Cathedral Gardens hard); empty slots stay locked.
+- [ ] Codex find toast above the loadout bar, clear of its text (2026-11-13 checkpoint: mid-screen it blocks the fight); error toasts stay in the middle. Check 640x360.
+- [ ] Mending on bosses (2026-11-13 checkpoint: can auras make an enemy unkillable?): same-kind auras don't stack (the strongest counts) and the others don't touch damage, but Mending heals 6% of max HP a second to any enemy near, a boss too (a Siege Troll gets 150+ HP/s). Default: bosses and Minis heal at (1 - ccResist) of it (Troll 1.5%/s), and no enemy heals above a cap per second; check a Mending pack round a stage 10 boss on the TTK tables.
+- [ ] Storm Cloud 2x2 (2026-11-13 checkpoint; it is 1x1 now): size 2 on the ceiling grid, its rain area, reach and price retuned on the TTK rows, its icon and Codex entry as they are; ask whether to take the Ideas' Storm Cloud rework (its look) along.
+- [ ] Testing Range for development only (user 2026-11-13: a friend found it overwhelming and confusing): its pad shows only in Studio and private test servers; the Testing Range pass leaves the store plan (DESIGN Passes, M8); Training mode's pad gone with it. Claude keeps using it for balance.
+- [ ] Practice Yard (user 2026-11-13, replaces the Weapon Yard): stairs from the spoke down into an underground room, sized to hold everything: the weapon dummies, and a short lane of walking goblin dummies where you place traps from your own loadout for free (floor, wall and ceiling cells), with a reset. Simple, no menus beyond the trap bar; ask before the layout if it needs a choice.
+- [ ] 🎮 User check of the 2026-11-13 notes, then tag
 
 ## M7: New-player experience (to be planned; user 2026-11-12, replaces Versus, which moved After launch)
 Rebuild the tutorial match (DESIGN: Saved progression, Tutorial match). Goals from the user:
