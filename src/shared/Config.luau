@@ -2985,7 +2985,17 @@ Config.TITLES = table.freeze({
 	-- Season 1's tracks (Config.SEASONS).
 	QuietKeeper = "Quiet Keeper",
 	Hushbringer = "Hushbringer",
+	-- A whole Codex tab found (Config.CODEX, 2026-11-12).
+	MonsterHunter = "Monster Hunter",
+	Hexmaster = "Hexmaster",
+	Armsmaster = "Armsmaster",
 } :: { [string]: string })
+-- Codex discovery (CodexRules, user 2026-11-12): each entry found pays `cogs` once; finding a whole tab earns its
+-- title (TitleIds). Provisional (flagged on the economy rerun task).
+Config.CODEX = table.freeze({
+	cogs = 25,
+	titles = table.freeze({ Enemies = "MonsterHunter", Statuses = "Hexmaster", Forms = "Armsmaster" }) :: { [string]: string },
+})
 -- The equipped title over a player's head (Common.Titles): its height above the head's middle and its size in
 -- studs, and how far away it still shows.
 Config.TITLE_TAG = table.freeze({ height = 3.4, width = 8, tall = 0.8, range = 80 })
@@ -3886,6 +3896,8 @@ Config.RUN_COGS = table.freeze({ wave = 5, win = 50, loss = 25 })
 -- week's streak pays 450 Cogs.
 Config.DAILY = table.freeze({
 	goals = 3,
+	-- What the day's form goal (DailyRules.formGoal: win a run with a kill by a form) pays (user 2026-11-12).
+	formGoal = table.freeze({ cogs = 70, xp = 140 }),
 	helper = table.freeze({ cogs = 15, xp = 25, perDay = 5 }),
 	streak = table.freeze({
 		table.freeze({ cogs = 25, xp = 50 }),

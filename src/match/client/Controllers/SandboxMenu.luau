@@ -26,7 +26,7 @@ local RunService = game:GetService("RunService")
 
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
-local EnemyLook = require(script.Parent.Parent.EnemyLook)
+local EnemyLook = require(ReplicatedStorage.Shared.EnemyLook)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)

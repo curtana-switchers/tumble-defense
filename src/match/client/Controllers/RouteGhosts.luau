@@ -9,7 +9,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyAnimator = require(script.Parent.Parent.EnemyAnimator)
-local EnemyLook = require(script.Parent.Parent.EnemyLook)
+local EnemyLook = require(ReplicatedStorage.Shared.EnemyLook)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)

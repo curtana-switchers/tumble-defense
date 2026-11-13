@@ -90,6 +90,8 @@ export type Data = {
 	-- The tutorial match (TutorialRules, Common.TutorialFlag): 0 = not played (the lobby sends them to it), 1 =
 	-- finished or skipped, 2 = their first match after it is done (the end screen's offer to replay it is used up).
 	tutorial: number,
+	-- Codex entries found (Common.Codex, CodexRules keys), first found first.
+	codex: { string },
 }
 
 local ProfileSchema = {}
@@ -135,6 +137,7 @@ function ProfileSchema.template(): Data
 		rewards = RewardRules.empty(),
 		maps = {},
 		tutorial = 0,
+		codex = {},
 	}
 end
 

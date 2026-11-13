@@ -1,16 +1,28 @@
 --!strict
 -- Client only, used by both places (the match opens it from its menu): the Codex, what every icon means (names
--- and lines from IconInfo, as the tooltips). Four tabs in the header row left of the X: Icons (money, families,
+-- and lines from IconInfo, as the tooltips). Five tabs in the header row left of the X: Icons (money, families,
 -- stats, perk conditions, shop, match, progress, match stats, perks, menus), Statuses (all 17, by what they do),
--- Enemies (traits and kinds) and Strategies (how to beat each kind of enemy); each a scrolling list of groups of entries in two columns, each an icon, its
--- name and a line. The shop's size (Ui.fullScreen, LoadoutMenu.SIZE) over a backdrop, the X inside its corner.
+-- Enemies (the bestiary, traits and kinds), Forms (every weapon and trap) and Strategies (how to beat each kind of
+-- enemy); each a scrolling list of groups of entries in two columns, each an icon, its name and a line. The
+-- bestiary, statuses and forms are found by playing (CodexRules, the local player's CodexRules.ATTR.Found): until
+-- then an entry reads "???" with a hint and its Cogs, an enemy or form as a dark silhouette, a status as a lock;
+-- each such group's title counts its finds. Enemies and forms show their models (EnemyLook, Thumbnail), built the
+-- first time their tab shows; holding a found form reads it in words (IconTips). The shop's size (Ui.fullScreen,
+-- LoadoutMenu.SIZE) over a backdrop, the X inside its corner.
 local Players = game:GetService("Players")
 
+local BuildRules = require(script.Parent.BuildRules)
+local CodexRules = require(script.Parent.CodexRules)
+local Config = require(script.Parent.Config)
+local EnemyLook = require(script.Parent.EnemyLook)
 local IconInfo = require(script.Parent.IconInfo)
 local Icons = require(script.Parent.Icons)
 local LoadoutMenu = require(script.Parent.LoadoutMenu)
 local Sounds = require(script.Parent.Sounds)
+local Thumbnail = require(script.Parent.Thumbnail)
+local Types = require(script.Parent.Types)
 local Ui = require(script.Parent.Ui)
+local WeaponRules = require(script.Parent.WeaponRules)
 
 export type Options = {
 	-- The Codex opened or closed (the match frees the cursor while it's open).
@@ -19,8 +31,9 @@ export type Options = {
 
 -- `icon`: an Icons kind.
 type Entry = { icon: string, name: string, text: string }
--- `icons` take their names and lines from IconInfo; a strategy's `entries` carry their own.
-type Group = { title: string, icons: { string }, entries: { Entry }? }
+-- `icons` take their names and lines from IconInfo; a strategy's `entries` carry their own; a `codex` group's
+-- entries are found by playing.
+type Group = { title: string, icons: { string }, entries: { Entry }?, codex: CodexRules.Group? }
 
 local COLOR = Ui.COLOR
 -- Over the match menu (7), under the confirm box.
@@ -28,7 +41,17 @@ local ORDER = 9
 local GROUP_HEIGHT = 22
 local ENTRY_HEIGHT = 58
 local ICON = 36
-local TAB_WIDTH = 116
+-- An enemy's or form's picture.
+local PICTURE = 50
+local TAB_WIDTH = 100
+-- How a not yet found entry asks to be found, by tab.
+local HINTS: { [string]: string } = {
+	Enemies = "Meet it in a run",
+	Statuses = "Cause it in a run",
+	Forms = "Use it in a run",
+}
+-- The way an enemy's picture looks at it (as the range's spawner).
+local ENEMY_LOOK = Vector3.new(0.45, 0.3, -1).Unit
 
 -- Each group's icons, their names and lines from IconInfo.
 local ICONS: { Group } = {
@@ -89,17 +112,27 @@ local ICONS: { Group } = {
 	},
 }
 
-local STATUSES: { Group } = {
-	{ title = "HELD", icons = { "Frozen", "Electrocuted", "Shocked", "Rooted", "Staggered" } },
-	{ title = "HURT OVER TIME", icons = { "Burning", "Bruised", "Scalded" } },
-	{ title = "SLOWED", icons = { "Chilled", "Slowed", "Tarred" } },
-	{ title = "WEAKENED", icons = { "Rusted", "Exposed", "Weakened", "Hushed", "Wet", "Slippery" } },
-}
+-- `tab`'s groups found by playing (CodexRules.GROUPS).
+local function codexGroups(tab: CodexRules.Tab): { Group }
+	local list: { Group } = {}
+	for _, group in CodexRules.GROUPS do
+		if group.tab == tab then
+			table.insert(list, { title = group.title, icons = {}, codex = group })
+		end
+	end
+	return list
+end
 
-local ENEMIES: { Group } = {
-	{ title = "TRAITS", icons = { "Elite", "Boss", "Armor", "Aura", "Marked", "Bounty" } },
-	{ title = "KINDS", icons = { "Skull", "Caster", "Ranged", "Flying", "Big", "Airborne", "LowHp" } },
-}
+local STATUSES = codexGroups("Statuses")
+
+local ENEMIES = codexGroups("Enemies")
+table.insert(ENEMIES, { title = "TRAITS", icons = { "Elite", "Boss", "Armor", "Aura", "Marked", "Bounty" } })
+table.insert(
+	ENEMIES,
+	{ title = "KINDS", icons = { "Skull", "Caster", "Ranged", "Flying", "Big", "Airborne", "LowHp" } }
+)
+
+local FORMS = codexGroups("Forms")
 
 -- What beats each kind of enemy: its icon, what it is, and a two-line answer.
 local STRATEGIES: { Group } = {
@@ -197,6 +230,7 @@ local TABS: { { name: string, groups: { Group } } } = {
 	{ name = "Icons", groups = ICONS },
 	{ name = "Statuses", groups = STATUSES },
 	{ name = "Enemies", groups = ENEMIES },
+	{ name = "Forms", groups = FORMS },
 	{ name = "Strategies", groups = STRATEGIES },
 }
 
@@ -212,13 +246,19 @@ local function entryOf(kind: string): Entry
 	return { icon = kind, name = IconInfo.name(kind), text = if info then info.text else "" }
 end
 
--- Every entry the Codex lists (tests: each icon has a drawing and a meaning).
+-- Every icon entry the Codex lists, statuses included (tests: each icon has a drawing and a meaning).
 function CodexMenu.entries(): { Entry }
 	local all = {}
 	for _, tab in TABS do
 		for _, group in tab.groups do
 			for _, kind in group.icons do
 				table.insert(all, entryOf(kind))
+			end
+			local codex = group.codex
+			if codex and codex.tab == "Statuses" then
+				for _, id in codex.ids do
+					table.insert(all, entryOf(id))
+				end
 			end
 			local own: { Entry } = group.entries or {}
 			for _, entry in own do
@@ -229,30 +269,121 @@ function CodexMenu.entries(): { Entry }
 	return all
 end
 
--- One entry: its icon, name and line, on a light wood tile.
-local function makeEntry(list: Instance, entry: Entry): Frame
+-- An entry's light wood tile, named `name`.
+local function makeTile(list: Instance, name: string): Frame
 	local frame = Instance.new("Frame")
-	frame.Name = entry.name
+	frame.Name = name
 	frame.BackgroundColor3 = COLOR.WoodLight
 	frame.BackgroundTransparency = 0.3
 	frame.BorderSizePixel = 0
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 8)
 	corner.Parent = frame
-	local icon = Icons.make(frame, entry.icon :: any, ICON)
-	icon.Position = UDim2.new(0, Ui.PAD + ICON / 2, 0.5, 0)
-	local textX = ICON + 2 * Ui.PAD
-	local name = Ui.label(frame, "Name", entry.name, "Body")
+	frame.Parent = list
+	return frame
+end
+
+-- An entry's name and line labels, their left edge at `textX`.
+local function makeText(frame: Frame, textX: number): (TextLabel, TextLabel)
+	local name = Ui.label(frame, "Name", "", "Body")
 	name.Position = UDim2.fromOffset(textX, 4)
 	name.Size = UDim2.new(1, -textX - Ui.PAD, 0, 20)
 	name.TextXAlignment = Enum.TextXAlignment.Left
-	local text = Ui.label(frame, "Text", entry.text, "Small")
+	local text = Ui.label(frame, "Text", "", "Small")
 	text.Position = UDim2.fromOffset(textX, 24)
 	text.Size = UDim2.new(1, -textX - Ui.PAD, 0, ENTRY_HEIGHT - 28)
 	text.TextXAlignment = Enum.TextXAlignment.Left
 	text.TextYAlignment = Enum.TextYAlignment.Top
-	frame.Parent = list
+	return name, text
+end
+
+-- One entry: its icon, name and line, on a light wood tile.
+local function makeEntry(list: Instance, entry: Entry): Frame
+	local frame = makeTile(list, entry.name)
+	local icon = Icons.make(frame, entry.icon :: any, ICON)
+	icon.Position = UDim2.new(0, Ui.PAD + ICON / 2, 0.5, 0)
+	local name, text = makeText(frame, ICON + 2 * Ui.PAD)
+	name.Text = entry.name
+	text.Text = entry.text
 	return frame
+end
+
+-- A found form's line: a trap's family and surfaces, or a weapon's kind.
+local function formLine(id: string): string
+	local defense = (Config.DEFENSES :: any)[id] :: Types.DefenseStats?
+	if defense then
+		return `{IconInfo.name(defense.family)} trap, on the {BuildRules.surfaceText(defense)}. Hold for more`
+	end
+	return `{if WeaponRules.isMelee(id) then "Melee" else "Ranged"} weapon. Hold for more`
+end
+
+-- A Codex entry found by playing: `paint` shows it found or as "???", building its picture the first time.
+type CodexEntry = { frame: Frame, key: string, paint: (found: boolean) -> () }
+
+local function makeCodexEntry(list: Instance, tab: CodexRules.Tab, id: string): CodexEntry
+	local key = CodexRules.key(tab, id)
+	local frame = makeTile(list, key)
+	local size = if tab == "Statuses" then ICON else PICTURE
+	local holder = Instance.new("Frame")
+	holder.Name = "Picture"
+	holder.BackgroundTransparency = 1
+	holder.AnchorPoint = Vector2.new(0, 0.5)
+	holder.Position = UDim2.new(0, Ui.PAD, 0.5, 0)
+	holder.Size = UDim2.fromOffset(size, size)
+	holder.Parent = frame
+	local name, text = makeText(frame, size + 2 * Ui.PAD)
+	local reward = Icons.tag(frame, "Reward", "Small")
+	reward.frame.AnchorPoint = Vector2.new(1, 0)
+	reward.frame.Position = UDim2.new(1, -Ui.PAD, 0, 4)
+	reward.set("Cog", `+{Config.CODEX.cogs}`)
+	reward.label.TextColor3 = COLOR.Brass
+	local view: ViewportFrame? = nil
+	local icon: Frame? = nil
+	local shown: boolean? = nil
+	local function paint(found: boolean)
+		if tab ~= "Statuses" and not view then
+			local made = Thumbnail.new(holder)
+			made.Size = UDim2.fromScale(1, 1)
+			if tab == "Enemies" then
+				local kind: Types.EnemyKind = CodexRules.ENEMY_KINDS[id] :: any
+				local stats = Config.ENEMIES[kind]
+				local spell = stats.spells and (Config.SPELLS :: any)[stats.spells[1]] :: Types.SpellStats?
+				Thumbnail.showModel(made, EnemyLook.build(kind, kind, stats, spell and spell.color).model, ENEMY_LOOK)
+			else
+				Thumbnail.show(made, id)
+			end
+			view = made
+		end
+		if found == shown then
+			return
+		end
+		shown = found
+		if tab == "Statuses" then
+			if icon then
+				icon:Destroy()
+			end
+			local made = Icons.make(holder, (if found then id else "Lock") :: any, ICON)
+			made.Position = UDim2.fromScale(0.5, 0.5)
+			icon = made
+		elseif view then
+			view.ImageColor3 = if found then Color3.new(1, 1, 1) else Color3.new(0, 0, 0)
+			view.ImageTransparency = if found then 0 else 0.35
+		end
+		if found then
+			name.Text = CodexRules.name(key)
+			text.Text = if tab == "Enemies"
+				then CodexRules.ENEMIES[id].text
+				elseif tab == "Forms" then formLine(id)
+				else entryOf(id).text
+		else
+			name.Text = "???"
+			text.Text = HINTS[tab]
+		end
+		name.TextColor3 = if found then COLOR.Cream else COLOR.Brass
+		reward.frame.Visible = not found
+		frame:SetAttribute("Form", if found and tab == "Forms" then id else nil)
+	end
+	return { frame = frame, key = key, paint = paint }
 end
 
 -- Builds the Codex, closed. Call once.
@@ -267,16 +398,25 @@ function CodexMenu.start(options: Options?)
 		CodexMenu.setOpen(false)
 	end)
 
-	-- Per tab: its button, list, group titles and entries.
-	type TabView = { button: TextButton, list: ScrollingFrame, titles: { TextLabel }, entries: { { Frame } } }
+	-- Per tab: its button, list, group titles and entries, and its groups found by playing (by group index) with
+	-- their entries.
+	type TabView = {
+		button: TextButton,
+		list: ScrollingFrame,
+		titles: { TextLabel },
+		entries: { { Frame } },
+		codex: { [number]: { group: CodexRules.Group, entries: { CodexEntry } } },
+	}
 	local views: { TabView } = {}
+	local current = 1
+	local player = Players.LocalPlayer
 	for at, tab in TABS do
 		local button = Ui.button(panel, tab.name, tab.name)
 		button.Position = UDim2.fromOffset(Ui.PAD + (at - 1) * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
 		button.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 		local list = Ui.scroller(panel, `{tab.name}List`)
 		list.Position = UDim2.fromOffset(0, Ui.TAB_HEADER)
-		local view: TabView = { button = button, list = list, titles = {}, entries = {} }
+		local view: TabView = { button = button, list = list, titles = {}, entries = {}, codex = {} }
 		for index, group in tab.groups do
 			local title = Ui.label(list, `Group{index}`, group.title, "Small")
 			title.TextXAlignment = Enum.TextXAlignment.Left
@@ -290,17 +430,56 @@ function CodexMenu.start(options: Options?)
 			for _, entry in own do
 				table.insert(view.entries[index], makeEntry(list, entry))
 			end
+			local codex = group.codex
+			if codex then
+				local found = { group = codex, entries = {} }
+				for _, id in codex.ids do
+					local entry = makeCodexEntry(list, codex.tab, id)
+					table.insert(found.entries, entry)
+					table.insert(view.entries[index], entry.frame)
+				end
+				view.codex[index] = found
+			end
 		end
 		button.Activated:Connect(function()
 			showTab(at)
 		end)
 		views[at] = view
 	end
+
+	-- Paints the shown tab's found-by-playing entries and their groups' counts (only the shown tab's, so its
+	-- models are built the first time it shows).
+	local function refresh()
+		local view = views[current]
+		if not view or next(view.codex) == nil then
+			return
+		end
+		local found = CodexRules.decode(player:GetAttribute(CodexRules.ATTR.Found))
+		for index, codex in view.codex do
+			local have = 0
+			for _, entry in codex.entries do
+				local isFound = table.find(found, entry.key) ~= nil
+				have += if isFound then 1 else 0
+				entry.paint(isFound)
+			end
+			view.titles[index].Text = `{codex.group.title}   {have}/{#codex.entries}`
+		end
+	end
+	player:GetAttributeChangedSignal(CodexRules.ATTR.Found):Connect(function()
+		if screen.Enabled then
+			refresh()
+		end
+	end)
+
 	showTab = function(index: number)
+		current = index
 		for at, view in views do
 			view.list.Visible = at == index
 			view.list.CanvasPosition = Vector2.zero
 			Ui.highlight(view.button, at == index)
+		end
+		if screen.Enabled then
+			refresh()
 		end
 	end
 	showTab(1)

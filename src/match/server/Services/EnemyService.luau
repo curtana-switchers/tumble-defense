@@ -48,7 +48,7 @@
 -- also Marks it and readies a damage bonus that the next defense hit uses up (`takeKillbox`).
 -- In Studio, ServerStorage.DebugKnockEnemy (BindableEvent: enemy Folder, velocity) knocks an enemy and
 -- ServerStorage.DebugHitEnemy (enemy Folder, amount, element, and optionally a UserId and form to credit) hits
--- one, ServerStorage.DebugStatusEnemy (enemy Folder, status) adds a stack of a status and
+-- one, ServerStorage.DebugStatusEnemy (enemy Folder, status, userId?, form?) adds a stack of a status and
 -- ServerStorage.DebugSpawnEnemy (kind, comma-separated armor pieces, aura or "", a Caster's SpellId or "", true or
 -- an EliteTrait for an Elite) spawns one, for tests.
 local CollectionService = game:GetService("CollectionService")
@@ -284,6 +284,8 @@ local defenseDaze: (defense: Model) -> () = function(_defense: Model) end
 local hitListener: ((position: Vector3, element: Types.Element, credit: Types.Credit?) -> ())?
 local defeatListener: DefeatListener?
 local damageListener: ((instance: Folder, dealt: number, credit: Types.Credit?) -> ())?
+local spawnListener: ((kind: Types.EnemyKind) -> ())?
+local statusListener: ((credit: Types.Credit, status: Types.StatusId) -> ())?
 local juggleListener: ((coins: number) -> ())?
 local bossDownListener: ((instance: Folder, kind: Types.EnemyKind, spawn: number?, position: Vector3) -> ())?
 local arrows: { Arrow } = {}
@@ -525,6 +527,9 @@ local function add(instance: Folder, enemy: Enemy)
 	instance.Parent = folder
 	enemies[instance] = enemy
 	frameBodies = nil
+	if spawnListener then
+		spawnListener(enemy.kind)
+	end
 end
 
 -- `stats` with Dares' `boost` (speed and max HP).
@@ -871,6 +876,9 @@ local function addStatus(
 		enemy.statusBy[landed] = credit
 		helped(enemy, credit)
 		StatsService.count(credit, "statuses")
+		if statusListener then
+			statusListener(credit, landed)
+		end
 		if landedStats.cc or landedStats.stun or landedStats.root then
 			StatsService.count(credit, "cc")
 		end
@@ -1036,6 +1044,16 @@ export type DefeatListener = (
 
 function EnemyService.onDefeated(listener: DefeatListener)
 	defeatListener = listener
+end
+
+-- Sets the one listener told the kind of each enemy that spawns (bosses, crews and summons too).
+function EnemyService.onSpawned(listener: (kind: Types.EnemyKind) -> ())
+	spawnListener = listener
+end
+
+-- Sets the one listener told each status that lands with a stats credit, and whom it counts for.
+function EnemyService.onStatus(listener: (credit: Types.Credit, status: Types.StatusId) -> ())
+	statusListener = listener
 end
 
 -- True while a knock still has the enemy flying or skidding.
@@ -2674,14 +2692,17 @@ function EnemyService.start(
 		debugHit.Parent = ServerStorage
 		local debugStatus = Instance.new("BindableEvent")
 		debugStatus.Name = "DebugStatusEnemy"
-		debugStatus.Event:Connect(function(instance: unknown, status: unknown)
+		debugStatus.Event:Connect(function(instance: unknown, status: unknown, userId: unknown, form: unknown)
 			if
 				typeof(instance) == "Instance"
 				and instance:IsA("Folder")
 				and typeof(status) == "string"
 				and Config.STATUSES[status]
 			then
-				EnemyService.applyStatus(instance, status)
+				local credit: Types.Credit? = if typeof(userId) == "number" and typeof(form) == "string"
+					then { userId = userId, form = form }
+					else nil
+				EnemyService.applyStatus(instance, status, credit)
 			end
 		end)
 		debugStatus.Parent = ServerStorage

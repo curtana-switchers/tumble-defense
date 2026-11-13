@@ -9,7 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Detail = require(ReplicatedStorage.Shared.Detail)
-local EnemyLook = require(script.Parent.EnemyLook)
+local EnemyLook = require(ReplicatedStorage.Shared.EnemyLook)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 export type Look = {

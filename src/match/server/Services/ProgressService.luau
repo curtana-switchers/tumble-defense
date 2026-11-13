@@ -28,6 +28,7 @@ local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local Leaderboards = require(ServerScriptService.Common.Leaderboards)
 local MapProgress = require(ServerScriptService.Common.MapProgress)
 local DailyGoals = require(ServerScriptService.Common.DailyGoals)
+local DailyRules = require(ReplicatedStorage.Shared.DailyRules)
 local SeasonPass = require(ServerScriptService.Common.SeasonPass)
 local FormLevels = require(ServerScriptService.Common.FormLevels)
 local KeepIt = require(ServerScriptService.Common.KeepIt)
@@ -170,6 +171,13 @@ local function bankCounters(player: Player, won: boolean)
 	counts.wins = if won then 1 else 0
 	counts.flawless = if won and StatsService.snapshot().team.coreDamage == 0 then 1 else 0
 	counts.newStages = newStages[userId] or 0
+	-- Form goals (DailyRules.formGoal): a won run counts once for each form that got a kill in it.
+	local used: { [string]: StatsRules.FormRecord } = if won and record then record.forms else {}
+	for form, formRecord in used do
+		if formRecord.kills > 0 then
+			counts[DailyRules.wonWith(form)] = 1
+		end
+	end
 	local done = countsBanked[userId] or {}
 	countsBanked[userId] = done
 	local gains = {}

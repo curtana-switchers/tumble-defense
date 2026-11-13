@@ -1,15 +1,19 @@
 --!strict
 -- Daily goals and the login streak (Config.DAILY, Config.DAILY_GOALS, DESIGN: Saved progression). Days are UTC
--- days (`day`). Each day each player gets their own `Config.DAILY.goals` goals from the pool (`deal`), only ones
--- their forms can do (`canDo`), kept for the day in the profile; each counts
--- one run counter (AchievementRules.RUN_STATS) over that day's runs and pays Cogs and account XP once, when
--- reached. Teammates in the match when a player reaches one get Config.DAILY.helper, up to `perDay` times a day.
+-- days (`day`). Each day each player gets their own `Config.DAILY.goals` goals (`deal`): all but one from the pool,
+-- only ones their forms can do (`canDo`), and one form goal, "win with" a form they own that can kill (`formGoal`,
+-- id "WinWith<form>"), kept for the day in the profile; each counts
+-- one run counter (AchievementRules.RUN_STATS; a form goal its own, `wonWith`) over that day's runs and pays Cogs and
+-- account XP once, when reached. Teammates in the match when a player reaches one get Config.DAILY.helper, up to
+-- `perDay` times a day.
 -- The streak is how many days in a row the player played; each new day of it pays Config.DAILY.streak, by the
 -- streak's day in the cycle. Pure logic, testable through MCP. The server (Common.DailyGoals) mirrors a player's
 -- day and progress in ATTR.Goals and their streak in ATTR.Streak.
 local AchievementRules = require(script.Parent.AchievementRules)
+local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
 local UnlockRules = require(script.Parent.UnlockRules)
+local WeaponRules = require(script.Parent.WeaponRules)
 
 export type Goal = {
 	id: string,
@@ -56,10 +60,57 @@ local anyone = 0
 for _, goal in Config.DAILY_GOALS do
 	anyone += if goal.needs or goal.climb then 0 else 1
 end
-assert(anyone >= Config.DAILY.goals, "Fewer daily goals anyone can do than a day picks")
+assert(anyone >= Config.DAILY.goals - 1, "Fewer daily goals anyone can do than a day picks")
+
+-- Forms a form goal may name, weapons first, each in menu order: every weapon, and every trap that deals damage.
+local killers: { string } = table.clone(WeaponRules.IDS) :: { string }
+for _, id in BuildRules.IDS do
+	local stats = Config.DEFENSES[id]
+	if not stats.always and (stats.damage or 0) > 0 then
+		table.insert(killers, id)
+	end
+end
+DailyRules.KILLERS = table.freeze(killers)
+
+local FORM_PREFIX = "WinWith"
+
+-- The run counter a form goal for `form` counts (ProgressService): 1 for a won run in which `form` got a kill.
+function DailyRules.wonWith(form: string): string
+	return `wonWith:{form}`
+end
+
+-- The form goal for `form` (a DailyRules.KILLERS id), or nil for any other.
+local formGoals: { [string]: Goal } = {}
+function DailyRules.formGoal(form: string): Goal?
+	if not table.find(killers, form) then
+		return nil
+	end
+	local goal = formGoals[form]
+	if not goal then
+		local stats = (Config.WEAPONS :: any)[form] or (Config.DEFENSES :: any)[form]
+		local reward = Config.DAILY.formGoal
+		goal = table.freeze({
+			id = `{FORM_PREFIX}{form}`,
+			text = `Win a run with a kill by {stats.displayName}`,
+			stat = DailyRules.wonWith(form),
+			goal = 1,
+			cogs = reward.cogs,
+			xp = reward.xp,
+		}) :: Goal
+		formGoals[form] = goal
+	end
+	return goal
+end
+
+-- The form a form goal's `id` names, or nil when it is none.
+function DailyRules.formOf(id: string): string?
+	local form = string.match(id, `^{FORM_PREFIX}(%w+)$`)
+	return if form and DailyRules.formGoal(form) then form else nil
+end
 
 function DailyRules.get(id: string): Goal?
-	return byId[id]
+	local form = DailyRules.formOf(id)
+	return byId[id] or if form then DailyRules.formGoal(form) else nil
 end
 
 -- The UTC day of unix time `time`.
@@ -101,8 +152,9 @@ function DailyRules.canDo(
 	return false
 end
 
--- The ids of `day`'s goals for the player with `userId` who owns `unlocks` (`climbing`: DailyRules.canDo), in pool
--- order: a shuffle of the goals they can do.
+-- The ids of `day`'s goals for the player with `userId` who owns `unlocks` (`climbing`: DailyRules.canDo): a
+-- shuffle of the pool goals they can do, one short of a day's, in pool order, then a form goal for one of their own
+-- KILLERS.
 function DailyRules.deal(day: number, userId: number, unlocks: { string }, climbing: boolean?): { string }
 	local indices = {}
 	for index, goal in Config.DAILY_GOALS do
@@ -115,11 +167,20 @@ function DailyRules.deal(day: number, userId: number, unlocks: { string }, climb
 		local j = random:NextInteger(1, i)
 		indices[i], indices[j] = indices[j], indices[i]
 	end
-	local picked = table.move(indices, 1, math.min(Config.DAILY.goals, #indices), 1, {})
+	local picked = table.move(indices, 1, math.min(Config.DAILY.goals - 1, #indices), 1, {})
 	table.sort(picked)
 	local ids = {}
 	for _, index in picked do
 		table.insert(ids, Config.DAILY_GOALS[index].id)
+	end
+	local owned = {}
+	for _, form in killers do
+		if UnlockRules.has(unlocks, form) then
+			table.insert(owned, form)
+		end
+	end
+	if #owned > 0 then
+		table.insert(ids, (DailyRules.formGoal(owned[random:NextInteger(1, #owned)]) :: Goal).id)
 	end
 	return ids
 end
@@ -128,8 +189,9 @@ end
 function DailyRules.byIds(ids: { string }): { Goal }
 	local goals = {}
 	for _, id in ids do
-		if byId[id] then
-			table.insert(goals, byId[id])
+		local goal = DailyRules.get(id)
+		if goal then
+			table.insert(goals, goal)
 		end
 	end
 	return goals
@@ -183,9 +245,10 @@ function DailyRules.decode(value: unknown): (number, { [string]: number }, { Goa
 		return 0, progress, goals
 	end
 	for id, count in string.gmatch(rest, "(%w+)=(%d+)") do
-		if byId[id] then
+		local goal = DailyRules.get(id)
+		if goal then
 			progress[id] = tonumber(count) :: number
-			table.insert(goals, byId[id])
+			table.insert(goals, goal)
 		end
 	end
 	return tonumber(day) :: number, progress, goals

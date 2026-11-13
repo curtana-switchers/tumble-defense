@@ -5,8 +5,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local EnemyLook = require(script.Parent.EnemyLook)
-local Scatter = require(script.Parent.Scatter)
+local EnemyLook = require(ReplicatedStorage.Shared.EnemyLook)
+local Scatter = require(ReplicatedStorage.Shared.Scatter)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 -- `parts` = every part of the piece, main first; `mount` = the weld holding it on the enemy.

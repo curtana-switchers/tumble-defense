@@ -29,6 +29,8 @@ local team = StatsRules.newTeam()
 local defenses: { [Model]: { damage: number, kills: number } } = setmetatable({}, { __mode = "k" }) :: any
 local dirty: { [Model]: true } = {}
 local nextFlush = 0
+-- Told each form a player's record gains (the first time they use it this match).
+local formListener: ((userId: number, form: string) -> ())?
 
 local function recordOf(userId: number): StatsRules.PlayerRecord
 	local record = records[userId]
@@ -48,8 +50,17 @@ local function formOf(userId: number, form: string): StatsRules.FormRecord
 	if not formRecord then
 		formRecord = StatsRules.newForm()
 		record.forms[form] = formRecord
+		if formListener then
+			formListener(userId, form)
+		end
 	end
 	return formRecord
+end
+
+-- Sets the one listener told each form a player's record gains: the first hit, kill, status, placing and the like
+-- it is credited with this match.
+function StatsService.onForm(listener: (userId: number, form: string) -> ())
+	formListener = listener
 end
 
 -- Starts `player`'s record (they show in the team table from now on, even with nothing done yet).
