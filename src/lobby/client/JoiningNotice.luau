@@ -1,16 +1,17 @@
 --!strict
 -- A big "Joining match..." line in the middle of the screen while this player's match teleport is under way
 -- (QueueService sets the JoiningMatch attribute), so the second or more before it lands reads as loading, not a
--- hang (playtest 2026-11-05); "Off to the Practice Yard..." for its stairs (PracticeDoor's JoiningPractice). Gone if
+-- hang (playtest 2026-11-05); "Off to the Practice Yard..." for its elevator (PracticeDoor's JoiningPractice). Gone if
 -- the teleport fails.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local PracticeRules = require(ReplicatedStorage.Shared.PracticeRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local ATTR = "JoiningMatch" -- QueueService.JOINING_ATTR
-local PRACTICE_ATTR = "JoiningPractice" -- PracticeDoor.ATTR
+local PRACTICE_ATTR = PracticeRules.ATTR.Joining
 local WIDTH = 520
 local HEIGHT = 64
 -- Seconds per added dot.

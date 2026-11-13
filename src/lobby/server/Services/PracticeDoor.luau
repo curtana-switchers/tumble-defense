@@ -1,18 +1,20 @@
 --!strict
--- The Practice Yard's door (DESIGN: Practice Yard): touching the PracticePad at the bottom of its spoke's stairs
+-- The Practice Yard's door (DESIGN: Practice Yard): touching the PracticePad in its spoke's elevator
 -- (LobbyMap) sends the player alone to a public Match server (Teleport.toPractice), where Roblox puts them in an open
 -- Practice Yard or starts one. Their ATTR is true while the teleport is under way, for the client's notice
 -- (JoiningNotice). A failed teleport clears it; they can step on again.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local PracticeRules = require(ReplicatedStorage.Shared.PracticeRules)
 local Teleport = require(ServerScriptService.Common.Teleport)
 
 local PracticeDoor = {}
 
 -- Player attribute (boolean): their Practice Yard teleport is under way.
-PracticeDoor.ATTR = "JoiningPractice"
+PracticeDoor.ATTR = PracticeRules.ATTR.Joining
 -- Seconds before someone whose teleport didn't start (Studio, unpublished) may try again.
 local RETRY_AFTER = 3
 
@@ -31,7 +33,7 @@ local function send(player: Player)
 	end
 	going[player] = true
 	player:SetAttribute(PracticeDoor.ATTR, true)
-	print(`[PracticeDoor] {player.Name} took the stairs to the Practice Yard`)
+	print(`[PracticeDoor] {player.Name} took the elevator to the Practice Yard`)
 	if not Teleport.toPractice({ player }) then
 		task.wait(RETRY_AFTER)
 		stop(player)

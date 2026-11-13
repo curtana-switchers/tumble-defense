@@ -209,12 +209,16 @@ function PracticeService.start(stateFolder: Folder, arena: Model)
 				return
 			end
 			leaving[player] = true
-			print(`[PracticeService] {player.Name} took the stairs back to the lobby`)
+			player:SetAttribute(ATTR.Leaving, true)
+			print(`[PracticeService] {player.Name} took the elevator back to the lobby`)
 			task.spawn(function()
 				if not Teleport.toLobby({ player }) then
 					-- Studio, or a failed call: they may try again after stepping off.
 					task.wait(3)
 					leaving[player] = nil
+					if player.Parent then
+						player:SetAttribute(ATTR.Leaving, nil)
+					end
 				end
 			end)
 		end)

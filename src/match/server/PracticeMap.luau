@@ -1,7 +1,7 @@
 --!strict
 -- The Practice Yard map (Config.PRACTICE_MAP, mode "Practice"; DESIGN: Practice Yard), built in code when the match
 -- server starts. An underground room shaped like a gear (user 2026-11-13): a square hub, open and lit, holding the
--- weapon dummies, with its teeth on three sides being trap lanes, two side by side, and the stairs up to the lobby on
+-- weapon dummies, with its teeth on three sides being trap lanes, two side by side, and the elevator up to the lobby on
 -- the fourth (south). From the hub every lane is in view.
 -- Each side is authored in its own frame (`SIDES`): local +Z points out of the hub, the lane mouths on the hub's edge
 -- at local z HUB, a lane's floor running out to HUB + LANE_LENGTH. Frames turn by whole quarter turns, so every
@@ -12,14 +12,15 @@
 -- ceiling grid over it), and a PracticeLane marker (attribute Lane) filling it and the recess: the box its owner builds in (PracticeService, PracticeRules). A
 -- PracticeReset post by each mouth opens the lane menu (PracticeMenu). The
 -- hub's floor is a grid only so walk cells reach the alcoves; a NoBuild box covers it. The weapon dummies (user
--- 2026-11-13) stand in two alcoves in the south wall either side of the stairs (Still lanes 7 and 8, their boards
+-- 2026-11-13) stand in two alcoves in the south wall either side of the elevator (Still lanes 7 and 8, their boards
 -- on the wall over each), each with a PracticeDummyButton post in front (attributes Lane, Kind: its first enemy) that
 -- cycles its enemy
--- (PracticeService). The PracticeExit pad at the top of the stairs sends a player back to the lobby. The Core sits out of
+-- (PracticeService). The PracticeExit pad in the elevator sends a player back to the lobby. The Core sits out of
 -- sight under the floor (every map needs one; nothing walks to it).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Elevator = require(ReplicatedStorage.Shared.Elevator)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local HUB = 32 -- the hub's half width: its floor spans -HUB..HUB both ways
@@ -35,14 +36,9 @@ local LANE_SPANS = { { -18, -2 }, { 2, 18 } }
 local PIT = { 24, 56 }
 local PIT_DEPTH = 40
 local RECESS_DEEP = 8
--- The exit stairs: 16 wide, STEPS steps of 1 up and 2 along, then a landing up to the end wall.
-local STAIR_HALF = 8
-local STEPS = 12
-local STAIR_START = HUB + 2
 local SPOKE_END = HUB + LANE_LENGTH
-local STAIR_END = HUB + 40
 local LIGHT_RANGE = 36
--- The weapon dummies' alcoves in the south wall: centred ALCOVE_X either side of the stairs, ALCOVE_HALF wide each
+-- The weapon dummies' alcoves in the south wall: centred ALCOVE_X either side of the elevator, ALCOVE_HALF wide each
 -- way, ALCOVE_DEEP behind the wall, ALCOVE_HEIGHT tall; their first enemies.
 local ALCOVE_X = 21
 local ALCOVE_HALF = 6
@@ -59,7 +55,7 @@ local EAST = CFrame.new(0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0) -- faces +X; size = 
 local WEST = CFrame.new(0, 0, 0, 0, -1, 0, 0, 0, 1, -1, 0, 0) -- faces -X
 local SOUTH = CFrame.new(0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -1, 0) -- faces -Z; size = (length along X, 2, height)
 
--- Each side's frame: local +Z out of the hub. West, north and east hold lanes 1-2, 3-4 and 5-6; south the stairs.
+-- Each side's frame: local +Z out of the hub. West, north and east hold lanes 1-2, 3-4 and 5-6; south the elevator.
 local function frame(out: Vector3, across: Vector3): CFrame
 	return CFrame.fromMatrix(Vector3.zero, across, Vector3.yAxis, out)
 end
@@ -88,6 +84,13 @@ local RESET = look("E0A040", Enum.Material.Neon)
 local DUMMY_BUTTON = look("5AB4FF", Enum.Material.Neon)
 local LAMP = look("FFE0A0", Enum.Material.Neon)
 local MARKER = look("FF00FF", Enum.Material.Plastic)
+local ELEVATOR_STYLE: Elevator.Style = {
+	wall = STONE,
+	trim = BRASS,
+	door = look("6E6A66", Enum.Material.Metal),
+	pad = EXIT,
+	lamp = LAMP,
+}
 
 local PracticeMap = {}
 
@@ -359,17 +362,16 @@ local function laneSide(f: CFrame, first: number)
 	block(f, `HubWall{first}Over`, -20, 20, LANE_HEIGHT + 2, HUB_HEIGHT, HUB, HUB + WALL, STONE)
 end
 
--- The south side: stairs up to a landing with the exit pad, under its own ceiling.
+-- The south side: the weapon dummies' alcoves either side of the elevator up to the lobby.
 local function exitSide(f: CFrame)
-	local z1 = STAIR_END
-	-- The hub wall either side of the stairs, round each dummy alcove's opening.
+	-- The hub wall either side of the elevator, round each dummy alcove's opening.
 	local a0, a1 = ALCOVE_X - ALCOVE_HALF, ALCOVE_X + ALCOVE_HALF
 	for _, side in { -1, 1 } do
 		local function span(x0: number, x1: number): (number, number)
 			return math.min(side * x0, side * x1), math.max(side * x0, side * x1)
 		end
 		local ox0, ox1 = span(a1, HUB)
-		local ix0, ix1 = span(STAIR_HALF + WALL, a0)
+		local ix0, ix1 = span(Elevator.HALF_WIDTH, a0)
 		block(f, "HubWallSouthOuter", ox0, ox1, 0, HUB_HEIGHT, HUB, HUB + WALL, STONE)
 		block(f, "HubWallSouthInner", ix0, ix1, 0, HUB_HEIGHT, HUB, HUB + WALL, STONE)
 		-- The alcove: a lintel over its opening, its floor (a grid only for walk cells; NoBuild), sides, back and
@@ -420,7 +422,7 @@ local function exitSide(f: CFrame)
 		dummy:SetAttribute("Still", true)
 		-- Its board (RangeLanes, 0.4 thick) 0.1 off the lintel's hub face.
 		dummy:SetAttribute("Sign", f:VectorToWorldSpace(Vector3.new(0, 18, HUB - 0.3 - (middle + 1))))
-		-- The button post stands in the alcove's opening on the stairs' side (user 2026-11-13: away from the lane
+		-- The button post stands in the alcove's opening on the elevator's side (user 2026-11-13: away from the lane
 		-- posts), clear of the line from the hub to the dummy.
 		local postX, postZ = cx - side * (ALCOVE_HALF - 1.5), HUB + 1
 		block(f, "DummyPost", postX - 0.6, postX + 0.6, 0, 3, postZ - 0.6, postZ + 0.6, TRIM).CanQuery = false
@@ -440,37 +442,18 @@ local function exitSide(f: CFrame)
 		button:SetAttribute("Kind", fill)
 		light("AlcoveLight", (f * CFrame.new(cx, ALCOVE_HEIGHT - 2, middle)).Position, 16, 1.2)
 	end
-	block(f, "HubWallSouthOver", -STAIR_HALF, STAIR_HALF, 18, HUB_HEIGHT, HUB, HUB + WALL, STONE)
-	for _, side in { -1, 1 } do
-		local x0 = if side < 0 then -STAIR_HALF - WALL else STAIR_HALF
-		block(f, if side < 0 then "StairWallLeft" else "StairWallRight", x0, x0 + WALL, 0, HUB_HEIGHT, HUB, z1, STONE)
-	end
-	block(f, "StairEnd", -STAIR_HALF - WALL, STAIR_HALF + WALL, 0, HUB_HEIGHT, z1, z1 + WALL, STONE)
-	block(f, "StairFloor", -STAIR_HALF, STAIR_HALF, -2, 0, HUB, STAIR_START, STONE)
-	for k = 1, STEPS do
-		local from = STAIR_START + (k - 1) * 2
-		block(f, `Step{k}`, -STAIR_HALF, STAIR_HALF, -2, k, from, from + 2, STONE)
-	end
-	local landing = STAIR_START + STEPS * 2
-	block(f, "Landing", -STAIR_HALF, STAIR_HALF, -2, STEPS, landing, z1, STONE)
-	-- The ceiling past the hub's.
-	block(
-		f,
-		"StairCeiling",
-		-STAIR_HALF - WALL,
-		STAIR_HALF + WALL,
-		HUB_HEIGHT,
-		HUB_HEIGHT + 2,
-		HUB + WALL,
-		z1 + WALL,
-		STONE
-	)
-	local padZ = (landing + z1) / 2
-	local pad = block(f, "ExitPad", -5, 5, STEPS, STEPS + 1, padZ - 5, padZ + 5, EXIT, { "PracticeExit" })
-	pad.CanCollide = true
-	sign("ExitSign", f * CFrame.new(0, STEPS + 7, z1 - 0.3), Vector2.new(12, 3), "BACK TO THE LOBBY", Ui.COLOR.Cream)
+	-- The elevator back up to the lobby (user 2026-11-13, in place of stairs), its front flush with the hub wall's
+	-- face, on a floor of its own; the hub wall over it.
+	local cabin = Elevator.HALF_WIDTH
+	block(f, "HubWallSouthOver", -cabin, cabin, Elevator.HEIGHT, HUB_HEIGHT, HUB, HUB + WALL, STONE)
+	block(f, "ElevatorFloor", -cabin, cabin, -2, 0, HUB, HUB + Elevator.DEPTH, STONE)
+	local pad = Elevator.build(model, f * CFrame.new(0, 0, HUB) * CFrame.Angles(0, math.pi, 0), ELEVATOR_STYLE)
+	pad.Name = "ExitPad"
+	pad:AddTag("PracticeExit")
+	-- Its sign between the cabin's roof and the yard sign (3 tall, centred 3 under the hub ceiling).
+	local over = (Elevator.HEIGHT + HUB_HEIGHT - 4.5) / 2
+	sign("ExitSign", f * CFrame.new(0, over, HUB - 0.3), Vector2.new(12, 3), "BACK TO THE LOBBY", Ui.COLOR.Cream)
 	sign("YardSign", f * CFrame.new(0, HUB_HEIGHT - 3, HUB - 0.3), Vector2.new(14, 3), "PRACTICE YARD", Ui.COLOR.Brass)
-	light("StairLight", (f * CFrame.new(0, STEPS + 8, padZ)).Position, 24, 1.2)
 end
 
 -- The hub: its floor (a grid only for the dummies' walk cells; NoBuild over it), corner pillars, ceiling, lights,

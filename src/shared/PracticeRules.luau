@@ -19,6 +19,10 @@ PracticeRules.ATTR = table.freeze({
 	Practice = "Practice",
 	Lane = "PracticeLane",
 	Planned = "PracticePlanned",
+	-- Player attributes (true while their elevator's teleport is under way; Elevator shuts its doors): into the
+	-- Practice Yard (the lobby's PracticeDoor) and back out (PracticeService).
+	Joining = "JoiningPractice",
+	Leaving = "PracticeLeaving",
 })
 
 -- How far past a lane's box a footprint's middle may lie (a wall or ceiling face's cells sit on its edge).

@@ -5,7 +5,7 @@
 -- the world (no floating text). The hub holds the spawn on a brass gear
 -- inlay, the loadout stall (LoadoutStall), the unlock, daily goals and season kiosks (LobbyKiosk) and the leaderboard
 -- (LeaderboardBoard) and its toys (LobbyPlay). A spoke holds a queue pad (QueuePad), the VIP lounge (behind a gold VipGate only VIP pass
--- owners walk through), the Style and Shop kiosks, the Practice Yard's stairs down to its PracticePad
+-- owners walk through), the Style and Shop kiosks, the Practice Yard's elevator down, its PracticePad
 -- (PracticeDoor), or a closed gate until its task builds it. Spoke angles run clockwise seen from above, 0 pointing -Z (the way the spawn faces).
 -- An enclosed building (0.5.1.0): spokes roofed at HEIGHT with a glass skylight strip, the hub walled to HUB_HEIGHT
 -- under a wooden ring ceiling round a glass dome (carved with GeometryService), windows in every wall onto the yard
@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Elevator = require(ReplicatedStorage.Shared.Elevator)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 
@@ -610,84 +611,32 @@ local function styleWing(parent: Instance, frame: CFrame)
 	part(parent, "MirrorFrame", at(frame, 0, 5, back - 0.15), Vector3.new(11, 9, 0.2), GOLD)
 end
 
--- The Practice Yard's stairs (DESIGN: Practice Yard): a stairwell cut into the spoke's floor (and the grass under it)
--- from PRACTICE_STAIRS out to the end wall, STEPS steps down to a landing, the PracticePad on it (PracticeDoor sends
--- whoever touches it to a Practice Yard server), its sign and two lanterns on the pit's end wall, and a rail either
--- side up top. The pit's walls sit under the floor's cut faces, so none share a plane.
-local PRACTICE_HALF = 6 -- the stairwell's half width
-local PRACTICE_STAIRS = 80 -- where the first step starts, from the centre
-local PRACTICE_STEPS = 9 -- each 1 down and 2 along; the landing is one more down
--- Where the stairwell ends: 1 stud short of the end wall, whose face runs 2 below the floor (wallBetween), so the
--- pit's end wall and the floor's cut face get their own plane (0.6.28.2: they shared the end wall's).
-local function practiceEnd(back: number): number
-	return back - 1
-end
-local function practiceStairs(parent: Instance, frame: CFrame, back: number)
-	back = practiceEnd(back)
-	local bottom = SPOKE_FLOOR - (PRACTICE_STEPS + 1)
-	local base = bottom - 1
-	local under = SPOKE_FLOOR - 1 -- the floor's underside
-	local function box(
-		name: string,
-		side0: number,
-		side1: number,
-		y0: number,
-		y1: number,
-		out0: number,
-		out1: number,
-		style: Look
-	): BasePart
-		-- Either side may come first (the left side's are mirrored).
-		return part(
-			parent,
-			name,
-			at(frame, (side0 + side1) / 2, (y0 + y1) / 2, (out0 + out1) / 2),
-			Vector3.new(math.abs(side1 - side0), y1 - y0, out1 - out0),
-			style
-		)
-	end
-	local half, from = PRACTICE_HALF, PRACTICE_STAIRS
-	-- The grass under the stairwell goes, a little wider than the floor's cut.
-	local grass = model:FindFirstChild("Grass") :: BasePart?
-	if grass then
-		grass.Parent = Instance.new("Folder")
-		local cut = part(
-			Instance.new("Folder"),
-			"Hole",
-			at(frame, 0, GROUND - 0.5, (from + back) / 2),
-			Vector3.new(2 * half + 1, 4, back - from + 1),
-			GRASS
-		)
-		carve(model, "Grass", grass, { cut }, true)
-	end
-	for _, side in { -1, 1 } do
-		box("StairWall", side * half, side * (half + 1), base, under, from, back, WALL_LOOK)
-		box("StairRail", side * half, side * (half + 0.6), SPOKE_FLOOR, SPOKE_FLOOR + 3, from, back, BEAM)
-	end
-	box("StairWallNear", -half - 1, half + 1, base, under, from - 1, from, WALL_LOOK)
-	box("StairWallEnd", -half - 1, half + 1, base, under, back, back + 1, WALL_LOOK)
-	for k = 1, PRACTICE_STEPS do
-		local out = from + 2 * (k - 1)
-		box(`Step{k}`, -half, half, base, SPOKE_FLOOR - k, out, out + 2, WALL_LOOK)
-	end
-	local landing = from + 2 * PRACTICE_STEPS
-	box("Landing", -half, half, base, bottom, landing, back, WALL_LOOK)
-	local middle = (landing + back) / 2
-	local pad =
-		box("PracticePad", -5, 5, bottom, bottom + 1, middle - 5, middle + 5, look("5AE07A", Enum.Material.Neon))
+-- The Practice Yard's elevator (DESIGN: Practice Yard; user 2026-11-13, in place of a stairwell): a cabin against
+-- the spoke's end wall (Elevator), its pad flush with the floor (PracticePad: PracticeDoor sends whoever touches it
+-- to a Practice Yard server), the sign over it on the end wall and a lantern either side.
+local ELEVATOR_STYLE: Elevator.Style = {
+	wall = WALL_LOOK,
+	trim = BRASS,
+	door = SHUTTER_BOX,
+	pad = look("5AE07A", Enum.Material.Neon),
+	lamp = LANTERN,
+}
+local function practiceElevator(parent: Instance, frame: CFrame, back: number)
+	local pad = Elevator.build(parent, at(frame, 0, SPOKE_FLOOR, back - Elevator.DEPTH), ELEVATOR_STYLE)
+	pad.Name = "PracticePad"
 	pad:AddTag("PracticePad")
 	signBoard(
 		parent,
 		"PracticeSign",
-		at(frame, 0, bottom + 6, back - 0.3) * CFrame.Angles(0, math.pi, 0),
+		at(frame, 0, SPOKE_FLOOR + Elevator.HEIGHT + 2.5, back - 0.3) * CFrame.Angles(0, math.pi, 0),
 		Vector3.new(8, 2.6, 0.4),
 		"PRACTICE YARD",
 		"Trap",
-		"Step on to go"
+		"Step in to go"
 	)
 	local inward = frame:VectorToWorldSpace(Vector3.new(0, 0, 1))
 	for _, side in { -1, 1 } do
-		lamp(parent, CFrame.lookAlong(at(frame, side * 5, bottom + 7, back).Position, inward))
+		lamp(parent, CFrame.lookAlong(at(frame, side * (Elevator.HALF_WIDTH + 3), 8, back).Position, inward))
 	end
 end
 
@@ -700,25 +649,13 @@ local function spoke(spec: Spoke)
 	local back = RIM + LENGTH
 	local floorTop = SPOKE_FLOOR
 
-	-- The Practice Yard's floor has its stairwell cut out (practiceStairs).
-	local practice = spec.fill == "Practice"
-	local floor = part(
-		if practice then Instance.new("Folder") else wing,
+	part(
+		wing,
 		"Floor",
 		at(frame, 0, floorTop - 0.5, (RIM - 8 + back + WALL - 0.2) / 2),
 		Vector3.new(2 * HALF + WALL - 0.2, 1, back + WALL - 0.2 - (RIM - 8)),
 		SPOKE_LOOK
 	)
-	if practice then
-		local hole = part(
-			Instance.new("Folder"),
-			"Hole",
-			at(frame, 0, floorTop - 0.5, (PRACTICE_STAIRS + practiceEnd(back)) / 2),
-			Vector3.new(2 * PRACTICE_HALF, 4, practiceEnd(back) - PRACTICE_STAIRS),
-			SPOKE_LOOK
-		)
-		carve(wing, "Floor", floor, { hole }, true)
-	end
 	for _, side in { -1, 1 } do
 		-- Two windows a side, onto the yard trees between the wings, and a lantern between them.
 		wallBetween(
@@ -847,7 +784,7 @@ local function spoke(spec: Spoke)
 	elseif spec.fill == "Style" then
 		styleWing(wing, frame)
 	elseif spec.fill == "Practice" then
-		practiceStairs(wing, frame, back)
+		practiceElevator(wing, frame, back)
 	else
 		shutter(wing, frame, floorTop, gate + 6)
 	end
