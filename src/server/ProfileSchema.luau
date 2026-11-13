@@ -92,6 +92,8 @@ export type Data = {
 	tutorial: number,
 	-- Codex entries found (Common.Codex, CodexRules keys), first found first.
 	codex: { string },
+	-- The last Weekly Challenge week (ChallengeRules.week) whose win bonus was paid (Common.ChallengeBonus; 0 none).
+	challengeWeek: number,
 }
 
 local ProfileSchema = {}
@@ -138,6 +140,7 @@ function ProfileSchema.template(): Data
 		maps = {},
 		tutorial = 0,
 		codex = {},
+		challengeWeek = 0,
 	}
 end
 

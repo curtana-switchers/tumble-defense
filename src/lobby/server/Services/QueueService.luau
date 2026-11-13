@@ -14,11 +14,14 @@
 -- leader's highest open one (clamped when the lead passes on), and Start needs the leader to have it open. Anyone may join.
 -- The tutorial match goes solo (`sendTutorial`): automatically once a player who never played it (TutorialFlag)
 -- loads in, and from the tutorial map's pad (RequestParty "Tutorial").
+-- The Weekly Challenge pad (Mode "Challenge", no Map) is a Survival queue whose matches play the week that's on when
+-- the leader starts (setup.challenge, ChallengeRules): no stage to pick, open to anyone whose profile has loaded.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local LoadoutService = require(script.Parent.LoadoutService)
@@ -46,6 +49,8 @@ type Entry = {
 
 type Queue = {
 	mode: Types.MatchMode,
+	-- The Weekly Challenge pad (mode Survival, map "": the week's at Start).
+	challenge: boolean,
 	-- The map its matches are on (a Range pad's Training parties too).
 	map: string,
 	pad: BasePart,
@@ -149,7 +154,7 @@ local function show(queue: Queue)
 	end
 end
 
-local function handOff(party: { Player }, mode: Types.MatchMode, map: string, stage: number?)
+local function handOff(party: { Player }, mode: Types.MatchMode, map: string, stage: number?, challenge: number?)
 	local userIds = {}
 	local weapons: { [string]: Types.WeaponId } = {}
 	local traps: { [string]: { Types.DefenseId } } = {}
@@ -162,8 +167,15 @@ local function handOff(party: { Player }, mode: Types.MatchMode, map: string, st
 		onPad[player] = nil
 		player:SetAttribute(ATTR.Pad, 0)
 	end
-	local setup: Types.MatchSetup =
-		{ mode = mode, map = map, party = userIds, weapons = weapons, traps = traps, stage = stage }
+	local setup: Types.MatchSetup = {
+		mode = mode,
+		map = map,
+		party = userIds,
+		weapons = weapons,
+		traps = traps,
+		stage = stage,
+		challenge = challenge,
+	}
 	task.spawn(function()
 		if not Teleport.toMatch(party, setup) then
 			for _, player in party do
@@ -183,13 +195,16 @@ end
 
 -- Finds who stands on which pad, drops party members who left theirs, ends kick bans, and shows the parties.
 -- The highest stage player `userId` may lead a party to on `queue`'s map: 0 when it's closed to them or their
--- profile isn't loaded; every one off Survival.
+-- profile isn't loaded; every one off Survival. The Weekly Challenge is open to every loaded profile.
 local function maxStage(queue: Queue, userId: number?): number
 	if queue.mode ~= "Survival" then
 		return #Config.STAGES
 	end
 	local leader = userId and Players:GetPlayerByUserId(userId)
 	local progress = leader and MapProgress.of(leader)
+	if queue.challenge then
+		return if progress then #Config.STAGES else 0
+	end
 	return if progress then EmblemRules.maxStage(progress, queue.map) else 0
 end
 
@@ -284,7 +299,7 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 		local top = maxStage(queue, player.UserId)
 		if not entry and top > 0 then
 			local party = PartyRules.new(player.UserId)
-			if queue.mode == "Survival" then
+			if queue.mode == "Survival" and not queue.challenge then
 				party.stage = top
 			end
 			table.insert(queue.parties, { party = party, kickedAt = {} })
@@ -324,6 +339,7 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 	elseif
 		action == "Stage"
 		and queue.mode == "Survival"
+		and not queue.challenge
 		and MatchRules.isStage(userId)
 		and (userId :: number) <= maxStage(queue, player.UserId)
 	then
@@ -355,7 +371,13 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 				table.insert(party, memberPlayer)
 			end
 		end
-		handOff(party, mode, queue.map, if mode == "Survival" then entry.party.stage else nil)
+		if queue.challenge then
+			local week = ChallengeRules.week(os.time())
+			local info = ChallengeRules.roll(week)
+			handOff(party, mode, info.map, info.stage, week)
+		else
+			handOff(party, mode, queue.map, if mode == "Survival" then entry.party.stage else nil)
+		end
 	elseif action == "Cancel" then
 		table.remove(queue.parties, index :: number)
 	end
@@ -370,15 +392,21 @@ function QueueService.start()
 		if not tagged:IsA("BasePart") or not tagged:IsDescendantOf(lobby) then
 			continue
 		end
-		local map = if mode == "Range" then Config.RANGE_MAP else tagged:GetAttribute("Map")
-		if mode == "Range" or (mode == "Survival" and MapRules.isSurvival(map)) then
+		local challenge = mode == "Challenge"
+		local map = if mode == "Range" then Config.RANGE_MAP elseif challenge then "" else tagged:GetAttribute("Map")
+		if mode == "Range" or challenge or (mode == "Survival" and MapRules.isSurvival(map)) then
 			local id = #queues + 1
 			tagged:SetAttribute(ATTR.PadId, id)
 			tagged:SetAttribute(ATTR.Parties, "")
-			table.insert(
-				queues,
-				{ mode = mode :: Types.MatchMode, map = map :: string, pad = tagged, id = id, parties = {}, shown = "" }
-			)
+			table.insert(queues, {
+				mode = (if challenge then "Survival" else mode) :: Types.MatchMode,
+				challenge = mode == "Challenge",
+				map = map :: string,
+				pad = tagged,
+				id = id,
+				parties = {},
+				shown = "",
+			})
 		else
 			warn(`[QueueService] {tagged:GetFullName()}: no mode {mode} pad on map {map}`)
 		end

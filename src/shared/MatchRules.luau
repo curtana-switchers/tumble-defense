@@ -258,13 +258,15 @@ local isSetup = Validate.struct({
 		)
 	),
 	stage = Validate.optional(Validate.integer(1, #Config.STAGES)),
+	challenge = Validate.optional(Validate.integer(0, 2 ^ 31)),
 })
 
 -- A reserved server's setup note (Common.Teleport), as a fresh MatchSetup, or nil unless it is one the lobby could
 -- have written: a known mode and its map (the test range and training only on Config.RANGE_MAP, the tutorial solo on
 -- Config.TUTORIAL_MATCH.map, Survival on a MapRules map), a party of 1 to
 -- SURVIVAL_MAX_PLAYERS user ids, a weapon and up to Config.LOADOUT_SLOTS different traps each (locked ones too: the
--- match checks them against each player's unlocks, LoadoutService.checkUnlocks), and a stage, if any.
+-- match checks them against each player's unlocks, LoadoutService.checkUnlocks), and a stage, if any, and a Weekly
+-- Challenge week (Survival only).
 function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 	if not isSetup(data) then
 		return nil
@@ -276,12 +278,15 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 		weapons: { [string]: Types.WeaponId }?,
 		traps: { [string]: { Types.DefenseId } }?,
 		stage: number?,
+		challenge: number?,
 	}
 	local mapOk = if raw.mode == "Range" or raw.mode == "Training"
 		then raw.map == Config.RANGE_MAP
 		elseif raw.mode == "Tutorial" then raw.map == Config.TUTORIAL_MATCH.map and #raw.party == 1
 		else MapRules.isSurvival(raw.map)
-	if not mapOk or #raw.party == 0 then
+	-- Only a Survival run plays a Weekly Challenge week.
+	local challengeOk = raw.challenge == nil or raw.mode == "Survival"
+	if not mapOk or not challengeOk or #raw.party == 0 then
 		return nil
 	end
 	local traps: { [string]: { Types.DefenseId } }? = nil
@@ -301,6 +306,7 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 		weapons = raw.weapons and table.clone(raw.weapons),
 		traps = traps,
 		stage = raw.stage,
+		challenge = raw.challenge,
 	}
 end
 

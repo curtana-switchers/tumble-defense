@@ -10,6 +10,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Binder = require(ReplicatedStorage.Shared.Binder)
+local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Emotes = require(ServerScriptService.Common.Emotes)
 local EconomyService = require(script.Parent.Services.EconomyService)
@@ -58,7 +59,7 @@ end
 
 -- Studio: a TestMap attribute (a Survival map id) on Workspace picks the map, TestRange (true) runs the test range
 -- instead, TestTutorial (true) the tutorial match, TestTraining (true) training, TestStage (a Config.STAGES
--- number) the stage (STUDIO_STATE).
+-- number) the stage, TestChallenge (true) this week's Weekly Challenge (STUDIO_STATE).
 local testMap = workspace:GetAttribute("TestMap")
 local studioMap = if RunService:IsStudio() and MapRules.isSurvival(testMap)
 	then testMap :: string
@@ -68,6 +69,10 @@ local studioStage: number? = if RunService:IsStudio() and MatchRules.isStage(tes
 	then testStage :: number
 	else nil
 local setup: Types.MatchSetup = { mode = "Survival", map = studioMap, party = nil, stage = studioStage }
+-- Studio: Workspace TestChallenge (true) plays this week's Weekly Challenge (its map and stage, not TestMap's).
+if RunService:IsStudio() and workspace:GetAttribute("TestChallenge") == true then
+	setup.challenge = ChallengeRules.week(os.time())
+end
 if RunService:IsStudio() and workspace:GetAttribute("TestRange") == true then
 	setup = { mode = "Range", map = Config.RANGE_MAP, party = nil }
 elseif RunService:IsStudio() and workspace:GetAttribute("TestTutorial") == true then
@@ -124,4 +129,7 @@ end
 
 -- Only a Survival run has a stage.
 local stageText = if setup.mode == "Survival" then `, stage {setup.stage or Config.DEFAULT_STAGE}` else ""
+if setup.challenge then
+	stageText ..= `, Weekly Challenge week {setup.challenge}`
+end
 print(`[Server] Tumble Defense match {Version} started ({setup.mode} on {setup.map}{stageText})`)

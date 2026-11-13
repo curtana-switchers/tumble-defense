@@ -101,12 +101,13 @@ type Spoke = {
 	title: string,
 	icon: string?,
 	note: string?,
-	fill: "Range" | "Vip" | "Style" | "Training" | "Closed" | "Map",
+	fill: "Range" | "Vip" | "Style" | "Training" | "Closed" | "Map" | "Modes",
 	-- The banner over its archway (LobbyWalls): cloth colour and icon (an Icons kind).
 	banner: { color: string, icon: string },
 }
--- The eight spokes (user 2026-11-04): the maps beside each other in front of the spawn, Versus behind it; the
--- Training yard away from the VIP lounge (0.5.2.0).
+-- The eight spokes (user 2026-11-04): the maps beside each other in front of the spawn, the modes behind it (Versus
+-- until it moved after launch; the Weekly Challenge, then Endless, 0.6.17.0); the Training yard away from the VIP
+-- lounge (0.5.2.0).
 local SPOKES: { Spoke } = {
 	-- The map spokes, left to right seen from the spawn: Map1 (maps 1-4) left of the front, Map2 (5-8) the front,
 	-- Map3 (9-12) right of it (user 2026-11-06; Tinker's Keep is a test level, its pad in the Range).
@@ -146,13 +147,12 @@ local SPOKES: { Spoke } = {
 		banner = { color = "9A4EA8", icon = "Palette" },
 	},
 	{
-		name = "Versus",
+		name = "Modes",
 		angle = 180,
-		title = "VERSUS",
-		icon = "Damage",
-		note = "Coming soon",
-		fill = "Closed",
-		banner = { color = "C85A28", icon = "Damage" },
+		title = "MODES",
+		icon = "Trophy",
+		fill = "Modes",
+		banner = { color = "C85A28", icon = "Trophy" },
 	},
 	{ name = "Vip", angle = 225, title = "VIP LOUNGE", fill = "Vip", banner = { color = "C9A23A", icon = "Star" } },
 	{
@@ -825,6 +825,12 @@ local function spoke(spec: Spoke)
 				lockedSlot(wing, frame, slot)
 			end
 		end
+	elseif spec.fill == "Modes" then
+		-- The Weekly Challenge in the left bay; the right one keeps Endless's place, locked until its task.
+		queuePad(wing, frame, "Challenge", Color3.fromRGB(230, 170, 50), -BAY)
+		local middle = RIM + LENGTH * 0.55
+		part(wing, "EndlessLocked", at(frame, BAY, SPOKE_FLOOR + 0.5, middle), Vector3.new(12, 1, 12), PILLAR_LOOK)
+		padSign(wing, frame, "EndlessSign", BAY, middle + 6.5, "ENDLESS", "Lock", "Coming soon")
 	elseif spec.fill == "Vip" then
 		vipLounge(wing, frame)
 		-- The VIP gate, where a closed spoke's gate stands (the lounge's carpet starts behind it).

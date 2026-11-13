@@ -67,6 +67,7 @@ function PartyRules.modeTitle(mode: unknown, map: unknown): string
 	local info = MapRules.get(map)
 	return if mode == "Range"
 		then "TESTING RANGE"
+		elseif mode == "Challenge" then "WEEKLY CHALLENGE"
 		elseif mode == "Survival" and info then info.title
 		else string.upper(tostring(mode))
 end

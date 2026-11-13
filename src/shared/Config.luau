@@ -304,6 +304,19 @@ Config.EMBLEMS = table.freeze({
 	bonus = table.freeze({ 100, 150, 200, 250, 300, 350, 400, 500, 600, 1000 }),
 	crown = table.freeze({ 50, 75, 100, 125, 150, 175, 200, 250, 300, 500 }),
 })
+-- The Weekly Challenge (DESIGN: Weekly Challenge; ChallengeRules; user 2026-11-12): each UTC week (from Monday) one
+-- run the same for everyone, rolled from the week number: a campaign map (in turn, so no map twice running), a stage
+-- from `stages.from` to `stages.to`, a weapon (not Unarmed) and `traps` traps with a Tower, a Floor, a Wall and a
+-- Ceiling one among them, and `dares` Dares always on besides the stage's own. Every form plays at form level `level`,
+-- owned or not, and no form is rented, swapped or bought there. Ranked by score on a solo and a team board per week;
+-- each player's first win of a week pays `bonus` (Cogs and account XP) once. Provisional.
+Config.CHALLENGE = table.freeze({
+	stages = table.freeze({ from = 3, to = 7 }),
+	traps = 6,
+	dares = 2,
+	level = 5,
+	bonus = table.freeze({ cogs = 400, xp = 300 }),
+})
 Config.TEAM_SCALE = table.freeze({ hp = 0.2, count = 0.15 })
 Config.ENEMIES = {
 	Goblin = {
@@ -4119,7 +4132,7 @@ Config.WEEKLY_GOALS = table.freeze({
 -- after a player survey). Each ranks one number a player's profile gives (`source`, a LeaderboardRules.SOURCES
 -- key) and sits in a `category` (LEADERBOARD_CATEGORIES, the lobby board's tabs, in this order). `id` names its
 -- OrderedDataStore, so renaming one starts it over.
-Config.LEADERBOARD_CATEGORIES = table.freeze({ "Runs", "Combat", "Account", "Maps" }) :: { string }
+Config.LEADERBOARD_CATEGORIES = table.freeze({ "Runs", "Combat", "Account", "Maps", "Weekly" }) :: { string }
 -- The "Maps" tab's boards (LeaderboardRules.mapBoard): one set per campaign map and stage, each ranking a
 -- player's best single run there by `stat` (a run's score, their own kills and damage, or a won run's seconds,
 -- `lowest` first). `id` names its OrderedDataStore with the map and stage, so renaming one starts it over.

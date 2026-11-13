@@ -27,6 +27,7 @@ local UserInputService = game:GetService("UserInputService")
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local BuildController = require(script.Parent.BuildController)
+local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local CodexMenu = require(ReplicatedStorage.Shared.CodexMenu)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -42,6 +43,7 @@ local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local OfferRules = require(ReplicatedStorage.Shared.OfferRules)
+local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PerksView = require(script.Parent.PerksView)
 local StatsView = require(script.Parent.StatsView)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -140,16 +142,17 @@ local function number(instance: Instance, name: string): number
 	return if typeof(value) == "number" then value else 0
 end
 
--- Wave 1's banner line: the stage, its waves and its Dares always on (Config.STAGES; the perks view lists them).
-local function stageLine(stage: number, waveCount: number): string
+-- Wave 1's banner line: the stage, its waves and its Dares always on (Config.STAGES; a Weekly Challenge's, the
+-- week's too: the state's StageDares; the perks view lists them).
+local function stageLine(stage: number, waveCount: number, state: Instance): string
 	local info = Config.STAGES[stage]
-	local dares: { Types.PerkId } = if info then info.dares else {}
-	local names = {}
-	for _, perk in dares do
-		table.insert(names, Config.PERKS[perk].displayName)
-	end
-	local line = `Stage {stage} · {waveCount} waves`
-	return if #names > 0 then `{line} · {table.concat(names, ", ")}` else line
+	local weekly = state:GetAttribute(ChallengeRules.ATTR) ~= nil
+	local dares: { Types.PerkId } = if weekly
+		then PerkRules.decodeIds(state:GetAttribute(PerkRules.ATTR.StageDares))
+		elseif info then info.dares
+		else {}
+	local line = if weekly then `Weekly Challenge · Stage {stage}` else `Stage {stage} · {waveCount} waves`
+	return if #dares > 0 then `{line} · {ChallengeRules.dareText(dares)}` else line
 end
 
 function MatchHud.start()
@@ -659,7 +662,7 @@ function MatchHud.start()
 			local stage = state:GetAttribute(ATTR.Stage)
 			bannerSub.Text = if wave >= waveCount
 				then "Final wave!"
-				elseif wave == 1 and type(stage) == "number" then stageLine(stage, waveCount)
+				elseif wave == 1 and type(stage) == "number" then stageLine(stage, waveCount, state)
 				else ""
 			Sounds.play("WaveStart")
 		elseif phase == "Build" and wave > 1 then

@@ -12,11 +12,12 @@
 -- (DefenseService.giveFreeBarricades). The tray is kept through a rejoin. No reroll is sold for Robux, and no
 -- weapons are sold. At a stall a player may also buy a locked trap for good with Cogs (RequestBuyUnlock,
 -- Common.Unlocks: saved in the profile); it goes in their loadout (LoadoutService.equipBought). Not in the range,
--- training or the tutorial (ShopRules.ATTR.SellsUnlocks).
+-- training, the tutorial or a Weekly Challenge (ShopRules.ATTR.SellsUnlocks), whose shop sells goods only.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local BuffService = require(script.Parent.BuffService)
+local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
@@ -78,6 +79,12 @@ local function publish(player: Player, shop: Shop)
 	end
 end
 
+-- Whether this is a Weekly Challenge run: everyone plays the week's loadout, so goods only and no unlocks.
+local function challenge(): boolean
+	local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
+	return state ~= nil and state:GetAttribute(ChallengeRules.ATTR) ~= nil
+end
+
 -- New offers, avoiding the ones in `avoid` where possible.
 local function roll(player: Player, avoid: { string }): Offers
 	if curated then
@@ -96,7 +103,8 @@ local function roll(player: Player, avoid: { string }): Offers
 		Config.SHOP_OFFERS,
 		random,
 		coreHurt(),
-		if own then own.once else {}
+		if own then own.once else {},
+		challenge()
 	)
 	if Unlocks.of(player) == nil then
 		local waiting = blind[player] ~= nil
@@ -127,7 +135,7 @@ end
 -- Whether this match sells permanent trap unlocks.
 local function sellsUnlocks(): boolean
 	local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
-	return curated == nil and not (state and state:GetAttribute(MatchRules.ATTR.Range) == true)
+	return curated == nil and not challenge() and not (state and state:GetAttribute(MatchRules.ATTR.Range) == true)
 end
 
 -- A copy of `player`'s shop (to keep for a rejoin), or nil.

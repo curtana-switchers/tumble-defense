@@ -12,7 +12,8 @@
 -- slots their account level hasn't opened (LoadoutRules.openSlots). Swaps are saved (Common.SavedLoadout) unless
 -- `start`'s `keep` is off (the sandbox, the tutorial); a newly owned trap (the tutorial's pick) fills the first empty
 -- open slot (Unlocks.onGranted), never replacing one; a trap bought for good at a stall (`equipBought`) does replace
--- the last open slot if none is empty, for free (the confirm box names it).
+-- the last open slot if none is empty, for free (the confirm box names it). A Weekly Challenge run (`preset`) plays
+-- the week's loadout in every slot, with no swaps or saves.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -37,6 +38,8 @@ local slots: { [Player]: { [number]: Types.DefenseId } } = {}
 -- Player -> rented slot -> what that slot held before the first rental there ("": empty).
 local rentals: { [Player]: { [number]: Types.DefenseId } } = {}
 local sandboxMode = false
+-- A Weekly Challenge run (`start`'s `preset`): everyone plays the week's loadout, every slot open.
+local presetMode = false
 -- Players whose picks (the match's setup) wait for `checkUnlocks`: only starter forms place.
 local unchecked: { [Player]: boolean } = {}
 -- Players who changed their loadout under cheat mode this match: their slots may hold locked forms, so no more saves.
@@ -143,9 +146,10 @@ function LoadoutService.rent(player: Player, slot: number, id: Types.DefenseId):
 	return true
 end
 
--- How many of `player`'s slots (from 1) are open (LoadoutRules.openSlots; all in the sandbox).
+-- How many of `player`'s slots (from 1) are open (LoadoutRules.openSlots; all in the sandbox and the Weekly
+-- Challenge).
 function LoadoutService.openSlots(player: Player): number
-	return LoadoutRules.openSlots(player:GetAttributes(), sandboxMode or TestRules.cheating(player))
+	return LoadoutRules.openSlots(player:GetAttributes(), sandboxMode or presetMode or TestRules.cheating(player))
 end
 
 -- Once `player`'s profile loads, replaces the starting weapon and starter traps they joined with (still where they
@@ -224,17 +228,19 @@ function LoadoutService.equipBought(player: Player, id: Types.DefenseId)
 end
 
 -- `canSwap` says whether a player may change their loadout right now; `getWave` is the match's wave number
--- (MatchRules.ATTR.Wave); `sandbox` is MatchRules.ATTR.Sandbox; `free` makes every swap free; `keep` saves swaps.
--- Call once.
+-- (MatchRules.ATTR.Wave); `sandbox` is MatchRules.ATTR.Sandbox; `free` makes every swap free; `keep` saves swaps;
+-- `preset` opens every slot for a Weekly Challenge's loadout (the caller keeps `canSwap` off there). Call once.
 function LoadoutService.start(
 	canSwap: (player: Player) -> boolean,
 	getWave: () -> number,
 	sandbox: boolean,
 	free: boolean,
-	keep: boolean
+	keep: boolean,
+	preset: boolean?
 )
 	Unlocks.start(false)
 	sandboxMode = sandbox
+	presetMode = preset == true
 	local function save(player: Player)
 		local weapon, own = WeaponService.weaponOf(player), slots[player]
 		if TestRules.cheating(player) then

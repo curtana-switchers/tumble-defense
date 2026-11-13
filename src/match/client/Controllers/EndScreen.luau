@@ -21,6 +21,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local BoostRules = require(ReplicatedStorage.Shared.BoostRules)
+local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local Icons = require(ReplicatedStorage.Shared.Icons)
@@ -444,9 +445,11 @@ function EndScreen.start()
 		titleLabel.Text = if won then "VICTORY!" elseif result == "Lost" then "DEFEAT" else "SURRENDERED"
 		titleLabel.TextColor3 = if won then COLOR.Health else COLOR.Low
 		-- A new emblem (ProgressService.EMBLEM_ATTR) takes the won run's line.
+		-- A Weekly Challenge win's bonus names itself there instead.
 		local emblem = player:GetAttribute("EmblemEarned")
+		local weekly = state:GetAttribute(ChallengeRules.ATTR) ~= nil
 		detailLabel.Text = if won and type(emblem) == "string"
-			then `New: {emblem}!`
+			then (if weekly then `{emblem}!` else `New: {emblem}!`)
 			elseif won then `All {wave} waves cleared`
 			elseif result == "Lost" then `The Core fell on wave {wave}`
 			else `The team gave up on wave {wave}`

@@ -11,14 +11,19 @@
 -- (mode "Training", QueueService), with a Robux button to buy the pass (RequestBuyPass). On a Survival pad the
 -- leader's map progress (EmblemRules.ATTR) gates it as QueueService does: a map you haven't opened shows what opens
 -- it instead of Create Party, and the leader's stages past their highest open one are locked. The tutorial
--- map's pad adds Play the Tutorial (solo) under Create Party (RequestParty "Tutorial").
+-- map's pad adds Play the Tutorial (solo) under Create Party (RequestParty "Tutorial"). The Weekly Challenge pad
+-- (Mode "Challenge") shows this week's run on top instead of a stage (ChallengeRules.roll): its map and stage with the
+-- time left (hold it for the rest), the loadout everyone plays as form tiles (hold one to read it), its Dares and
+-- whether the player's first win this week still pays the bonus (ChallengeRules.CLAIMED_ATTR).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
+local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
+local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
@@ -150,8 +155,11 @@ function PartyCard.start(hidden: (boolean) -> ())
 	local shown = false
 	-- Members in your party at the last refresh (0 out of one).
 	local partySize = 0
-	-- Whether the pad is a Survival map's (parties there pick a stage).
+	-- Whether the pad is a Survival map's (parties there pick a stage), or the Weekly Challenge's.
 	local survival = false
+	local weekly = false
+	-- The Weekly Challenge's time left as last drawn (redrawn when it changes).
+	local drawnLeft = ""
 	local refresh: () -> ()
 
 	local function send(action: PartyRules.Action, value: number?)
@@ -322,6 +330,76 @@ function PartyCard.start(hidden: (boolean) -> ())
 		return y + Ui.TOUCH + Ui.GAP
 	end
 
+	-- This week's Weekly Challenge at `y`: its map, stage and time left on one line (hold it for its rounds, Dares,
+	-- form level and bonus), then the loadout's tiles; `full` (browsing) adds its Dares and the bonus. Kept short in
+	-- a party, where the card has its members and buttons too. Returns the next y.
+	local function weekBlock(y: number, full: boolean): number
+		local week, left = ChallengeRules.week(workspace:GetServerTimeNow())
+		local info = ChallengeRules.roll(week)
+		local map = MapRules.get(info.map)
+		local roundCount = MatchRules.rounds(info.map)
+		drawnLeft = ChallengeRules.timeLeft(left)
+		local dares = ChallengeRules.dareText(ChallengeRules.allDares(info))
+		local claimed = player:GetAttribute(ChallengeRules.CLAIMED_ATTR)
+		local due = ChallengeRules.bonusDue(if type(claimed) == "number" then claimed else nil, week)
+		local bonus = Config.CHALLENGE.bonus
+		local heading = Ui.label(
+			body,
+			"Week",
+			`{if map then map.title else info.map} · Stage {info.stage} · {drawnLeft} left`,
+			"Heading"
+		)
+		heading.Position = UDim2.fromOffset(0, y)
+		heading.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
+		heading.TextColor3 = stageColor(info.stage)
+		heading.Active = true
+		IconTips.hold(heading, function(): IconTips.Tip?
+			return {
+				icon = "Trophy",
+				title = "This week",
+				lines = {
+					{ text = `{roundCount} rounds on stage {info.stage}, the same for everyone` },
+					{ text = `Every form at level {Config.CHALLENGE.level}, owned or not; no swaps or rentals` },
+					{ text = `Dares always on: {dares}` },
+					{ text = "Ranked by score, solo and team boards apart" },
+					{
+						text = if due
+							then `First win this week: +{bonus.cogs} Cogs, +{bonus.xp} XP`
+							else "This week's bonus won",
+					},
+					{ text = `Ends in {drawnLeft}` },
+				},
+			}
+		end, true)
+		y += LINE_HEIGHT + Ui.GAP
+		local forms: { string } = { info.weapon }
+		for _, trap in info.traps do
+			table.insert(forms, trap)
+		end
+		local size = math.floor((inner - (#forms - 1) * Ui.GAP) / #forms)
+		for index, form in forms do
+			local tile = FormTile.new(body, `Form{index}`)
+			tile.button.Position = UDim2.fromOffset((index - 1) * (size + Ui.GAP), y)
+			tile.button.Size = UDim2.fromOffset(size, size)
+			tile.set(form, { level = false, mark = "" })
+		end
+		y += size + Ui.GAP
+		if not full then
+			return y
+		end
+		local line = Ui.label(
+			body,
+			"Dares",
+			`{dares} · {if due then `First win +{bonus.cogs} Cogs` else "Bonus won ✓"}`,
+			"Small"
+		)
+		line.Position = UDim2.fromOffset(0, y)
+		line.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
+		line.TextTruncate = Enum.TextTruncate.AtEnd
+		line.TextColor3 = if due then COLOR.Coin else COLOR.Cream
+		return y + LINE_HEIGHT + Ui.GAP
+	end
+
 	-- Browsing: the parties this player may join, then Create Party.
 	local function browse(parties: { PartyRules.Party }): number
 		local open = {}
@@ -342,7 +420,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 		table.sort(open, function(a, b)
 			return #a.members > #b.members
 		end)
-		local y = 0
+		local y = if weekly then weekBlock(0, true) else 0
 		for index = 1, math.min(#open, MAX_JOIN) do
 			local party = open[index]
 			local leader = PartyRules.leader(party)
@@ -399,7 +477,9 @@ function PartyCard.start(hidden: (boolean) -> ())
 		waiting.Position = UDim2.fromOffset(0, y)
 		waiting.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
 		y += LINE_HEIGHT + Ui.GAP
-		if survival then
+		if weekly then
+			y = weekBlock(y, false)
+		elseif survival then
 			local picked = Ui.label(body, "Stage", stageText(party.stage), "Heading")
 			picked.Position = UDim2.fromOffset(0, y)
 			picked.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
@@ -429,7 +509,9 @@ function PartyCard.start(hidden: (boolean) -> ())
 		hint.Position = UDim2.fromOffset(0, y)
 		hint.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
 		y += LINE_HEIGHT + Ui.GAP
-		if survival then
+		if weekly then
+			y = weekBlock(y, false)
+		elseif survival then
 			y = stagePicker(party, y)
 		end
 		-- The size (- and +) and Friends only share a row.
@@ -507,6 +589,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 		local modeName = PartyRules.modeTitle(mode, pad:GetAttribute("Map"))
 		pass = Products.modePass(tostring(mode))
 		survival = mode == "Survival"
+		weekly = mode == "Challenge"
 		close.Visible = party == nil
 		local height
 		if not party then
@@ -561,6 +644,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 		end
 		-- Map progress opens maps and stages (a leader's gates the party).
 		other:GetAttributeChangedSignal(EmblemRules.ATTR):Connect(refresh)
+		other:GetAttributeChangedSignal(ChallengeRules.CLAIMED_ATTR):Connect(refresh)
 	end
 	Players.PlayerAdded:Connect(watchPasses)
 	for _, other in Players:GetPlayers() do
@@ -569,7 +653,10 @@ function PartyCard.start(hidden: (boolean) -> ())
 	task.spawn(function()
 		while true do
 			task.wait(1)
-			if pass and card.Visible and Products.priceText("Pass", pass) ~= drawnPrice then
+			local priceChanged = pass ~= nil and Products.priceText("Pass", pass) ~= drawnPrice
+			local weekLeft = weekly
+				and ChallengeRules.timeLeft(select(2, ChallengeRules.week(workspace:GetServerTimeNow())))
+			if card.Visible and (priceChanged or (weekly and weekLeft ~= drawnLeft)) then
 				refresh()
 			end
 		end

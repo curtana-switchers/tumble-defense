@@ -1112,6 +1112,20 @@ export type MatchSetup = {
 	traps: { [string]: { DefenseId } }?,
 	-- Survival only: the stage (Config.STAGES); nil plays Config.DEFAULT_STAGE.
 	stage: number?,
+	-- Survival only: the Weekly Challenge week this run plays (ChallengeRules.week; nil for a map pad's run). Its
+	-- map, stage, loadout and Dares come from ChallengeRules.roll(challenge), whatever the other fields say.
+	challenge: number?,
+}
+
+-- A Weekly Challenge week (ChallengeRules.roll): the same for everyone that week. `dares` are on all run besides
+-- the stage's own; every player plays `weapon` and `traps` (slot order) at form level Config.CHALLENGE.level.
+export type ChallengeWeek = {
+	week: number,
+	map: string,
+	stage: number,
+	weapon: WeaponId,
+	traps: { DefenseId },
+	dares: { PerkId },
 }
 
 -- A key of Config.PERKS ("Cleave", "HairTrigger"). Plain string, like WeaponId.

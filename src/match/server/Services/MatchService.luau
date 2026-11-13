@@ -13,6 +13,9 @@
 -- A Survival run plays its map's waves for its stage (SurvivalWaves.build; setup.stage) with the stage's enemy HP
 -- and its Dares always on (PerkService.setStageDares). The stage's boss (MatchRules.stageBoss; BossService) leads the
 -- last wave and its Mini the wave 2 before (BossRules.waveBoss), announced in the build phase before (BossNext).
+-- A Weekly Challenge run (setup.challenge; ChallengeRules.roll) is a Survival run on the week's map and stage with
+-- the week's Dares on top, everyone on the week's loadout at Config.CHALLENGE.level, and no swaps, Robux offers,
+-- Second Chance or next stage.
 -- Each build phase names what the coming wave brings in first (TutorialNew; TutorialHints shows the cards to
 -- players below account level 10). Contextual
 -- Robux offers are OfferService's. The team's Dares add
@@ -45,6 +48,7 @@ local AuraService = require(script.Parent.AuraService)
 local SummonService = require(script.Parent.SummonService)
 local BossService = require(script.Parent.BossService)
 local BuffService = require(script.Parent.BuffService)
+local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local CheckpointService = require(script.Parent.CheckpointService)
 local CodexService = require(script.Parent.CodexService)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -55,6 +59,7 @@ local EconomyService = require(script.Parent.EconomyService)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.EnemyService)
+local FormLevels = require(ServerScriptService.Common.FormLevels)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local LoadoutService = require(script.Parent.LoadoutService)
 local MapProgress = require(ServerScriptService.Common.MapProgress)
@@ -153,6 +158,9 @@ local range = false
 local training = false
 -- The tutorial match (mode "Tutorial", TutorialService): its own waves, no loss, no Robux offers, free swaps.
 local tutorialMode = false
+-- A Weekly Challenge run (setup.challenge, ChallengeRules): the week's map, stage, Dares and loadout at one form
+-- level for everyone; no swaps, rentals, unlocks, Robux offers or Second Chance (a fair race); nil off one.
+local challenge: Types.ChallengeWeek? = nil
 -- When a held tutorial wave (TutorialService.holds) sends its next enemy.
 local nextHoldAt = 0
 -- The spawns fallen sub-cores freed for this wave (SubCoreService.freed), the next of them in turn, and the extra
@@ -424,7 +432,11 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	end
 	print(`[MatchService] match ended: {result or "abandoned"} on wave {match.wave}`)
 	for _, player in match.players do
-		local run = if range then "Range" elseif tutorialMode then "TutorialMatch" else `Stage{match.stage}`
+		local run = if range
+			then "Range"
+			elseif tutorialMode then "TutorialMatch"
+			elseif challenge then "Challenge"
+			else `Stage{match.stage}`
 		Analytics.event(player, "RunEnded", match.wave, { (result or "Abandoned") :: string, run })
 	end
 	state:SetAttribute(ATTR.Result, result)
@@ -441,12 +453,14 @@ function MatchService.endMatch(result: Types.MatchResult?)
 					map = match.setup.map,
 					stage = match.stage,
 					solo = #match.players == 1 and (party == nil or #party <= 1),
+					challenge = if challenge then challenge.week else nil,
 				}
 				else nil
 		)
-		-- A won full run below the last stage offers its leader the next stage (RequestEndChoice).
+		-- A won full run below the last stage offers its leader the next stage (RequestEndChoice); not a Weekly
+		-- Challenge, whose stage is the week's.
 		local nextStage = match.stage + 1
-		if full and result == "Won" and MatchRules.isStage(nextStage) and #match.players > 0 then
+		if full and not challenge and result == "Won" and MatchRules.isStage(nextStage) and #match.players > 0 then
 			state:SetAttribute(ATTR.Leader, nextLeader().UserId)
 			state:SetAttribute(ATTR.NextStage, nextStage)
 		end
@@ -621,9 +635,16 @@ local function addPlayer(player: Player)
 		weapon, traps =
 			Config.DEFAULT_WEAPON :: Types.WeaponId, table.clone(Config.DEFAULT_TRAPS) :: { Types.DefenseId }
 	end
+	-- The Weekly Challenge: the week's loadout, every form at one level (FormLevels.pin), owned or not.
+	if challenge then
+		if not run then
+			weapon, traps = challenge.weapon, table.clone(challenge.traps)
+		end
+		FormLevels.pin(player, Config.CHALLENGE.level)
+	end
 	LoadoutService.add(player, weapon, traps, run and run.rentals)
 	-- A rejoin too: its saved slots may still be unchecked picks from before the first profile load.
-	if not sandbox then
+	if not sandbox and not challenge then
 		LoadoutService.checkUnlocks(player)
 	end
 	-- Back in the same build phase: the same offers and reroll price.
@@ -718,7 +739,8 @@ local function onReachedCore(damage: number)
 		TutorialService.coreFell(wave)
 		return
 	end
-	if match.buyInOffered then
+	-- One buy-in a run, and none in the Weekly Challenge (a fair race).
+	if match.buyInOffered or challenge then
 		MatchService.endMatch("Lost")
 		return
 	end
@@ -905,6 +927,12 @@ function MatchService.start(setup: Types.MatchSetup)
 	range = setup.mode == "Range" or training
 	sandbox = setup.mode == "Range"
 		or (not training and not tutorialMode and RunService:IsStudio() and setup.party == nil)
+	if setup.mode == "Survival" and setup.challenge then
+		local week = ChallengeRules.roll(setup.challenge)
+		challenge = week
+		setup.map = week.map
+		setup.stage = week.stage
+	end
 	local stage = if MatchRules.isStage(setup.stage) then setup.stage :: number else Config.DEFAULT_STAGE
 	local waves = if range
 		then {}
@@ -947,6 +975,7 @@ function MatchService.start(setup: Types.MatchSetup)
 	state:SetAttribute(ATTR.WaveCount, #waves)
 	state:SetAttribute(ATTR.Stage, if range or tutorialMode then nil else stage)
 	state:SetAttribute(ATTR.Map, setup.map)
+	state:SetAttribute(ChallengeRules.ATTR, if challenge then challenge.week else nil)
 	state:SetAttribute(ATTR.Sandbox, sandbox)
 	state:SetAttribute(ATTR.Range, range)
 	state:SetAttribute(ATTR.Training, training)
@@ -970,7 +999,7 @@ function MatchService.start(setup: Types.MatchSetup)
 	local min, max = MapService.getBounds(match.arena)
 	PlayerService.start(match.arena)
 	StatsService.start()
-	ProgressService.start(range, tutorialMode)
+	ProgressService.start(range, tutorialMode, if challenge then challenge.week else nil)
 	CodexService.start(not range and not tutorialMode)
 	-- Studio: ServerStorage.DebugEndMatch (result: "Won", "Lost" or "Surrendered") ends the match now, as testEnd.
 	if RunService:IsStudio() then
@@ -1039,10 +1068,15 @@ function MatchService.start(setup: Types.MatchSetup)
 	end, function(player)
 		return match.phase == "Perk" and table.find(match.players, player) ~= nil
 	end)
-	PerkService.setStageDares(if range or tutorialMode then {} else MatchRules.stage(match.stage).dares)
+	PerkService.setStageDares(
+		if range or tutorialMode
+			then {}
+			elseif challenge then ChallengeRules.allDares(challenge)
+			else MatchRules.stage(match.stage).dares
+	)
 	OfferService.start({
-		-- No Robux offers in the tutorial either.
-		range = range or tutorialMode,
+		-- No Robux offers in the tutorial or the Weekly Challenge either.
+		range = range or tutorialMode or challenge ~= nil,
 		players = function()
 			return match.players
 		end,
@@ -1056,13 +1090,22 @@ function MatchService.start(setup: Types.MatchSetup)
 	-- Swaps happen in the shop (its Loadout tab), so at a stall; the sandbox's and training's loadout menu works
 	-- anywhere, for free.
 	-- Not in the Perk phase: its trap threads were dealt for the loadout as it stands.
-	LoadoutService.start(function(player)
-		return match.phase == "Build"
-			and canBuild(player)
-			and (sandbox or training or TestRules.cheating(player) or ShopService.atStall(player))
-	end, function()
-		return match.wave
-	end, sandbox, sandbox or training or tutorialMode, not sandbox and not tutorialMode)
+	-- The Weekly Challenge's loadout is the week's: no swaps (but under cheat mode), nothing saved.
+	LoadoutService.start(
+		function(player)
+			return match.phase == "Build"
+				and canBuild(player)
+				and (challenge == nil or TestRules.cheating(player))
+				and (sandbox or training or TestRules.cheating(player) or ShopService.atStall(player))
+		end,
+		function()
+			return match.wave
+		end,
+		sandbox,
+		sandbox or training or tutorialMode,
+		not sandbox and not tutorialMode and challenge == nil,
+		challenge ~= nil
+	)
 	-- The shop is open all run (MatchRules.isShopTime): canManage's phases.
 	ShopService.start(canManage, MapService.getShops(match.arena), state, {
 		coreHp = function()

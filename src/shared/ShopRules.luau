@@ -106,7 +106,7 @@ end
 -- in `bought`: the run-long ones the player already bought), else a
 -- trap form not in `unlocks` and not in `slots`; all different, falling back on the other kind when one runs out.
 -- Offers in `avoid` (the ones being rerolled) only fill in when there aren't enough others. Fewer when there
--- aren't enough of either.
+-- aren't enough of either. `goodsOnly` (the Weekly Challenge: no rentals) offers no traps.
 function ShopRules.roll(
 	avoid: { string },
 	unlocks: { string },
@@ -114,7 +114,8 @@ function ShopRules.roll(
 	count: number,
 	random: Random,
 	coreHurt: boolean,
-	bought: { string }
+	bought: { string },
+	goodsOnly: boolean?
 ): { string }
 	local function lists(candidates: { string }, allowed: (string) -> boolean): { { string } }
 		local fresh, avoided = {}, {}
@@ -126,7 +127,7 @@ function ShopRules.roll(
 		return { fresh, avoided }
 	end
 	local traps = lists(pool, function(id)
-		return not UnlockRules.has(unlocks, id) and not LoadoutRules.slotOf(slots, id)
+		return not goodsOnly and not UnlockRules.has(unlocks, id) and not LoadoutRules.slotOf(slots, id)
 	end)
 	local wares = lists(goods, function(id)
 		return (id ~= "CorePatch" or coreHurt) and not table.find(bought, id)

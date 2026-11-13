@@ -83,7 +83,7 @@ local function sectionsFor(
 		end
 	end
 	for _, perk in stageDares do
-		table.insert(stage, { perk = perk, target = "Always on this stage", idle = false })
+		table.insert(stage, { perk = perk, target = "Always on this run", idle = false })
 	end
 	local sections = {}
 	for _, section in

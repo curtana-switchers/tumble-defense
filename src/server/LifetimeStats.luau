@@ -3,7 +3,8 @@
 -- ProgressService) adds what a run gained to the lifetime record, raises the best run, counts the run once and
 -- keeps a copy of it as the last run. RequestLifetimeStats sends a player their saved stats
 -- (LeaderboardRules.Saved: the lobby's Stats menu). Their board numbers go to Leaderboards as the profile loads,
--- after each bank and as they leave. In the lobby, RequestMapBoard reads a "Maps" board (Leaderboards.showMap).
+-- after each bank and as they leave. In the lobby, RequestMapBoard reads a "Maps" board (Leaderboards.showMap) and
+-- RequestChallengeBoard this week's Weekly Challenge board (Leaderboards.showChallenge).
 -- Studio: ServerStorage.DebugLifetimeStats (player, run: StatsRules.Run) banks `run` as if it had just been played
 -- (the player's own record in it as the gain).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -98,6 +99,10 @@ function LifetimeStats.start(show: boolean)
 				Leaderboards.showMap(map :: string, stage :: number, board :: string)
 			end
 		)
+		-- This week's Weekly Challenge board: true for the team board, false for solo.
+		RemoteService.listen("RequestChallengeBoard", { Validate.boolean() }, function(_player, team)
+			Leaderboards.showChallenge(team == true)
+		end)
 	end
 	if RunService:IsStudio() then
 		local debugStats = Instance.new("BindableEvent")

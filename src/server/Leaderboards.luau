@@ -9,12 +9,14 @@
 -- The "Maps" boards (Config.MAP_BOARDS, one store per map, stage and board) keep each player's best run:
 -- `submitRun` raises a player's entry where a run beats it (an UpdateAsync, so no profile copy is needed). The
 -- lobby reads one only when a client shows it (RequestMapBoard), at most once per Config.LEADERBOARD.refresh, into
--- the folder attribute LeaderboardRules.mapKey.
+-- the folder attribute LeaderboardRules.mapKey. The Weekly Challenge boards (ChallengeRules.boardKey, a week's solo
+-- and team scores) work the same way: `submitChallenge` raises, RequestChallengeBoard reads (`showChallenge`).
 local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserService = game:GetService("UserService")
 
+local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local LeaderboardRules = require(ReplicatedStorage.Shared.LeaderboardRules)
 
@@ -48,6 +50,8 @@ local studioSaves = false
 local mapStores: { [string]: Store } = {}
 local mapRead: { [string]: number } = {}
 local mapFolder: Folder? = nil
+-- A Weekly Challenge board's ranking rule: the highest score.
+local CHALLENGE_BOARD: LeaderboardRules.MapBoard = { id = "Challenge", name = "Weekly", stat = "score" }
 
 local function memoryStore(lowest: boolean?): Store
 	local values: { [number]: number } = {}
@@ -162,6 +166,25 @@ function Leaderboards.submitRun(player: Player, map: string, stage: number, run:
 	end
 end
 
+-- Raises `player`'s entry on Weekly Challenge week `week`'s board (`team`: a party run) to `score` where it beats it
+-- (ChallengeRules.boardKey). Doesn't yield.
+function Leaderboards.submitChallenge(player: Player, week: number, team: boolean, score: number)
+	local value = math.floor(score)
+	if not started or player.UserId <= 0 or value <= 0 then
+		return
+	end
+	names[player.UserId] = player.DisplayName
+	local key = ChallengeRules.boardKey(week, team)
+	task.spawn(function()
+		local ok, problem = pcall(function()
+			storeFor(key).raise(player.UserId, value, CHALLENGE_BOARD)
+		end)
+		if not ok then
+			warn(`[Leaderboards] couldn't write {key}: {problem}`)
+		end
+	end)
+end
+
 -- Display names for `userIds`, looked up once each.
 local function nameAll(userIds: { number })
 	local missing = {}
@@ -209,14 +232,12 @@ local function refresh(folder: Folder)
 	end
 end
 
--- Lobby: a client shows map board `boardId` on `map` and `stage`; reads it unless it was read lately.
-function Leaderboards.showMap(map: string, stage: number, boardId: string)
-	local board = LeaderboardRules.mapBoard(boardId)
+-- Reads the on-demand board `key` (`lowest` first) into the lobby's folder unless it was read lately.
+local function showKey(key: string, lowest: boolean?)
 	local folder = mapFolder
-	if not board or not folder then
+	if not folder then
 		return
 	end
-	local key = LeaderboardRules.mapKey(map, stage, board.id)
 	local wait = if memory then 5 else Config.LEADERBOARD.refresh
 	local last = mapRead[key]
 	if last and os.clock() - last < wait then
@@ -230,13 +251,26 @@ function Leaderboards.showMap(map: string, stage: number, boardId: string)
 			return
 		end
 	end
-	local made, store = pcall(storeFor, key, board.lowest)
+	local made, store = pcall(storeFor, key, lowest)
 	if not made then
 		warn(`[Leaderboards] couldn't open {key}: {store}`)
 		return
 	end
 	mapRead[key] = os.clock()
 	task.spawn(readInto, folder, key, store)
+end
+
+-- Lobby: a client shows map board `boardId` on `map` and `stage`; reads it unless it was read lately.
+function Leaderboards.showMap(map: string, stage: number, boardId: string)
+	local board = LeaderboardRules.mapBoard(boardId)
+	if board then
+		showKey(LeaderboardRules.mapKey(map, stage, board.id), board.lowest)
+	end
+end
+
+-- Lobby: a client shows this week's Weekly Challenge board (`team` or solo); reads it unless it was read lately.
+function Leaderboards.showChallenge(team: boolean)
+	showKey(ChallengeRules.boardKey(ChallengeRules.week(os.time()), team))
 end
 
 -- Call once per place. `show`: the lobby, which reads and mirrors the boards.
