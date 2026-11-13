@@ -88,7 +88,7 @@ end
 
 -- A new run's first leg, from `seed`.
 function EndlessRules.new(seed: number): Types.EndlessRun
-	return { seed = seed, leg = 1, waves = 0, score = 0, dares = {}, carry = {} }
+	return { seed = seed, leg = 1, waves = 0, score = 0, team = false, dares = {}, carry = {} }
 end
 
 -- The Endless board's key, `team` or solo (an on-demand board, Common.Leaderboards).
@@ -103,6 +103,8 @@ local isRun = Validate.struct({
 	leg = Validate.integer(1, MAX_LEG),
 	waves = Validate.integer(0, MAX_LEG * 64),
 	score = Validate.integer(0, 2 ^ 40),
+	-- Optional: a note from a server of the build before 0.6.19.0 has none.
+	team = Validate.optional(Validate.boolean()),
 	dares = isPerkList,
 	carry = Validate.map(
 		Validate.string(20),
@@ -155,6 +157,7 @@ function EndlessRules.parse(data: unknown): Types.EndlessRun?
 		leg = raw.leg,
 		waves = raw.waves,
 		score = raw.score,
+		team = raw.team == true,
 		dares = table.clone(raw.dares),
 		carry = carry,
 	}

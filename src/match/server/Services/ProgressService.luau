@@ -207,6 +207,8 @@ local function bankCounters(player: Player, won: boolean)
 	Achievements.record(player, gains)
 	DailyGoals.record(player, gains, Players:GetPlayers())
 	SeasonPass.record(player, gains)
+	-- Once more: the form and account XP banked just before, and a goal's, may reach an achievement too.
+	Achievements.check(player)
 end
 
 -- Banks `player`'s unbanked lifetime stats and saves the run as their last one: "Won" or "Lost" when `won` is
@@ -280,9 +282,13 @@ local function formXpSoFar(player: Player): number
 	if not record then
 		return 0
 	end
+	-- As bankForms: of the Weekly Challenge's lent forms, only owned ones bank.
+	local owned = if challengeWeek then Unlocks.of(player) else nil
 	local xp = 0
-	for _, formRecord in record.forms do
-		xp += LevelRules.xp(formRecord)
+	for form, formRecord in record.forms do
+		if not challengeWeek or (owned and UnlockRules.has(owned, form)) then
+			xp += LevelRules.xp(formRecord)
+		end
 	end
 	return xp * xpMultiplier(player)
 end
@@ -402,6 +408,7 @@ function ProgressService.start(range: boolean, teaching: boolean?, week: number?
 			intoInbox(player, function()
 				return bankForms(player), nil
 			end)
+			Achievements.check(player)
 		end
 	end)
 end

@@ -176,11 +176,11 @@ function SeasonRules.byIds(ids: { string }): { Types.WeeklyGoal }
 end
 
 -- The ids of `week`'s goals for the player with `userId` who owns `unlocks`, in pool order: a shuffle of the ones
--- their forms can do (DailyRules.canDo, with `climbing`).
-function SeasonRules.deal(week: number, userId: number, unlocks: { string }, climbing: boolean?): { string }
+-- their forms can do (DailyRules.canDo, with `stagesLeft`).
+function SeasonRules.deal(week: number, userId: number, unlocks: { string }, stagesLeft: number?): { string }
 	local indices = {}
 	for index, goal in Config.WEEKLY_GOALS do
-		if DailyRules.canDo(goal, unlocks, climbing) then
+		if DailyRules.canDo(goal, unlocks, stagesLeft) then
 			table.insert(indices, index)
 		end
 	end

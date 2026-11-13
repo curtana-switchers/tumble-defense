@@ -264,8 +264,9 @@ Config.WAVE_BUILD = table.freeze({
 -- Dares are always on (`dares`: they add their risk and score but no coins; picked ones stack on top). Old Easy,
 -- Normal and Hard clears carry over as stages 1-3 (user 2026-11-12). Kills pay `killPay` times their coins and
 -- wave clears `clearPay` times WAVE_CLEAR_COINS (playtest 2026-11-12: late pay was too much on hard stages). More
--- enemies and the armor Dares raise a run's kill coins by about 40% from stage 1 to 10, so `killPay` falls faster
--- than that: stage 10's run pays about 85% of stage 1's kill coins, 80% of its clear coins. 0.6.16.0 (stage curve,
+-- enemies and the stage's Dares (armor and Elites pay more a kill) raise a run's kill coins by about 65% from stage
+-- 1 to 10, so `killPay` falls faster than that: stage 10's run pays about 85% of stage 1's kill coins, 80% of its
+-- clear coins (0.6.19.0: the model had left the Dares' extra kill pay out, so stages 4 and 6-10 paid too much). 0.6.16.0 (stage curve,
 -- tests/StageCurve.luau): a run's toughness per coin climbs smoothly to about 3.5x stage 1's at stage 10, stage 7
 -- about +12% over stage 6 (a level 6 form) and stage 10 about 1.6x stage 6 (level 10 forms and good threads); HP
 -- does a stage's climbing with light Dares, Hasty only at stage 9. Provisional until the stage 10 playtest. A party
@@ -274,17 +275,17 @@ local STAGES: { Types.StageInfo } = {
 	{ hp = 0.8, count = 1, dares = {}, killPay = 1, clearPay = 1 },
 	{ hp = 0.9, count = 1.05, dares = {}, killPay = 0.95, clearPay = 1 },
 	{ hp = 1, count = 1.1, dares = {}, killPay = 0.9, clearPay = 0.95 },
-	{ hp = 1.1, count = 1.15, dares = { "Ironclad" }, killPay = 0.85, clearPay = 0.95 },
+	{ hp = 1.1, count = 1.15, dares = { "Ironclad" }, killPay = 0.8, clearPay = 0.95 },
 	{ hp = 1.15, count = 1.2, dares = { "Glowing" }, killPay = 0.8, clearPay = 0.9 },
-	{ hp = 1.2, count = 1.25, dares = { "Crowned", "Glowing" }, killPay = 0.76, clearPay = 0.9 },
-	{ hp = 1.25, count = 1.3, dares = { "Ironclad", "Shieldwall" }, killPay = 0.72, clearPay = 0.85 },
-	{ hp = 1.3, count = 1.35, dares = { "Ironclad", "Glowing", "Crowned" }, killPay = 0.68, clearPay = 0.85 },
-	{ hp = 1.35, count = 1.4, dares = { "Shieldwall", "Hasty", "Glowing" }, killPay = 0.64, clearPay = 0.8 },
+	{ hp = 1.2, count = 1.25, dares = { "Crowned", "Glowing" }, killPay = 0.7, clearPay = 0.9 },
+	{ hp = 1.25, count = 1.3, dares = { "Ironclad", "Shieldwall" }, killPay = 0.65, clearPay = 0.85 },
+	{ hp = 1.3, count = 1.35, dares = { "Ironclad", "Glowing", "Crowned" }, killPay = 0.6, clearPay = 0.85 },
+	{ hp = 1.35, count = 1.4, dares = { "Shieldwall", "Hasty", "Glowing" }, killPay = 0.6, clearPay = 0.8 },
 	{
 		hp = 1.4,
 		count = 1.45,
 		dares = { "Ironclad", "Shieldwall", "Glowing", "Crowned" },
-		killPay = 0.6,
+		killPay = 0.5,
 		clearPay = 0.8,
 	},
 }
@@ -3944,8 +3945,8 @@ Config.DAILY = table.freeze({
 -- The daily goal pool: reach `goal` on run counter `stat` (AchievementRules.RUN_STATS) over the day's runs to earn
 -- `cogs` and `xp` account XP. Provisional (2026-11-03, for the user's review). A goal with `needs` is dealt only to
 -- a player whose forms can do it (2026-11-04 review): `needs` lists ways, and a way is met when the player owns at
--- least one form of each of its lists (DailyRules.canDo). A `climb` goal (a new stage) is dealt only while the player
--- has a stage left to clear (EmblemRules.climbing).
+-- least one form of each of its lists (DailyRules.canDo). A `climb` goal (new stages) is dealt only while the player
+-- has as many stages left to clear as it asks for (EmblemRules.stagesLeft).
 local KNOCKERS = { "SpringPad", "BatteringRam", "SwingingLog", "WarHammer", "Spear", "Halberd", "Greatsword", "Flail" }
 -- Juggles count hits from different defenses while an enemy flies, so they need a knocking trap.
 local LAUNCHERS = { "SpringPad", "BatteringRam", "SwingingLog" }

@@ -546,7 +546,8 @@ end
 -- Spawns one enemy at the start of the next route in turn, on a random lane (EnemyRules.maxLane), wearing
 -- the `armor` pieces and carrying the `aura` if any, its speed and max HP multiplied by `boost` (Dares). A
 -- Caster casts `spell` if it is one of its schools, else one rolled at random. An `elite` one has an Elite's
--- stats (EnemyRules.elite) and `trait`, or one rolled at random.
+-- stats (EnemyRules.elite) and `trait`, or one rolled at random. With `at` (a spawn index, MapService.getSpawns
+-- order) it starts there instead, out of turn: the spawns' turns go on as they were (a fallen sub-core's extras).
 function EnemyService.spawn(
 	kind: Types.EnemyKind,
 	armor: { Types.ArmorId }?,
@@ -554,22 +555,29 @@ function EnemyService.spawn(
 	boost: Types.DareBoost?,
 	spell: Types.SpellId?,
 	elite: boolean?,
-	trait: Types.EliteTrait?
+	trait: Types.EliteTrait?,
+	at: number?
 ): Folder
 	local stats = Config.ENEMIES[kind]
 	if elite then
 		stats = EnemyRules.elite(stats)
 	end
-	spawnTurn = spawnTurn % math.min(openSpawns, #current) + 1
-	local route: number
-	local air = currentAir[spawnTurn]
-	if stats.flying and air and #air > 0 then
-		airTurns[spawnTurn] = (airTurns[spawnTurn] or 0) % #air + 1
-		route = air[airTurns[spawnTurn]]
+	local turn: number
+	if at and current[at] then
+		turn = at
 	else
-		local choices = current[spawnTurn]
-		routeTurns[spawnTurn] = (routeTurns[spawnTurn] or 0) % #choices + 1
-		route = choices[routeTurns[spawnTurn]]
+		spawnTurn = spawnTurn % math.min(openSpawns, #current) + 1
+		turn = spawnTurn
+	end
+	local route: number
+	local air = currentAir[turn]
+	if stats.flying and air and #air > 0 then
+		airTurns[turn] = (airTurns[turn] or 0) % #air + 1
+		route = air[airTurns[turn]]
+	else
+		local choices = current[turn]
+		routeTurns[turn] = (routeTurns[turn] or 0) % #choices + 1
+		route = choices[routeTurns[turn]]
 	end
 	local instance, enemy = create(kind, boosted(stats, boost), route, 0, armor, aura, spell)
 	enemy.boost = boost
@@ -2036,6 +2044,7 @@ local function takeOff(instance: Folder, enemy: Enemy, time: number)
 	reroute(instance, enemy, route)
 	-- In the air nothing holds it (a Lure it stood at would keep its speed at 0).
 	enemy.lure = nil
+	instance:SetAttribute(ATTR.FaceAt, nil)
 	enemy.airborne, enemy.liftFrom, enemy.liftAt = true, position, time
 	instance:SetAttribute(ATTR.LiftFrom, position)
 	instance:SetAttribute(ATTR.LiftAt, time)

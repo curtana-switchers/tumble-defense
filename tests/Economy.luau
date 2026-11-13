@@ -121,10 +121,10 @@ for _, scenario in SCENARIOS do
 		cogs += amount
 		from[source] += amount
 	end
-	local function gain(source: string, addXp: number, addCogs: number, run: boolean?)
+	local function gain(source: string, addXp: number, plusCogs: number, run: boolean?)
 		local before = AccountRules.level(xp)
 		xp += AccountRules.gain(xp, addXp, run == true)
-		addCogs(source, addCogs)
+		addCogs(source, plusCogs)
 		for _, reward in AccountRules.rewards(before, (AccountRules.level(xp))) do
 			addCogs("levels", reward.cogs)
 		end
@@ -165,11 +165,9 @@ for _, scenario in SCENARIOS do
 			counters.kills += kills * share
 			counters.eliteKills += elites * share
 			counters.bossKills += if won then bosses else math.floor(bosses * share)
-			formXp += (
-				kills * share * Config.FORM_LEVEL.kill
-				+ elites * share * Config.FORM_LEVEL.eliteKill
-				+ (if won then bosses else 0) * Config.FORM_LEVEL.bossKill
-			) * MAIN_SHARE
+			formXp += (kills * share * Config.FORM_LEVEL.kill + elites * share * Config.FORM_LEVEL.eliteKill + (if won
+				then bosses
+				else 0) * Config.FORM_LEVEL.bossKill) * MAIN_SHARE
 			gain("runs", AccountRules.xp(cleared, won), AccountRules.cogs(cleared, won), true)
 			if won and climbing then
 				progress[mapIndex :: number] = stage :: number
@@ -225,7 +223,10 @@ end
 -- Where the Cogs came from over the whole stretch, per scenario.
 table.insert(out, "")
 table.insert(out, `Cogs earned over {DAYS} days, by source:`)
-table.insert(out, "| Runs a day | Runs | Runs' pay | Levels | Streak | Goals | Achievements | Emblems | Codex | Total |")
+table.insert(
+	out,
+	"| Runs a day | Runs | Runs' pay | Levels | Streak | Goals | Achievements | Emblems | Codex | Total |"
+)
 table.insert(out, "|---|---|---|---|---|---|---|---|---|---|")
 for _, entry in sources do
 	local f = entry.from

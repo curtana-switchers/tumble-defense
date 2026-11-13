@@ -152,7 +152,7 @@ function ShopService.saved(player: Player): Shop?
 end
 
 -- Gives `player` an empty shop, or the offers and rerolls of the `saved` one they had when `sameBuild` (back in
--- the same build phase; its tray in any case); stock it with `restock` otherwise. Call after LoadoutService.add.
+-- the same round, build time or combat; its tray in any case); stock it with `restock` otherwise. Call after LoadoutService.add.
 function ShopService.add(player: Player, saved: Shop?, sameBuild: boolean?)
 	if not shops[player] then
 		local shop: Shop = {

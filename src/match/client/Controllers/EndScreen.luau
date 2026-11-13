@@ -154,7 +154,8 @@ function EndScreen.start()
 	-- (playtest 2026-11-07: it looked like the button waited for the timer).
 	local leaving = false
 	lobbyButton.Activated:Connect(function()
-		if leaving then
+		-- Not once the team is on its way to the next run: the server takes no pick then.
+		if leaving or state:GetAttribute(ATTR.NextRun) ~= nil then
 			return
 		end
 		leaving = true

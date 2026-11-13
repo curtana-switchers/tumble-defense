@@ -414,9 +414,10 @@ local function dressBarn(parent: Instance)
 		slab("HayloftDoor", 33, 39, BARN_WALL + 0.8, BARN_WALL + 5, -0.1, 0.25, BARN_RED)
 		slab("HayloftTrim", 32.6, 39.4, BARN_WALL + 5, BARN_WALL + 5.4, -0.1, 0.3, BARN_TRIM)
 	end
-	-- Beams across under the ceiling and two hanging lanterns between them.
+	-- Beams across under the ceiling and two hanging lanterns between them. Thin (under MapService's MIN_DECOR), so
+	-- they block no ceiling cell nor the walls' top rows: at 0.6 deep they shut the whole ceiling to traps.
 	for z = 12, 28, 8 do
-		decor(parent, "Beam", x0 + 4, BARN_ROOF - 0.6, z - 0.5, x1 - 4, BARN_ROOF, z + 0.5, BEAM)
+		decor(parent, "Beam", x0 + 4, BARN_ROOF - 0.5, z - 0.5, x1 - 4, BARN_ROOF, z + 0.5, BEAM)
 	end
 	hangingLantern(parent, 36, BARN_ROOF, 16)
 	hangingLantern(parent, 36, BARN_ROOF, 24)
@@ -576,11 +577,20 @@ local function build(model: Model)
 	local gates = folder(model, "Gates")
 	MapKit.gate(gates, "Lane1West", "Z", 34, 46, -60, 1, 40)
 
-	-- The Farm gate on the Creek road, just west of where the Barn's two ways meet, and the Hill gate.
+	-- The Farm gate on the Creek road, just west of where the Barn's two ways meet, and the Hill gate: each centred
+	-- on one column of cells (18 and 9), so its NoBuild covers that column whole and no cell beside it.
 	local quarter = CFrame.Angles(0, math.pi / 2, 0)
 	local stay = Vector3.new(15.8, 6, 4)
-	MapKit.marker(model, "CheckpointFarm", Vector3.new(12, 3, 0), stay, { "Checkpoint", "NoBuild" }, quarter)
-	MapKit.marker(model, "CheckpointHill", Vector3.new(-28, RAISE + 3, -32), stay, { "Checkpoint", "NoBuild" }, quarter)
+	local farmX, hillX = middle(18, 12), middle(9, 20)
+	MapKit.marker(model, "CheckpointFarm", Vector3.new(farmX, 3, 0), stay, { "Checkpoint", "NoBuild" }, quarter)
+	MapKit.marker(
+		model,
+		"CheckpointHill",
+		Vector3.new(hillX, RAISE + 3, -32),
+		stay,
+		{ "Checkpoint", "NoBuild" },
+		quarter
+	)
 
 	MapKit.coreDais(model, CORE_X, RAISE, CORE_Z, -1, FIELDSTONE)
 	part(model, "Core", Vector3.new(CORE_X, RAISE + 8, CORE_Z), Vector3.new(6, 6, 6), nil, CORE, { "Core" }).CanCollide =

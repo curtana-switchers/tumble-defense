@@ -119,7 +119,7 @@ function SeasonPass.refresh(player: Player)
 	end
 	if season and not state.goals then
 		state.goals =
-			SeasonRules.deal(week, player.UserId, data.unlocks, EmblemRules.climbing(EmblemRules.clean(data.maps)))
+			SeasonRules.deal(week, player.UserId, data.unlocks, EmblemRules.stagesLeft(EmblemRules.clean(data.maps)))
 	end
 	pay(player, data)
 	mirror(player, data)

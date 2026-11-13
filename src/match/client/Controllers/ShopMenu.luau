@@ -99,10 +99,11 @@ local asking = false
 local stalls: { [BasePart]: true } = {}
 local listeners: { Listener } = {}
 
--- True outside combat (the Loadout tab's swaps are build-phase only); else a toast says so.
+-- True in the Build phase (the Loadout tab's swaps happen only there: not in combat, nor in the Perk phase, whose
+-- threads were dealt for the loadout as it stands); else a toast says so.
 local function swapTime(): boolean
 	local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
-	if state and state:GetAttribute(MatchRules.ATTR.Phase) == "Combat" then
+	if not state or state:GetAttribute(MatchRules.ATTR.Phase) ~= "Build" then
 		Ui.toast("Swap your loadout in the build phase")
 		Sounds.play("PlaceDenied")
 		return false
@@ -321,15 +322,12 @@ function ShopMenu.toggleLoadout()
 	if ShopMenu.isOpen() then
 		if tab == "Loadout" then
 			ShopMenu.close()
-		else
+		elseif swapTime() then
 			showTab("Loadout")
 		end
 		return
 	end
-	local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
-	if not state or state:GetAttribute(MatchRules.ATTR.Phase) ~= "Build" then
-		Ui.toast("Swap your loadout in the build phase")
-		Sounds.play("PlaceDenied")
+	if not swapTime() then
 		return
 	end
 	local character = Players.LocalPlayer.Character
@@ -732,8 +730,8 @@ function ShopMenu.start()
 			ShopMenu.close()
 			return
 		end
-		-- Swaps are build-phase only: a wave starting moves the Loadout tab to the Offers.
-		if tab == "Loadout" and phase == "Combat" then
+		-- Swaps are build-phase only: a wave starting (or its thread pick) moves the Loadout tab to the Offers.
+		if tab == "Loadout" and phase ~= "Build" then
 			showTab("Offers")
 			Ui.toast("Swap your loadout in the build phase")
 		end

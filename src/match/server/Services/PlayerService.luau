@@ -133,11 +133,12 @@ function PlayerService.damage(player: Player, amount: number)
 		if shield then
 			shield.quietFrom = time
 		end
+		-- A hit the shield soaked whole is still a hit: HP regen waits on it too.
+		hurtAt[player] = time
 		if taken > 0 then
 			humanoid:TakeDamage(taken)
 		end
 		if humanoid.Health < before then
-			hurtAt[player] = time
 			StatsService.add(player, "damageTaken", before - humanoid.Health)
 			if humanoid.Health <= 0 then
 				StatsService.add(player, "downs", 1)

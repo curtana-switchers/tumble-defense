@@ -9,6 +9,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Codex = require(ServerScriptService.Common.Codex)
 local CodexRules = require(ReplicatedStorage.Shared.CodexRules)
 local EnemyService = require(script.Parent.EnemyService)
+local Profiles = require(ServerScriptService.Common.Profiles)
 local StatsService = require(script.Parent.StatsService)
 
 local CodexService = {}
@@ -50,6 +51,15 @@ function CodexService.start(counting: boolean)
 	end)
 	StatsService.onForm(function(userId, form)
 		find(Players:GetPlayerByUserId(userId), CodexRules.key("Forms", form))
+	end)
+	-- A form is told once, when first used: one used before the profile loaded is found now.
+	Profiles.onLoaded(function(player)
+		local record = StatsService.record(player.UserId)
+		if record then
+			for form in record.forms do
+				find(player, CodexRules.key("Forms", form))
+			end
+		end
 	end)
 end
 

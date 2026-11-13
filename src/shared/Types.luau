@@ -1133,13 +1133,15 @@ export type EndlessCarry = {
 }
 
 -- An Endless run (EndlessRules), as noted for the server playing leg `leg`: `seed` fixes its route; `waves` and
--- `score` are what the legs before cleared and scored; `dares` the team's picked Dares; `carry` each player's, by
--- tostring(userId) (none on leg 1).
+-- `score` are what the legs before cleared and scored; `team` whether any leg before had more than one player (the
+-- run then stays off the Solo board); `dares` the team's picked Dares; `carry` each player's, by tostring(userId)
+-- (none on leg 1).
 export type EndlessRun = {
 	seed: number,
 	leg: number,
 	waves: number,
 	score: number,
+	team: boolean,
 	dares: { PerkId },
 	carry: { [string]: EndlessCarry },
 }

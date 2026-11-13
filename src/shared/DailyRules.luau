@@ -124,13 +124,14 @@ function DailyRules.secondsLeft(time: number): number
 end
 
 -- True when the player with `unlocks` (UnlockRules: starter forms count) owns forms that can do `goal` (a daily or
--- weekly goal) and, for a `climb` goal, is `climbing` (has a stage left to clear, EmblemRules.climbing).
+-- weekly goal) and, for a `climb` goal, has the new stages it asks for among the `stagesLeft` to clear
+-- (EmblemRules.stagesLeft).
 function DailyRules.canDo(
-	goal: { needs: { { { string } } }?, climb: boolean? },
+	goal: { needs: { { { string } } }?, climb: boolean?, goal: number },
 	unlocks: { string },
-	climbing: boolean?
+	stagesLeft: number?
 ): boolean
-	if goal.climb and climbing ~= true then
+	if goal.climb and (stagesLeft or 0) < goal.goal then
 		return false
 	end
 	if not goal.needs then
@@ -152,13 +153,13 @@ function DailyRules.canDo(
 	return false
 end
 
--- The ids of `day`'s goals for the player with `userId` who owns `unlocks` (`climbing`: DailyRules.canDo): a
+-- The ids of `day`'s goals for the player with `userId` who owns `unlocks` (`stagesLeft`: DailyRules.canDo): a
 -- shuffle of the pool goals they can do, one short of a day's, in pool order, then a form goal for one of their own
 -- KILLERS.
-function DailyRules.deal(day: number, userId: number, unlocks: { string }, climbing: boolean?): { string }
+function DailyRules.deal(day: number, userId: number, unlocks: { string }, stagesLeft: number?): { string }
 	local indices = {}
 	for index, goal in Config.DAILY_GOALS do
-		if DailyRules.canDo(goal, unlocks, climbing) then
+		if DailyRules.canDo(goal, unlocks, stagesLeft) then
 			table.insert(indices, index)
 		end
 	end

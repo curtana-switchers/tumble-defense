@@ -10,13 +10,27 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Analytics = require(script.Parent.Analytics)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
+local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local Profiles = require(script.Parent.Profiles)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 
 local MapProgress = {}
 
 local function mirror(player: Player, data: ProfileSchema.Data)
-	player:SetAttribute(EmblemRules.ATTR, EmblemRules.encode(data.maps))
+	player:SetAttribute(EmblemRules.ATTR, EmblemRules.encode(EmblemRules.clean(data.maps)))
+end
+
+-- Cleans `data`'s saved progress (EmblemRules.clean), but a map this server doesn't know keeps its entry as saved:
+-- after an update that adds a map, servers of the old build run for a while yet, and loading a profile on one must
+-- not cost the player that map's progress (and pay its bonuses again later).
+local function tidy(data: ProfileSchema.Data)
+	local cleaned = EmblemRules.clean(data.maps)
+	for map, entry in data.maps :: { [any]: any } do
+		if type(map) == "string" and #map <= 64 and MapRules.get(map) == nil and type(entry) == "table" then
+			cleaned[map] = entry
+		end
+	end
+	data.maps = cleaned
 end
 
 -- `player`'s map progress (a copy), or nil while their profile isn't loaded.
@@ -45,7 +59,7 @@ end
 -- Call once per place, after Profiles.start.
 function MapProgress.start()
 	Profiles.onLoaded(function(player, data)
-		data.maps = EmblemRules.clean(data.maps)
+		tidy(data)
 		mirror(player, data)
 	end)
 	if RunService:IsStudio() then
@@ -60,7 +74,7 @@ function MapProgress.start()
 				return
 			end
 			data.maps[map] = { cleared = tonumber(cleared) or 0, solo = tonumber(solo) or 0 }
-			data.maps = EmblemRules.clean(data.maps)
+			tidy(data)
 			mirror(player, data)
 		end)
 		debug.Parent = ServerStorage

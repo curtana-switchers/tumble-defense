@@ -13,10 +13,11 @@ local MatchRules = require(Shared.MatchRules)
 local WaveRules = require(Shared.WaveRules)
 local SurvivalWaves = require(ServerScriptService.SurvivalWaves)
 
--- Expected armor pieces' HP share, Elite odds and speed the stage's Dares add to an unarmored, ordinary spawn.
-local function dareEffects(dares: { string }): (number, number, number, number)
+-- Expected armor pieces' HP share, Elite odds, speed and armor pieces (each raises the kill's pay) the stage's Dares
+-- add to an unarmored, ordinary spawn.
+local function dareEffects(dares: { string }): (number, number, number, number, number)
 	local hp, speed, eliteChance = 1, 1, 0
-	local armorShare, unarmored = 0, 1
+	local armorShare, unarmored, pieces = 0, 1, 0
 	for _, id in dares do
 		local dare = Config.PERKS[id]
 		hp *= dare.hp or 1
@@ -28,13 +29,14 @@ local function dareEffects(dares: { string }): (number, number, number, number)
 			end
 			local chance = dare.armorChance or 0
 			armorShare += unarmored * chance * share
+			pieces += unarmored * chance * #dare.armor
 			unarmored *= 1 - chance
 		end
 		if dare.eliteChance then
 			eliteChance = 1 - (1 - eliteChance) * (1 - dare.eliteChance)
 		end
 	end
-	return hp, speed, armorShare, eliteChance
+	return hp, speed, armorShare, eliteChance, pieces
 end
 
 local function bossHp(id: string, mini: boolean): number
@@ -49,7 +51,7 @@ end
 -- A solo run's toughness (HP times the Dares' speed: faster enemies spend less time in reach) and coins.
 local function run(map: string, stage: number): (number, number, number)
 	local info = MatchRules.stage(stage)
-	local dareHp, dareSpeed, dareArmor, dareElite = dareEffects(info.dares)
+	local dareHp, dareSpeed, dareArmor, dareElite, darePieces = dareEffects(info.dares)
 	local waves = SurvivalWaves.build(map, stage)
 	local rounds = #waves
 	local boss = MatchRules.stageBoss(map, stage)
@@ -64,13 +66,14 @@ local function run(map: string, stage: number): (number, number, number)
 			end
 			local pieces = #(spawn.armor or {})
 			if not spawn.armor then
-				armor = dareArmor
+				armor, pieces = dareArmor, darePieces
 			end
 			local elite = if spawn.elite then Config.ELITE.hp else 1 + dareElite * (Config.ELITE.hp - 1)
 			local hp = stats.maxHp * WaveRules.hpScale(wave, 1) * info.hp * dareHp * (1 + armor) * elite
 			waveTough += hp * dareSpeed
-			local reward = stats.reward * (1 + Config.ARMOR_REWARD * pieces)
-				* (if spawn.elite then Config.ELITE.coins else 1)
+			local reward = stats.reward
+				* (1 + Config.ARMOR_REWARD * pieces)
+				* (if spawn.elite then Config.ELITE.coins else 1 + dareElite * (Config.ELITE.coins - 1))
 			coins += reward * info.killPay
 		end
 		local size = BossRules.waveBoss(wave, rounds)
@@ -92,7 +95,7 @@ end
 
 local out = {
 	"Assumptions:",
-	"- Solo; every enemy killed; Dares as expected values (armor odds, Crowned's Elites, HP and speed)",
+	"- Solo; every enemy killed; Dares as expected values (armor odds, Crowned's Elites, HP and speed; their armor and Elites raise kill pay as in game)",
 	"- Toughness counts HP plus armor HP, times Dare speed (less time in reach); auras, Hasty's dodging and armor's status immunity not counted",
 	"- Ratio: run toughness / run coins, as a multiple of the map's stage 1. Late: the last 5 waves' toughness / run coins",
 	"",

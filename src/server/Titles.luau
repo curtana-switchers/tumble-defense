@@ -14,12 +14,13 @@ local Validate = require(ReplicatedStorage.Shared.Validate)
 local Titles = {}
 
 function Titles.mirror(player: Player, data: ProfileSchema.Data)
-	-- A title that's gone from Config (or never owned) shows as none.
-	if not TitleRules.text(data.title) or not table.find(data.titles, data.title) then
+	-- A title never owned is taken off. One this server's Config doesn't know shows as none but stays saved: a newer
+	-- server's title must not be taken off by an older server still running after an update.
+	if not table.find(data.titles, data.title) then
 		data.title = ""
 	end
 	player:SetAttribute(TitleRules.ATTR.Owned, TitleRules.encode(data.titles))
-	player:SetAttribute(TitleRules.ATTR.Equipped, data.title)
+	player:SetAttribute(TitleRules.ATTR.Equipped, if TitleRules.text(data.title) then data.title else "")
 end
 
 -- Wears owned title `id` for `player` ("" for none). Returns true when it did.

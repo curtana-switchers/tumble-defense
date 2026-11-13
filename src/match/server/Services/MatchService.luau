@@ -273,9 +273,10 @@ local function bossSizes(): { Types.BossSize }?
 	return if tutorialMode then {} else nil
 end
 
--- The cards (Config.TUTORIAL_CARDS) for what wave `wave` brings in first this run; nil outside Survival runs.
+-- The cards (Config.TUTORIAL_CARDS) for what wave `wave` brings in first this run; nil outside Survival runs, and
+-- on an Endless leg, whose waves are a stage's last ones: nothing in them is new.
 local function tutorialCards(wave: number): string?
-	if range or tutorialMode or not match.waves[wave] then
+	if range or tutorialMode or endless or not match.waves[wave] then
 		return nil
 	end
 	local cards = {}
@@ -437,17 +438,76 @@ local function setVote(endsAt: number, by: Player?)
 	end
 end
 
--- Who picks the next stage: the first party member (in party order) still here, else the first player here. Needs
--- at least one player.
+-- Players leaving on their own by an end screen pick (the lobby, the tutorial again): here until their teleport
+-- takes them, but no part of the team's next run.
+local leavingAlone: { [Player]: true } = {}
+
+-- The players the team's next run takes: everyone here but those leaving on their own.
+local function staying(): { Player }
+	local list = {}
+	for _, player in match.players do
+		if not leavingAlone[player] then
+			table.insert(list, player)
+		end
+	end
+	return list
+end
+
+-- Who picks the next stage: the first party member (in party order) still here and staying, else the first player
+-- staying, else the first here. Needs at least one player.
 local function nextLeader(): Player
 	local party: { number } = match.setup.party or {}
 	for _, userId in party do
 		local member = Players:GetPlayerByUserId(userId)
-		if member and table.find(match.players, member) then
+		if member and table.find(match.players, member) and not leavingAlone[member] then
 			return member
 		end
 	end
-	return match.players[1]
+	return staying()[1] or match.players[1]
+end
+
+-- `players`' UserIds as the next match's party: the leader (`nextLeader`) first, as the lobby lists a party.
+local function partyOf(players: { Player }): { number }
+	local first = nextLeader()
+	local userIds = { first.UserId }
+	for _, player in players do
+		if player ~= first then
+			table.insert(userIds, player.UserId)
+		end
+	end
+	return userIds
+end
+
+-- The weapon and traps each of `players` holds now, by tostring(userId), for the team's next match: swaps made here
+-- kept, rentals back to what they replaced.
+local function loadoutsOf(players: { Player }): ({ [string]: Types.WeaponId }, { [string]: { Types.DefenseId } })
+	local weapons: { [string]: Types.WeaponId } = {}
+	local traps: { [string]: { Types.DefenseId } } = {}
+	for _, player in players do
+		local key = tostring(player.UserId)
+		weapons[key] = WeaponService.weaponOf(player) or Config.DEFAULT_WEAPON
+		local slots = LoadoutService.slotsOf(player) or {}
+		local rented = LoadoutService.rentalsOf(player) or {}
+		local list: { Types.DefenseId } = {}
+		for slot = 1, Config.LOADOUT_SLOTS do
+			local id: string? = slots[slot]
+			if rented[slot] ~= nil then
+				id = if rented[slot] ~= "" then rented[slot] else nil
+			end
+			if id and not table.find(list, id) then
+				table.insert(list, id)
+			end
+		end
+		traps[key] = list
+	end
+	return weapons, traps
+end
+
+-- Whether this run has been one player's all along (the Solo boards, the solo emblem): a party of one, on an
+-- Endless run on every leg before too.
+local function soloRun(): boolean
+	local party = match.setup.party
+	return #match.players <= 1 and (party == nil or #party <= 1) and not (endless ~= nil and endless.team)
 end
 
 -- An Endless leg's team on its way to the next leg (`carryOn`): the run as the next server gets it, and each
@@ -469,11 +529,11 @@ local function carryOn(): Travel
 		leg = run.leg + 1,
 		waves = run.waves + #match.waves,
 		score = math.floor(match.score),
+		team = not soloRun(),
 		dares = PerkService.teamDares(),
 		carry = {},
 	}
-	local weapons: { [string]: Types.WeaponId } = {}
-	local traps: { [string]: { Types.DefenseId } } = {}
+	local weapons, traps = loadoutsOf(match.players)
 	for _, player in match.players do
 		local key = tostring(player.UserId)
 		local buffs: { Types.EndlessBuff } = {}
@@ -488,22 +548,8 @@ local function carryOn(): Travel
 			buffs = buffs,
 			boots = OfferService.wearsBoots(player),
 		}
-		weapons[key] = WeaponService.weaponOf(player) or Config.DEFAULT_WEAPON
-		local slots = LoadoutService.slotsOf(player) or {}
-		local rented = LoadoutService.rentalsOf(player) or {}
-		local list: { Types.DefenseId } = {}
-		for slot = 1, Config.LOADOUT_SLOTS do
-			local id: string? = slots[slot]
-			if rented[slot] ~= nil then
-				id = if rented[slot] ~= "" then rented[slot] else nil
-			end
-			if id and not table.find(list, id) then
-				table.insert(list, id)
-			end
-		end
-		traps[key] = list
 		print(
-			`[MatchService] Endless leg {run.leg} cleared: {player.Name} carries {nextRun.carry[key].coins} coins, {#buffs} buffs, {#list} traps`
+			`[MatchService] Endless leg {run.leg} cleared: {player.Name} carries {nextRun.carry[key].coins} coins, {#buffs} buffs, {#traps[key]} traps`
 		)
 	end
 	return { run = nextRun, weapons = weapons, traps = traps }
@@ -512,22 +558,15 @@ end
 -- Sends the team on to `travel`'s Endless leg (its map and stage, EndlessRules.leg), the leader first in the party.
 -- Yields. A teleport that doesn't start (always in Studio, which only logs it) sends them to the lobby instead.
 local function sendLeg(travel: Travel)
-	local players = table.clone(match.players)
+	local players = staying()
 	if #players == 0 then
 		return
 	end
 	local leg = EndlessRules.leg(travel.run.seed, travel.run.leg)
-	local first = nextLeader()
-	local userIds = { first.UserId }
-	for _, player in players do
-		if player ~= first then
-			table.insert(userIds, player.UserId)
-		end
-	end
 	local setup: Types.MatchSetup = {
 		mode = "Survival",
 		map = leg.map,
-		party = userIds,
+		party = partyOf(players),
 		weapons = travel.weapons,
 		traps = travel.traps,
 		stage = leg.stage,
@@ -539,6 +578,46 @@ local function sendLeg(travel: Travel)
 		state:SetAttribute(ATTR.NextRun, nil)
 		Teleport.toLobby(players)
 	end
+end
+
+-- The end screen's time is up: everyone still here goes back to the lobby.
+local function returnToLobby()
+	PlayerService.removeAll()
+	for _, player in match.players do
+		player:SetAttribute(ATTR.InMatch, nil)
+	end
+	-- A team on its way to the next stage (sendNextStage) stays out of the lobby unless that teleport fails. Nor
+	-- does a player whose own pick (the tutorial again) is taking them elsewhere.
+	local rest = staying()
+	if #rest > 0 and state:GetAttribute(ATTR.NextRun) == nil then
+		Teleport.toLobby(rest)
+	end
+end
+
+-- The end screen's pick passes on (its leader left, or chose the lobby): to the next party member staying. An
+-- Endless offer only passes to one whose progress opens Endless; with none, the offer goes and the end screen's
+-- timed return to the lobby starts. Needs at least one player.
+local function passLead()
+	if state:GetAttribute(EndlessRules.ATTR.Offer) ~= true then
+		state:SetAttribute(ATTR.Leader, nextLeader().UserId)
+		return
+	end
+	local first = nextLeader()
+	local rest = staying()
+	table.sort(rest, function(a, b)
+		return a == first and b ~= first
+	end)
+	for _, player in rest do
+		local progress = MapProgress.of(player)
+		if progress and EndlessRules.isOpen(progress) then
+			state:SetAttribute(ATTR.Leader, player.UserId)
+			return
+		end
+	end
+	state:SetAttribute(EndlessRules.ATTR.Offer, nil)
+	state:SetAttribute(ATTR.Leader, nil)
+	setPhase("Ended", Config.END_SCREEN_DURATION)
+	task.delay(Config.END_SCREEN_DURATION, returnToLobby)
 end
 
 -- Ends the match. With a result, players see the end screen for Config.END_SCREEN_DURATION and then go
@@ -568,9 +647,8 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	StatsService.finish()
 	if result then
 		-- A full run on a Survival map earns its emblem when won; solo: one player all along.
-		local party = match.setup.party
 		local full = not range and match.setup.mode == "Survival"
-		local solo = #match.players == 1 and (party == nil or #party <= 1)
+		local solo = soloRun()
 		if endless then
 			-- The run's waves so far go on the Endless boards at each leg's end too (kept if a teleport fails); a leg
 			-- banks as its players leave for the next (Profiles.onLeaving), the run's end as a lost run here.
@@ -654,38 +732,23 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	if not result or offered then
 		return
 	end
-	task.delay(Config.END_SCREEN_DURATION, function()
-		PlayerService.removeAll()
-		for _, player in match.players do
-			player:SetAttribute(ATTR.InMatch, nil)
-		end
-		-- A team on its way to the next stage (sendNextStage) stays out of the lobby unless that teleport fails.
-		if #match.players > 0 and state:GetAttribute(ATTR.NextRun) == nil then
-			Teleport.toLobby(table.clone(match.players))
-		end
-	end)
+	task.delay(Config.END_SCREEN_DURATION, returnToLobby)
 end
 
 -- Sends the team to a new match on the same map at stage `stage` (the end screen's next stage), with the
--- loadouts each brought here. Yields. Back to the end screen's choices when the teleport doesn't start (always in
+-- loadouts each holds now. Yields. Back to the end screen's choices when the teleport doesn't start (always in
 -- Studio, which only logs it; live, a failed one also sends each player to the lobby: Main's Teleport.onFailed).
 local function sendNextStage(stage: number)
-	state:SetAttribute(ATTR.NextRun, stage)
-	local players = table.clone(match.players)
-	local userIds = {}
-	local weapons: { [string]: Types.WeaponId } = {}
-	local traps: { [string]: { Types.DefenseId } } = {}
-	for i, player in players do
-		local key = tostring(player.UserId)
-		local own = match.setup
-		userIds[i] = player.UserId
-		weapons[key] = own.weapons and own.weapons[key] :: any
-		traps[key] = own.traps and own.traps[key] :: any
+	local players = staying()
+	if #players == 0 then
+		return
 	end
+	state:SetAttribute(ATTR.NextRun, stage)
+	local weapons, traps = loadoutsOf(players)
 	local setup: Types.MatchSetup = {
 		mode = "Survival",
 		map = match.setup.map,
-		party = userIds,
+		party = partyOf(players),
 		weapons = weapons,
 		traps = traps,
 		stage = stage,
@@ -727,9 +790,6 @@ local function refreshVote()
 	end
 end
 
--- `player`'s run so far, or nil when they have no loadout.
--- Names the current build phase (each comes before its wave). A bought buy-in (once a match) repeats a wave
--- number, so the builds after it are named apart.
 -- Whether players may build, sell and shop now: the build phase, or the Perk phase before it (user 2026-11-11).
 local function buildTime(): boolean
 	return MatchRules.isBuildTime(match.phase)
@@ -740,12 +800,14 @@ local function buildWave(): number
 	return MatchRules.buildWave(match.phase, match.wave)
 end
 
+-- Names the current round: a wave's build time and its combat, which share one stock of shop offers (prepareWave).
+-- A bought buy-in (once a match) repeats a wave number, so the rounds after it are named apart.
 local function buildKey(): string
 	local retry = if state:GetAttribute(ATTR.BuyInBy) ~= nil then ":BuyIn" else ""
-	local phase = if buildTime() then "Build" else match.phase
-	return `{buildWave()}:{phase}{retry}`
+	return `{buildWave()}{retry}`
 end
 
+-- `player`'s run so far, or nil when they have no loadout.
 local function saveRun(player: Player): Run?
 	local weapon, slots, perks =
 		WeaponService.weaponOf(player), LoadoutService.slotsOf(player), PerkService.setOf(player)
@@ -821,8 +883,8 @@ local function addPlayer(player: Player)
 	if not sandbox and not challenge then
 		LoadoutService.checkUnlocks(player)
 	end
-	-- Back in the same build phase: the same offers and reroll price.
-	local sameShop = run ~= nil and buildTime() and run.shopFor == buildKey()
+	-- Back in the same round (the stall is open in combat too): the same offers and reroll price.
+	local sameShop = run ~= nil and run.shopFor == buildKey()
 	ShopService.add(player, run and run.shop, sameShop)
 	PerkService.add(player, if run then run.perks elseif carried then carried.perks else nil)
 	if run then
@@ -838,7 +900,7 @@ local function addPlayer(player: Player)
 	if match.phase == "Idle" then
 		setPhase("Build", 0)
 	else
-		if buildTime() and not sameShop then
+		if MatchRules.isShopTime(match.phase) and not sameShop then
 			ShopService.restock(player)
 		end
 		player:SetAttribute(ATTR.Ready, false)
@@ -853,7 +915,13 @@ local function removePlayer(player: Player)
 		return
 	end
 	table.remove(match.players, index)
+	leavingAlone[player] = nil
 	if match.phase ~= "Ended" then
+		-- An Endless run's waves so far go on its board as a player leaves mid-leg: the run may end with no result.
+		if endless then
+			local here = if match.phase == "Perk" then match.wave else math.max(0, match.wave - 1)
+			ProgressService.endlessBoard({ player }, endless.waves + here, soloRun())
+		end
 		Analytics.event(player, "Quit", match.wave, { match.phase :: string })
 		local run = saveRun(player)
 		if run then
@@ -870,7 +938,7 @@ local function removePlayer(player: Player)
 	TutorialService.remove(player)
 	-- The next stage's pick passes on when its leader leaves for the lobby: to the next party member still here.
 	if match.phase == "Ended" and state:GetAttribute(ATTR.Leader) == player.UserId and #match.players > 0 then
-		state:SetAttribute(ATTR.Leader, nextLeader().UserId)
+		passLead()
 	end
 	-- Not abandoned while party members are still on their way (`step` ends it if none of them makes it).
 	if headcount() == 0 then
@@ -996,14 +1064,15 @@ local function step()
 						freedOwed -= 1
 						freedTurn = freedTurn % #freedSpawns + 1
 						local armor, aura, elite, boost = PerkService.dareSpawn(due.armor, due.aura, due.elite)
-						EnemyService.setSpawnTurn(freedSpawns[freedTurn])
 						EnemyService.spawn(
 							due.kind,
 							armor,
 							aura,
 							{ speed = boost.speed, hp = boost.hp * Config.SUB_CORE.extraHp },
 							nil,
-							elite
+							elite,
+							nil,
+							freedSpawns[freedTurn]
 						)
 					end
 				end
@@ -1417,7 +1486,15 @@ function MatchService.start(setup: Types.MatchSetup)
 			if match.phase ~= "Ended" or not table.find(match.players, player) or state:GetAttribute(ATTR.NextRun) then
 				return
 			end
+			if leavingAlone[player] then
+				return
+			end
 			if choice == "Lobby" then
+				-- Out of the team's next run from now, and the next stage's pick passes on.
+				leavingAlone[player] = true
+				if state:GetAttribute(ATTR.Leader) == player.UserId then
+					passLead()
+				end
 				task.spawn(Teleport.toLobby, { player })
 				return
 			end
@@ -1425,10 +1502,13 @@ function MatchService.start(setup: Types.MatchSetup)
 				-- The end screen's offer after a first lost match: the tutorial again, alone.
 				if player:GetAttribute(TutorialRules.ATTR.Offer) == true then
 					player:SetAttribute(TutorialRules.ATTR.Offer, nil)
+					-- The end screen's timed return to the lobby leaves them be meanwhile.
+					leavingAlone[player] = true
 					task.spawn(function()
 						local tutorial: Types.MatchSetup =
 							{ mode = "Tutorial", map = Config.TUTORIAL_MATCH.map, party = { player.UserId } }
 						if not Teleport.toMatch({ player }, tutorial) then
+							leavingAlone[player] = nil
 							player:SetAttribute(TutorialRules.ATTR.Offer, true)
 						end
 					end)
@@ -1444,14 +1524,7 @@ function MatchService.start(setup: Types.MatchSetup)
 					and progress
 					and EndlessRules.isOpen(progress)
 				then
-					local own = match.setup
-					local weapons: { [string]: Types.WeaponId } = {}
-					local traps: { [string]: { Types.DefenseId } } = {}
-					for _, member in match.players do
-						local key = tostring(member.UserId)
-						weapons[key] = own.weapons and own.weapons[key] :: any
-						traps[key] = own.traps and own.traps[key] :: any
-					end
+					local weapons, traps = loadoutsOf(staying())
 					task.spawn(sendLeg, {
 						run = EndlessRules.new(Random.new():NextInteger(0, 2 ^ 31 - 1)),
 						weapons = weapons,

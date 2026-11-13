@@ -16,6 +16,7 @@ local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local AccountLevel = require(script.Parent.AccountLevel)
+local Achievements = require(script.Parent.Achievements)
 local Analytics = require(script.Parent.Analytics)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DailyRules = require(ReplicatedStorage.Shared.DailyRules)
@@ -48,6 +49,8 @@ end
 local function pay(player: Player, reward: DailyRules.Reward, sku: string)
 	AccountLevel.grantCogs(player, reward.cogs, sku)
 	AccountLevel.bank(player, reward.xp, 0)
+	-- Its XP may reach a level achievement.
+	Achievements.check(player)
 end
 
 -- Starts a new day for `player` when one has begun (paying the streak), then mirrors.
@@ -64,8 +67,8 @@ function DailyGoals.refresh(player: Player)
 		data.daily = { day = day, progress = {}, helped = 0 }
 	end
 	if not data.daily.goals then
-		local climbing = EmblemRules.climbing(EmblemRules.clean(data.maps))
-		data.daily.goals = DailyRules.deal(day, player.UserId, data.unlocks, climbing)
+		local stagesLeft = EmblemRules.stagesLeft(EmblemRules.clean(data.maps))
+		data.daily.goals = DailyRules.deal(day, player.UserId, data.unlocks, stagesLeft)
 	end
 	mirror(player, data)
 	if paid then

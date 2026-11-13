@@ -164,15 +164,14 @@ function EmblemRules.totals(progress: unknown): (number, number, number)
 	return top, solo, stages
 end
 
--- Whether `progress` leaves a stage to clear: a campaign map below the last stage (an unopened one counts). Goals
--- that ask for a new stage are only dealt then (DailyRules.canDo).
-function EmblemRules.climbing(progress: Progress): boolean
+-- The stages `progress` leaves to clear over the campaign maps (an unopened map's count). Goals that ask for new
+-- stages are only dealt while that many are left (DailyRules.canDo).
+function EmblemRules.stagesLeft(progress: Progress): number
+	local left = 0
 	for _, info in MapRules.campaign() do
-		if EmblemRules.entry(progress, info.id).cleared < #Config.STAGES then
-			return true
-		end
+		left += math.max(0, #Config.STAGES - EmblemRules.entry(progress, info.id).cleared)
 	end
-	return false
+	return left
 end
 
 -- `progress` cleaned of anything malformed: known campaign maps only, levels whole and in range, solo never past
