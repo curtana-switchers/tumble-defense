@@ -260,8 +260,23 @@ end
 local blockerList: () -> { Types.DefenseBody } = function()
 	return {}
 end
-local lureList: () -> { Types.Lure } = function()
+local summonLures: () -> { Types.Lure } = function()
 	return {}
+end
+-- Lures that stay for the run (a map's sub-core, `addLure`), and the frame's list of every Lure (built once a frame).
+local fixedLures: { Types.Lure } = {}
+local frameLures: { Types.Lure }? = nil
+local function lureList(): { Types.Lure }
+	if #fixedLures == 0 then
+		return summonLures()
+	end
+	if frameLures then
+		return frameLures
+	end
+	local list = table.clone(summonLures())
+	table.move(fixedLures, 1, #fixedLures, #list + 1, list)
+	frameLures = list
+	return list
 end
 local defenseHit: (defense: Model, damage: number) -> () = function(_defense: Model, _damage: number) end
 local defenseSmash: (defense: Model, damage: number) -> () = function(_defense: Model, _damage: number) end
@@ -1245,7 +1260,12 @@ end
 
 -- Sets what enemies may go for besides players (SummonService). The list is shared and read only.
 function EnemyService.setLures(list: () -> { Types.Lure })
-	lureList = list
+	summonLures = list
+end
+
+-- Adds a Lure that stays for the run (SubCoreService), shared and changing like the summons'.
+function EnemyService.addLure(lure: Types.Lure)
+	table.insert(fixedLures, lure)
 end
 
 -- The cooldown multiplier the auras put on a defense at `position` (1 when none reach it).
@@ -1436,13 +1456,34 @@ local LURE_HEIGHT = 8
 -- How far past its attack reach (studs) a held enemy lets its Lure get before it walks on.
 local LURE_SLACK = 2
 
--- How far a body of `radius` at `position` is from a Lure, over the floor (huge when on another level).
+-- How far a body of `radius` at `position` is from a Lure, over the floor (huge when on another level): to its
+-- `box`'s sides when it has one.
 local function lureGap(lure: Types.Lure, position: Vector3, radius: number): number
 	local offset = lure.position - position
 	if math.abs(offset.Y) > LURE_HEIGHT then
 		return math.huge
 	end
+	local box = lure.box
+	if box then
+		local x = math.max(0, math.abs(offset.X) - box.X)
+		local z = math.max(0, math.abs(offset.Z) - box.Z)
+		return math.sqrt(x * x + z * z) - radius
+	end
 	return Vector3.new(offset.X, 0, offset.Z).Magnitude - radius - lure.radius
+end
+
+-- The point of a Lure an enemy at `position` faces while it stands at it: the nearest on its `box`, else its middle.
+local function lureFace(lure: Types.Lure, position: Vector3): Vector3
+	local box = lure.box
+	if not box then
+		return lure.position
+	end
+	local center = lure.position
+	return Vector3.new(
+		math.clamp(position.X, center.X - box.X, center.X + box.X),
+		center.Y,
+		math.clamp(position.Z, center.Z - box.Z, center.Z + box.Z)
+	)
 end
 
 -- A melee enemy on foot stops for the first Lure that stops enemies once one is in its reach, and walks on when
@@ -1453,9 +1494,11 @@ local function checkLure(instance: Folder, enemy: Enemy, time: number)
 	if held then
 		local bossDone = stats.boss and time >= enemy.lureUntil
 		-- A Lure that walked off (a gnome going home) or that it was knocked away from no longer holds it.
-		local gone = lureGap(held, locate(enemy, time), stats.size / 2) > stats.attackReach + LURE_SLACK
+		local gone = lureGap(held, locate(enemy, time), stats.size / 2)
+			> stats.attackReach + (held.reach or 0) + LURE_SLACK
 		if held.dead or bossDone or gone then
 			enemy.lure = nil
+			instance:SetAttribute(ATTR.FaceAt, nil)
 			if bossDone then
 				enemy.lureReadyAt = time + Config.SUMMON.bossGap
 			end
@@ -1475,9 +1518,16 @@ local function checkLure(instance: Folder, enemy: Enemy, time: number)
 	end
 	local position = locate(enemy, time)
 	for _, lure in lureList() do
-		if not lure.dead and lure.stops and lureGap(lure, position, stats.size / 2) <= stats.attackReach then
+		if
+			not lure.dead
+			and lure.stops
+			and lureGap(lure, position, stats.size / 2) <= stats.attackReach + (lure.reach or 0)
+		then
 			enemy.lure = lure
 			enemy.lureUntil = time + Config.SUMMON.bossHold
+			if lure.box then
+				instance:SetAttribute(ATTR.FaceAt, lureFace(lure, position))
+			end
 			refresh(instance, enemy, time)
 			return
 		end
@@ -2040,6 +2090,7 @@ function EnemyService.knock(
 	end
 	enemy.blocker = nil
 	enemy.lure = nil
+	instance:SetAttribute(ATTR.FaceAt, nil)
 	-- A stunned or stopped enemy (speed 0) still walks back, at its unstunned speed, rather than snapping to the path.
 	local speed = if enemy.speed > 0 then enemy.speed else enemy.stats.speed * enemy.auraSpeed
 	launch(instance, enemy, { origin = origin, velocity = scaled, at = time, rejoinMax = rejoinMax, speed = speed })
@@ -2421,6 +2472,7 @@ function EnemyService.start(
 	local lastStep = now()
 	RunService.Heartbeat:Connect(function()
 		frameBlocked = nil
+		frameLures = nil
 		local time = now()
 		detour(time)
 		local defenses = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)

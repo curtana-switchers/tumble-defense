@@ -110,6 +110,8 @@ EnemyRules.ATTR = table.freeze({
 	Airborne = "Airborne",
 	LiftAt = "LiftAt",
 	LiftFrom = "LiftFrom",
+	-- The point a melee enemy faces while it stands battering a sub-core (SubCoreService), nil otherwise.
+	FaceAt = "FaceAt",
 })
 
 -- The attribute holding a boss attack's `index`th landing point (BossTarget for the first; Mortar Barrage has more).

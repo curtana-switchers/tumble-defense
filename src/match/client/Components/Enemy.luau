@@ -601,8 +601,14 @@ return function(instance: Instance): Types.Cleanup
 		local drawing = typeof(drawAt) == "number" and not (typeof(shotAt) == "number" and shotAt >= drawAt)
 		local aiming = drawing or (typeof(shotAt) == "number" and time - shotAt < AIM_HOLD)
 		local heading = direction
-		if aiming and typeof(aimAt) == "Vector3" then
-			local flat = Vector3.new(aimAt.X - position.X, 0, aimAt.Z - position.Z)
+		-- Battering a sub-core: turns to it.
+		local faceAt = attributes[ATTR.FaceAt]
+		local toward = if aiming and typeof(aimAt) == "Vector3"
+			then aimAt
+			elseif typeof(faceAt) == "Vector3" then faceAt
+			else nil
+		if toward then
+			local flat = Vector3.new(toward.X - position.X, 0, toward.Z - position.Z)
 			if flat.Magnitude > 1e-3 then
 				heading = flat.Unit
 			end

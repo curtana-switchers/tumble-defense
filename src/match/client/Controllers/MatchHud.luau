@@ -648,6 +648,18 @@ function MatchHud.start()
 		bannerAt = os.clock()
 	end)
 
+	-- A sub-core fell: its lanes open from the next wave.
+	state:GetAttributeChangedSignal(ATTR.SubCoreFell):Connect(function()
+		if typeof(state:GetAttribute(ATTR.SubCoreFell)) ~= "number" then
+			return
+		end
+		banner.Text = "THE CRYPT FELL"
+		banner.TextColor3 = COLOR.Combat
+		bannerSub.Text = "More enemy paths open next wave!"
+		Sounds.play("BossWarn")
+		bannerAt = os.clock()
+	end)
+
 	local laneAt = -math.huge
 	state:GetAttributeChangedSignal(ATTR.NewLane):Connect(function()
 		if state:GetAttribute(ATTR.NewLane) == true then

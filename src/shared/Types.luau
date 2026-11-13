@@ -468,6 +468,8 @@ export type ContractStats = {
 
 -- Something enemies go for instead of players (SummonService): where it is, how wide, whether Ranged enemies aim
 -- at it (`decoy`), whether melee enemies stop for it (`stops`), and what a blow does to it. Shared and changing.
+-- A `box` (half its size across X and Z, a map's sub-core, SubCoreService) is measured to its sides instead of
+-- `radius`, and `reach` (studs) stops enemies that far further out than their attack reach.
 export type Lure = {
 	position: Vector3,
 	radius: number,
@@ -475,6 +477,8 @@ export type Lure = {
 	stops: boolean,
 	dead: boolean,
 	hit: (damage: number) -> (),
+	box: Vector3?,
+	reach: number?,
 }
 
 -- Which enemy in range a tower attacks: the one furthest along the path, the one with the most HP, or the

@@ -32,6 +32,9 @@ MatchRules.STATE_FOLDER = "MatchState"
 --     NextRun (the stage the team is being sent to, once the leader picked it)
 --   A checkpoint gate (Model tagged CheckpointGate in the arena, CheckpointService): CheckpointHp, CheckpointMaxHp,
 --     CheckpointBroken (true once it fell; it stays down for the run)
+--   A sub-core (Model tagged SubCore in the arena, SubCoreService): SubCoreHp, SubCoreMaxHp, SubCoreFallen (true
+--     once it fell; it stays down for the run, unless a buy-in puts it back); on MatchState SubCoreFell = the wave
+--     a sub-core fell on (nil while all stand)
 --   Player: InMatch, Ready, SurrenderVote (true/false in the running vote, nil = not voted), BuyInDeclined
 -- Times are workspace:GetServerTimeNow() values; 0 means no timer.
 MatchRules.ATTR = table.freeze({
@@ -76,6 +79,10 @@ MatchRules.ATTR = table.freeze({
 	CheckpointHp = "CheckpointHp",
 	CheckpointMaxHp = "CheckpointMaxHp",
 	CheckpointBroken = "CheckpointBroken",
+	SubCoreHp = "SubCoreHp",
+	SubCoreMaxHp = "SubCoreMaxHp",
+	SubCoreFallen = "SubCoreFallen",
+	SubCoreFell = "SubCoreFell",
 })
 
 -- The build phase ends early when there is at least one player and all of them are ready.
@@ -120,8 +127,15 @@ function MatchRules.stageBoss(map: unknown, stage: unknown): Types.BossId
 end
 
 -- How many of map `map`'s `total` enemy spawns are open on wave `wave` (its group's `lanes`; the last entry opens
--- every spawn left).
-function MatchRules.openLanes(map: unknown, wave: number, total: number): number
+-- every spawn left). The last `held` spawns belong to sub-cores, outside the timer: shut while theirs stand, and once
+-- `freed` of them fell, every spawn but the ones still held opens (at least one spawn stays open).
+function MatchRules.openLanes(map: unknown, wave: number, total: number, held: number?, freed: number?): number
+	local holds = math.clamp(held or 0, 0, math.max(0, total - 1))
+	local loose = math.clamp(freed or 0, 0, holds)
+	if loose > 0 then
+		return total - holds + loose
+	end
+	total -= holds
 	local lanes = MatchRules.groupRun(map).lanes
 	local count = 0
 	for _, at in lanes do

@@ -13,6 +13,8 @@
 -- round to the South Door. 3 (west gate) and 4 (east gate), low on the side fences, join them on the south lawns.
 -- Each gate has a tomb entrance behind it. Tumble Pits run along both sides of the Cathedral from the short fences
 -- to its south end; two pillars stand on the Stage either side of the Core (both marked by the user).
+-- The Crypt (the sub-core, user 2026-11-12) lies on the south lawn before the South Door, leaving a 12-stud walk
+-- along the Cathedral's front that every route takes: it holds lanes 3 and 4 shut until enemies batter it down.
 -- x -120..120, z -120..120 (z +north). Layout: MapPlan, read the rows below as a top-down picture.
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local MapKit = require(script.Parent.MapKit)
@@ -32,6 +34,7 @@ local GRAVE_TOP = 1 -- a grave plot's raised turf (too low for a trap grid)
 local CELLAR = 14 -- a gate cellar's top
 local CORE_Z = 36
 local DOOR_TOP = 18 -- the South Door's opening; its passage (lintel and gallery) has a 2-deep ceiling grid there
+local CRYPT = 8 -- the Crypt's top (the sub-core: a wall grid on every side)
 
 -- Looks: pale limestone Cathedral with a dark slate roof, marble chancel, oak pews; dusky lawns, mossy grave turf.
 local look = MapKit.look
@@ -43,6 +46,7 @@ local IRON = look("2B2B30", Enum.Material.Metal)
 local ROOFS = look("4A4F58", Enum.Material.Slate)
 local TRIM = look("7A746C", Enum.Material.Slate)
 local CORE = look("5AD8FF", Enum.Material.Neon)
+local CRYPT_LOOK = look("5C5866", Enum.Material.Slate)
 local GRAVE = look("3E5E35", Enum.Material.LeafyGrass)
 local GRASS = look("587E46", Enum.Material.Grass)
 local PATH = look("8E8A84", Enum.Material.Cobblestone)
@@ -80,6 +84,7 @@ local KEYS: { [string]: MapPlan.Key } = {
 	r = { kind = "Ramp", top = 0, look = STAGE_LOOK },
 	o = { kind = "Pit", top = 0 },
 	P = { kind = "Solid", top = NAVE_ROOF, look = STONE }, -- a pillar, up to the roof
+	c = { kind = "Solid", top = CRYPT, look = CRYPT_LOOK }, -- the Crypt (the sub-core)
 }
 
 -- col 0         1         2         3         4         5
@@ -134,10 +139,10 @@ local ROWS = {
 	"FggggggggggggggoooggggggggggggggggggggggggoooggggggggggggggF", -- 46
 	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 47
 	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 48
-	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 49
-	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 50
-	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 51
-	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 52
+	"FggggggggggggggggggggccccccccccccccccccggggggggggggggggggggF", -- 49
+	"FggggggggggggggggggggccccccccccccccccccggggggggggggggggggggF", -- 50
+	"FggggggggggggggggggggccccccccccccccccccggggggggggggggggggggF", -- 51
+	"FggggggggggggggggggggccccccccccccccccccggggggggggggggggggggF", -- 52
 	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 53
 	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 54
 	"FggggggggggggggggggggggggggggggggggggggggggggggggggggggggggF", -- 55
@@ -638,7 +643,7 @@ local function dressGrounds(parent: Instance)
 		deadTree(f, side * 100, -108, if side < 0 then 1.3 else 1.3 + math.pi)
 		lampPost(f, side * 74, 82)
 		lampPost(f, side * 74, 10)
-		lampPost(f, side * 34, -70)
+		lampPost(f, side * 30, -96) -- behind the Crypt, clear of the walk before the South Door
 	end
 end
 
@@ -692,6 +697,11 @@ local function build(model: Model)
 		"Checkpoint",
 		"NoBuild",
 	})
+
+	-- The Crypt, the sub-core (Config.SUB_CORE): it holds lanes 3 and 4 shut until it falls. Every route squeezes
+	-- between it and the Cathedral's front, where melee enemies stop to batter it.
+	MapKit.marker(model, "SubCoreCrypt", Vector3.new(0, CRYPT / 2, -84), Vector3.new(72, CRYPT, 16), { "SubCore" })
+		:SetAttribute("Holds", 2)
 
 	-- The Core on the Stage, the shop in the apse behind it (its front, -Z, toward the nave).
 	MapKit.coreDais(model, 0, STAGE, CORE_Z, 1, TRIM)

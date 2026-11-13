@@ -74,6 +74,7 @@ local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local ShopService = require(script.Parent.ShopService)
 local ProgressService = require(script.Parent.ProgressService)
 local StatsService = require(script.Parent.StatsService)
+local SubCoreService = require(script.Parent.SubCoreService)
 local SurfaceService = require(script.Parent.SurfaceService)
 local SurvivalWaves = require(script.Parent.Parent.SurvivalWaves)
 local Teleport = require(ServerScriptService.Common.Teleport)
@@ -153,6 +154,11 @@ local training = false
 local tutorialMode = false
 -- When a held tutorial wave (TutorialService.holds) sends its next enemy.
 local nextHoldAt = 0
+-- The spawns fallen sub-cores freed for this wave (SubCoreService.freed), the next of them in turn, and the extra
+-- enemies owed to them so far (Config.SUB_CORE.extra a spawn; whole ones go out).
+local freedSpawns: { number } = {}
+local freedTurn = 0
+local freedOwed = 0
 -- Runs of players who left mid-match, by UserId.
 local runs: { [number]: Run } = {}
 
@@ -272,11 +278,17 @@ local function prepareWave(wave: number)
 	-- Lanes open with the build time, so the team sees the new route (and the warning) before its wave.
 	if not range and not tutorialMode then
 		local total = EnemyService.spawnCount()
-		local open = MatchRules.openLanes(match.setup.map, wave, total)
+		local holds = SubCoreService.holds()
+		local open = MatchRules.openLanes(match.setup.map, wave, total, holds, holds - SubCoreService.held())
+		local before = state:GetAttribute(ATTR.OpenLanes)
 		EnemyService.setOpenSpawns(open)
 		state:SetAttribute(ATTR.OpenLanes, open)
-		local newLane = wave > 1 and open > MatchRules.openLanes(match.setup.map, wave - 1, total)
+		local newLane = wave > 1 and typeof(before) == "number" and open > before
 		state:SetAttribute(ATTR.NewLane, if newLane then true else nil)
+		freedSpawns = SubCoreService.freed(total)
+		if #freedSpawns == 0 then
+			freedOwed = 0
+		end
 	end
 	for _, player in match.players do
 		ShopService.restock(player)
@@ -363,6 +375,8 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 			WaveRules.countScale(players) * (if tutorialMode then Config.TUTORIAL_MATCH.gateScale else 1)
 		)
 		CheckpointService.mark()
+		SubCoreService.scale(WaveRules.countScale(players))
+		SubCoreService.mark()
 		state:SetAttribute(ATTR.EnemiesLeft, #match.spawns)
 		for _, player in match.players do
 			Analytics.funnel(player, "Run", session, match.wave + 1, `Wave {match.wave}`)
@@ -665,6 +679,14 @@ local function removePlayer(player: Player)
 	end
 end
 
+-- Puts the sub-cores back as they were at the wave's start (a retried wave); their fall is forgotten if they stand.
+local function restoreSubCores()
+	SubCoreService.restore()
+	if #SubCoreService.freed(EnemyService.spawnCount()) == 0 then
+		state:SetAttribute(ATTR.SubCoreFell, nil)
+	end
+end
+
 local function onReachedCore(damage: number)
 	if match.phase ~= "Combat" then
 		return
@@ -688,6 +710,7 @@ local function onReachedCore(damage: number)
 		match.coreHp = Config.CORE_MAX_HP
 		state:SetAttribute(ATTR.CoreHp, match.coreHp)
 		CheckpointService.restore()
+		restoreSubCores()
 		match.wave -= 1
 		setPhase("Build", 0)
 		TutorialService.coreFell(wave)
@@ -721,6 +744,7 @@ local function buyIn(player: Player): boolean
 	match.coreHp = match.waveStartHp
 	state:SetAttribute(ATTR.CoreHp, match.coreHp)
 	CheckpointService.restore()
+	restoreSubCores()
 	state:SetAttribute(ATTR.BuyInBy, player.DisplayName)
 	-- The retried wave's build phase is a new one: the Core Patch is on offer again.
 	state:SetAttribute(ShopRules.ATTR.PatchWave, nil)
@@ -762,6 +786,24 @@ local function step()
 					local armor, aura, elite, boost = PerkService.dareSpawn(due.armor, due.aura, due.elite)
 					EnemyService.spawn(due.kind, armor, aura, boost, nil, elite)
 				end
+				-- A fallen sub-core's lanes bring extra, tougher enemies on top.
+				if #freedSpawns > 0 then
+					freedOwed += Config.SUB_CORE.extra
+					while freedOwed >= 1 do
+						freedOwed -= 1
+						freedTurn = freedTurn % #freedSpawns + 1
+						local armor, aura, elite, boost = PerkService.dareSpawn(due.armor, due.aura, due.elite)
+						EnemyService.setSpawnTurn(freedSpawns[freedTurn])
+						EnemyService.spawn(
+							due.kind,
+							armor,
+							aura,
+							{ speed = boost.speed, hp = boost.hp * Config.SUB_CORE.extraHp },
+							nil,
+							elite
+						)
+					end
+				end
 			end
 			match.nextSpawn += 1
 		end
@@ -785,6 +827,7 @@ local function step()
 			if match.wave < #match.waves then
 				local clear = MatchRules.clearCoins(match.wave, match.stage)
 				local held = Config.CHECKPOINT.holdCoins * CheckpointService.standing()
+					+ Config.SUB_CORE.holdCoins * SubCoreService.standing()
 				for _, player in match.players do
 					EconomyService.give(player, clear, "WaveClear")
 					if held > 0 then
@@ -1035,6 +1078,10 @@ function MatchService.start(setup: Types.MatchSetup)
 	EnemyService.start(match.arena, MapService.getPits(match.arena), min, max, onReachedCore)
 	RouteService.start(match.arena)
 	CheckpointService.start(match.arena)
+	SubCoreService.start(match.arena)
+	SubCoreService.onFell(function()
+		state:SetAttribute(ATTR.SubCoreFell, match.wave)
+	end)
 	BossService.start(match.arena)
 	if range then
 		local function inRange(player: Player): boolean
