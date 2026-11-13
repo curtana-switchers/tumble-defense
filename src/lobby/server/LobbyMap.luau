@@ -109,8 +109,9 @@ type Spoke = {
 -- until it moved after launch; the Weekly Challenge, then Endless, 0.6.17.0); the Training yard away from the VIP
 -- lounge (0.5.2.0).
 local SPOKES: { Spoke } = {
-	-- The map spokes, left to right seen from the spawn: Map1 (maps 1-4) left of the front, Map2 (5-8) the front,
-	-- Map3 (9-12) right of it (user 2026-11-06; Tinker's Keep is a test level, its pad in the Range).
+	-- The map spokes, left to right seen from the spawn: Map1 (easy maps) left of the front, Map2 (normal) the
+	-- front, Map3 (hard) right of it (user 2026-11-06, groups 2026-11-13; Tinker's Keep is a test level, its pad in
+	-- the Range).
 	{
 		name = "Map2",
 		angle = 0,
@@ -180,17 +181,16 @@ local model: Model
 local MAP_BANNER = { color = "3C5A8C", icon = "Map" }
 
 -- Spoke `spec` as built: a map spoke ("Map1" to "Map3") opens with its pad slots (user 2026-11-06: all three,
--- empty slots locked), titled with its map numbers (MAPS 1-4) under the map banner.
+-- empty slots locked), titled with its map group (EASY MAPS, MapRules.spokeGroup) under the map banner.
 local function opened(spec: Spoke): Spoke
-	local index = table.find(Config.MAP_SPOKES, spec.name)
-	if not index then
+	local group = MapRules.spokeGroup(spec.name)
+	if not group then
 		return spec
 	end
-	local first = (index - 1) * Config.MAP_PADS + 1
 	return {
 		name = spec.name,
 		angle = spec.angle,
-		title = `MAPS {first}-{first + Config.MAP_PADS - 1}`,
+		title = `{string.upper(group)} MAPS`,
 		icon = MAP_BANNER.icon,
 		fill = "Map",
 		banner = MAP_BANNER,
@@ -814,7 +814,7 @@ local function spoke(spec: Spoke)
 			queuePad(wing, frame, "Survival", Color3.fromHex(info.color), BAY, nil, info.id)
 		end
 	elseif spec.fill == "Map" then
-		-- An open map spoke: its maps' pads in its slots, in unlock order, the rest locked.
+		-- An open map spoke: its group's maps' pads in its slots, in unlock order, the rest locked.
 		local maps = MapRules.inSpoke(spec.name)
 		for slot = 1, Config.MAP_PADS do
 			local info = maps[slot]

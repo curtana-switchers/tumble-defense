@@ -32,8 +32,16 @@ function MapRules.campaign(): { Types.MapInfo }
 	return found
 end
 
--- The maps whose pads stand in lobby spoke `spoke`, in slot order: a map spoke ("Map1" to "Map3") holds up to
--- MAP_PADS, filled in campaign order (its slots past the list's end are empty); "Range" holds the test maps.
+-- The map group lobby spoke `spoke` holds (a map spoke "Map1" to "Map3" holds Config.MAP_GROUPS' group at its
+-- index, 2026-11-13 checkpoint), or nil.
+function MapRules.spokeGroup(spoke: string): Types.MapGroup?
+	local index = table.find(Config.MAP_SPOKES, spoke)
+	return if index then Config.MAP_GROUPS[index] else nil
+end
+
+-- The maps whose pads stand in lobby spoke `spoke`, in slot order: a map spoke holds its group's maps
+-- (MapRules.spokeGroup), up to MAP_PADS in campaign order (its slots past them are empty); "Range" holds the test
+-- maps.
 function MapRules.inSpoke(spoke: string): { Types.MapInfo }
 	local found = {}
 	if spoke == "Range" then
@@ -44,23 +52,17 @@ function MapRules.inSpoke(spoke: string): { Types.MapInfo }
 		end
 		return found
 	end
-	local index = table.find(Config.MAP_SPOKES, spoke)
-	if not index then
-		return found
-	end
-	local campaign = MapRules.campaign()
-	for slot = 1, Config.MAP_PADS do
-		local info = campaign[(index - 1) * Config.MAP_PADS + slot]
-		if not info then
-			break
+	local group = MapRules.spokeGroup(spoke)
+	for _, info in MapRules.campaign() do
+		if #found < Config.MAP_PADS and info.group == group then
+			table.insert(found, info)
 		end
-		table.insert(found, info)
 	end
 	return found
 end
 
--- Every problem with the map list (empty: none): a missing or repeated id, more maps than the map spokes' pad
--- slots, more than one test map (the Test Levels spoke has one bay for them).
+-- Every problem with the map list (empty: none): a missing or repeated id, a map spoke for every group, more maps
+-- in a group than its spoke's pad slots, more than one test map (the Test Levels spoke has one bay for them).
 function MapRules.problems(): { string }
 	local problems, ids, tests = {}, {}, 0
 	if #Config.SURVIVAL_MAPS == 0 then
@@ -73,9 +75,17 @@ function MapRules.problems(): { string }
 		ids[info.id] = true
 		tests += if info.test then 1 else 0
 	end
-	local slots = #Config.MAP_SPOKES * Config.MAP_PADS
-	if #MapRules.campaign() > slots then
-		table.insert(problems, `{#MapRules.campaign()} maps for {slots} pad slots`)
+	if #Config.MAP_SPOKES ~= #Config.MAP_GROUPS then
+		table.insert(problems, `{#Config.MAP_SPOKES} map spokes for {#Config.MAP_GROUPS} map groups`)
+	end
+	for _, group in Config.MAP_GROUPS do
+		local count = 0
+		for _, info in MapRules.campaign() do
+			count += if info.group == group then 1 else 0
+		end
+		if count > Config.MAP_PADS then
+			table.insert(problems, `{count} {group} maps for {Config.MAP_PADS} pad slots`)
+		end
 	end
 	if tests > 1 then
 		table.insert(problems, `{tests} test maps for one Test Levels bay`)

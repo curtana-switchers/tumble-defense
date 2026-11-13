@@ -49,8 +49,8 @@ Config.SURVIVAL_MAP = "TinkersKeep"
 -- the match place's ServerStorage.Maps (a file in maps/ or a builder in MapBuilders) and its waves in SurvivalWaves;
 -- `title` is its pad's sign and party card, `group` its MAP_GROUPS group (its runs: MAP_GROUP_RUNS), `color` its
 -- pad's colour, `crowd` its waves' enemy counts times this (more lanes sharing them; default 1).
--- A `test` map's pad stands in the Test Levels spoke's right bay; the others, in list order (the unlock order), fill
--- the map spokes' pad slots (MAP_SPOKES, MAP_PADS each): the first spoke's first slot, its second, and so on.
+-- A `test` map's pad stands in the Test Levels spoke's right bay; the others stand in their group's map spoke
+-- (MAP_SPOKES, in MAP_GROUPS order, MAP_PADS each), in list order (the unlock order).
 Config.SURVIVAL_MAPS = table.freeze({
 	table.freeze({
 		id = "TinkersKeep",
@@ -91,7 +91,8 @@ Config.SURVIVAL_MAPS = table.freeze({
 -- The map groups (user 2026-11-11, DESIGN: Maps and progression): 12 maps in 3 groups of 4 in time; easy maps have
 -- one lane, normal several, hard ones are larger with sub-cores.
 Config.MAP_GROUPS = table.freeze({ "Easy", "Normal", "Hard" } :: { Types.MapGroup })
--- The lobby's map spokes in slot order, and the pad slots in each (DESIGN: Maps and progression).
+-- The lobby's map spokes, one per MAP_GROUPS group in its order, and the pad slots in each (DESIGN: Maps and
+-- progression).
 Config.MAP_SPOKES = table.freeze({ "Map1", "Map2", "Map3" })
 Config.MAP_PADS = 4
 -- The test range's map (mode "Range", RangeService), and how long a lane's dummy takes to come back after dying.
