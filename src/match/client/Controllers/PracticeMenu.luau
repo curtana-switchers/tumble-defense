@@ -1,12 +1,15 @@
 --!strict
 -- The Practice Yard's lane menu (PracticeRules; phone-first), opened from the prompt this client puts on its own
--- lane's post (its PracticeReset button; no one else sees it), as the shop stall's prompt is made (ShopStall). Tap an enemy to send it down your lane, tap
--- a pack size for how many walk it at once (RequestPracticeEnemies; sizes that would put the server over
--- Config.PRACTICE.maxEnemies are greyed out), or Reset lane to clear what you built and start its enemies over
--- (RequestPracticeReset, after a confirm). Enemies your Codex hasn't found show as ??? and can't be picked (the
--- first kind always can). Closes on X, or once you walk away from the post.
-local Players = game:GetService("Players")
+-- lane's post (its PracticeReset button; no one else sees it), as the shop stall's prompt is made (ShopStall).
+-- Two tabs (user 2026-11-13: test counters to warded, armored and other packs). PRESETS: Config.PRACTICE.presets, one
+-- tap each (a name and what it sends). BUILD: the enemy (six tiles), then rows for how many at once (with an Elite
+-- toggle), the armor set and the aura. Every tap sends the whole lane spec (RequestPracticeEnemies) and the lane starts
+-- over with it; what the lane sends now is lit. Pack sizes and presets that would put the server over
+-- Config.PRACTICE.maxEnemies are greyed out. Enemies your Codex hasn't found show as ??? (and presets of them), and
+-- can't be picked (the first kind always can). Reset lane (both tabs) clears what you built and starts its enemies
+-- over (RequestPracticeReset, after a confirm). Closes on X, or once you walk away from the post.
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -25,16 +28,22 @@ local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local COLOR = Ui.COLOR
 local MENU = "PracticeMenu"
+local PRACTICE = Config.PRACTICE
 local WIDTH = 520
+local TAB_WIDTH = 140
 local COLUMNS = 3
-local TILE = 112
-local NAME = 26
-local LABEL = 24
-local KINDS_Y = Ui.HEADER + LABEL
-local KINDS_ROWS = math.ceil(#Config.PRACTICE.kinds / COLUMNS)
-local PACK_LABEL_Y = KINDS_Y + KINDS_ROWS * (TILE + Ui.GAP) + Ui.GAP
-local PACK_Y = PACK_LABEL_Y + LABEL
-local RESET_Y = PACK_Y + Ui.TOUCH + Ui.PAD
+-- Build: enemy tiles, then a row each for the pack (and Elite), the armor and the aura, a lead cell on the left.
+local TILE = 88
+local NAME = 24
+local LEAD = 64
+local KINDS_ROWS = math.ceil(#PRACTICE.kinds / COLUMNS)
+local ROWS_Y = Ui.TAB_HEADER + KINDS_ROWS * (TILE + Ui.GAP)
+local BUILD_END = ROWS_Y + 3 * (Ui.TOUCH + Ui.GAP)
+-- Presets: a grid of buttons, each a name over what it sends.
+local PRESET = 64
+local PRESET_ROWS = math.ceil(#PRACTICE.presets / COLUMNS)
+local PRESETS_END = Ui.TAB_HEADER + PRESET_ROWS * (PRESET + Ui.GAP)
+local RESET_Y = math.max(BUILD_END, PRESETS_END) + Ui.PAD
 local HEIGHT = RESET_Y + Ui.TOUCH + Ui.PAD
 -- The prompt's reach, and the menu closes once you are REACH from the post.
 local PROMPT_DISTANCE = 10
@@ -43,6 +52,26 @@ local REACH = 16
 local LOOK = Vector3.new(0.45, 0.3, -1).Unit
 
 local PracticeMenu = {}
+
+local function nameOf(kind: string): string
+	local entry = CodexRules.ENEMIES[kind]
+	return if entry then entry.name else kind
+end
+
+-- What a spec sends, in a few words: "6 Orcs · Shield · Warding · Elite".
+local function describe(spec: PracticeRules.Spec): string
+	local parts = { `{spec.pack} x {nameOf(spec.kind)}` }
+	if spec.armor > 1 then
+		table.insert(parts, PRACTICE.armor[spec.armor].label)
+	end
+	if spec.aura ~= "" then
+		table.insert(parts, spec.aura)
+	end
+	if spec.elite then
+		table.insert(parts, "Elite")
+	end
+	return table.concat(parts, " · ")
+end
 
 function PracticeMenu.start()
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
@@ -61,26 +90,58 @@ function PracticeMenu.start()
 	Ui.scaled(menu)
 	local title = menu:FindFirstChild("Title") :: TextLabel
 	local close = Ui.closeButton(menu)
-	local function label(name: string, text: string, y: number)
-		local l = Ui.label(menu, name, text, "Small")
-		l.Position = UDim2.fromOffset(Ui.PAD, y)
-		l.Size = UDim2.fromOffset(WIDTH - 2 * Ui.PAD - Ui.TOUCH, LABEL)
-		l.TextXAlignment = Enum.TextXAlignment.Left
-	end
-	label("EnemiesLabel", "What walks your lane", Ui.HEADER)
-	label("PackLabel", "How many at once", PACK_LABEL_Y)
 
-	-- An enemy tile: its picture and name, or ??? and a lock until the Codex has it.
-	type Tile = { button: TextButton, name: TextLabel, lock: Frame, view: ViewportFrame }
-	local tiles: { [string]: Tile } = {}
-	for i, kind in Config.PRACTICE.kinds do
-		local button = Ui.button(menu, kind, "")
+	-- The two tabs, each a page filling the menu.
+	local pages: { [string]: Frame } = {}
+	local tabButtons: { [string]: TextButton } = {}
+	for i, name in { "PRESETS", "BUILD" } do
+		local button = Ui.button(menu, `Tab{name}`, name, "Body")
+		button.Position = UDim2.fromOffset(Ui.PAD + (i - 1) * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
+		button.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
+		tabButtons[name] = button
+		local page = Instance.new("Frame")
+		page.Name = name
+		page.BackgroundTransparency = 1
+		page.Size = UDim2.fromScale(1, 1)
+		page.Parent = menu
+		pages[name] = page
+	end
+	local shownTab = "PRESETS"
+
+	-- PRESETS: each a button with its name over what it sends.
+	type Preset = { button: TextButton, name: TextLabel, detail: TextLabel }
+	local presets: { Preset } = {}
+	for i, preset in PRACTICE.presets do
+		local button = Ui.button(pages.PRESETS, `Preset{i}`, "")
 		Ui.placeInRow(
 			button,
 			WIDTH,
 			(i - 1) % COLUMNS + 1,
 			COLUMNS,
-			KINDS_Y + math.floor((i - 1) / COLUMNS) * (TILE + Ui.GAP),
+			Ui.TAB_HEADER + math.floor((i - 1) / COLUMNS) * (PRESET + Ui.GAP),
+			PRESET
+		)
+		local name = Ui.label(button, "Name", preset.name, "Body")
+		name.Position = UDim2.fromOffset(4, 4)
+		name.Size = UDim2.new(1, -8, 0.5, -4)
+		local detail = Ui.label(button, "Detail", describe(PracticeRules.preset(i)), "Small")
+		detail.Position = UDim2.new(0, 4, 0.5, 0)
+		detail.Size = UDim2.new(1, -8, 0.5, -4)
+		detail.TextTransparency = 0.15
+		presets[i] = { button = button, name = name, detail = detail }
+	end
+
+	-- BUILD: the enemy tiles (a picture and name, or ??? and a lock until the Codex has it).
+	type Tile = { button: TextButton, name: TextLabel, lock: Frame, view: ViewportFrame }
+	local tiles: { [string]: Tile } = {}
+	for i, kind in PRACTICE.kinds do
+		local button = Ui.button(pages.BUILD, kind, "")
+		Ui.placeInRow(
+			button,
+			WIDTH,
+			(i - 1) % COLUMNS + 1,
+			COLUMNS,
+			Ui.TAB_HEADER + math.floor((i - 1) / COLUMNS) * (TILE + Ui.GAP),
 			TILE
 		)
 		local view = Thumbnail.new(button)
@@ -93,21 +154,59 @@ function PracticeMenu.start()
 			EnemyLook.build(kind, kind :: Types.EnemyKind, stats, spell and spell.color).model,
 			LOOK
 		)
-		local name =
-			Ui.label(button, "Name", CodexRules.ENEMIES[kind] and CodexRules.ENEMIES[kind].name or kind, "Small")
+		local name = Ui.label(button, "Name", nameOf(kind), "Small")
 		name.AnchorPoint = Vector2.new(0, 1)
 		name.Position = UDim2.new(0, 4, 1, -2)
 		name.Size = UDim2.new(1, -8, 0, NAME)
-		local lock = Icons.make(button, "Lock", 36)
+		local lock = Icons.make(button, "Lock", 32)
 		lock.Position = UDim2.new(0.5, 0, 0.5, -NAME / 2)
 		tiles[kind] = { button = button, name = name, lock = lock, view = view }
 	end
-	local packButtons: { [number]: TextButton } = {}
-	for i, pack in Config.PRACTICE.packs do
-		local button = Ui.button(menu, `Pack{pack}`, `x{pack}`, "Title")
-		Ui.placeInRow(button, WIDTH, i, #Config.PRACTICE.packs, PACK_Y, Ui.TOUCH)
-		packButtons[pack] = button
+	-- A row of chips at `y` after a lead cell (an icon, or a word where there is none).
+	local function row(y: number, lead: string, icon: Icons.Kind?, count: number): (number) -> TextButton
+		if icon then
+			local frame = Icons.make(pages.BUILD, icon, 32)
+			frame.Position = UDim2.fromOffset(Ui.PAD + LEAD / 2, y + Ui.TOUCH / 2)
+		else
+			local word = Ui.label(pages.BUILD, `Lead{lead}`, lead, "Small")
+			word.Position = UDim2.fromOffset(Ui.PAD, y)
+			word.Size = UDim2.fromOffset(LEAD, Ui.TOUCH)
+		end
+		local left = Ui.PAD + LEAD + Ui.GAP
+		local width = (WIDTH - Ui.PAD - left - (count - 1) * Ui.GAP) / count
+		return function(at: number): TextButton
+			local chip = Ui.button(pages.BUILD, `{lead}{at}`, "", "Small")
+			chip.Position = UDim2.fromOffset(left + (at - 1) * (width + Ui.GAP), y)
+			chip.Size = UDim2.fromOffset(width, Ui.TOUCH)
+			return chip
+		end
 	end
+	local packChip = row(ROWS_Y, "Pack", nil, #PRACTICE.packs + 1)
+	local packButtons: { [number]: TextButton } = {}
+	for i, size in PRACTICE.packs do
+		local chip = packChip(i)
+		chip.Text = `x{size}`
+		packButtons[size] = chip
+	end
+	local eliteButton = packChip(#PRACTICE.packs + 1)
+	eliteButton.Text = ""
+	local eliteIcon = Icons.make(eliteButton, "Elite", 28)
+	eliteIcon.Position = UDim2.fromScale(0.5, 0.5)
+	local armorChip = row(ROWS_Y + Ui.TOUCH + Ui.GAP, "Armor", "Armor", #PRACTICE.armor)
+	local armorButtons: { TextButton } = {}
+	for i, set in PRACTICE.armor do
+		local chip = armorChip(i)
+		chip.Text = set.label
+		armorButtons[i] = chip
+	end
+	local auraChip = row(ROWS_Y + 2 * (Ui.TOUCH + Ui.GAP), "Aura", "Aura", #PRACTICE.auras)
+	local auraButtons: { [string]: TextButton } = {}
+	for i, aura in PRACTICE.auras do
+		local chip = auraChip(i)
+		chip.Text = if aura == "" then "None" else aura
+		auraButtons[aura] = chip
+	end
+
 	local resetButton = Ui.button(menu, "Reset", "Reset lane", "Body")
 	resetButton.Position = UDim2.fromOffset(Ui.PAD, RESET_Y)
 	resetButton.Size = UDim2.fromOffset(WIDTH - 2 * Ui.PAD, Ui.TOUCH)
@@ -119,38 +218,87 @@ function PracticeMenu.start()
 		local lane = player:GetAttribute(PracticeRules.ATTR.Lane)
 		return if typeof(lane) == "number" then lane else nil
 	end
-	local function current(): (string?, number)
+	local function current(): PracticeRules.Spec?
 		local lane = myLane()
-		if not lane then
-			return nil, 0
-		end
-		local kind = state:GetAttribute(PracticeRules.laneAttr(lane, "Kind"))
-		local pack = state:GetAttribute(PracticeRules.laneAttr(lane, "Pack"))
-		return if typeof(kind) == "string" then kind else nil, if typeof(pack) == "number" then pack else 0
+		return if lane then PracticeRules.read(state, lane) else nil
 	end
 	local function found(kind: string): boolean
-		if kind == Config.PRACTICE.kinds[1] then
+		if kind == PRACTICE.kinds[1] then
 			return true
 		end
 		local key = CodexRules.enemyKey(kind)
 		return key ~= nil and table.find(CodexRules.decode(player:GetAttribute(CodexRules.ATTR.Found)), key) ~= nil
 	end
+	-- Whether `spec` keeps the server within its cap, swapped for the lane's current one.
+	local function fits(spec: PracticeRules.Spec): boolean
+		local now = current()
+		local planned = state:GetAttribute(PracticeRules.ATTR.Planned)
+		return PracticeRules.fits(
+			if typeof(planned) == "number" then planned else 0,
+			if now then now.pack else 0,
+			spec.pack
+		)
+	end
+	local function send(spec: PracticeRules.Spec)
+		if not found(spec.kind) then
+			return
+		end
+		if not fits(spec) then
+			Ui.toast(`At most {PRACTICE.maxEnemies} enemies in the yard`)
+			return
+		end
+		setEnemies:FireServer(spec.kind, spec.pack, spec.armor, spec.aura, spec.elite)
+	end
+	-- The lane's spec with `change` applied (nothing when the lane has none yet).
+	local function changed(change: (spec: PracticeRules.Spec) -> ()): PracticeRules.Spec?
+		local spec = current()
+		if not spec then
+			return nil
+		end
+		local copy = table.clone(spec)
+		change(copy)
+		return copy
+	end
 	local function refresh()
 		local lane = myLane()
 		title.Text = if lane then `LANE {lane}` else "MY LANE"
-		local kind, pack = current()
+		for name, page in pages do
+			page.Visible = name == shownTab
+			Ui.paint(tabButtons[name], if name == shownTab then COLOR.Brass else nil)
+		end
+		local spec = current()
+		if not spec then
+			return
+		end
+		for i, preset in presets do
+			local wanted = PracticeRules.preset(i)
+			local open = found(wanted.kind)
+			preset.name.Text = if open then PRACTICE.presets[i].name else "???"
+			preset.detail.Text = if open then describe(wanted) else "Not found yet"
+			local usable = open and fits(wanted)
+			Ui.paint(
+				preset.button,
+				if PracticeRules.same(spec, wanted) then COLOR.Good elseif usable then nil else COLOR.Off,
+				usable
+			)
+		end
 		for id, tile in tiles do
 			local open = found(id)
 			tile.view.Visible = open
 			tile.lock.Visible = not open
-			tile.name.Text = if open then CodexRules.ENEMIES[id].name else "???"
-			Ui.paint(tile.button, if id == kind then COLOR.Good elseif open then nil else COLOR.Off, open)
+			tile.name.Text = if open then nameOf(id) else "???"
+			Ui.paint(tile.button, if id == spec.kind then COLOR.Good elseif open then nil else COLOR.Off, open)
 		end
-		local planned = state:GetAttribute(PracticeRules.ATTR.Planned)
-		local total = if typeof(planned) == "number" then planned else 0
 		for size, button in packButtons do
-			local fits = PracticeRules.fits(total, pack, size)
-			Ui.paint(button, if size == pack then COLOR.Good elseif fits then nil else COLOR.Off, fits)
+			local ok = fits({ kind = spec.kind, pack = size, armor = spec.armor, aura = spec.aura, elite = spec.elite })
+			Ui.paint(button, if size == spec.pack then COLOR.Good elseif ok then nil else COLOR.Off, ok)
+		end
+		Ui.paint(eliteButton, if spec.elite then COLOR.Good else nil)
+		for i, button in armorButtons do
+			Ui.paint(button, if i == spec.armor then COLOR.Good else nil)
+		end
+		for aura, button in auraButtons do
+			Ui.paint(button, if aura == spec.aura then COLOR.Good else nil)
 		end
 	end
 	local function setOpen(open: boolean)
@@ -163,23 +311,63 @@ function PracticeMenu.start()
 		end
 	end
 
+	for name, button in tabButtons do
+		button.Activated:Connect(function()
+			shownTab = name
+			refresh()
+		end)
+	end
+	for i, preset in presets do
+		preset.button.Activated:Connect(function()
+			send(PracticeRules.preset(i))
+		end)
+	end
 	for id, tile in tiles do
 		tile.button.Activated:Connect(function()
-			local _, pack = current()
-			if found(id) and pack > 0 then
-				setEnemies:FireServer(id, pack)
+			local spec = changed(function(edit)
+				edit.kind = id
+			end)
+			if spec then
+				send(spec)
 			end
 		end)
 	end
 	for size, button in packButtons do
 		button.Activated:Connect(function()
-			local kind, pack = current()
-			local planned = state:GetAttribute(PracticeRules.ATTR.Planned)
-			if not kind or not PracticeRules.fits(if typeof(planned) == "number" then planned else 0, pack, size) then
-				Ui.toast(`At most {Config.PRACTICE.maxEnemies} enemies in the yard`)
-				return
+			local spec = changed(function(edit)
+				edit.pack = size
+			end)
+			if spec then
+				send(spec)
 			end
-			setEnemies:FireServer(kind, size)
+		end)
+	end
+	eliteButton.Activated:Connect(function()
+		local spec = changed(function(edit)
+			edit.elite = not edit.elite
+		end)
+		if spec then
+			send(spec)
+		end
+	end)
+	for i, button in armorButtons do
+		button.Activated:Connect(function()
+			local spec = changed(function(edit)
+				edit.armor = i
+			end)
+			if spec then
+				send(spec)
+			end
+		end)
+	end
+	for aura, button in auraButtons do
+		button.Activated:Connect(function()
+			local spec = changed(function(edit)
+				edit.aura = aura
+			end)
+			if spec then
+				send(spec)
+			end
 		end)
 	end
 	resetButton.Activated:Connect(function()

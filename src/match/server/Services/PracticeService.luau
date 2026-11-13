@@ -6,7 +6,9 @@
 -- again (RangeService.restartLane), RequestPracticeEnemies sets what walks it (a Config.PRACTICE kind their Codex has
 -- found, in a pack; refused when the lanes together would keep more than Config.PRACTICE.maxEnemies out, and lane
 -- spawns wait at that cap: RangeService.capEnemies). Leaving clears the lane, puts its enemies back to the default and
--- frees it for the next arrival. Touching the PracticeExit pad sends a player back to the lobby.
+-- frees it for the next arrival. Touching the PracticeExit pad sends a player back to the lobby. The weapon dummies
+-- (the map's Still lanes) face the nearest player within FACE_RANGE, else the spawn (EnemyRules.ATTR.FaceAt; user
+-- 2026-11-13).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -15,8 +17,11 @@ local Codex = require(ServerScriptService.Common.Codex)
 local CodexRules = require(ReplicatedStorage.Shared.CodexRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
+local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
+local EnemyService = require(script.Parent.EnemyService)
 local MapService = require(script.Parent.MapService)
 local PracticeRules = require(ReplicatedStorage.Shared.PracticeRules)
+local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
 local RangeService = require(script.Parent.RangeService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Teleport = require(ServerScriptService.Common.Teleport)
@@ -24,6 +29,9 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 
 local ATTR = PracticeRules.ATTR
+-- The weapon dummies turn to the nearest player this close (studs), checked every FACE_EVERY seconds.
+local FACE_RANGE = 48
+local FACE_EVERY = 0.2
 
 local PracticeService = {}
 
@@ -53,16 +61,22 @@ local function setOwner(lane: number, player: Player?)
 end
 
 -- Sets what walks lane `lane` and publishes it (and the server's planned total).
-local function setEnemies(lane: number, kind: Types.EnemyKind, pack: number)
-	RangeService.setLane(lane, kind, pack)
-	state:SetAttribute(PracticeRules.laneAttr(lane, "Kind"), kind)
-	state:SetAttribute(PracticeRules.laneAttr(lane, "Pack"), pack)
+local function setEnemies(lane: number, spec: PracticeRules.Spec)
+	RangeService.setLane(
+		lane,
+		spec.kind :: Types.EnemyKind,
+		spec.pack,
+		Config.PRACTICE.armor[spec.armor].pieces,
+		if spec.aura ~= "" then spec.aura :: Types.AuraId else nil,
+		spec.elite
+	)
+	PracticeRules.write(state, lane, spec)
 	state:SetAttribute(ATTR.Planned, RangeService.planned())
 end
 
 -- The lane's enemies as it starts.
 local function setDefault(lane: number)
-	setEnemies(lane, Config.PRACTICE.kinds[1] :: Types.EnemyKind, Config.PRACTICE.pack)
+	setEnemies(lane, PracticeRules.default())
 end
 
 -- Whether `player` may send `kind`: the lane's first kind always, the rest once their Codex has found them.
@@ -128,6 +142,7 @@ function PracticeService.start(stateFolder: Folder, arena: Model)
 		return PracticeRules.area(state, player)
 	end)
 	RangeService.capEnemies(Config.PRACTICE.maxEnemies)
+	EnemyService.capSplits(Config.PRACTICE.maxEnemies)
 	for lane = 1, laneCount do
 		setDefault(lane)
 	end
@@ -138,21 +153,32 @@ function PracticeService.start(stateFolder: Folder, arena: Model)
 			clearLane(lane, player.UserId)
 		end
 	end)
-	RemoteService.listen(
-		"RequestPracticeEnemies",
-		{ Validate.oneOf(Config.PRACTICE.kinds), Validate.integer(1, Config.PRACTICE.maxEnemies) },
-		function(player, kind, pack)
-			local lane = laneOf(player)
-			if not lane or not PracticeRules.isPack(pack) or not mayUse(player, kind :: string) then
-				return
-			end
-			if not PracticeRules.fits(RangeService.planned(), RangeService.packOf(lane), pack :: number) then
-				return
-			end
-			print(`[PracticeService] {player.Name} sends {pack} x {kind} down lane {lane}`)
-			setEnemies(lane, kind :: Types.EnemyKind, pack :: number)
+	RemoteService.listen("RequestPracticeEnemies", {
+		Validate.oneOf(Config.PRACTICE.kinds),
+		Validate.integer(1, Config.PRACTICE.maxEnemies),
+		Validate.integer(1, #Config.PRACTICE.armor),
+		Validate.oneOf(Config.PRACTICE.auras),
+		Validate.boolean(),
+	}, function(player, kind, pack, armor, aura, elite)
+		local lane = laneOf(player)
+		local spec: PracticeRules.Spec = {
+			kind = kind :: string,
+			pack = pack :: number,
+			armor = armor :: number,
+			aura = aura :: string,
+			elite = elite :: boolean,
+		}
+		if not lane or not PracticeRules.valid(spec) or not mayUse(player, spec.kind) then
+			return
 		end
-	)
+		if not PracticeRules.fits(RangeService.planned(), RangeService.packOf(lane), spec.pack) then
+			return
+		end
+		setEnemies(lane, spec)
+		print(
+			`[PracticeService] {player.Name} set lane {lane}: {state:GetAttribute(RangeRules.laneAttr(lane, "Dummy"))}`
+		)
+	end)
 
 	for _, pad in MapService.getTagged(arena, "PracticeExit") do
 		pad.Touched:Connect(function(hit)
@@ -174,6 +200,37 @@ function PracticeService.start(stateFolder: Folder, arena: Model)
 			end)
 		end)
 	end
+
+	-- The weapon dummies face the nearest player, else the spawn.
+	local spawnPoints = MapService.getTagged(arena, "PlayerSpawn")
+	local idle = if spawnPoints[1] then spawnPoints[1].Position else Vector3.zero
+	task.spawn(function()
+		while true do
+			task.wait(FACE_EVERY)
+			local roots = {}
+			for _, player in Players:GetPlayers() do
+				local character = player.Character
+				local root = character and character:FindFirstChild("HumanoidRootPart")
+				if root and root:IsA("BasePart") then
+					table.insert(roots, root.Position)
+				end
+			end
+			for _, dummy in RangeService.stillDummies() do
+				local from = EnemyService.getPosition(dummy) or idle
+				local target, best = idle, FACE_RANGE
+				for _, root in roots do
+					local gap = (root - from) * Vector3.new(1, 0, 1)
+					if gap.Magnitude < best then
+						target, best = root, gap.Magnitude
+					end
+				end
+				local shown = dummy:GetAttribute(EnemyRules.ATTR.FaceAt)
+				if typeof(shown) ~= "Vector3" or (shown - target).Magnitude > 1 then
+					dummy:SetAttribute(EnemyRules.ATTR.FaceAt, Vector3.new(target.X, 0, target.Z))
+				end
+			end
+		end
+	end)
 
 	Players.PlayerAdded:Connect(assign)
 	Players.PlayerRemoving:Connect(release)

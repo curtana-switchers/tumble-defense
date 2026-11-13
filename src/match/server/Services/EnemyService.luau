@@ -233,6 +233,8 @@ local madeFor: { [number]: number } = {}
 local routesVersion = 0
 -- The test range (`setLooping`): an enemy at the end of its route starts it again instead of reaching the Core.
 local looping = false
+-- Splitters don't split when it would put more than this many enemies out (`capSplits`).
+local splitCap = math.huge
 -- Spawns whose enemies still reach their end while looping (`setLooping`), and who hears of each that does.
 local reachingSpawns: { [number]: true } = {}
 local reachListener: ((instance: Folder, damage: number) -> ())? = nil
@@ -704,6 +706,10 @@ local clears = 0
 local function splitUp(instance: Folder, enemy: Enemy)
 	local r = instance:GetAttribute(ATTR.Route)
 	if typeof(r) ~= "number" or not field.routes[r] then
+		return
+	end
+	-- Not past the enemy cap (`capSplits`, the Practice Yard's).
+	if EnemyService.count() + (SPLITTER.count or 0) > splitCap then
 		return
 	end
 	local _, distance = locate(enemy, now())
@@ -2147,6 +2153,11 @@ end
 
 -- On (the test range): enemies walk their routes on a loop and never reach the Core, except those from the
 -- spawns in `reaching` (the Core stand-in), which reach their route's end as in a match.
+-- Elite Splitters don't split when their copies would put more than `cap` enemies out (the Practice Yard's cap).
+function EnemyService.capSplits(cap: number)
+	splitCap = cap
+end
+
 function EnemyService.setLooping(on: boolean, reaching: { [number]: true }?)
 	looping = on
 	reachingSpawns = reaching or {}

@@ -105,9 +105,11 @@ Config.RANGE_GATE_BACK = 5
 Config.RANGE_IDLE = 2
 -- The Practice Yard (mode "Practice", PracticeService; DESIGN: Practice Yard): its map, built in code, which any
 -- public (unreserved) Match server runs. `lanes` trap lanes, one per player there. Each lane's menu picks what walks
--- it: one of `kinds` (those the player's Codex has found; the first always) in a pack of one of `packs`, the
--- lane starting as `kinds[1]` x `pack`. No more than `maxEnemies` are ever out on a server (user 2026-11-13: no
--- player can lag the rest): choices that would plan more are refused and lane spawns wait at the cap.
+-- it: one of `kinds` (those the player's Codex has found; the first always) in a pack of one of `packs`, wearing one
+-- of `armor`'s sets, carrying one of `auras` ("" = none), Elite or not; or one of `presets` (user 2026-11-13: packs
+-- to test counters against; armor is an index into `armor`). The lane starts as `kinds[1]` x `pack`, plain. No more
+-- than `maxEnemies` are ever out on a server (user 2026-11-13: no player can lag the rest): choices that would plan
+-- more are refused, lane spawns wait at the cap and Elite Splitters don't split past it.
 Config.PRACTICE_MAP = "PracticeYard"
 Config.PRACTICE = table.freeze({
 	lanes = 6,
@@ -115,6 +117,34 @@ Config.PRACTICE = table.freeze({
 	kinds = table.freeze({ "Goblin", "Orc", "Ogre", "GoblinArcher", "GliderGoblin", "OrcShaman" }),
 	packs = table.freeze({ 1, 3, 6, 10 }),
 	pack = 3,
+	armor = table.freeze({
+		{ label = "None", pieces = {} },
+		{ label = "Helmet", pieces = { "Helmet" } },
+		{ label = "Shield", pieces = { "Shield", "Helmet" } },
+		{ label = "Plate", pieces = { "Helmet", "Chestplate" } },
+		{ label = "Full", pieces = { "Shield", "Helmet", "Chestplate" } },
+	} :: { { label: string, pieces: { Types.ArmorId } } }),
+	auras = table.freeze({ "", "Swift", "Jamming", "Mending", "Warding", "Gloom" }),
+	presets = table.freeze({
+		{ name = "Goblin Swarm", kind = "Goblin", pack = 10, armor = 1, aura = "", elite = false },
+		{ name = "Shield Wall", kind = "Orc", pack = 6, armor = 3, aura = "", elite = false },
+		{ name = "Iron Ogres", kind = "Ogre", pack = 3, armor = 5, aura = "", elite = false },
+		{ name = "Warded Goblins", kind = "Goblin", pack = 6, armor = 1, aura = "Warding", elite = false },
+		{ name = "Mending Orcs", kind = "Orc", pack = 6, armor = 1, aura = "Mending", elite = false },
+		{ name = "Swift Rush", kind = "Goblin", pack = 10, armor = 1, aura = "Swift", elite = false },
+		{ name = "Archer Line", kind = "GoblinArcher", pack = 6, armor = 1, aura = "", elite = false },
+		{ name = "Glider Swarm", kind = "GliderGoblin", pack = 10, armor = 1, aura = "", elite = false },
+		{ name = "Elite Ogre", kind = "Ogre", pack = 1, armor = 1, aura = "", elite = true },
+	} :: {
+		{
+			name: string,
+			kind: string,
+			pack: number,
+			armor: number,
+			aura: string,
+			elite: boolean,
+		}
+	}),
 })
 Config.ARENA_ORIGIN = CFrame.new()
 

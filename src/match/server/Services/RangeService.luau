@@ -425,16 +425,42 @@ function RangeService.planned(): number
 	return total
 end
 
+-- Every standing (Still) lane's dummies out now.
+function RangeService.stillDummies(): { Folder }
+	local out = {}
+	for _, lane in lanes do
+		if lane.still then
+			for _, slot in lane.slots do
+				if slot.instance and slot.instance.Parent then
+					table.insert(out, slot.instance)
+				end
+			end
+		end
+	end
+	return out
+end
+
 -- Lane `index`'s pack size now (0 when it has no dummy).
 function RangeService.packOf(index: number): number
 	local lane = lanes[index]
 	return if lane and lane.dummy then packOf(lane) else 0
 end
 
--- Sets lane `index`'s dummy to `pack` plain enemies of `kind` (no armor, aura, Elite or Dares), sent at once.
-function RangeService.setLane(index: number, kind: Types.EnemyKind, pack: number)
+-- Sets lane `index`'s dummy to `pack` enemies of `kind` wearing `armor`, carrying `aura`, Elite or not (no Dares),
+-- sent at once.
+function RangeService.setLane(
+	index: number,
+	kind: Types.EnemyKind,
+	pack: number,
+	armor: { Types.ArmorId },
+	aura: Types.AuraId?,
+	elite: boolean
+)
 	if lanes[index] then
-		set(index, { kind = kind, armor = {}, aura = nil, elite = false, dares = {}, pack = pack })
+		set(
+			index,
+			{ kind = kind, armor = RangeRules.armorSet(armor), aura = aura, elite = elite, dares = {}, pack = pack }
+		)
 	end
 end
 
