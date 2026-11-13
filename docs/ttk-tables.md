@@ -141,3 +141,16 @@ Sustained over a full chain. Ranged weapons sit at ~40-50, melee higher for the 
 
 ## Waves against income (0.5.49.0)
 Each wave's total toughness (HP x WAVE_HP, armor, elites x2, solo) divided by the coins a player has earned before it (start, kills, wave clears). Defenses persist, so a flat ratio means late waves are no harder than early ones relative to what's built; threads and perks come on top. Before 0.5.49.0 the 30-wave maps fell from ~1.3 (waves 5-9) to ~0.95 (waves 21-29). `Config.WAVE_HP` is now steeper from wave 11 (wave 20 x2.2, was x2.0; wave 30 x3.0, was x2.5), which keeps waves 21-29 at ~1.15. Boss waves (every 10th) send a light escort (~0.4) on top of the boss, which skips WAVE_HP.
+
+## Stage curve (0.6.16.0)
+A solo run's toughness (HP with WAVE_HP, the stage's `hp` and `count`, armor HP, Elites, the stage's Dares as expected values, times their speed; bosses) over the coins earned in it, as a multiple of the map's stage 1. Defenses persist, so this is how much more damage per coin a stage asks for. Auras, armor's status immunity and Hasty's extra danger are left out. Rerun: paste `tests/StageCurve.luau` into MCP `execute_luau` during a playtest.
+
+| Stage | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before (all maps) | 1.00 | 1.17 | 1.40 | 1.71 | 2.18 | 2.26 | 3.01 | 3.25 | 4.83 | 5.16 |
+| Millbrook Farm | 1.00 | 1.17 | 1.38 | 1.69 | 1.81 | 2.16 | 2.42 | 2.77 | 3.25 | 3.49 |
+| Castle Keep | 1.00 | 1.18 | 1.41 | 1.72 | 1.84 | 2.21 | 2.41 | 2.84 | 3.27 | 3.57 |
+| Cathedral Gardens | 1.00 | 1.18 | 1.40 | 1.72 | 1.82 | 2.22 | 2.42 | 2.85 | 3.28 | 3.60 |
+| Night Market | 1.00 | 1.17 | 1.40 | 1.70 | 1.81 | 2.19 | 2.40 | 2.82 | 3.25 | 3.55 |
+
+The target: stages 1-6 rise about x1.17 a stage on skill alone (stage 5 sits low since Glowing's auras aren't counted); 7-10 about x1.13 a stage, so stage 10 is about 1.6x stage 6, what level 10 forms (+20%) and well-picked threads (about +30% over random ones) add. Before, stage 10 was 2.3x stage 6, more than levels and threads give, and the Dares made lumps (x1.03 into stage 6, x1.48 into stage 9 from Thick Hide with Hasty).

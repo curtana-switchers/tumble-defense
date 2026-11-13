@@ -265,23 +265,25 @@ Config.WAVE_BUILD = table.freeze({
 -- Normal and Hard clears carry over as stages 1-3 (user 2026-11-12). Kills pay `killPay` times their coins and
 -- wave clears `clearPay` times WAVE_CLEAR_COINS (playtest 2026-11-12: late pay was too much on hard stages). More
 -- enemies and the armor Dares raise a run's kill coins by about 40% from stage 1 to 10, so `killPay` falls faster
--- than that: stage 10's run pays about 85% of stage 1's kill coins, 80% of its clear coins. Numbers provisional
--- until the stage 7-10 tuning (ROADMAP M6). A party (PartyRules) starts on its leader's newest open stage; a
--- MatchSetup without one plays DEFAULT_STAGE.
+-- than that: stage 10's run pays about 85% of stage 1's kill coins, 80% of its clear coins. 0.6.16.0 (stage curve,
+-- tests/StageCurve.luau): a run's toughness per coin climbs smoothly to about 3.5x stage 1's at stage 10, stage 7
+-- about +12% over stage 6 (a level 6 form) and stage 10 about 1.6x stage 6 (level 10 forms and good threads); HP
+-- does a stage's climbing with light Dares, Hasty only at stage 9. Provisional until the stage 10 playtest. A party
+-- (PartyRules) starts on its leader's newest open stage; a MatchSetup without one plays DEFAULT_STAGE.
 local STAGES: { Types.StageInfo } = {
 	{ hp = 0.8, count = 1, dares = {}, killPay = 1, clearPay = 1 },
 	{ hp = 0.9, count = 1.05, dares = {}, killPay = 0.95, clearPay = 1 },
 	{ hp = 1, count = 1.1, dares = {}, killPay = 0.9, clearPay = 0.95 },
 	{ hp = 1.1, count = 1.15, dares = { "Ironclad" }, killPay = 0.85, clearPay = 0.95 },
-	{ hp = 1.2, count = 1.2, dares = { "Hasty" }, killPay = 0.8, clearPay = 0.9 },
-	{ hp = 1.3, count = 1.25, dares = { "Ironclad", "Glowing" }, killPay = 0.76, clearPay = 0.9 },
-	{ hp = 1.4, count = 1.3, dares = { "Shieldwall", "Hasty" }, killPay = 0.72, clearPay = 0.85 },
-	{ hp = 1.5, count = 1.35, dares = { "Ironclad", "Glowing", "Crowned" }, killPay = 0.68, clearPay = 0.85 },
-	{ hp = 1.6, count = 1.4, dares = { "ThickHide", "Shieldwall", "Hasty" }, killPay = 0.64, clearPay = 0.8 },
+	{ hp = 1.15, count = 1.2, dares = { "Glowing" }, killPay = 0.8, clearPay = 0.9 },
+	{ hp = 1.2, count = 1.25, dares = { "Crowned", "Glowing" }, killPay = 0.76, clearPay = 0.9 },
+	{ hp = 1.25, count = 1.3, dares = { "Ironclad", "Shieldwall" }, killPay = 0.72, clearPay = 0.85 },
+	{ hp = 1.3, count = 1.35, dares = { "Ironclad", "Glowing", "Crowned" }, killPay = 0.68, clearPay = 0.85 },
+	{ hp = 1.35, count = 1.4, dares = { "Shieldwall", "Hasty", "Glowing" }, killPay = 0.64, clearPay = 0.8 },
 	{
-		hp = 1.7,
+		hp = 1.4,
 		count = 1.45,
-		dares = { "Juggernaut", "Ironclad", "Glowing", "Crowned" },
+		dares = { "Ironclad", "Shieldwall", "Glowing", "Crowned" },
 		killPay = 0.6,
 		clearPay = 0.8,
 	},
@@ -295,8 +297,8 @@ Config.DEFAULT_STAGE = 1
 -- Map progress (DESIGN: Maps and progression; EmblemRules, Common.MapProgress): clearing stage `open` opens the next
 -- campaign map; a map opens on stage 1, and each clear opens the next stage. Each stage cleared is an emblem level
 -- (EmblemRules: bronze 1-3, silver 4-6, gold 7-9, laurel 10; user 2026-11-12). The first clear of each stage pays
--- `bonus[stage]` Cogs, and the first solo clear (the crown) `crown[stage]` (user 2026-11-06). Provisional until the
--- stage 7-10 economy rerun (ROADMAP M6).
+-- `bonus[stage]` Cogs, and the first solo clear (the crown) `crown[stage]` (user 2026-11-06). Kept by the 0.6.16.0
+-- economy rerun (tests/Economy.luau).
 Config.EMBLEMS = table.freeze({
 	open = 1,
 	bonus = table.freeze({ 100, 150, 200, 250, 300, 350, 400, 500, 600, 1000 }),
@@ -4158,7 +4160,8 @@ Config.LOADOUT_STALL_RANGE = 14
 -- The shop (ShopRules; trap rentals, user 2026-11-11): a stall on the map, open in the build phase. Each build phase
 -- every player gets SHOP_OFFERS trap rentals (forms they don't own and don't have in a slot) and any number of
 -- rerolls: SHOP_REROLL_COST coins, plus SHOP_REROLL_STEP for each one already used that build phase. Renting one puts
--- it in a loadout slot the player picks for the rest of the run, for SHOP_RENT_COST coins. CORE_PATCH: the team
+-- it in a loadout slot the player picks for the rest of the run, for what placing that trap costs, at least
+-- SHOP_RENT_COST coins (ShopRules.rentCost; 0.6.16.0, was a flat 100). CORE_PATCH: the team
 -- may buy one a build phase, restoring `hp` Core HP for `cost` coins plus `step` for each one bought this run.
 -- Buying needs the player's trusted position within SHOP_RANGE studs of the stall marker's middle (the menu closes
 -- past it too).

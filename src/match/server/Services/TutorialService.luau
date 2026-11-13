@@ -174,7 +174,7 @@ local function topUp(player: Player, step: TutorialRules.Step)
 		for _, offer in ShopRules.readOffers(player:GetAttributes()) do
 			local stats = Config.DEFENSES[offer]
 			if stats then
-				need = math.max(need, Config.SHOP_RENT_COST + stats.cost)
+				need = math.max(need, ShopRules.rentCost(offer) + stats.cost)
 			end
 		end
 	end

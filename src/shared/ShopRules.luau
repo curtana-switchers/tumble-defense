@@ -2,7 +2,7 @@
 -- Pure shop rules plus the attribute names ShopService sets for clients. Testable through MCP.
 -- The shop rents traps (DESIGN: Loadout and shop, user 2026-11-11): an offer is a trap form (any but the `always`
 -- ones) the player doesn't own and doesn't have in a slot; renting it puts it in a loadout slot of their choice for
--- this run for Config.SHOP_RENT_COST coins (LoadoutService.rent). No weapons. Each build phase a player gets
+-- this run for its rent (`rentCost`, LoadoutService.rent). No weapons. Each build phase a player gets
 -- Config.SHOP_OFFERS offers (all different, `roll`) and may reroll them for coins, the price rising each time
 -- (rerollCost; no Robux rerolls, 2026-11-04 review). Any offer may be a good instead (Config.GOODS, user
 -- 2026-11-11): a potion or kit bought into the player's tray (goodProblem) and used from it any time in the run
@@ -99,7 +99,7 @@ function ShopRules.price(id: string, patches: number, free: boolean?): number
 		return ShopRules.patchCost(patches)
 	end
 	local good = Config.GOODS[id]
-	return if good then good.cost else Config.SHOP_RENT_COST
+	return if good then good.cost else ShopRules.rentCost(id)
 end
 
 -- `count` offers, at random: each a good with Config.SHOP_GOOD_CHANCE (the Core Patch only when `coreHurt`, none
@@ -154,6 +154,13 @@ end
 
 -- Why `offer` (nil = already rented) can't be rented into slot `slot` of `slots` (`open` of them open) with
 -- `coins`, or nil when it can.
+-- Coins renting trap `id` costs: what placing one costs, at least Config.SHOP_RENT_COST (0.6.16.0), so a stronger
+-- trap costs more to rent.
+function ShopRules.rentCost(id: string): number
+	local stats = Config.DEFENSES[id]
+	return math.max(Config.SHOP_RENT_COST, if stats then stats.cost else 0)
+end
+
 function ShopRules.rentProblem(
 	offer: Types.DefenseId?,
 	slots: { [number]: Types.DefenseId },
@@ -167,7 +174,7 @@ function ShopRules.rentProblem(
 		return "InLoadout" :: RentProblem
 	elseif slot < 1 or slot > math.min(open, Config.LOADOUT_SLOTS) then
 		return "Closed" :: RentProblem
-	elseif coins < Config.SHOP_RENT_COST then
+	elseif coins < ShopRules.rentCost(offer) then
 		return "TooPoor" :: RentProblem
 	end
 	return nil

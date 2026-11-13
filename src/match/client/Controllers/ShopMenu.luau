@@ -472,7 +472,7 @@ function ShopMenu.start()
 		elseif problem == "Closed" then
 			deny(LoadoutRules.closedText(slot))
 		elseif problem == "TooPoor" then
-			short(Config.SHOP_RENT_COST)
+			short(ShopRules.rentCost(offer))
 		else
 			rentOffer:FireServer(index, slot)
 			bar.fly(offerItems[index].button, offer, slot)
@@ -573,10 +573,11 @@ function ShopMenu.start()
 			end
 			local attributes = player:GetAttributes()
 			local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
-			if not ShopRules.readOffers(attributes)[index] then
+			local offer = ShopRules.readOffers(attributes)[index]
+			if not offer then
 				deny("Already bought")
-			elseif coins < Config.SHOP_RENT_COST then
-				short(Config.SHOP_RENT_COST)
+			elseif coins < ShopRules.rentCost(offer) then
+				short(ShopRules.rentCost(offer))
 			else
 				renting = index
 				Sounds.play("UiClick")
@@ -600,7 +601,7 @@ function ShopMenu.start()
 				startRent()
 				return
 			end
-			askUnlock(offer, `Rent for this run: {Config.SHOP_RENT_COST} coins. `, startRent)
+			askUnlock(offer, `Rent for this run: {ShopRules.rentCost(offer)} coins. `, startRent)
 		end)
 		offerItems[index] = item
 	end
@@ -771,8 +772,8 @@ function ShopMenu.start()
 				local problem, cost = goodState(offer)
 				usable, price = problem == nil and renting == nil, cost
 			else
-				usable = coins >= Config.SHOP_RENT_COST and (renting == nil or renting == index)
-				price = Config.SHOP_RENT_COST
+				price = ShopRules.rentCost(offer)
+				usable = coins >= price and (renting == nil or renting == index)
 			end
 			item.set(
 				offer,

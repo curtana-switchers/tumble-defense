@@ -1,15 +1,15 @@
 --!strict
--- The progression pacing model (0.4.7.1, levels and picks 0.4.10.0): how many runs a player needs for their first
--- Cog unlock, every unlock, account levels 10 and 30, and a form's level 10, from the real rules and Config. Below
--- level 10 every finished run is one level (AccountRules.gain); every run is a full run (training runs dropped
--- 2026-11-07). Paste
--- into MCP execute_luau (Server, during a playtest: Edit mode can serve a stale module). Returns markdown, the
--- assumptions first.
+-- The progression pacing model (0.4.7.1; stages, tiered achievements, Codex and the form goal 0.6.16.0): how many
+-- runs a player needs for their first Cog unlock, every unlock, account levels 10 and 30, the first stage 10 clear
+-- and every stage, from the real rules and Config, and where the Cogs come from. Below level 10 every finished run is
+-- one level (AccountRules.gain). Paste into MCP execute_luau (Server, during a playtest: Edit mode can serve a stale
+-- module). Returns markdown, the assumptions first.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Shared = ReplicatedStorage.Shared
 local AccountRules = require(Shared.AccountRules)
 local BossRules = require(Shared.BossRules)
+local CodexRules = require(Shared.CodexRules)
 local Config = require(Shared.Config)
 local DailyRules = require(Shared.DailyRules)
 local LevelRules = require(Shared.LevelRules)
@@ -18,30 +18,41 @@ local WaveRules = require(Shared.WaveRules)
 local SurvivalWaves = require(ServerScriptService.SurvivalWaves)
 
 local LOSS_WAVES = 6 -- waves cleared in a lost run (pays the flat loss)
-local GOAL_RUNS = 2 -- runs a day it takes to finish the day's goals
+local GOAL_RUNS = 2 -- runs a day it takes to finish the day's pool goals
+local CODEX_RUNS = 10 -- runs over which every enemy and status is found
+local MAIN_SHARE = 0.25 -- share of the player's kill XP each main form gets
+-- The main forms' level a player needs to win a stage (stage tuning 0.6.16.0: stage 7 asks about +12% over stage 6,
+-- stage 10 about +20% plus good threads); stages not listed need none.
+local GATE: { [number]: number } = { [7] = 6, [8] = 8, [9] = 10, [10] = 10 }
 local DAYS = 400
 local SCENARIOS = { { perDay = 1, winRate = 0.5 }, { perDay = 3, winRate = 0.5 }, { perDay = 5, winRate = 0.7 } }
 
--- The run's waves, toughness and boss sizes (every run is a full stage 1 run on the first campaign map; `level`
--- kept for the callers).
-local waves = SurvivalWaves.build(Config.SURVIVAL_MAPS[2].id, 1)
-local function runOf(_level: number?): ({ any }, number, { any }?)
-	return waves, 1, nil
+local MAPS = {}
+for _, map in Config.SURVIVAL_MAPS do
+	if not map.test then
+		table.insert(MAPS, map.id)
+	end
 end
 
--- Enemies, Elites and bosses in a whole run with `players` players, the highest at account level `level`.
-local function runKills(players: number, level: number?): (number, number, number)
-	local kills, elites, bosses = 0, 0, 0
-	local list, toughness, sizes = runOf(level)
-	local scale = WaveRules.countScale(players) * toughness
-	for i, wave in list do
-		for _, spawn in WaveRules.schedule(wave, scale) do
-			kills += 1
-			elites += if spawn.elite then 1 else 0
+-- A solo run's waves, kills, Elites and bosses on `map` at `stage` (cached).
+local runCache: { [string]: { number } } = {}
+local function runOf(map: string, stage: number): (number, number, number, number)
+	local key = `{map}:{stage}`
+	local cached = runCache[key]
+	if not cached then
+		local waves = SurvivalWaves.build(map, stage)
+		local kills, elites, bosses = 0, 0, 0
+		for i, wave in waves do
+			for _, spawn in WaveRules.schedule(wave) do
+				kills += 1
+				elites += if spawn.elite then 1 else 0
+			end
+			bosses += if BossRules.waveBoss(i, #waves) then 1 else 0
 		end
-		bosses += if BossRules.waveBoss(i, #list, sizes) then 1 else 0
+		cached = { #waves, kills, elites, bosses }
+		runCache[key] = cached
 	end
-	return kills, elites, bosses
+	return cached[1], cached[2], cached[3], cached[4]
 end
 
 -- The level picks take the first form of each pair; the rest are bought cheapest first, each priced by how many
@@ -59,99 +70,206 @@ end
 table.sort(order, function(a, b)
 	return UnlockRules.price(a, 0) < UnlockRules.price(b, 0)
 end)
-local prices, total = {}, 0
+local total = 0
 for owned, id in order do
-	local price = UnlockRules.price(id, owned - 1)
-	table.insert(prices, `{id} {price}`)
-	total += price
+	total += UnlockRules.price(id, owned - 1)
 end
-local cheapest = UnlockRules.price(order[1], 0)
-local goalCogs, goalXp = 0, 0
+local poolCogs, poolXp = 0, 0
 for _, goal in Config.DAILY_GOALS do
-	goalCogs += goal.cogs / #Config.DAILY_GOALS * Config.DAILY.goals
-	goalXp += goal.xp / #Config.DAILY_GOALS * Config.DAILY.goals
+	poolCogs += goal.cogs / #Config.DAILY_GOALS * (Config.DAILY.goals - 1)
+	poolXp += goal.xp / #Config.DAILY_GOALS * (Config.DAILY.goals - 1)
 end
-local kills1, elites1, bosses1 = runKills(1)
+local _, enemyEntries = CodexRules.count({}, "Enemies")
+local _, statusEntries = CodexRules.count({}, "Statuses")
+local _, formEntries = CodexRules.count({}, "Forms")
+local stagesInAll = #MAPS * #Config.STAGES
 
 local out = {
 	"Assumptions:",
-	`- A loss clears {LOSS_WAVES} waves; a run's kills are the map's whole waves ({kills1} enemies, {elites1} Elites, {bosses1} boss solo), split evenly in a team`,
-	`- The day's goals (about {math.round(goalCogs)} Cogs, {math.round(goalXp)} XP) take {GOAL_RUNS} runs; the streak is never broken`,
-	"- Achievements from wins, waves, kills, Elites and bosses only; nothing is spent until the total is reached",
-	`- Level picks: {table.concat(picks, ", ")}`,
-	`- Unlocks in the order bought: {table.concat(prices, ", ")} (total {total})`,
+	`- Solo (every clear also earns its crown); a loss clears {LOSS_WAVES} waves; a run's kills are its map and stage's whole waves`,
+	`- Stages are climbed in order, stage 1 on every map first (each opens the next map), then stage 2, and so on. A stage needs the main forms at level {GATE[7]} (stage 7), {GATE[8]} (8), {GATE[9]} (9-10); with nothing to climb the player replays their top stage on the first map`,
+	`- {math.floor(MAIN_SHARE * 100)}% of the player's form XP goes to each main form (4 main forms)`,
+	`- The day's pool goals (about {math.round(poolCogs)} Cogs) take {GOAL_RUNS} runs; the form goal ({Config.DAILY.formGoal.cogs} Cogs) is met by the day's first win; the streak is never broken`,
+	`- Codex: the {enemyEntries + statusEntries} enemies and statuses found over the first {CODEX_RUNS} runs, a form ({formEntries} in all) each time one is picked or bought`,
+	"- Achievements from wins, waves, kills, Elites, bosses, stages (top, top solo, all), Cog unlocks and account level; not flawless wins, pits, slams, juggles, reactions, mastered forms or stars",
+	`- Level picks: {table.concat(picks, ", ")}; unlocks bought cheapest first as soon as affordable ({#order} forms, {total} Cogs)`,
 	"",
-	"| Runs a day | Win rate | First unlock | Every unlock | Account 10 | Account 30 |",
-	"|---|---|---|---|---|---|",
+	"| Runs a day | Win rate | First unlock | Every unlock | Account 10 | Account 30 | Stage 10 | Every stage |",
+	"|---|---|---|---|---|---|---|---|",
 }
 
+local sources = {}
 for _, scenario in SCENARIOS do
-	local xp, cogs, runs = 0, 0, 0
-	local counters = { wins = 0, waves = 0, kills = 0, eliteKills = 0, bossKills = 0 }
+	local xp, cogs, runs, formXp, bought = 0, 0, 0, 0, 0
+	local counters = {
+		wins = 0,
+		waves = 0,
+		kills = 0,
+		eliteKills = 0,
+		bossKills = 0,
+		topStage = 0,
+		topSolo = 0,
+		stages = 0,
+		unlocks = 0,
+		level = 1,
+	}
+	local progress = table.create(#MAPS, 0)
 	local paid: { [string]: boolean } = {}
-	local first, every, level10, level30
-	local function gain(addXp: number, addCogs: number, run: boolean?)
+	local from = { runs = 0, levels = 0, streak = 0, goals = 0, achievements = 0, emblems = 0, codex = 0 }
+	local first, every, level10, level30, stage10, allStages
+	local function addCogs(source: string, amount: number)
+		cogs += amount
+		from[source] += amount
+	end
+	local function gain(source: string, addXp: number, addCogs: number, run: boolean?)
 		local before = AccountRules.level(xp)
 		xp += AccountRules.gain(xp, addXp, run == true)
-		cogs += addCogs
+		addCogs(source, addCogs)
 		for _, reward in AccountRules.rewards(before, (AccountRules.level(xp))) do
-			cogs += reward.cogs
+			addCogs("levels", reward.cogs)
 		end
+	end
+	-- The next stage to climb (map index, stage), or nil.
+	local function target(formLevel: number): (number?, number?)
+		for stage = 1, #Config.STAGES do
+			if formLevel < (GATE[stage] or 0) then
+				return nil, nil
+			end
+			for index in MAPS do
+				local open = index == 1 or progress[index - 1] >= Config.EMBLEMS.open
+				if open and progress[index] == stage - 1 then
+					return index, stage
+				end
+			end
+		end
+		return nil, nil
 	end
 	for day = 1, DAYS do
 		local streak = DailyRules.streakReward(day)
-		gain(streak.xp, streak.cogs)
+		gain("streak", streak.xp, streak.cogs)
+		local wonToday = false
 		for run = 1, scenario.perDay do
 			runs += 1
 			local won = math.floor(runs * scenario.winRate) > math.floor((runs - 1) * scenario.winRate)
-			local level = AccountRules.level(xp)
-			local count = #(runOf(level))
+			local formLevel = LevelRules.level(formXp)
+			local mapIndex, stage = target(formLevel)
+			local climbing = mapIndex ~= nil
+			if not mapIndex then
+				mapIndex, stage = 1, math.max(1, progress[1])
+			end
+			local count, kills, elites, bosses = runOf(MAPS[mapIndex :: number], stage :: number)
 			local cleared = if won then count else math.min(LOSS_WAVES, count - 1)
 			local share = cleared / count
-			local kills, elites, bosses = runKills(1, level)
 			counters.wins += if won then 1 else 0
 			counters.waves += cleared
 			counters.kills += kills * share
 			counters.eliteKills += elites * share
-			counters.bossKills += if won then bosses else 0
-			gain(AccountRules.xp(cleared, won), AccountRules.cogs(cleared, won), true)
+			counters.bossKills += if won then bosses else math.floor(bosses * share)
+			formXp += (
+				kills * share * Config.FORM_LEVEL.kill
+				+ elites * share * Config.FORM_LEVEL.eliteKill
+				+ (if won then bosses else 0) * Config.FORM_LEVEL.bossKill
+			) * MAIN_SHARE
+			gain("runs", AccountRules.xp(cleared, won), AccountRules.cogs(cleared, won), true)
+			if won and climbing then
+				progress[mapIndex :: number] = stage :: number
+				addCogs("emblems", Config.EMBLEMS.bonus[stage :: number] + Config.EMBLEMS.crown[stage :: number])
+				counters.topStage = math.max(counters.topStage, stage :: number)
+				counters.topSolo = counters.topStage
+				counters.stages += 1
+			end
+			if won and not wonToday then
+				wonToday = true
+				gain("goals", Config.DAILY.formGoal.xp, Config.DAILY.formGoal.cogs)
+			end
 			if run == GOAL_RUNS then
-				gain(goalXp, goalCogs)
+				gain("goals", poolXp, poolCogs)
+			end
+			if runs <= CODEX_RUNS then
+				addCogs("codex", (enemyEntries + statusEntries) / CODEX_RUNS * Config.CODEX.cogs)
+			end
+			-- Level picks found as they're taken (one a level from 2 to earlyLevels), then buys.
+			local level = AccountRules.level(xp)
+			local pickedBefore = math.clamp(counters.level - 1, 0, #picks)
+			local pickedNow = math.clamp(level - 1, 0, #picks)
+			addCogs("codex", (pickedNow - pickedBefore) * Config.CODEX.cogs)
+			counters.level = level
+			while bought < #order and cogs >= UnlockRules.price(order[bought + 1], bought) do
+				cogs -= UnlockRules.price(order[bought + 1], bought)
+				bought += 1
+				counters.unlocks = bought
+				addCogs("codex", Config.CODEX.cogs)
+				first = first or runs
 			end
 			for _, achievement in Config.ACHIEVEMENTS do
-				local count = counters[achievement.stat]
-				if count and count >= achievement.goal and not paid[achievement.id] then
+				local value = counters[achievement.stat]
+				if value and value >= achievement.goal and not paid[achievement.id] then
 					paid[achievement.id] = true
-					cogs += achievement.cogs
+					addCogs("achievements", achievement.cogs)
 				end
 			end
-			local level = AccountRules.level(xp)
-			first = first or (cogs >= cheapest and runs)
-			every = every or (cogs >= total and runs)
+			every = every or (bought >= #order and runs)
 			level10 = level10 or (level >= 10 and runs)
 			level30 = level30 or (level >= 30 and runs)
+			stage10 = stage10 or (counters.topStage >= 10 and runs)
+			allStages = allStages or (counters.stages >= stagesInAll and runs)
 		end
 	end
 	table.insert(
 		out,
-		`| {scenario.perDay} | {scenario.winRate} | {first or "-"} | {every or "-"} | {level10 or "-"} | {level30 or "-"} |`
+		`| {scenario.perDay} | {scenario.winRate} | {first or "-"} | {every or "-"} | {level10 or "-"} | {level30 or "-"} | {stage10 or "-"} | {allStages or "-"} |`
+	)
+	table.insert(sources, { scenario = scenario, from = from, runs = runs })
+end
+
+-- Where the Cogs came from over the whole stretch, per scenario.
+table.insert(out, "")
+table.insert(out, `Cogs earned over {DAYS} days, by source:`)
+table.insert(out, "| Runs a day | Runs | Runs' pay | Levels | Streak | Goals | Achievements | Emblems | Codex | Total |")
+table.insert(out, "|---|---|---|---|---|---|---|---|---|---|")
+for _, entry in sources do
+	local f = entry.from
+	local sum = f.runs + f.levels + f.streak + f.goals + f.achievements + f.emblems + f.codex
+	table.insert(
+		out,
+		string.format(
+			"| %d | %d | %d | %d | %d | %d | %d | %d | %d | %d |",
+			entry.scenario.perDay,
+			entry.runs,
+			f.runs,
+			f.levels,
+			f.streak,
+			f.goals,
+			f.achievements,
+			f.emblems,
+			f.codex,
+			sum
+		)
 	)
 end
 
--- Form levels: runs to level 10 for a form credited with `share` of the player's kills.
+-- Form levels: runs to level 10 for a form credited with `share` of the player's kills (stage 1, first normal map).
 local capXp = 0
 for level = 1, Config.FORM_LEVEL.cap do
 	capXp += LevelRules.cost(level)
 end
+local normal = MAPS[1]
+for _, info in Config.SURVIVAL_MAPS do
+	if not info.test and info.group == "Normal" then
+		normal = info.id
+		break
+	end
+end
 table.insert(out, "")
-table.insert(out, `Form level {Config.FORM_LEVEL.cap} ({capXp} XP), runs won in a row:`)
+table.insert(out, `Form level {Config.FORM_LEVEL.cap} ({capXp} XP), runs won in a row on {normal} stage 1:`)
 table.insert(out, "| Players | 15% of kills | 25% | 40% |")
 table.insert(out, "|---|---|---|---|")
+local _, kills, elites, bosses = runOf(normal, 1)
 for _, players in { 1, 2, 4, 6 } do
-	local kills, elites, bosses = runKills(players)
+	local scale = WaveRules.countScale(players)
 	local perPlayer = (
-		kills * Config.FORM_LEVEL.kill
-		+ elites * Config.FORM_LEVEL.eliteKill
+		kills * scale * Config.FORM_LEVEL.kill
+		+ elites * scale * Config.FORM_LEVEL.eliteKill
 		+ bosses * Config.FORM_LEVEL.bossKill
 	) / players
 	local row = { `| {players}` }

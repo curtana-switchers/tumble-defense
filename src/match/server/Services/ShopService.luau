@@ -241,7 +241,7 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 			or not offer
 			or not EconomyService.spend(
 				player,
-				Config.SHOP_RENT_COST,
+				ShopRules.rentCost(offer :: string),
 				Enum.AnalyticsEconomyTransactionType.Shop,
 				`Rent:{offer}`
 			)
