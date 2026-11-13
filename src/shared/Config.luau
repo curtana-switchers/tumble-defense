@@ -104,9 +104,18 @@ Config.RANGE_GATE_BACK = 5
 -- The range's weapon readout (RangeRules.activeTime): a pause between hits longer than this stops the DPS clock.
 Config.RANGE_IDLE = 2
 -- The Practice Yard (mode "Practice", PracticeService; DESIGN: Practice Yard): its map, built in code, which any
--- public (unreserved) Match server runs. `lanes` trap lanes, one per player there.
+-- public (unreserved) Match server runs. `lanes` trap lanes, one per player there. Each lane's menu picks what walks
+-- it: one of `kinds` (those the player's Codex has found; the first always) in a pack of one of `packs`, the
+-- lane starting as `kinds[1]` x `pack`. No more than `maxEnemies` are ever out on a server (user 2026-11-13: no
+-- player can lag the rest): choices that would plan more are refused and lane spawns wait at the cap.
 Config.PRACTICE_MAP = "PracticeYard"
-Config.PRACTICE = table.freeze({ lanes = 6 })
+Config.PRACTICE = table.freeze({
+	lanes = 6,
+	maxEnemies = 100,
+	kinds = table.freeze({ "Goblin", "Orc", "Ogre", "GoblinArcher", "GliderGoblin", "OrcShaman" }),
+	packs = table.freeze({ 1, 3, 6, 10 }),
+	pack = 3,
+})
 Config.ARENA_ORIGIN = CFrame.new()
 
 -- A test build (published playtests, TestTools): testers get the test tools (at the bottom of Settings), and its

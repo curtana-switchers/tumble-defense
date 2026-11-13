@@ -77,6 +77,11 @@ Remotes.NAMES = table.freeze({
 	"RequestRangeDummy",
 	-- () Test range: clears every lane's readout (walking dummies start over) and the caller's weapon readout.
 	"RequestRangeReset",
+	-- () Practice Yard, your own lane only: removes everything you built there and sends its enemies again.
+	"RequestPracticeReset",
+	-- (kind, pack) Practice Yard, your own lane only: what walks it (PracticeRules: a Config.PRACTICE kind your Codex
+	-- has found, a pack size; refused past Config.PRACTICE.maxEnemies).
+	"RequestPracticeEnemies",
 	-- (spot) Test range only: moves the caller to the map's station `spot` (RangeRules spot attributes).
 	"RequestSandboxGoTo",
 	-- (formId) Lobby: unlock a locked weapon or trap for its Cog price (UnlockRules.problem); it joins your

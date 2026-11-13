@@ -6,9 +6,11 @@
 -- Each side is authored in its own frame (`SIDES`): local +Z points out of the hub, the lane mouths on the hub's edge
 -- at local z HUB, a lane's floor running out to HUB + LANE_LENGTH. Frames turn by whole quarter turns, so every
 -- grid stays on the world's axes (the walk grid's).
--- A lane (EnemySpawn Spawn01..06, Fill Goblin, a Pack walking toward the hub to its RouteGoal by the mouth) has
--- floor, wall and ceiling grids, a pit on its outer half, and a PracticeLane marker (attribute Lane) filling it: the
--- box its owner builds in (PracticeService, PracticeRules). A PracticeReset post by each mouth resets that lane. The
+-- A lane (EnemySpawn Spawn01..06, filled with Config.PRACTICE's first kind in its pack, walking toward the hub to its
+-- RouteGoal by the mouth) is 80 long (user 2026-11-13) with floor, wall and ceiling grids, its whole width a path,
+-- its pit in a recess of its outer wall (open to the ceiling, PIT along it, a wall grid across it for grab traps and a
+-- ceiling grid over it), and a PracticeLane marker (attribute Lane) filling it and the recess: the box its owner builds in (PracticeService, PracticeRules). A
+-- PracticeReset post by each mouth opens the lane menu (PracticeMenu). The
 -- hub's floor is a grid only so the dummies stand on walk cells; a NoBuild box covers it. The weapon dummies are Still
 -- lanes 7-9. The PracticeExit pad at the top of the stairs sends a player back to the lobby. The Core sits out of
 -- sight under the floor (every map needs one; nothing walks to it).
@@ -20,19 +22,22 @@ local Ui = require(ReplicatedStorage.Shared.Ui)
 local HUB = 32 -- the hub's half width: its floor spans -HUB..HUB both ways
 local HUB_HEIGHT = 24
 local LANE_WIDTH = 16
-local LANE_LENGTH = 40
+local LANE_LENGTH = 80
 local LANE_HEIGHT = 16
 local WALL = 2
 -- A side's two lanes, across its frame: x LANES[i][1]..LANES[i][2]; the divider (4 thick) between them.
 local LANE_SPANS = { { -18, -2 }, { 2, 18 } }
--- Each lane's pit: on its outer half (the two cells by its outer wall), PIT studs along from the mouth.
-local PIT = { 20, 28 }
+-- Each lane's pit, in a recess of its outer wall PIT studs along from the mouth, RECESS_DEEP across from the lane's
+-- edge (through the wall), open up to the ceiling.
+local PIT = { 24, 56 }
 local PIT_DEPTH = 40
+local RECESS_DEEP = 8
 -- The exit stairs: 16 wide, STEPS steps of 1 up and 2 along, then a landing up to the end wall.
 local STAIR_HALF = 8
 local STEPS = 12
 local STAIR_START = HUB + 2
 local SPOKE_END = HUB + LANE_LENGTH
+local STAIR_END = HUB + 40
 local LIGHT_RANGE = 36
 
 -- Rotations by which way the part's +Y face points, in a side's frame.
@@ -182,24 +187,52 @@ local function lane(f: CFrame, n: number, x0: number, x1: number, outer: number)
 	local mid = (x0 + x1) / 2
 	local z0, z1 = HUB, SPOKE_END
 	local pz0, pz1 = HUB + PIT[1], HUB + PIT[2]
-	-- The pit's half by the outer wall, the walk beside it.
-	local px0, px1 = if outer < 0 then x0 else mid, if outer < 0 then mid else x1
-	local wx0, wx1 = if outer < 0 then mid else x0, if outer < 0 then x1 else mid
-	block(f, `Lane{n}Floor`, x0, x1, -2, 0, z0, pz0, LANE_FLOOR, { "GridSurface" })
-	block(f, `Lane{n}FloorSide`, wx0, wx1, -2, 0, pz0, pz1, LANE_FLOOR, { "GridSurface" })
-	block(f, `Lane{n}FloorFar`, x0, x1, -2, 0, pz1, z1, LANE_FLOOR, { "GridSurface" })
-	-- The pit: its walls down to PIT_DEPTH (the side walls reach down beside it), the TumblePit volume inside.
-	block(f, `Lane{n}PitNear`, px0, px1, -PIT_DEPTH, -2, pz0 - 2, pz0, PIT_LOOK)
-	block(f, `Lane{n}PitFar`, px0, px1, -PIT_DEPTH, -2, pz1, pz1 + 2, PIT_LOOK)
-	-- Its side walls just outside it: under the walk on the inner side, under the outer wall on the other.
-	local inner = if outer < 0 then px1 else px0 - 2
-	block(f, `Lane{n}PitInner`, inner, inner + 2, -PIT_DEPTH, -2, pz0, pz1, PIT_LOOK)
-	local outside = if outer < 0 then px0 - 2 else px1
-	block(f, `Lane{n}PitOuter`, outside, outside + 2, -PIT_DEPTH, 0, pz0, pz1, PIT_LOOK)
+	block(f, `Lane{n}Floor`, x0, x1, -2, 0, z0, z1, LANE_FLOOR, { "GridSurface" })
+	-- The recess beyond the lane's outer edge (user 2026-11-13: open up to the ceiling, PIT along): the pit from the
+	-- edge out RECESS_DEEP (through the outer wall's line), its far wall a grid facing the lane (grab traps reach
+	-- across the pit from it), its ends (beside the wall's line above the floor, under it below), a ceiling grid over
+	-- it, caps over its walls, and the pit's inner wall under the floor's edge. Spans are ordered either side (`span`).
+	local edge = if outer < 0 then x0 else x1
+	local far = edge + outer * RECESS_DEEP
+	local line = edge + outer * WALL -- the outer wall's far face
+	local function span(a: number, b: number): (number, number)
+		return math.min(a, b), math.max(a, b)
+	end
+	local pa, pb = span(edge, far)
+	local ba, bb = span(far, far + outer * WALL)
+	local ea, eb = span(line, far + outer * WALL)
+	local ua, ub = span(edge, line)
+	local ia, ib = span(edge, edge - outer * WALL)
+	block(f, `Lane{n}PitBackUnder`, ba, bb, -PIT_DEPTH, 0, pz0, pz1, PIT_LOOK)
+	faced(
+		f,
+		`Lane{n}PitWall`,
+		Vector3.new((ba + bb) / 2, LANE_HEIGHT / 2, (pz0 + pz1) / 2),
+		Vector3.new(pz1 - pz0, 2, LANE_HEIGHT),
+		if outer < 0 then EAST else WEST,
+		LANE_WALL,
+		{ "GridSurface" }
+	)
+	block(f, `Lane{n}PitWallCap`, ba, bb, LANE_HEIGHT, LANE_HEIGHT + 2, pz0, pz1, ROOF)
+	block(f, `Lane{n}PitInner`, ia, ib, -PIT_DEPTH, -2, pz0, pz1, PIT_LOOK)
+	for _, z in { pz0 - WALL, pz1 } do
+		block(f, `Lane{n}PitEnd`, ea, eb, -PIT_DEPTH, LANE_HEIGHT, z, z + WALL, PIT_LOOK)
+		block(f, `Lane{n}PitEndUnder`, ua, ub, -PIT_DEPTH, 0, z, z + WALL, PIT_LOOK)
+		block(f, `Lane{n}PitEndCap`, ea, eb, LANE_HEIGHT, LANE_HEIGHT + 2, z, z + WALL, ROOF)
+	end
+	faced(
+		f,
+		`Lane{n}PitRoof`,
+		Vector3.new((pa + pb) / 2, LANE_HEIGHT + 1, (pz0 + pz1) / 2),
+		Vector3.new(pb - pa, 2, pz1 - pz0),
+		DOWN,
+		ROOF,
+		{ "GridSurface" }
+	)
 	marker(
 		`Lane{n}Pit`,
-		f * CFrame.new((px0 + px1) / 2, -22, (pz0 + pz1) / 2),
-		Vector3.new(px1 - px0, 36, pz1 - pz0),
+		f * CFrame.new((pa + pb) / 2, -22, (pz0 + pz1) / 2),
+		Vector3.new(pb - pa, 36, pz1 - pz0),
 		{ "TumblePit" }
 	)
 	-- The far wall's grid, cell for cell with the floor, and the ceiling's.
@@ -222,20 +255,21 @@ local function lane(f: CFrame, n: number, x0: number, x1: number, outer: number)
 		ROOF,
 		{ "GridSurface" }
 	)
-	-- Dummies walk in from the far end to its mouth, three at a time.
+	-- Dummies walk in from the far end to its mouth (what and how many: the lane menu, PracticeService).
 	spawnCount += 1
 	local id = string.format("%02d", spawnCount)
 	local spawn = marker(`Spawn{id}`, f * CFrame.new(mid, 0.5, z1 - 4), Vector3.new(8, 1, 8), { "EnemySpawn" })
-	spawn:SetAttribute("Fill", "Goblin")
-	spawn:SetAttribute("Pack", 3)
+	spawn:SetAttribute("Fill", Config.PRACTICE.kinds[1])
+	spawn:SetAttribute("Pack", Config.PRACTICE.pack)
 	-- Its readout board (RangeLanes) over the mouth, on the hub side.
 	spawn:SetAttribute("Sign", f:VectorToWorldSpace(Vector3.new(0, 20, HUB - 2 - (z1 - 4))))
 	marker(`Goal{id}`, f * CFrame.new(mid, 0.5, z0 + 3), Vector3.new(8, 1, 4), { "RouteGoal" })
-	-- The box its owner builds in: the floor up to the ceiling, wall to wall.
+	-- The box its owner builds in: the floor up to the ceiling, wall to wall, out to the pit's far wall.
+	local bx0, bx1 = math.min(x0, far), math.max(x1, far)
 	local box = marker(
 		`PracticeLane{n}`,
-		f * CFrame.new(mid, LANE_HEIGHT / 2, (z0 + z1 + 2) / 2),
-		Vector3.new(LANE_WIDTH, LANE_HEIGHT, z1 + 2 - z0),
+		f * CFrame.new((bx0 + bx1) / 2, LANE_HEIGHT / 2, (z0 + z1 + 2) / 2),
+		Vector3.new(bx1 - bx0, LANE_HEIGHT, z1 + 2 - z0),
 		{ "PracticeLane" }
 	)
 	box:SetAttribute("Lane", n)
@@ -247,7 +281,9 @@ local function lane(f: CFrame, n: number, x0: number, x1: number, outer: number)
 	})
 	button:SetAttribute("Lane", n)
 	post.CanQuery = false
-	light(`Lane{n}Light`, (f * CFrame.new(mid, LANE_HEIGHT - 3, (z0 + z1) / 2)).Position, 28, 1.4)
+	for _, share in { 0.25, 0.75 } do
+		light(`Lane{n}Light`, (f * CFrame.new(mid, LANE_HEIGHT - 3, z0 + share * (z1 - z0))).Position, 30, 1.4)
+	end
 end
 
 -- A side's two lanes (numbers `first` and `first` + 1), their walls and roof, and the hub wall either side.
@@ -257,25 +293,23 @@ local function laneSide(f: CFrame, first: number)
 	end
 	local z0, z1 = HUB, SPOKE_END
 	local length = z1 - z0
-	-- Outer walls and the divider, each a grid on its lane side, from the hub edge to the end wall.
-	faced(
-		f,
-		`Wall{first}Outer`,
-		Vector3.new(-19, LANE_HEIGHT / 2, (z0 + z1) / 2),
-		Vector3.new(length, 2, LANE_HEIGHT),
-		EAST,
-		LANE_WALL,
-		{ "GridSurface" }
-	)
-	faced(
-		f,
-		`Wall{first + 1}Outer`,
-		Vector3.new(19, LANE_HEIGHT / 2, (z0 + z1) / 2),
-		Vector3.new(length, 2, LANE_HEIGHT),
-		WEST,
-		LANE_WALL,
-		{ "GridSurface" }
-	)
+	-- Outer walls, a grid on the lane side either side of the pit's recess (open to the ceiling), and the divider.
+	local pz0, pz1 = HUB + PIT[1], HUB + PIT[2]
+	for i, x in { -19, 19 } do
+		local turn = if i == 1 then EAST else WEST
+		local n = first + i - 1
+		for k, piece in { { z0, pz0 }, { pz1, z1 } } do
+			faced(
+				f,
+				`Wall{n}Outer{k}`,
+				Vector3.new(x, LANE_HEIGHT / 2, (piece[1] + piece[2]) / 2),
+				Vector3.new(piece[2] - piece[1], 2, LANE_HEIGHT),
+				turn,
+				LANE_WALL,
+				{ "GridSurface" }
+			)
+		end
+	end
 	faced(
 		f,
 		`Divider{first}West`,
@@ -298,8 +332,11 @@ local function laneSide(f: CFrame, first: number)
 	block(f, `EndWall{first}`, -20, -18, 0, LANE_HEIGHT, z1, z1 + 2, LANE_WALL)
 	block(f, `EndWall{first}Middle`, -2, 2, 0, LANE_HEIGHT, z1, z1 + 2, LANE_WALL)
 	block(f, `EndWall{first + 1}`, 18, 20, 0, LANE_HEIGHT, z1, z1 + 2, LANE_WALL)
-	for _, span in { { -20, -18 }, { -2, 2 }, { 18, 20 } } do
-		block(f, `RoofBeam{first}`, span[1], span[2], LANE_HEIGHT, LANE_HEIGHT + 2, z0, z1 + 2, ROOF)
+	block(f, `RoofBeam{first}`, -2, 2, LANE_HEIGHT, LANE_HEIGHT + 2, z0, z1 + 2, ROOF)
+	-- Over the outer walls, either side of the pit's ceiling.
+	for _, x in { -20, 18 } do
+		block(f, `RoofBeam{first}`, x, x + 2, LANE_HEIGHT, LANE_HEIGHT + 2, z0, pz0, ROOF)
+		block(f, `RoofBeam{first}`, x, x + 2, LANE_HEIGHT, LANE_HEIGHT + 2, pz1, z1 + 2, ROOF)
 	end
 	-- The hub wall either side of the pair, and over the mouths up to the hub ceiling.
 	block(f, `HubWall{first}Left`, -HUB, -20, 0, HUB_HEIGHT, HUB, HUB + WALL, STONE)
@@ -309,7 +346,7 @@ end
 
 -- The south side: stairs up to a landing with the exit pad, under its own ceiling.
 local function exitSide(f: CFrame)
-	local z1 = SPOKE_END
+	local z1 = STAIR_END
 	block(f, "HubWallSouthLeft", -HUB, -STAIR_HALF - WALL, 0, HUB_HEIGHT, HUB, HUB + WALL, STONE)
 	block(f, "HubWallSouthRight", STAIR_HALF + WALL, HUB, 0, HUB_HEIGHT, HUB, HUB + WALL, STONE)
 	block(f, "HubWallSouthOver", -STAIR_HALF, STAIR_HALF, 18, HUB_HEIGHT, HUB, HUB + WALL, STONE)

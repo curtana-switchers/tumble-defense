@@ -3,10 +3,8 @@
 -- Over each lane's mouth (or where its Sign attribute says) a board: its number, its dummy and the last dummy's time
 -- to kill (seen from afar), then since the last reset its kills and average time to kill, damage and DPS, crowd
 -- control and statuses added (only up close). Over each station's Go to spot, its icon and name. In the Practice
--- Yard (PracticeRules) a trap lane's title carries its owner's name (or OPEN), the weapon dummies' read DUMMY, and
--- each lane's reset prompt (PracticeService, on its PracticeReset button) shows only to the lane's owner. The player's own weapon numbers are in the Sandbox menu's Stats tab (SandboxMenu).
+-- Yard (PracticeRules) a trap lane's title carries its owner's name (or OPEN) and the weapon dummies' read DUMMY. The player's own weapon numbers are in the Sandbox menu's Stats tab (SandboxMenu).
 -- Local only.
-local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -193,16 +191,6 @@ local function buildSigns(state: Instance)
 
 	RunService.Heartbeat:Connect(function()
 		local time = workspace:GetServerTimeNow()
-		if practice then
-			local me = Players.LocalPlayer.UserId
-			for _, button in CollectionService:GetTagged("PracticeReset") do
-				local prompt = button:FindFirstChild("ResetPrompt")
-				local lane = button:GetAttribute("Lane")
-				if prompt and prompt:IsA("ProximityPrompt") and typeof(lane) == "number" then
-					prompt.Enabled = state:GetAttribute(PracticeRules.laneAttr(lane, "Owner")) == me
-				end
-			end
-		end
 		for lane, sign in signs do
 			if practice then
 				local owner = state:GetAttribute(PracticeRules.laneAttr(lane, "Owner"))

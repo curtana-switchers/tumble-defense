@@ -1,21 +1,29 @@
 --!strict
 -- The Practice Yard (mode "Practice"; DESIGN: Practice Yard; PracticeMap, PracticeRules). Each player who arrives gets
 -- the first free trap lane (their PracticeRules.ATTR.Lane, the lane's Owner on MatchState) and builds only inside it
--- (DefenseService.limitTo). The lane's reset button (a PracticeReset part's prompt; PracticeView shows it to the
--- owner only) removes everything they built and sends its goblins again (RangeService.restartLane); leaving does the
--- same and frees the lane for the next arrival. Touching the PracticeExit pad sends a player back to the lobby.
+-- (DefenseService.limitTo). The post by its mouth (a PracticeReset part; PracticeMenu puts a prompt on the owner's
+-- only, client side) opens the lane menu: RequestPracticeReset removes everything they built and sends its enemies
+-- again (RangeService.restartLane), RequestPracticeEnemies sets what walks it (a Config.PRACTICE kind their Codex has
+-- found, in a pack; refused when the lanes together would keep more than Config.PRACTICE.maxEnemies out, and lane
+-- spawns wait at that cap: RangeService.capEnemies). Leaving clears the lane, puts its enemies back to the default and
+-- frees it for the next arrival. Touching the PracticeExit pad sends a player back to the lobby.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Codex = require(ServerScriptService.Common.Codex)
+local CodexRules = require(ReplicatedStorage.Shared.CodexRules)
+local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
 local MapService = require(script.Parent.MapService)
 local PracticeRules = require(ReplicatedStorage.Shared.PracticeRules)
 local RangeService = require(script.Parent.RangeService)
+local RemoteService = require(ServerScriptService.Common.RemoteService)
 local Teleport = require(ServerScriptService.Common.Teleport)
+local Types = require(ReplicatedStorage.Shared.Types)
+local Validate = require(ReplicatedStorage.Shared.Validate)
 
 local ATTR = PracticeRules.ATTR
-local PROMPT_DISTANCE = 10
 
 local PracticeService = {}
 
@@ -44,7 +52,26 @@ local function setOwner(lane: number, player: Player?)
 	state:SetAttribute(PracticeRules.laneAttr(lane, "Owner"), if player then player.UserId else nil)
 end
 
--- Clears lane `lane`: its owner's defenses gone, its goblins sent again.
+-- Sets what walks lane `lane` and publishes it (and the server's planned total).
+local function setEnemies(lane: number, kind: Types.EnemyKind, pack: number)
+	RangeService.setLane(lane, kind, pack)
+	state:SetAttribute(PracticeRules.laneAttr(lane, "Kind"), kind)
+	state:SetAttribute(PracticeRules.laneAttr(lane, "Pack"), pack)
+	state:SetAttribute(ATTR.Planned, RangeService.planned())
+end
+
+-- The lane's enemies as it starts.
+local function setDefault(lane: number)
+	setEnemies(lane, Config.PRACTICE.kinds[1] :: Types.EnemyKind, Config.PRACTICE.pack)
+end
+
+-- Whether `player` may send `kind`: the lane's first kind always, the rest once their Codex has found them.
+local function mayUse(player: Player, kind: string): boolean
+	local key = CodexRules.enemyKey(kind)
+	return kind == Config.PRACTICE.kinds[1] or key ~= nil and Codex.has(player, key)
+end
+
+-- Clears lane `lane`: its owner's defenses gone, its enemies sent again.
 local function clearLane(lane: number, userId: number)
 	DefenseService.removeOwned(userId)
 	RangeService.restartLane(lane)
@@ -72,7 +99,8 @@ local function release(player: Player)
 		return
 	end
 	setOwner(lane, nil)
-	clearLane(lane, player.UserId)
+	DefenseService.removeOwned(player.UserId)
+	setDefault(lane)
 	-- Someone who arrived to full lanes takes the free one.
 	for _, other in Players:GetPlayers() do
 		if other ~= player and not laneOf(other) then
@@ -99,27 +127,32 @@ function PracticeService.start(stateFolder: Folder, arena: Model)
 	DefenseService.limitTo(function(player)
 		return PracticeRules.area(state, player)
 	end)
-
-	for _, button in MapService.getTagged(arena, "PracticeReset") do
-		local lane = button:GetAttribute("Lane")
-		if typeof(lane) ~= "number" then
-			continue
-		end
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.Name = "ResetPrompt"
-		prompt.ActionText = "Reset lane"
-		prompt.ObjectText = `Lane {lane}`
-		prompt.HoldDuration = 0
-		prompt.RequiresLineOfSight = false
-		prompt.MaxActivationDistance = PROMPT_DISTANCE
-		prompt.Parent = button
-		prompt.Triggered:Connect(function(player)
-			if owners[lane] == player then
-				print(`[PracticeService] {player.Name} reset lane {lane}`)
-				clearLane(lane, player.UserId)
-			end
-		end)
+	RangeService.capEnemies(Config.PRACTICE.maxEnemies)
+	for lane = 1, laneCount do
+		setDefault(lane)
 	end
+	RemoteService.listen("RequestPracticeReset", {}, function(player)
+		local lane = laneOf(player)
+		if lane then
+			print(`[PracticeService] {player.Name} reset lane {lane}`)
+			clearLane(lane, player.UserId)
+		end
+	end)
+	RemoteService.listen(
+		"RequestPracticeEnemies",
+		{ Validate.oneOf(Config.PRACTICE.kinds), Validate.integer(1, Config.PRACTICE.maxEnemies) },
+		function(player, kind, pack)
+			local lane = laneOf(player)
+			if not lane or not PracticeRules.isPack(pack) or not mayUse(player, kind :: string) then
+				return
+			end
+			if not PracticeRules.fits(RangeService.planned(), RangeService.packOf(lane), pack :: number) then
+				return
+			end
+			print(`[PracticeService] {player.Name} sends {pack} x {kind} down lane {lane}`)
+			setEnemies(lane, kind :: Types.EnemyKind, pack :: number)
+		end
+	)
 
 	for _, pad in MapService.getTagged(arena, "PracticeExit") do
 		pad.Touched:Connect(function(hit)

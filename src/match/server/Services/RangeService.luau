@@ -100,6 +100,8 @@ local state: Folder
 local lastStep = 0
 -- The match ended (`stop`): no more respawns.
 local ended = false
+-- No lane dummy spawns while this many enemies are out (`capEnemies`; the Practice Yard's).
+local enemyCap = math.huge
 local random = Random.new()
 -- When a checkpoint gate was first seen down (0 = all stand).
 local gateDownAt = 0
@@ -353,7 +355,7 @@ local function step()
 				slot.instance = nil
 				-- A still dummy comes back on its own; a walking pack once all of it is down.
 				slot.armed, slot.respawnAt = lane.still, time + Config.RANGE_RESPAWN
-			elseif not instance and slot.armed and time >= slot.respawnAt then
+			elseif not instance and slot.armed and time >= slot.respawnAt and EnemyService.count() < enemyCap then
 				spawn(index, lane, at, dummy)
 			elseif instance then
 				local held, knocked, slowed = EnemyService.crowdControl(instance)
@@ -407,6 +409,33 @@ end
 -- The match ended: lanes stop respawning their dummies.
 function RangeService.stop()
 	ended = true
+end
+
+-- Lane dummies wait to spawn while `cap` enemies are out (the Practice Yard: no one floods the server).
+function RangeService.capEnemies(cap: number)
+	enemyCap = cap
+end
+
+-- How many dummies the lanes keep out at once when all are up: each lane's pack (a still lane's count).
+function RangeService.planned(): number
+	local total = 0
+	for _, lane in lanes do
+		total += if lane.dummy then packOf(lane) else 0
+	end
+	return total
+end
+
+-- Lane `index`'s pack size now (0 when it has no dummy).
+function RangeService.packOf(index: number): number
+	local lane = lanes[index]
+	return if lane and lane.dummy then packOf(lane) else 0
+end
+
+-- Sets lane `index`'s dummy to `pack` plain enemies of `kind` (no armor, aura, Elite or Dares), sent at once.
+function RangeService.setLane(index: number, kind: Types.EnemyKind, pack: number)
+	if lanes[index] then
+		set(index, { kind = kind, armor = {}, aura = nil, elite = false, dares = {}, pack = pack })
+	end
 end
 
 -- Lane `index`'s readout emptied and its dummies sent again from its start (the Practice Yard's lane reset).
