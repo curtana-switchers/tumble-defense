@@ -617,7 +617,13 @@ end
 local PRACTICE_HALF = 6 -- the stairwell's half width
 local PRACTICE_STAIRS = 80 -- where the first step starts, from the centre
 local PRACTICE_STEPS = 9 -- each 1 down and 2 along; the landing is one more down
+-- Where the stairwell ends: 1 stud short of the end wall, whose face runs 2 below the floor (wallBetween), so the
+-- pit's end wall and the floor's cut face get their own plane (0.6.28.2: they shared the end wall's).
+local function practiceEnd(back: number): number
+	return back - 1
+end
 local function practiceStairs(parent: Instance, frame: CFrame, back: number)
+	back = practiceEnd(back)
 	local bottom = SPOKE_FLOOR - (PRACTICE_STEPS + 1)
 	local base = bottom - 1
 	local under = SPOKE_FLOOR - 1 -- the floor's underside
@@ -707,8 +713,8 @@ local function spoke(spec: Spoke)
 		local hole = part(
 			Instance.new("Folder"),
 			"Hole",
-			at(frame, 0, floorTop - 0.5, (PRACTICE_STAIRS + back) / 2),
-			Vector3.new(2 * PRACTICE_HALF, 4, back - PRACTICE_STAIRS),
+			at(frame, 0, floorTop - 0.5, (PRACTICE_STAIRS + practiceEnd(back)) / 2),
+			Vector3.new(2 * PRACTICE_HALF, 4, practiceEnd(back) - PRACTICE_STAIRS),
 			SPOKE_LOOK
 		)
 		carve(wing, "Floor", floor, { hole }, true)

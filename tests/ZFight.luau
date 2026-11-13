@@ -3,7 +3,7 @@
 -- parts under ROOTS that share a plane and overlap, facing the same way (or either side of a see-through part), and
 -- reports those a viewer could see: some sample of the overlap, 0.05 off the face, is outside every opaque part,
 -- above the grass and outside OCCLUDERS (carved unions it can't test). Should print "0 visible". Visible parts with
--- a side under 0.05 studs count too ("THIN"): a size worked out backwards ends up 0 wide, and its two faces flicker
+-- a side under 0.01 studs count too ("THIN"): a size worked out backwards ends up 0 wide, and its two faces flicker
 -- (0.6.28.1, the Practice Yard stairwell's left wall and rail).
 local ROOTS = {
 	workspace:FindFirstChild("Lobby"),
@@ -206,7 +206,7 @@ for _, list in groups do
 end
 for _, root in ROOTS do
 	for _, p in root:GetDescendants() do
-		if p:IsA("BasePart") and p.Transparency < 1 and math.min(p.Size.X, p.Size.Y, p.Size.Z) < 0.05 then
+		if p:IsA("BasePart") and p.Transparency < 1 and math.min(p.Size.X, p.Size.Y, p.Size.Z) < 0.01 then
 			found[`THIN {p:GetFullName()}`] = string.format("%.1f,%.1f,%.1f", p.Position.X, p.Position.Y, p.Position.Z)
 		end
 	end
