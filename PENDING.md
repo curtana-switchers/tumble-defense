@@ -9,4 +9,4 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 - The permanent pass (replaces `Season1` and `Config.SEASON.start`; set up at the M8 monetization task).
 
 ## Playtests
-- None open. The 2026-11-09 list was played at the 2026-11-12 checkpoint and Claude's defaults were kept, apart from the ROADMAP tasks marked "checkpoint 2026-11-12". The new-account check and two 2-player edge cases are on the M5 user playtest line in ROADMAP.
+- One combined M5 + M6 checklist, in ROADMAP (M6). The 2026-11-09 list was played at the 2026-11-12 checkpoint.
