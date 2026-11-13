@@ -1,13 +1,13 @@
 --!strict
 -- Third-person camera over the right shoulder, everywhere in both places (what differs comes in `Options`: the
--- lobby locks the cursor and aims only in the weapon yard). The living character always faces
+-- lobby locks the cursor and never aims). The living character always faces
 -- where the camera looks (unless seated). While `lockable` (the match: the build, combat and perk phases) the mouse locks to the crosshair at screen center, unless left Ctrl has freed it
 -- (a toggle; Alt opens the Windows menu and beeps) or a menu is open (`setMenuOpen`: BuildController's B menu,
 -- ShopMenu).
 -- Holding right mouse with a ranged weapon aims: the camera pulls in and the mouse locks even then. On touch
 -- screens the Aim button (TouchControls, while `aimable`: the combat phase) toggles it instead; touch has no cursor to free.
 -- Roblox's camera still does orbit, zoom and wall pop-in; this shifts its result each frame, plus any kick
--- (recoil and shake) that `kick` adds. The lobby's cursor locks too, but aiming is only in its weapon yard (`canAim`).
+-- (recoil and shake) that `kick` adds. The lobby's cursor locks too, but it never aims (`canAim`).
 -- The shoulder shift is swept from the focus with a small sphere, so it stops
 -- short of a wall instead of poking through it (user 2026-11-07); characters and parts nothing queries don't stop it.
 -- Studio only: F2 is the inspect camera. The body stops turning and attacks go where it faces, while the mouse

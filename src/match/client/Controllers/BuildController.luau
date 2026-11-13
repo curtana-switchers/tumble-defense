@@ -76,6 +76,7 @@ local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local OfferCard = require(script.Parent.OfferCard)
 local ShopMenu = require(script.Parent.ShopMenu)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
+local PracticeRules = require(ReplicatedStorage.Shared.PracticeRules)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
 local TouchControls = require(ReplicatedStorage.Shared.TouchControls)
@@ -174,6 +175,7 @@ local PROBLEM_TEXT: { [string]: string } = {
 	TooPoor = "Not enough coins",
 	Seals = "Would block every path",
 	PlayerInside = "A player is in the way",
+	NotYourLane = "Build in your own lane",
 }
 
 local BuildController = {}
@@ -1391,6 +1393,8 @@ function BuildController.start()
 				end
 			end
 		end
+		-- The Practice Yard: only in your own lane.
+		local area = PracticeRules.area(ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER), player)
 		for k, piece in pieces do
 			local problem: Types.PlaceProblem? = BuildRules.canPlace(
 				grids,
@@ -1400,7 +1404,8 @@ function BuildController.start()
 				piece[1],
 				piece[2],
 				coins - fitting * stats.cost,
-				root and root.Position
+				root and root.Position,
+				area
 			)
 			if not problem then
 				local cframe, size = BuildRules.bodyOf(grid, stats, piece[1], piece[2], turns)

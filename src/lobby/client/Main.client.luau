@@ -12,7 +12,7 @@ script.Parent:WaitForChild("AchievementMenu")
 script.Parent:WaitForChild("DailyMenu")
 script.Parent:WaitForChild("SeasonMenu")
 script.Parent:WaitForChild("StatsMenu")
-script.Parent:WaitForChild("TrainingController")
+script.Parent:WaitForChild("LobbyCamera")
 script.Parent:WaitForChild("JoiningNotice")
 
 local AchievementToasts = require(ReplicatedStorage.Shared.AchievementToasts)
@@ -34,7 +34,7 @@ local SeasonToasts = require(ReplicatedStorage.Shared.SeasonToasts)
 local SettingsMenu = require(ReplicatedStorage.Shared.SettingsMenu)
 local TitleTags = require(ReplicatedStorage.Shared.TitleTags)
 local ChatTags = require(ReplicatedStorage.Shared.ChatTags)
-local TrainingController = require(script.Parent.TrainingController)
+local LobbyCamera = require(script.Parent.LobbyCamera)
 local Version = require(ReplicatedStorage.Shared.Version)
 
 LoadoutMenu.start({
@@ -80,7 +80,7 @@ task.spawn(function()
 		flockHeight = Config.SCENERY.lobbyFlockHeight,
 	})
 end)
-TrainingController.start(function()
+LobbyCamera.start(function()
 	return partyShown or LobbyHud.isMenuOpen() or SettingsMenu.isOpen() or CodexMenu.isOpen() or EmoteWheel.isOpen()
 end)
 EmoteWheel.start({

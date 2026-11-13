@@ -409,10 +409,24 @@ function RangeService.stop()
 	ended = true
 end
 
--- Runs the range's lanes on `arena`'s spawns; RequestRangeDummy and RequestRangeReset are taken from players `inRange` says are in it. Call once, after EnemyService
--- and RouteService start.
-function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player: Player) -> boolean)
+-- Lane `index`'s readout emptied and its dummies sent again from its start (the Practice Yard's lane reset).
+function RangeService.restartLane(index: number)
+	local lane = lanes[index]
+	if lane then
+		restart(index, lane)
+	end
+end
+
+-- Runs the range's lanes on `arena`'s spawns; RequestRangeDummy, RequestRangeLevel, RequestRangePay,
+-- RequestSandboxGoTo and RequestRangeReset are taken from players `inRange` says are in it, and only with `tools`
+-- (the Testing Range; the Practice Yard runs its lanes as the map fills them). Call once, after EnemyService and
+-- RouteService start.
+function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player: Player) -> boolean, tools: boolean)
 	state = stateFolder
+	local allowed = inRange
+	inRange = function(player)
+		return tools and allowed(player)
+	end
 	local markers = MapService.getSpawnMarkers(arena)
 	local reaching: { [number]: true } = {}
 	for index, point in MapService.getSpawns(arena) do

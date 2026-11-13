@@ -1,6 +1,7 @@
 --!strict
 -- Every teleport between the lobby and match places goes through here. Studio cannot teleport, so there it
--- only logs. Live, a party goes to a fresh reserved match server, and players go back to a public lobby server. A
+-- only logs. Live, a party goes to a fresh reserved match server, a player to the Practice Yard goes to a public match
+-- server, and players go back to a public lobby server. A
 -- failed call, or a teleport that fails for one player on the way (TeleportInitFailed), is retried up to
 -- Config.TELEPORT_ATTEMPTS times; after that, onFailed hears it and whether it was a teleport to the lobby.
 -- Teleport data passes through the client, so none is sent: the sender writes the reserved server's whole MatchSetup
@@ -194,6 +195,20 @@ function Teleport.toMatch(players: { Player }, setup: Types.MatchSetup): boolean
 	options.ReservedServerAccessCode = code
 	print(`[Teleport] sending {names(players)} to a {setup.mode} match on {setup.map} (stage {setup.stage or "none"})`)
 	return send("TeleportAsync to match", Config.PLACE_IDS.Match, players, options)
+end
+
+-- Sends players to a public Match server, the Practice Yard: Roblox puts them in an open one or starts one. Yields.
+-- Returns true when the teleport started.
+function Teleport.toPractice(players: { Player }): boolean
+	if RunService:IsStudio() then
+		print(`[Teleport] Studio: would send {names(players)} to the Practice Yard`)
+		return false
+	end
+	if unpublished(players, Config.PLACE_IDS.Match) then
+		return false
+	end
+	print(`[Teleport] sending {names(players)} to the Practice Yard`)
+	return send("TeleportAsync to practice", Config.PLACE_IDS.Match, players, nil)
 end
 
 -- Sends players back to the lobby place. Yields. Returns true when the teleport started.

@@ -76,7 +76,6 @@ Remotes.NAMES = table.freeze({
 	-- on repeat ("" = empty it; every lane also drops the strays); a boss `what` in `size` walks it once.
 	"RequestRangeDummy",
 	-- () Test range: clears every lane's readout (walking dummies start over) and the caller's weapon readout.
-	-- Lobby, in the training yard: clears the caller's weapon readout (TrainingService).
 	"RequestRangeReset",
 	-- (spot) Test range only: moves the caller to the map's station `spot` (RangeRules spot attributes).
 	"RequestSandboxGoTo",
@@ -142,9 +141,6 @@ Remotes.NAMES = table.freeze({
 	-- (stage: 1 to #Config.STAGES) Match, the Testing Range: kills here pay as on that stage
 	-- (RangeRules.ATTR.Pay).
 	"RequestRangePay",
-	-- Server to client only: (dummy: Model, amount, element, crit, status, knocked) a lobby training dummy took a
-	-- hit of `amount` (0 with only a `status` StatusId or a knock), for its pop-up and wobble (TrainingDummies).
-	"TrainingHit",
 	-- Server to client only: (point, radius, element) a thread's blast (hit, kill or fallen gnome's) went off at
 	-- `point`, hitting enemies within `radius` studs, for its area on the floor (Effects.blastArea).
 	"ThreadBlast",

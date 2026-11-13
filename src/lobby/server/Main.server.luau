@@ -1,5 +1,6 @@
 --!strict
--- Lobby place: parties on the mode pads go to the match place; the training yard lends weapons (TrainingService).
+-- Lobby place: parties on the mode pads go to the match place; the Practice Yard's pad sends a player to a public
+-- match server (PracticeDoor).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -27,7 +28,7 @@ local Seen = require(ServerScriptService.Common.Seen)
 local Settings = require(ServerScriptService.Common.Settings)
 local GoblinService = require(script.Parent.Services.GoblinService)
 local TestTools = require(ServerScriptService.Common.TestTools)
-local TrainingService = require(script.Parent.Services.TrainingService)
+local PracticeDoor = require(script.Parent.Services.PracticeDoor)
 local ChallengeBonus = require(ServerScriptService.Common.ChallengeBonus)
 local Titles = require(ServerScriptService.Common.Titles)
 local Unlocks = require(ServerScriptService.Common.Unlocks)
@@ -59,7 +60,7 @@ KeepIt.start(nil)
 RewardInbox.start()
 LoadoutService.start()
 QueueService.start()
-TrainingService.start()
+PracticeDoor.start()
 GoblinService.start()
 TestTools.start()
 

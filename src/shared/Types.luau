@@ -18,7 +18,8 @@ export type RateLimit = { perSecond: number, burst: number }
 export type MatchPhase = "Idle" | "Build" | "Combat" | "Perk" | "BuyIn" | "Ended"
 
 -- "Range": the test range (RangeService), no waves. "Tutorial": the tutorial match (TutorialRules), solo on Config.TUTORIAL_MATCH.map.
-export type MatchMode = "Survival" | "Range" | "Tutorial"
+-- "Practice": the Practice Yard (PracticeService), a public Match server's lanes to try your own traps in.
+export type MatchMode = "Survival" | "Range" | "Tutorial" | "Practice"
 
 -- A Survival map (Config.SURVIVAL_MAPS, MapRules).
 export type MapInfo = {
@@ -787,7 +788,7 @@ export type DefenseTier = {
 export type DefenseBody = { instance: Model, cframe: CFrame, size: Vector3, floorTrap: boolean? }
 
 -- Why a placement fails (nil = it fits). See BuildRules.canPlace.
-export type PlaceProblem = "WrongSurface" | "Blocked" | "TooFar" | "TooPoor" | "Seals" | "PlayerInside"
+export type PlaceProblem = "WrongSurface" | "Blocked" | "TooFar" | "TooPoor" | "Seals" | "PlayerInside" | "NotYourLane"
 
 -- A floor cell: the index of its floor and its column and row on that floor (0-based).
 export type Cell = { floor: number, x: number, z: number }

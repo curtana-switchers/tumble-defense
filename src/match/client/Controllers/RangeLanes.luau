@@ -2,12 +2,18 @@
 -- The test range's readout (MatchRules.ATTR.Range only; RangeRules), on wooden boards in the world facing the hall.
 -- Over each lane's mouth (or where its Sign attribute says) a board: its number, its dummy and the last dummy's time
 -- to kill (seen from afar), then since the last reset its kills and average time to kill, damage and DPS, crowd
--- control and statuses added (only up close). Over each station's Go to spot, its icon and name. The player's own weapon numbers are in the Sandbox menu's Stats tab (SandboxMenu).
+-- control and statuses added (only up close). Over each station's Go to spot, its icon and name. In the Practice
+-- Yard (PracticeRules) a trap lane's title carries its owner's name (or OPEN), the weapon dummies' read DUMMY, and
+-- each lane's reset prompt (PracticeService, on its PracticeReset button) shows only to the lane's owner. The player's own weapon numbers are in the Sandbox menu's Stats tab (SandboxMenu).
 -- Local only.
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local Players = game:GetService("Players")
+local PracticeRules = require(ReplicatedStorage.Shared.PracticeRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -116,7 +122,8 @@ local function buildSigns(state: Instance)
 	if typeof(firstSpot) == "CFrame" then
 		turn = CFrame.lookAlong(Vector3.zero, -firstSpot.LookVector)
 	end
-	local signs: { { dummy: TextLabel, lines: { TextLabel } } } = {}
+	local signs: { { title: TextLabel, dummy: TextLabel, lines: { TextLabel } } } = {}
+	local practice = state:GetAttribute(PracticeRules.ATTR.Practice) == true
 	for lane = 1, state:GetAttribute(RangeRules.ATTR.Lanes) :: number? or 0 do
 		local at = state:GetAttribute(RangeRules.laneAttr(lane, "At"))
 		if typeof(at) ~= "Vector3" then
@@ -125,11 +132,16 @@ local function buildSigns(state: Instance)
 		local signAt = state:GetAttribute(RangeRules.laneAttr(lane, "Sign"))
 		local position = if typeof(signAt) == "Vector3" then signAt else at + SIGN_OFFSET
 		-- A sign set off from its spawn toward the hall faces the hall (a station on the hall's south side faces
-		-- north); one straight over its spawn (a still dummy's) takes the stations' way.
-		local away = position.Z - at.Z
-		local facing = if math.abs(away) > 0.5
-			then CFrame.lookAlong(Vector3.zero, Vector3.new(0, 0, math.sign(away)))
-			else turn
+		-- north; a Practice Yard lane's, the hub, along whichever axis it is set off on); one straight over its spawn
+		-- (a still dummy's) takes the stations' way.
+		local away = position - at
+		local facing = if math.abs(away.X) <= 0.5 and math.abs(away.Z) <= 0.5
+			then turn
+			elseif math.abs(away.Z) >= math.abs(away.X) then CFrame.lookAlong(
+				Vector3.zero,
+				Vector3.new(0, 0, math.sign(away.Z))
+			)
+			else CFrame.lookAlong(Vector3.zero, Vector3.new(math.sign(away.X), 0, 0))
 		local part = board(folder, `Lane{lane}`, CFrame.new(position) * facing, SIGN_SIZE)
 		local width, height = SIGN_SIZE.X * PIXELS_PER_STUD, SIGN_SIZE.Y * PIXELS_PER_STUD
 		-- Its number and dummy, read from afar.
@@ -147,7 +159,7 @@ local function buildSigns(state: Instance)
 		for i = 1, NUMBER_LINES do
 			lines[i] = text(numbersFace, `Line{i}`, 12, 100 + (i - 1) * lineHeight, width - 24, lineHeight - 2, 24)
 		end
-		signs[lane] = { dummy = dummy, lines = lines }
+		signs[lane] = { title = title, dummy = dummy, lines = lines }
 	end
 	-- Over each station (RangeRules spots): its icon and name.
 	for spot = 1, state:GetAttribute(RangeRules.ATTR.Spots) :: number? or 0 do
@@ -181,7 +193,25 @@ local function buildSigns(state: Instance)
 
 	RunService.Heartbeat:Connect(function()
 		local time = workspace:GetServerTimeNow()
+		if practice then
+			local me = Players.LocalPlayer.UserId
+			for _, button in CollectionService:GetTagged("PracticeReset") do
+				local prompt = button:FindFirstChild("ResetPrompt")
+				local lane = button:GetAttribute("Lane")
+				if prompt and prompt:IsA("ProximityPrompt") and typeof(lane) == "number" then
+					prompt.Enabled = state:GetAttribute(PracticeRules.laneAttr(lane, "Owner")) == me
+				end
+			end
+		end
 		for lane, sign in signs do
+			if practice then
+				local owner = state:GetAttribute(PracticeRules.laneAttr(lane, "Owner"))
+				local who = if typeof(owner) == "number" then Players:GetPlayerByUserId(owner) else nil
+				sign.title.Text = if lane > Config.PRACTICE.lanes
+					then "DUMMY"
+					elseif who then `LANE {lane} · {string.upper(who.DisplayName)}`
+					else `LANE {lane} · OPEN`
+			end
 			local texts = signLines(state, lane)
 			sign.dummy.Text = texts[1]
 			for i, line in sign.lines do

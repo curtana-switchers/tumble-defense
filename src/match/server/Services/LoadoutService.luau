@@ -98,6 +98,28 @@ function LoadoutService.add(
 	WeaponService.add(player, weapon)
 end
 
+-- The Practice Yard: once `player`'s profile loads, their loadout becomes their saved one (Common.SavedLoadout, as
+-- the lobby left it), keeping only forms they own.
+function LoadoutService.useSaved(player: Player)
+	Unlocks.whenLoaded(player, function(unlocks)
+		local saved = SavedLoadout.get(player)
+		if not slots[player] or not saved then
+			return
+		end
+		local own = {}
+		for index, id in saved.traps do
+			if index <= Config.LOADOUT_SLOTS and Config.DEFENSES[id] and UnlockRules.has(unlocks, id) then
+				own[index] = id
+			end
+		end
+		setSlots(player, own)
+		local weapon = WeaponRules.toWeapon(saved.weapon)
+		if weapon and UnlockRules.has(unlocks, weapon) then
+			WeaponService.equip(player, weapon)
+		end
+	end)
+end
+
 function LoadoutService.remove(player: Player)
 	slots[player] = nil
 	rentals[player] = nil

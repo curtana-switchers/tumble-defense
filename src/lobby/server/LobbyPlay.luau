@@ -1,7 +1,7 @@
 --!strict
 -- The lobby hub's toys (DESIGN: Lobby, 0.5.4.0), built into the lobby model by LobbyMap. The bounce corner and
 -- Goblin Bowling went in 0.5.71.0 (user 2026-11-12: kicking the goblins is the fun; LobbyLife).
--- The dome climb (0.5.4.2): in the slot between the Weapon Yard and Style gates, stacks of crates by the wall, then
+-- The dome climb (0.5.4.2): in the slot between the Practice Yard and Style gates, stacks of crates by the wall, then
 -- planks hung from the ceiling on brass rods, each a short easy jump up and in, to a railed perch at the dome's edge.
 -- Every jump rises CLIMB.rise with a small gap; the perch sits low enough under the ceiling that no jump from it
 -- reaches the dome's ring (the only way onto the roof).
@@ -15,7 +15,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 
 local LobbyPlay = {}
 
-local CLIMB_ANGLE = 112.5 -- the free slot between the Weapon Yard and Style gates
+local CLIMB_ANGLE = 112.5 -- the free slot between the Practice Yard and Style gates
 -- The climb: each step's top rises `rise` over the last; a step is `step` square. Steps (in order, centres in studs
 -- out from the centre and right of the slot's middle): crate stacks, then hung planks. The perch spans `perch`
 -- (out, from..to) and `perchWidth` across; the ceiling's underside is at `ceiling`.

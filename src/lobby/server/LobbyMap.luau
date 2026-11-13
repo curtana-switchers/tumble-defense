@@ -5,9 +5,8 @@
 -- the world (no floating text). The hub holds the spawn on a brass gear
 -- inlay, the loadout stall (LoadoutStall), the unlock, daily goals and season kiosks (LobbyKiosk) and the leaderboard
 -- (LeaderboardBoard) and its toys (LobbyPlay). A spoke holds a queue pad (QueuePad), the VIP lounge (behind a gold VipGate only VIP pass
--- owners walk through), the Style and Shop kiosks, the training yard (its
--- TrainingYard zone and the training dummies, in `Workspace.EnemyVisuals` where weapons aim: TrainingService), or a
--- closed gate until its task builds it. Spoke angles run clockwise seen from above, 0 pointing -Z (the way the spawn faces).
+-- owners walk through), the Style and Shop kiosks, the Practice Yard's stairs down to its PracticePad
+-- (PracticeDoor), or a closed gate until its task builds it. Spoke angles run clockwise seen from above, 0 pointing -Z (the way the spawn faces).
 -- An enclosed building (0.5.1.0): spokes roofed at HEIGHT with a glass skylight strip, the hub walled to HUB_HEIGHT
 -- under a wooden ring ceiling round a glass dome (carved with GeometryService), windows in every wall onto the yard
 -- trees between the wings (TreeSpot parts, planted by Scenery on the client), wall lanterns.
@@ -69,22 +68,9 @@ local GOLD = look("E2B84A", Enum.Material.Metal)
 local VIP_GATE = look("FFCD32", Enum.Material.ForceField)
 local SEAT = look("5A3A26", Enum.Material.Wood)
 local MIRROR = look("CFE3EA", Enum.Material.Glass)
-local BURLAP = look("C8A86B", Enum.Material.Fabric)
-local STRAW = look("D9BE84", Enum.Material.Fabric)
-local ROPE = look("8A6A3E", Enum.Material.Fabric)
-local TARGET = look("C0392B", Enum.Material.SmoothPlastic)
-local TARGET_MIDDLE = look("F2E6C8", Enum.Material.SmoothPlastic)
 local GLASS = look("CDE6EE", Enum.Material.Glass)
 local CEILING = look("9A7650", Enum.Material.WoodPlanks)
 local LANTERN = look("FFD9A0", Enum.Material.Neon)
-
--- The training dummies, as big as a Goblin, an Orc and an Ogre (Config.ENEMIES sizes), left to right seen from the
--- gate, and how far right of the yard's middle each stands.
-local DUMMIES = {
-	{ name = "Small", label = "SMALL", radius = 1.25, side = -12 },
-	{ name = "Medium", label = "MEDIUM", radius = 2, side = 0 },
-	{ name = "Large", label = "LARGE", radius = 3.5, side = 12 },
-}
 
 -- A stall's counter colour and its awning's, by what it opens.
 local STALLS = {
@@ -102,12 +88,12 @@ type Spoke = {
 	title: string,
 	icon: string?,
 	note: string?,
-	fill: "Range" | "Vip" | "Style" | "Training" | "Closed" | "Map" | "Modes",
+	fill: "Range" | "Vip" | "Style" | "Practice" | "Closed" | "Map" | "Modes",
 	-- The banner over its archway (LobbyWalls): cloth colour and icon (an Icons kind).
 	banner: { color: string, icon: string },
 }
 -- The eight spokes (user 2026-11-04): the maps beside each other in front of the spawn, the modes behind it (Versus
--- until it moved after launch; the Weekly Challenge, then Endless, 0.6.17.0); the Training yard away from the VIP
+-- until it moved after launch; the Weekly Challenge, then Endless, 0.6.17.0); the Practice Yard (the Training yard until 0.6.28.0) away from the VIP
 -- lounge (0.5.2.0).
 local SPOKES: { Spoke } = {
 	-- The map spokes, left to right seen from the spawn: Map1 (easy maps) left of the front, Map2 (normal) the
@@ -132,13 +118,13 @@ local SPOKES: { Spoke } = {
 		banner = { color = "6E7078", icon = "Lock" },
 	},
 	{
-		name = "Training",
+		name = "Practice",
 		angle = 90,
-		title = "WEAPON YARD",
-		icon = "Hurt",
-		note = "Try your weapon",
-		fill = "Training",
-		banner = { color = "B43C32", icon = "Hurt" },
+		title = "PRACTICE YARD",
+		icon = "Trap",
+		note = "Try your traps",
+		fill = "Practice",
+		banner = { color = "B43C32", icon = "Trap" },
 	},
 	{
 		name = "Style",
@@ -624,83 +610,77 @@ local function styleWing(parent: Instance, frame: CFrame)
 	part(parent, "MirrorFrame", at(frame, 0, 5, back - 0.15), Vector3.new(11, 9, 0.2), GOLD)
 end
 
--- A straw dummy on a post, standing on the floor at `ground` (a frame facing the way it looks), its hit ball of
--- `radius` centred `radius` up (the Body part, unseen: weapons aim at it, as at an enemy).
-local function dummy(parent: Instance, spec: typeof(DUMMIES[1]), ground: CFrame)
-	local r = spec.radius
-	local figure = Instance.new("Model")
-	figure.Name = `Dummy{spec.name}`
-	local center = ground * CFrame.new(0, r, 0)
-	local body = part(figure, "Body", center, Vector3.one * 2 * r, BURLAP)
-	body.Transparency = 1
-	body.CanCollide, body.CanTouch, body.CastShadow = false, false, false
-	(body :: Part).Shape = Enum.PartType.Ball
-	-- Tilts round its foot (TrainingDummies' wobble).
-	body.PivotOffset = CFrame.new(0, -r, 0)
-	figure.PrimaryPart = body
-	-- A round base, the post from it into the torso (a straw sack), its rope belts, the head, the arm bar, and the
-	-- target on its front (+Z of `ground`), the middle touching the ring and the ring the sack.
-	local function round(name: string, cframe: CFrame, length: number, diameter: number, style: Look): BasePart
-		local p = part(figure, name, cframe, Vector3.new(length, diameter, diameter), style);
-		(p :: Part).Shape = Enum.PartType.Cylinder
-		return p
-	end
-	local upright = CFrame.Angles(0, 0, math.pi / 2)
-	local facing = CFrame.Angles(0, math.pi / 2, 0)
-	round("Base", ground * CFrame.new(0, 0.15, 0) * upright, 0.3, 1.6 * r, BEAM)
-	round("Post", ground * CFrame.new(0, (0.3 + r) / 2, 0) * upright, r - 0.3, 0.3 + 0.12 * r, BEAM)
-	part(figure, "Torso", center, Vector3.new(1.4 * r, 1.4 * r, r), BURLAP)
-	for _, y in { -0.45, 0.45 } do
-		part(figure, "Rope", center * CFrame.new(0, y * r, 0), Vector3.new(1.46 * r, 0.12 * r, 1.06 * r), ROPE)
-	end
-	(part(figure, "Head", center * CFrame.new(0, 1.05 * r, 0), Vector3.one * 0.8 * r, STRAW) :: Part).Shape =
-		Enum.PartType.Ball
-	part(figure, "Arms", center * CFrame.new(0, 0.3 * r, 0), Vector3.new(2.2 * r, 0.25 * r, 0.25 * r), STRAW)
-	round("Target", center * CFrame.new(0, 0, 0.5 * r + 0.05) * facing, 0.1, 0.7 * r, TARGET)
-	round("TargetMiddle", center * CFrame.new(0, 0, 0.5 * r + 0.15) * facing, 0.1, 0.3 * r, TARGET_MIDDLE)
-	for _, piece in figure:GetDescendants() do
-		if piece:IsA("BasePart") then
-			-- Strikes hit its ball, not its parts (weapon rays skip EnemyVisuals; it stays solid to walk into).
-			piece.CanQuery = false
-		end
-	end
-	figure:SetAttribute("Radius", r)
-	figure:AddTag("TrainingDummy")
-	-- What strikes hit, for TrainingService.
-	local key = Instance.new("Folder")
-	key.Name = "HitKey"
-	key.Parent = figure
-	figure.Parent = parent
-end
-
--- The training yard (players read WEAPON YARD; user 2026-11-06: its Training pad went, the Testing Range pad
--- covers it): the TrainingYard zone filling the wing past the gate (in it, players hold their weapon), and the
--- dummies near its end, facing the gate.
-local function trainingYard(parent: Instance, frame: CFrame, gate: number, back: number)
-	local start = gate + 2
-	local zone = part(
-		parent,
-		"TrainingYard",
-		at(frame, 0, 7, (start + back) / 2),
-		Vector3.new(2 * HALF - WALL, 16, back - start),
-		BEAM
-	)
-	zone.Transparency = 1
-	zone.CanCollide, zone.CanQuery, zone.CanTouch, zone.CastShadow = false, false, false, false
-	zone:AddTag("TrainingYard")
-	local visuals = Instance.new("Folder")
-	visuals.Name = "EnemyVisuals"
-	visuals.Parent = workspace
-	for _, spec in DUMMIES do
-		dummy(visuals, spec, at(frame, spec.side, SPOKE_FLOOR, back - 12))
-		-- Its name on the end wall over it, 0.1 off the wall, facing the gate.
-		signBoard(
+-- The Practice Yard's stairs (DESIGN: Practice Yard): a stairwell cut into the spoke's floor (and the grass under it)
+-- from PRACTICE_STAIRS out to the end wall, STEPS steps down to a landing, the PracticePad on it (PracticeDoor sends
+-- whoever touches it to a Practice Yard server), its sign and two lanterns on the pit's end wall, and a rail either
+-- side up top. The pit's walls sit under the floor's cut faces, so none share a plane.
+local PRACTICE_HALF = 6 -- the stairwell's half width
+local PRACTICE_STAIRS = 80 -- where the first step starts, from the centre
+local PRACTICE_STEPS = 9 -- each 1 down and 2 along; the landing is one more down
+local function practiceStairs(parent: Instance, frame: CFrame, back: number)
+	local bottom = SPOKE_FLOOR - (PRACTICE_STEPS + 1)
+	local base = bottom - 1
+	local under = SPOKE_FLOOR - 1 -- the floor's underside
+	local function box(
+		name: string,
+		side0: number,
+		side1: number,
+		y0: number,
+		y1: number,
+		out0: number,
+		out1: number,
+		style: Look
+	): BasePart
+		return part(
 			parent,
-			`{spec.name}Sign`,
-			at(frame, spec.side, 8, back - 0.3) * CFrame.Angles(0, math.pi, 0),
-			Vector3.new(5.5, 1.6, 0.4),
-			spec.label
+			name,
+			at(frame, (side0 + side1) / 2, (y0 + y1) / 2, (out0 + out1) / 2),
+			Vector3.new(side1 - side0, y1 - y0, out1 - out0),
+			style
 		)
+	end
+	local half, from = PRACTICE_HALF, PRACTICE_STAIRS
+	-- The grass under the stairwell goes, a little wider than the floor's cut.
+	local grass = model:FindFirstChild("Grass") :: BasePart?
+	if grass then
+		grass.Parent = Instance.new("Folder")
+		local cut = part(
+			Instance.new("Folder"),
+			"Hole",
+			at(frame, 0, GROUND - 0.5, (from + back) / 2),
+			Vector3.new(2 * half + 1, 4, back - from + 1),
+			GRASS
+		)
+		carve(model, "Grass", grass, { cut }, true)
+	end
+	for _, side in { -1, 1 } do
+		box("StairWall", side * half, side * (half + 1), base, under, from, back, WALL_LOOK)
+		box("StairRail", side * half, side * (half + 0.6), SPOKE_FLOOR, SPOKE_FLOOR + 3, from, back, BEAM)
+	end
+	box("StairWallNear", -half - 1, half + 1, base, under, from - 1, from, WALL_LOOK)
+	box("StairWallEnd", -half - 1, half + 1, base, under, back, back + 1, WALL_LOOK)
+	for k = 1, PRACTICE_STEPS do
+		local out = from + 2 * (k - 1)
+		box(`Step{k}`, -half, half, base, SPOKE_FLOOR - k, out, out + 2, WALL_LOOK)
+	end
+	local landing = from + 2 * PRACTICE_STEPS
+	box("Landing", -half, half, base, bottom, landing, back, WALL_LOOK)
+	local middle = (landing + back) / 2
+	local pad =
+		box("PracticePad", -5, 5, bottom, bottom + 1, middle - 5, middle + 5, look("5AE07A", Enum.Material.Neon))
+	pad:AddTag("PracticePad")
+	signBoard(
+		parent,
+		"PracticeSign",
+		at(frame, 0, bottom + 6, back - 0.3) * CFrame.Angles(0, math.pi, 0),
+		Vector3.new(8, 2.6, 0.4),
+		"PRACTICE YARD",
+		"Trap",
+		"Step on to go"
+	)
+	local inward = frame:VectorToWorldSpace(Vector3.new(0, 0, 1))
+	for _, side in { -1, 1 } do
+		lamp(parent, CFrame.lookAlong(at(frame, side * 5, bottom + 7, back).Position, inward))
 	end
 end
 
@@ -713,13 +693,25 @@ local function spoke(spec: Spoke)
 	local back = RIM + LENGTH
 	local floorTop = SPOKE_FLOOR
 
-	part(
-		wing,
+	-- The Practice Yard's floor has its stairwell cut out (practiceStairs).
+	local practice = spec.fill == "Practice"
+	local floor = part(
+		if practice then Instance.new("Folder") else wing,
 		"Floor",
 		at(frame, 0, floorTop - 0.5, (RIM - 8 + back + WALL - 0.2) / 2),
 		Vector3.new(2 * HALF + WALL - 0.2, 1, back + WALL - 0.2 - (RIM - 8)),
 		SPOKE_LOOK
 	)
+	if practice then
+		local hole = part(
+			Instance.new("Folder"),
+			"Hole",
+			at(frame, 0, floorTop - 0.5, (PRACTICE_STAIRS + back) / 2),
+			Vector3.new(2 * PRACTICE_HALF, 4, back - PRACTICE_STAIRS),
+			SPOKE_LOOK
+		)
+		carve(wing, "Floor", floor, { hole }, true)
+	end
 	for _, side in { -1, 1 } do
 		-- Two windows a side, onto the yard trees between the wings, and a lantern between them.
 		wallBetween(
@@ -847,8 +839,8 @@ local function spoke(spec: Spoke)
 		vipGate:AddTag("VipGate")
 	elseif spec.fill == "Style" then
 		styleWing(wing, frame)
-	elseif spec.fill == "Training" then
-		trainingYard(wing, frame, gate, back)
+	elseif spec.fill == "Practice" then
+		practiceStairs(wing, frame, back)
 	else
 		shutter(wing, frame, floorTop, gate + 6)
 	end

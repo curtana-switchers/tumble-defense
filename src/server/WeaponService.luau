@@ -1,7 +1,7 @@
 --!strict
--- Shared by both places (the match, and the lobby's training yard): what it hits, the player's weapon threads, buffs
--- and trusted position come from the `Hooks` given to `start` (the match: EnemyService, PerkService, BuffService,
--- PlayerService; the lobby: TrainingService's dummies).
+-- Run by the match place (the lobby's training yard that also ran it became the Practice Yard): what it hits, the
+-- player's weapon threads, buffs and trusted position come from the `Hooks` given to `start` (EnemyService,
+-- PerkService, BuffService, PlayerService).
 -- Each player's weapon: the equipped id (WeaponRules.ATTR.Weapon), a held Tool (WeaponModel) rebuilt on every spawn,
 -- and attacks. An attack arrives as an aim direction and where the client attacked from. The server checks the
 -- interval, then runs each of the form's strikes on time: from the character's trusted shoulders where they are

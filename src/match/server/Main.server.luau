@@ -1,7 +1,8 @@
 --!strict
 -- Match place: runs exactly one match, then sends everyone back to the lobby.
 -- A live server the lobby reserved takes its setup from the lobby's note of it (Teleport.notedSetup), never from
--- its players. Any other live server, or one without its note, sends whoever lands there to the lobby.
+-- its players; one without its note sends whoever lands there to the lobby. Any other live server (public, which
+-- Teleport.toPractice fills) runs the Practice Yard (mode "Practice"), open to everyone, never ending.
 -- Started in Studio, it runs a test match open to everyone (or the test range, see below).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -53,13 +54,11 @@ local function turnAway(why: string)
 	end
 end
 
-if not RunService:IsStudio() and not Teleport.isReservedMatch() then
-	turnAway("not a reserved server")
-	return
-end
+-- A public (unreserved) server is a Practice Yard (Teleport.toPractice): Roblox fills an open one or starts one.
+local practice = not RunService:IsStudio() and not Teleport.isReservedMatch()
 
 -- Studio: a TestMap attribute (a Survival map id) on Workspace picks the map, TestRange (true) runs the test range
--- instead, TestTutorial (true) the tutorial match, TestStage (a Config.STAGES
+-- instead, TestPractice (true, over TestRange) the Practice Yard, TestTutorial (true) the tutorial match, TestStage (a Config.STAGES
 -- number) the stage, TestChallenge (true) this week's Weekly Challenge, TestEndless (a leg number) that Endless leg
 -- of a run with seed 1 (STUDIO_STATE).
 local testMap = workspace:GetAttribute("TestMap")
@@ -82,7 +81,9 @@ if RunService:IsStudio() and type(testEndless) == "number" and testEndless >= 1 
 	run.leg = math.floor(testEndless)
 	setup.endless = run
 end
-if RunService:IsStudio() and workspace:GetAttribute("TestRange") == true then
+if practice or RunService:IsStudio() and workspace:GetAttribute("TestPractice") == true then
+	setup = { mode = "Practice", map = Config.PRACTICE_MAP, party = nil }
+elseif RunService:IsStudio() and workspace:GetAttribute("TestRange") == true then
 	setup = { mode = "Range", map = Config.RANGE_MAP, party = nil }
 elseif RunService:IsStudio() and workspace:GetAttribute("TestTutorial") == true then
 	setup = { mode = "Tutorial", map = Config.TUTORIAL_MATCH.map, party = nil }

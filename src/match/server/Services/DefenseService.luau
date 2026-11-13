@@ -299,6 +299,14 @@ local function cellsOf(defense: Model): { string }
 	)
 end
 
+-- Where a player may build (`limitTo`; nil = anywhere).
+local areaOf: ((player: Player) -> Types.Box?)? = nil
+
+-- Limits each player's building to `area(player)` (the Practice Yard: their own lane; nil = anywhere).
+function DefenseService.limitTo(area: (player: Player) -> Types.Box?)
+	areaOf = area
+end
+
 -- Places `id` for `player` if it is in their loadout, fits and they can pay. Returns the new defense, or nil.
 -- `free` (Studio tests only) skips the loadout, reach and cost.
 function DefenseService.place(
@@ -327,7 +335,8 @@ function DefenseService.place(
 		x,
 		z,
 		if free or gift then math.huge else EconomyService.get(player),
-		if free then nil else position
+		if free then nil else position,
+		if free or not areaOf then nil else areaOf(player)
 	)
 	local grid = grids[gridIndex]
 	if problem or not grid then
@@ -1144,6 +1153,27 @@ function DefenseService.worth(): { [number]: number }
 		end
 	end
 	return coins
+end
+
+-- Removes every defense `userId` owns at once, no refund (the Practice Yard's lane reset, or its owner leaving):
+-- traps before the mounts they could stand on.
+function DefenseService.removeOwned(userId: number)
+	local mounts = {}
+	for defense in placed do
+		if defense:GetAttribute(ATTR.Owner) == userId then
+			if mountGrids[defense] then
+				table.insert(mounts, defense)
+			else
+				remove(defense)
+			end
+		end
+	end
+	for _, mount in mounts do
+		for _, trap in trapsOn(mount) do
+			remove(trap)
+		end
+		remove(mount)
+	end
 end
 
 -- Removes every defense (the match ended).

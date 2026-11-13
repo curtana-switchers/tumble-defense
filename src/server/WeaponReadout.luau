@@ -1,5 +1,5 @@
 --!strict
--- Each player's weapon readout (the test range's RangeService, the lobby's TrainingService): per weapon, the damage
+-- Each player's weapon readout (the test range's and the Practice Yard's RangeService): per weapon, the damage
 -- its hits dealt, how many and the DPS over its active time (RangeRules.activeTime), on the Player as
 -- RangeRules.weaponAttr attributes, until `reset`.
 local Players = game:GetService("Players")

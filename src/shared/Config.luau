@@ -103,6 +103,10 @@ Config.RANGE_PACK_GAP = 0.35
 Config.RANGE_GATE_BACK = 5
 -- The range's weapon readout (RangeRules.activeTime): a pause between hits longer than this stops the DPS clock.
 Config.RANGE_IDLE = 2
+-- The Practice Yard (mode "Practice", PracticeService; DESIGN: Practice Yard): its map, built in code, which any
+-- public (unreserved) Match server runs. `lanes` trap lanes, one per player there.
+Config.PRACTICE_MAP = "PracticeYard"
+Config.PRACTICE = table.freeze({ lanes = 6 })
 Config.ARENA_ORIGIN = CFrame.new()
 
 -- A test build (published playtests, TestTools): testers get the test tools (at the bottom of Settings), and its

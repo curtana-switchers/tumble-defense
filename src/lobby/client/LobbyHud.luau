@@ -583,9 +583,8 @@ function LobbyHud.start()
 		end
 		boostTag.set(if #parts > 0 then "Xp" else nil, table.concat(parts, " · "))
 		adButton.Visible = not adRun and AdAvailability.available()
-		-- The weapon yard's panel shows its own.
 		local hint = CameraController.cursorHint()
-		cursorHint.Visible = hint ~= nil and not Ui.touchOnly() and player:GetAttribute("Training") ~= true
+		cursorHint.Visible = hint ~= nil and not Ui.touchOnly()
 		cursorHint.Text = hint or ""
 	end)
 

@@ -33,7 +33,9 @@
 -- pay everyone a share) and defenses DefenseService's (placed and sold only in the build phase; they fight
 -- on their own).
 -- The test range (mode "Range", RangeService) has no waves and no Core to lose: it stays in the build phase with
--- the sandbox's loadout and coins, and ends only by surrender. The tutorial match (mode "Tutorial", TutorialService) plays
+-- the sandbox's loadout and coins, and ends only by surrender. The Practice Yard (mode "Practice", PracticeService) is
+-- the range on its own map with each player's own loadout and the sandbox's coins, one lane each; it never ends (players
+-- come and go: the menu's Leave and the exit pad). The tutorial match (mode "Tutorial", TutorialService) plays
 -- Config.TUTORIAL_MATCH's waves with the new player's loadout, free swaps, weak gates and no Robux offers; Ready waits
 -- for TutorialService.mayReady, a held lesson keeps the wave going, and the Core's fall retries the wave (no loss).
 -- State reaches clients as attributes (MatchRules.ATTR); intents arrive through RemoteService.
@@ -76,6 +78,8 @@ local OfferService = require(script.Parent.OfferService)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PerkService = require(script.Parent.PerkService)
 local PlayerService = require(script.Parent.PlayerService)
+local PracticeRules = require(ReplicatedStorage.Shared.PracticeRules)
+local PracticeService = require(script.Parent.PracticeService)
 local RangeService = require(script.Parent.RangeService)
 local RouteService = require(script.Parent.RouteService)
 local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
@@ -156,8 +160,11 @@ local match: Match
 local session = HttpService:GenerateGUID(false)
 -- A test match in Studio (MatchRules.ATTR.Sandbox): any loadout, swaps free, Config.SANDBOX_COINS.
 local sandbox = false
--- The test range (MatchRules.ATTR.Range), a sandbox.
+-- The test range (MatchRules.ATTR.Range): the Testing Range (a sandbox) or the Practice Yard.
 local range = false
+-- The Practice Yard (mode "Practice", PracticeService): the range's lanes with each player's own loadout, free, one
+-- lane each, on a public server that never ends.
+local practice = false
 -- The tutorial match (mode "Tutorial", TutorialService): its own waves, no loss, no Robux offers, free swaps.
 local tutorialMode = false
 -- A Weekly Challenge run (setup.challenge, ChallengeRules): the week's map, stage, Dares and loadout at one form
@@ -635,8 +642,9 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	end
 	print(`[MatchService] match ended: {result or "abandoned"} on wave {match.wave}`)
 	for _, player in match.players do
-		local run = if range
-			then "Range"
+		local run = if practice
+			then "Practice"
+			elseif range then "Range"
 			elseif tutorialMode then "TutorialMatch"
 			elseif challenge then "Challenge"
 			elseif endless then `Endless{endless.leg}`
@@ -864,7 +872,7 @@ local function addPlayer(player: Player)
 		player,
 		if run
 			then run.coins
-			elseif sandbox then Config.SANDBOX_COINS
+			elseif sandbox or practice then Config.SANDBOX_COINS
 			elseif carried then carried.coins + Config.ENDLESS.legCoins
 			elseif endless then Config.ENDLESS.startCoins
 			else nil
@@ -884,8 +892,11 @@ local function addPlayer(player: Player)
 		FormLevels.pin(player, Config.CHALLENGE.level)
 	end
 	LoadoutService.add(player, weapon, traps, run and run.rentals)
-	-- A rejoin too: its saved slots may still be unchecked picks from before the first profile load.
-	if not sandbox and not challenge then
+	-- A rejoin too: its saved slots may still be unchecked picks from before the first profile load. The Practice
+	-- Yard has no lobby note of anyone's loadout: it takes their saved one.
+	if practice then
+		LoadoutService.useSaved(player)
+	elseif not sandbox and not challenge then
 		LoadoutService.checkUnlocks(player)
 	end
 	-- Back in the same round (the stall is open in combat too): the same offers and reroll price.
@@ -945,8 +956,9 @@ local function removePlayer(player: Player)
 	if match.phase == "Ended" and state:GetAttribute(ATTR.Leader) == player.UserId and #match.players > 0 then
 		passLead()
 	end
-	-- Not abandoned while party members are still on their way (`step` ends it if none of them makes it).
-	if headcount() == 0 then
+	-- Not abandoned while party members are still on their way (`step` ends it if none of them makes it). The Practice
+	-- Yard stays open for whoever comes next.
+	if headcount() == 0 and not practice then
 		MatchService.endMatch()
 	else
 		refreshCounts()
@@ -1033,7 +1045,7 @@ local function step()
 	local time = now()
 	if match.awaitUntil > 0 and time >= match.awaitUntil then
 		match.awaitUntil = 0
-		if #match.players == 0 and match.phase ~= "Ended" then
+		if #match.players == 0 and match.phase ~= "Ended" and not practice then
 			MatchService.endMatch()
 			return
 		end
@@ -1177,8 +1189,10 @@ function MatchService.start(setup: Types.MatchSetup)
 		task.defer(dressCore, false)
 	end)
 	tutorialMode = setup.mode == "Tutorial"
-	range = setup.mode == "Range"
-	sandbox = range or (not tutorialMode and RunService:IsStudio() and setup.party == nil)
+	practice = setup.mode == "Practice"
+	range = setup.mode == "Range" or practice
+	sandbox = setup.mode == "Range"
+		or (not tutorialMode and not practice and RunService:IsStudio() and setup.party == nil)
 	if setup.mode == "Survival" and setup.challenge then
 		local week = ChallengeRules.roll(setup.challenge)
 		challenge = week
@@ -1240,6 +1254,7 @@ function MatchService.start(setup: Types.MatchSetup)
 	state:SetAttribute(EndlessRules.ATTR.Waves, if endless then endless.waves else nil)
 	state:SetAttribute(ATTR.Sandbox, sandbox)
 	state:SetAttribute(ATTR.Range, range)
+	state:SetAttribute(PracticeRules.ATTR.Practice, if practice then true else nil)
 	state:SetAttribute(TutorialRules.MATCH_ATTR, if tutorialMode then true else nil)
 	state:SetAttribute(ATTR.EnemiesLeft, 0)
 	-- A Survival match rolls its look (VariantRules); the tutorial and the range keep the place's own. Studio:
@@ -1356,14 +1371,21 @@ function MatchService.start(setup: Types.MatchSetup)
 	-- anywhere, for free.
 	-- Not in the Perk phase: its trap threads were dealt for the loadout as it stands.
 	-- The Weekly Challenge's loadout is the week's: no swaps (but under cheat mode), nothing saved.
-	LoadoutService.start(function(player)
-		return match.phase == "Build"
-			and canBuild(player)
-			and (challenge == nil or TestRules.cheating(player))
-			and (sandbox or TestRules.cheating(player) or ShopService.atStall(player))
-	end, function()
-		return match.wave
-	end, sandbox, sandbox or tutorialMode, not sandbox and not tutorialMode and challenge == nil, challenge ~= nil)
+	LoadoutService.start(
+		function(player)
+			return match.phase == "Build"
+				and canBuild(player)
+				and (challenge == nil or TestRules.cheating(player))
+				and (sandbox or TestRules.cheating(player) or ShopService.atStall(player))
+		end,
+		function()
+			return match.wave
+		end,
+		sandbox,
+		sandbox or tutorialMode,
+		not sandbox and not tutorialMode and not practice and challenge == nil,
+		challenge ~= nil
+	)
 	-- The shop is open all run (MatchRules.isShopTime): canManage's phases.
 	ShopService.start(canManage, MapService.getShops(match.arena), state, {
 		coreHp = function()
@@ -1391,8 +1413,10 @@ function MatchService.start(setup: Types.MatchSetup)
 		local function inRange(player: Player): boolean
 			return table.find(match.players, player) ~= nil
 		end
-		RangeService.start(state, match.arena, inRange)
-		PerkService.openThreads(inRange)
+		RangeService.start(state, match.arena, inRange, not practice)
+		if not practice then
+			PerkService.openThreads(inRange)
+		end
 	end
 	EnemyService.onDefeated(function(reward, armored, multiplier, enchanted, elite, bounty)
 		-- The range pays as on its picked stage (RangeService.payStage).
@@ -1425,6 +1449,9 @@ function MatchService.start(setup: Types.MatchSetup)
 		canBuild,
 		canManage
 	)
+	if practice then
+		PracticeService.start(state, match.arena)
+	end
 	AuraService.start()
 	SummonService.start()
 	TutorialService.start(tutorialMode, {
@@ -1458,9 +1485,10 @@ function MatchService.start(setup: Types.MatchSetup)
 		refreshCounts()
 	end)
 
+	-- Not in the Practice Yard, whose players leave on their own (RequestLeave).
 	RemoteService.listen("RequestSurrender", { Validate.boolean() }, function(player, yes)
 		local playing = match.phase == "Build" or match.phase == "Combat"
-		if not playing or not table.find(match.players, player) then
+		if practice or not playing or not table.find(match.players, player) then
 			return
 		end
 		if match.surrenderEndsAt == 0 then

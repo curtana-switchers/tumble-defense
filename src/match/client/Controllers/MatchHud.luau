@@ -43,6 +43,7 @@ local Icons = require(ReplicatedStorage.Shared.Icons)
 local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local PracticeRules = require(ReplicatedStorage.Shared.PracticeRules)
 local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local OfferRules = require(ReplicatedStorage.Shared.OfferRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
@@ -179,6 +180,8 @@ function MatchHud.start()
 	-- The Sandbox (the test range; set before the state folder replicates): no waves, Core, ready-up, purse,
 	-- trophies or perks.
 	local inRange = state:GetAttribute(ATTR.Range) == true
+	-- The Practice Yard (a range with strangers in it): its Leave is each player's own, no vote.
+	local inPractice = state:GetAttribute(PracticeRules.ATTR.Practice) == true
 
 	local top = Ui.panel(gui, "Top")
 	top.AnchorPoint = Vector2.new(0.5, 0)
@@ -197,7 +200,7 @@ function MatchHud.start()
 	coreBar.Position = UDim2.new(0, coreLeft + 24, 0.5, 0)
 	coreBar.Size = UDim2.new(1, -(coreLeft + 24) - coreRight, 0, 30)
 	-- The Testing Range's name where the Core bar would be.
-	local rangeLabel = Ui.label(top, "Range", "TESTING RANGE", "Heading")
+	local rangeLabel = Ui.label(top, "Range", if inPractice then "PRACTICE YARD" else "TESTING RANGE", "Heading")
 	rangeLabel.Position = UDim2.fromOffset(Ui.PAD, 0)
 	rangeLabel.Size = UDim2.new(1, -2 * Ui.PAD, 1, 0)
 	rangeLabel.TextColor3 = COLOR.Build
@@ -529,6 +532,24 @@ function MatchHud.start()
 	-- Asks in the confirm box, then starts the vote (in the test range: leaves).
 	local function pressSurrender()
 		setMenu(false)
+		if inPractice then
+			CameraController.setMenuOpen("Confirm", true)
+			ConfirmBox.ask({
+				icon = "Skull",
+				title = "Leave the Practice Yard?",
+				text = "Back to the lobby.",
+				action = "Leave",
+				color = COLOR.Bad,
+				onConfirm = function()
+					CameraController.setMenuOpen("Confirm", false)
+					leave:FireServer()
+				end,
+				onCancel = function()
+					CameraController.setMenuOpen("Confirm", false)
+				end,
+			})
+			return
+		end
 		-- The server takes a vote only in a build or combat phase (not the thread pick).
 		local phase = state:GetAttribute(ATTR.Phase)
 		if phase ~= "Build" and phase ~= "Combat" then

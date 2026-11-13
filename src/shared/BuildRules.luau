@@ -7,6 +7,7 @@
 local Config = require(script.Parent.Config)
 local EnemyRules = require(script.Parent.EnemyRules)
 local FlowField = require(script.Parent.FlowField)
+local PracticeRules = require(script.Parent.PracticeRules)
 local Types = require(script.Parent.Types)
 
 local BuildRules = {}
@@ -553,7 +554,8 @@ function BuildRules.surfaceText(defense: Types.DefenseStats): string
 end
 
 -- Why `defense` can't go at (x, z) on grid `gridIndex`, or nil when it can. `occupied` holds cellKeys of
--- placed defenses (the grid's blocked cells count too); `from` = the builder's position (nil skips the range check).
+-- placed defenses (the grid's blocked cells count too); `from` = the builder's position (nil skips the range check);
+-- `area` = where the builder may build (PracticeRules.area: their Practice Yard lane; nil = anywhere).
 function BuildRules.canPlace(
 	grids: { Types.Grid },
 	occupied: { [string]: unknown },
@@ -562,7 +564,8 @@ function BuildRules.canPlace(
 	x: number,
 	z: number,
 	coins: number,
-	from: Vector3?
+	from: Vector3?,
+	area: Types.Box?
 ): Types.PlaceProblem?
 	local grid = grids[gridIndex]
 	if not grid or not table.find(defense.surfaces, grid.surface) then
@@ -584,6 +587,9 @@ function BuildRules.canPlace(
 				end
 			end
 		end
+	end
+	if area and not PracticeRules.inside(area, BuildRules.footprintCFrame(grid, x, z, defense.size, 0).Position) then
+		return "NotYourLane"
 	end
 	if from and not BuildRules.inReach(BuildRules.footprintCFrame(grid, x, z, defense.size, 0).Position, from) then
 		return "TooFar"
