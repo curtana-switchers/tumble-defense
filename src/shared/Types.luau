@@ -1115,7 +1115,37 @@ export type MatchSetup = {
 	-- Survival only: the Weekly Challenge week this run plays (ChallengeRules.week; nil for a map pad's run). Its
 	-- map, stage, loadout and Dares come from ChallengeRules.roll(challenge), whatever the other fields say.
 	challenge: number?,
+	-- Survival only: the Endless run this match is a leg of (EndlessRules; nil off Endless). Its map and stage come
+	-- from EndlessRules.leg(endless.seed, endless.leg), whatever the other fields say.
+	endless: EndlessRun?,
 }
+
+-- A permanent buff an Endless leg carries to the next (BuffService; never a timed or round one).
+export type EndlessBuff = { source: string, kind: BuffKind, value: number }
+
+-- What one player carries from an Endless leg to the next: their coins (traps paid back in full), threads, permanent
+-- buffs and Speed Boots. Their weapon and traps go in the setup's `weapons` and `traps`; rentals end with the leg.
+export type EndlessCarry = {
+	coins: number,
+	perks: PerkSet,
+	buffs: { EndlessBuff },
+	boots: boolean,
+}
+
+-- An Endless run (EndlessRules), as noted for the server playing leg `leg`: `seed` fixes its route; `waves` and
+-- `score` are what the legs before cleared and scored; `dares` the team's picked Dares; `carry` each player's, by
+-- tostring(userId) (none on leg 1).
+export type EndlessRun = {
+	seed: number,
+	leg: number,
+	waves: number,
+	score: number,
+	dares: { PerkId },
+	carry: { [string]: EndlessCarry },
+}
+
+-- One Endless leg (EndlessRules.leg): its map, stage and the extra enemy HP multiplier past the last stage.
+export type EndlessLeg = { leg: number, map: string, stage: number, hp: number }
 
 -- A Weekly Challenge week (ChallengeRules.roll): the same for everyone that week. `dares` are on all run besides
 -- the stage's own; every player plays `weapon` and `traps` (slot order) at form level Config.CHALLENGE.level.

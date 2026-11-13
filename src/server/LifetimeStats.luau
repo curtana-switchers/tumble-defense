@@ -4,7 +4,8 @@
 -- keeps a copy of it as the last run. RequestLifetimeStats sends a player their saved stats
 -- (LeaderboardRules.Saved: the lobby's Stats menu). Their board numbers go to Leaderboards as the profile loads,
 -- after each bank and as they leave. In the lobby, RequestMapBoard reads a "Maps" board (Leaderboards.showMap) and
--- RequestChallengeBoard this week's Weekly Challenge board (Leaderboards.showChallenge).
+-- RequestChallengeBoard this week's Weekly Challenge board (Leaderboards.showChallenge), RequestEndlessBoard an
+-- Endless board (Leaderboards.showEndless).
 -- Studio: ServerStorage.DebugLifetimeStats (player, run: StatsRules.Run) banks `run` as if it had just been played
 -- (the player's own record in it as the gain).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -102,6 +103,10 @@ function LifetimeStats.start(show: boolean)
 		-- This week's Weekly Challenge board: true for the team board, false for solo.
 		RemoteService.listen("RequestChallengeBoard", { Validate.boolean() }, function(_player, team)
 			Leaderboards.showChallenge(team == true)
+		end)
+		-- The Endless board: true for the team board, false for solo.
+		RemoteService.listen("RequestEndlessBoard", { Validate.boolean() }, function(_player, team)
+			Leaderboards.showEndless(team == true)
 		end)
 	end
 	if RunService:IsStudio() then

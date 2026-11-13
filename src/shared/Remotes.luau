@@ -39,7 +39,8 @@ Remotes.NAMES = table.freeze({
 	-- team), false declines.
 	"RequestBuyIn",
 	-- (choice) Match, on the end screen: "Lobby" goes back now; "NextStage" (the leader, MatchRules.ATTR.Leader, after
-	-- a won run that offers MatchRules.ATTR.NextStage) sends the team to a new match on that stage.
+	-- a won run that offers MatchRules.ATTR.NextStage) sends the team to a new match on that stage; "Endless" (the
+	-- leader, after a won run that offers EndlessRules.ATTR.Offer) sends it into a new Endless run.
 	"RequestEndChoice",
 	"RequestTutorial",
 	-- (offer, slot) Build phase, at a shop stall: rent shop offer `offer` into loadout slot `slot` for the run
@@ -109,6 +110,9 @@ Remotes.NAMES = table.freeze({
 	-- (team) Lobby: the leaderboard shows this week's Weekly Challenge board (true: team, false: solo); read as
 	-- RequestMapBoard's, into the attribute ChallengeRules.boardKey.
 	"RequestChallengeBoard",
+	-- (team) Lobby: the leaderboard shows the Endless board (true: team, false: solo); read as RequestMapBoard's,
+	-- into the attribute EndlessRules.boardKey.
+	"RequestEndlessBoard",
 	-- (action, userId) Lobby, on a queue pad (PartyRules): Create or Join (the party led by `userId`) a party, Leave
 	-- it; its leader only: Size (`userId` = the new size), Friends (`userId` 1 = friends only, 0 = open), Kick
 	-- `userId`, Start the match or Cancel the party.

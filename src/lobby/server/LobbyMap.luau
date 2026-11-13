@@ -826,11 +826,9 @@ local function spoke(spec: Spoke)
 			end
 		end
 	elseif spec.fill == "Modes" then
-		-- The Weekly Challenge in the left bay; the right one keeps Endless's place, locked until its task.
+		-- The Weekly Challenge in the left bay, Endless in the right.
 		queuePad(wing, frame, "Challenge", Color3.fromRGB(230, 170, 50), -BAY)
-		local middle = RIM + LENGTH * 0.55
-		part(wing, "EndlessLocked", at(frame, BAY, SPOKE_FLOOR + 0.5, middle), Vector3.new(12, 1, 12), PILLAR_LOOK)
-		padSign(wing, frame, "EndlessSign", BAY, middle + 6.5, "ENDLESS", "Lock", "Coming soon")
+		queuePad(wing, frame, "Endless", Color3.fromRGB(150, 80, 220), BAY)
 	elseif spec.fill == "Vip" then
 		vipLounge(wing, frame)
 		-- The VIP gate, where a closed spoke's gate stands (the lounge's carpet starts behind it).

@@ -1,6 +1,7 @@
 --!strict
 -- Pure match rules plus the attribute names MatchService sets for clients. Testable through MCP.
 local Config = require(script.Parent.Config)
+local EndlessRules = require(script.Parent.EndlessRules)
 local LoadoutRules = require(script.Parent.LoadoutRules)
 local MapRules = require(script.Parent.MapRules)
 local Types = require(script.Parent.Types)
@@ -259,6 +260,10 @@ local isSetup = Validate.struct({
 	),
 	stage = Validate.optional(Validate.integer(1, #Config.STAGES)),
 	challenge = Validate.optional(Validate.integer(0, 2 ^ 31)),
+	-- Checked whole by EndlessRules.parse.
+	endless = function(_value: unknown): boolean
+		return true
+	end,
 })
 
 -- A reserved server's setup note (Common.Teleport), as a fresh MatchSetup, or nil unless it is one the lobby could
@@ -266,7 +271,7 @@ local isSetup = Validate.struct({
 -- Config.TUTORIAL_MATCH.map, Survival on a MapRules map), a party of 1 to
 -- SURVIVAL_MAX_PLAYERS user ids, a weapon and up to Config.LOADOUT_SLOTS different traps each (locked ones too: the
 -- match checks them against each player's unlocks, LoadoutService.checkUnlocks), and a stage, if any, and a Weekly
--- Challenge week (Survival only).
+-- Challenge week or an Endless run (Survival only, not both; EndlessRules.parse, its map the leg's).
 function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 	if not isSetup(data) then
 		return nil
@@ -279,14 +284,26 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 		traps: { [string]: { Types.DefenseId } }?,
 		stage: number?,
 		challenge: number?,
+		endless: unknown,
 	}
+	local endless = if raw.endless ~= nil then EndlessRules.parse(raw.endless) else nil
+	if raw.endless ~= nil and not endless then
+		return nil
+	end
 	local mapOk = if raw.mode == "Range" or raw.mode == "Training"
 		then raw.map == Config.RANGE_MAP
 		elseif raw.mode == "Tutorial" then raw.map == Config.TUTORIAL_MATCH.map and #raw.party == 1
 		else MapRules.isSurvival(raw.map)
 	-- Only a Survival run plays a Weekly Challenge week.
 	local challengeOk = raw.challenge == nil or raw.mode == "Survival"
-	if not mapOk or not challengeOk or #raw.party == 0 then
+	-- Only a Survival run plays an Endless leg, on that leg's map.
+	local endlessOk = endless == nil
+		or (
+			raw.mode == "Survival"
+			and raw.challenge == nil
+			and EndlessRules.leg(endless.seed, endless.leg).map == raw.map
+		)
+	if not mapOk or not challengeOk or not endlessOk or #raw.party == 0 then
 		return nil
 	end
 	local traps: { [string]: { Types.DefenseId } }? = nil
@@ -307,6 +324,7 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 		traps = traps,
 		stage = raw.stage,
 		challenge = raw.challenge,
+		endless = endless,
 	}
 end
 

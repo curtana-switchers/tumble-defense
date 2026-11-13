@@ -6,12 +6,14 @@
 -- own row in gold. The "Maps" category instead picks a campaign map (tap it for the next), a stage (- and +) and a
 -- Config.MAP_BOARDS board on two rows, asks the server to read it (RequestMapBoard, again every MAP_POLL seconds
 -- while shown) and shows its attribute (LeaderboardRules.mapKey). The "Weekly" category shows this week's Weekly
--- Challenge board, Solo or Team (RequestChallengeBoard the same way; ChallengeRules.boardKey), scores.
+-- Challenge board, Solo or Team (RequestChallengeBoard the same way; ChallengeRules.boardKey), scores; the "Endless"
+-- category the Endless boards the same way (RequestEndlessBoard; EndlessRules.boardKey), waves cleared.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local EndlessRules = require(ReplicatedStorage.Shared.EndlessRules)
 local LeaderboardRules = require(ReplicatedStorage.Shared.LeaderboardRules)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -30,6 +32,7 @@ local VALUE_WIDTH = 110
 local MAX_DISTANCE = 60
 local MAPS = "Maps"
 local WEEKLY = "Weekly"
+local ENDLESS = "Endless"
 local WEEKLY_TABS = { { id = "Solo", team = false }, { id = "Team", team = true } }
 local MAP_POLL = 30
 -- The Maps tab's map button's share of its row (the stage picker has the rest).
@@ -172,8 +175,13 @@ return function(marker: Instance): () -> ()
 	local mapBoard = Config.MAP_BOARDS[1]
 	local remote = Remotes.get("RequestMapBoard")
 	local weeklyRemote = Remotes.get("RequestChallengeBoard")
-	-- The Weekly tab's pick: the team board, else solo.
+	local endlessRemote = Remotes.get("RequestEndlessBoard")
+	-- The Weekly and Endless tabs' pick: the team board, else solo.
 	local weeklyTeam = false
+	-- Whether the category is one with Solo and Team boards (Weekly, Endless).
+	local function teamTabs(): boolean
+		return category == WEEKLY or category == ENDLESS
+	end
 
 	-- The Maps tab's shown key (nil off it or with no campaign maps), and asks the server to read it.
 	local function mapKey(): string?
@@ -189,11 +197,15 @@ return function(marker: Instance): () -> ()
 			remote:FireServer(info.id, stage, mapBoard.id)
 		elseif category == WEEKLY then
 			weeklyRemote:FireServer(weeklyTeam)
+		elseif category == ENDLESS then
+			endlessRemote:FireServer(weeklyTeam)
 		end
 	end
 	-- The Weekly tab's shown key: this week's board (nil off the tab).
 	local function weeklyKey(): string?
-		if category ~= WEEKLY then
+		if category == ENDLESS then
+			return EndlessRules.boardKey(weeklyTeam)
+		elseif category ~= WEEKLY then
 			return nil
 		end
 		return ChallengeRules.boardKey(ChallengeRules.week(workspace:GetServerTimeNow()), weeklyTeam)
@@ -209,14 +221,14 @@ return function(marker: Instance): () -> ()
 			Ui.highlight(button, name == category)
 			Ui.paint(button, if name == category then COLOR.Good else COLOR.WoodLight)
 		end
-		local board = if category == MAPS or category == WEEKLY then nil else current()
+		local board = if category == MAPS or teamTabs() then nil else current()
 		local key = mapKey() or weeklyKey()
 		for _, button in boardButtons do
 			-- The map and stage are picks, not tabs: always blue, never rimmed.
 			local pick = category == MAPS and (button.Name == "Map" or button.Name == "Stage")
 			local on = if category == MAPS
 				then button.Name == mapBoard.id
-				elseif category == WEEKLY then button.Name == (if weeklyTeam then "Team" else "Solo")
+				elseif teamTabs() then button.Name == (if weeklyTeam then "Team" else "Solo")
 				else board ~= nil and button.Name == board.id
 			Ui.highlight(button, on)
 			Ui.paint(button, if pick then COLOR.Blue elseif on then COLOR.Good else COLOR.WoodLight)
@@ -233,6 +245,7 @@ return function(marker: Instance): () -> ()
 				row.name.Text = entry.name
 				row.value.Text = if category == MAPS
 					then LeaderboardRules.formatMap(mapBoard, entry.value)
+					elseif category == ENDLESS then `{LeaderboardRules.format(entry.value)} waves`
 					else LeaderboardRules.format(entry.value)
 				for _, label in { row.rank, row.name, row.value } do
 					label.TextColor3 = if you then COLOR.Coin else COLOR.Cream
@@ -244,6 +257,7 @@ return function(marker: Instance): () -> ()
 		empty.Text = if category == MAPS and #campaign == 0
 			then "No maps yet"
 			elseif category == WEEKLY then "No scores this week yet. Play the Weekly Challenge!"
+			elseif category == ENDLESS then "No runs yet. Play Endless!"
 			elseif key then "No entries yet. Clear this map to get on the board!"
 			else "No entries yet. Play a match to get on the board!"
 	end
@@ -309,8 +323,8 @@ return function(marker: Instance): () -> ()
 			refresh()
 			return
 		end
-		if category == WEEKLY then
-			-- This week's score boards, solo and team.
+		if teamTabs() then
+			-- This week's score boards or the Endless boards, solo and team.
 			for i, tab in WEEKLY_TABS do
 				local button = Ui.button(boardRow, tab.id, tab.id, "Small")
 				Ui.placeInRow(button, width - 2 * Ui.PAD, i, #WEEKLY_TABS, 0, TAB_HEIGHT)

@@ -16,6 +16,8 @@
 -- loads in, and from the tutorial map's pad (RequestParty "Tutorial").
 -- The Weekly Challenge pad (Mode "Challenge", no Map) is a Survival queue whose matches play the week that's on when
 -- the leader starts (setup.challenge, ChallengeRules): no stage to pick, open to anyone whose profile has loaded.
+-- The Endless pad (Mode "Endless", no Map) is a Survival queue whose matches start a new Endless run on its first
+-- leg's map (setup.endless, EndlessRules): no stage to pick, and Start needs the leader to have every map open.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,6 +26,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
+local EndlessRules = require(ReplicatedStorage.Shared.EndlessRules)
 local LoadoutService = require(script.Parent.LoadoutService)
 local MapProgress = require(ServerScriptService.Common.MapProgress)
 local Marketplace = require(ServerScriptService.Common.Marketplace)
@@ -51,6 +54,8 @@ type Queue = {
 	mode: Types.MatchMode,
 	-- The Weekly Challenge pad (mode Survival, map "": the week's at Start).
 	challenge: boolean,
+	-- The Endless pad (mode Survival, map "": the run's first leg's at Start).
+	endless: boolean,
 	-- The map its matches are on (a Range pad's Training parties too).
 	map: string,
 	pad: BasePart,
@@ -154,7 +159,14 @@ local function show(queue: Queue)
 	end
 end
 
-local function handOff(party: { Player }, mode: Types.MatchMode, map: string, stage: number?, challenge: number?)
+local function handOff(
+	party: { Player },
+	mode: Types.MatchMode,
+	map: string,
+	stage: number?,
+	challenge: number?,
+	endless: Types.EndlessRun?
+)
 	local userIds = {}
 	local weapons: { [string]: Types.WeaponId } = {}
 	local traps: { [string]: { Types.DefenseId } } = {}
@@ -175,6 +187,7 @@ local function handOff(party: { Player }, mode: Types.MatchMode, map: string, st
 		traps = traps,
 		stage = stage,
 		challenge = challenge,
+		endless = endless,
 	}
 	task.spawn(function()
 		if not Teleport.toMatch(party, setup) then
@@ -202,6 +215,9 @@ local function maxStage(queue: Queue, userId: number?): number
 	end
 	local leader = userId and Players:GetPlayerByUserId(userId)
 	local progress = leader and MapProgress.of(leader)
+	if queue.endless then
+		return if progress and EndlessRules.isOpen(progress) then #Config.STAGES else 0
+	end
 	if queue.challenge then
 		return if progress then #Config.STAGES else 0
 	end
@@ -299,7 +315,7 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 		local top = maxStage(queue, player.UserId)
 		if not entry and top > 0 then
 			local party = PartyRules.new(player.UserId)
-			if queue.mode == "Survival" and not queue.challenge then
+			if queue.mode == "Survival" and not queue.challenge and not queue.endless then
 				party.stage = top
 			end
 			table.insert(queue.parties, { party = party, kickedAt = {} })
@@ -340,6 +356,7 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 		action == "Stage"
 		and queue.mode == "Survival"
 		and not queue.challenge
+		and not queue.endless
 		and MatchRules.isStage(userId)
 		and (userId :: number) <= maxStage(queue, player.UserId)
 	then
@@ -371,7 +388,11 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 				table.insert(party, memberPlayer)
 			end
 		end
-		if queue.challenge then
+		if queue.endless then
+			local run = EndlessRules.new(Random.new():NextInteger(0, 2 ^ 31 - 1))
+			local leg = EndlessRules.leg(run.seed, run.leg)
+			handOff(party, mode, leg.map, leg.stage, nil, run)
+		elseif queue.challenge then
 			local week = ChallengeRules.week(os.time())
 			local info = ChallengeRules.roll(week)
 			handOff(party, mode, info.map, info.stage, week)
@@ -393,14 +414,19 @@ function QueueService.start()
 			continue
 		end
 		local challenge = mode == "Challenge"
-		local map = if mode == "Range" then Config.RANGE_MAP elseif challenge then "" else tagged:GetAttribute("Map")
-		if mode == "Range" or challenge or (mode == "Survival" and MapRules.isSurvival(map)) then
+		local endless = mode == "Endless"
+		local map = if mode == "Range"
+			then Config.RANGE_MAP
+			elseif challenge or endless then ""
+			else tagged:GetAttribute("Map")
+		if mode == "Range" or challenge or endless or (mode == "Survival" and MapRules.isSurvival(map)) then
 			local id = #queues + 1
 			tagged:SetAttribute(ATTR.PadId, id)
 			tagged:SetAttribute(ATTR.Parties, "")
 			table.insert(queues, {
-				mode = (if challenge then "Survival" else mode) :: Types.MatchMode,
+				mode = (if challenge or endless then "Survival" else mode) :: Types.MatchMode,
 				challenge = mode == "Challenge",
+				endless = mode == "Endless",
 				map = map :: string,
 				pad = tagged,
 				id = id,

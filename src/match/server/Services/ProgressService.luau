@@ -16,7 +16,8 @@
 -- its map and stage's "Maps" leaderboards (Leaderboards.submitRun). A Weekly Challenge run (`start`'s `week`) earns no
 -- emblems and goes on the week's board instead (Leaderboards.submitChallenge, solo or team); a player's first win of
 -- the week pays Config.CHALLENGE.bonus once (Common.ChallengeBonus), named in EMBLEM_ATTR like an emblem's Cogs. Its
--- forms play at a pinned level, so only forms the player owns bank XP there.
+-- forms play at a pinned level, so only forms the player owns bank XP there. An Endless run's waves go on the Endless
+-- boards (Leaderboards.submitEndless) at each leg's end and the run's, never emblems or map boards.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -55,8 +56,9 @@ local XpBoosts = require(ServerScriptService.Common.XpBoosts)
 local ProgressService = {}
 
 -- A finished full run, for map progress and the map boards: its map, stage and whether one player played it;
--- `challenge`: the Weekly Challenge week it played (no emblems; the week's board and bonus instead).
-export type Run = { map: string, stage: number, solo: boolean, challenge: number? }
+-- `challenge`: the Weekly Challenge week it played (no emblems; the week's board and bonus instead); `endless`: an
+-- Endless run's waves cleared over all its legs (no emblems or map boards; the Endless boards instead).
+export type Run = { map: string, stage: number, solo: boolean, challenge: number?, endless: number? }
 
 -- The player attribute naming the emblem pieces a won run just earned (EmblemRules.describe; nil for none).
 ProgressService.EMBLEM_ATTR = "EmblemEarned"
@@ -319,7 +321,9 @@ end
 function ProgressService.finish(players: { Player }, won: boolean, run: Run?)
 	for _, player in players do
 		local week = run and run.challenge
-		if enabled and run and week then
+		if enabled and run and run.endless then
+			Leaderboards.submitEndless(player, not run.solo, run.endless)
+		elseif enabled and run and week then
 			if won and ChallengeBonus.claim(player, week) then
 				emblemCogs[player.UserId] = Config.CHALLENGE.bonus.cogs
 				bonusXp[player.UserId] = Config.CHALLENGE.bonus.xp
@@ -349,6 +353,17 @@ function ProgressService.finish(players: { Player }, won: boolean, run: Run?)
 		if enabled and not tutorial and record and unlocks then
 			player:SetAttribute(BoostRules.ATTR.KeepIt, BoostRules.encode(BoostRules.keepable(record, unlocks)))
 		end
+	end
+end
+
+-- An Endless leg was cleared with `players`: raises each one's Endless board entry to the run's `waves` so far
+-- (`solo`: one player all along). The leg banks as they leave for the next one.
+function ProgressService.endlessBoard(players: { Player }, waves: number, solo: boolean)
+	if not enabled then
+		return
+	end
+	for _, player in players do
+		Leaderboards.submitEndless(player, not solo, waves)
 	end
 end
 
