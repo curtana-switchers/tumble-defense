@@ -145,6 +145,8 @@ type Enemy = {
 	regen: boolean,
 	-- `hold`: it stands still until then. `haste`: its speed multiplier until `hasteUntil`.
 	holdUntil: number,
+	-- Never attacks, shoots or casts (`setHarmless`: a standing practice dummy).
+	harmless: boolean?,
 	haste: number,
 	hasteUntil: number,
 	-- `dash`: its own speed multiplier until `dashUntil`.
@@ -1334,6 +1336,15 @@ end
 
 -- Stands an enemy `distance` studs along its path for good (the test range's still dummies). A knock still moves
 -- it; it stands where it rejoins.
+-- `instance` never attacks, shoots or casts from now on (a standing practice dummy: user 2026-11-13, the Goblin
+-- Archer dummy shot players).
+function EnemyService.setHarmless(instance: Folder)
+	local enemy = enemies[instance]
+	if enemy then
+		enemy.harmless = true
+	end
+end
+
 function EnemyService.standAt(instance: Folder, distance: number)
 	local enemy = enemies[instance]
 	if enemy then
@@ -1578,6 +1589,9 @@ local function attack(
 	targets: { PlayerService.Target },
 	defenses: { Types.DefenseBody }
 )
+	if enemy.harmless then
+		return
+	end
 	local stats = enemy.stats
 	local damage = stats.attackDamage * StatusRules.damageDealt(enemy.statuses)
 	if enemy.blocker then
@@ -1710,6 +1724,9 @@ local function shoot(
 	time: number,
 	targets: { PlayerService.Target }
 )
+	if enemy.harmless then
+		return
+	end
 	local drawing = enemy.drawing
 	local from = EnemyRules.bowPoint((locate(enemy, time)), enemy.stats.size)
 	if drawing then
@@ -1828,6 +1845,9 @@ local function cast(
 	targets: { PlayerService.Target },
 	defenses: { Types.DefenseBody }
 )
+	if enemy.harmless then
+		return
+	end
 	local spell = Config.SPELLS[school]
 	local drawing = enemy.drawing
 	local position = locate(enemy, time)

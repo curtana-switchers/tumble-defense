@@ -291,7 +291,9 @@ local function spawn(index: number, lane: Lane, at: number, dummy: RangeRules.Du
 	local pieces = RangeRules.armorSet(armor or {})
 	local instance = EnemyService.spawn(dummy.kind, pieces, aura, boost, nil, elite)
 	if lane.still then
+		-- A standing dummy is a target only: it never attacks (user 2026-11-13).
 		EnemyService.standAt(instance, lane.gap * (at - 1))
+		EnemyService.setHarmless(instance)
 	end
 	slot.instance, slot.armor, slot.hitAt, slot.diedAt = instance, pieces, 0, 0
 	slot.leaked, slot.armed = false, false
