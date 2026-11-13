@@ -1372,7 +1372,7 @@ function MatchService.start(setup: Types.MatchSetup)
 		end,
 	}, state)
 	-- Swaps happen in the shop (its Loadout tab), so at a stall; the sandbox's loadout menu works
-	-- anywhere, for free.
+	-- anywhere, for free, and so does the Practice Yard's, which saves them like the lobby's.
 	-- Not in the Perk phase: its trap threads were dealt for the loadout as it stands.
 	-- The Weekly Challenge's loadout is the week's: no swaps (but under cheat mode), nothing saved.
 	LoadoutService.start(
@@ -1380,14 +1380,14 @@ function MatchService.start(setup: Types.MatchSetup)
 			return match.phase == "Build"
 				and canBuild(player)
 				and (challenge == nil or TestRules.cheating(player))
-				and (sandbox or TestRules.cheating(player) or ShopService.atStall(player))
+				and (sandbox or practice or TestRules.cheating(player) or ShopService.atStall(player))
 		end,
 		function()
 			return match.wave
 		end,
 		sandbox,
-		sandbox or tutorialMode,
-		not sandbox and not tutorialMode and not practice and challenge == nil,
+		sandbox or tutorialMode or practice,
+		not sandbox and not tutorialMode and challenge == nil,
 		challenge ~= nil
 	)
 	-- The shop is open all run (MatchRules.isShopTime): canManage's phases.

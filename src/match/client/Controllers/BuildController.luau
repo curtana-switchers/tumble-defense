@@ -371,7 +371,9 @@ function BuildController.start()
 	end
 	-- Set before the state folder replicates.
 	local sandbox = state:GetAttribute(MatchRules.ATTR.Sandbox) == true
-	local free = sandbox
+	-- The Practice Yard's menu too: free swaps, saved like the lobby's.
+	local practice = state:GetAttribute(PracticeRules.ATTR.Practice) == true
+	local free = sandbox or practice
 	LoadoutMenu.start({
 		swapCost = function()
 			local wave = state:GetAttribute(MatchRules.ATTR.Wave)
@@ -379,8 +381,11 @@ function BuildController.start()
 				then 0
 				else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
 		end,
-		-- This menu opens only when free, or under cheat mode (toggleKit).
-		freeHint = if sandbox then "Testing Range · every swap free" else "Cheat mode · every swap free",
+		-- This menu opens only when free (the sandbox, the Practice Yard), or under cheat mode (toggleKit).
+		freeHint = if sandbox
+			then "Testing Range · every swap free"
+			elseif practice then "Practice Yard · free, saved to your loadout"
+			else "Cheat mode · every swap free",
 		sandbox = sandbox,
 		onClose = function()
 			setMenu(false)

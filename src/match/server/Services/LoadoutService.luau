@@ -4,7 +4,7 @@
 -- (DefenseService.place); defenses already placed stay put when a slot changes. In the build phase the shop's
 -- Loadout tab (at a stall, MatchService's `canSwap`) swaps the weapon (RequestEquipWeapon) or a trap in any open
 -- slot (RequestSetTrap) for LoadoutRules.swapCost coins: free until wave 1 starts. In the Studio sandbox any weapon
--- or trap goes in any slot for free (LoadoutRules.pool). A trap
+-- or trap goes in any slot for free (LoadoutRules.pool); the Practice Yard's swaps are free and saved. A trap
 -- rented at the shop (`rent`, ShopService) takes a slot for the rest of the run (LoadoutRules.ATTR.Rented): no swap
 -- changes that slot, and saves keep what the slot held before.
 -- Picks come from the player's pool: the starter forms plus their unlocks (Common.Unlocks); `checkUnlocks` swaps out locked

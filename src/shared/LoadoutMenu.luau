@@ -2,7 +2,7 @@
 -- Client only, used by both places: the loadout menu (phone-first), centred on screen and under the match's top
 -- bar: what a swap costs in the header, the grid of forms for the picked slot (LoadoutSwap) scrolling over the
 -- loadout bar (LoadoutBar), as tall as the screen allows (Ui.fitHeight). The lobby opens it from its Loadout tile; in the
--- match only the Studio sandbox does (every weapon and trap, every slot) until the Sandbox mode takes it, since
+-- match only the Studio sandbox (every weapon and trap, every slot) and the Practice Yard (free, saved) do, since
 -- match swaps happen in the shop (ShopMenu's Loadout tab). The place opens and closes it (`setOpen`) and says what
 -- a change costs (`Options.swapCost`); the server checks everything again. With `Options.presets` (the lobby) the
 -- header row holds the Loadout Presets pass's row in place of the cost line: Save, then a preset's number, saves the
