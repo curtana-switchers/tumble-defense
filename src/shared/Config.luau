@@ -2840,17 +2840,20 @@ Config.ACCOUNT_LEVEL = table.freeze({
 })
 -- Level picks (DESIGN: Account level): reaching level n (2-10) offers the two forms of LEVEL_PICKS[n], and the one
 -- picked joins the player's forms for good (Common.LevelPicks). The other stays buyable with Cogs; a player who
--- already owns one gets the other. Provisional (user 2026-11-04): knocks at 2, reactions at 3, a weapon at 4.
+-- already owns one gets the other. Both forms of a pair teach one lesson (user 2026-11-13; the tutorial banks 2-6,
+-- all traps, so they fill slots 2-6): knocks, a ceiling status, a hit on the soaked (every level 3 pick sets off a
+-- reaction with every level 4 pick: STATUS_COMBOS), vs Heavy, vs armor, a melee weapon, a ranged weapon, holding
+-- them in place, floor damage.
 Config.LEVEL_PICKS = table.freeze({
 	[2] = table.freeze({ "SpringPad", "BatteringRam" }),
-	[3] = table.freeze({ "RainCloud", "DragonHead" }),
-	[4] = table.freeze({ "ShortSword", "RepeaterCrossbow" }),
-	[5] = table.freeze({ "SpikeTiles", "TarPit" }),
-	[6] = table.freeze({ "StoneCrusher", "RustGargoyle" }),
-	[7] = table.freeze({ "LightningSpire", "ThornHedge" }),
-	[8] = table.freeze({ "WarHammer", "SparkWand" }),
-	[9] = table.freeze({ "Snare", "HotCoals" }),
-	[10] = table.freeze({ "Ballista", "FrostGargoyle" }),
+	[3] = table.freeze({ "RainCloud", "FrostGargoyle" }),
+	[4] = table.freeze({ "LightningSpire", "DragonHead" }),
+	[5] = table.freeze({ "StoneCrusher", "IronClaw" }),
+	[6] = table.freeze({ "RustGargoyle", "Ballista" }),
+	[7] = table.freeze({ "ShortSword", "WarHammer" }),
+	[8] = table.freeze({ "RepeaterCrossbow", "SparkWand" }),
+	[9] = table.freeze({ "TarPit", "Snare" }),
+	[10] = table.freeze({ "SpikeTiles", "HotCoals" }),
 } :: { [number]: { string } })
 -- New player hints (DESIGN: New player hints; user 2026-11-04, training runs dropped 2026-11-07): below account
 -- level ACCOUNT_LEVEL.earlyLevels each player sees their own level's `hints`, each in the build, combat or perk
@@ -2917,8 +2920,8 @@ Config.NEW_PLAYER_HINTS = table.freeze({
 			{
 				wave = 1,
 				phase = "Build",
-				icon = "Swap",
-				text = "A new weapon! Swap it in at the shop stall's Loadout tab",
+				icon = "Combo",
+				text = "Your new trap and your last one set off a combo together",
 			},
 			{
 				wave = 1,
@@ -2959,6 +2962,12 @@ Config.NEW_PLAYER_HINTS = table.freeze({
 	},
 	[7] = {
 		hints = {
+			{
+				wave = 1,
+				phase = "Build",
+				icon = "Swap",
+				text = "A new weapon! Swap it in at the shop stall's Loadout tab",
+			},
 			{
 				wave = 1,
 				phase = "Build",
@@ -4013,12 +4022,14 @@ Config.DAILY = table.freeze({
 local KNOCKERS = { "SpringPad", "BatteringRam", "SwingingLog", "WarHammer", "Spear", "Halberd", "Greatsword", "Flail" }
 -- Juggles count hits from different defenses while an enemy flies, so they need a knocking trap.
 local LAUNCHERS = { "SpringPad", "BatteringRam", "SwingingLog" }
--- Reactions (STATUS_COMBOS): the Storm Cloud's rain and lightning alone, or a Frozen maker with a Heavy or Fire hit.
+-- Reactions (STATUS_COMBOS): the Storm Cloud's rain and lightning alone, or a Frozen maker with a Heavy, Fire or
+-- Shock hit.
 local REACTIONS = {
 	{ { "RainCloud" } },
 	{
 		{ "FrostGargoyle" },
 		{
+			"LightningSpire",
 			"SpringPad",
 			"BatteringRam",
 			"StoneCrusher",
@@ -5177,6 +5188,11 @@ Config.STATUS_COMBOS = {
 	-- Also knocks off the outermost armor piece (ArmorRules.knockOff).
 	{ displayName = "Shatter", status = "Frozen", element = "Heavy", damage = 80, knocksArmor = true },
 	{ displayName = "Thaw Burst", status = "Frozen", element = "Fire", damage = 50, apply = "Wet" },
+	-- The next two make every level 3 pick react with every level 4 pick (user 2026-11-13). Shock through the
+	-- ice: ends Frozen. After Electrocuted, so a Wet and Frozen enemy is stunned.
+	{ displayName = "Frost Crack", status = "Frozen", element = "Shock", damage = 60 },
+	-- Fire on the soaked: a light burn that Wet doesn't put out. After Thaw Burst, the bigger one.
+	{ displayName = "Steam Burst", status = "Wet", element = "Fire", damage = 30, apply = "Scalded" },
 } :: { Types.StatusCombo }
 
 -- Seconds between status ticks (expiry and damage over time).
