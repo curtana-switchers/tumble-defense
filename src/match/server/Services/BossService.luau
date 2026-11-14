@@ -98,6 +98,8 @@ local bosses: { [Folder]: Boss } = {}
 local logs: { Log } = {}
 local boulders: { Boulder } = {}
 local nextTick = 0
+-- Told each log as it reaches its lane's end, with the players it hurt (the tutorial's dodge lesson).
+local logListener: ((hit: { [Player]: true }) -> ())? = nil
 -- Aiming sight lines and the log's lane stop at the arena (set in `start`).
 local sightParams = RaycastParams.new()
 sightParams.FilterType = Enum.RaycastFilterType.Include
@@ -308,7 +310,8 @@ local function turn(boss: Boss, time: number)
 	local busy = EnemyService.isStunned(instance) or EnemyService.isOffPath(instance)
 	local windUp = boss.windUp
 	if windUp then
-		if busy then
+		-- A scripted boss's wind-ups go through whatever hits it (the tutorial's set pieces).
+		if busy and not boss.scripted then
 			interrupt(boss, time)
 		elseif time >= windUp.releaseAt then
 			boss.windUp = nil
@@ -385,6 +388,9 @@ local function stepLogs(time: number, previous: number)
 		end
 		if after >= log.length then
 			table.remove(logs, i)
+			if logListener then
+				logListener(log.players)
+			end
 		end
 	end
 end
@@ -466,7 +472,8 @@ function BossService.spawn(id: Types.BossId, size: Types.BossSize): Folder
 	return spawnPhase(id, size, Config.BOSSES[id].kind, false)
 end
 
--- `on`: boss `instance` picks no attacks of its own from now on, only `force`d ones (the tutorial's hook).
+-- `on`: boss `instance` picks no attacks of its own from now on, only `force`d ones, and nothing interrupts their
+-- wind-ups (the tutorial's set pieces: the hook's slams, the boss beat's logs).
 function BossService.script(instance: Folder, on: boolean)
 	local boss = bosses[instance]
 	if boss then
@@ -481,6 +488,11 @@ function BossService.force(instance: Folder, attack: Types.BossAttack)
 	if boss then
 		boss.forced = attack
 	end
+end
+
+-- Sets the one listener told each log as it reaches its lane's end, with the players it hurt (nil: none).
+function BossService.onLogDone(listener: ((hit: { [Player]: true }) -> ())?)
+	logListener = listener
 end
 
 -- Drops every boss, log and boulder (the match is over).

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local BossService = require(script.Parent.BossService)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
@@ -67,6 +68,14 @@ local shotAt = 0
 local shotEnemy: Types.EnemyKind? = nil
 -- Watches (Watch): each gives the first event that matches it slow motion and its card (if any), once.
 local watches: { Call } = {}
+-- The dodge lesson (LogLesson): what drives the troll's logs, whether a forced one is on its way and since when
+-- (os.clock()), when the next may come, and whether one missed the player (dodged). `logSeen`: the troll came.
+local logLoop: RBXScriptConnection? = nil
+local logPending = false
+local logForcedAt = 0
+local logNextAt = 0
+local logDodged = false
+local logSeen = false
 -- Running counts for the fight lessons (TutorialRules.Step `lesson`): `hits:<UserId>` a player's weapon hits on
 -- enemies, `pit:<UserId>` their weapon knocks into a pit, `pit:<form>` a trap form's, `combo` reactions.
 local tally: { [string]: number } = {}
@@ -142,6 +151,8 @@ end
 local NOWHERE = Vector3.new(0, -10000, 0)
 -- Studs past the Brawl Lure's stop distance an enemy still counts as standing at the player (an attack's reach).
 local BRAWL_SLACK = 2.5
+-- Seconds between the dodge lesson's looks at the troll (LogLesson).
+local LOG_CHECK = 0.2
 -- Damage that defeats anything (Unstick).
 local STUCK_DAMAGE = 1e9
 
@@ -265,6 +276,25 @@ TutorialActions.checks = {
 	-- `count` of the player's weapon hits on an enemy wearing armor.
 	Sparked = function(player, call, memo)
 		return counted(memo, `armor:{player.UserId}`) >= (call.count or 1)
+	end,
+	-- The troll is winding up (or has rolled) a forced log at the player (LogLesson), or the dodge is done.
+	LogUp = function()
+		return logPending or logDodged
+	end,
+	-- A forced log rolled past without hitting the player; or the troll is gone without one (nothing left to dodge).
+	Dodged = function()
+		if logDodged then
+			return true
+		end
+		if not logSeen then
+			return false
+		end
+		for _, body in EnemyService.snapshot() do
+			if body.instance:GetAttribute(EnemyRules.ATTR.Boss) ~= nil then
+				return false
+			end
+		end
+		return true
 	end,
 	-- A `short` step's placement was tried and refused for coins (RequestTutorial Short).
 	Tried = function(_player, _call, memo)
@@ -507,6 +537,70 @@ TutorialActions.runs = {
 	Unwatch = function()
 		table.clear(watches)
 	end,
+	-- Bosses spawned from now on walk the long way (EnemyService.setBossesSmash): the Barricade line holds.
+	BossWalks = function()
+		EnemyService.setBossesSmash(false)
+	end,
+	-- The dodge lesson (Config.TUTORIAL_MATCH.boss): the troll only rolls logs (BossService.script); once it is
+	-- within `logRange` studs of the player it winds one up at them (BossService.force; slow motion as the red lane
+	-- shows), again `retry` seconds after one that hit them, until one misses them. LogStop ends it.
+	LogLesson = function(player)
+		if logLoop then
+			logLoop:Disconnect()
+		end
+		local boss = Config.TUTORIAL_MATCH.boss
+		local scripted: { [Folder]: true } = {}
+		local slowed = false
+		local checkedAt = 0
+		logPending, logDodged, logSeen, logNextAt = false, false, false, 0
+		logLoop = RunService.Heartbeat:Connect(function()
+			local now = os.clock()
+			if now - checkedAt < LOG_CHECK then
+				return
+			end
+			checkedAt = now
+			local troll = nil
+			for _, body in EnemyService.snapshot() do
+				if body.instance:GetAttribute(EnemyRules.ATTR.Boss) ~= nil then
+					troll = body
+					break
+				end
+			end
+			if not troll then
+				return
+			end
+			logSeen = true
+			if not scripted[troll.instance] then
+				scripted[troll.instance] = true
+				BossService.script(troll.instance, true)
+			end
+			local winding = troll.instance:GetAttribute(EnemyRules.ATTR.BossAttack) == "LogRoll"
+			if winding and not slowed then
+				slowed = true
+				local slow = Config.TUTORIAL_MATCH.slow
+				MatchClock.slow(slow.scale, slow.seconds)
+			end
+			-- A wind-up that came to nothing (stunned or knocked out of it): free to try again.
+			if logPending and not winding and now - logForcedAt >= boss.stale then
+				logPending = false
+			end
+			local position = PlayerService.position(player)
+			if logDodged or logPending or now < logNextAt or not position then
+				return
+			end
+			local offset = troll.position - position
+			if Vector3.new(offset.X, 0, offset.Z).Magnitude <= boss.logRange then
+				BossService.force(troll.instance, "LogRoll")
+				logPending, logForcedAt, slowed = true, now, false
+			end
+		end)
+	end,
+	LogStop = function()
+		if logLoop then
+			logLoop:Disconnect()
+			logLoop = nil
+		end
+	end,
 	-- The player's coins set to exactly `coins` (the coins lesson: short of its form on purpose).
 	Purse = function(player, call)
 		local want = call.coins or 0
@@ -671,6 +765,19 @@ end
 function TutorialActions.start(given: Match)
 	match = given
 	TutorialHook.start(given)
+	-- The dodge lesson's log reached its lane's end: missed the player (dodged), or another after `retry`.
+	BossService.onLogDone(function(hit)
+		if not logLoop or not logPending then
+			return
+		end
+		logPending = false
+		local player = match.players()[1]
+		if player and hit[player] then
+			logNextAt = os.clock() + Config.TUTORIAL_MATCH.boss.retry
+		else
+			logDodged = true
+		end
+	end)
 	EnemyService.onWeaponHit(function(credit)
 		bump(`hits:{credit.userId}`)
 	end)

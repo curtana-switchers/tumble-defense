@@ -36,6 +36,7 @@ local RewardRules = require(ReplicatedStorage.Shared.RewardRules)
 local RewardsView = require(ReplicatedStorage.Shared.RewardsView)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
 local StatsView = require(script.Parent.StatsView)
+local TutorialWin = require(script.Parent.TutorialWin)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
@@ -364,7 +365,9 @@ function EndScreen.start()
 		local phase = state:GetAttribute(ATTR.Phase)
 		local result = state:GetAttribute(ATTR.Result)
 		local offer = phase == "BuyIn"
+		-- After the tutorial's win celebration (TutorialWin).
 		gui.Enabled = player:GetAttribute(ATTR.InMatch) == true
+			and not TutorialWin.showing()
 			and (offer or phase == "Ended" and (result == "Won" or result == "Lost" or result == "Surrendered"))
 		if not gui.Enabled then
 			return

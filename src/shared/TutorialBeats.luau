@@ -1,8 +1,7 @@
 --!strict
 -- The tutorial match's beat script (TutorialRules has the step shape; TutorialService runs it). The Hook, Basics,
--- Shop, Funnel, KillBox and Counters are the storyboard's (docs/tutorial-storyboard.md; TutorialHook,
--- Config.TUTORIAL_MATCH.hook, .basics, .shop, .funnel, .killBox and .counters); the last beat is provisional (wave 7)
--- until the boss beat's task rewrites it from the storyboard. Pure data.
+-- Shop, Funnel, KillBox, Counters and Boss are the storyboard's (docs/tutorial-storyboard.md; TutorialHook,
+-- Config.TUTORIAL_MATCH.hook, .basics, .shop, .funnel, .killBox, .counters and .boss). Pure data.
 local Config = require(script.Parent.Config)
 local TutorialRules = require(script.Parent.TutorialRules)
 
@@ -30,6 +29,7 @@ local HOOK = Config.TUTORIAL_MATCH.hook
 local FUNNEL = Config.TUTORIAL_MATCH.funnel
 local KILL_BOX = Config.TUTORIAL_MATCH.killBox
 local COUNTERS = Config.TUTORIAL_MATCH.counters
+local BOSS = Config.TUTORIAL_MATCH.boss
 -- The counters' icon cards: an Ogre barely moves for a knock; a hit grounds a flyer; hits go into armor first; rust
 -- breaks armor.
 local OGRE_CARD = TutorialRules.encodeCard({ "Big", "+", "Knockback", "=", "✗" })
@@ -413,26 +413,47 @@ TutorialBeats.BEATS = table.freeze({
 		},
 	},
 	{
-		-- Provisional (the boss beat's task adds the troll and the win): armored orcs the Rust Gargoyle rusts, the
-		-- first rusted armor gets slow motion and its card.
+		-- Boss and win (storyboard beat 6): the boss wave, announced in the build phase. Armored orcs come first (the
+		-- first rusted armor gets slow motion and its card), then the Siege Troll, the long way through the kill box:
+		-- the Barricade line holds. In the Hall it rolls a log at the player (slow motion as its red lane shows, the
+		-- Move glyph): step off the lane; another comes after one that hit, until one misses. It falls, the match is
+		-- won, and TutorialWin plays the celebration before the end screen.
 		id = "Boss",
 		steps = {
 			{
 				id = "Ready7",
 				live = { "Ready" },
+				hold = BOSS.stand,
 				setup = {
+					{ kind = "BossWalks" },
+					{ kind = "LogLesson" },
 					{ kind = "Watch", on = "Strike", form = "RustGargoyle", armored = true, card = RUST_CARD },
 				} :: { TutorialRules.Call },
 				check = { kind = "Ready" },
-				cue = { glyph = "Ready" },
+				cue = { glyph = "Ready", spot = BOSS.stand },
 			},
 			{
+				-- Free to move (no hold): the dodge needs it.
 				id = "Wave7",
 				live = { "Attack" },
-				check = { kind = "Cleared", wave = 7 },
+				check = { kind = "LogUp" },
 				fallback = { kind = "Unstick" },
 				after = STUCK,
-				cleanup = { { kind = "Unwatch" } },
+				cue = { glyph = "Attack", spot = BOSS.stand },
+			},
+			{
+				id = "Dodge",
+				live = { "Attack" },
+				check = { kind = "Dodged" },
+				cue = { glyph = "Move" },
+			},
+			{
+				id = "Win",
+				live = { "Attack" },
+				check = { kind = "Cleared", wave = BOSS.wave },
+				fallback = { kind = "Unstick" },
+				after = STUCK,
+				cleanup = { { kind = "LogStop" }, { kind = "Unwatch" } } :: { TutorialRules.Call },
 				cue = { glyph = "Attack" },
 			},
 		},

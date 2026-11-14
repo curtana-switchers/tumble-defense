@@ -52,7 +52,6 @@ Rebuild the tutorial match (DESIGN: Saved progression, Tutorial match). Goals fr
 
 Decided 2026-11-13 (user): a new code-built map, Tinker's Keep as a small flying island laid out for the beats (lanes sized as usual, roomy everywhere else); a rewrite as a beat script (the old TutorialRules/TutorialService/TutorialGuide go); a playable hook with one live button; the level pick pairs below.
 
-- [ ] Boss and win beat: a boss wave on the full kill box, the win, the emblem built up and shown.
 - [ ] Rewards and skip (data model change: ask first): the win pays like a first win (Cogs, account XP) and Tinker's Keep's emblem; what Skip banks now that it has no picks to give (today: level 2); replays (Tinker's Keep pad, the lost-run offer) pay nothing twice.
 - [ ] Lobby after the tutorial: the emblem on Tinker's Keep's pad, explained without text; the next map's pad pointed at; the Rewards tile pointed at the first few returns from a run.
 - [ ] Lobby tutorial (user 2026-11-13, to consider): a second, skippable tutorial for the lobby's menus (loadout, unlocks, rewards, daily goals), after the first; no text where possible.

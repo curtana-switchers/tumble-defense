@@ -3146,7 +3146,8 @@ Config.TUTORIAL_MATCH = table.freeze({
 	-- with exactly `purse` coins (short of it), the player tries to place it and is told to sell, sells their `sell`
 	-- trap, then places it on its ceiling tile (`crusher`). The Core Patch at the stall. Wave 6 at the `yard` spot in
 	-- the Core yard: an Ogre the Crusher flattens (slow motion), a Glider the player must ground with a hit, orcs in
-	-- `armor` the player must hit. Then the Rust Gargoyle on its wall tile at the Hall's west end (`gargoyle`).
+	-- `armor` the player must hit. Then the Rust Gargoyle on its ceiling tile over the lane at the Hall's west end
+	-- (`gargoyle`).
 	counters = {
 		stand = "Stand",
 		hp = 2,
@@ -3161,6 +3162,24 @@ Config.TUTORIAL_MATCH = table.freeze({
 		armorBack = 14,
 		-- Wave 6 walks (and flies) at this pace, not the tutorial's quick one, so the Glider is easy to hit as it passes.
 		pace = 0.8,
+	},
+	-- Boss and win (storyboard beat 6): wave `wave` brings boss `id` (Full), announced in the build phase before it
+	-- like any boss wave; it walks the long way through the kill box (it doesn't smash: the Barricade line holds),
+	-- with HP x`hp` on top of `toughness`. It only rolls logs (scripted): once it is within `logRange` studs (flat) of
+	-- the player it winds one up at them (slow motion, the Move glyph), and again `retry` seconds after one that hit
+	-- them, until one misses them (the dodge); a wind-up that comes to nothing frees it to try again after `stale`
+	-- seconds. On the win the end screen waits `show` seconds for the celebration (confetti, a trophy, Tinker's Keep's
+	-- emblem built up; TutorialWin).
+	boss = {
+		id = "SiegeTroll" :: Types.BossId,
+		wave = 7,
+		-- Where the player waits for the wave (the Hall's exit), free to move once it starts.
+		stand = "Stand",
+		hp = 0.25,
+		logRange = 32,
+		retry = 3,
+		stale = 6,
+		show = 6,
 	},
 	waves = {
 		-- Basics: 6 goblins down the Short-cut past the Arrow Tower.
@@ -3188,7 +3207,7 @@ Config.TUTORIAL_MATCH = table.freeze({
 			{ kind = "GliderGoblin", count = 1, interval = 0, delay = 5 },
 			{ kind = "Orc", count = 3, interval = 1.5, delay = 9, armor = { "Helmet", "Chestplate" } },
 		},
-		-- Provisional (the boss beat's task adds the troll): armored orcs the Rust Gargoyle rusts.
+		-- Boss: goblins and armored orcs the Rust Gargoyle rusts, then the Siege Troll (Config.TUTORIAL_MATCH.boss).
 		{
 			{ kind = "Goblin", count = 4, interval = 1 },
 			{ kind = "Orc", count = 3, interval = 1.5, delay = 3, armor = { "Helmet", "Chestplate" } },

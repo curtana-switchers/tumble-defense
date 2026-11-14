@@ -266,14 +266,21 @@ local function pickRun()
 	state:SetAttribute(ATTR.Stage, match.stage)
 end
 
--- The run's boss (the stage's, MatchRules.stageBoss), for its boss waves.
+-- The run's boss (the stage's, MatchRules.stageBoss; the tutorial's own), for its boss waves.
 local function bossAt(_wave: number): Types.BossId
+	if tutorialMode then
+		return Config.TUTORIAL_MATCH.boss.id
+	end
 	return MatchRules.stageBoss(match.setup.map, match.stage)
 end
 
--- The boss sizes this run allows: none in the tutorial match, else nil for all.
-local function bossSizes(): { Types.BossSize }?
-	return if tutorialMode then {} else nil
+-- The size of wave `wave`'s boss, or nil when it has none (BossRules.waveBoss; the tutorial's own,
+-- TutorialService.bossSize).
+local function waveBoss(wave: number): Types.BossSize?
+	if tutorialMode then
+		return TutorialService.bossSize(wave)
+	end
+	return BossRules.waveBoss(wave, #match.waves, nil)
 end
 
 -- The cards (Config.TUTORIAL_CARDS) for what wave `wave` brings in first this run; nil outside Survival runs, and
@@ -311,7 +318,7 @@ end
 local function prepareWave(wave: number)
 	PlayerService.healAll()
 	DefenseService.restore()
-	local size: Types.BossSize? = BossRules.waveBoss(wave, #match.waves, bossSizes())
+	local size: Types.BossSize? = waveBoss(wave)
 	state:SetAttribute(ATTR.BossNext, if size then BossRules.displayName(bossAt(wave), size) else nil)
 	state:SetAttribute(ATTR.TutorialNew, tutorialCards(wave))
 	state:SetAttribute(ATTR.BossNextMini, if size == "Mini" then true else nil)
@@ -374,7 +381,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 			player:SetAttribute(ATTR.Ready, false)
 		end
 		if not range and not tutorialMode then
-			local size: Types.BossSize? = BossRules.waveBoss(match.wave, #match.waves, bossSizes())
+			local size: Types.BossSize? = waveBoss(match.wave)
 			OfferService.onBuild(match.players, match.wave, size ~= nil)
 		end
 	elseif phase == "Combat" then
@@ -398,7 +405,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 			WaveRules.hpScale(stageWave(match.wave), players) * hp,
 			WaveRules.hpScale(match.wave, players, true) * bossHp
 		)
-		local size: Types.BossSize? = BossRules.waveBoss(match.wave, #match.waves, bossSizes())
+		local size: Types.BossSize? = waveBoss(match.wave)
 		if size then
 			local kind: Types.EnemyKind = Config.BOSSES[bossAt(match.wave)].kind
 			match.spawns = WaveRules.withBoss(match.spawns, kind, size, Config.BOSS_SPAWN_DELAY)
@@ -735,10 +742,10 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	end
 	setVote(0)
 	local offered = state:GetAttribute(ATTR.NextStage) ~= nil or state:GetAttribute(EndlessRules.ATTR.Offer) ~= nil
-	setPhase(
-		"Ended",
-		if travel then Config.ENDLESS.pause elseif result and not offered then Config.END_SCREEN_DURATION else 0
-	)
+	-- The tutorial's win celebration (TutorialWin) comes before the end screen's own time.
+	local shown = Config.END_SCREEN_DURATION
+		+ (if tutorialMode and result == "Won" then Config.TUTORIAL_MATCH.boss.show else 0)
+	setPhase("Ended", if travel then Config.ENDLESS.pause elseif result and not offered then shown else 0)
 	if travel then
 		task.delay(Config.ENDLESS.pause, sendLeg, travel)
 		return
@@ -746,7 +753,7 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	if not result or offered then
 		return
 	end
-	task.delay(Config.END_SCREEN_DURATION, returnToLobby)
+	task.delay(shown, returnToLobby)
 end
 
 -- Sends the team to a new match on the same map at stage `stage` (the end screen's next stage), with the

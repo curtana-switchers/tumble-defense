@@ -251,6 +251,8 @@ local hpScale = 1
 local pace = 1
 -- Every enemy attack's damage x this (`setHitScale`: the tutorial's gentler fights).
 local hitScale = 1
+-- Whether bosses spawned from now on smash (`setBossesSmash`: the tutorial's last troll walks the long way).
+local bossesSmash = true
 -- Picks a new enemy's lane (its sideways offset) from its route and the widest lane it may take, or nil: a random one
 -- (`setLanePick`: the tutorial's wave over the Spring Pad).
 local lanePick: ((route: Types.EnemyPath, widest: number) -> number)? = nil
@@ -707,6 +709,10 @@ function EnemyService.spawnBoss(
 	at: { spawn: number?, position: Vector3 }?
 ): Folder
 	local stats = BossRules.stats(kind, size)
+	if stats.smash and not bossesSmash then
+		stats = table.clone(stats)
+		stats.smash = nil
+	end
 	local route: number?, distance = nil, 0
 	if at then
 		route, distance = spotNear(at.spawn, at.position, stats.smash)
@@ -2345,6 +2351,12 @@ end
 -- the first spawn.
 function EnemyService.setPace(scale: number)
 	pace = scale
+end
+
+-- `on` false: bosses spawned from now on don't smash (no smash routes through Barricades, no bashing walls in the
+-- way); they walk the routes ordinary enemies take.
+function EnemyService.setBossesSmash(on: boolean)
+	bossesSmash = on
 end
 
 -- Multiplies every enemy attack's damage (on players and defenses) by `scale` from now on.

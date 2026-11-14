@@ -441,7 +441,13 @@ function TutorialService.waveOf(wave: number): (Types.Wave, number, number)
 	local tutorial = Config.TUTORIAL_MATCH
 	local hp = toughness
 		* (if wave == 2 then tutorial.funnel.hp elseif wave == 5 then tutorial.counters.hp else tutorial.gentle.hp)
-	return Config.TUTORIAL_MATCH.waves[wave] or {}, hp, toughness
+	return Config.TUTORIAL_MATCH.waves[wave] or {}, hp, toughness * tutorial.boss.hp
+end
+
+-- The size of wave `wave`'s boss (Config.TUTORIAL_MATCH.boss: the last wave's troll), or nil for none; the hook
+-- sends its own (TutorialHook).
+function TutorialService.bossSize(wave: number): Types.BossSize?
+	return if wave == Config.TUTORIAL_MATCH.boss.wave and not TutorialHook.running() then "Full" else nil
 end
 
 -- Wave `wave`'s walking pace (EnemyService.setPace): the hook's horde at the usual `pace`, the basics' wave 1,
