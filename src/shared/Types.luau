@@ -1006,10 +1006,12 @@ export type WaveGroup = {
 -- One combat phase. Its groups spawn side by side.
 export type Wave = { WaveGroup }
 
--- One account level's new player hints (Config.NEW_PLAYER_HINTS).
-export type TutorialHint = { wave: number, phase: MatchPhase, icon: string, text: string }
+-- One account level's new player hints (Config.NEW_PLAYER_HINTS). `only`: just for players who never won the
+-- tutorial (Skipped) or just for those who did (Taught); everyone without it.
+export type HintAudience = "Skipped" | "Taught"
+export type TutorialHint = { wave: number, phase: MatchPhase, icon: string, text: string, only: HintAudience? }
 export type NewPlayerHints = { hints: { TutorialHint } }
-export type TutorialCard = { icon: string, text: string }
+export type TutorialCard = { icon: string, text: string, only: HintAudience? }
 
 -- One enemy due `at` seconds after the combat phase starts. See WaveRules.
 export type WaveSpawn = {

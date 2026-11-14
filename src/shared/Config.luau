@@ -2844,15 +2844,53 @@ Config.ACCOUNT_LEVEL = table.freeze({
 -- New player hints (DESIGN: New player hints; user 2026-11-04; 0.7.16.0 kept only what the tutorial doesn't teach):
 -- below account level ACCOUNT_LEVEL.earlyLevels each player sees their own level's `hints`, each in the build,
 -- combat or perk phase of wave `wave`, in order (TutorialHints). The tutorial's win or Skip leaves a player at
--- level 2, so their first run starts there.
+-- level 2, so their first run starts there. A hint `only` "Skipped" is the tutorial's own lesson, for players who
+-- never won it (user 2026-11-14); one `only` "Taught" builds on the tutorial, for those who did.
 Config.NEW_PLAYER_HINTS = table.freeze({
 	[2] = {
 		hints = {
 			{
 				wave = 1,
 				phase = "Build",
+				icon = "Place",
+				text = "Pick a trap below, then place it beside the path",
+				only = "Skipped",
+			},
+			{
+				wave = 1,
+				phase = "Build",
+				icon = "Core",
+				text = "Enemies walk to your Core: the run is lost if it breaks",
+				only = "Skipped",
+			},
+			{
+				wave = 1,
+				phase = "Build",
+				icon = "Clock",
+				text = "Done building? Press Ready to start the wave",
+				only = "Skipped",
+			},
+			{
+				wave = 1,
+				phase = "Build",
 				icon = "Combo",
 				text = "Other status pairs set off combos too: try new trap pairs",
+				only = "Taught",
+			},
+			{
+				wave = 1,
+				phase = "Combat",
+				icon = "Knockback",
+				text = "Hit enemies with your weapon to knock them back",
+				only = "Skipped",
+			},
+			{ wave = 1, phase = "Perk", icon = "Boon", text = "Pick a perk: it lasts the whole run", only = "Skipped" },
+			{
+				wave = 2,
+				phase = "Build",
+				icon = "Coin",
+				text = "Kills pay coins: spend them on more traps",
+				only = "Skipped",
 			},
 			{
 				wave = 2,
@@ -2860,7 +2898,28 @@ Config.NEW_PLAYER_HINTS = table.freeze({
 				icon = "Trap",
 				text = "The shop stall rents traps you don't own: one goes in a slot for the run",
 			},
+			{
+				wave = 3,
+				phase = "Build",
+				icon = "Upgrade",
+				text = "Select a trap you placed to upgrade or sell it",
+				only = "Skipped",
+			},
 			{ wave = 3, phase = "Build", icon = "Dice", text = "Nothing you like in the shop? Reroll it for coins" },
+			{
+				wave = 4,
+				phase = "Build",
+				icon = "Barricade",
+				text = "Barricades turn the path: make enemies walk past your traps",
+				only = "Skipped",
+			},
+			{
+				wave = 5,
+				phase = "Build",
+				icon = "Pit",
+				text = "Knock enemies into pits and walls for big damage",
+				only = "Skipped",
+			},
 		},
 	},
 	[3] = {
@@ -2868,10 +2927,31 @@ Config.NEW_PLAYER_HINTS = table.freeze({
 			{
 				wave = 1,
 				phase = "Build",
+				icon = "Combo",
+				text = "Two statuses together set off a combo: Wet + Shock, Wet + Ice",
+				only = "Skipped",
+			},
+			{
+				wave = 1,
+				phase = "Build",
 				icon = "Tier",
 				text = "Upgrade your best traps instead of spreading coins thin",
 			},
 			{ wave = 1, phase = "Perk", icon = "Synergy", text = "Perks that match your traps and weapon count most" },
+			{
+				wave = 2,
+				phase = "Build",
+				icon = "Rusted",
+				text = "Heavy hits and Rusted enemies break armor fast",
+				only = "Skipped",
+			},
+			{
+				wave = 3,
+				phase = "Build",
+				icon = "Trophy",
+				text = "Clear a map to earn its emblem and open the next one",
+				only = "Skipped",
+			},
 		},
 	},
 	[4] = {
@@ -2886,9 +2966,16 @@ Config.NEW_PLAYER_HINTS = table.freeze({
 	},
 } :: { [number]: Types.NewPlayerHints })
 -- The cards for things a run brings in: the build phase before the wave a thing first comes in (WaveRules.firstSeen),
--- players below ACCOUNT_LEVEL.earlyLevels see its card (TutorialHints): an Icons kind and a short line. None for what
--- the tutorial teaches (Ogres, armor, Glider Goblins).
+-- players below ACCOUNT_LEVEL.earlyLevels see its card (TutorialHints): an Icons kind and a short line. What the
+-- tutorial teaches (Ogres, armor, Glider Goblins) only for players who never won it (`only`, as NEW_PLAYER_HINTS).
 Config.TUTORIAL_CARDS = table.freeze({
+	Ogre = { icon = "Big", text = "New: Ogres · big, tough and hard to knock", only = "Skipped" },
+	Helmet = { icon = "Armor", text = "New: armor · takes hits before the enemy does", only = "Skipped" },
+	GliderGoblin = {
+		icon = "Flying",
+		text = "New: Glider Goblins · they fly over Barricades. Hit one to ground it",
+		only = "Skipped",
+	},
 	GoblinArcher = { icon = "Ranged", text = "New: Goblin Archers · they shoot you from afar" },
 	Shield = { icon = "Armor", text = "New: shields and chestplates · more armor to break" },
 	Swift = { icon = "Aura", text = "New: auras · they help the enemies near them, so kill them first" },

@@ -81,6 +81,11 @@ function EmblemRules.entry(progress: Progress, map: string): Entry
 	return progress[map] or { cleared = 0, solo = 0 }
 end
 
+-- Whether `progress` holds the tutorial's emblem: its player won the tutorial (a skipper hasn't).
+function EmblemRules.wonTutorial(progress: Progress): boolean
+	return EmblemRules.entry(progress, EmblemRules.TUTORIAL).cleared >= EmblemRules.TUTORIAL_STAGE
+end
+
 -- Whether `progress` opens `map`: a test map, the first campaign map, one whose previous map was cleared on stage
 -- Config.EMBLEMS.open or higher, or one already cleared (it stays open when a new map joins the order before it, as
 -- Millbrook Farm did in 0.6.9.0).

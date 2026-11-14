@@ -1,7 +1,8 @@
 --!strict
 -- New player hints (DESIGN: New player hints, Config.NEW_PLAYER_HINTS): below account level
 -- ACCOUNT_LEVEL.earlyLevels the player sees their own level's hints, one at a time, each when its wave and phase come
--- up, for SHOW_TIME or until tapped. In a build phase the cards for what the coming wave brings in first
+-- up, for SHOW_TIME or until tapped; a hint or card `only` for Skipped or Taught players goes by whether they hold the
+-- tutorial's emblem (EmblemRules.wonTutorial). In a build phase the cards for what the coming wave brings in first
 -- (MatchRules.ATTR.TutorialNew, Config.TUTORIAL_CARDS) go first, for those players too; tapping a card opens the Codex. A phase change drops what is left of the last
 -- phase's hints. Not in the range, nor the tutorial match (TutorialGuide). Hidden (time paused) while a menu is open. They show just over the
 -- loadout bar's stack, clear of its text (BuildController.barTop; at the top they were in the way: user 2026-11-11),
@@ -15,12 +16,14 @@ local BuildController = require(script.Parent.BuildController)
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local CodexMenu = require(ReplicatedStorage.Shared.CodexMenu)
 local Config = require(ReplicatedStorage.Shared.Config)
+local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PerkMenu = require(script.Parent.PerkMenu)
 local SettingsMenu = require(ReplicatedStorage.Shared.SettingsMenu)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
+local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local ATTR = MatchRules.ATTR
@@ -118,6 +121,21 @@ function TutorialHints.start()
 		return if typeof(xp) == "number" then AccountRules.level(xp) else nil
 	end
 
+	-- Who the player is to `only` hints and cards: Taught once they won the tutorial (its emblem), else Skipped; nil
+	-- while their profile loads.
+	local function audience(): Types.HintAudience?
+		local progress = player:GetAttribute(EmblemRules.ATTR)
+		if progress == nil then
+			return nil
+		end
+		return if EmblemRules.wonTutorial(EmblemRules.decode(progress)) then "Taught" else "Skipped"
+	end
+
+	-- Whether a hint or card `only` for some players is for this one (never while the profile loads).
+	local function forMe(only: Types.HintAudience?): boolean
+		return only == nil or only == audience()
+	end
+
 	-- The cards for what the coming wave brings in, below account level ACCOUNT_LEVEL.earlyLevels.
 	local function pushCards()
 		local ids = state:GetAttribute(ATTR.TutorialNew)
@@ -130,7 +148,7 @@ function TutorialHints.start()
 		for _, id in string.split(ids, ",") do
 			local card = Config.TUTORIAL_CARDS[id]
 			local key = `card:{id}`
-			if card and not queued[key] then
+			if card and forMe(card.only) and not queued[key] then
 				queued[key] = true
 				table.insert(queue, at, { key = key, icon = card.icon, text = card.text, codex = true })
 				at += 1
@@ -147,7 +165,7 @@ function TutorialHints.start()
 			return
 		end
 		for index, hint in run.hints do
-			if hint.wave == wave and hint.phase == now then
+			if hint.wave == wave and hint.phase == now and forMe(hint.only) then
 				push({ key = `{at}:{index}:{wave}`, icon = hint.icon, text = hint.text, codex = false })
 			end
 		end
@@ -175,10 +193,12 @@ function TutorialHints.start()
 	state:GetAttributeChangedSignal(ATTR.Phase):Connect(onPhase)
 	state:GetAttributeChangedSignal(ATTR.Wave):Connect(onPhase)
 	state:GetAttributeChangedSignal(ATTR.TutorialNew):Connect(pushCards)
-	player:GetAttributeChangedSignal(AccountRules.ATTR.Xp):Connect(function()
-		pushCards()
-		pushHints()
-	end)
+	for _, attribute in { AccountRules.ATTR.Xp, EmblemRules.ATTR } do
+		player:GetAttributeChangedSignal(attribute):Connect(function()
+			pushCards()
+			pushHints()
+		end)
+	end
 	onPhase()
 
 	tap.Activated:Connect(function()
