@@ -430,6 +430,7 @@ function TutorialGuide.start()
 	local glyphSpec: GlyphSpec? = nil
 	-- The button the glyph points at, and when to look for it again (at once when the glyph changes: a new step).
 	local button: GuiObject? = nil
+	local barSlot: GuiObject? = nil
 	local nextFind = 0
 	-- Frames to keep a rebuilt glyph hidden: its new contents aren't laid out on the first (playtest 2026-11-13: the
 	-- hand flashed off its slot as the Place step began).
@@ -860,6 +861,9 @@ function TutorialGuide.start()
 			nextFind = clock + FIND_EVERY
 			local root = if spec and spec.screen then playerGui:FindFirstChild(spec.screen) else playerGui
 			button = if glyphButton and root then findVisible(root, glyphButton) else nil
+			-- The build bar's first slot: the thumbstick stays above the bar (playtest 2026-11-13).
+			local build = playerGui:FindFirstChild(BUILD_SCREEN)
+			barSlot = if knob and build then findVisible(build, "Slot1") else nil
 		end
 		-- Hidden while a menu covers the screen (unless its input is in one), and while a button it looks for in its
 		-- own screen (a slot) is missing; others without their button (PC: no thumbstick) sit low in the middle.
@@ -882,6 +886,12 @@ function TutorialGuide.start()
 					then topMiddle(button) + Vector2.new(0, button.AbsoluteSize.Y / 2)
 					else Vector2.new(view.X * STICK.home.X, view.Y * STICK.home.Y)
 				at = home + Vector2.new(0, STICK.ring / 2 * scale * grow)
+				-- Its bottom a GAP over the build bar's panel (the slots' parent), wherever the thumbstick area is.
+				local slot = barSlot
+				local panel = slot and slot.Parent
+				if panel and panel:IsA("GuiObject") then
+					at = Vector2.new(at.X, math.min(at.Y, topMiddle(panel).Y - Ui.GAP * scale))
+				end
 				tap = 0
 			end
 			glyph.Position = UDim2.fromOffset(at.X, at.Y + tap * scale)
