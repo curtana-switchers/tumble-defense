@@ -6,7 +6,8 @@
 -- in its `metal` (bronze for stages 1-3, silver 4-6, gold 7-9) with `swords` pieces (1 the shield alone, 2 an
 -- upright sword behind it, 3 two crossed swords), and the last stage adds a laurel wreath and a gem (`laurel`). The
 -- first campaign map is open; a stage 1 clear opens the next map, and a map opens on stage 1, each clear opening the
--- next stage. Test maps are always open with every stage and earn nothing. The server (Common.MapProgress) saves it
+-- next stage. Test maps are always open with every stage and earn nothing, but for the tutorial's (TUTORIAL): winning
+-- the tutorial earns its stage 1 emblem and crown once. The server (Common.MapProgress) saves it
 -- in the profile's `maps` and mirrors it to the player attribute ATTR (`encode`).
 local Config = require(script.Parent.Config)
 local MapRules = require(script.Parent.MapRules)
@@ -19,6 +20,11 @@ export type Piece = { kind: "Tier" | "Crown", level: number }
 local EmblemRules = {}
 
 EmblemRules.ATTR = "MapProgress"
+-- The tutorial's map (Tinker's Keep, a test map otherwise: user 2026-11-14) and the one stage its win stands for:
+-- progress may hold its entry (the tutorial's emblem, earned once by winning it), outside the campaign's unlock order
+-- and totals.
+EmblemRules.TUTORIAL = Config.TUTORIAL_MATCH.map
+EmblemRules.TUTORIAL_STAGE = 1
 -- The metals (EmblemRules.metal) for icons and words, stages per metal, and the last stage's name.
 EmblemRules.METALS = table.freeze({ "Bronze", "Silver", "Gold" })
 EmblemRules.PER_METAL = 3
@@ -120,11 +126,21 @@ function EmblemRules.endlessOpen(progress: Progress, map: string): boolean
 	return info ~= nil and not info.test and EmblemRules.entry(progress, map).cleared >= #Config.STAGES
 end
 
+-- The highest stage `map` can hold in progress: every stage on a campaign map, TUTORIAL_STAGE on the tutorial's,
+-- 0 on any other.
+local function topStage(map: string): number
+	if campaignIndex(map) then
+		return #Config.STAGES
+	end
+	return if map == EmblemRules.TUTORIAL then EmblemRules.TUTORIAL_STAGE else 0
+end
+
 -- Records a clear of `map` on stage `stage`, `solo` when one player played it, into `progress`. Returns the new
--- pieces (nothing for a test map or an unknown one): one per stage newly cleared, and one per stage newly cleared solo.
+-- pieces (nothing for a test map or an unknown one, but the tutorial's on its stage): one per stage newly cleared,
+-- and one per stage newly cleared solo.
 function EmblemRules.earn(progress: Progress, map: string, stage: number, solo: boolean): { Piece }
 	local pieces: { Piece } = {}
-	if not campaignIndex(map) or stage < 1 or stage > #Config.STAGES or stage ~= math.floor(stage) then
+	if stage < 1 or stage > topStage(map) or stage ~= math.floor(stage) then
 		return pieces
 	end
 	local entry = table.clone(EmblemRules.entry(progress, map))
@@ -156,7 +172,10 @@ end
 -- cleared solo, and every map's cleared stages added up. Achievements read them (AchievementRules).
 function EmblemRules.totals(progress: unknown): (number, number, number)
 	local top, solo, stages = 0, 0, 0
-	for _, entry in EmblemRules.clean(progress) do
+	for map, entry in EmblemRules.clean(progress) do
+		if map == EmblemRules.TUTORIAL then
+			continue
+		end
 		top = math.max(top, entry.cleared)
 		solo = math.max(solo, entry.solo)
 		stages += entry.cleared
@@ -174,16 +193,16 @@ function EmblemRules.stagesLeft(progress: Progress): number
 	return left
 end
 
--- `progress` cleaned of anything malformed: known campaign maps only, levels whole and in range, solo never past
--- cleared.
+-- `progress` cleaned of anything malformed: known campaign maps (and the tutorial's) only, levels whole and in range,
+-- solo never past cleared.
 function EmblemRules.clean(progress: unknown): Progress
 	local result: Progress = {}
 	if type(progress) ~= "table" then
 		return result
 	end
-	local top = #Config.STAGES
 	for map, entry in progress :: { [any]: any } do
-		if type(map) == "string" and campaignIndex(map) and type(entry) == "table" then
+		local top = if type(map) == "string" then topStage(map) else 0
+		if top > 0 and type(entry) == "table" then
 			local cleared = if type(entry.cleared) == "number" then math.clamp(math.floor(entry.cleared), 0, top) else 0
 			local solo = if type(entry.solo) == "number" then math.clamp(math.floor(entry.solo), 0, cleared) else 0
 			if cleared > 0 then

@@ -11,7 +11,8 @@
 -- after combat began), each bank topping the run up to its whole XP times the multiplier, so an XP Boost bought on
 -- the end screen (XpBoosts.onGranted) banks the rest of the ended run into the inbox. At
 -- the end each player gets the rented forms they may keep (BoostRules.ATTR.KeepIt, Common.KeepIt). A won full run
--- (not a tutorial one) earns each player its map's emblem pieces (Common.MapProgress), their one-off Cogs banked
+-- (not a tutorial one; the tutorial's first win earns Tinker's Keep's, `finish`) earns each player its map's emblem
+-- pieces (Common.MapProgress), their one-off Cogs banked
 -- with the run's and named in the player attribute EMBLEM_ATTR for the end screen; every full run's numbers go to
 -- its map and stage's "Maps" leaderboards (Leaderboards.submitRun). A Weekly Challenge run (`start`'s `week`) earns no
 -- emblems and goes on the week's board instead (Leaderboards.submitChallenge, solo or team); a player's first win of
@@ -90,7 +91,8 @@ local bonusXp: { [number]: number } = {}
 -- Stages each player's won run cleared for the first time (the `newStages` counter), by UserId.
 local newStages: { [number]: number } = {}
 local enabled = false
--- The tutorial match (DESIGN: Tutorial match): it only teaches, so nothing banks but its level 2 lesson (`levelNow`).
+-- The tutorial match (DESIGN: Tutorial match): nothing banks as it goes; a Skip banks its level 2 (`levelNow`) and
+-- its first win pays like a first win, once (`finish`).
 local tutorial = false
 -- A Weekly Challenge run's week (nil off one).
 local challengeWeek: number? = nil
@@ -327,6 +329,22 @@ end
 function ProgressService.finish(players: { Player }, won: boolean, run: Run?)
 	for _, player in players do
 		local week = run and run.challenge
+		if tutorial then
+			-- The tutorial pays like a first win, once (user 2026-11-14): its first win earns Tinker's Keep's
+			-- emblem (EmblemRules.TUTORIAL) and banks the run's account XP and Cogs with the emblem's; a replay,
+			-- the emblem already earned, banks nothing.
+			local pieces: { EmblemRules.Piece } = if enabled and won
+				then MapProgress.earn(player, EmblemRules.TUTORIAL, EmblemRules.TUTORIAL_STAGE, true)
+				else {}
+			if #pieces > 0 then
+				emblemCogs[player.UserId] = EmblemRules.bonus(pieces)
+				player:SetAttribute(ProgressService.EMBLEM_ATTR, EmblemRules.describe(pieces))
+				intoInbox(player, function()
+					return {}, bankAccount(player, true)
+				end)
+			end
+			continue
+		end
 		if enabled and run and run.endless then
 			Leaderboards.submitEndless(player, not run.solo, run.endless)
 		elseif enabled and run and week then
@@ -373,7 +391,8 @@ function ProgressService.endlessBoard(players: { Player }, waves: number, solo: 
 	end
 end
 
--- `range`: the test range (nothing banks); `teaching`: the tutorial match (only `levelNow` banks); `week`: a Weekly
+-- `range`: the test range (nothing banks); `teaching`: the tutorial match (only `levelNow` and its first win bank);
+-- `week`: a Weekly
 -- Challenge run's week. Call once.
 function ProgressService.start(range: boolean, teaching: boolean?, week: number?)
 	enabled = not range
