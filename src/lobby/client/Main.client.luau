@@ -14,6 +14,7 @@ script.Parent:WaitForChild("SeasonMenu")
 script.Parent:WaitForChild("StatsMenu")
 script.Parent:WaitForChild("LobbyCamera")
 script.Parent:WaitForChild("JoiningNotice")
+script.Parent:WaitForChild("LobbyGuide")
 
 local AchievementToasts = require(ReplicatedStorage.Shared.AchievementToasts)
 local AdAvailability = require(ReplicatedStorage.Shared.AdAvailability)
@@ -23,6 +24,7 @@ local Binder = require(ReplicatedStorage.Shared.Binder)
 local DailyToasts = require(ReplicatedStorage.Shared.DailyToasts)
 local Elevator = require(ReplicatedStorage.Shared.Elevator)
 local EmoteWheel = require(ReplicatedStorage.Shared.EmoteWheel)
+local LobbyGuide = require(script.Parent.LobbyGuide)
 local LobbyHud = require(script.Parent.LobbyHud)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local Music = require(ReplicatedStorage.Shared.Music)
@@ -54,6 +56,7 @@ LoadoutMenu.start({
 })
 AdAvailability.start()
 LobbyHud.start()
+LobbyGuide.start()
 -- The party card has buttons: the cursor is free while it shows.
 local partyShown = false
 PartyCard.start(function(hidden)

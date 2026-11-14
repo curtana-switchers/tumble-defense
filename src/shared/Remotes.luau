@@ -129,7 +129,8 @@ Remotes.NAMES = table.freeze({
 	-- (action, index) Lobby, Loadout Presets pass owners: Save the current loadout as preset `index`, or Load it
 	-- (PresetRules).
 	"RequestPreset",
-	-- (tile) Lobby: the player opened lobby tile `tile` (BadgeRules.TILES); its badge clears (saved).
+	-- (tile) Lobby: the player opened lobby tile `tile` (BadgeRules.TILES); its badge clears (saved). Or a lobby
+	-- guide cue is done (a BadgeRules.GUIDE key).
 	"RequestMarkSeen",
 	-- (tool) Test builds, testers only (TestRules): use Test panel tool `tool` (a TestRules.TOOLS id or WIPE).
 	"RequestTestTool",

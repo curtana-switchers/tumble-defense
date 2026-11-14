@@ -1,11 +1,12 @@
 --!strict
 -- What each lobby tile showed when the player last opened it (profile `seen`, BadgeRules), mirrored in the player
 -- attribute BadgeRules.ATTR.Seen, with their run count in ATTR.Runs, when the profile loads and after each change.
--- RequestMarkSeen saves a tile's current value (its badge clears).
+-- RequestMarkSeen saves a tile's current value (its badge clears), or a lobby guide key's (BadgeRules.GUIDE).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local BadgeRules = require(ReplicatedStorage.Shared.BadgeRules)
+local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local Profiles = require(script.Parent.Profiles)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 local RemoteService = require(script.Parent.RemoteService)
@@ -22,16 +23,25 @@ end
 
 local function state(data: ProfileSchema.Data): BadgeRules.State
 	local level = AccountRules.level(data.accountXp)
-	return { level = level, earned = #data.achievements, day = data.daily.day, runs = data.runs }
+	local maps = EmblemRules.clean(data.maps)
+	local _, open = EmblemRules.nextMap(maps)
+	return {
+		level = level,
+		earned = #data.achievements,
+		day = data.daily.day,
+		runs = data.runs,
+		keep = EmblemRules.entry(maps, EmblemRules.TUTORIAL).cleared,
+		open = open,
+	}
 end
 
 -- Call once, after Profiles.start (lobby only).
 function Seen.start()
 	Profiles.onLoaded(mirror)
-	RemoteService.listen("RequestMarkSeen", { Validate.oneOf(BadgeRules.TILES) }, function(player, tile)
+	RemoteService.listen("RequestMarkSeen", { Validate.oneOf(BadgeRules.KEYS) }, function(player, tile)
 		local data = Profiles.get(player)
 		if data then
-			data.seen[tile :: string] = BadgeRules.value(tile :: BadgeRules.Tile, state(data))
+			data.seen[tile :: string] = BadgeRules.value(tile :: BadgeRules.Key, state(data))
 			mirror(player, data)
 		end
 	end)

@@ -101,6 +101,9 @@ local shopTab: (string) -> () = function(_tab: string) end
 local anyMenuOpen: () -> boolean = function()
 	return false
 end
+local rewardsCue: () -> GuiObject? = function()
+	return nil
+end
 
 local function number(value: unknown): number
 	return if type(value) == "number" then value else 0
@@ -564,6 +567,15 @@ function LobbyHud.start()
 		return LoadoutMenu.isOpen()
 	end
 
+	rewardsCue = function()
+		local badge = rewards.badge()
+		local waiting = badge == true or type(badge) == "number" and badge > 0
+		if not waiting or not corner.Visible or anyMenuOpen() then
+			return nil
+		end
+		return if trayOpen then tiles.Rewards.button else trayTile.button
+	end
+
 	openMenu = function(which)
 		if menus[which] and corner.Visible then
 			setOpen(which)
@@ -609,6 +621,12 @@ end
 -- True while one of the lobby's menus (or the loadout menu) is open.
 function LobbyHud.isMenuOpen(): boolean
 	return anyMenuOpen()
+end
+
+-- While rewards wait in the inbox and the tiles show with no menu open, what opens it next: the Rewards tile, or
+-- the tray button while the tray is folded (LobbyGuide points at it); else nil.
+function LobbyHud.rewardsCue(): GuiObject?
+	return rewardsCue()
 end
 
 -- Steps the screen aside (`hidden`: tiles, bar and its menus hidden) while the party card shows.

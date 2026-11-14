@@ -2972,6 +2972,26 @@ Config.TUTORIAL_CARDS = table.freeze({
 	GliderGoblin = { icon = "Flying", text = "New: Glider Goblins · they fly over Barricades. Hit one to ground it" },
 	Elite = { icon = "Elite", text = "New: Elites · bigger and tougher, each with a trait" },
 } :: { [string]: Types.TutorialCard })
+-- The lobby after the tutorial (LobbyGuide; DESIGN: Tutorial match; numbers provisional). The emblem shot plays
+-- `delay` seconds after the lobby loads: `build` seconds building the emblem mid-screen (`pieceGap` between pieces),
+-- `fly` flying it onto Tinker's Keep's sign, `keep` on that sign, then `next` on the next map's pad; each cut a dip to
+-- black (`dip` seconds down and up). The camera sits `back` studs in front of a sign, `drop` under it. The next map's
+-- arrow goes once the player is within `reach` studs of its pad. The Rewards tile is pointed at while rewards wait
+-- and the player has played at most `rewardRuns` runs (the tutorial counts none).
+Config.LOBBY_GUIDE = table.freeze({
+	delay = 1.5,
+	build = 1.6,
+	pieceGap = 0.16,
+	fly = 0.7,
+	keep = 2,
+	next = 2.5,
+	dip = 0.25,
+	back = 17,
+	drop = 2.5,
+	reach = 8,
+	rewardRuns = 3,
+})
+
 -- The tutorial match (DESIGN: Tutorial, TutorialRules; user 2026-11-07, numbers provisional): a new player's first
 -- game, solo on `map`, its `waves`, enemy HP x`toughness`. Its beat runner (TutorialService): the cue grows after a
 -- step has been up `cueGrow` seconds, the game does the action at `fallback` (storyboard: nobody gets stuck), and

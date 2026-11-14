@@ -3,10 +3,13 @@
 -- opened, Achievements the ones earned since that menu was last opened, Daily shows "!" for a day's goals not yet
 -- seen, Stats "!" for a run not yet seen, Unlocks counts the locked forms the player can afford now. What a player
 -- last saw is saved in the profile (`seen`, Common.Seen) and mirrored in the player attribute ATTR.Seen; their
--- run count in ATTR.Runs.
+-- run count in ATTR.Runs. The same map keeps the lobby guide's GUIDE keys (LobbyGuide, no tile): Emblem, the
+-- tutorial emblem level last shown off (its camera shot), and Map, the open campaign maps when the player last
+-- reached the next map's pad.
 local UnlockRules = require(script.Parent.UnlockRules)
 
 export type Tile = "Track" | "Achievements" | "Daily" | "Stats"
+export type Key = Tile | "Emblem" | "Map"
 
 -- What the badges count from.
 export type State = {
@@ -18,26 +21,37 @@ export type State = {
 	day: number,
 	-- Runs played.
 	runs: number,
+	-- The tutorial emblem's level (EmblemRules.TUTORIAL) and the open campaign maps (EmblemRules.nextMap), for the
+	-- GUIDE keys.
+	keep: number?,
+	open: number?,
 }
 
 local BadgeRules = {}
 
 BadgeRules.ATTR = table.freeze({
-	-- "Tile=n,Tile=n": the State value each tile showed when last opened.
+	-- "Key=n,Key=n": the State value each tile showed when last opened (and each GUIDE key's).
 	Seen = "Seen",
 	Runs = "Runs",
 })
 
 BadgeRules.TILES = table.freeze({ "Track", "Achievements", "Daily", "Stats" } :: { string })
+BadgeRules.GUIDE = table.freeze({ "Emblem", "Map" } :: { string })
+-- Every key RequestMarkSeen takes.
+BadgeRules.KEYS = table.freeze({ "Track", "Achievements", "Daily", "Stats", "Emblem", "Map" } :: { string })
 
--- The State value `tile` remembers once opened.
-function BadgeRules.value(tile: Tile, state: State): number
-	if tile == "Track" then
+-- The State value `key` remembers once opened (or, for a GUIDE key, once its cue is done).
+function BadgeRules.value(key: Key, state: State): number
+	if key == "Track" then
 		return state.level
-	elseif tile == "Achievements" then
+	elseif key == "Achievements" then
 		return state.earned
-	elseif tile == "Daily" then
+	elseif key == "Daily" then
 		return state.day
+	elseif key == "Emblem" then
+		return state.keep or 0
+	elseif key == "Map" then
+		return state.open or 0
 	end
 	return state.runs
 end
@@ -66,22 +80,22 @@ end
 
 function BadgeRules.encode(seen: { [string]: number }): string
 	local parts = {}
-	for _, tile in BadgeRules.TILES do
-		local value = seen[tile]
+	for _, key in BadgeRules.KEYS do
+		local value = seen[key]
 		if value and value > 0 then
-			table.insert(parts, `{tile}={math.floor(value)}`)
+			table.insert(parts, `{key}={math.floor(value)}`)
 		end
 	end
 	return table.concat(parts, ",")
 end
 
--- The known tiles in an ATTR.Seen value (anything else reads as none).
+-- The known keys in an ATTR.Seen value (anything else reads as none).
 function BadgeRules.decode(value: unknown): { [string]: number }
 	local seen = {}
 	if type(value) == "string" then
-		for tile, count in string.gmatch(value, "(%a+)=(%d+)") do
-			if table.find(BadgeRules.TILES, tile) then
-				seen[tile] = tonumber(count) :: number
+		for key, count in string.gmatch(value, "(%a+)=(%d+)") do
+			if table.find(BadgeRules.KEYS, key) then
+				seen[key] = tonumber(count) :: number
 			end
 		end
 	end

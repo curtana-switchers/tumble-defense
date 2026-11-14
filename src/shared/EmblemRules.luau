@@ -106,6 +106,22 @@ function EmblemRules.opener(map: string): string?
 	return if index and index > 1 then MapRules.campaign()[index - 1].id else nil
 end
 
+-- The lobby's next map (LobbyGuide): the first open campaign map with no clear (nil when every open one has one),
+-- and how many campaign maps are open.
+function EmblemRules.nextMap(progress: Progress): (string?, number)
+	local next: string? = nil
+	local open = 0
+	for _, info in MapRules.campaign() do
+		if EmblemRules.isOpen(progress, info.id) then
+			open += 1
+			if not next and EmblemRules.entry(progress, info.id).cleared == 0 then
+				next = info.id
+			end
+		end
+	end
+	return next, open
+end
+
 -- The highest stage `progress` lets a party on `map` pick: 0 when the map is closed, every one on a test map, else the
 -- one after the highest cleared.
 function EmblemRules.maxStage(progress: Progress, map: string): number
