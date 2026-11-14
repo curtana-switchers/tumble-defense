@@ -58,6 +58,7 @@ Config.SURVIVAL_MAPS = table.freeze({
 		test = true,
 		group = "Normal",
 		color = "4DD966",
+		scenery = "Sky",
 	} :: Types.MapInfo),
 	table.freeze({
 		id = "MillbrookFarm",
@@ -4698,6 +4699,19 @@ Config.SCENERY = {
 			backing = 6,
 			backingHeight = 10,
 		},
+	},
+	-- The "Sky" style (a flying island, Tinker's Keep): no grass or trees; a sea of clouds `seaDrop` under the
+	-- ground (a flat cloud layer a little lower still, so the view down ends in white), `puffs` cloud clusters out to
+	-- `seaReach` past the footprint, and `islets` small floating rocks `isletReach` out, `isletHeight` off the ground.
+	sky = {
+		seaDrop = 30,
+		layerDrop = 36,
+		seaReach = 260,
+		puffs = 110,
+		puffSize = { 16, 34 },
+		islets = 6,
+		isletReach = { 70, 190 },
+		isletHeight = { -16, 22 },
 	},
 }
 

@@ -87,10 +87,7 @@
     },
     "ServerStorage": {
       "Maps": {
-        "$className": "Folder",
-        "TinkersKeep": {
-          "$path": "maps/TinkersKeep.rbxmx"
-        }
+        "$className": "Folder"
       }
     },
     "StarterPlayer": {

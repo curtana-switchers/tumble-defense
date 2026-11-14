@@ -11,6 +11,7 @@ local MillbrookFarmMap = require(script.Parent.MillbrookFarmMap)
 local NightMarketMap = require(script.Parent.NightMarketMap)
 local PracticeMap = require(script.Parent.PracticeMap)
 local SandboxMap = require(script.Parent.SandboxMap)
+local TinkersKeepMap = require(script.Parent.TinkersKeepMap)
 
 return {
 	[Config.RANGE_MAP] = SandboxMap.build,
@@ -19,4 +20,5 @@ return {
 	[CathedralGardensMap.ID] = CathedralGardensMap.build,
 	[MillbrookFarmMap.ID] = MillbrookFarmMap.build,
 	[NightMarketMap.ID] = NightMarketMap.build,
+	[TinkersKeepMap.ID] = TinkersKeepMap.build,
 } :: { [string]: () -> Model }

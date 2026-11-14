@@ -51,6 +51,9 @@ local DARK_ROCK = look("55524D", Enum.Material.Slate)
 local CROWS = { { "1C1C20", "121216", "2A2A30" } }
 local DEAD_LEAVES = { "6B4A2A", "7E5A30", "5A4630", "8A6A3A" }
 local WISP = look("C8F5E0", Enum.Material.Neon)
+local CLOUD = look("F4F7FB", Enum.Material.SmoothPlastic)
+local CLOUD_SHADE = look("DCE4EE", Enum.Material.SmoothPlastic)
+local CLOUD_LAYER = look("E6EDF5", Enum.Material.SmoothPlastic)
 
 local function part(parent: Instance, name: string, cframe: CFrame, size: Vector3, style: Look, shape: Enum.PartType?)
 	local p = Instance.new("Part")
@@ -306,6 +309,92 @@ local function birdPose(at: CFrame, flap: number, folded: boolean): { CFrame }
 	}
 end
 
+-- The Sky style's clouds and floating rocks round a flying island's footprint (lo, hi) (S.sky).
+local function skyScene(folder: Instance, lo: Vector2, hi: Vector2, ground: number, seed: number, low: boolean)
+	local K = S.sky
+	local rng = Random.new(seed + 5)
+	-- 3x3 tiles (a part is at most 2048 across), so the layer's edge lies far out in the haze.
+	local tile = 2000
+	for i = -1, 1 do
+		for j = -1, 1 do
+			local layer = part(
+				folder,
+				"CloudLayer",
+				CFrame.new((lo.X + hi.X) / 2 + i * tile, ground - K.layerDrop, (lo.Y + hi.Y) / 2 + j * tile),
+				Vector3.new(tile, 1, tile),
+				CLOUD_LAYER
+			)
+			layer.CastShadow = false
+		end
+	end
+	-- Puffs round the island, none deep under it (its rock fills the view there).
+	local reach = Vector2.one * K.seaReach
+	local outerLo, outerHi = lo - reach, hi + reach
+	local count = if low then math.floor(K.puffs * S.lowShare) else K.puffs
+	local placed, tries = 0, 0
+	while placed < count and tries < count * 20 do
+		tries += 1
+		local x, z = rng:NextNumber(outerLo.X, outerHi.X), rng:NextNumber(outerLo.Y, outerHi.Y)
+		if x > lo.X + 10 and x < hi.X - 10 and z > lo.Y + 10 and z < hi.Y - 10 then
+			continue
+		end
+		placed += 1
+		local size = rng:NextNumber(K.puffSize[1], K.puffSize[2])
+		local at = Vector3.new(x, ground - K.seaDrop + rng:NextNumber(-3, 3), z)
+		local angle = rng:NextNumber(0, 2 * math.pi)
+		local side = Vector3.new(math.cos(angle), 0, math.sin(angle)) * size * 0.55
+		for k, offset in { Vector3.zero, side, -side } do
+			local scale = if k == 1 then 1 else rng:NextNumber(0.6, 0.8)
+			local p = part(
+				folder,
+				"Cloud",
+				CFrame.new(at + offset - Vector3.new(0, if k == 1 then 0 else size * 0.15, 0)),
+				Vector3.one * size * scale,
+				if k == 1 then CLOUD else CLOUD_SHADE,
+				Enum.PartType.Ball
+			)
+			p.CastShadow = false
+		end
+	end
+	-- Floating rocks: a grass disc on a rock, a smaller rock under it.
+	local center = (lo + hi) / 2
+	local half = math.max(hi.X - lo.X, hi.Y - lo.Y) / 2
+	for _ = 1, K.islets do
+		local angle = rng:NextNumber(0, 2 * math.pi)
+		local spot = center
+			+ Vector2.new(math.cos(angle), math.sin(angle))
+				* (half + rng:NextNumber(K.isletReach[1], K.isletReach[2]))
+		local top = ground + rng:NextNumber(K.isletHeight[1], K.isletHeight[2])
+		local width = rng:NextNumber(8, 16)
+		local base = Vector3.new(spot.X, top, spot.Y)
+		local disc = part(
+			folder,
+			"IsletGrass",
+			CFrame.new(base - Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+			Vector3.new(1.2, width, width),
+			GRASS,
+			Enum.PartType.Cylinder
+		)
+		disc.CastShadow = false
+		part(
+			folder,
+			"IsletRock",
+			CFrame.new(base - Vector3.new(0, width * 0.42, 0)),
+			Vector3.one * width * 0.9,
+			ROCK,
+			Enum.PartType.Ball
+		)
+		part(
+			folder,
+			"IsletRock",
+			CFrame.new(base - Vector3.new(0, width * 0.85, 0)),
+			Vector3.one * width * 0.5,
+			ROCK,
+			Enum.PartType.Ball
+		)
+	end
+end
+
 -- Builds the scenery around `model` into a folder in Workspace, gone when the model goes. Options: `skip` (part
 -- names left out of the footprint, e.g. a ground part), `ground` (the grass top's height; else the model's highest
 -- big floor top minus 0.6), `field` (lay grass around the footprint), `limit` (keep trees inside this XZ box, e.g.
@@ -322,6 +411,8 @@ function Scenery.around(
 	}
 ): Folder
 	local spooky = options.style == "Spooky"
+	-- A flying island: clouds and floating rocks instead of a grass field and trees.
+	local sky = options.style == "Sky"
 	local SP = S.spooky
 	local folder = Instance.new("Folder")
 	folder.Name = "Scenery"
@@ -352,7 +443,7 @@ function Scenery.around(
 	local rng = Random.new(seed)
 
 	local limit = options.limit
-	if options.field then
+	if options.field and not sky then
 		-- Four slabs framing the footprint, each tucked S.fieldTuck under its walls; north and south run the full width.
 		local tuck, reach, thick = S.fieldTuck, S.fieldReach, 1
 		local y = ground - thick / 2
@@ -385,6 +476,10 @@ function Scenery.around(
 	local treeScale = if spooky then SP.treeScale else S.treeScale
 	if low then
 		count = math.floor(count * S.lowShare)
+	end
+	if sky then
+		count = 0
+		skyScene(folder, lo, hi, ground, seed, low)
 	end
 	local trees = Instance.new("Folder")
 	trees.Name = "Trees"
