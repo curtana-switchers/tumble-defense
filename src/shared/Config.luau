@@ -3044,9 +3044,14 @@ Config.TUTORIAL_MATCH = table.freeze({
 		threads = { "ChainReaction", "SpikedBall", "Quickened" } :: { Types.PerkId },
 		-- Seconds the player stands at the stand before the fight starts (playtest 2026-11-13: no start mid-combat).
 		calm = 2,
-		-- Safety nets (TutorialRules.Step `after`): the horde step forces the slams `watchdog` seconds in when the
-		-- troll hasn't reached the Core (stuck, or never spawned), and the troll step drops the Core itself every
-		-- `fallWatchdog` seconds it hasn't fallen.
+		-- The troll waits at the Dock until the player has attacked this many times (user 2026-11-13: so they notice
+		-- they can), packs of the horde coming meanwhile while fewer than `packCap` enemies are out.
+		attacks = 3,
+		packCap = 40,
+		-- Safety nets (TutorialRules.Step `after`): the horde step checks every `netEvery` seconds and forces the
+		-- slams once the troll has had `watchdog` seconds since its release without reaching the Core (stuck), and the
+		-- troll step drops the Core itself every `fallWatchdog` seconds it hasn't fallen.
+		netEvery = 10,
 		watchdog = 40,
 		fallWatchdog = 12,
 		-- The player stands at this spot (TutorialRules.SPOT_TAG), facing its look.
@@ -3073,7 +3078,8 @@ Config.TUTORIAL_MATCH = table.freeze({
 	-- player is in their reach (a Lure that follows them, `brawl`'s radius and reach: a little inside it), at most
 	-- `most` at a time (the rest walk on), so the punch lesson has a target without a swarm; wave 1 walks at `pace`
 	-- (not the tutorial's quick one), so the Arrow Tower gets its shots in and goblins are easy to hit.
-	basics = { near = 8, pace = 0.8, brawl = { radius = 0, reach = -0.3, most = 2 } },
+	-- Wave 1 passes only once the player has also attacked `attacks` times in it (user 2026-11-13).
+	basics = { near = 8, pace = 0.8, attacks = 3, brawl = { radius = 0, reach = -0.3, most = 2 } },
 	waves = {
 		-- Basics: 6 goblins down the Short-cut past the Arrow Tower.
 		{ { kind = "Goblin", count = 6, interval = 1 } },

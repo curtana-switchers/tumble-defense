@@ -538,6 +538,12 @@ function MatchHud.start()
 	end)
 
 	local function toggleReady()
+		-- The tutorial says why while Ready is locked.
+		local locked = TutorialRules.lockedText(player:GetAttributes(), "Ready")
+		if locked then
+			Ui.toast(locked)
+			return
+		end
 		setReady:FireServer(player:GetAttribute(ATTR.Ready) ~= true)
 	end
 	-- Asks in the confirm box, then starts the vote (in the test range: leaves).

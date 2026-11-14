@@ -46,6 +46,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TestRules = require(ReplicatedStorage.Shared.TestRules)
+local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
@@ -302,6 +303,13 @@ end
 -- Opens the menu at stall marker `at` on tab `which`, closing the loadout menu.
 function ShopMenu.open(at: BasePart, which: Tab)
 	if not gui then
+		return
+	end
+	-- The tutorial keeps it shut until its shop step (a toast says so).
+	local locked =
+		TutorialRules.lockedText(Players.LocalPlayer:GetAttributes(), if which == "Loadout" then "Loadout" else "Shop")
+	if locked and not gui.Enabled then
+		Ui.toast(locked)
 		return
 	end
 	local opening = not gui.Enabled

@@ -4,6 +4,7 @@
 -- Each gets the tutorial's player, the call and the step's memo (fresh for each step). Beat tasks add kinds here.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
@@ -18,6 +19,7 @@ local TutorialHook = require(script.Parent.TutorialHook)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local TutorialSpots = require(script.Parent.TutorialSpots)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WeaponService = require(ServerScriptService.Common.WeaponService)
 
 -- What the runner sees of the match (MatchService).
 export type Match = TutorialHook.Match
@@ -30,6 +32,8 @@ export type Memo = {
 	-- A step's safety net: when it last ran (os.clock(); TutorialService), and each enemy's place then (Unstick).
 	ranAt: number?,
 	spots: { [Folder]: Vector3 }?,
+	-- The player's attack count as the step came up (Cleared's `count`).
+	attacksAt: number?,
 }
 
 type Call = TutorialRules.Call
@@ -110,8 +114,12 @@ TutorialActions.checks = {
 		return player:GetAttribute(MatchRules.ATTR.Ready) == true or match.phase() == "Combat"
 	end,
 	-- Wave `wave` is fought.
-	Cleared = function(_player, call)
-		return cleared(call.wave or 0)
+	-- Wave `wave` is fought, and the player has attacked `count` times since the step came up (none by default).
+	Cleared = function(player, call, memo)
+		local attacks = WeaponService.attacksOf(player)
+		local from = memo.attacksAt or attacks
+		memo.attacksAt = from
+		return cleared(call.wave or 0) and attacks - from >= (call.count or 0)
 	end,
 	-- Wave `wave`'s build phase (or later) is on: the perk pick before it is over.
 	Building = function(_player, call)

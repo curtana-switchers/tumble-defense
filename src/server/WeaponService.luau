@@ -158,6 +158,12 @@ function WeaponService.weaponOf(player: Player): Types.WeaponId?
 	return holder and holder.weapon
 end
 
+-- How many attacks `player` has made with their weapon (any swing or shot, hit or miss; the tutorial's lessons).
+function WeaponService.attacksOf(player: Player): number
+	local holder = holders[player]
+	return if holder then holder.attackCount else 0
+end
+
 -- Equips `weapon` now, in hand too if the player has a character.
 function WeaponService.equip(player: Player, weapon: Types.WeaponId)
 	local holder = holders[player]

@@ -74,6 +74,11 @@ local fields: { [Player]: ForceField } = {}
 local slamLoop: RBXScriptConnection? = nil
 -- The troll slams wherever it is (`force`: it never reached the Core).
 local forced = false
+-- The troll has left the Dock: the player attacked `attacks` times since `arm` (attacksAt: their count then).
+local released = false
+local attacksAt = 0
+-- When it was released (os.clock()): the horde step's safety net counts from then.
+local releasedAt = 0
 -- Each armed player's respawn watch: a new character is stood back at the stand (a Reset in the Roblox menu).
 local respawns: { [Player]: RBXScriptConnection } = {}
 
@@ -109,7 +114,7 @@ end
 
 -- Builds the kill box and the Barricade line for `player`, free and at their tiers.
 function TutorialHook.stage(player: Player)
-	running, fell, slamming, troll, stood, forced = true, false, false, nil, false, false
+	running, fell, slamming, troll, stood, forced, released = true, false, false, nil, false, false, false
 	local grids = DefenseService.grids()
 	for _, entry in HOOK.killBox do
 		local size = Config.DEFENSES[entry.form].size
@@ -195,6 +200,7 @@ function TutorialHook.arm(player: Player)
 		end
 		WeaponService.equip(player, HOOK.weapon)
 		PerkService.lendThreads(player, HOOK.threads)
+		attacksAt = WeaponService.attacksOf(player)
 		standUp(player, character)
 		stood = true
 		if respawns[player] then
@@ -242,12 +248,19 @@ function TutorialHook.fight()
 		for i = 1, pack.count do
 			EnemyService.spawnAt(pack.kind, nil, stand.Position, pack.from + (i - 1) * pack.gap)
 		end
+		-- `count` packs, and more while the troll waits for the player's attacks (fewer than `packCap` enemies out),
+		-- so there's always something to hit.
 		local packs = HOOK.packs
-		for n = 1, packs.count do
+		local n = 0
+		while n < packs.count or not released do
 			task.wait(packs.every)
 			if not running or match.phase() ~= "Combat" then
 				return
 			end
+			if n >= packs.count and EnemyService.count() >= HOOK.packCap then
+				continue
+			end
+			n += 1
 			local kind: Types.EnemyKind = packs.kinds[(n - 1) % #packs.kinds + 1]
 			for i = 1, packs.size do
 				EnemyService.spawnAt(kind, nil, stand.Position, packs.back + (i - 1) * packs.gap)
@@ -329,7 +342,9 @@ local function runTroll(boss: Folder)
 	end)
 end
 
--- Sends the scripted troll `trollDelay` seconds into the fight.
+-- Sends the scripted troll `trollDelay` seconds into the fight, held at the Dock (it keeps the wave going) until
+-- the player has attacked `attacks` times since `arm`, then on its way. If it can't spawn, the horde part ends once
+-- they have.
 function TutorialHook.troll()
 	task.spawn(function()
 		while running and match.phase() ~= "Combat" do
@@ -340,16 +355,33 @@ function TutorialHook.troll()
 			return
 		end
 		local boss = BossService.spawn(HOOK.troll, "Full")
-		BossService.script(boss, true)
-		troll = boss
-		runTroll(boss)
+		if boss then
+			BossService.script(boss, true)
+			EnemyService.hold(boss, math.huge)
+			troll = boss
+		end
+		local player = match.players()[1]
+		while running and player and WeaponService.attacksOf(player) - attacksAt < HOOK.attacks do
+			task.wait(0.1)
+		end
+		if not running then
+			return
+		end
+		released, releasedAt = true, os.clock()
+		if boss and boss.Parent then
+			EnemyService.hold(boss, 0)
+			runTroll(boss)
+		else
+			slamming = true
+		end
 	end)
 end
 
 -- The horde step's safety net (Config.TUTORIAL_MATCH.hook.watchdog): a troll that hasn't reached the Core slams
 -- wherever it is; without one (it never spawned) the horde part ends anyway.
 function TutorialHook.force()
-	if not running or fell or slamming then
+	-- Not before the troll has had `watchdog` seconds since its release (which waits for the player's attacks).
+	if not running or fell or slamming or not released or os.clock() - releasedAt < HOOK.watchdog then
 		return
 	end
 	warn("[TutorialHook] the troll didn't reach the Core in time: forcing its slams")
@@ -377,9 +409,10 @@ function TutorialHook.fallNow()
 	match.hitCore(match.coreHp())
 end
 
--- The horde part is over: the troll is at the Core, or nothing but it is left. The stand's Lure goes.
+-- The horde part is over: the troll is at the Core (slamming). The stand's Lure goes.
 function TutorialHook.hordeDown(): boolean
-	local down = slamming or (troll ~= nil and match.enemiesLeft() <= 1)
+	-- Only once the troll is at the Core: the troll step (and its camera, and its safety net) is its slams.
+	local down = released and slamming
 	if down and lure then
 		lure.dead = true
 		lure = nil
@@ -421,7 +454,7 @@ end
 -- Ends the hook for `player`: whatever is still staged goes, their own weapon back, no threads, shield or coins,
 -- standing at the spawn.
 function TutorialHook.unstage(player: Player)
-	running, slamming, troll, stood, forced = false, false, nil, false, false
+	running, slamming, troll, stood, forced, released = false, false, nil, false, false, false
 	local respawn = respawns[player]
 	if respawn then
 		respawn:Disconnect()

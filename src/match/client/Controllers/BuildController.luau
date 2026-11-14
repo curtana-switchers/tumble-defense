@@ -178,8 +178,8 @@ local PROBLEM_TEXT: { [string]: string } = {
 	Seals = "Would block every path",
 	PlayerInside = "A player is in the way",
 	NotYourLane = "Build in your own lane",
-	-- The tutorial's one valid tile is elsewhere (TutorialRules.onTile); the tutorial has no text.
-	NotTheTile = "✗",
+	-- The tutorial's one valid tile is elsewhere (TutorialRules.onTile).
+	NotTheTile = TutorialRules.TILE_TEXT,
 }
 
 local BuildController = {}
@@ -481,7 +481,17 @@ function BuildController.start()
 	-- A shared tile (the Barricade's) steps to its next piece, putting it away after the last.
 	local function pickTile(index: number)
 		local id = entry(index)
-		if not id or menuBlocks() or not TutorialRules.mayPlace(player:GetAttributes(), id) then
+		if not id or menuBlocks() then
+			return
+		end
+		-- The tutorial says why it won't take this one (another form, or not placing yet).
+		local refused = TutorialRules.placeText(player:GetAttributes(), id, function(form)
+			local stats = Config.DEFENSES[form]
+			return if stats then stats.displayName else form
+		end)
+		if refused then
+			Ui.toast(refused)
+			Sounds.play("PlaceDenied")
 			return
 		end
 		local group = if index > Config.LOADOUT_SLOTS then CYCLE[ALWAYS[index - Config.LOADOUT_SLOTS]] else nil
@@ -811,9 +821,19 @@ function BuildController.start()
 		return count
 	end
 
+	-- The tutorial's word on input `action` while it's locked (TutorialRules.lockedText): true when it was.
+	local function tutorialRefuses(action: TutorialRules.Action, quiet: boolean?): boolean
+		local text = TutorialRules.lockedText(player:GetAttributes(), action)
+		if text and not quiet then
+			Ui.toast(text)
+			Sounds.play("PlaceDenied")
+		end
+		return text ~= nil
+	end
+
 	local function sell()
 		local defense = hovered
-		if not defense then
+		if not defense or tutorialRefuses("Sell") then
 			return
 		end
 		if not mine(defense) then
@@ -860,7 +880,7 @@ function BuildController.start()
 	-- Repairs `defense` (default the hovered one); `quiet` (a held key sweeping over it) says nothing when it can't.
 	local function repair(on: Model?, quiet: boolean?)
 		local defense = on or hovered
-		if not defense then
+		if not defense or tutorialRefuses("Repair", quiet) then
 			return
 		end
 		local hp, maxHp, cost, repairing = condition(defense)
@@ -887,7 +907,7 @@ function BuildController.start()
 	-- Upgrades `defense` (default the hovered one); `quiet` as for `repair`.
 	local function upgrade(on: Model?, quiet: boolean?)
 		local defense = on or hovered
-		if not defense then
+		if not defense or tutorialRefuses("Upgrade", quiet) then
 			return
 		end
 		if defense:GetAttribute(ATTR.Broken) == true then

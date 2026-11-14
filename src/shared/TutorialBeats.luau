@@ -64,7 +64,7 @@ TutorialBeats.BEATS = table.freeze({
 				setup = { { kind = "Stage" }, { kind = "Arm" }, { kind = "Fight" }, { kind = "Troll" } },
 				check = { kind = "HordeDown" },
 				fallback = { kind = "ForceTroll" },
-				after = HOOK.watchdog,
+				after = HOOK.netEvery,
 				cue = { glyph = "Attack" },
 			},
 			{
@@ -114,7 +114,7 @@ TutorialBeats.BEATS = table.freeze({
 				id = "Wave1",
 				live = { "Attack" },
 				setup = { { kind = "Brawl" } },
-				check = { kind = "Cleared", wave = 1 },
+				check = { kind = "Cleared", wave = 1, count = Config.TUTORIAL_MATCH.basics.attacks },
 				fallback = { kind = "Unstick" },
 				after = STUCK,
 				cleanup = { { kind = "Calm" } },

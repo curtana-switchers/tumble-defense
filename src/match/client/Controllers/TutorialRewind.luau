@@ -8,6 +8,10 @@
 --   the Core is whole again; each staged defense shrinks away from its UNBUILD_ATTR time (the server takes it down
 --   once shrunk).
 -- - Both cleared (the hook unstaged, or Skip): colour comes back and everything is put right.
+-- - The camera (user 2026-11-13: so nobody misses it): from the troll's slams (the Troll step) through the grey
+--   screen and the rewind it holds a fixed side view of the troll and the Core; in and out with a quick dip to black
+--   and a cut (playtest 2026-11-13: an eased sweep across the island jerked, and re-aiming at the slamming troll
+--   shook).
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -47,6 +51,13 @@ local AGAIN_GREEN = Color3.fromRGB(130, 220, 95)
 local FADE_IN = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 -- A defense shrinks to this share of its size before the server takes it down.
 local SHRUNK = 0.05
+-- The slam shot: how far the camera stands from the middle of the troll and the Core (at least `least` studs, else
+-- `per` times their distance apart), how far to the side and up (shares of that distance), and how far over their
+-- middle it looks. The dip around each cut: seconds down to black, then back up.
+local SCENE = { least = 30, per = 1.5, side = 0.85, up = 0.5, lookUp = 4 }
+local DIP = { down = 0.15, up = 0.3 }
+-- The troll's step (TutorialBeats): the shot starts with its slams.
+local TROLL_STEP = "Troll"
 -- Over the HUD, under menus (TutorialGuide is 9).
 local ORDER = 8
 
@@ -212,6 +223,85 @@ function TutorialRewind.start()
 			}):Play()
 		end
 	end
+	-- The slam shot: where the troll stands (its model in EnemyVisuals), the view, and how far the camera has eased
+	-- onto it.
+	local function trollAt(): Vector3?
+		local enemies = ReplicatedStorage:FindFirstChild("Enemies")
+		local visuals = workspace:FindFirstChild("EnemyVisuals")
+		if not enemies or not visuals then
+			return nil
+		end
+		for _, folder in enemies:GetChildren() do
+			if folder:GetAttribute("Boss") ~= nil then
+				local model = visuals:FindFirstChild(folder.Name)
+				if model and model:IsA("Model") then
+					return model:GetPivot().Position
+				end
+			end
+		end
+		return nil
+	end
+	local scene: CFrame? = nil
+	-- The camera is on the shot; when (os.clock()) a dip toward a cut began, nil when none is under way.
+	local shotOn = false
+	local dipAt: number? = nil
+	local dip = Instance.new("Frame")
+	dip.Name = "Dip"
+	dip.BorderSizePixel = 0
+	dip.BackgroundColor3 = Color3.new(0, 0, 0)
+	dip.BackgroundTransparency = 1
+	-- Past every edge: the screen sits in the safe area, and the dip covers Roblox's top bar strip and notches too.
+	dip.Position = UDim2.fromOffset(-200, -200)
+	dip.Size = UDim2.new(1, 400, 1, 400)
+	dip.ZIndex = 10
+	dip.Parent = gui
+	local function sceneView(): CFrame?
+		local corePart = findCore()
+		if not corePart then
+			return nil
+		end
+		local at = corePart.Position
+		local troll = trollAt()
+		local camera = workspace.CurrentCamera
+		local toward = if troll then Vector3.new(troll.X - at.X, 0, troll.Z - at.Z) else Vector3.zero
+		if toward.Magnitude < 1 then
+			local look = camera.CFrame.LookVector
+			toward = -Vector3.new(look.X, 0, look.Z)
+		end
+		local apart = if troll then (troll - at).Magnitude else 0
+		local distance = math.max(SCENE.least, apart * SCENE.per)
+		local middle = (if troll then (at + troll) / 2 else at) + Vector3.new(0, SCENE.lookUp, 0)
+		local side = toward.Unit:Cross(Vector3.yAxis)
+		local from = middle + side * distance * SCENE.side + Vector3.new(0, distance * SCENE.up, 0)
+		return CFrame.lookAt(from, middle)
+	end
+	RunService:BindToRenderStep("TutorialScene", Enum.RenderPriority.Camera.Value + 2, function()
+		local active = player:GetAttribute(ATTR.Step) == TROLL_STEP or fallen or rewinding
+		local now = os.clock()
+		if active ~= shotOn and not dipAt then
+			dipAt = now
+		end
+		local at = dipAt
+		if at then
+			local since = now - at
+			-- At the bottom of the dip, the cut: onto the shot (worked out once, so it holds still) or back.
+			if since >= DIP.down and active ~= shotOn then
+				shotOn = active
+				scene = if shotOn then sceneView() else nil
+			end
+			dip.BackgroundTransparency = if since < DIP.down
+				then 1 - since / DIP.down
+				else math.clamp((since - DIP.down) / DIP.up, 0, 1)
+			if since >= DIP.down + DIP.up then
+				dipAt = nil
+			end
+		end
+		local shot = scene
+		if shotOn and shot then
+			workspace.CurrentCamera.CFrame = shot
+		end
+	end)
+
 	player:GetAttributeChangedSignal(ATTR.Fall):Connect(refresh)
 	player:GetAttributeChangedSignal(ATTR.Rewind):Connect(refresh)
 	refresh()

@@ -30,6 +30,8 @@ export type Call = {
 	kind: string,
 	form: Types.DefenseId?,
 	wave: number?,
+	-- Cleared: attacks the player makes in the step too.
+	count: number?,
 	coins: number?,
 	studs: number?,
 	phase: Types.MatchPhase?,
@@ -207,6 +209,36 @@ function TutorialRules.mayPlace(attributes: { [string]: unknown }, form: string)
 	end
 	local only = attributes[TutorialRules.ATTR.Form]
 	return type(only) ~= "string" or only == "" or only == form
+end
+
+-- What a refused tutorial input says (user 2026-11-13: hand-hold, words where they help): a locked input, a form the
+-- step doesn't place, a spot off the glowing tile.
+TutorialRules.LOCKED_TEXT = "Not yet · follow the hint first"
+TutorialRules.TILE_TEXT = "Place it on the glowing tile"
+function TutorialRules.formText(name: string): string
+	return `Place the {name} for now`
+end
+
+-- What refusing input `action` says now (nil when it's live, or outside the tutorial).
+function TutorialRules.lockedText(attributes: { [string]: unknown }, action: Action): string?
+	return if TutorialRules.isLive(attributes, action) then nil else TutorialRules.LOCKED_TEXT
+end
+
+-- What refusing to let a player with `attributes` place `form` says (nil when they may): the step's own form when
+-- it names another one, else that placing is locked.
+function TutorialRules.placeText(
+	attributes: { [string]: unknown },
+	form: string,
+	nameOf: (id: string) -> string
+): string?
+	if TutorialRules.mayPlace(attributes, form) then
+		return nil
+	end
+	local only = attributes[TutorialRules.ATTR.Form]
+	if type(only) == "string" and only ~= "" and only ~= form then
+		return TutorialRules.formText(nameOf(only))
+	end
+	return TutorialRules.LOCKED_TEXT
 end
 
 -- A tile as an attribute value: "grid,x,z".
