@@ -73,6 +73,15 @@ local TAP = 8
 local TAP_SPEED = 6
 -- Without a button to point at, the glyph's middle as a share of the screen.
 local GLYPH_HOME = Vector2.new(0.5, 0.64)
+-- The Move glyph (playtest 2026-11-13: a hand on the empty thumbstick area read as nothing): on touch a drawn
+-- thumbstick (`ring` across, its `knob` pushed up to `reach` toward the target, `speed` pushes a second), centred on
+-- the thumbstick area or at `home` (a share of the screen); on PC the WASD keys toward the target lit (a key lights
+-- when the way to the target is within about 67 degrees of it: `lit` of the unit direction).
+local STICK = { ring = 92, knob = 40, reach = 26, speed = 1.6, home = Vector2.new(0.2, 0.7), lit = 0.38 }
+-- Chevrons on the ground from the player toward a Move step's target: at these distances (studs) while short of it
+-- by `stop`, each `length` long, `width` wide, `height` thick (the second bar a little thicker: their tops overlap
+-- at the tip), lifted `lift` over the ground, pulsing toward the target.
+local CHEVRON = { at = { 3.5, 6, 8.5 }, stop = 3, length = 1.6, width = 0.32, height = 0.12, lift = 0.06, speed = 5 }
 -- How often the glyph looks for its button again, in seconds.
 local FIND_EVERY = 0.4
 -- Frames a rebuilt glyph stays hidden while its contents lay out.
@@ -305,8 +314,12 @@ function TutorialGuide.start()
 	row.SortOrder = Enum.SortOrder.LayoutOrder
 	row.Parent = glyph
 
+	-- The Move glyph's parts lit by direction: the keycaps by their text, and the thumbstick's knob.
+	local caps: { [string]: TextLabel } = {}
+	local knob: Frame? = nil
 	local function keycap(text: string, order: number)
 		local cap = Ui.label(glyph, `Key{order}`, text, "Heading")
+		caps[text] = cap
 		cap.LayoutOrder = order
 		cap.Size = UDim2.fromOffset(math.max(KEY, #text * 14 + 16), KEY)
 		cap.BackgroundTransparency = 0
@@ -320,6 +333,36 @@ function TutorialGuide.start()
 		stroke.Color = COLOR.Ink
 		stroke.Thickness = 3
 		stroke.Parent = cap
+	end
+	-- A thumbstick: a ring with a knob in it (pushed toward the target in the render loop).
+	local function stick(order: number)
+		local ring = Instance.new("Frame")
+		ring.Name = `Stick{order}`
+		ring.LayoutOrder = order
+		ring.Size = UDim2.fromOffset(STICK.ring, STICK.ring)
+		ring.BackgroundColor3 = COLOR.Ink
+		ring.BackgroundTransparency = 0.45
+		ring.Parent = glyph
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.5, 0)
+		round.Parent = ring
+		local rim = Instance.new("UIStroke")
+		rim.Color = COLOR.Cream
+		rim.Thickness = 3
+		rim.Parent = ring
+		local nub = Instance.new("Frame")
+		nub.Name = "Knob"
+		nub.AnchorPoint = Vector2.new(0.5, 0.5)
+		nub.Position = UDim2.fromScale(0.5, 0.5)
+		nub.Size = UDim2.fromOffset(STICK.knob, STICK.knob)
+		nub.BackgroundColor3 = COLOR.Coin
+		nub.Parent = ring
+		local nubRound = round:Clone()
+		nubRound.Parent = nub
+		local nubRim = rim:Clone()
+		nubRim.Color = COLOR.Ink
+		nubRim.Parent = nub
+		knob = nub
 	end
 	local function emoji(text: string, size: number, order: number)
 		local label = Instance.new("TextLabel")
@@ -407,6 +450,8 @@ function TutorialGuide.start()
 			end
 		end
 		glyphButton, glyphSpec, button, nextFind, settling = nil, spec, nil, 0, SETTLE_FRAMES
+		table.clear(caps)
+		knob = nil
 		pressed = nil
 		if not spec or not kind then
 			return
@@ -429,7 +474,9 @@ function TutorialGuide.start()
 		-- on the button's middle (playtest 2026-11-13: a row put the hand half the icon's width off it).
 		row.FillDirection = if touch then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
 		row.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		if touch then
+		if touch and kind == "Move" then
+			stick(1)
+		elseif touch then
 			emoji("👇", HAND, 1)
 		elseif spec.mouse then
 			mouse(spec.mouse, 1)
@@ -532,6 +579,8 @@ function TutorialGuide.start()
 	end
 
 	local target: PVInstance? = nil
+	local screenWay: () -> Vector2?
+	local chevrons: (clock: number) -> ()
 	local function refresh()
 		local step = TutorialBeats.step(player:GetAttribute(ATTR.Step))
 		if step ~= current and step then
@@ -649,6 +698,102 @@ function TutorialGuide.start()
 		end
 	end)
 
+	-- The flat way from the player to the step's target, or nil (no body, no target, or there already).
+	local function groundWay(): (Vector3?, number)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local goal = target
+		if not root or not root:IsA("BasePart") or not goal then
+			return nil, 0
+		end
+		local to = goal:GetPivot().Position - root.Position
+		local flat = Vector3.new(to.X, 0, to.Z)
+		if flat.Magnitude < 0.5 then
+			return nil, 0
+		end
+		return flat.Unit, flat.Magnitude
+	end
+	-- That way as the camera sees it: x to the right, y forward (a unit Vector2), or nil.
+	function screenWay(): Vector2?
+		local way = groundWay()
+		local camera = workspace.CurrentCamera
+		if not way or not camera then
+			return nil
+		end
+		local look = camera.CFrame.LookVector
+		local forward = Vector3.new(look.X, 0, look.Z)
+		if forward.Magnitude < 0.01 then
+			return nil
+		end
+		forward = forward.Unit
+		local right = forward:Cross(Vector3.yAxis)
+		local flat = Vector2.new(way:Dot(right), way:Dot(forward))
+		return if flat.Magnitude > 0.01 then flat.Unit else nil
+	end
+
+	-- The ground chevrons (two bars each, a ">" pointing on), made once and shown on Move steps.
+	local chevronFolder = Instance.new("Folder")
+	chevronFolder.Name = "TutorialChevrons"
+	local chevronBars: { { BasePart } } = {}
+	for index = 1, #CHEVRON.at do
+		local pair: { BasePart } = {}
+		for side = 1, 2 do
+			local piece: BasePart = Instance.new("Part")
+			piece.Name = `Chevron{index}`
+			piece.Anchored, piece.CanCollide, piece.CanQuery, piece.CanTouch = true, false, false, false
+			piece.CastShadow = false
+			piece.Material = Enum.Material.Neon
+			piece.Color = COLOR.Coin
+			-- The second bar a little thicker, so the tops where they cross at the tip never share a plane.
+			piece.Size = Vector3.new(CHEVRON.width, CHEVRON.height + (side - 1) * 0.04, CHEVRON.length)
+			piece.Parent = chevronFolder
+			table.insert(pair, piece)
+		end
+		table.insert(chevronBars, pair)
+	end
+	local groundParams = RaycastParams.new()
+	groundParams.FilterType = Enum.RaycastFilterType.Exclude
+	-- Places the chevrons along the way to a Move step's target, or hides them.
+	function chevrons(clock: number)
+		local way, distance = groundWay()
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local show = way ~= nil
+			and root ~= nil
+			and current ~= nil
+			and current.cue ~= nil
+			and current.cue.glyph == "Move"
+			and not CameraController.isAnyMenuOpen()
+		if not show or not way or not root or not root:IsA("BasePart") then
+			chevronFolder.Parent = nil
+			return
+		end
+		chevronFolder.Parent = workspace
+		groundParams.FilterDescendantsInstances = { character :: any, chevronFolder, glow }
+		for index, pair in chevronBars do
+			local along = CHEVRON.at[index]
+			local near = along <= distance - CHEVRON.stop
+			local ground: Vector3? = nil
+			if near then
+				local over = root.Position + way * along
+				local hit = workspace:Raycast(over + Vector3.new(0, 4, 0), Vector3.new(0, -14, 0), groundParams)
+				ground = if hit then hit.Position else nil
+			end
+			local fade = 0.15 + 0.6 * (0.5 + 0.5 * math.sin(clock * CHEVRON.speed - index * 1.1))
+			for side, piece in pair do
+				if not ground then
+					piece.Transparency = 1
+					continue
+				end
+				local tip = CFrame.lookAt(ground, ground + way)
+					* CFrame.new(0, CHEVRON.lift + piece.Size.Y / 2, -CHEVRON.length / 2)
+				local turn = if side == 1 then math.rad(40) else math.rad(-40)
+				piece.CFrame = tip * CFrame.Angles(0, turn, 0) * CFrame.new(0, 0, CHEVRON.length / 2)
+				piece.Transparency = fade
+			end
+		end
+	end
+
 	RunService.RenderStepped:Connect(function()
 		local clock = os.clock()
 		local scale = Ui.scale()
@@ -730,13 +875,42 @@ function TutorialGuide.start()
 			local at = if button and button.Parent
 				then topMiddle(button) + Vector2.new(0, if touch then button.AbsoluteSize.Y / 2 else -Ui.GAP)
 				else Vector2.new(view.X * GLYPH_HOME.X, view.Y * GLYPH_HOME.Y)
+			local moving = knob ~= nil
+			if moving then
+				-- The thumbstick sits centred on the thumbstick area (or low on the left), still.
+				local home = if button and button.Parent
+					then topMiddle(button) + Vector2.new(0, button.AbsoluteSize.Y / 2)
+					else Vector2.new(view.X * STICK.home.X, view.Y * STICK.home.Y)
+				at = home + Vector2.new(0, STICK.ring / 2 * scale * grow)
+				tap = 0
+			end
 			glyph.Position = UDim2.fromOffset(at.X, at.Y + tap * scale)
 			glyphScale.Scale = scale * grow
 			if pressed then
 				local lit = 0.5 + 0.5 * math.sin(clock * MOUSE_PULSE * (if grown then GROW_SPEED else 1))
 				pressed.BackgroundColor3 = COLOR.Coin:Lerp(COLOR.Cream, lit * 0.6)
 			end
+			-- Move: the way to the target as the camera sees it (x right, y forward), pushing the knob or lighting keys.
+			local way = if current and current.cue and current.cue.glyph == "Move" then screenWay() else nil
+			local nub = knob
+			if nub then
+				local push = if way
+					then way * STICK.reach * math.abs(math.sin(clock * STICK.speed * math.pi / 2))
+					else Vector2.zero
+				nub.Position = UDim2.new(0.5, push.X, 0.5, -push.Y)
+			end
+			for text, cap in caps do
+				local on = way ~= nil
+					and (
+						(text == "W" and way.Y > STICK.lit)
+						or (text == "S" and way.Y < -STICK.lit)
+						or (text == "D" and way.X > STICK.lit)
+						or (text == "A" and way.X < -STICK.lit)
+					)
+				cap.BackgroundColor3 = if on then COLOR.Coin else COLOR.Cream
+			end
 		end
+		chevrons(clock)
 
 		-- The icon card, while its time lasts.
 		local cardAt = player:GetAttribute(ATTR.CardAt)
