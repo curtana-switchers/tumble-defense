@@ -1,7 +1,9 @@
 --!strict
 -- The tutorial hook's loss and rewind on screen (TutorialHook; storyboard beat 1). Only in the tutorial match.
--- - Fall (TutorialRules.ATTR.Fall): the Core shatters (hidden, its shards burst out and hang there) and the screen
---   drains to grey.
+-- - Fall (TutorialRules.ATTR.Fall): the Core shatters (hidden, its shards burst out and hang there), the screen
+--   drains to grey and the loss is spelled out (user 2026-11-13: text is clearest here, as the game goes on after
+--   it): YOU LOST! over the middle and "The Core broke!" under it, which turns to a green "Let's try again!" as the
+--   rewind starts (user 2026-11-13: so it doesn't feel like the player's mistake).
 -- - Rewind (ATTR.Rewind): a rewind glyph (⏪) pulses mid-screen, the shards fly back together over the rewind and
 --   the Core is whole again; each staged defense shrinks away from its UNBUILD_ATTR time (the server takes it down
 --   once shrunk).
@@ -34,6 +36,14 @@ local BURST = TweenInfo.new(0.7, Enum.EasingStyle.Quint, Enum.EasingDirection.Ou
 local GLYPH = 96
 local PULSE_SPEED = 5
 local GLYPH_HOME = Vector2.new(0.5, 0.42)
+-- The loss banner (panel pixels): YOU LOST! above the rewind glyph's place, the line under it, both fading in.
+local LOST = { width = 460, headline = 60, gap = 10, line = 64 }
+local LOST_RED = Color3.fromRGB(232, 72, 56)
+local LOST_TEXT = "YOU LOST!"
+local LOST_LINE = "The Core broke!"
+local AGAIN_LINE = "Let's try again!"
+local AGAIN_GREEN = Color3.fromRGB(130, 220, 95)
+local FADE_IN = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 -- A defense shrinks to this share of its size before the server takes it down.
 local SHRUNK = 0.05
 -- Over the HUD, under menus (TutorialGuide is 9).
@@ -62,6 +72,25 @@ function TutorialRewind.start()
 	glyph.TextColor3 = Ui.COLOR.Cream
 	glyph.Visible = false
 	local glyphScale = Ui.scaled(glyph)
+	-- The loss banner: a column centred where the glyph is, the headline over the glyph's room, the line under it.
+	local lost = Instance.new("Frame")
+	lost.Name = "Lost"
+	lost.BackgroundTransparency = 1
+	lost.AnchorPoint = Vector2.new(0.5, 0.5)
+	lost.Position = UDim2.fromScale(GLYPH_HOME.X, GLYPH_HOME.Y)
+	lost.Size = UDim2.fromOffset(LOST.width, LOST.headline + LOST.gap * 2 + GLYPH + LOST.line)
+	lost.Visible = false
+	lost.Parent = gui
+	Ui.scaled(lost)
+	local headline = Ui.label(lost, "Headline", LOST_TEXT, "Hero")
+	headline.Size = UDim2.new(1, 0, 0, LOST.headline)
+	headline.TextColor3 = LOST_RED
+	local line = Ui.label(lost, "Line", LOST_LINE, "Title")
+	line.AnchorPoint = Vector2.new(0, 1)
+	line.Position = UDim2.fromScale(0, 1)
+	line.Size = UDim2.new(1, 0, 0, LOST.line)
+	line.TextWrapped = true
+	local lostLabels = { headline, line }
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	-- The shattered Core: its part, what was switched off on it, and the shards with where each flew to.
@@ -146,10 +175,19 @@ function TutorialRewind.start()
 			shatter()
 			grey.Enabled = true
 			TweenService:Create(grey, GREY_IN, GREY):Play()
+			lost.Visible = true
+			line.Text, line.TextColor3 = LOST_LINE, Ui.COLOR.Cream
+			for _, label in lostLabels do
+				label.TextTransparency, label.TextStrokeTransparency = 1, 1
+				TweenService:Create(label, FADE_IN, { TextTransparency = 0, TextStrokeTransparency = 0 }):Play()
+			end
 		end
 		if typeof(rewind) == "number" and not rewinding then
 			rewinding, rewindAt = true, rewind
 			glyph.Visible = true
+			line.Text, line.TextColor3 = AGAIN_LINE, AGAIN_GREEN
+			line.TextTransparency, line.TextStrokeTransparency = 1, 1
+			TweenService:Create(line, FADE_IN, { TextTransparency = 0, TextStrokeTransparency = 0 }):Play()
 			for _, shard in shards do
 				local home = if core then core.Position else shard.part.Position - shard.out
 				TweenService:Create(
@@ -162,6 +200,7 @@ function TutorialRewind.start()
 		if fall == nil and rewind == nil and (fallen or rewinding) then
 			fallen, rewinding = false, false
 			glyph.Visible = false
+			lost.Visible = false
 			mend()
 			TweenService:Create(grey, GREY_OUT, {
 				Saturation = 0,

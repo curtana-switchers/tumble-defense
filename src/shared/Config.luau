@@ -3035,9 +3035,9 @@ Config.TUTORIAL_MATCH = table.freeze({
 		slamRange = 14,
 		slams = 3,
 		slowLead = 0.3,
-		-- Seconds from the Core's fall to the rewind (the grey screen sets in), the rewind's length, and how long a
-		-- trap takes to shrink away in it.
-		fall = 1.6,
+		-- Seconds from the Core's fall to the rewind (the grey screen and YOU LOST! banner set in; 2.5 so the banner
+		-- can be read, user 2026-11-13), the rewind's length, and how long a trap takes to shrink away in it.
+		fall = 2.5,
 		rewind = 2,
 		shrink = 0.3,
 		-- The player's own starting weapon with lent threads (user 2026-11-13: one weapon all the way through).
