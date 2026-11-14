@@ -11,7 +11,7 @@
 -- - The camera (user 2026-11-13: so nobody misses it): from the troll's slams (the Troll step) through the grey
 --   screen and the rewind it holds a fixed side view of the troll and the Core; in and out with a quick dip to black
 --   and a cut (playtest 2026-11-13: an eased sweep across the island jerked, and re-aiming at the slamming troll
---   shook).
+--   shook). The same cut takes the camera to a server shot (ATTR.Shot, the Spring Pad's first fling) and back.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -56,6 +56,9 @@ local SHRUNK = 0.05
 -- middle it looks. The dip around each cut: seconds down to black, then back up.
 local SCENE = { least = 30, per = 1.5, side = 0.85, up = 0.5, lookUp = 4 }
 local DIP = { down = 0.15, up = 0.3 }
+-- The Spring Pad shot (ATTR.Shot): the camera `along` studs down the lane from the pad, `out` over the drop and `up`
+-- high, looking `lookOut` past the pad's middle toward the drop and `lookUp` over it.
+local PAD_SHOT = { along = 16, out = 11, up = 7, lookOut = 2, lookUp = 1 }
 -- The troll's step (TutorialBeats): the shot starts with its slams.
 local TROLL_STEP = "Troll"
 -- Over the HUD, under menus (TutorialGuide is 9).
@@ -275,8 +278,26 @@ function TutorialRewind.start()
 		local from = middle + side * distance * SCENE.side + Vector3.new(0, distance * SCENE.up, 0)
 		return CFrame.lookAt(from, middle)
 	end
+	-- A server shot (ATTR.Shot: the Spring Pad's middle, facing its throw): from over the drop, downstream along the
+	-- lane (the side the player stands on), so the enemies walk toward the camera and the fling comes off the edge
+	-- beside it; nothing stands over the drop to block the view.
+	local function shotView(at: CFrame): CFrame
+		local center = at.Position
+		local look = at.LookVector
+		local face = Vector3.new(look.X, 0, look.Z)
+		face = if face.Magnitude > 1e-3 then face.Unit else Vector3.xAxis
+		local side = face:Cross(Vector3.yAxis)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") and (root.Position - center):Dot(side) < 0 then
+			side = -side
+		end
+		local from = center + side * PAD_SHOT.along + face * PAD_SHOT.out + Vector3.new(0, PAD_SHOT.up, 0)
+		return CFrame.lookAt(from, center + face * PAD_SHOT.lookOut + Vector3.new(0, PAD_SHOT.lookUp, 0))
+	end
 	RunService:BindToRenderStep("TutorialScene", Enum.RenderPriority.Camera.Value + 2, function()
-		local active = player:GetAttribute(ATTR.Step) == TROLL_STEP or fallen or rewinding
+		local shotAt = player:GetAttribute(ATTR.Shot)
+		local active = player:GetAttribute(ATTR.Step) == TROLL_STEP or fallen or rewinding or shotAt ~= nil
 		local now = os.clock()
 		if active ~= shotOn and not dipAt then
 			dipAt = now
@@ -287,7 +308,7 @@ function TutorialRewind.start()
 			-- At the bottom of the dip, the cut: onto the shot (worked out once, so it holds still) or back.
 			if since >= DIP.down and active ~= shotOn then
 				shotOn = active
-				scene = if shotOn then sceneView() else nil
+				scene = if not shotOn then nil elseif typeof(shotAt) == "CFrame" then shotView(shotAt) else sceneView()
 			end
 			dip.BackgroundTransparency = if since < DIP.down
 				then 1 - since / DIP.down

@@ -19,6 +19,7 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
+local EnemyService = require(script.Parent.EnemyService)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local PlayerService = require(script.Parent.PlayerService)
 local ProgressService = require(script.Parent.ProgressService)
@@ -377,8 +378,8 @@ function TutorialService.waveOf(wave: number): (Types.Wave, number, number)
 		local hook = Config.TUTORIAL_MATCH.hook
 		return hook.wave, toughness * hook.hp, toughness * hook.bossHp
 	end
-	-- The funnel's wave 2: goblins that live through a knock (Config.TUTORIAL_MATCH.funnel.hp).
-	local hp = if wave == 2 then toughness * Config.TUTORIAL_MATCH.funnel.hp else toughness
+	-- The funnel's wave 2: goblins that live through a knock (Config.TUTORIAL_MATCH.funnel.hp); the rest gentle.
+	local hp = toughness * (if wave == 2 then Config.TUTORIAL_MATCH.funnel.hp else Config.TUTORIAL_MATCH.gentle.hp)
 	return Config.TUTORIAL_MATCH.waves[wave] or {}, hp, toughness
 end
 
@@ -503,6 +504,7 @@ function TutorialService.start(on: boolean, given: TutorialActions.Match)
 	local problem = TutorialActions.problem(BEATS)
 	assert(not problem, `TutorialService: {problem}`)
 	TutorialActions.start(given)
+	EnemyService.setHitScale(Config.TUTORIAL_MATCH.gentle.hits)
 	ShopService.onStaged(TutorialActions.buyStaged)
 	RemoteService.setGate(TutorialService.allows)
 	RemoteService.listen("RequestTutorial", { Validate.oneOf(TutorialRules.REQUESTS) }, function(player, action)

@@ -130,7 +130,7 @@ TutorialRules.ACTIONS = table.freeze({
 -- Offer: on the end screen of their first real match after the tutorial, lost: true, offering to play it again.
 -- Tile: the step's valid cells (encodeTile), TileAt the first's face middle (CFrame, +Y off the surface) for the
 -- glow; Face: the way its form must face (Step `face`);
--- Card: the icon card showing (encodeCard's text), CardAt when it came up (server time).
+-- Card: the icon card showing (encodeCard's text), CardAt when it came up (server time); Shot: a camera shot.
 -- The hook (TutorialHook): Fall when the troll's last slam broke the Core and Rewind when the rewind began (server
 -- times; nil once over).
 TutorialRules.ATTR = table.freeze({
@@ -145,6 +145,9 @@ TutorialRules.ATTR = table.freeze({
 	Cogs = "TutorialCogs",
 	Card = "TutorialCard",
 	CardAt = "TutorialCardAt",
+	-- A fixed camera shot every camera cuts to while it's set (TutorialRewind): its point, facing the way to watch
+	-- (the Spring Pad's middle and its throw).
+	Shot = "TutorialShot",
 	Beat = "TutorialBeat",
 	Step = "TutorialStep",
 	StepAt = "TutorialStepAt",

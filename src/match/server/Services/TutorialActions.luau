@@ -55,6 +55,10 @@ local pitShown = false
 -- Likewise the first status combo (a reaction) while `comboWatch` is on (ComboWatch).
 local comboWatch = false
 local comboShown = false
+-- The Spring Pad shot (PadShot): what watches for the first enemy at the pad, the shot's stage and when it got there.
+local shotLoop: RBXScriptConnection? = nil
+local shotStage: "Waiting" | "On" | "Flung" | nil = nil
+local shotAt = 0
 -- The shop lesson's forms still locked, with their Cog prices, and the Cogs left to unlock them with (Lock; staged:
 -- the save is untouched).
 local staged: { [string]: number } = {}
@@ -69,6 +73,22 @@ local function moment(card: string)
 		player:SetAttribute(TutorialRules.ATTR.Card, card)
 		player:SetAttribute(TutorialRules.ATTR.CardAt, workspace:GetServerTimeNow())
 	end
+end
+-- The camera shot every player's camera holds (TutorialRules.ATTR.Shot; nil: none).
+local function setShot(shot: CFrame?)
+	for _, player in match.players() do
+		player:SetAttribute(TutorialRules.ATTR.Shot, shot)
+	end
+end
+local function stopShot()
+	if shotLoop then
+		shotLoop:Disconnect()
+		shotLoop = nil
+	end
+	if shotStage == "On" or shotStage == "Flung" then
+		setShot(nil)
+	end
+	shotStage = nil
 end
 -- Where a Lure waits while its player has no body: far below everything, so no enemy is held by it.
 local NOWHERE = Vector3.new(0, -10000, 0)
@@ -290,11 +310,10 @@ TutorialActions.runs = {
 	ComboStop = function()
 		comboWatch = false
 	end,
-	-- Every perk hand from now on holds Config.TUTORIAL_MATCH.killBox's thread as its card `card` (PerkService.feature,
+	-- Every perk hand from now on is Config.TUTORIAL_MATCH.killBox's `threads`, one for each trap (PerkService.feature,
 	-- before the deal at the wave's end); Unfeature stops it.
 	Feature = function()
-		local killBox = Config.TUTORIAL_MATCH.killBox
-		PerkService.feature(killBox.thread, killBox.card)
+		PerkService.feature(Config.TUTORIAL_MATCH.killBox.threads)
 	end,
 	Unfeature = function()
 		PerkService.feature(nil)
@@ -319,6 +338,75 @@ TutorialActions.runs = {
 	end,
 	Unbend = function()
 		EnemyService.setKnockBend(nil)
+	end,
+	-- Enemies spawned from now on walk lanes over the Spring Pad's tile (Config.TUTORIAL_MATCH.funnel.spring), within
+	-- `padLane` studs of its middle, so none walks past it out of its reach; Wide puts lanes back to random.
+	OverPad = function()
+		local funnel = Config.TUTORIAL_MATCH.funnel
+		EnemyService.setLanePick(function(route, widest)
+			local pad = TutorialSpots.spot(funnel.spring)
+			local jitter = (math.random() * 2 - 1) * funnel.padLane
+			if not pad then
+				return (math.random() * 2 - 1) * widest
+			end
+			-- The sideways offset of the pad's middle from the route where it passes nearest (lanePath's sign).
+			local center = Vector3.new(pad.Position.X, 0, pad.Position.Z)
+			local best, offset = math.huge, 0
+			local points = route.points
+			for i = 1, #points - 1 do
+				local a = Vector3.new(points[i].X, 0, points[i].Z)
+				local b = Vector3.new(points[i + 1].X, 0, points[i + 1].Z)
+				local along = b - a
+				if along.Magnitude < 1e-6 then
+					continue
+				end
+				local t = math.clamp((center - a):Dot(along) / along:Dot(along), 0, 1)
+				local closest = a + along * t
+				local gap = (center - closest).Magnitude
+				if gap < best then
+					best, offset = gap, (center - closest):Dot(along.Unit:Cross(Vector3.yAxis))
+				end
+			end
+			return offset + jitter
+		end)
+	end,
+	Wide = function()
+		EnemyService.setLanePick(nil)
+	end,
+	-- The Spring Pad lesson can't be missed (user 2026-11-14): as the first enemy comes within `shot.lead` studs of
+	-- the pad, every camera cuts to a fixed shot of it (ATTR.Shot: the pad's middle, facing the way it throws), its
+	-- fling gets slow motion, and the camera cuts back `shot.after` real seconds after (or `shot.most` after the cut
+	-- with no fling). Once; ShotStop ends it.
+	PadShot = function()
+		stopShot()
+		local funnel = Config.TUTORIAL_MATCH.funnel
+		local pad = TutorialSpots.spot(funnel.spring)
+		if not pad then
+			return
+		end
+		local center = pad.Position
+		shotStage = "Waiting"
+		shotLoop = RunService.Heartbeat:Connect(function()
+			local shot = funnel.shot
+			if shotStage == "Waiting" then
+				for _, body in EnemyService.snapshot() do
+					local offset = body.position - center
+					if Vector3.new(offset.X, 0, offset.Z).Magnitude <= shot.lead then
+						shotStage, shotAt = "On", os.clock()
+						setShot(CFrame.lookAt(center, center + funnel.face))
+						break
+					end
+				end
+			elseif
+				(shotStage == "On" and os.clock() - shotAt >= shot.most)
+				or (shotStage == "Flung" and os.clock() - shotAt >= shot.after)
+			then
+				stopShot()
+			end
+		end)
+	end,
+	ShotStop = function()
+		stopShot()
 	end,
 	-- A fight's safety net, every Config.TUTORIAL_MATCH.stuck.every seconds: an enemy that hasn't moved since the
 	-- last check and stands farther than `reach` from every player is stuck (wedged somewhere), so it's defeated (its
@@ -431,7 +519,13 @@ end
 function TutorialActions.start(given: Match)
 	match = given
 	TutorialHook.start(given)
-	EnemyService.onPitted(function()
+	EnemyService.onPitted(function(_instance, credit)
+		-- The pad shot's fling: slow motion while the camera is on it.
+		if shotStage == "On" and credit and credit.form == Config.TUTORIAL_MATCH.funnel.padForm then
+			shotStage, shotAt = "Flung", os.clock()
+			local slow = Config.TUTORIAL_MATCH.slow
+			MatchClock.slow(slow.scale, slow.seconds)
+		end
 		if not pitWatch or pitShown then
 			return
 		end

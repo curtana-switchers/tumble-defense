@@ -249,6 +249,11 @@ local latestAir: { FlowField.Route } = {}
 local hpScale = 1
 -- Every enemy's walking speed x this (`setPace`: the tutorial's quicker rounds).
 local pace = 1
+-- Every enemy attack's damage x this (`setHitScale`: the tutorial's gentler fights).
+local hitScale = 1
+-- Picks a new enemy's lane (its sideways offset) from its route and the widest lane it may take, or nil: a random one
+-- (`setLanePick`: the tutorial's wave over the Spring Pad).
+local lanePick: ((route: Types.EnemyPath, widest: number) -> number)? = nil
 local bossHpScale = 1
 local nextId = 0
 local nextStatusTick = 0
@@ -467,7 +472,9 @@ local function create(
 	elseif not schools then
 		spell = nil
 	end
-	local lane = math.floor((math.random() * 2 - 1) * EnemyRules.maxLane(stats.size) * 100 + 0.5) / 100
+	local widest = EnemyRules.maxLane(stats.size)
+	local picked = if lanePick then math.clamp(lanePick(field.routes[route], widest), -widest, widest) else nil
+	local lane = math.floor((picked or (math.random() * 2 - 1) * widest) * 100 + 0.5) / 100
 	local path = EnemyRules.lanePath(field.routes[route], lane)
 	nextId += 1
 	local enemy: Enemy = {
@@ -1609,7 +1616,7 @@ local function attack(
 		return
 	end
 	local stats = enemy.stats
-	local damage = stats.attackDamage * StatusRules.damageDealt(enemy.statuses)
+	local damage = stats.attackDamage * StatusRules.damageDealt(enemy.statuses) * hitScale
 	if enemy.blocker then
 		enemy.nextAttackAt = time + stats.attackCooldown
 		instance:SetAttribute(ATTR.AttackAt, time)
@@ -2285,6 +2292,17 @@ end
 -- the first spawn.
 function EnemyService.setPace(scale: number)
 	pace = scale
+end
+
+-- Multiplies every enemy attack's damage (on players and defenses) by `scale` from now on.
+function EnemyService.setHitScale(scale: number)
+	hitScale = scale
+end
+
+-- Sets what picks new enemies' lanes (nil: at random); EnemyRules.lanePath's sign: + is to the right of the way
+-- the route goes.
+function EnemyService.setLanePick(pick: ((route: Types.EnemyPath, widest: number) -> number)?)
+	lanePick = pick
 end
 
 function EnemyService.setToughness(scale: number, bossScale: number)

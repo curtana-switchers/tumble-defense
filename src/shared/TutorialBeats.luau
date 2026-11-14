@@ -211,15 +211,25 @@ TutorialBeats.BEATS = table.freeze({
 				check = { kind = "Placed", form = "SpringPad" },
 				cue = { glyph = "Place", icon = "Pit" },
 			},
-			ready("Ready3"),
+			{
+				-- Back to the ring, past the pad, while wave 3 is set to walk over the pad (user 2026-11-14: the pad
+				-- could go unused) and the camera to cut to it as the first enemy gets there.
+				id = "Ready3",
+				live = { "Ready" },
+				hold = FUNNEL.ring,
+				setup = { { kind = "OverPad" }, { kind = "PadShot" } } :: { TutorialRules.Call },
+				check = { kind = "Ready" },
+				cue = { glyph = "Ready", spot = FUNNEL.ring },
+			},
 			{
 				id = "Wave3",
 				live = { "Attack" },
+				hold = FUNNEL.ring,
 				check = { kind = "Cleared", wave = 3 },
 				fallback = { kind = "Unstick" },
 				after = STUCK,
-				cleanup = { { kind = "PitStop" } },
-				cue = { glyph = "Attack" },
+				cleanup = { { kind = "PitStop" }, { kind = "Wide" }, { kind = "ShotStop" } } :: { TutorialRules.Call },
+				cue = { glyph = "Attack", spot = FUNNEL.ring },
 			},
 		},
 	},

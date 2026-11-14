@@ -2982,6 +2982,10 @@ Config.TUTORIAL_MATCH = table.freeze({
 	-- Seconds after a new player's profile loads in the lobby before they are sent to the tutorial.
 	sendDelay = 2,
 	toughness = 0.6,
+	-- Following the tutorial never comes close to losing (user 2026-11-14): after the hook every wave but the
+	-- funnel's (its goblins must live through a knock) has HP x`hp` on top of `toughness`, and every enemy attack
+	-- (on players and defenses) does x`hits` damage.
+	gentle = { hp = 0.7, hits = 0.5 },
 	cueGrow = 6,
 	-- Slow motion on a key moment (TutorialActions Slow, MatchClock): the fight at this speed for this long (real
 	-- seconds; storyboard: about 1.5 s).
@@ -3106,18 +3110,30 @@ Config.TUTORIAL_MATCH = table.freeze({
 		bend = { reach = 14, toward = Vector3.new(-1, 0, 0), speed = 40 },
 		spring = "PadNorth",
 		face = Vector3.new(-1, 0, 0),
+		-- Wave 3 (user 2026-11-14: the pad could go unused): its enemies walk lanes within `padLane` studs of the
+		-- pad's middle (TutorialActions OverPad), and as the first comes within `shot.lead` studs every camera cuts to
+		-- a fixed shot of the pad; its fling (`padForm`'s) gets slow motion, the shot ends `shot.after` real seconds
+		-- later (`shot.most` after the cut without one).
+		padLane = 1,
+		padForm = "SpringPad" :: Types.DefenseId,
+		shot = { lead = 24, after = 2, most = 6 },
 	},
 	-- The kill box (storyboard beat 4): the Storm Cloud handed out onto its ceiling tile `cloud` in the Hall and the
 	-- Lightning Spire onto its wall tile `spire` under it, then a walk to the Hall's exit (`stand`, within `near`
 	-- studs, flat), where the player stays through wave 4 and sees what the kill box leaves walk into them. The
-	-- first reaction gets slow motion and its icon card. The perk pick after it deals `thread` (the Spire's) as card
-	-- `card`, which the glyph points at.
+	-- first reaction gets slow motion and its icon card. The perk pick after it deals `threads`, one for each trap
+	-- placed (user 2026-11-14: any pick passes, so every card teaches that threads go on traps); the glyph points at
+	-- card `card`, the Spire's.
 	killBox = {
 		cloud = "Cloud",
 		spire = "Spire",
 		stand = "Stand",
 		near = 5,
-		thread = { perk = "TeslaCoil", form = "LightningSpire" } :: Types.PerkCard,
+		threads = {
+			{ perk = "StormFront", form = "RainCloud" },
+			{ perk = "TeslaCoil", form = "LightningSpire" },
+			{ perk = "DoubleSpring", form = "SpringPad" },
+		} :: { Types.PerkCard },
 		card = 2,
 	},
 	waves = {
@@ -3125,10 +3141,10 @@ Config.TUTORIAL_MATCH = table.freeze({
 		{ { kind = "Goblin", count = 6, interval = 1 } },
 		-- Funnel: 8 goblins down the Ledge to the player, who knocks them over the edge.
 		{ { kind = "Goblin", count = 8, interval = 1.2 } },
-		-- 8 goblins and 2 orcs over the Spring Pad.
+		-- 6 goblins and 2 orcs over the Spring Pad, spaced near its 3 s recharge so most get flung.
 		{
-			{ kind = "Goblin", count = 8, interval = 0.9 },
-			{ kind = "Orc", count = 2, interval = 1.5, delay = 3 },
+			{ kind = "Goblin", count = 6, interval = 1.8 },
+			{ kind = "Orc", count = 2, interval = 2.5, delay = 5 },
 		},
 		-- Kill box: 12 goblins and orcs through the Hall under the Storm Cloud and Lightning Spire.
 		{

@@ -68,6 +68,8 @@ local EDGE_IN = 48
 local TILE_INSET = 0.6
 local TILE_THICK = 0.08
 local TILE_LIFT = 0.42
+-- How far under a map spot the gold ring looks for the floor (studs).
+local RING_DROP = 12
 local TILE_PULSE = NumberRange.new(0.15, 0.6)
 -- A ghost line's Barricades (Step `line`): a block on each valid cell, inset this much (more than the glow, so no
 -- side is coplanar with it), from GHOST_FROM to GHOST_TO studs off the face, its transparency pulsing between these.
@@ -756,7 +758,20 @@ function TutorialGuide.start()
 				target, height = spotOf(spot)
 				local marker = target
 				if marker and marker:IsA("BasePart") then
-					local ground = marker.Position - Vector3.new(0, marker.Size.Y / 2 - TILE_LIFT, 0)
+					-- On the floor under the spot (user 2026-11-14: the Hall's exit spot sits 3 studs up, and the
+					-- ring cut through the player's waist), else the marker's own bottom.
+					local params = RaycastParams.new()
+					params.RespectCanCollide = true
+					params.FilterType = Enum.RaycastFilterType.Exclude
+					local ignore: { Instance } = { marker }
+					if player.Character then
+						table.insert(ignore, player.Character)
+					end
+					params.FilterDescendantsInstances = ignore
+					local hit = workspace:Raycast(marker.Position, Vector3.new(0, -RING_DROP, 0), params)
+					local ground = if hit
+						then hit.Position + Vector3.new(0, TILE_LIFT, 0)
+						else marker.Position - Vector3.new(0, marker.Size.Y / 2 - TILE_LIFT, 0)
 					spotRing.CFrame = CFrame.new(ground) * CFrame.Angles(0, 0, math.pi / 2)
 					spotRing.Parent = workspace
 				end
