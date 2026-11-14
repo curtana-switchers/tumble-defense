@@ -156,6 +156,8 @@ local blurOn = true
 local blurring: { [GuiObject]: true } = {}
 local blur: BlurEffect? = nil
 local topRight: Frame? = nil
+-- Screen pixels the top right bar is raised into Roblox's top bar strip (`topLift`).
+local topRightLift = 0
 local probe: ScreenGui? = nil
 -- The reserved top band's height in screen pixels (`setTopReserve`) and the menus centred under it.
 local topReserve: () -> number = function()
@@ -335,6 +337,17 @@ local function rescale(dt: number)
 		if object.Size.X.Offset ~= fill.X or object.Size.Y.Offset ~= fill.Y then
 			object.Size = UDim2.fromOffset(fill.X, fill.Y)
 			task.spawn(full.sized, fill)
+		end
+	end
+	-- The top right bar rises into Roblox's top bar strip where it clears Roblox's buttons; panels under it follow
+	-- (topRightBottom, the scale listeners).
+	local bar = topRight
+	if bar then
+		local barLift = Ui.topLift(bar.AbsolutePosition.X, bar.AbsolutePosition.X + bar.AbsoluteSize.X)
+		if barLift ~= topRightLift then
+			topRightLift = barLift
+			bar.Position = UDim2.new(1, -Ui.MARGIN, 0, Ui.MARGIN - barLift)
+			changed = true
 		end
 	end
 	fitAll(scale, MIN_SCALE, room)
@@ -820,8 +833,22 @@ function Ui.bar(parent: Instance, name: string): (Frame, Frame, TextLabel)
 	return trough, fill, label
 end
 
+-- Screen pixels a top-row element spanning screen x `left` to `right` (AbsolutePosition's, in a safe-area screen)
+-- can rise into Roblox's top bar strip, its top then MARGIN under the screen's (playtest 2026-11-13: phones): the
+-- strip's height where it clears Roblox's own buttons there (GuiService.TopbarInset), else 0.
+function Ui.topLift(left: number, right: number): number
+	local free = GuiService.TopbarInset
+	local inset = GuiService:GetGuiInset().Y
+	-- A pixel's slack: the top right bar ends exactly MARGIN short of a strip that runs to the screen's edge.
+	if inset > 0 and left >= free.Min.X + Ui.MARGIN - 1 and right <= free.Max.X - Ui.MARGIN + 1 then
+		return inset
+	end
+	return 0
+end
+
 -- The top right bar, made on first use: a phone-first row of TOUCH-tall buttons in the safe area's top right
--- corner (clear of Roblox's own buttons), left to right by LayoutOrder (Settings, last, in the corner; TEST).
+-- corner (clear of Roblox's own buttons; up in Roblox's top bar strip where it clears its buttons: `topLift`), left
+-- to right by LayoutOrder (Settings, last, in the corner; TEST).
 function Ui.topRight(): Frame
 	local made = topRight
 	if made then
@@ -858,7 +885,10 @@ end
 -- go below it; `onScale` says when it changes), plus what sits right under it (setUnderTopRight) unless `barOnly`.
 -- The panel below keeps a visible MARGIN clear: both borders draw outside their boxes, so they are added on top.
 function Ui.topRightBottom(barOnly: boolean?): number
-	return Ui.MARGIN + (Ui.TOUCH + (if barOnly then 0 else underTopRight) + BUTTON_BORDER + BORDER) * scale + Ui.MARGIN
+	return Ui.MARGIN
+		- topRightLift
+		+ (Ui.TOUCH + (if barOnly then 0 else underTopRight) + BUTTON_BORDER + BORDER) * scale
+		+ Ui.MARGIN
 end
 
 export type Tile = {

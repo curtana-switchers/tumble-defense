@@ -237,7 +237,8 @@ function MatchHud.start()
 	local left = Instance.new("Frame")
 	left.Name = "Left"
 	left.BackgroundTransparency = 1
-	left.Position = UDim2.fromOffset(-Ui.GAP - PURSE_WIDTH, if inRange then 0 else TOP_HEIGHT + Ui.GAP)
+	local leftY = if inRange then 0 else TOP_HEIGHT + Ui.GAP
+	left.Position = UDim2.fromOffset(-Ui.GAP - PURSE_WIDTH, leftY)
 	left.Size = UDim2.fromOffset(PURSE_WIDTH, 0)
 	left.AutomaticSize = Enum.AutomaticSize.Y
 	left.Parent = top
@@ -665,6 +666,20 @@ function MatchHud.start()
 			width / 2 - Ui.MARGIN - (PURSE_WIDTH + Ui.GAP) * s
 		) / s
 		local wanted = math.clamp(math.floor(2 * half), TOP_MIN, TOP_MAX)
+		-- Up into Roblox's top bar strip where it clears Roblox's buttons (Ui.topLift); the purse (and the column
+		-- under it) stays down when only the Core bar clears them.
+		local x = top.AbsolutePosition.X
+		local lift = Ui.topLift(x, x + top.AbsoluteSize.X)
+		local purseX = purse.AbsolutePosition.X
+		local purseLift = math.min(Ui.topLift(purseX, purseX + purse.AbsoluteSize.X), lift)
+		local down = math.floor((lift - purseLift) / s)
+		if top.Position.Y.Offset ~= Ui.MARGIN - lift then
+			top.Position = UDim2.new(0.5, 0, 0, Ui.MARGIN - lift)
+		end
+		if purse.Position.Y.Offset ~= down then
+			purse.Position = UDim2.fromOffset(-Ui.GAP - PURSE_WIDTH, down)
+			left.Position = UDim2.fromOffset(-Ui.GAP - PURSE_WIDTH, leftY + down)
+		end
 		if top.Size.X.Offset ~= wanted then
 			top.Size = UDim2.fromOffset(wanted, TOP_HEIGHT)
 			-- As wide as the top bar, so it clears the left column: two lines on the narrowest phones.
