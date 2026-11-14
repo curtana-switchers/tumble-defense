@@ -25,6 +25,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.EnemyService)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local PlayerService = require(script.Parent.PlayerService)
 local RouteService = require(script.Parent.RouteService)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -101,7 +102,7 @@ sightParams.FilterType = Enum.RaycastFilterType.Include
 sightParams.RespectCanCollide = true
 
 local function now(): number
-	return workspace:GetServerTimeNow()
+	return MatchClock.now()
 end
 
 local function flatGap(a: Vector3, b: Vector3): number

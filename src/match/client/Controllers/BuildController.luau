@@ -68,6 +68,7 @@ local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local TestRules = require(ReplicatedStorage.Shared.TestRules)
@@ -177,6 +178,8 @@ local PROBLEM_TEXT: { [string]: string } = {
 	Seals = "Would block every path",
 	PlayerInside = "A player is in the way",
 	NotYourLane = "Build in your own lane",
+	-- The tutorial's one valid tile is elsewhere (TutorialRules.onTile); the tutorial has no text.
+	NotTheTile = "✗",
 }
 
 local BuildController = {}
@@ -1048,7 +1051,7 @@ function BuildController.start()
 		end
 		local upgradable = #stats.upgrades > 0
 		cardTitle.Text = stats.displayName
-		local time = workspace:GetServerTimeNow()
+		local time = MatchClock.now()
 		local hp, maxHp, repairCost, repairing = condition(defense)
 		local broken = defense:GetAttribute(ATTR.Broken) == true
 		local dazedFor = (defense:GetAttribute(ATTR.DazedUntil) :: number? or 0) - time
@@ -1417,6 +1420,12 @@ function BuildController.start()
 				root and root.Position,
 				area
 			)
+			if
+				not problem
+				and not TutorialRules.onTile(player:GetAttributes(), gridIndex, piece[1], piece[2], stats.size)
+			then
+				problem = "NotTheTile"
+			end
 			if not problem then
 				local cframe, size = BuildRules.bodyOf(grid, stats, piece[1], piece[2], turns)
 				if BuildRules.hitsBody(cframe, size, placedBodies) then

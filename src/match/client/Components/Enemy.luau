@@ -41,6 +41,7 @@ local EnemyHover = require(script.Parent.Parent.EnemyHover)
 local EnemyAnimator = require(script.Parent.Parent.EnemyAnimator)
 local EliteLook = require(script.Parent.Parent.EliteLook)
 local EnemyLook = require(ReplicatedStorage.Shared.EnemyLook)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local MatchHud = require(script.Parent.Parent.Controllers.MatchHud)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local WeaponSounds = require(ReplicatedStorage.Shared.WeaponSounds)
@@ -498,7 +499,7 @@ return function(instance: Instance): Types.Cleanup
 		elseif name == ATTR.ShotAt and (stats.bow or spell) then
 			local at, from, direction =
 				attributes[ATTR.ShotAt], attributes[ATTR.ShotFrom], attributes[ATTR.ShotDirection]
-			if typeof(at) ~= "number" or workspace:GetServerTimeNow() - at >= SHOT_LATE then
+			if typeof(at) ~= "number" or MatchClock.now() - at >= SHOT_LATE then
 				return
 			end
 			local bow = stats.bow
@@ -553,8 +554,10 @@ return function(instance: Instance): Types.Cleanup
 	end)
 
 	local connection
-	connection = RunService.RenderStepped:Connect(function(dt)
-		local time = workspace:GetServerTimeNow()
+	connection = RunService.RenderStepped:Connect(function(frame)
+		-- Animation and turning on the fight's clock (slow motion).
+		local dt = frame * MatchClock.scale()
+		local time = MatchClock.now()
 		local knock = EnemyRules.readKnock(attributes)
 		if not knock then
 			plan, planAt = nil, nil

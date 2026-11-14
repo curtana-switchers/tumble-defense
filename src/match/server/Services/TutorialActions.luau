@@ -2,12 +2,15 @@
 -- The tutorial beat runner's handlers (TutorialService, TutorialRules.Call): what each call kind in the beat script
 -- (TutorialBeats) does. `checks` say whether a step's action is done, `runs` are setups, fallbacks and cleanups.
 -- Each gets the tutorial's player, the call and the step's memo (fresh for each step). Beat tasks add kinds here.
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PickRules = require(ReplicatedStorage.Shared.PickRules)
 local PlayerService = require(script.Parent.PlayerService)
@@ -111,6 +114,16 @@ TutorialActions.checks = {
 } :: { [string]: Check }
 
 TutorialActions.runs = {
+	-- Slow motion: the fight's clock at `scale` for `seconds` (Config.TUTORIAL_MATCH.slow's by default).
+	Slow = function(_player, call)
+		local slow = Config.TUTORIAL_MATCH.slow
+		MatchClock.slow(call.scale or slow.scale, call.seconds or slow.seconds)
+	end,
+	-- An icon card (`card`, TutorialRules.encodeCard's text), held Config.TUTORIAL_MATCH.card seconds on screen.
+	Card = function(player, call)
+		player:SetAttribute(TutorialRules.ATTR.Card, call.card)
+		player:SetAttribute(TutorialRules.ATTR.CardAt, workspace:GetServerTimeNow())
+	end,
 	-- A level 1 player levels up now (ProgressService.levelNow): its pick waits for them.
 	LevelUp = function(player)
 		ProgressService.levelNow(player)
@@ -119,6 +132,33 @@ TutorialActions.runs = {
 		match.setReady(player)
 	end,
 } :: { [string]: Run }
+
+-- Map spot `name`'s cell (TutorialRules.SPOT_TAG in the arena, on a build grid's face): its grid, column and row,
+-- and the cell's face middle (+Y off the surface). Nil when the map has no such spot on a grid.
+function TutorialActions.tileOf(name: string): (number?, number?, number?, CFrame?)
+	local arenas = workspace:FindFirstChild("Arenas")
+	for _, spot in CollectionService:GetTagged(TutorialRules.SPOT_TAG) do
+		if
+			spot:IsA("BasePart")
+			and spot:GetAttribute(TutorialRules.SPOT_ATTR) == name
+			and arenas
+			and spot:IsDescendantOf(arenas)
+		then
+			local grids = DefenseService.grids()
+			local index = BuildRules.gridAt(grids, spot.Position)
+			if not index then
+				return nil, nil, nil, nil
+			end
+			local grid = grids[index]
+			local x, z = BuildRules.snap(grid, spot.Position, 1)
+			if not x or not z then
+				return nil, nil, nil, nil
+			end
+			return index, x, z, BuildRules.footprintCFrame(grid, x, z, 1, 0)
+		end
+	end
+	return nil, nil, nil, nil
+end
 
 -- Every kind `beats` calls has a handler. Returns the problem, or nil.
 function TutorialActions.problem(beats: { TutorialRules.Beat }): string?

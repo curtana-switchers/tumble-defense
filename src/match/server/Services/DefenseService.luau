@@ -54,6 +54,7 @@ local EnemyService = require(script.Parent.EnemyService)
 local FlowField = require(ReplicatedStorage.Shared.FlowField)
 local FormLevels = require(ServerScriptService.Common.FormLevels)
 local LoadoutService = require(script.Parent.LoadoutService)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PerkService = require(script.Parent.PerkService)
@@ -361,7 +362,7 @@ function DefenseService.place(
 	end
 	-- Combat building: nor on an enemy (its ground point, raised to where a player's root would be).
 	if stats.kind == "Block" then
-		for _, body in EnemyService.bodies(workspace:GetServerTimeNow()) do
+		for _, body in EnemyService.bodies(MatchClock.now()) do
 			table.insert(roots, body.position + Vector3.new(0, Config.PLAYER_BODY_BELOW, 0))
 		end
 	end
@@ -436,8 +437,8 @@ function DefenseService.place(
 	end
 	if not free then
 		building[defense] = true
-		defense:SetAttribute(ATTR.BuildEnd, workspace:GetServerTimeNow() + Config.BUILD_TIME)
-		task.delay(Config.BUILD_TIME, function()
+		defense:SetAttribute(ATTR.BuildEnd, MatchClock.now() + Config.BUILD_TIME)
+		MatchClock.delay(Config.BUILD_TIME, function()
 			if building[defense] then
 				building[defense] = nil
 				defense:SetAttribute(ATTR.BuildEnd, nil)
@@ -527,7 +528,7 @@ end
 -- Dazes a standing defense: it doesn't fire for Config.DEFENSE_DAZE_TIME from now (a new Daze restarts it).
 function DefenseService.daze(defense: Model)
 	if placed[defense] then
-		local untilTime = workspace:GetServerTimeNow() + Config.DEFENSE_DAZE_TIME
+		local untilTime = MatchClock.now() + Config.DEFENSE_DAZE_TIME
 		DefenseService.modify(defense, "Dazed", { off = true, untilTime = untilTime })
 		defense:SetAttribute(ATTR.DazedUntil, untilTime)
 	end
@@ -537,6 +538,11 @@ end
 function DefenseService.off(defense: Model, time: number): boolean
 	local _, _, off = ModifierRules.defense(modifiers[defense] or {}, time)
 	return off or broken[defense] == true or building[defense] == true or selling[defense] == true
+end
+
+-- The build grids (mount grids included). Shared, read only.
+function DefenseService.grids(): { Types.Grid }
+	return grids
 end
 
 -- Every standing defense's body (not fallen ones). Shared, read only.
@@ -732,7 +738,7 @@ end
 
 -- `stats.cooldown` for `defense` right now, times its modifiers' cooldown multipliers (Jamming lengthens it).
 function DefenseService.cooldown(defense: Model, stats: Types.DefenseStats): number
-	local cooldown = ModifierRules.defense(modifiers[defense] or {}, workspace:GetServerTimeNow())
+	local cooldown = ModifierRules.defense(modifiers[defense] or {}, MatchClock.now())
 	return stats.cooldown * cooldown
 end
 
@@ -751,7 +757,7 @@ function DefenseService.strike(
 	enemy: EnemyService.EnemyBody
 )
 	local large = DefenseRules.isLarge(enemy.radius)
-	local _, power = ModifierRules.defense(modifiers[defense] or {}, workspace:GetServerTimeNow())
+	local _, power = ModifierRules.defense(modifiers[defense] or {}, MatchClock.now())
 	local credit = DefenseService.credit(defense)
 	local multiplier = power
 		* EnemyRules.juggleBonus(EnemyService.juggle(enemy.instance, defense, credit))
@@ -841,7 +847,7 @@ end
 
 -- True when a standing trap that is on (not Dazed or Broken) has its body within `radius` studs of `position`.
 function DefenseService.nearTrap(position: Vector3, radius: number): boolean
-	local time = workspace:GetServerTimeNow()
+	local time = MatchClock.now()
 	for defense, body in placed do
 		local flat = body.cframe.Position - position
 		local near = Vector3.new(flat.X, 0, flat.Z).Magnitude <= radius + math.max(body.size.X, body.size.Z) / 2
@@ -963,7 +969,7 @@ function DefenseService.sell(player: Player, defense: Model): boolean
 	if not maySell(player, defense) then
 		return false
 	end
-	local endsAt = workspace:GetServerTimeNow() + Config.SELL_TIME
+	local endsAt = MatchClock.now() + Config.SELL_TIME
 	-- A mount goes with the traps on its faces (user 2026-11-13: a teammate's trap no longer pins it): each is sold
 	-- with it by the usual rules, for its own owner, or for the mount's seller when that owner left. BuildController
 	-- asks first.
@@ -986,7 +992,7 @@ function DefenseService.sell(player: Player, defense: Model): boolean
 	selling[defense] = true
 	local fresh = defense:GetAttribute(ATTR.Fresh) == true
 	defense:SetAttribute(ATTR.SellEnd, endsAt)
-	task.delay(Config.SELL_TIME, function()
+	MatchClock.delay(Config.SELL_TIME, function()
 		-- The traps first: none may stand on a face that is gone.
 		for _, rider in riders do
 			if selling[rider.trap] and placed[rider.trap] then
@@ -1025,7 +1031,7 @@ function DefenseService.repair(player: Player, defense: Model, free: boolean?): 
 	then
 		return false
 	end
-	local time = workspace:GetServerTimeNow()
+	local time = MatchClock.now()
 	local seconds = BuildRules.repairTime(hp, maxHp)
 	repairs[defense] = {
 		player = player,
@@ -1273,7 +1279,7 @@ function DefenseService.start(
 
 	local nextJamTick = 0
 	RunService.Heartbeat:Connect(function(seconds)
-		local time = workspace:GetServerTimeNow()
+		local time = MatchClock.now()
 		stepRepairs(seconds, time)
 		if time < nextJamTick then
 			return
@@ -1388,7 +1394,7 @@ function DefenseService.start(
 					DefenseService.modify(defense, source, {
 						cooldown = cooldown :: number?,
 						power = power :: number?,
-						untilTime = if seconds then workspace:GetServerTimeNow() + seconds :: number else nil,
+						untilTime = if seconds then MatchClock.now() + seconds :: number else nil,
 					})
 				end
 			end

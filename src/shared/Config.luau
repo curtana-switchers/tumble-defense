@@ -3012,6 +3012,11 @@ Config.TUTORIAL_MATCH = table.freeze({
 	toughness = 0.6,
 	cueGrow = 6,
 	fallback = 20,
+	-- Slow motion on a key moment (TutorialActions Slow, MatchClock): the fight at this speed for this long (real
+	-- seconds; storyboard: about 1.5 s).
+	slow = { scale = 0.25, seconds = 1.5 },
+	-- How long an icon card stays up, in seconds (storyboard: 2-3 s).
+	card = 2.5,
 	coreFloor = 0.3,
 	skipConfirm = 3,
 	-- Checkpoint gate HP x this (Config.CHECKPOINT.hp), so a few goblins break one in seconds, not minutes.

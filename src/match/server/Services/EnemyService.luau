@@ -65,6 +65,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local FlowField = require(ReplicatedStorage.Shared.FlowField)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local PlayerService = require(script.Parent.PlayerService)
 local StatsService = require(script.Parent.StatsService)
 local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
@@ -301,7 +302,7 @@ sightParams.FilterType = Enum.RaycastFilterType.Include
 sightParams.RespectCanCollide = true
 
 local function now(): number
-	return workspace:GetServerTimeNow()
+	return MatchClock.now()
 end
 
 local function remove(instance: Folder)
@@ -849,7 +850,7 @@ function EnemyService.damage(
 			splitUp(instance, enemy)
 		end
 		instance:SetAttribute(ATTR.Hp, 0)
-		task.delay(DEFEAT_LINGER, instance.Destroy, instance)
+		MatchClock.delay(DEFEAT_LINGER, instance.Destroy, instance)
 		return true
 	end
 	instance:SetAttribute(ATTR.Hp, enemy.hp)
@@ -1753,7 +1754,7 @@ local function shoot(
 		local offset = target - from
 		if offset.Magnitude > 1e-3 and lure then
 			local damage = bow.damage * StatusRules.damageDealt(enemy.statuses)
-			task.delay(offset.Magnitude / bow.arrowSpeed, function()
+			MatchClock.delay(offset.Magnitude / bow.arrowSpeed, function()
 				if not lure.dead then
 					lure.hit(damage)
 				end
@@ -1902,7 +1903,7 @@ local function cast(
 				})
 			elseif target and target:IsA("Model") then
 				local defense = target
-				task.delay(offset.Magnitude / (spell.boltSpeed or 1), function()
+				MatchClock.delay(offset.Magnitude / (spell.boltSpeed or 1), function()
 					if defense.Parent then
 						defenseDaze(defense)
 					end

@@ -24,6 +24,7 @@ local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local DefenseService = require(script.Parent.Parent.Services.DefenseService)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.Parent.Services.EnemyService)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
@@ -180,7 +181,7 @@ return function(instance: Instance): Types.Cleanup
 
 	-- A wall bounce: Scattershot bursts and Magnet Core pulls round `point`.
 	local function bounceAt(point: Vector3, share: number)
-		if not alive or DefenseService.off(tower, workspace:GetServerTimeNow()) then
+		if not alive or DefenseService.off(tower, MatchClock.now()) then
 			return
 		end
 		local splash = stats.splash
@@ -340,7 +341,7 @@ return function(instance: Instance): Types.Cleanup
 	-- Hits `hits` where they are now, plus anyone within `splash` of the first; leaves the surface under it.
 	-- A Daze during the windup cancels the shot.
 	local function land(hits: { EnemyService.EnemyBody })
-		if not alive or DefenseService.off(tower, workspace:GetServerTimeNow()) then
+		if not alive or DefenseService.off(tower, MatchClock.now()) then
 			return
 		end
 		local struck: { [Folder]: boolean } = {}
@@ -372,7 +373,7 @@ return function(instance: Instance): Types.Cleanup
 	end
 
 	local connection = RunService.Heartbeat:Connect(function()
-		local time = workspace:GetServerTimeNow()
+		local time = MatchClock.now()
 		for i = #balls, 1, -1 do
 			if time >= balls[i].at and not stepBall(balls[i], time) then
 				table.remove(balls, i)
@@ -429,7 +430,7 @@ return function(instance: Instance): Types.Cleanup
 		tower:SetAttribute(ATTR.Chain, DefenseRules.encodeChain(jumps))
 		tower:SetAttribute(ATTR.FiredAt, time)
 		if stats.windup > 0 then
-			task.delay(stats.windup, land, hits)
+			MatchClock.delay(stats.windup, land, hits)
 		else
 			land(hits)
 		end

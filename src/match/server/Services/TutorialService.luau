@@ -47,6 +47,8 @@ local done = false
 local enteredAt = 0
 local enteredServerAt = 0
 local memo: TutorialActions.Memo = {}
+-- The current step's one valid tile, worked out from its spot as it comes up.
+local tileAt: { grid: number, x: number, z: number, cframe: CFrame }? = nil
 -- One go through the funnel.
 local session = HttpService:GenerateGUID(false)
 
@@ -89,6 +91,8 @@ local function mirror(player: Player)
 	player:SetAttribute(ATTR.StepAt, if step then enteredServerAt else nil)
 	player:SetAttribute(ATTR.Live, if step then TutorialRules.encodeLive(step.live) else nil)
 	player:SetAttribute(ATTR.Form, if step then step.form else nil)
+	player:SetAttribute(ATTR.Tile, if tileAt then TutorialRules.encodeTile(tileAt.grid, tileAt.x, tileAt.z) else nil)
+	player:SetAttribute(ATTR.TileAt, if tileAt then tileAt.cframe else nil)
 	PlayerService.setStill(player, step ~= nil and step.still == true)
 end
 
@@ -103,6 +107,16 @@ local function enter(player: Player, beat: number, step: number)
 	beatAt, stepAt = beat, step
 	enteredAt, enteredServerAt = os.clock(), workspace:GetServerTimeNow()
 	memo = {}
+	tileAt = nil
+	local tile = BEATS[beat].steps[step].tile
+	if tile then
+		local grid, x, z, cframe = TutorialActions.tileOf(tile)
+		if grid and x and z and cframe then
+			tileAt = { grid = grid, x = x, z = z, cframe = cframe }
+		else
+			warn(`[TutorialService] no tile spot {tile} on a grid: placing anywhere`)
+		end
+	end
 	if step == 1 then
 		Analytics.funnel(player, FUNNEL, session, beat, BEATS[beat].id)
 	end
@@ -122,6 +136,7 @@ local function leave(player: Player)
 		enter(player, nextBeat, nextStep)
 	else
 		beatAt, stepAt, done = nil, nil, true
+		tileAt = nil
 		mirrorAll()
 	end
 end
@@ -189,9 +204,24 @@ function TutorialService.enabled(): boolean
 	return enabled
 end
 
+-- Whether a placement (remote `name`, form `form`, then its grid and cells) covers the step's tile: a single one
+-- (RequestPlaceDefense) by its footprint, a line (RequestPlaceLine) only as that one cell.
+local function onTile(attributes: { [string]: unknown }, name: string, form: string, ...: unknown): boolean
+	local grid, x1, z1, x2, z2 = ...
+	if type(grid) ~= "number" or type(x1) ~= "number" or type(z1) ~= "number" then
+		return true
+	end
+	if name == "RequestPlaceLine" then
+		local tileGrid, tileX, tileZ = TutorialRules.tileOf(attributes)
+		return tileGrid == nil or (grid == tileGrid and x1 == tileX and z1 == tileZ and x2 == tileX and z2 == tileZ)
+	end
+	local stats = Config.DEFENSES[form]
+	return TutorialRules.onTile(attributes, grid, x1, z1, if stats then stats.size else 1)
+end
+
 -- RemoteService's gate: whether `player` may send remote `name` (first argument `first`) now. Outside the tutorial
 -- and once it's done everything goes but what it never allows (TutorialRules.actionOf).
-function TutorialService.allows(player: Player, name: string, first: unknown): boolean
+function TutorialService.allows(player: Player, name: string, first: unknown, ...: unknown): boolean
 	if not enabled then
 		return true
 	end
@@ -205,7 +235,7 @@ function TutorialService.allows(player: Player, name: string, first: unknown): b
 	end
 	local attributes = player:GetAttributes()
 	if (action == "Place" or action == "Barricade") and type(first) == "string" then
-		return TutorialRules.mayPlace(attributes, first)
+		return TutorialRules.mayPlace(attributes, first) and onTile(attributes, name, first, ...)
 	end
 	return TutorialRules.isLive(attributes, action :: TutorialRules.Action)
 end

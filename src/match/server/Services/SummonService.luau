@@ -15,6 +15,7 @@ local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local DefenseService = require(script.Parent.DefenseService)
 local EnemyService = require(script.Parent.EnemyService)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local RouteService = require(script.Parent.RouteService)
 local SummonRules = require(ReplicatedStorage.Shared.SummonRules)
@@ -139,7 +140,7 @@ local function spawnBatch(
 				if gnome.lure.dead then
 					return
 				end
-				local ward = if workspace:GetServerTimeNow() < gnome.wardUntil then gnome.ward else 0
+				local ward = if MatchClock.now() < gnome.wardUntil then gnome.ward else 0
 				gnome.hp -= math.max(damage - SUMMON.block, math.min(damage, SUMMON.blockFloor)) * (1 - gnome.armor) * (1 - ward)
 				instance:SetAttribute(GNOME.Hp, math.max(gnome.hp, 0))
 				if gnome.hp <= 0 then
@@ -394,14 +395,14 @@ local function step(time: number)
 					stops = true,
 					dead = false,
 					hit = function(damage: number)
-						local was = DefenseService.off(defense, workspace:GetServerTimeNow())
+						local was = DefenseService.off(defense, MatchClock.now())
 						DefenseService.attacked(defense, damage)
 						-- Boom Dummy: it broke with this blow.
 						local current = DefenseService.statsOf(defense)
 						local blast = current and current.decoyBlast
-						if blast and not was and DefenseService.off(defense, workspace:GetServerTimeNow()) then
+						if blast and not was and DefenseService.off(defense, MatchClock.now()) then
 							defense:SetAttribute(ATTR.BlastRadius, blast.radius)
-							defense:SetAttribute(ATTR.BlastAt, workspace:GetServerTimeNow())
+							defense:SetAttribute(ATTR.BlastAt, MatchClock.now())
 							blastAt(body.cframe.Position, blast, blast.damage, DefenseService.credit(defense))
 						end
 					end,
@@ -500,7 +501,7 @@ function SummonService.start()
 	end)
 	local nextTick = 0
 	RunService.Heartbeat:Connect(function()
-		local time = workspace:GetServerTimeNow()
+		local time = MatchClock.now()
 		if time >= nextTick then
 			nextTick = time + SUMMON.tick
 			step(time)

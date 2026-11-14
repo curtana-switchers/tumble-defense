@@ -14,6 +14,7 @@ local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(ReplicatedStorage.Shared.Effects)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -75,7 +76,7 @@ local BossLook = {}
 -- Logs and boulders in flight: each steps every frame until it returns true (done).
 local flights: { (time: number) -> boolean } = {}
 RunService.RenderStepped:Connect(function()
-	local time = workspace:GetServerTimeNow()
+	local time = MatchClock.now()
 	for i = #flights, 1, -1 do
 		if flights[i](time) then
 			table.remove(flights, i)
@@ -123,7 +124,7 @@ end
 local function shockwave(ground: Vector3, radius: number, color: Color3)
 	local folder = workspace:FindFirstChild("EnemyVisuals") or workspace
 	local part = newPart("Shockwave", Enum.PartType.Cylinder, Vector3.one, color, folder)
-	local start = workspace:GetServerTimeNow()
+	local start = MatchClock.now()
 	table.insert(flights, function(time)
 		local t = math.clamp((time - start) / SHOCK_TIME, 0, 1)
 		disc(part, ground, math.max(radius * (1 - (1 - t) ^ 2), 0.5), FILL_LIFT + 0.04)

@@ -33,15 +33,24 @@ export type Call = {
 	coins: number?,
 	studs: number?,
 	phase: Types.MatchPhase?,
+	-- Slow: the fight's clock scale (MatchClock) and how long, in real seconds.
+	scale: number?,
+	seconds: number?,
+	-- Card: an icon card (encodeCard's tokens: Icons kinds and CARD_SIGNS, space separated).
+	card: string?,
 }
 
--- What the guidance kit shows for a step (it grows with that task): `arrow` a map tag (CollectionService) an arrow
--- bobs over, `glyph` the input it teaches (an Action, or "Move"), `icon` an Icons kind for its card.
+-- What the guidance kit (TutorialGuide) shows for a step: `arrow` a map tag (CollectionService) a world arrow
+-- points at (over it on screen, at the screen's edge toward it off screen), `glyph` the input it teaches (an
+-- Action, "Move" or "Jump": a key on PC, a hand on the button on touch), `icon` an Icons kind on the glyph.
 export type Cue = {
 	arrow: string?,
-	glyph: string?,
+	glyph: Glyph?,
 	icon: string?,
 }
+
+-- An input a glyph shows: an Action, or movement and the jump (never locked).
+export type Glyph = Action | "Move" | "Jump"
 
 export type Step = {
 	-- Unique in the script, for analytics and the client.
@@ -51,6 +60,9 @@ export type Step = {
 	still: boolean?,
 	-- Place (and Barricade) only this form.
 	form: Types.DefenseId?,
+	-- The one valid tile: a map spot (a part tagged SPOT_TAG with this SPOT_ATTR in the arena). Place works only
+	-- on a footprint covering its cell; it glows and the world arrow points at it. Needs Place or Barricade live.
+	tile: string?,
 	-- Coins kept topped up to this while the step is up, so its lesson is always affordable.
 	coins: number?,
 	setup: { Call }?,
@@ -90,7 +102,13 @@ TutorialRules.ACTIONS = table.freeze({
 -- Player attributes (TutorialService): the current beat and step ids ("" once done), when the step came up (server
 -- time, for the client's cue escalation at Config.TUTORIAL_MATCH.cueGrow), its live inputs (encodeLive) and the only form it lets them place;
 -- Offer: on the end screen of their first real match after the tutorial, lost: true, offering to play it again.
+-- Tile: the step's one valid cell (encodeTile), TileAt its face's middle (CFrame, +Y off the surface) for the glow;
+-- Card: the icon card showing (encodeCard's text), CardAt when it came up (server time).
 TutorialRules.ATTR = table.freeze({
+	Tile = "TutorialTile",
+	TileAt = "TutorialTileAt",
+	Card = "TutorialCard",
+	CardAt = "TutorialCardAt",
 	Beat = "TutorialBeat",
 	Step = "TutorialStep",
 	StepAt = "TutorialStepAt",
@@ -98,6 +116,13 @@ TutorialRules.ATTR = table.freeze({
 	Form = "TutorialForm",
 	Offer = "TutorialOffer",
 })
+
+-- Map spots for `tile` (the map module places them): tagged SPOT_TAG, named by attribute SPOT_ATTR.
+TutorialRules.SPOT_TAG = "TutorialSpot"
+TutorialRules.SPOT_ATTR = "Spot"
+
+-- An icon card's signs between its icons.
+TutorialRules.CARD_SIGNS = table.freeze({ "+", "=", "→", "✗" })
 
 -- The match state's attribute: true in the tutorial match.
 TutorialRules.MATCH_ATTR = "TutorialMatch"
@@ -169,6 +194,57 @@ function TutorialRules.mayPlace(attributes: { [string]: unknown }, form: string)
 	return type(only) ~= "string" or only == "" or only == form
 end
 
+-- A tile as an attribute value: "grid,x,z".
+function TutorialRules.encodeTile(grid: number, x: number, z: number): string
+	return `{grid},{x},{z}`
+end
+
+-- The tile in `attributes` (grid, x, z), or nil when the step has none.
+function TutorialRules.tileOf(attributes: { [string]: unknown }): (number?, number?, number?)
+	local value = attributes[TutorialRules.ATTR.Tile]
+	if type(value) ~= "string" then
+		return nil, nil, nil
+	end
+	local parts = string.split(value, ",")
+	local grid, x, z = tonumber(parts[1]), tonumber(parts[2]), tonumber(parts[3])
+	if not grid or not x or not z then
+		return nil, nil, nil
+	end
+	return grid, x, z
+end
+
+-- Whether a `size` footprint at (x, z) on grid `grid` covers the step's tile (always without one).
+function TutorialRules.onTile(
+	attributes: { [string]: unknown },
+	grid: number,
+	x: number,
+	z: number,
+	size: number
+): boolean
+	local tileGrid, tileX, tileZ = TutorialRules.tileOf(attributes)
+	if not tileGrid or not tileX or not tileZ then
+		return true
+	end
+	return grid == tileGrid and tileX >= x and tileX < x + size and tileZ >= z and tileZ < z + size
+end
+
+-- An icon card's tokens as an attribute value ({ "Wet", "+", "Shock", "=", "Electrocuted" }).
+function TutorialRules.encodeCard(tokens: { string }): string
+	return table.concat(tokens, " ")
+end
+
+function TutorialRules.decodeCard(value: unknown): { string }
+	if type(value) ~= "string" or value == "" then
+		return {}
+	end
+	return string.split(value, " ")
+end
+
+-- Whether card token `token` is a sign (else an Icons kind).
+function TutorialRules.isSign(token: string): boolean
+	return table.find(TutorialRules.CARD_SIGNS, token) ~= nil
+end
+
 -- Checks a script: ids unique and every Action known. Returns the problem, or nil.
 function TutorialRules.problem(beats: { Beat }): string?
 	local seen: { [string]: true } = {}
@@ -189,6 +265,9 @@ function TutorialRules.problem(beats: { Beat }): string?
 			end
 			if step.wait and step.fallback then
 				return `step {step.id}: waits, so its fallback never runs`
+			end
+			if step.tile and not table.find(step.live, "Place") and not table.find(step.live, "Barricade") then
+				return `step {step.id}: a tile without Place live`
 			end
 		end
 	end

@@ -20,6 +20,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local DefenseService = require(script.Parent.Parent.Services.DefenseService)
 local EnemyService = require(script.Parent.Parent.Services.EnemyService)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
@@ -122,7 +123,7 @@ return function(instance: Instance): Types.Cleanup
 			return false
 		end
 		trap:SetAttribute(ATTR.Target, best.position + Vector3.new(0, best.radius, 0))
-		trap:SetAttribute(ATTR.BoltAt, workspace:GetServerTimeNow())
+		trap:SetAttribute(ATTR.BoltAt, MatchClock.now())
 		DefenseService.strike(trap, boltOf(stats), body, zone, best)
 		return true
 	end
@@ -136,8 +137,8 @@ return function(instance: Instance): Types.Cleanup
 		if charge < stats.boltEvery then
 			return
 		end
-		task.delay(Config.BOLT_DELAY, function()
-			if alive and not DefenseService.off(trap, workspace:GetServerTimeNow()) and bolt() then
+		MatchClock.delay(Config.BOLT_DELAY, function()
+			if alive and not DefenseService.off(trap, MatchClock.now()) and bolt() then
 				charge = 0
 			end
 		end)
@@ -174,8 +175,8 @@ return function(instance: Instance): Types.Cleanup
 		end
 		firedAt = time
 		trap:SetAttribute(ATTR.FiredAt, time)
-		task.delay(stats.windup, function()
-			if not alive or DefenseService.off(trap, workspace:GetServerTimeNow()) then
+		MatchClock.delay(stats.windup, function()
+			if not alive or DefenseService.off(trap, MatchClock.now()) then
 				return
 			end
 			local still = {}
@@ -198,7 +199,7 @@ return function(instance: Instance): Types.Cleanup
 	end
 
 	local connection = RunService.Heartbeat:Connect(function()
-		local time = workspace:GetServerTimeNow()
+		local time = MatchClock.now()
 		local rearming = not stats.contact and time < firedAt + cooldown * Config.JUGGLE_REARM
 		if time < nextCheck or rearming or DefenseService.off(trap, time) then
 			return
@@ -215,9 +216,9 @@ return function(instance: Instance): Types.Cleanup
 		cooldown = DefenseService.cooldown(trap, stats)
 		readyAt, firedAt = time + cooldown, time
 		trap:SetAttribute(ATTR.FiredAt, time)
-		task.delay(stats.windup, function()
+		MatchClock.delay(stats.windup, function()
 			-- A Daze during the windup cancels the strike.
-			if not alive or DefenseService.off(trap, workspace:GetServerTimeNow()) then
+			if not alive or DefenseService.off(trap, MatchClock.now()) then
 				return
 			end
 			for _, enemy in struck(zone, stats) do
@@ -226,8 +227,8 @@ return function(instance: Instance): Types.Cleanup
 			DefenseService.leave(trap, stats, zone.cframe.Position)
 			charged()
 			if stats.returns then
-				task.delay(stats.windup, function()
-					if not alive or DefenseService.off(trap, workspace:GetServerTimeNow()) then
+				MatchClock.delay(stats.windup, function()
+					if not alive or DefenseService.off(trap, MatchClock.now()) then
 						return
 					end
 					for _, enemy in struck(zone, stats) do

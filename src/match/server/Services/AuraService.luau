@@ -15,6 +15,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local DefenseService = require(script.Parent.DefenseService)
 local EnemyService = require(script.Parent.EnemyService)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local PlayerService = require(script.Parent.PlayerService)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -165,7 +166,7 @@ end
 function AuraService.start()
 	local nextTick = 0
 	RunService.Heartbeat:Connect(function()
-		local time = workspace:GetServerTimeNow()
+		local time = MatchClock.now()
 		if time >= nextTick then
 			nextTick = time + Config.AURA_TICK
 			step(time)

@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Detail = require(ReplicatedStorage.Shared.Detail)
 local Effects = require(ReplicatedStorage.Shared.Effects)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local SummonRules = require(ReplicatedStorage.Shared.SummonRules)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -475,7 +476,7 @@ return function(instance: Instance): Types.Cleanup
 			local wind, strike = 0, 0
 			local attackAt = instance:GetAttribute(ATTR.AttackAt)
 			if typeof(attackAt) == "number" then
-				local age = workspace:GetServerTimeNow() - attackAt
+				local age = MatchClock.now() - attackAt
 				if age < WIND_TIME then
 					wind = windFrom + (1 - windFrom) * math.max(age, 0) / WIND_TIME
 				elseif age < WIND_TIME + STRIKE_TIME then
@@ -485,7 +486,7 @@ return function(instance: Instance): Types.Cleanup
 					strike = 1
 				else
 					strike = 1 - smooth((age - WIND_TIME - STRIKE_TIME - HOLD_TIME) / RECOVER_TIME)
-					local untilNext = attackAt + interval - workspace:GetServerTimeNow()
+					local untilNext = attackAt + interval - MatchClock.now()
 					if untilNext < PREWIND and untilNext > -PREWIND_LATE then
 						wind = smooth(1 - untilNext / PREWIND) * (1 - strike)
 					end
@@ -512,7 +513,7 @@ return function(instance: Instance): Types.Cleanup
 				Right = base * CFrame.new(0, math.max(-step, 0) * STEP_LIFT, step * STEP_REACH),
 			}
 			local charmUntil = instance:GetAttribute(ATTR.CharmUntil)
-			blessing.Enabled = typeof(charmUntil) == "number" and workspace:GetServerTimeNow() < charmUntil
+			blessing.Enabled = typeof(charmUntil) == "number" and MatchClock.now() < charmUntil
 			for _, item in pieces do
 				local frame = if item.group == "Body"
 					then body
@@ -522,7 +523,7 @@ return function(instance: Instance): Types.Cleanup
 			end
 			-- War Drums: on each shared beat while boosted, the drum swells, the glow flares and a shock puffs out.
 			if drum then
-				local now = workspace:GetServerTimeNow()
+				local now = MatchClock.now()
 				local count = math.floor(now / BEAT_TIME)
 				local since = now - count * BEAT_TIME
 				if beat > 0 and count ~= lastBeat then

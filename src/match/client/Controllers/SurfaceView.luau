@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(ReplicatedStorage.Shared.Effects)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local SurfaceRules = require(ReplicatedStorage.Shared.SurfaceRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -124,7 +125,7 @@ function SurfaceView.start()
 	source.AttributeChanged:Connect(onCell)
 
 	RunService.RenderStepped:Connect(function()
-		local time = workspace:GetServerTimeNow()
+		local time = MatchClock.now()
 		local clock = os.clock()
 		for _, tile in tiles do
 			local base = Config.SURFACES[tile.kind].transparency

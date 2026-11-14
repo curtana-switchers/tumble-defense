@@ -11,6 +11,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyService = require(script.Parent.EnemyService)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local SurfaceRules = require(ReplicatedStorage.Shared.SurfaceRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -29,7 +30,7 @@ local nextTick = 0
 local generation = 0
 
 local function now(): number
-	return workspace:GetServerTimeNow()
+	return MatchClock.now()
 end
 
 local function set(cell: Types.Cell, kind: Types.SurfaceKind?, time: number, credit: Types.Credit?)

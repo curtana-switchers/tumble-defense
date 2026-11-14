@@ -45,9 +45,9 @@ function RemoteService.start()
 	end)
 end
 
--- Whether `player` may send remote `name` now (its first argument `first`, already checked): the tutorial's input
--- locks (TutorialService.allows); nil lets everything through.
-export type Gate = (player: Player, name: string, first: unknown) -> boolean
+-- Whether `player` may send remote `name` now (its arguments, already checked): the tutorial's input locks
+-- (TutorialService.allows); nil lets everything through.
+export type Gate = (player: Player, name: string, ...unknown) -> boolean
 local gate: Gate? = nil
 
 -- Sets the gate every remote passes after its checks and rate limit (nil for none).
@@ -67,7 +67,7 @@ function RemoteService.guard(name: string, checkers: { Types.Checker }, handler:
 			return
 		end
 		local open = gate
-		if open and not open(player, name, (...)) then
+		if open and not open(player, name, ...) then
 			return
 		end
 		handler(player, ...)

@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(ReplicatedStorage.Shared.Effects)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 
 local BuildStages = {}
@@ -189,9 +190,9 @@ function BuildStages.play(
 
 	local function progressNow(): number
 		if reverse then
-			return (buildEnd - workspace:GetServerTimeNow()) / Config.SELL_TIME
+			return (buildEnd - MatchClock.now()) / Config.SELL_TIME
 		end
-		return 1 - (buildEnd - workspace:GetServerTimeNow()) / Config.BUILD_TIME
+		return 1 - (buildEnd - MatchClock.now()) / Config.BUILD_TIME
 	end
 
 	local framed = reverse or progressNow() >= FRAMING_START

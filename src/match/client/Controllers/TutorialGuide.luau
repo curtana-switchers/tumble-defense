@@ -1,18 +1,27 @@
 --!strict
--- The tutorial match's guide (TutorialRules, TutorialService; storyboard: docs/tutorial-storyboard.md), no text.
--- Skip (⏭) sits in the top right bar on every step: one tap turns it into a confirm (✓, its bar running down
--- Config.TUTORIAL_MATCH.skipConfirm seconds), a second tap leaves the tutorial (RequestTutorial "Skip"), else it folds
--- back. A gold arrow bobs over the step's cue arrow (the first part with that tag in the arena), growing and
--- bobbing harder once the step has been up Config.TUTORIAL_MATCH.cueGrow seconds. A Picked step opens the level pick
--- (PickMenu). Locked inputs grey out where they're drawn (TutorialRules.isLive). The guidance kit task builds on
--- this. Only in the tutorial match (TutorialRules.MATCH_ATTR).
+-- The tutorial match's guidance kit (TutorialRules, TutorialService; storyboard: docs/tutorial-storyboard.md), no
+-- text. Only in the tutorial match (TutorialRules.MATCH_ATTR). Phones first: sized in panel pixels x Ui.scale().
+-- - Skip (⏭) in the top right bar on every step: one tap turns it into a confirm (✓, its bar running down
+--   Config.TUTORIAL_MATCH.skipConfirm seconds), a second tap leaves the tutorial (RequestTutorial "Skip").
+-- - World arrow: a gold arrow bobs over the step's target (its tile, else the first part tagged its cue's `arrow`
+--   in the arena); while the target is off screen an arrow on the screen's edge points the way.
+-- - The single valid tile: a gold glow on the step's tile cell (ATTR.TileAt); BuildController refuses the rest.
+-- - Glyph: the cue's input (TutorialRules.Glyph) as keycaps or a mouse on PC (over the input's button when it has
+--   one, else low in the middle) and a tapping hand on its button on touch screens, with the cue's icon.
+-- - Icon card: ATTR.Card's icons and signs, popped up top middle for Config.TUTORIAL_MATCH.card seconds.
+-- - Cue escalation: once the step has been up Config.TUTORIAL_MATCH.cueGrow seconds the arrow and glyph grow and
+--   bob faster (the game does the action itself at `fallback`, server side).
+-- A Picked step opens the level pick (PickMenu). Locked inputs grey out where they're drawn (TutorialRules.isLive).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Icons = require(ReplicatedStorage.Shared.Icons)
+local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PickMenu = require(ReplicatedStorage.Shared.PickMenu)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -23,32 +32,106 @@ local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local ATTR = TutorialRules.ATTR
 local COLOR = Ui.COLOR
+local TUTORIAL = Config.TUTORIAL_MATCH
 -- Left of the top right bar's other buttons.
 local SKIP_ORDER = -10
 -- The confirm's running-down bar, in panel pixels.
 local BAR_HEIGHT = 4
 -- Over the HUD and offer cards, under menus.
 local ORDER = 9
--- The arrow over a cue's marker: its size in pixels, studs over the part's top, its bob; after cueGrow, x GROW and
--- bobbing GROW_SPEED times as fast.
+-- The arrow over a target: its size in pixels, studs over its top, its bob; after cueGrow, x GROW and bobbing
+-- GROW_SPEED times as fast.
 local ARROW = 64
 local ARROW_UP = 3
 local BOB = 1
 local BOB_SPEED = 3
 local GROW = 1.5
 local GROW_SPEED = 2
+-- The edge arrow (target off screen): its size and how far in from the screen's edge, in panel pixels.
+local EDGE_ARROW = 56
+local EDGE_IN = 48
+-- The tile's glow: inset from the cell's edge, its thickness and its middle's height off the face, clear of the
+-- lane tiles (0.14) and the route preview (0.3) so nothing is coplanar; its transparency pulses between these.
+local TILE_INSET = 0.6
+local TILE_THICK = 0.08
+local TILE_LIFT = 0.42
+local TILE_PULSE = NumberRange.new(0.15, 0.6)
+-- Glyphs, in panel pixels: a keycap, the hand and the cue icon; the hand's tap bob; spacing.
+local KEY = 40
+local HAND = 52
+local GLYPH_ICON = 36
+local TAP = 8
+local TAP_SPEED = 6
+-- Without a button to point at, the glyph's middle as a share of the screen.
+local GLYPH_HOME = Vector2.new(0.5, 0.64)
+-- How often the glyph looks for its button again, in seconds.
+local FIND_EVERY = 0.4
+-- The icon card: icon size, sign size, its middle as a share of the screen, pop time.
+local CARD_ICON = 56
+local CARD_SIGN = 40
+local CARD_HOME = Vector2.new(0.5, 0.3)
+local CARD_POP = TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 -- Checkpoint gate models (CheckpointService).
 local GATE_TAG = "CheckpointGate"
 
+-- What each glyph shows: keycaps (PC), a mouse (PC, a click), and the GUI button it points at (its name in the
+-- PlayerGui, or a function finding it), on touch screens with a tapping hand.
+type GlyphSpec = {
+	keys: { string }?,
+	mouse: boolean?,
+	button: string?,
+}
+local GLYPHS: { [string]: GlyphSpec } = {
+	Move = { keys = { "W", "A", "S", "D" }, button = "DynamicThumbstickFrame" },
+	Jump = { keys = { "Space" }, button = "JumpButton" },
+	Attack = { mouse = true, button = "Attack" },
+	-- The step form's slot: its key and tile (filled in at show time).
+	Place = { keys = { "1" }, button = "Slot1" },
+	Barricade = { keys = { "G" }, button = `Slot{Config.LOADOUT_SLOTS + 1}` },
+	Ready = { keys = { "F" }, button = "Ready" },
+	Upgrade = { keys = { "T" }, button = "Upgrade" },
+	Sell = { keys = { "X" }, button = "Sell" },
+	Repair = { keys = { "R" }, button = "Repair" },
+	Shop = { keys = { "E" } },
+	Loadout = { keys = { "C" } },
+	Goods = { keys = { "7" }, button = "Tray1" },
+	Pick = { mouse = true },
+	Perk = { mouse = true },
+}
+
 local TutorialGuide = {}
+
+-- The first visible GuiObject named `name` in `root` whose ScreenGui is on.
+local function findVisible(root: Instance, name: string): GuiObject?
+	for _, item in root:GetDescendants() do
+		if item.Name == name and item:IsA("GuiObject") then
+			local gui = item:FindFirstAncestorWhichIsA("LayerCollector")
+			local shown = gui ~= nil and gui.Enabled
+			local at: Instance? = item
+			while shown and at and at:IsA("GuiObject") do
+				shown = at.Visible
+				at = at.Parent
+			end
+			if shown and item.AbsoluteSize.X > 0 then
+				return item
+			end
+		end
+	end
+	return nil
+end
 
 function TutorialGuide.start()
 	local player = Players.LocalPlayer
+	local playerGui = player:WaitForChild("PlayerGui")
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	if state:GetAttribute(TutorialRules.MATCH_ATTR) ~= true then
 		return
 	end
 	local request = Remotes.get("RequestTutorial")
+	local touch = false
+	Ui.onLayout(function(touchOnly)
+		touch = touchOnly
+	end)
 
 	-- Skip, in the top right bar.
 	local skip = Ui.button(Ui.topRight(), "TutorialSkip", "⏭", "Heading")
@@ -70,7 +153,7 @@ function TutorialGuide.start()
 			confirmUntil = 0
 			request:FireServer("Skip")
 		else
-			confirmUntil = os.clock() + Config.TUTORIAL_MATCH.skipConfirm
+			confirmUntil = os.clock() + TUTORIAL.skipConfirm
 			Sounds.play("UiClick")
 		end
 	end)
@@ -78,31 +161,209 @@ function TutorialGuide.start()
 	-- The level pick, opened by itself on a Picked step.
 	local pickGui = Ui.screen("TutorialPick", ORDER + 1)
 	local pick = PickMenu.new(pickGui)
-	pickGui.Parent = player:WaitForChild("PlayerGui")
+	pickGui.Parent = playerGui
 
-	-- The arrow over the current step's marker.
+	-- The screen the glyph, edge arrow and card draw on: the whole viewport, so offsets are viewport pixels.
+	local screen = Instance.new("ScreenGui")
+	screen.Name = "TutorialGuide"
+	screen.ResetOnSpawn = false
+	screen.IgnoreGuiInset = true
+	screen.ScreenInsets = Enum.ScreenInsets.None
+	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	screen.DisplayOrder = ORDER
+	screen.Parent = playerGui
+
+	local function arrowLabel(parent: Instance, name: string, text: string): TextLabel
+		local label = Instance.new("TextLabel")
+		label.Name = name
+		label.BackgroundTransparency = 1
+		label.AnchorPoint = Vector2.new(0.5, 0.5)
+		label.Text = text
+		label.TextScaled = true
+		label.TextColor3 = COLOR.Coin
+		label.TextStrokeTransparency = 0
+		label.Font = Enum.Font.GothamBlack
+		label.Parent = parent
+		return label
+	end
+
+	-- The arrow over the target, in the world.
 	local arrow = Instance.new("BillboardGui")
 	arrow.Name = "TutorialArrow"
 	arrow.AlwaysOnTop = true
 	arrow.Size = UDim2.fromOffset(ARROW, ARROW)
 	arrow.Enabled = false
-	local arrowText = Instance.new("TextLabel")
-	arrowText.BackgroundTransparency = 1
+	local arrowText = arrowLabel(arrow, "Arrow", "▼")
 	arrowText.Size = UDim2.fromScale(1, 1)
-	arrowText.Text = "▼"
-	arrowText.TextScaled = true
-	arrowText.TextColor3 = COLOR.Coin
-	arrowText.TextStrokeTransparency = 0
-	arrowText.Font = Enum.Font.GothamBlack
-	arrowText.Parent = arrow
-	arrow.Parent = player.PlayerGui
+	arrowText.Position = UDim2.fromScale(0.5, 0.5)
+	arrow.Parent = playerGui
 	local arrowLift = 0
+	-- The arrow on the screen's edge while the target is off screen (▲ turned toward it).
+	local edge = arrowLabel(screen, "EdgeArrow", "▲")
+	edge.Visible = false
+
+	-- The tile's glow.
+	local glow = Instance.new("Part")
+	glow.Name = "TutorialTile"
+	glow.Anchored = true
+	glow.CanCollide = false
+	glow.CanQuery = false
+	glow.CanTouch = false
+	glow.CastShadow = false
+	glow.Material = Enum.Material.Neon
+	glow.Color = COLOR.Coin
+	glow.Size = Vector3.new(Config.GRID_CELL_SIZE - TILE_INSET, TILE_THICK, Config.GRID_CELL_SIZE - TILE_INSET)
+
+	-- The glyph: keycaps or a mouse, or a hand, and the cue's icon, in one row.
+	local glyph = Instance.new("Frame")
+	glyph.Name = "Glyph"
+	glyph.BackgroundTransparency = 1
+	glyph.AnchorPoint = Vector2.new(0.5, 1)
+	glyph.AutomaticSize = Enum.AutomaticSize.XY
+	glyph.Visible = false
+	glyph.Parent = screen
+	local glyphScale = Instance.new("UIScale")
+	glyphScale.Parent = glyph
+	local row = Instance.new("UIListLayout")
+	row.FillDirection = Enum.FillDirection.Horizontal
+	row.VerticalAlignment = Enum.VerticalAlignment.Center
+	row.Padding = UDim.new(0, Ui.GAP)
+	row.SortOrder = Enum.SortOrder.LayoutOrder
+	row.Parent = glyph
+
+	local function keycap(text: string, order: number)
+		local cap = Ui.label(glyph, `Key{order}`, text, "Heading")
+		cap.LayoutOrder = order
+		cap.Size = UDim2.fromOffset(math.max(KEY, #text * 14 + 16), KEY)
+		cap.BackgroundTransparency = 0
+		cap.BackgroundColor3 = COLOR.Cream
+		cap.TextColor3 = COLOR.Ink
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = cap
+		local stroke = Instance.new("UIStroke")
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Color = COLOR.Ink
+		stroke.Thickness = 3
+		stroke.Parent = cap
+	end
+	local function emoji(text: string, size: number, order: number)
+		local label = Instance.new("TextLabel")
+		label.Name = `Emoji{order}`
+		label.LayoutOrder = order
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromOffset(size, size)
+		label.Text = text
+		label.TextScaled = true
+		label.Parent = glyph
+	end
+
+	-- The glyph's contents for the current cue, and the button it points at.
+	local glyphKey: string? = nil
+	local glyphButton: string? = nil
+	local function buildGlyph(cue: TutorialRules.Cue?)
+		local kind = cue and cue.glyph
+		local spec = kind and GLYPHS[kind]
+		local key = if spec
+			then `{kind}:{cue and cue.icon or ""}:{touch}:{player:GetAttribute(ATTR.Form) or ""}`
+			else nil
+		if key == glyphKey then
+			return
+		end
+		glyphKey = key
+		for _, child in glyph:GetChildren() do
+			if not child:IsA("UIListLayout") and not child:IsA("UIScale") then
+				child:Destroy()
+			end
+		end
+		glyphButton = nil
+		if not spec or not kind then
+			return
+		end
+		local keys = spec.keys
+		glyphButton = spec.button
+		if kind == "Place" then
+			-- The slot holding the step's form, else slot 1.
+			local form = player:GetAttribute(ATTR.Form)
+			local slot = 1
+			for index, id in LoadoutRules.readSlots(player:GetAttributes()) do
+				if id == form then
+					slot = index
+				end
+			end
+			keys = { tostring(slot) }
+			glyphButton = `Slot{slot}`
+		end
+		if touch then
+			emoji("👇", HAND, 1)
+		elseif spec.mouse then
+			emoji("🖱️", KEY, 1)
+		elseif keys then
+			for i, text in keys do
+				keycap(text, i)
+			end
+		end
+		if cue and cue.icon and Icons.has(cue.icon) then
+			local holder = Instance.new("Frame")
+			holder.Name = "CueIcon"
+			holder.LayoutOrder = 100
+			holder.BackgroundTransparency = 1
+			holder.Size = UDim2.fromOffset(GLYPH_ICON, GLYPH_ICON)
+			holder.Parent = glyph
+			local icon = Icons.make(holder, cue.icon :: any, GLYPH_ICON)
+			icon.Position = UDim2.fromScale(0.5, 0.5)
+		end
+	end
+
+	-- The icon card.
+	local card = Ui.panel(screen, "IconCard")
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.AutomaticSize = Enum.AutomaticSize.XY
+	card.Visible = false
+	local cardScale = Instance.new("UIScale")
+	cardScale.Parent = card
+	local cardPad = Instance.new("UIPadding")
+	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
+		(cardPad :: any)[side] = UDim.new(0, Ui.PAD * 2)
+	end
+	cardPad.Parent = card
+	local cardRow = row:Clone()
+	cardRow.Padding = UDim.new(0, Ui.PAD)
+	cardRow.Parent = card
+	local cardShown: string? = nil
+	local function buildCard(value: unknown)
+		for _, child in card:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		for i, token in TutorialRules.decodeCard(value) do
+			if TutorialRules.isSign(token) then
+				local sign = Ui.label(card, `Sign{i}`, token, "Title")
+				sign.LayoutOrder = i
+				sign.Size = UDim2.fromOffset(CARD_SIGN, CARD_ICON)
+				sign.TextColor3 = if token == "✗" then COLOR.Bad else COLOR.Cream
+			else
+				local holder = Instance.new("Frame")
+				holder.Name = `Icon{i}`
+				holder.LayoutOrder = i
+				holder.BackgroundTransparency = 1
+				holder.Size = UDim2.fromOffset(CARD_ICON, CARD_ICON)
+				holder.Parent = card
+				if Icons.has(token) then
+					Icons.make(holder, token :: any, CARD_ICON).Position = UDim2.fromScale(0.5, 0.5)
+				else
+					warn(`[TutorialGuide] icon card: no icon {token}`)
+				end
+			end
+		end
+	end
 
 	local current: TutorialRules.Step? = nil
 
 	-- What the arrow points at for marker tag `tag`, and its height: a checkpoint gate still standing (broken ones
 	-- stay down), else the first part with the tag in the arena.
-	local function markerOf(tag: string): (Instance?, number)
+	local function markerOf(tag: string): (PVInstance?, number)
 		local arenas = workspace:FindFirstChild("Arenas")
 		if tag == "Checkpoint" then
 			for _, gate in CollectionService:GetTagged(GATE_TAG) do
@@ -119,6 +380,7 @@ function TutorialGuide.start()
 		return nil, 0
 	end
 
+	local target: PVInstance? = nil
 	local function refresh()
 		local step = TutorialBeats.step(player:GetAttribute(ATTR.Step))
 		if step ~= current and step then
@@ -126,20 +388,60 @@ function TutorialGuide.start()
 		end
 		current = step
 		skip.Visible = player:GetAttribute(ATTR.Step) ~= nil
-		local tag = if step and step.cue then step.cue.arrow else nil
-		local target, height = nil, 0
-		if tag then
-			target, height = markerOf(tag)
+		-- The tile glows and the arrow points at it; else at the cue's marker.
+		local tileAt = player:GetAttribute(ATTR.TileAt)
+		local height = 0
+		if typeof(tileAt) == "CFrame" then
+			glow.CFrame = tileAt * CFrame.new(0, TILE_LIFT, 0)
+			glow.Parent = workspace
+			target, height = glow, 0
+		else
+			glow.Parent = nil
+			local tag = if step and step.cue then step.cue.arrow else nil
+			target = nil
+			if tag then
+				target, height = markerOf(tag)
+			end
 		end
 		(arrow :: any).Adornee = target
 		arrow.Enabled = target ~= nil
 		arrowLift = height / 2 + ARROW_UP
+		buildGlyph(step and step.cue)
 	end
-	player:GetAttributeChangedSignal(ATTR.Step):Connect(refresh)
+	for _, name in { ATTR.Step, ATTR.TileAt, ATTR.Form } do
+		player:GetAttributeChangedSignal(name):Connect(refresh)
+	end
+	Ui.onLayout(function()
+		task.defer(refresh)
+	end)
 	refresh()
 
+	player:GetAttributeChangedSignal(ATTR.Card):Connect(function()
+		local value = player:GetAttribute(ATTR.Card)
+		cardShown = if type(value) == "string" then value else nil
+		buildCard(value)
+	end)
+	player:GetAttributeChangedSignal(ATTR.CardAt):Connect(function()
+		if cardShown then
+			cardScale.Scale = 0
+			TweenService:Create(cardScale, CARD_POP, { Scale = Ui.scale() }):Play()
+			Sounds.play("UiClick")
+		end
+	end)
+
+	-- Where `object` is on our screen (its top middle), in pixels.
+	local function topMiddle(object: GuiObject): Vector2
+		local at = object.AbsolutePosition - screen.AbsolutePosition
+		return Vector2.new(at.X + object.AbsoluteSize.X / 2, at.Y)
+	end
+
 	local pickOpen = false
+	local button: GuiObject? = nil
+	local nextFind = 0
 	RunService.RenderStepped:Connect(function()
+		local clock = os.clock()
+		local scale = Ui.scale()
+		local view = screen.AbsoluteSize
 		-- The level pick on its step, while one waits.
 		local wantPick = current ~= nil and current.check.kind == "Picked" and pick.waiting()
 		if wantPick ~= pickOpen then
@@ -152,19 +454,86 @@ function TutorialGuide.start()
 		end
 		-- The cue grows once the step has been up a while.
 		local stepAt = player:GetAttribute(ATTR.StepAt)
-		local grown = typeof(stepAt) == "number"
-			and workspace:GetServerTimeNow() - stepAt >= Config.TUTORIAL_MATCH.cueGrow
-		local size = if grown then ARROW * GROW else ARROW
-		arrow.Size = UDim2.fromOffset(size, size)
+		local grown = typeof(stepAt) == "number" and workspace:GetServerTimeNow() - stepAt >= TUTORIAL.cueGrow
+		local grow = if grown then GROW else 1
 		local speed = if grown then BOB_SPEED * GROW_SPEED else BOB_SPEED
-		arrow.StudsOffsetWorldSpace = Vector3.new(0, arrowLift + BOB * math.sin(os.clock() * speed), 0)
+		local size = ARROW * grow
+		arrow.Size = UDim2.fromOffset(size, size)
+		arrow.StudsOffsetWorldSpace = Vector3.new(0, arrowLift + BOB * math.sin(clock * speed), 0)
+
+		-- The edge arrow while the target is off screen.
+		local camera = workspace.CurrentCamera
+		local off = false
+		if target and target.Parent and camera then
+			local point = target:GetPivot().Position
+			local viewport, inFront = camera:WorldToViewportPoint(point)
+			local inside = inFront
+				and viewport.X >= 0
+				and viewport.X <= view.X
+				and viewport.Y >= 0
+				and viewport.Y <= view.Y
+			if not inside then
+				off = true
+				local middle = view / 2
+				local toward = Vector2.new(viewport.X, viewport.Y) - middle
+				if not inFront then
+					toward = -toward
+				end
+				if toward.Magnitude < 1 then
+					toward = Vector2.new(0, 1)
+				end
+				local unit = toward.Unit
+				local inset = EDGE_IN * scale
+				local half = middle - Vector2.new(inset, inset)
+				local reach = math.min(
+					if unit.X ~= 0 then half.X / math.abs(unit.X) else math.huge,
+					if unit.Y ~= 0 then half.Y / math.abs(unit.Y) else math.huge
+				)
+				local at = middle + unit * (reach - BOB * 6 * math.abs(math.sin(clock * speed)))
+				edge.Position = UDim2.fromOffset(at.X, at.Y)
+				edge.Rotation = math.deg(math.atan2(unit.X, -unit.Y))
+				edge.Size = UDim2.fromOffset(EDGE_ARROW * scale * grow, EDGE_ARROW * scale * grow)
+			end
+		end
+		edge.Visible = off
+		arrow.Enabled = target ~= nil and not off
+
+		-- The tile pulses.
+		if glow.Parent then
+			local pulse = (math.sin(clock * speed) + 1) / 2
+			glow.Transparency = TILE_PULSE.Min + (TILE_PULSE.Max - TILE_PULSE.Min) * pulse
+		end
+
+		-- The glyph, over its button (a hand tapping on it on touch screens) or low in the middle.
+		local hasGlyph = glyphKey ~= nil and not pickOpen
+		glyph.Visible = hasGlyph
+		if hasGlyph then
+			if clock >= nextFind then
+				nextFind = clock + FIND_EVERY
+				button = if glyphButton then findVisible(playerGui, glyphButton) else nil
+			end
+			local tap = TAP * math.abs(math.sin(clock * TAP_SPEED * (if grown then GROW_SPEED else 1)))
+			local at = if button and button.Parent
+				then topMiddle(button) + Vector2.new(0, if touch then button.AbsoluteSize.Y / 2 else -Ui.GAP)
+				else Vector2.new(view.X * GLYPH_HOME.X, view.Y * GLYPH_HOME.Y)
+			glyph.Position = UDim2.fromOffset(at.X, at.Y + tap * scale)
+			glyphScale.Scale = scale * grow
+		end
+
+		-- The icon card, while its time lasts.
+		local cardAt = player:GetAttribute(ATTR.CardAt)
+		card.Visible = cardShown ~= nil
+			and typeof(cardAt) == "number"
+			and workspace:GetServerTimeNow() - cardAt < TUTORIAL.card
+		card.Position = UDim2.fromOffset(view.X * CARD_HOME.X, view.Y * CARD_HOME.Y)
+
 		-- The Skip confirm.
-		local left = confirmUntil - os.clock()
+		local left = confirmUntil - clock
 		local confirming = left > 0
 		skip.Text = if confirming then "✓" else "⏭"
 		Ui.paint(skip, if confirming then COLOR.Bad else COLOR.Grey)
 		bar.Visible = confirming
-		bar.Size = UDim2.new(math.clamp(left / Config.TUTORIAL_MATCH.skipConfirm, 0, 1), 0, 0, BAR_HEIGHT)
+		bar.Size = UDim2.new(math.clamp(left / TUTORIAL.skipConfirm, 0, 1), 0, 0, BAR_HEIGHT)
 	end)
 end
 

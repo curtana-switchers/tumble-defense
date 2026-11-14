@@ -61,6 +61,7 @@ TutorialBeats.BEATS = table.freeze({
 				id = "Tower",
 				live = { "Place" },
 				form = "ArrowTower",
+				tile = "Mouth",
 				coins = 300,
 				check = { kind = "Placed", form = "ArrowTower" },
 				cue = { glyph = "Place", icon = "Place" },

@@ -36,6 +36,7 @@ local DecoyLook = require(script.Parent.Parent.DecoyLook)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local Effects = require(ReplicatedStorage.Shared.Effects)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -206,7 +207,7 @@ return function(instance: Instance): Types.Cleanup
 	-- Base, framing and structure while it builds (Config.BUILD_TIME).
 	local stopBuilding: (() -> ())? = nil
 	local buildEnd = instance:GetAttribute(ATTR.BuildEnd)
-	if typeof(buildEnd) == "number" and buildEnd > workspace:GetServerTimeNow() then
+	if typeof(buildEnd) == "number" and buildEnd > MatchClock.now() then
 		stopBuilding = BuildStages.play(instance, bodyPart, buildEnd, function(part, solid)
 			local faded = instance:GetAttribute(ATTR.Broken) == true and part.Name ~= "Pip"
 			return if faded then math.max(solid, BROKEN_TRANSPARENCY) else solid
@@ -288,7 +289,7 @@ return function(instance: Instance): Types.Cleanup
 		local fall = math.max(MIN_STRIKE, zone.size.Y - bodyPart.Size.Y)
 		local half = zone.size.X / 2
 		for i = 1, DROPLETS do
-			task.delay((i - 1) * DROPLET_GAP, function()
+			MatchClock.delay((i - 1) * DROPLET_GAP, function()
 				local droplet = makePart("Droplet", Vector3.one * DROPLET_SIZE, element, workspace)
 				droplet.Shape = Enum.PartType.Ball
 				droplet.Material = Enum.Material.Glass
@@ -309,7 +310,7 @@ return function(instance: Instance): Types.Cleanup
 
 	-- Puffs bursting up from random spots across the zone's floor once the windup is over.
 	local function flare()
-		task.delay(stats.windup, function()
+		MatchClock.delay(stats.windup, function()
 			if not instance.Parent then
 				return
 			end
@@ -341,7 +342,7 @@ return function(instance: Instance): Types.Cleanup
 			animate(MIN_OUT_TIME, function(alpha)
 				DefenseModel.poseMouth(head, alpha)
 			end, function()
-				task.delay(flight, function()
+				MatchClock.delay(flight, function()
 					animate(MOUTH_SHUT_TIME, function(alpha)
 						DefenseModel.poseMouth(head, 1 - alpha)
 					end, function() end)
@@ -350,7 +351,7 @@ return function(instance: Instance): Types.Cleanup
 		end
 		local half = zone.size.X / 2
 		for i = 1, SPRAY_PUFFS do
-			task.delay((i - 1) * SPRAY_GAP, function()
+			MatchClock.delay((i - 1) * SPRAY_GAP, function()
 				local puff = makePart("Puff", Vector3.one * SPRAY_SIZE, element, workspace)
 				puff.Shape = Enum.PartType.Ball
 				puff.Material = Enum.Material.Neon
@@ -368,7 +369,7 @@ return function(instance: Instance): Types.Cleanup
 				end)
 			end)
 		end
-		task.delay(flight, function()
+		MatchClock.delay(flight, function()
 			if instance.Parent then
 				Effects.burst((face * CFrame.new(0, length, 0)).Position, element, 10, 14, 0.5)
 			end
@@ -437,7 +438,7 @@ return function(instance: Instance): Types.Cleanup
 		local turret = defenseModel
 		if turret then
 			from = DefenseModel.poseAim(turret, targets[1], 0) or from
-			task.delay(flight, function()
+			MatchClock.delay(flight, function()
 				animate(RECOCK_TIME, function(alpha)
 					DefenseModel.poseAim(turret, nil, alpha)
 				end, function() end)
@@ -482,7 +483,7 @@ return function(instance: Instance): Types.Cleanup
 				animate(CANNON_RECOIL_TIME, function(alpha)
 					DefenseModel.poseCannon(cannon, aim, CANNON_KICK * (1 - alpha) ^ 2, false)
 				end, function()
-					task.delay(math.min(stats.cooldown * 0.5, 1), function()
+					MatchClock.delay(math.min(stats.cooldown * 0.5, 1), function()
 						if cannon.Parent then
 							DefenseModel.poseCannon(cannon, nil, 0, true)
 						end
@@ -497,7 +498,7 @@ return function(instance: Instance): Types.Cleanup
 				break
 			end
 			local length = if track then track.length else DefenseRules.legLength(leg)
-			task.delay(delay + starts[i], function()
+			MatchClock.delay(delay + starts[i], function()
 				if not instance.Parent then
 					return
 				end
@@ -540,7 +541,7 @@ return function(instance: Instance): Types.Cleanup
 				end)
 				if track then
 					for _, landing in track.landings do
-						task.delay(landing.at / speed, function()
+						MatchClock.delay(landing.at / speed, function()
 							local landed = onTrack(landing.at) - Vector3.new(0, radius, 0)
 							Effects.burst(landed, HOP_DUST, 6, 6 + landing.height * 2, 0.5)
 							Sounds.play("WallThud", landed, 0.7, math.clamp(landing.height / 2, 0.3, 1.2))
@@ -745,7 +746,7 @@ return function(instance: Instance): Types.Cleanup
 			ball(chain)
 			return
 		end
-		task.delay(stats.windup, function()
+		MatchClock.delay(stats.windup, function()
 			if not instance.Parent then
 				return
 			end
@@ -780,7 +781,7 @@ return function(instance: Instance): Types.Cleanup
 		local mine = flashes
 		light.Brightness = brightness
 		light.Enabled = true
-		task.delay(seconds, function()
+		MatchClock.delay(seconds, function()
 			if flashes == mine then
 				light.Enabled = false
 			end
@@ -830,7 +831,7 @@ return function(instance: Instance): Types.Cleanup
 	end
 	local function showDaze()
 		local untilTime = instance:GetAttribute(ATTR.DazedUntil)
-		if typeof(untilTime) ~= "number" or workspace:GetServerTimeNow() >= untilTime then
+		if typeof(untilTime) ~= "number" or MatchClock.now() >= untilTime then
 			return
 		end
 		Effects.burst(bodyPart.Position, DAZE_COLOR, 10, 16, 0.5)
@@ -860,7 +861,7 @@ return function(instance: Instance): Types.Cleanup
 		local radius = math.min(size.X, size.Z) * 0.35 + 0.4
 		dazeSpin = RunService.RenderStepped:Connect(function()
 			local current = instance:GetAttribute(ATTR.DazedUntil)
-			if typeof(current) ~= "number" or workspace:GetServerTimeNow() >= current then
+			if typeof(current) ~= "number" or MatchClock.now() >= current then
 				endDaze()
 				return
 			end
@@ -1047,7 +1048,7 @@ return function(instance: Instance): Types.Cleanup
 				local dazed = instance:GetAttribute(ATTR.DazedUntil)
 				if
 					instance:GetAttribute(ATTR.Broken) == true
-					or (typeof(dazed) == "number" and workspace:GetServerTimeNow() < dazed)
+					or (typeof(dazed) == "number" and MatchClock.now() < dazed)
 				then
 					return
 				end
@@ -1069,7 +1070,7 @@ return function(instance: Instance): Types.Cleanup
 	local decoyWait: thread? = nil
 	if stats.decoy and defenseModel then
 		local decoyModel = defenseModel
-		local wait = if typeof(buildEnd) == "number" then buildEnd - workspace:GetServerTimeNow() else 0
+		local wait = if typeof(buildEnd) == "number" then buildEnd - MatchClock.now() else 0
 		decoyWait = task.delay(math.max(wait, 0), function()
 			decoyWait = nil
 			stopDecoy = DecoyLook.attach(instance, decoyModel, bodyPart)

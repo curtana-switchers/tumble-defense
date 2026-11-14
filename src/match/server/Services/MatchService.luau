@@ -51,6 +51,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Analytics = require(ServerScriptService.Common.Analytics)
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local AuraService = require(script.Parent.AuraService)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local SummonService = require(script.Parent.SummonService)
 local BossService = require(script.Parent.BossService)
 local BuffService = require(script.Parent.BuffService)
@@ -405,7 +406,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		state:SetAttribute(ATTR.NewLane, nil)
 		state:SetAttribute(ATTR.TutorialNew, nil)
 		match.nextSpawn = 1
-		match.combatStartedAt = now()
+		match.combatStartedAt = MatchClock.now()
 		StatsService.begin()
 		match.waveStartHp = match.coreHp
 		-- The tutorial's gates are weaker, so its few enemies don't stand at one for minutes.
@@ -1065,7 +1066,8 @@ local function step()
 	elseif match.phase == "Combat" then
 		local spawns = match.spawns
 		-- Past the cap the rest wait for room, still counted in EnemiesLeft; bosses never wait.
-		while match.nextSpawn <= #spawns and time >= match.combatStartedAt + spawns[match.nextSpawn].at do
+		local fight = MatchClock.now()
+		while match.nextSpawn <= #spawns and fight >= match.combatStartedAt + spawns[match.nextSpawn].at do
 			local due = spawns[match.nextSpawn]
 			if not due.boss and EnemyService.count() >= Config.MAX_LIVE_ENEMIES then
 				break
@@ -1293,9 +1295,10 @@ function MatchService.start(setup: Types.MatchSetup)
 	end
 	WeaponService.start({
 		targets = {
-			bodies = function(time)
+			-- Enemies on the fight's clock, whatever time the weapon asks at (players are on real time).
+			bodies = function(_time)
 				local bodies = {}
-				for _, body in EnemyService.bodies(time) do
+				for _, body in EnemyService.bodies(MatchClock.now()) do
 					table.insert(bodies, {
 						instance = body.instance,
 						position = body.position,

@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Detail = require(ReplicatedStorage.Shared.Detail)
 local Effects = require(ReplicatedStorage.Shared.Effects)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -121,7 +122,7 @@ RunService.RenderStepped:Connect(function()
 	if #flying == 0 then
 		return
 	end
-	local time = workspace:GetServerTimeNow()
+	local time = MatchClock.now()
 	local ignore: { Instance } = { folder }
 	local bodies = roots()
 	for _, root in bodies do
@@ -161,7 +162,7 @@ RunService.RenderStepped:Connect(function()
 		elseif wall then
 			table.remove(flying, i)
 			Sounds.play("ArrowThunk", b)
-			task.delay(STUCK_TIME, arrow.model.Destroy, arrow.model)
+			MatchClock.delay(STUCK_TIME, arrow.model.Destroy, arrow.model)
 		elseif after >= arrow.shot.reach then
 			table.remove(flying, i)
 			arrow.model:Destroy()

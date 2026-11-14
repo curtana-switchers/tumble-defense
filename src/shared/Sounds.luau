@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local SettingsRules = require(ReplicatedStorage.Shared.SettingsRules)
 
@@ -59,6 +60,9 @@ function Sounds.play(name: string, position: Vector3?, pitch: number?, loudness:
 	sound.PlaybackSpeed = entry.pitch * (pitch or 1) * (1 + (math.random() * 2 - 1) * PITCH_VARIANCE)
 	local holder: Instance = SoundService
 	if position then
+		-- Sounds in the world are the fight's: slowed in slow motion (SlowMotionView slows ones already playing).
+		local slowed = MatchClock.scale()
+		sound.PlaybackSpeed *= slowed
 		local part = Instance.new("Part")
 		part.Anchored = true
 		part.CanCollide = false
@@ -69,7 +73,7 @@ function Sounds.play(name: string, position: Vector3?, pitch: number?, loudness:
 		part.Position = position
 		part.Parent = folder
 		holder = part
-		Debris:AddItem(part, MAX_LENGTH)
+		Debris:AddItem(part, MAX_LENGTH / slowed)
 	else
 		Debris:AddItem(sound, MAX_LENGTH)
 	end

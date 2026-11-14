@@ -9,6 +9,7 @@
 -- (players only) are north of it.
 -- x -72..72, z -56..56 (z +north). Layout: MapPlan, read the rows below as a top-down picture.
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local TutorialRules = require(game:GetService("ReplicatedStorage").Shared.TutorialRules)
 local MapKit = require(script.Parent.MapKit)
 local MapPlan = require(script.Parent.MapPlan)
 
@@ -426,6 +427,14 @@ local function build(model: Model)
 	part(model, "Core", Vector3.new(CORE_X, 8, CORE_Z), Vector3.new(6, 6, 6), nil, CORE, { "Core" }).CanCollide = false
 	-- In the Core yard's north part, a walk from the mouth.
 	MapKit.marker(model, "PlayerSpawn", Vector3.new(60, 0.5, 12), Vector3.new(6, 1, 6), { "PlayerSpawn" })
+	-- The tutorial's tile spots (TutorialRules.SPOT_TAG; a step's `tile`), each on a build grid's face. Mouth: the
+	-- Arrow Tower's, in the yard just off the mouth where both routes meet, a walk from the spawn.
+	local spots: { [string]: { number } } = { Mouth = { 25, 15 } }
+	for name, cell in spots do
+		local x, z = middle(cell[1], cell[2])
+		local spot = MapKit.marker(model, `Spot{name}`, Vector3.new(x, 0.5, z), Vector3.one, { TutorialRules.SPOT_TAG })
+		spot:SetAttribute(TutorialRules.SPOT_ATTR, name)
+	end
 	-- The shop south of the Core, its front (-Z) toward it (+Z).
 	MapKit.marker(
 		model,
