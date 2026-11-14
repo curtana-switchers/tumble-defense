@@ -57,6 +57,9 @@ local stageDares: { Types.PerkId } = {}
 local random = Random.new()
 -- The only perks dealt (the tutorial match: Config.TUTORIAL_MATCH.perks), or nil for all.
 local pool: { Types.PerkId }? = nil
+-- A card every hand holds while it fits, and where (`feature`), or nil.
+local featured: Types.PerkCard? = nil
+local featuredAt = 1
 local state: Instance
 local loadoutOf: Loadout
 local roundOf: () -> number
@@ -183,12 +186,31 @@ local function rollFor(player: Player, holder: Holder): ({ Types.PerkCard }, { T
 	end
 	holder.forms = formsFor(placed, bar)
 	local offers = PerkRules.hand(holder.set, dares, weapon, placed, bar, random, skip)
+	-- The featured card, when it fits, as card `featuredAt` (the hand's others kept around it).
+	if featured and PerkRules.fits(holder.set, dares, featured, weapon, placed) then
+		for index = #offers, 1, -1 do
+			if offers[index].perk == featured.perk then
+				table.remove(offers, index)
+			end
+		end
+		while #offers >= Config.PERK_CARDS do
+			table.remove(offers)
+		end
+		table.insert(offers, math.clamp(featuredAt, 1, #offers + 1), table.clone(featured))
+	end
 	return offers, PerkRules.rollDares(dares, random, skip, #offers)
 end
 
 -- Deals only perks in `perks` from now on (the tutorial match: safe, plain choices). Call before the first deal.
 function PerkService.curate(perks: { Types.PerkId })
 	pool = perks
+end
+
+-- Every hand dealt from now on holds `card` as its card `at` while it fits (the tutorial's thread for the trap just
+-- placed, the card its guide points at); nil stops.
+function PerkService.feature(card: Types.PerkCard?, at: number?)
+	featured = card
+	featuredAt = at or 1
 end
 
 -- Deals each of `players` their cards for this round (a Dare can sit on more than one player's card; the first to

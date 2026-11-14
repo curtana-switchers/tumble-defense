@@ -3107,6 +3107,19 @@ Config.TUTORIAL_MATCH = table.freeze({
 		spring = "PadNorth",
 		face = Vector3.new(-1, 0, 0),
 	},
+	-- The kill box (storyboard beat 4): the Storm Cloud handed out onto its ceiling tile `cloud` in the Hall and the
+	-- Lightning Spire onto its wall tile `spire` under it, then a walk to the Hall's exit (`stand`, within `near`
+	-- studs, flat), where the player stays through wave 4 and sees what the kill box leaves walk into them. The
+	-- first reaction gets slow motion and its icon card. The perk pick after it deals `thread` (the Spire's) as card
+	-- `card`, which the glyph points at.
+	killBox = {
+		cloud = "Cloud",
+		spire = "Spire",
+		stand = "Stand",
+		near = 5,
+		thread = { perk = "TeslaCoil", form = "LightningSpire" } :: Types.PerkCard,
+		card = 2,
+	},
 	waves = {
 		-- Basics: 6 goblins down the Short-cut past the Arrow Tower.
 		{ { kind = "Goblin", count = 6, interval = 1 } },
@@ -3117,9 +3130,10 @@ Config.TUTORIAL_MATCH = table.freeze({
 			{ kind = "Goblin", count = 8, interval = 0.9 },
 			{ kind = "Orc", count = 2, interval = 1.5, delay = 3 },
 		},
+		-- Kill box: 12 goblins and orcs through the Hall under the Storm Cloud and Lightning Spire.
 		{
-			{ kind = "Goblin", count = 5, interval = 0.8 },
-			{ kind = "Orc", count = 2, interval = 1, delay = 2 },
+			{ kind = "Goblin", count = 8, interval = 0.8 },
+			{ kind = "Orc", count = 4, interval = 1.2, delay = 2 },
 		},
 		{
 			{ kind = "Goblin", count = 4, interval = 0.8 },

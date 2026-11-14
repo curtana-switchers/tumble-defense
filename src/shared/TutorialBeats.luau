@@ -1,8 +1,8 @@
 --!strict
--- The tutorial match's beat script (TutorialRules has the step shape; TutorialService runs it). The Hook and Basics
--- and Funnel are the storyboard's (docs/tutorial-storyboard.md; TutorialHook, Config.TUTORIAL_MATCH.hook, .basics
--- and .funnel); the rest is provisional: the old tutorial's steps over Config.TUTORIAL_MATCH's 5 waves, without text, until the M7
--- beat tasks rewrite each beat from the storyboard. Pure data.
+-- The tutorial match's beat script (TutorialRules has the step shape; TutorialService runs it). The Hook, Basics,
+-- Shop, Funnel and KillBox are the storyboard's (docs/tutorial-storyboard.md; TutorialHook, Config.TUTORIAL_MATCH.hook,
+-- .basics, .shop, .funnel and .killBox); the last beat is provisional (wave 5 over Config.TUTORIAL_MATCH's 5 waves)
+-- until the M7 beat tasks rewrite it from the storyboard. Pure data.
 local Config = require(script.Parent.Config)
 local TutorialRules = require(script.Parent.TutorialRules)
 
@@ -28,6 +28,7 @@ end
 local STUCK = Config.TUTORIAL_MATCH.stuck.every
 local HOOK = Config.TUTORIAL_MATCH.hook
 local FUNNEL = Config.TUTORIAL_MATCH.funnel
+local KILL_BOX = Config.TUTORIAL_MATCH.killBox
 
 -- Wave `wave` fought, weapon only; anything stuck pops (Unstick).
 local function fight(id: string, wave: number): Step
@@ -38,16 +39,6 @@ local function fight(id: string, wave: number): Step
 		fallback = { kind = "Unstick" },
 		after = STUCK,
 		cue = { glyph = "Attack" },
-	}
-end
-
--- The perk pick after wave `wave`.
-local function perk(id: string, wave: number): Step
-	return {
-		id = id,
-		live = { "Perk" },
-		check = { kind = "Building", wave = wave + 1 },
-		cue = { glyph = "Perk" },
 	}
 end
 
@@ -233,8 +224,59 @@ TutorialBeats.BEATS = table.freeze({
 		},
 	},
 	{
-		id = "Counters",
+		-- The Storm Cloud goes on its ceiling tile in the Hall and the Lightning Spire on its wall tile under it (each
+		-- handed out as its step comes up, opening its slot); the player stays at the Hall's exit through wave 4,
+		-- whose first reaction gets slow motion and its card; the first perk pick's middle card is the Spire's thread,
+		-- pointed at (any pick passes; no Dares in the tutorial), then an upgrade.
+		id = "KillBox",
 		steps = {
+			{
+				id = "PlaceCloud",
+				live = { "Place" },
+				form = "RainCloud",
+				tile = KILL_BOX.cloud,
+				setup = { { kind = "Give", form = "RainCloud" } },
+				coins = Config.DEFENSES.RainCloud.cost,
+				check = { kind = "Placed", form = "RainCloud" },
+				cue = { glyph = "Place", icon = "Wet" },
+			},
+			{
+				id = "PlaceSpire",
+				live = { "Place" },
+				form = "LightningSpire",
+				tile = KILL_BOX.spire,
+				setup = { { kind = "Give", form = "LightningSpire" } },
+				coins = Config.DEFENSES.LightningSpire.cost,
+				check = { kind = "Placed", form = "LightningSpire" },
+				cue = { glyph = "Place", icon = "Shocked" },
+			},
+			{
+				id = "ToBox",
+				live = {},
+				check = { kind = "Near", spot = KILL_BOX.stand, studs = KILL_BOX.near },
+				cue = { glyph = "Move", spot = KILL_BOX.stand },
+			},
+			ready("Ready4", nil, KILL_BOX.stand),
+			{
+				id = "Wave4",
+				live = { "Attack" },
+				hold = KILL_BOX.stand,
+				-- The thread is featured before the wave ends, as the hand is dealt then.
+				setup = { { kind = "ComboWatch" }, { kind = "Feature" } } :: { TutorialRules.Call },
+				check = { kind = "Cleared", wave = 4 },
+				fallback = { kind = "Unstick" },
+				after = STUCK,
+				cleanup = { { kind = "ComboStop" } },
+				cue = { glyph = "Attack", spot = KILL_BOX.stand },
+			},
+			{
+				id = "Perk4",
+				live = { "Perk" },
+				check = { kind = "Building", wave = 5 },
+				cleanup = { { kind = "Unfeature" } },
+				-- Touch marks a card first, then Confirm.
+				cue = { glyph = "Perk", path = { `PerkMenu/Card{KILL_BOX.card}`, "PerkMenu/Confirm" } },
+			},
 			{
 				id = "Upgrade",
 				live = { "Upgrade" },
@@ -242,9 +284,6 @@ TutorialBeats.BEATS = table.freeze({
 				check = { kind = "Upgraded" },
 				cue = { glyph = "Upgrade", icon = "Upgrade", own = true },
 			},
-			ready("Ready4", { "Place" } :: { TutorialRules.Action }),
-			fight("Wave4", 4),
-			perk("Perk4", 4),
 		},
 	},
 	{

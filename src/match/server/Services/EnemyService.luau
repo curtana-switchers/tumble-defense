@@ -296,6 +296,8 @@ local statusListener: ((credit: Types.Credit, status: Types.StatusId) -> ())?
 local juggleListener: ((coins: number) -> ())?
 -- Told each enemy a knock sends into a Tumble Pit, as it starts to fall (the tutorial's first fall).
 local pitListener: ((instance: Folder, credit: Types.Credit?) -> ())? = nil
+-- Told each status combo a hit sets off (the tutorial's first reaction), with the hit's element.
+local comboListener: ((instance: Folder, combo: Types.StatusCombo, element: Types.Element) -> ())? = nil
 -- Bends a knock's velocity before it's used (the tutorial: the Flail's knocks by the drop go over it), or nil.
 local knockBend: ((position: Vector3, velocity: Vector3, credit: Types.Credit?) -> Vector3)? = nil
 local bossDownListener: ((instance: Folder, kind: Types.EnemyKind, spawn: number?, position: Vector3) -> ())?
@@ -1006,6 +1008,9 @@ local function strike(
 		instance:SetAttribute(ATTR.Combo, combo.displayName)
 		instance:SetAttribute(ATTR.ComboAt, time)
 		spread(instance, combo, time, credit)
+		if comboListener then
+			comboListener(instance, combo, element)
+		end
 	else
 		local status = Config.ELEMENT_STATUS[element]
 		if status then
@@ -2173,6 +2178,11 @@ end
 -- Sets the one listener told each enemy a knock sends into a Tumble Pit, as it starts to fall (nil: none).
 function EnemyService.onPitted(listener: ((instance: Folder, credit: Types.Credit?) -> ())?)
 	pitListener = listener
+end
+
+-- Sets the one listener told each status combo a hit sets off, after it's applied (nil: none).
+function EnemyService.onCombo(listener: ((instance: Folder, combo: Types.StatusCombo, element: Types.Element) -> ())?)
+	comboListener = listener
 end
 
 -- Sets the one bend every knock's velocity goes through first, given where the enemy stands (nil: none).

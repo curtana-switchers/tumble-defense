@@ -14,6 +14,7 @@ local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local LoadoutService = require(script.Parent.LoadoutService)
 local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local PerkService = require(script.Parent.PerkService)
 local PlayerService = require(script.Parent.PlayerService)
 local RouteService = require(script.Parent.RouteService)
 local TutorialHook = require(script.Parent.TutorialHook)
@@ -51,12 +52,24 @@ local brawlLoop: RBXScriptConnection? = nil
 -- The first knock into a pit gets slow motion and its card, once a match, while `pitWatch` is on (PitWatch).
 local pitWatch = false
 local pitShown = false
+-- Likewise the first status combo (a reaction) while `comboWatch` is on (ComboWatch).
+local comboWatch = false
+local comboShown = false
 -- The shop lesson's forms still locked, with their Cog prices, and the Cogs left to unlock them with (Lock; staged:
 -- the save is untouched).
 local staged: { [string]: number } = {}
 local stagedCogs = 0
 -- The funnel's pit card: a knock, into the pit, pays coins.
 local PIT_CARD = TutorialRules.encodeCard({ "Knockback", "→", "Pit", "=", "Coin" })
+-- A key moment: slow motion, and icon card `card` for every player.
+local function moment(card: string)
+	local slow = Config.TUTORIAL_MATCH.slow
+	MatchClock.slow(slow.scale, slow.seconds)
+	for _, player in match.players() do
+		player:SetAttribute(TutorialRules.ATTR.Card, card)
+		player:SetAttribute(TutorialRules.ATTR.CardAt, workspace:GetServerTimeNow())
+	end
+end
 -- Where a Lure waits while its player has no body: far below everything, so no enemy is held by it.
 local NOWHERE = Vector3.new(0, -10000, 0)
 -- Studs past the Brawl Lure's stop distance an enemy still counts as standing at the player (an attack's reach).
@@ -269,6 +282,23 @@ TutorialActions.runs = {
 	PitStop = function()
 		pitWatch = false
 	end,
+	-- The first reaction from now on gets slow motion and its card, the status it hit plus the hit's own makes what
+	-- it made (`[Wet] + [Shocked] = [Electrocuted]`; once a match); ComboStop ends it.
+	ComboWatch = function()
+		comboWatch = true
+	end,
+	ComboStop = function()
+		comboWatch = false
+	end,
+	-- Every perk hand from now on holds Config.TUTORIAL_MATCH.killBox's thread as its card `card` (PerkService.feature,
+	-- before the deal at the wave's end); Unfeature stops it.
+	Feature = function()
+		local killBox = Config.TUTORIAL_MATCH.killBox
+		PerkService.feature(killBox.thread, killBox.card)
+	end,
+	Unfeature = function()
+		PerkService.feature(nil)
+	end,
 	-- The funnel's trick (Config.TUTORIAL_MATCH.funnel.bend): a weapon's knocks on enemies by the ring go over the
 	-- drop's edge; Unbend ends it.
 	Bend = function()
@@ -406,12 +436,15 @@ function TutorialActions.start(given: Match)
 			return
 		end
 		pitShown = true
-		local slow = Config.TUTORIAL_MATCH.slow
-		MatchClock.slow(slow.scale, slow.seconds)
-		for _, player in match.players() do
-			player:SetAttribute(TutorialRules.ATTR.Card, PIT_CARD)
-			player:SetAttribute(TutorialRules.ATTR.CardAt, workspace:GetServerTimeNow())
+		moment(PIT_CARD)
+	end)
+	EnemyService.onCombo(function(_instance, combo, element)
+		if not comboWatch or comboShown then
+			return
 		end
+		comboShown = true
+		local made: string = combo.apply or "Combo"
+		moment(TutorialRules.encodeCard({ combo.status, "+", Config.ELEMENT_STATUS[element] or "Damage", "=", made }))
 	end)
 end
 
