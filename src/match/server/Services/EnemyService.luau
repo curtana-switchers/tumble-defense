@@ -1812,7 +1812,7 @@ local function shoot(
 		end
 		local offset = target - from
 		if offset.Magnitude > 1e-3 and lure then
-			local damage = bow.damage * StatusRules.damageDealt(enemy.statuses)
+			local damage = bow.damage * StatusRules.damageDealt(enemy.statuses) * hitScale
 			MatchClock.delay(offset.Magnitude / bow.arrowSpeed, function()
 				if not lure.dead then
 					lure.hit(damage)
@@ -1828,7 +1828,7 @@ local function shoot(
 				speed = bow.arrowSpeed,
 				at = time,
 				reach = bow.reach,
-				damage = bow.damage * StatusRules.damageDealt(enemy.statuses),
+				damage = bow.damage * StatusRules.damageDealt(enemy.statuses) * hitScale,
 				radius = bow.arrowRadius,
 				source = instance,
 			})
@@ -1955,7 +1955,7 @@ local function cast(
 					speed = spell.boltSpeed or 1,
 					at = time,
 					reach = spell.reach or 0,
-					damage = (spell.damage or 0) * StatusRules.damageDealt(enemy.statuses),
+					damage = (spell.damage or 0) * StatusRules.damageDealt(enemy.statuses) * hitScale,
 					radius = spell.boltRadius or 0,
 					curse = spell,
 					source = instance,

@@ -48,6 +48,10 @@ local COLOR = Ui.COLOR
 local TUTORIAL = Config.TUTORIAL_MATCH
 -- Left of the top right bar's other buttons.
 local SKIP_ORDER = -10
+-- Seconds after the first Skip tap before a second one confirms (a double tap isn't a confirm).
+local SKIP_GAP = 0.4
+-- Seconds between repeats of the away state to the server.
+local AWAY_RESEND = 3
 -- The confirm's running-down bar, in panel pixels.
 local BAR_HEIGHT = 4
 -- Over the HUD and offer cards, under menus.
@@ -221,6 +225,13 @@ function TutorialGuide.start()
 		menuOpen = false
 		reportAway()
 	end)
+	-- Said again now and then: a dropped "Back" (the remote's rate limit) would stop the fallback clocks for good.
+	task.spawn(function()
+		while true do
+			task.wait(AWAY_RESEND)
+			request:FireServer(if away then "Away" else "Back")
+		end
+	end)
 	if not RunService:IsStudio() then
 		UserInputService.WindowFocusReleased:Connect(function()
 			unfocused = true
@@ -248,8 +259,8 @@ function TutorialGuide.start()
 	bar.BackgroundColor3 = COLOR.Cream
 	bar.Visible = false
 	bar.Parent = skip
-	-- When the confirm folds back (os.clock()), 0 while folded.
-	local confirmUntil = 0
+	-- When the confirm folds back (os.clock()), 0 while folded, and when it opened.
+	local confirmUntil, confirmFrom = 0, 0
 	-- Skip needs the profile loaded (the server marks it done there): greyed and ignored until then.
 	local function loaded(): boolean
 		return player:GetAttribute(ProfileRules.ATTR.Loaded) == true
@@ -258,10 +269,15 @@ function TutorialGuide.start()
 		if not loaded() then
 			return
 		elseif confirmUntil > os.clock() then
+			if os.clock() - confirmFrom < SKIP_GAP then
+				-- A double tap's second half, not a confirm.
+				return
+			end
 			confirmUntil = 0
 			request:FireServer("Skip")
 		else
-			confirmUntil = os.clock() + TUTORIAL.skipConfirm
+			confirmFrom = os.clock()
+			confirmUntil = confirmFrom + TUTORIAL.skipConfirm
 			Sounds.play("UiClick")
 		end
 	end)
@@ -296,6 +312,8 @@ function TutorialGuide.start()
 	arrow.AlwaysOnTop = true
 	arrow.Size = UDim2.fromOffset(ARROW, ARROW)
 	arrow.Enabled = false
+	-- Parented to PlayerGui: it would go with the old character on a respawn.
+	arrow.ResetOnSpawn = false
 	local arrowText = arrowLabel(arrow, "Arrow", "▼")
 	arrowText.Size = UDim2.fromScale(1, 1)
 	arrowText.Position = UDim2.fromScale(0.5, 0.5)
@@ -805,11 +823,12 @@ function TutorialGuide.start()
 	end)
 	refresh()
 
-	player:GetAttributeChangedSignal(ATTR.Card):Connect(function()
+	local function readCard()
 		local value = player:GetAttribute(ATTR.Card)
 		cardShown = if type(value) == "string" then value else nil
 		buildCard(value)
-	end)
+	end
+	player:GetAttributeChangedSignal(ATTR.Card):Connect(readCard)
 	player:GetAttributeChangedSignal(ATTR.CardAt):Connect(function()
 		if cardShown then
 			cardScale.Scale = 0
@@ -817,6 +836,11 @@ function TutorialGuide.start()
 			Sounds.play("UiClick")
 		end
 	end)
+	-- A card already up when this client starts.
+	readCard()
+	if cardShown then
+		cardScale.Scale = Ui.scale()
+	end
 
 	-- Where `object` is on our screen (its top middle), in pixels.
 	local function topMiddle(object: GuiObject): Vector2

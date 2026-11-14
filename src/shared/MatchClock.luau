@@ -82,7 +82,9 @@ function MatchClock.delay(seconds: number, callback: (...any) -> (), ...: any): 
 	local function check()
 		local left = due - MatchClock.now()
 		if left > 1e-3 then
-			task.delay(left / math.max(MatchClock.scale(), MatchClock.MIN_SCALE), check)
+			-- In a slow moment, look again often: it may end before `left` fight seconds pass at its scale.
+			local current = math.max(MatchClock.scale(), MatchClock.MIN_SCALE)
+			task.delay(if current < 1 then math.min(left / current, 0.1) else left, check)
 		else
 			callback(table.unpack(args, 1, args.n))
 		end

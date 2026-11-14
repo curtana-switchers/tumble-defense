@@ -171,6 +171,7 @@ function LobbyGuide.start()
 	arrow.AlwaysOnTop = true
 	arrow.Size = UDim2.fromOffset(ARROW, ARROW)
 	arrow.Enabled = false
+	arrow.ResetOnSpawn = false
 	local arrowText = arrowLabel(arrow, "Arrow", "▼")
 	arrowText.Size = UDim2.fromScale(1, 1)
 	arrowText.Position = UDim2.fromScale(0.5, 0.5)
@@ -349,10 +350,14 @@ function LobbyGuide.start()
 	task.spawn(function()
 		while not loaded do
 			player:GetAttributeChangedSignal(BadgeRules.ATTR.Seen):Wait()
+			-- Its own read: the handler connected above may not have run yet.
+			read()
 		end
 		task.wait(GUIDE.delay)
+		local character = player.Character or player.CharacterAdded:Wait()
+		character:WaitForChild("Humanoid", 10)
 		local keep = EmblemRules.entry(progress, EmblemRules.TUTORIAL).cleared
-		if keep > (seen.Emblem or 0) and player.Character then
+		if keep > (seen.Emblem or 0) then
 			playShot()
 		end
 	end)

@@ -4229,7 +4229,7 @@ local LAUNCHERS = { "SpringPad", "BatteringRam", "SwingingLog" }
 local REACTIONS = {
 	{ { "RainCloud" } },
 	{
-		{ "FrostGargoyle" },
+		{ "FrostGargoyle", "IcicleTiles" },
 		{
 			"LightningSpire",
 			"SpringPad",

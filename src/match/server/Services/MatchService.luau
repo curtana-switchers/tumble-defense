@@ -1324,10 +1324,11 @@ function MatchService.start(setup: Types.MatchSetup)
 	end
 	WeaponService.start({
 		targets = {
-			-- Enemies on the fight's clock, whatever time the weapon asks at (players are on real time).
-			bodies = function(_time)
+			-- Enemies at the fight's time for the real time the weapon asks at (players are on real time), so lag
+			-- rewinds and aim leads still see where enemies were.
+			bodies = function(time)
 				local bodies = {}
-				for _, body in EnemyService.bodies(MatchClock.now()) do
+				for _, body in EnemyService.bodies(MatchClock.at(time)) do
 					table.insert(bodies, {
 						instance = body.instance,
 						position = body.position,

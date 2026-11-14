@@ -432,11 +432,12 @@ function ShopMenu.start()
 	-- Asks before unlocking `id` for good (`lead` before the Cog price; `rent`: the offer's other choice).
 	local function askUnlock(id: string, lead: string, rent: (() -> ())?)
 		local attributes = player:GetAttributes()
-		local cost = TutorialRules.staged(attributes)[id]
-			or UnlockRules.price(id, attributes[UnlockRules.ATTR.Bought] :: number? or 0)
+		local staged = TutorialRules.staged(attributes)[id]
+		local cost = staged or UnlockRules.price(id, attributes[UnlockRules.ATTR.Bought] :: number? or 0)
 		local slots = LoadoutRules.readSlots(attributes)
 		local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheating(player))
-		local replaced = LoadoutRules.replacedSlot(slots, open)
+		-- The tutorial's shop lesson puts its trap in a new slot (LoadoutService.give), replacing nothing.
+		local replaced = if staged then nil else LoadoutRules.replacedSlot(slots, open)
 		-- A weapon goes in hand, replacing the one held.
 		local held = attributes[WeaponRules.ATTR.Weapon]
 		local out = if Config.WEAPONS[id]

@@ -68,7 +68,7 @@ local awaySince: number? = nil
 -- Which of the current step's lessons (Step `lessons`) have passed, and when (os.clock()) reinforcements last came.
 local learned: { [number]: boolean } = {}
 local reinforcedAt = 0
--- Players whose Skip waits for their profile.
+-- Players who pressed Skip (once is enough: the first one banks and teleports; the tutorial server is short-lived).
 local skipping: { [Player]: true } = {}
 
 -- The player the script is checked against: the match's first.
@@ -238,7 +238,10 @@ local function teach(player: Player, step: TutorialRules.Step)
 		and os.clock() - reinforcedAt >= every
 	then
 		reinforcedAt = os.clock()
-		TutorialActions.reinforce(pending, step.hold)
+		local lesson, hold = pending, step.hold
+		try(lesson.kind, function()
+			TutorialActions.reinforce(lesson, hold)
+		end)
 	end
 end
 
@@ -386,12 +389,28 @@ function TutorialService.allows(player: Player, name: string, first: unknown, ..
 		return false
 	elseif done then
 		return true
+	elseif not current() then
+		-- Before the first step comes up (the runner's first tick), nothing is live yet.
+		return false
 	end
 	-- The shop lesson's forms can't be equipped or set until they're unlocked.
 	if name == "RequestEquipWeapon" and TutorialActions.isStaged(first) then
 		return false
 	elseif name == "RequestSetTrap" and TutorialActions.isStaged((...)) then
 		return false
+	end
+	-- The sell lesson sells its one form (not the Barricade line or the kill box); the patch lesson, whose coins
+	-- come back each tick, buys the patch (its first offer) and nothing else.
+	local step = current()
+	local check = step and step.check
+	if action == "Sell" and check and check.kind == "Sold" then
+		if typeof(first) ~= "Instance" or first:GetAttribute(BuildRules.ATTR.Defense) ~= check.form then
+			return false
+		end
+	elseif action == "Shop" and check and check.kind == "Patched" then
+		if name ~= "RequestBuyGood" or first ~= 1 then
+			return false
+		end
 	end
 	local attributes = player:GetAttributes()
 	if (action == "Place" or action == "Barricade") and type(first) == "string" then
@@ -467,9 +486,15 @@ function TutorialService.perkAfter(wave: number): boolean
 	return table.find(Config.TUTORIAL_MATCH.perkWaves, wave) ~= nil
 end
 
--- Seconds MatchService waits after the Core falls before resetting the wave: the hook's shatter and grey screen.
+-- The Core fell: shows the hook's loss (TutorialHook.showFall) and returns the seconds MatchService waits before
+-- resetting the wave (its shatter and grey screen), 0 outside the hook.
 function TutorialService.fallDelay(): number
-	return if TutorialHook.running() then Config.TUTORIAL_MATCH.hook.fall else 0
+	if not TutorialHook.running() then
+		return 0
+	end
+	-- However the Core broke, the hook's loss shows.
+	TutorialHook.showFall()
+	return Config.TUTORIAL_MATCH.hook.fall
 end
 
 -- The Core fell in wave `wave` (only in a `mayLose` step; MatchService already put the team back in that wave's
@@ -519,7 +544,6 @@ local function skip(player: Player)
 	while player.Parent and not TutorialFlag.set(player, TutorialFlag.DONE) do
 		task.wait(0.5)
 	end
-	skipping[player] = nil
 	if not player.Parent then
 		return
 	end
@@ -554,7 +578,14 @@ function TutorialService.finish(players: { Player })
 	if not enabled then
 		return
 	end
+	-- The step up when the match ended (the win ends it before the runner sees its check) cleans up too: the log
+	-- lesson's loop, watches.
+	local step, leader = current(), lead()
+	if step and leader and not done then
+		runAll(leader, step.cleanup)
+	end
 	beatAt, stepAt, done = nil, nil, true
+	tileAt, held = nil, nil
 	for _, player in players do
 		TutorialFlag.set(player, TutorialFlag.DONE)
 		mirror(player)

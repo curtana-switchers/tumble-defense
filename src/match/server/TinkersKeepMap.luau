@@ -329,13 +329,16 @@ local function dressHall(parent: Instance)
 	for x = x0 + 8, x1 - 4, 8 do
 		decor(parent, "Beam", x - 0.5, HALL_ROOF - 0.5, z0, x + 0.5, HALL_ROOF, z1, BEAM)
 	end
-	for _, x in { x0 + 12, x0 + 28, x0 + 44 } do
+	-- Clear of the kill box's ceiling spots (Cloud over x0 + 8..16, Crusher over x0 + 24..32) and the beams.
+	for _, x in { x0 + 20, x0 + 44 } do
 		hangingLantern(parent, x, HALL_ROOF, (z0 + z1) / 2)
 	end
 	-- Over the Hall's south wall (row 27) to the cliff (row 21's south face).
 	local _, sz0 = rect(13, 27, 13, 27)
 	gable(parent, "HallRoof", x0 - 1, sz0 - 0.5, x1 + 1, z1, HALL + 1, 7, "X", HALL_ROOF_LOOK)
 	decor(parent, "Fascia", x0 - 0.4, HALL_ROOF, z0, x0, HALL + 1, z1, BEAM)
+	-- And over the exit (cols 21-24), where no wall closes the gap under the roof's north edge.
+	decor(parent, "FasciaExit", WEST + 21 * CELL, HALL_ROOF, z1, x1, HALL + 1, z1 + 0.4, BEAM)
 end
 
 -- The Tinker's workshop: a blue slate roof, a chimney, a door and windows, a brass gear over the door; trees in its

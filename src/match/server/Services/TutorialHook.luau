@@ -59,6 +59,8 @@ local TutorialHook = {}
 local match: Match
 local running = false
 local fell = false
+-- The fall is showing (ATTR.Fall set) this staging.
+local fallShown = false
 -- The troll is in slam range (the horde part is over).
 local slamming = false
 local troll: Folder? = nil
@@ -103,7 +105,20 @@ function TutorialHook.running(): boolean
 end
 
 -- Builds the kill box and the Barricade line for `player`, free and at their tiers.
+-- The Core is falling in the hook, however it broke (the last slam, the troll at the Core's end, the horde first,
+-- the safety net): the shatter, grey screen and loss banner show (ATTR.Fall), once a staging.
+function TutorialHook.showFall()
+	if not running or fallShown then
+		return
+	end
+	fallShown = true
+	for _, player in match.players() do
+		player:SetAttribute(ATTR.Fall, workspace:GetServerTimeNow())
+	end
+end
+
 function TutorialHook.stage(player: Player)
+	fallShown = false
 	running, fell, slamming, troll, stood, forced, released = true, false, false, nil, false, false, false
 	local grids = DefenseService.grids()
 	for _, entry in HOOK.killBox do
@@ -286,6 +301,7 @@ local function runTroll(boss: Folder)
 			-- It reached the Core's end on its own: the Core falls anyway.
 			stop()
 			if match.phase() == "Combat" and match.coreHp() > 0 then
+				TutorialHook.showFall()
 				match.hitCore(match.coreHp())
 			end
 			return
@@ -319,9 +335,7 @@ local function runTroll(boss: Folder)
 		local share = math.ceil(match.coreHp() / math.max(HOOK.slams - done + 1, 1))
 		if done >= HOOK.slams then
 			stop()
-			for _, player in match.players() do
-				player:SetAttribute(ATTR.Fall, workspace:GetServerTimeNow())
-			end
+			TutorialHook.showFall()
 			match.hitCore(match.coreHp())
 		else
 			match.hitCore(share)
@@ -391,9 +405,7 @@ function TutorialHook.fallNow()
 		slamLoop:Disconnect()
 		slamLoop = nil
 	end
-	for _, player in match.players() do
-		player:SetAttribute(ATTR.Fall, workspace:GetServerTimeNow())
-	end
+	TutorialHook.showFall()
 	match.hitCore(match.coreHp())
 end
 

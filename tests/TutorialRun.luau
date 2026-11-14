@@ -444,8 +444,11 @@ task.spawn(function()
 			task.wait(1)
 		end
 	end
+	-- DONE only once the script ran out (no step up after some); else where it stopped or gave up.
+	local last = step()
+	local verdict = if not last and #rows > 0 then "DONE" else `NOT DONE (at {last or "start"})`
 	local done = `{table_()}\nswings {swings}, {math.floor(os.clock() - started)} s`
-	player:SetAttribute("TutorialRun", "DONE\n" .. done)
-	print("[TutorialRun]\n" .. done)
+	player:SetAttribute("TutorialRun", `{verdict}\n` .. done)
+	print(`[TutorialRun] {verdict}\n` .. done)
 end)
 return "started"
