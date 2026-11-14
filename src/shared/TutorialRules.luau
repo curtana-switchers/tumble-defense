@@ -9,6 +9,7 @@
 -- The Core never drops under Config.TUTORIAL_MATCH.coreFloor of its HP, except in a `mayLose` step (the hook's
 -- scripted loss). Calls are data: a handler kind (TutorialActions on the server) and its arguments. Pure data and
 -- logic, no Instances.
+local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
 
 -- An input the runner can lock. Camera is always free.
@@ -53,6 +54,9 @@ export type Call = {
 export type Cue = {
 	-- The player's own placed traps glow, the arrow on the nearest (an upgrade).
 	own: boolean?,
+	-- Taps through a menu: GUI element names ("Screen/Name" for one in ScreenGui Screen), in order; the glyph taps
+	-- or clicks the last one showing (the deepest the player has got to).
+	path: { string }?,
 	arrow: string?,
 	glyph: Glyph?,
 	icon: string?,
@@ -135,6 +139,10 @@ TutorialRules.ATTR = table.freeze({
 	Tile = "TutorialTile",
 	TileAt = "TutorialTileAt",
 	Face = "TutorialFace",
+	-- The shop lesson's forms still locked in the tutorial, with their Cog prices (encodeStaged), and the Cogs it has
+	-- handed out to unlock them.
+	Locked = "TutorialLocked",
+	Cogs = "TutorialCogs",
 	Card = "TutorialCard",
 	CardAt = "TutorialCardAt",
 	Beat = "TutorialBeat",
@@ -315,6 +323,40 @@ function TutorialRules.onTile(
 		end
 	end
 	return false
+end
+
+-- What unlocking form `id` costs in the tutorial's shop lesson: its first unlock's price (UnlockRules.price's
+-- formula at the first scale), as if it were locked.
+function TutorialRules.stagedPrice(id: string): number
+	local stats: { price: number }? = Config.WEAPONS[id] or Config.DEFENSES[id]
+	local step = Config.UNLOCK_PRICE.round
+	return if stats then math.floor(stats.price * Config.UNLOCK_PRICE.scales[1] / step + 0.5) * step else 0
+end
+
+-- Staged locks as an attribute value: "id:price,id:price".
+function TutorialRules.encodeStaged(locked: { [string]: number }): string
+	local parts = {}
+	for id, price in locked do
+		table.insert(parts, `{id}:{price}`)
+	end
+	table.sort(parts)
+	return table.concat(parts, ",")
+end
+
+-- The forms still locked in the tutorial for a player with `attributes`, with their Cog prices (empty outside it).
+function TutorialRules.staged(attributes: { [string]: unknown }): { [string]: number }
+	local value = attributes[TutorialRules.ATTR.Locked]
+	local locked: { [string]: number } = {}
+	if type(value) ~= "string" or value == "" then
+		return locked
+	end
+	for _, part in string.split(value, ",") do
+		local id, price = string.match(part, "^(%w+):(%d+)$")
+		if id and price then
+			locked[id] = tonumber(price) :: number
+		end
+	end
+	return locked
 end
 
 -- An icon card's tokens as an attribute value ({ "Wet", "+", "Shock", "=", "Electrocuted" }).

@@ -24,6 +24,7 @@ local PlayerService = require(script.Parent.PlayerService)
 local ProgressService = require(script.Parent.ProgressService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
+local ShopService = require(script.Parent.ShopService)
 local Teleport = require(ServerScriptService.Common.Teleport)
 local TutorialActions = require(script.Parent.TutorialActions)
 local TutorialBeats = require(ReplicatedStorage.Shared.TutorialBeats)
@@ -346,6 +347,12 @@ function TutorialService.allows(player: Player, name: string, first: unknown, ..
 	elseif done then
 		return true
 	end
+	-- The shop lesson's forms can't be equipped or set until they're unlocked.
+	if name == "RequestEquipWeapon" and TutorialActions.isStaged(first) then
+		return false
+	elseif name == "RequestSetTrap" and TutorialActions.isStaged((...)) then
+		return false
+	end
 	local attributes = player:GetAttributes()
 	if (action == "Place" or action == "Barricade") and type(first) == "string" then
 		return TutorialRules.mayPlace(attributes, first) and onTile(attributes, name, first, ...)
@@ -496,6 +503,7 @@ function TutorialService.start(on: boolean, given: TutorialActions.Match)
 	local problem = TutorialActions.problem(BEATS)
 	assert(not problem, `TutorialService: {problem}`)
 	TutorialActions.start(given)
+	ShopService.onStaged(TutorialActions.buyStaged)
 	RemoteService.setGate(TutorialService.allows)
 	RemoteService.listen("RequestTutorial", { Validate.oneOf(TutorialRules.REQUESTS) }, function(player, action)
 		if not table.find(match.players(), player) then

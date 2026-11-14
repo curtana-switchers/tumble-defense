@@ -481,6 +481,9 @@ function TutorialGuide.start()
 	-- The touch Place button while placing (a `confirm` glyph), else nil.
 	local placeButton: GuiObject? = nil
 	local nextFind = 0
+	-- In a menu: the element the glyph taps (the cue's `path`, deepest showing first; else, in a menu the step
+	-- doesn't use, its X), or nil.
+	local tapTarget: GuiObject? = nil
 	-- Frames to keep a rebuilt glyph hidden: its new contents aren't laid out on the first (playtest 2026-11-13: the
 	-- hand flashed off its slot as the Place step began).
 	local settling = 0
@@ -490,8 +493,9 @@ function TutorialGuide.start()
 		local confirm = spec ~= nil and spec.confirm == true and BuildController.placeFits()
 		-- Pointing at one of the player's traps until its card opens (cue `own`).
 		local pick = cue ~= nil and cue.own == true and not BuildController.isManaging()
+		local tapping = tapTarget ~= nil
 		local key = if spec
-			then `{kind}:{cue and cue.icon or ""}:{touch}:{player:GetAttribute(ATTR.Form) or ""}:{confirm}:{pick}`
+			then `{kind}:{cue and cue.icon or ""}:{touch}:{player:GetAttribute(ATTR.Form) or ""}:{confirm}:{pick}:{tapping}`
 			else nil
 		if key == glyphKey then
 			return
@@ -502,7 +506,11 @@ function TutorialGuide.start()
 				child:Destroy()
 			end
 		end
-		glyphButton, glyphSpec, button, nextFind, settling = nil, spec, nil, 0, SETTLE_FRAMES
+		glyphButton, glyphSpec, button, settling = nil, spec, nil, SETTLE_FRAMES
+		-- A new step looks for its button at once (a tap target switching keeps its own find clock).
+		if not tapping then
+			nextFind = 0
+		end
 		table.clear(caps)
 		knob = nil
 		pressed = nil
@@ -527,8 +535,8 @@ function TutorialGuide.start()
 		-- on the button's middle (playtest 2026-11-13: a row put the hand half the icon's width off it).
 		row.FillDirection = if touch then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
 		row.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		if pick then
-			-- Tap or click the trap first (the glyph sits on it on screen).
+		if pick or tapping then
+			-- Tap or click the trap first (the glyph sits on it on screen), or the menu element it points at.
 			if touch then
 				emoji("👇", HAND, 1)
 			else
@@ -1033,6 +1041,30 @@ function TutorialGuide.start()
 				(arrow :: any).Adornee = nearest
 				arrowLift = height / 2 + ARROW_UP
 			end
+			-- In a menu: the deepest element of the cue's path showing, else the X of a menu the step doesn't use.
+			tapTarget = nil
+			local path = if current and current.cue then current.cue.path else nil
+			for index = #(path or {}), 1, -1 do
+				local entry = (path :: { string })[index]
+				-- "Screen/Name": in a ScreenGui whose name starts with Screen (a menu's safe-area copy, ConfirmBoxSafe).
+				local screenName, name = string.match(entry, "^(%w+)/(%w+)$")
+				local found: GuiObject? = nil
+				local roots: { Instance } = if screenName then playerGui:GetChildren() else { playerGui }
+				for _, within in roots do
+					if not screenName or string.sub(within.Name, 1, #screenName) == screenName then
+						found = found or findVisible(within, name or entry)
+					end
+				end
+				if found then
+					tapTarget = found
+					break
+				end
+			end
+			if not tapTarget and CameraController.isAnyMenuOpen() and not (spec and spec.menu) then
+				tapTarget = findVisible(playerGui, "Close")
+			end
+			local tapGui = tapTarget and tapTarget:FindFirstAncestorWhichIsA("ScreenGui")
+			screen.DisplayOrder = if tapGui then math.max(ORDER, tapGui.DisplayOrder + 1) else ORDER
 			local root = if spec and spec.screen then playerGui:FindFirstChild(spec.screen) else playerGui
 			button = if glyphButton and root then findVisible(root, glyphButton) else nil
 			local controls = playerGui:FindFirstChild(TOUCH_SCREEN)
@@ -1055,15 +1087,21 @@ function TutorialGuide.start()
 		local placing = spec ~= nil and spec.confirm == true and BuildController.isPlacing()
 		local fits = placing and BuildController.placeFits()
 		local onPlace = fits and placeButton ~= nil and placeButton.Parent ~= nil
+		local tapAt = tapTarget
 		local hasGlyph = glyphKey ~= nil
 			and settled
 			and (not placing or fits)
-			and (spec == nil or spec.menu == true or not CameraController.isAnyMenuOpen())
-			and (spec == nil or spec.screen == nil or glyphButton == nil or button ~= nil)
+			and (
+				(tapAt ~= nil and tapAt.Parent ~= nil)
+				or (
+					(spec == nil or spec.menu == true or not CameraController.isAnyMenuOpen())
+					and (spec == nil or spec.screen == nil or glyphButton == nil or button ~= nil)
+				)
+			)
 		glyph.Visible = hasGlyph
 		if hasGlyph then
 			local tap = TAP * math.abs(math.sin(clock * TAP_SPEED * (if grown then GROW_SPEED else 1)))
-			local pointAt = if onPlace then placeButton else button
+			local pointAt = if tapAt and tapAt.Parent then tapAt elseif onPlace then placeButton else button
 			local at = if pointAt and pointAt.Parent
 				then topMiddle(pointAt) + Vector2.new(0, if touch then pointAt.AbsoluteSize.Y / 2 else -Ui.GAP)
 				else Vector2.new(view.X * GLYPH_HOME.X, view.Y * GLYPH_HOME.Y)

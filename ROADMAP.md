@@ -26,6 +26,8 @@ Open tasks carry no number, so they can be added or moved freely. A task gets it
 - Prestige / New Game+ (user 2026-11-11, undecided): players restart their progress for titles and cosmetics.
 - A VIP room on each map (user 2026-11-11, undecided).
 - A Cog sink (maybe a lobby gamble) once Cogs pile up (from M5's plan).
+- Shop and Unlocks overlap (user 2026-11-14, to resolve later): the match stall now unlocks traps and weapons with Cogs (0.7.10.2), as the lobby's Unlocks kiosk does; merge them, or keep each for its place (Cogs in the lobby, coins at the stall)? The lobby's Robux Shop kiosk is a third counter.
+- Loadout lock-in (user 2026-11-14, idea): in a normal match the loadout locks after the first build phase, instead of coin swaps at the stall later; would settle mid-run weapon swaps.
 
 ## After launch (user 2026-11-12)
 - **Versus**, only if player counts can fill its queues: the design stays in DESIGN (Players and modes). Cut from M7 because it needs many players queued at once, is unfair with form levels and threads unless normalized, doubles enemies per server (a 6v6 late wave is about 260, phones handle 130) and is at least a milestone of work. The weekly Challenge and Endless leaderboards give competition meanwhile.
@@ -51,7 +53,7 @@ Rebuild the tutorial match (DESIGN: Saved progression, Tutorial match). Goals fr
 Decided 2026-11-13 (user): a new code-built map, Tinker's Keep as a small flying island laid out for the beats (lanes sized as usual, roomy everywhere else); a rewrite as a beat script (the old TutorialRules/TutorialService/TutorialGuide go); a playable hook with one live button; the level pick pairs below.
 
 - [ ] Kill box beat: the Storm Cloud and Lightning Spire handed out and placed on ceiling and wall over the funnel, the reaction in slow motion, a perk card.
-- [ ] Counters beat: an Ogre shrugging off knocks, the Stone Crusher handed out, the shop; a Glider grounded by a hit; armored enemies, the Rust Gargoyle handed out and rust. Consider teaching a weapon swap here (user 2026-11-13; Unarmed is the other starter weapon).
+- [ ] Counters beat: an Ogre shrugging off knocks, the Stone Crusher handed out, the shop's Core Patch (the stall itself is taught after wave 1 since 0.7.10.2; the old Rent step is gone); a Glider grounded by a hit; armored enemies, the Rust Gargoyle handed out and rust. Consider teaching a weapon swap here (user 2026-11-13; Unarmed is the other starter weapon).
 - [ ] Boss and win beat: a boss wave on the full kill box, the win, the emblem built up and shown.
 - [ ] Rewards and skip (data model change: ask first): the win pays like a first win (Cogs, account XP) and Tinker's Keep's emblem; what Skip banks now that it has no picks to give (today: level 2); replays (Tinker's Keep pad, the lost-run offer) pay nothing twice.
 - [ ] Lobby after the tutorial: the emblem on Tinker's Keep's pad, explained without text; the next map's pad pointed at; the Rewards tile pointed at the first few returns from a run.

@@ -31,6 +31,7 @@ local Remotes = require(script.Parent.Remotes)
 local TestRules = require(script.Parent.TestRules)
 local Types = require(script.Parent.Types)
 local Ui = require(script.Parent.Ui)
+local TutorialRules = require(script.Parent.TutorialRules)
 local UnlockRules = require(script.Parent.UnlockRules)
 local WeaponRules = require(script.Parent.WeaponRules)
 
@@ -162,9 +163,17 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		return false
 	end
 	-- True when form `id` is in the player's pool.
+	-- The tutorial's shop lesson: forms shown locked until unlocked there, with their Cog prices.
+	local function staged(): { [string]: number }
+		return TutorialRules.staged(player:GetAttributes())
+	end
+	local function priceOf(id: string): number
+		return staged()[id] or UnlockRules.price(id, bought())
+	end
 	local function owned(id: string): boolean
 		local weapons, traps = LoadoutRules.pool(every(), unlocks())
-		return table.find(weapons :: { string }, id) ~= nil or table.find(traps :: { string }, id) ~= nil
+		return (table.find(weapons :: { string }, id) ~= nil or table.find(traps :: { string }, id) ~= nil)
+			and staged()[id] == nil
 	end
 
 	local function showKind(which: Kind)
@@ -230,7 +239,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		local attributes = player:GetAttributes()
 		local weapon = WeaponRules.toWeapon(id)
 		if not owned(id) then
-			local price = UnlockRules.price(id, bought())
+			local price = priceOf(id)
 			local where = if options.onLocked then "tap to unlock it" else "unlock it in the lobby"
 			table.insert(lines, { text = `Locked · {price} Cogs · {where}`, color = COLOR.Brass })
 		elseif weapon and attributes[WeaponRules.ATTR.Weapon] == weapon then
@@ -442,18 +451,27 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		local weapons, traps = LoadoutRules.pool(every(), unlocks())
 		local pool: { string } = if kind == "Weapons" then weapons else traps
 		local all: { string } = if kind == "Weapons" then LoadoutRules.SANDBOX_WEAPONS else LoadoutRules.SANDBOX_TRAPS
-		local shown = table.clone(pool)
+		local lesson = staged()
+		local shown = {}
+		for _, id in pool do
+			if not lesson[id] then
+				table.insert(shown, id)
+			end
+		end
 		local locked: { [string]: boolean } = {}
 		local rest = {}
 		for _, id in all do
-			if not table.find(pool, id) and table.find(UnlockRules.LOCKED, id) then
+			if lesson[id] or (not table.find(pool, id) and table.find(UnlockRules.LOCKED, id)) then
 				table.insert(rest, id)
 				locked[id] = true
 			end
 		end
-		local count = bought()
 		table.sort(rest, function(a, b)
-			local priceA, priceB = UnlockRules.price(a, count), UnlockRules.price(b, count)
+			-- The tutorial's lesson forms first.
+			if (lesson[a] ~= nil) ~= (lesson[b] ~= nil) then
+				return lesson[a] ~= nil
+			end
+			local priceA, priceB = priceOf(a), priceOf(b)
 			if priceA ~= priceB then
 				return priceA < priceB
 			end
@@ -498,6 +516,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	end
 	player:GetAttributeChangedSignal(UnlockRules.ATTR.Unlocks):Connect(layout)
 	player:GetAttributeChangedSignal(UnlockRules.ATTR.Bought):Connect(layout)
+	player:GetAttributeChangedSignal(TutorialRules.ATTR.Locked):Connect(layout)
 
 	local function onSlot(slot: number)
 		if slot ~= WEAPON and slot > openSlots() then
@@ -560,14 +579,13 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
 		local slots = LoadoutRules.readSlots(attributes)
 		local shown, locked = shownForms()
-		local count = bought()
 		for _, id in shown do
 			local entry = entries[id]
 			if locked[id] then
 				entry.tile.set(id, {
 					locked = true,
 					level = false,
-					price = { icon = "Cog", text = tostring(UnlockRules.price(id, count)) },
+					price = { icon = "Cog", text = tostring(priceOf(id)) },
 				})
 				entry.name.TextTransparency = 0.45
 				continue

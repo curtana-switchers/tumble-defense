@@ -65,10 +65,11 @@ table.sort(goods, function(a, b)
 end)
 ShopRules.GOODS = table.freeze(goods)
 
--- The traps a player may buy for good with Cogs at a stall (RequestBuyUnlock): the locked traps, no weapons.
+-- The forms a player may buy for good with Cogs at a stall (RequestBuyUnlock): every locked trap and weapon
+-- (weapons too since 0.7.10.2, user 2026-11-14; only traps are rented).
 local unlockable: { string } = {}
 for _, id in UnlockRules.LOCKED do
-	if Config.DEFENSES[id] then
+	if Config.DEFENSES[id] or Config.WEAPONS[id] then
 		table.insert(unlockable, id)
 	end
 end
@@ -79,10 +80,11 @@ function ShopRules.isGood(id: string): boolean
 	return Config.GOODS[id] ~= nil
 end
 
--- A trap form's or good's name.
+-- A trap form's, weapon's or good's name.
 function ShopRules.displayName(id: string): string
 	local good = Config.GOODS[id]
-	return if good then good.displayName else Config.DEFENSES[id].displayName
+	local weapon = Config.WEAPONS[id]
+	return if good then good.displayName elseif weapon then weapon.displayName else Config.DEFENSES[id].displayName
 end
 
 -- Coins the next Core Patch costs after `patches` this run.

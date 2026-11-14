@@ -35,6 +35,9 @@ The rebuilt tutorial on the new Tinker's Keep island, beat by beat. Goals: [ROAD
 - Unarmed stays as it is (jab, cross, sweep kick; user 2026-11-13: kicks only isn't needed).
 - **Built (0.7.7.0):** Walk (the Core pulses gold, the tile glows with the arrow on it, WASD glyph; passes within 8 studs), Tower, Ready, wave 1. Wave 1 walks at x0.8 (not the tutorial's x1.5, where goblins ran the lane in 7 s past the tower); the arrow points into the lane between the tower and the Core (the Brawl spot), and goblins stop at the player once in their reach, 2 at a time (the rest walk on). Coins fly from each pop into the purse, which pulses. No perk pick until wave 4.
 
+### 2b. Shop lesson (after wave 1; user 2026-11-14)
+- **Built (0.7.10.2):** staged, the save untouched: from the walk after the rewind the Flail and Spring Pad show locked and the player fights Unarmed; the tutorial hands out 750 Cogs, exactly their first-unlock prices (500 and 250). BuyFlail and BuySpring: chevrons and the arrow to the stall, E, then the glyph taps through the menu (the cue's `path`, deepest element showing): the Loadout tab, the Weapons (Traps) subtab, the form (locked forms of the lesson listed first), the confirm's Unlock. The Flail goes into hand, the Spring Pad into slot 2; with the shop still open the next step's glyph taps its X.
+
 ### 3. Funnel and knock (1:45-3:15), waves 2-3
 - **Setup (build):** a ghost Barricade line across the Short-cut. The Barricade key glyph (`G` / the Barricade button).
 - **Forced action:** drag Barricades along the ghost line. The route preview swings the lane the long way: along the Ledge, through the checkpoint gate, through the roofed Hall, into the Core yard.

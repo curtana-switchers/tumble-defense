@@ -415,7 +415,13 @@ function ShopMenu.start()
 		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
 		local bought = attributes[UnlockRules.ATTR.Bought] :: number? or 0
 		local cogs = attributes[AccountRules.ATTR.Cogs] :: number? or 0
-		if UnlockRules.problem(id, unlocks, cogs, bought) == "TooPoor" then
+		-- The tutorial's shop lesson pays from its own Cogs.
+		local lesson = TutorialRules.staged(attributes)[id]
+		local lessonCogs = attributes[TutorialRules.ATTR.Cogs] :: number? or 0
+		if
+			(lesson and lessonCogs < lesson)
+			or (not lesson and UnlockRules.problem(id, unlocks, cogs, bought) == "TooPoor")
+		then
 			deny(`Not enough Cogs · need {cost}`)
 		else
 			buyUnlock:FireServer(id)
@@ -426,11 +432,16 @@ function ShopMenu.start()
 	-- Asks before unlocking `id` for good (`lead` before the Cog price; `rent`: the offer's other choice).
 	local function askUnlock(id: string, lead: string, rent: (() -> ())?)
 		local attributes = player:GetAttributes()
-		local cost = UnlockRules.price(id, attributes[UnlockRules.ATTR.Bought] :: number? or 0)
+		local cost = TutorialRules.staged(attributes)[id]
+			or UnlockRules.price(id, attributes[UnlockRules.ATTR.Bought] :: number? or 0)
 		local slots = LoadoutRules.readSlots(attributes)
 		local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheating(player))
 		local replaced = LoadoutRules.replacedSlot(slots, open)
-		local out = replaced and slots[replaced]
+		-- A weapon goes in hand, replacing the one held.
+		local held = attributes[WeaponRules.ATTR.Weapon]
+		local out = if Config.WEAPONS[id]
+			then (if type(held) == "string" and held ~= id then held else nil)
+			else replaced and slots[replaced]
 		asking = true
 		ConfirmBox.ask({
 			icon = "Cog",
@@ -510,12 +521,17 @@ function ShopMenu.start()
 				else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
 		end,
 		sandbox = sandbox,
-		-- A locked trap: unlock it for good with Cogs, where the match sells unlocks (user 2026-11-09).
+		-- A locked trap or weapon: unlock it for good with Cogs, where the match sells unlocks (user 2026-11-09;
+		-- weapons since 0.7.10.2).
 		onLocked = function(id)
-			if player:GetAttribute(ShopRules.ATTR.SellsUnlocks) ~= true or not table.find(ShopRules.UNLOCKABLE, id) then
-				deny("Unlock it in the lobby")
-			else
+			-- The tutorial's shop lesson forms always ask.
+			local lesson = TutorialRules.staged(player:GetAttributes())[id] ~= nil
+			local sells = player:GetAttribute(ShopRules.ATTR.SellsUnlocks) == true
+				and table.find(ShopRules.UNLOCKABLE, id) ~= nil
+			if lesson or sells then
 				askUnlock(id, "")
+			else
+				deny("Unlock it in the lobby")
 			end
 		end,
 		onDenied = function()
@@ -747,7 +763,7 @@ function ShopMenu.start()
 		local attributes = player:GetAttributes()
 		local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
 		coinsTag.set("Coin", tostring(coins))
-		local cogs = attributes[AccountRules.ATTR.Cogs]
+		local cogs = attributes[TutorialRules.ATTR.Cogs] or attributes[AccountRules.ATTR.Cogs]
 		cogsTag.frame.Visible = typeof(cogs) == "number"
 		if typeof(cogs) == "number" then
 			cogsTag.set("Cog", tostring(cogs))

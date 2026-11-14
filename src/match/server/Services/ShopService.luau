@@ -10,7 +10,7 @@
 -- wave's combat ends, or the next one's in a build phase; Greater ones for the run), a Repair Kit repairs their
 -- (or the team's) defenses for nothing (DefenseService.repairAll), the Barricade Bundle makes their next Barricades free
 -- (DefenseService.giveFreeBarricades). The tray is kept through a rejoin. No reroll is sold for Robux, and no
--- weapons are sold. At a stall a player may also buy a locked trap for good with Cogs (RequestBuyUnlock,
+-- weapons are sold. At a stall a player may also buy a locked trap or weapon for good with Cogs (RequestBuyUnlock,
 -- Common.Unlocks: saved in the profile); it goes in their loadout (LoadoutService.equipBought). Not in the range,
 -- the tutorial or a Weekly Challenge (ShopRules.ATTR.SellsUnlocks), whose shop sells goods only.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -130,6 +130,12 @@ local function roll(player: Player, avoid: { string }): Offers
 		end)
 	end
 	return offers
+end
+
+-- The tutorial's staged unlocks (TutorialActions.buyStaged): true when it handled the buy.
+local stagedBuy: ((player: Player, id: string) -> boolean)? = nil
+function ShopService.onStaged(handler: (player: Player, id: string) -> boolean)
+	stagedBuy = handler
 end
 
 -- Whether this match sells permanent trap unlocks.
@@ -261,7 +267,17 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		LoadoutService.rent(player, slot :: number, offer)
 	end)
 
-	RemoteService.listen("RequestBuyUnlock", { Validate.oneOf(ShopRules.UNLOCKABLE) }, function(player, id)
+	-- The tutorial's shop lesson sells its staged forms too (starter forms, so not in UNLOCKABLE).
+	local buyable = table.clone(ShopRules.UNLOCKABLE)
+	for _, id in Config.TUTORIAL_MATCH.shop.forms do
+		if not table.find(buyable, id) then
+			table.insert(buyable, id)
+		end
+	end
+	RemoteService.listen("RequestBuyUnlock", { Validate.oneOf(buyable) }, function(player, id)
+		if shops[player] and atStall(player) and stagedBuy and stagedBuy(player, id :: string) then
+			return
+		end
 		if shops[player] and sellsUnlocks() and atStall(player) and Unlocks.unlock(player, id :: string) then
 			LoadoutService.equipBought(player, id :: string)
 		end

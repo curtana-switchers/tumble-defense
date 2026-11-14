@@ -3083,6 +3083,10 @@ Config.TUTORIAL_MATCH = table.freeze({
 	-- A step's spot to stay on (TutorialRules.Step `hold`): within this many studs (flat) the player is stood on it
 	-- and held there (user 2026-11-14).
 	hold = 6,
+	-- The shop lesson after wave 1 (user 2026-11-14, staged: the save is untouched): `forms` (the Flail and the next
+	-- beat's trap) show locked in the tutorial until the player unlocks them at the stall with Cogs the tutorial
+	-- hands out, exactly their price (TutorialRules.stagedPrice); until then the player fights with `start`.
+	shop = { forms = { "Flail", "SpringPad" } :: { string }, start = "Unarmed" :: Types.WeaponId },
 	-- Funnel and knock (storyboard beat 3): the ghost Barricade line across the Short-cut (`line`, two map spots),
 	-- then a walk into the Hall (`door`), to its west end (`hall`) and on over the Ledge gate to the `ring` (each within
 	-- `near` studs, flat). Wave 2 walks at `pace`, and its goblins stop to fight the player, `most` at a time; the

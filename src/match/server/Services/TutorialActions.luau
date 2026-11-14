@@ -44,12 +44,17 @@ export type Run = (player: Player, call: Call, memo: Memo) -> ()
 local TutorialActions = {}
 
 local match: Match
+local mirrorStaged: (player: Player) -> ()
 -- The Lure following the player through the basics' fight (Brawl), and what moves it.
 local brawl: Types.Lure? = nil
 local brawlLoop: RBXScriptConnection? = nil
 -- The first knock into a pit gets slow motion and its card, once a match, while `pitWatch` is on (PitWatch).
 local pitWatch = false
 local pitShown = false
+-- The shop lesson's forms still locked, with their Cog prices, and the Cogs left to unlock them with (Lock; staged:
+-- the save is untouched).
+local staged: { [string]: number } = {}
+local stagedCogs = 0
 -- The funnel's pit card: a knock, into the pit, pays coins.
 local PIT_CARD = TutorialRules.encodeCard({ "Knockback", "→", "Pit", "=", "Coin" })
 -- Where a Lure waits while its player has no body: far below everything, so no enemy is held by it.
@@ -58,6 +63,13 @@ local NOWHERE = Vector3.new(0, -10000, 0)
 local BRAWL_SLACK = 2.5
 -- Damage that defeats anything (Unstick).
 local STUCK_DAMAGE = 1e9
+
+-- The staged locks and Cogs on `player` (TutorialRules.ATTR Locked and Cogs; nil once none are left).
+function mirrorStaged(player: Player)
+	local any = next(staged) ~= nil
+	player:SetAttribute(TutorialRules.ATTR.Locked, if any then TutorialRules.encodeStaged(staged) else nil)
+	player:SetAttribute(TutorialRules.ATTR.Cogs, if any or stagedCogs > 0 then stagedCogs else nil)
+end
 
 local function placed(player: Player, id: string?): boolean
 	return id ~= nil and table.find(DefenseService.formsOf(player), id :: Types.DefenseId) ~= nil
@@ -160,6 +172,10 @@ TutorialActions.checks = {
 	Upgraded = function(player)
 		return DefenseService.upgradedBy(player)
 	end,
+	-- Form `form` unlocked in the shop lesson (no longer staged-locked).
+	Bought = function(_player, call)
+		return call.form ~= nil and staged[call.form] == nil
+	end,
 	-- Rented a trap at the shop.
 	Rented = function(player)
 		return next(LoadoutRules.readRented(player:GetAttributes())) ~= nil
@@ -232,6 +248,19 @@ TutorialActions.runs = {
 	end,
 	Calm = function()
 		calm()
+	end,
+	-- The shop lesson (Config.TUTORIAL_MATCH.shop): its forms locked, the Cogs to unlock them handed out, the player
+	-- fighting with its `start` weapon meanwhile.
+	Lock = function(player)
+		local shop = Config.TUTORIAL_MATCH.shop
+		table.clear(staged)
+		stagedCogs = 0
+		for _, id in shop.forms do
+			staged[id] = TutorialRules.stagedPrice(id)
+			stagedCogs += staged[id]
+		end
+		mirrorStaged(player)
+		WeaponService.equip(player, shop.start)
 	end,
 	-- The first knock into a pit from now on gets slow motion and the pit card (once a match); PitStop ends it.
 	PitWatch = function()
@@ -320,6 +349,32 @@ TutorialActions.runs = {
 		TutorialHook.unstage(player)
 	end,
 } :: { [string]: Run }
+
+-- Whether form `id` is still locked by the shop lesson (so it can't be equipped or set).
+function TutorialActions.isStaged(id: unknown): boolean
+	return type(id) == "string" and staged[id] ~= nil
+end
+
+-- RequestBuyUnlock for a staged form (ShopService.onStaged): pays its price from the lesson's Cogs and hands it
+-- over, a weapon into hand, a trap into the next slot (LoadoutService.give). True when `id` is staged (handled, even
+-- when short).
+function TutorialActions.buyStaged(player: Player, id: string): boolean
+	local price = staged[id]
+	if not price then
+		return false
+	elseif stagedCogs < price then
+		return true
+	end
+	stagedCogs -= price
+	staged[id] = nil
+	mirrorStaged(player)
+	if Config.WEAPONS[id] then
+		WeaponService.equip(player, id :: Types.WeaponId)
+	else
+		LoadoutService.give(player, id :: Types.DefenseId)
+	end
+	return true
+end
 
 -- Every kind `beats` calls has a handler. Returns the problem, or nil.
 function TutorialActions.problem(beats: { TutorialRules.Beat }): string?

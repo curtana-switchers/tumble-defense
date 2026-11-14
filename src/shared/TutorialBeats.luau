@@ -97,6 +97,8 @@ TutorialBeats.BEATS = table.freeze({
 			{
 				id = "Walk",
 				live = {},
+				-- The shop lesson's forms locked from here (the hook lent the Flail); Unarmed until it's bought.
+				setup = { { kind = "Lock" } },
 				tile = "Mouth",
 				check = { kind = "Near", spot = "Mouth", studs = Config.TUTORIAL_MATCH.basics.near },
 				cue = { glyph = "Move", glow = "Core" },
@@ -126,10 +128,40 @@ TutorialBeats.BEATS = table.freeze({
 		},
 	},
 	{
+		-- The shop lesson (user 2026-11-14): with Cogs the tutorial hands out, the player unlocks the Flail and then
+		-- the Spring Pad (the next beat's trap) at the stall, every tap pointed at: the stall (walk there, E), the
+		-- Loadout tab, the Weapons (Traps) subtab, the form, the confirm's Unlock. Staged: the save is untouched.
+		id = "Shop",
+		steps = {
+			{
+				id = "BuyFlail",
+				live = { "Shop", "Loadout" },
+				check = { kind = "Bought", form = "Flail" },
+				cue = {
+					arrow = "ShopStall",
+					glyph = "Shop",
+					icon = "Cog",
+					path = { "LoadoutTab", "WeaponsKind", "Flail", "ConfirmBox/Action" },
+				},
+			},
+			{
+				id = "BuySpring",
+				live = { "Shop", "Loadout" },
+				check = { kind = "Bought", form = "SpringPad" },
+				cue = {
+					arrow = "ShopStall",
+					glyph = "Shop",
+					icon = "Cog",
+					path = { "LoadoutTab", "TrapsKind", "SpringPad", "ConfirmBox/Action" },
+				},
+			},
+		},
+	},
+	{
 		-- The ghost Barricade line across the Short-cut sends the lane the long way; the player walks into the Hall,
 		-- along it and hops the Ledge gate to the ring on the Ledge. Wave 2's goblins come down the Ledge and stop
 		-- to fight them, and the Flail's knocks send them over the edge (slow motion and the pit card on the first
-		-- fall, before the lesson asks); then the Spring Pad, handed out, goes on its tile facing the drop and flings
+		-- fall, before the lesson asks); then the Spring Pad, bought in the shop, goes on its tile facing the drop and flings
 		-- wave 3 over it.
 		id = "Funnel",
 		steps = {
@@ -178,14 +210,13 @@ TutorialBeats.BEATS = table.freeze({
 				cue = { glyph = "Attack", spot = FUNNEL.ring },
 			},
 			{
-				-- The Spring Pad is handed out into slot 2 (no level pick: user 2026-11-13), its tile by the drop.
+				-- The Spring Pad, bought in the shop lesson (slot 2), on its tile by the drop.
 				id = "PlaceSpring",
 				live = { "Place" },
 				form = "SpringPad",
 				tile = FUNNEL.spring,
 				face = FUNNEL.face,
 				coins = 250,
-				setup = { { kind = "Give", form = "SpringPad" } },
 				check = { kind = "Placed", form = "SpringPad" },
 				cue = { glyph = "Place", icon = "Pit" },
 			},
@@ -210,13 +241,6 @@ TutorialBeats.BEATS = table.freeze({
 				coins = 400,
 				check = { kind = "Upgraded" },
 				cue = { glyph = "Upgrade", icon = "Upgrade", own = true },
-			},
-			{
-				id = "Shop",
-				live = { "Shop" },
-				coins = 600,
-				check = { kind = "Rented" },
-				cue = { arrow = "ShopStall", glyph = "Shop", icon = "Shop" },
 			},
 			ready("Ready4", { "Place" } :: { TutorialRules.Action }),
 			fight("Wave4", 4),

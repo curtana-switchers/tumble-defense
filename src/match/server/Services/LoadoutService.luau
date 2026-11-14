@@ -235,11 +235,16 @@ function LoadoutService.give(player: Player, id: Types.DefenseId)
 	end
 end
 
--- Puts trap `id`, just bought for good at a stall, in `player`'s loadout: Unlocks.onGranted has used an empty open
--- slot if there was one, otherwise it replaces the last open slot (LoadoutRules.replacedSlot), free.
-function LoadoutService.equipBought(player: Player, id: Types.DefenseId)
+-- Puts form `id`, just bought for good at a stall, in `player`'s loadout, free: a weapon in hand; a trap where
+-- Unlocks.onGranted put it (an empty open slot) if there was one, otherwise over the last open slot
+-- (LoadoutRules.replacedSlot).
+function LoadoutService.equipBought(player: Player, id: string)
 	local own = slots[player]
 	if not own then
+		return
+	elseif Config.WEAPONS[id] then
+		WeaponService.equip(player, id :: Types.WeaponId)
+		saveLoadout(player)
 		return
 	elseif LoadoutRules.slotOf(own, id) then
 		-- Its rental (if it was one) ends: it's theirs now, saved where it is.
@@ -250,7 +255,7 @@ function LoadoutService.equipBought(player: Player, id: Types.DefenseId)
 	local slot = LoadoutRules.replacedSlot(own, LoadoutService.openSlots(player))
 	if slot then
 		local new = table.clone(own)
-		new[slot] = id
+		new[slot] = id :: Types.DefenseId
 		setSlots(player, new)
 		saveLoadout(player)
 	end
