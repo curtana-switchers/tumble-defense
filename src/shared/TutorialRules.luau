@@ -72,12 +72,17 @@ export type Step = {
 	coins: number?,
 	setup: { Call }?,
 	check: Call,
-	-- Run at the fallback time, then the step passes; nil: it just passes.
+	-- Run at the fallback time (`after` seconds, Config.TUTORIAL_MATCH.fallback by default), then the step passes;
+	-- nil: it just passes. On a `wait` step it runs every `after` seconds instead and the step keeps waiting: a
+	-- safety net (a stuck troll or enemy, a perk never picked) so no step waits forever. The clock stops while the
+	-- player is away (the Roblox menu open or the window unfocused: RequestTutorial Away/Back).
 	fallback: Call?,
-	-- No fallback timer: the step waits for the match (a wave being fought).
+	after: number?,
+	-- The step waits for the match (a wave being fought) instead of passing at the fallback time.
 	wait: boolean?,
 	cleanup: { Call }?,
-	-- The Core may fall (the hook's scripted loss).
+	-- The Core may fall: the hook's scripted loss (check CoreFell), else the runner goes back to the wave's Ready
+	-- step before it (`readyBefore`), as MatchService retries the wave from its build phase.
 	mayLose: boolean?,
 	cue: Cue?,
 }
@@ -139,8 +144,9 @@ TutorialRules.CARD_SIGNS = table.freeze({ "+", "=", "→", "✗" })
 -- The match state's attribute: true in the tutorial match.
 TutorialRules.MATCH_ATTR = "TutorialMatch"
 
--- RequestTutorial's actions: Skip (leave the tutorial for good).
-TutorialRules.REQUESTS = table.freeze({ "Skip" })
+-- RequestTutorial's actions: Skip (leave the tutorial for good), Away and Back (the player's Roblox menu or, outside
+-- Studio, window focus: fallback clocks stop while away).
+TutorialRules.REQUESTS = table.freeze({ "Skip", "Away", "Back" })
 
 -- The input each remote is (the gate locks it); remotes not here are always open, but for BLOCKED.
 local REMOTE_ACTION: { [string]: Action } = {
@@ -274,12 +280,41 @@ function TutorialRules.problem(beats: { Beat }): string?
 					return `step {step.id}: unknown input {action}`
 				end
 			end
-			if step.wait and step.fallback then
-				return `step {step.id}: waits, so its fallback never runs`
+			if step.after and not step.fallback then
+				return `step {step.id}: an \`after\` without a fallback`
+			end
+		end
+	end
+	for beatAt, beat in beats do
+		for stepAt, step in beat.steps do
+			if
+				step.mayLose
+				and step.check.kind ~= "CoreFell"
+				and not TutorialRules.readyBefore(beats, beatAt, stepAt)
+			then
+				return `step {step.id}: may lose without a Ready step before it to go back to`
 			end
 		end
 	end
 	return nil
+end
+
+-- The last Ready step (check "Ready") before beat `beat`'s step `step`: its beat and step numbers, or nil. A Core
+-- fall in a `mayLose` step goes back to it.
+function TutorialRules.readyBefore(beats: { Beat }, beat: number, step: number): (number?, number?)
+	local atBeat, atStep = beat, step - 1
+	while atBeat >= 1 do
+		local steps = beats[atBeat].steps
+		while atStep >= 1 do
+			if steps[atStep].check.kind == "Ready" then
+				return atBeat, atStep
+			end
+			atStep -= 1
+		end
+		atBeat -= 1
+		atStep = if beats[atBeat] then #beats[atBeat].steps else 0
+	end
+	return nil, nil
 end
 
 -- The step after beat `beat`'s step `step` (1-based): its beat and step numbers, or nil past the last.

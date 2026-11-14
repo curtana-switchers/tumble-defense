@@ -15,16 +15,20 @@
 --   bob faster (the game does the action itself at `fallback`, server side).
 -- Locked inputs grey out where they're drawn (TutorialRules.isLive).
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyPops = require(script.Parent.Parent.EnemyPops)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TutorialBeats = require(ReplicatedStorage.Shared.TutorialBeats)
@@ -140,6 +144,46 @@ function TutorialGuide.start()
 	end
 	local request = Remotes.get("RequestTutorial")
 	local touch = false
+
+	-- No Reset in the Roblox menu (it would get past the hook's ForceField); SetCore fails until the core scripts
+	-- have registered it, so keep trying a while.
+	task.spawn(function()
+		for _ = 1, 20 do
+			if pcall(StarterGui.SetCore, StarterGui, "ResetButtonCallback", false) then
+				return
+			end
+			task.wait(0.5)
+		end
+	end)
+
+	-- Away while the Roblox menu is open or (outside Studio, where testing tools take the focus) the window is
+	-- unfocused: the server stops its fallback clocks, so the tutorial doesn't play itself meanwhile.
+	local menuOpen, unfocused, away = false, false, false
+	local function reportAway()
+		local now = menuOpen or unfocused
+		if now ~= away then
+			away = now
+			request:FireServer(if now then "Away" else "Back")
+		end
+	end
+	GuiService.MenuOpened:Connect(function()
+		menuOpen = true
+		reportAway()
+	end)
+	GuiService.MenuClosed:Connect(function()
+		menuOpen = false
+		reportAway()
+	end)
+	if not RunService:IsStudio() then
+		UserInputService.WindowFocusReleased:Connect(function()
+			unfocused = true
+			reportAway()
+		end)
+		UserInputService.WindowFocused:Connect(function()
+			unfocused = false
+			reportAway()
+		end)
+	end
 	Ui.onLayout(function(touchOnly)
 		touch = touchOnly
 	end)
@@ -159,8 +203,14 @@ function TutorialGuide.start()
 	bar.Parent = skip
 	-- When the confirm folds back (os.clock()), 0 while folded.
 	local confirmUntil = 0
+	-- Skip needs the profile loaded (the server marks it done there): greyed and ignored until then.
+	local function loaded(): boolean
+		return player:GetAttribute(ProfileRules.ATTR.Loaded) == true
+	end
 	skip.Activated:Connect(function()
-		if confirmUntil > os.clock() then
+		if not loaded() then
+			return
+		elseif confirmUntil > os.clock() then
 			confirmUntil = 0
 			request:FireServer("Skip")
 		else
@@ -673,6 +723,7 @@ function TutorialGuide.start()
 		local confirming = left > 0
 		skip.Text = if confirming then "✓" else "⏭"
 		Ui.paint(skip, if confirming then COLOR.Bad else COLOR.Grey)
+		skip.TextTransparency = if loaded() then 0 else 0.6
 		bar.Visible = confirming
 		bar.Size = UDim2.new(math.clamp(left / TUTORIAL.skipConfirm, 0, 1), 0, 0, BAR_HEIGHT)
 	end)

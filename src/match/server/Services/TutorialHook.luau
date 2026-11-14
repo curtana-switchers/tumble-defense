@@ -72,6 +72,10 @@ local staged: { Model } = {}
 local lent: { [Player]: Types.WeaponId } = {}
 local fields: { [Player]: ForceField } = {}
 local slamLoop: RBXScriptConnection? = nil
+-- The troll slams wherever it is (`force`: it never reached the Core).
+local forced = false
+-- Each armed player's respawn watch: a new character is stood back at the stand (a Reset in the Roblox menu).
+local respawns: { [Player]: RBXScriptConnection } = {}
 
 local function arenaPart(tag: string): BasePart?
 	local arenas = workspace:FindFirstChild("Arenas")
@@ -105,7 +109,7 @@ end
 
 -- Builds the kill box and the Barricade line for `player`, free and at their tiers.
 function TutorialHook.stage(player: Player)
-	running, fell, slamming, troll, stood = true, false, false, nil, false
+	running, fell, slamming, troll, stood, forced = true, false, false, nil, false, false
 	local grids = DefenseService.grids()
 	for _, entry in HOOK.killBox do
 		local size = Config.DEFENSES[entry.form].size
@@ -142,38 +146,66 @@ function TutorialHook.stage(player: Player)
 	end)
 end
 
--- Lends `player` the hook's weapon and its threads, shields them and stands them at the kill box's exit.
+-- Waits until `player`'s character is placed in the arena (PlayerService's trusted position: that placing would
+-- undo a teleport) and holds a weapon (LoadoutService.add: a lend before it does nothing, playtest 2026-11-13: fists).
+-- Returns their character, or nil when the hook ended or it took too long.
+local function placed(player: Player): Model?
+	local waited = 0
+	while
+		running
+		and not (PlayerService.position(player) and WeaponService.weaponOf(player))
+		and waited < CHARACTER_WAIT
+	do
+		waited += task.wait(0.1)
+	end
+	if not running or not WeaponService.weaponOf(player) or not PlayerService.position(player) then
+		return nil
+	end
+	return player.Character
+end
+
+-- Shields `character` (an invisible ForceField) and stands `player` at the kill box's exit.
+local function standUp(player: Player, character: Model)
+	local old = fields[player]
+	if old then
+		old:Destroy()
+	end
+	local field = Instance.new("ForceField")
+	field.Visible = false
+	field.Parent = character
+	fields[player] = field
+	local stand = TutorialSpots.spot(HOOK.stand)
+	if stand then
+		PlayerService.teleport(player, stand.CFrame)
+	end
+end
+
+-- Lends `player` the hook's weapon and its threads, shields them and stands them at the kill box's exit; a new
+-- character (a Reset) is stood back there while the hook runs.
 function TutorialHook.arm(player: Player)
 	player:SetAttribute(WeaponRules.ATTR.AnyWay, true)
 	task.spawn(function()
-		local waited = 0
-		-- Placed in the arena (PlayerService's trusted position) first, or that placing undoes the teleport; and
-		-- holding a weapon (LoadoutService.add), or the lend below does nothing (playtest 2026-11-13: fists).
-		while
-			running
-			and not (PlayerService.position(player) and WeaponService.weaponOf(player))
-			and waited < CHARACTER_WAIT
-		do
-			waited += task.wait(0.1)
-		end
-		local character, stand = player.Character, TutorialSpots.spot(HOOK.stand)
-		local weapon = WeaponService.weaponOf(player)
-		if not running or not character or not weapon or not PlayerService.position(player) then
+		local character = placed(player)
+		if not character then
 			return
 		end
-		if not lent[player] then
-			lent[player] = weapon
+		local own = WeaponService.weaponOf(player)
+		if own and not lent[player] then
+			lent[player] = own
 		end
 		WeaponService.equip(player, HOOK.weapon)
 		PerkService.lendThreads(player, HOOK.threads)
-		local field = Instance.new("ForceField")
-		field.Visible = false
-		field.Parent = character
-		fields[player] = field
-		if stand then
-			PlayerService.teleport(player, stand.CFrame)
-		end
+		standUp(player, character)
 		stood = true
+		if respawns[player] then
+			respawns[player]:Disconnect()
+		end
+		respawns[player] = player.CharacterAdded:Connect(function(new)
+			local again = placed(player)
+			if again == new then
+				standUp(player, new)
+			end
+		end)
 	end)
 end
 
@@ -260,7 +292,7 @@ local function runTroll(boss: Folder)
 		if not held then
 			local position = EnemyService.getPosition(boss)
 			local gap = position and Vector3.new(position.X - corePosition.X, 0, position.Z - corePosition.Z).Magnitude
-			if gap and gap <= HOOK.slamRange then
+			if (gap and gap <= HOOK.slamRange) or forced then
 				held, slamming = true, true
 				slamNext(boss)
 			end
@@ -314,6 +346,37 @@ function TutorialHook.troll()
 	end)
 end
 
+-- The horde step's safety net (Config.TUTORIAL_MATCH.hook.watchdog): a troll that hasn't reached the Core slams
+-- wherever it is; without one (it never spawned) the horde part ends anyway.
+function TutorialHook.force()
+	if not running or fell or slamming then
+		return
+	end
+	warn("[TutorialHook] the troll didn't reach the Core in time: forcing its slams")
+	if troll and troll.Parent then
+		forced = true
+	else
+		slamming = true
+	end
+end
+
+-- The troll step's safety net (`fallWatchdog`): the Core falls now, slams or not (a `mayLose` step, so it can).
+function TutorialHook.fallNow()
+	-- (A Core at 0 is already falling: MatchService waits `fall` seconds before the reset.)
+	if not running or fell or match.phase() ~= "Combat" or match.coreHp() <= 0 then
+		return
+	end
+	warn("[TutorialHook] the Core hasn't fallen: dropping it")
+	if slamLoop then
+		slamLoop:Disconnect()
+		slamLoop = nil
+	end
+	for _, player in match.players() do
+		player:SetAttribute(ATTR.Fall, workspace:GetServerTimeNow())
+	end
+	match.hitCore(match.coreHp())
+end
+
 -- The horde part is over: the troll is at the Core, or nothing but it is left. The stand's Lure goes.
 function TutorialHook.hordeDown(): boolean
 	local down = slamming or (troll ~= nil and match.enemiesLeft() <= 1)
@@ -358,7 +421,12 @@ end
 -- Ends the hook for `player`: whatever is still staged goes, their own weapon back, no threads, shield or coins,
 -- standing at the spawn.
 function TutorialHook.unstage(player: Player)
-	running, slamming, troll, stood = false, false, nil, false
+	running, slamming, troll, stood, forced = false, false, nil, false, false
+	local respawn = respawns[player]
+	if respawn then
+		respawn:Disconnect()
+		respawns[player] = nil
+	end
 	if lure then
 		lure.dead = true
 		lure = nil

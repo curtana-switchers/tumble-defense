@@ -4,10 +4,13 @@
 -- and mirrored on every player's attributes (TutorialRules.ATTR) for TutorialGuide. Each step: its setup runs and it
 -- comes up; while it's up its coins are topped up and only its live inputs work (`allows`, RemoteService's gate;
 -- movement too unless `still`); its check passes it (at once when already done: a replay), else its fallback runs
--- at Config.TUTORIAL_MATCH.fallback seconds and it passes (not a `wait` step); its cleanup runs as it ends. Each
--- beat is a step of the "Tutorial" funnel (Analytics). The Core never drops under `coreFloor` outside a `mayLose`
--- step. Finishing or RequestTutorial "Skip" marks the tutorial done (TutorialFlag); Skip also gives the level 2
--- lesson finishing would (a level 1 player levels up, the pick waiting in the lobby) and sends them to the lobby.
+-- at its `after` seconds (Config.TUTORIAL_MATCH.fallback by default) and it passes; a `wait` step runs its fallback
+-- every `after` seconds instead and keeps waiting (the safety nets: no step waits forever). Fallback clocks stop
+-- while the player is away (RequestTutorial Away/Back). Its cleanup runs as it ends. Each beat is a step of the
+-- "Tutorial" funnel (Analytics). The Core never drops under `coreFloor` outside a `mayLose` step; a fall there
+-- outside the hook goes back to the wave's Ready step (TutorialRules.readyBefore). Finishing or RequestTutorial
+-- "Skip" marks the tutorial done (TutorialFlag; a Skip before the profile loads waits for it); Skip also banks level
+-- 2 as finishing would and sends them to the lobby.
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -53,6 +56,10 @@ local memo: TutorialActions.Memo = {}
 local tileAt: { grid: number, x: number, z: number, cframe: CFrame }? = nil
 -- One go through the funnel.
 local session = HttpService:GenerateGUID(false)
+-- When (os.clock()) the lead player went away (RequestTutorial Away), nil while they're here.
+local awaySince: number? = nil
+-- Players whose Skip waits for their profile.
+local skipping: { [Player]: true } = {}
 
 -- The player the script is checked against: the match's first.
 local function lead(): Player?
@@ -108,6 +115,9 @@ end
 local function enter(player: Player, beat: number, step: number)
 	beatAt, stepAt = beat, step
 	enteredAt, enteredServerAt = os.clock(), workspace:GetServerTimeNow()
+	if awaySince then
+		awaySince = enteredAt
+	end
 	memo = {}
 	tileAt = nil
 	local tile = BEATS[beat].steps[step].tile
@@ -169,9 +179,20 @@ local function update()
 		if short > 0 then
 			EconomyService.give(player, short, "Tutorial")
 		end
+		local after = step.after or Config.TUTORIAL_MATCH.fallback
 		if checked(player, step) then
 			leave(player)
-		elseif not step.wait and os.clock() - enteredAt >= Config.TUTORIAL_MATCH.fallback then
+		elseif awaySince then
+			return
+		elseif step.wait then
+			-- The safety net: the fallback again every `after` seconds while the step waits.
+			if step.fallback and os.clock() - (memo.ranAt or enteredAt) >= after then
+				memo.ranAt = os.clock()
+				Analytics.event(player, "TutorialFallback", beatAt or 0, { step.id })
+				runAll(player, { step.fallback })
+			end
+			return
+		elseif os.clock() - enteredAt >= after then
 			Analytics.event(player, "TutorialFallback", beatAt or 0, { step.id })
 			if step.fallback then
 				runAll(player, { step.fallback })
@@ -286,7 +307,57 @@ function TutorialService.coreFell(wave: number)
 	if player then
 		Analytics.event(player, "TutorialCoreFell", wave, { if step then step.id else "" })
 	end
-	TutorialHook.onFell()
+	if TutorialHook.running() then
+		TutorialHook.onFell()
+		return
+	end
+	-- Any other scripted loss: back to the wave's Ready step, as the wave is retried from its build phase.
+	if not player or not step or not beatAt or not stepAt then
+		return
+	end
+	local readyBeat, readyStep = TutorialRules.readyBefore(BEATS, beatAt, stepAt)
+	if readyBeat and readyStep then
+		runAll(player, step.cleanup)
+		enter(player, readyBeat, readyStep)
+	end
+end
+
+-- The lead player went away (`away`: the Roblox menu, or the window unfocused) or came back: fallback clocks stop
+-- meanwhile, so the tutorial doesn't play itself while they can't see it.
+local function setAway(away: boolean)
+	local now = os.clock()
+	if away and not awaySince then
+		awaySince = now
+	elseif not away and awaySince then
+		local gone = now - awaySince
+		enteredAt += gone
+		if memo.ranAt then
+			memo.ranAt += gone
+		end
+		awaySince = nil
+	end
+end
+
+-- Skips the tutorial for `player` once their profile is loaded (TutorialFlag needs it).
+local function skip(player: Player)
+	if skipping[player] then
+		return
+	end
+	skipping[player] = true
+	while player.Parent and not TutorialFlag.set(player, TutorialFlag.DONE) do
+		task.wait(0.5)
+	end
+	skipping[player] = nil
+	if not player.Parent then
+		return
+	end
+	-- Skipping leaves them where finishing would: level 2 (once; the level up waits in their reward inbox). The
+	-- starting kit is theirs either way.
+	ProgressService.levelNow(player)
+	local beat = if beatAt then BEATS[beatAt].id else "Done"
+	local step = current()
+	Analytics.event(player, "TutorialSkipped", beatAt or 0, { beat, if step then step.id else "" })
+	Teleport.toLobby({ player })
 end
 
 -- A player joins (after LoadoutService.add): only their filled slots are open; the beats open the rest as they hand
@@ -298,6 +369,10 @@ function TutorialService.add(player: Player)
 			filled += 1
 		end
 		player:SetAttribute(LoadoutRules.ATTR.OpenSlots, math.max(filled, 1))
+		if player == lead() then
+			-- A new lead starts here, not away.
+			setAway(false)
+		end
 		mirror(player)
 	end
 end
@@ -328,17 +403,12 @@ function TutorialService.start(on: boolean, given: TutorialActions.Match)
 	TutorialActions.start(given)
 	RemoteService.setGate(TutorialService.allows)
 	RemoteService.listen("RequestTutorial", { Validate.oneOf(TutorialRules.REQUESTS) }, function(player, action)
-		if action ~= "Skip" or not table.find(match.players(), player) then
+		if not table.find(match.players(), player) then
 			return
-		end
-		if TutorialFlag.set(player, TutorialFlag.DONE) then
-			-- Skipping leaves them where finishing would: level 2 (once; the level up waits in their reward inbox).
-			-- The starting kit is theirs either way.
-			ProgressService.levelNow(player)
-			local beat = if beatAt then BEATS[beatAt].id else "Done"
-			local step = current()
-			Analytics.event(player, "TutorialSkipped", beatAt or 0, { beat, if step then step.id else "" })
-			task.spawn(Teleport.toLobby, { player })
+		elseif action == "Skip" then
+			task.spawn(skip, player)
+		elseif player == lead() then
+			setAway(action == "Away")
 		end
 	end)
 	task.spawn(function()

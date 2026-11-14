@@ -3045,6 +3045,11 @@ Config.TUTORIAL_MATCH = table.freeze({
 		threads = { "ChainReaction", "SpikedBall", "Quickened" } :: { Types.PerkId },
 		-- Seconds the player stands at the stand before the fight starts (playtest 2026-11-13: no start mid-combat).
 		calm = 2,
+		-- Safety nets (TutorialRules.Step `after`): the horde step forces the slams `watchdog` seconds in when the
+		-- troll hasn't reached the Core (stuck, or never spawned), and the troll step drops the Core itself every
+		-- `fallWatchdog` seconds it hasn't fallen.
+		watchdog = 40,
+		fallWatchdog = 12,
 		-- The player stands at this spot (TutorialRules.SPOT_TAG), facing its look.
 		stand = "Stand",
 		-- The kill box, placed in this order: each form on its spot at `tier`, a Spring Pad facing `face` (world).
@@ -3062,6 +3067,10 @@ Config.TUTORIAL_MATCH = table.freeze({
 	-- The waves whose end brings the perk pick (storyboard: the first is the kill box beat's); the others go
 	-- straight to the next build.
 	perkWaves = { 4 },
+	-- A fight step pops what's left of its wave when the enemies left haven't changed for two checks this many
+	-- seconds apart (a stuck enemy; TutorialActions Unstick), and a perk step picks for the player every this many
+	-- seconds (PickPerk).
+	stuck = 20,
 	-- The basics (storyboard beat 2): the walk passes within `near` studs (flat) of the Mouth tile, and its fallback
 	-- stands the player `walkBack` studs short of it; through wave 1 enemies stop and fight the player once the
 	-- player is in their reach (a Lure that follows them, `brawl`'s radius and reach: a little inside it), at most

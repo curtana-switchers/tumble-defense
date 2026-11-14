@@ -25,12 +25,17 @@ local function ready(id: string, extra: { TutorialRules.Action }?): Step
 	}
 end
 
--- Wave `wave` fought, fists only.
+local STUCK = Config.TUTORIAL_MATCH.stuck
+local HOOK = Config.TUTORIAL_MATCH.hook
+
+-- Wave `wave` fought, weapon only; anything stuck pops (Unstick).
 local function fight(id: string, wave: number): Step
 	return {
 		id = id,
 		live = { "Attack" },
 		check = { kind = "Cleared", wave = wave },
+		fallback = { kind = "Unstick" },
+		after = STUCK,
 		wait = true,
 		cue = { glyph = "Attack" },
 	}
@@ -42,6 +47,8 @@ local function perk(id: string, wave: number): Step
 		id = id,
 		live = { "Perk" },
 		check = { kind = "Building", wave = wave + 1 },
+		fallback = { kind = "PickPerk" },
+		after = STUCK,
 		wait = true,
 		cue = { glyph = "Perk" },
 	}
@@ -61,6 +68,8 @@ TutorialBeats.BEATS = table.freeze({
 				still = true,
 				setup = { { kind = "Stage" }, { kind = "Arm" }, { kind = "Fight" }, { kind = "Troll" } },
 				check = { kind = "HordeDown" },
+				fallback = { kind = "ForceTroll" },
+				after = HOOK.watchdog,
 				wait = true,
 				cue = { glyph = "Attack" },
 			},
@@ -70,6 +79,8 @@ TutorialBeats.BEATS = table.freeze({
 				still = true,
 				mayLose = true,
 				check = { kind = "CoreFell" },
+				fallback = { kind = "FallNow" },
+				after = HOOK.fallWatchdog,
 				wait = true,
 			},
 			{
@@ -77,7 +88,7 @@ TutorialBeats.BEATS = table.freeze({
 				live = {},
 				still = true,
 				setup = { { kind = "Rewind" } },
-				check = { kind = "Elapsed", seconds = Config.TUTORIAL_MATCH.hook.rewind },
+				check = { kind = "Elapsed", seconds = HOOK.rewind },
 				wait = true,
 				cleanup = { { kind = "Unstage" } },
 			},
@@ -114,6 +125,8 @@ TutorialBeats.BEATS = table.freeze({
 				live = { "Attack" },
 				setup = { { kind = "Brawl" } },
 				check = { kind = "Cleared", wave = 1 },
+				fallback = { kind = "Unstick" },
+				after = STUCK,
 				wait = true,
 				cleanup = { { kind = "Calm" } },
 				cue = { glyph = "Attack", spot = "Brawl" },

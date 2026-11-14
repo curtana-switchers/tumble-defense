@@ -12,6 +12,7 @@ local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local LoadoutService = require(script.Parent.LoadoutService)
 local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local PerkService = require(script.Parent.PerkService)
 local PlayerService = require(script.Parent.PlayerService)
 local RouteService = require(script.Parent.RouteService)
 local TutorialHook = require(script.Parent.TutorialHook)
@@ -27,6 +28,9 @@ export type Memo = {
 	origin: Vector3?,
 	-- When the step's check first ran (os.clock()).
 	since: number?,
+	-- A waiting step's fallback: when it last ran (os.clock(); TutorialService), and the enemies left then (Unstick).
+	ranAt: number?,
+	left: number?,
 }
 
 type Call = TutorialRules.Call
@@ -43,6 +47,8 @@ local brawlLoop: RBXScriptConnection? = nil
 local NOWHERE = Vector3.new(0, -10000, 0)
 -- Studs past the Brawl Lure's stop distance an enemy still counts as standing at the player (an attack's reach).
 local BRAWL_SLACK = 2.5
+-- Damage that defeats anything (Unstick).
+local STUCK_DAMAGE = 1e9
 
 local function placed(player: Player, id: string?): boolean
 	return id ~= nil and table.find(DefenseService.formsOf(player), id :: Types.DefenseId) ~= nil
@@ -218,6 +224,31 @@ TutorialActions.runs = {
 	end,
 	Calm = function()
 		calm()
+	end,
+	-- A fight's safety net, every Config.TUTORIAL_MATCH.stuck seconds: when the enemies left are the same as last
+	-- time, something is stuck, so what's left of the wave is defeated (its coins paid as usual).
+	Unstick = function(_player, _call, memo)
+		local left = match.enemiesLeft()
+		if match.phase() == "Combat" and left > 0 and memo.left == left then
+			warn(`[TutorialActions] {left} enemies stuck on wave {match.wave()}: popping them`)
+			for _, body in EnemyService.snapshot() do
+				EnemyService.damage(body.instance, STUCK_DAMAGE, "Physical", true, nil)
+			end
+		end
+		memo.left = left
+	end,
+	-- A perk step's safety net: a random card picked for the player (PerkService.autoPick; none once picked).
+	PickPerk = function(player)
+		if match.phase() == "Perk" then
+			PerkService.autoPick({ player })
+		end
+	end,
+	-- The hook's safety nets (TutorialHook): the slams forced, and the Core dropped.
+	ForceTroll = function()
+		TutorialHook.force()
+	end,
+	FallNow = function()
+		TutorialHook.fallNow()
 	end,
 	-- The hook (TutorialHook): the kill box staged, the player armed and stood at its exit, the troll on its way,
 	-- the rewind and putting it all back.
