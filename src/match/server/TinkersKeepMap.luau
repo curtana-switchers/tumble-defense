@@ -427,14 +427,38 @@ local function build(model: Model)
 	part(model, "Core", Vector3.new(CORE_X, 8, CORE_Z), Vector3.new(6, 6, 6), nil, CORE, { "Core" }).CanCollide = false
 	-- In the Core yard's north part, a walk from the mouth.
 	MapKit.marker(model, "PlayerSpawn", Vector3.new(60, 0.5, 12), Vector3.new(6, 1, 6), { "PlayerSpawn" })
-	-- The tutorial's tile spots (TutorialRules.SPOT_TAG; a step's `tile`), each on a build grid's face. Mouth: the
-	-- Arrow Tower's, in the yard just off the mouth where both routes meet, a walk from the spawn.
-	local spots: { [string]: { number } } = { Mouth = { 25, 15 } }
-	for name, cell in spots do
-		local x, z = middle(cell[1], cell[2])
-		local spot = MapKit.marker(model, `Spot{name}`, Vector3.new(x, 0.5, z), Vector3.one, { TutorialRules.SPOT_TAG })
+	-- The tutorial's spots (TutorialRules.SPOT_TAG): tiles on a build grid's face (a step's `tile`, the hook's kill
+	-- box, Config.TUTORIAL_MATCH.hook), a 2x2 form's on the corner its 4 cells share. Mouth: the Arrow Tower's, in
+	-- the yard just off the mouth where both routes meet, a walk from the spawn. The hook's: Spring Pads on the
+	-- Ledge's drop side, the Rain Cloud and Stone Crusher on the Hall's ceiling, the Lightning Spire and Ballista on
+	-- its south wall, the Barricade line across the Short-cut's foot (CutWest to CutEast). Stand: where the hook's
+	-- player stands, in the lane in the Hall's exit facing into it, so whatever the kill box leaves walks into them.
+	-- Just off the face of the Hall's south wall (row 27).
+	local hallWall = NORTH - 27 * CELL + 0.5
+	local spots: { [string]: Vector3 } = {
+		Mouth = Vector3.new(select(1, middle(25, 15)), 0.5, select(2, middle(25, 15))),
+		PadNorth = Vector3.new(WEST + 10 * CELL, 0.5, NORTH - 11 * CELL),
+		PadSouth = Vector3.new(WEST + 10 * CELL, 0.5, NORTH - 15 * CELL),
+		Cloud = Vector3.new(WEST + 16 * CELL, HALL_ROOF - 0.5, NORTH - 24 * CELL),
+		Crusher = Vector3.new(WEST + 20 * CELL, HALL_ROOF - 0.5, NORTH - 24 * CELL),
+		Spire = Vector3.new(select(1, middle(17, 26)), 6, hallWall),
+		Ballista = Vector3.new(WEST + 23 * CELL, 8, hallWall),
+		CutWest = Vector3.new(select(1, middle(17, 15)), 0.5, select(2, middle(17, 15))),
+		CutEast = Vector3.new(select(1, middle(20, 15)), 0.5, select(2, middle(20, 15))),
+	}
+	for name, at in spots do
+		local spot = MapKit.marker(model, `Spot{name}`, at, Vector3.one, { TutorialRules.SPOT_TAG })
 		spot:SetAttribute(TutorialRules.SPOT_ATTR, name)
 	end
+	local standX, standZ = middle(22, 20)
+	local stand = MapKit.marker(
+		model,
+		"SpotStand",
+		Vector3.new(standX + CELL / 2, 3, standZ),
+		Vector3.one,
+		{ TutorialRules.SPOT_TAG }
+	)
+	stand:SetAttribute(TutorialRules.SPOT_ATTR, "Stand")
 	-- The shop south of the Core, its front (-Z) toward it (+Z).
 	MapKit.marker(
 		model,

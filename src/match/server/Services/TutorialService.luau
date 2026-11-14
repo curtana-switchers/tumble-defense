@@ -24,7 +24,9 @@ local Teleport = require(ServerScriptService.Common.Teleport)
 local TutorialActions = require(script.Parent.TutorialActions)
 local TutorialBeats = require(ReplicatedStorage.Shared.TutorialBeats)
 local TutorialFlag = require(ServerScriptService.Common.TutorialFlag)
+local TutorialHook = require(script.Parent.TutorialHook)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
+local TutorialSpots = require(script.Parent.TutorialSpots)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Validate = require(ReplicatedStorage.Shared.Validate)
@@ -110,7 +112,7 @@ local function enter(player: Player, beat: number, step: number)
 	tileAt = nil
 	local tile = BEATS[beat].steps[step].tile
 	if tile then
-		local grid, x, z, cframe = TutorialActions.tileOf(tile)
+		local grid, x, z, cframe = TutorialSpots.tileOf(tile)
 		if grid and x and z and cframe then
 			tileAt = { grid = grid, x = x, z = z, cframe = cframe }
 		else
@@ -249,18 +251,30 @@ function TutorialService.coreFloor(): number
 	return Config.TUTORIAL_MATCH.coreFloor
 end
 
--- Wave `wave`'s enemies and HP scale.
-function TutorialService.waveOf(wave: number): (Types.Wave, number)
-	return Config.TUTORIAL_MATCH.waves[wave] or {}, Config.TUTORIAL_MATCH.toughness
+-- Wave `wave`'s enemies and the HP scales of its enemies and bosses: while the hook runs (TutorialHook), its
+-- horde with a troll nothing fells.
+function TutorialService.waveOf(wave: number): (Types.Wave, number, number)
+	local toughness = Config.TUTORIAL_MATCH.toughness
+	if TutorialHook.running() then
+		local hook = Config.TUTORIAL_MATCH.hook
+		return hook.wave, toughness * hook.hp, toughness * hook.bossHp
+	end
+	return Config.TUTORIAL_MATCH.waves[wave] or {}, toughness, toughness
+end
+
+-- Seconds MatchService waits after the Core falls before resetting the wave: the hook's shatter and grey screen.
+function TutorialService.fallDelay(): number
+	return if TutorialHook.running() then Config.TUTORIAL_MATCH.hook.fall else 0
 end
 
 -- The Core fell in wave `wave` (only in a `mayLose` step; MatchService already put the team back in that wave's
--- build phase). The hook task scripts what follows.
+-- build phase): the hook's loss.
 function TutorialService.coreFell(wave: number)
 	local player, step = lead(), current()
 	if player then
 		Analytics.event(player, "TutorialCoreFell", wave, { if step then step.id else "" })
 	end
+	TutorialHook.onFell()
 end
 
 function TutorialService.add(player: Player)

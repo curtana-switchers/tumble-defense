@@ -104,7 +104,11 @@ TutorialRules.ACTIONS = table.freeze({
 -- Offer: on the end screen of their first real match after the tutorial, lost: true, offering to play it again.
 -- Tile: the step's one valid cell (encodeTile), TileAt its face's middle (CFrame, +Y off the surface) for the glow;
 -- Card: the icon card showing (encodeCard's text), CardAt when it came up (server time).
+-- The hook (TutorialHook): Fall when the troll's last slam broke the Core and Rewind when the rewind began (server
+-- times; nil once over).
 TutorialRules.ATTR = table.freeze({
+	Fall = "TutorialFall",
+	Rewind = "TutorialRewind",
 	Tile = "TutorialTile",
 	TileAt = "TutorialTileAt",
 	Card = "TutorialCard",
@@ -120,6 +124,10 @@ TutorialRules.ATTR = table.freeze({
 -- Map spots for `tile` (the map module places them): tagged SPOT_TAG, named by attribute SPOT_ATTR.
 TutorialRules.SPOT_TAG = "TutorialSpot"
 TutorialRules.SPOT_ATTR = "Spot"
+
+-- A defense's attribute in the hook's rewind: when it starts shrinking away (server time; the server takes it down
+-- Config.TUTORIAL_MATCH.hook.shrink seconds later).
+TutorialRules.UNBUILD_ATTR = "TutorialUnbuildAt"
 
 -- An icon card's signs between its icons.
 TutorialRules.CARD_SIGNS = table.freeze({ "+", "=", "→", "✗" })

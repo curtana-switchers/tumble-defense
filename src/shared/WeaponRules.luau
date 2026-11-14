@@ -15,7 +15,10 @@ local WeaponRules = {}
 -- MeleeShield, MeleeShieldMax (numbers) = the melee shield left and its full size, unset without one (PlayerService).
 -- The attribute on a hittable body's visual model (EnemyVisuals: enemies, training dummies) holding its radius, for aiming.
 WeaponRules.RADIUS_ATTR = "Radius"
+-- AnyWay (true; server-set, the tutorial's hook: TutorialHook) = attacks turn to the nearest enemy in reach
+-- whichever way it is (`nearest`), not held to the facing.
 WeaponRules.ATTR = table.freeze({
+	AnyWay = "AimAnyWay",
 	Aim = "Aim",
 	Weapon = "Weapon",
 	AttackAt = "AttackAt",
@@ -201,6 +204,19 @@ function WeaponRules.forwardAim(facing: Vector3, toTarget: Vector3, maxYaw: numb
 	local limit = math.rad(Config.AIM_MAX_PITCH)
 	local pitch = math.clamp(math.atan2(toTarget.Y, across.Magnitude), -limit, limit)
 	return heading * math.cos(pitch) + Vector3.yAxis * math.sin(pitch)
+end
+
+-- Of `targets` (body centers and radii), the index of the one nearest `origin` across the ground with some of its
+-- body within `reach` studs, or nil.
+function WeaponRules.nearest(origin: Vector3, targets: { { center: Vector3, radius: number } }, reach: number): number?
+	local best: number?, bestGap = nil, math.huge
+	for index, target in targets do
+		local gap = Vector3.new(target.center.X - origin.X, 0, target.center.Z - origin.Z).Magnitude - target.radius
+		if gap <= reach and gap < bestGap then
+			best, bestGap = index, gap
+		end
+	end
+	return best
 end
 
 -- Degrees each side of the crosshair line aim assist reaches for an enemy `distance` studs away: widest up

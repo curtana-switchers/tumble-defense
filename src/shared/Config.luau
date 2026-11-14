@@ -3027,6 +3027,63 @@ Config.TUTORIAL_MATCH = table.freeze({
 	-- Nothing left to chance (user 2026-11-07): the only perks dealt (each always helps, none changes the rules),
 	-- and the shop's set offers (TutorialService.offers: the Arrow Tower plain and upgraded, the picked trap).
 	perks = { "Sharpened", "Quickened", "ThickSkin", "SpringStep", "CoinPurse" } :: { Types.PerkId },
+	-- The hook (TutorialHook; storyboard beat 1): the island staged as a top-tier kill box, the player at its exit
+	-- with a lent Maul and threads, a horde through it, then a Siege Troll down the Short-cut slams the Core.
+	hook = {
+		-- Its horde, played as wave 1 until the Core falls (then wave 1 is `waves[1]`).
+		wave = {
+			{ kind = "Goblin", count = 16, interval = 0.5 },
+			{ kind = "Orc", count = 6, interval = 1.2, delay = 3 },
+		} :: Types.Wave,
+		-- Already in the Hall's exit as the fight starts (TutorialHook.fight): `count` of `kind` on the lane, the
+		-- first `from` studs before the player's stand, `gap` studs apart, so the first swing hits a group.
+		opening = { kind = "Goblin" :: Types.EnemyKind, count = 10, from = 12, gap = 2.5 },
+		-- Then `count` packs of `size`, one every `every` seconds, entering the Hall `back` studs before the stand
+		-- (`gap` apart; kinds in turn), so the Maul stays busy while the wave walks from the Dock.
+		packs = {
+			count = 7,
+			size = 5,
+			every = 1.6,
+			back = 30,
+			gap = 2.5,
+			kinds = { "Goblin", "Goblin", "Orc" } :: { Types.EnemyKind },
+		},
+		-- While the horde comes, enemies this close to the player (studs past their own reach and its radius) stop
+		-- and fight them (a stopping Lure on the stand), so the horde piles up on the Maul.
+		lure = { radius = 1.5, reach = 1 },
+		-- The horde's HP x this, so the kill box softens it and leaves plenty for the Maul; boss HP x `bossHp`, so
+		-- nothing fells the troll before its slams.
+		hp = 3,
+		bossHp = 50,
+		troll = "SiegeTroll" :: Types.BossId,
+		-- Seconds into the fight it leaves the Dock (it walks the Short-cut, smashing the Barricade line).
+		trollDelay = 0,
+		-- It stops this many studs (flat) from the Core and slams `slams` times, each taking an even share of
+		-- what HP is left; the last in slow motion, starting `slowLead` fight seconds before it lands.
+		slamRange = 14,
+		slams = 3,
+		slowLead = 0.3,
+		-- Seconds from the Core's fall to the rewind (the grey screen sets in), the rewind's length, and how long a
+		-- trap takes to shrink away in it.
+		fall = 1.6,
+		rewind = 2,
+		shrink = 0.3,
+		weapon = "Maul" :: Types.WeaponId,
+		threads = { "SoulCrusher", "Crater", "Quickened" } :: { Types.PerkId },
+		-- The player stands at this spot (TutorialRules.SPOT_TAG), facing its look.
+		stand = "Stand",
+		-- The kill box, placed in this order: each form on its spot at `tier`, a Spring Pad facing `face` (world).
+		killBox = {
+			{ form = "SpringPad", spot = "PadNorth", tier = 3, face = Vector3.new(-1, 0, 0) },
+			{ form = "SpringPad", spot = "PadSouth", tier = 3, face = Vector3.new(-1, 0, 0) },
+			{ form = "RainCloud", spot = "Cloud", tier = 3 },
+			{ form = "LightningSpire", spot = "Spire", tier = 3 },
+			{ form = "StoneCrusher", spot = "Crusher", tier = 3 },
+			{ form = "Ballista", spot = "Ballista", tier = 3 },
+		} :: { { form: Types.DefenseId, spot: string, tier: number, face: Vector3? } },
+		-- The Barricade line across the Short-cut, from one spot's cell to the other's.
+		barricade = { "CutWest", "CutEast" },
+	},
 	waves = {
 		{ { kind = "Goblin", count = 4, interval = 1 } },
 		{

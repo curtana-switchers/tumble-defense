@@ -1,0 +1,211 @@
+--!strict
+-- The tutorial hook's loss and rewind on screen (TutorialHook; storyboard beat 1). Only in the tutorial match.
+-- - Fall (TutorialRules.ATTR.Fall): the Core shatters (hidden, its shards burst out and hang there) and the screen
+--   drains to grey.
+-- - Rewind (ATTR.Rewind): a rewind glyph (⏪) pulses mid-screen, the shards fly back together over the rewind and
+--   the Core is whole again; each staged defense shrinks away from its UNBUILD_ATTR time (the server takes it down
+--   once shrunk).
+-- - Both cleared (the hook unstaged, or Skip): colour comes back and everything is put right.
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local CollectionService = game:GetService("CollectionService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
+local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
+local Ui = require(ReplicatedStorage.Shared.Ui)
+
+local ATTR = TutorialRules.ATTR
+local HOOK = Config.TUTORIAL_MATCH.hook
+-- The grey screen.
+local GREY = { Saturation = -1, Contrast = 0.15, Brightness = -0.05, TintColor = Color3.fromRGB(225, 225, 232) }
+local GREY_IN = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local GREY_OUT = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+-- The Core's shards: how many, their size range in studs, how far they burst and how long it takes.
+local SHARDS = 16
+local SHARD_SIZE = NumberRange.new(0.6, 1.6)
+local SHARD_FLY = NumberRange.new(5, 11)
+local BURST = TweenInfo.new(0.7, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+-- The rewind glyph in panel pixels, its pulse and its middle as a share of the screen.
+local GLYPH = 96
+local PULSE_SPEED = 5
+local GLYPH_HOME = Vector2.new(0.5, 0.42)
+-- A defense shrinks to this share of its size before the server takes it down.
+local SHRUNK = 0.05
+-- Over the HUD, under menus (TutorialGuide is 9).
+local ORDER = 8
+
+local TutorialRewind = {}
+
+function TutorialRewind.start()
+	local player = Players.LocalPlayer
+	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
+	if state:GetAttribute(TutorialRules.MATCH_ATTR) ~= true then
+		return
+	end
+	local grey = Instance.new("ColorCorrectionEffect")
+	grey.Name = "TutorialGrey"
+	grey.Enabled = false
+	grey.Parent = Lighting
+
+	local gui = Ui.screen("TutorialRewind", ORDER)
+	gui.IgnoreGuiInset = true
+	local glyph = Ui.label(gui, "Rewind", "⏪", "Heading")
+	glyph.AnchorPoint = Vector2.new(0.5, 0.5)
+	glyph.Position = UDim2.fromScale(GLYPH_HOME.X, GLYPH_HOME.Y)
+	glyph.Size = UDim2.fromOffset(GLYPH, GLYPH)
+	glyph.TextScaled = true
+	glyph.TextColor3 = Ui.COLOR.Cream
+	glyph.Visible = false
+	local glyphScale = Ui.scaled(glyph)
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	-- The shattered Core: its part, what was switched off on it, and the shards with where each flew to.
+	local core: BasePart? = nil
+	local lightsOff: { Light } = {}
+	local emittersOff: { ParticleEmitter } = {}
+	local shards: { { part: BasePart, out: Vector3 } } = {}
+	local fallen, rewinding = false, false
+	local rewindAt = 0
+	local shrinking: { [Model]: { at: number, from: number } } = {}
+
+	local function findCore(): BasePart?
+		local arenas = workspace:FindFirstChild("Arenas")
+		for _, item in CollectionService:GetTagged("Core") do
+			if item:IsA("BasePart") and arenas and item:IsDescendantOf(arenas) then
+				return item
+			end
+		end
+		return nil
+	end
+
+	local function shatter()
+		core = findCore()
+		local found = core
+		if not found then
+			return
+		end
+		found.LocalTransparencyModifier = 1
+		for _, item in found:GetDescendants() do
+			if item:IsA("Light") and item.Enabled then
+				item.Enabled = false
+				table.insert(lightsOff, item)
+			elseif item:IsA("ParticleEmitter") and item.Enabled then
+				item.Enabled = false
+				table.insert(emittersOff, item)
+			end
+		end
+		local random = Random.new()
+		for _ = 1, SHARDS do
+			local size = random:NextNumber(SHARD_SIZE.Min, SHARD_SIZE.Max)
+			local shard: BasePart = Instance.new("Part")
+			shard.Name = "CoreShard"
+			shard.Anchored, shard.CanCollide, shard.CanQuery, shard.CanTouch = true, false, false, false
+			shard.CastShadow = false
+			shard.Material = Enum.Material.Neon
+			shard.Color = found.Color
+			shard.Size = Vector3.new(size, size * 1.6, size * 0.5)
+			shard.CFrame = CFrame.new(found.Position)
+				* CFrame.Angles(random:NextNumber(0, math.pi * 2), random:NextNumber(0, math.pi * 2), 0)
+			shard.Parent = workspace
+			local out = random:NextUnitVector() * random:NextNumber(SHARD_FLY.Min, SHARD_FLY.Max)
+			out = Vector3.new(out.X, math.abs(out.Y) * 0.6, out.Z)
+			table.insert(shards, { part = shard, out = out })
+			TweenService:Create(shard, BURST, { CFrame = shard.CFrame + out }):Play()
+		end
+	end
+
+	-- Everything back as it was.
+	local function mend()
+		for _, shard in shards do
+			shard.part:Destroy()
+		end
+		table.clear(shards)
+		if core then
+			core.LocalTransparencyModifier = 0
+		end
+		for _, light in lightsOff do
+			light.Enabled = true
+		end
+		for _, emitter in emittersOff do
+			emitter.Enabled = true
+		end
+		table.clear(lightsOff)
+		table.clear(emittersOff)
+		core = nil
+	end
+
+	local function refresh()
+		local fall, rewind = player:GetAttribute(ATTR.Fall), player:GetAttribute(ATTR.Rewind)
+		if typeof(fall) == "number" and not fallen then
+			fallen = true
+			shatter()
+			grey.Enabled = true
+			TweenService:Create(grey, GREY_IN, GREY):Play()
+		end
+		if typeof(rewind) == "number" and not rewinding then
+			rewinding, rewindAt = true, rewind
+			glyph.Visible = true
+			for _, shard in shards do
+				local home = if core then core.Position else shard.part.Position - shard.out
+				TweenService:Create(
+					shard.part,
+					TweenInfo.new(HOOK.rewind, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+					{ CFrame = CFrame.new(home), Size = shard.part.Size * 0.2 }
+				):Play()
+			end
+		end
+		if fall == nil and rewind == nil and (fallen or rewinding) then
+			fallen, rewinding = false, false
+			glyph.Visible = false
+			mend()
+			TweenService:Create(grey, GREY_OUT, {
+				Saturation = 0,
+				Contrast = 0,
+				Brightness = 0,
+				TintColor = Color3.new(1, 1, 1),
+			}):Play()
+		end
+	end
+	player:GetAttributeChangedSignal(ATTR.Fall):Connect(refresh)
+	player:GetAttributeChangedSignal(ATTR.Rewind):Connect(refresh)
+	refresh()
+
+	RunService.RenderStepped:Connect(function()
+		if not rewinding then
+			if next(shrinking) then
+				table.clear(shrinking)
+			end
+			return
+		end
+		local now = workspace:GetServerTimeNow()
+		glyphScale.Scale = Ui.scale() * (1 + 0.08 * math.sin((now - rewindAt) * PULSE_SPEED))
+		-- The Core is whole again once its shards are home.
+		if core and now - rewindAt >= HOOK.rewind and #shards > 0 then
+			mend()
+		end
+		for _, defense in CollectionService:GetTagged(DefenseRules.TAG) do
+			local at = defense:GetAttribute(TutorialRules.UNBUILD_ATTR)
+			if defense:IsA("Model") and typeof(at) == "number" and now >= at and not shrinking[defense] then
+				shrinking[defense] = { at = at, from = defense:GetScale() }
+			end
+		end
+		for defense, shrink in shrinking do
+			if not defense.Parent then
+				shrinking[defense] = nil
+				continue
+			end
+			local alpha = math.clamp((now - shrink.at) / HOOK.shrink, 0, 1)
+			local scale = shrink.from * (1 - (1 - SHRUNK) * alpha * alpha)
+			if math.abs(defense:GetScale() - scale) > 1e-3 then
+				defense:ScaleTo(scale)
+			end
+		end
+	end)
+end
+
+return TutorialRewind

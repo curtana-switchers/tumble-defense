@@ -2,11 +2,9 @@
 -- The tutorial beat runner's handlers (TutorialService, TutorialRules.Call): what each call kind in the beat script
 -- (TutorialBeats) does. `checks` say whether a step's action is done, `runs` are setups, fallbacks and cleanups.
 -- Each gets the tutorial's player, the call and the step's memo (fresh for each step). Beat tasks add kinds here.
-local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
@@ -15,23 +13,20 @@ local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PickRules = require(ReplicatedStorage.Shared.PickRules)
 local PlayerService = require(script.Parent.PlayerService)
 local ProgressService = require(script.Parent.ProgressService)
+local TutorialHook = require(script.Parent.TutorialHook)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Unlocks = require(ServerScriptService.Common.Unlocks)
 
 -- What the runner sees of the match (MatchService).
-export type Match = {
-	phase: () -> Types.MatchPhase,
-	wave: () -> number,
-	players: () -> { Player },
-	-- Readies `player` for the coming wave (as their Ready button).
-	setReady: (player: Player) -> (),
-}
+export type Match = TutorialHook.Match
 
 -- A step's scratch space, fresh for each step.
 export type Memo = {
 	origin: Vector3?,
+	-- When the step's check first ran (os.clock()).
+	since: number?,
 }
 
 type Call = TutorialRules.Call
@@ -111,6 +106,20 @@ TutorialActions.checks = {
 	Rented = function(player)
 		return next(LoadoutRules.readRented(player:GetAttributes())) ~= nil
 	end,
+	-- The step has been up `seconds` (real).
+	Elapsed = function(_player, call, memo)
+		local since = memo.since or os.clock()
+		memo.since = since
+		return os.clock() - since >= (call.seconds or 0)
+	end,
+	-- The hook's horde part is over: its troll is at the Core (TutorialHook).
+	HordeDown = function()
+		return TutorialHook.hordeDown()
+	end,
+	-- The hook's Core fell and its wave was reset.
+	CoreFell = function()
+		return TutorialHook.fell()
+	end,
 } :: { [string]: Check }
 
 TutorialActions.runs = {
@@ -131,34 +140,27 @@ TutorialActions.runs = {
 	Ready = function(player)
 		match.setReady(player)
 	end,
+	-- The hook (TutorialHook): the kill box staged, the player armed and stood at its exit, the troll on its way,
+	-- the rewind and putting it all back.
+	Stage = function(player)
+		TutorialHook.stage(player)
+	end,
+	Arm = function(player)
+		TutorialHook.arm(player)
+	end,
+	Fight = function()
+		TutorialHook.fight()
+	end,
+	Troll = function()
+		TutorialHook.troll()
+	end,
+	Rewind = function(player)
+		TutorialHook.rewind(player)
+	end,
+	Unstage = function(player)
+		TutorialHook.unstage(player)
+	end,
 } :: { [string]: Run }
-
--- Map spot `name`'s cell (TutorialRules.SPOT_TAG in the arena, on a build grid's face): its grid, column and row,
--- and the cell's face middle (+Y off the surface). Nil when the map has no such spot on a grid.
-function TutorialActions.tileOf(name: string): (number?, number?, number?, CFrame?)
-	local arenas = workspace:FindFirstChild("Arenas")
-	for _, spot in CollectionService:GetTagged(TutorialRules.SPOT_TAG) do
-		if
-			spot:IsA("BasePart")
-			and spot:GetAttribute(TutorialRules.SPOT_ATTR) == name
-			and arenas
-			and spot:IsDescendantOf(arenas)
-		then
-			local grids = DefenseService.grids()
-			local index = BuildRules.gridAt(grids, spot.Position)
-			if not index then
-				return nil, nil, nil, nil
-			end
-			local grid = grids[index]
-			local x, z = BuildRules.snap(grid, spot.Position, 1)
-			if not x or not z then
-				return nil, nil, nil, nil
-			end
-			return index, x, z, BuildRules.footprintCFrame(grid, x, z, 1, 0)
-		end
-	end
-	return nil, nil, nil, nil
-end
 
 -- Every kind `beats` calls has a handler. Returns the problem, or nil.
 function TutorialActions.problem(beats: { TutorialRules.Beat }): string?
@@ -184,6 +186,7 @@ end
 
 function TutorialActions.start(given: Match)
 	match = given
+	TutorialHook.start(given)
 end
 
 return TutorialActions

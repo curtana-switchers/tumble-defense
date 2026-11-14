@@ -387,14 +387,15 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		-- The run's stage sets enemy HP (an Endless leg past the last stage adds its own).
 		local hp = MatchRules.stage(match.stage).hp * (if endlessLeg then endlessLeg.hp else 1)
 		local wave = match.waves[match.wave]
+		local bossHp = hp
 		if tutorialMode then
 			-- Its own waves and HP (TutorialService.waveOf).
-			wave, hp = TutorialService.waveOf(match.wave)
+			wave, hp, bossHp = TutorialService.waveOf(match.wave)
 		end
 		match.spawns = WaveRules.schedule(wave, WaveRules.countScale(players))
 		EnemyService.setToughness(
 			WaveRules.hpScale(stageWave(match.wave), players) * hp,
-			WaveRules.hpScale(match.wave, players, true) * hp
+			WaveRules.hpScale(match.wave, players, true) * bossHp
 		)
 		local size: Types.BossSize? = BossRules.waveBoss(match.wave, #match.waves, bossSizes())
 		if size then
@@ -972,8 +973,12 @@ local function restoreSubCores()
 	end
 end
 
+-- The tutorial's Core fell and the wave resets after TutorialService.fallDelay (the hook's grey screen): the fight
+-- stands still meanwhile, nothing more hits the Core and the wave can't clear.
+local falling = false
+
 local function onReachedCore(damage: number)
-	if match.phase ~= "Combat" then
+	if match.phase ~= "Combat" or falling then
 		return
 	end
 	-- The tutorial's Core never drops under its floor outside its scripted loss (TutorialService.coreFloor).
@@ -990,21 +995,34 @@ local function onReachedCore(damage: number)
 	end
 	if tutorialMode then
 		-- Its scripted loss (a `mayLose` step): the Core comes back whole and the wave is retried after a fresh build
-		-- phase.
+		-- phase, TutorialService.fallDelay seconds on.
 		local wave = match.wave
 		print(`[MatchService] the Core fell on tutorial wave {wave}; retrying it`)
-		EnemyService.clear()
-		BossService.clear()
-		SurfaceService.clear()
-		setVote(0)
-		state:SetAttribute(ATTR.EnemiesLeft, 0)
-		match.coreHp = Config.CORE_MAX_HP
-		state:SetAttribute(ATTR.CoreHp, match.coreHp)
-		CheckpointService.restore()
-		restoreSubCores()
-		match.wave -= 1
-		setPhase("Build", 0)
-		TutorialService.coreFell(wave)
+		local function retry()
+			falling = false
+			if match.phase ~= "Combat" then
+				return
+			end
+			EnemyService.clear()
+			BossService.clear()
+			SurfaceService.clear()
+			setVote(0)
+			state:SetAttribute(ATTR.EnemiesLeft, 0)
+			match.coreHp = Config.CORE_MAX_HP
+			state:SetAttribute(ATTR.CoreHp, match.coreHp)
+			CheckpointService.restore()
+			restoreSubCores()
+			match.wave -= 1
+			setPhase("Build", 0)
+			TutorialService.coreFell(wave)
+		end
+		local delay = TutorialService.fallDelay()
+		if delay > 0 then
+			falling = true
+			task.delay(delay, retry)
+		else
+			retry()
+		end
 		return
 	end
 	-- One buy-in a run, and none in the Weekly Challenge or Endless (fair boards).
@@ -1063,7 +1081,7 @@ local function step()
 		if match.phaseEndsAt > 0 and time >= match.phaseEndsAt then
 			setPhase("Combat", 0)
 		end
-	elseif match.phase == "Combat" then
+	elseif match.phase == "Combat" and not falling then
 		local spawns = match.spawns
 		-- Past the cap the rest wait for room, still counted in EnemiesLeft; bosses never wait.
 		local fight = MatchClock.now()
@@ -1392,6 +1410,11 @@ function MatchService.start(setup: Types.MatchSetup)
 	)
 	-- The shop is open all run (MatchRules.isShopTime): canManage's phases.
 	ShopService.start(canManage, MapService.getShops(match.arena), state, {
+		startWave = function()
+			if match.phase == "Build" then
+				setPhase("Combat", 0)
+			end
+		end,
 		coreHp = function()
 			return match.coreHp
 		end,
@@ -1473,6 +1496,19 @@ function MatchService.start(setup: Types.MatchSetup)
 				player:SetAttribute(ATTR.Ready, true)
 				refreshCounts()
 			end
+		end,
+		startWave = function()
+			if match.phase == "Build" then
+				setPhase("Combat", 0)
+			end
+		end,
+		coreHp = function()
+			return match.coreHp
+		end,
+		hitCore = onReachedCore,
+		enemiesLeft = function()
+			local left = state:GetAttribute(ATTR.EnemiesLeft)
+			return if typeof(left) == "number" then left else 0
 		end,
 	})
 	if tutorialMode then

@@ -324,7 +324,7 @@ function DefenseService.place(
 	local base = UpgradeRules.stats(id, tier)
 	local stats = base and PerkRules.specialize(base, PerkRules.decodeIds(specs))
 	local position = PlayerService.position(player)
-	if not stats or not position or not (free or stats.always or LoadoutService.hasTrap(player, id)) then
+	if not stats or not (position or free) or not (free or stats.always or LoadoutService.hasTrap(player, id)) then
 		return nil
 	end
 	local gift = not free and freeFor(player, id)
@@ -877,7 +877,8 @@ end
 
 -- Buys `defense`'s next tier for `player`. Its zone follows its new reach, and it comes out at full HP, free: the
 -- part of a repair under way still to climb goes back to whoever paid it. True when upgraded.
-function DefenseService.upgrade(player: Player, defense: Model): boolean
+-- `free` (the tutorial's staged kill box) costs nothing.
+function DefenseService.upgrade(player: Player, defense: Model, free: boolean?): boolean
 	if not placed[defense] or selling[defense] then
 		return false
 	end
@@ -889,11 +890,14 @@ function DefenseService.upgrade(player: Player, defense: Model): boolean
 		broken[defense]
 		or not nextTier
 		or not stats
-		or not EconomyService.spend(
-			player,
-			nextTier.cost,
-			Enum.AnalyticsEconomyTransactionType.Gameplay,
-			`Upgrade:{id}:{tier + 1}`
+		or not (
+			free
+			or EconomyService.spend(
+				player,
+				nextTier.cost,
+				Enum.AnalyticsEconomyTransactionType.Gameplay,
+				`Upgrade:{id}:{tier + 1}`
+			)
 		)
 	then
 		return false
@@ -908,7 +912,7 @@ function DefenseService.upgrade(player: Player, defense: Model): boolean
 		end
 		finishRepair(defense, repair)
 	end
-	defense:SetAttribute(ATTR.Spent, (defense:GetAttribute(ATTR.Spent) :: number) + nextTier.cost)
+	defense:SetAttribute(ATTR.Spent, (defense:GetAttribute(ATTR.Spent) :: number) + if free then 0 else nextTier.cost)
 	-- A teammate's coins: they get their share back on a sale.
 	if defense:GetAttribute(ATTR.Owner) ~= player.UserId then
 		local paid = BuildRules.decodePaid(defense:GetAttribute(ATTR.Paid))
@@ -1179,6 +1183,16 @@ function DefenseService.removeOwned(userId: number)
 			remove(trap)
 		end
 		remove(mount)
+	end
+end
+
+-- Takes `defense` down at once, no refund (the tutorial's rewind unbuilding its staged kill box).
+function DefenseService.unbuild(defense: Model)
+	if placed[defense] then
+		for _, trap in trapsOn(defense) do
+			remove(trap)
+		end
+		remove(defense)
 	end
 end
 

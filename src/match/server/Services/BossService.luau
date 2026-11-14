@@ -71,8 +71,10 @@ type Boss = {
 	share: number,
 	summons: number,
 	windUp: WindUp?,
-	-- DebugBossAttack: the attack it winds up next, whatever its cooldown and targets.
+	-- DebugBossAttack or `force`: the attack it winds up next, whatever its cooldown and targets.
 	forced: Types.BossAttack?,
+	-- `script`: it picks no attack of its own, only forced ones (the tutorial hook's troll).
+	scripted: boolean?,
 }
 
 -- A rolling log: at `from + direction * speed * (time - at)`, up to `length` studs; `players` and `defenses`
@@ -316,6 +318,9 @@ local function turn(boss: Boss, time: number)
 		return
 	end
 	local position = EnemyService.getPosition(instance)
+	if boss.scripted and not boss.forced then
+		return
+	end
 	if busy or boss.charge or not position or (time < boss.nextAt and not boss.forced) then
 		return
 	end
@@ -461,6 +466,23 @@ function BossService.spawn(id: Types.BossId, size: Types.BossSize): Folder
 	return spawnPhase(id, size, Config.BOSSES[id].kind, false)
 end
 
+-- `on`: boss `instance` picks no attacks of its own from now on, only `force`d ones (the tutorial's hook).
+function BossService.script(instance: Folder, on: boolean)
+	local boss = bosses[instance]
+	if boss then
+		boss.scripted = on
+	end
+end
+
+-- Boss `instance` winds up `attack` next, whatever its cooldown and targets (aimed at the nearest player
+-- wherever they are, or its feet).
+function BossService.force(instance: Folder, attack: Types.BossAttack)
+	local boss = bosses[instance]
+	if boss then
+		boss.forced = attack
+	end
+end
+
 -- Drops every boss, log and boulder (the match is over).
 function BossService.clear()
 	table.clear(bosses)
@@ -540,7 +562,7 @@ function BossService.start(arena: Model)
 		debugAttack.Event:Connect(function(instance: unknown, attack: unknown)
 			local boss = if typeof(instance) == "Instance" and instance:IsA("Folder") then bosses[instance] else nil
 			if boss and typeof(attack) == "string" and (ATTACKS :: any)[attack] then
-				boss.forced = attack :: Types.BossAttack
+				BossService.force(instance :: Folder, attack :: Types.BossAttack)
 			end
 		end)
 		debugAttack.Parent = ServerStorage

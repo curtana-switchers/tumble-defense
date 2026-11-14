@@ -1,0 +1,393 @@
+--!strict
+-- The tutorial's hook (storyboard beat 1, docs/tutorial-storyboard.md; Config.TUTORIAL_MATCH.hook), called by the
+-- beat script's Hook steps through TutorialActions. `stage` builds the island as a top-tier kill box (placed free,
+-- tiered at once) with the Barricade line across the Short-cut. `arm` lends the player the Maul and threads and
+-- stands them at the kill box's exit (TutorialSpots "Stand") behind an invisible ForceField, attacks turning to the
+-- nearest enemy whichever way it is (WeaponRules.ATTR.AnyWay). While it runs, the match's wave 1 is the horde (TutorialService.waveOf). `troll`
+-- sends the Siege Troll `trollDelay` seconds into the fight, scripted (BossService.script): it walks the Short-cut,
+-- smashing the Barricades, is held `slamRange` studs from the Core and slams it `slams` times (BossService.force),
+-- each strike taking an even share of the Core's HP, the last in slow motion. The Core falls (ATTR.Fall; MatchService
+-- waits Config.TUTORIAL_MATCH.hook.fall seconds under the grey screen before resetting the wave, then `onFell`).
+-- `rewind` takes the kill box down newest first over `rewind` seconds (UNBUILD_ATTR: clients shrink each first,
+-- TutorialRewind) and `unstage` puts it all back: the player's own weapon, no threads or coins, at the spawn.
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local BossService = require(script.Parent.BossService)
+local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
+local Config = require(ReplicatedStorage.Shared.Config)
+local DefenseService = require(script.Parent.DefenseService)
+local EconomyService = require(script.Parent.EconomyService)
+local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
+local EnemyService = require(script.Parent.EnemyService)
+local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
+local PerkService = require(script.Parent.PerkService)
+local PlayerService = require(script.Parent.PlayerService)
+local RouteService = require(script.Parent.RouteService)
+local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
+local TutorialSpots = require(script.Parent.TutorialSpots)
+local Types = require(ReplicatedStorage.Shared.Types)
+local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
+local WeaponService = require(ServerScriptService.Common.WeaponService)
+
+-- What the tutorial sees of the match (MatchService).
+export type Match = {
+	phase: () -> Types.MatchPhase,
+	wave: () -> number,
+	players: () -> { Player },
+	-- Readies `player` for the coming wave (as their Ready button).
+	setReady: (player: Player) -> (),
+	-- Starts the coming wave now, no countdown.
+	startWave: () -> (),
+	coreHp: () -> number,
+	-- Hits the Core for `damage` as an enemy reaching it would.
+	hitCore: (damage: number) -> (),
+	-- Enemies still to come and alive this wave (MatchRules.ATTR.EnemiesLeft).
+	enemiesLeft: () -> number,
+}
+
+local HOOK = Config.TUTORIAL_MATCH.hook
+local ATTR = TutorialRules.ATTR
+local ENEMY = EnemyRules.ATTR
+-- Seconds `arm` waits for the player's character before standing them.
+local CHARACTER_WAIT = 10
+
+local TutorialHook = {}
+
+local match: Match
+local running = false
+local fell = false
+-- The troll is in slam range (the horde part is over).
+local slamming = false
+local troll: Folder? = nil
+-- `arm` has stood the player at the kill box's exit.
+local stood = false
+-- The stand's Lure while the horde comes.
+local lure: Types.Lure? = nil
+-- The staged defenses, in the order placed.
+local staged: { Model } = {}
+-- The weapon each armed player had before the Maul, and their ForceField.
+local lent: { [Player]: Types.WeaponId } = {}
+local fields: { [Player]: ForceField } = {}
+local slamLoop: RBXScriptConnection? = nil
+
+local function arenaPart(tag: string): BasePart?
+	local arenas = workspace:FindFirstChild("Arenas")
+	for _, item in CollectionService:GetTagged(tag) do
+		if item:IsA("BasePart") and arenas and item:IsDescendantOf(arenas) then
+			return item
+		end
+	end
+	return nil
+end
+
+-- The quarter turns whose footprint looks most along `face` (any without one).
+local function facing(grid: Types.Grid, x: number, z: number, size: number, face: Vector3?): number
+	if not face then
+		return 0
+	end
+	local best, bestDot = 0, -math.huge
+	for turns = 0, 3 do
+		local dot = BuildRules.footprintCFrame(grid, x, z, size, turns).LookVector:Dot(face)
+		if dot > bestDot + 1e-3 then
+			best, bestDot = turns, dot
+		end
+	end
+	return best
+end
+
+-- Whether the hook is on (staged and not yet unstaged): wave 1 is its horde.
+function TutorialHook.running(): boolean
+	return running
+end
+
+-- Builds the kill box and the Barricade line for `player`, free and at their tiers.
+function TutorialHook.stage(player: Player)
+	running, fell, slamming, troll, stood = true, false, false, nil, false
+	local grids = DefenseService.grids()
+	for _, entry in HOOK.killBox do
+		local size = Config.DEFENSES[entry.form].size
+		local grid, x, z = TutorialSpots.tileOf(entry.spot, size)
+		if not grid or not x or not z then
+			warn(`[TutorialHook] no spot {entry.spot} on a grid for {entry.form}`)
+			continue
+		end
+		local rotation = facing(grids[grid], x, z, size, entry.face)
+		local defense = DefenseService.place(player, entry.form, grid, x, z, rotation, true)
+		if not defense then
+			warn(`[TutorialHook] {entry.form} doesn't fit on {entry.spot}`)
+			continue
+		end
+		for _ = 1, entry.tier do
+			DefenseService.upgrade(player, defense, true)
+		end
+		table.insert(staged, defense)
+	end
+	local fromGrid, x1, z1 = TutorialSpots.tileOf(HOOK.barricade[1])
+	local toGrid, x2, z2 = TutorialSpots.tileOf(HOOK.barricade[2])
+	if not fromGrid or fromGrid ~= toGrid or not x1 or not z1 or not x2 or not z2 then
+		warn("[TutorialHook] the Barricade line's spots aren't on one grid")
+		return
+	end
+	local cells, rotation = BuildRules.line(x1, z1, x2, z2, Config.LINE_MAX)
+	RouteService.batch(function()
+		for _, cell in cells do
+			local defense = DefenseService.place(player, "Barricade", fromGrid, cell[1], cell[2], rotation, true)
+			if defense then
+				table.insert(staged, defense)
+			end
+		end
+	end)
+end
+
+-- Lends `player` the Maul and its threads, shields them and stands them at the kill box's exit.
+function TutorialHook.arm(player: Player)
+	local weapon = WeaponService.weaponOf(player)
+	if weapon and not lent[player] then
+		lent[player] = weapon
+	end
+	WeaponService.equip(player, HOOK.weapon)
+	PerkService.lendThreads(player, HOOK.threads)
+	player:SetAttribute(WeaponRules.ATTR.AnyWay, true)
+	task.spawn(function()
+		local waited = 0
+		-- Placed in the arena (PlayerService's trusted position) first, or that placing undoes the teleport.
+		while running and not PlayerService.position(player) and waited < CHARACTER_WAIT do
+			waited += task.wait(0.1)
+		end
+		local character, stand = player.Character, TutorialSpots.spot(HOOK.stand)
+		if not running or not character or not PlayerService.position(player) then
+			return
+		end
+		local field = Instance.new("ForceField")
+		field.Visible = false
+		field.Parent = character
+		fields[player] = field
+		if stand then
+			PlayerService.teleport(player, stand.CFrame)
+		end
+		stood = true
+	end)
+end
+
+-- Once the player stands at the kill box's exit (`arm`), starts the horde's wave at once with a pack already in
+-- the Hall's exit walking into them, then packs entering the Hall (`packs`).
+function TutorialHook.fight()
+	task.spawn(function()
+		local waited = 0
+		while running and not stood and waited < CHARACTER_WAIT do
+			waited += task.wait(0.1)
+		end
+		if not running then
+			return
+		end
+		match.startWave()
+		local stand = TutorialSpots.spot(HOOK.stand)
+		if not stand or match.phase() ~= "Combat" then
+			return
+		end
+		local ground = Vector3.new(stand.Position.X, RouteService.heightAt(stand.Position), stand.Position.Z)
+		local held: Types.Lure = {
+			position = ground,
+			radius = HOOK.lure.radius,
+			reach = HOOK.lure.reach,
+			decoy = false,
+			stops = true,
+			dead = false,
+			hit = function() end,
+		}
+		lure = held
+		EnemyService.addLure(held)
+		local pack = HOOK.opening
+		for i = 1, pack.count do
+			EnemyService.spawnAt(pack.kind, nil, stand.Position, pack.from + (i - 1) * pack.gap)
+		end
+		local packs = HOOK.packs
+		for n = 1, packs.count do
+			task.wait(packs.every)
+			if not running or match.phase() ~= "Combat" then
+				return
+			end
+			local kind: Types.EnemyKind = packs.kinds[(n - 1) % #packs.kinds + 1]
+			for i = 1, packs.size do
+				EnemyService.spawnAt(kind, nil, stand.Position, packs.back + (i - 1) * packs.gap)
+			end
+		end
+	end)
+end
+
+-- Holds the troll where it stands and winds up its next slam.
+local function slamNext(boss: Folder)
+	EnemyService.hold(boss, math.huge)
+	BossService.force(boss, "Slam")
+end
+
+-- Runs the troll from the moment it spawns: held in slam range of the Core, then `slams` slams.
+local function runTroll(boss: Folder)
+	local core = arenaPart("Core")
+	local corePosition = if core then core.Position else Vector3.zero
+	local done, held, slowed = 0, false, false
+	local lastShot = boss:GetAttribute(ENEMY.ShotAt)
+	local windUp = Config.BOSS_ATTACKS["Slam" :: Types.BossAttack].windUp
+	local function stop()
+		if slamLoop then
+			slamLoop:Disconnect()
+			slamLoop = nil
+		end
+	end
+	stop()
+	slamLoop = RunService.Heartbeat:Connect(function()
+		if not running or fell then
+			stop()
+			return
+		end
+		if not boss.Parent then
+			-- It reached the Core's end on its own: the Core falls anyway.
+			stop()
+			if match.phase() == "Combat" and match.coreHp() > 0 then
+				match.hitCore(match.coreHp())
+			end
+			return
+		end
+		if not held then
+			local position = EnemyService.getPosition(boss)
+			local gap = position and Vector3.new(position.X - corePosition.X, 0, position.Z - corePosition.Z).Magnitude
+			if gap and gap <= HOOK.slamRange then
+				held, slamming = true, true
+				slamNext(boss)
+			end
+			return
+		end
+		-- The last slam lands in slow motion.
+		local drawAt = boss:GetAttribute(ENEMY.DrawAt)
+		if
+			done == HOOK.slams - 1
+			and not slowed
+			and typeof(drawAt) == "number"
+			and MatchClock.now() >= drawAt + windUp - HOOK.slowLead
+		then
+			slowed = true
+			MatchClock.slow(Config.TUTORIAL_MATCH.slow.scale, Config.TUTORIAL_MATCH.slow.seconds)
+		end
+		local shot = boss:GetAttribute(ENEMY.ShotAt)
+		if shot == lastShot then
+			return
+		end
+		lastShot = shot
+		done += 1
+		local share = math.ceil(match.coreHp() / math.max(HOOK.slams - done + 1, 1))
+		if done >= HOOK.slams then
+			stop()
+			for _, player in match.players() do
+				player:SetAttribute(ATTR.Fall, workspace:GetServerTimeNow())
+			end
+			match.hitCore(match.coreHp())
+		else
+			match.hitCore(share)
+			slamNext(boss)
+		end
+	end)
+end
+
+-- Sends the scripted troll `trollDelay` seconds into the fight.
+function TutorialHook.troll()
+	task.spawn(function()
+		while running and match.phase() ~= "Combat" do
+			task.wait(0.1)
+		end
+		task.wait(HOOK.trollDelay)
+		if not running or match.phase() ~= "Combat" then
+			return
+		end
+		local boss = BossService.spawn(HOOK.troll, "Full")
+		BossService.script(boss, true)
+		troll = boss
+		runTroll(boss)
+	end)
+end
+
+-- The horde part is over: the troll is at the Core, or nothing but it is left. The stand's Lure goes.
+function TutorialHook.hordeDown(): boolean
+	local down = slamming or (troll ~= nil and match.enemiesLeft() <= 1)
+	if down and lure then
+		lure.dead = true
+		lure = nil
+	end
+	return down
+end
+
+-- The Core fell in the hook (TutorialService.coreFell, after MatchService reset the wave).
+function TutorialHook.onFell()
+	if running then
+		fell = true
+	end
+end
+
+function TutorialHook.fell(): boolean
+	return fell
+end
+
+-- Starts the rewind for `player`: the staged defenses shrink away newest first over `rewind` seconds.
+function TutorialHook.rewind(player: Player)
+	local now = workspace:GetServerTimeNow()
+	player:SetAttribute(ATTR.Rewind, now)
+	local count = #staged
+	local span = math.max(HOOK.rewind - HOOK.shrink, 0)
+	for i = count, 1, -1 do
+		local defense = staged[i]
+		local at = (count - i) / math.max(count - 1, 1) * span
+		if defense.Parent then
+			defense:SetAttribute(TutorialRules.UNBUILD_ATTR, now + at)
+		end
+		task.delay(at + HOOK.shrink, function()
+			if running then
+				DefenseService.unbuild(defense)
+			end
+		end)
+	end
+end
+
+-- Ends the hook for `player`: whatever is still staged goes, their own weapon back, no threads, shield or coins,
+-- standing at the spawn.
+function TutorialHook.unstage(player: Player)
+	running, slamming, troll, stood = false, false, nil, false
+	if lure then
+		lure.dead = true
+		lure = nil
+	end
+	if slamLoop then
+		slamLoop:Disconnect()
+		slamLoop = nil
+	end
+	for _, defense in staged do
+		DefenseService.unbuild(defense)
+	end
+	table.clear(staged)
+	WeaponService.equip(player, lent[player] or "Unarmed")
+	lent[player] = nil
+	PerkService.lendThreads(player, {})
+	local field = fields[player]
+	if field then
+		field:Destroy()
+		fields[player] = nil
+	end
+	local coins = EconomyService.get(player)
+	if coins > 0 then
+		EconomyService.spend(player, coins, Enum.AnalyticsEconomyTransactionType.Gameplay, "TutorialRewind")
+	end
+	player:SetAttribute(WeaponRules.ATTR.AnyWay, nil)
+	player:SetAttribute(ATTR.Fall, nil)
+	player:SetAttribute(ATTR.Rewind, nil)
+	local spawn = arenaPart("PlayerSpawn")
+	if spawn then
+		PlayerService.teleport(player, spawn.CFrame + Vector3.new(0, 3, 0))
+	end
+end
+
+function TutorialHook.start(given: Match)
+	match = given
+end
+
+return TutorialHook

@@ -22,6 +22,7 @@ The rebuilt tutorial on the new Tinker's Keep island, beat by beat. Goals: [ROAD
 - **Then:** the ground shakes, a **Siege Troll** walks in by the Short-cut, smashing the Barricade line (a real mechanic). The Core's HP bar appears; three club slams drain it. **Slow motion** on the last slam, the Core shatters, the screen goes grey (the loss). A rewind icon, everything plays backwards for 2 s: traps unbuild, the horde un-poofs, the Maul vanishes. The player stands in the Core yard, Unarmed, on an empty island.
 - **Miss:** none possible; the kill box kills the horde anyway.
 - Teaches: what a kill box can become, the Core, how to lose.
+- **Built (0.7.6.0, TutorialHook):** about 30 s. The player stands in the lane at the Hall's exit (a stopping lure there, so enemies pile onto them); a pack is already there as the fight starts and packs enter the Hall's east end every 1.6 s while the wave walks from the Dock, all at 3x HP so the box softens and the Maul finishes. Threads: Soul Crusher, Crater, Quickened. The troll leaves at the start, smashes one Barricade, is held 14 studs from the Core and slams it 3 times. The rewind is a stand-in for true reverse playback: grey screen, Core shards fly back, traps shrink away newest first, ⏪ glyph.
 
 ### 2. Basics (0:45-1:45), wave 1
 - **Setup:** the Core glows with its HP bar full. One glowing tile at the Core yard's mouth, where both routes meet (a few steps away, so the player walks).

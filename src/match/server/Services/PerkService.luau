@@ -92,6 +92,16 @@ function PerkService.remove(player: Player)
 	holders[player] = nil
 end
 
+-- Lends `player` weapon threads `threads` (no form; replacing the ones they had), shown like picked ones; {} takes
+-- them back (the tutorial hook's top-tier Maul).
+function PerkService.lendThreads(player: Player, threads: { Types.PerkId })
+	local holder = holders[player]
+	if holder then
+		holder.set.threads = table.clone(threads)
+		show(player, holder)
+	end
+end
+
 -- `player`'s perks for the run, or nil when they have none.
 function PerkService.setOf(player: Player): Types.PerkSet?
 	local holder = holders[player]

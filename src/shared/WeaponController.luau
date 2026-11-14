@@ -846,8 +846,17 @@ function WeaponController.start(options: Options)
 		end
 		local facing = root.CFrame.LookVector
 		local pick = WeaponRules.assist(origin, facing, target, targets, reach, Ui.touchOnly(), level)
+		-- The tutorial's hook (AnyWay): the nearest enemy in reach, whichever way it is.
+		local anyWay = player:GetAttribute(WeaponRules.ATTR.AnyWay) == true
+		if anyWay then
+			pick = WeaponRules.nearest(origin, targets, reach) or pick
+		end
 		local aim = if pick
-			then WeaponRules.forwardAim(facing, targets[pick].center - origin, Config.AIM_ASSIST_MAX_YAW)
+			then WeaponRules.forwardAim(
+				facing,
+				targets[pick].center - origin,
+				if anyWay then 180 else Config.AIM_ASSIST_MAX_YAW
+			)
 			else WeaponRules.forwardAim(facing, target - origin)
 		if level then
 			local flat = Vector3.new(aim.X, 0, aim.Z)

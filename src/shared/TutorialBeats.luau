@@ -1,7 +1,9 @@
 --!strict
--- The tutorial match's beat script (TutorialRules has the step shape; TutorialService runs it). Provisional: the old
--- tutorial's steps over Config.TUTORIAL_MATCH's 5 waves, without text, until the M7 beat tasks rewrite each beat
--- from the storyboard (docs/tutorial-storyboard.md). Pure data.
+-- The tutorial match's beat script (TutorialRules has the step shape; TutorialService runs it). The Hook is the
+-- storyboard's (docs/tutorial-storyboard.md; TutorialHook, Config.TUTORIAL_MATCH.hook); the rest is provisional:
+-- the old tutorial's steps over Config.TUTORIAL_MATCH's 5 waves, without text, until the M7 beat tasks rewrite
+-- each beat from the storyboard. Pure data.
+local Config = require(script.Parent.Config)
 local TutorialRules = require(script.Parent.TutorialRules)
 
 type Step = TutorialRules.Step
@@ -48,6 +50,39 @@ end
 local TutorialBeats = {}
 
 TutorialBeats.BEATS = table.freeze({
+	{
+		-- A top-tier kill box and a lent Maul tear through a horde (attack is the only input), then a Siege Troll
+		-- smashes the Core: slow motion, grey screen, rewind to an empty island. Also the loss lesson.
+		id = "Hook",
+		steps = {
+			{
+				id = "Horde",
+				live = { "Attack" },
+				still = true,
+				setup = { { kind = "Stage" }, { kind = "Arm" }, { kind = "Fight" }, { kind = "Troll" } },
+				check = { kind = "HordeDown" },
+				wait = true,
+				cue = { glyph = "Attack" },
+			},
+			{
+				id = "Troll",
+				live = {},
+				still = true,
+				mayLose = true,
+				check = { kind = "CoreFell" },
+				wait = true,
+			},
+			{
+				id = "Rewind",
+				live = {},
+				still = true,
+				setup = { { kind = "Rewind" } },
+				check = { kind = "Elapsed", seconds = Config.TUTORIAL_MATCH.hook.rewind },
+				wait = true,
+				cleanup = { { kind = "Unstage" } },
+			},
+		},
+	},
 	{
 		id = "Basics",
 		steps = {

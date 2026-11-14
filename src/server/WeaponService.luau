@@ -346,9 +346,11 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		+ Config.ATTACK_ORIGIN_SLACK
 	local originOffset = WeaponRules.originOffset(WeaponRules.aimOrigin(trusted), sentOrigin, maxGap)
 	-- Held to the facing, as the client aims (WeaponRules.forwardAim, turned further by aim assist), so nobody
-	-- shoots behind themselves.
+	-- shoots behind themselves; any way in the tutorial's hook (AnyWay, set by the server).
 	local facing = root.CFrame.LookVector
-	local maxYaw = math.max(Config.AIM_MAX_YAW, Config.AIM_ASSIST_MAX_YAW) + Config.AIM_SERVER_YAW_SLACK
+	local maxYaw = if player:GetAttribute(WeaponRules.ATTR.AnyWay) == true
+		then 180
+		else math.max(Config.AIM_MAX_YAW, Config.AIM_ASSIST_MAX_YAW) + Config.AIM_SERVER_YAW_SLACK
 	local aim = WeaponRules.forwardAim(facing, sentAim, maxYaw)
 	local weapon = holder.weapon
 	-- Who this attack's hits count for in the match stats.
