@@ -23,6 +23,7 @@ local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local BuildController = require(script.Parent.BuildController)
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyPops = require(script.Parent.Parent.EnemyPops)
@@ -67,6 +68,8 @@ local KEY = 40
 -- The mouse glyph's size and how fast its lit button pulses (radians a second).
 local MOUSE = Vector2.new(34, 50)
 local MOUSE_PULSE = 8
+-- How far over the tile (screen pixels at scale 1) the mouse glyph sits while a preview there would place.
+local MOUSE_OVER = 24
 local HAND = 52
 local GLYPH_ICON = 36
 local TAP = 8
@@ -112,7 +115,14 @@ type GlyphSpec = {
 	button: string?,
 	screen: string?,
 	menu: boolean?,
+	-- Once placing has begun (BuildController.isPlacing): while the preview fits (placeFits) the glyph shows the place
+	-- input instead (the hand on the touch Place button; on PC the mouse, left button lit, over the preview's tile),
+	-- and while it doesn't the glyph hides (the tile's glow and arrow show where), playtest 2026-11-13.
+	confirm: boolean?,
 }
+-- The touch controls' ScreenGui and its Place button (TouchControls, BuildController).
+local TOUCH_SCREEN = "TouchControls"
+local PLACE_BUTTON = "Place"
 -- The build bar's ScreenGui (BuildController), which holds the trap slots.
 local BUILD_SCREEN = "BuildMenu"
 local GLYPHS: { [string]: GlyphSpec } = {
@@ -120,8 +130,8 @@ local GLYPHS: { [string]: GlyphSpec } = {
 	Jump = { keys = { "Space" }, button = "JumpButton" },
 	Attack = { mouse = "Left", button = "Attack" },
 	-- The step form's slot: its key and tile (filled in at show time).
-	Place = { keys = { "1" }, button = "Slot1", screen = BUILD_SCREEN },
-	Barricade = { keys = { "G" }, button = `Slot{Config.LOADOUT_SLOTS + 1}`, screen = BUILD_SCREEN },
+	Place = { keys = { "1" }, button = "Slot1", screen = BUILD_SCREEN, confirm = true },
+	Barricade = { keys = { "G" }, button = `Slot{Config.LOADOUT_SLOTS + 1}`, screen = BUILD_SCREEN, confirm = true },
 	Ready = { keys = { "F" }, button = "Ready" },
 	Upgrade = { keys = { "T" }, button = "Upgrade" },
 	Sell = { keys = { "X" }, button = "Sell" },
@@ -431,6 +441,8 @@ function TutorialGuide.start()
 	-- The button the glyph points at, and when to look for it again (at once when the glyph changes: a new step).
 	local button: GuiObject? = nil
 	local barSlot: GuiObject? = nil
+	-- The touch Place button while placing (a `confirm` glyph), else nil.
+	local placeButton: GuiObject? = nil
 	local nextFind = 0
 	-- Frames to keep a rebuilt glyph hidden: its new contents aren't laid out on the first (playtest 2026-11-13: the
 	-- hand flashed off its slot as the Place step began).
@@ -438,8 +450,9 @@ function TutorialGuide.start()
 	local function buildGlyph(cue: TutorialRules.Cue?)
 		local kind = cue and cue.glyph
 		local spec = kind and GLYPHS[kind]
+		local confirm = spec ~= nil and spec.confirm == true and BuildController.placeFits()
 		local key = if spec
-			then `{kind}:{cue and cue.icon or ""}:{touch}:{player:GetAttribute(ATTR.Form) or ""}`
+			then `{kind}:{cue and cue.icon or ""}:{touch}:{player:GetAttribute(ATTR.Form) or ""}:{confirm}`
 			else nil
 		if key == glyphKey then
 			return
@@ -475,7 +488,11 @@ function TutorialGuide.start()
 		-- on the button's middle (playtest 2026-11-13: a row put the hand half the icon's width off it).
 		row.FillDirection = if touch then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
 		row.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		if touch and kind == "Move" then
+		if confirm and not touch then
+			-- Placing, and it fits: click.
+			mouse("Left", 1)
+			glyphButton = nil
+		elseif touch and kind == "Move" then
 			stick(1)
 		elseif touch then
 			emoji("👇", HAND, 1)
@@ -861,6 +878,13 @@ function TutorialGuide.start()
 			nextFind = clock + FIND_EVERY
 			local root = if spec and spec.screen then playerGui:FindFirstChild(spec.screen) else playerGui
 			button = if glyphButton and root then findVisible(root, glyphButton) else nil
+			local controls = playerGui:FindFirstChild(TOUCH_SCREEN)
+			placeButton = if touch
+					and spec
+					and spec.confirm
+					and controls
+				then findVisible(controls, PLACE_BUTTON)
+				else nil
 			-- The build bar's first slot: the thumbstick stays above the bar (playtest 2026-11-13).
 			local build = playerGui:FindFirstChild(BUILD_SCREEN)
 			barSlot = if knob and build then findVisible(build, "Slot1") else nil
@@ -869,16 +893,30 @@ function TutorialGuide.start()
 		-- own screen (a slot) is missing; others without their button (PC: no thumbstick) sit low in the middle.
 		local settled = settling <= 0
 		settling -= 1
+		-- Placing: the glyph on the place input while the preview fits, hidden while it doesn't.
+		buildGlyph(current and current.cue)
+		local placing = spec ~= nil and spec.confirm == true and BuildController.isPlacing()
+		local fits = placing and BuildController.placeFits()
+		local onPlace = fits and placeButton ~= nil and placeButton.Parent ~= nil
 		local hasGlyph = glyphKey ~= nil
 			and settled
+			and (not placing or fits)
 			and (spec == nil or spec.menu == true or not CameraController.isAnyMenuOpen())
-			and (spec == nil or spec.screen == nil or button ~= nil)
+			and (spec == nil or spec.screen == nil or glyphButton == nil or button ~= nil)
 		glyph.Visible = hasGlyph
 		if hasGlyph then
 			local tap = TAP * math.abs(math.sin(clock * TAP_SPEED * (if grown then GROW_SPEED else 1)))
-			local at = if button and button.Parent
-				then topMiddle(button) + Vector2.new(0, if touch then button.AbsoluteSize.Y / 2 else -Ui.GAP)
+			local pointAt = if onPlace then placeButton else button
+			local at = if pointAt and pointAt.Parent
+				then topMiddle(pointAt) + Vector2.new(0, if touch then pointAt.AbsoluteSize.Y / 2 else -Ui.GAP)
 				else Vector2.new(view.X * GLYPH_HOME.X, view.Y * GLYPH_HOME.Y)
+			-- PC, placing and it fits: the mouse just over the tile.
+			if fits and not touch and target then
+				local point, onScreen = workspace.CurrentCamera:WorldToViewportPoint(target:GetPivot().Position)
+				if onScreen then
+					at = Vector2.new(point.X, point.Y) - Vector2.new(0, MOUSE_OVER * scale)
+				end
+			end
 			local moving = knob ~= nil
 			if moving then
 				-- The thumbstick sits centred on the thumbstick area (or low on the left), still.

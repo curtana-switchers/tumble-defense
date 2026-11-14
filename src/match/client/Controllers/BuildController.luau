@@ -210,6 +210,13 @@ function BuildController.isPlacing(): boolean
 	return selected ~= nil
 end
 
+-- Whether placing would place right now: the preview is on a spot where it fits (the tutorial's hand moves to
+-- the place input then).
+local fitsNow = false
+function BuildController.placeFits(): boolean
+	return selected ~= nil and fitsNow
+end
+
 -- True while the card of a defense shows.
 function BuildController.isManaging(): boolean
 	return managing
@@ -1767,6 +1774,7 @@ function BuildController.start()
 		Ui.paint(lineButton, if lineStart then COLOR.Good else nil)
 		local fits = target ~= nil and target.problem == nil
 		Ui.paint(placeButton, if fits then COLOR.Good else COLOR.Off, fits)
+		fitsNow = fits
 		local keys = Ui.key(MENU_KEY.Name) ~= ""
 		local weapon = player:GetAttribute(WeaponRules.ATTR.Weapon)
 		kitTile.set(if typeof(weapon) == "string" then weapon else nil, {
