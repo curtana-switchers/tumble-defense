@@ -25,6 +25,13 @@ local function ready(id: string, extra: { TutorialRules.Action }?, hold: string?
 end
 
 local STUCK = Config.TUTORIAL_MATCH.stuck.every
+local STUCK_HELD = Config.TUTORIAL_MATCH.stuck.heldEvery
+
+-- A fight step's safety net while the player is held on a spot: enemies standing still out of their reach go
+-- (Config.TUTORIAL_MATCH.stuck.held), or out of reach of map spot `spot`, where Brawl's wait.
+local function unstickHeld(spot: string?): TutorialRules.Call
+	return { kind = "Unstick", spot = spot, studs = Config.TUTORIAL_MATCH.stuck.held }
+end
 local HOOK = Config.TUTORIAL_MATCH.hook
 local FUNNEL = Config.TUTORIAL_MATCH.funnel
 local KILL_BOX = Config.TUTORIAL_MATCH.killBox
@@ -108,8 +115,8 @@ TutorialBeats.BEATS = table.freeze({
 				-- The punches must land: the wave waits (and more goblins come) until they have.
 				lessons = { { kind = "Hits", count = Config.TUTORIAL_MATCH.basics.hits } },
 				check = { kind = "Cleared", wave = 1 },
-				fallback = { kind = "Unstick", spot = "Brawl" },
-				after = STUCK,
+				fallback = unstickHeld("Brawl"),
+				after = STUCK_HELD,
 				cleanup = { { kind = "Calm" } },
 				cue = { glyph = "Attack", spot = "Brawl" },
 			},
@@ -194,8 +201,8 @@ TutorialBeats.BEATS = table.freeze({
 				-- A goblin knocked over the edge by the player's own Flail.
 				lessons = { { kind = "Pitted" } },
 				check = { kind = "Cleared", wave = 2 },
-				fallback = { kind = "Unstick", spot = FUNNEL.ring },
-				after = STUCK,
+				fallback = unstickHeld(FUNNEL.ring),
+				after = STUCK_HELD,
 				cleanup = { { kind = "Calm" }, { kind = "Unbend" } },
 				cue = { glyph = "Attack", spot = FUNNEL.ring },
 			},
@@ -227,8 +234,8 @@ TutorialBeats.BEATS = table.freeze({
 				-- The pad's fling, seen: more goblins come over it until it has thrown one off.
 				lessons = { { kind = "Pitted", form = "SpringPad" } },
 				check = { kind = "Cleared", wave = 3 },
-				fallback = { kind = "Unstick" },
-				after = STUCK,
+				fallback = unstickHeld(),
+				after = STUCK_HELD,
 				cleanup = { { kind = "PitStop" }, { kind = "Wide" }, { kind = "ShotStop" } } :: { TutorialRules.Call },
 				cue = { glyph = "Attack", spot = FUNNEL.ring },
 			},
@@ -277,8 +284,8 @@ TutorialBeats.BEATS = table.freeze({
 				-- The kill box's reaction, seen: more goblins come through it until one has gone off.
 				lessons = { { kind = "Reacted" } },
 				check = { kind = "Cleared", wave = 4 },
-				fallback = { kind = "Unstick" },
-				after = STUCK,
+				fallback = unstickHeld(),
+				after = STUCK_HELD,
 				cleanup = { { kind = "ComboStop" } },
 				cue = { glyph = "Attack", spot = KILL_BOX.stand },
 			},
@@ -328,8 +335,8 @@ TutorialBeats.BEATS = table.freeze({
 					{ kind = "Knocked", form = "SpringPad", enemy = "Ogre", spot = FUNNEL.spring },
 				} :: { TutorialRules.Call },
 				check = { kind = "Cleared", wave = 5 },
-				fallback = { kind = "Unstick", spot = COUNTERS.stand },
-				after = STUCK,
+				fallback = unstickHeld(COUNTERS.stand),
+				after = STUCK_HELD,
 				cleanup = { { kind = "Wide" }, { kind = "ShotStop" }, { kind = "Unwatch" } } :: { TutorialRules.Call },
 				cue = { glyph = "Attack", spot = COUNTERS.stand },
 			},
@@ -395,8 +402,8 @@ TutorialBeats.BEATS = table.freeze({
 					{ kind = "Sparked", enemy = "Orc", armor = COUNTERS.armor, studs = COUNTERS.armorBack },
 				} :: { TutorialRules.Call },
 				check = { kind = "Cleared", wave = 6 },
-				fallback = { kind = "Unstick", spot = COUNTERS.yard },
-				after = STUCK,
+				fallback = unstickHeld(COUNTERS.yard),
+				after = STUCK_HELD,
 				cleanup = { { kind = "Calm" }, { kind = "Unwatch" } } :: { TutorialRules.Call },
 				cue = { glyph = "Attack", spot = COUNTERS.yard },
 			},

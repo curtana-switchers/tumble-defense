@@ -1015,7 +1015,8 @@ function TutorialGuide.start()
 					toward = Vector2.new(0, 1)
 				end
 				local unit = toward.Unit
-				local inset = EDGE_IN * scale
+				-- Grown, it keeps the same gap to the edge.
+				local inset = (EDGE_IN + EDGE_ARROW * (grow - 1) / 2) * scale
 				local half = middle - Vector2.new(inset, inset)
 				local reach = math.min(
 					if unit.X ~= 0 then half.X / math.abs(unit.X) else math.huge,

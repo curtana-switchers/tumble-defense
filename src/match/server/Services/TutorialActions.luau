@@ -611,9 +611,10 @@ TutorialActions.runs = {
 			EconomyService.give(player, want - have, "Tutorial")
 		end
 	end,
-	-- A fight's safety net, every Config.TUTORIAL_MATCH.stuck.every seconds: an enemy that hasn't moved since the
-	-- last check and stands farther than `reach` from every player is stuck (wedged somewhere), so it's defeated (its
-	-- coins paid as usual). Enemies stopped to fight the player wait for them (the tutorial waits for the player).
+	-- A fight's safety net, every Config.TUTORIAL_MATCH.stuck.every seconds (its step's `after`): an enemy that hasn't
+	-- moved since the last check and stands farther than `studs` (stuck.reach by default) from every player and map
+	-- spot `spot` is stuck (wedged somewhere, or out of a held player's reach), so it's defeated (its coins paid as
+	-- usual). Enemies stopped to fight the player wait for them (the tutorial waits for the player).
 	Unstick = function(_player, call, memo)
 		local stuck = Config.TUTORIAL_MATCH.stuck
 		local spots: { [Folder]: Vector3 } = memo.spots or {}
@@ -638,7 +639,7 @@ TutorialActions.runs = {
 			end
 			local near = false
 			for _, position in players do
-				near = near or (body.position - position).Magnitude <= stuck.reach
+				near = near or (body.position - position).Magnitude <= (call.studs or stuck.reach)
 			end
 			if not near then
 				warn(`[TutorialActions] an enemy stuck at {body.position} on wave {match.wave()}: popping it`)

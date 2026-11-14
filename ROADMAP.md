@@ -52,7 +52,6 @@ Rebuild the tutorial match (DESIGN: Saved progression, Tutorial match). Goals fr
 
 Decided 2026-11-13 (user): a new code-built map, Tinker's Keep as a small flying island laid out for the beats (lanes sized as usual, roomy everywhere else); a rewrite as a beat script (the old TutorialRules/TutorialService/TutorialGuide go); a playable hook with one live button; the level pick pairs below.
 
-- [ ] Timing and phone pass: a fresh profile through the whole tutorial and through Skip in MCP, each beat timed and compressed, 640x360 and low graphics checked.
 - [ ] 🤖 AI code review of M7
 - [ ] 🎮 User playtest of M7 (as a new player, then skipping; watch for overspending with hold-to-upgrade, and for lobby menus a new player never finds: a lobby menu tutorial was dropped 2026-11-14, revisit only if they miss some), then tag
 

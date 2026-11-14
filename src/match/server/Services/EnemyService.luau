@@ -247,8 +247,10 @@ local latestSmash: { FlowField.Route } = {}
 local latestAir: { FlowField.Route } = {}
 -- Max HP multipliers for ordinary enemies and bosses spawned from now on (`setToughness`).
 local hpScale = 1
--- Every enemy's walking speed x this (`setPace`: the tutorial's quicker rounds).
+-- Every enemy's walking speed x this (`setPace`: the tutorial's quicker rounds), and a flying enemy's while it's in
+-- the air.
 local pace = 1
+local airPace = 1
 -- Every enemy attack's damage x this (`setHitScale`: the tutorial's gentler fights).
 local hitScale = 1
 -- Whether bosses spawned from now on smash (`setBossesSmash`: the tutorial's last troll walks the long way).
@@ -409,7 +411,7 @@ local function speedOf(enemy: Enemy): number
 	if enemy.stats.vehicle then
 		statusSpeed = math.max(statusSpeed, Config.VEHICLE_MIN_SPEED)
 	end
-	local speed = enemy.stats.speed * statusSpeed * enemy.auraSpeed * pace
+	local speed = enemy.stats.speed * statusSpeed * enemy.auraSpeed * (if enemy.airborne then airPace else pace)
 	if time < enemy.hasteUntil then
 		speed *= enemy.haste
 	end
@@ -502,7 +504,7 @@ local function create(
 		path = path,
 		breaks = routeBreaks[route] or {},
 		distance = math.clamp(distance, 0, path.length),
-		speed = stats.speed * pace,
+		speed = stats.speed * (if stats.flying and airRoutes[route] then airPace else pace),
 		startedAt = now(),
 		hp = stats.maxHp,
 		armor = armorState,
@@ -2347,10 +2349,11 @@ end
 -- indices no enemy walks, then go after the rest, and unused ones at the end are dropped.
 -- Multiplies the max HP of ordinary enemies spawned from now on by `scale` and of bosses by `bossScale`
 -- (WaveRules.hpScale).
--- Multiplies every enemy's walking speed by `scale` (the tutorial match: Config.TUTORIAL_MATCH.pace). Call before
--- the first spawn.
-function EnemyService.setPace(scale: number)
+-- Multiplies every enemy's walking speed by `scale` (the tutorial match: Config.TUTORIAL_MATCH.pace), and a flying
+-- enemy's by `air` instead while it's in the air (`scale` when nil). Call before the first spawn.
+function EnemyService.setPace(scale: number, air: number?)
 	pace = scale
+	airPace = air or scale
 end
 
 -- `on` false: bosses spawned from now on don't smash (no smash routes through Barricades, no bashing walls in the

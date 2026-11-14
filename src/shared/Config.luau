@@ -3108,8 +3108,10 @@ Config.TUTORIAL_MATCH = table.freeze({
 	-- `back` studs before the step's spot (`gap` apart), at most every `every` seconds.
 	reinforce = { kind = "Goblin" :: Types.EnemyKind, count = 2, back = 40, gap = 3, every = 4 },
 	-- A fight step checks every `every` seconds for stuck enemies (TutorialActions Unstick): one that moved under
-	-- `moved` studs since the last check, farther than `reach` studs from the player, is defeated.
-	stuck = { every = 20, moved = 1, reach = 15 },
+	-- `moved` studs since the last check, farther than `reach` studs from the player, is defeated. A step holding the
+	-- player on a spot checks every `heldEvery` seconds with `held` studs, the Flail's reach (timing pass 2026-11-14:
+	-- wave 3's goblins bashing the Ledge gate 10.6 studs from the held player stalled it for minutes).
+	stuck = { every = 20, moved = 1, reach = 15, heldEvery = 10, held = 10 },
 	-- The basics (storyboard beat 2): the walk passes within `near` studs (flat) of the Mouth tile; through wave 1 enemies
 	-- stop at the Brawl spot and fight the player there (a Lure on it, `brawl`'s radius and reach: a little inside
 	-- it), at most `most` at a time (the rest walk on), so the punch lesson has a target without a swarm; wave 1 walks
@@ -3189,8 +3191,9 @@ Config.TUTORIAL_MATCH = table.freeze({
 		-- The armor lesson's reinforcements come this many studs up the lane from the `yard` spot: past the Crusher,
 		-- whose Heavy slams break armor before the player can hit it.
 		armorBack = 14,
-		-- Wave 6 walks (and flies) at this pace, not the tutorial's quick one, so the Glider is easy to hit as it passes.
-		pace = 0.8,
+		-- Wave 6's Glider flies at this pace, not the tutorial's quick one, so it's easy to hit as it passes; its
+		-- walkers keep the quick one (timing pass 2026-11-14: at this pace the Ogre's walk made the wave 42 s).
+		airPace = 0.8,
 	},
 	-- Boss and win (storyboard beat 6): wave `wave` brings boss `id` (Full), announced in the build phase before it
 	-- like any boss wave; it walks the long way through the kill box (it doesn't smash: the Barricade line holds),

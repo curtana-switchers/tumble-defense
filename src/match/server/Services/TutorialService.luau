@@ -445,19 +445,21 @@ function TutorialService.bossSize(wave: number): Types.BossSize?
 	return if wave == Config.TUTORIAL_MATCH.boss.wave and not TutorialHook.running() then "Full" else nil
 end
 
--- Wave `wave`'s walking pace (EnemyService.setPace): the hook's horde at the usual `pace`, the basics' wave 1,
--- the funnel's wave 2 and the counters' wave 6 at their own (Config.TUTORIAL_MATCH.basics.pace, funnel.pace,
--- counters.pace: a Glider slow enough to hit as it passes).
-function TutorialService.paceOf(wave: number): number
+-- Wave `wave`'s walking pace and flyers' pace in the air (EnemyService.setPace): the hook's horde at the usual
+-- `pace`, the basics' wave 1 and the funnel's wave 2 at their own (Config.TUTORIAL_MATCH.basics.pace, funnel.pace),
+-- the counters' wave 6 at the usual pace with its Glider at counters.airPace (slow enough to hit as it passes).
+function TutorialService.paceOf(wave: number): (number, number)
 	local tutorial = Config.TUTORIAL_MATCH
 	if TutorialHook.running() then
-		return tutorial.pace
+		return tutorial.pace, tutorial.pace
+	elseif wave == 1 then
+		return tutorial.basics.pace, tutorial.basics.pace
+	elseif wave == 2 then
+		return tutorial.funnel.pace, tutorial.funnel.pace
+	elseif wave == 6 then
+		return tutorial.pace, tutorial.counters.airPace
 	end
-	return if wave == 1
-		then tutorial.basics.pace
-		elseif wave == 2 then tutorial.funnel.pace
-		elseif wave == 6 then tutorial.counters.pace
-		else tutorial.pace
+	return tutorial.pace, tutorial.pace
 end
 
 -- Whether wave `wave`'s end brings the perk pick (Config.TUTORIAL_MATCH.perkWaves); else the next build comes.

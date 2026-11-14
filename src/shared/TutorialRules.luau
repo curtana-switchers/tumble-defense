@@ -34,7 +34,8 @@ export type Call = {
 	-- Brawl: how many enemies stand at the player at once; Hits, Pitted, Reacted: how many it takes.
 	count: number?,
 	coins: number?,
-	-- Moved/Near: how far; a lesson: how far up the lane from its spot its reinforcements come.
+	-- Moved/Near: how far; a lesson: how far up the lane from its spot its reinforcements come; Unstick: within how
+	-- far of a player a still enemy is left alone (Config.TUTORIAL_MATCH.stuck.reach when nil).
 	studs: number?,
 	phase: Types.MatchPhase?,
 	-- Slow: the fight's clock scale (MatchClock) and how long, in real seconds.
