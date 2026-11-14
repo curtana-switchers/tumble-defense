@@ -1,7 +1,8 @@
 --!strict
--- Match HUD for players in a match (phone-first, Ui.scaled). The top bar, centred under Roblox's buttons and as
--- wide as the top right bar leaves room for: the wave on the left, the Core's HP bar wide in the middle (flashing
--- on hits), the phase over the build countdown (clock) or enemies left (skull) on the right. Left of it the purse:
+-- Match HUD for players in a match (phone-first, Ui.scaled). The top bar, centred (up in Roblox's top bar strip
+-- where it clears its buttons, Ui.topLift) and as wide as the left column and the top right bar leave room for: the wave on the left, the Core's HP bar wide in the middle (flashing
+-- on hits), the phase over the build countdown (clock) or enemies left (skull) on the right. The left column, at the screen's left edge
+-- just under Roblox's top bar (user 2026-11-13): the purse:
 -- coins with a "+N" pop on gains, and the team's score, which turns gold with a "COMBO xN +score" line in the left
 -- column under it on Combo Multiplier kills (the first one of a match also shows a hint under the top bar). The
 -- left column also holds the current map's name and the player's HP (`healthSpot`, WeaponController). Under the top bar, a small prompt
@@ -20,6 +21,7 @@
 -- With a keyboard (and the Key hints setting on) the same three are listed with their keys in the bottom right
 -- corner, as text, so every key shows on screen, with the emote wheel's (EmoteWheel.keyHint) above Surrender.
 -- Hidden once the match ends (EndScreen takes over). Reads the attributes MatchService sets (MatchRules.ATTR).
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -213,9 +215,17 @@ function MatchHud.start()
 	timerTag.frame.AnchorPoint = Vector2.new(0.5, 0)
 	timerTag.frame.Position = UDim2.new(1, -Ui.PAD - TIMER_WIDTH / 2, 0, 22)
 
-	-- Left of the top bar: coins over score.
-	local purse = Ui.panel(top, "Purse")
-	purse.Position = UDim2.fromOffset(-Ui.GAP - PURSE_WIDTH, 0)
+	-- The left column (user 2026-11-13): at the screen's left edge just under Roblox's top bar, lined up with its
+	-- buttons (MARGIN in), PURSE_WIDTH wide: coins over score, then the map, the player's HP, buffs and combo.
+	local side = Instance.new("Frame")
+	side.Name = "Side"
+	side.BackgroundTransparency = 1
+	side.Position = UDim2.fromOffset(Ui.MARGIN, Ui.GAP)
+	side.Size = UDim2.fromOffset(PURSE_WIDTH, 0)
+	side.AutomaticSize = Enum.AutomaticSize.Y
+	side.Parent = gui
+	local sideScale = Ui.scaled(side)
+	local purse = Ui.panel(side, "Purse")
 	purse.Size = UDim2.fromOffset(PURSE_WIDTH, TOP_HEIGHT)
 	Icons.make(purse, "Coin", 22).Position = UDim2.fromOffset(Ui.PAD + 11, 16)
 	local coinsLabel = Ui.label(purse, "Amount", nil, "Title")
@@ -237,11 +247,10 @@ function MatchHud.start()
 	local left = Instance.new("Frame")
 	left.Name = "Left"
 	left.BackgroundTransparency = 1
-	local leftY = if inRange then 0 else TOP_HEIGHT + Ui.GAP
-	left.Position = UDim2.fromOffset(-Ui.GAP - PURSE_WIDTH, leftY)
+	left.Position = UDim2.fromOffset(0, if inRange then 0 else TOP_HEIGHT + Ui.GAP)
 	left.Size = UDim2.fromOffset(PURSE_WIDTH, 0)
 	left.AutomaticSize = Enum.AutomaticSize.Y
-	left.Parent = top
+	left.Parent = side
 	local leftLayout = Instance.new("UIListLayout")
 	leftLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	leftLayout.Padding = UDim.new(0, Ui.GAP)
@@ -653,7 +662,8 @@ function MatchHud.start()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- As wide as the room between the purse and the top right bar allows, centred.
+	-- As wide as the room between the left column (or Roblox's buttons, the top bar being up beside them) and the
+	-- top right bar allows, centred.
 	local topRight = Ui.topRight()
 	local function fitTop()
 		local s = topScale.Scale
@@ -661,24 +671,17 @@ function MatchHud.start()
 		if s <= 0 or width <= 0 then
 			return
 		end
-		local half = math.min(
-			width / 2 - Ui.MARGIN - topRight.AbsoluteSize.X - Ui.GAP * s,
-			width / 2 - Ui.MARGIN - (PURSE_WIDTH + Ui.GAP) * s
-		) / s
+		local leftEdge = math.max(
+			Ui.MARGIN + (PURSE_WIDTH + Ui.GAP) * sideScale.Scale,
+			GuiService.TopbarInset.Min.X - gui.AbsolutePosition.X + Ui.MARGIN
+		)
+		local half = math.min(width / 2 - Ui.MARGIN - topRight.AbsoluteSize.X - Ui.GAP * s, width / 2 - leftEdge) / s
 		local wanted = math.clamp(math.floor(2 * half), TOP_MIN, TOP_MAX)
-		-- Up into Roblox's top bar strip where it clears Roblox's buttons (Ui.topLift); the purse (and the column
-		-- under it) stays down when only the Core bar clears them.
+		-- Up into Roblox's top bar strip where it clears Roblox's buttons (Ui.topLift).
 		local x = top.AbsolutePosition.X
 		local lift = Ui.topLift(x, x + top.AbsoluteSize.X)
-		local purseX = purse.AbsolutePosition.X
-		local purseLift = math.min(Ui.topLift(purseX, purseX + purse.AbsoluteSize.X), lift)
-		local down = math.floor((lift - purseLift) / s)
 		if top.Position.Y.Offset ~= Ui.MARGIN - lift then
 			top.Position = UDim2.new(0.5, 0, 0, Ui.MARGIN - lift)
-		end
-		if purse.Position.Y.Offset ~= down then
-			purse.Position = UDim2.fromOffset(-Ui.GAP - PURSE_WIDTH, down)
-			left.Position = UDim2.fromOffset(-Ui.GAP - PURSE_WIDTH, leftY + down)
 		end
 		if top.Size.X.Offset ~= wanted then
 			top.Size = UDim2.fromOffset(wanted, TOP_HEIGHT)
