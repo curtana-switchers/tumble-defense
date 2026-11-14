@@ -5,6 +5,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
+local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 
@@ -47,6 +48,19 @@ function TutorialSpots.tileOf(name: string, size: number?): (number?, number?, n
 		return nil, nil, nil, nil
 	end
 	return index, x, z, BuildRules.footprintCFrame(grid, x, z, size or 1, 0)
+end
+
+-- The line of cells from map spot `from`'s cell to spot `to`'s (BuildRules.line, Config.LINE_MAX long at most):
+-- its grid, cells and a line defense's rotation along it. Nil when either spot is missing or they're on different
+-- grids.
+function TutorialSpots.lineOf(from: string, to: string): (number?, { { number } }?, number?)
+	local fromGrid, x1, z1 = TutorialSpots.tileOf(from)
+	local toGrid, x2, z2 = TutorialSpots.tileOf(to)
+	if not fromGrid or fromGrid ~= toGrid or not x1 or not z1 or not x2 or not z2 then
+		return nil, nil, nil
+	end
+	local cells, rotation = BuildRules.line(x1, z1, x2, z2, Config.LINE_MAX)
+	return fromGrid, cells, rotation
 end
 
 return TutorialSpots

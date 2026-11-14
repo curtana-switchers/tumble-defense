@@ -40,8 +40,10 @@ export type Call = {
 	seconds: number?,
 	-- Card: an icon card (encodeCard's tokens: Icons kinds and CARD_SIGNS, space separated).
 	card: string?,
-	-- A map spot (SPOT_TAG, named by SPOT_ATTR): Near's target, Walk's and PlaceFor's spot.
+	-- A map spot (SPOT_TAG, named by SPOT_ATTR): Near's target.
 	spot: string?,
+	-- Map spots: Lined's line, from the first's cell to the second's.
+	spots: { string }?,
 }
 
 -- What the guidance kit (TutorialGuide) shows for a step: `arrow` a map tag (CollectionService) a world arrow
@@ -71,6 +73,12 @@ export type Step = {
 	-- on a footprint covering its cell; it glows and the world arrow points at it (also before Place is live: the
 	-- walk to it).
 	tile: string?,
+	-- Or a line of valid tiles (a ghost line, Barricades): from map spot `line[1]`'s cell to `line[2]`'s; each cell
+	-- glows until something stands on it, and only those left take a placement.
+	line: { string }?,
+	-- The step's form goes down facing this world way (a Spring Pad toward the drop): the client presets it and
+	-- the server refuses another turn.
+	face: Vector3?,
 	-- Coins kept topped up to this while the step is up, so its lesson is always affordable.
 	coins: number?,
 	setup: { Call }?,
@@ -111,7 +119,8 @@ TutorialRules.ACTIONS = table.freeze({
 -- Player attributes (TutorialService): the current beat and step ids ("" once done), when the step came up (server
 -- time, for the client's cue escalation at Config.TUTORIAL_MATCH.cueGrow), its live inputs (encodeLive) and the only form it lets them place;
 -- Offer: on the end screen of their first real match after the tutorial, lost: true, offering to play it again.
--- Tile: the step's one valid cell (encodeTile), TileAt its face's middle (CFrame, +Y off the surface) for the glow;
+-- Tile: the step's valid cells (encodeTile), TileAt the first's face middle (CFrame, +Y off the surface) for the
+-- glow; Face: the way its form must face (Step `face`);
 -- Card: the icon card showing (encodeCard's text), CardAt when it came up (server time).
 -- The hook (TutorialHook): Fall when the troll's last slam broke the Core and Rewind when the rewind began (server
 -- times; nil once over).
@@ -120,6 +129,7 @@ TutorialRules.ATTR = table.freeze({
 	Rewind = "TutorialRewind",
 	Tile = "TutorialTile",
 	TileAt = "TutorialTileAt",
+	Face = "TutorialFace",
 	Card = "TutorialCard",
 	CardAt = "TutorialCardAt",
 	Beat = "TutorialBeat",
@@ -241,26 +251,46 @@ function TutorialRules.placeText(
 	return TutorialRules.LOCKED_TEXT
 end
 
--- A tile as an attribute value: "grid,x,z".
-function TutorialRules.encodeTile(grid: number, x: number, z: number): string
-	return `{grid},{x},{z}`
+-- Valid cells as an attribute value: "grid,x,z,x,z,...".
+function TutorialRules.encodeTile(grid: number, cells: { { number } }): string
+	local parts = { tostring(grid) }
+	for _, cell in cells do
+		table.insert(parts, `{cell[1]},{cell[2]}`)
+	end
+	return table.concat(parts, ",")
 end
 
--- The tile in `attributes` (grid, x, z), or nil when the step has none.
-function TutorialRules.tileOf(attributes: { [string]: unknown }): (number?, number?, number?)
+-- The valid cells in `attributes`: their grid and cells ({ x, z }), or nil when the step has none.
+function TutorialRules.tileCells(attributes: { [string]: unknown }): (number?, { { number } })
 	local value = attributes[TutorialRules.ATTR.Tile]
 	if type(value) ~= "string" then
-		return nil, nil, nil
+		return nil, {}
 	end
 	local parts = string.split(value, ",")
-	local grid, x, z = tonumber(parts[1]), tonumber(parts[2]), tonumber(parts[3])
-	if not grid or not x or not z then
-		return nil, nil, nil
+	local grid = tonumber(parts[1])
+	local cells = {}
+	for i = 2, #parts - 1, 2 do
+		local x, z = tonumber(parts[i]), tonumber(parts[i + 1])
+		if x and z then
+			table.insert(cells, { x, z })
+		end
 	end
-	return grid, x, z
+	if not grid or #cells == 0 then
+		return nil, {}
+	end
+	return grid, cells
 end
 
--- Whether a `size` footprint at (x, z) on grid `grid` covers the step's tile (always without one).
+-- The first valid cell in `attributes` (grid, x, z), or nil when the step has none.
+function TutorialRules.tileOf(attributes: { [string]: unknown }): (number?, number?, number?)
+	local grid, cells = TutorialRules.tileCells(attributes)
+	if not grid then
+		return nil, nil, nil
+	end
+	return grid, cells[1][1], cells[1][2]
+end
+
+-- Whether a `size` footprint at (x, z) on grid `grid` covers one of the step's valid cells (always without any).
 function TutorialRules.onTile(
 	attributes: { [string]: unknown },
 	grid: number,
@@ -268,11 +298,18 @@ function TutorialRules.onTile(
 	z: number,
 	size: number
 ): boolean
-	local tileGrid, tileX, tileZ = TutorialRules.tileOf(attributes)
-	if not tileGrid or not tileX or not tileZ then
+	local tileGrid, cells = TutorialRules.tileCells(attributes)
+	if not tileGrid then
 		return true
+	elseif grid ~= tileGrid then
+		return false
 	end
-	return grid == tileGrid and tileX >= x and tileX < x + size and tileZ >= z and tileZ < z + size
+	for _, cell in cells do
+		if cell[1] >= x and cell[1] < x + size and cell[2] >= z and cell[2] < z + size then
+			return true
+		end
+	end
+	return false
 end
 
 -- An icon card's tokens as an attribute value ({ "Wet", "+", "Shock", "=", "Electrocuted" }).

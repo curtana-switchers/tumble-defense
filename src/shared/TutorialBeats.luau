@@ -1,7 +1,7 @@
 --!strict
 -- The tutorial match's beat script (TutorialRules has the step shape; TutorialService runs it). The Hook and Basics
--- are the storyboard's (docs/tutorial-storyboard.md; TutorialHook, Config.TUTORIAL_MATCH.hook and .basics); the
--- rest is provisional: the old tutorial's steps over Config.TUTORIAL_MATCH's 5 waves, without text, until the M7
+-- and Funnel are the storyboard's (docs/tutorial-storyboard.md; TutorialHook, Config.TUTORIAL_MATCH.hook, .basics
+-- and .funnel); the rest is provisional: the old tutorial's steps over Config.TUTORIAL_MATCH's 5 waves, without text, until the M7
 -- beat tasks rewrite each beat from the storyboard. Pure data.
 local Config = require(script.Parent.Config)
 local TutorialRules = require(script.Parent.TutorialRules)
@@ -26,6 +26,7 @@ end
 
 local STUCK = Config.TUTORIAL_MATCH.stuck.every
 local HOOK = Config.TUTORIAL_MATCH.hook
+local FUNNEL = Config.TUTORIAL_MATCH.funnel
 
 -- Wave `wave` fought, weapon only; anything stuck pops (Unstick).
 local function fight(id: string, wave: number): Step
@@ -123,30 +124,78 @@ TutorialBeats.BEATS = table.freeze({
 		},
 	},
 	{
+		-- The ghost Barricade line across the Short-cut sends the lane the long way; the player walks into the Hall,
+		-- along it and hops the Ledge gate to the ring on the Ledge. Wave 2's goblins come down the Ledge and stop
+		-- to fight them, and the Flail's knocks send them over the edge (slow motion and the pit card on the first
+		-- fall, before the lesson asks); then the Spring Pad, handed out, goes on its tile facing the drop and flings
+		-- wave 3 over it.
 		id = "Funnel",
 		steps = {
 			{
-				id = "Barricade",
+				id = "Line",
 				live = { "Barricade" },
 				form = "Barricade",
+				line = FUNNEL.line,
 				coins = 100,
-				check = { kind = "Placed", form = "Barricade" },
+				check = { kind = "Lined", form = "Barricade", spots = FUNNEL.line },
 				cue = { glyph = "Barricade", icon = "Barricade" },
 			},
-			ready("Ready2"),
-			fight("Wave2", 2),
 			{
-				-- The Spring Pad is handed out into slot 2 (no level pick: user 2026-11-13).
+				id = "HallDoor",
+				live = {},
+				check = { kind = "Near", spot = FUNNEL.door, spots = { FUNNEL.hall, FUNNEL.ring }, studs = FUNNEL.near },
+				cue = { glyph = "Move", spot = FUNNEL.door },
+			},
+			{
+				id = "HallWest",
+				live = {},
+				check = { kind = "Near", spot = FUNNEL.hall, spots = { FUNNEL.ring }, studs = FUNNEL.near },
+				cue = { glyph = "Move", spot = FUNNEL.hall },
+			},
+			{
+				-- The Ledge gate is in the way: hop it.
+				id = "Hop",
+				live = {},
+				check = { kind = "Near", spot = FUNNEL.ring, studs = FUNNEL.near },
+				cue = { glyph = "Jump", spot = FUNNEL.ring },
+			},
+			ready("Ready2"),
+			{
+				id = "Wave2",
+				live = { "Attack" },
+				setup = {
+					{ kind = "Brawl", count = FUNNEL.most },
+					{ kind = "Bend" },
+					{ kind = "PitWatch" },
+				} :: { TutorialRules.Call },
+				check = { kind = "Cleared", wave = 2 },
+				fallback = { kind = "Unstick" },
+				after = STUCK,
+				cleanup = { { kind = "Calm" }, { kind = "Unbend" } },
+				cue = { glyph = "Attack", spot = FUNNEL.ring },
+			},
+			{
+				-- The Spring Pad is handed out into slot 2 (no level pick: user 2026-11-13), its tile by the drop.
 				id = "PlaceSpring",
 				live = { "Place" },
 				form = "SpringPad",
+				tile = FUNNEL.spring,
+				face = FUNNEL.face,
 				coins = 250,
 				setup = { { kind = "Give", form = "SpringPad" } },
 				check = { kind = "Placed", form = "SpringPad" },
-				cue = { arrow = "TumblePit", glyph = "Place", icon = "Pit" },
+				cue = { glyph = "Place", icon = "Pit" },
 			},
 			ready("Ready3"),
-			fight("Wave3", 3),
+			{
+				id = "Wave3",
+				live = { "Attack" },
+				check = { kind = "Cleared", wave = 3 },
+				fallback = { kind = "Unstick" },
+				after = STUCK,
+				cleanup = { { kind = "PitStop" } },
+				cue = { glyph = "Attack" },
+			},
 		},
 	},
 	{

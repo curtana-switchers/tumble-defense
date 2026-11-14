@@ -392,6 +392,18 @@ function BuildRules.footprintCFrame(grid: Types.Grid, x: number, z: number, size
 		* CFrame.Angles(0, rotation * math.pi / 2, 0)
 end
 
+-- The quarter turns that face a `size` footprint at (x, z) on `grid` (its LookVector) nearest world way `face`.
+function BuildRules.facing(grid: Types.Grid, x: number, z: number, size: number, face: Vector3): number
+	local best, bestDot = 0, -math.huge
+	for turns = 0, 3 do
+		local dot = BuildRules.footprintCFrame(grid, x, z, size, turns).LookVector:Dot(face)
+		if dot > bestDot + 1e-3 then
+			best, bestDot = turns, dot
+		end
+	end
+	return best
+end
+
 -- The quarter turns `defense` is really placed at on `grid`: `rotation` for a form that `turns`, else one fixed
 -- orientation: on a wall its top (-Z, the way a head's brow points) as near straight up as the grid allows, so
 -- models stand upright; on floors and ceilings the grid's own.

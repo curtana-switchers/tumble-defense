@@ -277,10 +277,21 @@ local function watchGrids(state: Instance): { Types.Grid }
 	return grids
 end
 
+-- The build grids (set as BuildController starts).
+local publishedGrids: { Types.Grid } = {}
+
+-- The face middle of a `size` footprint at (x, z) on grid `index` (+Y off the surface; BuildRules.footprintCFrame),
+-- or nil while that grid isn't known (the tutorial's valid cells).
+function BuildController.footprintAt(index: number, x: number, z: number, size: number): CFrame?
+	local grid = publishedGrids[index]
+	return if grid then BuildRules.footprintCFrame(grid, x, z, size, 0) else nil
+end
+
 function BuildController.start()
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	local grids = watchGrids(ReplicatedStorage:WaitForChild(BuildRules.FOLDER))
+	publishedGrids = grids
 	local defenses = workspace:WaitForChild(BuildRules.DEFENSES_FOLDER)
 	local enemyFolder = ReplicatedStorage:WaitForChild(EnemyRules.FOLDER)
 	local field = EnemyRules.readField(enemyFolder:GetAttributes())
@@ -1411,6 +1422,11 @@ function BuildController.start()
 			start = nil
 		end
 
+		-- The tutorial's step may set the way its form faces (a Spring Pad toward the drop).
+		local face = player:GetAttribute(TutorialRules.ATTR.Face)
+		if typeof(face) == "Vector3" and stats.turns and not start then
+			rotation = BuildRules.facing(grid, x, z, stats.size, face)
+		end
 		local occupied = occupiedCells()
 		-- Free ones (a Barricade Bundle) cost nothing: count them as coins to spare.
 		local gifts = freeCount(id)
@@ -1479,6 +1495,17 @@ function BuildController.start()
 				for _, i in FlowField.cellsIn(walkGrid, { cframe = cframe, size = size }) do
 					table.insert(walkCells, i)
 				end
+			end
+		end
+		-- The tutorial takes a line only when all of it is on its valid cells (TutorialService's gate).
+		local offTile = false
+		for _, problem in problems do
+			offTile = offTile or problem == "NotTheTile"
+		end
+		if start and offTile then
+			fitting, firstProblem, walkCells = 0, "NotTheTile", {}
+			for k in pieces do
+				problems[k] = problems[k] or "NotTheTile" :: Types.PlaceProblem
 			end
 		end
 		local seals, breaks = false, false

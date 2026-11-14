@@ -94,17 +94,7 @@ end
 
 -- The quarter turns whose footprint looks most along `face` (any without one).
 local function facing(grid: Types.Grid, x: number, z: number, size: number, face: Vector3?): number
-	if not face then
-		return 0
-	end
-	local best, bestDot = 0, -math.huge
-	for turns = 0, 3 do
-		local dot = BuildRules.footprintCFrame(grid, x, z, size, turns).LookVector:Dot(face)
-		if dot > bestDot + 1e-3 then
-			best, bestDot = turns, dot
-		end
-	end
-	return best
+	return if face then BuildRules.facing(grid, x, z, size, face) else 0
 end
 
 -- Whether the hook is on (staged and not yet unstaged): wave 1 is its horde.
@@ -134,13 +124,11 @@ function TutorialHook.stage(player: Player)
 		end
 		table.insert(staged, defense)
 	end
-	local fromGrid, x1, z1 = TutorialSpots.tileOf(HOOK.barricade[1])
-	local toGrid, x2, z2 = TutorialSpots.tileOf(HOOK.barricade[2])
-	if not fromGrid or fromGrid ~= toGrid or not x1 or not z1 or not x2 or not z2 then
+	local fromGrid, cells, rotation = TutorialSpots.lineOf(HOOK.barricade[1], HOOK.barricade[2])
+	if not fromGrid or not cells or not rotation then
 		warn("[TutorialHook] the Barricade line's spots aren't on one grid")
 		return
 	end
-	local cells, rotation = BuildRules.line(x1, z1, x2, z2, Config.LINE_MAX)
 	RouteService.batch(function()
 		for _, cell in cells do
 			local defense = DefenseService.place(player, "Barricade", fromGrid, cell[1], cell[2], rotation, true)

@@ -15,7 +15,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Analytics = require(ServerScriptService.Common.Analytics)
+local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local PlayerService = require(script.Parent.PlayerService)
@@ -51,10 +53,12 @@ local done = false
 local enteredAt = 0
 local enteredServerAt = 0
 local memo: TutorialActions.Memo = {}
--- The current step's one valid tile, worked out from its spot as it comes up.
-local tileAt: { grid: number, x: number, z: number, cframe: CFrame }? = nil
+-- The current step's valid cells, worked out from its spot (or line) as it comes up; a line's drop out as they're
+-- built on (`refreshLine`). `cframe` is the first's face middle.
+local tileAt: { grid: number, cells: { { number } }, cframe: CFrame }? = nil
 -- One go through the funnel.
 local session = HttpService:GenerateGUID(false)
+local refreshLine: () -> boolean
 -- When (os.clock()) the lead player went away (RequestTutorial Away), nil while they're here.
 local awaySince: number? = nil
 -- Players whose Skip waits for their profile.
@@ -99,8 +103,10 @@ local function mirror(player: Player)
 	player:SetAttribute(ATTR.StepAt, if step then enteredServerAt else nil)
 	player:SetAttribute(ATTR.Live, if step then TutorialRules.encodeLive(step.live) else nil)
 	player:SetAttribute(ATTR.Form, if step then step.form else nil)
-	player:SetAttribute(ATTR.Tile, if tileAt then TutorialRules.encodeTile(tileAt.grid, tileAt.x, tileAt.z) else nil)
-	player:SetAttribute(ATTR.TileAt, if tileAt then tileAt.cframe else nil)
+	local tile = if tileAt and #tileAt.cells > 0 then tileAt else nil
+	player:SetAttribute(ATTR.Tile, if tile then TutorialRules.encodeTile(tile.grid, tile.cells) else nil)
+	player:SetAttribute(ATTR.TileAt, if tile then tile.cframe else nil)
+	player:SetAttribute(ATTR.Face, if step then step.face else nil)
 	PlayerService.setStill(player, step ~= nil and step.still == true)
 end
 
@@ -108,6 +114,32 @@ local function mirrorAll()
 	for _, player in match.players() do
 		mirror(player)
 	end
+end
+
+-- A line step's cells: the whole line from its spots, less those something stands on now. Returns whether they
+-- changed.
+function refreshLine(): boolean
+	local step = current()
+	local line = step and step.line
+	if not tileAt or not line then
+		return false
+	end
+	local _, cells = TutorialSpots.lineOf(line[1], line[2])
+	local open = {}
+	if cells then
+		for _, cell in cells do
+			if not DefenseService.at(tileAt.grid, cell[1], cell[2]) then
+				table.insert(open, cell)
+			end
+		end
+	end
+	local was = TutorialRules.encodeTile(tileAt.grid, tileAt.cells)
+	tileAt.cells = open
+	local grid = DefenseService.grids()[tileAt.grid]
+	tileAt.cframe = if grid and open[1]
+		then BuildRules.footprintCFrame(grid, open[1][1], open[1][2], 1, 0)
+		else CFrame.identity
+	return TutorialRules.encodeTile(tileAt.grid, open) ~= was
 end
 
 -- Brings up beat `beat`'s step `step`: its setup runs.
@@ -119,13 +151,24 @@ local function enter(player: Player, beat: number, step: number)
 	end
 	memo = {}
 	tileAt = nil
-	local tile = BEATS[beat].steps[step].tile
+	local now = BEATS[beat].steps[step]
+	local tile, line = now.tile, now.line
 	if tile then
-		local grid, x, z, cframe = TutorialSpots.tileOf(tile)
+		local size = if now.form and Config.DEFENSES[now.form] then Config.DEFENSES[now.form].size else 1
+		local grid, x, z, cframe = TutorialSpots.tileOf(tile, size)
 		if grid and x and z and cframe then
-			tileAt = { grid = grid, x = x, z = z, cframe = cframe }
+			-- A bigger form's footprint: its corner cell (any footprint covering it fits).
+			tileAt = { grid = grid, cells = { { x, z } }, cframe = cframe }
 		else
 			warn(`[TutorialService] no tile spot {tile} on a grid: placing anywhere`)
+		end
+	elseif line then
+		local grid, cells = TutorialSpots.lineOf(line[1], line[2])
+		if grid and cells then
+			tileAt = { grid = grid, cells = cells, cframe = CFrame.identity }
+			refreshLine()
+		else
+			warn(`[TutorialService] no line {line[1]}-{line[2]} on a grid: placing anywhere`)
 		end
 	end
 	if step == 1 then
@@ -178,6 +221,9 @@ local function update()
 		if short > 0 then
 			EconomyService.give(player, short, "Tutorial")
 		end
+		if refreshLine() then
+			mirrorAll()
+		end
 		if checked(player, step) then
 			leave(player)
 		else
@@ -216,19 +262,41 @@ function TutorialService.enabled(): boolean
 	return enabled
 end
 
--- Whether a placement (remote `name`, form `form`, then its grid and cells) covers the step's tile: a single one
--- (RequestPlaceDefense) by its footprint, a line (RequestPlaceLine) only as that one cell.
+-- Whether a placement (remote `name`, form `form`, then its grid and cells) fits the step's valid cells: a single
+-- one (RequestPlaceDefense) by its footprint, turned the step's `face` way when it has one; a line
+-- (RequestPlaceLine) only when every cell of it is a valid one.
 local function onTile(attributes: { [string]: unknown }, name: string, form: string, ...: unknown): boolean
 	local grid, x1, z1, x2, z2 = ...
 	if type(grid) ~= "number" or type(x1) ~= "number" or type(z1) ~= "number" then
 		return true
 	end
 	if name == "RequestPlaceLine" then
-		local tileGrid, tileX, tileZ = TutorialRules.tileOf(attributes)
-		return tileGrid == nil or (grid == tileGrid and x1 == tileX and z1 == tileZ and x2 == tileX and z2 == tileZ)
+		if type(x2) ~= "number" or type(z2) ~= "number" then
+			return true
+		end
+		-- Cells already built on are skipped by the placement anyway.
+		for _, cell in BuildRules.line(x1, z1, x2, z2, Config.LINE_MAX) do
+			if
+				not TutorialRules.onTile(attributes, grid, cell[1], cell[2], 1)
+				and not DefenseService.at(grid, cell[1], cell[2])
+			then
+				return false
+			end
+		end
+		return true
 	end
 	local stats = Config.DEFENSES[form]
-	return TutorialRules.onTile(attributes, grid, x1, z1, if stats then stats.size else 1)
+	local size = if stats then stats.size else 1
+	if not TutorialRules.onTile(attributes, grid, x1, z1, size) then
+		return false
+	end
+	-- RequestPlaceDefense's rotation follows the cell (`x2` here).
+	local face = attributes[ATTR.Face]
+	local gridAt = DefenseService.grids()[grid]
+	if typeof(face) == "Vector3" and stats and stats.turns and gridAt then
+		return x2 == BuildRules.facing(gridAt, x1, z1, size, face)
+	end
+	return true
 end
 
 -- RemoteService's gate: whether `player` may send remote `name` (first argument `first`) now. Outside the tutorial
@@ -269,14 +337,19 @@ function TutorialService.waveOf(wave: number): (Types.Wave, number, number)
 		local hook = Config.TUTORIAL_MATCH.hook
 		return hook.wave, toughness * hook.hp, toughness * hook.bossHp
 	end
-	return Config.TUTORIAL_MATCH.waves[wave] or {}, toughness, toughness
+	-- The funnel's wave 2: goblins that live through a knock (Config.TUTORIAL_MATCH.funnel.hp).
+	local hp = if wave == 2 then toughness * Config.TUTORIAL_MATCH.funnel.hp else toughness
+	return Config.TUTORIAL_MATCH.waves[wave] or {}, hp, toughness
 end
 
--- Wave `wave`'s walking pace (EnemyService.setPace): the hook's horde at the usual `pace`, the basics' wave 1 at
--- its own (Config.TUTORIAL_MATCH.basics.pace).
+-- Wave `wave`'s walking pace (EnemyService.setPace): the hook's horde at the usual `pace`, the basics' wave 1 and
+-- the funnel's wave 2 at their own (Config.TUTORIAL_MATCH.basics.pace, funnel.pace).
 function TutorialService.paceOf(wave: number): number
 	local tutorial = Config.TUTORIAL_MATCH
-	return if wave == 1 and not TutorialHook.running() then tutorial.basics.pace else tutorial.pace
+	if TutorialHook.running() then
+		return tutorial.pace
+	end
+	return if wave == 1 then tutorial.basics.pace elseif wave == 2 then tutorial.funnel.pace else tutorial.pace
 end
 
 -- Whether wave `wave`'s end brings the perk pick (Config.TUTORIAL_MATCH.perkWaves); else the next build comes.

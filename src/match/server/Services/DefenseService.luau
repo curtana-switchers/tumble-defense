@@ -1142,6 +1142,11 @@ function DefenseService.formsOf(player: Player): { Types.DefenseId }
 	return forms
 end
 
+-- The defense standing on cell (x, z) of grid `gridIndex`, or nil.
+function DefenseService.at(gridIndex: number, x: number, z: number): Model?
+	return occupied[BuildRules.cellKeys(gridIndex, x, z, 1)[1]]
+end
+
 -- What every placed defense cost, paid back in full, by the UserId it goes to (an Endless leg's end: the team takes
 -- its coins to the next map). Teammates who paid for upgrades get their share (BuildRules.refundShares); the rest
 -- goes to the owner.

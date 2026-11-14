@@ -5,7 +5,9 @@
 --   Config.TUTORIAL_MATCH.skipConfirm seconds), a second tap leaves the tutorial (RequestTutorial "Skip").
 -- - World arrow: a gold arrow bobs over the step's target (its tile, else its cue's map spot, else the first part
 --   tagged its cue's `arrow` in the arena); while the target is off screen an arrow on the screen's edge points the way.
--- - The single valid tile: a gold glow on the step's tile cell (ATTR.TileAt); BuildController refuses the rest.
+-- - The valid tiles: a gold glow on the step's tile (ATTR.TileAt, its form's size) or on each cell of its line
+--   (ATTR.Tile), with a ghost Barricade on each line cell; BuildController refuses the rest.
+-- - Ring: a gold disk on the cue's map spot (where to walk or stand).
 -- - Glyph: the cue's input (TutorialRules.Glyph) as keycaps or a mouse on PC (over the input's button when it has
 --   one, else low in the middle) and a tapping hand on its button on touch screens, with the cue's icon.
 -- - Icon card: ATTR.Card's icons and signs, popped up top middle for Config.TUTORIAL_MATCH.card seconds.
@@ -63,6 +65,15 @@ local TILE_INSET = 0.6
 local TILE_THICK = 0.08
 local TILE_LIFT = 0.42
 local TILE_PULSE = NumberRange.new(0.15, 0.6)
+-- A ghost line's Barricades (Step `line`): a block on each valid cell, inset this much (more than the glow, so no
+-- side is coplanar with it), from GHOST_FROM to GHOST_TO studs off the face, its transparency pulsing between these.
+local GHOST_INSET = 1
+local GHOST_FROM = 0.6
+local GHOST_TO = 3.6
+local GHOST_PULSE = NumberRange.new(0.55, 0.85)
+-- The ring on a cue's map spot (a walk's goal, where to stand): a flat disk this wide and thick, its middle TILE_LIFT
+-- off the ground.
+local RING = 7
 -- Glyphs, in panel pixels: a keycap, the hand and the cue icon; the hand's tap bob; spacing.
 local KEY = 40
 -- The mouse glyph's size and how fast its lit button pulses (radians a second).
@@ -297,6 +308,26 @@ function TutorialGuide.start()
 	glow.Material = Enum.Material.Neon
 	glow.Color = COLOR.Coin
 	glow.Size = Vector3.new(Config.GRID_CELL_SIZE - TILE_INSET, TILE_THICK, Config.GRID_CELL_SIZE - TILE_INSET)
+	-- A line's other cells' glows and every cell's ghost Barricade.
+	local cellFolder = Instance.new("Folder")
+	cellFolder.Name = "TutorialCells"
+	local function cellPart(name: string, size: Vector3, cframe: CFrame): BasePart
+		local piece = glow:Clone()
+		piece.Name = name
+		piece.Size = size
+		piece.CFrame = cframe
+		piece.Parent = cellFolder
+		return piece
+	end
+	-- The ring on a cue's spot.
+	local spotRing = Instance.new("Part")
+	spotRing.Name = "TutorialRing"
+	spotRing.Shape = Enum.PartType.Cylinder
+	spotRing.Anchored, spotRing.CanCollide, spotRing.CanQuery, spotRing.CanTouch = true, false, false, false
+	spotRing.CastShadow = false
+	spotRing.Material = Enum.Material.Neon
+	spotRing.Color = COLOR.Coin
+	spotRing.Size = Vector3.new(TILE_THICK, RING, RING)
 
 	-- The cue's glowing marker.
 	local mark = Instance.new("Highlight")
@@ -609,10 +640,37 @@ function TutorialGuide.start()
 		-- The tile glows and the arrow points at it; else at the cue's marker.
 		local tileAt = player:GetAttribute(ATTR.TileAt)
 		local height = 0
+		cellFolder:ClearAllChildren()
+		spotRing.Parent = nil
 		if typeof(tileAt) == "CFrame" then
+			local cell = Config.GRID_CELL_SIZE
+			-- One tile: its form's footprint; a line: one cell each.
+			local grid, cells = TutorialRules.tileCells(player:GetAttributes())
+			local form = if step and step.form then Config.DEFENSES[step.form] else nil
+			local size = if #cells == 1 and form then form.size else 1
+			glow.Size = Vector3.new(cell * size - TILE_INSET, TILE_THICK, cell * size - TILE_INSET)
 			glow.CFrame = tileAt * CFrame.new(0, TILE_LIFT, 0)
 			glow.Parent = workspace
 			target, height = glow, 0
+			local ghosts = step ~= nil and step.line ~= nil
+			for index, at in cells do
+				local face = if grid then BuildController.footprintAt(grid, at[1], at[2], 1) else nil
+				if not face then
+					continue
+				end
+				if index > 1 then
+					cellPart("Glow", glow.Size, face * CFrame.new(0, TILE_LIFT, 0))
+				end
+				if ghosts then
+					local tall = GHOST_TO - GHOST_FROM
+					cellPart(
+						"Ghost",
+						Vector3.new(cell - GHOST_INSET, tall, cell - GHOST_INSET),
+						face * CFrame.new(0, GHOST_FROM + tall / 2, 0)
+					)
+				end
+			end
+			cellFolder.Parent = workspace
 		else
 			glow.Parent = nil
 			local tag = if step and step.cue then step.cue.arrow else nil
@@ -620,6 +678,12 @@ function TutorialGuide.start()
 			target = nil
 			if spot then
 				target, height = spotOf(spot)
+				local marker = target
+				if marker and marker:IsA("BasePart") then
+					local ground = marker.Position - Vector3.new(0, marker.Size.Y / 2 - TILE_LIFT, 0)
+					spotRing.CFrame = CFrame.new(ground) * CFrame.Angles(0, 0, math.pi / 2)
+					spotRing.Parent = workspace
+				end
 			elseif tag then
 				target, height = markerOf(tag)
 			end
@@ -633,7 +697,7 @@ function TutorialGuide.start()
 		mark.Enabled = marked ~= nil
 		buildGlyph(step and step.cue)
 	end
-	for _, name in { ATTR.Step, ATTR.TileAt, ATTR.Form } do
+	for _, name in { ATTR.Step, ATTR.Tile, ATTR.TileAt, ATTR.Form } do
 		player:GetAttributeChangedSignal(name):Connect(refresh)
 	end
 	Ui.onLayout(function()
@@ -780,14 +844,14 @@ function TutorialGuide.start()
 			and root ~= nil
 			and current ~= nil
 			and current.cue ~= nil
-			and current.cue.glyph == "Move"
+			and (current.cue.glyph == "Move" or current.cue.glyph == "Jump")
 			and not CameraController.isAnyMenuOpen()
 		if not show or not way or not root or not root:IsA("BasePart") then
 			chevronFolder.Parent = nil
 			return
 		end
 		chevronFolder.Parent = workspace
-		groundParams.FilterDescendantsInstances = { character :: any, chevronFolder, glow }
+		groundParams.FilterDescendantsInstances = { character :: any, chevronFolder, glow, cellFolder, spotRing }
 		for index, pair in chevronBars do
 			local along = CHEVRON.at[index]
 			local near = along <= distance - CHEVRON.stop
@@ -866,6 +930,15 @@ function TutorialGuide.start()
 		local pulse = (math.sin(clock * speed) + 1) / 2
 		if glow.Parent then
 			glow.Transparency = TILE_PULSE.Min + (TILE_PULSE.Max - TILE_PULSE.Min) * pulse
+			for _, piece in cellFolder:GetChildren() do
+				if piece:IsA("BasePart") then
+					local range = if piece.Name == "Ghost" then GHOST_PULSE else TILE_PULSE
+					piece.Transparency = range.Min + (range.Max - range.Min) * pulse
+				end
+			end
+		end
+		if spotRing.Parent then
+			spotRing.Transparency = TILE_PULSE.Min + (TILE_PULSE.Max - TILE_PULSE.Min) * pulse
 		end
 		if mark.Enabled then
 			mark.FillTransparency = MARK_FILL.Min + (MARK_FILL.Max - MARK_FILL.Min) * pulse

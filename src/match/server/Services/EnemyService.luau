@@ -294,6 +294,10 @@ local damageListener: ((instance: Folder, dealt: number, credit: Types.Credit?) 
 local spawnListener: ((kind: Types.EnemyKind) -> ())?
 local statusListener: ((credit: Types.Credit, status: Types.StatusId) -> ())?
 local juggleListener: ((coins: number) -> ())?
+-- Told each enemy a knock sends into a Tumble Pit, as it starts to fall (the tutorial's first fall).
+local pitListener: ((instance: Folder, credit: Types.Credit?) -> ())? = nil
+-- Bends a knock's velocity before it's used (the tutorial: the Flail's knocks by the drop go over it), or nil.
+local knockBend: ((position: Vector3, velocity: Vector3, credit: Types.Credit?) -> Vector3)? = nil
 local bossDownListener: ((instance: Folder, kind: Types.EnemyKind, spawn: number?, position: Vector3) -> ())?
 local arrows: { Arrow } = {}
 -- Arrows and archers' sight lines stop at the arena and placed defenses (set each frame in `start`).
@@ -2127,6 +2131,9 @@ function EnemyService.knock(
 		refresh(instance, enemy, time)
 		return true
 	end
+	if knockBend then
+		velocity = knockBend((locate(enemy, time)), velocity, credit)
+	end
 	local sideways = Vector3.new(velocity.X, 0, velocity.Z)
 	if sideways.Magnitude > 0 then
 		sideways *= StatusRules.resist(enemy.cc, "Knockback", time, enemy.stats.ccResist)
@@ -2157,7 +2164,20 @@ function EnemyService.knock(
 	-- A stunned or stopped enemy (speed 0) still walks back, at its unstunned speed, rather than snapping to the path.
 	local speed = if enemy.speed > 0 then enemy.speed else enemy.stats.speed * enemy.auraSpeed
 	launch(instance, enemy, { origin = origin, velocity = scaled, at = time, rejoinMax = rejoinMax, speed = speed })
+	if pitListener and enemy.plan and enemy.plan.pitted then
+		pitListener(instance, credit)
+	end
 	return true
+end
+
+-- Sets the one listener told each enemy a knock sends into a Tumble Pit, as it starts to fall (nil: none).
+function EnemyService.onPitted(listener: ((instance: Folder, credit: Types.Credit?) -> ())?)
+	pitListener = listener
+end
+
+-- Sets the one bend every knock's velocity goes through first, given where the enemy stands (nil: none).
+function EnemyService.setKnockBend(bend: ((position: Vector3, velocity: Vector3, credit: Types.Credit?) -> Vector3)?)
+	knockBend = bend
 end
 
 -- Takes `instance` away without a defeat (the test range swapping a lane's dummy).

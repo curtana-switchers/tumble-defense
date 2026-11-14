@@ -50,7 +50,6 @@ Rebuild the tutorial match (DESIGN: Saved progression, Tutorial match). Goals fr
 
 Decided 2026-11-13 (user): a new code-built map, Tinker's Keep as a small flying island laid out for the beats (lanes sized as usual, roomy everywhere else); a rewrite as a beat script (the old TutorialRules/TutorialService/TutorialGuide go); a playable hook with one live button; the level pick pairs below.
 
-- [ ] Funnel and knock beat: a ghost Barricade line, the checkpoint gate, goblins walking the pit's edge knocked in by the Flail before the lesson asks, the Spring Pad handed out (`Give`) and placed by the pit.
 - [ ] Kill box beat: the Storm Cloud and Lightning Spire handed out and placed on ceiling and wall over the funnel, the reaction in slow motion, a perk card.
 - [ ] Counters beat: an Ogre shrugging off knocks, the Stone Crusher handed out, the shop; a Glider grounded by a hit; armored enemies, the Rust Gargoyle handed out and rust. Consider teaching a weapon swap here (user 2026-11-13; Unarmed is the other starter weapon).
 - [ ] Boss and win beat: a boss wave on the full kill box, the win, the emblem built up and shown.

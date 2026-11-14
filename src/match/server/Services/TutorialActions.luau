@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
 local EnemyService = require(script.Parent.EnemyService)
@@ -46,6 +47,11 @@ local match: Match
 -- The Lure following the player through the basics' fight (Brawl), and what moves it.
 local brawl: Types.Lure? = nil
 local brawlLoop: RBXScriptConnection? = nil
+-- The first knock into a pit gets slow motion and its card, once a match, while `pitWatch` is on (PitWatch).
+local pitWatch = false
+local pitShown = false
+-- The funnel's pit card: a knock, into the pit, pays coins.
+local PIT_CARD = TutorialRules.encodeCard({ "Knockback", "→", "Pit", "=", "Coin" })
 -- Where a Lure waits while its player has no body: far below everything, so no enemy is held by it.
 local NOWHERE = Vector3.new(0, -10000, 0)
 -- Studs past the Brawl Lure's stop distance an enemy still counts as standing at the player (an attack's reach).
@@ -97,13 +103,37 @@ TutorialActions.checks = {
 		memo.origin = origin
 		return (position - origin).Magnitude >= (call.studs or 0)
 	end,
-	-- Within `studs` (flat) of map spot `spot`; passes on a map without it.
+	-- Within `studs` (flat) of map spot `spot`, or of any of `spots` (further along the walk); passes on a map
+	-- without `spot`.
 	Near = function(player, call)
+		local further: { string } = call.spots or {}
+		for _, name in further do
+			local gap = spotGap(player, name)
+			if gap and gap <= (call.studs or 0) then
+				return true
+			end
+		end
 		local gap = spotGap(player, call.spot)
 		if gap == nil then
 			return TutorialSpots.spot(call.spot or "") == nil
 		end
 		return gap <= (call.studs or 0)
+	end,
+	-- Every cell of the line between map spots `spots[1]` and `spots[2]` holds form `form`; passes on a map without
+	-- the line.
+	Lined = function(_player, call)
+		local spots = call.spots or {}
+		local grid, cells = TutorialSpots.lineOf(spots[1] or "", spots[2] or "")
+		if not grid or not cells then
+			return true
+		end
+		for _, cell in cells do
+			local defense = DefenseService.at(grid, cell[1], cell[2])
+			if not defense or defense:GetAttribute(BuildRules.ATTR.Defense) ~= call.form then
+				return false
+			end
+		end
+		return true
 	end,
 	-- Placed form `form`.
 	Placed = function(player, call)
@@ -167,9 +197,10 @@ TutorialActions.runs = {
 			LoadoutService.give(player, call.form)
 		end
 	end,
-	-- Through the basics' fight enemies stop and fight `player` once they're in reach (a Lure that follows them),
-	-- so the punch lesson has a target; Calm ends it.
-	Brawl = function(player)
+	-- Through a fight enemies stop and fight `player` once they're in reach (a Lure that follows them), at most
+	-- `count` at a time (Config.TUTORIAL_MATCH.basics.brawl's `most` by default), so the punch lesson has a target;
+	-- Calm ends it.
+	Brawl = function(player, call)
 		calm()
 		local settings = Config.TUTORIAL_MATCH.basics.brawl
 		local held: Types.Lure = {
@@ -196,11 +227,39 @@ TutorialActions.runs = {
 					standing += 1
 				end
 			end
-			held.stops = standing < settings.most
+			held.stops = standing < (call.count or settings.most)
 		end)
 	end,
 	Calm = function()
 		calm()
+	end,
+	-- The first knock into a pit from now on gets slow motion and the pit card (once a match); PitStop ends it.
+	PitWatch = function()
+		pitWatch = true
+	end,
+	PitStop = function()
+		pitWatch = false
+	end,
+	-- The funnel's trick (Config.TUTORIAL_MATCH.funnel.bend): a weapon's knocks on enemies by the ring go over the
+	-- drop's edge; Unbend ends it.
+	Bend = function()
+		local funnel = Config.TUTORIAL_MATCH.funnel
+		local bend = funnel.bend
+		EnemyService.setKnockBend(function(position, velocity, credit)
+			local ring = TutorialSpots.spot(funnel.ring)
+			if not credit or not Config.WEAPONS[credit.form] or not ring then
+				return velocity
+			end
+			local offset = position - ring.Position
+			if Vector3.new(offset.X, 0, offset.Z).Magnitude > bend.reach then
+				return velocity
+			end
+			local flat = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+			return bend.toward.Unit * math.max(flat, bend.speed) + Vector3.new(0, velocity.Y, 0)
+		end)
+	end,
+	Unbend = function()
+		EnemyService.setKnockBend(nil)
 	end,
 	-- A fight's safety net, every Config.TUTORIAL_MATCH.stuck.every seconds: an enemy that hasn't moved since the
 	-- last check and stands farther than `reach` from every player is stuck (wedged somewhere), so it's defeated (its
@@ -287,6 +346,18 @@ end
 function TutorialActions.start(given: Match)
 	match = given
 	TutorialHook.start(given)
+	EnemyService.onPitted(function()
+		if not pitWatch or pitShown then
+			return
+		end
+		pitShown = true
+		local slow = Config.TUTORIAL_MATCH.slow
+		MatchClock.slow(slow.scale, slow.seconds)
+		for _, player in match.players() do
+			player:SetAttribute(TutorialRules.ATTR.Card, PIT_CARD)
+			player:SetAttribute(TutorialRules.ATTR.CardAt, workspace:GetServerTimeNow())
+		end
+	end)
 end
 
 return TutorialActions

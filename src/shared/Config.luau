@@ -3080,14 +3080,36 @@ Config.TUTORIAL_MATCH = table.freeze({
 	-- (not the tutorial's quick one), so the Arrow Tower gets its shots in and goblins are easy to hit.
 	-- Wave 1 passes only once the player has also attacked `attacks` times in it (user 2026-11-13).
 	basics = { near = 8, pace = 0.8, attacks = 3, brawl = { radius = 0, reach = -0.3, most = 2 } },
+	-- Funnel and knock (storyboard beat 3): the ghost Barricade line across the Short-cut (`line`, two map spots),
+	-- then a walk into the Hall (`door`), to its west end (`hall`) and on over the Ledge gate to the `ring` (each within
+	-- `near` studs, flat). Wave 2 walks at `pace`, and its goblins stop to fight the player, `most` at a time; the
+	-- Flail's knocks on an enemy within `bend.reach` studs of the ring go `bend.toward` (the drop) at `bend.speed`
+	-- studs/s at least, so the first punches send goblins over the edge (the trick, before the lesson asks). The
+	-- Spring Pad's tile is `spring`, facing `face` (the drop). Wave 2's HP x `hp`, so a Flail hit knocks a goblin
+	-- before it kills one (a dead one isn't knocked).
+	funnel = {
+		line = { "CutWest", "CutEast" },
+		door = "HallDoor",
+		hall = "HallWest",
+		ring = "Ring",
+		near = 5,
+		pace = 0.8,
+		hp = 2.5,
+		most = 3,
+		bend = { reach = 14, toward = Vector3.new(-1, 0, 0), speed = 40 },
+		spring = "PadNorth",
+		face = Vector3.new(-1, 0, 0),
+	},
 	waves = {
 		-- Basics: 6 goblins down the Short-cut past the Arrow Tower.
 		{ { kind = "Goblin", count = 6, interval = 1 } },
+		-- Funnel: 8 goblins down the Ledge to the player, who knocks them over the edge.
+		{ { kind = "Goblin", count = 8, interval = 1.2 } },
+		-- 8 goblins and 2 orcs over the Spring Pad.
 		{
-			{ kind = "Goblin", count = 4, interval = 1 },
-			{ kind = "Orc", count = 1, interval = 0, delay = 2 },
+			{ kind = "Goblin", count = 8, interval = 0.9 },
+			{ kind = "Orc", count = 2, interval = 1.5, delay = 3 },
 		},
-		{ { kind = "Goblin", count = 6, interval = 0.8 } },
 		{
 			{ kind = "Goblin", count = 5, interval = 0.8 },
 			{ kind = "Orc", count = 2, interval = 1, delay = 2 },
