@@ -70,10 +70,28 @@ local function buildWeapon(id: string, skin: string?): Model?
 	local model = Instance.new("Model")
 	local tilt = CFrame.Angles(WEAPON_TILT, 0, 0)
 	handle.CFrame = tilt
+	-- Each part where its weld holds it to its Part0, once that part is placed: welds chain (the Flail's spikes on
+	-- its ball, not its handle).
+	local placed: { [BasePart]: true } = { [handle] = true }
+	local waiting: { { part: BasePart, weld: Weld } } = {}
 	for _, part in tool:GetDescendants() do
 		local weld = part:FindFirstChild("Weld")
-		if part:IsA("BasePart") and weld and weld:IsA("Weld") then
-			part.CFrame = tilt * weld.C0 * weld.C1:Inverse()
+		if part:IsA("BasePart") and weld and weld:IsA("Weld") and weld.Part0 then
+			table.insert(waiting, { part = part, weld = weld })
+		end
+	end
+	local progress = true
+	while #waiting > 0 and progress do
+		progress = false
+		for i = #waiting, 1, -1 do
+			local entry = waiting[i]
+			local base = entry.weld.Part0 :: BasePart
+			if placed[base] then
+				entry.part.CFrame = base.CFrame * entry.weld.C0 * entry.weld.C1:Inverse()
+				placed[entry.part] = true
+				table.remove(waiting, i)
+				progress = true
+			end
 		end
 	end
 	for _, child in tool:GetChildren() do

@@ -1,9 +1,10 @@
 --!strict
 -- The tutorial match's beat runner, its shared rules (M7; storyboard: docs/tutorial-storyboard.md). The match is
 -- solo, so the runner (TutorialService) plays one script for the whole match: beats (TutorialBeats) of steps, in
--- order. Each step teaches one forced action: `setup` calls run as it starts, its `check` passes it (at once when
--- the player already did it: a replay), `fallback` runs once it has been up Config.TUTORIAL_MATCH.fallback seconds
--- (the game does the action for the player; plain passing without one), `cleanup` as it ends. Only the inputs in
+-- order. Each step teaches one forced action: `setup` calls run as it starts, only its `check` passes it (at once
+-- when the player already did it: a replay; the tutorial waits for the player, user 2026-11-13), `cleanup` runs as
+-- it ends. A `fallback` is a safety net for what the player can't fix (a stuck troll or enemy), run every `after`
+-- seconds while the step is up. Only the inputs in
 -- its `live` work (RemoteService's gate on the server, greyed out on the client); movement too unless `still`.
 -- The Core never drops under Config.TUTORIAL_MATCH.coreFloor of its HP, except in a `mayLose` step (the hook's
 -- scripted loss). Calls are data: a handler kind (TutorialActions on the server) and its arguments. Pure data and
@@ -72,14 +73,11 @@ export type Step = {
 	coins: number?,
 	setup: { Call }?,
 	check: Call,
-	-- Run at the fallback time (`after` seconds, Config.TUTORIAL_MATCH.fallback by default), then the step passes;
-	-- nil: it just passes. On a `wait` step it runs every `after` seconds instead and the step keeps waiting: a
-	-- safety net (a stuck troll or enemy, a perk never picked) so no step waits forever. The clock stops while the
+	-- A safety net, run every `after` seconds while the step is up (it never passes the step; never the player's own
+	-- action: user 2026-11-13, the tutorial waits for them): a stuck troll or enemy. The clock stops while the
 	-- player is away (the Roblox menu open or the window unfocused: RequestTutorial Away/Back).
 	fallback: Call?,
 	after: number?,
-	-- The step waits for the match (a wave being fought) instead of passing at the fallback time.
-	wait: boolean?,
 	cleanup: { Call }?,
 	-- The Core may fall: the hook's scripted loss (check CoreFell), else the runner goes back to the wave's Ready
 	-- step before it (`readyBefore`), as MatchService retries the wave from its build phase.
@@ -280,8 +278,8 @@ function TutorialRules.problem(beats: { Beat }): string?
 					return `step {step.id}: unknown input {action}`
 				end
 			end
-			if step.after and not step.fallback then
-				return `step {step.id}: an \`after\` without a fallback`
+			if (step.after == nil) ~= (step.fallback == nil) then
+				return `step {step.id}: a fallback needs an \`after\` and an \`after\` a fallback`
 			end
 		end
 	end

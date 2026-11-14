@@ -409,6 +409,10 @@ function TutorialGuide.start()
 			keys = { tostring(slot) }
 			glyphButton = `Slot{slot}`
 		end
+		-- On touch the cue's icon stacks over the hand, so the glyph's anchor (its bottom middle) is the fingertip,
+		-- on the button's middle (playtest 2026-11-13: a row put the hand half the icon's width off it).
+		row.FillDirection = if touch then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
+		row.HorizontalAlignment = Enum.HorizontalAlignment.Center
 		if touch then
 			emoji("👇", HAND, 1)
 		elseif spec.mouse then
@@ -421,7 +425,7 @@ function TutorialGuide.start()
 		if cue and cue.icon and Icons.has(cue.icon) then
 			local holder = Instance.new("Frame")
 			holder.Name = "CueIcon"
-			holder.LayoutOrder = 100
+			holder.LayoutOrder = if touch then 0 else 100
 			holder.BackgroundTransparency = 1
 			holder.Size = UDim2.fromOffset(GLYPH_ICON, GLYPH_ICON)
 			holder.Parent = glyph

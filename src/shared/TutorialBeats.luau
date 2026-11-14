@@ -8,7 +8,7 @@ local TutorialRules = require(script.Parent.TutorialRules)
 
 type Step = TutorialRules.Step
 
--- Ready up: live with `extra`, done for the player at the fallback time.
+-- Ready up: live with `extra`; waits for the player to press Ready.
 local function ready(id: string, extra: { TutorialRules.Action }?): Step
 	local live: { TutorialRules.Action } = { "Ready" }
 	if extra then
@@ -20,12 +20,11 @@ local function ready(id: string, extra: { TutorialRules.Action }?): Step
 		id = id,
 		live = live,
 		check = { kind = "Ready" },
-		fallback = { kind = "Ready" },
 		cue = { glyph = "Ready" },
 	}
 end
 
-local STUCK = Config.TUTORIAL_MATCH.stuck
+local STUCK = Config.TUTORIAL_MATCH.stuck.every
 local HOOK = Config.TUTORIAL_MATCH.hook
 
 -- Wave `wave` fought, weapon only; anything stuck pops (Unstick).
@@ -36,7 +35,6 @@ local function fight(id: string, wave: number): Step
 		check = { kind = "Cleared", wave = wave },
 		fallback = { kind = "Unstick" },
 		after = STUCK,
-		wait = true,
 		cue = { glyph = "Attack" },
 	}
 end
@@ -47,9 +45,6 @@ local function perk(id: string, wave: number): Step
 		id = id,
 		live = { "Perk" },
 		check = { kind = "Building", wave = wave + 1 },
-		fallback = { kind = "PickPerk" },
-		after = STUCK,
-		wait = true,
 		cue = { glyph = "Perk" },
 	}
 end
@@ -70,7 +65,6 @@ TutorialBeats.BEATS = table.freeze({
 				check = { kind = "HordeDown" },
 				fallback = { kind = "ForceTroll" },
 				after = HOOK.watchdog,
-				wait = true,
 				cue = { glyph = "Attack" },
 			},
 			{
@@ -81,7 +75,6 @@ TutorialBeats.BEATS = table.freeze({
 				check = { kind = "CoreFell" },
 				fallback = { kind = "FallNow" },
 				after = HOOK.fallWatchdog,
-				wait = true,
 			},
 			{
 				id = "Rewind",
@@ -89,7 +82,6 @@ TutorialBeats.BEATS = table.freeze({
 				still = true,
 				setup = { { kind = "Rewind" } },
 				check = { kind = "Elapsed", seconds = HOOK.rewind },
-				wait = true,
 				cleanup = { { kind = "Unstage" } },
 			},
 		},
@@ -105,7 +97,6 @@ TutorialBeats.BEATS = table.freeze({
 				live = {},
 				tile = "Mouth",
 				check = { kind = "Near", spot = "Mouth", studs = Config.TUTORIAL_MATCH.basics.near },
-				fallback = { kind = "Walk", spot = "Mouth" },
 				cue = { glyph = "Move", glow = "Core" },
 			},
 			{
@@ -115,7 +106,6 @@ TutorialBeats.BEATS = table.freeze({
 				tile = "Mouth",
 				coins = 300,
 				check = { kind = "Placed", form = "ArrowTower" },
-				fallback = { kind = "PlaceAt", form = "ArrowTower", spot = "Mouth" },
 				cue = { glyph = "Place", icon = "Place" },
 			},
 			ready("Ready1"),
@@ -127,7 +117,6 @@ TutorialBeats.BEATS = table.freeze({
 				check = { kind = "Cleared", wave = 1 },
 				fallback = { kind = "Unstick" },
 				after = STUCK,
-				wait = true,
 				cleanup = { { kind = "Calm" } },
 				cue = { glyph = "Attack", spot = "Brawl" },
 			},

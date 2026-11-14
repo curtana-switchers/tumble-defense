@@ -12,7 +12,6 @@ local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local LoadoutService = require(script.Parent.LoadoutService)
 local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
-local PerkService = require(script.Parent.PerkService)
 local PlayerService = require(script.Parent.PlayerService)
 local RouteService = require(script.Parent.RouteService)
 local TutorialHook = require(script.Parent.TutorialHook)
@@ -28,9 +27,9 @@ export type Memo = {
 	origin: Vector3?,
 	-- When the step's check first ran (os.clock()).
 	since: number?,
-	-- A waiting step's fallback: when it last ran (os.clock(); TutorialService), and the enemies left then (Unstick).
+	-- A step's safety net: when it last ran (os.clock(); TutorialService), and each enemy's place then (Unstick).
 	ranAt: number?,
-	left: number?,
+	spots: { [Folder]: Vector3 }?,
 }
 
 type Call = TutorialRules.Call
@@ -160,36 +159,6 @@ TutorialActions.runs = {
 			LoadoutService.give(player, call.form)
 		end
 	end,
-	Ready = function(player)
-		match.setReady(player)
-	end,
-	-- Walks `player` to map spot `spot` for them: stood Config.TUTORIAL_MATCH.basics.walkBack studs short of it, on
-	-- the side they came from, facing it.
-	Walk = function(player, call)
-		local spot = if call.spot then TutorialSpots.spot(call.spot) else nil
-		local position = PlayerService.position(player)
-		if not spot or not position then
-			return
-		end
-		local away = Vector3.new(position.X - spot.Position.X, 0, position.Z - spot.Position.Z)
-		local back = Config.TUTORIAL_MATCH.basics.walkBack
-		local at = spot.Position
-			+ (if away.Magnitude > 0.1 then away.Unit * back else Vector3.new(0, 0, back))
-			+ Vector3.new(0, 3, 0)
-		PlayerService.teleport(player, CFrame.lookAt(at, Vector3.new(spot.Position.X, at.Y, spot.Position.Z)))
-	end,
-	-- Places form `form` on map spot `spot` for them, free (unless they placed one).
-	PlaceAt = function(player, call)
-		local form = call.form
-		if not form or not call.spot or placed(player, form) then
-			return
-		end
-		local size = Config.DEFENSES[form].size
-		local grid, x, z = TutorialSpots.tileOf(call.spot, size)
-		if grid and x and z then
-			DefenseService.place(player, form, grid, x, z, 0, true)
-		end
-	end,
 	-- Through the basics' fight enemies stop and fight `player` once they're in reach (a Lure that follows them),
 	-- so the punch lesson has a target; Calm ends it.
 	Brawl = function(player)
@@ -225,23 +194,36 @@ TutorialActions.runs = {
 	Calm = function()
 		calm()
 	end,
-	-- A fight's safety net, every Config.TUTORIAL_MATCH.stuck seconds: when the enemies left are the same as last
-	-- time, something is stuck, so what's left of the wave is defeated (its coins paid as usual).
+	-- A fight's safety net, every Config.TUTORIAL_MATCH.stuck.every seconds: an enemy that hasn't moved since the
+	-- last check and stands farther than `reach` from every player is stuck (wedged somewhere), so it's defeated (its
+	-- coins paid as usual). Enemies stopped to fight the player wait for them (the tutorial waits for the player).
 	Unstick = function(_player, _call, memo)
-		local left = match.enemiesLeft()
-		if match.phase() == "Combat" and left > 0 and memo.left == left then
-			warn(`[TutorialActions] {left} enemies stuck on wave {match.wave()}: popping them`)
-			for _, body in EnemyService.snapshot() do
+		local stuck = Config.TUTORIAL_MATCH.stuck
+		local spots: { [Folder]: Vector3 } = memo.spots or {}
+		local now: { [Folder]: Vector3 } = {}
+		local players = {}
+		for _, player in match.players() do
+			local position = PlayerService.position(player)
+			if position then
+				table.insert(players, position)
+			end
+		end
+		for _, body in EnemyService.snapshot() do
+			local was = spots[body.instance]
+			now[body.instance] = body.position
+			if match.phase() ~= "Combat" or not was or (body.position - was).Magnitude > stuck.moved then
+				continue
+			end
+			local near = false
+			for _, position in players do
+				near = near or (body.position - position).Magnitude <= stuck.reach
+			end
+			if not near then
+				warn(`[TutorialActions] an enemy stuck at {body.position} on wave {match.wave()}: popping it`)
 				EnemyService.damage(body.instance, STUCK_DAMAGE, "Physical", true, nil)
 			end
 		end
-		memo.left = left
-	end,
-	-- A perk step's safety net: a random card picked for the player (PerkService.autoPick; none once picked).
-	PickPerk = function(player)
-		if match.phase() == "Perk" then
-			PerkService.autoPick({ player })
-		end
+		memo.spots = now
 	end,
 	-- The hook's safety nets (TutorialHook): the slams forced, and the Core dropped.
 	ForceTroll = function()

@@ -3,10 +3,9 @@
 -- TutorialActions). The match is solo, so one script runs for the whole match, checked against its first player
 -- and mirrored on every player's attributes (TutorialRules.ATTR) for TutorialGuide. Each step: its setup runs and it
 -- comes up; while it's up its coins are topped up and only its live inputs work (`allows`, RemoteService's gate;
--- movement too unless `still`); its check passes it (at once when already done: a replay), else its fallback runs
--- at its `after` seconds (Config.TUTORIAL_MATCH.fallback by default) and it passes; a `wait` step runs its fallback
--- every `after` seconds instead and keeps waiting (the safety nets: no step waits forever). Fallback clocks stop
--- while the player is away (RequestTutorial Away/Back). Its cleanup runs as it ends. Each beat is a step of the
+-- movement too unless `still`); only its check passes it (at once when already done: a replay): the tutorial waits
+-- for the player (user 2026-11-13). Its fallback, a safety net for what the player can't fix, runs every `after`
+-- seconds while it's up; its clock stops while the player is away (RequestTutorial Away/Back). Its cleanup runs as it ends. Each beat is a step of the
 -- "Tutorial" funnel (Analytics). The Core never drops under `coreFloor` outside a `mayLose` step; a fall there
 -- outside the hook goes back to the wave's Ready step (TutorialRules.readyBefore). Finishing or RequestTutorial
 -- "Skip" marks the tutorial done (TutorialFlag; a Skip before the profile loads waits for it); Skip also banks level
@@ -179,26 +178,16 @@ local function update()
 		if short > 0 then
 			EconomyService.give(player, short, "Tutorial")
 		end
-		local after = step.after or Config.TUTORIAL_MATCH.fallback
 		if checked(player, step) then
 			leave(player)
-		elseif awaySince then
-			return
-		elseif step.wait then
-			-- The safety net: the fallback again every `after` seconds while the step waits.
-			if step.fallback and os.clock() - (memo.ranAt or enteredAt) >= after then
+		else
+			-- The safety net, every `after` seconds while the step is up and the player is here.
+			local after = step.after
+			if step.fallback and after and not awaySince and os.clock() - (memo.ranAt or enteredAt) >= after then
 				memo.ranAt = os.clock()
 				Analytics.event(player, "TutorialFallback", beatAt or 0, { step.id })
 				runAll(player, { step.fallback })
 			end
-			return
-		elseif os.clock() - enteredAt >= after then
-			Analytics.event(player, "TutorialFallback", beatAt or 0, { step.id })
-			if step.fallback then
-				runAll(player, { step.fallback })
-			end
-			leave(player)
-		else
 			return
 		end
 	end

@@ -8,7 +8,7 @@ The rebuilt tutorial on the new Tinker's Keep island, beat by beat. Goals: [ROAD
 
 **Rules for every beat**
 - One forced action at a time; every other input is locked (the HUD greys it out). Movement and camera stay free except in the hook.
-- Cue order on a miss: after 6 s idle the cue grows (glyph bounces, arrow pulses, the camera nudges toward it); after 20 s the game does the action for the player, glyph still showing, and moves on. Nobody gets stuck.
+- Cue order on a miss: after 6 s idle the cue grows (glyph bounces, arrow pulses, the camera nudges toward it). The tutorial then waits for the player (0.7.9.4, user 2026-11-13: it never does an action for them; only Skip ends it early); safety nets only for what the player can't fix (a stuck troll or enemy).
 - The Core never drops below 30% outside the hook. A combat lesson that misses (no goblin punched into the pit) just passes; a later beat teaches it again by trap.
 - Slow motion (enemies, effects, sound) only on the marked moments, about 1.5 s each.
 - An icon card is a card of icons from the Codex's icon language (e.g. `[Wet] + [Shock] = [Electrocuted]`), held 2-3 s, no words.
@@ -33,7 +33,7 @@ The rebuilt tutorial on the new Tinker's Keep island, beat by beat. Goals: [ROAD
 - **Coins:** each poof drops coins that fly into the coin counter, which pulses with `+`.
 - **Miss:** cue escalation; goblins that reach the Core hit it (it can't drop under 30%).
 - Unarmed stays as it is (jab, cross, sweep kick; user 2026-11-13: kicks only isn't needed).
-- **Built (0.7.7.0):** Walk (the Core pulses gold, the tile glows with the arrow on it, WASD glyph; passes within 8 studs, else stood 6 studs short of it at 20 s), Tower (placed for the player at 20 s), Ready, wave 1. Wave 1 walks at x0.8 (not the tutorial's x1.5, where goblins ran the lane in 7 s past the tower); the arrow points into the lane between the tower and the Core (the Brawl spot), and goblins stop at the player once in their reach, 2 at a time (the rest walk on). Coins fly from each pop into the purse, which pulses. No perk pick until wave 4.
+- **Built (0.7.7.0):** Walk (the Core pulses gold, the tile glows with the arrow on it, WASD glyph; passes within 8 studs), Tower, Ready, wave 1. Wave 1 walks at x0.8 (not the tutorial's x1.5, where goblins ran the lane in 7 s past the tower); the arrow points into the lane between the tower and the Core (the Brawl spot), and goblins stop at the player once in their reach, 2 at a time (the rest walk on). Coins fly from each pop into the purse, which pulses. No perk pick until wave 4.
 
 ### 3. Funnel and knock (1:45-3:15), waves 2-3
 - **Setup (build):** a ghost Barricade line across the Short-cut. The Barricade key glyph (`G` / the Barricade button).
