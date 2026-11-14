@@ -1,8 +1,8 @@
 --!strict
--- The tutorial match's beat script (TutorialRules has the step shape; TutorialService runs it). The Hook is the
--- storyboard's (docs/tutorial-storyboard.md; TutorialHook, Config.TUTORIAL_MATCH.hook); the rest is provisional:
--- the old tutorial's steps over Config.TUTORIAL_MATCH's 5 waves, without text, until the M7 beat tasks rewrite
--- each beat from the storyboard. Pure data.
+-- The tutorial match's beat script (TutorialRules has the step shape; TutorialService runs it). The Hook and Basics
+-- are the storyboard's (docs/tutorial-storyboard.md; TutorialHook, Config.TUTORIAL_MATCH.hook and .basics); the
+-- rest is provisional: the old tutorial's steps over Config.TUTORIAL_MATCH's 5 waves, without text, until the M7
+-- beat tasks rewrite each beat from the storyboard. Pure data.
 local Config = require(script.Parent.Config)
 local TutorialRules = require(script.Parent.TutorialRules)
 
@@ -84,13 +84,18 @@ TutorialBeats.BEATS = table.freeze({
 		},
 	},
 	{
+		-- Back in the Core yard after the rewind: the Core glows, the Arrow Tower's tile glows a walk away at the
+		-- yard's mouth. Walk there, place the tower on it, Ready; wave 1's goblins come down the Short-cut past it
+		-- and stop to fight the player (punch), and their coins fly into the purse (TutorialGuide). No perk pick yet.
 		id = "Basics",
 		steps = {
 			{
 				id = "Walk",
 				live = {},
-				check = { kind = "Moved", studs = 12 },
-				cue = { arrow = "Core", glyph = "Move" },
+				tile = "Mouth",
+				check = { kind = "Near", spot = "Mouth", studs = Config.TUTORIAL_MATCH.basics.near },
+				fallback = { kind = "Walk", spot = "Mouth" },
+				cue = { glyph = "Move", glow = "Core" },
 			},
 			{
 				id = "Tower",
@@ -99,11 +104,20 @@ TutorialBeats.BEATS = table.freeze({
 				tile = "Mouth",
 				coins = 300,
 				check = { kind = "Placed", form = "ArrowTower" },
+				fallback = { kind = "PlaceAt", form = "ArrowTower", spot = "Mouth" },
 				cue = { glyph = "Place", icon = "Place" },
 			},
 			ready("Ready1"),
-			fight("Wave1", 1),
-			perk("Perk1", 1),
+			{
+				-- The arrow points into the lane between the tower and the Core, where goblins stop to fight.
+				id = "Wave1",
+				live = { "Attack" },
+				setup = { { kind = "Brawl" } },
+				check = { kind = "Cleared", wave = 1 },
+				wait = true,
+				cleanup = { { kind = "Calm" } },
+				cue = { glyph = "Attack", spot = "Brawl" },
+			},
 		},
 	},
 	{
@@ -119,7 +133,6 @@ TutorialBeats.BEATS = table.freeze({
 			},
 			ready("Ready2"),
 			fight("Wave2", 2),
-			perk("Perk2", 2),
 			{
 				id = "LevelPick",
 				live = { "Pick" },
@@ -137,7 +150,6 @@ TutorialBeats.BEATS = table.freeze({
 			},
 			ready("Ready3"),
 			fight("Wave3", 3),
-			perk("Perk3", 3),
 		},
 	},
 	{

@@ -30,7 +30,8 @@ The rebuilt tutorial on the new Tinker's Keep island, beat by beat. Goals: [ROAD
 - **Wave 1:** 6 goblins down the Short-cut. The tower shoots; 2 goblins peel off toward the player (enemies attack nearby players), so the punch glyph shows and the player punches.
 - **Coins:** each poof drops coins that fly into the coin counter, which pulses with `+`.
 - **Miss:** cue escalation; goblins that reach the Core hit it (it can't drop under 30%).
-- Settle here (roadmap): Unarmed as kicks only.
+- Unarmed stays as it is (jab, cross, sweep kick; user 2026-11-13: kicks only isn't needed).
+- **Built (0.7.7.0):** Walk (the Core pulses gold, the tile glows with the arrow on it, WASD glyph; passes within 8 studs, else stood 6 studs short of it at 20 s), Tower (placed for the player at 20 s), Ready, wave 1. Wave 1 walks at x0.8 (not the tutorial's x1.5, where goblins ran the lane in 7 s past the tower); the arrow points into the lane between the tower and the Core (the Brawl spot), and goblins stop at the player once in their reach, 2 at a time (the rest walk on). Coins fly from each pop into the purse, which pulses. No perk pick until wave 4.
 
 ### 3. Funnel and knock (1:45-3:15), waves 2-3
 - **Setup (build):** a ghost Barricade line across the Short-cut. The Barricade key glyph (`G` / the Barricade button).

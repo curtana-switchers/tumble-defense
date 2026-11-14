@@ -262,6 +262,18 @@ function TutorialService.waveOf(wave: number): (Types.Wave, number, number)
 	return Config.TUTORIAL_MATCH.waves[wave] or {}, toughness, toughness
 end
 
+-- Wave `wave`'s walking pace (EnemyService.setPace): the hook's horde at the usual `pace`, the basics' wave 1 at
+-- its own (Config.TUTORIAL_MATCH.basics.pace).
+function TutorialService.paceOf(wave: number): number
+	local tutorial = Config.TUTORIAL_MATCH
+	return if wave == 1 and not TutorialHook.running() then tutorial.basics.pace else tutorial.pace
+end
+
+-- Whether wave `wave`'s end brings the perk pick (Config.TUTORIAL_MATCH.perkWaves); else the next build comes.
+function TutorialService.perkAfter(wave: number): boolean
+	return table.find(Config.TUTORIAL_MATCH.perkWaves, wave) ~= nil
+end
+
 -- Seconds MatchService waits after the Core falls before resetting the wave: the hook's shatter and grey screen.
 function TutorialService.fallDelay(): number
 	return if TutorialHook.running() then Config.TUTORIAL_MATCH.hook.fall else 0

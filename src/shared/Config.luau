@@ -3084,8 +3084,18 @@ Config.TUTORIAL_MATCH = table.freeze({
 		-- The Barricade line across the Short-cut, from one spot's cell to the other's.
 		barricade = { "CutWest", "CutEast" },
 	},
+	-- The waves whose end brings the perk pick (storyboard: the first is the kill box beat's); the others go
+	-- straight to the next build.
+	perkWaves = { 4 },
+	-- The basics (storyboard beat 2): the walk passes within `near` studs (flat) of the Mouth tile, and its fallback
+	-- stands the player `walkBack` studs short of it; through wave 1 enemies stop and fight the player once the
+	-- player is in their reach (a Lure that follows them, `brawl`'s radius and reach: a little inside it), at most
+	-- `most` at a time (the rest walk on), so the punch lesson has a target without a swarm; wave 1 walks at `pace`
+	-- (not the tutorial's quick one), so the Arrow Tower gets its shots in and goblins are easy to hit.
+	basics = { near = 8, walkBack = 6, pace = 0.8, brawl = { radius = 0, reach = -0.3, most = 2 } },
 	waves = {
-		{ { kind = "Goblin", count = 4, interval = 1 } },
+		-- Basics: 6 goblins down the Short-cut past the Arrow Tower.
+		{ { kind = "Goblin", count = 6, interval = 1 } },
 		{
 			{ kind = "Goblin", count = 4, interval = 1 },
 			{ kind = "Orc", count = 1, interval = 0, delay = 2 },

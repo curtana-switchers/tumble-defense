@@ -3,18 +3,22 @@
 -- (TutorialBeats) does. `checks` say whether a step's action is done, `runs` are setups, fallbacks and cleanups.
 -- Each gets the tutorial's player, the call and the step's memo (fresh for each step). Beat tasks add kinds here.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
+local EnemyService = require(script.Parent.EnemyService)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PickRules = require(ReplicatedStorage.Shared.PickRules)
 local PlayerService = require(script.Parent.PlayerService)
 local ProgressService = require(script.Parent.ProgressService)
+local RouteService = require(script.Parent.RouteService)
 local TutorialHook = require(script.Parent.TutorialHook)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
+local TutorialSpots = require(script.Parent.TutorialSpots)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Unlocks = require(ServerScriptService.Common.Unlocks)
@@ -36,6 +40,13 @@ export type Run = (player: Player, call: Call, memo: Memo) -> ()
 local TutorialActions = {}
 
 local match: Match
+-- The Lure following the player through the basics' fight (Brawl), and what moves it.
+local brawl: Types.Lure? = nil
+local brawlLoop: RBXScriptConnection? = nil
+-- Where a Lure waits while its player has no body: far below everything, so no enemy is held by it.
+local NOWHERE = Vector3.new(0, -10000, 0)
+-- Studs past the Brawl Lure's stop distance an enemy still counts as standing at the player (an attack's reach).
+local BRAWL_SLACK = 2.5
 
 -- The form `player` took at level 2 (Config.LEVEL_PICKS[2]), if they own one.
 local function pickedForm(player: Player): Types.DefenseId?
@@ -55,6 +66,29 @@ local function placed(player: Player, id: string?): boolean
 	return id ~= nil and table.find(DefenseService.formsOf(player), id :: Types.DefenseId) ~= nil
 end
 
+-- The flat distance from `player` to map spot `name`, or nil (no body, or no such spot on the map).
+local function spotGap(player: Player, name: string?): number?
+	local spot = if name then TutorialSpots.spot(name) else nil
+	local position = PlayerService.position(player)
+	if not spot or not position then
+		return nil
+	end
+	local offset = position - spot.Position
+	return Vector3.new(offset.X, 0, offset.Z).Magnitude
+end
+
+-- The basics' fight is over: its Lure goes.
+local function calm()
+	if brawl then
+		brawl.dead = true
+		brawl = nil
+	end
+	if brawlLoop then
+		brawlLoop:Disconnect()
+		brawlLoop = nil
+	end
+end
+
 -- Whether wave `wave`'s combat is over (its perk pick, the next build or the end).
 local function cleared(wave: number): boolean
 	local now, phase = match.wave(), match.phase()
@@ -71,6 +105,14 @@ TutorialActions.checks = {
 		local origin = memo.origin or position
 		memo.origin = origin
 		return (position - origin).Magnitude >= (call.studs or 0)
+	end,
+	-- Within `studs` (flat) of map spot `spot`; passes on a map without it.
+	Near = function(player, call)
+		local gap = spotGap(player, call.spot)
+		if gap == nil then
+			return TutorialSpots.spot(call.spot or "") == nil
+		end
+		return gap <= (call.studs or 0)
 	end,
 	-- Placed form `form`.
 	Placed = function(player, call)
@@ -139,6 +181,68 @@ TutorialActions.runs = {
 	end,
 	Ready = function(player)
 		match.setReady(player)
+	end,
+	-- Walks `player` to map spot `spot` for them: stood Config.TUTORIAL_MATCH.basics.walkBack studs short of it, on
+	-- the side they came from, facing it.
+	Walk = function(player, call)
+		local spot = if call.spot then TutorialSpots.spot(call.spot) else nil
+		local position = PlayerService.position(player)
+		if not spot or not position then
+			return
+		end
+		local away = Vector3.new(position.X - spot.Position.X, 0, position.Z - spot.Position.Z)
+		local back = Config.TUTORIAL_MATCH.basics.walkBack
+		local at = spot.Position
+			+ (if away.Magnitude > 0.1 then away.Unit * back else Vector3.new(0, 0, back))
+			+ Vector3.new(0, 3, 0)
+		PlayerService.teleport(player, CFrame.lookAt(at, Vector3.new(spot.Position.X, at.Y, spot.Position.Z)))
+	end,
+	-- Places form `form` on map spot `spot` for them, free (unless they placed one).
+	PlaceAt = function(player, call)
+		local form = call.form
+		if not form or not call.spot or placed(player, form) then
+			return
+		end
+		local size = Config.DEFENSES[form].size
+		local grid, x, z = TutorialSpots.tileOf(call.spot, size)
+		if grid and x and z then
+			DefenseService.place(player, form, grid, x, z, 0, true)
+		end
+	end,
+	-- Through the basics' fight enemies stop and fight `player` once they're in reach (a Lure that follows them),
+	-- so the punch lesson has a target; Calm ends it.
+	Brawl = function(player)
+		calm()
+		local settings = Config.TUTORIAL_MATCH.basics.brawl
+		local held: Types.Lure = {
+			position = NOWHERE,
+			radius = settings.radius,
+			reach = settings.reach,
+			decoy = false,
+			stops = true,
+			dead = false,
+			hit = function() end,
+		}
+		brawl = held
+		EnemyService.addLure(held)
+		brawlLoop = RunService.Heartbeat:Connect(function()
+			local position = PlayerService.position(player)
+			held.position = if position
+				then Vector3.new(position.X, RouteService.heightAt(position), position.Z)
+				else NOWHERE
+			-- At most `most` stand at the player: the Lure stops holding new ones while that many are in reach.
+			local standing = 0
+			for _, body in EnemyService.snapshot() do
+				local offset = body.position - held.position
+				if Vector3.new(offset.X, 0, offset.Z).Magnitude - body.radius <= settings.reach + BRAWL_SLACK then
+					standing += 1
+				end
+			end
+			held.stops = standing < settings.most
+		end)
+	end,
+	Calm = function()
+		calm()
 	end,
 	-- The hook (TutorialHook): the kill box staged, the player armed and stood at its exit, the troll on its way,
 	-- the rewind and putting it all back.

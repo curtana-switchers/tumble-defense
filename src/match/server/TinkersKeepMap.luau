@@ -429,7 +429,8 @@ local function build(model: Model)
 	MapKit.marker(model, "PlayerSpawn", Vector3.new(60, 0.5, 12), Vector3.new(6, 1, 6), { "PlayerSpawn" })
 	-- The tutorial's spots (TutorialRules.SPOT_TAG): tiles on a build grid's face (a step's `tile`, the hook's kill
 	-- box, Config.TUTORIAL_MATCH.hook), a 2x2 form's on the corner its 4 cells share. Mouth: the Arrow Tower's, in
-	-- the yard just off the mouth where both routes meet, a walk from the spawn. The hook's: Spring Pads on the
+	-- the yard just off the mouth where both routes meet, a walk from the spawn; Brawl: in the lane between it and
+	-- the Core, where the basics' arrow sends the player to punch wave 1's goblins. The hook's: Spring Pads on the
 	-- Ledge's drop side, the Rain Cloud and Stone Crusher on the Hall's ceiling, the Lightning Spire and Ballista on
 	-- its south wall, the Barricade line across the Short-cut's foot (CutWest to CutEast). Stand: where the hook's
 	-- player stands, in the lane in the Hall's exit facing into it, so whatever the kill box leaves walks into them.
@@ -437,6 +438,7 @@ local function build(model: Model)
 	local hallWall = NORTH - 27 * CELL + 0.5
 	local spots: { [string]: Vector3 } = {
 		Mouth = Vector3.new(select(1, middle(25, 15)), 0.5, select(2, middle(25, 15))),
+		Brawl = Vector3.new(select(1, middle(24, 17)), 0.5, select(2, middle(24, 17))),
 		PadNorth = Vector3.new(WEST + 10 * CELL, 0.5, NORTH - 11 * CELL),
 		PadSouth = Vector3.new(WEST + 10 * CELL, 0.5, NORTH - 15 * CELL),
 		Cloud = Vector3.new(WEST + 16 * CELL, HALL_ROOF - 0.5, NORTH - 24 * CELL),

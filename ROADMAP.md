@@ -17,7 +17,6 @@ Open tasks carry no number, so they can be added or moved freely. A task gets it
 - Tasks are sized for one chat each. ✅ = done.
 
 ## Ideas to consider (user 2026-11-03, not decided; review when planning the tasks they touch)
-- Unarmed as kicks only, no punching (user 2026-11-05, considering).
 - Maps and difficulties: reworked in M6; Tinker's Keep becomes the tutorial's flying island map in M7 (decided 2026-11-13).
 - Independent trap, weapon and player levels: traps and weapons level off kills (decided for 0.4.2.0), players level off victories.
 - Victories grant rewards; currencies spent in the lobby.
@@ -50,7 +49,6 @@ Rebuild the tutorial match (DESIGN: Saved progression, Tutorial match). Goals fr
 
 Decided 2026-11-13 (user): a new code-built map, Tinker's Keep as a small flying island laid out for the beats (lanes sized as usual, roomy everywhere else); a rewrite as a beat script (the old TutorialRules/TutorialService/TutorialGuide go); a playable hook with one live button; the level pick pairs below.
 
-- [ ] Basics beat: the Core, an Arrow Tower on the one glowing tile, Ready, fighting (idea to settle with the user here: Unarmed as kicks only), coins.
 - [ ] 🎮 User check of the first minutes (hook and basics), then tag.
 - [ ] Funnel and knock beat: a ghost Barricade line, the checkpoint gate, goblins walking the pit's edge punched in before the lesson asks, the level 2 pick by the pit.
 - [ ] Kill box beat: the level 3 and 4 picks placed on ceiling and wall over the funnel, the reaction in slow motion, a perk card.

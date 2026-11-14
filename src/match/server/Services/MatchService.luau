@@ -389,8 +389,9 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		local wave = match.waves[match.wave]
 		local bossHp = hp
 		if tutorialMode then
-			-- Its own waves and HP (TutorialService.waveOf).
+			-- Its own waves, HP and walking pace (TutorialService.waveOf, paceOf).
 			wave, hp, bossHp = TutorialService.waveOf(match.wave)
+			EnemyService.setPace(TutorialService.paceOf(match.wave))
 		end
 		match.spawns = WaveRules.schedule(wave, WaveRules.countScale(players))
 		EnemyService.setToughness(
@@ -1144,6 +1145,8 @@ local function step()
 			end
 			if match.wave >= #match.waves then
 				MatchService.endMatch("Won")
+			elseif tutorialMode and not TutorialService.perkAfter(match.wave) then
+				setPhase("Build", 0)
 			else
 				setPhase("Perk", 0)
 				PerkService.deal(match.players)

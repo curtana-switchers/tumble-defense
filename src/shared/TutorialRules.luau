@@ -38,15 +38,20 @@ export type Call = {
 	seconds: number?,
 	-- Card: an icon card (encodeCard's tokens: Icons kinds and CARD_SIGNS, space separated).
 	card: string?,
+	-- A map spot (SPOT_TAG, named by SPOT_ATTR): Near's target, Walk's and PlaceFor's spot.
+	spot: string?,
 }
 
 -- What the guidance kit (TutorialGuide) shows for a step: `arrow` a map tag (CollectionService) a world arrow
--- points at (over it on screen, at the screen's edge toward it off screen), `glyph` the input it teaches (an
--- Action, "Move" or "Jump": a key on PC, a hand on the button on touch), `icon` an Icons kind on the glyph.
+-- points at (over it on screen, at the screen's edge toward it off screen), or `spot` a map spot it points at, `glyph` the input it teaches (an
+-- Action, "Move" or "Jump": a key on PC, a hand on the button on touch), `icon` an Icons kind on the glyph, `glow`
+-- a map tag whose first part in the arena glows, pulsing (the Core as the basics start).
 export type Cue = {
 	arrow: string?,
 	glyph: Glyph?,
 	icon: string?,
+	spot: string?,
+	glow: string?,
 }
 
 -- An input a glyph shows: an Action, or movement and the jump (never locked).
@@ -61,7 +66,8 @@ export type Step = {
 	-- Place (and Barricade) only this form.
 	form: Types.DefenseId?,
 	-- The one valid tile: a map spot (a part tagged SPOT_TAG with this SPOT_ATTR in the arena). Place works only
-	-- on a footprint covering its cell; it glows and the world arrow points at it. Needs Place or Barricade live.
+	-- on a footprint covering its cell; it glows and the world arrow points at it (also before Place is live: the
+	-- walk to it).
 	tile: string?,
 	-- Coins kept topped up to this while the step is up, so its lesson is always affordable.
 	coins: number?,
@@ -273,9 +279,6 @@ function TutorialRules.problem(beats: { Beat }): string?
 			end
 			if step.wait and step.fallback then
 				return `step {step.id}: waits, so its fallback never runs`
-			end
-			if step.tile and not table.find(step.live, "Place") and not table.find(step.live, "Barricade") then
-				return `step {step.id}: a tile without Place live`
 			end
 		end
 	end

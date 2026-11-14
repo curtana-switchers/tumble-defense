@@ -3,12 +3,14 @@
 -- text. Only in the tutorial match (TutorialRules.MATCH_ATTR). Phones first: sized in panel pixels x Ui.scale().
 -- - Skip (⏭) in the top right bar on every step: one tap turns it into a confirm (✓, its bar running down
 --   Config.TUTORIAL_MATCH.skipConfirm seconds), a second tap leaves the tutorial (RequestTutorial "Skip").
--- - World arrow: a gold arrow bobs over the step's target (its tile, else the first part tagged its cue's `arrow`
---   in the arena); while the target is off screen an arrow on the screen's edge points the way.
+-- - World arrow: a gold arrow bobs over the step's target (its tile, else its cue's map spot, else the first part
+--   tagged its cue's `arrow` in the arena); while the target is off screen an arrow on the screen's edge points the way.
 -- - The single valid tile: a gold glow on the step's tile cell (ATTR.TileAt); BuildController refuses the rest.
 -- - Glyph: the cue's input (TutorialRules.Glyph) as keycaps or a mouse on PC (over the input's button when it has
 --   one, else low in the middle) and a tapping hand on its button on touch screens, with the cue's icon.
 -- - Icon card: ATTR.Card's icons and signs, popped up top middle for Config.TUTORIAL_MATCH.card seconds.
+-- - Glow: the cue's `glow` marker (the Core as the basics start) pulses gold.
+-- - Coins: every enemy that pops (EnemyPops) sends a few coins flying from it into the HUD's purse, which pulses.
 -- - Cue escalation: once the step has been up Config.TUTORIAL_MATCH.cueGrow seconds the arrow and glyph grow and
 --   bob faster (the game does the action itself at `fallback`, server side).
 -- A Picked step opens the level pick (PickMenu). Locked inputs grey out where they're drawn (TutorialRules.isLive).
@@ -20,6 +22,7 @@ local TweenService = game:GetService("TweenService")
 
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
+local EnemyPops = require(script.Parent.Parent.EnemyPops)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
@@ -71,6 +74,14 @@ local CARD_ICON = 56
 local CARD_SIGN = 40
 local CARD_HOME = Vector2.new(0.5, 0.3)
 local CARD_POP = TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+-- The cue's glowing marker: its outline and fill pulse between these transparencies.
+local MARK_FILL = NumberRange.new(0.45, 0.85)
+-- Coins flying into the purse from a popped enemy: how many, their size (panel pixels), flight time, the gap
+-- between them, at most this many in the air; the purse's pulse.
+local COIN_FLIGHT = { count = 3, size = 22, time = 0.5, stagger = 0.07, most = 18 }
+local COIN_FLY = TweenInfo.new(COIN_FLIGHT.time, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+local PURSE_PULSE = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local PURSE_GROW = 1.2
 -- Checkpoint gate models (CheckpointService).
 local GATE_TAG = "CheckpointGate"
 
@@ -213,6 +224,15 @@ function TutorialGuide.start()
 	glow.Material = Enum.Material.Neon
 	glow.Color = COLOR.Coin
 	glow.Size = Vector3.new(Config.GRID_CELL_SIZE - TILE_INSET, TILE_THICK, Config.GRID_CELL_SIZE - TILE_INSET)
+
+	-- The cue's glowing marker.
+	local mark = Instance.new("Highlight")
+	mark.Name = "TutorialMark"
+	mark.FillColor = COLOR.Coin
+	mark.OutlineColor = COLOR.Coin
+	mark.DepthMode = Enum.HighlightDepthMode.Occluded
+	mark.Enabled = false
+	mark.Parent = playerGui
 
 	-- The glyph: keycaps or a mouse, or a hand, and the cue's icon, in one row.
 	local glyph = Instance.new("Frame")
@@ -380,6 +400,22 @@ function TutorialGuide.start()
 		return nil, 0
 	end
 
+	-- Map spot `name` (TutorialRules.SPOT_TAG) in the arena, and its height.
+	local function spotOf(name: string): (PVInstance?, number)
+		local arenas = workspace:FindFirstChild("Arenas")
+		for _, tagged in CollectionService:GetTagged(TutorialRules.SPOT_TAG) do
+			if
+				tagged:IsA("BasePart")
+				and tagged:GetAttribute(TutorialRules.SPOT_ATTR) == name
+				and arenas
+				and tagged:IsDescendantOf(arenas)
+			then
+				return tagged, tagged.Size.Y
+			end
+		end
+		return nil, 0
+	end
+
 	local target: PVInstance? = nil
 	local function refresh()
 		local step = TutorialBeats.step(player:GetAttribute(ATTR.Step))
@@ -398,14 +434,21 @@ function TutorialGuide.start()
 		else
 			glow.Parent = nil
 			local tag = if step and step.cue then step.cue.arrow else nil
+			local spot = if step and step.cue then step.cue.spot else nil
 			target = nil
-			if tag then
+			if spot then
+				target, height = spotOf(spot)
+			elseif tag then
 				target, height = markerOf(tag)
 			end
 		end
 		(arrow :: any).Adornee = target
 		arrow.Enabled = target ~= nil
 		arrowLift = height / 2 + ARROW_UP
+		local glowTag = if step and step.cue then step.cue.glow else nil
+		local marked = if glowTag then markerOf(glowTag) else nil
+		mark.Adornee = marked
+		mark.Enabled = marked ~= nil
 		buildGlyph(step and step.cue)
 	end
 	for _, name in { ATTR.Step, ATTR.TileAt, ATTR.Form } do
@@ -434,6 +477,62 @@ function TutorialGuide.start()
 		local at = object.AbsolutePosition - screen.AbsolutePosition
 		return Vector2.new(at.X + object.AbsoluteSize.X / 2, at.Y)
 	end
+
+	-- Coins fly from each popped enemy into the purse, which pulses as they land.
+	local flying = 0
+	local function pulsePurse()
+		local purse = playerGui:FindFirstChild("Purse", true)
+		if not purse or not purse:IsA("GuiObject") then
+			return
+		end
+		local found = purse:FindFirstChild("CoinPulse")
+		local scale: UIScale
+		if found and found:IsA("UIScale") then
+			scale = found
+		else
+			scale = Instance.new("UIScale")
+			scale.Name = "CoinPulse"
+			scale.Parent = purse
+		end
+		scale.Scale = PURSE_GROW
+		TweenService:Create(scale, PURSE_PULSE, { Scale = 1 }):Play()
+	end
+	EnemyPops.listen(function(center)
+		local camera = workspace.CurrentCamera
+		local purse = playerGui:FindFirstChild("Purse", true)
+		if not camera or not purse or not purse:IsA("GuiObject") or not purse.Visible then
+			return
+		end
+		local from, inFront = camera:WorldToViewportPoint(center)
+		if not inFront then
+			return
+		end
+		-- Onto the purse's coin icon (else its left end).
+		local icon = purse:FindFirstChild("CoinIcon")
+		local into: GuiObject = if icon and icon:IsA("GuiObject") then icon else purse
+		local goal = into.AbsolutePosition
+			- screen.AbsolutePosition
+			+ Vector2.new(math.min(into.AbsoluteSize.X, into.AbsoluteSize.Y) / 2, into.AbsoluteSize.Y / 2)
+		for i = 1, COIN_FLIGHT.count do
+			if flying >= COIN_FLIGHT.most then
+				return
+			end
+			flying += 1
+			task.delay((i - 1) * COIN_FLIGHT.stagger, function()
+				local coin = Icons.make(screen, "Coin", COIN_FLIGHT.size * Ui.scale())
+				coin.Name = "FlyingCoin"
+				local spread = (i - (COIN_FLIGHT.count + 1) / 2) * COIN_FLIGHT.size * Ui.scale()
+				coin.Position = UDim2.fromOffset(from.X + spread, from.Y)
+				local tween = TweenService:Create(coin, COIN_FLY, { Position = UDim2.fromOffset(goal.X, goal.Y) })
+				tween.Completed:Once(function()
+					coin:Destroy()
+					flying -= 1
+					pulsePurse()
+				end)
+				tween:Play()
+			end)
+		end
+	end)
 
 	local pickOpen = false
 	local button: GuiObject? = nil
@@ -498,10 +597,14 @@ function TutorialGuide.start()
 		edge.Visible = off
 		arrow.Enabled = target ~= nil and not off
 
-		-- The tile pulses.
+		-- The tile and the marked marker pulse.
+		local pulse = (math.sin(clock * speed) + 1) / 2
 		if glow.Parent then
-			local pulse = (math.sin(clock * speed) + 1) / 2
 			glow.Transparency = TILE_PULSE.Min + (TILE_PULSE.Max - TILE_PULSE.Min) * pulse
+		end
+		if mark.Enabled then
+			mark.FillTransparency = MARK_FILL.Min + (MARK_FILL.Max - MARK_FILL.Min) * pulse
+			mark.OutlineTransparency = (MARK_FILL.Min + (MARK_FILL.Max - MARK_FILL.Min) * pulse) / 2
 		end
 
 		-- The glyph, over its button (a hand tapping on it on touch screens) or low in the middle.
