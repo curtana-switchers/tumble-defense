@@ -109,9 +109,11 @@ TutorialBeats.BEATS = table.freeze({
 				id = "Wave1",
 				live = { "Attack" },
 				hold = "Brawl",
-				setup = { { kind = "Brawl" } },
-				check = { kind = "Cleared", wave = 1, count = Config.TUTORIAL_MATCH.basics.attacks },
-				fallback = { kind = "Unstick" },
+				setup = { { kind = "Brawl", spot = "Brawl" } },
+				-- The punches must land: the wave waits (and more goblins come) until they have.
+				lesson = { kind = "Hits", count = Config.TUTORIAL_MATCH.basics.hits },
+				check = { kind = "Cleared", wave = 1 },
+				fallback = { kind = "Unstick", spot = "Brawl" },
 				after = STUCK,
 				cleanup = { { kind = "Calm" } },
 				cue = { glyph = "Attack", spot = "Brawl" },
@@ -190,12 +192,14 @@ TutorialBeats.BEATS = table.freeze({
 				live = { "Attack" },
 				hold = FUNNEL.ring,
 				setup = {
-					{ kind = "Brawl", count = FUNNEL.most },
+					{ kind = "Brawl", count = FUNNEL.most, spot = FUNNEL.ring },
 					{ kind = "Bend" },
 					{ kind = "PitWatch" },
 				} :: { TutorialRules.Call },
+				-- A goblin knocked over the edge by the player's own Flail.
+				lesson = { kind = "Pitted" },
 				check = { kind = "Cleared", wave = 2 },
-				fallback = { kind = "Unstick" },
+				fallback = { kind = "Unstick", spot = FUNNEL.ring },
 				after = STUCK,
 				cleanup = { { kind = "Calm" }, { kind = "Unbend" } },
 				cue = { glyph = "Attack", spot = FUNNEL.ring },
@@ -225,6 +229,8 @@ TutorialBeats.BEATS = table.freeze({
 				id = "Wave3",
 				live = { "Attack" },
 				hold = FUNNEL.ring,
+				-- The pad's fling, seen: more goblins come over it until it has thrown one off.
+				lesson = { kind = "Pitted", form = "SpringPad" },
 				check = { kind = "Cleared", wave = 3 },
 				fallback = { kind = "Unstick" },
 				after = STUCK,
@@ -273,6 +279,8 @@ TutorialBeats.BEATS = table.freeze({
 				hold = KILL_BOX.stand,
 				-- The thread is featured before the wave ends, as the hand is dealt then.
 				setup = { { kind = "ComboWatch" }, { kind = "Feature" } } :: { TutorialRules.Call },
+				-- The kill box's reaction, seen: more goblins come through it until one has gone off.
+				lesson = { kind = "Reacted" },
 				check = { kind = "Cleared", wave = 4 },
 				fallback = { kind = "Unstick" },
 				after = STUCK,

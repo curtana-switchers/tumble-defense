@@ -303,6 +303,8 @@ local juggleListener: ((coins: number) -> ())?
 local pitListener: ((instance: Folder, credit: Types.Credit?) -> ())? = nil
 -- Told each status combo a hit sets off (the tutorial's first reaction), with the hit's element.
 local comboListener: ((instance: Folder, combo: Types.StatusCombo, element: Types.Element) -> ())? = nil
+-- Told each direct weapon hit on an enemy, with who it counts for (the tutorial's punch lesson).
+local weaponHitListener: ((credit: Types.Credit, weapon: Types.WeaponId) -> ())? = nil
 -- Bends a knock's velocity before it's used (the tutorial: the Flail's knocks by the drop go over it), or nil.
 local knockBend: ((position: Vector3, velocity: Vector3, credit: Types.Credit?) -> Vector3)? = nil
 local bossDownListener: ((instance: Folder, kind: Types.EnemyKind, spawn: number?, position: Vector3) -> ())?
@@ -830,6 +832,9 @@ function EnemyService.damage(
 		return false
 	end
 	local before = toughness(enemy)
+	if weapon and credit and weaponHitListener then
+		weaponHitListener(credit, weapon)
+	end
 	instance:SetAttribute(ATTR.HitWeapon, weapon)
 	instance:SetAttribute(ATTR.HitBy, if weapon and credit then credit.userId else nil)
 	instance:SetAttribute(ATTR.HitElement, element)
@@ -2185,6 +2190,11 @@ end
 -- Sets the one listener told each enemy a knock sends into a Tumble Pit, as it starts to fall (nil: none).
 function EnemyService.onPitted(listener: ((instance: Folder, credit: Types.Credit?) -> ())?)
 	pitListener = listener
+end
+
+-- Sets the one listener told each direct weapon hit on an enemy (nil: none).
+function EnemyService.onWeaponHit(listener: ((credit: Types.Credit, weapon: Types.WeaponId) -> ())?)
+	weaponHitListener = listener
 end
 
 -- Sets the one listener told each status combo a hit sets off, after it's applied (nil: none).

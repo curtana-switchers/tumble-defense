@@ -31,7 +31,7 @@ export type Call = {
 	kind: string,
 	form: Types.DefenseId?,
 	wave: number?,
-	-- Cleared: attacks the player makes in the step too.
+	-- Brawl: how many enemies stand at the player at once; Hits, Pitted, Reacted: how many it takes.
 	count: number?,
 	coins: number?,
 	studs: number?,
@@ -98,6 +98,11 @@ export type Step = {
 	-- A map spot the player stays on: once within Config.TUTORIAL_MATCH.hold studs of it they're stood on it and
 	-- held still (camera and attacks stay free) until a step without this spot.
 	hold: string?,
+	-- A fight step's lesson (user 2026-11-14: the player must do the task to progress): a check that must pass
+	-- before the wave may end (the punches land, a knock into the pit, the trap's fling, a reaction). Until it has,
+	-- the wave can't clear, and while no enemy is out Config.TUTORIAL_MATCH.reinforce's goblins come down the lane
+	-- toward the step's `hold` spot.
+	lesson: Call?,
 	-- The Core may fall: the hook's scripted loss (check CoreFell), else the runner goes back to the wave's Ready
 	-- step before it (`readyBefore`), as MatchService retries the wave from its build phase.
 	mayLose: boolean?,
@@ -399,6 +404,8 @@ function TutorialRules.problem(beats: { Beat }): string?
 			end
 			if (step.after == nil) ~= (step.fallback == nil) then
 				return `step {step.id}: a fallback needs an \`after\` and an \`after\` a fallback`
+			elseif step.lesson and not step.hold then
+				return `step {step.id}: a lesson needs a \`hold\` spot for its reinforcements`
 			end
 		end
 	end

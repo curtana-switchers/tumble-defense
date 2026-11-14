@@ -3075,15 +3075,19 @@ Config.TUTORIAL_MATCH = table.freeze({
 	-- The waves whose end brings the perk pick (storyboard: the first is the kill box beat's); the others go
 	-- straight to the next build.
 	perkWaves = { 4 },
+	-- A fight lesson not done yet with no enemy out (TutorialRules.Step `lesson`): `count` of `kind` come down the lane
+	-- `back` studs before the step's spot (`gap` apart), at most every `every` seconds.
+	reinforce = { kind = "Goblin" :: Types.EnemyKind, count = 2, back = 40, gap = 3, every = 4 },
 	-- A fight step checks every `every` seconds for stuck enemies (TutorialActions Unstick): one that moved under
 	-- `moved` studs since the last check, farther than `reach` studs from the player, is defeated.
 	stuck = { every = 20, moved = 1, reach = 15 },
-	-- The basics (storyboard beat 2): the walk passes within `near` studs (flat) of the Mouth tile; through wave 1 enemies stop and fight the player once the
-	-- player is in their reach (a Lure that follows them, `brawl`'s radius and reach: a little inside it), at most
-	-- `most` at a time (the rest walk on), so the punch lesson has a target without a swarm; wave 1 walks at `pace`
-	-- (not the tutorial's quick one), so the Arrow Tower gets its shots in and goblins are easy to hit.
-	-- Wave 1 passes only once the player has also attacked `attacks` times in it (user 2026-11-13).
-	basics = { near = 8, pace = 0.8, attacks = 3, brawl = { radius = 0, reach = -0.3, most = 2 } },
+	-- The basics (storyboard beat 2): the walk passes within `near` studs (flat) of the Mouth tile; through wave 1 enemies
+	-- stop at the Brawl spot and fight the player there (a Lure on it, `brawl`'s radius and reach: a little inside
+	-- it), at most `most` at a time (the rest walk on), so the punch lesson has a target without a swarm; wave 1 walks
+	-- at `pace` (not the tutorial's quick one), so the Arrow Tower gets its shots in and goblins are easy to hit.
+	-- Wave 1 can't end before the player's punches land `hits` times (its lesson; user 2026-11-14: swings at the air
+	-- passed it).
+	basics = { near = 8, pace = 0.8, hits = 3, brawl = { radius = 0, reach = -0.3, most = 2 } },
 	-- A step's spot to stay on (TutorialRules.Step `hold`): within this many studs (flat) the player is stood on it
 	-- and held there (user 2026-11-14).
 	hold = 6,

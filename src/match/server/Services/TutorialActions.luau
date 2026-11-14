@@ -34,8 +34,8 @@ export type Memo = {
 	-- A step's safety net: when it last ran (os.clock(); TutorialService), and each enemy's place then (Unstick).
 	ranAt: number?,
 	spots: { [Folder]: Vector3 }?,
-	-- The player's attack count as the step came up (Cleared's `count`).
-	attacksAt: number?,
+	-- Each tally (`tally`) as the step's checks first read it: Hits, Pitted and Reacted count from there.
+	counts: { [string]: number }?,
 }
 
 type Call = TutorialRules.Call
@@ -59,6 +59,20 @@ local comboShown = false
 local shotLoop: RBXScriptConnection? = nil
 local shotStage: "Waiting" | "On" | "Flung" | nil = nil
 local shotAt = 0
+-- Running counts for the fight lessons (TutorialRules.Step `lesson`): `hits:<UserId>` a player's weapon hits on
+-- enemies, `pit:<UserId>` their weapon knocks into a pit, `pit:<form>` a trap form's, `combo` reactions.
+local tally: { [string]: number } = {}
+local function bump(key: string)
+	tally[key] = (tally[key] or 0) + 1
+end
+-- How far `key` has counted since the step's checks first read it.
+local function counted(memo: Memo, key: string): number
+	local counts = memo.counts or {}
+	memo.counts = counts
+	local now = tally[key] or 0
+	counts[key] = counts[key] or now
+	return now - counts[key]
+end
 -- The shop lesson's forms still locked, with their Cog prices, and the Cogs left to unlock them with (Lock; staged:
 -- the save is untouched).
 local staged: { [string]: number } = {}
@@ -189,12 +203,22 @@ TutorialActions.checks = {
 		return player:GetAttribute(MatchRules.ATTR.Ready) == true or match.phase() == "Combat"
 	end,
 	-- Wave `wave` is fought.
-	-- Wave `wave` is fought, and the player has attacked `count` times since the step came up (none by default).
-	Cleared = function(player, call, memo)
-		local attacks = WeaponService.attacksOf(player)
-		local from = memo.attacksAt or attacks
-		memo.attacksAt = from
-		return cleared(call.wave or 0) and attacks - from >= (call.count or 0)
+	Cleared = function(_player, call)
+		return cleared(call.wave or 0)
+	end,
+	-- Fight lessons (TutorialRules.Step `lesson`), counted from the step's start: the player has hit enemies with
+	-- their weapon `count` times (not swings at the air).
+	Hits = function(player, call, memo)
+		return counted(memo, `hits:{player.UserId}`) >= (call.count or 1)
+	end,
+	-- `count` enemies knocked into a pit by the trap form `form`, or by the player's weapon without one.
+	Pitted = function(player, call, memo)
+		local key = if call.form then `pit:{call.form}` else `pit:{player.UserId}`
+		return counted(memo, key) >= (call.count or 1)
+	end,
+	-- `count` reactions (status combos), anyone's.
+	Reacted = function(_player, call, memo)
+		return counted(memo, "combo") >= (call.count or 1)
 	end,
 	-- Wave `wave`'s build phase (or later) is on: the perk pick before it is over.
 	Building = function(_player, call)
@@ -246,9 +270,9 @@ TutorialActions.runs = {
 			LoadoutService.give(player, call.form)
 		end
 	end,
-	-- Through a fight enemies stop and fight `player` once they're in reach (a Lure that follows them), at most
-	-- `count` at a time (Config.TUTORIAL_MATCH.basics.brawl's `most` by default), so the punch lesson has a target;
-	-- Calm ends it.
+	-- Through a fight enemies stop and fight `player` once they're in reach (a Lure that follows them, or that stays on
+	-- map spot `spot`, where they wait for the player), at most `count` at a time (Config.TUTORIAL_MATCH.basics.brawl's
+	-- `most` by default), so the punch lesson has a target; Calm ends it.
 	Brawl = function(player, call)
 		calm()
 		local settings = Config.TUTORIAL_MATCH.basics.brawl
@@ -264,7 +288,10 @@ TutorialActions.runs = {
 		brawl = held
 		EnemyService.addLure(held)
 		brawlLoop = RunService.Heartbeat:Connect(function()
-			local position = PlayerService.position(player)
+			-- On map spot `spot` when given (enemies wait there for the player, even while they're away or dead),
+			-- else following the player.
+			local anchor = if call.spot then TutorialSpots.spot(call.spot) else nil
+			local position = if anchor then anchor.Position else PlayerService.position(player)
 			held.position = if position
 				then Vector3.new(position.X, RouteService.heightAt(position), position.Z)
 				else NOWHERE
@@ -411,11 +438,16 @@ TutorialActions.runs = {
 	-- A fight's safety net, every Config.TUTORIAL_MATCH.stuck.every seconds: an enemy that hasn't moved since the
 	-- last check and stands farther than `reach` from every player is stuck (wedged somewhere), so it's defeated (its
 	-- coins paid as usual). Enemies stopped to fight the player wait for them (the tutorial waits for the player).
-	Unstick = function(_player, _call, memo)
+	Unstick = function(_player, call, memo)
 		local stuck = Config.TUTORIAL_MATCH.stuck
 		local spots: { [Folder]: Vector3 } = memo.spots or {}
 		local now: { [Folder]: Vector3 } = {}
 		local players = {}
+		-- Enemies waiting at map spot `spot` (Brawl's) wait for the player.
+		local anchor = if call.spot then TutorialSpots.spot(call.spot) else nil
+		if anchor then
+			table.insert(players, anchor.Position)
+		end
 		for _, player in match.players() do
 			local position = PlayerService.position(player)
 			if position then
@@ -468,6 +500,19 @@ TutorialActions.runs = {
 	end,
 } :: { [string]: Run }
 
+-- A fight lesson that isn't done yet with no enemy left (TutorialService): Config.TUTORIAL_MATCH.reinforce's goblins
+-- come down the lane toward map spot `spot` (the step's), `back` studs before it, so there's always a target.
+function TutorialActions.reinforce(spot: string)
+	local at = TutorialSpots.spot(spot)
+	if not at then
+		return
+	end
+	local reinforce = Config.TUTORIAL_MATCH.reinforce
+	for i = 1, reinforce.count do
+		EnemyService.spawnAt(reinforce.kind, nil, at.Position, reinforce.back + (i - 1) * reinforce.gap)
+	end
+end
+
 -- Whether form `id` is still locked by the shop lesson (so it can't be equipped or set).
 function TutorialActions.isStaged(id: unknown): boolean
 	return type(id) == "string" and staged[id] ~= nil
@@ -500,6 +545,8 @@ function TutorialActions.problem(beats: { TutorialRules.Beat }): string?
 		for _, step in beat.steps do
 			if not TutorialActions.checks[step.check.kind] then
 				return `step {step.id}: no check {step.check.kind}`
+			elseif step.lesson and not TutorialActions.checks[step.lesson.kind] then
+				return `step {step.id}: no lesson check {step.lesson.kind}`
 			end
 			local runs = table.clone(step.setup or {})
 			table.move(step.cleanup or {}, 1, #(step.cleanup or {}), #runs + 1, runs)
@@ -519,7 +566,13 @@ end
 function TutorialActions.start(given: Match)
 	match = given
 	TutorialHook.start(given)
+	EnemyService.onWeaponHit(function(credit)
+		bump(`hits:{credit.userId}`)
+	end)
 	EnemyService.onPitted(function(_instance, credit)
+		if credit then
+			bump(if Config.WEAPONS[credit.form] then `pit:{credit.userId}` else `pit:{credit.form}`)
+		end
 		-- The pad shot's fling: slow motion while the camera is on it.
 		if shotStage == "On" and credit and credit.form == Config.TUTORIAL_MATCH.funnel.padForm then
 			shotStage, shotAt = "Flung", os.clock()
@@ -533,6 +586,7 @@ function TutorialActions.start(given: Match)
 		moment(PIT_CARD)
 	end)
 	EnemyService.onCombo(function(_instance, combo, element)
+		bump("combo")
 		if not comboWatch or comboShown then
 			return
 		end

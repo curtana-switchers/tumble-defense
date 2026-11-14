@@ -65,6 +65,9 @@ local refreshLine: () -> boolean
 local held: string? = nil
 -- When (os.clock()) the lead player went away (RequestTutorial Away), nil while they're here.
 local awaySince: number? = nil
+-- The current step's lesson (Step `lesson`) has passed, and when (os.clock()) reinforcements last came for it.
+local learned = false
+local reinforcedAt = 0
 -- Players whose Skip waits for their profile.
 local skipping: { [Player]: true } = {}
 
@@ -155,6 +158,7 @@ local function enter(player: Player, beat: number, step: number)
 	end
 	memo = {}
 	tileAt = nil
+	learned, reinforcedAt = false, 0
 	local now = BEATS[beat].steps[step]
 	-- Held on the same spot from step to step; let go otherwise.
 	if now.hold ~= held then
@@ -203,12 +207,37 @@ local function leave(player: Player)
 	end
 end
 
-local function checked(player: Player, step: TutorialRules.Step): boolean
+local function passes(player: Player, call: TutorialRules.Call): boolean
 	local passed = false
-	try(step.check.kind, function()
-		passed = TutorialActions.checks[step.check.kind](player, step.check, memo)
+	try(call.kind, function()
+		passed = TutorialActions.checks[call.kind](player, call, memo)
 	end)
 	return passed
+end
+
+local function checked(player: Player, step: TutorialRules.Step): boolean
+	return passes(player, step.check)
+end
+
+-- A fight step's lesson (Step `lesson`): checked until it passes; while it hasn't and no enemy is out, reinforcements
+-- come every Config.TUTORIAL_MATCH.reinforce.every seconds.
+local function teach(player: Player, step: TutorialRules.Step)
+	local lesson = step.lesson
+	if not lesson or learned then
+		return
+	end
+	learned = passes(player, lesson)
+	local every = Config.TUTORIAL_MATCH.reinforce.every
+	if
+		not learned
+		and step.hold
+		and match.phase() == "Combat"
+		and match.enemiesLeft() == 0
+		and os.clock() - reinforcedAt >= every
+	then
+		reinforcedAt = os.clock()
+		TutorialActions.reinforce(step.hold)
+	end
 end
 
 -- Runs the script as far as the match allows.
@@ -259,6 +288,7 @@ local function update()
 				end
 			end
 		end
+		teach(player, step)
 		if checked(player, step) then
 			leave(player)
 		else
@@ -359,6 +389,12 @@ function TutorialService.allows(player: Player, name: string, first: unknown, ..
 		return TutorialRules.mayPlace(attributes, first) and onTile(attributes, name, first, ...)
 	end
 	return TutorialRules.isLive(attributes, action :: TutorialRules.Action)
+end
+
+-- Whether the wave may not end yet (MatchService): the current step's lesson hasn't passed.
+function TutorialService.holdsWave(): boolean
+	local step = current()
+	return enabled and step ~= nil and step.lesson ~= nil and not learned
 end
 
 -- The share of the Core's HP it can't drop under now: none outside the tutorial or in a `mayLose` step.

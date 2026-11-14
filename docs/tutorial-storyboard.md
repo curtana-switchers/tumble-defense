@@ -9,7 +9,7 @@ The rebuilt tutorial on the new Tinker's Keep island, beat by beat. Goals: [ROAD
 **Rules for every beat**
 - One forced action at a time; every other input is locked (the HUD greys it out). Movement and camera stay free except in the hook.
 - Cue order on a miss: after 6 s idle the cue grows (glyph bounces, arrow pulses, the camera nudges toward it). The tutorial then waits for the player (0.7.9.4, user 2026-11-13: it never does an action for them; only Skip ends it early); safety nets only for what the player can't fix (a stuck troll or enemy).
-- The Core never drops below 30% outside the hook. A combat lesson that misses (no goblin punched into the pit) just passes; a later beat teaches it again by trap.
+- The Core never drops below 30% outside the hook. A fight's lesson must happen before its wave ends (0.7.11.2, user 2026-11-14: the player must do the task to progress): wave 1 the punches land, wave 2 a goblin knocked into the pit by the Flail, wave 3 the Spring Pad's fling, wave 4 a reaction. Until then the wave can't clear, goblins wait for the player at the step's spot, and while none is out two more come down the lane. Build steps already wait: a wave starts only on Ready, live only in Ready steps.
 - Slow motion (enemies, effects, sound) only on the marked moments, about 1.5 s each.
 - An icon card is a card of icons from the Codex's icon language (e.g. `[Wet] + [Shock] = [Electrocuted]`), held 2-3 s, no words.
 - A beat already done (replay) passes at once.

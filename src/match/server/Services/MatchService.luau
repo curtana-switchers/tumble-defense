@@ -1122,7 +1122,8 @@ local function step()
 		end
 		local left = #spawns - match.nextSpawn + 1 + EnemyService.count()
 		state:SetAttribute(ATTR.EnemiesLeft, left)
-		if left == 0 then
+		-- The tutorial's fight lessons hold the wave until they're done (TutorialService.holdsWave).
+		if left == 0 and not (tutorialMode and TutorialService.holdsWave()) then
 			StatsService.waveCleared()
 			ProgressService.waveCleared(match.players)
 			local waveCoins = PerkService.dareWaveCoins()
