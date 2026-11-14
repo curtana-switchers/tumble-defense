@@ -23,6 +23,7 @@ local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyPops = require(script.Parent.Parent.EnemyPops)
 local Icons = require(ReplicatedStorage.Shared.Icons)
@@ -74,6 +75,8 @@ local TAP_SPEED = 6
 local GLYPH_HOME = Vector2.new(0.5, 0.64)
 -- How often the glyph looks for its button again, in seconds.
 local FIND_EVERY = 0.4
+-- Frames a rebuilt glyph stays hidden while its contents lay out.
+local SETTLE_FRAMES = 2
 -- The icon card: icon size, sign size, its middle as a share of the screen, pop time.
 local CARD_ICON = 56
 local CARD_SIGN = 40
@@ -90,28 +93,34 @@ local PURSE_GROW = 1.2
 -- Checkpoint gate models (CheckpointService).
 local GATE_TAG = "CheckpointGate"
 
--- What each glyph shows: keycaps (PC), a mouse with the button to click lit (PC), and the GUI button it points at (its name in the
--- PlayerGui, or a function finding it), on touch screens with a tapping hand.
+-- What each glyph shows: keycaps (PC), a mouse with the button to click lit (PC), and the GUI button it points at (its name,
+-- searched in the ScreenGui `screen` when given: the shop's loadout bar has Slot buttons too), on touch screens with a
+-- tapping hand. `menu`: the glyph's input is in a menu, so it stays up while menus are open (every other glyph hides
+-- then: what it points at is covered).
 type GlyphSpec = {
 	keys: { string }?,
 	mouse: ("Left" | "Right")?,
 	button: string?,
+	screen: string?,
+	menu: boolean?,
 }
+-- The build bar's ScreenGui (BuildController), which holds the trap slots.
+local BUILD_SCREEN = "BuildMenu"
 local GLYPHS: { [string]: GlyphSpec } = {
 	Move = { keys = { "W", "A", "S", "D" }, button = "DynamicThumbstickFrame" },
 	Jump = { keys = { "Space" }, button = "JumpButton" },
 	Attack = { mouse = "Left", button = "Attack" },
 	-- The step form's slot: its key and tile (filled in at show time).
-	Place = { keys = { "1" }, button = "Slot1" },
-	Barricade = { keys = { "G" }, button = `Slot{Config.LOADOUT_SLOTS + 1}` },
+	Place = { keys = { "1" }, button = "Slot1", screen = BUILD_SCREEN },
+	Barricade = { keys = { "G" }, button = `Slot{Config.LOADOUT_SLOTS + 1}`, screen = BUILD_SCREEN },
 	Ready = { keys = { "F" }, button = "Ready" },
 	Upgrade = { keys = { "T" }, button = "Upgrade" },
 	Sell = { keys = { "X" }, button = "Sell" },
 	Repair = { keys = { "R" }, button = "Repair" },
-	Shop = { keys = { "E" } },
-	Loadout = { keys = { "C" } },
+	Shop = { keys = { "E" }, menu = true },
+	Loadout = { keys = { "C" }, menu = true },
 	Goods = { keys = { "7" }, button = "Tray1" },
-	Perk = { mouse = "Left" },
+	Perk = { mouse = "Left", menu = true },
 }
 
 local TutorialGuide = {}
@@ -375,6 +384,13 @@ function TutorialGuide.start()
 	-- The glyph's contents for the current cue, and the button it points at.
 	local glyphKey: string? = nil
 	local glyphButton: string? = nil
+	local glyphSpec: GlyphSpec? = nil
+	-- The button the glyph points at, and when to look for it again (at once when the glyph changes: a new step).
+	local button: GuiObject? = nil
+	local nextFind = 0
+	-- Frames to keep a rebuilt glyph hidden: its new contents aren't laid out on the first (playtest 2026-11-13: the
+	-- hand flashed off its slot as the Place step began).
+	local settling = 0
 	local function buildGlyph(cue: TutorialRules.Cue?)
 		local kind = cue and cue.glyph
 		local spec = kind and GLYPHS[kind]
@@ -390,7 +406,7 @@ function TutorialGuide.start()
 				child:Destroy()
 			end
 		end
-		glyphButton = nil
+		glyphButton, glyphSpec, button, nextFind, settling = nil, spec, nil, 0, SETTLE_FRAMES
 		pressed = nil
 		if not spec or not kind then
 			return
@@ -633,8 +649,6 @@ function TutorialGuide.start()
 		end
 	end)
 
-	local button: GuiObject? = nil
-	local nextFind = 0
 	RunService.RenderStepped:Connect(function()
 		local clock = os.clock()
 		local scale = Ui.scale()
@@ -696,13 +710,22 @@ function TutorialGuide.start()
 		end
 
 		-- The glyph, over its button (a hand tapping on it on touch screens) or low in the middle.
+		local spec = glyphSpec
+		if clock >= nextFind then
+			nextFind = clock + FIND_EVERY
+			local root = if spec and spec.screen then playerGui:FindFirstChild(spec.screen) else playerGui
+			button = if glyphButton and root then findVisible(root, glyphButton) else nil
+		end
+		-- Hidden while a menu covers the screen (unless its input is in one), and while a button it looks for in its
+		-- own screen (a slot) is missing; others without their button (PC: no thumbstick) sit low in the middle.
+		local settled = settling <= 0
+		settling -= 1
 		local hasGlyph = glyphKey ~= nil
+			and settled
+			and (spec == nil or spec.menu == true or not CameraController.isAnyMenuOpen())
+			and (spec == nil or spec.screen == nil or button ~= nil)
 		glyph.Visible = hasGlyph
 		if hasGlyph then
-			if clock >= nextFind then
-				nextFind = clock + FIND_EVERY
-				button = if glyphButton then findVisible(playerGui, glyphButton) else nil
-			end
 			local tap = TAP * math.abs(math.sin(clock * TAP_SPEED * (if grown then GROW_SPEED else 1)))
 			local at = if button and button.Parent
 				then topMiddle(button) + Vector2.new(0, if touch then button.AbsoluteSize.Y / 2 else -Ui.GAP)
