@@ -3001,19 +3001,19 @@ Config.TUTORIAL_CARDS = table.freeze({
 	Elite = { icon = "Elite", text = "New: Elites · bigger and tougher, each with a trait" },
 } :: { [string]: Types.TutorialCard })
 -- The tutorial match (DESIGN: Tutorial, TutorialRules; user 2026-11-07, numbers provisional): a new player's first
--- game, solo on `map`. Its 5 `waves`; the rush wave (TutorialRules.RUSH_WAVE) first plays `rush`, meant to take the
--- Core (the lesson on losing), then the wave as written. `hold`: the enemy a held wave (a combat step not done yet)
--- sends each `holdGap` seconds once nothing is left, for at most `holdMax` seconds of the step. Enemy HP x`toughness`
--- (the rush's x`rushToughness`).
+-- game, solo on `map`, its `waves`, enemy HP x`toughness`. Its beat runner (TutorialService): the cue grows after a
+-- step has been up `cueGrow` seconds, the game does the action at `fallback` (storyboard: nobody gets stuck), and
+-- the Core never drops under `coreFloor` of its HP outside the scripted loss. Skip's confirm stays up `skipConfirm`
+-- seconds.
 Config.TUTORIAL_MATCH = table.freeze({
 	map = "TinkersKeep",
 	-- Seconds after a new player's profile loads in the lobby before they are sent to the tutorial.
 	sendDelay = 2,
 	toughness = 0.6,
-	rushToughness = 2.5,
-	hold = "Goblin" :: Types.EnemyKind,
-	holdGap = 3,
-	holdMax = 90,
+	cueGrow = 6,
+	fallback = 20,
+	coreFloor = 0.3,
+	skipConfirm = 3,
 	-- Checkpoint gate HP x this (Config.CHECKPOINT.hp), so a few goblins break one in seconds, not minutes.
 	gateScale = 0.1,
 	-- Enemies walk this much faster (EnemyService.setPace), so rounds stay short (user 2026-11-07: under 3 minutes
@@ -3039,11 +3039,6 @@ Config.TUTORIAL_MATCH = table.freeze({
 			{ kind = "Ogre", count = 1, interval = 0, delay = 2 },
 		},
 	} :: { Types.Wave },
-	rush = {
-		{ kind = "Goblin", count = 20, interval = 0.3 },
-		{ kind = "Orc", count = 8, interval = 0.5, delay = 1 },
-		{ kind = "Ogre", count = 3, interval = 1, delay = 2 },
-	} :: Types.Wave,
 })
 -- Titles, by TitleId: their text. One equipped title shows over your head (Common.Titles). Earned from the reward
 -- track and achievements (Config.ACHIEVEMENTS); pass titles come later.

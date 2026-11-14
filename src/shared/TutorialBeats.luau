@@ -1,0 +1,153 @@
+--!strict
+-- The tutorial match's beat script (TutorialRules has the step shape; TutorialService runs it). Provisional: the old
+-- tutorial's steps over Config.TUTORIAL_MATCH's 5 waves, without text, until the M7 beat tasks rewrite each beat
+-- from the storyboard (docs/tutorial-storyboard.md). Pure data.
+local TutorialRules = require(script.Parent.TutorialRules)
+
+type Step = TutorialRules.Step
+
+-- Ready up: live with `extra`, done for the player at the fallback time.
+local function ready(id: string, extra: { TutorialRules.Action }?): Step
+	local live: { TutorialRules.Action } = { "Ready" }
+	if extra then
+		for _, action in extra do
+			table.insert(live, action)
+		end
+	end
+	return {
+		id = id,
+		live = live,
+		check = { kind = "Ready" },
+		fallback = { kind = "Ready" },
+		cue = { glyph = "Ready" },
+	}
+end
+
+-- Wave `wave` fought, fists only.
+local function fight(id: string, wave: number): Step
+	return {
+		id = id,
+		live = { "Attack" },
+		check = { kind = "Cleared", wave = wave },
+		wait = true,
+		cue = { glyph = "Attack" },
+	}
+end
+
+-- The perk pick after wave `wave`.
+local function perk(id: string, wave: number): Step
+	return {
+		id = id,
+		live = { "Perk" },
+		check = { kind = "Building", wave = wave + 1 },
+		wait = true,
+		cue = { glyph = "Perk" },
+	}
+end
+
+local TutorialBeats = {}
+
+TutorialBeats.BEATS = table.freeze({
+	{
+		id = "Basics",
+		steps = {
+			{
+				id = "Walk",
+				live = {},
+				check = { kind = "Moved", studs = 12 },
+				cue = { arrow = "Core", glyph = "Move" },
+			},
+			{
+				id = "Tower",
+				live = { "Place" },
+				form = "ArrowTower",
+				coins = 300,
+				check = { kind = "Placed", form = "ArrowTower" },
+				cue = { glyph = "Place", icon = "Place" },
+			},
+			ready("Ready1"),
+			fight("Wave1", 1),
+			perk("Perk1", 1),
+		},
+	},
+	{
+		id = "Funnel",
+		steps = {
+			{
+				id = "Barricade",
+				live = { "Barricade" },
+				form = "Barricade",
+				coins = 100,
+				check = { kind = "Placed", form = "Barricade" },
+				cue = { glyph = "Barricade", icon = "Barricade" },
+			},
+			ready("Ready2"),
+			fight("Wave2", 2),
+			perk("Perk2", 2),
+			{
+				id = "LevelPick",
+				live = { "Pick" },
+				setup = { { kind = "LevelUp" } },
+				check = { kind = "Picked" },
+				wait = true,
+				cue = { glyph = "Pick", icon = "Gift" },
+			},
+			{
+				id = "PlacePick",
+				live = { "Place" },
+				coins = 250,
+				check = { kind = "PlacedPick" },
+				cue = { arrow = "TumblePit", glyph = "Place", icon = "Pit" },
+			},
+			ready("Ready3"),
+			fight("Wave3", 3),
+			perk("Perk3", 3),
+		},
+	},
+	{
+		id = "Counters",
+		steps = {
+			{
+				id = "Upgrade",
+				live = { "Upgrade" },
+				coins = 400,
+				check = { kind = "Upgraded" },
+				cue = { glyph = "Upgrade", icon = "Upgrade" },
+			},
+			{
+				id = "Shop",
+				live = { "Shop" },
+				coins = 600,
+				check = { kind = "Rented" },
+				cue = { arrow = "ShopStall", glyph = "Shop", icon = "Shop" },
+			},
+			ready("Ready4", { "Place" } :: { TutorialRules.Action }),
+			fight("Wave4", 4),
+			perk("Perk4", 4),
+		},
+	},
+	{
+		id = "Boss",
+		steps = {
+			ready("Ready5", { "Place", "Upgrade" } :: { TutorialRules.Action }),
+			fight("Wave5", 5),
+		},
+	},
+} :: { TutorialRules.Beat })
+
+local problem = TutorialRules.problem(TutorialBeats.BEATS)
+assert(not problem, `TutorialBeats: {problem}`)
+
+-- Step `id` and its beat, or nil.
+function TutorialBeats.step(id: unknown): (TutorialRules.Step?, TutorialRules.Beat?)
+	for _, beat in TutorialBeats.BEATS do
+		for _, step in beat.steps do
+			if step.id == id then
+				return step, beat
+			end
+		end
+	end
+	return nil, nil
+end
+
+return TutorialBeats

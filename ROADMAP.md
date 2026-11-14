@@ -50,7 +50,6 @@ Rebuild the tutorial match (DESIGN: Saved progression, Tutorial match). Goals fr
 
 Decided 2026-11-13 (user): a new code-built map, Tinker's Keep as a small flying island laid out for the beats (lanes sized as usual, roomy everywhere else); a rewrite as a beat script (the old TutorialRules/TutorialService/TutorialGuide go); a playable hook with one live button; the level pick pairs below.
 
-- [ ] Beat runner: the data-driven beat script (setup, cue, forced action, success check, fallback, cleanup per beat), input locks so only the taught action is live, a beat already done passes, Skip in a corner (one confirm), a funnel analytics event per beat, never loses outside the scripted loss. Replaces the old tutorial's server and guide.
 - [ ] Guidance kit (no text): world arrows, the single valid ghost tile, a key or hand glyph per input (PC key, touch hand), slow motion on key moments (enemies, effects, sound; server-driven), icon cards in the icon language. Phones first: 640x360 worst case.
 - [ ] The hook: a top-tier kill box and a big weapon tear through a horde (attack the only live button, aim assisted), then a Siege Troll smashes the Core: slow motion, grey screen, rewind to an empty island. Also the loss lesson.
 - [ ] Basics beat: the Core, an Arrow Tower on the one glowing tile, Ready, fighting (idea to settle with the user here: Unarmed as kicks only), coins.

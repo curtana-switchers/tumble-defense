@@ -46,6 +46,17 @@ local hurtAt: { [Player]: number } = {}
 -- Each player's melee shield: HP left, the weapon it was last checked with, and the server time it was last hit or
 -- a melee weapon came out (its refill waits from then).
 local shields: { [Player]: { hp: number, weapon: Types.WeaponId?, quietFrom: number } } = {}
+-- Players who can't walk (the tutorial's `still` steps).
+local stills: { [Player]: true } = {}
+
+-- Locks (`still`) or frees `player`'s walking; the camera stays free.
+function PlayerService.setStill(player: Player, still: boolean)
+	if still then
+		stills[player] = true
+	else
+		stills[player] = nil
+	end
+end
 
 -- The Humanoid and root part of a match player's living character, or nil.
 function PlayerService.getAlive(player: Player): (Humanoid?, BasePart?)
@@ -239,6 +250,7 @@ function PlayerService.remove(player: Player)
 	trusted[player] = nil
 	hurtAt[player] = nil
 	shields[player] = nil
+	stills[player] = nil
 	player:SetAttribute(WeaponRules.ATTR.Shield, nil)
 	player:SetAttribute(WeaponRules.ATTR.ShieldMax, nil)
 	BuffService.clear(player)
@@ -284,7 +296,7 @@ function PlayerService.start(matchArena: Model)
 		for player, entry in trusted do
 			local humanoid, root = PlayerService.getAlive(player)
 			if humanoid and root and entry.character == player.Character then
-				local speed = Config.PLAYER_WALK_SPEED * BuffService.get(player, "Speed")
+				local speed = if stills[player] then 0 else Config.PLAYER_WALK_SPEED * BuffService.get(player, "Speed")
 				if humanoid.WalkSpeed ~= speed then
 					humanoid.WalkSpeed = speed
 				end

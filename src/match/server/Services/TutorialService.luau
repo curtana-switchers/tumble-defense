@@ -1,236 +1,167 @@
 --!strict
--- The tutorial match (mode "Tutorial", TutorialRules; DESIGN: Tutorial): walks each player through its steps, one
--- at a time, checked here on the server and mirrored in player attributes (TutorialRules.ATTR) for TutorialGuide.
--- A step comes up when the match reaches its wave and phase; a Task passes once its check holds (at once when the
--- player already did it), an Info step on RequestTutorial "Next", and any step whose phase has gone by is passed.
--- While a step is up, the player's coins are kept topped up to its `coins` (the shop step's to its cheapest offer
--- too), and a Task can be passed with RequestTutorial "Pass" (the guide's Skip step). MatchService asks `mayReady` before a Ready, `holds`
--- before ending a wave (a held combat Task keeps enemies coming), `waveOf` for each wave's enemies (the rush wave's
--- first try is Config.TUTORIAL_MATCH.rush) and hands over the Core's fall to `coreFell` (no loss: the wave is
--- retried). The first pick step levels a level 1 player up mid-match (ProgressService.levelNow), whose level pick
--- (LevelPicks) the guide shows; players already past level 1 skip the pick steps. Finishing or RequestTutorial
--- "Skip" marks the tutorial done in their profile (TutorialFlag); Skip also gives the level 2 lesson finishing would
--- (a level 1 player levels up, the pick waiting in the lobby) and sends them to the lobby.
+-- The tutorial match's beat runner (mode "Tutorial"; TutorialRules, the script in TutorialBeats, its handlers in
+-- TutorialActions). The match is solo, so one script runs for the whole match, checked against its first player
+-- and mirrored on every player's attributes (TutorialRules.ATTR) for TutorialGuide. Each step: its setup runs and it
+-- comes up; while it's up its coins are topped up and only its live inputs work (`allows`, RemoteService's gate;
+-- movement too unless `still`); its check passes it (at once when already done: a replay), else its fallback runs
+-- at Config.TUTORIAL_MATCH.fallback seconds and it passes (not a `wait` step); its cleanup runs as it ends. Each
+-- beat is a step of the "Tutorial" funnel (Analytics). The Core never drops under `coreFloor` outside a `mayLose`
+-- step. Finishing or RequestTutorial "Skip" marks the tutorial done (TutorialFlag); Skip also gives the level 2
+-- lesson finishing would (a level 1 player levels up, the pick waiting in the lobby) and sends them to the lobby.
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local Analytics = require(ServerScriptService.Common.Analytics)
 local Config = require(ReplicatedStorage.Shared.Config)
-local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
-local PickRules = require(ReplicatedStorage.Shared.PickRules)
 local PlayerService = require(script.Parent.PlayerService)
 local ProgressService = require(script.Parent.ProgressService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
-local StatsService = require(script.Parent.StatsService)
 local Teleport = require(ServerScriptService.Common.Teleport)
+local TutorialActions = require(script.Parent.TutorialActions)
+local TutorialBeats = require(ReplicatedStorage.Shared.TutorialBeats)
 local TutorialFlag = require(ServerScriptService.Common.TutorialFlag)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
-local Unlocks = require(ServerScriptService.Common.Unlocks)
 local Validate = require(ReplicatedStorage.Shared.Validate)
-local WeaponService = require(ServerScriptService.Common.WeaponService)
 
 local ATTR = TutorialRules.ATTR
--- Studs a player walks from where they first stood for the Move step.
-local MOVE_DISTANCE = 12
-
-export type Match = {
-	phase: () -> string,
-	wave: () -> number,
-	players: () -> { Player },
-}
-
-type Progress = {
-	step: TutorialRules.Step?,
-	-- The step that last came up for them (its coins paid, its pick decided), and when (os.clock()).
-	entered: TutorialRules.Step?,
-	enteredAt: number,
-	-- Where the steps pick up after the Again step (the retried wave's Ready step).
-	resume: TutorialRules.Step?,
-	-- Whether this tutorial gave them a level pick (nil until the first pick step decides).
-	picked: boolean?,
-	-- Where they first stood, for the Move step.
-	origin: Vector3?,
-	-- Whether they ever rented a trap at the shop.
-	bought: boolean,
-}
+local BEATS = TutorialBeats.BEATS
+local FUNNEL = "Tutorial"
+-- At most this many steps pass in one tick (steps already done chain at once).
+local CHAIN_MAX = 20
 
 local TutorialService = {}
 
 local enabled = false
-local match: Match
-local progress: { [Player]: Progress } = {}
--- Whether the rush took the Core: nil until the rush wave is over.
-local lost: boolean? = nil
--- Wave -> how many times the Core fell in it (besides the rush): each fall halves its enemies' HP for the retry,
--- so a struggling player can't loop a round forever.
-local falls: { [number]: number } = {}
+local match: TutorialActions.Match
+-- The current beat and step (numbers into BEATS), nil before the first player joins and once done.
+local beatAt: number? = nil
+local stepAt: number? = nil
+local done = false
+-- When the current step came up (os.clock() and server time), and its memo.
+local enteredAt = 0
+local enteredServerAt = 0
+local memo: TutorialActions.Memo = {}
+-- One go through the funnel.
+local session = HttpService:GenerateGUID(false)
 
--- The form `player` picked at level 2 (Config.LEVEL_PICKS[2]), if they own one.
-local function pickedForm(player: Player): Types.DefenseId?
-	local unlocks = Unlocks.of(player)
-	if not unlocks then
+-- The player the script is checked against: the match's first.
+local function lead(): Player?
+	return match.players()[1]
+end
+
+local function current(): TutorialRules.Step?
+	if not beatAt or not stepAt then
 		return nil
 	end
-	for _, id in Config.LEVEL_PICKS[2] do
-		if UnlockRules.has(unlocks, id) then
-			return id :: Types.DefenseId
-		end
+	return BEATS[beatAt].steps[stepAt]
+end
+
+-- Logs a failed handler instead of stopping the runner.
+local function try(what: string, callback: () -> ()): boolean
+	return xpcall(callback, function(message)
+		warn(`[TutorialService] {what} failed: {message}`, debug.traceback())
+	end)
+end
+
+local function runAll(player: Player, calls: { TutorialRules.Call }?)
+	if not calls then
+		return
 	end
-	return nil
-end
-
-local function placed(player: Player, id: string?): boolean
-	return id ~= nil and table.find(DefenseService.formsOf(player), id :: Types.DefenseId) ~= nil
-end
-
--- The sum of stat `stat` over `player`'s forms this match, or one form's (`form`).
-local function counted(player: Player, stat: string, form: string?): number
-	local record = StatsService.record(player.UserId)
-	local total = 0
-	if record then
-		for id, formRecord in record.forms do
-			if not form or id == form then
-				local value = (formRecord :: any)[stat]
-				if type(value) == "number" then
-					total += value
-				elseif type(value) == "table" then
-					for _, amount in value do
-						total += amount
-					end
-				end
-			end
-		end
+	for _, call in calls do
+		try(call.kind, function()
+			TutorialActions.runs[call.kind](player, call, memo)
+		end)
 	end
-	return total
 end
 
--- Whether `player` has done Task `step`.
-local function done(player: Player, own: Progress, step: TutorialRules.Step): boolean
-	local id = step.id
-	if id == "Move" then
-		local position = PlayerService.position(player)
-		if position and not own.origin then
-			own.origin = position
-		end
-		return position ~= nil and own.origin ~= nil and (position - own.origin :: Vector3).Magnitude >= MOVE_DISTANCE
-	elseif id == "Tower" then
-		return placed(player, "ArrowTower")
-	elseif id == "Punch" then
-		local weapon = WeaponService.weaponOf(player)
-		return weapon ~= nil and (counted(player, "damage", weapon) > 0 or counted(player, "knocks", weapon) > 0)
-	elseif id == "Barricade" then
-		return placed(player, "Barricade")
-	elseif id == "Pick" then
-		return pickedForm(player) ~= nil and player:GetAttribute(PickRules.ATTR.Pick) == nil
-	elseif id == "PlaceNew" then
-		return placed(player, pickedForm(player))
-	elseif id == "PitKill" then
-		return counted(player, "pitKills") > 0
-	elseif id == "Upgrade" then
-		return DefenseService.upgradedBy(player)
-	elseif id == "Shop" then
-		return own.bought
+-- Mirrors the current step on `player`.
+local function mirror(player: Player)
+	local step = current()
+	local beat = if beatAt then BEATS[beatAt] else nil
+	player:SetAttribute(ATTR.Beat, if beat and step then beat.id else nil)
+	player:SetAttribute(ATTR.Step, if step then step.id else nil)
+	player:SetAttribute(ATTR.StepAt, if step then enteredServerAt else nil)
+	player:SetAttribute(ATTR.Live, if step then TutorialRules.encodeLive(step.live) else nil)
+	player:SetAttribute(ATTR.Form, if step then step.form else nil)
+	PlayerService.setStill(player, step ~= nil and step.still == true)
+end
+
+local function mirrorAll()
+	for _, player in match.players() do
+		mirror(player)
 	end
-	-- Ready steps and the perk pick pass when their phase does.
-	return false
 end
 
-local function mirror(player: Player, own: Progress)
-	local step = own.step
-	local list = TutorialRules.steps(own.picked ~= false, lost)
-	-- Shown only once it has come up (`update` enters it in its wave and phase): a step passed early doesn't open
-	-- the next one's window ahead of time.
-	player:SetAttribute(ATTR.Step, if step and own.entered == step then step.id else "")
-	player:SetAttribute(ATTR.Index, if step then table.find(list, step) or #list else #list)
-	player:SetAttribute(ATTR.Count, #list)
-	player:SetAttribute(ATTR.Form, pickedForm(player))
+-- Brings up beat `beat`'s step `step`: its setup runs.
+local function enter(player: Player, beat: number, step: number)
+	beatAt, stepAt = beat, step
+	enteredAt, enteredServerAt = os.clock(), workspace:GetServerTimeNow()
+	memo = {}
+	if step == 1 then
+		Analytics.funnel(player, FUNNEL, session, beat, BEATS[beat].id)
+	end
+	runAll(player, BEATS[beat].steps[step].setup)
+	mirrorAll()
 end
 
--- Moves `player` on to the step after their current one that comes for them.
-local function advance(player: Player, own: Progress)
-	local from = own.step
-	if own.resume then
-		own.step, own.resume = own.resume, nil
+-- The current step ends: its cleanup runs and the next comes up (or the script is done).
+local function leave(player: Player)
+	local step = current()
+	if not step or not beatAt or not stepAt then
+		return
+	end
+	runAll(player, step.cleanup)
+	local nextBeat, nextStep = TutorialRules.after(BEATS, beatAt, stepAt)
+	if nextBeat and nextStep then
+		enter(player, nextBeat, nextStep)
 	else
-		own.step = TutorialRules.after(if from then from.id else nil, own.picked ~= false, lost)
-	end
-	if from then
-		Analytics.event(player, "TutorialStep", table.find(TutorialRules.STEPS, from) or 0, { from.id })
-	end
-	mirror(player, own)
-end
-
--- Keeps `player`'s coins up to what step `step` needs: its `coins`, and on the shop step a rental and placing the
--- dearest offer too.
-local function topUp(player: Player, step: TutorialRules.Step)
-	local need = step.coins or 0
-	if step.id == "Shop" then
-		for _, offer in ShopRules.readOffers(player:GetAttributes()) do
-			local stats = Config.DEFENSES[offer]
-			if stats then
-				need = math.max(need, ShopRules.rentCost(offer) + stats.cost)
-			end
-		end
-	end
-	local short = need - EconomyService.get(player)
-	if short > 0 then
-		EconomyService.give(player, short, "Tutorial")
+		beatAt, stepAt, done = nil, nil, true
+		mirrorAll()
 	end
 end
 
--- The step comes up for `player`: tops up their coins, and the first pick step decides whether they get a level.
--- Returns false when the step was passed instead (no pick for them).
-local function enter(player: Player, own: Progress, step: TutorialRules.Step): boolean
-	if step.pick and own.picked == nil then
-		local data = player:GetAttribute(AccountRules.ATTR.Xp)
-		own.picked = typeof(data) == "number" and ProgressService.levelNow(player)
-		if not own.picked then
-			return false
-		end
-	end
-	topUp(player, step)
-	return true
+local function checked(player: Player, step: TutorialRules.Step): boolean
+	local passed = false
+	try(step.check.kind, function()
+		passed = TutorialActions.checks[step.check.kind](player, step.check, memo)
+	end)
+	return passed
 end
 
--- Runs `player`'s steps as far as the match allows.
-local function update(player: Player, own: Progress)
-	local phase, wave = match.phase(), match.wave()
-	for _ = 1, #TutorialRules.STEPS do
-		if next(LoadoutRules.readRented(player:GetAttributes())) then
-			own.bought = true
-		end
-		local step = own.step
+-- Runs the script as far as the match allows.
+local function update()
+	local player = lead()
+	if not player or done then
+		return
+	end
+	if not beatAt then
+		enter(player, 1, 1)
+	end
+	for _ = 1, CHAIN_MAX do
+		local step = current()
 		if not step then
 			return
 		end
-		if TutorialRules.isPast(step, wave, phase) then
-			advance(player, own)
-		elseif not TutorialRules.isNow(step, wave, phase) then
-			return
+		local short = (step.coins or 0) - EconomyService.get(player)
+		if short > 0 then
+			EconomyService.give(player, short, "Tutorial")
+		end
+		if checked(player, step) then
+			leave(player)
+		elseif not step.wait and os.clock() - enteredAt >= Config.TUTORIAL_MATCH.fallback then
+			Analytics.event(player, "TutorialFallback", beatAt or 0, { step.id })
+			if step.fallback then
+				runAll(player, { step.fallback })
+			end
+			leave(player)
 		else
-			if player:GetAttribute(ATTR.Step) ~= step.id or own.entered ~= step then
-				own.entered, own.enteredAt = step, os.clock()
-				if not enter(player, own, step) then
-					advance(player, own)
-					continue
-				end
-				mirror(player, own)
-			end
-			if step.kind == "Task" and done(player, own, step) then
-				advance(player, own)
-			else
-				-- A lesson's Task keeps its coins topped up until it's done; Info and Ready steps pay once.
-				if step.kind == "Task" and not step.ready then
-					topUp(player, step)
-				end
-				return
-			end
+			return
 		end
 	end
 end
@@ -258,73 +189,53 @@ function TutorialService.enabled(): boolean
 	return enabled
 end
 
-function TutorialService.add(player: Player)
-	if not enabled or progress[player] then
-		return
-	end
-	local own: Progress = { step = TutorialRules.STEPS[1], picked = nil, bought = false, enteredAt = 0 }
-	progress[player] = own
-	mirror(player, own)
-end
-
-function TutorialService.remove(player: Player)
-	progress[player] = nil
-end
-
--- Whether `player` may ready up: only on a Ready step (or once every step is behind them).
-function TutorialService.mayReady(player: Player): boolean
-	local own = progress[player]
-	if not enabled or not own or not own.step then
+-- RemoteService's gate: whether `player` may send remote `name` (first argument `first`) now. Outside the tutorial
+-- and once it's done everything goes but what it never allows (TutorialRules.actionOf).
+function TutorialService.allows(player: Player, name: string, first: unknown): boolean
+	if not enabled then
 		return true
 	end
-	return own.step.ready == true and own.entered == own.step
-end
-
--- Whether the wave must go on: someone's current step is a held combat Task not done yet, for at most
--- Config.TUTORIAL_MATCH.holdMax seconds (then the wave ends and the step is passed, so nobody is stuck).
-function TutorialService.holds(): boolean
-	if not enabled then
+	local action = TutorialRules.actionOf(name, first)
+	if action == nil then
+		return true
+	elseif action == "Blocked" then
 		return false
+	elseif done then
+		return true
 	end
-	for _, own in progress do
-		local step = own.step
-		if
-			step
-			and step.hold
-			and own.entered == step
-			and TutorialRules.isNow(step, match.wave(), match.phase())
-			and os.clock() - own.enteredAt < Config.TUTORIAL_MATCH.holdMax
-		then
-			return true
-		end
+	local attributes = player:GetAttributes()
+	if (action == "Place" or action == "Barricade") and type(first) == "string" then
+		return TutorialRules.mayPlace(attributes, first)
 	end
-	return false
+	return TutorialRules.isLive(attributes, action :: TutorialRules.Action)
 end
 
--- Wave `wave`'s enemies and HP scale: the rush on the rush wave's first try.
+-- The share of the Core's HP it can't drop under now: none outside the tutorial or in a `mayLose` step.
+function TutorialService.coreFloor(): number
+	local step = current()
+	if not enabled or (step and step.mayLose) then
+		return 0
+	end
+	return Config.TUTORIAL_MATCH.coreFloor
+end
+
+-- Wave `wave`'s enemies and HP scale.
 function TutorialService.waveOf(wave: number): (Types.Wave, number)
-	local tutorial = Config.TUTORIAL_MATCH
-	if wave == TutorialRules.RUSH_WAVE and lost == nil then
-		return tutorial.rush, tutorial.rushToughness
-	end
-	return tutorial.waves[wave] or {}, tutorial.toughness * 0.5 ^ (falls[wave] or 0)
+	return Config.TUTORIAL_MATCH.waves[wave] or {}, Config.TUTORIAL_MATCH.toughness
 end
 
--- The Core fell in wave `wave`, and MatchService has already put the team back in that wave's build phase (the
--- tutorial never loses). The rush's fall brings up the Oops step; any other, the Again step (its retry easier:
--- `falls`) and then that wave's Ready step.
+-- The Core fell in wave `wave` (only in a `mayLose` step; MatchService already put the team back in that wave's
+-- build phase). The hook task scripts what follows.
 function TutorialService.coreFell(wave: number)
-	local rush = wave == TutorialRules.RUSH_WAVE and lost == nil
-	if rush then
-		lost = true
-	else
-		falls[wave] = (falls[wave] or 0) + 1
+	local player, step = lead(), current()
+	if player then
+		Analytics.event(player, "TutorialCoreFell", wave, { if step then step.id else "" })
 	end
-	for player, own in progress do
-		own.step = TutorialRules.get(if rush then "Oops" else "Again")
-		own.resume = if rush then nil else TutorialRules.readyOf(wave, own.picked ~= false, lost)
-		own.entered = nil
-		mirror(player, own)
+end
+
+function TutorialService.add(player: Player)
+	if enabled then
+		mirror(player)
 	end
 end
 
@@ -333,64 +244,43 @@ function TutorialService.finish(players: { Player })
 	if not enabled then
 		return
 	end
+	beatAt, stepAt, done = nil, nil, true
 	for _, player in players do
 		TutorialFlag.set(player, TutorialFlag.DONE)
-		local own = progress[player]
-		if own then
-			own.step = nil
-			mirror(player, own)
-		end
+		mirror(player)
+		Analytics.funnel(player, FUNNEL, session, #BEATS + 1, "Done")
 		Analytics.event(player, "TutorialFinished", 1)
 	end
 end
 
 -- `on`: this match is the tutorial. Call once, before players join.
-function TutorialService.start(on: boolean, given: Match)
+function TutorialService.start(on: boolean, given: TutorialActions.Match)
 	enabled = on
 	match = given
 	if not on then
 		return
 	end
-	RemoteService.listen("RequestTutorial", { Validate.oneOf(TutorialRules.ACTIONS) }, function(player, action)
-		local own = progress[player]
-		if not own then
+	local problem = TutorialActions.problem(BEATS)
+	assert(not problem, `TutorialService: {problem}`)
+	TutorialActions.start(given)
+	RemoteService.setGate(TutorialService.allows)
+	RemoteService.listen("RequestTutorial", { Validate.oneOf(TutorialRules.REQUESTS) }, function(player, action)
+		if action ~= "Skip" or not table.find(match.players(), player) then
 			return
 		end
-		if action == "Skip" then
-			if TutorialFlag.set(player, TutorialFlag.DONE) then
-				-- Skipping leaves them where finishing would: the level 2 lesson (once; its pick waits in the
-				-- lobby's PickMenu and the level up in their reward inbox).
-				ProgressService.levelNow(player)
-				Analytics.event(player, "TutorialSkipped", table.find(TutorialRules.STEPS, own.step :: any) or 0)
-				task.spawn(Teleport.toLobby, { player })
-			end
-			return
-		end
-		local step = own.step
-		if not step or own.entered ~= step then
-			return
-		end
-		-- "Pass": the guide's Skip step on a Task.
-		local stuck = action == "Pass" and TutorialRules.passable(step)
-		if (action == "Next" and step.kind == "Info") or stuck then
-			if stuck then
-				Analytics.event(player, "TutorialStepPassed", table.find(TutorialRules.STEPS, step) or 0, { step.id })
-			end
-			advance(player, own)
-			update(player, own)
+		if TutorialFlag.set(player, TutorialFlag.DONE) then
+			-- Skipping leaves them where finishing would: the level 2 lesson (once; its pick waits in the lobby's
+			-- PickMenu and the level up in their reward inbox).
+			ProgressService.levelNow(player)
+			local beat = if beatAt then BEATS[beatAt].id else "Done"
+			local step = current()
+			Analytics.event(player, "TutorialSkipped", beatAt or 0, { beat, if step then step.id else "" })
+			task.spawn(Teleport.toLobby, { player })
 		end
 	end)
 	task.spawn(function()
 		while true do
-			-- The rush is over once the match is past it without the Core falling.
-			if lost == nil and match.wave() > TutorialRules.RUSH_WAVE then
-				lost = false
-			end
-			for player, own in progress do
-				xpcall(update, function(message)
-					warn(`[TutorialService] update failed: {message}`, debug.traceback())
-				end, player, own)
-			end
+			try("update", update)
 			task.wait(Config.MATCH_TICK)
 		end
 	end)

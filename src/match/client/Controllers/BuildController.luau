@@ -80,6 +80,7 @@ local PracticeRules = require(ReplicatedStorage.Shared.PracticeRules)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
 local TouchControls = require(ReplicatedStorage.Shared.TouchControls)
+local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
@@ -477,7 +478,7 @@ function BuildController.start()
 	-- A shared tile (the Barricade's) steps to its next piece, putting it away after the last.
 	local function pickTile(index: number)
 		local id = entry(index)
-		if not id or menuBlocks() then
+		if not id or menuBlocks() or not TutorialRules.mayPlace(player:GetAttributes(), id) then
 			return
 		end
 		local group = if index > Config.LOADOUT_SLOTS then CYCLE[ALWAYS[index - Config.LOADOUT_SLOTS]] else nil
@@ -1104,7 +1105,10 @@ function BuildController.start()
 		end
 		upgradePrice.frame.Visible = nextTier ~= nil
 		local own = mine(defense)
-		local able = UpgradeRules.problem(id, tier, coins) == nil and not broken
+		local attributes = player:GetAttributes()
+		local able = UpgradeRules.problem(id, tier, coins) == nil
+			and not broken
+			and TutorialRules.isLive(attributes, "Upgrade")
 		Ui.paint(upgradeButton, if able then COLOR.Good else COLOR.Off, able)
 		local mayRepair = hp < maxHp and not repairing
 		repairWords.Text = if repairing
@@ -1113,7 +1117,7 @@ function BuildController.start()
 			else "Not damaged"
 		repairPrice.set("Coin", tostring(repairCost))
 		repairPrice.frame.Visible = mayRepair
-		local affordable = mayRepair and coins >= repairCost
+		local affordable = mayRepair and coins >= repairCost and TutorialRules.isLive(attributes, "Repair")
 		Ui.paint(repairButton, if affordable then COLOR.Good else COLOR.Off, affordable)
 		-- Fresh pays all back to its owner only (DefenseService.sell).
 		local fresh = defense:GetAttribute(ATTR.Fresh) == true and own
@@ -1130,7 +1134,8 @@ function BuildController.start()
 		local mineOfIt = if own then rest + (shares[player.UserId] or 0) else shares[player.UserId] or 0
 		sellPrice.set("Coin", tostring(mineOfIt))
 		sellPrice.frame.Visible = own or mineOfIt > 0
-		Ui.paint(sellButton, if own then COLOR.Sell else COLOR.Off, own)
+		local sellable = own and TutorialRules.isLive(attributes, "Sell")
+		Ui.paint(sellButton, if sellable then COLOR.Sell else COLOR.Off, sellable)
 		-- Faded with their button.
 		for _, button in { upgradeButton, repairButton, sellButton } do
 			local faded = button.TextTransparency
@@ -1741,6 +1746,7 @@ function BuildController.start()
 			level = false,
 		})
 
+		local attributes = player:GetAttributes()
 		for index, tile in tiles do
 			local id = entry(index)
 			local stats = id and Config.DEFENSES[id]
@@ -1755,6 +1761,8 @@ function BuildController.start()
 				price = if stats then { icon = "Coin", text = tostring(cost) } else nil,
 				mark = if gifts > 0 then `×{gifts}` else nil,
 				faded = stats ~= nil and coins < cost,
+				-- Locked while the tutorial teaches something else.
+				locked = id ~= nil and not TutorialRules.mayPlace(attributes, id),
 				rimmed = stats ~= nil and id == selected,
 				preview = rented[index] == true,
 				level = false,

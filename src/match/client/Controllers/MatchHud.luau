@@ -52,6 +52,7 @@ local StatsView = require(script.Parent.StatsView)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TouchControls = require(ReplicatedStorage.Shared.TouchControls)
+local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
@@ -922,9 +923,12 @@ function MatchHud.start()
 		local readyWord = if ready then "UNREADY" else "READY"
 		readyButton.Text =
 			`{Ui.key(READY_KEY.Name)}{readyWord} {number(state, ATTR.ReadyCount)}/{number(state, ATTR.PlayerCount)}`
-		Ui.paint(readyButton, if ready then COLOR.Bad else COLOR.Good)
+		-- Greyed out while the tutorial locks it.
+		local readyLive = TutorialRules.isLive(player:GetAttributes(), "Ready")
+		local readyColor = if not readyLive then COLOR.Off elseif ready then COLOR.Bad else COLOR.Good
+		Ui.paint(readyButton, readyColor, readyLive)
 		touchReady.Text = `{readyWord}\n{number(state, ATTR.ReadyCount)}/{number(state, ATTR.PlayerCount)}`
-		Ui.paint(touchReady, if ready then COLOR.Bad else COLOR.Good)
+		Ui.paint(touchReady, readyColor, readyLive)
 
 		local fade = math.clamp((clock - bannerAt) / BANNER_TIME, 0, 1) ^ 3
 		banner.Visible = fade < 1

@@ -36,8 +36,9 @@
 -- the sandbox's loadout and coins, and ends only by surrender. The Practice Yard (mode "Practice", PracticeService) is
 -- the range on its own map with each player's own loadout and the sandbox's coins, one lane each; it never ends (players
 -- come and go: the menu's Leave and the exit pad). The tutorial match (mode "Tutorial", TutorialService) plays
--- Config.TUTORIAL_MATCH's waves with the new player's loadout, free swaps, weak gates and no Robux offers; Ready waits
--- for TutorialService.mayReady, a held lesson keeps the wave going, and the Core's fall retries the wave (no loss).
+-- Config.TUTORIAL_MATCH's waves with the new player's loadout, free swaps, weak gates and no Robux offers; its beat
+-- runner locks inputs (RemoteService's gate) and the Core never drops under TutorialService.coreFloor, but in its
+-- scripted loss, which retries the wave.
 -- State reaches clients as attributes (MatchRules.ATTR); intents arrive through RemoteService.
 -- Analytics: each player's run is a "Run" funnel (1 = joined, then one step per wave reached), plus
 -- RunEnded, Quit and the Second Chance offer's events.
@@ -175,8 +176,6 @@ local challenge: Types.ChallengeWeek? = nil
 local endless: Types.EndlessRun? = nil
 local endlessLeg: Types.EndlessLeg? = nil
 local waveOffset = 0
--- When a held tutorial wave (TutorialService.holds) sends its next enemy.
-local nextHoldAt = 0
 -- The spawns fallen sub-cores freed for this wave (SubCoreService.freed), the next of them in turn, and the extra
 -- enemies owed to them so far (Config.SUB_CORE.extra a spawn; whole ones go out).
 local freedSpawns: { number } = {}
@@ -388,9 +387,8 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		local hp = MatchRules.stage(match.stage).hp * (if endlessLeg then endlessLeg.hp else 1)
 		local wave = match.waves[match.wave]
 		if tutorialMode then
-			-- Its own waves and HP, the rush wave's first try its rush (TutorialService.waveOf).
+			-- Its own waves and HP (TutorialService.waveOf).
 			wave, hp = TutorialService.waveOf(match.wave)
-			nextHoldAt = 0
 		end
 		match.spawns = WaveRules.schedule(wave, WaveRules.countScale(players))
 		EnemyService.setToughness(
@@ -951,7 +949,6 @@ local function removePlayer(player: Player)
 	LoadoutService.remove(player)
 	PerkService.remove(player)
 	OfferService.remove(player)
-	TutorialService.remove(player)
 	-- The next stage's pick passes on when its leader leaves for the lobby: to the next party member still here.
 	if match.phase == "Ended" and state:GetAttribute(ATTR.Leader) == player.UserId and #match.players > 0 then
 		passLead()
@@ -978,15 +975,21 @@ local function onReachedCore(damage: number)
 	if match.phase ~= "Combat" then
 		return
 	end
-	StatsService.coreHit(math.min(damage, match.coreHp))
-	match.coreHp = math.max(0, match.coreHp - damage)
+	-- The tutorial's Core never drops under its floor outside its scripted loss (TutorialService.coreFloor).
+	local floor = if tutorialMode then math.ceil(Config.CORE_MAX_HP * TutorialService.coreFloor()) else 0
+	if match.coreHp <= floor then
+		return
+	end
+	StatsService.coreHit(math.min(damage, match.coreHp - floor))
+	match.coreHp = math.max(floor, match.coreHp - damage)
 	state:SetAttribute(ATTR.CoreHp, match.coreHp)
 	if match.coreHp > 0 then
 		OfferService.onCoreHp(match.coreHp, Config.CORE_MAX_HP)
 		return
 	end
 	if tutorialMode then
-		-- The tutorial never loses: the Core comes back whole and the wave is retried after a fresh build phase.
+		-- Its scripted loss (a `mayLose` step): the Core comes back whole and the wave is retried after a fresh build
+		-- phase.
 		local wave = match.wave
 		print(`[MatchService] the Core fell on tutorial wave {wave}; retrying it`)
 		EnemyService.clear()
@@ -1098,13 +1101,7 @@ local function step()
 		end
 		local left = #spawns - match.nextSpawn + 1 + EnemyService.count()
 		state:SetAttribute(ATTR.EnemiesLeft, left)
-		-- A held tutorial wave goes on, one more enemy at a time, until its lesson is done.
-		local holding = left == 0 and TutorialService.holds()
-		if holding and time >= nextHoldAt then
-			nextHoldAt = time + Config.TUTORIAL_MATCH.holdGap
-			EnemyService.spawn(Config.TUTORIAL_MATCH.hold)
-		end
-		if left == 0 and not holding then
+		if left == 0 then
 			StatsService.waveCleared()
 			ProgressService.waveCleared(match.players)
 			local waveCoins = PerkService.dareWaveCoins()
@@ -1460,13 +1457,19 @@ function MatchService.start(setup: Types.MatchSetup)
 	SummonService.start()
 	TutorialService.start(tutorialMode, {
 		phase = function()
-			return match.phase :: string
+			return match.phase
 		end,
 		wave = function()
 			return match.wave
 		end,
 		players = function()
 			return match.players
+		end,
+		setReady = function(player)
+			if match.phase == "Build" and table.find(match.players, player) then
+				player:SetAttribute(ATTR.Ready, true)
+				refreshCounts()
+			end
 		end,
 	})
 	if tutorialMode then
@@ -1479,10 +1482,6 @@ function MatchService.start(setup: Types.MatchSetup)
 
 	RemoteService.listen("RequestSetReady", { Validate.boolean() }, function(player, ready)
 		if match.phase ~= "Build" or not table.find(match.players, player) then
-			return
-		end
-		-- The tutorial lets a wave start only once its lessons are done (a Ready step).
-		if ready == true and not TutorialService.mayReady(player) then
 			return
 		end
 		player:SetAttribute(ATTR.Ready, ready :: boolean)

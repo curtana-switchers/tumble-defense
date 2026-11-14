@@ -45,7 +45,17 @@ function RemoteService.start()
 	end)
 end
 
--- Wraps `handler` so it only runs for valid, non-spammed calls. Failures are dropped silently.
+-- Whether `player` may send remote `name` now (its first argument `first`, already checked): the tutorial's input
+-- locks (TutorialService.allows); nil lets everything through.
+export type Gate = (player: Player, name: string, first: unknown) -> boolean
+local gate: Gate? = nil
+
+-- Sets the gate every remote passes after its checks and rate limit (nil for none).
+function RemoteService.setGate(given: Gate?)
+	gate = given
+end
+
+-- Wraps `handler` so it only runs for valid, non-spammed calls the gate lets through. Failures are dropped silently.
 function RemoteService.guard(name: string, checkers: { Types.Checker }, handler: Handler): Handler
 	local limiter = RateLimiter.new(Config.REMOTE_RATE_LIMITS[name] or Config.REMOTE_RATE_LIMIT_DEFAULT)
 	table.insert(limiters, limiter)
@@ -54,6 +64,10 @@ function RemoteService.guard(name: string, checkers: { Types.Checker }, handler:
 			return
 		end
 		if not limiter.allow(player, os.clock()) then
+			return
+		end
+		local open = gate
+		if open and not open(player, name, (...)) then
 			return
 		end
 		handler(player, ...)
