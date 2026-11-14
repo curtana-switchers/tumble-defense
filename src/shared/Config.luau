@@ -3080,6 +3080,9 @@ Config.TUTORIAL_MATCH = table.freeze({
 	-- (not the tutorial's quick one), so the Arrow Tower gets its shots in and goblins are easy to hit.
 	-- Wave 1 passes only once the player has also attacked `attacks` times in it (user 2026-11-13).
 	basics = { near = 8, pace = 0.8, attacks = 3, brawl = { radius = 0, reach = -0.3, most = 2 } },
+	-- A step's spot to stay on (TutorialRules.Step `hold`): within this many studs (flat) the player is stood on it
+	-- and held there (user 2026-11-14).
+	hold = 6,
 	-- Funnel and knock (storyboard beat 3): the ghost Barricade line across the Short-cut (`line`, two map spots),
 	-- then a walk into the Hall (`door`), to its west end (`hall`) and on over the Ledge gate to the `ring` (each within
 	-- `near` studs, flat). Wave 2 walks at `pace`, and its goblins stop to fight the player, `most` at a time; the

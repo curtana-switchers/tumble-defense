@@ -59,6 +59,8 @@ local tileAt: { grid: number, cells: { { number } }, cframe: CFrame }? = nil
 -- One go through the funnel.
 local session = HttpService:GenerateGUID(false)
 local refreshLine: () -> boolean
+-- The map spot the lead player is held on (Step `hold`), nil while they're free.
+local held: string? = nil
 -- When (os.clock()) the lead player went away (RequestTutorial Away), nil while they're here.
 local awaySince: number? = nil
 -- Players whose Skip waits for their profile.
@@ -107,7 +109,7 @@ local function mirror(player: Player)
 	player:SetAttribute(ATTR.Tile, if tile then TutorialRules.encodeTile(tile.grid, tile.cells) else nil)
 	player:SetAttribute(ATTR.TileAt, if tile then tile.cframe else nil)
 	player:SetAttribute(ATTR.Face, if step then step.face else nil)
-	PlayerService.setStill(player, step ~= nil and step.still == true)
+	PlayerService.setStill(player, step ~= nil and (step.still == true or held ~= nil))
 end
 
 local function mirrorAll()
@@ -152,6 +154,10 @@ local function enter(player: Player, beat: number, step: number)
 	memo = {}
 	tileAt = nil
 	local now = BEATS[beat].steps[step]
+	-- Held on the same spot from step to step; let go otherwise.
+	if now.hold ~= held then
+		held = nil
+	end
 	local tile, line = now.tile, now.line
 	if tile then
 		local size = if now.form and Config.DEFENSES[now.form] then Config.DEFENSES[now.form].size else 1
@@ -223,6 +229,33 @@ local function update()
 		end
 		if refreshLine() then
 			mirrorAll()
+		end
+		-- Away from the spot while held (a respawn): let go, so they can walk back.
+		local position = PlayerService.position(player)
+		local holdSpot = if held then TutorialSpots.spot(held) else nil
+		if holdSpot and position then
+			local offset = position - holdSpot.Position
+			if Vector3.new(offset.X, 0, offset.Z).Magnitude > Config.TUTORIAL_MATCH.hold * 2 then
+				held = nil
+				mirrorAll()
+			end
+		end
+		-- Arrived at the spot to stay on: stood on it and held there.
+		if step.hold and held ~= step.hold then
+			local spot = TutorialSpots.spot(step.hold)
+			local character = player.Character
+			if spot and character and position then
+				local offset = position - spot.Position
+				if Vector3.new(offset.X, 0, offset.Z).Magnitude <= Config.TUTORIAL_MATCH.hold then
+					local pivot = character:GetPivot()
+					PlayerService.teleport(
+						player,
+						pivot.Rotation + Vector3.new(spot.Position.X, pivot.Position.Y, spot.Position.Z)
+					)
+					held = step.hold
+					mirrorAll()
+				end
+			end
 		end
 		if checked(player, step) then
 			leave(player)

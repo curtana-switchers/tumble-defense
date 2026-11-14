@@ -8,8 +8,8 @@ local TutorialRules = require(script.Parent.TutorialRules)
 
 type Step = TutorialRules.Step
 
--- Ready up: live with `extra`; waits for the player to press Ready.
-local function ready(id: string, extra: { TutorialRules.Action }?): Step
+-- Ready up: live with `extra`; waits for the player to press Ready, held on map spot `hold` if given.
+local function ready(id: string, extra: { TutorialRules.Action }?, hold: string?): Step
 	local live: { TutorialRules.Action } = { "Ready" }
 	if extra then
 		for _, action in extra do
@@ -19,6 +19,7 @@ local function ready(id: string, extra: { TutorialRules.Action }?): Step
 	return {
 		id = id,
 		live = live,
+		hold = hold,
 		check = { kind = "Ready" },
 		cue = { glyph = "Ready" },
 	}
@@ -114,6 +115,7 @@ TutorialBeats.BEATS = table.freeze({
 				-- The arrow points into the lane between the tower and the Core, where goblins stop to fight.
 				id = "Wave1",
 				live = { "Attack" },
+				hold = "Brawl",
 				setup = { { kind = "Brawl" } },
 				check = { kind = "Cleared", wave = 1, count = Config.TUTORIAL_MATCH.basics.attacks },
 				fallback = { kind = "Unstick" },
@@ -159,10 +161,11 @@ TutorialBeats.BEATS = table.freeze({
 				check = { kind = "Near", spot = FUNNEL.ring, studs = FUNNEL.near },
 				cue = { glyph = "Jump", spot = FUNNEL.ring },
 			},
-			ready("Ready2"),
+			ready("Ready2", nil, FUNNEL.ring),
 			{
 				id = "Wave2",
 				live = { "Attack" },
+				hold = FUNNEL.ring,
 				setup = {
 					{ kind = "Brawl", count = FUNNEL.most },
 					{ kind = "Bend" },
@@ -206,7 +209,7 @@ TutorialBeats.BEATS = table.freeze({
 				live = { "Upgrade" },
 				coins = 400,
 				check = { kind = "Upgraded" },
-				cue = { glyph = "Upgrade", icon = "Upgrade" },
+				cue = { glyph = "Upgrade", icon = "Upgrade", own = true },
 			},
 			{
 				id = "Shop",

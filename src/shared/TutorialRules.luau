@@ -51,6 +51,8 @@ export type Call = {
 -- Action, "Move" or "Jump": a key on PC, a hand on the button on touch), `icon` an Icons kind on the glyph, `glow`
 -- a map tag whose first part in the arena glows, pulsing (the Core as the basics start).
 export type Cue = {
+	-- The player's own placed traps glow, the arrow on the nearest (an upgrade).
+	own: boolean?,
 	arrow: string?,
 	glyph: Glyph?,
 	icon: string?,
@@ -89,6 +91,9 @@ export type Step = {
 	fallback: Call?,
 	after: number?,
 	cleanup: { Call }?,
+	-- A map spot the player stays on: once within Config.TUTORIAL_MATCH.hold studs of it they're stood on it and
+	-- held still (camera and attacks stay free) until a step without this spot.
+	hold: string?,
 	-- The Core may fall: the hook's scripted loss (check CoreFell), else the runner goes back to the wave's Ready
 	-- step before it (`readyBefore`), as MatchService retries the wave from its build phase.
 	mayLose: boolean?,

@@ -11,7 +11,10 @@
 -- - Glyph: the cue's input (TutorialRules.Glyph) as keycaps or a mouse on PC (over the input's button when it has
 --   one, else low in the middle) and a tapping hand on its button on touch screens, with the cue's icon.
 -- - Icon card: ATTR.Card's icons and signs, popped up top middle for Config.TUTORIAL_MATCH.card seconds.
--- - Glow: the cue's `glow` marker (the Core as the basics start) pulses gold.
+-- - Glow: the cue's `glow` marker (the Core as the basics start) pulses gold; `own`: the player's placed traps glow
+--   and the arrow points at the nearest; until its card opens the glyph taps or clicks it.
+-- - Chevrons on the ground lead to the target on walk steps, and on any step while it's a walk away; none while
+--   the player is held still.
 -- - Coins: every enemy that pops (EnemyPops) sends a few coins flying from it into the HUD's purse, which pulses.
 -- - Cue escalation: once the step has been up Config.TUTORIAL_MATCH.cueGrow seconds the arrow and glyph grow and
 --   bob faster (the game does the action itself at `fallback`, server side).
@@ -26,6 +29,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local BuildController = require(script.Parent.BuildController)
+local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyPops = require(script.Parent.Parent.EnemyPops)
@@ -96,6 +100,8 @@ local STICK = { ring = 92, knob = 40, reach = 26, speed = 1.6, home = Vector2.ne
 -- by `stop`, each `length` long, `width` wide, `height` thick (the second bar a little thicker: their tops overlap
 -- at the tip), lifted `lift` over the ground, pulsing toward the target.
 local CHEVRON = { at = { 3.5, 6, 8.5 }, stop = 3, length = 1.6, width = 0.32, height = 0.12, lift = 0.06, speed = 5 }
+-- On other steps the chevrons lead to the target while it's farther than this (studs, flat): a walk away.
+local CHEVRON_FAR = 12
 -- How often the glyph looks for its button again, in seconds.
 local FIND_EVERY = 0.4
 -- Frames a rebuilt glyph stays hidden while its contents lay out.
@@ -482,8 +488,10 @@ function TutorialGuide.start()
 		local kind = cue and cue.glyph
 		local spec = kind and GLYPHS[kind]
 		local confirm = spec ~= nil and spec.confirm == true and BuildController.placeFits()
+		-- Pointing at one of the player's traps until its card opens (cue `own`).
+		local pick = cue ~= nil and cue.own == true and not BuildController.isManaging()
 		local key = if spec
-			then `{kind}:{cue and cue.icon or ""}:{touch}:{player:GetAttribute(ATTR.Form) or ""}:{confirm}`
+			then `{kind}:{cue and cue.icon or ""}:{touch}:{player:GetAttribute(ATTR.Form) or ""}:{confirm}:{pick}`
 			else nil
 		if key == glyphKey then
 			return
@@ -519,7 +527,15 @@ function TutorialGuide.start()
 		-- on the button's middle (playtest 2026-11-13: a row put the hand half the icon's width off it).
 		row.FillDirection = if touch then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
 		row.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		if confirm and not touch then
+		if pick then
+			-- Tap or click the trap first (the glyph sits on it on screen).
+			if touch then
+				emoji("👇", HAND, 1)
+			else
+				mouse("Left", 1)
+			end
+			glyphButton = nil
+		elseif confirm and not touch then
 			-- Placing, and it fits: click.
 			mouse("Left", 1)
 			glyphButton = nil
@@ -627,6 +643,58 @@ function TutorialGuide.start()
 		return nil, 0
 	end
 
+	-- The player's placed traps (not line pieces such as Barricades), and the nearest of them.
+	local ownMarks: { [Model]: Highlight } = {}
+	local function ownTraps(): { Model }
+		local found = {}
+		local folder = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)
+		local children: { Instance } = if folder then folder:GetChildren() else {}
+		for _, defense in children do
+			local stats = Config.DEFENSES[defense:GetAttribute(BuildRules.ATTR.Defense) :: any]
+			if
+				defense:IsA("Model")
+				and defense:GetAttribute(BuildRules.ATTR.Owner) == player.UserId
+				and stats
+				and not stats.line
+			then
+				table.insert(found, defense)
+			end
+		end
+		return found
+	end
+	-- Marks every own trap (or none when `on` is false) and returns the nearest, with its height.
+	local function markOwn(on: boolean): (Model?, number)
+		local traps: { Model } = if on then ownTraps() else {}
+		local keep: { [Model]: true } = {}
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local nearest, best = nil, math.huge
+		for _, defense in traps do
+			keep[defense] = true
+			if not ownMarks[defense] then
+				local highlight = mark:Clone()
+				highlight.Name = "TutorialOwn"
+				highlight.Adornee = defense
+				highlight.Enabled = true
+				highlight.Parent = playerGui
+				ownMarks[defense] = highlight
+			end
+			local gap = if root and root:IsA("BasePart")
+				then (defense:GetPivot().Position - root.Position).Magnitude
+				else 0
+			if gap < best then
+				nearest, best = defense, gap
+			end
+		end
+		for defense, highlight in ownMarks do
+			if not keep[defense] or not defense.Parent then
+				highlight:Destroy()
+				ownMarks[defense] = nil
+			end
+		end
+		return nearest, if nearest then nearest:GetExtentsSize().Y else 0
+	end
+
 	local target: PVInstance? = nil
 	local screenWay: () -> Vector2?
 	local chevrons: (clock: number) -> ()
@@ -686,7 +754,12 @@ function TutorialGuide.start()
 				end
 			elseif tag then
 				target, height = markerOf(tag)
+			elseif step and step.cue and step.cue.own then
+				target, height = markOwn(true)
 			end
+		end
+		if not (step and step.cue and step.cue.own) then
+			markOwn(false)
 		end
 		(arrow :: any).Adornee = target
 		arrow.Enabled = target ~= nil
@@ -840,11 +913,15 @@ function TutorialGuide.start()
 		local way, distance = groundWay()
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local walking = current ~= nil
+			and current.cue ~= nil
+			and (current.cue.glyph == "Move" or current.cue.glyph == "Jump")
 		local show = way ~= nil
 			and root ~= nil
 			and current ~= nil
-			and current.cue ~= nil
-			and (current.cue.glyph == "Move" or current.cue.glyph == "Jump")
+			and (walking or distance > CHEVRON_FAR)
+			and not (humanoid and humanoid.WalkSpeed <= 0)
 			and not CameraController.isAnyMenuOpen()
 		if not show or not way or not root or not root:IsA("BasePart") then
 			chevronFolder.Parent = nil
@@ -949,6 +1026,13 @@ function TutorialGuide.start()
 		local spec = glyphSpec
 		if clock >= nextFind then
 			nextFind = clock + FIND_EVERY
+			-- The nearest own trap changes as the player walks and builds.
+			if current and current.cue and current.cue.own then
+				local nearest, height = markOwn(true)
+				target = nearest;
+				(arrow :: any).Adornee = nearest
+				arrowLift = height / 2 + ARROW_UP
+			end
 			local root = if spec and spec.screen then playerGui:FindFirstChild(spec.screen) else playerGui
 			button = if glyphButton and root then findVisible(root, glyphButton) else nil
 			local controls = playerGui:FindFirstChild(TOUCH_SCREEN)
@@ -983,6 +1067,13 @@ function TutorialGuide.start()
 			local at = if pointAt and pointAt.Parent
 				then topMiddle(pointAt) + Vector2.new(0, if touch then pointAt.AbsoluteSize.Y / 2 else -Ui.GAP)
 				else Vector2.new(view.X * GLYPH_HOME.X, view.Y * GLYPH_HOME.Y)
+			-- On one of the player's traps until its card opens: the fingertip or the mouse on it.
+			if current and current.cue and current.cue.own and not BuildController.isManaging() and target then
+				local point, onScreen = workspace.CurrentCamera:WorldToViewportPoint(target:GetPivot().Position)
+				if onScreen then
+					at = Vector2.new(point.X, point.Y) - Vector2.new(0, if touch then 0 else MOUSE_OVER * scale)
+				end
+			end
 			-- PC, placing and it fits: the mouse just over the tile.
 			if fits and not touch and target then
 				local point, onScreen = workspace.CurrentCamera:WorldToViewportPoint(target:GetPivot().Position)
