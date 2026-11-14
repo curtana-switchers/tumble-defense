@@ -1,0 +1,102 @@
+# Tutorial storyboard (M7, approved 2026-11-13)
+
+The rebuilt tutorial on the new Tinker's Keep island, beat by beat. Goals: [ROADMAP M7](../ROADMAP.md). The M7 tasks build from this; numbers are targets until the 🎮 playtests.
+
+**Whole run: about 7 minutes**, 7 short waves. Enemies walk x1.5, low HP. The player starts Unarmed with the Arrow Tower in slot 1, as today.
+
+**Rules for every beat**
+- One forced action at a time; every other input is locked (the HUD greys it out). Movement and camera stay free except in the hook.
+- Cue order on a miss: after 6 s idle the cue grows (glyph bounces, arrow pulses, the camera nudges toward it); after 20 s the game does the action for the player, glyph still showing, and moves on. Nobody gets stuck.
+- The Core never drops below 30% outside the hook. A combat lesson that misses (no goblin punched into the pit) just passes; a later beat teaches it again by trap.
+- Slow motion (enemies, effects, sound) only on the marked moments, about 1.5 s each.
+- An icon card is a card of icons from the Codex's icon language (e.g. `[Wet] + [Shock] = [Electrocuted]`), held 2-3 s, no words.
+- A beat already done (replay) passes at once.
+
+## Beats
+
+### 1. The hook (0:00-0:45)
+- **Setup:** the island fully built: a top-tier kill box (Storm Cloud, Lightning Spire, Spring Pads at the Ledge, Stone Crusher, Ballista, all tier 3+) and the Barricade line across the Short-cut. The player stands at the kill box's exit holding a top-tier **Maul** with flashy threads (Heavy overheads that Stagger; a blast thread so each slam scatters a group). A horde of ~40 goblins and orcs pours through.
+- **Forced action:** attack. It's the only live input: any click, tap or the attack button swings, aim assisted toward the nearest group. Movement locked, camera free.
+- **Cue:** the attack glyph (mouse button / a hand on the attack button) pulses from the first second.
+- **Trick:** enemies are routed straight at the player, so the first press already sends a group flying.
+- **Then:** the ground shakes, a **Siege Troll** walks in by the Short-cut, smashing the Barricade line (a real mechanic). The Core's HP bar appears; three club slams drain it. **Slow motion** on the last slam, the Core shatters, the screen goes grey (the loss). A rewind icon, everything plays backwards for 2 s: traps unbuild, the horde un-poofs, the Maul vanishes. The player stands in the Core yard, Unarmed, on an empty island.
+- **Miss:** none possible; the kill box kills the horde anyway.
+- Teaches: what a kill box can become, the Core, how to lose.
+
+### 2. Basics (0:45-1:45), wave 1
+- **Setup:** the Core glows with its HP bar full. One glowing tile at the Core yard's mouth, where both routes meet (a few steps away, so the player walks).
+- **Forced actions, in order:** walk to the tile (WASD / thumbstick glyph) → place the Arrow Tower on it (slot 1 glyph `1` / a hand on the slot, then the tile) → Ready (Ready pulses, the only live button).
+- **Wave 1:** 6 goblins down the Short-cut. The tower shoots; 2 goblins peel off toward the player (enemies attack nearby players), so the punch glyph shows and the player punches.
+- **Coins:** each poof drops coins that fly into the coin counter, which pulses with `+`.
+- **Miss:** cue escalation; goblins that reach the Core hit it (it can't drop under 30%).
+- Settle here (roadmap): Unarmed as kicks only.
+
+### 3. Funnel and knock (1:45-3:15), waves 2-3
+- **Setup (build):** a ghost Barricade line across the Short-cut. The Barricade key glyph (`G` / the Barricade button).
+- **Forced action:** drag Barricades along the ghost line. The route preview swings the lane the long way: along the Ledge, through the checkpoint gate, through the roofed Hall, into the Core yard.
+- **Checkpoint:** an arrow leads the player to a glowing ring on the Ledge; the gate is in the way, so they hop it (jump glyph). Wave 2's goblins later stop and bash the gate (a 1 s camera nudge to it).
+- **Wave 2 and the trick:** the ring has the cliff wall at the player's back, so 8 goblins come at the player from the drop side; punches knock them away from the player, off the edge. The first fall gets **slow motion** and a pit icon card (`[goblin] → [pit] = [coins]`).
+- **Level 2:** as wave 2 ends, a level-up burst, slot 2 opens, the pair's two cards pop up (Spring Pad / Battering Ram), each looping a tiny clip of its knock. Pick one: it fills slot 2. A ghost tile by the drop, facing preset toward it (floor for the Spring Pad, the cliff wall for the Ram).
+- **Wave 3:** 8 goblins and 2 orcs; the new trap flings them off.
+- **Miss:** no goblin punched off: passes (wave 3 teaches it by trap).
+
+### 4. Kill box (3:15-4:30), wave 4
+- **Setup (build):** levels 3 and 4 back to back. Level 3 pair (Storm Cloud / Frost Gargoyle): a ghost tile on the Hall's ceiling over the lane. Level 4 pair (Lightning Spire / Dragon Head): a ghost tile on the Hall's wall under it. Every level 3 pick reacts with every level 4 pick.
+- **Wave 4:** 12 goblins and orcs walk into the Hall. The first reaction gets **slow motion** and its icon card (`[Wet] + [Shock] = [Electrocuted]`, or Steam Burst, Frost Crack, Thaw Burst).
+- **Perk card:** the first perk phase of the run (none before). Three cards, one glowing (a thread for the level 4 trap); any pick passes. Dares hidden: cards can't flip in the tutorial.
+- **Upgrade:** coins topped up to exactly one upgrade; the level 4 trap glows; open it, the Upgrade button pulses. (Watch for overspending with hold-to-upgrade.)
+
+### 5. Counters (4:30-6:15), waves 5-6
+- **Wave 5:** goblins and one **Ogre**. At the Ledge the goblins fly off; the Ogre is barely lifted: **slow motion** and an icon card (`[Ogre] + [knock] = ✗`). It walks on, through the Hall, and hits the Core (HP drops, the Core flashes).
+- **Level 5** (Stone Crusher / Iron Claw): a ghost tile in the Hall (ceiling for the Crusher, wall for the Claw).
+- **Shop:** the Core is hurt, so the stall's shutter glows and an arrow points to it; one offer glows: a **Core Patch**. Buying it fills the Core back up. (The reason to shop is on screen.)
+- **Wave 6:** an Ogre (the level 5 trap handles it, slow motion on its first hit), then a **Glider** flying over the Barricade line by the Short-cut straight at the player's ring in the Core yard: one hit grounds it (icon card `[glider] + [hit] = [goblin on foot]`). Last, 3 **armored** orcs: hits spark off the armor (icon card: armor icon).
+- **Level 6** (Rust Gargoyle / Ballista): a ghost tile on the Hall's exit wall.
+
+### 6. Boss and win (6:15-7:15), wave 7
+- **Setup:** the boss banner (the Siege Troll's portrait). It's the hook's troll; this time the Barricade line holds, because it walks the long way through the player's kill box (tutorial HP).
+- **Wave 7:** the troll, with armored orcs ahead of it: the level 6 pick strips armor (Rusted ones turn orange; Ballista bolts punch through). **Log Roll:** a red line down the lane under the player, **slow motion**, the move glyph: step off the line.
+- **Win:** the troll falls in the Hall, confetti, a trophy banner. The Core yard's shield builds up Tinker's Keep's emblem piece by piece (bronze shield), then the end screen: Cogs, XP, slots 2-6 filled. Back to the lobby, where the emblem sits on Tinker's Keep's pad.
+- Teaches: bosses, dodging, how to win, emblems.
+
+## Island spots (from the beats)
+
+A small flying island over the clouds, one lane. The drop off the island's edge is the pit (enemies that fall poof; an invisible rail keeps players on). Lanes as wide as Millbrook Farm's; everything else roomy (yards and player paths about 1.5x what feels enough).
+
+```
+            (clouds)
+   [Dock]  enemy spawn: a rope bridge from a small rock
+      |
+   [Fork]--------------- Short-cut ----------------+
+      |       (ghost Barricade line here)          |
+   [Ledge]  lane along the cliff edge,             |
+      |     cliff wall on the inner side,          |
+      |     player ring with the wall behind it    |
+   [Gate]   checkpoint palisade                    |
+      |                                            |
+   [Hall]   roofed stretch: ceiling grid, wall     |
+      |     grids both sides, boss-sized           |
+      |                                            |
+   [Core yard mouth]  <---------------------------+
+      |     the one glowing tile (Arrow Tower)
+   [Core yard]  Core, shop stall, player spawn, Glider ring
+```
+
+- **Dock:** where waves arrive (and the troll in the hook).
+- **Fork:** the Short-cut is the shorter way; a Barricade line across its mouth sends the lane the long way.
+- **Ledge:** the knock stretch; the floor tile (Spring Pad) and the cliff-wall tile (Battering Ram) for level 2 both face the drop.
+- **Gate:** a checkpoint between the Ledge and the Hall, low enough to hop.
+- **Hall:** the kill box; tiles for levels 3-6: ceiling (3, and 5 for the Crusher), wall (4, 5 for the Claw, 6 at the exit). Tall and wide enough for the troll and its Log Roll.
+- **Core yard:** the Core, the shop stall beside it, player spawn; room to fight the Glider.
+- Hook-only: the kill box exit is where the player stands with the Maul.
+
+## Skip
+- A small skip button (⏭) in a top corner clear of the HUD, on every beat including the hook. One tap turns it into a confirm (✓ with a 3 s ring); a second tap confirms, else it folds back.
+- Mid-beat skip ends the tutorial right away and teleports to the lobby; the tutorial counts as done. The lobby then offers levels 2-6's picks one at a time (the same pairs).
+- Default (Rewards task decides, data model change asked there): a skipper gets the picks only; the Cogs, XP and Tinker's Keep's emblem are for finishing. Its pad replays it.
+
+## Decided (user 2026-11-13)
+1. The hook weapon is the **Maul**.
+2. The island's edge is the pit: goblins fall into the clouds (a pit only stands in for a drop where a map has none).
+3. Keep the 7 waves for now; playtest, then decide whether to cut harder (easiest cut: merge waves 2 and 3, the level 2 trap going down mid-wave).
+4. The Ogre reaches the Core in wave 5 (never under 30%), giving the shop its reason.
