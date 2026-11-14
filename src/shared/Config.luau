@@ -3140,6 +3140,28 @@ Config.TUTORIAL_MATCH = table.freeze({
 		} :: { Types.PerkCard },
 		card = 2,
 	},
+	-- Counters (storyboard beat 5): wave 5's Ogre walks over the Spring Pad (a shot of it barely moving, slow motion
+	-- and a card) while the player waits at the Hall's exit (`stand`), and on to hurt the Core; its wave's HP is x`hp`
+	-- (on top of `toughness`) so it gets there. The coins lesson (user 2026-11-14): the Stone Crusher is handed out
+	-- with exactly `purse` coins (short of it), the player tries to place it and is told to sell, sells their `sell`
+	-- trap, then places it on its ceiling tile (`crusher`). The Core Patch at the stall. Wave 6 at the `yard` spot in
+	-- the Core yard: an Ogre the Crusher flattens (slow motion), a Glider the player must ground with a hit, orcs in
+	-- `armor` the player must hit. Then the Rust Gargoyle on its wall tile at the Hall's west end (`gargoyle`).
+	counters = {
+		stand = "Stand",
+		hp = 2,
+		crusher = "Crusher",
+		purse = 125,
+		sell = "ArrowTower" :: Types.DefenseId,
+		yard = "Brawl",
+		gargoyle = "Gargoyle",
+		armor = { "Helmet", "Chestplate" } :: { Types.ArmorId },
+		-- The armor lesson's reinforcements come this many studs up the lane from the `yard` spot: past the Crusher,
+		-- whose Heavy slams break armor before the player can hit it.
+		armorBack = 14,
+		-- Wave 6 walks (and flies) at this pace, not the tutorial's quick one, so the Glider is easy to hit as it passes.
+		pace = 0.8,
+	},
 	waves = {
 		-- Basics: 6 goblins down the Short-cut past the Arrow Tower.
 		{ { kind = "Goblin", count = 6, interval = 1 } },
@@ -3155,10 +3177,21 @@ Config.TUTORIAL_MATCH = table.freeze({
 			{ kind = "Goblin", count = 8, interval = 0.8 },
 			{ kind = "Orc", count = 4, interval = 1.2, delay = 2 },
 		},
+		-- Counters: 4 goblins over the Spring Pad, then an Ogre it barely moves, on to the Core.
 		{
-			{ kind = "Goblin", count = 4, interval = 0.8 },
-			{ kind = "Orc", count = 1, interval = 0, delay = 1 },
-			{ kind = "Ogre", count = 1, interval = 0, delay = 2 },
+			{ kind = "Goblin", count = 4, interval = 1.5 },
+			{ kind = "Ogre", count = 1, interval = 0, delay = 3 },
+		},
+		-- An Ogre for the Stone Crusher, a Glider at the player in the Core yard, then armored orcs.
+		{
+			{ kind = "Ogre", count = 1, interval = 0 },
+			{ kind = "GliderGoblin", count = 1, interval = 0, delay = 5 },
+			{ kind = "Orc", count = 3, interval = 1.5, delay = 9, armor = { "Helmet", "Chestplate" } },
+		},
+		-- Provisional (the boss beat's task adds the troll): armored orcs the Rust Gargoyle rusts.
+		{
+			{ kind = "Goblin", count = 4, interval = 1 },
+			{ kind = "Orc", count = 3, interval = 1.5, delay = 3, armor = { "Helmet", "Chestplate" } },
 		},
 	} :: { Types.Wave },
 })

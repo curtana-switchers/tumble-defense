@@ -1,8 +1,8 @@
 --!strict
 -- The tutorial match's beat script (TutorialRules has the step shape; TutorialService runs it). The Hook, Basics,
--- Shop, Funnel and KillBox are the storyboard's (docs/tutorial-storyboard.md; TutorialHook, Config.TUTORIAL_MATCH.hook,
--- .basics, .shop, .funnel and .killBox); the last beat is provisional (wave 5 over Config.TUTORIAL_MATCH's 5 waves)
--- until the M7 beat tasks rewrite it from the storyboard. Pure data.
+-- Shop, Funnel, KillBox and Counters are the storyboard's (docs/tutorial-storyboard.md; TutorialHook,
+-- Config.TUTORIAL_MATCH.hook, .basics, .shop, .funnel, .killBox and .counters); the last beat is provisional (wave 7)
+-- until the boss beat's task rewrites it from the storyboard. Pure data.
 local Config = require(script.Parent.Config)
 local TutorialRules = require(script.Parent.TutorialRules)
 
@@ -29,18 +29,13 @@ local STUCK = Config.TUTORIAL_MATCH.stuck.every
 local HOOK = Config.TUTORIAL_MATCH.hook
 local FUNNEL = Config.TUTORIAL_MATCH.funnel
 local KILL_BOX = Config.TUTORIAL_MATCH.killBox
-
--- Wave `wave` fought, weapon only; anything stuck pops (Unstick).
-local function fight(id: string, wave: number): Step
-	return {
-		id = id,
-		live = { "Attack" },
-		check = { kind = "Cleared", wave = wave },
-		fallback = { kind = "Unstick" },
-		after = STUCK,
-		cue = { glyph = "Attack" },
-	}
-end
+local COUNTERS = Config.TUTORIAL_MATCH.counters
+-- The counters' icon cards: an Ogre barely moves for a knock; a hit grounds a flyer; hits go into armor first; rust
+-- breaks armor.
+local OGRE_CARD = TutorialRules.encodeCard({ "Big", "+", "Knockback", "=", "✗" })
+local GLIDER_CARD = TutorialRules.encodeCard({ "Flying", "+", "Damage", "=", "Slam" })
+local ARMOR_CARD = TutorialRules.encodeCard({ "Damage", "→", "Armor" })
+local RUST_CARD = TutorialRules.encodeCard({ "Rusted", "+", "Armor", "=", "Broken" })
 
 local TutorialBeats = {}
 
@@ -111,7 +106,7 @@ TutorialBeats.BEATS = table.freeze({
 				hold = "Brawl",
 				setup = { { kind = "Brawl", spot = "Brawl" } },
 				-- The punches must land: the wave waits (and more goblins come) until they have.
-				lesson = { kind = "Hits", count = Config.TUTORIAL_MATCH.basics.hits },
+				lessons = { { kind = "Hits", count = Config.TUTORIAL_MATCH.basics.hits } },
 				check = { kind = "Cleared", wave = 1 },
 				fallback = { kind = "Unstick", spot = "Brawl" },
 				after = STUCK,
@@ -197,7 +192,7 @@ TutorialBeats.BEATS = table.freeze({
 					{ kind = "PitWatch" },
 				} :: { TutorialRules.Call },
 				-- A goblin knocked over the edge by the player's own Flail.
-				lesson = { kind = "Pitted" },
+				lessons = { { kind = "Pitted" } },
 				check = { kind = "Cleared", wave = 2 },
 				fallback = { kind = "Unstick", spot = FUNNEL.ring },
 				after = STUCK,
@@ -230,7 +225,7 @@ TutorialBeats.BEATS = table.freeze({
 				live = { "Attack" },
 				hold = FUNNEL.ring,
 				-- The pad's fling, seen: more goblins come over it until it has thrown one off.
-				lesson = { kind = "Pitted", form = "SpringPad" },
+				lessons = { { kind = "Pitted", form = "SpringPad" } },
 				check = { kind = "Cleared", wave = 3 },
 				fallback = { kind = "Unstick" },
 				after = STUCK,
@@ -280,7 +275,7 @@ TutorialBeats.BEATS = table.freeze({
 				-- The thread is featured before the wave ends, as the hand is dealt then.
 				setup = { { kind = "ComboWatch" }, { kind = "Feature" } } :: { TutorialRules.Call },
 				-- The kill box's reaction, seen: more goblins come through it until one has gone off.
-				lesson = { kind = "Reacted" },
+				lessons = { { kind = "Reacted" } },
 				check = { kind = "Cleared", wave = 4 },
 				fallback = { kind = "Unstick" },
 				after = STUCK,
@@ -305,10 +300,141 @@ TutorialBeats.BEATS = table.freeze({
 		},
 	},
 	{
+		-- Counters (storyboard beat 5): wave 5's Ogre walks over the Spring Pad, barely moved (a shot of it, slow
+		-- motion, its card), on through the Hall to hurt the Core. The coins lesson (user 2026-11-14): the Stone
+		-- Crusher handed out with too few coins, tried and refused ("sell a trap"), the Arrow Tower sold, the Crusher
+		-- placed. A Core Patch at the stall. Wave 6 in the Core yard: the Crusher flattens an Ogre (slow motion), the
+		-- player grounds a Glider and hits armored orcs (a card each). Then the Rust Gargoyle on the Hall's exit wall.
+		id = "Counters",
+		steps = {
+			{
+				id = "Ready5",
+				live = { "Ready" },
+				hold = COUNTERS.stand,
+				setup = {
+					{ kind = "OverPad" },
+					{ kind = "PadShot", enemy = "Ogre" },
+					{ kind = "Watch", on = "Knock", form = "SpringPad", enemy = "Ogre", card = OGRE_CARD },
+				} :: { TutorialRules.Call },
+				check = { kind = "Ready" },
+				cue = { glyph = "Ready", spot = COUNTERS.stand },
+			},
+			{
+				id = "Wave5",
+				live = { "Attack" },
+				hold = COUNTERS.stand,
+				-- The Ogre over the pad, seen: another comes over it until one has been.
+				lessons = {
+					{ kind = "Knocked", form = "SpringPad", enemy = "Ogre", spot = FUNNEL.spring },
+				} :: { TutorialRules.Call },
+				check = { kind = "Cleared", wave = 5 },
+				fallback = { kind = "Unstick", spot = COUNTERS.stand },
+				after = STUCK,
+				cleanup = { { kind = "Wide" }, { kind = "ShotStop" }, { kind = "Unwatch" } } :: { TutorialRules.Call },
+				cue = { glyph = "Attack", spot = COUNTERS.stand },
+			},
+			{
+				-- Too few coins on purpose: the try is refused with "sell a trap to afford it".
+				id = "Short",
+				live = { "Place" },
+				form = "StoneCrusher",
+				tile = COUNTERS.crusher,
+				short = true,
+				setup = {
+					{ kind = "Give", form = "StoneCrusher" },
+					{ kind = "Purse", coins = COUNTERS.purse },
+				} :: { TutorialRules.Call },
+				check = { kind = "Tried" },
+				cue = { glyph = "Place", icon = "Coin" },
+			},
+			{
+				id = "Sell",
+				live = { "Sell" },
+				check = { kind = "Sold", form = COUNTERS.sell },
+				cue = { glyph = "Sell", icon = "Sell", own = true, ownForm = COUNTERS.sell },
+			},
+			{
+				id = "PlaceCrusher",
+				live = { "Place" },
+				form = "StoneCrusher",
+				tile = COUNTERS.crusher,
+				coins = Config.DEFENSES.StoneCrusher.cost,
+				check = { kind = "Placed", form = "StoneCrusher" },
+				cue = { glyph = "Place", icon = "Slam" },
+			},
+			{
+				-- The Core is hurt, so the stall's first offer is a Core Patch (TutorialService.offers); passes at once
+				-- when the Core is whole.
+				id = "Patch",
+				live = { "Shop" },
+				coins = Config.CORE_PATCH.cost,
+				check = { kind = "Patched" },
+				cue = { arrow = "ShopStall", glyph = "Shop", icon = "Core", path = { "Offer1" } },
+			},
+			{
+				id = "Ready6",
+				live = { "Ready" },
+				hold = COUNTERS.yard,
+				setup = {
+					{ kind = "Watch", on = "Strike", form = "StoneCrusher", enemy = "Ogre" },
+					{ kind = "Watch", on = "Strike", form = "Weapon", air = true, card = GLIDER_CARD },
+					{ kind = "Watch", on = "Strike", form = "Weapon", armored = true, card = ARMOR_CARD },
+				} :: { TutorialRules.Call },
+				check = { kind = "Ready" },
+				cue = { glyph = "Ready", spot = COUNTERS.yard },
+			},
+			{
+				id = "Wave6",
+				live = { "Attack" },
+				hold = COUNTERS.yard,
+				setup = { { kind = "Brawl", spot = COUNTERS.yard } },
+				-- A Glider grounded and armor hit by the player: more come until both have been.
+				lessons = {
+					{ kind = "Grounded", enemy = "GliderGoblin" },
+					-- Past the Crusher (whose Heavy slams break armor), just up the lane from the player.
+					{ kind = "Sparked", enemy = "Orc", armor = COUNTERS.armor, studs = COUNTERS.armorBack },
+				} :: { TutorialRules.Call },
+				check = { kind = "Cleared", wave = 6 },
+				fallback = { kind = "Unstick", spot = COUNTERS.yard },
+				after = STUCK,
+				cleanup = { { kind = "Calm" }, { kind = "Unwatch" } } :: { TutorialRules.Call },
+				cue = { glyph = "Attack", spot = COUNTERS.yard },
+			},
+			{
+				id = "PlaceGargoyle",
+				live = { "Place" },
+				form = "RustGargoyle",
+				tile = COUNTERS.gargoyle,
+				setup = { { kind = "Give", form = "RustGargoyle" } },
+				coins = Config.DEFENSES.RustGargoyle.cost,
+				check = { kind = "Placed", form = "RustGargoyle" },
+				cue = { glyph = "Place", icon = "Rusted" },
+			},
+		},
+	},
+	{
+		-- Provisional (the boss beat's task adds the troll and the win): armored orcs the Rust Gargoyle rusts, the
+		-- first rusted armor gets slow motion and its card.
 		id = "Boss",
 		steps = {
-			ready("Ready5", { "Place", "Upgrade" } :: { TutorialRules.Action }),
-			fight("Wave5", 5),
+			{
+				id = "Ready7",
+				live = { "Ready" },
+				setup = {
+					{ kind = "Watch", on = "Strike", form = "RustGargoyle", armored = true, card = RUST_CARD },
+				} :: { TutorialRules.Call },
+				check = { kind = "Ready" },
+				cue = { glyph = "Ready" },
+			},
+			{
+				id = "Wave7",
+				live = { "Attack" },
+				check = { kind = "Cleared", wave = 7 },
+				fallback = { kind = "Unstick" },
+				after = STUCK,
+				cleanup = { { kind = "Unwatch" } },
+				cue = { glyph = "Attack" },
+			},
 		},
 	},
 } :: { TutorialRules.Beat })

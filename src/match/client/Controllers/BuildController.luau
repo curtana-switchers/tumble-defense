@@ -81,6 +81,7 @@ local PracticeRules = require(ReplicatedStorage.Shared.PracticeRules)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
 local TouchControls = require(ReplicatedStorage.Shared.TouchControls)
+local TutorialBeats = require(ReplicatedStorage.Shared.TutorialBeats)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -289,6 +290,11 @@ end
 
 function BuildController.start()
 	local player = Players.LocalPlayer
+	-- The tutorial's coins lesson is up (TutorialRules.Step `short`): a placement refused for coins is its task.
+	local function shortStep(): boolean
+		local step = TutorialBeats.step(player:GetAttribute(TutorialRules.ATTR.Step))
+		return step ~= nil and step.short == true
+	end
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	local grids = watchGrids(ReplicatedStorage:WaitForChild(BuildRules.FOLDER))
 	publishedGrids = grids
@@ -1035,9 +1041,13 @@ function BuildController.start()
 			return
 		end
 		if target.problem then
-			Ui.toast(target.problem)
+			-- The coins lesson: its own line, and the server hears it was tried.
+			local short = target.problem == PROBLEM_TEXT.TooPoor and shortStep()
+			Ui.toast(if short then TutorialRules.SHORT_TEXT else target.problem)
 			Sounds.play("PlaceDenied")
-			if target.problem == PROBLEM_TEXT.TooPoor then
+			if short then
+				Remotes.get("RequestTutorial"):FireServer("Short")
+			elseif target.problem == PROBLEM_TEXT.TooPoor then
 				OfferCard.report("ShortCoins")
 			end
 		elseif from and (from[1] ~= target.x or from[2] ~= target.z) then
@@ -1801,7 +1811,8 @@ function BuildController.start()
 		Ui.paint(lineButton, if lineStart then COLOR.Good else nil)
 		local fits = target ~= nil and target.problem == nil
 		Ui.paint(placeButton, if fits then COLOR.Good else COLOR.Off, fits)
-		fitsNow = fits
+		-- In the coins lesson, short of coins still counts (the tutorial's hint shows where to try it).
+		fitsNow = fits or (target ~= nil and target.problem == PROBLEM_TEXT.TooPoor and shortStep())
 		local keys = Ui.key(MENU_KEY.Name) ~= ""
 		local weapon = player:GetAttribute(WeaponRules.ATTR.Weapon)
 		kitTile.set(if typeof(weapon) == "string" then weapon else nil, {

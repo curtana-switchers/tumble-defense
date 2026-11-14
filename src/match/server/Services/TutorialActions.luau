@@ -9,6 +9,8 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
+local EconomyService = require(script.Parent.EconomyService)
+local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.EnemyService)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local LoadoutService = require(script.Parent.LoadoutService)
@@ -36,6 +38,8 @@ export type Memo = {
 	spots: { [Folder]: Vector3 }?,
 	-- Each tally (`tally`) as the step's checks first read it: Hits, Pitted and Reacted count from there.
 	counts: { [string]: number }?,
+	-- The Core's HP as Patched first ran.
+	core: number?,
 }
 
 type Call = TutorialRules.Call
@@ -59,6 +63,10 @@ local comboShown = false
 local shotLoop: RBXScriptConnection? = nil
 local shotStage: "Waiting" | "On" | "Flung" | nil = nil
 local shotAt = 0
+-- The kind the shot waits for, or nil: any.
+local shotEnemy: Types.EnemyKind? = nil
+-- Watches (Watch): each gives the first event that matches it slow motion and its card (if any), once.
+local watches: { Call } = {}
 -- Running counts for the fight lessons (TutorialRules.Step `lesson`): `hits:<UserId>` a player's weapon hits on
 -- enemies, `pit:<UserId>` their weapon knocks into a pit, `pit:<form>` a trap form's, `combo` reactions.
 local tally: { [string]: number } = {}
@@ -86,6 +94,32 @@ local function moment(card: string)
 	for _, player in match.players() do
 		player:SetAttribute(TutorialRules.ATTR.Card, card)
 		player:SetAttribute(TutorialRules.ATTR.CardAt, workspace:GetServerTimeNow())
+	end
+end
+-- Watches (Watch) matching event `on` on an enemy of `kind` by `credit`, in the air or armored: the first match of
+-- each gets slow motion and its card, and goes.
+local function watched(on: string, kind: Types.EnemyKind, credit: Types.Credit?, air: boolean, armored: boolean)
+	for index = #watches, 1, -1 do
+		local watch = watches[index]
+		local form = credit and credit.form
+		local byForm = watch.form == nil
+			or (watch.form == "Weapon" and form ~= nil and Config.WEAPONS[form] ~= nil)
+			or watch.form == form
+		if
+			watch.on == on
+			and byForm
+			and (watch.enemy == nil or watch.enemy == kind)
+			and (not watch.air or air)
+			and (not watch.armored or armored)
+		then
+			table.remove(watches, index)
+			if watch.card then
+				moment(watch.card)
+			else
+				local slow = Config.TUTORIAL_MATCH.slow
+				MatchClock.slow(slow.scale, slow.seconds)
+			end
+		end
 	end
 end
 -- The camera shot every player's camera holds (TutorialRules.ATTR.Shot; nil: none).
@@ -219,6 +253,33 @@ TutorialActions.checks = {
 	-- `count` reactions (status combos), anyone's.
 	Reacted = function(_player, call, memo)
 		return counted(memo, "combo") >= (call.count or 1)
+	end,
+	-- `count` knocks by trap form `form` that moved an enemy of kind `enemy` (an Ogre shrugging off the pad).
+	Knocked = function(_player, call, memo)
+		return counted(memo, `knock:{call.form}:{call.enemy}`) >= (call.count or 1)
+	end,
+	-- `count` of the player's weapon hits on a flyer in the air (grounding it).
+	Grounded = function(player, call, memo)
+		return counted(memo, `air:{player.UserId}`) >= (call.count or 1)
+	end,
+	-- `count` of the player's weapon hits on an enemy wearing armor.
+	Sparked = function(player, call, memo)
+		return counted(memo, `armor:{player.UserId}`) >= (call.count or 1)
+	end,
+	-- A `short` step's placement was tried and refused for coins (RequestTutorial Short).
+	Tried = function(_player, _call, memo)
+		return counted(memo, "short") >= 1
+	end,
+	-- None of the player's form `form` stands any more (sold).
+	Sold = function(player, call)
+		return not placed(player, call.form)
+	end,
+	-- The Core healed since the step came up (a Core Patch), or it's whole (nothing to patch).
+	Patched = function(_player, _call, memo)
+		local hp = match.coreHp()
+		local from = memo.core or hp
+		memo.core = from
+		return hp > from or hp >= Config.CORE_MAX_HP
 	end,
 	-- Wave `wave`'s build phase (or later) is on: the perk pick before it is over.
 	Building = function(_player, call)
@@ -400,11 +461,11 @@ TutorialActions.runs = {
 	Wide = function()
 		EnemyService.setLanePick(nil)
 	end,
-	-- The Spring Pad lesson can't be missed (user 2026-11-14): as the first enemy comes within `shot.lead` studs of
-	-- the pad, every camera cuts to a fixed shot of it (ATTR.Shot: the pad's middle, facing the way it throws), its
-	-- fling gets slow motion, and the camera cuts back `shot.after` real seconds after (or `shot.most` after the cut
-	-- with no fling). Once; ShotStop ends it.
-	PadShot = function()
+	-- The Spring Pad lesson can't be missed (user 2026-11-14): as the first enemy (of kind `enemy` when given) comes
+	-- within `shot.lead` studs of the pad, every camera cuts to a fixed shot of it (ATTR.Shot: the pad's middle,
+	-- facing the way it throws), the pad's knock on it gets slow motion, and the camera cuts back `shot.after` real
+	-- seconds after (or `shot.most` after the cut with no knock). Once; ShotStop ends it.
+	PadShot = function(_player, call)
 		stopShot()
 		local funnel = Config.TUTORIAL_MATCH.funnel
 		local pad = TutorialSpots.spot(funnel.spring)
@@ -412,11 +473,14 @@ TutorialActions.runs = {
 			return
 		end
 		local center = pad.Position
-		shotStage = "Waiting"
+		shotStage, shotEnemy = "Waiting", call.enemy
 		shotLoop = RunService.Heartbeat:Connect(function()
 			local shot = funnel.shot
 			if shotStage == "Waiting" then
 				for _, body in EnemyService.snapshot() do
+					if shotEnemy and body.instance:GetAttribute(EnemyRules.ATTR.Kind) ~= shotEnemy then
+						continue
+					end
 					local offset = body.position - center
 					if Vector3.new(offset.X, 0, offset.Z).Magnitude <= shot.lead then
 						shotStage, shotAt = "On", os.clock()
@@ -434,6 +498,24 @@ TutorialActions.runs = {
 	end,
 	ShotStop = function()
 		stopShot()
+	end,
+	-- Gives the first event matching the call (TutorialRules.Call `on`, `form`, `enemy`, `air`, `armored`) slow
+	-- motion and its `card` (if any), once; Unwatch drops them all.
+	Watch = function(_player, call)
+		table.insert(watches, call)
+	end,
+	Unwatch = function()
+		table.clear(watches)
+	end,
+	-- The player's coins set to exactly `coins` (the coins lesson: short of its form on purpose).
+	Purse = function(player, call)
+		local want = call.coins or 0
+		local have = EconomyService.get(player)
+		if have > want then
+			EconomyService.spend(player, have - want, Enum.AnalyticsEconomyTransactionType.Gameplay, "TutorialPurse")
+		elseif have < want then
+			EconomyService.give(player, want - have, "Tutorial")
+		end
 	end,
 	-- A fight's safety net, every Config.TUTORIAL_MATCH.stuck.every seconds: an enemy that hasn't moved since the
 	-- last check and stands farther than `reach` from every player is stuck (wedged somewhere), so it's defeated (its
@@ -500,17 +582,37 @@ TutorialActions.runs = {
 	end,
 } :: { [string]: Run }
 
--- A fight lesson that isn't done yet with no enemy left (TutorialService): Config.TUTORIAL_MATCH.reinforce's goblins
--- come down the lane toward map spot `spot` (the step's), `back` studs before it, so there's always a target.
-function TutorialActions.reinforce(spot: string)
-	local at = TutorialSpots.spot(spot)
+-- A fight lesson that isn't done yet with no enemy left (TutorialService): so there's always a target, one of its
+-- `enemy` (wearing its `armor`), or Config.TUTORIAL_MATCH.reinforce's goblins, comes down the lane toward its `spot`
+-- (else `hold`, the step's), its `studs` (else `back`) before it; a flyer from the spawn, on its air lane.
+function TutorialActions.reinforce(lesson: Call, hold: string)
+	local reinforce = Config.TUTORIAL_MATCH.reinforce
+	local kind: Types.EnemyKind = lesson.enemy or reinforce.kind
+	local count = if lesson.enemy then 1 else reinforce.count
+	if Config.ENEMIES[kind].flying then
+		for _ = 1, count do
+			EnemyService.spawn(kind, lesson.armor)
+		end
+		return
+	end
+	local at = TutorialSpots.spot(lesson.spot or hold)
 	if not at then
 		return
 	end
-	local reinforce = Config.TUTORIAL_MATCH.reinforce
-	for i = 1, reinforce.count do
-		EnemyService.spawnAt(reinforce.kind, nil, at.Position, reinforce.back + (i - 1) * reinforce.gap)
+	for i = 1, count do
+		EnemyService.spawnAt(
+			kind,
+			nil,
+			at.Position,
+			(lesson.studs or reinforce.back) + (i - 1) * reinforce.gap,
+			lesson.armor
+		)
 	end
+end
+
+-- A `short` step's placement was refused for coins (RequestTutorial Short).
+function TutorialActions.noteShort()
+	bump("short")
 end
 
 -- Whether form `id` is still locked by the shop lesson (so it can't be equipped or set).
@@ -545,8 +647,11 @@ function TutorialActions.problem(beats: { TutorialRules.Beat }): string?
 		for _, step in beat.steps do
 			if not TutorialActions.checks[step.check.kind] then
 				return `step {step.id}: no check {step.check.kind}`
-			elseif step.lesson and not TutorialActions.checks[step.lesson.kind] then
-				return `step {step.id}: no lesson check {step.lesson.kind}`
+			end
+			for _, lesson in step.lessons or {} :: { TutorialRules.Call } do
+				if not TutorialActions.checks[lesson.kind] then
+					return `step {step.id}: no lesson check {lesson.kind}`
+				end
 			end
 			local runs = table.clone(step.setup or {})
 			table.move(step.cleanup or {}, 1, #(step.cleanup or {}), #runs + 1, runs)
@@ -573,17 +678,40 @@ function TutorialActions.start(given: Match)
 		if credit then
 			bump(if Config.WEAPONS[credit.form] then `pit:{credit.userId}` else `pit:{credit.form}`)
 		end
-		-- The pad shot's fling: slow motion while the camera is on it.
-		if shotStage == "On" and credit and credit.form == Config.TUTORIAL_MATCH.funnel.padForm then
-			shotStage, shotAt = "Flung", os.clock()
-			local slow = Config.TUTORIAL_MATCH.slow
-			MatchClock.slow(slow.scale, slow.seconds)
-		end
 		if not pitWatch or pitShown then
 			return
 		end
 		pitShown = true
 		moment(PIT_CARD)
+	end)
+	EnemyService.onKnocked(function(_instance, kind, credit)
+		if not credit then
+			return
+		end
+		bump(`knock:{credit.form}:{kind}`)
+		-- The pad shot's knock: slow motion while the camera is on it.
+		if
+			shotStage == "On"
+			and credit.form == Config.TUTORIAL_MATCH.funnel.padForm
+			and (shotEnemy == nil or kind == shotEnemy)
+		then
+			shotStage, shotAt = "Flung", os.clock()
+			local slow = Config.TUTORIAL_MATCH.slow
+			MatchClock.slow(slow.scale, slow.seconds)
+		end
+		watched("Knock", kind, credit, false, false)
+	end)
+	EnemyService.onStrike(function(_instance, strike)
+		local credit = strike.credit
+		if credit and strike.weapon then
+			if strike.airborne then
+				bump(`air:{credit.userId}`)
+			end
+			if strike.armored then
+				bump(`armor:{credit.userId}`)
+			end
+		end
+		watched("Strike", strike.kind, credit, strike.airborne, strike.armored)
 	end)
 	EnemyService.onCombo(function(_instance, combo, element)
 		bump("combo")

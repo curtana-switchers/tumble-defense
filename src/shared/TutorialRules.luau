@@ -34,6 +34,7 @@ export type Call = {
 	-- Brawl: how many enemies stand at the player at once; Hits, Pitted, Reacted: how many it takes.
 	count: number?,
 	coins: number?,
+	-- Moved/Near: how far; a lesson: how far up the lane from its spot its reinforcements come.
 	studs: number?,
 	phase: Types.MatchPhase?,
 	-- Slow: the fight's clock scale (MatchClock) and how long, in real seconds.
@@ -45,6 +46,16 @@ export type Call = {
 	spot: string?,
 	-- Map spots: Lined's line, from the first's cell to the second's.
 	spots: { string }?,
+	-- An enemy kind: what a lesson or a watch is about (and the lesson's reinforcements), or what PadShot waits for.
+	enemy: Types.EnemyKind?,
+	-- A lesson's reinforcements wear these armor pieces.
+	armor: { Types.ArmorId }?,
+	-- Watch: which event ("Knock": a knock that moves an enemy, "Strike": a hit landing), only one by trap or weapon
+	-- `form` ("Weapon": any player's weapon), on an `enemy` kind, a flyer in the air (`air`) or one wearing armor
+	-- (`armored`).
+	on: ("Knock" | "Strike")?,
+	air: boolean?,
+	armored: boolean?,
 }
 
 -- What the guidance kit (TutorialGuide) shows for a step: `arrow` a map tag (CollectionService) a world arrow
@@ -52,8 +63,10 @@ export type Call = {
 -- Action, "Move" or "Jump": a key on PC, a hand on the button on touch), `icon` an Icons kind on the glyph, `glow`
 -- a map tag whose first part in the arena glows, pulsing (the Core as the basics start).
 export type Cue = {
-	-- The player's own placed traps glow, the arrow on the nearest (an upgrade).
+	-- The player's own placed traps glow, the arrow on the nearest (an upgrade); only those of form `ownForm` when
+	-- given (the one to sell).
 	own: boolean?,
+	ownForm: string?,
 	-- Taps through a menu: GUI element names ("Screen/Name" for one in ScreenGui Screen), in order; the glyph taps
 	-- or clicks the last one showing (the deepest the player has got to).
 	path: { string }?,
@@ -98,11 +111,15 @@ export type Step = {
 	-- A map spot the player stays on: once within Config.TUTORIAL_MATCH.hold studs of it they're stood on it and
 	-- held still (camera and attacks stay free) until a step without this spot.
 	hold: string?,
-	-- A fight step's lesson (user 2026-11-14: the player must do the task to progress): a check that must pass
-	-- before the wave may end (the punches land, a knock into the pit, the trap's fling, a reaction). Until it has,
-	-- the wave can't clear, and while no enemy is out Config.TUTORIAL_MATCH.reinforce's goblins come down the lane
-	-- toward the step's `hold` spot.
-	lesson: Call?,
+	-- A fight step's lessons (user 2026-11-14: the player must do the task to progress): checks that must all pass
+	-- before the wave may end (the punches land, a knock into the pit, the trap's fling, a reaction). Until they
+	-- have, the wave can't clear, and while no enemy is out reinforcements come for the first one still to pass: one
+	-- of its `enemy` (wearing its `armor`) or Config.TUTORIAL_MATCH.reinforce's goblins, down the lane toward its
+	-- `spot` or the step's `hold` spot (a flyer from the spawn, on its air lane).
+	lessons: { Call }?,
+	-- Coins short on purpose (the coins lesson): placing its form is refused for coins with SHORT_TEXT, and the
+	-- client tells the server it was tried (RequestTutorial "Short"; check Tried).
+	short: boolean?,
 	-- The Core may fall: the hook's scripted loss (check CoreFell), else the runner goes back to the wave's Ready
 	-- step before it (`readyBefore`), as MatchService retries the wave from its build phase.
 	mayLose: boolean?,
@@ -176,8 +193,8 @@ TutorialRules.CARD_SIGNS = table.freeze({ "+", "=", "→", "✗" })
 TutorialRules.MATCH_ATTR = "TutorialMatch"
 
 -- RequestTutorial's actions: Skip (leave the tutorial for good), Away and Back (the player's Roblox menu or, outside
--- Studio, window focus: fallback clocks stop while away).
-TutorialRules.REQUESTS = table.freeze({ "Skip", "Away", "Back" })
+-- Studio, window focus: fallback clocks stop while away), Short (a `short` step's placement was refused for coins).
+TutorialRules.REQUESTS = table.freeze({ "Skip", "Away", "Back", "Short" })
 
 -- The input each remote is (the gate locks it); remotes not here are always open, but for BLOCKED.
 local REMOTE_ACTION: { [string]: Action } = {
@@ -246,6 +263,8 @@ end
 -- step doesn't place, a spot off the glowing tile.
 TutorialRules.LOCKED_TEXT = "Not yet · follow the hint first"
 TutorialRules.TILE_TEXT = "Place it on the glowing tile"
+-- A `short` step's refusal (user 2026-11-14: the coins lesson).
+TutorialRules.SHORT_TEXT = "Not enough coins · sell a trap to afford it"
 function TutorialRules.formText(name: string): string
 	return `Place the {name} for now`
 end
@@ -404,8 +423,8 @@ function TutorialRules.problem(beats: { Beat }): string?
 			end
 			if (step.after == nil) ~= (step.fallback == nil) then
 				return `step {step.id}: a fallback needs an \`after\` and an \`after\` a fallback`
-			elseif step.lesson and not step.hold then
-				return `step {step.id}: a lesson needs a \`hold\` spot for its reinforcements`
+			elseif step.lessons and not step.hold then
+				return `step {step.id}: lessons need a \`hold\` spot for their reinforcements`
 			end
 		end
 	end

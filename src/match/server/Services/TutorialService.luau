@@ -65,8 +65,8 @@ local refreshLine: () -> boolean
 local held: string? = nil
 -- When (os.clock()) the lead player went away (RequestTutorial Away), nil while they're here.
 local awaySince: number? = nil
--- The current step's lesson (Step `lesson`) has passed, and when (os.clock()) reinforcements last came for it.
-local learned = false
+-- Which of the current step's lessons (Step `lessons`) have passed, and when (os.clock()) reinforcements last came.
+local learned: { [number]: boolean } = {}
 local reinforcedAt = 0
 -- Players whose Skip waits for their profile.
 local skipping: { [Player]: true } = {}
@@ -158,7 +158,7 @@ local function enter(player: Player, beat: number, step: number)
 	end
 	memo = {}
 	tileAt = nil
-	learned, reinforcedAt = false, 0
+	learned, reinforcedAt = {}, 0
 	local now = BEATS[beat].steps[step]
 	-- Held on the same spot from step to step; let go otherwise.
 	if now.hold ~= held then
@@ -219,24 +219,26 @@ local function checked(player: Player, step: TutorialRules.Step): boolean
 	return passes(player, step.check)
 end
 
--- A fight step's lesson (Step `lesson`): checked until it passes; while it hasn't and no enemy is out, reinforcements
--- come every Config.TUTORIAL_MATCH.reinforce.every seconds.
+-- A fight step's lessons (Step `lessons`): each checked until it passes; while one hasn't and no enemy is out,
+-- reinforcements come for the first still to pass, every Config.TUTORIAL_MATCH.reinforce.every seconds.
 local function teach(player: Player, step: TutorialRules.Step)
-	local lesson = step.lesson
-	if not lesson or learned then
-		return
+	local pending: TutorialRules.Call? = nil
+	for index, lesson in step.lessons or {} :: { TutorialRules.Call } do
+		if not learned[index] then
+			learned[index] = passes(player, lesson)
+			pending = if learned[index] then pending else pending or lesson
+		end
 	end
-	learned = passes(player, lesson)
 	local every = Config.TUTORIAL_MATCH.reinforce.every
 	if
-		not learned
+		pending
 		and step.hold
 		and match.phase() == "Combat"
 		and match.enemiesLeft() == 0
 		and os.clock() - reinforcedAt >= every
 	then
 		reinforcedAt = os.clock()
-		TutorialActions.reinforce(step.hold)
+		TutorialActions.reinforce(pending, step.hold)
 	end
 end
 
@@ -304,9 +306,21 @@ local function update()
 	end
 end
 
--- `player`'s set shop offers (ShopService.curate): the cheapest Config.SHOP_OFFERS traps they don't own and don't
--- have in a slot.
-function TutorialService.offers(player: Player): { [number]: Types.DefenseId }
+-- `player`'s set shop offers (ShopService.curate): while the Core is hurt the Core Patch first (the counters' patch
+-- lesson points at the first offer), then the cheapest traps they don't own and don't have in a slot, up to
+-- Config.SHOP_OFFERS in all.
+function TutorialService.offers(player: Player): { [number]: string }
+	local traps = TutorialService.trapOffers(player)
+	if match.coreHp() >= Config.CORE_MAX_HP then
+		return traps
+	end
+	local offers: { string } = { "CorePatch" }
+	table.move(traps, 1, math.min(#traps, Config.SHOP_OFFERS - 1), 2, offers)
+	return offers
+end
+
+-- The cheapest Config.SHOP_OFFERS traps `player` doesn't own and doesn't have in a slot.
+function TutorialService.trapOffers(player: Player): { [number]: Types.DefenseId }
 	local unlocks = UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
 	local slots = LoadoutRules.readSlots(player:GetAttributes())
 	local forms = {}
@@ -391,10 +405,18 @@ function TutorialService.allows(player: Player, name: string, first: unknown, ..
 	return TutorialRules.isLive(attributes, action :: TutorialRules.Action)
 end
 
--- Whether the wave may not end yet (MatchService): the current step's lesson hasn't passed.
+-- Whether the wave may not end yet (MatchService): one of the current step's lessons hasn't passed.
 function TutorialService.holdsWave(): boolean
 	local step = current()
-	return enabled and step ~= nil and step.lesson ~= nil and not learned
+	if not enabled or not step then
+		return false
+	end
+	for index in step.lessons or {} :: { TutorialRules.Call } do
+		if not learned[index] then
+			return true
+		end
+	end
+	return false
 end
 
 -- The share of the Core's HP it can't drop under now: none outside the tutorial or in a `mayLose` step.
@@ -414,19 +436,27 @@ function TutorialService.waveOf(wave: number): (Types.Wave, number, number)
 		local hook = Config.TUTORIAL_MATCH.hook
 		return hook.wave, toughness * hook.hp, toughness * hook.bossHp
 	end
-	-- The funnel's wave 2: goblins that live through a knock (Config.TUTORIAL_MATCH.funnel.hp); the rest gentle.
-	local hp = toughness * (if wave == 2 then Config.TUTORIAL_MATCH.funnel.hp else Config.TUTORIAL_MATCH.gentle.hp)
+	-- The funnel's wave 2: goblins that live through a knock (Config.TUTORIAL_MATCH.funnel.hp); the counters' wave 5:
+	-- an Ogre that reaches the Core (counters.hp); the rest gentle.
+	local tutorial = Config.TUTORIAL_MATCH
+	local hp = toughness
+		* (if wave == 2 then tutorial.funnel.hp elseif wave == 5 then tutorial.counters.hp else tutorial.gentle.hp)
 	return Config.TUTORIAL_MATCH.waves[wave] or {}, hp, toughness
 end
 
--- Wave `wave`'s walking pace (EnemyService.setPace): the hook's horde at the usual `pace`, the basics' wave 1 and
--- the funnel's wave 2 at their own (Config.TUTORIAL_MATCH.basics.pace, funnel.pace).
+-- Wave `wave`'s walking pace (EnemyService.setPace): the hook's horde at the usual `pace`, the basics' wave 1,
+-- the funnel's wave 2 and the counters' wave 6 at their own (Config.TUTORIAL_MATCH.basics.pace, funnel.pace,
+-- counters.pace: a Glider slow enough to hit as it passes).
 function TutorialService.paceOf(wave: number): number
 	local tutorial = Config.TUTORIAL_MATCH
 	if TutorialHook.running() then
 		return tutorial.pace
 	end
-	return if wave == 1 then tutorial.basics.pace elseif wave == 2 then tutorial.funnel.pace else tutorial.pace
+	return if wave == 1
+		then tutorial.basics.pace
+		elseif wave == 2 then tutorial.funnel.pace
+		elseif wave == 6 then tutorial.counters.pace
+		else tutorial.pace
 end
 
 -- Whether wave `wave`'s end brings the perk pick (Config.TUTORIAL_MATCH.perkWaves); else the next build comes.
@@ -548,6 +578,12 @@ function TutorialService.start(on: boolean, given: TutorialActions.Match)
 			return
 		elseif action == "Skip" then
 			task.spawn(skip, player)
+		elseif action == "Short" then
+			-- The coins lesson's refused placement (the client refuses it for coins before sending it).
+			local step = current()
+			if step and step.short then
+				TutorialActions.noteShort()
+			end
 		elseif player == lead() then
 			setAway(action == "Away")
 		end

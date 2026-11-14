@@ -653,19 +653,23 @@ function TutorialGuide.start()
 		return nil, 0
 	end
 
-	-- The player's placed traps (not line pieces such as Barricades), and the nearest of them.
+	-- The player's placed traps (not line pieces such as Barricades; only the cue's `ownForm` when it names one), and
+	-- the nearest of them.
 	local ownMarks: { [Model]: Highlight } = {}
 	local function ownTraps(): { Model }
 		local found = {}
 		local folder = workspace:FindFirstChild(BuildRules.DEFENSES_FOLDER)
 		local children: { Instance } = if folder then folder:GetChildren() else {}
+		local only = if current and current.cue then current.cue.ownForm else nil
 		for _, defense in children do
-			local stats = Config.DEFENSES[defense:GetAttribute(BuildRules.ATTR.Defense) :: any]
+			local form = defense:GetAttribute(BuildRules.ATTR.Defense)
+			local stats = Config.DEFENSES[form :: any]
 			if
 				defense:IsA("Model")
 				and defense:GetAttribute(BuildRules.ATTR.Owner) == player.UserId
 				and stats
 				and not stats.line
+				and (only == nil or form == only)
 			then
 				table.insert(found, defense)
 			end

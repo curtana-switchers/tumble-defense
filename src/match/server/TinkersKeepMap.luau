@@ -445,6 +445,9 @@ local function build(model: Model)
 		Crusher = Vector3.new(WEST + 20 * CELL, HALL_ROOF - 0.5, NORTH - 24 * CELL),
 		Spire = Vector3.new(select(1, middle(17, 26)), 6, hallWall),
 		Ballista = Vector3.new(WEST + 23 * CELL, 8, hallWall),
+		-- The counters beat's Rust Gargoyle (Config.TUTORIAL_MATCH.counters): on the same wall at the Hall's west end,
+		-- so its rust reaches armor before the Stone Crusher's Heavy slams break it.
+		Gargoyle = Vector3.new(select(1, middle(13, 26)), 6, hallWall),
 		CutWest = Vector3.new(select(1, middle(17, 15)), 0.5, select(2, middle(17, 15))),
 		CutEast = Vector3.new(select(1, middle(20, 15)), 0.5, select(2, middle(20, 15))),
 		-- The funnel beat's walk (Config.TUTORIAL_MATCH.funnel): into the Hall from the yard, along it to its west

@@ -305,6 +305,20 @@ local pitListener: ((instance: Folder, credit: Types.Credit?) -> ())? = nil
 local comboListener: ((instance: Folder, combo: Types.StatusCombo, element: Types.Element) -> ())? = nil
 -- Told each direct weapon hit on an enemy, with who it counts for (the tutorial's punch lesson).
 local weaponHitListener: ((credit: Types.Credit, weapon: Types.WeaponId) -> ())? = nil
+-- Told each knock that moves an enemy, with its kind (the tutorial: an Ogre shrugging off the Spring Pad).
+local knockListener: ((instance: Folder, kind: Types.EnemyKind, credit: Types.Credit?) -> ())? = nil
+-- Told each hit as it lands (EnemyService.hit), before its damage (the tutorial's counters lessons).
+export type Strike = {
+	kind: Types.EnemyKind,
+	element: Types.Element,
+	credit: Types.Credit?,
+	-- A direct weapon hit's weapon.
+	weapon: Types.WeaponId?,
+	-- Flying on its air lane, and wearing armor, as the hit lands.
+	airborne: boolean,
+	armored: boolean,
+}
+local strikeListener: ((instance: Folder, strike: Strike) -> ())? = nil
 -- Bends a knock's velocity before it's used (the tutorial: the Flail's knocks by the drop go over it), or nil.
 local knockBend: ((position: Vector3, velocity: Vector3, credit: Types.Credit?) -> Vector3)? = nil
 local bossDownListener: ((instance: Folder, kind: Types.EnemyKind, spawn: number?, position: Vector3) -> ())?
@@ -710,13 +724,19 @@ function EnemyService.spawnBoss(
 end
 
 -- Spawns an ordinary enemy of `kind` on the route of `spawn` closest to `position`, `back` studs behind it
--- (a boss's crew where it fell; `spotNear`).
-function EnemyService.spawnAt(kind: Types.EnemyKind, spawn: number?, position: Vector3, back: number): Folder?
+-- (a boss's crew where it fell; `spotNear`), wearing the `armor` pieces if any.
+function EnemyService.spawnAt(
+	kind: Types.EnemyKind,
+	spawn: number?,
+	position: Vector3,
+	back: number,
+	armor: { Types.ArmorId }?
+): Folder?
 	local route, distance = spotNear(spawn, position, false, back)
 	if not route then
 		return nil
 	end
-	local instance, enemy = create(kind, Config.ENEMIES[kind], route, distance, nil, nil, nil)
+	local instance, enemy = create(kind, Config.ENEMIES[kind], route, distance, armor, nil, nil)
 	add(instance, enemy)
 	return instance
 end
@@ -1002,6 +1022,16 @@ local function strike(
 		return false
 	end
 	local time = now()
+	if strikeListener then
+		strikeListener(instance, {
+			kind = enemy.kind,
+			element = element,
+			credit = credit,
+			weapon = weapon,
+			airborne = enemy.airborne == true,
+			armored = #enemy.armor > 0,
+		})
+	end
 	local statuses = enemy.statuses
 	local total = amount * StatusRules.damageTaken(statuses, element)
 	local combo = StatusRules.combo(statuses, element)
@@ -2181,6 +2211,9 @@ function EnemyService.knock(
 	-- A stunned or stopped enemy (speed 0) still walks back, at its unstunned speed, rather than snapping to the path.
 	local speed = if enemy.speed > 0 then enemy.speed else enemy.stats.speed * enemy.auraSpeed
 	launch(instance, enemy, { origin = origin, velocity = scaled, at = time, rejoinMax = rejoinMax, speed = speed })
+	if knockListener then
+		knockListener(instance, enemy.kind, credit)
+	end
 	if pitListener and enemy.plan and enemy.plan.pitted then
 		pitListener(instance, credit)
 	end
@@ -2190,6 +2223,16 @@ end
 -- Sets the one listener told each enemy a knock sends into a Tumble Pit, as it starts to fall (nil: none).
 function EnemyService.onPitted(listener: ((instance: Folder, credit: Types.Credit?) -> ())?)
 	pitListener = listener
+end
+
+-- Sets the one listener told each knock that moves an enemy (nil: none).
+function EnemyService.onKnocked(listener: ((instance: Folder, kind: Types.EnemyKind, credit: Types.Credit?) -> ())?)
+	knockListener = listener
+end
+
+-- Sets the one listener told each hit as it lands, before its damage (nil: none).
+function EnemyService.onStrike(listener: ((instance: Folder, strike: Strike) -> ())?)
+	strikeListener = listener
 end
 
 -- Sets the one listener told each direct weapon hit on an enemy (nil: none).
