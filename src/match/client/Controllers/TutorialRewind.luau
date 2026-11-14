@@ -2,9 +2,9 @@
 -- The tutorial hook's loss and rewind on screen (TutorialHook; storyboard beat 1). Only in the tutorial match.
 -- - Fall (TutorialRules.ATTR.Fall): the Core shatters (hidden, its shards burst out and hang there), the screen
 --   drains to grey and the loss is spelled out (user 2026-11-13: text is clearest here, as the game goes on after
---   it): YOU LOST! over the middle and "The Core broke!" under it, which turns to a green "Let's try again!" as the
+--   it): YOU LOST! about the middle and "The Core broke!" under it, which turns to a green "Let's try again!" as the
 --   rewind starts (user 2026-11-13: so it doesn't feel like the player's mistake).
--- - Rewind (ATTR.Rewind): a rewind glyph (⏪) pulses mid-screen, the shards fly back together over the rewind and
+-- - Rewind (ATTR.Rewind): a rewind glyph (⏪) pulses under the banner, the shards fly back together over the rewind and
 --   the Core is whole again; each staged defense shrinks away from its UNBUILD_ATTR time (the server takes it down
 --   once shrunk).
 -- - Both cleared (the hook unstaged, or Skip): colour comes back and everything is put right.
@@ -32,12 +32,13 @@ local SHARDS = 16
 local SHARD_SIZE = NumberRange.new(0.6, 1.6)
 local SHARD_FLY = NumberRange.new(5, 11)
 local BURST = TweenInfo.new(0.7, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
--- The rewind glyph in panel pixels, its pulse and its middle as a share of the screen.
-local GLYPH = 96
+-- The rewind glyph in panel pixels and its pulse.
+local GLYPH = 80
 local PULSE_SPEED = 5
-local GLYPH_HOME = Vector2.new(0.5, 0.42)
--- The loss banner (panel pixels): YOU LOST! above the rewind glyph's place, the line under it, both fading in.
-local LOST = { width = 460, headline = 60, gap = 10, line = 64 }
+-- The loss banner (panel pixels), a column centred at HOME (a share of the screen; playtest 2026-11-13: lower than
+-- 0.42): YOU LOST!, the line under it, then room for the rewind glyph; the text fades in.
+local LOST = { width = 460, headline = 60, gap = 8, line = 40 }
+local HOME = Vector2.new(0.5, 0.58)
 local LOST_RED = Color3.fromRGB(232, 72, 56)
 local LOST_TEXT = "YOU LOST!"
 local LOST_LINE = "The Core broke!"
@@ -64,21 +65,13 @@ function TutorialRewind.start()
 
 	local gui = Ui.screen("TutorialRewind", ORDER)
 	gui.IgnoreGuiInset = true
-	local glyph = Ui.label(gui, "Rewind", "⏪", "Heading")
-	glyph.AnchorPoint = Vector2.new(0.5, 0.5)
-	glyph.Position = UDim2.fromScale(GLYPH_HOME.X, GLYPH_HOME.Y)
-	glyph.Size = UDim2.fromOffset(GLYPH, GLYPH)
-	glyph.TextScaled = true
-	glyph.TextColor3 = Ui.COLOR.Cream
-	glyph.Visible = false
-	local glyphScale = Ui.scaled(glyph)
-	-- The loss banner: a column centred where the glyph is, the headline over the glyph's room, the line under it.
+	-- The loss banner: the headline, the line under it, the rewind glyph's room at the bottom.
 	local lost = Instance.new("Frame")
 	lost.Name = "Lost"
 	lost.BackgroundTransparency = 1
 	lost.AnchorPoint = Vector2.new(0.5, 0.5)
-	lost.Position = UDim2.fromScale(GLYPH_HOME.X, GLYPH_HOME.Y)
-	lost.Size = UDim2.fromOffset(LOST.width, LOST.headline + LOST.gap * 2 + GLYPH + LOST.line)
+	lost.Position = UDim2.fromScale(HOME.X, HOME.Y)
+	lost.Size = UDim2.fromOffset(LOST.width, LOST.headline + LOST.gap * 2 + LOST.line + GLYPH)
 	lost.Visible = false
 	lost.Parent = gui
 	Ui.scaled(lost)
@@ -86,10 +79,19 @@ function TutorialRewind.start()
 	headline.Size = UDim2.new(1, 0, 0, LOST.headline)
 	headline.TextColor3 = LOST_RED
 	local line = Ui.label(lost, "Line", LOST_LINE, "Title")
-	line.AnchorPoint = Vector2.new(0, 1)
-	line.Position = UDim2.fromScale(0, 1)
+	line.Position = UDim2.fromOffset(0, LOST.headline + LOST.gap)
 	line.Size = UDim2.new(1, 0, 0, LOST.line)
 	line.TextWrapped = true
+	local glyph = Ui.label(lost, "Rewind", "⏪", "Heading")
+	glyph.AnchorPoint = Vector2.new(0.5, 1)
+	glyph.Position = UDim2.fromScale(0.5, 1)
+	glyph.Size = UDim2.fromOffset(GLYPH, GLYPH)
+	glyph.TextScaled = true
+	glyph.TextColor3 = Ui.COLOR.Cream
+	glyph.Visible = false
+	-- Its pulse (the column carries the screen's scale).
+	local glyphScale = Instance.new("UIScale")
+	glyphScale.Parent = glyph
 	local lostLabels = { headline, line }
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -222,7 +224,7 @@ function TutorialRewind.start()
 			return
 		end
 		local now = workspace:GetServerTimeNow()
-		glyphScale.Scale = Ui.scale() * (1 + 0.08 * math.sin((now - rewindAt) * PULSE_SPEED))
+		glyphScale.Scale = 1 + 0.08 * math.sin((now - rewindAt) * PULSE_SPEED)
 		-- The Core is whole again once its shards are home.
 		if core and now - rewindAt >= HOOK.rewind and #shards > 0 then
 			mend()
