@@ -2,14 +2,15 @@
 -- Each player's unlocked forms (UnlockRules) from their profile (Profiles, `unlocks`): mirrored to clients in the
 -- player attribute UnlockRules.ATTR.Unlocks when the profile loads. In the lobby (`start(true)`) RequestUnlockForm
 -- buys one with Cogs (AccountLevel.spendCogs); it joins the player's starter pool (LoadoutRules.pool) for good, and
--- counts toward achievements (Achievements.check). `grant` adds one without Cogs (level picks, Common.LevelPicks;
--- Keep It, Common.KeepIt). A new trap goes into a free slot of the saved loadout (Common.SavedLoadout) and `onGranted`
+-- counts toward achievements (Achievements.check). `grant` adds one without Cogs (Keep It,
+-- Common.KeepIt). A new trap goes into a free slot of the saved loadout (Common.SavedLoadout) and `onGranted`
 -- listeners (each place's LoadoutService) put it in the live one.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AccountLevel = require(script.Parent.AccountLevel)
 local Achievements = require(script.Parent.Achievements)
 local Analytics = require(script.Parent.Analytics)
+local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local Profiles = require(script.Parent.Profiles)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 local RemoteService = require(script.Parent.RemoteService)
@@ -22,7 +23,7 @@ local Unlocks = {}
 type Listener = (player: Player, id: string, open: number) -> ()
 local listeners: { Listener } = {}
 
--- Calls `callback` whenever `player` newly owns form `id` (bought or given), with the slots their level opens.
+-- Calls `callback` whenever `player` newly owns form `id` (bought or given), with their open slots.
 function Unlocks.onGranted(callback: Listener)
 	table.insert(listeners, callback)
 end
@@ -31,7 +32,7 @@ end
 local function own(player: Player, data: ProfileSchema.Data, id: string)
 	table.insert(data.unlocks, id)
 	SavedLoadout.equipNew(data, id)
-	local open = SavedLoadout.openSlots(data)
+	local open = LoadoutRules.openSlots(player:GetAttributes())
 	for _, callback in listeners do
 		task.spawn(callback, player, id, open)
 	end
@@ -85,7 +86,7 @@ function Unlocks.unlock(player: Player, id: string): boolean
 	return true
 end
 
--- Gives `player` locked form `id` without Cogs (a level pick, or `reason` "KeepIt": bought on the end screen). Returns
+-- Gives `player` locked form `id` without Cogs (`reason`, e.g. "KeepIt": bought on the end screen). Returns
 -- true when it did (false when owned or not locked).
 function Unlocks.grant(player: Player, id: string, reason: string?): boolean
 	local data = Profiles.get(player)
@@ -94,7 +95,7 @@ function Unlocks.grant(player: Player, id: string, reason: string?): boolean
 	end
 	own(player, data, id)
 	mirror(player, data)
-	Analytics.event(player, reason or "LevelPick", #data.unlocks, { id })
+	Analytics.event(player, reason or "Granted", #data.unlocks, { id })
 	if reason then
 		Achievements.check(player)
 	end

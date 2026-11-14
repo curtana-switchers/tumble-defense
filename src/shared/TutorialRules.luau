@@ -22,7 +22,6 @@ export type Action =
 	| "Shop"
 	| "Loadout"
 	| "Goods"
-	| "Pick"
 	| "Perk"
 
 -- A handler call: `kind` names it (TutorialActions), the rest are its arguments.
@@ -101,7 +100,6 @@ TutorialRules.ACTIONS = table.freeze({
 	"Shop",
 	"Loadout",
 	"Goods",
-	"Pick",
 	"Perk",
 } :: { Action })
 
@@ -161,7 +159,6 @@ local REMOTE_ACTION: { [string]: Action } = {
 	RequestEquipWeapon = "Loadout",
 	RequestSetTrap = "Loadout",
 	RequestUseGood = "Goods",
-	RequestLevelPick = "Pick",
 	RequestPickPerk = "Perk",
 }
 -- Never in the tutorial: it only loses in its scripted loss.

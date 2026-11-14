@@ -1,7 +1,7 @@
 --!strict
 -- Unlocks (Config.UNLOCK_PRICE, DESIGN: Saved progression): every weapon and trap form that isn't `starter` (and not
 -- always in the loadout) is locked until the player buys it with Cogs (the lobby's unlock viewer, or a trap at a
--- match's shop stall: ShopService) or takes it as a level pick (Config.LEVEL_PICKS); then it joins their starter pool (LoadoutRules.pool) for good. Prices scale with
+-- match's shop stall: ShopService); then it joins their starter pool (LoadoutRules.pool) for good. Prices scale with
 -- the Cog unlocks only. A locked form still turns up in the shop, as a preview for that
 -- run only. Pure logic, testable through MCP. The server (Common.Unlocks) mirrors a player's unlocks in the player
 -- attributes ATTR.Unlocks and ATTR.Bought.

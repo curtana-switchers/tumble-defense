@@ -289,8 +289,15 @@ function TutorialService.coreFell(wave: number)
 	TutorialHook.onFell()
 end
 
+-- A player joins (after LoadoutService.add): only their filled slots are open; the beats open the rest as they hand
+-- out traps (TutorialActions Give).
 function TutorialService.add(player: Player)
 	if enabled then
+		local filled = 0
+		for _ in LoadoutRules.readSlots(player:GetAttributes()) do
+			filled += 1
+		end
+		player:SetAttribute(LoadoutRules.ATTR.OpenSlots, math.max(filled, 1))
 		mirror(player)
 	end
 end
@@ -325,8 +332,8 @@ function TutorialService.start(on: boolean, given: TutorialActions.Match)
 			return
 		end
 		if TutorialFlag.set(player, TutorialFlag.DONE) then
-			-- Skipping leaves them where finishing would: the level 2 lesson (once; its pick waits in the lobby's
-			-- PickMenu and the level up in their reward inbox).
+			-- Skipping leaves them where finishing would: level 2 (once; the level up waits in their reward inbox).
+			-- The starting kit is theirs either way.
 			ProgressService.levelNow(player)
 			local beat = if beatAt then BEATS[beatAt].id else "Done"
 			local step = current()

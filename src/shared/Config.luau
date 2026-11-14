@@ -981,7 +981,7 @@ Config.DEFENSES = {
 	SpringPad = {
 		displayName = "Spring Pad",
 		order = 1,
-		starter = false,
+		starter = true,
 		price = 120,
 		family = "Kinetic",
 		surfaces = { "Floor" },
@@ -1011,7 +1011,7 @@ Config.DEFENSES = {
 	RainCloud = {
 		displayName = "Storm Cloud",
 		order = 2,
-		starter = false,
+		starter = true,
 		price = 150,
 		family = "Elemental",
 		surfaces = { "Ceiling" },
@@ -1071,7 +1071,7 @@ Config.DEFENSES = {
 	LightningSpire = {
 		displayName = "Lightning Spire",
 		order = 4,
-		starter = false,
+		starter = true,
 		price = 250,
 		family = "Sentry",
 		surfaces = { "Floor", "Wall" },
@@ -1102,7 +1102,7 @@ Config.DEFENSES = {
 	StoneCrusher = {
 		displayName = "Stone Crusher",
 		order = 5,
-		starter = false,
+		starter = true,
 		price = 160,
 		family = "Kinetic",
 		surfaces = { "Ceiling" },
@@ -1534,7 +1534,7 @@ Config.DEFENSES = {
 	RustGargoyle = {
 		displayName = "Rust Gargoyle",
 		order = 13,
-		starter = false,
+		starter = true,
 		price = 140,
 		family = "Elemental",
 		surfaces = { "Wall", "Ceiling" },
@@ -2393,7 +2393,7 @@ Config.WEAPONS = {
 	Flail = {
 		displayName = "Flail",
 		order = 2.6,
-		starter = false,
+		starter = true,
 		price = 250,
 		framework = "Blunt",
 		model = "Flail",
@@ -2791,14 +2791,16 @@ Config.WEAPONS = {
 		hitSound = "BombHit",
 	},
 } :: { [string]: Types.WeaponStats }
-Config.DEFAULT_WEAPON = "Unarmed"
+-- The starting kit (user 2026-11-13): the Flail and the 6 traps of DEFAULT_TRAPS, owned by every account.
+Config.DEFAULT_WEAPON = "Flail"
 
 -- Loadouts (LoadoutRules): a weapon and LOADOUT_SLOTS trap slots, each a pick from the player's pool (starter forms
--- plus unlocks). Only the slots a player's account level opens hold anything (LoadoutRules.openSlots: one per
--- level up to all LOADOUT_SLOTS; the Testing Range opens all). DEFAULT_TRAPS fill them when no picks came from the
--- lobby; a test match (no party) gets TEST_TRAPS, which leaves slots free so the shop can fill them.
+-- plus unlocks), all open (only the tutorial closes some: LoadoutRules.openSlots). DEFAULT_TRAPS fill them when no
+-- picks came from the lobby; a test match (no party) gets TEST_TRAPS, which leaves slots free so the shop can fill
+-- them.
 Config.LOADOUT_SLOTS = 6
-Config.DEFAULT_TRAPS = table.freeze({ "ArrowTower" })
+Config.DEFAULT_TRAPS =
+	table.freeze({ "ArrowTower", "SpringPad", "RainCloud", "LightningSpire", "StoneCrusher", "RustGargoyle" })
 Config.TEST_TRAPS = table.freeze({ "ThornHedge", "ArrowTower", "StoneCrusher", "BatteringRam", "RainCloud" })
 -- Form levels (LevelRules, DESIGN: Saved progression): every weapon and trap form (Unarmed too) earns saved XP from
 -- the kills credited to it (an Elite or a boss pays its bonus on top) and `assist` for each enemy it damaged,
@@ -2839,23 +2841,6 @@ Config.ACCOUNT_LEVEL = table.freeze({
 	step = 50,
 	pastTrack = 100,
 })
--- Level picks (DESIGN: Account level): reaching level n (2-10) offers the two forms of LEVEL_PICKS[n], and the one
--- picked joins the player's forms for good (Common.LevelPicks). The other stays buyable with Cogs; a player who
--- already owns one gets the other. Both forms of a pair teach one lesson (user 2026-11-13; the tutorial banks 2-6,
--- all traps, so they fill slots 2-6): knocks, a ceiling status, a hit on the soaked (every level 3 pick sets off a
--- reaction with every level 4 pick: STATUS_COMBOS), vs Heavy, vs armor, a melee weapon, a ranged weapon, holding
--- them in place, floor damage.
-Config.LEVEL_PICKS = table.freeze({
-	[2] = table.freeze({ "SpringPad", "BatteringRam" }),
-	[3] = table.freeze({ "RainCloud", "FrostGargoyle" }),
-	[4] = table.freeze({ "LightningSpire", "DragonHead" }),
-	[5] = table.freeze({ "StoneCrusher", "IronClaw" }),
-	[6] = table.freeze({ "RustGargoyle", "Ballista" }),
-	[7] = table.freeze({ "ShortSword", "WarHammer" }),
-	[8] = table.freeze({ "RepeaterCrossbow", "SparkWand" }),
-	[9] = table.freeze({ "TarPit", "Snare" }),
-	[10] = table.freeze({ "SpikeTiles", "HotCoals" }),
-} :: { [number]: { string } })
 -- New player hints (DESIGN: New player hints; user 2026-11-04, training runs dropped 2026-11-07): below account
 -- level ACCOUNT_LEVEL.earlyLevels each player sees their own level's `hints`, each in the build, combat or perk
 -- phase of wave `wave`, in order (TutorialHints).
@@ -2883,7 +2868,6 @@ Config.NEW_PLAYER_HINTS = table.freeze({
 	},
 	[2] = {
 		hints = {
-			{ wave = 1, phase = "Build", icon = "Trap", text = "A new slot: your new trap is in the trap bar" },
 			{
 				wave = 1,
 				phase = "Build",
@@ -2918,12 +2902,6 @@ Config.NEW_PLAYER_HINTS = table.freeze({
 	},
 	[4] = {
 		hints = {
-			{
-				wave = 1,
-				phase = "Build",
-				icon = "Combo",
-				text = "Your new trap and your last one set off a combo together",
-			},
 			{
 				wave = 1,
 				phase = "Build",
@@ -2963,12 +2941,6 @@ Config.NEW_PLAYER_HINTS = table.freeze({
 	},
 	[7] = {
 		hints = {
-			{
-				wave = 1,
-				phase = "Build",
-				icon = "Swap",
-				text = "A new weapon! Swap it in at the shop stall's Loadout tab",
-			},
 			{
 				wave = 1,
 				phase = "Build",
@@ -3025,10 +2997,10 @@ Config.TUTORIAL_MATCH = table.freeze({
 	-- in all).
 	pace = 1.5,
 	-- Nothing left to chance (user 2026-11-07): the only perks dealt (each always helps, none changes the rules),
-	-- and the shop's set offers (TutorialService.offers: the Arrow Tower plain and upgraded, the picked trap).
+	-- and the shop's set offers (TutorialService.offers).
 	perks = { "Sharpened", "Quickened", "ThickSkin", "SpringStep", "CoinPurse" } :: { Types.PerkId },
 	-- The hook (TutorialHook; storyboard beat 1): the island staged as a top-tier kill box, the player at its exit
-	-- with a lent Maul and threads, a horde through it, then a Siege Troll down the Short-cut slams the Core.
+	-- with their Flail boosted by lent threads, a horde through it, then a Siege Troll down the Short-cut slams the Core.
 	hook = {
 		-- Its horde, played as wave 1 until the Core falls (then wave 1 is `waves[1]`).
 		wave = {
@@ -3039,7 +3011,7 @@ Config.TUTORIAL_MATCH = table.freeze({
 		-- first `from` studs before the player's stand, `gap` studs apart, so the first swing hits a group.
 		opening = { kind = "Goblin" :: Types.EnemyKind, count = 10, from = 12, gap = 2.5 },
 		-- Then `count` packs of `size`, one every `every` seconds, entering the Hall `back` studs before the stand
-		-- (`gap` apart; kinds in turn), so the Maul stays busy while the wave walks from the Dock.
+		-- (`gap` apart; kinds in turn), so the Flail stays busy while the wave walks from the Dock.
 		packs = {
 			count = 7,
 			size = 5,
@@ -3049,9 +3021,9 @@ Config.TUTORIAL_MATCH = table.freeze({
 			kinds = { "Goblin", "Goblin", "Orc" } :: { Types.EnemyKind },
 		},
 		-- While the horde comes, enemies this close to the player (studs past their own reach and its radius) stop
-		-- and fight them (a stopping Lure on the stand), so the horde piles up on the Maul.
+		-- and fight them (a stopping Lure on the stand), so the horde piles up on the Flail.
 		lure = { radius = 1.5, reach = 1 },
-		-- The horde's HP x this, so the kill box softens it and leaves plenty for the Maul; boss HP x `bossHp`, so
+		-- The horde's HP x this, so the kill box softens it and leaves plenty for the Flail; boss HP x `bossHp`, so
 		-- nothing fells the troll before its slams.
 		hp = 3,
 		bossHp = 50,
@@ -3068,8 +3040,11 @@ Config.TUTORIAL_MATCH = table.freeze({
 		fall = 1.6,
 		rewind = 2,
 		shrink = 0.3,
-		weapon = "Maul" :: Types.WeaponId,
-		threads = { "SoulCrusher", "Crater", "Quickened" } :: { Types.PerkId },
+		-- The player's own starting weapon with lent threads (user 2026-11-13: one weapon all the way through).
+		weapon = "Flail" :: Types.WeaponId,
+		threads = { "ChainReaction", "SpikedBall", "Quickened" } :: { Types.PerkId },
+		-- Seconds the player stands at the stand before the fight starts (playtest 2026-11-13: no start mid-combat).
+		calm = 2,
 		-- The player stands at this spot (TutorialRules.SPOT_TAG), facing its look.
 		stand = "Stand",
 		-- The kill box, placed in this order: each form on its spot at `tier`, a Spring Pad facing `face` (world).

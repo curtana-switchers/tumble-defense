@@ -13,20 +13,18 @@
 -- - Coins: every enemy that pops (EnemyPops) sends a few coins flying from it into the HUD's purse, which pulses.
 -- - Cue escalation: once the step has been up Config.TUTORIAL_MATCH.cueGrow seconds the arrow and glyph grow and
 --   bob faster (the game does the action itself at `fallback`, server side).
--- A Picked step opens the level pick (PickMenu). Locked inputs grey out where they're drawn (TutorialRules.isLive).
+-- Locked inputs grey out where they're drawn (TutorialRules.isLive).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyPops = require(script.Parent.Parent.EnemyPops)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
-local PickMenu = require(ReplicatedStorage.Shared.PickMenu)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TutorialBeats = require(ReplicatedStorage.Shared.TutorialBeats)
@@ -61,6 +59,9 @@ local TILE_LIFT = 0.42
 local TILE_PULSE = NumberRange.new(0.15, 0.6)
 -- Glyphs, in panel pixels: a keycap, the hand and the cue icon; the hand's tap bob; spacing.
 local KEY = 40
+-- The mouse glyph's size and how fast its lit button pulses (radians a second).
+local MOUSE = Vector2.new(34, 50)
+local MOUSE_PULSE = 8
 local HAND = 52
 local GLYPH_ICON = 36
 local TAP = 8
@@ -85,17 +86,17 @@ local PURSE_GROW = 1.2
 -- Checkpoint gate models (CheckpointService).
 local GATE_TAG = "CheckpointGate"
 
--- What each glyph shows: keycaps (PC), a mouse (PC, a click), and the GUI button it points at (its name in the
+-- What each glyph shows: keycaps (PC), a mouse with the button to click lit (PC), and the GUI button it points at (its name in the
 -- PlayerGui, or a function finding it), on touch screens with a tapping hand.
 type GlyphSpec = {
 	keys: { string }?,
-	mouse: boolean?,
+	mouse: ("Left" | "Right")?,
 	button: string?,
 }
 local GLYPHS: { [string]: GlyphSpec } = {
 	Move = { keys = { "W", "A", "S", "D" }, button = "DynamicThumbstickFrame" },
 	Jump = { keys = { "Space" }, button = "JumpButton" },
-	Attack = { mouse = true, button = "Attack" },
+	Attack = { mouse = "Left", button = "Attack" },
 	-- The step form's slot: its key and tile (filled in at show time).
 	Place = { keys = { "1" }, button = "Slot1" },
 	Barricade = { keys = { "G" }, button = `Slot{Config.LOADOUT_SLOTS + 1}` },
@@ -106,8 +107,7 @@ local GLYPHS: { [string]: GlyphSpec } = {
 	Shop = { keys = { "E" } },
 	Loadout = { keys = { "C" } },
 	Goods = { keys = { "7" }, button = "Tray1" },
-	Pick = { mouse = true },
-	Perk = { mouse = true },
+	Perk = { mouse = "Left" },
 }
 
 local TutorialGuide = {}
@@ -168,11 +168,6 @@ function TutorialGuide.start()
 			Sounds.play("UiClick")
 		end
 	end)
-
-	-- The level pick, opened by itself on a Picked step.
-	local pickGui = Ui.screen("TutorialPick", ORDER + 1)
-	local pick = PickMenu.new(pickGui)
-	pickGui.Parent = playerGui
 
 	-- The screen the glyph, edge arrow and card draw on: the whole viewport, so offsets are viewport pixels.
 	local screen = Instance.new("ScreenGui")
@@ -278,6 +273,55 @@ function TutorialGuide.start()
 		label.Parent = glyph
 	end
 
+	-- A mouse (playtest 2026-11-13: show which button): its body, the two buttons, the one to click (`which`) lit
+	-- gold and pulsing (`pressed`, in the render loop).
+	local pressed: Frame? = nil
+	local function mouse(which: "Left" | "Right", order: number)
+		local body = Instance.new("Frame")
+		body.Name = `Mouse{order}`
+		body.LayoutOrder = order
+		body.Size = UDim2.fromOffset(MOUSE.X, MOUSE.Y)
+		body.BackgroundColor3 = COLOR.Cream
+		body.Parent = glyph
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.45, 0)
+		corner.Parent = body
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = COLOR.Ink
+		stroke.Thickness = 3
+		stroke.Parent = body
+		for index, side in { "Left", "Right" } do
+			local half = Instance.new("Frame")
+			half.Name = side
+			half.Position = UDim2.fromScale((index - 1) / 2, 0)
+			half.Size = UDim2.fromScale(0.5, 0.45)
+			half.BackgroundColor3 = COLOR.Cream
+			half.BorderSizePixel = 0
+			half.Parent = body
+			local round = Instance.new("UICorner")
+			round.CornerRadius = UDim.new(0.45, 0)
+			round.Parent = half
+			if side == which then
+				pressed = half
+			end
+		end
+		-- The seam between the buttons and under them.
+		local seam = Instance.new("Frame")
+		seam.Name = "Seam"
+		seam.AnchorPoint = Vector2.new(0.5, 0)
+		seam.Position = UDim2.fromScale(0.5, 0)
+		seam.Size = UDim2.new(0, 3, 0.45, 0)
+		seam.BackgroundColor3 = COLOR.Ink
+		seam.BorderSizePixel = 0
+		seam.Parent = body
+		local base = seam:Clone()
+		base.Name = "Base"
+		base.AnchorPoint = Vector2.new(0, 0.5)
+		base.Position = UDim2.fromScale(0, 0.45)
+		base.Size = UDim2.new(1, 0, 0, 3)
+		base.Parent = body
+	end
+
 	-- The glyph's contents for the current cue, and the button it points at.
 	local glyphKey: string? = nil
 	local glyphButton: string? = nil
@@ -297,6 +341,7 @@ function TutorialGuide.start()
 			end
 		end
 		glyphButton = nil
+		pressed = nil
 		if not spec or not kind then
 			return
 		end
@@ -317,7 +362,7 @@ function TutorialGuide.start()
 		if touch then
 			emoji("👇", HAND, 1)
 		elseif spec.mouse then
-			emoji("🖱️", KEY, 1)
+			mouse(spec.mouse, 1)
 		elseif keys then
 			for i, text in keys do
 				keycap(text, i)
@@ -534,23 +579,12 @@ function TutorialGuide.start()
 		end
 	end)
 
-	local pickOpen = false
 	local button: GuiObject? = nil
 	local nextFind = 0
 	RunService.RenderStepped:Connect(function()
 		local clock = os.clock()
 		local scale = Ui.scale()
 		local view = screen.AbsoluteSize
-		-- The level pick on its step, while one waits.
-		local wantPick = current ~= nil and current.check.kind == "Picked" and pick.waiting()
-		if wantPick ~= pickOpen then
-			pickOpen = wantPick
-			pick.menu.Visible = wantPick
-			CameraController.setMenuOpen("TutorialPick", wantPick)
-			if wantPick then
-				pick.opened()
-			end
-		end
 		-- The cue grows once the step has been up a while.
 		local stepAt = player:GetAttribute(ATTR.StepAt)
 		local grown = typeof(stepAt) == "number" and workspace:GetServerTimeNow() - stepAt >= TUTORIAL.cueGrow
@@ -608,7 +642,7 @@ function TutorialGuide.start()
 		end
 
 		-- The glyph, over its button (a hand tapping on it on touch screens) or low in the middle.
-		local hasGlyph = glyphKey ~= nil and not pickOpen
+		local hasGlyph = glyphKey ~= nil
 		glyph.Visible = hasGlyph
 		if hasGlyph then
 			if clock >= nextFind then
@@ -621,6 +655,10 @@ function TutorialGuide.start()
 				else Vector2.new(view.X * GLYPH_HOME.X, view.Y * GLYPH_HOME.Y)
 			glyph.Position = UDim2.fromOffset(at.X, at.Y + tap * scale)
 			glyphScale.Scale = scale * grow
+			if pressed then
+				local lit = 0.5 + 0.5 * math.sin(clock * MOUSE_PULSE * (if grown then GROW_SPEED else 1))
+				pressed.BackgroundColor3 = COLOR.Coin:Lerp(COLOR.Cream, lit * 0.6)
+			end
 		end
 
 		-- The icon card, while its time lasts.

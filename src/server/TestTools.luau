@@ -1,7 +1,7 @@
 --!strict
 -- Test builds only (Config.TEST_BUILD): runs the Test panel's tools (TestRules, shared TestPanel) for testers,
 -- so a published build can be tested on a phone: skipping the tutorial (straight to account level 10 with every
--- level's rewards; the level picks wait in the lobby), account XP, Cogs, form XP, a win, today's daily goals, the next
+-- level's rewards), account XP, Cogs, form XP, a win, today's daily goals, the next
 -- day, season XP, the next week, winning the match being played (match place, not the range), and wiping your own progress (Profiles.wipe; the panel asks for a hold first). Testers are the
 -- experience's owner, Config.TESTERS, and everyone in Studio; each gets the player attribute TestRules.ATTR. The tools
 -- sit at the bottom of the Settings menu (TestPanel). The release build runs none of this and has no

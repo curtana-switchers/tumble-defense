@@ -2,9 +2,8 @@
 -- Pure loadout rules plus the attribute names LoadoutService sets for clients. Testable through MCP.
 -- A loadout is a weapon (WeaponRules.ATTR.Weapon) and Config.LOADOUT_SLOTS trap slots, which keys 1-6 place.
 -- The weapon and every slot are picks from the player's pool: the starter forms plus the ones they unlocked
--- (UnlockRules). Only the slots their account level opens (`openSlots`) hold anything. A trap rented at the shop
+-- (UnlockRules). Only open slots (`openSlots`) hold anything. A trap rented at the shop
 -- (ShopRules) sits in a slot for the rest of the run, even one the player doesn't own; it isn't saved.
-local AccountRules = require(script.Parent.AccountRules)
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
@@ -19,7 +18,9 @@ function LoadoutRules.slotAttr(index: number): string
 end
 
 -- Player: the slots holding a rented trap ("2,5"; nil = none), set by the match server.
-LoadoutRules.ATTR = table.freeze({ Rented = "RentedSlots" })
+-- OpenSlots (number; server-set, the tutorial only: TutorialService) = how many slots (from 1) are open; every slot
+-- when unset.
+LoadoutRules.ATTR = table.freeze({ Rented = "RentedSlots", OpenSlots = "OpenSlots" })
 
 -- The rented slots in a player's attributes: slot index -> true.
 function LoadoutRules.readRented(attributes: { [string]: unknown }): { [number]: boolean }
@@ -95,20 +96,19 @@ function LoadoutRules.pool(sandbox: boolean?, unlocks: { string }?): ({ Types.We
 	return weapons, traps
 end
 
--- How many slots (from 1) are open for a player with `attributes` (their account level, AccountRules.ATTR.Xp, one
--- slot a level; every slot in the sandbox).
+-- How many slots (from 1) are open for a player with `attributes`: every one (user 2026-11-13: the starting kit
+-- fills them), unless the tutorial has closed some (ATTR.OpenSlots; never in the sandbox).
 function LoadoutRules.openSlots(attributes: { [string]: unknown }, sandbox: boolean?): number
-	if sandbox then
+	local open = attributes[LoadoutRules.ATTR.OpenSlots]
+	if sandbox or typeof(open) ~= "number" then
 		return Config.LOADOUT_SLOTS
 	end
-	local xp = attributes[AccountRules.ATTR.Xp]
-	local level = AccountRules.level(if typeof(xp) == "number" then xp else 0)
-	return math.clamp(level, 1, Config.LOADOUT_SLOTS)
+	return math.clamp(open, 1, Config.LOADOUT_SLOTS)
 end
 
--- What a closed slot `slot` says: the level that opens it.
+-- What a closed slot `slot` says (the tutorial's).
 function LoadoutRules.closedText(slot: number): string
-	return `Slot {slot} opens at level {slot}`
+	return `Slot {slot} opens later`
 end
 
 -- True when no id appears twice.

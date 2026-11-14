@@ -1,10 +1,9 @@
 --!strict
 -- Each player's saved loadout (profile `loadout`, user 2026-11-07): the lobby starts from it and saves every change;
--- a match saves its swaps (not the sandbox's or the tutorial's). A newly owned trap goes into the first empty open
+-- a match saves its swaps (not the sandbox's or the tutorial's). A newly owned trap goes into the first empty
 -- slot of the saved loadout (`equipNew`, called by Common.Unlocks), never replacing one.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local Profiles = require(script.Parent.Profiles)
@@ -12,12 +11,6 @@ local ProfileSchema = require(script.Parent.ProfileSchema)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local SavedLoadout = {}
-
--- How many slots `data`'s account level opens (LoadoutRules.openSlots, read from the profile: the Xp attribute may
--- not be set yet while it loads).
-function SavedLoadout.openSlots(data: ProfileSchema.Data): number
-	return math.clamp(AccountRules.level(data.accountXp), 1, Config.LOADOUT_SLOTS)
-end
 
 -- `player`'s saved loadout (a copy), or nil while their profile isn't loaded.
 function SavedLoadout.get(player: Player): { weapon: string, traps: { string } }?
@@ -43,8 +36,7 @@ end
 
 -- Puts newly owned trap `id` into `data`'s saved loadout's first empty open slot, if there is one.
 function SavedLoadout.equipNew(data: ProfileSchema.Data, id: string)
-	local new =
-		LoadoutRules.equipNew(data.loadout.traps :: { any }, id :: Types.DefenseId, SavedLoadout.openSlots(data))
+	local new = LoadoutRules.equipNew(data.loadout.traps :: { any }, id :: Types.DefenseId, Config.LOADOUT_SLOTS)
 	if new then
 		data.loadout.traps = new :: { any }
 	end

@@ -23,7 +23,6 @@ local Profiles = require(ServerScriptService.Common.Profiles)
 local MatchService = require(script.Parent.Services.MatchService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local MapBuilders = require(script.Parent.MapBuilders)
-local LevelPicks = require(ServerScriptService.Common.LevelPicks)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Teleport = require(ServerScriptService.Common.Teleport)
@@ -113,10 +112,6 @@ for id, build in MapBuilders do
 end
 MapService.start()
 MatchService.start(setup)
--- The tutorial levels a new player up mid-match, so its level pick is taken here (RequestLevelPick).
-if setup.mode == "Tutorial" then
-	LevelPicks.start(true)
-end
 PlayerService.onHurt(Emotes.stop)
 -- Turning cheat mode on tops the player's coins up to the sandbox's, so anything can be placed. The match tools
 -- (TestRules.MATCH_TOOLS) act on this match.

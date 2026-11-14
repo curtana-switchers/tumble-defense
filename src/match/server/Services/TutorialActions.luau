@@ -4,24 +4,20 @@
 -- Each gets the tutorial's player, the call and the step's memo (fresh for each step). Beat tasks add kinds here.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
 local EnemyService = require(script.Parent.EnemyService)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
+local LoadoutService = require(script.Parent.LoadoutService)
 local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
-local PickRules = require(ReplicatedStorage.Shared.PickRules)
 local PlayerService = require(script.Parent.PlayerService)
-local ProgressService = require(script.Parent.ProgressService)
 local RouteService = require(script.Parent.RouteService)
 local TutorialHook = require(script.Parent.TutorialHook)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local TutorialSpots = require(script.Parent.TutorialSpots)
 local Types = require(ReplicatedStorage.Shared.Types)
-local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
-local Unlocks = require(ServerScriptService.Common.Unlocks)
 
 -- What the runner sees of the match (MatchService).
 export type Match = TutorialHook.Match
@@ -47,20 +43,6 @@ local brawlLoop: RBXScriptConnection? = nil
 local NOWHERE = Vector3.new(0, -10000, 0)
 -- Studs past the Brawl Lure's stop distance an enemy still counts as standing at the player (an attack's reach).
 local BRAWL_SLACK = 2.5
-
--- The form `player` took at level 2 (Config.LEVEL_PICKS[2]), if they own one.
-local function pickedForm(player: Player): Types.DefenseId?
-	local unlocks = Unlocks.of(player)
-	if not unlocks then
-		return nil
-	end
-	for _, id in Config.LEVEL_PICKS[2] do
-		if UnlockRules.has(unlocks, id) then
-			return id :: Types.DefenseId
-		end
-	end
-	return nil
-end
 
 local function placed(player: Player, id: string?): boolean
 	return id ~= nil and table.find(DefenseService.formsOf(player), id :: Types.DefenseId) ~= nil
@@ -132,15 +114,6 @@ TutorialActions.checks = {
 		local phase = match.phase()
 		return phase == "Ended" or match.wave() > wave or (match.wave() == wave and phase == "Build")
 	end,
-	-- No level pick waits for them.
-	Picked = function(player)
-		return player:GetAttribute(PickRules.ATTR.Pick) == nil
-	end,
-	-- Placed the form they took at level 2, or took none (passes).
-	PlacedPick = function(player)
-		local form = pickedForm(player)
-		return form == nil or placed(player, form)
-	end,
 	Upgraded = function(player)
 		return DefenseService.upgradedBy(player)
 	end,
@@ -175,9 +148,11 @@ TutorialActions.runs = {
 		player:SetAttribute(TutorialRules.ATTR.Card, call.card)
 		player:SetAttribute(TutorialRules.ATTR.CardAt, workspace:GetServerTimeNow())
 	end,
-	-- A level 1 player levels up now (ProgressService.levelNow): its pick waits for them.
-	LevelUp = function(player)
-		ProgressService.levelNow(player)
+	-- Hands the player trap `form` (LoadoutService.give): the next slot opens holding it.
+	Give = function(player, call)
+		if call.form then
+			LoadoutService.give(player, call.form)
+		end
 	end,
 	Ready = function(player)
 		match.setReady(player)

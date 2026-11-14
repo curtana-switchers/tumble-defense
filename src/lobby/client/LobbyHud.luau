@@ -5,11 +5,11 @@
 -- Boost's minutes left, a watched ad's doubled next run: BoostRules.ATTR) and, while Roblox has a rewarded ad for the
 -- player (AdAvailability) and no doubled run waits, a button watching one (RequestAdXpRun), and the account level and XP bar
 -- along the bottom, with the cursor hint (CameraController.cursorHint) over it. Track opens the reward track menu ([R], phone-first): a sideways row of picture tiles, one per
--- track level with what it pays (a cog, a title's medal, a cosmetic's palette or a pick's gift), the reached ones green and ticked,
+-- track level with what it pays (a cog, a title's medal, or a cosmetic's palette), the reached ones green and ticked,
 -- the next one rimmed and tagged, opening scrolled to it; the header shows the level and XP. The others open the unlock viewer ([U], UnlockMenu),
 -- achievements and titles ([K], AchievementMenu), cosmetics ([J], CosmeticMenu), the Shop ([B], ShopMenu), daily goals ([G], DailyMenu), the season pass ([M], SeasonMenu), stats ([L], StatsMenu) and the
--- loadout menu (LoadoutMenu); kiosks in the lobby open them too (`open`). The level pick (PickMenu) opens by itself whenever one waits and no
--- other menu is open. A locked form tapped in the loadout menu opens the unlock viewer on it (`openUnlock`). Each menu covers the screen behind it (Ui.backdrop), the tiles and the top right bar
+-- loadout menu (LoadoutMenu); kiosks in the lobby open them too (`open`).
+-- A locked form tapped in the loadout menu opens the unlock viewer on it (`openUnlock`). Each menu covers the screen behind it (Ui.backdrop), the tiles and the top right bar
 -- included. Opening a badged tile tells the server (RequestMarkSeen), which clears its badge.
 -- Reads the player attributes AccountRules.ATTR, BadgeRules.ATTR, UnlockRules.ATTR, AchievementRules.ATTR and
 -- DailyRules.ATTR. It steps aside while the party card shows (`setHidden`). One menu at a time: the loadout menu closes these and they close it.
@@ -32,7 +32,6 @@ local DailyMenu = require(script.Parent.DailyMenu)
 local DailyRules = require(ReplicatedStorage.Shared.DailyRules)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
-local PickMenu = require(ReplicatedStorage.Shared.PickMenu)
 local RewardsPanel = require(script.Parent.RewardsPanel)
 local ShopMenu = require(script.Parent.ShopMenu)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -339,22 +338,9 @@ function LobbyHud.start()
 		local reward = if past then nil else AccountRules.reward(level)
 		local title = reward and reward.title
 		local cosmetic = reward and reward.cosmetic and Config.COSMETICS[reward.cosmetic]
-		-- Levels 2-10 give a form pick (Config.LEVEL_PICKS); 2-6 open a slot too.
-		local pick = not past and Config.LEVEL_PICKS[level] ~= nil
-		local slot = not past and level <= Config.LOADOUT_SLOTS
-		local icon = Icons.make(
-			tile,
-			if title then "Medal" elseif cosmetic then "Palette" elseif pick then "Gift" else "Cog",
-			TRACK_ICON
-		)
+		local icon = Icons.make(tile, if title then "Medal" elseif cosmetic then "Palette" else "Cog", TRACK_ICON)
 		icon.Position = UDim2.new(0.5, 0, 0, 32 + TRACK_ICON / 2)
 		local words = {}
-		if slot then
-			table.insert(words, `Slot {level}`)
-		end
-		if pick then
-			table.insert(words, "Pick a form")
-		end
 		if title then
 			table.insert(words, `{Config.TITLES[title] or title} title`)
 		elseif cosmetic then
@@ -440,7 +426,6 @@ function LobbyHud.start()
 	local daily = DailyMenu.new(menuGui)
 	local season = SeasonMenu.new(menuGui)
 	local statsMenu = StatsMenu.new(menuGui)
-	local pick = PickMenu.new(menuGui)
 	local rewards = RewardsPanel.new(menuGui)
 	-- Each menu by tile name, and what to do when it opens.
 	local menus: { [string]: { frame: Frame, opened: (() -> ())? } } = {
@@ -452,16 +437,11 @@ function LobbyHud.start()
 		Daily = { frame = daily.menu, opened = daily.opened },
 		Season = { frame = season.menu, opened = season.opened },
 		Stats = { frame = statsMenu.menu, opened = statsMenu.opened },
-		Pick = { frame = pick.menu, opened = pick.opened },
 		Rewards = { frame = rewards.menu, opened = rewards.opened },
 	}
 	for _, entry in menus do
 		Ui.backdrop(entry.frame)
 	end
-	-- Menus that open by themselves while they wait, first first.
-	local autoMenus = {
-		{ name = "Pick", waiting = pick.waiting },
-	}
 
 	-- Opens menu `which` (a key of `menus`) or none (nil).
 	local function setOpen(which: string?)
@@ -556,19 +536,6 @@ function LobbyHud.start()
 		end
 		if anyOpen and LoadoutMenu.isOpen() then
 			setOpen(nil)
-		else
-			-- Rewards, then the level pick, open by themselves over nothing else (not while the party card or loadout
-			-- menu shows).
-			for _, auto in autoMenus do
-				local frame = menus[auto.name].frame
-				if auto.waiting() ~= frame.Visible and (frame.Visible or not anyOpen) then
-					local show = auto.waiting() and corner.Visible and not LoadoutMenu.isOpen()
-					if show ~= frame.Visible then
-						setOpen(if show then auto.name else nil)
-					end
-					break
-				end
-			end
 		end
 		Ui.highlight(tiles.Loadout.button, LoadoutMenu.isOpen())
 		tiles.Rewards.setBadge(rewards.badge())

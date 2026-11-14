@@ -20,8 +20,6 @@ export type Data = {
 	-- none).
 	accountXp: number,
 	trackPaid: number,
-	-- The last level whose form pick (Config.LEVEL_PICKS, Common.LevelPicks) was taken (1 for none).
-	picked: number,
 	-- Saved currency (DESIGN: Cogs).
 	cogs: number,
 	-- Owned TitleIds and CosmeticIds (Config.TITLES, Config.COSMETICS), first earned first, and the equipped title
@@ -35,7 +33,7 @@ export type Data = {
 	-- (AchievementRules.RUN_STATS), added up over every run.
 	achievements: { string },
 	counters: { [string]: number },
-	-- Owned forms past the starter pool (Common.Unlocks, UnlockRules), first first: bought with Cogs or level picks.
+	-- Owned forms past the starter pool (Common.Unlocks, UnlockRules), first first: bought with Cogs, or given (Keep It; level picks before 0.7.8.0).
 	-- `bought` counts the Cog ones (their price scale).
 	unlocks: { string },
 	bought: number,
@@ -98,7 +96,7 @@ export type Data = {
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 6
+ProfileSchema.VERSION = 7
 -- Receipt ids a profile keeps; Roblox only retries a player's few latest unfinished receipts.
 ProfileSchema.RECEIPTS_KEPT = 100
 
@@ -109,7 +107,6 @@ function ProfileSchema.template(): Data
 		forms = {},
 		accountXp = 0,
 		trackPaid = 1,
-		picked = 1,
 		cogs = 0,
 		titles = {},
 		cosmetics = {},
@@ -174,6 +171,26 @@ end
 -- 2026-11-07).
 MIGRATIONS[5] = function(save)
 	ProfileSchema.reset(save :: any)
+end
+
+-- 7: the starting kit (0.7.8.0, user 2026-11-13): no level picks (`picked` goes), every slot open; the saved
+-- loadout's empty slots take the kit's traps it lacks, and fists (the old only starter weapon) become the Flail.
+MIGRATIONS[6] = function(save)
+	save.picked = nil
+	local loadout = save.loadout
+	if type(loadout) ~= "table" or type(loadout.traps) ~= "table" then
+		return
+	end
+	if loadout.weapon == "Unarmed" then
+		loadout.weapon = Config.DEFAULT_WEAPON
+	end
+	for _, id in Config.DEFAULT_TRAPS do
+		if #loadout.traps >= Config.LOADOUT_SLOTS then
+			break
+		elseif not table.find(loadout.traps, id) then
+			table.insert(loadout.traps, id)
+		end
+	end
 end
 
 -- Brings `save` up to VERSION in place (a save without a version counts as version 1). Returns false, leaving it

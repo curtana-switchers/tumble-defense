@@ -1,5 +1,7 @@
 # Tutorial storyboard (M7, approved 2026-11-13)
 
+> 0.7.8.0 (playtest 2026-11-13): no level picks. Each pick tile below hands out the starting kit's trap instead (Spring Pad, Storm Cloud, Lightning Spire, Stone Crusher, Rust Gargoyle; the Arrow Tower from the start), opening its slot. The hook lends the player's own Flail with strong threads, after a 2 s calm. Beat tasks rewrite the rest.
+
 The rebuilt tutorial on the new Tinker's Keep island, beat by beat. Goals: [ROADMAP M7](../ROADMAP.md). The M7 tasks build from this; numbers are targets until the 🎮 playtests.
 
 **Whole run: about 7 minutes**, 7 short waves. Enemies walk x1.5, low HP. The player starts Unarmed with the Arrow Tower in slot 1, as today.

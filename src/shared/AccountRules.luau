@@ -95,18 +95,13 @@ function AccountRules.rewards(from: number, to: number): { Reward }
 	return rewards
 end
 
--- `rewards` added up in words: "+100 Cogs · Slot 3 open · Form pick in the lobby · Title: Keep Defender ·
+-- `rewards` added up in words: "+100 Cogs · Title: Keep Defender ·
 -- Confetti: Brass Confetti" (empty for none).
 function AccountRules.describe(rewards: { Reward }): string
 	local cogs = 0
 	local items = {}
-	local slot, pick = 0, false
 	for _, reward in rewards do
 		cogs += reward.cogs
-		if reward.level <= Config.LOADOUT_SLOTS then
-			slot = math.max(slot, reward.level)
-		end
-		pick = pick or Config.LEVEL_PICKS[reward.level] ~= nil
 		if reward.title then
 			table.insert(items, `Title: {Config.TITLES[reward.title] or reward.title}`)
 		end
@@ -117,12 +112,6 @@ function AccountRules.describe(rewards: { Reward }): string
 				if cosmetic then `{Config.COSMETIC_KINDS[cosmetic.kind].name}: {cosmetic.name}` else reward.cosmetic
 			)
 		end
-	end
-	if pick then
-		table.insert(items, 1, "Form pick in the lobby")
-	end
-	if slot > 0 then
-		table.insert(items, 1, `Slot {slot} open`)
 	end
 	if cogs > 0 then
 		table.insert(items, 1, `+{cogs} Cogs`)

@@ -40,8 +40,9 @@ Rebuild the tutorial match (DESIGN: Saved progression, Tutorial match). Goals fr
 - **As short as possible**: the shorter the better; 10 minutes is the ceiling, not the target. Exciting in the first minute.
 - **No text**, or as close to none as can be: world arrows, a single valid ghost tile, a hand or key glyph, slow motion on key moments, icon cards (the icon language). Forced actions guide every step; teach by tricking the player into doing it where possible (goblins walking a pit's edge get punched in before the lesson asks).
 - **Covers everything major**: placing, the Core, Ready, fighting, coins, Barricade funnels and checkpoints, knocks into pits, a floor/wall/ceiling kill box with a reaction (Storm Cloud + Lightning), perk cards, upgrades, the shop, counters (Heavy ignores knocks, flyers grounded by a hit, armor and rust), a boss, **how to win** and **how to lose**.
-- **Fills the loadout**: bank account levels 2-6 in the tutorial (5 picks, all 6 slots). Reorder the level pick pairs so both cards of a pair teach the same lesson.
-- **Skip** always in a corner (one confirm); a skipper gets the same 5 picks in the lobby.
+- **Fills the loadout**: the starting kit (the Flail and 6 traps, user 2026-11-13) handed out one trap at a time, each opening its slot; no level picks.
+- **Skip** always in a corner (one confirm); a skipper has the same starting kit.
+- **More guidance and restriction** (playtest 2026-11-13): the player got lost after wave 1 (the old placeholder steps); every beat locks inputs to its one action and points at it, still without text (a little text only if that proves too confusing).
 - Draft beats (compress where possible): the hook (a top-tier kill box and a big weapon tearing through a horde, then a Siege Troll smashes the Core, grey screen, rewind: this is also the loss lesson); basics (Arrow Tower on the one glowing tile, Ready, punch); a ghost Barricade line; knock pick by the pit; Storm Cloud + Lightning picks and a perk card; an Ogre shrugging off knocks, its counter pick and the shop; a glider and armored enemies; a boss wave, the win and an emblem.
 - Pays like a first win (Cogs, XP), not nothing as today. Ask before the data model change.
 - **Emblems** (playtest 2026-11-12): explain and show them; the tutorial's win earns Tinker's Keep's emblem, shown on its pad, so the player has one to look at.
@@ -50,12 +51,13 @@ Rebuild the tutorial match (DESIGN: Saved progression, Tutorial match). Goals fr
 Decided 2026-11-13 (user): a new code-built map, Tinker's Keep as a small flying island laid out for the beats (lanes sized as usual, roomy everywhere else); a rewrite as a beat script (the old TutorialRules/TutorialService/TutorialGuide go); a playable hook with one live button; the level pick pairs below.
 
 - [ ] 🎮 User check of the first minutes (hook and basics), then tag.
-- [ ] Funnel and knock beat: a ghost Barricade line, the checkpoint gate, goblins walking the pit's edge punched in before the lesson asks, the level 2 pick by the pit.
-- [ ] Kill box beat: the level 3 and 4 picks placed on ceiling and wall over the funnel, the reaction in slow motion, a perk card.
-- [ ] Counters beat: an Ogre shrugging off knocks, the level 5 pick, the shop; a Glider grounded by a hit; armored enemies, the level 6 pick and rust.
+- [ ] Funnel and knock beat: a ghost Barricade line, the checkpoint gate, goblins walking the pit's edge knocked in by the Flail before the lesson asks, the Spring Pad handed out (`Give`) and placed by the pit.
+- [ ] Kill box beat: the Storm Cloud and Lightning Spire handed out and placed on ceiling and wall over the funnel, the reaction in slow motion, a perk card.
+- [ ] Counters beat: an Ogre shrugging off knocks, the Stone Crusher handed out, the shop; a Glider grounded by a hit; armored enemies, the Rust Gargoyle handed out and rust. Consider teaching a weapon swap here (user 2026-11-13; Unarmed is the other starter weapon).
 - [ ] Boss and win beat: a boss wave on the full kill box, the win, the emblem built up and shown.
-- [ ] Rewards and skip (data model change: ask first): the win pays like a first win (Cogs, account XP) and banks levels 2-6 with their picks and Tinker's Keep's emblem; a skipper gets the same 5 picks in the lobby; replays (Tinker's Keep pad, the lost-run offer) pay nothing twice.
+- [ ] Rewards and skip (data model change: ask first): the win pays like a first win (Cogs, account XP) and Tinker's Keep's emblem; what Skip banks now that it has no picks to give (today: level 2); replays (Tinker's Keep pad, the lost-run offer) pay nothing twice.
 - [ ] Lobby after the tutorial: the emblem on Tinker's Keep's pad, explained without text; the next map's pad pointed at; the Rewards tile pointed at the first few returns from a run.
+- [ ] Lobby tutorial (user 2026-11-13, to consider): a second, skippable tutorial for the lobby's menus (loadout, unlocks, rewards, daily goals), after the first; no text where possible.
 - [ ] Cleanup: the old tutorial's code, config and DESIGN entry go (Tutorial match replaced by the rebuild); New player hints trimmed to what the tutorial doesn't teach.
 - [ ] Timing and phone pass: a fresh profile through the whole tutorial and through Skip in MCP, each beat timed and compressed, 640x360 and low graphics checked.
 - [ ] 🤖 AI code review of M7

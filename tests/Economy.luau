@@ -55,18 +55,8 @@ local function runOf(map: string, stage: number): (number, number, number, numbe
 	return cached[1], cached[2], cached[3], cached[4]
 end
 
--- The level picks take the first form of each pair; the rest are bought cheapest first, each priced by how many
--- came before.
-local picks = {}
-for level = 2, Config.ACCOUNT_LEVEL.earlyLevels do
-	table.insert(picks, Config.LEVEL_PICKS[level][1])
-end
-local order = {}
-for _, id in UnlockRules.LOCKED do
-	if not table.find(picks, id) then
-		table.insert(order, id)
-	end
-end
+-- Every locked form is bought cheapest first, each priced by how many came before (no level picks: 0.7.8.0).
+local order = table.clone(UnlockRules.LOCKED)
 table.sort(order, function(a, b)
 	return UnlockRules.price(a, 0) < UnlockRules.price(b, 0)
 end)
@@ -92,7 +82,7 @@ local out = {
 	`- The day's pool goals (about {math.round(poolCogs)} Cogs) take {GOAL_RUNS} runs; the form goal ({Config.DAILY.formGoal.cogs} Cogs) is met by the day's first win; the streak is never broken`,
 	`- Codex: the {enemyEntries + statusEntries} enemies and statuses found over the first {CODEX_RUNS} runs, a form ({formEntries} in all) each time one is picked or bought`,
 	"- Achievements from wins, waves, kills, Elites, bosses, stages (top, top solo, all), Cog unlocks and account level; not flawless wins, pits, slams, juggles, reactions, mastered forms or stars",
-	`- Level picks: {table.concat(picks, ", ")}; unlocks bought cheapest first as soon as affordable ({#order} forms, {total} Cogs)`,
+	`- No level picks; unlocks bought cheapest first as soon as affordable ({#order} forms, {total} Cogs)`,
 	"",
 	"| Runs a day | Win rate | First unlock | Every unlock | Account 10 | Account 30 | Stage 10 | Every stage |",
 	"|---|---|---|---|---|---|---|---|",
@@ -186,12 +176,7 @@ for _, scenario in SCENARIOS do
 			if runs <= CODEX_RUNS then
 				addCogs("codex", (enemyEntries + statusEntries) / CODEX_RUNS * Config.CODEX.cogs)
 			end
-			-- Level picks found as they're taken (one a level from 2 to earlyLevels), then buys.
-			local level = AccountRules.level(xp)
-			local pickedBefore = math.clamp(counters.level - 1, 0, #picks)
-			local pickedNow = math.clamp(level - 1, 0, #picks)
-			addCogs("codex", (pickedNow - pickedBefore) * Config.CODEX.cogs)
-			counters.level = level
+			counters.level = AccountRules.level(xp)
 			while bought < #order and cogs >= UnlockRules.price(order[bought + 1], bought) do
 				cogs -= UnlockRules.price(order[bought + 1], bought)
 				bought += 1

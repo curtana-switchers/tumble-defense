@@ -1,6 +1,6 @@
 --!strict
 -- The loadout each lobby player picks at a loadout stall (LoadoutMenu): a weapon (WeaponRules.ATTR.Weapon) and
--- traps in the slots their account level opens (LoadoutRules.slotAttr, LoadoutRules.openSlots; Config.DEFAULT_TRAPS
+-- traps in its slots (LoadoutRules.slotAttr, LoadoutRules.openSlots; Config.DEFAULT_TRAPS
 -- to begin with), all from their pool: the starter forms plus their unlocks (Common.Unlocks; none until their
 -- profile loads). Changes are free. QueueService sends both to the match. Loadout Presets pass owners save the
 -- current loadout as a preset and load one back (RequestPreset, PresetRules; saved in the profile, mirrored in
@@ -62,7 +62,7 @@ local function setWeapon(player: Player, weapon: string)
 	SavedLoadout.save(player, weapon, LoadoutRules.readSlots(player:GetAttributes()))
 end
 
--- Loads `player`'s saved loadout: only forms they own, in the slots their level opens.
+-- Loads `player`'s saved loadout: only forms they own.
 local function load(player: Player)
 	local saved = SavedLoadout.get(player)
 	local data = Profiles.get(player)
@@ -72,7 +72,7 @@ local function load(player: Player)
 	local weapons, pool = LoadoutRules.pool(false, unlocksOf(player))
 	local weapon, traps = PresetRules.apply(saved, function(id)
 		return table.find(weapons, id :: any) ~= nil or table.find(pool, id :: any) ~= nil
-	end, SavedLoadout.openSlots(data))
+	end, Config.LOADOUT_SLOTS)
 	player:SetAttribute(WeaponRules.ATTR.Weapon, weapon or Config.DEFAULT_WEAPON)
 	setTraps(player, traps)
 end

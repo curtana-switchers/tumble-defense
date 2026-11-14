@@ -3,14 +3,12 @@
 -- `new` makes the loadout bar along a menu's bottom: the weapon slot (W) and trap slots 1-6 (numbered as their
 -- keys), each a square picture of its form (FormTile) over its name, all tappable, with a status pill over the bar
 -- saying what a tap does. The menu passes the state each frame (`update`): slots that wiggle while the player has to
--- pick one, a picked slot (rimmed), slots that can't change there (faded), slots the account level hasn't opened (a
--- lock and the level). `fly` sends a form's picture from a button into a slot. `item` makes a wide button: a form's
--- picture on its left, its name and lines beside it (the level pick).
+-- pick one, a picked slot (rimmed), slots that can't change there (faded), slots the tutorial hasn't opened (a
+-- lock). `fly` sends a form's picture from a button into a slot.
 local TweenService = game:GetService("TweenService")
 
 local Config = require(script.Parent.Config)
 local FormTile = require(script.Parent.FormTile)
-local Icons = require(script.Parent.Icons)
 local Ui = require(script.Parent.Ui)
 
 local COLOR = Ui.COLOR
@@ -23,8 +21,6 @@ local TOUCH_GROUP_GAP = 4
 local TILE_MAX = 56
 local NAME_HEIGHT = 18
 local STATUS_HEIGHT = 26
--- An item button's name line and price line.
-local ITEM_LINE = 20
 local FLY_TIME = 0.35
 -- A slot's picture grows by POP_SCALE as a form lands in it, shrinking back over POP_TIME seconds.
 local POP_TIME = 0.25
@@ -42,7 +38,7 @@ export type State = {
 	wiggle: { [number]: boolean }?,
 	picked: number?,
 	locked: { [number]: boolean }?,
-	-- Slots the account level hasn't opened (LoadoutRules.openSlots): a lock and the level that opens them.
+	-- Slots the tutorial hasn't opened (LoadoutRules.openSlots): a lock.
 	closed: { [number]: boolean }?,
 }
 
@@ -58,21 +54,6 @@ export type Bar = {
 	iconSize: () -> number,
 	-- The slot (its picture or name) under screen point `point` (input coordinates), or nil.
 	slotAt: (point: Vector2) -> number?,
-}
-
-export type Item = {
-	button: TextButton,
-	-- Shows form `id` with its name, a line under it (after icon `subIcon`, if any) and an optional third one (a
-	-- price, after a coin, or the icon `extraIcon`); usable or faded, rimmed (picked, held) or not.
-	set: (
-		id: string,
-		sub: string,
-		extra: string?,
-		usable: boolean,
-		rimmed: boolean,
-		extraIcon: Icons.Kind?,
-		subIcon: Icons.Kind?
-	) -> (),
 }
 
 local LoadoutBar = {}
@@ -95,88 +76,6 @@ function LoadoutBar.caption(parent: Instance, name: string): TextLabel
 	fit.MaxTextSize = Ui.TEXT.Small
 	fit.Parent = label
 	return label
-end
-
--- A wide button in `parent` (place and size it yourself): the form's picture on its left, as tall as the button,
--- then its name, a line under it (two if it needs them) and its price at the bottom.
-function LoadoutBar.item(parent: Instance, name: string): Item
-	local button = Ui.button(parent, name)
-	local padding = button:FindFirstChildOfClass("UIPadding")
-	if padding then
-		padding:Destroy()
-	end
-	local tile = FormTile.new(button, "Picture")
-	tile.button.Active = false
-	-- Clicks pass through to the button it sits in (a button inside a button takes them otherwise).
-	tile.button.Interactable = false
-	tile.button.Position = UDim2.fromOffset(3, 3)
-	tile.button.Size = UDim2.new(1, -6, 1, -6)
-	tile.button.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	local textX = 0
-	local function line(lineName: string, role: Ui.TextRole): TextLabel
-		local label = Ui.label(button, lineName, nil, role)
-		label.TextXAlignment = Enum.TextXAlignment.Left
-		return label
-	end
-	local title, sub = line("ItemName", "Body"), line("Sub", "Small")
-	title.TextWrapped = false
-	sub.TextYAlignment = Enum.TextYAlignment.Top
-	-- The sub-line's icon (a trap's family), its text after it.
-	local subIconSize = math.round(Ui.TEXT.Small * 1.2)
-	local subIconFrame = Icons.make(button, "Kinetic", subIconSize)
-	subIconFrame.AnchorPoint = Vector2.zero
-	local subIconShown: Icons.Kind? = nil
-	local price = Icons.tag(button, "Price", "Small")
-	price.frame.AnchorPoint = Vector2.new(0, 1)
-	price.label.TextColor3 = COLOR.Coin
-	local extra = price.label
-	local hasExtra = false
-	local hasSubIcon = false
-
-	local function place()
-		-- The picture is as wide as the button is tall (in panel pixels: the button's own height).
-		textX = button.Size.Y.Offset + Ui.GAP
-		title.Position = UDim2.fromOffset(textX, 2)
-		title.Size = UDim2.new(1, -textX - 4, 0, ITEM_LINE)
-		local subX = textX + (if hasSubIcon then subIconSize + 4 else 0)
-		subIconFrame.Position = UDim2.fromOffset(textX, ITEM_LINE + 2)
-		sub.Position = UDim2.fromOffset(subX, ITEM_LINE + 2)
-		sub.Size = UDim2.new(1, -subX - 4, 1, -ITEM_LINE - 4 - (if hasExtra then ITEM_LINE else 0))
-		price.frame.Position = UDim2.new(0, textX, 1, -2)
-	end
-	button:GetPropertyChangedSignal("Size"):Connect(place)
-
-	local function set(
-		id: string,
-		subText: string,
-		extraText: string?,
-		usable: boolean,
-		rimmed: boolean,
-		extraIcon: Icons.Kind?,
-		subIcon: Icons.Kind?
-	)
-		tile.set(id, { faded = not (usable or rimmed) })
-		local stats = statsOf(id)
-		title.Text = if stats then stats.displayName else id
-		sub.Text = subText
-		if subIcon and subIcon ~= subIconShown then
-			Icons.paint(subIconFrame, subIcon)
-		end
-		subIconShown = subIcon
-		subIconFrame.Visible = subIcon ~= nil
-		hasSubIcon, hasExtra = subIcon ~= nil, extraText ~= nil
-		price.set(extraIcon or "Coin", extraText or "")
-		price.label.TextColor3 = if extraIcon == "Cog" then COLOR.Brass else COLOR.Coin
-		price.frame.Visible = extraText ~= nil
-		place()
-		Ui.paint(button, if usable or rimmed then nil else COLOR.Off)
-		for _, label in { title, sub, extra } do
-			label.TextTransparency = if usable or rimmed then 0 else 0.45
-		end
-		Ui.highlight(button, rimmed)
-	end
-
-	return { button = button, set = set }
 end
 
 -- The bar at the bottom of `panel` (a scaled menu); `onSlot(slot)` hears taps on a slot (WEAPON for the weapon).
@@ -270,7 +169,7 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 				rimmed = wiggling or state.picked == slot,
 				empty = if closed then "" else "+",
 			})
-			names[slot].Text = if closed then `Lv {slot}` elseif stats then stats.displayName else "Empty"
+			names[slot].Text = if closed then "" elseif stats then stats.displayName else "Empty"
 			names[slot].TextColor3 = if state.picked == slot then COLOR.Coin else COLOR.Cream
 			names[slot].TextTransparency = if closed or locked then 0.45 else 0
 			tile.button.Rotation = if wiggling then math.sin(now * WIGGLE_SPEED + slot) * WIGGLE_DEGREES else 0

@@ -51,7 +51,7 @@ local TutorialBeats = {}
 
 TutorialBeats.BEATS = table.freeze({
 	{
-		-- A top-tier kill box and a lent Maul tear through a horde (attack is the only input), then a Siege Troll
+		-- A top-tier kill box and a boosted Flail tear through a horde (attack is the only input), then a Siege Troll
 		-- smashes the Core: slow motion, grey screen, rewind to an empty island. Also the loss lesson.
 		id = "Hook",
 		steps = {
@@ -134,18 +134,13 @@ TutorialBeats.BEATS = table.freeze({
 			ready("Ready2"),
 			fight("Wave2", 2),
 			{
-				id = "LevelPick",
-				live = { "Pick" },
-				setup = { { kind = "LevelUp" } },
-				check = { kind = "Picked" },
-				wait = true,
-				cue = { glyph = "Pick", icon = "Gift" },
-			},
-			{
-				id = "PlacePick",
+				-- The Spring Pad is handed out into slot 2 (no level pick: user 2026-11-13).
+				id = "PlaceSpring",
 				live = { "Place" },
+				form = "SpringPad",
 				coins = 250,
-				check = { kind = "PlacedPick" },
+				setup = { { kind = "Give", form = "SpringPad" } },
+				check = { kind = "Placed", form = "SpringPad" },
 				cue = { arrow = "TumblePit", glyph = "Place", icon = "Pit" },
 			},
 			ready("Ready3"),

@@ -878,12 +878,12 @@ local function addPlayer(player: Player)
 			elseif endless then Config.ENDLESS.startCoins
 			else nil
 	)
-	-- The tutorial teaches with a new player's loadout (fists and the Arrow Tower), whatever they brought.
+	-- The tutorial starts from the starting weapon and the kit's first trap, whatever they brought; it hands out the
+	-- rest one by one (TutorialService.add closes the other slots).
 	local weapon = if run then run.weapon else WeaponRules.pick(own.weapons, player.UserId)
 	local traps = if run then run.slots else LoadoutRules.startingTraps(own, player.UserId)
 	if tutorialMode and not run then
-		weapon, traps =
-			Config.DEFAULT_WEAPON :: Types.WeaponId, table.clone(Config.DEFAULT_TRAPS) :: { Types.DefenseId }
+		weapon, traps = Config.DEFAULT_WEAPON :: Types.WeaponId, { Config.DEFAULT_TRAPS[1] } :: { Types.DefenseId }
 	end
 	-- The Weekly Challenge: the week's loadout, every form at one level (FormLevels.pin), owned or not.
 	if challenge then

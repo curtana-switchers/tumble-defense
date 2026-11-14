@@ -1,7 +1,7 @@
 --!strict
 -- The tutorial's hook (storyboard beat 1, docs/tutorial-storyboard.md; Config.TUTORIAL_MATCH.hook), called by the
 -- beat script's Hook steps through TutorialActions. `stage` builds the island as a top-tier kill box (placed free,
--- tiered at once) with the Barricade line across the Short-cut. `arm` lends the player the Maul and threads and
+-- tiered at once) with the Barricade line across the Short-cut. `arm` lends the player the Flail's threads and
 -- stands them at the kill box's exit (TutorialSpots "Stand") behind an invisible ForceField, attacks turning to the
 -- nearest enemy whichever way it is (WeaponRules.ATTR.AnyWay). While it runs, the match's wave 1 is the horde (TutorialService.waveOf). `troll`
 -- sends the Siege Troll `trollDelay` seconds into the fight, scripted (BossService.script): it walks the Short-cut,
@@ -68,7 +68,7 @@ local stood = false
 local lure: Types.Lure? = nil
 -- The staged defenses, in the order placed.
 local staged: { Model } = {}
--- The weapon each armed player had before the Maul, and their ForceField.
+-- The weapon each armed player had before the hook's, and their ForceField.
 local lent: { [Player]: Types.WeaponId } = {}
 local fields: { [Player]: ForceField } = {}
 local slamLoop: RBXScriptConnection? = nil
@@ -142,25 +142,30 @@ function TutorialHook.stage(player: Player)
 	end)
 end
 
--- Lends `player` the Maul and its threads, shields them and stands them at the kill box's exit.
+-- Lends `player` the hook's weapon and its threads, shields them and stands them at the kill box's exit.
 function TutorialHook.arm(player: Player)
-	local weapon = WeaponService.weaponOf(player)
-	if weapon and not lent[player] then
-		lent[player] = weapon
-	end
-	WeaponService.equip(player, HOOK.weapon)
-	PerkService.lendThreads(player, HOOK.threads)
 	player:SetAttribute(WeaponRules.ATTR.AnyWay, true)
 	task.spawn(function()
 		local waited = 0
-		-- Placed in the arena (PlayerService's trusted position) first, or that placing undoes the teleport.
-		while running and not PlayerService.position(player) and waited < CHARACTER_WAIT do
+		-- Placed in the arena (PlayerService's trusted position) first, or that placing undoes the teleport; and
+		-- holding a weapon (LoadoutService.add), or the lend below does nothing (playtest 2026-11-13: fists).
+		while
+			running
+			and not (PlayerService.position(player) and WeaponService.weaponOf(player))
+			and waited < CHARACTER_WAIT
+		do
 			waited += task.wait(0.1)
 		end
 		local character, stand = player.Character, TutorialSpots.spot(HOOK.stand)
-		if not running or not character or not PlayerService.position(player) then
+		local weapon = WeaponService.weaponOf(player)
+		if not running or not character or not weapon or not PlayerService.position(player) then
 			return
 		end
+		if not lent[player] then
+			lent[player] = weapon
+		end
+		WeaponService.equip(player, HOOK.weapon)
+		PerkService.lendThreads(player, HOOK.threads)
 		local field = Instance.new("ForceField")
 		field.Visible = false
 		field.Parent = character
@@ -172,14 +177,15 @@ function TutorialHook.arm(player: Player)
 	end)
 end
 
--- Once the player stands at the kill box's exit (`arm`), starts the horde's wave at once with a pack already in
--- the Hall's exit walking into them, then packs entering the Hall (`packs`).
+-- Once the player has stood at the kill box's exit (`arm`) for `calm` seconds, starts the horde's wave with a pack
+-- already in the Hall's exit walking into them, then packs entering the Hall (`packs`).
 function TutorialHook.fight()
 	task.spawn(function()
 		local waited = 0
 		while running and not stood and waited < CHARACTER_WAIT do
 			waited += task.wait(0.1)
 		end
+		task.wait(HOOK.calm)
 		if not running then
 			return
 		end
@@ -365,7 +371,7 @@ function TutorialHook.unstage(player: Player)
 		DefenseService.unbuild(defense)
 	end
 	table.clear(staged)
-	WeaponService.equip(player, lent[player] or "Unarmed")
+	WeaponService.equip(player, lent[player] or Config.DEFAULT_WEAPON)
 	lent[player] = nil
 	PerkService.lendThreads(player, {})
 	local field = fields[player]

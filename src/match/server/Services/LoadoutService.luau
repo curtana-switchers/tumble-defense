@@ -8,20 +8,17 @@
 -- rented at the shop (`rent`, ShopService) takes a slot for the rest of the run (LoadoutRules.ATTR.Rented): no swap
 -- changes that slot, and saves keep what the slot held before.
 -- Picks come from the player's pool: the starter forms plus their unlocks (Common.Unlocks); `checkUnlocks` swaps out locked
--- picks noted in the match's setup (checked here again) once their profile loads, and empties the
--- slots their account level hasn't opened (LoadoutRules.openSlots). Swaps are saved (Common.SavedLoadout) unless
--- `start`'s `keep` is off (the sandbox, the tutorial); a newly owned trap (the tutorial's pick) fills the first empty
--- open slot (Unlocks.onGranted), never replacing one; a trap bought for good at a stall (`equipBought`) does replace
+-- picks noted in the match's setup (checked here again) once their profile loads. The tutorial closes slots and
+-- hands traps out (`give`). Swaps are saved (Common.SavedLoadout) unless `start`'s `keep` is off (the sandbox, the
+-- tutorial); a newly owned trap fills the first empty open slot (Unlocks.onGranted), never replacing one; a trap bought for good at a stall (`equipBought`) does replace
 -- the last open slot if none is empty, for free (the confirm box names it). A Weekly Challenge run (`preset`) plays
 -- the week's loadout in every slot, with no swaps or saves.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EconomyService = require(script.Parent.EconomyService)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
-local Profiles = require(ServerScriptService.Common.Profiles)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local SavedLoadout = require(ServerScriptService.Common.SavedLoadout)
 local TestRules = require(ReplicatedStorage.Shared.TestRules)
@@ -176,7 +173,7 @@ end
 
 -- Once `player`'s profile loads, replaces the starting weapon and starter traps they joined with (still where they
 -- were) that they haven't unlocked: the weapon with Config.DEFAULT_WEAPON, a trap with the first default or starter
--- trap not in their slots; then empties the slots their level hasn't opened. Call right after `add` for a player
+-- trap not in their slots. Call right after `add` for a player
 -- joining with lobby picks (not a rejoin or sandbox).
 function LoadoutService.checkUnlocks(player: Player)
 	local own = slots[player]
@@ -214,18 +211,28 @@ function LoadoutService.checkUnlocks(player: Player)
 				changed = true
 			end
 		end
-		local data = Profiles.get(player)
-		local open = math.clamp((AccountRules.level(if data then data.accountXp else 0)), 1, Config.LOADOUT_SLOTS)
-		for index = open + 1, Config.LOADOUT_SLOTS do
-			if new[index] and not (rentals[player] and rentals[player][index] ~= nil) then
-				new[index] = nil
-				changed = true
-			end
-		end
 		if changed then
 			setSlots(player, new)
 		end
 	end)
+end
+
+-- The tutorial hands `player` trap `id` (TutorialActions Give): it goes into the first empty slot, which opens
+-- (LoadoutRules.ATTR.OpenSlots). Not saved.
+function LoadoutService.give(player: Player, id: Types.DefenseId)
+	local own = slots[player]
+	if not own or LoadoutRules.slotOf(own, id) then
+		return
+	end
+	for index = 1, Config.LOADOUT_SLOTS do
+		if not own[index] then
+			local new = table.clone(own)
+			new[index] = id
+			player:SetAttribute(LoadoutRules.ATTR.OpenSlots, math.max(LoadoutService.openSlots(player), index))
+			setSlots(player, new)
+			return
+		end
+	end
 end
 
 -- Puts trap `id`, just bought for good at a stall, in `player`'s loadout: Unlocks.onGranted has used an empty open
