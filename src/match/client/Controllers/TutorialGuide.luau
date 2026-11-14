@@ -17,7 +17,7 @@
 --   the player is held still.
 -- - Coins: every enemy that pops (EnemyPops) sends a few coins flying from it into the HUD's purse, which pulses.
 -- - Cue escalation: once the step has been up Config.TUTORIAL_MATCH.cueGrow seconds the arrow and glyph grow and
---   bob faster (the game does the action itself at `fallback`, server side).
+--   bob faster (nothing is done for the player: user 2026-11-13).
 -- Locked inputs grey out where they're drawn (TutorialRules.isLive).
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")

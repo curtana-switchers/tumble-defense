@@ -2841,94 +2841,29 @@ Config.ACCOUNT_LEVEL = table.freeze({
 	step = 50,
 	pastTrack = 100,
 })
--- New player hints (DESIGN: New player hints; user 2026-11-04, training runs dropped 2026-11-07): below account
--- level ACCOUNT_LEVEL.earlyLevels each player sees their own level's `hints`, each in the build, combat or perk
--- phase of wave `wave`, in order (TutorialHints).
+-- New player hints (DESIGN: New player hints; user 2026-11-04; 0.7.16.0 kept only what the tutorial doesn't teach):
+-- below account level ACCOUNT_LEVEL.earlyLevels each player sees their own level's `hints`, each in the build,
+-- combat or perk phase of wave `wave`, in order (TutorialHints). The tutorial's win or Skip leaves a player at
+-- level 2, so their first run starts there.
 Config.NEW_PLAYER_HINTS = table.freeze({
-	[1] = {
-		hints = {
-			{
-				wave = 1,
-				phase = "Build",
-				icon = "Place",
-				text = "Pick the Arrow Tower below, then place it beside the path",
-			},
-			{
-				wave = 1,
-				phase = "Build",
-				icon = "Core",
-				text = "Enemies walk to your Core: the run is lost if it breaks",
-			},
-			{ wave = 1, phase = "Build", icon = "Clock", text = "Done building? Press Ready to start the wave" },
-			{ wave = 1, phase = "Combat", icon = "Knockback", text = "Hit enemies with your fists to knock them back" },
-			{ wave = 1, phase = "Perk", icon = "Boon", text = "Pick a perk: it lasts the whole run" },
-			{ wave = 2, phase = "Build", icon = "Coin", text = "Kills pay coins: spend them on more towers" },
-			{ wave = 3, phase = "Build", icon = "Upgrade", text = "Select a tower you placed to upgrade it" },
-		},
-	},
 	[2] = {
 		hints = {
 			{
 				wave = 1,
 				phase = "Build",
-				icon = "Knockback",
-				text = "Knock enemies into pits and walls for big damage",
-			},
-			{ wave = 2, phase = "Build", icon = "Launch", text = "Put knocks where they throw enemies into a pit" },
-			{
-				wave = 3,
-				phase = "Build",
-				icon = "Trophy",
-				text = "Clear a map to earn its emblem and open the next one",
-			},
-		},
-	},
-	[3] = {
-		hints = {
-			{ wave = 1, phase = "Build", icon = "Wet", text = "Traps and weapons put statuses on enemies" },
-			{
-				wave = 1,
-				phase = "Build",
 				icon = "Combo",
-				text = "Two statuses together set off a combo: Wet + Shock, Wet + Ice",
+				text = "Other status pairs set off combos too: try new trap pairs",
 			},
 			{
 				wave = 2,
 				phase = "Build",
-				icon = "Synergy",
-				text = "Pair a trap that sets a status with one that sets off a combo",
-			},
-		},
-	},
-	[4] = {
-		hints = {
-			{
-				wave = 1,
-				phase = "Build",
 				icon = "Trap",
 				text = "The shop stall rents traps you don't own: one goes in a slot for the run",
 			},
-			{ wave = 2, phase = "Build", icon = "Dice", text = "Nothing you like in the shop? Reroll it for coins" },
-			{
-				wave = 3,
-				phase = "Build",
-				icon = "Boss",
-				text = "A boss leads the next wave: get your best traps ready",
-			},
+			{ wave = 3, phase = "Build", icon = "Dice", text = "Nothing you like in the shop? Reroll it for coins" },
 		},
 	},
-	[5] = {
-		hints = {
-			{
-				wave = 1,
-				phase = "Build",
-				icon = "Sell",
-				text = "Select a trap you placed to sell it, then build it elsewhere",
-			},
-			{ wave = 2, phase = "Build", icon = "Rusted", text = "Heavy hits and Rusted enemies break armor fast" },
-		},
-	},
-	[6] = {
+	[3] = {
 		hints = {
 			{
 				wave = 1,
@@ -2939,17 +2874,7 @@ Config.NEW_PLAYER_HINTS = table.freeze({
 			{ wave = 1, phase = "Perk", icon = "Synergy", text = "Perks that match your traps and weapon count most" },
 		},
 	},
-	[7] = {
-		hints = {
-			{
-				wave = 1,
-				phase = "Build",
-				icon = "Boss",
-				text = "A full boss leads the last wave: bosses shrug off most knocks",
-			},
-		},
-	},
-	[8] = {
+	[4] = {
 		hints = {
 			{
 				wave = 1,
@@ -2961,15 +2886,13 @@ Config.NEW_PLAYER_HINTS = table.freeze({
 	},
 } :: { [number]: Types.NewPlayerHints })
 -- The cards for things a run brings in: the build phase before the wave a thing first comes in (WaveRules.firstSeen),
--- players below ACCOUNT_LEVEL.earlyLevels see its card (TutorialHints): an Icons kind and a short line.
+-- players below ACCOUNT_LEVEL.earlyLevels see its card (TutorialHints): an Icons kind and a short line. None for what
+-- the tutorial teaches (Ogres, armor, Glider Goblins).
 Config.TUTORIAL_CARDS = table.freeze({
-	Ogre = { icon = "Big", text = "New: Ogres · big, tough and hard to knock" },
-	Helmet = { icon = "Armor", text = "New: armor · takes hits before the enemy does" },
 	GoblinArcher = { icon = "Ranged", text = "New: Goblin Archers · they shoot you from afar" },
 	Shield = { icon = "Armor", text = "New: shields and chestplates · more armor to break" },
 	Swift = { icon = "Aura", text = "New: auras · they help the enemies near them, so kill them first" },
 	OrcShaman = { icon = "Caster", text = "New: Orc Shamans · they cast spells" },
-	GliderGoblin = { icon = "Flying", text = "New: Glider Goblins · they fly over Barricades. Hit one to ground it" },
 	Elite = { icon = "Elite", text = "New: Elites · bigger and tougher, each with a trait" },
 } :: { [string]: Types.TutorialCard })
 -- The lobby after the tutorial (LobbyGuide; DESIGN: Tutorial match; numbers provisional). The emblem shot plays
@@ -2992,10 +2915,10 @@ Config.LOBBY_GUIDE = table.freeze({
 	rewardRuns = 3,
 })
 
--- The tutorial match (DESIGN: Tutorial, TutorialRules; user 2026-11-07, numbers provisional): a new player's first
--- game, solo on `map`, its `waves`, enemy HP x`toughness`. Its beat runner (TutorialService): the cue grows after a
--- step has been up `cueGrow` seconds, the game does the action at `fallback` (storyboard: nobody gets stuck), and
--- the Core never drops under `coreFloor` of its HP outside the scripted loss. Skip's confirm stays up `skipConfirm`
+-- The tutorial match (DESIGN: Tutorial match, TutorialRules; M7, numbers provisional): a new player's first game,
+-- solo on `map`, its `waves`, enemy HP x`toughness`. Its beat runner (TutorialService): the cue grows after a step
+-- has been up `cueGrow` seconds (no step is done for the player: user 2026-11-13), and the Core never drops under
+-- `coreFloor` of its HP outside the scripted loss. Skip's confirm stays up `skipConfirm`
 -- seconds.
 Config.TUTORIAL_MATCH = table.freeze({
 	map = "TinkersKeep",
@@ -3016,8 +2939,7 @@ Config.TUTORIAL_MATCH = table.freeze({
 	skipConfirm = 3,
 	-- Checkpoint gate HP x this (Config.CHECKPOINT.hp), so a few goblins break one in seconds, not minutes.
 	gateScale = 0.1,
-	-- Enemies walk this much faster (EnemyService.setPace), so rounds stay short (user 2026-11-07: under 3 minutes
-	-- in all).
+	-- Enemies walk this much faster (EnemyService.setPace), so waves stay short.
 	pace = 1.5,
 	-- Nothing left to chance (user 2026-11-07): the only perks dealt (each always helps, none changes the rules),
 	-- and the shop's set offers (TutorialService.offers).

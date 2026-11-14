@@ -321,15 +321,6 @@ function TutorialRules.tileCells(attributes: { [string]: unknown }): (number?, {
 	return grid, cells
 end
 
--- The first valid cell in `attributes` (grid, x, z), or nil when the step has none.
-function TutorialRules.tileOf(attributes: { [string]: unknown }): (number?, number?, number?)
-	local grid, cells = TutorialRules.tileCells(attributes)
-	if not grid then
-		return nil, nil, nil
-	end
-	return grid, cells[1][1], cells[1][2]
-end
-
 -- Whether a `size` footprint at (x, z) on grid `grid` covers one of the step's valid cells (always without any).
 function TutorialRules.onTile(
 	attributes: { [string]: unknown },

@@ -336,11 +336,6 @@ function TutorialService.trapOffers(player: Player): { [number]: Types.DefenseId
 	return table.move(forms, 1, math.min(#forms, Config.SHOP_OFFERS), 1, {})
 end
 
--- Whether the match is the tutorial.
-function TutorialService.enabled(): boolean
-	return enabled
-end
-
 -- Whether a placement (remote `name`, form `form`, then its grid and cells) fits the step's valid cells: a single
 -- one (RequestPlaceDefense) by its footprint, turned the step's `face` way when it has one; a line
 -- (RequestPlaceLine) only when every cell of it is a valid one.
