@@ -2,7 +2,7 @@
 -- The hub's workshop clutter (DESIGN: Lobby, 0.5.4.5), built into the lobby model by LobbyMap: a workbench corner
 -- right of the spawn, where the Unlocks kiosk stood (a half-built Spring Pad on the floor, its loose pad on the bench with a hammer and
 -- gears, a barrel), a log on sawhorses with gears and a barrel behind the leaderboard, and a crate or barrel at a back corner
--- of the Loadout, Daily and Season counters. Everything stays inside a slot's wall stretch (the gate pillars stand
+-- of the Loadout, Daily and Pass counters. Everything stays inside a slot's wall stretch (the gate pillars stand
 -- about 4.5 either side of its middle by the wall) or by a counter's back, under the windows' sills, clear of the
 -- walks to the gates. Crates, barrels, the bench and sawhorses collide (all low); small things on them don't.
 -- No two faces share a plane: bands and hoops stand 0.04 proud, teeth sit inside a gear's faces, and pieces
@@ -21,7 +21,7 @@ local LOG_ANGLE = 157.5 -- behind the leaderboard
 local COUNTER_BACKS: { { angle: number, side: number, kind: "Crate" | "Barrel" | "Stack" } } = {
 	{ angle = 337.5, side = 6.3, kind = "Barrel" }, -- Loadout
 	{ angle = 202.5, side = -6.3, kind = "Stack" }, -- Daily
-	{ angle = 247.5, side = 6.3, kind = "Crate" }, -- Season
+	{ angle = 247.5, side = 6.3, kind = "Crate" }, -- Pass
 }
 local COUNTER_BACK = 44.8 -- studs out from the centre: just behind a counter's shopkeeper
 local BENCH = { width = 6, depth = 4, top = 3, slab = 0.4, leg = 0.4, shelf = 0.9 }

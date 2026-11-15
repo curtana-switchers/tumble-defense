@@ -76,18 +76,9 @@ export type Data = {
 	-- weapon and trap picked for it ("" for none), set just before its prompt.
 	starterPack: boolean,
 	starterPick: { weapon: string, trap: string },
-	-- The season pass (Common.SeasonPass, SeasonRules): the season this is for (0 for none), its season XP, the last
-	-- tier paid on each track (free counts bonus tiers too), and this week's weekly goals: the week, the goal ids
-	-- (nil until dealt) and each one's progress by id.
-	season: {
-		id: number,
-		xp: number,
-		freePaid: number,
-		paidPaid: number,
-		week: number,
-		goals: { string }?,
-		progress: { [string]: number },
-	},
+	-- The Tumble Pass (Common.TumblePass, TumblePassRules): its pass XP, the last track tier paid on each track and
+	-- the last tier paid as bonus Cogs past the track's end.
+	tumblePass: { xp: number, freePaid: number, paidPaid: number, bonusPaid: number },
 	-- Banked run rewards not accepted yet (Common.RewardInbox, RewardRules), shown on the end screen or in the lobby.
 	rewards: RewardRules.Inbox,
 	-- Map progress (Common.MapProgress, EmblemRules): per campaign map, the highest stage cleared and cleared solo
@@ -107,7 +98,7 @@ export type Data = {
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 8
+ProfileSchema.VERSION = 9
 -- Receipt ids a profile keeps; Roblox only retries a player's few latest unfinished receipts.
 ProfileSchema.RECEIPTS_KEPT = 100
 
@@ -146,7 +137,7 @@ function ProfileSchema.template(): Data
 		kept = {},
 		starterPack = false,
 		starterPick = { weapon = "", trap = "" },
-		season = { id = 0, xp = 0, freePaid = 0, paidPaid = 0, week = 0, progress = {} },
+		tumblePass = { xp = 0, freePaid = 0, paidPaid = 0, bonusPaid = 0 },
 		rewards = RewardRules.empty(),
 		maps = {},
 		ownedMaps = {},
@@ -224,6 +215,13 @@ MIGRATIONS[7] = function(save)
 		end
 	end
 	save.ownedMaps = EmblemRules.cleanOwned(owned)
+end
+
+-- 9: the Tumble Pass replaces the season pass (0.8.7.0, user 2026-11-14): `season` goes and everyone starts the
+-- pass at 0 (test progress only; rewards already paid stay owned and aren't given twice, its Cogs pay again).
+MIGRATIONS[8] = function(save)
+	save.season = nil
+	save.tumblePass = { xp = 0, freePaid = 0, paidPaid = 0, bonusPaid = 0 }
 end
 
 -- Brings `save` up to VERSION in place (a save without a version counts as version 1). Returns false, leaving it

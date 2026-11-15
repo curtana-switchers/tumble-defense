@@ -1,17 +1,16 @@
 --!strict
 -- Client only, used by both places: a rewards inbox (RewardRules) drawn as bars in a column of a panel: the account
 -- XP (a title, a bar that fills up, and on a level-up a gold LEVEL UP! line with the reward track's payout and a
--- chime), the season (tier, XP into the next and gained, gold when a tier was reached), then the forms (each form's
+-- chime), the Tumble Pass (tier, XP into the next and gained, gold when a tier was reached), then the forms (each form's
 -- bar, level and XP gained, most gained first; past the cap the bar fills toward the next mastery star; a chime when
 -- one rose). The match end screen and the lobby's rewards panel show it.
-local Config = require(script.Parent.Config)
 local Icons = require(script.Parent.Icons)
 local LevelRules = require(script.Parent.LevelRules)
 local AccountRules = require(script.Parent.AccountRules)
 local RewardRules = require(script.Parent.RewardRules)
-local SeasonRules = require(script.Parent.SeasonRules)
 local Sounds = require(script.Parent.Sounds)
 local StatsRules = require(script.Parent.StatsRules)
+local TumblePassRules = require(script.Parent.TumblePassRules)
 local TweenService = game:GetService("TweenService")
 local Ui = require(script.Parent.Ui)
 
@@ -52,14 +51,14 @@ function RewardsView.new(parent: Instance, x: number, y: number, width: number, 
 	local rewardLabel = Ui.label(parent, "Rewards", "", "Small")
 	rewardLabel.Size = UDim2.fromOffset(width, REWARD)
 	rewardLabel.TextColor3 = COLOR.Coin
-	local seasonTrough, seasonFill, seasonTags = bar("SeasonXp")
+	local passTrough, passFill, passTags = bar("PassXp")
 	local formsTitle = tagAt("XpTitle")
 	local formBars = {}
 	for i = 1, formRows do
 		local trough, fill, tags = bar(`Xp{i}`)
 		formBars[i] = { trough = trough, fill = fill, tags = tags }
 	end
-	objects = { accountTitle.frame, accountTrough, rewardLabel, seasonTrough, formsTitle.frame }
+	objects = { accountTitle.frame, accountTrough, rewardLabel, passTrough, formsTitle.frame }
 	for _, row in formBars do
 		table.insert(objects, row.trough)
 	end
@@ -131,20 +130,20 @@ function RewardsView.new(parent: Instance, x: number, y: number, width: number, 
 			place(accountTrough, at, false)
 			place(rewardLabel, at, false)
 		end
-		-- The season.
-		local seasonOn = Config.SEASONS[inbox.season] ~= nil and inbox.seasonXp > inbox.seasonFrom
-		place(seasonTrough, at, seasonOn)
-		if seasonOn then
-			local before = SeasonRules.tier(inbox.seasonFrom)
-			local tier, into, need = SeasonRules.tier(inbox.seasonXp)
+		-- The Tumble Pass.
+		local passOn = inbox.passXp > inbox.passFrom
+		place(passTrough, at, passOn)
+		if passOn then
+			local before = TumblePassRules.tier(inbox.passFrom)
+			local tier, into, need = TumblePassRules.tier(inbox.passXp)
 			local rose = tier > before
-			seasonTags.set({
-				{ icon = "Season", text = if rose then `{before} → {tier}` else tostring(tier) },
+			passTags.set({
+				{ icon = "Pass", text = if rose then `{before} → {tier}` else tostring(tier) },
 				{ text = `{into}/{need}` },
-				{ icon = "Xp", text = `+{inbox.seasonXp - inbox.seasonFrom}` },
+				{ icon = "Xp", text = `+{inbox.passXp - inbox.passFrom}` },
 			})
-			seasonFill.BackgroundColor3 = if rose then COLOR.Coin else COLOR.Build
-			seasonFill.Size = UDim2.fromScale(if need > 0 then into / need else 1, 1)
+			passFill.BackgroundColor3 = if rose then COLOR.Coin else COLOR.Build
+			passFill.Size = UDim2.fromScale(if need > 0 then into / need else 1, 1)
 			at += BAR + GAP
 		end
 		-- The forms.

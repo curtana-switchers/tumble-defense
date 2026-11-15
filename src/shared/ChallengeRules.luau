@@ -1,6 +1,6 @@
 --!strict
 -- The Weekly Challenge (DESIGN: Weekly Challenge; Config.CHALLENGE). Pure logic. Each UTC week (from Monday,
--- SeasonRules.week) `roll` makes that week's run from its number alone, so every server agrees without saving it:
+-- `week`) `roll` makes that week's run from its number alone, so every server agrees without saving it:
 -- the campaign maps in turn, then from a Random seeded by the week a stage, a weapon, the traps and the Dares. Lists
 -- are sorted before drawing (never table order). Adding a map or form changes the weeks after it lands, and the
 -- current one too: ship such changes near a Monday. Its boards rank a run's score per week, solo and team apart
@@ -8,7 +8,6 @@
 local Config = require(script.Parent.Config)
 local LoadoutRules = require(script.Parent.LoadoutRules)
 local MapRules = require(script.Parent.MapRules)
-local SeasonRules = require(script.Parent.SeasonRules)
 local Types = require(script.Parent.Types)
 local WeaponRules = require(script.Parent.WeaponRules)
 
@@ -46,9 +45,15 @@ assert(CHALLENGE.traps >= 4 and CHALLENGE.traps <= Config.LOADOUT_SLOTS, "Config
 assert(CHALLENGE.dares <= #dareIds, "Config.CHALLENGE.dares: more than there are Dares")
 assert(#weaponIds > 0, "No weapon for the Weekly Challenge")
 
--- The UTC week of unix time `time`, and seconds until the next starts.
+local DAY = 86400
+local WEEK = 7 * DAY
+-- Unix time 0 was a Thursday: weeks start 3 days later, on Mondays.
+local MONDAY = 3 * DAY
+
+-- The UTC week (from Monday) of unix time `time`, and seconds until the next starts.
 function ChallengeRules.week(time: number): (number, number)
-	return SeasonRules.week(time)
+	local shifted = time + MONDAY
+	return shifted // WEEK, WEEK - shifted % WEEK
 end
 
 -- A random entry of `list` that `allowed` takes and `taken` doesn't hold, or nil.

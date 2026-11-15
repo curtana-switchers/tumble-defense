@@ -35,7 +35,7 @@ export type Kind =
 	| "Emote"
 	| "Shop"
 	| "Calendar"
-	| "Season"
+	| "Pass"
 	| "Chart"
 	| "Loadout"
 	| "Dice"
@@ -1165,8 +1165,8 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			circle(0.7, 0.75, 0.2, COLOR.Good),
 		},
 	},
-	-- A blue banner with a gold star on a steel pole (the season pass).
-	Season = {
+	-- A blue banner with a gold star on a steel pole (the Tumble Pass).
+	Pass = {
 		filled = {
 			s(0.24, 0.53, 0.09, 0.86, STEEL, 0.5),
 			circle(0.24, 0.1, 0.15, COLOR.Coin),

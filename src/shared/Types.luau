@@ -1425,8 +1425,8 @@ export type Cosmetic = {
 	free: boolean?,
 	-- The Config.PRODUCTS key that sells it on its own (saved once bought).
 	product: string?,
-	-- Season n's (Config.SEASONS): earned on its tracks (saved), never sold.
-	season: number?,
+	-- The Tumble Pass's (Config.TUMBLE_PASS): earned on its tracks (saved), never sold.
+	tumblePass: boolean?,
 	-- A weapon skin's own sounds (Config.SOUNDS keys, "" = silent) in place of the weapon's (WeaponSounds).
 	sounds: { start: string?, strike: string?, hit: string? }?,
 }
@@ -1456,21 +1456,10 @@ export type CosmeticTheme = {
 	particle: string,
 	confetti: { Color3 },
 	core: { color: Color3, material: Enum.Material },
-	-- Season n's theme (Config.SEASONS): not sold in the Shop.
-	season: number?,
+	-- The Tumble Pass's theme (Config.TUMBLE_PASS): not sold in the Shop.
+	tumblePass: boolean?,
 }
--- One tier of a season track (Config.SEASONS): Cogs, maybe a TitleId, and CosmeticIds.
-export type SeasonTier = { cogs: number, title: string?, cosmetics: { string } }
--- A weekly goal (Config.WEEKLY_GOALS): reach `goal` on run counter `stat` over a week's runs for `xp` season XP;
--- `needs` as a daily goal's.
-export type WeeklyGoal = {
-	id: string,
-	text: string,
-	stat: string,
-	goal: number,
-	xp: number,
-	needs: { { { string } } }?,
-	climb: boolean?,
-}
+-- One tier of a Tumble Pass track (Config.TUMBLE_PASS): Cogs, maybe a TitleId, and CosmeticIds.
+export type PassTier = { cogs: number, title: string?, cosmetics: { string } }
 
 return {}

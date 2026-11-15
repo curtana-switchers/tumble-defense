@@ -51,13 +51,12 @@ function RewardInbox.take(player: Player, id: number?): { RewardRules.Claim }
 	return taken
 end
 
--- Merges a bank into `player`'s inbox (RewardRules.add): season `season`'s XP went from `from` to `to`. `newRun`:
+-- Merges a bank into `player`'s inbox (RewardRules.add): the Tumble Pass XP went from `from` to `to`. `newRun`:
 -- the first bank of this run.
 function RewardInbox.add(
 	player: Player,
 	forms: { LevelRules.Gain },
 	account: AccountRules.Gain?,
-	season: number,
 	from: number,
 	to: number,
 	newRun: boolean
@@ -66,7 +65,7 @@ function RewardInbox.add(
 	if not data then
 		return
 	end
-	RewardRules.add(inboxOf(data), forms, account, season, from, to, newRun)
+	RewardRules.add(inboxOf(data), forms, account, from, to, newRun)
 	mirror(player, data)
 end
 

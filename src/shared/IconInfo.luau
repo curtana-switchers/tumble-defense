@@ -104,7 +104,7 @@ local INFO: { [string]: Info } = {
 	Shop = { name = "Shop", text = "Theme cosmetics, emotes and game passes, for Robux" },
 	Emote = { name = "Emotes", text = "Your emote wheel: wave, cheer, dance and more" },
 	Calendar = { name = "Daily", text = "Today's goals and your login streak" },
-	Season = { name = "Season", text = "The season pass: tiers of rewards, free and paid, and this week's goals" },
+	Pass = { name = "Pass", text = "The Tumble Pass: tiers of rewards, free and paid, filled by every run" },
 	Map = { name = "Maps", text = "The Survival maps: the first is free, buy the others with Cogs at their pads" },
 	EmblemBronze = {
 		name = "Bronze emblem",

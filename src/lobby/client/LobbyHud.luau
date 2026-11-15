@@ -1,13 +1,13 @@
 --!strict
 -- Lobby screen (phone-first): a grid of picture tiles in the top left, folded (on every device) behind one Menu button
 -- (it slides them out; a tap anywhere folds them back) (Rewards, Track, Awards, Style, Shop,
--- Daily, Season, Stats, Loadout) with red badges (BadgeRules; Rewards: the claims waiting, RewardsPanel), Cogs and the build's version under it, then the XP boosts running (the XP
+-- Daily, Pass, Stats, Loadout) with red badges (BadgeRules; Rewards: the claims waiting, RewardsPanel), Cogs and the build's version under it, then the XP boosts running (the XP
 -- Boost's minutes left, a watched ad's doubled next run: BoostRules.ATTR) and, while Roblox has a rewarded ad for the
 -- player (AdAvailability) and no doubled run waits, a button watching one (RequestAdXpRun), and the account level and XP bar
 -- along the bottom, with the cursor hint (CameraController.cursorHint) over it. Track opens the reward track menu ([R], phone-first): a sideways row of picture tiles, one per
 -- track level with what it pays (a cog, a title's medal, or a cosmetic's palette), the reached ones green and ticked,
 -- the next one rimmed and tagged, opening scrolled to it; the header shows the level and XP. The others open
--- achievements and titles ([K], AchievementMenu), cosmetics ([J], CosmeticMenu), the Shop ([B], ShopMenu), daily goals ([G], DailyMenu), the season pass ([M], SeasonMenu), stats ([L], StatsMenu) and the
+-- achievements and titles ([K], AchievementMenu), cosmetics ([J], CosmeticMenu), the Shop ([B], ShopMenu), daily goals ([G], DailyMenu), the Tumble Pass ([M], TumblePassMenu), stats ([L], StatsMenu) and the
 -- loadout menu ([U], LoadoutMenu: Cog unlocks and today's deals too since 0.8.3.0, its badge counting the locked forms
 -- affordable now); kiosks in the lobby open them too (`open`). Each menu covers the screen behind it (Ui.backdrop), the tiles and the top right bar
 -- included. Opening a badged tile tells the server (RequestMarkSeen), which clears its badge.
@@ -35,7 +35,7 @@ local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local RewardsPanel = require(script.Parent.RewardsPanel)
 local ShopMenu = require(script.Parent.ShopMenu)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
-local SeasonMenu = require(script.Parent.SeasonMenu)
+local TumblePassMenu = require(script.Parent.TumblePassMenu)
 local StatsMenu = require(script.Parent.StatsMenu)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -50,7 +50,7 @@ local COSMETIC_KEY = Enum.KeyCode.J
 local SHOP_KEY = Enum.KeyCode.B
 local DAILY_KEY = Enum.KeyCode.G
 local STATS_KEY = Enum.KeyCode.L
-local SEASON_KEY = Enum.KeyCode.M
+local PASS_KEY = Enum.KeyCode.M
 -- The tile grid: COLUMNS across, each tile TILE square.
 local TILE = 72
 local COLUMNS = 5
@@ -84,7 +84,7 @@ local TILES: { { name: string, label: string, icon: Icons.Kind } } = {
 	{ name = "Cosmetics", label = "Style", icon = "Palette" },
 	{ name = "Shop", label = "Shop", icon = "Shop" },
 	{ name = "Daily", label = "Daily", icon = "Calendar" },
-	{ name = "Season", label = "Season", icon = "Season" },
+	{ name = "Pass", label = "Pass", icon = "Pass" },
 	{ name = "Stats", label = "Stats", icon = "Chart" },
 	{ name = "Loadout", label = "Loadout", icon = "Loadout" },
 }
@@ -429,7 +429,7 @@ function LobbyHud.start()
 	local shop = ShopMenu.new(menuGui)
 	shopTab = shop.setTab
 	local daily = DailyMenu.new(menuGui)
-	local season = SeasonMenu.new(menuGui)
+	local pass = TumblePassMenu.new(menuGui)
 	local statsMenu = StatsMenu.new(menuGui)
 	local rewards = RewardsPanel.new(menuGui)
 	-- Each menu by tile name, and what to do when it opens.
@@ -439,7 +439,7 @@ function LobbyHud.start()
 		Cosmetics = { frame = cosmetics.menu, opened = cosmetics.opened },
 		Shop = { frame = shop.menu, opened = shop.opened },
 		Daily = { frame = daily.menu, opened = daily.opened },
-		Season = { frame = season.menu, opened = season.opened },
+		Pass = { frame = pass.menu, opened = pass.opened },
 		Stats = { frame = statsMenu.menu, opened = statsMenu.opened },
 		Rewards = { frame = rewards.menu, opened = rewards.opened },
 	}
@@ -507,7 +507,7 @@ function LobbyHud.start()
 			cosmetics.close,
 			shop.close,
 			daily.close,
-			season.close,
+			pass.close,
 			statsMenu.close,
 			rewards.close,
 		}
@@ -523,7 +523,7 @@ function LobbyHud.start()
 		[COSMETIC_KEY] = "Cosmetics",
 		[SHOP_KEY] = "Shop",
 		[DAILY_KEY] = "Daily",
-		[SEASON_KEY] = "Season",
+		[PASS_KEY] = "Pass",
 		[STATS_KEY] = "Stats",
 	}
 	UserInputService.InputBegan:Connect(function(input, processed)

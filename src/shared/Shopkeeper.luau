@@ -6,7 +6,7 @@
 --   Armorer (Loadout): horned steel cap, ginger braids; sharpens a sword on a whetstone, then holds it up to check it.
 --   Scholar (Unlocks): tall starry hat, spectacles, long grey beard; reads a book line by line and turns its pages.
 --   Clerk (Daily goals): flat cap and a pencil; inks a stamp, stamps a sheet and slides it onto the done pile.
---   Jester (Season pass): two-pronged belled cap, ruff; juggles three balls.
+--   Jester (Tumble Pass): two-pronged belled cap, ruff; juggles three balls.
 --   Dandy (Style): wide feathered hat, lavender beard; combs his beard in a hand mirror and twirls his mustache.
 -- Every part is welded to an invisible anchored Root at his feet; step turns bones around their pivots (weld C0s,
 -- Root space) like EnemyAnimator. Shapes are in gnome units (SCALE studs), feet at the origin, facing -Z.

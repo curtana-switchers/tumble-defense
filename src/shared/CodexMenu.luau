@@ -112,7 +112,7 @@ local ICONS: { Group } = {
 			"Medal",
 			"Palette",
 			"Calendar",
-			"Season",
+			"Pass",
 			"Map",
 			"Chart",
 			"Loadout",

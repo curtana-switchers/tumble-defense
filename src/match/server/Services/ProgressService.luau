@@ -2,10 +2,10 @@
 -- Banks what each player's run earned into their profile: the form XP (LevelRules.xp) of their match stats
 -- (StatsService, FormLevels.bank) and the account XP (AccountRules.xp) of the waves cleared while they were in the
 -- match, plus the win, with the run's Cogs (AccountRules.cogs, AccountLevel.bank), and the run's achievement
--- counters (AchievementRules.RUN_STATS, Achievements.record, also today's goals and the weekly ones: DailyGoals.record, SeasonPass.record), and the run's
+-- counters (AchievementRules.RUN_STATS, Achievements.record, also today's goals: DailyGoals.record), and the run's
 -- stats into their lifetime ones with the run itself as their last run (LifetimeStats.bank). Banked at the end of
 -- the match, and when they leave or are teleported mid-run (Profiles.onLeaving). Every bank also goes into the
--- player's rewards inbox (RewardInbox) with the season XP it gave, which the end screen and the lobby show. Only what wasn't banked yet is added, so a player who leaves and rejoins banks the rest
+-- player's rewards inbox (RewardInbox) with the Tumble Pass XP it gave, which the end screen and the lobby show. Only what wasn't banked yet is added, so a player who leaves and rejoins banks the rest
 -- later. The test range banks nothing. Form XP is multiplied (BoostRules.multiplier: the Double XP pass, the XP Boost
 -- while on or on at any point since the run's combat began, and a lobby ad's doubled run, taken at the first bank
 -- after combat began), each bank topping the run up to its whole XP times the multiplier, so an XP Boost bought on
@@ -36,7 +36,6 @@ local Leaderboards = require(ServerScriptService.Common.Leaderboards)
 local MapProgress = require(ServerScriptService.Common.MapProgress)
 local DailyGoals = require(ServerScriptService.Common.DailyGoals)
 local DailyRules = require(ReplicatedStorage.Shared.DailyRules)
-local SeasonPass = require(ServerScriptService.Common.SeasonPass)
 local FormLevels = require(ServerScriptService.Common.FormLevels)
 local RobuxUnlocks = require(ServerScriptService.Common.RobuxUnlocks)
 local StarterPack = require(ServerScriptService.Common.StarterPack)
@@ -50,6 +49,7 @@ local RewardInbox = require(ServerScriptService.Common.RewardInbox)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
 local StatsService = require(script.Parent.StatsService)
 local Titles = require(ServerScriptService.Common.Titles)
+local TumblePass = require(ServerScriptService.Common.TumblePass)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Unlocks = require(ServerScriptService.Common.Unlocks)
 local Validate = require(ReplicatedStorage.Shared.Validate)
@@ -139,25 +139,22 @@ local function bankForms(player: Player): { LevelRules.Gain }
 	return FormLevels.bank(player, gains)
 end
 
--- The season `player`'s profile is in (0 for none) and its XP.
-local function seasonOf(player: Player): (number, number)
+-- `player`'s Tumble Pass XP.
+local function passXp(player: Player): number
 	local data = Profiles.get(player)
-	return if data then data.season.id else 0, if data then data.season.xp else 0
+	return if data then data.tumblePass.xp else 0
 end
 
 -- Runs `bank` (it banks for `player` and returns the form and account XP banked) and puts what it gave, with the
--- season XP, into their rewards inbox.
+-- Tumble Pass XP, into their rewards inbox.
 local function intoInbox(
 	player: Player,
 	bank: () -> ({ LevelRules.Gain }, AccountRules.Gain?)
 ): ({ LevelRules.Gain }, AccountRules.Gain?)
-	local season, from = seasonOf(player)
+	local from = passXp(player)
 	local forms, account = bank()
-	local after, to = seasonOf(player)
-	if after ~= season then
-		from = 0
-	end
-	RewardInbox.add(player, forms, account, after, from, to, not inboxed[player.UserId])
+	local to = passXp(player)
+	RewardInbox.add(player, forms, account, from, to, not inboxed[player.UserId])
 	if #forms > 0 or account or to > from then
 		inboxed[player.UserId] = true
 	end
@@ -215,7 +212,6 @@ local function bankCounters(player: Player, won: boolean)
 	end
 	Achievements.record(player, gains)
 	DailyGoals.record(player, gains, Players:GetPlayers())
-	SeasonPass.record(player, gains)
 	-- Once more: the form and account XP banked just before, and a goal's, may reach an achievement too.
 	Achievements.check(player)
 end
@@ -412,7 +408,7 @@ function ProgressService.start(range: boolean, teaching: boolean?, week: number?
 	Cosmetics.start(false)
 	Achievements.start()
 	DailyGoals.start()
-	SeasonPass.start(false)
+	TumblePass.start(false)
 	LifetimeStats.start(false)
 	MapProgress.start()
 	ChallengeBonus.start()

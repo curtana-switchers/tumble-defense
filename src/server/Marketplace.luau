@@ -219,7 +219,7 @@ local function lookUpPasses(player: Player)
 			continue
 		end
 		task.spawn(function()
-			-- A failed lookup is tried again (2, 4, 8 s apart): a season rollover waits for it (SeasonPass).
+			-- A failed lookup is tried again (2, 4, 8 s apart): the Tumble Pass pays its paid tiers once it lands.
 			for try = 1, PASS_LOOKUP_TRIES do
 				local ok, has =
 					pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, pass.id)

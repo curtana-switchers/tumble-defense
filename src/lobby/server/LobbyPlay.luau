@@ -6,7 +6,7 @@
 -- Every jump rises CLIMB.rise with a small gap; the perch sits low enough under the ceiling that no jump from it
 -- reaches the dome's ring (the only way onto the roof).
 -- Seats (0.5.4.3, user 2026-11-06: spread out, press E to sit): a campfire ring in front of the leaderboard, benches
--- under the windows behind the Daily and Season counters and a window bar with stools behind the Loadout counter.
+-- under the windows behind the Daily and Pass counters and a window bar with stools behind the Loadout counter.
 -- Each place to sit is an unseen `LobbySeat` (a Seat, no touch, its top on the visible seat, -Z the way the sitter
 -- faces); its client component adds the Sit prompt.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -62,7 +62,7 @@ local FIRE_ANGLE = 157.5 -- the leaderboard's slot (the board at 40, its posts b
 -- The ring: its middle, the logs' distance from it and their angles round it (gaps toward the centre and the board),
 -- the logs' length and thickness, and the gap between a log's two seats.
 local FIRE = { out = 28, logRing = 4.2, logAngles = { 45, 135, 225, 315 }, log = 4.6, thick = 1.4, seatGap = 2.3 }
-local BENCH_ANGLES = { 202.5, 247.5 } -- behind the Daily and Season counters
+local BENCH_ANGLES = { 202.5, 247.5 } -- behind the Daily and Pass counters
 local BENCH = { out = 61.6, length = 7, depth = 1.8, top = 1.7, plank = 0.3, seats = { -2.3, 0, 2.3 } }
 local BAR_ANGLE = 337.5 -- behind the Loadout counter
 local BAR = { length = 7, depth = 1.6, top = 3.4, stoolOut = 61.3, stoolTop = 2.5, stools = { -2.3, 0, 2.3 } }

@@ -9,7 +9,7 @@
 -- (RequestClaimRewards: one claim's id, or none for all), which pays them (`claim`). `grantCogs` adds other Cogs
 -- at once (achievements, goals); `spendCogs` takes them (unlocks). A title a claim pays is mirrored through Titles, a cosmetic
 -- through Cosmetics. `onBanked` listeners hear the XP each bank was given (before the early levels' rounding), for
--- the season pass.
+-- the Tumble Pass.
 -- Studio: ServerStorage.DebugAccountXp (player, xp, cogs?) banks XP and Cogs as a finished run's.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")

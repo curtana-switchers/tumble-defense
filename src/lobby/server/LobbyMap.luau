@@ -3,7 +3,7 @@
 -- replaced). Shaped like a gear: a round hub (floor top at y 0) walled at RIM, with SPOKES wings as its teeth, each
 -- behind an archway whose sign (LobbySign, drawn by the client) faces the hub. Every label is such a sign board in
 -- the world (no floating text). The hub holds the spawn on a brass gear
--- inlay, the loadout stall (LoadoutStall: unlocks too since 0.8.3.0), the daily goals and season kiosks (LobbyKiosk) and the leaderboard
+-- inlay, the loadout stall (LoadoutStall: unlocks too since 0.8.3.0), the daily goals and Tumble Pass kiosks (LobbyKiosk) and the leaderboard
 -- (LeaderboardBoard) and its toys (LobbyPlay). A spoke holds a queue pad (QueuePad), the VIP lounge (behind a gold VipGate only VIP pass
 -- owners walk through), the Style and Shop kiosks, the Practice Yard's elevator down, its PracticePad
 -- (PracticeDoor), or a closed gate until its task builds it. Spoke angles run clockwise seen from above, 0 pointing -Z (the way the spawn faces).
@@ -79,7 +79,7 @@ local STALLS = {
 	Daily = { counter = look("8C5F37", Enum.Material.Wood), awning = look("4E9A46", Enum.Material.Fabric) },
 	Cosmetics = { counter = look("8C5F37", Enum.Material.Wood), awning = look("9A4EA8", Enum.Material.Fabric) },
 	Shop = { counter = look("8C5F37", Enum.Material.Wood), awning = look("348C54", Enum.Material.Fabric) },
-	Season = { counter = look("8C5F37", Enum.Material.Wood), awning = look("D4A93A", Enum.Material.Fabric) },
+	Pass = { counter = look("8C5F37", Enum.Material.Wood), awning = look("D4A93A", Enum.Material.Fabric) },
 }
 
 type Spoke = {
@@ -906,7 +906,7 @@ local function hub()
 	stall(model, "LoadoutStall", facing(-22.5, 0), 0, "Loadout", "LoadoutStall", "LOADOUT", "Loadout")
 	-- 22.5: the Unlocks kiosk's spot until 0.8.3.0 (unlocks moved into the loadout stall), kept clear.
 	stall(model, "DailyKiosk", facing(-157.5, 0), 0, "Daily", "LobbyKiosk", "DAILY GOALS", "Calendar")
-	stall(model, "SeasonKiosk", facing(-112.5, 0), 0, "Season", "LobbyKiosk", "SEASON PASS", "Season")
+	stall(model, "PassKiosk", facing(-112.5, 0), 0, "Pass", "LobbyKiosk", "TUMBLE PASS", "Pass")
 	local board = part(model, "LeaderboardBoard", facing(157.5, 8), Vector3.new(16, 12, 0.8), BEAM)
 	board.Transparency = 1
 	board.CanCollide, board.CanQuery, board.CanTouch, board.CastShadow = false, false, false, false

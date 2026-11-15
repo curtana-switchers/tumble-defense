@@ -305,7 +305,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 			Ui.toast(
 				if cosmetic.free
 					then `{cosmetic.name} · Free for everyone`
-					elseif cosmetic.season then `{cosmetic.name} · {CosmeticRules.howToGet(id)}`
+					elseif cosmetic.tumblePass then `{cosmetic.name} · {CosmeticRules.howToGet(id)}`
 					else `{cosmetic.name} · {text}`
 			)
 		end)
@@ -400,9 +400,9 @@ function ShopMenu.new(gui: ScreenGui): Menu
 			if cosmetic.free then
 				card.button.Text = "Free"
 				Ui.paint(card.button, COLOR.Good, false)
-			elseif cosmetic.season then
+			elseif cosmetic.tumblePass then
 				local got = table.find(has, card.id) ~= nil
-				card.button.Text = if got then "Owned" else `Season {cosmetic.season}`
+				card.button.Text = if got then "Owned" else "Pass"
 				Ui.paint(card.button, if got then COLOR.Good else nil, false)
 			elseif cosmetic.product then
 				paintBuy(card.button, "Product", cosmetic.product, table.find(has, card.id) ~= nil)

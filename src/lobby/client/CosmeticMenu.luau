@@ -163,8 +163,8 @@ local function earnMark(id: string): string?
 		return "Award"
 	elseif source == "pass" then
 		return "VIP"
-	elseif source == "season" then
-		return `S{n}`
+	elseif source == "tumblePass" then
+		return "Pass"
 	end
 	return nil
 end
@@ -273,7 +273,7 @@ function CosmeticMenu.new(gui: ScreenGui): Menu
 		local count = 0
 		for _, id in CosmeticRules.IDS do
 			local source = CosmeticRules.source(id)
-			shown[id] = table.find(owned, id) ~= nil or source ~= "shop" and source ~= "season"
+			shown[id] = table.find(owned, id) ~= nil or source ~= "shop" and source ~= "tumblePass"
 			count += if shown[id] then 1 else 0
 		end
 		summary.Text = `{#owned} of {count} owned`

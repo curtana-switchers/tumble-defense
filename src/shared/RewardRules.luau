@@ -1,5 +1,5 @@
 --!strict
--- The rewards inbox: what runs banked (form XP, account XP and Cogs with the reward track levels reached, season XP)
+-- The rewards inbox: what runs banked (form XP, account XP and Cogs with the reward track levels reached, Tumble Pass XP)
 -- that the player hasn't seen in the lobby yet (playtest 2026-11-05). The rewards are already saved; the inbox only
 -- says what to show. Saved in the profile (`rewards`, Common.RewardInbox) and mirrored as the player attribute
 -- ATTR.Rewards (JSON). The end screen shows it (RewardsView); the lobby's rewards panel shows it, and Close there
@@ -26,10 +26,9 @@ export type Inbox = {
 	accountGained: number,
 	cogs: number,
 	levels: { AccountRules.Reward },
-	-- The season (0 for none), its XP before the first merged run and after the last.
-	season: number,
-	seasonFrom: number,
-	seasonXp: number,
+	-- The Tumble Pass XP before the first merged run and after the last (both 0 when none).
+	passFrom: number,
+	passXp: number,
 	-- Payouts waiting to be claimed, oldest first, and the id the next one gets.
 	claims: { Claim },
 	nextId: number,
@@ -50,9 +49,8 @@ function RewardRules.empty(): Inbox
 		accountGained = 0,
 		cogs = 0,
 		levels = {},
-		season = 0,
-		seasonFrom = 0,
-		seasonXp = 0,
+		passFrom = 0,
+		passXp = 0,
 		claims = {},
 		nextId = 1,
 	}
@@ -131,9 +129,9 @@ function RewardRules.describe(claim: Claim): (string, string)
 	return if claim.level then `Level {claim.level}` else "Run", table.concat(parts, " · ")
 end
 
--- Nothing to show: no XP, Cogs, levels or season XP gained (claims aside).
+-- Nothing to show: no XP, Cogs, levels or pass XP gained (claims aside).
 function RewardRules.isEmpty(inbox: Inbox): boolean
-	if inbox.accountGained > 0 or inbox.cogs > 0 or #inbox.levels > 0 or inbox.seasonXp > inbox.seasonFrom then
+	if inbox.accountGained > 0 or inbox.cogs > 0 or #inbox.levels > 0 or inbox.passXp > inbox.passFrom then
 		return false
 	end
 	for _, form in inbox.forms do
@@ -144,13 +142,12 @@ function RewardRules.isEmpty(inbox: Inbox): boolean
 	return true
 end
 
--- Merges one bank into `inbox` in place: form gains, the account gain, and season `season`'s XP before and after
+-- Merges one bank into `inbox` in place: form gains, the account gain, and the Tumble Pass XP before and after
 -- (`from`, `to`). A bank that gained nothing changes nothing. `newRun`: counts as another run.
 function RewardRules.add(
 	inbox: Inbox,
 	forms: { LevelRules.Gain },
 	account: AccountRules.Gain?,
-	season: number,
 	from: number,
 	to: number,
 	newRun: boolean
@@ -165,8 +162,8 @@ function RewardRules.add(
 		added.accountXp, added.accountGained, added.cogs = account.xp, account.gained, account.cogs
 		added.levels = account.rewards
 	end
-	if season > 0 and to > from then
-		added.season, added.seasonFrom, added.seasonXp = season, from, to
+	if to > from then
+		added.passFrom, added.passXp = from, to
 	end
 	if RewardRules.isEmpty(added) then
 		return
@@ -186,12 +183,11 @@ function RewardRules.add(
 			table.insert(inbox.levels, reward)
 		end
 	end
-	if added.season > 0 then
-		-- A new season starts the count over.
-		if inbox.season ~= added.season then
-			inbox.season, inbox.seasonFrom = added.season, added.seasonFrom
+	if added.passXp > added.passFrom then
+		if inbox.passXp <= inbox.passFrom then
+			inbox.passFrom = added.passFrom
 		end
-		inbox.seasonXp = added.seasonXp
+		inbox.passXp = added.passXp
 	end
 end
 
@@ -224,9 +220,8 @@ function RewardRules.merge(inbox: Inbox, other: Inbox)
 		inbox,
 		RewardRules.formGains(other),
 		RewardRules.accountGain(other),
-		other.season,
-		other.seasonFrom,
-		other.seasonXp,
+		other.passFrom,
+		other.passXp,
 		false
 	)
 end
@@ -266,7 +261,7 @@ function RewardRules.clean(value: unknown): Inbox
 			end
 		end
 	end
-	inbox.season, inbox.seasonFrom, inbox.seasonXp = number(raw.season), number(raw.seasonFrom), number(raw.seasonXp)
+	inbox.passFrom, inbox.passXp = number(raw.passFrom), number(raw.passXp)
 	if type(raw.claims) == "table" then
 		for _, claim in raw.claims :: { unknown } do
 			if type(claim) == "table" then
