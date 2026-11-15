@@ -86,6 +86,7 @@ local COST_ROOM = 90
 local HELPER_ICON = 40
 local HELPER_LINE = 22
 local REROLL_WIDTH = 96
+local REROLL_HEIGHT = 96
 -- The die on the reroll button at most, and the price line under it.
 local DICE_MAX = 36
 local REROLL_LINE = 22
@@ -956,7 +957,14 @@ function ShopMenu.start()
 			UDim2.fromOffset(width - Ui.PAD - Ui.TOUCH - Ui.GAP - COGS_ROOM, Ui.TAB_Y + Ui.TOUCH / 2)
 		local top = Ui.TAB_HEADER
 		blockShown = blockShows()
-		local blockWidth, blockHeight = bar.layoutBlock(Ui.PAD, top, size.Y - Ui.PAD - top, blockShown)
+		-- The block centred in the room under the header; its middle is the line the tab's body centres on too.
+		local room = size.Y - Ui.PAD - top
+		local blockWidth, blockHeight = bar.layoutBlock(Ui.PAD, top, room, blockShown)
+		local blockY = top + math.floor((room - blockHeight) / 2)
+		if blockY ~= top then
+			bar.layoutBlock(Ui.PAD, blockY, room, blockShown)
+		end
+		local centre = top + room / 2
 		-- The tab's body: right of the block (the whole width without one), under the status line (the swap cost at
 		-- its right end).
 		local left = if blockWidth > 0 then Ui.PAD + blockWidth + COLUMN_SPACER else Ui.PAD
@@ -969,9 +977,10 @@ function ShopMenu.start()
 		local body = size.Y - Ui.PAD - y0
 		-- The grid's scroller keeps PAD inside its edges: it reaches back over the spacer.
 		swap.place(left - Ui.PAD, y0, right - left + Ui.PAD, body)
-		-- Offers in a row under the status line, level with the block's top row, then the reroll, a gap apart.
+		-- Offers in a row centred level with the block (under the status line), then the reroll, a gap apart (user
+		-- 2026-11-15).
 		local offerHeight = math.min(OFFER_MAX, body)
-		local y = y0
+		local y = math.max(y0, math.floor(centre - offerHeight / 2))
 		compact = offerHeight < COMPACT_BELOW
 		local x = right - REROLL_WIDTH
 		-- The offers end a gap and a spacer before the reroll column.
@@ -988,7 +997,7 @@ function ShopMenu.start()
 		local trayWidth = TRAY_COLUMNS * traySize + (TRAY_COLUMNS - 1) * Ui.GAP
 		local trayHeight = SATCHEL + Ui.GAP + trayRows * traySize + (trayRows - 1) * Ui.GAP
 		local trayX = Ui.PAD + (blockWidth - trayWidth) / 2
-		local trayY = top + (blockHeight - trayHeight) / 2
+		local trayY = blockY + (blockHeight - trayHeight) / 2
 		stockSatchel.Position = UDim2.fromOffset(Ui.PAD + blockWidth / 2, trayY + SATCHEL / 2)
 		for slot, tile in stockTray do
 			local column, row = (slot - 1) % TRAY_COLUMNS, (slot - 1) // TRAY_COLUMNS
@@ -998,7 +1007,9 @@ function ShopMenu.start()
 			)
 			tile.button.Size = UDim2.fromOffset(traySize, traySize)
 		end
-		stockView.place(left, y0, right - left, body - traySize - Ui.GAP)
+		local stockHeight = body - traySize - Ui.GAP
+		local stockUsed = stockView.place(left, y0, right - left, stockHeight)
+		stockView.frame.Position = UDim2.fromOffset(left, math.max(y0, math.floor(centre - stockUsed / 2)))
 		-- Robux: the helpers in a row, each its icon over its name, the price along the bottom.
 		local helperIcon = math.max(math.min(HELPER_ICON, offerHeight - 2 * HELPER_LINE - 12), 16)
 		local helperWidth = (right - left - (#OfferRules.HELPERS - 1) * Ui.GAP) / #OfferRules.HELPERS
@@ -1011,12 +1022,14 @@ function ShopMenu.start()
 			card.icon.Position = UDim2.new(0.5, 0, 0, textTop + helperIcon / 2)
 			card.name.Position = UDim2.fromOffset(2, textTop + helperIcon)
 		end
-		local iconSize = math.min(DICE_MAX, offerHeight - REROLL_LINE - 8)
-		rerollButton.Position = UDim2.fromOffset(x, y)
-		rerollButton.Size = UDim2.fromOffset(REROLL_WIDTH, offerHeight)
+		-- A button, shorter than the offers (user 2026-11-15: it stands out from them), level with their middle.
+		local rerollHeight = math.min(REROLL_HEIGHT, offerHeight)
+		local iconSize = math.min(DICE_MAX, rerollHeight - REROLL_LINE - 8)
+		rerollButton.Position = UDim2.fromOffset(x, y + math.floor((offerHeight - rerollHeight) / 2))
+		rerollButton.Size = UDim2.fromOffset(REROLL_WIDTH, rerollHeight)
 		dice.Size = UDim2.fromOffset(iconSize, iconSize)
 		-- Centred in the button, but kept above the price line.
-		local middle = math.min(offerHeight / 2, offerHeight - REROLL_LINE - 4 - iconSize / 2)
+		local middle = math.min(rerollHeight / 2, rerollHeight - REROLL_LINE - 4 - iconSize / 2)
 		dice.Position = UDim2.new(0.5, 0, 0, middle)
 	end
 	Ui.fullScreen(panel, function(fill)

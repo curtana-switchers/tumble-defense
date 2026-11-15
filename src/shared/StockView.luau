@@ -19,8 +19,9 @@ local ROWS_MAX = 2
 
 export type View = {
 	frame: ScrollingFrame,
-	-- Places the row at (`x`, `y`), `width` by `height` panel pixels.
-	place: (x: number, y: number, width: number, height: number) -> (),
+	-- Places the row at (`x`, `y`), `width` wide, its tiles fitted to `height` panel pixels, the frame as tall as
+	-- they need (no taller than `height`, the scroll bar under them); returns that height.
+	place: (x: number, y: number, width: number, height: number) -> number,
 	-- Each good's count (StockRules.left in a match), faded where `faded` says.
 	update: (counts: { [string]: number }, faded: (id: string) -> boolean) -> (),
 }
@@ -57,9 +58,8 @@ function StockView.new(parent: Instance, name: string, onTap: (id: string, tile:
 		names[id] = label
 	end
 
-	local function place(x: number, y: number, width: number, height: number)
+	local function place(x: number, y: number, width: number, height: number): number
 		frame.Position = UDim2.fromOffset(x, y)
-		frame.Size = UDim2.fromOffset(width, height)
 		-- As many rows of full-size tiles as fit (at most ROWS_MAX), room under them for the scroll bar.
 		local rowRoom = TILE_MAX + NAME_HEIGHT + 10
 		local rows = math.clamp(math.floor((height - Ui.PAD) / rowRoom), 1, ROWS_MAX)
@@ -76,6 +76,9 @@ function StockView.new(parent: Instance, name: string, onTap: (id: string, tile:
 			names[id].Size = UDim2.fromOffset(size + 8, NAME_HEIGHT)
 		end
 		frame.CanvasSize = UDim2.fromOffset(columns * each, 0)
+		local used = math.min(height, rows * rowHeight + Ui.PAD)
+		frame.Size = UDim2.fromOffset(width, used)
+		return used
 	end
 
 	local function update(counts: { [string]: number }, faded: (id: string) -> boolean)
