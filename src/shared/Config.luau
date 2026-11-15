@@ -2034,14 +2034,15 @@ Config.TOWER_ZONE_HEADROOM = 8
 -- Support auras (AuraService): each further Mana Crystal over a defense counts this much of the one before; a Bounty
 -- on an elite pays `bountyElite` times its coins; at most `bountyWaveCap` enemies carry a Bounty per wave, team-wide.
 Config.SUPPORT = table.freeze({ crystalFalloff = 0.5, bountyElite = 3, bountyWaveCap = 12 })
--- Summons: `tick` seconds per step, `teamCap` gnomes out for the team, `contractWait` seconds to pick before
+-- Summons: `tick` seconds per step, `playerCap` gnomes out per player (from their own Huts; 8 for the team until
+-- 0.8.17.2, when a few Huts could keep the rest from ever sending theirs), `contractWait` seconds to pick before
 -- `defaultContract`, gnome `speed` and `gnomeRadius`, `spawnGap` studs from the Hut's side, `jinxedAfter` how much
 -- further a Jinxer looks for an enemy without its status. A boss stands for a Lure `bossHold` seconds, then ignores
 -- Lures for `bossGap`. Every blow on a gnome loses `block` damage (at least `blockFloor` gets through), so the
 -- small, quick hitters (Goblins) barely scratch them while Ogres still crush them (user 2026-11-09).
 Config.SUMMON = table.freeze({
 	tick = 0.25,
-	teamCap = 8,
+	playerCap = 16,
 	contractWait = 12,
 	defaultContract = "Brawlers" :: Types.ContractId,
 	contractIds = table.freeze({ "Brawlers", "Slingshot", "Jinxer" }) :: { string },

@@ -1,6 +1,7 @@
 --!strict
 -- The Summoning family (kind "Summon", DefenseService tags them). A Gnome Hut sends out its Contract's gnomes every
--- `cooldown` while enemies are about (at most one batch per Hut, Config.SUMMON.teamCap for the team); they are plain
+-- `cooldown` while enemies are about (at most one batch per Hut, Config.SUMMON.playerCap per Hut owner, the Hut
+-- that has waited longest first, so no Hut keeps the others' gnomes in); they are plain
 -- data here, drawn by clients from attributes (SummonRules). A gnome stays near its Hut's zone, ends after
 -- `gnomeLife` seconds, at 0 HP or with its Hut. A Hut's owner picks the Contract once (RequestSetContract, the
 -- ContractCard), or it becomes Brawlers after Config.SUMMON.contractWait. Gnomes and Decoy Dummies are Lures to the
@@ -60,6 +61,9 @@ type Gnome = {
 	scatter: Types.PerkScatter?,
 	crit: Types.PerkNth?,
 }
+
+-- A Hut ready to send a batch this step.
+type Ready = { body: Types.DefenseBody, stats: Types.DefenseStats, contractId: Types.ContractId, zone: Types.Zone }
 
 local folder = Instance.new("Folder")
 folder.Name = SummonRules.FOLDER
@@ -357,9 +361,9 @@ local function act(gnome: Gnome, time: number)
 end
 
 local function step(time: number)
-	-- Gnomes first: the batches below count only those still out.
+	-- Gnomes first: the batches below count only those still out, per Hut and per Hut owner.
 	local perHut: { [Model]: number } = {}
-	local total = 0
+	local perOwner: { [any]: number } = {}
 	for _, gnome in gnomes do
 		if time >= gnome.endsAt or not gnome.hut.Parent then
 			remove(gnome)
@@ -367,10 +371,13 @@ local function step(time: number)
 			act(gnome, time)
 			if not gnome.lure.dead then
 				perHut[gnome.hut] = (perHut[gnome.hut] or 0) + 1
-				total += 1
+				local owner = gnome.hut:GetAttribute(ATTR.Owner) or 0
+				perOwner[owner] = (perOwner[owner] or 0) + 1
 			end
 		end
 	end
+	-- Huts ready to send a batch, sent below the one that has waited longest first.
+	local ready: { Ready } = {}
 	table.clear(lures)
 	for _, gnome in gnomes do
 		table.insert(lures, gnome.lure)
@@ -467,13 +474,27 @@ local function step(time: number)
 				and time >= (nextSpawn[defense] or 0)
 				and not perHut[defense]
 				and not DefenseService.off(defense, time)
-				and total + Config.CONTRACTS[contractId :: Types.ContractId].count + (stats.gnomeExtra or 0)
-					<= SUMMON.teamCap
 			then
-				nextSpawn[defense] = time + DefenseService.cooldown(defense, stats)
-				spawnBatch(defense, body, stats, contractId :: Types.ContractId, zone, time)
-				total += Config.CONTRACTS[contractId :: Types.ContractId].count + (stats.gnomeExtra or 0)
+				table.insert(ready, {
+					body = body,
+					stats = stats,
+					contractId = contractId :: Types.ContractId,
+					zone = zone :: Types.Zone,
+				})
 			end
+		end
+	end
+	table.sort(ready, function(a, b)
+		return (nextSpawn[a.body.instance] or 0) < (nextSpawn[b.body.instance] or 0)
+	end)
+	for _, entry in ready do
+		local hut, stats = entry.body.instance, entry.stats
+		local owner = hut:GetAttribute(ATTR.Owner) or 0
+		local count = Config.CONTRACTS[entry.contractId].count + (stats.gnomeExtra or 0)
+		if (perOwner[owner] or 0) + count <= SUMMON.playerCap then
+			nextSpawn[hut] = time + DefenseService.cooldown(hut, stats)
+			spawnBatch(hut, entry.body, stats, entry.contractId, entry.zone, time)
+			perOwner[owner] = (perOwner[owner] or 0) + count
 		end
 	end
 end
