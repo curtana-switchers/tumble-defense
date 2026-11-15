@@ -69,6 +69,9 @@ Remotes.NAMES = table.freeze({
 	-- (formId) Prompts the Robux unlock product of a locked form (Common.RobuxUnlocks): in the lobby, at a match
 	-- stall that sells unlocks, or as Keep It once the run ended.
 	"RequestRobuxUnlock",
+	-- (weaponId | "", defenseId | "") Prompts the Starter Pack with these picks (Common.StarterPack, StarterPackRules
+	-- .valid): in the lobby, or at a match stall that sells unlocks.
+	"RequestStarterPack",
 	-- () Lobby: watch a rewarded ad that doubles the next run's form XP (Common.XpBoosts).
 	"RequestAdXpRun",
 	-- (what, armor, aura, elite, count, size) Studio sandbox match only (MatchRules.ATTR.Sandbox): spawn `count`

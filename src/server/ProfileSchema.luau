@@ -72,6 +72,10 @@ export type Data = {
 	keepIt: string,
 	-- The forms Robux unlocks (Keep It too) unlocked: Robux-bought, so a wipe keeps them (and their unlocks).
 	kept: { string },
+	-- The Starter Pack (Common.StarterPack, Config.STARTER_PACK): bought (once ever, kept by a test wipe), and the
+	-- weapon and trap picked for it ("" for none), set just before its prompt.
+	starterPack: boolean,
+	starterPick: { weapon: string, trap: string },
 	-- The season pass (Common.SeasonPass, SeasonRules): the season this is for (0 for none), its season XP, the last
 	-- tier paid on each track (free counts bonus tiers too), and this week's weekly goals: the week, the goal ids
 	-- (nil until dealt) and each one's progress by id.
@@ -140,6 +144,8 @@ function ProfileSchema.template(): Data
 		adXpRun = false,
 		keepIt = "",
 		kept = {},
+		starterPack = false,
+		starterPick = { weapon = "", trap = "" },
 		season = { id = 0, xp = 0, freePaid = 0, paidPaid = 0, week = 0, progress = {} },
 		rewards = RewardRules.empty(),
 		maps = {},
@@ -238,8 +244,8 @@ function ProfileSchema.migrate(save: { [string]: any }): boolean
 end
 
 -- Resets `data` in place to a fresh profile (`tested` false), keeping its purchase receipts so no purchase is
--- granted twice and what those receipts bought (Shop cosmetics, Keep It forms, an XP Boost's time), and its
--- settings (they aren't progress).
+-- granted twice and what those receipts bought (Shop cosmetics, Keep It forms, an XP Boost's time, the Starter
+-- Pack and its title; its forms are in `kept`, its Cogs go), and its settings (they aren't progress).
 function ProfileSchema.wipe(data: Data)
 	local save = data :: { [string]: any }
 	local receipts, settings, boost = data.receipts, data.settings, save.xpBoostUntil
@@ -250,6 +256,7 @@ function ProfileSchema.wipe(data: Data)
 		end
 	end
 	local kept = if type(save.kept) == "table" then save.kept else {}
+	local starter = save.starterPack == true
 	for key in table.clone(save) do
 		save[key] = nil
 	end
@@ -262,6 +269,10 @@ function ProfileSchema.wipe(data: Data)
 	save.cosmetics = bought
 	save.kept = table.clone(kept)
 	save.unlocks = table.clone(kept)
+	save.starterPack = starter
+	if starter then
+		save.titles = { Config.STARTER_PACK.title }
+	end
 end
 
 -- Resets `data` in place to a fresh profile, keeping nothing but its purchase receipts.

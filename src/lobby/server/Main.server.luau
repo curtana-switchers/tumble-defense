@@ -23,6 +23,7 @@ local QueueService = require(script.Parent.Services.QueueService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local RewardInbox = require(ServerScriptService.Common.RewardInbox)
 local SeasonPass = require(ServerScriptService.Common.SeasonPass)
+local StarterPack = require(ServerScriptService.Common.StarterPack)
 local Seen = require(ServerScriptService.Common.Seen)
 local Settings = require(ServerScriptService.Common.Settings)
 local GoblinService = require(script.Parent.Services.GoblinService)
@@ -57,6 +58,11 @@ XpBoosts.start(true)
 RobuxUnlocks.start(nil)
 -- The lobby sells Robux unlocks anywhere (the loadout menu).
 RobuxUnlocks.allow(function()
+	return true
+end)
+-- The lobby sells the Starter Pack anywhere (the Shop, the loadout menu's banner).
+StarterPack.start()
+StarterPack.allow(function()
 	return true
 end)
 RewardInbox.start()

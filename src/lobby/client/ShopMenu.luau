@@ -4,9 +4,9 @@
 -- Bundle, Confetti, Core, Weapon Skins, Trap Skins), each a picture over its name and a Robux button
 -- (RequestBuyCosmetic; "Owned" once every cosmetic in it is). Tapping a picture shows what the product gives, as a
 -- grid (owned ones ticked) with its own Buy button and Back. Emotes: every emote (Config.EMOTES) as a card with its
--- button ("Free" for the free ones, "Owned", or its price); tapping a card says what it is. Passes: VIP, Double XP and Loadout Presets,
--- each a row with what it does and its button (RequestBuyPass; "Owned" while the player attribute
--- Products.passAttr is true). Prices come from Products (Managed Pricing), looked up while the menu is open.
+-- button ("Free" for the free ones, "Owned", or its price); tapping a card says what it is. Passes: the Starter Pack (its button opens the
+-- pick screen, StarterPick; "Owned" once bought, StarterPackRules.ATTR.Bought), VIP and Loadout Presets, each a row
+-- with what it does and its button (RequestBuyPass; "Owned" while the player attribute Products.passAttr is true). Prices come from Products (Managed Pricing), looked up while the menu is open.
 -- LobbyHud opens and closes it (`new`).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +20,8 @@ local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutBar = require(ReplicatedStorage.Shared.LoadoutBar)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local StarterPackRules = require(ReplicatedStorage.Shared.StarterPackRules)
+local StarterPick = require(ReplicatedStorage.Shared.StarterPick)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local COLOR = Ui.COLOR
@@ -36,8 +38,10 @@ local DETAIL_TOP = 84
 -- A pass row's height.
 local PASS_ROW = 88
 local BUTTON_WIDTH = 120
--- The passes the Passes tab sells, in order.
+-- The passes the Passes tab sells, in order, after the Starter Pack (a product, STARTER).
+local STARTER = "StarterPack"
 local PASSES = { "Vip", "LoadoutPresets" }
+local PASS_ROWS = { STARTER, "Vip", "LoadoutPresets" }
 -- Emote cards to a row.
 local EMOTE_COLUMNS = 4
 -- Seconds between price refreshes while open (lookups land in the background).
@@ -328,7 +332,10 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	local passes = Ui.scroller(menu, "PassList")
 	passes.Position = UDim2.fromOffset(0, Ui.TAB_HEADER)
 	local passButtons: { [string]: TextButton } = {}
-	for i, key in PASSES do
+	local function starterOwned(): boolean
+		return player:GetAttribute(StarterPackRules.ATTR.Bought) == true
+	end
+	for i, key in PASS_ROWS do
 		local top = (i - 1) * (PASS_ROW + Ui.GAP)
 		local name, text = Products.describe(key)
 		local row = Instance.new("Frame")
@@ -345,7 +352,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		title.Position = UDim2.fromOffset(Ui.PAD, 4)
 		title.Size = UDim2.new(1, -(3 * Ui.PAD + BUTTON_WIDTH), 0, 22)
 		title.TextXAlignment = Enum.TextXAlignment.Left
-		title.TextColor3 = if key == "Vip" then COLOR.Vip else COLOR.Cream
+		title.TextColor3 = if key == "Vip" then COLOR.Vip elseif key == STARTER then COLOR.Coin else COLOR.Cream
 		local line = Ui.label(row, "Text", text, "Small")
 		line.Position = UDim2.fromOffset(Ui.PAD, 28)
 		line.Size = UDim2.new(1, -(3 * Ui.PAD + BUTTON_WIDTH), 0, PASS_ROW - 32)
@@ -357,11 +364,17 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		button.Position = UDim2.new(1, -Ui.PAD, 0.5, 0)
 		button.Size = UDim2.fromOffset(BUTTON_WIDTH, Ui.TOUCH)
 		button.Activated:Connect(function()
-			buy("Pass", key, player:GetAttribute(Products.passAttr(key)) == true)
+			if key == STARTER then
+				if not starterOwned() then
+					StarterPick.open()
+				end
+			else
+				buy("Pass", key, player:GetAttribute(Products.passAttr(key)) == true)
+			end
 		end)
 		passButtons[key] = button
 	end
-	passes.CanvasSize = UDim2.fromOffset(0, #PASSES * (PASS_ROW + Ui.GAP))
+	passes.CanvasSize = UDim2.fromOffset(0, #PASS_ROWS * (PASS_ROW + Ui.GAP))
 
 	local tab = "Themes"
 	local function refresh()
@@ -396,7 +409,11 @@ function ShopMenu.new(gui: ScreenGui): Menu
 			end
 		end
 		for key, button in passButtons do
-			paintBuy(button, "Pass", key, player:GetAttribute(Products.passAttr(key)) == true)
+			if key == STARTER then
+				paintBuy(button, "Product", key, starterOwned())
+			else
+				paintBuy(button, "Pass", key, player:GetAttribute(Products.passAttr(key)) == true)
+			end
 		end
 	end
 
@@ -456,6 +473,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	for _, key in PASSES do
 		player:GetAttributeChangedSignal(Products.passAttr(key)):Connect(refresh)
 	end
+	player:GetAttributeChangedSignal(StarterPackRules.ATTR.Bought):Connect(refresh)
 	-- Prices land in the background: repaint now and then while open.
 	local last = 0
 	RunService.Heartbeat:Connect(function()

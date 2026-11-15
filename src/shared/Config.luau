@@ -3306,6 +3306,8 @@ Config.TITLES = table.freeze({
 	MonsterHunter = "Monster Hunter",
 	Hexmaster = "Hexmaster",
 	Armsmaster = "Armsmaster",
+	-- The Starter Pack's (Config.STARTER_PACK).
+	Starter = "Starter",
 } :: { [string]: string })
 -- Codex discovery (CodexRules, user 2026-11-12): each entry found pays `cogs` once; finding a whole tab earns its
 -- title (TitleIds). Provisional (flagged on the economy rerun task).
@@ -4074,6 +4076,18 @@ Config.COSMETICS = table.freeze((function()
 			kind = "CoreSkin",
 			core = { color = Color3.fromRGB(255, 205, 80), material = Enum.Material.Neon },
 		},
+		-- The Starter Pack's (Config.STARTER_PACK; `product` keeps it through a test wipe).
+		StarterConfetti = {
+			name = "Starter Confetti",
+			kind = "Confetti",
+			product = "StarterPack",
+			colors = {
+				Color3.fromRGB(90, 200, 120),
+				Color3.fromRGB(240, 200, 80),
+				Color3.fromRGB(70, 160, 220),
+				Color3.fromRGB(250, 245, 230),
+			},
+		},
 		-- The big achievements' (user 2026-11-04: free ones to aim for).
 		ChampionConfetti = {
 			name = "Champion Confetti",
@@ -4662,6 +4676,7 @@ end)())
 -- player in the server (Common.XpBoosts). AdXpRun: a rewarded ad's reward in the lobby, AD_XP_RUN on the next run.
 -- UnlockSmall / UnlockMedium / UnlockLarge: Robux unlocks (ROBUX_UNLOCK), a locked form for good, picked just
 -- before the prompt (Common.RobuxUnlocks): from the loadout menu, a stall or the end screen's Keep It.
+-- StarterPack: once per player, STARTER_PACK (Common.StarterPack), its picks saved just before the prompt.
 -- The theme products (Config.THEME_PRODUCTS) are added after these, as "<Theme><suffix>" ("FrostBundle"), and the
 -- sold emotes (Config.EMOTES) as "Emote<id>".
 Config.PRODUCTS = table.freeze((function()
@@ -4679,6 +4694,7 @@ Config.PRODUCTS = table.freeze((function()
 		UnlockSmall = { id = 0, name = "Unlock" },
 		UnlockMedium = { id = 0, name = "Unlock" },
 		UnlockLarge = { id = 0, name = "Unlock" },
+		StarterPack = { id = 0, name = "Starter Pack" },
 	}
 	-- Product ids for the sold emotes, by key ("EmoteDance"); 0 until made on the dashboard.
 	local emoteIds: { [string]: number } = {}
@@ -4723,6 +4739,10 @@ Config.ROBUX_UNLOCK = table.freeze({
 	table.freeze({ key = "UnlockMedium", max = 220 }),
 	table.freeze({ key = "UnlockLarge", max = math.huge }),
 })
+-- The Starter Pack (DESIGN: Monetization, Products; user 2026-11-14), once per player (suggested 99 R$, set on the
+-- dashboard): 1 locked weapon and 1 locked trap the player picks, each of base price `maxPrice` at most
+-- (StarterPackRules.choices), `cogs` Cogs, title `title` and cosmetic `confetti`.
+Config.STARTER_PACK = table.freeze({ maxPrice = 200, cogs = 1000, title = "Starter", confetti = "StarterConfetti" })
 -- Coins a Coin Pouch (or each player's Team Pouch share) pays: base + perWave times the match's wave.
 Config.COIN_POUCH = table.freeze({ base = 100, perWave = 50 })
 -- Speed Boots: the Speed buff (BuffService) they give for the rest of the run.

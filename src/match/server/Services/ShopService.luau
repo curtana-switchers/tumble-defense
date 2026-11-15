@@ -27,6 +27,7 @@ local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local RobuxUnlocks = require(ServerScriptService.Common.RobuxUnlocks)
+local StarterPack = require(ServerScriptService.Common.StarterPack)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Unlocks = require(ServerScriptService.Common.Unlocks)
@@ -294,6 +295,20 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 	RobuxUnlocks.onBought(function(player, id)
 		if shops[player] and sellsUnlocks() then
 			LoadoutService.equipBought(player, id)
+		end
+	end)
+
+	-- The Starter Pack sells there too, its forms into the loadout the same way.
+	StarterPack.allow(function(player)
+		return shops[player] ~= nil and sellsUnlocks() and atStall(player)
+	end)
+	StarterPack.onBought(function(player, forms)
+		if shops[player] and sellsUnlocks() then
+			for _, id in forms do
+				if table.find(ShopRules.UNLOCKABLE, id) then
+					LoadoutService.equipBought(player, id)
+				end
+			end
 		end
 	end)
 

@@ -160,8 +160,14 @@ function AccountLevel.onBanked(listener: (Player, number) -> ())
 	table.insert(banked, listener)
 end
 
--- Gives `player` `amount` Cogs for `sku` (e.g. "Achievement:FirstWin"). False when their profile isn't loaded.
-function AccountLevel.grantCogs(player: Player, amount: number, sku: string): boolean
+-- Gives `player` `amount` Cogs for `sku` (e.g. "Achievement:FirstWin"), counted as `transaction` (default Gameplay;
+-- IAP for Cogs bought with Robux). False when their profile isn't loaded.
+function AccountLevel.grantCogs(
+	player: Player,
+	amount: number,
+	sku: string,
+	transaction: Enum.AnalyticsEconomyTransactionType?
+): boolean
 	local data = Profiles.get(player)
 	if not data or amount <= 0 then
 		return false
@@ -172,7 +178,7 @@ function AccountLevel.grantCogs(player: Player, amount: number, sku: string): bo
 		Enum.AnalyticsEconomyFlowType.Source,
 		amount,
 		data.cogs,
-		Enum.AnalyticsEconomyTransactionType.Gameplay,
+		transaction or Enum.AnalyticsEconomyTransactionType.Gameplay,
 		sku
 	)
 	mirror(player, data)

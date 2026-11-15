@@ -7,7 +7,9 @@
 -- (FormTile) over their names in a list that scrolls, with a "more" hint while there is more below. The player's
 -- pool (starter forms plus their unlocks, UnlockRules.ATTR.Unlocks) comes first, a form already in a slot badged
 -- with that slot's number; then the locked forms, greyed out under a lock with their Cog price (UnlockRules.price),
--- cheapest first, tagged with their best discount (UnlockRules.discount: a first buy or today's deal).
+-- cheapest first, tagged with their best discount (UnlockRules.discount: a first buy or today's deal). Where forms
+-- can be unlocked, until the Starter Pack is bought (user 2026-11-14), a banner on its own row between the pool and
+-- the locked forms (WEAPONS and TRAPS) offers it and opens its pick screen (StarterPick).
 -- A form's details (IconTips: what it does, where it is or what it costs) show while the mouse rests on it, while a
 -- finger holds it, and on a tap; a tap never assigns by itself. Assigning: drag a form onto a slot of the bar (a
 -- mouse drags at once, a finger after holding it still), or tap a slot (it is picked: rimmed, the subtab follows its
@@ -30,7 +32,10 @@ local IconTips = require(script.Parent.IconTips)
 local Icons = require(script.Parent.Icons)
 local LoadoutBar = require(script.Parent.LoadoutBar)
 local LoadoutRules = require(script.Parent.LoadoutRules)
+local Products = require(script.Parent.Products)
 local Remotes = require(script.Parent.Remotes)
+local StarterPackRules = require(script.Parent.StarterPackRules)
+local StarterPick = require(script.Parent.StarterPick)
 local TestRules = require(script.Parent.TestRules)
 local Types = require(script.Parent.Types)
 local Ui = require(script.Parent.Ui)
@@ -98,6 +103,10 @@ local HOLD_POP = 1.12
 local KINDS: { Kind } = { "Traps" :: Kind, "Weapons" :: Kind, "Deals" :: Kind }
 -- The clock on the DEALS subtab.
 local DEAL_ICON = 22
+-- The Starter Pack banner's height and its gift icon.
+local BANNER_HEIGHT = Ui.TOUCH
+local BANNER_ICON = 30
+local BANNER_PRICE = 64
 
 local LoadoutSwap = {}
 
@@ -471,6 +480,39 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		kindButtons[which] = button
 	end
 
+	-- The Starter Pack banner (in the list, laid out by `layout`), its words and price.
+	local banner = Ui.button(list, "StarterBanner", "", "Small")
+	Ui.paint(banner, COLOR.Robux)
+	banner.Visible = false
+	banner.TextXAlignment = Enum.TextXAlignment.Left
+	local bannerPadding = banner:FindFirstChildOfClass("UIPadding") :: UIPadding
+	bannerPadding.PaddingLeft = UDim.new(0, BANNER_ICON + 10)
+	bannerPadding.PaddingRight = UDim.new(0, BANNER_PRICE + 6)
+	banner.TextWrapped = true
+	local gift = Icons.make(banner, "Gift", BANNER_ICON)
+	gift.AnchorPoint = Vector2.new(0, 0.5)
+	gift.Position = UDim2.new(0, -BANNER_ICON - 6, 0.5, 0)
+	local bannerPrice = Ui.label(banner, "Price", "", "Heading")
+	bannerPrice.AnchorPoint = Vector2.new(1, 0.5)
+	bannerPrice.Position = UDim2.new(1, BANNER_PRICE + 2, 0.5, 0)
+	bannerPrice.Size = UDim2.new(0, BANNER_PRICE, 1, 0)
+	bannerPrice.TextXAlignment = Enum.TextXAlignment.Right
+	banner.Text = `STARTER PACK · keep a weapon + a trap · +{Config.STARTER_PACK.cogs} Cogs`
+	banner.Activated:Connect(function()
+		StarterPick.open()
+	end)
+	-- Whether the banner shows on this subtab: where forms unlock (not the sandbox, cheats or the tutorial's lesson)
+	-- and the pack is still offered.
+	local function bannerShown(): boolean
+		local sells = options.sellsUnlocks
+		return kind ~= "Deals"
+			and options.onLocked ~= nil
+			and (sells == nil or sells())
+			and not every()
+			and next(staged()) == nil
+			and StarterPick.offered()
+	end
+
 	-- The forms the subtab shows, in order: the pool, then the locked ones (cheapest first; none in the sandbox),
 	-- and which are locked.
 	local function shownForms(): ({ string }, { [string]: boolean })
@@ -521,7 +563,9 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		if width <= 0 then
 			return
 		end
-		local shown = shownForms()
+		local shown, locked = shownForms()
+		local withBanner = bannerShown()
+		banner.Visible = withBanner
 		for id, entry in entries do
 			local visible = table.find(shown, id) ~= nil
 			entry.tile.button.Visible = visible
@@ -534,10 +578,24 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		local tileSize = math.floor(math.max(TILE_SHORT, math.min(TILE_MAX, each - 2 * INSET, fitsHeight)))
 		local row = INSET + tileSize + 2 + NAME_HEIGHT + Ui.GAP
 		local top = INSET
+		-- With the banner: the pool's rows, the banner's, then the locked forms from a new row.
+		local first = 1
+		if withBanner then
+			local pool = 0
+			for _, id in shown do
+				pool += if locked[id] then 0 else 1
+			end
+			local bannerY = top + math.ceil(pool / columns) * row
+			banner.Position = UDim2.fromOffset(Ui.PAD, bannerY)
+			banner.Size = UDim2.fromOffset(inner, BANNER_HEIGHT)
+			first = pool + 1
+			top = bannerY + BANNER_HEIGHT + Ui.GAP + INSET
+		end
 		for i, id in shown do
-			local column, at = (i - 1) % columns, (i - 1) // columns
+			local index = if i >= first then i - first + 1 else i
+			local column, at = (index - 1) % columns, (index - 1) // columns
 			local middle = Ui.PAD + column * (each + Ui.GAP) + each / 2
-			local y = top + at * row
+			local y = (if i >= first then top else INSET) + at * row
 			local entry = entries[id]
 			entry.tile.button.AnchorPoint = Vector2.new(0.5, 0)
 			entry.tile.button.Position = UDim2.fromOffset(middle, y)
@@ -546,13 +604,16 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 			entry.name.Position = UDim2.fromOffset(middle, y + tileSize + 2)
 			entry.name.Size = UDim2.fromOffset(each, NAME_HEIGHT)
 		end
-		content = top + math.ceil(#shown / columns) * row - Ui.GAP
+		content = top + math.ceil((#shown - first + 1) / columns) * row - Ui.GAP
 		list.CanvasSize = UDim2.fromOffset(0, content)
 	end
 	player:GetAttributeChangedSignal(UnlockRules.ATTR.Unlocks):Connect(layout)
 	player:GetAttributeChangedSignal(UnlockRules.ATTR.Bought):Connect(layout)
 	player:GetAttributeChangedSignal(UnlockRules.ATTR.Deals):Connect(layout)
 	player:GetAttributeChangedSignal(TutorialRules.ATTR.Locked):Connect(layout)
+	player:GetAttributeChangedSignal(StarterPackRules.ATTR.Bought):Connect(layout)
+	-- Whether the banner showed at the last layout (where forms unlock can change without an attribute).
+	local bannerWas = false
 
 	local function dealsShown(): boolean
 		return #deals() > 0
@@ -620,6 +681,16 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		if today ~= dealDay then
 			dealDay = today
 			layout()
+		end
+		if bannerShown() ~= bannerWas then
+			bannerWas = not bannerWas
+			layout()
+		end
+		if banner.Visible then
+			local price = Products.priceText("Product", "StarterPack")
+			if bannerPrice.Text ~= price then
+				bannerPrice.Text = price
+			end
 		end
 		local hasDeals = dealsShown()
 		if kind == "Deals" and not hasDeals then
