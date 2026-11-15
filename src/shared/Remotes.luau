@@ -9,6 +9,8 @@ Remotes.FOLDER_NAME = "Remotes"
 -- Client intents are verbs (`RequestPlaceTower`). Add each new remote here.
 Remotes.NAMES = table.freeze({
 	"RequestSetReady",
+	-- (on) Match: ticks or clears the player's Auto Ready (MatchRules.ATTR.AutoReady; off at each run's start).
+	"RequestSetAutoReady",
 	-- (weaponId) A weapon from the player's pool (any in the Studio sandbox). Lobby: any time. Match: build phase at a
 	-- shop stall (anywhere in the sandbox), LoadoutRules.swapCost coins (free in the sandbox).
 	"RequestEquipWeapon",

@@ -7,8 +7,9 @@
 -- column under it on Combo Multiplier kills (the first one of a match also shows a hint under the top bar). The
 -- left column also holds the current map's name, the run's kind under it (Casual or Competitive, MatchRules.ATTR.RunKind:
 -- its icon and word; hold the icon for why) and the player's HP (`healthSpot`, WeaponController). Under the top bar, a small prompt
--- stack: the Ready button (with the ready count, key F, and Auto Ready's seconds left when the setting is on; on
--- touch screens the big Ready touch control instead, not while placing), the surrender vote's tally and time left with Yes/No (keys Y and N), a warning in
+-- stack: the Ready button (with the ready count, key F) and beside it the AUTO check (Auto Ready, MatchRules.ATTR.AutoReady:
+-- readies you shortly into each build phase, its seconds left after AUTO; not in the tutorial); on touch screens
+-- the big Ready touch control with the check over it instead, not while placing; the surrender vote's tally and time left with Yes/No (keys Y and N), a warning in
 -- the build phase when the coming wave brings a boss (BossNext), and in combat the boss's name and HP bar while
 -- one is out, and while the team's Overclock has time left (OfferRules) its combat time left and buyer (paused
 -- outside combat). The shop opens below all that (`bottom`); other menus stay under the top bar (Ui.setTopReserve).
@@ -50,7 +51,6 @@ local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local OfferRules = require(ReplicatedStorage.Shared.OfferRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PerksView = require(script.Parent.PerksView)
-local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local StatsView = require(script.Parent.StatsView)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -87,6 +87,9 @@ local NO_KEY = Enum.KeyCode.N
 -- In panel pixels: the top bar's height and width range, its wave and timer columns, the purse's width.
 local TOP_HEIGHT = Ui.TOUCH
 local TOP_MIN = 300
+-- The AUTO check's width beside the Ready button, and over the round touch Ready button (screen pixels).
+local AUTO_WIDTH = 120
+local TOUCH_AUTO_WIDTH = 104
 local TOP_MAX = 440
 local WAVE_WIDTH = 78
 local TIMER_WIDTH = 92
@@ -166,6 +169,7 @@ function MatchHud.start()
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	local setReady = Remotes.get("RequestSetReady")
+	local setAutoReady = Remotes.get("RequestSetAutoReady")
 	local surrender = Remotes.get("RequestSurrender")
 	local leave = Remotes.get("RequestLeave")
 
@@ -377,9 +381,24 @@ function MatchHud.start()
 	promptLayout.Padding = UDim.new(0, Ui.GAP)
 	promptLayout.Parent = prompt
 
-	local readyButton = Ui.button(prompt, "Ready", nil, "Heading")
+	-- Ready and the AUTO check side by side.
+	local readyRow = Instance.new("Frame")
+	readyRow.Name = "ReadyRow"
+	readyRow.BackgroundTransparency = 1
+	readyRow.AutomaticSize = Enum.AutomaticSize.XY
+	readyRow.LayoutOrder = 1
+	readyRow.Parent = prompt
+	local readyRowLayout = Instance.new("UIListLayout")
+	readyRowLayout.FillDirection = Enum.FillDirection.Horizontal
+	readyRowLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	readyRowLayout.Padding = UDim.new(0, Ui.GAP)
+	readyRowLayout.Parent = readyRow
+	local readyButton = Ui.button(readyRow, "Ready", nil, "Heading")
 	readyButton.Size = UDim2.fromOffset(220, Ui.TOUCH)
 	readyButton.LayoutOrder = 1
+	local autoCheck = Ui.check(readyRow, "AutoReady", "AUTO", "Heading")
+	autoCheck.button.Size = UDim2.fromOffset(AUTO_WIDTH, Ui.TOUCH)
+	autoCheck.button.LayoutOrder = 2
 
 	local votePanel = Ui.panel(prompt, "SurrenderVote")
 	votePanel.Size = UDim2.fromOffset(VOTE_WIDTH, Ui.TOUCH + 2 * Ui.PAD)
@@ -637,6 +656,25 @@ function MatchHud.start()
 	readyButton.Activated:Connect(toggleReady)
 	local touchReady = TouchControls.add("Ready", "UpperSecond")
 	touchReady.Activated:Connect(toggleReady)
+	-- Over the round Ready button, a little left of centre (clear of the Emote button up to its right).
+	local touchAuto = Ui.check(touchReady, "AutoReady", "AUTO", "Small")
+	touchAuto.button.AnchorPoint = Vector2.new(0.5, 1)
+	touchAuto.button.Position = UDim2.new(0.5, -8, 0, -Ui.GAP)
+	touchAuto.button.Size = UDim2.fromOffset(TOUCH_AUTO_WIDTH, Ui.TOUCH)
+	-- Shown ticked at once; the server's attribute settles it.
+	local autoPending: boolean? = nil
+	-- What the checks show now (set only on a change).
+	local shownAuto = false
+	local function toggleAuto()
+		local on = if autoPending ~= nil then autoPending else player:GetAttribute(ATTR.AutoReady) == true
+		autoPending = not on
+		setAutoReady:FireServer(not on)
+	end
+	player:GetAttributeChangedSignal(ATTR.AutoReady):Connect(function()
+		autoPending = nil
+	end)
+	autoCheck.button.Activated:Connect(toggleAuto)
+	touchAuto.button.Activated:Connect(toggleAuto)
 	surrenderButton.Activated:Connect(pressSurrender)
 	leaveButton.Activated:Connect(pressLeave)
 	perksButton.Activated:Connect(function()
@@ -942,22 +980,33 @@ function MatchHud.start()
 		local ready = player:GetAttribute(ATTR.Ready) == true
 		-- Not in the Perk phase: the wave readies up in its build phase only.
 		readyButton.Visible = phase == "Build" and not inRange and not Ui.touchOnly()
+		readyRow.Visible = readyButton.Visible
 		local readyWord = if ready then "UNREADY" else "READY"
 		local readyCount = `{number(state, ATTR.ReadyCount)}/{number(state, ATTR.PlayerCount)}`
-		-- Auto Ready's seconds left (MatchService readies them then).
+		readyButton.Text = `{Ui.key(READY_KEY.Name)}{readyWord} {readyCount}`
+		-- Auto Ready: hidden in the tutorial (its steps lock Ready); the seconds until it readies you after AUTO.
+		local tutorial = player:GetAttribute(TutorialRules.ATTR.Step) ~= nil
+		local autoOn = if autoPending ~= nil then autoPending else player:GetAttribute(ATTR.AutoReady) == true
 		local autoAt = player:GetAttribute(ATTR.AutoReadyAt)
-		local auto = if not ready
+		local autoText = if autoOn
+				and not ready
 				and typeof(autoAt) == "number"
-				and PlayerSettings.get("AutoReady") == "On"
-			then `AUTO {math.max(0, math.ceil(autoAt - time))}`
-			else nil
-		readyButton.Text = `{Ui.key(READY_KEY.Name)}{readyWord} {readyCount}{if auto then ` · {auto}` else ""}`
+			then `AUTO {math.max(1, math.ceil(autoAt - time))}`
+			else "AUTO"
+		if autoOn ~= shownAuto then
+			shownAuto = autoOn
+			autoCheck.set(autoOn)
+			touchAuto.set(autoOn)
+		end
+		for _, check in { autoCheck, touchAuto } do
+			check.button.Visible = not tutorial
+			check.button.Text = autoText
+		end
 		-- Greyed out while the tutorial locks it.
 		local readyLive = TutorialRules.isLive(player:GetAttributes(), "Ready")
 		local readyColor = if not readyLive then COLOR.Off elseif ready then COLOR.Bad else COLOR.Good
 		Ui.paint(readyButton, readyColor, readyLive)
-		-- The widest line in the middle, where the round button is widest.
-		touchReady.Text = `{readyWord}\n{if auto then `{auto}\n` else ""}{readyCount}`
+		touchReady.Text = `{readyWord}\n{readyCount}`
 		Ui.paint(touchReady, readyColor, readyLive)
 
 		local fade = math.clamp((clock - bannerAt) / BANNER_TIME, 0, 1) ^ 3

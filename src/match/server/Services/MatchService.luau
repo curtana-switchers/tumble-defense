@@ -10,8 +10,8 @@
 -- next build phase, which starts Config.PERK_LOCK_TIME after all have picked (MatchRules.perkLockEndsAt). In a
 -- party the rest have Config.PERK_PICK_TIME after the first pick (MatchRules.perkEndsAt; a perk product's purchase
 -- prompt adds some), then get a random thread (PerkService.autoPick) they can change in that same countdown. Everyone ready drops the build timer to 3-2-1.
--- Auto Ready (the AutoReady setting) readies a player Config.AUTO_READY_GRACE into each build phase unless they
--- pressed Ready or Unready themselves (scheduleAutoReady).
+-- Auto Ready (the HUD's AUTO check, ATTR.AutoReady, off at each run's start) readies a player Config.AUTO_READY_GRACE
+-- into each build phase, or after they tick it, unless they pressed Ready or Unready themselves (scheduleAutoReady).
 -- A Survival run plays its map's waves for its stage (SurvivalWaves.build; setup.stage) with the stage's enemy HP
 -- and its Dares always on (PerkService.setStageDares). The stage's boss (MatchRules.stageBoss; BossService) leads the
 -- last wave and its Mini the wave 2 before (BossRules.waveBoss), announced in the build phase before (BossNext).
@@ -86,7 +86,6 @@ local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local ShopService = require(script.Parent.ShopService)
 local ProgressService = require(script.Parent.ProgressService)
 local StatsService = require(script.Parent.StatsService)
-local SettingsRules = require(ReplicatedStorage.Shared.SettingsRules)
 local SubCoreService = require(script.Parent.SubCoreService)
 local SurfaceService = require(script.Parent.SurfaceService)
 local SurvivalWaves = require(script.Parent.Parent.SurvivalWaves)
@@ -321,11 +320,11 @@ local function prepareWave(wave: number)
 	ShopService.newRound()
 end
 
--- Auto Ready (the AutoReady setting, read when the time comes): `player` is readied Config.AUTO_READY_GRACE from
--- now in this build phase (ATTR.AutoReadyAt; `step`), or never (`off`). Not in the test range or the tutorial.
+-- Auto Ready (ATTR.AutoReady): `player` is readied Config.AUTO_READY_GRACE from now in this build phase
+-- (ATTR.AutoReadyAt; `step`) if it's on, or never (`off`). Not in the test range or the tutorial.
 local function scheduleAutoReady(player: Player, off: boolean?)
-	local at = if off or range or tutorialMode then nil else now() + Config.AUTO_READY_GRACE
-	player:SetAttribute(ATTR.AutoReadyAt, at)
+	local on = player:GetAttribute(ATTR.AutoReady) == true and not off and not range and not tutorialMode
+	player:SetAttribute(ATTR.AutoReadyAt, if on then now() + Config.AUTO_READY_GRACE else nil)
 end
 
 local function setPhase(phase: Types.MatchPhase, duration: number)
@@ -370,6 +369,10 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		end
 		for _, player in match.players do
 			player:SetAttribute(ATTR.Ready, false)
+			-- Off at each run's start.
+			if match.wave == 1 then
+				player:SetAttribute(ATTR.AutoReady, nil)
+			end
 			scheduleAutoReady(player)
 		end
 		if not range and not tutorialMode then
@@ -931,7 +934,7 @@ local function step()
 			local at = player:GetAttribute(ATTR.AutoReadyAt)
 			if typeof(at) == "number" and time >= at then
 				player:SetAttribute(ATTR.AutoReadyAt, nil)
-				local on = SettingsRules.decode(player:GetAttribute(SettingsRules.ATTR)).AutoReady == "On"
+				local on = player:GetAttribute(ATTR.AutoReady) == true
 				if on and player:GetAttribute(ATTR.Ready) ~= true then
 					player:SetAttribute(ATTR.Ready, true)
 					readied = true
@@ -1385,6 +1388,16 @@ function MatchService.start(setup: Types.MatchSetup)
 		-- Their own pick: Auto Ready leaves this build phase to them.
 		scheduleAutoReady(player, true)
 		refreshCounts()
+	end)
+
+	RemoteService.listen("RequestSetAutoReady", { Validate.boolean() }, function(player, on)
+		if not table.find(match.players, player) or range or tutorialMode then
+			return
+		end
+		player:SetAttribute(ATTR.AutoReady, if on then true else nil)
+		-- Ticked in a build phase: readies them shortly, unless they're ready already.
+		local waiting = on and match.phase == "Build" and player:GetAttribute(ATTR.Ready) ~= true
+		scheduleAutoReady(player, not waiting)
 	end)
 
 	-- Not in the Practice Yard, whose players leave on their own (RequestLeave).
