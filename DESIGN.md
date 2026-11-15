@@ -82,10 +82,10 @@ Follows Roblox's recommended approach (2026-11-01 review). Built in before publi
 | Speed Boots ✓ | First build phase, opening the shop | 20% faster walking for the run; Spring Step isn't dealt while wearing them | — |
 | Repair All ✓ | A build phase's start, 2+ of your defenses damaged or broken and the coins to fix them all | Repairs all your defenses at once, instantly; their repair coins are still paid | Repair each one for coins |
 | Regen Tonic ✓ | The first time in a run your HP falls to 35% | You heal 2x as fast for the run | — |
-| Keep It ✓ | End screen | Permanently unlock a rented form you placed this run | Unlock it with Cogs |
+| Keep It ✓ | End screen | Permanently unlock a rented form you placed this run; M8 (user 2026-11-14): any locked form used that run, with its run stats shown | Unlock it with Cogs |
 | XP Boost / Party XP Boost ✓ | End screen, while XP banks | 2x form XP for 30 min of real time, the run just ended included; the Party version for everyone in the server. A run it was on for keeps it to the end | A lobby ad doubles your next run's XP |
 
-**Rewarded video ads** (`AdService`): to be rethought, likely in the lobby rather than during a match (2026-11-01). Roblox only serves them to experiences with a large daily audience and to users 13+, so ad offers stay hidden until eligible.
+**Rewarded video ads** (`AdService`): in the lobby only, not during a match (2026-11-01; M9, user 2026-11-14): the daily box's second roll, the next run's double XP, a playtime reward sooner. Roblox only serves them to experiences with a large daily audience and to users 13+, so ad offers stay hidden until eligible.
 
 **Quick Revive** (respawn now when downed) is on hold: a 5 s respawn leaves it little value. Maybe a game pass later.
 
@@ -99,7 +99,7 @@ Follows Roblox's recommended approach (2026-11-01 review). Built in before publi
 
 **Cosmetics** (lobby shop, as passes or products): confetti effects (the poof on defeat), trap and weapon skins, emotes, Core skins. **Shop** ✓ (0.4.17.0, user 2026-11-04): Robux only, a fixed catalog of themes after statuses (Frost, Ember, Storm first; Thorn, Tide, Tar, Rust, Shock and Scald later), each sold as a Bundle and as its Confetti, Core, Weapon Skins and Trap Skins; theme skins give off particles. Free ones to aim for: a Champion skin for every form (1,000 kills with it) and Champion confetti and Core from the big awards. The Shop menu's Passes tab sells the passes too. **Titles** over heads: free ones earned from achievements, plus exclusive pass titles. **Emotes** ✓ (0.4.17.3, user 2026-11-04): code-driven poses (no animation assets), 8 on an emote wheel ([H] or a touch button), Wave and Cheer free, the rest sold one by one in the Shop's Emotes tab; they play in the lobby and in matches and stop when you move, jump, attack or get hit.
 
-**Pricing:** Managed Pricing (price optimization + regional pricing) on every pass and product, so prices are never hard-coded: the game reads them with `GetProductInfoAsync`, and `Config.PRODUCTS` / `Config.PASSES` hold ids only. Everything goes through the `Marketplace` wrapper ✓; Studio test purchases are free.
+**Pricing:** Managed Pricing (price optimization + regional pricing) on every pass and product, so prices are never hard-coded: the game reads them with `GetProductInfoAsync`, and `Config.PRODUCTS` / `Config.PASSES` hold ids only. Cog prices are `Config` defaults that can be retuned live through experience configs (M8, user 2026-11-14). Everything goes through the `Marketplace` wrapper ✓; Studio test purchases are free.
 
 **Analytics:** `AnalyticsService` economy events (coins, Cogs, Robux spent and earned) and funnel events (first run, rounds reached, offers seen and bought, where players quit), to tune prices and spot drop-off. Every new system and product logs its events.
 
