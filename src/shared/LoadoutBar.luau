@@ -1,8 +1,8 @@
 --!strict
 -- Client only, used by both places: what the loadout menu and the shop share (phone-first, `Ui.scaled` menus).
 -- `new` makes the loadout bar along a menu's bottom (`layout`) or as a block of slots in rows of three (`layoutBlock`,
--- the match shop; user 2026-11-15: just the traps or just the weapon where only those can change, the block one size
--- whatever it shows, the slots in its middle): the weapon slot (W) and trap slots 1-6 (numbered as their keys), each
+-- the match shop; user 2026-11-15: the weapon alone on its row over the traps in rows of three, or just one of them,
+-- or none, the block one size whatever it shows, each row centred in it): the weapon slot (W) and trap slots 1-6 (numbered as their keys), each
 -- a square picture of its form (FormTile) over its name (a block too short for names leaves them out), all tappable,
 -- with a status pill saying what a tap does. The menu passes the state each frame (`update`): slots that wiggle while the player has to
 -- pick one, a picked slot (rimmed), slots that can't change there (faded), slots the tutorial hasn't opened (a
@@ -48,19 +48,22 @@ export type State = {
 	closed: { [number]: boolean }?,
 }
 
--- What a block shows: every slot, the trap slots, or the weapon slot.
-export type BlockShow = "All" | "Traps" | "Weapon"
-local BLOCK_SHOWS: { BlockShow } = { "All" :: BlockShow, "Traps" :: BlockShow, "Weapon" :: BlockShow }
+-- What a block shows: the weapon slot over the trap slots, the trap slots, the weapon slot, no slots (the block
+-- empty, for the owner to fill), or no block at all.
+export type BlockShow = "All" | "Traps" | "Weapon" | "Empty" | "Hidden"
+-- The arrangements whose biggest sets the block's size.
+local BLOCK_SHAPES: { BlockShow } = { "All" :: BlockShow, "Traps" :: BlockShow, "Weapon" :: BlockShow }
 
 export type Bar = {
 	-- Lays the status pill (none with `noStatus`) and bar out across a menu `width` pixels wide, from `y` down;
 	-- returns their height. The pill's row can keep `statusRoom` pixels free at its right and be `rowHeight` tall
 	-- (the pill centred in it), for the shop's tray.
 	layout: (width: number, y: number, noStatus: boolean?, statusRoom: number?, rowHeight: number?) -> number,
-	-- Lays the bar out as a block at `x`, `y` showing `shown`'s slots, BLOCK_COLUMNS a row at most, fitted to
-	-- `height` (names under the slots where there's room); the block is the size of its biggest arrangement, the
-	-- slots in its middle. Returns its width. Place the status pill yourself (`placeStatus`).
-	layoutBlock: (x: number, y: number, height: number, shown: BlockShow) -> number,
+	-- Lays the bar out as a block at `x`, `y` showing `shown`'s slots (the weapon on its own row, the traps
+	-- BLOCK_COLUMNS a row), fitted to `height` (names under the slots where there's room); the block is the size of
+	-- its biggest arrangement, the slots in its middle, each row centred. Returns its width and height (0 when
+	-- Hidden). Place the status pill yourself (`placeStatus`).
+	layoutBlock: (x: number, y: number, height: number, shown: BlockShow) -> (number, number),
 	-- The status as a slim line of brass text (SLIM_STATUS tall, no pill, from then on) at `x`, `y`, `width` wide
 	-- (hidden unless `visible`).
 	placeStatus: (x: number, y: number, width: number, visible: boolean) -> (),
@@ -152,6 +155,7 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 	end
 	local function layout(width: number, y: number, noStatus: boolean?, statusRoom: number?, rowHeight: number?): number
 		showNames(true)
+		frame.Visible = true
 		for _, tile in tiles do
 			tile.button.Visible = true
 		end
@@ -183,12 +187,12 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 		return frameY + frameHeight - y
 	end
 
-	-- How `shown`'s slots sit in a block `height` tall: their columns and rows, a picture's size, whether names fit,
-	-- a column's width and a row's height, and the slots' width and height together.
+	-- How `shown`'s slots sit in a block `height` tall: their rows (the weapon alone on its own, the traps
+	-- BLOCK_COLUMNS a row), a picture's size, whether names fit, the widest row's column count, a column's width and a
+	-- row's height, and the slots' width and height together.
 	type Grid = {
-		slots: { number },
+		rows: { { number } },
 		columns: number,
-		rows: number,
 		tile: number,
 		named: boolean,
 		column: number,
@@ -197,68 +201,82 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 		height: number,
 	}
 	local function gridFor(shown: string, height: number): Grid
-		local slots: { number } = {}
-		for slot = WEAPON, Config.LOADOUT_SLOTS do
-			if shown == "All" or (shown == "Weapon") == (slot == WEAPON) then
-				table.insert(slots, slot)
+		local rows: { { number } } = {}
+		if shown == "All" or shown == "Weapon" then
+			table.insert(rows, { WEAPON })
+		end
+		if shown == "All" or shown == "Traps" then
+			for first = 1, Config.LOADOUT_SLOTS, BLOCK_COLUMNS do
+				local row = {}
+				for slot = first, math.min(first + BLOCK_COLUMNS - 1, Config.LOADOUT_SLOTS) do
+					table.insert(row, slot)
+				end
+				table.insert(rows, row)
 			end
 		end
-		local columns = math.min(#slots, BLOCK_COLUMNS)
-		local rows = math.ceil(#slots / columns)
-		local each = math.floor((height - 2 * Ui.PAD - (rows - 1) * Ui.GAP) / rows)
+		local columns = 0
+		for _, row in rows do
+			columns = math.max(columns, #row)
+		end
+		local count = math.max(#rows, 1)
+		local each = math.floor((height - 2 * Ui.PAD - (count - 1) * Ui.GAP) / count)
 		-- Names under the slots only where a slot's picture still gets a fingertip with them.
 		local fits = each - 2 - NAME_HEIGHT >= Ui.TOUCH
 		local tile = math.min(BLOCK_TILE_MAX, if fits then each - 2 - NAME_HEIGHT else each)
 		local column = if fits then math.max(tile, NAMED_COLUMN) else tile
 		local row = tile + (if fits then 2 + NAME_HEIGHT else 0)
 		return {
-			slots = slots,
-			columns = columns,
 			rows = rows,
+			columns = columns,
 			tile = tile,
 			named = fits,
 			column = column,
 			row = row,
-			width = columns * column + (columns - 1) * Ui.GAP,
-			height = rows * row + (rows - 1) * Ui.GAP,
+			width = math.max(0, columns * column + (columns - 1) * Ui.GAP),
+			height = math.max(0, #rows * row + (#rows - 1) * Ui.GAP),
 		}
 	end
 
-	local function layoutBlock(x: number, y: number, height: number, shown: BlockShow): number
+	local function layoutBlock(x: number, y: number, height: number, shown: BlockShow): (number, number)
 		-- The block is as big as its biggest arrangement, so it keeps one size whatever it shows; the slots shown
-		-- sit in its middle.
+		-- sit in its middle, each row centred.
 		local most = Vector2.zero
-		for _, each in BLOCK_SHOWS do
+		for _, each in BLOCK_SHAPES do
 			local grid = gridFor(each, height)
 			most = most:Max(Vector2.new(grid.width, grid.height))
 		end
 		local grid = gridFor(shown, height)
 		showNames(grid.named)
 		shownIcon = grid.tile
-		local left = Ui.PAD + math.floor((most.X - grid.width) / 2)
-		local top = Ui.PAD + math.floor((most.Y - grid.height) / 2)
-		for slot = WEAPON, Config.LOADOUT_SLOTS do
-			local index = table.find(grid.slots, slot)
-			tiles[slot].button.Visible = index ~= nil
-			names[slot].Visible = index ~= nil and grid.named
-			if not index then
-				continue
-			end
-			local at, row = (index - 1) % grid.columns, (index - 1) // grid.columns
-			-- A last row that isn't full is centred too.
-			local inRow = math.min(grid.columns, #grid.slots - row * grid.columns)
-			local shift = (grid.columns - inRow) * (grid.column + Ui.GAP) / 2
-			local middle = left + shift + at * (grid.column + Ui.GAP) + grid.column / 2
-			local rowTop = top + row * (grid.row + Ui.GAP)
-			tiles[slot].button.Position = UDim2.fromOffset(middle, rowTop)
-			tiles[slot].button.Size = UDim2.fromOffset(grid.tile, grid.tile)
-			names[slot].Position = UDim2.fromOffset(middle, rowTop + grid.tile + 2)
-			names[slot].Size = UDim2.fromOffset(grid.column + Ui.GAP, NAME_HEIGHT)
+		for _, tile in tiles do
+			tile.button.Visible = false
 		end
-		local width = 2 * Ui.PAD + most.X
+		for _, label in names do
+			label.Visible = false
+		end
+		local top = Ui.PAD + math.floor((most.Y - grid.height) / 2)
+		for at, row in grid.rows do
+			local rowWidth = #row * grid.column + (#row - 1) * Ui.GAP
+			local left = Ui.PAD + (most.X - rowWidth) / 2
+			local rowTop = top + (at - 1) * (grid.row + Ui.GAP)
+			for index, slot in row do
+				local middle = left + (index - 1) * (grid.column + Ui.GAP) + grid.column / 2
+				tiles[slot].button.Visible = true
+				tiles[slot].button.Position = UDim2.fromOffset(middle, rowTop)
+				tiles[slot].button.Size = UDim2.fromOffset(grid.tile, grid.tile)
+				names[slot].Visible = grid.named
+				names[slot].Position = UDim2.fromOffset(middle, rowTop + grid.tile + 2)
+				names[slot].Size = UDim2.fromOffset(grid.column + Ui.GAP, NAME_HEIGHT)
+			end
+		end
+		frame.Visible = shown ~= "Hidden"
+		if shown == "Hidden" then
+			return 0, 0
+		end
+		local width, frameHeight = 2 * Ui.PAD + most.X, 2 * Ui.PAD + most.Y
 		frame.Position = UDim2.fromOffset(x, y)
-		frame.Size = UDim2.fromOffset(width, 2 * Ui.PAD + most.Y)
-		return width
+		frame.Size = UDim2.fromOffset(width, frameHeight)
+		return width, frameHeight
 	end
 
 	local function placeStatus(x: number, y: number, width: number, visible: boolean)

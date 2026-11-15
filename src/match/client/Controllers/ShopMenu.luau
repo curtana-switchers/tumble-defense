@@ -5,8 +5,9 @@
 -- tab's swaps in the build phase only). The header holds the tabs as icons (a tip names each on a hold or hover),
 -- on the Loadout tab its subtabs after them (LoadoutSwap.placeKinds), the player's Cogs and coins and the X; under
 -- it the loadout bar (LoadoutBar) is a block of slots on the left (user 2026-11-15: phones gave the grid no room)
--- showing the slots the tab can change (`blockShows`: the traps on Offers and Traps, the weapon on Weapons, all
--- elsewhere), and right of it a status line over the tab's body. On the Loadout tab the line says what to do, with
+-- showing the slots the tab can change (`blockShows`: the weapon over the traps on Offers and Deals, the traps on
+-- Traps, the weapon on Weapons, the tray's slots on Stock, no block on Robux), and right of it a status line over the
+-- tab's body. On the Loadout tab the line says what to do, with
 -- what a swap costs at its right end.
 -- Offers: this round's offers (ShopRules.readOffers), each a trap rental (a form the player doesn't own) or a
 -- good (Config.GOODS: a potion or kit for the tray, or the team's Core Patch): each card is its picture (FormTile,
@@ -23,7 +24,8 @@
 -- slot or tap a slot then a form) for LoadoutRules.swapCost coins; tapping a locked trap asks to unlock it for good
 -- with Cogs or Robux (same confirm, RequestBuyUnlock or RobuxUnlock; elsewhere a toast sends to the lobby), the cost on the bar's status pill; tapping a
 -- slot of the bar on the Offers tab goes there with that slot picked.
--- Stock (not in the tutorial; user 2026-11-14): the tray's slots beside the saved stock (StockView). Tapping a good
+-- Stock (not in the tutorial; user 2026-11-14): the tray's slots (in the slot block's place) beside the saved stock
+-- (StockView). Tapping a good
 -- asks: take one into the tray (RequestWithdrawStock; it leaves the stock only when used) or buy one more with Cogs
 -- (RequestBuyStock). Tapping a stocked good in the tray puts it back (RequestDepositStock); ones bought with coins
 -- stay for the run.
@@ -126,8 +128,10 @@ local TAB_TIPS: { [Tab]: { icon: Icons.Kind?, title: string, text: string } } = 
 -- The Stock tab's tray tiles at most, and the satchel before them.
 local TRAY_TILE_MAX = 64
 local SATCHEL = 32
--- The tray's row takes this share of the body at most; the stock gets the rest.
+-- A tray slot is this share of the body at most (the stock's row was sized beside it); the tray's slots in the
+-- block go this many a row.
 local TRAY_SHARE = 0.35
+local TRAY_COLUMNS = 2
 
 local gui: ScreenGui? = nil
 -- Shows tab `tab` (set by start).
@@ -650,16 +654,14 @@ function ShopMenu.start()
 	local blockShown: LoadoutBar.BlockShow = "All"
 
 	local layout: () -> () = function() end
-	-- The slots the tab can change: the traps on the Offers tab (rentals) and the Loadout tab's Traps, the weapon on
-	-- its Weapons, every slot elsewhere (Deals has both; Stock and Robux change none).
+	-- What the block shows (user 2026-11-15): every slot on the Offers tab and Deals, the traps on Traps, the
+	-- weapon on Weapons; on the Stock tab the tray's slots in place of the slots; on the Robux tab no block.
 	local function blockShows(): LoadoutBar.BlockShow
-		if tab == "Offers" then
-			return "Traps"
-		elseif tab == "Loadout" then
+		if tab == "Loadout" then
 			local kind = swap.shown()
 			return if kind == "Traps" then "Traps" elseif kind == "Weapons" then "Weapon" else "All"
 		end
-		return "All"
+		return if tab == "Stock" then "Empty" elseif tab == "Robux" then "Hidden" else "All"
 	end
 
 	-- Why good offer `offer` can't be bought now (ShopRules.goodProblem), and its price.
@@ -750,7 +752,7 @@ function ShopMenu.start()
 	local withdraw = Remotes.get("RequestWithdrawStock")
 	local deposit = Remotes.get("RequestDepositStock")
 	local stockSatchel = Icons.make(panel, "Satchel", SATCHEL)
-	stockSatchel.AnchorPoint = Vector2.new(0, 0.5)
+	stockSatchel.AnchorPoint = Vector2.new(0.5, 0.5)
 	local stockTray: { FormTile.Tile } = {}
 	for slot = 1, Config.TRAY_SLOTS do
 		local tile = FormTile.new(panel, `StockTray{slot}`)
@@ -954,9 +956,10 @@ function ShopMenu.start()
 			UDim2.fromOffset(width - Ui.PAD - Ui.TOUCH - Ui.GAP - COGS_ROOM, Ui.TAB_Y + Ui.TOUCH / 2)
 		local top = Ui.TAB_HEADER
 		blockShown = blockShows()
-		local blockWidth = bar.layoutBlock(Ui.PAD, top, size.Y - Ui.PAD - top, blockShown)
-		-- The tab's body: right of the block, under the status line (the swap cost at its right end).
-		local left = Ui.PAD + blockWidth + COLUMN_SPACER
+		local blockWidth, blockHeight = bar.layoutBlock(Ui.PAD, top, size.Y - Ui.PAD - top, blockShown)
+		-- The tab's body: right of the block (the whole width without one), under the status line (the swap cost at
+		-- its right end).
+		local left = if blockWidth > 0 then Ui.PAD + blockWidth + COLUMN_SPACER else Ui.PAD
 		local right = width - Ui.PAD
 		local loadout = tab == "Loadout"
 		swapCost.frame.Visible = loadout
@@ -978,16 +981,24 @@ function ShopMenu.start()
 			item.button.Size = UDim2.fromOffset(offerWidth, offerHeight)
 			item.layout(if compact then 1 else 2)
 		end
-		-- Stock: the satchel and the tray's slots along the top, the stock under them.
+		-- Stock: the satchel over the tray's slots, TRAY_COLUMNS a row, in the middle of the block; the stock right
+		-- of it at the size it had under the tray (user 2026-11-15: a good size).
 		local traySize = math.floor(math.min(TRAY_TILE_MAX, body * TRAY_SHARE))
-		stockSatchel.Position = UDim2.fromOffset(left, y0 + traySize / 2)
-		local trayX = left + SATCHEL + Ui.GAP
+		local trayRows = math.ceil(Config.TRAY_SLOTS / TRAY_COLUMNS)
+		local trayWidth = TRAY_COLUMNS * traySize + (TRAY_COLUMNS - 1) * Ui.GAP
+		local trayHeight = SATCHEL + Ui.GAP + trayRows * traySize + (trayRows - 1) * Ui.GAP
+		local trayX = Ui.PAD + (blockWidth - trayWidth) / 2
+		local trayY = top + (blockHeight - trayHeight) / 2
+		stockSatchel.Position = UDim2.fromOffset(Ui.PAD + blockWidth / 2, trayY + SATCHEL / 2)
 		for slot, tile in stockTray do
-			tile.button.Position = UDim2.fromOffset(trayX + (slot - 1) * (traySize + Ui.GAP), y0)
+			local column, row = (slot - 1) % TRAY_COLUMNS, (slot - 1) // TRAY_COLUMNS
+			tile.button.Position = UDim2.fromOffset(
+				trayX + column * (traySize + Ui.GAP),
+				trayY + SATCHEL + Ui.GAP + row * (traySize + Ui.GAP)
+			)
 			tile.button.Size = UDim2.fromOffset(traySize, traySize)
 		end
-		local stockY = y0 + traySize + Ui.GAP
-		stockView.place(left, stockY, right - left, size.Y - Ui.PAD - stockY)
+		stockView.place(left, y0, right - left, body - traySize - Ui.GAP)
 		-- Robux: the helpers in a row, each its icon over its name, the price along the bottom.
 		local helperIcon = math.max(math.min(HELPER_ICON, offerHeight - 2 * HELPER_LINE - 12), 16)
 		local helperWidth = (right - left - (#OfferRules.HELPERS - 1) * Ui.GAP) / #OfferRules.HELPERS
