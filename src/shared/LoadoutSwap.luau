@@ -149,8 +149,26 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	local equip = Remotes.get("RequestEquipWeapon")
 	local setTrap = Remotes.get("RequestSetTrap")
 
+	-- What the grid is worked out from (the unlocks, today's deals, prices, the sorted forms), kept until a player
+	-- attribute, the day or where forms unlock changes (`update`): working it out every frame cost about 7 ms on a
+	-- PC, sorting by price finding the deals again per comparison (user 2026-11-15: menus lagged on phones).
+	local memo: { [string]: any } = {}
+	local memoFor = ""
+	local function remember<T>(key: string, compute: () -> T): T
+		local value = memo[key]
+		if value == nil then
+			value = compute()
+			memo[key] = value
+		end
+		return value
+	end
+	player.AttributeChanged:Connect(function()
+		table.clear(memo)
+	end)
 	local function unlocks(): { string }
-		return UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
+		return remember("unlocks", function()
+			return UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
+		end)
 	end
 	local function bought(): number
 		local count = player:GetAttribute(UnlockRules.ATTR.Bought)
@@ -161,7 +179,9 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		return options.sandbox == true or TestRules.cheating(player)
 	end
 	local function openSlots(): number
-		return LoadoutRules.openSlots(player:GetAttributes(), every())
+		return remember("open", function()
+			return LoadoutRules.openSlots(player:GetAttributes(), every())
+		end)
 	end
 
 	local list = Ui.scroller(owner, "Swaps")
@@ -185,6 +205,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	local nudged = false
 	local layout: () -> ()
 	player:GetAttributeChangedSignal(TestRules.CHEATS):Connect(function()
+		table.clear(memo)
 		layout()
 	end)
 
@@ -210,7 +231,14 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	-- True when form `id` is in the player's pool.
 	-- The tutorial's shop lesson: forms shown locked until unlocked there, with their Cog prices.
 	local function staged(): { [string]: number }
-		return TutorialRules.staged(player:GetAttributes())
+		return remember("staged", function()
+			return TutorialRules.staged(player:GetAttributes())
+		end)
+	end
+	local function kept(): { string }
+		return remember("kept", function()
+			return UnlockRules.keptOf(player:GetAttributes())
+		end)
 	end
 	-- Today's deals (none where nothing can be unlocked, in the sandbox or cheat mode, or in the tutorial's lesson).
 	local function deals(): { string }
@@ -218,14 +246,26 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		if not options.onLocked or (sells and not sells()) or every() or next(staged()) ~= nil then
 			return {}
 		end
-		return UnlockRules.dealsOf(player.UserId, player:GetAttributes(), workspace:GetServerTimeNow())
+		return remember("deals", function()
+			return UnlockRules.dealsOf(player.UserId, player:GetAttributes(), workspace:GetServerTimeNow())
+		end)
 	end
 	local function priceOf(id: string): number
 		return staged()[id]
-			or UnlockRules.price(id, bought(), unlocks(), deals(), UnlockRules.keptOf(player:GetAttributes()))
+			or remember(`price {id}`, function()
+				return UnlockRules.price(id, bought(), unlocks(), deals(), kept())
+			end)
+	end
+	-- The pool's weapons and traps.
+	local function pool(): { { string } }
+		return remember("pool", function()
+			local weapons, traps = LoadoutRules.pool(every(), unlocks())
+			return { weapons :: { string }, traps :: { string } }
+		end)
 	end
 	local function owned(id: string): boolean
-		local weapons, traps = LoadoutRules.pool(every(), unlocks())
+		local both = pool()
+		local weapons, traps = both[1], both[2]
 		return (table.find(weapons :: { string }, id) ~= nil or table.find(traps :: { string }, id) ~= nil)
 			and staged()[id] == nil
 	end
@@ -566,7 +606,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 
 	-- The forms the subtab shows, in order: the pool, then the locked ones (cheapest first; none in the sandbox),
 	-- and which are locked.
-	local function shownForms(): ({ string }, { [string]: boolean })
+	local function workOutForms(): ({ string }, { [string]: boolean })
 		if kind == "Deals" then
 			-- Today's deals, weapon first; a bought one stays, owned, until tomorrow.
 			local shown = deals()
@@ -576,12 +616,12 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 			end
 			return shown, locked
 		end
-		local weapons, traps = LoadoutRules.pool(every(), unlocks())
-		local pool: { string } = if kind == "Weapons" then weapons else traps
+		local both = pool()
+		local owns: { string } = if kind == "Weapons" then both[1] else both[2]
 		local all: { string } = if kind == "Weapons" then LoadoutRules.SANDBOX_WEAPONS else LoadoutRules.SANDBOX_TRAPS
 		local lesson = staged()
 		local shown = {}
-		for _, id in pool do
+		for _, id in owns do
 			if not lesson[id] then
 				table.insert(shown, id)
 			end
@@ -589,7 +629,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		local locked: { [string]: boolean } = {}
 		local rest = {}
 		for _, id in all do
-			if lesson[id] or (not table.find(pool, id) and table.find(UnlockRules.LOCKED, id)) then
+			if lesson[id] or (not table.find(owns, id) and table.find(UnlockRules.LOCKED, id)) then
 				table.insert(rest, id)
 				locked[id] = true
 			end
@@ -607,6 +647,13 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		end)
 		table.move(rest, 1, #rest, #shown + 1, shown)
 		return shown, locked
+	end
+	local function shownForms(): ({ string }, { [string]: boolean })
+		local found = remember(`shown {kind}`, function()
+			local shown, locked = workOutForms()
+			return { shown = shown, locked = locked }
+		end)
+		return found.shown, found.locked
 	end
 
 	-- Lays the subtab's forms out in as many columns as fit `width`.
@@ -640,14 +687,14 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		-- With the banner: the pool's rows, the banner's, then the locked forms from a new row.
 		local first = 1
 		if withBanner then
-			local pool = 0
+			local poolCount = 0
 			for _, id in shown do
-				pool += if locked[id] then 0 else 1
+				poolCount += if locked[id] then 0 else 1
 			end
-			local bannerY = top + math.ceil(pool / columns) * row
+			local bannerY = top + math.ceil(poolCount / columns) * row
 			banner.Position = UDim2.fromOffset(Ui.PAD, bannerY)
 			banner.Size = UDim2.fromOffset(inner, BANNER_HEIGHT)
-			first = pool + 1
+			first = poolCount + 1
 			top = bannerY + BANNER_HEIGHT + Ui.GAP + INSET
 		end
 		for i, id in shown do
@@ -666,11 +713,16 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		content = top + math.ceil((#shown - first + 1) / columns) * row - Ui.GAP
 		list.CanvasSize = UDim2.fromOffset(0, content)
 	end
-	player:GetAttributeChangedSignal(UnlockRules.ATTR.Unlocks):Connect(layout)
-	player:GetAttributeChangedSignal(UnlockRules.ATTR.Bought):Connect(layout)
-	player:GetAttributeChangedSignal(UnlockRules.ATTR.Deals):Connect(layout)
-	player:GetAttributeChangedSignal(TutorialRules.ATTR.Locked):Connect(layout)
-	player:GetAttributeChangedSignal(StarterPackRules.ATTR.Bought):Connect(layout)
+	-- Lays out again for a changed attribute, from fresh lists (the memo's own clearing may not have run yet).
+	local function refresh()
+		table.clear(memo)
+		layout()
+	end
+	player:GetAttributeChangedSignal(UnlockRules.ATTR.Unlocks):Connect(refresh)
+	player:GetAttributeChangedSignal(UnlockRules.ATTR.Bought):Connect(refresh)
+	player:GetAttributeChangedSignal(UnlockRules.ATTR.Deals):Connect(refresh)
+	player:GetAttributeChangedSignal(TutorialRules.ATTR.Locked):Connect(refresh)
+	player:GetAttributeChangedSignal(StarterPackRules.ATTR.Bought):Connect(refresh)
 	-- Whether the banner showed at the last layout (where forms unlock can change without an attribute).
 	local bannerWas = false
 
@@ -753,6 +805,12 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		end
 		-- A new day's deals, or none here any more.
 		local today = UnlockRules.day(workspace:GetServerTimeNow())
+		local sells = options.sellsUnlocks
+		local inputs = `{today} {every()} {sells == nil or sells()}`
+		if inputs ~= memoFor then
+			memoFor = inputs
+			table.clear(memo)
+		end
 		if today ~= dealDay then
 			dealDay = today
 			layout()
@@ -788,10 +846,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 					price = { icon = "Cog", text = tostring(priceOf(id)) },
 					mark = if staged()[id]
 						then nil
-						else select(
-							2,
-							UnlockRules.discount(id, unlocks(), deals(), UnlockRules.keptOf(player:GetAttributes()))
-						),
+						else select(2, UnlockRules.discount(id, unlocks(), deals(), kept())),
 				})
 				entry.name.TextTransparency = 0.45
 				continue
