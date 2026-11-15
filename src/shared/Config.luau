@@ -28,6 +28,8 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestUseGood = { perSecond = 3, burst = 5 },
 	RequestBuyStock = { perSecond = 3, burst = 5 },
 	RequestBuyCrate = { perSecond = 1, burst = 2 },
+	RequestPlaytimeActive = { perSecond = 0.2, burst = 3 },
+	RequestClaimPlaytime = { perSecond = 1, burst = 3 },
 	RequestWithdrawStock = { perSecond = 3, burst = 5 },
 	RequestDepositStock = { perSecond = 3, burst = 5 },
 	RequestPickPerk = { perSecond = 2, burst = 3 },
@@ -4768,6 +4770,34 @@ Config.SUPPLY_CRATES = table.freeze({
 Config.XP_BOOST = table.freeze({ multiplier = 2, seconds = 1800 })
 -- The lobby's rewarded ad: the player's next run's form XP times this (multiplies with the other boosts).
 Config.AD_XP_RUN = 2
+-- Playtime rewards (user 2026-11-15; PlaytimeRules, Common.Playtime): a gift for active play at `steps` seconds,
+-- then every `every` seconds after the last, claimed with a tap on the top right bar's gift. Play counts while the
+-- player gave input in the last `idle` seconds; the clock carries across teleports and rejoins, and starts over after
+-- `away` seconds out of the game. Gifts on the `ladder` in turn, then `repeats` each time: `boost` seconds of the
+-- Playtime Boost (form XP times `boost`, minor, multiplying with the other boosts like the XP Boost) and `potions`
+-- random potions into the stock, each an Enduring one with chance `enduring`. No Cogs (M8: they pile up).
+-- Provisional.
+Config.PLAYTIME = table.freeze({
+	steps = table.freeze({ 300, 600, 900 }),
+	every = 1800,
+	idle = 120,
+	away = 900,
+	boost = 1.25,
+	ladder = table.freeze({
+		table.freeze({ goods = table.freeze({ HealingDraught = 1 }) :: { [string]: number }, boost = 0 }),
+		table.freeze({ goods = table.freeze({}) :: { [string]: number }, boost = 600 }),
+		table.freeze({ goods = table.freeze({ RepairKit = 1, Swiftness = 1 }) :: { [string]: number }, boost = 0 }),
+	}),
+	repeats = table.freeze({ boost = 900, potions = 2, enduring = 0.1 }),
+}) :: {
+	steps: { number },
+	every: number,
+	idle: number,
+	away: number,
+	boost: number,
+	ladder: { { goods: { [string]: number }, boost: number } },
+	repeats: { boost: number, potions: number, enduring: number },
+}
 -- End screen: Keep It offers this many locked forms used this run, most used first (one row fits a phone).
 Config.KEEP_IT_SHOWN = 1
 -- Robux unlocks (user 2026-11-14, DESIGN: Monetization, Plan): 3 products by a locked form's base `price` (UnlockRules

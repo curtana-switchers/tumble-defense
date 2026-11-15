@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
+local PlaytimeRules = require(ReplicatedStorage.Shared.PlaytimeRules)
 local RewardRules = require(ReplicatedStorage.Shared.RewardRules)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
 
@@ -98,6 +99,10 @@ export type Data = {
 	challengeWeek: number,
 	-- The consumable stock (Common.Stock, StockRules): how many of each good, by good id; none left out.
 	stock: { [string]: number },
+	-- Playtime rewards (Common.Playtime, PlaytimeRules): the session's clock, and the Playtime Boost's end
+	-- (server time, like `xpBoostUntil`; 0 for none).
+	playtime: PlaytimeRules.Clock,
+	playBoostUntil: number,
 }
 
 local ProfileSchema = {}
@@ -150,6 +155,8 @@ function ProfileSchema.template(): Data
 		codex = {},
 		challengeWeek = 0,
 		stock = {},
+		playtime = PlaytimeRules.newClock(),
+		playBoostUntil = 0,
 	}
 end
 

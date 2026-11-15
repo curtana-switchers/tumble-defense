@@ -82,6 +82,11 @@ Remotes.NAMES = table.freeze({
 	"RequestWithdrawStock",
 	-- (slot) Match, at a shop stall: put the stocked good in tray slot `slot` back into the stock.
 	"RequestDepositStock",
+	-- () Either place: the player gave input lately, so playtime counts (Common.Playtime; sent at most every
+	-- PlaytimeRules.ACTIVE_EVERY seconds).
+	"RequestPlaytimeActive",
+	-- () Either place: claim the next playtime gift that is ready (Common.Playtime).
+	"RequestClaimPlaytime",
 	-- () Lobby: watch a rewarded ad that doubles the next run's form XP (Common.XpBoosts).
 	"RequestAdXpRun",
 	-- (what, armor, aura, elite, count, size) Studio sandbox match only (MatchRules.ATTR.Sandbox): spawn `count`

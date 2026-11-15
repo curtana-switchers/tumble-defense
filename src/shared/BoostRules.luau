@@ -29,11 +29,13 @@ function BoostRules.boosted(untilTime: number, startedAt: number, now: number): 
 	return untilTime > now or (startedAt > 0 and untilTime > startedAt)
 end
 
--- What a run's form XP is multiplied by: VIP's XP boost, the XP Boost and the ad's run multiply together.
-function BoostRules.multiplier(vip: boolean, boosted: boolean, adRun: boolean): number
+-- What a run's form XP is multiplied by: VIP's XP boost, the XP Boost, the ad's run and the Playtime Boost
+-- (`played`; Config.PLAYTIME.boost) multiply together.
+function BoostRules.multiplier(vip: boolean, boosted: boolean, adRun: boolean, played: boolean?): number
 	return (if vip then Config.VIP_BOOST.xp else 1)
 		* (if boosted then Config.XP_BOOST.multiplier else 1)
 		* (if adRun then Config.AD_XP_RUN else 1)
+		* (if played then Config.PLAYTIME.boost else 1)
 end
 
 -- A run's account `xp` and `cogs` for a VIP pass owner (`vip`): times Config.VIP_BOOST, rounded down.

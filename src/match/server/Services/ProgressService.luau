@@ -7,7 +7,8 @@
 -- the match, and when they leave or are teleported mid-run (Profiles.onLeaving). Every bank also goes into the
 -- player's rewards inbox (RewardInbox) with the Tumble Pass XP it gave, which the end screen and the lobby show. Only what wasn't banked yet is added, so a player who leaves and rejoins banks the rest
 -- later. The test range banks nothing. Form XP is multiplied (BoostRules.multiplier: the Double XP pass, the XP Boost
--- while on or on at any point since the run's combat began, and a lobby ad's doubled run, taken at the first bank
+-- and the Playtime Boost (Common.Playtime) while on or on at any point since the run's combat began, and a lobby
+-- ad's doubled run, taken at the first bank
 -- after combat began), each bank topping the run up to its whole XP times the multiplier, so an XP Boost bought on
 -- the end screen (XpBoosts.onGranted) banks the rest of the ended run into the inbox. At
 -- the end each player gets the locked forms they may keep (BoostRules.ATTR.KeepIt, Common.RobuxUnlocks). A won full run
@@ -56,6 +57,7 @@ local TumblePass = require(ServerScriptService.Common.TumblePass)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Unlocks = require(ServerScriptService.Common.Unlocks)
 local Validate = require(ReplicatedStorage.Shared.Validate)
+local Playtime = require(ServerScriptService.Common.Playtime)
 local XpBoosts = require(ServerScriptService.Common.XpBoosts)
 
 local ProgressService = {}
@@ -110,8 +112,11 @@ local function xpMultiplier(player: Player): number
 	if not adRuns[userId] and startedAt > 0 and XpBoosts.takeAdRun(player) then
 		adRuns[userId] = true
 	end
-	local boosted = BoostRules.boosted(XpBoosts.untilOf(player), startedAt, workspace:GetServerTimeNow())
-	local multiplier = BoostRules.multiplier(Marketplace.ownsPass(player, "Vip"), boosted, adRuns[userId] == true)
+	local now = workspace:GetServerTimeNow()
+	local boosted = BoostRules.boosted(XpBoosts.untilOf(player), startedAt, now)
+	local played = BoostRules.boosted(Playtime.boostUntil(player), startedAt, now)
+	local multiplier =
+		BoostRules.multiplier(Marketplace.ownsPass(player, "Vip"), boosted, adRuns[userId] == true, played)
 	player:SetAttribute(BoostRules.ATTR.XpMultiplier, if multiplier > 1 then multiplier else nil)
 	return multiplier
 end
@@ -429,6 +434,7 @@ function ProgressService.start(range: boolean, teaching: boolean?, week: number?
 	end)
 	StarterPack.start()
 	Stock.start()
+	Playtime.start()
 	RemoteService.listen("RequestXpBoost", { Validate.oneOf({ "XpBoost", "PartyXpBoost" }) }, function(player, key)
 		if enabled and runEnded[player.UserId] and not Marketplace.pending(key :: string, player) then
 			Marketplace.prompt(player, key :: string)
