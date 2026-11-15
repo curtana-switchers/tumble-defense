@@ -6,9 +6,9 @@
 -- on the Loadout tab its subtabs after them (LoadoutSwap.placeKinds), the player's Cogs and coins and the X; under
 -- it the loadout bar (LoadoutBar) is a block of slots on the left (user 2026-11-15: phones gave the grid no room)
 -- showing the slots the tab can change (`blockShows`: the weapon over the traps on Offers and Deals, the traps on
--- Traps, the weapon on Weapons, the tray's slots on Stock, no block on Robux), and right of it a status line over the
--- tab's body. On the Loadout tab the line says what to do, with
--- what a swap costs at its right end.
+-- Traps, the weapon on Weapons, the tray's slots on Stock, no block on Robux), centred in the room under the header;
+-- right of it the tab's body centred level with it, a status line just over it. On the Loadout tab the line says what
+-- to do, with what a swap costs at its right end.
 -- Offers: this round's offers (ShopRules.readOffers), each a trap rental (a form the player doesn't own) or a
 -- good (Config.GOODS: a potion or kit for the tray, or the team's Core Patch): each card is its picture (FormTile,
 -- the price in a corner, an eye badge on a rental: try it this run) with its name on a dark strip across its top
@@ -972,7 +972,6 @@ function ShopMenu.start()
 		local loadout = tab == "Loadout"
 		swapCost.frame.Visible = loadout
 		swapCost.frame.Position = UDim2.fromOffset(right, top + LoadoutBar.SLIM_STATUS / 2)
-		bar.placeStatus(left, top, right - left - (if loadout then COST_ROOM else 0), true)
 		local y0 = top + LoadoutBar.SLIM_STATUS + 4
 		local body = size.Y - Ui.PAD - y0
 		-- The grid's scroller keeps PAD inside its edges: it reaches back over the spacer.
@@ -1009,7 +1008,17 @@ function ShopMenu.start()
 		end
 		local stockHeight = body - traySize - Ui.GAP
 		local stockUsed = stockView.place(left, y0, right - left, stockHeight)
-		stockView.frame.Position = UDim2.fromOffset(left, math.max(y0, math.floor(centre - stockUsed / 2)))
+		local stockY = math.max(y0, math.floor(centre - stockUsed / 2))
+		stockView.frame.Position = UDim2.fromOffset(left, stockY)
+		-- The status line sits just over the tab's content (user 2026-11-15); over the Loadout tab's grid, which
+		-- fills the body, that's the body's top.
+		local contentY = if tab == "Stock" then stockY elseif loadout then y0 else y
+		bar.placeStatus(
+			left,
+			contentY - LoadoutBar.SLIM_STATUS - 4,
+			right - left - (if loadout then COST_ROOM else 0),
+			true
+		)
 		-- Robux: the helpers in a row, each its icon over its name, the price along the bottom.
 		local helperIcon = math.max(math.min(HELPER_ICON, offerHeight - 2 * HELPER_LINE - 12), 16)
 		local helperWidth = (right - left - (#OfferRules.HELPERS - 1) * Ui.GAP) / #OfferRules.HELPERS
