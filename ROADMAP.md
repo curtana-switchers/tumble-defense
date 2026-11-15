@@ -52,7 +52,6 @@ Rebuild the tutorial match (DESIGN: Saved progression, Tutorial match). Goals fr
 
 Decided 2026-11-13 (user): a new code-built map, Tinker's Keep as a small flying island laid out for the beats (lanes sized as usual, roomy everywhere else); a rewrite as a beat script (the old TutorialRules/TutorialService/TutorialGuide go); a playable hook with one live button; the level pick pairs below.
 
-- [ ] 🎮 User playtest of M7 (as a new player, then skipping; watch for overspending with hold-to-upgrade, and for lobby menus a new player never finds: a lobby menu tutorial was dropped 2026-11-14, revisit only if they miss some), then tag
 
 ## M8: Basic release (to be planned)
 Set `Config.TEST_BUILD` false for the public release (start the leaderboards over too: a new `PREFIX` in Common.Leaderboards, since test tools such as the win cheat post to them; wipes test progress once, removes the test tools from Settings, the Sandbox needs its pass; create the pass first: STUDIO_STATE). Gamepad controls, the rest of the lobby hub (group forming, minigames; decoration is in M5), real Robux products and Managed Pricing (set up by the user), more cosmetics, leaderboards, the first season, art and audio pass (including a big polish pass on animations and models once everything is in, playtest 2026-11-05), effects, tutorial hints (user 2026-11-02: game tips on screen for certain situations outside the combat phase), balance, performance.
