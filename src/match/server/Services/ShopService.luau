@@ -340,6 +340,11 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		publish(player, shop)
 		LoadoutService.rent(player, slot :: number, offer)
 	end)
+	RemoteService.listen("RequestDiscardRental", { Validate.integer(1, Config.LOADOUT_SLOTS) }, function(player, slot)
+		if shops[player] and atStall(player) then
+			LoadoutService.discard(player, slot :: number)
+		end
+	end)
 
 	-- The tutorial's shop lesson sells its staged forms too (starter forms, so not in UNLOCKABLE).
 	local buyable = table.clone(ShopRules.UNLOCKABLE)

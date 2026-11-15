@@ -1820,10 +1820,22 @@ function BuildController.start()
 		local rightEdge = if beside then BAR_WIDTH + Ui.GAP + TOGGLE_WIDTH else BAR_WIDTH
 		local height = 0
 		local stack: { GuiObject } = { panel, trayToggle, trayPanel, card, hintLabel }
+		-- The deployed tray's row: the hint sits left of it there, not over it (user 2026-11-15).
+		local trayRow: number? = nil
+		local hintBeside = trayPanel.Visible and hintLabel.Visible
+		hintLabel.TextWrapped = hintBeside
 		for _, object in stack do
 			if object == trayToggle and beside then
 				trayToggle.Position = UDim2.new(0, BAR_WIDTH + Ui.GAP, 1, 0)
+			elseif object == hintLabel and hintBeside and trayRow then
+				hintLabel.Position = UDim2.new(0, 0, 1, -trayRow)
+				hintLabel.Size = UDim2.fromOffset(rightEdge - TRAY_WIDTH - Ui.GAP, BAR_HEIGHT)
 			elseif object.Visible then
+				if object == trayPanel then
+					trayRow = height
+				elseif object == hintLabel then
+					hintLabel.Size = UDim2.fromOffset(BAR_WIDTH, HINT_HEIGHT)
+				end
 				local x = if object == trayToggle
 					then BAR_WIDTH - TOGGLE_WIDTH
 					elseif object == trayPanel then rightEdge - TRAY_WIDTH

@@ -46,6 +46,8 @@ export type State = {
 	locked: { [number]: boolean }?,
 	-- Slots the tutorial hasn't opened (LoadoutRules.openSlots): a lock.
 	closed: { [number]: boolean }?,
+	-- Rented slots (LoadoutRules.readRented): the eye badge.
+	rented: { [number]: boolean }?,
 }
 
 -- What a block shows: the weapon slot over the trap slots, the trap slots, the weapon slot, no slots (the block
@@ -316,6 +318,7 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 				faded = locked and not closed,
 				rimmed = wiggling or state.picked == slot,
 				empty = if closed then "" else "+",
+				preview = state.rented ~= nil and state.rented[slot] == true,
 			})
 			names[slot].Text = if closed then "" elseif stats then stats.displayName else "Empty"
 			names[slot].TextColor3 = if state.picked == slot then COLOR.Coin else COLOR.Cream

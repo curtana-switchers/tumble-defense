@@ -16,6 +16,7 @@
 -- goes; short offers (a phone) one row of both. Then the reroll button (a die over its coin price, rising each
 -- time: ShopRules.rerollCost; RequestRerollShop). Tapping a rental starts it: the open slots wiggle and tapping one
 -- rents the form into it for the run (RequestRentOffer, ShopRules.rentProblem); tapping the offer again cancels.
+-- Tapping a rented slot on the Offers tab asks to discard that rental (RequestDiscardRental), freeing the slot.
 -- Where the match sells unlocks the tap asks first (ConfirmBox): rent it, or unlock it for good with Cogs into the
 -- loadout (RequestBuyUnlock); the header shows the Cogs. Tapping a good buys it (RequestBuyGood,
 -- ShopRules.goodProblem): a potion or kit flies into the tray (BuildController's trap bar, keys 7-8), the Core
@@ -407,6 +408,7 @@ function ShopMenu.start()
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
 	local rentOffer = Remotes.get("RequestRentOffer")
+	local discardRental = Remotes.get("RequestDiscardRental")
 	local reroll = Remotes.get("RequestRerollShop")
 	local buyGood = Remotes.get("RequestBuyGood")
 	local sandbox = state:GetAttribute(MatchRules.ATTR.Sandbox) == true
@@ -595,10 +597,39 @@ function ShopMenu.start()
 		end
 	end
 
-	-- Any slot tapped: renting into it, or the Loadout tab, swapping that slot.
+	-- Asks before ending the rental in slot `slot` (user 2026-11-15): the slot goes back to what it held before, or
+	-- empty (LoadoutService.discard).
+	local function askDiscard(slot: number, id: string)
+		asking = true
+		ConfirmBox.ask({
+			icon = "Preview",
+			title = ShopRules.displayName(id),
+			text = `Free slot {slot} for this run? Placed ones stay; the rent isn't paid back`,
+			action = "Discard",
+			color = Ui.COLOR.Bad,
+			onConfirm = function()
+				asking = false
+				discardRental:FireServer(slot)
+				Sounds.play("UiClick")
+			end,
+			onCancel = function()
+				asking = false
+			end,
+		})
+	end
+
+	-- Any slot tapped: renting into it; on the Offers tab a rented one asks to discard it; else the Loadout tab,
+	-- swapping that slot.
 	bar = LoadoutBar.new(panel, function(slot)
 		if renting and tab == "Offers" and slot ~= LoadoutBar.WEAPON then
 			rentInto(slot)
+			return
+		end
+		local attributes = player:GetAttributes()
+		local held = LoadoutRules.readSlots(attributes)[slot]
+		if tab == "Offers" and held and LoadoutRules.readRented(attributes)[slot] then
+			renting = nil
+			askDiscard(slot, held)
 			return
 		end
 		renting = nil
@@ -1098,6 +1129,7 @@ function ShopMenu.start()
 			swapCost.set("Swap", if cost == 0 then "Free" else tostring(cost))
 			swapCost.label.TextColor3 = if cost == 0 then COLOR.Good else COLOR.Coin
 			swapState.status = swap.hint()
+			swapState.rented = LoadoutRules.readRented(attributes)
 			-- A tap on a slot or a subtab changes what the block shows.
 			if blockShows() ~= blockShown then
 				layout()
@@ -1206,15 +1238,18 @@ function ShopMenu.start()
 			wiggle[index] = renting ~= nil and index <= open
 		end
 		local pick = renting and offers[renting]
+		local rented = LoadoutRules.readRented(attributes)
 		bar.update({
 			weapon = weapon,
 			slots = slots,
 			status = if pick
 				then `Tap a slot for {ShopRules.displayName(pick)} · it stays there this run`
+				elseif next(rented) then "Rent a trap or buy a potion or kit · tap a rented slot to discard it"
 				else "Rent a trap for this run, or buy a potion or kit for your tray",
 			warn = false,
 			wiggle = wiggle,
 			closed = closed,
+			rented = rented,
 		})
 
 		local cost = ShopRules.rerollCost(

@@ -23,6 +23,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestLeave = { perSecond = 1, burst = 2 },
 	RequestEmote = { perSecond = 2, burst = 4 },
 	RequestRentOffer = { perSecond = 3, burst = 5 },
+	RequestDiscardRental = { perSecond = 2, burst = 4 },
 	RequestRerollShop = { perSecond = 2, burst = 3 },
 	RequestBuyGood = { perSecond = 3, burst = 5 },
 	RequestUseGood = { perSecond = 3, burst = 5 },

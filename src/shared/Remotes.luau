@@ -48,6 +48,9 @@ Remotes.NAMES = table.freeze({
 	-- (offer, slot) Build phase, at a shop stall: rent shop offer `offer` into loadout slot `slot` for the run
 	-- (ShopRules.rentProblem).
 	"RequestRentOffer",
+	-- (slot) At a shop stall: end the rental in loadout slot `slot` (LoadoutService.discard): the slot goes back to
+	-- what it held before the rental, or empty. The rent is not paid back.
+	"RequestDiscardRental",
 	-- () Build phase, at a shop stall: new offers for ShopRules.rerollCost coins.
 	"RequestRerollShop",
 	-- (offer) Build phase, at a shop stall: buy shop offer `offer`, a good (ShopRules.goodProblem): a potion or kit

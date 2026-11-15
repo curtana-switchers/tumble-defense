@@ -6,7 +6,8 @@
 -- slot (RequestSetTrap) for LoadoutRules.swapCost coins: free until wave 1 starts. In the Studio sandbox any weapon
 -- or trap goes in any slot for free (LoadoutRules.pool); the Practice Yard's swaps are free and saved. A trap
 -- rented at the shop (`rent`, ShopService) takes a slot for the rest of the run (LoadoutRules.ATTR.Rented): no swap
--- changes that slot, and saves keep what the slot held before.
+-- changes that slot (discarding it at the stall, `discard`, gives the slot back), and saves keep what the slot held
+-- before.
 -- Picks come from the player's pool: the starter forms plus their unlocks (Common.Unlocks); `checkUnlocks` swaps out locked
 -- picks noted in the match's setup (checked here again) once their profile loads. The tutorial closes slots and
 -- hands traps out (`give`). Swaps are saved (Common.SavedLoadout) unless `start`'s `keep` is off (the sandbox, the
@@ -162,6 +163,26 @@ function LoadoutService.rent(player: Player, slot: number, id: Types.DefenseId):
 	local new = table.clone(own)
 	new[slot] = id
 	setSlots(player, new)
+	return true
+end
+
+-- Ends the rental in `player`'s slot `slot` (RequestDiscardRental, user 2026-11-15): the slot goes back to what it
+-- held before the rental (unless that form is in another slot now), else empty. Its placed traps stay; the rent
+-- isn't paid back. True when it ended.
+function LoadoutService.discard(player: Player, slot: number): boolean
+	local own, rented = slots[player], rentals[player]
+	local before = rented and rented[slot]
+	if not own or not rented or before == nil then
+		return false
+	end
+	rented[slot] = nil
+	local new = table.clone(own)
+	new[slot] = nil
+	if before ~= "" and not LoadoutRules.slotOf(new, before) then
+		new[slot] = before
+	end
+	setSlots(player, new)
+	saveLoadout(player)
 	return true
 end
 

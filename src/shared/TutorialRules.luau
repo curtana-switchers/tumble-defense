@@ -209,6 +209,7 @@ local REMOTE_ACTION: { [string]: Action } = {
 	RequestSellDefense = "Sell",
 	RequestRepairDefense = "Repair",
 	RequestRentOffer = "Shop",
+	RequestDiscardRental = "Shop",
 	RequestRerollShop = "Shop",
 	RequestBuyGood = "Shop",
 	RequestBuyUnlock = "Shop",
