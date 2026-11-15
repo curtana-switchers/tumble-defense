@@ -5,10 +5,20 @@
 -- weapon side on, pointing up and right; Unarmed (no held model) as a pair of blocky Roblox fists raised in a
 -- guard, knuckles to the camera. Each model is built once and cloned per view; the camera is fitted to its bounds.
 -- `has` says which ids have a model. `show` takes a skin (Skins) to show it in.
+-- Pictures (user 2026-11-15: menus full of live 3D previews lagged on phones): each id and skin is drawn once into
+-- an EditableImage (Picture) in the background, a few milliseconds a frame, and every view of it then shows that
+-- picture instead of a live model. Until it's ready a view shows the live model; one that shows on screen is drawn
+-- first, then the `eager` ones (the loadout's own forms) even while hidden, others only once they show (the
+-- Cosmetics menu's skins). Where pictures can't be made (the Mesh / Image APIs off, the device's image memory full)
+-- the views stay live. The Workspace attribute TestLivePreviews (Studio tests) keeps every view live.
+local AssetService = game:GetService("AssetService")
+local RunService = game:GetService("RunService")
+
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
 local DefenseModel = require(script.Parent.DefenseModel)
 local WeaponModel = require(script.Parent.WeaponModel)
+local Picture = require(script.Parent.Picture)
 local WeaponRules = require(script.Parent.WeaponRules)
 
 -- The camera's field of view, how much of it the model's bounding sphere fills, and the way it looks from per
@@ -40,6 +50,17 @@ local FIST_LEAN = math.rad(10)
 local FIST_VIEW = Vector3.new(0.3, 0.25, -1).Unit
 
 type Built = { model: Model, camera: CFrame }
+
+-- The views' light (`new`), which pictures copy.
+local AMBIENT = Color3.fromRGB(165, 155, 145)
+local LIGHT_COLOR = Color3.fromRGB(255, 244, 228)
+local LIGHT_DIRECTION = Vector3.new(-0.4, -1, 0.6)
+local LIGHT: Picture.Light = { ambient = AMBIENT, color = LIGHT_COLOR, direction = LIGHT_DIRECTION }
+-- A picture's size in pixels (drawn SUPERSAMPLE times bigger), and the seconds of drawing allowed per frame.
+local PICTURE_SIZE = 128
+local SUPERSAMPLE = 2
+local BUDGET = 0.004
+local LIVE_TEST = "TestLivePreviews"
 
 local Thumbnail = {}
 
@@ -165,6 +186,154 @@ local function get(id: string, skin: string?): Built?
 	return entry
 end
 
+-- Pictures made, by key; keys being drawn or waiting, in the order asked; the key each view wants now.
+local pictures: { [string]: EditableImage } = {}
+type Job = { key: string, entry: Built, eager: boolean, views: { ViewportFrame }, thread: thread? }
+local jobs: { Job } = {}
+local jobOf: { [string]: Job } = {}
+local wanted: { [ViewportFrame]: string } = setmetatable({}, { __mode = "k" }) :: any
+-- Set once pictures can't be made here.
+local unavailable = false
+-- When the drawing running now has to stop for this frame.
+local deadline = 0
+
+local function picturesOn(): boolean
+	return not unavailable and workspace:GetAttribute(LIVE_TEST) ~= true
+end
+
+-- Whether `object` is on screen: it and its ancestors visible, in an enabled screen.
+local function showing(object: Instance): boolean
+	local at: Instance? = object
+	while at do
+		if at:IsA("LayerCollector") then
+			return at.Enabled
+		elseif at:IsA("GuiObject") and not at.Visible then
+			return false
+		end
+		at = at.Parent
+	end
+	return false
+end
+
+-- Shows picture `image` in `view` in place of its live model.
+local function showPicture(view: ViewportFrame, image: EditableImage)
+	local label = view:FindFirstChild("Picture") :: ImageLabel?
+	if not label then
+		local made = Instance.new("ImageLabel")
+		made.Name = "Picture"
+		made.BackgroundTransparency = 1
+		made.Size = UDim2.fromScale(1, 1)
+		made.ZIndex = view.ZIndex
+		made.Parent = view
+		label = made
+	end
+	local shown = label :: ImageLabel
+	shown.ImageContent = Content.fromObject(image)
+	shown.Visible = true
+	local old = view:FindFirstChild("Shown")
+	if old then
+		old:Destroy()
+	end
+end
+
+-- Asks for the picture of `key` (`entry`'s model) for `view`.
+local function request(key: string, entry: Built, view: ViewportFrame, eager: boolean)
+	local job = jobOf[key]
+	if not job then
+		local made: Job = { key = key, entry = entry, eager = eager, views = {} }
+		jobOf[key] = made
+		table.insert(jobs, made)
+		job = made
+	end
+	local found = job :: Job
+	found.eager = found.eager or eager
+	table.insert(found.views, view)
+end
+
+-- The job to draw next: the one being drawn, else one a view on screen waits for, else an eager one, else none.
+local function nextJob(): Job?
+	local fallback: Job? = nil
+	for _, job in jobs do
+		if job.thread then
+			return job
+		end
+		for _, view in job.views do
+			if wanted[view] == job.key and showing(view) then
+				return job
+			end
+		end
+		if job.eager and not fallback then
+			fallback = job
+		end
+	end
+	return fallback
+end
+
+local function finish(job: Job, pixels: buffer?)
+	jobOf[job.key] = nil
+	local at = table.find(jobs, job)
+	if at then
+		table.remove(jobs, at)
+	end
+	if not pixels then
+		return
+	end
+	local ok, image = pcall(function()
+		return AssetService:CreateEditableImage({ Size = Vector2.new(PICTURE_SIZE, PICTURE_SIZE) })
+	end)
+	if not ok or not image then
+		-- The APIs are off, or the device's image memory is full: live views from now on.
+		unavailable = true
+		table.clear(jobs)
+		table.clear(jobOf)
+		return
+	end
+	image:WritePixelsBuffer(Vector2.zero, image.Size, pixels)
+	pictures[job.key] = image
+	for _, view in job.views do
+		if wanted[view] == job.key and view.Parent then
+			showPicture(view, image)
+		end
+	end
+end
+
+local function pace()
+	if os.clock() > deadline then
+		coroutine.yield()
+	end
+end
+
+-- Draws pictures for up to BUDGET seconds a frame.
+local function work()
+	if #jobs == 0 or not picturesOn() then
+		return
+	end
+	deadline = os.clock() + BUDGET
+	while os.clock() < deadline do
+		local job = nextJob()
+		if not job then
+			return
+		end
+		if not job.thread then
+			local entry = job.entry
+			job.thread = coroutine.create(function(): buffer
+				return Picture.render(entry.model, entry.camera, FOV, PICTURE_SIZE, SUPERSAMPLE, LIGHT, pace)
+			end)
+		end
+		local thread = job.thread :: thread
+		local ok, pixels = coroutine.resume(thread)
+		if not ok then
+			-- A model the picture can't draw stays live.
+			finish(job, nil)
+		elseif coroutine.status(thread) == "dead" then
+			finish(job, pixels :: buffer)
+		end
+	end
+end
+if RunService:IsClient() then
+	RunService.Heartbeat:Connect(work)
+end
+
 -- True when item `id` has a model to show.
 function Thumbnail.has(id: string?): boolean
 	return id ~= nil and get(id) ~= nil
@@ -175,9 +344,9 @@ function Thumbnail.new(parent: Instance): ViewportFrame
 	local view = Instance.new("ViewportFrame")
 	view.Name = "Thumbnail"
 	view.BackgroundTransparency = 1
-	view.Ambient = Color3.fromRGB(165, 155, 145)
-	view.LightColor = Color3.fromRGB(255, 244, 228)
-	view.LightDirection = Vector3.new(-0.4, -1, 0.6)
+	view.Ambient = AMBIENT
+	view.LightColor = LIGHT_COLOR
+	view.LightDirection = LIGHT_DIRECTION
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = FOV
 	camera.Parent = view
@@ -187,15 +356,31 @@ function Thumbnail.new(parent: Instance): ViewportFrame
 end
 
 -- Shows item `id`'s model in `view` (made by `new`), in skin `skin` when given, or nothing for nil or an id
--- without one.
-function Thumbnail.show(view: ViewportFrame, id: string?, skin: string?)
+-- without one: its picture once drawn, the live model until then. `eager` draws the picture even while the view is
+-- hidden.
+function Thumbnail.show(view: ViewportFrame, id: string?, skin: string?, eager: boolean?)
 	local old = view:FindFirstChild("Shown")
 	if old then
 		old:Destroy()
 	end
+	local label = view:FindFirstChild("Picture") :: ImageLabel?
+	if label then
+		label.Visible = false
+	end
 	local entry = if id then get(id, skin) else nil
-	if not entry then
+	if not entry or not id then
+		wanted[view] = nil
 		return
+	end
+	local key = if skin then `{id}/{skin}` else id
+	wanted[view] = key
+	if picturesOn() then
+		local image = pictures[key]
+		if image then
+			showPicture(view, image)
+			return
+		end
+		request(key, entry, view, eager == true)
 	end
 	local model = entry.model:Clone()
 	model.Name = "Shown"

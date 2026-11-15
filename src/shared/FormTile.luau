@@ -263,7 +263,7 @@ function FormTile.new(parent: Instance, name: string): Tile
 
 	local shown: string | false | nil = nil
 	local shownSkin: string? = nil
-	local function paint(id: string?, skin: string?)
+	local function paint(id: string?, skin: string?, eager: boolean)
 		shown = id or false
 		shownSkin = skin
 		for _, object in { button, view, dim } :: { Instance } do
@@ -280,7 +280,7 @@ function FormTile.new(parent: Instance, name: string): Tile
 				elseif modelled or good then stats.color:Lerp(COLOR.WoodDark, TILE_DARK)
 				else stats.color
 		)
-		Thumbnail.show(view, if modelled then id else nil, skin)
+		Thumbnail.show(view, if modelled then id else nil, skin, eager)
 		text.Visible = not modelled and not good
 		goodIcon.Visible = good ~= nil
 		for _, ring in glow do
@@ -314,7 +314,8 @@ function FormTile.new(parent: Instance, name: string): Tile
 			skin = equippedSkin(id)
 		end
 		if shown ~= (id or false) or shownSkin ~= skin then
-			paint(id, skin)
+			-- A tile showing its own look (no skin asked for: the loadout, the shop) gets its picture early.
+			paint(id, skin, options.skin == nil)
 		end
 		local stats = statsOf(id)
 		text.Text = if stats then initials(stats.displayName) else (options.empty or "+")
