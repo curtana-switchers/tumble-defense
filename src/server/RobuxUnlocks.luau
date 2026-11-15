@@ -1,12 +1,15 @@
 --!strict
 -- Robux unlocks (user 2026-11-14, DESIGN: Monetization, Plan): a locked form bought for good with Robux, through one
--- of 3 products by its base price (UnlockRules.robuxProduct, Config.ROBUX_UNLOCK). RequestRobuxUnlock saves the pick
--- in the profile (`keepIt`) just before the prompt, so the receipt unlocks that form wherever it lands (both places
--- register the handlers: Unlocks.grant) and lists it in `kept` (Robux-bought: a test wipe keeps it). It's taken
+-- of 3 products by its base price (UnlockRules.robuxProduct, Config.ROBUX_UNLOCK). RequestRobuxUnlock adds the pick
+-- to its product's list in the profile (`robuxPicks`, UnlockRules.addPick) just before the prompt, and a prompt closed
+-- unbought takes it off again; each receipt unlocks its product's oldest waiting pick wherever it lands (both places
+-- register the handlers: Unlocks.grant), so a receipt retried on a later server still finds its own, and lists it in
+-- `kept` (Robux-bought: a test wipe keeps it). It's taken
 -- where a place allows it (`allow`: the lobby anywhere, a match stall that sells unlocks) and, in the match, as
 -- Keep It: on the end screen a player may keep a locked form they used this run (BoostRules.keepable, the player
 -- attribute BoostRules.ATTR.KeepIt that ProgressService sets) with Robux, or with Cogs (RequestKeepIt,
 -- Unlocks.unlock at its usual price and discounts). Replaced Common.KeepIt and its one product (0.8.5.0).
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BoostRules = require(ReplicatedStorage.Shared.BoostRules)
@@ -23,6 +26,8 @@ type Allowed = (player: Player, id: string) -> boolean
 local allowed: { Allowed } = {}
 type Listener = (player: Player, id: string) -> ()
 local listeners: { Listener } = {}
+-- Player -> product key -> the pick their open prompt of it is for (this server only).
+local asked: { [Player]: { [string]: string } } = {}
 
 -- Calls `callback` when `player` newly owns form `id` through a Robux unlock (after Unlocks.onGranted's).
 function RobuxUnlocks.onBought(callback: Listener)
@@ -34,8 +39,8 @@ function RobuxUnlocks.allow(where: Allowed)
 	table.insert(allowed, where)
 end
 
--- Whether a Robux unlock prompt of `player`'s is open, or one was bought and its receipt hasn't landed: their saved
--- pick mustn't change under it.
+-- Whether a Robux unlock prompt of `player`'s is open, or one was bought and its receipt hasn't landed: one at a time
+-- here, so each prompt's close is matched to its pick.
 local function busy(player: Player): boolean
 	for _, key in UnlockRules.ROBUX_PRODUCTS do
 		if Marketplace.pending(key, player) or Marketplace.awaitingReceipt(key, player) then
@@ -59,18 +64,11 @@ function RobuxUnlocks.start(ended: ((Player) -> boolean)?)
 			if not data then
 				return false
 			end
-			local id = data.keepIt
-			data.keepIt = ""
-			-- Only the product its pick sells as unlocks it: a cheaper tier prompted some other way (only the client
-			-- can prompt a product without RequestRobuxUnlock) mustn't unlock a dearer form.
-			if id ~= "" and UnlockRules.robuxProduct(id) ~= key then
-				warn(
-					`[RobuxUnlocks] {player.Name} bought {key} for "{id}", which sells as {UnlockRules.robuxProduct(id)}`
-				)
-				id = ""
-			end
+			-- The product's own oldest pick (each list holds only forms that product sells: a cheaper tier prompted
+			-- some other way, which only the client can, never unlocks a dearer form).
+			data.robuxPicks = UnlockRules.cleanPicks(data.robuxPicks, os.time())
+			local id = UnlockRules.takePick(data.robuxPicks, key, data.unlocks) or ""
 			if id ~= "" and Unlocks.grant(player, id, "RobuxUnlock") then
-				table.insert(data.kept, id)
 				for _, callback in listeners do
 					task.spawn(callback, player, id)
 				end
@@ -107,8 +105,30 @@ function RobuxUnlocks.start(ended: ((Player) -> boolean)?)
 		if not ok then
 			return
 		end
-		data.keepIt = id :: string
-		Marketplace.prompt(player, key)
+		data.robuxPicks = UnlockRules.cleanPicks(data.robuxPicks, os.time())
+		UnlockRules.addPick(data.robuxPicks, key, id :: string, os.time())
+		if Marketplace.prompt(player, key) then
+			asked[player] = asked[player] or {}
+			asked[player][key] = id :: string
+		else
+			UnlockRules.dropPick(data.robuxPicks, key, id :: string)
+		end
+	end)
+	-- Closed unbought: that pick no longer waits. (Bought, the receipt takes it; left open by a disconnect, it waits
+	-- until UnlockRules.PICK_DAYS.)
+	Marketplace.onProductClosed(function(player, key, purchased)
+		local id = asked[player] and asked[player][key]
+		if not id then
+			return
+		end
+		asked[player][key] = nil
+		local data = Profiles.get(player)
+		if data and not purchased then
+			UnlockRules.dropPick(data.robuxPicks, key, id)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		asked[player] = nil
 	end)
 end
 

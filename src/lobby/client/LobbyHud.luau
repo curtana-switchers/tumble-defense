@@ -409,7 +409,8 @@ function LobbyHud.start()
 				unlocks,
 				owned,
 				number(player:GetAttribute(UnlockRules.ATTR.Bought)),
-				UnlockRules.dealsOf(player.UserId, player:GetAttributes(), workspace:GetServerTimeNow())
+				UnlockRules.dealsOf(player.UserId, player:GetAttributes(), workspace:GetServerTimeNow()),
+				UnlockRules.keptOf(player:GetAttributes())
 			)
 		)
 	end

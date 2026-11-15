@@ -13,6 +13,7 @@ local DailyBoxRules = require(ReplicatedStorage.Shared.DailyBoxRules)
 local PlaytimeRules = require(ReplicatedStorage.Shared.PlaytimeRules)
 local RewardRules = require(ReplicatedStorage.Shared.RewardRules)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
+local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 
 export type Data = {
 	version: number,
@@ -71,9 +72,9 @@ export type Data = {
 	-- The XP Boost's end (os.time(); 0 for none) and whether a watched ad doubles the next run (Common.XpBoosts).
 	xpBoostUntil: number,
 	adXpRun: boolean,
-	-- The locked form a Robux unlock purchase unlocks ("" for none; Common.RobuxUnlocks), set just before its prompt
-	-- (named for Keep It, which started it).
-	keepIt: string,
+	-- The locked forms Robux unlock purchases unlock, by product, oldest first (UnlockRules.RobuxPicks; Common.RobuxUnlocks),
+	-- each added just before its prompt and taken by its receipt.
+	robuxPicks: UnlockRules.RobuxPicks,
 	-- The forms Robux unlocks (Keep It too) unlocked: Robux-bought, so a wipe keeps them (and their unlocks).
 	kept: { string },
 	-- The Starter Pack (Common.StarterPack, Config.STARTER_PACK): bought (once ever, kept by a test wipe), and the
@@ -112,7 +113,7 @@ export type Data = {
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 9
+ProfileSchema.VERSION = 10
 -- Receipt ids a profile keeps; Roblox only retries a player's few latest unfinished receipts.
 ProfileSchema.RECEIPTS_KEPT = 100
 
@@ -148,7 +149,7 @@ function ProfileSchema.template(): Data
 		loadout = { weapon = Config.DEFAULT_WEAPON, traps = table.clone(Config.DEFAULT_TRAPS) :: { string } },
 		xpBoostUntil = 0,
 		adXpRun = false,
-		keepIt = "",
+		robuxPicks = {},
 		kept = {},
 		starterPack = false,
 		starterPick = { weapon = "", trap = "" },
@@ -244,6 +245,18 @@ MIGRATIONS[8] = function(save)
 	save.tumblePass = { xp = 0, freePaid = 0, paidPaid = 0, bonusPaid = 0 }
 end
 
+-- 10: one Robux unlock pick becomes a list per product (0.8.17.1, user 2026-11-15): a waiting `keepIt` moves over.
+MIGRATIONS[9] = function(save)
+	local picks: UnlockRules.RobuxPicks = {}
+	local id = save.keepIt
+	local key = if type(id) == "string" then UnlockRules.robuxProduct(id) else nil
+	if key then
+		picks[key] = { { id = id, at = os.time() } }
+	end
+	save.robuxPicks = picks
+	save.keepIt = nil
+end
+
 -- Brings `save` up to VERSION in place (a save without a version counts as version 1). Returns false, leaving it
 -- untouched, when it was written by a newer version of the game than this server's.
 function ProfileSchema.migrate(save: { [string]: any }): boolean
@@ -263,7 +276,8 @@ end
 
 -- Resets `data` in place to a fresh profile (`tested` false), keeping its purchase receipts so no purchase is
 -- granted twice and what those receipts bought (Shop cosmetics, Keep It forms, an XP Boost's time, the Starter
--- Pack and its title; its forms are in `kept`, its Cogs go), and its settings (they aren't progress).
+-- Pack and its title; its forms are in `kept`, its Cogs go) or will buy (Robux unlock picks waiting for their
+-- receipts), and its settings (they aren't progress).
 function ProfileSchema.wipe(data: Data)
 	local save = data :: { [string]: any }
 	local receipts, settings, boost = data.receipts, data.settings, save.xpBoostUntil
@@ -275,6 +289,7 @@ function ProfileSchema.wipe(data: Data)
 	end
 	local kept = if type(save.kept) == "table" then save.kept else {}
 	local starter = save.starterPack == true
+	local picks = save.robuxPicks
 	for key in table.clone(save) do
 		save[key] = nil
 	end
@@ -285,6 +300,7 @@ function ProfileSchema.wipe(data: Data)
 	save.settings = settings
 	save.xpBoostUntil = if typeof(boost) == "number" then boost else 0
 	save.cosmetics = bought
+	save.robuxPicks = UnlockRules.cleanPicks(picks, os.time())
 	save.kept = table.clone(kept)
 	save.unlocks = table.clone(kept)
 	save.starterPack = starter

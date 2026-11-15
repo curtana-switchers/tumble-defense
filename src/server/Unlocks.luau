@@ -60,6 +60,8 @@ local function own(player: Player, data: ProfileSchema.Data, id: string)
 end
 
 local function mirror(player: Player, data: ProfileSchema.Data)
+	-- Kept first: menus repaint on Unlocks and price with it.
+	player:SetAttribute(UnlockRules.ATTR.Kept, UnlockRules.encode(data.kept))
 	player:SetAttribute(UnlockRules.ATTR.Unlocks, UnlockRules.encode(data.unlocks))
 	player:SetAttribute(UnlockRules.ATTR.Bought, data.bought)
 	player:SetAttribute(UnlockRules.ATTR.Deals, UnlockRules.encodeTaken(data.deals.day, data.deals.taken))
@@ -95,10 +97,11 @@ end
 function Unlocks.unlock(player: Player, id: string): boolean
 	local data = Profiles.get(player)
 	local deals = data and dealsOf(player, data)
-	if not data or UnlockRules.problem(id, data.unlocks, data.cogs, data.bought, deals) then
+	if not data or UnlockRules.problem(id, data.unlocks, data.cogs, data.bought, deals, data.kept) then
 		return false
 	end
-	if not AccountLevel.spendCogs(player, UnlockRules.price(id, data.bought, data.unlocks, deals), `Unlock:{id}`) then
+	local price = UnlockRules.price(id, data.bought, data.unlocks, deals, data.kept)
+	if not AccountLevel.spendCogs(player, price, `Unlock:{id}`) then
 		return false
 	end
 	own(player, data, id)
@@ -109,14 +112,16 @@ function Unlocks.unlock(player: Player, id: string): boolean
 	return true
 end
 
--- Gives `player` locked form `id` without Cogs (`reason`, e.g. "RobuxUnlock": bought with Robux). Returns
--- true when it did (false when owned or not locked).
+-- Gives `player` locked form `id` without Cogs (`reason`, e.g. "RobuxUnlock": bought with Robux), noted in `kept`
+-- (a test wipe keeps it; it doesn't use up a first-buy discount). Returns true when it did (false when owned or not
+-- locked).
 function Unlocks.grant(player: Player, id: string, reason: string?): boolean
 	local data = Profiles.get(player)
 	if not data or not UnlockRules.isLockable(id) or table.find(data.unlocks, id) then
 		return false
 	end
 	own(player, data, id)
+	table.insert(data.kept, id)
 	mirror(player, data)
 	Analytics.event(player, reason or "Granted", #data.unlocks, { id })
 	if reason then

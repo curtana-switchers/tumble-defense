@@ -40,6 +40,8 @@ local FAKE_PROMPT_TIME = 0.5
 local Marketplace = {}
 
 local handlers: { [string]: Handler } = {}
+-- Called as each product prompt closes (`purchased`: bought).
+local closedListeners: { (player: Player, key: string, purchased: boolean) -> () } = {}
 local passHandlers: { [string]: { PassHandler } } = {}
 -- Player -> pass key -> owned, once looked up.
 local passes: { [Player]: { [string]: boolean } } = {}
@@ -113,6 +115,12 @@ local function processReceipt(receipt: { [string]: any }): Enum.ProductPurchaseD
 			return key ~= nil and grant(player, key, source)
 		end)
 	return if saved then Enum.ProductPurchaseDecision.PurchaseGranted else Enum.ProductPurchaseDecision.NotProcessedYet
+end
+
+-- Calls `callback` as `player`'s prompt for product `key` closes, `purchased` when they bought it (live servers
+-- only: Studio's faked purchases have no prompt).
+function Marketplace.onProductClosed(callback: (player: Player, key: string, purchased: boolean) -> ())
+	table.insert(closedListeners, callback)
 end
 
 -- Sets what buying product `key` grants. One handler per product.
@@ -321,6 +329,11 @@ function Marketplace.start()
 		if player and key and purchased and not landed then
 			unreceipted[player] = unreceipted[player] or {}
 			unreceipted[player][key] = true
+		end
+		if player and key then
+			for _, callback in closedListeners do
+				task.spawn(callback, player, key, purchased)
+			end
 		end
 	end)
 	if RunService:IsStudio() then

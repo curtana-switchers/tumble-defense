@@ -62,7 +62,6 @@ local function grant(player: Player): boolean
 		if id == "" then
 			continue
 		elseif Unlocks.grant(player, id, "StarterPack") then
-			table.insert(data.kept, id)
 			table.insert(forms, id)
 		else
 			warn(`[StarterPack] {player.Name}'s pick "{id}" had nothing to unlock`)

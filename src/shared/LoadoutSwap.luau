@@ -196,7 +196,8 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		return UnlockRules.dealsOf(player.UserId, player:GetAttributes(), workspace:GetServerTimeNow())
 	end
 	local function priceOf(id: string): number
-		return staged()[id] or UnlockRules.price(id, bought(), unlocks(), deals())
+		return staged()[id]
+			or UnlockRules.price(id, bought(), unlocks(), deals(), UnlockRules.keptOf(player:GetAttributes()))
 	end
 	local function owned(id: string): boolean
 		local weapons, traps = LoadoutRules.pool(every(), unlocks())
@@ -714,7 +715,12 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 					locked = true,
 					level = false,
 					price = { icon = "Cog", text = tostring(priceOf(id)) },
-					mark = if staged()[id] then nil else select(2, UnlockRules.discount(id, unlocks(), deals())),
+					mark = if staged()[id]
+						then nil
+						else select(
+							2,
+							UnlockRules.discount(id, unlocks(), deals(), UnlockRules.keptOf(player:GetAttributes()))
+						),
 				})
 				entry.name.TextTransparency = 0.45
 				continue

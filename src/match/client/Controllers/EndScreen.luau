@@ -333,8 +333,9 @@ function EndScreen.start()
 		local bought = attributes[UnlockRules.ATTR.Bought] :: number? or 0
 		local cogs = attributes[AccountRules.ATTR.Cogs] :: number? or 0
 		local deals = UnlockRules.dealsOf(player.UserId, attributes, workspace:GetServerTimeNow())
-		local price = UnlockRules.price(id, bought, unlocks, deals)
-		return price, UnlockRules.discountNote(id, unlocks, deals), cogs >= price
+		local kept = UnlockRules.keptOf(attributes)
+		local price = UnlockRules.price(id, bought, unlocks, deals, kept)
+		return price, UnlockRules.discountNote(id, unlocks, deals, kept), cogs >= price
 	end
 	-- Keep It with Cogs: a confirm first (a big spend), or a toast when short.
 	local function keepWithCogs(id: string)

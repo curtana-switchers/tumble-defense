@@ -21,6 +21,8 @@ UnlockRules.ATTR = table.freeze({
 	Unlocks = "Unlocks",
 	-- How many of them were bought with Cogs (number).
 	Bought = "UnlocksBought",
+	-- "Form,Form": the ones not bought with Cogs (Robux unlocks, the Starter Pack's; profile `kept`).
+	Kept = "UnlocksKept",
 	-- "day:Form,Form": the deal forms bought on that UTC day (UnlockRules.day), so the day's roll stays put.
 	Deals = "DealsTaken",
 })
@@ -156,6 +158,11 @@ function UnlockRules.decodeTaken(value: unknown, day: number): { string }
 	return UnlockRules.decode(string.sub(value, at + 1))
 end
 
+-- The unlocks of player attributes `attributes` not bought with Cogs (ATTR.Kept).
+function UnlockRules.keptOf(attributes: { [string]: any }): { string }
+	return UnlockRules.decode(attributes[UnlockRules.ATTR.Kept])
+end
+
 -- The day's deal forms for the player with `userId` and player attributes `attributes` at time `now` (VIP from the
 -- pass attribute Marketplace sets).
 function UnlockRules.dealsOf(userId: number, attributes: { [string]: any }, now: number): { string }
@@ -170,15 +177,20 @@ function UnlockRules.dealsOf(userId: number, attributes: { [string]: any }, now:
 	)
 end
 
--- Whether locked form `id` is the first of its kind (weapon or trap) for a player with `unlocks`: they own no locked
--- form of that kind, so it sells at the first-buy discount (CogPrices.firstBuy; user 2026-11-14).
-function UnlockRules.isFirstBuy(id: string, unlocks: { string }): boolean
+-- Whether locked form `id` is the first of its kind (weapon or trap) for a player with `unlocks` (`kept` of them not
+-- bought with Cogs): they bought no locked form of that kind with Cogs, so it sells at the first-buy discount
+-- (CogPrices.firstBuy; user 2026-11-14). Forms from Robux or the Starter Pack don't count (user 2026-11-15).
+function UnlockRules.isFirstBuy(id: string, unlocks: { string }, kept: { string }?): boolean
 	if not UnlockRules.isLockable(id) then
 		return false
 	end
 	local weapon = Config.WEAPONS[id] ~= nil
 	for _, other in unlocks do
-		if UnlockRules.isLockable(other) and (Config.WEAPONS[other] ~= nil) == weapon then
+		if
+			UnlockRules.isLockable(other)
+			and (Config.WEAPONS[other] ~= nil) == weapon
+			and not (kept and table.find(kept, other))
+		then
 			return false
 		end
 	end
@@ -186,12 +198,13 @@ function UnlockRules.isFirstBuy(id: string, unlocks: { string }): boolean
 end
 
 -- The share of its price locked form `id` sells at for a player with `unlocks` and today's `deals` (UnlockRules.deals;
--- nil: none), its tag (nil: full price) and which discount it is: the best of the first-buy discount and a deal,
--- never both.
+-- nil: none), `kept` of its unlocks not bought with Cogs, its tag (nil: full price) and which discount it is: the best
+-- of the first-buy discount and a deal, never both.
 function UnlockRules.discount(
 	id: string,
 	unlocks: { string },
-	deals: { string }?
+	deals: { string }?,
+	kept: { string }?
 ): (number, string?, ("First" | "Deal")?)
 	local share, tag = 1, nil
 	local kind: ("First" | "Deal")? = nil
@@ -199,7 +212,7 @@ function UnlockRules.discount(
 	if deals and table.find(deals, id) and dealShare < share then
 		share, tag, kind = dealShare, UnlockRules.dealTag(), "Deal"
 	end
-	if UnlockRules.isFirstBuy(id, unlocks) and firstShare < share then
+	if UnlockRules.isFirstBuy(id, unlocks, kept) and firstShare < share then
 		share, tag, kind = firstShare, UnlockRules.firstBuyTag(), "First"
 	end
 	return share, tag, kind
@@ -207,8 +220,8 @@ end
 
 -- What a confirm says after the price about locked form `id`'s discount (UnlockRules.discount): " (-50% first buy)",
 -- " (-30% today's deal)" or "".
-function UnlockRules.discountNote(id: string, unlocks: { string }, deals: { string }?): string
-	local _, tag, kind = UnlockRules.discount(id, unlocks, deals)
+function UnlockRules.discountNote(id: string, unlocks: { string }, deals: { string }?, kept: { string }?): string
+	local _, tag, kind = UnlockRules.discount(id, unlocks, deals, kept)
 	if kind == "First" then
 		return ` ({tag} first buy)`
 	elseif kind == "Deal" then
@@ -218,14 +231,21 @@ function UnlockRules.discountNote(id: string, unlocks: { string }, deals: { stri
 end
 
 -- `id`'s price in Cogs for a player who already bought `bought` unlocks and owns `unlocks`, with today's `deals` (0
--- for a form that isn't locked): its base times the scale, at its best discount (UnlockRules.discount).
-function UnlockRules.price(id: string, bought: number, unlocks: { string }, deals: { string }?): number
+-- for a form that isn't locked; `kept` of them not bought with Cogs): its base times the scale, at its best discount
+-- (UnlockRules.discount).
+function UnlockRules.price(
+	id: string,
+	bought: number,
+	unlocks: { string },
+	deals: { string }?,
+	kept: { string }?
+): number
 	if not UnlockRules.isLockable(id) then
 		return 0
 	end
 	local scales = CogPrices.scales()
 	local scale = scales[math.clamp(bought + 1, 1, #scales)]
-	local share = UnlockRules.discount(id, unlocks, deals)
+	local share = UnlockRules.discount(id, unlocks, deals, kept)
 	return CogPrices.rounded(CogPrices.base(id) * scale * share)
 end
 
@@ -257,14 +277,15 @@ function UnlockRules.has(unlocks: { string }, id: string): boolean
 	return not UnlockRules.isLockable(id) or table.find(unlocks, id) ~= nil
 end
 
--- Why the player with `unlocks` (`bought` of them with Cogs), `cogs` and today's `deals` can't unlock `id`, or nil
--- when they can.
+-- Why the player with `unlocks` (`bought` of them with Cogs, `kept` not), `cogs` and today's `deals` can't unlock `id`,
+-- or nil when they can.
 function UnlockRules.problem(
 	id: string,
 	unlocks: { string },
 	cogs: number,
 	bought: number,
-	deals: { string }?
+	deals: { string }?,
+	kept: { string }?
 ): Problem?
 	if not UnlockRules.isLockable(id) then
 		return "NotLocked"
@@ -272,7 +293,7 @@ function UnlockRules.problem(
 	if table.find(unlocks, id) then
 		return "Owned"
 	end
-	if cogs < UnlockRules.price(id, bought, unlocks, deals) then
+	if cogs < UnlockRules.price(id, bought, unlocks, deals, kept) then
 		return "TooPoor"
 	end
 	return nil
@@ -296,6 +317,105 @@ function UnlockRules.decode(value: unknown): { string }
 		end
 	end
 	return unlocks
+end
+
+-- A Robux unlock's pick waiting for its receipt (profile `robuxPicks`: by product key, oldest first): form `id`,
+-- picked at `at` (os.time()). One list per product, so a receipt retried on a later server (Roblox retries until it's
+-- granted) finds its own pick rather than the one made since (user 2026-11-15).
+export type RobuxPick = { id: string, at: number }
+export type RobuxPicks = { [string]: { RobuxPick } }
+-- Picks kept a product at most, and how many days a pick waits before it's dropped (a prompt left open by a
+-- disconnect never says it closed unbought).
+UnlockRules.PICKS_MAX = 5
+UnlockRules.PICK_DAYS = 7
+
+-- Saved picks `raw` cleaned at `now`: Robux unlock products only, each pick a locked form of that product, picked in
+-- the last PICK_DAYS, each form once and at most PICKS_MAX (the newest) a product.
+function UnlockRules.cleanPicks(raw: unknown, now: number): RobuxPicks
+	local picks: RobuxPicks = {}
+	if type(raw) ~= "table" then
+		return picks
+	end
+	for _, key in UnlockRules.ROBUX_PRODUCTS do
+		local list = (raw :: any)[key]
+		if type(list) ~= "table" then
+			continue
+		end
+		local kept: { RobuxPick } = {}
+		for _, pick in list do
+			if
+				type(pick) == "table"
+				and type(pick.id) == "string"
+				and type(pick.at) == "number"
+				and UnlockRules.robuxProduct(pick.id) == key
+				and now - pick.at < UnlockRules.PICK_DAYS * DAY
+			then
+				local seen = false
+				for _, other in kept do
+					seen = seen or other.id == pick.id
+				end
+				if not seen then
+					table.insert(kept, { id = pick.id, at = pick.at })
+				end
+			end
+		end
+		while #kept > UnlockRules.PICKS_MAX do
+			table.remove(kept, 1)
+		end
+		if #kept > 0 then
+			picks[key] = kept
+		end
+	end
+	return picks
+end
+
+-- Adds form `id` (sold as product `key`) to `picks` at `now`, last; already waiting, it keeps its place. The oldest
+-- go past PICKS_MAX.
+function UnlockRules.addPick(picks: RobuxPicks, key: string, id: string, now: number)
+	local list: { RobuxPick } = picks[key] or {}
+	picks[key] = list
+	for _, pick in list do
+		if pick.id == id then
+			pick.at = now
+			return
+		end
+	end
+	table.insert(list, { id = id, at = now })
+	while #list > UnlockRules.PICKS_MAX do
+		table.remove(list, 1)
+	end
+end
+
+-- Removes form `id` from product `key`'s picks.
+function UnlockRules.dropPick(picks: RobuxPicks, key: string, id: string)
+	local list = picks[key]
+	if not list then
+		return
+	end
+	for at = #list, 1, -1 do
+		if list[at].id == id then
+			table.remove(list, at)
+		end
+	end
+	if #list == 0 then
+		picks[key] = nil
+	end
+end
+
+-- Takes product `key`'s oldest pick that `unlocks` doesn't hold (owned ones go too), or nil when none waits.
+function UnlockRules.takePick(picks: RobuxPicks, key: string, unlocks: { string }): string?
+	local list = picks[key]
+	while list and #list > 0 do
+		local pick = table.remove(list, 1) :: RobuxPick
+		if not table.find(unlocks, pick.id) then
+			if #list == 0 then
+				picks[key] = nil
+			end
+			return pick.id
+		end
+	end
+	picks[key] = nil
+	return nil
 end
 
 return UnlockRules

@@ -25,8 +25,8 @@ local function nameOf(id: string): string
 	return stats.displayName
 end
 
--- What the player owns, can spend and today's deals.
-local function state(): ({ string }, number, number, { string })
+-- What the player owns, can spend, today's deals and which unlocks weren't bought with Cogs.
+local function state(): ({ string }, number, number, { string }, { string })
 	local player = Players.LocalPlayer
 	local attributes = player:GetAttributes()
 	local cogs = attributes[AccountRules.ATTR.Cogs]
@@ -34,24 +34,25 @@ local function state(): ({ string }, number, number, { string })
 	return UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks]),
 		if type(cogs) == "number" then cogs else 0,
 		if type(bought) == "number" then bought else 0,
-		UnlockRules.dealsOf(player.UserId, attributes, workspace:GetServerTimeNow())
+		UnlockRules.dealsOf(player.UserId, attributes, workspace:GetServerTimeNow()),
+		UnlockRules.keptOf(attributes)
 end
 
 -- Asks before unlocking locked form `id`.
 function UnlockAsk.ask(id: string)
-	local unlocks, cogs, bought, deals = state()
-	local problem = UnlockRules.problem(id, unlocks, cogs, bought, deals)
+	local unlocks, cogs, bought, deals, kept = state()
+	local problem = UnlockRules.problem(id, unlocks, cogs, bought, deals, kept)
 	if problem == "Owned" or problem == "NotLocked" then
 		return
 	end
-	local price = UnlockRules.price(id, bought, unlocks, deals)
+	local price = UnlockRules.price(id, bought, unlocks, deals, kept)
 	local robux = RobuxUnlock.priceText(id)
 	if problem == "TooPoor" then
 		Sounds.play("PlaceDenied")
 		ConfirmBox.ask({
 			icon = "Cog",
 			title = nameOf(id),
-			text = `Not enough Cogs: {price}{UnlockRules.discountNote(id, unlocks, deals)}, you have {cogs}. Unlock it with Robux?`,
+			text = `Not enough Cogs: {price}{UnlockRules.discountNote(id, unlocks, deals, kept)}, you have {cogs}. Unlock it with Robux?`,
 			action = robux,
 			color = Ui.COLOR.Robux,
 			onConfirm = function()
@@ -74,7 +75,7 @@ function UnlockAsk.ask(id: string)
 	ConfirmBox.ask({
 		icon = "Cog",
 		title = nameOf(id),
-		text = `Unlock for good: {price} Cogs{UnlockRules.discountNote(id, unlocks, deals)}, {where}`,
+		text = `Unlock for good: {price} Cogs{UnlockRules.discountNote(id, unlocks, deals, kept)}, {where}`,
 		action = `{price} Cogs`,
 		alt = {
 			text = robux,
@@ -85,11 +86,11 @@ function UnlockAsk.ask(id: string)
 		},
 		onConfirm = function()
 			-- Checked again: Cogs or the day may have changed while it was open.
-			local nowUnlocks, nowCogs, nowBought, nowDeals = state()
-			if UnlockRules.problem(id, nowUnlocks, nowCogs, nowBought, nowDeals) == nil then
+			local nowUnlocks, nowCogs, nowBought, nowDeals, nowKept = state()
+			if UnlockRules.problem(id, nowUnlocks, nowCogs, nowBought, nowDeals, nowKept) == nil then
 				Remotes.get("RequestUnlockForm"):FireServer(id)
 			else
-				Ui.toast(`Not enough Cogs · need {UnlockRules.price(id, nowBought, nowUnlocks, nowDeals)}`)
+				Ui.toast(`Not enough Cogs · need {UnlockRules.price(id, nowBought, nowUnlocks, nowDeals, nowKept)}`)
 			end
 		end,
 	})

@@ -464,7 +464,8 @@ function ShopMenu.start()
 						unlocks,
 						cogs,
 						bought,
-						UnlockRules.dealsOf(player.UserId, attributes, workspace:GetServerTimeNow())
+						UnlockRules.dealsOf(player.UserId, attributes, workspace:GetServerTimeNow()),
+						UnlockRules.keptOf(attributes)
 					)
 					== "TooPoor"
 			)
@@ -482,8 +483,9 @@ function ShopMenu.start()
 		local staged = TutorialRules.staged(attributes)[id]
 		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
 		local deals = UnlockRules.dealsOf(player.UserId, attributes, workspace:GetServerTimeNow())
+		local kept = UnlockRules.keptOf(attributes)
 		local cost = staged
-			or UnlockRules.price(id, attributes[UnlockRules.ATTR.Bought] :: number? or 0, unlocks, deals)
+			or UnlockRules.price(id, attributes[UnlockRules.ATTR.Bought] :: number? or 0, unlocks, deals, kept)
 		local slots = LoadoutRules.readSlots(attributes)
 		local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheating(player))
 		-- The tutorial's shop lesson puts its trap in a new slot (LoadoutService.give), replacing nothing.
@@ -499,7 +501,7 @@ function ShopMenu.start()
 			title = ShopRules.displayName(id),
 			text = `{lead}Unlock for good: {cost} Cogs{if staged
 				then ""
-				else UnlockRules.discountNote(id, unlocks, deals)}, `
+				else UnlockRules.discountNote(id, unlocks, deals, kept)}, `
 				.. (if out then `replacing {ShopRules.displayName(out)}` else "into your loadout"),
 			action = if rent or staged then "Unlock" else `{cost} Cogs`,
 			-- The offer's Rent, or (not in the tutorial's lesson) the Robux unlock (RobuxUnlock, user 2026-11-14).

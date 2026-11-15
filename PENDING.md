@@ -3,8 +3,6 @@
 Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.18.1 approved 2026-11-05; follow-ups are ROADMAP 0.4.18.2-0.4.18.5.
 
 ## Decisions
-- 0.8.17.0 code review: does a form from the Starter Pack, a Robux unlock or Keep It use up the first-buy discount? Today owning any locked weapon (or trap), however it came, ends the half price on the first weapon (trap) bought with Cogs; Config says the first one bought with Cogs. Recommend: only Cog unlocks count (for: matches the stated rule and rewards the paying player; against: the client needs `kept` mirrored to show the right price).
-- 0.8.17.0 code review: a Robux unlock receipt retried on a later server reads that server's pick (one saved `keepIt` slot): buy A, drop before it lands, buy B elsewhere, and A's receipt grants B while B's grants nothing. Recommend: a pending pick per tier (`keepIt` as a map by product), before launch (for: no paid unlock lost; against: a profile field change and migration).
 - 0.8.16.0 placeholders to review: the daily box odds (`Config.DAILY_BOX`), the Clockwork box cosmetics' look and piece counts (5 / 8 / 12), and the DJ booth's 4 extra tracks (free Creator Store library: Cozy Jazz Lounge, Animal House 60, Old Shoes; `Config.DJ`, `Config.MUSIC` Dj*). Where real music comes from is still decided with the layered music task.
 
 ## To do on the Creator dashboard (before launch)
