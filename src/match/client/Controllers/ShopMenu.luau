@@ -433,7 +433,12 @@ function ShopMenu.start()
 	local function askUnlock(id: string, lead: string, rent: (() -> ())?)
 		local attributes = player:GetAttributes()
 		local staged = TutorialRules.staged(attributes)[id]
-		local cost = staged or UnlockRules.price(id, attributes[UnlockRules.ATTR.Bought] :: number? or 0)
+		local cost = staged
+			or UnlockRules.price(
+				id,
+				attributes[UnlockRules.ATTR.Bought] :: number? or 0,
+				UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
+			)
 		local slots = LoadoutRules.readSlots(attributes)
 		local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheating(player))
 		-- The tutorial's shop lesson puts its trap in a new slot (LoadoutService.give), replacing nothing.
@@ -447,8 +452,10 @@ function ShopMenu.start()
 		ConfirmBox.ask({
 			icon = "Cog",
 			title = ShopRules.displayName(id),
-			text = `{lead}Unlock for good: {cost} Cogs, `
-				.. (if out then `replacing {ShopRules.displayName(out)}` else "into your loadout"),
+			text = `{lead}Unlock for good: {cost} Cogs{if not staged
+					and UnlockRules.isFirstBuy(id, UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks]))
+				then ` ({UnlockRules.TAG} first buy)`
+				else ""}, ` .. (if out then `replacing {ShopRules.displayName(out)}` else "into your loadout"),
 			action = "Unlock",
 			alt = if rent
 				then {

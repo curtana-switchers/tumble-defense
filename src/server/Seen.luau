@@ -24,7 +24,7 @@ end
 local function state(data: ProfileSchema.Data): BadgeRules.State
 	local level = AccountRules.level(data.accountXp)
 	local maps = EmblemRules.clean(data.maps)
-	local _, open = EmblemRules.nextMap(maps)
+	local _, open = EmblemRules.nextMap(maps, EmblemRules.cleanOwned(data.ownedMaps))
 	return {
 		level = level,
 		earned = #data.achievements,

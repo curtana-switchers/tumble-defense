@@ -6,15 +6,16 @@
 -- next member) and, on a Survival pad, picks its stage. Starting hands the party to Teleport.toMatch. Handed-off players are skipped until they step off
 -- every pad, so a teleport that does not happen (always, in Studio) cannot requeue them in a loop. While a live
 -- teleport is underway they stay skipped even off the pads; one that fails for good lets them queue again.
--- On a Survival pad the leader's map progress (Common.MapProgress, EmblemRules) gates the party: a player can only
--- create one on a map they opened, which starts on their newest open stage; its stage stays at or under the
+-- On a Survival pad the leader's map progress and bought maps (Common.MapProgress, EmblemRules) gate the party: a
+-- player can only create one on a map they own, which starts on their newest open stage; its stage stays at or under the
 -- leader's highest open one (clamped when the lead passes on), and Start needs the leader to have it open. Anyone may join.
 -- The tutorial match goes solo (`sendTutorial`): automatically once a player who never played it (TutorialFlag)
 -- loads in, and from the tutorial map's pad (RequestParty "Tutorial").
 -- The Weekly Challenge pad (Mode "Challenge", no Map) is a Survival queue whose matches play the week that's on when
 -- the leader starts (setup.challenge, ChallengeRules): no stage to pick, open to anyone whose profile has loaded.
 -- The Endless pad (Mode "Endless", no Map) is a Survival queue whose matches start a new Endless run on its first
--- leg's map (setup.endless, EndlessRules): no stage to pick, and Start needs the leader to have every map open.
+-- leg's map (setup.endless, EndlessRules): no stage to pick, and Start needs the leader to have a map for Endless
+-- (EndlessRules.maps: owned and cleared on the last stage), the maps the run visits.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -196,13 +197,15 @@ local function maxStage(queue: Queue, userId: number?): number
 	end
 	local leader = userId and Players:GetPlayerByUserId(userId)
 	local progress = leader and MapProgress.of(leader)
-	if queue.endless then
-		return if progress and EndlessRules.isOpen(progress) then #Config.STAGES else 0
+	local owned = leader and MapProgress.owned(leader)
+	if not progress or not owned then
+		return 0
+	elseif queue.endless then
+		return if EndlessRules.isOpen(progress, owned) then #Config.STAGES else 0
+	elseif queue.challenge then
+		return #Config.STAGES
 	end
-	if queue.challenge then
-		return if progress then #Config.STAGES else 0
-	end
-	return if progress then EmblemRules.maxStage(progress, queue.map) else 0
+	return EmblemRules.maxStage(progress, owned, queue.map)
 end
 
 -- Lowers `party`'s stage to what its leader may pick on `queue` (never under the first).
@@ -368,8 +371,9 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 			end
 		end
 		if queue.endless then
-			local run = EndlessRules.new(Random.new():NextInteger(0, 2 ^ 31 - 1))
-			local leg = EndlessRules.leg(run.seed, run.leg)
+			local maps = EndlessRules.maps(MapProgress.of(player) or {}, MapProgress.owned(player) or {})
+			local run = EndlessRules.new(Random.new():NextInteger(0, 2 ^ 31 - 1), maps)
+			local leg = EndlessRules.leg(run, run.leg)
 			handOff(party, mode, leg.map, leg.stage, nil, run)
 		elseif queue.challenge then
 			local week = ChallengeRules.week(os.time())

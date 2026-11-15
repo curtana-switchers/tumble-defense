@@ -453,6 +453,12 @@ end
 -- takes them, but no part of the team's next run.
 local leavingAlone: { [Player]: true } = {}
 
+-- The maps an Endless run led by `player` visits (EndlessRules.maps; none while their profile isn't loaded).
+local function endlessMaps(player: Player): { string }
+	local progress, owned = MapProgress.of(player), MapProgress.owned(player)
+	return if progress and owned then EndlessRules.maps(progress, owned) else {}
+end
+
 -- The players the team's next run takes: everyone here but those leaving on their own.
 local function staying(): { Player }
 	local list = {}
@@ -537,6 +543,7 @@ local function carryOn(): Travel
 	local worth = DefenseService.worth()
 	local nextRun: Types.EndlessRun = {
 		seed = run.seed,
+		maps = table.clone(run.maps),
 		leg = run.leg + 1,
 		waves = run.waves + #match.waves,
 		score = math.floor(match.score),
@@ -573,7 +580,7 @@ local function sendLeg(travel: Travel)
 	if #players == 0 then
 		return
 	end
-	local leg = EndlessRules.leg(travel.run.seed, travel.run.leg)
+	local leg = EndlessRules.leg(travel.run, travel.run.leg)
 	local setup: Types.MatchSetup = {
 		mode = "Survival",
 		map = leg.map,
@@ -619,8 +626,7 @@ local function passLead()
 		return a == first and b ~= first
 	end)
 	for _, player in rest do
-		local progress = MapProgress.of(player)
-		if progress and EndlessRules.isOpen(progress) then
+		if #endlessMaps(player) > 0 then
 			state:SetAttribute(ATTR.Leader, player.UserId)
 			return
 		end
@@ -662,7 +668,7 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	-- An Endless leg cleared goes on to the next map rather than ending the run.
 	local travel: Travel? = if endless and result == "Won" and #match.players > 0 then carryOn() else nil
 	if travel then
-		state:SetAttribute(EndlessRules.ATTR.Next, EndlessRules.leg(travel.run.seed, travel.run.leg).map)
+		state:SetAttribute(EndlessRules.ATTR.Next, EndlessRules.leg(travel.run, travel.run.leg).map)
 	end
 	state:SetAttribute(ATTR.Result, result)
 	StatsService.finish()
@@ -706,15 +712,10 @@ function MatchService.endMatch(result: Types.MatchResult?)
 		local nextStage = match.stage + 1
 		if full and not challenge and not endless and result == "Won" and #match.players > 0 then
 			local leader = nextLeader()
-			local progress = MapProgress.of(leader)
 			if MatchRules.isStage(nextStage) then
 				state:SetAttribute(ATTR.Leader, leader.UserId)
 				state:SetAttribute(ATTR.NextStage, nextStage)
-			elseif
-				progress
-				and EmblemRules.endlessOpen(progress, match.setup.map)
-				and EndlessRules.isOpen(progress)
-			then
+			elseif table.find(endlessMaps(leader), match.setup.map) then
 				state:SetAttribute(ATTR.Leader, leader.UserId)
 				state:SetAttribute(EndlessRules.ATTR.Offer, true)
 			end
@@ -1230,7 +1231,7 @@ function MatchService.start(setup: Types.MatchSetup)
 		setup.stage = week.stage
 	end
 	if setup.mode == "Survival" and setup.endless then
-		local leg = EndlessRules.leg(setup.endless.seed, setup.endless.leg)
+		local leg = EndlessRules.leg(setup.endless, setup.endless.leg)
 		endless, endlessLeg = setup.endless, leg
 		setup.map = leg.map
 		setup.stage = leg.stage
@@ -1601,17 +1602,19 @@ function MatchService.start(setup: Types.MatchSetup)
 				return
 			end
 			local progress = MapProgress.of(player)
+			local owned = MapProgress.owned(player)
 			if choice == "Endless" then
-				-- After a won last-stage run: the leader takes the team into a new Endless run, from its first leg.
+				-- After a won last-stage run: the leader takes the team into a new Endless run, from its first leg,
+				-- through the leader's Endless maps.
+				local maps = endlessMaps(player)
 				if
 					player.UserId == state:GetAttribute(ATTR.Leader)
 					and state:GetAttribute(EndlessRules.ATTR.Offer) == true
-					and progress
-					and EndlessRules.isOpen(progress)
+					and #maps > 0
 				then
 					local weapons, traps = loadoutsOf(staying())
 					task.spawn(sendLeg, {
-						run = EndlessRules.new(Random.new():NextInteger(0, 2 ^ 31 - 1)),
+						run = EndlessRules.new(Random.new():NextInteger(0, 2 ^ 31 - 1), maps),
 						weapons = weapons,
 						traps = traps,
 					})
@@ -1623,7 +1626,8 @@ function MatchService.start(setup: Types.MatchSetup)
 				player.UserId ~= state:GetAttribute(ATTR.Leader)
 				or not MatchRules.isStage(nextStage)
 				or not progress
-				or EmblemRules.maxStage(progress, match.setup.map) < (nextStage :: number)
+				or not owned
+				or EmblemRules.maxStage(progress, owned, match.setup.map) < (nextStage :: number)
 			then
 				return
 			end

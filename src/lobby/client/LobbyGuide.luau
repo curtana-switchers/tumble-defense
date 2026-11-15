@@ -215,12 +215,13 @@ function LobbyGuide.start()
 		loaded = value ~= nil
 		seen = BadgeRules.decode(value)
 		progress = EmblemRules.decode(player:GetAttribute(EmblemRules.ATTR))
-		nextMap, openMaps = EmblemRules.nextMap(progress)
+		nextMap, openMaps =
+			EmblemRules.nextMap(progress, EmblemRules.decodeOwned(player:GetAttribute(EmblemRules.OWNED_ATTR)))
 		local count = player:GetAttribute(BadgeRules.ATTR.Runs)
 		runs = if type(count) == "number" then count else 0
 	end
 	read()
-	for _, attribute in { BadgeRules.ATTR.Seen, BadgeRules.ATTR.Runs, EmblemRules.ATTR } do
+	for _, attribute in { BadgeRules.ATTR.Seen, BadgeRules.ATTR.Runs, EmblemRules.ATTR, EmblemRules.OWNED_ATTR } do
 		player:GetAttributeChangedSignal(attribute):Connect(read)
 	end
 

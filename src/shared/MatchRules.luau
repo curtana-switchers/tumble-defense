@@ -295,11 +295,7 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 	local challengeOk = raw.challenge == nil or raw.mode == "Survival"
 	-- Only a Survival run plays an Endless leg, on that leg's map.
 	local endlessOk = endless == nil
-		or (
-			raw.mode == "Survival"
-			and raw.challenge == nil
-			and EndlessRules.leg(endless.seed, endless.leg).map == raw.map
-		)
+		or (raw.mode == "Survival" and raw.challenge == nil and EndlessRules.leg(endless, endless.leg).map == raw.map)
 	if not mapOk or not challengeOk or not endlessOk or #raw.party == 0 then
 		return nil
 	end

@@ -7,18 +7,20 @@
 -- through stages 1-10 on one row, so the card keeps a phone's height; hold the stage for its rounds and enemy HP), the size (- and +) beside Friends only, Cancel and
 -- Start (ConfirmBox first when the party isn't full). Every choice goes to the
 -- server as RequestParty, which mirrors the pad's parties in PartyRules.ATTR.Parties. On a Survival pad the
--- leader's map progress (EmblemRules.ATTR) gates it as QueueService does: a map you haven't opened shows what opens
--- it instead of Create Party, and the leader's stages past their highest open one are locked. The tutorial
+-- leader's map progress and bought maps (EmblemRules.ATTR, OWNED_ATTR) gate it as QueueService does: a map you don't
+-- own shows its Cog price and Buy (ConfirmBox, RequestBuyMap; the first-buy tag when discounted) instead of Create
+-- Party, and the leader's stages past their highest open one are locked. The tutorial
 -- map's pad adds Play the Tutorial (solo) under Create Party (RequestParty "Tutorial"). The Weekly Challenge pad
 -- (Mode "Challenge") shows this week's run on top instead of a stage (ChallengeRules.roll): its map and stage with the
 -- time left (hold it for the rest), the loadout everyone plays as form tiles (hold one to read it), its Dares and
 -- whether the player's first win this week still pays the bonus (ChallengeRules.CLAIMED_ATTR). The Endless pad
--- (Mode "Endless") shows what a run is on top (hold it for more), gated like a map by the leader's progress: every map
--- open (EndlessRules.isOpen).
+-- (Mode "Endless") shows what a run is on top (hold it for more), gated like a map by the leader's progress: an owned
+-- map cleared on the last stage (EndlessRules.isOpen).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
+local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
@@ -34,6 +36,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
+local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 
 local COLOR = Ui.COLOR
 local ATTR = PartyRules.ATTR
@@ -116,6 +119,7 @@ end
 function PartyCard.start(hidden: (boolean) -> ())
 	local player = Players.LocalPlayer
 	local remote = Remotes.get("RequestParty")
+	local buyMap = Remotes.get("RequestBuyMap")
 	local gui = Ui.screen("PartyCard", 3)
 	local card = Ui.panel(gui, "Card")
 	card.Active = true
@@ -192,15 +196,15 @@ function PartyCard.start(hidden: (boolean) -> ())
 	-- The highest stage `userId` may lead a party to on this pad (0: closed).
 	local function topFor(userId: number): number
 		local other = Players:GetPlayerByUserId(userId)
+		local progress = EmblemRules.decode(other and other:GetAttribute(EmblemRules.ATTR))
+		local owned = EmblemRules.decodeOwned(other and other:GetAttribute(EmblemRules.OWNED_ATTR))
 		if endlessPad then
-			local progress = EmblemRules.decode(other and other:GetAttribute(EmblemRules.ATTR))
-			return if EndlessRules.isOpen(progress) then #Config.STAGES else 0
+			return if EndlessRules.isOpen(progress, owned) then #Config.STAGES else 0
 		end
 		if not survival or not pad then
 			return #Config.STAGES
 		end
-		local progress = EmblemRules.decode(other and other:GetAttribute(EmblemRules.ATTR))
-		return EmblemRules.maxStage(progress, tostring(pad:GetAttribute("Map")))
+		return EmblemRules.maxStage(progress, owned, tostring(pad:GetAttribute("Map")))
 	end
 
 	-- How many rounds every stage on this pad plays (its map's group, MatchRules.rounds).
@@ -355,7 +359,8 @@ function PartyCard.start(hidden: (boolean) -> ())
 	-- Endless at `y`: what a run is on one line (hold it for the rest). Returns the next y.
 	local function endlessBlock(y: number): number
 		local endless = Config.ENDLESS
-		local heading = Ui.label(body, "Endless", `Every map in turn · {endless.legWaves} waves a map`, "Heading")
+		local heading =
+			Ui.label(body, "Endless", `Your stage {#Config.STAGES} maps · {endless.legWaves} waves a map`, "Heading")
 		heading.Position = UDim2.fromOffset(0, y)
 		heading.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
 		heading.TextColor3 = COLOR.Coin
@@ -365,7 +370,10 @@ function PartyCard.start(hidden: (boolean) -> ())
 				icon = "Wave",
 				title = "Endless",
 				lines = {
-					{ text = "The easy map first, then the others in turn, round and round until the Core falls" },
+					{
+						text = `The leader's owned maps with stage {#Config.STAGES} cleared, easy ones first, round and round until the Core falls`,
+					},
+					{ text = `Each map you clear on stage {#Config.STAGES} joins your runs` },
 					{
 						text = `Each map a stage harder, from stage {endless.firstStage}; past stage {#Config.STAGES}, tougher enemies`,
 					},
@@ -416,12 +424,44 @@ function PartyCard.start(hidden: (boolean) -> ())
 			end)
 			y += Ui.TOUCH + Ui.GAP
 		end
-		if topFor(player.UserId) == 0 then
-			-- A map you haven't opened: what opens it, no Create Party (you may still join).
-			local opener = MapRules.get(EmblemRules.opener(tostring(pad and pad:GetAttribute("Map"))))
+		local map = tostring(pad and pad:GetAttribute("Map"))
+		if survival and topFor(player.UserId) == 0 and MapRules.get(map) then
+			-- A map you don't own: its price and Buy (ConfirmBox), no Create Party (you may still join).
+			local owned = EmblemRules.decodeOwned(player:GetAttribute(EmblemRules.OWNED_ATTR))
+			local price, discounted = EmblemRules.mapPrice(owned, map)
+			local cogs = player:GetAttribute(AccountRules.ATTR.Cogs)
+			local have = if type(cogs) == "number" then cogs else 0
+			local mapTitle = (MapRules.get(map) :: Types.MapInfo).title
+			local tag = if discounted then ` · {UnlockRules.TAG}` else ""
+			local buy = button(
+				"Buy",
+				if have >= price then `Buy · {price} Cogs{tag}` else `Need {price - have} more Cogs{tag}`,
+				if have >= price then COLOR.Good else COLOR.Off,
+				y,
+				0,
+				inner
+			)
+			buy.Activated:Connect(function()
+				if have < price then
+					Ui.toast(`Not enough Cogs · {mapTitle} costs {price}`)
+					return
+				end
+				local first = if discounted then ` ({UnlockRules.TAG}: your first map of this kind)` else ""
+				ConfirmBox.ask({
+					icon = "Cog",
+					title = `Buy {mapTitle}?`,
+					text = `{price} Cogs{first}. It's yours for good: lead parties here, stage 1 up.`,
+					action = "Buy",
+					onConfirm = function()
+						buyMap:FireServer(map)
+					end,
+				})
+			end)
+			return y + Ui.TOUCH
+		elseif topFor(player.UserId) == 0 then
+			-- Closed to you: what opens it, no Create Party (you may still join).
 			local text = if endlessPad
-				then "Open every map to play Endless"
-				elseif opener then `Clear {opener.title} stage 1 to open this map`
+				then `Clear stage {#Config.STAGES} on a map you own to play Endless`
 				else "Not open yet"
 			local lock = Icons.make(body, "Lock", Ui.TOUCH)
 			lock.Position = UDim2.fromOffset(Ui.TOUCH / 2, y + LINE_HEIGHT)
@@ -611,7 +651,24 @@ function PartyCard.start(hidden: (boolean) -> ())
 	local function watchPlayer(other: Player)
 		-- Map progress opens maps and stages (a leader's gates the party).
 		other:GetAttributeChangedSignal(EmblemRules.ATTR):Connect(refresh)
+		other:GetAttributeChangedSignal(EmblemRules.OWNED_ATTR):Connect(refresh)
 		other:GetAttributeChangedSignal(ChallengeRules.CLAIMED_ATTR):Connect(refresh)
+		if other == player then
+			-- The Buy button's price check, and a toast for each map bought.
+			other:GetAttributeChangedSignal(AccountRules.ATTR.Cogs):Connect(refresh)
+			local known = EmblemRules.decodeOwned(other:GetAttribute(EmblemRules.OWNED_ATTR))
+			other:GetAttributeChangedSignal(EmblemRules.OWNED_ATTR):Connect(function()
+				local owned = EmblemRules.decodeOwned(other:GetAttribute(EmblemRules.OWNED_ATTR))
+				for _, id in owned do
+					local info = MapRules.get(id)
+					if info and not table.find(known, id) then
+						Ui.toast(`{info.title} is yours! Create a party to play it`, COLOR.Good)
+						Sounds.play("Unlock")
+					end
+				end
+				known = owned
+			end)
+		end
 	end
 	Players.PlayerAdded:Connect(watchPlayer)
 	for _, other in Players:GetPlayers() do

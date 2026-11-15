@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
+local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
+local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local RewardRules = require(ReplicatedStorage.Shared.RewardRules)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
 
@@ -85,6 +87,8 @@ export type Data = {
 	-- (Config.STAGES; before 0.6 these were Easy/Normal/Hard as 1-3, which are stages 1-3 now); maps with no clear
 	-- left out.
 	maps: { [string]: { cleared: number, solo: number } },
+	-- Campaign maps bought with Cogs (Common.MapProgress, EmblemRules.mapPrice; the free easy map left out), sorted.
+	ownedMaps: { string },
 	-- The tutorial match (TutorialRules, Common.TutorialFlag): 0 = not played (the lobby sends them to it), 1 =
 	-- finished or skipped, 2 = their first match after it is done (the end screen's offer to replay it is used up).
 	tutorial: number,
@@ -96,7 +100,7 @@ export type Data = {
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 7
+ProfileSchema.VERSION = 8
 -- Receipt ids a profile keeps; Roblox only retries a player's few latest unfinished receipts.
 ProfileSchema.RECEIPTS_KEPT = 100
 
@@ -135,6 +139,7 @@ function ProfileSchema.template(): Data
 		season = { id = 0, xp = 0, freePaid = 0, paidPaid = 0, week = 0, progress = {} },
 		rewards = RewardRules.empty(),
 		maps = {},
+		ownedMaps = {},
 		tutorial = 0,
 		codex = {},
 		challengeWeek = 0,
@@ -191,6 +196,24 @@ MIGRATIONS[6] = function(save)
 			table.insert(loadout.traps, id)
 		end
 	end
+end
+
+-- 8: maps bought with Cogs (0.8.2.0, user 2026-11-14): every campaign map the old linear unlocks opened (one with a
+-- clear, or whose map before it in campaign order was cleared on stage Config.EMBLEMS.open) is owned.
+MIGRATIONS[7] = function(save)
+	local maps = if type(save.maps) == "table" then save.maps else {}
+	local function cleared(id: string): number
+		local entry = maps[id]
+		return if type(entry) == "table" and type(entry.cleared) == "number" then entry.cleared else 0
+	end
+	local owned = {}
+	local campaign = MapRules.campaign()
+	for index, info in campaign do
+		if cleared(info.id) > 0 or (index > 1 and cleared(campaign[index - 1].id) >= Config.EMBLEMS.open) then
+			table.insert(owned, info.id)
+		end
+	end
+	save.ownedMaps = EmblemRules.cleanOwned(owned)
 end
 
 -- Brings `save` up to VERSION in place (a save without a version counts as version 1). Returns false, leaving it

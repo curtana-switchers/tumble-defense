@@ -97,7 +97,7 @@ function UnlockMenu.new(gui: ScreenGui): Menu
 		local unlocks, owned, bought = state()
 		cogs.set("Cog", `You have {owned}`)
 		for id, item in items do
-			local price = UnlockRules.price(id, bought)
+			local price = UnlockRules.price(id, bought, unlocks)
 			if table.find(unlocks, id) then
 				item.tile.set(id, { mark = "✓" })
 				item.name.TextTransparency = 0
@@ -105,6 +105,7 @@ function UnlockMenu.new(gui: ScreenGui): Menu
 				local affordable = owned >= price
 				item.tile.set(id, {
 					price = { icon = "Cog", text = tostring(price) },
+					mark = if UnlockRules.isFirstBuy(id, unlocks) then UnlockRules.TAG else nil,
 					faded = not affordable and picked ~= id,
 					rimmed = picked == id,
 				})
@@ -114,7 +115,7 @@ function UnlockMenu.new(gui: ScreenGui): Menu
 		end
 		local problem = if picked then UnlockRules.problem(picked, unlocks, owned, bought) else nil
 		if picked and problem ~= "Owned" then
-			local price = UnlockRules.price(picked, bought)
+			local price = UnlockRules.price(picked, bought, unlocks)
 			unlockButton.Text = if problem == "TooPoor"
 				then `Need {price - owned} more Cogs for {nameOf(picked)}`
 				else `Unlock {nameOf(picked)} · {price} Cogs`
@@ -151,7 +152,7 @@ function UnlockMenu.new(gui: ScreenGui): Menu
 		local unlocks, owned, bought = state()
 		local problem = UnlockRules.problem(id, unlocks, owned, bought)
 		if problem == "TooPoor" then
-			Ui.toast(`Not enough Cogs · need {UnlockRules.price(id, bought)}`)
+			Ui.toast(`Not enough Cogs · need {UnlockRules.price(id, bought, unlocks)}`)
 		elseif problem == nil then
 			request:FireServer(id)
 		end

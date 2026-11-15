@@ -73,10 +73,15 @@ local setup: Types.MatchSetup = { mode = "Survival", map = studioMap, party = ni
 if RunService:IsStudio() and workspace:GetAttribute("TestChallenge") == true then
 	setup.challenge = ChallengeRules.week(os.time())
 end
--- Studio: Workspace TestEndless (a leg number) plays that leg of an Endless run (its map and stage, not TestMap's).
+-- Studio: Workspace TestEndless (a leg number) plays that leg of an Endless run through every campaign map (its map
+-- and stage, not TestMap's).
 local testEndless = workspace:GetAttribute("TestEndless")
 if RunService:IsStudio() and type(testEndless) == "number" and testEndless >= 1 then
-	local run = EndlessRules.new(1)
+	local every = {}
+	for _, info in MapRules.campaign() do
+		table.insert(every, info.id)
+	end
+	local run = EndlessRules.new(1, every)
 	run.leg = math.floor(testEndless)
 	setup.endless = run
 end

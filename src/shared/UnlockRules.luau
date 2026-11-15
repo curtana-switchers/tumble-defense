@@ -40,15 +40,35 @@ function UnlockRules.isLockable(id: string): boolean
 	return table.find(locked, id) ~= nil
 end
 
--- `id`'s price in Cogs for a player who already bought `bought` unlocks (0 for a form that isn't locked).
-function UnlockRules.price(id: string, bought: number): number
+-- The first-buy discount's tag on a tile, pad or button ("-50%", Config.FIRST_BUY).
+UnlockRules.TAG = `-{math.round((1 - Config.FIRST_BUY) * 100)}%`
+
+-- Whether locked form `id` is the first of its kind (weapon or trap) for a player with `unlocks`: they own no locked
+-- form of that kind, so it sells at the first-buy discount (Config.FIRST_BUY; user 2026-11-14).
+function UnlockRules.isFirstBuy(id: string, unlocks: { string }): boolean
+	if not UnlockRules.isLockable(id) then
+		return false
+	end
+	local weapon = Config.WEAPONS[id] ~= nil
+	for _, other in unlocks do
+		if UnlockRules.isLockable(other) and (Config.WEAPONS[other] ~= nil) == weapon then
+			return false
+		end
+	end
+	return true
+end
+
+-- `id`'s price in Cogs for a player who already bought `bought` unlocks and owns `unlocks` (0 for a form that isn't
+-- locked): its base times the scale, at the first-buy discount for the first of its kind.
+function UnlockRules.price(id: string, bought: number, unlocks: { string }): number
 	if not UnlockRules.isLockable(id) then
 		return 0
 	end
 	local stats = Config.WEAPONS[id] or Config.DEFENSES[id]
 	local scales, step = Config.UNLOCK_PRICE.scales, Config.UNLOCK_PRICE.round
 	local scale = scales[math.clamp(bought + 1, 1, #scales)]
-	return math.floor(stats.price * scale / step + 0.5) * step
+	local share = if UnlockRules.isFirstBuy(id, unlocks) then Config.FIRST_BUY else 1
+	return math.floor(stats.price * scale * share / step + 0.5) * step
 end
 
 -- True when the player with `unlocks` may take `id` as a starter pick (it's a starter form or unlocked).
@@ -64,7 +84,7 @@ function UnlockRules.problem(id: string, unlocks: { string }, cogs: number, boug
 	if table.find(unlocks, id) then
 		return "Owned"
 	end
-	if cogs < UnlockRules.price(id, bought) then
+	if cogs < UnlockRules.price(id, bought, unlocks) then
 		return "TooPoor"
 	end
 	return nil

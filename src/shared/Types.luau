@@ -1126,7 +1126,7 @@ export type MatchSetup = {
 	-- map, stage, loadout and Dares come from ChallengeRules.roll(challenge), whatever the other fields say.
 	challenge: number?,
 	-- Survival only: the Endless run this match is a leg of (EndlessRules; nil off Endless). Its map and stage come
-	-- from EndlessRules.leg(endless.seed, endless.leg), whatever the other fields say.
+	-- from EndlessRules.leg(endless, endless.leg), whatever the other fields say.
 	endless: EndlessRun?,
 }
 
@@ -1145,9 +1145,10 @@ export type EndlessCarry = {
 -- An Endless run (EndlessRules), as noted for the server playing leg `leg`: `seed` fixes its route; `waves` and
 -- `score` are what the legs before cleared and scored; `team` whether any leg before had more than one player (the
 -- run then stays off the Solo board); `dares` the team's picked Dares; `carry` each player's, by tostring(userId)
--- (none on leg 1).
+-- (none on leg 1); `maps` the maps its route visits (EndlessRules.maps of its leader when it started).
 export type EndlessRun = {
 	seed: number,
+	maps: { string },
 	leg: number,
 	waves: number,
 	score: number,

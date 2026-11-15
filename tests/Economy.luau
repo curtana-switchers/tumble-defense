@@ -1,6 +1,6 @@
 --!strict
 -- The progression pacing model (0.4.7.1; stages, tiered achievements, Codex and the form goal 0.6.16.0; maps bought
--- with Cogs 0.8.1.0): how many runs a player needs for their first Cog unlock and map, every form, every map,
+-- with Cogs 0.8.1.0; first-buy discounts 0.8.2.0): how many runs a player needs for their first Cog unlock and map, every form, every map,
 -- everything, account levels 10 and 30, the first stage 10 clear and every stage, from the real rules and Config, and
 -- where the Cogs come from and how many by a run. Below level 10 every finished run is one level (AccountRules.gain).
 -- Paste into MCP execute_luau (Server, during a playtest: Edit mode can serve a stale module). Returns markdown, the
@@ -13,6 +13,7 @@ local BossRules = require(Shared.BossRules)
 local CodexRules = require(Shared.CodexRules)
 local Config = require(Shared.Config)
 local DailyRules = require(Shared.DailyRules)
+local EmblemRules = require(Shared.EmblemRules)
 local LevelRules = require(Shared.LevelRules)
 local UnlockRules = require(Shared.UnlockRules)
 local WaveRules = require(Shared.WaveRules)
@@ -46,22 +47,42 @@ for _, id in MAPS do
 		break
 	end
 end
-local function mapPrice(id: string): number
-	return if id == FREE then 0 else Config.MAP_PRICE[GROUP[id]]
+-- Map `id`'s price with `bought` maps already bought (EmblemRules.mapPrice: half for the first of its group).
+local function mapPrice(id: string, bought: { string }): number
+	return if id == FREE then 0 else (EmblemRules.mapPrice(bought, id))
 end
+-- The buying order: the free map, then always the cheapest map left at its price then (list order on a tie).
 do
-	local free = table.remove(MAPS, table.find(MAPS, FREE) :: number)
-	local rank = table.clone(MAPS)
-	table.sort(MAPS, function(a, b)
-		return mapPrice(a) < mapPrice(b) or mapPrice(a) == mapPrice(b) and table.find(rank, a) < table.find(rank, b)
-	end)
-	table.insert(MAPS, 1, free)
+	local rest = table.clone(MAPS)
+	table.remove(rest, table.find(rest, FREE) :: number)
+	local ordered, bought = { FREE }, {}
+	while #rest > 0 do
+		local best = 1
+		for i, id in rest do
+			if mapPrice(id, bought) < mapPrice(rest[best], bought) then
+				best = i
+			end
+		end
+		local id = table.remove(rest, best) :: string
+		table.insert(ordered, id)
+		table.insert(bought, id)
+	end
+	MAPS = ordered
+end
+-- The price of MAPS[index] once the maps before it are bought.
+local function mapCost(index: number): number
+	return mapPrice(MAPS[index], table.move(MAPS, 2, index - 1, 1, {}))
 end
 local mapTotal = 0
-for _, id in MAPS do
-	mapTotal += mapPrice(id)
+for index in MAPS do
+	mapTotal += mapCost(index)
 end
-local formPrice = UnlockRules.price
+-- The price of form `order[index]` once the forms before it are bought (UnlockRules.price: the first weapon and the
+-- first trap at the first-buy discount).
+local order: { string }
+local function formCost(index: number): number
+	return UnlockRules.price(order[index], index - 1, table.move(order, 1, index - 1, 1, {}))
+end
 
 -- A solo run's waves, kills, Elites and bosses on `map` at `stage` (cached).
 local runCache: { [string]: { number } } = {}
@@ -85,13 +106,13 @@ local function runOf(map: string, stage: number): (number, number, number, numbe
 end
 
 -- Every locked form is bought cheapest first, each priced by how many came before (no level picks: 0.7.8.0).
-local order = table.clone(UnlockRules.LOCKED)
+order = table.clone(UnlockRules.LOCKED)
 table.sort(order, function(a, b)
-	return formPrice(a, 0) < formPrice(b, 0)
+	return UnlockRules.price(a, 0, UnlockRules.LOCKED) < UnlockRules.price(b, 0, UnlockRules.LOCKED)
 end)
 local total = 0
-for owned, id in order do
-	total += formPrice(id, owned - 1)
+for index in order do
+	total += formCost(index)
 end
 local poolCogs, poolXp = 0, 0
 for _, goal in Config.DAILY_GOALS do
@@ -111,7 +132,7 @@ local out = {
 	`- The day's pool goals (about {math.round(poolCogs)} Cogs) take {GOAL_RUNS} runs; the form goal ({Config.DAILY.formGoal.cogs} Cogs) is met by the day's first win; the streak is never broken`,
 	`- Codex: the {enemyEntries + statusEntries} enemies and statuses found over the first {CODEX_RUNS} runs, a form ({formEntries} in all) each time one is picked or bought`,
 	"- Achievements from wins, waves, kills, Elites, bosses, stages (top, top solo, all), Cog unlocks and account level; not flawless wins, pits, slams, juggles, reactions, mastered forms or stars",
-	`- No level picks; forms ({#order}, {total} Cogs, cheapest first) and maps ({#MAPS - 1} bought, {mapTotal} Cogs, cheapest first: {MAPS[1]} free), {total + mapTotal} Cogs in all, bought as soon as affordable. Forms first: the cheaper of the next form and map; maps first: forms only with the Cogs above the next map's price`,
+	`- No level picks; forms ({#order}, {total} Cogs, cheapest first, the first weapon and trap at the first-buy discount) and maps ({#MAPS - 1} bought, {mapTotal} Cogs, cheapest at the time first, the first of each group discounted: {MAPS[1]} free), {total + mapTotal} Cogs in all, bought as soon as affordable. Forms first: the cheaper of the next form and map; maps first: forms only with the Cogs above the next map's price`,
 	"",
 	"| Runs a day | Win rate | Buys | First unlock | First map | Every form | Every map | Everything | Account 10 | Account 30 | Stage 10 | Every stage |",
 	"|---|---|---|---|---|---|---|---|---|---|---|---|",
@@ -217,8 +238,8 @@ for _, scenario in SIMS do
 			counters.level = AccountRules.level(xp)
 			-- Buy forms and maps by the scenario's order (ORDERS) while anything is affordable.
 			while true do
-				local form = if bought < #order then formPrice(order[bought + 1], bought) else math.huge
-				local map = if mapsOwned < #MAPS then mapPrice(MAPS[mapsOwned + 1]) else math.huge
+				local form = if bought < #order then formCost(bought + 1) else math.huge
+				local map = if mapsOwned < #MAPS then mapCost(mapsOwned + 1) else math.huge
 				local takeForm
 				if scenario.buys == "Maps" then
 					if cogs >= map then

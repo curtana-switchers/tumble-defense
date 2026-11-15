@@ -5,10 +5,12 @@
 -- is their emblem: `cleared` is its level (`tier`, one per stage), `solo` its crown's. A level is drawn as a shield
 -- in its `metal` (bronze for stages 1-3, silver 4-6, gold 7-9) with `swords` pieces (1 the shield alone, 2 an
 -- upright sword behind it, 3 two crossed swords), and the last stage adds a laurel wreath and a gem (`laurel`). The
--- first campaign map is open; a stage 1 clear opens the next map, and a map opens on stage 1, each clear opening the
+-- first easy map is free and the others are bought with Cogs (`mapPrice`, user 2026-11-14) in any order: a player's
+-- bought maps (`owned`) are a list apart from their progress. An owned map opens on stage 1, each clear opening the
 -- next stage. Test maps are always open with every stage and earn nothing, but for the tutorial's (TUTORIAL): winning
--- the tutorial earns its stage 1 emblem and crown once. The server (Common.MapProgress) saves it
--- in the profile's `maps` and mirrors it to the player attribute ATTR (`encode`).
+-- the tutorial earns its stage 1 emblem and crown once. The server (Common.MapProgress) saves progress in the
+-- profile's `maps` and bought maps in `ownedMaps`, mirrored to the player attributes ATTR (`encode`) and OWNED_ATTR
+-- (`encodeOwned`).
 local Config = require(script.Parent.Config)
 local MapRules = require(script.Parent.MapRules)
 
@@ -20,6 +22,7 @@ export type Piece = { kind: "Tier" | "Crown", level: number }
 local EmblemRules = {}
 
 EmblemRules.ATTR = "MapProgress"
+EmblemRules.OWNED_ATTR = "MapsOwned"
 -- The tutorial's map (Tinker's Keep, a test map otherwise: user 2026-11-14) and the one stage its win stands for:
 -- progress may hold its entry (the tutorial's emblem, earned once by winning it), outside the campaign's unlock order
 -- and totals.
@@ -86,38 +89,87 @@ function EmblemRules.wonTutorial(progress: Progress): boolean
 	return EmblemRules.entry(progress, EmblemRules.TUTORIAL).cleared >= EmblemRules.TUTORIAL_STAGE
 end
 
--- Whether `progress` opens `map`: a test map, the first campaign map, one whose previous map was cleared on stage
--- Config.EMBLEMS.open or higher, or one already cleared (it stays open when a new map joins the order before it, as
--- Millbrook Farm did in 0.6.9.0).
-function EmblemRules.isOpen(progress: Progress, map: string): boolean
+-- The free campaign map (the first easy one, Config.SURVIVAL_MAPS order), or nil when there is none.
+function EmblemRules.free(): string?
+	for _, info in MapRules.campaign() do
+		if info.group == "Easy" then
+			return info.id
+		end
+	end
+	return nil
+end
+
+-- Whether a player owning the bought maps `owned` has `map` open: a test map, the free map, or one they bought.
+-- A clear doesn't open a map (a party member clears the leader's map without owning it).
+function EmblemRules.isOpen(owned: { string }, map: string): boolean
 	local info = MapRules.get(map)
 	if not info then
 		return false
 	end
-	if info.test then
-		return true
-	end
-	local index = campaignIndex(map) :: number
-	if index == 1 or EmblemRules.entry(progress, map).cleared > 0 then
-		return true
-	end
-	local previous = MapRules.campaign()[index - 1]
-	return EmblemRules.entry(progress, previous.id).cleared >= Config.EMBLEMS.open
+	return info.test or map == EmblemRules.free() or table.find(owned, map) ~= nil
 end
 
--- The campaign map whose clear opens `map` (nil for the first, a test map or an unknown one).
-function EmblemRules.opener(map: string): string?
-	local index = campaignIndex(map)
-	return if index and index > 1 then MapRules.campaign()[index - 1].id else nil
+-- Whether `owned` holds a bought map of `map`'s group (the free map doesn't count): the group's first-buy discount is
+-- used up.
+local function boughtInGroup(owned: { string }, map: string): boolean
+	local info = MapRules.get(map)
+	for _, id in owned do
+		local other = MapRules.get(id)
+		if other and info and other.group == info.group and id ~= EmblemRules.free() then
+			return true
+		end
+	end
+	return false
+end
+
+-- What buying campaign map `map` costs a player owning `owned` (Config.MAP_PRICE, its group's; Config.FIRST_BUY of
+-- it for their first map bought in that group), and whether that discount applies. 0 for a map they can't buy
+-- (open, a test map, unknown).
+function EmblemRules.mapPrice(owned: { string }, map: string): (number, boolean)
+	local info = MapRules.get(map)
+	if not info or info.test or EmblemRules.isOpen(owned, map) then
+		return 0, false
+	end
+	local price = Config.MAP_PRICE[info.group]
+	if boughtInGroup(owned, map) then
+		return price, false
+	end
+	local step = Config.UNLOCK_PRICE.round
+	return math.floor(price * Config.FIRST_BUY / step + 0.5) * step, true
+end
+
+-- `owned` cleaned: campaign maps that can be bought (not the free one), each once, sorted.
+function EmblemRules.cleanOwned(owned: unknown): { string }
+	local result: { string } = {}
+	if type(owned) ~= "table" then
+		return result
+	end
+	for _, id in owned :: { any } do
+		local info = MapRules.get(id)
+		if info and not info.test and id ~= EmblemRules.free() and not table.find(result, id) then
+			table.insert(result, id)
+		end
+	end
+	table.sort(result)
+	return result
+end
+
+-- The OWNED_ATTR value: the bought map ids, sorted, joined by ",".
+function EmblemRules.encodeOwned(owned: { string }): string
+	return table.concat(EmblemRules.cleanOwned(owned), ",")
+end
+
+function EmblemRules.decodeOwned(text: unknown): { string }
+	return EmblemRules.cleanOwned(if type(text) == "string" then text:split(",") else nil)
 end
 
 -- The lobby's next map (LobbyGuide): the first open campaign map with no clear (nil when every open one has one),
 -- and how many campaign maps are open.
-function EmblemRules.nextMap(progress: Progress): (string?, number)
+function EmblemRules.nextMap(progress: Progress, owned: { string }): (string?, number)
 	local next: string? = nil
 	local open = 0
 	for _, info in MapRules.campaign() do
-		if EmblemRules.isOpen(progress, info.id) then
+		if EmblemRules.isOpen(owned, info.id) then
 			open += 1
 			if not next and EmblemRules.entry(progress, info.id).cleared == 0 then
 				next = info.id
@@ -127,10 +179,10 @@ function EmblemRules.nextMap(progress: Progress): (string?, number)
 	return next, open
 end
 
--- The highest stage `progress` lets a party on `map` pick: 0 when the map is closed, every one on a test map, else the
--- one after the highest cleared.
-function EmblemRules.maxStage(progress: Progress, map: string): number
-	if not EmblemRules.isOpen(progress, map) then
+-- The highest stage `progress` and `owned` let a party on `map` pick: 0 when the map is closed, every one on a test
+-- map, else the one after the highest cleared.
+function EmblemRules.maxStage(progress: Progress, owned: { string }, map: string): number
+	if not EmblemRules.isOpen(owned, map) then
 		return 0
 	end
 	local info = MapRules.get(map) :: any
@@ -138,13 +190,6 @@ function EmblemRules.maxStage(progress: Progress, map: string): number
 		return #Config.STAGES
 	end
 	return math.min(EmblemRules.entry(progress, map).cleared + 1, #Config.STAGES)
-end
-
--- Whether `progress` opens Endless on `map` (ROADMAP M6, a placeholder until the Endless pad): a campaign map cleared
--- on the last stage.
-function EmblemRules.endlessOpen(progress: Progress, map: string): boolean
-	local info = MapRules.get(map)
-	return info ~= nil and not info.test and EmblemRules.entry(progress, map).cleared >= #Config.STAGES
 end
 
 -- The highest stage `map` can hold in progress: every stage on a campaign map, TUTORIAL_STAGE on the tutorial's,

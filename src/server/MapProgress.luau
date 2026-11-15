@@ -1,42 +1,68 @@
 --!strict
--- Each player's map progress (EmblemRules) from their profile (Profiles, `maps`): mirrored to clients in the
--- player attribute EmblemRules.ATTR when the profile loads and after each `earn`. The lobby's QueueService reads a
--- party leader's `of` to gate maps and stages; the match's ProgressService calls `earn` for every player in
--- a won run and pays the new pieces' Cogs with the run's.
--- Studio: ServerStorage.DebugMapProgress (player, map, cleared, solo) sets that map's entry (0, 0 clears it).
+-- Each player's map progress (EmblemRules) and bought maps from their profile (Profiles, `maps` and `ownedMaps`):
+-- mirrored to clients in the player attributes EmblemRules.ATTR and OWNED_ATTR when the profile loads, after each
+-- `earn` and each buy. The lobby's QueueService reads a party leader's `of` and `owned` to gate maps and stages, and
+-- in the lobby (`start(true)`) RequestBuyMap buys a map with Cogs (EmblemRules.mapPrice, AccountLevel.spendCogs);
+-- the match's ProgressService calls `earn` for every player in a won run and pays the new pieces' Cogs with the run's.
+-- Studio: ServerStorage.DebugMapProgress (player, map, cleared, solo) sets that map's entry (0, 0 clears it), and
+-- ServerStorage.DebugMapsOwned (player, "id,id") sets the bought maps.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
+local AccountLevel = require(script.Parent.AccountLevel)
 local Analytics = require(script.Parent.Analytics)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local Profiles = require(script.Parent.Profiles)
 local ProfileSchema = require(script.Parent.ProfileSchema)
+local RemoteService = require(script.Parent.RemoteService)
+local Validate = require(ReplicatedStorage.Shared.Validate)
 
 local MapProgress = {}
 
 local function mirror(player: Player, data: ProfileSchema.Data)
 	player:SetAttribute(EmblemRules.ATTR, EmblemRules.encode(EmblemRules.clean(data.maps)))
+	player:SetAttribute(EmblemRules.OWNED_ATTR, EmblemRules.encodeOwned(data.ownedMaps))
 end
 
--- Cleans `data`'s saved progress (EmblemRules.clean), but a map this server doesn't know keeps its entry as saved:
--- after an update that adds a map, servers of the old build run for a while yet, and loading a profile on one must
--- not cost the player that map's progress (and pay its bonuses again later).
+-- Whether `id` may be a map of a newer build: kept as saved, since after an update that adds a map, servers of the old
+-- build run for a while yet, and loading a profile on one must not cost the player that map (its progress, bonuses
+-- or price).
+local function newerMap(id: unknown): boolean
+	return type(id) == "string" and #id <= 64 and MapRules.get(id) == nil
+end
+
+-- Cleans `data`'s saved progress (EmblemRules.clean) and bought maps (EmblemRules.cleanOwned), but a map this server
+-- doesn't know keeps what was saved for it (newerMap).
 local function tidy(data: ProfileSchema.Data)
 	local cleaned = EmblemRules.clean(data.maps)
 	for map, entry in data.maps :: { [any]: any } do
-		if type(map) == "string" and #map <= 64 and MapRules.get(map) == nil and type(entry) == "table" then
+		if newerMap(map) and type(entry) == "table" then
 			cleaned[map] = entry
 		end
 	end
 	data.maps = cleaned
+	local owned = EmblemRules.cleanOwned(data.ownedMaps)
+	local saved: { any } = if type(data.ownedMaps) == "table" then data.ownedMaps else {}
+	for _, id in saved do
+		if newerMap(id) and not table.find(owned, id) then
+			table.insert(owned, id)
+		end
+	end
+	data.ownedMaps = owned
 end
 
 -- `player`'s map progress (a copy), or nil while their profile isn't loaded.
 function MapProgress.of(player: Player): EmblemRules.Progress?
 	local data = Profiles.get(player)
 	return data and EmblemRules.clean(data.maps)
+end
+
+-- `player`'s bought maps (a copy, known maps only), or nil while their profile isn't loaded.
+function MapProgress.owned(player: Player): { string }?
+	local data = Profiles.get(player)
+	return data and EmblemRules.cleanOwned(data.ownedMaps)
 end
 
 -- Records `player`'s clear of `map` on stage `stage`, `solo` when they played it alone, and returns the new emblem
@@ -56,12 +82,39 @@ function MapProgress.earn(player: Player, map: string, stage: number, solo: bool
 	return pieces
 end
 
--- Call once per place, after Profiles.start.
-function MapProgress.start()
+-- Buys campaign map `map` for `player` at its price (EmblemRules.mapPrice). Returns true when it did.
+function MapProgress.buy(player: Player, map: string): boolean
+	local data = Profiles.get(player)
+	if not data then
+		return false
+	end
+	local owned = EmblemRules.cleanOwned(data.ownedMaps)
+	local price = EmblemRules.mapPrice(owned, map)
+	if price <= 0 or data.cogs < price or not AccountLevel.spendCogs(player, price, `Map:{map}`) then
+		return false
+	end
+	table.insert(data.ownedMaps, map)
+	tidy(data)
+	mirror(player, data)
+	Analytics.event(player, "MapBought", #EmblemRules.cleanOwned(data.ownedMaps), { map })
+	return true
+end
+
+-- Call once per place, after Profiles.start. `lobby`: listen for RequestBuyMap (the pads are in the lobby).
+function MapProgress.start(lobby: boolean?)
 	Profiles.onLoaded(function(player, data)
 		tidy(data)
 		mirror(player, data)
 	end)
+	if lobby then
+		local ids = {}
+		for _, info in MapRules.campaign() do
+			table.insert(ids, info.id)
+		end
+		RemoteService.listen("RequestBuyMap", { Validate.oneOf(ids) }, function(player, map)
+			MapProgress.buy(player, map :: string)
+		end)
+	end
 	if RunService:IsStudio() then
 		local debug = Instance.new("BindableEvent")
 		debug.Name = "DebugMapProgress"
@@ -78,6 +131,21 @@ function MapProgress.start()
 			mirror(player, data)
 		end)
 		debug.Parent = ServerStorage
+		local debugOwned = Instance.new("BindableEvent")
+		debugOwned.Name = "DebugMapsOwned"
+		debugOwned.Event:Connect(function(player: unknown, ids: unknown)
+			if typeof(player) ~= "Instance" or not player:IsA("Player") or type(ids) ~= "string" then
+				return
+			end
+			local data = Profiles.get(player)
+			if not data then
+				return
+			end
+			data.ownedMaps = ids:split(",")
+			tidy(data)
+			mirror(player, data)
+		end)
+		debugOwned.Parent = ServerStorage
 	end
 end
 

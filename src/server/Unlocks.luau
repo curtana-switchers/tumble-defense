@@ -75,7 +75,7 @@ function Unlocks.unlock(player: Player, id: string): boolean
 	if not data or UnlockRules.problem(id, data.unlocks, data.cogs, data.bought) then
 		return false
 	end
-	if not AccountLevel.spendCogs(player, UnlockRules.price(id, data.bought), `Unlock:{id}`) then
+	if not AccountLevel.spendCogs(player, UnlockRules.price(id, data.bought, data.unlocks), `Unlock:{id}`) then
 		return false
 	end
 	own(player, data, id)

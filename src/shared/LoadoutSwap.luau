@@ -168,7 +168,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		return TutorialRules.staged(player:GetAttributes())
 	end
 	local function priceOf(id: string): number
-		return staged()[id] or UnlockRules.price(id, bought())
+		return staged()[id] or UnlockRules.price(id, bought(), unlocks())
 	end
 	local function owned(id: string): boolean
 		local weapons, traps = LoadoutRules.pool(every(), unlocks())
@@ -586,6 +586,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 					locked = true,
 					level = false,
 					price = { icon = "Cog", text = tostring(priceOf(id)) },
+					mark = if not staged()[id] and UnlockRules.isFirstBuy(id, unlocks()) then UnlockRules.TAG else nil,
 				})
 				entry.name.TextTransparency = 0.45
 				continue

@@ -2,7 +2,8 @@
 -- Shows a lobby QueuePad's parties (PartyRules.ATTR.Parties) as the Note on its sign (`<pad name>Sign` beside it,
 -- a LobbySign; set locally), and on its hanging sign (`<pad name>SignHang`) if it has one. On a campaign map's pad
 -- both signs also show the local player's emblem for it (EmblemRules, the sign's Emblem attribute: dull until the
--- first clear), or a lock and what opens the map while it's closed to them. The tutorial map's pad (a test map's)
+-- first clear), or a lock and the map's Cog price (EmblemRules.mapPrice, with the first-buy tag) while they don't own
+-- it. The tutorial map's pad (a test map's)
 -- shows its emblem too (EmblemRules.TUTORIAL: earned by winning the tutorial).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
+local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 
 return function(pad: Instance): () -> ()
 	local parent = pad.Parent
@@ -33,13 +35,14 @@ return function(pad: Instance): () -> ()
 		local emblem: string? = nil
 		if emblemPad then
 			local progress = EmblemRules.decode(player:GetAttribute(EmblemRules.ATTR))
-			if EmblemRules.isOpen(progress, map :: string) then
+			local owned = EmblemRules.decodeOwned(player:GetAttribute(EmblemRules.OWNED_ATTR))
+			if EmblemRules.isOpen(owned, map :: string) then
 				local entry = EmblemRules.entry(progress, map :: string)
 				emblem = `{EmblemRules.tier(entry.cleared)}:{EmblemRules.tier(entry.solo)}`
 			else
 				emblem = "Lock"
-				local opener = MapRules.get(EmblemRules.opener(map :: string))
-				note = if opener then `Clear {opener.title} to open` else "Locked"
+				local price, discounted = EmblemRules.mapPrice(owned, map :: string)
+				note = `Buy · {price} Cogs{if discounted then ` · {UnlockRules.TAG}` else ""}`
 			end
 		end
 		if #parties > 0 then
@@ -60,9 +63,11 @@ return function(pad: Instance): () -> ()
 	refresh()
 	local connection = pad:GetAttributeChangedSignal(PartyRules.ATTR.Parties):Connect(refresh)
 	local progressConnection = player:GetAttributeChangedSignal(EmblemRules.ATTR):Connect(refresh)
+	local ownedConnection = player:GetAttributeChangedSignal(EmblemRules.OWNED_ATTR):Connect(refresh)
 
 	return function()
 		connection:Disconnect()
 		progressConnection:Disconnect()
+		ownedConnection:Disconnect()
 	end
 end

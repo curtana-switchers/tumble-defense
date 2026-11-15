@@ -28,6 +28,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestUseGood = { perSecond = 3, burst = 5 },
 	RequestPickPerk = { perSecond = 2, burst = 3 },
 	RequestUnlockForm = { perSecond = 1, burst = 3 },
+	RequestBuyMap = { perSecond = 1, burst = 3 },
 	RequestBuyUnlock = { perSecond = 1, burst = 3 },
 	RequestEquipTitle = { perSecond = 2, burst = 4 },
 	RequestLifetimeStats = { perSecond = 1, burst = 3 },
@@ -353,8 +354,9 @@ for _, info in STAGES do
 end
 Config.STAGES = table.freeze(STAGES)
 Config.DEFAULT_STAGE = 1
--- Map progress (DESIGN: Maps and progression; EmblemRules, Common.MapProgress): clearing stage `open` opens the next
--- campaign map; a map opens on stage 1, and each clear opens the next stage. Each stage cleared is an emblem level
+-- Map progress (DESIGN: Maps and progression; EmblemRules, Common.MapProgress): an owned map (the first easy one
+-- free, the rest bought: MAP_PRICE) opens on stage 1, and each clear opens the next stage. `open`: the stage clear
+-- that opened the next map before 0.8.2.0 (ProfileSchema's migration 7 turns those opens into owned maps). Each stage cleared is an emblem level
 -- (EmblemRules: bronze 1-3, silver 4-6, gold 7-9, laurel 10; user 2026-11-12). The first clear of each stage pays
 -- `bonus[stage]` Cogs, and the first solo clear (the crown) `crown[stage]` (user 2026-11-06). Kept by the 0.6.16.0
 -- economy rerun (tests/Economy.luau).
@@ -383,7 +385,9 @@ Config.CHALLENGE = table.freeze({
 -- loop. Leg 1 plays stage `firstStage`, each leg `stageStep` more up to the last stage; past it each leg multiplies
 -- enemy HP by `overHp` more. Leg 1 starts each player on `startCoins` (in place of START_COINS: the leg skips its
 -- stage's early waves), and later legs add `legCoins` on arrival. No Second Chance (the boards stay fair). Ranked by
--- waves cleared on all-time solo and team boards. Opens once every campaign map is open. Provisional.
+-- waves cleared on all-time solo and team boards. Its own progression (user 2026-11-14): a run visits only the maps
+-- its leader owns and has cleared on the last stage (EndlessRules.maps), so it opens with the first such map and grows
+-- with each one after. Provisional.
 Config.ENDLESS = table.freeze({
 	legWaves = 8,
 	firstStage = 2,
@@ -4455,15 +4459,20 @@ Config.LEADERBOARD = table.freeze({ size = 10, refresh = 120 })
 -- times a scale that grows with the unlocks the player already has (user 2026-11-03: quick first unlocks, then a
 -- longer chase): `scales[n + 1]` with n owned (the last one past the list), rounded to the nearest `round`.
 -- 0.8.1.0 (user 2026-11-14): with MAP_PRICE, owning every form and map takes about 300 runs, the top achievement
--- tiers' length (tests/Economy.luau). Provisional.
+-- tiers' length (tests/Economy.luau). 0.8.2.0: the first-buy discounts (FIRST_BUY) cut about 13,000 Cogs, so the late
+-- scales rose (unlocks 10-19 x6, 20 on x7, were x5) to keep everything at 245-348 runs (was 236-337). Provisional.
 Config.UNLOCK_PRICE = table.freeze({
-	scales = table.freeze({ 2, 2, 2, 3, 3, 4, 4, 5, 5 }) :: { number },
+	scales = table.freeze({ 2, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7 }) :: { number },
 	round = 50,
 })
 -- Map prices in Cogs, one per MAP_GROUPS group (user 2026-11-14, DESIGN: Maps and progression): every campaign map
 -- but the first easy one (SURVIVAL_MAPS order), which is free, is bought at its group's price, in any order. A
 -- player saving for one affords a normal map after about 15-18 runs. Provisional, with UNLOCK_PRICE.
 Config.MAP_PRICE = table.freeze({ Easy = 5000, Normal = 10000, Hard = 15000 }) :: { [Types.MapGroup]: number }
+-- First-buy discounts (user 2026-11-14), worked out from what the player owns (no saved data): the first map bought
+-- in each group (EmblemRules.mapPrice; the free easy map doesn't count) and the first weapon and the first trap
+-- bought with Cogs (UnlockRules.price) cost `FIRST_BUY` of their price, rounded to UNLOCK_PRICE.round.
+Config.FIRST_BUY = 0.5
 -- Holding the repair or upgrade key (or a card's button) while sweeping over defenses (BuildController). `access`:
 -- "Free" for everyone, "Off" for no one; DefenseService.holdAccess is the one place a future product or pass plugs
 -- in. `delay` seconds before a held key starts acting, `gap` between two defenses swept over, `sameGap` between two

@@ -105,10 +105,10 @@ local INFO: { [string]: Info } = {
 	Emote = { name = "Emotes", text = "Your emote wheel: wave, cheer, dance and more" },
 	Calendar = { name = "Daily", text = "Today's goals and your login streak" },
 	Season = { name = "Season", text = "The season pass: tiers of rewards, free and paid, and this week's goals" },
-	Map = { name = "Maps", text = "The Survival maps: clear stage 1 of one to open the next" },
+	Map = { name = "Maps", text = "The Survival maps: the first is free, buy the others with Cogs at their pads" },
 	EmblemBronze = {
 		name = "Bronze emblem",
-		text = "Stages 1-3 cleared: a shield, then a sword, then two crossed swords. Stage 1 opens the next map",
+		text = "Stages 1-3 cleared: a shield, then a sword, then two crossed swords",
 	},
 	EmblemSilver = { name = "Silver emblem", text = "Stages 4-6 cleared: shield, sword, crossed swords" },
 	EmblemGold = { name = "Gold emblem", text = "Stages 7-9 cleared: shield, sword, crossed swords" },
