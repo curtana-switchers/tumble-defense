@@ -42,6 +42,7 @@ export type Kind =
 	| "Pass"
 	| "Chart"
 	| "Loadout"
+	| "Weapon"
 	| "Dice"
 	| "Map"
 	-- Map emblems (EmblemRules; Icons.paintEmblem draws any tier and crown).
@@ -1374,6 +1375,16 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			s(0.44, 0.8, 0.09, 0.17, COLOR.Brass, 0.4, 30),
 		},
 		details = { s(0.36, 0.52, 0.08, 0.42, COLOR.Coin), s(0.36, 0.44, 0.28, 0.08, COLOR.Coin) },
+	},
+	-- An upright steel sword with a brass guard and pommel (weapons: the loadout's Weapons subtab).
+	Weapon = {
+		filled = {
+			s(0.5, 0.38, 0.15, 0.64, STEEL, 0.5),
+			s(0.5, 0.71, 0.5, 0.1, COLOR.Coin, 0.5),
+			s(0.5, 0.83, 0.1, 0.16, PLANK, 0.3),
+			circle(0.5, 0.93, 0.13, COLOR.BrassDark),
+		},
+		details = { s(0.5, 0.4, 0.04, 0.48, WHITE, 0.5) },
 	},
 	-- Shop goods (Config.GOODS). Potions: a corked bottle of a coloured brew with a mark on it.
 	-- A round red flask with a cream cross (Healing Draught).

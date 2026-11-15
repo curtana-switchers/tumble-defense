@@ -3,7 +3,9 @@
 -- (LoadoutMenu) and the shop's Loadout tab (match ShopMenu), over their loadout bar (LoadoutBar). Its top row holds
 -- the subtabs, TRAPS, WEAPONS and, where forms can be unlocked (`Options.onLocked`, `sellsUnlocks`), DEALS (a clock: today's deals,
 -- UnlockRules.deals, gold while one is still to buy; its line counts down to the next ones), and a line saying what
--- to do; under it the subtab's forms as square pictures
+-- to do; the match shop moves the subtabs into its header as icons (`placeKinds`: a jaw trap, a sword, the clock with
+-- a dot while a deal is still to buy) and shows the line itself (`hint`). Under them the subtab's forms as square
+-- pictures
 -- (FormTile) over their names in a list that scrolls, with a "more" hint while there is more below. The player's
 -- pool (starter forms plus their unlocks, UnlockRules.ATTR.Unlocks) comes first, a form already in a slot badged
 -- with that slot's number; then the locked forms, greyed out under a lock with their Cog price (UnlockRules.price),
@@ -63,8 +65,14 @@ export type Options = {
 export type Kind = "Traps" | "Weapons" | "Deals"
 
 export type Swap = {
-	-- Places the subtab row and grid at `x`, `y` in the owner, `width` by `height` panel pixels.
+	-- Places the subtab row and grid at `x`, `y` in the owner, `width` by `height` panel pixels (the grid alone once
+	-- the subtabs are in the header).
 	place: (x: number, y: number, width: number, height: number) -> (),
+	-- Moves the subtabs into the owner's header for good, as icon buttons Ui.TOUCH square in a row from `x`, `y`;
+	-- the owner then shows `hint` itself.
+	placeKinds: (x: number, y: number) -> (),
+	-- What to do now (a drag, a picked slot, the deals' countdown).
+	hint: () -> string,
 	-- Hears a tap on slot `slot` (LoadoutBar.WEAPON for the weapon).
 	onSlot: (slot: number) -> (),
 	-- Paints the grid for this frame; returns the bar's state (its status: what a swap costs).
@@ -89,6 +97,8 @@ local NAME_HEIGHT = 18
 local ROW_HEIGHT = 34
 local TAB_WIDTH = 112
 local MORE_HEIGHT = 20
+-- Fewer rows than this in view: tiles are sized to show whole rows.
+local WHOLE_ROWS = 3
 -- Room for the badges hanging over a tile's edges.
 local INSET = 4
 local NUDGE = 60
@@ -103,8 +113,18 @@ local HOLD_SLOP = 6
 local HOLD_POP = 1.12
 
 local KINDS: { Kind } = { "Traps" :: Kind, "Weapons" :: Kind, "Deals" :: Kind }
--- The clock on the DEALS subtab.
+-- The subtabs' icons: alone in the header (`placeKinds`, KIND_ICON big); in the row of words, only DEALS's clock,
+-- DEAL_ICON big, left of the word.
+local KIND_ICONS: { [string]: Icons.Kind } = { Traps = "Trap", Weapons = "Weapon", Deals = "Clock" }
+local KIND_TIPS: { [string]: { string } } = {
+	Traps = { "Traps", "Your traps and the ones to unlock" },
+	Weapons = { "Weapons", "Your weapons and the ones to unlock" },
+	Deals = { "Deals", "Today's discounts on unlocks" },
+}
+local KIND_ICON = 34
 local DEAL_ICON = 22
+-- Ui.button's own left padding.
+local BUTTON_INSET = 6
 -- The Starter Pack banner's height and its gift icon.
 local BANNER_HEIGHT = Ui.TOUCH
 local BANNER_ICON = 30
@@ -150,6 +170,9 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	hint.TextXAlignment = Enum.TextXAlignment.Left
 	hint.TextColor3 = COLOR.Brass
 	local kindButtons: { [string]: TextButton } = {}
+	local kindIcons: { [string]: Frame } = {}
+	-- Whether the subtabs are icons in the owner's header (`placeKinds`) rather than a row of words over the grid.
+	local inHeader = false
 
 	-- The subtab shown, the slot picked by a tap (nil: none) and how far the grid's laid out.
 	local kind: Kind = "Traps"
@@ -465,15 +488,19 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 
 	for _, which in KINDS do
 		local button = Ui.button(owner, `{which}Kind`, string.upper(which))
-		if which == "Deals" then
-			-- The clock left of the word: padding shifts the text, the icon sits back in the gap.
-			local padding = Instance.new("UIPadding")
-			padding.PaddingLeft = UDim.new(0, DEAL_ICON + 4)
-			padding.Parent = button
-			local clock = Icons.make(button, "Clock", DEAL_ICON)
-			clock.AnchorPoint = Vector2.new(0, 0.5)
-			clock.Position = UDim2.new(0, -DEAL_ICON - 2, 0.5, 0)
-		end
+		local this: string = which
+		local icon = Icons.make(button, KIND_ICONS[this], KIND_ICON)
+		icon.Visible = false
+		kindIcons[which] = icon
+		-- Held or hovered: which forms it shows (its icon alone in the header).
+		local tip: IconTips.Tip = {
+			icon = KIND_ICONS[this],
+			title = KIND_TIPS[this][1],
+			lines = { { text = KIND_TIPS[this][2] } },
+		}
+		IconTips.hold(button, function()
+			return tip
+		end, true)
 		button.Activated:Connect(function()
 			if picked ~= nil and kindOf(picked) ~= which then
 				picked = nil
@@ -482,6 +509,24 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		end)
 		kindButtons[which] = button
 	end
+	-- In the header, a dot on DEALS while one is still to buy (the word turns gold in the row).
+	local dealDot = Ui.dot(kindButtons.Deals)
+	-- Words in a row, or icons alone in the header.
+	local function styleKinds()
+		for which, button in kindButtons do
+			local icon = kindIcons[which]
+			local padding = button:FindFirstChildOfClass("UIPadding") :: UIPadding
+			local clock = which == "Deals" and not inHeader
+			button.Text = if inHeader then "" else string.upper(which)
+			icon.Visible = inHeader or clock
+			-- The clock left of the word: the padding shifts the word, the clock sits back in the gap.
+			padding.PaddingLeft = UDim.new(0, if clock then BUTTON_INSET + DEAL_ICON + 4 else BUTTON_INSET)
+			icon.Size = UDim2.fromOffset(if clock then DEAL_ICON else KIND_ICON, if clock then DEAL_ICON else KIND_ICON)
+			icon.AnchorPoint = if clock then Vector2.new(0, 0.5) else Vector2.new(0.5, 0.5)
+			icon.Position = if clock then UDim2.new(0, -DEAL_ICON - 2, 0.5, 0) else UDim2.fromScale(0.5, 0.5)
+		end
+	end
+	styleKinds()
 
 	-- The Starter Pack banner (in the list, laid out by `layout`), its words and price.
 	local banner = Ui.button(list, "StarterBanner", "", "Small")
@@ -578,8 +623,16 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		local inner = width - 2 * Ui.PAD
 		local columns = math.max(1, math.floor((inner + Ui.GAP) / (TILE_MIN + 2 * INSET + Ui.GAP)))
 		local each = (inner - (columns - 1) * Ui.GAP) / columns
-		local fitsHeight = height - ROW_HEIGHT - Ui.GAP - INSET - 2 - NAME_HEIGHT
-		local tileSize = math.floor(math.max(TILE_SHORT, math.min(TILE_MAX, each - 2 * INSET, fitsHeight)))
+		-- Where only a few rows show, tiles shrink a little so whole rows fit (a phone: two rows, not one and a
+		-- sliver).
+		local listHeight = height - (if inHeader then 0 else ROW_HEIGHT + Ui.GAP)
+		local around = INSET + 2 + NAME_HEIGHT + Ui.GAP
+		local natural = math.min(TILE_MAX, each - 2 * INSET)
+		local rowsShown = (listHeight + Ui.GAP) / (natural + around)
+		local fitsHeight = if rowsShown < WHOLE_ROWS
+			then (listHeight + Ui.GAP) / math.max(1, math.floor(rowsShown + 0.5)) - around
+			else natural
+		local tileSize = math.floor(math.max(TILE_SHORT, math.min(natural, fitsHeight)))
 		local row = INSET + tileSize + 2 + NAME_HEIGHT + Ui.GAP
 		local top = INSET
 		-- With the banner: the pool's rows, the banner's, then the locked forms from a new row.
@@ -634,18 +687,34 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		end
 	end
 
-	local function place(x: number, y: number, w: number, h: number)
-		local tabWidth = math.min(TAB_WIDTH, (w - 2 * Ui.PAD - 2 * Ui.GAP) / 4)
+	local function placeKinds(x: number, y: number)
+		if not inHeader then
+			inHeader = true
+			styleKinds()
+		end
 		for index, which in KINDS do
 			local button = kindButtons[which]
-			button.Position = UDim2.fromOffset(x + Ui.PAD + (index - 1) * (tabWidth + Ui.GAP), y)
-			button.Size = UDim2.fromOffset(tabWidth, ROW_HEIGHT)
+			button.Position = UDim2.fromOffset(x + (index - 1) * (Ui.TOUCH + Ui.GAP), y)
+			button.Size = UDim2.fromOffset(Ui.TOUCH, Ui.TOUCH)
 		end
-		local hintX = Ui.PAD + #KINDS * (tabWidth + Ui.GAP) + Ui.GAP
-		hint.Position = UDim2.fromOffset(x + hintX, y)
-		hint.Size = UDim2.fromOffset(w - hintX - Ui.PAD, ROW_HEIGHT)
-		local listY = y + ROW_HEIGHT + Ui.GAP
-		local listHeight = h - ROW_HEIGHT - Ui.GAP
+	end
+
+	local function place(x: number, y: number, w: number, h: number)
+		-- With the subtabs in the header, the grid takes it all (the owner shows the hint).
+		local row = if inHeader then 0 else ROW_HEIGHT + Ui.GAP
+		if not inHeader then
+			local tabWidth = math.min(TAB_WIDTH, (w - 2 * Ui.PAD - 2 * Ui.GAP) / 4)
+			for index, which in KINDS do
+				local button = kindButtons[which]
+				button.Position = UDim2.fromOffset(x + Ui.PAD + (index - 1) * (tabWidth + Ui.GAP), y)
+				button.Size = UDim2.fromOffset(tabWidth, ROW_HEIGHT)
+			end
+			local hintX = Ui.PAD + #KINDS * (tabWidth + Ui.GAP) + Ui.GAP
+			hint.Position = UDim2.fromOffset(x + hintX, y)
+			hint.Size = UDim2.fromOffset(w - hintX - Ui.PAD, ROW_HEIGHT)
+		end
+		local listY = y + row
+		local listHeight = h - row
 		list.Position = UDim2.fromOffset(x, listY)
 		list.Size = UDim2.fromOffset(w, listHeight)
 		more.Position = UDim2.fromOffset(x + Ui.PAD, listY + listHeight - MORE_HEIGHT)
@@ -749,6 +818,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 			if which == "Deals" then
 				button.Visible = list.Visible and hasDeals
 				button.TextColor3 = if kind == "Deals" then COLOR.Ink elseif toBuy then COLOR.Coin else COLOR.Cream
+				dealDot.Visible = inHeader and toBuy and kind ~= "Deals"
 			end
 		end
 		hint.Text = hintText()
@@ -799,7 +869,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 
 	local function setVisible(visible: boolean)
 		list.Visible = visible
-		hint.Visible = visible
+		hint.Visible = visible and not inHeader
 		for which, button in kindButtons do
 			button.Visible = visible and (which ~= "Deals" or dealsShown())
 		end
@@ -810,6 +880,8 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 
 	return {
 		place = place,
+		placeKinds = placeKinds,
+		hint = hintText,
 		onSlot = onSlot,
 		update = update,
 		reset = reset,

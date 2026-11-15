@@ -2,8 +2,11 @@
 -- The shop menu (phone-first), over the HUD (Ui.fullScreen) at the loadout menu's size, opened at a shop stall: its prompt
 -- (Components/ShopStall) opens the Offers tab, C or the trap bar's weapon slot (BuildController, `toggleLoadout`)
 -- the Loadout tab, and only near a stall (`addStall`, Config.SHOP_RANGE), all run (MatchRules.isShopTime; the Loadout
--- tab's swaps in the build phase only). The header holds the
--- two tabs, the player's coins and the X; the loadout bar (LoadoutBar) runs along the bottom, its status pill over it.
+-- tab's swaps in the build phase only). The header holds the tabs as icons (a tip names each on a hold or hover),
+-- on the Loadout tab its subtabs after them (LoadoutSwap.placeKinds), the player's Cogs and coins and the X; under
+-- it the loadout bar (LoadoutBar) is a block of slots on the left (user 2026-11-15: phones gave the grid no room),
+-- and right of it a status line over the tab's body. On the Loadout tab the line says what to do and the block's last
+-- row shows what a swap costs.
 -- Offers: this round's offers (ShopRules.readOffers), each a trap rental (a form the player doesn't own) or a
 -- good (Config.GOODS: a potion or kit for the tray, or the team's Core Patch): each card is its picture (FormTile,
 -- the price in a corner, an eye badge on a rental: try it this run) with its name on a dark strip across its top
@@ -68,10 +71,12 @@ local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 local COLOR = Ui.COLOR
 -- Over the top right bar (its buttons would sit on the X).
 local ORDER = 7
--- Four tabs and the coin and Cog counters (6 digits) share the header at the menu's narrowest (620).
-local TAB_WIDTH = 92
--- The Robux tab holds the Robux glyph alone: a square.
-local ROBUX_TAB_WIDTH = Ui.TOUCH
+-- The menu's size at most, in panel pixels (wider than the loadout menu: the bar's block sits beside the tabs'
+-- bodies).
+local MOST = Vector2.new(820, Ui.MENU_HEIGHT)
+-- The tabs' icons, and the gap between the tabs and the Loadout tab's subtabs (LoadoutSwap.placeKinds) in the header.
+local TAB_ICON = 34
+local KINDS_GAP = 12
 -- A helper card's icon at most, and its name and price lines.
 local HELPER_ICON = 40
 local HELPER_LINE = 22
@@ -81,8 +86,8 @@ local DICE_MAX = 36
 local REROLL_LINE = 22
 -- Extra room between the offers and the reroll column.
 local COLUMN_SPACER = 12
--- Offer buttons are this tall at most (they share the room left between the header and the bar).
-local OFFER_MAX = 130
+-- Offer buttons are this tall at most (they share the room right of the bar's block).
+local OFFER_MAX = 170
 -- Offers shorter than this get one row of tags (`tagsFor`).
 local COMPACT_BELOW = 90
 -- An offer's picture inside its rim; the strips (name, tags) inside the picture, their shade, the name row, and
@@ -108,9 +113,18 @@ export type Tab = "Offers" | "Loadout" | "Stock" | "Robux"
 type Listener = (at: BasePart, event: ShopEvent) -> ()
 
 local TABS: { Tab } = { "Offers" :: Tab, "Loadout" :: Tab, "Stock" :: Tab, "Robux" :: Tab }
+-- Each tab's icon (none: the Robux glyph) and tip.
+local TAB_TIPS: { [Tab]: { icon: Icons.Kind?, title: string, text: string } } = {
+	Offers = { icon = "Shop", title = "Offers", text = "Rent a trap for this run, or buy a potion or kit" },
+	Loadout = { icon = "Loadout", title = "Loadout", text = "Swap your weapon and traps in the build phase" },
+	Stock = { icon = "Satchel", title = "Stock", text = "Goods saved between runs, to take into your tray" },
+	Robux = { title = "Helpers", text = "Helpers for this run, for Robux" },
+}
 -- The Stock tab's tray tiles at most, and the satchel before them.
 local TRAY_TILE_MAX = 64
 local SATCHEL = 32
+-- The tray's row takes this share of the body at most; the stock gets the rest.
+local TRAY_SHARE = 0.35
 
 local gui: ScreenGui? = nil
 -- Shows tab `tab` (set by start).
@@ -408,9 +422,19 @@ function ShopMenu.start()
 	for index = 1, #TABS do
 		local name: Tab = TABS[index]
 		local robux = name == "Robux"
-		local button = Ui.button(panel, `{name}Tab`, if robux then "\u{E002}" else string.upper(name))
-		button.Position = UDim2.fromOffset(Ui.PAD + (index - 1) * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
-		button.Size = UDim2.fromOffset(if robux then ROBUX_TAB_WIDTH else TAB_WIDTH, Ui.TOUCH)
+		-- An icon each (the Robux glyph for Robux), a fingertip square; held or hovered, its tip names it.
+		local button = Ui.button(panel, `{name}Tab`, if robux then "\u{E002}" else "", "Title")
+		button.Position = UDim2.fromOffset(Ui.PAD + (index - 1) * (Ui.TOUCH + Ui.GAP), Ui.TAB_Y)
+		button.Size = UDim2.fromOffset(Ui.TOUCH, Ui.TOUCH)
+		local tip = TAB_TIPS[name]
+		if tip.icon then
+			local icon = Icons.make(button, tip.icon, TAB_ICON)
+			icon.Position = UDim2.fromScale(0.5, 0.5)
+		end
+		local shown: IconTips.Tip = { icon = tip.icon, title = tip.title, lines = { { text = tip.text } } }
+		IconTips.hold(button, function()
+			return shown
+		end, true)
 		button.Activated:Connect(function()
 			if name == "Loadout" and not swapTime() then
 				return
@@ -578,13 +602,14 @@ function ShopMenu.start()
 		end
 		swap.onSlot(slot)
 	end)
+	local function swapCostNow(): number
+		local wave = state:GetAttribute(MatchRules.ATTR.Wave)
+		return if free or TestRules.cheating(player)
+			then 0
+			else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
+	end
 	swap = LoadoutSwap.new(panel, bar, {
-		swapCost = function()
-			local wave = state:GetAttribute(MatchRules.ATTR.Wave)
-			return if free or TestRules.cheating(player)
-				then 0
-				else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
-		end,
+		swapCost = swapCostNow,
 		sandbox = sandbox,
 		sellsUnlocks = function()
 			return player:GetAttribute(ShopRules.ATTR.SellsUnlocks) == true
@@ -613,6 +638,12 @@ function ShopMenu.start()
 			OfferBadge.report("ShortCoins")
 		end,
 	})
+	-- The Loadout tab's subtabs go in the header after the tabs.
+	swap.placeKinds(Ui.PAD + #TABS * (Ui.TOUCH + Ui.GAP) - Ui.GAP + KINDS_GAP, Ui.TAB_Y)
+	-- What a swap costs, in the bar's last row beside slot 6 (the status line says it where there's no room).
+	local swapCost = Icons.tag(panel, "SwapCost", "Heading")
+	swapCost.frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	local costRoom = false
 
 	local layout: () -> () = function() end
 
@@ -891,14 +922,15 @@ function ShopMenu.start()
 		end
 		layout()
 		swap.setVisible(which == "Loadout")
+		swapCost.frame.Visible = which == "Loadout" and costRoom
 		if which == "Loadout" then
 			swap.opened()
 		end
 	end
 
-	-- Lays the menu out `size` panel pixels big: the header row, the bar along the bottom and the tab's body
-	-- between them.
-	local size = Vector2.new(736, 276)
+	-- Lays the menu out `size` panel pixels big: the header row (tabs, the Loadout tab's subtabs, counters, X), the
+	-- loadout bar as a block on the left under it, and right of the block the status line over the tab's body.
+	local size = Vector2.new(736, 268)
 	-- Offers too short for more than one line under the name.
 	local compact = false
 	layout = function()
@@ -907,38 +939,49 @@ function ShopMenu.start()
 		cogsTag.frame.Position =
 			UDim2.fromOffset(width - Ui.PAD - Ui.TOUCH - Ui.GAP - COGS_ROOM, Ui.TAB_Y + Ui.TOUCH / 2)
 		local top = Ui.TAB_HEADER
-		local barHeight = bar.layout(width, 0)
-		local barY = size.Y - Ui.PAD - barHeight
-		bar.layout(width, barY)
-		local body = barY - Ui.GAP - top
-		swap.place(0, top, width, body)
-		-- Offers in a row, then the reroll, a gap apart.
+		local blockWidth, spare = bar.layoutBlock(Ui.PAD, top, size.Y - Ui.PAD - top)
+		costRoom = spare ~= nil
+		swapCost.frame.Visible = tab == "Loadout" and costRoom
+		if spare then
+			swapCost.frame.Position = UDim2.fromOffset(spare.x + spare.width / 2, spare.y + spare.height / 2)
+		end
+		-- The tab's body: right of the block, under the status line.
+		local left = Ui.PAD + blockWidth + COLUMN_SPACER
+		local right = width - Ui.PAD
+		bar.placeStatus(left, top, right - left, true)
+		local y0 = top + LoadoutBar.SLIM_STATUS + 4
+		local body = size.Y - Ui.PAD - y0
+		-- The grid's scroller keeps PAD inside its edges: it reaches back over the spacer.
+		swap.place(left - Ui.PAD, y0, right - left + Ui.PAD, body)
+		-- Offers in a row under the status line, level with the block's top row, then the reroll, a gap apart.
 		local offerHeight = math.min(OFFER_MAX, body)
-		local y = top + math.floor((body - offerHeight) / 2)
+		local y = y0
 		compact = offerHeight < COMPACT_BELOW
-		local x = width - Ui.PAD - REROLL_WIDTH
-		-- placeInRow insets by PAD: the offers end a gap and a spacer before the reroll column.
-		local offersWidth = x - Ui.GAP - COLUMN_SPACER + Ui.PAD
+		local x = right - REROLL_WIDTH
+		-- The offers end a gap and a spacer before the reroll column.
+		local offerWidth = (x - COLUMN_SPACER - left - (Config.SHOP_OFFERS - 1) * Ui.GAP) / Config.SHOP_OFFERS
 		for index, item in offerItems do
-			Ui.placeInRow(item.button, offersWidth, index, Config.SHOP_OFFERS, y, offerHeight)
+			item.button.Position = UDim2.fromOffset(left + (index - 1) * (offerWidth + Ui.GAP), y)
+			item.button.Size = UDim2.fromOffset(offerWidth, offerHeight)
 			item.layout(if compact then 1 else 2)
 		end
-		-- Stock: the satchel and the tray's slots, then the stock filling the rest.
-		local traySize = math.floor(math.min(TRAY_TILE_MAX, body - 8))
-		local trayY = top + math.floor((body - traySize) / 2)
-		stockSatchel.Position = UDim2.fromOffset(Ui.PAD, trayY + traySize / 2)
-		local trayX = Ui.PAD + SATCHEL + Ui.GAP
+		-- Stock: the satchel and the tray's slots along the top, the stock under them.
+		local traySize = math.floor(math.min(TRAY_TILE_MAX, body * TRAY_SHARE))
+		stockSatchel.Position = UDim2.fromOffset(left, y0 + traySize / 2)
+		local trayX = left + SATCHEL + Ui.GAP
 		for slot, tile in stockTray do
-			tile.button.Position = UDim2.fromOffset(trayX + (slot - 1) * (traySize + Ui.GAP), trayY)
+			tile.button.Position = UDim2.fromOffset(trayX + (slot - 1) * (traySize + Ui.GAP), y0)
 			tile.button.Size = UDim2.fromOffset(traySize, traySize)
 		end
-		local stockX = trayX + Config.TRAY_SLOTS * (traySize + Ui.GAP) + COLUMN_SPACER
-		stockView.place(stockX, top, width - Ui.PAD - stockX, body)
+		local stockY = y0 + traySize + Ui.GAP
+		stockView.place(left, stockY, right - left, size.Y - Ui.PAD - stockY)
 		-- Robux: the helpers in a row, each its icon over its name, the price along the bottom.
 		local helperIcon = math.max(math.min(HELPER_ICON, offerHeight - 2 * HELPER_LINE - 12), 16)
+		local helperWidth = (right - left - (#OfferRules.HELPERS - 1) * Ui.GAP) / #OfferRules.HELPERS
 		for index, product in OfferRules.HELPERS do
 			local card = helperCards[product]
-			Ui.placeInRow(card.button, width, index, #OfferRules.HELPERS, y, offerHeight)
+			card.button.Position = UDim2.fromOffset(left + (index - 1) * (helperWidth + Ui.GAP), y)
+			card.button.Size = UDim2.fromOffset(helperWidth, offerHeight)
 			local textTop = math.floor((offerHeight - HELPER_LINE - 4 - helperIcon - HELPER_LINE) / 2)
 			card.icon.Size = UDim2.fromOffset(helperIcon, helperIcon)
 			card.icon.Position = UDim2.new(0.5, 0, 0, textTop + helperIcon / 2)
@@ -955,7 +998,7 @@ function ShopMenu.start()
 	Ui.fullScreen(panel, function(fill)
 		size = fill
 		layout()
-	end, LoadoutMenu.SIZE)
+	end, MOST)
 	Ui.onLayout(layout)
 	showTab("Offers")
 
@@ -1003,7 +1046,13 @@ function ShopMenu.start()
 			cogsTag.set("Cog", tostring(cogs))
 		end
 		if tab == "Loadout" then
-			bar.update(swap.update())
+			-- The status line says what to do; the swap's cost sits in the block (or after the hint).
+			local swapState = swap.update()
+			local cost = swapCostNow()
+			swapCost.set("Swap", if cost == 0 then "Free" else tostring(cost))
+			swapCost.label.TextColor3 = if cost == 0 then COLOR.Good else COLOR.Coin
+			swapState.status = if costRoom then swap.hint() else `{swap.hint()} · {swapState.status}`
+			bar.update(swapState)
 			return
 		end
 		if tab == "Robux" then

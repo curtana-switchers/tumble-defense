@@ -89,7 +89,7 @@ local ICONS: { Group } = {
 		},
 	},
 	{ title = "PERK CONDITIONS", icons = { "Crit", "Trap", "Speed", "Shield", "AimFirst", "Stop" } },
-	{ title = "SHOP", icons = { "Place", "Swap", "Preview", "Dice" } },
+	{ title = "SHOP", icons = { "Place", "Swap", "Preview", "Dice", "Weapon" } },
 	{
 		title = "MATCH",
 		icons = { "Core", "Wave", "Trophy", "Upgrade", "Repair", "Sell", "Tier", "Broken", "Dazed", "Player" },

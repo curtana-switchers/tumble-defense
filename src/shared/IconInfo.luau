@@ -127,6 +127,7 @@ local INFO: { [string]: Info } = {
 	EmblemCrown = { name = "Emblem crown", text = "Your hardest solo clear, in that stage's metal" },
 	Chart = { name = "Stats", text = "Your runs and your last match" },
 	Loadout = { name = "Loadout", text = "Your weapon and starter traps" },
+	Weapon = { name = "Weapon", text = "The weapon you fight with" },
 	Menu = { name = "Menu", text = "Perks, stats, the Codex and surrender" },
 	Gear = { name = "Settings", text = "Sound, UI size and more" },
 	Codex = { name = "Codex", text = "Every icon, status, enemy and form, explained" },

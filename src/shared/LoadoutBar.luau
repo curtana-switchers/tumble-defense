@@ -1,7 +1,8 @@
 --!strict
 -- Client only, used by both places: what the loadout menu and the shop share (phone-first, `Ui.scaled` menus).
--- `new` makes the loadout bar along a menu's bottom: the weapon slot (W) and trap slots 1-6 (numbered as their
--- keys), each a square picture of its form (FormTile) over its name, all tappable, with a status pill over the bar
+-- `new` makes the loadout bar along a menu's bottom (`layout`) or as a block of slots in rows of three (`layoutBlock`,
+-- the match shop): the weapon slot (W) and trap slots 1-6 (numbered as their keys), each a square picture of its
+-- form (FormTile) over its name (a block too short for names leaves them out), all tappable, with a status pill
 -- saying what a tap does. The menu passes the state each frame (`update`): slots that wiggle while the player has to
 -- pick one, a picked slot (rimmed), slots that can't change there (faded), slots the tutorial hasn't opened (a
 -- lock). `fly` sends a form's picture from a button into a slot.
@@ -21,6 +22,10 @@ local TOUCH_GROUP_GAP = 4
 local TILE_MAX = 56
 local NAME_HEIGHT = 18
 local STATUS_HEIGHT = 26
+-- The block (`layoutBlock`): its columns, a slot's picture at most, and a column's width at least with names.
+local BLOCK_COLUMNS = 3
+local BLOCK_TILE_MAX = 64
+local NAMED_COLUMN = 64
 local FLY_TIME = 0.35
 -- A slot's picture grows by POP_SCALE as a form lands in it, shrinking back over POP_TIME seconds.
 local POP_TIME = 0.25
@@ -42,11 +47,21 @@ export type State = {
 	closed: { [number]: boolean }?,
 }
 
+-- A rectangle in panel pixels.
+export type Rect = { x: number, y: number, width: number, height: number }
+
 export type Bar = {
 	-- Lays the status pill (none with `noStatus`) and bar out across a menu `width` pixels wide, from `y` down;
 	-- returns their height. The pill's row can keep `statusRoom` pixels free at its right and be `rowHeight` tall
 	-- (the pill centred in it), for the shop's tray.
 	layout: (width: number, y: number, noStatus: boolean?, statusRoom: number?, rowHeight: number?) -> number,
+	-- Lays the bar out as a block of BLOCK_COLUMNS slots a row at `x`, `y`, fitted to `height` (names under the
+	-- slots where there's room); returns its width and the room left in its last row (nil: none). Place the status
+	-- pill yourself (`placeStatus`).
+	layoutBlock: (x: number, y: number, height: number) -> (number, Rect?),
+	-- The status as a slim line of brass text (SLIM_STATUS tall, no pill, from then on) at `x`, `y`, `width` wide
+	-- (hidden unless `visible`).
+	placeStatus: (x: number, y: number, width: number, visible: boolean) -> (),
 	update: (state: State) -> (),
 	-- Flies form `id`'s picture from `from` (a button in the same menu) into slot `slot`.
 	fly: (from: GuiObject, id: string, slot: number) -> (),
@@ -58,6 +73,8 @@ export type Bar = {
 
 local LoadoutBar = {}
 LoadoutBar.WEAPON = WEAPON
+-- The status line's height once placed by `placeStatus` (a slim line of text, no pill).
+LoadoutBar.SLIM_STATUS = 20
 
 local function statsOf(id: string?): { displayName: string, color: Color3 }?
 	if not id then
@@ -121,7 +138,18 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 	end
 
 	local shownIcon = 0
+	-- A slim line of brass text instead of the pill (`placeStatus`).
+	local slim = false
+	-- Whether the names show under the slots (not in a block too short for them).
+	local named = true
+	local function showNames(on: boolean)
+		named = on
+		for _, label in names do
+			label.Visible = on
+		end
+	end
 	local function layout(width: number, y: number, noStatus: boolean?, statusRoom: number?, rowHeight: number?): number
+		showNames(true)
 		local row = math.max(STATUS_HEIGHT, rowHeight or 0)
 		status.Visible = not noStatus
 		status.Position = UDim2.fromOffset(Ui.PAD, y + math.floor((row - STATUS_HEIGHT) / 2))
@@ -150,11 +178,68 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 		return frameY + frameHeight - y
 	end
 
+	local function layoutBlock(x: number, y: number, height: number): (number, Rect?)
+		local cells = 1 + Config.LOADOUT_SLOTS
+		local rows = math.ceil(cells / BLOCK_COLUMNS)
+		local each = math.floor((height - 2 * Ui.PAD - (rows - 1) * Ui.GAP) / rows)
+		-- Names under the slots only where a slot's picture still gets a fingertip with them.
+		local withNames = each - 2 - NAME_HEIGHT >= Ui.TOUCH
+		showNames(withNames)
+		local tile = math.min(BLOCK_TILE_MAX, if withNames then each - 2 - NAME_HEIGHT else each)
+		local column = if withNames then math.max(tile, NAMED_COLUMN) else tile
+		local rowHeight = tile + (if withNames then 2 + NAME_HEIGHT else 0)
+		shownIcon = tile
+		for slot = WEAPON, Config.LOADOUT_SLOTS do
+			local at, row = slot % BLOCK_COLUMNS, slot // BLOCK_COLUMNS
+			local middle = Ui.PAD + at * (column + Ui.GAP) + column / 2
+			local top = Ui.PAD + row * (rowHeight + Ui.GAP)
+			tiles[slot].button.Position = UDim2.fromOffset(middle, top)
+			tiles[slot].button.Size = UDim2.fromOffset(tile, tile)
+			names[slot].Position = UDim2.fromOffset(middle, top + tile + 2)
+			names[slot].Size = UDim2.fromOffset(column + Ui.GAP, NAME_HEIGHT)
+		end
+		local width = 2 * Ui.PAD + BLOCK_COLUMNS * column + (BLOCK_COLUMNS - 1) * Ui.GAP
+		local frameHeight = 2 * Ui.PAD + rows * rowHeight + (rows - 1) * Ui.GAP
+		frame.Position = UDim2.fromOffset(x, y)
+		frame.Size = UDim2.fromOffset(width, frameHeight)
+		local used = cells % BLOCK_COLUMNS
+		if used == 0 then
+			return width, nil
+		end
+		local spareX = Ui.PAD + used * (column + Ui.GAP)
+		return width,
+			{
+				x = x + spareX,
+				y = y + Ui.PAD + (rows - 1) * (rowHeight + Ui.GAP),
+				width = width - Ui.PAD - spareX,
+				height = rowHeight,
+			}
+	end
+
+	local function placeStatus(x: number, y: number, width: number, visible: boolean)
+		if not slim then
+			slim = true
+			Ui.text(status, "Small")
+			status.TextXAlignment = Enum.TextXAlignment.Left
+			status.BackgroundTransparency = 1
+			statusPadding.PaddingTop = UDim.new(0, 0)
+			statusPadding.PaddingBottom = UDim.new(0, 0)
+		end
+		status.Visible = visible
+		status.Position = UDim2.fromOffset(x, y)
+		status.Size = UDim2.fromOffset(width, LoadoutBar.SLIM_STATUS)
+	end
+
 	local function update(state: State)
 		status.Text = state.status
-		status.BackgroundColor3 = if state.warn then COLOR.Bad else COLOR.Brass
-		status.TextColor3 = if state.warn then COLOR.Cream else COLOR.Ink
-		status.TextStrokeTransparency = if state.warn then 0.35 else 1
+		if slim then
+			status.TextColor3 = if state.warn then COLOR.Warn else COLOR.Brass
+			status.TextStrokeTransparency = 0.35
+		else
+			status.BackgroundColor3 = if state.warn then COLOR.Bad else COLOR.Brass
+			status.TextColor3 = if state.warn then COLOR.Cream else COLOR.Ink
+			status.TextStrokeTransparency = if state.warn then 0.35 else 1
+		end
 		local now = os.clock()
 		for slot, tile in tiles do
 			local id = if slot == WEAPON then state.weapon else state.slots[slot]
@@ -215,10 +300,11 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 			return nil
 		end
 		for slot, tile in tiles do
-			-- The slot's column: its picture's top down to its name's bottom, the name's width.
-			local name = names[slot]
-			local left, right = name.AbsolutePosition.X, name.AbsolutePosition.X + name.AbsoluteSize.X
-			local top, bottom = tile.button.AbsolutePosition.Y, name.AbsolutePosition.Y + name.AbsoluteSize.Y
+			-- The slot's column: its picture's top down to its name's bottom, the name's width (the picture alone
+			-- without names).
+			local under: GuiObject = if named then names[slot] else tile.button
+			local left, right = under.AbsolutePosition.X, under.AbsolutePosition.X + under.AbsoluteSize.X
+			local top, bottom = tile.button.AbsolutePosition.Y, under.AbsolutePosition.Y + under.AbsoluteSize.Y
 			if point.X >= left and point.X <= right and point.Y >= top and point.Y <= bottom then
 				return slot
 			end
@@ -228,6 +314,8 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 
 	return {
 		layout = layout,
+		layoutBlock = layoutBlock,
+		placeStatus = placeStatus,
 		update = update,
 		fly = fly,
 		iconSize = function()
