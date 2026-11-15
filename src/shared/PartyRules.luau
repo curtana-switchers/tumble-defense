@@ -1,7 +1,7 @@
 --!strict
 -- Lobby parties on the queue pads (QueueService), pure logic. A player standing on a pad may create a party or
 -- join an open one there; the leader (who created it, or the next member if they leave) sets its size and (on a
--- Survival pad) its stage, its kind (Casual or Competitive, on a map or Endless pad; the Weekly Challenge's is
+-- Survival pad) its stage, its kind (Casual or Competitive, on a map pad; the Weekly Challenge's is
 -- always Competitive), makes it friends only, kicks members (who can't rejoin it for Config.PARTY.kickBan seconds), cancels it or starts the
 -- match. Leaving the pad leaves the party. The server mirrors each pad's parties in the pad attribute
 -- ATTR.Parties and each player's pad (its ATTR.PadId, 0 for none) in the player attribute ATTR.Pad.
@@ -27,8 +27,8 @@ export type Party = {
 	pick: number,
 }
 
--- A VIP pad pick: a Survival map (`map`), Endless or the Weekly Challenge.
-export type VipPick = { mode: "Survival" | "Endless" | "Challenge", map: string? }
+-- A VIP pad pick: a Survival map (`map`) or the Weekly Challenge.
+export type VipPick = { mode: "Survival" | "Challenge", map: string? }
 
 export type Problem = "Full" | "Kicked" | "NotFriend" | "InParty"
 
@@ -82,7 +82,7 @@ PartyRules.ACTIONS = table.freeze({
 PartyRules.MIN_SIZE = 1
 PartyRules.MAX_SIZE = Config.SURVIVAL_MAX_PLAYERS
 
--- The VIP pad's modes in its picker's order: the campaign's maps, the test maps, Endless, the Weekly Challenge.
+-- The VIP pad's modes in its picker's order: the campaign's maps, the test maps, the Weekly Challenge.
 local picks: { VipPick } = {}
 for _, info in MapRules.campaign() do
 	table.insert(picks, { mode = "Survival", map = info.id })
@@ -92,7 +92,6 @@ for _, info in Config.SURVIVAL_MAPS do
 		table.insert(picks, { mode = "Survival", map = info.id })
 	end
 end
-table.insert(picks, { mode = "Endless" })
 table.insert(picks, { mode = "Challenge" })
 PartyRules.VIP_PICKS = table.freeze(picks)
 
@@ -120,7 +119,6 @@ function PartyRules.modeTitle(mode: unknown, map: unknown): string
 	return if mode == "Range"
 		then "TESTING RANGE"
 		elseif mode == "Challenge" then "WEEKLY CHALLENGE"
-		elseif mode == "Endless" then "ENDLESS"
 		elseif mode == "Vip" then "VIP PARTY"
 		elseif mode == "Survival" and info then info.title
 		else string.upper(tostring(mode))

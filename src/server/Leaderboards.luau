@@ -13,8 +13,7 @@
 -- lobby reads one only when a client shows it (RequestMapBoard), at most once per Config.LEADERBOARD.refresh, into
 -- the folder attribute of its key. The Weekly Challenge boards (ChallengeRules.boardKey, a week's solo and team
 -- scores, Competitive only) work the same way: `submitChallenge` raises, RequestChallengeBoard reads
--- (`showChallenge`); so do the all-time Endless boards (EndlessRules.boardKey, waves cleared solo and team):
--- `submitEndless`, `showEndless`.
+-- (`showChallenge`).
 -- Friends: every number written also goes into the player's bests key (one DataStore key per player, every board
 -- key to its best, raised with UpdateAsync a moment after the writes; the Weekly's past weeks dropped). The lobby
 -- reads a player's own key as they join and their friends' keys when they show the Friends view (`friendBests`:
@@ -29,7 +28,6 @@ local UserService = game:GetService("UserService")
 
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
-local EndlessRules = require(ReplicatedStorage.Shared.EndlessRules)
 local LeaderboardRules = require(ReplicatedStorage.Shared.LeaderboardRules)
 local RemoteService = require(script.Parent.RemoteService)
 
@@ -78,8 +76,6 @@ local mapRead: { [string]: number } = {}
 local mapFolder: Folder? = nil
 -- A Weekly Challenge board's ranking rule: the highest score.
 local CHALLENGE_BOARD: LeaderboardRules.MapBoard = { id = "Challenge", name = "Weekly", stat = "score" }
--- An Endless board's: the most waves cleared.
-local ENDLESS_BOARD: LeaderboardRules.MapBoard = { id = "Endless", name = "Endless", stat = "score" }
 
 -- The bests keys: their store (or, in memory, the keys themselves), what waits to go in by UserId, and the ones the
 -- lobby read (`at`: os.clock(); the players in the server are always fresh).
@@ -313,16 +309,6 @@ function Leaderboards.submitChallenge(player: Player, week: number, team: boolea
 	raise(player, ChallengeRules.boardKey(week, team), value, CHALLENGE_BOARD)
 end
 
--- Raises `player`'s entry on the Endless board (`team`: a party run) in `section` to `waves` where it beats it
--- (EndlessRules.boardKey). Doesn't yield.
-function Leaderboards.submitEndless(player: Player, team: boolean, waves: number, section: LeaderboardRules.Section)
-	local value = math.floor(waves)
-	if not started or player.UserId <= 0 or value <= 0 then
-		return
-	end
-	raise(player, LeaderboardRules.sectionKey(EndlessRules.boardKey(team), section), value, ENDLESS_BOARD)
-end
-
 -- Display names for `userIds`, looked up once each.
 local function nameAll(userIds: { number })
 	local missing = {}
@@ -409,11 +395,6 @@ end
 -- Lobby: a client shows this week's Weekly Challenge board (`team` or solo); reads it unless it was read lately.
 function Leaderboards.showChallenge(team: boolean)
 	showKey(ChallengeRules.boardKey(ChallengeRules.week(os.time()), team))
-end
-
--- Lobby: a client shows the Endless board (`team` or solo) in `section`; reads it unless it was read lately.
-function Leaderboards.showEndless(team: boolean, section: LeaderboardRules.Section)
-	showKey(LeaderboardRules.sectionKey(EndlessRules.boardKey(team), section))
 end
 
 -- Whether `userId`'s bests are read and fresh enough (always, for a player in this server).

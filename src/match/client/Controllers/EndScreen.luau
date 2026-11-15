@@ -7,9 +7,7 @@
 -- again behind its Accept, which empties the inbox. A Stats button opens all the stats (StatsView), and the
 -- countdown back to the lobby, over a row of choices (user 2026-11-06): Lobby (go back now), after a won run below
 -- the last stage the next stage (the leader picks it for the team, MatchRules.ATTR.NextStage/Leader,
--- RequestEndChoice; no countdown then, playtest 2026-11-12: players follow the leader or leave), after a win on a
--- map's last stage Endless when the leader has it open (EndlessRules.ATTR.Offer; the leader picks it, RequestEndChoice),
--- and after a first lost match since the tutorial Play the tutorial again (TutorialRules.ATTR.Offer).
+-- RequestEndChoice; no countdown then, playtest 2026-11-12: players follow the leader or leave), and after a first lost match since the tutorial Play the tutorial again (TutorialRules.ATTR.Offer).
 -- Above that, one offer row (phones have room for one): Keep It (user 2026-11-14: try, then buy) for the locked form
 -- used most this run (BoostRules.ATTR.KeepIt: a rented trap, a Weekly Challenge kit form) with its tile, its run
 -- stats (kills, damage, combos, from the stats snapshot) and two buttons: its Cog price (a confirm, then
@@ -17,8 +15,6 @@
 -- (RequestXpBoost), which count for this run too.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
 -- or decline ([N]), the declines so far and the offer's timer. Reads the attributes MatchService sets (MatchRules.ATTR).
--- A cleared Endless leg shows "MAP CLEARED!", the run's waves and the next map until the team travels there; an
--- Endless run's end counts the waves of every leg.
 -- The score shares its line with the run's kind (Casual or Competitive, MatchRules.ATTR.RunKind; hold its icon for why).
 -- Phone-first: the result and highlights on the left, the XP on the right, the countdown and Stats along the bottom.
 local Players = game:GetService("Players")
@@ -31,11 +27,9 @@ local BoostRules = require(ReplicatedStorage.Shared.BoostRules)
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
-local EndlessRules = require(ReplicatedStorage.Shared.EndlessRules)
 local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
 local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local Icons = require(ReplicatedStorage.Shared.Icons)
-local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -191,7 +185,7 @@ function EndScreen.start()
 	local function tutorial(): boolean
 		return state:GetAttribute(TutorialRules.MATCH_ATTR) == true
 	end
-	-- The choices row: Lobby, the next stage and Endless, those that apply (`choices`).
+	-- The choices row: Lobby, the next stage and the tutorial, those that apply (`choices`).
 	local endChoice = Remotes.get("RequestEndChoice")
 	local lobbyButton = Ui.button(panel, "Lobby", "Lobby")
 	-- Pressed Lobby: the teleport takes a few seconds, so say it's on its way instead of the countdown
@@ -224,24 +218,10 @@ function EndScreen.start()
 	tutorialButton.Activated:Connect(function()
 		endChoice:FireServer("Tutorial")
 	end)
-	local endlessButton = Ui.button(panel, "Endless", "Endless")
-	endlessButton.Activated:Connect(function()
-		if state:GetAttribute(ATTR.NextRun) ~= nil then
-			return
-		elseif state:GetAttribute(ATTR.Leader) ~= player.UserId then
-			Ui.toast("Your party leader picks whether to play Endless")
-		else
-			endChoice:FireServer("Endless")
-		end
-	end)
 	local function choices(): { TextButton }
 		local list = { lobbyButton }
 		if state:GetAttribute(ATTR.NextStage) ~= nil then
 			table.insert(list, nextButton)
-		end
-		-- After a won last stage whose leader has Endless open (EndlessRules.ATTR.Offer).
-		if state:GetAttribute(EndlessRules.ATTR.Offer) == true then
-			table.insert(list, endlessButton)
 		end
 		if player:GetAttribute(TutorialRules.ATTR.Offer) == true then
 			table.insert(list, tutorialButton)
@@ -409,7 +389,7 @@ function EndScreen.start()
 	-- Banked before the phase turned Ended: show (and reveal) them now.
 	state:GetAttributeChangedSignal(ATTR.Phase):Connect(showRewards)
 	onInbox()
-	for _, name in { ATTR.NextStage, ATTR.Result, EndlessRules.ATTR.Offer } do
+	for _, name in { ATTR.NextStage, ATTR.Result } do
 		state:GetAttributeChangedSignal(name):Connect(layoutResult)
 	end
 	player:GetAttributeChangedSignal(TutorialRules.ATTR.Offer):Connect(layoutResult)
@@ -482,7 +462,7 @@ function EndScreen.start()
 		detailLabel.Size = UDim2.fromOffset(lineWidth, DETAIL_HEIGHT)
 		returnLabel.Visible = not offer
 		local shown = choices()
-		for _, button in { lobbyButton, nextButton, endlessButton, tutorialButton } do
+		for _, button in { lobbyButton, nextButton, tutorialButton } do
 			button.Visible = not offer and table.find(shown, button) ~= nil
 		end
 		local nextStage = state:GetAttribute(ATTR.NextStage)
@@ -490,8 +470,6 @@ function EndScreen.start()
 		local leads = state:GetAttribute(ATTR.Leader) == player.UserId
 		nextButton.Text = if sending then `Starting stage {sending}…` else `Try stage {nextStage}`
 		Ui.paint(nextButton, if leads and not sending then COLOR.Good else COLOR.Off, leads and not sending)
-		endlessButton.Text = if sending then "Starting Endless…" else "Play Endless"
-		Ui.paint(endlessButton, if leads and not sending then COLOR.Good else COLOR.Off, leads and not sending)
 		statsButton.Visible = not offer
 		statsButton.Text = `{Ui.key(StatsView.KEY.Name)}Stats`
 		Ui.highlight(statsButton, StatsView.isOpen())
@@ -555,43 +533,25 @@ function EndScreen.start()
 			statusLabel.Text = `{declines}/{players} declined · Ends in {left}s`
 			return
 		end
-		-- An Endless leg cleared shows the next map while the team travels; an Endless run's end counts every leg's waves.
-		local leg = state:GetAttribute(EndlessRules.ATTR.Leg)
-		local nextMap = MapRules.get(state:GetAttribute(EndlessRules.ATTR.Next))
-		local before = state:GetAttribute(EndlessRules.ATTR.Waves) :: number? or 0
-		local travelling = type(leg) == "number" and won and nextMap ~= nil
-		titleLabel.Text = if travelling
-			then "MAP CLEARED!"
-			elseif won then "VICTORY!"
-			elseif result == "Lost" then "DEFEAT"
-			else "SURRENDERED"
+		titleLabel.Text = if won then "VICTORY!" elseif result == "Lost" then "DEFEAT" else "SURRENDERED"
 		titleLabel.TextColor3 = if won then COLOR.Health else COLOR.Low
 		-- A new emblem (ProgressService.EMBLEM_ATTR) takes the won run's line.
 		-- A Weekly Challenge win's bonus names itself there instead.
 		local emblem = player:GetAttribute("EmblemEarned")
 		local weekly = state:GetAttribute(ChallengeRules.ATTR) ~= nil
-		detailLabel.Text = if travelling and nextMap
-			then `Endless · {before + wave} waves · Next: {nextMap.title}`
-			elseif
-				type(leg) == "number" and not won
-			then `Endless over · {before + math.max(0, wave - 1)} waves cleared`
-			elseif won and type(emblem) == "string" then (if weekly then `{emblem}!` else `New: {emblem}!`)
+		detailLabel.Text = if won and type(emblem) == "string"
+			then (if weekly then `{emblem}!` else `New: {emblem}!`)
 			elseif won then `All {wave} waves cleared`
 			elseif result == "Lost" then `The Core fell on wave {wave}`
 			else `The team gave up on wave {wave}`
 		scoreTag.set("Trophy", tostring(state:GetAttribute(ATTR.Score) or 0))
 		-- With the next stage on offer there's no countdown: say who picks it.
 		local leader = Players:GetPlayerByUserId(state:GetAttribute(ATTR.Leader) :: number? or 0)
-		local endlessOffer = state:GetAttribute(EndlessRules.ATTR.Offer) == true
 		returnLabel.Text = if leaving
 			then "Going to the lobby..."
-			elseif travelling and nextMap then `Off to {nextMap.title} in {left}...`
-			elseif sending then (if endlessOffer then "Off to Endless..." else "Off to the next stage...")
-			elseif nextStage == nil and not endlessOffer then `Back to the lobby in {left}`
+			elseif sending then "Off to the next stage..."
+			elseif nextStage == nil then `Back to the lobby in {left}`
 			elseif leads then "Play on or head back"
-			elseif
-				endlessOffer
-			then `{if leader then leader.DisplayName else "The leader"} picks whether to play Endless`
 			else `{if leader then leader.DisplayName else "The leader"} picks the next stage`
 	end)
 end

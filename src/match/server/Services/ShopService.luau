@@ -249,12 +249,6 @@ function ShopService.restock(player: Player)
 	end
 end
 
--- Whether `player`'s Auto Repair is on for the run.
-function ShopService.hasAutoRepair(player: Player): boolean
-	local shop = shops[player]
-	return shop ~= nil and shop.autoRepair
-end
-
 -- Turns `player`'s Auto Repair on for the run and repairs their defenses now (coins still paid). False when it was
 -- on already or they have no shop.
 function ShopService.enableAutoRepair(player: Player): boolean

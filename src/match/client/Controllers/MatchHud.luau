@@ -32,7 +32,6 @@ local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local BuildController = require(script.Parent.BuildController)
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
-local EndlessRules = require(ReplicatedStorage.Shared.EndlessRules)
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local CodexMenu = require(ReplicatedStorage.Shared.CodexMenu)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -152,12 +151,6 @@ end
 -- Wave 1's banner line: the stage, its waves and its Dares always on (Config.STAGES; a Weekly Challenge's, the
 -- week's too: the state's StageDares; the perks view lists them).
 local function stageLine(stage: number, waveCount: number, state: Instance): string
-	-- An Endless leg: its map number and title, and the stage it plays.
-	local leg = state:GetAttribute(EndlessRules.ATTR.Leg)
-	if type(leg) == "number" then
-		local map = MapRules.get(state:GetAttribute(ATTR.Map))
-		return `Endless · Map {leg}: {if map then map.title else "?"} · Stage {stage}`
-	end
 	local info = Config.STAGES[stage]
 	local weekly = state:GetAttribute(ChallengeRules.ATTR) ~= nil
 	local dares: { Types.PerkId } = if weekly
@@ -171,10 +164,6 @@ end
 function MatchHud.start()
 	local player = Players.LocalPlayer
 	local state = ReplicatedStorage:WaitForChild(MatchRules.STATE_FOLDER)
-	-- The waves an Endless run's legs before this one cleared (0 off Endless): wave numbers count the whole run.
-	local function endlessBefore(): number
-		return number(state, EndlessRules.ATTR.Waves)
-	end
 	local setReady = Remotes.get("RequestSetReady")
 	local surrender = Remotes.get("RequestSurrender")
 	local leave = Remotes.get("RequestLeave")
@@ -765,18 +754,16 @@ function MatchHud.start()
 				else `Rebuild for wave {wave}`
 			Sounds.play("WaveCleared")
 		elseif phase == "Combat" then
-			banner.Text = `WAVE {wave + endlessBefore()}`
+			banner.Text = `WAVE {wave}`
 			banner.TextColor3 = COLOR.Combat
 			local stage = state:GetAttribute(ATTR.Stage)
 			bannerSub.Text = if wave >= waveCount
-				then (if state:GetAttribute(EndlessRules.ATTR.Leg) ~= nil
-					then "Last wave on this map!"
-					else "Final wave!")
+				then "Final wave!"
 				elseif wave == 1 and type(stage) == "number" then stageLine(stage, waveCount, state)
 				else ""
 			Sounds.play("WaveStart")
 		elseif phase == "Build" and wave > 1 then
-			banner.Text = `WAVE {wave - 1 + endlessBefore()} CLEARED`
+			banner.Text = `WAVE {wave - 1} CLEARED`
 			banner.TextColor3 = COLOR.Build
 			bannerSub.Text = if state:GetAttribute(ATTR.BossNext)
 				then "Build phase · A boss is coming!"
@@ -857,13 +844,7 @@ function MatchHud.start()
 		local picking = phase == "Perk"
 
 		waveTag.frame.Visible = not inRange
-		-- Endless counts the run's waves, with no end.
-		waveTag.set(
-			"Wave",
-			if state:GetAttribute(EndlessRules.ATTR.Leg) ~= nil
-				then tostring(wave + endlessBefore())
-				else `{wave}/{waveCount}`
-		)
+		waveTag.set("Wave", `{wave}/{waveCount}`)
 		phaseLabel.Visible = not inRange
 		phaseLabel.Text = if isBuild then "BUILD" else "COMBAT"
 		phaseLabel.TextColor3 = if isBuild then COLOR.Build else COLOR.Combat
@@ -891,7 +872,7 @@ function MatchHud.start()
 		if countdown.Visible then
 			countdown.Text = if wave <= 1
 				then `Match starting in {secondsLeft}...`
-				else `Wave {wave + endlessBefore()} starting in {secondsLeft}...`
+				else `Wave {wave} starting in {secondsLeft}...`
 		end
 
 		local hp, maxHp = number(state, ATTR.CoreHp), number(state, ATTR.CoreMaxHp)

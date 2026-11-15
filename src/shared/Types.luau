@@ -1128,9 +1128,6 @@ export type MatchSetup = {
 	-- Survival only: the Weekly Challenge week this run plays (ChallengeRules.week; nil for a map pad's run). Its
 	-- map, stage, loadout and Dares come from ChallengeRules.roll(challenge), whatever the other fields say.
 	challenge: number?,
-	-- Survival only: the Endless run this match is a leg of (EndlessRules; nil off Endless). Its map and stage come
-	-- from EndlessRules.leg(endless, endless.leg), whatever the other fields say.
-	endless: EndlessRun?,
 	-- Survival only: a Competitive run (no Robux in the run, Competitive boards; MatchRules.kindOf); nil or false is
 	-- Casual. A Weekly Challenge run is always Competitive, whatever this says.
 	competitive: boolean?,
@@ -1138,38 +1135,6 @@ export type MatchSetup = {
 
 -- A run's kind (MatchRules.kindOf): Casual allows every Robux product and the stock; Competitive none of them.
 export type RunKind = "Casual" | "Competitive"
-
--- A permanent buff an Endless leg carries to the next (BuffService; never a timed or round one).
-export type EndlessBuff = { source: string, kind: BuffKind, value: number }
-
--- What one player carries from an Endless leg to the next: their coins (traps paid back in full), threads, permanent
--- buffs and Speed Boots. Their weapon and traps go in the setup's `weapons` and `traps`; rentals end with the leg.
-export type EndlessCarry = {
-	coins: number,
-	perks: PerkSet,
-	buffs: { EndlessBuff },
-	boots: boolean,
-	-- Auto Repair is on for the run (nil: off; older notes have none).
-	autoRepair: boolean?,
-}
-
--- An Endless run (EndlessRules), as noted for the server playing leg `leg`: `seed` fixes its route; `waves` and
--- `score` are what the legs before cleared and scored; `team` whether any leg before had more than one player (the
--- run then stays off the Solo board); `dares` the team's picked Dares; `carry` each player's, by tostring(userId)
--- (none on leg 1); `maps` the maps its route visits (EndlessRules.maps of its leader when it started).
-export type EndlessRun = {
-	seed: number,
-	maps: { string },
-	leg: number,
-	waves: number,
-	score: number,
-	team: boolean,
-	dares: { PerkId },
-	carry: { [string]: EndlessCarry },
-}
-
--- One Endless leg (EndlessRules.leg): its map, stage and the extra enemy HP multiplier past the last stage.
-export type EndlessLeg = { leg: number, map: string, stage: number, hp: number }
 
 -- A Weekly Challenge week (ChallengeRules.roll): the same for everyone that week. `dares` are on all run besides
 -- the stage's own; every player plays `weapon` and `traps` (slot order) at form level Config.CHALLENGE.level.

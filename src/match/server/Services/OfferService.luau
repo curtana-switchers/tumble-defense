@@ -195,7 +195,7 @@ local function onHurt(player: Player, hp: number, maxHp: number)
 	end
 end
 
--- Back in the match (rejoining, or the next Endless leg) with Speed Boots bought before; their buff comes back
+-- Back in the match (rejoining) with Speed Boots bought before; their buff comes back
 -- through BuffService. So does a Regen Tonic's (call after it): its attribute follows the buff, so the shop's
 -- Robux tab shows it on rather than a Buy the server refuses.
 function OfferService.add(player: Player, boots: boolean)

@@ -41,8 +41,8 @@ Remotes.NAMES = table.freeze({
 	-- team), false declines.
 	"RequestBuyIn",
 	-- (choice) Match, on the end screen: "Lobby" goes back now; "NextStage" (the leader, MatchRules.ATTR.Leader, after
-	-- a won run that offers MatchRules.ATTR.NextStage) sends the team to a new match on that stage; "Endless" (the
-	-- leader, after a won run that offers EndlessRules.ATTR.Offer) sends it into a new Endless run.
+	-- a won run that offers MatchRules.ATTR.NextStage) sends the team to a new match on that stage; "Tutorial" (after
+	-- a first lost match, TutorialRules.ATTR.Offer) sends the player to the tutorial match again.
 	"RequestEndChoice",
 	"RequestTutorial",
 	-- (offer, slot) Build phase, at a shop stall: rent shop offer `offer` into loadout slot `slot` for the run
@@ -151,9 +151,6 @@ Remotes.NAMES = table.freeze({
 	-- (team) Lobby: the leaderboard shows this week's Weekly Challenge board (true: team, false: solo); read as
 	-- RequestMapBoard's, into the attribute ChallengeRules.boardKey.
 	"RequestChallengeBoard",
-	-- (team, section) Lobby: the leaderboard shows the Endless board (true: team, false: solo) in a section
-	-- (LeaderboardRules.SECTIONS); read as RequestMapBoard's, into the attribute of its key.
-	"RequestEndlessBoard",
 	-- (key, online) Lobby: the leaderboard shows board `key` (an attribute name on its folder); `online`: the friends
 	-- the client sees online (Player:GetFriendsOnline). The server answers on the same remote (key, rows, friendIds,
 	-- loading): the board's entries (LeaderboardRules.encode, unsorted) for the player and the friends it read, those

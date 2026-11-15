@@ -31,14 +31,15 @@ type Spot = {
 	band: string,
 }
 
--- Hub spots in the slots between the Map3 and Practice gates (67.5) and the Range and Map1 gates (292.5), 9 studs
--- inside the goblins' outer arcs and outside their inner ones; Style wing spots before its side windows, clear of the
+-- Hub spots in the slots between the Map3 and Practice gates (67.5; 7 studs inside the porter's arc, which keeps clear
+-- of the Weekly Challenge pad) and the Range and Map1 gates (292.5), 9 studs inside the goblins' outer arcs and
+-- outside their inner ones; Style wing spots before its side windows, clear of the
 -- kiosks (back - 14 = 102 out) and the walk down the middle. Hub floor top 0, spoke floors -0.2 (LobbyMap).
 local SPOTS: { Spot } = {
 	{
 		name = "Dancer",
 		angle = 67.5,
-		out = 43,
+		out = 39,
 		side = 0,
 		floor = 0,
 		face = 0,

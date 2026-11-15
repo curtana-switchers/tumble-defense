@@ -65,7 +65,7 @@ local PATHS: { Walk } = {
 	{ radius = RADIUS, from = -38, to = 38, job = "Sweep" :: Job, kind = "Normal" }, -- in front of the spawn, past the Loadout counter
 	{ radius = RADIUS, from = 96, to = 138, job = "Sweep" :: Job, kind = "Normal" }, -- by the dome climb
 	{ radius = RADIUS, from = 182, to = 264, job = "Sweep" :: Job, kind = "Normal" }, -- behind the spawn, past the Daily and Pass counters
-	{ radius = 52, from = 58, to = 77, job = "Carry" :: Job, kind = "Fat" }, -- the slot by the Map3 gate
+	{ radius = 46, from = 58, to = 77, job = "Carry" :: Job, kind = "Fat" }, -- the slot by the Map3 gate, inside the Weekly pad
 	{ radius = 52, from = 283, to = 302, job = "Serve" :: Job, kind = "Normal" }, -- the slot by the Map1 gate
 	{ radius = 34, from = 52, to = 86, job = "Dust" :: Job, kind = "Tiny" }, -- between the workshop corner and the dome climb
 	{ radius = 34, from = 272, to = 306, job = "Serve" :: Job, kind = "Normal" }, -- between the Pass and Loadout counters

@@ -319,26 +319,6 @@ local function allDares(): { Types.PerkId }
 	return table.move(stageDares, 1, #stageDares, #dares + 1, table.clone(dares))
 end
 
--- The Dares the team picked (not the stage's), to carry to an Endless run's next leg.
-function PerkService.teamDares(): { Types.PerkId }
-	return table.clone(dares)
-end
-
--- Starts the run with the Dares the team picked before (an Endless leg's), each kept to Config.DARE_STACKS.
-function PerkService.setTeamDares(list: { Types.PerkId })
-	table.clear(dares)
-	for _, id in list do
-		if
-			Config.PERKS[id]
-			and Config.PERKS[id].kind == "Dare"
-			and PerkRules.stacks(dares, id) < Config.DARE_STACKS
-		then
-			table.insert(dares, id)
-		end
-	end
-	state:SetAttribute(ATTR.Dares, if #dares > 0 then table.concat(dares, ",") else nil)
-end
-
 -- Sets the stage's Dares (MatchState StageDares for the HUD).
 function PerkService.setStageDares(list: { Types.PerkId })
 	stageDares = table.clone(list)

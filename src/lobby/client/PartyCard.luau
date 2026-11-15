@@ -13,15 +13,13 @@
 -- map's pad adds Play the Tutorial (solo) under Create Party (RequestParty "Tutorial"). The Weekly Challenge pad
 -- (Mode "Challenge") shows this week's run on top instead of a stage (ChallengeRules.roll): its map and stage with the
 -- time left (hold it for the rest), the loadout everyone plays as form tiles (hold one to read it), its Dares and
--- whether the player's first win this week still pays the bonus (ChallengeRules.CLAIMED_ATTR). The Endless pad
--- (Mode "Endless") shows what a run is on top (hold it for more), gated like a map by the leader's progress: an owned
--- map cleared on the last stage (EndlessRules.isOpen).
--- In a party on a map, Endless or Weekly Challenge pad, the run's kind (Casual or Competitive, MatchRules.kindOf) sits
+-- whether the player's first win this week still pays the bonus (ChallengeRules.CLAIMED_ATTR).
+-- In a party on a map or Weekly Challenge pad, the run's kind (Casual or Competitive, MatchRules.kindOf) sits
 -- in the header beside the title: its icon and word, a switch the leader taps ("Kind"; the Weekly is always
 -- Competitive), with its one line why (MatchRules.KINDS) under the members. The parties to join show their kind's icon
 -- on the leader's headshot. The card has no room for another row on a 640x360 phone (user 2026-11-14 mock-up rule).
 -- The VIP pad (Mode "Vip", PartyRules.VIP_PICKS) plays the mode its party picked, the card drawn as that mode's pad's:
--- its VIP leader's title is a button opening the picker (every map, Endless and the Weekly Challenge, two to a row;
+-- its VIP leader's title is a button opening the picker (every map and the Weekly Challenge, two to a row;
 -- the ones closed to them locked), and Invite takes the Friends only switch's place, opening a list of the lobby's
 -- players to invite (RequestParty "Invite"). Only a VIP creates a party there.
 local Players = game:GetService("Players")
@@ -33,7 +31,6 @@ local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
-local EndlessRules = require(ReplicatedStorage.Shared.EndlessRules)
 local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
@@ -234,9 +231,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 			local mine = Players.LocalPlayer
 			local progress = EmblemRules.decode(mine:GetAttribute(EmblemRules.ATTR))
 			local owned = EmblemRules.decodeOwned(mine:GetAttribute(EmblemRules.OWNED_ATTR))
-			if pick.mode == "Endless" then
-				open = EndlessRules.isOpen(progress, owned)
-			elseif pick.mode == "Survival" then
+			if pick.mode == "Survival" then
 				open = EmblemRules.maxStage(progress, owned, tostring(pick.map)) > 0
 			end
 			table.insert(items, {
@@ -244,11 +239,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 				locked = not open,
 				onPick = function()
 					if not open then
-						Ui.toast(
-							if pick.mode == "Endless"
-								then `Clear stage {#Config.STAGES} on a map you own to play Endless`
-								else `{pickName} isn't yours yet: buy it on its pad`
-						)
+						Ui.toast(`{pickName} isn't yours yet: buy it on its pad`)
 						return
 					end
 					listPanel.Visible = false
@@ -297,7 +288,6 @@ function PartyCard.start(hidden: (boolean) -> ())
 	-- Whether the pad is a Survival map's (parties there pick a stage), or the Weekly Challenge's.
 	local survival = false
 	local weekly = false
-	local endlessPad = false
 	-- The VIP pad, and the map the card is for (the pad's, or the VIP party's pick's).
 	local vipPad = false
 	local currentMap: string? = nil
@@ -321,12 +311,12 @@ function PartyCard.start(hidden: (boolean) -> ())
 	local inner = WIDTH - 2 * Ui.PAD
 	local half = (inner - Ui.GAP) / 2
 
-	-- Whether this pad's runs have a kind (a map's, Endless's, the Weekly Challenge's), and `party`'s.
+	-- Whether this pad's runs have a kind (a map's, the Weekly Challenge's), and `party`'s.
 	local function kindOf(party: PartyRules.Party): Types.RunKind?
 		local kind: Types.RunKind? = nil
-		if weekly or ((survival or endlessPad) and party.competitive) then
+		if weekly or (survival and party.competitive) then
 			kind = "Competitive"
-		elseif survival or endlessPad then
+		elseif survival then
 			kind = "Casual"
 		end
 		return kind
@@ -376,8 +366,6 @@ function PartyCard.start(hidden: (boolean) -> ())
 		local owned = EmblemRules.decodeOwned(other and other:GetAttribute(EmblemRules.OWNED_ATTR))
 		if vipPad and not (other and other:GetAttribute(Products.passAttr("Vip")) == true) then
 			return 0
-		elseif endlessPad then
-			return if EndlessRules.isOpen(progress, owned) then #Config.STAGES else 0
 		end
 		if not survival or not pad then
 			return #Config.STAGES
@@ -533,36 +521,6 @@ function PartyCard.start(hidden: (boolean) -> ())
 		return y + LINE_HEIGHT + Ui.GAP
 	end
 
-	-- Endless at `y`: what a run is on one line (hold it for the rest). Returns the next y.
-	local function endlessBlock(y: number): number
-		local endless = Config.ENDLESS
-		local heading =
-			Ui.label(body, "Endless", `Your stage {#Config.STAGES} maps · {endless.legWaves} waves a map`, "Heading")
-		heading.Position = UDim2.fromOffset(0, y)
-		heading.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
-		heading.TextColor3 = COLOR.Coin
-		heading.Active = true
-		IconTips.hold(heading, function(): IconTips.Tip?
-			return {
-				icon = "Wave",
-				title = "Endless",
-				lines = {
-					{
-						text = `The leader's owned maps with stage {#Config.STAGES} cleared, easy ones first, round and round until the Core falls`,
-					},
-					{ text = `Each map you clear on stage {#Config.STAGES} joins your runs` },
-					{
-						text = `Each map a stage harder, from stage {endless.firstStage}; past stage {#Config.STAGES}, tougher enemies`,
-					},
-					{ text = "Coins, threads and Dares carry on; traps are paid back in full at each new map" },
-					{ text = "No Second Chance" },
-					{ text = "Ranked by waves cleared, solo and team boards apart" },
-				},
-			}
-		end, true)
-		return y + LINE_HEIGHT + Ui.GAP
-	end
-
 	-- Browsing: the parties this player may join, then Create Party.
 	local function browse(parties: { PartyRules.Party }): number
 		local open = {}
@@ -583,7 +541,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 		table.sort(open, function(a, b)
 			return #a.members > #b.members
 		end)
-		local y = if weekly then weekBlock(0, true) elseif endlessPad then endlessBlock(0) else 0
+		local y = if weekly then weekBlock(0, true) else 0
 		for index = 1, math.min(#open, MAX_JOIN) do
 			local party = open[index]
 			local leader = PartyRules.leader(party)
@@ -643,10 +601,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 			return y + Ui.TOUCH
 		elseif topFor(player.UserId) == 0 then
 			-- Closed to you: what opens it, no Create Party (you may still join).
-			local text = if vipPad
-				then "VIPs start parties here, and invite anyone in the lobby"
-				elseif endlessPad then `Clear stage {#Config.STAGES} on a map you own to play Endless`
-				else "Not open yet"
+			local text = if vipPad then "VIPs start parties here, and invite anyone in the lobby" else "Not open yet"
 			local lock = Icons.make(body, "Lock", Ui.TOUCH)
 			lock.Position = UDim2.fromOffset(Ui.TOUCH / 2, y + LINE_HEIGHT)
 			local line = Ui.label(body, "Locked", text, "Body")
@@ -683,8 +638,6 @@ function PartyCard.start(hidden: (boolean) -> ())
 		end
 		if weekly then
 			y = weekBlock(y, false)
-		elseif endlessPad then
-			y = endlessBlock(y)
 		elseif survival then
 			local picked = Ui.label(body, "Stage", stageText(party.stage), "Heading")
 			picked.Position = UDim2.fromOffset(0, y)
@@ -719,8 +672,6 @@ function PartyCard.start(hidden: (boolean) -> ())
 		end
 		if weekly then
 			y = weekBlock(y, false)
-		elseif endlessPad then
-			y = endlessBlock(y)
 		elseif survival then
 			y = stagePicker(party, y)
 		end
@@ -810,7 +761,6 @@ function PartyCard.start(hidden: (boolean) -> ())
 		local modeName = PartyRules.modeTitle(playing, currentMap)
 		survival = playing == "Survival"
 		weekly = playing == "Challenge"
-		endlessPad = playing == "Endless"
 		close.Visible = party == nil
 		-- The run's kind in the header, beside a shorter title (count first, the name cut short if need be).
 		local kind = if party then kindOf(party) else nil

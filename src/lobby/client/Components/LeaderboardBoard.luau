@@ -10,9 +10,7 @@
 -- board on two rows, asks the server to read it (RequestMapBoard, again every POLL seconds while shown) and shows
 -- its attribute (LeaderboardRules.mapKey). The "Weekly" category shows this week's Weekly Challenge board, Solo or
 -- Team (RequestChallengeBoard the same way; ChallengeRules.boardKey), scores; Competitive only, so in Casual it says
--- so with a button to switch. The "Endless" category the Endless boards the same way (RequestEndlessBoard;
--- EndlessRules.boardKey), waves cleared. `allRuns` boards count every run, the same in both sections (the footer
--- says so).
+-- so with a button to switch. `allRuns` boards count every run, the same in both sections (the footer says so).
 -- Every shown board also asks RequestFriendBests (with the friends this client sees online): the server answers
 -- with the board's numbers for you and up to Config.LEADERBOARD.friends friends. The Friends view ranks those; the
 -- Global view uses them to mark friends and to pin your own best under the top entries when you're not among them.
@@ -21,7 +19,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
-local EndlessRules = require(ReplicatedStorage.Shared.EndlessRules)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LeaderboardRules = require(ReplicatedStorage.Shared.LeaderboardRules)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
@@ -49,7 +46,6 @@ local SWITCH_ICON = 14
 local FRIEND_ICON = 12
 local MAPS = "Maps"
 local WEEKLY = "Weekly"
-local ENDLESS = "Endless"
 local WEEKLY_TABS = { { id = "Solo", team = false }, { id = "Team", team = true } }
 local VIEWS = { "Global", "Friends" }
 -- The section buttons' words (short, to fit the title row) and icons (MatchRules.KINDS).
@@ -252,9 +248,8 @@ return function(marker: Instance): () -> ()
 	local mapBoard = Config.MAP_BOARDS[1]
 	local remote = Remotes.get("RequestMapBoard")
 	local weeklyRemote = Remotes.get("RequestChallengeBoard")
-	local endlessRemote = Remotes.get("RequestEndlessBoard")
 	local friendRemote = Remotes.get("RequestFriendBests")
-	-- The Weekly and Endless tabs' pick: the team board, else solo.
+	-- The Weekly tab's pick: the team board, else solo.
 	local weeklyTeam = false
 	-- The friends this client sees online (sent with each RequestFriendBests), the server's answers by board key,
 	-- the friends it read, and the key last asked about.
@@ -262,9 +257,9 @@ return function(marker: Instance): () -> ()
 	local friendRows: { [string]: { entries: { LeaderboardRules.Entry }, loading: boolean } } = {}
 	local friendIds: { [number]: boolean } = {}
 	local askedKey: string? = nil
-	-- Whether the category is one with Solo and Team boards (Weekly, Endless).
+	-- Whether the category is one with Solo and Team boards (Weekly).
 	local function teamTabs(): boolean
-		return category == WEEKLY or category == ENDLESS
+		return category == WEEKLY
 	end
 	-- The Weekly tab in Casual: no board, a note and a switch instead.
 	local function weeklyCasual(): boolean
@@ -288,8 +283,6 @@ return function(marker: Instance): () -> ()
 			return if weeklyCasual()
 				then nil
 				else ChallengeRules.boardKey(ChallengeRules.week(workspace:GetServerTimeNow()), weeklyTeam)
-		elseif category == ENDLESS then
-			return LeaderboardRules.sectionKey(EndlessRules.boardKey(weeklyTeam), section)
 		end
 		local board = current()
 		return if board then LeaderboardRules.boardKey(board, section) else nil
@@ -302,8 +295,6 @@ return function(marker: Instance): () -> ()
 			remote:FireServer(info.id, stage, mapBoard.id, remembered.section)
 		elseif category == WEEKLY and not weeklyCasual() then
 			weeklyRemote:FireServer(weeklyTeam)
-		elseif category == ENDLESS then
-			endlessRemote:FireServer(weeklyTeam, remembered.section)
 		end
 		local key = shownKey()
 		askedKey = key
@@ -316,8 +307,6 @@ return function(marker: Instance): () -> ()
 	local function format(value: number): string
 		if category == MAPS then
 			return LeaderboardRules.formatMap(mapBoard, value)
-		elseif category == ENDLESS then
-			return `{LeaderboardRules.format(value)} waves`
 		end
 		return LeaderboardRules.format(value)
 	end
@@ -416,7 +405,6 @@ return function(marker: Instance): () -> ()
 			elseif remembered.friends and not friendly then "Loading…"
 			elseif remembered.friends then "No one you know on this board yet"
 			elseif category == WEEKLY then "No scores this week yet. Play the Weekly Challenge!"
-			elseif category == ENDLESS then "No runs yet. Play Endless!"
 			elseif category == MAPS then "No entries yet. Clear this map to get on the board!"
 			else "No entries yet. Play a match to get on the board!"
 		local runs = if board and board.allRuns
@@ -487,7 +475,7 @@ return function(marker: Instance): () -> ()
 			return
 		end
 		if teamTabs() then
-			-- This week's score boards or the Endless boards, solo and team.
+			-- This week's score boards, solo and team.
 			for i, tab in WEEKLY_TABS do
 				local button = Ui.button(boardRow, tab.id, tab.id, "Small")
 				Ui.placeInRow(button, rowWidth, i, #WEEKLY_TABS, 0, TAB_HEIGHT)

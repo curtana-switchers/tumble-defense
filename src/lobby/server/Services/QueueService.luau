@@ -13,10 +13,7 @@
 -- loads in, and from the tutorial map's pad (RequestParty "Tutorial").
 -- The Weekly Challenge pad (Mode "Challenge", no Map) is a Survival queue whose matches play the week that's on when
 -- the leader starts (setup.challenge, ChallengeRules): no stage to pick, open to anyone whose profile has loaded.
--- The Endless pad (Mode "Endless", no Map) is a Survival queue whose matches start a new Endless run on its first
--- leg's map (setup.endless, EndlessRules): no stage to pick, and Start needs the leader to have a map for Endless
--- (EndlessRules.maps: owned and cleared on the last stage), the maps the run visits.
--- A map or Endless pad's leader picks the run's kind ("Kind": Casual, the default, or Competitive; MatchRules.kindOf),
+-- A map pad's leader picks the run's kind ("Kind": Casual, the default, or Competitive; MatchRules.kindOf),
 -- noted in the setup (`competitive`); the Weekly Challenge is always Competitive.
 -- The VIP pad (Mode "Vip", in the VIP lounge; Config.VIP_PAD) holds every mode: a party there plays its pick
 -- (PartyRules.VIP_PICKS, "Pick"), gated like that mode's own pad, and only a VIP pass owner may lead one. Its leader
@@ -31,7 +28,6 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
-local EndlessRules = require(ReplicatedStorage.Shared.EndlessRules)
 local LoadoutService = require(script.Parent.LoadoutService)
 local MapProgress = require(ServerScriptService.Common.MapProgress)
 local Marketplace = require(ServerScriptService.Common.Marketplace)
@@ -60,8 +56,6 @@ type Queue = {
 	mode: Types.MatchMode,
 	-- The Weekly Challenge pad (mode Survival, map "": the week's at Start).
 	challenge: boolean,
-	-- The Endless pad (mode Survival, map "": the run's first leg's at Start).
-	endless: boolean,
 	-- The VIP pad (mode Survival, map ""): each party plays its pick (PartyRules.VIP_PICKS).
 	vip: boolean,
 	-- The map its matches are on.
@@ -165,7 +159,6 @@ local function handOff(
 	map: string,
 	stage: number?,
 	challenge: number?,
-	endless: Types.EndlessRun?,
 	competitive: boolean?
 )
 	local userIds = {}
@@ -188,7 +181,6 @@ local function handOff(
 		traps = traps,
 		stage = stage,
 		challenge = challenge,
-		endless = endless,
 		competitive = if mode == "Survival" and (competitive or challenge ~= nil) then true else nil,
 	}
 	task.spawn(function()
@@ -209,15 +201,14 @@ function QueueService.sendTutorial(player: Player)
 end
 
 -- What a party on `queue` plays: the pad's own mode, or on the VIP pad the party's pick (`pick`, or the party's).
-type Play = { challenge: boolean, endless: boolean, map: string }
+type Play = { challenge: boolean, map: string }
 local function playOf(queue: Queue, party: PartyRules.Party?, pick: number?): Play
 	if not queue.vip then
-		return { challenge = queue.challenge, endless = queue.endless, map = queue.map }
+		return { challenge = queue.challenge, map = queue.map }
 	end
 	local chosen = PartyRules.vipPick(pick or (party and party.pick))
 	return {
 		challenge = chosen ~= nil and chosen.mode == "Challenge",
-		endless = chosen ~= nil and chosen.mode == "Endless",
 		map = if chosen and chosen.map then chosen.map else "",
 	}
 end
@@ -240,8 +231,6 @@ local function maxStage(queue: Queue, party: PartyRules.Party?, userId: number?,
 		and (not Marketplace.ownsPass(leader, "Vip") or not PartyRules.vipPick(pick or (party and party.pick)))
 	then
 		return 0
-	elseif play.endless then
-		return if EndlessRules.isOpen(progress, owned) then #Config.STAGES else 0
 	elseif play.challenge then
 		return #Config.STAGES
 	end
@@ -457,7 +446,7 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 		local top = maxStage(queue, party, player.UserId)
 		local play = playOf(queue, party)
 		if top > 0 then
-			if queue.mode == "Survival" and not play.challenge and not play.endless then
+			if queue.mode == "Survival" and not play.challenge then
 				party.stage = top
 			end
 			table.insert(queue.parties, { party = party, kickedAt = {} })
@@ -498,7 +487,6 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 		action == "Stage"
 		and queue.mode == "Survival"
 		and not playOf(queue, entry.party).challenge
-		and not playOf(queue, entry.party).endless
 		and MatchRules.isStage(userId)
 		and (userId :: number) <= maxStage(queue, entry.party, player.UserId)
 	then
@@ -510,7 +498,7 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 		if top > 0 and entry.party.pick ~= userId then
 			entry.party.pick = userId
 			local play = playOf(queue, entry.party)
-			entry.party.stage = if play.challenge or play.endless then Config.DEFAULT_STAGE else top
+			entry.party.stage = if play.challenge then Config.DEFAULT_STAGE else top
 		end
 	elseif action == "Invite" and queue.vip and userId then
 		invite(player, queue, entry, userId)
@@ -540,12 +528,7 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 				table.insert(party, memberPlayer)
 			end
 		end
-		if play.endless then
-			local maps = EndlessRules.maps(MapProgress.of(player) or {}, MapProgress.owned(player) or {})
-			local run = EndlessRules.new(Random.new():NextInteger(0, 2 ^ 31 - 1), maps)
-			local leg = EndlessRules.leg(run, run.leg)
-			handOff(party, mode, leg.map, leg.stage, nil, run, entry.party.competitive)
-		elseif play.challenge then
+		if play.challenge then
 			local week = ChallengeRules.week(os.time())
 			local info = ChallengeRules.roll(week)
 			handOff(party, mode, info.map, info.stage, week)
@@ -555,7 +538,6 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 				mode,
 				play.map,
 				if mode == "Survival" then entry.party.stage else nil,
-				nil,
 				nil,
 				mode == "Survival" and entry.party.competitive
 			)
@@ -574,20 +556,18 @@ function QueueService.start()
 			continue
 		end
 		local challenge = mode == "Challenge"
-		local endless = mode == "Endless"
 		local vip = mode == "Vip"
 		local map = if mode == "Range"
 			then Config.RANGE_MAP
-			elseif challenge or endless or vip then ""
+			elseif challenge or vip then ""
 			else tagged:GetAttribute("Map")
-		if mode == "Range" or challenge or endless or vip or (mode == "Survival" and MapRules.isSurvival(map)) then
+		if mode == "Range" or challenge or vip or (mode == "Survival" and MapRules.isSurvival(map)) then
 			local id = #queues + 1
 			tagged:SetAttribute(ATTR.PadId, id)
 			tagged:SetAttribute(ATTR.Parties, "")
 			table.insert(queues, {
-				mode = (if challenge or endless or vip then "Survival" else mode) :: Types.MatchMode,
+				mode = (if challenge or vip then "Survival" else mode) :: Types.MatchMode,
 				challenge = mode == "Challenge",
-				endless = mode == "Endless",
 				vip = mode == "Vip",
 				map = map :: string,
 				pad = tagged,

@@ -1147,29 +1147,6 @@ function DefenseService.at(gridIndex: number, x: number, z: number): Model?
 	return occupied[BuildRules.cellKeys(gridIndex, x, z, 1)[1]]
 end
 
--- What every placed defense cost, paid back in full, by the UserId it goes to (an Endless leg's end: the team takes
--- its coins to the next map). Teammates who paid for upgrades get their share (BuildRules.refundShares); the rest
--- goes to the owner.
-function DefenseService.worth(): { [number]: number }
-	local coins: { [number]: number } = {}
-	for defense in placed do
-		local spent = defense:GetAttribute(ATTR.Spent) :: number? or 0
-		local owner = defense:GetAttribute(ATTR.Owner)
-		if spent <= 0 then
-			continue
-		end
-		local shares, rest =
-			BuildRules.refundShares(spent, spent, BuildRules.decodePaid(defense:GetAttribute(ATTR.Paid)))
-		for userId, share in shares do
-			coins[userId] = (coins[userId] or 0) + share
-		end
-		if type(owner) == "number" and rest > 0 then
-			coins[owner] = (coins[owner] or 0) + rest
-		end
-	end
-	return coins
-end
-
 -- Removes every defense `userId` owns at once, no refund (the Practice Yard's lane reset, or its owner leaving):
 -- traps before the mounts they could stand on.
 function DefenseService.removeOwned(userId: number)

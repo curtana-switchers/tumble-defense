@@ -16,11 +16,6 @@
 -- A Weekly Challenge run (setup.challenge; ChallengeRules.roll) is a Survival run on the week's map and stage with
 -- the week's Dares on top, everyone on the week's loadout at Config.CHALLENGE.level, and no swaps, Robux offers,
 -- Second Chance or next stage.
--- An Endless leg (setup.endless; EndlessRules.leg) is a Survival run on the leg's map and stage that plays only the
--- stage's last Config.ENDLESS.legWaves waves (lanes, wave HP and clear coins as those stage waves), past the last
--- stage with more enemy HP, and no Second Chance. Players arrive with what they carried (coins, threads, permanent
--- buffs, Speed Boots; the team's Dares and score); clearing it sends the team on to the next leg (`carryOn`,
--- `sendLeg`), and losing ends the run, its waves on the Endless boards (ProgressService).
 -- Each build phase names what the coming wave brings in first (TutorialNew; TutorialHints shows the cards to
 -- players below account level 10). Contextual
 -- Robux offers are OfferService's. The team's Dares add
@@ -64,7 +59,6 @@ local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local DefenseService = require(script.Parent.DefenseService)
 local EconomyService = require(script.Parent.EconomyService)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
-local EndlessRules = require(ReplicatedStorage.Shared.EndlessRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.EnemyService)
 local FormLevels = require(ServerScriptService.Common.FormLevels)
@@ -175,11 +169,6 @@ local challenge: Types.ChallengeWeek? = nil
 -- A Competitive run (MatchRules.kindOf; every Weekly Challenge run): no Robux in the run (no Robux offers, Second
 -- Chance, VIP start coins, stock or Robux stall unlocks) and the only kind on the run boards. Off one, Casual.
 local competitive = false
--- An Endless leg (setup.endless, EndlessRules): the run so far and this leg (its map, stage and extra enemy HP); nil
--- off one. Its waves are the stage's last Config.ENDLESS.legWaves: `waveOffset` stage waves come before its first.
-local endless: Types.EndlessRun? = nil
-local endlessLeg: Types.EndlessLeg? = nil
-local waveOffset = 0
 -- The spawns fallen sub-cores freed for this wave (SubCoreService.freed), the next of them in turn, and the extra
 -- enemies owed to them so far (Config.SUB_CORE.extra a spawn; whole ones go out).
 local freedSpawns: { number } = {}
@@ -190,11 +179,6 @@ local runs: { [number]: Run } = {}
 
 local function now(): number
 	return workspace:GetServerTimeNow()
-end
-
--- Match wave `wave` as its stage's wave (an Endless leg starts late in its stage): lanes, wave HP and clear coins.
-local function stageWave(wave: number): number
-	return wave + waveOffset
 end
 
 -- Players in the match, plus party members still on their way.
@@ -241,17 +225,6 @@ local function refreshCounts()
 	end
 end
 
--- Stage `stage`'s waves on `map` (SurvivalWaves.build); an Endless leg's are its last Config.ENDLESS.legWaves (the
--- Mini's and the boss's among them), the ones before counted in `waveOffset`.
-local function survivalWaves(map: string, stage: number): { Types.Wave }
-	local waves = SurvivalWaves.build(map, stage)
-	if not endless then
-		return waves
-	end
-	waveOffset = math.max(0, #waves - Config.ENDLESS.legWaves)
-	return table.move(waves, waveOffset + 1, #waves, 1, {})
-end
-
 -- Sets the run's waves: the tutorial match's own, else the map's for the stage (training runs dropped
 -- 2026-11-07: every Survival run is a full run, so a new player's clear earns its emblem).
 local function pickRun()
@@ -264,7 +237,7 @@ local function pickRun()
 		state:SetAttribute(ATTR.Stage, nil)
 		return
 	end
-	match.waves = survivalWaves(match.setup.map, match.stage)
+	match.waves = SurvivalWaves.build(match.setup.map, match.stage)
 	state:SetAttribute(ATTR.WaveCount, #match.waves)
 	state:SetAttribute(ATTR.Stage, match.stage)
 end
@@ -286,10 +259,9 @@ local function waveBoss(wave: number): Types.BossSize?
 	return BossRules.waveBoss(wave, #match.waves, nil)
 end
 
--- The cards (Config.TUTORIAL_CARDS) for what wave `wave` brings in first this run; nil outside Survival runs, and
--- on an Endless leg, whose waves are a stage's last ones: nothing in them is new.
+-- The cards (Config.TUTORIAL_CARDS) for what wave `wave` brings in first this run; nil outside Survival runs.
 local function tutorialCards(wave: number): string?
-	if range or tutorialMode or endless or not match.waves[wave] then
+	if range or tutorialMode or not match.waves[wave] then
 		return nil
 	end
 	local cards = {}
@@ -329,7 +301,7 @@ local function prepareWave(wave: number)
 	if not range and not tutorialMode then
 		local total = EnemyService.spawnCount()
 		local holds = SubCoreService.holds()
-		local open = MatchRules.openLanes(match.setup.map, stageWave(wave), total, holds, holds - SubCoreService.held())
+		local open = MatchRules.openLanes(match.setup.map, wave, total, holds, holds - SubCoreService.held())
 		local before = state:GetAttribute(ATTR.OpenLanes)
 		EnemyService.setOpenSpawns(open)
 		state:SetAttribute(ATTR.OpenLanes, open)
@@ -395,8 +367,8 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 			pickRun()
 		end
 		local players = #match.players
-		-- The run's stage sets enemy HP (an Endless leg past the last stage adds its own).
-		local hp = MatchRules.stage(match.stage).hp * (if endlessLeg then endlessLeg.hp else 1)
+		-- The run's stage sets enemy HP.
+		local hp = MatchRules.stage(match.stage).hp
 		local wave = match.waves[match.wave]
 		local bossHp = hp
 		if tutorialMode then
@@ -406,7 +378,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		end
 		match.spawns = WaveRules.schedule(wave, WaveRules.countScale(players))
 		EnemyService.setToughness(
-			WaveRules.hpScale(stageWave(match.wave), players) * hp,
+			WaveRules.hpScale(match.wave, players) * hp,
 			WaveRules.hpScale(match.wave, players, true) * bossHp
 		)
 		local size: Types.BossSize? = waveBoss(match.wave)
@@ -456,12 +428,6 @@ end
 -- Players leaving on their own by an end screen pick (the lobby, the tutorial again): here until their teleport
 -- takes them, but no part of the team's next run.
 local leavingAlone: { [Player]: true } = {}
-
--- The maps an Endless run led by `player` visits (EndlessRules.maps; none while their profile isn't loaded).
-local function endlessMaps(player: Player): { string }
-	local progress, owned = MapProgress.of(player), MapProgress.owned(player)
-	return if progress and owned then EndlessRules.maps(progress, owned) else {}
-end
 
 -- The players the team's next run takes: everyone here but those leaving on their own.
 local function staying(): { Player }
@@ -524,85 +490,10 @@ local function loadoutsOf(players: { Player }): ({ [string]: Types.WeaponId }, {
 	return weapons, traps
 end
 
--- Whether this run has been one player's all along (the Solo boards, the solo emblem): a party of one, on an
--- Endless run on every leg before too.
+-- Whether this run has been one player's all along (the Solo boards, the solo emblem): a party of one.
 local function soloRun(): boolean
 	local party = match.setup.party
-	return #match.players <= 1 and (party == nil or #party <= 1) and not (endless ~= nil and endless.team)
-end
-
--- An Endless leg's team on its way to the next leg (`carryOn`): the run as the next server gets it, and each
--- player's weapon and traps (rentals back to what they replaced), by tostring(userId).
-type Travel = {
-	run: Types.EndlessRun,
-	weapons: { [string]: Types.WeaponId },
-	traps: { [string]: { Types.DefenseId } },
-}
-
--- An Endless leg was cleared: what the team takes to the next leg. Each player's coins with every defense paid back
--- in full (DefenseService.worth), their threads, permanent buffs (never timed or round ones), Speed Boots and Auto
--- Repair; the team's picked Dares, score and the run's waves. Call before the defenses and wallets go.
-local function carryOn(): Travel
-	local run = endless :: Types.EndlessRun
-	local worth = DefenseService.worth()
-	local nextRun: Types.EndlessRun = {
-		seed = run.seed,
-		maps = table.clone(run.maps),
-		leg = run.leg + 1,
-		waves = run.waves + #match.waves,
-		score = math.floor(match.score),
-		team = not soloRun(),
-		dares = PerkService.teamDares(),
-		carry = {},
-	}
-	local weapons, traps = loadoutsOf(match.players)
-	for _, player in match.players do
-		local key = tostring(player.UserId)
-		local buffs: { Types.EndlessBuff } = {}
-		for source, buff in BuffService.buffsOf(player) do
-			if buff.untilTime == math.huge and not buff.round and #source <= 60 then
-				table.insert(buffs, { source = source, kind = buff.kind, value = buff.value })
-			end
-		end
-		nextRun.carry[key] = {
-			coins = math.floor(EconomyService.get(player) + (worth[player.UserId] or 0)),
-			perks = PerkService.setOf(player) or PerkRules.newSet(),
-			buffs = buffs,
-			boots = OfferService.wearsBoots(player),
-			autoRepair = if ShopService.hasAutoRepair(player) then true else nil,
-		}
-		print(
-			`[MatchService] Endless leg {run.leg} cleared: {player.Name} carries {nextRun.carry[key].coins} coins, {#buffs} buffs, {#traps[key]} traps`
-		)
-	end
-	return { run = nextRun, weapons = weapons, traps = traps }
-end
-
--- Sends the team on to `travel`'s Endless leg (its map and stage, EndlessRules.leg), the leader first in the party.
--- Yields. A teleport that doesn't start (always in Studio, which only logs it) sends them to the lobby instead.
-local function sendLeg(travel: Travel)
-	local players = staying()
-	if #players == 0 then
-		return
-	end
-	local leg = EndlessRules.leg(travel.run, travel.run.leg)
-	local setup: Types.MatchSetup = {
-		mode = "Survival",
-		map = leg.map,
-		party = partyOf(players),
-		weapons = travel.weapons,
-		traps = travel.traps,
-		stage = leg.stage,
-		endless = travel.run,
-		-- Every leg keeps the run's kind.
-		competitive = if competitive then true else nil,
-	}
-	state:SetAttribute(ATTR.NextRun, leg.stage)
-	print(`[MatchService] sending the team to Endless leg {leg.leg}: {leg.map} stage {leg.stage}`)
-	if not Teleport.toMatch(players, setup) then
-		state:SetAttribute(ATTR.NextRun, nil)
-		Teleport.toLobby(players)
-	end
+	return #match.players <= 1 and (party == nil or #party <= 1)
 end
 
 -- The end screen's time is up: everyone still here goes back to the lobby.
@@ -619,29 +510,10 @@ local function returnToLobby()
 	end
 end
 
--- The end screen's pick passes on (its leader left, or chose the lobby): to the next party member staying. An
--- Endless offer only passes to one whose progress opens Endless; with none, the offer goes and the end screen's
--- timed return to the lobby starts. Needs at least one player.
+-- The end screen's pick passes on (its leader left, or chose the lobby): to the next party member staying. Needs at
+-- least one player.
 local function passLead()
-	if state:GetAttribute(EndlessRules.ATTR.Offer) ~= true then
-		state:SetAttribute(ATTR.Leader, nextLeader().UserId)
-		return
-	end
-	local first = nextLeader()
-	local rest = staying()
-	table.sort(rest, function(a, b)
-		return a == first and b ~= first
-	end)
-	for _, player in rest do
-		if #endlessMaps(player) > 0 then
-			state:SetAttribute(ATTR.Leader, player.UserId)
-			return
-		end
-	end
-	state:SetAttribute(EndlessRules.ATTR.Offer, nil)
-	state:SetAttribute(ATTR.Leader, nil)
-	setPhase("Ended", Config.END_SCREEN_DURATION)
-	task.delay(Config.END_SCREEN_DURATION, returnToLobby)
+	state:SetAttribute(ATTR.Leader, nextLeader().UserId)
 end
 
 -- Sends `player` back to the lobby alone: out of the team's next run from now, and the next stage's pick passes on.
@@ -654,9 +526,8 @@ local function leaveAlone(player: Player)
 end
 
 -- Ends the match. With a result, players see the end screen for Config.END_SCREEN_DURATION and then go
--- back to the lobby, unless it offers the next stage or Endless: then it stays until each player leaves or the leader
--- picks (playtest 2026-11-12: no forced return). A cleared Endless leg shows the next map for Config.ENDLESS.pause and
--- sends the team there (`sendLeg`). `result` is nil when everyone left.
+-- back to the lobby, unless it offers the next stage: then it stays until each player leaves or the leader picks
+-- (playtest 2026-11-12: no forced return). `result` is nil when everyone left.
 function MatchService.endMatch(result: Types.MatchResult?)
 	if match.phase == "Ended" then
 		return
@@ -668,64 +539,32 @@ function MatchService.endMatch(result: Types.MatchResult?)
 			elseif range then "Range"
 			elseif tutorialMode then "TutorialMatch"
 			elseif challenge then "Challenge"
-			elseif endless then `Endless{endless.leg}`
 			else `Stage{match.stage}`
 		Analytics.event(player, "RunEnded", match.wave, { (result or "Abandoned") :: string, run })
-	end
-	-- An Endless leg cleared goes on to the next map rather than ending the run.
-	local travel: Travel? = if endless and result == "Won" and #match.players > 0 then carryOn() else nil
-	if travel then
-		state:SetAttribute(EndlessRules.ATTR.Next, EndlessRules.leg(travel.run, travel.run.leg).map)
 	end
 	state:SetAttribute(ATTR.Result, result)
 	StatsService.finish()
 	if result then
 		-- A full run on a Survival map earns its emblem when won; solo: one player all along.
 		local full = not range and match.setup.mode == "Survival"
-		local solo = soloRun()
-		if endless then
-			-- The run's waves so far go on the Endless boards at each leg's end too (kept if a teleport fails); a leg
-			-- banks as its players leave for the next (Profiles.onLeaving), the run's end as a lost run here.
-			local here = if result == "Won"
-				then #match.waves
-				elseif match.phase == "Perk" then match.wave
-				else math.max(0, match.wave - 1)
-			local waves = endless.waves + here
-			if travel then
-				ProgressService.endlessBoard(match.players, waves, solo)
-			else
-				ProgressService.finish(
-					match.players,
-					false,
-					{ map = match.setup.map, stage = match.stage, solo = solo, endless = waves }
-				)
-			end
-		else
-			ProgressService.finish(
-				match.players,
-				result == "Won",
-				if full
-					then {
-						map = match.setup.map,
-						stage = match.stage,
-						solo = solo,
-						challenge = if challenge then challenge.week else nil,
-					}
-					else nil
-			)
-		end
-		-- A won full run below the last stage offers its leader the next stage (RequestEndChoice); on the last stage,
-		-- Endless when their progress opens it. Not a Weekly Challenge, whose stage is the week's, nor Endless.
+		ProgressService.finish(
+			match.players,
+			result == "Won",
+			if full
+				then {
+					map = match.setup.map,
+					stage = match.stage,
+					solo = soloRun(),
+					challenge = if challenge then challenge.week else nil,
+				}
+				else nil
+		)
+		-- A won full run below the last stage offers its leader the next stage (RequestEndChoice). Not a Weekly
+		-- Challenge, whose stage is the week's.
 		local nextStage = match.stage + 1
-		if full and not challenge and not endless and result == "Won" and #match.players > 0 then
-			local leader = nextLeader()
-			if MatchRules.isStage(nextStage) then
-				state:SetAttribute(ATTR.Leader, leader.UserId)
-				state:SetAttribute(ATTR.NextStage, nextStage)
-			elseif table.find(endlessMaps(leader), match.setup.map) then
-				state:SetAttribute(ATTR.Leader, leader.UserId)
-				state:SetAttribute(EndlessRules.ATTR.Offer, true)
-			end
+		if full and not challenge and result == "Won" and #match.players > 0 and MatchRules.isStage(nextStage) then
+			state:SetAttribute(ATTR.Leader, nextLeader().UserId)
+			state:SetAttribute(ATTR.NextStage, nextStage)
 		end
 		TutorialService.finish(match.players)
 		-- A player's first real match after the tutorial: lost, the end screen offers it again (once).
@@ -749,15 +588,11 @@ function MatchService.endMatch(result: Types.MatchResult?)
 		player:SetAttribute(ATTR.Ready, nil)
 	end
 	setVote(0)
-	local offered = state:GetAttribute(ATTR.NextStage) ~= nil or state:GetAttribute(EndlessRules.ATTR.Offer) ~= nil
+	local offered = state:GetAttribute(ATTR.NextStage) ~= nil
 	-- The tutorial's win celebration (TutorialWin) comes before the end screen's own time.
 	local shown = Config.END_SCREEN_DURATION
 		+ (if tutorialMode and result == "Won" then Config.TUTORIAL_MATCH.boss.show else 0)
-	setPhase("Ended", if travel then Config.ENDLESS.pause elseif result and not offered then shown else 0)
-	if travel then
-		task.delay(Config.ENDLESS.pause, sendLeg, travel)
-		return
-	end
+	setPhase("Ended", if result and not offered then shown else 0)
 	if not result or offered then
 		return
 	end
@@ -882,18 +717,7 @@ local function addPlayer(player: Player)
 	end
 	PlayerService.add(player)
 	StatsService.join(player)
-	-- An Endless leg: what this player carried from the last leg, with the arrival bonus; leg 1 starts richer, as its
-	-- stage's early waves are skipped.
-	local carried = if endless and not run then endless.carry[tostring(player.UserId)] else nil
-	EconomyService.add(
-		player,
-		if run
-			then run.coins
-			elseif sandbox or practice then Config.SANDBOX_COINS
-			elseif carried then carried.coins + Config.ENDLESS.legCoins
-			elseif endless then Config.ENDLESS.startCoins
-			else nil
-	)
+	EconomyService.add(player, if run then run.coins elseif sandbox or practice then Config.SANDBOX_COINS else nil)
 	-- The tutorial starts from the starting weapon and the kit's first trap, whatever they brought; it hands out the
 	-- rest one by one (TutorialService.add closes the other slots).
 	local weapon = if run then run.weapon else WeaponRules.pick(own.weapons, player.UserId)
@@ -919,18 +743,10 @@ local function addPlayer(player: Player)
 	-- Back in the same round (the stall is open in combat too): the same offers and reroll price.
 	local sameShop = run ~= nil and run.shopFor == buildKey()
 	ShopService.add(player, run and run.shop, sameShop)
-	PerkService.add(player, if run then run.perks elseif carried then carried.perks else nil)
+	PerkService.add(player, if run then run.perks else nil)
 	if run then
 		BuffService.restore(player, run.buffs)
 		OfferService.add(player, run.boots)
-	elseif carried then
-		for _, buff in carried.buffs do
-			BuffService.add(player, buff.source, buff.kind, buff.value)
-		end
-		OfferService.add(player, carried.boots)
-		if carried.autoRepair then
-			ShopService.enableAutoRepair(player)
-		end
 	end
 	TutorialService.add(player)
 	if match.phase == "Idle" then
@@ -953,11 +769,6 @@ local function removePlayer(player: Player)
 	table.remove(match.players, index)
 	leavingAlone[player] = nil
 	if match.phase ~= "Ended" then
-		-- An Endless run's waves so far go on its board as a player leaves mid-leg: the run may end with no result.
-		if endless then
-			local here = if match.phase == "Perk" then match.wave else math.max(0, match.wave - 1)
-			ProgressService.endlessBoard({ player }, endless.waves + here, soloRun())
-		end
 		Analytics.event(player, "Quit", match.wave, { match.phase :: string })
 		local run = saveRun(player)
 		if run then
@@ -1045,8 +856,8 @@ local function onReachedCore(damage: number)
 		end
 		return
 	end
-	-- One buy-in a run, and none in a Competitive run (the Weekly Challenge among them) or Endless (fair boards).
-	if match.buyInOffered or competitive or challenge or endless then
+	-- One buy-in a run, and none in a Competitive run (the Weekly Challenge among them).
+	if match.buyInOffered or competitive or challenge then
 		MatchService.endMatch("Lost")
 		return
 	end
@@ -1151,9 +962,8 @@ local function step()
 					EconomyService.give(player, waveCoins, "DareWave")
 				end
 			end
-			-- An Endless leg's last wave pays too: its coins go on to the next map.
-			if match.wave < #match.waves or endless then
-				local clear = MatchRules.clearCoins(stageWave(match.wave), match.stage)
+			if match.wave < #match.waves then
+				local clear = MatchRules.clearCoins(match.wave, match.stage)
 				local held = Config.CHECKPOINT.holdCoins * CheckpointService.standing()
 					+ Config.SUB_CORE.holdCoins * SubCoreService.standing()
 				for _, player in match.players do
@@ -1239,12 +1049,6 @@ function MatchService.start(setup: Types.MatchSetup)
 		setup.map = week.map
 		setup.stage = week.stage
 	end
-	if setup.mode == "Survival" and setup.endless then
-		local leg = EndlessRules.leg(setup.endless, setup.endless.leg)
-		endless, endlessLeg = setup.endless, leg
-		setup.map = leg.map
-		setup.stage = leg.stage
-	end
 	-- No Robux in a Competitive run: no VIP start coins either (the Weekly's since user 2026-11-13).
 	competitive = MatchRules.kindOf(setup) == "Competitive"
 	if competitive then
@@ -1254,7 +1058,7 @@ function MatchService.start(setup: Types.MatchSetup)
 	local waves = if range
 		then {}
 		elseif tutorialMode then Config.TUTORIAL_MATCH.waves
-		else survivalWaves(setup.map, stage)
+		else SurvivalWaves.build(setup.map, stage)
 	match = {
 		setup = setup,
 		arena = MapService.loadArena(setup.map, Config.ARENA_ORIGIN),
@@ -1264,7 +1068,7 @@ function MatchService.start(setup: Types.MatchSetup)
 		waves = waves,
 		wave = 0,
 		stage = stage,
-		score = if endless then endless.score else 0,
+		score = 0,
 		coreHp = Config.CORE_MAX_HP,
 		waveStartHp = Config.CORE_MAX_HP,
 		buyInOffered = false,
@@ -1294,8 +1098,6 @@ function MatchService.start(setup: Types.MatchSetup)
 	state:SetAttribute(ATTR.Map, setup.map)
 	state:SetAttribute(ChallengeRules.ATTR, if challenge then challenge.week else nil)
 	state:SetAttribute(ATTR.RunKind, MatchRules.kindOf(setup))
-	state:SetAttribute(EndlessRules.ATTR.Leg, if endless then endless.leg else nil)
-	state:SetAttribute(EndlessRules.ATTR.Waves, if endless then endless.waves else nil)
 	state:SetAttribute(ATTR.Sandbox, sandbox)
 	state:SetAttribute(ATTR.Range, range)
 	state:SetAttribute(PracticeRules.ATTR.Practice, if practice then true else nil)
@@ -1400,10 +1202,6 @@ function MatchService.start(setup: Types.MatchSetup)
 			elseif challenge then ChallengeRules.allDares(challenge)
 			else MatchRules.stage(match.stage).dares
 	)
-	-- An Endless leg keeps the Dares the team picked on the legs before.
-	if endless then
-		PerkService.setTeamDares(endless.dares)
-	end
 	OfferService.start({
 		-- No Robux offers in the tutorial or a Competitive run (the Weekly Challenge among them) either.
 		range = range or tutorialMode or competitive,
@@ -1587,7 +1385,7 @@ function MatchService.start(setup: Types.MatchSetup)
 
 	RemoteService.listen(
 		"RequestEndChoice",
-		{ Validate.oneOf({ "Lobby", "NextStage", "Endless", "Tutorial" }) },
+		{ Validate.oneOf({ "Lobby", "NextStage", "Tutorial" }) },
 		function(player, choice)
 			if match.phase ~= "Ended" or not table.find(match.players, player) or state:GetAttribute(ATTR.NextRun) then
 				return
@@ -1618,24 +1416,6 @@ function MatchService.start(setup: Types.MatchSetup)
 			end
 			local progress = MapProgress.of(player)
 			local owned = MapProgress.owned(player)
-			if choice == "Endless" then
-				-- After a won last-stage run: the leader takes the team into a new Endless run, from its first leg,
-				-- through the leader's Endless maps.
-				local maps = endlessMaps(player)
-				if
-					player.UserId == state:GetAttribute(ATTR.Leader)
-					and state:GetAttribute(EndlessRules.ATTR.Offer) == true
-					and #maps > 0
-				then
-					local weapons, traps = loadoutsOf(staying())
-					task.spawn(sendLeg, {
-						run = EndlessRules.new(Random.new():NextInteger(0, 2 ^ 31 - 1), maps),
-						weapons = weapons,
-						traps = traps,
-					})
-				end
-				return
-			end
 			local nextStage = state:GetAttribute(ATTR.NextStage)
 			if
 				player.UserId ~= state:GetAttribute(ATTR.Leader)

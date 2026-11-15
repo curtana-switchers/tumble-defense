@@ -391,25 +391,6 @@ Config.CHALLENGE = table.freeze({
 	level = 5,
 	bonus = table.freeze({ cogs = 400, xp = 300 }),
 })
--- Endless (DESIGN: Endless; EndlessRules; user 2026-11-13): a run across the campaign maps until the team loses. Each
--- map is a leg of the last `legWaves` waves of its stage's run (the Mini and the boss among them), on its own match
--- server: the team travels to the next leg's after `pause` seconds, its coins, threads, Dares, score and permanent buffs
--- carried and its traps paid back in full. The maps go by group, easy first, each group's in a shuffled order, and
--- loop. Leg 1 plays stage `firstStage`, each leg `stageStep` more up to the last stage; past it each leg multiplies
--- enemy HP by `overHp` more. Leg 1 starts each player on `startCoins` (in place of START_COINS: the leg skips its
--- stage's early waves), and later legs add `legCoins` on arrival. No Second Chance (the boards stay fair). Ranked by
--- waves cleared on all-time solo and team boards. Its own progression (user 2026-11-14): a run visits only the maps
--- its leader owns and has cleared on the last stage (EndlessRules.maps), so it opens with the first such map and grows
--- with each one after. Provisional.
-Config.ENDLESS = table.freeze({
-	legWaves = 8,
-	firstStage = 2,
-	stageStep = 1,
-	overHp = 0.12,
-	startCoins = 2500,
-	legCoins = 300,
-	pause = 8,
-})
 Config.TEAM_SCALE = table.freeze({ hp = 0.2, count = 0.15 })
 Config.ENEMIES = {
 	Goblin = {
@@ -4451,7 +4432,7 @@ end)() :: {
 -- key) and sits in a `category` (LEADERBOARD_CATEGORIES, the lobby board's tabs, in this order). `id` names its
 -- OrderedDataStore, so renaming one starts it over. Run boards are kept per section (LeaderboardRules.SECTIONS, a
 -- run's kind; DESIGN: Board sections and friends); `allRuns` boards count every run, the same in both sections.
-Config.LEADERBOARD_CATEGORIES = table.freeze({ "Runs", "Combat", "Account", "Maps", "Weekly", "Endless" }) :: { string }
+Config.LEADERBOARD_CATEGORIES = table.freeze({ "Runs", "Combat", "Account", "Maps", "Weekly" }) :: { string }
 -- The "Maps" tab's boards (LeaderboardRules.mapBoard): one set per campaign map and stage, each ranking a
 -- player's best single run there by `stat` (a run's score, their own kills and damage, or a won run's seconds,
 -- `lowest` first). `id` names its OrderedDataStore with the map and stage, so renaming one starts it over.
@@ -4881,7 +4862,7 @@ Config.DJ = table.freeze({
 	}),
 })
 -- The VIP pad (user 2026-11-11; QueueService, PartyRules): in the VIP lounge, one pad holding every mode (each map,
--- Endless, the Weekly Challenge; the VIP leader picks), whose VIP leader may invite anyone in the lobby: the invite
+-- the Weekly Challenge; the VIP leader picks), whose VIP leader may invite anyone in the lobby: the invite
 -- lasts `inviteFor` seconds, a player can be invited by the same leader again after `reinvite` seconds, and taking
 -- it moves them onto the pad into the party.
 Config.VIP_PAD = table.freeze({ inviteFor = 30, reinvite = 20 })
