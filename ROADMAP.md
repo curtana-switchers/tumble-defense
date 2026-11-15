@@ -58,7 +58,9 @@ The UI restyle first (the brown look has waited long enough, user 2026-11-15), t
 - [ ] Auto Ready (user 2026-11-14): a setting that readies you when each build phase starts, after a short grace for building; for players who like to sit back. Not in the tutorial.
 - [ ] Game tips (user 2026-11-02): tips on screen for certain situations outside the combat phase, in the icon language with as little text as possible; list the situations with the user first.
 - [ ] Content evaluation (user 2026-11-15): go over every trap, weapon, enemy, boss, thread, Dare, map and cosmetic with the numbers (tests, [docs/ttk-tables.md](docs/ttk-tables.md)) and the playtest notes so far; list what is weak, samey, confusing or missing, with proposed reworks, and whether launch needs more cosmetics. The user picks; each pick becomes an M9 task below this one.
+- [ ] Millbrook Farm rework (user 2026-11-15): space out its non-lane areas (see the map spacing note: lanes sized right, the rest roomy) and rework its other weak spots; list them with the user first, with the Content evaluation's notes on it.
 - [ ] Tinker's Keep as an easy map (user 2026-11-15): turn the tutorial's map into a playable easy map (its own pad in the easy maps spoke, and stages); decide with the user how it's unlocked and where it sits among the maps.
+- [ ] More daily deals (user 2026-11-15, to consider): split today's discount over more deals so the loadout's DEALS subtab fills out, e.g. several forms at a smaller cut instead of 2 at -30% (`Config.DEAL`: share 0.7, count 2, VIP +1); settle the count and cut with the user and the economy sim.
 - [ ] Balance pass: forms, enemies, stages and the economy after the reworks, with the sims (tests/Economy.luau, tests/StageCurve.luau); settles the daily box odds placeholders (PENDING).
 - [ ] 🤖 AI code review of M9
 - [ ] 🎮 User playtest of M9, then tag
