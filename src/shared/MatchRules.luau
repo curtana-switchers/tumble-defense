@@ -87,7 +87,7 @@ MatchRules.ATTR = table.freeze({
 
 -- Each run kind's tag: its icon (Icons) and the one line why, for the pad card, the HUD and the end screen.
 MatchRules.KINDS = table.freeze({
-	Casual = table.freeze({ icon = "Casual", line = "Robux helpers on · no boards yet" }),
+	Casual = table.freeze({ icon = "Casual", line = "Robux helpers on · Casual boards" }),
 	Competitive = table.freeze({ icon = "Competitive", line = "No Robux helpers · Competitive boards" }),
 }) :: { [string]: { icon: string, line: string } }
 

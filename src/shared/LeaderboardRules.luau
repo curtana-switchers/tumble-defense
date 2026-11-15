@@ -4,17 +4,23 @@
 -- their profile the lobby's Stats menu shows too). The server (Common.Leaderboards) writes those numbers to one
 -- OrderedDataStore per board and, in the lobby, mirrors each board's top entries in an attribute (by board id) on
 -- ReplicatedStorage's FOLDER, which the lobby board (LeaderboardBoard) draws.
+-- Sections (DESIGN: Board sections and friends): run boards are kept per section (SECTIONS, a run's kind), each in
+-- its own store and attribute (`sectionKey`); `allRuns` boards count every run, one store for both.
 local AccountRules = require(script.Parent.AccountRules)
 local Config = require(script.Parent.Config)
 local HttpService = game:GetService("HttpService")
 local StatsRules = require(script.Parent.StatsRules)
 
-export type Board = { id: string, name: string, category: string, source: string }
+export type Board = { id: string, name: string, category: string, source: string, allRuns: boolean? }
+-- A board section: a run's kind (Types.RunKind, "Competitive" or "Casual"; a string, as Luau won't narrow them).
+export type Section = string
 
 -- A player's saved stats (Common.LifetimeStats): what RequestLifetimeStats sends and what boards rank.
 export type Saved = {
 	lifetime: StatsRules.PlayerRecord,
 	best: StatsRules.Best,
+	-- The best single run of each kind (Types.RunKind), for the sections' Best Run Score boards.
+	kindBest: { [string]: StatsRules.Best },
 	runs: number,
 	-- Achievement run counters (AchievementRules.RUN_STATS), added up over every run, kept since before lifetime
 	-- records were.
@@ -34,21 +40,24 @@ export type MapRun = { [string]: number }
 local LeaderboardRules = {}
 
 LeaderboardRules.FOLDER = "Leaderboards"
+-- Competitive first: the board's default section.
+LeaderboardRules.SECTIONS = table.freeze({ "Competitive", "Casual" }) :: { Section }
 
 LeaderboardRules.SOURCES = table.freeze({
-	bestScore = function(saved: Saved): number
-		return saved.best.score
+	bestScore = function(saved: Saved, section: Section): number
+		local best = saved.kindBest[section]
+		return if best then best.score else 0
 	end,
-	wins = function(saved: Saved): number
+	wins = function(saved: Saved, _section: Section): number
 		return saved.counters.wins or 0
 	end,
-	kills = function(saved: Saved): number
+	kills = function(saved: Saved, _section: Section): number
 		return saved.counters.kills or 0
 	end,
-	accountLevel = function(saved: Saved): number
+	accountLevel = function(saved: Saved, _section: Section): number
 		return (AccountRules.level(saved.accountXp))
 	end,
-}) :: { [string]: (Saved) -> number }
+}) :: { [string]: (Saved, Section) -> number }
 
 local byId: { [string]: Board } = {}
 for _, board in Config.LEADERBOARDS do
@@ -73,10 +82,35 @@ function LeaderboardRules.inCategory(category: string): { Board }
 	return list
 end
 
--- Board `board`'s number for a player with `saved` stats: a whole number, at least 0 (OrderedDataStore only takes
--- integers).
-function LeaderboardRules.value(board: Board, saved: Saved): number
-	local value = LeaderboardRules.SOURCES[board.source](saved)
+-- Run board `key`'s store and attribute name in `section`: Competitive keeps the key, Casual prefixes it.
+function LeaderboardRules.sectionKey(key: string, section: Section): string
+	return if section == "Casual" then `Cas_{key}` else key
+end
+
+-- Board `board`'s store and attribute name in `section` (the same for both on an `allRuns` board).
+function LeaderboardRules.boardKey(board: Board, section: Section): string
+	return if board.allRuns then board.id else LeaderboardRules.sectionKey(board.id, section)
+end
+
+-- Every main board's keys (`boardKey`), each once, with its board and a section it's written for.
+export type KeyEntry = { key: string, board: Board, section: Section }
+
+function LeaderboardRules.keys(): { KeyEntry }
+	local list: { KeyEntry } = {}
+	for _, board in Config.LEADERBOARDS do
+		local sections: { Section } = if board.allRuns then { "Competitive" } else LeaderboardRules.SECTIONS
+		for _, section in sections do
+			local key = LeaderboardRules.boardKey(board, section)
+			table.insert(list, { key = key, board = board :: Board, section = section })
+		end
+	end
+	return list
+end
+
+-- Board `board`'s number in `section` for a player with `saved` stats: a whole number, at least 0
+-- (OrderedDataStore only takes integers).
+function LeaderboardRules.value(board: Board, saved: Saved, section: Section): number
+	local value = LeaderboardRules.SOURCES[board.source](saved, section)
 	if value ~= value or value == math.huge then
 		return 0
 	end

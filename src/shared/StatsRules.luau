@@ -62,8 +62,9 @@ export type PlayerEntry = { userId: number, name: string, record: PlayerRecord }
 export type Snapshot = { players: { PlayerEntry }, team: Team }
 
 -- A saved run (the profile's `lastRun`): its stats, the team's score, how far it got and how it ended ("Won",
--- "Lost", or "Left" for a player who left it before the end; "" for none yet).
-export type Run = { snapshot: Snapshot, score: number, wave: number, waves: number, result: string }
+-- "Lost", or "Left" for a player who left it before the end; "" for none yet). `kind`: a Survival run's kind
+-- (Types.RunKind; nil for the tutorial).
+export type Run = { snapshot: Snapshot, score: number, wave: number, waves: number, result: string, kind: string? }
 
 -- A player's best single run: its score, waves cleared, and their own kills and damage.
 export type Best = { score: number, waves: number, kills: number, damage: number }

@@ -1,25 +1,36 @@
 --!strict
 -- A lobby leaderboard board, built by the client in its marker volume (front, -Z, toward players): a wooden board
--- on two posts under a brass trim, with a SurfaceGui (in PlayerGui, so its buttons take clicks and taps). Tabs for
--- the categories (Config.LEADERBOARD_CATEGORIES), then for the boards in the picked one, then the picked board's
--- top entries (LeaderboardRules, read from the attributes on ReplicatedStorage's LeaderboardRules.FOLDER), your
--- own row in gold. The "Maps" category instead picks a campaign map (tap it for the next), a stage (- and +) and a
--- Config.MAP_BOARDS board on two rows, asks the server to read it (RequestMapBoard, again every MAP_POLL seconds
--- while shown) and shows its attribute (LeaderboardRules.mapKey). The "Weekly" category shows this week's Weekly
--- Challenge board, Solo or Team (RequestChallengeBoard the same way; ChallengeRules.boardKey), scores; the "Endless"
--- category the Endless boards the same way (RequestEndlessBoard; EndlessRules.boardKey), waves cleared.
+-- on two posts under a brass trim, with a SurfaceGui (in PlayerGui, so its buttons take clicks and taps). The title
+-- row holds two switches (DESIGN: Board sections and friends): the section (Competitive, the default, or Casual:
+-- LeaderboardRules.SECTIONS) and the view (Global or Friends); the last picks stay for the session. Then tabs for the
+-- categories (Config.LEADERBOARD_CATEGORIES), then for the boards in the picked one, then the picked board's top
+-- entries (LeaderboardRules, read from the attributes on ReplicatedStorage's LeaderboardRules.FOLDER, by board key:
+-- LeaderboardRules.boardKey, sectionKey), your own row in gold, friends in light blue with a friend icon. The
+-- "Maps" category instead picks a campaign map (tap it for the next), a stage (- and +) and a Config.MAP_BOARDS
+-- board on two rows, asks the server to read it (RequestMapBoard, again every POLL seconds while shown) and shows
+-- its attribute (LeaderboardRules.mapKey). The "Weekly" category shows this week's Weekly Challenge board, Solo or
+-- Team (RequestChallengeBoard the same way; ChallengeRules.boardKey), scores; Competitive only, so in Casual it says
+-- so with a button to switch. The "Endless" category the Endless boards the same way (RequestEndlessBoard;
+-- EndlessRules.boardKey), waves cleared. `allRuns` boards count every run, the same in both sections (the footer
+-- says so).
+-- Every shown board also asks RequestFriendBests (with the friends this client sees online): the server answers
+-- with the board's numbers for you and up to Config.LEADERBOARD.friends friends. The Friends view ranks those; the
+-- Global view uses them to mark friends and to pin your own best under the top entries when you're not among them.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EndlessRules = require(ReplicatedStorage.Shared.EndlessRules)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 local LeaderboardRules = require(ReplicatedStorage.Shared.LeaderboardRules)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local COLOR = Ui.COLOR
+-- A friend's name on a row.
+local FRIEND = Color3.fromRGB(159, 211, 255)
 local PIXELS_PER_STUD = 30
 local POST = 0.6
 -- How high the marker's bottom sits above the floor.
@@ -30,13 +41,25 @@ local ROW_HEIGHT = 18
 local RANK_WIDTH = 36
 local VALUE_WIDTH = 110
 local MAX_DISTANCE = 60
+-- The title row's switches: each section button (icon and word) and each view button.
+local SECTION_WIDTH = 78
+local VIEW_WIDTH = 64
+local SWITCH_TEXT = 12
+local SWITCH_ICON = 14
+local FRIEND_ICON = 12
 local MAPS = "Maps"
 local WEEKLY = "Weekly"
 local ENDLESS = "Endless"
 local WEEKLY_TABS = { { id = "Solo", team = false }, { id = "Team", team = true } }
-local MAP_POLL = 30
+local VIEWS = { "Global", "Friends" }
+-- The section buttons' words (short, to fit the title row) and icons (MatchRules.KINDS).
+local SECTION_TEXT = { Competitive = "Compet.", Casual = "Casual" }
+local POLL = 30
 -- The Maps tab's map button's share of its row (the stage picker has the rest).
 local MAP_SHARE = 0.4
+
+-- The picks that stay for the session, across rebuilds: the section and whether the Friends view is on.
+local remembered = { section = LeaderboardRules.SECTIONS[1], friends = false }
 
 local function part(
 	parent: Instance,
@@ -106,59 +129,113 @@ return function(marker: Instance): () -> ()
 	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	local width, height = size.X * PIXELS_PER_STUD, size.Y * PIXELS_PER_STUD
+	local rowWidth = width - 2 * Ui.PAD
 
-	local title = Ui.label(gui, "Title", "LEADERBOARDS", "Title")
-	title.Position = UDim2.fromOffset(0, Ui.PAD)
-	title.Size = UDim2.fromOffset(width, 30)
+	-- The title row: the section switch on the left, the view switch on the right, the title between.
+	local titleRow = Instance.new("Frame")
+	titleRow.Name = "TitleRow"
+	titleRow.BackgroundTransparency = 1
+	titleRow.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
+	titleRow.Size = UDim2.fromOffset(rowWidth, TAB_HEIGHT)
+	titleRow.Parent = gui
+	local sectionButtons: { [string]: TextButton } = {}
+	local viewButtons: { [string]: TextButton } = {}
+	local function switch(name: string, text: string, x: number, each: number, icon: string?): TextButton
+		local button = Ui.button(titleRow, name, text, "Small")
+		button.TextSize = SWITCH_TEXT
+		button.Position = UDim2.fromOffset(x, 0)
+		button.Size = UDim2.fromOffset(each, TAB_HEIGHT)
+		if icon then
+			local mark = Icons.make(button, icon :: any, SWITCH_ICON)
+			-- The button's padding is 6 each side: the icon sits in the left one, the text right of it.
+			mark.Position = UDim2.new(0, SWITCH_ICON / 2 - 2, 0.5, 0)
+			local padding = button:FindFirstChildOfClass("UIPadding")
+			if padding then
+				padding.PaddingLeft = UDim.new(0, SWITCH_ICON + 4)
+			end
+		end
+		return button
+	end
+	for i, section in LeaderboardRules.SECTIONS do
+		local x = Ui.PAD + (i - 1) * (SECTION_WIDTH + Ui.GAP)
+		sectionButtons[section] = switch(section, SECTION_TEXT[section] or section, x, SECTION_WIDTH, section)
+	end
+	for i, view in VIEWS do
+		local x = rowWidth - Ui.PAD - (#VIEWS - i + 1) * VIEW_WIDTH - (#VIEWS - i) * Ui.GAP
+		viewButtons[view] = switch(view, view, x, VIEW_WIDTH)
+	end
+	local titleLeft = Ui.PAD + #LeaderboardRules.SECTIONS * (SECTION_WIDTH + Ui.GAP)
+	local titleRight = rowWidth - Ui.PAD - #VIEWS * (VIEW_WIDTH + Ui.GAP)
+	local title = Ui.label(titleRow, "Title", "LEADERBOARDS", "Heading")
+	title.Position = UDim2.fromOffset(titleLeft, 0)
+	title.Size = UDim2.fromOffset(titleRight - titleLeft, TAB_HEIGHT)
+	title.TextScaled = true
+	title.TextWrapped = false
 	title.TextColor3 = COLOR.Brass
+	local titleLimit = Instance.new("UITextSizeConstraint")
+	titleLimit.MaxTextSize = Ui.TEXT.Heading
+	titleLimit.Parent = title
 
-	local categoryRow = Instance.new("Frame")
+	local tabTop = Ui.PAD + TAB_HEIGHT + Ui.GAP
+	local categoryRow = titleRow:Clone()
+	categoryRow:ClearAllChildren()
 	categoryRow.Name = "Categories"
-	categoryRow.BackgroundTransparency = 1
-	categoryRow.Position = UDim2.fromOffset(Ui.PAD, 30 + 2 * Ui.PAD)
-	categoryRow.Size = UDim2.fromOffset(width - 2 * Ui.PAD, TAB_HEIGHT)
+	categoryRow.Position = UDim2.fromOffset(Ui.PAD, tabTop)
 	categoryRow.Parent = gui
 	local boardRow = categoryRow:Clone()
 	boardRow.Name = "Boards"
-	boardRow.Position = UDim2.fromOffset(Ui.PAD, 30 + 2 * Ui.PAD + TAB_HEIGHT + Ui.GAP)
+	boardRow.Position = UDim2.fromOffset(Ui.PAD, tabTop + TAB_HEIGHT + Ui.GAP)
 	boardRow.Parent = gui
 	-- The Maps tab's stat tabs, under its map and stage row.
 	local statRow = categoryRow:Clone()
 	statRow.Name = "MapBoards"
-	statRow.Position = UDim2.fromOffset(Ui.PAD, 30 + 2 * Ui.PAD + 2 * (TAB_HEIGHT + Ui.GAP))
+	statRow.Position = UDim2.fromOffset(Ui.PAD, tabTop + 2 * (TAB_HEIGHT + Ui.GAP))
 	statRow.Parent = gui
-	local listY = 30 + 2 * Ui.PAD + 2 * (TAB_HEIGHT + Ui.GAP) + Ui.GAP
+	local listY = tabTop + 2 * (TAB_HEIGHT + Ui.GAP)
 	local mapListY = listY + TAB_HEIGHT + Ui.GAP
 
-	type Row = { frame: Frame, rank: TextLabel, name: TextLabel, value: TextLabel }
-	local rows: { Row } = {}
-	for i = 1, Config.LEADERBOARD.size do
+	type Row = { frame: Frame, rank: TextLabel, name: TextLabel, value: TextLabel, friend: Frame }
+	local function makeRow(name: string): Row
 		local frame = Instance.new("Frame")
-		frame.Name = `Row{i}`
-		frame.Position = UDim2.fromOffset(Ui.PAD, listY + (i - 1) * ROW_HEIGHT)
-		frame.Size = UDim2.fromOffset(width - 2 * Ui.PAD, ROW_HEIGHT - 2)
+		frame.Name = name
+		frame.Size = UDim2.fromOffset(rowWidth, ROW_HEIGHT - 2)
 		frame.BackgroundColor3 = COLOR.WoodDark
-		frame.BackgroundTransparency = if i % 2 == 0 then 0.6 else 0.8
 		frame.BorderSizePixel = 0
 		frame.Parent = gui
-		local rank = Ui.label(frame, "Rank", `{i}.`, "Small")
+		local rank = Ui.label(frame, "Rank", "", "Small")
 		rank.Size = UDim2.new(0, RANK_WIDTH, 1, 0)
 		rank.TextXAlignment = Enum.TextXAlignment.Right
-		local name = Ui.label(frame, "Name", "", "Small")
-		name.Position = UDim2.fromOffset(RANK_WIDTH + Ui.PAD, 0)
-		name.Size = UDim2.new(1, -RANK_WIDTH - VALUE_WIDTH - 2 * Ui.PAD, 1, 0)
-		name.TextXAlignment = Enum.TextXAlignment.Left
+		local friend = Icons.make(frame, "Player", FRIEND_ICON)
+		friend.Position = UDim2.new(0, RANK_WIDTH + Ui.PAD + FRIEND_ICON / 2, 0.5, 0)
+		local label = Ui.label(frame, "Name", "", "Small")
+		label.Position = UDim2.fromOffset(RANK_WIDTH + Ui.PAD + FRIEND_ICON + 4, 0)
+		label.Size = UDim2.new(1, -RANK_WIDTH - VALUE_WIDTH - 2 * Ui.PAD - FRIEND_ICON - 4, 1, 0)
+		label.TextXAlignment = Enum.TextXAlignment.Left
 		local value = Ui.label(frame, "Value", "", "Small")
 		value.AnchorPoint = Vector2.new(1, 0)
 		value.Position = UDim2.new(1, -Ui.PAD, 0, 0)
 		value.Size = UDim2.new(0, VALUE_WIDTH, 1, 0)
 		value.TextXAlignment = Enum.TextXAlignment.Right
-		rows[i] = { frame = frame, rank = rank, name = name, value = value }
+		return { frame = frame, rank = rank, name = label, value = value, friend = friend }
 	end
-	local empty = Ui.label(gui, "Empty", "No entries yet. Play a match to get on the board!", "Body")
-	empty.Position = UDim2.fromOffset(0, listY)
+	local rows: { Row } = {}
+	for i = 1, Config.LEADERBOARD.size do
+		local row = makeRow(`Row{i}`)
+		row.frame.BackgroundTransparency = if i % 2 == 0 then 0.6 else 0.8
+		rows[i] = row
+	end
+	-- Your best, under the list when you're not in it.
+	local pinned = makeRow("Pinned")
+	pinned.frame.BackgroundColor3 = COLOR.Brass
+	pinned.frame.BackgroundTransparency = 0.6
+	local empty = Ui.label(gui, "Empty", "", "Body")
 	empty.Size = UDim2.fromOffset(width, 40)
-	local footer = Ui.label(gui, "Footer", `Updates every {Config.LEADERBOARD.refresh // 60} minutes`, "Small")
+	-- In Casual, the Weekly tab's way to its Competitive board.
+	local toCompetitive = Ui.button(gui, "ToCompetitive", "Show Competitive", "Small")
+	toCompetitive.AnchorPoint = Vector2.new(0.5, 0)
+	toCompetitive.Size = UDim2.fromOffset(160, TAB_HEIGHT)
+	Ui.paint(toCompetitive, COLOR.Good)
+	local footer = Ui.label(gui, "Footer", "", "Small")
 	footer.Position = UDim2.fromOffset(0, height - 18 - Ui.PAD / 2)
 	footer.Size = UDim2.fromOffset(width, 18)
 	footer.TextColor3 = COLOR.Brass
@@ -176,39 +253,22 @@ return function(marker: Instance): () -> ()
 	local remote = Remotes.get("RequestMapBoard")
 	local weeklyRemote = Remotes.get("RequestChallengeBoard")
 	local endlessRemote = Remotes.get("RequestEndlessBoard")
+	local friendRemote = Remotes.get("RequestFriendBests")
 	-- The Weekly and Endless tabs' pick: the team board, else solo.
 	local weeklyTeam = false
+	-- The friends this client sees online (sent with each RequestFriendBests), the server's answers by board key,
+	-- the friends it read, and the key last asked about.
+	local online: { number } = {}
+	local friendRows: { [string]: { entries: { LeaderboardRules.Entry }, loading: boolean } } = {}
+	local friendIds: { [number]: boolean } = {}
+	local askedKey: string? = nil
 	-- Whether the category is one with Solo and Team boards (Weekly, Endless).
 	local function teamTabs(): boolean
 		return category == WEEKLY or category == ENDLESS
 	end
-
-	-- The Maps tab's shown key (nil off it or with no campaign maps), and asks the server to read it.
-	local function mapKey(): string?
-		local info = campaign[mapIndex]
-		if category ~= MAPS or not info then
-			return nil
-		end
-		return LeaderboardRules.mapKey(info.id, stage, mapBoard.id)
-	end
-	local function askMap()
-		local info = campaign[mapIndex]
-		if category == MAPS and info then
-			remote:FireServer(info.id, stage, mapBoard.id)
-		elseif category == WEEKLY then
-			weeklyRemote:FireServer(weeklyTeam)
-		elseif category == ENDLESS then
-			endlessRemote:FireServer(weeklyTeam)
-		end
-	end
-	-- The Weekly tab's shown key: this week's board (nil off the tab).
-	local function weeklyKey(): string?
-		if category == ENDLESS then
-			return EndlessRules.boardKey(weeklyTeam)
-		elseif category ~= WEEKLY then
-			return nil
-		end
-		return ChallengeRules.boardKey(ChallengeRules.week(workspace:GetServerTimeNow()), weeklyTeam)
+	-- The Weekly tab in Casual: no board, a note and a switch instead.
+	local function weeklyCasual(): boolean
+		return category == WEEKLY and remembered.section ~= "Competitive"
 	end
 
 	local function current(): LeaderboardRules.Board?
@@ -216,13 +276,81 @@ return function(marker: Instance): () -> ()
 		return LeaderboardRules.get(picked[category] or "") or boards[1]
 	end
 
+	-- The shown board's key (its folder attribute and bests key), or nil (no campaign maps, the Weekly in Casual).
+	local function shownKey(): string?
+		local section = remembered.section
+		if category == MAPS then
+			local info = campaign[mapIndex]
+			return if info
+				then LeaderboardRules.sectionKey(LeaderboardRules.mapKey(info.id, stage, mapBoard.id), section)
+				else nil
+		elseif category == WEEKLY then
+			return if weeklyCasual()
+				then nil
+				else ChallengeRules.boardKey(ChallengeRules.week(workspace:GetServerTimeNow()), weeklyTeam)
+		elseif category == ENDLESS then
+			return LeaderboardRules.sectionKey(EndlessRules.boardKey(weeklyTeam), section)
+		end
+		local board = current()
+		return if board then LeaderboardRules.boardKey(board, section) else nil
+	end
+
+	-- Asks the server to read the shown on-demand board, and for its numbers for you and your friends.
+	local function ask()
+		local info = campaign[mapIndex]
+		if category == MAPS and info then
+			remote:FireServer(info.id, stage, mapBoard.id, remembered.section)
+		elseif category == WEEKLY and not weeklyCasual() then
+			weeklyRemote:FireServer(weeklyTeam)
+		elseif category == ENDLESS then
+			endlessRemote:FireServer(weeklyTeam, remembered.section)
+		end
+		local key = shownKey()
+		askedKey = key
+		if key then
+			friendRemote:FireServer(key, online)
+		end
+	end
+
+	-- `value` as the shown board writes it.
+	local function format(value: number): string
+		if category == MAPS then
+			return LeaderboardRules.formatMap(mapBoard, value)
+		elseif category == ENDLESS then
+			return `{LeaderboardRules.format(value)} waves`
+		end
+		return LeaderboardRules.format(value)
+	end
+
+	local function paintRow(row: Row, rank: string, entry: LeaderboardRules.Entry)
+		local you = entry.userId == player.UserId
+		local friend = not you and friendIds[entry.userId] == true
+		row.rank.Text = rank
+		row.name.Text = entry.name
+		row.value.Text = format(entry.value)
+		row.friend.Visible = friend
+		local color = if you then COLOR.Coin elseif friend then FRIEND else COLOR.Cream
+		for _, label in { row.rank, row.name, row.value } do
+			label.TextColor3 = color
+		end
+	end
+
 	local function refresh()
 		for name, button in categoryButtons do
 			Ui.highlight(button, name == category)
 			Ui.paint(button, if name == category then COLOR.Good else COLOR.WoodLight)
 		end
+		for section, button in sectionButtons do
+			local on = section == remembered.section
+			Ui.highlight(button, on)
+			Ui.paint(button, if on then COLOR.Good else COLOR.WoodLight)
+		end
+		for view, button in viewButtons do
+			local on = (view == "Friends") == remembered.friends
+			Ui.highlight(button, on)
+			Ui.paint(button, if on then COLOR.Good else COLOR.WoodLight)
+		end
 		local board = if category == MAPS or teamTabs() then nil else current()
-		local key = mapKey() or weeklyKey()
 		for _, button in boardButtons do
 			-- The map and stage are picks, not tabs: always blue, never rimmed.
 			local pick = category == MAPS and (button.Name == "Map" or button.Name == "Stage")
@@ -233,33 +361,72 @@ return function(marker: Instance): () -> ()
 			Ui.highlight(button, on)
 			Ui.paint(button, if pick then COLOR.Blue elseif on then COLOR.Good else COLOR.WoodLight)
 		end
-		local shown = key or (board and board.id)
-		local entries = if shown and folder then LeaderboardRules.decode(folder:GetAttribute(shown)) else {}
+
+		local key = shownKey()
+		if key ~= askedKey then
+			ask()
+		end
+		local friendly = if key then friendRows[key] else nil
+		-- Every friend row of this board, best first (ties by id, as the stores sort), and the top ones shown.
+		local lowest = category == MAPS and mapBoard.lowest == true
+		local ranked: { LeaderboardRules.Entry } = if friendly then table.clone(friendly.entries) else {}
+		table.sort(ranked, function(a: LeaderboardRules.Entry, b: LeaderboardRules.Entry): boolean
+			if a.value ~= b.value then
+				return if lowest then a.value < b.value else a.value > b.value
+			end
+			return a.userId < b.userId
+		end)
+		local entries: { LeaderboardRules.Entry } = if remembered.friends
+			then { table.unpack(ranked, 1, math.min(#ranked, Config.LEADERBOARD.size)) }
+			elseif key and folder then LeaderboardRules.decode(folder:GetAttribute(key))
+			else {}
 		local top = if category == MAPS then mapListY else listY
+		local shownYou = false
 		for i, row in rows do
 			local entry = entries[i]
 			row.frame.Visible = entry ~= nil
 			row.frame.Position = UDim2.fromOffset(Ui.PAD, top + (i - 1) * ROW_HEIGHT)
 			if entry then
-				local you = entry.userId == player.UserId
-				row.name.Text = entry.name
-				row.value.Text = if category == MAPS
-					then LeaderboardRules.formatMap(mapBoard, entry.value)
-					elseif category == ENDLESS then `{LeaderboardRules.format(entry.value)} waves`
-					else LeaderboardRules.format(entry.value)
-				for _, label in { row.rank, row.name, row.value } do
-					label.TextColor3 = if you then COLOR.Coin else COLOR.Cream
-				end
+				paintRow(row, `{i}.`, entry)
+				shownYou = shownYou or entry.userId == player.UserId
 			end
 		end
+		-- Your best under the list: ranked among your friends in the Friends view; the global rank isn't known.
+		local yours: LeaderboardRules.Entry? = nil
+		local yourRank = 0
+		for i, entry in ranked do
+			if entry.userId == player.UserId then
+				yours, yourRank = entry, i
+			end
+		end
+		pinned.frame.Visible = yours ~= nil and not shownYou
+		if yours and not shownYou then
+			pinned.frame.Position = UDim2.fromOffset(Ui.PAD, top + #entries * ROW_HEIGHT + 4)
+			paintRow(pinned, if remembered.friends then `{yourRank}.` else "-", yours)
+		end
+
+		local casualWeekly = weeklyCasual()
 		empty.Visible = #entries == 0
 		empty.Position = UDim2.fromOffset(0, top)
-		empty.Text = if category == MAPS and #campaign == 0
-			then "No maps yet"
+		toCompetitive.Visible = casualWeekly
+		toCompetitive.Position = UDim2.fromOffset(width / 2, top + 44)
+		empty.Text = if casualWeekly
+			then "The Weekly Challenge is Competitive only"
+			elseif category == MAPS and #campaign == 0 then "No maps yet"
+			elseif remembered.friends and friendly and friendly.loading then "Reading your friends' bests…"
+			elseif remembered.friends and not friendly then "Loading…"
+			elseif remembered.friends then "No one you know on this board yet"
 			elseif category == WEEKLY then "No scores this week yet. Play the Weekly Challenge!"
 			elseif category == ENDLESS then "No runs yet. Play Endless!"
-			elseif key then "No entries yet. Clear this map to get on the board!"
+			elseif category == MAPS then "No entries yet. Clear this map to get on the board!"
 			else "No entries yet. Play a match to get on the board!"
+		local runs = if board and board.allRuns
+			then "All runs"
+			elseif category == WEEKLY then "Competitive runs only"
+			else `{remembered.section} runs only`
+		footer.Text = if remembered.friends
+			then `You and up to {Config.LEADERBOARD.friends} friends · {runs}`
+			else `{runs} · updates every {Config.LEADERBOARD.refresh // 60} minutes`
 	end
 
 	-- The picked category's board tabs.
@@ -271,7 +438,6 @@ return function(marker: Instance): () -> ()
 		table.clear(boardButtons)
 		if category == MAPS then
 			-- The map (tap for the next) and the stage (- and +) on one row, the boards on the next.
-			local rowWidth = width - 2 * Ui.PAD
 			local mapWidth = math.floor(rowWidth * MAP_SHARE)
 			local info = campaign[mapIndex]
 			local mapButton = Ui.button(boardRow, "Map", if info then info.title else "-", "Small")
@@ -314,12 +480,10 @@ return function(marker: Instance): () -> ()
 				Ui.placeInRow(button, rowWidth, i, #Config.MAP_BOARDS, 0, TAB_HEIGHT)
 				button.Activated:Connect(function()
 					mapBoard = board
-					askMap()
 					refresh()
 				end)
 				table.insert(boardButtons, button)
 			end
-			askMap()
 			refresh()
 			return
 		end
@@ -327,22 +491,20 @@ return function(marker: Instance): () -> ()
 			-- This week's score boards or the Endless boards, solo and team.
 			for i, tab in WEEKLY_TABS do
 				local button = Ui.button(boardRow, tab.id, tab.id, "Small")
-				Ui.placeInRow(button, width - 2 * Ui.PAD, i, #WEEKLY_TABS, 0, TAB_HEIGHT)
+				Ui.placeInRow(button, rowWidth, i, #WEEKLY_TABS, 0, TAB_HEIGHT)
 				button.Activated:Connect(function()
 					weeklyTeam = tab.team
-					askMap()
 					refresh()
 				end)
 				table.insert(boardButtons, button)
 			end
-			askMap()
 			refresh()
 			return
 		end
 		local boards = LeaderboardRules.inCategory(category)
 		for i, board in boards do
 			local button = Ui.button(boardRow, board.id, board.name, "Small")
-			Ui.placeInRow(button, width - 2 * Ui.PAD, i, #boards, 0, TAB_HEIGHT)
+			Ui.placeInRow(button, rowWidth, i, #boards, 0, TAB_HEIGHT)
 			button.Activated:Connect(function()
 				picked[category] = board.id
 				refresh()
@@ -355,13 +517,45 @@ return function(marker: Instance): () -> ()
 	local categories = Config.LEADERBOARD_CATEGORIES
 	for i, name in categories do
 		local button = Ui.button(categoryRow, name, name, "Body")
-		Ui.placeInRow(button, width - 2 * Ui.PAD, i, #categories, 0, TAB_HEIGHT)
+		Ui.placeInRow(button, rowWidth, i, #categories, 0, TAB_HEIGHT)
 		button.Activated:Connect(function()
 			category = name
 			layoutBoards()
 		end)
 		categoryButtons[name] = button
 	end
+	for section, button in sectionButtons do
+		button.Activated:Connect(function()
+			remembered.section = section
+			refresh()
+		end)
+	end
+	for view, button in viewButtons do
+		button.Activated:Connect(function()
+			remembered.friends = view == "Friends"
+			refresh()
+		end)
+	end
+	toCompetitive.Activated:Connect(function()
+		remembered.section = "Competitive"
+		refresh()
+	end)
+	local answered = friendRemote.OnClientEvent:Connect(
+		function(key: unknown, text: unknown, ids: unknown, loading: unknown)
+			if type(key) ~= "string" then
+				return
+			end
+			friendRows[key] = { entries = LeaderboardRules.decode(text), loading = loading == true }
+			if type(ids) == "table" then
+				for _, id in ids :: { any } do
+					if type(id) == "number" then
+						friendIds[id] = true
+					end
+				end
+			end
+			refresh()
+		end
+	)
 	layoutBoards()
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -376,18 +570,35 @@ return function(marker: Instance): () -> ()
 		connection = found.AttributeChanged:Connect(refresh)
 		refresh()
 	end)
-	-- A shown map board is read again now and then (the server reads it at most once per refresh).
+	-- The friends Roblox says are online go first in the Friends view (the server reads at most
+	-- Config.LEADERBOARD.friends).
+	task.spawn(function()
+		local ok, list = pcall(function()
+			return player:GetFriendsOnlineAsync(Config.LEADERBOARD.friends)
+		end)
+		if ok and alive then
+			for _, item in list do
+				local id = (item :: any).VisitorId
+				if type(id) == "number" then
+					table.insert(online, id)
+				end
+			end
+			ask()
+		end
+	end)
+	-- A shown board is asked about again now and then (the server reads it at most once per refresh).
 	task.spawn(function()
 		while alive do
-			task.wait(MAP_POLL)
+			task.wait(POLL)
 			if alive and gui.Enabled then
-				askMap()
+				ask()
 			end
 		end
 	end)
 
 	return function()
 		alive = false
+		answered:Disconnect()
 		if connection then
 			connection:Disconnect()
 		end

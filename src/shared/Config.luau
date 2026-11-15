@@ -39,6 +39,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestEquipTitle = { perSecond = 2, burst = 4 },
 	RequestLifetimeStats = { perSecond = 1, burst = 3 },
 	RequestMapBoard = { perSecond = 2, burst = 6 },
+	RequestFriendBests = { perSecond = 2, burst = 6 },
 	RequestEndChoice = { perSecond = 1, burst = 3 },
 	RequestParty = { perSecond = 3, burst = 6 },
 	RequestMarkSeen = { perSecond = 2, burst = 6 },
@@ -4405,7 +4406,8 @@ end)() :: {
 -- Global leaderboards (Common.Leaderboards, LeaderboardRules; user 2026-11-03: data-driven, the final set picked
 -- after a player survey). Each ranks one number a player's profile gives (`source`, a LeaderboardRules.SOURCES
 -- key) and sits in a `category` (LEADERBOARD_CATEGORIES, the lobby board's tabs, in this order). `id` names its
--- OrderedDataStore, so renaming one starts it over.
+-- OrderedDataStore, so renaming one starts it over. Run boards are kept per section (LeaderboardRules.SECTIONS, a
+-- run's kind; DESIGN: Board sections and friends); `allRuns` boards count every run, the same in both sections.
 Config.LEADERBOARD_CATEGORIES = table.freeze({ "Runs", "Combat", "Account", "Maps", "Weekly", "Endless" }) :: { string }
 -- The "Maps" tab's boards (LeaderboardRules.mapBoard): one set per campaign map and stage, each ranking a
 -- player's best single run there by `stat` (a run's score, their own kills and damage, or a won run's seconds,
@@ -4419,12 +4421,20 @@ Config.MAP_BOARDS = table.freeze({
 }) :: { { id: string, name: string, stat: string, lowest: boolean? } }
 Config.LEADERBOARDS = table.freeze({
 	table.freeze({ id = "BestScore", name = "Best Run Score", category = "Runs", source = "bestScore" }),
-	table.freeze({ id = "Wins", name = "Wins", category = "Runs", source = "wins" }),
-	table.freeze({ id = "Kills", name = "Enemies Defeated", category = "Combat", source = "kills" }),
-	table.freeze({ id = "AccountLevel", name = "Account Level", category = "Account", source = "accountLevel" }),
-}) :: { { id: string, name: string, category: string, source: string } }
--- Entries each board shows, and seconds between the lobby's reads of the boards.
-Config.LEADERBOARD = table.freeze({ size = 10, refresh = 120 })
+	table.freeze({ id = "Wins", name = "Wins", category = "Runs", source = "wins", allRuns = true }),
+	table.freeze({ id = "Kills", name = "Enemies Defeated", category = "Combat", source = "kills", allRuns = true }),
+	table.freeze({
+		id = "AccountLevel",
+		name = "Account Level",
+		category = "Account",
+		source = "accountLevel",
+		allRuns = true,
+	}),
+}) :: { { id: string, name: string, category: string, source: string, allRuns: boolean? } }
+-- Entries each board shows, and seconds between the lobby's reads of the boards. The Friends view (Common.Leaderboards)
+-- reads at most `friends` of a player's friends (those in the server, then online, then the rest), each friend's
+-- bests cached `friendCache` seconds for the whole server, only while more than `readReserve` GetAsync reads are left.
+Config.LEADERBOARD = table.freeze({ size = 10, refresh = 120, friends = 50, friendCache = 300, readReserve = 20 })
 -- Unlocks (UnlockRules, DESIGN: Saved progression): a form that isn't `starter` is locked until bought with Cogs in
 -- the lobby's unlock viewer, then it joins that player's starter pool for good. Its Cog price is its shop `price`
 -- times a scale that grows with the unlocks the player already has (user 2026-11-03: quick first unlocks, then a

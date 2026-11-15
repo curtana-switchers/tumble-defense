@@ -51,6 +51,8 @@ export type Data = {
 	-- played (ones whose combat began) and the last run (StatsRules.Run, result "" for none yet).
 	lifetime: StatsRules.PlayerRecord,
 	best: StatsRules.Best,
+	-- The best single run of each kind (Types.RunKind): the board sections' Best Run Score (LeaderboardRules).
+	kindBest: { [string]: StatsRules.Best },
 	runs: number,
 	lastRun: StatsRules.Run,
 	-- Saved by a test build (Config.TEST_BUILD): the release wipes it once (Profiles).
@@ -126,6 +128,7 @@ function ProfileSchema.template(): Data
 		streakDay = 0,
 		lifetime = StatsRules.newPlayer(),
 		best = StatsRules.newBest(),
+		kindBest = { Competitive = StatsRules.newBest(), Casual = StatsRules.newBest() },
 		runs = 0,
 		lastRun = StatsRules.newRun(),
 		tested = false,

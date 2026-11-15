@@ -5,7 +5,8 @@
 -- (LeaderboardRules.Saved: the lobby's Stats menu). Their board numbers go to Leaderboards as the profile loads,
 -- after each bank and as they leave. In the lobby, RequestMapBoard reads a "Maps" board (Leaderboards.showMap) and
 -- RequestChallengeBoard this week's Weekly Challenge board (Leaderboards.showChallenge), RequestEndlessBoard an
--- Endless board (Leaderboards.showEndless).
+-- Endless board (Leaderboards.showEndless), RequestFriendBests a board's rows for the player and their friends
+-- (Leaderboards.friendBests).
 -- Studio: ServerStorage.DebugLifetimeStats (player, run: StatsRules.Run) banks `run` as if it had just been played
 -- (the player's own record in it as the gain).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -39,6 +40,7 @@ function LifetimeStats.saved(data: ProfileSchema.Data): LeaderboardRules.Saved
 	return {
 		lifetime = data.lifetime,
 		best = data.best,
+		kindBest = data.kindBest,
 		runs = data.runs,
 		counters = data.counters,
 		accountXp = data.accountXp,
@@ -60,6 +62,11 @@ function LifetimeStats.bank(player: Player, gained: StatsRules.PlayerRecord, run
 	for _, entry in run.snapshot.players do
 		if entry.userId == player.UserId then
 			StatsRules.raiseBest(data.best, run.score, run.snapshot.team.waves, entry.record)
+			-- The run's kind's best too (the board sections' Best Run Score).
+			local kindBest = if run.kind then data.kindBest[run.kind] else nil
+			if kindBest then
+				StatsRules.raiseBest(kindBest, run.score, run.snapshot.team.waves, entry.record)
+			end
 		end
 	end
 	data.lastRun = copy(run)
@@ -93,21 +100,30 @@ function LifetimeStats.start(show: boolean)
 		for _, board in Config.MAP_BOARDS do
 			table.insert(boards, board.id)
 		end
+		local section = Validate.oneOf(LeaderboardRules.SECTIONS)
 		RemoteService.listen(
 			"RequestMapBoard",
-			{ Validate.oneOf(maps), Validate.integer(1, #Config.STAGES), Validate.oneOf(boards) },
-			function(_player, map, stage, board)
-				Leaderboards.showMap(map :: string, stage :: number, board :: string)
+			{ Validate.oneOf(maps), Validate.integer(1, #Config.STAGES), Validate.oneOf(boards), section },
+			function(_player, map, stage, board, kind)
+				Leaderboards.showMap(map :: string, stage :: number, board :: string, kind :: LeaderboardRules.Section)
 			end
 		)
 		-- This week's Weekly Challenge board: true for the team board, false for solo.
 		RemoteService.listen("RequestChallengeBoard", { Validate.boolean() }, function(_player, team)
 			Leaderboards.showChallenge(team == true)
 		end)
-		-- The Endless board: true for the team board, false for solo.
-		RemoteService.listen("RequestEndlessBoard", { Validate.boolean() }, function(_player, team)
-			Leaderboards.showEndless(team == true)
+		-- The Endless board: true for the team board, false for solo, and the section.
+		RemoteService.listen("RequestEndlessBoard", { Validate.boolean(), section }, function(_player, team, kind)
+			Leaderboards.showEndless(team == true, kind :: LeaderboardRules.Section)
 		end)
+		-- A board's key (any; unknown ones have no rows) and the friends the client sees online.
+		RemoteService.listen(
+			"RequestFriendBests",
+			{ Validate.string(80, 1), Validate.array(Validate.integer(1, 2 ^ 53), Config.LEADERBOARD.friends) },
+			function(player, key, online)
+				Leaderboards.friendBests(player, key :: string, online :: { number })
+			end
+		)
 	end
 	if RunService:IsStudio() then
 		local debugStats = Instance.new("BindableEvent")

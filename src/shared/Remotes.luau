@@ -130,15 +130,20 @@ Remotes.NAMES = table.freeze({
 	-- () The server answers on the same remote with the player's saved stats (LeaderboardRules.Saved): lifetime
 	-- record, best run, runs, wins and their last run.
 	"RequestLifetimeStats",
-	-- (map, stage, board) Lobby: the leaderboard shows a "Maps" board (LeaderboardRules.mapBoard); the server
+	-- (map, stage, board, section) Lobby: the leaderboard shows a "Maps" board (LeaderboardRules.mapBoard); the server
 	-- reads it if it hasn't lately and mirrors it in the leaderboard folder's attribute of that key.
 	"RequestMapBoard",
 	-- (team) Lobby: the leaderboard shows this week's Weekly Challenge board (true: team, false: solo); read as
 	-- RequestMapBoard's, into the attribute ChallengeRules.boardKey.
 	"RequestChallengeBoard",
-	-- (team) Lobby: the leaderboard shows the Endless board (true: team, false: solo); read as RequestMapBoard's,
-	-- into the attribute EndlessRules.boardKey.
+	-- (team, section) Lobby: the leaderboard shows the Endless board (true: team, false: solo) in a section
+	-- (LeaderboardRules.SECTIONS); read as RequestMapBoard's, into the attribute of its key.
 	"RequestEndlessBoard",
+	-- (key, online) Lobby: the leaderboard shows board `key` (an attribute name on its folder); `online`: the friends
+	-- the client sees online (Player:GetFriendsOnline). The server answers on the same remote (key, rows, friendIds,
+	-- loading): the board's entries (LeaderboardRules.encode, unsorted) for the player and the friends it read, those
+	-- friends' ids, and whether some are still to read (Common.Leaderboards.friendBests).
+	"RequestFriendBests",
 	-- (action, userId) Lobby, on a queue pad (PartyRules): Create or Join (the party led by `userId`) a party, Leave
 	-- it; its leader only: Size (`userId` = the new size), Friends (`userId` 1 = friends only, 0 = open), Kick
 	-- `userId`, Start the match or Cancel the party.

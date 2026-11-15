@@ -1,6 +1,6 @@
 --!strict
--- Lobby: the stats menu, two tabs drawn by StatsPanel. Lifetime: your runs, wins, best run and every form's stats
--- over all your runs. Last Match: the stats screen of your previous match as it ended (or as you left it), the
+-- Lobby: the stats menu, two tabs drawn by StatsPanel. Lifetime: your best Competitive and Casual scores, runs, wins,
+-- best run and every form's stats over all your runs. Last Match: the stats screen of your previous match as it ended (or as you left it), the
 -- whole team's table included. Asks the server for your saved stats each time it opens (RequestLifetimeStats).
 -- Phone-first: the tabs in the header row left of the X, as tall as the screen allows (Ui.fitHeight). LobbyHud
 -- opens and closes it (`new`).
@@ -30,7 +30,8 @@ local StatsMenu = {}
 
 -- "1 run", "3 runs".
 local function plural(count: number, word: string): string
-	return `{count} {word}{if count == 1 then "" else "s"}`
+	-- Short (1.2K), so the Lifetime summary's tags fit the menu.
+	return `{StatsRules.short(count)} {word}{if count == 1 then "" else "s"}`
 end
 
 -- Builds the menu (hidden) in `gui`.
@@ -76,9 +77,16 @@ function StatsMenu.new(gui: ScreenGui): Menu
 		end
 		if tab == "Lifetime" then
 			local wins, kills = saved.counters.wins or 0, saved.counters.kills or 0
+			local kindBest = saved.kindBest or {}
+			local function bestOf(kind: string): string
+				local best = kindBest[kind]
+				return StatsRules.short(if best then best.score else 0)
+			end
 			stats.render({
 				summary = {
-					{ icon = "Trophy", text = `Best score {StatsRules.short(saved.best.score)}`, color = COLOR.Coin },
+					-- The best score of each run kind (the board sections' Best Run Score), in gold by the kind's icon.
+					{ icon = "Competitive", text = bestOf("Competitive"), color = COLOR.Coin },
+					{ icon = "Casual", text = bestOf("Casual"), color = COLOR.Coin },
 					{
 						icon = "Wave",
 						text = `{plural(saved.runs, "run")} · {plural(wins, "win")} · best {plural(
