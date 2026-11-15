@@ -1,14 +1,17 @@
 --!strict
--- Client only, used by both places: the loadout menu (phone-first), centred on screen and under the match's top
--- bar: what a swap costs in the header, the grid of forms for the picked slot (LoadoutSwap) scrolling over the
--- loadout bar (LoadoutBar), as tall as the screen allows (Ui.fitHeight). The lobby opens it from its Loadout tile; in the
+-- Client only, used by both places: the loadout menu (phone-first), laid out like the match shop's Loadout tab (user
+-- 2026-11-15) at its size (`WIDE`, Ui.fullScreen over a backdrop): the header holds the subtabs as icons
+-- (LoadoutSwap.placeKinds) then what a swap costs, the X at its right; under it the loadout bar (LoadoutBar) is a block
+-- of slots on the left showing the slots the picked subtab can change (`blockShows`: the traps on Traps, the weapon on
+-- Weapons, all on Deals), centred in the room under the header; right of it a slim status line (LoadoutSwap.hint)
+-- over the grid of forms (LoadoutSwap), which fills the rest. The lobby opens it from its Loadout tile; in the
 -- match only the Studio sandbox (every weapon and trap, every slot) and the Practice Yard (free, saved) do, since
 -- match swaps happen in the shop (ShopMenu's Loadout tab). The place opens and closes it (`setOpen`) and says what
 -- a change costs (`Options.swapCost`); the server checks everything again. With `Options.presets` (the lobby) the
--- header row holds the Loadout Presets pass's row in place of the cost line: Save, then a preset's number, saves the
+-- header row holds the Loadout Presets pass's row at its right in place of the cost line: Save, then a preset's number, saves the
 -- loadout there; a number alone loads it (rimmed while it's the loadout worn). Without the pass any of them shows
 -- the pass's purchase prompt (RequestBuyPass). With `Options.cogs` (the lobby, where locked forms are unlocked in
--- place) the player's Cogs show at the row's left.
+-- place) the player's Cogs show left of the presets row.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -46,16 +49,22 @@ export type Options = {
 }
 
 local COLOR = Ui.COLOR
--- The panel's size at most, in panel pixels (narrow enough that its X clears the top right bar's gear).
-local WIDTH = 620
-local MAX_HEIGHT = Ui.MENU_HEIGHT
+-- Its size at most, in panel pixels, which the shop shares (the bar's block sits beside the grid).
+local WIDE = Vector2.new(820, Ui.MENU_HEIGHT)
+-- The subtabs in the header (3 fingertip squares from the left edge), and the gap after them.
+local KINDS_RIGHT = Ui.PAD + 3 * Ui.TOUCH + 2 * Ui.GAP
+local KINDS_GAP = 12
+-- Extra room between the block and the grid.
+local COLUMN_SPACER = 12
 -- The presets row's Save button width, in panel pixels.
-local SAVE_WIDTH = 96
+local SAVE_WIDTH = 72
 local PRESET_PASS = "LoadoutPresets"
 
 local LoadoutMenu = {}
--- Its biggest size, which the shop shares.
-LoadoutMenu.SIZE = Vector2.new(WIDTH, MAX_HEIGHT)
+-- The narrower menus' biggest size (the Codex, the sandbox's, perks, stats; this menu's old size).
+LoadoutMenu.SIZE = Vector2.new(620, Ui.MENU_HEIGHT)
+-- This menu's and the shop's biggest size.
+LoadoutMenu.WIDE = WIDE
 
 local gui: ScreenGui? = nil
 -- Called when the menu opens (`setOpen`).
@@ -71,22 +80,17 @@ function LoadoutMenu.start(options: Options)
 
 	local panel = Ui.menu(screen, "Loadout", "LOADOUT")
 	Icons.menuIcon(panel, "Loadout")
-	-- Centred, under the match's top bar.
-	Ui.belowTop(panel)
 	Ui.scaled(panel)
-	Ui.backdrop(panel)
 
 	local close = Ui.closeButton(panel)
 	close.Activated:Connect(options.onClose)
 	local costLabel = Ui.label(panel, "Cost")
-	costLabel.Position = UDim2.fromOffset(Ui.PAD + 4, Ui.TAB_Y)
 	costLabel.TextXAlignment = Enum.TextXAlignment.Left
 
 	local cogsTag: Icons.Tag? = nil
 	if options.cogs then
 		local tag = Icons.tag(panel, "Cogs", "Heading")
-		tag.frame.AnchorPoint = Vector2.new(0, 0.5)
-		tag.frame.Position = UDim2.fromOffset(Ui.PAD + 4, Ui.TAB_Y + Ui.TOUCH / 2)
+		tag.frame.AnchorPoint = Vector2.new(1, 0.5)
 		tag.label.TextColor3 = COLOR.Brass
 		cogsTag = tag
 	end
@@ -102,6 +106,9 @@ function LoadoutMenu.start(options: Options)
 		onDenied = options.onDenied,
 		onTooPoor = options.onTooPoor,
 	})
+	-- The subtabs go in the header, as the shop's.
+	swap.placeKinds(Ui.PAD, Ui.TAB_Y)
+	swap.setVisible(true)
 
 	-- The presets row: Save, then one button per preset.
 	local saveButton: TextButton? = nil
@@ -184,18 +191,22 @@ function LoadoutMenu.start(options: Options)
 		end
 	end
 
-	local shownHeight = -1
-	local function fit()
-		local height = math.min(MAX_HEIGHT, Ui.fitHeight())
-		if height == shownHeight then
-			return
-		end
-		shownHeight = height
-		-- The header row (the X on its right), the lists, then the bar.
+	-- What the block shows (`blockShows`): the slots the picked subtab can change.
+	local blockShown: LoadoutBar.BlockShow = "All"
+	local function blockShows(): LoadoutBar.BlockShow
+		local kind = swap.shown()
+		return if kind == "Traps" then "Traps" elseif kind == "Weapons" then "Weapon" else "All"
+	end
+
+	-- Lays the menu out `size` panel pixels big, as the shop's Loadout tab: the header row (the subtabs, the cost
+	-- line or the Cogs and presets row, the X), the slot block on the left under it, and right of the block the
+	-- status line over the grid.
+	local size = WIDE
+	local function layout()
+		local width = size.X
 		local top = Ui.TAB_HEADER
-		costLabel.Size = UDim2.fromOffset(WIDTH - 2 * Ui.PAD - Ui.TOUCH - 2 * Ui.GAP, Ui.TOUCH)
-		-- The presets row ends left of the X.
-		local right = WIDTH - Ui.PAD - Ui.TOUCH - 2 * Ui.GAP
+		-- The presets row ends left of the X; the Cogs end left of it.
+		local right = width - Ui.PAD - Ui.TOUCH - 2 * Ui.GAP
 		for index = #presetButtons, 1, -1 do
 			right -= Ui.TOUCH
 			presetButtons[index].Position = UDim2.fromOffset(right, Ui.TAB_Y)
@@ -203,25 +214,40 @@ function LoadoutMenu.start(options: Options)
 			right -= Ui.GAP
 		end
 		if saveButton then
-			saveButton.Position = UDim2.fromOffset(right - SAVE_WIDTH, Ui.TAB_Y)
+			right -= SAVE_WIDTH
+			saveButton.Position = UDim2.fromOffset(right, Ui.TAB_Y)
 			saveButton.Size = UDim2.fromOffset(SAVE_WIDTH, Ui.TOUCH)
+			right -= Ui.GAP
 		end
-		-- No status pill: the grid's title says what a tap does (phones need the room for a row of forms).
-		local barHeight = bar.layout(WIDTH, 0, true)
-		local barY = height - Ui.PAD - barHeight
-		bar.layout(WIDTH, barY, true)
-		swap.place(0, top, WIDTH, barY - Ui.GAP - top)
-		panel.Size = UDim2.fromOffset(WIDTH, height)
+		if cogsTag then
+			cogsTag.frame.Position = UDim2.fromOffset(right - Ui.GAP, Ui.TAB_Y + Ui.TOUCH / 2)
+		end
+		costLabel.Position = UDim2.fromOffset(KINDS_RIGHT + KINDS_GAP, Ui.TAB_Y)
+		costLabel.Size = UDim2.fromOffset(math.max(0, right - KINDS_RIGHT - KINDS_GAP), Ui.TOUCH)
+		-- The block centred in the room under the header.
+		blockShown = blockShows()
+		local room = size.Y - Ui.PAD - top
+		local blockWidth, blockHeight = bar.layoutBlock(Ui.PAD, top, room, blockShown)
+		local blockY = top + math.floor((room - blockHeight) / 2)
+		if blockY ~= top then
+			bar.layoutBlock(Ui.PAD, blockY, room, blockShown)
+		end
+		-- Right of the block the status line, the grid under it (its scroller keeps PAD inside its edges: it reaches
+		-- back over the spacer).
+		local left = Ui.PAD + blockWidth + COLUMN_SPACER
+		local y0 = top + LoadoutBar.SLIM_STATUS + 4
+		bar.placeStatus(left, top, width - Ui.PAD - left, true)
+		swap.place(left - Ui.PAD, y0, width - left, size.Y - Ui.PAD - y0)
 	end
-	Ui.onScale(fit)
-	Ui.onLayout(function()
-		shownHeight = -1
-		fit()
-	end)
+	Ui.fullScreen(panel, function(fill)
+		size = fill
+		layout()
+	end, WIDE)
+	Ui.onLayout(layout)
 
 	onOpened = function()
 		saving = false
-		fit()
+		layout()
 		swap.opened()
 	end
 
@@ -233,7 +259,6 @@ function LoadoutMenu.start(options: Options)
 			swap.reset()
 			return
 		end
-		fit()
 		local cost = options.swapCost()
 		local coins = player:GetAttribute(BuildRules.ATTR.Coins) :: number? or 0
 		costLabel.Text = if cost == 0 then options.freeHint else `Each swap costs {cost} · you have {coins}`
@@ -243,6 +268,11 @@ function LoadoutMenu.start(options: Options)
 			cogsTag.set("Cog", tostring(if type(cogs) == "number" then cogs else 0))
 		end
 		local state = swap.update()
+		state.status = swap.hint()
+		-- A tap on a slot or a subtab changes what the block shows.
+		if blockShows() ~= blockShown then
+			layout()
+		end
 		bar.update(state)
 		updatePresets(state)
 	end)

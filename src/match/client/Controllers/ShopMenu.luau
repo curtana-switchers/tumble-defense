@@ -1,5 +1,5 @@
 --!strict
--- The shop menu (phone-first), over the HUD (Ui.fullScreen) at the loadout menu's size, opened at a shop stall: its prompt
+-- The shop menu (phone-first), over the HUD (Ui.fullScreen) at the loadout menu's size (LoadoutMenu.WIDE), opened at a shop stall: its prompt
 -- (Components/ShopStall) opens the Offers tab, C or the trap bar's weapon slot (BuildController, `toggleLoadout`)
 -- the Loadout tab, and only near a stall (`addStall`, Config.SHOP_RANGE), all run (MatchRules.isShopTime; the Loadout
 -- tab's swaps in the build phase only). The header holds the tabs as icons (a tip names each on a hold or hover),
@@ -75,9 +75,8 @@ local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 local COLOR = Ui.COLOR
 -- Over the top right bar (its buttons would sit on the X).
 local ORDER = 7
--- The menu's size at most, in panel pixels (wider than the loadout menu: the bar's block sits beside the tabs'
--- bodies).
-local MOST = Vector2.new(820, Ui.MENU_HEIGHT)
+-- The menu's size at most, in panel pixels (the loadout menu's: the bar's block sits beside the tabs' bodies).
+local MOST = LoadoutMenu.WIDE
 -- The tabs' icons, and the gap between the tabs and the Loadout tab's subtabs (LoadoutSwap.placeKinds) in the header.
 local TAB_ICON = 34
 local KINDS_GAP = 12
