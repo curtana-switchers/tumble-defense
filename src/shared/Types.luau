@@ -1436,6 +1436,8 @@ export type Cosmetic = {
 	product: string?,
 	-- The Tumble Pass's (Config.TUMBLE_PASS): earned on its tracks (saved), never sold.
 	tumblePass: boolean?,
+	-- The daily box's (Config.DAILY_BOX.set): owned (saved) once this many of its pieces came out of boxes.
+	box: number?,
 	-- A weapon skin's own sounds (Config.SOUNDS keys, "" = silent) in place of the weapon's (WeaponSounds).
 	sounds: { start: string?, strike: string?, hit: string? }?,
 }

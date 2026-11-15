@@ -5,6 +5,9 @@
 -- always Competitive), makes it friends only, kicks members (who can't rejoin it for Config.PARTY.kickBan seconds), cancels it or starts the
 -- match. Leaving the pad leaves the party. The server mirrors each pad's parties in the pad attribute
 -- ATTR.Parties and each player's pad (its ATTR.PadId, 0 for none) in the player attribute ATTR.Pad.
+-- The VIP pad (Mode "Vip", Config.VIP_PAD) holds every mode: its VIP leader picks one of `VIP_PICKS` ("Pick"), and
+-- may invite anyone in the lobby ("Invite"; the invite waits in the player attribute ATTR.Invite until taken with
+-- RequestAcceptInvite, which moves them onto the pad into the party).
 local Config = require(script.Parent.Config)
 local MapRules = require(script.Parent.MapRules)
 local MatchRules = require(script.Parent.MatchRules)
@@ -20,7 +23,12 @@ export type Party = {
 	stage: number,
 	-- A Competitive run (MatchRules.kindOf); false is Casual, the default.
 	competitive: boolean,
+	-- On the VIP pad: the mode picked, an index into VIP_PICKS (0 off it).
+	pick: number,
 }
+
+-- A VIP pad pick: a Survival map (`map`), Endless or the Weekly Challenge.
+export type VipPick = { mode: "Survival" | "Endless" | "Challenge", map: string? }
 
 export type Problem = "Full" | "Kicked" | "NotFriend" | "InParty"
 
@@ -38,6 +46,10 @@ export type Action =
 	| "Tutorial"
 	-- The leader's Casual (0) / Competitive (1) switch.
 	| "Kind"
+	-- The VIP pad's leader: the mode (an index into VIP_PICKS).
+	| "Pick"
+	-- The VIP pad's leader: invite a lobby player (their UserId).
+	| "Invite"
 
 local PartyRules = {}
 
@@ -48,13 +60,46 @@ PartyRules.ATTR = table.freeze({
 	Parties = "Parties",
 	-- Player: the PadId of the pad they stand on and may queue from (0 for none).
 	Pad = "PartyPad",
+	-- Player: a VIP party invite waiting for them, "leaderUserId,expires" (server time; nil for none).
+	Invite = "PartyInvite",
 })
 
-PartyRules.ACTIONS = table.freeze(
-	{ "Create", "Join", "Leave", "Size", "Friends", "Kick", "Start", "Cancel", "Stage", "Tutorial", "Kind" } :: { string }
-)
+PartyRules.ACTIONS = table.freeze({
+	"Create",
+	"Join",
+	"Leave",
+	"Size",
+	"Friends",
+	"Kick",
+	"Start",
+	"Cancel",
+	"Stage",
+	"Tutorial",
+	"Kind",
+	"Pick",
+	"Invite",
+} :: { string })
 PartyRules.MIN_SIZE = 1
 PartyRules.MAX_SIZE = Config.SURVIVAL_MAX_PLAYERS
+
+-- The VIP pad's modes in its picker's order: the campaign's maps, the test maps, Endless, the Weekly Challenge.
+local picks: { VipPick } = {}
+for _, info in MapRules.campaign() do
+	table.insert(picks, { mode = "Survival", map = info.id })
+end
+for _, info in Config.SURVIVAL_MAPS do
+	if info.test then
+		table.insert(picks, { mode = "Survival", map = info.id })
+	end
+end
+table.insert(picks, { mode = "Endless" })
+table.insert(picks, { mode = "Challenge" })
+PartyRules.VIP_PICKS = table.freeze(picks)
+
+-- VIP pick `index`, or nil when it isn't one.
+function PartyRules.vipPick(index: unknown): VipPick?
+	return if type(index) == "number" then PartyRules.VIP_PICKS[index] else nil
+end
 
 function PartyRules.new(leader: number): Party
 	return {
@@ -64,6 +109,7 @@ function PartyRules.new(leader: number): Party
 		kicked = {},
 		stage = Config.DEFAULT_STAGE,
 		competitive = false,
+		pick = 0,
 	}
 end
 
@@ -75,6 +121,7 @@ function PartyRules.modeTitle(mode: unknown, map: unknown): string
 		then "TESTING RANGE"
 		elseif mode == "Challenge" then "WEEKLY CHALLENGE"
 		elseif mode == "Endless" then "ENDLESS"
+		elseif mode == "Vip" then "VIP PARTY"
 		elseif mode == "Survival" and info then info.title
 		else string.upper(tostring(mode))
 end
@@ -121,13 +168,15 @@ local function decodeIds(text: string): { number }
 	return list
 end
 
--- The ATTR.Parties value: "size:friends:members:kicked:stage:competitive" per party, joined by ";" (ids by ".").
+-- The ATTR.Parties value: "size:friends:members:kicked:stage:competitive:pick" per party, joined by ";" (ids by
+-- ".").
 function PartyRules.encode(parties: { Party }): string
 	local parts = table.create(#parties)
 	for index, party in parties do
 		local friends = if party.friendsOnly then 1 else 0
 		local competitive = if party.competitive then 1 else 0
-		parts[index] = `{party.size}:{friends}:{ids(party.members)}:{ids(party.kicked)}:{party.stage}:{competitive}`
+		parts[index] =
+			`{party.size}:{friends}:{ids(party.members)}:{ids(party.kicked)}:{party.stage}:{competitive}:{party.pick}`
 	end
 	return table.concat(parts, ";")
 end
@@ -143,7 +192,8 @@ function PartyRules.decode(value: unknown): { Party }
 		local size = tonumber(fields[1])
 		local members = decodeIds(fields[3] or "")
 		local stage = tonumber(fields[5])
-		if #fields == 6 and size and #members > 0 then
+		local pick = tonumber(fields[7])
+		if #fields == 7 and size and #members > 0 then
 			table.insert(parties, {
 				members = members,
 				size = math.clamp(math.floor(size), PartyRules.MIN_SIZE, PartyRules.MAX_SIZE),
@@ -151,6 +201,7 @@ function PartyRules.decode(value: unknown): { Party }
 				kicked = decodeIds(fields[4]),
 				stage = if MatchRules.isStage(stage) then stage :: number else Config.DEFAULT_STAGE,
 				competitive = fields[6] == "1",
+				pick = if PartyRules.vipPick(pick) then pick :: number else 0,
 			})
 		end
 	end

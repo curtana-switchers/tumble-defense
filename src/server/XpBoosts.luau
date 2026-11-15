@@ -31,18 +31,23 @@ local function mirror(player: Player, data: ProfileSchema.Data)
 	player:SetAttribute(ATTR.AdXpRun, if data.adXpRun then true else nil)
 end
 
--- Adds an XP Boost's time to `player`'s. False while their profile isn't loaded.
-local function boost(player: Player): boolean
+-- Adds `seconds` (default: an XP Boost's time) to `player`'s XP Boost. False while their profile isn't loaded.
+local function boost(player: Player, seconds: number?): boolean
 	local data = Profiles.get(player)
 	if not data then
 		return false
 	end
-	data.xpBoostUntil = BoostRules.extend(data.xpBoostUntil, now(), Config.XP_BOOST.seconds)
+	data.xpBoostUntil = BoostRules.extend(data.xpBoostUntil, now(), seconds or Config.XP_BOOST.seconds)
 	mirror(player, data)
 	for _, callback in grantedCallbacks do
 		task.spawn(callback, player)
 	end
 	return true
+end
+
+-- Adds `seconds` to `player`'s XP Boost (an earned one: the daily box). False while their profile isn't loaded.
+function XpBoosts.add(player: Player, seconds: number): boolean
+	return boost(player, seconds)
 end
 
 -- When `player`'s XP Boost ends (0 for none, or while their profile isn't loaded).
@@ -70,7 +75,9 @@ end
 -- `lobby`: listen for RequestAdXpRun. Call once, after Profiles.start.
 function XpBoosts.start(lobby: boolean)
 	Profiles.onLoaded(mirror)
-	Marketplace.onPurchase("XpBoost", boost)
+	Marketplace.onPurchase("XpBoost", function(player)
+		return boost(player)
+	end)
 	Marketplace.onPurchase("PartyXpBoost", function(player)
 		-- The team is boosted only where it was bought: a receipt Roblox retries elsewhere (its save didn't land
 		-- here) boosts the buyer alone, not a second team.

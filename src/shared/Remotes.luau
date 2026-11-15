@@ -89,6 +89,13 @@ Remotes.NAMES = table.freeze({
 	"RequestClaimPlaytime",
 	-- () Lobby: watch a rewarded ad that doubles the next run's form XP (Common.XpBoosts).
 	"RequestAdXpRun",
+	-- (box: "Free" | "Vip" | "Ad") Lobby: open today's daily box of that kind; "Ad" shows a rewarded ad first
+	-- (Common.DailyBox).
+	"RequestOpenBox",
+	-- (track: index into Config.DJ.tracks) Lobby, VIPs: the lobby's music for everyone (DjService).
+	"RequestDj",
+	-- () Lobby: take the VIP party invite waiting for you (QueueService, PartyRules.ATTR.Invite).
+	"RequestAcceptInvite",
 	-- (what, armor, aura, elite, count, size) Studio sandbox match only (MatchRules.ATTR.Sandbox): spawn `count`
 	-- ordinary enemies of kind `what` wearing the `armor` pieces, carrying `aura` ("" = none), Elites if `elite`;
 	-- or the boss `what` (a BossId) in `size` ("Mini" or "Full").

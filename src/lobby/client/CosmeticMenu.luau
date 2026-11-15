@@ -149,8 +149,8 @@ function CosmeticMenu.card(parent: Instance, name: string, cosmetic: Types.Cosme
 	}
 end
 
--- What earns `id`, short, for its corner: "★3", "Lv3", "1k" (Champion kills), "Award", "VIP" (a pass's; nil
--- for anything else).
+-- What earns `id`, short, for its corner: "★3", "Lv3", "1k" (Champion kills), "Award", "VIP" (a pass's), "Pass",
+-- "Box" (the daily box's pieces; nil for anything else).
 local function earnMark(id: string): string?
 	local source, n = CosmeticRules.source(id)
 	if source == "stars" then
@@ -165,6 +165,8 @@ local function earnMark(id: string): string?
 		return "VIP"
 	elseif source == "tumblePass" then
 		return "Pass"
+	elseif source == "box" then
+		return "Box"
 	end
 	return nil
 end

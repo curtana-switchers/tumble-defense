@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
+local DailyBoxRules = require(ReplicatedStorage.Shared.DailyBoxRules)
 local PlaytimeRules = require(ReplicatedStorage.Shared.PlaytimeRules)
 local RewardRules = require(ReplicatedStorage.Shared.RewardRules)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
@@ -103,6 +104,10 @@ export type Data = {
 	-- (server time, like `xpBoostUntil`; 0 for none).
 	playtime: PlaytimeRules.Clock,
 	playBoostUntil: number,
+	-- The daily box (Common.DailyBox, DailyBoxRules): the last UTC day each box was opened, and the pieces of each
+	-- box-only cosmetic so far (kept once it's finished).
+	dailyBox: DailyBoxRules.State,
+	boxPieces: DailyBoxRules.Pieces,
 }
 
 local ProfileSchema = {}
@@ -157,6 +162,8 @@ function ProfileSchema.template(): Data
 		stock = {},
 		playtime = PlaytimeRules.newClock(),
 		playBoostUntil = 0,
+		dailyBox = DailyBoxRules.newState(),
+		boxPieces = {},
 	}
 end
 

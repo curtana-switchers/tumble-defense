@@ -85,17 +85,29 @@ for _, id in ids do
 end
 CosmeticRules.SLOTS = table.freeze(slots)
 
-export type Source = "track" | "stars" | "kills" | "achievement" | "shop" | "pass" | "tumblePass" | "free" | "other"
+export type Source =
+	"track"
+	| "stars"
+	| "kills"
+	| "achievement"
+	| "shop"
+	| "pass"
+	| "tumblePass"
+	| "free"
+	| "box"
+	| "other"
 
 -- What owns a cosmetic: "track" (the reward track level paying it), "stars" (a mastery skin), "kills" (a Champion
--- skin), "achievement", "shop" (a theme's or a sold emote), "pass" (a pass's), "tumblePass" (the Tumble Pass's tracks), "free"
--- or "other".
+-- skin), "achievement", "shop" (a theme's or a sold emote), "pass" (a pass's), "tumblePass" (the Tumble Pass's tracks), "free",
+-- "box" (the daily box's pieces; `n` of them) or "other".
 function CosmeticRules.source(id: string): (Source, number?)
 	local cosmetic = Config.COSMETICS[id]
 	if cosmetic and cosmetic.tumblePass then
 		return "tumblePass", nil
 	elseif cosmetic and cosmetic.free then
 		return "free", nil
+	elseif cosmetic and cosmetic.box then
+		return "box", cosmetic.box
 	elseif cosmetic and cosmetic.product then
 		return "shop", nil
 	elseif cosmetic and cosmetic.stars then
@@ -332,6 +344,8 @@ function CosmeticRules.howToGet(id: string): string
 		return "In the Shop"
 	elseif source == "free" then
 		return "Free"
+	elseif source == "box" then
+		return `{n} pieces from daily boxes`
 	elseif source == "pass" and cosmetic and cosmetic.pass then
 		return `The {Config.PASSES[cosmetic.pass].name} pass`
 	end

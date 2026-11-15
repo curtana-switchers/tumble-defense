@@ -1,0 +1,320 @@
+--!strict
+-- The daily box (user 2026-11-15; Config.DAILY_BOX, Common.DailyBox): each UTC day (DailyRules.day) a player opens
+-- the free box once, a VIP the VIP chest once more, and anyone else, when Roblox serves them an ad, an ad's roll
+-- once. A roll pays one reward by weight: a potion or a kit into the stock, XP Boost time, a piece of the next
+-- box-only cosmetic (Config.DAILY_BOX.set) or a few Cogs. Saved in the profile as `dailyBox` (the last day each box
+-- was opened) and `boxPieces` (pieces per cosmetic, kept after it's finished). Pure logic, testable through MCP.
+local Config = require(script.Parent.Config)
+local DailyRules = require(script.Parent.DailyRules)
+local PlaytimeRules = require(script.Parent.PlaytimeRules)
+local StockRules = require(script.Parent.StockRules)
+
+local BOX = Config.DAILY_BOX
+
+export type Box = "Free" | "Vip" | "Ad"
+export type RewardKind = "Potion" | "Kit" | "XpBoost" | "Piece" | "Cogs"
+-- The last UTC day (DailyRules.day) each box was opened (0: never).
+export type State = { day: number, vipDay: number, adDay: number }
+export type Pieces = { [string]: number }
+-- One roll's reward: `good` for a potion or kit, `seconds` of XP Boost, `piece` (a cosmetic id, `finished` when this
+-- piece completed it) or `cogs`.
+export type Reward = {
+	kind: RewardKind,
+	good: string?,
+	seconds: number?,
+	piece: string?,
+	finished: boolean?,
+	cogs: number?,
+}
+export type Odds = { kind: RewardKind, chance: number }
+
+local DailyBoxRules = {}
+
+DailyBoxRules.BOXES = table.freeze({ "Free", "Vip", "Ad" } :: { string })
+
+DailyBoxRules.ATTR = table.freeze({
+	-- Player: "day,vipDay,adDay" (`encodeState`).
+	State = "DailyBox",
+	-- Player: pieces per box cosmetic (`encodePieces`).
+	Pieces = "BoxPieces",
+	-- Player: the last roll opened (`encodeOpened`), for its reveal.
+	Opened = "BoxOpened",
+})
+
+-- What each reward kind is called and drawn as (Icons kinds), for the odds and the reveal.
+DailyBoxRules.KINDS = table.freeze({
+	Potion = { name = "A potion", icon = "Draught" },
+	Kit = { name = "A kit", icon = "RepairKit" },
+	XpBoost = { name = "XP Boost", icon = "Xp" },
+	Piece = { name = "A cosmetic piece", icon = "Piece" },
+	Cogs = { name = "Cogs", icon = "Cog" },
+} :: { [RewardKind]: { name: string, icon: string } })
+
+-- The kits a roll may give, in stock order (Auto Repair among them).
+local kits: { string } = {}
+for _, id in StockRules.STOCKABLE do
+	if Config.GOODS[id].kind == "Kit" then
+		table.insert(kits, id)
+	end
+end
+DailyBoxRules.KITS = table.freeze(kits)
+
+local function count(value: unknown): number
+	return if type(value) == "number"
+			and value == value
+			and value >= 0
+			and value < math.huge
+		then math.floor(value)
+		else 0
+end
+
+function DailyBoxRules.newState(): State
+	return { day = 0, vipDay = 0, adDay = 0 }
+end
+
+-- A saved state made safe (missing or broken fields read 0).
+function DailyBoxRules.clean(raw: unknown): State
+	local state: { [string]: unknown } = if type(raw) == "table" then raw :: any else {}
+	return { day = count(state.day), vipDay = count(state.vipDay), adDay = count(state.adDay) }
+end
+
+-- Saved pieces made safe: box cosmetics only, whole counts above 0.
+function DailyBoxRules.cleanPieces(raw: unknown): Pieces
+	local pieces: Pieces = {}
+	if type(raw) ~= "table" then
+		return pieces
+	end
+	for _, id in BOX.set do
+		local n = count((raw :: any)[id])
+		if n > 0 then
+			pieces[id] = n
+		end
+	end
+	return pieces
+end
+
+-- The field of `state` that box `box` was last opened on.
+local function field(box: Box): string
+	return if box == "Vip" then "vipDay" elseif box == "Ad" then "adDay" else "day"
+end
+
+-- Whether box `box` may be opened on UTC day `today` (DailyRules.day).
+function DailyBoxRules.ready(state: State, box: Box, today: number): boolean
+	return (state :: any)[field(box)] < today
+end
+
+-- Marks box `box` opened on `today`.
+function DailyBoxRules.mark(state: State, box: Box, today: number)
+	(state :: any)[field(box)] = today
+end
+
+-- Pieces cosmetic `id` takes (0 for one that isn't a box cosmetic).
+function DailyBoxRules.need(id: string): number
+	local cosmetic = Config.COSMETICS[id]
+	return if cosmetic and cosmetic.box then cosmetic.box else 0
+end
+
+-- The box cosmetic the next piece goes to: the first in the set not finished, or nil when all are.
+function DailyBoxRules.nextPiece(pieces: Pieces): string?
+	for _, id in BOX.set do
+		if (pieces[id] or 0) < DailyBoxRules.need(id) then
+			return id
+		end
+	end
+	return nil
+end
+
+-- Each reward kind's chance (0 to 1) of a roll with `pieces` saved, in Config order; the piece drops out once every
+-- box cosmetic is finished.
+function DailyBoxRules.odds(pieces: Pieces): { Odds }
+	local open = DailyBoxRules.nextPiece(pieces) ~= nil
+	local total = 0
+	for _, entry in BOX.rolls do
+		if entry.kind ~= "Piece" or open then
+			total += entry.weight
+		end
+	end
+	local list: { Odds } = {}
+	for _, entry in BOX.rolls do
+		if entry.kind ~= "Piece" or open then
+			table.insert(list, { kind = entry.kind :: RewardKind, chance = entry.weight / total })
+		end
+	end
+	return list
+end
+
+-- One roll with `pieces` saved (not changed here: Common.DailyBox adds the piece).
+function DailyBoxRules.roll(pieces: Pieces, random: Random): Reward
+	local odds = DailyBoxRules.odds(pieces)
+	local pick = random:NextNumber()
+	local kind: RewardKind = odds[#odds].kind
+	for _, entry in odds do
+		if pick < entry.chance then
+			kind = entry.kind
+			break
+		end
+		pick -= entry.chance
+	end
+	if kind == "Potion" then
+		local enduring = PlaytimeRules.ENDURING
+		local pool = if #enduring > 0 and random:NextNumber() < BOX.enduring then enduring else PlaytimeRules.POTIONS
+		return { kind = kind, good = pool[random:NextInteger(1, #pool)] }
+	elseif kind == "Kit" then
+		return { kind = kind, good = kits[random:NextInteger(1, #kits)] }
+	elseif kind == "XpBoost" then
+		return { kind = kind, seconds = BOX.xpBoost }
+	elseif kind == "Piece" then
+		local id = DailyBoxRules.nextPiece(pieces) :: string
+		return { kind = kind, piece = id, finished = (pieces[id] or 0) + 1 >= DailyBoxRules.need(id) }
+	end
+	local cogs = BOX.cogs
+	local steps = math.floor((cogs.max - cogs.min) / cogs.step)
+	return { kind = kind, cogs = cogs.min + random:NextInteger(0, steps) * cogs.step }
+end
+
+-- A reward in words: "Swiftness", "+15 min XP Boost", "Clockwork Core piece (3/8)", "Clockwork Core!", "+80 Cogs".
+-- `have`: the cosmetic's pieces after this one.
+function DailyBoxRules.describe(reward: Reward, have: number?): string
+	if reward.good and Config.GOODS[reward.good] then
+		return Config.GOODS[reward.good].displayName
+	elseif reward.kind == "XpBoost" then
+		return `+{math.floor((reward.seconds or 0) / 60)} min XP Boost`
+	elseif reward.kind == "Piece" and reward.piece then
+		local name = Config.COSMETICS[reward.piece].name
+		if reward.finished then
+			return `{name} complete!`
+		end
+		return `{name} piece ({have or "?"}/{DailyBoxRules.need(reward.piece)})`
+	elseif reward.kind == "Cogs" then
+		return `+{reward.cogs or 0} Cogs`
+	end
+	return DailyBoxRules.KINDS[reward.kind].name
+end
+
+-- The Icons kind a reward is drawn as: the good's own icon, else its kind's.
+function DailyBoxRules.icon(reward: Reward): string
+	local good = reward.good and Config.GOODS[reward.good]
+	return if good then good.icon else DailyBoxRules.KINDS[reward.kind].icon
+end
+
+-- "62%" (a whole percent, at least "1%"; "<1%" under it).
+function DailyBoxRules.percent(chance: number): string
+	local whole = math.floor(chance * 100 + 0.5)
+	return if chance > 0 and whole < 1 then "<1%" else `{whole}%`
+end
+
+-- Seconds until the next UTC day at os.time() `now` (a box opened today is ready again then).
+function DailyBoxRules.secondsLeft(now: number): number
+	return DailyRules.secondsLeft(now)
+end
+
+function DailyBoxRules.today(now: number): number
+	return DailyRules.day(now)
+end
+
+function DailyBoxRules.encodeState(state: State): string
+	return `{state.day},{state.vipDay},{state.adDay}`
+end
+
+function DailyBoxRules.decodeState(value: unknown): State?
+	if type(value) ~= "string" then
+		return nil
+	end
+	local parts = string.split(value, ",")
+	local day, vipDay, adDay = tonumber(parts[1]), tonumber(parts[2]), tonumber(parts[3])
+	if not (day and vipDay and adDay) then
+		return nil
+	end
+	return { day = day, vipDay = vipDay, adDay = adDay }
+end
+
+function DailyBoxRules.encodePieces(pieces: Pieces): string
+	local parts = {}
+	for _, id in BOX.set do
+		if pieces[id] then
+			table.insert(parts, `{id}={pieces[id]}`)
+		end
+	end
+	return table.concat(parts, ",")
+end
+
+function DailyBoxRules.decodePieces(value: unknown): Pieces
+	local pieces: Pieces = {}
+	if type(value) ~= "string" or value == "" then
+		return pieces
+	end
+	for _, pair in string.split(value, ",") do
+		local parts = string.split(pair, "=")
+		local n = tonumber(parts[2])
+		if n and DailyBoxRules.need(parts[1]) > 0 then
+			pieces[parts[1]] = n
+		end
+	end
+	return pieces
+end
+
+-- Roll `n` (a serial, so the same reward twice still reveals), from box `box`, as one attribute value.
+function DailyBoxRules.encodeOpened(n: number, box: Box, reward: Reward): string
+	return table.concat({
+		tostring(n),
+		box,
+		reward.kind,
+		reward.good or reward.piece or "",
+		tostring(reward.seconds or reward.cogs or 0),
+		if reward.finished then "1" else "0",
+	}, ",")
+end
+
+function DailyBoxRules.decodeOpened(value: unknown): (number?, Box?, Reward?)
+	if type(value) ~= "string" then
+		return nil, nil, nil
+	end
+	local parts = string.split(value, ",")
+	local n, box, kind, amount = tonumber(parts[1]), parts[2], parts[3], tonumber(parts[5])
+	if
+		not n
+		or not table.find(DailyBoxRules.BOXES, box)
+		or not DailyBoxRules.KINDS[kind :: RewardKind]
+		or not amount
+	then
+		return nil, nil, nil
+	end
+	local reward: Reward = { kind = kind :: RewardKind }
+	local id = parts[4]
+	if (kind == "Potion" or kind == "Kit") and Config.GOODS[id] then
+		reward.good = id
+	elseif kind == "Piece" and DailyBoxRules.need(id) > 0 then
+		reward.piece = id
+		reward.finished = parts[6] == "1"
+	elseif kind == "XpBoost" then
+		reward.seconds = amount
+	elseif kind == "Cogs" then
+		reward.cogs = amount
+	else
+		return nil, nil, nil
+	end
+	return n, box :: Box, reward
+end
+
+-- Asserts the config is usable: kits to roll, the set's cosmetics boxed and unique, rolls weighted.
+do
+	assert(#kits > 0, "DailyBoxRules: no kits to roll")
+	local seen = {}
+	for _, id in BOX.set do
+		assert(DailyBoxRules.need(id) > 0, `DailyBoxRules: {id} has no box pieces`)
+		assert(not seen[id], `DailyBoxRules: {id} twice in the set`)
+		seen[id] = true
+	end
+	for id, cosmetic in Config.COSMETICS do
+		assert(not cosmetic.box or seen[id], `DailyBoxRules: box cosmetic {id} isn't in the set`)
+	end
+	for _, entry in BOX.rolls do
+		assert(
+			entry.weight > 0 and DailyBoxRules.KINDS[entry.kind :: RewardKind],
+			`DailyBoxRules: bad roll {entry.kind}`
+		)
+	end
+	assert(BOX.cogs.max >= BOX.cogs.min and BOX.cogs.step > 0, "DailyBoxRules: bad Cogs range")
+end
+
+return DailyBoxRules

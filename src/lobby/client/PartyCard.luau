@@ -20,6 +20,10 @@
 -- in the header beside the title: its icon and word, a switch the leader taps ("Kind"; the Weekly is always
 -- Competitive), with its one line why (MatchRules.KINDS) under the members. The parties to join show their kind's icon
 -- on the leader's headshot. The card has no room for another row on a 640x360 phone (user 2026-11-14 mock-up rule).
+-- The VIP pad (Mode "Vip", PartyRules.VIP_PICKS) plays the mode its party picked, the card drawn as that mode's pad's:
+-- its VIP leader's title is a button opening the picker (every map, Endless and the Weekly Challenge, two to a row;
+-- the ones closed to them locked), and Invite takes the Friends only switch's place, opening a list of the lobby's
+-- players to invite (RequestParty "Invite"). Only a VIP creates a party there.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
@@ -36,6 +40,7 @@ local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
+local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -160,6 +165,122 @@ function PartyCard.start(hidden: (boolean) -> ())
 			Ui.toast("The party leader picks Casual or Competitive")
 		end
 	end)
+	local openInvites: (PartyRules.Party) -> () = function(_party: PartyRules.Party) end
+	-- The VIP leader's mode picker, over the title.
+	local pickButton = Ui.button(card, "Pick", "", "Heading")
+	pickButton.Position = title.Position
+	pickButton.TextXAlignment = Enum.TextXAlignment.Left
+	pickButton.TextTruncate = Enum.TextTruncate.AtEnd
+	pickButton.Visible = false
+	Ui.paint(pickButton, COLOR.Blue)
+	-- A list over the card (the picker, the invites): a panel of buttons two to a row, and its X.
+	local listPanel = Ui.panel(gui, "List")
+	listPanel.Active = true
+	listPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+	listPanel.Position = UDim2.fromScale(0.5, 0.5)
+	listPanel.Visible = false
+	listPanel.ZIndex = 5
+	Ui.scaled(listPanel)
+	local listTitle = Ui.label(listPanel, "Title", "", "Heading")
+	listTitle.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
+	listTitle.Size = UDim2.new(1, -2 * Ui.PAD - Ui.TOUCH - Ui.GAP, 0, Ui.TOUCH)
+	listTitle.TextXAlignment = Enum.TextXAlignment.Left
+	listTitle.TextColor3 = COLOR.Coin
+	local listClose = Ui.closeButton(listPanel)
+	local listBody = Ui.scroller(listPanel, "Items")
+	listBody.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD + Ui.TOUCH + Ui.GAP)
+	listClose.Activated:Connect(function()
+		listPanel.Visible = false
+	end)
+	-- Shows the list titled `heading` with `items` (text, colour, locked, what a tap does).
+	local function showList(
+		heading: string,
+		items: { { text: string, color: Color3?, locked: boolean?, onPick: () -> () } },
+		empty: string
+	)
+		listBody:ClearAllChildren()
+		listTitle.Text = heading
+		local listWidth = WIDTH
+		local half = (listWidth - 2 * Ui.PAD - Ui.GAP) / 2
+		local rows = math.max(math.ceil(#items / 2), 1)
+		for index, item in items do
+			local column, row = (index - 1) % 2, (index - 1) // 2
+			local made = Ui.button(listBody, `Item{index}`, item.text, "Body")
+			made.Position = UDim2.fromOffset(column * (half + Ui.GAP), row * (Ui.TOUCH + Ui.GAP))
+			made.Size = UDim2.fromOffset(half, Ui.TOUCH)
+			made.TextTruncate = Enum.TextTruncate.AtEnd
+			Ui.paint(made, if item.locked then COLOR.Off else item.color)
+			if item.locked then
+				made.TextTransparency = 0.4
+			end
+			made.Activated:Connect(item.onPick)
+		end
+		if #items == 0 then
+			local none = Ui.label(listBody, "None", empty, "Body")
+			none.Size = UDim2.new(1, 0, 0, Ui.TOUCH)
+		end
+		local canvas = rows * (Ui.TOUCH + Ui.GAP) - Ui.GAP
+		local shown = math.min(canvas, 4 * (Ui.TOUCH + Ui.GAP) - Ui.GAP)
+		listBody.CanvasSize = UDim2.fromOffset(0, canvas)
+		listBody.Size = UDim2.fromOffset(listWidth - 2 * Ui.PAD, shown)
+		listPanel.Size = UDim2.fromOffset(listWidth, Ui.PAD + Ui.TOUCH + Ui.GAP + shown + Ui.PAD)
+		listPanel.Visible = true
+	end
+	pickButton.Activated:Connect(function()
+		local items = {}
+		for index, pick in PartyRules.VIP_PICKS do
+			local pickName = PartyRules.modeTitle(pick.mode, pick.map)
+			local open = true
+			local mine = Players.LocalPlayer
+			local progress = EmblemRules.decode(mine:GetAttribute(EmblemRules.ATTR))
+			local owned = EmblemRules.decodeOwned(mine:GetAttribute(EmblemRules.OWNED_ATTR))
+			if pick.mode == "Endless" then
+				open = EndlessRules.isOpen(progress, owned)
+			elseif pick.mode == "Survival" then
+				open = EmblemRules.maxStage(progress, owned, tostring(pick.map)) > 0
+			end
+			table.insert(items, {
+				text = pickName,
+				locked = not open,
+				onPick = function()
+					if not open then
+						Ui.toast(
+							if pick.mode == "Endless"
+								then `Clear stage {#Config.STAGES} on a map you own to play Endless`
+								else `{pickName} isn't yours yet: buy it on its pad`
+						)
+						return
+					end
+					listPanel.Visible = false
+					remote:FireServer("Pick", index)
+				end,
+			})
+		end
+		showList("PLAY", items, "")
+	end)
+	-- The invite list: lobby players not in this party, by name.
+	local function openInvitesFor(party: PartyRules.Party)
+		local items = {}
+		local others = Players:GetPlayers()
+		table.sort(others, function(a, b)
+			return a.DisplayName < b.DisplayName
+		end)
+		for _, other in others do
+			if other ~= player and not table.find(party.members, other.UserId) then
+				table.insert(items, {
+					text = other.DisplayName,
+					color = COLOR.Blue,
+					onPick = function()
+						remote:FireServer("Invite", other.UserId)
+						Ui.toast(`Invited {other.DisplayName}`, COLOR.Good)
+					end,
+				})
+			end
+		end
+		showList("INVITE", items, "Nobody else is in the lobby")
+	end
+	openInvites = openInvitesFor
+
 	local body = Instance.new("Frame")
 	body.Name = "Body"
 	body.BackgroundTransparency = 1
@@ -177,10 +298,16 @@ function PartyCard.start(hidden: (boolean) -> ())
 	local survival = false
 	local weekly = false
 	local endlessPad = false
+	-- The VIP pad, and the map the card is for (the pad's, or the VIP party's pick's).
+	local vipPad = false
+	local currentMap: string? = nil
 	-- The Weekly Challenge's time left as last drawn (redrawn when it changes).
 	local drawnLeft = ""
 	local refresh: () -> ()
 
+	local function vipPadAt(at: BasePart?): boolean
+		return at ~= nil and at:GetAttribute("Mode") == "Vip"
+	end
 	local function send(action: PartyRules.Action, value: number?)
 		remote:FireServer(action, value)
 	end
@@ -247,18 +374,20 @@ function PartyCard.start(hidden: (boolean) -> ())
 		local other = Players:GetPlayerByUserId(userId)
 		local progress = EmblemRules.decode(other and other:GetAttribute(EmblemRules.ATTR))
 		local owned = EmblemRules.decodeOwned(other and other:GetAttribute(EmblemRules.OWNED_ATTR))
-		if endlessPad then
+		if vipPad and not (other and other:GetAttribute(Products.passAttr("Vip")) == true) then
+			return 0
+		elseif endlessPad then
 			return if EndlessRules.isOpen(progress, owned) then #Config.STAGES else 0
 		end
 		if not survival or not pad then
 			return #Config.STAGES
 		end
-		return EmblemRules.maxStage(progress, owned, tostring(pad:GetAttribute("Map")))
+		return EmblemRules.maxStage(progress, owned, tostring(currentMap))
 	end
 
 	-- How many rounds every stage on this pad plays (its map's group, MatchRules.rounds).
 	local function rounds(): number
-		return MatchRules.rounds(pad and pad:GetAttribute("Map"))
+		return MatchRules.rounds(currentMap)
 	end
 
 	-- A stage as players read it: "Stage 3/10 · 17 rounds".
@@ -268,8 +397,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 
 	-- A stage's hold tip lines: its rounds and boss, enemy HP and numbers, its coin pay and its Dares always on.
 	local function stageLines(stage: number, info: Types.StageInfo): { { text: string, color: Color3? } }
-		local map = pad and pad:GetAttribute("Map")
-		local boss = Config.BOSSES[MatchRules.stageBoss(map, stage)].displayName
+		local boss = Config.BOSSES[MatchRules.stageBoss(currentMap, stage)].displayName
 		local lines: { { text: string, color: Color3? } } = {
 			{ text = `{rounds()} rounds, the {boss} to end it` },
 			{ text = `Enemy HP x{info.hp} · numbers x{info.count}` },
@@ -479,7 +607,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 			end)
 			y += Ui.TOUCH + Ui.GAP
 		end
-		local map = tostring(pad and pad:GetAttribute("Map"))
+		local map = tostring(currentMap)
 		if survival and topFor(player.UserId) == 0 and MapRules.get(map) then
 			-- A map you don't own: its price and Buy (ConfirmBox), no Create Party (you may still join).
 			local owned = EmblemRules.decodeOwned(player:GetAttribute(EmblemRules.OWNED_ATTR))
@@ -515,8 +643,9 @@ function PartyCard.start(hidden: (boolean) -> ())
 			return y + Ui.TOUCH
 		elseif topFor(player.UserId) == 0 then
 			-- Closed to you: what opens it, no Create Party (you may still join).
-			local text = if endlessPad
-				then `Clear stage {#Config.STAGES} on a map you own to play Endless`
+			local text = if vipPad
+				then "VIPs start parties here, and invite anyone in the lobby"
+				elseif endlessPad then `Clear stage {#Config.STAGES} on a map you own to play Endless`
 				else "Not open yet"
 			local lock = Icons.make(body, "Lock", Ui.TOUCH)
 			lock.Position = UDim2.fromOffset(Ui.TOUCH / 2, y + LINE_HEIGHT)
@@ -532,7 +661,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 			send("Create")
 		end)
 		-- The tutorial map's pad also plays the tutorial match, alone.
-		if pad and pad:GetAttribute("Map") == Config.TUTORIAL_MATCH.map then
+		if pad and not vipPad and pad:GetAttribute("Map") == Config.TUTORIAL_MATCH.map then
 			y += Ui.TOUCH + Ui.GAP
 			button("Tutorial", "Play the Tutorial (solo)", COLOR.Blue, y, 0, inner).Activated:Connect(function()
 				send("Tutorial")
@@ -610,13 +739,21 @@ function PartyCard.start(hidden: (boolean) -> ())
 			send("Size", party.size + 1)
 		end)
 		local friendsX = 2 * STEP_WIDTH + SIZE_WIDTH + 3 * Ui.GAP
-		local friends = Ui.check(body, "Friends", "Friends only", "Body")
-		friends.set(party.friendsOnly)
-		friends.button.Position = UDim2.fromOffset(friendsX, y)
-		friends.button.Size = UDim2.fromOffset(inner - friendsX, Ui.TOUCH)
-		friends.button.Activated:Connect(function()
-			send("Friends", if party.friendsOnly then 0 else 1)
-		end)
+		if vipPad then
+			-- The VIP pad invites instead (its lounge is closed to the rest).
+			local inviteButton = button("Invite", "Invite", COLOR.Blue, y, friendsX, inner - friendsX)
+			inviteButton.Activated:Connect(function()
+				openInvites(party)
+			end)
+		else
+			local friends = Ui.check(body, "Friends", "Friends only", "Body")
+			friends.set(party.friendsOnly)
+			friends.button.Position = UDim2.fromOffset(friendsX, y)
+			friends.button.Size = UDim2.fromOffset(inner - friendsX, Ui.TOUCH)
+			friends.button.Activated:Connect(function()
+				send("Friends", if party.friendsOnly then 0 else 1)
+			end)
+		end
 		y += Ui.TOUCH + Ui.GAP
 		button("Cancel", "Cancel", COLOR.Bad, y, 0, half).Activated:Connect(function()
 			send("Cancel")
@@ -655,6 +792,9 @@ function PartyCard.start(hidden: (boolean) -> ())
 		partySize = count
 		local visible = pad ~= nil and (party ~= nil or not dismissed)
 		card.Visible = visible
+		if not visible or not vipPadAt(pad) or not party or PartyRules.leader(party) ~= player.UserId then
+			listPanel.Visible = false
+		end
 		if visible ~= shown then
 			shown = visible
 			hidden(visible)
@@ -663,10 +803,14 @@ function PartyCard.start(hidden: (boolean) -> ())
 			return
 		end
 		local mode = pad:GetAttribute("Mode")
-		local modeName = PartyRules.modeTitle(mode, pad:GetAttribute("Map"))
-		survival = mode == "Survival"
-		weekly = mode == "Challenge"
-		endlessPad = mode == "Endless"
+		vipPad = mode == "Vip"
+		local pick = if vipPad and party then PartyRules.vipPick(party.pick) else nil
+		local playing = if pick then pick.mode else mode
+		currentMap = if pick then pick.map else pad:GetAttribute("Map") :: string?
+		local modeName = PartyRules.modeTitle(playing, currentMap)
+		survival = playing == "Survival"
+		weekly = playing == "Challenge"
+		endlessPad = playing == "Endless"
 		close.Visible = party == nil
 		-- The run's kind in the header, beside a shorter title (count first, the name cut short if need be).
 		local kind = if party then kindOf(party) else nil
@@ -690,15 +834,26 @@ function PartyCard.start(hidden: (boolean) -> ())
 		title.TextTruncate = Enum.TextTruncate.AtEnd
 		local counted = if party then `{#party.members}/{party.size}` else ""
 		local height
+		pickButton.Visible = false
 		if not party then
 			title.Text = modeName
 			height = browse(parties)
+		elseif vipPad and PartyRules.leader(party) == player.UserId then
+			-- The title is the mode picker.
+			title.Text = ""
+			pickButton.Visible = true
+			pickButton.Size = title.Size
+			pickButton.Text = `{modeName} ▾`
+			height = leader(party)
 		elseif PartyRules.leader(party) == player.UserId then
 			title.Text = if kind then `{counted} · YOUR PARTY` else `YOUR PARTY · {counted}`
 			height = leader(party)
 		else
 			local name = string.upper(nameOf(PartyRules.leader(party)))
-			title.Text = if kind then `{counted} · {name}'S PARTY` else `{name}'S PARTY · {counted}`
+			title.Text = if vipPad
+				then `{modeName} · {name}`
+				elseif kind then `{counted} · {name}'S PARTY`
+				else `{name}'S PARTY · {counted}`
 			height = member(party)
 		end
 		body.Size = UDim2.new(1, -2 * Ui.PAD, 0, height)

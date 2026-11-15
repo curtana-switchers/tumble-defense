@@ -11,6 +11,8 @@
 -- - Rewards: while the player has played at most `rewardRuns` runs (the tutorial counts none) and rewards wait,
 --   a hand points at the Rewards tile (at the Menu button while the tray is folded: LobbyHud.rewardsCue) and a gold
 --   frame pulses round it.
+-- - Asked for (`pointAt`, the daily box's chip): the same gold arrow over a part until the player reaches it, the
+--   next map's pad taking precedence.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -57,6 +59,16 @@ local FLASH = TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out
 local LobbyGuide = {}
 
 local playing = false
+-- The part `pointAt` asked for, and when (os.clock()); dropped once reached or after ASKED_FOR seconds.
+local asked: BasePart? = nil
+local askedAt = 0
+local ASKED_FOR = 90
+
+-- Points the gold arrow at `part` until the player reaches it (nil stops it).
+function LobbyGuide.pointAt(part: BasePart?)
+	asked = part
+	askedAt = os.clock()
+end
 
 -- True while the emblem shot plays.
 function LobbyGuide.playing(): boolean
@@ -383,6 +395,20 @@ function LobbyGuide.start()
 					markSeen:FireServer("Map")
 					target = nil
 				end
+			end
+		end
+		if not target and asked and not playing then
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local reached = false
+			if root and root:IsA("BasePart") then
+				local offset = root.Position - asked.Position
+				reached = Vector2.new(offset.X, offset.Z).Magnitude <= GUIDE.reach and math.abs(offset.Y) < GUIDE.reach
+			end
+			if reached or clock - askedAt > ASKED_FOR or not asked:IsDescendantOf(workspace) then
+				asked = nil
+			else
+				target = asked
 			end
 		end
 		local off = false

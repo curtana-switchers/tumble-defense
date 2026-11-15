@@ -1,15 +1,20 @@
 --!strict
 -- The VIP lounge's gate (LobbyMap): solid for this player until they own the VIP pass (Products.passAttr), then
--- they walk through it (CanCollide off here only; the lounge is just for show, so the server doesn't guard it).
--- Bumping into it shows the pass's purchase prompt (RequestBuyPass), at most every PROMPT_GAP seconds.
+-- they walk through it (CanCollide off here only; the lounge is just for show, so the server doesn't guard it). A
+-- guest inside (moved onto the VIP pad by an invite, QueueService) walks out through it too: it's open while they
+-- are further from the hub's centre than it. Bumping into it from the hub shows the pass's purchase prompt
+-- (RequestBuyPass), at most every PROMPT_GAP seconds.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local PROMPT_GAP = 5
+-- Studs past the gate on the hub's side a leaving guest walks before it closes again.
+local LEAVE_CLEAR = 3
 
 return function(gate: Instance): () -> ()
 	if not gate:IsA("BasePart") then
@@ -19,16 +24,39 @@ return function(gate: Instance): () -> ()
 	local player = Players.LocalPlayer
 	local attr = Products.passAttr("Vip")
 	local buyPass = Remotes.get("RequestBuyPass")
+	local gateOut = Vector2.new(gate.Position.X, gate.Position.Z).Magnitude
+	-- How far (studs from the hub's centre) the local player stands, or nil without a character.
+	local function distance(): number?
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not root or not root:IsA("BasePart") then
+			return nil
+		end
+		return Vector2.new(root.Position.X, root.Position.Z).Magnitude
+	end
+	-- Set while a guest is on the lounge's side, and kept until they're well clear on the hub's (so the gate
+	-- doesn't close round them mid-step).
+	local leaving = false
+	local function inside(): boolean
+		local at = distance()
+		if at and at > gateOut then
+			leaving = true
+		elseif not at or at < gateOut - LEAVE_CLEAR then
+			leaving = false
+		end
+		return leaving
+	end
 	local function refresh()
-		gate.CanCollide = player:GetAttribute(attr) ~= true
+		gate.CanCollide = player:GetAttribute(attr) ~= true and not inside()
 	end
 	local changed = player:GetAttributeChangedSignal(attr):Connect(refresh)
 	refresh()
+	local stepped = RunService.Heartbeat:Connect(refresh)
 
 	local lastPrompt = -math.huge
 	local touched = gate.Touched:Connect(function(hit)
 		local character = player.Character
-		if not character or not hit:IsDescendantOf(character) or player:GetAttribute(attr) == true then
+		if not character or not hit:IsDescendantOf(character) or player:GetAttribute(attr) == true or inside() then
 			return
 		end
 		if os.clock() - lastPrompt < PROMPT_GAP then
@@ -45,6 +73,7 @@ return function(gate: Instance): () -> ()
 
 	return function()
 		changed:Disconnect()
+		stepped:Disconnect()
 		touched:Disconnect()
 	end
 end

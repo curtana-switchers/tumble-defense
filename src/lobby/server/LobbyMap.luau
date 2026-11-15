@@ -26,6 +26,7 @@ local LobbyDecor = require(script.Parent.LobbyDecor)
 local LobbyEmoters = require(script.Parent.LobbyEmoters)
 local LobbyLife = require(script.Parent.LobbyLife)
 local LobbyPlay = require(script.Parent.LobbyPlay)
+local LobbyVip = require(script.Parent.LobbyVip)
 local LobbyWalls = require(script.Parent.LobbyWalls)
 
 local LobbyMap = {}
@@ -562,7 +563,20 @@ local function shutter(parent: Instance, frame: CFrame, floorTop: number, out: n
 	)
 end
 
+-- The VIP lounge (0.8.16.0): the VIP pad in the left bay and the DJ booth facing it from the right (where the
+-- front seats were), the VIP chest on the carpet before the Core statue, a seat either side behind it.
 local function vipLounge(parent: Instance, frame: CFrame)
+	queuePad(parent, frame, "Vip", Color3.fromRGB(226, 184, 74), -BAY, 82)
+	LobbyVip.djBooth(
+		parent,
+		CFrame.lookAlong(at(frame, BAY + 1, SPOKE_FLOOR - 0.05, 82).Position, frame:VectorToWorldSpace(-Vector3.xAxis)),
+		HEIGHT
+	)
+	LobbyVip.chest(
+		parent,
+		CFrame.lookAlong(at(frame, 0, SPOKE_FLOOR + 0.1, 95).Position, frame:VectorToWorldSpace(Vector3.zAxis)),
+		"Vip"
+	)
 	part(
 		parent,
 		"Carpet",
@@ -571,7 +585,7 @@ local function vipLounge(parent: Instance, frame: CFrame)
 		CARPET
 	)
 	for _, side in { -1, 1 } do
-		for _, out in { 80, 98 } do
+		for _, out in { 98 } do
 			-- Seats face the carpet; their backs stand off the wall (inside face at HALF - 1).
 			local seatFrame = at(frame, side * (HALF - 3.5), 0, out) * CFrame.Angles(0, side * math.pi / 2, 0)
 			local seat =
@@ -905,7 +919,8 @@ local function hub()
 		return CFrame.lookAt(ground + Vector3.new(0, y, 0), Vector3.new(0, y, 0))
 	end
 	stall(model, "LoadoutStall", facing(-22.5, 0), 0, "Loadout", "LoadoutStall", "LOADOUT", "Loadout")
-	-- 22.5: the Unlocks kiosk's spot until 0.8.3.0 (unlocks moved into the loadout stall), kept clear.
+	-- 22.5 (the Unlocks kiosk's spot until 0.8.3.0): the daily box's chest, facing the spawn (LobbyVip).
+	LobbyVip.chest(model, facing(22.5, 0), "Free")
 	stall(model, "DailyKiosk", facing(-157.5, 0), 0, "Daily", "LobbyKiosk", "DAILY GOALS", "Calendar")
 	stall(model, "PassKiosk", facing(-112.5, 0), 0, "Pass", "LobbyKiosk", "TUMBLE PASS", "Pass")
 	local board = part(model, "LeaderboardBoard", facing(157.5, 8), Vector3.new(16, 12, 0.8), BEAM)

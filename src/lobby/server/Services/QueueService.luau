@@ -18,6 +18,11 @@
 -- (EndlessRules.maps: owned and cleared on the last stage), the maps the run visits.
 -- A map or Endless pad's leader picks the run's kind ("Kind": Casual, the default, or Competitive; MatchRules.kindOf),
 -- noted in the setup (`competitive`); the Weekly Challenge is always Competitive.
+-- The VIP pad (Mode "Vip", in the VIP lounge; Config.VIP_PAD) holds every mode: a party there plays its pick
+-- (PartyRules.VIP_PICKS, "Pick"), gated like that mode's own pad, and only a VIP pass owner may lead one. Its leader
+-- invites lobby players ("Invite"): the invite waits in their PartyRules.ATTR.Invite for Config.VIP_PAD.inviteFor
+-- seconds, and RequestAcceptInvite moves them onto the pad into the party (counted on the pad for ARRIVE seconds
+-- while their move lands).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -42,6 +47,8 @@ local Validate = require(ReplicatedStorage.Shared.Validate)
 
 local ATTR = PartyRules.ATTR
 local MAX_USER_ID = 2 ^ 53
+-- Seconds an invited player counts as on the VIP pad while the move onto it lands.
+local ARRIVE = 3
 
 type Entry = {
 	party: PartyRules.Party,
@@ -55,6 +62,8 @@ type Queue = {
 	challenge: boolean,
 	-- The Endless pad (mode Survival, map "": the run's first leg's at Start).
 	endless: boolean,
+	-- The VIP pad (mode Survival, map ""): each party plays its pick (PartyRules.VIP_PICKS).
+	vip: boolean,
 	-- The map its matches are on.
 	map: string,
 	pad: BasePart,
@@ -70,6 +79,13 @@ local queues: { Queue } = {}
 -- The queue whose pad each player stood on at the last step (eligible players only).
 local onPad: { [Player]: Queue } = {}
 local handedOff: { [Player]: true } = {}
+-- Each invited player's waiting VIP invite: who sent it, to which queue, until when (server time).
+type Invite = { leader: Player, queue: Queue, expires: number }
+local invites: { [Player]: Invite } = {}
+-- When each leader last invited each UserId (os.clock()), for Config.VIP_PAD.reinvite.
+local invitedAt: { [Player]: { [number]: number } } = {}
+-- Players moved onto the VIP pad by an invite: the queue and when (os.clock()), counted on it for ARRIVE seconds.
+local arriving: { [Player]: { queue: Queue, at: number } } = {}
 -- Handed-off players whose live teleport started and has not failed: os.clock() when it started. One still here
 -- after TELEPORT_STUCK failed without Roblox saying so, and may queue again once off the pad.
 local teleporting: { [Player]: number } = {}
@@ -192,36 +208,56 @@ function QueueService.sendTutorial(player: Player)
 	handOff({ player }, "Tutorial", Config.TUTORIAL_MATCH.map, nil)
 end
 
--- Finds who stands on which pad, drops party members who left theirs, ends kick bans, and shows the parties.
--- The highest stage player `userId` may lead a party to on `queue`'s map: 0 when it's closed to them or their
--- profile isn't loaded; every one off Survival. The Weekly Challenge is open to every loaded profile.
-local function maxStage(queue: Queue, userId: number?): number
+-- What a party on `queue` plays: the pad's own mode, or on the VIP pad the party's pick (`pick`, or the party's).
+type Play = { challenge: boolean, endless: boolean, map: string }
+local function playOf(queue: Queue, party: PartyRules.Party?, pick: number?): Play
+	if not queue.vip then
+		return { challenge = queue.challenge, endless = queue.endless, map = queue.map }
+	end
+	local chosen = PartyRules.vipPick(pick or (party and party.pick))
+	return {
+		challenge = chosen ~= nil and chosen.mode == "Challenge",
+		endless = chosen ~= nil and chosen.mode == "Endless",
+		map = if chosen and chosen.map then chosen.map else "",
+	}
+end
+
+-- The highest stage player `userId` may lead `party` (nil: a new one) to on `queue` (with VIP pick `pick` in place
+-- of the party's): 0 when it's closed to them or their profile isn't loaded; every one off Survival. The Weekly
+-- Challenge is open to every loaded profile. Only a VIP leads on the VIP pad.
+local function maxStage(queue: Queue, party: PartyRules.Party?, userId: number?, pick: number?): number
 	if queue.mode ~= "Survival" then
 		return #Config.STAGES
 	end
 	local leader = userId and Players:GetPlayerByUserId(userId)
 	local progress = leader and MapProgress.of(leader)
 	local owned = leader and MapProgress.owned(leader)
-	if not progress or not owned then
+	local play = playOf(queue, party, pick)
+	if not leader or not progress or not owned then
 		return 0
-	elseif queue.endless then
+	elseif
+		queue.vip
+		and (not Marketplace.ownsPass(leader, "Vip") or not PartyRules.vipPick(pick or (party and party.pick)))
+	then
+		return 0
+	elseif play.endless then
 		return if EndlessRules.isOpen(progress, owned) then #Config.STAGES else 0
-	elseif queue.challenge then
+	elseif play.challenge then
 		return #Config.STAGES
 	end
-	return EmblemRules.maxStage(progress, owned, queue.map)
+	return EmblemRules.maxStage(progress, owned, play.map)
 end
 
 -- Lowers `party`'s stage to what its leader may pick on `queue` (never under the first).
 local function clampStage(queue: Queue, party: PartyRules.Party)
-	party.stage = math.min(party.stage, math.max(1, maxStage(queue, PartyRules.leader(party))))
+	party.stage = math.min(party.stage, math.max(1, maxStage(queue, party, PartyRules.leader(party))))
 end
 
 -- A party is led by someone its map is open to. When the lead falls to a member it's closed to (they may join, not
 -- lead: Start would do nothing), it passes to the first member who can lead; false when nobody can.
 local function fixLeader(queue: Queue, party: PartyRules.Party): boolean
 	for at, userId in party.members do
-		if maxStage(queue, userId) > 0 then
+		if maxStage(queue, party, userId) > 0 then
 			if at > 1 then
 				table.remove(party.members, at)
 				table.insert(party.members, 1, userId)
@@ -243,6 +279,12 @@ local function step()
 				on = queue
 				break
 			end
+		end
+		local arrival = arriving[player]
+		if arrival and (on == arrival.queue or now - arrival.at >= ARRIVE) then
+			arriving[player] = nil
+		elseif arrival and not on then
+			on = arrival.queue
 		end
 		local started = teleporting[player]
 		if started and now - started >= TELEPORT_STUCK then
@@ -286,6 +328,79 @@ local function step()
 		end
 		show(queue)
 	end
+	-- Invites run out.
+	local serverNow = workspace:GetServerTimeNow()
+	for invited, waiting in invites do
+		if serverNow >= waiting.expires or invited.Parent == nil then
+			invites[invited] = nil
+			if invited.Parent then
+				invited:SetAttribute(ATTR.Invite, nil)
+			end
+		end
+	end
+end
+
+-- `leader` (leading a party on the VIP pad `queue`) invites the lobby player `userId`, unless they're in a party,
+-- on their way to a match, invited by this leader too recently, or the party is full.
+local function invite(leader: Player, queue: Queue, entry: Entry, userId: number)
+	local target = Players:GetPlayerByUserId(userId)
+	local now = os.clock()
+	local sent = invitedAt[leader]
+	if not sent then
+		sent = {}
+		invitedAt[leader] = sent
+	end
+	if
+		not target
+		or target == leader
+		or findEntry(target)
+		or handedOff[target]
+		or teleporting[target]
+		or PartyRules.problem(entry.party, userId, true) ~= nil
+		or now - (sent[userId] or -math.huge) < Config.VIP_PAD.reinvite
+	then
+		return
+	end
+	sent[userId] = now
+	local expires = workspace:GetServerTimeNow() + Config.VIP_PAD.inviteFor
+	invites[target] = { leader = leader, queue = queue, expires = expires }
+	target:SetAttribute(ATTR.Invite, `{leader.UserId},{expires}`)
+end
+
+-- `player` takes their waiting VIP invite: onto the pad and into the party, if it's still open to them.
+local function accept(player: Player)
+	local waiting = invites[player]
+	invites[player] = nil
+	player:SetAttribute(ATTR.Invite, nil)
+	if not waiting or workspace:GetServerTimeNow() >= waiting.expires or findEntry(player) then
+		return
+	elseif handedOff[player] or teleporting[player] then
+		return
+	end
+	local entry, queue = findEntry(waiting.leader)
+	local root = getRoot(player)
+	local character = player.Character
+	if
+		not entry
+		or queue ~= waiting.queue
+		or PartyRules.leader(entry.party) ~= waiting.leader.UserId
+		or PartyRules.problem(entry.party, player.UserId, true) ~= nil
+		or not root
+		or not character
+	then
+		return
+	end
+	local pad = waiting.queue.pad
+	local spread = math.max(pad.Size.X / 2 - 2, 0)
+	local random = Random.new()
+	local spot = pad.CFrame
+		* CFrame.new(random:NextNumber(-spread, spread), pad.Size.Y / 2 + 3, random:NextNumber(-spread, spread))
+	character:PivotTo(CFrame.new(spot.Position) * root.CFrame.Rotation)
+	arriving[player] = { queue = waiting.queue, at = os.clock() }
+	onPad[player] = waiting.queue
+	player:SetAttribute(ATTR.Pad, waiting.queue.id)
+	table.insert(entry.party.members, player.UserId)
+	show(waiting.queue)
 end
 
 local function request(player: Player, action: PartyRules.Action, userId: number?)
@@ -300,10 +415,23 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 		end
 		return
 	elseif action == "Create" then
-		local top = maxStage(queue, player.UserId)
-		if not entry and top > 0 then
-			local party = PartyRules.new(player.UserId)
-			if queue.mode == "Survival" and not queue.challenge and not queue.endless then
+		if entry then
+			return
+		end
+		local party = PartyRules.new(player.UserId)
+		if queue.vip then
+			-- The first mode open to them.
+			for pick in PartyRules.VIP_PICKS do
+				if maxStage(queue, party, player.UserId, pick) > 0 then
+					party.pick = pick
+					break
+				end
+			end
+		end
+		local top = maxStage(queue, party, player.UserId)
+		local play = playOf(queue, party)
+		if top > 0 then
+			if queue.mode == "Survival" and not play.challenge and not play.endless then
 				party.stage = top
 			end
 			table.insert(queue.parties, { party = party, kickedAt = {} })
@@ -343,14 +471,23 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 	elseif
 		action == "Stage"
 		and queue.mode == "Survival"
-		and not queue.challenge
-		and not queue.endless
+		and not playOf(queue, entry.party).challenge
+		and not playOf(queue, entry.party).endless
 		and MatchRules.isStage(userId)
-		and (userId :: number) <= maxStage(queue, player.UserId)
+		and (userId :: number) <= maxStage(queue, entry.party, player.UserId)
 	then
 		entry.party.stage = userId :: number
-	elseif action == "Kind" and userId and queue.mode == "Survival" and not queue.challenge then
+	elseif action == "Kind" and userId and queue.mode == "Survival" and not playOf(queue, entry.party).challenge then
 		entry.party.competitive = userId == 1
+	elseif action == "Pick" and queue.vip and userId and PartyRules.vipPick(userId) then
+		local top = maxStage(queue, entry.party, player.UserId, userId)
+		if top > 0 and entry.party.pick ~= userId then
+			entry.party.pick = userId
+			local play = playOf(queue, entry.party)
+			entry.party.stage = if play.challenge or play.endless then Config.DEFAULT_STAGE else top
+		end
+	elseif action == "Invite" and queue.vip and userId then
+		invite(player, queue, entry, userId)
 	elseif action == "Friends" and userId then
 		entry.party.friendsOnly = userId == 1
 	elseif action == "Kick" and userId and userId ~= player.UserId then
@@ -364,9 +501,10 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 		end
 	elseif action == "Start" then
 		clampStage(queue, entry.party)
-		if maxStage(queue, player.UserId) == 0 then
+		if maxStage(queue, entry.party, player.UserId) == 0 then
 			return
 		end
+		local play = playOf(queue, entry.party)
 		local mode: Types.MatchMode = queue.mode
 		table.remove(queue.parties, index :: number)
 		local party = {}
@@ -376,12 +514,12 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 				table.insert(party, memberPlayer)
 			end
 		end
-		if queue.endless then
+		if play.endless then
 			local maps = EndlessRules.maps(MapProgress.of(player) or {}, MapProgress.owned(player) or {})
 			local run = EndlessRules.new(Random.new():NextInteger(0, 2 ^ 31 - 1), maps)
 			local leg = EndlessRules.leg(run, run.leg)
 			handOff(party, mode, leg.map, leg.stage, nil, run, entry.party.competitive)
-		elseif queue.challenge then
+		elseif play.challenge then
 			local week = ChallengeRules.week(os.time())
 			local info = ChallengeRules.roll(week)
 			handOff(party, mode, info.map, info.stage, week)
@@ -389,7 +527,7 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 			handOff(
 				party,
 				mode,
-				queue.map,
+				play.map,
 				if mode == "Survival" then entry.party.stage else nil,
 				nil,
 				nil,
@@ -411,18 +549,20 @@ function QueueService.start()
 		end
 		local challenge = mode == "Challenge"
 		local endless = mode == "Endless"
+		local vip = mode == "Vip"
 		local map = if mode == "Range"
 			then Config.RANGE_MAP
-			elseif challenge or endless then ""
+			elseif challenge or endless or vip then ""
 			else tagged:GetAttribute("Map")
-		if mode == "Range" or challenge or endless or (mode == "Survival" and MapRules.isSurvival(map)) then
+		if mode == "Range" or challenge or endless or vip or (mode == "Survival" and MapRules.isSurvival(map)) then
 			local id = #queues + 1
 			tagged:SetAttribute(ATTR.PadId, id)
 			tagged:SetAttribute(ATTR.Parties, "")
 			table.insert(queues, {
-				mode = (if challenge or endless then "Survival" else mode) :: Types.MatchMode,
+				mode = (if challenge or endless or vip then "Survival" else mode) :: Types.MatchMode,
 				challenge = mode == "Challenge",
 				endless = mode == "Endless",
+				vip = mode == "Vip",
 				map = map :: string,
 				pad = tagged,
 				id = id,
@@ -458,7 +598,11 @@ function QueueService.start()
 			QueueService.sendTutorial(player)
 		end
 	end)
+	RemoteService.listen("RequestAcceptInvite", {}, accept)
 	Players.PlayerRemoving:Connect(function(player)
+		invites[player] = nil
+		invitedAt[player] = nil
+		arriving[player] = nil
 		handedOff[player] = nil
 		teleporting[player] = nil
 		onPad[player] = nil

@@ -12,7 +12,8 @@
 -- affordable now); kiosks in the lobby open them too (`open`). Each menu covers the screen behind it (Ui.backdrop), the tiles and the top right bar
 -- included. Opening a badged tile tells the server (RequestMarkSeen), which clears its badge.
 -- Reads the player attributes AccountRules.ATTR, BadgeRules.ATTR, UnlockRules.ATTR, AchievementRules.ATTR and
--- DailyRules.ATTR. It steps aside while the party card shows (`setHidden`). One menu at a time: the loadout menu closes these and they close it.
+-- DailyRules.ATTR. It steps aside while the party card shows (`setHidden`). Two menus have no tile: the daily
+-- box's (BoxMenu, `openBox`, from a chest) and the DJ booth's (DjMenu, `openDj`). One menu at a time: the loadout menu closes these and they close it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -25,6 +26,8 @@ local AchievementRules = require(ReplicatedStorage.Shared.AchievementRules)
 local AdAvailability = require(ReplicatedStorage.Shared.AdAvailability)
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local BoostRules = require(ReplicatedStorage.Shared.BoostRules)
+local BoxMenu = require(script.Parent.BoxMenu)
+local DjMenu = require(script.Parent.DjMenu)
 local CosmeticMenu = require(script.Parent.CosmeticMenu)
 local BadgeRules = require(ReplicatedStorage.Shared.BadgeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -97,6 +100,7 @@ local hide: (boolean) -> () = function() end
 local openMenu: (string) -> () = function() end
 local shopTab: (string) -> () = function(_tab: string) end
 local shopEmote: (string) -> () = function(_id: string) end
+local boxOf: (string) -> () = function(_box: string) end
 local anyMenuOpen: () -> boolean = function()
 	return false
 end
@@ -435,6 +439,9 @@ function LobbyHud.start()
 	local pass = TumblePassMenu.new(menuGui)
 	local statsMenu = StatsMenu.new(menuGui)
 	local rewards = RewardsPanel.new(menuGui)
+	local boxMenu = BoxMenu.new(menuGui)
+	boxOf = boxMenu.setBox :: any
+	local djMenu = DjMenu.new(menuGui)
 	-- Each menu by tile name, and what to do when it opens.
 	local menus: { [string]: { frame: Frame, opened: (() -> ())? } } = {
 		Track = { frame = menu },
@@ -445,6 +452,8 @@ function LobbyHud.start()
 		Pass = { frame = pass.menu, opened = pass.opened },
 		Stats = { frame = statsMenu.menu, opened = statsMenu.opened },
 		Rewards = { frame = rewards.menu, opened = rewards.opened },
+		Box = { frame = boxMenu.menu, opened = boxMenu.opened },
+		Dj = { frame = djMenu.menu, opened = djMenu.opened },
 	}
 	for _, entry in menus do
 		Ui.backdrop(entry.frame)
@@ -513,6 +522,8 @@ function LobbyHud.start()
 			pass.close,
 			statsMenu.close,
 			rewards.close,
+			boxMenu.close,
+			djMenu.close,
 		}
 	do
 		button.Activated:Connect(function()
@@ -619,6 +630,17 @@ end
 function LobbyHud.openEmote(id: string)
 	openMenu("Shop")
 	shopEmote(id)
+end
+
+-- Opens the daily box menu at box `box` ("Free" or "Vip"; a chest, DailyChest).
+function LobbyHud.openBox(box: string)
+	boxOf(box)
+	openMenu("Box")
+end
+
+-- Opens the DJ booth's menu (DjBooth).
+function LobbyHud.openDj()
+	openMenu("Dj")
 end
 
 -- True while one of the lobby's menus (or the loadout menu) is open.

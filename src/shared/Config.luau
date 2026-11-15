@@ -30,6 +30,9 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestBuyCrate = { perSecond = 1, burst = 2 },
 	RequestPlaytimeActive = { perSecond = 0.2, burst = 3 },
 	RequestClaimPlaytime = { perSecond = 1, burst = 3 },
+	RequestOpenBox = { perSecond = 1, burst = 3 },
+	RequestDj = { perSecond = 1, burst = 2 },
+	RequestAcceptInvite = { perSecond = 1, burst = 2 },
 	RequestWithdrawStock = { perSecond = 3, burst = 5 },
 	RequestDepositStock = { perSecond = 3, burst = 5 },
 	RequestPickPerk = { perSecond = 2, burst = 3 },
@@ -4116,6 +4119,42 @@ Config.COSMETICS = table.freeze((function()
 			particle = "Sparkle",
 			core = { color = Color3.fromRGB(255, 245, 215), material = Enum.Material.Neon },
 		},
+		-- The daily box's (Config.DAILY_BOX.set, user 2026-11-15): box-only, finished piece by piece (`box` pieces).
+		-- Clockwork: polished brass and copper, teal glass glowing, a puff of steam. Looks provisional.
+		ClockworkConfetti = {
+			name = "Clockwork Confetti",
+			kind = "Confetti",
+			box = 5,
+			glow = true,
+			particle = "Steam",
+			colors = {
+				Color3.fromRGB(230, 190, 70),
+				Color3.fromRGB(200, 120, 60),
+				Color3.fromRGB(60, 210, 190),
+				Color3.fromRGB(245, 235, 210),
+			},
+		},
+		ClockworkCore = {
+			name = "Clockwork Core",
+			kind = "CoreSkin",
+			box = 8,
+			particle = "Steam",
+			core = { color = Color3.fromRGB(70, 225, 200), material = Enum.Material.Neon },
+		},
+		ClockworkFlail = {
+			name = "Clockwork Flail",
+			kind = "WeaponSkin",
+			form = "Flail",
+			box = 12,
+			particle = "Steam",
+			main = Color3.fromRGB(200, 120, 60),
+			mainMaterial = Enum.Material.Metal,
+			swaps = {
+				{ from = TRIM.brass, to = Color3.fromRGB(70, 225, 200), material = Enum.Material.Neon },
+				{ from = TRIM.steel, to = Color3.fromRGB(230, 190, 70), material = Enum.Material.Metal },
+				{ from = TRIM.wood, to = Color3.fromRGB(110, 70, 45) },
+			} :: { Types.ColorSwap },
+		},
 	}
 	local function addSkins(form: string, stats: { displayName: string }, kind: Types.CosmeticKind)
 		for _, skin in Config.MASTERY_SKINS do
@@ -4668,7 +4707,7 @@ end)())
 -- team's defenses (OfferService). RegenTonic: REGEN_TONIC regen for the run. AutoRepair: AUTO_REPAIR for the buyer's
 -- run, repairing at once too (OfferService, ShopService). XpBoost / PartyXpBoost: XP_BOOST for the buyer / every
 -- player in the server (Common.XpBoosts). AdXpRun: a rewarded ad's reward in the lobby, AD_XP_RUN on the next run.
--- UnlockSmall / UnlockMedium / UnlockLarge: Robux unlocks (ROBUX_UNLOCK), a locked form for good, picked just
+-- AdDailyBox: a rewarded ad's reward in the lobby, a second daily box roll (Common.DailyBox). UnlockSmall / UnlockMedium / UnlockLarge: Robux unlocks (ROBUX_UNLOCK), a locked form for good, picked just
 -- before the prompt (Common.RobuxUnlocks): from the loadout menu, a stall or the end screen's Keep It.
 -- StarterPack: once per player, STARTER_PACK (Common.StarterPack), its picks saved just before the prompt.
 -- SupplySmall / SupplyMedium / SupplyLarge: a SUPPLY_CRATES crate's goods into the saved stock (Common.Stock).
@@ -4686,6 +4725,7 @@ Config.PRODUCTS = table.freeze((function()
 		XpBoost = { id = 0, name = "XP Boost" },
 		PartyXpBoost = { id = 0, name = "Party XP Boost" },
 		AdXpRun = { id = 0, name = "Double XP Run" },
+		AdDailyBox = { id = 0, name = "Daily Box Roll" },
 		UnlockSmall = { id = 0, name = "Unlock" },
 		UnlockMedium = { id = 0, name = "Unlock" },
 		UnlockLarge = { id = 0, name = "Unlock" },
@@ -4798,6 +4838,51 @@ Config.PLAYTIME = table.freeze({
 	ladder: { { goods: { [string]: number }, boost: number } },
 	repeats: { boost: number, potions: number, enduring: number },
 }
+-- The daily box (user 2026-11-15; DailyBoxRules, Common.DailyBox): each UTC day everyone opens the free box (the hub's
+-- chest), VIPs a second roll from the VIP chest in their lounge, and others, once Roblox serves them rewarded ads,
+-- a second roll from an ad (AdDailyBox). A roll pays one reward, picked by `weight` from `rolls`: a potion into the
+-- stock (an Enduring one with chance `enduring`), a kit (or Auto Repair), `xpBoost` seconds of the XP Boost, a
+-- piece of the next box-only cosmetic (`set`, in order: `box` pieces finish each; once all are finished the piece
+-- roll drops out) or Cogs from `cogs.min` to `cogs.max` in steps of `cogs.step` (only a little: they pile up). The
+-- odds are shown at the chest. Provisional.
+Config.DAILY_BOX = table.freeze({
+	rolls = table.freeze({
+		table.freeze({ kind = "Potion", weight = 45 }),
+		table.freeze({ kind = "Kit", weight = 20 }),
+		table.freeze({ kind = "XpBoost", weight = 15 }),
+		table.freeze({ kind = "Piece", weight = 12 }),
+		table.freeze({ kind = "Cogs", weight = 8 }),
+	}),
+	enduring = 0.1,
+	xpBoost = 900,
+	cogs = table.freeze({ min = 50, max = 150, step = 10 }),
+	set = table.freeze({ "ClockworkConfetti", "ClockworkCore", "ClockworkFlail" }),
+}) :: {
+	rolls: { { kind: string, weight: number } },
+	enduring: number,
+	xpBoost: number,
+	cogs: { min: number, max: number, step: number },
+	set: { string },
+}
+-- The VIP lounge's DJ booth (user 2026-11-11; the lobby's DjService): a VIP picks the lobby's music for everyone
+-- from `tracks` (Config.MUSIC keys; the first is the lobby's own), at most once every `cooldown` seconds per server.
+-- The pick stays until another VIP changes it. Placeholder tracks from the Creator Store's free licensed library (where the real music comes from is decided
+-- with the layered music task, ROADMAP M9).
+Config.DJ = table.freeze({
+	cooldown = 20,
+	tracks = table.freeze({
+		table.freeze({ music = "LobbyMusic", name = "House Lo-fi" }),
+		table.freeze({ music = "DjJig", name = "Tinker's Jig" }),
+		table.freeze({ music = "DjJazz", name = "Cozy Jazz" }),
+		table.freeze({ music = "DjSurf", name = "Sunshine Pop" }),
+		table.freeze({ music = "DjRock", name = "Rock 'n' Roll" }),
+	}),
+})
+-- The VIP pad (user 2026-11-11; QueueService, PartyRules): in the VIP lounge, one pad holding every mode (each map,
+-- Endless, the Weekly Challenge; the VIP leader picks), whose VIP leader may invite anyone in the lobby: the invite
+-- lasts `inviteFor` seconds, a player can be invited by the same leader again after `reinvite` seconds, and taking
+-- it moves them onto the pad into the party.
+Config.VIP_PAD = table.freeze({ inviteFor = 30, reinvite = 20 })
 -- End screen: Keep It offers this many locked forms used this run, most used first (one row fits a phone).
 Config.KEEP_IT_SHOWN = 1
 -- Robux unlocks (user 2026-11-14, DESIGN: Monetization, Plan): 3 products by a locked form's base `price` (UnlockRules
@@ -4871,6 +4956,11 @@ Config.MUSIC = {
 	FogAmbience = { id = "9112832297", volume = 0.35 }, -- distant birds in heavy air
 	NightAmbience = { id = "9112764573", volume = 0.3 }, -- crickets
 	EveningAmbience = { id = "9112777807", volume = 0.35 }, -- wind through vines, light insects: dusk and autumn
+	-- The DJ booth's picks (Config.DJ): the combat tune, then free Creator Store tracks (placeholders).
+	DjJig = { id = "126576815637679", volume = 0.28 },
+	DjJazz = { id = "98416927117732", volume = 0.3 }, -- Cozy Jazz Lounge (DistroKid)
+	DjSurf = { id = "1839966862", volume = 0.3 }, -- Animal House 60 (APM Music)
+	DjRock = { id = "1839978627", volume = 0.3 }, -- Old Shoes (a 60) (APM Music)
 } :: { [string]: { id: string, volume: number } }
 -- Seconds a track takes to fade fully in or out.
 Config.MUSIC_FADE = 2.5

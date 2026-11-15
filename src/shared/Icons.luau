@@ -29,6 +29,9 @@ export type Kind =
 	| "Dare"
 	| "Gift"
 	| "Chest"
+	| "DailyBox"
+	| "Music"
+	| "Piece"
 	| "Lock"
 	| "Medal"
 	| "Palette"
@@ -542,6 +545,42 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			s(0.5, 0.58, 0.16, 0.2, COLOR.Coin, 0.2),
 			circle(0.5, 0.6, 0.06, COLOR.Ink),
 		},
+	},
+	-- A wooden chest, its lid tipped open on a gold glow, two sparkles over it (the daily box).
+	DailyBox = {
+		filled = {
+			s(0.5, 0.36, 0.86, 0.22, PLANK, 0.35, -8),
+			s(0.5, 0.7, 0.86, 0.4, PLANK, 0.12),
+			s(0.5, 0.49, 0.72, 0.08, COLOR.Coin, 0.5),
+			circle(0.22, 0.14, 0.12, COLOR.Coin),
+			circle(0.78, 0.12, 0.1, COLOR.Coin),
+		},
+		details = {
+			s(0.26, 0.7, 0.08, 0.4, COLOR.BrassDark),
+			s(0.74, 0.7, 0.08, 0.4, COLOR.BrassDark),
+			s(0.5, 0.62, 0.16, 0.2, COLOR.Coin, 0.2),
+			circle(0.5, 0.64, 0.06, COLOR.Ink),
+		},
+	},
+	-- Two gold quavers joined by a beam (music: the DJ booth).
+	Music = {
+		filled = {
+			circle(0.32, 0.76, 0.3, COLOR.Coin),
+			circle(0.74, 0.68, 0.3, COLOR.Coin),
+			s(0.44, 0.46, 0.08, 0.6, COLOR.Coin),
+			s(0.86, 0.38, 0.08, 0.6, COLOR.Coin),
+			s(0.65, 0.16, 0.5, 0.12, COLOR.Coin, nil, -10),
+		},
+		details = { circle(0.27, 0.72, 0.08, Color3.fromRGB(255, 240, 170)) },
+	},
+	-- A teal puzzle piece (a piece of a box-only cosmetic).
+	Piece = {
+		filled = {
+			s(0.44, 0.58, 0.6, 0.6, COLOR.Core, 0.15),
+			circle(0.44, 0.24, 0.26, COLOR.Core),
+			circle(0.78, 0.58, 0.26, COLOR.Core),
+		},
+		details = { s(0.34, 0.48, 0.16, 0.16, Color3.fromRGB(200, 250, 255), 0.4) },
 	},
 	-- A brass padlock (unlocks).
 	Lock = {
