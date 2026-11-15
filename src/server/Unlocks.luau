@@ -1,8 +1,10 @@
 --!strict
 -- Each player's unlocked forms (UnlockRules) from their profile (Profiles, `unlocks`): mirrored to clients in the
 -- player attribute UnlockRules.ATTR.Unlocks when the profile loads. In the lobby (`start(true)`) RequestUnlockForm
--- buys one with Cogs (AccountLevel.spendCogs); it joins the player's starter pool (LoadoutRules.pool) for good, and
--- counts toward achievements (Achievements.check). `grant` adds one without Cogs (Keep It,
+-- buys one with Cogs (AccountLevel.spendCogs) at its best discount (UnlockRules.price: first buy or today's deals);
+-- it joins the player's starter pool (LoadoutRules.pool) for good, and counts toward achievements
+-- (Achievements.check). A form that is one of today's deals when it becomes owned is saved as taken (profile
+-- `deals`, mirrored in UnlockRules.ATTR.Deals), so the day's deals stay put. `grant` adds one without Cogs (Keep It,
 -- Common.KeepIt). A new trap goes into a free slot of the saved loadout (Common.SavedLoadout) and `onGranted`
 -- listeners (each place's LoadoutService) put it in the live one.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,8 +30,25 @@ function Unlocks.onGranted(callback: Listener)
 	table.insert(listeners, callback)
 end
 
--- Records `id` as owned in `data` and tells everyone.
+-- The forms `data` bought on today's deals (none from another day).
+local function takenToday(data: ProfileSchema.Data, day: number): { string }
+	return if data.deals.day == day then data.deals.taken else {}
+end
+
+-- Today's deal forms for `player`.
+local function dealsOf(player: Player, data: ProfileSchema.Data): { string }
+	local day = UnlockRules.day(os.time())
+	return UnlockRules.deals(player.UserId, day, data.unlocks, takenToday(data, day))
+end
+
+-- Records `id` as owned in `data` (taken, when it's one of today's deals) and tells everyone.
 local function own(player: Player, data: ProfileSchema.Data, id: string)
+	local day = UnlockRules.day(os.time())
+	if table.find(dealsOf(player, data), id) then
+		local taken = table.clone(takenToday(data, day))
+		table.insert(taken, id)
+		data.deals = { day = day, taken = taken }
+	end
 	table.insert(data.unlocks, id)
 	SavedLoadout.equipNew(data, id)
 	local open = LoadoutRules.openSlots(player:GetAttributes())
@@ -41,6 +60,7 @@ end
 local function mirror(player: Player, data: ProfileSchema.Data)
 	player:SetAttribute(UnlockRules.ATTR.Unlocks, UnlockRules.encode(data.unlocks))
 	player:SetAttribute(UnlockRules.ATTR.Bought, data.bought)
+	player:SetAttribute(UnlockRules.ATTR.Deals, UnlockRules.encodeTaken(data.deals.day, data.deals.taken))
 end
 
 -- `player`'s unlocked forms (a copy), or nil while their profile isn't loaded.
@@ -72,10 +92,11 @@ end
 -- Unlocks `id` for `player`, paying its Cog price. Returns true when it did.
 function Unlocks.unlock(player: Player, id: string): boolean
 	local data = Profiles.get(player)
-	if not data or UnlockRules.problem(id, data.unlocks, data.cogs, data.bought) then
+	local deals = data and dealsOf(player, data)
+	if not data or UnlockRules.problem(id, data.unlocks, data.cogs, data.bought, deals) then
 		return false
 	end
-	if not AccountLevel.spendCogs(player, UnlockRules.price(id, data.bought, data.unlocks), `Unlock:{id}`) then
+	if not AccountLevel.spendCogs(player, UnlockRules.price(id, data.bought, data.unlocks, deals), `Unlock:{id}`) then
 		return false
 	end
 	own(player, data, id)

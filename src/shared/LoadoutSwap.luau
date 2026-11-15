@@ -1,11 +1,13 @@
 --!strict
 -- Client only, used by both places: the grid that swaps a loadout (phone-first), shown by the lobby's Loadout menu
 -- (LoadoutMenu) and the shop's Loadout tab (match ShopMenu), over their loadout bar (LoadoutBar). Its top row holds
--- two subtabs, TRAPS and WEAPONS, and a line saying what to do; under it the subtab's forms as square pictures
+-- the subtabs, TRAPS, WEAPONS and, where forms can be unlocked (`Options.onLocked`, `sellsUnlocks`), DEALS (a clock: today's deals,
+-- UnlockRules.deals, gold while one is still to buy; its line counts down to the next ones), and a line saying what
+-- to do; under it the subtab's forms as square pictures
 -- (FormTile) over their names in a list that scrolls, with a "more" hint while there is more below. The player's
 -- pool (starter forms plus their unlocks, UnlockRules.ATTR.Unlocks) comes first, a form already in a slot badged
 -- with that slot's number; then the locked forms, greyed out under a lock with their Cog price (UnlockRules.price),
--- cheapest first.
+-- cheapest first, tagged with their best discount (UnlockRules.discount: a first buy or today's deal).
 -- A form's details (IconTips: what it does, where it is or what it costs) show while the mouse rests on it, while a
 -- finger holds it, and on a tap; a tap never assigns by itself. Assigning: drag a form onto a slot of the bar (a
 -- mouse drags at once, a finger after holding it still), or tap a slot (it is picked: rimmed, the subtab follows its
@@ -25,6 +27,7 @@ local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
 local FormTile = require(script.Parent.FormTile)
 local IconTips = require(script.Parent.IconTips)
+local Icons = require(script.Parent.Icons)
 local LoadoutBar = require(script.Parent.LoadoutBar)
 local LoadoutRules = require(script.Parent.LoadoutRules)
 local Remotes = require(script.Parent.Remotes)
@@ -42,13 +45,15 @@ export type Options = {
 	sandbox: boolean?,
 	-- A locked form was tapped (nil: its details show, saying to unlock it in the lobby).
 	onLocked: ((id: string) -> ())?,
+	-- Whether forms can be unlocked here now, so DEALS shows (nil: wherever `onLocked` is given).
+	sellsUnlocks: (() -> boolean)?,
 	-- A tap was refused (a toast says why), for a sound.
 	onDenied: (() -> ())?,
 	-- A change was refused for coins.
 	onTooPoor: (() -> ())?,
 }
 
-export type Kind = "Traps" | "Weapons"
+export type Kind = "Traps" | "Weapons" | "Deals"
 
 export type Swap = {
 	-- Places the subtab row and grid at `x`, `y` in the owner, `width` by `height` panel pixels.
@@ -90,7 +95,9 @@ local HOLD = 0.3
 local HOLD_SLOP = 6
 local HOLD_POP = 1.12
 
-local KINDS: { Kind } = { "Traps" :: Kind, "Weapons" :: Kind }
+local KINDS: { Kind } = { "Traps" :: Kind, "Weapons" :: Kind, "Deals" :: Kind }
+-- The clock on the DEALS subtab.
+local DEAL_ICON = 22
 
 local LoadoutSwap = {}
 
@@ -136,6 +143,8 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	-- The subtab shown, the slot picked by a tap (nil: none) and how far the grid's laid out.
 	local kind: Kind = "Traps"
 	local picked: number? = nil
+	-- The day the grid's deals are laid out for.
+	local dealDay = -1
 	local width, height, content = 0, 0, 0
 	local nudged = false
 	local layout: () -> ()
@@ -167,8 +176,16 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	local function staged(): { [string]: number }
 		return TutorialRules.staged(player:GetAttributes())
 	end
+	-- Today's deals (none where nothing can be unlocked, in the sandbox or cheat mode, or in the tutorial's lesson).
+	local function deals(): { string }
+		local sells = options.sellsUnlocks
+		if not options.onLocked or (sells and not sells()) or every() or next(staged()) ~= nil then
+			return {}
+		end
+		return UnlockRules.dealsOf(player.UserId, player:GetAttributes(), os.time())
+	end
 	local function priceOf(id: string): number
-		return staged()[id] or UnlockRules.price(id, bought(), unlocks())
+		return staged()[id] or UnlockRules.price(id, bought(), unlocks(), deals())
 	end
 	local function owned(id: string): boolean
 		local weapons, traps = LoadoutRules.pool(every(), unlocks())
@@ -436,6 +453,15 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 
 	for _, which in KINDS do
 		local button = Ui.button(owner, `{which}Kind`, string.upper(which))
+		if which == "Deals" then
+			-- The clock left of the word: padding shifts the text, the icon sits back in the gap.
+			local padding = Instance.new("UIPadding")
+			padding.PaddingLeft = UDim.new(0, DEAL_ICON + 4)
+			padding.Parent = button
+			local clock = Icons.make(button, "Clock", DEAL_ICON)
+			clock.AnchorPoint = Vector2.new(0, 0.5)
+			clock.Position = UDim2.new(0, -DEAL_ICON - 2, 0.5, 0)
+		end
 		button.Activated:Connect(function()
 			if picked ~= nil and kindOf(picked) ~= which then
 				picked = nil
@@ -448,6 +474,15 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	-- The forms the subtab shows, in order: the pool, then the locked ones (cheapest first; none in the sandbox),
 	-- and which are locked.
 	local function shownForms(): ({ string }, { [string]: boolean })
+		if kind == "Deals" then
+			-- Today's deals, weapon first; a bought one stays, owned, until tomorrow.
+			local shown = deals()
+			local locked: { [string]: boolean } = {}
+			for _, id in shown do
+				locked[id] = not owned(id)
+			end
+			return shown, locked
+		end
 		local weapons, traps = LoadoutRules.pool(every(), unlocks())
 		local pool: { string } = if kind == "Weapons" then weapons else traps
 		local all: { string } = if kind == "Weapons" then LoadoutRules.SANDBOX_WEAPONS else LoadoutRules.SANDBOX_TRAPS
@@ -516,7 +551,12 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	end
 	player:GetAttributeChangedSignal(UnlockRules.ATTR.Unlocks):Connect(layout)
 	player:GetAttributeChangedSignal(UnlockRules.ATTR.Bought):Connect(layout)
+	player:GetAttributeChangedSignal(UnlockRules.ATTR.Deals):Connect(layout)
 	player:GetAttributeChangedSignal(TutorialRules.ATTR.Locked):Connect(layout)
+
+	local function dealsShown(): boolean
+		return #deals() > 0
+	end
 
 	local function onSlot(slot: number)
 		if slot ~= WEAPON and slot > openSlots() then
@@ -530,13 +570,13 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	end
 
 	local function place(x: number, y: number, w: number, h: number)
-		local tabWidth = math.min(TAB_WIDTH, (w - 2 * Ui.PAD - Ui.GAP) / 3)
+		local tabWidth = math.min(TAB_WIDTH, (w - 2 * Ui.PAD - 2 * Ui.GAP) / 4)
 		for index, which in KINDS do
 			local button = kindButtons[which]
 			button.Position = UDim2.fromOffset(x + Ui.PAD + (index - 1) * (tabWidth + Ui.GAP), y)
 			button.Size = UDim2.fromOffset(tabWidth, ROW_HEIGHT)
 		end
-		local hintX = Ui.PAD + 2 * (tabWidth + Ui.GAP) + Ui.GAP
+		local hintX = Ui.PAD + #KINDS * (tabWidth + Ui.GAP) + Ui.GAP
 		hint.Position = UDim2.fromOffset(x + hintX, y)
 		hint.Size = UDim2.fromOffset(w - hintX - Ui.PAD, ROW_HEIGHT)
 		local listY = y + ROW_HEIGHT + Ui.GAP
@@ -554,6 +594,10 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	-- What to do now, by the pick, a drag and the input.
 	local function hintText(): string
 		local noun = if kind == "Weapons" then "weapon" else "trap"
+		if kind == "Deals" and not ghost and picked == nil then
+			local left = UnlockRules.dealSecondsLeft(os.time())
+			return `New deals in {left // 3600}h {left % 3600 // 60}m`
+		end
 		if ghost then
 			return if WeaponRules.toWeapon(pressId) then "Drop it on the W slot" else "Drop it on a slot"
 		elseif picked == WEAPON then
@@ -571,6 +615,16 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		if picked ~= nil and picked ~= WEAPON and picked > open then
 			picked = nil
 		end
+		-- A new day's deals, or none here any more.
+		local today = UnlockRules.day(os.time())
+		if today ~= dealDay then
+			dealDay = today
+			layout()
+		end
+		local hasDeals = dealsShown()
+		if kind == "Deals" and not hasDeals then
+			showKind("Traps")
+		end
 		local shownList = list.Visible and list.AbsoluteWindowSize.Y > 0
 		more.Visible = shownList and list.CanvasPosition.Y < list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y - 2
 		local cost = options.swapCost()
@@ -586,17 +640,17 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 					locked = true,
 					level = false,
 					price = { icon = "Cog", text = tostring(priceOf(id)) },
-					mark = if not staged()[id] and UnlockRules.isFirstBuy(id, unlocks()) then UnlockRules.TAG else nil,
+					mark = if staged()[id] then nil else select(2, UnlockRules.discount(id, unlocks(), deals())),
 				})
 				entry.name.TextTransparency = 0.45
 				continue
 			end
-			local slot: number? = if kind == "Weapons"
+			local slot: number? = if WeaponRules.toWeapon(id)
 				then (if id == weapon then WEAPON else nil)
 				else LoadoutRules.slotOf(slots, id :: Types.DefenseId)
 			local here = slot ~= nil and slot == picked
 			-- A trade between two slots is free; anything else pays the swap cost.
-			local free = here or (slot ~= nil and kind == "Traps")
+			local free = here or (slot ~= nil and slot ~= WEAPON)
 			entry.tile.set(id, {
 				key = if slot == WEAPON then "W" elseif slot then tostring(slot) else nil,
 				rimmed = here or (ghost ~= nil and pressId == id),
@@ -605,9 +659,18 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 			entry.name.TextTransparency = 0
 			entry.name.TextColor3 = if here then COLOR.Coin else COLOR.Cream
 		end
+		-- DEALS shows only where there are any; gold while one is still to buy.
+		local toBuy = false
+		for _, id in deals() do
+			toBuy = toBuy or not owned(id)
+		end
 		for which, button in kindButtons do
 			Ui.paint(button, if which == kind then COLOR.Blue else nil)
 			Ui.highlight(button, which == kind)
+			if which == "Deals" then
+				button.Visible = list.Visible and hasDeals
+				button.TextColor3 = if toBuy and kind ~= "Deals" then COLOR.Coin else COLOR.Cream
+			end
 		end
 		hint.Text = hintText()
 
@@ -658,8 +721,8 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	local function setVisible(visible: boolean)
 		list.Visible = visible
 		hint.Visible = visible
-		for _, button in kindButtons do
-			button.Visible = visible
+		for which, button in kindButtons do
+			button.Visible = visible and (which ~= "Deals" or dealsShown())
 		end
 		if not visible then
 			reset()

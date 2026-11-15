@@ -3,8 +3,9 @@
 -- always in the loadout) is locked until the player buys it with Cogs (the lobby's unlock viewer, or a trap at a
 -- match's shop stall: ShopService); then it joins their starter pool (LoadoutRules.pool) for good. Prices scale with
 -- the Cog unlocks only. A locked form still turns up in the shop, as a preview for that
--- run only. Pure logic, testable through MCP. The server (Common.Unlocks) mirrors a player's unlocks in the player
--- attributes ATTR.Unlocks and ATTR.Bought.
+-- run only. Daily deals (Config.DEAL, `deals`): each UTC day 2 forms a player doesn't own sell cheaper. Pure logic,
+-- testable through MCP. The server (Common.Unlocks) mirrors a player's unlocks in the player attributes ATTR.Unlocks,
+-- ATTR.Bought and ATTR.Deals.
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
 local WeaponRules = require(script.Parent.WeaponRules)
@@ -18,7 +19,11 @@ UnlockRules.ATTR = table.freeze({
 	Unlocks = "Unlocks",
 	-- How many of them were bought with Cogs (number).
 	Bought = "UnlocksBought",
+	-- "day:Form,Form": the deal forms bought on that UTC day (UnlockRules.day), so the day's roll stays put.
+	Deals = "DealsTaken",
 })
+
+local DAY = 86400
 
 -- The locked forms, weapons first, each list in menu order.
 local locked: { string } = {}
@@ -42,6 +47,104 @@ end
 
 -- The first-buy discount's tag on a tile, pad or button ("-50%", Config.FIRST_BUY).
 UnlockRules.TAG = `-{math.round((1 - Config.FIRST_BUY) * 100)}%`
+-- A daily deal's tag ("-30%", Config.DEAL).
+UnlockRules.DEAL_TAG = `-{math.round((1 - Config.DEAL.share) * 100)}%`
+
+-- The UTC day number of time `now` (os.time()): the deals' day.
+function UnlockRules.day(now: number): number
+	return now // DAY
+end
+
+-- Seconds from `now` until the next day's deals.
+function UnlockRules.dealSecondsLeft(now: number): number
+	return DAY - now % DAY
+end
+
+-- The locked forms of a kind (weapons or traps), in LOCKED order.
+local function lockedOf(weapons: boolean): { string }
+	local list = {}
+	for _, id in locked do
+		if (Config.WEAPONS[id] ~= nil) == weapons then
+			table.insert(list, id)
+		end
+	end
+	return list
+end
+local LOCKED_WEAPONS = lockedOf(true)
+local LOCKED_TRAPS = lockedOf(false)
+
+-- `list` shuffled by `rng` (a copy).
+local function shuffled(list: { string }, rng: Random): { string }
+	local copy = table.clone(list)
+	for i = #copy, 2, -1 do
+		local j = rng:NextInteger(1, i)
+		copy[i], copy[j] = copy[j], copy[i]
+	end
+	return copy
+end
+
+-- Day `day`'s deal forms for the player `userId` who owns `unlocks`, `taken` of which they bought on that day's deals
+-- (they still count as not owned, so buying one never rolls a new one), at most `count` (Config.DEAL.count): 1
+-- weapon and the rest traps; only traps once they own every weapon, just the weapon once they own every trap. Both
+-- lists are shuffled from the day and the user id, and each deal is the first form not owned in its list, so the
+-- same in every server and unchanged by buying other forms. Weapon first.
+function UnlockRules.deals(
+	userId: number,
+	day: number,
+	unlocks: { string },
+	taken: { string },
+	count: number?
+): { string }
+	local rng = Random.new(userId * 100003 + day)
+	local function free(list: { string }): { string }
+		local out = {}
+		for _, id in shuffled(list, rng) do
+			if not table.find(unlocks, id) or table.find(taken, id) then
+				table.insert(out, id)
+			end
+		end
+		return out
+	end
+	local weapons, traps = free(LOCKED_WEAPONS), free(LOCKED_TRAPS)
+	local wanted = count or Config.DEAL.count
+	local out = {}
+	if #weapons > 0 and wanted > 0 then
+		table.insert(out, weapons[1])
+	end
+	for i = 1, math.min(wanted - #out, #traps) do
+		table.insert(out, traps[i])
+	end
+	return out
+end
+
+function UnlockRules.encodeTaken(day: number, taken: { string }): string
+	local sorted = table.clone(taken)
+	table.sort(sorted)
+	return `{day}:{table.concat(sorted, ",")}`
+end
+
+-- The forms in an ATTR.Deals value bought on day `day` (none when it was another day).
+function UnlockRules.decodeTaken(value: unknown, day: number): { string }
+	if typeof(value) ~= "string" then
+		return {}
+	end
+	local at = string.find(value, ":", 1, true)
+	if not at or tonumber(string.sub(value, 1, at - 1)) ~= day then
+		return {}
+	end
+	return UnlockRules.decode(string.sub(value, at + 1))
+end
+
+-- The day's deal forms for the player with `userId` and player attributes `attributes` at time `now`.
+function UnlockRules.dealsOf(userId: number, attributes: { [string]: any }, now: number): { string }
+	local day = UnlockRules.day(now)
+	return UnlockRules.deals(
+		userId,
+		day,
+		UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks]),
+		UnlockRules.decodeTaken(attributes[UnlockRules.ATTR.Deals], day)
+	)
+end
 
 -- Whether locked form `id` is the first of its kind (weapon or trap) for a player with `unlocks`: they own no locked
 -- form of that kind, so it sells at the first-buy discount (Config.FIRST_BUY; user 2026-11-14).
@@ -58,16 +161,41 @@ function UnlockRules.isFirstBuy(id: string, unlocks: { string }): boolean
 	return true
 end
 
--- `id`'s price in Cogs for a player who already bought `bought` unlocks and owns `unlocks` (0 for a form that isn't
--- locked): its base times the scale, at the first-buy discount for the first of its kind.
-function UnlockRules.price(id: string, bought: number, unlocks: { string }): number
+-- The share of its price locked form `id` sells at for a player with `unlocks` and today's `deals` (UnlockRules.deals;
+-- nil: none), and its tag (nil: full price): the best of the first-buy discount and a deal, never both.
+function UnlockRules.discount(id: string, unlocks: { string }, deals: { string }?): (number, string?)
+	local share, tag = 1, nil
+	if deals and table.find(deals, id) and Config.DEAL.share < share then
+		share, tag = Config.DEAL.share, UnlockRules.DEAL_TAG
+	end
+	if UnlockRules.isFirstBuy(id, unlocks) and Config.FIRST_BUY < share then
+		share, tag = Config.FIRST_BUY, UnlockRules.TAG
+	end
+	return share, tag
+end
+
+-- What a confirm says after the price about locked form `id`'s discount (UnlockRules.discount): " (-50% first buy)",
+-- " (-30% today's deal)" or "".
+function UnlockRules.discountNote(id: string, unlocks: { string }, deals: { string }?): string
+	local _, tag = UnlockRules.discount(id, unlocks, deals)
+	if tag == UnlockRules.TAG then
+		return ` ({tag} first buy)`
+	elseif tag then
+		return ` ({tag} today's deal)`
+	end
+	return ""
+end
+
+-- `id`'s price in Cogs for a player who already bought `bought` unlocks and owns `unlocks`, with today's `deals` (0
+-- for a form that isn't locked): its base times the scale, at its best discount (UnlockRules.discount).
+function UnlockRules.price(id: string, bought: number, unlocks: { string }, deals: { string }?): number
 	if not UnlockRules.isLockable(id) then
 		return 0
 	end
 	local stats = Config.WEAPONS[id] or Config.DEFENSES[id]
 	local scales, step = Config.UNLOCK_PRICE.scales, Config.UNLOCK_PRICE.round
 	local scale = scales[math.clamp(bought + 1, 1, #scales)]
-	local share = if UnlockRules.isFirstBuy(id, unlocks) then Config.FIRST_BUY else 1
+	local share = UnlockRules.discount(id, unlocks, deals)
 	return math.floor(stats.price * scale * share / step + 0.5) * step
 end
 
@@ -76,15 +204,22 @@ function UnlockRules.has(unlocks: { string }, id: string): boolean
 	return not UnlockRules.isLockable(id) or table.find(unlocks, id) ~= nil
 end
 
--- Why the player with `unlocks` (`bought` of them with Cogs) and `cogs` can't unlock `id`, or nil when they can.
-function UnlockRules.problem(id: string, unlocks: { string }, cogs: number, bought: number): Problem?
+-- Why the player with `unlocks` (`bought` of them with Cogs), `cogs` and today's `deals` can't unlock `id`, or nil
+-- when they can.
+function UnlockRules.problem(
+	id: string,
+	unlocks: { string },
+	cogs: number,
+	bought: number,
+	deals: { string }?
+): Problem?
 	if not UnlockRules.isLockable(id) then
 		return "NotLocked"
 	end
 	if table.find(unlocks, id) then
 		return "Owned"
 	end
-	if cogs < UnlockRules.price(id, bought, unlocks) then
+	if cogs < UnlockRules.price(id, bought, unlocks, deals) then
 		return "TooPoor"
 	end
 	return nil

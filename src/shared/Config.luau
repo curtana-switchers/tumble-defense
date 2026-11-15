@@ -4473,6 +4473,11 @@ Config.MAP_PRICE = table.freeze({ Easy = 5000, Normal = 10000, Hard = 15000 }) :
 -- in each group (EmblemRules.mapPrice; the free easy map doesn't count) and the first weapon and the first trap
 -- bought with Cogs (UnlockRules.price) cost `FIRST_BUY` of their price, rounded to UNLOCK_PRICE.round.
 Config.FIRST_BUY = 0.5
+-- Daily deals (user 2026-11-14): each UTC day every player gets `count` forms they don't own at `share` of their
+-- price (UnlockRules.deals: 1 weapon and 1 trap; 2 traps once they own every weapon, just the weapon once they own
+-- every trap), rolled from the day and their user id; the ones bought that day are saved (profile `deals`) so the
+-- roll stays put. A form shows its best discount (FIRST_BUY or this); discounts never stack. Provisional.
+Config.DEAL = table.freeze({ share = 0.7, count = 2 })
 -- Holding the repair or upgrade key (or a card's button) while sweeping over defenses (BuildController). `access`:
 -- "Free" for everyone, "Off" for no one; DefenseService.holdAccess is the one place a future product or pass plugs
 -- in. `delay` seconds before a held key starts acting, `gap` between two defenses swept over, `sameGap` between two

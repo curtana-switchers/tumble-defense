@@ -15,7 +15,7 @@
 -- loadout (RequestBuyUnlock); the header shows the Cogs. Tapping a good buys it (RequestBuyGood,
 -- ShopRules.goodProblem): a potion or kit flies into the tray (BuildController's trap bar, keys 7-8), the Core
 -- Patch heals the Core at once (once a round for the team).
--- Loadout: swaps the weapon and traps (LoadoutSwap: Traps and Weapons subtabs, details on hover or tap, drag onto a
+-- Loadout: swaps the weapon and traps (LoadoutSwap: Traps, Weapons and, where the match sells unlocks, Deals subtabs, details on hover or tap, drag onto a
 -- slot or tap a slot then a form) for LoadoutRules.swapCost coins; tapping a locked trap asks to unlock it for good
 -- with Cogs (same confirm, RequestBuyUnlock; elsewhere a toast sends to the lobby), the cost on the bar's status pill; tapping a
 -- slot of the bar on the Offers tab goes there with that slot picked.
@@ -420,7 +420,17 @@ function ShopMenu.start()
 		local lessonCogs = attributes[TutorialRules.ATTR.Cogs] :: number? or 0
 		if
 			(lesson and lessonCogs < lesson)
-			or (not lesson and UnlockRules.problem(id, unlocks, cogs, bought) == "TooPoor")
+			or (
+				not lesson
+				and UnlockRules.problem(
+						id,
+						unlocks,
+						cogs,
+						bought,
+						UnlockRules.dealsOf(player.UserId, attributes, os.time())
+					)
+					== "TooPoor"
+			)
 		then
 			deny(`Not enough Cogs · need {cost}`)
 		else
@@ -433,12 +443,10 @@ function ShopMenu.start()
 	local function askUnlock(id: string, lead: string, rent: (() -> ())?)
 		local attributes = player:GetAttributes()
 		local staged = TutorialRules.staged(attributes)[id]
+		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
+		local deals = UnlockRules.dealsOf(player.UserId, attributes, os.time())
 		local cost = staged
-			or UnlockRules.price(
-				id,
-				attributes[UnlockRules.ATTR.Bought] :: number? or 0,
-				UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
-			)
+			or UnlockRules.price(id, attributes[UnlockRules.ATTR.Bought] :: number? or 0, unlocks, deals)
 		local slots = LoadoutRules.readSlots(attributes)
 		local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheating(player))
 		-- The tutorial's shop lesson puts its trap in a new slot (LoadoutService.give), replacing nothing.
@@ -452,10 +460,10 @@ function ShopMenu.start()
 		ConfirmBox.ask({
 			icon = "Cog",
 			title = ShopRules.displayName(id),
-			text = `{lead}Unlock for good: {cost} Cogs{if not staged
-					and UnlockRules.isFirstBuy(id, UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks]))
-				then ` ({UnlockRules.TAG} first buy)`
-				else ""}, ` .. (if out then `replacing {ShopRules.displayName(out)}` else "into your loadout"),
+			text = `{lead}Unlock for good: {cost} Cogs{if staged
+				then ""
+				else UnlockRules.discountNote(id, unlocks, deals)}, `
+				.. (if out then `replacing {ShopRules.displayName(out)}` else "into your loadout"),
 			action = "Unlock",
 			alt = if rent
 				then {
@@ -529,6 +537,9 @@ function ShopMenu.start()
 				else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
 		end,
 		sandbox = sandbox,
+		sellsUnlocks = function()
+			return player:GetAttribute(ShopRules.ATTR.SellsUnlocks) == true
+		end,
 		-- A locked trap or weapon: unlock it for good with Cogs, where the match sells unlocks (user 2026-11-09;
 		-- weapons since 0.7.10.2).
 		onLocked = function(id)

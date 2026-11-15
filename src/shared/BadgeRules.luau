@@ -1,7 +1,7 @@
 --!strict
 -- The lobby tiles' red badges (LobbyHud), pure logic: Track counts levels reached since the reward track was last
 -- opened, Achievements the ones earned since that menu was last opened, Daily shows "!" for a day's goals not yet
--- seen, Stats "!" for a run not yet seen, Unlocks counts the locked forms the player can afford now. What a player
+-- seen, Stats "!" for a run not yet seen, Loadout counts the locked forms the player can afford now (BadgeRules.affordable). What a player
 -- last saw is saved in the profile (`seen`, Common.Seen) and mirrored in the player attribute ATTR.Seen; their
 -- run count in ATTR.Runs. The same map keeps the lobby guide's GUIDE keys (LobbyGuide, no tile): Emblem, the
 -- tutorial emblem level last shown off (its camera shot), and Map, the open campaign maps when the player last
@@ -67,11 +67,11 @@ function BadgeRules.badge(tile: Tile, state: State, seen: { [string]: number }):
 	return state.runs > last
 end
 
--- How many locked forms a player with `unlocks` (`bought` of them with Cogs) and `cogs` can afford now.
-function BadgeRules.affordable(unlocks: { string }, cogs: number, bought: number): number
+-- How many locked forms a player with `unlocks` (`bought` of them with Cogs), `cogs` and today's `deals` can afford now.
+function BadgeRules.affordable(unlocks: { string }, cogs: number, bought: number, deals: { string }?): number
 	local count = 0
 	for _, id in UnlockRules.LOCKED do
-		if UnlockRules.problem(id, unlocks, cogs, bought) == nil then
+		if UnlockRules.problem(id, unlocks, cogs, bought, deals) == nil then
 			count += 1
 		end
 	end

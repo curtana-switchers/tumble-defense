@@ -1,6 +1,6 @@
 --!strict
 -- The hub's workshop clutter (DESIGN: Lobby, 0.5.4.5), built into the lobby model by LobbyMap: a workbench corner
--- behind the Unlocks kiosk (a half-built Spring Pad on the floor, its loose pad on the bench with a hammer and
+-- right of the spawn, where the Unlocks kiosk stood (a half-built Spring Pad on the floor, its loose pad on the bench with a hammer and
 -- gears, a barrel), a log on sawhorses with gears and a barrel behind the leaderboard, and a crate or barrel at a back corner
 -- of the Loadout, Daily and Season counters. Everything stays inside a slot's wall stretch (the gate pillars stand
 -- about 4.5 either side of its middle by the wall) or by a counter's back, under the windows' sills, clear of the
@@ -15,7 +15,7 @@ local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 local LobbyClutter = {}
 
 local WALL_FACE = 64.6 -- the rim wall's inner face on a slot's middle
-local WORKSHOP_ANGLE = 22.5 -- behind the Unlocks kiosk
+local WORKSHOP_ANGLE = 22.5 -- where the Unlocks kiosk stood (0.8.3.0)
 local LOG_ANGLE = 157.5 -- behind the leaderboard
 -- A counter's back corner: its slot, which side of the counter (+ right, seen from the centre) and what stands there.
 local COUNTER_BACKS: { { angle: number, side: number, kind: "Crate" | "Barrel" | "Stack" } } = {

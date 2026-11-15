@@ -34,7 +34,7 @@ local FRAME_SIZE = Vector3.new(2.8, 3.3, 0.15)
 local FRONT = 0.3 -- a plaque's wood front, off the wall
 
 -- Each wall stretch's two trophies, left then right seen from the room, in the order LobbyMap builds the stretches
--- (after spokes 0°, 45°, …: the first is behind the Unlocks kiosk, the last behind the Loadout stall, both in front
+-- (after spokes 0°, 45°, …: the first is behind the workshop corner, the last behind the Loadout stall, both in front
 -- of the spawn).
 -- A trophy: a boss kind (SiegeTroll, GoblinWarchief, SiegeEngine), a Core skin (CORES) or Cup, Swords, Medal.
 type Trophy = string

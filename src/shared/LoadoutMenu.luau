@@ -7,12 +7,15 @@
 -- a change costs (`Options.swapCost`); the server checks everything again. With `Options.presets` (the lobby) the
 -- header row holds the Loadout Presets pass's row in place of the cost line: Save, then a preset's number, saves the
 -- loadout there; a number alone loads it (rimmed while it's the loadout worn). Without the pass any of them shows
--- the pass's purchase prompt (RequestBuyPass).
+-- the pass's purchase prompt (RequestBuyPass). With `Options.cogs` (the lobby, where locked forms are unlocked in
+-- place) the player's Cogs show at the row's left.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local AccountRules = require(script.Parent.AccountRules)
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
+local Icons = require(script.Parent.Icons)
 local LoadoutBar = require(script.Parent.LoadoutBar)
 local LoadoutSwap = require(script.Parent.LoadoutSwap)
 local PresetRules = require(script.Parent.PresetRules)
@@ -30,9 +33,11 @@ export type Options = {
 	sandbox: boolean?,
 	-- The Loadout Presets row in the header (the lobby).
 	presets: boolean?,
+	-- The player's Cogs at the header row's left (the lobby).
+	cogs: boolean?,
 	-- The Close button was clicked.
 	onClose: () -> (),
-	-- A locked form was tapped (the lobby opens Unlocks on it; nil: a toast says to unlock it in the lobby).
+	-- A locked form was tapped (the lobby asks to unlock it; nil: its details say to unlock it in the lobby).
 	onLocked: ((id: string) -> ())?,
 	-- A tap was refused (a toast says why), for a sound.
 	onDenied: (() -> ())?,
@@ -75,6 +80,15 @@ function LoadoutMenu.start(options: Options)
 	local costLabel = Ui.label(panel, "Cost")
 	costLabel.Position = UDim2.fromOffset(Ui.PAD + 4, Ui.TAB_Y)
 	costLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+	local cogsTag: Icons.Tag? = nil
+	if options.cogs then
+		local tag = Icons.tag(panel, "Cogs", "Heading")
+		tag.frame.AnchorPoint = Vector2.new(0, 0.5)
+		tag.frame.Position = UDim2.fromOffset(Ui.PAD + 4, Ui.TAB_Y + Ui.TOUCH / 2)
+		tag.label.TextColor3 = COLOR.Brass
+		cogsTag = tag
+	end
 
 	local swap: LoadoutSwap.Swap
 	local bar = LoadoutBar.new(panel, function(slot)
@@ -223,6 +237,10 @@ function LoadoutMenu.start(options: Options)
 		local coins = player:GetAttribute(BuildRules.ATTR.Coins) :: number? or 0
 		costLabel.Text = if cost == 0 then options.freeHint else `Each swap costs {cost} · you have {coins}`
 		costLabel.TextColor3 = if cost == 0 then COLOR.Cream else COLOR.Coin
+		if cogsTag then
+			local cogs = player:GetAttribute(AccountRules.ATTR.Cogs)
+			cogsTag.set("Cog", tostring(if type(cogs) == "number" then cogs else 0))
+		end
 		local state = swap.update()
 		bar.update(state)
 		updatePresets(state)

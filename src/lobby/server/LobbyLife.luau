@@ -62,12 +62,12 @@ LobbyLife.STAND = 1.03 -- the body's middle over the floor, in radii (the feet's
 type Walk = SweeperRules.Path & { job: Job, kind: string }
 local RADIUS = 26
 local PATHS: { Walk } = {
-	{ radius = RADIUS, from = -38, to = 38, job = "Sweep" :: Job, kind = "Normal" }, -- in front of the spawn, past the Loadout and Unlocks counters
+	{ radius = RADIUS, from = -38, to = 38, job = "Sweep" :: Job, kind = "Normal" }, -- in front of the spawn, past the Loadout counter
 	{ radius = RADIUS, from = 96, to = 138, job = "Sweep" :: Job, kind = "Normal" }, -- by the dome climb
 	{ radius = RADIUS, from = 182, to = 264, job = "Sweep" :: Job, kind = "Normal" }, -- behind the spawn, past the Daily and Season counters
 	{ radius = 52, from = 58, to = 77, job = "Carry" :: Job, kind = "Fat" }, -- the slot by the Map3 gate
 	{ radius = 52, from = 283, to = 302, job = "Serve" :: Job, kind = "Normal" }, -- the slot by the Map1 gate
-	{ radius = 34, from = 52, to = 86, job = "Dust" :: Job, kind = "Tiny" }, -- between the Unlocks counter and the dome climb
+	{ radius = 34, from = 52, to = 86, job = "Dust" :: Job, kind = "Tiny" }, -- between the workshop corner and the dome climb
 	{ radius = 34, from = 272, to = 306, job = "Serve" :: Job, kind = "Normal" }, -- between the Season and Loadout counters
 	{ radius = 17, from = 130, to = 230, job = "Dust" :: Job, kind = "Tiny" }, -- round the back of the spawn
 	{ radius = 33, from = 177, to = 193, job = "Serve" :: Job, kind = "Normal" }, -- between the campfire and the Daily counter

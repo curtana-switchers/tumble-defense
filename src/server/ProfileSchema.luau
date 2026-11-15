@@ -39,6 +39,8 @@ export type Data = {
 	-- `bought` counts the Cog ones (their price scale).
 	unlocks: { string },
 	bought: number,
+	-- The daily deal forms bought on UTC day `day` (UnlockRules.deals), so that day's roll stays put.
+	deals: { day: number, taken: { string } },
 	-- Today's daily goals (Common.DailyGoals, DailyRules): the UTC day they're for, the goal ids dealt that day (nil
 	-- until dealt), each one's progress by id, and the helper bonuses paid that day (nil for none).
 	daily: { day: number, goals: { string }?, progress: { [string]: number }, helped: number? },
@@ -120,6 +122,7 @@ function ProfileSchema.template(): Data
 		counters = {},
 		unlocks = {},
 		bought = 0,
+		deals = { day = 0, taken = {} },
 		daily = { day = 0, progress = {} },
 		streak = 0,
 		streakDay = 0,

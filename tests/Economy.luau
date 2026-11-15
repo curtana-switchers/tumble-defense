@@ -1,6 +1,6 @@
 --!strict
 -- The progression pacing model (0.4.7.1; stages, tiered achievements, Codex and the form goal 0.6.16.0; maps bought
--- with Cogs 0.8.1.0; first-buy discounts 0.8.2.0): how many runs a player needs for their first Cog unlock and map, every form, every map,
+-- with Cogs 0.8.1.0; first-buy discounts 0.8.2.0; daily deals 0.8.3.0): how many runs a player needs for their first Cog unlock and map, every form, every map,
 -- everything, account levels 10 and 30, the first stage 10 clear and every stage, from the real rules and Config, and
 -- where the Cogs come from and how many by a run. Below level 10 every finished run is one level (AccountRules.gain).
 -- Paste into MCP execute_luau (Server, during a playtest: Edit mode can serve a stale module). Returns markdown, the
@@ -78,10 +78,12 @@ for index in MAPS do
 	mapTotal += mapCost(index)
 end
 -- The price of form `order[index]` once the forms before it are bought (UnlockRules.price: the first weapon and the
--- first trap at the first-buy discount).
+-- first trap at the first-buy discount, every DEAL_EVERY-th on a daily deal: Config.DEAL).
+local DEAL_EVERY = 3
 local order: { string }
 local function formCost(index: number): number
-	return UnlockRules.price(order[index], index - 1, table.move(order, 1, index - 1, 1, {}))
+	local deals = if index % DEAL_EVERY == 0 then { order[index] } else nil
+	return UnlockRules.price(order[index], index - 1, table.move(order, 1, index - 1, 1, {}), deals)
 end
 
 -- A solo run's waves, kills, Elites and bosses on `map` at `stage` (cached).
@@ -132,7 +134,7 @@ local out = {
 	`- The day's pool goals (about {math.round(poolCogs)} Cogs) take {GOAL_RUNS} runs; the form goal ({Config.DAILY.formGoal.cogs} Cogs) is met by the day's first win; the streak is never broken`,
 	`- Codex: the {enemyEntries + statusEntries} enemies and statuses found over the first {CODEX_RUNS} runs, a form ({formEntries} in all) each time one is picked or bought`,
 	"- Achievements from wins, waves, kills, Elites, bosses, stages (top, top solo, all), Cog unlocks and account level; not flawless wins, pits, slams, juggles, reactions, mastered forms or stars",
-	`- No level picks; forms ({#order}, {total} Cogs, cheapest first, the first weapon and trap at the first-buy discount) and maps ({#MAPS - 1} bought, {mapTotal} Cogs, cheapest at the time first, the first of each group discounted: {MAPS[1]} free), {total + mapTotal} Cogs in all, bought as soon as affordable. Forms first: the cheaper of the next form and map; maps first: forms only with the Cogs above the next map's price`,
+	`- No level picks; forms ({#order}, {total} Cogs, cheapest first, the first weapon and trap at the first-buy discount, every {DEAL_EVERY}rd on a daily deal) and maps ({#MAPS - 1} bought, {mapTotal} Cogs, cheapest at the time first, the first of each group discounted: {MAPS[1]} free), {total + mapTotal} Cogs in all, bought as soon as affordable. Forms first: the cheaper of the next form and map; maps first: forms only with the Cogs above the next map's price`,
 	"",
 	"| Runs a day | Win rate | Buys | First unlock | First map | Every form | Every map | Everything | Account 10 | Account 30 | Stage 10 | Every stage |",
 	"|---|---|---|---|---|---|---|---|---|---|---|---|",
