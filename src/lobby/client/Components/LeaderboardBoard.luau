@@ -337,18 +337,15 @@ return function(marker: Instance): () -> ()
 
 	local function refresh()
 		for name, button in categoryButtons do
-			Ui.highlight(button, name == category)
-			Ui.paint(button, if name == category then COLOR.Good else COLOR.WoodLight)
+			Ui.select(button, name == category)
 		end
 		for section, button in sectionButtons do
 			local on = section == remembered.section
-			Ui.highlight(button, on)
-			Ui.paint(button, if on then COLOR.Good else COLOR.WoodLight)
+			Ui.select(button, on)
 		end
 		for view, button in viewButtons do
 			local on = (view == "Friends") == remembered.friends
-			Ui.highlight(button, on)
-			Ui.paint(button, if on then COLOR.Good else COLOR.WoodLight)
+			Ui.select(button, on)
 		end
 		local board = if category == MAPS or teamTabs() then nil else current()
 		for _, button in boardButtons do
@@ -358,8 +355,10 @@ return function(marker: Instance): () -> ()
 				then button.Name == mapBoard.id
 				elseif teamTabs() then button.Name == (if weeklyTeam then "Team" else "Solo")
 				else board ~= nil and button.Name == board.id
-			Ui.highlight(button, on)
-			Ui.paint(button, if pick then COLOR.Blue elseif on then COLOR.Good else COLOR.WoodLight)
+			Ui.select(button, on and not pick)
+			if pick then
+				Ui.paint(button, COLOR.Blue)
+			end
 		end
 
 		local key = shownKey()

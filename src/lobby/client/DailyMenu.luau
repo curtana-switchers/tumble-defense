@@ -85,8 +85,8 @@ function DailyMenu.new(gui: ScreenGui): Menu
 		name.Position = UDim2.fromOffset(0, 4)
 		name.Size = UDim2.new(1, 0, 0, 18)
 		-- The week's last day pays the most: a gift.
-		local icon = Icons.make(frame, if index == cycle then "Gift" else "Cog", DAY_ICON)
-		icon.Position = UDim2.new(0.5, 0, 0, 24 + DAY_ICON / 2)
+		local badge = Icons.badge(frame, if index == cycle then "Gift" else "Cog", DAY_ICON, COLOR.Coin)
+		badge.Position = UDim2.new(0.5, 0, 0, 24 + DAY_ICON / 2)
 		local cogs = Ui.label(frame, "Cogs", `+{reward.cogs}`, "Body")
 		cogs.Position = UDim2.fromOffset(0, 56)
 		cogs.Size = UDim2.new(1, 0, 0, 20)

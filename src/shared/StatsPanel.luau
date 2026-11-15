@@ -134,7 +134,6 @@ local function makeFormRow(parent: Instance, form: string): FormRow
 	frame.Size = UDim2.new(1, -10, 0, FORM_HEIGHT)
 	frame.AutomaticSize = Enum.AutomaticSize.Y
 	Ui.fill(frame, COLOR.WoodLight)
-	frame.BackgroundTransparency = 0.2
 	frame.BorderSizePixel = 0
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 8)

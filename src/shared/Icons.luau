@@ -38,6 +38,7 @@ export type Kind =
 	| "Emote"
 	| "Shop"
 	| "Calendar"
+	| "Codex"
 	| "Pass"
 	| "Chart"
 	| "Loadout"
@@ -189,7 +190,7 @@ local DISC_GLASS = 0.15
 local RING = 2.5
 -- A menu's title icon, in panel pixels, and the room its title's text keeps on the left for it.
 local MENU_ICON = 46
-local MENU_ICON_ROOM = 34
+local MENU_ICON_ROOM = 42
 -- How far in from the pill's left end the icon's middle sits (the rest spills out past it).
 local MENU_ICON_IN = 8
 -- Outline width, in icon widths.
@@ -1229,6 +1230,19 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			circle(0.7, 0.75, 0.2, COLOR.Good),
 		},
 	},
+	-- A closed blue book, its cream pages showing at the side and foot, a gold diamond and band on the cover (the
+	-- Codex).
+	Codex = {
+		filled = {
+			s(0.55, 0.55, 0.64, 0.78, COLOR.Cream, 0.1),
+			s(0.46, 0.48, 0.66, 0.8, COLOR.Blue, 0.12),
+		},
+		details = {
+			s(0.18, 0.48, 0.07, 0.8, COLOR.Ink, 0.5),
+			s(0.5, 0.4, 0.22, 0.22, COLOR.Coin, 0.12, 45),
+			s(0.5, 0.7, 0.4, 0.06, COLOR.Coin, 0.5),
+		},
+	},
 	-- A blue banner with a gold star on a steel pole (the Tumble Pass).
 	Pass = {
 		filled = {
@@ -1614,8 +1628,9 @@ function Icons.make(parent: Instance, kind: Kind, size: number): Frame
 end
 
 -- Icon `kind` on a dark glass disc `size` pixels across, ringed in `tint` (default the gold accent) with a soft
--- glow of it behind; place it yourself (its AnchorPoint is its middle). Let it spill past its card's edge.
-function Icons.badge(parent: Instance, kind: Kind, size: number, tint: Color3?): Frame
+-- glow of it behind; place it yourself (its AnchorPoint is its middle). Let it spill past its card's edge. Gives
+-- the badge and its icon (repaint that with `paint`).
+function Icons.badge(parent: Instance, kind: Kind, size: number, tint: Color3?): (Frame, Frame)
 	local color = tint or Ui.COLOR.Accent
 	local badge = Instance.new("Frame")
 	badge.Name = `{kind}Badge`
@@ -1661,7 +1676,7 @@ function Icons.badge(parent: Instance, kind: Kind, size: number, tint: Color3?):
 	local icon = Icons.make(disc, kind, size * 0.98)
 	icon.Position = UDim2.new(0.5, 0, 0.5, -size * 0.06)
 	badge.Parent = parent
-	return badge
+	return badge, icon
 end
 
 -- Puts icon `kind` on the left end of menu `menu`'s title pill (Ui.menu), spilling past it.

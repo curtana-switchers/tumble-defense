@@ -271,7 +271,7 @@ function PracticeMenu.start()
 		title.Text = if lane then `LANE {lane}` else "MY LANE"
 		for name, page in pages do
 			page.Visible = name == shownTab
-			Ui.paint(tabButtons[name], if name == shownTab then COLOR.Brass else nil)
+			Ui.select(tabButtons[name], name == shownTab)
 		end
 		local spec = current()
 		if not spec then
@@ -298,14 +298,17 @@ function PracticeMenu.start()
 		end
 		for size, button in packButtons do
 			local ok = fits({ kind = spec.kind, pack = size, armor = spec.armor, aura = spec.aura, elite = spec.elite })
-			Ui.paint(button, if size == spec.pack then COLOR.Good elseif ok then nil else COLOR.Off, ok)
+			Ui.select(button, size == spec.pack)
+			if not ok and size ~= spec.pack then
+				Ui.paint(button, COLOR.Off, false)
+			end
 		end
 		Ui.paint(eliteButton, if spec.elite then COLOR.Good else nil)
 		for i, button in armorButtons do
-			Ui.paint(button, if i == spec.armor then COLOR.Good else nil)
+			Ui.select(button, i == spec.armor)
 		end
 		for aura, button in auraButtons do
-			Ui.paint(button, if aura == spec.aura then COLOR.Good else nil)
+			Ui.select(button, aura == spec.aura)
 		end
 		local private = lane ~= nil and state:GetAttribute(PracticeRules.laneAttr(lane, "Private")) == true
 		privateCheck.set(private)

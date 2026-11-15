@@ -94,6 +94,8 @@ function EndScreen.start()
 	panel.Position = UDim2.fromScale(0.5, 0.45)
 	panel.Size = UDim2.fromOffset(WIDTH, 0)
 	Ui.scaled(panel)
+	-- The world behind blurs, so the result reads over a bright map.
+	Ui.blurs(panel)
 
 	-- A label in the left (`x` = Ui.PAD) or right (RIGHT_X) column.
 	local function columnLine(

@@ -129,6 +129,7 @@ local INFO: { [string]: Info } = {
 	Loadout = { name = "Loadout", text = "Your weapon and starter traps" },
 	Menu = { name = "Menu", text = "Perks, stats, the Codex and surrender" },
 	Gear = { name = "Settings", text = "Sound, UI size and more" },
+	Codex = { name = "Codex", text = "Every icon, status, enemy and form, explained" },
 	-- Statuses.
 	Frozen = { name = "Frozen", text = "Frozen solid: can't move or attack" },
 	Electrocuted = { name = "Electrocuted", text = "Shock on a wet enemy: stunned; spreads to wet ones" },

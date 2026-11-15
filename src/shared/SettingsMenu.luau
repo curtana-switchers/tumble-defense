@@ -94,8 +94,7 @@ function SettingsMenu.start()
 		end
 		PlayerSettings.on(setting.id, function(chosen)
 			for option, button in buttons do
-				Ui.paint(button, if option == chosen then COLOR.Good else nil)
-				Ui.highlight(button, option == chosen)
+				Ui.select(button, option == chosen)
 			end
 		end)
 		table.insert(rows, { frame = frame, setting = setting })

@@ -58,6 +58,8 @@ local EMOTE_COLUMNS = 4
 local STOCK_ROW = 112
 local CRATE_ROW = 104
 local CRATE_ICON = 52
+-- How far a card's icon badge spills past its corner.
+local SPILL = 8
 -- Seconds between price refreshes while open (lookups land in the background).
 local REFRESH_GAP = 1
 
@@ -436,18 +438,12 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	local crateEach = (WIDTH - 2 * Ui.PAD - (crateCount - 1) * Ui.GAP) / crateCount
 	for index, key in StockRules.CRATES do
 		local name = Products.describe(key)
-		local card = Instance.new("Frame")
-		card.Name = key
-		Ui.fill(card, COLOR.WoodDark)
-		card.BorderSizePixel = 0
+		local card = Ui.card(supplies, key)
 		card.Position = UDim2.fromOffset(Ui.PAD + (index - 1) * (crateEach + Ui.GAP), STOCK_ROW + Ui.GAP)
 		card.Size = UDim2.fromOffset(crateEach, CRATE_ROW)
-		card.Parent = supplies
-		local round = Instance.new("UICorner")
-		round.CornerRadius = UDim.new(0, 8)
-		round.Parent = card
-		local icon = Icons.make(card, "SupplyCrate", CRATE_ICON)
-		icon.Position = UDim2.fromOffset(Ui.PAD, 4)
+		-- Spilling out past the card's top left corner.
+		local badge = Icons.badge(card, "SupplyCrate", CRATE_ICON, COLOR.Coin)
+		badge.Position = UDim2.fromOffset(Ui.PAD + CRATE_ICON / 2 - SPILL, CRATE_ICON / 2 - SPILL)
 		local title = LoadoutBar.caption(card, "Name")
 		title.Text = name
 		title.TextXAlignment = Enum.TextXAlignment.Left
@@ -487,14 +483,14 @@ function ShopMenu.new(gui: ScreenGui): Menu
 
 	local tab = "Themes"
 	local function refresh()
-		Ui.highlight(themesTab, tab == "Themes")
-		Ui.highlight(passesTab, tab == "Passes")
-		Ui.highlight(emotesTab, tab == "Emotes")
+		Ui.select(themesTab, tab == "Themes")
+		Ui.select(passesTab, tab == "Passes")
+		Ui.select(emotesTab, tab == "Emotes")
 		emoteList.Visible = tab == "Emotes"
 		themes.Visible = tab == "Themes" and detailKey == nil
 		detail.Visible = tab == "Themes" and detailKey ~= nil
 		passes.Visible = tab == "Passes"
-		Ui.highlight(suppliesTab, tab == "Supplies")
+		Ui.select(suppliesTab, tab == "Supplies")
 		supplies.Visible = tab == "Supplies"
 		local stock = StockRules.decode(player:GetAttribute(StockRules.ATTR.Stock))
 		local cogs = player:GetAttribute(AccountRules.ATTR.Cogs) :: number? or 0

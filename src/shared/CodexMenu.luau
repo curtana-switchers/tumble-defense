@@ -118,6 +118,7 @@ local ICONS: { Group } = {
 			"Loadout",
 			"Menu",
 			"Gear",
+			"Codex",
 		},
 	},
 }
@@ -279,12 +280,11 @@ function CodexMenu.entries(): { Entry }
 	return all
 end
 
--- An entry's light wood tile, named `name`.
+-- An entry's glass tile, named `name`.
 local function makeTile(list: Instance, name: string): Frame
 	local frame = Instance.new("Frame")
 	frame.Name = name
 	Ui.fill(frame, COLOR.WoodLight)
-	frame.BackgroundTransparency = 0.3
 	frame.BorderSizePixel = 0
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 8)
@@ -307,7 +307,7 @@ local function makeText(frame: Frame, textX: number): (TextLabel, TextLabel)
 	return name, text
 end
 
--- One entry: its icon, name and line, on a light wood tile.
+-- One entry: its icon, name and line, on a glass tile.
 local function makeEntry(list: Instance, entry: Entry): Frame
 	local frame = makeTile(list, entry.name)
 	local icon = Icons.make(frame, entry.icon :: any, ICON)
@@ -402,6 +402,7 @@ function CodexMenu.start(options: Options?)
 	local screen = Ui.screen("Codex", ORDER)
 	screen.Enabled = false
 	local panel = Ui.menu(screen, "Codex", "CODEX")
+	Icons.menuIcon(panel, "Codex")
 	Ui.scaled(panel)
 	local close = Ui.closeButton(panel)
 	close.Activated:Connect(function()
@@ -486,7 +487,7 @@ function CodexMenu.start(options: Options?)
 		for at, view in views do
 			view.list.Visible = at == index
 			view.list.CanvasPosition = Vector2.zero
-			Ui.highlight(view.button, at == index)
+			Ui.select(view.button, at == index)
 		end
 		if screen.Enabled then
 			refresh()

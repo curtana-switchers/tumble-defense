@@ -74,8 +74,7 @@ function DjMenu.new(gui: ScreenGui): Menu
 		playing.set("Music", if type(by) == "string" then `{current.name} · picked by {by}` else current.name)
 		for index, button in buttons do
 			local on = Config.DJ.tracks[index] == current
-			Ui.paint(button, if on then COLOR.Good else nil)
-			Ui.highlight(button, on)
+			Ui.select(button, on)
 		end
 		local vip = player:GetAttribute(Products.passAttr("Vip")) == true
 		note.Text = if vip

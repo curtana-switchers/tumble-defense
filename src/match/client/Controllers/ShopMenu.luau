@@ -873,8 +873,7 @@ function ShopMenu.start()
 		renting = nil
 		tab = which
 		for name, button in tabButtons do
-			Ui.paint(button, if name == which then COLOR.Blue else nil)
-			Ui.highlight(button, name == which)
+			Ui.select(button, name == which)
 		end
 		local offers = which == "Offers"
 		for _, item in offerItems do

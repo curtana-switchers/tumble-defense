@@ -99,8 +99,8 @@ function RewardsPanel.new(gui: ScreenGui): Panel
 		stroke.Thickness = 2
 		stroke.Parent = row
 		local kind: Icons.Kind = if claim.title then "Medal" elseif claim.cosmetic then "Palette" else "Cog"
-		local icon = Icons.make(row, kind, ICON)
-		icon.Position = UDim2.fromOffset(Ui.PAD + ICON / 2, ROW / 2)
+		local badge = Icons.badge(row, kind, ICON, if kind == "Cog" then COLOR.Coin else nil)
+		badge.Position = UDim2.fromOffset(Ui.PAD + ICON / 2, ROW / 2)
 		local heading, what = RewardRules.describe(claim)
 		local textX = 2 * Ui.PAD + ICON
 		local textWidth = WIDTH - 2 * Ui.PAD - textX - CLAIM_WIDTH - 2 * Ui.GAP

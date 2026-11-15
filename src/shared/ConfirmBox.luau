@@ -171,8 +171,8 @@ function ConfirmBox.ask(options: Options)
 	current = options
 	view.icon:ClearAllChildren()
 	if options.icon then
-		local icon = Icons.make(view.icon, options.icon, ICON_SIZE)
-		icon.Position = UDim2.fromScale(0.5, 0.5)
+		local badge = Icons.badge(view.icon, options.icon, ICON_SIZE, options.color)
+		badge.Position = UDim2.fromScale(0.5, 0.5)
 	end
 	view.title.Text = options.title
 	view.text.Text = options.text

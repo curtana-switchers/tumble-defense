@@ -19,7 +19,7 @@ local Thumbnail = require(script.Parent.Thumbnail)
 local Ui = require(script.Parent.Ui)
 
 local COLOR = Ui.COLOR
--- How much of the way from the form's colour to dark wood a tile with a model is.
+-- How much of the way from the form's colour to the dark well colour a tile with a model is.
 local TILE_DARK = 0.6
 -- The surface edge's thickness and the corner rounding, as shares of the tile.
 local EDGE = 0.09
@@ -31,6 +31,9 @@ local OVERHANG = 3
 local LOCK = 0.5
 -- A shop good's icon, as a share of the tile.
 local GOOD_ICON = 0.72
+-- Its glow's rings (shares of the tile) and their see-through-ness.
+local GLOW = { 0.95, 0.75 }
+local GLOW_GLASS = { 0.85, 0.7 }
 local DIM = 0.45
 local LOCK_DIM = 0.3
 
@@ -120,11 +123,11 @@ local function pill(parent: Instance, name: string, background: Color3, text: Co
 	label.ZIndex = 5
 	label.Visible = false
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 5)
+	corner.CornerRadius = UDim.new(0.5, 0)
 	corner.Parent = label
 	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 4)
-	padding.PaddingRight = UDim.new(0, 4)
+	padding.PaddingLeft = UDim.new(0, 5)
+	padding.PaddingRight = UDim.new(0, 5)
 	padding.Parent = label
 	return label
 end
@@ -167,6 +170,25 @@ function FormTile.new(parent: Instance, name: string): Tile
 	goodIcon.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	goodIcon.ZIndex = 2
 	goodIcon.Visible = false
+	-- A soft glow of the good's colour behind its icon.
+	local glow: { Frame } = {}
+	for i, across in GLOW do
+		local ring = Instance.new("Frame")
+		ring.Name = "Glow"
+		ring.AnchorPoint = Vector2.new(0.5, 0.5)
+		ring.Position = UDim2.fromScale(0.5, 0.5)
+		ring.Size = UDim2.fromScale(across, across)
+		ring.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		ring.BackgroundTransparency = GLOW_GLASS[i]
+		ring.BorderSizePixel = 0
+		ring.ZIndex = 1
+		ring.Visible = false
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.5, 0)
+		round.Parent = ring
+		ring.Parent = button
+		table.insert(glow, ring)
+	end
 	local dim = Instance.new("Frame")
 	dim.Name = "Dim"
 	dim.BorderSizePixel = 0
@@ -186,6 +208,7 @@ function FormTile.new(parent: Instance, name: string): Tile
 	lock.Visible = false
 
 	local key = pill(button, "Key", COLOR.Brass, COLOR.Ink)
+	Ui.fill(key, COLOR.Brass)
 	key.TextStrokeTransparency = 1
 	key.Position = UDim2.fromOffset(-OVERHANG, -OVERHANG)
 	local mark = pill(button, "Mark", COLOR.Ink, COLOR.Coin)
@@ -221,11 +244,11 @@ function FormTile.new(parent: Instance, name: string): Tile
 	priceBack.ZIndex = 5
 	priceBack.Visible = false
 	local priceCorner = Instance.new("UICorner")
-	priceCorner.CornerRadius = UDim.new(0, 5)
+	priceCorner.CornerRadius = UDim.new(0.5, 0)
 	priceCorner.Parent = priceBack
 	local pricePad = Instance.new("UIPadding")
 	pricePad.PaddingLeft = UDim.new(0, 3)
-	pricePad.PaddingRight = UDim.new(0, 4)
+	pricePad.PaddingRight = UDim.new(0, 6)
 	pricePad.Parent = priceBack
 	priceBack.Parent = button
 	local price = Icons.tag(priceBack, "Price", "Small")
@@ -250,14 +273,22 @@ function FormTile.new(parent: Instance, name: string): Tile
 		local defense = id and Config.DEFENSES[id]
 		local good = id and Config.GOODS[id]
 		local modelled = Thumbnail.has(id)
-		button.BackgroundTransparency = if stats then 0 else 0.4
-		button.BackgroundColor3 = if not stats
-			then COLOR.WoodDark
-			elseif modelled or good then stats.color:Lerp(COLOR.WoodDark, TILE_DARK)
-			else stats.color
+		Ui.fill(
+			button,
+			if not stats
+				then COLOR.WoodDark
+				elseif modelled or good then stats.color:Lerp(COLOR.WoodDark, TILE_DARK)
+				else stats.color
+		)
 		Thumbnail.show(view, if modelled then id else nil, skin)
 		text.Visible = not modelled and not good
 		goodIcon.Visible = good ~= nil
+		for _, ring in glow do
+			ring.Visible = good ~= nil
+			if good then
+				ring.BackgroundColor3 = good.color
+			end
+		end
 		if good then
 			-- Its parts sit over the tile (Icons.paint stacks them on the icon's ZIndex).
 			Icons.paint(goodIcon, good.icon :: Icons.Kind)
@@ -291,8 +322,8 @@ function FormTile.new(parent: Instance, name: string): Tile
 			text.Visible = true
 		end
 		local rimmed = options.rimmed == true
-		stroke.Color = if rimmed then COLOR.Cream elseif stats then COLOR.Ink else COLOR.BrassDark
-		stroke.Thickness = if rimmed then 3 else 2
+		Ui.rim(stroke, if rimmed then COLOR.Cream else nil)
+		stroke.Thickness = if rimmed then 2.5 else 1.5
 		local locked = options.locked == true
 		dim.Visible = locked or options.faded == true
 		dim.BackgroundTransparency = if locked then LOCK_DIM else DIM

@@ -745,11 +745,10 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 			toBuy = toBuy or not owned(id)
 		end
 		for which, button in kindButtons do
-			Ui.paint(button, if which == kind then COLOR.Blue else nil)
-			Ui.highlight(button, which == kind)
+			Ui.select(button, which == kind)
 			if which == "Deals" then
 				button.Visible = list.Visible and hasDeals
-				button.TextColor3 = if toBuy and kind ~= "Deals" then COLOR.Coin else COLOR.Cream
+				button.TextColor3 = if kind == "Deals" then COLOR.Ink elseif toBuy then COLOR.Coin else COLOR.Cream
 			end
 		end
 		hint.Text = hintText()

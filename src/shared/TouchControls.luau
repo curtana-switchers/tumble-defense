@@ -210,7 +210,6 @@ end
 function TouchControls.addPad(name: string, slot: Slot): Pad
 	local label = Ui.label(screen(), name, nil, "Small")
 	Ui.fill(label, COLOR.WoodLight)
-	label.BackgroundTransparency = 0
 	local stroke = Instance.new("UIStroke")
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	Ui.rim(stroke, COLOR.BrassDark)

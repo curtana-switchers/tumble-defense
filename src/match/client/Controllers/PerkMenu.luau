@@ -87,6 +87,8 @@ local CARD_COLOR: { [Types.PerkKind]: Color3 } = {
 	Rare = Color3.fromRGB(104, 76, 24),
 	Dare = Color3.fromRGB(86, 34, 28),
 }
+-- A card faded while another is marked or chosen.
+local FADED_CARD = 0.6
 local KIND_WORD: { [Types.PerkKind]: string } = { Common = "COMMON", Rare = "★ RARE", Dare = "DARE" }
 
 type CardView = {
@@ -729,8 +731,10 @@ function PerkMenu.start()
 			local rim = isMarked or isChosen
 			local anyRim = marked ~= nil or chosen ~= nil
 			Ui.highlight(view.button, rim)
-			Ui.fill(view.button, if rim then COLOR.WoodLight else CARD_COLOR[stats.kind])
-			view.button.BackgroundTransparency = if anyRim and not rim then 0.5 else 0
+			Ui.fill(view.button, CARD_COLOR[stats.kind])
+			if anyRim and not rim then
+				view.button.BackgroundTransparency = FADED_CARD
+			end
 		end
 		waiting.Visible = not hasCards
 		waiting.Text = if current then "Waiting for other players..." else "Nothing left to pick this round"

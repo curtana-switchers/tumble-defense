@@ -152,8 +152,7 @@ local function makeRow(list: Instance, order: number, entry: Entry)
 	row.LayoutOrder = order
 	row.Size = UDim2.new(1, -10, 0, MIN_ROW_HEIGHT)
 	row.AutomaticSize = Enum.AutomaticSize.Y
-	Ui.fill(row, COLOR.WoodLight)
-	row.BackgroundTransparency = if entry.idle then 0.6 else 0.2
+	Ui.fill(row, if entry.idle then COLOR.Off else nil)
 	row.BorderSizePixel = 0
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 8)

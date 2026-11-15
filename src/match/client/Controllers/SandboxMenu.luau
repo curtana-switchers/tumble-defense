@@ -182,7 +182,7 @@ function SandboxMenu.start()
 		for at, tab in tabs do
 			tab.list.Visible = at == index
 			tab.list.CanvasPosition = Vector2.zero
-			Ui.highlight(tab.button, at == index)
+			Ui.select(tab.button, at == index)
 		end
 	end
 
@@ -202,8 +202,7 @@ function SandboxMenu.start()
 	-- Paints the picked one of `chips` green and rims it.
 	local function pick(chips: { TextButton }, picked: number)
 		for at, button in chips do
-			Ui.paint(button, if at == picked then COLOR.Good else nil)
-			Ui.highlight(button, at == picked)
+			Ui.select(button, at == picked)
 		end
 	end
 
@@ -385,7 +384,6 @@ function SandboxMenu.start()
 		card.Name = id
 		card.Size = UDim2.fromOffset(BOSS_CARD.X, BOSS_CARD.Y)
 		Ui.fill(card, COLOR.WoodLight)
-		card.BackgroundTransparency = 0.3
 		card.BorderSizePixel = 0
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(0, 8)

@@ -118,6 +118,8 @@ local GLASS_OFF = 0.95
 local GLASS_DARK = 0.45
 local RIM_TOP = 0.45
 local RIM_BOTTOM = 0.92
+-- A picked tab's solid white rim's see-through-ness (`select`).
+local SELECT_RIM = 0.5
 -- A coloured fill's top: its colour this far to white (it shades down to the colour itself).
 local LIT = 0.28
 -- How faded the text of a button that can't be used is.
@@ -466,8 +468,8 @@ local function addRim(parent: Instance, thickness: number): UIStroke
 end
 
 local FLAT = ColorSequence.new(WHITE)
--- Each coloured fill's background colour and shade, made once.
-local looks: { [Color3]: { color: Color3, shade: ColorSequence } } = {}
+-- Each coloured fill's background colour and shade, made once per colour (by its hex).
+local looks: { [string]: { color: Color3, shade: ColorSequence } } = {}
 
 -- How `color` fills a box: its background colour, see-through-ness and shade (UIGradient colours).
 local function look(color: Color3?): (Color3, number, ColorSequence)
@@ -480,7 +482,8 @@ local function look(color: Color3?): (Color3, number, ColorSequence)
 	elseif color == COLOR.WoodDark or color == COLOR.Wood then
 		return BLACK, GLASS_DARK, FLAT
 	end
-	local made = looks[color]
+	local hex = color:ToHex()
+	local made = looks[hex]
 	if not made then
 		if color == COLOR.Brass then
 			made = { color = WHITE, shade = ColorSequence.new(COLOR.Brass, COLOR.Accent) }
@@ -498,7 +501,7 @@ local function look(color: Color3?): (Color3, number, ColorSequence)
 				),
 			}
 		end
-		looks[color] = made
+		looks[hex] = made
 	end
 	return made.color, 0, made.shade
 end
@@ -922,6 +925,21 @@ function Ui.card(parent: Instance, name: string, radius: number?): (Frame, UIStr
 	local stroke = addRim(frame, BUTTON_BORDER)
 	frame.Parent = parent
 	return frame, stroke
+end
+
+-- Shows `button` (a tab, or one choice of a row) as picked: the gold pill with Ink text, or back to glass with
+-- cream text.
+function Ui.select(button: TextButton, on: boolean)
+	Ui.fill(button, if on then COLOR.Brass else nil)
+	button.TextColor3 = if on then COLOR.Ink else COLOR.Cream
+	button.TextTransparency = 0
+	button.TextStrokeTransparency = if on then 1 else TEXT_OUTLINE
+	local stroke = button:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		Ui.rim(stroke, if on then WHITE else nil)
+		stroke.Transparency = if on then SELECT_RIM else 0
+		stroke.Thickness = BUTTON_BORDER
+	end
 end
 
 -- Rims `button` in solid bright cream (picked) or back in a glass rim.

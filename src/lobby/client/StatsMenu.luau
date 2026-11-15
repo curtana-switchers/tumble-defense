@@ -64,8 +64,8 @@ function StatsMenu.new(gui: ScreenGui): Menu
 	local tab = "Lifetime"
 
 	local function render()
-		Ui.highlight(lifetimeTab, tab == "Lifetime")
-		Ui.highlight(lastTab, tab == "LastMatch")
+		Ui.select(lifetimeTab, tab == "Lifetime")
+		Ui.select(lastTab, tab == "LastMatch")
 		if not saved then
 			stats.render({
 				summary = {},

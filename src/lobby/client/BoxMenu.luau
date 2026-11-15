@@ -148,14 +148,8 @@ function BoxMenu.new(gui: ScreenGui): Menu
 	revealStroke.Color = COLOR.Coin
 	revealStroke.Thickness = 3
 	revealStroke.Parent = reveal
-	local revealIcon = Icons.make(reveal, "Cog", REVEAL_ICON)
-	revealIcon.Position = UDim2.new(0.5, 0, 0, 8 + REVEAL_ICON / 2)
-	revealIcon.ZIndex = 11
-	for _, child in revealIcon:GetDescendants() do
-		if child:IsA("GuiObject") then
-			child.ZIndex = 11
-		end
-	end
+	local revealBadge, revealIcon = Icons.badge(reveal, "Cog", REVEAL_ICON - 8, COLOR.Coin)
+	revealBadge.Position = UDim2.new(0.5, 0, 0, 8 + REVEAL_ICON / 2)
 	local revealText = Ui.label(reveal, "Text", "", "Heading")
 	revealText.Position = UDim2.fromOffset(Ui.PAD, 12 + REVEAL_ICON)
 	revealText.Size = UDim2.new(1, -2 * Ui.PAD, 0, 2 * LINE)

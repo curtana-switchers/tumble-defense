@@ -345,8 +345,8 @@ function LobbyHud.start()
 		local reward = if past then nil else AccountRules.reward(level)
 		local title = reward and reward.title
 		local cosmetic = reward and reward.cosmetic and Config.COSMETICS[reward.cosmetic]
-		local icon = Icons.make(tile, if title then "Medal" elseif cosmetic then "Palette" else "Cog", TRACK_ICON)
-		icon.Position = UDim2.new(0.5, 0, 0, 32 + TRACK_ICON / 2)
+		local badge = Icons.badge(tile, if title then "Medal" elseif cosmetic then "Palette" else "Cog", TRACK_ICON - 4)
+		badge.Position = UDim2.new(0.5, 0, 0, 32 + TRACK_ICON / 2)
 		local words = {}
 		if title then
 			table.insert(words, `{Config.TITLES[title] or title} title`)
