@@ -13,6 +13,4 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 - 1 game pass, the Tumble Pass, into `Config.PASSES.TumblePass` (suggested 399 R$; replaces the old `Season1` pass, never made).
 
 ## Playtests
-- 0.8.17.0 (part of the M8 playtest), on a small phone: a match's build bar with the tray toggle (and the tray out) beside the card, and the end screen after a level-up with Keep It showing; nothing should run off screen.
-- 0.8.16.0 (part of the M8 playtest): open the daily box at the hub chest and the VIP chest; the top bar's chest button and its arrow; the DJ booth with a second player listening; the VIP pad with two players: invite from the card, Join on the other screen, Start, and the guest walking back out through the VIP gate.
 - One combined M5 + M6 checklist, in ROADMAP (M6). The 2026-11-09 list was played at the 2026-11-12 checkpoint.
