@@ -154,6 +154,14 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	-- PC, sorting by price finding the deals again per comparison (user 2026-11-15: menus lagged on phones).
 	local memo: { [string]: any } = {}
 	local memoFor = ""
+	-- Counts the memo's clearings: the grid's tiles repaint only when it or what else they show changes.
+	local version = 0
+	-- The key the grid was last painted for (`update`).
+	local painted = ""
+	local function forget()
+		table.clear(memo)
+		version += 1
+	end
 	local function remember<T>(key: string, compute: () -> T): T
 		local value = memo[key]
 		if value == nil then
@@ -163,7 +171,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		return value
 	end
 	player.AttributeChanged:Connect(function()
-		table.clear(memo)
+		forget()
 	end)
 	local function unlocks(): { string }
 		return remember("unlocks", function()
@@ -205,7 +213,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	local nudged = false
 	local layout: () -> ()
 	player:GetAttributeChangedSignal(TestRules.CHEATS):Connect(function()
-		table.clear(memo)
+		forget()
 		layout()
 	end)
 
@@ -715,7 +723,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	end
 	-- Lays out again for a changed attribute, from fresh lists (the memo's own clearing may not have run yet).
 	local function refresh()
-		table.clear(memo)
+		forget()
 		layout()
 	end
 	player:GetAttributeChangedSignal(UnlockRules.ATTR.Unlocks):Connect(refresh)
@@ -798,44 +806,8 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		return `Drag a {noun} onto a slot, or click a slot first`
 	end
 
-	local function update(): LoadoutBar.State
-		local open = openSlots()
-		if picked ~= nil and picked ~= WEAPON and picked > open then
-			picked = nil
-		end
-		-- A new day's deals, or none here any more.
-		local today = UnlockRules.day(workspace:GetServerTimeNow())
-		local sells = options.sellsUnlocks
-		local inputs = `{today} {every()} {sells == nil or sells()}`
-		if inputs ~= memoFor then
-			memoFor = inputs
-			table.clear(memo)
-		end
-		if today ~= dealDay then
-			dealDay = today
-			layout()
-		end
-		if bannerShown() ~= bannerWas then
-			bannerWas = not bannerWas
-			layout()
-		end
-		if banner.Visible then
-			local price = Products.priceText("Product", "StarterPack")
-			if bannerPrice.Text ~= price then
-				bannerPrice.Text = price
-			end
-		end
-		local hasDeals = dealsShown()
-		if kind == "Deals" and not hasDeals then
-			showKind("Traps")
-		end
-		local shownList = list.Visible and list.AbsoluteWindowSize.Y > 0
-		more.Visible = shownList and list.CanvasPosition.Y < list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y - 2
-		local cost = options.swapCost()
-		local affordable = cost <= coins()
-		local attributes = player:GetAttributes()
-		local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
-		local slots = LoadoutRules.readSlots(attributes)
+	-- Paints the grid's tiles and the subtabs (`update`, when its key changes).
+	local function paintGrid(weapon: string?, slots: { [number]: string }, affordable: boolean, hasDealsShown: boolean)
 		local shown, locked = shownForms()
 		for _, id in shown do
 			local entry = entries[id]
@@ -873,10 +845,63 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		for which, button in kindButtons do
 			Ui.select(button, which == kind)
 			if which == "Deals" then
-				button.Visible = list.Visible and hasDeals
+				button.Visible = hasDealsShown
 				button.TextColor3 = if kind == "Deals" then COLOR.Ink elseif toBuy then COLOR.Coin else COLOR.Cream
 				dealDot.Visible = inHeader and toBuy and kind ~= "Deals"
 			end
+		end
+	end
+
+	local function update(): LoadoutBar.State
+		local open = openSlots()
+		if picked ~= nil and picked ~= WEAPON and picked > open then
+			picked = nil
+		end
+		-- A new day's deals, or none here any more.
+		local today = UnlockRules.day(workspace:GetServerTimeNow())
+		local sells = options.sellsUnlocks
+		local inputs = `{today} {every()} {sells == nil or sells()}`
+		if inputs ~= memoFor then
+			memoFor = inputs
+			forget()
+		end
+		if today ~= dealDay then
+			dealDay = today
+			layout()
+		end
+		if bannerShown() ~= bannerWas then
+			bannerWas = not bannerWas
+			layout()
+		end
+		if banner.Visible then
+			local price = Products.priceText("Product", "StarterPack")
+			if bannerPrice.Text ~= price then
+				bannerPrice.Text = price
+			end
+		end
+		local hasDeals = dealsShown()
+		if kind == "Deals" and not hasDeals then
+			showKind("Traps")
+		end
+		local shownList = list.Visible and list.AbsoluteWindowSize.Y > 0
+		more.Visible = shownList and list.CanvasPosition.Y < list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y - 2
+		local cost = options.swapCost()
+		local affordable = cost <= coins()
+		local worn = remember("worn", function()
+			local attributes = player:GetAttributes()
+			return {
+				weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon]) :: string?,
+				slots = LoadoutRules.readSlots(attributes),
+			}
+		end)
+		local weapon, slots = worn.weapon, worn.slots
+		-- The tiles and subtabs show only what's in this key (the player's attributes through `version`): repaint
+		-- them only when it changes, not every frame.
+		local hasDealsShown = list.Visible and hasDeals
+		local key = `{version} {kind} {picked} {ghost ~= nil} {pressId} {affordable} {hasDealsShown} {inHeader}`
+		if key ~= painted then
+			painted = key
+			paintGrid(weapon, slots, affordable, hasDealsShown)
 		end
 		hint.Text = hintText()
 
