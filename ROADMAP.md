@@ -66,5 +66,11 @@ Set `Config.TEST_BUILD` false for the public release (start the leaderboards ove
 - [ ] Steampunk lobby (user 2026-11-14): overhaul the lobby's look around its gear-shaped hub: lots of gears, belts, conveyors, rods and moving parts, rich colours and themed wings. Moving parts animate only near the camera (phones); roomy, not cramped.
 - [ ] Rewarded video ads (DESIGN: Monetization): lobby-only offers once Roblox says the game is eligible (`AdService`, `AdAvailability`): the daily box's second roll, the next run's double XP, a playtime reward sooner. Hidden when not eligible.
 - [ ] Auto Ready (user 2026-11-14): a setting that readies you when each build phase starts, after a short grace for building; for players who like to sit back. Not in the tutorial.
+- [ ] Match shop on phones (user 2026-11-15): redesign the shop menu so the Loadout tab's grid of traps and weapons gets real room on a phone (barely any now); the Deals subtab's timer icon overlaps the Weapons subtab button. Mock up for the user's approval first; with the UI restyle if that comes first.
+- [ ] Discard a shop offer (user 2026-11-15): a trap rental in the Offers tab can be discarded, after a ConfirmBox, freeing its card.
+- [ ] Tray on phones (user 2026-11-15): opening the build bar's tray moves the text over the loadout card to its left instead of up.
+- [ ] Lighter enemy deaths on phones (user 2026-11-15: the flying body parts may lag phones): measure first. A pop (EnemyLook.pop, Scatter.fling) makes no new parts, it unanchors the enemy's own, about 6 colliding chunks for 2 s per kill, so a pool won't help; on low detail (Detail) try a smoke poof instead, or a cap on chunks in the air at once.
+- [ ] Juice pass (user 2026-11-15): flashier animations and more juice on hits, kills, buys, rewards and menus; list the candidates with the user first. Light on phones (Detail).
+- [ ] Tinker's Keep as an easy map (user 2026-11-15): turn the tutorial's map into a playable easy map (its own pad and stages); decide with the user how it's unlocked and where it sits among the maps.
 - [ ] 🤖 AI code review of M9
 - [ ] 🎮 User playtest of M9, then tag
