@@ -1,7 +1,8 @@
 --!strict
--- Lobby: unlocking a locked weapon or trap for good with Cogs, from the loadout menu (LoadoutMenu: a locked form
--- tapped, on any subtab or DEALS): a confirm (ConfirmBox) with its Cog price at its best discount (UnlockRules.price:
--- a first buy or today's deal), then RequestUnlockForm; short of Cogs, a toast says how many it needs. A toast and
+-- Lobby: unlocking a locked weapon or trap for good, from the loadout menu (LoadoutMenu: a locked form tapped, on any
+-- subtab or DEALS): a confirm (ConfirmBox) with its Cog price at its best discount (UnlockRules.price: a first buy or
+-- today's deal), then RequestUnlockForm, or its Robux price beside it (RobuxUnlock, user 2026-11-14); short of Cogs,
+-- the confirm says how many it needs and offers Robux alone. A toast and
 -- a sound say when a form joined your forms (a new trap fills a free slot of the loadout by itself). Reads the
 -- player attributes UnlockRules.ATTR and AccountRules.ATTR.Cogs. Replaced the lobby's unlock viewer (0.8.3.0).
 local Players = game:GetService("Players")
@@ -12,6 +13,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local RobuxUnlock = require(ReplicatedStorage.Shared.RobuxUnlock)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
@@ -43,9 +45,19 @@ function UnlockAsk.ask(id: string)
 		return
 	end
 	local price = UnlockRules.price(id, bought, unlocks, deals)
+	local robux = RobuxUnlock.priceText(id)
 	if problem == "TooPoor" then
-		Ui.toast(`Not enough Cogs · need {price}{UnlockRules.discountNote(id, unlocks, deals)}`)
 		Sounds.play("PlaceDenied")
+		ConfirmBox.ask({
+			icon = "Cog",
+			title = nameOf(id),
+			text = `Not enough Cogs: {price}{UnlockRules.discountNote(id, unlocks, deals)}, you have {cogs}. Unlock it with Robux?`,
+			action = robux,
+			color = Ui.COLOR.Robux,
+			onConfirm = function()
+				RobuxUnlock.buy(id)
+			end,
+		})
 		return
 	end
 	-- Where it goes: a trap into the first empty open slot (LoadoutRules.equipNew), if there is one.
@@ -63,7 +75,14 @@ function UnlockAsk.ask(id: string)
 		icon = "Cog",
 		title = nameOf(id),
 		text = `Unlock for good: {price} Cogs{UnlockRules.discountNote(id, unlocks, deals)}, {where}`,
-		action = "Unlock",
+		action = `{price} Cogs`,
+		alt = {
+			text = robux,
+			color = Ui.COLOR.Robux,
+			onPick = function()
+				RobuxUnlock.buy(id)
+			end,
+		},
 		onConfirm = function()
 			-- Checked again: Cogs or the day may have changed while it was open.
 			local nowUnlocks, nowCogs, nowBought, nowDeals = state()

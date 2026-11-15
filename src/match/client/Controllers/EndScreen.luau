@@ -10,8 +10,11 @@
 -- RequestEndChoice; no countdown then, playtest 2026-11-12: players follow the leader or leave), after a win on a
 -- map's last stage Endless when the leader has it open (EndlessRules.ATTR.Offer; the leader picks it, RequestEndChoice),
 -- and after a first lost match since the tutorial Play the tutorial again (TutorialRules.ATTR.Offer).
--- Above that, Robux buttons: Keep It for each rented form placed this run (BoostRules.ATTR.KeepIt, RequestKeepIt;
--- "kept" once unlocked) and the XP Boost and Party XP Boost (RequestXpBoost), which count for this run too.
+-- Above that, one offer row (phones have room for one): Keep It (user 2026-11-14: try, then buy) for the locked form
+-- used most this run (BoostRules.ATTR.KeepIt: a rented trap, a Weekly Challenge kit form) with its tile, its run
+-- stats (kills, damage, combos, from the stats snapshot) and two buttons: its Cog price (a confirm, then
+-- RequestKeepIt) and its Robux unlock (RobuxUnlock); once it's owned (or with none), the XP Boost and Party XP Boost
+-- (RequestXpBoost), which count for this run too.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
 -- or decline ([N]), the declines so far and the offer's timer. Reads the attributes MatchService sets (MatchRules.ATTR).
 -- A cleared Endless leg shows "MAP CLEARED!", the run's waves and the next map until the team travels there; an
@@ -22,11 +25,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local BoostRules = require(ReplicatedStorage.Shared.BoostRules)
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local EndlessRules = require(ReplicatedStorage.Shared.EndlessRules)
+local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
+local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
@@ -34,6 +40,7 @@ local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local RewardRules = require(ReplicatedStorage.Shared.RewardRules)
 local RewardsView = require(ReplicatedStorage.Shared.RewardsView)
+local RobuxUnlock = require(ReplicatedStorage.Shared.RobuxUnlock)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
 local StatsView = require(script.Parent.StatsView)
 local TutorialWin = require(script.Parent.TutorialWin)
@@ -67,6 +74,9 @@ local OFFER_BUTTONS_Y = OFFER_Y + 30
 local BUY_WIDTH = 330
 local DECLINE_WIDTH = 170
 local STATS_WIDTH = 180
+-- A Keep It row's Cog and Robux buttons.
+local KEEP_COGS_WIDTH = 150
+local KEEP_ROBUX_WIDTH = 110
 
 local EndScreen = {}
 
@@ -120,10 +130,17 @@ function EndScreen.start()
 	local inbox = RewardRules.empty()
 	local revealed = false
 	local rightHeight = 0
-	-- Robux rows over the return line: Keep It buttons (made as forms come), then the two XP Boosts.
+	-- Rows over the return line: Keep It rows (made as forms come), then the two XP Boosts.
 	local requestKeep, requestBoost = Remotes.get("RequestKeepIt"), Remotes.get("RequestXpBoost")
-	local keepForms: { string } = {}
-	local keepButtons: { TextButton } = {}
+	-- Keep It's form (nil: none) and its row: tile, stats, Cog and Robux buttons.
+	local keepForm: string? = nil
+	local keepTile = FormTile.new(panel, "KeepTile")
+	local keepTags = Icons.tagList(panel, "KeepStats", "Body", true)
+	keepTags.frame.AnchorPoint = Vector2.new(0, 0.5)
+	local keepCogs = Ui.button(panel, "KeepCogs")
+	local keepRobux = Ui.button(panel, "KeepRobux")
+	-- The local player's record of this run, once the stats snapshot arrives (for Keep It's stats).
+	local ownRecord: StatsRules.PlayerRecord? = nil
 	local function purchase(key: string, send: () -> ())
 		local problem = Products.unavailable("Product", key)
 		if problem then
@@ -224,19 +241,36 @@ function EndScreen.start()
 	local statusLabel = Ui.line(panel, "Status", OFFER_BUTTONS_Y + Ui.TOUCH + 6, 22, nil, "Small")
 	local offerHeight = OFFER_BUTTONS_Y + Ui.TOUCH + 6 + 22 + Ui.PAD
 	local resultHeight = 0
+	local function owned(id: string): boolean
+		return UnlockRules.has(UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks)), id)
+	end
+	-- Whether XP banks (not in the test range or the tutorial match), so the XP Boosts are offered.
+	local function banks(): boolean
+		return state:GetAttribute(ATTR.Range) ~= true and not tutorial()
+	end
+	-- Whether Keep It is on offer: a form this run may keep that isn't owned yet.
+	local function keeping(): boolean
+		return keepForm ~= nil and not owned(keepForm)
+	end
 	-- Lays out the form XP rows under the account XP (right column), then the return line and Stats button along
 	-- the bottom, under the taller column.
 	local function layoutResult()
 		local right = XP_Y + rightHeight
 		local rowY = math.max(right, HIGHLIGHT_Y + 3 * HIGHLIGHT_HEIGHT) + Ui.GAP
-		for i, button in keepButtons do
-			button.Visible = keepForms[i] ~= nil
-			Ui.placeInRow(button, WIDTH, i, #keepForms, rowY, Ui.TOUCH)
-		end
-		if #keepForms > 0 then
+		-- One offer row: Keep It while its form isn't owned, else the XP Boosts (not where XP doesn't bank).
+		if keeping() then
+			keepTile.button.Position = UDim2.fromOffset(Ui.PAD, rowY)
+			keepTile.button.Size = UDim2.fromOffset(Ui.TOUCH, Ui.TOUCH)
+			local tagsX = Ui.PAD + Ui.TOUCH + Ui.GAP
+			keepTags.frame.Position = UDim2.fromOffset(tagsX, rowY + Ui.TOUCH / 2)
+			keepTags.frame.Size =
+				UDim2.fromOffset(WIDTH - Ui.PAD - tagsX - KEEP_COGS_WIDTH - KEEP_ROBUX_WIDTH - 2 * Ui.GAP, 0)
+			keepRobux.Position = UDim2.fromOffset(WIDTH - Ui.PAD - KEEP_ROBUX_WIDTH, rowY)
+			keepRobux.Size = UDim2.fromOffset(KEEP_ROBUX_WIDTH, Ui.TOUCH)
+			keepCogs.Position = UDim2.fromOffset(WIDTH - Ui.PAD - KEEP_ROBUX_WIDTH - Ui.GAP - KEEP_COGS_WIDTH, rowY)
+			keepCogs.Size = UDim2.fromOffset(KEEP_COGS_WIDTH, Ui.TOUCH)
 			rowY += Ui.TOUCH + Ui.GAP
-		end
-		if state:GetAttribute(ATTR.Range) ~= true and not tutorial() then
+		elseif banks() then
 			for i, key in BOOSTS do
 				Ui.placeInRow(boostButtons[key], WIDTH, i, #BOOSTS, rowY, Ui.TOUCH)
 			end
@@ -268,31 +302,60 @@ function EndScreen.start()
 			end
 		end
 	end
-	-- The rented forms this run may keep: a button each.
-	local function showKeep()
-		keepForms = BoostRules.decode(player:GetAttribute(BoostRules.ATTR.KeepIt))
-		for i, form in keepForms do
-			if not keepButtons[i] then
-				local button = Ui.button(panel, `Keep{i}`)
-				button:SetAttribute("Product", "KeepIt")
-				button.Activated:Connect(function()
-					local id = keepForms[i]
-					if
-						id
-						and not UnlockRules.has(UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks)), id)
-					then
-						purchase("KeepIt", function()
-							requestKeep:FireServer(id)
-						end)
-					end
-				end)
-				keepButtons[i] = button
-			end
-			keepButtons[i].Name = `Keep{form}`
+	-- Locked form `id`'s Cog price for this player now, its discount note, and whether they can pay it.
+	local function keepPrice(id: string): (number, string, boolean)
+		local attributes = player:GetAttributes()
+		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
+		local bought = attributes[UnlockRules.ATTR.Bought] :: number? or 0
+		local cogs = attributes[AccountRules.ATTR.Cogs] :: number? or 0
+		local deals = UnlockRules.dealsOf(player.UserId, attributes, os.time())
+		local price = UnlockRules.price(id, bought, unlocks, deals)
+		return price, UnlockRules.discountNote(id, unlocks, deals), cogs >= price
+	end
+	-- Keep It with Cogs: a confirm first (a big spend), or a toast when short.
+	local function keepWithCogs(id: string)
+		if owned(id) then
+			return
 		end
+		local price, note, affords = keepPrice(id)
+		if not affords then
+			Ui.toast(`Not enough Cogs · need {price}{note}`)
+			return
+		end
+		ConfirmBox.ask({
+			icon = "Cog",
+			title = StatsRules.formName(id),
+			text = `Keep it for good: {price} Cogs{note}`,
+			action = `{price} Cogs`,
+			onConfirm = function()
+				local _, _, still = keepPrice(id)
+				if still and not owned(id) then
+					requestKeep:FireServer(id)
+				end
+			end,
+		})
+	end
+	keepCogs.Activated:Connect(function()
+		if keepForm then
+			keepWithCogs(keepForm)
+		end
+	end)
+	keepRobux.Activated:Connect(function()
+		if keepForm and not owned(keepForm) then
+			RobuxUnlock.buy(keepForm)
+		end
+	end)
+	-- The form this run may keep (Config.KEEP_IT_SHOWN is 1).
+	local function showKeep()
+		keepForm = BoostRules.decode(player:GetAttribute(BoostRules.ATTR.KeepIt))[1]
+		local key = keepForm and UnlockRules.robuxProduct(keepForm)
+		keepRobux:SetAttribute("Product", key)
+		keepTile.button.Name = if keepForm then `Keep{keepForm}` else "KeepTile"
 		layoutResult()
 	end
 	player:GetAttributeChangedSignal(BoostRules.ATTR.KeepIt):Connect(showKeep)
+	-- Kept: the boosts take the offer row.
+	player:GetAttributeChangedSignal(UnlockRules.ATTR.Unlocks):Connect(layoutResult)
 	showKeep()
 	-- The forms' title: "FORMS x2" with an XP multiplier (passes and boosts, ProgressService).
 	local function formsTitle(): string
@@ -327,6 +390,11 @@ function EndScreen.start()
 	StatsView.onSnapshot(function(snapshot)
 		if state:GetAttribute(ATTR.Phase) == "Ended" then
 			showHighlights(snapshot)
+			for _, entry in snapshot.players do
+				if entry.userId == player.UserId then
+					ownRecord = entry.record
+				end
+			end
 		end
 	end)
 	local asked = false
@@ -405,22 +473,31 @@ function EndScreen.start()
 		end
 		rewardsView.setVisible(not offer and not RewardRules.isEmpty(inbox))
 		scoreTag.frame.Visible = not offer
-		local unlocks = UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
-		for i, button in keepButtons do
-			local form = keepForms[i]
-			button.Visible = not offer and form ~= nil
-			if form then
-				local kept = UnlockRules.has(unlocks, form)
-				button.Text = if kept
-					then `{StatsRules.formName(form)} kept ✓`
-					else `Keep {StatsRules.formName(form)} · {Products.priceText("Product", "KeepIt")}`
-				Ui.paint(button, if kept then COLOR.Off else COLOR.Robux, not kept)
+		local keep = not offer and keeping()
+		keepTile.button.Visible = keep
+		keepTags.frame.Visible = keep
+		keepCogs.Visible = keep
+		keepRobux.Visible = keep
+		if keep and keepForm then
+			keepTile.set(keepForm, { preview = true })
+			local formRecord = ownRecord and ownRecord.forms[keepForm]
+			local tagRows: { Icons.TagRow } = { { text = `Keep {StatsRules.formName(keepForm)}?` } }
+			if formRecord then
+				table.insert(tagRows, { icon = "Skull", text = StatsRules.short(formRecord.kills) })
+				table.insert(tagRows, { icon = "Damage", text = StatsRules.short(StatsRules.damage(formRecord)) })
+				if formRecord.combos > 0 then
+					table.insert(tagRows, { icon = "Combo", text = StatsRules.short(formRecord.combos) })
+				end
 			end
+			keepTags.set(tagRows)
+			local price, _, affords = keepPrice(keepForm)
+			keepCogs.Text = `{price} Cogs`
+			Ui.paint(keepCogs, if affords then COLOR.Good else COLOR.Off, affords)
+			keepRobux.Text = RobuxUnlock.priceText(keepForm)
+			Ui.paint(keepRobux, COLOR.Robux)
 		end
-		-- The test range and the tutorial match bank no XP.
-		local banks = state:GetAttribute(ATTR.Range) ~= true and not tutorial()
 		for key, button in boostButtons do
-			button.Visible = not offer and banks
+			button.Visible = not offer and banks() and not keeping()
 			local label = if key == "XpBoost" then "XP" else "Party XP"
 			button.Text =
 				`{label} x{Config.XP_BOOST.multiplier} · {Config.XP_BOOST.seconds // 60} min · {Products.priceText(

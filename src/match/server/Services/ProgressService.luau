@@ -10,7 +10,7 @@
 -- while on or on at any point since the run's combat began, and a lobby ad's doubled run, taken at the first bank
 -- after combat began), each bank topping the run up to its whole XP times the multiplier, so an XP Boost bought on
 -- the end screen (XpBoosts.onGranted) banks the rest of the ended run into the inbox. At
--- the end each player gets the rented forms they may keep (BoostRules.ATTR.KeepIt, Common.KeepIt). A won full run
+-- the end each player gets the locked forms they may keep (BoostRules.ATTR.KeepIt, Common.RobuxUnlocks). A won full run
 -- (not a tutorial one; the tutorial's first win earns Tinker's Keep's, `finish`) earns each player its map's emblem
 -- pieces (Common.MapProgress), their one-off Cogs banked
 -- with the run's and named in the player attribute EMBLEM_ATTR for the end screen; every full run's numbers go to
@@ -38,7 +38,7 @@ local DailyGoals = require(ServerScriptService.Common.DailyGoals)
 local DailyRules = require(ReplicatedStorage.Shared.DailyRules)
 local SeasonPass = require(ServerScriptService.Common.SeasonPass)
 local FormLevels = require(ServerScriptService.Common.FormLevels)
-local KeepIt = require(ServerScriptService.Common.KeepIt)
+local RobuxUnlocks = require(ServerScriptService.Common.RobuxUnlocks)
 local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
 local LifetimeStats = require(ServerScriptService.Common.LifetimeStats)
 local Marketplace = require(ServerScriptService.Common.Marketplace)
@@ -420,7 +420,7 @@ function ProgressService.start(range: boolean, teaching: boolean?, week: number?
 	end)
 	XpBoosts.start(false)
 	RewardInbox.start()
-	KeepIt.start(function(player)
+	RobuxUnlocks.start(function(player)
 		return runEnded[player.UserId] == true
 	end)
 	RemoteService.listen("RequestXpBoost", { Validate.oneOf({ "XpBoost", "PartyXpBoost" }) }, function(player, key)

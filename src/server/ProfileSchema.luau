@@ -67,9 +67,10 @@ export type Data = {
 	-- The XP Boost's end (os.time(); 0 for none) and whether a watched ad doubles the next run (Common.XpBoosts).
 	xpBoostUntil: number,
 	adXpRun: boolean,
-	-- The rented form a Keep It purchase unlocks ("" for none; Common.KeepIt), set just before its prompt.
+	-- The locked form a Robux unlock purchase unlocks ("" for none; Common.RobuxUnlocks), set just before its prompt
+	-- (named for Keep It, which started it).
 	keepIt: string,
-	-- The forms Keep It purchases unlocked: Robux-bought, so a wipe keeps them (and their unlocks).
+	-- The forms Robux unlocks (Keep It too) unlocked: Robux-bought, so a wipe keeps them (and their unlocks).
 	kept: { string },
 	-- The season pass (Common.SeasonPass, SeasonRules): the season this is for (0 for none), its season XP, the last
 	-- tier paid on each track (free counts bonus tiers too), and this week's weekly goals: the week, the goal ids

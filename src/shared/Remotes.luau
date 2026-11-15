@@ -63,8 +63,12 @@ Remotes.NAMES = table.freeze({
 	"RequestTakeOffer",
 	-- ("XpBoost" | "PartyXpBoost") Match, once the player's run ended (end screen): prompt that XP Boost product.
 	"RequestXpBoost",
-	-- (defenseId) Match, once the player's run ended: buy Keep It for a rented form they placed (Common.KeepIt).
+	-- (formId) Match, once the player's run ended: Keep It with Cogs, a locked form they used this run
+	-- (Common.RobuxUnlocks).
 	"RequestKeepIt",
+	-- (formId) Prompts the Robux unlock product of a locked form (Common.RobuxUnlocks): in the lobby, at a match
+	-- stall that sells unlocks, or as Keep It once the run ended.
+	"RequestRobuxUnlock",
 	-- () Lobby: watch a rewarded ad that doubles the next run's form XP (Common.XpBoosts).
 	"RequestAdXpRun",
 	-- (what, armor, aura, elite, count, size) Studio sandbox match only (MatchRules.ATTR.Sandbox): spawn `count`

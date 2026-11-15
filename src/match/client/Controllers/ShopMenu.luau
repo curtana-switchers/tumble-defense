@@ -17,7 +17,7 @@
 -- Patch heals the Core at once (once a round for the team).
 -- Loadout: swaps the weapon and traps (LoadoutSwap: Traps, Weapons and, where the match sells unlocks, Deals subtabs, details on hover or tap, drag onto a
 -- slot or tap a slot then a form) for LoadoutRules.swapCost coins; tapping a locked trap asks to unlock it for good
--- with Cogs (same confirm, RequestBuyUnlock; elsewhere a toast sends to the lobby), the cost on the bar's status pill; tapping a
+-- with Cogs or Robux (same confirm, RequestBuyUnlock or RobuxUnlock; elsewhere a toast sends to the lobby), the cost on the bar's status pill; tapping a
 -- slot of the bar on the Offers tab goes there with that slot picked.
 -- Refusals show a toast (Ui.toast) with the reason. It frees the cursor (CameraController.setMenuOpen) and closes
 -- on its X, C on the Loadout tab, when the run's shop time ends (a buy-in or the end), the player walks Config.SHOP_RANGE studs from the
@@ -43,6 +43,7 @@ local LoadoutSwap = require(ReplicatedStorage.Shared.LoadoutSwap)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local OfferCard = require(script.Parent.OfferCard)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local RobuxUnlock = require(ReplicatedStorage.Shared.RobuxUnlock)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TestRules = require(ReplicatedStorage.Shared.TestRules)
@@ -464,7 +465,8 @@ function ShopMenu.start()
 				then ""
 				else UnlockRules.discountNote(id, unlocks, deals)}, `
 				.. (if out then `replacing {ShopRules.displayName(out)}` else "into your loadout"),
-			action = "Unlock",
+			action = if rent or staged then "Unlock" else `{cost} Cogs`,
+			-- The offer's Rent, or (not in the tutorial's lesson) the Robux unlock (RobuxUnlock, user 2026-11-14).
 			alt = if rent
 				then {
 					text = "Rent",
@@ -473,7 +475,15 @@ function ShopMenu.start()
 						rent()
 					end,
 				}
-				else nil,
+				elseif staged then nil
+				else {
+					text = RobuxUnlock.priceText(id),
+					color = Ui.COLOR.Robux,
+					onPick = function()
+						asking = false
+						RobuxUnlock.buy(id)
+					end,
+				},
 			onConfirm = function()
 				asking = false
 				unlockIt(id, cost)

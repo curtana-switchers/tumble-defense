@@ -4,8 +4,8 @@
 -- buys one with Cogs (AccountLevel.spendCogs) at its best discount (UnlockRules.price: first buy or today's deals);
 -- it joins the player's starter pool (LoadoutRules.pool) for good, and counts toward achievements
 -- (Achievements.check). A form that is one of today's deals when it becomes owned is saved as taken (profile
--- `deals`, mirrored in UnlockRules.ATTR.Deals), so the day's deals stay put. `grant` adds one without Cogs (Keep It,
--- Common.KeepIt). A new trap goes into a free slot of the saved loadout (Common.SavedLoadout) and `onGranted`
+-- `deals`, mirrored in UnlockRules.ATTR.Deals), so the day's deals stay put. `grant` adds one without Cogs (a Robux unlock,
+-- Common.RobuxUnlocks). A new trap goes into a free slot of the saved loadout (Common.SavedLoadout) and `onGranted`
 -- listeners (each place's LoadoutService) put it in the live one.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -109,7 +109,7 @@ function Unlocks.unlock(player: Player, id: string): boolean
 	return true
 end
 
--- Gives `player` locked form `id` without Cogs (`reason`, e.g. "KeepIt": bought on the end screen). Returns
+-- Gives `player` locked form `id` without Cogs (`reason`, e.g. "RobuxUnlock": bought with Robux). Returns
 -- true when it did (false when owned or not locked).
 function Unlocks.grant(player: Player, id: string, reason: string?): boolean
 	local data = Profiles.get(player)

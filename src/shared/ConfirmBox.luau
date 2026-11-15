@@ -33,8 +33,8 @@ export type Options = {
 	color: Color3?,
 	onConfirm: () -> (),
 	onCancel: (() -> ())?,
-	-- A second choice between Cancel and the action: its text and what it does.
-	alt: { text: string, onPick: () -> () }?,
+	-- A second choice between Cancel and the action: its text, what it does and its colour (default Blue).
+	alt: { text: string, onPick: () -> (), color: Color3? }?,
 }
 
 local ConfirmBox = {}
@@ -184,6 +184,7 @@ function ConfirmBox.ask(options: Options)
 	local side = (if three then NARROW_WIDTH / 2 + Ui.GAP else Ui.GAP / 2)
 	view.alt.Visible = three
 	view.alt.Text = if options.alt then options.alt.text else ""
+	Ui.paint(view.alt, options.alt and options.alt.color or COLOR.Blue)
 	view.cancel.Size = UDim2.fromOffset(width, Ui.TOUCH)
 	view.cancel.Position = UDim2.new(0.5, -side, 0, view.cancel.Position.Y.Offset)
 	view.action.Size = UDim2.fromOffset(width, Ui.TOUCH)

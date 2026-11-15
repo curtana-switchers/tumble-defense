@@ -65,7 +65,9 @@ local DESCRIPTIONS: { [string]: string } = {
 	XpBoost = `Your weapons and traps earn {Config.XP_BOOST.multiplier}x XP for {Config.XP_BOOST.seconds // 60} minutes, this run included`,
 	PartyXpBoost = `Everyone in this server earns {Config.XP_BOOST.multiplier}x form XP for {Config.XP_BOOST.seconds // 60} minutes, this run included`,
 	AdXpRun = `Your next run earns {Config.AD_XP_RUN}x form XP`,
-	KeepIt = "Unlock this rented trap for good",
+	UnlockSmall = "Unlock this weapon or trap for good",
+	UnlockMedium = "Unlock this weapon or trap for good",
+	UnlockLarge = "Unlock this weapon or trap for good",
 	Vip = `+{math.floor((Config.VIP_BOOST.cogs - 1) * 100 + 0.5)}% Cogs and +{math.floor(
 		(Config.VIP_BOOST.xp - 1) * 100 + 0.5
 	)}% XP from runs, {Config.DEAL.vip} more daily deal, {Config.VIP_COINS} more coins at every run's start, the VIP lounge, VIP Confetti, a gold VIP line over your head and [VIP] in chat`,

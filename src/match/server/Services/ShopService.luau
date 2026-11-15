@@ -11,7 +11,7 @@
 -- (or the team's) defenses for nothing (DefenseService.repairAll), the Barricade Bundle makes their next Barricades free
 -- (DefenseService.giveFreeBarricades). The tray is kept through a rejoin. No reroll is sold for Robux, and no
 -- weapons are sold. At a stall a player may also buy a locked trap or weapon for good with Cogs (RequestBuyUnlock,
--- Common.Unlocks: saved in the profile); it goes in their loadout (LoadoutService.equipBought). Not in the range,
+-- Common.Unlocks: saved in the profile) or Robux (Common.RobuxUnlocks); it goes in their loadout (LoadoutService.equipBought). Not in the range,
 -- the tutorial or a Weekly Challenge (ShopRules.ATTR.SellsUnlocks), whose shop sells goods only.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -26,6 +26,7 @@ local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
+local RobuxUnlocks = require(ServerScriptService.Common.RobuxUnlocks)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Unlocks = require(ServerScriptService.Common.Unlocks)
@@ -280,6 +281,19 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		end
 		if shops[player] and sellsUnlocks() and atStall(player) and Unlocks.unlock(player, id :: string) then
 			LoadoutService.equipBought(player, id :: string)
+		end
+	end)
+	-- Robux unlocks sell where Cog ones do (a stall, where the match sells unlocks).
+	RobuxUnlocks.allow(function(player, id)
+		return shops[player] ~= nil
+			and sellsUnlocks()
+			and atStall(player)
+			and table.find(ShopRules.UNLOCKABLE, id) ~= nil
+	end)
+	-- Bought there, it goes in the loadout as a Cog unlock does.
+	RobuxUnlocks.onBought(function(player, id)
+		if shops[player] and sellsUnlocks() then
+			LoadoutService.equipBought(player, id)
 		end
 	end)
 

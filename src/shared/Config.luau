@@ -30,6 +30,8 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestUnlockForm = { perSecond = 1, burst = 3 },
 	RequestBuyMap = { perSecond = 1, burst = 3 },
 	RequestBuyUnlock = { perSecond = 1, burst = 3 },
+	RequestKeepIt = { perSecond = 1, burst = 3 },
+	RequestRobuxUnlock = { perSecond = 1, burst = 3 },
 	RequestEquipTitle = { perSecond = 2, burst = 4 },
 	RequestLifetimeStats = { perSecond = 1, burst = 3 },
 	RequestMapBoard = { perSecond = 2, burst = 6 },
@@ -4658,7 +4660,8 @@ end)())
 -- team's defenses (OfferService). RegenTonic: REGEN_TONIC regen for the run. RepairAll: every damaged defense of the
 -- buyer's repaired at once, coins still paid (OfferService). XpBoost / PartyXpBoost: XP_BOOST for the buyer / every
 -- player in the server (Common.XpBoosts). AdXpRun: a rewarded ad's reward in the lobby, AD_XP_RUN on the next run.
--- KeepIt: unlocks the rented form the player picked on the end screen (Common.KeepIt).
+-- UnlockSmall / UnlockMedium / UnlockLarge: Robux unlocks (ROBUX_UNLOCK), a locked form for good, picked just
+-- before the prompt (Common.RobuxUnlocks): from the loadout menu, a stall or the end screen's Keep It.
 -- The theme products (Config.THEME_PRODUCTS) are added after these, as "<Theme><suffix>" ("FrostBundle"), and the
 -- sold emotes (Config.EMOTES) as "Emote<id>".
 Config.PRODUCTS = table.freeze((function()
@@ -4673,7 +4676,9 @@ Config.PRODUCTS = table.freeze((function()
 		XpBoost = { id = 0, name = "XP Boost" },
 		PartyXpBoost = { id = 0, name = "Party XP Boost" },
 		AdXpRun = { id = 0, name = "Double XP Run" },
-		KeepIt = { id = 0, name = "Keep It" },
+		UnlockSmall = { id = 0, name = "Unlock" },
+		UnlockMedium = { id = 0, name = "Unlock" },
+		UnlockLarge = { id = 0, name = "Unlock" },
 	}
 	-- Product ids for the sold emotes, by key ("EmoteDance"); 0 until made on the dashboard.
 	local emoteIds: { [string]: number } = {}
@@ -4708,8 +4713,16 @@ Config.REPAIR_ALL = table.freeze({ minDefenses = 2 })
 Config.XP_BOOST = table.freeze({ multiplier = 2, seconds = 1800 })
 -- The lobby's rewarded ad: the player's next run's form XP times this (multiplies with the other boosts).
 Config.AD_XP_RUN = 2
--- End screen: at most this many Keep It buttons (rented forms used this run, most placed first).
-Config.KEEP_IT_SHOWN = 2
+-- End screen: Keep It offers this many locked forms used this run, most used first (one row fits a phone).
+Config.KEEP_IT_SHOWN = 1
+-- Robux unlocks (user 2026-11-14, DESIGN: Monetization, Plan): 3 products by a locked form's base `price` (UnlockRules
+-- .robuxProduct): the first tier whose `max` it doesn't pass. Their Robux prices are set on the dashboard (suggested
+-- 75 / 100 / 150 R$; Managed Pricing), never here. Today's 45 locked forms: 4 small, 16 medium, 25 large.
+Config.ROBUX_UNLOCK = table.freeze({
+	table.freeze({ key = "UnlockSmall", max = 150 }),
+	table.freeze({ key = "UnlockMedium", max = 220 }),
+	table.freeze({ key = "UnlockLarge", max = math.huge }),
+})
 -- Coins a Coin Pouch (or each player's Team Pouch share) pays: base + perWave times the match's wave.
 Config.COIN_POUCH = table.freeze({ base = 100, perWave = 50 })
 -- Speed Boots: the Speed buff (BuffService) they give for the rest of the run.

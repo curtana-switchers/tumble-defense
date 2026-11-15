@@ -1,6 +1,6 @@
 --!strict
--- XP boosts and Keep It as pure rules (Common.XpBoosts, Common.KeepIt, ProgressService): what multiplies a run's
--- form XP, how a purchase extends the XP Boost, and which rented forms a run may keep. Times are server time
+-- XP boosts and Keep It as pure rules (Common.XpBoosts, Common.RobuxUnlocks, ProgressService): what multiplies a
+-- run's form XP, how a purchase extends the XP Boost, and which locked forms a run may keep. Times are server time
 -- (workspace:GetServerTimeNow()). Testable through MCP.
 local Config = require(script.Parent.Config)
 local StatsRules = require(script.Parent.StatsRules)
@@ -9,7 +9,7 @@ local UnlockRules = require(script.Parent.UnlockRules)
 local BoostRules = {}
 
 -- Player attributes: the XP Boost's end (nil = none), true while a watched ad doubles the next run, the multiplier
--- the run's form XP banked at (ProgressService, for the end screen), and the rented forms this run may keep
+-- the run's form XP banked at (ProgressService, for the end screen), and the locked forms this run may keep
 -- (comma-separated, end screen).
 BoostRules.ATTR = table.freeze({
 	XpBoostUntil = "XpBoostUntil",
@@ -44,18 +44,27 @@ function BoostRules.vipRun(xp: number, cogs: number, vip: boolean): (number, num
 	return math.floor(xp * Config.VIP_BOOST.xp), math.floor(cogs * Config.VIP_BOOST.cogs)
 end
 
--- The rented forms a run's `record` may keep: locked forms not in `unlocks` that were placed, most placed first,
--- at most Config.KEEP_IT_SHOWN.
+-- Whether form record `formRecord` was used in its run: placed (a trap), or it hurt or killed something (a weapon).
+local function used(formRecord: StatsRules.FormRecord): boolean
+	return formRecord.placed > 0 or formRecord.kills > 0 or StatsRules.damage(formRecord) > 0
+end
+
+-- The locked forms a run's `record` may keep (Keep It, user 2026-11-14: try, then buy): forms not in `unlocks` that
+-- were used (a rented trap, a Weekly Challenge kit form), most damage first, at most Config.KEEP_IT_SHOWN.
 function BoostRules.keepable(record: StatsRules.PlayerRecord, unlocks: { string }): { string }
 	local forms = {}
 	for form, formRecord in record.forms do
-		if formRecord.placed > 0 and UnlockRules.isLockable(form) and not table.find(unlocks, form) then
+		if used(formRecord) and UnlockRules.isLockable(form) and not table.find(unlocks, form) then
 			table.insert(forms, form)
 		end
 	end
+	local function score(form: string): number
+		local formRecord = record.forms[form]
+		return StatsRules.damage(formRecord) + formRecord.kills + formRecord.placed
+	end
 	table.sort(forms, function(a, b)
-		local placedA, placedB = record.forms[a].placed, record.forms[b].placed
-		return if placedA ~= placedB then placedA > placedB else a < b
+		local scoreA, scoreB = score(a), score(b)
+		return if scoreA ~= scoreB then scoreA > scoreB else a < b
 	end)
 	while #forms > Config.KEEP_IT_SHOWN do
 		table.remove(forms)

@@ -218,6 +218,29 @@ function UnlockRules.price(id: string, bought: number, unlocks: { string }, deal
 	return math.floor(stats.price * scale * share / step + 0.5) * step
 end
 
+-- The Robux unlock product (Config.ROBUX_UNLOCK) that sells locked form `id`, by its base price; nil when not locked.
+function UnlockRules.robuxProduct(id: string): string?
+	if not UnlockRules.isLockable(id) then
+		return nil
+	end
+	local stats = Config.WEAPONS[id] or Config.DEFENSES[id]
+	for _, tier in Config.ROBUX_UNLOCK do
+		if stats.price <= tier.max then
+			return tier.key
+		end
+	end
+	return nil
+end
+
+-- The Robux unlock products' keys, smallest first.
+UnlockRules.ROBUX_PRODUCTS = table.freeze((function()
+	local keys = {}
+	for _, tier in Config.ROBUX_UNLOCK do
+		table.insert(keys, tier.key)
+	end
+	return keys
+end)())
+
 -- True when the player with `unlocks` may take `id` as a starter pick (it's a starter form or unlocked).
 function UnlockRules.has(unlocks: { string }, id: string): boolean
 	return not UnlockRules.isLockable(id) or table.find(unlocks, id) ~= nil
