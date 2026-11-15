@@ -3209,6 +3209,11 @@ Config.TUTORIAL_MATCH = table.freeze({
 		stand = "Stand",
 		hp = 0.25,
 		logRange = 32,
+		-- Until a log has missed the player it can't fall (1 HP at worst) and waits once within `waitRadius` studs
+		-- (flat) of the stand, or `waitLeft` studs before the Core's end, so a player who walked off finds it
+		-- (TutorialActions LogLesson).
+		waitRadius = 14,
+		waitLeft = 12,
 		retry = 3,
 		stale = 6,
 		show = 6,

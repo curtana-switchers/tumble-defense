@@ -550,7 +550,8 @@ TutorialActions.runs = {
 		end
 		local boss = Config.TUTORIAL_MATCH.boss
 		local scripted: { [Folder]: true } = {}
-		local slowed = false
+		local slowed, parked = false, false
+		local stand = TutorialSpots.spot(boss.stand)
 		local checkedAt = 0
 		logPending, logDodged, logSeen, logNextAt = false, false, false, 0
 		logLoop = RunService.Heartbeat:Connect(function()
@@ -575,6 +576,24 @@ TutorialActions.runs = {
 				BossService.script(troll.instance, true)
 			end
 			local winding = troll.instance:GetAttribute(EnemyRules.ATTR.BossAttack) == "LogRoll"
+			-- Until a log has missed the player it can't fall (1 HP left at worst: the kill box) and it waits on its
+			-- way to the Hall's exit (the stand) or short of the Core, so a player who walked off finds it there: the
+			-- tutorial waits for them (code review 2026-11-14).
+			if not logDodged then
+				EnemyService.setHpFloor(troll.instance, 1)
+				local offset = if stand then troll.position - stand.Position else nil
+				local near = offset and Vector3.new(offset.X, 0, offset.Z).Magnitude <= boss.waitRadius
+				if (near or troll.left <= boss.waitLeft) and not winding then
+					EnemyService.hold(troll.instance, math.huge)
+					parked = true
+				end
+			else
+				EnemyService.setHpFloor(troll.instance, nil)
+				if parked then
+					parked = false
+					EnemyService.hold(troll.instance, 0)
+				end
+			end
 			if winding and not slowed then
 				slowed = true
 				local slow = Config.TUTORIAL_MATCH.slow
@@ -634,6 +653,10 @@ TutorialActions.runs = {
 		for _, body in EnemyService.snapshot() do
 			local was = spots[body.instance]
 			now[body.instance] = body.position
+			-- The troll waiting for the dodge lesson (LogLesson) waits for the player too.
+			if logLoop and not logDodged and body.instance:GetAttribute(EnemyRules.ATTR.Boss) ~= nil then
+				continue
+			end
 			if match.phase() ~= "Combat" or not was or (body.position - was).Magnitude > stuck.moved then
 				continue
 			end

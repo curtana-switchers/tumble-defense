@@ -371,12 +371,12 @@ TutorialBeats.BEATS = table.freeze({
 			},
 			{
 				-- The Core is hurt, so the stall's first offer is a Core Patch (TutorialService.offers); passes at once
-				-- when the Core is whole.
+				-- when the Core is whole. The menu's Offer1, not the shop preview panel's (shown, never pressed).
 				id = "Patch",
 				live = { "Shop" },
 				coins = Config.CORE_PATCH.cost,
 				check = { kind = "Patched" },
-				cue = { arrow = "ShopStall", glyph = "Shop", icon = "Core", path = { "Offer1" } },
+				cue = { arrow = "ShopStall", glyph = "Shop", icon = "Core", path = { "ShopMenu/Offer1" } },
 			},
 			{
 				id = "Ready6",

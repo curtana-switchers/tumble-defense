@@ -148,6 +148,8 @@ type Enemy = {
 	holdUntil: number,
 	-- Never attacks, shoots or casts (`setHarmless`: a standing practice dummy).
 	harmless: boolean?,
+	-- Damage never takes its HP under this (`setHpFloor`: the tutorial's troll until its dodge lesson is done).
+	hpFloor: number?,
 	haste: number,
 	hasteUntil: number,
 	-- `dash`: its own speed multiplier until `dashUntil`.
@@ -880,7 +882,7 @@ function EnemyService.damage(
 		amount = ArmorRules.absorb(enemy.armor, amount, element, StatusRules.armorDamage(enemy.statuses))
 		showArmor(instance, enemy)
 	end
-	enemy.hp = math.max(0, enemy.hp - amount)
+	enemy.hp = math.max(enemy.hpFloor or 0, enemy.hp - amount)
 	reportDamage(instance, enemy, before, element, credit)
 	if enemy.hp == 0 then
 		enemies[instance] = nil
@@ -1408,6 +1410,14 @@ function EnemyService.setHarmless(instance: Folder)
 	local enemy = enemies[instance]
 	if enemy then
 		enemy.harmless = true
+	end
+end
+
+-- Damage never takes `instance`'s HP under `floor` (nil: it can fall again).
+function EnemyService.setHpFloor(instance: Folder, floor: number?)
+	local enemy = enemies[instance]
+	if enemy then
+		enemy.hpFloor = floor
 	end
 end
 

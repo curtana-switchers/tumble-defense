@@ -1163,6 +1163,22 @@ function TutorialGuide.start()
 					at = Vector2.new(point.X, point.Y) - Vector2.new(0, MOUSE_OVER * scale)
 				end
 			end
+			-- Touch, the stall's menu not open yet: the fingertip on the stall's prompt bubble, hidden while the stall
+			-- is off screen (the arrows lead there; mid-screen the hand pointed at nothing: code review 2026-11-14).
+			if touch and current and current.cue and current.cue.glyph == "Shop" and not (tapAt and tapAt.Parent) then
+				local stall = CollectionService:GetTagged("ShopStall")[1]
+				local prompt = stall and stall:FindFirstChildWhichIsA("ProximityPrompt", true)
+				local holder = prompt and prompt.Parent
+				local point, onScreen = Vector3.zero, false
+				if holder and holder:IsA("BasePart") then
+					point, onScreen = workspace.CurrentCamera:WorldToViewportPoint(holder.Position)
+				end
+				if onScreen then
+					at = Vector2.new(point.X, point.Y)
+				else
+					glyph.Visible = false
+				end
+			end
 			local moving = knob ~= nil
 			if moving then
 				-- The thumbstick sits centred on the thumbstick area (or low on the left), still.
