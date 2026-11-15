@@ -1,9 +1,10 @@
 --!strict
--- The progression pacing model (0.4.7.1; stages, tiered achievements, Codex and the form goal 0.6.16.0): how many
--- runs a player needs for their first Cog unlock, every unlock, account levels 10 and 30, the first stage 10 clear
--- and every stage, from the real rules and Config, and where the Cogs come from. Below level 10 every finished run is
--- one level (AccountRules.gain). Paste into MCP execute_luau (Server, during a playtest: Edit mode can serve a stale
--- module). Returns markdown, the assumptions first.
+-- The progression pacing model (0.4.7.1; stages, tiered achievements, Codex and the form goal 0.6.16.0; maps bought
+-- with Cogs 0.8.1.0): how many runs a player needs for their first Cog unlock and map, every form, every map,
+-- everything, account levels 10 and 30, the first stage 10 clear and every stage, from the real rules and Config, and
+-- where the Cogs come from and how many by a run. Below level 10 every finished run is one level (AccountRules.gain).
+-- Paste into MCP execute_luau (Server, during a playtest: Edit mode can serve a stale module). Returns markdown, the
+-- assumptions first.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Shared = ReplicatedStorage.Shared
@@ -26,13 +27,41 @@ local MAIN_SHARE = 0.25 -- share of the player's kill XP each main form gets
 local GATE: { [number]: number } = { [7] = 6, [8] = 8, [9] = 10, [10] = 10 }
 local DAYS = 400
 local SCENARIOS = { { perDay = 1, winRate = 0.5 }, { perDay = 3, winRate = 0.5 }, { perDay = 5, winRate = 0.7 } }
+-- How a player spends: "Forms" buys the cheapest of the next form and the next map as soon as affordable (maps come
+-- last); "Maps" saves for the next map, buying forms only with the Cogs above its price.
+local ORDERS = { "Forms", "Maps" }
 
-local MAPS = {}
+-- The campaign maps, the free one (the first easy map) first, then the rest cheapest first (list order on a tie).
+local MAPS, GROUP = {}, {}
 for _, map in Config.SURVIVAL_MAPS do
 	if not map.test then
 		table.insert(MAPS, map.id)
+		GROUP[map.id] = map.group
 	end
 end
+local FREE = MAPS[1]
+for _, id in MAPS do
+	if GROUP[id] == "Easy" then
+		FREE = id
+		break
+	end
+end
+local function mapPrice(id: string): number
+	return if id == FREE then 0 else Config.MAP_PRICE[GROUP[id]]
+end
+do
+	local free = table.remove(MAPS, table.find(MAPS, FREE) :: number)
+	local rank = table.clone(MAPS)
+	table.sort(MAPS, function(a, b)
+		return mapPrice(a) < mapPrice(b) or mapPrice(a) == mapPrice(b) and table.find(rank, a) < table.find(rank, b)
+	end)
+	table.insert(MAPS, 1, free)
+end
+local mapTotal = 0
+for _, id in MAPS do
+	mapTotal += mapPrice(id)
+end
+local formPrice = UnlockRules.price
 
 -- A solo run's waves, kills, Elites and bosses on `map` at `stage` (cached).
 local runCache: { [string]: { number } } = {}
@@ -58,11 +87,11 @@ end
 -- Every locked form is bought cheapest first, each priced by how many came before (no level picks: 0.7.8.0).
 local order = table.clone(UnlockRules.LOCKED)
 table.sort(order, function(a, b)
-	return UnlockRules.price(a, 0) < UnlockRules.price(b, 0)
+	return formPrice(a, 0) < formPrice(b, 0)
 end)
 local total = 0
 for owned, id in order do
-	total += UnlockRules.price(id, owned - 1)
+	total += formPrice(id, owned - 1)
 end
 local poolCogs, poolXp = 0, 0
 for _, goal in Config.DAILY_GOALS do
@@ -77,19 +106,26 @@ local stagesInAll = #MAPS * #Config.STAGES
 local out = {
 	"Assumptions:",
 	`- Solo (every clear also earns its crown); a loss clears {LOSS_WAVES} waves; a run's kills are its map and stage's whole waves`,
-	`- Stages are climbed in order, stage 1 on every map first (each opens the next map), then stage 2, and so on. A stage needs the main forms at level {GATE[7]} (stage 7), {GATE[8]} (8), {GATE[9]} (9-10); with nothing to climb the player replays their top stage on the first map`,
+	`- Stages are climbed in order, stage 1 on every owned map first, then stage 2, and so on. A stage needs the main forms at level {GATE[7]} (stage 7), {GATE[8]} (8), {GATE[9]} (9-10); with nothing to climb the player replays their top stage on the first map`,
 	`- {math.floor(MAIN_SHARE * 100)}% of the player's form XP goes to each main form (4 main forms)`,
 	`- The day's pool goals (about {math.round(poolCogs)} Cogs) take {GOAL_RUNS} runs; the form goal ({Config.DAILY.formGoal.cogs} Cogs) is met by the day's first win; the streak is never broken`,
 	`- Codex: the {enemyEntries + statusEntries} enemies and statuses found over the first {CODEX_RUNS} runs, a form ({formEntries} in all) each time one is picked or bought`,
 	"- Achievements from wins, waves, kills, Elites, bosses, stages (top, top solo, all), Cog unlocks and account level; not flawless wins, pits, slams, juggles, reactions, mastered forms or stars",
-	`- No level picks; unlocks bought cheapest first as soon as affordable ({#order} forms, {total} Cogs)`,
+	`- No level picks; forms ({#order}, {total} Cogs, cheapest first) and maps ({#MAPS - 1} bought, {mapTotal} Cogs, cheapest first: {MAPS[1]} free), {total + mapTotal} Cogs in all, bought as soon as affordable. Forms first: the cheaper of the next form and map; maps first: forms only with the Cogs above the next map's price`,
 	"",
-	"| Runs a day | Win rate | First unlock | Every unlock | Account 10 | Account 30 | Stage 10 | Every stage |",
-	"|---|---|---|---|---|---|---|---|",
+	"| Runs a day | Win rate | Buys | First unlock | First map | Every form | Every map | Everything | Account 10 | Account 30 | Stage 10 | Every stage |",
+	"|---|---|---|---|---|---|---|---|---|---|---|---|",
 }
+local MARKS = { 25, 50, 100, 200, 300 }
 
 local sources = {}
-for _, scenario in SCENARIOS do
+local SIMS = {}
+for _, run in SCENARIOS do
+	for _, buys in ORDERS do
+		table.insert(SIMS, { perDay = run.perDay, winRate = run.winRate, buys = buys })
+	end
+end
+for _, scenario in SIMS do
 	local xp, cogs, runs, formXp, bought = 0, 0, 0, 0, 0
 	local counters = {
 		wins = 0,
@@ -104,11 +140,14 @@ for _, scenario in SCENARIOS do
 		level = 1,
 	}
 	local progress = table.create(#MAPS, 0)
+	local mapsOwned = 1
+	local earned, marks = 0, {}
 	local paid: { [string]: boolean } = {}
 	local from = { runs = 0, levels = 0, streak = 0, goals = 0, achievements = 0, emblems = 0, codex = 0 }
-	local first, every, level10, level30, stage10, allStages
+	local first, firstMap, every, everyMap, everything, level10, level30, stage10, allStages
 	local function addCogs(source: string, amount: number)
 		cogs += amount
+		earned += amount
 		from[source] += amount
 	end
 	local function gain(source: string, addXp: number, plusCogs: number, run: boolean?)
@@ -126,8 +165,7 @@ for _, scenario in SCENARIOS do
 				return nil, nil
 			end
 			for index in MAPS do
-				local open = index == 1 or progress[index - 1] >= Config.EMBLEMS.open
-				if open and progress[index] == stage - 1 then
+				if index <= mapsOwned and progress[index] == stage - 1 then
 					return index, stage
 				end
 			end
@@ -177,12 +215,35 @@ for _, scenario in SCENARIOS do
 				addCogs("codex", (enemyEntries + statusEntries) / CODEX_RUNS * Config.CODEX.cogs)
 			end
 			counters.level = AccountRules.level(xp)
-			while bought < #order and cogs >= UnlockRules.price(order[bought + 1], bought) do
-				cogs -= UnlockRules.price(order[bought + 1], bought)
-				bought += 1
-				counters.unlocks = bought
-				addCogs("codex", Config.CODEX.cogs)
-				first = first or runs
+			-- Buy forms and maps by the scenario's order (ORDERS) while anything is affordable.
+			while true do
+				local form = if bought < #order then formPrice(order[bought + 1], bought) else math.huge
+				local map = if mapsOwned < #MAPS then mapPrice(MAPS[mapsOwned + 1]) else math.huge
+				local takeForm
+				if scenario.buys == "Maps" then
+					if cogs >= map then
+						takeForm = false
+					elseif form < math.huge and cogs - form >= (if map < math.huge then map else 0) then
+						takeForm = true
+					else
+						break
+					end
+				else
+					if math.min(form, map) == math.huge or cogs < math.min(form, map) then
+						break
+					end
+					takeForm = form <= map
+				end
+				cogs -= if takeForm then form else map
+				if takeForm then
+					bought += 1
+					counters.unlocks = bought
+					addCogs("codex", Config.CODEX.cogs)
+					first = first or runs
+				else
+					mapsOwned += 1
+					firstMap = firstMap or runs
+				end
 			end
 			for _, achievement in Config.ACHIEVEMENTS do
 				local value = counters[achievement.stat]
@@ -192,17 +253,22 @@ for _, scenario in SCENARIOS do
 				end
 			end
 			every = every or (bought >= #order and runs)
-			level10 = level10 or (level >= 10 and runs)
-			level30 = level30 or (level >= 30 and runs)
+			everyMap = everyMap or (mapsOwned >= #MAPS and runs)
+			everything = everything or (every and everyMap and runs)
+			level10 = level10 or (counters.level >= 10 and runs)
+			level30 = level30 or (counters.level >= 30 and runs)
+			if table.find(MARKS, runs) then
+				marks[runs] = earned
+			end
 			stage10 = stage10 or (counters.topStage >= 10 and runs)
 			allStages = allStages or (counters.stages >= stagesInAll and runs)
 		end
 	end
 	table.insert(
 		out,
-		`| {scenario.perDay} | {scenario.winRate} | {first or "-"} | {every or "-"} | {level10 or "-"} | {level30 or "-"} | {stage10 or "-"} | {allStages or "-"} |`
+		`| {scenario.perDay} | {scenario.winRate} | {scenario.buys} | {first or "-"} | {firstMap or "-"} | {every or "-"} | {everyMap or "-"} | {everything or "-"} | {level10 or "-"} | {level30 or "-"} | {stage10 or "-"} | {allStages or "-"} |`
 	)
-	table.insert(sources, { scenario = scenario, from = from, runs = runs })
+	table.insert(sources, { scenario = scenario, from = from, runs = runs, marks = marks })
 end
 
 -- Where the Cogs came from over the whole stretch, per scenario.
@@ -210,17 +276,18 @@ table.insert(out, "")
 table.insert(out, `Cogs earned over {DAYS} days, by source:`)
 table.insert(
 	out,
-	"| Runs a day | Runs | Runs' pay | Levels | Streak | Goals | Achievements | Emblems | Codex | Total |"
+	"| Runs a day | Buys | Runs | Runs' pay | Levels | Streak | Goals | Achievements | Emblems | Codex | Total |"
 )
-table.insert(out, "|---|---|---|---|---|---|---|---|---|---|")
+table.insert(out, "|---|---|---|---|---|---|---|---|---|---|---|")
 for _, entry in sources do
 	local f = entry.from
 	local sum = f.runs + f.levels + f.streak + f.goals + f.achievements + f.emblems + f.codex
 	table.insert(
 		out,
 		string.format(
-			"| %d | %d | %d | %d | %d | %d | %d | %d | %d | %d |",
+			"| %d | %s | %d | %d | %d | %d | %d | %d | %d | %d | %d |",
 			entry.scenario.perDay,
+			entry.scenario.buys,
 			entry.runs,
 			f.runs,
 			f.levels,
@@ -232,6 +299,24 @@ for _, entry in sources do
 			sum
 		)
 	)
+end
+
+-- Cogs earned (all sources, before spending) by a run.
+table.insert(out, "")
+table.insert(out, "Cogs earned by run:")
+local head, line = { "| Runs a day | Buys" }, { "|---|---" }
+for _, mark in MARKS do
+	table.insert(head, ` | {mark}`)
+	table.insert(line, "|---")
+end
+table.insert(out, table.concat(head) .. " |")
+table.insert(out, table.concat(line) .. "|")
+for _, entry in sources do
+	local row = { `| {entry.scenario.perDay} | {entry.scenario.buys}` }
+	for _, mark in MARKS do
+		table.insert(row, ` | {if entry.marks[mark] then math.round(entry.marks[mark]) else "-"}`)
+	end
+	table.insert(out, table.concat(row) .. " |")
 end
 
 -- Form levels: runs to level 10 for a form credited with `share` of the player's kills (stage 1, first normal map).

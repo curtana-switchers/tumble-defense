@@ -4454,11 +4454,16 @@ Config.LEADERBOARD = table.freeze({ size = 10, refresh = 120 })
 -- the lobby's unlock viewer, then it joins that player's starter pool for good. Its Cog price is its shop `price`
 -- times a scale that grows with the unlocks the player already has (user 2026-11-03: quick first unlocks, then a
 -- longer chase): `scales[n + 1]` with n owned (the last one past the list), rounded to the nearest `round`.
--- Provisional (tests/Economy.luau).
+-- 0.8.1.0 (user 2026-11-14): with MAP_PRICE, owning every form and map takes about 300 runs, the top achievement
+-- tiers' length (tests/Economy.luau). Provisional.
 Config.UNLOCK_PRICE = table.freeze({
-	scales = table.freeze({ 2, 2, 2, 2.5, 2.5, 2.5, 3 }) :: { number },
+	scales = table.freeze({ 2, 2, 2, 3, 3, 4, 4, 5, 5 }) :: { number },
 	round = 50,
 })
+-- Map prices in Cogs, one per MAP_GROUPS group (user 2026-11-14, DESIGN: Maps and progression): every campaign map
+-- but the first easy one (SURVIVAL_MAPS order), which is free, is bought at its group's price, in any order. A
+-- player saving for one affords a normal map after about 15-18 runs. Provisional, with UNLOCK_PRICE.
+Config.MAP_PRICE = table.freeze({ Easy = 5000, Normal = 10000, Hard = 15000 }) :: { [Types.MapGroup]: number }
 -- Holding the repair or upgrade key (or a card's button) while sweeping over defenses (BuildController). `access`:
 -- "Free" for everyone, "Off" for no one; DefenseService.holdAccess is the one place a future product or pass plugs
 -- in. `delay` seconds before a held key starts acting, `gap` between two defenses swept over, `sameGap` between two
