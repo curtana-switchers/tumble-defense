@@ -1131,7 +1131,13 @@ export type MatchSetup = {
 	-- Survival only: the Endless run this match is a leg of (EndlessRules; nil off Endless). Its map and stage come
 	-- from EndlessRules.leg(endless, endless.leg), whatever the other fields say.
 	endless: EndlessRun?,
+	-- Survival only: a Competitive run (no Robux in the run, Competitive boards; MatchRules.kindOf); nil or false is
+	-- Casual. A Weekly Challenge run is always Competitive, whatever this says.
+	competitive: boolean?,
 }
+
+-- A run's kind (MatchRules.kindOf): Casual allows every Robux product and the stock; Competitive none of them.
+export type RunKind = "Casual" | "Competitive"
 
 -- A permanent buff an Endless leg carries to the next (BuffService; never a timed or round one).
 export type EndlessBuff = { source: string, kind: BuffKind, value: number }

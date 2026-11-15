@@ -5,7 +5,8 @@
 -- just under Roblox's top bar (user 2026-11-13): the purse:
 -- coins with a "+N" pop on gains, and the team's score, which turns gold with a "COMBO xN +score" line in the left
 -- column under it on Combo Multiplier kills (the first one of a match also shows a hint under the top bar). The
--- left column also holds the current map's name and the player's HP (`healthSpot`, WeaponController). Under the top bar, a small prompt
+-- left column also holds the current map's name, the run's kind under it (Casual or Competitive, MatchRules.ATTR.RunKind:
+-- its icon and word; hold the icon for why) and the player's HP (`healthSpot`, WeaponController). Under the top bar, a small prompt
 -- stack: the Ready button (with the ready count, key F; on touch screens the big Ready touch control
 -- instead, not while placing), the surrender vote's tally and time left with Yes/No (keys Y and N), a warning in
 -- the build phase when the coming wave brings a boss (BossNext), and in combat the boss's name and HP bar while
@@ -260,7 +261,7 @@ function MatchHud.start()
 	mapLabel.TextXAlignment = Enum.TextXAlignment.Left
 	mapLabel.TextWrapped = false
 	mapLabel.TextColor3 = COLOR.Brass
-	mapLabel.LayoutOrder = 0
+	mapLabel.LayoutOrder = -1
 	local function showMap()
 		local map = if inRange then nil else MapRules.get(state:GetAttribute(ATTR.Map))
 		mapLabel.Visible = map ~= nil
@@ -268,6 +269,20 @@ function MatchHud.start()
 	end
 	showMap()
 	state:GetAttributeChangedSignal(ATTR.Map):Connect(showMap)
+	-- The run's kind under the map (none off a Survival run).
+	local kindTag = Icons.tag(left, "RunKind", "Small")
+	kindTag.frame.LayoutOrder = 0
+	local function showKind()
+		local kind = state:GetAttribute(ATTR.RunKind)
+		local info = if type(kind) == "string" and not inRange then MatchRules.KINDS[kind] else nil
+		kindTag.frame.Visible = info ~= nil
+		if info then
+			kindTag.set(info.icon :: any, kind :: string)
+			kindTag.label.TextColor3 = if kind == "Competitive" then COLOR.Coin else COLOR.Cream
+		end
+	end
+	showKind()
+	state:GetAttributeChangedSignal(ATTR.RunKind):Connect(showKind)
 	local health = Instance.new("Frame")
 	health.Name = "Health"
 	health.BackgroundTransparency = 1

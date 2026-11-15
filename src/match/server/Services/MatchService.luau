@@ -172,6 +172,9 @@ local tutorialMode = false
 -- A Weekly Challenge run (setup.challenge, ChallengeRules): the week's map, stage, Dares and loadout at one form
 -- level for everyone; no swaps, rentals, unlocks, Robux offers or Second Chance (a fair race); nil off one.
 local challenge: Types.ChallengeWeek? = nil
+-- A Competitive run (MatchRules.kindOf; every Weekly Challenge run): no Robux in the run (no Robux offers, Second
+-- Chance, VIP start coins, stock or Robux stall unlocks) and the only kind on the run boards. Off one, Casual.
+local competitive = false
 -- An Endless leg (setup.endless, EndlessRules): the run so far and this leg (its map, stage and extra enemy HP); nil
 -- off one. Its waves are the stage's last Config.ENDLESS.legWaves: `waveOffset` stage waves come before its first.
 local endless: Types.EndlessRun? = nil
@@ -590,6 +593,8 @@ local function sendLeg(travel: Travel)
 		traps = travel.traps,
 		stage = leg.stage,
 		endless = travel.run,
+		-- Every leg keeps the run's kind.
+		competitive = if competitive then true else nil,
 	}
 	state:SetAttribute(ATTR.NextRun, leg.stage)
 	print(`[MatchService] sending the team to Endless leg {leg.leg}: {leg.map} stage {leg.stage}`)
@@ -775,6 +780,7 @@ local function sendNextStage(stage: number)
 		weapons = weapons,
 		traps = traps,
 		stage = stage,
+		competitive = if competitive then true else nil,
 	}
 	print(`[MatchService] sending the team to {match.setup.map} stage {stage}`)
 	if not Teleport.toMatch(players, setup) then
@@ -1035,8 +1041,8 @@ local function onReachedCore(damage: number)
 		end
 		return
 	end
-	-- One buy-in a run, and none in the Weekly Challenge or Endless (fair boards).
-	if match.buyInOffered or challenge or endless then
+	-- One buy-in a run, and none in a Competitive run (the Weekly Challenge among them) or Endless (fair boards).
+	if match.buyInOffered or competitive or challenge or endless then
 		MatchService.endMatch("Lost")
 		return
 	end
@@ -1226,8 +1232,6 @@ function MatchService.start(setup: Types.MatchSetup)
 	if setup.mode == "Survival" and setup.challenge then
 		local week = ChallengeRules.roll(setup.challenge)
 		challenge = week
-		-- The same for everyone: no VIP start coins (user 2026-11-13).
-		EconomyService.noVipCoins()
 		setup.map = week.map
 		setup.stage = week.stage
 	end
@@ -1236,6 +1240,11 @@ function MatchService.start(setup: Types.MatchSetup)
 		endless, endlessLeg = setup.endless, leg
 		setup.map = leg.map
 		setup.stage = leg.stage
+	end
+	-- No Robux in a Competitive run: no VIP start coins either (the Weekly's since user 2026-11-13).
+	competitive = MatchRules.kindOf(setup) == "Competitive"
+	if competitive then
+		EconomyService.noVipCoins()
 	end
 	local stage = if MatchRules.isStage(setup.stage) then setup.stage :: number else Config.DEFAULT_STAGE
 	local waves = if range
@@ -1280,6 +1289,7 @@ function MatchService.start(setup: Types.MatchSetup)
 	state:SetAttribute(ATTR.Stage, if range or tutorialMode then nil else stage)
 	state:SetAttribute(ATTR.Map, setup.map)
 	state:SetAttribute(ChallengeRules.ATTR, if challenge then challenge.week else nil)
+	state:SetAttribute(ATTR.RunKind, MatchRules.kindOf(setup))
 	state:SetAttribute(EndlessRules.ATTR.Leg, if endless then endless.leg else nil)
 	state:SetAttribute(EndlessRules.ATTR.Waves, if endless then endless.waves else nil)
 	state:SetAttribute(ATTR.Sandbox, sandbox)
@@ -1305,7 +1315,7 @@ function MatchService.start(setup: Types.MatchSetup)
 	local min, max = MapService.getBounds(match.arena)
 	PlayerService.start(match.arena)
 	StatsService.start()
-	ProgressService.start(range, tutorialMode, if challenge then challenge.week else nil)
+	ProgressService.start(range, tutorialMode, if challenge then challenge.week else nil, competitive)
 	CodexService.start(not range and not tutorialMode)
 	-- Studio: ServerStorage.DebugEndMatch (result: "Won", "Lost" or "Surrendered") ends the match now, as testEnd.
 	if RunService:IsStudio() then
@@ -1391,8 +1401,8 @@ function MatchService.start(setup: Types.MatchSetup)
 		PerkService.setTeamDares(endless.dares)
 	end
 	OfferService.start({
-		-- No Robux offers in the tutorial or the Weekly Challenge either.
-		range = range or tutorialMode or challenge ~= nil,
+		-- No Robux offers in the tutorial or a Competitive run (the Weekly Challenge among them) either.
+		range = range or tutorialMode or competitive,
 		players = function()
 			return match.players
 		end,

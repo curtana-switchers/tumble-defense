@@ -1,7 +1,8 @@
 --!strict
 -- Lobby parties on the queue pads (QueueService), pure logic. A player standing on a pad may create a party or
 -- join an open one there; the leader (who created it, or the next member if they leave) sets its size and (on a
--- Survival pad) its stage, makes it friends only, kicks members (who can't rejoin it for Config.PARTY.kickBan seconds), cancels it or starts the
+-- Survival pad) its stage, its kind (Casual or Competitive, on a map or Endless pad; the Weekly Challenge's is
+-- always Competitive), makes it friends only, kicks members (who can't rejoin it for Config.PARTY.kickBan seconds), cancels it or starts the
 -- match. Leaving the pad leaves the party. The server mirrors each pad's parties in the pad attribute
 -- ATTR.Parties and each player's pad (its ATTR.PadId, 0 for none) in the player attribute ATTR.Pad.
 local Config = require(script.Parent.Config)
@@ -17,6 +18,8 @@ export type Party = {
 	kicked: { number },
 	-- The stage its Survival match plays (Config.STAGES).
 	stage: number,
+	-- A Competitive run (MatchRules.kindOf); false is Casual, the default.
+	competitive: boolean,
 }
 
 export type Problem = "Full" | "Kicked" | "NotFriend" | "InParty"
@@ -33,6 +36,8 @@ export type Action =
 	| "Cancel"
 	| "Stage"
 	| "Tutorial"
+	-- The leader's Casual (0) / Competitive (1) switch.
+	| "Kind"
 
 local PartyRules = {}
 
@@ -46,7 +51,7 @@ PartyRules.ATTR = table.freeze({
 })
 
 PartyRules.ACTIONS = table.freeze(
-	{ "Create", "Join", "Leave", "Size", "Friends", "Kick", "Start", "Cancel", "Stage", "Tutorial" } :: { string }
+	{ "Create", "Join", "Leave", "Size", "Friends", "Kick", "Start", "Cancel", "Stage", "Tutorial", "Kind" } :: { string }
 )
 PartyRules.MIN_SIZE = 1
 PartyRules.MAX_SIZE = Config.SURVIVAL_MAX_PLAYERS
@@ -58,6 +63,7 @@ function PartyRules.new(leader: number): Party
 		friendsOnly = false,
 		kicked = {},
 		stage = Config.DEFAULT_STAGE,
+		competitive = false,
 	}
 end
 
@@ -115,12 +121,13 @@ local function decodeIds(text: string): { number }
 	return list
 end
 
--- The ATTR.Parties value: "size:friends:members:kicked:stage" per party, joined by ";" (ids by ".").
+-- The ATTR.Parties value: "size:friends:members:kicked:stage:competitive" per party, joined by ";" (ids by ".").
 function PartyRules.encode(parties: { Party }): string
 	local parts = table.create(#parties)
 	for index, party in parties do
 		local friends = if party.friendsOnly then 1 else 0
-		parts[index] = `{party.size}:{friends}:{ids(party.members)}:{ids(party.kicked)}:{party.stage}`
+		local competitive = if party.competitive then 1 else 0
+		parts[index] = `{party.size}:{friends}:{ids(party.members)}:{ids(party.kicked)}:{party.stage}:{competitive}`
 	end
 	return table.concat(parts, ";")
 end
@@ -136,13 +143,14 @@ function PartyRules.decode(value: unknown): { Party }
 		local size = tonumber(fields[1])
 		local members = decodeIds(fields[3] or "")
 		local stage = tonumber(fields[5])
-		if #fields == 5 and size and #members > 0 then
+		if #fields == 6 and size and #members > 0 then
 			table.insert(parties, {
 				members = members,
 				size = math.clamp(math.floor(size), PartyRules.MIN_SIZE, PartyRules.MAX_SIZE),
 				friendsOnly = fields[2] == "1",
 				kicked = decodeIds(fields[4]),
 				stage = if MatchRules.isStage(stage) then stage :: number else Config.DEFAULT_STAGE,
+				competitive = fields[6] == "1",
 			})
 		end
 	end

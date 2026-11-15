@@ -18,7 +18,8 @@
 -- emblems and goes on the week's board instead (Leaderboards.submitChallenge, solo or team); a player's first win of
 -- the week pays Config.CHALLENGE.bonus once (Common.ChallengeBonus), named in EMBLEM_ATTR like an emblem's Cogs. Its
 -- forms play at a pinned level, so only forms the player owns bank XP there. An Endless run's waves go on the Endless
--- boards (Leaderboards.submitEndless) at each leg's end and the run's, never emblems or map boards.
+-- boards (Leaderboards.submitEndless) at each leg's end and the run's, never emblems or map boards. Only a Competitive
+-- run (`start`'s `competitive`) goes on any of these run boards for now.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -98,6 +99,9 @@ local enabled = false
 local tutorial = false
 -- A Weekly Challenge run's week (nil off one).
 local challengeWeek: number? = nil
+-- Whether this run goes on the run boards (map, Weekly and Endless): a Competitive run only, until the boards get
+-- their Casual sections (ROADMAP M8). Lifetime counts take every run.
+local boards = false
 
 -- What `player`'s form XP is multiplied by when banked (BoostRules.multiplier), shown to them as XpMultiplier.
 local function xpMultiplier(player: Player): number
@@ -350,7 +354,9 @@ function ProgressService.finish(players: { Player }, won: boolean, run: Run?)
 			continue
 		end
 		if enabled and run and run.endless then
-			Leaderboards.submitEndless(player, not run.solo, run.endless)
+			if boards then
+				Leaderboards.submitEndless(player, not run.solo, run.endless)
+			end
 		elseif enabled and run and week then
 			if won and ChallengeBonus.claim(player, week) then
 				emblemCogs[player.UserId] = Config.CHALLENGE.bonus.cogs
@@ -360,7 +366,9 @@ function ProgressService.finish(players: { Player }, won: boolean, run: Run?)
 					`Weekly Challenge bonus +{Config.CHALLENGE.bonus.cogs} Cogs`
 				)
 			end
-			Leaderboards.submitChallenge(player, week, not run.solo, mapRun(player, won).score)
+			if boards then
+				Leaderboards.submitChallenge(player, week, not run.solo, mapRun(player, won).score)
+			end
 		elseif enabled and run then
 			-- Tinker's Keep's emblem is the tutorial's alone, not a Survival win on its test pad's map.
 			local pieces: { EmblemRules.Piece } = if won and run.map ~= EmblemRules.TUTORIAL
@@ -375,7 +383,9 @@ function ProgressService.finish(players: { Player }, won: boolean, run: Run?)
 				newStages[player.UserId] = firsts
 				player:SetAttribute(ProgressService.EMBLEM_ATTR, EmblemRules.describe(pieces))
 			end
-			Leaderboards.submitRun(player, run.map, run.stage, mapRun(player, won))
+			if boards then
+				Leaderboards.submitRun(player, run.map, run.stage, mapRun(player, won))
+			end
 		end
 		ProgressService.bank(player, won)
 		local record, unlocks = StatsService.record(player.UserId), Unlocks.of(player)
@@ -388,7 +398,7 @@ end
 -- An Endless leg was cleared with `players`: raises each one's Endless board entry to the run's `waves` so far
 -- (`solo`: one player all along). The leg banks as they leave for the next one.
 function ProgressService.endlessBoard(players: { Player }, waves: number, solo: boolean)
-	if not enabled then
+	if not enabled or not boards then
 		return
 	end
 	for _, player in players do
@@ -398,9 +408,10 @@ end
 
 -- `range`: the test range (nothing banks); `teaching`: the tutorial match (only `levelNow` and its first win bank);
 -- `week`: a Weekly
--- Challenge run's week. Call once.
-function ProgressService.start(range: boolean, teaching: boolean?, week: number?)
+-- Challenge run's week; `competitive`: a Competitive run (only those go on the run boards). Call once.
+function ProgressService.start(range: boolean, teaching: boolean?, week: number?, competitive: boolean?)
 	enabled = not range
+	boards = competitive == true
 	tutorial = teaching == true
 	challengeWeek = week
 	FormLevels.start(true)

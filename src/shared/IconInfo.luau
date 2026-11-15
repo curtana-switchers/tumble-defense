@@ -67,6 +67,8 @@ local INFO: { [string]: Info } = {
 	},
 	SupplyCrate = { name = "Supply Crate", text = "Potions and kits for your stock, kept between runs" },
 	Satchel = { name = "Tray", text = "Your potions and kits for this run: open it to use one" },
+	Casual = { name = "Casual", text = "Robux helpers allowed; Casual boards" },
+	Competitive = { name = "Competitive", text = "No Robux helpers in the run; Competitive boards" },
 	-- Match.
 	Core = { name = "Core", text = "Defend it: the run is lost when it breaks" },
 	Wave = { name = "Wave", text = "The wave you're on" },

@@ -377,6 +377,8 @@ function ShopMenu.start()
 	local sandbox = state:GetAttribute(MatchRules.ATTR.Sandbox) == true
 	-- No stock in the tutorial.
 	local tutorial = state:GetAttribute(TutorialRules.MATCH_ATTR) == true
+	-- A Competitive run (MatchRules.kindOf) has no Robux in it: no Stock tab, Robux unlocks or Starter Pack.
+	local competitive = state:GetAttribute(MatchRules.ATTR.RunKind) == "Competitive"
 	-- Swaps cost nothing in the sandbox.
 	local free = sandbox
 
@@ -400,7 +402,7 @@ function ShopMenu.start()
 			end
 			showTab(name)
 		end)
-		button.Visible = name ~= "Stock" or not tutorial
+		button.Visible = name ~= "Stock" or not (tutorial or competitive)
 		tabButtons[name] = button
 	end
 	local coinsTag = Icons.tag(panel, "Coins", "Heading")
@@ -487,7 +489,7 @@ function ShopMenu.start()
 						rent()
 					end,
 				}
-				elseif staged then nil
+				elseif staged or competitive then nil
 				else {
 					text = RobuxUnlock.priceText(id),
 					color = Ui.COLOR.Robux,
@@ -561,6 +563,9 @@ function ShopMenu.start()
 		sandbox = sandbox,
 		sellsUnlocks = function()
 			return player:GetAttribute(ShopRules.ATTR.SellsUnlocks) == true
+		end,
+		sellsRobux = function()
+			return not competitive
 		end,
 		-- A locked trap or weapon: unlock it for good with Cogs, where the match sells unlocks (user 2026-11-09;
 		-- weapons since 0.7.10.2).

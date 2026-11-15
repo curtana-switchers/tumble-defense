@@ -81,7 +81,24 @@ MatchRules.ATTR = table.freeze({
 	SubCoreMaxHp = "SubCoreMaxHp",
 	SubCoreFallen = "SubCoreFallen",
 	SubCoreFell = "SubCoreFell",
+	-- The run's kind (Types.RunKind, MatchRules.kindOf); nil off a Survival run (the tutorial, range, Practice Yard).
+	RunKind = "RunKind",
 })
+
+-- Each run kind's tag: its icon (Icons) and the one line why, for the pad card, the HUD and the end screen.
+MatchRules.KINDS = table.freeze({
+	Casual = table.freeze({ icon = "Casual", line = "Robux helpers on · no boards yet" }),
+	Competitive = table.freeze({ icon = "Competitive", line = "No Robux helpers · Competitive boards" }),
+}) :: { [string]: { icon: string, line: string } }
+
+-- A run's kind from its setup: Survival only (nil for the tutorial, range and Practice Yard); a Weekly Challenge run
+-- is always Competitive.
+function MatchRules.kindOf(setup: Types.MatchSetup): Types.RunKind?
+	if setup.mode ~= "Survival" then
+		return nil
+	end
+	return if setup.competitive == true or setup.challenge ~= nil then "Competitive" else "Casual"
+end
 
 -- The build phase ends early when there is at least one player and all of them are ready.
 -- Whether `value` is a stage (a whole number from 1 to #Config.STAGES).
@@ -257,6 +274,7 @@ local isSetup = Validate.struct({
 	),
 	stage = Validate.optional(Validate.integer(1, #Config.STAGES)),
 	challenge = Validate.optional(Validate.integer(0, 2 ^ 31)),
+	competitive = Validate.optional(Validate.boolean()),
 	-- Checked whole by EndlessRules.parse.
 	endless = function(_value: unknown): boolean
 		return true
@@ -268,7 +286,8 @@ local isSetup = Validate.struct({
 -- Config.TUTORIAL_MATCH.map, Survival on a MapRules map), a party of 1 to
 -- SURVIVAL_MAX_PLAYERS user ids, a weapon and up to Config.LOADOUT_SLOTS different traps each (locked ones too: the
 -- match checks them against each player's unlocks, LoadoutService.checkUnlocks), and a stage, if any, and a Weekly
--- Challenge week or an Endless run (Survival only, not both; EndlessRules.parse, its map the leg's).
+-- Challenge week or an Endless run (Survival only, not both; EndlessRules.parse, its map the leg's), and whether it's
+-- Competitive (Survival only).
 function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 	if not isSetup(data) then
 		return nil
@@ -281,6 +300,7 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 		traps: { [string]: { Types.DefenseId } }?,
 		stage: number?,
 		challenge: number?,
+		competitive: boolean?,
 		endless: unknown,
 	}
 	local endless = if raw.endless ~= nil then EndlessRules.parse(raw.endless) else nil
@@ -296,7 +316,9 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 	-- Only a Survival run plays an Endless leg, on that leg's map.
 	local endlessOk = endless == nil
 		or (raw.mode == "Survival" and raw.challenge == nil and EndlessRules.leg(endless, endless.leg).map == raw.map)
-	if not mapOk or not challengeOk or not endlessOk or #raw.party == 0 then
+	-- Only a Survival run is Casual or Competitive.
+	local kindOk = raw.competitive == nil or raw.mode == "Survival"
+	if not mapOk or not challengeOk or not endlessOk or not kindOk or #raw.party == 0 then
 		return nil
 	end
 	local traps: { [string]: { Types.DefenseId } }? = nil
@@ -318,6 +340,7 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 		stage = raw.stage,
 		challenge = raw.challenge,
 		endless = endless,
+		competitive = raw.competitive,
 	}
 end
 

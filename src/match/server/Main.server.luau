@@ -85,6 +85,10 @@ if RunService:IsStudio() and type(testEndless) == "number" and testEndless >= 1 
 	run.leg = math.floor(testEndless)
 	setup.endless = run
 end
+-- Studio: Workspace TestCompetitive (true) makes the run Competitive (MatchRules.kindOf).
+if RunService:IsStudio() and workspace:GetAttribute("TestCompetitive") == true then
+	setup.competitive = true
+end
 if practice or RunService:IsStudio() and workspace:GetAttribute("TestPractice") == true then
 	setup = { mode = "Practice", map = Config.PRACTICE_MAP, party = nil }
 elseif RunService:IsStudio() and workspace:GetAttribute("TestRange") == true then
@@ -142,5 +146,9 @@ if setup.challenge then
 end
 if setup.endless then
 	stageText ..= `, Endless leg {setup.endless.leg}`
+end
+local kind = MatchRules.kindOf(setup)
+if kind then
+	stageText ..= `, {kind}`
 end
 print(`[Server] Tumble Defense match {Version} started ({setup.mode} on {setup.map}{stageText})`)

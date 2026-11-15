@@ -52,6 +52,8 @@ export type Options = {
 	onLocked: ((id: string) -> ())?,
 	-- Whether forms can be unlocked here now, so DEALS shows (nil: wherever `onLocked` is given).
 	sellsUnlocks: (() -> boolean)?,
+	-- Whether Robux sells here (nil: yes); false hides the Starter Pack banner (a Competitive run).
+	sellsRobux: (() -> boolean)?,
 	-- A tap was refused (a toast says why), for a sound.
 	onDenied: (() -> ())?,
 	-- A change was refused for coins.
@@ -508,6 +510,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		return kind ~= "Deals"
 			and options.onLocked ~= nil
 			and (sells == nil or sells())
+			and (options.sellsRobux == nil or (options.sellsRobux :: () -> boolean)())
 			and not every()
 			and next(staged()) == nil
 			and StarterPick.offered()

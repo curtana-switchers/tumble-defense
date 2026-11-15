@@ -16,6 +16,10 @@
 -- whether the player's first win this week still pays the bonus (ChallengeRules.CLAIMED_ATTR). The Endless pad
 -- (Mode "Endless") shows what a run is on top (hold it for more), gated like a map by the leader's progress: an owned
 -- map cleared on the last stage (EndlessRules.isOpen).
+-- In a party on a map, Endless or Weekly Challenge pad, the run's kind (Casual or Competitive, MatchRules.kindOf) sits
+-- in the header beside the title: its icon and word, a switch the leader taps ("Kind"; the Weekly is always
+-- Competitive), with its one line why (MatchRules.KINDS) under the members. The parties to join show their kind's icon
+-- on the leader's headshot. The card has no room for another row on a 640x360 phone (user 2026-11-14 mock-up rule).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
@@ -48,6 +52,9 @@ local JOIN_WIDTH = 96
 local MAX_JOIN = 2
 local STEP_WIDTH = Ui.TOUCH
 local SIZE_WIDTH = 48
+-- The header's run kind switch, and the kind icon on a joinable party's headshot.
+local KIND_WIDTH = 140
+local KIND_ICON = 20
 
 -- A stage's colour: green for the first ones, then blue, then red.
 local function stageColor(stage: number): Color3
@@ -133,6 +140,26 @@ function PartyCard.start(hidden: (boolean) -> ())
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextColor3 = COLOR.Coin
 	local close = Ui.closeButton(card)
+	-- The run's kind (in a party on a pad with one): the leader's switch, a tag for the rest.
+	local kindButton = Ui.button(card, "Kind", "", "Body")
+	kindButton.AnchorPoint = Vector2.new(1, 0)
+	kindButton.Position = UDim2.new(1, -Ui.PAD, 0, Ui.PAD)
+	kindButton.Size = UDim2.fromOffset(KIND_WIDTH, Ui.TOUCH)
+	kindButton.TextXAlignment = Enum.TextXAlignment.Right
+	kindButton.Visible = false
+	local kindIcon = Icons.make(kindButton, "Casual", 26)
+	kindIcon.Position = UDim2.new(0, 15, 0.5, 0)
+	-- What tapping it does now (nil: nothing, it's a tag).
+	local onKind: (() -> ())? = nil
+	kindButton.Activated:Connect(function()
+		if IconTips.wasHold() then
+			return
+		elseif onKind then
+			onKind()
+		else
+			Ui.toast("The party leader picks Casual or Competitive")
+		end
+	end)
 	local body = Instance.new("Frame")
 	body.Name = "Body"
 	body.BackgroundTransparency = 1
@@ -166,6 +193,28 @@ function PartyCard.start(hidden: (boolean) -> ())
 	end
 	local inner = WIDTH - 2 * Ui.PAD
 	local half = (inner - Ui.GAP) / 2
+
+	-- Whether this pad's runs have a kind (a map's, Endless's, the Weekly Challenge's), and `party`'s.
+	local function kindOf(party: PartyRules.Party): Types.RunKind?
+		local kind: Types.RunKind? = nil
+		if weekly or ((survival or endlessPad) and party.competitive) then
+			kind = "Competitive"
+		elseif survival or endlessPad then
+			kind = "Casual"
+		end
+		return kind
+	end
+	local function kindColor(kind: string): Color3
+		return if kind == "Competitive" then COLOR.Coin else COLOR.Cream
+	end
+	-- The kind's why line at `y` (MatchRules.KINDS). Returns the next y.
+	local function kindLine(kind: string, y: number): number
+		local line = Ui.label(body, "KindLine", MatchRules.KINDS[kind].line, "Small")
+		line.Position = UDim2.fromOffset(0, y)
+		line.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
+		line.TextColor3 = kindColor(kind)
+		return y + LINE_HEIGHT + Ui.GAP
+	end
 
 	-- The members' headshots in a row at `y`; the leader may tap the others to kick them.
 	local function members(party: PartyRules.Party, y: number, leading: boolean): number
@@ -412,6 +461,12 @@ function PartyCard.start(hidden: (boolean) -> ())
 			local leader = PartyRules.leader(party)
 			local head = headshot(body, leader, Ui.TOUCH, true)
 			head.Position = UDim2.fromOffset(0, y)
+			local kind = kindOf(party)
+			if kind then
+				local badge = Icons.make(head, MatchRules.KINDS[kind].icon :: any, KIND_ICON)
+				badge.Position = UDim2.new(1, -KIND_ICON / 2 + 4, 1, -KIND_ICON / 2 + 4)
+				badge.ZIndex = head.ZIndex + 1
+			end
 			local players = `{#party.members}/{party.size} players`
 			local line = if survival then `{players} · Stage {party.stage}` else players
 			local name = Ui.label(body, "Party", `{nameOf(leader)}\n{line}`, "Body")
@@ -493,6 +548,10 @@ function PartyCard.start(hidden: (boolean) -> ())
 		waiting.Position = UDim2.fromOffset(0, y)
 		waiting.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
 		y += LINE_HEIGHT + Ui.GAP
+		local kind = kindOf(party)
+		if kind then
+			y = kindLine(kind, y)
+		end
 		if weekly then
 			y = weekBlock(y, false)
 		elseif endlessPad then
@@ -513,15 +572,22 @@ function PartyCard.start(hidden: (boolean) -> ())
 	-- Leading a party: the members (tap to kick), size and Friends only, Cancel and Start.
 	local function leader(party: PartyRules.Party): number
 		local y = members(party, 0, true)
-		local hint = Ui.label(
-			body,
-			"Hint",
-			if #party.members > 1 then "Tap a player to kick them" else "Waiting for players to join",
-			"Small"
-		)
-		hint.Position = UDim2.fromOffset(0, y)
-		hint.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
-		y += LINE_HEIGHT + Ui.GAP
+		-- On a pad with run kinds its why line takes the hint's place (no room for both on a phone; a tapped
+		-- headshot still asks before a kick).
+		local kind = kindOf(party)
+		if kind then
+			y = kindLine(kind, y)
+		else
+			local hint = Ui.label(
+				body,
+				"Hint",
+				if #party.members > 1 then "Tap a player to kick them" else "Waiting for players to join",
+				"Small"
+			)
+			hint.Position = UDim2.fromOffset(0, y)
+			hint.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
+			y += LINE_HEIGHT + Ui.GAP
+		end
 		if weekly then
 			y = weekBlock(y, false)
 		elseif endlessPad then
@@ -602,15 +668,37 @@ function PartyCard.start(hidden: (boolean) -> ())
 		weekly = mode == "Challenge"
 		endlessPad = mode == "Endless"
 		close.Visible = party == nil
+		-- The run's kind in the header, beside a shorter title (count first, the name cut short if need be).
+		local kind = if party then kindOf(party) else nil
+		kindButton.Visible = kind ~= nil
+		onKind = nil
+		if party and kind then
+			local info = MatchRules.KINDS[kind]
+			kindButton.Text = kind
+			kindButton.TextColor3 = kindColor(kind)
+			Icons.paint(kindIcon, info.icon :: any)
+			local leads = PartyRules.leader(party) == player.UserId
+			Ui.paint(kindButton, if leads and not weekly then COLOR.Blue else COLOR.WoodDark)
+			if leads and not weekly then
+				onKind = function()
+					send("Kind", if party.competitive then 0 else 1)
+				end
+			end
+		end
+		local reserve = if kind then KIND_WIDTH + Ui.GAP elseif party then 0 else Ui.TOUCH + Ui.GAP
+		title.Size = UDim2.new(1, -2 * Ui.PAD - reserve, 0, HEADER_HEIGHT)
+		title.TextTruncate = Enum.TextTruncate.AtEnd
+		local counted = if party then `{#party.members}/{party.size}` else ""
 		local height
 		if not party then
 			title.Text = modeName
 			height = browse(parties)
 		elseif PartyRules.leader(party) == player.UserId then
-			title.Text = `YOUR PARTY · {#party.members}/{party.size}`
+			title.Text = if kind then `{counted} · YOUR PARTY` else `YOUR PARTY · {counted}`
 			height = leader(party)
 		else
-			title.Text = `{string.upper(nameOf(PartyRules.leader(party)))}'S PARTY · {#party.members}/{party.size}`
+			local name = string.upper(nameOf(PartyRules.leader(party)))
+			title.Text = if kind then `{counted} · {name}'S PARTY` else `{name}'S PARTY · {counted}`
 			height = member(party)
 		end
 		body.Size = UDim2.new(1, -2 * Ui.PAD, 0, height)

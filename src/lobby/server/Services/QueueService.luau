@@ -16,6 +16,8 @@
 -- The Endless pad (Mode "Endless", no Map) is a Survival queue whose matches start a new Endless run on its first
 -- leg's map (setup.endless, EndlessRules): no stage to pick, and Start needs the leader to have a map for Endless
 -- (EndlessRules.maps: owned and cleared on the last stage), the maps the run visits.
+-- A map or Endless pad's leader picks the run's kind ("Kind": Casual, the default, or Competitive; MatchRules.kindOf),
+-- noted in the setup (`competitive`); the Weekly Challenge is always Competitive.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -147,7 +149,8 @@ local function handOff(
 	map: string,
 	stage: number?,
 	challenge: number?,
-	endless: Types.EndlessRun?
+	endless: Types.EndlessRun?,
+	competitive: boolean?
 )
 	local userIds = {}
 	local weapons: { [string]: Types.WeaponId } = {}
@@ -170,6 +173,7 @@ local function handOff(
 		stage = stage,
 		challenge = challenge,
 		endless = endless,
+		competitive = if mode == "Survival" and (competitive or challenge ~= nil) then true else nil,
 	}
 	task.spawn(function()
 		if not Teleport.toMatch(party, setup) then
@@ -345,6 +349,8 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 		and (userId :: number) <= maxStage(queue, player.UserId)
 	then
 		entry.party.stage = userId :: number
+	elseif action == "Kind" and userId and queue.mode == "Survival" and not queue.challenge then
+		entry.party.competitive = userId == 1
 	elseif action == "Friends" and userId then
 		entry.party.friendsOnly = userId == 1
 	elseif action == "Kick" and userId and userId ~= player.UserId then
@@ -374,13 +380,21 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 			local maps = EndlessRules.maps(MapProgress.of(player) or {}, MapProgress.owned(player) or {})
 			local run = EndlessRules.new(Random.new():NextInteger(0, 2 ^ 31 - 1), maps)
 			local leg = EndlessRules.leg(run, run.leg)
-			handOff(party, mode, leg.map, leg.stage, nil, run)
+			handOff(party, mode, leg.map, leg.stage, nil, run, entry.party.competitive)
 		elseif queue.challenge then
 			local week = ChallengeRules.week(os.time())
 			local info = ChallengeRules.roll(week)
 			handOff(party, mode, info.map, info.stage, week)
 		else
-			handOff(party, mode, queue.map, if mode == "Survival" then entry.party.stage else nil)
+			handOff(
+				party,
+				mode,
+				queue.map,
+				if mode == "Survival" then entry.party.stage else nil,
+				nil,
+				nil,
+				mode == "Survival" and entry.party.competitive
+			)
 		end
 	elseif action == "Cancel" then
 		table.remove(queue.parties, index :: number)

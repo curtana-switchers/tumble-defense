@@ -17,7 +17,8 @@
 -- kept through a rejoin. No reroll is sold for Robux, and no
 -- weapons are sold. At a stall a player may also buy a locked trap or weapon for good with Cogs (RequestBuyUnlock,
 -- Common.Unlocks: saved in the profile) or Robux (Common.RobuxUnlocks); it goes in their loadout (LoadoutService.equipBought). Not in the range,
--- the tutorial or a Weekly Challenge (ShopRules.ATTR.SellsUnlocks), whose shop sells goods only.
+-- the tutorial or a Weekly Challenge (ShopRules.ATTR.SellsUnlocks), whose shop sells goods only. A Competitive run
+-- (MatchRules.kindOf, the Weekly's among them) has no Robux in it: no stock, Robux unlocks or Starter Pack at a stall.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -115,6 +116,12 @@ end
 local function challenge(): boolean
 	local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
 	return state ~= nil and state:GetAttribute(ChallengeRules.ATTR) ~= nil
+end
+
+-- Whether this is a Competitive run (MatchRules.ATTR.RunKind): no stock, Robux unlocks or Starter Pack.
+local function competitive(): boolean
+	local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
+	return state ~= nil and state:GetAttribute(MatchRules.ATTR.RunKind) == "Competitive"
 end
 
 -- New offers, avoiding the ones in `avoid` where possible.
@@ -347,6 +354,7 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 	RobuxUnlocks.allow(function(player, id)
 		return shops[player] ~= nil
 			and sellsUnlocks()
+			and not competitive()
 			and atStall(player)
 			and table.find(ShopRules.UNLOCKABLE, id) ~= nil
 	end)
@@ -357,9 +365,9 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		end
 	end)
 
-	-- Stock sells at any stall but the tutorial's.
+	-- Stock sells at any stall but the tutorial's or a Competitive run's.
 	Stock.allow(function(player)
-		return shops[player] ~= nil and curated == nil and atStall(player)
+		return shops[player] ~= nil and curated == nil and not competitive() and atStall(player)
 	end)
 	RemoteService.listen("RequestWithdrawStock", { Validate.oneOf(StockRules.STOCKABLE) }, function(player, id)
 		local shop = shops[player]
@@ -368,6 +376,7 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 			not shop
 			or not stock
 			or curated
+			or competitive()
 			or not atStall(player)
 			or StockRules.withdrawProblem(id :: string, stock, shop.tray, taken(shop))
 		then
@@ -389,7 +398,7 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 
 	-- The Starter Pack sells there too, its forms into the loadout the same way.
 	StarterPack.allow(function(player)
-		return shops[player] ~= nil and sellsUnlocks() and atStall(player)
+		return shops[player] ~= nil and sellsUnlocks() and not competitive() and atStall(player)
 	end)
 	StarterPack.onBought(function(player, forms)
 		if shops[player] and sellsUnlocks() then

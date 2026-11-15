@@ -142,6 +142,9 @@ export type Kind =
 	-- The saved stock: a supply crate (Robux) and the tray's toggle.
 	| "SupplyCrate"
 	| "Satchel"
+	-- A run's kind (MatchRules.kindOf): Casual or Competitive.
+	| "Casual"
+	| "Competitive"
 
 export type Tag = {
 	frame: Frame,
@@ -1377,6 +1380,35 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			s(0.5, 0.48, 0.84, 0.24, LEATHER_DARK, 0.3),
 			s(0.5, 0.6, 0.16, 0.14, COLOR.Coin, 0.2),
 			s(0.5, 0.6, 0.06, 0.06, COLOR.Ink),
+		},
+	},
+	-- A steaming teacup on its saucer (a Casual run: anything goes).
+	Casual = {
+		filled = {
+			s(0.38, 0.16, 0.07, 0.2, STEAM, 0.5, 12),
+			s(0.58, 0.14, 0.07, 0.2, STEAM, 0.5, -12),
+			s(0.78, 0.54, 0.2, 0.24, COLOR.Cream, 0.5),
+			s(0.46, 0.55, 0.62, 0.42, COLOR.Cream, 0.3),
+			s(0.48, 0.83, 0.86, 0.1, COLOR.Cream, 0.5),
+		},
+		details = {
+			s(0.78, 0.54, 0.08, 0.1, COLOR.Ink, 0.5),
+			s(0.46, 0.4, 0.5, 0.06, PLANK, 0.5),
+			s(0.46, 0.58, 0.62, 0.07, COLOR.Blue),
+		},
+	},
+	-- Two crossed steel swords with brass guards (a Competitive run: no Robux helpers, on the boards).
+	Competitive = {
+		filled = {
+			s(0.5, 0.42, 0.13, 0.78, STEEL, 0.5, 45),
+			s(0.5, 0.42, 0.13, 0.78, STEEL, 0.5, -45),
+			s(0.29, 0.71, 0.3, 0.09, COLOR.Coin, 0.5, 45),
+			s(0.71, 0.71, 0.3, 0.09, COLOR.Coin, 0.5, -45),
+			circle(0.16, 0.84, 0.14, COLOR.BrassDark),
+			circle(0.84, 0.84, 0.14, COLOR.BrassDark),
+		},
+		details = {
+			s(0.5, 0.42, 0.04, 0.6, WHITE, 0.5, 45),
 		},
 	},
 	-- Three planks tied with rope (Barricade Bundle).

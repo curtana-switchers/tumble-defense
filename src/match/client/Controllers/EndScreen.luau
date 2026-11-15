@@ -19,6 +19,7 @@
 -- or decline ([N]), the declines so far and the offer's timer. Reads the attributes MatchService sets (MatchRules.ATTR).
 -- A cleared Endless leg shows "MAP CLEARED!", the run's waves and the next map until the team travels there; an
 -- Endless run's end counts the waves of every leg.
+-- The score shares its line with the run's kind (Casual or Competitive, MatchRules.ATTR.RunKind; hold its icon for why).
 -- Phone-first: the result and highlights on the left, the XP on the right, the countdown and Stats along the bottom.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -118,8 +119,31 @@ function EndScreen.start()
 		tag.frame.Position = UDim2.fromOffset(x + COLUMN / 2, y + height / 2)
 		return tag
 	end
-	local scoreTag = columnTag("Score", Ui.PAD, SCORE_Y, SCORE_HEIGHT, "Title")
+	-- The score and the run's kind, centred on one line.
+	local scoreRow = Instance.new("Frame")
+	scoreRow.Name = "ScoreRow"
+	scoreRow.BackgroundTransparency = 1
+	scoreRow.Position = UDim2.fromOffset(Ui.PAD, SCORE_Y)
+	scoreRow.Size = UDim2.fromOffset(COLUMN, SCORE_HEIGHT)
+	scoreRow.Parent = panel
+	local scoreList = Instance.new("UIListLayout")
+	scoreList.FillDirection = Enum.FillDirection.Horizontal
+	scoreList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	scoreList.VerticalAlignment = Enum.VerticalAlignment.Center
+	scoreList.SortOrder = Enum.SortOrder.LayoutOrder
+	scoreList.Padding = UDim.new(0, 3 * Ui.GAP)
+	scoreList.Parent = scoreRow
+	local scoreTag = Icons.tag(scoreRow, "Score", "Title")
 	scoreTag.label.TextColor3 = COLOR.Coin
+	local kindTag = Icons.tag(scoreRow, "RunKind", "Body")
+	kindTag.frame.LayoutOrder = 1
+	local kind = state:GetAttribute(ATTR.RunKind)
+	local kindInfo = if type(kind) == "string" then MatchRules.KINDS[kind] else nil
+	kindTag.frame.Visible = kindInfo ~= nil
+	if kindInfo then
+		kindTag.set(kindInfo.icon :: any, kind :: string)
+		kindTag.label.TextColor3 = if kind == "Competitive" then COLOR.Coin else COLOR.Cream
+	end
 	local highlightTags: { Icons.Tag } = {}
 	for i = 1, 3 do
 		highlightTags[i] =
@@ -472,7 +496,7 @@ function EndScreen.start()
 			tag.frame.Visible = not offer and tag.label.Text ~= ""
 		end
 		rewardsView.setVisible(not offer and not RewardRules.isEmpty(inbox))
-		scoreTag.frame.Visible = not offer
+		scoreRow.Visible = not offer
 		local keep = not offer and keeping()
 		keepTile.button.Visible = keep
 		keepTags.frame.Visible = keep

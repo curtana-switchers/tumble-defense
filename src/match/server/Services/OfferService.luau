@@ -60,8 +60,10 @@ local held: { [Player]: string } = {}
 local overclockRun = 0
 
 -- In the match while it still runs: after the end, receipts aren't granted, so Roblox keeps them.
+-- Whether `player` is in a match that sells Robux helpers: a purchase landing in one that doesn't (a Competitive
+-- run's, from a receipt left over) waits for a run that does.
 local function inMatch(player: Player): boolean
-	return match.phase() ~= "Ended" and table.find(match.players(), player) ~= nil
+	return not match.range and match.phase() ~= "Ended" and table.find(match.players(), player) ~= nil
 end
 
 local function wearsBoots(player: Player): boolean
