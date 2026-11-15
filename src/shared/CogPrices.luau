@@ -183,7 +183,8 @@ end
 -- `price` rounded to the nearest Cog price step.
 function CogPrices.rounded(price: number): number
 	local step = CogPrices.round()
-	return math.floor(price / step + 0.5) * step
+	-- At least one step: a live config low enough to round a price to 0 mustn't give it away.
+	return math.max(step, math.floor(price / step + 0.5) * step)
 end
 
 local function load()

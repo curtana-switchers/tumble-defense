@@ -897,18 +897,22 @@ function PartyCard.start(hidden: (boolean) -> ())
 		other:GetAttributeChangedSignal(EmblemRules.OWNED_ATTR):Connect(refresh)
 		other:GetAttributeChangedSignal(ChallengeRules.CLAIMED_ATTR):Connect(refresh)
 		if other == player then
-			-- The Buy button's price check, and a toast for each map bought.
+			-- The Buy button's price check, the VIP pad's lead (just bought VIP), and a toast for each map bought.
 			other:GetAttributeChangedSignal(AccountRules.ATTR.Cogs):Connect(refresh)
+			other:GetAttributeChangedSignal(Products.passAttr("Vip")):Connect(refresh)
+			-- The profile's first mirror (it may land after this starts) is what they had, not new.
+			local loaded = other:GetAttribute(EmblemRules.OWNED_ATTR) ~= nil
 			local known = EmblemRules.decodeOwned(other:GetAttribute(EmblemRules.OWNED_ATTR))
 			other:GetAttributeChangedSignal(EmblemRules.OWNED_ATTR):Connect(function()
 				local owned = EmblemRules.decodeOwned(other:GetAttribute(EmblemRules.OWNED_ATTR))
-				for _, id in owned do
+				for _, id in (if loaded then owned else {}) :: { string } do
 					local info = MapRules.get(id)
 					if info and not table.find(known, id) then
 						Ui.toast(`{info.title} is yours! Create a party to play it`, COLOR.Good)
 						Sounds.play("Unlock")
 					end
 				end
+				loaded = true
 				known = owned
 			end)
 		end

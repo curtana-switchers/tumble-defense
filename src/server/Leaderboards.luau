@@ -55,6 +55,8 @@ local PREFIX = "Lb6_"
 local STUDIO_PREFIX = "LbS6_"
 -- Seconds a bests write waits, so a run's board numbers go in one UpdateAsync.
 local FLUSH_DELAY = 1
+-- Seconds at most the server's close waits for bests writes.
+local CLOSE_WAIT = 20
 -- The Weekly Challenge keys' start (ChallengeRules.boardKey): a bests key keeps only this week's.
 local WEEKLY_KEY = "^Challenge_W(%d+)_"
 
@@ -442,6 +444,7 @@ local function readBests(userId: number): boolean
 		return false
 	end
 	reading[userId] = true
+	local asked = os.clock()
 	local ok, value = pcall(function()
 		return store:GetAsync(tostring(userId))
 	end)
@@ -450,8 +453,9 @@ local function readBests(userId: number): boolean
 		warn(`[Leaderboards] couldn't read bests: {value}`)
 		return false
 	end
-	-- A bests write that finished meanwhile is newer than this read.
-	if not cached[userId] then
+	-- A bests write that finished meanwhile is newer than this read; an older entry (expired) is replaced.
+	local entry = cached[userId]
+	if not entry or entry.at < asked then
 		cached[userId] = { bests = merged(value, {}), at = os.clock() }
 	end
 	return true
@@ -582,11 +586,22 @@ function Leaderboards.start(show: boolean)
 	end
 	if not memory then
 		bestsStore = DataStoreService:GetDataStore(storeName("Bests"))
-		-- What waits as the server closes goes in now.
+		-- What waits as the server closes goes in now, and the server waits for the writes (and for bests noted a
+		-- moment later by players leaving), up to CLOSE_WAIT seconds.
 		game:BindToClose(function()
-			for userId in pending do
-				task.spawn(flush, userId)
-			end
+			local began = os.clock()
+			local writing = 0
+			repeat
+				for userId in pending do
+					writing += 1
+					task.spawn(function()
+						flush(userId)
+						writing -= 1
+					end)
+				end
+				task.wait(0.5)
+			until (next(pending) == nil and writing == 0 and os.clock() - began >= FLUSH_DELAY + 1)
+				or os.clock() - began >= CLOSE_WAIT
 		end)
 	end
 	if not show then

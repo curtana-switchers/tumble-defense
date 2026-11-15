@@ -1149,6 +1149,8 @@ export type EndlessCarry = {
 	perks: PerkSet,
 	buffs: { EndlessBuff },
 	boots: boolean,
+	-- Auto Repair is on for the run (nil: off; older notes have none).
+	autoRepair: boolean?,
 }
 
 -- An Endless run (EndlessRules), as noted for the server playing leg `leg`: `seed` fixes its route; `waves` and

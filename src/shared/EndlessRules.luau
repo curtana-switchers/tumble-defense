@@ -143,6 +143,7 @@ local isRun = Validate.struct({
 				32
 			),
 			boots = Validate.boolean(),
+			autoRepair = Validate.optional(Validate.boolean()),
 		}),
 		MAX_PLAYERS
 	),
@@ -169,6 +170,7 @@ function EndlessRules.parse(data: unknown): Types.EndlessRun?
 			perks = { threads = table.clone(own.perks.threads), specs = specs, boons = table.clone(own.perks.boons) },
 			buffs = buffs,
 			boots = own.boots,
+			autoRepair = own.autoRepair,
 		}
 	end
 	-- Known campaign maps only; none left (an old note, or maps a newer build added) plays every campaign map.

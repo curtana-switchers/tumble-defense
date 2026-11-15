@@ -50,6 +50,10 @@ local PASS_LOOKUP_TRIES = 4
 local prompts: { [Player]: { [string]: number } } = {}
 -- Player -> product key -> true once bought here and until its receipt is granted (no time limit, unlike `prompts`).
 local unreceipted: { [Player]: { [string]: boolean } } = {}
+-- Player -> product key -> os.clock() of its last prompt here and of its last grant here. Roblox doesn't promise
+-- the receipt lands after the prompt's Finished event: a grant since the prompt opened means it's already in.
+local promptedAt: { [Player]: { [string]: number } } = {}
+local grantedAt: { [Player]: { [string]: number } } = {}
 local listening = false
 
 local function keyOf(list: { [string]: Types.Product }, id: number): string?
@@ -89,6 +93,8 @@ local function grant(player: Player, key: string, source: Source): boolean
 		if unreceipted[player] then
 			unreceipted[player][key] = nil
 		end
+		grantedAt[player] = grantedAt[player] or {}
+		grantedAt[player][key] = os.clock()
 		print(`[Marketplace] granted {key} to {player.Name} ({source})`)
 		Analytics.event(player, "ProductGranted", 1, { key, source })
 		player:SetAttribute(Products.GRANTED_AT, workspace:GetServerTimeNow())
@@ -138,6 +144,8 @@ function Marketplace.prompt(player: Player, key: string): boolean
 	local ok, problem = pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, player, product.id)
 	if ok then
 		hold(player, key, Config.PURCHASE_HOLD_MAX)
+		promptedAt[player] = promptedAt[player] or {}
+		promptedAt[player][key] = os.clock()
 	else
 		warn(`[Marketplace] prompting {key} for {player.Name} failed: {problem}`)
 	end
@@ -307,7 +315,10 @@ function Marketplace.start()
 		if player and key and Marketplace.pending(key, player) then
 			hold(player, key, if purchased then Config.PURCHASE_RECEIPT_WAIT else nil)
 		end
-		if player and key and purchased then
+		local granted = player and key and (grantedAt[player] or {})[key]
+		local opened = player and key and (promptedAt[player] or {})[key]
+		local landed = granted ~= nil and opened ~= nil and granted >= opened
+		if player and key and purchased and not landed then
 			unreceipted[player] = unreceipted[player] or {}
 			unreceipted[player][key] = true
 		end
@@ -329,6 +340,8 @@ function Marketplace.start()
 		settled[player] = nil
 		prompts[player] = nil
 		unreceipted[player] = nil
+		promptedAt[player] = nil
+		grantedAt[player] = nil
 	end)
 end
 

@@ -26,6 +26,8 @@ function VipInvite.start()
 	local accept = Remotes.get("RequestAcceptInvite")
 	-- The invite the open box is for (its value), nil while none is.
 	local asking: string? = nil
+	-- Set while an invite waits for another question to close.
+	local waiting = false
 	local function changed()
 		local value = player:GetAttribute(PartyRules.ATTR.Invite)
 		if asking and value ~= asking and ConfirmBox.isOpen() then
@@ -38,7 +40,17 @@ function VipInvite.start()
 			return
 		end
 		if ConfirmBox.isOpen() then
-			-- Another question is up: don't cover it; the invite stays until it runs out.
+			-- Another question is up: don't cover it; ask once it closes (the invite stays until it runs out).
+			if not waiting then
+				waiting = true
+				task.spawn(function()
+					while ConfirmBox.isOpen() and player:GetAttribute(PartyRules.ATTR.Invite) == value do
+						task.wait(0.5)
+					end
+					waiting = false
+					changed()
+				end)
+			end
 			return
 		end
 		asking = value :: string

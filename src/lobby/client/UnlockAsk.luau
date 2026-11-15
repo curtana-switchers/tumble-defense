@@ -34,7 +34,7 @@ local function state(): ({ string }, number, number, { string })
 	return UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks]),
 		if type(cogs) == "number" then cogs else 0,
 		if type(bought) == "number" then bought else 0,
-		UnlockRules.dealsOf(player.UserId, attributes, os.time())
+		UnlockRules.dealsOf(player.UserId, attributes, workspace:GetServerTimeNow())
 end
 
 -- Asks before unlocking locked form `id`.
@@ -98,15 +98,18 @@ end
 -- Toasts each form that joins the player's unlocks. Call once.
 function UnlockAsk.start()
 	local player = Players.LocalPlayer
+	-- The profile's first mirror (it may land after this starts) is what they had, not new.
+	local loaded = player:GetAttribute(UnlockRules.ATTR.Unlocks) ~= nil
 	local known = state()
 	player:GetAttributeChangedSignal(UnlockRules.ATTR.Unlocks):Connect(function()
 		local unlocks = state()
-		for _, id in unlocks do
+		for _, id in (if loaded then unlocks else {}) :: { string } do
 			if not table.find(known, id) then
 				Ui.toast(`{nameOf(id)} is yours!`, Ui.COLOR.Good)
 				Sounds.play("Unlock")
 			end
 		end
+		loaded = true
 		known = unlocks
 	end)
 end

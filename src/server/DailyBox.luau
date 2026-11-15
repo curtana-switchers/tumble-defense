@@ -94,13 +94,19 @@ function DailyBox.start()
 			AdService.show(player, "AdDailyBox")
 		end
 	end)
-	Marketplace.onPurchase("AdDailyBox", function(player)
+	Marketplace.onPurchase("AdDailyBox", function(player, source)
 		local data = Profiles.get(player)
 		if not data then
 			return false
 		end
-		-- Already opened today (a retried grant): nothing more, but the receipt is settled.
-		open(player, "Ad")
+		-- Only an ad opens it: nothing random is sold for Robux (a client can prompt any product), and a VIP's
+		-- second roll is the VIP chest. Already opened today (a retried grant): nothing more. Either way the receipt
+		-- is settled.
+		if source ~= "Ad" or isVip(player) then
+			warn(`[DailyBox] {player.Name}'s AdDailyBox from {source} opens nothing`)
+		else
+			open(player, "Ad")
+		end
 		return true
 	end)
 end

@@ -95,10 +95,15 @@ function XpBoosts.start(lobby: boolean)
 		end
 		return true
 	end)
-	Marketplace.onPurchase("AdXpRun", function(player)
+	Marketplace.onPurchase("AdXpRun", function(player, source)
 		local data = Profiles.get(player)
 		if not data then
 			return false
+		end
+		-- Only an ad earns it (a client can prompt any product).
+		if source ~= "Ad" then
+			warn(`[XpBoosts] {player.Name}'s AdXpRun from {source} gives nothing`)
+			return true
 		end
 		data.adXpRun = true
 		mirror(player, data)

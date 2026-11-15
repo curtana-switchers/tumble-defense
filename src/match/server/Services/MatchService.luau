@@ -540,8 +540,8 @@ type Travel = {
 }
 
 -- An Endless leg was cleared: what the team takes to the next leg. Each player's coins with every defense paid back
--- in full (DefenseService.worth), their threads, permanent buffs (never timed or round ones) and Speed Boots; the
--- team's picked Dares, score and the run's waves. Call before the defenses and wallets go.
+-- in full (DefenseService.worth), their threads, permanent buffs (never timed or round ones), Speed Boots and Auto
+-- Repair; the team's picked Dares, score and the run's waves. Call before the defenses and wallets go.
 local function carryOn(): Travel
 	local run = endless :: Types.EndlessRun
 	local worth = DefenseService.worth()
@@ -569,6 +569,7 @@ local function carryOn(): Travel
 			perks = PerkService.setOf(player) or PerkRules.newSet(),
 			buffs = buffs,
 			boots = OfferService.wearsBoots(player),
+			autoRepair = if ShopService.hasAutoRepair(player) then true else nil,
 		}
 		print(
 			`[MatchService] Endless leg {run.leg} cleared: {player.Name} carries {nextRun.carry[key].coins} coins, {#buffs} buffs, {#traps[key]} traps`
@@ -927,6 +928,9 @@ local function addPlayer(player: Player)
 			BuffService.add(player, buff.source, buff.kind, buff.value)
 		end
 		OfferService.add(player, carried.boots)
+		if carried.autoRepair then
+			ShopService.enableAutoRepair(player)
+		end
 	end
 	TutorialService.add(player)
 	if match.phase == "Idle" then

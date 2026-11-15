@@ -24,15 +24,19 @@ return function(gate: Instance): () -> ()
 	local player = Players.LocalPlayer
 	local attr = Products.passAttr("Vip")
 	local buyPass = Remotes.get("RequestBuyPass")
-	local gateOut = Vector2.new(gate.Position.X, gate.Position.Z).Magnitude
-	-- How far (studs from the hub's centre) the local player stands, or nil without a character.
+	local spoke = Vector2.new(gate.Position.X, gate.Position.Z)
+	local gateOut = spoke.Magnitude
+	local axis = spoke.Unit
+	-- How far out along the lounge's spoke (studs from the hub's centre) the local player stands, or nil without a
+	-- character. Along the spoke, not straight from the centre: the gate is a flat wall, so its ends are further
+	-- from the centre than its middle, and a player pressed against an end would count as past it.
 	local function distance(): number?
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if not root or not root:IsA("BasePart") then
 			return nil
 		end
-		return Vector2.new(root.Position.X, root.Position.Z).Magnitude
+		return Vector2.new(root.Position.X, root.Position.Z):Dot(axis)
 	end
 	-- Set while a guest is on the lounge's side, and kept until they're well clear on the hub's (so the gate
 	-- doesn't close round them mid-step).

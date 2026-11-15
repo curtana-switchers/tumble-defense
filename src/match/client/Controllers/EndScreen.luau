@@ -332,7 +332,7 @@ function EndScreen.start()
 		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
 		local bought = attributes[UnlockRules.ATTR.Bought] :: number? or 0
 		local cogs = attributes[AccountRules.ATTR.Cogs] :: number? or 0
-		local deals = UnlockRules.dealsOf(player.UserId, attributes, os.time())
+		local deals = UnlockRules.dealsOf(player.UserId, attributes, workspace:GetServerTimeNow())
 		local price = UnlockRules.price(id, bought, unlocks, deals)
 		return price, UnlockRules.discountNote(id, unlocks, deals), cogs >= price
 	end

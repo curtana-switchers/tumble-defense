@@ -55,7 +55,6 @@ Decided 2026-11-13 (user): a new code-built map, Tinker's Keep as a small flying
 
 ## M8: Economy and shops (user 2026-11-14, planned 2026-11-14)
 Cogs pile up: the 0.6.16.0 rerun has every unlock bought in 43-54 runs and 1 run a day earning about 114,000 Cogs in 400 days against 27,300 of unlocks. Raise prices rather than cut rewards, and give Cogs lasting sinks (maps, consumables, some Cog cosmetics). Prices first: every later task prices from them.
-- [ ] 🤖 AI code review of M8
 - [ ] 🎮 User playtest of M8, then tag
 
 ## M9: Basic release (to be planned in detail)

@@ -416,7 +416,9 @@ function ShopMenu.start()
 			end
 			showTab(name)
 		end)
-		button.Visible = name ~= "Stock" or not (tutorial or competitive)
+		-- Nor in the test range, whose goods are free: a stocked one would be spent for nothing.
+		button.Visible = name ~= "Stock"
+			or not (tutorial or competitive or state:GetAttribute(ShopRules.ATTR.Free) == true)
 		tabButtons[name] = button
 	end
 	local robuxTab = tabButtons["Robux" :: Tab]
@@ -462,7 +464,7 @@ function ShopMenu.start()
 						unlocks,
 						cogs,
 						bought,
-						UnlockRules.dealsOf(player.UserId, attributes, os.time())
+						UnlockRules.dealsOf(player.UserId, attributes, workspace:GetServerTimeNow())
 					)
 					== "TooPoor"
 			)
@@ -479,7 +481,7 @@ function ShopMenu.start()
 		local attributes = player:GetAttributes()
 		local staged = TutorialRules.staged(attributes)[id]
 		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
-		local deals = UnlockRules.dealsOf(player.UserId, attributes, os.time())
+		local deals = UnlockRules.dealsOf(player.UserId, attributes, workspace:GetServerTimeNow())
 		local cost = staged
 			or UnlockRules.price(id, attributes[UnlockRules.ATTR.Bought] :: number? or 0, unlocks, deals)
 		local slots = LoadoutRules.readSlots(attributes)
@@ -1041,9 +1043,11 @@ function ShopMenu.start()
 			stockView.update(counts, function(id)
 				return counts[id] == 0 and myCogs < (StockRules.cogPrice(id) or 0)
 			end)
+			-- Their keys only with a keyboard, as on the build bar.
+			local keys = Ui.key("7") ~= ""
 			for slot, tile in stockTray do
 				tile.set(tray[slot], {
-					key = tostring((Config.LOADOUT_SLOTS + slot) % 10),
+					key = if keys then tostring((Config.LOADOUT_SLOTS + slot) % 10) else nil,
 					rimmed = stocked[slot] ~= nil,
 					faded = tray[slot] ~= nil and stocked[slot] == nil,
 					level = false,

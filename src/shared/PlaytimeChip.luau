@@ -159,7 +159,8 @@ function PlaytimeChip.start()
 			kind == Enum.UserInputType.MouseMovement
 			or kind == Enum.UserInputType.MouseWheel
 			or kind == Enum.UserInputType.Touch
-			or kind == Enum.UserInputType.Gamepad1
+			-- A stick or trigger pushed well past rest: a drifting stick isn't someone playing.
+			or (kind == Enum.UserInputType.Gamepad1 and input.Position.Magnitude > 0.5)
 		then
 			report()
 		end

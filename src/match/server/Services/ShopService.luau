@@ -249,6 +249,12 @@ function ShopService.restock(player: Player)
 	end
 end
 
+-- Whether `player`'s Auto Repair is on for the run.
+function ShopService.hasAutoRepair(player: Player): boolean
+	local shop = shops[player]
+	return shop ~= nil and shop.autoRepair
+end
+
 -- Turns `player`'s Auto Repair on for the run and repairs their defenses now (coins still paid). False when it was
 -- on already or they have no shop.
 function ShopService.enableAutoRepair(player: Player): boolean
@@ -360,14 +366,15 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 	end)
 	-- Bought there, it goes in the loadout as a Cog unlock does.
 	RobuxUnlocks.onBought(function(player, id)
-		if shops[player] and sellsUnlocks() then
+		if shops[player] and sellsUnlocks() and not competitive() then
 			LoadoutService.equipBought(player, id)
 		end
 	end)
 
-	-- Stock sells at any stall but the tutorial's or a Competitive run's.
+	-- Stock sells at any stall but the tutorial's, a Competitive run's or the test range's (its goods are free, so a
+	-- stocked one would be spent for nothing).
 	Stock.allow(function(player)
-		return shops[player] ~= nil and curated == nil and not competitive() and atStall(player)
+		return shops[player] ~= nil and curated == nil and not competitive() and not free and atStall(player)
 	end)
 	RemoteService.listen("RequestWithdrawStock", { Validate.oneOf(StockRules.STOCKABLE) }, function(player, id)
 		local shop = shops[player]
@@ -377,6 +384,7 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 			or not stock
 			or curated
 			or competitive()
+			or free
 			or not atStall(player)
 			or StockRules.withdrawProblem(id :: string, stock, shop.tray, taken(shop))
 		then
@@ -401,7 +409,7 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		return shops[player] ~= nil and sellsUnlocks() and not competitive() and atStall(player)
 	end)
 	StarterPack.onBought(function(player, forms)
-		if shops[player] and sellsUnlocks() then
+		if shops[player] and sellsUnlocks() and not competitive() then
 			for _, id in forms do
 				if table.find(ShopRules.UNLOCKABLE, id) then
 					LoadoutService.equipBought(player, id)

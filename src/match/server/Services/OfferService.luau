@@ -195,9 +195,12 @@ local function onHurt(player: Player, hp: number, maxHp: number)
 	end
 end
 
--- Back in the match (rejoining) with Speed Boots bought before; their buff comes back through BuffService.
+-- Back in the match (rejoining, or the next Endless leg) with Speed Boots bought before; their buff comes back
+-- through BuffService. So does a Regen Tonic's (call after it): its attribute follows the buff, so the shop's
+-- Robux tab shows it on rather than a Buy the server refuses.
 function OfferService.add(player: Player, boots: boolean)
 	player:SetAttribute(OfferRules.ATTR.SpeedBoots, if boots then true else nil)
+	player:SetAttribute(OfferRules.ATTR.RegenTonic, if BuffService.buffsOf(player)[TONIC_SOURCE] then true else nil)
 end
 
 function OfferService.remove(player: Player)
@@ -226,6 +229,9 @@ function OfferService.start(context: Match, stateFolder: Folder)
 		local key = product :: string
 		if
 			not inMatch(player)
+			-- A prompt for it already open, or bought and its receipt on its way: no second charge.
+			or Marketplace.pending(key, player)
+			or Marketplace.awaitingReceipt(key, player)
 			or OfferRules.helperProblem(key, player:GetAttributes(), ShopRules.ATTR.AutoRepair)
 			-- Already that fast or healing that well from a helper (a rejoin's restored buff, say).
 			or (key == "SpeedBoots" and BuffService.strongest(player, "Speed", "Gear") >= Config.SPEED_BOOTS)

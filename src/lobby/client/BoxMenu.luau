@@ -29,6 +29,8 @@ local PICTURE = 88
 local LINE = 24
 local SHAKE = 0.7
 local REVEAL_ICON = 96
+-- The reward card's least height: icon, two text lines, Nice! (the menu is at least that tall below its header).
+local REVEAL_MIN = 12 + REVEAL_ICON + 2 * LINE + Ui.GAP + Ui.TOUCH + Ui.PAD
 
 export type Menu = {
 	menu: Frame,
@@ -183,14 +185,15 @@ function BoxMenu.new(gui: ScreenGui): Menu
 		local guest = box == "Vip" and not vip
 		local ready = state ~= nil and DailyBoxRules.ready(state, box, today) and not guest
 		local left = DailyBoxRules.secondsLeft(math.floor(workspace:GetServerTimeNow()))
+		-- One line each (the status has room for one beside the picture).
 		if guest then
-			status.Text = "VIPs open this chest every day"
+			status.Text = "For VIPs, every day"
 			status.TextColor3 = COLOR.Vip
 		elseif ready then
-			status.Text = if box == "Vip" then "Your VIP chest is ready!" else "Today's box is ready!"
+			status.Text = "Ready to open!"
 			status.TextColor3 = COLOR.Coin
 		else
-			status.Text = `Opened today · next in {BoxMenu.timeText(left)}`
+			status.Text = `Next box in {BoxMenu.timeText(left)}`
 			status.TextColor3 = COLOR.Cream
 		end
 		openButton.Text = if guest then `Get VIP · {Products.priceText("Pass", "Vip")}` else "Open"
@@ -247,7 +250,7 @@ function BoxMenu.new(gui: ScreenGui): Menu
 		if extra.Visible then
 			yy += Ui.TOUCH + Ui.GAP
 		end
-		menu.Size = UDim2.fromOffset(WIDTH, yy + Ui.PAD - Ui.GAP)
+		menu.Size = UDim2.fromOffset(WIDTH, math.max(yy + Ui.PAD - Ui.GAP, Ui.HEADER + REVEAL_MIN + Ui.PAD))
 		reveal.Size = UDim2.new(1, -2 * Ui.PAD, 1, -Ui.HEADER - Ui.PAD)
 	end
 
@@ -269,7 +272,10 @@ function BoxMenu.new(gui: ScreenGui): Menu
 			end)
 			refresh()
 		else
-			Ui.toast(`Next box in {BoxMenu.timeText(DailyBoxRules.secondsLeft(os.time()))}`, COLOR.Blue)
+			Ui.toast(
+				`Next box in {BoxMenu.timeText(DailyBoxRules.secondsLeft(workspace:GetServerTimeNow()))}`,
+				COLOR.Blue
+			)
 		end
 	end)
 	extra.Activated:Connect(function()
@@ -307,7 +313,12 @@ function BoxMenu.new(gui: ScreenGui): Menu
 			revealText.Text = text
 			revealStroke.Color = if opened == "Vip" then COLOR.Vip else COLOR.Coin
 			reveal.Visible = menu.Visible
-			Sounds.play(if reward.finished then "Achievement" else "Unlock")
+			if menu.Visible then
+				Sounds.play(if reward.finished then "Achievement" else "Unlock")
+			else
+				-- Shut during the shake: the toast instead.
+				AchievementToasts.push(`Daily box: {text}`, COLOR.Good, "Unlock")
+			end
 			refresh()
 		end)
 	end)

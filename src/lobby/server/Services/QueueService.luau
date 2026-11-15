@@ -254,15 +254,31 @@ local function clampStage(queue: Queue, party: PartyRules.Party)
 end
 
 -- A party is led by someone its map is open to. When the lead falls to a member it's closed to (they may join, not
--- lead: Start would do nothing), it passes to the first member who can lead; false when nobody can.
+-- lead: Start would do nothing), it passes to the first member who can lead; false when nobody can. On the VIP pad,
+-- when nobody can lead its mode, the first VIP member takes it with the first mode open to them (as on Create).
 local function fixLeader(queue: Queue, party: PartyRules.Party): boolean
+	local function lead(at: number, userId: number)
+		if at > 1 then
+			table.remove(party.members, at)
+			table.insert(party.members, 1, userId)
+		end
+	end
 	for at, userId in party.members do
 		if maxStage(queue, party, userId) > 0 then
-			if at > 1 then
-				table.remove(party.members, at)
-				table.insert(party.members, 1, userId)
-			end
+			lead(at, userId)
 			return true
+		end
+	end
+	if queue.vip then
+		for at, userId in party.members do
+			for pick in PartyRules.VIP_PICKS do
+				if maxStage(queue, party, userId, pick) > 0 then
+					party.pick = pick
+					lead(at, userId)
+					clampStage(queue, party)
+					return true
+				end
+			end
 		end
 	end
 	return false
@@ -395,6 +411,16 @@ local function accept(player: Player)
 	local random = Random.new()
 	local spot = pad.CFrame
 		* CFrame.new(random:NextNumber(-spread, spread), pad.Size.Y / 2 + 3, random:NextNumber(-spread, spread))
+	-- Off any seat first: a character welded to one would bring it along (or be pulled back to it).
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local seat = humanoid and humanoid.SeatPart
+	if humanoid and seat then
+		local weld = seat:FindFirstChild("SeatWeld")
+		if weld then
+			weld:Destroy()
+		end
+		humanoid.Sit = false
+	end
 	character:PivotTo(CFrame.new(spot.Position) * root.CFrame.Rotation)
 	arriving[player] = { queue = waiting.queue, at = os.clock() }
 	onPad[player] = waiting.queue

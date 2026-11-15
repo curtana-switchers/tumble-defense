@@ -61,10 +61,13 @@ function RobuxUnlocks.start(ended: ((Player) -> boolean)?)
 			end
 			local id = data.keepIt
 			data.keepIt = ""
+			-- Only the product its pick sells as unlocks it: a cheaper tier prompted some other way (only the client
+			-- can prompt a product without RequestRobuxUnlock) mustn't unlock a dearer form.
 			if id ~= "" and UnlockRules.robuxProduct(id) ~= key then
 				warn(
 					`[RobuxUnlocks] {player.Name} bought {key} for "{id}", which sells as {UnlockRules.robuxProduct(id)}`
 				)
+				id = ""
 			end
 			if id ~= "" and Unlocks.grant(player, id, "RobuxUnlock") then
 				table.insert(data.kept, id)

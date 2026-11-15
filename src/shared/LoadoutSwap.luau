@@ -193,7 +193,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		if not options.onLocked or (sells and not sells()) or every() or next(staged()) ~= nil then
 			return {}
 		end
-		return UnlockRules.dealsOf(player.UserId, player:GetAttributes(), os.time())
+		return UnlockRules.dealsOf(player.UserId, player:GetAttributes(), workspace:GetServerTimeNow())
 	end
 	local function priceOf(id: string): number
 		return staged()[id] or UnlockRules.price(id, bought(), unlocks(), deals())
@@ -659,7 +659,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	local function hintText(): string
 		local noun = if kind == "Weapons" then "weapon" else "trap"
 		if kind == "Deals" and not ghost and picked == nil then
-			local left = UnlockRules.dealSecondsLeft(os.time())
+			local left = UnlockRules.dealSecondsLeft(workspace:GetServerTimeNow())
 			return `New deals in {left // 3600}h {left % 3600 // 60}m`
 		end
 		if ghost then
@@ -680,7 +680,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 			picked = nil
 		end
 		-- A new day's deals, or none here any more.
-		local today = UnlockRules.day(os.time())
+		local today = UnlockRules.day(workspace:GetServerTimeNow())
 		if today ~= dealDay then
 			dealDay = today
 			layout()

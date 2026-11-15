@@ -317,7 +317,9 @@ function ProgressService.waveCleared(players: { Player })
 		cleared[player.UserId] = waves
 		if enabled and not tutorial then
 			player:SetAttribute(LevelRules.ATTR.RunXp, formXpSoFar(player))
-			player:SetAttribute(AccountRules.ATTR.RunXp, AccountRules.xp(waves, false))
+			-- What banking would give: VIP's boost included, as the form XP beside it has its own.
+			local xp = BoostRules.vipRun(AccountRules.xp(waves, false), 0, Marketplace.ownsPass(player, "Vip"))
+			player:SetAttribute(AccountRules.ATTR.RunXp, xp)
 		end
 	end
 end
