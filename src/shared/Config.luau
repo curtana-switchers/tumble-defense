@@ -4476,8 +4476,9 @@ Config.FIRST_BUY = 0.5
 -- Daily deals (user 2026-11-14): each UTC day every player gets `count` forms they don't own at `share` of their
 -- price (UnlockRules.deals: 1 weapon and 1 trap; 2 traps once they own every weapon, just the weapon once they own
 -- every trap), rolled from the day and their user id; the ones bought that day are saved (profile `deals`) so the
--- roll stays put. A form shows its best discount (FIRST_BUY or this); discounts never stack. Provisional.
-Config.DEAL = table.freeze({ share = 0.7, count = 2 })
+-- roll stays put. A form shows its best discount (FIRST_BUY or this); discounts never stack. VIP owners get `vip`
+-- more, any form they don't own (so it may be a second weapon). Provisional.
+Config.DEAL = table.freeze({ share = 0.7, count = 2, vip = 1 })
 -- Holding the repair or upgrade key (or a card's button) while sweeping over defenses (BuildController). `access`:
 -- "Free" for everyone, "Off" for no one; DefenseService.holdAccess is the one place a future product or pass plugs
 -- in. `delay` seconds before a held key starts acting, `gap` between two defenses swept over, `sameGap` between two
@@ -4717,18 +4718,18 @@ Config.SPEED_BOOTS = 1.2
 -- each purchase adds `seconds`). Offered in the build phase before a boss wave, and once per run in combat when
 -- the Core falls to `coreLow` of its max HP or less.
 Config.OVERCLOCK = table.freeze({ cooldown = 0.7, seconds = 90, coreLow = 0.35 })
--- Passes from DESIGN (Monetization). VIP: VIP_COINS more coins at a run's start (the Testing Range excepted), a
--- gold VIP line over the head (TitleTags) and [VIP] in chat (ChatTags), the VIP lounge (VipGate) and VIP Confetti.
--- Double XP: form XP times DOUBLE_XP (ProgressService; other XP boosts multiply with it). Loadout Presets:
--- LOADOUT_PRESETS saved loadouts at the lobby's loadout menu (PresetRules). ExtraStarterPick grants nothing yet.
+-- Passes from DESIGN (Monetization). VIP, the headline pass (0.8.4.0, user 2026-11-14; Double XP and Extra Starter
+-- Pick retired into it): VIP_COINS more coins at a run's start (the Testing Range excepted), a gold VIP line over the
+-- head (TitleTags) and [VIP] in chat (ChatTags), the VIP lounge (VipGate), VIP Confetti, a run's Cogs times
+-- VIP_BOOST.cogs and its form and account XP times VIP_BOOST.xp (ProgressService; other XP boosts multiply with it;
+-- one-off bonuses such as emblems and the Weekly Challenge's are left out) and Config.DEAL.vip more daily deals.
+-- Loadout Presets: LOADOUT_PRESETS saved loadouts at the lobby's loadout menu (PresetRules). Provisional.
 Config.VIP_COINS = 100
-Config.DOUBLE_XP = 2
+Config.VIP_BOOST = table.freeze({ cogs = 1.25, xp = 1.5 })
 Config.LOADOUT_PRESETS = 5
 Config.PASSES = table.freeze({
 	Vip = { id = 0, name = "VIP" },
-	DoubleXp = { id = 0, name = "Double XP" },
 	LoadoutPresets = { id = 0, name = "Loadout Presets" },
-	ExtraStarterPick = { id = 0, name = "Extra Starter Pick" },
 	-- Each season's paid track (Config.SEASONS `pass`): a new pass each season, off sale once it ends.
 	Season1 = { id = 0, name = "Season 1 Pass" },
 } :: { [string]: Types.Product })

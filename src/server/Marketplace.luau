@@ -188,7 +188,7 @@ local function setOwned(player: Player, key: string)
 	end
 end
 
--- Studio: the passes the Workspace attribute TestPasses lists ("Vip,DoubleXp", or "All") count as owned by every
+-- Studio: the passes the Workspace attribute TestPasses lists ("Vip,LoadoutPresets", or "All") count as owned by every
 -- player (STUDIO_STATE).
 local function testPasses(): { string }
 	local value = workspace:GetAttribute("TestPasses")

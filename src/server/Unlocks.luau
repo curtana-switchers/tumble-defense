@@ -13,6 +13,7 @@ local AccountLevel = require(script.Parent.AccountLevel)
 local Achievements = require(script.Parent.Achievements)
 local Analytics = require(script.Parent.Analytics)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
+local Products = require(ReplicatedStorage.Shared.Products)
 local Profiles = require(script.Parent.Profiles)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 local RemoteService = require(script.Parent.RemoteService)
@@ -35,10 +36,11 @@ local function takenToday(data: ProfileSchema.Data, day: number): { string }
 	return if data.deals.day == day then data.deals.taken else {}
 end
 
--- Today's deal forms for `player`.
+-- Today's deal forms for `player` (a VIP's extra one from the pass attribute Marketplace sets).
 local function dealsOf(player: Player, data: ProfileSchema.Data): { string }
 	local day = UnlockRules.day(os.time())
-	return UnlockRules.deals(player.UserId, day, data.unlocks, takenToday(data, day))
+	local vip = player:GetAttribute(Products.passAttr("Vip")) == true
+	return UnlockRules.deals(player.UserId, day, data.unlocks, takenToday(data, day), nil, vip)
 end
 
 -- Records `id` as owned in `data` (taken, when it's one of today's deals) and tells everyone.

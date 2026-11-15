@@ -29,11 +29,19 @@ function BoostRules.boosted(untilTime: number, startedAt: number, now: number): 
 	return untilTime > now or (startedAt > 0 and untilTime > startedAt)
 end
 
--- What a run's form XP is multiplied by: the Double XP pass, the XP Boost and the ad's run multiply together.
-function BoostRules.multiplier(doubleXp: boolean, boosted: boolean, adRun: boolean): number
-	return (if doubleXp then Config.DOUBLE_XP else 1)
+-- What a run's form XP is multiplied by: VIP's XP boost, the XP Boost and the ad's run multiply together.
+function BoostRules.multiplier(vip: boolean, boosted: boolean, adRun: boolean): number
+	return (if vip then Config.VIP_BOOST.xp else 1)
 		* (if boosted then Config.XP_BOOST.multiplier else 1)
 		* (if adRun then Config.AD_XP_RUN else 1)
+end
+
+-- A run's account `xp` and `cogs` for a VIP pass owner (`vip`): times Config.VIP_BOOST, rounded down.
+function BoostRules.vipRun(xp: number, cogs: number, vip: boolean): (number, number)
+	if not vip then
+		return xp, cogs
+	end
+	return math.floor(xp * Config.VIP_BOOST.xp), math.floor(cogs * Config.VIP_BOOST.cogs)
 end
 
 -- The rented forms a run's `record` may keep: locked forms not in `unlocks` that were placed, most placed first,

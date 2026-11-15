@@ -66,8 +66,9 @@ local DESCRIPTIONS: { [string]: string } = {
 	PartyXpBoost = `Everyone in this server earns {Config.XP_BOOST.multiplier}x form XP for {Config.XP_BOOST.seconds // 60} minutes, this run included`,
 	AdXpRun = `Your next run earns {Config.AD_XP_RUN}x form XP`,
 	KeepIt = "Unlock this rented trap for good",
-	Vip = `A gold VIP line over your head and [VIP] in chat, the VIP lounge, VIP Confetti and {Config.VIP_COINS} more coins at the start of every run`,
-	DoubleXp = `Your weapons and traps earn {Config.DOUBLE_XP}x XP for good`,
+	Vip = `+{math.floor((Config.VIP_BOOST.cogs - 1) * 100 + 0.5)}% Cogs and +{math.floor(
+		(Config.VIP_BOOST.xp - 1) * 100 + 0.5
+	)}% XP from runs, {Config.DEAL.vip} more daily deal, {Config.VIP_COINS} more coins at every run's start, the VIP lounge, VIP Confetti, a gold VIP line over your head and [VIP] in chat`,
 	LoadoutPresets = `Save {Config.LOADOUT_PRESETS} loadouts and switch between them with one tap in the lobby`,
 }
 

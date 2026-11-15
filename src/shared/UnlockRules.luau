@@ -8,6 +8,7 @@
 -- ATTR.Bought and ATTR.Deals.
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
+local Products = require(script.Parent.Products)
 local WeaponRules = require(script.Parent.WeaponRules)
 
 export type Problem = "NotLocked" | "Owned" | "TooPoor"
@@ -87,13 +88,16 @@ end
 -- (they still count as not owned, so buying one never rolls a new one), at most `count` (Config.DEAL.count): 1
 -- weapon and the rest traps; only traps once they own every weapon, just the weapon once they own every trap. Both
 -- lists are shuffled from the day and the user id, and each deal is the first form not owned in its list, so the
--- same in every server and unchanged by buying other forms. Weapon first.
+-- same in every server and unchanged by buying other forms. Weapon first. A `vip` (VIP pass owner) gets
+-- Config.DEAL.vip more after those, of any kind, from a third list shuffled after the first two (so those stay the
+-- same): the first forms not owned and not already dealt.
 function UnlockRules.deals(
 	userId: number,
 	day: number,
 	unlocks: { string },
 	taken: { string },
-	count: number?
+	count: number?,
+	vip: boolean?
 ): { string }
 	local rng = Random.new(userId * 100003 + day)
 	local function free(list: { string }): { string }
@@ -113,6 +117,18 @@ function UnlockRules.deals(
 	end
 	for i = 1, math.min(wanted - #out, #traps) do
 		table.insert(out, traps[i])
+	end
+	if vip then
+		local extra = Config.DEAL.vip
+		for _, id in free(locked) do
+			if extra <= 0 then
+				break
+			end
+			if not table.find(out, id) then
+				table.insert(out, id)
+				extra -= 1
+			end
+		end
 	end
 	return out
 end
@@ -135,14 +151,17 @@ function UnlockRules.decodeTaken(value: unknown, day: number): { string }
 	return UnlockRules.decode(string.sub(value, at + 1))
 end
 
--- The day's deal forms for the player with `userId` and player attributes `attributes` at time `now`.
+-- The day's deal forms for the player with `userId` and player attributes `attributes` at time `now` (VIP from the
+-- pass attribute Marketplace sets).
 function UnlockRules.dealsOf(userId: number, attributes: { [string]: any }, now: number): { string }
 	local day = UnlockRules.day(now)
 	return UnlockRules.deals(
 		userId,
 		day,
 		UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks]),
-		UnlockRules.decodeTaken(attributes[UnlockRules.ATTR.Deals], day)
+		UnlockRules.decodeTaken(attributes[UnlockRules.ATTR.Deals], day),
+		nil,
+		attributes[Products.passAttr("Vip")] == true
 	)
 end
 

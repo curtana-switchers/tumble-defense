@@ -105,7 +105,7 @@ local function xpMultiplier(player: Player): number
 		adRuns[userId] = true
 	end
 	local boosted = BoostRules.boosted(XpBoosts.untilOf(player), startedAt, workspace:GetServerTimeNow())
-	local multiplier = BoostRules.multiplier(Marketplace.ownsPass(player, "DoubleXp"), boosted, adRuns[userId] == true)
+	local multiplier = BoostRules.multiplier(Marketplace.ownsPass(player, "Vip"), boosted, adRuns[userId] == true)
 	player:SetAttribute(BoostRules.ATTR.XpMultiplier, if multiplier > 1 then multiplier else nil)
 	return multiplier
 end
@@ -167,8 +167,14 @@ end
 local function bankAccount(player: Player, won: boolean): AccountRules.Gain?
 	local userId = player.UserId
 	local waves = cleared[userId] or 0
-	local xp = AccountRules.xp(waves, won) + (bonusXp[userId] or 0)
-	local cogs = AccountRules.cogs(waves, won) + (emblemCogs[userId] or 0)
+	-- VIP boosts the run's own XP and Cogs, not the one-off bonuses.
+	local runXp, runCogs = BoostRules.vipRun(
+		AccountRules.xp(waves, won),
+		AccountRules.cogs(waves, won),
+		Marketplace.ownsPass(player, "Vip")
+	)
+	local xp = runXp + (bonusXp[userId] or 0)
+	local cogs = runCogs + (emblemCogs[userId] or 0)
 	local done, cogsDone = accountBanked[userId] or 0, cogsBanked[userId] or 0
 	accountBanked[userId] = math.max(done, xp)
 	cogsBanked[userId] = math.max(cogsDone, cogs)

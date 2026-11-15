@@ -34,10 +34,10 @@ local THEME_TITLE = 26
 local TILE = 64
 local DETAIL_TOP = 84
 -- A pass row's height.
-local PASS_ROW = 76
+local PASS_ROW = 88
 local BUTTON_WIDTH = 120
 -- The passes the Passes tab sells, in order.
-local PASSES = { "Vip", "DoubleXp", "LoadoutPresets" }
+local PASSES = { "Vip", "LoadoutPresets" }
 -- Emote cards to a row.
 local EMOTE_COLUMNS = 4
 -- Seconds between price refreshes while open (lookups land in the background).
