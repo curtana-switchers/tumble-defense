@@ -340,6 +340,7 @@ local function prepareWave(wave: number)
 	for _, player in match.players do
 		ShopService.restock(player)
 	end
+	ShopService.newRound()
 end
 
 local function setPhase(phase: Types.MatchPhase, duration: number)

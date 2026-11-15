@@ -94,6 +94,8 @@ export type Data = {
 	codex: { string },
 	-- The last Weekly Challenge week (ChallengeRules.week) whose win bonus was paid (Common.ChallengeBonus; 0 none).
 	challengeWeek: number,
+	-- The consumable stock (Common.Stock, StockRules): how many of each good, by good id; none left out.
+	stock: { [string]: number },
 }
 
 local ProfileSchema = {}
@@ -144,6 +146,7 @@ function ProfileSchema.template(): Data
 		tutorial = 0,
 		codex = {},
 		challengeWeek = 0,
+		stock = {},
 	}
 end
 

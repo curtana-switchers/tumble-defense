@@ -61,6 +61,12 @@ local INFO: { [string]: Info } = {
 	},
 	TeamRepairKit = { name = "Team Repair Kit", text = "A kit for your tray: repairs every defense of the team, free" },
 	BarricadeCrate = { name = "Barricade Crate", text = "A kit for your tray: your next 12 Barricades are free" },
+	AutoRepair = {
+		name = "Auto Repair",
+		text = "A kit for your tray: your defenses repair as each build phase starts, this run",
+	},
+	SupplyCrate = { name = "Supply Crate", text = "Potions and kits for your stock, kept between runs" },
+	Satchel = { name = "Tray", text = "Your potions and kits for this run: open it to use one" },
 	-- Match.
 	Core = { name = "Core", text = "Defend it: the run is lost when it breaks" },
 	Wave = { name = "Wave", text = "The wave you're on" },

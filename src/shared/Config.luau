@@ -26,6 +26,10 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestRerollShop = { perSecond = 2, burst = 3 },
 	RequestBuyGood = { perSecond = 3, burst = 5 },
 	RequestUseGood = { perSecond = 3, burst = 5 },
+	RequestBuyStock = { perSecond = 3, burst = 5 },
+	RequestBuyCrate = { perSecond = 1, burst = 2 },
+	RequestWithdrawStock = { perSecond = 3, burst = 5 },
+	RequestDepositStock = { perSecond = 3, burst = 5 },
 	RequestPickPerk = { perSecond = 2, burst = 3 },
 	RequestUnlockForm = { perSecond = 1, burst = 3 },
 	RequestBuyMap = { perSecond = 1, burst = 3 },
@@ -4480,9 +4484,12 @@ Config.CORE_PATCH = table.freeze({ hp = 5, cost = 100, step = 75 })
 -- (ModifierRules.groupOf), with gear and trap buffs too; a potion isn't drunk while one of its own group at least
 -- as strong is active (ShopRules.useProblem). A kit's `repair` fixes
 -- every damaged or broken defense of the player's ("Own") or everyone's ("Team") at once, for nothing; `barricades`
--- makes their next that many Barricades free. `cost` in coins (CorePatch's comes from CORE_PATCH). Provisional.
+-- makes their next that many Barricades free; `autoRepair` (Auto Repair) switches AUTO_REPAIR on for the user's run.
+-- `cost` in coins (CorePatch's comes from CORE_PATCH). `cogs`: the price of one for the saved stock (StockRules; nil:
+-- never stocked); `stockOnly` goods come from the stock alone, never the shop's offers. Provisional.
+-- The tray (user 2026-11-14): TRAY_SLOTS slots behind a toggle on the trap bar (BuildController).
 Config.SHOP_GOOD_CHANCE = 0.4
-Config.TRAY_SLOTS = 2
+Config.TRAY_SLOTS = 4
 Config.GOODS = table.freeze((function()
 	local goods: { [string]: Types.Good } = {
 		HealingDraught = {
@@ -4492,6 +4499,7 @@ Config.GOODS = table.freeze((function()
 			icon = "Draught",
 			color = Color3.fromRGB(215, 70, 70),
 			cost = 50,
+			cogs = 50,
 			heal = 50,
 			text = "Restores 50 HP",
 		},
@@ -4502,6 +4510,7 @@ Config.GOODS = table.freeze((function()
 			icon = "GreaterDraught",
 			color = Color3.fromRGB(215, 70, 70),
 			cost = 90,
+			cogs = 90,
 			heal = 100,
 			text = "Restores all your HP",
 		},
@@ -4512,6 +4521,7 @@ Config.GOODS = table.freeze((function()
 			icon = "Swiftness",
 			color = Color3.fromRGB(90, 190, 110),
 			cost = 50,
+			cogs = 50,
 			buff = { kind = "Speed", value = 1.3, lasts = "Round" },
 			text = "30% faster until the wave ends",
 		},
@@ -4522,6 +4532,7 @@ Config.GOODS = table.freeze((function()
 			icon = "EnduringSwiftness",
 			color = Color3.fromRGB(90, 190, 110),
 			cost = 150,
+			cogs = 150,
 			buff = { kind = "Speed", value = 1.1, lasts = "Run" },
 			text = "10% faster for the rest of the run",
 		},
@@ -4532,6 +4543,7 @@ Config.GOODS = table.freeze((function()
 			icon = "Strength",
 			color = Color3.fromRGB(235, 140, 50),
 			cost = 70,
+			cogs = 70,
 			buff = { kind = "Damage", value = 1.3, lasts = "Round" },
 			text = "30% more weapon damage until the wave ends",
 		},
@@ -4542,6 +4554,7 @@ Config.GOODS = table.freeze((function()
 			icon = "EnduringStrength",
 			color = Color3.fromRGB(235, 140, 50),
 			cost = 200,
+			cogs = 200,
 			buff = { kind = "Damage", value = 1.1, lasts = "Run" },
 			text = "10% more weapon damage for the rest of the run",
 		},
@@ -4552,6 +4565,7 @@ Config.GOODS = table.freeze((function()
 			icon = "IronSkin",
 			color = Color3.fromRGB(150, 165, 185),
 			cost = 50,
+			cogs = 50,
 			buff = { kind = "Resistance", value = 0.4, lasts = "Round" },
 			text = "Take 40% less damage until the wave ends",
 		},
@@ -4562,6 +4576,7 @@ Config.GOODS = table.freeze((function()
 			icon = "EnduringIronSkin",
 			color = Color3.fromRGB(150, 165, 185),
 			cost = 150,
+			cogs = 150,
 			buff = { kind = "Resistance", value = 0.1, lasts = "Run" },
 			text = "Take 10% less damage for the rest of the run",
 		},
@@ -4572,6 +4587,7 @@ Config.GOODS = table.freeze((function()
 			icon = "RepairKit",
 			color = Color3.fromRGB(190, 70, 55),
 			cost = 90,
+			cogs = 90,
 			repair = "Own",
 			text = "Repairs all your damaged and broken defenses at once, free",
 		},
@@ -4582,6 +4598,7 @@ Config.GOODS = table.freeze((function()
 			icon = "TeamRepairKit",
 			color = Color3.fromRGB(190, 70, 55),
 			cost = 160,
+			cogs = 160,
 			repair = "Team",
 			text = "Repairs every damaged and broken defense of the team at once, free",
 		},
@@ -4592,6 +4609,7 @@ Config.GOODS = table.freeze((function()
 			icon = "BarricadeBundle",
 			color = Color3.fromRGB(196, 140, 84),
 			cost = 60,
+			cogs = 60,
 			barricades = 5,
 			text = "Your next 5 Barricades are free",
 		},
@@ -4602,13 +4620,26 @@ Config.GOODS = table.freeze((function()
 			icon = "BarricadeCrate",
 			color = Color3.fromRGB(196, 140, 84),
 			cost = 110,
+			cogs = 110,
 			barricades = 12,
 			text = "Your next 12 Barricades are free",
+		},
+		AutoRepair = {
+			displayName = "Auto Repair",
+			kind = "Kit",
+			order = 13,
+			icon = "AutoRepair",
+			color = Color3.fromRGB(90, 160, 230),
+			cost = 0,
+			cogs = 150,
+			stockOnly = true,
+			autoRepair = true,
+			text = "For the rest of the run, your defenses repair themselves as each build phase starts (repair coins still paid)",
 		},
 		CorePatch = {
 			displayName = "Core Patch",
 			kind = "Patch",
-			order = 13,
+			order = 14,
 			icon = "Core",
 			color = Color3.fromRGB(90, 225, 245),
 			cost = 0,
@@ -4622,12 +4653,13 @@ end)())
 -- (Products reads them). id 0 = not created yet: faked as bought in Studio, refused live. Nothing random is sold
 -- for Robux (2026-11-04 review). BuyIn: Second Chance, the defeat buy-in. CoinPouch / TeamPouch: COIN_POUCH coins for the buyer / every player
 -- (OfferService). SpeedBoots: SPEED_BOOTS walk speed for the run. Overclock: OVERCLOCK for the
--- team's defenses (OfferService). RegenTonic: REGEN_TONIC regen for the run. RepairAll: every damaged defense of the
--- buyer's repaired at once, coins still paid (OfferService). XpBoost / PartyXpBoost: XP_BOOST for the buyer / every
+-- team's defenses (OfferService). RegenTonic: REGEN_TONIC regen for the run. AutoRepair: AUTO_REPAIR for the buyer's
+-- run, repairing at once too (OfferService, ShopService). XpBoost / PartyXpBoost: XP_BOOST for the buyer / every
 -- player in the server (Common.XpBoosts). AdXpRun: a rewarded ad's reward in the lobby, AD_XP_RUN on the next run.
 -- UnlockSmall / UnlockMedium / UnlockLarge: Robux unlocks (ROBUX_UNLOCK), a locked form for good, picked just
 -- before the prompt (Common.RobuxUnlocks): from the loadout menu, a stall or the end screen's Keep It.
 -- StarterPack: once per player, STARTER_PACK (Common.StarterPack), its picks saved just before the prompt.
+-- SupplySmall / SupplyMedium / SupplyLarge: a SUPPLY_CRATES crate's goods into the saved stock (Common.Stock).
 -- The theme products (Config.THEME_PRODUCTS) are added after these, as "<Theme><suffix>" ("FrostBundle"), and the
 -- sold emotes (Config.EMOTES) as "Emote<id>".
 Config.PRODUCTS = table.freeze((function()
@@ -4638,7 +4670,7 @@ Config.PRODUCTS = table.freeze((function()
 		SpeedBoots = { id = 0, name = "Speed Boots" },
 		Overclock = { id = 0, name = "Overclock" },
 		RegenTonic = { id = 0, name = "Regen Tonic" },
-		RepairAll = { id = 0, name = "Repair All" },
+		AutoRepair = { id = 0, name = "Auto Repair" },
 		XpBoost = { id = 0, name = "XP Boost" },
 		PartyXpBoost = { id = 0, name = "Party XP Boost" },
 		AdXpRun = { id = 0, name = "Double XP Run" },
@@ -4646,6 +4678,9 @@ Config.PRODUCTS = table.freeze((function()
 		UnlockMedium = { id = 0, name = "Unlock" },
 		UnlockLarge = { id = 0, name = "Unlock" },
 		StarterPack = { id = 0, name = "Starter Pack" },
+		SupplySmall = { id = 0, name = "Small Supply Crate" },
+		SupplyMedium = { id = 0, name = "Supply Crate" },
+		SupplyLarge = { id = 0, name = "Large Supply Crate" },
 	}
 	-- Product ids for the sold emotes, by key ("EmoteDance"); 0 until made on the dashboard.
 	local emoteIds: { [string]: number } = {}
@@ -4671,9 +4706,52 @@ end)() :: { [string]: Types.Product })
 -- Regen Tonic: the Regen buff (BuffService) for the rest of the run; offered the first time in a run a player's HP
 -- falls to `low` of its max or they go down.
 Config.REGEN_TONIC = table.freeze({ regen = 2, low = 0.35 })
--- Repair All: offered at a build phase's start to a player with at least `minDefenses` of their own defenses
--- damaged or broken and the coins to repair them all.
-Config.REPAIR_ALL = table.freeze({ minDefenses = 2 })
+-- Auto Repair (user 2026-11-14; replaced Repair All): for the rest of the run, as each build phase starts, every
+-- damaged or broken defense of the player's is repaired at once, repair coins still paid, cheapest first while the
+-- coins last (DefenseService.repairAll). From the stock (the AutoRepair good) or the offer, shown at a build phase's
+-- start to a player without it, with at least `minDefenses` of their own defenses damaged or broken and the coins to
+-- repair them all.
+Config.AUTO_REPAIR = table.freeze({ minDefenses = 2 })
+-- Supply crates (user 2026-11-14): Robux products with fixed contents (nothing random is sold for Robux), each good's
+-- count added to the saved stock (Common.Stock). Their Robux prices are set on the dashboard (suggested 49 / 99 /
+-- 199 R$). Provisional.
+Config.SUPPLY_CRATES = table.freeze({
+	table.freeze({
+		key = "SupplySmall",
+		goods = table.freeze({ HealingDraught = 2, Swiftness = 1, Strength = 1, RepairKit = 1 }),
+	}),
+	table.freeze({
+		key = "SupplyMedium",
+		goods = table.freeze({
+			HealingDraught = 3,
+			GreaterHealingDraught = 1,
+			Swiftness = 2,
+			Strength = 2,
+			IronSkin = 2,
+			RepairKit = 1,
+			BarricadeBundle = 1,
+			AutoRepair = 1,
+		}),
+	}),
+	table.freeze({
+		key = "SupplyLarge",
+		goods = table.freeze({
+			HealingDraught = 5,
+			GreaterHealingDraught = 3,
+			Swiftness = 3,
+			EnduringSwiftness = 1,
+			Strength = 3,
+			EnduringStrength = 1,
+			IronSkin = 3,
+			EnduringIronSkin = 1,
+			RepairKit = 2,
+			TeamRepairKit = 1,
+			BarricadeBundle = 2,
+			BarricadeCrate = 1,
+			AutoRepair = 2,
+		}),
+	}),
+}) :: { { key: string, goods: { [string]: number } } }
 -- XP Boost: form XP times `multiplier` for `seconds` of real time (each purchase adds `seconds`); a run it was on
 -- for at any point after its combat began keeps it to the end. Bought on the end screen, it also counts for the run
 -- just ended.
@@ -4729,7 +4807,7 @@ Config.OFFERS = table.freeze({
 	SpeedBoots = { duration = 15, cooldown = 300 },
 	Overclock = { duration = 15, cooldown = 60 },
 	RegenTonic = { duration = 15, cooldown = 600 },
-	RepairAll = { duration = 15, cooldown = 120 },
+	AutoRepair = { duration = 15, cooldown = 120 },
 } :: { [string]: Types.OfferTiming })
 
 -- Rewarded video ads (AdService, AdAvailability): seconds between the client's availability checks, and

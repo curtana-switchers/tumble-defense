@@ -71,12 +71,12 @@ local VIEWS: { [string]: View } = {
 			end,
 		},
 	},
-	RepairAll = {
-		title = "Repair All",
-		text = "Fix all your defenses right now (repair coins still paid)",
+	AutoRepair = {
+		title = "Auto Repair",
+		text = "Fix your defenses now and as each build phase starts, this run (repair coins still paid)",
 		buttons = {
-			RepairAll = function()
-				return "Repair all"
+			AutoRepair = function()
+				return "Switch on"
 			end,
 		},
 	},

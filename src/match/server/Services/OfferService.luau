@@ -3,8 +3,8 @@
 -- the server shows the offer when it fits: the Coin Pouch when a build-phase action was refused for coins,
 -- Speed Boots when a player without them opens the shop (and at the first build phase, `onBuild`), Overclock in
 -- the build phase before a boss wave (`onBuild`) and once per run when the Core gets low in combat (`onCoreHp`),
--- Repair All at a build phase's start to a player with Config.REPAIR_ALL.minDefenses of their own defenses to fix
--- and the coins for all of them (`onBuild`), the Regen Tonic the first time in a run a player's HP falls to
+-- Auto Repair at a build phase's start to a player without it, with Config.AUTO_REPAIR.minDefenses of their own
+-- defenses to fix and the coins for all of them (`onBuild`), the Regen Tonic the first time in a run a player's HP falls to
 -- Config.REGEN_TONIC.low (PlayerService.onHurt).
 -- No offer shows in combat (user 2026-11-07: they interrupt play): one that comes up then waits for the next build
 -- phase (`held`, shown first there), and one still showing closes when combat starts.
@@ -14,7 +14,8 @@
 -- Config.OVERCLOCK.seconds more of the team's Overclock timer (an "Overclock" cooldown modifier on every defense,
 -- DefenseService.modifyAll), which only ticks in combat (`onPhase`); the timer and its buyer are on the match
 -- state folder (OfferRules.ATTR) for clients; RegenTonic a Regen buff (Config.REGEN_TONIC.regen) for the run;
--- RepairAll fixes the buyer's own defenses at once, coins still paid (DefenseService.repairAll).
+-- AutoRepair turns the buyer's Auto Repair on for the run, fixing their defenses at once too, coins still paid
+-- (ShopService.enableAutoRepair).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -27,6 +28,8 @@ local OfferRules = require(ReplicatedStorage.Shared.OfferRules)
 local PlayerService = require(script.Parent.PlayerService)
 local Offers = require(ServerScriptService.Common.Offers)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
+local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
+local ShopService = require(script.Parent.ShopService)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 
@@ -77,10 +80,12 @@ local function suits(player: Player, key: string): boolean
 			and (key ~= "RegenTonic" or BuffService.strongest(player, "Regen", "Gear") < Config.REGEN_TONIC.regen)
 	elseif phase ~= "Build" then
 		return false
-	elseif key == "RepairAll" then
-		-- Not when short of the coins for every repair (user 2026-11-04).
+	elseif key == "AutoRepair" then
+		-- Not when short of the coins for every repair (user 2026-11-04), nor while it's on.
 		local count, cost = DefenseService.repairAllCost(player)
-		return count >= Config.REPAIR_ALL.minDefenses and EconomyService.get(player) >= cost
+		return player:GetAttribute(ShopRules.ATTR.AutoRepair) ~= true
+			and count >= Config.AUTO_REPAIR.minDefenses
+			and EconomyService.get(player) >= cost
 	elseif key == "SpeedBoots" then
 		-- Not for anyone already wearing them (other Speed buffs stack with them).
 		return not wearsBoots(player) and BuffService.strongest(player, "Speed", "Gear") < Config.SPEED_BOOTS
@@ -160,7 +165,7 @@ function OfferService.onBuild(players: { Player }, wave: number, boss: boolean)
 		elseif boss then
 			showIfSuits(player, "Overclock")
 		end
-		showIfSuits(player, "RepairAll")
+		showIfSuits(player, "AutoRepair")
 	end
 end
 
@@ -260,12 +265,12 @@ function OfferService.start(context: Match, stateFolder: Folder)
 		return true
 	end)
 
-	Marketplace.onPurchase("RepairAll", function(player)
+	Marketplace.onPurchase("AutoRepair", function(player)
 		if not inMatch(player) then
 			return false
 		end
-		-- Nothing left to fix (coins spent, defenses gone): the receipt waits for a time it fixes something.
-		return DefenseService.repairAll(player) > 0
+		-- On already (bought twice in a race, or taken from the stock meanwhile): the receipt waits for another run.
+		return ShopService.enableAutoRepair(player)
 	end)
 
 	Marketplace.onPurchase("Overclock", function(player)

@@ -39,6 +39,7 @@ local DailyRules = require(ReplicatedStorage.Shared.DailyRules)
 local FormLevels = require(ServerScriptService.Common.FormLevels)
 local RobuxUnlocks = require(ServerScriptService.Common.RobuxUnlocks)
 local StarterPack = require(ServerScriptService.Common.StarterPack)
+local Stock = require(ServerScriptService.Common.Stock)
 local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
 local LifetimeStats = require(ServerScriptService.Common.LifetimeStats)
 local Marketplace = require(ServerScriptService.Common.Marketplace)
@@ -421,6 +422,7 @@ function ProgressService.start(range: boolean, teaching: boolean?, week: number?
 		return runEnded[player.UserId] == true
 	end)
 	StarterPack.start()
+	Stock.start()
 	RemoteService.listen("RequestXpBoost", { Validate.oneOf({ "XpBoost", "PartyXpBoost" }) }, function(player, key)
 		if enabled and runEnded[player.UserId] and not Marketplace.pending(key :: string, player) then
 			Marketplace.prompt(player, key :: string)

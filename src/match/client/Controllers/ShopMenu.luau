@@ -19,6 +19,10 @@
 -- slot or tap a slot then a form) for LoadoutRules.swapCost coins; tapping a locked trap asks to unlock it for good
 -- with Cogs or Robux (same confirm, RequestBuyUnlock or RobuxUnlock; elsewhere a toast sends to the lobby), the cost on the bar's status pill; tapping a
 -- slot of the bar on the Offers tab goes there with that slot picked.
+-- Stock (not in the tutorial; user 2026-11-14): the tray's slots beside the saved stock (StockView). Tapping a good
+-- asks: take one into the tray (RequestWithdrawStock; it leaves the stock only when used) or buy one more with Cogs
+-- (RequestBuyStock). Tapping a stocked good in the tray puts it back (RequestDepositStock); ones bought with coins
+-- stay for the run.
 -- Refusals show a toast (Ui.toast) with the reason. It frees the cursor (CameraController.setMenuOpen) and closes
 -- on its X, C on the Loadout tab, when the run's shop time ends (a buy-in or the end), the player walks Config.SHOP_RANGE studs from the
 -- stall or dies, or the loadout menu (the sandbox's) opens. While it's open there's no placing (BuildController
@@ -46,6 +50,8 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local RobuxUnlock = require(ReplicatedStorage.Shared.RobuxUnlock)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local StockRules = require(ReplicatedStorage.Shared.StockRules)
+local StockView = require(ReplicatedStorage.Shared.StockView)
 local TestRules = require(ReplicatedStorage.Shared.TestRules)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -85,10 +91,13 @@ local ShopMenu = {}
 
 -- Opened; a rental, good or reroll sent; one refused for lack of coins.
 export type ShopEvent = "Open" | "Buy" | "Reroll" | "Refused"
-export type Tab = "Offers" | "Loadout"
+export type Tab = "Offers" | "Loadout" | "Stock"
 type Listener = (at: BasePart, event: ShopEvent) -> ()
 
-local TABS: { Tab } = { "Offers" :: Tab, "Loadout" :: Tab }
+local TABS: { Tab } = { "Offers" :: Tab, "Loadout" :: Tab, "Stock" :: Tab }
+-- The Stock tab's tray tiles at most, and the satchel before them.
+local TRAY_TILE_MAX = 64
+local SATCHEL = 32
 
 local gui: ScreenGui? = nil
 -- Shows tab `tab` (set by start).
@@ -366,6 +375,8 @@ function ShopMenu.start()
 	local reroll = Remotes.get("RequestRerollShop")
 	local buyGood = Remotes.get("RequestBuyGood")
 	local sandbox = state:GetAttribute(MatchRules.ATTR.Sandbox) == true
+	-- No stock in the tutorial.
+	local tutorial = state:GetAttribute(TutorialRules.MATCH_ATTR) == true
 	-- Swaps cost nothing in the sandbox.
 	local free = sandbox
 
@@ -389,6 +400,7 @@ function ShopMenu.start()
 			end
 			showTab(name)
 		end)
+		button.Visible = name ~= "Stock" or not tutorial
 		tabButtons[name] = button
 	end
 	local coinsTag = Icons.tag(panel, "Coins", "Heading")
@@ -657,6 +669,78 @@ function ShopMenu.start()
 		offerItems[index] = item
 	end
 
+	-- The Stock tab: the tray's slots (a satchel before them), then the stock.
+	local buyStock = Remotes.get("RequestBuyStock")
+	local withdraw = Remotes.get("RequestWithdrawStock")
+	local deposit = Remotes.get("RequestDepositStock")
+	local stockSatchel = Icons.make(panel, "Satchel", SATCHEL)
+	stockSatchel.AnchorPoint = Vector2.new(0, 0.5)
+	local stockTray: { FormTile.Tile } = {}
+	for slot = 1, Config.TRAY_SLOTS do
+		local tile = FormTile.new(panel, `StockTray{slot}`)
+		tile.button.Activated:Connect(function()
+			local attributes = player:GetAttributes()
+			local good = ShopRules.readTray(attributes)[slot]
+			if ShopRules.readTrayStock(attributes)[slot] then
+				deposit:FireServer(slot)
+				Sounds.play("UiClick")
+			elseif good then
+				deny("Bought with coins · it stays in your tray this run")
+			end
+		end)
+		stockTray[slot] = tile
+	end
+	local function stockState(id: string): (number, number, number)
+		local attributes = player:GetAttributes()
+		local stock = StockRules.decode(attributes[StockRules.ATTR.Stock])
+		local left = StockRules.left(stock, id, ShopRules.readTrayStock(attributes))
+		return left, StockRules.cogPrice(id) :: number, attributes[AccountRules.ATTR.Cogs] :: number? or 0
+	end
+	local stockView = StockView.new(panel, "Stock", function(id)
+		local good = Config.GOODS[id]
+		local left, price, cogs = stockState(id)
+		local function buy()
+			asking = false
+			if cogs < price then
+				deny(`Not enough Cogs · need {price}`)
+			else
+				buyStock:FireServer(id)
+				Sounds.play("ShopBuy")
+			end
+		end
+		local function take()
+			asking = false
+			local attributes = player:GetAttributes()
+			local problem = StockRules.withdrawProblem(
+				id,
+				StockRules.decode(attributes[StockRules.ATTR.Stock]),
+				ShopRules.readTray(attributes),
+				ShopRules.readTrayStock(attributes)
+			)
+			if problem == "TrayFull" then
+				deny("Your tray is full · use something first")
+			elseif problem then
+				deny(`No {good.displayName} left in your stock`)
+			else
+				withdraw:FireServer(id)
+				Sounds.play("ShopBuy")
+				emit("Buy")
+			end
+		end
+		asking = true
+		ConfirmBox.ask({
+			icon = good.icon :: Icons.Kind,
+			title = good.displayName,
+			text = `{good.text}. In your stock: {left}`,
+			action = if left > 0 then "To tray" else `{price} Cogs`,
+			onConfirm = if left > 0 then take else buy,
+			alt = if left > 0 then { text = `Buy · {price} Cogs`, color = COLOR.Brass, onPick = buy } else nil,
+			onCancel = function()
+				asking = false
+			end,
+		})
+	end)
+
 	local rerollButton = Ui.button(panel, "Reroll")
 	local dice = Icons.make(rerollButton, "Dice", DICE_MAX)
 	local rerollPrice = Icons.tag(rerollButton, "Price", "Body")
@@ -711,9 +795,15 @@ function ShopMenu.start()
 			item.button.Visible = offers
 		end
 		rerollButton.Visible = offers
+		local stock = which == "Stock"
+		stockView.frame.Visible = stock
+		stockSatchel.Visible = stock
+		for _, tile in stockTray do
+			tile.button.Visible = stock
+		end
 		layout()
-		swap.setVisible(not offers)
-		if not offers then
+		swap.setVisible(which == "Loadout")
+		if which == "Loadout" then
 			swap.opened()
 		end
 	end
@@ -745,6 +835,17 @@ function ShopMenu.start()
 			Ui.placeInRow(item.button, offersWidth, index, Config.SHOP_OFFERS, y, offerHeight)
 			item.layout(if compact then 1 else 2)
 		end
+		-- Stock: the satchel and the tray's slots, then the stock filling the rest.
+		local traySize = math.floor(math.min(TRAY_TILE_MAX, body - 8))
+		local trayY = top + math.floor((body - traySize) / 2)
+		stockSatchel.Position = UDim2.fromOffset(Ui.PAD, trayY + traySize / 2)
+		local trayX = Ui.PAD + SATCHEL + Ui.GAP
+		for slot, tile in stockTray do
+			tile.button.Position = UDim2.fromOffset(trayX + (slot - 1) * (traySize + Ui.GAP), trayY)
+			tile.button.Size = UDim2.fromOffset(traySize, traySize)
+		end
+		local stockX = trayX + Config.TRAY_SLOTS * (traySize + Ui.GAP) + COLUMN_SPACER
+		stockView.place(stockX, top, width - Ui.PAD - stockX, body)
 		local iconSize = math.min(DICE_MAX, offerHeight - REROLL_LINE - 8)
 		rerollButton.Position = UDim2.fromOffset(x, y)
 		rerollButton.Size = UDim2.fromOffset(REROLL_WIDTH, offerHeight)
@@ -799,6 +900,35 @@ function ShopMenu.start()
 		end
 		if tab == "Loadout" then
 			bar.update(swap.update())
+			return
+		end
+		if tab == "Stock" then
+			local stock = StockRules.decode(attributes[StockRules.ATTR.Stock])
+			local stocked = ShopRules.readTrayStock(attributes)
+			local tray = ShopRules.readTray(attributes)
+			local counts = {}
+			for _, id in StockRules.STOCKABLE do
+				counts[id] = StockRules.left(stock, id, stocked)
+			end
+			local myCogs = attributes[AccountRules.ATTR.Cogs] :: number? or 0
+			stockView.update(counts, function(id)
+				return counts[id] == 0 and myCogs < (StockRules.cogPrice(id) or 0)
+			end)
+			for slot, tile in stockTray do
+				tile.set(tray[slot], {
+					key = tostring((Config.LOADOUT_SLOTS + slot) % 10),
+					rimmed = stocked[slot] ~= nil,
+					faded = tray[slot] ~= nil and stocked[slot] == nil,
+					level = false,
+					empty = "",
+				})
+			end
+			bar.update({
+				weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon]),
+				slots = LoadoutRules.readSlots(attributes),
+				status = "Take goods from your stock into your tray · they leave it only when used",
+				warn = false,
+			})
 			return
 		end
 

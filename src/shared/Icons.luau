@@ -138,6 +138,10 @@ export type Kind =
 	| "EnduringIronSkin"
 	| "TeamRepairKit"
 	| "BarricadeCrate"
+	| "AutoRepair"
+	-- The saved stock: a supply crate (Robux) and the tray's toggle.
+	| "SupplyCrate"
+	| "Satchel"
 
 export type Tag = {
 	frame: Frame,
@@ -282,6 +286,8 @@ local STRENGTH = Color3.fromRGB(235, 140, 50)
 local KIT_RED = Color3.fromRGB(190, 70, 55)
 local ROPE = Color3.fromRGB(226, 204, 150)
 local CORK = Color3.fromRGB(150, 100, 60)
+local LEATHER = Color3.fromRGB(150, 96, 56)
+local LEATHER_DARK = Color3.fromRGB(110, 66, 36)
 local GLINT = Color3.fromRGB(255, 245, 230)
 
 -- A potion bottle's cork and neck, over a body drawn after it.
@@ -1343,6 +1349,36 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			s(0.5, 0.54, 0.16, 0.12, COLOR.Coin, 0.2),
 		},
 	},
+	-- A wooden crate braced with dark planks, a red and a green potion peeking out (a supply crate).
+	SupplyCrate = {
+		filled = {
+			circle(0.34, 0.26, 0.24, DRAUGHT),
+			s(0.62, 0.22, 0.16, 0.3, SWIFT, 0.35),
+			s(0.5, 0.64, 0.86, 0.6, PLANK, 0.1),
+		},
+		details = {
+			s(0.5, 0.37, 0.86, 0.07, POST),
+			s(0.5, 0.91, 0.86, 0.07, POST),
+			s(0.1, 0.64, 0.07, 0.6, POST),
+			s(0.9, 0.64, 0.07, 0.6, POST),
+			s(0.5, 0.64, 0.07, 0.86, POST, nil, 50),
+			circle(0.28, 0.2, 0.07, GLINT),
+		},
+	},
+	-- A brown leather satchel, flap shut with a brass buckle (the tray's toggle).
+	Satchel = {
+		filled = {
+			s(0.5, 0.2, 0.46, 0.08, LEATHER_DARK, 0.5),
+			s(0.29, 0.3, 0.08, 0.22, LEATHER_DARK, 0.5),
+			s(0.71, 0.3, 0.08, 0.22, LEATHER_DARK, 0.5),
+			s(0.5, 0.64, 0.84, 0.56, LEATHER, 0.25),
+		},
+		details = {
+			s(0.5, 0.48, 0.84, 0.24, LEATHER_DARK, 0.3),
+			s(0.5, 0.6, 0.16, 0.14, COLOR.Coin, 0.2),
+			s(0.5, 0.6, 0.06, 0.06, COLOR.Ink),
+		},
+	},
 	-- Three planks tied with rope (Barricade Bundle).
 	BarricadeBundle = {
 		filled = {
@@ -1368,6 +1404,26 @@ local GREATER: { [string]: string } = {
 	TeamRepairKit = "RepairKit",
 	BarricadeCrate = "BarricadeBundle",
 }
+-- Auto Repair: the Repair Kit with a blue cog in the top right corner (it repairs again and again).
+do
+	local kit = DRAWINGS["RepairKit" :: Kind]
+	local cog = {
+		s(0.8, 0.2, 0.36, 0.1, COLOR.Blue),
+		s(0.8, 0.2, 0.1, 0.36, COLOR.Blue),
+		s(0.8, 0.2, 0.36, 0.1, COLOR.Blue, nil, 45),
+		s(0.8, 0.2, 0.1, 0.36, COLOR.Blue, nil, 45),
+		circle(0.8, 0.2, 0.26, COLOR.Blue),
+	}
+	local filled = table.clone(kit.filled)
+	local details = table.clone(kit.details or {})
+	for _, shape in cog do
+		table.insert(filled, shape)
+		table.insert(details, shape)
+	end
+	table.insert(details, circle(0.8, 0.2, 0.1, COLOR.Ink))
+	DRAWINGS["AutoRepair" :: Kind] = { filled = filled, details = details }
+end
+
 for kind, base in GREATER do
 	local plain = DRAWINGS[base :: Kind]
 	local filled = {}

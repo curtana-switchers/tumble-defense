@@ -72,6 +72,16 @@ Remotes.NAMES = table.freeze({
 	-- (weaponId | "", defenseId | "") Prompts the Starter Pack with these picks (Common.StarterPack, StarterPackRules
 	-- .valid): in the lobby, or at a match stall that sells unlocks.
 	"RequestStarterPack",
+	-- (goodId) Buy one of a stockable good (StockRules.STOCKABLE) into the saved stock for its Cogs (Common.Stock): in
+	-- the lobby, or at a match stall.
+	"RequestBuyStock",
+	-- (crate) Prompt supply crate product `crate` (Config.SUPPLY_CRATES key; Common.Stock), in the lobby or at a stall.
+	"RequestBuyCrate",
+	-- (goodId) Match, at a shop stall (not the tutorial): take one of a stocked good into a free tray slot
+	-- (StockRules.withdrawProblem). It leaves the stock only when used.
+	"RequestWithdrawStock",
+	-- (slot) Match, at a shop stall: put the stocked good in tray slot `slot` back into the stock.
+	"RequestDepositStock",
 	-- () Lobby: watch a rewarded ad that doubles the next run's form XP (Common.XpBoosts).
 	"RequestAdXpRun",
 	-- (what, armor, aura, elite, count, size) Studio sandbox match only (MatchRules.ATTR.Sandbox): spawn `count`

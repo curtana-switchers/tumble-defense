@@ -24,6 +24,7 @@ local RemoteService = require(ServerScriptService.Common.RemoteService)
 local RewardInbox = require(ServerScriptService.Common.RewardInbox)
 local TumblePass = require(ServerScriptService.Common.TumblePass)
 local StarterPack = require(ServerScriptService.Common.StarterPack)
+local Stock = require(ServerScriptService.Common.Stock)
 local Seen = require(ServerScriptService.Common.Seen)
 local Settings = require(ServerScriptService.Common.Settings)
 local GoblinService = require(script.Parent.Services.GoblinService)
@@ -63,6 +64,11 @@ end)
 -- The lobby sells the Starter Pack anywhere (the Shop, the loadout menu's banner).
 StarterPack.start()
 StarterPack.allow(function()
+	return true
+end)
+-- The consumable stock sells anywhere too (the Shop's Supplies tab).
+Stock.start()
+Stock.allow(function()
 	return true
 end)
 RewardInbox.start()

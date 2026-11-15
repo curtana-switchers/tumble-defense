@@ -505,6 +505,9 @@ export type Good = {
 	buff: { kind: BuffKind, value: number, lasts: "Round" | "Run" }?,
 	repair: ("Own" | "Team")?,
 	barricades: number?,
+	cogs: number?,
+	stockOnly: boolean?,
+	autoRepair: boolean?,
 }
 
 -- Which way a defense's hit launches enemies: along its arrow, straight out of its surface, away from its

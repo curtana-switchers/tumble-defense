@@ -43,9 +43,10 @@
 -- tab), then a fingertip-sized square picture per trap (FormTile) and, set apart, the always-there defenses (each
 -- with its place cost and, with a keyboard, its key in corners), with the hint over it; centred, or on touch screens kept left of the touch
 -- controls; a slot holding a trap rented at the shop (LoadoutRules.readRented) shows an eye; free Barricades left
--- (a Barricade Bundle, ShopRules.ATTR.FreeBarricades) show as a count and a 0 price. While the player holds shop
--- goods, the tray (ShopRules.readTray) sits beside the bar (over its right end where that won't fit): 7-8 or a tap uses
--- one (RequestUseGood), in combat too. It hides while a
+-- (a Barricade Bundle, ShopRules.ATTR.FreeBarricades) show as a count and a 0 price. The tray (ShopRules.readTray,
+-- user 2026-11-14) folds behind a satchel toggle beside the bar (over its right end where that won't fit), its count
+-- in the corner: a tap or B deploys its Config.TRAY_SLOTS slots over it and folds them again; it deploys by itself
+-- when a good arrives. 7-0 (folded too) or a tap uses one (RequestUseGood), in combat too. It hides while a
 -- menu is open (the shop, the loadout ...). Placing a defense puts the pick away; a
 -- quick right-click cancels, holding it (to aim) doesn't. The card takes the bar's place on short screens and sits
 -- over it on tall ones. Roblox's player list is off (Tab shows the match stats).
@@ -140,9 +141,14 @@ local NUMBER_KEYS = {
 }
 assert(#NUMBER_KEYS >= Config.LOADOUT_SLOTS, "BuildController needs a number key per loadout slot")
 -- One per tray slot (ShopRules.trayAttr), after the trap slots' keys (shown as their numbers).
-local TRAY_KEYS = { Enum.KeyCode.Seven, Enum.KeyCode.Eight }
+local TRAY_KEYS = { Enum.KeyCode.Seven, Enum.KeyCode.Eight, Enum.KeyCode.Nine, Enum.KeyCode.Zero }
 assert(#TRAY_KEYS >= Config.TRAY_SLOTS, "BuildController needs a key per tray slot")
+-- Deploys and folds the tray (B for bag; the lobby's B is its Shop).
+local TRAY_TOGGLE_KEY = Enum.KeyCode.B
 local TRAY_WIDTH = 2 * Ui.PAD + Config.TRAY_SLOTS * SLOT + (Config.TRAY_SLOTS - 1) * SLOT_GAP
+local TOGGLE_WIDTH = 2 * Ui.PAD + SLOT
+-- The satchel on the toggle, as a share of its tile.
+local SATCHEL_SHARE = 0.72
 local ALWAYS: { Types.DefenseId } = {}
 -- Each always-there tile's pieces, its own first, then the ones `under` it (the mounts), in menu order.
 local CYCLE: { [Types.DefenseId]: { Types.DefenseId } } = {}
@@ -601,8 +607,18 @@ function BuildController.start()
 				end
 			end
 		end
-		local problem = ShopRules.useProblem(good, humanoid.Health, humanoid.MaxHealth, repairable, strongest)
-		if problem == "FullHp" then
+		local problem = ShopRules.useProblem(
+			good,
+			humanoid.Health,
+			humanoid.MaxHealth,
+			repairable,
+			strongest,
+			player:GetAttribute(ShopRules.ATTR.AutoRepair) == true
+		)
+		if problem == "AlreadyOn" then
+			Ui.toast("Auto Repair is already on this run")
+			Sounds.play("PlaceDenied")
+		elseif problem == "FullHp" then
 			Ui.toast("You're at full HP")
 			Sounds.play("PlaceDenied")
 		elseif problem == "NothingToRepair" then
@@ -624,6 +640,24 @@ function BuildController.start()
 			Sounds.play("PerkPick")
 		end
 	end
+	-- The toggle: a satchel tile, its key top left and how many goods the tray holds top right.
+	local trayToggle = Ui.panel(bottom, "TrayToggle")
+	trayToggle.AnchorPoint = Vector2.new(0, 1)
+	trayToggle.Size = UDim2.fromOffset(TOGGLE_WIDTH, BAR_HEIGHT)
+	local toggleTile = FormTile.new(trayToggle, "Satchel")
+	toggleTile.button.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
+	toggleTile.button.Size = UDim2.fromOffset(SLOT, SLOT)
+	local satchel = Icons.make(toggleTile.button, "Satchel", math.floor(SLOT * SATCHEL_SHARE))
+	satchel.AnchorPoint = Vector2.new(0.5, 0.5)
+	satchel.Position = UDim2.fromScale(0.5, 0.5)
+	local trayOpen = false
+	-- Goods the tray held last frame: one more deploys it.
+	local trayHeld = 0
+	local function toggleTray()
+		trayOpen = not trayOpen
+		Sounds.play("UiClick")
+	end
+	toggleTile.button.Activated:Connect(toggleTray)
 	local trayTiles: { FormTile.Tile } = {}
 	for slot = 1, Config.TRAY_SLOTS do
 		local tile = FormTile.new(trayPanel, `Tray{slot}`)
@@ -1240,6 +1274,9 @@ function BuildController.start()
 		if traySlot and traySlot <= Config.TRAY_SLOTS then
 			useTray(traySlot)
 			return
+		elseif input.KeyCode == TRAY_TOGGLE_KEY then
+			toggleTray()
+			return
 		end
 		local number = table.find(NUMBER_KEYS, input.KeyCode)
 		local always = table.find(ALWAYS_KEYS, input.KeyCode)
@@ -1760,29 +1797,43 @@ function BuildController.start()
 		panel.Visible = building and (stacked or not managing) and not covered
 		card.Visible = managing and not covered
 		hintLabel.Visible = building and not managing and not covered
-		-- The tray, while it holds something: beside the bar, or over its right end on touch screens with no room
-		-- beside it left of the touch controls (small phones).
+		-- The tray's toggle with the bar: beside it, or over its right end on touch screens with no room beside it
+		-- left of the touch controls (small phones); its slots over the toggle while deployed. A new good deploys it.
 		local tray = ShopRules.readTray(player:GetAttributes())
-		trayPanel.Visible = panel.Visible and next(tray) ~= nil
-		local beside = trayPanel.Visible
+		local held = 0
+		for _ in tray do
+			held += 1
+		end
+		if held > trayHeld then
+			trayOpen = true
+		end
+		trayHeld = held
+		trayToggle.Visible = panel.Visible
+		trayPanel.Visible = trayToggle.Visible and trayOpen
+		local beside = trayToggle.Visible
 		if beside and Ui.touchOnly() then
 			local scale = bottom.AbsoluteSize.X / math.max(bottom.Size.X.Offset, 1)
 			local room = TouchControls.leftEdge() - Ui.GAP - Ui.MARGIN
-			beside = (BAR_WIDTH + Ui.GAP + TRAY_WIDTH) * scale <= room
+			beside = (BAR_WIDTH + Ui.GAP + TOGGLE_WIDTH) * scale <= room
 		end
+		-- The toggle's right edge: the tray's slots line up with it.
+		local rightEdge = if beside then BAR_WIDTH + Ui.GAP + TOGGLE_WIDTH else BAR_WIDTH
 		local height = 0
-		local stack: { GuiObject } = { panel, trayPanel, card, hintLabel }
+		local stack: { GuiObject } = { panel, trayToggle, trayPanel, card, hintLabel }
 		for _, object in stack do
-			if object == trayPanel and beside then
-				trayPanel.Position = UDim2.new(0, BAR_WIDTH + Ui.GAP, 1, 0)
+			if object == trayToggle and beside then
+				trayToggle.Position = UDim2.new(0, BAR_WIDTH + Ui.GAP, 1, 0)
 			elseif object.Visible then
-				local x = if object == trayPanel then BAR_WIDTH - TRAY_WIDTH else 0
+				local x = if object == trayToggle
+					then BAR_WIDTH - TOGGLE_WIDTH
+					elseif object == trayPanel then rightEdge - TRAY_WIDTH
+					else 0
 				object.Position = UDim2.new(0, x, 1, -height)
 				height += object.Size.Y.Offset + Ui.GAP
 			end
 		end
 		height = math.max(height - Ui.GAP, 1)
-		local bottomWidth = if beside then BAR_WIDTH + Ui.GAP + TRAY_WIDTH else BAR_WIDTH
+		local bottomWidth = rightEdge
 		if bottom.Size.Y.Offset ~= height or bottom.Size.X.Offset ~= bottomWidth then
 			bottom.Size = UDim2.fromOffset(bottomWidth, height)
 		end
@@ -1845,11 +1896,19 @@ function BuildController.start()
 			})
 		end
 		for slot, tile in trayTiles do
-			tile.set(
-				tray[slot],
-				{ key = if keys then tostring(Config.LOADOUT_SLOTS + slot) else nil, level = false, empty = "" }
-			)
+			tile.set(tray[slot], {
+				key = if keys then tostring((Config.LOADOUT_SLOTS + slot) % 10) else nil,
+				level = false,
+				empty = "",
+			})
 		end
+		toggleTile.set(nil, {
+			key = if keys then TRAY_TOGGLE_KEY.Name else nil,
+			mark = if held > 0 then `×{held}` else "",
+			rimmed = trayOpen,
+			level = false,
+			empty = "",
+		})
 	end)
 end
 

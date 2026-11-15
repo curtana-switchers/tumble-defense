@@ -6,7 +6,9 @@
 -- Config.SHOP_OFFERS offers (all different, `roll`) and may reroll them for coins, the price rising each time
 -- (rerollCost; no Robux rerolls, 2026-11-04 review). Any offer may be a good instead (Config.GOODS, user
 -- 2026-11-11): a potion or kit bought into the player's tray (goodProblem) and used from it any time in the run
--- (useProblem), or the team's Core Patch, used on buying (patchCost, patchProblem; once a build phase).
+-- (useProblem), or the team's Core Patch, used on buying (patchCost, patchProblem; once a build phase). The tray
+-- also takes goods from the saved stock (StockRules), marked per slot (trayStockAttr); `stockOnly` goods (Auto
+-- Repair) are never offered.
 local Config = require(script.Parent.Config)
 local LoadoutRules = require(script.Parent.LoadoutRules)
 local Types = require(script.Parent.Types)
@@ -15,13 +17,14 @@ local UnlockRules = require(script.Parent.UnlockRules)
 export type RentProblem = "Sold" | "InLoadout" | "Closed" | "TooPoor"
 export type PatchProblem = "Patched" | "FullHp" | "TooPoor"
 export type GoodProblem = "Sold" | "TrayFull" | PatchProblem
-export type UseProblem = "Empty" | "FullHp" | "NothingToRepair" | "BuffActive"
+export type UseProblem = "Empty" | "FullHp" | "NothingToRepair" | "BuffActive" | "AlreadyOn"
 
 local ShopRules = {}
 
 -- Player: ShopOffer1 to ShopOffer<SHOP_OFFERS> (a defense or good id, nil = bought), ShopRerolls (rerolls used
--- this build phase), Tray1 to Tray<TRAY_SLOTS> (a good id, nil = empty). Match state folder: CorePatches (Core
--- Patches bought this run), CorePatchWave (the wave whose build phase last had one).
+-- this build phase), Tray1 to Tray<TRAY_SLOTS> (a good id, nil = empty), TrayStock1 to TrayStock<TRAY_SLOTS> (true
+-- when that slot's good came from the stock). Match state folder: CorePatches (Core Patches bought this run),
+-- CorePatchWave (the wave whose build phase last had one).
 ShopRules.ATTR = table.freeze({
 	Rerolls = "ShopRerolls",
 	Patches = "CorePatches",
@@ -33,6 +36,8 @@ ShopRules.ATTR = table.freeze({
 	-- State folder: true in the test range (playtest 2026-11-12): the shop offers goods only, in order, each free
 	-- and never sold out, and a reroll is free and shows the next ones (`freeOffers`).
 	Free = "ShopFree",
+	-- Player: true while their Auto Repair is on for the run (Config.AUTO_REPAIR).
+	AutoRepair = "AutoRepair",
 })
 
 function ShopRules.offerAttr(index: number): string
@@ -41,6 +46,10 @@ end
 
 function ShopRules.trayAttr(slot: number): string
 	return `Tray{slot}`
+end
+
+function ShopRules.trayStockAttr(slot: number): string
+	return `TrayStock{slot}`
 end
 
 -- Every trap form the shop can offer, in menu order.
@@ -132,7 +141,7 @@ function ShopRules.roll(
 		return not goodsOnly and not UnlockRules.has(unlocks, id) and not LoadoutRules.slotOf(slots, id)
 	end)
 	local wares = lists(goods, function(id)
-		return (id ~= "CorePatch" or coreHurt) and not table.find(bought, id)
+		return (id ~= "CorePatch" or coreHurt) and not Config.GOODS[id].stockOnly and not table.find(bought, id)
 	end)
 	local function draw(from: { { string } }): string?
 		for _, list in from do
@@ -198,7 +207,7 @@ end
 function ShopRules.freeOffers(rerolls: number, count: number): { [number]: string }
 	local kept: { string } = {}
 	for _, id in ShopRules.GOODS do
-		if id ~= "CorePatch" then
+		if id ~= "CorePatch" and not Config.GOODS[id].stockOnly then
 			table.insert(kept, id)
 		end
 	end
@@ -267,17 +276,21 @@ end
 -- its repair would fix (theirs, or the team's for a Team kit) and `strongest` their strongest active potion buff
 -- of its kind in its group (ModifierRules.strongest and groupOf: round-long or Enduring; neutral for none), or nil
 -- when it can. One round-long and one Enduring potion of a kind stack, with other buffs too; a potion isn't drunk
--- while one of its own group at least as strong is active (itself included).
+-- while one of its own group at least as strong is active (itself included). Auto Repair isn't used while
+-- `autoRepairOn`.
 function ShopRules.useProblem(
 	good: string?,
 	hp: number,
 	maxHp: number,
 	repairable: number,
-	strongest: number
+	strongest: number,
+	autoRepairOn: boolean?
 ): UseProblem?
 	local stats = if good then Config.GOODS[good] else nil
 	if not stats or stats.kind == "Patch" then
 		return "Empty" :: UseProblem
+	elseif stats.autoRepair and autoRepairOn then
+		return "AlreadyOn" :: UseProblem
 	elseif stats.heal and hp >= maxHp then
 		return "FullHp" :: UseProblem
 	elseif stats.repair and repairable <= 0 then
@@ -302,6 +315,17 @@ function ShopRules.readOffers(attributes: { [string]: unknown }): { [number]: st
 		end
 	end
 	return offers
+end
+
+-- The tray's stocked slots in a player's attributes: slot -> good id (from the saved stock).
+function ShopRules.readTrayStock(attributes: { [string]: unknown }): { [number]: string }
+	local tray = ShopRules.readTray(attributes)
+	for slot in table.clone(tray) do
+		if attributes[ShopRules.trayStockAttr(slot)] ~= true then
+			tray[slot] = nil
+		end
+	end
+	return tray
 end
 
 -- The tray in a player's attributes: slot -> good id, empty slots left out.

@@ -7,6 +7,7 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 ## To do on the Creator dashboard (before launch)
 - 51 developer products, ids into `Config.PRODUCTS`: 45 theme products (9 themes x Bundle, Confetti, Core, Weapons, Traps; suggested Confetti 49, Core 79, Weapon Skins 99, Trap Skins 199, Bundle 299) into `themeIds`; 6 emotes (Dance, Bow, Flex, Tumble, Shrug, Laugh; 49 each) into `emoteIds`.
 - 3 Robux unlock products into `Config.PRODUCTS`: UnlockSmall, UnlockMedium, UnlockLarge (suggested 75 / 100 / 150 R$; forms by base price, `Config.ROBUX_UNLOCK`). The old Keep It product is gone (it never had an id).
+- 3 supply crate products into `Config.PRODUCTS`: SupplySmall, SupplyMedium, SupplyLarge (suggested 49 / 99 / 199 R$; contents in `Config.SUPPLY_CRATES`). The Repair All product is now AutoRepair (it never had an id).
 - 1 Starter Pack product into `Config.PRODUCTS` as StarterPack (suggested 99 R$; once per player, the game refuses a second).
 - 1 game pass, the Tumble Pass, into `Config.PASSES.TumblePass` (suggested 399 R$; replaces the old `Season1` pass, never made).
 

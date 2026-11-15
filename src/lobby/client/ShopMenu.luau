@@ -6,13 +6,19 @@
 -- grid (owned ones ticked) with its own Buy button and Back. Emotes: every emote (Config.EMOTES) as a card with its
 -- button ("Free" for the free ones, "Owned", or its price); tapping a card says what it is. Passes: the Starter Pack (its button opens the
 -- pick screen, StarterPick; "Owned" once bought, StarterPackRules.ATTR.Bought), VIP and Loadout Presets, each a row
--- with what it does and its button (RequestBuyPass; "Owned" while the player attribute Products.passAttr is true). Prices come from Products (Managed Pricing), looked up while the menu is open.
+-- with what it does and its button (RequestBuyPass; "Owned" while the player attribute Products.passAttr is true).
+-- Supplies (user 2026-11-14): the saved consumable stock (StockView; tapping a good asks to buy one for its Cogs,
+-- RequestBuyStock), then the supply crates (Config.SUPPLY_CRATES), each a card with its Robux button
+-- (RequestBuyCrate); holding a crate lists what's in it. Prices come from Products (Managed Pricing), looked up while
+-- the menu is open.
 -- LobbyHud opens and closes it (`new`).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
+local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
 local CosmeticMenu = require(script.Parent.CosmeticMenu)
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local FormTile = require(ReplicatedStorage.Shared.FormTile)
@@ -22,6 +28,10 @@ local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local StarterPackRules = require(ReplicatedStorage.Shared.StarterPackRules)
 local StarterPick = require(ReplicatedStorage.Shared.StarterPick)
+local IconTips = require(ReplicatedStorage.Shared.IconTips)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local StockRules = require(ReplicatedStorage.Shared.StockRules)
+local StockView = require(ReplicatedStorage.Shared.StockView)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local COLOR = Ui.COLOR
@@ -44,6 +54,10 @@ local PASSES = { "Vip", "LoadoutPresets" }
 local PASS_ROWS = { STARTER, "Vip", "LoadoutPresets" }
 -- Emote cards to a row.
 local EMOTE_COLUMNS = 4
+-- Supplies: the stock row's height, and a crate card's.
+local STOCK_ROW = 112
+local CRATE_ROW = 104
+local CRATE_ICON = 52
 -- Seconds between price refreshes while open (lookups land in the background).
 local REFRESH_GAP = 1
 
@@ -52,7 +66,7 @@ export type Menu = {
 	close: TextButton,
 	-- Call when it opens: the Themes tab, scrolled to the top.
 	opened: () -> (),
-	-- Shows tab "Themes", "Emotes" or "Passes".
+	-- Shows tab "Themes", "Emotes", "Passes" or "Supplies".
 	setTab: (tab: string) -> (),
 }
 
@@ -95,6 +109,9 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	local passesTab = Ui.button(menu, "Passes", "Passes")
 	passesTab.Position = UDim2.fromOffset(Ui.PAD + 2 * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
 	passesTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
+	local suppliesTab = Ui.button(menu, "Supplies", "Supplies")
+	suppliesTab.Position = UDim2.fromOffset(Ui.PAD + 3 * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
+	suppliesTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 
 	local function owned(): { string }
 		return CosmeticRules.decodeOwned(player:GetAttribute(CosmeticRules.ATTR.Owned))
@@ -376,6 +393,86 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	end
 	passes.CanvasSize = UDim2.fromOffset(0, #PASS_ROWS * (PASS_ROW + Ui.GAP))
 
+	-- Supplies: the stock row, then a card per supply crate.
+	local supplies = Ui.scroller(menu, "Supplies")
+	supplies.Position = UDim2.fromOffset(0, Ui.TAB_HEADER)
+	local buyStock, buyCrate = Remotes.get("RequestBuyStock"), Remotes.get("RequestBuyCrate")
+	local stockView = StockView.new(supplies, "Stock", function(id)
+		local good = Config.GOODS[id]
+		local price = StockRules.cogPrice(id) :: number
+		local have = StockRules.decode(player:GetAttribute(StockRules.ATTR.Stock))[id] or 0
+		ConfirmBox.ask({
+			icon = good.icon :: Icons.Kind,
+			title = good.displayName,
+			text = `{good.text}. In your stock: {have}`,
+			action = `{price} Cogs`,
+			onConfirm = function()
+				local cogs = player:GetAttribute(AccountRules.ATTR.Cogs) :: number? or 0
+				if cogs < price then
+					Ui.toast(`Not enough Cogs · need {price}`)
+					Sounds.play("PlaceDenied")
+				else
+					buyStock:FireServer(id)
+					Sounds.play("ShopBuy")
+				end
+			end,
+		})
+	end)
+	stockView.place(0, 0, WIDTH - Ui.PAD, STOCK_ROW)
+	local crateButtons: { [string]: TextButton } = {}
+	local crateCount = #StockRules.CRATES
+	local crateEach = (WIDTH - 2 * Ui.PAD - (crateCount - 1) * Ui.GAP) / crateCount
+	for index, key in StockRules.CRATES do
+		local name = Products.describe(key)
+		local card = Instance.new("Frame")
+		card.Name = key
+		card.BackgroundColor3 = COLOR.WoodDark
+		card.BorderSizePixel = 0
+		card.Position = UDim2.fromOffset(Ui.PAD + (index - 1) * (crateEach + Ui.GAP), STOCK_ROW + Ui.GAP)
+		card.Size = UDim2.fromOffset(crateEach, CRATE_ROW)
+		card.Parent = supplies
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0, 8)
+		round.Parent = card
+		local icon = Icons.make(card, "SupplyCrate", CRATE_ICON)
+		icon.Position = UDim2.fromOffset(Ui.PAD, 4)
+		local title = LoadoutBar.caption(card, "Name")
+		title.Text = name
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.Position = UDim2.fromOffset(Ui.PAD + CRATE_ICON + Ui.GAP, 6)
+		title.Size = UDim2.new(1, -(2 * Ui.PAD + CRATE_ICON + Ui.GAP), 0, 20)
+		local size = Ui.label(card, "Size", `{StockRules.crateSize(key)} goods`, "Small")
+		size.TextXAlignment = Enum.TextXAlignment.Left
+		size.TextColor3 = COLOR.Brass
+		size.Position = UDim2.fromOffset(Ui.PAD + CRATE_ICON + Ui.GAP, 28)
+		size.Size = UDim2.new(1, -(2 * Ui.PAD + CRATE_ICON + Ui.GAP), 0, 18)
+		-- Held: every good in it.
+		IconTips.hold(card, function()
+			local lines = {}
+			for _, id in StockRules.STOCKABLE do
+				local inCrate = (StockRules.crate(key) or {})[id]
+				if inCrate then
+					table.insert(lines, { text = `{inCrate} × {Config.GOODS[id].displayName}` })
+				end
+			end
+			return { icon = "SupplyCrate", title = name, lines = lines }
+		end)
+		local button = Ui.button(card, "Buy", "", "Body")
+		button.AnchorPoint = Vector2.new(0.5, 1)
+		button.Position = UDim2.new(0.5, 0, 1, -Ui.PAD)
+		button.Size = UDim2.fromOffset(math.min(crateEach - 2 * Ui.PAD, BUTTON_WIDTH), Ui.TOUCH)
+		button.Activated:Connect(function()
+			local why = Products.unavailable("Product", key)
+			if why then
+				Ui.toast(why)
+			else
+				buyCrate:FireServer(key)
+			end
+		end)
+		crateButtons[key] = button
+	end
+	supplies.CanvasSize = UDim2.fromOffset(0, STOCK_ROW + Ui.GAP + CRATE_ROW + Ui.PAD)
+
 	local tab = "Themes"
 	local function refresh()
 		Ui.highlight(themesTab, tab == "Themes")
@@ -385,6 +482,16 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		themes.Visible = tab == "Themes" and detailKey == nil
 		detail.Visible = tab == "Themes" and detailKey ~= nil
 		passes.Visible = tab == "Passes"
+		Ui.highlight(suppliesTab, tab == "Supplies")
+		supplies.Visible = tab == "Supplies"
+		local stock = StockRules.decode(player:GetAttribute(StockRules.ATTR.Stock))
+		local cogs = player:GetAttribute(AccountRules.ATTR.Cogs) :: number? or 0
+		stockView.update(stock, function(id)
+			return cogs < (StockRules.cogPrice(id) or 0)
+		end)
+		for key, button in crateButtons do
+			paintBuy(button, "Product", key, false)
+		end
 		local has = owned()
 		for _, card in cards do
 			local have, total = CosmeticRules.productCount(has, card.key)
@@ -450,6 +557,10 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		tab = "Emotes"
 		refresh()
 	end)
+	suppliesTab.Activated:Connect(function()
+		tab = "Supplies"
+		refresh()
+	end)
 
 	local function fit()
 		local height = math.min(MAX_HEIGHT, Ui.fitHeight())
@@ -458,6 +569,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		themes.Size = UDim2.fromOffset(WIDTH, body)
 		passes.Size = UDim2.fromOffset(WIDTH, body)
 		emoteList.Size = UDim2.fromOffset(WIDTH, body)
+		supplies.Size = UDim2.fromOffset(WIDTH, body)
 		detail.Size = UDim2.fromOffset(WIDTH, body)
 		grid.Size = UDim2.fromOffset(WIDTH, body - DETAIL_TOP)
 	end
@@ -474,6 +586,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		player:GetAttributeChangedSignal(Products.passAttr(key)):Connect(refresh)
 	end
 	player:GetAttributeChangedSignal(StarterPackRules.ATTR.Bought):Connect(refresh)
+	player:GetAttributeChangedSignal(StockRules.ATTR.Stock):Connect(refresh)
 	-- Prices land in the background: repaint now and then while open.
 	local last = 0
 	RunService.Heartbeat:Connect(function()
@@ -494,6 +607,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 			themes.CanvasPosition = Vector2.zero
 			passes.CanvasPosition = Vector2.zero
 			emoteList.CanvasPosition = Vector2.zero
+			supplies.CanvasPosition = Vector2.zero
 			fit()
 			refresh()
 		end,

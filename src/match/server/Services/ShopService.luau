@@ -9,7 +9,12 @@
 -- their tray (RequestUseGood, ShopRules.useProblem): a potion heals or buffs (BuffService: until the current
 -- wave's combat ends, or the next one's in a build phase; Greater ones for the run), a Repair Kit repairs their
 -- (or the team's) defenses for nothing (DefenseService.repairAll), the Barricade Bundle makes their next Barricades free
--- (DefenseService.giveFreeBarricades). The tray is kept through a rejoin. No reroll is sold for Robux, and no
+-- (DefenseService.giveFreeBarricades), Auto Repair turns `autoRepair` on for the run (repairing at once, then as each
+-- build phase starts, `newRound`; coins still paid). At a stall (not in the tutorial) a player takes goods from their
+-- saved stock into a free tray slot (RequestWithdrawStock, StockRules.withdrawProblem; Common.Stock), marked as
+-- stocked, or puts one back (RequestDepositStock); a stocked good leaves the stock only when it's used, so one unused
+-- at the run's end stays stocked. Stock bought with Cogs or crates sells at a stall too (Stock.allow). The tray is
+-- kept through a rejoin. No reroll is sold for Robux, and no
 -- weapons are sold. At a stall a player may also buy a locked trap or weapon for good with Cogs (RequestBuyUnlock,
 -- Common.Unlocks: saved in the profile) or Robux (Common.RobuxUnlocks); it goes in their loadout (LoadoutService.equipBought). Not in the range,
 -- the tutorial or a Weekly Challenge (ShopRules.ATTR.SellsUnlocks), whose shop sells goods only.
@@ -28,6 +33,8 @@ local PlayerService = require(script.Parent.PlayerService)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local RobuxUnlocks = require(ServerScriptService.Common.RobuxUnlocks)
 local StarterPack = require(ServerScriptService.Common.StarterPack)
+local Stock = require(ServerScriptService.Common.Stock)
+local StockRules = require(ReplicatedStorage.Shared.StockRules)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Unlocks = require(ServerScriptService.Common.Unlocks)
@@ -41,6 +48,10 @@ export type Shop = {
 	rerolls: number,
 	-- Tray slot -> good; empty ones are nil.
 	tray: { [number]: string },
+	-- Tray slots holding a good taken from the saved stock.
+	stocked: { [number]: boolean },
+	-- Auto Repair on for the run.
+	autoRepair: boolean,
 	-- Run-long goods bought this run: never offered to this player again.
 	once: { string },
 }
@@ -78,7 +89,26 @@ local function publish(player: Player, shop: Shop)
 	player:SetAttribute(ShopRules.ATTR.Rerolls, shop.rerolls)
 	for slot = 1, Config.TRAY_SLOTS do
 		player:SetAttribute(ShopRules.trayAttr(slot), shop.tray[slot])
+		player:SetAttribute(ShopRules.trayStockAttr(slot), if shop.stocked[slot] then true else nil)
 	end
+	player:SetAttribute(ShopRules.ATTR.AutoRepair, if shop.autoRepair then true else nil)
+end
+
+-- The goods in `shop`'s stocked tray slots.
+local function taken(shop: Shop): { [number]: string }
+	local goods = {}
+	for slot, good in shop.tray do
+		if shop.stocked[slot] then
+			goods[slot] = good
+		end
+	end
+	return goods
+end
+
+-- Empties tray slot `slot` of `shop`.
+local function emptySlot(shop: Shop, slot: number)
+	shop.tray[slot] = nil
+	shop.stocked[slot] = nil
 end
 
 -- Whether this is a Weekly Challenge run: everyone plays the week's loadout, so goods only and no unlocks.
@@ -154,6 +184,8 @@ function ShopService.saved(player: Player): Shop?
 			offers = table.clone(shop.offers),
 			rerolls = shop.rerolls,
 			tray = table.clone(shop.tray),
+			stocked = table.clone(shop.stocked),
+			autoRepair = shop.autoRepair,
 			once = table.clone(shop.once),
 		}
 		else nil
@@ -167,6 +199,8 @@ function ShopService.add(player: Player, saved: Shop?, sameBuild: boolean?)
 			offers = if saved and sameBuild then table.clone(saved.offers) else {},
 			rerolls = if saved and sameBuild then saved.rerolls else 0,
 			tray = if saved then table.clone(saved.tray) else {},
+			stocked = if saved then table.clone(saved.stocked) else {},
+			autoRepair = if saved then saved.autoRepair else false,
 			once = if saved then table.clone(saved.once) else {},
 		}
 		shops[player] = shop
@@ -186,7 +220,9 @@ function ShopService.remove(player: Player)
 		player:SetAttribute(ShopRules.ATTR.Rerolls, nil)
 		for slot = 1, Config.TRAY_SLOTS do
 			player:SetAttribute(ShopRules.trayAttr(slot), nil)
+			player:SetAttribute(ShopRules.trayStockAttr(slot), nil)
 		end
+		player:SetAttribute(ShopRules.ATTR.AutoRepair, nil)
 	end
 end
 
@@ -203,6 +239,29 @@ function ShopService.restock(player: Player)
 		shop.offers = roll(player, {})
 		shop.rerolls = 0
 		publish(player, shop)
+	end
+end
+
+-- Turns `player`'s Auto Repair on for the run and repairs their defenses now (coins still paid). False when it was
+-- on already or they have no shop.
+function ShopService.enableAutoRepair(player: Player): boolean
+	local shop = shops[player]
+	if not shop or shop.autoRepair then
+		return false
+	end
+	shop.autoRepair = true
+	publish(player, shop)
+	DefenseService.repairAll(player)
+	return true
+end
+
+-- A new round's build time starts: each player with Auto Repair on gets their defenses repaired (coins still paid,
+-- cheapest first while they last).
+function ShopService.newRound()
+	for player, shop in shops do
+		if shop.autoRepair then
+			DefenseService.repairAll(player)
+		end
 	end
 end
 
@@ -296,6 +355,36 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		if shops[player] and sellsUnlocks() then
 			LoadoutService.equipBought(player, id)
 		end
+	end)
+
+	-- Stock sells at any stall but the tutorial's.
+	Stock.allow(function(player)
+		return shops[player] ~= nil and curated == nil and atStall(player)
+	end)
+	RemoteService.listen("RequestWithdrawStock", { Validate.oneOf(StockRules.STOCKABLE) }, function(player, id)
+		local shop = shops[player]
+		local stock = Stock.of(player)
+		if
+			not shop
+			or not stock
+			or curated
+			or not atStall(player)
+			or StockRules.withdrawProblem(id :: string, stock, shop.tray, taken(shop))
+		then
+			return
+		end
+		local slot = ShopRules.freeTraySlot(shop.tray) :: number
+		shop.tray[slot] = id :: string
+		shop.stocked[slot] = true
+		publish(player, shop)
+	end)
+	RemoteService.listen("RequestDepositStock", { Validate.integer(1, Config.TRAY_SLOTS) }, function(player, slot)
+		local shop = shops[player]
+		if not shop or not atStall(player) or not shop.stocked[slot :: number] then
+			return
+		end
+		emptySlot(shop, slot :: number)
+		publish(player, shop)
 	end)
 
 	-- The Starter Pack sells there too, its forms into the loadout the same way.
@@ -395,11 +484,18 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		local repairable = if stats.repair then (DefenseService.repairAllCost(player, team)) else 0
 		local buff = stats.buff
 		local strongest = if buff then BuffService.strongest(player, buff.kind, ModifierRules.groupOf(good)) else 0
-		if ShopRules.useProblem(good, humanoid.Health, humanoid.MaxHealth, repairable, strongest) then
+		if
+			ShopRules.useProblem(good, humanoid.Health, humanoid.MaxHealth, repairable, strongest, shop.autoRepair)
+			-- A stocked good leaves the saved stock now.
+			or (shop.stocked[slot :: number] and not Stock.consume(player, good))
+		then
 			return
 		end
-		shop.tray[slot :: number] = nil
+		emptySlot(shop, slot :: number)
 		publish(player, shop)
+		if stats.autoRepair then
+			ShopService.enableAutoRepair(player)
+		end
 		if stats.heal then
 			humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + stats.heal)
 		end
