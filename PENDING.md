@@ -3,7 +3,7 @@
 Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.18.1 approved 2026-11-05; follow-ups are ROADMAP 0.4.18.2-0.4.18.5.
 
 ## Decisions
-- 0.8.16.0 placeholders to review: the daily box odds (`Config.DAILY_BOX`), the Clockwork box cosmetics' look and piece counts (5 / 8 / 12), and the DJ booth's 4 extra tracks (free Creator Store library: Cozy Jazz Lounge, Animal House 60, Old Shoes; `Config.DJ`, `Config.MUSIC` Dj*). Where real music comes from is still decided with the layered music task.
+- 0.8.16.0 placeholders to review (settled in M9 Balance pass and M10 Layered music): the daily box odds (`Config.DAILY_BOX`), the Clockwork box cosmetics' look and piece counts (5 / 8 / 12), and the DJ booth's 4 extra tracks (free Creator Store library: Cozy Jazz Lounge, Animal House 60, Old Shoes; `Config.DJ`, `Config.MUSIC` Dj*). Where real music comes from is still decided with the layered music task.
 
 ## To do on the Creator dashboard (before launch)
 - 51 developer products, ids into `Config.PRODUCTS`: 45 theme products (9 themes x Bundle, Confetti, Core, Weapons, Traps; suggested Confetti 49, Core 79, Weapon Skins 99, Trap Skins 199, Bundle 299) into `themeIds`; 6 emotes (Dance, Bow, Flex, Tumble, Shrug, Laugh; 49 each) into `emoteIds`.
