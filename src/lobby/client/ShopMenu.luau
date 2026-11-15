@@ -68,9 +68,20 @@ export type Menu = {
 	opened: () -> (),
 	-- Shows tab "Themes", "Emotes", "Passes" or "Supplies".
 	setTab: (tab: string) -> (),
+	-- Shows the Emotes tab scrolled to emote `id` (a Config.EMOTES id), its card picked out (an emote NPC's tap).
+	showEmote: (id: string) -> (),
 }
 
 local ShopMenu = {}
+
+-- Rims an emote card's picture in cream (picked) or back in ink (CosmeticMenu.card's).
+local function pickCard(picture: GuiObject, on: boolean)
+	local stroke = picture:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Color = if on then COLOR.Cream else COLOR.Ink
+		stroke.Thickness = if on then 4 else 2
+	end
+end
 
 -- A product's picture: Weapons and Traps show their first skin, Confetti its flakes, Core and Bundle the Core.
 local function pictureOf(key: string): string?
@@ -303,7 +314,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	-- Emotes: a card each, EMOTE_COLUMNS to a row.
 	local emoteList = Ui.scroller(menu, "EmoteList")
 	emoteList.Position = UDim2.fromOffset(0, Ui.TAB_HEADER)
-	type EmoteCard = { id: string, button: TextButton }
+	type EmoteCard = { id: string, button: TextButton, picture: TextButton, top: number }
 	local emoteCards: { EmoteCard } = {}
 	local emoteEach = (WIDTH - 2 * Ui.PAD - (EMOTE_COLUMNS - 1) * Ui.GAP) / EMOTE_COLUMNS
 	local emoteRow = PICTURE + 4 + NAME_HEIGHT + Ui.TOUCH + 2 * Ui.GAP
@@ -341,7 +352,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 				buy("Product", product, table.find(owned(), id) ~= nil)
 			end
 		end)
-		table.insert(emoteCards, { id = id, button = button })
+		table.insert(emoteCards, { id = id, button = button, picture = card.button, top = top })
 	end
 	emoteList.CanvasSize = UDim2.fromOffset(0, Ui.GAP + math.ceil(#CosmeticRules.EMOTES / EMOTE_COLUMNS) * emoteRow)
 
@@ -608,12 +619,27 @@ function ShopMenu.new(gui: ScreenGui): Menu
 			passes.CanvasPosition = Vector2.zero
 			emoteList.CanvasPosition = Vector2.zero
 			supplies.CanvasPosition = Vector2.zero
+			for _, card in emoteCards do
+				pickCard(card.picture, false)
+			end
 			fit()
 			refresh()
 		end,
 		setTab = function(which)
 			tab = which
 			detailKey = nil
+			refresh()
+		end,
+		showEmote = function(id)
+			tab = "Emotes"
+			detailKey = nil
+			for _, card in emoteCards do
+				local picked = card.id == `Emote{id}`
+				pickCard(card.picture, picked)
+				if picked then
+					emoteList.CanvasPosition = Vector2.new(0, math.max(card.top - Ui.GAP, 0))
+				end
+			end
 			refresh()
 		end,
 	}

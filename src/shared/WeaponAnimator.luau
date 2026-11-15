@@ -910,6 +910,38 @@ local function emoteBroken(player: Player, character: Model, at: number, loop: b
 	return typeof(attackAt) == "number" and attackAt > at
 end
 
+-- Sets `character`'s joints `since` seconds into `move`, faded in at the start and out before `length` (nil: it
+-- plays on); `walk` (0 to 1) of the legs left to Roblox's walk. True when it posed it.
+local function applyEmote(
+	character: Model,
+	move: EmoteMoves.Move,
+	since: number,
+	length: number?,
+	walk: number
+): boolean
+	local sampled = sample(move.keys, if move.loop then since % move.length else math.max(since, 0))
+	if not sampled then
+		return false
+	end
+	local fade = math.clamp(since / EmoteMoves.FADE, 0, 1)
+	if length then
+		fade = math.min(fade, math.clamp((length - since) / EmoteMoves.FADE, 0, 1))
+	end
+	for name, target in sampled.joints do
+		local where = JOINTS[name]
+		local joint = motor(character, where.part, where.name)
+		local weight = sampled.weight[name] * fade * (if LEG_JOINTS[name] then 1 - walk else 1)
+		if joint and weight > 0 then
+			joint.Transform = if weight >= 1 then target else joint.Transform:Lerp(target, weight)
+		end
+	end
+	local waist = motor(character, "UpperTorso", "Waist")
+	if waist then
+		waist.Transform *= CFrame.Angles(math.rad(-sampled.lean * fade), math.rad(sampled.twist * fade), 0)
+	end
+	return true
+end
+
 -- Plays `player`'s emote, if one is on: true when it did (the weapon's poses then wait).
 local function emote(player: Player, character: Model, now: number, dt: number): boolean
 	local id = player:GetAttribute(EmoteMoves.ATTR.Emote)
@@ -929,30 +961,37 @@ local function emote(player: Player, character: Model, now: number, dt: number):
 		end
 		return false
 	end
-	local sampled = sample(move.keys, if move.loop then since % move.length else math.max(since, 0))
-	if not sampled then
-		return false
-	end
-	local fade = math.clamp(since / EmoteMoves.FADE, 0, 1)
-	if not move.loop then
-		fade = math.min(fade, math.clamp((move.length - since) / EmoteMoves.FADE, 0, 1))
-	end
 	-- A moving player keeps emoting from the waist up, the legs walking.
-	local walk = walkShare(player, character, dt)
-	for name, target in sampled.joints do
-		local where = JOINTS[name]
-		local joint = motor(character, where.part, where.name)
-		local weight = sampled.weight[name] * fade * (if LEG_JOINTS[name] then 1 - walk else 1)
-		if joint and weight > 0 then
-			joint.Transform = if weight >= 1 then target else joint.Transform:Lerp(target, weight)
-		end
-	end
-	local waist = motor(character, "UpperTorso", "Waist")
-	if waist then
-		waist.Transform *= CFrame.Angles(math.rad(-sampled.lean * fade), math.rad(sampled.twist * fade), 0)
+	if
+		not applyEmote(character, move, since, if move.loop then nil else move.length, walkShare(player, character, dt))
+	then
+		return false
 	end
 	hideTool(player, character, true)
 	return true
+end
+
+-- Poses rig `rig` (an R15 model with no player: the lobby's emote NPCs) `since` seconds into emote `id`, played
+-- for `length` seconds in all (a loop cut after a few plays fades out then). True when it posed it.
+function WeaponAnimator.poseRig(rig: Model, id: string, since: number, length: number): boolean
+	local move = EmoteMoves.MOVES[id]
+	-- Nothing else sets a bare rig's joints: start each frame from its rest pose.
+	WeaponAnimator.restRig(rig)
+	return move ~= nil and applyEmote(rig, move, since, length, 0)
+end
+
+-- Puts rig `rig`'s posed joints back to their rest pose (standing straight).
+function WeaponAnimator.restRig(rig: Model)
+	for _, where in JOINTS do
+		local joint = motor(rig, where.part, where.name)
+		if joint then
+			joint.Transform = CFrame.identity
+		end
+	end
+	local waist = motor(rig, "UpperTorso", "Waist")
+	if waist then
+		waist.Transform = CFrame.identity
+	end
 end
 
 -- Calls `callback` when the user's own emote ends on this client (moved, attacked, finished).

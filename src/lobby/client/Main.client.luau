@@ -42,6 +42,7 @@ local PlaytimeChip = require(ReplicatedStorage.Shared.PlaytimeChip)
 local ChatTags = require(ReplicatedStorage.Shared.ChatTags)
 local LobbyCamera = require(script.Parent.LobbyCamera)
 local Version = require(ReplicatedStorage.Shared.Version)
+local WeaponAnimator = require(ReplicatedStorage.Shared.WeaponAnimator)
 
 LoadoutMenu.start({
 	swapCost = function()
@@ -103,6 +104,8 @@ EmoteWheel.start({
 	end,
 	drawKeyHint = true,
 })
+-- Plays every player's emotes and sidesteps (lost with the lobby Weapon Yard in 0.6.28.0, restored 0.8.15.0).
+WeaponAnimator.start()
 Binder.bindFolder(components)
 
 print(`[Client] Hello {Players.LocalPlayer.Name}, lobby version {Version}`)

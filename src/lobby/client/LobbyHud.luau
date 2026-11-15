@@ -96,6 +96,7 @@ local LobbyHud = {}
 local hide: (boolean) -> () = function() end
 local openMenu: (string) -> () = function() end
 local shopTab: (string) -> () = function(_tab: string) end
+local shopEmote: (string) -> () = function(_id: string) end
 local anyMenuOpen: () -> boolean = function()
 	return false
 end
@@ -429,6 +430,7 @@ function LobbyHud.start()
 	local cosmetics = CosmeticMenu.new(menuGui)
 	local shop = ShopMenu.new(menuGui)
 	shopTab = shop.setTab
+	shopEmote = shop.showEmote
 	local daily = DailyMenu.new(menuGui)
 	local pass = TumblePassMenu.new(menuGui)
 	local statsMenu = StatsMenu.new(menuGui)
@@ -611,6 +613,12 @@ end
 function LobbyHud.openShop(tab: string)
 	openMenu("Shop")
 	shopTab(tab)
+end
+
+-- Opens the Shop at emote `id` (a Config.EMOTES id; an emote NPC's tap, EmoteNpc).
+function LobbyHud.openEmote(id: string)
+	openMenu("Shop")
+	shopEmote(id)
 end
 
 -- True while one of the lobby's menus (or the loadout menu) is open.

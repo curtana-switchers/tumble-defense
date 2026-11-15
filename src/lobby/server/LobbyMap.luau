@@ -23,6 +23,7 @@ local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 
 local LobbyClutter = require(script.Parent.LobbyClutter)
 local LobbyDecor = require(script.Parent.LobbyDecor)
+local LobbyEmoters = require(script.Parent.LobbyEmoters)
 local LobbyLife = require(script.Parent.LobbyLife)
 local LobbyPlay = require(script.Parent.LobbyPlay)
 local LobbyWalls = require(script.Parent.LobbyWalls)
@@ -914,6 +915,7 @@ local function hub()
 	LobbyPlay.build(model)
 	LobbyClutter.build(model)
 	LobbyLife.build(model)
+	LobbyEmoters.build(model)
 end
 
 -- Builds the lobby into Workspace (call before anything waits for `Workspace.Lobby`).

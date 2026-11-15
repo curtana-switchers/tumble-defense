@@ -83,6 +83,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 | `LobbySeat` | lobby Seat | A hub seat (LobbyPlay): unseen, no touch sitting; its E prompt (client-made) sits the local player (`Seat:Sit`), hidden while it's taken or you sit. `Kind`: `Campfire`, `Bench` or `Stool` |
 | `LobbyBanner` | lobby part | An archway banner's cloth (LobbyWalls): the client draws its `Icon` (an Icons kind) on its front (-Z) |
 | `LobbySweeper` | lobby model | A hub goblin, a sweeper (with a `Broom`) or a wanderer (LobbyLife, SweeperRules): the client walks it along its arc by server time and plays the match-style knocks GoblinService starts (GoblinKnock) |
+| `EmoteNpc` | lobby model | An emote NPC (LobbyEmoters, EmoteNpcRules): an R15 rig the client poses through its `Seed`'s emote playlist; a tap opens the Shop at its emote. `Title`: a Config.TITLES id shown over it |
 | `AmbientSound` | lobby part | Plays its `Sound` (Config.SOUNDS) at itself every `GapMin`-`GapMax` s while the camera is within `Reach` |
 
 ## Naming

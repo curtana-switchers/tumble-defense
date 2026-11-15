@@ -5102,6 +5102,16 @@ Config.LOBBY_LIFE = {
 	soundReach = 25, -- the camera this near hears its broom
 }
 
+-- The lobby's emote NPCs (EmoteNpcRules, 0.8.15.0; user 2026-11-14). Seconds and studs.
+Config.EMOTE_NPCS = table.freeze({
+	gap = 1.2, -- standing still between two emotes
+	loops = 3, -- a looping emote's plays before the next
+	paidCopies = 2, -- a paid emote's entries in each playlist (free ones get 1)
+	near = 90, -- only animated with the camera this near (phones)
+	promptReach = 10, -- its Shop prompt (E) shows this near, as a kiosk's
+	tapReach = 40, -- a tap or click on it opens the Shop from this near
+})
+
 -- Sound effects (Sounds.play). Our own, made by scripts/gen_sounds.py into assets/sounds/ and uploaded;
 -- "" = silent. Frequent sounds sit quieter.
 -- Every sound effect's volume is scaled by this (playtest 2026-11-05: all effects a little loud).
