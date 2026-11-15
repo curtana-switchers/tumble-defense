@@ -9,6 +9,7 @@
 -- The Core never drops under Config.TUTORIAL_MATCH.coreFloor of its HP, except in a `mayLose` step (the hook's
 -- scripted loss). Calls are data: a handler kind (TutorialActions on the server) and its arguments. Pure data and
 -- logic, no Instances.
+local CogPrices = require(script.Parent.CogPrices)
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
 
@@ -348,8 +349,7 @@ end
 -- formula at the first scale), as if it were locked.
 function TutorialRules.stagedPrice(id: string): number
 	local stats: { price: number }? = Config.WEAPONS[id] or Config.DEFENSES[id]
-	local step = Config.UNLOCK_PRICE.round
-	return if stats then math.floor(stats.price * Config.UNLOCK_PRICE.scales[1] / step + 0.5) * step else 0
+	return if stats then CogPrices.rounded(CogPrices.base(id) * CogPrices.scales()[1]) else 0
 end
 
 -- Staged locks as an attribute value: "id:price,id:price".

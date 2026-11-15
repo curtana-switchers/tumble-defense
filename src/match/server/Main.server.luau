@@ -18,6 +18,7 @@ local Emotes = require(ServerScriptService.Common.Emotes)
 local EconomyService = require(script.Parent.Services.EconomyService)
 local MapService = require(script.Parent.Services.MapService)
 local PlayerService = require(script.Parent.Services.PlayerService)
+local LivePrices = require(ServerScriptService.Common.LivePrices)
 local Marketplace = require(ServerScriptService.Common.Marketplace)
 local Profiles = require(ServerScriptService.Common.Profiles)
 local MatchService = require(script.Parent.Services.MatchService)
@@ -105,6 +106,7 @@ if Teleport.isReservedMatch() then
 	setup = noted
 end
 
+LivePrices.start()
 RemoteService.start()
 Profiles.start()
 Settings.start()

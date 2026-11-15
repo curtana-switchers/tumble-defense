@@ -11,6 +11,7 @@
 -- the tutorial earns its stage 1 emblem and crown once. The server (Common.MapProgress) saves progress in the
 -- profile's `maps` and bought maps in `ownedMaps`, mirrored to the player attributes ATTR (`encode`) and OWNED_ATTR
 -- (`encodeOwned`).
+local CogPrices = require(script.Parent.CogPrices)
 local Config = require(script.Parent.Config)
 local MapRules = require(script.Parent.MapRules)
 
@@ -122,7 +123,7 @@ local function boughtInGroup(owned: { string }, map: string): boolean
 	return false
 end
 
--- What buying campaign map `map` costs a player owning `owned` (Config.MAP_PRICE, its group's; Config.FIRST_BUY of
+-- What buying campaign map `map` costs a player owning `owned` (CogPrices.map, its group's; CogPrices.firstBuy of
 -- it for their first map bought in that group), and whether that discount applies. 0 for a map they can't buy
 -- (open, a test map, unknown).
 function EmblemRules.mapPrice(owned: { string }, map: string): (number, boolean)
@@ -130,12 +131,11 @@ function EmblemRules.mapPrice(owned: { string }, map: string): (number, boolean)
 	if not info or info.test or EmblemRules.isOpen(owned, map) then
 		return 0, false
 	end
-	local price = Config.MAP_PRICE[info.group]
+	local price = CogPrices.map(info.group)
 	if boughtInGroup(owned, map) then
 		return price, false
 	end
-	local step = Config.UNLOCK_PRICE.round
-	return math.floor(price * Config.FIRST_BUY / step + 0.5) * step, true
+	return CogPrices.rounded(price * CogPrices.firstBuy()), true
 end
 
 -- `owned` cleaned: campaign maps that can be bought (not the free one), each once, sorted.

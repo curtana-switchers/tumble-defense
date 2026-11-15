@@ -5,6 +5,7 @@
 -- the tray at a shop stall (the shop's Stock tab, no limit a run; none in the tutorial): a stocked good in the tray
 -- is marked (ShopRules.trayStockAttr) and leaves the stock only when used, so one unused by the run's end, or put
 -- back, is still there. Pure logic, testable through MCP.
+local CogPrices = require(script.Parent.CogPrices)
 local Config = require(script.Parent.Config)
 
 export type Stock = { [string]: number }
@@ -44,9 +45,9 @@ function StockRules.isStockable(id: string): boolean
 	return table.find(stockable, id) ~= nil
 end
 
--- Cogs one of good `id` costs for the stock (nil: not stockable).
+-- Cogs one of good `id` costs for the stock (CogPrices.good; nil: not stockable).
 function StockRules.cogPrice(id: string): number?
-	return if table.find(stockable, id) then Config.GOODS[id].cogs else nil
+	return if table.find(stockable, id) then CogPrices.good(id) else nil
 end
 
 -- Supply crate `key`'s goods (good id -> count), or nil.

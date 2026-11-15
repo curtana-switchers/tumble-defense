@@ -1,5 +1,5 @@
 --!strict
--- Unlocks (Config.UNLOCK_PRICE, DESIGN: Saved progression): every weapon and trap form that isn't `starter` (and not
+-- Unlocks (Config.UNLOCK_PRICE, live through CogPrices; DESIGN: Saved progression): every weapon and trap form that isn't `starter` (and not
 -- always in the loadout) is locked until the player buys it with Cogs (the lobby's unlock viewer, or a trap at a
 -- match's shop stall: ShopService); then it joins their starter pool (LoadoutRules.pool) for good. Prices scale with
 -- the Cog unlocks only. A locked form still turns up in the shop, as a preview for that
@@ -7,6 +7,7 @@
 -- testable through MCP. The server (Common.Unlocks) mirrors a player's unlocks in the player attributes ATTR.Unlocks,
 -- ATTR.Bought and ATTR.Deals.
 local BuildRules = require(script.Parent.BuildRules)
+local CogPrices = require(script.Parent.CogPrices)
 local Config = require(script.Parent.Config)
 local Products = require(script.Parent.Products)
 local WeaponRules = require(script.Parent.WeaponRules)
@@ -46,10 +47,14 @@ function UnlockRules.isLockable(id: string): boolean
 	return table.find(locked, id) ~= nil
 end
 
--- The first-buy discount's tag on a tile, pad or button ("-50%", Config.FIRST_BUY).
-UnlockRules.TAG = `-{math.round((1 - Config.FIRST_BUY) * 100)}%`
--- A daily deal's tag ("-30%", Config.DEAL).
-UnlockRules.DEAL_TAG = `-{math.round((1 - Config.DEAL.share) * 100)}%`
+-- The first-buy discount's tag on a tile, pad or button ("-50%", CogPrices.firstBuy).
+function UnlockRules.firstBuyTag(): string
+	return `-{math.round((1 - CogPrices.firstBuy()) * 100)}%`
+end
+-- A daily deal's tag ("-30%", CogPrices.dealShare).
+function UnlockRules.dealTag(): string
+	return `-{math.round((1 - CogPrices.dealShare()) * 100)}%`
+end
 
 -- The UTC day number of time `now` (os.time()): the deals' day.
 function UnlockRules.day(now: number): number
@@ -166,7 +171,7 @@ function UnlockRules.dealsOf(userId: number, attributes: { [string]: any }, now:
 end
 
 -- Whether locked form `id` is the first of its kind (weapon or trap) for a player with `unlocks`: they own no locked
--- form of that kind, so it sells at the first-buy discount (Config.FIRST_BUY; user 2026-11-14).
+-- form of that kind, so it sells at the first-buy discount (CogPrices.firstBuy; user 2026-11-14).
 function UnlockRules.isFirstBuy(id: string, unlocks: { string }): boolean
 	if not UnlockRules.isLockable(id) then
 		return false
@@ -181,25 +186,32 @@ function UnlockRules.isFirstBuy(id: string, unlocks: { string }): boolean
 end
 
 -- The share of its price locked form `id` sells at for a player with `unlocks` and today's `deals` (UnlockRules.deals;
--- nil: none), and its tag (nil: full price): the best of the first-buy discount and a deal, never both.
-function UnlockRules.discount(id: string, unlocks: { string }, deals: { string }?): (number, string?)
+-- nil: none), its tag (nil: full price) and which discount it is: the best of the first-buy discount and a deal,
+-- never both.
+function UnlockRules.discount(
+	id: string,
+	unlocks: { string },
+	deals: { string }?
+): (number, string?, ("First" | "Deal")?)
 	local share, tag = 1, nil
-	if deals and table.find(deals, id) and Config.DEAL.share < share then
-		share, tag = Config.DEAL.share, UnlockRules.DEAL_TAG
+	local kind: ("First" | "Deal")? = nil
+	local dealShare, firstShare = CogPrices.dealShare(), CogPrices.firstBuy()
+	if deals and table.find(deals, id) and dealShare < share then
+		share, tag, kind = dealShare, UnlockRules.dealTag(), "Deal"
 	end
-	if UnlockRules.isFirstBuy(id, unlocks) and Config.FIRST_BUY < share then
-		share, tag = Config.FIRST_BUY, UnlockRules.TAG
+	if UnlockRules.isFirstBuy(id, unlocks) and firstShare < share then
+		share, tag, kind = firstShare, UnlockRules.firstBuyTag(), "First"
 	end
-	return share, tag
+	return share, tag, kind
 end
 
 -- What a confirm says after the price about locked form `id`'s discount (UnlockRules.discount): " (-50% first buy)",
 -- " (-30% today's deal)" or "".
 function UnlockRules.discountNote(id: string, unlocks: { string }, deals: { string }?): string
-	local _, tag = UnlockRules.discount(id, unlocks, deals)
-	if tag == UnlockRules.TAG then
+	local _, tag, kind = UnlockRules.discount(id, unlocks, deals)
+	if kind == "First" then
 		return ` ({tag} first buy)`
-	elseif tag then
+	elseif kind == "Deal" then
 		return ` ({tag} today's deal)`
 	end
 	return ""
@@ -211,11 +223,10 @@ function UnlockRules.price(id: string, bought: number, unlocks: { string }, deal
 	if not UnlockRules.isLockable(id) then
 		return 0
 	end
-	local stats = Config.WEAPONS[id] or Config.DEFENSES[id]
-	local scales, step = Config.UNLOCK_PRICE.scales, Config.UNLOCK_PRICE.round
+	local scales = CogPrices.scales()
 	local scale = scales[math.clamp(bought + 1, 1, #scales)]
 	local share = UnlockRules.discount(id, unlocks, deals)
-	return math.floor(stats.price * scale * share / step + 0.5) * step
+	return CogPrices.rounded(CogPrices.base(id) * scale * share)
 end
 
 -- The Robux unlock product (Config.ROBUX_UNLOCK) that sells locked form `id`, by its base price; nil when not locked.

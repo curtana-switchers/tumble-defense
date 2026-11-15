@@ -42,7 +42,7 @@ return function(pad: Instance): () -> ()
 			else
 				emblem = "Lock"
 				local price, discounted = EmblemRules.mapPrice(owned, map :: string)
-				note = `Buy · {price} Cogs{if discounted then ` · {UnlockRules.TAG}` else ""}`
+				note = `Buy · {price} Cogs{if discounted then ` · {UnlockRules.firstBuyTag()}` else ""}`
 			end
 		end
 		if #parties > 0 then

@@ -487,7 +487,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 			local cogs = player:GetAttribute(AccountRules.ATTR.Cogs)
 			local have = if type(cogs) == "number" then cogs else 0
 			local mapTitle = (MapRules.get(map) :: Types.MapInfo).title
-			local tag = if discounted then ` · {UnlockRules.TAG}` else ""
+			local tag = if discounted then ` · {UnlockRules.firstBuyTag()}` else ""
 			local buy = button(
 				"Buy",
 				if have >= price then `Buy · {price} Cogs{tag}` else `Need {price - have} more Cogs{tag}`,
@@ -501,7 +501,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 					Ui.toast(`Not enough Cogs · {mapTitle} costs {price}`)
 					return
 				end
-				local first = if discounted then ` ({UnlockRules.TAG}: your first map of this kind)` else ""
+				local first = if discounted then ` ({UnlockRules.firstBuyTag()}: your first map of this kind)` else ""
 				ConfirmBox.ask({
 					icon = "Cog",
 					title = `Buy {mapTitle}?`,
