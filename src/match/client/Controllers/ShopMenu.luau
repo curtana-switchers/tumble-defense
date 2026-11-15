@@ -4,9 +4,10 @@
 -- the Loadout tab, and only near a stall (`addStall`, Config.SHOP_RANGE), all run (MatchRules.isShopTime; the Loadout
 -- tab's swaps in the build phase only). The header holds the tabs as icons (a tip names each on a hold or hover),
 -- on the Loadout tab its subtabs after them (LoadoutSwap.placeKinds), the player's Cogs and coins and the X; under
--- it the loadout bar (LoadoutBar) is a block of slots on the left (user 2026-11-15: phones gave the grid no room),
--- and right of it a status line over the tab's body. On the Loadout tab the line says what to do and the block's last
--- row shows what a swap costs.
+-- it the loadout bar (LoadoutBar) is a block of slots on the left (user 2026-11-15: phones gave the grid no room)
+-- showing the slots the tab can change (`blockShows`: the traps on Offers and Traps, the weapon on Weapons, all
+-- elsewhere), and right of it a status line over the tab's body. On the Loadout tab the line says what to do, with
+-- what a swap costs at its right end.
 -- Offers: this round's offers (ShopRules.readOffers), each a trap rental (a form the player doesn't own) or a
 -- good (Config.GOODS: a potion or kit for the tray, or the team's Core Patch): each card is its picture (FormTile,
 -- the price in a corner, an eye badge on a rental: try it this run) with its name on a dark strip across its top
@@ -77,6 +78,8 @@ local MOST = Vector2.new(820, Ui.MENU_HEIGHT)
 -- The tabs' icons, and the gap between the tabs and the Loadout tab's subtabs (LoadoutSwap.placeKinds) in the header.
 local TAB_ICON = 34
 local KINDS_GAP = 12
+-- The status line's room kept at its right for the swap cost on the Loadout tab.
+local COST_ROOM = 90
 -- A helper card's icon at most, and its name and price lines.
 local HELPER_ICON = 40
 local HELPER_LINE = 22
@@ -640,12 +643,24 @@ function ShopMenu.start()
 	})
 	-- The Loadout tab's subtabs go in the header after the tabs.
 	swap.placeKinds(Ui.PAD + #TABS * (Ui.TOUCH + Ui.GAP) - Ui.GAP + KINDS_GAP, Ui.TAB_Y)
-	-- What a swap costs, in the bar's last row beside slot 6 (the status line says it where there's no room).
-	local swapCost = Icons.tag(panel, "SwapCost", "Heading")
-	swapCost.frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	local costRoom = false
+	-- What a swap costs, at the status line's right end on the Loadout tab.
+	local swapCost = Icons.tag(panel, "SwapCost", "Body")
+	swapCost.frame.AnchorPoint = Vector2.new(1, 0.5)
+	-- What the bar's block shows now (`blockShows`).
+	local blockShown: LoadoutBar.BlockShow = "All"
 
 	local layout: () -> () = function() end
+	-- The slots the tab can change: the traps on the Offers tab (rentals) and the Loadout tab's Traps, the weapon on
+	-- its Weapons, every slot elsewhere (Deals has both; Stock and Robux change none).
+	local function blockShows(): LoadoutBar.BlockShow
+		if tab == "Offers" then
+			return "Traps"
+		elseif tab == "Loadout" then
+			local kind = swap.shown()
+			return if kind == "Traps" then "Traps" elseif kind == "Weapons" then "Weapon" else "All"
+		end
+		return "All"
+	end
 
 	-- Why good offer `offer` can't be bought now (ShopRules.goodProblem), and its price.
 	local function goodState(offer: string?): (ShopRules.GoodProblem?, number)
@@ -922,7 +937,6 @@ function ShopMenu.start()
 		end
 		layout()
 		swap.setVisible(which == "Loadout")
-		swapCost.frame.Visible = which == "Loadout" and costRoom
 		if which == "Loadout" then
 			swap.opened()
 		end
@@ -939,16 +953,15 @@ function ShopMenu.start()
 		cogsTag.frame.Position =
 			UDim2.fromOffset(width - Ui.PAD - Ui.TOUCH - Ui.GAP - COGS_ROOM, Ui.TAB_Y + Ui.TOUCH / 2)
 		local top = Ui.TAB_HEADER
-		local blockWidth, spare = bar.layoutBlock(Ui.PAD, top, size.Y - Ui.PAD - top)
-		costRoom = spare ~= nil
-		swapCost.frame.Visible = tab == "Loadout" and costRoom
-		if spare then
-			swapCost.frame.Position = UDim2.fromOffset(spare.x + spare.width / 2, spare.y + spare.height / 2)
-		end
-		-- The tab's body: right of the block, under the status line.
+		blockShown = blockShows()
+		local blockWidth = bar.layoutBlock(Ui.PAD, top, size.Y - Ui.PAD - top, blockShown)
+		-- The tab's body: right of the block, under the status line (the swap cost at its right end).
 		local left = Ui.PAD + blockWidth + COLUMN_SPACER
 		local right = width - Ui.PAD
-		bar.placeStatus(left, top, right - left, true)
+		local loadout = tab == "Loadout"
+		swapCost.frame.Visible = loadout
+		swapCost.frame.Position = UDim2.fromOffset(right, top + LoadoutBar.SLIM_STATUS / 2)
+		bar.placeStatus(left, top, right - left - (if loadout then COST_ROOM else 0), true)
 		local y0 = top + LoadoutBar.SLIM_STATUS + 4
 		local body = size.Y - Ui.PAD - y0
 		-- The grid's scroller keeps PAD inside its edges: it reaches back over the spacer.
@@ -1046,12 +1059,16 @@ function ShopMenu.start()
 			cogsTag.set("Cog", tostring(cogs))
 		end
 		if tab == "Loadout" then
-			-- The status line says what to do; the swap's cost sits in the block (or after the hint).
+			-- The status line says what to do, the swap's cost at its end.
 			local swapState = swap.update()
 			local cost = swapCostNow()
 			swapCost.set("Swap", if cost == 0 then "Free" else tostring(cost))
 			swapCost.label.TextColor3 = if cost == 0 then COLOR.Good else COLOR.Coin
-			swapState.status = if costRoom then swap.hint() else `{swap.hint()} · {swapState.status}`
+			swapState.status = swap.hint()
+			-- A tap on a slot or a subtab changes what the block shows.
+			if blockShows() ~= blockShown then
+				layout()
+			end
 			bar.update(swapState)
 			return
 		end
