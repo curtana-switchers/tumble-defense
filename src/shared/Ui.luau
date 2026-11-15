@@ -810,6 +810,47 @@ function Ui.highlight(button: GuiObject, on: boolean)
 	end
 end
 
+-- A small glowing dot on `parent`'s top right corner (something waits there, like an offer), hidden: show it with
+-- Visible. Its halo pulses out of it.
+local DOT = 14
+function Ui.dot(parent: GuiObject): Frame
+	local dot = Instance.new("Frame")
+	dot.Name = "Dot"
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.new(1, -3, 0, 3)
+	dot.Size = UDim2.fromOffset(DOT, DOT)
+	dot.BackgroundTransparency = 1
+	dot.ZIndex = 8
+	dot.Visible = false
+	local halo = Instance.new("Frame")
+	halo.Name = "Halo"
+	halo.AnchorPoint = Vector2.new(0.5, 0.5)
+	halo.Position = UDim2.fromScale(0.5, 0.5)
+	halo.Size = UDim2.fromScale(1, 1)
+	halo.BackgroundColor3 = COLOR.Coin
+	halo.BackgroundTransparency = 0.3
+	halo.BorderSizePixel = 0
+	halo.ZIndex = 7
+	addCorner(halo, UDim.new(0.5, 0))
+	halo.Parent = dot
+	local core = Instance.new("Frame")
+	core.Name = "Core"
+	core.Size = UDim2.fromScale(1, 1)
+	core.BackgroundColor3 = COLOR.Coin
+	core.BorderSizePixel = 0
+	core.ZIndex = 8
+	addCorner(core, UDim.new(0.5, 0))
+	addStroke(core, COLOR.Cream, BUTTON_BORDER)
+	core.Parent = dot
+	TweenService:Create(
+		halo,
+		TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, -1),
+		{ Size = UDim2.fromScale(2.4, 2.4), BackgroundTransparency = 1 }
+	):Play()
+	dot.Parent = parent
+	return dot
+end
+
 -- A meter: a dark trough rimmed in brass, its fill (size it by X scale) and a label over both.
 function Ui.bar(parent: Instance, name: string): (Frame, Frame, TextLabel)
 	local trough = Instance.new("Frame")

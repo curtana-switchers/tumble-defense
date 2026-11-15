@@ -59,8 +59,8 @@ Remotes.NAMES = table.freeze({
 	"RequestPickPerk",
 	-- (moment) Report a moment an offer may show at (OfferRules.MOMENTS); the server decides whether it does.
 	"RequestOfferMoment",
-	-- (product) Prompt `product`, one of the products of the offer showing to you (OfferRules.products).
-	"RequestTakeOffer",
+	-- (product) Match shop's Robux tab: prompt helper `product` (OfferRules.HELPERS) where the match sells them.
+	"RequestBuyHelper",
 	-- ("XpBoost" | "PartyXpBoost") Match, once the player's run ended (end screen): prompt that XP Boost product.
 	"RequestXpBoost",
 	-- (formId) Match, once the player's run ended: Keep It with Cogs, a locked form they used this run

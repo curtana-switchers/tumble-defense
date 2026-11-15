@@ -34,7 +34,7 @@ local FADE_TIME = 0.25
 local WIDTH = 380
 local HEIGHT = 60
 local ICON = 36
--- Over the perk pick and offer cards, under the stats and end screens.
+-- Over the perk pick, under the stats and end screens.
 local ORDER = 9
 
 type Hint = { key: string, icon: string, text: string, codex: boolean }

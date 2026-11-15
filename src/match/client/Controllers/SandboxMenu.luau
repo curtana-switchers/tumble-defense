@@ -705,7 +705,7 @@ function SandboxMenu.start()
 			and player:GetAttribute(ATTR.InMatch) == true
 			and (phase == "Build" or phase == "Combat")
 		button.Visible = shown
-		-- Right-edge panels (shop preview, offer card) go below it.
+		-- Right-edge panels (shop preview) go below it.
 		Ui.setUnderTopRight("Sandbox", if shown then Ui.TOUCH + Ui.GAP else 0)
 		if shown then
 			-- Under Skip Tutorial when it shows too.

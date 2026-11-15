@@ -23,6 +23,11 @@
 -- asks: take one into the tray (RequestWithdrawStock; it leaves the stock only when used) or buy one more with Cogs
 -- (RequestBuyStock). Tapping a stocked good in the tray puts it back (RequestDepositStock); ones bought with coins
 -- stay for the run.
+-- Robux (a narrow tab, the Robux glyph; only where the match sells helpers: OfferRules.ATTR.Helpers, so not in the
+-- tutorial, the Testing Range or a Competitive run; user 2026-11-14): the in-run helpers (OfferRules.HELPERS), a card
+-- each (icon, name, price; held or hovered, IconTips says what it does), tapped to prompt (RequestBuyHelper). One the
+-- run already has for the player reads On; a running Overclock shows its seconds and asks before adding more. While
+-- an offer is badged (OfferBadge) a glowing dot sits on the tab and on its products' cards, which are rimmed.
 -- Refusals show a toast (Ui.toast) with the reason. It frees the cursor (CameraController.setMenuOpen) and closes
 -- on its X, C on the Loadout tab, when the run's shop time ends (a buy-in or the end), the player walks Config.SHOP_RANGE studs from the
 -- stall or dies, or the loadout menu (the sandbox's) opens. While it's open there's no placing (BuildController
@@ -45,7 +50,9 @@ local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local LoadoutSwap = require(ReplicatedStorage.Shared.LoadoutSwap)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
-local OfferCard = require(script.Parent.OfferCard)
+local OfferBadge = require(script.Parent.OfferBadge)
+local OfferRules = require(ReplicatedStorage.Shared.OfferRules)
+local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local RobuxUnlock = require(ReplicatedStorage.Shared.RobuxUnlock)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
@@ -59,9 +66,15 @@ local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local COLOR = Ui.COLOR
--- Over the top right bar (its buttons would sit on the X) and the offer card's screen under it.
+-- Over the top right bar (its buttons would sit on the X).
 local ORDER = 7
-local TAB_WIDTH = 120
+-- Four tabs and the coin and Cog counters (6 digits) share the header at the menu's narrowest (620).
+local TAB_WIDTH = 92
+-- The Robux tab holds the Robux glyph alone: a square.
+local ROBUX_TAB_WIDTH = Ui.TOUCH
+-- A helper card's icon at most, and its name and price lines.
+local HELPER_ICON = 40
+local HELPER_LINE = 22
 local REROLL_WIDTH = 96
 -- The die on the reroll button at most, and the price line under it.
 local DICE_MAX = 36
@@ -91,10 +104,10 @@ local ShopMenu = {}
 
 -- Opened; a rental, good or reroll sent; one refused for lack of coins.
 export type ShopEvent = "Open" | "Buy" | "Reroll" | "Refused"
-export type Tab = "Offers" | "Loadout" | "Stock"
+export type Tab = "Offers" | "Loadout" | "Stock" | "Robux"
 type Listener = (at: BasePart, event: ShopEvent) -> ()
 
-local TABS: { Tab } = { "Offers" :: Tab, "Loadout" :: Tab, "Stock" :: Tab }
+local TABS: { Tab } = { "Offers" :: Tab, "Loadout" :: Tab, "Stock" :: Tab, "Robux" :: Tab }
 -- The Stock tab's tray tiles at most, and the satchel before them.
 local TRAY_TILE_MAX = 64
 local SATCHEL = 32
@@ -328,7 +341,7 @@ function ShopMenu.open(at: BasePart, which: Tab)
 	gui.Enabled = true
 	showTab(which)
 	if opening then
-		OfferCard.report("ShopOpened")
+		OfferBadge.report("ShopOpened")
 		CameraController.setMenuOpen("Shop", true)
 		emit("Open")
 	end
@@ -393,9 +406,10 @@ function ShopMenu.start()
 	local tabButtons: { [Tab]: TextButton } = {}
 	for index = 1, #TABS do
 		local name: Tab = TABS[index]
-		local button = Ui.button(panel, `{name}Tab`, string.upper(name))
+		local robux = name == "Robux"
+		local button = Ui.button(panel, `{name}Tab`, if robux then "\u{E002}" else string.upper(name))
 		button.Position = UDim2.fromOffset(Ui.PAD + (index - 1) * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
-		button.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
+		button.Size = UDim2.fromOffset(if robux then ROBUX_TAB_WIDTH else TAB_WIDTH, Ui.TOUCH)
 		button.Activated:Connect(function()
 			if name == "Loadout" and not swapTime() then
 				return
@@ -404,6 +418,12 @@ function ShopMenu.start()
 		end)
 		button.Visible = name ~= "Stock" or not (tutorial or competitive)
 		tabButtons[name] = button
+	end
+	local robuxTab = tabButtons["Robux" :: Tab]
+	local robuxDot = Ui.dot(robuxTab)
+	-- Whether the match sells helpers (set by the server as the match starts).
+	local function sellsHelpers(): boolean
+		return state:GetAttribute(OfferRules.ATTR.Helpers) == true
 	end
 	local coinsTag = Icons.tag(panel, "Coins", "Heading")
 	coinsTag.frame.AnchorPoint = Vector2.new(1, 0.5)
@@ -419,7 +439,7 @@ function ShopMenu.start()
 	local function short(cost: number)
 		deny(`Not enough coins · need {cost}`)
 		emit("Refused")
-		OfferCard.report("ShortCoins")
+		OfferBadge.report("ShortCoins")
 	end
 
 	local offerItems: { Offer } = {}
@@ -585,7 +605,7 @@ function ShopMenu.start()
 		end,
 		onTooPoor = function()
 			emit("Refused")
-			OfferCard.report("ShortCoins")
+			OfferBadge.report("ShortCoins")
 		end,
 	})
 
@@ -746,6 +766,62 @@ function ShopMenu.start()
 		})
 	end)
 
+	-- The Robux tab's helper cards.
+	local buyHelper = Remotes.get("RequestBuyHelper")
+	type HelperCard = { button: TextButton, icon: Frame, name: TextLabel, price: TextLabel, dot: Frame }
+	local helperCards: { [string]: HelperCard } = {}
+	local function askHelper(product: string)
+		local unavailable = Products.unavailable("Product", product)
+		local name = Products.describe(product)
+		if unavailable then
+			deny(unavailable)
+		elseif OfferRules.helperProblem(product, player:GetAttributes(), ShopRules.ATTR.AutoRepair) then
+			deny(`{name} is on for you this run`)
+		else
+			local left = if product == "Overclock"
+				then OfferRules.shownOverclock(state, workspace:GetServerTimeNow())
+				else 0
+			if left <= 0 then
+				buyHelper:FireServer(product)
+				Sounds.play("UiClick")
+				return
+			end
+			-- Already running: buying adds to it, so it asks first.
+			asking = true
+			ConfirmBox.ask({
+				icon = "Clock",
+				title = name,
+				text = `On for {math.ceil(left)} more seconds of combat. Buying adds {Config.OVERCLOCK.seconds} s`,
+				action = `+{Config.OVERCLOCK.seconds} s · {Products.priceText("Product", product)}`,
+				color = COLOR.Robux,
+				onConfirm = function()
+					asking = false
+					buyHelper:FireServer(product)
+				end,
+				onCancel = function()
+					asking = false
+				end,
+			})
+		end
+	end
+	for _, product in OfferRules.HELPERS do
+		local button = Ui.button(panel, `Helper{product}`, "")
+		-- Held or hovered, it says what the product does and its price (IconTips).
+		button:SetAttribute("Product", product)
+		local icon = Icons.make(button, (OfferRules.HELPER_ICONS :: any)[product] :: Icons.Kind, HELPER_ICON)
+		local name = Ui.label(button, "ItemName", (Products.describe(product)), "Small")
+		name.Size = UDim2.new(1, -4, 0, HELPER_LINE)
+		name.Position = UDim2.fromOffset(2, 0)
+		local price = Ui.label(button, "Price", "", "Body")
+		price.AnchorPoint = Vector2.new(0, 1)
+		price.Size = UDim2.new(1, -4, 0, HELPER_LINE)
+		price.Position = UDim2.new(0, 2, 1, -4)
+		button.Activated:Connect(function()
+			askHelper(product)
+		end)
+		helperCards[product] = { button = button, icon = icon, name = name, price = price, dot = Ui.dot(button) }
+	end
+
 	local rerollButton = Ui.button(panel, "Reroll")
 	local dice = Icons.make(rerollButton, "Dice", DICE_MAX)
 	local rerollPrice = Icons.tag(rerollButton, "Price", "Body")
@@ -800,6 +876,9 @@ function ShopMenu.start()
 			item.button.Visible = offers
 		end
 		rerollButton.Visible = offers
+		for _, card in helperCards do
+			card.button.Visible = which == "Robux"
+		end
 		local stock = which == "Stock"
 		stockView.frame.Visible = stock
 		stockSatchel.Visible = stock
@@ -851,6 +930,16 @@ function ShopMenu.start()
 		end
 		local stockX = trayX + Config.TRAY_SLOTS * (traySize + Ui.GAP) + COLUMN_SPACER
 		stockView.place(stockX, top, width - Ui.PAD - stockX, body)
+		-- Robux: the helpers in a row, each its icon over its name, the price along the bottom.
+		local helperIcon = math.max(math.min(HELPER_ICON, offerHeight - 2 * HELPER_LINE - 12), 16)
+		for index, product in OfferRules.HELPERS do
+			local card = helperCards[product]
+			Ui.placeInRow(card.button, width, index, #OfferRules.HELPERS, y, offerHeight)
+			local textTop = math.floor((offerHeight - HELPER_LINE - 4 - helperIcon - HELPER_LINE) / 2)
+			card.icon.Size = UDim2.fromOffset(helperIcon, helperIcon)
+			card.icon.Position = UDim2.new(0.5, 0, 0, textTop + helperIcon / 2)
+			card.name.Position = UDim2.fromOffset(2, textTop + helperIcon)
+		end
 		local iconSize = math.min(DICE_MAX, offerHeight - REROLL_LINE - 8)
 		rerollButton.Position = UDim2.fromOffset(x, y)
 		rerollButton.Size = UDim2.fromOffset(REROLL_WIDTH, offerHeight)
@@ -894,6 +983,12 @@ function ShopMenu.start()
 			showTab("Offers")
 			Ui.toast("Swap your loadout in the build phase")
 		end
+		local helpers = sellsHelpers()
+		robuxTab.Visible = helpers
+		robuxDot.Visible = helpers and OfferBadge.showing() ~= nil
+		if tab == "Robux" and not helpers then
+			showTab("Offers")
+		end
 
 		local attributes = player:GetAttributes()
 		local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
@@ -905,6 +1000,33 @@ function ShopMenu.start()
 		end
 		if tab == "Loadout" then
 			bar.update(swap.update())
+			return
+		end
+		if tab == "Robux" then
+			local overclock = OfferRules.shownOverclock(state, workspace:GetServerTimeNow())
+			for product, card in helperCards do
+				local on = OfferRules.helperProblem(product, attributes, ShopRules.ATTR.AutoRepair) ~= nil
+				local glowing = OfferBadge.highlights(product)
+				card.dot.Visible = glowing
+				Ui.highlight(card.button, glowing)
+				Ui.paint(card.button, if on then COLOR.Off else nil)
+				if on then
+					card.price.Text = "On"
+					card.price.TextColor3 = COLOR.Good
+				elseif product == "Overclock" and overclock > 0 then
+					card.price.Text = `On · {math.ceil(overclock)} s`
+					card.price.TextColor3 = COLOR.Good
+				else
+					card.price.Text = Products.priceText("Product", product)
+					card.price.TextColor3 = COLOR.Cream
+				end
+			end
+			bar.update({
+				weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon]),
+				slots = LoadoutRules.readSlots(attributes),
+				status = "Helpers for this run, for Robux · hold one to see what it does",
+				warn = false,
+			})
 			return
 		end
 		if tab == "Stock" then

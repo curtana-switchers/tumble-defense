@@ -78,13 +78,13 @@ Follows Roblox's recommended approach (2026-11-01 review). Built in before publi
 - **Competitive**: no Robux in the run: no Robux offers, no Second Chance, no VIP start coins, no stock (shop goods bought with coins stay), no Robux button on a match stall's unlocks (Cogs still unlock). Ranks on the Competitive boards. Earned power stays: form levels, threads, Cog unlocks, VIP's Cog and XP bonus (paid out after the run).
 - Both pay the same XP, Cogs, emblems and stage clears. Survival maps and Endless have the switch; the Weekly Challenge is always Competitive; the tutorial is neither. A tag (an icon and the word) shows the kind on the pad card, the HUD and the end screen, with one line why ("No Robux helpers · Competitive boards"; on the pad card under the members, on the HUD and end screen the icon's hold tip). Casual runs post to the boards' Casual section (Casual: "Robux helpers on · Casual boards"; ✓ 0.8.11.0).
 
-**Tourists** (occasional players): developer products offered in context, one offer at a time with a cooldown.
+**Tourists** (occasional players): developer products offered in context, one offer at a time with a cooldown. An offer is a badge, not a card (✓ 0.8.12.0, user 2026-11-14: cards felt intrusive): a glowing dot on the shop preview and the stall shop's Robux tab, the matching product glowing there. That tab sells the in-run helpers below any time (Casual runs).
 
 | Product | Offered when | Effect | Free path |
 |:-|:-|:-|:-|
 | Second Chance ✓ | The Core falls (Casual runs; every product in this table is Casual only) | Retry the wave from its start HP after a fresh build phase (once per run, saves the whole team) | — |
 | Coin Pouch / Team Pouch ✓ | "Not enough coins" in the build phase | 100 + 50 per wave coins; the Team Pouch gives that to every teammate | Kills |
-| Overclock ✓ | The build phase before a boss wave, or once per run in combat when the Core falls to 35% | All the team's defenses fire 43% faster (cooldowns x0.7) for 90 s of combat (the timer pauses outside combat); another purchase adds 90 s, after a confirming second press | — |
+| Overclock ✓ | The build phase before a boss wave, or once per run in combat when the Core falls to 35% | All the team's defenses fire 43% faster (cooldowns x0.7) for 90 s of combat (the timer pauses outside combat); another purchase adds 90 s, after a confirm | — |
 | Speed Boots ✓ | First build phase, opening the shop | 20% faster walking for the run; Spring Step isn't dealt while wearing them | — |
 | Auto Repair ✓ (0.8.8.0, was Repair All) | A build phase's start, without it on, 2+ of your defenses damaged or broken and the coins to fix them all | For the rest of the run your defenses are repaired now and as each build phase starts, instantly; their repair coins are still paid | Repair each one for coins, or Auto Repair from the stock |
 | Regen Tonic ✓ | The first time in a run your HP falls to 35% | You heal 2x as fast for the run | — |

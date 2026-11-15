@@ -8,9 +8,12 @@
 -- Config.REGEN_TONIC.low (PlayerService.onHurt).
 -- No offer shows in combat (user 2026-11-07: they interrupt play): one that comes up then waits for the next build
 -- phase (`held`, shown first there), and one still showing closes when combat starts.
--- RequestTakeOffer prompts one of the showing offer's products (Marketplace); their receipts grant:
+-- An offer shows as a badge (OfferBadge: a dot on the shop preview and the shop's Robux tab, user 2026-11-14), not a
+-- card. RequestBuyHelper prompts any helper (OfferRules.HELPERS) from the shop's Robux tab, wherever the match sells
+-- them (the state folder's Helpers attribute); bought while its offer shows, that offer is taken (OfferTaken). Their
+-- receipts grant (Marketplace):
 -- CoinPouch coins for the buyer, TeamPouch the same for every player in the match (OfferRules.pouchCoins),
--- SpeedBoots a Speed buff (Config.SPEED_BOOTS) for the run and the player's SpeedBoots attribute, Overclock
+-- SpeedBoots a Speed buff (Config.SPEED_BOOTS) for the run and the player's SpeedBoots attribute (RegenTonic alike), Overclock
 -- Config.OVERCLOCK.seconds more of the team's Overclock timer (an "Overclock" cooldown modifier on every defense,
 -- DefenseService.modifyAll), which only ticks in combat (`onPhase`); the timer and its buyer are on the match
 -- state folder (OfferRules.ATTR) for clients; RegenTonic a Regen buff (Config.REGEN_TONIC.regen) for the run;
@@ -200,19 +203,17 @@ end
 function OfferService.remove(player: Player)
 	held[player] = nil
 	player:SetAttribute(OfferRules.ATTR.SpeedBoots, nil)
+	player:SetAttribute(OfferRules.ATTR.RegenTonic, nil)
 end
 
 -- Call once.
 function OfferService.start(context: Match, stateFolder: Folder)
 	match = context
 	state = stateFolder
+	state:SetAttribute(OfferRules.ATTR.Helpers, if match.range then nil else true)
 	local moments: { string } = {}
 	for moment in OfferRules.MOMENTS do
 		table.insert(moments, moment :: string)
-	end
-	local products: { string } = {}
-	for key in Config.PRODUCTS do
-		table.insert(products, key)
 	end
 
 	PlayerService.onHurt(onHurt)
@@ -221,18 +222,22 @@ function OfferService.start(context: Match, stateFolder: Folder)
 		showIfSuits(player, OfferRules.MOMENTS[moment :: string])
 	end)
 
-	RemoteService.listen("RequestTakeOffer", { Validate.oneOf(products) }, function(player, product)
-		local key = player:GetAttribute(OfferRules.ATTR.Offer)
+	RemoteService.listen("RequestBuyHelper", { Validate.oneOf(OfferRules.HELPERS) }, function(player, product)
+		local key = product :: string
 		if
-			typeof(key) ~= "string"
-			or not table.find(OfferRules.products(key), product :: string)
-			or (product == "SpeedBoots" and wearsBoots(player))
-			or not inMatch(player)
-			or not Offers.take(player, key)
+			not inMatch(player)
+			or OfferRules.helperProblem(key, player:GetAttributes(), ShopRules.ATTR.AutoRepair)
+			-- Already that fast or healing that well from a helper (a rejoin's restored buff, say).
+			or (key == "SpeedBoots" and BuffService.strongest(player, "Speed", "Gear") >= Config.SPEED_BOOTS)
+			or (key == "RegenTonic" and BuffService.strongest(player, "Regen", "Gear") >= Config.REGEN_TONIC.regen)
 		then
 			return
 		end
-		Marketplace.prompt(player, product :: string)
+		local showing = player:GetAttribute(OfferRules.ATTR.Offer)
+		if typeof(showing) == "string" and table.find(OfferRules.products(showing), key) then
+			Offers.take(player, showing)
+		end
+		Marketplace.prompt(player, key)
 	end)
 
 	Marketplace.onPurchase("CoinPouch", function(player)
@@ -264,6 +269,7 @@ function OfferService.start(context: Match, stateFolder: Folder)
 			return false
 		end
 		BuffService.add(player, TONIC_SOURCE, "Regen", Config.REGEN_TONIC.regen)
+		player:SetAttribute(OfferRules.ATTR.RegenTonic, true)
 		return true
 	end)
 

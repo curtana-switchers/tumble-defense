@@ -4808,16 +4808,16 @@ Config.PASSES = table.freeze({
 -- Seconds before a failed price lookup (Products) is tried again.
 Config.PRICE_RETRY_TIME = 30
 
--- Contextual offers (Offers, OfferRules): one per player at a time, shown for `duration` seconds and then not
--- again for `cooldown` seconds; taking one prompts one of its `products` (default: the offer's own key).
--- Products not listed use OFFER_DEFAULT.
-Config.OFFER_DEFAULT = { duration = 12, cooldown = 180 } :: Types.OfferTiming
+-- Contextual offers (Offers, OfferRules): one per player at a time, its badge shown for `duration` seconds (long
+-- enough to walk to a stall; it also goes when combat starts) and then not again for `cooldown` seconds; it
+-- highlights its `products` (default: the offer's own key). Products not listed use OFFER_DEFAULT.
+Config.OFFER_DEFAULT = { duration = 45, cooldown = 180 } :: Types.OfferTiming
 Config.OFFERS = table.freeze({
-	CoinPouch = { duration = 12, cooldown = 180, products = { "CoinPouch", "TeamPouch" } },
-	SpeedBoots = { duration = 15, cooldown = 300 },
-	Overclock = { duration = 15, cooldown = 60 },
-	RegenTonic = { duration = 15, cooldown = 600 },
-	AutoRepair = { duration = 15, cooldown = 120 },
+	CoinPouch = { duration = 45, cooldown = 180, products = { "CoinPouch", "TeamPouch" } },
+	SpeedBoots = { duration = 45, cooldown = 300 },
+	Overclock = { duration = 45, cooldown = 60 },
+	RegenTonic = { duration = 45, cooldown = 600 },
+	AutoRepair = { duration = 45, cooldown = 120 },
 } :: { [string]: Types.OfferTiming })
 
 -- Rewarded video ads (AdService, AdAvailability): seconds between the client's availability checks, and
@@ -5266,7 +5266,6 @@ Config.SOUNDS = {
 	StatusStaggered = { id = "120568094346034", volume = 0.35, pitch = 1 },
 	StatusSlowed = { id = "77812710200477", volume = 0.4, pitch = 1 },
 	StatusRusted = { id = "135246654596086", volume = 0.35, pitch = 1 },
-	OfferShow = { id = "136850574315143", volume = 0.5, pitch = 1 },
 	PurchaseGranted = { id = "117539850088667", volume = 0.7, pitch = 1 },
 } :: { [string]: Types.SoundEffect }
 

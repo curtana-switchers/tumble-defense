@@ -75,7 +75,7 @@ local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local TestRules = require(ReplicatedStorage.Shared.TestRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
-local OfferCard = require(script.Parent.OfferCard)
+local OfferBadge = require(script.Parent.OfferBadge)
 local ShopMenu = require(script.Parent.ShopMenu)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PracticeRules = require(ReplicatedStorage.Shared.PracticeRules)
@@ -428,7 +428,7 @@ function BuildController.start()
 			Sounds.play("PlaceDenied")
 		end,
 		onTooPoor = function()
-			OfferCard.report("ShortCoins")
+			OfferBadge.report("ShortCoins")
 		end,
 	})
 
@@ -954,7 +954,7 @@ function BuildController.start()
 			Ui.toast(problem)
 			Sounds.play("PlaceDenied")
 			if coins < cost and state:GetAttribute(MatchRules.ATTR.Phase) == "Build" then
-				OfferCard.report("ShortCoins")
+				OfferBadge.report("ShortCoins")
 			end
 		else
 			repairDefense:FireServer(defense)
@@ -991,7 +991,7 @@ function BuildController.start()
 			)
 			Sounds.play("PlaceDenied")
 			if problem == "TooPoor" and state:GetAttribute(MatchRules.ATTR.Phase) == "Build" then
-				OfferCard.report("ShortCoins")
+				OfferBadge.report("ShortCoins")
 			end
 		else
 			upgradeDefense:FireServer(defense)
@@ -1082,7 +1082,7 @@ function BuildController.start()
 			if short then
 				Remotes.get("RequestTutorial"):FireServer("Short")
 			elseif target.problem == PROBLEM_TEXT.TooPoor then
-				OfferCard.report("ShortCoins")
+				OfferBadge.report("ShortCoins")
 			end
 		elseif from and (from[1] ~= target.x or from[2] ~= target.z) then
 			placeLine:FireServer(selected, target.grid, from[1], from[2], target.x, target.z)

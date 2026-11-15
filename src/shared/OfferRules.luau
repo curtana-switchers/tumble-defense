@@ -1,18 +1,23 @@
 --!strict
 -- Contextual offers as pure rules (Offers runs them per player): one offer shows at a time, for its
 -- Config.OFFERS duration, and the same offer waits out its cooldown before showing again. Times are seconds.
+-- An offer shows as a badge (a glowing dot on the shop preview and the shop's Robux tab, the matching product
+-- glowing, user 2026-11-14); the helpers themselves are sold any time in that tab (HELPERS).
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
 
 local OfferRules = {}
 
--- Player attributes: the offer key showing and the server time it hides (Offers), and SpeedBoots (true while
--- wearing them, OfferService). On the match state folder (OfferService): the Overclock timer's seconds left
--- while paused or the server time it ends while running (nil = off), and the last buyer's display name.
+-- Player attributes: the offer key showing and the server time it hides (Offers), SpeedBoots and RegenTonic (true
+-- once bought this run, OfferService). On the match state folder (OfferService): Helpers (true where the match sells
+-- them: not the tutorial, the Testing Range or a Competitive run), the Overclock timer's seconds left while paused or
+-- the server time it ends while running (nil = off), and the last buyer's display name.
 OfferRules.ATTR = table.freeze({
 	Offer = "Offer",
 	OfferEndsAt = "OfferEndsAt",
 	SpeedBoots = "SpeedBoots",
+	RegenTonic = "RegenTonic",
+	Helpers = "Helpers",
 	OverclockLeft = "OverclockLeft",
 	OverclockEndsAt = "OverclockEndsAt",
 	OverclockBy = "OverclockBy",
@@ -21,6 +26,31 @@ OfferRules.ATTR = table.freeze({
 -- Moments a match client reports (RequestOfferMoment) -> the offer they may show: an action refused for coins
 -- in the build phase, and opening the shop.
 OfferRules.MOMENTS = table.freeze({ ShortCoins = "CoinPouch", ShopOpened = "SpeedBoots" })
+
+-- The in-run Robux helpers, in the shop's Robux tab order (RequestBuyHelper), each with its icon.
+OfferRules.HELPERS = table.freeze({ "CoinPouch", "TeamPouch", "SpeedBoots", "Overclock", "RegenTonic", "AutoRepair" })
+OfferRules.HELPER_ICONS = table.freeze({
+	CoinPouch = "Coin",
+	TeamPouch = "Player",
+	SpeedBoots = "Speed",
+	Overclock = "Clock",
+	RegenTonic = "Heart",
+	AutoRepair = "AutoRepair",
+})
+
+-- Why helper `product` can't be bought by a player with `attributes` (their own; `autoRepair` is ShopRules'
+-- AutoRepair attribute name): "On" when the run already has it for them (Speed Boots, Regen Tonic, Auto Repair;
+-- the Overclock and pouches can be bought again). Pure.
+function OfferRules.helperProblem(product: string, attributes: { [string]: any }, autoRepair: string): "On"?
+	if
+		(product == "SpeedBoots" and attributes[OfferRules.ATTR.SpeedBoots] == true)
+		or (product == "RegenTonic" and attributes[OfferRules.ATTR.RegenTonic] == true)
+		or (product == "AutoRepair" and attributes[autoRepair] == true)
+	then
+		return "On"
+	end
+	return nil
+end
 
 function OfferRules.new(): Types.OfferState
 	return { current = nil, endsAt = 0, shownAt = {} }

@@ -1,6 +1,6 @@
 --!strict
 -- Contextual offers of Config.PRODUCTS (OfferRules): a feature calls `show` at its moment (e.g. "not enough
--- coins"); the offer reaches the player as their Offers.ATTR attributes, which a small, non-blocking card
+-- coins"); the offer reaches the player as their Offers.ATTR attributes, which a small badge (OfferBadge)
 -- reads. When the player picks it, the feature's remote handler calls `take` before prompting. One offer at
 -- a time per player, each with its own cooldown; a newer offer never replaces one showing. Logs
 -- OfferShown and OfferTaken.

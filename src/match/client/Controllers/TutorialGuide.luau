@@ -58,7 +58,7 @@ local SKIP_GAP = 0.4
 local AWAY_RESEND = 3
 -- The confirm's running-down bar, in panel pixels.
 local BAR_HEIGHT = 4
--- Over the HUD and offer cards, under menus.
+-- Over the HUD, under menus.
 local ORDER = 9
 -- The arrow over a target: its size in pixels, studs over its top, its bob; after cueGrow, x GROW and bobbing
 -- GROW_SPEED times as fast.
@@ -746,7 +746,7 @@ function TutorialGuide.start()
 		end
 		current = step
 		skip.Visible = player:GetAttribute(ATTR.Step) ~= nil
-		-- Right-edge panels (shop preview, offer card) and TESTING go below it.
+		-- Right-edge panels (shop preview) and TESTING go below it.
 		Ui.setUnderTopRight("Skip", if skip.Visible then Ui.TOUCH + Ui.GAP else 0)
 		-- The tile glows and the arrow points at it; else at the cue's marker.
 		local tileAt = player:GetAttribute(ATTR.TileAt)

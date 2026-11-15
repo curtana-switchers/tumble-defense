@@ -2,7 +2,9 @@
 -- A small panel on the right edge, under the top right buttons, showing this build phase's shop offers
 -- (ShopRules.readOffers) so a player knows what's on sale before walking to a stall: each one's picture, its coin
 -- price, an eye on a trap rental they don't own (a good shows its icon). Only shown, never pressed; it leaves
--- touches through. Hidden outside the build phase, under any menu, while the offer card has that spot (OfferCard) and once nothing's left.
+-- touches through. A glowing dot on its corner while an offer is badged (OfferBadge): the stall's Robux tab has
+-- something for the player. Hidden outside the build phase, under any menu, and once nothing's left (no offers and
+-- no badge).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,7 +13,7 @@ local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
-local OfferCard = require(script.Parent.OfferCard)
+local OfferBadge = require(script.Parent.OfferBadge)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
@@ -52,19 +54,21 @@ function ShopPreview.start()
 		tile.button.Interactable = false
 		tiles[index] = tile
 	end
+	local dot = Ui.dot(panel)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	RunService.Heartbeat:Connect(function()
 		local attributes = player:GetAttributes()
 		local offers = ShopRules.readOffers(attributes)
-		gui.Enabled = next(offers) ~= nil
+		local badged = OfferBadge.showing() ~= nil
+		gui.Enabled = (next(offers) ~= nil or badged)
 			and MatchRules.isBuildTime(state:GetAttribute(MatchRules.ATTR.Phase))
 			and attributes[MatchRules.ATTR.InMatch] == true
 			and not CameraController.isAnyMenuOpen()
-			and not OfferCard.isShowing()
 		if not gui.Enabled then
 			return
 		end
+		dot.Visible = badged
 		spot.Position = UDim2.new(1, -Ui.MARGIN, 0, Ui.topRightBottom())
 		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
 		local patches = state:GetAttribute(ShopRules.ATTR.Patches) :: number? or 0
