@@ -33,7 +33,8 @@ MatchRules.STATE_FOLDER = "MatchState"
 --   A sub-core (Model tagged SubCore in the arena, SubCoreService): SubCoreHp, SubCoreMaxHp, SubCoreFallen (true
 --     once it fell; it stays down for the run, unless a buy-in puts it back); on MatchState SubCoreFell = the wave
 --     a sub-core fell on (nil while all stand)
---   Player: InMatch, Ready, SurrenderVote (true/false in the running vote, nil = not voted), BuyInDeclined
+--   Player: InMatch, Ready, SurrenderVote (true/false in the running vote, nil = not voted), BuyInDeclined,
+--     AutoReadyAt (when Auto Ready readies them this build phase if the setting is on; nil = it won't)
 -- Times are workspace:GetServerTimeNow() values; 0 means no timer.
 MatchRules.ATTR = table.freeze({
 	Phase = "Phase",
@@ -51,6 +52,7 @@ MatchRules.ATTR = table.freeze({
 	Result = "Result",
 	InMatch = "InMatch",
 	Ready = "Ready",
+	AutoReadyAt = "AutoReadyAt",
 	SurrenderEndsAt = "SurrenderEndsAt",
 	SurrenderYes = "SurrenderYes",
 	SurrenderNo = "SurrenderNo",

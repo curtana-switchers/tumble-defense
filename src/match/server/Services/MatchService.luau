@@ -10,6 +10,8 @@
 -- next build phase, which starts Config.PERK_LOCK_TIME after all have picked (MatchRules.perkLockEndsAt). In a
 -- party the rest have Config.PERK_PICK_TIME after the first pick (MatchRules.perkEndsAt; a perk product's purchase
 -- prompt adds some), then get a random thread (PerkService.autoPick) they can change in that same countdown. Everyone ready drops the build timer to 3-2-1.
+-- Auto Ready (the AutoReady setting) readies a player Config.AUTO_READY_GRACE into each build phase unless they
+-- pressed Ready or Unready themselves (scheduleAutoReady).
 -- A Survival run plays its map's waves for its stage (SurvivalWaves.build; setup.stage) with the stage's enemy HP
 -- and its Dares always on (PerkService.setStageDares). The stage's boss (MatchRules.stageBoss; BossService) leads the
 -- last wave and its Mini the wave 2 before (BossRules.waveBoss), announced in the build phase before (BossNext).
@@ -84,6 +86,7 @@ local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local ShopService = require(script.Parent.ShopService)
 local ProgressService = require(script.Parent.ProgressService)
 local StatsService = require(script.Parent.StatsService)
+local SettingsRules = require(ReplicatedStorage.Shared.SettingsRules)
 local SubCoreService = require(script.Parent.SubCoreService)
 local SurfaceService = require(script.Parent.SurfaceService)
 local SurvivalWaves = require(script.Parent.Parent.SurvivalWaves)
@@ -318,6 +321,13 @@ local function prepareWave(wave: number)
 	ShopService.newRound()
 end
 
+-- Auto Ready (the AutoReady setting, read when the time comes): `player` is readied Config.AUTO_READY_GRACE from
+-- now in this build phase (ATTR.AutoReadyAt; `step`), or never (`off`). Not in the test range or the tutorial.
+local function scheduleAutoReady(player: Player, off: boolean?)
+	local at = if off or range or tutorialMode then nil else now() + Config.AUTO_READY_GRACE
+	player:SetAttribute(ATTR.AutoReadyAt, at)
+end
+
 local function setPhase(phase: Types.MatchPhase, duration: number)
 	-- A wave's combat is over: round-long buffs (shop potions) end.
 	if match.phase == "Combat" and phase ~= "Combat" then
@@ -333,6 +343,11 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 	end
 	local fromPerk = match.phase == "Perk"
 	match.phase = phase
+	if phase ~= "Build" then
+		for _, player in match.players do
+			scheduleAutoReady(player, true)
+		end
+	end
 	match.phaseEndsAt = if duration > 0 then now() + duration else 0
 	for _, player in match.players do
 		player:SetAttribute(ATTR.BuyInDeclined, nil)
@@ -355,6 +370,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		end
 		for _, player in match.players do
 			player:SetAttribute(ATTR.Ready, false)
+			scheduleAutoReady(player)
 		end
 		if not range and not tutorialMode then
 			local size: Types.BossSize? = waveBoss(match.wave)
@@ -756,6 +772,7 @@ local function addPlayer(player: Player)
 			ShopService.restock(player)
 		end
 		player:SetAttribute(ATTR.Ready, false)
+		scheduleAutoReady(player, match.phase ~= "Build")
 		refreshCounts()
 		refreshVote()
 	end
@@ -909,6 +926,21 @@ local function step()
 		closeVote(false)
 	end
 	if match.phase == "Build" and not range then
+		local readied = false
+		for _, player in match.players do
+			local at = player:GetAttribute(ATTR.AutoReadyAt)
+			if typeof(at) == "number" and time >= at then
+				player:SetAttribute(ATTR.AutoReadyAt, nil)
+				local on = SettingsRules.decode(player:GetAttribute(SettingsRules.ATTR)).AutoReady == "On"
+				if on and player:GetAttribute(ATTR.Ready) ~= true then
+					player:SetAttribute(ATTR.Ready, true)
+					readied = true
+				end
+			end
+		end
+		if readied then
+			refreshCounts()
+		end
 		if match.phaseEndsAt > 0 and time >= match.phaseEndsAt then
 			setPhase("Combat", 0)
 		end
@@ -1350,6 +1382,8 @@ function MatchService.start(setup: Types.MatchSetup)
 			return
 		end
 		player:SetAttribute(ATTR.Ready, ready :: boolean)
+		-- Their own pick: Auto Ready leaves this build phase to them.
+		scheduleAutoReady(player, true)
 		refreshCounts()
 	end)
 

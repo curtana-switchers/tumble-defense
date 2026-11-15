@@ -7,8 +7,8 @@
 -- column under it on Combo Multiplier kills (the first one of a match also shows a hint under the top bar). The
 -- left column also holds the current map's name, the run's kind under it (Casual or Competitive, MatchRules.ATTR.RunKind:
 -- its icon and word; hold the icon for why) and the player's HP (`healthSpot`, WeaponController). Under the top bar, a small prompt
--- stack: the Ready button (with the ready count, key F; on touch screens the big Ready touch control
--- instead, not while placing), the surrender vote's tally and time left with Yes/No (keys Y and N), a warning in
+-- stack: the Ready button (with the ready count, key F, and Auto Ready's seconds left when the setting is on; on
+-- touch screens the big Ready touch control instead, not while placing), the surrender vote's tally and time left with Yes/No (keys Y and N), a warning in
 -- the build phase when the coming wave brings a boss (BossNext), and in combat the boss's name and HP bar while
 -- one is out, and while the team's Overclock has time left (OfferRules) its combat time left and buyer (paused
 -- outside combat). The shop opens below all that (`bottom`); other menus stay under the top bar (Ui.setTopReserve).
@@ -50,6 +50,7 @@ local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local OfferRules = require(ReplicatedStorage.Shared.OfferRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PerksView = require(script.Parent.PerksView)
+local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local StatsView = require(script.Parent.StatsView)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -942,13 +943,21 @@ function MatchHud.start()
 		-- Not in the Perk phase: the wave readies up in its build phase only.
 		readyButton.Visible = phase == "Build" and not inRange and not Ui.touchOnly()
 		local readyWord = if ready then "UNREADY" else "READY"
-		readyButton.Text =
-			`{Ui.key(READY_KEY.Name)}{readyWord} {number(state, ATTR.ReadyCount)}/{number(state, ATTR.PlayerCount)}`
+		local readyCount = `{number(state, ATTR.ReadyCount)}/{number(state, ATTR.PlayerCount)}`
+		-- Auto Ready's seconds left (MatchService readies them then).
+		local autoAt = player:GetAttribute(ATTR.AutoReadyAt)
+		local auto = if not ready
+				and typeof(autoAt) == "number"
+				and PlayerSettings.get("AutoReady") == "On"
+			then `AUTO {math.max(0, math.ceil(autoAt - time))}`
+			else nil
+		readyButton.Text = `{Ui.key(READY_KEY.Name)}{readyWord} {readyCount}{if auto then ` · {auto}` else ""}`
 		-- Greyed out while the tutorial locks it.
 		local readyLive = TutorialRules.isLive(player:GetAttributes(), "Ready")
 		local readyColor = if not readyLive then COLOR.Off elseif ready then COLOR.Bad else COLOR.Good
 		Ui.paint(readyButton, readyColor, readyLive)
-		touchReady.Text = `{readyWord}\n{number(state, ATTR.ReadyCount)}/{number(state, ATTR.PlayerCount)}`
+		-- The widest line in the middle, where the round button is widest.
+		touchReady.Text = `{readyWord}\n{if auto then `{auto}\n` else ""}{readyCount}`
 		Ui.paint(touchReady, readyColor, readyLive)
 
 		local fade = math.clamp((clock - bannerAt) / BANNER_TIME, 0, 1) ^ 3

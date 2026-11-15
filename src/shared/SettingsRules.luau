@@ -24,6 +24,8 @@ SettingsRules.LIST = table.freeze({
 	{ id = "Shake", text = "Camera shake", options = ON_OFF, default = "On" },
 	{ id = "DamageNumbers", text = "Damage numbers", options = ON_OFF, default = "On" },
 	{ id = "RouteGhosts", text = "Route ghosts", options = ON_OFF, default = "On" },
+	-- Readies you Config.AUTO_READY_GRACE after each build phase starts (MatchService; not in the tutorial).
+	{ id = "AutoReady", text = "Auto Ready", options = ON_OFF, default = "Off" },
 	{ id = "Detail", text = "Detail", options = { "Auto", "Low", "High" }, default = "Auto" },
 	{ id = "Titles", text = "Head tags", options = ON_OFF, default = "On" },
 	{ id = "Blur", text = "Menu blur", options = ON_OFF, default = "On" },

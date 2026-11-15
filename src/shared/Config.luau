@@ -204,6 +204,9 @@ Config.QUEUE_PAD_HEIGHT = 8
 -- BUILD_ALL_READY_COUNTDOWN more (3-2-1).
 Config.BUILD_READY_COUNTDOWN = 10
 Config.BUILD_ALL_READY_COUNTDOWN = 3
+-- Auto Ready (the AutoReady setting): seconds into each build phase (or after joining one) before it readies you,
+-- a grace for building. Pressing Ready or Unready yourself cancels it for that build phase.
+Config.AUTO_READY_GRACE = 15
 -- Party members still teleporting in count toward ready-up and surrender votes (as not ready, not voted)
 -- until they arrive or this long after the match server started.
 Config.PARTY_JOIN_TIMEOUT = 30

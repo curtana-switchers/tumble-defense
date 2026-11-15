@@ -53,7 +53,6 @@ Cogs pile up: the 0.6.16.0 rerun has every unlock bought in 43-54 runs and 1 run
 
 ## M9: UI and content pass (planned 2026-11-15)
 The UI restyle first (the brown look has waited long enough, user 2026-11-15), then small fixes and features, Endless dropped, an evaluation of all current content with the reworks it turns up, Tinker's Keep as a fifth map, and a balance pass over the result. M10 then adds the look, controls and release on top.
-- [ ] Auto Ready (user 2026-11-14): a setting that readies you when each build phase starts, after a short grace for building; for players who like to sit back. Not in the tutorial.
 - [ ] Game tips (user 2026-11-02): tips on screen for certain situations outside the combat phase, in the icon language with as little text as possible; list the situations with the user first.
 - [ ] Content evaluation (user 2026-11-15): go over every trap, weapon, enemy, boss, thread, Dare, map and cosmetic with the numbers (tests, [docs/ttk-tables.md](docs/ttk-tables.md)) and the playtest notes so far; list what is weak, samey, confusing or missing, with proposed reworks, and whether launch needs more cosmetics. The user picks; each pick becomes an M9 task below this one.
 - [ ] Millbrook Farm rework (user 2026-11-15): space out its non-lane areas (see the map spacing note: lanes sized right, the rest roomy) and rework its other weak spots; list them with the user first, with the Content evaluation's notes on it.
