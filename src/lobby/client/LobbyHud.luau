@@ -287,6 +287,7 @@ function LobbyHud.start()
 
 	local menuGui = Ui.screen("LobbyMenus", MENU_ORDER)
 	local menu = Ui.menu(menuGui, "RewardTrack", "REWARD TRACK")
+	Icons.menuIcon(menu, "Gift")
 	menu.Visible = false
 	-- The header row, the tiles, then the list's scroll bar under them.
 	menu.Size = UDim2.fromOffset(MENU_WIDTH, Ui.HEADER + TRACK_HEIGHT + 2 * Ui.PAD + 4)
@@ -311,13 +312,13 @@ function LobbyHud.start()
 		tile.Name = `Level{level}`
 		tile.Position = UDim2.fromOffset(2 + (tileCount - 1) * (TRACK_TILE + Ui.GAP), 2)
 		tile.Size = UDim2.fromOffset(TRACK_TILE, TRACK_HEIGHT)
-		tile.BackgroundColor3 = COLOR.WoodLight
+		Ui.fill(tile, COLOR.WoodLight)
 		tile.BorderSizePixel = 0
 		local tileCorner = Instance.new("UICorner")
 		tileCorner.CornerRadius = UDim.new(0, 8)
 		tileCorner.Parent = tile
 		local stroke = Instance.new("UIStroke")
-		stroke.Color = COLOR.BrassDark
+		Ui.rim(stroke, COLOR.BrassDark)
 		stroke.Thickness = 2
 		stroke.Parent = tile
 		local past = level > levels
@@ -383,12 +384,12 @@ function LobbyHud.start()
 		for index, entry in trackTiles do
 			local done = not entry.past and index <= reached
 			local upcoming = index == reached + 1 or entry.past and reached >= levels
-			entry.tile.BackgroundColor3 = if done then COLOR.Good else COLOR.WoodLight
-			entry.stroke.Color = if upcoming then COLOR.Cream elseif done then COLOR.Brass else COLOR.BrassDark
+			Ui.fill(entry.tile, if done then COLOR.Good else COLOR.WoodLight)
+			Ui.rim(entry.stroke, if upcoming then COLOR.Cream elseif done then COLOR.Brass else COLOR.BrassDark)
 			entry.stroke.Thickness = if upcoming then 3 else 2
 			entry.state.Visible = done or upcoming
 			entry.state.Text = if done then "✓" else "NEXT"
-			entry.state.BackgroundColor3 = if done then COLOR.WoodDark else COLOR.Brass
+			Ui.fill(entry.state, if done then COLOR.WoodDark else COLOR.Brass)
 			entry.state.TextColor3 = if done then COLOR.Health else COLOR.Ink
 			entry.state.TextStrokeTransparency = if done then 0.35 else 1
 		end

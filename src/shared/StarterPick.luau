@@ -207,7 +207,7 @@ local function build(): Built
 		local y = rowsTop + (index - 1) * (ROW_HEIGHT + Ui.GAP)
 		local back = Instance.new("Frame")
 		back.Name = `{kind}Row`
-		back.BackgroundColor3 = COLOR.WoodDark
+		Ui.fill(back, COLOR.WoodDark)
 		back.BorderSizePixel = 0
 		back.Position = UDim2.fromOffset(Ui.PAD, y)
 		back.Size = UDim2.fromOffset(WIDTH - 2 * Ui.PAD, ROW_HEIGHT)

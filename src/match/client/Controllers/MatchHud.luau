@@ -486,6 +486,7 @@ function MatchHud.start()
 	local menuGui = Ui.screen("MatchMenu", MENU_ORDER)
 	menuGui.Enabled = false
 	local menu = Ui.menu(menuGui, "Menu", "MENU")
+	Icons.menuIcon(menu, "Menu")
 	local menuRow = Ui.TOUCH + Ui.GAP
 	local perksRows = if inRange then 0 else 1
 	-- No Leave row in the range, whose Surrender already leaves.

@@ -283,7 +283,7 @@ end
 local function makeTile(list: Instance, name: string): Frame
 	local frame = Instance.new("Frame")
 	frame.Name = name
-	frame.BackgroundColor3 = COLOR.WoodLight
+	Ui.fill(frame, COLOR.WoodLight)
 	frame.BackgroundTransparency = 0.3
 	frame.BorderSizePixel = 0
 	local corner = Instance.new("UICorner")

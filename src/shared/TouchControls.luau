@@ -209,11 +209,11 @@ end
 -- A round pad in `slot` that reports a held finger without taking the touch from the camera.
 function TouchControls.addPad(name: string, slot: Slot): Pad
 	local label = Ui.label(screen(), name, nil, "Small")
-	label.BackgroundColor3 = COLOR.WoodLight
+	Ui.fill(label, COLOR.WoodLight)
 	label.BackgroundTransparency = 0
 	local stroke = Instance.new("UIStroke")
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Color = COLOR.BrassDark
+	Ui.rim(stroke, COLOR.BrassDark)
 	stroke.Thickness = 2
 	stroke.Parent = label
 	local padding = Instance.new("UIPadding")

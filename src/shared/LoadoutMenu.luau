@@ -70,6 +70,7 @@ function LoadoutMenu.start(options: Options)
 	screen.Enabled = false
 
 	local panel = Ui.menu(screen, "Loadout", "LOADOUT")
+	Icons.menuIcon(panel, "Loadout")
 	-- Centred, under the match's top bar.
 	Ui.belowTop(panel)
 	Ui.scaled(panel)

@@ -50,6 +50,7 @@ end
 function SettingsMenu.start()
 	local gui = Ui.screen("Settings", ORDER)
 	local panel = Ui.menu(gui, "Settings", "SETTINGS")
+	Icons.menuIcon(panel, "Gear")
 	panel.Visible = false
 	Ui.scaled(panel)
 	menu = panel

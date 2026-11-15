@@ -399,6 +399,7 @@ function ShopMenu.start()
 	screen.Enabled = false
 
 	local panel = Ui.menu(screen, "Shop", "SHOP")
+	Icons.menuIcon(panel, "Shop")
 	Ui.scaled(panel)
 
 	local close = Ui.closeButton(panel)

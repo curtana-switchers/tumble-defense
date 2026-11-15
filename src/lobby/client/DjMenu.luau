@@ -29,6 +29,7 @@ function DjMenu.new(gui: ScreenGui): Menu
 	local half = (inner - Ui.GAP) / 2
 
 	local menu = Ui.menu(gui, "Dj", "DJ BOOTH")
+	Icons.menuIcon(menu, "Music")
 	menu.Visible = false
 	Ui.belowTop(menu)
 	Ui.scaled(menu)

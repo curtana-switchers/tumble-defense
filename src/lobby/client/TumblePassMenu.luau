@@ -41,13 +41,13 @@ local function card(parent: Instance, name: string): (TextButton, UIStroke)
 	frame.Name = name
 	frame.Text = ""
 	frame.AutoButtonColor = false
-	frame.BackgroundColor3 = COLOR.WoodLight
+	Ui.fill(frame, COLOR.WoodLight)
 	frame.BorderSizePixel = 0
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 8)
 	corner.Parent = frame
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = COLOR.BrassDark
+	Ui.rim(stroke, COLOR.BrassDark)
 	stroke.Thickness = 2
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = frame
@@ -86,6 +86,7 @@ function TumblePassMenu.new(gui: ScreenGui): Menu
 	local buyPass = Remotes.get("RequestBuyTumblePass")
 
 	local menu = Ui.menu(gui, "Pass", string.upper(Config.TUMBLE_PASS.name))
+	Icons.menuIcon(menu, "Pass")
 	menu.Visible = false
 	Ui.belowTop(menu)
 	Ui.scaled(menu)
@@ -237,11 +238,8 @@ function TumblePassMenu.new(gui: ScreenGui): Menu
 				local paid = entry == column.paid
 				local locked = paid and not owned
 				local got = done and not locked
-				entry.button.BackgroundColor3 = if got
-					then COLOR.Good
-					elseif locked then COLOR.WoodDark
-					else COLOR.WoodLight
-				entry.stroke.Color = if upcoming then COLOR.Cream elseif got then COLOR.Brass else COLOR.BrassDark
+				Ui.fill(entry.button, if got then COLOR.Good elseif locked then COLOR.WoodDark else COLOR.WoodLight)
+				Ui.rim(entry.stroke, if upcoming then COLOR.Cream elseif got then COLOR.Brass else COLOR.BrassDark)
 				entry.stroke.Thickness = if upcoming then 3 else 2
 				if entry.lock then
 					entry.lock.Visible = locked and not past

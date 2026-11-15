@@ -152,7 +152,7 @@ local function makeRow(list: Instance, order: number, entry: Entry)
 	row.LayoutOrder = order
 	row.Size = UDim2.new(1, -10, 0, MIN_ROW_HEIGHT)
 	row.AutomaticSize = Enum.AutomaticSize.Y
-	row.BackgroundColor3 = COLOR.WoodLight
+	Ui.fill(row, COLOR.WoodLight)
 	row.BackgroundTransparency = if entry.idle then 0.6 else 0.2
 	row.BorderSizePixel = 0
 	local corner = Instance.new("UICorner")
@@ -226,6 +226,7 @@ function PerksView.start()
 	local gui = Ui.screen("PerksView", 9)
 	gui.Enabled = false
 	local panel = Ui.menu(gui, "Perks", "Your perks")
+	Icons.menuIcon(panel, "Boon")
 	Ui.scaled(panel)
 	-- The list fills it at any size.
 	Ui.fullScreen(panel, function() end, LoadoutMenu.SIZE)

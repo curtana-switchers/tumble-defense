@@ -68,6 +68,7 @@ function BoxMenu.new(gui: ScreenGui): Menu
 	local inner = WIDTH - 2 * Ui.PAD
 
 	local menu = Ui.menu(gui, "DailyBox", "DAILY BOX")
+	Icons.menuIcon(menu, "DailyBox")
 	menu.Visible = false
 	Ui.belowTop(menu)
 	Ui.scaled(menu)
@@ -79,7 +80,7 @@ function BoxMenu.new(gui: ScreenGui): Menu
 	picture.Name = "Picture"
 	picture.Position = UDim2.fromOffset(Ui.PAD, y)
 	picture.Size = UDim2.fromOffset(PICTURE, PICTURE)
-	picture.BackgroundColor3 = COLOR.WoodDark
+	Ui.fill(picture, COLOR.WoodDark)
 	picture.BorderSizePixel = 0
 	picture.Parent = menu
 	local pictureCorner = Instance.new("UICorner")
@@ -134,7 +135,7 @@ function BoxMenu.new(gui: ScreenGui): Menu
 	reveal.Name = "Reveal"
 	reveal.Text = ""
 	reveal.AutoButtonColor = false
-	reveal.BackgroundColor3 = COLOR.WoodDark
+	Ui.fill(reveal, COLOR.WoodDark)
 	reveal.BackgroundTransparency = 0.05
 	reveal.Position = UDim2.fromOffset(Ui.PAD, Ui.HEADER)
 	reveal.ZIndex = 10

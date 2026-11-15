@@ -124,14 +124,14 @@ function EmoteWheel.start(options: Options)
 	ring.AnchorPoint = Vector2.new(0.5, 0.5)
 	ring.Position = UDim2.fromScale(0.5, 0.5)
 	ring.Size = UDim2.fromOffset(2 * RADIUS, 2 * RADIUS)
-	ring.BackgroundColor3 = COLOR.WoodDark
+	Ui.fill(ring, COLOR.WoodDark)
 	ring.BackgroundTransparency = 0.25
 	ring.Parent = wheel
 	local ringCorner = Instance.new("UICorner")
 	ringCorner.CornerRadius = UDim.new(0.5, 0)
 	ringCorner.Parent = ring
 	local ringStroke = Instance.new("UIStroke")
-	ringStroke.Color = COLOR.BrassDark
+	Ui.rim(ringStroke, COLOR.BrassDark)
 	ringStroke.Thickness = 3
 	ringStroke.Parent = ring
 

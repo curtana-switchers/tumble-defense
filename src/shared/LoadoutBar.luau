@@ -92,7 +92,7 @@ function LoadoutBar.new(panel: Frame, onSlot: (slot: number) -> ()): Bar
 
 	local frame = Instance.new("Frame")
 	frame.Name = "LoadoutBar"
-	frame.BackgroundColor3 = COLOR.WoodDark
+	Ui.fill(frame, COLOR.WoodDark)
 	frame.BorderSizePixel = 0
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 10)

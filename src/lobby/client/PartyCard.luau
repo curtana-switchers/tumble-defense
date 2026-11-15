@@ -84,14 +84,14 @@ local function headshot(parent: Instance, userId: number, size: number, leader: 
 	local image = Instance.new("ImageButton")
 	image.Name = `Head{userId}`
 	image.Size = UDim2.fromOffset(size, size)
-	image.BackgroundColor3 = COLOR.WoodDark
+	Ui.fill(image, COLOR.WoodDark)
 	image.AutoButtonColor = false
 	image.Image = headshots[userId] or ""
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.5, 0)
 	corner.Parent = image
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = if leader then COLOR.Coin else COLOR.BrassDark
+	Ui.rim(stroke, if leader then COLOR.Coin else COLOR.BrassDark)
 	stroke.Thickness = if leader then 3 else 2
 	stroke.Parent = image
 	image.Parent = parent

@@ -35,13 +35,13 @@ local DailyMenu = {}
 local function card(parent: Instance, name: string): (Frame, UIStroke)
 	local frame = Instance.new("Frame")
 	frame.Name = name
-	frame.BackgroundColor3 = COLOR.WoodLight
+	Ui.fill(frame, COLOR.WoodLight)
 	frame.BorderSizePixel = 0
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 8)
 	corner.Parent = frame
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = COLOR.BrassDark
+	Ui.rim(stroke, COLOR.BrassDark)
 	stroke.Thickness = 2
 	stroke.Parent = frame
 	frame.Parent = parent
@@ -53,6 +53,7 @@ function DailyMenu.new(gui: ScreenGui): Menu
 	local player = Players.LocalPlayer
 
 	local menu = Ui.menu(gui, "Daily", "DAILY GOALS")
+	Icons.menuIcon(menu, "Calendar")
 	menu.Visible = false
 	Ui.belowTop(menu)
 	Ui.scaled(menu)
@@ -125,8 +126,8 @@ function DailyMenu.new(gui: ScreenGui): Menu
 		for index, day in days do
 			local done = index <= reached
 			local tomorrow = index == reached % cycle + 1
-			day.frame.BackgroundColor3 = if done then COLOR.Good else COLOR.WoodLight
-			day.stroke.Color = if tomorrow then COLOR.Cream elseif done then COLOR.Brass else COLOR.BrassDark
+			Ui.fill(day.frame, if done then COLOR.Good else COLOR.WoodLight)
+			Ui.rim(day.stroke, if tomorrow then COLOR.Cream elseif done then COLOR.Brass else COLOR.BrassDark)
 			day.stroke.Thickness = if tomorrow then 3 else 2
 			day.name.Text = if done then `Day {index} ✓` elseif tomorrow then "Tomorrow" else `Day {index}`
 		end
@@ -142,8 +143,8 @@ function DailyMenu.new(gui: ScreenGui): Menu
 				finished += if done then 1 else 0
 				row.text.Text = goal.text
 				row.reward.set(DailyRules.tags(goal) :: any)
-				row.frame.BackgroundColor3 = if done then COLOR.Good else COLOR.WoodLight
-				row.stroke.Color = if done then COLOR.Brass else COLOR.BrassDark
+				Ui.fill(row.frame, if done then COLOR.Good else COLOR.WoodLight)
+				Ui.rim(row.stroke, if done then COLOR.Brass else COLOR.BrassDark)
 				row.fill.Size = UDim2.fromScale(count / goal.goal, 1)
 				row.fill.BackgroundColor3 = if done then COLOR.Coin else COLOR.Build
 				row.bar.Text = if done then "Done ✓" else `{count}/{goal.goal}`

@@ -1,6 +1,8 @@
 --!strict
--- Client only, used by both places: the one UI look (Tinker's Keep: dark wood framed in brass, cream text) and
--- its responsive layout. Every screen is made with `screen` (inside the safe area) and every top-level panel is
+-- Client only, used by both places: the one UI look (glass, 0.9.1.0: see-through black panels with a light rim,
+-- glass buttons, gradient colours, a gold accent; cream text) and its responsive layout. Colour a button with
+-- `paint` and any other box with `fill`: neutral colours (WoodLight, Grey, Off, WoodDark) turn to glass, the others
+-- to a lit gradient. The world's wood and brass (signs, boards) and the icons keep the old colours: `WORLD`. Every screen is made with `screen` (inside the safe area) and every top-level panel is
 -- `scaled`: laid out in pixels for a phone's safe area (PHONE) at scale 1, grown for bigger screens by GROW of
 -- the extra (a PC's panels grow, but don't swell to fill the screen), times the player's UI Scale setting
 -- (`setUserScale`), never under MIN_SCALE, so the smallest text (Small) is at least MIN_TEXT pixels on screen
@@ -32,14 +34,18 @@ local UserInputService = game:GetService("UserInputService")
 local Ui = {}
 
 Ui.FONT = Enum.Font.FredokaOne
+-- The names are the old wood-and-brass look's; `fill` and `paint` turn the neutral ones (Wood*, Grey, Off) to glass.
 Ui.COLOR = table.freeze({
-	Wood = Color3.fromRGB(74, 47, 30),
-	WoodLight = Color3.fromRGB(112, 74, 47),
-	WoodDark = Color3.fromRGB(36, 23, 14),
-	-- Buttons that can't be used right now (too poor, sold, taken).
-	Off = Color3.fromRGB(56, 39, 27),
-	Brass = Color3.fromRGB(206, 156, 66),
-	BrassDark = Color3.fromRGB(128, 90, 36),
+	-- Panels (glass over black), neutral boxes and buttons (light glass), wells and troughs (dark glass).
+	Wood = Color3.fromRGB(22, 21, 28),
+	WoodLight = Color3.fromRGB(62, 62, 74),
+	WoodDark = Color3.fromRGB(8, 8, 12),
+	-- Buttons that can't be used right now (too poor, sold, taken): faint glass.
+	Off = Color3.fromRGB(44, 44, 52),
+	-- The gold accent (filled: a gradient into Accent), and quiet rims.
+	Brass = Color3.fromRGB(255, 204, 84),
+	BrassDark = Color3.fromRGB(128, 128, 146),
+	Accent = Color3.fromRGB(255, 132, 48),
 	Cream = Color3.fromRGB(248, 235, 206),
 	-- Text on brass, and every text outline.
 	Ink = Color3.fromRGB(40, 25, 13),
@@ -57,12 +63,21 @@ Ui.COLOR = table.freeze({
 	-- The melee shield over a player's HP.
 	Shield = Color3.fromRGB(150, 190, 235),
 	Core = Color3.fromRGB(90, 225, 245),
-	-- Cancel and other quiet buttons.
-	Grey = Color3.fromRGB(104, 96, 88),
+	-- Cancel and other quiet buttons: a little brighter glass.
+	Grey = Color3.fromRGB(96, 96, 108),
 	-- Badges: something to claim, afford or see.
 	Badge = Color3.fromRGB(224, 52, 44),
 	-- The VIP pass's gold (its line over heads, its chat tag).
 	Vip = Color3.fromRGB(255, 205, 50),
+})
+-- The old look's wood and brass, for things in the world (boards, signs) and the icons' drawings.
+Ui.WORLD = table.freeze({
+	Wood = Color3.fromRGB(74, 47, 30),
+	WoodLight = Color3.fromRGB(112, 74, 47),
+	WoodDark = Color3.fromRGB(36, 23, 14),
+	Brass = Color3.fromRGB(206, 156, 66),
+	BrassDark = Color3.fromRGB(128, 90, 36),
+	Grey = Color3.fromRGB(104, 96, 88),
 })
 -- Text sizes in panel pixels, one per role: Hero (wave banner, end screen), Title (menu plaques, big counters),
 -- Heading (panel and card titles), Body (most lines and buttons), Small (sub-lines, notes; the smallest text).
@@ -84,11 +99,27 @@ Ui.GAP = 6
 Ui.MENU_HEIGHT = 800
 
 local COLOR = Ui.COLOR
-local RADIUS = UDim.new(0, 12)
-local BUTTON_RADIUS = UDim.new(0, 8)
-local BORDER = 3
-local BUTTON_BORDER = 2
+local WHITE = Color3.new(1, 1, 1)
+local BLACK = Color3.new(0, 0, 0)
+local RADIUS = UDim.new(0, 16)
+local BUTTON_RADIUS = UDim.new(0, 10)
+-- Rims: a picked button's, and every other one's (thin glass edges).
+local BORDER = 2.5
+local BUTTON_BORDER = 1.5
 local TEXT_OUTLINE = 0.35
+-- Glass: a panel's see-through-ness and its top and bottom tint; how see-through each neutral fill is (light glass,
+-- quiet buttons, unusable ones, dark wells); a rim's see-through-ness at its top and bottom.
+local PANEL_GLASS = 0.25
+local PANEL_TOP = Color3.fromRGB(28, 27, 36)
+local PANEL_BOTTOM = BLACK
+local GLASS = 0.9
+local GLASS_GREY = 0.82
+local GLASS_OFF = 0.95
+local GLASS_DARK = 0.45
+local RIM_TOP = 0.45
+local RIM_BOTTOM = 0.92
+-- A coloured fill's top: its colour this far to white (it shades down to the colour itself).
+local LIT = 0.28
 -- How faded the text of a button that can't be used is.
 local OFF_TEXT = 0.45
 -- Phone-first layout: the safe area panels are laid out for at scale 1 (a phone held sideways), the share of a
@@ -414,11 +445,82 @@ local function addStroke(parent: Instance, color: Color3, thickness: number): UI
 end
 
 -- Lit from above: the bottom of the background a little darker.
-local function addShade(parent: Instance, bottom: number)
+local function addShade(parent: Instance, bottom: number): UIGradient
 	local gradient = Instance.new("UIGradient")
+	gradient.Name = "Shade"
 	gradient.Rotation = 90
-	gradient.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(bottom, bottom, bottom))
+	gradient.Color = ColorSequence.new(WHITE, Color3.new(bottom, bottom, bottom))
 	gradient.Parent = parent
+	return gradient
+end
+
+-- A glass rim: a white edge, bright on top and fading down (`Ui.highlight` makes it solid).
+local function addRim(parent: Instance, thickness: number): UIStroke
+	local stroke = addStroke(parent, WHITE, thickness)
+	local gradient = Instance.new("UIGradient")
+	gradient.Name = "Rim"
+	gradient.Rotation = 90
+	gradient.Transparency = NumberSequence.new(RIM_TOP, RIM_BOTTOM)
+	gradient.Parent = stroke
+	return stroke
+end
+
+local FLAT = ColorSequence.new(WHITE)
+-- Each coloured fill's background colour and shade, made once.
+local looks: { [Color3]: { color: Color3, shade: ColorSequence } } = {}
+
+-- How `color` fills a box: its background colour, see-through-ness and shade (UIGradient colours).
+local function look(color: Color3?): (Color3, number, ColorSequence)
+	if color == nil or color == COLOR.WoodLight then
+		return WHITE, GLASS, FLAT
+	elseif color == COLOR.Grey then
+		return WHITE, GLASS_GREY, FLAT
+	elseif color == COLOR.Off then
+		return WHITE, GLASS_OFF, FLAT
+	elseif color == COLOR.WoodDark or color == COLOR.Wood then
+		return BLACK, GLASS_DARK, FLAT
+	end
+	local made = looks[color]
+	if not made then
+		if color == COLOR.Brass then
+			made = { color = WHITE, shade = ColorSequence.new(COLOR.Brass, COLOR.Accent) }
+		else
+			-- Lit from above: the top is the colour toward white, shading down (a UIGradient multiplies) to the colour.
+			local top = color:Lerp(WHITE, LIT)
+			local function part(of: number, at: number): number
+				return if at > 0 then math.min(1, of / at) else 1
+			end
+			made = {
+				color = top,
+				shade = ColorSequence.new(
+					WHITE,
+					Color3.new(part(color.R, top.R), part(color.G, top.G), part(color.B, top.B))
+				),
+			}
+		end
+		looks[color] = made
+	end
+	return made.color, 0, made.shade
+end
+
+-- Fills `object`'s background with `color` (default WoodLight): neutral colours as glass (see `look`), the gold
+-- accent as its gradient, any other colour as a lit gradient. Use it in place of setting BackgroundColor3.
+function Ui.fill(object: GuiObject, color: Color3?)
+	local background, glass, shade = look(color)
+	if object.BackgroundColor3 ~= background then
+		object.BackgroundColor3 = background
+	end
+	if object.BackgroundTransparency ~= glass then
+		object.BackgroundTransparency = glass
+	end
+	local gradient = object:FindFirstChild("Shade")
+	if not gradient then
+		gradient = addShade(object, 1)
+	end
+	local shown = gradient :: UIGradient
+	if shown.Color ~= shade then
+		shown.Color = shade
+	end
 end
 
 -- Gives `object` role `role`'s text size, wrapping and ending in "..." when it doesn't fit its box.
@@ -559,7 +661,7 @@ function Ui.backdrop(object: GuiObject)
 	backdrop.AnchorPoint = Vector2.new(0.5, 0.5)
 	backdrop.Position = UDim2.fromScale(0.5, 0.5)
 	backdrop.Size = UDim2.fromScale(2, 2)
-	backdrop.BackgroundColor3 = COLOR.WoodDark
+	backdrop.BackgroundColor3 = BLACK
 	backdrop.BackgroundTransparency = BACKDROP_TRANSPARENCY
 	backdrop.BorderSizePixel = 0
 	backdrop.Active = true
@@ -584,45 +686,34 @@ function Ui.blurs(object: GuiObject)
 	watchSize()
 end
 
--- A dark wood panel framed in brass.
+-- A glass panel: see-through black, darker toward the bottom, with a light rim.
 function Ui.panel(parent: Instance, name: string): Frame
 	local panel = Instance.new("Frame")
 	panel.Name = name
-	panel.BackgroundColor3 = COLOR.Wood
-	panel.BackgroundTransparency = 0.05
+	panel.BackgroundColor3 = WHITE
+	panel.BackgroundTransparency = PANEL_GLASS
 	panel.BorderSizePixel = 0
 	addCorner(panel, RADIUS)
-	addStroke(panel, COLOR.Brass, BORDER)
-	addShade(panel, 0.8)
+	addRim(panel, BUTTON_BORDER)
+	local shade = addShade(panel, 1)
+	shade.Color = ColorSequence.new(PANEL_TOP, PANEL_BOTTOM)
 	panel.Parent = parent
 	return panel
 end
 
--- A big menu: a panel with brass rivets in its corners and `title` on a brass plaque across its top edge
--- (sticking out PLAQUE_OUT pixels above it, clear of the header row).
+-- A big menu: a panel with `title` on a gold pill across its top edge (sticking out PLAQUE_OUT pixels above it,
+-- clear of the header row; Icons.menuIcon puts an icon on its left end).
 function Ui.menu(parent: Instance, name: string, title: string): Frame
 	local panel = Ui.panel(parent, name)
 	-- Takes clicks and taps on its background, so they don't reach the world or buttons under it.
 	panel.Active = true
 	Ui.blurs(panel)
-	for _, corner in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
-		local rivet = Instance.new("Frame")
-		rivet.Name = "Rivet"
-		rivet.AnchorPoint = corner
-		rivet.Position = UDim2.new(corner.X, if corner.X == 0 then 6 else -6, corner.Y, if corner.Y == 0 then 6 else -6)
-		rivet.Size = UDim2.fromOffset(7, 7)
-		rivet.BackgroundColor3 = COLOR.Brass
-		rivet.ZIndex = 0
-		rivet.Parent = panel
-		addCorner(rivet, UDim.new(1, 0))
-	end
 	local plaque = Instance.new("TextLabel")
 	plaque.Name = "Title"
 	plaque.AnchorPoint = Vector2.new(0.5, 1)
 	plaque.Position = UDim2.new(0.5, 0, 0, PLAQUE_IN)
 	plaque.Size = UDim2.fromOffset(170, PLAQUE_HEIGHT)
 	plaque.AutomaticSize = Enum.AutomaticSize.X
-	plaque.BackgroundColor3 = COLOR.Brass
 	plaque.Font = Ui.FONT
 	Ui.text(plaque, "Title")
 	plaque.TextWrapped = false
@@ -631,12 +722,12 @@ function Ui.menu(parent: Instance, name: string, title: string): Frame
 	plaque.Text = title
 	plaque.ZIndex = 3
 	plaque.Parent = panel
-	addCorner(plaque, BUTTON_RADIUS)
-	addStroke(plaque, COLOR.BrassDark, BUTTON_BORDER)
-	addShade(plaque, 0.75)
+	addCorner(plaque, UDim.new(0.5, 0))
+	addStroke(plaque, WHITE, BUTTON_BORDER).Transparency = 0.5
+	Ui.fill(plaque, COLOR.Brass)
 	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 14)
-	padding.PaddingRight = UDim.new(0, 14)
+	padding.PaddingLeft = UDim.new(0, 18)
+	padding.PaddingRight = UDim.new(0, 18)
 	padding.Parent = plaque
 	return panel
 end
@@ -664,12 +755,11 @@ function Ui.line(parent: Instance, name: string, y: number, height: number, text
 	return label
 end
 
--- A chunky wood button with a brass rim, text in role `role` (default Body). Place and size it yourself; colour it
--- with `paint`.
+-- A glass button with a light rim, text in role `role` (default Body). Place and size it yourself; colour it with
+-- `paint`.
 function Ui.button(parent: Instance, name: string, text: string?, role: TextRole?): TextButton
 	local button = Instance.new("TextButton")
 	button.Name = name
-	button.BackgroundColor3 = COLOR.WoodLight
 	button.BorderSizePixel = 0
 	button.Font = Ui.FONT
 	Ui.text(button, role or "Body")
@@ -678,8 +768,8 @@ function Ui.button(parent: Instance, name: string, text: string?, role: TextRole
 	button.TextStrokeTransparency = TEXT_OUTLINE
 	button.Text = text or ""
 	addCorner(button, BUTTON_RADIUS)
-	addStroke(button, COLOR.BrassDark, BUTTON_BORDER)
-	addShade(button, 0.78)
+	addRim(button, BUTTON_BORDER)
+	Ui.fill(button)
 	local padding = Instance.new("UIPadding")
 	padding.PaddingLeft = UDim.new(0, 6)
 	padding.PaddingRight = UDim.new(0, 6)
@@ -690,11 +780,10 @@ function Ui.button(parent: Instance, name: string, text: string?, role: TextRole
 	return button
 end
 
--- A menu's Close button: a round X a fingertip across inside the top right corner, clear of the title plaque
+-- A menu's Close button: a round glass X a fingertip across inside the top right corner, clear of the title plaque
 -- (keep the header row, TOUCH tall, free of content on the right).
 function Ui.closeButton(menu: Instance): TextButton
 	local close = Ui.button(menu, "Close", "X", "Title")
-	Ui.paint(close, COLOR.Bad)
 	local corner = close:FindFirstChildOfClass("UICorner") :: UICorner
 	corner.CornerRadius = UDim.new(0.5, 0)
 	close.ZIndex = 4
@@ -726,18 +815,16 @@ function Ui.check(parent: Instance, name: string, text: string, role: TextRole?)
 	local box = Ui.label(button, "Box", "", "Title")
 	box.AnchorPoint = Vector2.new(0, 0.5)
 	box.Size = UDim2.fromOffset(CHECK_BOX, CHECK_BOX)
-	box.BackgroundTransparency = 0
-	box.BackgroundColor3 = COLOR.WoodDark
 	box.TextColor3 = COLOR.Cream
-	addCorner(box, UDim.new(0, 6))
-	addStroke(box, COLOR.Brass, BUTTON_BORDER)
+	addCorner(box, UDim.new(0, 8))
+	addRim(box, BUTTON_BORDER)
 	local padding = button:FindFirstChildOfClass("UIPadding") :: UIPadding
 	padding.PaddingLeft = UDim.new(0, 6 + CHECK_BOX + 2 * Ui.GAP)
 	-- Back over the padding, near the button's left edge.
 	box.Position = UDim2.new(0, -CHECK_BOX - 2 * Ui.GAP + 2, 0.5, 0)
 	local function set(on: boolean)
 		box.Text = if on then "✓" else ""
-		box.BackgroundColor3 = if on then COLOR.Good else COLOR.WoodDark
+		Ui.fill(box, if on then COLOR.Good else COLOR.WoodDark)
 	end
 	set(false)
 	return { button = button, set = set }
@@ -791,9 +878,9 @@ function Ui.placeInRow(object: GuiObject, width: number, column: number, count: 
 	object.Size = UDim2.fromOffset(each, height)
 end
 
--- Colours `button` (default WoodLight); a button that can't be used gets faded text.
+-- Colours `button` as `fill` does (default WoodLight: glass); a button that can't be used gets faded text.
 function Ui.paint(button: GuiButton, color: Color3?, usable: boolean?)
-	button.BackgroundColor3 = color or COLOR.WoodLight
+	Ui.fill(button, color)
 	local faded = if usable == false then OFF_TEXT else 0
 	if button:IsA("TextButton") then
 		button.TextTransparency = faded
@@ -801,11 +888,47 @@ function Ui.paint(button: GuiButton, color: Color3?, usable: boolean?)
 	end
 end
 
--- Rims `button` in bright cream (picked) or back in brass.
+-- Colours `stroke`: a glass rim (white, fading down) for nil or BrassDark, else solid `color`. Use it in place of
+-- setting a rim's Color.
+function Ui.rim(stroke: UIStroke, color: Color3?)
+	local glass = color == nil or color == COLOR.BrassDark
+	local gradient = stroke:FindFirstChild("Rim") :: UIGradient?
+	if not gradient then
+		local made = Instance.new("UIGradient")
+		made.Name = "Rim"
+		made.Rotation = 90
+		made.Transparency = NumberSequence.new(RIM_TOP, RIM_BOTTOM)
+		made.Parent = stroke
+		gradient = made
+	end
+	local shown = gradient :: UIGradient
+	if shown.Enabled ~= glass then
+		shown.Enabled = glass
+	end
+	local wanted = if glass then WHITE else color :: Color3
+	if stroke.Color ~= wanted then
+		stroke.Color = wanted
+	end
+end
+
+-- A glass card inside a panel (a row, a tile's back) with a glass rim; place and size it yourself, colour it with
+-- `fill` and its rim with `rim`.
+function Ui.card(parent: Instance, name: string, radius: number?): (Frame, UIStroke)
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.BorderSizePixel = 0
+	Ui.fill(frame)
+	addCorner(frame, if radius then UDim.new(0, radius) else BUTTON_RADIUS)
+	local stroke = addRim(frame, BUTTON_BORDER)
+	frame.Parent = parent
+	return frame, stroke
+end
+
+-- Rims `button` in solid bright cream (picked) or back in a glass rim.
 function Ui.highlight(button: GuiObject, on: boolean)
 	local stroke = button:FindFirstChildOfClass("UIStroke")
 	if stroke then
-		stroke.Color = if on then COLOR.Cream else COLOR.BrassDark
+		Ui.rim(stroke, if on then COLOR.Cream else nil)
 		stroke.Thickness = if on then BORDER else BUTTON_BORDER
 	end
 end
@@ -851,14 +974,14 @@ function Ui.dot(parent: GuiObject): Frame
 	return dot
 end
 
--- A meter: a dark trough rimmed in brass, its fill (size it by X scale) and a label over both.
+-- A meter: a dark glass trough with a light rim, its fill (size it by X scale) and a label over both.
 function Ui.bar(parent: Instance, name: string): (Frame, Frame, TextLabel)
 	local trough = Instance.new("Frame")
 	trough.Name = name
-	trough.BackgroundColor3 = COLOR.WoodDark
 	trough.BorderSizePixel = 0
+	Ui.fill(trough, COLOR.WoodDark)
 	addCorner(trough, BUTTON_RADIUS)
-	addStroke(trough, COLOR.Brass, BUTTON_BORDER)
+	addRim(trough, BUTTON_BORDER)
 	trough.Parent = parent
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
@@ -986,8 +1109,7 @@ function Ui.tile(parent: Instance, name: string, text: string): Tile
 	badge.AutomaticSize = Enum.AutomaticSize.X
 	badge.TextWrapped = false
 	badge.TextTruncate = Enum.TextTruncate.None
-	badge.BackgroundColor3 = COLOR.Badge
-	badge.BackgroundTransparency = 0
+	Ui.fill(badge, COLOR.Badge)
 	badge.ZIndex = 5
 	badge.Visible = false
 	addCorner(badge, UDim.new(0.5, 0))
@@ -1035,10 +1157,10 @@ local function makeToast(name: string): Toast
 	label.TextSize = Ui.TEXT.Heading
 	label.TextWrapped = false
 	label.TextTruncate = Enum.TextTruncate.None
-	label.BackgroundColor3 = COLOR.Bad
+	Ui.fill(label, COLOR.Bad)
 	label.Visible = false
 	addCorner(label, UDim.new(0.5, 0))
-	local stroke = addStroke(label, COLOR.Brass, BUTTON_BORDER)
+	local stroke = addStroke(label, WHITE, BUTTON_BORDER)
 	local padding = Instance.new("UIPadding")
 	padding.PaddingLeft = UDim.new(0, 18)
 	padding.PaddingRight = UDim.new(0, 18)
@@ -1058,12 +1180,12 @@ local function showToast(toast: Toast, text: string, color: Color3)
 	end
 	table.clear(toast.fades)
 	shown.Text = text
-	shown.BackgroundColor3 = color
+	Ui.fill(shown, color)
 	shown.Visible = true
 	shown.BackgroundTransparency = 0
 	shown.TextTransparency = 0
 	shown.TextStrokeTransparency = TEXT_OUTLINE
-	stroke.Transparency = 0
+	stroke.Transparency = 0.4
 	shown.Rotation = 4
 	TweenService:Create(shown, TweenInfo.new(0.4, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
 	task.delay(TOAST_TIME, function()

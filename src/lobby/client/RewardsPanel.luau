@@ -47,6 +47,7 @@ function RewardsPanel.new(gui: ScreenGui): Panel
 	local claimRemote = Remotes.get("RequestClaimRewards")
 
 	local menu = Ui.menu(gui, "Rewards", "REWARDS")
+	Icons.menuIcon(menu, "Chest")
 	menu.Visible = false
 	menu.Size = UDim2.fromOffset(WIDTH, 0)
 	Ui.belowTop(menu)
@@ -86,7 +87,7 @@ function RewardsPanel.new(gui: ScreenGui): Panel
 	local function claimRow(claim: RewardRules.Claim, index: number): Frame
 		local row = Instance.new("Frame")
 		row.Name = `Claim{claim.id}`
-		row.BackgroundColor3 = COLOR.WoodDark
+		Ui.fill(row, COLOR.WoodDark)
 		row.BorderSizePixel = 0
 		row.Position = UDim2.fromOffset(Ui.PAD, (index - 1) * (ROW + Ui.GAP))
 		row.Size = UDim2.fromOffset(WIDTH - 2 * Ui.PAD, ROW)
@@ -94,7 +95,7 @@ function RewardsPanel.new(gui: ScreenGui): Panel
 		corner.CornerRadius = UDim.new(0, 8)
 		corner.Parent = row
 		local stroke = Instance.new("UIStroke")
-		stroke.Color = COLOR.BrassDark
+		Ui.rim(stroke, COLOR.BrassDark)
 		stroke.Thickness = 2
 		stroke.Parent = row
 		local kind: Icons.Kind = if claim.title then "Medal" elseif claim.cosmetic then "Palette" else "Cog"

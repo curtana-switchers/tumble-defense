@@ -156,7 +156,7 @@ function IconTips.start()
 	panel.Name = "Tip"
 	panel.Size = UDim2.fromOffset(WIDTH, 0)
 	panel.AutomaticSize = Enum.AutomaticSize.Y
-	panel.BackgroundColor3 = COLOR.WoodDark
+	Ui.fill(panel, COLOR.WoodDark)
 	panel.BackgroundTransparency = 0.05
 	panel.BorderSizePixel = 0
 	panel.Parent = gui

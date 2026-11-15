@@ -107,6 +107,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	local buyCosmetic, buyPass = Remotes.get("RequestBuyCosmetic"), Remotes.get("RequestBuyPass")
 
 	local menu = Ui.menu(gui, "Shop", "SHOP")
+	Icons.menuIcon(menu, "Shop")
 	menu.Visible = false
 	Ui.belowTop(menu)
 	Ui.scaled(menu)
@@ -368,7 +369,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		local name, text = Products.describe(key)
 		local row = Instance.new("Frame")
 		row.Name = key
-		row.BackgroundColor3 = COLOR.WoodDark
+		Ui.fill(row, COLOR.WoodDark)
 		row.BorderSizePixel = 0
 		row.Position = UDim2.fromOffset(Ui.PAD, top)
 		row.Size = UDim2.fromOffset(WIDTH - 2 * Ui.PAD, PASS_ROW)
@@ -437,7 +438,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		local name = Products.describe(key)
 		local card = Instance.new("Frame")
 		card.Name = key
-		card.BackgroundColor3 = COLOR.WoodDark
+		Ui.fill(card, COLOR.WoodDark)
 		card.BorderSizePixel = 0
 		card.Position = UDim2.fromOffset(Ui.PAD + (index - 1) * (crateEach + Ui.GAP), STOCK_ROW + Ui.GAP)
 		card.Size = UDim2.fromOffset(crateEach, CRATE_ROW)

@@ -453,7 +453,7 @@ local function exitSide(f: CFrame)
 	-- Its sign between the cabin's roof and the yard sign (3 tall, centred 3 under the hub ceiling).
 	local over = (Elevator.HEIGHT + HUB_HEIGHT - 4.5) / 2
 	sign("ExitSign", f * CFrame.new(0, over, HUB - 0.3), Vector2.new(12, 3), "BACK TO THE LOBBY", Ui.COLOR.Cream)
-	sign("YardSign", f * CFrame.new(0, HUB_HEIGHT - 3, HUB - 0.3), Vector2.new(14, 3), "PRACTICE YARD", Ui.COLOR.Brass)
+	sign("YardSign", f * CFrame.new(0, HUB_HEIGHT - 3, HUB - 0.3), Vector2.new(14, 3), "PRACTICE YARD", Ui.WORLD.Brass)
 end
 
 -- The hub: its floor (a grid only for the dummies' walk cells; NoBuild over it), corner pillars, ceiling, lights,

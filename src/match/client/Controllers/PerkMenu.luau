@@ -130,7 +130,7 @@ PerkMenu.KIND_COLOR = KIND_COLOR
 local function makeCard(panel: Frame, index: number): CardView
 	local button = Ui.button(panel, `Card{index}`)
 	button.Text = ""
-	button.BackgroundColor3 = COLOR.Wood
+	Ui.fill(button, COLOR.Wood)
 	button.ClipsDescendants = true
 	local padding = button:FindFirstChildOfClass("UIPadding")
 	if padding then
@@ -150,7 +150,7 @@ local function makeCard(panel: Frame, index: number): CardView
 	slot.TextXAlignment = Enum.TextXAlignment.Right
 	local art = Instance.new("Frame")
 	art.Name = "Art"
-	art.BackgroundColor3 = COLOR.WoodLight
+	Ui.fill(art, COLOR.WoodLight)
 	art.Parent = button
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 8)
@@ -339,6 +339,7 @@ function PerkMenu.start()
 	local gui = Ui.screen("PerkMenu", 8)
 	gui.Enabled = false
 	local panel = Ui.menu(gui, "Perks", "Pick a perk")
+	Icons.menuIcon(panel, "Boon")
 	Ui.scaled(panel)
 	local title = Ui.line(panel, "Round", TITLE_Y, TITLE_HEIGHT, nil, "Heading")
 	title.TextColor3 = COLOR.Coin
@@ -728,7 +729,7 @@ function PerkMenu.start()
 			local rim = isMarked or isChosen
 			local anyRim = marked ~= nil or chosen ~= nil
 			Ui.highlight(view.button, rim)
-			view.button.BackgroundColor3 = if rim then COLOR.WoodLight else CARD_COLOR[stats.kind]
+			Ui.fill(view.button, if rim then COLOR.WoodLight else CARD_COLOR[stats.kind])
 			view.button.BackgroundTransparency = if anyRim and not rim then 0.5 else 0
 		end
 		waiting.Visible = not hasCards

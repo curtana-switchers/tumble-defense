@@ -86,6 +86,7 @@ function PracticeMenu.start()
 
 	local gui = Ui.screen(MENU, 20)
 	local menu = Ui.menu(gui, MENU, "MY LANE")
+	Icons.menuIcon(menu, "Map")
 	menu.Visible = false
 	menu.Size = UDim2.fromOffset(WIDTH, HEIGHT)
 	Ui.belowTop(menu)

@@ -11,6 +11,7 @@ local LeaderboardRules = require(ReplicatedStorage.Shared.LeaderboardRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local StatsPanel = require(ReplicatedStorage.Shared.StatsPanel)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local COLOR = Ui.COLOR
@@ -40,6 +41,7 @@ function StatsMenu.new(gui: ScreenGui): Menu
 	local remote = Remotes.get("RequestLifetimeStats")
 
 	local menu = Ui.menu(gui, "Stats", "STATS")
+	Icons.menuIcon(menu, "Chart")
 	menu.Visible = false
 	Ui.belowTop(menu)
 	Ui.scaled(menu)

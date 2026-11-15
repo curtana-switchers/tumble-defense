@@ -175,7 +175,23 @@ type Shape = {
 	turn: number?,
 }
 
-local COLOR = Ui.COLOR
+-- The UI's colours, with the old look's wood, brass and grey the drawings were approved in (Ui.WORLD).
+local COLOR = table.clone(Ui.COLOR)
+for name, color in Ui.WORLD do
+	(COLOR :: any)[name] = color
+end
+table.freeze(COLOR)
+-- A badge's glow: its rings' sizes (in badge widths), see-through-ness, and its disc's.
+local GLOW_SIZES = { 1.7, 1.4, 1.15 }
+local GLOW_GLASS = { 0.93, 0.86, 0.76 }
+local DISC = Color3.fromRGB(20, 18, 24)
+local DISC_GLASS = 0.15
+local RING = 2.5
+-- A menu's title icon, in panel pixels, and the room its title's text keeps on the left for it.
+local MENU_ICON = 46
+local MENU_ICON_ROOM = 34
+-- How far in from the pill's left end the icon's middle sits (the rest spills out past it).
+local MENU_ICON_IN = 8
 -- Outline width, in icon widths.
 local OUTLINE = 0.07
 local STEEL = Color3.fromRGB(200, 206, 214)
@@ -1595,6 +1611,69 @@ function Icons.make(parent: Instance, kind: Kind, size: number): Frame
 	Icons.paint(icon, kind)
 	icon.Parent = parent
 	return icon
+end
+
+-- Icon `kind` on a dark glass disc `size` pixels across, ringed in `tint` (default the gold accent) with a soft
+-- glow of it behind; place it yourself (its AnchorPoint is its middle). Let it spill past its card's edge.
+function Icons.badge(parent: Instance, kind: Kind, size: number, tint: Color3?): Frame
+	local color = tint or Ui.COLOR.Accent
+	local badge = Instance.new("Frame")
+	badge.Name = `{kind}Badge`
+	badge.AnchorPoint = Vector2.new(0.5, 0.5)
+	badge.Size = UDim2.fromOffset(size, size)
+	badge.BackgroundTransparency = 1
+	for i, across in GLOW_SIZES do
+		local ring = Instance.new("Frame")
+		ring.Name = "Glow"
+		ring.AnchorPoint = Vector2.new(0.5, 0.5)
+		ring.Position = UDim2.fromScale(0.5, 0.5)
+		ring.Size = UDim2.fromScale(across, across)
+		ring.BackgroundColor3 = color
+		ring.BackgroundTransparency = GLOW_GLASS[i]
+		ring.BorderSizePixel = 0
+		ring.ZIndex = 1
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = ring
+		ring.Parent = badge
+	end
+	local disc = Instance.new("Frame")
+	disc.Name = "Disc"
+	disc.Size = UDim2.fromScale(1, 1)
+	disc.BackgroundColor3 = DISC
+	disc.BackgroundTransparency = DISC_GLASS
+	disc.BorderSizePixel = 0
+	disc.ZIndex = 2
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = disc
+	local ring = Instance.new("UIStroke")
+	ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	ring.Thickness = RING
+	ring.Color = Color3.new(1, 1, 1)
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation = 90
+	gradient.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.45), color)
+	gradient.Parent = ring
+	ring.Parent = disc
+	disc.Parent = badge
+	-- A little high in its disc: the drawings sit low in their squares.
+	local icon = Icons.make(disc, kind, size * 0.98)
+	icon.Position = UDim2.new(0.5, 0, 0.5, -size * 0.06)
+	badge.Parent = parent
+	return badge
+end
+
+-- Puts icon `kind` on the left end of menu `menu`'s title pill (Ui.menu), spilling past it.
+function Icons.menuIcon(menu: Frame, kind: Kind)
+	local title = menu:FindFirstChild("Title") :: TextLabel
+	local padding = title:FindFirstChildOfClass("UIPadding")
+	if padding then
+		padding.PaddingLeft = UDim.new(0, MENU_ICON_ROOM)
+	end
+	local badge = Icons.badge(title, kind, MENU_ICON)
+	-- Back over the padding, centred on the pill's left end.
+	badge.Position = UDim2.new(0, -MENU_ICON_ROOM + MENU_ICON_IN, 0.5, 0)
 end
 
 -- An icon and a label in role `role` side by side, as wide as they need; place `frame` yourself (it's one line

@@ -38,6 +38,7 @@ function AchievementMenu.new(gui: ScreenGui): Menu
 	local request = Remotes.get("RequestEquipTitle")
 
 	local menu = Ui.menu(gui, "Achievements", "ACHIEVEMENTS")
+	Icons.menuIcon(menu, "Medal")
 	menu.Visible = false
 	Ui.belowTop(menu)
 	Ui.scaled(menu)
@@ -90,13 +91,13 @@ function AchievementMenu.new(gui: ScreenGui): Menu
 	for _, track in Config.ACHIEVEMENT_TRACKS do
 		local frame = Instance.new("Frame")
 		frame.Name = track.id
-		frame.BackgroundColor3 = COLOR.WoodLight
+		Ui.fill(frame, COLOR.WoodLight)
 		frame.BorderSizePixel = 0
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(0, 8)
 		corner.Parent = frame
 		local stroke = Instance.new("UIStroke")
-		stroke.Color = COLOR.BrassDark
+		Ui.rim(stroke, COLOR.BrassDark)
 		stroke.Thickness = 2
 		stroke.Parent = frame
 		local name = Ui.label(frame, "Name", "", "Body")
@@ -131,7 +132,7 @@ function AchievementMenu.new(gui: ScreenGui): Menu
 			round.CornerRadius = UDim.new(0.5, 0)
 			round.Parent = pip
 			local edge = Instance.new("UIStroke")
-			edge.Color = COLOR.BrassDark
+			Ui.rim(edge, COLOR.BrassDark)
 			edge.Thickness = 1.5
 			edge.Parent = pip
 			pip.Parent = frame
@@ -177,10 +178,10 @@ function AchievementMenu.new(gui: ScreenGui): Menu
 			row.text.Text = achievement.text
 			row.reward.set(AchievementRules.tags(achievement) :: any)
 			for i, pip in row.pips do
-				pip.BackgroundColor3 = if i <= tiersEarned then COLOR.Coin else COLOR.WoodDark
+				Ui.fill(pip, if i <= tiersEarned then COLOR.Coin else COLOR.WoodDark)
 			end
-			row.frame.BackgroundColor3 = if done then COLOR.Good else COLOR.WoodLight
-			row.stroke.Color = if done then COLOR.Brass else COLOR.BrassDark
+			Ui.fill(row.frame, if done then COLOR.Good else COLOR.WoodLight)
+			Ui.rim(row.stroke, if done then COLOR.Brass else COLOR.BrassDark)
 			row.fill.Size = UDim2.fromScale(reached / goal, 1)
 			row.fill.BackgroundColor3 = if done then COLOR.Coin else COLOR.Build
 			row.bar.Text = if done then "Earned ✓" else `{reached}/{goal}`

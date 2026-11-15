@@ -19,6 +19,7 @@ local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local StatsPanel = require(ReplicatedStorage.Shared.StatsPanel)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local ATTR = MatchRules.ATTR
@@ -74,6 +75,7 @@ function StatsView.start()
 	local gui = Ui.screen("StatsView", 11)
 	gui.Enabled = false
 	local panel = Ui.menu(gui, "Stats", "Match stats")
+	Icons.menuIcon(panel, "Chart")
 	Ui.scaled(panel)
 	-- The body fills it at any size.
 	Ui.fullScreen(panel, function() end, LoadoutMenu.SIZE)

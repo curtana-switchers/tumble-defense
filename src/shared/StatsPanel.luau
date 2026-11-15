@@ -82,7 +82,7 @@ local function makeTeamRow(parent: Instance, order: number, role: Ui.TextRole): 
 	frame.Name = `Row{order}`
 	frame.LayoutOrder = order
 	frame.Size = UDim2.new(1, 0, 0, ROW_HEIGHT)
-	frame.BackgroundColor3 = COLOR.WoodLight
+	Ui.fill(frame, COLOR.WoodLight)
 	frame.BackgroundTransparency = 1
 	frame.BorderSizePixel = 0
 	local corner = Instance.new("UICorner")
@@ -133,7 +133,7 @@ local function makeFormRow(parent: Instance, form: string): FormRow
 	frame.Name = form
 	frame.Size = UDim2.new(1, -10, 0, FORM_HEIGHT)
 	frame.AutomaticSize = Enum.AutomaticSize.Y
-	frame.BackgroundColor3 = COLOR.WoodLight
+	Ui.fill(frame, COLOR.WoodLight)
 	frame.BackgroundTransparency = 0.2
 	frame.BorderSizePixel = 0
 	local corner = Instance.new("UICorner")
@@ -155,7 +155,7 @@ local function makeFormRow(parent: Instance, form: string): FormRow
 	bar.Name = "Bar"
 	bar.Position = UDim2.fromOffset(x, 29)
 	bar.Size = UDim2.new(1, -x - 70, 0, BAR_HEIGHT)
-	bar.BackgroundColor3 = COLOR.WoodDark
+	Ui.fill(bar, COLOR.WoodDark)
 	bar.BorderSizePixel = 0
 	bar.ClipsDescendants = true
 	local barCorner = Instance.new("UICorner")
@@ -283,7 +283,7 @@ function StatsPanel.new(parent: Instance): Panel
 	local teamRows: { TeamRow } = {}
 	local totalRow = makeTeamRow(tableFrame, 100, "Body")
 	totalRow.frame.BackgroundTransparency = 0.5
-	totalRow.frame.BackgroundColor3 = COLOR.WoodDark
+	Ui.fill(totalRow.frame, COLOR.WoodDark)
 	totalRow.name.TextColor3 = COLOR.Coin
 	totalRow.frame.Visible = false
 

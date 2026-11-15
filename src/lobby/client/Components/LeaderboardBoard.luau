@@ -94,7 +94,7 @@ return function(marker: Instance): () -> ()
 	-- the floor, and the trim covers the posts' tops, wider and deeper than both so no faces meet in a plane.
 	local model = Instance.new("Model")
 	model.Name = "LeaderboardBoardModel"
-	local face = part(model, "Board", size, origin, COLOR.WoodLight, Enum.Material.Wood)
+	local face = part(model, "Board", size, origin, Ui.WORLD.WoodLight, Enum.Material.Wood)
 	local postHeight = size.Y + LIFT + TRIM / 2
 	for _, side in { -1, 1 } do
 		local x = side * (size.X / 2 + POST / 2)
@@ -104,7 +104,7 @@ return function(marker: Instance): () -> ()
 			"Post",
 			Vector3.new(POST, postHeight, size.Z + 0.2),
 			origin * CFrame.new(x, y, 0),
-			COLOR.Wood,
+			Ui.WORLD.Wood,
 			Enum.Material.Wood
 		)
 	end
@@ -113,7 +113,7 @@ return function(marker: Instance): () -> ()
 		"Trim",
 		Vector3.new(size.X + 2 * POST + 0.4, TRIM, size.Z + 0.4),
 		origin * CFrame.new(0, size.Y / 2 + TRIM / 2, 0),
-		COLOR.Brass,
+		Ui.WORLD.Brass,
 		Enum.Material.Metal
 	)
 	model.Parent = marker
@@ -199,7 +199,7 @@ return function(marker: Instance): () -> ()
 		local frame = Instance.new("Frame")
 		frame.Name = name
 		frame.Size = UDim2.fromOffset(rowWidth, ROW_HEIGHT - 2)
-		frame.BackgroundColor3 = COLOR.WoodDark
+		Ui.fill(frame, COLOR.WoodDark)
 		frame.BorderSizePixel = 0
 		frame.Parent = gui
 		local rank = Ui.label(frame, "Rank", "", "Small")
@@ -226,7 +226,7 @@ return function(marker: Instance): () -> ()
 	end
 	-- Your best, under the list when you're not in it.
 	local pinned = makeRow("Pinned")
-	pinned.frame.BackgroundColor3 = COLOR.Brass
+	Ui.fill(pinned.frame, COLOR.Brass)
 	pinned.frame.BackgroundTransparency = 0.6
 	local empty = Ui.label(gui, "Empty", "", "Body")
 	empty.Size = UDim2.fromOffset(width, 40)

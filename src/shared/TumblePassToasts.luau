@@ -41,12 +41,12 @@ function TumblePassToasts.start()
 		if loaded and tier > known then
 			local paid = player:GetAttribute(Products.passAttr(TumblePassRules.KEY)) == true
 			for reached = known + 1, math.min(tier, known + MAX_TOASTS) do
-				AchievementToasts.push(TumblePassToasts.text(reached, paid), Ui.COLOR.BrassDark, "PassTier")
+				AchievementToasts.push(TumblePassToasts.text(reached, paid), Ui.COLOR.Brass, "PassTier")
 			end
 			if tier > known + MAX_TOASTS then
 				AchievementToasts.push(
 					`Pass tiers {known + MAX_TOASTS + 1}-{tier} reached! See the Pass menu`,
-					Ui.COLOR.BrassDark,
+					Ui.COLOR.Brass,
 					"PassTier"
 				)
 			end

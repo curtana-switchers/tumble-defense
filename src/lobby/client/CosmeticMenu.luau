@@ -69,7 +69,7 @@ function CosmeticMenu.card(parent: Instance, name: string, cosmetic: Types.Cosme
 	button.Name = name
 	button.Text = ""
 	button.AutoButtonColor = true
-	button.BackgroundColor3 = COLOR.WoodDark
+	Ui.fill(button, COLOR.WoodDark)
 	button.BorderSizePixel = 0
 	button.ClipsDescendants = true
 	corner(button, UDim.new(0.16, 0))
@@ -128,7 +128,7 @@ function CosmeticMenu.card(parent: Instance, name: string, cosmetic: Types.Cosme
 	mark.Size = UDim2.fromOffset(BADGE, BADGE)
 	mark.AutomaticSize = Enum.AutomaticSize.X
 	mark.TextWrapped = false
-	mark.BackgroundColor3 = COLOR.WoodDark
+	Ui.fill(mark, COLOR.WoodDark)
 	mark.BackgroundTransparency = 0.1
 	mark.ZIndex = 5
 	corner(mark, UDim.new(0, 5))
@@ -177,6 +177,7 @@ function CosmeticMenu.new(gui: ScreenGui): Menu
 	local request = Remotes.get("RequestEquipCosmetic")
 
 	local menu = Ui.menu(gui, "Cosmetics", "COSMETICS")
+	Icons.menuIcon(menu, "Palette")
 	menu.Visible = false
 	Ui.belowTop(menu)
 	Ui.scaled(menu)

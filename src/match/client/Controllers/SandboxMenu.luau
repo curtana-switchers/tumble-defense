@@ -384,7 +384,7 @@ function SandboxMenu.start()
 		local card = Instance.new("Frame")
 		card.Name = id
 		card.Size = UDim2.fromOffset(BOSS_CARD.X, BOSS_CARD.Y)
-		card.BackgroundColor3 = COLOR.WoodLight
+		Ui.fill(card, COLOR.WoodLight)
 		card.BackgroundTransparency = 0.3
 		card.BorderSizePixel = 0
 		local corner = Instance.new("UICorner")
