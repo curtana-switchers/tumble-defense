@@ -1,8 +1,9 @@
 --!strict
 -- The tutorial match's guidance kit (TutorialRules, TutorialService; storyboard: docs/tutorial-storyboard.md), no
 -- text. Only in the tutorial match (TutorialRules.MATCH_ATTR). Phones first: sized in panel pixels x Ui.scale().
--- - Skip (⏭) in the top right bar on every step: one tap turns it into a confirm (✓, its bar running down
---   Config.TUTORIAL_MATCH.skipConfirm seconds), a second tap leaves the tutorial (RequestTutorial "Skip").
+-- - Skip Tutorial, a wide button under the top right bar on every step (user 2026-11-14: text is fine here): one
+--   tap turns it into a confirm (red, its bar running down Config.TUTORIAL_MATCH.skipConfirm seconds), a second
+--   tap leaves the tutorial (RequestTutorial "Skip").
 -- - World arrow: a gold arrow bobs over the step's target (its tile, else its cue's map spot, else the first part
 --   tagged its cue's `arrow` in the arena); while the target is off screen an arrow on the screen's edge points the way.
 -- - The valid tiles: a gold glow on the step's tile (ATTR.TileAt, its form's size) or on each cell of its line
@@ -46,8 +47,11 @@ local Ui = require(ReplicatedStorage.Shared.Ui)
 local ATTR = TutorialRules.ATTR
 local COLOR = Ui.COLOR
 local TUTORIAL = Config.TUTORIAL_MATCH
--- Left of the top right bar's other buttons.
-local SKIP_ORDER = -10
+-- Skip Tutorial: its width in panel pixels, its texts (folded, confirming) and its screen's DisplayOrder (the top
+-- right bar's).
+local SKIP_WIDTH = 150
+local SKIP_TEXT, SKIP_CONFIRM_TEXT = "Skip Tutorial", "Tap to skip"
+local SKIP_DISPLAY = 6
 -- Seconds after the first Skip tap before a second one confirms (a double tap isn't a confirm).
 local SKIP_GAP = 0.4
 -- Seconds between repeats of the away state to the server.
@@ -246,11 +250,16 @@ function TutorialGuide.start()
 		touch = touchOnly
 	end)
 
-	-- Skip, in the top right bar.
-	local skip = Ui.button(Ui.topRight(), "TutorialSkip", "⏭", "Heading")
-	skip.Size = UDim2.fromOffset(Ui.TOUCH, Ui.TOUCH)
-	skip.LayoutOrder = SKIP_ORDER
+	-- Skip Tutorial, under the top right bar (in it, a button this wide would leave the top bar no room on a small
+	-- phone).
+	local skipGui = Ui.screen("TutorialSkip", SKIP_DISPLAY)
+	local skip = Ui.button(skipGui, "TutorialSkip", SKIP_TEXT, "Body")
+	skip.AnchorPoint = Vector2.new(1, 0)
+	skip.Size = UDim2.fromOffset(SKIP_WIDTH, Ui.TOUCH)
+	skip.Visible = false
 	Ui.paint(skip, COLOR.Grey)
+	Ui.scaled(skip)
+	skipGui.Parent = playerGui
 	local bar = Instance.new("Frame")
 	bar.Name = "Confirm"
 	bar.AnchorPoint = Vector2.new(0, 1)
@@ -737,6 +746,8 @@ function TutorialGuide.start()
 		end
 		current = step
 		skip.Visible = player:GetAttribute(ATTR.Step) ~= nil
+		-- Right-edge panels (shop preview, offer card) and TESTING go below it.
+		Ui.setUnderTopRight("Skip", if skip.Visible then Ui.TOUCH + Ui.GAP else 0)
 		-- The tile glows and the arrow points at it; else at the cue's marker.
 		local tileAt = player:GetAttribute(ATTR.TileAt)
 		local height = 0
@@ -1232,7 +1243,8 @@ function TutorialGuide.start()
 		-- The Skip confirm.
 		local left = confirmUntil - clock
 		local confirming = left > 0
-		skip.Text = if confirming then "✓" else "⏭"
+		skip.Text = if confirming then SKIP_CONFIRM_TEXT else SKIP_TEXT
+		skip.Position = UDim2.new(1, -Ui.MARGIN, 0, Ui.underTopRightAt("Skip"))
 		Ui.paint(skip, if confirming then COLOR.Bad else COLOR.Grey)
 		skip.TextTransparency = if loaded() then 0 else 0.6
 		bar.Visible = confirming

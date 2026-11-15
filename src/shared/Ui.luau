@@ -875,10 +875,24 @@ function Ui.topRight(): Frame
 	return bar
 end
 
--- Panel pixels taken right under the top right bar by a button there (the Testing Range's TESTING).
-local underTopRight = 0
-function Ui.setUnderTopRight(height: number)
-	underTopRight = height
+-- Panel pixels taken right under the top right bar by buttons there, stacked top down in UNDER_ORDER: the
+-- tutorial's Skip Tutorial, the Testing Range's TESTING.
+local UNDER_ORDER = { "Skip", "Sandbox" }
+local under: { [string]: number } = {}
+function Ui.setUnderTopRight(key: string, height: number)
+	under[key] = height
+end
+
+-- Panel pixels under the top right bar taken above `key`'s spot (by everything there when nil).
+local function underAbove(key: string?): number
+	local total = 0
+	for _, name in UNDER_ORDER do
+		if name == key then
+			break
+		end
+		total += under[name] or 0
+	end
+	return total
 end
 
 -- How far down from the safe area's top the top right bar reaches, in screen pixels (panels on the right edge
@@ -887,8 +901,13 @@ end
 function Ui.topRightBottom(barOnly: boolean?): number
 	return Ui.MARGIN
 		- topRightLift
-		+ (Ui.TOUCH + (if barOnly then 0 else underTopRight) + BUTTON_BORDER + BORDER) * scale
+		+ (Ui.TOUCH + (if barOnly then 0 else underAbove(nil)) + BUTTON_BORDER + BORDER) * scale
 		+ Ui.MARGIN
+end
+
+-- Where button `key` (UNDER_ORDER) goes under the top right bar: its top, in screen pixels from the safe area's top.
+function Ui.underTopRightAt(key: string): number
+	return Ui.topRightBottom(true) + underAbove(key) * scale
 end
 
 export type Tile = {

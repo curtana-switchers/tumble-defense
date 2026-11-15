@@ -688,7 +688,7 @@ function SandboxMenu.start()
 	Ui.paint(button, COLOR.Blue)
 	Ui.scaled(button)
 	local function place()
-		button.Position = UDim2.new(1, -Ui.MARGIN, 0, Ui.topRightBottom(true))
+		button.Position = UDim2.new(1, -Ui.MARGIN, 0, Ui.underTopRightAt("Sandbox"))
 	end
 	place()
 	Ui.onScale(place)
@@ -706,7 +706,11 @@ function SandboxMenu.start()
 			and (phase == "Build" or phase == "Combat")
 		button.Visible = shown
 		-- Right-edge panels (shop preview, offer card) go below it.
-		Ui.setUnderTopRight(if shown then Ui.TOUCH + Ui.GAP else 0)
+		Ui.setUnderTopRight("Sandbox", if shown then Ui.TOUCH + Ui.GAP else 0)
+		if shown then
+			-- Under Skip Tutorial when it shows too.
+			place()
+		end
 		if not shown then
 			setOpen(false)
 		end
