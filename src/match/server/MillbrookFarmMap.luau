@@ -1,26 +1,31 @@
 --!strict
 -- Millbrook Farm (DESIGN: Maps), the first easy map, built in code when the match server starts (layout drafted by
--- Claude, approved by the user 2026-11-12). One lane in an S across a sunny farm: in at the west gate, east along the
--- Orchard Road; south through the roofed Barn (the shorter way) or round it by the Barnyard path, so a Barricade in
--- the Barn sends the lane round; west over the Creek bridge, a pit on both sides; up the Hill ramp and east to the
--- Core beside the Windmill. Checkpoints at the Farm gate (where the two ways meet) and the Hill gate.
--- The Lookout over the Creek road is for players only: steps up from the road's east end, a stile from the Core yard.
+-- Claude, approved by the user 2026-11-12; reworked 2026-11-16, M9: roomier yard, Windmill and Lookout, lanes 4
+-- wide for 2x2 footprints, road walls 3 cells high). One lane in an S across a sunny farm: in at the west gate, east
+-- along the Orchard Road; south through the roofed Barn (the shorter way) or round it by the Barnyard path, so a
+-- Barricade in the Barn sends the lane round; west over the Creek bridge, a pit on both sides; up the Hill ramp and
+-- east to the Core beside the Windmill. Checkpoints at the Farm gate (where the two ways meet) and the Hill gate.
+-- The Lookout, a terrace between the Creek road and the Hill road, is for players only: it overlooks both roads and
+-- the Core yard, with steps up from the Creek road's east end and stairs from the Core yard.
 -- Players spawn inside the Windmill.
--- x -64..64, z -56..56 (z +north). Layout: MapPlan, read the rows below as a top-down picture.
+-- x -72..72, z -60..60 (z +north). Layout: MapPlan, read the rows below as a top-down picture.
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local MapKit = require(script.Parent.MapKit)
 local MapPlan = require(script.Parent.MapPlan)
 
 local ID = "MillbrookFarm"
-local WEST, NORTH = -64, 56
-local RAISE = 8 -- the Hill's and the Lookout's floors
-local PALISADE = 16
-local LOW_WALL = 8
-local HOUSE = 14
+local WEST, NORTH = -72, 60
+local RAISE = 4 -- the Hill road's and the Core yard's floors
+local LOOKOUT = 12 -- the Lookout's floor: 2 cells over the Hill road, 3 over the Creek road
+-- Over the Lookout by more than a jump (7.2), with its 1-stud cap.
+local PALISADE = 20
+-- 3 cells: a wall trap on its upper rows clears a floor trap at its foot (BuildRules.hitsBody).
+local LOW_WALL = 12
+local HOUSE = 18
 local BARN_WALL = 14
 local BARN_ROOF = 12 -- underside of the Barn's ceiling
-local MILL = RAISE + 12
-local CORE_X, CORE_Z = 20, -32
+local MILL = RAISE + 16
+local CORE_X, CORE_Z = 20, -36
 
 local look = MapKit.look
 local LOGS = look("7A5A3C", Enum.Material.Wood)
@@ -44,7 +49,6 @@ local MILL_STONE = look("C2B8A4", Enum.Material.Cobblestone)
 local MILL_WOOD = look("9C7448", Enum.Material.WoodPlanks)
 local MILL_FLOOR = look("A08458", Enum.Material.WoodPlanks)
 local SAIL = look("F4EFE4", Enum.Material.Fabric)
-local HEDGES = look("3D6B2C", Enum.Material.LeafyGrass)
 local LEAVES = look("4F8F38", Enum.Material.Grass)
 local BARK = look("6B4A2F", Enum.Material.Wood)
 local APPLE = look("D93A2E", Enum.Material.SmoothPlastic)
@@ -71,61 +75,63 @@ local KEYS: { [string]: MapPlan.Key } = {
 	F = { kind = "Solid", top = HOUSE, look = PLASTER },
 	B = { kind = "Solid", top = BARN_WALL, look = BARN_RED },
 	M = { kind = "Solid", top = MILL, look = MILL_STONE },
-	h = { kind = "Solid", top = RAISE + 4, look = HEDGES },
-	-- The sunflower field's soil: over a stud above the Hill, so enemies keep off it.
+	-- The sunflower field's soil: over a stud above the Hill road, so enemies keep off it.
 	v = { kind = "Solid", top = RAISE + 1.2, look = SOIL },
 	w = { kind = "Solid", top = -0.6, look = WATER },
-	g = { kind = "Floor", top = 0, look = GRASS },
 	d = { kind = "Floor", top = 0, look = ROAD },
 	b = { kind = "Floor", top = 0, look = BARN_FLOOR },
 	y = { kind = "Floor", top = 0, look = STRAW },
 	["="] = { kind = "Floor", top = 0, look = PLANKS },
-	-- The Lookout: a floor (it takes traps and towers) enemies can't reach, the hedge and stile closing it off.
-	P = { kind = "Floor", top = RAISE, look = GRASS, cap = FIELDSTONE },
+	-- The Lookout: a floor (it takes traps and towers) enemies can't reach, its steps and stairs on Plain cells.
+	P = { kind = "Floor", top = LOOKOUT, look = GRASS, cap = FIELDSTONE },
 	H = { kind = "Floor", top = RAISE, look = ROAD, cap = FIELDSTONE },
 	Y = { kind = "Floor", top = RAISE, look = GRASS, cap = FIELDSTONE },
+	-- Plain: the Orchard Road's verge, the farm's yards, the Lookout's steps (q) and stairs (s), the Windmill (n).
 	q = { kind = "Plain", top = 0, look = GRASS },
+	s = { kind = "Plain", top = RAISE, look = FIELDSTONE },
 	n = { kind = "Plain", top = RAISE, look = MILL_FLOOR },
 	o = { kind = "Pit", top = 0 },
 	r = { kind = "Ramp", top = 0, look = ROAD },
 }
 
 -- col 0         1         2         3
---     01234567890123456789012345678901
+--     012345678901234567890123456789012345
 local ROWS = {
-	"################################", -- 0
-	"#gggggggggggggggggggggddddddddd#", -- 1
-	"#dddddddddddddddddddddddddddddd#", -- 2
-	"#dddddddddddddddddddddddddddddd#", -- 3
-	"#dddddddddddddddddddddddddddddd#", -- 4
-	"#dddddddddddddddddddddddddddddd#", -- 5
-	"#LLLLLLLLLLLLLLLLLLLLLBbbbbByyy#", -- 6
-	"#qFFFFFFqqooowwwwwqqqqBbbbbByyy#", -- 7
-	"#qFFFFFFqqooowwwwwqqqqBbbbbByyy#", -- 8
-	"#qFFFFFFqqooowwwwwqqqqBbbbbByyy#", -- 9
-	"#qFFFFFFqqooowwwwwqqqqBbbbbByyy#", -- 10
-	"#LLLLLLLLLoooLLLLLLLLLBbbbbByyy#", -- 11
-	"#ddddddddd===dddddddddddddddddd#", -- 12
-	"#ddddddddd===dddddddddddddddddd#", -- 13
-	"#ddddddddd===dddddddddddddddddd#", -- 14
-	"#ddddddddd===dddddddddddddddddd#", -- 15
-	"#rrrrLPPPPoooPPPPPPPPPPPPPPPqqq#", -- 16
-	"#rrrrLPPPPoooPPPPPPPPPPPPPPPqqq#", -- 17
-	"#rrrrLPPPPPPPPPPPPPPPPPPPPPPqqq#", -- 18
-	"#rrrrLhhhhhhhhhhhhPPhhhhhhhhhhh#", -- 19
-	"#HHHHHHHHHHHHHHHHYYYYYYYYMMMMMh#", -- 20
-	"#HHHHHHHHHHHHHHHHYYYYYYYYnnnnMh#", -- 21
-	"#HHHHHHHHHHHHHHHHYYYYYYYYnnnnMh#", -- 22
-	"#HHHHHHHHHHHHHHHHYYYYYYYYMMMMMh#", -- 23
-	"#vvvvvvvvvvvvvvvvYYYYYYYYhhhhhh#", -- 24
-	"#vvvvvvvvvvvvvvvvYYYYYYYYhhhhhh#", -- 25
-	"#vvvvvvvvvvvvvvvvYYYYYYYYhhhhhh#", -- 26
-	"################################", -- 27
+	"####################################", -- 0
+	"#qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq#", -- 1
+	"#dddddddddddddddddddddddddddddddddd#", -- 2
+	"#dddddddddddddddddddddddddddddddddd#", -- 3
+	"#dddddddddddddddddddddddddddddddddd#", -- 4
+	"#dddddddddddddddddddddddddddddddddd#", -- 5
+	"#LLLLLLLLLLLLLLLLLLLLLLLLBbbbbByyyy#", -- 6
+	"#qFFFFFFFqqooowwwwwwqqqqqBbbbbByyyy#", -- 7
+	"#qFFFFFFFqqooowwwwwwqqqqqBbbbbByyyy#", -- 8
+	"#qFFFFFFFqqooowwwwwwqqqqqBbbbbByyyy#", -- 9
+	"#qFFFFFFFqqooowwwwwwqqqqqBbbbbByyyy#", -- 10
+	"#LLLLLLLLLLoooLLLLLLLLLLLBbbbbByyyy#", -- 11
+	"#dddddddddd===ddddddddddddddddddddd#", -- 12
+	"#dddddddddd===ddddddddddddddddddddd#", -- 13
+	"#dddddddddd===ddddddddddddddddddddd#", -- 14
+	"#dddddddddd===ddddddddddddddddddddd#", -- 15
+	"#rrrrPPPPPPoooPPPPPPPPPPPPPPPPPPqqq#", -- 16
+	"#rrrrPPPPPPoooPPPPPPPPPPPPPPPPPPqqq#", -- 17
+	"#rrrrPPPPPPPPPPPPPPPPPPPPssPPPPPqqq#", -- 18
+	"#rrrrPPPPPPPPPPPPPPPPPPPPssPPPPPqqq#", -- 19
+	"#rrrrPPPPPPPPPPPPPPPPPPPPssPPPPPPPP#", -- 20
+	"#HHHHHHHHHHHHHHHHHYYYYYYYYYYYMMMMMM#", -- 21
+	"#HHHHHHHHHHHHHHHHHYYYYYYYYYYYMnnnnM#", -- 22
+	"#HHHHHHHHHHHHHHHHHYYYYYYYYYYYnnnnnM#", -- 23
+	"#HHHHHHHHHHHHHHHHHYYYYYYYYYYYnnnnnM#", -- 24
+	"#vvvvvvvvvvvvvvvvvYYYYYYYYYYYMnnnnM#", -- 25
+	"#vvvvvvvvvvvvvvvvvYYYYYYYYYYYMMMMMM#", -- 26
+	"#vvvvvvvvvvvvvvvvvYYYYYYYYYYYYYYYYY#", -- 27
+	"#vvvvvvvvvvvvvvvvvYYYYYYYYYYYYYYYYY#", -- 28
+	"####################################", -- 29
 }
 
 -- The Barn's ceiling: { c0, r0, c1, r1, underside }.
 local ROOFS = {
-	{ 23, 6, 26, 11, BARN_ROOF },
+	{ 26, 6, 29, 11, BARN_ROOF },
 }
 
 local MillbrookFarmMap = {}
@@ -227,6 +233,43 @@ local function gable(
 	end
 end
 
+-- A plank stair over cells c0..c1, r0..r1 (running north-south) from `base` up `rise`, its high end south
+-- (`highSouth`) or north, with cleats across it.
+local function stair(
+	parent: Instance,
+	name: string,
+	c0: number,
+	r0: number,
+	c1: number,
+	r1: number,
+	base: number,
+	rise: number,
+	highSouth: boolean
+)
+	local x0, z0, x1, z1 = rect(c0, r0, c1, r1)
+	-- A wedge's high end is its back (+Z, north): turned half round for a south high end.
+	part(
+		parent,
+		name,
+		Vector3.new((x0 + x1) / 2, base + rise / 2, (z0 + z1) / 2),
+		Vector3.new(x1 - x0, rise, z1 - z0),
+		if highSouth then CFrame.Angles(0, math.pi, 0) else nil,
+		PLANKS,
+		nil,
+		"WedgePart"
+	)
+	-- Cleats sunk a little into the slope.
+	local tilt = math.atan2(rise, z1 - z0)
+	for k = 1, 5 do
+		local along = k / 6
+		local cleat = ghost(part(parent, `{name}Cleat`, Vector3.zero, Vector3.new(x1 - x0 - 1, 0.25, 0.4), nil, BEAM))
+		local z = if highSouth then z1 - (z1 - z0) * along else z0 + (z1 - z0) * along
+		cleat.CFrame = CFrame.new((x0 + x1) / 2, base + rise * along, z)
+			* CFrame.Angles(if highSouth then tilt else -tilt, 0, 0)
+			* CFrame.new(0, 0.1, 0)
+	end
+end
+
 -- An apple tree on cell (c, r) standing on `y`: a trunk that closes its cell (and blocks building there), a leafy
 -- crown of three balls and apples on it.
 local function tree(parent: Instance, c: number, r: number, y: number, seed: number)
@@ -267,26 +310,29 @@ local function bale(parent: Instance, x: number, y: number, z: number, along: st
 	box(parent, "HayBale", x - sx / 2, y, z - sz / 2, x + sx / 2, y + 2.4, z + sz / 2, HAY)
 end
 
--- The Orchard Road: apple trees along its north verge, hay bales in the junction's corner, a track down its middle.
+-- The Orchard Road: apple trees along its north verge, hay bales by the junction, apple trees in the corner by the
+-- Barn.
 local function dressOrchard(parent: Instance)
-	for i, c in { 3, 8, 13, 18 } do
+	for i, c in { 3, 8, 13, 18, 23 } do
 		tree(parent, c, 1, 0, i)
 	end
-	for i, cell in { { 18, 7 }, { 20, 8 }, { 19, 10 }, { 21, 10 } } do
-		tree(parent, cell[1], cell[2], 0, i + 4)
+	for i, cell in { { 20, 7 }, { 22, 8 }, { 24, 7 }, { 21, 10 }, { 23, 10 } } do
+		tree(parent, cell[1], cell[2], 0, i + 5)
 	end
-	local x, z = middle(22, 1)
-	bale(parent, x, 0, z - 0.6, "X")
+	local x, z = middle(28, 1)
+	bale(parent, x, 0, z + 0.4, "X")
 	-- A smaller one on top, inside the cell so it closes no other.
-	box(parent, "HayBale", x - 1.5, 2.4, z - 1.4, x + 1.7, 4.6, z + 0.6, HAY)
-	local lx, lz = middle(30, 1)
+	box(parent, "HayBale", x - 1.5, 2.4, z - 0.6, x + 1.7, 4.6, z + 1.4, HAY)
+	bale(parent, x + 4, 0, z + 0.4, "X")
+	local lx, lz = middle(33, 1)
 	lanternPost(parent, lx, 0, lz)
 end
 
 -- The farmhouse: white walls with dark beams, windows above the low walls, a tiled roof and a chimney; vegetable
 -- rows in its garden.
 local function dressFarmhouse(parent: Instance)
-	local x0, z0, x1, z1 = rect(2, 7, 7, 10)
+	local x0, z0, x1, z1 = rect(2, 7, 8, 10)
+	local zm = (z0 + z1) / 2
 	gable(parent, "HouseRoof", x0 - 1, z0 - 1, x1 + 1, z1 + 1, HOUSE, 7, "X", TILE_ROOF)
 	decor(parent, "Chimney", x1 - 5, HOUSE + 2, z0 + 11, x1 - 3, HOUSE + 9, z0 + 13, STONE)
 	for _, side in { -1, 1 } do
@@ -295,7 +341,7 @@ local function dressFarmhouse(parent: Instance)
 		decor(parent, "Beam", x0, HOUSE - 0.8, a, x1, HOUSE, b, BEAM)
 		decor(parent, "Beam", x0, LOW_WALL + 1.2, a, x1, LOW_WALL + 1.8, b, BEAM)
 		for k = 0, 3 do
-			local x = x0 + 3 + k * 6
+			local x = x0 + 3.5 + k * 7
 			decor(
 				parent,
 				"Window",
@@ -311,8 +357,8 @@ local function dressFarmhouse(parent: Instance)
 		end
 	end
 	-- The east face, on the garden: a door between two windows, beams at the corners.
-	decor(parent, "Door", x1, 0, 18, x1 + 0.2, 7, 22, BEAM)
-	for _, z in { 14, 26 } do
+	decor(parent, "Door", x1, 0, zm - 2, x1 + 0.2, 7, zm + 2, BEAM)
+	for _, z in { z0 + 2, z1 - 2 } do
 		decor(parent, "Window", x1, 3.5, z - 1.2, x1 + 0.1, 6.5, z + 1.2, WINDOW)
 	end
 	for _, z in { z0, z1 - 0.8 } do
@@ -320,7 +366,7 @@ local function dressFarmhouse(parent: Instance)
 	end
 	-- Vegetable rows in the garden by the creek.
 	for k = 0, 2 do
-		local x = -31 + k * 2.6
+		local x = x1 + 1 + k * 2.4
 		decor(parent, "VegRow", x, 0, z0 + 1, x + 1.4, 0.3, z1 - 1, SOIL)
 		for j = 0, 6 do
 			local z = z0 + 2 + j * 2.2
@@ -331,13 +377,14 @@ end
 
 -- The pond: lily pads, reeds round its edges and two ducks.
 local function dressPond(parent: Instance)
-	local x0, z0, x1, z1 = rect(13, 7, 17, 10)
-	for k, pad in { { -6, 22 }, { -1, 15 }, { 5, 25 }, { 3, 13 }, { -4, 18 } } do
+	local x0, z0, x1, z1 = rect(14, 7, 19, 10)
+	local cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+	for k, pad in { { -5, 2 }, { 1, -5 }, { 8, 5 }, { 5, -6 }, { -2, -2 }, { -8, -4 } } do
 		local p = ghost(
 			part(
 				parent,
 				"LilyPad",
-				Vector3.new(pad[1], -0.55, pad[2]),
+				Vector3.new(cx + pad[1], -0.55, cz + pad[2]),
 				Vector3.new(0.1, 1.6 + k % 2 * 0.6, 1.6 + k % 2 * 0.6),
 				CFrame.Angles(0, 0, math.pi / 2),
 				LILY
@@ -345,13 +392,13 @@ local function dressPond(parent: Instance)
 		) :: Part
 		p.Shape = Enum.PartType.Cylinder
 	end
-	for k = 0, 9 do
-		local x = x0 + 1 + k * (x1 - x0 - 2) / 9
+	for k = 0, 11 do
+		local x = x0 + 1 + k * (x1 - x0 - 2) / 11
 		local z = if k % 2 == 0 then z0 + 0.8 else z1 - 0.8
 		decor(parent, "Reed", x - 0.15, -0.6, z - 0.15, x + 0.15, 2.2 + k % 3 * 0.5, z + 0.15, REED)
 	end
-	for _, d in { { -2, 20, 0.4 }, { 4, 17, -2.2 } } do
-		local turn = CFrame.new(d[1], -0.6, d[2]) * CFrame.Angles(0, d[3], 0)
+	for _, d in { { 0, 0, 0.4 }, { 6, -3, -2.2 } } do
+		local turn = CFrame.new(cx + d[1], -0.6, cz + d[2]) * CFrame.Angles(0, d[3], 0)
 		local body = ghost(part(parent, "Duck", Vector3.zero, Vector3.new(1.1, 0.8, 1.6), nil, DUCK))
 		body.CFrame = turn * CFrame.new(0, 0.4, 0)
 		local head = ghost(part(parent, "DuckHead", Vector3.zero, Vector3.new(0.6, 0.6, 0.6), nil, DUCK))
@@ -363,27 +410,29 @@ end
 
 -- Water far down the creek's gullies, so the pits read as a brook below the bridge; lanterns either end of it.
 local function dressCreek(parent: Instance)
-	for _, cells in { { 10, 7, 12, 11 }, { 10, 16, 12, 17 } } do
+	for _, cells in { { 11, 7, 13, 11 }, { 11, 16, 13, 17 } } do
 		local x0, z0, x1, z1 = rect(cells[1], cells[2], cells[3], cells[4])
 		decor(parent, "Brook", x0, -14.4, z0, x1, -14, z1, DEEP_WATER)
 	end
 	-- On the low walls' caps north of the bridge and the Lookout's edge south of it.
-	for _, c in { 9, 13 } do
+	for _, c in { 10, 14 } do
 		local x, z = middle(c, 11)
 		lanternPost(parent, x, LOW_WALL + 1, z, 3)
 		local sx, sz = middle(c, 16)
-		lanternPost(parent, sx, RAISE, sz + 1.2, 3)
+		lanternPost(parent, sx, LOOKOUT, sz + 1.2, 3)
 	end
 	-- Planks across the bridge.
+	local x0, z0, x1 = rect(11, 12, 13, 15)
 	for k = 0, 7 do
-		local z = -7.5 + k * 2
-		decor(parent, "BridgePlank", -24, 0, z - 0.06, -12, 0.08, z + 0.06, BEAM)
+		local z = z0 + 0.5 + k * 2
+		decor(parent, "BridgePlank", x0, 0, z - 0.06, x1, 0.08, z + 0.06, BEAM)
 	end
 end
 
 -- The Barn: open doors at both ends, a hayloft door and white trim, a slate roof, beams and lanterns inside.
 local function dressBarn(parent: Instance)
-	local x0, z0, x1, z1 = rect(22, 6, 27, 11)
+	local x0, z0, x1, z1 = rect(25, 6, 30, 11)
+	local xm = (x0 + x1) / 2
 	-- Flush with the end walls, so the hayloft doors sit on the gables.
 	gable(parent, "BarnRoof", x0 - 1, z0, x1 + 1, z1, BARN_WALL, 8, "Z", SLATE_ROOF)
 	for _, side in { -1, 1 } do
@@ -411,68 +460,53 @@ local function dressBarn(parent: Instance)
 		end
 		-- Over the doorway: a lintel and a hayloft door in the gable.
 		slab("Lintel", x0 + 4, x1 - 4, BARN_ROOF + 0.6, BARN_WALL, 0, 0.3, BARN_TRIM)
-		slab("HayloftDoor", 33, 39, BARN_WALL + 0.8, BARN_WALL + 5, -0.1, 0.25, BARN_RED)
-		slab("HayloftTrim", 32.6, 39.4, BARN_WALL + 5, BARN_WALL + 5.4, -0.1, 0.3, BARN_TRIM)
+		slab("HayloftDoor", xm - 3, xm + 3, BARN_WALL + 0.8, BARN_WALL + 5, -0.1, 0.25, BARN_RED)
+		slab("HayloftTrim", xm - 3.4, xm + 3.4, BARN_WALL + 5, BARN_WALL + 5.4, -0.1, 0.3, BARN_TRIM)
 	end
 	-- Beams across under the ceiling and two hanging lanterns between them. Thin (under MapService's MIN_DECOR), so
 	-- they block no ceiling cell nor the walls' top rows: at 0.6 deep they shut the whole ceiling to traps.
-	for z = 12, 28, 8 do
+	for z = z0 + 4, z1 - 4, 8 do
 		decor(parent, "Beam", x0 + 4, BARN_ROOF - 0.5, z - 0.5, x1 - 4, BARN_ROOF, z + 0.5, BEAM)
 	end
-	hangingLantern(parent, 36, BARN_ROOF, 16)
-	hangingLantern(parent, 36, BARN_ROOF, 24)
+	hangingLantern(parent, xm, BARN_ROOF, z0 + 8)
+	hangingLantern(parent, xm, BARN_ROOF, z0 + 16)
 end
 
--- The Lookout: a scarecrow and a bench; the stile over the hedge to the Core yard (a bar enemies can't pass and
--- players hop) and the steps up from the road.
+-- The Lookout: a scarecrow and benches, lanterns either side of the Hill gate; the steps up from the Creek road and
+-- the stairs down to the Core yard.
 local function dressLookout(parent: Instance)
 	local sx, sz = middle(20, 17)
 	local f = folder(parent, "Scarecrow")
-	box(f, "Pole", sx - 0.25, RAISE, sz - 0.25, sx + 0.25, RAISE + 7, sz + 0.25, BEAM)
-	decor(f, "Arms", sx - 3, RAISE + 5, sz - 0.2, sx + 3, RAISE + 5.4, sz + 0.2, BEAM)
-	decor(f, "Shirt", sx - 1.2, RAISE + 3.2, sz - 0.5, sx + 1.2, RAISE + 5.8, sz + 0.5, CLOTH)
-	ball(f, "Head", Vector3.new(sx, RAISE + 6.9, sz), Vector3.one * 1.6, SACK)
-	decor(f, "HatBrim", sx - 1.3, RAISE + 7.5, sz - 1.3, sx + 1.3, RAISE + 7.7, sz + 1.3, HAY)
-	decor(f, "HatTop", sx - 0.7, RAISE + 7.7, sz - 0.7, sx + 0.7, RAISE + 8.7, sz + 0.7, HAY)
-	local bx, bz = middle(24, 18)
-	box(parent, "Bench", bx - 3, RAISE + 1.2, bz - 0.6, bx + 3, RAISE + 1.5, bz + 0.6, PLANKS)
-	for _, x in { bx - 2.4, bx + 2.4 } do
-		box(parent, "BenchLeg", x - 0.2, RAISE, bz - 0.4, x + 0.2, RAISE + 1.2, bz + 0.4, BEAM)
+	box(f, "Pole", sx - 0.25, LOOKOUT, sz - 0.25, sx + 0.25, LOOKOUT + 7, sz + 0.25, BEAM)
+	decor(f, "Arms", sx - 3, LOOKOUT + 5, sz - 0.2, sx + 3, LOOKOUT + 5.4, sz + 0.2, BEAM)
+	decor(f, "Shirt", sx - 1.2, LOOKOUT + 3.2, sz - 0.5, sx + 1.2, LOOKOUT + 5.8, sz + 0.5, CLOTH)
+	ball(f, "Head", Vector3.new(sx, LOOKOUT + 6.9, sz), Vector3.one * 1.6, SACK)
+	decor(f, "HatBrim", sx - 1.3, LOOKOUT + 7.5, sz - 1.3, sx + 1.3, LOOKOUT + 7.7, sz + 1.3, HAY)
+	decor(f, "HatTop", sx - 0.7, LOOKOUT + 7.7, sz - 0.7, sx + 0.7, LOOKOUT + 8.7, sz + 0.7, HAY)
+	for _, cell in { { 16, 19 }, { 29, 18 } } do
+		local bx, bz = middle(cell[1], cell[2])
+		box(parent, "Bench", bx - 3, LOOKOUT + 1.2, bz - 0.6, bx + 3, LOOKOUT + 1.5, bz + 0.6, PLANKS)
+		for _, x in { bx - 2.4, bx + 2.4 } do
+			box(parent, "BenchLeg", x - 0.2, LOOKOUT, bz - 0.4, x + 0.2, LOOKOUT + 1.2, bz + 0.4, BEAM)
+		end
 	end
-	-- The stile in the hedge's gap (cells 18-19, row 19).
-	local x0, z0, x1, z1 = rect(18, 19, 19, 19)
-	local zm = (z0 + z1) / 2
-	box(parent, "StileBar", x0, RAISE + 1, zm - 0.3, x1, RAISE + 1.5, zm + 0.3, PLANKS)
-	for _, x in { x0 + 0.5, (x0 + x1) / 2, x1 - 0.5 } do
-		box(parent, "StilePost", x - 0.3, RAISE, zm - 0.3, x + 0.3, RAISE + 1, zm + 0.3, BEAM)
+	-- Lanterns on the Lookout's south edge either side of the Hill gate (column 9).
+	for _, c in { 7, 11 } do
+		local x, z = middle(c, 20)
+		lanternPost(parent, x, LOOKOUT, z - 1.2, 3)
 	end
-	-- The steps: a plank ramp rising south from the road to the Lookout's height (cells 28-30, rows 16-18).
-	local s0, t0, s1, t1 = rect(28, 16, 30, 18)
-	part(
-		parent,
-		"Steps",
-		Vector3.new((s0 + s1) / 2, RAISE / 2, (t0 + t1) / 2),
-		Vector3.new(s1 - s0, RAISE, t1 - t0),
-		CFrame.Angles(0, math.pi, 0),
-		PLANKS,
-		nil,
-		"WedgePart"
-	)
-	-- Cleats across it, sunk a little into its slope (which faces north, up toward the south).
-	local tilt = math.atan2(RAISE, t1 - t0)
-	for k = 1, 5 do
-		local along = k / 6
-		local cleat = ghost(part(parent, "StepCleat", Vector3.zero, Vector3.new(s1 - s0 - 1, 0.25, 0.4), nil, BEAM))
-		cleat.CFrame = CFrame.new((s0 + s1) / 2, RAISE * along, t1 - (t1 - t0) * along)
-			* CFrame.Angles(tilt, 0, 0)
-			* CFrame.new(0, 0.1, 0)
-	end
+	-- The steps rising south from the Creek road's east end to the landing; the stairs from the Lookout down to the
+	-- Core yard.
+	stair(parent, "Steps", 32, 16, 34, 19, 0, LOOKOUT, true)
+	stair(parent, "YardStairs", 25, 18, 26, 20, RAISE, LOOKOUT - RAISE, false)
 end
 
 -- The Windmill (the players' spawn room): a stone tower, a timber upper storey with a gabled cap, sails on its west
 -- end over the Core yard; sacks and a millstone inside, a lantern over the door.
 local function dressWindmill(parent: Instance)
-	local x0, z0, x1, z1 = rect(25, 20, 29, 23)
+	local x0, z0, x1, z1 = rect(29, 21, 34, 26)
+	-- The doorway: the tower's west column at rows 23-24.
+	local _, d0, _, d1 = rect(29, 23, 29, 24)
 	-- Flush with the tower's west face, so it roofs the doorway too.
 	box(parent, "UpperStorey", x0, MILL, z0 + 1, x1 - 1, MILL + 7, z1 - 1, MILL_WOOD)
 	gable(parent, "MillCap", x0, z0, x1, z1, MILL + 7, 6, "X", SLATE_ROOF)
@@ -489,32 +523,33 @@ local function dressWindmill(parent: Instance)
 		sail.CFrame = arm * CFrame.new(-0.05, 9, 1.55)
 	end
 	-- The door: a timber lintel over the opening, a lantern beside it.
-	decor(parent, "DoorLintel", x0, RAISE + 10, -36, x0 + 4, MILL, -28, MILL_WOOD)
-	decor(parent, "DoorLanternArm", x0 - 1, RAISE + 8, -38.2, x0, RAISE + 8.3, -37.8, MapKit.IRON)
-	light(decor(parent, "DoorLantern", x0 - 1.5, RAISE + 6.6, -38.5, x0 - 0.5, RAISE + 8, -37.5, LAMP), 20, 0.8)
+	decor(parent, "DoorLintel", x0, RAISE + 10, d0, x0 + 4, MILL, d1, MILL_WOOD)
+	decor(parent, "DoorLanternArm", x0 - 1, RAISE + 8, d0 - 2.2, x0, RAISE + 8.3, d0 - 1.8, MapKit.IRON)
+	light(decor(parent, "DoorLantern", x0 - 1.5, RAISE + 6.6, d0 - 2.5, x0 - 0.5, RAISE + 8, d0 - 1.5, LAMP), 20, 0.8)
 	-- Inside: sacks against the east wall and a millstone in the corner (clear of the spawn's middle).
-	for k, z in { -30.2, -32.1 } do
-		ball(parent, "Sack", Vector3.new(50.8, RAISE + 0.9, z), Vector3.new(1.8, 1.9 + k % 2 * 0.3, 1.6), SACK)
+	local east = x1 - 4
+	for k, z in { z1 - 5.8, z1 - 7.7, z1 - 9.6 } do
+		ball(parent, "Sack", Vector3.new(east - 1.2, RAISE + 0.9, z), Vector3.new(1.8, 1.9 + k % 2 * 0.3, 1.6), SACK)
 	end
 	local stone = ghost(
 		part(
 			parent,
 			"Millstone",
-			Vector3.new(49.8, RAISE + 0.5, -34.3),
+			Vector3.new(east - 2.2, RAISE + 0.5, z0 + 6.3),
 			Vector3.new(1, 3, 3),
 			CFrame.Angles(0, 0, math.pi / 2),
 			STONE
 		)
 	) :: Part
 	stone.Shape = Enum.PartType.Cylinder
-	hangingLantern(parent, 46, MILL, CORE_Z)
+	hangingLantern(parent, (x0 + 4 + east) / 2, MILL, CORE_Z)
 end
 
--- The Hill: sunflowers over the field with a rail along its edge, lanterns by the Hill gate and behind the Core.
+-- The Hill: sunflowers over the field with a rail along its edge, lanterns behind the Core.
 local function dressHill(parent: Instance)
 	local top = RAISE + 1.2
-	for c = 1, 16 do
-		for r = 24, 26 do
+	for c = 1, 17 do
+		for r = 25, 28 do
 			local x, z = middle(c, r)
 			local jx, jz = ((c * 7 + r * 3) % 5 - 2) * 0.35, ((c * 3 + r * 5) % 5 - 2) * 0.35
 			local tall = 3 + (c + r) % 3 * 0.5
@@ -545,24 +580,21 @@ local function dressHill(parent: Instance)
 		end
 	end
 	-- A rail along the field's north edge, posts every 8 studs.
-	local fz = -40.4
-	decor(parent, "FieldRail", -60, top + 1.4, fz - 0.15, 4, top + 1.7, fz + 0.15, BEAM)
-	for x = -58, 2, 8 do
+	local x0, _, x1, fieldNorth = rect(1, 25, 17, 28)
+	local fz = fieldNorth - 0.4
+	decor(parent, "FieldRail", x0, top + 1.4, fz - 0.15, x1, top + 1.7, fz + 0.15, BEAM)
+	for x = x0 + 2, x1 - 2, 8 do
 		decor(parent, "FieldPost", x - 0.2, top, fz - 0.2, x + 0.2, top + 2, fz + 0.2, BEAM)
 	end
-	-- Lanterns on the hedge either side of the Hill gate, and behind the Core either side of the shop.
-	for _, c in { 7, 10 } do
-		local x, z = middle(c, 19)
-		lanternPost(parent, x, RAISE + 4, z, 2)
-	end
-	for _, x in { 10, 30 } do
-		lanternPost(parent, x, RAISE, -49)
+	-- Lanterns behind the Core either side of the shop.
+	for _, x in { CORE_X - 10, CORE_X + 10 } do
+		lanternPost(parent, x, RAISE, -53)
 	end
 end
 
 local function build(model: Model)
 	local plan = MapPlan.build(model, WEST, NORTH, ROWS, KEYS, ROOFS, PLANKS)
-	MapPlan.ramp(plan, "HillRamp", 1, 16, 4, 19, RAISE, 0, "N", ROAD)
+	MapPlan.ramp(plan, "HillRamp", 1, 16, 4, 20, RAISE, 0, "N", ROAD)
 
 	local dressing = folder(model, "Dressing")
 	dressOrchard(dressing)
@@ -574,19 +606,23 @@ local function build(model: Model)
 	dressWindmill(dressing)
 	dressHill(dressing)
 
+	-- The west gate across the Orchard Road (rows 2-5).
 	local gates = folder(model, "Gates")
-	MapKit.gate(gates, "Lane1West", "Z", 34, 46, -60, 1, 40)
+	local _, roadSouth, _, roadNorth = rect(1, 2, 1, 5)
+	local roadMid = (roadSouth + roadNorth) / 2
+	MapKit.gate(gates, "Lane1West", "Z", roadMid - 6, roadMid + 6, WEST + 4, 1, roadMid)
 
 	-- The Farm gate on the Creek road, just west of where the Barn's two ways meet, and the Hill gate: each centred
-	-- on one column of cells (18 and 9), so its NoBuild covers that column whole and no cell beside it.
+	-- on one column of cells (21 and 9), so its NoBuild covers that column whole and no cell beside it.
 	local quarter = CFrame.Angles(0, math.pi / 2, 0)
 	local stay = Vector3.new(15.8, 6, 4)
-	local farmX, hillX = middle(18, 12), middle(9, 20)
-	MapKit.marker(model, "CheckpointFarm", Vector3.new(farmX, 3, 0), stay, { "Checkpoint", "NoBuild" }, quarter)
+	local farmX, farmZ = middle(21, 12)
+	local hillX, hillZ = middle(9, 21)
+	MapKit.marker(model, "CheckpointFarm", Vector3.new(farmX, 3, farmZ - 6), stay, { "Checkpoint", "NoBuild" }, quarter)
 	MapKit.marker(
 		model,
 		"CheckpointHill",
-		Vector3.new(hillX, RAISE + 3, -32),
+		Vector3.new(hillX, RAISE + 3, hillZ - 6),
 		stay,
 		{ "Checkpoint", "NoBuild" },
 		quarter
@@ -596,12 +632,19 @@ local function build(model: Model)
 	part(model, "Core", Vector3.new(CORE_X, RAISE + 8, CORE_Z), Vector3.new(6, 6, 6), nil, CORE, { "Core" }).CanCollide =
 		false
 	-- Inside the Windmill.
-	MapKit.marker(model, "PlayerSpawn", Vector3.new(44, RAISE + 0.5, CORE_Z), Vector3.new(6, 1, 6), { "PlayerSpawn" })
+	local sx0, _, sx1 = rect(30, 22, 33, 25)
+	MapKit.marker(
+		model,
+		"PlayerSpawn",
+		Vector3.new((sx0 + sx1) / 2, RAISE + 0.5, CORE_Z),
+		Vector3.new(6, 1, 6),
+		{ "PlayerSpawn" }
+	)
 	-- The shop behind the Core, its front (-Z) toward it (+Z).
 	MapKit.marker(
 		model,
 		"ShopStall",
-		Vector3.new(CORE_X, RAISE + 5.5, -48.5),
+		Vector3.new(CORE_X, RAISE + 5.5, -52.5),
 		Vector3.new(9, 11, 7),
 		{ "ShopStall", "NoBuild" },
 		CFrame.Angles(0, math.pi, 0)
@@ -609,7 +652,7 @@ local function build(model: Model)
 	MapKit.marker(
 		model,
 		"ShopStallNoBuild",
-		Vector3.new(CORE_X, RAISE + 5.5, -48),
+		Vector3.new(CORE_X, RAISE + 5.5, -52),
 		Vector3.new(12, 11, 12),
 		{ "NoBuild" }
 	)
