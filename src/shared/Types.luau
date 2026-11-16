@@ -821,6 +821,7 @@ export type PlaceProblem =
 	| "PlayerInside"
 	| "NotYourLane"
 	| "NotTheTile"
+	| "NotTheForm"
 	| "MapInWay"
 
 -- A floor cell: the index of its floor and its column and row on that floor (0-based).

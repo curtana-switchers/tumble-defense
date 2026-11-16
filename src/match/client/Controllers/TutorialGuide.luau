@@ -696,6 +696,7 @@ function TutorialGuide.start()
 				and defense:GetAttribute(BuildRules.ATTR.Owner) == player.UserId
 				and stats
 				and not stats.line
+				and not stats.mount
 				and (only == nil or form == only)
 			then
 				table.insert(found, defense)
@@ -1139,7 +1140,11 @@ function TutorialGuide.start()
 		settling -= 1
 		-- Placing: the glyph on the place input while the preview fits, hidden while it doesn't.
 		buildGlyph(current and current.cue)
-		local placing = spec ~= nil and spec.confirm == true and BuildController.isPlacing()
+		-- A piece on the way to the step's form (G toward the Canopy) isn't placing yet: the glyph stays on its key.
+		local placing = spec ~= nil
+			and spec.confirm == true
+			and BuildController.isPlacing()
+			and not BuildController.onTheWay()
 		local fits = placing and BuildController.placeFits()
 		local onPlace = fits and placeButton ~= nil and placeButton.Parent ~= nil
 		local tapAt = tapTarget

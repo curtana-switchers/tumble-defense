@@ -55,7 +55,6 @@ Cogs pile up: the 0.6.16.0 rerun has every unlock bought in 43-54 runs and 1 run
 ## M9: UI and content pass (planned 2026-11-15)
 The UI restyle first (the brown look has waited long enough, user 2026-11-15), then small fixes and features, Endless dropped, an evaluation of all current content with the reworks it turns up, Tinker's Keep as a fifth map, and a balance pass over the result. M10 then adds the look, controls and release on top.
 Test tools and fixes first (user 2026-11-15 notes), so the content work after them is easier to test:
-- [ ] Tutorial: mounts (user 2026-11-15): teach that G cycles the Barricade to a Stone Wall and a Canopy that make wall and ceiling surfaces where the map has none. Fit it into the kill box beat (docs/tutorial-storyboard.md) as one more forced action, no text; keep the tutorial short.
 
 Content picks (user 2026-11-15: the recommended set of [docs/content-evaluation.md](docs/content-evaluation.md); ids refer to it):
 - [ ] Hot Coals and Lava Cauldron apart (T1): the Cauldron a big splash hit and a short pool, Hot Coals a slow burn that grows the longer an enemy stands on it; a new Rare in place of the duplicate Embers / Magma Spill.

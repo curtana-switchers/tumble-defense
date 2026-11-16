@@ -262,10 +262,18 @@ function TutorialRules.mayPlace(attributes: { [string]: unknown }, form: string)
 	return type(only) ~= "string" or only == "" or only == form
 end
 
+-- Whether a player with attributes `attributes` may step through `pieces` (a shared tile's, the Barricade's and
+-- its mounts) to the step's form: the step places one of them (the mount lesson: G to the Canopy).
+function TutorialRules.mayCycle(attributes: { [string]: unknown }, pieces: { string }): boolean
+	local only = attributes[TutorialRules.ATTR.Form]
+	return type(only) == "string" and table.find(pieces, only) ~= nil and TutorialRules.mayPlace(attributes, only)
+end
+
 -- What a refused tutorial input says (user 2026-11-13: hand-hold, words where they help): a locked input, a form the
--- step doesn't place, a spot off the glowing tile.
+-- step doesn't place, a spot off the glowing tile, a piece on the way to the step's form (mayCycle).
 TutorialRules.LOCKED_TEXT = "Not yet · follow the hint first"
 TutorialRules.TILE_TEXT = "Place it on the glowing tile"
+TutorialRules.CYCLE_TEXT = "Not this one · follow the hint"
 -- A `short` step's refusal (user 2026-11-14: the coins lesson).
 TutorialRules.SHORT_TEXT = "Not enough coins · sell a trap to afford it"
 function TutorialRules.formText(name: string): string

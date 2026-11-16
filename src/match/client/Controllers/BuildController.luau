@@ -190,6 +190,8 @@ local PROBLEM_TEXT: { [string]: string } = {
 	MapInWay = "No room here",
 	-- The tutorial's one valid tile is elsewhere (TutorialRules.onTile).
 	NotTheTile = TutorialRules.TILE_TEXT,
+	-- A piece on the way to the tutorial step's form (TutorialRules.mayCycle).
+	NotTheForm = TutorialRules.CYCLE_TEXT,
 }
 
 local BuildController = {}
@@ -242,6 +244,12 @@ end
 
 function BuildController.isPlacing(): boolean
 	return selected ~= nil
+end
+
+-- Whether the piece being placed is one the tutorial won't take (a piece on the way to the step's form): its hint
+-- points at the step's input again.
+function BuildController.onTheWay(): boolean
+	return selected ~= nil and not TutorialRules.mayPlace(Players.LocalPlayer:GetAttributes(), selected)
 end
 
 -- Whether placing would place right now: the preview is on a spot where it fits (the tutorial's hand moves to
@@ -541,17 +549,20 @@ function BuildController.start()
 		if not id or menuBlocks() then
 			return
 		end
-		-- The tutorial says why it won't take this one (another form, or not placing yet).
-		local refused = TutorialRules.placeText(player:GetAttributes(), id, function(form)
-			local stats = Config.DEFENSES[form]
-			return if stats then stats.displayName else form
-		end)
+		local group = if index > Config.LOADOUT_SLOTS then CYCLE[ALWAYS[index - Config.LOADOUT_SLOTS]] else nil
+		-- The tutorial says why it won't take this one (another form, or not placing yet), unless the step's form is
+		-- further along this tile (the mount lesson steps through the Barricade and the Stone Wall).
+		local refused = if group and TutorialRules.mayCycle(player:GetAttributes(), group)
+			then nil
+			else TutorialRules.placeText(player:GetAttributes(), id, function(form)
+				local stats = Config.DEFENSES[form]
+				return if stats then stats.displayName else form
+			end)
 		if refused then
 			Ui.toast(refused)
 			Sounds.play("PlaceDenied")
 			return
 		end
-		local group = if index > Config.LOADOUT_SLOTS then CYCLE[ALWAYS[index - Config.LOADOUT_SLOTS]] else nil
 		local at = group and selected and table.find(group, selected)
 		if group and at and group[at + 1] then
 			choose(group[at + 1])
@@ -1543,6 +1554,9 @@ function BuildController.start()
 			then
 				problem = "NotTheTile"
 			end
+			if not problem and not TutorialRules.mayPlace(player:GetAttributes(), id) then
+				problem = "NotTheForm"
+			end
 			if not problem then
 				local cframe, size = BuildRules.bodyOf(grid, stats, piece[1], piece[2], turns)
 				if BuildRules.hitsBody(cframe, size, placedBodies) then
@@ -1928,8 +1942,13 @@ function BuildController.start()
 				price = if stats then { icon = "Coin", text = tostring(cost) } else nil,
 				mark = if gifts > 0 then `×{gifts}` else nil,
 				faded = stats ~= nil and coins < cost,
-				-- Locked while the tutorial teaches something else.
-				locked = id ~= nil and not TutorialRules.mayPlace(attributes, id),
+				-- Locked while the tutorial teaches something else (open while it steps toward one of its pieces).
+				locked = id ~= nil
+					and not TutorialRules.mayPlace(attributes, id)
+					and not (
+						index > Config.LOADOUT_SLOTS
+						and TutorialRules.mayCycle(attributes, CYCLE[ALWAYS[index - Config.LOADOUT_SLOTS]])
+					),
 				rimmed = stats ~= nil and id == selected,
 				preview = rented[index] == true,
 				level = false,

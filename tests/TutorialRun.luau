@@ -340,7 +340,9 @@ ACT.Perk4 = function(id)
 end
 ACT.Upgrade = function()
 	for _, model in defenses() do
-		if model:GetAttribute(BuildRules.ATTR.Defense) ~= "Barricade" then
+		-- A trap: not the Barricade line or a mount (the Canopy), which have no upgrades.
+		local stats = Config.DEFENSES[model:GetAttribute(BuildRules.ATTR.Defense)]
+		if stats and not stats.line and not stats.mount then
 			walkTo(model:GetPivot().Position, 10, 20)
 			fire("RequestUpgradeDefense", model)
 			return

@@ -3191,14 +3191,16 @@ Config.TUTORIAL_MATCH = table.freeze({
 		shot = { lead = 24, after = 2, most = 6 },
 	},
 	-- The kill box (storyboard beat 4): the Storm Cloud handed out onto its ceiling tile `cloud` in the Hall and the
-	-- Lightning Spire onto its wall tile `spire` under it, then a walk to the Hall's exit (`stand`, within `near`
-	-- studs, flat), where the player stays through wave 4 and sees what the kill box leaves walk into them. The
+	-- Lightning Spire onto its wall tile `spire` under it, a Canopy (G stepped past the Barricade and the Stone Wall:
+	-- the mount lesson) onto its tile `canopy` over the lane outside the Hall's exit, then a walk to the exit (`stand`,
+	-- within `near` studs, flat), where the player stays through wave 4 and sees what the kill box leaves walk into them. The
 	-- first reaction gets slow motion and its icon card. The perk pick after it deals `threads`, one for each trap
 	-- placed (user 2026-11-14: any pick passes, so every card teaches that threads go on traps); the glyph points at
 	-- card `card`, the Spire's.
 	killBox = {
 		cloud = "Cloud",
 		spire = "Spire",
+		canopy = "Canopy",
 		stand = "Stand",
 		near = 5,
 		threads = {

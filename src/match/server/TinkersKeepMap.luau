@@ -452,6 +452,9 @@ local function build(model: Model)
 		-- west end, beside the Rain Cloud, so its rust reaches armor before the Stone Crusher's Heavy slams break it (on
 		-- a wall its 6-stud reach falls short of the lane).
 		Gargoyle = Vector3.new(select(1, middle(14, 23)), HALL_ROOF - 0.5, select(2, middle(14, 23))),
+		-- The kill box beat's Canopy (the mount lesson): over the lane just north of the Hall's exit (cols 22-23, rows
+		-- 18-19), under open sky, so the walk to the Stand passes under it.
+		Canopy = Vector3.new(WEST + 23 * CELL, 0.5, NORTH - 19 * CELL),
 		CutWest = Vector3.new(select(1, middle(17, 15)), 0.5, select(2, middle(17, 15))),
 		CutEast = Vector3.new(select(1, middle(20, 15)), 0.5, select(2, middle(20, 15))),
 		-- The funnel beat's walk (Config.TUTORIAL_MATCH.funnel): into the Hall from the yard, along it to its west

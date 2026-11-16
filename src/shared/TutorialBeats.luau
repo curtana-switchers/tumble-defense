@@ -269,6 +269,18 @@ TutorialBeats.BEATS = table.freeze({
 				cue = { glyph = "Place", icon = "Shocked" },
 			},
 			{
+				-- The mount lesson (user 2026-11-15): G steps the Barricade's tile on to the Stone Wall, then the Canopy,
+				-- which goes on its tile over the lane outside the Hall's exit (open sky: a ceiling where the map has
+				-- none). The ToBox walk passes under it.
+				id = "PlaceCanopy",
+				live = { "Place" },
+				form = "Canopy",
+				tile = KILL_BOX.canopy,
+				coins = Config.DEFENSES.Canopy.cost,
+				check = { kind = "Placed", form = "Canopy" },
+				cue = { glyph = "Barricade", icon = "Swap" },
+			},
+			{
 				id = "ToBox",
 				live = {},
 				check = { kind = "Near", spot = KILL_BOX.stand, studs = KILL_BOX.near },
