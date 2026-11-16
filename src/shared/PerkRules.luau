@@ -238,7 +238,8 @@ local function short(value: number): string
 end
 
 -- `perk`'s big number for taking it to `step`: what that step adds (its full `big` scaled by the step's share
--- of it; a "×" multiplier shows the one it reaches). A whole thread's is its `big`.
+-- of it; a "×" multiplier as the percent of a hit it adds, Deadly's from a crit's Config.CRIT.damage). A whole
+-- thread's is its `big`.
 function PerkRules.bigFor(perk: Types.PerkId, step: number): string
 	local stats = Config.PERKS[perk]
 	local big = stats.big or ""
@@ -249,8 +250,10 @@ function PerkRules.bigFor(perk: Types.PerkId, step: number): string
 	local at = math.clamp(step, 1, #steps)
 	local times = string.match(big, "^×([%d%.]+)$")
 	if times then
-		local crit = PerkRules.stepped(perk, at).crit
-		return `×{short(if crit then crit.damage else toward(tonumber(times) or 1, 1, steps[at]))}`
+		local none = if stats.crit then Config.CRIT.damage else 1
+		local full = if stats.crit then stats.crit.damage else tonumber(times) or 1
+		local gain = (full - none) * (steps[at] - (steps[at - 1] or 0)) * 100
+		return `+{short(gain)}%`
 	end
 	local sign, number, rest = string.match(big, "^([%+%-]?)([%d%.]+)(.*)$")
 	if not number then
@@ -1294,15 +1297,19 @@ end
 -- A perk card's rows, one layout for every card (PerkMenu, PerksView): each row is icons with their amounts
 -- (`parts`; text "" = the icon alone), then ▸ and the icons of when it applies (`when`) and a unit or a word or two
 -- (`after`: "35%", "3s", "others", "last hit"). Gains (green) come first, then costs (red), then info (cream), then
--- what it pairs with (`pairs`: trap and weapon ids, shown as thumbnails); a Dare's costs come first.
+-- what it pairs with (`pairs`: trap and weapon ids, shown as thumbnails); a Dare's costs come first. A row that needs
+-- its own sentence (when, how far, to whom) gives it as `words`, which `pieces` returns as they are.
 export type RowPart = { icon: Types.RowIcon?, text: string }
 export type RowTone = "Gain" | "Cost" | "Info"
+-- One piece of a row in words: its text, after an icon (`icon`) or a trap or weapon's thumbnail (`form`).
+export type Piece = { icon: Types.RowIcon?, form: string?, text: string }
 export type Row = {
 	parts: { RowPart },
 	when: { Types.RowIcon }?,
 	after: string?,
 	tone: RowTone,
 	pairs: { string }?,
+	words: { Piece }?,
 }
 
 local MINUS = "−"
@@ -1310,6 +1317,8 @@ local MINUS = "−"
 local MAX_PAIRS = 5
 -- A trap launching at least this high pairs with Pinball.
 local PAIR_LIFT = 15
+-- A momentum radius at least this big counts kills anywhere (Killing Spree).
+local MOMENTUM_ANYWHERE = 1000
 
 -- A multiplier as a change: 0.85 = "−15%", 1.4 = "+40%".
 local function percent(multiplier: number): string
@@ -1338,6 +1347,15 @@ end
 
 local function row(icon: Types.RowIcon, text: string, tone: RowTone, when: { Types.RowIcon }?, after: string?): Row
 	return { parts = { { icon = icon, text = text } }, when = when, after = after, tone = tone }
+end
+
+-- A row with its own sentence: `words` as pieces (each { icon?, text }).
+local function worded(tone: RowTone, words: { Piece }): Row
+	return { parts = { { icon = words[1].icon, text = "" } }, tone = tone, words = words }
+end
+
+local function wordPiece(icon: Types.RowIcon?, text: string): Piece
+	return { icon = icon, text = text }
 end
 
 -- A perk's plain multipliers and additions as percentages and amounts, for when there's no weapon or trap to show
@@ -1401,20 +1419,34 @@ local function statusRows(stats: PerkStats): { Row }
 	if stats.shardBurst then
 		table.insert(
 			rows,
-			row("Chilled", `+{stats.shardBurst.stacks}`, "Gain", { "Frozen" }, plural(stats.shardBurst.radius, "stud"))
+			worded("Gain", {
+				wordPiece(nil, "When one turns"),
+				wordPiece("Frozen", "Frozen,"),
+				wordPiece("Chilled", `Chilled +{stats.shardBurst.stacks}`),
+				wordPiece(nil, `to enemies within {plural(stats.shardBurst.radius, "stud")}`),
+			})
 		)
 	end
 	local element = stats.element
 	local status = if element then Config.ELEMENT_STATUS[element :: Types.Element] else nil
 	if element and status then
-		table.insert(rows, row(status, "", "Gain", nil, "last hit"))
+		table.insert(rows, row(status, "", "Gain", nil, "final strike"))
 		local statusStats = Config.STATUSES[status]
 		if statusStats.becomes then
 			table.insert(rows, row(statusStats.becomes, "", "Info", { status }, `×{statusStats.stacks}`))
 		end
+		-- What its hit sets off on an enemy that already has a status.
 		for _, combo in Config.STATUS_COMBOS do
 			if combo.element == element and combo.apply then
-				table.insert(rows, row(combo.apply, "", "Info", { combo.status }))
+				table.insert(
+					rows,
+					worded("Info", {
+						wordPiece(nil, "Hit on"),
+						wordPiece(combo.status, IconInfo.word(combo.status)),
+						wordPiece(nil, "adds"),
+						wordPiece(combo.apply, IconInfo.word(combo.apply)),
+					})
+				)
 			end
 		end
 	end
@@ -1437,7 +1469,7 @@ local function conditionalRows(stats: PerkStats, killPay: number?): { Row }
 	local bonus = stats.bonus
 	if bonus then
 		if bonus.against == "LowHp" then
-			add("Damage", percent(bonus.value), "Gain", { "LowHp" }, share(bonus.threshold or 0))
+			add("Damage", percent(bonus.value), "Gain", { "LowHp" }, `under {share(bonus.threshold or 0)}`)
 		else
 			local when: { Types.RowIcon } = if bonus.against == "Large"
 				then { "Big" }
@@ -1449,24 +1481,52 @@ local function conditionalRows(stats: PerkStats, killPay: number?): { Row }
 			add("Damage", percent(bonus.otherwise), "Cost", nil, "others")
 		end
 	end
+	local function sentence(tone: RowTone, words: { Piece })
+		table.insert(rows, worded(tone, words))
+	end
 	local crit = stats.crit
 	if crit then
-		add("Damage", `×{UpgradeRules.short(crit.damage)}`, "Gain", { "Crit" })
-		add("Crit", `+{share(crit.chance)}`, "Gain")
+		if crit.damage > 0 then
+			add("Damage", `×{UpgradeRules.short(crit.damage)}`, "Gain", { "Crit" })
+		end
+		if crit.chance > 0 then
+			sentence("Gain", { wordPiece("Crit", `Crit chance +{share(crit.chance)}`) })
+		end
 		if crit.otherwise ~= 1 then
 			add("Damage", percent(crit.otherwise), "Cost", nil, "others")
 		end
+	end
+	if stats.lifesteal and stats.lifesteal > 0 then
+		sentence(
+			"Gain",
+			{ wordPiece("Heart", `Heal {share(stats.lifesteal)}`), wordPiece(nil, "of the damage you deal") }
+		)
 	end
 	if stats.pierceFalloff and stats.pierceFalloff ~= 1 then
 		add("Damage", percent(stats.pierceFalloff), "Cost", { "Pierce" })
 	end
 	local arcs = stats.arcs
 	if arcs then
-		add("Damage", share(arcs.share), "Gain", if arcs.needs then { arcs.needs, "Chain" } else { "Chain" })
-		add("Chain", `{UpgradeRules.short(arcs.radius)} studs`, "Info")
-		if arcs.cooldown > 0 then
-			add("Clock", seconds(arcs.cooldown), "Info", { "Chain" })
+		-- "Jumps to the nearest enemy within 10 studs for 60% damage"; Livewire: "From a Wet enemy, jumps to …, once
+		-- every 1s".
+		local count = arcs.count or 1
+		local words: { Piece } = {}
+		if arcs.needs then
+			table.insert(words, wordPiece(nil, "From a"))
+			table.insert(words, wordPiece(arcs.needs, `{IconInfo.word(arcs.needs)} enemy,`))
 		end
+		local verb = if arcs.needs then "jumps" else "Jumps"
+		local whom = if count > 1 then `{count} other enemies` else "the nearest enemy"
+		local comma = if arcs.cooldown > 0 then "," else ""
+		table.insert(words, wordPiece("Chain", `{verb} to {whom} within {plural(arcs.radius, "stud")}`))
+		table.insert(
+			words,
+			wordPiece("Damage", `for {share(arcs.share)} damage{if count > 1 then " each" else ""}{comma}`)
+		)
+		if arcs.cooldown > 0 then
+			table.insert(words, wordPiece("Clock", `once every {seconds(arcs.cooldown)}`))
+		end
+		sentence("Gain", words)
 	end
 	if stats.magnet then
 		add("Knockback", "", "Gain", { "Bounces" }, "pulls enemies in")
@@ -1482,19 +1542,43 @@ local function conditionalRows(stats: PerkStats, killPay: number?): { Row }
 	end
 	local spellbreak = stats.spellbreak
 	if spellbreak then
-		add("Stop", "", "Gain", { "Caster", "Ranged" })
-		add("Clock", seconds(spellbreak.cooldown), "Info", { "Stop" })
+		sentence("Gain", {
+			wordPiece("Stop", "Stops"),
+			wordPiece("Caster", "Caster spells"),
+			wordPiece(nil, "and"),
+			wordPiece("Ranged", "Ranged shots"),
+			wordPiece(nil, "as they wind up,"),
+			wordPiece("Clock", `once every {seconds(spellbreak.cooldown)}`),
+		})
 	end
 	local killbox = stats.killbox
 	if killbox then
-		add("Marked", "", "Gain")
-		add("Damage", percent(killbox.bonus), "Gain", { "Marked", "Trap" })
-		add("Clock", seconds(killbox.seconds), "Info", { "Marked" })
+		sentence(
+			"Gain",
+			{ wordPiece(nil, "Adds"), wordPiece("Marked", "Marked"), wordPiece(nil, `({seconds(killbox.seconds)})`) }
+		)
+		sentence("Gain", {
+			wordPiece("Damage", `Damage {percent(killbox.bonus)}`),
+			wordPiece(nil, "on the next"),
+			wordPiece("Trap", "trap"),
+			wordPiece(nil, "hit on a"),
+			wordPiece("Marked", "Marked"),
+			wordPiece(nil, "enemy"),
+		})
 	end
 	local momentum = stats.momentum
 	if momentum then
-		add("Clock", percent(momentum.interval), "Gain", { "Skull", "Trap" }, seconds(momentum.seconds))
-		add("Range", `{UpgradeRules.short(momentum.radius)} studs`, "Info", { "Trap" })
+		-- A radius past any map (Killing Spree) counts kills anywhere.
+		local words = {
+			wordPiece("Clock", `Cooldown {percent(momentum.interval)}`),
+			wordPiece(nil, `for {seconds(momentum.seconds)} after a`),
+			wordPiece("Skull", "kill"),
+		}
+		if momentum.radius < MOMENTUM_ANYWHERE then
+			table.insert(words, wordPiece(nil, `within {plural(momentum.radius, "stud")} of your`))
+			table.insert(words, wordPiece("Trap", "trap"))
+		end
+		sentence("Gain", words)
 	end
 	local prey = stats.prey
 	if prey then
@@ -1756,7 +1840,7 @@ local TONE_ORDER: { [RowTone]: number } = { Gain = 1, Cost = 2, Info = 3 }
 function PerkRules.changeRows(card: PerkCard, weapon: Types.WeaponId?, specs: { Types.PerkId }?, tier: number?): { Row }
 	local rows: { Row } = {}
 	for _, change in PerkRules.effects(card, weapon, specs, tier) do
-		table.insert(rows, row(change.stat, UpgradeRules.value(change), "Gain"))
+		table.insert(rows, row(change.stat, UpgradeRules.value(change), "Gain", nil, change.note))
 	end
 	return rows
 end
@@ -1779,7 +1863,7 @@ function PerkRules.rows(
 	if #changes > 0 then
 		for _, change in changes do
 			local tone: RowTone = if UpgradeRules.helps(change) then "Gain" else "Cost"
-			table.insert(rows, row(change.stat, UpgradeRules.value(change), tone))
+			table.insert(rows, row(change.stat, UpgradeRules.value(change), tone, nil, change.note))
 		end
 	elseif stats.kind ~= "Dare" and stats.applies ~= "You" then
 		rows = plainRows(stats)
@@ -1808,15 +1892,15 @@ end
 
 local word = IconInfo.word
 
--- One piece of a row in words: its text, after an icon (`icon`) or a trap or weapon's thumbnail (`form`).
-export type Piece = { icon: Types.RowIcon?, form: string?, text: string }
-
 -- Row `entry` in words, as pieces (PerkRows draws each named thing's icon before its word, so players learn the
--- icons over enemies): its icons' names with their amounts, "when" and its when icons' names, the words after in
--- brackets; a status (or Marked) alone is "Adds Burning", or what one becomes ("Chilled ×5 becomes Frozen"); pay
--- is "per kill", "per wave" or "per Elite kill"; a Dare's enemy rows start "Enemies:"; a Pairs row names the traps
--- and weapons.
+-- icons over enemies): its own `words` when it has them, else its icons' names with their amounts, "when" and its
+-- when icons' names, the words after in brackets; a status (or Marked) alone is "Adds Burning", or what one becomes
+-- ("Chilled ×5 becomes Frozen"); pay is "per kill", "per wave" or "per Elite kill"; a Dare's enemy rows start
+-- "Enemies:"; a Pairs row names the traps and weapons.
 function PerkRules.pieces(entry: Row): { Piece }
+	if entry.words then
+		return entry.words
+	end
 	local pieces: { Piece } = {}
 	local function add(icon: Types.RowIcon?, text: string)
 		table.insert(pieces, { icon = icon, text = text })

@@ -125,6 +125,15 @@ local function perkLine(set: Types.PerkSet, weapon: Types.WeaponId?): string
 	return if #names > 0 then `Your perks: {table.concat(names, " · ")}` else "Your perks: none yet"
 end
 
+-- A dealt card's name for a player holding `set`: a thread with steps names the step taking it brings
+-- (as PerkCard.paint shows it), "Sharpened II".
+local function dealtName(card: Types.PerkCard, set: Types.PerkSet): string
+	if PerkRules.maxStep(card.perk) <= 1 then
+		return Config.PERKS[card.perk].displayName
+	end
+	return PerkCard.name({ perk = card.perk, form = card.form, step = PerkRules.nextStep(set, card) })
+end
+
 -- Turns the default character controls (moving and jumping, keys and touch) on or off; false when they can't be
 -- reached (a custom PlayerModule).
 local controls: any = nil
@@ -365,7 +374,8 @@ function PerkMenu.start()
 				return nil
 			end
 			local stats = Config.PERKS[card.perk]
-			return PerkRows.tip(stats.kind, stats.displayName, shownRows[index] or {}, stats.line)
+			local set = PerkRules.decodeSet(player:GetAttribute(PERK.Perks))
+			return PerkRows.tip(stats.kind, dealtName(card, set), shownRows[index] or {}, stats.line)
 		end)
 	end
 	UserInputService.InputBegan:Connect(function(input, processed)
@@ -455,11 +465,11 @@ function PerkMenu.start()
 		local lockAt = state:GetAttribute(PERK.PerkLockAt) :: number? or 0
 		local lockLeft = if lockAt > 0 then math.max(0, lockAt - workspace:GetServerTimeNow()) else nil
 		title.Text = if markedCard
-			then `Tap Confirm to pick {Config.PERKS[markedCard.perk].displayName}`
-			elseif chosenCard and lockLeft then `Locking in {Config.PERKS[chosenCard.perk].displayName} in {math.ceil(
-				lockLeft
-			)}... Pick another to change it`
-			elseif chosenCard then `You picked {Config.PERKS[chosenCard.perk].displayName}! Pick another to change it`
+			then `Tap Confirm to pick {dealtName(markedCard, set)}`
+			elseif
+				chosenCard and lockLeft
+			then `Locking in {dealtName(chosenCard, set)} in {math.ceil(lockLeft)}... Pick another to change it`
+			elseif chosenCard then `You picked {dealtName(chosenCard, set)}! Pick another to change it`
 			elseif done and lockLeft then `Locking in picks in {math.ceil(lockLeft)}...`
 			elseif done then "Waiting for other players"
 			else `Round {wave} cleared! Pick a thread, or flip a card for its Dare`
@@ -471,7 +481,7 @@ function PerkMenu.start()
 			elseif (state:GetAttribute(ATTR.PlayerCount) :: number? or 0) > 1 then "waiting for others"
 			else "locking in"
 		barText.Text = if chosenCard
-			then `Picked {Config.PERKS[chosenCard.perk].displayName} · {time}`
+			then `Picked {dealtName(chosenCard, set)} · {time}`
 			elseif done then `Picked · {time}`
 			else "Pick a thread"
 		reopen.Text = `{Ui.key(REOPEN_KEY.Name)}{if done then "Change" else "Pick"}`

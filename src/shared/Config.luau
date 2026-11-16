@@ -6007,9 +6007,9 @@ Config.PERKS = {
 		kind = "Common",
 		steps = true,
 		applies = "Both",
-		cooldown = 0.85,
-		big = "-15%",
-		line = "Less waiting between attacks",
+		cooldown = 0.88,
+		big = "-12%",
+		line = "Shorter wait between attacks",
 	},
 	LongReach = {
 		displayName = "Long Reach",
@@ -6018,7 +6018,7 @@ Config.PERKS = {
 		applies = "Both",
 		reach = 1.2,
 		big = "+20%",
-		line = "Reaches further",
+		line = "Hits and shots reach further",
 	},
 	HeavyHands = {
 		displayName = "Heavy Hands",
@@ -6027,7 +6027,7 @@ Config.PERKS = {
 		applies = "Both",
 		knockback = 1.4,
 		big = "+40%",
-		line = "Knocks enemies further",
+		line = "Hits knock enemies further",
 	},
 	BigGame = {
 		displayName = "Big Game",
@@ -6052,8 +6052,8 @@ Config.PERKS = {
 		kind = "Common",
 		steps = true,
 		applies = "Both",
-		bonus = against(1.5, { "Chilled", "Frozen" }),
-		big = "+50%",
+		bonus = against(1.48, { "Chilled", "Frozen" }),
+		big = "+48%",
 		line = "More damage to Chilled or Frozen enemies",
 	},
 	Scorcher = {
@@ -6070,8 +6070,8 @@ Config.PERKS = {
 		kind = "Common",
 		steps = true,
 		applies = "Both",
-		bonus = against(1.5, { "Rusted" }),
-		big = "+50%",
+		bonus = against(1.48, { "Rusted" }),
+		big = "+48%",
 		line = "More damage to Rusted enemies",
 	},
 	SnareHunter = {
@@ -6079,8 +6079,8 @@ Config.PERKS = {
 		kind = "Common",
 		steps = true,
 		applies = "Both",
-		bonus = against(1.5, { "Rooted" }),
-		big = "+50%",
+		bonus = against(1.48, { "Rooted" }),
+		big = "+48%",
 		line = "More damage to Rooted enemies",
 	},
 	HexHunter = {
@@ -6090,7 +6090,7 @@ Config.PERKS = {
 		applies = "Both",
 		bonus = against(1.4, { "Exposed", "Weakened", "Hushed" }),
 		big = "+40%",
-		line = "More damage to jinxed enemies",
+		line = "More damage to Exposed, Weakened or Hushed enemies",
 	},
 	StormChaser = {
 		displayName = "Storm Chaser",
@@ -6115,9 +6115,9 @@ Config.PERKS = {
 		kind = "Common",
 		steps = true,
 		applies = "Both",
-		bonus = { against = "Knocked", value = 1.5 },
-		big = "+50%",
-		line = "More damage to enemies flying from a knock",
+		bonus = { against = "Knocked", value = 1.48 },
+		big = "+48%",
+		line = "More damage to enemies in the air or sliding from a knock",
 	},
 	-- Commons for traps only.
 	Reinforced = {
@@ -6125,8 +6125,8 @@ Config.PERKS = {
 		kind = "Common",
 		steps = true,
 		applies = "Trap",
-		hp = 1.5,
-		big = "+50%",
+		hp = 1.48,
+		big = "+48%",
 		line = "More HP before it breaks",
 	},
 	Spillover = {
@@ -6135,7 +6135,7 @@ Config.PERKS = {
 		applies = "Trap",
 		leavesRadius = 2,
 		big = "+2 studs",
-		line = "Leaves a wider surface",
+		line = "Its puddles and patches spread 2 studs further",
 	},
 	DeepWounds = {
 		displayName = "Deep Wounds",
@@ -6158,18 +6158,18 @@ Config.PERKS = {
 		kind = "Common",
 		steps = true,
 		applies = "Trap",
-		prey = { tags = { "Caster", "Ranged" } :: { Types.EnemyTag }, damage = 1.3, otherwise = 1 },
-		big = "+30%",
-		line = "Shoots Casters and Ranged enemies first, for more damage",
+		prey = { tags = { "Caster", "Ranged" } :: { Types.EnemyTag }, damage = 1.28, otherwise = 1 },
+		big = "+28%",
+		line = "Aims at Casters and Ranged enemies first, and hits them harder",
 	},
 	BossHunter = {
 		displayName = "Boss Hunter",
 		kind = "Common",
 		steps = true,
 		applies = "Trap",
-		prey = { tags = { "Elite", "Boss" } :: { Types.EnemyTag }, damage = 1.3, otherwise = 1 },
-		big = "+30%",
-		line = "Shoots Elites and bosses first, for more damage",
+		prey = { tags = { "Elite", "Boss" } :: { Types.EnemyTag }, damage = 1.28, otherwise = 1 },
+		big = "+28%",
+		line = "Aims at Elites and bosses first, and hits them harder",
 	},
 	Skyhunter = {
 		displayName = "Skyhunter",
@@ -6179,7 +6179,7 @@ Config.PERKS = {
 		prey = { tags = { "Flying" } :: { Types.EnemyTag }, damage = 1.4, otherwise = 1 },
 		headroom = 8,
 		big = "+40%",
-		line = "Shoots flyers first, for more damage, and aims higher",
+		line = "Aims at flyers first, reaches higher, and hits them harder",
 	},
 	-- Commons for weapons only.
 	WideSwing = {
@@ -6196,18 +6196,18 @@ Config.PERKS = {
 		kind = "Common",
 		steps = true,
 		applies = "Weapon",
-		crit = { chance = 0.15, damage = 0, otherwise = 1 },
-		big = "+15%",
-		line = "More critical hits",
+		crit = { chance = 0.12, damage = 0, otherwise = 1 },
+		big = "+12%",
+		line = "Your hits crit more often",
 	},
 	Deadly = {
 		displayName = "Deadly",
 		kind = "Common",
 		steps = true,
 		applies = "Weapon",
-		crit = { chance = 0, damage = 3, otherwise = 1 },
-		big = "×3",
-		line = "Critical hits deal triple damage",
+		crit = { chance = 0, damage = 3.5, otherwise = 1 },
+		big = "×3.5",
+		line = "Your crits deal more damage",
 	},
 	Concussive = {
 		displayName = "Concussive",
@@ -6234,7 +6234,7 @@ Config.PERKS = {
 		applies = "Weapon",
 		element = "Fire",
 		big = "Fire",
-		line = "Your last hit also sets enemies Burning",
+		line = "Each attack's final strike also sets enemies Burning",
 	},
 	Frost = {
 		displayName = "Frost",
@@ -6242,7 +6242,7 @@ Config.PERKS = {
 		applies = "Weapon",
 		element = "Ice",
 		big = "Ice",
-		line = "Your last hit also Chills enemies",
+		line = "Each attack's final strike also Chills enemies",
 	},
 	Storm = {
 		displayName = "Storm",
@@ -6250,7 +6250,7 @@ Config.PERKS = {
 		applies = "Weapon",
 		element = "Shock",
 		big = "Shock",
-		line = "Your last hit also Shocks enemies",
+		line = "Each attack's final strike also Shocks enemies",
 	},
 	Corrode = {
 		displayName = "Corrode",
@@ -6258,7 +6258,7 @@ Config.PERKS = {
 		applies = "Weapon",
 		element = "Rust",
 		big = "Rust",
-		line = "Your last hit also Rusts enemies",
+		line = "Each attack's final strike also Rusts enemies",
 	},
 	Ricochet = {
 		displayName = "Ricochet",
@@ -6267,7 +6267,7 @@ Config.PERKS = {
 		frameworks = { "Bow", "Crossbow", "Wand" } :: { Types.WeaponFramework },
 		arcs = { share = 0.6, radius = 10, cooldown = 0 },
 		big = "60%",
-		line = "Each hit also jumps to the nearest enemy",
+		line = "Each hit also jumps to the nearest enemy for 60% damage",
 	},
 	Rebound = {
 		displayName = "Rebound",
@@ -6293,7 +6293,7 @@ Config.PERKS = {
 		applies = "Weapon",
 		arcs = { needs = "Wet", share = 0.5, radius = 12, cooldown = 1, element = "Shock" },
 		big = "50%",
-		line = "Hitting a Wet enemy arcs Shock to another",
+		line = "Hitting a Wet enemy arcs Shock to another, once a second",
 	},
 	Bloodthirst = {
 		displayName = "Bloodthirst",
@@ -6301,9 +6301,9 @@ Config.PERKS = {
 		steps = true,
 		applies = "Weapon",
 		frameworks = { "Blade", "Blunt", "Polearm", "Unarmed" } :: { Types.WeaponFramework },
-		lifesteal = 0.15,
-		big = "15%",
-		line = "Heal 15% of the damage you deal",
+		lifesteal = 0.12,
+		big = "12%",
+		line = "Your hits heal you for part of the damage they deal",
 	},
 	Spellbreaker = {
 		displayName = "Spellbreaker",
@@ -6311,16 +6311,16 @@ Config.PERKS = {
 		applies = "Weapon",
 		spellbreak = { cooldown = 3 },
 		big = "Stops casts",
-		line = "Hits cut enemy spells and bow shots short",
+		line = "Hitting an enemy as it casts or draws a shot stops it",
 	},
 	KillboxMark = {
 		displayName = "Killbox Mark",
 		kind = "Common",
 		steps = true,
 		applies = "Weapon",
-		killbox = { seconds = 4, bonus = 1.3 },
-		big = "+30%",
-		line = "Your hits mark enemies: the next trap hit on them is stronger",
+		killbox = { seconds = 4, bonus = 1.28 },
+		big = "+28%",
+		line = "Your hits Mark enemies: the next trap hit on them deals more damage",
 	},
 	FinishersMomentum = {
 		displayName = "Finisher's Momentum",
@@ -6328,7 +6328,7 @@ Config.PERKS = {
 		applies = "Weapon",
 		momentum = { radius = 12, interval = 0.8, seconds = 3 },
 		big = "-20%",
-		line = "A kill near one of your traps speeds up your attacks",
+		line = "A kill near one of your traps speeds your attacks for 3s",
 	},
 	-- Commons for the player.
 	SpringStep = {
@@ -6336,8 +6336,8 @@ Config.PERKS = {
 		kind = "Common",
 		steps = true,
 		applies = "You",
-		buff = { kind = "Speed", value = 1.15 },
-		big = "+15%",
+		buff = { kind = "Speed", value = 1.12 },
+		big = "+12%",
 		line = "You move faster for the whole run",
 	},
 	ThickSkin = {
@@ -6345,8 +6345,8 @@ Config.PERKS = {
 		kind = "Common",
 		steps = true,
 		applies = "You",
-		buff = { kind = "Resistance", value = 0.15 },
-		big = "-15%",
+		buff = { kind = "Resistance", value = 0.12 },
+		big = "-12%",
 		line = "You take less damage for the whole run",
 	},
 	CoinPurse = {
@@ -6355,7 +6355,7 @@ Config.PERKS = {
 		applies = "You",
 		coins = 150,
 		big = "+150",
-		line = "Coins right now",
+		line = "Get 150 coins now",
 		repeats = true,
 	},
 	Whetstone = {
@@ -6363,8 +6363,8 @@ Config.PERKS = {
 		kind = "Common",
 		steps = true,
 		applies = "You",
-		buff = { kind = "Damage", value = 1.1 },
-		big = "+10%",
+		buff = { kind = "Damage", value = 1.08 },
+		big = "+8%",
 		line = "Your weapon hits harder for the whole run",
 	},
 	HeartyStew = {
@@ -6410,7 +6410,7 @@ Config.PERKS = {
 		extraStatus = "Bruised",
 		stacks = 1,
 		big = "Bruises",
-		line = "Every slam Bruises enemies, twice over",
+		line = "Every slam Bruises enemies, 2 stacks at a time",
 	},
 	RubbleBurst = {
 		displayName = "Rubble Burst",
@@ -6476,7 +6476,7 @@ Config.PERKS = {
 		extraStatus = "Bruised",
 		stacks = 1,
 		big = "Bruises",
-		line = "Every swing Bruises enemies, twice over",
+		line = "Every swing Bruises enemies, 2 stacks at a time",
 	},
 	Serrated = {
 		displayName = "Serrated",
@@ -6526,7 +6526,7 @@ Config.PERKS = {
 		leavesRadius = 4,
 		stacks = 1,
 		big = "+4 studs",
-		line = "Far wider puddles, and enemies get twice as Wet",
+		line = "Puddles 4 studs wider, and each hit adds 2 Wet stacks",
 	},
 	MagmaSpill = {
 		displayName = "Magma Spill",
@@ -6534,7 +6534,7 @@ Config.PERKS = {
 		forms = { "LavaCauldron" },
 		leavesRadius = 4,
 		big = "+4 studs",
-		line = "A far wider pool of Lava",
+		line = "Its Lava pool is 4 studs wider",
 	},
 	BoilOver = {
 		displayName = "Boil Over",
@@ -6550,7 +6550,7 @@ Config.PERKS = {
 		forms = { "DragonHead" },
 		stacks = 2,
 		big = "+2 stacks",
-		line = "Sets enemies Burning far harder",
+		line = "Each breath adds 3 Burning stacks instead of 1",
 	},
 	FrostBreath = {
 		displayName = "Frost Breath",
@@ -6566,7 +6566,7 @@ Config.PERKS = {
 		forms = { "FrostGargoyle" },
 		stacks = 2,
 		big = "+2 stacks",
-		line = "Enemies freeze solid much sooner",
+		line = "Each spray adds 3 Chilled stacks instead of 1",
 	},
 	IceSlick = {
 		displayName = "Ice Slick",
@@ -6583,7 +6583,7 @@ Config.PERKS = {
 		forms = { "RustGargoyle" },
 		stacks = 2,
 		big = "+2 stacks",
-		line = "Rusts enemies far faster",
+		line = "Each spray adds 3 Rusted stacks instead of 1",
 	},
 	AcidPool = {
 		displayName = "Acid Pool",
@@ -6592,7 +6592,7 @@ Config.PERKS = {
 		leaves = "Goo",
 		leavesRadius = 4,
 		big = "Goo",
-		line = "Leaves a slowing pool where it sprays",
+		line = "Leaves a pool of slowing Goo where it sprays",
 	},
 	Skewer = {
 		displayName = "Skewer",
@@ -6600,7 +6600,7 @@ Config.PERKS = {
 		forms = { "SpikeTiles" },
 		pin = 0.8,
 		big = "0.8s",
-		line = "Spikes hold enemies in place (Rooted), so they are still on it for the next jab; big enemies shrug it off",
+		line = "Spikes Root enemies for 0.8s, so the next jab hits them too; not big enemies",
 	},
 	Caltrops = {
 		displayName = "Caltrops",
@@ -6624,7 +6624,7 @@ Config.PERKS = {
 		forms = { "TarPit" },
 		leavesRadius = 4,
 		big = "+4 studs",
-		line = "A far wider pool of Goo",
+		line = "Its Goo pool is 4 studs wider",
 	},
 	HotFeet = {
 		displayName = "Hot Feet",
@@ -6640,7 +6640,7 @@ Config.PERKS = {
 		forms = { "HotCoals" },
 		wildfire = 4,
 		big = "4 studs",
-		line = "At full heat, its hits set enemies near the target Burning too",
+		line = "At full heat, its hits set enemies within 4 studs of the target Burning too",
 	},
 	Snapback = {
 		displayName = "Snapback",
@@ -6648,7 +6648,7 @@ Config.PERKS = {
 		forms = { "Snare" },
 		snapback = 8,
 		big = "8 studs",
-		line = "Its snap yanks the enemy back the way it came",
+		line = "Its snap yanks the enemy 8 studs back the way it came",
 	},
 	StickySnare = {
 		displayName = "Sticky Snare",
@@ -6787,7 +6787,7 @@ Config.PERKS = {
 		forms = { "SunPrism" },
 		extraStatus = "Exposed",
 		big = "Exposes",
-		line = "Its target takes more damage from everything",
+		line = "Exposes its target: it takes more damage from everything",
 	},
 	Refraction = {
 		displayName = "Refraction",
@@ -6795,7 +6795,7 @@ Config.PERKS = {
 		forms = { "SunPrism" },
 		chain = 10,
 		big = "10 studs",
-		line = "Its beam jumps between nearby enemies",
+		line = "Its beam jumps between enemies within 10 studs",
 	},
 	MagnetCore = {
 		displayName = "Magnet Core",
@@ -6861,7 +6861,7 @@ Config.PERKS = {
 		forms = { "ThornHedge" },
 		damage = 2.5,
 		big = "×2.5",
-		line = "Far stronger thorns",
+		line = "Its thorns deal 2.5× damage",
 	},
 
 	-- Rares for minions: enough for a summon build of its own.
@@ -6871,7 +6871,7 @@ Config.PERKS = {
 		forms = { "GnomeHut" },
 		gnomeArmor = 0.4,
 		big = "-40%",
-		line = "Armored gnomes take far less damage",
+		line = "Gnomes take 40% less damage",
 	},
 	WarDrums = {
 		displayName = "War Drums",
@@ -6896,7 +6896,7 @@ Config.PERKS = {
 		gnomeLife = 8,
 		cooldown = 0.75,
 		big = "+8s",
-		line = "Gnomes last longer and new ones arrive sooner",
+		line = "Gnomes last 8s longer and new ones arrive 25% sooner",
 	},
 	BurningClubs = {
 		displayName = "Burning Clubs",
@@ -6949,7 +6949,7 @@ Config.PERKS = {
 		forms = { "DecoyDummy" },
 		decoyPulse = { radius = 8, damage = 12 },
 		big = "12 / s",
-		line = "Spikes hurt every enemy around it each second",
+		line = "Hurts every enemy within 8 studs each second",
 	},
 	JinxedDoll = {
 		displayName = "Jinxed Doll",
@@ -6957,7 +6957,7 @@ Config.PERKS = {
 		forms = { "DecoyDummy" },
 		decoyPulse = { radius = 10, damage = 0, status = "Exposed" },
 		big = "Exposes",
-		line = "Enemies around it take more damage from everything",
+		line = "Exposes every enemy within 10 studs",
 	},
 	BoomDummy = {
 		displayName = "Boom Dummy",
@@ -7090,7 +7090,7 @@ Config.PERKS = {
 		weapons = { "WarHammer" },
 		blast = { radius = 8, share = 0.5, cooldown = 0 },
 		big = "50%",
-		line = "Each hit shakes everyone around the target",
+		line = "Each hit also hits everyone near the target for 50% damage",
 	},
 	BowlingBlow = {
 		displayName = "Bowling Blow",
@@ -7147,7 +7147,7 @@ Config.PERKS = {
 		weapons = { "Unarmed" },
 		killHeal = 10,
 		big = "+10 HP",
-		line = "Heal on every kill",
+		line = "Each kill heals you 10 HP",
 	},
 	Riposte = {
 		displayName = "Riposte",
@@ -7163,7 +7163,7 @@ Config.PERKS = {
 		weapons = { "ShortSword" },
 		killHeal = 8,
 		big = "+8 HP",
-		line = "Heal on every kill",
+		line = "Each kill heals you 8 HP",
 	},
 	SweepingWave = {
 		displayName = "Sweeping Wave",
@@ -7171,7 +7171,7 @@ Config.PERKS = {
 		weapons = { "Greatsword" },
 		blast = { radius = 8, share = 0.4, cooldown = 0 },
 		big = "40%",
-		line = "Each hit shakes everyone around the target",
+		line = "Each hit also hits everyone near the target for 40% damage",
 	},
 	FullSwing = {
 		displayName = "Full Swing",
@@ -7187,7 +7187,7 @@ Config.PERKS = {
 		weapons = { "TwinDaggers" },
 		echo = { share = 0.5, delay = 0.15 },
 		big = "+50%",
-		line = "Each hit lands again a moment later",
+		line = "Each hit lands again a moment later for 50% damage",
 	},
 	KillingSpree = {
 		displayName = "Killing Spree",
@@ -7203,7 +7203,7 @@ Config.PERKS = {
 		weapons = { "Spear" },
 		status = "Rooted",
 		big = "Roots",
-		line = "Thrusts pin enemies in place",
+		line = "Thrusts Root enemies in place",
 	},
 	Piston = {
 		displayName = "Piston",
@@ -7276,7 +7276,7 @@ Config.PERKS = {
 		weapons = { "JinxBook" },
 		killHeal = 8,
 		big = "+8 HP",
-		line = "Heal on every kill",
+		line = "Each kill heals you 8 HP",
 	},
 	SplitArrow = {
 		displayName = "Split Arrow",
@@ -7308,7 +7308,7 @@ Config.PERKS = {
 		weapons = { "Shortbow" },
 		trail = { surface = "Lava", radius = 4, cooldown = 1.5 },
 		big = "Lava",
-		line = "Arrows set the ground alight where they hit",
+		line = "Arrows leave a patch of Lava where they hit",
 	},
 	ExplosiveTips = {
 		displayName = "Explosive Tips",
@@ -7340,7 +7340,7 @@ Config.PERKS = {
 		weapons = { "Boomerang" },
 		trail = { surface = "Lava", radius = 4, cooldown = 1 },
 		big = "Lava",
-		line = "Leaves burning ground where it hits",
+		line = "Leaves a patch of Lava where it hits",
 	},
 	ClusterBomb = {
 		displayName = "Cluster Bomb",
@@ -7356,7 +7356,7 @@ Config.PERKS = {
 		weapons = { "AlchemistBombs" },
 		trail = { surface = "Lava", radius = 8, cooldown = 0.5 },
 		big = "Lava",
-		line = "Bombs leave a wide patch of burning ground",
+		line = "Bombs leave a wide patch of Lava where they hit",
 	},
 
 	-- Dares: the only cards with a downside.
