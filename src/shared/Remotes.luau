@@ -139,6 +139,8 @@ Remotes.NAMES = table.freeze({
 	-- (productKey) Lobby: the Shop's purchase prompt for a cosmetic product (CosmeticRules.PRODUCTS: a theme's or an
 	-- emote) not fully owned.
 	"RequestBuyCosmetic",
+	-- (cosmeticId) Lobby: buy a Cog Shelf cosmetic (CosmeticRules.COG_ITEMS) not yet owned for its Cogs, and wear it.
+	"RequestBuyShelf",
 	-- () Lobby: the purchase prompt for the Tumble Pass (Common.TumblePass).
 	"RequestBuyTumblePass",
 	-- (emoteId) Lobby or match: play an owned emote (Config.EMOTES; "" stops it). Common.Emotes sets the player's

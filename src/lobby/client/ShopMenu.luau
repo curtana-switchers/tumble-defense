@@ -1,9 +1,13 @@
 --!strict
--- Lobby: the Shop (phone-first, 0.4.17.0), three tabs in the header row left of the X. Themes: each cosmetic theme
+-- Lobby: the Shop (phone-first, 0.4.17.0), its tabs in the header row left of the X. Themes: each cosmetic theme
 -- (CosmeticRules.THEMES, after a status, its icon by its name) as a row of its products (Config.THEME_PRODUCTS:
 -- Bundle, Confetti, Core, Weapon Skins, Trap Skins), each a picture over its name and a Robux button
 -- (RequestBuyCosmetic; "Owned" once every cosmetic in it is). Tapping a picture shows what the product gives, as a
--- grid (owned ones ticked) with its own Buy button and Back. Emotes: every emote (Config.EMOTES) as a card with its
+-- grid (owned ones ticked) with its own Buy button and Back. Cog Shelf (C1, 2026-11-16): cosmetics for Cogs
+-- (CosmeticRules.SHELF) in sections, title effects (TitleLook, drawn on the title you wear; Shimmer and Rainbow for
+-- Robux), each theme's Confetti and Core skin, each a picture over its name and a button: its Cog price (asks first,
+-- ConfirmBox, then RequestBuyShelf, which wears it), its Robux price (RequestBuyCosmetic), or once owned Wear / Worn
+-- (RequestEquipCosmetic; Worn takes it off). Emotes: every emote (Config.EMOTES) as a card with its
 -- button ("Free" for the free ones, "Owned", or its price); tapping a card says what it is. Passes: the Starter Pack (its button opens the
 -- pick screen, StarterPick; "Owned" once bought, StarterPackRules.ATTR.Bought), VIP and Loadout Presets, each a row
 -- with what it does and its button (RequestBuyPass; "Owned" while the player attribute Products.passAttr is true).
@@ -32,6 +36,7 @@ local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local StockRules = require(ReplicatedStorage.Shared.StockRules)
 local StockView = require(ReplicatedStorage.Shared.StockView)
+local TitleRules = require(ReplicatedStorage.Shared.TitleRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local COLOR = Ui.COLOR
@@ -62,13 +67,22 @@ local CRATE_ICON = 52
 local SPILL = 8
 -- Seconds between price refreshes while open (lookups land in the background).
 local REFRESH_GAP = 1
+-- Cog Shelf cards to a row, and a section heading's height.
+local SHELF_COLUMNS = 5
+local SHELF_HEADING = 24
+-- What each shelf kind is, under its heading.
+local SHELF_SECTIONS = {
+	{ kind = "TitleLook", title = "TITLE EFFECTS · on any title you wear" },
+	{ kind = "Confetti", title = "CONFETTI · bursts from the enemies you defeat" },
+	{ kind = "CoreSkin", title = "CORE SKINS · your team's Core wears it" },
+}
 
 export type Menu = {
 	menu: Frame,
 	close: TextButton,
 	-- Call when it opens: the Themes tab, scrolled to the top.
 	opened: () -> (),
-	-- Shows tab "Themes", "Emotes", "Passes" or "Supplies".
+	-- Shows tab "Themes", "Shelf", "Emotes", "Passes" or "Supplies".
 	setTab: (tab: string) -> (),
 	-- Shows the Emotes tab scrolled to emote `id` (a Config.EMOTES id), its card picked out (an emote NPC's tap).
 	showEmote: (id: string) -> (),
@@ -114,21 +128,28 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	Ui.belowTop(menu)
 	Ui.scaled(menu)
 	local close = Ui.closeButton(menu)
+	-- The tabs left to right, as wide as fits left of the X (at most TAB_WIDTH); the Emotes tab only while emotes
+	-- are on (Config.EMOTES_ON), the tabs after it closing up.
 	local themesTab = Ui.button(menu, "Themes", "Themes")
-	themesTab.Position = UDim2.fromOffset(Ui.PAD, Ui.TAB_Y)
-	themesTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
-	-- The Emotes tab only while emotes are on (Config.EMOTES_ON); the tabs after it close up.
+	local shelfTab = Ui.button(menu, "Shelf", "Cog Shelf")
 	local emotesTab = Ui.button(menu, "Emotes", "Emotes")
-	emotesTab.Position = UDim2.fromOffset(Ui.PAD + TAB_WIDTH + Ui.GAP, Ui.TAB_Y)
-	emotesTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 	emotesTab.Visible = Config.EMOTES_ON
-	local after = if Config.EMOTES_ON then 2 else 1
 	local passesTab = Ui.button(menu, "Passes", "Passes")
-	passesTab.Position = UDim2.fromOffset(Ui.PAD + after * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
-	passesTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 	local suppliesTab = Ui.button(menu, "Supplies", "Supplies")
-	suppliesTab.Position = UDim2.fromOffset(Ui.PAD + (after + 1) * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
-	suppliesTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
+	do
+		local shown = { themesTab, shelfTab }
+		if Config.EMOTES_ON then
+			table.insert(shown, emotesTab)
+		end
+		table.insert(shown, passesTab)
+		table.insert(shown, suppliesTab)
+		local room = WIDTH - 2 * Ui.PAD - Ui.TOUCH - Ui.GAP
+		local each = math.min(TAB_WIDTH, math.floor((room - (#shown - 1) * Ui.GAP) / #shown))
+		for index, tabButton in shown do
+			tabButton.Position = UDim2.fromOffset(Ui.PAD + (index - 1) * (each + Ui.GAP), Ui.TAB_Y)
+			tabButton.Size = UDim2.fromOffset(each, Ui.TOUCH)
+		end
+	end
 
 	local function owned(): { string }
 		return CosmeticRules.decodeOwned(player:GetAttribute(CosmeticRules.ATTR.Owned))
@@ -317,6 +338,113 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		grid.CanvasSize = UDim2.fromOffset(0, math.ceil(#items / columns) * row)
 	end
 
+	-- Cog Shelf: a section per kind, SHELF_COLUMNS cards to a row.
+	local shelf = Ui.scroller(menu, "ShelfList")
+	shelf.Position = UDim2.fromOffset(0, Ui.TAB_HEADER)
+	local buyShelf, equipCosmetic = Remotes.get("RequestBuyShelf"), Remotes.get("RequestEquipCosmetic")
+	type ShelfCard = { id: string, button: TextButton, price: Icons.Tag, sample: TextLabel? }
+	local shelfCards: { ShelfCard } = {}
+	local shelfEach = (WIDTH - 2 * Ui.PAD - (SHELF_COLUMNS - 1) * Ui.GAP) / SHELF_COLUMNS
+	local shelfRow = PICTURE + 4 + NAME_HEIGHT + Ui.TOUCH + 2 * Ui.GAP
+	-- What shelf cosmetic `id` does, in a line.
+	local function shelfText(id: string): string
+		local cosmetic = Config.COSMETICS[id]
+		if cosmetic.kind == "TitleLook" then
+			return "Draws the title over your head in it, any title you wear"
+		elseif cosmetic.kind == "Confetti" then
+			return "Bursts from the enemies you defeat"
+		end
+		return "Your team's Core wears it"
+	end
+	local function shelfTap(id: string)
+		local cosmetic = Config.COSMETICS[id]
+		local has = owned()
+		local slot = CosmeticRules.slotOf(id) :: string
+		if table.find(has, id) then
+			local worn = CosmeticRules.equippedIn(player:GetAttribute(CosmeticRules.ATTR.Equipped), slot)
+			equipCosmetic:FireServer(slot, if worn == id then "" else id)
+			return
+		elseif cosmetic.product then
+			buy("Product", cosmetic.product, false)
+			return
+		end
+		local price = cosmetic.cogs :: number
+		ConfirmBox.ask({
+			icon = "Palette",
+			title = cosmetic.name,
+			text = `{shelfText(id)}. Yours for good, worn at once`,
+			action = `{CosmeticRules.formatCount(price)} Cogs`,
+			onConfirm = function()
+				local cogs = player:GetAttribute(AccountRules.ATTR.Cogs) :: number? or 0
+				if CosmeticRules.shelfProblem(id, owned(), cogs) then
+					Ui.toast(`Not enough Cogs · need {CosmeticRules.formatCount(price)}`)
+					Sounds.play("PlaceDenied")
+				else
+					buyShelf:FireServer(id)
+					Sounds.play("ShopBuy")
+				end
+			end,
+		})
+	end
+	do
+		local top = 0
+		for _, section in SHELF_SECTIONS do
+			local heading = Ui.label(shelf, `{section.kind}Title`, section.title, "Small")
+			heading.Position = UDim2.fromOffset(Ui.PAD, top)
+			heading.Size = UDim2.fromOffset(WIDTH - 2 * Ui.PAD, SHELF_HEADING)
+			heading.TextXAlignment = Enum.TextXAlignment.Left
+			heading.TextColor3 = COLOR.Brass
+			top += SHELF_HEADING + 4
+			local shown = 0
+			for _, id in CosmeticRules.SHELF do
+				local cosmetic = Config.COSMETICS[id]
+				if cosmetic.kind ~= section.kind then
+					continue
+				end
+				shown += 1
+				local column, row = (shown - 1) % SHELF_COLUMNS, (shown - 1) // SHELF_COLUMNS
+				local middle = Ui.PAD + column * (shelfEach + Ui.GAP) + shelfEach / 2
+				local cardTop = top + row * shelfRow
+				local card = CosmeticMenu.card(shelf, `{id}Picture`, cosmetic)
+				card.set(true, false, nil)
+				card.button.AnchorPoint = Vector2.new(0.5, 0)
+				card.button.Position = UDim2.fromOffset(middle, cardTop)
+				card.button.Size = UDim2.fromOffset(PICTURE, PICTURE)
+				card.button.Activated:Connect(function()
+					Ui.toast(`{cosmetic.name} · {shelfText(id)}`)
+				end)
+				local name = LoadoutBar.caption(shelf, `{id}Name`)
+				name.Text = cosmetic.name
+				name.AnchorPoint = Vector2.new(0.5, 0)
+				name.Position = UDim2.fromOffset(middle, cardTop + PICTURE + 2)
+				name.Size = UDim2.fromOffset(shelfEach, NAME_HEIGHT)
+				local button = Ui.button(shelf, `{id}Buy`, "", "Body")
+				button.AnchorPoint = Vector2.new(0.5, 0)
+				button.Position = UDim2.fromOffset(middle, cardTop + PICTURE + 4 + NAME_HEIGHT)
+				button.Size = UDim2.fromOffset(math.min(shelfEach - 4, BUTTON_WIDTH), Ui.TOUCH)
+				button.Activated:Connect(function()
+					shelfTap(id)
+				end)
+				local price = Icons.tag(button, "Price", "Body")
+				price.frame.AnchorPoint = Vector2.new(0.5, 0.5)
+				price.frame.Position = UDim2.fromScale(0.5, 0.5)
+				price.label.TextColor3 = COLOR.Cream
+				if cosmetic.cogs then
+					price.set("Cog", CosmeticRules.formatCount(cosmetic.cogs))
+				end
+				local sample = card.button:FindFirstChild("Sample")
+				table.insert(shelfCards, {
+					id = id,
+					button = button,
+					price = price,
+					sample = if sample and sample:IsA("TextLabel") then sample else nil,
+				})
+			end
+			top += math.ceil(shown / SHELF_COLUMNS) * shelfRow + Ui.GAP
+		end
+		shelf.CanvasSize = UDim2.fromOffset(0, top)
+	end
+
 	-- Emotes: a card each, EMOTE_COLUMNS to a row.
 	local emoteList = Ui.scroller(menu, "EmoteList")
 	emoteList.Position = UDim2.fromOffset(0, Ui.TAB_HEADER)
@@ -490,6 +618,8 @@ function ShopMenu.new(gui: ScreenGui): Menu
 			tab = "Themes"
 		end
 		Ui.select(themesTab, tab == "Themes")
+		Ui.select(shelfTab, tab == "Shelf")
+		shelf.Visible = tab == "Shelf"
 		Ui.select(passesTab, tab == "Passes")
 		Ui.select(emotesTab, tab == "Emotes")
 		emoteList.Visible = tab == "Emotes"
@@ -515,6 +645,26 @@ function ShopMenu.new(gui: ScreenGui): Menu
 			local have, total = CosmeticRules.productCount(has, detailKey)
 			paintBuy(detailBuy, "Product", detailKey, have >= total)
 			detailOwned.Text = `{have} of {total} owned`
+		end
+		local equipped = CosmeticRules.decodeEquipped(player:GetAttribute(CosmeticRules.ATTR.Equipped))
+		local titleText = TitleRules.text(player:GetAttribute(TitleRules.ATTR.Equipped)) or "Title"
+		for _, card in shelfCards do
+			local cosmetic = Config.COSMETICS[card.id]
+			local mine = table.find(has, card.id) ~= nil
+			card.price.frame.Visible = not mine and cosmetic.cogs ~= nil
+			if card.sample then
+				card.sample.Text = titleText
+			end
+			if mine then
+				local worn = equipped[CosmeticRules.slotOf(card.id) or ""] == card.id
+				card.button.Text = if worn then "Worn ✓" else "Wear"
+				Ui.paint(card.button, if worn then COLOR.Good else nil)
+			elseif cosmetic.product then
+				paintBuy(card.button, "Product", cosmetic.product, false)
+			else
+				card.button.Text = ""
+				Ui.paint(card.button, COLOR.WoodDark)
+			end
 		end
 		for _, card in emoteCards do
 			local cosmetic = Config.COSMETICS[card.id]
@@ -563,6 +713,11 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		detailKey = nil
 		refresh()
 	end)
+	shelfTab.Activated:Connect(function()
+		tab = "Shelf"
+		detailKey = nil
+		refresh()
+	end)
 	passesTab.Activated:Connect(function()
 		tab = "Passes"
 		refresh()
@@ -581,6 +736,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		menu.Size = UDim2.fromOffset(WIDTH, height)
 		local body = height - Ui.TAB_HEADER - Ui.PAD
 		themes.Size = UDim2.fromOffset(WIDTH, body)
+		shelf.Size = UDim2.fromOffset(WIDTH, body)
 		passes.Size = UDim2.fromOffset(WIDTH, body)
 		emoteList.Size = UDim2.fromOffset(WIDTH, body)
 		supplies.Size = UDim2.fromOffset(WIDTH, body)
@@ -601,6 +757,9 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	end
 	player:GetAttributeChangedSignal(StarterPackRules.ATTR.Bought):Connect(refresh)
 	player:GetAttributeChangedSignal(StockRules.ATTR.Stock):Connect(refresh)
+	for _, attribute in { CosmeticRules.ATTR.Equipped, TitleRules.ATTR.Equipped } do
+		player:GetAttributeChangedSignal(attribute):Connect(refresh)
+	end
 	-- Prices land in the background: repaint now and then while open.
 	local last = 0
 	RunService.Heartbeat:Connect(function()
@@ -619,6 +778,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 			tab = "Themes"
 			detailKey = nil
 			themes.CanvasPosition = Vector2.zero
+			shelf.CanvasPosition = Vector2.zero
 			passes.CanvasPosition = Vector2.zero
 			emoteList.CanvasPosition = Vector2.zero
 			supplies.CanvasPosition = Vector2.zero

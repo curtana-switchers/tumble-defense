@@ -115,6 +115,12 @@ for _, emote in Config.EMOTES do
 	end
 end
 
+-- The Robux title effects (Config.TITLE_LOOKS).
+DESCRIPTIONS.TitleShimmer =
+	"A gold Shimmer on the title over your head, a glint sweeping across it. Any title you wear. Yours for good"
+DESCRIPTIONS.TitleRainbow =
+	"Rainbow colours running through the title over your head. Any title you wear. Yours for good"
+
 -- The Tumble Pass (Config.TUMBLE_PASS).
 DESCRIPTIONS.TumblePass =
 	`The {Config.TUMBLE_PASS.name}'s paid track, for good: {Config.COSMETIC_THEMES[Config.TUMBLE_PASS.theme].name} skins for every weapon and trap, its Core, an emote, a title and Cogs. Every tier you've reached pays at once`

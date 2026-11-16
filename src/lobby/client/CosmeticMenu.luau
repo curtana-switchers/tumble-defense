@@ -1,7 +1,7 @@
 --!strict
 -- Lobby: the cosmetics menu (phone-first), a grid of every cosmetic (CosmeticRules.IDS) by kind: confetti (its
 -- colours as flakes), Core skins (a crystal in its colour), weapon and trap skins (the form's model wearing it,
--- FormTile) and emotes (the Emote icon; owned ones are all on the emote wheel, EmoteWheel), each over its name. The worn one in each slot is rimmed and ticked; ones not owned are dimmed under
+-- FormTile), title effects (the word "Title" drawn in it, TitleLook; worn on whichever title you wear) and emotes (the Emote icon; owned ones are all on the emote wheel, EmoteWheel), each over its name. The worn one in each slot is rimmed and ticked; ones not owned are dimmed under
 -- a lock with what earns them in a corner (a reward track level, mastery stars, Champion kills, an award). Shop
 -- items (themes) show only once owned; the Shop (ShopMenu) sells the rest. Tap an owned one to wear it
 -- (RequestEquipCosmetic), the worn one to take it off; a locked one toasts how to get it. Reads the player
@@ -17,6 +17,7 @@ local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutBar = require(ReplicatedStorage.Shared.LoadoutBar)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local TitleLook = require(ReplicatedStorage.Shared.TitleLook)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
@@ -63,7 +64,8 @@ local function corner(object: GuiObject, radius: UDim)
 	round.Parent = object
 end
 
--- A square tile showing confetti `cosmetic`'s flakes, Core skin `cosmetic`'s crystal or an emote's icon.
+-- A square tile showing confetti `cosmetic`'s flakes, Core skin `cosmetic`'s crystal, an emote's icon or a title
+-- effect on the word "Title".
 function CosmeticMenu.card(parent: Instance, name: string, cosmetic: Types.Cosmetic): Card
 	local button = Instance.new("TextButton")
 	button.Name = name
@@ -110,6 +112,15 @@ function CosmeticMenu.card(parent: Instance, name: string, cosmetic: Types.Cosme
 		icon.AnchorPoint = Vector2.new(0.5, 0.5)
 		icon.Position = UDim2.fromScale(0.5, 0.5)
 		icon.Size = UDim2.fromScale(0.62, 0.62)
+	elseif cosmetic.look then
+		-- A title effect: "Title" (`Sample`, its text yours to change) drawn in it.
+		local sample = Ui.label(button, "Sample", "Title", "Heading")
+		sample.AnchorPoint = Vector2.new(0.5, 0.5)
+		sample.Position = UDim2.fromScale(0.5, 0.5)
+		sample.Size = UDim2.fromScale(0.9, 0.42)
+		sample.TextScaled = true
+		sample.TextWrapped = false
+		TitleLook.applyStyle(sample, cosmetic.look)
 	end
 	local dim = Instance.new("Frame")
 	dim.Name = "Dim"

@@ -44,6 +44,7 @@ Config.REMOTE_RATE_LIMITS = {
 	RequestKeepIt = { perSecond = 1, burst = 3 },
 	RequestRobuxUnlock = { perSecond = 1, burst = 3 },
 	RequestEquipTitle = { perSecond = 2, burst = 4 },
+	RequestBuyShelf = { perSecond = 1, burst = 3 },
 	RequestLifetimeStats = { perSecond = 1, burst = 3 },
 	RequestMapBoard = { perSecond = 2, burst = 6 },
 	RequestFriendBests = { perSecond = 2, burst = 6 },
@@ -3697,6 +3698,7 @@ Config.COSMETIC_KINDS = table.freeze({
 	WeaponSkin = { name = "Weapon skin", order = 3 },
 	TrapSkin = { name = "Trap skin", order = 4 },
 	Emote = { name = "Emote", order = 5 },
+	TitleLook = { name = "Title effect", order = 6 },
 } :: { [string]: { name: string, order: number } })
 -- Emotes (0.4.17.3; user 2026-11-04: code poses in EmoteMoves, played in the lobby and in matches, 8 on the wheel,
 -- 2 free), in wheel order. Each is the cosmetic "Emote<id>" (kind Emote, not equipped: every owned one is on the
@@ -4129,6 +4131,55 @@ Config.CHAMPION = table.freeze({
 -- Cosmetics, by CosmeticId (Types.Cosmetic). The reward track's (looks provisional, 0.4.13.0), the achievements'
 -- plus the generated mastery, Champion and theme skins ("SilverArrowTower", "ChampionWarHammer",
 -- "FrostSpringPad") and theme confetti and Core skins. The Unarmed fists have no model, so no skins.
+-- The Cog Shelf (C1, user 2026-11-16; Common.CogShelf): the Shop's tab selling cosmetics for Cogs, a lasting Cog sink.
+-- Every sold theme's Confetti and Core skin (also sold for Robux, Config.THEME_PRODUCTS) at these prices, set with
+-- the economy sim (tests/Economy.luau, 0.9.36.0: once everything is bought a run earns about 140-250 Cogs, so the
+-- bottom of the agreed 3,000-8,000 range: a Confetti about 20 such runs, a Core about 33, a week and a half at 3
+-- runs a day; the whole shelf about 600 runs); weapon and trap skins stay Robux. Provisional.
+Config.COG_SHELF = table.freeze({ confetti = 3000, core = 5000 })
+-- Title effects (user 2026-11-16): how the worn title is drawn over your head (TitleLook), any owned title. Titles
+-- stay earned, their look is bought: each is the cosmetic "Title<id>" (kind TitleLook, slot Title), on the Cog
+-- Shelf for `cogs`, or for Robux as the product "Title<id>" (`robux`: Config.PRODUCTS). Provisional prices.
+Config.TITLE_LOOKS =
+	table.freeze({
+		{ id = "Crimson", name = "Crimson", cogs = 1500, look = { color = Color3.fromRGB(240, 80, 70) } },
+		{ id = "Sky", name = "Sky", cogs = 1500, look = { color = Color3.fromRGB(120, 195, 255) } },
+		{ id = "Mint", name = "Mint", cogs = 1500, look = { color = Color3.fromRGB(110, 230, 150) } },
+		{ id = "Violet", name = "Violet", cogs = 1500, look = { color = Color3.fromRGB(190, 130, 255) } },
+		{
+			id = "Sunset",
+			name = "Sunset",
+			cogs = 3000,
+			look = {
+				gradient = { Color3.fromRGB(255, 205, 70), Color3.fromRGB(255, 120, 60), Color3.fromRGB(240, 80, 160) },
+			},
+		},
+		{
+			id = "Lagoon",
+			name = "Lagoon",
+			cogs = 3000,
+			look = { gradient = { Color3.fromRGB(90, 245, 210), Color3.fromRGB(70, 145, 255) } },
+		},
+		{
+			id = "Royal",
+			name = "Royal",
+			cogs = 4000,
+			look = { gradient = { Color3.fromRGB(255, 220, 100), Color3.fromRGB(175, 95, 255) } },
+		},
+		{
+			id = "Lantern",
+			name = "Lantern Glow",
+			cogs = 6000,
+			look = { color = Color3.fromRGB(255, 248, 225), glow = Color3.fromRGB(255, 160, 50) },
+		},
+		{
+			id = "Shimmer",
+			name = "Shimmer",
+			robux = true,
+			look = { color = Color3.fromRGB(255, 214, 80), motion = "Shimmer" },
+		},
+		{ id = "Rainbow", name = "Rainbow", robux = true, look = { motion = "Rainbow" } },
+	} :: { { id: string, name: string, cogs: number?, robux: boolean?, look: Types.TitleStyle } })
 Config.COSMETICS = table.freeze((function()
 	local cosmetics: { [string]: Types.Cosmetic } = {
 		BrassConfetti = {
@@ -4307,6 +4358,7 @@ Config.COSMETICS = table.freeze((function()
 			kind = "Confetti",
 			theme = themeId,
 			tumblePass = theme.tumblePass,
+			cogs = if theme.tumblePass then nil else Config.COG_SHELF.confetti,
 			glow = true,
 			particle = theme.particle,
 			colors = theme.confetti,
@@ -4316,8 +4368,19 @@ Config.COSMETICS = table.freeze((function()
 			kind = "CoreSkin",
 			theme = themeId,
 			tumblePass = theme.tumblePass,
+			cogs = if theme.tumblePass then nil else Config.COG_SHELF.core,
 			particle = theme.particle,
 			core = theme.core,
+		}
+	end
+	for _, entry in Config.TITLE_LOOKS do
+		local id = `Title{entry.id}`
+		cosmetics[id] = {
+			name = entry.name,
+			kind = "TitleLook",
+			cogs = entry.cogs,
+			product = if entry.robux then id else nil,
+			look = entry.look,
 		}
 	end
 	for id, stats in Config.DEFENSES do
@@ -4824,7 +4887,7 @@ end)())
 -- StarterPack: once per player, STARTER_PACK (Common.StarterPack), its picks saved just before the prompt.
 -- SupplySmall / SupplyMedium / SupplyLarge: a SUPPLY_CRATES crate's goods into the saved stock (Common.Stock).
 -- The theme products (Config.THEME_PRODUCTS) are added after these, as "<Theme><suffix>" ("FrostBundle"), and the
--- sold emotes (Config.EMOTES) as "Emote<id>".
+-- sold emotes (Config.EMOTES) as "Emote<id>" and the Robux title effects (Config.TITLE_LOOKS) as "Title<id>".
 Config.PRODUCTS = table.freeze((function()
 	local products: { [string]: Types.Product } = {
 		BuyIn = { id = 0, name = "Second Chance" },
@@ -4852,6 +4915,14 @@ Config.PRODUCTS = table.freeze((function()
 		if not emote.free and not emote.tumblePass then
 			local key = `Emote{emote.id}`
 			products[key] = { id = emoteIds[key] or 0, name = `{emote.name} Emote` }
+		end
+	end
+	-- Product ids for the Robux title effects, by key ("TitleShimmer"); 0 until made on the dashboard.
+	local titleIds: { [string]: number } = {}
+	for _, entry in Config.TITLE_LOOKS do
+		if entry.robux then
+			local key = `Title{entry.id}`
+			products[key] = { id = titleIds[key] or 0, name = `{entry.name} Title Effect` }
 		end
 	end
 	-- Product ids for the theme products, by key ("FrostBundle"); 0 until made on the dashboard.

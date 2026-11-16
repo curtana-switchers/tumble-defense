@@ -1,16 +1,19 @@
 --!strict
 -- Client only, used by both places: every player's account level (AccountRules.ATTR.Xp, Common.AccountLevel) over
 -- their head, above Roblox's name, with their equipped title (TitleRules.ATTR.Equipped, Common.Titles) in brass
--- above it, outlined in ink, sized in studs (Config.TITLE_TAG), and a gold VIP line above that for a VIP pass owner
--- (Products.passAttr). Redrawn when the level, the title, the pass or the character changes. Hidden with the Head
+-- above it, outlined in ink (or in their worn title effect, TitleLook: CosmeticRules.TITLE slot), sized in studs
+-- (Config.TITLE_TAG), and a gold VIP line above that for a VIP pass owner (Products.passAttr). Redrawn when the
+-- level, the title, its effect, the pass or the character changes. Hidden with the Head
 -- tags setting off (PlayerSettings, `Titles`).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Products = require(ReplicatedStorage.Shared.Products)
+local TitleLook = require(ReplicatedStorage.Shared.TitleLook)
 local TitleRules = require(ReplicatedStorage.Shared.TitleRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
@@ -34,13 +37,14 @@ local function watch(player: Player, folder: Folder)
 			gui = nil
 		end
 		-- Lines top to bottom: the VIP line, the title, then the level; the bottom one sits at TAG.height.
-		local lines: { { text: string, color: Color3 } } = {}
+		local lines: { { text: string, color: Color3, look: string? } } = {}
 		if player:GetAttribute(VIP_ATTR) == true then
 			table.insert(lines, { text = "VIP", color = Ui.COLOR.Vip })
 		end
 		local text = TitleRules.text(player:GetAttribute(TitleRules.ATTR.Equipped))
 		if text then
-			table.insert(lines, { text = text, color = Ui.COLOR.Brass })
+			local look = CosmeticRules.equippedIn(player:GetAttribute(CosmeticRules.ATTR.Equipped), CosmeticRules.TITLE)
+			table.insert(lines, { text = text, color = Ui.COLOR.Brass, look = look or "" })
 		end
 		if level then
 			table.insert(lines, { text = `Lv{level}`, color = Ui.COLOR.Cream })
@@ -71,12 +75,23 @@ local function watch(player: Player, folder: Folder)
 			label.TextStrokeTransparency = 0
 			label.Text = line.text
 			label.Parent = made
+			if line.look then
+				TitleLook.apply(label, line.look)
+			end
 		end
 		made.Parent = folder
 		gui = made
 	end
 	player:GetAttributeChangedSignal(TitleRules.ATTR.Equipped):Connect(draw)
 	player:GetAttributeChangedSignal(VIP_ATTR):Connect(draw)
+	local look = CosmeticRules.equippedIn(player:GetAttribute(CosmeticRules.ATTR.Equipped), CosmeticRules.TITLE)
+	player:GetAttributeChangedSignal(CosmeticRules.ATTR.Equipped):Connect(function()
+		local now = CosmeticRules.equippedIn(player:GetAttribute(CosmeticRules.ATTR.Equipped), CosmeticRules.TITLE)
+		if now ~= look then
+			look = now
+			draw()
+		end
+	end)
 	player:GetAttributeChangedSignal(AccountRules.ATTR.Xp):Connect(function()
 		local now = levelOf(player)
 		if now ~= level then

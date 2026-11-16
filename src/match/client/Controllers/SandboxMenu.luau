@@ -1087,6 +1087,9 @@ function SandboxMenu.start()
 				return cosmetic.kind == "Emote"
 			end)
 		end
+		addKind("TITLE EFFECTS · on the worn title", function(cosmetic)
+			return cosmetic.kind == "TitleLook"
+		end)
 		local titles = addGroup(tab, "TITLES")
 		for _, id in TitleRules.IDS do
 			add(titles, id, TestRules.TITLE .. id, Config.TITLES[id], TITLE_CHIP, title == id)

@@ -1502,8 +1502,17 @@ export type PerkSet = { threads: { PerkId }, specs: { [DefenseId]: { PerkId } },
 
 -- A key of Config.COSMETICS ("BrassConfetti", "GoldArrowTower"). Plain string, like WeaponId.
 export type CosmeticId = string
--- Confetti = the poof of enemies you defeat; TrapSkin / WeaponSkin = one form's look; CoreSkin = the team's Core.
-export type CosmeticKind = "Confetti" | "TrapSkin" | "WeaponSkin" | "CoreSkin" | "Emote"
+-- Confetti = the poof of enemies you defeat; TrapSkin / WeaponSkin = one form's look; CoreSkin = the team's Core;
+-- TitleLook = how the worn title over your head is drawn (any title).
+export type CosmeticKind = "Confetti" | "TrapSkin" | "WeaponSkin" | "CoreSkin" | "Emote" | "TitleLook"
+-- A title effect's look (TitleLook): one `color`, or a left-to-right `gradient`; `glow` lights the text's outline
+-- in that colour, pulsing; `motion` animates it ("Shimmer": a white glint sweeps across; "Rainbow": the hues run).
+export type TitleStyle = {
+	color: Color3?,
+	gradient: { Color3 }?,
+	glow: Color3?,
+	motion: ("Shimmer" | "Rainbow")?,
+}
 -- A colour swap a skin makes on the built model: every part coloured `from` (exactly) turns `to`, and `material`
 -- when given.
 export type ColorSwap = { from: Color3, to: Color3, material: Enum.Material? }
@@ -1546,6 +1555,10 @@ export type Cosmetic = {
 	box: number?,
 	-- A weapon skin's own sounds (Config.SOUNDS keys, "" = silent) in place of the weapon's (WeaponSounds).
 	sounds: { start: string?, strike: string?, hit: string? }?,
+	-- Its price in Cogs on the Shop's Cog Shelf (Common.CogShelf; saved once bought).
+	cogs: number?,
+	-- A title effect's look (kind TitleLook).
+	look: TitleStyle?,
 }
 -- A cosmetic's particles (Config.SKIN_PARTICLES): `rate` a second from the part, living `lifetime` s, `size` studs,
 -- drifting out at `speed` and rising `rise` studs/s² (negative falls); `light` is the LightEmission.

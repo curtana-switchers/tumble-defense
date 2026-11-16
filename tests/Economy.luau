@@ -3,6 +3,8 @@
 -- with Cogs 0.8.1.0; first-buy discounts 0.8.2.0; daily deals 0.8.3.0): how many runs a player needs for their first Cog unlock and map, every form, every map,
 -- everything, account levels 10 and 30, the first stage 10 clear and every stage, from the real rules and Config, and
 -- where the Cogs come from and how many by a run. Below level 10 every finished run is one level (AccountRules.gain).
+-- The Cog Shelf (0.9.36.0, Config.COG_SHELF and TITLE_LOOKS) is priced from its last table: the Cogs a run earns
+-- once everything is bought, and how many such runs each shelf item costs.
 -- Paste into MCP execute_luau (Server, during a playtest: Edit mode can serve a stale module). Returns markdown, the
 -- assumptions first.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +13,7 @@ local Shared = ReplicatedStorage.Shared
 local AccountRules = require(Shared.AccountRules)
 local BossRules = require(Shared.BossRules)
 local CodexRules = require(Shared.CodexRules)
+local CosmeticRules = require(Shared.CosmeticRules)
 local Config = require(Shared.Config)
 local DailyRules = require(Shared.DailyRules)
 local EmblemRules = require(Shared.EmblemRules)
@@ -168,6 +171,8 @@ for _, scenario in SIMS do
 	local paid: { [string]: boolean } = {}
 	local from = { runs = 0, levels = 0, streak = 0, goals = 0, achievements = 0, emblems = 0, codex = 0 }
 	local first, firstMap, every, everyMap, everything, level10, level30, stage10, allStages
+	-- Cogs saved and earned when everything was bought (the Cog Shelf's table).
+	local atEverything: { cogs: number, earned: number }? = nil
 	local function addCogs(source: string, amount: number)
 		cogs += amount
 		earned += amount
@@ -278,6 +283,9 @@ for _, scenario in SIMS do
 			every = every or (bought >= #order and runs)
 			everyMap = everyMap or (mapsOwned >= #MAPS and runs)
 			everything = everything or (every and everyMap and runs)
+			if everything and not atEverything then
+				atEverything = { cogs = cogs, earned = earned }
+			end
 			level10 = level10 or (counters.level >= 10 and runs)
 			level30 = level30 or (counters.level >= 30 and runs)
 			if table.find(MARKS, runs) then
@@ -291,7 +299,15 @@ for _, scenario in SIMS do
 		out,
 		`| {scenario.perDay} | {scenario.winRate} | {scenario.buys} | {first or "-"} | {firstMap or "-"} | {every or "-"} | {everyMap or "-"} | {everything or "-"} | {level10 or "-"} | {level30 or "-"} | {stage10 or "-"} | {allStages or "-"} |`
 	)
-	table.insert(sources, { scenario = scenario, from = from, runs = runs, marks = marks })
+	table.insert(sources, {
+		scenario = scenario,
+		from = from,
+		runs = runs,
+		marks = marks,
+		everything = everything,
+		atEverything = atEverything,
+		earned = earned,
+	})
 end
 
 -- Where the Cogs came from over the whole stretch, per scenario.
@@ -371,5 +387,51 @@ for _, players in { 1, 2, 4, 6 } do
 		table.insert(row, string.format("%.1f", capXp / (perPlayer * share)))
 	end
 	table.insert(out, table.concat(row, " | ") .. " |")
+end
+
+-- The Cog Shelf: Cogs a run once everything is bought, and how many such runs its items cost.
+local shelfTotal, confetti, core, looks = 0, Config.COG_SHELF.confetti, Config.COG_SHELF.core, {}
+for _, id in CosmeticRules.COG_ITEMS do
+	local price = Config.COSMETICS[id].cogs :: number
+	shelfTotal += price
+	if Config.COSMETICS[id].kind == "TitleLook" then
+		table.insert(looks, price)
+	end
+end
+table.sort(looks)
+table.insert(out, "")
+table.insert(
+	out,
+	`Cog Shelf ({#CosmeticRules.COG_ITEMS} items, {shelfTotal} Cogs in all; Confetti {confetti}, Core {core}, title effects {looks[1]}-{looks[#looks]}): runs once everything is bought`
+)
+table.insert(
+	out,
+	"| Runs a day | Buys | Everything at run | Cogs saved then | Cogs a run after | Cheapest title effect | Confetti | Core | Whole shelf (days) |"
+)
+table.insert(out, "|---|---|---|---|---|---|---|---|---|")
+for _, entry in sources do
+	local at = entry.atEverything
+	if not at then
+		table.insert(out, `| {entry.scenario.perDay} | {entry.scenario.buys} | - | - | - | - | - | - | - |`)
+		continue
+	end
+	local rate = (entry.earned - at.earned) / math.max(1, entry.runs - entry.everything)
+	local whole = math.max(0, shelfTotal - at.cogs) / rate
+	table.insert(
+		out,
+		string.format(
+			"| %d | %s | %d | %d | %.0f | %.1f | %.1f | %.1f | %.0f (%.0f) |",
+			entry.scenario.perDay,
+			entry.scenario.buys,
+			entry.everything,
+			at.cogs,
+			rate,
+			looks[1] / rate,
+			confetti / rate,
+			core / rate,
+			whole,
+			whole / entry.scenario.perDay
+		)
+	)
 end
 return table.concat(out, "\n")
