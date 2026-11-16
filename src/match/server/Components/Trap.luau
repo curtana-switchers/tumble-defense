@@ -27,12 +27,19 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 
 local ATTR = BuildRules.ATTR
+-- Studs off a claw's face its sight starts (DefenseStats.grip), clear of the wall it hangs on.
+local SIGHT_OFF = 0.5
 
--- The enemies in `zone`, but airborne flyers with `skipsFlyers` (DefenseStats).
-local function inZone(zone: Types.Zone, skipsFlyers: boolean?): { EnemyService.EnemyBody }
+-- The enemies in `zone`, but airborne flyers with `skipsFlyers` (DefenseStats) and, with `sightFrom`, ones an arena
+-- wall hides from that point (a claw doesn't reach through walls).
+local function inZone(zone: Types.Zone, skipsFlyers: boolean?, sightFrom: Vector3?): { EnemyService.EnemyBody }
 	local found = {}
 	for _, body in EnemyService.snapshot() do
-		if not (skipsFlyers and body.flying) and DefenseRules.contains(zone, body.position, body.radius) then
+		if
+			not (skipsFlyers and body.flying)
+			and DefenseRules.contains(zone, body.position, body.radius)
+			and not (sightFrom and EnemyService.castWall(sightFrom, body.position + Vector3.new(0, body.radius, 0)))
+		then
 			table.insert(found, body)
 		end
 	end
@@ -41,8 +48,8 @@ end
 
 -- The enemies in `zone` a hit lands on: all of them, or the `stats.targets` nearest its middle (large ones
 -- first with `stats.prefersLarge`).
-local function struck(zone: Types.Zone, stats: Types.DefenseStats): { EnemyService.EnemyBody }
-	local found = inZone(zone, stats.skipsFlyers)
+local function struck(zone: Types.Zone, stats: Types.DefenseStats, sightFrom: Vector3?): { EnemyService.EnemyBody }
+	local found = inZone(zone, stats.skipsFlyers, sightFrom)
 	local targets = stats.targets
 	if not targets or #found <= targets then
 		return found
@@ -95,6 +102,10 @@ return function(instance: Instance): Types.Cleanup
 	end)
 	local trap = instance
 	local body = instance.PrimaryPart.CFrame
+	-- A claw grabs only enemies it can see from just off its face.
+	local sightFrom = if foundStats.grip
+		then body.Position + body.UpVector * (instance.PrimaryPart.Size.Y / 2 + SIGHT_OFF)
+		else nil
 	local alive = true
 	local nextCheck, readyAt, firedAt = 0, 0, -math.huge
 	-- The cooldown it last fired with (DefenseService.cooldown).
@@ -238,7 +249,7 @@ return function(instance: Instance): Types.Cleanup
 			return
 		end
 		nextCheck = if stats.quick then 0 else time + Config.DEFENSE_TICK
-		local found = inZone(zone, stats.skipsFlyers)
+		local found = inZone(zone, stats.skipsFlyers, sightFrom)
 		if stats.contact then
 			touch(found, time)
 			return
@@ -249,7 +260,7 @@ return function(instance: Instance): Types.Cleanup
 		cooldown = DefenseService.cooldown(trap, stats)
 		readyAt, firedAt = time + cooldown, time
 		-- A claw picks whom it grabs as it fires and reaches for the first where it will be (Target, Grip).
-		local grabbing = if stats.grip then struck(zone, stats) else nil
+		local grabbing = if stats.grip then struck(zone, stats, sightFrom) else nil
 		local first = grabbing and grabbing[1]
 		if first then
 			trap:SetAttribute(ATTR.Target, EnemyService.predict(first.instance, stats.windup) or first.position)
@@ -265,7 +276,7 @@ return function(instance: Instance): Types.Cleanup
 			if grabbing then
 				-- The ones it reached for, if still in reach.
 				local reached = {}
-				for _, enemy in inZone(zone, stats.skipsFlyers) do
+				for _, enemy in inZone(zone, stats.skipsFlyers, sightFrom) do
 					reached[enemy.instance] = enemy
 				end
 				for _, enemy in grabbing do
