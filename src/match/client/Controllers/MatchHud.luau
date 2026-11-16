@@ -4,7 +4,8 @@
 -- on hits), the phase over the build countdown (clock) or enemies left (skull) on the right. The left column, at the screen's left edge
 -- just under Roblox's top bar (user 2026-11-13): the purse:
 -- coins with a "+N" pop on gains, and the team's score, which turns gold with a "COMBO xN +score" line in the left
--- column under it on Combo Multiplier kills (the first one of a match also shows a hint under the top bar). The
+-- column under it on Combo Multiplier kills (the first one of a match also shows a hint under the top bar), and
+-- flashes red with a "-N" pop when a player's down costs score (MatchRules.ATTR.ScoreLost). The
 -- left column also holds the current map's name, the run's kind under it (Casual or Competitive, MatchRules.ATTR.RunKind:
 -- its icon and word; hold the icon for why) and the player's HP (`healthSpot`, WeaponController). Under the top bar, a small prompt
 -- stack: the Ready button (with the ready count, key F) and beside it the AUTO check (Auto Ready, MatchRules.ATTR.AutoReady:
@@ -63,6 +64,8 @@ local ATTR = MatchRules.ATTR
 local COLOR = Ui.COLOR
 local FLASH_TIME = 0.3
 local POP_TIME = 1
+-- Seconds a down's "-N" score pop shows (longer than a coin pop: it should be noticed).
+local LOSS_TIME = 3
 local BANNER_TIME = 2.5
 -- Combo Multiplier kills within COMBO_TIME of each other add up on one line; its sound plays at most every
 -- COMBO_SOUND_GAP; the first one's hint shows for HINT_TIME.
@@ -239,6 +242,14 @@ function MatchHud.start()
 	popLabel.TextColor3 = COLOR.Coin
 	local scoreTag = Icons.tag(purse, "Score", "Body")
 	scoreTag.frame.Position = UDim2.fromOffset(Ui.PAD, 29)
+	-- A down's "-N" (MatchRules ScoreLost), on the score's row like the coins' "+N".
+	local lossLabel = Ui.label(purse, "ScoreLoss")
+	lossLabel.AnchorPoint = Vector2.new(1, 0)
+	lossLabel.Position = UDim2.new(1, -Ui.PAD, 0, 29)
+	lossLabel.Size = UDim2.fromOffset(56, scoreTag.frame.Size.Y.Offset)
+	lossLabel.TextXAlignment = Enum.TextXAlignment.Right
+	lossLabel.TextColor3 = COLOR.Low
+	lossLabel.Visible = false
 	purse.Visible = not inRange
 
 	-- Under the purse (in its place in the Sandbox): the player's HP, the combo line.
@@ -752,6 +763,8 @@ function MatchHud.start()
 	local lastCore = number(state, ATTR.CoreHp)
 	local lastCoins = number(player, BuildRules.ATTR.Coins)
 	local gained = 0
+	local lossAt, lost = -math.huge, 0
+	local lastLost = number(state, ATTR.ScoreLost)
 
 	state:GetAttributeChangedSignal(ATTR.CoreHp):Connect(function()
 		local hp = number(state, ATTR.CoreHp)
@@ -767,6 +780,14 @@ function MatchHud.start()
 			popAt = os.clock()
 		end
 		lastCoins = coins
+	end)
+	state:GetAttributeChangedSignal(ATTR.ScoreLost):Connect(function()
+		local total = number(state, ATTR.ScoreLost)
+		if total > lastLost then
+			lost = if os.clock() - lossAt < LOSS_TIME then lost + total - lastLost else total - lastLost
+			lossAt = os.clock()
+		end
+		lastLost = total
 	end)
 	-- Fills the XP row from the run's XP so far (none before the first wave's end, the tutorial or the range).
 	local function setXp()
@@ -932,7 +953,14 @@ function MatchHud.start()
 		coinsLabel.Text = tostring(number(player, BuildRules.ATTR.Coins))
 		scoreTag.set("Trophy", tostring(number(state, ATTR.Score)))
 		local combo = math.clamp((clock - comboAt) / COMBO_TIME, 0, 1)
-		scoreTag.label.TextColor3 = COLOR.Coin:Lerp(COLOR.Cream, math.clamp(combo * 2 - 1, 0, 1))
+		local loss = math.clamp((clock - lossAt) / LOSS_TIME, 0, 1)
+		scoreTag.label.TextColor3 = COLOR.Coin
+			:Lerp(COLOR.Cream, math.clamp(combo * 2 - 1, 0, 1))
+			:Lerp(COLOR.Low, math.clamp(2 - loss * 2, 0, 1))
+		lossLabel.Visible = loss < 1
+		lossLabel.Text = `-{lost}`
+		lossLabel.TextTransparency = loss * loss
+		lossLabel.TextStrokeTransparency = 0.35 + 0.65 * loss * loss
 		comboLabel.Visible = combo < 1 and not inRange
 		comboLabel.Text = `COMBO x{string.format("%g", comboBest)} +{comboScore}`
 		local grow = 1 + 0.5 * math.max(0, 1 - (clock - comboAt) * 6)

@@ -3,7 +3,8 @@
 -- (the Humanoid's, Config.PLAYER_MAX_HP; Resistance buffs lower damage taken; after Config.PLAYER_REGEN_DELAY
 -- seconds unhurt it regenerates Config.PLAYER_REGEN of max HP per second times the Regen buff), sets walk
 -- speed (Config.PLAYER_WALK_SPEED times the Speed buff, BuffService) and respawns downed players after
--- Config.PLAYER_RESPAWN_TIME. A player whose root part drops into a Tumble Pit volume goes down at once.
+-- Config.PLAYER_RESPAWN_TIME. A player whose root part drops into a Tumble Pit volume goes down at once. Each down
+-- tells the `onDown` callbacks (MatchService: death costs score).
 -- While a melee weapon is in hand a shield over HP soaks damage first (Config.MELEE_SHIELD, WeaponRules.shieldStep;
 -- mirrored in the player's MeleeShield attributes): full on spawn and at each wave's heal, empty when a melee weapon
 -- comes out mid-fight (swapping isn't a free refill), gone with any other weapon.
@@ -42,6 +43,7 @@ local connections: { [Player]: RBXScriptConnection } = {}
 local trusted: { [Player]: { character: Model, shadow: MoveRules.Shadow } } = {}
 local hurtCallbacks: { (Player, number, number) -> () } = {}
 local hitCallbacks: { (Player) -> () } = {}
+local downCallbacks: { (Player) -> () } = {}
 -- Server time each player last lost HP, for regen.
 local hurtAt: { [Player]: number } = {}
 -- Each player's melee shield: HP left, the weapon it was last checked with, and the server time it was last hit or
@@ -107,6 +109,19 @@ function PlayerService.onHit(callback: (player: Player) -> ())
 	table.insert(hitCallbacks, callback)
 end
 
+-- Calls `callback` with the player each time they go down: HP to 0 from `damage`, or a Tumble Pit (death costs score).
+function PlayerService.onDown(callback: (player: Player) -> ())
+	table.insert(downCallbacks, callback)
+end
+
+-- Counts a down in `player`'s stats and tells the `onDown` callbacks.
+local function wentDown(player: Player)
+	StatsService.add(player, "downs", 1)
+	for _, callback in downCallbacks do
+		task.spawn(callback, player)
+	end
+end
+
 -- The weapon in a player's hand.
 local function weaponOf(player: Player): Types.WeaponId?
 	return WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
@@ -161,7 +176,7 @@ function PlayerService.damage(player: Player, amount: number)
 		if humanoid.Health < before then
 			StatsService.add(player, "damageTaken", before - humanoid.Health)
 			if humanoid.Health <= 0 then
-				StatsService.add(player, "downs", 1)
+				wentDown(player)
 			end
 			for _, callback in hurtCallbacks do
 				task.spawn(callback, player, humanoid.Health, humanoid.MaxHealth)
@@ -360,7 +375,7 @@ function PlayerService.start(matchArena: Model)
 				local humanoid, root = PlayerService.getAlive(player)
 				if humanoid and root and inPit(root.Position) then
 					humanoid.Health = 0
-					StatsService.add(player, "downs", 1)
+					wentDown(player)
 				end
 			end
 		end

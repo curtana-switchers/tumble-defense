@@ -66,7 +66,7 @@ Reworked in the 2026-11-04 review (to build; ✓ marks what still stands):
 - Coins: each player has a wallet, every kill pays all teammates an equal share but at least half of it ✓, and every cleared wave pays each player a bonus ✓, raised by the Combo Multiplier, Juggle and Bounty. Spent on placing, upgrades and the shop.
 - No unlimited passive income, no % global income boosts, no endless kill refunds.
 - **Upgrades** ✓: 3 tiers per defense, lasting until it is sold; selling refunds part, or all of it in the build phase it was placed in (until the wave starts). Pointing at a defense shows a card; T upgrades, V repairs, X sells. Anyone can repair any defense, a teammate's too (the repairer pays and gets any repair refund); only the owner upgrades and sells.
-- **Score** (new): kills × Combo Multiplier, shown on the HUD and end screen; feeds the best run score leaderboard ✓.
+- **Score** (new): kills × Combo Multiplier, shown on the HUD and end screen; feeds the best run score leaderboard ✓. ✓ 0.9.37.0 death costs score (user 2026-11-16): each player down takes a fixed Config.DOWN_SCORE (300, about 5% of a normal run) off the team's score, never below 0; the HUD's score flashes red with a "-300" pop. Not in the range, the Practice Yard or the tutorial.
 
 ## Monetization
 Follows Roblox's recommended approach (2026-11-01 review). Built in before publishing. Once published, nothing that was free goes behind a paywall, and free players are never punished: every run stays winnable without paying, and offers never block play. Group boosts that help the whole team are preferred.

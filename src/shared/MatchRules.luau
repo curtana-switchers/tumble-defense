@@ -14,7 +14,7 @@ MatchRules.STATE_FOLDER = "MatchState"
 -- Match place:
 --   ReplicatedStorage.MatchState: Phase, PhaseEndsAt, Wave, WaveCount (waves to win), PlayerCount (incl. party
 --     members still arriving, Config.PARTY_JOIN_TIMEOUT), ReadyCount,
---     CoreHp, CoreMaxHp, EnemiesLeft (to spawn + alive), Score (the team's, EnemyRules.killScore), Result (Types.MatchResult, set when the match ends),
+--     CoreHp, CoreMaxHp, EnemiesLeft (to spawn + alive), Score (the team's, EnemyRules.killScore, less Config.DOWN_SCORE a down), ScoreLost (the score downs took this run; the HUD pops "-N" as it grows), Result (Types.MatchResult, set when the match ends),
 --     SurrenderEndsAt (the running vote's end), SurrenderYes, SurrenderNo, SurrenderBy (UserId of who started it; their yes is locked in), SurrenderReadyAt (when a new vote may start),
 --     BuyInDeclines (players who declined the running buy-in offer), BuyInBy (display name of who bought it),
 --     Sandbox (true in a Studio test match and the test range: LoadoutRules.pool, Config.SANDBOX_COINS; set before it replicates),
@@ -111,6 +111,7 @@ MatchRules.ATTR = table.freeze({
 	CoreSkin = "CoreSkin",
 	EnemiesLeft = "EnemiesLeft",
 	Score = "Score",
+	ScoreLost = "ScoreLost",
 	Result = "Result",
 	InMatch = "InMatch",
 	Ready = "Ready",
@@ -179,6 +180,13 @@ end
 -- What a kill worth `coins` (armor and Combo Multiplier in) pays on stage `stage`, before the team's shares.
 function MatchRules.killCoins(coins: number, stage: unknown): number
 	return math.round(coins * MatchRules.stage(stage).killPay)
+end
+
+-- The team's score after a player goes down from `score`, and how much the down took: Config.DOWN_SCORE, never
+-- below 0.
+function MatchRules.afterDown(score: number): (number, number)
+	local lost = math.clamp(Config.DOWN_SCORE, 0, math.max(score, 0))
+	return score - lost, lost
 end
 
 -- What clearing wave `wave` pays each player on stage `stage` (Config.WAVE_CLEAR_COINS times its `clearPay`).

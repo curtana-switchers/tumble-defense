@@ -6027,6 +6027,10 @@ Config.JUGGLE_REARM = 0.5
 -- Each kill scores KILL_SCORE times its multiplier, rounded.
 Config.COMBO_MULTIPLIER = { 1, 1, 1.5, 2, 2.5, 3 }
 Config.KILL_SCORE = 10
+-- Death costs score (user 2026-11-16): each time a player goes down the team's run score drops by this much, never
+-- below 0 (MatchRules.afterDown). About 5% of a normal run: a 17-wave map at stages 1-5 is some 420-650 kills solo at
+-- about 10-16 score each (combos, the stage's Dares), so 5,000-9,000 score.
+Config.DOWN_SCORE = 300
 
 -- Threads and perk cards (PerkRules, PerkService; DESIGN: Threads and perk cards). After each won round but the last,
 -- every player is dealt PERK_CARDS threads, each with a random Dare on its back, and picks one side of one card.

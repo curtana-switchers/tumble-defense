@@ -129,8 +129,10 @@ type Match = {
 	wave: number,
 	-- The run's stage (Config.STAGES): its waves' counts, enemy HP and Dares.
 	stage: number,
-	-- The team's score: each kill adds EnemyRules.killScore.
+	-- The team's score: each kill adds EnemyRules.killScore, each player down takes Config.DOWN_SCORE (never below 0).
 	score: number,
+	-- What downs took off the score this run (MatchRules.afterDown).
+	scoreLost: number,
 	coreHp: number,
 	-- The Core's HP when this wave's combat phase started.
 	waveStartHp: number,
@@ -1127,6 +1129,7 @@ function MatchService.start(setup: Types.MatchSetup)
 		wave = 0,
 		stage = stage,
 		score = 0,
+		scoreLost = 0,
 		coreHp = Config.CORE_MAX_HP,
 		waveStartHp = Config.CORE_MAX_HP,
 		buyInOffered = false,
@@ -1151,6 +1154,7 @@ function MatchService.start(setup: Types.MatchSetup)
 	state:SetAttribute(ATTR.CoreHp, match.coreHp)
 	state:SetAttribute(ATTR.CoreMaxHp, Config.CORE_MAX_HP)
 	state:SetAttribute(ATTR.Score, match.score)
+	state:SetAttribute(ATTR.ScoreLost, match.scoreLost)
 	state:SetAttribute(ATTR.WaveCount, #waves)
 	state:SetAttribute(ATTR.Stage, if range or tutorialMode then nil else stage)
 	state:SetAttribute(ATTR.Map, setup.map)
@@ -1352,6 +1356,21 @@ function MatchService.start(setup: Types.MatchSetup)
 		match.score += EnemyRules.killScore(multiplier) + dareScore
 		state:SetAttribute(ATTR.Score, match.score)
 	end)
+	-- Death costs score (Config.DOWN_SCORE), in a real run only; ScoreLost lets the HUD pop the drop.
+	if not range and not tutorialMode then
+		PlayerService.onDown(function()
+			if match.phase == "Ended" or match.phase == "Idle" then
+				return
+			end
+			local lost
+			match.score, lost = MatchRules.afterDown(match.score)
+			if lost > 0 then
+				match.scoreLost += lost
+				state:SetAttribute(ATTR.Score, match.score)
+				state:SetAttribute(ATTR.ScoreLost, match.scoreLost)
+			end
+		end)
+	end
 	EnemyService.onJuggle(function(coins)
 		EconomyService.payShared(coins, match.players, "Juggle")
 	end)
