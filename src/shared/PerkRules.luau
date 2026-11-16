@@ -1242,8 +1242,9 @@ local function conditionalRows(stats: PerkStats, killPay: number?): { Row }
 end
 
 -- The statuses trap form, weapon or thread `stats` gives: its own, its extra one, its element's, (weapons) its
--- strikes', the surface it leaves and (a Gnome Hut) every contract's. A thread's bonus lists what it needs, not gives.
-local function givesStatuses(stats: any): { [Types.StatusId]: true }
+-- strikes', the surface it leaves and (a Gnome Hut) every contract's, or only those of `contracts` when given. A
+-- thread's bonus lists what it needs, not gives.
+local function givesStatuses(stats: any, contracts: { Types.ContractId }?): { [Types.StatusId]: true }
 	local found: { [Types.StatusId]: true } = {}
 	local function walk(value: any)
 		if typeof(value) ~= "table" then
@@ -1261,7 +1262,11 @@ local function givesStatuses(stats: any): { [Types.StatusId]: true }
 			elseif key == "leaves" and Config.SURFACES[inner] then
 				walk(Config.SURFACES[inner])
 			elseif key == "contracts" and inner == true then
-				walk(Config.CONTRACTS)
+				for id, contract in Config.CONTRACTS do
+					if not contracts or table.find(contracts, id :: Types.ContractId) then
+						walk(contract)
+					end
+				end
 			elseif key ~= "bonus" then
 				walk(inner)
 			end
@@ -1285,11 +1290,13 @@ local function throws(stats: any): boolean
 end
 
 -- The statuses a team can put on enemies (R3): what its `weapons`, placed trap `forms` and taken `perks` give
--- (givesStatuses), plus Staggered when any of them knocks (a wall slam Staggers); and whether any of them knocks.
+-- (givesStatuses; a Gnome Hut only what the team's Huts' `contracts` give), plus Staggered when any of them knocks (a
+-- wall slam Staggers; Brawlers bonk); and whether any of them knocks.
 function PerkRules.teamStatuses(
 	weapons: { Types.WeaponId },
 	forms: { Types.DefenseId },
-	perks: { Types.PerkId }
+	perks: { Types.PerkId },
+	contracts: { Types.ContractId }
 ): ({ [Types.StatusId]: true }, boolean)
 	local found: { [Types.StatusId]: true } = {}
 	local knocker = false
@@ -1297,7 +1304,7 @@ function PerkRules.teamStatuses(
 		if not stats then
 			return
 		end
-		for status in givesStatuses(stats) do
+		for status in givesStatuses(stats, contracts) do
 			found[status] = true
 		end
 		if throws(stats) then
@@ -1313,6 +1320,12 @@ function PerkRules.teamStatuses(
 	end
 	for _, perk in perks do
 		add(Config.PERKS[perk])
+	end
+	for _, contract in contracts do
+		if Config.CONTRACTS[contract].bonk then
+			found.Staggered = true
+			knocker = true
+		end
 	end
 	return found, knocker
 end

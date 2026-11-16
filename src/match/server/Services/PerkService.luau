@@ -172,16 +172,20 @@ local function skipFor(player: Player): { Types.PerkId }
 end
 
 -- The threads that would do nothing for `player` yet (PerkRules.unmet): a status or knock no one on the team has a
--- source for (every player's weapon, placed forms and taken threads), or a contract none of `contracts` (the
--- player's Huts) is on.
+-- source for (every player's weapon, placed forms, Huts' contracts and taken threads), or a contract none of
+-- `contracts` (the player's Huts) is on.
 local function unmet(contracts: { Types.ContractId }): { Types.PerkId }
 	local weapons, forms, perks = {}, {}, {}
+	local teamContracts: { Types.ContractId } = {}
 	for teammate, holder in holders do
-		local weapon, placed = loadoutOf(teammate)
+		local weapon, placed, _, huts = loadoutOf(teammate)
 		if weapon then
 			table.insert(weapons, weapon)
 		end
 		table.move(placed, 1, #placed, #forms + 1, forms)
+		for _, contract in huts do
+			table.insert(teamContracts, contract)
+		end
 		local set = holder.set
 		table.move(set.threads, 1, #set.threads, #perks + 1, perks)
 		table.move(set.boons, 1, #set.boons, #perks + 1, perks)
@@ -189,7 +193,7 @@ local function unmet(contracts: { Types.ContractId }): { Types.PerkId }
 			table.move(specs, 1, #specs, #perks + 1, perks)
 		end
 	end
-	local sources, knocks = PerkRules.teamStatuses(weapons, forms, perks)
+	local sources, knocks = PerkRules.teamStatuses(weapons, forms, perks, teamContracts)
 	return PerkRules.unmet(sources, knocks, contracts)
 end
 
