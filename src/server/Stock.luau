@@ -2,7 +2,7 @@
 -- Each player's saved consumable stock (StockRules; profile `stock`), mirrored in player attribute
 -- StockRules.ATTR.Stock. RequestBuyStock buys one good for its Cogs (AccountLevel.spendCogs) and RequestBuyCrate
 -- prompts a supply crate (Config.SUPPLY_CRATES), whose receipt adds its goods, both where a place allows it
--- (`allow`: the lobby anywhere, a match's shop stall). A match takes goods out with `consume` as they are used
+-- (`allow`: the lobby anywhere, a match's shop stall); `onBought` hears both (a match puts them in the tray). A match takes goods out with `consume` as they are used
 -- from the tray (ShopService). Both places start this.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -18,6 +18,8 @@ local Stock = {}
 
 type Allowed = (player: Player) -> boolean
 local allowed: { Allowed } = {}
+type Bought = (player: Player, goods: { string }) -> ()
+local bought: { Bought } = {}
 
 -- Lets `player` buy stock wherever `where` says so (any one place saying yes is enough).
 function Stock.allow(where: Allowed)
@@ -35,6 +37,17 @@ end
 
 local function mirror(player: Player, data: ProfileSchema.Data)
 	player:SetAttribute(StockRules.ATTR.Stock, StockRules.encode(data.stock))
+end
+
+-- Calls `listener` with each player who buys stock and the goods bought (one entry per good, in order).
+function Stock.onBought(listener: Bought)
+	table.insert(bought, listener)
+end
+
+local function tellBought(player: Player, goods: { string })
+	for _, listener in bought do
+		task.spawn(listener, player, goods)
+	end
 end
 
 -- `player`'s stock (a copy), or nil while their profile isn't loaded.
@@ -87,12 +100,17 @@ function Stock.start()
 				return false
 			end
 			local goods = StockRules.crate(key)
+			local got = {}
 			if goods then
 				for id, count in goods do
 					data.stock[id] = (data.stock[id] or 0) + count
+					for _ = 1, count do
+						table.insert(got, id)
+					end
 				end
 			end
 			mirror(player, data)
+			tellBought(player, got)
 			return true
 		end)
 	end
@@ -104,6 +122,7 @@ function Stock.start()
 		end
 		if AccountLevel.spendCogs(player, StockRules.cogPrice(good) :: number, `Stock:{good}`) then
 			Stock.add(player, good, 1)
+			tellBought(player, { good })
 		end
 	end)
 	RemoteService.listen("RequestBuyCrate", { Validate.oneOf(StockRules.CRATES) }, function(player, key)

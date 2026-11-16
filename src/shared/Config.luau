@@ -4904,8 +4904,10 @@ Config.DJ = table.freeze({
 -- lasts `inviteFor` seconds, a player can be invited by the same leader again after `reinvite` seconds, and taking
 -- it moves them onto the pad into the party.
 Config.VIP_PAD = table.freeze({ inviteFor = 30, reinvite = 20 })
--- End screen: Keep It offers this many locked forms used this run, most used first (one row fits a phone).
+-- End screen: Keep It offers this many locked forms used this run, most used first (its pop-up shows one).
 Config.KEEP_IT_SHOWN = 1
+-- Seconds the result shows before the Keep It pop-up comes up over it (user 2026-11-15).
+Config.KEEP_IT_DELAY = 1.5
 -- Robux unlocks (user 2026-11-14, DESIGN: Monetization, Plan): 3 products by a locked form's base `price` (UnlockRules
 -- .robuxProduct): the first tier whose `max` it doesn't pass. Their Robux prices are set on the dashboard (suggested
 -- 75 / 100 / 150 R$; Managed Pricing), never here. Today's 45 locked forms: 4 small, 16 medium, 25 large.

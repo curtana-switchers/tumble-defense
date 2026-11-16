@@ -1,5 +1,5 @@
 --!strict
--- The shop menu (phone-first), over the HUD (Ui.fullScreen) at the loadout menu's size (LoadoutMenu.WIDE), opened at a shop stall: its prompt
+-- The shop menu (phone-first), over the HUD (Ui.fullScreen) at the loadout menu's width (LoadoutMenu.WIDE) and only as tall as its content, opened at a shop stall: its prompt
 -- (Components/ShopStall) opens the Offers tab, C or the trap bar's weapon slot (BuildController, `toggleLoadout`)
 -- the Loadout tab, and only near a stall (`addStall`, Config.SHOP_RANGE), all run (MatchRules.isShopTime; the Loadout
 -- tab's swaps in the build phase only). The header holds the tabs as icons (a tip names each on a hold or hover),
@@ -28,7 +28,7 @@
 -- Stock (not in the tutorial; user 2026-11-14): the tray's slots (in the slot block's place) beside the saved stock
 -- (StockView). Tapping a good
 -- asks: take one into the tray (RequestWithdrawStock; it leaves the stock only when used) or buy one more with Cogs
--- (RequestBuyStock). Tapping a stocked good in the tray puts it back (RequestDepositStock); ones bought with coins
+-- (RequestBuyStock; it goes straight into the tray while there's room). Tapping a stocked good in the tray puts it back (RequestDepositStock); ones bought with coins
 -- stay for the run.
 -- Robux (a narrow tab, the Robux glyph; only where the match sells helpers: OfferRules.ATTR.Helpers, so not in the
 -- tutorial, the Testing Range or a Competitive run; user 2026-11-14): the in-run helpers (OfferRules.HELPERS), a card
@@ -75,8 +75,11 @@ local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 local COLOR = Ui.COLOR
 -- Over the top right bar (its buttons would sit on the X).
 local ORDER = 7
--- The menu's size at most, in panel pixels (the loadout menu's: the bar's block sits beside the tabs' bodies).
-local MOST = LoadoutMenu.WIDE
+-- The menu's width at most, in panel pixels (the loadout menu's: the bar's block sits beside the tabs' bodies); its
+-- height at most is what the block and the offers need (`start`; user 2026-11-15: no empty bands over and under them).
+local WIDE = LoadoutMenu.WIDE.X
+-- The block's height when it has all the room it wants.
+local BLOCK_ROOM = 10000
 -- The tabs' icons, and the gap between the tabs and the Loadout tab's subtabs (LoadoutSwap.placeKinds) in the header.
 local TAB_ICON = 34
 local KINDS_GAP = 12
@@ -1071,10 +1074,13 @@ function ShopMenu.start()
 		local middle = math.min(rerollHeight / 2, rerollHeight - REROLL_LINE - 4 - iconSize / 2)
 		dice.Position = UDim2.new(0.5, 0, 0, middle)
 	end
+	-- Only as tall as the block (at its biggest) or the status line over the tallest offers.
+	local _, blockMost = bar.layoutBlock(Ui.PAD, Ui.TAB_HEADER, BLOCK_ROOM, "All")
+	local tallest = math.max(blockMost, LoadoutBar.SLIM_STATUS + 4 + OFFER_MAX)
 	Ui.fullScreen(panel, function(fill)
 		size = fill
 		layout()
-	end, MOST)
+	end, Vector2.new(WIDE, Ui.TAB_HEADER + tallest + Ui.PAD))
 	Ui.onLayout(layout)
 	showTab("Offers")
 

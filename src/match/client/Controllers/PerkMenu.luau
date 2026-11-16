@@ -3,7 +3,8 @@
 -- (PerkOffers) as trading cards, each with its rarity (Common or Rare: the ribbon, rim and colour), what it goes on and
 -- its slots, a picture, a big number, a plain sentence and the numbers it changes on that item, before and after.
 -- Every card is CARD_ASPECT (5:3, playtest 2026-11-09) at every screen size, as wide as the window allows (or as
--- tall); bigger cards show more of their rows. The window fills the screen like the other full-screen menus.
+-- tall); bigger cards show more of their rows. The window fills the screen like the other full-screen menus, but
+-- only as tall as its biggest row of cards needs.
 -- The Flip button under each card turns it over to the Dare on its back (PerkBacks) and back again; a card with no
 -- Dare left has none (a Dare the team already holds shows how many times). A pick takes the side showing. Click or
 -- tap a card, or press 1-3 (RequestPickPerk); only a press that starts after the cards open counts; on a touch
@@ -68,9 +69,11 @@ local RIBBON = 24
 local ART = 40
 -- A card's height over its width (5:3).
 local CARD_ASPECT = 3 / 5
--- The window's biggest size, in panel pixels: the default full-screen cap, without its spacer (so it reaches as high
--- as the other full-screen menus).
-local MOST = Vector2.new(980, Ui.MENU_HEIGHT)
+-- The window's widest, in panel pixels: the default full-screen cap, without its spacer. Its tallest is what a full
+-- row of cards at that width needs, with their Flips and the bottom row (user 2026-11-15: no empty bands).
+local MOST_WIDTH = 980
+local MOST_CARD = math.floor((MOST_WIDTH - 2 * Ui.PAD - (MAX_CARDS - 1) * Ui.GAP) / MAX_CARDS)
+local MOST = Vector2.new(MOST_WIDTH, CARDS_Y + math.ceil(MOST_CARD * CARD_ASPECT) + 2 * (Ui.GAP + Ui.TOUCH) + Ui.PAD)
 -- Room kept at a card's bottom for its "…".
 local MORE_HEIGHT = 18
 -- Half a flip, seconds.

@@ -8,11 +8,12 @@
 -- countdown back to the lobby, over a row of choices (user 2026-11-06): Lobby (go back now), after a won run below
 -- the last stage the next stage (the leader picks it for the team, MatchRules.ATTR.NextStage/Leader,
 -- RequestEndChoice; no countdown then, playtest 2026-11-12: players follow the leader or leave), and after a first lost match since the tutorial Play the tutorial again (TutorialRules.ATTR.Offer).
--- Above that, one offer row (phones have room for one): Keep It (user 2026-11-14: try, then buy) for the locked form
--- used most this run (BoostRules.ATTR.KeepIt: a rented trap, a Weekly Challenge kit form) with its tile, its run
--- stats (kills, damage, combos, from the stats snapshot) and two buttons: its Cog price (a confirm, then
--- RequestKeepIt) and its Robux unlock (RobuxUnlock); once it's owned (or with none), the XP Boost and Party XP Boost
--- (RequestXpBoost), which count for this run too.
+-- Above that, one offer row (phones have room for one): the XP Boost and Party XP Boost (RequestXpBoost), which count
+-- for this run too. Keep It (user 2026-11-14: try, then buy) is a pop-up over the result instead (user 2026-11-15),
+-- Config.KEEP_IT_DELAY after it shows, once a run: the locked form used most this run (BoostRules.ATTR.KeepIt: a
+-- rented trap, a Weekly Challenge kit form) with its tile, its run stats (kills, damage, combos, from the stats
+-- snapshot) and two buttons: its Cog price (a confirm, then RequestKeepIt) and its Robux unlock (RobuxUnlock); its X
+-- or keeping the form closes it.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
 -- or decline ([N]), the declines so far and the offer's timer. Reads the attributes MatchService sets (MatchRules.ATTR).
 -- The score shares its line with the run's kind (Casual or Competitive, MatchRules.ATTR.RunKind; hold its icon for why).
@@ -69,7 +70,10 @@ local OFFER_BUTTONS_Y = OFFER_Y + 30
 local BUY_WIDTH = 330
 local DECLINE_WIDTH = 170
 local STATS_WIDTH = 180
--- A Keep It row's Cog and Robux buttons.
+-- The Keep It pop-up: its width, the form's tile, the stats row, and its Cog and Robux buttons.
+local KEEP_WIDTH = 420
+local KEEP_TILE = 96
+local KEEP_TAGS_HEIGHT = 26
 local KEEP_COGS_WIDTH = 150
 local KEEP_ROBUX_WIDTH = 110
 
@@ -157,15 +161,48 @@ function EndScreen.start()
 	local inbox = RewardRules.empty()
 	local revealed = false
 	local rightHeight = 0
-	-- Rows over the return line: Keep It rows (made as forms come), then the two XP Boosts.
+	-- The row over the return line: the two XP Boosts.
 	local requestKeep, requestBoost = Remotes.get("RequestKeepIt"), Remotes.get("RequestXpBoost")
-	-- Keep It's form (nil: none) and its row: tile, stats, Cog and Robux buttons.
+	-- Keep It's form (nil: none) and its pop-up over the result: title, X, tile, stats, Cog and Robux buttons.
 	local keepForm: string? = nil
-	local keepTile = FormTile.new(panel, "KeepTile")
-	local keepTags = Icons.tagList(panel, "KeepStats", "Body", true)
-	keepTags.frame.AnchorPoint = Vector2.new(0, 0.5)
-	local keepCogs = Ui.button(panel, "KeepCogs")
-	local keepRobux = Ui.button(panel, "KeepRobux")
+	local keepGui = Ui.screen("KeepIt", 11)
+	keepGui.Enabled = false
+	local keepPanel = Ui.panel(keepGui, "KeepIt")
+	keepPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+	keepPanel.Position = UDim2.fromScale(0.5, 0.5)
+	Ui.scaled(keepPanel)
+	Ui.backdrop(keepPanel)
+	local keepTitle = Ui.label(keepPanel, "Title", nil, "Heading")
+	-- Centred, clear of the X on both sides.
+	keepTitle.Size = UDim2.fromOffset(KEEP_WIDTH - 2 * (Ui.PAD + Ui.TOUCH + Ui.GAP), Ui.TOUCH)
+	keepTitle.Position = UDim2.fromOffset(Ui.PAD + Ui.TOUCH + Ui.GAP, Ui.PAD)
+	local keepClose = Ui.closeButton(keepPanel)
+	local keepTileY = Ui.HEADER
+	local keepTile = FormTile.new(keepPanel, "KeepTile")
+	keepTile.button.Position = UDim2.fromOffset((KEEP_WIDTH - KEEP_TILE) / 2, keepTileY)
+	keepTile.button.Size = UDim2.fromOffset(KEEP_TILE, KEEP_TILE)
+	local keepTagsY = keepTileY + KEEP_TILE + Ui.GAP
+	local keepTags = Icons.tagList(keepPanel, "KeepStats", "Body", true)
+	keepTags.frame.Position = UDim2.fromOffset(Ui.PAD, keepTagsY)
+	keepTags.frame.Size = UDim2.fromOffset(KEEP_WIDTH - 2 * Ui.PAD, 0)
+	local keepList = keepTags.frame:FindFirstChildOfClass("UIListLayout") :: UIListLayout
+	keepList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	local keepButtonsY = keepTagsY + KEEP_TAGS_HEIGHT + Ui.GAP
+	local keepButtonsX = (KEEP_WIDTH - KEEP_COGS_WIDTH - Ui.GAP - KEEP_ROBUX_WIDTH) / 2
+	local keepCogs = Ui.button(keepPanel, "KeepCogs")
+	keepCogs.Position = UDim2.fromOffset(keepButtonsX, keepButtonsY)
+	keepCogs.Size = UDim2.fromOffset(KEEP_COGS_WIDTH, Ui.TOUCH)
+	local keepRobux = Ui.button(keepPanel, "KeepRobux")
+	keepRobux.Position = UDim2.fromOffset(keepButtonsX + KEEP_COGS_WIDTH + Ui.GAP, keepButtonsY)
+	keepRobux.Size = UDim2.fromOffset(KEEP_ROBUX_WIDTH, Ui.TOUCH)
+	keepPanel.Size = UDim2.fromOffset(KEEP_WIDTH, keepButtonsY + Ui.TOUCH + Ui.PAD)
+	-- Closed with its X (once a run), and when the result first showed (the pop-up waits Config.KEEP_IT_DELAY).
+	local keepClosed = false
+	local resultSince: number? = nil
+	keepClose.Activated:Connect(function()
+		keepClosed = true
+		keepGui.Enabled = false
+	end)
 	-- The local player's record of this run, once the stats snapshot arrives (for Keep It's stats).
 	local ownRecord: StatsRules.PlayerRecord? = nil
 	local function purchase(key: string, send: () -> ())
@@ -270,20 +307,8 @@ function EndScreen.start()
 	local function layoutResult()
 		local right = XP_Y + rightHeight
 		local rowY = math.max(right, HIGHLIGHT_Y + 3 * HIGHLIGHT_HEIGHT) + Ui.GAP
-		-- One offer row: Keep It while its form isn't owned, else the XP Boosts (not where XP doesn't bank).
-		if keeping() then
-			keepTile.button.Position = UDim2.fromOffset(Ui.PAD, rowY)
-			keepTile.button.Size = UDim2.fromOffset(Ui.TOUCH, Ui.TOUCH)
-			local tagsX = Ui.PAD + Ui.TOUCH + Ui.GAP
-			keepTags.frame.Position = UDim2.fromOffset(tagsX, rowY + Ui.TOUCH / 2)
-			keepTags.frame.Size =
-				UDim2.fromOffset(WIDTH - Ui.PAD - tagsX - KEEP_COGS_WIDTH - KEEP_ROBUX_WIDTH - 2 * Ui.GAP, 0)
-			keepRobux.Position = UDim2.fromOffset(WIDTH - Ui.PAD - KEEP_ROBUX_WIDTH, rowY)
-			keepRobux.Size = UDim2.fromOffset(KEEP_ROBUX_WIDTH, Ui.TOUCH)
-			keepCogs.Position = UDim2.fromOffset(WIDTH - Ui.PAD - KEEP_ROBUX_WIDTH - Ui.GAP - KEEP_COGS_WIDTH, rowY)
-			keepCogs.Size = UDim2.fromOffset(KEEP_COGS_WIDTH, Ui.TOUCH)
-			rowY += Ui.TOUCH + Ui.GAP
-		elseif banks() then
+		-- One offer row: the XP Boosts (not where XP doesn't bank).
+		if banks() then
 			for i, key in BOOSTS do
 				Ui.placeInRow(boostButtons[key], WIDTH, i, #BOOSTS, rowY, Ui.TOUCH)
 			end
@@ -306,6 +331,7 @@ function EndScreen.start()
 	end
 
 	gui.Parent = player:WaitForChild("PlayerGui")
+	keepGui.Parent = gui.Parent
 
 	Remotes.get("GameTip").OnClientEvent:Connect(function(id: string, icon: string, text: string)
 		if id == "Loss" and lossTipShown == nil then
@@ -380,8 +406,6 @@ function EndScreen.start()
 		layoutResult()
 	end
 	player:GetAttributeChangedSignal(BoostRules.ATTR.KeepIt):Connect(showKeep)
-	-- Kept: the boosts take the offer row.
-	player:GetAttributeChangedSignal(UnlockRules.ATTR.Unlocks):Connect(layoutResult)
 	showKeep()
 	-- The forms' title: "FORMS x2" with an XP multiplier (passes and boosts, ProgressService).
 	local function formsTitle(): string
@@ -464,6 +488,8 @@ function EndScreen.start()
 			and not TutorialWin.showing()
 			and (offer or phase == "Ended" and (result == "Won" or result == "Lost" or result == "Surrendered"))
 		if not gui.Enabled then
+			keepGui.Enabled = false
+			resultSince = nil
 			return
 		end
 		if not offer and not asked then
@@ -502,21 +528,30 @@ function EndScreen.start()
 			lossTipShown = true
 			Remotes.get("RequestTipSeen"):FireServer("Loss")
 		end
-		local keep = not offer and keeping()
-		keepTile.button.Visible = keep
-		keepTags.frame.Visible = keep
-		keepCogs.Visible = keep
-		keepRobux.Visible = keep
+		if offer then
+			resultSince = nil
+		elseif not resultSince then
+			resultSince = os.clock()
+		end
+		local keep = not offer
+			and keeping()
+			and not keepClosed
+			and os.clock() - (resultSince or math.huge) >= Config.KEEP_IT_DELAY
+		keepGui.Enabled = keep
 		if keep and keepForm then
 			keepTile.set(keepForm, { preview = true })
+			keepTitle.Text = `Keep {StatsRules.formName(keepForm)}?`
 			local formRecord = ownRecord and ownRecord.forms[keepForm]
-			local tagRows: { Icons.TagRow } = { { text = `Keep {StatsRules.formName(keepForm)}?` } }
+			local tagRows: { Icons.TagRow } = {}
 			if formRecord then
 				table.insert(tagRows, { icon = "Skull", text = StatsRules.short(formRecord.kills) })
 				table.insert(tagRows, { icon = "Damage", text = StatsRules.short(StatsRules.damage(formRecord)) })
 				if formRecord.combos > 0 then
 					table.insert(tagRows, { icon = "Combo", text = StatsRules.short(formRecord.combos) })
 				end
+			end
+			if #tagRows == 0 then
+				table.insert(tagRows, { text = "Yours for good, every run" })
 			end
 			keepTags.set(tagRows)
 			local price, _, affords = keepPrice(keepForm)
@@ -526,7 +561,7 @@ function EndScreen.start()
 			Ui.paint(keepRobux, COLOR.Robux)
 		end
 		for key, button in boostButtons do
-			button.Visible = not offer and banks() and not keeping()
+			button.Visible = not offer and banks()
 			local label = if key == "XpBoost" then "XP" else "Party XP"
 			button.Text =
 				`{label} x{Config.XP_BOOST.multiplier} · {Config.XP_BOOST.seconds // 60} min · {Products.priceText(

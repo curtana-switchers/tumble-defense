@@ -13,7 +13,8 @@
 -- build phase starts, `newRound`; coins still paid). At a stall (not in the tutorial) a player takes goods from their
 -- saved stock into a free tray slot (RequestWithdrawStock, StockRules.withdrawProblem; Common.Stock), marked as
 -- stocked, or puts one back (RequestDepositStock); a stocked good leaves the stock only when it's used, so one unused
--- at the run's end stays stocked. Stock bought with Cogs or crates sells at a stall too (Stock.allow). The tray is
+-- at the run's end stays stocked. Stock bought with Cogs or crates sells at a stall too (Stock.allow), and goes
+-- straight into free tray slots (Stock.onBought). The tray is
 -- kept through a rejoin. No reroll is sold for Robux, and no
 -- weapons are sold. At a stall a player may also buy a locked trap or weapon for good with Cogs (RequestBuyUnlock,
 -- Common.Unlocks: saved in the profile) or Robux (Common.RobuxUnlocks); it goes in their loadout (LoadoutService.equipBought). Not in the range,
@@ -375,7 +376,8 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 	Stock.allow(function(player)
 		return shops[player] ~= nil and curated == nil and not competitive() and not free and atStall(player)
 	end)
-	RemoteService.listen("RequestWithdrawStock", { Validate.oneOf(StockRules.STOCKABLE) }, function(player, id)
+	-- Puts one of good `id` from `player`'s saved stock into a free tray slot (marked stocked); false when it can't.
+	local function withdraw(player: Player, id: string): boolean
 		local shop = shops[player]
 		local stock = Stock.of(player)
 		if
@@ -384,15 +386,28 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 			or curated
 			or competitive()
 			or free
-			or not atStall(player)
-			or StockRules.withdrawProblem(id :: string, stock, shop.tray, taken(shop))
+			or StockRules.withdrawProblem(id, stock, shop.tray, taken(shop))
 		then
-			return
+			return false
 		end
 		local slot = ShopRules.freeTraySlot(shop.tray) :: number
-		shop.tray[slot] = id :: string
+		shop.tray[slot] = id
 		shop.stocked[slot] = true
 		publish(player, shop)
+		return true
+	end
+	RemoteService.listen("RequestWithdrawStock", { Validate.oneOf(StockRules.STOCKABLE) }, function(player, id)
+		if atStall(player) then
+			withdraw(player, id :: string)
+		end
+	end)
+	-- Stock bought mid-run goes straight into the tray while there's room (user 2026-11-15).
+	Stock.onBought(function(player, goods)
+		for _, id in goods do
+			if not withdraw(player, id) then
+				return
+			end
+		end
 	end)
 	RemoteService.listen("RequestDepositStock", { Validate.integer(1, Config.TRAY_SLOTS) }, function(player, slot)
 		local shop = shops[player]

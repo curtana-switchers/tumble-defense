@@ -19,6 +19,9 @@
 -- sending from the portal): every weapon and trap thread that fits the held weapon and the traps in the slots and
 -- the Boons (PerkRules.isBoon), a tap adding or removing one (RequestRangePerk in the range, else RequestCheatPerk;
 -- PerkRules.toggle); cheat mode outside the range also stacks the team's Dares there (RequestCheatDare).
+-- Held or hovered (IconTips), every pick says what it is in numbers (user 2026-11-15: more useful for testing): an
+-- enemy's base stats and traits, a boss's attacks and Mini, armor, Elite, an aura's effects, a pack, a Dare's or
+-- thread's rows (PerkRows), a form level and a pay stage.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -26,10 +29,13 @@ local RunService = game:GetService("RunService")
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyLook = require(ReplicatedStorage.Shared.EnemyLook)
+local CodexRules = require(ReplicatedStorage.Shared.CodexRules)
+local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local PerkRows = require(script.Parent.Parent.PerkRows)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -114,6 +120,78 @@ local function kindIcons(stats: Types.EnemyStats): { Icons.Kind }
 		table.insert(icons, "Big")
 	end
 	return icons
+end
+
+-- A share as a whole percent ("40%").
+local function percent(share: number): string
+	return `{math.floor(share * 100 + 0.5)}%`
+end
+
+-- "x1.2", trimmed.
+local function times(value: number): string
+	return `x{math.floor(value * 100 + 0.5) / 100}`
+end
+
+-- Shows `title` over `lines` (an icon before it, if given) while `object` is held or hovered.
+local function tip(object: GuiObject, title: string, lines: { string }, icon: string?)
+	local made: IconTips.Tip = { icon = icon, title = title, lines = {} }
+	for _, line in lines do
+		table.insert(made.lines, { text = line })
+	end
+	IconTips.hold(object, function()
+		return made
+	end, true)
+end
+
+-- A thread's or Dare's tip, as on a perk card (PerkRows), on `object` while held or hovered.
+local function perkTip(object: GuiObject, card: Types.PerkCard)
+	IconTips.hold(object, function()
+		local stats = Config.PERKS[card.perk]
+		local rows = PerkRules.rows(card, nil, nil, nil, PerkRows.killPay())
+		return PerkRows.tip(stats.kind, stats.displayName, rows, stats.line)
+	end, true)
+end
+
+-- Enemy `kind`'s base numbers and traits, for its tile's tip.
+local function enemyLines(kind: string): { string }
+	local stats = (Config.ENEMIES :: any)[kind] :: Types.EnemyStats
+	local codex = CodexRules.ENEMIES[kind]
+	local lines = {}
+	if codex then
+		table.insert(lines, codex.text)
+	end
+	table.insert(lines, `HP {stats.maxHp} (before the stage's HP) · speed {stats.speed} · size {stats.size}`)
+	table.insert(
+		lines,
+		`Hits {stats.attackDamage} every {stats.attackCooldown} s, reach {stats.attackReach} · Core damage {stats.coreDamage}`
+	)
+	table.insert(lines, `Pays {stats.reward} coins · knocked {times(stats.knockback)}`)
+	local traits = {}
+	if stats.attacksDefenses then
+		table.insert(traits, if stats.sparesFloorTraps then "hits defenses, not floor traps" else "hits defenses")
+	end
+	if stats.bow then
+		table.insert(traits, "shoots from afar")
+	end
+	if stats.spells then
+		table.insert(traits, `casts {table.concat(stats.spells, ", ")}`)
+	end
+	if stats.flying then
+		table.insert(traits, "flies")
+	end
+	if stats.smash then
+		table.insert(traits, `smashes through walls ({stats.wallDamage or 0} each)`)
+	end
+	if stats.vehicle then
+		table.insert(traits, "a vehicle: knocks slow it")
+	end
+	if stats.ccResist then
+		table.insert(traits, `shrugs off {percent(stats.ccResist)} of crowd control`)
+	end
+	if #traits > 0 then
+		table.insert(lines, `Also: {table.concat(traits, " · ")}`)
+	end
+	return lines
 end
 
 -- Enemy `kind`'s model in a picture filling `parent`.
@@ -253,6 +331,18 @@ function SandboxMenu.start()
 	local armorChips: { TextButton } = {}
 	for at, set in ARMOR_SETS do
 		local button = chip(wears, `Armor{at}`, set.name, ARMOR_CHIP, if #set.pieces > 0 then "Armor" else nil)
+		local armorLines = {}
+		for _, piece in set.pieces do
+			local stats = Config.ARMOR[piece]
+			table.insert(
+				armorLines,
+				`{piece}: {percent(stats.hpShare)} of max HP on top · {percent(stats.knockResist)} less knock`
+			)
+		end
+		if #set.pieces > 0 then
+			table.insert(armorLines, "Pieces take hits first, outermost first")
+		end
+		tip(button, `Armor: {set.name}`, if #armorLines > 0 then armorLines else { "No armor" }, "Armor")
 		button.Activated:Connect(function()
 			armor = at
 			pick(armorChips, armor)
@@ -263,6 +353,21 @@ function SandboxMenu.start()
 	local eliteCheck = Ui.check(dummies.list, "Elite", "Elite", "Body")
 	eliteCheck.button.Size = UDim2.fromOffset(ELITE_CHIP, ROW)
 	table.insert(wears.items, eliteCheck.button)
+	do
+		local traits = {}
+		for _, trait in Config.ELITE_TRAITS do
+			table.insert(traits, trait.displayName)
+		end
+		table.sort(traits)
+		local elites = Config.ELITE
+		tip(eliteCheck.button, "Elite", {
+			`HP {times(elites.hp)} · size {times(elites.size)} · coins {times(elites.coins)} · Core damage {times(
+				elites.coreDamage
+			)}`,
+			`Shrugs off {percent(elites.ccResist)} of crowd control`,
+			`Rolls one trait: {table.concat(traits, ", ")}`,
+		}, "Elite")
+	end
 	eliteCheck.button.Activated:Connect(function()
 		elite = not elite
 		eliteCheck.set(elite)
@@ -274,6 +379,34 @@ function SandboxMenu.start()
 		local stats = (Config.AURAS :: any)[id]
 		local button =
 			chip(auraGroup, `Aura{at}`, if stats then stats.displayName else "None", AURA_CHIP, stats and "Aura")
+		if stats then
+			local auraStats = stats :: Types.AuraStats
+			local auraLines = { `Radius {auraStats.radius} studs, round the enemy carrying it` }
+			if auraStats.speed then
+				table.insert(auraLines, `Enemies in it move {times(auraStats.speed)}`)
+			end
+			if auraStats.cooldown then
+				table.insert(auraLines, `Defenses in it: cooldowns {times(auraStats.cooldown)}`)
+			end
+			if auraStats.attacksDefenses then
+				table.insert(auraLines, "Its carrier hits defenses too")
+			end
+			if auraStats.heal then
+				table.insert(auraLines, `Enemies in it heal {percent(auraStats.heal)} of max HP a second`)
+			end
+			if auraStats.ward then
+				table.insert(auraLines, `Statuses on enemies in it last {percent(auraStats.ward)} less`)
+			end
+			if auraStats.playerSpeed then
+				table.insert(auraLines, `Players in it move {times(auraStats.playerSpeed)}`)
+			end
+			if auraStats.playerDamage then
+				table.insert(auraLines, `Players in it deal {times(auraStats.playerDamage)} damage`)
+			end
+			tip(button, auraStats.displayName, auraLines, "Aura")
+		else
+			tip(button, "No aura", { "The dummies carry no aura" })
+		end
 		local icon = button:FindFirstChild("AuraIcon")
 		if stats and icon and icon:IsA("Frame") then
 			-- The Aura icon in the aura's own colour (its ring and sparkles).
@@ -305,6 +438,7 @@ function SandboxMenu.start()
 		local buttons: { [Types.PerkId]: TextButton } = {}
 		for _, perk in dareIds do
 			local button = chip(group, `Dare{perk}`, Config.PERKS[perk].displayName, DARE_CHIP, "Dare")
+			perkTip(button, { perk = perk })
 			button.Activated:Connect(function()
 				tap(perk)
 			end)
@@ -327,6 +461,11 @@ function SandboxMenu.start()
 		table.move(RangeRules.PACKS, 1, #RangeRules.PACKS, 2, packValues)
 		for at, value in packValues do
 			local button = chip(packs, `Pack{value}`, if value == 0 then "Lane's" else tostring(value), PACK_CHIP)
+			tip(button, if value == 0 then "The lane's pack" else `Packs of {value}`, {
+				if value == 0
+					then "As many walk at once as the lane's own setting"
+					else `{value} dummies walk the lane at once, on repeat`,
+			})
 			button.Activated:Connect(function()
 				pack = value
 				pick(packChips, at)
@@ -362,6 +501,7 @@ function SandboxMenu.start()
 		local tile = Ui.tile(dummies.list, kind, nameOf(kind))
 		tile.button.Size = UDim2.fromOffset(TILE.X, TILE.Y)
 		picture(tile.picture, kind)
+		tip(tile.button, nameOf(kind), enemyLines(kind))
 		for at, icon: Icons.Kind in kindIcons(stats) do
 			local mark = Icons.make(tile.button, icon, TILE_ICON)
 			mark.Position = UDim2.fromOffset(4 + TILE_ICON / 2 + (at - 1) * (TILE_ICON + 2), 4 + TILE_ICON / 2)
@@ -399,6 +539,31 @@ function SandboxMenu.start()
 		local right = 2 * Ui.PAD + BOSS_PICTURE
 		local rest = BOSS_CARD.X - right - Ui.PAD
 		local name = Ui.label(card, "Name", boss.displayName, "Body")
+		do
+			local lines = enemyLines(boss.kind)
+			local codex = CodexRules.ENEMIES[id]
+			if codex then
+				lines[1] = codex.text
+			end
+			table.insert(lines, `Attacks: {table.concat(boss.attacks, ", ")}`)
+			local crew = boss.crew
+			if crew then
+				table.insert(lines, `Crew: {crew.count} {nameOf(crew.kind)} (Mini {crew.miniCount})`)
+			end
+			local dismount = boss.dismount
+			if dismount then
+				table.insert(lines, `Then fights on as {nameOf(dismount.kind)}: {table.concat(dismount.attacks, ", ")}`)
+			end
+			local mini = boss.mini
+			table.insert(
+				lines,
+				`Mini ({mini.displayName}): HP {times(mini.hp)} · size {times(mini.size)} · coins {times(mini.coins)} · Core damage {times(
+					mini.coreDamage
+				)}`
+			)
+			table.insert(lines, `Mini attacks: {table.concat(mini.attacks, ", ")}`)
+			tip(card, boss.displayName, lines)
+		end
 		name.Position = UDim2.fromOffset(right, Ui.PAD)
 		name.Size = UDim2.fromOffset(rest, BOSS_CARD.Y - 2 * Ui.PAD - ROW - Ui.GAP)
 		for column, size in BOSS_SIZES do
@@ -491,6 +656,11 @@ function SandboxMenu.start()
 					LEVEL_CHIP,
 					if value < 0 then "Player" else "Level"
 				)
+				tip(button, if value < 0 then "Your levels" else `Level {value}`, {
+					if value < 0
+						then "Every form counts as the level you have it at"
+						else `Every form of yours counts as level {value} here`,
+				}, if value < 0 then "Player" else "Level")
 				button.Activated:Connect(function()
 					Remotes.get("RequestRangeLevel"):FireServer(value)
 				end)
@@ -507,6 +677,10 @@ function SandboxMenu.start()
 			local payChips: { TextButton } = {}
 			for stage = 1, #Config.STAGES do
 				local button = chip(pay, `Pay{stage}`, tostring(stage), PAY_CHIP)
+				local info = MatchRules.stage(stage)
+				tip(button, `Stage {stage} pay`, {
+					`Kills pay x{info.killPay}, wave clears x{info.clearPay}`,
+				}, "Coin")
 				button.Activated:Connect(function()
 					Remotes.get("RequestRangePay"):FireServer(stage)
 				end)
@@ -602,6 +776,7 @@ function SandboxMenu.start()
 			for _, card in cards do
 				local code = PerkRules.encodeCard(card)
 				local button = chip(group, code, Config.PERKS[card.perk].displayName, PERK_CHIP)
+				perkTip(button, card)
 				local owned = if card.form
 					then set.specs[card.form] or {}
 					elseif PerkRules.isBoon(card.perk) then set.boons

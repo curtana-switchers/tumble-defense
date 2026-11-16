@@ -1416,6 +1416,11 @@ function MatchService.start(setup: Types.MatchSetup)
 		-- Ticked in a build phase: readies them shortly, unless they're ready already.
 		local waiting = on and match.phase == "Build" and player:GetAttribute(ATTR.Ready) ~= true
 		scheduleAutoReady(player, not waiting)
+		-- Unticked in a build phase: unready them too (user 2026-11-15).
+		if not on and match.phase == "Build" and player:GetAttribute(ATTR.Ready) == true then
+			player:SetAttribute(ATTR.Ready, false)
+			refreshCounts()
+		end
 	end)
 
 	-- Not in the Practice Yard, whose players leave on their own (RequestLeave).
