@@ -176,8 +176,8 @@ Remotes.NAMES = table.freeze({
 	"RequestMarkSeen",
 	-- (tool) Test builds, testers only (TestRules): use Test panel tool `tool` (a TestRules.TOOLS id or WIPE).
 	"RequestTestTool",
-	-- (card: PerkRules.encodeCard) Test builds, match, cheat mode only: adds a weapon or trap thread, or
-	-- removes it if the player has it (PerkRules.toggle).
+	-- (card: PerkRules.encodeCard) Test builds, match, cheat mode only: adds a weapon or trap thread, raises its
+	-- step, or removes it at its last step (PerkRules.toggle).
 	"RequestCheatPerk",
 	-- (card: PerkRules.encodeCard) Match, the Testing Range only: the same as RequestCheatPerk, Boons too.
 	"RequestRangePerk",

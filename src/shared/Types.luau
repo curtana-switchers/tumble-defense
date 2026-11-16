@@ -1382,6 +1382,8 @@ export type PerkStats = {
 	-- Plain words for the card, and its headline number (Dares have no `big`).
 	line: string,
 	big: string?,
+	-- Taken in steps (Config.THREAD_STEPS; PerkRules.stepped): only plain numbers a step can scale.
+	steps: boolean?,
 	applies: PerkApplies?,
 	weapons: { WeaponId }?,
 	frameworks: { WeaponFramework }?,
@@ -1490,10 +1492,12 @@ export type PerkStats = {
 }
 
 -- A perk card on offer: the perk and, for a thread on a trap, the trap form it goes on.
-export type PerkCard = { perk: PerkId, form: DefenseId? }
+-- `step`: the step (Config.THREAD_STEPS) a card shows, for a thread with `steps`; 1 when nil (PerkRules.nextStep).
+export type PerkCard = { perk: PerkId, form: DefenseId?, step: number? }
 
 -- One player's perks for the run (PerkRules): weapon threads (kept across weapon swaps, dormant when the
--- weapon doesn't fit them), threads per trap form (`specs`), and the player's own Commons (`boons`).
+-- weapon doesn't fit them), threads per trap form (`specs`), and the player's own Commons (`boons`). A thread with
+-- `steps` is in its list once per step held, side by side (PerkRules.collapse).
 export type PerkSet = { threads: { PerkId }, specs: { [DefenseId]: { PerkId } }, boons: { PerkId } }
 
 -- A key of Config.COSMETICS ("BrassConfetti", "GoldArrowTower"). Plain string, like WeaponId.

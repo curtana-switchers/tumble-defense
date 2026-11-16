@@ -6,7 +6,8 @@
 -- `infusion`, `hitBonus`, `arcs`, `pierce`, `killbox`, `momentum`, `spellbreak`, `blasts`, `killBlast`, `echo`,
 -- `nthDamage`, `trails` and `killHeal`; `specialize` puts trap threads into a form's stats (`bonusFor`, a hunter's
 -- `prey`: `isPrey`, `preyDamage`); `effects` lists a card's numbers before and after for the card itself, `rows` its
--- rows; Dares change spawns through `dareSpawn`, `dareExtra` and `dareBrings` and pay through `dareReward` and `dareWaveCoins`.
+-- rows. Thread tiers: a `steps` thread is held once per step in its list (`collapse`, `stepIn`) and read at its step
+-- (`stepped`), taken again into the same slot (`fits`, `take`); `bigFor` and `numeral` show a step. Dares change spawns through `dareSpawn`, `dareExtra` and `dareBrings` and pay through `dareReward` and `dareWaveCoins`.
 local Config = require(script.Parent.Config)
 local IconInfo = require(script.Parent.IconInfo)
 local Types = require(script.Parent.Types)
@@ -85,6 +86,196 @@ table.sort(ids, function(a, b)
 end)
 PerkRules.IDS = table.freeze(ids)
 
+-- Thread tiers: the fields a step scales (anything else would need its own step rule, so a `steps` thread has none).
+local STEP_FIELDS: { [string]: true } = {}
+for _, field in
+	{
+		"displayName",
+		"kind",
+		"line",
+		"big",
+		"steps",
+		"applies",
+		"weapons",
+		"frameworks",
+		"families",
+		"forms",
+		"damage",
+		"cooldown",
+		"reach",
+		"knockback",
+		"hp",
+		"arc",
+		"headroom",
+		"lifesteal",
+		"bonus",
+		"prey",
+		"killbox",
+		"crit",
+		"buff",
+	}
+do
+	STEP_FIELDS[field] = true
+end
+for id, stats in Config.PERKS do
+	if stats.steps then
+		assert(stats.kind == "Common" and not stats.repeats, `{id}: only a Common steps`)
+		for field in stats :: any do
+			assert(STEP_FIELDS[field], `{id}: {field} can't step`)
+		end
+	end
+end
+-- What a buff of each kind is worth at nothing (Speed and Damage multiply, Resistance and Regen add).
+local BUFF_NONE: { [Types.BuffKind]: number } = { Speed = 1, Damage = 1, Resistance = 0, Regen = 0 }
+local NUMERALS = { "I", "II", "III", "IV", "V" }
+
+-- How many steps `perk` is taken in: #Config.THREAD_STEPS for a `steps` thread, else 1 (whole).
+function PerkRules.maxStep(perk: Types.PerkId): number
+	local stats = Config.PERKS[perk]
+	return if stats and stats.steps then #Config.THREAD_STEPS else 1
+end
+
+-- "I", "II", "III".
+function PerkRules.numeral(step: number): string
+	return NUMERALS[step] or tostring(step)
+end
+
+-- How many times `list` holds `perk` (its step there, 0 = not held), at most its `maxStep`.
+function PerkRules.stepIn(list: { Types.PerkId }?, perk: Types.PerkId): number
+	local count = 0
+	for _, owned in list or {} :: { Types.PerkId } do
+		if owned == perk then
+			count += 1
+		end
+	end
+	return math.min(count, PerkRules.maxStep(perk))
+end
+
+-- `list`'s threads once each, in order of first place, with their steps.
+function PerkRules.collapse(list: { Types.PerkId }): { { perk: Types.PerkId, step: number } }
+	local result: { { perk: Types.PerkId, step: number } } = {}
+	local seen: { [Types.PerkId]: { perk: Types.PerkId, step: number } } = {}
+	for _, perk in list do
+		local entry = seen[perk]
+		if entry then
+			entry.step = math.min(entry.step + 1, PerkRules.maxStep(perk))
+		else
+			local first = { perk = perk, step = 1 }
+			seen[perk] = first
+			table.insert(result, first)
+		end
+	end
+	return result
+end
+
+local function toward(full: number, none: number, share: number): number
+	return none + (full - none) * share
+end
+
+local steppedCache: { [string]: PerkStats } = {}
+
+-- `perk`'s stats at `step` (Config.THREAD_STEPS): each number it changes moved that share of the way from nothing to
+-- its full value. A whole thread, or the last step, is its Config entry.
+function PerkRules.stepped(perk: Types.PerkId, step: number): PerkStats
+	local stats = Config.PERKS[perk]
+	local top = PerkRules.maxStep(perk)
+	if top <= 1 or step >= top then
+		return stats
+	end
+	local key = `{perk}#{step}`
+	local cached = steppedCache[key]
+	if cached then
+		return cached
+	end
+	local share = Config.THREAD_STEPS[math.max(1, step)]
+	local result = table.clone(stats)
+	local function scaled(value: number?, none: number): number?
+		return if value then toward(value, none, share) else nil
+	end
+	result.damage = scaled(stats.damage, 1)
+	result.cooldown = scaled(stats.cooldown, 1)
+	result.reach = scaled(stats.reach, 1)
+	result.knockback = scaled(stats.knockback, 1)
+	result.hp = scaled(stats.hp, 1)
+	result.arc = scaled(stats.arc, 0)
+	result.headroom = scaled(stats.headroom, 0)
+	result.lifesteal = scaled(stats.lifesteal, 0)
+	if stats.bonus then
+		local bonus = table.clone(stats.bonus)
+		bonus.value = toward(bonus.value, 1, share)
+		result.bonus = bonus
+	end
+	if stats.prey then
+		local prey = table.clone(stats.prey)
+		prey.damage = toward(prey.damage, 1, share)
+		result.prey = prey
+	end
+	if stats.killbox then
+		local killbox = table.clone(stats.killbox)
+		killbox.bonus = toward(killbox.bonus, 1, share)
+		result.killbox = killbox
+	end
+	if stats.crit then
+		local crit = table.clone(stats.crit)
+		crit.chance = toward(crit.chance, 0, share)
+		if crit.damage > 0 then
+			crit.damage = toward(crit.damage, Config.CRIT.damage, share)
+		end
+		result.crit = crit
+	end
+	if stats.buff then
+		result.buff = { kind = stats.buff.kind, value = toward(stats.buff.value, BUFF_NONE[stats.buff.kind], share) }
+	end
+	table.freeze(result)
+	steppedCache[key] = result
+	return result
+end
+
+-- A number for a card's big text: at most two decimals, no trailing zeros.
+local function short(value: number): string
+	local text = string.gsub(string.format("%.2f", value), "0+$", "")
+	return (string.gsub(text, "%.$", ""))
+end
+
+-- `perk`'s big number for taking it to `step`: what that step adds (its full `big` scaled by the step's share
+-- of it; a "×" multiplier shows the one it reaches). A whole thread's is its `big`.
+function PerkRules.bigFor(perk: Types.PerkId, step: number): string
+	local stats = Config.PERKS[perk]
+	local big = stats.big or ""
+	if PerkRules.maxStep(perk) <= 1 then
+		return big
+	end
+	local steps = Config.THREAD_STEPS
+	local at = math.clamp(step, 1, #steps)
+	local times = string.match(big, "^×([%d%.]+)$")
+	if times then
+		local crit = PerkRules.stepped(perk, at).crit
+		return `×{short(if crit then crit.damage else toward(tonumber(times) or 1, 1, steps[at]))}`
+	end
+	local sign, number, rest = string.match(big, "^([%+%-]?)([%d%.]+)(.*)$")
+	if not number then
+		return big
+	end
+	local gain = (tonumber(number) or 0) * (steps[at] - (steps[at - 1] or 0))
+	return `{if sign ~= "" then sign else "+"}{short(gain)}{rest}`
+end
+
+-- The step `card` holds in `set` (0 = not held).
+function PerkRules.heldStep(set: PerkSet, card: PerkCard): number
+	local stats = Config.PERKS[card.perk]
+	if not stats or stats.kind == "Dare" then
+		return 0
+	elseif card.form then
+		return PerkRules.stepIn(set.specs[card.form], card.perk)
+	end
+	return PerkRules.stepIn(if stats.applies == "You" then set.boons else set.threads, card.perk)
+end
+
+-- The step taking `card` would bring it to in `set` (its last step when already there).
+function PerkRules.nextStep(set: PerkSet, card: PerkCard): number
+	return math.min(PerkRules.heldStep(set, card) + 1, PerkRules.maxStep(card.perk))
+end
+
 function PerkRules.newSet(): PerkSet
 	return { threads = {}, specs = {}, boons = {} }
 end
@@ -162,15 +353,44 @@ function PerkRules.fitsForm(perk: Types.PerkId, form: Types.DefenseId): boolean
 	return true
 end
 
--- How many of `set`'s weapon threads work on `weapon`. Others go dormant and free their slot until swapped back.
+-- How many of `set`'s weapon threads work on `weapon` (a thread's steps share its slot). Others go dormant and free
+-- their slot until swapped back.
 local function weaponCount(set: PerkSet, weapon: Types.WeaponId): number
 	local count = 0
-	for _, owned in set.threads do
-		if PerkRules.fitsWeapon(owned, weapon) then
+	for _, entry in PerkRules.collapse(set.threads) do
+		if PerkRules.fitsWeapon(entry.perk, weapon) then
 			count += 1
 		end
 	end
 	return count
+end
+
+-- The slots `specs` fill (a thread's steps share its slot).
+function PerkRules.slotsUsed(specs: { Types.PerkId }?): number
+	return #PerkRules.collapse(specs or {})
+end
+
+-- Puts one more step of `perk` into `list`, beside the steps it has.
+local function addStep(list: { Types.PerkId }, perk: Types.PerkId)
+	for at = #list, 1, -1 do
+		if list[at] == perk then
+			table.insert(list, at + 1, perk)
+			return
+		end
+	end
+	table.insert(list, perk)
+end
+
+-- Takes every step of `perk` out of `list`; false when it had none.
+local function removeAll(list: { Types.PerkId }, perk: Types.PerkId): boolean
+	local found = false
+	for at = #list, 1, -1 do
+		if list[at] == perk then
+			table.remove(list, at)
+			found = true
+		end
+	end
+	return found
 end
 
 -- How many times the team's `dares` hold `perk`.
@@ -184,9 +404,9 @@ function PerkRules.stacks(dares: { Types.PerkId }, perk: Types.PerkId): number
 	return count
 end
 
--- True when `set` can take `card` now: it fits the `weapon` or a trap form in `traps`, its item has a free slot, and
--- nobody has it already (a Dare: the team in `dares` holds it fewer than Config.DARE_STACKS times; a `repeats` card
--- always fits).
+-- True when `set` can take `card` now: it fits the `weapon` or a trap form in `traps`, and its item has a free slot
+-- and doesn't hold it yet, or holds it below its last step (`maxStep`: the next step goes in the same slot; a Dare:
+-- the team in `dares` holds it fewer than Config.DARE_STACKS times; a `repeats` card always fits).
 function PerkRules.fits(
 	set: PerkSet,
 	dares: { Types.PerkId },
@@ -199,8 +419,10 @@ function PerkRules.fits(
 		return false
 	elseif stats.kind == "Dare" then
 		return card.form == nil and PerkRules.stacks(dares, card.perk) < Config.DARE_STACKS
-	elseif stats.applies == "You" then
-		return card.form == nil and (stats.repeats == true or not table.find(set.boons, card.perk))
+	end
+	local top = PerkRules.maxStep(card.perk)
+	if stats.applies == "You" then
+		return card.form == nil and (stats.repeats == true or PerkRules.stepIn(set.boons, card.perk) < top)
 	end
 	local form = card.form
 	if form then
@@ -208,11 +430,14 @@ function PerkRules.fits(
 			return false
 		end
 		local specs = set.specs[form] or {}
-		return #specs < Config.THREAD_SLOTS and not table.find(specs, card.perk)
+		local held = PerkRules.stepIn(specs, card.perk)
+		return if held > 0 then held < top else PerkRules.slotsUsed(specs) < Config.THREAD_SLOTS
 	end
-	return PerkRules.fitsWeapon(card.perk, weapon)
-		and not table.find(set.threads, card.perk)
-		and weaponCount(set, weapon) < Config.THREAD_SLOTS
+	if not PerkRules.fitsWeapon(card.perk, weapon) then
+		return false
+	end
+	local held = PerkRules.stepIn(set.threads, card.perk)
+	return if held > 0 then held < top else weaponCount(set, weapon) < Config.THREAD_SLOTS
 end
 
 -- Up to `count` (default Config.PERK_CARDS) thread cards for `set`, each a different thread that `fits`: each card is
@@ -327,21 +552,25 @@ function PerkRules.rollDares(
 	return backs
 end
 
--- Adds `card` to `set` (call `fits` first). Dares go to the team, not the set.
+-- Adds `card` to `set` (call `fits` first): a held thread with `steps` goes up a step. Dares go to the team, not the
+-- set.
 function PerkRules.take(set: PerkSet, card: PerkCard)
 	local stats = Config.PERKS[card.perk]
+	local top = PerkRules.maxStep(card.perk)
 	if stats.kind == "Dare" then
 		return
 	elseif stats.applies == "You" then
-		if not table.find(set.boons, card.perk) then
-			table.insert(set.boons, card.perk)
+		if PerkRules.stepIn(set.boons, card.perk) < top then
+			addStep(set.boons, card.perk)
 		end
 	elseif card.form then
 		local specs = set.specs[card.form] or {}
 		set.specs[card.form] = specs
-		table.insert(specs, card.perk)
-	else
-		table.insert(set.threads, card.perk)
+		if PerkRules.stepIn(specs, card.perk) < top then
+			addStep(specs, card.perk)
+		end
+	elseif PerkRules.stepIn(set.threads, card.perk) < top then
+		addStep(set.threads, card.perk)
 	end
 end
 
@@ -351,47 +580,54 @@ function PerkRules.isBoon(perk: Types.PerkId): boolean
 	return stats ~= nil and stats.applies == "You" and stats.buff ~= nil and not stats.repeats
 end
 
--- The Threads tab (cheat mode, the Testing Range): removes `card` from `set` if it's there, else adds it, making
--- room on its item (the oldest thread there goes). A Boon (`isBoon`) goes in `set.boons`. False when it doesn't fit
--- `weapon` or its form.
+-- The Threads tab (cheat mode, the Testing Range): a tap on `card` adds it, making room on its item (the oldest
+-- thread there goes, every step of it), raises it a step while it has steps to go, and at its last step removes it.
+-- A Boon (`isBoon`) goes in `set.boons`. False when it doesn't fit `weapon` or its form.
 function PerkRules.toggle(set: PerkSet, card: PerkCard, weapon: Types.WeaponId): boolean
 	local form = card.form
-	if form == nil and PerkRules.isBoon(card.perk) then
-		local at = table.find(set.boons, card.perk)
-		if at then
-			table.remove(set.boons, at)
+	local perk = card.perk
+	local top = PerkRules.maxStep(perk)
+	-- Steps `list` up, or takes it out at its last step; false when `list` doesn't hold it.
+	local function cycle(list: { Types.PerkId }): boolean
+		local held = PerkRules.stepIn(list, perk)
+		if held == 0 then
+			return false
+		elseif held < top then
+			addStep(list, perk)
 		else
-			table.insert(set.boons, card.perk)
+			removeAll(list, perk)
 		end
 		return true
-	elseif form and PerkRules.fitsForm(card.perk, form) then
+	end
+	if form == nil and PerkRules.isBoon(perk) then
+		if not cycle(set.boons) then
+			addStep(set.boons, perk)
+		end
+		return true
+	elseif form and PerkRules.fitsForm(perk, form) then
 		local specs = set.specs[form] or {}
 		set.specs[form] = specs
-		local at = table.find(specs, card.perk)
-		if at then
-			table.remove(specs, at)
+		if cycle(specs) then
 			return true
 		end
-		if #specs >= Config.THREAD_SLOTS then
-			table.remove(specs, 1)
+		if PerkRules.slotsUsed(specs) >= Config.THREAD_SLOTS then
+			removeAll(specs, specs[1])
 		end
-		table.insert(specs, card.perk)
+		addStep(specs, perk)
 		return true
-	elseif form == nil and PerkRules.fitsWeapon(card.perk, weapon) then
-		local at = table.find(set.threads, card.perk)
-		if at then
-			table.remove(set.threads, at)
+	elseif form == nil and PerkRules.fitsWeapon(perk, weapon) then
+		if cycle(set.threads) then
 			return true
 		end
 		if weaponCount(set, weapon) >= Config.THREAD_SLOTS then
-			for index, owned in set.threads do
+			for _, owned in set.threads do
 				if PerkRules.fitsWeapon(owned, weapon) then
-					table.remove(set.threads, index)
+					removeAll(set.threads, owned)
 					break
 				end
 			end
 		end
-		table.insert(set.threads, card.perk)
+		addStep(set.threads, perk)
 		return true
 	end
 	return false
@@ -460,11 +696,12 @@ function PerkRules.encodeBacks(backs: { PerkCard }, count: number): string
 	return table.concat(parts, ",")
 end
 
--- Every perk in `set` as cards, threads first, then trap threads by form, then the player's own Commons.
+-- Every perk in `set` as cards, each once with the `step` it holds: threads first, then trap threads by form, then
+-- the player's own Commons.
 function PerkRules.cardsOf(set: PerkSet): { PerkCard }
 	local cards = {}
-	for _, perk in set.threads do
-		table.insert(cards, { perk = perk })
+	for _, entry in PerkRules.collapse(set.threads) do
+		table.insert(cards, { perk = entry.perk, step = entry.step })
 	end
 	local forms = {}
 	for form in set.specs do
@@ -472,18 +709,25 @@ function PerkRules.cardsOf(set: PerkSet): { PerkCard }
 	end
 	table.sort(forms)
 	for _, form in forms do
-		for _, perk in set.specs[form] do
-			table.insert(cards, { perk = perk, form = form })
+		for _, entry in PerkRules.collapse(set.specs[form]) do
+			table.insert(cards, { perk = entry.perk, form = form, step = entry.step })
 		end
 	end
-	for _, perk in set.boons do
-		table.insert(cards, { perk = perk })
+	for _, entry in PerkRules.collapse(set.boons) do
+		table.insert(cards, { perk = entry.perk, step = entry.step })
 	end
 	return cards
 end
 
+-- A thread held at step N is in the text N times (`decodeSet` takes each).
 function PerkRules.encodeSet(set: PerkSet): string
-	return PerkRules.encodeCards(PerkRules.cardsOf(set))
+	local cards = {}
+	for _, card in PerkRules.cardsOf(set) do
+		for _ = 1, card.step or 1 do
+			table.insert(cards, { perk = card.perk, form = card.form })
+		end
+	end
+	return PerkRules.encodeCards(cards)
 end
 
 function PerkRules.decodeSet(value: unknown): PerkSet
@@ -507,12 +751,13 @@ function PerkRules.decodeIds(value: unknown): { Types.PerkId }
 	return list
 end
 
--- The threads in `set` that work on `weapon` (the rest stay dormant), at most Config.THREAD_SLOTS of them.
+-- The threads in `set` that work on `weapon` (the rest stay dormant), at most Config.THREAD_SLOTS of them, each at
+-- its step (`stepped`).
 function PerkRules.activeThreads(set: PerkSet, weapon: Types.WeaponId): { PerkStats }
 	local active = {}
-	for _, perk in set.threads do
-		if PerkRules.fitsWeapon(perk, weapon) and #active < Config.THREAD_SLOTS then
-			table.insert(active, Config.PERKS[perk])
+	for _, entry in PerkRules.collapse(set.threads) do
+		if PerkRules.fitsWeapon(entry.perk, weapon) and #active < Config.THREAD_SLOTS then
+			table.insert(active, PerkRules.stepped(entry.perk, entry.step))
 		end
 	end
 	return active
@@ -798,17 +1043,17 @@ end
 
 -- A trap's stats after its threads `specs`: damage, cooldown, reach and HP multiplied, knockback and lift
 -- multiplied, its status replaced or added to, stacks, surface, chains, shots and the thread behaviours (Types.PerkStats
--- says each) added. A copy.
+-- says each) added, each thread at its step (`collapse`, `stepped`). A copy.
 function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }): Types.DefenseStats
 	if #specs == 0 then
 		return stats
 	end
 	local result = table.clone(stats)
-	for _, perk in specs do
-		local spec = Config.PERKS[perk]
-		if not spec then
+	for _, entry in PerkRules.collapse(specs) do
+		if not Config.PERKS[entry.perk] then
 			continue
 		end
+		local spec = PerkRules.stepped(entry.perk, entry.step)
 		result.damage *= spec.damage or 1
 		if result.boltDamage then
 			result.boltDamage *= (spec.damage or 1) * (spec.boltDamage or 1)
@@ -997,21 +1242,27 @@ local WEAPON_SHOWN: { { stat: Types.StatId, unit: string, get: (link: Types.Weap
 }
 
 -- The numbers `card` changes, before and after (UpgradeRules.value each): a thread on `weapon`'s first attack,
--- or on its trap form at `tier` with the player's `specs` for it already in. Your own Commons, Dares and
--- conditional bonuses list none (`rows` adds theirs).
+-- or on its trap form at `tier` with the player's other `specs` for it already in; a stepped thread from the step
+-- below `card.step` to it. Your own Commons, Dares and conditional bonuses list none (`rows` adds theirs).
 function PerkRules.effects(
 	card: PerkCard,
 	weapon: Types.WeaponId?,
 	specs: { Types.PerkId }?,
 	tier: number?
 ): { UpgradeRules.Change }
-	local stats = Config.PERKS[card.perk]
+	local step = math.clamp(card.step or 1, 1, PerkRules.maxStep(card.perk))
+	local stats = PerkRules.stepped(card.perk, step)
 	if card.form then
 		local base = UpgradeRules.stats(card.form, tier or 0)
 		if not base then
 			return {}
 		end
-		local had = specs or {}
+		-- Before: the other threads and this one's steps below `step`; after: one more step.
+		local had = table.clone(specs or {})
+		removeAll(had, card.perk)
+		for _ = 1, step - 1 do
+			table.insert(had, card.perk)
+		end
 		local with = table.clone(had)
 		table.insert(with, card.perk)
 		return UpgradeRules.diff(PerkRules.specialize(base, had), PerkRules.specialize(base, with))
@@ -1020,8 +1271,9 @@ function PerkRules.effects(
 	if not onWeapon(stats) or not weaponStats then
 		return {}
 	end
-	local link = WeaponRules.link(weaponStats, 1)
-	local after = PerkRules.weaponLink(link, { stats })
+	local first = WeaponRules.link(weaponStats, 1)
+	local link = if step > 1 then PerkRules.weaponLink(first, { PerkRules.stepped(card.perk, step - 1) }) else first
+	local after = PerkRules.weaponLink(first, { stats })
 	local list = {}
 	for _, shown in WEAPON_SHOWN do
 		local from, to = shown.get(link), shown.get(after)
@@ -1513,7 +1765,7 @@ end
 -- show it on, else its plain changes as percentages and amounts; the statuses it adds; what it does only
 -- sometimes; your own Commons' buff and coins and a Dare's cost and pay; sorted gains, costs (a Dare's first), info, then
 -- Pairs. `killPay`: the stage's kill pay (MatchRules.stage), which a Dare's kill coins follow; 0 for a stage's own
--- Dare, which pays none.
+-- Dare, which pays none. A stepped thread's numbers are at `card.step` (1 when nil).
 function PerkRules.rows(
 	card: PerkCard,
 	weapon: Types.WeaponId?,
@@ -1521,7 +1773,7 @@ function PerkRules.rows(
 	tier: number?,
 	killPay: number?
 ): { Row }
-	local stats = Config.PERKS[card.perk]
+	local stats = PerkRules.stepped(card.perk, card.step or 1)
 	local rows: { Row } = {}
 	local changes = PerkRules.effects(card, weapon, specs, tier)
 	if #changes > 0 then

@@ -160,6 +160,12 @@ function PerkCard.make(parent: Instance, name: string): View
 	}
 end
 
+-- A card's name, with its step (I, II, III) for a thread that has steps.
+function PerkCard.name(card: Types.PerkCard): string
+	local name = Config.PERKS[card.perk].displayName
+	return if PerkRules.maxStep(card.perk) > 1 then `{name} {PerkRules.numeral(card.step or 1)}` else name
+end
+
 -- What a card goes on and its slot text, for a player holding `holding`.
 function PerkCard.describe(card: Types.PerkCard, holding: Holding): (string, string)
 	local stats = Config.PERKS[card.perk]
@@ -171,12 +177,13 @@ function PerkCard.describe(card: Types.PerkCard, holding: Holding): (string, str
 	end
 	local slots = Config.THREAD_SLOTS
 	if card.form then
-		return Config.DEFENSES[card.form].displayName, `{#(holding.set.specs[card.form] or {})}/{slots} slots`
+		return Config.DEFENSES[card.form].displayName,
+			`{PerkRules.slotsUsed(holding.set.specs[card.form])}/{slots} slots`
 	end
 	local weapon = holding.weapon
 	local used = 0
-	for _, owned in holding.set.threads do
-		if weapon and PerkRules.fitsWeapon(owned, weapon) then
+	for _, entry in PerkRules.collapse(holding.set.threads) do
+		if weapon and PerkRules.fitsWeapon(entry.perk, weapon) then
 			used += 1
 		end
 	end
@@ -212,8 +219,9 @@ function PerkCard.rows(card: Types.PerkCard, holding: Holding): ({ PerkRules.Row
 end
 
 -- Fills `view` with `card` for a player holding `holding`, its ribbon led by `lead` (a key glyph, or ""); `onBack`
--- when it's a Dare on a card's back (its costs and pay in place of the big number and sentence). Returns all its
--- rows, for its hold tip. Its rim and fade are the caller's.
+-- when it's a Dare on a card's back (its costs and pay in place of the big number and sentence). A thread with steps
+-- shows `card.step` (else the step taking it would bring: PerkRules.nextStep) by its name and what that step adds as
+-- its big number. Returns all its rows, for its hold tip. Its rim and fade are the caller's.
 function PerkCard.paint(
 	view: View,
 	card: Types.PerkCard,
@@ -222,6 +230,11 @@ function PerkCard.paint(
 	onBack: boolean
 ): { PerkRules.Row }
 	local stats = Config.PERKS[card.perk]
+	local stepped = PerkRules.maxStep(card.perk) > 1
+	if stepped and not onBack then
+		card = { perk = card.perk, form = card.form, step = card.step or PerkRules.nextStep(holding.set, card) }
+	end
+	local step = card.step or 1
 	local target, slot = PerkCard.describe(card, holding)
 	view.ribbon.Text = `{lead}{KIND_WORD[stats.kind]}`
 	view.ribbon.BackgroundColor3 = PerkCard.KIND_COLOR[stats.kind]
@@ -242,9 +255,9 @@ function PerkCard.paint(
 	if view.icon:GetAttribute("Icon") ~= icon then
 		Icons.paint(view.icon, icon)
 	end
-	view.name.Text = stats.displayName
+	view.name.Text = PerkCard.name(card)
 	view.target.Text = target
-	view.big.Text = stats.big or "DARE"
+	view.big.Text = if stepped then PerkRules.bigFor(card.perk, step) else stats.big or "DARE"
 	view.big.TextColor3 = if onBack then COLOR.Warn else COLOR.Coin
 	view.line.Text = stats.line
 	view.big.Visible = not onBack

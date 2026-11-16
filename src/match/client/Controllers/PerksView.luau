@@ -20,6 +20,7 @@ local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PerkMenu = require(script.Parent.PerkMenu)
+local PerkCard = require(script.Parent.Parent.PerkCard)
 local PerkRows = require(script.Parent.Parent.PerkRows)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -48,7 +49,8 @@ local update: () -> () = function() end
 
 -- What the player holds, in view order.
 -- `stage`: a stage's own Dare, which pays no coins.
-type Entry = { perk: Types.PerkId, target: string, idle: boolean, stage: boolean? }
+-- `step`: a stepped thread's step held.
+type Entry = { perk: Types.PerkId, target: string, idle: boolean, stage: boolean?, step: number? }
 type Section = { title: string, entries: { Entry } }
 
 local function sectionsFor(
@@ -62,15 +64,20 @@ local function sectionsFor(
 	for _, card in PerkRules.cardsOf(set) do
 		local stats = Config.PERKS[card.perk]
 		if card.form then
-			table.insert(specs, { perk = card.perk, target = Config.DEFENSES[card.form].displayName, idle = false })
+			table.insert(
+				specs,
+				{ perk = card.perk, target = Config.DEFENSES[card.form].displayName, idle = false, step = card.step }
+			)
 		elseif stats.applies == "You" then
-			table.insert(boons, { perk = card.perk, target = "You", idle = false })
+			table.insert(boons, { perk = card.perk, target = "You", idle = false, step = card.step })
 		else
 			local idle = weapon ~= nil and not PerkRules.fitsWeapon(card.perk, weapon)
-			table.insert(
-				threads,
-				{ perk = card.perk, target = if idle then "Idle on this weapon" else weaponName, idle = idle }
-			)
+			table.insert(threads, {
+				perk = card.perk,
+				target = if idle then "Idle on this weapon" else weaponName,
+				idle = idle,
+				step = card.step,
+			})
 		end
 	end
 	-- A stacked Dare is one row with its count.
@@ -176,7 +183,8 @@ local function makeRow(list: Instance, order: number, entry: Entry)
 		label.TextYAlignment = Enum.TextYAlignment.Top
 		return label
 	end
-	text("Name", 4, 22, stats.displayName, "Heading")
+	local name = PerkCard.name({ perk = entry.perk, step = entry.step })
+	text("Name", 4, 22, name, "Heading")
 	local target = text("Target", 26, 16, `{stats.kind} · {entry.target}`, "Small")
 	target.TextColor3 = if entry.idle then COLOR.Warn else COLOR.Brass
 	-- Under them its rows; the row grows to fit them.
@@ -202,10 +210,16 @@ local function makeRow(list: Instance, order: number, entry: Entry)
 	sentence.AutomaticSize = Enum.AutomaticSize.Y
 	sentence.TextXAlignment = Enum.TextXAlignment.Left
 	sentence.LayoutOrder = 1
-	local perkRows = PerkRules.rows({ perk = entry.perk }, nil, nil, nil, if entry.stage then 0 else PerkRows.killPay())
+	local perkRows = PerkRules.rows(
+		{ perk = entry.perk, step = entry.step },
+		nil,
+		nil,
+		nil,
+		if entry.stage then 0 else PerkRows.killPay()
+	)
 	rows.set(perkRows)
 	IconTips.hold(row, function()
-		return PerkRows.tip(stats.kind, stats.displayName, perkRows, stats.line)
+		return PerkRows.tip(stats.kind, name, perkRows, stats.line)
 	end)
 	row.Parent = list
 end

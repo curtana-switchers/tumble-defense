@@ -19,8 +19,8 @@
 -- Threads (the range, or cheat mode, TestRules.cheating, which opens this menu in any match with its Dummies tab
 -- sending from the portal; user 2026-11-15: as cards): a filter chip for the held weapon, each trap in the slots and
 -- the Boons (PerkRules.isBoon), then that one's threads as their perk cards (PerkCard, the perk pick's), Commons then
--- Rares; a tap adds or removes one (RequestRangePerk in the range, else RequestCheatPerk; PerkRules.toggle), held ones
--- ticked with a green rim; holding a card reads all of it. Cheat mode outside the range also stacks the team's Dares
+-- Rares; a tap adds one, raises a stepped one's step (I, II, III) or at its last step removes it (RequestRangePerk in
+-- the range, else RequestCheatPerk; PerkRules.toggle), held ones ticked with a green rim and showing their step; holding a card reads all of it. Cheat mode outside the range also stacks the team's Dares
 -- there (RequestCheatDare).
 -- Cheats (cheat mode, not the sandbox, which has them all): a box per switch (TestRules.FLAGS: open slots, free
 -- swaps, every form; RequestTestTool flips it) and a button topping coins up to Config.SANDBOX_COINS.
@@ -906,7 +906,8 @@ function SandboxMenu.start()
 		if not found then
 			threadsFor = picks[1].key
 		end
-		local filter = addGroup(tab, "THREADS FOR · tap a card to add or remove it, hold it to read all of it")
+		local filter =
+			addGroup(tab, "THREADS FOR · tap a card to add it, raise its step or remove it, hold it to read all of it")
 		for _, option in picks do
 			local button = chip(filter, `For{option.key}`, option.text, PERK_CHIP)
 			Ui.select(button, option.key == threadsFor)
@@ -929,7 +930,10 @@ function SandboxMenu.start()
 					then set.specs[card.form] or {}
 					elseif PerkRules.isBoon(card.perk) then set.boons
 					else set.threads
-				local has = table.find(owned, card.perk) ~= nil
+				local held = PerkRules.stepIn(owned, card.perk)
+				local has = held > 0
+				-- A held card shows the step it holds (a tap raises it, or at the last step removes it).
+				card = { perk = card.perk, form = card.form, step = math.max(held, 1) }
 				local rows = PerkCard.paint(face, card, holding, if has then "✓ " else "", false)
 				Ui.highlight(face.button, has)
 				if has then
@@ -940,7 +944,7 @@ function SandboxMenu.start()
 				end
 				local stats = Config.PERKS[card.perk]
 				IconTips.hold(face.button, function()
-					return PerkRows.tip(stats.kind, stats.displayName, rows, stats.line)
+					return PerkRows.tip(stats.kind, PerkCard.name(card), rows, stats.line)
 				end)
 				face.button.Activated:Connect(function()
 					if IconTips.wasHold() then

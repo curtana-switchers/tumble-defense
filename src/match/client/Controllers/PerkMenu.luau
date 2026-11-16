@@ -114,7 +114,7 @@ local function perkLine(set: Types.PerkSet, weapon: Types.WeaponId?): string
 	local names = {}
 	for _, card in PerkRules.cardsOf(set) do
 		local stats = Config.PERKS[card.perk]
-		local name = stats.displayName
+		local name = PerkCard.name(card)
 		if card.form then
 			name = `{name} ({Config.DEFENSES[card.form].displayName})`
 		elseif weapon and stats.applies ~= "You" and not PerkRules.fitsWeapon(card.perk, weapon) then

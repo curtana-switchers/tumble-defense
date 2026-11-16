@@ -138,7 +138,8 @@ local function take(player: Player, holder: Holder, card: Types.PerkCard): boole
 		PerkRules.take(holder.set, card)
 	end
 	if stats.buff then
-		BuffService.add(player, `Perk:{card.perk}`, stats.buff.kind, stats.buff.value)
+		local buff = PerkRules.stepped(card.perk, PerkRules.heldStep(holder.set, card)).buff or stats.buff
+		BuffService.add(player, `Perk:{card.perk}`, buff.kind, buff.value)
 	end
 	if stats.coins and stats.applies == "You" then
 		EconomyService.give(player, stats.coins, `Perk:{card.perk}`)
@@ -149,22 +150,24 @@ local function take(player: Player, holder: Holder, card: Types.PerkCard): boole
 	if card.form and specsListener then
 		specsListener(player, card.form)
 	end
-	print(`[PerkService] {player.Name} took {PerkRules.encodeCard(card)}`)
+	local step = if PerkRules.maxStep(card.perk) > 1
+		then ` {PerkRules.numeral(PerkRules.heldStep(holder.set, card))}`
+		else ""
+	print(`[PerkService] {player.Name} took {PerkRules.encodeCard(card)}{step}`)
 	Analytics.event(player, "PerkPicked", roundOf(), { card.perk :: string })
 	return true
 end
 
--- Perks not to deal `player`: their own Commons whose buffs they already match (among buffs they wouldn't stack
--- with: ModifierRules.groupOf "Other").
-local function skipFor(player: Player): { Types.PerkId }
+-- Perks not to deal `player` (holding `set`): their own Commons whose buffs at the next step they already match (among
+-- buffs they wouldn't stack with: ModifierRules.groupOf "Other").
+local function skipFor(player: Player, set: Types.PerkSet): { Types.PerkId }
 	local skip = {}
 	for _, perk in PerkRules.IDS do
 		local stats = Config.PERKS[perk]
-		if
-			stats.applies == "You"
-			and stats.buff
-			and BuffService.strongest(player, stats.buff.kind, "Other") >= stats.buff.value
-		then
+		local buff = if stats.applies == "You" and stats.buff
+			then PerkRules.stepped(perk, PerkRules.nextStep(set, { perk = perk })).buff
+			else nil
+		if buff and BuffService.strongest(player, buff.kind, "Other") >= buff.value then
 			table.insert(skip, perk)
 		end
 	end
@@ -203,7 +206,7 @@ local function rollFor(player: Player, holder: Holder): ({ Types.PerkCard }, { T
 	if not weapon then
 		return {}, {}
 	end
-	local skip = skipFor(player)
+	local skip = skipFor(player, holder.set)
 	local useless = unmet(contracts)
 	table.move(useless, 1, #useless, #skip + 1, skip)
 	if pool then
@@ -428,8 +431,10 @@ function PerkService.start(
 		if PerkRules.toggle(holder.set, card, weapon) then
 			local stats = Config.PERKS[card.perk]
 			if PerkRules.isBoon(card.perk) and stats.buff then
-				if table.find(holder.set.boons, card.perk) then
-					BuffService.add(player, `Perk:{card.perk}`, stats.buff.kind, stats.buff.value)
+				local step = PerkRules.heldStep(holder.set, card)
+				local buff = PerkRules.stepped(card.perk, step).buff
+				if step > 0 and buff then
+					BuffService.add(player, `Perk:{card.perk}`, buff.kind, buff.value)
 				else
 					BuffService.remove(player, `Perk:{card.perk}`)
 				end
