@@ -348,6 +348,11 @@ function ShopMenu.isOpen(): boolean
 	return gui ~= nil and gui.Enabled
 end
 
+-- True while the menu shows its Loadout tab.
+function ShopMenu.loadoutOpen(): boolean
+	return ShopMenu.isOpen() and tab == "Loadout"
+end
+
 function ShopMenu.close()
 	if gui then
 		gui.Enabled = false

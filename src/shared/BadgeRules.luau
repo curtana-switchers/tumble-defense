@@ -5,11 +5,12 @@
 -- last saw is saved in the profile (`seen`, Common.Seen) and mirrored in the player attribute ATTR.Seen; their
 -- run count in ATTR.Runs. The same map keeps the lobby guide's GUIDE keys (LobbyGuide, no tile): Emblem, the
 -- tutorial emblem level last shown off (its camera shot), and Map, the open campaign maps when the player last
--- reached the next map's pad.
+-- reached the next map's pad. LoadoutButton is 1 once the player first opened the loadout in a match (its trap bar
+-- tile pulses until then, BuildController).
 local UnlockRules = require(script.Parent.UnlockRules)
 
 export type Tile = "Track" | "Achievements" | "Daily" | "Stats"
-export type Key = Tile | "Emblem" | "Map"
+export type Key = Tile | "Emblem" | "Map" | "LoadoutButton"
 
 -- What the badges count from.
 export type State = {
@@ -36,9 +37,10 @@ BadgeRules.ATTR = table.freeze({
 })
 
 BadgeRules.TILES = table.freeze({ "Track", "Achievements", "Daily", "Stats" } :: { string })
-BadgeRules.GUIDE = table.freeze({ "Emblem", "Map" } :: { string })
+BadgeRules.GUIDE = table.freeze({ "Emblem", "Map", "LoadoutButton" } :: { string })
 -- Every key RequestMarkSeen takes.
-BadgeRules.KEYS = table.freeze({ "Track", "Achievements", "Daily", "Stats", "Emblem", "Map" } :: { string })
+BadgeRules.KEYS =
+	table.freeze({ "Track", "Achievements", "Daily", "Stats", "Emblem", "Map", "LoadoutButton" } :: { string })
 
 -- The State value `key` remembers once opened (or, for a GUIDE key, once its cue is done).
 function BadgeRules.value(key: Key, state: State): number
@@ -52,6 +54,8 @@ function BadgeRules.value(key: Key, state: State): number
 		return state.keep or 0
 	elseif key == "Map" then
 		return state.open or 0
+	elseif key == "LoadoutButton" then
+		return 1
 	end
 	return state.runs
 end

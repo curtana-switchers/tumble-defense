@@ -39,9 +39,12 @@
 -- With a keyboard and the cursor free (Ctrl) it works the same way, at the cursor: the preview follows it, a click
 -- places, and a click on a defense in reach toggles its card and doesn't swing the weapon (`isCursorOnDefense`),
 -- in combat too (playtest 2026-11-11); a click anywhere else attacks and closes it. The crosshair always attacks.
--- Layout (phone-first): the trap bar along the bottom: the equipped weapon (C or a tap opens the shop's Loadout
--- tab), then a fingertip-sized square picture per trap (FormTile) and, set apart, the always-there defenses (each
--- with its place cost and, with a keyboard, its key in corners), with the hint over it; centred, or on touch screens kept left of the touch
+-- Layout (phone-first): the trap bar along the bottom: the equipped weapon (a tap opens the shop's Loadout tab),
+-- then a fingertip-sized square picture per trap (FormTile) and, set apart, the always-there defenses (each
+-- with its place cost and, with a keyboard, its key in corners), then set apart the loadout button (the Loadout icon
+-- and C; user 2026-11-15: C alone was too hidden), which C or a tap works the same way and which pulses in build
+-- phases until the player first opens the loadout (saved: BadgeRules LoadoutButton; not while the tutorial keeps
+-- it shut), with the hint over it; centred, or on touch screens kept left of the touch
 -- controls; a slot holding a trap rented at the shop (LoadoutRules.readRented) shows an eye; free Barricades left
 -- (a Barricade Bundle, ShopRules.ATTR.FreeBarricades) show as a count and a 0 price. The tray (ShopRules.readTray,
 -- user 2026-11-14) folds behind a satchel toggle beside the bar (over its right end where that won't fit), its count
@@ -57,6 +60,7 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
+local BadgeRules = require(ReplicatedStorage.Shared.BadgeRules)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
@@ -168,12 +172,16 @@ for _, id in BuildRules.IDS do
 	end
 end
 assert(#ALWAYS <= #ALWAYS_KEYS, "BuildController needs a key per defense that is always in the loadout")
--- The KIT button and a slot per defense, in three groups.
+-- The weapon, a slot per defense and the loadout button, in four groups.
 local TILES = Config.LOADOUT_SLOTS + #ALWAYS
-local BAR_WIDTH = 2 * Ui.PAD
-	+ (1 + Config.LOADOUT_SLOTS + #ALWAYS) * SLOT
-	+ (Config.LOADOUT_SLOTS + #ALWAYS - 2) * SLOT_GAP
-	+ 2 * GROUP_GAP
+local BAR_WIDTH = 2 * Ui.PAD + (2 + TILES) * SLOT + (TILES - 2) * SLOT_GAP + 3 * GROUP_GAP
+-- The loadout button's Loadout icon (a share of its tile), and its pulse until first used (BadgeRules
+-- LoadoutButton): a gold ring PULSE_START panel pixels out from its edge growing by PULSE_GROW more and fading,
+-- every PULSE_PERIOD seconds.
+local LOADOUT_ICON_SHARE = 0.72
+local PULSE_START = 2
+local PULSE_GROW = 6
+local PULSE_PERIOD = 1.2
 -- A right-click shorter than this cancels placing; a longer one is aiming.
 local CANCEL_CLICK = 0.25
 -- Most time per frame spent working out the lane tiles after a route change, in seconds.
@@ -537,11 +545,12 @@ function BuildController.start()
 		local group = CYCLE[ALWAYS[index - Config.LOADOUT_SLOTS]]
 		return if group and selected and table.find(group, selected) then selected elseif group then group[1] else nil
 	end
-	-- Column `column`'s x (1 the weapon, then the trap slots and the always-there defenses).
+	-- Column `column`'s x (1 the weapon, then the trap slots, the always-there defenses and the loadout button).
 	local function slotAt(column: number): number
 		local gaps = math.max(column - 2, 0) * SLOT_GAP
 			+ (if column > 1 then GROUP_GAP else 0)
 			+ (if column > Config.LOADOUT_SLOTS + 1 then GROUP_GAP - SLOT_GAP else 0)
+			+ (if column > TILES + 1 then GROUP_GAP - SLOT_GAP else 0)
 		return Ui.PAD + (column - 1) * SLOT + gaps
 	end
 	-- Picks tile `index`'s defense.
@@ -585,8 +594,9 @@ function BuildController.start()
 	end
 	divider(2)
 	divider(Config.LOADOUT_SLOTS + 2)
+	divider(TILES + 2)
 	-- The equipped weapon (tapped: toggleKit), then a square picture per defense (FormTile): its key top left, its
-	-- place cost bottom right.
+	-- place cost bottom right; last the loadout button.
 	local kitTile = FormTile.new(panel, "Weapon")
 	kitTile.button.Position = UDim2.fromOffset(slotAt(1), Ui.PAD)
 	kitTile.button.Size = UDim2.fromOffset(SLOT, SLOT)
@@ -601,6 +611,40 @@ function BuildController.start()
 		end)
 		tiles[index] = tile
 	end
+	-- The loadout button: the Loadout icon, C top left (tapped: toggleKit), and its pulse ring until first used.
+	local loadoutTile = FormTile.new(panel, "Loadout")
+	loadoutTile.button.Position = UDim2.fromOffset(slotAt(TILES + 2), Ui.PAD)
+	loadoutTile.button.Size = UDim2.fromOffset(SLOT, SLOT)
+	loadoutTile.button.Activated:Connect(toggleKit)
+	local loadoutIcon = Icons.make(loadoutTile.button, "Loadout", math.floor(SLOT * LOADOUT_ICON_SHARE))
+	loadoutIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	loadoutIcon.Position = UDim2.fromScale(0.5, 0.5)
+	local pulse = Instance.new("Frame")
+	pulse.Name = "Pulse"
+	pulse.AnchorPoint = Vector2.new(0.5, 0.5)
+	pulse.Position = UDim2.fromOffset(slotAt(TILES + 2) + SLOT / 2, Ui.PAD + SLOT / 2)
+	pulse.BackgroundTransparency = 1
+	pulse.Visible = false
+	pulse.Parent = panel
+	local pulseCorner = Instance.new("UICorner")
+	pulseCorner.CornerRadius = UDim.new(0.2, 0)
+	pulseCorner.Parent = pulse
+	local pulseRing = Instance.new("UIStroke")
+	pulseRing.Color = COLOR.Coin
+	pulseRing.Thickness = 3.5
+	pulseRing.Parent = pulse
+	-- Whether the player has opened the loadout in a match before (profile `seen`, mirrored in BadgeRules.ATTR.Seen;
+	-- nil until it arrives), and the remote that saves it.
+	local markSeen = Remotes.get("RequestMarkSeen")
+	local loadoutFound: boolean? = nil
+	local function readFound()
+		local seen = player:GetAttribute(BadgeRules.ATTR.Seen)
+		if typeof(seen) == "string" and not loadoutFound then
+			loadoutFound = BadgeRules.decode(seen).LoadoutButton ~= nil
+		end
+	end
+	readFound()
+	player:GetAttributeChangedSignal(BadgeRules.ATTR.Seen):Connect(readFound)
 
 	-- The tray (shop goods held for later, ShopRules.readTray): a tile per slot, its key top left; tapped or keyed,
 	-- it's used (RequestUseGood). Beside the bar, or over its right end on touch screens.
@@ -1930,10 +1974,32 @@ function BuildController.start()
 		local keys = Ui.key(MENU_KEY.Name) ~= ""
 		local weapon = player:GetAttribute(WeaponRules.ATTR.Weapon)
 		kitTile.set(if typeof(weapon) == "string" then weapon else nil, {
-			key = if keys then MENU_KEY.Name else nil,
 			rimmed = menuOpen or ShopMenu.isOpen(),
 			level = false,
 		})
+		local kitOpen = menuOpen or ShopMenu.loadoutOpen()
+		loadoutTile.set(nil, {
+			key = if keys then MENU_KEY.Name else nil,
+			rimmed = kitOpen,
+			level = false,
+			empty = "",
+		})
+		-- The first time the loadout opens, the pulse stops for good.
+		if kitOpen and loadoutFound == false then
+			loadoutFound = true
+			markSeen:FireServer("LoadoutButton")
+		end
+		-- Pulses in the build phase until then, unless the tutorial keeps the loadout shut.
+		pulse.Visible = loadoutFound == false
+			and building
+			and state:GetAttribute(MatchRules.ATTR.Phase) == "Build"
+			and TutorialRules.lockedText(player:GetAttributes(), "Loadout") == nil
+		if pulse.Visible then
+			local t = (os.clock() % PULSE_PERIOD) / PULSE_PERIOD
+			local grow = 2 * (PULSE_START + PULSE_GROW * t)
+			pulse.Size = UDim2.fromOffset(SLOT + grow, SLOT + grow)
+			pulseRing.Transparency = t * t
+		end
 
 		local attributes = player:GetAttributes()
 		for index, tile in tiles do

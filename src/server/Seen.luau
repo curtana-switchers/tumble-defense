@@ -35,7 +35,7 @@ local function state(data: ProfileSchema.Data): BadgeRules.State
 	}
 end
 
--- Call once, after Profiles.start (lobby only).
+-- Call once, after Profiles.start (both places: the match marks LoadoutButton).
 function Seen.start()
 	Profiles.onLoaded(mirror)
 	RemoteService.listen("RequestMarkSeen", { Validate.oneOf(BadgeRules.KEYS) }, function(player, tile)
