@@ -347,6 +347,15 @@ local function makeCodexEntry(list: Instance, tab: CodexRules.Tab, id: string): 
 	reward.frame.Position = UDim2.new(1, -Ui.PAD, 0, 4)
 	reward.set("Cog", `+{Config.CODEX.cogs}`)
 	reward.label.TextColor3 = COLOR.Brass
+	-- A found Setup form's tag, where the reward was.
+	local defense = if tab == "Forms" then (Config.DEFENSES :: any)[id] :: Types.DefenseStats? else nil
+	local setup = if defense and defense.setup then Icons.tag(frame, "Setup", "Small") else nil
+	if setup then
+		setup.frame.AnchorPoint = Vector2.new(1, 0)
+		setup.frame.Position = UDim2.new(1, -Ui.PAD, 0, 4)
+		setup.set("Setup", IconInfo.name("Setup"))
+		setup.frame.Visible = false
+	end
 	local view: ViewportFrame? = nil
 	local icon: Frame? = nil
 	local shown: boolean? = nil
@@ -391,6 +400,9 @@ local function makeCodexEntry(list: Instance, tab: CodexRules.Tab, id: string): 
 		end
 		name.TextColor3 = if found then COLOR.Cream else COLOR.Brass
 		reward.frame.Visible = not found
+		if setup then
+			setup.frame.Visible = found
+		end
 		frame:SetAttribute("Form", if found and tab == "Forms" then id else nil)
 	end
 	return { frame = frame, key = key, paint = paint }

@@ -172,8 +172,8 @@ end
 -- An icon tag on an offer: its icon (none: text alone), text and colour (default cream).
 type Tag = { icon: Icons.Kind?, text: string, color: Color3? }
 
--- An offer's tag rows (its price is on its picture), top to bottom: full, a rental's family over "This run" (a
--- good's kind over where it goes); `compact`, one row of both, a rental's family as its icon.
+-- An offer's tag rows (its price is on its picture), top to bottom: full, a rental's family (and the Setup icon)
+-- over "This run" (a good's kind over where it goes); `compact`, one row of both, a rental's family as its icon.
 local function tagsFor(id: string, compact: boolean): { { Tag } }
 	local good = Config.GOODS[id]
 	if good then
@@ -187,7 +187,12 @@ local function tagsFor(id: string, compact: boolean): { { Tag } }
 	if compact then
 		return { { { icon = familyIcon, text = if familyIcon then "" else family }, term } }
 	end
-	return { { { icon = familyIcon, text = family } }, { term } }
+	-- A Setup form's icon beside its family (DefenseStats.setup); a compact row has no room for it.
+	local top: { Tag } = { { icon = familyIcon, text = family } }
+	if Config.DEFENSES[id].setup then
+		table.insert(top, { icon = "Setup", text = "" })
+	end
+	return { top, { term } }
 end
 
 export type Offer = {

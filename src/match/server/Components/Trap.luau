@@ -253,9 +253,14 @@ return function(instance: Instance): Types.Cleanup
 			if not alive or DefenseService.off(trap, MatchClock.now()) then
 				return
 			end
+			local pulled: { Folder } = {}
 			for _, enemy in struck(zone, stats) do
 				DefenseService.strike(trap, stats, body, zone, enemy)
+				if stats.crunch and EnemyService.isKnocked(enemy.instance) then
+					table.insert(pulled, enemy.instance)
+				end
 			end
+			DefenseService.crunch(trap, stats, zone, pulled)
 			DefenseService.leave(trap, stats, zone.cframe.Position)
 			charged()
 			if stats.returns then

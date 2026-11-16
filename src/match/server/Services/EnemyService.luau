@@ -1054,7 +1054,7 @@ local function strike(
 			StatsService.count(credit, "combos")
 		end
 		if combo.apply then
-			addStatus(enemy, combo.apply, 1, time, nil, credit)
+			addStatus(enemy, combo.apply, combo.applyStacks or 1, time, nil, credit)
 		end
 		if combo.knocksArmor and ArmorRules.knockOff(enemy.armor) then
 			showArmor(instance, enemy)

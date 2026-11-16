@@ -864,6 +864,34 @@ function DefenseService.strike(
 	end
 end
 
+-- A pull's crunch (DefenseStats.crunch): Config.CRUNCH.delay after `defense` pulled `pulled` (two or more) toward
+-- its zone's middle, each one still knocked takes `crunch` of its damage (times its modifiers' power and its owner's
+-- form level) per other one, at most Config.CRUNCH.max others, as Physical, and is Staggered.
+function DefenseService.crunch(defense: Model, stats: Types.DefenseStats, zone: Types.Zone, pulled: { Folder })
+	local share = stats.crunch
+	if not share or #pulled < 2 then
+		return
+	end
+	local credit = DefenseService.credit(defense)
+	local _, power = ModifierRules.defense(modifiers[defense] or {}, MatchClock.now())
+	local dealt = stats.damage
+		* share
+		* math.min(#pulled - 1, Config.CRUNCH.max)
+		* power
+		* FormLevels.damage(credit.userId, credit.form)
+	MatchClock.delay(Config.CRUNCH.delay, function()
+		if not defense.Parent then
+			return
+		end
+		RemoteService.fireAllClients("ThreadBlast", zone.cframe.Position, Config.CRUNCH.radius, "Heavy")
+		for _, instance in pulled do
+			if instance.Parent and not EnemyService.hit(instance, dealt, "Physical", false, credit) then
+				EnemyService.applyStatus(instance, "Staggered", credit)
+			end
+		end
+	end)
+end
+
 -- Wildfire (DefenseStats.wildfire): Burning on up to Config.THREAD_BLAST_MAX other enemies within `radius` studs
 -- of `enemy`, shown as a blast when it reaches any.
 function DefenseService.wildfire(defense: Model, enemy: EnemyService.EnemyBody, radius: number)

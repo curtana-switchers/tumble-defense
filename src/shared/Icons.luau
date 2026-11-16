@@ -61,6 +61,7 @@ export type Kind =
 	| "Mechanical"
 	| "Support"
 	| "Summoning"
+	| "Setup"
 	| "Place"
 	| "Swap"
 	| "Preview"
@@ -752,6 +753,18 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			circle(0.5, 0.57, 0.15, GNOME_NOSE),
 		},
 		details = { circle(0.39, 0.5, 0.07, COLOR.Ink), circle(0.61, 0.5, 0.07, COLOR.Ink) },
+	},
+	-- Setup: a goblin squeezed between two brass chevrons (a form that slows, holds, pulls or weakens enemies for
+	-- the damage forms; not a family).
+	Setup = {
+		filled = {
+			s(0.16, 0.42, 0.26, 0.14, COLOR.Brass, 0.5, 40),
+			s(0.16, 0.58, 0.26, 0.14, COLOR.Brass, 0.5, -40),
+			s(0.84, 0.42, 0.26, 0.14, COLOR.Brass, 0.5, -40),
+			s(0.84, 0.58, 0.26, 0.14, COLOR.Brass, 0.5, 40),
+			circle(0.5, 0.5, 0.4, ENEMY),
+		},
+		details = { circle(0.43, 0.46, 0.08, COLOR.Ink), circle(0.57, 0.46, 0.08, COLOR.Ink) },
 	},
 	-- The shop. Place: a hammer (what a trap costs to place).
 	Place = {

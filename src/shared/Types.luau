@@ -377,6 +377,8 @@ export type StatusCombo = {
 	element: Element,
 	damage: number,
 	apply: StatusId?,
+	-- Stacks of `apply` it adds (1 if nil; Tar Blaze fills Burning).
+	applyStacks: number?,
 	spread: number?,
 	spreadNeeds: StatusId?,
 	-- Also knocks off the enemy's outermost armor piece (Shatter).
@@ -650,6 +652,12 @@ export type DefenseStats = {
 	push: PushMode,
 	-- "Inward" only: share of the pull lost at the edge of its reach, less toward the middle (Lodestone Rune).
 	pullFalloff: number?,
+	-- "Inward" only: when a firing pulls two or more enemies, they bump together (DefenseService.crunch): each
+	-- takes this share of `damage` per other one pulled (at most Config.CRUNCH.max others) and is Staggered.
+	crunch: number?,
+	-- A Setup form: it slows, holds, pulls or weakens enemies for the damage forms rather than killing them
+	-- itself (the Codex and form cards tag it).
+	setup: boolean?,
 	status: StatusId?,
 	-- Instead of `status`: each enemy hit gets the next of these in turn (Jinx Sigil).
 	statusCycle: { StatusId }?,

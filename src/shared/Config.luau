@@ -1195,6 +1195,7 @@ Config.DEFENSES = {
 	-- Spills sticky tar over the patch around it whenever an enemy steps on it: Tarred, a far stronger slow.
 	TarPit = {
 		displayName = "Tar Pit",
+		setup = true,
 		order = 8,
 		starter = false,
 		price = 120,
@@ -1325,6 +1326,7 @@ Config.DEFENSES = {
 	-- Brambles lash out across a wide patch and Root everyone in it; large ones only Stagger.
 	BrambleBed = {
 		displayName = "Bramble Bed",
+		setup = true,
 		order = 10.2,
 		starter = false,
 		price = 260,
@@ -1357,6 +1359,7 @@ Config.DEFENSES = {
 	-- distance (`pullFalloff` of it lost at the edge of reach). Little damage, no slow.
 	LodestoneRune = {
 		displayName = "Lodestone Rune",
+		setup = true,
 		order = 10.3,
 		starter = false,
 		price = 240,
@@ -1374,6 +1377,7 @@ Config.DEFENSES = {
 		damage = 4,
 		knockback = 85,
 		pullFalloff = 0.45,
+		crunch = 0.75,
 		lift = 0,
 		push = "Inward",
 		sound = "LodestoneHum",
@@ -1451,6 +1455,7 @@ Config.DEFENSES = {
 	-- Curses whoever is in reach: little damage, the three jinxes in turn. A Hex thread fixes it to one.
 	JinxSigil = {
 		displayName = "Jinx Sigil",
+		setup = true,
 		order = 10.4,
 		starter = false,
 		price = 220,
@@ -1481,6 +1486,7 @@ Config.DEFENSES = {
 	-- Blows freezing air down on the area under it: Chilled, stacking into Frozen.
 	FrostGargoyle = {
 		displayName = "Frost Gargoyle",
+		setup = true,
 		order = 11,
 		starter = false,
 		price = 220,
@@ -1539,6 +1545,7 @@ Config.DEFENSES = {
 	-- Sprays rusty mist out of its wall or down from the ceiling: Rusted (armor and Physical/Heavy hits hurt more).
 	RustGargoyle = {
 		displayName = "Rust Gargoyle",
+		setup = true,
 		order = 13,
 		starter = true,
 		price = 140,
@@ -5660,6 +5667,9 @@ Config.STATUS_COMBOS = {
 	{ displayName = "Frost Crack", status = "Frozen", element = "Shock", damage = 60 },
 	-- Fire on the soaked: a light burn that Wet doesn't put out. After Thaw Burst, the bigger one.
 	{ displayName = "Steam Burst", status = "Wet", element = "Fire", damage = 30, apply = "Scalded" },
+	-- Fire on the tarred (T4, content evaluation): the tar goes up, a full Burning that Tar Pit's slow holds in the
+	-- flames. After Steam Burst, so a Wet and Tarred enemy steams (Wet would put the fire out).
+	{ displayName = "Tar Blaze", status = "Tarred", element = "Fire", damage = 25, apply = "Burning", applyStacks = 3 },
 } :: { Types.StatusCombo }
 
 -- Seconds between status ticks (expiry and damage over time).
@@ -5884,6 +5894,9 @@ Config.THREAD_SLOTS = 3
 Config.THREAD_RARE_CHANCE = 0.3
 -- Kill blasts and hit blasts hit at most this many other enemies.
 Config.THREAD_BLAST_MAX = 8
+-- A pull's crunch (DefenseStats.crunch): seconds after the pull that the pulled enemies bump together, the most
+-- other enemies that add to each one's crunch, and the radius of the blast shown at the trap's middle.
+Config.CRUNCH = { delay = 0.35, max = 3, radius = 3 }
 -- Seconds between a decoy's pulses (its `decoyPulse`), and most HP a gnome's armor can take off a blow.
 Config.THREAD_DECOY_PULSE = 1
 -- War Drums: how close (studs) another gnome must be to boost one; grows with the Hut's reach (14 until 0.5.55.1).

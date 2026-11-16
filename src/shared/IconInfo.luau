@@ -17,6 +17,8 @@ local INFO: { [string]: Info } = {
 	Mechanical = { name = "Mechanical", text = "Contraptions: wheels, crushers and machines" },
 	Support = { name = "Support", text = "Auras that heal you or boost the defenses and coins near them" },
 	Summoning = { name = "Summoning", text = "Gnomes that fight for you and decoys that draw enemies off" },
+	-- Not a family: a tag on forms of several families (DefenseStats.setup).
+	Setup = { name = "Setup", text = "Little damage; slows, holds, pulls or weakens enemies for your damage traps" },
 	-- Stats.
 	Damage = { name = "Damage", text = "Damage per hit, or damage dealt" },
 	Clock = { name = "Time", text = "Cooldown between hits (less is faster), time left, or how long" },

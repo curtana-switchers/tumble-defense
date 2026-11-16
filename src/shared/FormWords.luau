@@ -44,6 +44,12 @@ local function defenseWords(id: Types.DefenseId): Words?
 		table.insert(surfaces, string.lower(surface))
 	end
 	table.insert(lines, `{stats.family} {string.lower(stats.kind)} · {table.concat(surfaces, " or ")}`)
+	if stats.setup then
+		table.insert(lines, `{IconInfo.name("Setup")}: {string.lower((IconInfo.get("Setup") :: IconInfo.Info).text)}`)
+	end
+	if stats.crunch then
+		table.insert(lines, "Enemies it pulls together bump for extra damage")
+	end
 	for _, entry in UpgradeRules.listed(stats) do
 		local note = if entry.note then ` ({entry.note})` else ""
 		table.insert(lines, `{IconInfo.word(entry.stat)} {entry.text}{note}`)

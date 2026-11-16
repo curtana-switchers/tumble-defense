@@ -180,7 +180,7 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | | Snare ✓ | F | trap | Snaps the instant an enemy steps on it: Roots 1 enemy, longer than Bramble Bed; heavy ones only Staggered |
 | | Bramble Bed ✓ | F | trap | Spreading brambles: area Rooted; large enemies only Staggered |
 | | Jinx Sigil ✓ | F/W/C | trap | Little damage; each enemy hit gets the next of Weakened, Exposed, Hushed, until a Hex thread fixes it to one |
-| | Lodestone Rune ✓ | F | trap | Pulls enemies toward its center, weaker further out; low damage, no slow |
+| | Lodestone Rune ✓ | F | trap | Pulls enemies toward its center, weaker further out; low damage, no slow. Crunch ✓ 0.9.20.0: when a pull drags 2+ enemies, 0.35 s later they bump together: each takes 0.75x its damage per other one pulled (up to 3) and is Staggered |
 | Mechanical | Thornwheel ✓ | W | trap | Spinning thorny wheel: sustained contact damage, reaching a cell past the wheel each side |
 | | Swinging Log ✓ | C | trap | Swings across the lane on an interval |
 | | Chakram Launcher ✓ | W | trap | Chakram flies the instant an enemy enters its line, through enemies and back (can hit twice) |
@@ -192,6 +192,8 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | | Decoy Dummy ✓ | F | gate | Draws melee and ranged attention; limited HP, ~no damage; can't taunt bosses for good |
 
 Contracts: **Brawlers** (2 weak melee gnomes, distract and delay; every 3rd blow bonks up to 3 non-boss enemies in reach back, `bonk`), **Slingshot** (1 fixed ranged gnome, reliable damage, fragile), **Jinxer** (1 caster, periodic Exposed or Hushed, little damage).
+
+**Setup** tag ✓ 0.9.20.0 (not a family; user pick over "Support", which is the aura family): Tar Pit, Bramble Bed, Lodestone Rune, Jinx Sigil, Frost and Rust Gargoyle (DefenseStats.setup). They do little damage themselves and set enemies up for the damage forms; the Codex, hold tips and full shop offers show the Setup icon.
 
 Contact traps ✓ (Spike Tiles, Icicle Tiles, Hot Coals, Tar Pit, Thornwheel) hit each enemy on them on its own, on stepping on and every cooldown while it stays; other traps fire once per cooldown at whoever is in reach.
 
@@ -248,6 +250,7 @@ Dropped: Stiff, Petrified, Oiled, Slimed (no sources left).
 | Frozen + Fire | **Thaw Burst**: burst of damage, the enemy becomes Wet |
 | Frozen + Shock | **Frost Crack**: burst of damage, ends Frozen (user 2026-11-13) |
 | Wet + Fire | **Steam Burst**: small burst of damage plus Scalded (user 2026-11-13; Thaw Burst wins on a Wet and Frozen enemy) |
+| Tarred + Fire | **Tar Blaze** ✓ 0.9.20.0: burst of damage, full Burning (3 stacks), the tar goes (Steam Burst wins on a Wet and Tarred enemy) |
 
 **Surface combos** ✓: Puddle + Ice → Ice Patch, Puddle + Shock → Charged Puddle, Puddle + Lava → Steam, Ice Patch + Fire (or Lava) → Puddle.
 
