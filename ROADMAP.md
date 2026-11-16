@@ -23,6 +23,7 @@ Open tasks carry no number, so they can be added or moved freely. A task gets it
 - **New maps** toward 12 (3 groups of 4) are the first content to add once M6's stages are in, at a steady pace: 100 hours on 4 maps will feel repetitive.
 - **More cosmetics** (user 2026-11-15): new themes and emotes as a steady drip; M9's content evaluation may still call for some before launch.
 - **A roguelike endgame mode** (user 2026-11-15): Endless is dropped in M9; a mode for veterans who clear stage 10 can come back, designed with the user.
+- **Map levers** (content evaluation M3, 2026-11-15): one player-pulled, map-themed knock per map on a cooldown (Millbrook's hay cart, Castle Keep's portcullis, Night Market's lanterns), rare and warned ahead.
 - **Wyverns** (perhaps as a boss) and **explosive traps** (user 2026-11-15): later content.
 - **More passes** beside the Tumble Pass, as tabs in its menu, if any are added (user 2026-11-15).
 - **Rewarded video ads**: dropped for now (user 2026-11-15: Roblox serves them only to games with a large daily audience); revisit if the game becomes eligible.
@@ -53,13 +54,22 @@ Cogs pile up: the 0.6.16.0 rerun has every unlock bought in 43-54 runs and 1 run
 
 ## M9: UI and content pass (planned 2026-11-15)
 The UI restyle first (the brown look has waited long enough, user 2026-11-15), then small fixes and features, Endless dropped, an evaluation of all current content with the reworks it turns up, Tinker's Keep as a fifth map, and a balance pass over the result. M10 then adds the look, controls and release on top.
-- [ ] Content evaluation (user 2026-11-15): go over every trap, weapon, enemy, boss, thread, Dare, map and cosmetic with the numbers (tests, [docs/ttk-tables.md](docs/ttk-tables.md)) and the playtest notes so far; list what is weak, samey, confusing or missing, with proposed reworks, and whether launch needs more cosmetics. The user picks; each pick becomes an M9 task below this one.
+Content picks (user 2026-11-15: the recommended set of [docs/content-evaluation.md](docs/content-evaluation.md); ids refer to it):
+- [ ] Dares and names (D1, D2, R2): Horde gets a `score` (about 12); Mob and Juggernaut give way to 2 of Sky Raid (more Gliders), Hexed (more Shamans), Volley (more Archers); rename the Boulder Cannon's Scattershot (Spray Shot) and the Elite trait Rebound (Bouncer).
+- [ ] Wall trap reach (T2, T3, T5): Chakram fires as soon as an enemy enters its line (shorter windup); Thornwheel's contact box about a cell deep into the lane; Wisp Orb's first shot at the nearest enemy; Snare triggers the instant an enemy steps on it. Rerun their live TTK rows.
+- [ ] Hot Coals and Lava Cauldron apart (T1): the Cauldron a big splash hit and a short pool, Hot Coals a slow burn that grows the longer an enemy stands on it; a new Rare in place of the duplicate Embers / Magma Spill.
+- [ ] Support trap payoffs (T4): a Tar + Fire reaction (Tar Blaze: hard Burning, the tar goes), a Lodestone bonus when pulled enemies bump, and a Support tag on the slow and status traps in the Codex and form cards.
+- [ ] Melee identities (W1): Flail keeps the throw; Greatsword builds momentum (each hit in a row +damage, up to +50%, reset on a miss); Halberd's third hit hooks enemies toward the player.
+- [ ] Small content fixes (W2, E2, R3, C2, C3): Jinx Book double on Exposed, Hook Crossbow slam on a pulled enemy hitting a wall or enemy; the Orc Shaman's own skin colour and a school-coloured staff glow; "vs status" Commons dealt only when the team has that status's source; Champion and mastery skins only for forms that can earn them (or count assists); retint the Storm theme away from Shock.
+- [ ] Form-specific Rares (R1, after T1 and W1): replace about 10 repeated Rares (Inferno/Searing, Deep Freeze/Frostbite, the Bruised and fires-twice copies, the three kill blasts, the echoes) with behaviour that fits each form.
+- [ ] Map flavour waves (E1): each map leans on two kinds and shifts the new-type order in `WAVE_BUILD` (Millbrook Goblins and Gliders, Castle Keep armor and Ogres, Night Market Archers and Shamans, Cathedral auras and Elites); stages 6-10 shuffle the order by a seed.
+- [ ] Cog cosmetics (C1): the theme Confetti and Core skins also for Cogs (about 3,000-8,000) on a Cog shelf in the Shop kiosk; Weapon and Trap skins stay Robux. Price with the economy sim.
 - [ ] Millbrook Farm rework (user 2026-11-15): space out its non-lane areas (see the map spacing note: lanes sized right, the rest roomy) and rework its other weak spots; list them with the user first, with the Content evaluation's notes on it.
-- [ ] Tinker's Keep as an easy map (user 2026-11-15): turn the tutorial's map into a playable easy map (its own pad in the easy maps spoke, and stages); decide with the user how it's unlocked and where it sits among the maps.
+- [ ] Tinker's Keep as an easy map (user 2026-11-15): turn the tutorial's map into a playable easy map (its own pad in the easy maps spoke, and stages); decide with the user how it's unlocked and where it sits among the maps. Config has it in the Normal group (3-lane runs) with 1 spawn: move it to Easy; `MAP_PRICE.Easy` (5,000) is unused.
 - [ ] More daily deals (user 2026-11-15, to consider): split today's discount over more deals so the loadout's DEALS subtab fills out, e.g. several forms at a smaller cut instead of 2 at -30% (`Config.DEAL`: share 0.7, count 2, VIP +1); settle the count and cut with the user and the economy sim.
-- [ ] Balance pass: forms, enemies, stages and the economy after the reworks, with the sims (tests/Economy.luau, tests/StageCurve.luau); settles the daily box odds placeholders (PENDING).
+- [ ] Balance pass: forms, enemies, stages and the economy after the reworks, with the sims (tests/Economy.luau, tests/StageCurve.luau); settles the daily box odds placeholders (PENDING). Includes the four support auras, never checked (Healing Flower may have little to heal), and whether the Gnome Hut is still a sure win at stages 7-10.
 - [ ] 🤖 AI code review of M9
-- [ ] 🎮 User playtest of M9, then tag
+- [ ] 🎮 User playtest of M9, then tag. Include each boss's telegraphs and poses, never checked live.
 
 ## M10: Basic release (planned 2026-11-15)
 The look, controls and performance on top of M9's settled gameplay, then the switch to a public build, with the real Robux products last.
