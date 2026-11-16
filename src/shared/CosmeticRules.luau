@@ -129,6 +129,13 @@ function CosmeticRules.source(id: string): (Source, number?)
 	return "other", nil
 end
 
+-- What counts toward a form's Champion skin in its lifetime `record`: its kills, plus its assists for a form that
+-- never hurts enemies itself (Config.REACH_ASSIST).
+function CosmeticRules.championCount(form: string, record: { kills: number, assists: number? }): number
+	local helps = table.find(Config.REACH_ASSIST.forms, form) ~= nil
+	return record.kills + (if helps then record.assists or 0 else 0)
+end
+
 -- What earns the unsaved cosmetics: each form's mastery stars and lifetime kills, the earned achievements and the
 -- owned passes (Config.PASSES keys).
 export type Earned = {
@@ -327,6 +334,9 @@ function CosmeticRules.howToGet(id: string): string
 	if source == "stars" and cosmetic and cosmetic.form then
 		return `{n} mastery ★ on {formName(cosmetic.form)}`
 	elseif source == "kills" and cosmetic and cosmetic.form and n then
+		if table.find(Config.REACH_ASSIST.forms, cosmetic.form) then
+			return `Help defeat {CosmeticRules.formatCount(n)} enemies near {formName(cosmetic.form)}`
+		end
 		return `Defeat {CosmeticRules.formatCount(n)} enemies with {formName(cosmetic.form)}`
 	elseif source == "achievement" and cosmetic and cosmetic.achievement then
 		for _, achievement in Config.ACHIEVEMENTS do

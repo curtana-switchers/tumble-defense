@@ -56,11 +56,11 @@ local function passesOf(player: Player): { string }
 	return owned
 end
 
--- Each form's lifetime kills (Champion skins).
+-- Each form's lifetime kills (Champion skins; CosmeticRules.championCount).
 local function killsOf(data: ProfileSchema.Data): { [string]: number }
 	local kills = {}
 	for form, record in data.lifetime.forms do
-		kills[form] = record.kills
+		kills[form] = CosmeticRules.championCount(form, record)
 	end
 	return kills
 end

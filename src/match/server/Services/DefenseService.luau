@@ -925,6 +925,25 @@ function DefenseService.credit(defense: Model): Types.Credit
 	return credit
 end
 
+-- Reach assists (Config.REACH_ASSIST): the credits of the standing defenses of those forms with `position` within
+-- their reach (at least the config's radius) past their sides.
+function DefenseService.reachHelpers(position: Vector3): { Types.Credit }
+	local forms = Config.REACH_ASSIST.forms
+	local helpers = {}
+	for _, body in DefenseService.bodies() do
+		local form = body.instance:GetAttribute(ATTR.Defense)
+		if typeof(form) == "string" and table.find(forms, form) then
+			local stats = statsOf(body.instance)
+			local reach = math.max(if stats then stats.reach else 0, Config.REACH_ASSIST.radius)
+			local flat = body.cframe.Position - position
+			if Vector3.new(flat.X, 0, flat.Z).Magnitude <= reach + math.max(body.size.X, body.size.Z) / 2 then
+				table.insert(helpers, DefenseService.credit(body.instance))
+			end
+		end
+	end
+	return helpers
+end
+
 -- True when a standing trap that is on (not Dazed or Broken) has its body within `radius` studs of `position`.
 function DefenseService.nearTrap(position: Vector3, radius: number): boolean
 	local time = MatchClock.now()

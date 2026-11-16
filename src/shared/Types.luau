@@ -1026,6 +1026,11 @@ export type WeaponStats = {
 	streak: { per: number, max: number, lapse: number }?,
 	-- `per` more damage for each status on the enemy, up to `cap` more (WeaponRules.debuffMultiplier).
 	debuffBonus: { per: number, cap: number }?,
+	-- A direct hit on an enemy that already has `status` deals `multiplier` times (WeaponRules.statusBonus).
+	statusBonus: { status: StatusId, multiplier: number }?,
+	-- A pulled enemy whose flight or skid touches a wall or another enemy takes a slam of this share of the hit's
+	-- damage and is Staggered (EnemyService.pullSlam).
+	pullSlam: number?,
 	-- Seconds each hit Marks the enemy (a tag towers prefer; EnemyService.mark), nil = none.
 	marks: number?,
 	color: Color3,

@@ -7,7 +7,8 @@
 -- that card's thread when teammates filled that Dare's stacks first. A player's own Common applies at once (a permanent
 -- BuffService buff, or coins), a Dare joins the team's list (`dareSpawn`, `dareReward`), a weapon thread changes attacks
 -- (`threads`, WeaponService) and a trap thread every one of the player's defenses of that form (`specs`, `onSpecs` for
--- DefenseService). One of the player's own Commons whose buff wouldn't raise theirs (Speed Boots beat Spring Step) isn't dealt.
+-- DefenseService). One of the player's own Commons whose buff wouldn't raise theirs (Speed Boots beat Spring Step) isn't dealt,
+-- nor a "vs status" thread for a status nobody on the team can apply (PerkRules.unsourced).
 -- No perk rerolls or extra cards are sold (2026-11-04 review).
 -- Clients read the Perks, PerkOffers and PerkPicked player attributes and MatchState's
 -- Dares (PerkRules.ATTR).
@@ -169,6 +170,26 @@ local function skipFor(player: Player): { Types.PerkId }
 	return skip
 end
 
+-- The "vs status" threads no one on the team has a source for (PerkRules.unsourced): every player's weapon, placed
+-- forms and taken threads.
+local function unsourced(): { Types.PerkId }
+	local weapons, forms, perks = {}, {}, {}
+	for teammate, holder in holders do
+		local weapon, placed = loadoutOf(teammate)
+		if weapon then
+			table.insert(weapons, weapon)
+		end
+		table.move(placed, 1, #placed, #forms + 1, forms)
+		local set = holder.set
+		table.move(set.threads, 1, #set.threads, #perks + 1, perks)
+		table.move(set.boons, 1, #set.boons, #perks + 1, perks)
+		for _, specs in set.specs do
+			table.move(specs, 1, #specs, #perks + 1, perks)
+		end
+	end
+	return PerkRules.unsourced(PerkRules.teamStatuses(weapons, forms, perks))
+end
+
 -- New threads for `player`, and the Dares for their backs.
 local function rollFor(player: Player, holder: Holder): ({ Types.PerkCard }, { Types.PerkCard })
 	local weapon, placed, bar = loadoutOf(player)
@@ -176,6 +197,8 @@ local function rollFor(player: Player, holder: Holder): ({ Types.PerkCard }, { T
 		return {}, {}
 	end
 	local skip = skipFor(player)
+	local useless = unsourced()
+	table.move(useless, 1, #useless, #skip + 1, skip)
 	if pool then
 		for _, perk in PerkRules.IDS do
 			if not table.find(pool, perk) then

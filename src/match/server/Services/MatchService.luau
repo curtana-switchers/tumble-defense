@@ -1224,6 +1224,7 @@ function MatchService.start(setup: Types.MatchSetup)
 			interrupt = EnemyService.interrupt,
 			delayAttack = EnemyService.delayAttack,
 			knock = EnemyService.knock,
+			pullSlam = EnemyService.pullSlam,
 			leave = function(position, surface, radius, credit)
 				local ground = Vector3.new(position.X, RouteService.groundAt(position), position.Z)
 				SurfaceService.place(ground, radius, surface, credit)
@@ -1324,6 +1325,7 @@ function MatchService.start(setup: Types.MatchSetup)
 			PerkService.openThreads(inRange)
 		end
 	end
+	EnemyService.setReachHelpers(DefenseService.reachHelpers)
 	EnemyService.onDefeated(function(reward, armored, multiplier, enchanted, elite, bounty, kind)
 		-- The range pays as on its picked stage (RangeService.payStage).
 		local payStage = if range then RangeService.payStage() else match.stage

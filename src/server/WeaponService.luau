@@ -75,6 +75,8 @@ export type Targets = {
 	-- A melee hit puts off the enemy's next attack (EnemyService.delayAttack).
 	delayAttack: (instance: Folder) -> (),
 	knock: (instance: Folder, velocity: Vector3, credit: Types.Credit?) -> boolean,
+	-- A pull slam on a just-knocked enemy (EnemyService.pullSlam).
+	pullSlam: (instance: Folder, damage: number) -> (),
 	-- Leaves a surface under a point (the match's SurfaceService; none in the lobby).
 	leave: ((position: Vector3, surface: Types.SurfaceKind, radius: number, credit: Types.Credit?) -> ())?,
 }
@@ -469,8 +471,16 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		end
 	end
 
-	-- One enemy hit by a strike, knocked away from `from`, taking `share` of the damage (Penetration).
-	local function land(body: Body, step: Types.WeaponStrike, last: boolean, from: Vector3, share: number?)
+	-- One enemy hit by a strike, knocked away from `from`, taking `share` of the damage (Penetration). A `splash`
+	-- hit (a missile's burst) is not a direct one (WeaponRules.statusBonus).
+	local function land(
+		body: Body,
+		step: Types.WeaponStrike,
+		last: boolean,
+		from: Vector3,
+		share: number?,
+		splash: boolean?
+	)
 		local instance = body.instance
 		local damage = link.damage * hooks.buff(player, "Damage") * level * nthDamage * (share or 1)
 		local function has(status: Types.StatusId): boolean
@@ -497,6 +507,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		local dealt = damage
 			* PerkRules.hitBonus(threads, target)
 			* WeaponRules.debuffMultiplier(stats, has)
+			* (if splash then 1 else WeaponRules.statusBonus(stats, has))
 			* (if crit then critDamage else otherwise)
 		if crit then
 			targets.showCrit(instance)
@@ -567,12 +578,11 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		end
 		if not shrugged and (knockback ~= 0 or link.lift > 0) then
 			local velocity = WeaponRules.knockVelocity(from, body.position, aim, knockback, link.lift)
-			if
-				targets.knock(instance, velocity, credit)
-				and knockback < 0
-				and target.large
-				and stats.largePullReload
-			then
+			local knocked = targets.knock(instance, velocity, credit)
+			if knocked and knockback < 0 and stats.pullSlam then
+				targets.pullSlam(instance, damage * stats.pullSlam)
+			end
+			if knocked and knockback < 0 and target.large and stats.largePullReload then
 				holder.nextAttackAt += stats.largePullReload
 			end
 		end
@@ -758,7 +768,7 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 				return a.distance < b.distance
 			end)
 			for i = 1, math.min(#inReach, burst.max) do
-				land(inReach[i].body, step, false, at, burst.share)
+				land(inReach[i].body, step, false, at, burst.share, true)
 			end
 			if debug then
 				print(`[DebugHits] missile burst at {at}, {math.min(#inReach, burst.max)} more hits`)

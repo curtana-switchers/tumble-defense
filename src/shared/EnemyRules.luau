@@ -1118,6 +1118,62 @@ function EnemyRules.slamDamage(impact: number): number
 	return math.min(damage.max, impact * damage.perSpeed)
 end
 
+-- Seconds into a leg at `speed` slowing by `friction` (0 = steady) when it has covered `distance`.
+local function legTime(speed: number, friction: number, distance: number): number
+	if friction <= 0 then
+		return distance / speed
+	end
+	return (speed - math.sqrt(math.max(0, speed * speed - 2 * friction * distance))) / friction
+end
+
+-- When `plan`'s flight or skid first touches a wall or one of `others` (standing enemies: ground points and
+-- radii), before any fall, or nil (Hook Crossbow's pull slam, WeaponStats.pullSlam). Enemies behind it don't count.
+function EnemyRules.contactAt(plan: Types.KnockPlan, others: { { position: Vector3, radius: number } }): number?
+	local stopAt = plan.fallAt or math.huge
+	local legs: { { leg: Types.KnockLeg, friction: number } } = {}
+	for _, leg in plan.flight do
+		table.insert(legs, { leg = leg, friction = 0 })
+	end
+	for _, leg in plan.slide do
+		table.insert(legs, { leg = leg, friction = Config.KNOCK_FRICTION })
+	end
+	local slideEnd = plan.fallStart or plan.returnPath[1]
+	for i, entry in legs do
+		local leg = entry.leg
+		if leg.at >= stopAt then
+			return nil
+		end
+		if leg.bounce then
+			return leg.at
+		end
+		local speed = flat(leg.velocity).Magnitude
+		local after = legs[i + 1]
+		local legEnd = if after then after.leg.start else slideEnd
+		local length = flat(legEnd - leg.start).Magnitude
+		if speed > 1e-3 and length > 1e-3 then
+			local direction = flat(leg.velocity) / speed
+			local first: number? = nil
+			for _, other in others do
+				local offset = flat(other.position - leg.start)
+				local along = offset:Dot(direction)
+				local reach = plan.radius + other.radius
+				local side = (offset - direction * along).Magnitude
+				if along > 0 and side < reach then
+					local touch = math.max(0, along - math.sqrt(reach * reach - side * side))
+					if touch <= length and (not first or touch < first) then
+						first = touch
+					end
+				end
+			end
+			if first then
+				local at = leg.at + legTime(speed, entry.friction, first)
+				return if at < stopAt then at else nil
+			end
+		end
+	end
+	return nil
+end
+
 assert(#Config.COMBO_MULTIPLIER > 0, "Config.COMBO_MULTIPLIER is empty")
 
 -- The Combo Multiplier of a kill with `count` distinct statuses (Config.COMBO_MULTIPLIER).

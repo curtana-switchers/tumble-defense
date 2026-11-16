@@ -190,6 +190,20 @@ local function weaponWords(id: Types.WeaponId): Words
 			)}%`
 		)
 	end
+	if stats.statusBonus then
+		table.insert(
+			lines,
+			`Direct hits on {IconInfo.word(stats.statusBonus.status)} enemies deal ×{stats.statusBonus.multiplier}`
+		)
+	end
+	if stats.pullSlam then
+		table.insert(
+			lines,
+			`Pulled into a wall or another enemy: a slam for {math.round(stats.pullSlam * 100)}% damage, {IconInfo.word(
+				"Staggered"
+			)}`
+		)
+	end
 	if stats.knocksSmallOnly then
 		table.insert(
 			lines,

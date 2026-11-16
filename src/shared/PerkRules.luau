@@ -1241,8 +1241,8 @@ local function conditionalRows(stats: PerkStats, killPay: number?): { Row }
 	return rows
 end
 
--- The statuses trap form or weapon `stats` gives: its own, its extra one, its element's and (weapons) its
--- strikes'.
+-- The statuses trap form, weapon or thread `stats` gives: its own, its extra one, its element's, (weapons) its
+-- strikes', the surface it leaves and (a Gnome Hut) every contract's. A thread's bonus lists what it needs, not gives.
 local function givesStatuses(stats: any): { [Types.StatusId]: true }
 	local found: { [Types.StatusId]: true } = {}
 	local function walk(value: any)
@@ -1252,19 +1252,73 @@ local function givesStatuses(stats: any): { [Types.StatusId]: true }
 		for key, inner in value do
 			if (key == "status" or key == "extraStatus") and typeof(inner) == "string" then
 				found[inner] = true
-			elseif key == "statusCycle" then
+			elseif (key == "statusCycle" or key == "statuses") and typeof(inner) == "table" then
 				for _, status in inner do
 					found[status] = true
 				end
 			elseif key == "element" and Config.ELEMENT_STATUS[inner] then
 				found[Config.ELEMENT_STATUS[inner]] = true
-			else
+			elseif key == "leaves" and Config.SURFACES[inner] then
+				walk(Config.SURFACES[inner])
+			elseif key == "contracts" and inner == true then
+				walk(Config.CONTRACTS)
+			elseif key ~= "bonus" then
 				walk(inner)
 			end
 		end
 	end
 	walk(stats)
 	return found
+end
+
+-- The statuses a team can put on enemies (R3): what its `weapons`, placed trap `forms` and taken `perks` give
+-- (givesStatuses), plus Staggered when any of them knocks (a wall slam Staggers).
+function PerkRules.teamStatuses(
+	weapons: { Types.WeaponId },
+	forms: { Types.DefenseId },
+	perks: { Types.PerkId }
+): { [Types.StatusId]: true }
+	local found: { [Types.StatusId]: true } = {}
+	local function add(stats: any)
+		if not stats then
+			return
+		end
+		for status in givesStatuses(stats) do
+			found[status] = true
+		end
+		if (stats.knockback or 0) ~= 0 or (stats.lift or 0) > 0 then
+			found.Staggered = true
+		end
+	end
+	for _, weapon in weapons do
+		add(Config.WEAPONS[weapon])
+	end
+	for _, form in forms do
+		add(Config.DEFENSES[form])
+	end
+	for _, perk in perks do
+		add(Config.PERKS[perk])
+	end
+	return found
+end
+
+-- The "vs status" threads (a bonus against statuses) none of whose statuses are in `sources` (teamStatuses): not
+-- dealt, since they would do nothing for the team.
+function PerkRules.unsourced(sources: { [Types.StatusId]: true }): { Types.PerkId }
+	local list = {}
+	for _, perk in ids do
+		local bonus = Config.PERKS[perk].bonus
+		if bonus and bonus.statuses then
+			local sourced = false
+			for _, status in bonus.statuses do
+				sourced = sourced or sources[status] == true
+			end
+			if not sourced then
+				table.insert(list, perk)
+			end
+		end
+	end
+	return list
 end
 
 -- The ids in `list` whose entry `keep`s, by display name.

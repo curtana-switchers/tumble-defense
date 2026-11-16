@@ -97,9 +97,9 @@ type Enemy = {
 	healCap: number,
 	-- Set while knocked; walking resumes when it ends.
 	plan: Types.KnockPlan?,
-	-- When the plan's wall slam lands (EnemyRules.slam) and how hard, until it does.
+	-- When the plan's slam lands (EnemyRules.slam, or a pull slam: EnemyService.pullSlam) and its damage, until it does.
 	slamAt: number?,
-	slamImpact: number,
+	slamDamage: number,
 	nextAttackAt: number,
 	-- The `nextAttackAt` a melee hit already put off (EnemyService.delayAttack), so each attack is put off once.
 	delayedAttackAt: number?,
@@ -301,6 +301,10 @@ local defenseSmash: (defense: Model, damage: number) -> () = function(_defense: 
 local defenseDaze: (defense: Model) -> () = function(_defense: Model) end
 local hitListener: ((position: Vector3, element: Types.Element, credit: Types.Credit?) -> ())?
 local defeatListener: DefeatListener?
+-- The defenses an enemy dying at a point counts as helped by (DefenseService.reachHelpers), or nil.
+local reachHelpers: ((position: Vector3) -> { Types.Credit })?
+-- Where an enemy is at a time (defined below).
+local locate: (enemy: Enemy, time: number) -> (Vector3, number)
 local damageListener: ((instance: Folder, dealt: number, credit: Types.Credit?) -> ())?
 local spawnListener: ((kind: Types.EnemyKind) -> ())?
 local statusListener: ((credit: Types.Credit, status: Types.StatusId) -> ())?
@@ -391,9 +395,23 @@ local function defeated(instance: Folder, enemy: Enemy, pitted: boolean?)
 			StatsService.count(credit, "pitKills")
 		end
 	end
+	local counted: { [string]: true } = {}
+	if credit then
+		counted[`{credit.userId}:{credit.form}`] = true
+	end
 	for key, helper in enemy.helpers do
-		if not credit or key ~= `{credit.userId}:{credit.form}` then
+		if not counted[key] then
+			counted[key] = true
 			StatsService.count(helper, "assists")
+		end
+	end
+	if reachHelpers then
+		for _, helper in reachHelpers((locate(enemy, now()))) do
+			local key = `{helper.userId}:{helper.form}`
+			if not counted[key] then
+				counted[key] = true
+				StatsService.count(helper, "assists")
+			end
 		end
 	end
 end
@@ -445,7 +463,7 @@ local function walk(instance: Folder, enemy: Enemy, distance: number, startedAt:
 end
 
 -- Where an enemy is at `time` (ground position, may be in the air) and its path distance to rejoin at.
-local function locate(enemy: Enemy, time: number): (Vector3, number)
+locate = function(enemy: Enemy, time: number): (Vector3, number)
 	local plan = enemy.plan
 	if plan then
 		local position = EnemyRules.planAt(field, plan, time)
@@ -518,7 +536,7 @@ local function create(
 		auraSpeed = 1,
 		ward = 0,
 		healCap = Config.AURA_HEAL_CAP * scale,
-		slamImpact = 0,
+		slamDamage = 0,
 		nextAttackAt = 0,
 		statuses = {},
 		cc = {},
@@ -1139,6 +1157,11 @@ function EnemyService.onDefeated(listener: DefeatListener)
 	defeatListener = listener
 end
 
+-- Sets who an enemy dying at a point counts as helped by besides those that hit it (reach assists).
+function EnemyService.setReachHelpers(helpers: (position: Vector3) -> { Types.Credit })
+	reachHelpers = helpers
+end
+
 -- Sets the one listener told the kind of each enemy that spawns (bosses, crews and summons too).
 function EnemyService.onSpawned(listener: (kind: Types.EnemyKind) -> ())
 	spawnListener = listener
@@ -1159,6 +1182,37 @@ end
 function EnemyService.isKnocked(instance: Folder): boolean
 	local enemy = enemies[instance]
 	return enemy ~= nil and knocked(enemy, now())
+end
+
+-- Hook Crossbow's pull slam (WeaponStats.pullSlam): right after a knock, if its flight or skid touches a wall or
+-- another grounded enemy (EnemyRules.contactAt), the enemy takes a slam then: Staggered and `damage`, credited to
+-- whoever knocked it. A wall slam the plan already has keeps the earlier time and the bigger damage.
+function EnemyService.pullSlam(instance: Folder, damage: number)
+	local enemy = enemies[instance]
+	local plan = if enemy then enemy.plan else nil
+	if not enemy or not plan or plan.pitted then
+		return
+	end
+	local function flat(vector: Vector3): Vector3
+		return Vector3.new(vector.X, 0, vector.Z)
+	end
+	local time = now()
+	local reach = flat(plan.returnPath[1] - plan.knock.origin).Magnitude + enemy.stats.size
+	local others = {}
+	for other, state in enemies do
+		if other ~= instance and not state.airborne and not (state.plan and state.plan.pitted) then
+			local position = locate(state, time)
+			if flat(position - plan.knock.origin).Magnitude <= reach + state.stats.size then
+				table.insert(others, { position = position, radius = state.stats.size / 2 })
+			end
+		end
+	end
+	local at = EnemyRules.contactAt(plan, others)
+	if not at then
+		return
+	end
+	enemy.slamAt = if enemy.slamAt then math.min(enemy.slamAt, at) else at
+	enemy.slamDamage = math.max(enemy.slamDamage, damage)
 end
 
 -- True while a knock plan moves the enemy: flying, skidding, walking back to its path or falling into a pit.
@@ -2102,7 +2156,8 @@ local function launch(instance: Folder, enemy: Enemy, knock: Types.Knock)
 	field.blocked = blockedCells()
 	local plan = EnemyRules.plan(field, enemy.path, knock, enemy.stats.size / 2)
 	enemy.plan = plan
-	enemy.slamAt, enemy.slamImpact = EnemyRules.slam(plan)
+	local slamAt, impact = EnemyRules.slam(plan)
+	enemy.slamAt, enemy.slamDamage = slamAt, EnemyRules.slamDamage(impact)
 	instance:SetAttribute(ATTR.KnockSpeed, knock.speed)
 	instance:SetAttribute(ATTR.KnockOrigin, knock.origin)
 	instance:SetAttribute(ATTR.KnockVelocity, knock.velocity)
@@ -2716,7 +2771,7 @@ function EnemyService.start(
 					StatsService.count(by, "slams")
 				end
 				addStatus(enemy, "Staggered", 1, time, true, by)
-				if strike(instance, EnemyRules.slamDamage(enemy.slamImpact), "Physical", nil, by) then
+				if strike(instance, enemy.slamDamage, "Physical", nil, by) then
 					continue
 				end
 			end

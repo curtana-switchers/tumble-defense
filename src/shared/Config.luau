@@ -477,7 +477,8 @@ Config.ENEMIES = {
 		color = Color3.fromRGB(150, 200, 85),
 		flying = true,
 	},
-	-- Caster: a robed Orc with a staff; each rolls a school (SPELLS) shown by its robe colour.
+	-- Caster: a robed Orc with a staff; each rolls a school (SPELLS) shown by its robe colour and the staff's glowing
+	-- orb. Paler sage skin than the Orc's teal, so the two read apart in a crowd.
 	OrcShaman = {
 		maxHp = 90,
 		speed = 9,
@@ -489,7 +490,7 @@ Config.ENEMIES = {
 		attackCooldown = 1.5,
 		buildUp = 1,
 		reward = 30,
-		color = Color3.fromRGB(80, 150, 135),
+		color = Color3.fromRGB(150, 180, 110),
 		spells = { "Hex", "Ward", "Curse" },
 	},
 	-- Boss (BOSSES.SiegeTroll): a huge mossy troll with a tree-trunk club. Smashes through Barricades.
@@ -2325,7 +2326,8 @@ Config.WEAPONS = {
 		hitSound = "ArbalestHit",
 	},
 	-- A hook on a line: Slows, and yanks enemies toward the player (over floor traps). Heavy ones come a shorter way
-	-- (their `knockback`), and a pull on a large one adds `largePullReload` seconds to the next shot.
+	-- (their `knockback`), and a pull on a large one adds `largePullReload` seconds to the next shot. One pulled into
+	-- a wall or another enemy takes a slam (`pullSlam`).
 	HookCrossbow = {
 		displayName = "Hook Crossbow",
 		order = 1.6,
@@ -2342,6 +2344,7 @@ Config.WEAPONS = {
 		strikes = { { at = 0, status = "Slowed" } },
 		pullStop = 10,
 		largePullReload = 1,
+		pullSlam = 1,
 		crossbowKit = "Hook",
 		tracerWidth = 0.1,
 		color = Color3.fromRGB(90, 190, 170),
@@ -2671,6 +2674,7 @@ Config.WEAPONS = {
 		hitSound = "SunbeamHit",
 	},
 	-- Big slow runes that drift toward their target for little damage and explode on impact, Exposing all they hit.
+	-- A rune landing on an enemy already Exposed deals double (`statusBonus`).
 	JinxBook = {
 		displayName = "Jinx Book",
 		order = 5.6,
@@ -2691,6 +2695,7 @@ Config.WEAPONS = {
 		turnRate = 70,
 		boltSize = 1.3,
 		burst = { radius = 10, share = 1, max = 6, sound = "JinxBlast" },
+		statusBonus = { status = "Exposed", multiplier = 2 },
 		color = Color3.fromRGB(170, 90, 235),
 		recoil = 0.5,
 		strikeSound = "JinxCast",
@@ -2830,6 +2835,22 @@ Config.TEST_TRAPS = table.freeze({ "ThornHedge", "ArrowTower", "StoneCrusher", "
 -- Level n costs `first + step * (n - 1)` XP after level n - 1; each level adds `damage` to the form's damage, up to
 -- `cap` levels. Tuned so a form used every run maxes in about 15 runs (0.4.7.1 checks it). XP past the cap earns
 -- mastery stars, one per `starCost` XP, up to `stars` (user 2026-11-03: about 3-4 runs a star).
+-- Reach assists (C2, 2026-11-15): these forms never hurt enemies themselves, so each earns an assist for every enemy
+-- that dies within its reach (at least `radius` studs past its sides; DefenseService.reachHelpers). That levels them,
+-- earns their stars, and their Champion skin counts those assists with their kills (CosmeticRules.championCount).
+Config.REACH_ASSIST = table.freeze({
+	radius = 10,
+	forms = table.freeze({
+		"Barricade",
+		"WallBlock",
+		"Canopy",
+		"DecoyDummy",
+		"HealingFlower",
+		"WarBanner",
+		"BountyBoard",
+		"ManaCrystal",
+	}) :: { string },
+})
 Config.FORM_LEVEL = table.freeze({
 	cap = 10,
 	stars = 5,
@@ -3711,15 +3732,16 @@ Config.SKIN_PARTICLES = table.freeze({
 		rise = 3,
 		light = 1,
 	},
-	Sparks = {
+	-- Storm's falling rain (C3, 2026-11-15: was electric sparks, too close to Shock's Static).
+	Rain = {
 		texture = SPARKLE,
-		colors = { Color3.fromRGB(255, 250, 150), Color3.fromRGB(180, 190, 255) },
-		size = 0.35,
-		rate = 5,
-		lifetime = 0.35,
-		speed = 4,
-		rise = 0,
-		light = 1,
+		colors = { Color3.fromRGB(150, 185, 230), Color3.fromRGB(215, 225, 240) },
+		size = 0.2,
+		rate = 6,
+		lifetime = 0.6,
+		speed = 0.2,
+		rise = -5,
+		light = 0.3,
 	},
 	Wisps = {
 		texture = SPARKLE,
@@ -3852,28 +3874,29 @@ Config.COSMETIC_THEMES = table.freeze({
 		},
 		core = { color = Color3.fromRGB(255, 110, 30), material = Enum.Material.CrackedLava },
 	},
+	-- Rain blue and storm-cloud grey (C3, 2026-11-15), so it reads apart from Shock's cyan.
 	Storm = {
 		name = "Storm",
 		status = "Electrocuted",
 		order = 3,
-		main = Color3.fromRGB(70, 70, 120),
+		main = Color3.fromRGB(95, 105, 120),
 		mainMaterial = Enum.Material.Slate,
 		swaps = {
-			{ from = TRIM.brass, to = Color3.fromRGB(255, 240, 110), material = Enum.Material.Neon },
-			{ from = TRIM.iron, to = Color3.fromRGB(50, 50, 80), material = Enum.Material.Metal },
-			{ from = TRIM.steel, to = Color3.fromRGB(200, 210, 255), material = Enum.Material.Metal },
-			{ from = TRIM.wood, to = Color3.fromRGB(95, 95, 135), material = Enum.Material.Slate },
-			{ from = TRIM.darkWood, to = Color3.fromRGB(60, 60, 90) },
+			{ from = TRIM.brass, to = Color3.fromRGB(110, 160, 220), material = Enum.Material.Glass },
+			{ from = TRIM.iron, to = Color3.fromRGB(60, 65, 75), material = Enum.Material.Metal },
+			{ from = TRIM.steel, to = Color3.fromRGB(205, 212, 222), material = Enum.Material.Metal },
+			{ from = TRIM.wood, to = Color3.fromRGB(120, 128, 140), material = Enum.Material.Slate },
+			{ from = TRIM.darkWood, to = Color3.fromRGB(72, 78, 90) },
 		},
-		tint = { color = Color3.fromRGB(120, 120, 200), amount = 0.3 },
-		particle = "Sparks",
+		tint = { color = Color3.fromRGB(130, 145, 170), amount = 0.3 },
+		particle = "Rain",
 		confetti = {
-			Color3.fromRGB(255, 245, 120),
-			Color3.fromRGB(255, 255, 230),
-			Color3.fromRGB(140, 120, 255),
-			Color3.fromRGB(70, 70, 140),
+			Color3.fromRGB(110, 160, 220),
+			Color3.fromRGB(215, 225, 240),
+			Color3.fromRGB(140, 150, 165),
+			Color3.fromRGB(70, 78, 92),
 		},
-		core = { color = Color3.fromRGB(150, 140, 255), material = Enum.Material.Neon },
+		core = { color = Color3.fromRGB(120, 170, 230), material = Enum.Material.Neon },
 	},
 	Thorn = {
 		name = "Thorn",

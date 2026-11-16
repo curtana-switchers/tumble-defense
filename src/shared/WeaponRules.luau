@@ -654,6 +654,13 @@ function WeaponRules.debuffMultiplier(stats: Types.WeaponStats, has: (status: Ty
 	return 1 + math.min(count * bonus.per, bonus.cap)
 end
 
+-- The damage multiplier of a direct hit by `stats` on an enemy that already has `statusBonus.status` (Jinx Book's
+-- runes on an Exposed enemy), else 1.
+function WeaponRules.statusBonus(stats: Types.WeaponStats, has: (status: Types.StatusId) -> boolean): number
+	local bonus = stats.statusBonus
+	return if bonus and has(bonus.status) then bonus.multiplier else 1
+end
+
 -- The index of the one of `targets` (body centers and radii, all in sight) a missile cast from `origin` along
 -- `aim` locks onto: the one least off the aim (counting its size), at most MISSILE_LOCK_CONE degrees off and
 -- within `range` studs plus its radius; ties go to the nearest.
