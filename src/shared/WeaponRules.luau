@@ -12,6 +12,7 @@ local WeaponRules = {}
 -- AttackStep (number) = the last attack's place in its chain (1, 2, 3...; `chainStep`), for their animations.
 -- Aim (Vector3) = the last attack's unit aim, for drawing their thrown weapons.
 -- MomentumUntil (number) = server time Finisher's Momentum ends, so the client attacks as fast as the server allows.
+-- Streak (number) = strikes in a row that hit, for a weapon with a `streak` (Greatsword); unset without one.
 -- MeleeShield, MeleeShieldMax (numbers) = the melee shield left and its full size, unset without one (PlayerService).
 -- The attribute on a hittable body's visual model (EnemyVisuals: enemies, training dummies) holding its radius, for aiming.
 WeaponRules.RADIUS_ATTR = "Radius"
@@ -25,6 +26,7 @@ WeaponRules.ATTR = table.freeze({
 	AimPitch = "AimPitch",
 	AttackStep = "AttackStep",
 	MomentumUntil = "MomentumUntil",
+	Streak = "WeaponStreak",
 	Shield = "MeleeShield",
 	ShieldMax = "MeleeShieldMax",
 })
@@ -74,6 +76,17 @@ for id, stats in Config.WEAPONS do
 		`{id}: only a Ray weapon has a pierce or tracerWidth`
 	)
 	assert(stats.pullStop == nil or stats.knockback < 0, `{id}: pullStop is for a weapon that pulls`)
+	for _, link in chain do
+		assert(
+			link.pullStop == nil or (link.knockback or stats.knockback) < 0,
+			`{id}: pullStop is for a chain step that pulls`
+		)
+	end
+	local streak = stats.streak
+	assert(
+		streak == nil or (streak.per > 0 and streak.max >= 1 and streak.lapse > 0),
+		`{id}: a streak needs a per, a max and a lapse`
+	)
 	local fan = stats.fan
 	assert(
 		fan == nil or (Config.WEAPON_FRAMEWORKS[stats.framework].hit == "Arrow" and fan.count >= 2 and fan.spread > 0),
@@ -171,7 +184,14 @@ function WeaponRules.link(stats: Types.WeaponStats, step: number): Types.WeaponL
 		knockback = link.knockback or stats.knockback,
 		lift = link.lift or stats.lift,
 		element = link.element or stats.element,
+		pullStop = link.pullStop or stats.pullStop,
 	}
+end
+
+-- The damage multiplier for a strike after `streak` strikes in a row that hit (Momentum: `stats.streak`).
+function WeaponRules.streakBoost(stats: Types.WeaponStats, streak: number): number
+	local rules = stats.streak
+	return if rules then 1 + rules.per * math.min(streak, rules.max) else 1
 end
 
 -- `value` as a weapon id, or nil if it is not one.
@@ -710,10 +730,19 @@ function WeaponRules.arrowLead(origin: Vector3, point: Vector3, velocity: Vector
 	return ahead
 end
 
--- A pull's `knockback` (negative) for an enemy `gap` studs away: eased so it lands about `stop` studs from the
--- player instead of on them, 0 once it is that close.
-function WeaponRules.pullKnockback(knockback: number, gap: number, stop: number): number
-	return -math.min(-knockback, math.max(gap - stop, 0) * Config.PULL_SPEED_PER_STUD)
+-- The knockback (negative: toward the player) for a pull on an enemy `gap` studs out that brings it in to `stop`
+-- studs, launched with `lift`: its flight (up and down at Config.KNOCK_GRAVITY) plus the skid after it (KNOCK_SLIDE_KEEP
+-- of the speed, slowing at KNOCK_FRICTION; EnemyRules.plan) cover the distance. No stronger than `knockback`; an
+-- enemy's own `knockback` still shortens it.
+function WeaponRules.pullKnockback(knockback: number, gap: number, stop: number, lift: number): number
+	local distance = math.max(gap - stop, 0)
+	if distance <= 0 then
+		return 0
+	end
+	local air = 2 * math.max(lift, 0) / Config.KNOCK_GRAVITY
+	local skid = Config.KNOCK_SLIDE_KEEP ^ 2 / (2 * Config.KNOCK_FRICTION)
+	local speed = (-air + math.sqrt(air * air + 4 * skid * distance)) / (2 * skid)
+	return -math.min(-knockback, speed)
 end
 
 -- Launch velocity for a hit: away from `from` across the ground at `knockback`, plus `lift` upward.

@@ -936,6 +936,8 @@ export type WeaponLink = {
 	knockback: number,
 	lift: number,
 	element: Element,
+	-- Pulling (negative knockback): see WeaponStats.pullStop.
+	pullStop: number?,
 }
 
 -- A step of a chained form (`chain`): the numbers it changes for that attack (nil keeps the form's).
@@ -948,6 +950,8 @@ export type WeaponChainStep = {
 	knockback: number?,
 	lift: number?,
 	element: Element?,
+	-- Pulling (negative knockback): enemies within this many studs of the player aren't pulled (Halberd's hook).
+	pullStop: number?,
 }
 
 -- A weapon form: its framework plus its own numbers. `order` sorts the picker. An attack (one tap, repeated
@@ -1017,6 +1021,9 @@ export type WeaponStats = {
 	-- Missile: bursts where it stops on an enemy or a wall, hitting up to `max` other enemies in sight within `radius`
 	-- studs for `share` of the damage, nearest first; `sound` plays at the burst.
 	burst: WeaponBurst?,
+	-- Momentum (Greatsword): each strike in a row that hits adds `per` damage, up to `max` strikes; a strike that
+	-- hits nothing, or `lapse` seconds without a hit, starts it over (WeaponRules.streakBoost).
+	streak: { per: number, max: number, lapse: number }?,
 	-- `per` more damage for each status on the enemy, up to `cap` more (WeaponRules.debuffMultiplier).
 	debuffBonus: { per: number, cap: number }?,
 	-- Seconds each hit Marks the enemy (a tag towers prefer; EnemyService.mark), nil = none.

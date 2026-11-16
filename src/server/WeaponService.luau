@@ -108,6 +108,10 @@ type Holder = {
 	momentumUntil: number,
 	-- Server time Spellbreaker may cut a cast short again.
 	spellbreakAt: number,
+	-- Momentum (a `streak` weapon): strikes in a row that hit, and how many hits started over so far, so a lapse
+	-- timer knows whether a later hit came.
+	streak: number,
+	streakHits: number,
 	-- A thrown weapon is out, and the attack that came in meanwhile (aim, origin, when).
 	thrownOut: boolean,
 	queued: { aim: Vector3, origin: Vector3, at: number }?,
@@ -135,6 +139,18 @@ end
 
 -- Rolls weapon crits (PerkRules.crit).
 local critRandom = Random.new()
+
+-- Sets a holder's Momentum streak: the player's Streak attribute and the held blade's Glow, brighter as it builds.
+local function setStreak(player: Player, holder: Holder, streak: number)
+	local rules = Config.WEAPONS[holder.weapon].streak
+	streak = if rules then math.min(streak, rules.max) else 0
+	holder.streak = streak
+	player:SetAttribute(WeaponRules.ATTR.Streak, if rules then streak else nil)
+	local tool = player.Character and player.Character:FindFirstChild(WeaponModel.TOOL_NAME)
+	if tool then
+		WeaponModel.showStreak(tool, if rules then streak / rules.max else 0)
+	end
+end
 
 -- Gives a character its holder's weapon in hand (in their skin for it), replacing any it had.
 local function arm(player: Player, character: Model)
@@ -175,6 +191,8 @@ function WeaponService.equip(player: Player, weapon: Types.WeaponId)
 	-- The cooldown carries over: swapping back and forth must not attack faster than the weapons allow.
 	holder.step = nil
 	holder.thrownOut, holder.queued = false, nil
+	holder.streakHits += 1
+	setStreak(player, holder, 0)
 	player:SetAttribute(WeaponRules.ATTR.Weapon, weapon)
 	if player.Character then
 		task.spawn(arm, player, player.Character)
@@ -196,6 +214,8 @@ function WeaponService.add(player: Player, weapon: Types.WeaponId)
 		attackCount = 0,
 		momentumUntil = 0,
 		spellbreakAt = 0,
+		streak = 0,
+		streakHits = 0,
 		thrownOut = false,
 		connection = player.CharacterAdded:Connect(function(character)
 			arm(player, character)
@@ -540,9 +560,9 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		end
 		local knockback = link.knockback
 		local shrugged = stats.knocksSmallOnly and target.large
-		if stats.pullStop then
+		if link.pullStop and knockback < 0 then
 			local gap = Vector3.new(body.position.X - from.X, 0, body.position.Z - from.Z).Magnitude
-			knockback = WeaponRules.pullKnockback(knockback, gap, stats.pullStop)
+			knockback = WeaponRules.pullKnockback(knockback, gap, link.pullStop, link.lift)
 			shrugged = shrugged or knockback == 0
 		end
 		if not shrugged and (knockback ~= 0 or link.lift > 0) then
@@ -976,9 +996,23 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 				end
 			end
 		end
-		for i, body in findHits(player, stats, link, character, origin, strikeAim, seen, pierce) do
+		local hits = findHits(player, stats, link, character, origin, strikeAim, seen, pierce)
+		-- Momentum: this strike gets the streak so far, then a hit adds to it and a miss starts it over.
+		local boost = WeaponRules.streakBoost(stats, holder.streak)
+		for i, body in hits do
 			tracked = tracked or body.instance
-			land(body, step, last, origin, pierceFalloff ^ (i - 1))
+			land(body, step, last, origin, pierceFalloff ^ (i - 1) * boost)
+		end
+		local streak = stats.streak
+		if streak and stillHeld() then
+			holder.streakHits += 1
+			setStreak(player, holder, if #hits > 0 then holder.streak + 1 else 0)
+			local hitCount = holder.streakHits
+			task.delay(streak.lapse, function()
+				if holders[player] == holder and holder.streakHits == hitCount and holder.streak > 0 then
+					setStreak(player, holder, 0)
+				end
+			end)
 		end
 	end
 	for i, step in link.strikes do

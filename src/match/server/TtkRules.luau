@@ -277,7 +277,8 @@ function TtkRules.weapon(id: Types.WeaponId, kind: Types.EnemyKind, pieces: { Ty
 	local enemy = newEnemy(kind, pieces)
 	-- Every strike to come, in time order: when, and the attack link's damage and the strike's status.
 	local queue: { { at: number, damage: number, status: Types.StatusId?, element: Types.Element } } = {}
-	local step, attackAt = 0, 0
+	-- Every strike lands, so a Momentum streak builds without a miss.
+	local step, attackAt, landed = 0, 0, 0
 	local function plan(upTo: number)
 		while attackAt <= upTo do
 			step += 1
@@ -285,10 +286,13 @@ function TtkRules.weapon(id: Types.WeaponId, kind: Types.EnemyKind, pieces: { Ty
 			for _, strike in link.strikes do
 				table.insert(queue, {
 					at = attackAt + strike.at,
-					damage = link.damage * (if stats.fan then stats.fan.count else 1),
+					damage = link.damage
+						* (if stats.fan then stats.fan.count else 1)
+						* WeaponRules.streakBoost(stats, landed),
 					status = strike.status,
 					element = link.element,
 				})
+				landed += 1
 			end
 			attackAt += link.interval
 		end

@@ -204,6 +204,19 @@ local function weaponWords(id: Types.WeaponId): Words
 	end
 	if stats.chain then
 		table.insert(lines, `Attacks in a combo of {#stats.chain}`)
+		for i, step in stats.chain do
+			if step.knockback and step.knockback < 0 and stats.knockback >= 0 then
+				table.insert(lines, `Hit {i} of the combo pulls enemies in to your feet`)
+			end
+		end
+	end
+	if stats.streak then
+		table.insert(
+			lines,
+			`Momentum: each hit in a row +{math.round(stats.streak.per * 100)}% damage, up to +{math.round(
+				stats.streak.per * stats.streak.max * 100
+			)}%; a miss starts over`
+		)
 	end
 	local statuses = {}
 	addOnce(statuses, Config.ELEMENT_STATUS[stats.element])

@@ -22,6 +22,7 @@ local LEATHER = Color3.fromRGB(70, 45, 30)
 local PALE_WOOD = Color3.fromRGB(220, 200, 170)
 local STEEL = Color3.fromRGB(190, 195, 200)
 local POLISHED_STEEL = Color3.fromRGB(230, 235, 240)
+local GLOW = Color3.fromRGB(255, 225, 150) -- the Greatsword's Momentum (showStreak)
 local ALONG_Z = CFrame.Angles(0, math.pi / 2, 0) -- turns a Cylinder's X axis along the Handle's Z
 local ALONG_Y = CFrame.Angles(0, 0, math.pi / 2) -- and along its Y
 
@@ -726,6 +727,9 @@ local function buildGreatsword(tool: Tool, handle: Part, stats: Types.WeaponStat
 		CFrame.new(0, 0, -3.4),
 		Enum.Material.Metal
 	)
+	-- Momentum's glow (showStreak): a neon strip through the fuller, wider and shorter so no face lines up with it.
+	local glow = attach(handle, "Glow", Vector3.new(0.3, 0.14, 3.5), GLOW, CFrame.new(0, 0, -3.4), Enum.Material.Neon)
+	glow.Transparency = 1
 	for _, side in { 1, -1 } do
 		attach(
 			handle,
@@ -781,6 +785,14 @@ local function buildDaggers(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	addDagger(handle, stats)
 	addDagger(attach(handle, "OffHand", DAGGER_GRIP, LEATHER, CFrame.new(-1.5, 0, 0)), stats)
 	tool.Grip = CFrame.Angles(math.rad(-90), 0, 0)
+end
+
+-- Lights a blade's Momentum glow: 0 = off, 1 = a full streak. Nothing for a weapon without one.
+function WeaponModel.showStreak(tool: Instance, share: number)
+	local glow = tool:FindFirstChild("Glow")
+	if glow and glow:IsA("BasePart") then
+		glow.Transparency = if share > 0 then 0.75 - 0.75 * share else 1
+	end
 end
 
 -- Moves the off-hand dagger to `at`, in the Handle's space.

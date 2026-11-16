@@ -2279,9 +2279,6 @@ Config.BOMB_BLINK = 0.07
 Config.BOMB_BLAST_TIME = 0.3
 Config.BOMB_REGROW = 0.35
 
--- Launch speed that carries a pulled enemy one stud (Hook Crossbow, WeaponRules.pullKnockback).
-Config.PULL_SPEED_PER_STUD = 1.8
-
 -- Weapon forms (Types.WeaponStats, WeaponRules). `starter` and `price` as for defenses.
 Config.WEAPONS = {
 	-- A 3-shot burst; the last shot of each burst adds a stack of Rusted.
@@ -2500,7 +2497,9 @@ Config.WEAPONS = {
 		strikeSound = "SwordSwish", -- a swish only, no ring (playtest 2026-11-05)
 		hitSound = "SwordHit",
 	},
-	-- Slow wide cleaves, held in both hands, that throw enemies away (into hazards); the third hits hardest.
+	-- Slow wide cleaves, held in both hands, that build Momentum (W1, 2026-11-15): each swing in a row that hits
+	-- adds 10% damage, up to +50%; a swing that hits nothing or 3 s without a hit starts it over. The third hits
+	-- hardest.
 	Greatsword = {
 		displayName = "Greatsword",
 		order = 4.2,
@@ -2514,14 +2513,16 @@ Config.WEAPONS = {
 		interval = 0.95,
 		range = 9,
 		arc = 150,
-		knockback = 38,
-		lift = 10,
+		-- A short shove, so the next swing still reaches (was 38 / 62 when it threw enemies away; the Flail throws).
+		knockback = 12,
+		lift = 4,
 		strikes = { { at = 0.42 } },
 		chain = {
 			{},
 			{},
-			{ interval = 1.4, strikes = { { at = 0.6 } }, damage = 60, arc = 180, knockback = 62, lift = 16 },
+			{ interval = 1.4, strikes = { { at = 0.6 } }, damage = 60, arc = 180, knockback = 24, lift = 8 },
 		},
+		streak = { per = 0.1, max = 5, lapse = 3 },
 		color = Color3.fromRGB(255, 170, 90),
 		recoil = 1.5,
 		strikeSound = "GreatswordSwing",
@@ -2581,7 +2582,8 @@ Config.WEAPONS = {
 		strikeSound = "SpearThrust",
 		hitSound = "SpearHit",
 	},
-	-- Slow wide sweeps that cut; the third lands as a Heavy impact that throws groups away, into hazards.
+	-- Slow wide sweeps that cut; the third lands as a Heavy hook that pulls the group in to the player's feet,
+	-- onto floor traps there (W1, 2026-11-15), stopping `pullStop` studs out.
 	Halberd = {
 		displayName = "Halberd",
 		order = 3.5,
@@ -2607,8 +2609,9 @@ Config.WEAPONS = {
 				damage = 50,
 				element = "Heavy" :: Types.Element,
 				arc = 200,
-				knockback = 50,
-				lift = 16,
+				knockback = -35,
+				lift = 8,
+				pullStop = 4,
 			},
 		},
 		color = Color3.fromRGB(205, 130, 255),

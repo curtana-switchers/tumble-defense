@@ -277,10 +277,10 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 | Framework | Form | Behavior | Niche |
 |:-|:-|:-|:-|
 | Blade | Short Sword ✓ | 3-hit chain, balanced | Light Bruised (pairs with Rooted) |
-| | Greatsword ✓ | Slow wide cleaves | Knocks enemies into hazards |
+| | Greatsword ✓ | Slow wide cleaves; Momentum: each hit in a row +10% damage, up to +50%, a miss or 3 s idle starts over (2026-11-15) | Sustained fights in a kill box |
 | | Twin Daggers ✓ | Very fast, short range, low damage per hit; the third hit Exposes | Stacks Exposed |
 | Polearm | Spear ✓ | Fast thrusts, long reach, pierces a line | Pushes light enemies back |
-| | Halberd ✓ | Slow wide sweeps, cut + impact (the third is Heavy) | Sweeps groups into hazards |
+| | Halberd ✓ | Slow wide sweeps, cut + impact; the third is a Heavy hook that pulls the group in to your feet (2026-11-15) | Pulls groups onto floor traps at your feet |
 | Blunt | War Hammer ✓ | 3-hit chain: two quick blows, then a hard blow that Staggers, knockback | Strong vs Rusted |
 | | Maul ✓ | Slow overhead on the nearest enemy, Heavy (breaks armor), Staggers | Elite killer |
 | | Flail ✓ | Delayed-impact sweeps, wider than the hammer; the third Staggers | Knocks groups into hazards |
